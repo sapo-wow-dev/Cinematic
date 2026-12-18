@@ -35,6 +35,13 @@ Date: 2026-12-18. Runs: 5 (budget 3; the register above lists 4: q6d4d, 12 pass,
 - Changes: the lab draws game edge art per pixel and has an edge-ink finding (dim line); Dev/EmoteCardChecks.lua Shape (square corners, hanging emotes, touching the tray edge) now reads the round art too (frame.emoteRound); ns.EmoteRounded in Visions/EmoteVision.lua; the lab draws a "round" item for it.
 - Not changed: the lab's round box is a stand-in, so the real art is only checked in the game.
 
+## Runs 9 to 18 (the other eleven looks restyled, then zoomed review and the user's notes)
+- Run 9 passed 44 of 44 at a 1x review and still missed overlaps the user saw (text on a vine ornament, a face on a roller, text on art borders). Runs 13 to 16 opened every shot zoomed and found them: the loot window's row word at 150% (fixed), the cosmetic face on the left roller, the scroll text on the vine. Run 14 failed 15 of 30 because a wrap change was queued without running every art look (names wrapped at their full 150% size).
+- Runs 17 and 18 (the user's ten lab notes): placing icons and text from measured sheet slots passed; the zoomed review found "Someone Longername-Ta..." cut at 150% on four art looks, which the check only noted. Run 18 confirmed the fix.
+- Common cause: judged at 1x and from guessed art constants, and the shared checks compared text with the card, not with each art's own slots (the toast name sat on the slot's top border and passed).
+- Changes: the cut-name check now fails on the art looks at every size; every shot is read zoomed; the lab has a note box per card (Tools/style-lab/emote_template.html) so the user's findings come back as a list instead of screenshots.
+- Not changed: a check comparing text with each art look's own slots (offered, not taken up); Retail was not run in the game.
+
 ## Cause
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
 cause: missed-state

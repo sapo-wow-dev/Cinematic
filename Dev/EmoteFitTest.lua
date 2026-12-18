@@ -50,7 +50,7 @@ local function ShowCase(case)
 		copy.emoteTextSize = case.size
 		return copy
 	end
-	local ok, shown, card = pcall(ns.EmoteFitShow, { kind = "Emote", name = "Someone Longername", class = "PALADIN",
+	local ok, shown, card = pcall(ns.EmoteFitShow, { kind = "Emote", name = case.name or "Someone Longername", class = "PALADIN",
 		icon = "Interface\\Icons\\INV_Misc_QuestionMark", line = "thanks you.", emotes = case.emotes, test = true })
 	if not ok then
 		Say("  ERROR " .. tostring(shown))
@@ -76,17 +76,24 @@ local function Style(look)
 		run = run or { oldOpt = ns.EmoteOpt, oldLook = ns.StyleLook }
 		run.r = r
 		local n = 0
-		for _, size in ipairs(SIZES) do
-			for _, emotes in ipairs(SETS) do
+		-- (The four, then a name with its realm at 150%: the longest a card gets, as the lab's.)
+			local list = {}
+			for _, size in ipairs(SIZES) do
+				for _, set in ipairs(SETS) do list[#list + 1] = { size = size, emotes = set } end
+			end
+			list[#list + 1] = { size = 1.5, emotes = SETS[2], name = "Someone Longername-Tarren Mill" }
+			do
+			for _, each in ipairs(list) do
+					local size, emotes = each.size, each.emotes
 				n = n + 1
-				local case = { look = look, size = size, emotes = emotes }
+				local case = { look = look, size = size, emotes = emotes, name = each.name }
 				-- (The menu look the panel buttons wear, as Skin.lua holds it and as
 				-- it'd be read now: they went from the game's to flat mid-run once.)
 				Say(("card %d: %s, size %d%%, %d emotes, menu look %s (now %s)"):format(n, look, size * 100, #emotes,
 					tostring(ns.CurrentMenuSkin and ns.CurrentMenuSkin()), tostring(ns.MenuSkin and ns.MenuSkin())))
 				local card, errors = ShowCase(case)
 				r:Sleep(SHOW_AT)
-				local label = ("%s, size %d%%, %d emotes"):format(TITLES[look], size * 100, #emotes)
+				local label = ("%s, size %d%%, %d emotes%s"):format(TITLES[look], size * 100, #emotes, each.name and ", name with its realm" or "")
 				if InCombatLockdown() then return r:Skip("a fight began: the rest of this style left") end
 				if card and card:IsShown() then
 					local problems = ns.EmoteCardChecks.Measure(case, card, Say)
@@ -110,7 +117,7 @@ end
 
 -- (Written out, not built in a loop: the test queue picks a step by its key
 -- and can't read keys made in a loop.)
-local SECONDS = 4 * (SHOW_AT + 2)
+local SECONDS = 5 * (SHOW_AT + 2)
 local steps = {
 	{ key = "classic2", title = TITLES.classic2 .. ": four cards", seconds = SECONDS, run = Style("classic2") },
 	{ key = "classic", title = TITLES.classic .. ": four cards", seconds = SECONDS, run = Style("classic") },

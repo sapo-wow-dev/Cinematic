@@ -720,23 +720,28 @@ local LOOKS = {
 	-- one under it, from 2026-12-18: a rounded panel, the emotes as rounded buttons in a
 	-- rounded tray, and nothing hanging in the air.)
 	classic = { layout = "left", width = 300, panel = "visions", buttons = "panel", bar = GOLD, close = true },
-	classic2 = { layout = "left", width = 300, panel = "rounded", buttons = "pill", tray = true, fitText = true, bar = GOLD, barInset = 6,
+	classic2 = { layout = "left", width = 300, panel = "rounded", buttons = "panel", tray = true, fitText = true, bar = GOLD, barInset = 6,
 		close = true, closeAt = { -7, -7 }, tab = { 0.17, 0.13, 0.07, 1 }, tabEdge = { 0.85, 0.68, 0.25 }, link = GOLD },
 	-- (Its words nearly black-brown: lighter browns were hard to read on the paper.)
-	parchment = { layout = "left", width = 290, buttons = "tab", tab = { 0.42, 0.27, 0.1, 0.3 }, close = true,
+	parchment = { layout = "left", width = 290, fitText = true, buttons = "pill", tab = { 0.5, 0.34, 0.14, 0.35 }, close = true,
 		tabEdge = { 0.3, 0.18, 0.06 },
 		panel = { paper = true, edge = { 0.36, 0.22, 0.09 } },
 		name = { 0.14, 0.08, 0.02 }, line = { 0.2, 0.12, 0.04 }, link = { 0.16, 0.08, 0.02 },
 		ring = { 0.6, 0.16, 0.13 }, bar = { 0.42, 0.29, 0.14 }, rule = { 0.62, 0.5, 0.31 },
 		nameFont = "Fonts\\MORPHEUS.TTF", noShadow = true },
-	bubble = { layout = "left", width = 316, panel = "bubble", buttons = "tab", faceOut = 58, barInset = 14,
+	bubble = { layout = "left", width = 316, fitText = true, panel = "bubble", buttons = "pill", tab = { 0.1, 0.1, 0.12, 0.85 }, tabEdge = { 0.8, 0.8, 0.82 },
+		faceOut = 58, barInset = 14,
 		line = { 1, 1, 1 }, link = GOLD, bar = { 0.75, 0.75, 0.75 } },
-	subtitle = { layout = "center", width = 320, panel = "shade", buttons = "tab", tab = { 0, 0, 0, 0.55 },
+	subtitle = { layout = "center", width = 320, fitText = true, panel = "shade", buttons = "pill", tab = { 0, 0, 0, 0.55 }, tabEdge = { 0.6, 0.48, 0.18 },
 		outline = true, name = { 1, 1, 1 }, link = GOLD, bar = { 1, 0.82, 0, 0.5 }, barShare = 0.3 },
-	banner = { layout = "center", width = 280, buttons = "box", heading = true, close = true,
-		panel = { bg = { 0.04, 0.04, 0.05, 0.92 } }, lines = { 0.79, 0.64, 0.29 },
+	-- (The banner, from 2026-12-18: the same rounded dark panel as Classic with its heading over the
+	-- name and no face; its two straight gold lines went with the square corners.)
+	banner = { layout = "center", width = 280, fitText = true, buttons = "pill", heading = true, close = true, closeAt = { -7, -7 },
+		tab = { 0.16, 0.12, 0.06, 1 }, tabEdge = { 0.85, 0.68, 0.25 }, headingColor = { 0.79, 0.64, 0.29 },
+		panel = "rounded",
 		name = { 1, 1, 1 }, line = { 0.75, 0.71, 0.6 }, link = { 0.79, 0.64, 0.29 }, bar = { 0.79, 0.64, 0.29 } },
-	wheel = { layout = "wheel", width = 200, buttons = "panel", fit = true, face = 56, outline = true },
+	wheel = { layout = "wheel", width = 200, fitText = true, buttons = "pill", fit = true, face = 56, outline = true,
+		tab = { 0.1, 0.08, 0.05, 0.95 }, tabEdge = { 0.85, 0.68, 0.25 }, link = GOLD },
 }
 -- The game's own loot and toast art (demo looks, 2026-12-18): layout "art" draws
 -- one piece of a game sheet (art: file, the sheet's size, box = its pixels
@@ -747,40 +752,47 @@ local LOOKS = {
 -- A client without the sheet shows Classic (ns.EmoteArtOk).
 do
 	local LOOT = "Interface\\LootFrame\\LootToast"
-	local DARK_TAB = { 0.05, 0.04, 0.03, 0.9 }
-	local BROWN_TAB = { 0.16, 0.1, 0.04, 0.92 }
 	local EDGE, EDGE_BROWN = { 0.6, 0.47, 0.2 }, { 0.5, 0.36, 0.14 }
 	local WORDS = { 0.9, 0.75, 0.35 }
-	LOOKS.lootgold = { layout = "art", textBottom = 60, buttons = "tab", tab = DARK_TAB, tabEdge = EDGE, link = WORDS, bar = WORDS,
+	-- (The emotes as rounded buttons in a rounded tray under the art, as Classic's; the rows of
+	-- the loot window stay on its art. The tray a shade darker than its buttons.)
+	local PILL_DARK, PILL_BROWN = { 0.15, 0.12, 0.08, 1 }, { 0.25, 0.17, 0.08, 1 }
+	-- (The cosmetic toast's own: its purple, from the toast's glass and rollers; the tray under it was
+	-- the dark gold one every toast had, "doesn't match", the user, 2026-12-18.)
+	local PILL_PURPLE, EDGE_PURPLE = { 0.2, 0.09, 0.28, 1 }, { 0.72, 0.5, 0.9 }
+	local TRAY_PURPLE = { fill = { 0.11, 0.045, 0.16, 0.95 }, edge = EDGE_PURPLE }
+	local TRAY_DARK, TRAY_BROWN ={ fill = { 0.04, 0.03, 0.02, 0.95 }, edge = EDGE }, { fill = { 0.1, 0.065, 0.03, 0.95 }, edge = EDGE_BROWN }
+	LOOKS.lootgold = { layout = "art", textBottom = 60, buttons = "pill", tab = PILL_DARK, tabEdge = EDGE, tray = TRAY_DARK, link = WORDS, bar = WORDS,
 		art = { file = LOOT, w = 1024, h = 256, box = { 585, 82, 818, 135 }, scale = 1.3 }, padTop = 4,
-		frame = { file = LOOT, w = 1024, h = 256, box = { 750, 146, 808, 203 }, scale = 0.9, x = 8, y = -4 },
-		face = 40, faceAt = { 14, 2 }, text = { x = 72, hy = 8, ny = 21 }, heading = true, headingColor = WORDS,
+		frame = { file = LOOT, w = 1024, h = 256, box = { 750, 146, 808, 203 }, scale = 0.9, x = 10, y = 9 },
+		face = 40, faceAt = { 16, 15 }, text = { x = 74, hy = 8, ny = 28 }, heading = true, headingColor = WORDS,
 		name = { 1, 1, 1 }, line = { 0.85, 0.8, 0.7 } }
-	LOOKS.lootsilver = { layout = "art", textBottom = 76, buttons = "tab", tab = DARK_TAB, tabEdge = EDGE, link = WORDS, bar = WORDS,
+	LOOKS.lootsilver = { layout = "art", textBottom = 78, buttons = "pill", tab = PILL_DARK, tabEdge = EDGE, tray = TRAY_DARK, link = WORDS, bar = WORDS,
 		art = { file = LOOT, w = 1024, h = 256, box = { 300, 158, 556, 235 }, scale = 1.2 },
-		frame = { file = LOOT, w = 1024, h = 256, box = { 949, 3, 1006, 60 }, scale = 0.95, x = 16, y = 8 },
-		face = 40, faceAt = { 23, 15 }, text = { x = 82, hy = 14, ny = 28 }, heading = true,
+		frame = { file = LOOT, w = 1024, h = 256, box = { 949, 3, 1006, 60 }, scale = 0.95, x = 18, y = 19 },
+		face = 40, faceAt = { 25, 26 }, text = { x = 90, hy = 14, ny = 38 }, textRight = 24, heading = true,
 		headingFixed = "You received", headingColor = { 0.9, 0.88, 0.8 },
 		name = { 0.78, 0.45, 1 }, line = { 0.85, 0.8, 0.7 } }
-	LOOKS.recipe = { layout = "art", textBottom = 69, buttons = "tab", tab = BROWN_TAB, tabEdge = EDGE_BROWN, link = WORDS, bar = WORDS,
+	LOOKS.recipe = { layout = "art", textBottom = 69, buttons = "pill", tab = PILL_BROWN, tabEdge = EDGE_BROWN, tray = TRAY_BROWN, link = WORDS, bar = WORDS,
 		art = { file = "Interface\\LootFrame\\RecipeToast", w = 512, h = 128, box = { 3, 5, 312, 90 }, scale = 1 },
-		face = 50, faceAt = { 21, 16 }, text = { x = 88, hy = 10, ny = 28 }, heading = true, headingColor = WORDS,
+		face = 52, faceAt = { 21, 14 }, text = { x = 88, hy = 10, ny = 30 }, textRight = 24, heading = true, headingColor = WORDS,
 		name = { 1, 1, 1 }, line = { 0.9, 0.85, 0.75 } }
-	LOOKS.scroll = { layout = "art", textBottom = 63, buttons = "tab", tab = BROWN_TAB, tabEdge = EDGE_BROWN, link = WORDS, bar = WORDS,
+	LOOKS.scroll = { layout = "art", textBottom = 66, buttons = "pill", tab = PILL_BROWN, tabEdge = EDGE_BROWN, tray = TRAY_BROWN, link = WORDS, bar = WORDS,
 		art = { file = "Interface\\AchievementFrame\\UI-Achievement-Alert-Background", w = 512, h = 128,
 			box = { 2, 2, 312, 90 }, scale = 1 },
 		frame = { file = "Interface\\AchievementFrame\\UI-Achievement-IconFrame", w = 128, h = 128,
 			box = { 6, 6, 68, 68 }, scale = 0.8, x = 14, y = 18 },
-		face = 30, faceAt = { 24, 29 }, text = { x = 76, ny = 26 },
+		face = 40, faceAt = { 19, 23 }, text = { x = 84, ny = 32 }, textRight = 34,
 		name = { 1, 1, 1 }, line = { 0.95, 0.9, 0.8 } }
-	LOOKS.lootwin = { layout = "art", textBottom = 83, buttons = "tab", tab = DARK_TAB, tabEdge = EDGE, link = WORDS, bar = WORDS,
+	LOOKS.lootwin = { layout = "art", textBottom = 83, buttons = "pill", itemRows = true, tab = { 0.07, 0.06, 0.05, 0.95 }, tabEdge = { 0.5, 0.5, 0.55 },
+			link = { 0.4, 1, 0.4 }, bar = WORDS,
 		art = { file = "Interface\\LootFrame\\UI-LootPanel", w = 256, h = 256, box = { 3, 3, 192, 254 }, scale = 1 },
-		face = 52, faceAt = { 12, 12 }, text = { x = 14 }, nameAt = { 66, 19, 100 }, nameSize = 8.5, lineAt = { 70, 40, 100 },
-		stack = { x = 15, y = 86, w = 159, h = 21, pitch = 25 },
+		face = 52, faceAt = { 12, 12 }, text = { x = 14 }, nameAt = { 73, 15, 84 }, nameSize = 8.5, lineAt = { 76, 40, 100 },
+		stack = { x = 23, y = 77, w = 148, h = 21, pitch = 25 },
 		name = { 1, 1, 1 }, line = { 0.85, 0.8, 0.7 } }
-	LOOKS.cosmetic = { layout = "art", textBottom = 75, buttons = "tab", tab = DARK_TAB, tabEdge = EDGE, link = WORDS, bar = WORDS,
+	LOOKS.cosmetic = { layout = "art", textBottom = 75, buttons = "pill", tab = PILL_PURPLE, tabEdge = EDGE_PURPLE, tray = TRAY_PURPLE, link = { 0.95, 0.85, 1 }, bar = EDGE_PURPLE,
 		art = { file = "Interface\\LootFrame\\CosmeticToast", w = 512, h = 128, box = { 2, 3, 302, 106 }, scale = 1 },
-		face = 52, faceAt = { 22, 25 }, text = { x = 96, hy = 26, ny = 40 }, textRight = 38, nameSize = 14, heading = true,
+		face = 52, faceAt = { 34, 25 }, text = { x = 96, hy = 26, ny = 40 }, textRight = 38, nameSize = 14, heading = true,
 		headingColor = { 0.92, 0.75, 1 }, name = { 1, 1, 1 }, line = { 0.9, 0.85, 0.95 } }
 end
 -- A text smaller a point at a time till it fits: its words no wider than room
@@ -905,6 +917,7 @@ end
 -- drew; false (Style left out, art missing) and the caller sets a backdrop instead. The
 -- game's backdrop edges have studs for corners, none round. (A field of ns: the main
 -- chunk is at the 200-local cap.)
+ns.EMOTE_TRAY = { fill = { 0, 0, 0, 0.45 }, edge = { 0.62, 0.48, 0.18, 1 } } -- (Classic's tray)
 function ns.EmoteRounded(frame, fill, edge, corner)
 	if not (ns.RoundBox and ns.RoundBox(frame, fill, edge, corner)) then
 		if frame.roundFlat then frame.roundFlat:Hide() end
@@ -931,6 +944,7 @@ local function Panel(style)
 	card.bubble:SetShown(style.panel == "bubble")
 	if panel.wash then panel.wash:SetShown(type(style.panel) == "table" and style.panel.paper == true) end
 	for _, half in ipairs(card.shade) do half:SetShown(style.panel == "shade") end
+	for _, half in ipairs(card.backing) do half:SetShown(style.layout == "wheel") end
 	if style.panel == "visions" then
 		local kind, size, r, g, b = ns.StyleBorder(Look(), "emoteBorder", BORDER_GOLD)
 		if kind == "line" then
@@ -964,21 +978,21 @@ local function Panel(style)
 			panel:SetBackdropColor(0.04, 0.04, 0.05, 0.92)
 		end
 	elseif type(style.panel) == "table" and style.panel.paper then
-		-- (The letter's: the game's own mail paper, the rounded tooltip edge in brown.)
-		panel:SetBackdrop({ bgFile = "Interface\\Stationery\\StationeryTest1",
-			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16,
+		-- (The letter's: the paper of the game's quest window (2026-12-18, the user: the mail
+		-- paper was too bright), the rounded tooltip edge in brown. The paper is a piece of
+		-- QuestBG without its torn edge, drawn inside the edge; the backdrop only draws the edge.)
+		panel:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16,
 			insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-		panel:SetBackdropColor(1, 1, 1, 1)
 		local edge = style.panel.edge
 		panel:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
-		-- (A cream wash over the paper, evening out its darker patches so the
-		-- words read.)
 		if not panel.wash then
 			panel.wash = panel:CreateTexture(nil, "BORDER")
 			panel.wash:SetPoint("TOPLEFT", 4, -4)
 			panel.wash:SetPoint("BOTTOMRIGHT", -4, 4)
 		end
-		panel.wash:SetColorTexture(0.96, 0.91, 0.79, 0.55)
+		panel.wash:SetTexture("Interface\\QuestFrame\\QuestBG")
+		panel.wash:SetTexCoord(0.03, 0.55, 0.03, 0.61)
+		panel.wash:SetVertexColor(1, 1, 1, 1)
 	elseif type(style.panel) == "table" then
 		local own = style.panel
 		if own.edge then
@@ -996,7 +1010,12 @@ local function Panel(style)
 	end
 	card.rule:SetShown(style.rule ~= nil)
 	if style.rule then card.rule:SetColorTexture(style.rule[1], style.rule[2], style.rule[3], 0.45) end
-	card.tray:SetShown(style.tray == true)
+	card.tray:SetShown(style.tray ~= nil)
+	if style.tray then
+		-- (A look's own tray colors, or Classic's. Colors set again, the art kept: nothing per frame.)
+		local own = type(style.tray) == "table" and style.tray
+		ns.EmoteRounded(card.tray, own and own.fill or ns.EMOTE_TRAY.fill, own and own.edge or ns.EMOTE_TRAY.edge, 9)
+	end
 	card.disc:SetShown(style.layout == "wheel")
 	card.discEdge:SetShown(style.layout == "wheel")
 	card.art:SetShown(style.layout == "art")
@@ -1076,6 +1095,9 @@ end
 -- them if the style has one, a line under them for the letter's.
 local function WordButton()
 	local button = CreateFrame("Button", nil, card.front)
+	-- (Two above the front: its round box (a level under) is then over the art's own textures,
+	-- which sit on the front, as the loot window's rows on its art.)
+	button:SetFrameLevel(card.front:GetFrameLevel() + 2)
 	button.text = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	button.text:SetPoint("CENTER")
 	button.back = button:CreateTexture(nil, "BACKGROUND")
@@ -1100,7 +1122,19 @@ local function WordButton()
 	button.pill:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 		edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
 	button.pill:Hide()
-	button.under = button:CreateTexture(nil, "ARTWORK")
+	-- (The loot window's rows: a loot slot, the game's slot border round a small icon, before the words.)
+	button.icon = button:CreateTexture(nil, "ARTWORK")
+	button.icon:SetTexture("Interface\\Icons\\INV_Letter_02")
+	button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	button.icon:SetSize(17, 17)
+	button.icon:SetPoint("LEFT", button, "LEFT", 3, 0)
+	button.slot = button:CreateTexture(nil, "OVERLAY")
+	button.slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+	button.slot:SetSize(31, 31)
+	button.slot:SetPoint("CENTER", button.icon, "CENTER")
+	button.icon:Hide()
+	button.slot:Hide()
+	button.under =button:CreateTexture(nil, "ARTWORK")
 	button.under:SetHeight(1)
 	button.under:SetPoint("TOPLEFT", button.text, "BOTTOMLEFT", 0, -1)
 	button.under:SetPoint("TOPRIGHT", button.text, "BOTTOMRIGHT", 0, -1)
@@ -1533,7 +1567,7 @@ local function Create(parent)
 	-- (The tray behind the emotes, Classic's: a rounded box they sit in, so none hangs in the air.)
 	card.tray = CreateFrame("Frame", nil, card, "BackdropTemplate")
 	card.tray:SetFrameLevel(card:GetFrameLevel() + 2)
-	if not ns.EmoteRounded(card.tray, { 0, 0, 0, 0.45 }, { 0.62, 0.48, 0.18, 1 }, 9) then
+	if not ns.EmoteRounded(card.tray, ns.EMOTE_TRAY.fill, ns.EMOTE_TRAY.edge, 9) then
 		card.tray:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
 			edgeSize = 12, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
 		card.tray:SetBackdropColor(0, 0, 0, 0.4)
@@ -1570,23 +1604,31 @@ local function Create(parent)
 	card.rule:SetHeight(1)
 	-- (The subtitle's: a dark band behind the words, fading out to both ends,
 	-- as a film's subtitles have. Flat where the client can't fade a texture.)
-	card.shade = {}
-	for i, side in ipairs({ "LEFT", "RIGHT" }) do
-		local half = card:CreateTexture(nil, "BACKGROUND")
-		half:SetColorTexture(1, 1, 1, 1)
-		half:SetPoint("TOP")
-		half:SetPoint("BOTTOM")
-		half:SetPoint(side)
-		half:SetPoint(i == 1 and "RIGHT" or "LEFT", card, "CENTER")
-		local clear, dark = 0, 0.6
-		local fromA, toA = i == 1 and clear or dark, i == 1 and dark or clear
-		if not (CreateColor and pcall(half.SetGradient, half, "HORIZONTAL", CreateColor(0, 0, 0, fromA),
-			CreateColor(0, 0, 0, toA))) then
-			half:SetColorTexture(0, 0, 0, 0.35)
+	-- (Darker: 0.6 left the words and the scene behind them mixing, the user, 2026-12-18.)
+	-- The wheel's backing: the same fade, but only behind its name and line (placed as it is laid out).
+	local function Fade(dark, flat, whole)
+		local halves = {}
+		for i, side in ipairs({ "LEFT", "RIGHT" }) do
+			local half = card:CreateTexture(nil, "BACKGROUND")
+			half:SetColorTexture(1, 1, 1, 1)
+			if whole then
+				half:SetPoint("TOP")
+				half:SetPoint("BOTTOM")
+				half:SetPoint(side)
+				half:SetPoint(i == 1 and "RIGHT" or "LEFT", card, "CENTER")
+			end
+			local fromA, toA = i == 1 and 0 or dark, i == 1 and dark or 0
+			if not (CreateColor and pcall(half.SetGradient, half, "HORIZONTAL", CreateColor(0, 0, 0, fromA),
+				CreateColor(0, 0, 0, toA))) then
+				half:SetColorTexture(0, 0, 0, flat)
+			end
+			half:Hide()
+			halves[i] = half
 		end
-		half:Hide()
-		card.shade[i] = half
+		return halves
 	end
+	card.shade = Fade(0.85, 0.6, true)
+	card.backing = Fade(0.8, 0.55)
 	card.discEdge = card:CreateTexture(nil, "BACKGROUND", nil, -1)
 	card.discEdge:SetColorTexture(0.79, 0.64, 0.29, 0.7) -- (a whole circle under the disc: only its rim shows)
 	card.disc = card:CreateTexture(nil, "BACKGROUND")
@@ -1698,6 +1740,7 @@ local function Create(parent)
 		card.disc:SetAlpha(alpha)
 		card.discEdge:SetAlpha(alpha)
 		for _, half in ipairs(card.shade) do half:SetAlpha(alpha) end
+		for _, half in ipairs(card.backing) do half:SetAlpha(alpha) end
 	end
 
 	-- (Moving it: any card dragged where you want it, Move's or a real one, kept
@@ -1849,6 +1892,12 @@ local function StyleButton(style, look, panelButton, word, text)
 		end
 		button.under:SetShown(style.underline == true)
 		button.under:SetColorTexture(color[1], color[2], color[3], 0.8)
+		-- (A loot row: the slot and its icon, the words after them; any other: the words in the middle.)
+		local item = style.itemRows == true
+		button.icon:SetShown(item)
+		button.slot:SetShown(item)
+		button.text:ClearAllPoints()
+		if item then button.text:SetPoint("LEFT", button, "LEFT", 27, 0) else button.text:SetPoint("CENTER") end
 		button.width = math.ceil(button.text:GetStringWidth()) + ((tab or box or pill) and 22 or 8)
 		if pill then button.width = math.max(68, button.width) end -- (rounded ones not tiny)
 		button:SetSize(button.width, BUTTON_H - 2)
@@ -1920,7 +1969,7 @@ function ns.EmoteVisionLay(moment, emotes)
 	end
 	if style.nameSize then
 		local file, _, flags = card.name:GetFont()
-		if file then ns.SetTextFont(card.name, file, style.nameSize * ns.VisionTextScale(), flags) end
+		if file then ns.SetTextFont(card.name, file, style.nameSize * (tonumber(look.emoteTextSize) or 1) * ns.VisionTextScale(), flags) end
 	end
 	if style.noShadow then
 		for _, text in ipairs({ card.name, card.line }) do text:SetShadowOffset(0, 0) end
@@ -2034,6 +2083,10 @@ function ns.EmoteVisionLay(moment, emotes)
 		top = top + card.name:GetStringHeight() + 3
 		card.line:SetPoint("TOP", card, "TOP", 0, -top)
 		card.line:SetWidth(width - 24)
+			if style.fitText then
+				ns.EmoteFitText(card.name, width - 40)
+				ns.EmoteFitText(card.line, width - 24)
+			end
 		top = top + card.line:GetStringHeight() + 10
 		top = top + Rows(buttons, width / 2, top, width - 24)
 		height = top + 14
@@ -2050,7 +2103,7 @@ function ns.EmoteVisionLay(moment, emotes)
 		card.barWidth = width * (style.barShare or 1) - (style.barShare and 0 or 16)
 		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", (width - card.barWidth) / 2, 6)
 		card.close:ClearAllPoints()
-		card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", 2, 2)
+		card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", style.closeAt and style.closeAt[1] or 2, style.closeAt and style.closeAt[2] or 2)
 	elseif style.layout == "art" then
 		-- One piece of the game's own art (LOOKS.lootgold) with the face, words and
 		-- tabs on it; the emotes in rows under it, or in a column on it (stack).
@@ -2089,7 +2142,41 @@ function ns.EmoteVisionLay(moment, emotes)
 		end
 		-- (At a big text size the words are smaller a point at a time till the name
 		-- and the line fit their room, and the line ends above the art's border.)
-		ns.EmoteFitText(card.name, style.nameAt and style.nameAt[3] or (aw - left - right))
+		-- (The loot window's name slot is small: a long name takes a second line there, smaller only
+		-- if two lines still don't fit above its line; every other look's name is one line.)
+		card.name:SetWordWrap(style.nameAt and true or false)
+		card.name.wrapOk = style.nameAt and true or nil -- (Dev's checks: its second line is shown)
+		if style.nameAt then
+			ns.EmoteFitText(card.name, style.nameAt[3] * 1.8, nameTop, nameTop + 16) -- (16: the art's name slot, measured on its sheet: x 70 to 157, y 14 to 30)
+		else
+			-- (A name: smaller on one line down to 70%; if it still doesn't fit it takes a second line,
+			-- smaller only as far as the line under it still ends above the art's border.)
+			local room = aw - left - right
+			local file, size, flags = card.name:GetFont()
+			if file and size then
+				local least = math.max(7, size * 0.7)
+				while size > least and card.name:GetUnboundedStringWidth() > room + 0.5 do
+					size = size - 1
+					ns.SetTextFont(card.name, file, size, flags)
+				end
+				if card.name:GetUnboundedStringWidth() > room + 0.5 then
+					card.name:SetWordWrap(true)
+					card.name.wrapOk = true
+					-- (A name whose first piece is wider than its room is not wrapped but cut with "..." (run qc031:
+					-- "Someone Longername-Tarren Mill" at 150%): smaller till it shows on two lines.)
+					while size > 7 and card.name:GetStringHeight() < size * 1.5 and card.name:GetUnboundedStringWidth() > room + 0.5 do
+						size = size - 1
+						ns.SetTextFont(card.name, file, size, flags)
+					end
+					local _, lineSize = card.line:GetFont()
+					local bottom = style.textBottom or 1e9
+					while size > 7 and card.name:GetStringHeight() > 0 and nameTop + card.name:GetStringHeight() + 2 + (lineSize or 12) * 0.7 > bottom do
+						size = size - 1
+						ns.SetTextFont(card.name, file, size, flags)
+					end
+				end
+			end
+		end
 		local lineTop = style.lineAt and style.lineAt[2] or (nameTop + card.name:GetStringHeight() + 2)
 		if style.lineAt then
 			card.line:SetPoint("TOPLEFT", card, "TOPLEFT", style.lineAt[1], -(pad + style.lineAt[2]))
@@ -2106,6 +2193,8 @@ function ns.EmoteVisionLay(moment, emotes)
 			for i, button in ipairs(buttons) do
 				button.width = stack.w
 				button:SetSize(stack.w, stack.h)
+				-- (The row is a fixed size: a big text size shrinks its word till it clears the pill's ends.)
+				ns.EmoteFitText(button.text, stack.w - (style.itemRows and 33 or 12))
 				button:ClearAllPoints()
 				button:SetPoint("TOPLEFT", card, "TOPLEFT", stack.x, -(pad + stack.y + (i - 1) * stack.pitch))
 				button:Show()
@@ -2114,7 +2203,18 @@ function ns.EmoteVisionLay(moment, emotes)
 			barIn = 14
 		else
 			local top = pad + ah + 6
-			top = top + Rows(buttons, aw / 2, top, aw - 16)
+			if style.tray then
+				-- (The rows in a rounded tray under the art, a little in from its sides.)
+				local trayTop = top - 2
+				local rowsHigh = Rows(buttons, aw / 2, top + 6, aw - 36)
+				card.tray:ClearAllPoints()
+				card.tray:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -trayTop)
+				card.tray:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, -trayTop)
+				card.tray:SetHeight(rowsHigh + 12)
+				top = trayTop + rowsHigh + 14
+			else
+				top = top + Rows(buttons, aw / 2, top, aw - 16)
+			end
 			height = top + 12
 			barIn = 8
 		end
@@ -2125,23 +2225,13 @@ function ns.EmoteVisionLay(moment, emotes)
 	else
 		-- The wheel: a disc, the face in its middle and the name under it, the
 		-- emotes round it (the first at the top), the line under the disc.
-		local middle = width / 2
-		card.discEdge:ClearAllPoints()
-		card.discEdge:SetSize(WHEEL_DISC + 4, WHEEL_DISC + 4)
-		card.discEdge:SetPoint("CENTER", card, "TOPLEFT", middle, -middle)
-		card.disc:ClearAllPoints()
-		card.disc:SetSize(WHEEL_DISC, WHEEL_DISC)
-		card.disc:SetPoint("CENTER", card, "TOPLEFT", middle, -middle)
-		if face then
-			card.portrait:SetPoint("CENTER", card, "TOPLEFT", middle, -middle)
-		end
-		-- (The name under the disc, whole: inside it a long one was cut short.)
-		card.name:SetJustifyH("CENTER")
-		card.name:SetWidth(width + 60)
-		card.name:SetPoint("TOP", card, "TOPLEFT", middle, -width - 2)
-		-- (Each out from the middle till its nearest corner clears the face's
-		-- ring by a little: big words' buttons sat on it, 2026-11-19.)
+		-- (First how far out each emote sits, out from the middle till its nearest
+		-- corner clears the face's ring by a little: big words' buttons sat on it,
+		-- 2026-11-19. The card then as wide as the widest of them: at 150% and with
+		-- six emotes the side ones stuck out past its edge, 2026-12-18.)
+		local midY, width0, half = width / 2, width, width / 2
 		local clear = (face and faceSize / 2 + 2 or 0) + 4
+		local reaches = {}
 		for i, button in ipairs(buttons) do
 			local angle = math.pi / 2 - (i - 1) * 2 * math.pi / #buttons
 			local cos, sin = math.cos(angle), math.sin(angle)
@@ -2153,14 +2243,47 @@ function ns.EmoteVisionLay(moment, emotes)
 				if nx * nx + ny * ny >= clear * clear then break end
 				reach = reach + 1
 			end
+			reaches[i] = reach
+			half = math.max(half, math.abs(cos * reach) + halfW + 4)
+		end
+		width = math.floor(half * 2 + 0.5)
+		local middle = width / 2
+		card.discEdge:ClearAllPoints()
+		card.discEdge:SetSize(WHEEL_DISC + 4, WHEEL_DISC + 4)
+		card.discEdge:SetPoint("CENTER", card, "TOPLEFT", middle, -midY)
+		card.disc:ClearAllPoints()
+		card.disc:SetSize(WHEEL_DISC, WHEEL_DISC)
+		card.disc:SetPoint("CENTER", card, "TOPLEFT", middle, -midY)
+		if face then
+			card.portrait:SetPoint("CENTER", card, "TOPLEFT", middle, -midY)
+		end
+		-- (The name under the disc, whole: inside it a long one was cut short; no
+		-- wider than the card, a long one smaller.)
+		card.name:SetJustifyH("CENTER")
+		card.name:SetWidth(width - 8)
+		if style.fitText then ns.EmoteFitText(card.name, width - 8) end
+		card.name:SetPoint("TOP", card, "TOPLEFT", middle, -width0 - 2)
+		-- (Each out from the middle till its nearest corner clears the face's
+		-- ring by a little: big words' buttons sat on it, 2026-11-19.)
+		for i, button in ipairs(buttons) do
+			local angle = math.pi / 2 - (i - 1) * 2 * math.pi / #buttons
 			button:ClearAllPoints()
-			button:SetPoint("CENTER", card, "TOPLEFT", middle + cos * reach, -middle + sin * reach)
+			button:SetPoint("CENTER", card, "TOPLEFT", middle + math.cos(angle) * reaches[i], -midY + math.sin(angle) * reaches[i])
 			button:Show()
 		end
 		card.line:SetJustifyH("CENTER")
-		card.line:SetWidth(width + 60)
+		card.line:SetWidth(width - 8)
+		if style.fitText then ns.EmoteFitText(card.line, width - 8) end
 		card.line:SetPoint("TOP", card.name, "BOTTOM", 0, -2)
-		height = width + 8 + card.name:GetStringHeight() + card.line:GetStringHeight()
+		height = width0 + 14 + card.name:GetStringHeight() + card.line:GetStringHeight() -- (room under the line: it sat on the edge)
+		-- (A dark band, faded out to both sides, behind the name and the line: they sat on the
+		-- scene and were hard to read, the user, 2026-12-18.)
+		local top, bottom = width0 - 2, height - 4
+		for i, half in ipairs(card.backing) do
+			half:ClearAllPoints()
+			half:SetPoint("TOPLEFT", card, "TOPLEFT", i == 1 and 0 or width / 2, -top)
+			half:SetPoint("BOTTOMRIGHT", card, "TOPLEFT", i == 1 and width / 2 or width, -bottom)
+		end
 	end
 	-- (Whole pixels: the bubble's and the letter's tiled edges went crooked, seams
 	-- showing, on a size from the words' heights.)

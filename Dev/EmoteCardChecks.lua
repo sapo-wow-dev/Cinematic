@@ -16,6 +16,8 @@ local function Cut(text)
 		-- (The offline stand-in's catch-all answers with a table: not an answer.)
 		if type(cut) == "boolean" then return cut end
 	end
+	-- (The stand-in knows a wrapped text's second line is shown, not cut.)
+	if text.wrapOk == true then return false end
 	local room = text:GetWidth() or 0
 	return room > 0 and (text.GetUnboundedStringWidth and text:GetUnboundedStringWidth() or 0) > room + SLACK
 end
@@ -124,8 +126,9 @@ local function ArtChecks(card, case)
 			bad[#bad + 1] = "an emote covers the timer bar (" .. tostring(word.text:GetText()) .. ")"
 		end
 	end
-	if case and case.size == 1 and Cut(card.name) then
-		bad[#bad + 1] = "the name is cut short at 100% (" .. tostring(card.name:GetText()) .. ")"
+	-- (At every size now: run qc031 showed "Someone Longername-Ta..." on three toasts at 150%, only a note.)
+	if case and Cut(card.name) then
+		bad[#bad + 1] = "the name is cut short at " .. tostring(case.size * 100) .. "% (" .. tostring(card.name:GetText()) .. ")"
 	end
 	for _, line in ipairs(bad) do Say("  BAD art: " .. line) end
 	return #bad
@@ -136,7 +139,8 @@ end
 -- tray behind them, and a text or picture running over another frame or the card's edge.
 -- STRICT looks (the restyled ones) fail on each; the others only say so as a note, until
 -- they are restyled too.
-local STRICT = { classic2 = true }
+local STRICT = { classic2 = true, parchment = true, bubble = true, subtitle = true, banner = true, wheel = true,
+	lootgold = true, lootsilver = true, recipe = true, scroll = true, lootwin = true, cosmetic = true }
 local ROUND = { "Tooltip-Border", "Tooltips", "DialogBox-Gold-Border" } -- (edge files with rounded corners)
 local function Rounded(info)
 	local file = type(info) == "table" and info.edgeFile
@@ -187,6 +191,11 @@ local function Shape(card, case)
 	for _, each in ipairs(Buttons(card)) do
 		local rect = Rect(each.button)
 		local held = false
+		-- (The wheel's buttons sit on the disc's rim, each a solid rounded box: held if it overlaps the disc.)
+		if look == "wheel" and rect and card.disc and card.disc:IsShown() and Rect(card.disc) then
+			local disc, back = Rect(card.disc), each.button.pill
+			if back and back:IsShown() and Overlap(disc, rect) then held = true end
+		end
 		for _, back in ipairs(backings) do
 			if Holds(back, rect) then held = true break end
 		end
@@ -200,6 +209,34 @@ local function Shape(card, case)
 				bad[#bad + 1] = "an emote touches the tray's edge: " .. tostring(each.text:GetText())
 			end
 		end
+	end
+	-- Sticking out: no emote and no word past the card's own edge (the wheel's side emotes and a long
+	-- name did, run q90b0), and no word in the last 10 of an art look's piece (its border: the scroll's name touched it).
+	if cardBox then
+		for _, each in ipairs(Buttons(card)) do
+			local rect = Rect(each.button)
+			if rect and not Holds(cardBox, rect) then
+				bad[#bad + 1] = "sticks out: " .. tostring(each.text:GetText()) .. " runs past the card's edge"
+			end
+		end
+		local artBox = card.art:IsShown() and Rect(card.art) or nil
+		local boxes = {}
+		for _, key in ipairs({ "heading", "name", "line" }) do
+			local text = card[key]
+			if text:IsShown() and text:GetLeft() and (text:GetStringWidth() or 0) > 0 then
+				local box = TextRect(text)
+				if text.GetJustifyH and text:GetJustifyH() == "CENTER" then
+					local middle = (text:GetLeft() + text:GetRight()) / 2
+					local half = math.min(text:GetStringWidth(), text:GetRight() - text:GetLeft()) / 2
+					box.left, box.right = middle - half, middle + half
+				end
+				boxes[key] = box
+				if not Holds(cardBox, box) then bad[#bad + 1] = "sticks out: the " .. key .. " runs past the card's edge" end
+				if artBox and box.right > artBox.right - 10 then bad[#bad + 1] = "overlap: the " .. key .. " touches the art's border" end
+			end
+		end
+		-- (The name on the line: a wrapped name ran onto "thanks you." in the loot window, run q2ff3.)
+		if boxes.name and boxes.line and Overlap(boxes.name, boxes.line) then bad[#bad + 1] = "overlap: the name runs into the line" end
 	end
 	-- Overlapping: the texts and the face over each other, and nothing within 4 of the card's rounded edge.
 	local face = card.portrait:IsShown() and Rect(card.portrait) or nil
@@ -218,7 +255,9 @@ local function Shape(card, case)
 		bad[#bad + 1] = "overlap: the face touches the card's edge"
 	end
 	-- (A line cut to "..." : what the first Classic did at 150% on a long one.)
-	if card.line:IsShown() and Cut(card.line) then bad[#bad + 1] = "overlap: the line is cut short" end
+	-- (The game-art looks let a long line wrap onto a second line above the art's border: ArtChecks
+	-- fails one that ends past textBottom or runs to three lines.)
+	if card.line:IsShown() and not (card.textBottom and card.art:IsShown()) and Cut(card.line) then bad[#bad + 1] = "overlap: the line is cut short" end
 	local strict = STRICT[look]
 	for _, line in ipairs(bad) do Say((strict and "  BAD shape: " or "  note: shape: ") .. line) end
 	return strict and #bad or 0

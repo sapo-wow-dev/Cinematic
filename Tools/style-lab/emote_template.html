@@ -29,6 +29,11 @@ figcaption { color: var(--dim); font-size: 12px; margin-bottom: 3px; }
 figcaption.bad { color: var(--bad); }
 canvas { display: block; background: #0b0c0e; border: 1px solid var(--line); border-radius: 4px; }
 .note { color: var(--dim); font-size: 12px; max-width: 90ch; margin-top: 14px; }
+figure { min-width: 190px; }
+textarea.jot { display: block; width: 100%; min-height: 34px; margin-top: 4px; resize: vertical; font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
+textarea.jot.has { border-color: var(--accent); }
+nav .tools { display: flex; gap: 6px; margin: 0 14px 10px; }
+nav .tools button { font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
 </style>
 <nav><h1>Emote Vision lab</h1><p class="meta" id="meta"></p><div id="looks"></div></nav>
 <main id="main"></main>
@@ -55,9 +60,39 @@ function shotOf(c) {
 	return { w: c.w, h: c.h, items: c.items, crop: [x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m] };
 }
 function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; }
+// Notes: one box a card (look + case), kept in this browser (localStorage) as you type; "Copy notes" gathers them all.
+const NOTE_KEY = (look, c) => `emotelab|${DATA.client}|${look.id}|${c.id}`;
+function noteBox(look, c) {
+	const t = el("textarea", { className: "jot", placeholder: "Note on this card…", value: localStorage.getItem(NOTE_KEY(look, c)) || "" });
+	t.classList.toggle("has", !!t.value);
+	t.oninput = () => {
+		if (t.value.trim()) localStorage.setItem(NOTE_KEY(look, c), t.value); else localStorage.removeItem(NOTE_KEY(look, c));
+		t.classList.toggle("has", !!t.value.trim());
+		noteCount();
+	};
+	return t;
+}
+function allNotes() {
+	const out = [];
+	for (const look of DATA.looks) for (const c of look.cases) {
+		const v = (localStorage.getItem(NOTE_KEY(look, c)) || "").trim();
+		if (v) out.push(`${look.name} / ${c.name} (${look.id}, ${c.id}): ${v.replace(/\n+/g, " ")}`);
+	}
+	return out;
+}
+function noteCount() { const b = document.getElementById("copyNotes"); if (b) b.textContent = `Copy notes (${allNotes().length})`; }
 function render() {
 	write();
 	const nav = document.getElementById("looks"); nav.textContent = "";
+	nav.append(el("div", { className: "tools" },
+		el("button", { id: "copyNotes", onclick: async () => {
+			const t = allNotes().join("\n");
+			if (!t) return;
+			try { await navigator.clipboard.writeText(t); } catch (e) { prompt("Copy these notes:", t); }
+			const b = document.getElementById("copyNotes"); b.textContent = "Copied"; setTimeout(noteCount, 1200);
+		} }),
+		el("button", { textContent: "Clear all", onclick: () => { if (allNotes().length && confirm("Delete every note?")) { for (const k of Object.keys(localStorage)) if (k.startsWith("emotelab|")) localStorage.removeItem(k); render(); } } })));
+	noteCount();
 	for (const l of DATA.looks) {
 		const n = bad(l);
 		nav.append(el("a", { className: l.id === ui.look ? "on" : "", onclick: () => { ui.look = l.id; render(); } },
@@ -93,7 +128,7 @@ function render() {
 			draw(canvas, s, ui.zoom);
 			canvas.style.width = Math.round(s.crop[2] * ui.zoom * (ui.game ? GAME_PX : 1)) + "px";
 		}
-		grid.append(el("figure", {}, el("figcaption", { className: c.findings.length ? "bad" : "", textContent: c.name }), canvas));
+		grid.append(el("figure", {}, el("figcaption", { className: c.findings.length ? "bad" : "", textContent: c.name }), canvas, noteBox(look, c)));
 	}
 	main.append(grid);
 	main.append(el("p", { className: "note", textContent: `Drawn by Visions/EmoteVision.lua on the offline stand-in (${DATA.client}, built ${DATA.built}); ` +
@@ -121,7 +156,7 @@ function renderAll() {
 			draw(canvas, s, ui.zoom);
 			canvas.style.width = Math.round(s.crop[2] * ui.zoom * (ui.game ? GAME_PX : 1)) + "px";
 		}
-		grid.append(el("figure", {}, el("figcaption", { className: c.findings.length ? "bad" : "", textContent: `${look.name}: ${c.findings.length} findings` }), canvas));
+		grid.append(el("figure", {}, el("figcaption", { className: c.findings.length ? "bad" : "", textContent: `${look.name}: ${c.findings.length} findings` }), canvas, noteBox(look, c)));
 	}
 	main.append(grid);
 }

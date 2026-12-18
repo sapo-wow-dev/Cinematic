@@ -64,11 +64,13 @@ do
 	Check("classic2: the panel is the round art (or the gold dialog edge where that is out)", card.panel.emoteRound == true
 		or (info and tostring(info.edgeFile):find("DialogBox-Gold-Border", 1, true) ~= nil))
 	Check("classic2: the tray is shown", card and card.tray:IsShown())
-	local pills = 0
-	for _, word in ipairs(card and card.words or {}) do
-		if word:IsShown() and word.pill:IsShown() then pills = pills + 1 end
+	-- (2026-12-18, the user: "use old game buttons": Classic's emotes are the game's own buttons again,
+	-- in the tray; no word buttons.)
+	local gameButtons = 0
+	for _, button in ipairs(card and card.buttons or {}) do
+		if button:IsShown() then gameButtons = gameButtons + 1 end
 	end
-	Check("classic2: every emote is a rounded button", pills > 0 and pills == Shown(card.words), pills)
+	Check("classic2: every emote is the game's own button, no pills", gameButtons > 0 and Shown(card.words) == 0, gameButtons)
 	-- The update that keeps existing players on the first Classic: where none is saved.
 	local fake = { profiles = { Mine = { settings = {} }, Flat = {}, Picked = { settings = { emoteVisionLook = "banner" } } },
 		profileBackups = { Mine = { { settings = {} } } }, deletedProfiles = { Gone = { backups = { { settings = {} } } } } }
