@@ -1343,7 +1343,7 @@ end
 -- open to its own line, lit. A band of one page (Audio, Forever's Shoulder
 -- Cam) its own line, no band line over it. A shot a hub.
 local FOLD_PAGES = {
-	{ "Atmosphere", "Tint", "Atmosphere/Visuals/Tint" }, { "Atmosphere", "Audio", "Atmosphere/Audio" },
+	{ "Atmosphere", "Tint", "Atmosphere/Tint/Tint" }, { "Atmosphere", "Audio", "Atmosphere/Audio" },
 	{ "Camera", "Scenes", "Camera/Cameras/Scenes" }, { "Camera", "Shoulder Cam" },
 	{ "Quality of life", "Fishing", "Quality of life/Helpers/Fishing" },
 	{ "Quality of life", "Master wheel", "Quality of life/Wheels/Master wheel" },

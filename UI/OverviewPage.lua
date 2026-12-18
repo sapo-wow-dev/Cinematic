@@ -44,6 +44,11 @@ local TILES = {
 	{ hub = "Visions", label = "Visions", general = "Visions General", about = "Screen cues for what happens to you." },
 }
 ns.OVERVIEW_TILES = TILES -- (the tests')
+-- Atmosphere's Tint section (2026-12-18, the user: the tint's pages under one Tint): its first page, the
+-- tint's own switch and Show in, is the section's line (labelled Tint, no heading over it), and Zones and
+-- Color tint are indented under it.
+local LEAD_ROW = { page = "Tint", band = "Tint", label = "Tint" }
+ns.OVERVIEW_LEAD = LEAD_ROW -- (the tests')
 
 -- The demo eye (2026-12-18, the user: "could we add the demo eyes to our menu", the
 -- eye before the icon, as the welcome window's; plan Tools/overview-eyes-plan.md): a row
@@ -524,7 +529,13 @@ function ns.MakeOverviewInto(parent, kit)
 			for _, page in ipairs(pages) do
 				if page.name ~= def.general and page.hasSwitch and not page.dev
 					and not (asRow and page.section == asRow.band) then
-					rows[#rows + 1] = { name = page.name, section = page.section }
+					if page.name == LEAD_ROW.page and page.section == LEAD_ROW.band then
+						-- (The Tint section's own line: no heading, the tint's Show in dropdown on it,
+						-- its other pages indented under it.)
+						rows[#rows + 1] = { name = page.name, label = L[LEAD_ROW.label], lead = true }
+					else
+						rows[#rows + 1] = { name = page.name, section = page.section }
+					end
 				end
 			end
 			if asRow then rows[#rows + 1] = { name = def.general, label = L[asRow.label] } end
@@ -560,7 +571,8 @@ function ns.MakeOverviewInto(parent, kit)
 			for _, row in ipairs(rows) do
 				local section = row.section
 				if section and (not area or area.section ~= section) then
-					area = { section = section, label = ns.BandLabel and ns.BandLabel(section) or L[section] }
+					area = { section = section, label = ns.BandLabel and ns.BandLabel(section) or L[section],
+						noHead = section == LEAD_ROW.band }
 					area.frame = CreateFrame("Frame", nil, tile.child)
 					area.frame:SetHeight(ROW_H)
 					area.text = area.frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -584,7 +596,7 @@ function ns.MakeOverviewInto(parent, kit)
 				row.icon = frame:CreateTexture(nil, "ARTWORK")
 				row.icon:SetSize(18, 18)
 				-- (The demo eye takes the icon's place while the mouse is on the row.)
-				local base = (row.head or row.label) and 14 or 2 -- (Auto Cams: in line with the rows over it)
+				local base = (row.head or row.label) and not row.lead and 14 or 2 -- (Auto Cams: in line with the rows over it)
 				row.icon:SetPoint("LEFT", base, 0)
 				row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 				row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
@@ -661,10 +673,12 @@ function ns.MakeOverviewInto(parent, kit)
 					local head = row.head
 					if head and not head.placed then
 						head.placed = true
-						head.frame:ClearAllPoints()
-						head.frame:SetPoint("TOPLEFT", tile.child, "TOPLEFT", 0, -at * ROW_H)
-						head.frame:SetWidth(width)
-						at = at + 1
+						if not head.noHead then
+							head.frame:ClearAllPoints()
+							head.frame:SetPoint("TOPLEFT", tile.child, "TOPLEFT", 0, -at * ROW_H)
+							head.frame:SetWidth(width)
+							at = at + 1
+						end
 					end
 					row.frame:ClearAllPoints()
 					row.frame:SetPoint("TOPLEFT", tile.child, "TOPLEFT", 0, -at * ROW_H)
@@ -672,7 +686,7 @@ function ns.MakeOverviewInto(parent, kit)
 					at = at + 1
 				end
 			end
-			for _, head in ipairs(tile.heads) do head.frame:SetShown(head.placed) end
+			for _, head in ipairs(tile.heads) do head.frame:SetShown(head.placed and not head.noHead) end
 			tile.shownRows = at
 			tile.child:SetSize(width, math.max(1, at * ROW_H))
 		end

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tint section: menu mock</title>
+<style>
+:root{--gold:#ffd100;--text:#f2ead8;--dim:#8d8579;--card:#1a1814;--card2:#12100d;--edge:#3a352c;--page:#0e0c0a;--on:#2f9e4f}
+*{box-sizing:border-box}
+body{margin:0;background:#050505;color:var(--text);font:13px/1.3 "Friz Quadrata TT",Georgia,serif;padding:20px}
+h2{color:var(--gold);font-weight:normal;font-size:16px;margin:26px 0 4px}
+p.n{color:var(--dim);margin:0 0 10px;max-width:980px}
+.row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.win{width:430px;background:var(--page);border:2px solid #5a4a2a;padding:12px 14px}
+.win.wide{width:560px}
+.hd{display:flex;align-items:center;justify-content:space-between;color:var(--gold);font-size:17px;margin-bottom:8px}
+.sec{color:var(--gold);font-size:13px;margin:12px 0 4px;border-top:1px solid var(--edge);padding-top:8px;display:flex;justify-content:space-between;align-items:center}
+.sec.first{border-top:0;margin-top:2px}
+.it{display:flex;align-items:center;gap:8px;height:27px;padding-left:2px}
+.it.sub{padding-left:24px}
+.it i{width:20px;height:20px;border-radius:3px;background:#4a3f8a;border:1px solid #fff4;flex:none}
+.it i.g{background:#2b6b4a}.it i.b{background:#2a4f8a}.it i.p{background:#6a2a7a}.it i.x{background:#555}
+.it span:not(.dd){flex:1}
+.it.dis span{color:var(--dim)}
+.tg{width:38px;height:18px;border-radius:9px;background:var(--on);position:relative;flex:none}
+.tg:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.tg.off{background:#2a2a2a}.tg.off:after{right:auto;left:2px;background:#888}
+.dd{background:var(--on);border-radius:12px;padding:2px 12px;font-size:12px;display:flex;gap:8px;align-items:center;flex:none}
+.dd:after{content:"\25BE";font-size:10px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--edge);margin:10px 0 10px}
+.tab{padding:5px 14px;border:1px solid var(--edge);border-bottom:0;border-radius:6px 6px 0 0;background:#14120f;color:var(--gold);font-size:12px}
+.tab.on{background:var(--card);border-color:#7a6a3a;position:relative;top:1px}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;margin-bottom:8px;color:var(--dim);font-size:12px}
+.card b{color:var(--text);font-weight:normal}
+.wl{width:560px;background:#141210;border:1px solid var(--edge);border-radius:8px;padding:14px}
+.wl h1{margin:0;color:var(--gold);font-size:26px;font-weight:normal}
+.wl small{color:#c9c2b4;display:block;margin-bottom:10px}
+.cards{display:flex;gap:10px}
+.wc{flex:1;border:1px solid var(--edge);border-radius:6px;padding:8px 10px}
+.wc h3{margin:0 0 6px;color:var(--gold);font-size:14px;font-weight:normal}
+.wc .it{height:24px}.wc .it i{border-radius:50%}
+.tag{display:inline-block;background:#3b3114;color:var(--gold);border-radius:8px;font-size:10px;padding:0 6px;margin-left:6px}
+.old{outline:2px dashed #a33;outline-offset:2px}
+.new{outline:2px dashed #3a3;outline-offset:2px}
+ul{margin:4px 0 0 18px;padding:0;color:#d8d0bc;max-width:980px}li{margin:3px 0}
+</style></head><body>
+<div style="color:var(--gold);font-size:20px">Tint: one place in the menu</div>
+<p class="n">Mock only, nothing built. Today (2026-12-18) the tint's three pieces sit as three loose rows in Visuals: Time of day (carrying the tint's Show in dropdown), Zones, Color tint (after Screen Effects). The Show in dropdown reads as if it belonged to Time of day only. Assumption: "both" = Time of day, Zones and Color tint.</p>
+
+<h2>Today</h2>
+<div class="row">
+ <div class="win">
+  <div class="hd">Atmosphere <span class="dd">CineMode</span></div>
+  <div class="sec first">Visuals</div>
+  <div class="it old"><i class="g"></i><span>Time of day</span><span class="dd" style="flex:none">CineMode</span></div>
+  <div class="it old"><i class="g"></i><span>Zones</span><div class="tg"></div></div>
+  <div class="it"><i class="p"></i><span>Letterbox</span><span class="dd">CineMode</span></div>
+  <div class="it"><i class="b"></i><span>Weather</span><div class="tg"></div></div>
+  <div class="it"><i class="g"></i><span>Screen Effects</span><div class="tg"></div></div>
+  <div class="it old"><i class="g"></i><span>Color tint</span><div class="tg"></div></div>
+  <div class="it dis"><i class="x"></i><span>Graphics Boost</span><div class="tg off"></div></div>
+ </div>
+</div>
+
+<h2>Option A (recommended): a Tint section in the sidebar, three pages under it</h2>
+<p class="n">The section heading is the tint's root: its dropdown is the Show in row (Off / CineMode / Always), and it greys the three pages when Off. Each page keeps its own switch, so nothing about what they do changes. Same pattern as the Special Cams section on the Cameras hub.</p>
+<div class="row">
+ <div class="win">
+  <div class="hd">Atmosphere <span class="dd">CineMode</span></div>
+  <div class="sec first new">Tint <span class="dd">CineMode</span></div>
+  <div class="it sub new"><i class="g"></i><span>Time of day</span><div class="tg"></div></div>
+  <div class="it sub new"><i class="g"></i><span>Zones</span><div class="tg"></div></div>
+  <div class="it sub new"><i class="g"></i><span>Color tint</span><div class="tg"></div></div>
+  <div class="sec">Visuals</div>
+  <div class="it"><i class="p"></i><span>Letterbox</span><span class="dd">CineMode</span></div>
+  <div class="it"><i class="b"></i><span>Weather</span><div class="tg"></div></div>
+  <div class="it"><i class="g"></i><span>Screen Effects</span><div class="tg"></div></div>
+  <div class="it dis"><i class="x"></i><span>Graphics Boost</span><div class="tg off"></div></div>
+ </div>
+ <div class="win wide">
+  <div class="hd">Tint &rsaquo; Time of day <span class="tg"></span></div>
+  <div class="card">The color for each part of the day. <b>Show in</b> now lives on the Tint heading, so this page has only the day's colors.</div>
+  <div class="card"><b>Dawn · Day · Golden hour · Dusk · Night</b> (the five phase cards, unchanged)</div>
+  <div class="card" style="color:var(--dim)">Zones and Color tint pages: unchanged, only their place in the list moves.</div>
+ </div>
+</div>
+
+<h2>Option B: one Tint entry, folder tabs inside</h2>
+<p class="n">The tint is one row in Visuals; its three pieces are folder tabs (as before 2026-12-18, and as Vitals / Triggers do). Fewer sidebar rows, but a click deeper, and the Show in dropdown stays on the row.</p>
+<div class="row">
+ <div class="win">
+  <div class="hd">Atmosphere <span class="dd">CineMode</span></div>
+  <div class="sec first">Visuals</div>
+  <div class="it new"><i class="g"></i><span>Tint</span><span class="dd">CineMode</span></div>
+  <div class="it"><i class="p"></i><span>Letterbox</span><span class="dd">CineMode</span></div>
+  <div class="it"><i class="b"></i><span>Weather</span><div class="tg"></div></div>
+  <div class="it"><i class="g"></i><span>Screen Effects</span><div class="tg"></div></div>
+  <div class="it dis"><i class="x"></i><span>Graphics Boost</span><div class="tg off"></div></div>
+ </div>
+ <div class="win wide">
+  <div class="hd">Tint <span class="dd">CineMode</span></div>
+  <div class="tabs"><div class="tab on">Time of day</div><div class="tab">Zones</div><div class="tab">Color tint</div></div>
+  <div class="card"><b>Dawn · Day · Golden hour · Dusk · Night</b> (phase cards). Right-click a tab turns it and everything in it off.</div>
+ </div>
+</div>
+
+<h2>Welcome window</h2>
+<p class="n">Atmosphere card today reads Tint + Letterbox. Both options keep it: the Tint switch there is the tint's root (Show in CineMode, as now). Only change: nothing. Time of day, Zones and Color tint are never separate there.</p>
+<div class="wl">
+ <h1>Cinematic</h1><small>Bring Azeroth to life</small>
+ <div class="cards">
+  <div class="wc"><h3>Interface</h3><div class="it"><i class="g"></i><span>Auto-hide UI</span><div class="tg"></div></div><div class="it"><i class="g"></i><span>Cinematic layout</span><div class="tg"></div></div></div>
+  <div class="wc"><h3>Cameras</h3><div class="it"><i class="g"></i><span>Shoulder Cam</span><div class="tg"></div></div><div class="it"><i class="g"></i><span>Auto Cams</span><div class="tg"></div></div></div>
+  <div class="wc new"><h3>Atmosphere</h3><div class="it"><i class="g"></i><span>Tint</span><div class="tg"></div></div><div class="it"><i class="g"></i><span>Letterbox</span><div class="tg"></div></div></div>
+ </div>
+</div>
+
+<h2>Plan (if you pick A)</h2>
+<ul>
+ <li><b>Options.lua ~5068:</b> add a "Tint" section to Atmosphere's colors table; move Tint (Time of day), Tint Zones, Tint Style into it, ahead of Visuals. Page ids and keys stay.</li>
+ <li><b>Show in row:</b> the section heading takes the tint's Show in dropdown (the Time of day page's top row moves up; same setting key, no migration).</li>
+ <li><b>Switch tree:</b> section root = the tint effect; the three pages stay its children (Frames.lua SHOW_IN_CHILDREN), so Off greys all three.</li>
+ <li><b>Tests:</b> tintpages, pageswitchline, stylebacklinks, Menu Lab (build.py forever --menu-all) and a hub-list shot; luacheck.</li>
+ <li><b>Existing players:</b> no key added, changed or removed; only where rows sit. Not for What's new.</li>
+ <li><b>Performance:</b> nothing per frame; one more section header when the hub list is built.</li>
+</ul>
+</body></html>

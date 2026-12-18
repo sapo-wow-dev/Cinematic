@@ -317,6 +317,38 @@ end
 -- eye, before its icon; the rest none. A click plays the demo with the Settings window (the row's top-level
 -- parent) faded, a notice up with Stop; Stop, the page hiding and the demo's end clear it; a blocked eye
 -- plays nothing and says why; no setting changes. The Screen Effects row's demo is the vignette alone.
+
+-- Atmosphere's Tint section (2026-12-18, the user: Time of day, Zones and Color tint under one Tint): the tint's
+-- own page is the section's line, labelled Tint, with the Show in dropdown, not indented and no heading over it;
+-- Zones and Color tint follow it indented, under no heading of their own; Letterbox starts the Visuals heading.
+do
+	local atmo
+	for _, tile in ipairs(canvas.overviewTiles) do
+		if tile.def.hub == "Atmosphere" then atmo = tile end
+	end
+	Check(atmo ~= nil, "tint section: the Atmosphere tile is there")
+	local order, at = {}, {}
+	for i, row in ipairs(atmo and atmo.rows or {}) do order[i], at[row.name] = row.name, row end
+	local lead = at["Tint"]
+	Check(lead and lead.lead and lead.label == L["Tint"] and lead.head == nil, "tint section: page Tint is the section's line, labelled Tint, no heading")
+	Check(lead and lead.drop and lead.dropOn, "tint section: its line has the Show in dropdown")
+	Check(order[1] == "Tint" and order[2] == "Tint Zones" and order[3] == "Tint Style",
+		"tint section: Tint, Zones, Color tint come first, in that order (" .. table.concat(order, ",") .. ")")
+	for _, name in ipairs({ "Tint Zones", "Tint Style" }) do
+		local row = at[name]
+		Check(row and row.head and row.head.noHead and row.head.section == "Tint", "tint section: " .. name .. " is under the Tint section, no heading drawn")
+		Check(row and row.head and not row.head.frame:IsShown(), "tint section: " .. name .. "'s heading frame stays hidden")
+	end
+	Check(at["Letterbox"] and at["Letterbox"].head and not at["Letterbox"].head.noHead and at["Letterbox"].head.section == "Visuals",
+		"tint section: Letterbox is under the Visuals heading")
+	local visualsAfter = true
+	for i = 4, #order do
+		local row = at[order[i]]
+		if row.head and row.head.section == "Tint" then visualsAfter = false end
+	end
+	Check(visualsAfter, "tint section: no other page is in it")
+end
+
 do
 	local demoOf = ns.OVERVIEW_DEMOS
 	local wanted, have, wrong = 0, 0, {}

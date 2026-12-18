@@ -5062,18 +5062,21 @@ do
 		} },
 		-- (label: the name on its icon, when the page is registered under another)
 		-- (the look and the sound: the visual effects' pages, then Audio)
-		{ name = "Atmosphere", colors = { Visuals = { 0.65, 0.45, 0.9 }, Audio = { 0.3, 0.7, 0.5 } }, pages = {
+		{ name = "Atmosphere", colors = { Tint = { 0.9, 0.6, 0.3 }, Visuals = { 0.65, 0.45, 0.9 }, Audio = { 0.3, 0.7, 0.5 } }, pages = {
 			{ "Effects", "Interface\\Icons\\Spell_Holy_Restoration", label = "General" }, -- (in no section: a band of its own)
 			-- (The tint's three pages since 2026-12-18, each a sidebar entry: Time of day (page "Tint": the tint
-			-- effect's switch and Show in row), Zones, and the Color tint ("Tint Style", after Screen Effects).)
-			{ "Tint", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Time of day", section = "Visuals" },
-			{ "Tint Zones", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Zones", section = "Visuals" },
+			-- effect's switch and Show in row), Zones, and the Color tint ("Tint Style"). Their own section, Tint,
+			-- ahead of Visuals since 2026-12-18 (the user: "they should both fall under a Tint section"); the
+			-- Overview shows page "Tint" as the section's own line, UI/OverviewPage.lua LEAD_ROW.)
+			{ "Tint", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Time of day", section = "Tint" },
+			{ "Tint Zones", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Zones", section = "Tint" },
+			{ "Tint Style", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Color tint", section = "Tint" },
 			{ "Letterbox", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", section = "Visuals" },
 			-- (Weather: its own icon since 2026-11-23, out of General; its Style tab the Style hub's.)
 			{ "Weather", "Interface\\Icons\\Spell_Frost_IceStorm", section = "Visuals" },
 			-- (Screen Effects: its own icon since 2026-12-06, out of General.)
 			{ "Screen Effects", "Interface\\Icons\\Spell_Shadow_DetectInvisibility", section = "Visuals" },
-			{ "Tint Style", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Color tint", section = "Visuals" },
+
 			{ "Graphics+", "Interface\\Icons\\INV_Misc_Gem_Pearl_04", label = "Graphics Boost", section = "Visuals" },
 			{ "Audio", "Interface\\Icons\\INV_Misc_Drum_01", section = "Audio" },
 			-- (The effects' looks: a Style tab on each effect's page since 2026-12-11, tabOf it.)

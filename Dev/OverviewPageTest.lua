@@ -140,6 +140,42 @@ ns.TestKit.Define({
 			end
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
+		-- The Tint section (2026-12-18): Atmosphere's tile shows Tint (the tint's own page, with Show in) as
+		-- the section's line, Zones and Color tint indented under it, then the Visuals heading; the name opens
+		-- the Time of day page; the page's sidebar line sits under a Tint section ahead of Visuals.
+		{ key = "tint", title = "Tint section: its line, Zones and Color tint under it, the sidebar", run = function(r)
+			pcall(ns.OpenCineModeOverview)
+			r:Sleep(1)
+			local canvas = OverviewBody()
+			if not canvas then return r:Fail("no Overview page") end
+			local atmo
+			for _, tile in ipairs(canvas.overviewTiles or {}) do
+				if tile.def.hub == "Atmosphere" then atmo = tile end
+			end
+			if not atmo then return r:Skip("no Atmosphere tile here") end
+			local at = {}
+			for _, row in ipairs(atmo.rows) do at[row.name] = row end
+			local lead, zones, look, box = at["Tint"], at["Tint Zones"], at["Tint Style"], at["Letterbox"]
+			r:Verdict(lead and zones and look and box, "the Tint, Zones, Color tint and Letterbox rows are made")
+			if not (lead and zones and look and box) then return end
+			r:Verdict(lead.frame:IsShown() and zones.frame:IsShown() and look.frame:IsShown(),
+				"the three rows show")
+			r:Verdict(lead.text:GetText() == ns.L["Tint"], ("the line reads Tint (%s)"):format(tostring(lead.text:GetText())))
+			r:Verdict(lead.drop and lead.drop:IsShown(), "the Tint line has the Show in dropdown")
+			local top = function(row) return row.frame:GetTop() end
+			r:Verdict(top(lead) > top(zones) and top(zones) > top(look) and top(look) > top(box),
+				("top to bottom: Tint, Zones, Color tint, then Letterbox (%s, %s, %s, %s)"):format(top(lead) or "?", top(zones) or "?", top(look) or "?", top(box) or "?"))
+			local x = function(row) return row.icon:GetLeft() end
+			r:Verdict(x(zones) > x(lead) and x(look) == x(zones), ("Zones and Color tint indented under Tint (%s, %s, %s)"):format(x(lead) or "?", x(zones) or "?", x(look) or "?"))
+			r:Verdict(zones.head and not zones.head.frame:IsShown() and look.head and not look.head.frame:IsShown(), "no heading drawn over Zones")
+			r:Verdict(box.head and box.head.frame:IsShown() and box.head.frame:GetTop() < top(look), "the Visuals heading is under Color tint")
+			r:Shot("Overview: Atmosphere's Tint section", { behind = SettingsPanel })
+			lead.goes:GetScript("OnClick")(lead.goes)
+			r:Sleep(1)
+			r:Verdict(not canvas:IsVisible(), "a click on Tint opens its page (the Time of day page)")
+			r:Shot("Atmosphere > Time of day, the left list under its Tint section", { behind = SettingsPanel })
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end },
 		-- The demo eyes (2026-12-18, UI/DemoEye.lua; Tools/overview-eyes-plan.md): the eye on the
 		-- Screen Effects row plays the vignette with the Settings window faded and a Stop notice up;
 		-- Stop brings the window back; closing the settings mid-demo ends it too.
