@@ -705,6 +705,23 @@ Leads left (not built): UpdateFrames' full walk every 2 s (DIRTY_FULL_EVERY, 0.7
 detached parts' SetAlpha every fade step (threshold 0.02), garbage of UpdateReadyOnly and
 BuildManagedListStep (source unconfirmed: bench `/cine debug perf` first).
 
+2026-12-18 /perf (forever, normal run 15:36, CineMode, 0.581 ms a frame real, 39.6 KB/s). Two fixes:
+1. Tint redraw busy flag (a3bcd62d, card 2026-12-18-tint-redraw-busy.md): a drift, clock or settings redraw
+set pace.busy, so the tick's second half ran once more for nothing ("tick rest ran: tint" 1.5 runs a
+second, ~0.5 ms a run). Expected ~0.005-0.010 ms a frame. Offline tintbusymatrix: redraws 2 runs -> 1,
+a fade one run fewer, every colour the same. Not yet measured in game (perf tickpace).
+2. Scan addon rows' UIParent child lists (cfbce2d2, card 2026-12-18-scan-kids-list.md):
+BuildManagedListStep 11.2 KB/s (+8.6 since 12-07) was ~6 fresh {UIParent:GetChildren()} tables a round;
+partsplit qbb6f weighed the round at 57.3 KB (addon frames 37.6, one top level walk 9.1, scanner 6 9.1).
+ScanAddonFrames now fills one kept list a call. Measured q18bb (same step, after): addon frames 37.6 ->
+0.0 KB and 0.82 -> 0.05 ms, the round 57.3 -> 9.5 KB (14 -> 12 steps: scanner 6 made 0 KB and 0.014 ms
+this time, 9.1 KB before: not this fix's doing, what it is not known). Left: the top level frames walk,
+8.2 KB, 0.87 ms (ScanTopLevelFrames, same kept-list change), a recording to see the KB/s fall.
+Leads from the same dig, not built: PlayerFrame's secret fade runs as whole frames passes (manaSecret
+keeps fadeOnly false, Frames.lua ~18111, ~0.012 ms a frame profiled, medium risk); the in-fight timer
+pass finds nothing but 8 CompactPartyFrame regions put back (what resets them is not known);
+UpdateFrames' profiler count strings (most of its 4.18 KB a call, probably, not measured).
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's
