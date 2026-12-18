@@ -27,6 +27,14 @@ Date: 2026-12-18. Runs: 5 (budget 3; the register above lists 4: q6d4d, 12 pass,
 - Memory note emote-vision-lab.md: any card look change goes through the lab before a game run.
 - Not changed, and why: a queue rule forcing the lab before an emotefit run needs a hook in testqueue.py; not built, the memory note says it.
 
+## Runs 6 to 8 (the Classic restyle: rounded corners, a tray, rounded buttons)
+- Run 6 (q2d9e): all checks passed, but the shots showed the new Classic flat, its edges dim and thin. The checks measured place and size only, and the lab drew a bolder line than the game, so neither could see it. Needed: a lab that draws the game's edge art as the game does, and a measure of how visible a line is.
+- Run 7 (q6afe): after the lab was rebuilt (edge ink measure) and the border switched to the game's gold dialog edge, 4 pass; the shots showed a clear frame but square stud corners (the art's own corners), so "rounded" was half met. The lab could not have shown it: its stand-in was the game's edge, which has studs.
+- Run 8 (q0bd0): the addon's round art (ns.RoundBox) for panel, tray and buttons: 4 pass, all shots clean, round corners and a bright line.
+- Common cause: I judged "rounded" and "visible" from checks that did not measure them. Each was found only by opening the shots.
+- Changes: the lab draws game edge art per pixel and has an edge-ink finding (dim line); Dev/EmoteCardChecks.lua Shape (square corners, hanging emotes, touching the tray edge) now reads the round art too (frame.emoteRound); ns.EmoteRounded in Visions/EmoteVision.lua; the lab draws a "round" item for it.
+- Not changed: the lab's round box is a stand-in, so the real art is only checked in the game.
+
 ## Cause
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
 cause: missed-state

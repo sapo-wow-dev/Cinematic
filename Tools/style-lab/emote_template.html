@@ -35,15 +35,18 @@ canvas { display: block; background: #0b0c0e; border: 1px solid var(--line); bor
 <script>
 const DATA = /*DATA*/null;
 /*PAINT*/
-const ui = { look: DATA.looks[0].id, case: "all", zoom: 1 };
+const ui = { look: DATA.looks[0].id, case: "all", zoom: 1, game: true };
+// One UI unit is this many screen pixels at the player's UI scale (0.64 on 1440 high).
+const GAME_PX = 1.2;
 const bad = (look) => look.cases.reduce((n, c) => n + c.findings.length, 0);
 function hash() {
 	const h = new URLSearchParams(location.hash.slice(1));
-	if (h.has("look") && DATA.looks.some(l => l.id === h.get("look"))) ui.look = h.get("look");
+	if (h.has("look") && (h.get("look") === "_edges" || h.get("look") === "_all" || DATA.looks.some(l => l.id === h.get("look")))) ui.look = h.get("look");
 	if (h.has("case")) ui.case = h.get("case");
 	if (h.has("zoom")) ui.zoom = +h.get("zoom") || 1;
+	if (h.has("game")) ui.game = h.get("game") !== "0";
 }
-function write() { history.replaceState(null, "", `#look=${ui.look}&case=${ui.case}&zoom=${ui.zoom}`); }
+function write() { history.replaceState(null, "", `#look=${ui.look}&case=${ui.case}&zoom=${ui.zoom}&game=${ui.game ? 1 : 0}`); }
 // The card's box with what it draws out past it (a bubble's face, the wheel's emotes), a margin round.
 function shotOf(c) {
 	let x0 = 0, y0 = 0, x1 = c.w, y1 = c.h;
@@ -60,6 +63,10 @@ function render() {
 		nav.append(el("a", { className: l.id === ui.look ? "on" : "", onclick: () => { ui.look = l.id; render(); } },
 			el("span", { textContent: l.name }), el("span", { className: "n" + (n ? " bad" : ""), textContent: String(n || "ok") })));
 	}
+	nav.append(el("a", { className: ui.look === "_edges" ? "on" : "", onclick: () => { ui.look = "_edges"; render(); } }, el("span", { textContent: "Edge candidates" })));
+	nav.prepend(el("a", { className: ui.look === "_all" ? "on" : "", onclick: () => { ui.look = "_all"; render(); } }, el("span", { textContent: "All looks (one case)" })));
+	if (ui.look === "_all") return renderAll();
+	if (ui.look === "_edges") return renderEdges();
 	const look = DATA.looks.find(l => l.id === ui.look);
 	const main = document.getElementById("main"); main.textContent = "";
 	main.append(el("h2", { textContent: look.name }));
@@ -70,9 +77,11 @@ function render() {
 			onclick: () => { ui.case = id; render(); } }));
 	}
 	for (const z of [1, 1.5, 2]) bar.append(el("button", { className: ui.zoom === z ? "on" : "", textContent: z + "x", onclick: () => { ui.zoom = z; render(); } }));
+	bar.append(el("button", { className: ui.game ? "on" : "", textContent: "As in game (" + GAME_PX + " px)", onclick: () => { ui.game = !ui.game; render(); } }));
 	main.append(bar);
 	const shown = look.cases.filter(c => ui.case === "all" || c.id === ui.case);
 	const finds = shown.flatMap(c => c.findings.map(f => `${c.name}: ${f}`));
+	// (What the Lua checks can't see: how bright an edge's line is once tinted. Under 0.9 px of white line is dim: the tooltip border tinted gold is 0.47, the dialog gold border 1.3.)
 	if (finds.length) { const ul = el("ul", { className: "findings" }); for (const f of finds) ul.append(el("li", { textContent: f })); main.append(ul); }
 	else main.append(el("p", { className: "clean", textContent: "The checks found nothing in these cases." }));
 	const grid = el("div", { className: "grid" });
@@ -80,8 +89,9 @@ function render() {
 		const canvas = el("canvas");
 		if (c.items.length) {
 			const s = shotOf(c);
+				if (ui.game) { s.px = GAME_PX; canvas.style.imageRendering = "pixelated"; }
 			draw(canvas, s, ui.zoom);
-			canvas.style.width = Math.round(s.crop[2] * ui.zoom) + "px";
+			canvas.style.width = Math.round(s.crop[2] * ui.zoom * (ui.game ? GAME_PX : 1)) + "px";
 		}
 		grid.append(el("figure", {}, el("figcaption", { className: c.findings.length ? "bad" : "", textContent: c.name }), canvas));
 	}
@@ -90,8 +100,70 @@ function render() {
 		`the checks are the in-game test's own (Dev/EmoteCardChecks.lua). Art from the game's export (${DATA.real} files); left out: ${(DATA.missing || []).join(", ") || "nothing"}. ` +
 		`Text widths are the stand-in's guess, the portrait is a stand-in icon: only the game shows the final result.` }));
 }
+// Every look's card for ONE case side by side: the contact sheet, so no look goes unseen.
+function renderAll() {
+	const main = document.getElementById("main"); main.textContent = "";
+	main.append(el("h2", { textContent: "All looks" }));
+	const cases = DATA.looks[0].cases;
+	const id = ui.case === "all" || !cases.some(c => c.id === ui.case) ? "ach" : ui.case;
+	const bar = el("div", { className: "bar" });
+	for (const c of cases) bar.append(el("button", { className: id === c.id ? "on" : "", textContent: c.name, onclick: () => { ui.case = c.id; render(); } }));
+	bar.append(el("button", { className: ui.game ? "on" : "", textContent: "As in game (" + GAME_PX + " px)", onclick: () => { ui.game = !ui.game; render(); } }));
+	for (const z of [1, 1.5, 2]) bar.append(el("button", { className: ui.zoom === z ? "on" : "", textContent: z + "x", onclick: () => { ui.zoom = z; render(); } }));
+	main.append(bar);
+	const grid = el("div", { className: "grid" });
+	for (const look of DATA.looks) {
+		const c = look.cases.find(c => c.id === id);
+		const canvas = el("canvas");
+		if (c.items.length) {
+			const s = shotOf(c);
+			if (ui.game) { s.px = GAME_PX; canvas.style.imageRendering = "pixelated"; }
+			draw(canvas, s, ui.zoom);
+			canvas.style.width = Math.round(s.crop[2] * ui.zoom * (ui.game ? GAME_PX : 1)) + "px";
+		}
+		grid.append(el("figure", {}, el("figcaption", { className: c.findings.length ? "bad" : "", textContent: `${look.name}: ${c.findings.length} findings` }), canvas));
+	}
+	main.append(grid);
+}
+// Each candidate edge on the same dark panel, in the card's own gold and in the art's own color, at the game's scale.
+function renderEdges() {
+	const main = document.getElementById("main"); main.textContent = "";
+	main.append(el("h2", { textContent: "Edge candidates" }));
+	const bar = el("div", { className: "bar" });
+	bar.append(el("button", { className: ui.game ? "on" : "", textContent: "As in game (" + GAME_PX + " px)", onclick: () => { ui.game = !ui.game; render(); } }));
+	for (const z of [1, 1.5, 2, 3]) bar.append(el("button", { className: ui.zoom === z ? "on" : "", textContent: z + "x", onclick: () => { ui.zoom = z; render(); } }));
+	main.append(bar);
+	const grid = el("div", { className: "grid" });
+	for (const cand of DATA.candidates) {
+		for (const [tint, tc] of [["art color", [1, 1, 1, 1]], ["gold", [0.85, 0.68, 0.25, 1]]]) {
+			const w = 220, h = 90, m = 8;
+			const items = [{ k: "backdrop", x: m, y: m, w, h, a: 1, edge: cand.edge, edgeSize: cand.size, insets: [cand.inset, cand.inset, cand.inset, cand.inset], bgColor: [0.04, 0.04, 0.05, 0.92], edgeColor: tc },
+				{ k: "text", x: m + 16, y: m + 14, w: w - 32, h: 22, a: 1, text: "Aelwyn", size: 16, ax: "l", justH: "LEFT", color: [1, 0.82, 0] },
+				{ k: "text", x: m + 16, y: m + 40, w: w - 32, h: 18, a: 1, text: "waves at you.", size: 12, ax: "l", justH: "LEFT", color: [1, 1, 1] }];
+			const s = { w: w + 2 * m, h: h + 2 * m, items, crop: [0, 0, w + 2 * m, h + 2 * m] };
+			const canvas = el("canvas");
+			if (ui.game) { s.px = GAME_PX; canvas.style.imageRendering = "pixelated"; }
+			draw(canvas, s, ui.zoom);
+			canvas.style.width = Math.round(s.w * ui.zoom * (ui.game ? GAME_PX : 1)) + "px";
+			grid.append(el("figure", {}, el("figcaption", { textContent: `${cand.name}, ${tint}, edgeSize ${cand.size}, edge ink ${edgePeak(items[0]).toFixed(2)} px of white line` }), canvas));
+		}
+	}
+	main.append(grid);
+}
 document.getElementById("meta").textContent = `${DATA.client} · ${DATA.looks.length} looks · ${DATA.newCount} new findings · built ${DATA.built}`;
 addEventListener("hashchange", () => { hash(); render(); });
 hash();
-Promise.all([loadAssets(), ...['16px "Marcellus"', '16px "Archivo Narrow"'].map(f => document.fonts.load(f).catch(() => {}))]).then(render);
+// (What the Lua checks can't see: how bright an edge's line is once tinted. Under 0.9 px of white
+// line is dim: the tooltip border tinted gold is 0.47, the dialog gold border 1.3. Added to each
+// case's findings once the art is loaded, so the counts and captions carry it.)
+function visibility() {
+	for (const look of DATA.looks) for (const c of look.cases) {
+		for (const it of c.items) {
+			if (it.k !== "backdrop" || !it.edge) continue;
+			const p = edgePeak(it);
+			if (p !== null && p < 0.9) { c.findings.push(`lab: an edge line is dim (${p.toFixed(2)} px of white line, ${it.edge.split("\\").pop()}, ${Math.round(it.w)}x${Math.round(it.h)})`); break; }
+		}
+	}
+}
+Promise.all([loadAssets(), ...['16px "Marcellus"', '16px "Archivo Narrow"'].map(f => document.fonts.load(f).catch(() => {}))]).then(() => { visibility(); render(); });
 </script>

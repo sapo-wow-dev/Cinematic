@@ -131,6 +131,99 @@ local function ArtChecks(card, case)
 	return #bad
 end
 
+-- What a player sees as unprofessional, measured (asked for by the user, 2026-12-18, of the
+-- first Classic's card): hard square corners, emotes hanging in the air with no panel or
+-- tray behind them, and a text or picture running over another frame or the card's edge.
+-- STRICT looks (the restyled ones) fail on each; the others only say so as a note, until
+-- they are restyled too.
+local STRICT = { classic2 = true }
+local ROUND = { "Tooltip-Border", "Tooltips", "DialogBox-Gold-Border" } -- (edge files with rounded corners)
+local function Rounded(info)
+	local file = type(info) == "table" and info.edgeFile
+	if type(file) ~= "string" then return false end
+	for _, part in ipairs(ROUND) do
+		if file:find(part, 1, true) then return true end
+	end
+	return false
+end
+local function Backdrop(frame)
+	if not (frame and frame.IsShown and frame:IsShown()) then return nil end
+	if rawget(frame, "emoteRound") == true then return nil end -- (the round art: no backdrop left)
+	local info = rawget(frame, "backdropInfo")
+	if type(info) ~= "table" and frame.GetBackdrop then
+		local got = frame:GetBackdrop()
+		info = type(got) == "table" and got.bgFile and got or nil
+	end
+	return type(info) == "table" and info or nil
+end
+local function Shape(card, case)
+	local look = case.look
+	local bad = {}
+	local cardBox = Rect(card)
+	-- Square corners: the panel's and the tray's edge a plain line (or none), the emotes square tabs.
+	local panelInfo = Backdrop(card.panel)
+	-- (The addon's own round art (ns.EmoteRounded) is no backdrop: its frame says so.)
+	local panelRound = card.panel.emoteRound == true and card.panel:IsShown()
+	if panelInfo and not Rounded(panelInfo) then bad[#bad + 1] = "square corners: the panel has no rounded edge" end
+	local trayInfo = Backdrop(card.tray)
+	if trayInfo and not Rounded(trayInfo) then bad[#bad + 1] = "square corners: the tray has no rounded edge" end
+	for _, each in ipairs(Buttons(card)) do
+		local box = each.button
+		local square = box.back and box.back:IsShown() or (box.edges and box.edges[1] and box.edges[1]:IsShown())
+		if square and not (box.pill and box.pill:IsShown()) then
+			bad[#bad + 1] = "square corners: an emote is a square tab (" .. tostring(each.text:GetText()) .. ")"
+			break
+		end
+	end
+	-- Hanging in the air: each emote inside some backing (the tray, panel, art or bubble).
+	local backings = {}
+	for _, frame in ipairs({ card.tray, card.panel, card.bubble, card.art }) do
+		if frame and frame:IsShown() and (frame ~= card.panel or panelInfo or panelRound) and Rect(frame) then
+			backings[#backings + 1] = Rect(frame)
+		end
+	end
+	if card.shade and card.shade[1] and card.shade[1]:IsShown() then backings[#backings + 1] = cardBox end
+	if card.disc and card.disc:IsShown() and look == "wheel" then backings[#backings + 1] = cardBox end
+	for _, each in ipairs(Buttons(card)) do
+		local rect = Rect(each.button)
+		local held = false
+		for _, back in ipairs(backings) do
+			if Holds(back, rect) then held = true break end
+		end
+		if rect and not held then
+			bad[#bad + 1] = "hanging in the air: " .. tostring(each.text:GetText()) .. " is not inside any panel, tray or art"
+		end
+		-- (and an emote with a tray: inside it with room, not on its curve)
+		if rect and card.tray:IsShown() and Rect(card.tray) then
+			local tray = Rect(card.tray)
+			if rect.left < tray.left + 3 or rect.right > tray.right - 3 or rect.top > tray.top - 3 or rect.bottom < tray.bottom + 3 then
+				bad[#bad + 1] = "an emote touches the tray's edge: " .. tostring(each.text:GetText())
+			end
+		end
+	end
+	-- Overlapping: the texts and the face over each other, and nothing within 4 of the card's rounded edge.
+	local face = card.portrait:IsShown() and Rect(card.portrait) or nil
+	local edge = cardBox and { left = cardBox.left + 4, right = cardBox.right - 4, top = cardBox.top - 4, bottom = cardBox.bottom + 4 }
+	for _, key in ipairs({ "heading", "name", "line" }) do
+		-- (Only a left-aligned text's box is its words: a centered one's starts at its room's edge.)
+		local left = card[key].GetJustifyH and card[key]:GetJustifyH() == "LEFT"
+		local box = left and TextRect(card[key]) or nil
+		if box and face and Overlap(box, face) and look ~= "wheel" then bad[#bad + 1] = "overlap: the " .. key .. " covers the face" end
+		if box and edge and card.art and not card.art:IsShown() and not Holds(edge, box) and look ~= "bubble" then
+			bad[#bad + 1] = "overlap: the " .. key .. " touches the card's edge"
+		end
+		if box and card.tray:IsShown() and Overlap(box, Rect(card.tray)) then bad[#bad + 1] = "overlap: the " .. key .. " runs into the tray" end
+	end
+	if face and edge and card.art and not card.art:IsShown() and not Holds(edge, face) and look ~= "bubble" then
+		bad[#bad + 1] = "overlap: the face touches the card's edge"
+	end
+	-- (A line cut to "..." : what the first Classic did at 150% on a long one.)
+	if card.line:IsShown() and Cut(card.line) then bad[#bad + 1] = "overlap: the line is cut short" end
+	local strict = STRICT[look]
+	for _, line in ipairs(bad) do Say((strict and "  BAD shape: " or "  note: shape: ") .. line) end
+	return strict and #bad or 0
+end
+
 -- One card measured: a line per button, and its problems counted.
 local function Measure(case, card)
 	local problems = 0
@@ -197,6 +290,7 @@ local function Measure(case, card)
 	end
 	Say("  texts: " .. table.concat(sizes, "; "))
 	if card.art and card.art:IsShown() then problems = problems + ArtChecks(card, case) end
+	problems = problems + Shape(card, case)
 	return problems
 end
 

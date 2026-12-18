@@ -716,7 +716,12 @@ end
 -- everything centered) or "wheel"; buttons: "panel" (the game's buttons),
 -- "link" (words), "tab" (words on a dark tab) or "box" (words in a frame).
 local LOOKS = {
+	-- (The old Classic: kept as it was, for the players who have it picked. Classic is the
+	-- one under it, from 2026-12-18: a rounded panel, the emotes as rounded buttons in a
+	-- rounded tray, and nothing hanging in the air.)
 	classic = { layout = "left", width = 300, panel = "visions", buttons = "panel", bar = GOLD, close = true },
+	classic2 = { layout = "left", width = 300, panel = "rounded", buttons = "pill", tray = true, fitText = true, bar = GOLD, barInset = 6,
+		close = true, closeAt = { -7, -7 }, tab = { 0.17, 0.13, 0.07, 1 }, tabEdge = { 0.85, 0.68, 0.25 }, link = GOLD },
 	-- (Its words nearly black-brown: lighter browns were hard to read on the paper.)
 	parchment = { layout = "left", width = 290, buttons = "tab", tab = { 0.42, 0.27, 0.1, 0.3 }, close = true,
 		tabEdge = { 0.3, 0.18, 0.06 },
@@ -818,13 +823,14 @@ function ns.EmoteArtPiece(texture, piece)
 	texture:SetSize(w, h)
 	return w, h
 end
-local LOOK_ORDER = { "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
+local LOOK_ORDER = { "classic2", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
 	"lootgold", "lootsilver", "recipe", "scroll", "lootwin", "cosmetic" }
-local LOOK_NAMES = { classic = "Classic", parchment = "Parchment letter", bubble = "Speech bubble",
+local LOOK_NAMES = { classic2 = "Classic", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble",
 	subtitle = "Subtitle", banner = "Banner", wheel = "Wheel", lootgold = "Loot toast", lootsilver = "Item received",
 	recipe = "Recipe toast", scroll = "Achievement scroll", lootwin = "Loot window", cosmetic = "Cosmetic toast" }
 local LOOK_TIPS = {
-	classic = "A dark panel with the Visions Style border and the emotes as buttons.",
+	classic2 = "A dark panel with rounded corners, and the emotes as rounded buttons in a tray under the words.",
+	classic = "The first Classic: a dark panel with the Visions Style border and the emotes as the game's buttons.",
 	parchment = "A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes " ..
 		"on brown tabs.",
 	bubble = "The game's own chat bubble, as speech from behind you, pointing at their face.",
@@ -840,7 +846,8 @@ local LOOK_TIPS = {
 	lootwin = "The game's loot window: their face in the ring, the emotes as loot rows.",
 	cosmetic = "The game's purple cosmetic toast, for the big moments.",
 }
-DEFAULTS.emoteVisionLook = "classic"
+-- (Classic, the rounded one, for new players. A saved "classic" stays the old look.)
+DEFAULTS.emoteVisionLook = "classic2"
 -- The banner's heading over the name, by moment.
 local HEADINGS = { Buff = "A KINDNESS", Res = "SAVED", Emote = "A GREETING", Summon = "SUMMONED",
 	Trade = "A FAIR TRADE", Level = "LEVEL UP", Dungeon = "VICTORY", Duel = "THE DUEL", Join = "WELCOME",
@@ -870,8 +877,8 @@ end
 local Hide, Next
 
 local function LookNow()
-	local style = LOOKS[ns.EmoteOpt("emoteVisionLook")] or LOOKS.classic
-	if style.art and not ns.EmoteArtOk(style) then return LOOKS.classic end
+	local style = LOOKS[ns.EmoteOpt("emoteVisionLook")] or LOOKS.classic2
+	if style.art and not ns.EmoteArtOk(style) then return LOOKS.classic2 end
 	return style
 end
 
@@ -893,10 +900,33 @@ local function Place()
 		math.floor((tonumber(ns.EmoteOpt("emoteVisionY")) or 260) / scale + 0.5))
 end
 
+-- A rounded box in the addon's own round panel art (Style's ns.RoundBox: a fill and a thin
+-- line, both with round corners), for Classic's panel, tray and buttons. Gives whether it
+-- drew; false (Style left out, art missing) and the caller sets a backdrop instead. The
+-- game's backdrop edges have studs for corners, none round. (A field of ns: the main
+-- chunk is at the 200-local cap.)
+function ns.EmoteRounded(frame, fill, edge, corner)
+	if not (ns.RoundBox and ns.RoundBox(frame, fill, edge, corner)) then
+		if frame.roundFlat then frame.roundFlat:Hide() end
+		return false
+	end
+	if not frame.emoteRound then
+		frame.emoteRound = true
+		frame:SetBackdrop(nil) -- (once: the old edge and fill gone, the round art in their place)
+	end
+	return true
+end
+
 -- The panel behind the words, as the style says (classic: Visions Style's
 -- border).
 local function Panel(style)
 	local panel = card.panel
+	if panel.emoteRound and style.panel ~= "rounded" then
+		-- (Another look's panel: the round art off, its own backdrop set below.)
+		panel.emoteRound = false
+		if ns.HideThemeSlice then ns.HideThemeSlice(panel) end
+		if panel.roundFlat then panel.roundFlat:Hide() end
+	end
 	panel:SetShown(style.panel ~= nil and style.panel ~= "bubble" and style.panel ~= "shade")
 	card.bubble:SetShown(style.panel == "bubble")
 	if panel.wash then panel.wash:SetShown(type(style.panel) == "table" and style.panel.paper == true) end
@@ -916,6 +946,23 @@ local function Panel(style)
 			panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
 		end
 		panel:SetBackdropColor(0.04, 0.04, 0.05, 0.9)
+	elseif style.panel == "rounded" then
+		-- (Rounded corners: the game's tooltip edge, its color Visions Style's line color if
+		-- that has one, else the gold. The fill sits inside the curve.)
+		-- (The game's gold dialog border in its own color: the thin tooltip line tinted gold
+		-- was too faint on screen, lab edge ink 0.47 against 1.3, run q2d9e.)
+		-- (2026-12-18, run 7: that edge's corners are square studs. Now the addon's round art, a
+		-- bright gold line, corners 12; the game's gold dialog edge only where that art is out.)
+		local kind, _, r, g, b = ns.StyleBorder(Look(), "emoteBorder", BORDER_GOLD)
+		local line = kind == "line" and { r, g, b, 1 } or { 0.95, 0.76, 0.26, 1 }
+		if not ns.EmoteRounded(panel, { 0.04, 0.04, 0.05, 0.92 }, line, 12) then
+			panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
+				edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", edgeSize = 16,
+				insets = { left = 5, right = 5, top = 5, bottom = 5 } })
+			if kind == "line" then panel:SetBackdropBorderColor(r, g, b, 1)
+			else panel:SetBackdropBorderColor(1, 1, 1, 1) end
+			panel:SetBackdropColor(0.04, 0.04, 0.05, 0.92)
+		end
 	elseif type(style.panel) == "table" and style.panel.paper then
 		-- (The letter's: the game's own mail paper, the rounded tooltip edge in brown.)
 		panel:SetBackdrop({ bgFile = "Interface\\Stationery\\StationeryTest1",
@@ -949,6 +996,7 @@ local function Panel(style)
 	end
 	card.rule:SetShown(style.rule ~= nil)
 	if style.rule then card.rule:SetColorTexture(style.rule[1], style.rule[2], style.rule[3], 0.45) end
+	card.tray:SetShown(style.tray == true)
 	card.disc:SetShown(style.layout == "wheel")
 	card.discEdge:SetShown(style.layout == "wheel")
 	card.art:SetShown(style.layout == "art")
@@ -1044,6 +1092,14 @@ local function WordButton()
 		if set then set(edge, 1, 1) elseif i <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
 		button.edges[i] = edge
 	end
+	-- (Classic's rounded button: a backdrop under the words, its curve the game's tooltip edge.)
+	button.pill = CreateFrame("Frame", nil, button, "BackdropTemplate")
+	button.pill:SetAllPoints()
+	button.pill:SetFrameLevel(math.max(0, button:GetFrameLevel() - 1))
+	button.pill:EnableMouse(false)
+	button.pill:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+		edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+	button.pill:Hide()
 	button.under = button:CreateTexture(nil, "ARTWORK")
 	button.under:SetHeight(1)
 	button.under:SetPoint("TOPLEFT", button.text, "BOTTOMLEFT", 0, -1)
@@ -1474,6 +1530,16 @@ local function Create(parent)
 	card.panel:SetFrameLevel(card:GetFrameLevel() + 1)
 	card.bubble = ns.MakeGameBubble and ns.MakeGameBubble(card) or CreateFrame("Frame", nil, card)
 	card.bubble:SetFrameLevel(card:GetFrameLevel() + 1)
+	-- (The tray behind the emotes, Classic's: a rounded box they sit in, so none hangs in the air.)
+	card.tray = CreateFrame("Frame", nil, card, "BackdropTemplate")
+	card.tray:SetFrameLevel(card:GetFrameLevel() + 2)
+	if not ns.EmoteRounded(card.tray, { 0, 0, 0, 0.45 }, { 0.62, 0.48, 0.18, 1 }, 9) then
+		card.tray:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+			edgeSize = 12, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+		card.tray:SetBackdropColor(0, 0, 0, 0.4)
+		card.tray:SetBackdropBorderColor(1, 1, 1, 1)
+	end
+	card.tray:Hide()
 	-- (Its tail turned to point left, at the face: its texture's corners moved
 	-- round a quarter turn and its width and height swapped, as Speech.lua turns
 	-- its tails. SetRotation turns it inside its own box, squashing it.)
@@ -1627,6 +1693,7 @@ local function Create(parent)
 		local alpha = on and 0 or 1
 		card.panel:SetAlpha(alpha)
 		card.bubble:SetAlpha(alpha)
+		card.tray:SetAlpha(alpha)
 		card.front:SetAlpha(alpha)
 		card.disc:SetAlpha(alpha)
 		card.discEdge:SetAlpha(alpha)
@@ -1762,19 +1829,28 @@ local function StyleButton(style, look, panelButton, word, text)
 		StyleText(button.text, look, style.outline)
 		button.text:SetText(text)
 		Color(button.text, style.link)
-		local tab, box = style.buttons == "tab", style.buttons == "box"
+		local tab, box, pill = style.buttons == "tab", style.buttons == "box", style.buttons == "pill"
 		button.back:SetShown(tab)
 		local back = style.tab or { 0, 0, 0, 0.45 }
 		if tab then button.back:SetColorTexture(back[1], back[2], back[3], back[4]) end
+		button.pill:SetShown(pill)
+		if pill then
+			local edge = style.tabEdge or GOLD
+			if not ns.EmoteRounded(button.pill, back, edge, 6) then
+				button.pill:SetBackdropColor(back[1], back[2], back[3], back[4])
+				button.pill:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
+			end
+		end
 		-- (A frame: the banner's boxes, or a tab's own edge, the letter's.)
 		local color = style.tabEdge or style.link or GOLD
 		for _, edge in ipairs(button.edges) do
-			edge:SetShown(box or style.tabEdge ~= nil)
+			edge:SetShown(box or (style.tabEdge ~= nil and not pill))
 			edge:SetColorTexture(color[1], color[2], color[3], 0.9)
 		end
 		button.under:SetShown(style.underline == true)
 		button.under:SetColorTexture(color[1], color[2], color[3], 0.8)
-		button.width = math.ceil(button.text:GetStringWidth()) + ((tab or box) and 22 or 8)
+		button.width = math.ceil(button.text:GetStringWidth()) + ((tab or box or pill) and 22 or 8)
+		if pill then button.width = math.max(68, button.width) end -- (rounded ones not tiny)
 		button:SetSize(button.width, BUTTON_H - 2)
 	end
 	return button
@@ -1897,6 +1973,11 @@ function ns.EmoteVisionLay(moment, emotes)
 		card.name:SetPoint("RIGHT", card, "RIGHT", -24, 0)
 		card.line:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
 		card.line:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+		-- (fitText: at a big text size the name is a point smaller at a time till it's whole.)
+		if style.fitText then
+			ns.EmoteFitText(card.name, width - left - 24)
+			ns.EmoteFitText(card.line, width - left - 12)
+		end
 		local top = 14 + card.name:GetStringHeight() + 3 + card.line:GetStringHeight()
 		if face and out == 0 then top = math.max(top, 56) end
 		top = top + 8
@@ -1906,7 +1987,18 @@ function ns.EmoteVisionLay(moment, emotes)
 			card.rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -top + 2)
 			top = top + 6
 		end
-		top = top + Rows(buttons, inside + (width - inside) / 2, top, width - inside - 24 - (style.barInset or 0) * 2)
+		-- (A tray: the rows inside a rounded box of their own, a little in from the panel's edge.)
+		local trayTop = top
+		if style.tray then top = top + 6 end
+		local rowsHigh = Rows(buttons, inside + (width - inside) / 2, top, width - inside - 40 - (style.barInset or 0) * 2)
+		top = top + rowsHigh
+		if style.tray then
+			card.tray:ClearAllPoints()
+			card.tray:SetPoint("TOPLEFT", card, "TOPLEFT", inside + 10, -trayTop)
+			card.tray:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -trayTop)
+			card.tray:SetHeight(rowsHigh + 12)
+			top = top + 6
+		end
 		local barIn = style.barInset or 0 -- (the bubble's: clear of its rounded edge)
 		height = top + 14 + barIn / 2
 		card.panel:ClearAllPoints()
@@ -1923,7 +2015,9 @@ function ns.EmoteVisionLay(moment, emotes)
 		card.barWidth = width - inside - 16 - barIn * 2
 		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", inside + 8 + barIn, 5 + barIn / 2)
 		card.close:ClearAllPoints()
-		card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", 2, 2)
+		-- (closeAt: the close button inside the panel's rounded corner, not sticking out past it.)
+		card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", style.closeAt and style.closeAt[1] or 2,
+			style.closeAt and style.closeAt[2] or 2)
 	elseif style.layout == "center" then
 		-- No face: a heading (the banner's), the name and line, the buttons,
 		-- all centered.
@@ -4975,6 +5069,15 @@ local function Dot(area, layer, r, g, b, size, point, x, y)
 	return tex
 end
 local LOOK_DRAW = {
+	classic2 = function(area)
+		Rect(area, "BACKGROUND", 0.55, 0.42, 0.16, 1, 92, 38)
+		Rect(area, "BORDER", 0.04, 0.04, 0.05, 1, 90, 36)
+		Dot(area, "ARTWORK", 0.85, 0.85, 0.85, 12, "TOPLEFT", 8, -5)
+		Rect(area, "ARTWORK", 1, 1, 1, 0.9, 40, 3, "TOPLEFT", 24, -7)
+		Rect(area, "ARTWORK", 1, 0.82, 0, 0.9, 54, 3, "TOPLEFT", 24, -13)
+		Rect(area, "ARTWORK", 0.25, 0.2, 0.1, 1, 80, 11, "BOTTOM", 0, 4)
+		for i = 0, 2 do Rect(area, "OVERLAY", 0.1, 0.09, 0.07, 1, 22, 6, "BOTTOMLEFT", 12 + i * 25, 6) end
+	end,
 	classic = function(area)
 		Rect(area, "BACKGROUND", 0.55, 0.42, 0.16, 1, 92, 40)
 		Rect(area, "BORDER", 0.04, 0.04, 0.05, 1, 90, 38)
@@ -5043,7 +5146,8 @@ for key, style in pairs(LOOKS) do
 end
 function LookTiles(kit, content, stack)
 	local grid = CreateFrame("Frame", nil, content)
-	grid:SetSize(400, 4 * 80 + 3 * 10)
+	local rows = math.ceil(#LOOK_ORDER / 3)
+	grid:SetSize(400, rows * 80 + (rows - 1) * 10)
 	stack:Add(grid, "label", 2)
 	for i, key in ipairs(LOOK_ORDER) do
 		local tile = CreateFrame("Button", nil, grid)

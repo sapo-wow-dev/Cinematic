@@ -32,12 +32,19 @@ db.enabled, db.visions, db.emoteVision = true, true, true
 -- (The page's own switches are not the question: its Style tab on.)
 ns.PageOn = function() return true end
 ns.BumpSettings()
+-- (Style's round art is textures of the game's files, none in the lab: the box is written down
+-- on the frame, and the page draws it as a rounded box, fill and a thin line.)
+ns.RoundBox = function(frame, fill, edge, corner)
+	rawset(frame, "_round", { fill = fill, edge = edge, corner = corner })
+	return true
+end
+ns.HideThemeSlice = function(frame) rawset(frame, "_round", nil) end
 
 -- The looks, in the menu's order (the game-art looks' sheets are in the
 -- build's art, so none falls back to Classic here).
-local LOOKS = { "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
+local LOOKS = { "classic2", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
 	"lootgold", "lootsilver", "recipe", "scroll", "lootwin", "cosmetic" }
-local NAMES = { classic = "Classic", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
+local NAMES = { classic2 = "Classic", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
 	banner = "Banner", wheel = "Wheel", lootgold = "Loot toast", lootsilver = "Item received", recipe = "Recipe toast",
 	scroll = "Achievement scroll", lootwin = "Loot window", cosmetic = "Cosmetic toast" }
 -- (The in-game test's two sets: the thank card's own three, six of the longest names.)
@@ -53,6 +60,10 @@ local CASES = {
 	{ id = "name", name = "100%, a name with its realm", size = 1, emotes = SHORT,
 		who = "Someone Longername-Tarren Mill" },
 	{ id = "bare", name = "100%, no portrait", size = 1, emotes = SHORT, bare = true },
+	-- (The Well done card: a heading's moment, three emotes, a longer line.)
+	{ id = "ach", name = "100%, the Well done card", size = 1, emotes = { "CONGRATULATE", "CHEER", "APPLAUD" },
+		who = "Aelwyn", kind = "Achievement", line = "earned Explore Elwynn Forest" },
+	{ id = "one", name = "100%, one emote", size = 1, emotes = { "WAVE" }, line = "waves at you.", who = "Pip" },
 }
 
 if ns.EmoteCardChecks == nil then error("Dev/EmoteCardChecks.lua is not loaded (CinematicDev.toc)") end
@@ -78,7 +89,7 @@ local function ShowCase(look, case)
 		copy.emoteTextSize = case.size
 		return copy
 	end
-	return pcall(ns.EmoteFitShow, { kind = "Emote", name = case.who or "Someone Longername", class = "PALADIN",
+	return pcall(ns.EmoteFitShow, { kind = case.kind or "Emote", name = case.who or "Someone Longername", class = "PALADIN",
 		icon = "Interface\\Icons\\INV_Misc_QuestionMark", line = case.line or "thanks you.", emotes = case.emotes,
 		test = true })
 end

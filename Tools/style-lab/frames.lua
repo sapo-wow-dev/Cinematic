@@ -1074,10 +1074,17 @@ function F.Dump(root)
 			if l then
 				seq = seq + 1
 				items[#items + 1] = { k = "backdrop", x = l - rl, y = Top(b + h), w = w, h = h, a = Alpha(frame),
-					clip = inner, bg = info.bgFile, edge = info.edgeFile, edgeSize = info.edgeSize,
+					clip = inner, bg = info.bgFile, edge = info.edgeFile, edgeSize = info.edgeSize, insets = info.insets and { info.insets.left, info.insets.right, info.insets.top, info.insets.bottom } or nil,
 					bgColor = rawget(frame, "_bdColor"), edgeColor = rawget(frame, "_bdEdge"),
 					z = { strata, level, 0, 0, seq } }
 			end
+		end
+		local round = rawget(frame, "_round")
+		local rl2, rb2, rw2, rh2 = Rect(frame)
+		if round and rl2 then
+			seq = seq + 1
+			items[#items + 1] = { k = "round", x = rl2 - rl, y = Top(rb2 + rh2), w = rw2, h = rh2, a = Alpha(frame),
+				clip = inner, fill = round.fill, edge = round.edge, corner = round.corner, z = { strata, level, 0, 0, seq } }
 		end
 		for _, region in ipairs(frame._regions or {}) do Emit(region, inner, strata, level, move) end
 		for _, child in ipairs(frame._children or {}) do

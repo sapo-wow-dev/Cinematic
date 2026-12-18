@@ -8607,6 +8607,37 @@ STEPS[#STEPS + 1] = function()
 	ns.db.cardOwnBarKeptV1 = true
 end
 
+-- Emote Vision's Classic card is the rounded one ("classic2") since 2026-12-18; the first
+-- Classic stays as "classic". The default is the new one, so anyone who has Cinematic and
+-- never picked a look would see it change: "classic" is written where none is saved (the
+-- live settings, every saved profile, backups, a deleted profile's backups). A new
+-- install's never, and not a reset point: a Reset brings the new default. Once.
+-- Cost: once ever, a table read per saved profile and backup.
+-- (db: the saved settings; Tools/offline/emotelooks.lua hands in pretend ones.)
+function ns.EmoteLookOldForOld(db)
+	local function Keep(saved)
+		if type(saved) == "table" and saved.emoteVisionLook == nil then saved.emoteVisionLook = "classic" end
+	end
+	Keep(db)
+	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		if type(copy) == "table" then Keep(type(copy.settings) == "table" and copy.settings or copy) end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Keep(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.emoteLookKeptV1 then return end
+	if not ns.newInstall then ns.EmoteLookOldForOld(ns.db) end
+	ns.db.emoteLookKeptV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

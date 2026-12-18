@@ -173,8 +173,86 @@ function drawText(g, item) {
 	}
 }
 
+// The game's own edge art (a backdrop's edgeFile) as the game cuts it: a strip of
+// eight square pieces (left, right, top, bottom, then the four corners), each
+// drawn edgeSize wide, the sides tiled. Top and bottom are stored turned on their
+// side. Drawn into the box x, y, w, h. Returns false when the art isn't loaded.
+// The game multiplies each pixel's color by the border color and leaves its see-through-ness
+// alone; a canvas multiply would pull a faint pixel toward the tint, so it is done by pixel.
+function edgeTinted(item) {
+	const im = images[item.edge];
+	const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+	const cg = c.getContext("2d", { willReadFrequently: true });
+	cg.drawImage(im, 0, 0);
+	const v = item.edgeColor;
+	if (v && (v[0] < 1 || v[1] < 1 || v[2] < 1)) {
+		const px = cg.getImageData(0, 0, c.width, c.height), d = px.data;
+		for (let i = 0; i < d.length; i += 4) { d[i] *= v[0]; d[i + 1] *= v[1]; d[i + 2] *= v[2]; }
+		cg.putImageData(px, 0, 0);
+	}
+	return c;
+}
+function edgeArt(g, item) {
+	const im = images[item.edge];
+	if (!im || !im.height || im.width < im.height * 8) return false;
+	const t = im.height, e = Math.min(item.edgeSize || 16, item.w / 2, item.h / 2);
+	const src = edgeTinted(item);
+	const tile = (i, turn) => {
+		if (!turn) return [src, i * t];
+		const c = document.createElement("canvas"); c.width = c.height = t;
+		const cg = c.getContext("2d");
+		cg.translate(t / 2, t / 2); cg.rotate(turn * Math.PI / 2); cg.translate(-t / 2, -t / 2);
+		cg.drawImage(src, i * t, 0, t, t, 0, 0, t, t);
+		return [c, 0];
+	};
+	g.save(); g.globalAlpha = item.a * (item.edgeColor ? 1 : 1);
+	const { x, y, w, h } = item;
+	// Sides (tiled along their length).
+	const run = (img, sx, dx, dy, along, vertical) => {
+		for (let p = 0; p < along; p += e) {
+			const len = Math.min(e, along - p);
+			if (vertical) g.drawImage(img, sx, 0, t, t * len / e, dx, dy + p, e, len);
+			else g.drawImage(img, sx, 0, t * len / e, t, dx + p, dy, len, e);
+		}
+	};
+	let [img, sx] = tile(0, 0); run(img, sx, x, y + e, h - 2 * e, true);
+	[img, sx] = tile(1, 0); run(img, sx, x + w - e, y + e, h - 2 * e, true);
+	[img, sx] = tile(2, 1); run(img, sx, x + e, y, w - 2 * e, false);
+	[img, sx] = tile(3, 1); run(img, sx, x + e, y + h - e, w - 2 * e, false);
+	// Corners.
+	for (const [i, cx, cy] of [[4, x, y], [5, x + w - e, y], [6, x, y + h - e], [7, x + w - e, y + h - e]])
+		g.drawImage(src, i * t, 0, t, t, cx, cy, e, e);
+	g.restore();
+	return true;
+}
+
+// How bright the edge's side line is once tinted: the most any one pixel of the side
+// piece gives (its color's brightness times its see-through-ness), 0 to 1. A thin
+// line at under about half of white is what read as flat in game (run q2d9e).
+function edgePeak(item, px = 1.2) {
+	const im = images[item.edge];
+	if (!im || !im.height) return null;
+	const t = im.height;
+	const src = edgeTinted(item);
+	const d = src.getContext("2d").getImageData(0, 0, t, t).data;
+	// The ink across the side piece (a row of it): brightness times see-through-ness,
+	// summed, in screen pixels of pure white line: thin and dim both give less.
+	let best = 0;
+	for (let row = 0; row < t; row++) {
+		let sum = 0;
+		for (let x = 0; x < t; x++) {
+			const i = (row * t + x) * 4;
+			sum += (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255 * (d[i + 3] / 255);
+		}
+		if (sum > best) best = sum;
+	}
+	return best * (item.edgeSize || t) / t * px;
+}
+
+// shot.px: pixels the game gives one UI unit (UI scale 0.64 on 1440 high = 1.2): the
+// canvas is made that small, so a thin edge is as thin as on the player's screen.
 function draw(canvas, shot, zoom = 1) {
-	const dpr = 2 * zoom;
+	const dpr = shot.px ? shot.px : 2 * zoom;
 	// (A crop: words true to the screen's scale are too small to judge whole.)
 	const c = shot.crop || [0, 0, shot.w, shot.h];
 	canvas.width = c[2] * dpr; canvas.height = c[3] * dpr;
@@ -203,16 +281,36 @@ function paintItems(g, items, dpr, shot) {
 		if (item.clip) { g.beginPath(); g.rect(item.clip[0], item.clip[1], item.clip[2], item.clip[3]); g.clip(); }
 		g.globalAlpha = 1;
 		if (item.k === "text") { drawText(g, item); g.restore(); continue; }
+		if (item.k === "round") {
+			// (The addon's round art: a rounded fill and a thin line, as Style's ns.RoundBox draws it.)
+			const rad = Math.min(item.corner || 8, item.h / 2, item.w / 2);
+			g.beginPath(); g.roundRect(item.x, item.y, item.w, item.h, rad);
+			g.fillStyle = css(item.fill, item.a); g.fill();
+			g.strokeStyle = css(item.edge, item.a); g.lineWidth = 1;
+			g.beginPath(); g.roundRect(item.x + 0.5, item.y + 0.5, item.w - 1, item.h - 1, Math.max(1, rad - 0.5)); g.stroke();
+			g.restore(); continue;
+		}
 		if (item.k === "backdrop") {
+			// (A tooltip edge is rounded: the fill and the line follow its curve. Any other edge is square.)
+			const round = !images[item.edge] && /Tooltip-Border/i.test(item.edge || "") ? Math.min((item.edgeSize || 14) * 0.6, item.h / 2, item.w / 2) : 0;
+			if (round) { g.beginPath(); g.roundRect(item.x, item.y, item.w, item.h, round); g.clip(); }
 			const bgIm = images[item.bg];
+				// (The game lays the fill in by the backdrop's insets, so the edge's rounded corners aren't covered.)
+				const ins = images[item.edge] && item.insets ? item.insets : [0, 0, 0, 0];
+				const bx = item.x + ins[0], by = item.y + ins[2], bw = item.w - ins[0] - ins[1], bh = item.h - ins[2] - ins[3];
 			if (bgIm && item.bgColor && /Grain/.test(item.bg)) {
 				const c = tinted({ file: item.bg, vc: item.bgColor }, bgIm.width, bgIm.height, 1);
 				g.globalAlpha = (item.bgColor[3] ?? 1) * item.a;
 				g.fillStyle = g.createPattern(c, "repeat"); g.save(); g.translate(item.x, item.y); g.fillRect(2, 2, item.w - 4, item.h - 4); g.restore();
 				g.globalAlpha = 1;
-			} else if (item.bgColor) { g.fillStyle = css(item.bgColor, item.a); g.fillRect(item.x, item.y, item.w, item.h); }
-			else if (item.bg) { g.fillStyle = `rgba(16,16,20,${0.9 * item.a})`; g.fillRect(item.x, item.y, item.w, item.h); }
-			if (item.edge) { g.strokeStyle = css(item.edgeColor || [0.6, 0.6, 0.65, 1], item.a); g.lineWidth = Math.max(1, (item.edgeSize || 8) / 6); g.strokeRect(item.x + 1, item.y + 1, item.w - 2, item.h - 2); }
+			} else if (item.bgColor) { g.fillStyle = css(item.bgColor, item.a); g.fillRect(bx, by, bw, bh); }
+			else if (item.bg) { g.fillStyle = `rgba(16,16,20,${0.9 * item.a})`; g.fillRect(bx, by, bw, bh); }
+			if (item.edge && images[item.edge] && edgeArt(g, item)) { /* the game's art, drawn */ }
+				else if (item.edge) {
+				g.strokeStyle = css(item.edgeColor || [0.6, 0.6, 0.65, 1], item.a); g.lineWidth = Math.max(1, (item.edgeSize || 8) / 6);
+				if (round) { g.beginPath(); g.roundRect(item.x + 1, item.y + 1, item.w - 2, item.h - 2, Math.max(1, round - 1)); g.stroke(); }
+				else g.strokeRect(item.x + 1, item.y + 1, item.w - 2, item.h - 2);
+			}
 			g.restore(); continue;
 		}
 		if (item.blend === "ADD") g.globalCompositeOperation = "lighter";

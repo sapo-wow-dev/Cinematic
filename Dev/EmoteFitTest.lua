@@ -15,9 +15,9 @@
 -- Into CinematicDB.emoteFitLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
-local LOOKS = { "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
+local LOOKS = { "classic2", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
 	"lootgold", "lootsilver", "recipe", "scroll", "lootwin", "cosmetic" }
-local TITLES = { classic = "Classic", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
+local TITLES = { classic2 = "Classic", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
 	banner = "Banner", wheel = "Wheel", lootgold = "Loot toast", lootsilver = "Item received", recipe = "Recipe toast",
 	scroll = "Achievement scroll", lootwin = "Loot window", cosmetic = "Cosmetic toast" }
 local SIZES = { 1, 1.5 }
@@ -112,6 +112,7 @@ end
 -- and can't read keys made in a loop.)
 local SECONDS = 4 * (SHOW_AT + 2)
 local steps = {
+	{ key = "classic2", title = TITLES.classic2 .. ": four cards", seconds = SECONDS, run = Style("classic2") },
 	{ key = "classic", title = TITLES.classic .. ": four cards", seconds = SECONDS, run = Style("classic") },
 	{ key = "parchment", title = TITLES.parchment .. ": four cards", seconds = SECONDS, run = Style("parchment") },
 	{ key = "bubble", title = TITLES.bubble .. ": four cards", seconds = SECONDS, run = Style("bubble") },

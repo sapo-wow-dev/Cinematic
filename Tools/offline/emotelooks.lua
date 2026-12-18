@@ -19,7 +19,7 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" (" .. tostring(detail) .. ")") or ""))
 end
 
-local OLD = { "classic", "parchment", "bubble", "subtitle", "banner", "wheel" }
+local OLD = { "classic2", "classic", "parchment", "bubble", "subtitle", "banner", "wheel" }
 -- (Each art look: the card's width it must have, and whether it has a frame over the face.)
 local ART = {
 	lootgold = { w = 303, framed = true }, lootsilver = { w = 307, framed = true }, recipe = { w = 309 },
@@ -52,6 +52,39 @@ for _, look in ipairs(OLD) do
 	if card then
 		Check(look .. ": no game art shown", not card.art:IsShown() and not card.artFrame:IsShown())
 	end
+end
+-- Classic (classic2): rounded, a tray, rounded emotes; the first Classic as it was (no tray, no pills).
+do
+	Check("the default look is the new Classic", ns.DEFAULTS.emoteVisionLook == "classic2", ns.DEFAULTS.emoteVisionLook)
+	local _, _, card = LayOut("classic2")
+	-- (The stand-in keeps no backdrop: what the card hands to SetBackdrop is written down.)
+	local info
+	card.panel.SetBackdrop = function(_, given) info = given end
+	LayOut("classic2")
+	Check("classic2: the panel is the round art (or the gold dialog edge where that is out)", card.panel.emoteRound == true
+		or (info and tostring(info.edgeFile):find("DialogBox-Gold-Border", 1, true) ~= nil))
+	Check("classic2: the tray is shown", card and card.tray:IsShown())
+	local pills = 0
+	for _, word in ipairs(card and card.words or {}) do
+		if word:IsShown() and word.pill:IsShown() then pills = pills + 1 end
+	end
+	Check("classic2: every emote is a rounded button", pills > 0 and pills == Shown(card.words), pills)
+	-- The update that keeps existing players on the first Classic: where none is saved.
+	local fake = { profiles = { Mine = { settings = {} }, Flat = {}, Picked = { settings = { emoteVisionLook = "banner" } } },
+		profileBackups = { Mine = { { settings = {} } } }, deletedProfiles = { Gone = { backups = { { settings = {} } } } } }
+	ns.EmoteLookOldForOld(fake)
+	Check("update: live settings keep the first Classic", fake.emoteVisionLook == "classic", fake.emoteVisionLook)
+	Check("update: a saved profile keeps it (settings, or the copy itself)",
+		fake.profiles.Mine.settings.emoteVisionLook == "classic" and fake.profiles.Flat.emoteVisionLook == "classic")
+	Check("update: a look they picked stays", fake.profiles.Picked.settings.emoteVisionLook == "banner")
+	Check("update: backups and a deleted profile's keep it", fake.profileBackups.Mine[1].settings.emoteVisionLook == "classic"
+		and fake.deletedProfiles.Gone.backups[1].settings.emoteVisionLook == "classic")
+	local picked = { emoteVisionLook = "classic2" }
+	ns.EmoteLookOldForOld(picked)
+	Check("update: the new Classic, picked, stays", picked.emoteVisionLook == "classic2")
+	local _, _, old = LayOut("classic")
+	Check("classic (old): no tray", old and not old.tray:IsShown())
+	Check("classic (old): the game's buttons, no pills", old and Shown(old.buttons) > 0 and Shown(old.words) == 0)
 end
 for look, want in pairs(ART) do
 	local ok, err, card = LayOut(look)

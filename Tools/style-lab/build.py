@@ -256,9 +256,18 @@ def emote_lab(client, update, only=None):
     for look in data["looks"]:
         for case in look["cases"]:
             for item in case["items"]:
-                for key in ("file", "atlas", "mask"):
+                for key in ("file", "atlas", "mask", "edge"):
                     if isinstance(item.get(key), str):
                         names.add(item[key])
+    # Edge candidates for the page's side-by-side sheet: (name, edge file, edgeSize, inset).
+    data["candidates"] = [
+        {"name": "Tooltip border (now)", "edge": "Interface\\Tooltips\\UI-Tooltip-Border", "size": 14, "inset": 4},
+        {"name": "Dialog border", "edge": "Interface\\DialogFrame\\UI-DialogBox-Border", "size": 16, "inset": 5},
+        {"name": "Dialog gold border", "edge": "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", "size": 16, "inset": 5},
+        {"name": "Dialog gold, larger", "edge": "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", "size": 24, "inset": 7},
+    ]
+    for cand in data["candidates"]:
+        names.add(cand["edge"])
     assets, missing, real = {}, [], 0
     for name in sorted(names):
         im = ours(name) or game_art(name)
