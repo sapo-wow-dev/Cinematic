@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Atmosphere tile: one Always, the rest toggles</title>
+<style>
+body{background:#1b1b1d;color:#ddd;font:14px Arial,sans-serif;margin:24px;display:flex;gap:40px;flex-wrap:wrap}
+h3{margin:0 0 8px;font-weight:normal;color:#aaa}
+.tile{width:340px;background:#1f1f21;border:1px solid #6b6b6b;padding:6px 10px 10px}
+.head{display:flex;justify-content:space-between;align-items:center;height:32px;border-bottom:1px solid #8c7333;color:#ffd100;font-size:20px}
+.row{display:flex;justify-content:space-between;align-items:center;height:24px;padding-left:2px}
+.row.in{padding-left:14px}.row.off{opacity:.55}
+.sec{color:#ffd100;height:24px;line-height:24px}
+.ic{display:inline-block;width:16px;height:16px;border-radius:3px;background:#a33;margin-right:8px;vertical-align:middle}
+.pill{width:32px;height:16px;border-radius:8px;background:#2f9a3f;position:relative;border:1px solid #6c6;cursor:pointer}
+.pill:after{content:"";position:absolute;top:1px;right:1px;width:14px;height:14px;border-radius:7px;background:#fff}
+.pill.o{background:#333;border-color:#555}.pill.o:after{right:auto;left:1px;background:#999}
+.drop{min-width:104px;height:20px;border-radius:10px;background:#2f9a3f;border:1px solid #6c6;color:#fff;font-size:12px;text-align:center;line-height:20px;cursor:pointer;position:relative}
+.drop.x{background:#333;border-color:#555;color:#ddd}
+.menu{position:absolute;right:0;top:22px;background:#222;border:1px solid #666;display:none;z-index:2;width:104px;text-align:left}
+.menu div{padding:3px 10px;color:#ddd}.menu div:hover{background:#444}
+.drop.open .menu{display:block}
+.note{width:340px;color:#9c9;font-size:12px;margin-top:8px}
+.bad{color:#e88}
+</style></head><body>
+
+<div><h3>Before</h3>
+<div class="tile">
+ <div class="head">Atmosphere<span class="drop">CineMode ▾</span></div>
+ <div class="row"><span><span class="ic"></span>Tint</span><span class="drop">CineMode ▾</span></div>
+ <div class="row in"><span><span class="ic"></span>Time of day</span><span class="pill"></span></div>
+ <div class="row in"><span><span class="ic"></span>Zones</span><span class="pill"></span></div>
+ <div class="row in off"><span><span class="ic"></span>Color tint</span><span class="pill o"></span></div>
+ <div class="sec">Visuals</div>
+ <div class="row in off"><span><span class="ic"></span>Letterbox</span><span class="drop x">Off ▾</span></div>
+ <div class="row in"><span><span class="ic"></span>Weather</span><span class="pill"></span></div>
+ <div class="row in"><span><span class="ic"></span>Screen Effects</span><span class="pill"></span></div>
+ <div class="sec">Audio</div>
+ <div class="row in"><span><span class="ic"></span>Audio</span><span class="drop">CineMode ▾</span></div>
+</div>
+<div class="note bad">Tint, Letterbox and Audio each have their own Off / CineMode / Always.</div></div>
+
+<div><h3>After (click the header's dropdown)</h3>
+<div class="tile">
+ <div class="head">Atmosphere
+  <span class="drop" id="h" onclick="this.classList.toggle('open')"><span id="hv">CineMode</span> ▾
+   <span class="menu"><div onclick="pick(event,'Off')">Off</div><div onclick="pick(event,'CineMode')">CineMode</div><div onclick="pick(event,'Always')">Always</div></span></span></div>
+ <div class="row"><span><span class="ic"></span>Tint</span><span class="pill"></span></div>
+ <div class="row in"><span><span class="ic"></span>Time of day</span><span class="pill"></span></div>
+ <div class="row in"><span><span class="ic"></span>Zones</span><span class="pill"></span></div>
+ <div class="row in off"><span><span class="ic"></span>Color tint</span><span class="pill o"></span></div>
+ <div class="sec">Visuals</div>
+ <div class="row in off"><span><span class="ic"></span>Letterbox</span><span class="pill o"></span></div>
+ <div class="row in"><span><span class="ic"></span>Weather</span><span class="pill"></span></div>
+ <div class="row in"><span><span class="ic"></span>Screen Effects</span><span class="pill"></span></div>
+ <div class="sec">Audio</div>
+ <div class="row in"><span><span class="ic"></span>Audio</span><span class="pill"></span></div>
+</div>
+<div class="note" id="n">CineMode: the pills that are on work only while CineMode is on.</div></div>
+
+<script>
+var T={Off:"Off: every Atmosphere effect is off.",CineMode:"CineMode: the pills that are on work only while CineMode is on.",Always:"Always: the pills that are on also work outside CineMode (tint, letterbox, music, vignette, weather)."};
+function pick(e,v){e.stopPropagation();document.getElementById('hv').textContent=v;document.getElementById('h').classList.remove('open');document.getElementById('n').textContent=T[v];
+ document.getElementById('h').classList.toggle('x',v==='Off');}
+</script>
+</body></html>

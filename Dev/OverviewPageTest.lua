@@ -165,7 +165,8 @@ ns.TestKit.Define({
 			r:Verdict(twin.text:GetText() == ns.L["Time of day"] and twin.drop == nil and twin.eye == nil,
 				"the Time of day row reads Time of day, a plain pill, no dropdown or eye")
 			r:Verdict(lead.text:GetText() == ns.L["Tint"], ("the line reads Tint (%s)"):format(tostring(lead.text:GetText())))
-			r:Verdict(lead.drop and lead.drop:IsShown(), "the Tint line has the Show in dropdown")
+			r:Verdict((lead.drop == nil or not lead.drop:IsShown()) and lead.segment:IsShown(),
+				"the Tint line is a plain pill (2026-12-18: the header's dropdown is the one Always)")
 			local top = function(row) return row.frame:GetTop() end
 			r:Verdict(top(lead) > top(twin) and top(twin) > top(zones) and top(zones) > top(look) and top(look) > top(box),
 				("top to bottom: Tint, Time of day, Zones, Color tint, then Letterbox (%s, %s, %s, %s, %s)"):format(top(lead) or "?", top(twin) or "?", top(zones) or "?", top(look) or "?", top(box) or "?"))

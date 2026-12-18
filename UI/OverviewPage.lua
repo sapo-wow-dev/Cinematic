@@ -39,7 +39,7 @@ local WIDE_FROM = 560 -- (a page this wide: two columns, all on one screen; narr
 local TILES = {
 	{ hub = "UI Manager", label = "Interface", general = "HUD:hud", about = "The parts of your screen CineMode fades." },
 	{ hub = "Camera", label = "Camera", general = "Cameras", about = "How the camera moves and frames you.",
-		asRow = { band = "Cameras", label = "Auto Cams" } },
+		holdBand = "Cameras" },
 	{ hub = "Atmosphere", label = "Atmosphere", general = "Effects", about = "Color, weather, sound and screen effects." },
 	{ hub = "Visions", label = "Visions", general = "Visions General", about = "Screen cues for what happens to you." },
 }
@@ -520,15 +520,13 @@ function ns.MakeOverviewInto(parent, kit)
 			local states, pages = States(def.hub)
 			local general = states[def.general]
 			local rows = {}
-			-- (asRow, Camera: the hub's General page is one row, "Auto Cams", with the
-			-- Off / CineMode / Always dropdown, in place of its heading's switch and of
-			-- the band's pages (Scenes, Triggers, Scripts: the user, 2026-12-17). They
-			-- are all held by that page's switch and its outside-CineMode tick; each
-			-- keeps its own switch on its page.)
-			local asRow = def.asRow and general and general.hasSwitch and def.asRow or nil
+			-- (holdBand, Camera: the hub's General page is Enable Cameras, the switch in the heading with the
+			-- Off / CineMode / Always dropdown (2026-12-18, the user: one switch for all cameras, in or out of
+			-- CineMode). The band's pages (Scenes, Triggers, Scripts) have no row: the switch holds them, and
+			-- Shoulder and Skyriding Cam; each keeps its own switch on its page.)
 			for _, page in ipairs(pages) do
 				if page.name ~= def.general and page.hasSwitch and not page.dev
-					and not (asRow and page.section == asRow.band) then
+					and not (def.holdBand and general and general.hasSwitch and page.section == def.holdBand) then
 					if page.name == LEAD_ROW.page and page.section == LEAD_ROW.band then
 						-- (The Tint section's own line: no heading, the tint's Show in dropdown on it,
 						-- its other pages indented under it.)
@@ -542,7 +540,6 @@ function ns.MakeOverviewInto(parent, kit)
 					end
 				end
 			end
-			if asRow then rows[#rows + 1] = { name = def.general, label = L[asRow.label] } end
 			if not general and #rows == 0 then return nil end
 			local tile = CreateFrame("Frame", nil, content)
 			tile.def, tile.rows = def, rows
@@ -559,7 +556,7 @@ function ns.MakeOverviewInto(parent, kit)
 			open:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
 			open:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
 			tile.open = open
-			if general and general.hasSwitch and not asRow then
+			if general and general.hasSwitch then
 				tile.general = MakeToggle(tile, function(want) Pick(tile.generalState, want) end)
 				tile.general:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -18, -5) -- (right edge as the rows' controls; 16 high: centered on the 22-high heading, as the dropdown is)
 				tile.general.tip = function() return InertLine(tile.generalState) end
@@ -701,6 +698,18 @@ function ns.MakeOverviewInto(parent, kit)
 		-- A row whose page can work outside CineMode shows the dropdown, not
 		-- the pill (made the first time one is wanted, the pill hidden then);
 		-- the pill is painted all the same, the tests' read of it.
+		-- Pages that keep the plain on/off pill here although they have the outside-CineMode
+		-- choice (2026-12-18, the user: Nameplates "having a CineMode dropdown doesn't make
+		-- sense, needs to just be on off"); the choice stays on the page itself.
+		-- (Atmosphere, 2026-12-18, the user: the header's dropdown is the only Always there, its ticks all five
+		-- of the hub's (Options.lua OUTSIDE.Effects); Tint, Letterbox and Audio are plain pills here and keep
+		-- their own Show in on their pages.)
+		local PLAIN_PILL = { Nameplates = true, Tint = true, Letterbox = true, Audio = true }
+		local function TicksFor(name)
+			if PLAIN_PILL[name] or not ns.OutsideTicksOf then return nil end
+			return ns.OutsideTicksOf(name)
+		end
+		ns.OverviewTicksOf = TicksFor -- (the tests')
 		local function RowMode(row, ticks)
 			row.ticks = ticks
 			local want = ticks ~= nil
@@ -736,7 +745,7 @@ function ns.MakeOverviewInto(parent, kit)
 					tile.general.Paint(general.on and not general.held, InertLine(general) ~= nil)
 					local gRow = tile.generalRow
 					gRow.state = general
-					local gTicks = ns.OutsideTicksOf and ns.OutsideTicksOf(gRow.name) or nil
+					local gTicks = TicksFor(gRow.name)
 					RowMode(gRow, gTicks)
 					if gTicks then
 						local pick = ns.OutsidePicked(general, gTicks)
@@ -759,7 +768,7 @@ function ns.MakeOverviewInto(parent, kit)
 						row.text:SetAlpha(state.on and not state.held and 1 or 0.6)
 						row.segment.Paint(state.on and not state.held, InertLine(state) ~= nil)
 						if row.Sync then row.Sync() end
-						local ticks = state.hasSwitch ~= false and not row.twin and ns.OutsideTicksOf and ns.OutsideTicksOf(row.name) or nil
+						local ticks = state.hasSwitch ~= false and not row.twin and TicksFor(row.name) or nil
 						RowMode(row, ticks)
 						if ticks then
 							local pick = ns.OutsidePicked(state, ticks)

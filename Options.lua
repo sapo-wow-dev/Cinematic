@@ -7635,7 +7635,8 @@ function PageMakers.CreateRevealPanel()
 	-- Off, CineMode and Always. (Effects: the vignette's and weather's together.)
 	local OUTSIDE = {
 		Nameplates = { "outsideCinePlates" },
-		Effects = { "outsideCineVignette", "outsideCineWeather" },
+		Effects = { "outsideCineVignette", "outsideCineWeather", "outsideCineTint", "outsideCineLetterbox",
+			"outsideCineMusic" }, -- (2026-12-18: the Atmosphere header's one Always, all of the hub's)
 		Tint = { "outsideCineTint" }, Letterbox = { "outsideCineLetterbox" },
 		Audio = { "outsideCineMusic" },
 		Cameras = { "outsideCineCameras" },

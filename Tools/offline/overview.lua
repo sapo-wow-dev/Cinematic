@@ -80,15 +80,14 @@ for _, tile in ipairs(canvas.overviewTiles) do tileOf[tile.def.hub] = tile end
 for _, def in ipairs(ns.OVERVIEW_TILES) do
 	local tile = tileOf[def.hub]
 	local want = {}
-	local asRow = def.asRow and StateOf(def.hub, def.general) and def.asRow
+	local hold = def.holdBand and StateOf(def.hub, def.general) and StateOf(def.hub, def.general).hasSwitch and def.holdBand
 	for _, page in ipairs(pagesOf[def.hub]) do
 		if page.name ~= def.general and page.hasSwitch and not page.dev
-			and not (asRow and page.section == asRow.band) then
+			and not (hold and page.section == hold) then
 			want[#want + 1] = page.name
 		end
 	end
-	-- (Camera: the General page is the one "Auto Cams" row, last, in place of its band's pages.)
-	if asRow then want[#want + 1] = def.general end
+	-- (Camera: the General page is the heading's switch and dropdown, no row; its band's pages have none.)
 	if #want == 0 and not StateOf(def.hub, def.general) then
 		Check(tile == nil, ("%s: nothing of it here, no tile"):format(def.label))
 	elseif not tile then
@@ -222,7 +221,7 @@ for _, tile in ipairs(canvas.overviewTiles) do
 	local wantHeads = {}
 	for _, page in ipairs(ns.HubCardPages(tile.def.hub) or {}) do
 		if page.name ~= tile.def.general and page.hasSwitch and not page.dev and page.section
-			and not (tile.def.asRow and page.section == tile.def.asRow.band) then
+			and not (tile.def.holdBand and tile.generalState and page.section == tile.def.holdBand) then
 			local label = ns.BandLabel(page.section)
 			if wantHeads[#wantHeads] ~= label then wantHeads[#wantHeads + 1] = label end
 		end
@@ -280,10 +279,14 @@ do
 	end
 	for _, tile in ipairs(canvas.overviewTiles) do
 		local gRow = tile.generalRow
-		local gTicks = gRow and tile.generalState and ns.OutsideTicksOf(gRow.name)
+		local gTicks = gRow and tile.generalState and ns.OverviewTicksOf(gRow.name)
 		if gTicks and not tile.generalState.held then Through(gRow, tile.generalState, gTicks) end
 		for _, row in ipairs(tile.rows) do
-			local ticks = row.state and ns.OutsideTicksOf(row.name)
+			local ticks = row.state and ns.OverviewTicksOf(row.name)
+			if (row.name == "Nameplates" or row.name == "Tint" or row.name == "Letterbox" or row.name == "Audio")
+				and row.state then
+				Check(row.drop == nil and row.segment:IsShown(), row.name .. ": a plain on/off pill, no dropdown")
+			end
 			if row.state and not ticks then
 				plain = plain + 1
 				Check(row.drop == nil or not row.drop:IsShown(), ("%s: no outside-CineMode choice, no dropdown"):format(row.name))
@@ -292,26 +295,59 @@ do
 			end
 		end
 	end
-	Check(withDrop >= 12, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
+	-- (Atmosphere's header is the one Always there: its ticks are all five of the hub's, and Through above
+	-- proved Always sets and CineMode clears every one.)
+	local effects = ns.OverviewTicksOf("Effects")
+	local want = { outsideCineVignette = true, outsideCineWeather = true, outsideCineTint = true,
+		outsideCineLetterbox = true, outsideCineMusic = true }
+	local got = 0
+	for _, tick in ipairs(effects or {}) do if want[tick] then got = got + 1 end end
+	Check(effects ~= nil and #effects == 5 and got == 5, "Atmosphere's header dropdown holds all five outside-CineMode ticks")
+	Check(withDrop >= 9, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
 	Check(plain >= 1, ("%d rows keep the pill"):format(plain))
 	Check(picked == withDrop, "every dropdown was picked through")
 end
 
--- Camera's Auto Cams (2026-12-17, the user): one row, no heading switch, no Scenes / Triggers / Scripts
--- rows, the dropdown holding the Cameras page's switch and its outside-CineMode tick.
+-- Camera's heading (2026-12-18, the user: one switch for all cameras, in or out of CineMode): Enable Cameras,
+-- the Cameras page's switch, is the heading's pill and Off / CineMode / Always dropdown; no Auto Cams row, no
+-- Scenes / Triggers / Scripts rows. It writes cameraModes and outsideCineCameras, and the cameras it holds
+-- (Shoulder, Skyriding) go off with it or with CineMode.
 do
 	local camera = tileOf["Camera"]
 	if camera then
-		local row
 		for _, each in ipairs(camera.rows) do
-			Check(each.name ~= "Scenes" and each.name ~= "Triggers" and each.name ~= "Camera Scripts",
-				("Camera: no %s row (Auto Cams holds them)"):format(each.name))
-			if each.name == "Cameras" then row = each end
+			Check(each.name ~= "Scenes" and each.name ~= "Triggers" and each.name ~= "Camera Scripts" and each.name ~= "Cameras",
+				("Camera: no %s row (the heading holds them)"):format(each.name))
 		end
-		Check(row ~= nil and row.text:GetText() == L["Auto Cams"], "Camera: one Auto Cams row")
-		Check(camera.general == nil, "Camera: no switch in its heading")
-		Check(row ~= nil and row.drop ~= nil and row.drop:IsShown(), "Camera: the Auto Cams row has the Off / CineMode / Always dropdown")
-		Check(row ~= nil and row == camera.rows[#camera.rows] and row.head == nil, "Camera: Auto Cams last, under no heading")
+		local gRow = camera.generalRow
+		Check(camera.general ~= nil and gRow ~= nil and gRow.drop ~= nil, "Camera: the heading has the switch and the dropdown")
+		if gRow and gRow.drop then
+			local db = ns.GetDB()
+			local save = { db.outsideCineCameras, db.shoulderCam, db.skyrideCam }
+			local wasOff = ns.PageSwitchOff("Cameras")
+			if wasOff then ns.FlipPageSwitch("Cameras") end
+			db.outsideCineCameras = true
+			canvas.overviewPaint()
+			Check(gRow.drop:IsShown() and gRow.drop.pick == 3, "Camera heading: reads Always")
+			db.outsideCineCameras = false
+			canvas.overviewPaint()
+			Check(gRow.drop.pick == 2, "Camera heading: reads CineMode with the master tick off")
+			ns.FlipPageSwitch("Cameras")
+			canvas.overviewPaint()
+			Check(gRow.drop.pick == 1, "Camera heading: reads Off with Enable Cameras off")
+			for _, name in ipairs({ "Shoulder Cam", "Skyriding Cam" }) do
+				local held
+				for _, page in ipairs(ns.HubCardPages("Camera") or {}) do
+					if page.name == name then held = page.held and true or false end
+				end
+				if held ~= nil then
+					Check(held, ("Camera: %s is held off while Enable Cameras is off"):format(name))
+				end
+			end
+			if not wasOff then ns.FlipPageSwitch("Cameras") end
+			db.outsideCineCameras = save[1]
+			canvas.overviewPaint()
+		end
 	end
 end
 
@@ -342,7 +378,8 @@ do
 	Check(twin and twin.drop == nil and twin.eye == nil and twin.segment:IsShown(), "tint section: the Time of day row has a plain pill: no dropdown, no demo eye")
 	local lead = at["Tint"]
 	Check(lead and lead.lead and lead.label == L["Tint"] and lead.head == nil, "tint section: page Tint is the section's line, labelled Tint, no heading")
-	Check(lead and lead.drop and lead.dropOn, "tint section: its line has the Show in dropdown")
+	Check(lead and lead.drop == nil and not lead.dropOn and lead.segment:IsShown(),
+		"tint section: its line is a plain pill (the Atmosphere header's dropdown is the one Always)")
 	Check(order[1] == "Tint" and order[2] == "Tint(Time of day)" and order[3] == "Tint Zones" and order[4] == "Tint Style",
 		"tint section: Tint, Time of day, Zones, Color tint come first, in that order (" .. table.concat(order, ",") .. ")")
 	for _, name in ipairs({ "Tint Zones", "Tint Style" }) do
@@ -458,9 +495,11 @@ do
 	db2.screenEffectsPage, db2.visualEffects, db2.vignette, db2.vignetteStrength = false, true, true, 50
 	Check(realBlocked("screenEffects", true) ~= nil, "eyes: vignette demo blocked while the Screen Effects page is off")
 	db2.screenEffectsPage, db2.vignette = true, false
-	Check(realBlocked("screenEffects", true) ~= nil, "eyes: vignette demo blocked while the vignette is off")
+	-- (2026-12-18, ShowMe.lua: the demo draws the vignette even when it is off or at strength 0, so
+	-- only the page's switch blocks it.)
+	Check(realBlocked("screenEffects", true) == nil, "eyes: vignette demo free while the vignette is off")
 	db2.vignette, db2.vignetteStrength = true, 0
-	Check(realBlocked("screenEffects", true) ~= nil, "eyes: vignette demo blocked at strength 0")
+	Check(realBlocked("screenEffects", true) == nil, "eyes: vignette demo free at strength 0")
 	db2.vignetteStrength = 50
 	Check(realBlocked("screenEffects", true) == nil, "eyes: vignette demo free with the page and vignette on")
 
