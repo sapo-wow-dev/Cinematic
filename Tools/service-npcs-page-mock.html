@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Friendly NPCs page: Service NPCs section redesign</title>
+<meta name="claude:search" content="Three interactive mockups of a redesigned Service NPCs settings section for a World of Warcraft addon: grouped cards, toggle chips and a click-the-preview version, with a live preview of which service NPC titles show.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0d0c0b;--panel:#16130f;--card:#1d1913;--line:#3a3022;--gold:#ffd100;--gold2:#e2b53f;--ink:#e9e3d6;--dim:#a39a88;--off:#6d6656;color-scheme:dark;
+--body:"Inter",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--body)}
+.wrap{max-width:900px;margin:0 auto;padding:24px 16px 60px}
+h1{font:600 22px var(--body);color:var(--gold2);margin:0 0 4px}
+.lede{color:var(--dim);margin:0 0 14px;max-width:70ch}
+.views{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.views button{font:500 13px var(--body);background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--gold2);color:#000;border-color:var(--gold2)}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.note{border-left:3px solid var(--gold2);padding:2px 0 2px 12px;color:#cfc6b4;margin:0 0 12px;max-width:80ch}
+.view{display:none}.view.on{display:block}
+/* the game window */
+.win{background:#000c;border:1px solid #666;padding:14px 14px 18px;width:100%;max-width:700px;box-shadow:0 12px 36px #000a}
+.row{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.row>label.l{width:120px;flex:none;color:var(--ink)}
+.dd{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:200px;background:#0a0908;border:1px solid #6b5326;border-radius:3px;padding:4px 8px;color:var(--ink);font:inherit}
+.dd:after{content:"\25BE";color:var(--gold);font-size:15px}
+select.dd{appearance:none;-webkit-appearance:none;cursor:pointer}
+.slider{display:flex;align-items:center;gap:10px;flex:1;max-width:340px}
+.slider input{flex:1;accent-color:var(--gold)}
+.slider b{color:var(--gold);font-weight:500;width:40px;text-align:right}
+.btn{background:#1a1408;border:1px solid #6b5326;color:var(--gold);padding:5px 14px;border-radius:3px;cursor:pointer;font:inherit}
+.btn:hover{background:#2a2216}
+h3{font:600 14px var(--body);color:var(--gold);margin:16px 0 8px}
+/* checkbox like the game's */
+.cb{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;color:var(--ink)}
+.cb input{display:none}
+.cb i{width:20px;height:20px;border:1px solid #6b5326;background:#0a0908;display:inline-grid;place-items:center;flex:none}
+.cb input:checked+i:after{content:"";width:10px;height:10px;background:var(--gold)}
+.cb.dis{opacity:.4;cursor:default}
+.cb.sub{margin-left:28px}
+/* preview stage */
+.stage{position:relative;border:1px solid #000;border-radius:6px;overflow:hidden;background:radial-gradient(ellipse at 50% 130%,#4b5a39,#26301a 55%,#0c0f08);
+box-shadow:inset 0 0 30px #000a;padding:12px 8px 8px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;min-height:92px}
+.npc{text-align:center;padding:4px 2px;border-radius:5px;border:1px solid transparent;cursor:default;transition:opacity .2s}
+.npc .nm{font:600 12px var(--body);color:#7fd37f;text-shadow:0 1px 2px #000,0 0 3px #000;white-space:nowrap}
+.npc .tt{font:12px var(--body);color:#ffe27a;text-shadow:0 1px 2px #000;white-space:nowrap}
+.npc .fig{width:12px;height:22px;margin:3px auto 0;border-radius:6px 6px 2px 2px;background:#0007}
+.npc.off{opacity:.18}
+.npc.off .tt,.npc.off .nm{filter:grayscale(1)}
+.npc.hide .nm{display:none}
+.stage.clickable .npc{cursor:pointer}
+.stage.clickable .npc:hover{border-color:#6b5326}
+.stage.clickable .npc.off:hover{opacity:.45}
+.cap{font-size:11px;color:#cdbf94;margin:6px 0 0}
+/* option A: grouped cards */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gc{background:#12100c;border:1px solid #4a3d26;border-radius:4px;padding:8px 12px 10px}
+.gc h4{margin:0 0 6px;font:600 12px var(--body);color:var(--gold2);text-transform:uppercase;letter-spacing:.07em;display:flex;justify-content:space-between}
+.gc h4 span{color:var(--dim);text-transform:none;letter-spacing:0;font-weight:400}
+.gc .cb{display:flex;padding:3px 0}
+.gc .qrow{margin-top:4px;padding-top:6px;border-top:1px dashed #3a3022}
+/* option B: chips */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #4a3d26;background:#0a0908;color:var(--off);border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;user-select:none}
+.chip:before{content:"";width:8px;height:8px;border-radius:50%;border:1px solid var(--off)}
+.chip.on{color:var(--ink);border-color:#8a6c2c;background:#2a2216}
+.chip.on:before{background:var(--gold);border-color:var(--gold)}
+.chip.dis{opacity:.4;pointer-events:none}
+.chip.small{font-size:12px;padding:2px 10px;margin-left:6px}
+.grp{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center;margin:0 0 8px}
+.grp>span{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+.bulk{display:flex;gap:10px;margin:0 0 8px;font-size:12px}
+.bulk a{color:var(--gold);text-decoration:underline dotted;cursor:pointer}
+/* option C: preview is the control */
+.tipbar{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:6px 0 10px;font-size:12px;color:var(--dim)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;margin-top:6px}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:3px;cursor:pointer;user-select:none}
+.sw:hover{background:#ffffff0d}
+.sw .t{width:30px;height:15px;border-radius:8px;background:#2a2620;border:1px solid #4a3d26;position:relative;flex:none}
+.sw .t:after{content:"";position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--off);transition:left .15s}
+.sw.on .t{background:#4a3a14;border-color:#8a6c2c}
+.sw.on .t:after{left:17px;background:var(--gold)}
+.sw.dis{opacity:.4;pointer-events:none}
+.sw.subr{margin-left:20px;font-size:13px}
+.ms{position:relative;display:inline-block}
+.ms .dd{min-width:300px;cursor:pointer;max-width:420px}
+.ms .dd span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu{display:none;position:absolute;left:0;top:100%;margin-top:2px;min-width:300px;background:#0a0908;border:1px solid #6b5326;z-index:5;padding:6px 8px;box-shadow:0 8px 20px #000c}
+.menu.open{display:block}
+.menu .cb{display:flex;padding:3px 0}
+.menu .cb.sub{margin-left:26px}
+.menu .gh{color:var(--gold2);font-size:11px;text-transform:uppercase;letter-spacing:.07em;margin:6px 0 2px}
+.menu .gh:first-child{margin-top:0}
+.hint{color:var(--dim);font-size:12px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Friendly NPCs &rarr; the section under Service NPCs</h1>
+<p class="lede">Today it is five loose rows (Show, Far behind walls, Their look, a long Kinds list with Your class only hanging off Trainers, then Questie on its own row). Three redesigns below. Everything is clickable; the strip of NPCs is a live preview of what shows over their heads.</p>
+<div class="views" id="views">
+  <button aria-pressed="true" data-v="a">A. Grouped cards</button>
+  <button aria-pressed="false" data-v="b">B. Chips</button>
+  <button aria-pressed="false" data-v="c">C. Click the preview</button>
+  <button aria-pressed="false" data-v="d">D. Dropdown</button>
+</div>
+
+<!-- shared top: what shows -->
+<div class="win" id="win">
+  <div id="top"></div>
+  <div id="body"></div>
+</div>
+
+<p class="note" style="margin-top:16px" id="why"></p>
+</div>
+
+<script>
+const KINDS = [
+  {k:'Vendor',  l:'Vendors',                g:'Shops',   n:'Dargul',  t:'General Goods'},
+  {k:'Repair',  l:'Repair',                 g:'Shops',   n:'Brogg',   t:'Armorer'},
+  {k:'Bank',    l:'Bankers and auctioneers',g:'Shops',   n:'Hild',    t:'Banker'},
+  {k:'Trainer', l:'Trainers',               g:'Training',n:'Lyra',    t:'Mage Trainer'},
+  {k:'Prof',    l:'Professions',            g:'Training',n:'Tomas',   t:'Alchemy Trainer'},
+  {k:'Flight',  l:'Flight masters',         g:'Travel',  n:'Faral',   t:'Flight Master'},
+  {k:'Inn',     l:'Innkeepers',             g:'Travel',  n:'Marta',   t:'Innkeeper'},
+  {k:'Stable',  l:'Stable masters',         g:'Travel',  n:'Rudo',    t:'Stable Master'},
+  {k:'Other',   l:'Other titles',           g:'More',    n:'Eldrin',  t:'Lorekeeper'},
+  {k:'Quest',   l:'Quest givers',           g:'More',    n:'Alma',    t:'Farmer'},
+];
+const GROUPS = ['Shops','Training','Travel','More'];
+const S = {show:'title', far:0, on:{Vendor:1,Repair:1,Trainer:1,Prof:1}, classOnly:1, questie:0, view:'a'};
+const $ = s => document.querySelector(s);
+const kindsOf = g => KINDS.filter(x => x.g === g);
+
+function stage(clickable){
+  return `<div class="stage ${clickable?'clickable':''}" id="stage">` + KINDS.map(x => {
+    const on = S.on[x.k] ? '' : 'off';
+    return `<div class="npc ${on} ${S.show==='title'?'hide':''}" data-k="${x.k}" ${clickable?'tabindex=0 role=button':''}>
+      <div class="nm">${x.n}</div><div class="tt">&lt;${x.t}&gt;</div><div class="fig"></div></div>`;
+  }).join('') + `</div>`;
+}
+function topRows(){
+  $('#top').innerHTML = `
+  <div class="row"><label class="l">Show</label>
+    <select class="dd" id="show"><option value="name">Names and titles</option><option value="title">Titles only</option></select></div>
+  <div class="row"><label class="l">Far, behind walls</label>
+    <div class="slider"><input type="range" id="far" min="0" max="100" step="5"><b id="farv"></b></div></div>
+  <div class="row"><label class="l">Their look</label><button class="btn">Name Style</button></div>`;
+  $('#show').value = S.show; $('#far').value = S.far; $('#farv').textContent = S.far + '%';
+  $('#show').onchange = e => { S.show = e.target.value; refresh(); };
+  $('#far').oninput = e => { S.far = +e.target.value; $('#farv').textContent = S.far + '%'; };
+}
+function cb(k, label, extra=''){
+  return `<label class="cb ${extra}" data-cb="${k}"><input type="checkbox" ${S.on[k]?'checked':''}><i></i>${label}</label>`;
+}
+function bind(){
+  document.querySelectorAll('[data-cb]').forEach(el => el.querySelector('input').onchange = e => { S.on[el.dataset.cb] = e.target.checked?1:0; refresh(); });
+  document.querySelectorAll('[data-chip]').forEach(el => el.onclick = () => { S.on[el.dataset.chip] = S.on[el.dataset.chip]?0:1; refresh(); });
+  document.querySelectorAll('[data-sw]').forEach(el => el.onclick = () => { S.on[el.dataset.sw] = S.on[el.dataset.sw]?0:1; refresh(); });
+  document.querySelectorAll('#stage.clickable .npc').forEach(el => {
+    el.onclick = () => { S.on[el.dataset.k] = S.on[el.dataset.k]?0:1; refresh(); };
+    el.onkeydown = e => { if (e.key===' '||e.key==='Enter'){ e.preventDefault(); el.click(); } };
+  });
+  const q = $('#questie'); if (q) q.onchange = e => { S.questie = e.target.checked?1:0; };
+  const c = $('#classonly'); if (c) c.onchange = e => { S.classOnly = e.target.checked?1:0; };
+  document.querySelectorAll('[data-bulk]').forEach(a => a.onclick = () => { KINDS.forEach(x => S.on[x.k] = a.dataset.bulk==='all'?1:0); refresh(); });
+}
+const classOnly = (cls='') => `<label class="cb sub ${cls} ${S.on.Trainer?'':'dis'}"><input type="checkbox" id="classonly" ${S.classOnly?'checked':''} ${S.on.Trainer?'':'disabled'}><i></i>Your class only</label>`;
+const questie = (cls='') => `<label class="cb sub ${cls} ${S.on.Quest?'':'dis'}" title="Uses Questie's quest marks to find quest givers."><input type="checkbox" id="questie" ${S.questie?'checked':''} ${S.on.Quest?'':'disabled'}><i></i>Use Questie DB</label>`;
+
+let MENU=false;
+const VIEWS = {
+ d(){
+   $('#why').innerHTML = '<b>D.</b> One dropdown row, "Kinds", that lists what is on and opens a checkbox menu grouped like A. Smallest on the page: the whole section is four rows. Your class only is an indented sub-option under Trainers inside the menu, and Use Questie DB the same under Quest givers, each greyed with its parent. Trade-off: you see the choices only while it is open (the preview strip shows the result).';
+   const on = KINDS.filter(x=>S.on[x.k]).map(x=>x.l);
+   const sum = on.length===KINDS.length?'All':on.length?on.join(', '):'None';
+   return `${stage(false)}<p class="cap">Faded = not shown over their heads.</p>
+   <div class="row" style="margin-top:12px"><label class="l">Kinds</label>
+   <div class="ms"><button class="dd" id="msb"><span>${sum}</span></button>
+   <div class="menu ${MENU?'open':''}" id="msm">` + GROUPS.map(g=>`<div class="gh">${g}</div>`+kindsOf(g).map(x=>cb(x.k,x.l)+(x.k==='Trainer'?classOnly():'')+(x.k==='Quest'?questie():'')).join('')).join('') + `</div></div></div>`;
+ },
+ a(){
+   $('#why').innerHTML = '<b>A.</b> Same checkboxes the page already has, but sorted into four small cards by what the NPC does. Class only sits under Trainers; Questie sits under Quest givers (greyed until Quest givers is on) instead of its own row. The preview is on top, so you see what you picked.';
+   return `${stage(false)}<p class="cap">Faded = not shown over their heads.</p>
+   <h3>Which titles show</h3>
+   <div class="grid2">` + GROUPS.map(g => `<div class="gc"><h4>${g}</h4>` + kindsOf(g).map(x =>
+      cb(x.k, x.l) + (x.k==='Trainer' ? classOnly() : '') + (x.k==='Quest' ? questie() : '')).join('') + `</div>`).join('') + `</div>`;
+ },
+ b(){
+   $('#why').innerHTML = '<b>B.</b> Pill toggles in one row per group: shortest page, no scrolling. Quick All / None links. Sub-options become a small pill that follows its parent and greys out with it.';
+   return `${stage(false)}<p class="cap">Faded = not shown over their heads.</p>
+   <h3>Which titles show</h3>
+   <div class="bulk"><a data-bulk="all">All</a><a data-bulk="none">None</a></div>` +
+   GROUPS.map(g => `<div class="grp"><span>${g}</span><div class="chips">` + kindsOf(g).map(x =>
+      `<button class="chip ${S.on[x.k]?'on':''}" data-chip="${x.k}">${x.l}</button>` +
+      (x.k==='Trainer' ? `<button class="chip small ${S.classOnly?'on':''} ${S.on.Trainer?'':'dis'}" id="co">Your class only</button>` : '') +
+      (x.k==='Quest' ? `<button class="chip small ${S.questie?'on':''} ${S.on.Quest?'':'dis'}" id="qd" title="Uses Questie's quest marks.">Questie DB</button>` : '')
+   ).join('') + `</div></div>`).join('');
+ },
+ c(){
+   $('#why').innerHTML = '<b>C.</b> The preview is the control: click an NPC to turn its kind on or off (keyboard works too). A plain list of switches under it is the same thing for gamepad and for finding a name. Sub-options sit indented under their parent.';
+   return `<div class="tipbar"><span>Click an NPC to show or hide its kind.</span><span class="bulk" style="margin:0"><a data-bulk="all">All</a><a data-bulk="none">None</a></span></div>${stage(true)}
+   <div class="cols">` + KINDS.map(x =>
+      `<div><div class="sw ${S.on[x.k]?'on':''}" data-sw="${x.k}"><span>${x.l}</span><span class="t"></span></div>` +
+      (x.k==='Trainer' ? `<div class="sw subr ${S.classOnly?'on':''} ${S.on.Trainer?'':'dis'}" id="co"><span>Your class only</span><span class="t"></span></div>` : '') +
+      (x.k==='Quest' ? `<div class="sw subr ${S.questie?'on':''} ${S.on.Quest?'':'dis'}" id="qd"><span>Use Questie DB</span><span class="t"></span></div>` : '') + `</div>`).join('') + `</div>`;
+ }
+};
+function refresh(){
+  topRows();
+  $('#body').innerHTML = VIEWS[S.view]();
+  bind();
+  const msb=$('#msb'); if(msb) msb.onclick=()=>{MENU=!MENU;$('#msm').classList.toggle('open',MENU);};
+  const co = $('#co'); if (co) co.onclick = () => { S.classOnly = S.classOnly?0:1; refresh(); };
+  const qd = $('#qd'); if (qd) qd.onclick = () => { S.questie = S.questie?0:1; refresh(); };
+}
+document.querySelectorAll('#views button').forEach(b => b.onclick = () => {
+  S.view = b.dataset.v; MENU=false;
+  document.querySelectorAll('#views button').forEach(x => x.setAttribute('aria-pressed', x===b));
+  refresh();
+});
+refresh();
+</script>
+</body>
+</html>

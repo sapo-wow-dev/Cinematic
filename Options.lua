@@ -1575,22 +1575,53 @@ local function TickDropdown(parent, ticks, width, empty)
 	local ok, dropdown = ns.MenuDropdown(parent)
 	if not (ok and dropdown and dropdown.SetupMenu) then return nil end
 	dropdown:SetWidth(width or 220)
-	local function On(tick) return ns.GetDB() ~= nil and tick.on() and true or false end
+	local function On(tick) return ns.GetDB() ~= nil and tick.on and tick.on() and true or false end
+	-- All / None: every main tick on, or, when they all are, every one off.
+	local function ToggleAll()
+		local all = true
+		for _, each in ipairs(ticks) do
+			if not each.title and not each.sub and not each.toggleAll and not On(each) then all = false end
+		end
+		for _, each in ipairs(ticks) do
+			if not each.title and not each.sub and not each.toggleAll then each.set(not all) end
+		end
+		Refresh()
+	end
+	dropdown.ToggleAll = ToggleAll -- (for the tests)
 	dropdown:SetupMenu(function(_, root)
 		for _, tick in ipairs(ticks) do
-			local box = root:CreateCheckbox(tick.label, function() return On(tick) end, function()
-				tick.set(not On(tick))
-				Refresh()
-				return MenuResponse and MenuResponse.Refresh
-			end)
-			local usable = not tick.usable or tick.usable()
-			if box and box.SetEnabled and tick.usable then box:SetEnabled(usable and true or false) end
-			local tip = (not usable and tick.unusableTip) or tick.tip
-			if box and box.SetTooltip and tip then
-				box:SetTooltip(function(tooltip)
-					tooltip:SetText(tick.label, 1, 1, 1)
-					tooltip:AddLine(tip, nil, nil, nil, true)
+			if tick.title then
+				-- (A heading over the ticks after it.)
+				ns.MenuTitle(root, tick.title)
+			elseif tick.toggleAll then
+				-- (All / None: every main tick on, or, when they all are, off. Not the
+				-- sub-options, which keep theirs.)
+				local button = root:CreateButton(tick.label, function()
+					ToggleAll()
+					return MenuResponse and MenuResponse.Refresh
 				end)
+				if button and button.SetTooltip and tick.tip then
+					button:SetTooltip(function(tooltip)
+						tooltip:SetText(tick.label, 1, 1, 1)
+						tooltip:AddLine(tick.tip, nil, nil, nil, true)
+					end)
+				end
+			else
+				-- (tick.sub: an option of the tick above it, its name indented in the menu.)
+				local box = root:CreateCheckbox(tick.sub and ("    " .. tick.label) or tick.label, function() return On(tick) end, function()
+					tick.set(not On(tick))
+					Refresh()
+					return MenuResponse and MenuResponse.Refresh
+				end)
+				local usable = not tick.usable or tick.usable()
+				if box and box.SetEnabled and tick.usable then box:SetEnabled(usable and true or false) end
+				local tip = (not usable and tick.unusableTip) or tick.tip
+				if box and box.SetTooltip and tip then
+					box:SetTooltip(function(tooltip)
+						tooltip:SetText(tick.label, 1, 1, 1)
+						tooltip:AddLine(tip, nil, nil, nil, true)
+					end)
+				end
 			end
 		end
 	end)
@@ -1598,7 +1629,7 @@ local function TickDropdown(parent, ticks, width, empty)
 		dropdown:SetSelectionText(function()
 			local shown = {}
 			for _, tick in ipairs(ticks) do
-				if On(tick) then shown[#shown + 1] = tick.label end
+				if not tick.title and not tick.sub and not tick.toggleAll and On(tick) then shown[#shown + 1] = tick.label end
 			end
 			return #shown > 0 and table.concat(shown, ", ") or empty or L["None"]
 		end)
@@ -1606,11 +1637,13 @@ local function TickDropdown(parent, ticks, width, empty)
 	dropdown.Refresh = function(self) self:GenerateMenu() end
 	dropdown.searchKeys = {}
 	for _, tick in ipairs(ticks) do
-		RecordKey(parent, tick.key)
-		dropdown.searchKeys[#dropdown.searchKeys + 1] = { key = tick.key, label = tick.label, tip = tick.tip }
+		if not tick.title and not tick.toggleAll then
+			RecordKey(parent, tick.key)
+			dropdown.searchKeys[#dropdown.searchKeys + 1] = { key = tick.key, label = tick.label, tip = tick.tip }
+		end
 		-- (tick.own: its own on/off setting, made a box again where a setting
 		-- is shown away from its page: ns.SettingControl.)
-		if tick.own then
+		if tick.own and not tick.title and not tick.toggleAll then
 			Remember({ searchTip = tick.tip, GetObjectType = function() return "CheckButton" end }, tick.key,
 				function(where, changed)
 					return Check(where, tick.key, tick.label, tick.tip, function(value)
@@ -1628,13 +1661,13 @@ local function TickDropdown(parent, ticks, width, empty)
 	end
 	dropdown.TickLabels = function()
 		local labels = {}
-		for i, tick in ipairs(ticks) do labels[i] = tick.label end
+		for i, tick in ipairs(ticks) do labels[i] = tick.label or tick.title end
 		return labels
 	end
 	dropdown.TickShown = function()
 		local shown = {}
 		for _, tick in ipairs(ticks) do
-			if On(tick) then shown[#shown + 1] = tick.label end
+			if not tick.title and not tick.sub and not tick.toggleAll and On(tick) then shown[#shown + 1] = tick.label end
 		end
 		return #shown > 0 and table.concat(shown, ", ") or empty or L["None"]
 	end
@@ -14175,7 +14208,7 @@ function PageMakers.CreatePlatesPanel()
 		-- tab's box); its boxes start at the same place from the rows' left
 		-- either way (GRID_LABEL + 26), so both copies line up alike in two
 		-- columns. Gives the last box (the column's lowest) and its height.
-		local function ServiceKinds(prefix, kindsLabel, leftX)
+		local function ServiceKindChecks(prefix, kindsLabel, leftX)
 			-- (Quest givers: by the game's quest cursor, or Questie's icons. Hidden on
 			-- a client with neither.)
 			local questiePossible = ns.QuestieMinimapPossible and ns.QuestieMinimapPossible()
@@ -14290,6 +14323,74 @@ function PageMakers.CreatePlatesPanel()
 				height = height + 26
 			end
 			return lastKind, height
+		end
+		-- Service NPCs' Kinds as ONE dropdown of ticks beside the label (2026-12-18,
+		-- the user: "maybe just a dropdown"), grouped under headings, Trainers'
+		-- Your class only and Quest givers' Use Questie DB indented under their
+		-- kind, shown as sub-options. The same settings and effects as the boxes
+		-- above (ServiceKindChecks), kept for a client without the modern dropdown.
+		-- Gives the lowest widget and its height, as they do.
+		local KIND_GROUPS = {
+			{ L["Shops"], { "Vendor", "Repair", "Bank" } },
+			{ L["Training"], { "Trainer", "Profession" } },
+			{ L["Travel"], { "Flight", "Inn", "Stable" } },
+			{ L["More"], { "Other", "Quest" } },
+		}
+		local function ServiceKinds(prefix, kindsLabel, leftX)
+			local questiePossible = ns.QuestieMinimapPossible and ns.QuestieMinimapPossible()
+			local questPossible = (ns.QuestGiversPossible and ns.QuestGiversPossible()) or questiePossible
+			local byKey = {}
+			for _, kind in ipairs(ns.SERVICE_KINDS) do byKey[kind.key] = kind end
+			local function Changed()
+				if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
+				if ns.RefreshAllPlates then ns.RefreshAllPlates() end
+			end
+			local function Tick(label, key, tip, extra)
+				local tick = { label = label, key = key, tip = tip,
+					on = function() return ns.GetDB()[key] and true or false end,
+					set = function(value) ns.GetDB()[key] = value; Changed() end }
+				for name, value in pairs(extra or {}) do tick[name] = value end
+				return tick
+			end
+			local ticks = { { label = L["All / None"], toggleAll = true,
+				tip = L["Ticks every kind, or clears them all when every one is ticked."] } }
+			for _, group in ipairs(KIND_GROUPS) do
+				local added = #ticks
+				ticks[#ticks + 1] = { title = group[1] }
+				for _, kindKey in ipairs(group[2]) do
+					local kind = byKey[kindKey]
+					if kind and (kind.key ~= "Quest" or questPossible) then
+						local tip
+						if kind.key == "Other" then
+							tip = L["Any other title, lore titles too (<Ranger-General of Silvermoon>)."]
+						elseif kind.key == "Quest" then
+							tip = L["NPCs with a quest for you to pick up or hand in."]
+						else
+							tip = L["NPCs whose title has one of these words in it: %s."]:format(((kind.words .. (kind.moreWords and "," .. kind.moreWords or "")):gsub(",", ", ")))
+						end
+						ticks[#ticks + 1] = Tick(kind.label, prefix .. kind.key, tip)
+						if kind.key == "Trainer" then
+							ticks[#ticks + 1] = Tick(L["Your class only"], prefix .. "ClassOnly", L["Leaves out other classes' trainers."],
+								{ sub = true, usable = function() return ns.GetDB()[prefix .. "Trainer"] end })
+						elseif kind.key == "Quest" and questiePossible then
+							ticks[#ticks + 1] = Tick(L["Use Questie DB"], prefix .. "Questie",
+								L["Uses Questie's quest marks to find quest givers instead of the game's quest cursor."],
+								{ sub = true, usable = function() return ns.QuestieLoaded() end,
+									unusableTip = L["Needs Questie: it isn't loaded."] })
+						end
+					end
+				end
+				if #ticks == added + 1 then ticks[#ticks] = nil end -- (a heading with no tick: none)
+			end
+			local KIND_X = GRID_LABEL + 30 - (prefix == "plateService" and leftX or 0)
+			local room = SECTION_WIDTH + 12 - (leftX or 0) - KIND_X - 4
+			local dropdown = TickDropdown(content, ticks, math.min(320, room))
+			if not dropdown then return ServiceKindChecks(prefix, kindsLabel, leftX) end
+			dropdown:SetPoint("LEFT", kindsLabel, "LEFT", KIND_X, 0)
+			Tooltip(dropdown, L["Which kinds of title show. Tick the ones you want."])
+			ns.serviceKindsMenus = ns.serviceKindsMenus or {} -- (for the tests: by prefix)
+			ns.serviceKindsMenus[prefix] = dropdown
+			return dropdown, 26
 		end
 
 		local lastLabel
@@ -14906,31 +15007,23 @@ function PageMakers.CreatePlatesPanel()
 			serviceShow:SetPoint("LEFT", serviceShowLabel, "LEFT", GRID_LABEL + 30, 0)
 			Tooltip(serviceShow, serviceShowTip)
 		end
+		-- Kinds right under Show; the Far slider after it.
+		local serviceKindsLabel = Label(content, "GameFontHighlight", L["Kinds"])
+		serviceKindsLabel:SetPoint("TOPLEFT", serviceShowLabel, "BOTTOMLEFT", 0, -22)
+		ServiceKinds("nameService", serviceKindsLabel, lastLabel.indentX)
 		-- Far, behind walls: past 28 yards how much of a dimmed (behind a wall,
 		-- the game says, often wrongly that far) Service NPCs name still shows.
 		-- 0 hides it. PlateParts' plateSightNear.service.
 		local serviceFarLabel = Label(content, "GameFontHighlight", L["Far, behind walls"])
-		serviceFarLabel:SetPoint("TOPLEFT", serviceShowLabel, "BOTTOMLEFT", 0, -24)
+		serviceFarLabel:SetPoint("TOPLEFT", serviceKindsLabel, "BOTTOMLEFT", 0, -24)
 		local serviceFar = Slider(content, "nameServiceFarDim", "", 0, 100, 5, L["%d%%"])
 		serviceFar:SetPoint("LEFT", serviceFarLabel, "LEFT", GRID_LABEL + 34, 0)
 		-- (Its value beside it, on the row's line, not above it under Show.)
 		serviceFar.title:ClearAllPoints()
 		serviceFar.title:SetPoint("LEFT", serviceFar, "RIGHT", 10, 0)
 		Tooltip(serviceFar, L["Past 28 yards, how much of a title still shows when the game thinks it's behind a wall. 0 hides it."])
-		-- How their titles look (brackets, icons in place of titles): Name
-		-- Style's Service NPCs row, Second line tab. Its link here.
-		local serviceLookLabel = Label(content, "GameFontHighlight", L["Their look"])
-		serviceLookLabel:SetPoint("TOPLEFT", serviceFarLabel, "BOTTOMLEFT", 0, -24)
-		local serviceLook = ns.StyleLink(content, serviceLookLabel, "Name Style",
-			L["Set brackets and icons for titles on the Name Style page."],
-			Tooltip, L["Name Style"], serviceLookLabel)
-		serviceLook:ClearAllPoints()
-		serviceLook:SetPoint("LEFT", serviceLookLabel, "LEFT", GRID_LABEL + 30, 0)
-		local serviceIconsLabel = serviceLookLabel -- (the next row goes under it)
-		local serviceKindsLabel = Label(content, "GameFontHighlight", L["Kinds"])
-		serviceKindsLabel:SetPoint("TOPLEFT", serviceIconsLabel, "BOTTOMLEFT", 0, -22)
-		local lastServiceKind = ServiceKinds("nameService", serviceKindsLabel, lastLabel.indentX)
-		EndSection(serviceSection, lastServiceKind)
+		-- (The Their look link to Name Style is gone, 2026-12-18.)
+		EndSection(serviceSection, serviceFarLabel)
 		-- (Extras after Service NPCs in the tabs: made before it, its raid marker row's code first.)
 		for i, each in ipairs(sections) do
 			if each == extrasSection then
