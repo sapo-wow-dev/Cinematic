@@ -10,6 +10,8 @@
 --   vision     Heal Vision stands aside, and not with the game's frames kept;
 --              what the game's party frame reads while HealKit hides it
 --   fight      its party frames hidden and back in a fight, nothing blocked
+--   hovergroup a Hover Group holding the Party frames row comes up with the mouse on
+--              a HealKit party frame; HealKitAnchor added by hand is dropped, the row said
 -- Yours: two Reload clicks and one fight.
 -- Into CinematicDB.healkitSupportTestLog.
 local _, ns = ...
@@ -369,6 +371,81 @@ local function Fight(r)
 	end
 end
 
+-- A Hover Group holding the Party frames row comes up with the mouse on a HealKit
+-- party frame, and the holder HealKitAnchor, added by hand, is dropped with a line
+-- naming the row (B92, 2026-12-18). Your one action: the mouse on a HealKit party frame.
+local function HoverGroup(r)
+	if not Ready(r) then return end
+	if InCombatLockdown() then return r:Fail("in a fight") end
+	-- (The holder added by hand, as the player's: dropped, and the row said.)
+	local anchor = rawget(_G, "HealKitAnchor")
+	if type(anchor) == "table" then
+		local was = ns.db.extraFrames
+		local copy = {}
+		for key, value in pairs(was) do copy[key] = value end
+		copy.HealKitAnchor = true
+		r:Set("extraFrames", copy)
+		ns.PruneBuiltInExtras()
+		r:Verdict(not ns.db.extraFrames.HealKitAnchor, "HealKitAnchor added by hand is dropped")
+		local held = ns.HeldBuiltIn(anchor)
+		local said = ns.HeldRowMessage("HealKitAnchor", held)
+		r:Log("the line: " .. tostring(said))
+		r:Verdict(type(said) == "string" and said:find("row:party", 1, true) ~= nil, "the line names the Party frames row")
+	else
+		r:Log("no HealKitAnchor frame here: the drop isn't judged")
+	end
+	-- (q816d: the "Two versions of the same thing" card sat over the screen, no pick made
+	-- with HealKit alone. Picked Both for the run, put back below.)
+	for _, each in ipairs(ns.CONFLICTS) do
+		if each.addon == ADDON and each.key == "healVisionFrames" and not ns.db.conflictPicks[each.id] then
+			r:Keep("pick:" .. each.id, "unset")
+			ns.SetConflictPick(each, "both")
+		end
+	end
+	r:Set("mouseover", true)
+	r:Set("mouseoverHold", 1)
+	r:Set("hoverGroups", { { name = "HealKit hover", members = { "party", "minimap" }, triggers = {} } })
+	r.cineAllowed = true
+	if ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+	r:Sleep(3)
+	local function Alpha(row)
+		local best = 0
+		for _, entry in ipairs(ns.managed or {}) do
+			if (entry.row or ns.HoverRowFor(entry)) == row then
+				local okS, shown = pcall(entry.frame.IsShown, entry.frame)
+				local okA, alpha = pcall(entry.frame.GetEffectiveAlpha, entry.frame)
+				if okS and shown and okA and type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) then
+					best = math.max(best, alpha)
+				end
+			end
+		end
+		return best
+	end
+	local function OnParty()
+		for _, entry in ipairs(ns.managed or {}) do
+			if entry.group == "party" and rawget(_G, "HealKitParty") == entry.frame and ns.IsEntryHovered(entry) then return true end
+		end
+		return false
+	end
+	r:Log(("before: minimap %.2f"):format(Alpha("minimap")))
+	r:WaitFor("Put the mouse on one of HealKit's party frames and leave it there.", { check = OnParty })
+	local start, top, topParty = GetTime(), 0, 0
+	local focus = GetMouseFoci and GetMouseFoci()[1]
+	r:Log(("mouse on: %s, parent %s; party row alpha %.2f"):format(focus and tostring(focus:GetName()) or "?",
+		focus and focus:GetParent() and tostring(focus:GetParent():GetName()) or "?", Alpha("party")))
+	r:WaitFor("Leave the mouse there.", { seconds = 4, handsOff = true, check = function()
+		top = math.max(top, Alpha("minimap"))
+		topParty = math.max(topParty, Alpha("party"))
+		return GetTime() - start >= 4
+	end })
+	r:Log(("the mouse on a HealKit party frame: minimap up to %.2f, the Party frames row up to %.2f, still on it %s"):format(
+		top, topParty, tostring(OnParty())))
+	r:Verdict(top >= 0.9, "the mouse on a HealKit party frame brings up the group's other row")
+	r:Shot("the mouse on HealKit's party frame: the group up")
+	if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+	r.cineAllowed = nil
+end
+
 ns.TestKit.Define({
 	name = "healkit",
 	key = "healkitSupportTest",
@@ -376,12 +453,18 @@ ns.TestKit.Define({
 	about = "its frames fade with their rows, in a fight too, and Heal Vision stands aside",
 	needs = "Near an easy mob, not in a raid",
 	gamepad = false,
+	settings = { "mouseover", "mouseoverHold", "hoverGroups", "extraFrames" },
 	files = { "Support/HealKit.lua", "Dev/HealKitSupportTest.lua" },
 	context = function() return "HealKit loaded " .. tostring(ns.AddonUp(ADDON)) end,
 	putBack = function(extra)
 		local said = {}
 		local force = ns.db.frameForce
 		for key, value in pairs(extra) do
+			local pick = type(key) == "string" and key:match("^pick:(.+)")
+			if pick then
+				ns.db.conflictPicks[pick] = value ~= "unset" and value or nil
+				said[1] = "its Heal Vision pick"
+			end
 			local row = type(key) == "string" and key:match("^force:(.+)")
 			if row and force then
 				if value == "unset" then force[row] = nil else force[row] = value end
@@ -417,6 +500,7 @@ ns.TestKit.Define({
 		{ key = "icons", title = "its cooldown icons", run = CooldownIcons },
 		{ key = "vision", title = "Heal Vision stands aside", handsOff = true, run = Vision },
 		{ key = "fight", title = "the same in a fight", run = Fight },
+		{ key = "hovergroup", title = "a Hover Group with the Party frames row, the mouse on HealKit", run = HoverGroup },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.healkitSupportSolo then return r:Log("solo wasn't set by this test") end
 			CinematicDB.healkitSupportSolo = nil

@@ -1678,6 +1678,8 @@ local function ScanTopLevelFrames()
 			if heldLookAt[name] == version and not (ns.perfOld and ns.perfOld.heldCheck) then
 				AddFrame(frame, "extra:" .. name)
 			elseif ns.HeldBuiltIn(frame) then
+				-- (Said once: the frame's forgotten here, so this isn't met again.)
+				ns.Print(ns.HeldRowMessage(name, ns.HeldBuiltIn(frame)))
 				ns.ForgetExtraFrame(name)
 				heldLookAt[name] = nil
 				ns.Log("state", "dropped added frame " .. name .. ": it holds built-in frames")
@@ -2172,7 +2174,11 @@ function ns.PruneBuiltInExtras()
 	-- party member frames): faded, they hid those whatever their rows said.
 	for name in pairs(ns.db.extraFrames) do
 		local frame = _G[name]
-		if IsFrame(frame) and ns.HeldBuiltIn(frame) then
+		local held = IsFrame(frame) and ns.HeldBuiltIn(frame)
+		if held then
+			-- (Once, at login: it says which row to use, B92. A Hover Group holding it
+			-- keeps the stale member, as before; no setting is changed.)
+			ns.Print(ns.HeldRowMessage(name, held))
 			ns.ForgetExtraFrame(name)
 			ns.Log("state", "dropped added frame " .. name .. ": it holds built-in frames")
 		end
