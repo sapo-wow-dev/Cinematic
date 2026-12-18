@@ -240,6 +240,23 @@ Steps.DefineNeed("enemyTarget", {
 	end,
 	line = function(info) return info.enemy and "an enemy targeted" or (info.has and "a target that isn't an enemy" or "no target") end,
 })
+-- group: in a party (opts.raid true: a raid group) with another player in it, so
+-- party frames have a member to draw. The line says what the group is now.
+Steps.DefineNeed("group", {
+	ask = "Be in a party with another player (invite one, or join one). It goes on by itself.",
+	read = function(opts, info)
+		info.party = IsInGroup() and true or false
+		info.raid = IsInRaid() and true or false
+		info.others = info.party and GetNumGroupMembers() - 1 or 0
+		if opts.raid then return info.raid and info.others > 0 end
+		return info.party and not info.raid and info.others > 0
+	end,
+	line = function(info)
+		return ("%s, %d other member(s); need %s with another player"):format(
+			info.raid and "in a raid group" or (info.party and "in a party" or "not in a group"),
+			info.others or 0, "a party")
+	end,
+})
 -- instance: inside a dungeon (party, raid or scenario), a battleground (pvp or
 -- arena), or either (opts.kind = "dungeon" | "bg"; nil: either). The line says
 -- what you are in now, so the log shows a place that was the wrong kind.
