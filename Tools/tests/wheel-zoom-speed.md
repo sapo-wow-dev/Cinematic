@@ -21,3 +21,5 @@ So Camera speed's top is 5 (room past 3), a saved value past 12 is held to 12 in
 q374a (wheeltab, 21 pass, 1 fail, errors +0): every slider runs 0 to its top (Each notch 10, Glide 1, Camera speed 5, Extra 10),
 reads Off at 0; Each notch Off moved +1.00 yd. The one fail is "your scroll": no scroll was made (0 notches), not the change.
 Not known: longer notches at rate over 3, rates past 12, retail.
+
+Run q0316 (wheeltab again, 22 pass, 0 fail, errors +0): the real scroll passed, 3 notches 59 and 34 ms apart, 7.00 yd in as wanted (1, then 1+2, 1+2). q374a's fail was only that no one scrolled.
