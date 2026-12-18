@@ -40,12 +40,17 @@ local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
 	name = "vispreview-covered",
 	fixed = { client = client },
-	dims = { { "under", { "row button", "nothing", "popup strata", "popup level", "frame below" } } },
+	dims = { { "preview", { "generic", "heal plates" } }, { "under", { "row button", "nothing", "popup strata", "popup level", "frame below" } } },
 	cell = function(c)
 		focus = ({ ["row button"] = button, nothing = nil, ["popup strata"] = popupStrata,
 			["popup level"] = popupLevel, ["frame below"] = below })[c.under]
-		local preview = ns.MakeVisionPreview(page, function(key) return ns.DEFAULTS[key] end, {
-			keys = {}, Explain = function() return "" end, Paint = function() end })
+		local preview
+		if c.preview == "generic" then
+			preview = ns.MakeVisionPreview(page, function(key) return ns.DEFAULTS[key] end, {
+				keys = {}, Explain = function() return "" end, Paint = function() end })
+		else
+			preview = ns.MakeHealVisionPreview(page, 600, function(key) return ns.DEFAULTS[key] end)
+		end
 		preview:Watch(row, "place")
 		for _ = 1, 3 do
 			now = now + 0.1

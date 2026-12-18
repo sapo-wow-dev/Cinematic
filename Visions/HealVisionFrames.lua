@@ -2347,12 +2347,13 @@ function ns.MakeHealVisionPreview(parent, width, get)
 		local was, wasMouse = hover, mouseAt
 		hover = forced
 		for _, each in ipairs(forced and NONE or watch) do
-			if each[3] == plates and each[1]:IsVisible() and each[1]:IsMouseOver() then hover = each[2] break end
+			if each[3] == plates and each[1]:IsVisible() and each[1]:IsMouseOver()
+				and not ns.VisionPreviewCoveredRow(each[1]) then hover = each[2] break end
 		end
 		mouseAt = nil
 		if not plates then
 			for i, tile in ipairs(tiles) do
-				if tile:IsMouseOver() then mouseAt = i break end
+				if tile:IsMouseOver() and not ns.VisionPreviewCoveredRow(tile) then mouseAt = i break end
 			end
 		end
 		if sinceRead >= READ_EVERY then
@@ -2624,7 +2625,7 @@ function ns.MakeVisionPreview(parent, get, spec)
 	-- dropdown or look popup over it): IsMouseOver is the row's box only. The
 	-- frame under the mouse counts as on top when it isn't the row or in it and
 	-- is drawn above it (higher strata, or the same and a higher level).
-	-- Called only while the mouse is inside a watched row, ten times a second at
+	-- (Also the Heal plates preview's rows and member tiles.) Called only while the mouse is inside a watched row, ten times a second at
 	-- most: GetMouseFoci's one small table.
 	local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5,
 		FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
