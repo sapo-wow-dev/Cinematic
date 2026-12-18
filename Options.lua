@@ -7637,6 +7637,10 @@ function PageMakers.CreateRevealPanel()
 		Nameplates = { "outsideCinePlates" },
 		Effects = { "outsideCineVignette", "outsideCineWeather", "outsideCineTint", "outsideCineLetterbox",
 			"outsideCineMusic" }, -- (2026-12-18: the Atmosphere header's one Always, all of the hub's)
+		-- (Visions, 2026-12-18, the user: the header's one Always, as Atmosphere's: all ten Vision ticks.)
+		["Visions General"] = { "outsideCineHeal", "outsideCineDamage", "outsideCineVitals", "outsideCineQuest",
+			"outsideCineRoll", "outsideCineTeleport", "outsideCineDuel", "outsideCineEmote", "outsideCineCards",
+			"outsideCineDeath" },
 		Tint = { "outsideCineTint" }, Letterbox = { "outsideCineLetterbox" },
 		Audio = { "outsideCineMusic" },
 		Cameras = { "outsideCineCameras" },

@@ -283,7 +283,8 @@ do
 		if gTicks and not tile.generalState.held then Through(gRow, tile.generalState, gTicks) end
 		for _, row in ipairs(tile.rows) do
 			local ticks = row.state and ns.OverviewTicksOf(row.name)
-			if (row.name == "Nameplates" or row.name == "Tint" or row.name == "Letterbox" or row.name == "Audio")
+			if (row.name == "Nameplates" or row.name == "Tint" or row.name == "Letterbox" or row.name == "Audio"
+					or (tile.def.hub == "Visions" and row.name:find(" Vision$")))
 				and row.state then
 				Check(row.drop == nil and row.segment:IsShown(), row.name .. ": a plain on/off pill, no dropdown")
 			end
@@ -303,7 +304,9 @@ do
 	local got = 0
 	for _, tick in ipairs(effects or {}) do if want[tick] then got = got + 1 end end
 	Check(effects ~= nil and #effects == 5 and got == 5, "Atmosphere's header dropdown holds all five outside-CineMode ticks")
-	Check(withDrop >= 9, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
+	local visions = ns.OverviewTicksOf("Visions General") -- (2026-12-18, the user: the header holds all ten ticks, its rows plain pills)
+	Check(visions ~= nil and #visions == 10, "Visions' header dropdown holds all ten outside-CineMode ticks")
+	Check(withDrop >= 3, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
 	Check(plain >= 1, ("%d rows keep the pill"):format(plain))
 	Check(picked == withDrop, "every dropdown was picked through")
 end

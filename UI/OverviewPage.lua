@@ -704,7 +704,12 @@ function ns.MakeOverviewInto(parent, kit)
 		-- (Atmosphere, 2026-12-18, the user: the header's dropdown is the only Always there, its ticks all five
 		-- of the hub's (Options.lua OUTSIDE.Effects); Tint, Letterbox and Audio are plain pills here and keep
 		-- their own Show in on their pages.)
-		local PLAIN_PILL = { Nameplates = true, Tint = true, Letterbox = true, Audio = true }
+		-- (Visions, 2026-12-18, the user: "plain pills", the header's dropdown the one Always there, its ticks
+		-- all ten of the hub's; each Vision keeps its own Show in on its page.)
+		local PLAIN_PILL = { Nameplates = true, Tint = true, Letterbox = true, Audio = true,
+			["Heal Vision"] = true, ["Damage Vision"] = true, ["Vitals Vision"] = true, ["Quest Vision"] = true,
+			["Roll Vision"] = true, ["Teleport Vision"] = true, ["Duel Vision"] = true, ["Emote Vision"] = true,
+			["Card Vision"] = true, ["Death Vision"] = true }
 		local function TicksFor(name)
 			if PLAIN_PILL[name] or not ns.OutsideTicksOf then return nil end
 			return ns.OutsideTicksOf(name)
