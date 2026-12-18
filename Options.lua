@@ -22199,8 +22199,10 @@ function PageMakers.CreateRangeHintPanel()
 			ns.rangeAddRow, ns.rangeAddMenu, ns.rangeAddItems = add, menu, items
 
 			local heightKey
+			local stripes = {} -- (a faint band behind every second row: made once, moved on a refresh)
 			local function LayoutRows()
 				ns.RangeRowList(list)
+				local nth = 0
 				local listed = {}
 				for _, slot in ipairs(list) do listed[slot] = true end
 				local y = -HEAD_H
@@ -22221,6 +22223,7 @@ function PageMakers.CreateRangeHintPanel()
 						end
 						sub.pill:Hide()
 						sub.why:Hide()
+						if stripes[place] then stripes[place]:Hide() end
 						sub.open = false
 						if sub.drawer then sub.drawer:Hide() end
 					end
@@ -22233,6 +22236,17 @@ function PageMakers.CreateRangeHintPanel()
 					for _, part in ipairs({ "name", "look", "range", "when", "copy", "hear" }) do
 						if row[part] then row[part]:Show() end
 					end
+					nth = nth + 1
+					local band = stripes[place]
+					if not band then
+						band = alerts:CreateTexture(nil, "BACKGROUND")
+						band:SetColorTexture(1, 1, 1, 0.035)
+						stripes[place] = band
+					end
+					band:ClearAllPoints()
+					band:SetPoint("TOPLEFT", alerts, "TOPLEFT", -4, y + 1)
+					band:SetSize(COPY_X + 32, ROW_H + 2) -- (to the x's right edge)
+					band:SetShown(nth % 2 == 0)
 					y = y - ROW_H - 2
 					sub.pill:ClearAllPoints()
 					sub.pill:SetPoint("LEFT", nameOf[place], "LEFT", SHOW_X, 0)
