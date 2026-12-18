@@ -55,7 +55,7 @@ local function CharWidth(c)
 	end
 	return 0.56
 end
-local function TextWidth(text, size)
+local function TextWidth(text, size, font)
 	size = size <= 10 and size or 10 + (size - 10) * 0.75
 	text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")
 	local width, line = 0, 0
@@ -76,7 +76,16 @@ local function TextWidth(text, size)
 			line = line + size * 1.06 * CharWidth(c) -- (1.06: a little wide, so a cut shows here first)
 		end
 	end
-	return math.max(width, line)
+	-- (F.fontFit: a lab's own factors by font file, as { arialn = 0.75 }: the
+	-- narrow fonts a lab has measured in game. Unset: none, every lab as it was.)
+	local fit = 1
+	if F.fontFit and font then
+		local low = tostring(font):lower()
+		for key, factor in pairs(F.fontFit) do
+			if low:find(key, 1, true) then fit = factor end
+		end
+	end
+	return math.max(width, line) * fit
 end
 
 local function Scale(o)
@@ -219,14 +228,15 @@ local function TextHeight(o)
 	if width and width > 0 and rawget(o, "_wrap") ~= false then
 		lines = math.max(lines, math.ceil(TextWidth(text, size) / width))
 	end
-	return lines * (size + (rawget(o, "_spacing") or 0) + 1)
+	-- (F.fontHeight: a lab that measured the game's own: a line is as high as its font.)
+	return lines * (size + (rawget(o, "_spacing") or 0) + (F.fontHeight and 0 or 1))
 end
 
 -- Natural size: what it was given, or a text's own.
 local function Natural(o)
 	local w, h = rawget(o, "_w"), rawget(o, "_h")
 	if o._kind == "FontString" then
-		w = (w and w > 0) and w or TextWidth(o._text, rawget(o, "_fontSize") or 12)
+		w = (w and w > 0) and w or TextWidth(o._text, rawget(o, "_fontSize") or 12, rawget(o, "_font"))
 		h = (h and h > 0) and h or TextHeight(o)
 	end
 	return w or 0, h or 0
@@ -650,10 +660,10 @@ function F.Install(wow)
 	Set("SetTextScale", function(self, scale) self._textScale = scale end)
 	Set("GetTextScale", function(self) return rawget(self, "_textScale") or 1 end)
 	Set("GetStringWidth", function(self)
-		return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12) * (rawget(self, "_textScale") or 1)
+		return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12, rawget(self, "_font")) * (rawget(self, "_textScale") or 1)
 	end)
 	Set("GetUnboundedStringWidth", function(self)
-		return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12) * (rawget(self, "_textScale") or 1)
+		return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12, rawget(self, "_font")) * (rawget(self, "_textScale") or 1)
 	end)
 	Set("GetStringHeight", function(self) return TextHeight(self) end)
 	Set("GetLineHeight", function(self) return (rawget(self, "_fontSize") or 12) + 1 end)

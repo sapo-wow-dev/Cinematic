@@ -733,9 +733,96 @@ local LOOKS = {
 		name = { 1, 1, 1 }, line = { 0.75, 0.71, 0.6 }, link = { 0.79, 0.64, 0.29 }, bar = { 0.79, 0.64, 0.29 } },
 	wheel = { layout = "wheel", width = 200, buttons = "panel", fit = true, face = 56, outline = true },
 }
-local LOOK_ORDER = { "classic", "parchment", "bubble", "subtitle", "banner", "wheel" }
+-- The game's own loot and toast art (demo looks, 2026-12-18): layout "art" draws
+-- one piece of a game sheet (art: file, the sheet's size, box = its pixels
+-- l, t, r, b, scale) with the face, words and emote tabs on it. frame: a second
+-- piece over the face. faceAt, text (x of the words, heading's y, name's y) are
+-- in the piece's own pixels; padTop: room above it for a frame that sticks out.
+-- stack: the emotes in a column on the art (x, y, w, h, pitch), as loot rows.
+-- A client without the sheet shows Classic (ns.EmoteArtOk).
+do
+	local LOOT = "Interface\\LootFrame\\LootToast"
+	local DARK_TAB = { 0.05, 0.04, 0.03, 0.9 }
+	local BROWN_TAB = { 0.16, 0.1, 0.04, 0.92 }
+	local EDGE, EDGE_BROWN = { 0.6, 0.47, 0.2 }, { 0.5, 0.36, 0.14 }
+	local WORDS = { 0.9, 0.75, 0.35 }
+	LOOKS.lootgold = { layout = "art", textBottom = 60, buttons = "tab", tab = DARK_TAB, tabEdge = EDGE, link = WORDS, bar = WORDS,
+		art = { file = LOOT, w = 1024, h = 256, box = { 585, 82, 818, 135 }, scale = 1.3 }, padTop = 4,
+		frame = { file = LOOT, w = 1024, h = 256, box = { 750, 146, 808, 203 }, scale = 0.9, x = 8, y = -4 },
+		face = 40, faceAt = { 14, 2 }, text = { x = 72, hy = 8, ny = 21 }, heading = true, headingColor = WORDS,
+		name = { 1, 1, 1 }, line = { 0.85, 0.8, 0.7 } }
+	LOOKS.lootsilver = { layout = "art", textBottom = 76, buttons = "tab", tab = DARK_TAB, tabEdge = EDGE, link = WORDS, bar = WORDS,
+		art = { file = LOOT, w = 1024, h = 256, box = { 300, 158, 556, 235 }, scale = 1.2 },
+		frame = { file = LOOT, w = 1024, h = 256, box = { 949, 3, 1006, 60 }, scale = 0.95, x = 16, y = 8 },
+		face = 40, faceAt = { 23, 15 }, text = { x = 82, hy = 14, ny = 28 }, heading = true,
+		headingFixed = "You received", headingColor = { 0.9, 0.88, 0.8 },
+		name = { 0.78, 0.45, 1 }, line = { 0.85, 0.8, 0.7 } }
+	LOOKS.recipe = { layout = "art", textBottom = 69, buttons = "tab", tab = BROWN_TAB, tabEdge = EDGE_BROWN, link = WORDS, bar = WORDS,
+		art = { file = "Interface\\LootFrame\\RecipeToast", w = 512, h = 128, box = { 3, 5, 312, 90 }, scale = 1 },
+		face = 50, faceAt = { 21, 16 }, text = { x = 88, hy = 10, ny = 28 }, heading = true, headingColor = WORDS,
+		name = { 1, 1, 1 }, line = { 0.9, 0.85, 0.75 } }
+	LOOKS.scroll = { layout = "art", textBottom = 63, buttons = "tab", tab = BROWN_TAB, tabEdge = EDGE_BROWN, link = WORDS, bar = WORDS,
+		art = { file = "Interface\\AchievementFrame\\UI-Achievement-Alert-Background", w = 512, h = 128,
+			box = { 2, 2, 312, 90 }, scale = 1 },
+		frame = { file = "Interface\\AchievementFrame\\UI-Achievement-IconFrame", w = 128, h = 128,
+			box = { 6, 6, 68, 68 }, scale = 0.8, x = 14, y = 18 },
+		face = 30, faceAt = { 24, 29 }, text = { x = 76, ny = 26 },
+		name = { 1, 1, 1 }, line = { 0.95, 0.9, 0.8 } }
+	LOOKS.lootwin = { layout = "art", textBottom = 83, buttons = "tab", tab = DARK_TAB, tabEdge = EDGE, link = WORDS, bar = WORDS,
+		art = { file = "Interface\\LootFrame\\UI-LootPanel", w = 256, h = 256, box = { 3, 3, 192, 254 }, scale = 1 },
+		face = 52, faceAt = { 12, 12 }, text = { x = 14 }, nameAt = { 66, 19, 100 }, nameSize = 8.5, lineAt = { 70, 40, 100 },
+		stack = { x = 15, y = 86, w = 159, h = 21, pitch = 25 },
+		name = { 1, 1, 1 }, line = { 0.85, 0.8, 0.7 } }
+	LOOKS.cosmetic = { layout = "art", textBottom = 75, buttons = "tab", tab = DARK_TAB, tabEdge = EDGE, link = WORDS, bar = WORDS,
+		art = { file = "Interface\\LootFrame\\CosmeticToast", w = 512, h = 128, box = { 2, 3, 302, 106 }, scale = 1 },
+		face = 52, faceAt = { 22, 25 }, text = { x = 96, hy = 26, ny = 40 }, textRight = 38, nameSize = 14, heading = true,
+		headingColor = { 0.92, 0.75, 1 }, name = { 1, 1, 1 }, line = { 0.9, 0.85, 0.95 } }
+end
+-- A text smaller a point at a time till it fits: its words no wider than room
+-- and, with a bottom, its last line ending above it (top: where it starts,
+-- the same way). At a big text size the art looks' line wrapped onto the
+-- emotes or sat on the art's border (run q6936, 2026-12-18). Not under 7.
+-- Not a local: this chunk is at the cap.
+function ns.EmoteFitText(text, room, top, bottom)
+	local file, size, flags = text:GetFont()
+	if not (file and size) then return end
+	-- (A line: narrower first, down to half its size; past that it may wrap, so
+	-- long as it ends above the bottom. A name: narrower, down to 7, never wrapped.)
+	local least = bottom and size * 0.5 or 7
+	for _ = 1, 12 do
+		if size <= 7 then return end
+		local wide = size > least and text:GetUnboundedStringWidth() > room + 0.5
+		if not (wide or (bottom and top + text:GetStringHeight() > bottom)) then return end
+		size = size - 1
+		ns.SetTextFont(text, file, size, flags)
+	end
+end
+-- Whether this client has a look's sheet (asked once, kept): the game's own
+-- art isn't on every client. Nothing to ask with: yes.
+function ns.EmoteArtOk(style)
+	if style.artOk == nil then
+		local ok = true
+		if C_Texture and C_Texture.GetFileIDFromPath then
+			ok = C_Texture.GetFileIDFromPath(style.art.file) ~= nil
+		end
+		style.artOk = ok
+	end
+	return style.artOk
+end
+-- A piece of a sheet on texture: its pixel box as tex coords, at scale.
+function ns.EmoteArtPiece(texture, piece)
+	local box = piece.box
+	texture:SetTexture(piece.file)
+	texture:SetTexCoord(box[1] / piece.w, box[3] / piece.w, box[2] / piece.h, box[4] / piece.h)
+	local w, h = math.floor((box[3] - box[1]) * piece.scale + 0.5), math.floor((box[4] - box[2]) * piece.scale + 0.5)
+	texture:SetSize(w, h)
+	return w, h
+end
+local LOOK_ORDER = { "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
+	"lootgold", "lootsilver", "recipe", "scroll", "lootwin", "cosmetic" }
 local LOOK_NAMES = { classic = "Classic", parchment = "Parchment letter", bubble = "Speech bubble",
-	subtitle = "Subtitle", banner = "Banner", wheel = "Wheel" }
+	subtitle = "Subtitle", banner = "Banner", wheel = "Wheel", lootgold = "Loot toast", lootsilver = "Item received",
+	recipe = "Recipe toast", scroll = "Achievement scroll", lootwin = "Loot window", cosmetic = "Cosmetic toast" }
 local LOOK_TIPS = {
 	classic = "A dark panel with the Visions Style border and the emotes as buttons.",
 	parchment = "A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes " ..
@@ -746,6 +833,12 @@ local LOOK_TIPS = {
 	banner = "A dark band between two gold lines, with a heading like A KINDNESS or SAVED above the name. " ..
 		"Their face isn't shown.",
 	wheel = "Their face in a dark disc with the emotes around it, like Cinematic's wheels.",
+	lootgold = "The game's loot toast with a gold edge: their face in the item frame, the emotes on tabs below.",
+	lootsilver = "The game's Item received toast in silver, their face in a purple item frame.",
+	recipe = "The game's recipe toast, a brown bar with a round window for their face.",
+	scroll = "The game's gold achievement banner, their face in the achievement frame.",
+	lootwin = "The game's loot window: their face in the ring, the emotes as loot rows.",
+	cosmetic = "The game's purple cosmetic toast, for the big moments.",
 }
 DEFAULTS.emoteVisionLook = "classic"
 -- The banner's heading over the name, by moment.
@@ -777,7 +870,9 @@ end
 local Hide, Next
 
 local function LookNow()
-	return LOOKS[ns.EmoteOpt("emoteVisionLook")] or LOOKS.classic
+	local style = LOOKS[ns.EmoteOpt("emoteVisionLook")] or LOOKS.classic
+	if style.art and not ns.EmoteArtOk(style) then return LOOKS.classic end
+	return style
 end
 
 local function Place()
@@ -856,6 +951,8 @@ local function Panel(style)
 	if style.rule then card.rule:SetColorTexture(style.rule[1], style.rule[2], style.rule[3], 0.45) end
 	card.disc:SetShown(style.layout == "wheel")
 	card.discEdge:SetShown(style.layout == "wheel")
+	card.art:SetShown(style.layout == "art")
+	if style.layout ~= "art" then card.artFrame:Hide() end
 end
 
 -- Plays emote at the one on the card ("none": at no one, for the group's
@@ -1396,6 +1493,11 @@ local function Create(parent)
 	card.front:SetAllPoints()
 	card.front:SetFrameLevel(card:GetFrameLevel() + 5)
 	local front = card.front
+	-- (The game-art looks' piece, and the frame over their face: see LOOKS.lootgold.)
+	card.art = front:CreateTexture(nil, "BACKGROUND")
+	card.art:Hide()
+	card.artFrame = front:CreateTexture(nil, "OVERLAY")
+	card.artFrame:Hide()
 	card.lineTop = front:CreateTexture(nil, "ARTWORK")
 	card.lineBottom = front:CreateTexture(nil, "ARTWORK")
 	card.rule = front:CreateTexture(nil, "ARTWORK")
@@ -1740,6 +1842,10 @@ function ns.EmoteVisionLay(moment, emotes)
 		local _, size, flags = card.name:GetFont()
 		ns.SetTextFont(card.name, style.nameFont, (size or 16) + 2, flags)
 	end
+	if style.nameSize then
+		local file, _, flags = card.name:GetFont()
+		if file then ns.SetTextFont(card.name, file, style.nameSize * ns.VisionTextScale(), flags) end
+	end
 	if style.noShadow then
 		for _, text in ipairs({ card.name, card.line }) do text:SetShadowOffset(0, 0) end
 	end
@@ -1755,8 +1861,8 @@ function ns.EmoteVisionLay(moment, emotes)
 	for _, circle in ipairs(card.glow) do circle:SetVertexColor(ring[1], ring[2], ring[3]) end
 	card.heading:SetShown(style.heading == true)
 	if style.heading then
-		card.heading:SetText(L[HEADINGS[moment.kind] or "A KINDNESS"])
-		Color(card.heading, style.lines or GOLD)
+		card.heading:SetText(L[style.headingFixed or HEADINGS[moment.kind] or "A KINDNESS"])
+		Color(card.heading, style.headingColor or style.lines or GOLD)
 	end
 	local face = ns.EmoteOpt("emoteVisionPortrait") and style.layout ~= "center"
 	-- (Its size: the style's, the wheel's bigger in its middle.)
@@ -1767,7 +1873,7 @@ function ns.EmoteVisionLay(moment, emotes)
 	-- (In case they were left dimmed by a hover.)
 	card.portrait:SetAlpha(1)
 	card.name:SetAlpha(1)
-	card.ring:SetShown(face)
+	card.ring:SetShown(face and style.layout ~= "art") -- (the game-art looks have their own frames)
 	if face then Face(moment) end
 	card.close:SetShown(style.close == true)
 	local buttons = EmoteButtons(style, emotes, look)
@@ -1851,6 +1957,77 @@ function ns.EmoteVisionLay(moment, emotes)
 		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", (width - card.barWidth) / 2, 6)
 		card.close:ClearAllPoints()
 		card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", 2, 2)
+	elseif style.layout == "art" then
+		-- One piece of the game's own art (LOOKS.lootgold) with the face, words and
+		-- tabs on it; the emotes in rows under it, or in a column on it (stack).
+		local pad = style.padTop or 0
+		local aw, ah = ns.EmoteArtPiece(card.art, style.art)
+		width = aw
+		card.art:ClearAllPoints()
+		card.art:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -pad)
+		local framed = face and style.frame
+		card.artFrame:SetShown(framed and true or false)
+		if framed then
+			ns.EmoteArtPiece(card.artFrame, style.frame)
+			card.artFrame:ClearAllPoints()
+			card.artFrame:SetPoint("TOPLEFT", card, "TOPLEFT", style.frame.x, -(pad + style.frame.y))
+		end
+		if face then card.portrait:SetPoint("TOPLEFT", card, "TOPLEFT", style.faceAt[1], -(pad + style.faceAt[2])) end
+		local text = style.text
+		local left = face and text.x or 16
+		local right = style.textRight or 14
+		card.heading:SetJustifyH("LEFT")
+		card.name:SetJustifyH("LEFT")
+		card.line:SetJustifyH("LEFT")
+		if style.heading then card.heading:SetPoint("TOPLEFT", card, "TOPLEFT", left, -(pad + text.hy)) end
+		local nameTop
+		if style.nameAt then
+			nameTop = style.nameAt[2]
+			-- (The loot window's name sits in its pill, centered.)
+			card.name:SetJustifyH("CENTER")
+			card.name:SetPoint("TOPLEFT", card, "TOPLEFT", style.nameAt[1], -(pad + style.nameAt[2]))
+			card.name:SetWidth(style.nameAt[3])
+		else
+			nameTop = text.ny
+			if style.heading then nameTop = math.max(nameTop, text.hy + card.heading:GetStringHeight() + 2) end
+			card.name:SetPoint("TOPLEFT", card, "TOPLEFT", left, -(pad + nameTop))
+			card.name:SetPoint("RIGHT", card, "RIGHT", -right, 0)
+		end
+		-- (At a big text size the words are smaller a point at a time till the name
+		-- and the line fit their room, and the line ends above the art's border.)
+		ns.EmoteFitText(card.name, style.nameAt and style.nameAt[3] or (aw - left - right))
+		local lineTop = style.lineAt and style.lineAt[2] or (nameTop + card.name:GetStringHeight() + 2)
+		if style.lineAt then
+			card.line:SetPoint("TOPLEFT", card, "TOPLEFT", style.lineAt[1], -(pad + style.lineAt[2]))
+			card.line:SetWidth(style.lineAt[3])
+		else
+			card.line:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -2)
+			card.line:SetPoint("RIGHT", card, "RIGHT", -right, 0)
+		end
+		ns.EmoteFitText(card.line, style.lineAt and style.lineAt[3] or (aw - left - right), lineTop, style.textBottom)
+		card.textBottom = style.textBottom -- (Dev's checks read it)
+		local barIn
+		if style.stack then
+			local stack = style.stack
+			for i, button in ipairs(buttons) do
+				button.width = stack.w
+				button:SetSize(stack.w, stack.h)
+				button:ClearAllPoints()
+				button:SetPoint("TOPLEFT", card, "TOPLEFT", stack.x, -(pad + stack.y + (i - 1) * stack.pitch))
+				button:Show()
+			end
+			height = pad + ah
+			barIn = 14
+		else
+			local top = pad + ah + 6
+			top = top + Rows(buttons, aw / 2, top, aw - 16)
+			height = top + 12
+			barIn = 8
+		end
+		card.barWidth = aw - barIn * 2
+		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", barIn, style.stack and 8 or 4)
+		card.panel:ClearAllPoints()
+		card.panel:SetAllPoints()
 	else
 		-- The wheel: a disc, the face in its middle and the name under it, the
 		-- emotes round it (the first at the top), the line under the disc.
@@ -4852,9 +5029,21 @@ local LOOK_DRAW = {
 		end
 	end,
 }
+-- (The game-art looks: their own piece of art, fitted to the picture area.)
+for key, style in pairs(LOOKS) do
+	if style.art then
+		LOOK_DRAW[key] = function(area)
+			local tex = area:CreateTexture(nil, "ARTWORK")
+			local w, h = ns.EmoteArtPiece(tex, style.art)
+			local fit = math.min(100 / w, 40 / h, 1)
+			tex:SetSize(math.max(1, math.floor(w * fit)), math.max(1, math.floor(h * fit)))
+			tex:SetPoint("CENTER")
+		end
+	end
+end
 function LookTiles(kit, content, stack)
 	local grid = CreateFrame("Frame", nil, content)
-	grid:SetSize(400, 2 * 80 + 10)
+	grid:SetSize(400, 4 * 80 + 3 * 10)
 	stack:Add(grid, "label", 2)
 	for i, key in ipairs(LOOK_ORDER) do
 		local tile = CreateFrame("Button", nil, grid)

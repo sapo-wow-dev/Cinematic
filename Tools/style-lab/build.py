@@ -216,6 +216,95 @@ def menu(client, state, update):
     return new
 
 
+# The Emote Vision lab reads the game's own art from the client's export
+# (the card looks are made of it: LootFrame\\LootToast...), at build time into
+# out/ only: out/ is not committed, and nothing of the game's is copied into
+# the repo. The other labs use stand-ins, as the notes above say.
+ART_EXPORT = r"C:\Program Files (x86)\World of Warcraft\_forever_\BlizzardInterfaceArt"
+
+
+def game_art(path):
+    """A game texture path (Interface\\LootFrame\\LootToast) read from the art
+    export, or None (no export, a sheet Pillow can't open)."""
+    if not isinstance(path, str) or not path.lower().startswith("interface\\"):
+        return None
+    base = os.path.join(ART_EXPORT, *path.split("\\"))
+    for ext in (".blp", ".BLP", ".tga"):
+        if os.path.isfile(base + ext):
+            try:
+                return Image.open(base + ext).convert("RGBA")
+            except Exception:
+                return None
+    return None
+
+
+def emote_lab(client, update, only=None):
+    """The Emote Vision lab: emote_dump.lua's cards (every look, six cases)
+    into out/emote-lab.html, its findings checked against
+    emote-baseline-<client>.txt. Returns the new findings."""
+    dump = os.path.join(OUT, "emote.json")
+    cmd = [sys.executable, "-I", "Tools/offline/run.py", "Tools/style-lab/emote_dump.lua", client, dump.replace("\\", "/")]
+    if only:
+        cmd.append(only)
+    run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         stdin=subprocess.DEVNULL)
+    print(run.stdout.strip())
+    if run.returncode != 0:
+        sys.exit(run.stderr or "emote_dump.lua failed")
+    data = json.load(open(dump, encoding="utf-8"))
+    names = set()
+    for look in data["looks"]:
+        for case in look["cases"]:
+            for item in case["items"]:
+                for key in ("file", "atlas", "mask"):
+                    if isinstance(item.get(key), str):
+                        names.add(item[key])
+    assets, missing, real = {}, [], 0
+    for name in sorted(names):
+        im = ours(name) or game_art(name)
+        if im is not None and not ours(name):
+            real += 1
+        im = im or standin(name)
+        if im is None:
+            missing.append(name)
+        else:
+            assets[name] = png(im)
+    data["assets"], data["missing"] = assets, missing
+    data["built"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    # (A finding's line for the baseline: its numbers left out, so a pixel more
+    # or less isn't a new one.)
+    def line(look, case, text):
+        return "%s / %s: %s" % (look["id"], case["id"], re.sub(r"\d+(\.\d+)?", "N", text))
+    lines = sorted({line(l, c, f) for l in data["looks"] for c in l["cases"] for f in c["findings"]})
+    base_path = os.path.join(HERE, "emote-baseline-%s.txt" % client)
+    new = []
+    if update or not os.path.isfile(base_path):
+        if not only:
+            open(base_path, "w", encoding="utf-8").write("".join(x + "\n" for x in lines))
+            print("baseline saved: %d findings in %s" % (len(lines), os.path.relpath(base_path, ROOT)))
+    else:
+        base = set(open(base_path, encoding="utf-8").read().splitlines())
+        new = [x for x in lines if x not in base]
+        gone = sorted(x for x in base if x and x not in set(lines) and (not only or x.startswith(only)))
+        print("%d finding lines: %d new, %d gone since the baseline" % (len(lines), len(new), len(gone)))
+        for x in new:
+            print("  NEW " + x)
+        for x in gone[:40]:
+            print("  gone " + x)
+    data["newCount"] = len(new)
+    data["real"] = real
+    lab = open(os.path.join(HERE, "lab_template.html"), encoding="utf-8").read()
+    paint = lab.split("const DATA = /*DATA*/null;", 1)[1].split("\nconst state = ", 1)[0]
+    template = open(os.path.join(HERE, "emote_template.html"), encoding="utf-8").read()
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    html = template.replace("/*PAINT*/", paint).replace("/*DATA*/null", blob)
+    path = os.path.join(OUT, "emote-lab.html")
+    open(path, "w", encoding="utf-8").write(html)
+    print("%s, %.1f MB, %d assets (%d from the game's export), left out: %s" % (
+        path, len(html) / 1e6, len(assets), real, ", ".join(missing) or "none"))
+    return new
+
+
 # The Range Vision lab's stand-ins for the game's art its looks can pick
 # (RangeLooks.lua's GAME_ART): the same shape and rough color, drawn here,
 # never the game's picture. Each in a 128 px box, pointing as the art does
@@ -362,6 +451,14 @@ def main():
         new = range_lab(args[0] if args else "forever", "--update" in sys.argv, args[1] if len(args) > 1 else None)
         if new:
             sys.exit("Range Vision lab: %d new findings (look at them; --update if they're meant)" % len(new))
+        return
+    # (--emote: the Emote Vision lab, emote_dump.lua. A second word: only the
+    # looks whose id has it. Exit 1 on a finding the baseline doesn't have.)
+    if "--emote" in sys.argv:
+        os.makedirs(OUT, exist_ok=True)
+        new = emote_lab(args[0] if args else "forever", "--update" in sys.argv, args[1] if len(args) > 1 else None)
+        if new:
+            sys.exit("Emote Vision lab: %d new findings (look at them; --update if they're meant)" % len(new))
         return
     # (--menu: the Menu Lab, every settings page and tab (menu_dump.lua). A
     # state after the client (lang=deDE,gamepad,cine,only=words); --menu-all

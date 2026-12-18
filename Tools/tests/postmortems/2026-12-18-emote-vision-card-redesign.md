@@ -1,0 +1,32 @@
+# Post-mortem: Emote vision card redesign
+Date: 2026-12-18. Runs: 5 (budget 3; the register above lists 4: q6d4d, 12 pass, is in the queue under this session but not in it, not known why), 0 wasted. Ledger: Tools/tests/emote-card-redesign.md
+
+## Runs (from the queue's history)
+  run 1 qa20d emotefit lootgold lootsilver recipe scroll lootwin cosmetic | why first | answers: Do the six new game-art emote looks (loot toast, item received, recipe, scroll, loot window, cosmetic) lay out without errors, with every emote button inside the card and not covering another, at text 100% and 150%, with 3 short and 6 long emotes; shots show where the art, face and text land | forever DONE pass=24 fail=0 skip=0
+  run 2 q9dcd emotefit scroll lootwin cosmetic | why missed-state | answers: Do the scroll's frame show round the face, does the cosmetic name stay off the crystal, do the loot window rows clear the timer bar and the name fit its pill at 100%; are the new checks green | forever DONE pass=7 fail=5 skip=0
+  run 3 q6936 emotefit classic parchment lootgold lootwin cosmetic | why new-question | answers: Q2: the game's width and height of each card text per look, to calibrate the offline Emote Vision lab | forever DONE pass=20 fail=0 skip=0
+  run 4 q7d41 emotefit lootgold scroll lootwin cosmetic | why missed-state | answers: whether the three 150% defects (loot toast line on the border, loot window line wrapped onto the rows, cosmetic line on the border) are gone in the game's real text widths | forever DONE pass=16 fail=0 skip=0
+
+## What went wrong
+- Run 1 (qa20d): 24 pass, but the shots held three defects the checks passed (the scroll's face frame cropped wrong, the cosmetic name into the right crystal, the loot window's last row on the timer bar). The checks only knew buttons and text boxes, not the art.
+- Run 2 (q9dcd): 5 fail, all real: loot window and cosmetic names cut at 100%, the cosmetic heading over the name at 150%. Found by checks added after run 1, so needed, but a name as long as the test's worst one ("Someone Longername") could have been measured offline against each look's room before run 1.
+- q6d4d (12 pass): verified run 2's fixes; its shots showed 150% line tight on borders that no check covered.
+- Run 3 (q6936): a new question, not a miss: the game's real text widths and heights, to calibrate the offline lab. Needed once the lab existed; its shots then showed three 150% defects (loot toast line on the art's border, loot window line wrapped onto the rows, cosmetic line on the border) that all 20 verdicts passed.
+- Run 4 (q7d41): verified the fix, 16 pass, all 16 shots clean.
+- Common cause: the game-art looks have a border inside the art, and the checks asked only "inside the art's box". The border rows are in the art's pixels (found by reading them, which took minutes); I did that only after the shots showed it. Also my first lab used a guessed width factor (0.76 on everything) that would have hidden real name cuts; the game's own `texts:` numbers showed it wrong (names within -14%..+9% with no factor).
+
+## What would have caught it before the run
+- The offline Emote Vision lab (built after run 2) with the art's real pixels: it shows each card and its findings without the game. Had it existed before run 1, runs 1 and 2 would each have found most of what they found.
+- Reading each sheet's pixel rows for the art's inner border before writing the looks (the textBottom numbers), instead of copying a box from the mock-up.
+- A check, from the first game-art look, that every text stays inside the art's inner area, not only its box; and logging each text's width, height, room and font in the first run (the `texts:` line) so the lab is calibrated from run 1, not run 3.
+
+## Changes made because of it
+- Dev/EmoteCardChecks.lua:65 `ArtChecks` (shared by the in-game test and the lab): a text on the art's lower border (:107), a line of three lines or more (:113), a line under 2 px from the first emote (:117); and :198 the `texts:` line per card (width, height, room, font), so the next run calibrates the lab.
+- Visions/EmoteVision.lua:786 `ns.EmoteFitText`, called at :1998 and :2007, with `textBottom` per look read from each sheet's pixels: the 150% defects are fixed in the look, not only detected.
+- Tools/style-lab/emote_dump.lua and build.py `--emote` (the Emote Vision lab, README section): every look in seven cases with the in-game checks; `F.fontFit` and `F.fontHeight` (frames.lua:79, :231) calibrated from run q6936's `texts:` lines, off for every other lab. Baselines Tools/style-lab/emote-baseline-<client>.txt.
+- Memory note emote-vision-lab.md: any card look change goes through the lab before a game run.
+- Not changed, and why: a queue rule forcing the lab before an emotefit run needs a hook in testqueue.py; not built, the memory note says it.
+
+## Cause
+<!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
+cause: missed-state

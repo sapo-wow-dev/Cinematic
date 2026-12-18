@@ -150,3 +150,25 @@ REPEAT and BOUNCE; drawn over the piece's own place, as the game does) and draws
 What it can't show: the game's art is a drawn stand-in (`range_art` in `build.py`), its shape and rough color, not
 its padding or exact size (atlases read 64 x 64 here), so overlaps of the game's art are near, not exact. Smoothing
 curves are near the game's. The camera's looks (Breathe, Lean) and Self highlight are the game's own drawing.
+
+## The Emote Vision lab
+
+Every Emote Vision card look (the twelve in `LOOK_ORDER`), laid out by the addon's own code in seven cases (text 100%
+and 150% with 3 short and with 6 long emotes, a long line, a name with its realm, no portrait), each card measured by
+the same checks as the in-game test (`Dev/EmoteCardChecks.lua`, shared with `Dev/EmoteFitTest.lua`).
+
+```bash
+python Tools/style-lab/build.py forever --emote [part of a look id]
+```
+
+Writes `out/emote-lab.html` (start the `style-lab` server, open `/emote-lab.html`). Findings are checked against
+`emote-baseline-<client>.txt`: a new one exits 1, `--update` accepts this run's. Any change to a card look goes through it
+before a game run.
+
+- The game's art for the six game-art looks is read from the client's art export at build time into `out/` only
+  (not committed). Without the export they fall back to stand-ins.
+- Text widths are the stand-in's, checked against the game's own (the test's `texts:` line per card, run q6936): the
+  names and lines in the game's main font come within -14% to +9%, so no factor; the buttons' narrow font runs wide
+  (99 against 72), so `F.fontFit = { arialn = 0.75 }` in `emote_dump.lua` (frames.lua applies it only when a lab sets
+  it). Heights: not compared yet.
+- The portrait is a stand-in icon and the fonts are web fonts near the game's.

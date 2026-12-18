@@ -9,14 +9,17 @@
 -- screenshot. Nothing saved is changed: the style and size are only
 -- pretended while it runs.
 --
+-- (The measuring is Dev/EmoteCardChecks.lua's, shared with the offline lab.)
 -- A kit test (Dev/TestKit.lua), one step per style, four cards each:
 --   1 classic  2 parchment  3 bubble  4 subtitle  5 banner  6 wheel
 -- Into CinematicDB.emoteFitLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
-local LOOKS = { "classic", "parchment", "bubble", "subtitle", "banner", "wheel" }
+local LOOKS = { "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
+	"lootgold", "lootsilver", "recipe", "scroll", "lootwin", "cosmetic" }
 local TITLES = { classic = "Classic", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
-	banner = "Banner", wheel = "Wheel" }
+	banner = "Banner", wheel = "Wheel", lootgold = "Loot toast", lootsilver = "Item received", recipe = "Recipe toast",
+	scroll = "Achievement scroll", lootwin = "Loot window", cosmetic = "Cosmetic toast" }
 local SIZES = { 1, 1.5 }
 -- (The thank card's own three, and six of the longest names.)
 local SETS = {
@@ -24,93 +27,11 @@ local SETS = {
 	{ "YW", "CONGRATULATE", "HIGHFIVE", "APPLAUD", "CURTSEY", "WELCOME" },
 }
 local SHOW_AT = 1.2 -- seconds into each card: measured and shot (faded in by then)
-local SLACK = 1 -- pixels a measure may be off by
 
 local run -- { r, oldOpt, oldLook }: while the test runs
 
 local function Say(text)
 	if run and run.r then run.r:Log(text) end
-end
-
-local function Rect(region)
-	local left, right, top, bottom = region:GetLeft(), region:GetRight(), region:GetTop(), region:GetBottom()
-	if not (left and right and top and bottom) then return nil end
-	return { left = left, right = right, top = top, bottom = bottom }
-end
-local function Overlap(a, b)
-	return a and b and math.min(a.right, b.right) - math.max(a.left, b.left) > SLACK
-		and math.min(a.top, b.top) - math.max(a.bottom, b.bottom) > SLACK
-end
-
--- The card's shown buttons: each with its name's text, the font string.
-local function Buttons(card)
-	local list = {}
-	for _, group in ipairs({ card.buttons or {}, card.words or {} }) do
-		for _, button in ipairs(group) do
-			if button:IsShown() then
-				local text = button.text or (button.GetFontString and button:GetFontString())
-				if text then list[#list + 1] = { button = button, text = text } end
-			end
-		end
-	end
-	return list
-end
-
--- One card measured: a line per button, and its problems counted.
-local function Measure(case, card)
-	local problems = 0
-	local look = case.look
-	-- (Where the buttons should stay: the panel the card draws, the bubble's
-	-- starting past the face that sits outside it.)
-	local area = Rect(look == "bubble" and card.bubble or card)
-	local list = Buttons(card)
-	local face = look == "wheel" and card.portrait and card.portrait:IsShown() and Rect(card.portrait)
-	if #list ~= #case.emotes then
-		Say(("  %d buttons shown for %d emotes (one this client hasn't?)"):format(#list, #case.emotes))
-	end
-	for i, each in ipairs(list) do
-		local box, text = each.button, each.text
-		local wide, need = box:GetWidth(), text:GetStringWidth()
-		local cut = text.IsTruncated and text:IsTruncated() or false
-		local word = text:GetText() or "?"
-		-- (Room each side: a panel's or tab's edge; a bare word needs none.)
-		local pad = (box.edges or box.back) and 4 or 0
-		if box.GetFontString and box:GetFontString() == text then pad = 6 end
-		local bad = {}
-		if need > wide - pad * 2 + SLACK then bad[#bad + 1] = ("name %.0f wider than its room %.0f"):format(need, wide - pad * 2) end
-		if cut then bad[#bad + 1] = "name cut short" end
-		local rect = Rect(box)
-		if look ~= "wheel" and rect and area and (rect.left < area.left - SLACK or rect.right > area.right + SLACK
-			or rect.bottom < area.bottom - SLACK) then
-			bad[#bad + 1] = ("out past the card (%.0f..%.0f, card %.0f..%.0f)"):format(rect.left, rect.right,
-				area.left, area.right)
-		end
-		for j = i + 1, #list do
-			if Overlap(rect, Rect(list[j].button)) then
-				bad[#bad + 1] = "covers " .. (list[j].text:GetText() or "?")
-			end
-		end
-		-- (The face is round, in its ring: the button's nearest point to its
-		-- middle inside the ring's circle.)
-		if face and rect then
-			local cx, cy = (face.left + face.right) / 2, (face.top + face.bottom) / 2
-			local radius = (face.right - face.left) / 2 + 2
-			local nx = math.max(rect.left - cx, 0, cx - rect.right)
-			local ny = math.max(rect.bottom - cy, 0, cy - rect.top)
-			if nx * nx + ny * ny < (radius - SLACK) ^ 2 then bad[#bad + 1] = "covers the face" end
-		end
-		problems = problems + #bad
-		Say(("  %s: %s (button %.0f, name %.0f)%s"):format(#bad > 0 and "BAD" or "ok", word, wide, need,
-			#bad > 0 and (" - " .. table.concat(bad, "; ")) or ""))
-	end
-	-- (The name over the buttons: cut short with "..." when long; a note, not
-	-- counted.)
-	if card.name and card.name.IsTruncated and card.name:IsTruncated() then
-		Say(("  note: the name \"%s\" is cut short (%s wide, %s room)"):format(tostring(card.name:GetText() or "?"),
-			tostring(card.name.GetUnboundedStringWidth and card.name:GetUnboundedStringWidth() or 0),
-			tostring(card.name:GetWidth())))
-	end
-	return problems
 end
 
 local function ShowCase(case)
@@ -168,7 +89,7 @@ local function Style(look)
 				local label = ("%s, size %d%%, %d emotes"):format(TITLES[look], size * 100, #emotes)
 				if InCombatLockdown() then return r:Skip("a fight began: the rest of this style left") end
 				if card and card:IsShown() then
-					local problems = Measure(case, card)
+					local problems = ns.EmoteCardChecks.Measure(case, card, Say)
 					r:Verdict(problems == 0, ("%s: %d problem(s)"):format(label, problems))
 					-- (The test's box out of the card's shot, as the old run had it.)
 					if ns.PadTestBoxHide then ns.PadTestBoxHide() end
@@ -187,10 +108,23 @@ local function Style(look)
 	end
 end
 
-local steps = {}
-for _, look in ipairs(LOOKS) do
-	steps[#steps + 1] = { key = look, title = TITLES[look] .. ": four cards", seconds = 4 * (SHOW_AT + 2), run = Style(look) }
-end
+-- (Written out, not built in a loop: the test queue picks a step by its key
+-- and can't read keys made in a loop.)
+local SECONDS = 4 * (SHOW_AT + 2)
+local steps = {
+	{ key = "classic", title = TITLES.classic .. ": four cards", seconds = SECONDS, run = Style("classic") },
+	{ key = "parchment", title = TITLES.parchment .. ": four cards", seconds = SECONDS, run = Style("parchment") },
+	{ key = "bubble", title = TITLES.bubble .. ": four cards", seconds = SECONDS, run = Style("bubble") },
+	{ key = "subtitle", title = TITLES.subtitle .. ": four cards", seconds = SECONDS, run = Style("subtitle") },
+	{ key = "banner", title = TITLES.banner .. ": four cards", seconds = SECONDS, run = Style("banner") },
+	{ key = "wheel", title = TITLES.wheel .. ": four cards", seconds = SECONDS, run = Style("wheel") },
+	{ key = "lootgold", title = TITLES.lootgold .. ": four cards", seconds = SECONDS, run = Style("lootgold") },
+	{ key = "lootsilver", title = TITLES.lootsilver .. ": four cards", seconds = SECONDS, run = Style("lootsilver") },
+	{ key = "recipe", title = TITLES.recipe .. ": four cards", seconds = SECONDS, run = Style("recipe") },
+	{ key = "scroll", title = TITLES.scroll .. ": four cards", seconds = SECONDS, run = Style("scroll") },
+	{ key = "lootwin", title = TITLES.lootwin .. ": four cards", seconds = SECONDS, run = Style("lootwin") },
+	{ key = "cosmetic", title = TITLES.cosmetic .. ": four cards", seconds = SECONDS, run = Style("cosmetic") },
+}
 
 ns.TestKit.Define({
 	name = "emotefit",
