@@ -715,8 +715,11 @@ BuildManagedListStep 11.2 KB/s (+8.6 since 12-07) was ~6 fresh {UIParent:GetChil
 partsplit qbb6f weighed the round at 57.3 KB (addon frames 37.6, one top level walk 9.1, scanner 6 9.1).
 ScanAddonFrames now fills one kept list a call. Measured q18bb (same step, after): addon frames 37.6 ->
 0.0 KB and 0.82 -> 0.05 ms, the round 57.3 -> 9.5 KB (14 -> 12 steps: scanner 6 made 0 KB and 0.014 ms
-this time, 9.1 KB before: not this fix's doing, what it is not known). Left: the top level frames walk,
-8.2 KB, 0.87 ms (ScanTopLevelFrames, same kept-list change), a recording to see the KB/s fall.
+this time, 9.1 KB before: not this fix's doing, what it is not known).
+3. ScanTopLevelFrames' walk, same kept list (3441883c, card 2026-12-18-scan-top-list.md). Measured q7095:
+top level frames 8.2 -> 0.0 KB (0.87 -> 0.86 ms: the cost is the per-frame work, not the table), the whole
+round 57.3 -> 1.3 KB over 12 steps. Left: a normal recording to see the KB/s fall in play; the top level
+walk's 0.86 ms a round (every 5 s: ~0.17 ms a second) is per-child work (Reachable, GetName, AutoPatternGroup).
 Leads from the same dig, not built: PlayerFrame's secret fade runs as whole frames passes (manaSecret
 keeps fadeOnly false, Frames.lua ~18111, ~0.012 ms a frame profiled, medium risk); the in-fight timer
 pass finds nothing but 8 CompactPartyFrame regions put back (what resets them is not known);
