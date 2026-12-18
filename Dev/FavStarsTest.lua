@@ -1257,6 +1257,85 @@ local function CameraToggles(r)
 	Close()
 end
 
+-- A camera's own tab: Rename and Delete buttons (2026-12-18, the user: "how
+-- do i delete a camera?", then "add an option to rename too"). A camera of
+-- yours shows Rename and Delete in Copy to yours' place, a built-in one Copy
+-- to yours only; each on the Run line, right of the one before, over nothing;
+-- Delete's click asks first (the real popup, then closed unanswered: the
+-- camera is removed by the test itself). Which scenes go back to no camera,
+-- the names: Tools/offline/camerapagebuttons.lua.
+local function CameraView(r)
+	local canvas = ns.settingsCanvases and ns.settingsCanvases.Cameras
+	if not (ns.OpenOptions and canvas) then return r:Skip("no Cameras page (Cameras left out?)") end
+	r:Set("cameraModes", true)
+	ns.OpenOptions("Cameras")
+	r:Sleep(0.8)
+	-- (Made as the page is first opened: looked up after it.)
+	local b = canvas.cameraViewButtons
+	if not b then return r:Fail("the Cameras page is open but has no camera tab buttons (reload?)") end
+	local NAME = "Kit test camera"
+	local function Clean()
+		for _, script in ipairs(ns.CameraScripts()) do
+			if script.name == NAME and ns.MyCameraScript(script.id) then ns.DeleteCameraScript(script.id) end
+		end
+	end
+	Clean() -- (one a stopped run left)
+	local made = ns.AddCameraScript(nil, NAME)
+	if not made then return r:Skip("30 camera scripts already: no room for a test camera") end
+	canvas.PickCameraTab(1)
+	r:Sleep(0.3)
+	local root = canvas.content or canvas
+	local function Shot(label)
+		local kitBox = ns.padTestBox
+		if kitBox then kitBox:Hide() end
+		r:Shot(label, { behind = _G.SettingsPanel })
+		if kitBox then kitBox:Show() end
+	end
+	local function Close()
+		StaticPopup_Hide("CINEMATIC_CAMERA_DELETE")
+		Clean()
+		if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
+			pcall(HideUIPanel, _G.SettingsPanel)
+		end
+	end
+	-- A built-in camera: Copy to yours, no Rename or Delete.
+	canvas.PickCameraTab(2, "flight")
+	r:Sleep(0.4)
+	r:Verdict(b.copy:IsVisible() and not b.rename:IsVisible() and not b.delete:IsVisible(),
+		("built-in camera: Copy to yours %s, Rename %s, Delete %s"):format(tostring(b.copy:IsVisible()),
+			tostring(b.rename:IsVisible()), tostring(b.delete:IsVisible())))
+	Shot("Camera tab of a built-in camera: Run and Copy to yours")
+	-- One of yours.
+	canvas.cameraGrid.Refresh()
+	canvas.PickCameraTab(2, made.id)
+	r:Sleep(0.4)
+	r:Verdict(b.rename:IsVisible() and b.delete:IsVisible() and not b.copy:IsVisible(),
+		("your camera: Rename %s, Delete %s, Copy to yours %s"):format(tostring(b.rename:IsVisible()),
+			tostring(b.delete:IsVisible()), tostring(b.copy:IsVisible())))
+	local bad = {}
+	for _, pair in ipairs({ { "Run", b.run }, { "Rename", b.rename }, { "Delete", b.delete } }) do
+		for _, hit in ipairs(r:Overlaps(pair[2], root)) do bad[#bad + 1] = pair[1] .. " covers " .. hit end
+	end
+	local rowY = { b.run:GetTop(), b.rename:GetTop(), b.delete:GetTop() }
+	local inRow = math.abs(rowY[1] - rowY[2]) < 1 and math.abs(rowY[1] - rowY[3]) < 1
+	local ordered = b.rename:GetLeft() >= b.run:GetRight() and b.delete:GetLeft() >= b.rename:GetRight()
+	r:Log(("  Run %.1f-%.1f, Rename %.1f-%.1f, Delete %.1f-%.1f, tops %.1f %.1f %.1f"):format(b.run:GetLeft(), b.run:GetRight(),
+		b.rename:GetLeft(), b.rename:GetRight(), b.delete:GetLeft(), b.delete:GetRight(), rowY[1], rowY[2], rowY[3]))
+	r:Verdict(inRow and ordered and #bad == 0, ("Run, Rename, Delete in one row, left to right, over nothing: %s"):format(
+		#bad == 0 and (inRow and ordered and "yes" or "no (row " .. tostring(inRow) .. ", order " .. tostring(ordered) .. ")") or table.concat(bad, "; ")))
+	Shot("Camera tab of your camera: Run, Rename, Delete")
+	-- Delete asks first.
+	b.delete:Click()
+	r:Sleep(0.5)
+	local popup = StaticPopup_Visible and StaticPopup_Visible("CINEMATIC_CAMERA_DELETE")
+	r:Verdict(popup ~= nil and popup ~= false and ns.MyCameraScript(made.id) ~= nil,
+		"Delete's click asks first, the camera still there: " .. tostring(popup))
+	Shot("Delete asks: Delete the camera?")
+	Close()
+	r:Sleep(0.3)
+	r:Verdict(not ns.MyCameraScript(made.id), "the test camera is cleaned up")
+end
+
 -- Every hub folds open in the left list (2026-12-06, the user: "the
 -- cascading options for pages like atmoshere"): Camera, Atmosphere, Quality
 -- of Life (Wheels a band again, the user's pick) and Addons, as Interface,
@@ -1775,6 +1854,8 @@ ns.TestKit.Define({
 			handsOff = true, run = CameraTabs },
 		{ key = "cameratoggles", title = "Camera > General: an on/off switch under each camera, clicked and back",
 			handsOff = true, run = CameraToggles },
+		{ key = "cameraview", title = "A camera's tab: Rename and Delete on the Run line for yours, Copy to yours for a built-in one",
+			handsOff = true, run = CameraView },
 		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Interface > Addons fold open in the left list, arrows on open lines only",
 			handsOff = true, run = HubFold },
 		{ key = "hubchips", title = "Interface > Addons' Loaded card one line, its Find frames, Not running and Support files chips kept",

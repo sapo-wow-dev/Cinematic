@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Camera page: Rename + Delete (mock)</title>
+<style>
+body{background:#14110d;color:#ddd;font:13px/1.4 Arial,sans-serif;margin:0;padding:24px}
+h2{color:#ffd100;font-size:15px;margin:28px 0 8px}
+p.note{color:#9a9488;margin:4px 0 10px;max-width:760px}
+.win{width:720px;background:#1d1912;border:1px solid #5a4a22;padding:18px 22px;position:relative}
+.big{display:flex;gap:10px;align-items:flex-start}
+.ico{width:54px;height:54px;background:#2c3a48;border:1px solid #6b5a2c}
+.name{color:#ffd100;font-size:18px;margin-top:4px}
+.kind{color:#8d877a;font-size:11px;margin-top:4px}
+.head{color:#ffd100;margin:20px 0 6px}
+.row{background:#26221a;padding:8px 10px;display:flex;justify-content:space-between;align-items:center}
+.row .t{color:#fff}.row .s{color:#8d877a;font-size:11px}.row .go{color:#ffd100;font-size:11px}
+.dim{color:#8d877a}
+.btns{display:flex;gap:6px;margin-top:18px}
+.b{background:#000;border:1px solid #6b5a2c;color:#ffd100;padding:3px 0;text-align:center;font-size:12px;height:16px}
+.b.red{color:#ff4040;border-color:#7a2a2a}
+.b.hot{outline:1px dashed #6fd16f;outline-offset:2px}
+.tag{position:absolute;right:10px;top:8px;color:#6fd16f;font-size:11px}
+.tip{display:inline-block;background:#0a0a0a;border:1px solid #6b5a2c;color:#fff;padding:4px 8px;font-size:11px;margin-top:6px}
+.pop{width:340px;background:#1a160f;border:2px solid #6b5a2c;padding:16px;text-align:center}
+.pop .in{background:#000;border:1px solid #6b5a2c;color:#fff;padding:4px 8px;text-align:left;margin:10px 0}
+.pop .btns{justify-content:center}
+.pair{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+</style></head><body>
+<h1 style="color:#ffd100;font-size:18px;margin:0 0 4px">Camera page: Rename and Delete buttons</h1>
+<p class="note">Green dashed = new. Rename and Delete sit on the Run line, in the spot Copy to yours uses for built-in cameras (the two never show together). Both reuse the cameras' existing popups (Rename the camera / Delete the camera), the same ones the right-click menu opens.</p>
+
+<h2>1. Your camera (My camera 14)</h2>
+<div class="win"><span class="tag">new</span>
+ <div class="big"><div class="ico"></div><div><div class="name">My camera 14</div><div class="kind">Your camera · in no scene</div></div></div>
+ <div class="head">Script</div>
+ <div class="row"><div><div class="t">My camera 14</div><div class="s">Wait, Rotate, Wait</div></div><div class="go">Open on Scripts &gt;</div></div>
+ <div class="head">Played by</div>
+ <div class="dim">No scene plays this camera yet: pick it as a scene's camera on the Scenes page.</div>
+ <div class="btns"><div class="b" style="width:70px">Run</div><div class="b hot" style="width:70px">Rename</div><div class="b red hot" style="width:70px">Delete</div></div>
+ <div class="tip">Deletes this camera. Scenes set to it go back to no camera.</div>
+</div>
+
+<h2>2. Built-in camera (no Rename, no Delete: Copy to yours as today)</h2>
+<div class="win">
+ <div class="big"><div class="ico"></div><div><div class="name">Cozy</div><div class="kind">Built-in camera · in 2 scenes</div></div></div>
+ <div class="head">Played by</div>
+ <div class="row"><div><div class="t">Resting</div><div class="s">Sit down</div></div><div class="go">Open on Scenes &gt;</div></div>
+ <div class="btns"><div class="b" style="width:70px">Run</div><div class="b" style="width:110px">Copy to yours</div></div>
+</div>
+
+<h2>3. What the buttons open (the cameras' existing popups)</h2>
+<div class="pair">
+ <div class="pop">Rename the camera:
+  <div class="in">My camera 14</div>
+  <div class="btns"><div class="b" style="width:80px">Accept</div><div class="b" style="width:80px">Cancel</div></div></div>
+ <div class="pop">Delete the camera My camera 14? Scenes set to it go back to no camera.
+  <div class="btns" style="margin-top:14px"><div class="b" style="width:80px">Yes</div><div class="b" style="width:80px">No</div></div></div>
+</div>
+<p class="note">After Rename the page, the camera's tab and the General tile show the new name at once. After Delete the page goes back to General.</p>
+</body></html>

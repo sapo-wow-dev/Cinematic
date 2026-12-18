@@ -372,7 +372,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 		local script = openId and ns.FindCameraScript(openId)
 		if script then Menu(self, script) end
 	end)
-	kit.Tooltip(iconButton, L["Copy this camera, or rename, describe, change the icon of or delete it if it's yours."])
+	kit.Tooltip(iconButton, L["Copy this camera, or rename, describe, change the icon of or delete it if it's yours."]) -- (Rename and Delete also have buttons below.)
 	local camName = kit.Label(view, "GameFontNormalLarge", "")
 	camName:SetPoint("TOPLEFT", bigIcon, "TOPRIGHT", 10, -4)
 	local camKind = kit.Label(view, "GameFontDisableSmall", "")
@@ -433,6 +433,25 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 	copy:SetText(L["Copy to yours"])
 	copy:SetPoint("LEFT", run, "RIGHT", 6, 0)
 	kit.Tooltip(copy, L["Makes a copy of this camera's script for you to change, and opens its tab."])
+	-- Yours only, in Copy's place (a camera is ours or yours): the same popups as
+	-- the right-click menu.
+	local rename = ns.PanelButton(view)
+	rename:SetSize(70, 22)
+	rename:SetText(L["Rename"])
+	rename:SetPoint("LEFT", run, "RIGHT", 6, 0)
+	rename:SetScript("OnClick", function()
+		if openId then ns.ShowPopup("CINEMATIC_CAMERA_RENAME", nil, nil, openId) end
+	end)
+	kit.Tooltip(rename, L["Changes this camera's name."])
+	local delete = ns.PanelButton(view)
+	delete:SetSize(70, 22)
+	delete:SetText(L["Delete"])
+	delete:SetPoint("LEFT", rename, "RIGHT", 6, 0)
+	delete:SetScript("OnClick", function()
+		local script = openId and ns.MyCameraScript(openId)
+		if script then ns.ShowPopup("CINEMATIC_CAMERA_DELETE", script.name, nil, openId) end
+	end)
+	kit.Tooltip(delete, L["Deletes this camera. Scenes set to it go back to no camera."])
 
 	local function Fit()
 		C_Timer.After(0, function() kit.FitContentHeight(content) end)
@@ -597,6 +616,8 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 		run:ClearAllPoints()
 		run:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -18)
 		copy:SetShown(script.builtin and true or false)
+		rename:SetShown(not script.builtin)
+		delete:SetShown(not script.builtin)
 		local tab = tabs[CAMERA]
 		tab:SetText(("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(IconOf(script), script.name))
 		tab:SetWidth(math.max(48, math.ceil(tab:GetFontString():GetStringWidth()) + 18))
@@ -647,6 +668,8 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 			text = L["Delete the camera %s? Scenes set to it go back to no camera."],
 			button1 = YES, button2 = NO,
 			OnAccept = function(_, id)
+				local state = ns.CameraScriptState and ns.CameraScriptState()
+				if state and state.script.id == id then ns.StopCameraScript() end
 				ns.DeleteCameraScript(id)
 				local kept = ns.GetDB().groupKept
 				if kept then kept[KeptKey(id)] = nil end
@@ -733,6 +756,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 	canvas.PickCameraTab = Pick -- (for the checks: FavStarsTest's hubcards, Tools/offline/hubcards.lua)
 	canvas.specialTiles, canvas.cameraGrid, canvas.cameraTiles = specialTiles, grid, tiles -- (the same checks)
 	canvas.cameraGroupHeads = groupHeads -- (and the group headings: Tools/offline/cameratoggles.lua)
+	canvas.cameraViewButtons = { run = run, copy = copy, rename = rename, delete = delete } -- (a camera's tab: Tools/offline/camerapagebuttons.lua)
 	kit.AddControl(grid) -- (the page's Refresh runs as it's shown too)
 	-- Off to another page (a camera tab's link to Scenes or Scripts, say):
 	-- back here, it's the General tab again, the camera's tab closed.
