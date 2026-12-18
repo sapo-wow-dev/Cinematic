@@ -18397,6 +18397,19 @@ end
 -- all gives them to every row on the page. Written out tick by tick (not left
 -- nil), so a supported addon's own defaults don't come back through.
 ns.EXTRA_DEFAULT_KEY = "extradefault"
+-- A new install's Default row: In combat and Enemy target ticked, Always off, in
+-- the live settings (the profile live now). Called at a new install's first load
+-- (Core.lua) and again where the welcome window starts the player's own profile
+-- from the defaults (Welcome.lua StartNewPlayer), which dropped the first one's.
+-- Cost: three table writes, once or twice per new install.
+function ns.SeedAddonDefaultRow()
+	local db, key = ns.db, ns.EXTRA_DEFAULT_KEY
+	db.addonDefaultAlways = false
+	db.combatShow = db.combatShow or {}
+	db.combatShow[key] = true
+	db.enemyShow = db.enemyShow or {}
+	db.enemyShow[key] = true
+end
 do -- (In a do block: the file is near Lua's 200 locals.)
 	local function Set(list, key, value)
 		ns.db[list] = ns.db[list] or {}

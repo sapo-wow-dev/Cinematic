@@ -3479,6 +3479,9 @@ do
 			db.profiles[name], db.profileNotes[name], db.profileIcons[name] = nil, nil, nil
 			return false
 		end
+		-- (The Default row's start (Addons > Loaded), which the new profile from the
+		-- defaults has no part of: Core's seed went into the profile before it.)
+		if ns.SeedAddonDefaultRow then ns.SeedAddonDefaultRow() end
 		for _, v in ipairs(VISION_ROWS) do db[v.setting] = false end
 		-- (And the Visions with no row here, Quest and Range:
 		-- every Vision off, then the two below on.)

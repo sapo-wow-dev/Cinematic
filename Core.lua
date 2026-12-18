@@ -8195,13 +8195,7 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		end
 		ns.InitProfiles()
 		-- (After InitProfiles: it loads the profile's settings over the lists.)
-		if ns.newInstall and ns.EXTRA_DEFAULT_KEY then
-			ns.db.addonDefaultAlways = false
-			ns.db.combatShow = ns.db.combatShow or {}
-			ns.db.combatShow[ns.EXTRA_DEFAULT_KEY] = true
-			ns.db.enemyShow = ns.db.enemyShow or {}
-			ns.db.enemyShow[ns.EXTRA_DEFAULT_KEY] = true
-		end
+		if ns.newInstall and ns.SeedAddonDefaultRow then ns.SeedAddonDefaultRow() end
 		-- (The blank font from the settings this character logs in with: after
 		-- its own profile is loaded over the last character's. Picked before,
 		-- one character's XP choice went to the next: Tools/offline/xpfont.lua.)
