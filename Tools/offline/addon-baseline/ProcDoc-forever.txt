@@ -1,0 +1,17 @@
+# version v4.22.1
+EnableMouse(false or a variable) in ProcDoc/ProcDoc.lua
+frame ProcDocActionFrame
+frame ProcDocAlertFrame
+frame ProcDocAuraContainer
+frame ProcDocAuraFrame
+frame ProcDocCooldownManagerFrame
+frame ProcDocDBInitFrame
+frame ProcDocHiddenCooldownManager
+frame ProcDocKillFrame
+frame ProcDocMinimapButton
+frame ProcDocOptionsFrame
+frame ProcDocOptionsFrameTab*
+frame ProcDocReminderFrame
+frame ProcDocSetupFrame
+frame ProcDocUnlockBar
+partial mouse handling in ProcDoc/ProcDoc.lua

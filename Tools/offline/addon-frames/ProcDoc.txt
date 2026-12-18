@@ -1,0 +1,19 @@
+# ProcDoc's named frames that Support/ProcDoc.lua doesn't name, each with why
+# it needs no line there (Tools/addon-check.py check 3). A new frame of its
+# that's in neither = a MISS: decide it (a row, a fade, or here with why).
+# One per line: name or glob (*), a space, why. Read from v4.22.1 on Forever,
+# 2026-12-18 (the notes: Tools/addon-kit/addons/ProcDoc.md).
+
+ProcDocActionFrame an event frame for its ability alerts, draws nothing (ProcDoc.lua:3633)
+ProcDocAlertFrame a 1x1 centre point its alert pieces anchor to, draws nothing; the pieces hang from UIParent and are found by our scanner (:163, :2190)
+ProcDocAuraFrame an event frame for UNIT_AURA, draws nothing (:5948)
+ProcDocCooldownManagerFrame an event and timer frame, draws nothing (:5882)
+ProcDocDBInitFrame an event frame that loads its saved settings, draws nothing (:122)
+ProcDocHiddenCooldownManager a full-screen holder kept at alpha 0 on purpose, holding Blizzard's Cooldown Manager rows only while its "hide" option is on (:3986)
+ProcDocKillFrame an event frame for killing-blow procs, draws nothing (:3757)
+ProcDocMinimapButton its minimap button, a child of the minimap: goes with the minimap's own rows (:6182)
+ProcDocOptionsFrame its options window, opened by the player: a window, never faded (:8322)
+ProcDocOptionsFrameTab* the tabs of its options window (:8341)
+ProcDocReminderFrame an event frame for its reminders, draws nothing (:5918)
+ProcDocSetupFrame its setup wizard, opened by the player or on first login: a window (:8811)
+ProcDocUnlockBar its arrange-mode bar, shown only while the player arranges alerts: a window (:6078)

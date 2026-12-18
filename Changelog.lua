@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-18", page = "Addon Support", client = "forever", title = "ProcDoc support",
+		text = "ProcDoc's proc alerts get a row on the Addons page, so they fade and come back with your other " ..
+			"frames, in a fight too." },
 	{ date = "2026-12-17", page = "Mouseover groups", title = "Hidden frames let clicks through",
 		text = "In CineMode, a frame that's hidden or still fading in no longer takes clicks: they go through to the " ..
 			"world, even for a Mouseover group turned Off. Once a frame is fully up it works as usual." },

@@ -67,6 +67,7 @@ Support\RestedXP.lua
 Support\Guidelime.lua
 Support\Polestar.lua
 Support\Polestartrackerdock.lua
+Support\ProcDoc.lua
 Support\Offhand.lua
 Support\OneMoreQuest.lua
 Support\BattleTextForever.lua
@@ -495,6 +496,7 @@ Dev\PolestartrackerdockSupportTest.lua
 Dev\WeakAurasAnchorTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua
+Dev\ProcDocSupportTest.lua
 Dev\ActionBarAurasSupportTest.lua
 Dev\FightBuffsTest.lua
 Dev\HealKitSupportTest.lua
