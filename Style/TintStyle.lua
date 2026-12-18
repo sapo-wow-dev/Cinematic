@@ -682,7 +682,7 @@ function ns.CreateTintStylePanel(kit, which)
 	end
 
 	-- ── Time of day: the look's time part (Time of day, Zone + time of day) ─
-	local day = Section(content, 318)
+	local day = Section(content, 330)
 	RoundCard(day, 10)
 	sections[#sections + 1] = day
 	day.tab = "time"
@@ -794,7 +794,7 @@ function ns.CreateTintStylePanel(kit, which)
 
 	-- The picked phase's editor: a card under the phase cards (a hint in it while none is picked).
 	local phaseRow = CreateFrame("Frame", nil, day)
-	phaseRow:SetSize(BAR_W, 46)
+	phaseRow:SetSize(BAR_W, 58)
 	phaseRow:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -108)
 	RoundCard(phaseRow, 8, { 0.05, 0.05, 0.06 })
 	local phaseHint = Text(phaseRow, "GameFontHighlightSmall", L["Click a phase above to change its color and strength."])
@@ -830,7 +830,7 @@ function ns.CreateTintStylePanel(kit, which)
 		UpdatePreview()
 	end)
 	phaseSlider:SetWidth(200)
-	phaseSlider:SetPoint("LEFT", phaseSwatch, "RIGHT", 22, 0)
+	phaseSlider:SetPoint("LEFT", phaseSwatch, "RIGHT", 22, -6) -- (its label sits above the track: the row is tall enough, q8d6c)
 	local phaseReset = ns.PanelButton(phaseRow)
 	phaseReset:SetSize(80, 22)
 	phaseReset:SetPoint("LEFT", phaseSlider, "RIGHT", 20, 0)
@@ -878,12 +878,12 @@ function ns.CreateTintStylePanel(kit, which)
 	Heading(kit, moodCard, L["Zone mood"], L["The zone part of the look, kept for every visit."], 14)
 	local HALF_W = math.floor((PAGE_W - 8) / 2)
 	local strengthCard = CreateFrame("Frame", nil, place)
-	strengthCard:SetSize(HALF_W, 104)
+	strengthCard:SetSize(HALF_W, 92)
 	strengthCard:SetPoint("TOPLEFT", moodCard, "BOTTOMLEFT", 0, -8)
 	strengthCard.recordAs = content
 	RoundCard(strengthCard, 10)
 	local lookCard = CreateFrame("Frame", nil, place)
-	lookCard:SetSize(PAGE_W - HALF_W - 8, 104)
+	lookCard:SetSize(PAGE_W - HALF_W - 8, 92)
 	lookCard:SetPoint("TOPLEFT", strengthCard, "TOPRIGHT", 8, 0)
 	lookCard.recordAs = content
 	RoundCard(lookCard, 10)
@@ -1127,10 +1127,10 @@ function ns.CreateTintStylePanel(kit, which)
 	end
 	-- Mood card: heading, the chips, the three buttons; then the two half cards under it.
 	moodCard:SetHeight(36 + MOOD_BUTTONS_Y + 22 + 14)
-	place:SetHeight(HEAD_H + 8 + (36 + MOOD_BUTTONS_Y + 22 + 14) + 8 + 104)
+	place:SetHeight(HEAD_H + 8 + (36 + MOOD_BUTTONS_Y + 22 + 14) + 8 + 92)
 
 	-- ── Holidays (holidayMoods, Atmosphere/Holidays.lua) ──────────────────
-	local holidays = Section(content, 96)
+	local holidays = Section(content, 84)
 	RoundCard(holidays, 10)
 	sections[#sections + 1] = holidays
 	holidays.tab = "zones"
@@ -1331,14 +1331,17 @@ function ns.CreateTintStylePanel(kit, which)
 			button.mark:SetShown(on)
 			if on then button.words:SetTextColor(1, 0.82, 0) else button.words:SetTextColor(0.66, 0.63, 0.59) end
 		end
+		local note = ""
 		if tab == "zones" and not ZONE_LOOKS[key] then
-			tabNote:SetText(L["Not in your look: pick Zone or Zone + time of day."])
+			note = L["Not in your look: pick Zone or Zone + time of day."]
 		elseif tab == "time" and not TIME_LOOKS[key] then
-			tabNote:SetText(L["Not in your look: pick Time of day or Zone + time of day."])
-		else
-			tabNote:SetText("")
+			note = L["Not in your look: pick Time of day or Zone + time of day."]
 		end
-		tabBar.wanted = tabNote:GetText() ~= "" -- (a line only when it has a note)
+		tabNote:SetText(note)
+		-- (A line only when it has a note. From our own string, not tabNote:GetText(): q8d6c's
+		-- shots showed the empty line kept, a 50 pixel gap under the preview; why GetText said
+		-- so is not known, the Time page's gap check in Dev/AtmosphereTest.lua tests this.)
+		tabBar.wanted = note ~= ""
 	end
 
 	local function RefreshLooks(db)
