@@ -330,15 +330,9 @@ local TINT_PAGES = {
 	zones = { page = "Tint Zones", name = "Zones", switch = "tintStyle",
 		intro = "Each zone's and area's mood." },
 }
--- Which parts the main look has, and the look for the parts: the main look (tintPreset) is only the time of
--- day and zone parts now (zonetime, timeofday, zone, none); the Color tint is its own setting.
-local function PartsOf(db)
-	local look = db.tintPreset
-	return look == "timeofday" or look == "zonetime", look == "zone" or look == "zonetime"
-end
-local function LookOfParts(time, zone)
-	return (time and zone and "zonetime") or (time and "timeofday") or (zone and "zone") or "none"
-end
+-- The main look (tintPreset) is only the time of day and zone parts now (zonetime, timeofday, zone, none);
+-- the Color tint is its own setting. The switches are the parts: Tint.lua's FilterPreset takes each part out
+-- of the look while its page is off, so no switch writes tintPreset (2026-12-18).
 function ns.CreateTintStylePanel(kit, which)
 	which = TINT_PAGES[which] and which or "look"
 	local pageInfo = TINT_PAGES[which]
@@ -355,25 +349,19 @@ function ns.CreateTintStylePanel(kit, which)
 	-- it had none and the page drew empty, 2026-12-18.)
 	title:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -16)
 	local intro = kit.PageIntro(content, title, L[pageInfo.intro])
-	-- (Time of day: the tint effect's own switch, its Show in row below. Zones: off, the tint keeps to its
-	-- plain look, the defaults: Tint.lua's Look. Color tint: its own switch.)
+	-- (Time of day: the time colors' switch, its Show in row below. Zones: the zone moods'; off, no moods, and
+	-- the page's own colors aren't used (Tint.lua's Look). Color tint: its own switch. Each is one part of
+	-- the look, Tint.lua's FilterPreset.)
 	local switchTip = {
 		look = L["When on, the color shows over the world, on top of the time of day and zone colors."],
-		time = L["When on, the tint shows where the row below says. Turn it off for no tint anywhere; its pages " ..
-			"keep their settings for when you turn it back on."],
-		zones = L["When on, the tint looks the way this page sets it. When off, it uses the plain look: the " ..
-			"default preset, with none of your own zone, area or time of day colors. This page keeps its " ..
-			"settings for when you turn it back on."],
+		time = L["When on, the time of day colors show where the row below says. Turn it off for no time of day " ..
+			"colors; this page keeps its settings for when you turn it back on."],
+		zones = L["When on, the zone moods show, set the way this page says. Turn it off for no zone moods; " ..
+			"this page keeps its settings for when you turn it back on."],
 	}
 	local switch = kit.PageSwitch(content, pageInfo.switch, L["Enable Page"], switchTip[which], intro,
-		function(value)
-			-- (The switch is also the page's part of the look: time of day or zone colors in tintPreset.)
-			if which ~= "look" then
-				local db = ns.GetDB()
-				local time, zone = PartsOf(db)
-				if which == "time" then time = value else zone = value end
-				db.tintPreset = LookOfParts(time, zone)
-			end
+		function()
+			-- (The switch is also the page's part of the look: Tint.lua's FilterPreset reads it.)
 			ns.letterboxDirty = true; ns.RefreshTint()
 		end)
 	for _, key in ipairs(({ time = { "tintPreset", "tintClock" }, zones = { "tintPreset" },
@@ -1718,13 +1706,13 @@ function ns.CreateTintStylePanel(kit, which)
 		local db = ns.GetDB()
 		if editing and tab == "zones" then
 			local _, label, _, color = ns.GetZoneTintInfo(editing)
-			return ns.GetZonePreset(editing) or db.tintPreset, color, (ns.GetZoneTintStrength(editing)),
+			return ns.FilterTintPreset(ns.GetZonePreset(editing) or db.tintPreset), color, (ns.GetZoneTintStrength(editing)),
 				label .. " (" .. editing .. ")", true, ns.GetZonePreset(editing) ~= nil
 		end
 		local here, from = ns.GetTintPresetHere()
 		local area, areaLabel, areaOwn = ns.GetAreaTintInfo()
 		local zone, label = ns.GetZoneTintInfo()
-		return here or db.tintPreset, (ns.GetTintPictureColors("zone")), nil,
+		return here or ns.FilterTintPreset(db.tintPreset), (ns.GetTintPictureColors("zone")), nil,
 			(areaOwn and areaLabel or label) .. " (" .. (areaOwn and area or zone) .. ")", false, from ~= nil
 	end
 

@@ -386,11 +386,13 @@ for name, key in pairs({ ["Tint"] = "tintPage", ["Tint Zones"] = "tintStyle" }) 
 		ns.db[key], ns.db.tintPreset = true, "zonetime"
 		switch:SetChecked(false)
 		switch:GetScript("OnClick")(switch)
+		-- (The look in use, not the saved preset: no switch writes tintPreset, 2026-12-18.)
+		local here = ns.GetTintPresetHere()
 		Check(name .. ": switch off takes its part out of the look",
-			ns.db.tintPreset == (isTime and "zone" or "timeofday"), ns.db.tintPreset)
+			here == (isTime and "zone" or "timeofday") and ns.db.tintPreset == "zonetime", here)
 		switch:SetChecked(true)
 		switch:GetScript("OnClick")(switch)
-		Check(name .. ": switch on puts it back", ns.db.tintPreset == "zonetime", ns.db.tintPreset)
+		Check(name .. ": switch on puts it back", ns.GetTintPresetHere() == "zonetime", ns.GetTintPresetHere())
 	end
 end
 
@@ -402,6 +404,41 @@ Check("Time, Color tint on: the recipe names it", Has(time, "Color tint"))
 ns.db.tintColorOn = false
 ns.lowHealthKit.Refresh()
 Check("Time, Color tint off: the recipe leaves it out", not Has(Texts(canvases["Tint"]), "Color tint"))
+
+-- The strip follows the switches by themselves (2026-12-18, the user: turning Zones or Time of day off, or the
+-- Color tint on, left "Right now" and the recipe as they were). All 8 states of the three switches, each
+-- reached by clicking them as a box click is (no Refresh by the test), the Time page's texts read after each:
+-- the "Right now" line names the look, the Zone mood and Color tint pills are there or not, and "what you
+-- see" ends the strip when two parts or more are.
+do
+	local timePage = canvases["Tint"]
+	local function Click(name, key, value)
+		local sw = FindSwitch(canvases[name], key)
+		if (ns.db[key] ~= false and ns.db[key] ~= nil) == value then return end
+		sw:SetChecked(value)
+		sw:GetScript("OnClick")(sw)
+	end
+	ns.db.tintPreset, ns.db.tintColor = "zonetime", "warm"
+	for bits = 0, 7 do
+		local zone, time, color = bits % 2 == 1, math.floor(bits / 2) % 2 == 1, bits >= 4
+		Click("Tint Zones", "tintStyle", zone)
+		Click("Tint", "tintPage", time)
+		Click("Tint Style", "tintColorOn", color)
+		local look = (zone and time and "zonetime") or (time and "timeofday") or (zone and "zone") or "none"
+		local t = Texts(timePage)
+		local state = ("zone %s, time %s, color %s"):format(tostring(zone), tostring(time), tostring(color))
+		Check("Strip (" .. state .. "): Right now names " .. look, ns.GetTintPresetHere() == look
+			and Has(t, "Right now: ") and Has(t, ns.GetTintPresetLabel(look)), ns.GetTintPresetHere())
+		Check("Strip (" .. state .. "): the Zone mood pill", Has(t, "Zone mood") == zone)
+		Check("Strip (" .. state .. "): the Color tint pill", Has(t, "Color tint") == color)
+		local parts = (zone and 1 or 0) + (time and 1 or 0) + (color and 1 or 0)
+		Check("Strip (" .. state .. "): 'what you see' with two parts or more", Has(t, "what you see") == (parts > 1))
+	end
+	Click("Tint Zones", "tintStyle", true)
+	Click("Tint", "tintPage", true)
+	Click("Tint Style", "tintColorOn", false)
+	Check("Switches never write the saved preset", ns.db.tintPreset == "zonetime", ns.db.tintPreset)
+end
 
 if fails > 0 then
 	print(("%d FAIL"):format(fails))

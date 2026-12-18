@@ -518,20 +518,40 @@ ns.TintZoneTarget = ZoneTargetColor -- (the zone part's color now: Tools/offline
 -- Per-zone presets: a zone or area can swap in a whole preset of its own
 -- (Night in Duskwood, None in a city). The area's wins over the zone's; with
 -- neither, your main preset. Also returns where it came from: "area", "zone" or nil.
+-- The three pages' switches are the parts (2026-12-18): the Zones switch is the zone moods, the Time of
+-- day switch the time colors, each ANDed with what the preset names (the Color tint is its own, below).
+-- One lookup by key, nothing made: a preset that isn't one of the four (a fixed look kept from before)
+-- is left as it is.
+local PRESET_PARTS = { zonetime = { true, true }, timeofday = { false, true }, zone = { true, false },
+	none = { false, false } }
+local function FilterPreset(key)
+	local parts = PRESET_PARTS[key]
+	if not parts or not db then return key end
+	local zone, time = parts[1] and db.tintStyle ~= false, parts[2] and db.tintPage ~= false
+	if zone and time then return "zonetime" end
+	return (time and "timeofday") or (zone and "zone") or "none"
+end
+-- Your main preset: one of the four through the switches; a fixed look kept from before (the migration moves
+-- it to the Color tint) still shows the default look while the Zones switch is off, as it always did.
+local function MainPreset()
+	local key = db.tintPreset
+	if not PRESET_PARTS[key] and not ns.StyleOn("tintStyle", db) then key = ns.DEFAULTS.tintPreset end
+	return FilterPreset(key)
+end
 local function HerePreset()
 	local look = Look()
 	local presets = look.zonePresets
 	if presets then
 		local area = CurrentArea()
 		if area and presets[area] then
-			return presets[area], "area"
+			return FilterPreset(presets[area]), "area"
 		end
 		local zone = presets[GetRealZoneText() or ""]
 		if zone then
-			return zone, "zone"
+			return FilterPreset(zone), "zone"
 		end
 	end
-	return look.tintPreset
+	return MainPreset() -- (your main one even with the Zones switch off: its colors are the plain ones then)
 end
 
 local function SameColor(a, b)
@@ -1238,9 +1258,9 @@ ns.tintPace.Live, ns.tintPace.LiveAgain = ns.SettingsGate(function()
 	local d = ns.tintPace.draws
 	d.tint, d.vignette, d.weather, d.inn = true, true, true, true -- (a failed look: all of it, as before)
 	local look = Look()
-	local preset = look.tintPreset ~= "none"
+	local preset = MainPreset() ~= "none"
 	for _, key in pairs(look.zonePresets or {}) do
-		if key ~= "none" then preset = true end
+		if FilterPreset(key) ~= "none" then preset = true end
 	end
 	local strength = (db.tintStrength or 0) > 0
 	for _, own in pairs(look.zoneTintStrength or {}) do
@@ -1668,6 +1688,11 @@ ns.GetAreaTintInfo = function()
 end
 -- The preset where you're standing (a zone's or area's own, else the main
 -- one), and where it came from: "area", "zone" or nil.
+-- A preset through the switches (the Style page's preview of another place).
+ns.FilterTintPreset = function(key)
+	db = db or ns.GetDB()
+	return FilterPreset(key)
+end
 ns.GetTintPresetHere = function()
 	db = db or ns.GetDB()
 	if not db then

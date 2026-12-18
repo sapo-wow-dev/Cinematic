@@ -67,8 +67,8 @@ ns.TintColorFromPreset(mine)
 Check("migrated: a tint of yours keeps its key", mine.tintColor == "mine3" and mine.tintPreset == "none")
 local off = { tintPreset = "cool", tintStrength = 1, tintStyle = false }
 ns.TintColorFromPreset(off)
-Check("tintStyle off: the look is kept, switched off", off.tintColor == "cool" and off.tintColorOn == false
-	and off.tintPreset == "none")
+Check("tintStyle off: the look is kept, switched off, the time of day stays", off.tintColor == "cool"
+	and off.tintColorOn == false and off.tintPreset == "timeofday")
 for _, living in ipairs({ "zonetime", "timeofday", "zone", "none" }) do
 	local t = { tintPreset = living, tintStrength = 0.6 }
 	ns.TintColorFromPreset(t)
@@ -171,6 +171,14 @@ for _, look in ipairs(looks) do
 				tintColorStrength = live.tintColorStrength, tintStrength = strength, tintStyle = styleOn }
 			Load(snapshot)
 			local r1, g1, b1 = Picture()
+			if styleOn == false then
+				-- (2026-12-18, the switches are the parts: Zones off is no zone moods, the time of day stays. Before,
+				-- Zones off drew the whole default look. Declared in Tools/upgrade-declared.txt.)
+				Load({ tintPreset = "timeofday", tintStrength = strength, tintStyle = true })
+				r0, g0, b0 = Picture()
+				Load(snapshot)
+				r1, g1, b1 = Picture()
+			end
 			local ok = Near(r0, r1) and Near(g0, g1) and Near(b0, b1) and same
 			if styleOn == false then
 				-- Enable Page off showed the default look; the look is kept, off

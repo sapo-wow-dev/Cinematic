@@ -5924,7 +5924,8 @@ end
 -- the Color tint (Screen Effects) and the main look is None, so the picture
 -- is the one it was: that look alone, at the same strength. tintStyle off
 -- showed the default look whatever was saved (Tint.lua's Look), so there the
--- look is only kept, switched off, not laid over it. Here, in every saved
+-- look is only kept, switched off, not laid over it; the main look is the
+-- time of day alone (the Zones switch is only the zone moods now). Here, in every saved
 -- profile and reset point.
 local LIVING_TINT_LOOKS = { zonetime = true, timeofday = true, zone = true, none = true }
 function ns.TintColorFromPreset(t)
@@ -5934,7 +5935,8 @@ function ns.TintColorFromPreset(t)
 	t.tintColor = look
 	t.tintColorOn = t.tintStyle ~= false
 	t.tintColorStrength = t.tintStrength or 1
-	t.tintPreset = "none"
+	-- (Zones off: the time of day stays, as the Zones switch is only the zone moods now, 2026-12-18.)
+	t.tintPreset = t.tintStyle == false and "timeofday" or "none"
 end
 STEPS[#STEPS + 1] = function()
 	if ns.db.tintColorMovedV1 then return end

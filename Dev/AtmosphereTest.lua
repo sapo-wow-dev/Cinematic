@@ -1056,7 +1056,9 @@ ns.TestKit.Define({
 		{ key = "tintcards", title = "the Tint pages' rounded cards: Time of day and Zones", seconds = 40, run = function(r)
 			r:Set("styleGeneral", true)
 			r:Set("tintStyle", true)
-			r:Set("tintPreset", "zonetime") -- (the recipe's three pills)
+			r:Set("tintPage", true) -- (the switches are the parts of the look, 2026-12-18: both on for the recipe)
+			r:Set("tintColorOn", false)
+			r:Set("tintPreset", "zonetime") -- (the recipe's two pills and its result)
 			r:Set("tintPreviewHour", -1)
 			r:Set("timePhaseStrength", {}) -- (every phase at its default: 50%)
 			local zones = {}
