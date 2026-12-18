@@ -95,7 +95,10 @@ for _, def in ipairs(ns.OVERVIEW_TILES) do
 		Check(false, ("%s: no tile"):format(def.label))
 	else
 		local have = {}
-		for _, row in ipairs(tile.rows) do have[#have + 1] = row.name end
+		-- (Not the Time of day twin of the Tint line: its own checks are in the Tint section's block.)
+		for _, row in ipairs(tile.rows) do
+			if not row.twin then have[#have + 1] = row.name end
+		end
 		Check(table.concat(have, ",") == table.concat(want, ","),
 			("%s: rows %s (wanted %s)"):format(def.label, table.concat(have, ","), table.concat(want, ",")))
 	end
@@ -327,13 +330,21 @@ do
 		if tile.def.hub == "Atmosphere" then atmo = tile end
 	end
 	Check(atmo ~= nil, "tint section: the Atmosphere tile is there")
-	local order, at = {}, {}
-	for i, row in ipairs(atmo and atmo.rows or {}) do order[i], at[row.name] = row.name, row end
+	local order, at, twin = {}, {}, nil
+	for i, row in ipairs(atmo and atmo.rows or {}) do
+		order[i] = row.twin and "Tint(Time of day)" or row.name
+		if row.twin then twin = row else at[row.name] = row end
+	end
+	-- (Time of day: the same page again as a row under the Tint line, 2026-12-18, "where is time of day?":
+	-- indented like Zones, its pill the page's switch, no dropdown, no demo eye.)
+	Check(twin and twin.name == "Tint" and twin.label == L["Time of day"] and twin.head and twin.head.noHead,
+		"tint section: a Time of day row for the same page, indented under Tint")
+	Check(twin and twin.drop == nil and twin.eye == nil and twin.segment:IsShown(), "tint section: the Time of day row has a plain pill: no dropdown, no demo eye")
 	local lead = at["Tint"]
 	Check(lead and lead.lead and lead.label == L["Tint"] and lead.head == nil, "tint section: page Tint is the section's line, labelled Tint, no heading")
 	Check(lead and lead.drop and lead.dropOn, "tint section: its line has the Show in dropdown")
-	Check(order[1] == "Tint" and order[2] == "Tint Zones" and order[3] == "Tint Style",
-		"tint section: Tint, Zones, Color tint come first, in that order (" .. table.concat(order, ",") .. ")")
+	Check(order[1] == "Tint" and order[2] == "Tint(Time of day)" and order[3] == "Tint Zones" and order[4] == "Tint Style",
+		"tint section: Tint, Time of day, Zones, Color tint come first, in that order (" .. table.concat(order, ",") .. ")")
 	for _, name in ipairs({ "Tint Zones", "Tint Style" }) do
 		local row = at[name]
 		Check(row and row.head and row.head.noHead and row.head.section == "Tint", "tint section: " .. name .. " is under the Tint section, no heading drawn")
@@ -342,7 +353,7 @@ do
 	Check(at["Letterbox"] and at["Letterbox"].head and not at["Letterbox"].head.noHead and at["Letterbox"].head.section == "Visuals",
 		"tint section: Letterbox is under the Visuals heading")
 	local visualsAfter = true
-	for i = 4, #order do
+	for i = 5, #order do
 		local row = at[order[i]]
 		if row.head and row.head.section == "Tint" then visualsAfter = false end
 	end
@@ -355,8 +366,8 @@ do
 	local rowOf = {}
 	for _, tile in ipairs(canvas.overviewTiles) do
 		for _, row in ipairs(tile.rows) do
-			rowOf[row.name] = row
-			local demo = demoOf[row.name]
+			if not row.twin then rowOf[row.name] = row end
+			local demo = not row.twin and demoOf[row.name] or nil
 			local want = demo ~= nil and ns.ShowMeAvailable(demo)
 			if want then wanted = wanted + 1 end
 			if row.eye then have = have + 1 end

@@ -153,20 +153,24 @@ ns.TestKit.Define({
 				if tile.def.hub == "Atmosphere" then atmo = tile end
 			end
 			if not atmo then return r:Skip("no Atmosphere tile here") end
-			local at = {}
-			for _, row in ipairs(atmo.rows) do at[row.name] = row end
+			local at, twin = {}, nil
+			for _, row in ipairs(atmo.rows) do
+				if row.twin then twin = row else at[row.name] = row end
+			end
 			local lead, zones, look, box = at["Tint"], at["Tint Zones"], at["Tint Style"], at["Letterbox"]
-			r:Verdict(lead and zones and look and box, "the Tint, Zones, Color tint and Letterbox rows are made")
-			if not (lead and zones and look and box) then return end
-			r:Verdict(lead.frame:IsShown() and zones.frame:IsShown() and look.frame:IsShown(),
-				"the three rows show")
+			r:Verdict(lead and twin and zones and look and box, "the Tint, Time of day, Zones, Color tint and Letterbox rows are made")
+			if not (lead and twin and zones and look and box) then return end
+			r:Verdict(lead.frame:IsShown() and twin.frame:IsShown() and zones.frame:IsShown() and look.frame:IsShown(),
+				"the four rows show")
+			r:Verdict(twin.text:GetText() == ns.L["Time of day"] and twin.drop == nil and twin.eye == nil,
+				"the Time of day row reads Time of day, a plain pill, no dropdown or eye")
 			r:Verdict(lead.text:GetText() == ns.L["Tint"], ("the line reads Tint (%s)"):format(tostring(lead.text:GetText())))
 			r:Verdict(lead.drop and lead.drop:IsShown(), "the Tint line has the Show in dropdown")
 			local top = function(row) return row.frame:GetTop() end
-			r:Verdict(top(lead) > top(zones) and top(zones) > top(look) and top(look) > top(box),
-				("top to bottom: Tint, Zones, Color tint, then Letterbox (%s, %s, %s, %s)"):format(top(lead) or "?", top(zones) or "?", top(look) or "?", top(box) or "?"))
+			r:Verdict(top(lead) > top(twin) and top(twin) > top(zones) and top(zones) > top(look) and top(look) > top(box),
+				("top to bottom: Tint, Time of day, Zones, Color tint, then Letterbox (%s, %s, %s, %s, %s)"):format(top(lead) or "?", top(twin) or "?", top(zones) or "?", top(look) or "?", top(box) or "?"))
 			local x = function(row) return row.icon:GetLeft() end
-			r:Verdict(x(zones) > x(lead) and x(look) == x(zones), ("Zones and Color tint indented under Tint (%s, %s, %s)"):format(x(lead) or "?", x(zones) or "?", x(look) or "?"))
+			r:Verdict(x(zones) > x(lead) and x(look) == x(zones) and x(twin) == x(zones), ("Time of day, Zones and Color tint indented under Tint (%s, %s, %s, %s)"):format(x(lead) or "?", x(twin) or "?", x(zones) or "?", x(look) or "?"))
 			r:Verdict(zones.head and not zones.head.frame:IsShown() and look.head and not look.head.frame:IsShown(), "no heading drawn over Zones")
 			r:Verdict(box.head and box.head.frame:IsShown() and box.head.frame:GetTop() < top(look), "the Visuals heading is under Color tint")
 			r:Shot("Overview: Atmosphere's Tint section", { behind = SettingsPanel })

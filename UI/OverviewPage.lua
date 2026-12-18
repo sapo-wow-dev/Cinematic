@@ -533,6 +533,10 @@ function ns.MakeOverviewInto(parent, kit)
 						-- (The Tint section's own line: no heading, the tint's Show in dropdown on it,
 						-- its other pages indented under it.)
 						rows[#rows + 1] = { name = page.name, label = L[LEAD_ROW.label], lead = true }
+						-- (And the same page again as Time of day, indented with the others: its pill is the
+						-- same switch as the Tint line's Off, no dropdown, no demo eye. 2026-12-18, the user:
+						-- "where is time of day?")
+						rows[#rows + 1] = { name = page.name, section = LEAD_ROW.band, label = L["Time of day"], twin = true }
 					else
 						rows[#rows + 1] = { name = page.name, section = page.section }
 					end
@@ -623,7 +627,7 @@ function ns.MakeOverviewInto(parent, kit)
 				row.frame, row.goes = frame, goes
 				-- (The demo eye, made after the name's button so it takes the mouse over it; its
 				-- look round and its tip when the mouse comes on the row anywhere.)
-				local demo = DEMO_OF[row.name]
+				local demo = not row.twin and DEMO_OF[row.name] or nil
 				if demo and ns.MakeDemoEye and ns.ShowMeAvailable and ns.ShowMeAvailable(demo) then
 					local eye = ns.MakeDemoEye(frame, demo, { size = EYE_SIZE, notice = true,
 						fade = function() return TopOf(frame) end })
@@ -755,7 +759,7 @@ function ns.MakeOverviewInto(parent, kit)
 						row.text:SetAlpha(state.on and not state.held and 1 or 0.6)
 						row.segment.Paint(state.on and not state.held, InertLine(state) ~= nil)
 						if row.Sync then row.Sync() end
-						local ticks = state.hasSwitch ~= false and ns.OutsideTicksOf and ns.OutsideTicksOf(row.name) or nil
+						local ticks = state.hasSwitch ~= false and not row.twin and ns.OutsideTicksOf and ns.OutsideTicksOf(row.name) or nil
 						RowMode(row, ticks)
 						if ticks then
 							local pick = ns.OutsidePicked(state, ticks)
