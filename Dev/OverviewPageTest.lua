@@ -176,6 +176,47 @@ ns.TestKit.Define({
 			r:Shot("Atmosphere > Time of day, the left list under its Tint section", { behind = SettingsPanel })
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
+		-- The eye under a real mouse (2026-12-18, the user: "i cant click the eyes"; the eyes step below runs the
+		-- eye's OnClick directly, which skips the game's mouse routing). No cursor to move here, so what the
+		-- routing reads is checked: which of the name button and the eye is on top (strata, then level), that
+		-- both take the mouse, that the eye sits inside the name button's area and is whole. Read for every
+		-- eye of every row (the user's was Letterbox), the numbers in each line.
+		{ key = "eyemouse", title = "Demo eyes under a real mouse: stacking, mouse on, rect, per row", seconds = 8,
+			run = function(r)
+				pcall(ns.OpenCineModeOverview)
+				r:Sleep(1)
+				local canvas = OverviewBody()
+				if not canvas then return r:Fail("no Overview page") end
+				canvas.overviewPaint()
+				local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+				local count, letter = 0, nil
+				for _, tile in ipairs(canvas.overviewTiles or {}) do
+					for _, row in ipairs(tile.rows) do
+						local eye, goes = row.eye, row.goes
+						if row.name == "Letterbox" then letter = row end
+						if eye and goes then
+							count = count + 1
+							-- (Shown as the mouse on the row shows it, so the rects are real.)
+							goes:GetScript("OnEnter")(goes)
+							local eStrata, gStrata = STRATA[eye:GetFrameStrata()] or 0, STRATA[goes:GetFrameStrata()] or 0
+							local eLevel, gLevel = eye:GetFrameLevel(), goes:GetFrameLevel()
+							local ex, ey = eye:GetCenter()
+							local gl, gb, gw, gh = goes:GetRect()
+							local inside = ex and gl and ex >= gl and ex <= gl + gw and ey >= gb and ey <= gb + gh
+							local on = eStrata > gStrata or (eStrata == gStrata and eLevel > gLevel)
+							r:Verdict(on and eye:IsMouseEnabled() and goes:IsMouseEnabled() and inside and eye:IsShown() and eye:GetWidth() >= 10,
+								("%s: eye %s/%d over name button %s/%d (on top %s), mouse on eye %s name %s, centre inside %s, eye shown %s, %dpx, parent %s")
+								:format(row.name, eye:GetFrameStrata(), eLevel, goes:GetFrameStrata(), gLevel, tostring(on),
+									tostring(eye:IsMouseEnabled()), tostring(goes:IsMouseEnabled()), tostring(inside and true or false),
+									tostring(eye:IsShown()), eye:GetWidth(), tostring(eye:GetParent() == row.frame)))
+							goes:GetScript("OnLeave")(goes)
+						end
+					end
+				end
+				r:Verdict(count >= 8, ("%d eyes read (8 or more wanted)"):format(count))
+				r:Verdict(letter ~= nil and letter.eye ~= nil, "Letterbox has its eye (the user's row)")
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			end },
 		-- The demo eyes (2026-12-18, UI/DemoEye.lua; Tools/overview-eyes-plan.md): the eye on the
 		-- Screen Effects row plays the vignette with the Settings window faded and a Stop notice up;
 		-- Stop brings the window back; closing the settings mid-demo ends it too.

@@ -628,6 +628,9 @@ function ns.MakeOverviewInto(parent, kit)
 					local eye = ns.MakeDemoEye(frame, demo, { size = EYE_SIZE, notice = true,
 						fade = function() return TopOf(frame) end })
 					eye:SetPoint("CENTER", row.icon, "CENTER")
+					-- (Above the name's button: both were made at the same level, MEDIUM/13, on every row (q712b), and
+					-- the name's button took the click, so the eye could be seen but not clicked.)
+					eye:SetFrameLevel(goes:GetFrameLevel() + 2)
 						eye:Hide()
 						-- (The eye or the icon: the eye while the mouse is on the row or its demo plays.
 						-- The mouse going from the name's button onto the eye leaves the button: each
