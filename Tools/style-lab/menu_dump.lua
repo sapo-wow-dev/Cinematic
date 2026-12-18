@@ -542,6 +542,39 @@ local function Look(page, path, entry)
 		table.sort(findings)
 	end
 	-- (MENU_PROBE=words: each shown text with those words, its box and why.)
+	-- The Time of day page's "Now hh:mm" pill must stay under the Game time / My clock buttons (2026-12-18: it
+	-- reached 5 px into them; the lab's clock read 12:00, left of the buttons, so the layout check never saw
+	-- it). The pill's height above the bar doesn't depend on the time, only its side, so the check is the
+	-- pill's top against the buttons' bottom, whatever the time.
+	do
+		local pill, chips
+		local function FindNow(frame, depth)
+			if depth > 40 or rawget(frame, "_shown") == false then return end
+			for _, region in ipairs(frame._regions or {}) do
+				local text = rawget(region, "_text")
+				if type(text) == "string" and rawget(region, "_shown") ~= false then
+					if text:match("^Now %d%d:%d%d$") then pill = rawget(region, "_parent") end
+					if text == "Game time" or text == "My clock" then
+						chips = chips or {}
+						chips[#chips + 1] = { text, rawget(region, "_parent") }
+					end
+				end
+			end
+			for _, child in ipairs(frame._children or {}) do FindNow(child, depth + 1) end
+		end
+		FindNow(canvas, 0)
+		if pill and chips then
+			local _, pb, _, ph = F.Rect(pill)
+			for _, chip in ipairs(chips) do
+				local _, cb = F.Rect(chip[2])
+				if pb and ph and cb and pb + ph > cb then
+					findings[#findings + 1] = ("nowpill: the Now pill's top is %d px into the %s button"):format(
+						pb + ph - cb, chip[1])
+				end
+			end
+			table.sort(findings)
+		end
+	end
 	local probe = os.getenv("MENU_PROBE")
 	if probe then
 		local function Walk(frame, depth)

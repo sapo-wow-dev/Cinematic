@@ -790,7 +790,7 @@ function ns.CreateTintStylePanel(kit, which)
 	local CELL_W = BAR_W / 24
 	local bar = CreateFrame("Frame", nil, day)
 	bar:SetSize(BAR_W, BAR_H)
-	bar:SetPoint("TOPLEFT", 14, -56) -- (10 lower than it was: the arrow and its time sit above the bar)
+	bar:SetPoint("TOPLEFT", 14, -66) -- (the arrow and its time pill sit above the bar: its top, 29 px over the bar, stays under the clock buttons' bottom, 32 px down)
 	local cells = {}
 	for hour = 0, 23 do
 		local cell = CreateFrame("Button", nil, bar)
@@ -971,7 +971,7 @@ function ns.CreateTintStylePanel(kit, which)
 		Changed()
 	end)
 	-- (The day card ends under the phase editor: its Strength is the card under it, More the one after.)
-	local DAY_H_CLOSED, DAY_H_OPEN = 56 + BAR_H + 44 + 54 + 14, 56 + BAR_H + 44 + 54 + 14 + 58 + 14
+	local DAY_H_CLOSED, DAY_H_OPEN = 66 + BAR_H + 44 + 54 + 14, 66 + BAR_H + 44 + 54 + 14 + 58 + 14
 	day:SetHeight(DAY_H_CLOSED)
 
 	-- ── Show in (Time of day page): where and when the tint shows ─────────
