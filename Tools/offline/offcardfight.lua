@@ -85,5 +85,48 @@ do
 	end
 	ns.AskGameSetting = realAsk
 end
+-- The game's option ticked on its Show tab while on (2026-12-18: nothing turned it off again):
+-- shown on the Show tabs only, a click asks first, Accept turns it off (and the card is back), a
+-- fight that protects it writes nothing.
+do
+	local realAsk, asked, applyFn = ns.AskGameSetting, nil, nil
+	ns.AskGameSetting = function(text, apply) asked, applyFn = text, apply end
+	local function Show(page, cvar)
+		pad.Fight(false)
+		pad.stored[cvar] = "1"
+		ns.OpenOptions(page)
+		if ns.ShowHubPage then ns.ShowHubPage(page) end
+		ns.PaintPageSwitches()
+		return ns.GameBoxOf and ns.GameBoxOf(page)
+	end
+	for _, each in ipairs({ { "HUD:prd", "nameplateShowSelf" }, { "HUD:cdm", "cooldownViewerEnabled" }, { "Damage Vision", "damageMeterEnabled" } }) do
+		local box = Show(each[1], each[2])
+		Check(each[1] .. ": the game's option box shows while it's on", box and box:IsShown() or false, tostring(box))
+		if box then
+			box:GetScript("OnClick")(box)
+			Check(each[1] .. ": a click asks first, nothing written", asked ~= nil and pad.stored[each[2]] == "1", pad.stored[each[2]])
+			if each[2] == "nameplateShowSelf" then
+				pad.Fight(true)
+				pad.Reset()
+				applyFn()
+				Check("PRD in a fight: nothing written, nothing blocked", pad.stored[each[2]] == "1" and #pad.blocked == 0, pad.stored[each[2]])
+				pad.Fight(false)
+			end
+			applyFn()
+			Check(each[1] .. ": Accept turns it off", pad.stored[each[2]] == "0", pad.stored[each[2]])
+			Check(each[1] .. ": its box is gone, the card back", not box:IsShown() and ns.GameBoxOf(each[1]) == box, "still shown")
+		end
+	end
+	-- (Not on the other tabs: Show Advanced and Style keep to the card.)
+	for _, other in ipairs({ "PRD Keep Up", "Personal Style" }) do
+		pad.stored.nameplateShowSelf = "1"
+		ns.OpenOptions(other)
+		if ns.ShowHubPage then ns.ShowHubPage(other) end
+		ns.PaintPageSwitches()
+		local box = ns.GameBoxOf(other)
+		Check(other .. ": no game option box", not (box and box:IsShown()), "shown")
+	end
+	ns.AskGameSetting = realAsk
+end
 print(failed == 0 and "PASS offcardfight" or ("FAIL offcardfight: %d"):format(failed))
 os.exit(failed == 0 and 0 or 1)

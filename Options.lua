@@ -6052,12 +6052,77 @@ do
 		card.faded = tile.canvas
 		card:Show()
 	end
+	-- The game's own option a page needs, ticked in the strip's right corner
+	-- on its Show tab while it's on (off, the card above has the Turn on
+	-- button): so it can be turned off again here, asked first as the Respect
+	-- boxes' Your game options are. One box per hub, made when first wanted;
+	-- a repaint reads one setting. ns.GAME_OPTION_SHOW: the pages it's on.
+	local function PaintGameBox(hub)
+		local tile = hub.current
+		local game = tile and ns.GAME_OPTION_SHOW[tile.english] and ns.GAME_OPTION_PAGES[tile.english]
+		local value = game and GetCVar(game.cvar)
+		local box = hub.gameBox
+		if not value or value == "0" or (issecretvalue and issecretvalue(value)) or not hub.host then
+			if box then
+				box:Hide()
+				box.text:Hide()
+			end
+			return
+		end
+		if not box then
+			box = ns.SkinCheck(CreateFrame("CheckButton", nil, hub.host, "UICheckButtonTemplate"))
+			box:SetSize(22, 22)
+			box:SetPoint("TOPRIGHT", hub.host, "TOPRIGHT", -10, -4)
+			box.searchSkip, box.noSettingId = true, true
+			-- (On the host, not the tick: a button's words wider than it read as cut.)
+			box.text = hub.host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			box.text:SetPoint("RIGHT", box, "LEFT", -2, 0)
+			box.text:SetWidth(320) -- (room for the longer languages: right-aligned against the tick)
+			box.text:SetJustifyH("RIGHT")
+			box.text:SetWordWrap(false)
+			box:SetScript("OnClick", function(self)
+				local cvar, name = self.cvar, self.gameName
+				self:SetChecked(true) -- (stays on till Accept)
+				if not cvar then return end
+				ns.AskGameSetting(L["This turns the game's %s off, in the game's own options, for all your characters. You can change it back here or there."]
+					:format(name), function()
+					if ns.CVarFightStops(cvar) then
+						ns.Print(L["the game won't change this setting in a fight: try again once it's over"])
+					else
+						pcall(SetCVar, cvar, "0")
+					end
+					ns.PaintPageSwitches()
+				end)
+			end)
+			box:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+				GameTooltip:SetText(self.gameName, 1, 1, 1)
+				GameTooltip:AddLine(L["Your own setting, as in the game's options window."], nil, nil, nil, true)
+				GameTooltip:Show()
+			end)
+			box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			hub.gameBox = box
+		end
+		box.cvar, box.gameName = game.cvar, L[game.name]
+		box.text:SetText(L["The game's %s"]:format(box.gameName))
+		box:SetChecked(true)
+		box:Show()
+		box.text:Show()
+	end
+	-- (The tests' handle: the box of the hub a page is in.)
+	function ns.GameBoxOf(name)
+		local tile = byName[name]
+		return tile and tile.hub.gameBox
+	end
 	function ns.PaintPageSwitches()
 		if not ns.GetDB() then return end
 		for _, hub in ipairs(HUBS) do
 			for _, tile in ipairs(hub.tiles or {}) do PaintSwitch(tile) end
 			if hub.bar and hub.frame:IsVisible() then hub.bar.PaintSwitch() end
-			if hub.host then PaintOffCard(hub) end
+			if hub.host then
+				PaintOffCard(hub)
+				PaintGameBox(hub)
+			end
 		end
 	end
 	-- Pages that need one of the game's own options on (2026-11-17): with it
@@ -6072,6 +6137,8 @@ do
 	for _, page in ipairs({ "HUD:prd", "PRD Keep Up", "Personal Style" }) do ns.GAME_OPTION_PAGES[page] = PRD_OPTION end
 	-- (Damage Vision reads the game's damage meter: off, it counts nothing.)
 	ns.GAME_OPTION_PAGES["Damage Vision"] = { cvar = "damageMeterEnabled", name = "Damage Meter" }
+	-- (Where the game's option shows its tick, to turn it off again: the Show tabs, 2026-12-18.)
+	ns.GAME_OPTION_SHOW = { ["HUD:prd"] = true, ["HUD:cdm"] = true, ["Damage Vision"] = true }
 	-- (Turned on or off in the game's options, or by a profile, while a page shows.)
 	local optionWatch = CreateFrame("Frame")
 	optionWatch:RegisterEvent("CVAR_UPDATE")
