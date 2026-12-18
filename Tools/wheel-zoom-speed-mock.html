@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Wheel Zoom tab with Camera speed</title>
+<style>
+body{margin:0;background:#111;color:#ddd;font:13px Arial,sans-serif;padding:16px}
+h2{color:#ffd100;font-size:15px;margin:0 0 4px}
+p.n{margin:0 0 10px;color:#999;font-size:12px;max-width:520px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(440px,1fr));gap:18px}
+.opt{border:1px solid #333;padding:10px;background:#1b1b1b}
+.win{background:rgba(31,31,33,.9);border:1px solid #6b6b6b;padding:12px 16px 14px;position:relative}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #6a5a2a;margin-bottom:10px}
+.tab{padding:4px 10px;font-size:12px;color:#aaa;border:1px solid #333;border-bottom:0;background:#222}
+.tab.on{color:#ffd100;background:#2a2518;border-color:#6a5a2a}
+.hd{color:#ffd100;font-size:14px;margin:10px 0 6px;border-bottom:1px solid #3a3320;padding-bottom:3px}
+.hd:first-of-type{margin-top:2px}
+.row{display:flex;align-items:center;gap:10px;margin:7px 0}
+.row.ind{margin-left:16px}
+.row .l{width:130px;color:#ffd100;font-size:13px}
+.sl{flex:1;height:6px;background:#2a2a2e;border-radius:3px;position:relative}
+.sl b{position:absolute;top:-4px;width:12px;height:14px;background:#d8d8d8;border-radius:2px;transform:translateX(-50%)}
+.v{width:78px;text-align:right;color:#ddd;font-size:12px}
+.chk{width:15px;height:15px;border:1px solid #888;background:#2fa24a;display:inline-block;margin-right:2px}
+.new{outline:1px dashed #5fd;outline-offset:3px}
+.tag{position:absolute;right:-6px;top:-6px;background:#5fd;color:#000;font-size:10px;padding:1px 5px;border-radius:3px}
+.grey{opacity:.4}
+.tip{margin-top:8px;border:1px solid #6b6b6b;background:#0c0c0e;padding:6px 8px;font-size:12px;max-width:300px;color:#ddd}
+</style></head><body>
+<h2>Wheel Zoom tab with Camera speed</h2>
+<p class="n">Shoulder Cam page, Wheel tab. The dashed slider is new. Everything else is as it is today. Default 1, so nothing changes for existing players until they move it.</p>
+<div class="grid">
+
+<div class="opt"><h2>A: under Glide (recommended)</h2>
+<p class="n">Next to the other two "how it feels" sliders. Scrolling fast stays its own group.</p>
+<div class="win"><div class="tabs"><span class="tab">General</span><span class="tab on">Wheel</span></div>
+<div class="hd">Wheel Zoom</div>
+<div class="row"><span class="l">Each notch</span><div class="sl"><b style="left:11%"></b></div><span class="v">1.0 yards</span></div>
+<div class="row"><span class="l">Glide</span><div class="sl"><b style="left:30%"></b></div><span class="v">0.15 sec</span></div>
+<div class="row new" style="position:relative"><span class="tag">new</span><span class="l">Camera speed</span><div class="sl"><b style="left:0%"></b></div><span class="v">1.0x</span></div>
+<div class="hd">Scrolling fast</div>
+<div class="row"><span class="chk"></span><span style="color:#ffd100">Faster when you scroll fast</span></div>
+<div class="row ind"><span class="l">Extra each notch</span><div class="sl"><b style="left:33%"></b></div><span class="v">2.0 yards</span></div>
+</div>
+<div class="tip">How fast the camera catches up to each notch. 1 is the game's own speed. Higher arrives sooner.</div>
+</div>
+
+<div class="opt"><h2>B: tab off (all greyed)</h2>
+<p class="n">Same greying as the other sliders when the tab's switch is off.</p>
+<div class="win"><div class="tabs"><span class="tab">General</span><span class="tab on">Wheel</span></div>
+<div class="hd">Wheel Zoom</div>
+<div class="grey">
+<div class="row"><span class="l">Each notch</span><div class="sl"><b style="left:11%"></b></div><span class="v">1.0 yards</span></div>
+<div class="row"><span class="l">Glide</span><div class="sl"><b style="left:30%"></b></div><span class="v">0.15 sec</span></div>
+<div class="row"><span class="l">Camera speed</span><div class="sl"><b style="left:0%"></b></div><span class="v">1.0x</span></div>
+<div class="hd">Scrolling fast</div>
+<div class="row"><span class="chk"></span><span>Faster when you scroll fast</span></div>
+<div class="row ind"><span class="l">Extra each notch</span><div class="sl"><b style="left:33%"></b></div><span class="v">2.0 yards</span></div>
+</div></div></div>
+
+<div class="opt"><h2>C: raised to 3</h2>
+<p class="n">What a player who wants a snappier zoom would set. The camera arrives in about half the time (measured).</p>
+<div class="win"><div class="tabs"><span class="tab">General</span><span class="tab on">Wheel</span></div>
+<div class="hd">Wheel Zoom</div>
+<div class="row"><span class="l">Each notch</span><div class="sl"><b style="left:11%"></b></div><span class="v">1.0 yards</span></div>
+<div class="row"><span class="l">Glide</span><div class="sl"><b style="left:30%"></b></div><span class="v">0.15 sec</span></div>
+<div class="row new" style="position:relative"><span class="tag">new</span><span class="l">Camera speed</span><div class="sl"><b style="left:67%"></b></div><span class="v">3.0x</span></div>
+<div class="hd">Scrolling fast</div>
+<div class="row"><span class="chk"></span><span style="color:#ffd100">Faster when you scroll fast</span></div>
+<div class="row ind"><span class="l">Extra each notch</span><div class="sl"><b style="left:33%"></b></div><span class="v">2.0 yards</span></div>
+</div></div>
+
+<div class="opt"><h2>D: DynamicCam is on</h2>
+<p class="n">Wheel Zoom already stands aside for DynamicCam, so the slider greys the same way. Nothing new to explain.</p>
+<div class="win"><div class="tabs"><span class="tab">General</span><span class="tab on">Wheel</span></div>
+<div class="hd">Wheel Zoom</div>
+<div class="row"><span class="l">Each notch</span><div class="sl"><b style="left:11%"></b></div><span class="v">1.0 yards</span></div>
+<div class="row"><span class="l">Glide</span><div class="sl"><b style="left:30%"></b></div><span class="v">0.15 sec</span></div>
+<div class="row new grey" style="position:relative"><span class="l">Camera speed</span><div class="sl"><b style="left:67%"></b></div><span class="v">3.0x</span></div>
+</div></div>
+
+</div></body></html>
