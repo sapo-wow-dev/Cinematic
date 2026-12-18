@@ -297,7 +297,11 @@ Check(making == nil, "Camera: no Advanced cards made (the tab is gone)")
 -- Camera > Auto Cams' page, id "Camera/Cameras", its own canvas: the cameras, then the
 -- band's Scenes, Triggers and Scripts as cards.)
 -- (rawget: the offline frames answer any missing field with a stand-in.)
-Check(cameraCanvas and rawget(cameraCanvas, "PickCameraTab") == nil, "Camera General: no camera tabs (they are Auto Cams')")
+-- (2026-12-18, the user: "auto cams rows were removed from this page": General has the cameras' rows
+-- and their tabs again, under the Special Cams, and no cards: those are Auto Cams'.)
+Check(cameraCanvas and rawget(cameraCanvas, "PickCameraTab") ~= nil, "Camera General: its camera tabs can be picked")
+Check(cameraCanvas and rawget(cameraCanvas, "cameraCards") ~= nil and cameraCanvas.cameraCards() == nil,
+	"Camera General: no Scenes, Triggers, Scripts cards (Auto Cams' only)")
 do
 	local autoCanvas = ns.settingsCanvases["Camera/Cameras"]
 	Check(autoCanvas ~= nil and autoCanvas ~= cameraCanvas and rawget(autoCanvas, "ShowBand") == nil, "Camera/Cameras: a page of its own, not the shared band page")

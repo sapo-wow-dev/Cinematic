@@ -27,6 +27,10 @@ local function Check(ok, text)
 end
 if ns.MakeLazyPages then ns.MakeLazyPages("camerapagebuttons test") end
 RunTimers()
+-- (General is built first: its camera manager makes the popups, and Auto Cams' page must still be the one a
+-- delete or rename on it repaints and closes the tab of: 2026-12-18, both pages have the cameras.)
+ns.OpenOptions("Cameras")
+RunTimers()
 ns.OpenOptions("Camera/Cameras") -- (Camera > Auto Cams, 2026-12-18: the cameras are its page's)
 RunTimers()
 local db = ns.GetDB()

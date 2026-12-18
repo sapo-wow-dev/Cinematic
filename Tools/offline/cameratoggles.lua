@@ -208,6 +208,30 @@ do
 	local n = 0
 	for _ in pairs(columns) do n = n + 1 end
 	Check(n == 2, n .. " columns of rows")
+	-- General (2026-12-18, the user: "auto cams rows were removed from this page"): the same rows
+	-- under the Special Cams, in order (222 = Special Cams' heading and row, then the rows), no cards under.
+	do
+		local gat = {}
+		local function Note(frame) frame.SetPoint = function(self, _, _, _, _, y) gat[self] = -(y or 0) end end
+		for _, head in ipairs(general.cameraGroupHeads) do Note(head) end
+		for _, tile in ipairs(general.cameraTiles) do Note(tile) end
+		general.cameraGrid.Refresh()
+		local gheads, gnames, gmax = {}, {}, 0
+		for _, head in ipairs(general.cameraGroupHeads) do
+			if head:IsShown() then gheads[#gheads + 1] = { text = head.text:GetText(), y = gat[head] or 0 } end
+		end
+		table.sort(gheads, function(a, b) return a.y < b.y end)
+		for _, head in ipairs(gheads) do gnames[#gnames + 1] = head.text end
+		for _, tile in ipairs(general.cameraTiles) do
+			if tile:IsShown() and tile.script and tile.script.builtin then gmax = math.max(gmax, gat[tile] or 0) end
+		end
+		Check(table.concat(gnames, ", ") == "Special Cams, Automatic cameras, Your cams",
+			"General: headings in order: " .. table.concat(gnames, ", "))
+		Check(gmax == 222, "General: built-ins in rows 26 apart under the Special Cams, the last row at " .. gmax)
+		Check(rawget(general, "cameraCards") ~= nil and general.cameraCards() == nil, "General: no Scenes, Triggers, Scripts cards under")
+		for _, head in ipairs(general.cameraGroupHeads) do head.SetPoint = nil end
+		for _, tile in ipairs(general.cameraTiles) do tile.SetPoint = nil end
+	end
 	for _, tile in ipairs(canvas.cameraTiles) do tile.SetPoint = nil end
 	for _, head in ipairs(canvas.cameraGroupHeads) do head.SetPoint = nil end
 	ns.DeleteCameraScript(made.id)
