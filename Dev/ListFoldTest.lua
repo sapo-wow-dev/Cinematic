@@ -156,7 +156,7 @@ ns.TestKit.Define({
 	name = "listfold",
 	key = "listFoldTest",
 	title = "Left list test",
-	about = "settings left list: group lines open on every click, a line clicked again opens its page (1-6, nothing to do); never made again in a fight (7-11)",
+	about = "settings left list: group lines open on every click, a line clicked again opens its page (1-10, nothing to do; 7 the mark where the open section ends); never made again in a fight (11-14)",
 	needs = "An enemy or training dummy to fight",
 	gamepad = false,
 	context = function()
@@ -356,6 +356,85 @@ ns.TestKit.Define({
 			local hovered = Gold(ub)
 			if leave then pcall(leave, ub) end
 			r:Verdict(hovered and Gold(ub), ("Interface hovered: gold %s, after %s"):format(tostring(hovered), tostring(Gold(ub))))
+		end },
+		-- (2026-12-18, the user: "a subtle border after where the main section you are
+		-- in cuts off", look A, only the one you're in. menu.PaintEnd / button.cineEnd;
+		-- offline: Tools/offline/listguides.lua.)
+		{ key = "sectionend", title = "a mark where the section you are in ends", handsOff = true, run = function(r)
+			-- (Run alone, step 1 never found the lines: q1e90 skipped the Profiles half.)
+			if not lines.page then Find() end
+			local cam = Child(lines.root or ns.settingsCategory, L["Camera"] or "Camera")
+			local last = cam and Kids(cam)[#Kids(cam)]
+			if not last then return r:Skip(("Camera %s, a line under it %s: not found"):format(NameOf(cam), NameOf(last))) end
+			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
+			local function Marks()
+				local count, on = 0, nil
+				local box = List() and List().ScrollBox
+				if box and box.ForEachFrame then
+					box:ForEachFrame(function(button)
+						if button.cineEnd and button.cineEnd:IsShown() then
+							count = count + 1
+							on = on or button
+						end
+					end)
+				end
+				return count, on
+			end
+			Click(r, cam, "Camera")
+			Click(r, last, NameOf(last))
+			r:Sleep(0.6)
+			-- (The last line DRAWN: Auto Cams opens its own lines, so the mark is under the
+			-- last of those, Scripts; q c809 expected it under Auto Cams, a test bug.)
+			local shownLast = last
+			while Open(shownLast) and #Kids(shownLast) > 0 do shownLast = Kids(shownLast)[#Kids(shownLast)] end
+			last = shownLast
+			local count, on = Marks()
+			local lb = ButtonOf(last)
+			r:Fields("mark", {
+				marks = function() return count end,
+				onLastLine = function() return on ~= nil and on == lb end,
+				size = function()
+					local tex = lb and lb.cineEnd
+					return tex and ("%.1f x %.2f, alpha %.2f, %d points"):format(tex:GetWidth(), tex:GetHeight(), tex:GetAlpha(), tex:GetNumPoints()) or "none"
+				end,
+				scale = function() return lb and lb:GetEffectiveScale() end,
+			})
+			r:Shot("Camera > " .. NameOf(last) .. ": a mark under the last line", { behind = _G.SettingsPanel })
+			r:Verdict(count == 1 and on == lb and lb ~= nil, ("Camera open, %s shown: one mark, under %s (marks %d, on the last line %s)")
+				:format(NameOf(last), NameOf(last), count, tostring(on ~= nil and on == lb)))
+			-- (Look E, 2026-12-18, the user: "too long, disjointed": from the section's spine
+			-- to 6 past the longest name drawn under Camera, not to the list's edge.)
+			local tex = lb and lb.cineEnd
+			local longest
+			local box = List() and List().ScrollBox
+			if box and box.ForEachFrame then
+				box:ForEachFrame(function(button)
+					local data = button.GetElementData and button:GetElementData()
+					local c = type(data) == "table" and type(data.data) == "table" and data.data.category
+					local up = c
+					while up and up ~= cam do up = up.GetParentCategory and up:GetParentCategory() end
+					if up == cam and c ~= cam and button.Label and button.Label:GetLeft() then
+						local edge = button.Label:GetLeft() + button.Label:GetStringWidth()
+						if not longest or edge > longest then longest = edge end
+					end
+				end)
+			end
+			local right = tex and tex:GetLeft() and (tex:GetLeft() + tex:GetWidth())
+			r:Log(("  mark: left %s, right %s, longest name's edge %s, line %s .. %s"):format(tostring(tex and tex:GetLeft()),
+				tostring(right), tostring(longest), tostring(lb and lb:GetLeft()), tostring(lb and lb:GetRight())))
+			r:Verdict(tex ~= nil and math.abs(tex:GetAlpha() - 0.12) < 0.005, ("the mark is as faint as the other guides: alpha %s (want 0.12)")
+				:format(tostring(tex and tex:GetAlpha())))
+			r:Verdict(right ~= nil and longest ~= nil and math.abs(right - (longest + 6)) < 1.5 and right < (lb:GetRight() or 0),
+				("the mark ends 6 past the longest name, short of the list's edge (right %s, want %s)"):format(tostring(right),
+					tostring(longest and longest + 6)))
+			-- (A top line with none under it: nothing open, no mark.)
+			if lines.page then
+				Click(r, lines.page, NameOf(lines.page))
+				r:Sleep(0.6)
+				local after = Marks()
+				r:Shot(NameOf(lines.page) .. " shown: no mark", { behind = _G.SettingsPanel })
+				r:Verdict(after == 0, ("%s shown, Camera folded: %d marks"):format(NameOf(lines.page), after))
+			end
 		end },
 		-- (2026-12-07, the user's shot: Visions and Addons labels gold with
 		-- Profiles shown, now and then, never reproduced. GuideTint now works the

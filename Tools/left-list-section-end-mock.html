@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Left list: a mark where the section you are in ends (mock)</title>
+<style>
+	:root { --gold: 255,209,0; }
+	body { background:#14110d; color:#d8cfbf; font:14px/1.4 Segoe UI, Arial, sans-serif; margin:24px; }
+	h1 { font-size:18px; margin:0 0 4px; color:#ffd100; }
+	p.note { margin:0 0 16px; color:#a89f8f; max-width:760px; }
+	.row { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+	.ctl { background:#1d1912; border:1px solid #3a3326; padding:12px 14px; width:250px; }
+	.ctl h2 { font-size:13px; margin:0 0 6px; color:#ffd100; }
+	.ctl label { display:block; margin:3px 0; cursor:pointer; }
+	.ctl small { color:#8d8574; display:block; margin:0 0 8px 20px; }
+	.card { width:330px; }
+	.card h3 { font-size:12px; margin:0 0 6px; color:#a89f8f; font-weight:normal; }
+	/* The game's list: lines 20 tall, 2 apart, 10 more in per level. Drawn at 2x. */
+	.list { --u:2px; position:relative; background:linear-gradient(#2a241b,#1c1812); border:1px solid #4a4030; padding:8px 0 10px; }
+	.line { position:relative; height:calc(20*var(--u)); margin-bottom:calc(2*var(--u)); display:flex; align-items:center;
+		font:calc(7*var(--u)) "Friz Quadrata TT", Georgia, serif; color:#f2ead8; cursor:pointer; }
+	.line .lbl { position:relative; z-index:2; }
+	.line:hover { background:rgba(255,255,255,.06); }
+	.line.picked { background:linear-gradient(90deg, rgba(255,209,0,.18), rgba(255,209,0,0)); }
+	.line.gold .lbl { color:#ffd100; }
+	.arrow { position:absolute; width:calc(16*var(--u)); text-align:center; color:#ffd100; font-size:calc(8*var(--u)); z-index:2; }
+	/* the game's guide spine and ticks (dim 0.12, lit 0.5), as shipped */
+	.bar { position:absolute; background:rgba(var(--gold), .12); width:var(--u); z-index:1; }
+	.bar.lit { background:rgba(var(--gold), .5); }
+	.tick { position:absolute; height:var(--u); background:rgba(var(--gold), .12); z-index:1; }
+	.tick.lit { background:rgba(var(--gold), .5); }
+
+	/* ---- the new mark, one class per option ---- */
+	.band { position:absolute; left:0; right:0; background:rgba(255,209,0,.045); z-index:0; }
+	.band.edge { border-left:calc(1*var(--u)) solid rgba(var(--gold), .35); }
+	.end { position:absolute; height:var(--u); z-index:1; }
+	.end.rule { background:linear-gradient(90deg, rgba(var(--gold), .38), rgba(var(--gold), .10) 70%, rgba(var(--gold), 0)); }
+	.end.rule-flat { background:rgba(var(--gold), .16); right:calc(8*var(--u)); }
+	.end.cap { background:linear-gradient(90deg, rgba(var(--gold), .38), rgba(var(--gold), 0)); }
+	.cap-elbow { position:absolute; border-left:var(--u) solid rgba(var(--gold), .38); border-bottom:var(--u) solid rgba(var(--gold), .38);
+		border-bottom-left-radius:calc(6*var(--u)); z-index:1; }
+	.hint { color:#8d8574; font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body>
+<h1>Left list: a mark where the section you are in ends</h1>
+<p class="note">Mock only, nothing in the add-on changed. The list is drawn from the game's own layout numbers (lines 20 tall, 2 apart, 10 in per level) at 2x.
+The gold spine and ticks are the ones Cinematic already paints (dim 0.12, lit 0.5). Click a line to pick it, an arrow to open or fold a group.</p>
+
+<div class="row">
+	<div class="ctl">
+		<h2>Look</h2>
+		<label><input type="radio" name="look" value="none"> 0 &nbsp;Today (no mark)</label>
+		<label><input type="radio" name="look" value="rule" checked> A &nbsp;Fading rule under the last line</label>
+		<small>One hairline, gold, from the spine's x to the right, fading out.</small>
+		<label><input type="radio" name="look" value="cap"> B &nbsp;Spine turns into the rule</label>
+		<small>The spine ends in a rounded foot that runs right: the section reads as a bracket.</small>
+		<label><input type="radio" name="look" value="band"> C &nbsp;Faint band + rule</label>
+		<small>A very faint tint behind the whole section, closed by the rule.</small>
+		<label><input type="radio" name="look" value="flat"> D &nbsp;Flat short rule</label>
+		<small>Same gold, 0.16, no fade, inset from both sides.</small>
+		<h2 style="margin-top:12px">Which sections</h2>
+		<label><input type="radio" name="which" value="mine" checked> Only the one you are in</label>
+		<label><input type="radio" name="which" value="all"> Every open one</label>
+	</div>
+
+	<div class="card"><h3>Camera open, Auto Cams shown</h3><div class="list" id="listA"></div></div>
+	<div class="card"><h3>A group open inside the open section</h3><div class="list" id="listB"></div>
+		<div class="hint">The mark goes under the last line drawn, here "Aim at target", not under the group's own line.</div></div>
+</div>
+
+<script>
+const U = 2, H = 20, GAP = 2;
+// tree: [label, children?, open?]
+function makeTree(kind) {
+	if (kind === "A") return [
+		{ n:"Interface" },
+		{ n:"Camera", open:true, kids:[ { n:"Shoulder Cam" }, { n:"Auto Cams" } ] },
+		{ n:"Atmosphere" },
+		{ n:"Visions", open:false, kids:[ { n:"Range Vision" } ] },
+	];
+	return [
+		{ n:"Interface" },
+		{ n:"Camera", open:true, kids:[
+			{ n:"Shoulder Cam" },
+			{ n:"Auto Cams", open:true, kids:[ { n:"Follow target" }, { n:"Aim at target" } ] },
+		] },
+		{ n:"Atmosphere" },
+		{ n:"Visions", open:true, kids:[ { n:"Range Vision" }, { n:"Heal Vision" } ] },
+	];
+}
+const state = {};
+function mount(id, kind) {
+	state[id] = { tree: makeTree(kind), shown: kind === "A" ? "Auto Cams" : "Follow target", el: document.getElementById(id) };
+}
+mount("listA", "A"); mount("listB", "B");
+
+// flatten the drawn lines, remembering parent chain
+function flatten(nodes, parent, level, out) {
+	nodes.forEach((n, i) => {
+		n.parent = parent; n.level = level; n.index = i; n.count = nodes.length;
+		out.push(n);
+		if (n.kids && n.open) flatten(n.kids, n, level + 1, out);
+	});
+	return out;
+}
+function under(node, anc) { for (let p = node; p; p = p.parent) if (p === anc) return true; return false; }
+function lastDrawn(node) { // last visible descendant (the line the mark goes under)
+	while (node.kids && node.open) node = node.kids[node.kids.length - 1];
+	return node;
+}
+const topOf = n => { while (n.parent) n = n.parent; return n; };
+
+function render(id) {
+	const s = state[id], el = s.el;
+	const look = document.querySelector('input[name=look]:checked').value;
+	const which = document.querySelector('input[name=which]:checked').value;
+	el.innerHTML = "";
+	const lines = flatten(s.tree, null, 0, []);
+	const shownNode = lines.find(l => l.n === s.shown);
+	const mySection = shownNode ? topOf(shownNode) : null;
+	const step = (H + GAP) * U;
+	const pad = 8;
+	lines.forEach((n, i) => {
+		const d = document.createElement("div");
+		d.className = "line" + (n.n === s.shown ? " picked" : "");
+		const gold = shownNode && n.kids && under(shownNode, n) && n !== shownNode;
+		if (gold) d.classList.add("gold");
+		d.style.paddingLeft = ((10 + 10 * n.level + (n.kids ? 12 : 0) + (n.level ? 12 : 0)) * U) + "px";
+		d.innerHTML = '<span class="lbl">' + n.n + "</span>";
+		if (n.kids && n.open) {
+			const a = document.createElement("span");
+			a.className = "arrow"; a.textContent = "\u25BE";
+			a.style.left = ((n.level * 10 + 12) * U) + "px";
+			d.appendChild(a);
+			a.addEventListener("click", e => { e.stopPropagation(); n.open = false; renderAll(); });
+		}
+		d.addEventListener("click", () => {
+			if (n.kids && !n.open) n.open = true;
+			s.shown = n.n; renderAll();
+		});
+		// spine and ticks, as shipped, for lines under an open group
+		if (n.parent) {
+			const x = (10 * n.level) * U + 10 * U + 0; // spine under parent's arrow
+			const lit = shownNode && under(shownNode, n);
+			const last = n.index === n.count - 1;
+			const bar = document.createElement("div");
+			bar.className = "bar" + (lit ? " lit" : "");
+			bar.style.left = x + "px"; bar.style.top = (-1 * U) + "px";
+			bar.style.height = (last ? (H / 2) * U + U : (H + GAP) * U + 2 * U) + "px";
+			d.appendChild(bar);
+			const t = document.createElement("div");
+			t.className = "tick" + (lit ? " lit" : "");
+			t.style.left = x + "px"; t.style.width = (10 * U) + "px"; t.style.top = (H / 2 * U) + "px";
+			d.appendChild(t);
+		}
+		el.appendChild(d);
+	});
+
+	if (look === "none") return;
+	// sections that get a mark
+	const sections = lines.filter(l => !l.parent && l.kids && l.open && (which === "all" || l === mySection));
+	sections.forEach(sec => {
+		const first = lines.indexOf(sec), lastLine = lines.indexOf(lastDrawn(sec));
+		const topPx = pad * U + first * step;
+		const botPx = pad * U + lastLine * step + H * U + (GAP / 2) * U - U / 2;
+		const spineX = 12 * U + 4 * U;
+		if (look === "band") {
+			const b = document.createElement("div");
+			b.className = "band edge"; b.style.top = topPx + "px"; b.style.height = (botPx - topPx) + "px";
+			el.appendChild(b);
+		}
+		if (look === "cap") {
+			const c = document.createElement("div");
+			c.className = "cap-elbow";
+			c.style.left = (spineX) + "px"; c.style.width = (6 * U) + "px"; c.style.height = (6 * U) + "px";
+			c.style.top = (botPx - 6 * U) + "px"; el.appendChild(c);
+			const r = document.createElement("div");
+			r.className = "end cap"; r.style.left = (spineX + 6 * U) + "px"; r.style.right = "0"; r.style.top = (botPx - U) + "px";
+			el.appendChild(r);
+			return;
+		}
+		const r = document.createElement("div");
+		r.className = "end " + (look === "flat" ? "rule-flat" : "rule");
+		r.style.top = botPx + "px";
+		r.style.left = (look === "flat" ? 14 * U : spineX) + "px";
+		if (look !== "flat") r.style.right = "0";
+		el.appendChild(r);
+	});
+}
+function renderAll() { Object.keys(state).forEach(render); }
+document.querySelectorAll("input").forEach(i => i.addEventListener("change", renderAll));
+renderAll();
+</script>
+</body>
+</html>

@@ -3992,9 +3992,90 @@ do
 		button.cineLastGold = gold and true or false
 		button.cineTinted = mine or nil
 	end
+	-- The mark where the section you are in ends (2026-12-18, the user picked
+	-- look A, only the one you're in, from Tools/left-list-section-end-mock.html;
+	-- then "too long, disjointed", look E of left-list-section-end-mock2.html):
+	-- a gold hairline under the LAST DRAWN line of the top group the page shown
+	-- is in (the last child, or that child's last child while it's open), from
+	-- that group's spine to just past its longest drawn name, fading right.
+	-- menu.EndLineOf works out the line, the group and the depth once a paint;
+	-- the paint loop finds the longest name; menu.PaintEnd draws it after.
+	function menu.EndLineOf(shown, ours)
+		local root = ns.settingsCategory
+		if not (root and type(shown) == "table" and shown.GetParentCategory) then return nil end
+		local group, each = nil, shown
+		while type(each) == "table" and each.GetParentCategory do
+			local up = each:GetParentCategory()
+			if up == root then group = each break end
+			each = up
+		end
+		if not (group and ours[group]) then return nil end
+		local node = group
+		local moved, depth = false, 0
+		while node.IsExpanded and node:IsExpanded() and node.GetSubcategories do
+			local subs = node:GetSubcategories()
+			local lastSub
+			if type(subs) == "table" then
+				for i = #subs, 1, -1 do
+					if not subs[i].redirectCategory then lastSub = subs[i] break end
+				end
+			end
+			if not lastSub then break end
+			node, moved, depth = lastSub, true, depth + 1
+		end
+		if not moved then return nil end
+		return node, group, depth
+	end
+	-- (Is category the group or under it.)
+	function menu.UnderGroup(category, group)
+		local each = category
+		while type(each) == "table" do
+			if each == group then return true end
+			each = each.GetParentCategory and each:GetParentCategory()
+		end
+		return false
+	end
+	-- (right: the longest drawn name's right edge on screen, nil: a fixed length.)
+	function menu.PaintEnd(button, on, right)
+		local tex = button.cineEnd
+		if not on then
+			if tex then tex:Hide() end
+			return
+		end
+		if not tex then
+			tex = button:CreateTexture(nil, "ARTWORK")
+			-- (As faint as the other guides, menu.GUIDE_DIM, flat: the user, 2026-12-18,
+			-- "i need it as faint as the other lines"; it fades no more, it is short now.)
+			tex:SetColorTexture(1, 0.82, 0, 1)
+			tex:SetAlpha(menu.GUIDE_DIM)
+			button.cineEnd = tex
+		end
+		local height = button.GetHeight and button:GetHeight() or 20
+		if height <= 0 then height = 20 end
+		local thin = 1
+		local PixelUtil = _G.PixelUtil
+		if PixelUtil and PixelUtil.GetPixelToUIUnitFactor and button.GetEffectiveScale then
+			local scale = button:GetEffectiveScale()
+			if scale and scale > 0 then thin = math.max(1, PixelUtil.GetPixelToUIUnitFactor() / scale) end
+		end
+		-- (From the group's spine: 10 in per level the line is under it, the guides' x.)
+		local x = 20 - 10 * (menu.endDepth or 1)
+		local length = 76
+		local left = button.GetLeft and button:GetLeft()
+		if right and left then length = math.max(30, right - left + 6 - x) end
+		tex:ClearAllPoints()
+		tex:SetPoint("TOPLEFT", button, "TOPLEFT", x, -(height + 1))
+		tex:SetSize(length, thin)
+		tex:Show()
+	end
 	-- ours: the categories that are ours; shown: the page shown's category.
 	-- category: this line's if it's ours (else its guides go).
 	function menu.PaintGuides(button, category, ours, shown)
+		if category ~= nil and category == menu.endLine then
+			menu.endButton = button
+		else
+			menu.PaintEnd(button, false)
+		end
 		local n, elbow = 0, false
 		if category then
 			local height = button.GetHeight and button:GetHeight() or 20
@@ -4073,6 +4154,8 @@ do
 		menu.ours = ours
 		local seen, mine, toggles = 0, 0, 0
 		local shown = SettingsPanel.GetCurrentCategory and SettingsPanel:GetCurrentCategory() or nil
+		menu.endLine, menu.endGroup, menu.endDepth = menu.EndLineOf(shown, ours)
+		menu.endButton, menu.endRight = nil, nil
 		box:ForEachFrame(function(button)
 			seen = seen + 1
 			local category = CategoryOf(button, ours)
@@ -4157,6 +4240,15 @@ do
 			end
 			-- (Guides and the lit path, after the arrow: the tick stops at it.)
 			menu.PaintGuides(button, category, ours, shown)
+			-- (The longest name drawn under the section's group: its right edge, for the end mark.)
+			if category and menu.endGroup and category ~= menu.endGroup and button.Label
+				and button.Label.GetStringWidth and menu.UnderGroup(category, menu.endGroup) then
+				local labelLeft = button.Label.GetLeft and button.Label:GetLeft()
+				if labelLeft then
+					local edge = labelLeft + button.Label:GetStringWidth()
+					if not menu.endRight or edge > menu.endRight then menu.endRight = edge end
+				end
+			end
 			-- (The game sets the label's font again on hover, as it's picked and as
 			-- the line is reused (UpdateStateInternal, Blizzard_CategoryList.lua),
 			-- but on Forever that leaves our color as it was (rule
@@ -4173,6 +4265,8 @@ do
 				end
 			end
 		end)
+		-- (The end mark, now the longest name is known; the other lines hid theirs.)
+		if menu.endButton then menu.PaintEnd(menu.endButton, true, menu.endRight) end
 		-- (Logged once it's found ours, or what a line holds if it can't.)
 		if (not arrowLogged or (mine > 0 and not menu.arrowFound)) and ns.Log and seen > 0 then
 			arrowLogged = true

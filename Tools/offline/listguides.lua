@@ -349,5 +349,86 @@ if visions and addons and profiles and visions.subcategories[1] and addons.subca
 	fontKeepsColor = false
 end
 ns.Log = oldLog
+
+-- The mark where the section you are in ends (2026-12-18, look A, only the
+-- one you're in): a hairline under the last drawn line of the top group the
+-- page shown is in; one mark in all, none with the group folded.
+local function Marks()
+	local out = {}
+	for i, l in ipairs(drawn) do
+		local t = pool[i].cineEnd
+		if t and t:IsShown() then out[#out + 1] = l.category end
+	end
+	return out
+end
+local function Show(c)
+	for _, top in ipairs(root.subcategories) do top.expanded = false end
+	root.expanded = true
+	return c
+end
+Show()
+ui.expanded, group.expanded = true, true
+panel.current = page
+list:CreateCategories()
+local marks = Marks()
+local lastDrawnUi = lastUi
+while lastDrawnUi.expanded and #lastDrawnUi.subcategories > 0 do
+	lastDrawnUi = lastDrawnUi.subcategories[#lastDrawnUi.subcategories]
+end
+Check("section end: one mark, under the section's last drawn line", #marks == 1 and marks[1] == lastDrawnUi,
+	#marks .. " " .. tostring(marks[1] and marks[1].name))
+local eb = ButtonOf(lastDrawnUi)
+local ex, ey, ew, eh = F.Rect(eb.cineEnd)
+local bx, by = F.Rect(eb)
+-- (From the group's spine, 10 in per level the line is under the top group, to
+-- 6 past the longest name drawn under it: 2026-12-18, look E.)
+local depth, up = 0, lastDrawnUi
+while up and up ~= ui do depth = depth + 1 up = up.parent end
+local longest = 0
+for i, l in ipairs(drawn) do
+	local c, under = l.category, false
+	while c do if c == ui then under = true break end c = c.parent end
+	if under and l.category ~= ui and pool[i].Label:GetLeft() then
+		longest = math.max(longest, pool[i].Label:GetLeft() + pool[i].Label:GetStringWidth())
+	end
+end
+Check("section end: on the line's bottom edge, 1 unit under it, from the spine to 6 past the longest name",
+	math.abs((by - (ey + eh)) - 1) < 0.01 and math.abs(ex - (bx + 20 - 10 * depth)) < 0.01
+		and longest > 0 and math.abs((ex + ew) - (longest + 6)) < 0.5,
+	("gap %.2f, x %.1f (want %d), right %.1f (want %.1f)"):format(by - (ey + eh), ex - bx, 20 - 10 * depth, ex + ew, longest + 6))
+Check("section end: as faint as the other guides (alpha 0.12)", math.abs(eb.cineEnd:GetAlpha() - 0.12) < 0.001, eb.cineEnd:GetAlpha())
+-- The last page of the group shown: the group's own last line is not the end.
+panel.current = lastPage
+list:CreateCategories()
+marks = Marks()
+Check("section end: a page in the open group still marks the section's last line", #marks == 1 and marks[1] == lastDrawnUi)
+-- Folded: no mark.
+ui.expanded = false
+list:CreateCategories()
+Check("section end: the group folded, no mark", #Marks() == 0, #Marks())
+-- Another top group: its own last line only, none left on the old one (pooled lines).
+local vis = Named(root, ns.L["Visions"])
+if vis and vis.subcategories[1] then
+	vis.expanded = true
+	panel.current = vis.subcategories[1]
+	list:CreateCategories()
+	marks = Marks()
+	local want = vis.subcategories[#vis.subcategories]
+	while want.expanded and #want.subcategories > 0 do want = want.subcategories[#want.subcategories] end
+	Check("section end: another section shown, one mark under its last line only", #marks == 1 and marks[1] == want,
+		#marks .. " " .. tostring(marks[1] and marks[1].name))
+	-- A page that is Cinematic's own top line, or no page: none.
+	panel.current = root
+	list:CreateCategories()
+	Check("section end: Cinematic's own line shown, no mark", #Marks() == 0, #Marks())
+end
+-- Another addon's line in a pooled button: no mark.
+panel.current = page
+ui.expanded, group.expanded = true, true
+table.insert(roots, 1, other)
+list:CreateCategories()
+Check("section end: another addon's line has no mark", ButtonOf(otherLine).cineEnd == nil or not ButtonOf(otherLine).cineEnd:IsShown())
+table.remove(roots, 1)
+list:CreateCategories()
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop

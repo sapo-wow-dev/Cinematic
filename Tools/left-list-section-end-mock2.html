@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Left list: section end mark, round 2 (mock)</title>
+<style>
+	:root { --u:1.8px; --gold:255,209,0; }
+	body { background:#14110d; color:#d8cfbf; font:14px/1.4 Segoe UI, Arial, sans-serif; margin:24px; }
+	h1 { font-size:18px; margin:0 0 4px; color:#ffd100; }
+	p.note { margin:0 0 16px; color:#a89f8f; max-width:820px; }
+	.grid { display:flex; flex-wrap:wrap; gap:20px; }
+	.card { width:calc(200*var(--u)); }
+	.card h3 { font-size:13px; margin:0 0 2px; color:#ffd100; }
+	.card p { font-size:12px; margin:0 0 6px; color:#a89f8f; min-height:34px; }
+	.list { position:relative; width:calc(200*var(--u)); background:linear-gradient(#2a241b,#1c1812); border:1px solid #4a4030; padding:calc(6*var(--u)) 0 calc(6*var(--u)); }
+	.line { position:relative; height:calc(20*var(--u)); margin-bottom:calc(2*var(--u));
+		font:calc(7*var(--u)) "Friz Quadrata TT", Georgia, serif; color:#f2ead8; }
+	.line .lbl { position:absolute; top:50%; transform:translateY(-50%); white-space:nowrap; }
+	.line.gold .lbl { color:#ffd100; }
+	.line.picked { background:linear-gradient(90deg, rgba(255,209,0,.14), rgba(255,209,0,0)); }
+	.arrow { position:absolute; top:50%; transform:translateY(-50%); color:#ffd100; font-size:calc(7*var(--u)); }
+	.box { position:absolute; left:calc(8*var(--u)); top:50%; transform:translateY(-50%); width:calc(10*var(--u)); height:calc(10*var(--u)); background:#8b1d14; border:1px solid #d7b34a; }
+	.bar { position:absolute; background:rgba(var(--gold), .12); width:var(--u); }
+	.tick { position:absolute; height:var(--u); background:rgba(var(--gold), .12); }
+	.bar.lit, .tick.lit { background:rgba(var(--gold), .5); }
+	.mark { position:absolute; height:var(--u); z-index:3; pointer-events:none; }
+	.foot { position:absolute; z-index:3; border-left:var(--u) solid rgba(var(--gold), .45); border-bottom:var(--u) solid rgba(var(--gold), .45); border-bottom-left-radius:calc(5*var(--u)); pointer-events:none; }
+</style>
+</head>
+<body>
+<h1>Section end mark, round 2</h1>
+<p class="note">Your screenshot, redrawn (Interface open, Addons last). Two problems named: it starts at the spine, a little off from the labels, and it runs to the right edge so it reads as a stray line. Each card below changes one thing. Same list, same gold; units are the game's (1 unit = 2.4 px here). Mock only.</p>
+<div class="grid" id="grid"></div>
+
+<script>
+// x positions in units, read off the shot: spine 30, children labels 58, Interface label 38, top lines 46
+const X = { spine:30, parentLabel:38, childLabel:58, top:46 };
+const lines = [
+	{ t:"Cinematic", kind:"root" },
+	{ t:"Interface", kind:"open" },
+	{ t:"Combat", kind:"child" },
+	{ t:"Nameplates", kind:"child" },
+	{ t:"Info", kind:"child" },
+	{ t:"Addons", kind:"child", last:true },
+	{ t:"Camera", kind:"top" },
+	{ t:"Atmosphere", kind:"top" },
+	{ t:"Visions", kind:"top" },
+];
+const variants = [
+	{ h:"Today (what you saw)", d:"From the spine to the right edge, fading. Starts off the labels, ends nowhere.", m:{ x:X.spine, w:170, fade:"right", peak:.38 } },
+	{ h:"A. Short, on the child labels", d:"Starts where the child names start, 60 long, fades out. Sits under the names it closes.", m:{ x:X.childLabel, w:60, fade:"right", peak:.40 } },
+	{ h:"B. Short, from the section's name", d:"Starts under Interface's own name, 80 long. Reads as the section's underline.", m:{ x:X.parentLabel, w:80, fade:"right", peak:.40 } },
+	{ h:"C. Spine's foot", d:"The gold spine turns into the rule: a rounded foot, 26 long. One continuous shape, no loose line.", foot:{ x:X.spine, w:26 } },
+	{ h:"D. Centered dash under the children", d:"Both ends fade, 56 long, centered under the child names. Quietest.", m:{ x:X.childLabel + 2, w:56, fade:"both", peak:.40 } },
+	{ h:"E. From the spine, to the longest name", d:"Spine to just past 'Nameplates' (the widest child), fading. Same idea as today, as long as the section is wide.", m:{ x:X.spine, w:76, fade:"right", peak:.40 } },
+];
+
+function card(v) {
+	const wrap = document.createElement("div"); wrap.className = "card";
+	wrap.innerHTML = `<h3>${v.h}</h3><p>${v.d}</p>`;
+	const list = document.createElement("div"); list.className = "list"; wrap.appendChild(list);
+	const pad = 6, step = 22;
+	lines.forEach((l, i) => {
+		const d = document.createElement("div"); d.className = "line";
+		let lx = X.top;
+		if (l.kind === "root") lx = 24;
+		if (l.kind === "open") lx = X.parentLabel;
+		if (l.kind === "child") lx = X.childLabel;
+		d.innerHTML = `<span class="lbl" style="left:calc(${lx}*var(--u))">${l.t}</span>`;
+		if (l.kind === "root" || l.kind === "open") d.classList.add("gold");
+		if (l.t === "Addons") d.classList.add("picked");
+		if (l.kind === "root") d.insertAdjacentHTML("afterbegin", '<span class="box"></span>');
+		if (l.kind === "open") d.insertAdjacentHTML("beforeend", `<span class="arrow" style="left:calc(${X.spine - 9}*var(--u))">\u25BE</span>`);
+		if (l.kind === "child") {
+			const lit = l.t === "Addons";
+			const bar = document.createElement("div"); bar.className = "bar" + (lit ? " lit" : "");
+			bar.style.left = `calc(${X.spine}*var(--u))`; bar.style.top = `calc(-1*var(--u))`;
+			bar.style.height = l.last ? `calc(11*var(--u))` : `calc(23*var(--u))`;
+			d.appendChild(bar);
+			const t = document.createElement("div"); t.className = "tick" + (lit ? " lit" : "");
+			t.style.left = `calc(${X.spine}*var(--u))`; t.style.width = `calc(${X.childLabel - 4 - X.spine}*var(--u))`; t.style.top = `calc(10*var(--u))`;
+			d.appendChild(t);
+		}
+		list.appendChild(d);
+	});
+	// y of the gap under Addons
+	const idx = lines.findIndex(l => l.last);
+	const yUnits = pad + idx * step + 20 + 0.5;
+	if (v.m) {
+		const m = document.createElement("div"); m.className = "mark";
+		const c = `255,209,0`;
+		const g = v.m.fade === "both"
+			? `linear-gradient(90deg, rgba(${c},0), rgba(${c},${v.m.peak}) 35%, rgba(${c},${v.m.peak}) 65%, rgba(${c},0))`
+			: `linear-gradient(90deg, rgba(${c},${v.m.peak}), rgba(${c},${v.m.peak * .6}) 40%, rgba(${c},0))`;
+		m.style.background = g;
+		m.style.left = `calc(${v.m.x}*var(--u))`; m.style.width = `calc(${v.m.w}*var(--u))`; m.style.top = `calc(${yUnits}*var(--u))`;
+		list.appendChild(m);
+	}
+	if (v.foot) {
+		const f = document.createElement("div"); f.className = "foot";
+		const r = 5;
+		f.style.left = `calc(${v.foot.x}*var(--u))`; f.style.width = `calc(${r}*var(--u))`; f.style.height = `calc(${r + 1.5}*var(--u))`;
+		f.style.top = `calc(${yUnits - r}*var(--u))`;
+		list.appendChild(f);
+		const tail = document.createElement("div"); tail.className = "mark";
+		tail.style.left = `calc(${v.foot.x + r}*var(--u))`; tail.style.width = `calc(${v.foot.w - r}*var(--u))`; tail.style.top = `calc(${yUnits + 0.0}*var(--u))`;
+		tail.style.background = `linear-gradient(90deg, rgba(255,209,0,.45), rgba(255,209,0,0))`;
+		list.appendChild(tail);
+	}
+	return wrap;
+}
+const grid = document.getElementById("grid");
+variants.forEach(v => grid.appendChild(card(v)));
+</script>
+</body>
+</html>
