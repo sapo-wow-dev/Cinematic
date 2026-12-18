@@ -453,6 +453,7 @@ Dev\OffscreenHoldTest.lua
 Dev\DungeonPlatesTest.lua
 Dev\NpcNamesTest.lua
 Dev\NameScaleTest.lua
+Dev\NameStylePageTest.lua
 Dev\NameReshowTest.lua
 Dev\NameSizingPageTest.lua
 Dev\NamesAloneTest.lua

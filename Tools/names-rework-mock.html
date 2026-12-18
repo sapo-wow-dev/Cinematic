@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Names Style page mockups</title>
+<meta name="claude:search" content="Interactive mockups of a redesigned Names Style settings page for a World of Warcraft addon: a rounded preview stage, a list of name kinds, folder tabs joined to one settings card, settings that follow their parent in grey, and a size and distance ruler. Dark game-window look.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Direction: in-game dark window, gold accent; same shell as Nameplate Style (stage, folder tabs, settings card). */
+:root{--bg:#0d0c0b;--panel:#16130f;--card:#1d1913;--line:#3a3022;--gold:#e2b53f;--ink:#e9e3d6;--dim:#a39a88;--good:#6fbf73;--warn:#e0a43a;--bad:#d55a4a;
+--disp:"Marcellus",Georgia,serif;--body:"Inter",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--body)}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 16px 64px}
+h1{font:400 30px/1.15 var(--disp);color:var(--gold);margin:0 0 6px}
+.lede{color:var(--dim);max-width:72ch;margin:0 0 18px}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.views button{font:500 13px var(--body);background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.views button[aria-pressed=true]{color:var(--bg);background:var(--gold);border-color:var(--gold)}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.note{border-left:3px solid var(--gold);padding:2px 0 2px 12px;color:#cfc6b4;margin:0 0 14px;max-width:84ch}
+.note b{color:var(--ink)}
+.view{display:none}.view.on{display:block}
+.win{background:var(--panel);border:1px solid #5b4a2b;border-radius:10px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.title{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:#120f0b}
+.title h2{font:400 19px var(--disp);color:var(--gold);margin:0}
+.crumb{color:var(--dim);font-size:12px}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--good);border:1px solid #2f4b32;background:#14201a;border-radius:999px;padding:2px 10px}
+.pagetabs{display:flex;gap:6px;padding:10px 16px 0}
+.pt{padding:5px 16px;border-radius:999px;border:1px solid var(--line);color:var(--dim);font-size:13px}
+.pt.on{background:#2a2216;color:var(--gold);border-color:#6b5326}
+.subrow{display:flex;gap:6px;padding:8px 16px 0}
+.body{padding:12px 16px 16px}
+/* stage */
+.stage{position:relative;min-height:210px;border-radius:14px;border:1px solid #000;overflow:hidden;box-shadow:inset 0 0 0 1px #4a3d26,inset 0 0 40px rgba(0,0,0,.8);
+background:radial-gradient(ellipse at 50% 120%,#4b5a39,#26301a 55%,#0c0f08)}
+.stage .ground{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(transparent,rgba(0,0,0,.35))}
+.units{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px;padding:48px 12px 22px}
+.unit{position:relative;text-align:center;white-space:nowrap;cursor:pointer;padding:18px 4px 4px;min-height:96px;border-radius:6px;border:1px solid transparent;transition:filter .15s}
+.unit .kl{position:absolute;left:0;right:0;top:3px;font:400 10px var(--body);letter-spacing:.06em;text-transform:uppercase;color:#8d846f;text-shadow:none}
+.unit.lit .kl{color:var(--gold)}
+.unit .nm{font:600 13px var(--body);text-shadow:0 1px 2px #000,0 0 3px #000}
+.unit .tt{font:400 11px var(--body);color:#d8c98a;text-shadow:0 1px 2px #000}
+.unit .band{position:absolute;left:0;right:0;top:0;height:18px;border-radius:4px;z-index:-1}
+.unit .fig{width:16px;height:30px;margin:3px auto 0;border-radius:8px 8px 3px 3px;background:#0006;box-shadow:0 0 0 1px #0008}
+.unit:hover{border-color:#6b5326}
+.unit.lit{border-color:var(--gold);background:#0004}
+.unit.dim{opacity:.6}
+.stage.hl-pos .unit.lit .nm{outline:1px dashed var(--gold);outline-offset:2px}
+.stage.hl-text .unit.lit .nm{outline:1px dashed var(--gold);outline-offset:2px}
+.stage.hl-sub .unit.lit .tt{outline:1px dashed var(--gold);outline-offset:2px}
+.stage.hl-color .unit.lit .nm{box-shadow:0 0 0 2px #e2b53f55;border-radius:3px}
+.stage.hl-glow .unit.lit{box-shadow:0 0 14px #e2b53f88}
+.chipbar{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
+.chip{font:500 12px var(--body);background:#0009;color:var(--ink);border:1px solid #6b5326;border-radius:999px;padding:3px 10px;display:inline-flex;gap:6px;align-items:center}
+.legend{position:absolute;right:12px;bottom:8px;font-size:11px;color:#cdbf94;opacity:.9}
+/* folder tabs + card */
+.folders{display:flex;gap:4px;margin-top:12px;padding-left:10px;flex-wrap:wrap}
+.ft{padding:8px 14px 9px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:#14110d;color:var(--dim);font-size:13px;min-width:96px;cursor:pointer;user-select:none}
+.ft small{display:block;font-size:11px;color:#8d846f}
+.ft.on{background:var(--card);color:var(--gold);border-color:#6b5326;position:relative;top:1px}
+.ft .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-left:6px}
+.sc{background:var(--card);border:1px solid #6b5326;border-radius:12px;padding:14px 16px}
+.folders+.sc{border-top-left-radius:0}
+.sec{font:400 15px var(--disp);color:var(--gold);margin:0 0 8px}
+.dd{display:inline-flex;gap:8px;align-items:center;background:#0e0c09;border:1px solid #5b4a2b;border-radius:6px;padding:3px 10px;font-size:13px;color:var(--ink);cursor:pointer}
+.dd:after{content:"\25BE";color:var(--gold)}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;color:var(--dim);font-size:12px}
+.link{color:var(--gold);text-decoration:underline dotted;cursor:pointer}
+/* look */
+.look{display:grid;grid-template-columns:210px 1fr;gap:14px;margin-top:12px}
+.vlist{display:grid;gap:3px;align-content:start}
+.vi{padding:6px 10px;border-radius:8px;font-size:13px;border:1px solid transparent;color:#cfc6b4;cursor:pointer}
+.vi:hover{background:#1d1913}
+.vi i{font-style:normal;color:var(--gold);font-size:11px;margin-left:6px}
+.vi small{color:#8d846f;margin-left:6px;font-size:11px}
+.vi.on{background:#2a2216;border-color:#6b5326;color:var(--gold)}
+.vi{position:relative}
+.vi.d1{margin-left:16px}.vi.d2{margin-left:32px}
+.vi.d1:before,.vi.d2:before{content:"";position:absolute;left:-10px;top:-4px;bottom:50%;width:8px;border-left:1px solid #6b5326;border-bottom:1px solid #6b5326;border-radius:0 0 0 6px}
+.vi.root{background:#1d1913;border:1px solid #3a3022;color:var(--ink)}
+.vi.anc{border-color:#3a3022;color:#cfc6b4;background:#17130d}
+.vi.anc:after{content:"parent";position:absolute;right:8px;top:8px;font-size:10px;color:#8d846f}
+.vi.on:after{content:"you are here";position:absolute;right:8px;top:8px;font-size:10px;color:#b8912f}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:#8d846f}
+.chain span.p{border:1px solid #3a3022;border-radius:999px;padding:2px 10px;background:#17130d;color:#cfc6b4}
+.chain span.p.me{border-color:#6b5326;background:#2a2216;color:var(--gold)}
+.chain span.ar{color:#6b5326}
+.blk{border-bottom:1px solid #2a2318;padding:4px 0 8px;margin-bottom:6px}
+.blk:last-of-type{border-bottom:0}
+.bh{font:400 14px var(--disp);color:var(--gold);margin:2px 0 2px}
+.blk.more .bh{cursor:pointer;color:#cdbf94;font-size:13px}
+.chipb{font-size:12px;border:1px solid #5b4a2b;border-radius:999px;padding:1px 10px;cursor:pointer;color:#cfc6b4}
+.chipb.on{border-color:var(--gold);color:var(--gold);background:#2a2216}
+.gcrow{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid #2a2318;font-size:13px}
+.gcrow b{font-weight:500;color:var(--ink)}.gtag{font-size:10px;color:#b8912f;border:1px solid #5b4a2b;border-radius:999px;padding:0 7px;margin-left:6px}
+.gcrow .inh{margin-top:2px;max-width:60ch}
+.askov{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50}
+.ask{background:#16130f;border:1px solid #6b5326;border-radius:10px;padding:16px 20px;max-width:380px;box-shadow:0 12px 40px #000}
+.ask h4{margin:0 0 8px;font:400 17px var(--disp);color:var(--gold)}.ask p{margin:0 0 14px;color:#cfc6b4;font-size:13px}
+.ask button{font:inherit;font-size:13px;color:var(--ink);background:#2a2216;border:1px solid #6b5326;border-radius:7px;padding:4px 14px;cursor:pointer}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px;margin-top:6px}
+.cell{display:grid;gap:3px;align-content:start}
+.cell.rel{position:relative}
+.cl{display:flex;justify-content:space-between;align-items:center;font-size:11px;min-height:18px}
+.cl label{color:#8d846f}.cell.own .cl label{color:var(--gold)}
+.cl em{font-style:normal;color:var(--gold);margin-left:4px}
+.stp{display:inline-flex;align-items:center;border:1px solid #3a3022;border-radius:7px;background:#0e0c09;width:max-content}
+.stp b{width:24px;text-align:center;cursor:pointer;color:#cfc6b4;font-weight:400;line-height:24px}.stp b:hover{color:var(--gold)}
+.stp span{min-width:52px;text-align:center;font-size:13px;color:#8d846f}
+.own .stp{border-color:#6b5326}.own .stp span{color:var(--ink)}
+.seg{display:inline-flex;border:1px solid #3a3022;border-radius:7px;overflow:hidden;width:max-content}
+.seg b{font-weight:400;font-size:12px;padding:3px 10px;cursor:pointer;color:#8d846f}
+.seg b.on{background:#2a2216;color:#cdbf94}.own .seg b.on{color:var(--gold)}
+.tg{width:34px;height:18px;border-radius:9px;background:#0e0c09;border:1px solid #3a3022;position:relative;cursor:pointer;display:inline-block}
+.tg i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#6b6048;transition:left .12s}
+.tg.on i{left:18px}.own .tg.on{border-color:#6b5326}.own .tg.on i{background:var(--gold)}
+.swb{display:inline-flex;align-items:center;gap:7px;border:1px solid #3a3022;border-radius:7px;background:#0e0c09;padding:3px 9px 3px 4px;font-size:12px;color:#cfc6b4;cursor:pointer;width:max-content}
+.swb i{width:18px;height:18px;border-radius:4px;border:1px solid #000;display:inline-block}
+.own .swb{border-color:#6b5326}
+.popv{position:absolute;left:0;top:46px;z-index:5;background:#120f0b;border:1px solid #6b5326;border-radius:9px;padding:8px;display:grid;gap:6px;box-shadow:0 8px 24px #000a;width:200px}
+.popv>div{display:flex;flex-wrap:wrap;gap:6px}
+.cell select{background:#0e0c09;color:var(--ink);border:1px solid #3a3022;border-radius:7px;padding:3px 8px;font:13px var(--body);width:max-content}
+.own select{border-color:#6b5326}
+.subhd{font:400 13px var(--disp);color:#cdbf94;margin:10px 0 2px;padding-bottom:2px;border-bottom:1px solid #3a3022}
+.src{font-size:11px;border-radius:999px;padding:1px 9px;border:1px solid #3a3022;color:#8d846f;white-space:nowrap}
+.src.par{border-color:#2b4260;color:#8fb8e8}
+.src.own{border-color:#6b5326;color:var(--gold);background:transparent;cursor:pointer;font-family:inherit}
+.unit.anc{border-color:#2b4260;border-style:dashed}
+.fld{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;padding:5px 0;font-size:13px;border-bottom:1px solid #2a2318}
+.fld:last-of-type{border-bottom:0}
+.fld label{color:#9c937f}
+.fld.own label{color:var(--gold)}
+.ctl2{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sl{height:6px;border-radius:3px;background:#0a0806;border:1px solid #3a3022;position:relative;flex:1;min-width:120px;cursor:pointer}
+.sl b{position:absolute;left:0;top:-1px;bottom:-1px;background:#4a4030;border-radius:3px}
+.own .sl b{background:#b8912f}
+.cb{display:inline-block;width:14px;height:14px;border:1px solid #8d7a4b;border-radius:3px;vertical-align:-2px;margin-right:6px;background:#0a0806;cursor:pointer}
+.cb.on{background:#6b6048;box-shadow:inset 0 0 0 2px #0a0806}
+.own .cb.on{background:var(--gold)}
+.sw{width:22px;height:22px;border-radius:5px;border:1px solid #000;display:inline-block;cursor:pointer}
+.inh{font-size:11px;color:#8d846f}
+.x{font-size:11px;line-height:1.2;color:var(--gold);border:1px solid #6b5326;border-radius:999px;padding:0 8px;cursor:pointer;background:transparent;font-family:inherit}
+.x:hover{background:#2a2216}
+/* ruler */
+.ruler{position:relative;height:96px;margin:6px 4px 30px}
+.zone{position:absolute;top:0;height:52px;border:1px solid;border-radius:8px;padding:6px 8px;font-size:12px;overflow:hidden;line-height:1.3}
+.z1{background:#1a2a1c;border-color:#2f4b32;color:#b7e0ba}
+.z2{background:#2a2414;border-color:#5a4520;color:#ecd08a}
+.z3{background:#1c2430;border-color:#2b4260;color:#a9c8ee}
+.tick{position:absolute;top:56px;font-size:11px;color:var(--dim);transform:translateX(-50%);white-space:nowrap;text-align:center}
+.tick:before{content:"";display:block;width:1px;height:8px;background:#6b5326;margin:0 auto 2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.two,.look{grid-template-columns:1fr}.stage{height:260px}}
+.samp{display:flex;align-items:flex-end;gap:26px;padding:10px 6px;height:70px}
+.c-host{color:#ff6a58}
+.dist .fld{grid-template-columns:150px 1fr}
+
+/* 3x3 previewer */
+.g3wrap{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.g3col h3{font:500 13px var(--body);color:var(--dim);margin:0 0 8px}
+.g3stage{position:relative;border-radius:14px;border:1px solid #000;box-shadow:inset 0 0 0 1px #4a3d26,inset 0 0 40px rgba(0,0,0,.8);
+background:radial-gradient(ellipse at 50% 40%,#2c3945,#141b22 70%);padding:12px;display:grid;gap:0}
+.g3cell{position:relative;text-align:center;border-radius:6px;border:1px solid transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:19px;white-space:nowrap;overflow:hidden}
+.g3cell .kl{position:absolute;top:4px;left:0;right:0;font:400 10px var(--body);color:#8d846f}
+.g3cell.lit{background:#e2b53f2e}.g3cell.lit .kl{color:var(--gold)}
+.g3cell:hover{border-color:#6b5326}
+.g3cell .n1{font-weight:600;line-height:1.05;text-shadow:0 1px 2px #000}
+.g3cell .n2{font-weight:600;line-height:1.05;text-shadow:0 1px 2px #000;margin-top:1px}
+.g3chip{position:absolute;right:14px;top:-10px;font:400 11px var(--body);color:var(--gold);background:#0008;border:1px solid #5b4a2b;border-radius:999px;padding:1px 9px}
+.g3ctl{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.g3ctl button{font:500 12px var(--body);background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.g3ctl button[aria-pressed=true]{color:var(--bg);background:var(--gold);border-color:var(--gold)}
+.g3num{color:var(--dim);font-size:12px;margin-top:8px;max-width:60ch}
+.g3num b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Names: Style page</h1>
+<p class="lede">The Names Style page redone on the Nameplate Style shell: a rounded stage, folder tabs and one compact settings card. Two views, Look and Size and distance. Click a name or a kind, change a setting, click its x. Nothing else about Names changes.</p>
+<div class="views" role="tablist" id="views">
+<button data-v="look" aria-pressed="true">1 · Look</button>
+<button data-v="dist" aria-pressed="false">2 · Size and distance</button>
+<button data-v="g3" aria-pressed="false">3 · Previewer grid 3×3</button>
+</div>
+
+<!-- ============ 1 LOOK ============ -->
+<section class="view on" id="v-look">
+<p class="note"><b>Look.</b> Four tabs on one card: Name, Second line, Shadow &amp; glow, Position. Each tab is one short grid of compact controls. A gold dot on a tab means something on it is set on this kind. Hover a tab and its part lights on the stage. Gold label = set on this kind (x puts it back); grey = follows the parent named beside it.</p>
+<div class="win">
+<div class="title"><h2>Names</h2><span class="crumb">Interface › Nameplates</span><span class="pill">● On</span></div>
+<div class="pagetabs"><span class="pt">Show</span><span class="pt on">Style ▾</span></div>
+<div class="subrow"><span class="pt on">Look</span><span class="pt">Size and distance</span></div>
+<div class="body">
+<div class="stage" id="stage"><div class="chipbar"><span class="chip">Theme <b style="color:var(--gold)">Cinematic</b></span><span class="chip" id="litchip">Lit: Hostile NPCs</span></div><div class="ground"></div><div class="legend">Click a name to edit its kind</div></div>
+<div class="look">
+<div class="vlist" id="vlist"></div>
+<div>
+<div class="folders" id="parts" style="margin-top:0"></div>
+<div class="sc" id="card"></div>
+</div></div></div></div>
+</section>
+
+<!-- ============ 2 DISTANCE ============ -->
+
+<!-- ============ 3 PREVIEWER GRID ============ -->
+<section class="view" id="v-g3">
+<p class="note"><b>Previewer grid.</b> Your shot: the stage was 480 wide, so the names dropped to two columns and five rows. The fix is a fixed 3 &times; 3 grid at the settings card's width (590), nine cells for the eight kinds and Recent allies. Left: what you saw. Right: 3 &times; 3. Pick a Size to see how a big name behaves.</p>
+<div class="g3ctl" id="g3size"><span style="color:var(--dim);font-size:12px;align-self:center">Name size on every kind</span>
+<button data-px="20" aria-pressed="true">20 px</button><button data-px="30" aria-pressed="false">30 px</button><button data-px="50" aria-pressed="false">50 px</button><button data-px="80" aria-pressed="false">80 px</button></div>
+<div class="g3wrap">
+<div class="g3col"><h3>Now, at 480 wide (your shot)</h3><div class="g3stage" id="g3old"></div><div class="g3num" id="g3oldnum"></div></div>
+<div class="g3col"><h3>3 &times; 3, at the card's 590</h3><div class="g3stage" id="g3new"></div><div class="g3num" id="g3newnum"></div></div>
+</div>
+<p class="note" style="margin-top:16px"><b>Open choices.</b> (1) A name too big for its cell: all names are drawn smaller by the same step so the kinds still compare, and the chip names the real size (<i>50 px &middot; shown smaller</i>); the alternative is a taller stage, the 5-row problem again. (2) Without Recent allies the ninth cell is simply empty. (3) The cell height is fixed (64: the kind's label, then the name and its line under it) so the stage is 3 &times; 64 + 24 = 216 tall at any size.</p>
+</section>
+<section class="view" id="v-dist">
+<p class="note"><b>Size and distance.</b> Today this is split between a hidden block and a bare Far names list. Here it is one ruler: where our names end and the game's begin, what changes at 28 yards, and the game's Nameplate distance, which moves the right edge. Drag the sliders and the names under the ruler change.</p>
+<div class="win dist">
+<div class="title"><h2>Names</h2><span class="crumb">Interface › Nameplates</span><span class="pill">● On</span></div>
+<div class="pagetabs"><span class="pt">Show</span><span class="pt on">Style ▾</span></div>
+<div class="subrow"><span class="pt">Look</span><span class="pt on">Size and distance</span></div>
+<div class="body"><div class="sc">
+<h3 class="sec">How far a name reaches</h3>
+<div class="ruler" id="ruler">
+<div class="zone z1" id="z1" style="left:0%;width:46.7%"><b>Close: our names</b><br>Hidden behind walls, after the hide delay. Out of fights only.</div>
+<div class="zone z2" id="z2" style="left:46.7%;width:28.3%"><b>Far: our names, smaller</b><br>Never hidden by walls.</div>
+<div class="zone z3" id="z3" style="left:75%;width:25%"><b>The game's names</b><br>Over the head, its own size.</div>
+<div class="tick" style="left:0%">0</div><div class="tick" style="left:46.7%">28 yd<br>fixed by the game</div>
+<div class="tick" id="tk45" style="left:75%">45 yd<br>Nameplate distance</div><div class="tick" style="left:100%">60</div>
+</div>
+<div class="two">
+<div>
+<div class="fld own"><label>Nameplate distance</label><div class="ctl2"><input type="range" id="rng" min="20" max="60" value="45" style="flex:1;accent-color:#e2b53f"><b id="rngv">45 yd</b></div></div>
+<div class="fld own"><label>Far names</label><div class="ctl2"><input type="range" id="far" min="50" max="100" value="80" step="5" style="flex:1;accent-color:#e2b53f"><b id="farv">80%</b></div></div>
+<div class="fld own"><label>Size by</label><div><span class="seg" id="sizeby"><b data-m="zoom">Zoom</b><b data-m="fixed" class="on">Fixed</b><b data-m="flat">Flat pixels</b></span></div></div>
+<div class="fld own" id="flatrow" style="opacity:.4"><label>Letter height <span class="inh">(Flat pixels only)</span></label><div class="ctl2"><input type="range" id="flatpx" min="6" max="60" value="16" style="flex:1;accent-color:#e2b53f" disabled><b id="flatv">16 px</b></div></div>
+<div class="inh" id="sbnote" style="margin:-2px 0 8px"></div>
+<div class="fld own"><label>Min and max size</label><div><span class="dd">8 px</span> <span class="dd">24 px</span></div></div>
+</div>
+<div>
+<div class="fld own"><label>Hide delay</label><div><span class="dd">1.5 s</span> <span class="inh">behind walls, close names</span></div></div>
+<div class="fld own"><label>Fade time</label><div><span class="dd">0.4 s</span></div></div>
+<div class="fld own"><label>Service NPCs, far</label><div><span class="dd">Hide</span> <span class="inh">behind walls past 28 yd</span></div></div>
+<div class="foot"><span>Nameplate distance is the game's own setting (Graphics+). Moving it here moves it there.</span></div>
+</div>
+</div>
+<div class="samp" id="samp"></div>
+<div class="foot"><span>Three sample names at 10, 35 and 52 yards. The last is the game's own (italic).</span></div>
+</div></div></div>
+</section>
+
+<div style="margin-top:26px">
+<h3 style="font:400 18px var(--disp);color:var(--gold);margin:0 0 6px">Plan</h3>
+<p class="lede" style="margin:0">Tools/names-rework-plan.md has what is built, the build order, tests and performance. Values here are made up; the settings and where they live are the real ones.</p>
+</div>
+</div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+function show(v){document.querySelectorAll('.view').forEach(function(e){e.classList.toggle('on',e.id==='v-'+v)});
+document.querySelectorAll('#views button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.v===v))});if(v==='dist')samples()}
+$('views').addEventListener('click',function(e){var b=e.target.closest('button');if(b)show(b.dataset.v)});
+
+/* ---- Look data. Kinds, their parent (what they follow) and kind colors. ---- */
+var KINDS=[
+{id:'def',name:'Default',note:'all names',parent:null,x:0,color:'#ffffff'},
+{id:'tgt',name:'Your target',parent:'def',x:11,color:'#ffd100',unit:1},
+{id:'fr',name:'Friendly players',parent:'def',x:23,color:'#7fe08a',unit:1},
+{id:'grp',name:'Group members',parent:'fr',k2:1,x:35,color:'#8fc4ff',unit:1},
+{id:'enp',name:'Enemy players',parent:'def',x:47,color:'#ff6a58',unit:1},
+{id:'host',name:'Hostile NPCs',parent:'def',x:59,color:'#ff6a58',unit:1},
+{id:'neut',name:'Neutral NPCs',parent:'def',x:71,color:'#ffe36a',unit:1},
+{id:'fnpc',name:'Friendly NPCs',parent:'def',x:83,color:'#7fe08a',unit:1},
+{id:'svc',name:'Service NPCs',parent:'def',x:94,color:'#7fe08a',unit:1,tt:'‹Innkeeper›'},
+{id:'ven',name:'Vendors, Trainers, ...',parent:'svc',k2:1}
+];
+var K={};KINDS.forEach(function(k){K[k.id]=k});
+var NAMEFOR={tgt:'Defias Bandit',fr:'Thalia',grp:'Mira',enp:'Kurran',host:'Defias Thug',neut:'Boar',fnpc:'Guard',svc:'Lorne'};
+/* Parts and their settings. t: dd choice, sl percent, cb check, sw color */
+var PARTS=[
+{id:'name',name:'Name',hl:'text',f:[
+ {k:'font',l:'Font',t:'dd',v:"The game's",o:["The game's","Friz Quadrata","Arial Narrow"]},
+ {k:'size',l:'Size',t:'sl',v:20,min:6,max:40,u:' px'},
+ {k:'op',l:'Opacity',t:'sl',v:100,min:20,max:100},
+ {k:'color',l:'Color',t:'sw',v:null,o:['game','#ffffff','#ffd100','#7fe08a','#8fc4ff','#ff6a58','#ffe36a','#c79cff']},
+ {k:'outline',l:'Outline',t:'dd',v:'Thin',o:['None','Thin','Thick']}]},
+{id:'sub',name:'Second line',hl:'sub',note:'guild on players, title on NPCs',f:[
+ {k:'subshow',l:'Show',t:'cb',v:true},
+ {k:'subsize',l:'Size',t:'sl',v:20,min:6,max:40,u:' px'},
+ {k:'subc',l:'Color',t:'sw',v:'name',o:['#ffffff','#8fc4ff','#7fe08a','#d8c98a']}]},
+{id:'glow',name:'Shadow & glow',hl:'glow',f:[
+ {k:'shadow',l:'Shadow',t:'cb',v:true},
+ {k:'shx',l:'Shadow across',t:'sl',v:1,min:-3,max:3,u:' px'},
+ {k:'shy',l:'Shadow down',t:'sl',v:-1,min:-3,max:3,u:' px'},
+ {k:'glow',l:'Glow',t:'dd',v:'Off',o:['Off','Soft','Strong']},
+ {k:'glowc',l:'Glow color',t:'sw',v:'#ffd100',o:['#ffffff','#ffd100','#7fe08a','#8fc4ff','#ff6a58','#c79cff']},
+ {k:'band',l:'Band',t:'cb',v:false},
+ {k:'bandop',l:'Band opacity',t:'sl',v:40,min:10,max:90}]},
+{id:'pos',name:'Position',hl:'pos',f:[
+ {k:'ny',l:'Raise',t:'sl',v:0,min:-30,max:30,u:' px'},
+ {k:'nx',l:'Left / right',t:'sl',v:0,min:-40,max:40,u:' px',isnew:1}]}
+];
+/* What each kind sets itself (the rest follows its parent). Made-up values. */
+var OWN={
+ def:{shx:1,shy:-1,nx:0,ny:0,font:"The game's",size:20,op:100,outline:'Thin',shadow:true,glow:'Off',band:false,bandop:40,subshow:true,subsize:20,glowc:'#ffd100'},
+ tgt:{size:24,glow:'Soft',band:true,glowc:'#ffd100'},
+ host:{size:24,outline:'Thick',color:'#ff6a58'},
+ svc:{subc:'#8fc4ff'},
+ fr:{size:22,outline:'Thick'},
+ grp:{op:80}
+};
+var cur='host',part='name';
+
+function resolve(kid,fk){var k=K[kid];while(k){var o=OWN[k.id];if(o&&o[fk]!==undefined)return {v:o[fk],from:k.id};k=K[k.parent]}return {v:null,from:'def'}}
+function val(kid,f){var r=resolve(kid,f.k);if(r.v===null||r.v===undefined){return f.k==='color'?{v:K[kid].color,from:'kind',base:true}:{v:f.v,from:'def'}}return r}
+function isOwn(kid,fk){return !!(OWN[kid]&&OWN[kid][fk]!==undefined)}
+
+function depth(id){var d=0,k=K[id];while(k&&k.parent){d++;k=K[k.parent]}return d}
+function chainOf(id){var a=[],k=K[id];while(k){a.unshift(k);k=K[k.parent]}return a}
+function buildList(){var anc=chainOf(cur).map(function(k){return k.id});
+ $('vlist').innerHTML=KINDS.map(function(k){var n=Object.keys(OWN[k.id]||{}).length,d=depth(k.id);
+ var cl='vi d'+d+(k.id==='def'?' root':'')+(k.id===cur?' on':(anc.indexOf(k.id)>=0?' anc':''));
+ return '<div class="'+cl+'" data-k="'+k.id+'" tabindex="0">'+k.name+(k.note?'<small>'+k.note+'</small>':'')+(n&&k.id!=='def'&&k.id!==cur&&anc.indexOf(k.id)<0?'<i>\u25CF '+n+'</i>':'')+'</div>'}).join('')}
+var moreOpen=false,pop=null;
+function kindColor(id){var c=chainOf(id).slice().reverse().filter(function(k){return k.color})[0];return c?c.color:'#fff'}
+var CLBL={game:"The game's",react:'How they see you',class:'Class',name:"Name's",grey:'Gray',gold:'Gold'};
+var LINE2={grey:'#b5b5b5',gold:'#e2b53f'};
+function isMode(v){return CLBL[v]!==undefined}
+function nameCol(kid){var cf=PARTS[0].f.filter(function(x){return x.k==='color'})[0],r=val(kid,cf),v=r.base?'game':r.v;return isMode(v)?kindColor(kid):v}
+function line2Col(kid,v){return v==='name'?nameCol(kid):LINE2[v]||v}
+function colorOf(v,fk){return fk==='subc'?line2Col(cur,v):(isMode(v)?kindColor(cur):v)}
+function ctl(f,v){
+ if(f.t==='cb')return '<span class="tg'+(v?' on':'')+'" data-a="cb"><i></i></span>';
+ if(f.t==='sl'){return '<span class="stp"><b data-a="step" data-d="-1">\u2212</b><span>'+v+(f.u||'%')+'</span><b data-a="step" data-d="1">+</b></span>'}
+ if(f.t==='dd'){if(f.o.length<=3&&f.k!=='font')return '<span class="seg">'+f.o.map(function(c){return '<b data-a="seg" data-c="'+c+'" class="'+(c===v?'on':'')+'">'+c+'</b>'}).join('')+'</span>';
+   return '<select data-a="sel">'+f.o.map(function(c){return '<option'+(c===v?' selected':'')+'>'+c+'</option>'}).join('')+'</select>'}
+ if(f.t==='sw'){var kinds=f.k==='subc'?['name','grey','gold']:f.k==='color'?({def:['game','react','class'],tgt:['game','react','class'],fr:['game','class'],grp:['game','class'],enp:['class']}[cur]||[]):[];
+  var h='<span class="swb" data-a="pop"><i style="background:'+colorOf(v,f.k)+'"></i>'+(isMode(v)?CLBL[v]:'Custom')+'</span>';
+  if(pop===f.k)h+='<div class="popv">'+kinds.map(function(c){return '<span class="chipb'+(c===v?' on':'')+'" data-a="sw" data-c="'+c+'">'+CLBL[c]+'</span>'}).join('')+'<div>'+f.o.filter(function(c){return c.charAt(0)==='#'}).map(function(c){return '<span class="sw" data-a="sw" data-c="'+c+'" style="background:'+c+(c===v?';box-shadow:0 0 0 2px #e2b53f':'')+'"></span>'}).join('')+'</div></div>';
+  return h}
+ return ''}
+function cell(f){var r=val(cur,f),own=isOwn(cur,f.k),v=r.v;if(f.k==='color'&&r.base)v='game';
+ var tag=cur==='def'?'':own?'<button class="x" data-a="x" title="Put it back to following">x</button>':'<span class="inh">'+(r.from==='kind'?"the game's":(K[r.from]?K[r.from].name:'Default'))+'</span>';
+ return '<div class="cell'+(own&&cur!=='def'?' own':'')+(f.t==='sw'?' rel':'')+'" data-k="'+f.k+'"><div class="cl"><label>'+f.l+(f.isnew?' <em>new</em>':'')+'</label>'+tag+'</div>'+ctl(f,v)+'</div>'}
+function buildTabs(){$('parts').innerHTML=PARTS.map(function(p){var n=p.f.filter(function(f){return isOwn(cur,f.k)}).length;
+ return '<div class="ft'+(p.id===part?' on':'')+'" data-p="'+p.id+'" data-hl="'+p.hl+'" tabindex="0">'+p.name+(n&&cur!=='def'?'<span class="dot"></span>':'')+'</div>'}).join('')}
+var GAMECLASS=false;
+function buildCard(){var k=K[cur],p=PARTS.filter(function(x){return x.id===part})[0];
+ var h='<div class="cells">'+p.f.map(cell).join('')+'</div>';
+ if(part==='name'&&['def','tgt','fr','grp'].indexOf(cur)>=0){var cf=PARTS[0].f.filter(function(x){return x.k==='color'})[0],cvr=val(cur,cf),cv=cvr.base?'game':cvr.v;if(cv==='game')
+  h+='<div class="gcrow"><span class="tg'+(GAMECLASS?' on':'')+'" data-gc="1"><i></i></span><div><b>Class colors for friendly names</b> <span class="gtag">the game\'s setting</span></div></div>';}
+
+ $('card').innerHTML=h}
+
+/* stage: every kind, styled from the resolved settings */
+function buildStage(){var st=$('stage');var box=st.querySelector('.units');if(!box){box=document.createElement('div');box.className='units';st.appendChild(box)}box.innerHTML='';
+ KINDS.filter(function(k){return k.unit}).forEach(function(k,i){
+  var g=function(fk){var f=null;PARTS.forEach(function(p){p.f.forEach(function(x){if(x.k===fk)f=x})});return val(k.id,f).v};
+  var el=document.createElement('div');el.className='unit'+(k.id===cur?' lit':(chainOf(cur).some(function(c){return c.id===k.id})?' anc':''));el.dataset.k=k.id;el.tabIndex=0;
+  
+  var sz=g('size'),glow=g('glow'),gc=g('glowc');
+  var col=g('color');if(isMode(col))col=kindColor(k.id);var ol=g('outline');
+  var sh=(g('shadow')?g('shx')+'px '+(-g('shy'))+'px 2px #000,':'')+(ol==='Thick'?'0 0 3px #000,0 0 3px #000,0 0 2px #000':ol==='Thin'?'0 0 3px #000':'');
+  if(glow!=='Off')sh+=(sh?',':'')+'0 0 '+(glow==='Strong'?12:6)+'px '+gc;
+  var band=g('band');
+  var shift='position:relative;left:'+g('nx')+'px;top:'+(-g('ny'))+'px;';
+  el.innerHTML='<div class="kl">'+k.name+'</div>'+(band?'<div class="band" style="background:'+gc+';opacity:'+(g('bandop')/100)+'"></div>':'')+
+   '<div class="nm" style="'+shift+'font-size:'+sz+'px;color:'+col+';opacity:'+(g('op')/100)+';text-shadow:'+sh+'">'+NAMEFOR[k.id]+'</div>'+
+   (k.tt&&g('subshow')?'<div class="tt" style="font-size:'+g('subsize')+'px;color:'+line2Col(k.id,g('subc'))+'">'+k.tt+'</div>':'')+
+   (!k.tt&&k.id==='fr'||k.id==='enp'?'':'')+'<div class="fig"></div>';
+  if(g('subshow')&&(k.id==='enp'||k.id==='fr'||k.id==='grp')){var sb=document.createElement('div');sb.className='tt';sb.style.cssText='font-size:'+g('subsize')+'px;color:'+line2Col(k.id,g('subc'));sb.textContent=k.id==='enp'?'<Ironforge Guard>':k.id==='fr'?'<The Wardens>':'<Party>';var nm=el.querySelector('.nm');nm.after(sb)}
+  box.appendChild(el)});
+ $('litchip').textContent='Lit: '+K[cur].name}
+function hl(p){var st=$('stage');['hl-text','hl-sub','hl-color','hl-glow','hl-pos'].forEach(function(c){st.classList.remove(c)});if(p)st.classList.add('hl-'+p)}
+function all(){buildList();buildTabs();buildCard();buildStage();hl(null)}
+
+$('vlist').addEventListener('click',function(e){var v=e.target.closest('.vi');if(!v)return;cur=v.dataset.k;all()});
+$('stage').addEventListener('click',function(e){var u=e.target.closest('.unit');if(!u)return;cur=u.dataset.k;all()});
+$('parts').addEventListener('click',function(e){var t=e.target.closest('.ft');if(!t)return;part=t.dataset.p;pop=null;buildTabs();buildCard()});
+$('parts').addEventListener('mouseover',function(e){var t=e.target.closest('.ft');hl(t?t.dataset.hl:null)});
+$('parts').addEventListener('mouseleave',function(){hl(null)});
+function fieldOf(el){var fe=el.closest('.cell');if(!fe)return null;var f=null;PARTS.forEach(function(p){p.f.forEach(function(x){if(x.k===fe.dataset.k)f=x})});return f}
+function askGame(){var want=!GAMECLASS,d=document.createElement('div');d.className='askov';
+ d.innerHTML='<div class="ask"><h4>Change your game setting?</h4><p>This turns the game\'s class colors for friendly names '+(want?'on':'off')+', in the game\'s own options, for all your characters. You can change it back here or there.</p><div><button data-r="ok">Change it</button> <button data-r="no">Cancel</button></div></div>';
+ d.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.r==='ok')GAMECLASS=want;d.remove();buildCard()});document.body.appendChild(d)}
+$('card').addEventListener('click',function(e){
+ if(e.target.closest('[data-gc]')){askGame();return}
+ var go=e.target.closest('[data-go]');if(go){show(go.dataset.go);return}
+ var a=e.target.closest('[data-a]');if(!a){if(pop){pop=null;buildCard()}return}
+ var act=a.dataset.a;
+  if(act==='reset'){OWN[cur]=cur==='def'?OWN.def:{};pop=null;all();return}
+ var f=fieldOf(a);if(!f||act==='sel')return;OWN[cur]=OWN[cur]||{};
+ if(act==='pop'){pop=pop===f.k?null:f.k;buildCard();return}
+ if(act==='x')delete OWN[cur][f.k];
+ else if(act==='cb')OWN[cur][f.k]=!val(cur,f).v;
+ else if(act==='seg'||act==='sw'){OWN[cur][f.k]=a.dataset.c;pop=null}
+ else if(act==='step'){var st=f.u?1:5,n=val(cur,f).v+(+a.dataset.d)*st;OWN[cur][f.k]=Math.max(f.min,Math.min(f.max,n))}
+ all()});
+$('card').addEventListener('change',function(e){var a=e.target.closest('[data-a=sel]');if(!a)return;var f=fieldOf(a);OWN[cur]=OWN[cur]||{};OWN[cur][f.k]=a.value;all()});
+document.addEventListener('click',function(e){var go=e.target.closest('[data-go]');if(go&&!e.target.closest('#card'))show(go.dataset.go)});
+all();
+
+/* ---- Size and distance ---- */
+var MODE='fixed';
+function samples(){
+ var r=+$('rng').value,f=+$('far').value/100,px=+$('flatpx').value;$('flatv').textContent=px+' px';
+ var fl=MODE==='flat';$('flatpx').disabled=!fl;$('flatrow').style.opacity=fl?1:.4;$('far').disabled=fl;$('far').parentNode.parentNode.style.opacity=fl?.4:1;
+ $('sbnote').textContent=fl?'Names are '+px+' px high at any zoom or distance, held by Min and Max size. Far names does not apply.':MODE==='zoom'?'Names grow as you zoom in and shrink as you zoom out.':'Names keep one size at any zoom.';$('rngv').textContent=r+' yd';$('farv').textContent=Math.round(f*100)+'%';
+ var p=28/60*100,e=r/60*100;
+ $('z1').style.width=p+'%';$('z2').style.left=p+'%';$('z2').style.width=Math.max(0,e-p)+'%';$('z3').style.left=e+'%';$('z3').style.width=(100-e)+'%';
+ $('tk45').style.left=e+'%';$('tk45').innerHTML=r+' yd<br>Nameplate distance';
+ $('samp').innerHTML=[10,35,52].map(function(d){var g=d>r,sz=g?15:(MODE==='flat'?px:(d>28?15*f:15));return '<div style="text-align:center"><div class="c-host" style="font:'+(g?'italic 500 ':'600 ')+sz+'px var(--body)">Defias Bandit</div><div style="font-size:11px;color:var(--dim)">'+d+' yd'+(g?" · game's":(d>28&&MODE!=='flat'?' · far step':''))+'</div></div>'}).join('');
+}
+['rng','far','flatpx'].forEach(function(i){$(i).addEventListener('input',samples)});
+$('sizeby').addEventListener('click',function(e){var b=e.target.closest('b');if(!b)return;MODE=b.dataset.m;[].forEach.call($('sizeby').children,function(c){c.classList.toggle('on',c===b)});samples()});samples();
+})();
+
+/* ---- 3x3 previewer grid ---- */
+(function(){
+var G3=[['Your target','Gnoll Brute','<Stable Master>','#ff2a2a'],['Friendly players','Thandril','<Guild>','#6f6fff'],['Group members','Elandra','<Guild>','#6f6fff'],
+['Enemy players','Varek','<Guild>','#ff2a2a'],['Hostile NPCs','Gnoll Brute','<Stable Master>','#ff2a2a'],['Neutral NPCs','Kodo Bull','<Stable Master>','#ffff1a'],
+['Friendly NPCs','Stormwind Guard','<Stable Master>','#1aff1a'],['Service NPCs','Innkeeper Allison','Innkeeper','#1aff1a'],['Recent allies','Aerin','<Guild>','#4fc3ff']];
+var px=20,UNIT=0.833; /* 20 px on screen is about 16.7 UI units at the user's scale */
+function measure(txt,size){var m=document.createElement('span');m.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:600 '+size+'px var(--body)';m.textContent=txt;document.body.appendChild(m);var w=m.offsetWidth;m.remove();return w}
+function build(el,cols,stageW,cellH,fitOn){
+ var size=px*UNIT,wide=0;G3.forEach(function(k){wide=Math.max(wide,measure(k[1],size),measure(k[2],size*0.85))});
+ var cellW=(stageW-24)/cols,fit=1;
+ if(fitOn){if(wide+16>cellW-6)fit=(cellW-6-16)/wide;var hfit=(cellH-19-5)/(size*1.95);if(hfit<fit)fit=hfit;fit=Math.max(.05,Math.min(1,fit))}
+ var rows=Math.ceil(G3.length/cols),needH=Math.ceil(size*fit*2.1+26);
+ var h=fitOn?cellH:Math.max(cellH,needH);
+ el.style.width=stageW+'px';el.style.gridTemplateColumns='repeat('+cols+',1fr)';el.style.gridAutoRows=h+'px';
+ el.innerHTML=G3.map(function(k,i){return '<div class="g3cell'+(i===1?' lit':'')+'"><div class="kl">'+k[0]+'</div><div class="n1" style="font-size:'+(size*fit)+'px;color:'+k[3]+'">'+k[1]+'</div><div class="n2" style="font-size:'+(size*fit*.85)+'px;color:'+k[3]+'">'+k[2].replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div></div>'}).join('')+
+  (fitOn&&fit<.999?'<div class="g3chip">'+px+' px &middot; shown smaller</div>':'');
+ return {fit:fit,height:rows*h+24,cols:cols}}
+function draw(){
+ var o=build(document.getElementById('g3old'),px>20?(px>=50?1:2):2,480,70,false);
+ document.getElementById('g3oldnum').innerHTML='<b>'+o.cols+' columns, '+Math.ceil(9/o.cols)+' rows, '+Math.round(o.height)+' units tall.</b> The columns fall back as names widen; the stage grows with them.';
+ var n=build(document.getElementById('g3new'),3,590,64,true);
+ document.getElementById('g3newnum').innerHTML='<b>3 columns, 3 rows, '+Math.round(n.height)+' units tall at every size.</b> '+(n.fit<.999?'Names drawn at '+Math.round(n.fit*100)+'% of true size so they fit; the chip says so.':'Every name at its true size.')}
+document.getElementById('g3size').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;px=+b.dataset.px;
+ this.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});draw()});
+draw();
+})();
+</script>
+</body>
+</html>

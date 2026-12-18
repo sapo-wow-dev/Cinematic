@@ -1576,8 +1576,10 @@ function ns.StyleEditorPage(kit, content, stack, frameId, opts)
 		if not (pl and pr and hl and hr) then return m, m end
 		local ps, hs = p:GetEffectiveScale(), holder:GetEffectiveScale()
 		local l, r = (hl * hs - pl * ps) / hs, (pr * ps - hr * hs) / hs
-		-- (Outside 0-40: the stage moved off its spot (pinned while scrolling): the margin.)
-		if l < 0 or l > 40 or r < 0 or r > 40 then return m, m end
+		-- (Outside 0-40: the stage moved off its spot (pinned while scrolling): the edges it had, so the card
+		-- keeps its width and place as you scroll; the margin if none was measured yet. The margin here made
+		-- the card 28 wider and 14 out each side, its border at the view's edge, run q5a0d.)
+		if l < 0 or l > 40 or r < 0 or r > 40 then return self.stageL or m, self.stageR or m end
 		return math.floor(l + 0.5), math.floor(r + 0.5)
 	end
 	if opts.lookC and not opts.free and opts.preview then

@@ -93,7 +93,15 @@ local GAME = {
 	-- glow and band round the name alone or both lines.)
 	Line2Match = true, Line2Alpha = 1, Line2Font = "usual", Line2Outline = 0, Line2OutlineColor = "black",
 	Line2Shadow = false, Line2ShadowAlpha = 1, GlowAround = "both", BackAround = "both",
+	-- (2026-12-18, the user: "pixels only, forget %": a name's size and its second line's in whole pixels.
+	-- Size and Line2Size above are the old percentages, read no more (the plates still ask for them by
+	-- those names: NameLookValue hands them back as px / 20, below); cleared at login by
+	-- MigrateNamePixels. Line2Px: its own pixels, 20 like the name's.)
+	SizePx = 20, Line2Px = 20,
 }
+-- A name drawn at 100% is this many pixels (Fixed's measured height, Tools/tests/name-sizing.md Q2-Q4).
+local PX_BASE = 20
+ns.NAME_PX_BASE = PX_BASE
 ns.NAME_LOOK_GAME = GAME
 -- The colors, by the setting that picks them, as they start.
 local COLORS = {
@@ -189,7 +197,7 @@ end
 -- (Your target over its own kind's row, 2026-11-16: "Target:HostileNPCs"
 -- is your target that's a hostile NPC: Your target's, then Hostile NPCs' and
 -- the rows above it, then Default's.)
-function ns.NameLookValue(row, setting, over)
+local function Resolve(row, setting, over)
 	local under
 	if type(row) == "string" then
 		local target, kind = row:match("^(Target):(.+)$")
@@ -210,8 +218,29 @@ function ns.NameLookValue(row, setting, over)
 	if value == nil then value = Raw("all", setting) end
 	if value ~= "inherit" then return value, "all" end
 	local themed = ns.NameThemeLook and ns.NameThemeLook()
-	if themed and themed[setting] ~= nil then return themed[setting], "theme" end
+	if themed then
+		local themeValue = themed[setting]
+		-- (A theme's Size is a multiple of the game's: its pixels are that times 20.)
+		if themeValue == nil and setting == "SizePx" and themed.Size then themeValue = themed.Size * PX_BASE end
+		if themeValue ~= nil then return themeValue, "theme" end
+	end
 	return GAME[setting], "game"
+end
+-- (Size and Line2Size, the multiples the plates draw by, from the pixels a row has: Size is its
+-- SizePx over 20; Line2Size its Line2Px over its name's SizePx. One more
+-- chain walk for those two settings, nothing kept, no garbage.)
+function ns.NameLookValue(row, setting, over)
+	if setting == "Size" then
+		local px, from = Resolve(row, "SizePx", over)
+		return (tonumber(px) or PX_BASE) / PX_BASE, from
+	elseif setting == "Line2Size" then
+		local px, from = Resolve(row, "Line2Px", over)
+		px = tonumber(px) or 0
+		local name = tonumber((Resolve(row, "SizePx", over))) or PX_BASE
+		if px <= 0 or name <= 0 then return 1, from end
+		return px / name, from
+	end
+	return Resolve(row, setting, over)
 end
 
 -- A color as the row has it: from the same place as the setting that picks
@@ -482,6 +511,92 @@ function ns.MigrateNameInherit()
 		if type(saved) == "table" then Move(type(saved.settings) == "table" and saved.settings or saved) end
 	end
 	db.nameInheritV1 = true
+end
+
+-- 2026-12-18 (the user: "pixels only, forget %"): every saved Size (a share of 100%) becomes
+-- whole pixels, round(share x 20), in SizePx; every saved Line2Size (a share of its name) becomes
+-- Line2Px, round(share x that row's name px, migrated); the old keys are cleared. A row that only
+-- went by a parent's second line (a share of ITS name) gets a Line2Px of its own where the parent's
+-- pixels would draw a different size on it. Declared: the rounding to whole pixels. One saved
+-- table (a profile's settings, a reset point, a backup's): nameSizePxV1 marks the whole addon done.
+-- Not run per frame or per plate: once at login, a few dozen keys per table.
+function ns.MigrateNamePixelsTable(t)
+	if type(t) ~= "table" then return 0 end
+	local changed = 0
+	local themed = ns.NameThemeLook and ns.NameThemeLook(t.nameTheme or "main") or nil
+	local function Prefix(row) return row == "all" and "plateName" or "nameLook" .. row end
+	local function Num(value) value = tonumber(value) if value and value > 0 then return value end end
+	local function Up(at) if at == "all" then return nil end return ROW_PARENT[at] or "all" end
+	-- (What a row had before: the first row up its chain with a share of its own, else the theme's, else 1.)
+	local function OldShare(row, setting)
+		local at = row
+		while at do
+			local share = Num(t[Prefix(at) .. setting])
+			if share then return share end
+			at = Up(at)
+		end
+		return themed and Num(themed[setting]) or 1
+	end
+	local function Round(value) return math.max(1, math.floor(value + 0.5)) end
+	local function NamePx(row)
+		local at = row
+		while at do
+			local px = Num(t[Prefix(at) .. "SizePx"])
+			if px then return px end
+			at = Up(at)
+		end
+		return themed and themed.Size and Round(themed.Size * PX_BASE) or PX_BASE
+	end
+	local oldLine = {}
+	for _, each in ipairs(ns.NAME_ROWS) do oldLine[each.key] = OldShare(each.key, "Line2Size") end
+	for _, each in ipairs(ns.NAME_ROWS) do
+		local key = Prefix(each.key) .. "Size"
+		local share = Num(t[key])
+		if share then t[Prefix(each.key) .. "SizePx"] = Round(share * PX_BASE) changed = changed + 1 end
+		if t[key] ~= nil then t[key] = nil end
+	end
+	-- (Rows in the order they go by: a parent's pixels are in place before the rows under it.)
+	for _, each in ipairs(ns.NAME_ROWS) do
+		local row = each.key
+		local key = Prefix(row) .. "Line2Size"
+		local own = Num(t[key])
+		if own then t[Prefix(row) .. "Line2Px"] = Round(own * NamePx(row)) changed = changed + 1 end
+		if t[key] ~= nil then t[key] = nil end
+		-- (What it draws now against what it drew: a row with no share of its own, under one with
+		-- pixels, is the case; its own pixels where they'd differ.)
+		local wanted = Round(oldLine[row] * NamePx(row))
+		local at, now = row, nil
+		while at and not now do
+			now = Num(t[Prefix(at) .. "Line2Px"])
+			at = Up(at)
+		end
+		now = now or PX_BASE
+		if now ~= wanted then t[Prefix(row) .. "Line2Px"] = wanted changed = changed + 1 end
+	end
+	return changed
+end
+function ns.MigrateNamePixels()
+	local db = ns.db
+	if not db or db.nameSizePxV1 then return end
+	ns.MigrateNamePixelsTable(db)
+	for _, saved in pairs(db.profiles or {}) do
+		if type(saved) == "table" then
+			ns.MigrateNamePixelsTable(saved)
+			ns.MigrateNamePixelsTable(saved.settings)
+		end
+	end
+	for _, point in pairs(db.profileResetPoints or {}) do ns.MigrateNamePixelsTable(point) end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do
+		for _, backup in pairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.MigrateNamePixelsTable(backup.settings) end
+		end
+	end
+	for _, gone in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		for _, backup in pairs(type(gone) == "table" and type(gone.backups) == "table" and gone.backups or {}) do
+			if type(backup) == "table" then ns.MigrateNamePixelsTable(backup.settings) end
+		end
+	end
+	db.nameSizePxV1 = true
 end
 
 -- The second line's letters as a row has them (the plates' and the Name

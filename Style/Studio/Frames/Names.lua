@@ -221,12 +221,62 @@ local CLASS = { "class", L["Class"], L["Players in their class color, everyone e
 local ONE = { "one", L["One color"] }
 local GAME = { "game", L["The game's"], L["Friendly players by class while the game's Use Class Color for Names is on."] }
 local PLATES = { false, L["The plate's"], L["The plate's own color, white or gray."] }
+-- The color a kind's name comes out as, for the bar at the right of Color by (and the second line's):
+-- a sample unit of the kind (a friendly mage, a hostile rogue, an NPC of its reaction), the way the page's
+-- stage draws it (Options.lua's DrawSample): the rule in words is the list's, the result is this.
+-- Drawn as a row updates: a page change, never per frame.
+local SAMPLE_OF = { Friends = { "player", 5, "MAGE" }, GroupMembers = { "player", 5, "PRIEST" }, RecentAllies = { "player", 5, "PALADIN" },
+	Enemies = { "player", 2, "ROGUE" }, Target = { "npc", 2 }, HostileNPCs = { "npc", 2 }, NeutralNPCs = { "npc", 4 },
+	all = { "npc", 4 } }
+local REACTION_RGB = { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 } }
+local function NameResolved(_, v)
+	local row = RowOf(v)
+	local sample = SAMPLE_OF[row] or { "npc", 5 }
+	local kind, reaction, class = sample[1], sample[2], sample[3]
+	local classColor = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+	local mode = Value(v, "Colour")
+	local function Reaction()
+		local setting = reaction <= 3 and "Hostile" or reaction == 4 and "Neutral" or "Friendly"
+		if kind == "npc" and Value(v, setting) == "custom" then return ns.NameLookColor(row, setting) end
+		local c = REACTION_RGB[reaction]
+		return c[1], c[2], c[3]
+	end
+	if mode == "one" then return ns.NameLookColor(row, "Colour") end
+	if mode == "class" and classColor then return classColor.r, classColor.g, classColor.b end
+	if mode == "game" then
+		local friend = kind == "player" and reaction >= 5
+		if classColor and not (friend and not (ns.GameClassNames and ns.GameClassNames())) then
+			return classColor.r, classColor.g, classColor.b
+		end
+		return 1, 1, 1
+	end
+	if mode and kind == "player" and reaction >= 5 then
+		local friends = Value(v, "Friends")
+		if friends == "class" and classColor then return classColor.r, classColor.g, classColor.b end
+		if friends == "custom" then return ns.NameLookColor(row, "Friends") end
+		local c = ns.PLATE_FRIEND_COLOURS and (ns.PLATE_FRIEND_COLOURS[friends] or ns.PLATE_FRIEND_COLOURS.blue)
+		if c then return c[1], c[2], c[3] end
+	end
+	if mode and kind == "player" and Value(v, "Enemies") == "class" and classColor then return classColor.r, classColor.g, classColor.b end
+	if mode then return Reaction() end
+	if classColor then return classColor.r, classColor.g, classColor.b end
+	return 1, 1, 1
+end
+local function Line2Resolved(db, v)
+	local color = Value(v, "Line2Color")
+	if color == "grey" then return 0.72, 0.72, 0.72 end
+	if color == "gold" then return 1, 0.82, 0 end
+	if color == "custom" then return ns.NameLookColor(RowOf(v), "Line2Color") end
+	return NameResolved(db, v)
+end
 local function ColorBy(class, choices)
 	local function Is(row) return ColorClass(row) == class end
 	if class == "all" or class == "npc" then
-		return N(R.Choice(nil, L["Color by"], choices), "Colour", Is)
+		return N(R.Choice(nil, L["Color by"], choices, { result = NameResolved,
+			resultTip = L["The color this kind's name comes out as."] }), "Colour", Is)
 	end
-	return N(R.Color(nil, L["Color by"], choices, {}, "one"), "Colour", Is, "Colour")
+	return N(R.Color(nil, L["Color by"], choices, {}, "one", { result = NameResolved,
+		resultTip = L["The color this kind's name comes out as."] }), "Colour", Is, "Colour")
 end
 local function Reacting(_, v)
 	local mode = Value(v, "Colour")
@@ -246,7 +296,6 @@ local function Guarded(field)
 	return field
 end
 local stageAt = "near"
-local STAGE_AT = Guarded({ get = function() return stageAt end, set = function(value) stageAt = value end, default = "near" })
 function ns.NameStageScale()
 	if stageAt ~= "far" or ns.isRetail then return 1 end
 	local db = ns.GetDB() or {}
@@ -313,6 +362,40 @@ local function GlowOn(_, v) return Value(v, "Glow") ~= "none" end
 local function BandOn(_, v) return Value(v, "Back") ~= "none" end
 local function BandEdged(db, v) return BandOn(db, v) and Value(v, "BackBorder") == "line" end
 
+-- The name's outline and the shadow, split: the outline on the Name tab, the shadow on Shadow & glow.
+local nameOutline, nameOutlineColor, nameShadow, nameShadowStrength = OutlineProps("")
+
+-- The game's own class-color option for friendly names (Use Class Color for Names): shown on the
+-- rows whose "Color by" can be The game's, while it is, changed only after the game-setting warning
+-- (ns.AskGameSetting, Options.lua), the Respect boxes' way. The game may refuse it in a fight (not known):
+-- nothing is set then. PlateParts' ns.GameClassNames keeps the value, read again on CVAR_UPDATE.
+local GAME_CLASS_CVAR = "nameplateUseClassColorForFriendlyPlayerUnitNames"
+local GAME_CLASS = Guarded({
+	get = function() return ns.GameClassNames and ns.GameClassNames() or false end,
+	set = function(value)
+		local on = value == true
+		if on == (ns.GameClassNames and ns.GameClassNames() or false) or not ns.AskGameSetting then return end
+		ns.AskGameSetting(on
+			and L["This turns the game's class colors for friendly names on, in the game's own options, for all your characters. You can change it back here or there."]
+			or L["This turns the game's class colors for friendly names off, in the game's own options, for all your characters. You can change it back here or there."],
+			function()
+				if InCombatLockdown and InCombatLockdown() then return end
+				pcall(SetCVar, GAME_CLASS_CVAR, on and "1" or "0")
+				if ns.NameRowsChanged then ns.NameRowsChanged() end
+				if ns.RefreshPlateNameStyle then ns.RefreshPlateNameStyle() end
+				if C_Timer and C_Timer.After then
+					C_Timer.After(0.3, function() if ns.RefreshNameStylePage then ns.RefreshNameStylePage() end end)
+				end
+			end)
+	end,
+	default = false,
+})
+local function GameClassShown(_, v)
+	local row = RowOf(v)
+	local class = ColorClass(row)
+	return (class == "all" or class == "mixed" or class == "friends") and Value(v, "Colour") == "game"
+end
+
 ns.StyleFrame("names", {
 	label = L["Names"], band = "Interface", sub = "Nameplates", subRank = 2, page = "Name Style", switch = "plateNameStyle",
 	refresh = function()
@@ -339,33 +422,39 @@ ns.StyleFrame("names", {
 	end,
 	variants = variants,
 	parts = {
-		{ id = "text", label = L["Text"], region = function(p) local s = Spot(p) return s and s.text end, groups = {
+		-- (Four tabs, 2026-12-18, the Name Style page rework: Name (its letters and color), Second line
+		-- (its own, and an NPC's title), Shadow & glow, Position. The Color, Band and NPC titles parts
+		-- became groups of these. Distance stays, not shown, for its tab's switch (TabSwitch below): Size
+		-- and distance is the page's other tab.)
+		{ id = "text", label = L["Name"], region = function(p) local s = Spot(p) return s and s.text end, groups = {
 			Group("Look", "Name theme",
 				{ kind = "tiles", label = L["Name theme"], key = AllOnly("nameTheme"), options = ThemeOptions, few = 4,
 					shown = On(IsAll), tip = L["A whole look for every name in one pick."] },
 				R.Note(ThemeNote, { shown = On(IsAll) })),
 			R.Group("Text",
 				N(R.Font(nil, { first = USUAL, tip = L["The names' font."] }), "Font"),
-				-- (Up to 400%, 2026-11-16: a target's name can be made to stand out.)
-				N(R.Slider(nil, L["Size"], 50, 400, 10, "%", { scale = 100, tip = L["How big the names are compared to the plates' own."] }), "Size"),
+				-- (Whole pixels, 2026-12-18, the user: "pixels only, forget %": Plates/NameRowLook.lua's SizePx.)
+				N(R.Slider(nil, L["Size"], 6, 80, 1, "px", { tip = L["How big the names are, in pixels."] }), "SizePx"),
 				N(R.Slider(nil, L["Opacity"], 20, 100, 5, "%", { scale = 100,
 					tip = L["How see-through the names are, on top of their fades."] }), "Alpha"),
 				-- (2026-12-15, a player's names "really tiny" until targeted: no name is
 				-- drawn under this many pixels, whatever shrinks it. PlateParts' UpdateLook.)
 				N(R.Slider(nil, L["Min size"], 6, 30, 1, "px", { tip = L["No name is drawn smaller than this many pixels."] }),
 					"MinPx"),
-					-- (Max size: 24 px by default, a safeguard. 2026-12-16.)
-					N(R.Slider(nil, L["Max size"], 12, 80, 1, "px",
-						{ tip = L["No name is drawn bigger than this many pixels."] }), "MaxPx"),
-				OutlineProps("")),
-		} },
-		{ id = "color", label = L["Color"], groups = {
+				-- (Max size: 24 px by default, a safeguard. 2026-12-16.)
+				N(R.Slider(nil, L["Max size"], 12, 80, 1, "px",
+					{ tip = L["No name is drawn bigger than this many pixels."] }), "MaxPx"),
+				nameOutline, nameOutlineColor),
 			R.Group("Text",
 				ColorBy("all", { GAME, SEE_YOU, CLASS, PLATES }),
 				ColorBy("mixed", { GAME, SEE_YOU, CLASS, ONE, PLATES }),
 				ColorBy("friends", { GAME, CLASS, ONE, PLATES }),
 				ColorBy("players", { CLASS, ONE, PLATES }),
 				ColorBy("npc", { PLATES }),
+				-- (The game's own class-color option for friendly names, shown where "The game's" follows it,
+				-- changed behind the same warning as the Respect boxes' Your game options: AskGameSetting.)
+				R.Switch(GAME_CLASS, L["Class colors for friendly names"], { noReset = true, shown = GameClassShown,
+					tip = L["The game's own setting, for friendly players' names. Changing it changes the game's options, for all your characters."] }),
 				N(R.Color(nil, L["Friendly players"], {
 					{ "blue", L["Blue"], L["Blue, like the game's names over their heads."] },
 					{ "class", L["Class colors"], L["Their class's color; also turns on the game's class colors for nameplates."] },
@@ -379,8 +468,37 @@ ns.StyleFrame("names", {
 				N(R.Color(nil, L["Friendly"], { { "game", L["The game's"] }, { "custom", L["Custom"] } }, {}, "custom",
 					{ tip = L["NPCs of this reaction in a color of your own."] }), "Friendly", Has("Friendly"), "Friendly")),
 		} },
-		{ id = "glow", label = L["Glow"], region = function(p) local s = Spot(p) return s and s.glow and s.glow:IsShown() and s.glow or nil end,
+		{ id = "line2", label = L["Second line"], region = function(p) local s = Spot(p) return s and s.line end, groups = {
+			-- (Its letters: the name's, or its own, starting as a copy of the name's. 2026-11-17.)
+			R.Group("Text",
+				N(R.Choice(nil, L["Letters"], {
+					{ true, L["Match the name"], L["The name's font, outline and shadow. Size, opacity and color stay this line's own."] },
+					{ false, L["Its own"], L["Its own font, outline and shadow, starting from the name's."] } }), "Line2Match"),
+				N(R.Font(nil, { first = USUAL, tip = L["The second line's font."], test = Own2 }), "Line2Font"),
+				-- (Its own whole pixels, 2026-12-18, the user: "own pixels": not a share of the name. Line2Px.)
+				N(R.Slider(nil, L["Size"], 6, 80, 1, "px", { tip = L["The guild or title under the name, in pixels."] }), "Line2Px"),
+				N(R.Slider(nil, L["Opacity"], 20, 100, 5, "%", { scale = 100, tip = L["How see-through the line under the name is."] }),
+					"Line2Alpha"),
+				N(R.Color(nil, L["Color"], { { "name", L["Name's"] }, { "grey", L["Gray"] }, { "gold", L["Gold"] },
+					{ "custom", L["Custom"] } }, {}, "custom", { result = Line2Resolved,
+					resultTip = L["The color the second line comes out as."] }), "Line2Color", nil, "Line2Color"),
+				OutlineProps("Line2", Own2)),
+			-- (An NPC's title is the same line: its settings sit here, on the rows that show titles.)
+			R.Group("Text",
+				R.Choice(ServiceKey(SERVICE_ICONS), L["Show as"], { { false, L["Text"] },
+					{ true, L["Icon"], L["An icon in place of a service NPC's title (an anvil for repairs...)."] } },
+					{ noReset = true, shown = On(Service) }),
+				R.Slider(ServiceKey("nameServiceIconScale"), L["Icon size"], 50, 200, 5, "%", { scale = 100,
+					tip = L["How big the title icons are."], shown = On(Service),
+					test = function(db) return db.nameServiceIcons end }),
+				R.Choice(ServiceKey(SERVICE_BRACKETS), L["Brackets"], { { "never", L["Never"] },
+					{ "alone", L["Title alone"], L["Puts < > around a title shown without its NPC's name."] },
+					{ "always", L["Always"], L["Puts < > around every title, including under the name."] } },
+					{ noReset = true, shown = On(Service) })),
+		} },
+		{ id = "glow", label = L["Shadow & glow"], region = function(p) local s = Spot(p) return s and s.glow and s.glow:IsShown() and s.glow or nil end,
 			groups = {
+			R.Group("Text", nameShadow, nameShadowStrength),
 			Group("Look", "Glow",
 				N(R.Choice(nil, L["Glow"], { { "none", L["Off"] }, { "soft", L["On"], L["A soft light behind the name."] } }), "Glow"),
 				N(R.Choice(nil, L["Around"], AROUND, { test = GlowOn }), "GlowAround"),
@@ -389,9 +507,6 @@ ns.StyleFrame("names", {
 				N(R.Slider(nil, L["Strength"], 10, 150, 5, "%", { scale = 100, tip = L["How strong the glow is."], test = GlowOn }), "GlowAlpha"),
 				N(R.Slider(nil, L["Size"], 50, 300, 10, "%", { scale = 100, tip = L["How far the glow spreads around the name."],
 					test = GlowOn }), "GlowSize")),
-		} },
-		{ id = "band", label = L["Band"], region = function(p) local s = Spot(p) return s and s.back and s.back:IsShown() and s.back or nil end,
-			groups = {
 			Group("Background", "Band",
 				N(R.Choice(nil, L["Band"], { { "none", L["Off"] }, { "band", L["On"], L["A band of color behind the name."] } }), "Back"),
 				N(R.Choice(nil, L["Around"], AROUND, { test = BandOn }), "BackAround"),
@@ -405,42 +520,33 @@ ns.StyleFrame("names", {
 				N(R.Slider(nil, L["Size"], 1, 4, 1, "px", { tip = L["How thick the band's border is, in pixels."], test = BandEdged }),
 					"BackBorderSize")),
 		} },
-		{ id = "line2", label = L["Second line"], region = function(p) local s = Spot(p) return s and s.line end, groups = {
-			-- (Its letters: the name's, or its own, starting as a copy of the name's. 2026-11-17.)
-			R.Group("Text",
-				N(R.Choice(nil, L["Letters"], {
-					{ true, L["Match the name"], L["The name's font, outline and shadow. Size, opacity and color stay this line's own."] },
-					{ false, L["Its own"], L["Its own font, outline and shadow, starting from the name's."] } }), "Line2Match"),
-				N(R.Font(nil, { first = USUAL, tip = L["The second line's font."], test = Own2 }), "Line2Font"),
-				N(R.Slider(nil, L["Size"], 50, 120, 5, "%", { scale = 100,
-					tip = L["The guild or title under the name, sized compared to the name."] }), "Line2Size"),
-				N(R.Slider(nil, L["Opacity"], 20, 100, 5, "%", { scale = 100, tip = L["How see-through the line under the name is."] }),
-					"Line2Alpha"),
-				N(R.Color(nil, L["Color"], { { "name", L["Name's"] }, { "grey", L["Gray"] }, { "gold", L["Gold"] },
-					{ "custom", L["Custom"] } }, {}, "custom"), "Line2Color", nil, "Line2Color"),
-				OutlineProps("Line2", Own2)),
+		-- (Position, 2026-12-18, the user: "no x y off set?": Raise and the shadow's offsets are every name's, so
+		-- they're on Default only (decision 4 of the plan, the smaller change). A Left / right setting doesn't
+		-- exist and isn't added here.)
+		{ id = "place", label = L["Position"], shown = function(variant) return variant == nil or variant == "all" end, groups = {
+			R.Group("Place",
+				R.Slider(AllOnly("plateNameCloseY"), L["Close raise"], -60, 60, 1, "px", { client = "forever", shown = On(IsAll),
+					tip = L["Moves names up or down with the camera zoomed all the way in."] }),
+				R.Slider(AllOnly("plateNameFarY"), L["Far raise"], -60, 10, 1, "px", { client = "forever", shown = On(IsAll),
+					tip = L["Moves names up or down with the camera zoomed far out."] }),
+				R.Slider(AllOnly("plateNameY"), L["Raise"], -30, 30, 1, "px", { client = "retail", shown = On(IsAll),
+					tip = L["Moves the names up (or down, below 0) from where the plates put them."] }),
+				-- (Every unit counts as 16 yards from you: PlateParts' UNIT_YARDS.)
+				R.Note(CameraNote, { client = "forever", shown = On(IsAll) }),
+				R.Slider(AllOnly("plateNameShadowX"), L["Shadow across"], -5, 5, 1, "px", { shown = On(IsAll),
+					tip = L["How far the shadow sits to the right (left, below 0) of the letters."] }),
+				R.Slider(AllOnly("plateNameShadowY"), L["Shadow down"], -5, 5, 1, "px", { shown = On(IsAll),
+					tip = L["How far the shadow sits down (up, above 0) from the letters."] })),
+			R.Group("Motion",
+				R.Slider(AllOnly("plateNameHideDelay"), L["Hide delay"], 0, 10, 0.1, "s", { shown = On(IsAll),
+					tip = L["How long a unit stays out of sight before its name hides."] }),
+				R.Slider(AllOnly("plateNameFadeTime"), L["Fade time"], 0, 5, 0.1, "s", { shown = On(IsAll),
+					tip = L["How long a name takes to fade in or out."] }),
+				R.Note(L["Position settings are the same for every name: they're on Default."], { shown = On(Not(IsAll)) })),
 		} },
-		{ id = "titles", label = L["NPC titles"], groups = {
-			R.Group("Text",
-				R.Choice(ServiceKey(SERVICE_ICONS), L["Show as"], { { false, L["Text"] },
-					{ true, L["Icon"], L["An icon in place of a service NPC's title (an anvil for repairs...)."] } },
-					{ noReset = true, shown = On(Service) }),
-				R.Slider(ServiceKey("nameServiceIconScale"), L["Icon size"], 50, 200, 5, "%", { scale = 100,
-					tip = L["How big the title icons are."], shown = On(Service),
-					test = function(db) return db.nameServiceIcons end }),
-				R.Choice(ServiceKey(SERVICE_BRACKETS), L["Brackets"], { { "never", L["Never"] },
-					{ "alone", L["Title alone"], L["Puts < > around a title shown without its NPC's name."] },
-					{ "always", L["Always"], L["Puts < > around every title, including under the name."] } },
-					{ noReset = true, shown = On(Service) }),
-				R.Note(L["Titles are set on Default and the Service NPCs rows."], { shown = On(Not(Service)) })),
-		} },
-		-- (Shown again 2026-11-25, decision 3: hidden since 2026-11-16, still read by the plates.)
-		{ id = "distance", label = L["Distance"], groups = {
-			Group("Look", "Preview",
-				R.Choice(STAGE_AT, L["Preview"], { { "near", L["Near"], L["Names close by, the camera zoomed in."] },
-					{ "far", L["Far"], L["Names more than 28 yards away, the camera zoomed out."] } },
-					{ free = true, client = "forever", shown = On(IsAll), tip = L["Shows the names near or far in the preview."] }),
-				R.Note(L["Retail's plates size names by distance themselves."], { client = "retail", shown = On(IsAll) })),
+		-- (Not shown since 2026-12-18: its tab's switch (TabSwitch below) still reaches Size by and Far names.
+		-- The page's Size tab has them.)
+		{ id = "distance", label = L["Distance"], shown = function() return false end, groups = {
 			R.Group("Text",
 				R.Choice(AllOnly("plateNameSizeBy"), L["Size by"], {
 					{ "zoom", L["Zoom"], L["Names grow as you zoom in and shrink as you zoom out."] },
@@ -457,21 +563,6 @@ ns.StyleFrame("names", {
 					shown = On(IsAll), tip = L["How big names are with the camera zoomed far out."] }),
 				R.Switch(AllOnly("plateNameFixedSize"), L["Same size"], { client = "retail", shown = On(IsAll),
 					tip = L["Names keep one size at any distance."] })),
-			R.Group("Place",
-				R.Slider(AllOnly("plateNameCloseY"), L["Close raise"], -60, 60, 1, "px", { client = "forever", shown = On(IsAll),
-					tip = L["Moves names up or down with the camera zoomed all the way in."] }),
-				R.Slider(AllOnly("plateNameFarY"), L["Far raise"], -60, 10, 1, "px", { client = "forever", shown = On(IsAll),
-					tip = L["Moves names up or down with the camera zoomed far out."] }),
-				R.Slider(AllOnly("plateNameY"), L["Raise"], -30, 30, 1, "px", { client = "retail", shown = On(IsAll),
-					tip = L["Moves the names up (or down, below 0) from where the plates put them."] }),
-				-- (Every unit counts as 16 yards from you: PlateParts' UNIT_YARDS.)
-				R.Note(CameraNote, { client = "forever", shown = On(IsAll) })),
-			R.Group("Motion",
-				R.Slider(AllOnly("plateNameHideDelay"), L["Hide delay"], 0, 10, 0.1, "s", { shown = On(IsAll),
-					tip = L["How long a unit stays out of sight before its name hides."] }),
-				R.Slider(AllOnly("plateNameFadeTime"), L["Fade time"], 0, 5, 0.1, "s", { shown = On(IsAll),
-					tip = L["How long a name takes to fade in or out."] }),
-				R.Note(L["Distance settings are the same for every name: they're on Default."], { shown = On(Not(IsAll)) })),
 		} },
 	},
 })

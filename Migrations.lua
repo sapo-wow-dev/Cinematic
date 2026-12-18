@@ -8607,6 +8607,12 @@ STEPS[#STEPS + 1] = function()
 	ns.db.cardOwnBarKeptV1 = true
 end
 
+-- Names' sizes in whole pixels (the Name Style page, 2026-12-18): saved Size and Line2Size shares
+-- become SizePx and Line2Px, once, every profile. NameRowLook.lua.
+STEPS[#STEPS + 1] = function()
+	if ns.MigrateNamePixels then ns.MigrateNamePixels() end
+end
+
 -- Emote Vision's Classic card is the rounded one ("classic2") since 2026-12-18; the first
 -- Classic stays as "classic". The default is the new one, so anyone who has Cinematic and
 -- never picked a look would see it change: "classic" is written where none is saved (the

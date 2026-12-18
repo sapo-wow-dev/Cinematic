@@ -2337,6 +2337,21 @@ local function Lift(preview, pin)
 	local child = pin.scroll:GetScrollChild()
 	pin.childBase, pin.spotBase = child and child:GetHeight(), spot:GetHeight()
 	pin.moved = Repoint(spot:GetParent(), preview, spot)
+	-- (Where it goes back to: the frame it's on now, not the page it was made
+	-- on. A page with tabs adopts it onto its tab's frame after PinParts, and
+	-- back on the page it showed over the other tabs, run q7676 2026-12-18.
+	-- That frame hiding or showing re-asks, so a tab picked while it's held
+	-- lets it go.)
+	local back = preview:GetParent()
+	pin.back = back
+	if back and back ~= pin.home then
+		pin.hooked = pin.hooked or {}
+		if not pin.hooked[back] then
+			pin.hooked[back] = true
+			back:HookScript("OnHide", function() UpdateSticky(preview, true) end)
+			back:HookScript("OnShow", function() UpdateSticky(preview) end)
+		end
+	end
 	preview:SetParent(pin.hub)
 	pin.raise = pin.hub:GetFrameLevel() + PIN_RAISE - preview:GetFrameLevel()
 	ShiftLevels(preview, pin.raise)
@@ -2348,7 +2363,7 @@ end
 local function Drop(preview, pin)
 	local spot = preview.stackSpot
 	ShiftLevels(preview, -pin.raise)
-	preview:SetParent(pin.home)
+	preview:SetParent(pin.back or pin.home)
 	preview:SetScale(1)
 	preview:ClearAllPoints()
 	preview:SetPoint("TOPLEFT", spot, "TOPLEFT")

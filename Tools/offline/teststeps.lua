@@ -307,6 +307,50 @@ do
 	Check("Together: another time key", ai == 1 and aj == 2)
 end
 
+-- Collisions: overlapping, too-near and cut text found from plain rectangles ------------
+do
+	local function Fake(kind, l, r, t, b, text, parent, kids)
+		local o = { kind = kind, text = text, parent = parent, kids = kids or {}, regions = {} }
+		function o:GetObjectType() return self.kind end
+		function o:IsShown() return true end
+		function o:GetLeft() return l end
+		function o:GetRight() return r end
+		function o:GetTop() return t end
+		function o:GetBottom() return b end
+		function o:GetWidth() return r - l end
+		function o:GetStringWidth() return r - l end
+		function o:GetText() return self.text end
+		function o:GetName() return nil end
+		function o:GetParent() return self.parent end
+		function o:GetChildren() return unpack(self.kids) end
+		function o:GetRegions() return unpack(self.regions) end
+		return o
+	end
+	local root = Fake("Frame", 0, 400, 100, 0)
+	local unitA, unitB = Fake("Button", 0, 130, 100, 0, "", root), Fake("Button", 134, 264, 100, 0, "", root)
+	root.kids = { unitA, unitB }
+	unitA.regions = { Fake("FontString", 10, 125, 60, 40, "Stormwind Guard", unitA) }
+	unitB.regions = { Fake("FontString", 135, 250, 60, 40, "Innkeeper Allison", unitB) }
+	local lines = Steps.Collisions(root, { minGap = 12 })
+	Check("Collisions: text nearer than the gap is named", #lines == 1 and lines[1]:find("nearer than 12"))
+	unitA.regions[1] = Fake("FontString", 10, 128, 60, 40, "Stormwind Guard", unitA)
+	unitB.regions[1] = Fake("FontString", 120, 250, 60, 40, "Innkeeper Allison", unitB)
+	lines = Steps.Collisions(root, { minGap = 4 })
+	local textPair = false
+	for _, line in ipairs(lines) do if line:find("Stormwind") and line:find("Innkeeper") and line:find("overlap") then textPair = true end end
+	Check("Collisions: text on text is an overlap", textPair)
+	unitB.regions[1] = Fake("FontString", 150, 250, 60, 40, "Innkeeper Allison", unitB)
+	lines = Steps.Collisions(root, { minGap = 4, inside = root })
+	Check("Collisions: a clear page is empty", #lines == 0)
+	unitB.regions[1] = Fake("FontString", 150, 450, 60, 40, "Innkeeper Allison", unitB)
+	lines = Steps.Collisions(root, { inside = root })
+	Check("Collisions: text outside its frame is named", #lines == 1 and lines[1]:find("outside"))
+	local held = Fake("Button", 0, 100, 20, 0, "Open", root)
+	held.regions = { Fake("FontString", 5, 95, 18, 2, "Open", held) }
+	root.kids = { held }
+	Check("Collisions: a button and its own label are not a pair", #Steps.Collisions(root) == 0)
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop
 os.exit(fails == 0 and 0 or 1)

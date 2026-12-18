@@ -88,7 +88,7 @@ Matrix.Run({
 	cell = function(c)
 		if not ready then return "no stand-in" end
 		db.styleGeneral, db.plateNameStyle = c.style == "on", c.page == "on"
-		db[ns.NameLookKey("all", "Line2Size")], db[ns.NameLookKey("all", "Line2Alpha")] = 1.5, 0.5
+		db[ns.NameLookKey("all", "Line2Px")], db[ns.NameLookKey("all", "Line2Alpha")] = 30, 0.5 -- (30 px of a 20 px name: 150%, as the old Line2Size 1.5)
 		db.nameServiceBrackets, db.nameServiceBracketsWithName, db.nameServiceIcons = true, false, c.icons == "on"
 		db.handleNames, db[TAB], db.nameServiceVendor = true, c.tab == "on", true
 		if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
@@ -102,7 +102,7 @@ Matrix.Run({
 			kept)
 		ns.SetPlateGuild(plate, 0, 0)
 		db.styleGeneral, db.plateNameStyle, db[TAB] = true, true, true
-		db[ns.NameLookKey("all", "Line2Size")], db[ns.NameLookKey("all", "Line2Alpha")] = nil, nil
+		db[ns.NameLookKey("all", "Line2Px")], db[ns.NameLookKey("all", "Line2Alpha")] = nil, nil
 		db.nameServiceBrackets, db.nameServiceBracketsWithName, db.nameServiceIcons = false, true, false
 		return out
 	end,

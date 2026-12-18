@@ -336,3 +336,88 @@ function Steps.FriendRows(r, plate, name)
 	if name then r:Set("nameAlwaysFriends", true) end
 	r:Sleep(2.5)
 end
+
+-- Collisions: what a screenshot shows and a count of names never does (2026-12-18, the Name Style page:
+-- run q7bf2 passed 13 checks while its shots showed names touching and, at another scale, on top of one
+-- another). Every visible line of text and every visible control under `root`, as rectangles: a pair that
+-- overlaps, text nearer its neighbor than opts.minGap sideways (default 0), text cut short ("..." or wider
+-- than its box), and anything outside opts.inside (a frame: its rectangle, opts.slack default 1). A text
+-- and the control that holds it never count against each other. Gives a list of lines for the log (empty:
+-- clear) and how many things it looked at. Only plain numbers are read (a secret rect is skipped, never
+-- an error). Dev-time, allocates freely: call it once per state, never in a loop.
+local CONTROL = { Button = true, CheckButton = true, Slider = true, EditBox = true }
+function Steps.Collisions(root, opts)
+	opts = opts or {}
+	local minGap, tol, slack = opts.minGap or 0, opts.tol or 1, opts.slack or 1
+	local items = {}
+	local function Rect(obj)
+		local l, r, t, b = Plain(obj:GetLeft()), Plain(obj:GetRight()), Plain(obj:GetTop()), Plain(obj:GetBottom())
+		if l and r and t and b and r > l and t > b then return l, r, t, b end
+	end
+	local function Walk(frame, depth)
+		if depth > 12 or not frame:IsShown() then return end
+		if CONTROL[frame:GetObjectType()] and frame ~= root then
+			local l, r, t, b = Rect(frame)
+			-- (A button with no words and nothing drawn on it is a hit area, a row-wide one under the labels:
+			-- it shows nothing, so nothing can collide with it.)
+			local words = frame.GetText and frame:GetText() or ""
+			local drawn = words ~= "" or frame:GetObjectType() == "Slider" or frame:GetObjectType() == "EditBox"
+				or (frame.GetNormalTexture and frame:GetNormalTexture() ~= nil) or (frame.GetCheckedTexture and frame:GetCheckedTexture() ~= nil)
+			if l and (drawn or opts.hitAreas) then
+				items[#items + 1] = { obj = frame, l = l, r = r, t = t, b = b, control = true,
+					name = ("%s '%s' [%d-%d x %d-%d]"):format(frame:GetObjectType(), tostring(words ~= "" and words or frame:GetName() or ""),
+						l, r, b, t) }
+			end
+		end
+		for i = 1, select("#", frame:GetRegions()) do
+			local region = select(i, frame:GetRegions())
+			if region:GetObjectType() == "FontString" and region:IsShown() and (region:GetText() or "") ~= "" and not (opts.skip and opts.skip(region)) then
+				local text = region:GetText()
+				local l, r, t, b = Rect(region)
+				if l then
+					local item = { obj = region, l = l, r = r, t = t, b = b, name = ("text '%s'"):format(text:sub(1, 24)) }
+					-- (Its own width is what the text needs when no width was set: only a set width can cut it.)
+					local set, need = Plain(region:GetWidth()), Plain(region:GetStringWidth())
+					item.cut = (region.IsTruncated and region:IsTruncated()) or (set and need and region:GetWidth() > 0 and need > set + 1 and region.GetWordWrap
+						and not region:GetWordWrap())
+					items[#items + 1] = item
+				end
+			end
+		end
+		for i = 1, select("#", frame:GetChildren()) do Walk((select(i, frame:GetChildren())), depth + 1) end
+	end
+	Walk(root, 0)
+	local function Inside(item, frame)
+		local p = item.obj:GetParent()
+		while p do
+			if p == frame then return true end
+			p = p:GetParent()
+		end
+	end
+	local lines = {}
+	for i = 1, #items do
+		local a = items[i]
+		if a.cut then lines[#lines + 1] = a.name .. " is cut short" end
+		for j = i + 1, #items do
+			local b = items[j]
+			local related = (a.control and Inside(b, a.obj)) or (b.control and Inside(a, b.obj))
+				or (a.control and b.control and (Inside(a, b.obj) or Inside(b, a.obj)))
+			if not related then
+				local dx = math.min(a.r, b.r) - math.max(a.l, b.l)
+				local dy = math.min(a.t, b.t) - math.max(a.b, b.b)
+				if not a.control and not b.control then dx = dx + minGap end
+				if dx > tol and dy > tol then
+					lines[#lines + 1] = ("%s and %s %s"):format(a.name, b.name,
+						(a.control or b.control or dx > minGap + tol) and "overlap" or "are nearer than " .. minGap)
+				end
+			end
+		end
+		if opts.inside then
+			local l, r, t, b = Rect(opts.inside)
+			if l and (a.l < l - slack or a.r > r + slack or a.t > t + slack or a.b < b - slack) then
+				lines[#lines + 1] = a.name .. " reaches outside its frame"
+			end
+		end
+	end
+	return lines, #items
+end
