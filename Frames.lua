@@ -11454,6 +11454,7 @@ function ns.PadTestBox(text, sub, r, g, b)
 		-- it was locked with it in a fight, and each Fit was blocked
 		-- (ADDON_ACTION_BLOCKED Frame:SetSize x71, addon kit run q1eb0).
 		box.Place = function(self)
+				if self.dragging then return end
 			local under, bottom
 			-- (Our own popup window too, last: ns.ShowPopup's with the gamepad
 			-- UI on, QoL/Reload.lua, at the game's popup spot; it was hidden
@@ -11467,17 +11468,58 @@ function ns.PadTestBox(text, sub, r, g, b)
 				end
 			end
 			bottom = bottom and math.floor(bottom + 0.5)
-			if self.placed and under == self.placedUnder and bottom == self.placedAt then return end
-			self.placed, self.placedUnder, self.placedAt = true, under, bottom
+			local spot = self.spot
+				if self.placed and under == self.placedUnder and bottom == self.placedAt and spot == self.placedSpot then return end
+			self.placed, self.placedUnder, self.placedAt, self.placedSpot = true, under, bottom, spot
 			self:ClearAllPoints()
 			if bottom then
 				-- (bottom: in the box's own units, as its offsets are.)
 				self:SetPoint("TOP", UIParent, "BOTTOM", 0, bottom - 16)
 			else
-				self:SetPoint("TOP", UIParent, "TOP", 0, -120)
+				if spot then
+						-- (Where it was dragged to, in the box's own units.)
+						self:SetPoint("TOP", UIParent, "BOTTOMLEFT", spot.x, spot.y)
+					else
+						self:SetPoint("TOP", UIParent, "TOP", 0, -120)
+					end
 			end
 		end
-		-- (Named: the perf bench's rest rows leave the test's own box out, as
+		-- Drag it with the left mouse button when it's in the way; right-click
+			-- puts it back. The spot is kept in CinematicDB.kitBoxSpot (dev only),
+			-- so a Reload mid-run keeps it. The small buttons, the big ones and the
+			-- banners follow it (Dev/TestKit.lua, UI/TooltipParts.lua).
+			-- (The user, 2026-12-18: "can we make these windows movable?")
+			box:SetMovable(true)
+			box:SetClampedToScreen(true)
+			box:EnableMouse(true)
+			box:RegisterForDrag("LeftButton")
+			box:SetScript("OnDragStart", function(self)
+				self.dragging = true
+				self:StartMoving()
+			end)
+			box:SetScript("OnDragStop", function(self)
+				self:StopMovingOrSizing()
+				self.dragging = nil
+				local x, top = self:GetCenter(), self:GetTop()
+				if x and top then
+					self.spot = { x = x, y = top }
+					if CinematicDB then CinematicDB.kitBoxSpot = { x = x, y = top } end
+				end
+				self.placed = nil
+				self:Place()
+			end)
+			box:SetScript("OnMouseUp", function(self, button)
+				if button ~= "RightButton" then return end
+				self.spot = nil
+				if CinematicDB then CinematicDB.kitBoxSpot = nil end
+				self.placed = nil
+				self:Place()
+			end)
+			local saved = CinematicDB and CinematicDB.kitBoxSpot
+			if type(saved) == "table" and type(saved.x) == "number" and type(saved.y) == "number" then
+				box.spot = { x = saved.x, y = saved.y }
+			end
+			-- (Named: the perf bench's rest rows leave the test's own box out, as
 		-- its profiler rows. It was "Frames.lua OnUpdate", every frame of every
 		-- test, run qff3e 2026-12-03.)
 		box:SetScript("OnUpdate", ns.Profiled("Test kit box", function(self, elapsed)

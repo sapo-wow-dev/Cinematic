@@ -37,6 +37,32 @@ ns.PadTestBoxClock(function() return "took 0:50" end)
 Check("the run's time at the end", Tick(1) == "took 0:50", box.clock:GetText())
 ns.PadTestBoxClock(nil)
 Check("off again", (box.clock:GetText() or "") == "", box.clock:GetText())
+-- (Drag it out of the way, the user, 2026-12-18: left-drag moves and keeps the
+-- spot, right-click puts it back. The stand-in has no geometry: the box's
+-- centre and top are set here.)
+CinematicDB = CinematicDB or {}
+Check("the box can be dragged", box:GetScript("OnDragStart") ~= nil and box:GetScript("OnDragStop") ~= nil
+	and box:GetScript("OnMouseUp") ~= nil)
+local centre, topEdge = rawget(box, "GetCenter"), rawget(box, "GetTop")
+rawset(box, "GetCenter", function() return 321 end)
+rawset(box, "GetTop", function() return 654 end)
+box:GetScript("OnDragStart")(box)
+Check("while dragged, the box leaves its place alone", box.dragging == true)
+box:GetScript("OnDragStop")(box)
+local point, _, relPoint, px, py = box:GetPoint(1)
+Check("placed at the spot (the point's own)", point ~= nil and px ~= nil)
+Check("the spot is kept", box.spot and box.spot.x == 321 and box.spot.y == 654 and not box.dragging)
+Check("saved for a Reload", CinematicDB.kitBoxSpot and CinematicDB.kitBoxSpot.x == 321 and CinematicDB.kitBoxSpot.y == 654)
+Check("placed at the spot", point == "TOP" and relPoint == "BOTTOMLEFT" and px == 321 and py == 654,
+	tostring(point) .. " " .. tostring(relPoint) .. " " .. tostring(px) .. " " .. tostring(py))
+box:GetScript("OnMouseUp")(box, "LeftButton")
+Check("a left click keeps it", box.spot ~= nil)
+box:GetScript("OnMouseUp")(box, "RightButton")
+_, _, relPoint, _, py = box:GetPoint(1)
+Check("right-click puts it back", box.spot == nil and CinematicDB.kitBoxSpot == nil and relPoint == "TOP" and py == -120,
+	tostring(relPoint) .. " " .. tostring(py))
+rawset(box, "GetCenter", centre)
+rawset(box, "GetTop", topEdge)
 -- (Every test's mid-screen prompt on a dark panel too: bare text couldn't be
 -- read over rough ground.)
 ns.TestPrompt("Target yourself", 4)

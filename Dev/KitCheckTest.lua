@@ -126,7 +126,41 @@ ns.TestKit.Define({
 			r:Verdict(not restricted, "the box's anchoring isn't restricted")
 			r:Verdict(gap > 0 and gap < 40 * box:GetEffectiveScale(), "the box sits just under the popup")
 		end },
-		{ key = "skip", title = "a skip", run = function(r)
+		{ key = "dragbox", title = "the box moved by hand: the small buttons follow, right-click puts it back", run = function(r)
+				-- (The user, 2026-12-18: "can we make these windows movable?" There is
+				-- no real mouse here: the box's own drag-stop script is called after
+				-- the box is set where a drag would leave it. The user's own saved
+				-- spot is put back after.)
+				local box, more = ns.padTestBox, ns.TestKit.moreButton
+				local row = more and more:GetParent()
+				if not (box and row) then
+					return r:Skip(("no box (%s) or no small row (%s) to move"):format(tostring(box ~= nil), tostring(row ~= nil)))
+				end
+				local was = CinematicDB.kitBoxSpot
+				local scale = box:GetEffectiveScale()
+				local function Gap() return (row:GetBottom() - box:GetTop()) * scale end
+				box:ClearAllPoints()
+				box:SetPoint("TOP", UIParent, "BOTTOMLEFT", 300, 500)
+				box:GetScript("OnDragStop")(box)
+				r:Sleep(0.5) -- (the big holder's update moves the row)
+				local x = box:GetCenter()
+				local rowX = row:GetCenter()
+				r:Log(("box top %.0f, centre %.0f; small row bottom %.0f, centre %.0f"):format(
+					box:GetTop(), x, row:GetBottom(), rowX))
+				r:Shot("the box dragged low left, its buttons over it")
+				r:Verdict(box.spot ~= nil and CinematicDB.kitBoxSpot ~= nil, "the spot is kept and saved")
+				r:Verdict(math.abs(rowX - x) < 2, ("the small row is over the box sideways (%.1f off)"):format(rowX - x))
+				r:Verdict(Gap() > 0 and Gap() < 30 * scale, ("the small row sits just over the box (%.1f px)"):format(Gap()))
+				box:GetScript("OnMouseUp")(box, "RightButton")
+				r:Sleep(0.5)
+				r:Verdict(box.spot == nil and CinematicDB.kitBoxSpot == nil, "right-click clears the spot")
+				r:Verdict(select(2, box:GetPoint(1)) == UIParent and math.abs(box:GetTop() * scale
+					- (UIParent:GetTop() * UIParent:GetEffectiveScale() - 120 * scale)) < 2, "the box is back at its top spot")
+				r:Verdict(math.abs(row:GetCenter() - box:GetCenter()) < 2, "the small row is back above the middle")
+				CinematicDB.kitBoxSpot = was
+				if was then box.spot = { x = was.x, y = was.y } box.placed = nil end
+			end },
+			{ key = "skip", title = "a skip", run = function(r)
 			r:Skip("nothing to check here, on purpose")
 		end },
 		{ key = "old", title = "the old tests wrapped (Dev/TestKitWrap.lua)", run = function(r)

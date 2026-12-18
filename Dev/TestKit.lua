@@ -952,6 +952,33 @@ local function Holder()
 	holder:SetFrameStrata("FULLSCREEN_DIALOG")
 	holder:SetSize(10, 30)
 	holder:SetPoint("TOP", UIParent, "TOP", 0, BAR_Y)
+		-- (The small row sits just over a box the user dragged, and goes back
+		-- to its own spot when the box does. Its own update, ten a second: the
+		-- big row's only runs while a big button is up. Out of fights only, it
+		-- carries secure buttons. A box never moved costs one test and a return.)
+		holder.wait = 0
+		holder:SetScript("OnUpdate", function(self, elapsed)
+			self.wait = self.wait - elapsed
+			if self.wait > 0 or InCombatLockdown() then return end
+			self.wait = 0.1
+			local box = ns.padTestBox
+			local x = box and box.spot and box:IsShown() and box:GetCenter()
+			if not (x or self.followKey) then return end
+			local boxScale = box and box:GetEffectiveScale() or 1
+			local scale = self:GetEffectiveScale()
+			local top = x and box:GetTop()
+			local hy = top and (math.floor(top * boxScale / scale + 0.5) + 12)
+			local hx = x and math.floor(x * boxScale / scale + 0.5)
+			local key = hy and (hx .. ":" .. hy) or false
+			if self.followKey == key then return end
+			self.followKey = key
+			self:ClearAllPoints()
+			if hy then
+				self:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", hx, hy)
+			else
+				self:SetPoint("TOP", UIParent, "TOP", 0, BAR_Y)
+			end
+		end)
 	return holder
 end
 local function SecureButton(kind)
@@ -1013,10 +1040,26 @@ local function BigHolder()
 		if bottom then
 			y = math.floor(bottom * box:GetEffectiveScale() / self:GetEffectiveScale() + 0.5) - 18
 		end
-		if self.placedY ~= (y or false) then
-			self.placedY = y or false
+		-- (A box dragged by hand: the big buttons follow it sideways too, and the
+		-- small row sits just over it. Both go back when the box does. Asked
+		-- only while a spot is set or was, so a box never moved costs nothing.)
+		local x
+		local moved = box and box.spot and y and true or false
+		if moved then
+			local cx = box:GetCenter()
+			if cx then x = math.floor(cx * box:GetEffectiveScale() / self:GetEffectiveScale() + 0.5) end
+		end
+		local key = y and (x and (y .. ":" .. x) or y) or false
+		if self.placedY ~= key then
+			self.placedY = key
 			self:ClearAllPoints()
-			if y then self:SetPoint("TOP", UIParent, "BOTTOM", 0, y) else self:SetPoint("TOP", UIParent, "TOP", 0, -300) end
+			if x then
+				self:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
+			elseif y then
+				self:SetPoint("TOP", UIParent, "BOTTOM", 0, y)
+			else
+				self:SetPoint("TOP", UIParent, "TOP", 0, -300)
+			end
 		end
 	end)
 	bigHolder:SetPoint("TOP", UIParent, "TOP", 0, -300)

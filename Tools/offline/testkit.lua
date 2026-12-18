@@ -85,7 +85,7 @@ local function RunClient(client)
 	local log = CinematicDB.kitCheckTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
-	Check("first run: 11 pass, 0 fail, 3 skip (no last run yet; popupbox in game only)", done and done:find("11 pass, 0 fail, 3 skip", 1, true) ~= nil, done)
+	Check("first run: 11 pass, 0 fail, 4 skip (no last run yet; popupbox and dragbox in game only)", done and done:find("11 pass, 0 fail, 4 skip", 1, true) ~= nil, done)
 	Check("context line", Has(log, "context: Cinematic .*" .. client) ~= nil, Has(log, "context:"))
 	Check("settings and cvars in the context", Has(log, "settings kitCheckProbe=") ~= nil and Has(log, "cvars ") ~= nil)
 	Check("a state line per step", Has(log, "step 1 probe: .*| combat") ~= nil, Has(log, "step 1"))
@@ -108,7 +108,7 @@ local function RunClient(client)
 	Check("CineMode was on: no step within a second of it going off", Has(CinematicDB.kitCheckTestLog, "step 2 ") == nil
 		and ns.db.kitCheckProbe == nil)
 	Advance(1.2)
-	Check("step numbers pick steps", Has(CinematicDB.kitCheckTestLog, "2 of 8 step") ~= nil)
+	Check("step numbers pick steps", Has(CinematicDB.kitCheckTestLog, "2 of 9 step") ~= nil)
 	Check("previous run kept", CinematicDB.kitCheckTestPrevLog and Has(CinematicDB.kitCheckTestPrevLog, "DONE: ") ~= nil)
 	Check("setting changed mid-run", ns.db.kitCheckProbe == "kit check", ns.db.kitCheckProbe)
 	-- (That wait passed here from now on: each run below starts at its first step.)
@@ -170,7 +170,7 @@ local function RunClient(client)
 	ns.HandleSlash("debug kitcheck")
 	Advance(30)
 	local again = Has(CinematicDB.kitCheckTestLog, "DONE: ")
-	Check("after a reload: 12 pass, 0 fail, 2 skip", again and again:find("12 pass, 0 fail, 2 skip", 1, true) ~= nil, again)
+	Check("after a reload: 12 pass, 0 fail, 3 skip", again and again:find("12 pass, 0 fail, 3 skip", 1, true) ~= nil, again)
 	Check("closing line verdict", Has(CinematicDB.kitCheckTestLog, "PASS old: the last run's closing line") ~= nil)
 
 	-- The buttons: an answer wakes the wait, Skip step drops a step, Stop
@@ -644,6 +644,26 @@ local function RunClient(client)
 	Check("gamepad: picked up mid-run, the other way, not asked again", padRan == 2
 		and Has(CinematicDB.kitPadTestLog, "picked up mid%-run: not asked again") ~= nil, padRan)
 	pad = false
+	-- A test that needs the gamepad UI on: at its end, with it still on, the
+	-- box offers Turn off (not left on for the next test); once it reads off
+	-- the flag is gone and a later run is offered nothing.
+	pad = true
+	CinematicDB.testPadWasOn = nil
+	local onKinds, onRan = {}, 0
+	ns.TestKit.ShowButtons = function(entries)
+		for _, e in ipairs(entries or {}) do if type(e) == "table" and e.kind then onKinds[#onKinds + 1] = e.kind end end
+		return oldShow(entries)
+	end
+	ns.TestKit.Define({ name = "kitpadon", key = "kitPadOnTest", title = "Kit pad on", gamepad = true,
+		steps = { { key = "one", run = function() onRan = onRan + 1 end } } })
+	ns.HandleSlash("debug kitpadon")
+	Advance(3)
+	ns.TestKit.ShowButtons = oldShow
+	Check("gamepad on: the run's end offers the Turn off button", onRan == 1 and Has(CinematicDB.kitPadOnTestLog, "DONE: ") ~= nil
+		and onKinds[#onKinds] == "padoff" and ns.TestKit.PadLeftOn() == true, table.concat(onKinds, ","))
+	pad = false
+	Check("gamepad off after: no button asked for, the flag cleared", ns.TestKit.PadLeftOn() == false
+		and CinematicDB.testPadWasOn == nil)
 	-- (A secure button entry's own preClick runs too: padswitch marks its click.)
 	local ownRan, shownEntries = false, nil
 	ns.TestKit.ShowButtons = function(entries) shownEntries = entries return oldShow(entries) end
