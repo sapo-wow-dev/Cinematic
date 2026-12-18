@@ -427,6 +427,37 @@ ns.TestKit.Define({
 			r:Verdict(right ~= nil and longest ~= nil and math.abs(right - (longest + 6)) < 1.5 and right < (lb:GetRight() or 0),
 				("the mark ends 6 past the longest name, short of the list's edge (right %s, want %s)"):format(tostring(right),
 					tostring(longest and longest + 6)))
+			-- (2026-12-18, "should overlap nicely": with the last line itself the page shown the
+			-- mark sits on that line's bottom edge, inside it, 2 nearer than when it is under it.)
+			local gapBefore = lb and tex and lb:GetBottom() and tex:GetTop() and (lb:GetBottom() - tex:GetTop())
+			-- (The mouse on the last line: the game's hover bar ends at its bottom too, so the mark
+			-- overlaps it. No real mouse here: IsMouseOver answers yes for the moment, the line's own
+			-- state update runs, then no again and the mark is back under the line.)
+			local hoverGap, leaveGap
+			if lb and tex then
+				local real = lb.IsMouseOver
+				lb.IsMouseOver = function() return true end
+				if lb.UpdateStateInternal then pcall(lb.UpdateStateInternal, lb) end
+				hoverGap = lb:GetBottom() and tex:GetTop() and (lb:GetBottom() - tex:GetTop())
+				lb.IsMouseOver = function() return false end
+				if lb.UpdateStateInternal then pcall(lb.UpdateStateInternal, lb) end
+				leaveGap = lb:GetBottom() and tex:GetTop() and (lb:GetBottom() - tex:GetTop())
+				lb.IsMouseOver = real
+			end
+			r:Log(("  hover gaps: under %s, mouse on %s, mouse off %s"):format(tostring(gapBefore), tostring(hoverGap), tostring(leaveGap)))
+			r:Verdict(gapBefore ~= nil and hoverGap ~= nil and leaveGap ~= nil and hoverGap < gapBefore - 0.5 and math.abs(leaveGap - gapBefore) < 0.01,
+				("mouse on the last line: the mark overlaps its bottom edge, back under it after (under %s, on %s, off %s)")
+					:format(tostring(gapBefore), tostring(hoverGap), tostring(leaveGap)))
+			Click(r, last, NameOf(last))
+			r:Sleep(0.6)
+			local c2, on2 = Marks()
+			local tex2 = on2 and on2.cineEnd
+			local gapNow = tex2 and on2:GetBottom() and tex2:GetTop() and (on2:GetBottom() - tex2:GetTop())
+			r:Shot("Camera > " .. NameOf(last) .. " picked: the mark overlaps its bottom edge", { behind = _G.SettingsPanel })
+			r:Log(("  selected-last gap: before %s, now %s"):format(tostring(gapBefore), tostring(gapNow)))
+			r:Verdict(c2 == 1 and on2 == lb and tex2 ~= nil and tex2:GetDrawLayer() == "OVERLAY"
+				and gapBefore ~= nil and gapNow ~= nil and gapNow < gapBefore - 0.5 and tex2:GetBottom() >= lb:GetBottom() - 0.01,
+				("last line picked: one mark, on its bottom edge, in OVERLAY (marks %d, gap %s was %s)"):format(c2, tostring(gapNow), tostring(gapBefore)))
 			-- (A top line with none under it: nothing open, no mark.)
 			if lines.page then
 				Click(r, lines.page, NameOf(lines.page))

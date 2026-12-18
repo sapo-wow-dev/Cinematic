@@ -397,6 +397,40 @@ Check("section end: on the line's bottom edge, 1 unit under it, from the spine t
 		and longest > 0 and math.abs((ex + ew) - (longest + 6)) < 0.5,
 	("gap %.2f, x %.1f (want %d), right %.1f (want %.1f)"):format(by - (ey + eh), ex - bx, 20 - 10 * depth, ex + ew, longest + 6))
 Check("section end: as faint as the other guides (alpha 0.12)", math.abs(eb.cineEnd:GetAlpha() - 0.12) < 0.001, eb.cineEnd:GetAlpha())
+-- The mark's line is the page shown (2026-12-18, "should overlap nicely"): the mark sits
+-- ON that line's bottom edge (inside it, above its gold bar), not 1 below it.
+local unselGap = by - (ey + eh)
+panel.current = lastDrawnUi
+list:CreateCategories()
+marks = Marks()
+local sb = ButtonOf(lastDrawnUi)
+local _, sy, _, sh = F.Rect(sb.cineEnd)
+local _, by2 = F.Rect(sb)
+local selGap = by2 - (sy + sh)
+local layer = sb.cineEnd.GetDrawLayer and sb.cineEnd:GetDrawLayer()
+Check("section end: the last line shown, the mark overlaps its bottom edge (2 units nearer than under it)",
+	#marks == 1 and marks[1] == lastDrawnUi and math.abs((unselGap - selGap) - 2) < 0.01,
+	("gap %.2f, was %.2f, marks %d"):format(selGap, unselGap, #marks))
+Check("section end: the last line shown, the mark is in the OVERLAY layer", layer == nil or layer == "OVERLAY", tostring(layer))
+panel.current = page
+list:CreateCategories()
+local backTex = ButtonOf(lastDrawnUi).cineEnd
+local _, backY, _, backH = F.Rect(backTex)
+local _, backBy = F.Rect(ButtonOf(lastDrawnUi))
+Check("section end: another page shown again, the mark is back 1 under the line", math.abs((backBy - (backY + backH)) - unselGap) < 0.01)
+-- The mouse on the line (2026-12-18, a shot of a hovered last line showed two lines): the game's
+-- hover bar ends at the line's bottom too, so the mark overlaps it as when picked; off again, back under.
+local hb = ButtonOf(lastDrawnUi)
+hb.IsMouseOver = function() return true end
+hb:UpdateStateInternal()
+local _, hy, _, hh = F.Rect(hb.cineEnd)
+local _, hby = F.Rect(hb)
+Check("section end: the mouse on the last line, the mark overlaps its bottom edge",
+	math.abs((unselGap - (hby - (hy + hh))) - 2) < 0.01, ("gap %.2f, was %.2f"):format(hby - (hy + hh), unselGap))
+hb.IsMouseOver = function() return false end
+hb:UpdateStateInternal()
+local _, hy2, _, hh2 = F.Rect(hb.cineEnd)
+Check("section end: the mouse off again, the mark is back 1 under the line", math.abs((hby - (hy2 + hh2)) - unselGap) < 0.01)
 -- The last page of the group shown: the group's own last line is not the end.
 panel.current = lastPage
 list:CreateCategories()

@@ -3953,6 +3953,7 @@ do
 			and math.abs(r - 1) < 0.02 and math.abs(g - 0.82) < 0.02 and b < 0.02
 	end
 	function menu.GuideTint(button)
+		if button.cineEnd and button.cineEnd:IsShown() then menu.PlaceEnd(button) end
 		local label = button.Label
 		if not (label and label.SetTextColor and label.GetTextColor) then return end
 		local line = LineCategory(button)
@@ -4035,6 +4036,24 @@ do
 		end
 		return false
 	end
+	-- (Under the line, 1 below. When that line is the page shown, or the mouse is on
+	-- it, the game draws its own bar ending at the line's bottom: the mark then sits
+	-- ON that edge, above the bar, so the two meet and no second line shows: the
+	-- user, 2026-12-18, "should overlap nicely", then a shot of the hovered line.)
+	function menu.PlaceEnd(button)
+		local tex = button.cineEnd
+		if not (tex and button.cineEndX) then return end
+		local height = button.GetHeight and button:GetHeight() or 20
+		if height <= 0 then height = 20 end
+		local thin = button.cineEndThin or 1
+		local on = menu.endLine ~= nil and menu.endLine == menu.endShown
+		if not on and button.IsMouseOver then on = button:IsMouseOver() and true or false end
+		local drop = on and (height - thin) or (height + 1)
+		tex:SetDrawLayer(on and "OVERLAY" or "ARTWORK", 7)
+		tex:ClearAllPoints()
+		tex:SetPoint("TOPLEFT", button, "TOPLEFT", button.cineEndX, -drop)
+		tex:SetSize(button.cineEndLength, thin)
+	end
 	-- (right: the longest drawn name's right edge on screen, nil: a fixed length.)
 	function menu.PaintEnd(button, on, right)
 		local tex = button.cineEnd
@@ -4050,8 +4069,6 @@ do
 			tex:SetAlpha(menu.GUIDE_DIM)
 			button.cineEnd = tex
 		end
-		local height = button.GetHeight and button:GetHeight() or 20
-		if height <= 0 then height = 20 end
 		local thin = 1
 		local PixelUtil = _G.PixelUtil
 		if PixelUtil and PixelUtil.GetPixelToUIUnitFactor and button.GetEffectiveScale then
@@ -4063,9 +4080,8 @@ do
 		local length = 76
 		local left = button.GetLeft and button:GetLeft()
 		if right and left then length = math.max(30, right - left + 6 - x) end
-		tex:ClearAllPoints()
-		tex:SetPoint("TOPLEFT", button, "TOPLEFT", x, -(height + 1))
-		tex:SetSize(length, thin)
+		button.cineEndX, button.cineEndLength, button.cineEndThin = x, length, thin
+		menu.PlaceEnd(button)
 		tex:Show()
 	end
 	-- ours: the categories that are ours; shown: the page shown's category.
@@ -4155,6 +4171,7 @@ do
 		local seen, mine, toggles = 0, 0, 0
 		local shown = SettingsPanel.GetCurrentCategory and SettingsPanel:GetCurrentCategory() or nil
 		menu.endLine, menu.endGroup, menu.endDepth = menu.EndLineOf(shown, ours)
+		menu.endShown = shown
 		menu.endButton, menu.endRight = nil, nil
 		box:ForEachFrame(function(button)
 			seen = seen + 1
