@@ -70,7 +70,7 @@ ns.TestKit.Define({
 	about = "the dev page's numbers against the names over heads, at every zoom and UI scale: the sizing probe run",
 	needs = "Any plate with a name up (a town is fine); hands off after that",
 	gamepad = false,
-	settings = { "plateNameSizeBy", "plateNameFlatPx" },
+	settings = { "plateNameSizeBy", "plateNameSizePx" },
 	cvars = { "uiScale", "useUiScale" },
 	-- (q471e left Use UI Scale on at 100%: the kit's cvars list did not put them back. Put back by the test itself.)
 	putBack = function()
@@ -116,17 +116,14 @@ ns.TestKit.Define({
 			end
 			ZoomTo(r, start)
 		end },
-		{ key = "flat", title = "Flat pixels: the box is the height", run = function(r)
+		{ key = "flat", title = "Exact pixels: Size is the height", run = function(r)
 			local state = PageState()
 			if not state then r:Skip("no page") return end
 			r:Set("plateNameSizeBy", "flat")
-			local min = tonumber((ns.NameLookValue("all", "MinPx"))) or 0
-			local max = tonumber((ns.NameLookValue("all", "MaxPx"))) or 0
-			for _, flat in ipairs({ 12, 16, 24 }) do
-				r:Set("plateNameFlatPx", flat)
-				local want = flat
-				if max > 0 and want > max then want = max end
-				if min > 0 and want < min then want = min end
+			-- (2026-12-18: the row's Size is the pixels; Letter height, Min and Max no longer take part.)
+			for _, flat in ipairs({ 12, 16, 24, 32 }) do
+				r:Set("plateNameSizePx", flat)
+				local want = 20 -- (times the row's Size, mul below)
 				for _, z in ipairs({ 8, 15 }) do
 					ZoomTo(r, z)
 					r:Sleep(0.8)
@@ -140,7 +137,7 @@ ns.TestKit.Define({
 				end
 			end
 			-- (Back to what it was: the kit undoes both settings; the page's shot with Flat on.)
-			r:Shot("page, flat 24 px", { behind = state.canvas })
+			r:Shot("page, exact 32 px", { behind = state.canvas })
 			r:Set("plateNameSizeBy", "zoom") -- (the UI scale step next is Zoom's, as q471e)
 		end },
 		{ key = "ui", title = "UI scale 0.64, 0.8, 1.0", run = function(r)

@@ -39,9 +39,9 @@ function ns.NameSizingRows(text, smooth, what, rows)
 	local sizeBy = what and what.sizeBy or ns.db.plateNameSizeBy
 	if trace.flat then
 		-- (Flat pixels: the perspective rows below are Fixed's, used only before the first pixel measure.)
-		Row("Flat pixels", ("%s px x row Size %s"):format(N(trace.flatPx, 0), N(text.rowMul, 2)),
-			("size %s of the font"):format(N(trace.sizeLook and trace.pxPer and trace.flatPx * (text.rowMul or 1) / trace.pxPer)),
-			"Size by Flat: zoom, UI scale and distance do not change it; the rows below up to Max px are not used", true)
+		Row("Exact pixels", ("20 px x row Size %s = %s px"):format(N(text.rowMul, 2), N(trace.flatPx, 0)),
+			("size %s of the font"):format(N(trace.sizeLook and trace.pxPer and trace.flatPx / trace.pxPer)),
+			"Names are Exact pixels: zoom, UI scale, distance, Min and Max do not change it; the rows below up to Min px are not used", true)
 	else
 	Row("Camera and unit", ("zoom %s%s, unit %d yd"):format(N(what and what.zoom or trace.zoomUsed, 1),
 		sizeBy == "fixed" and (" (Fixed: " .. reach.FIXED_ZOOM .. ")") or "", 8),

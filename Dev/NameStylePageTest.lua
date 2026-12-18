@@ -9,8 +9,9 @@
 --   3 colorbars the result bar on Color by: shown, colored, and clear of the dropdown beside it
 --   4 size     the pixel Size on the stage and the plates' read of it
 --   5 ruler    the Size tab: its bands, distance and its text clear of every control
---   6 gameclass the class-color switch's warning and Cancel (nothing of the game's changes)
---   7 migration the login migration's result on the live profile
+--   6 sizemode  Names are: each choice clicked, what is live and greyed, the line under them, Never bigger than
+--   7 gameclass the class-color switch's warning and Cancel (nothing of the game's changes)
+--   8 migration the login migration's result on the live profile
 -- Hands off. Into CinematicDB.nameStylePageTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -50,7 +51,7 @@ ns.TestKit.Define({
 	key = "nameStylePageTest",
 	title = "Name Style page rework",
 	about = "the new Name Style page: stage, tabs, color bars, ruler, pixel sizes, class-color warning, migration, and no text colliding",
-	settings = { "plateNameSizePx", "plateNameLine2Px", "plateNameStyle" },
+	settings = { "plateNameSizePx", "plateNameLine2Px", "plateNameStyle", "plateNameSizeBy", "plateNameMinPx", "plateNameMaxPx", "plateNameFarStep" },
 	files = { "Options.lua", "Style/Studio/Frames/Names.lua", "Plates/NameRowLook.lua" },
 	context = function() return "Name Style page; Forever" end,
 	steps = {
@@ -247,6 +248,97 @@ ns.TestKit.Define({
 				-- (The 0 and the 60 yd sit centered on the ends, half past them: up to 14 units is by design.)
 				Audit(r, "the ruler", ruler.frame, { minGap = 2, inside = ruler.frame, slack = 24 })
 				r:Shot("Size tab", { behind = ruler.frame })
+			end
+			if ns.nameStylePickTab then ns.nameStylePickTab(1) end
+		end },
+		-- (2026-12-18, the Size tab rework, the user: "Size by" changed nothing you could see. Each choice is CLICKED, as
+		-- a player does, then what is live and what is greyed is read off the controls, and the line under them.)
+		{ key = "sizemode", proven = "namestylepage run qdbdb (2026-12-18): 29 pass, 0 fail", title = "Names are: Follow zoom, One size, Exact pixels", handsOff = true, run = function(r)
+			Page(r)
+			if ns.nameStylePickTab then ns.nameStylePickTab(2) end
+			r:Sleep(0.8)
+			local size = ns.nameStyleSize
+			r:Verdict(size ~= nil and size.host:IsVisible(), "the Size tab's controls are there")
+			if not size then return end
+			local function Boxes()
+				local found = {}
+				local function Walk(frame)
+					for _, child in ipairs({ frame:GetChildren() }) do
+						if child.searchLabel then found[child.searchLabel] = child end
+						Walk(child)
+					end
+				end
+				Walk(size.host)
+				return found
+			end
+			local function Choice(value)
+				for _, button in ipairs(ns.nameSizeChoices or {}) do
+					if button.value == value then return button end
+				end
+			end
+			r:Set("plateNameSizeBy", "fixed")
+			r:Set("plateNameSizePx", 20)
+			for _, mode in ipairs({ "zoom", "fixed", "flat", "fixed" }) do
+				local button = Choice(mode)
+				r:Verdict(button ~= nil, "the choice " .. mode .. " is on the page")
+				if button then button:Click() end
+				r:Sleep(0.8)
+				local boxes = Boxes()
+				local minBox, maxBox = boxes["Never smaller than"], boxes["Never bigger than"]
+				r:Verdict(minBox ~= nil and maxBox ~= nil, mode .. ": Never smaller than and Never bigger than are on the Size tab")
+				local relative = mode ~= "flat"
+				local far = Choice(0.8)
+				r:Verdict(ns.db.plateNameSizeBy == mode, mode .. ": the click saved it (" .. tostring(ns.db.plateNameSizeBy) .. ")")
+				if minBox and maxBox and far then
+					r:Verdict(minBox:IsEnabled() == relative and maxBox:IsEnabled() == relative and far:IsEnabled() == relative,
+						("%s: Never smaller / bigger than and Far names are %s (min %s, max %s, far %s)"):format(mode, relative and "live" or "greyed",
+							tostring(minBox:IsEnabled()), tostring(maxBox:IsEnabled()), tostring(far:IsEnabled())))
+				end
+				local line = size.live:GetText() or ""
+				r:Log(mode .. ": the line says: " .. line)
+				if mode == "flat" then
+					local want = math.floor((ns.NameLookValue("all", "Size") or 0) * 20 + 0.5)
+					r:Verdict(line:find(tostring(want) .. " px", 1, true) ~= nil, ("flat: the line says Default's %d px"):format(want))
+				else
+					r:Verdict(line ~= "", mode .. ": the line says something (sizes, or that no nameplate is up to measure)")
+				end
+				Audit(r, "Size tab, " .. mode, size.host, { minGap = 0 })
+				r:Shot("Size tab, " .. mode, { behind = size.host })
+			end
+			-- (Never smaller / bigger than are Default's Min and Max size: the number typed is the saved one.)
+			local boxes = Boxes()
+			if boxes["Never bigger than"] then
+				-- (The wheel, as a player scrolls over the box: a SetText is not "typed" to the box (run q56c2's one fail).)
+				local before = (ns.NameLookValue("all", "MaxPx"))
+				local box = boxes["Never bigger than"]
+				local wheel = box:GetScript("OnMouseWheel")
+				r:Verdict(wheel ~= nil, "the box takes the mouse wheel")
+				if wheel then wheel(box, 1) end
+				r:Sleep(0.4)
+				r:Verdict((ns.NameLookValue("all", "MaxPx")) == before + 1, ("Never bigger than, one wheel step up, is Default's Max size (%s -> %s)"):format(tostring(before), tostring((ns.NameLookValue("all", "MaxPx")))))
+			end
+			-- (The line's near / far / held numbers, on a made-up measure when no nameplate is up: the same Solve the
+			-- plates use. Run q56c2 had no plate in view, so only "says no plate" was read.)
+			r:Set("plateNameSizeBy", "fixed")
+			r:Set("plateNameSizePx", 20)
+			r:Set("plateNameMaxPx", 80)
+			r:Set("plateNameMinPx", 6)
+			r:Set("plateNameFarStep", 0.8)
+			if ns.NameSizeNow then
+				local free = ns.NameSizeNow({ pxPer = 21, scaleRatio = 1 })
+				r:Log(("measure: near %s, far %s, held %s, raw %s"):format(tostring(free and free.near), tostring(free and free.far),
+					tostring(free and free.held), tostring(free and free.raw)))
+				r:Verdict(free ~= nil and free.near ~= nil and free.far ~= nil and free.near > 0 and free.far < free.near,
+					"the line measures near and far (far smaller by Far names' step)")
+				local nearPx = free and free.near or 0
+				r:Set("plateNameMaxPx", math.max(12, math.floor(nearPx / 2)))
+				local held = ns.NameSizeNow({ pxPer = 21, scaleRatio = 1 })
+				r:Verdict(held ~= nil and held.held == "max" and held.near == math.max(12, math.floor(nearPx / 2)) and held.raw ~= nil and held.raw >= nearPx - 1,
+					("Max size under the name holds it and the line says what it would be (near %s, raw %s, held %s)"):format(tostring(held and held.near),
+						tostring(held and held.raw), tostring(held and held.held)))
+				r:Log("the line then says: " .. tostring(ns.NameSizeLine and ns.NameSizeLine({ pxPer = 21, scaleRatio = 1 })))
+			else
+				r:Verdict(false, "ns.NameSizeNow is there")
 			end
 			if ns.nameStylePickTab then ns.nameStylePickTab(1) end
 		end },

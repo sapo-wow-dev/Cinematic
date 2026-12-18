@@ -1491,17 +1491,17 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 	-- (Far names: past 28 yards from you, a step smaller. See plateSightNear.out.)
 	local out = what and what.out
 	if out == nil then out = text.plate and ns.plateSightNear.out[text.plate] end
-	-- Flat pixels (Size by "flat"): the letters are the setting's pixels times the row's Size, whatever the
-	-- zoom, UI scale or distance, so no Far step and no floor on screen. Not before the first pixel measure:
-	-- Fixed's size till then (the first frames of a plate).
+	-- Exact pixels (Size by "flat", 2026-12-18): the letters are the row's Size in pixels (its rowMul x 20),
+	-- whatever the zoom, UI scale or distance, so no Far step, no floor on screen and no Min or Max (greyed on
+	-- the page). Not before the first pixel measure: Fixed's size till then (the first frames of a plate).
 	local per0 = text.pxPer
 	local flat = FAR_USED and (what and what.sizeBy or Style("plateNameSizeBy")) == "flat" and per0 and per0 > 0
 	local step = not flat and out and (what and what.farStep or ns.plates and ns.plates.FarStep and ns.plates.FarStep())
 	if trace then trace.flat = flat and true or false end
 	if flat then
-		local px = tonumber(what and what.flatPx or Style("plateNameFlatPx")) or 16
+		local px = ns.NAME_PX_BASE or 20 -- (the row's Size is its pixels over this: rowMul)
 		size = px * (text.rowMul or 1) / per0
-		if trace then trace.flatPx = px end
+		if trace then trace.flatPx = size * per0 end
 	end
 	if FAR_USED and step then
 		-- (Not under the floor Look holds: the step on a name near it made 0.4
@@ -1524,8 +1524,8 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 	-- it. 0: off (the default). Before the Min size, so Min wins if the two cross.
 	local minPx, per, maxPx = text.minPx, text.pxPer, text.maxPx
 	local maxHeld = false
-	if maxPx and maxPx > 0 and per and per > 0 and size * per > maxPx then
-		size = flat and maxPx / per or math.max(ns.PLATE_NAME_REACH.FLOOR, maxPx / per)
+	if not flat and maxPx and maxPx > 0 and per and per > 0 and size * per > maxPx then
+		size = math.max(ns.PLATE_NAME_REACH.FLOOR, maxPx / per)
 		maxHeld = true
 	end
 	if trace then trace.maxPx, trace.pxPer, trace.maxHeld, trace.sizeMax = maxPx, per, maxHeld, size end
@@ -1533,8 +1533,8 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 	-- 2026-12-15): no name under it, whatever shrank it. pxPer is the measure
 	-- taken already (none yet or too small: no pixel floor, the two above hold).
 	local minHeld = false
-	if minPx and minPx > 0 and per and per > 0 and size * per < minPx then
-		size = flat and minPx / per or math.min(3, minPx / per)
+	if not flat and minPx and minPx > 0 and per and per > 0 and size * per < minPx then
+		size = math.min(3, minPx / per)
 		minHeld = true
 	end
 	if trace then trace.minPx, trace.minHeld, trace.sizeMin = minPx, minHeld, size end
@@ -1591,6 +1591,59 @@ function ns.PlateNameEach(f)
 	end
 end
 
+-- What a Default name measures now, for the Name Style Size tab's line (2026-12-18): { exact = px } under
+-- Exact pixels (no plate needed); else { near, far, held = "max" | "min" | nil, raw = the px before it was
+-- held } worked out through ns.PlateNameSolve on a copy of a plate on screen's measure (its pixels per unit and
+-- scale), with Default's own Size, Min and Max, near and past 28 yd; nil with no plate to measure. One table
+-- and one trace kept and filled again: asked twice a second while the page shows, never per frame.
+local sizeNow, sizeText, sizeTrace, sizeWhat = {}, {}, {}, {}
+-- (measure: { pxPer =, scaleRatio = } handed in by a test that has no plate on screen to measure.)
+function ns.NameSizeNow(measure)
+	if not FAR_USED then return nil end
+	local mul = ns.NameLookValue("all", "Size")
+	if Style("plateNameSizeBy") == "flat" then
+		sizeNow.exact, sizeNow.near, sizeNow.far, sizeNow.held, sizeNow.raw = math.floor(mul * ns.NAME_PX_BASE + 0.5), nil, nil, nil, nil
+		return sizeNow
+	end
+	local from = measure
+	if not from then
+		for _, text in pairs(texts) do
+			if text.plate and text.pxPer and text.pxPer > 0 then from = text break end
+		end
+	end
+	if not from then return nil end
+	sizeText.plate, sizeText.pxPer, sizeText.scaleRatio, sizeText.rowMul, sizeText.px = from.plate, from.pxPer, from.scaleRatio, mul, nil
+	sizeText.minPx, sizeText.maxPx = tonumber((ns.NameLookValue("all", "MinPx"))) or 0, tonumber((ns.NameLookValue("all", "MaxPx"))) or 0
+	sizeNow.exact, sizeNow.held, sizeNow.raw = nil, nil, nil
+	for _, far in ipairs({ false, true }) do
+		sizeWhat.out = far
+		local _, _, px = ns.PlateNameSolve(sizeText, true, sizeTrace, sizeWhat)
+		sizeNow[far and "far" or "near"] = px or math.floor((sizeTrace.finalSize or 0) * sizeText.pxPer + 0.5)
+		local held = sizeTrace.maxHeld and "max" or sizeTrace.minHeld and "min" or nil
+		if held and not sizeNow.held then
+			sizeNow.held = held
+			sizeNow.raw = math.floor((sizeTrace.sizeRatio or 0) * sizeText.pxPer + 0.5)
+		end
+	end
+	return sizeNow
+end
+-- The Size tab's line: what the names are now, in words ("" while there is nothing to say).
+function ns.NameSizeLine(measure)
+	if not FAR_USED then return "" end
+	local L = ns.L
+	local now = ns.NameSizeNow(measure)
+	if not now then return L["Names show their size here once a nameplate is on screen."] end
+	if now.exact then return L["Names are %d px high at any zoom or distance."]:format(now.exact) end
+	local line = now.far ~= now.near and L["Names are %d px high near, %d px past 28 yd."]:format(now.near, now.far)
+		or L["Names are %d px high."]:format(now.near)
+	if now.held == "max" then
+		line = line .. " " .. L["Max size holds them (they would be %d px)."]:format(now.raw)
+	elseif now.held == "min" then
+		line = line .. " " .. L["Min size holds them (they would be %d px)."]:format(now.raw)
+	end
+	return line
+end
+
 -- The lines /cine why gives for a name over a head: its size now and each
 -- thing that made it (Why.lua's ExplainOwn calls this with the text, only
 -- when you point at one). Not on any per-frame path.
@@ -1616,7 +1669,7 @@ function ns.PlateNameWhyLines(text)
 		return out
 	end
 	if Style("plateNameSizeBy") == "flat" then
-		out[#out + 1] = L["Size by Flat pixels: %d px high at any zoom"]:format(tonumber(Style("plateNameFlatPx")) or 16)
+		out[#out + 1] = L["Names are Exact pixels: %d px high at any zoom"]:format(tonumber(text.px) or 0)
 	elseif Style("plateNameSizeBy") == "fixed" then
 		out[#out + 1] = L["Size by Fixed: one size at any zoom, as at zoom %d"]:format(ns.PLATE_NAME_REACH.FIXED_ZOOM)
 	else

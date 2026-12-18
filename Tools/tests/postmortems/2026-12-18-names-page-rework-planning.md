@@ -1,5 +1,5 @@
 # Post-mortem: Names page rework planning
-Date: 2026-12-18. Runs: 18 (budget 3), 5+ wasted (runs 12 to 18 below). Ledger: Tools/tests/namestylepage.md
+Date: 2026-12-18. Runs: 20 (budget 3), 5+ wasted (runs 12 to 20 below). Ledger: Tools/tests/namestylepage.md
 
 ## Runs (from the queue's history)
   run 1 qb0a7 namestylepage  | why first | forever DONE pass=11 fail=2  WASTED (test-bug)
@@ -53,3 +53,17 @@ cause: test-bug
 - Options.lua: ns.nameStyleTabHosts exposes the tab frames to the test.
 - Dev/NameStylePageTest.lua step 8 scroll: sweeps Default, its last tab and Friendly players at 0/40/160/400/bottom; card sides constant and 6+ inside the view, rows 6+ inside the card, held band inside the view, the stage not visible on the Size tab (unscrolled, picked while held, at the top, 120 down), each with a shot; Page() picks the Style tab itself (ns.ShowHubPage).
 - Not covered: other Look C pages that pin (Nameplate Style), the Position tab's own scroll, gamepad, retail.
+
+## Runs 19 and 20 (the Size tab rework, the user: "Size by changes nothing you can see", then "build the full version")
+- 19 q56c2 (full): 148 pass, 1 fail. Every Names are choice clicked; Never smaller / bigger than and Far names live under Follow zoom and One size, greyed under Exact pixels; the line says Default's 20 px under Exact; 0 collisions; errors +0, blocked +0. The fail was the test's: it set a number box's text with SetText and read the setting, but the box saves only what is typed (OnTextChanged's `typed`) or scrolled.
+- 20 qdbdb (sizemode only): 29 pass, 0 fail. The wheel saves Default's Max (24 -> 25); the line measures near 20 / far 16 and says "Max size holds them (they would be 20 px)" on a made-up measure.
+- Wasted: none of the two; run 19 was one test bug, found and fixed in a 29-check step run.
+- What would have caught it: reading BoxLine's handlers (Options.lua:808, `self.edited` set only by typed input) before writing the check; the first queue attempt (step number 6) was refused by the queue, which works as designed.
+- A gap the log showed: no nameplate was in view, so the line's near / far / held text was never produced in run 19. Found by reading the log, not by the run.
+
+## Changes made because of runs 19 and 20
+- Dev/NameStylePageTest.lua step sizemode: clicks each choice as a player does, reads what is live and greyed, the line, an audit and a shot each; the Max check uses the box's wheel script (the player's path); `proven = qdbdb`.
+- Plates/PlateParts.lua ns.NameSizeNow(measure) / ns.NameSizeLine(measure): an optional measure ({ pxPer, scaleRatio }) so a test with no nameplate on screen still produces the line's numbers through the plates' own Solve; Tools/offline/namesizing.lua checks it (near, far, held, the words).
+- Plates/NameRowLook.lua ns.MigrateNameExactPx(Table): Flat players keep every name's size; Tools/offline/nameexactpx.lua (90 checks, every saved table), declared as nameExactPxV1 in Tools/upgrade-declared.txt.
+- Tools/offline/namesizing.lua and Dev/NameSizingPageTest.lua: their Flat expectations became Exact pixels (Size in px, no Min / Max); this is the Flat change the user asked for.
+- Not covered: Retail (no Size tab), gamepad, the migration on a real saved Flat profile, a kind with its own Min or Max in game, the line with a real nameplate in view.

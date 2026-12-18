@@ -179,12 +179,14 @@ if ns.NameSizingRows then
 	Check(rows.px == 20 and rows[12].out:find("^20 px"), "the page prints 20 px as 20: " .. tostring(rows[12].out))
 end
 
--- Flat pixels (Size by "flat", plateNameFlatPx): every name that many letter pixels high (times its row's Size,
--- inside Min and Max px), at any zoom, UI scale or distance; Fixed's Raise; no pixel measure yet: Fixed's size.
+-- Exact pixels (Size by "flat", 2026-12-18 the Size tab rework): a name is its row's Size in pixels (rowMul x 20),
+-- whatever Min and Max say (they are greyed there, and never hold it), at any zoom, UI scale or distance; no Far
+-- step; Fixed's Raise; no pixel measure yet: Fixed's size. (Was plateNameFlatPx x row Size, inside Min and Max:
+-- Letter height is gone, MigrateNameExactPx moves it into the Size rows. Tools/offline/nameexactpx.lua.)
 do
 	local bad, tried, moved, noMeasure = 0, 0, 0, 0
 	local seen = {}
-	for _, flat in ipairs({ 8, 16, 24, 40 }) do
+	for _, flat in ipairs({ 16, 40 }) do -- (plateNameFlatPx is no longer read: both must give the same)
 		for _, mul in ipairs({ 0.8, 1, 1.5 }) do
 			for _, mm in ipairs({ { 8, 24 }, { 0, 0 }, { 20, 12 } }) do
 				for _, zoom in ipairs({ 0, 4, 12, 39 }) do
@@ -196,10 +198,7 @@ do
 								local t = { plate = plate, pxPer = per, minPx = mm[1], maxPx = mm[2], rowMul = mul }
 								Update(t)
 								tried = tried + 1
-								local want = flat * mul
-								if mm[2] > 0 and want > mm[2] then want = mm[2] end
-								if mm[1] > 0 and want < mm[1] then want = mm[1] end
-								want = math.floor(want + 0.5)
+								local want = math.floor(20 * mul + 0.5)
 								if t.px ~= want then
 									bad = bad + 1
 									if bad <= 4 then print(("  flat %s x %s min %s max %s zoom %s ui %s out %s per %s: px %s want %s"):format(flat, mul,
@@ -215,8 +214,8 @@ do
 			end
 		end
 	end
-	Check(bad == 0, ("Flat: letters are the box x row Size, inside Min and Max, in %d cases (%d differ)"):format(tried, bad))
-	Check(moved == 0, ("Flat: zoom, UI scale and the Far step never change the height (%d did)"):format(moved))
+	Check(bad == 0, ("Exact pixels: letters are the row's Size in px, Min and Max never hold them, in %d cases (%d differ)"):format(tried, bad))
+	Check(moved == 0, ("Exact pixels: zoom, UI scale and the Far step never change the height (%d did)"):format(moved))
 	-- (No measure yet: Fixed's size and Raise; and Raise is Fixed's with a measure too.)
 	for _, ui in ipairs({ 0.5, 0.64, 1.0 }) do
 		Apply({ by = "fixed", zoom = 12, ui = ui, out = false, step = 1, smooth = true })
@@ -232,6 +231,27 @@ do
 	Check(noMeasure == 0, "Flat with no measure yet is Fixed's size; its Raise is always Fixed's")
 	-- Off: Flat never changes Fixed and Zoom (the golden above), and a save without the key reads Flat as 16.
 	Check(ns.DEFAULTS.plateNameFlatPx == 16 and ns.DEFAULTS.plateNameSizeBy == "fixed", "defaults: Size by stays Fixed, Flat pixels starts at 16")
+end
+
+-- The Size tab's line (ns.NameSizeNow / NameSizeLine, 2026-12-18): near and far through the plates' own Solve,
+-- Max holding it with what it would be, Exact pixels without a plate.
+do
+	Apply({ by = "fixed", zoom = 4, ui = 0.64, out = false, step = 0.8, smooth = true })
+	ns.db.plateNameMaxPx, ns.db.plateNameMinPx, ns.db.plateNameFarStep, ns.db.plateNameSizePx = 80, 6, 0.8, 20
+	local now = ns.NameSizeNow and ns.NameSizeNow({ pxPer = 21, scaleRatio = 1 })
+	Check(now ~= nil and now.near and now.far and now.near > 0 and now.far < now.near and now.held == nil,
+		("the line measures near %s and far %s (smaller by the step), nothing holding"):format(tostring(now and now.near), tostring(now and now.far)))
+	local cap = math.max(12, math.floor((now and now.near or 24) / 2))
+	ns.db.plateNameMaxPx = cap
+	local held = ns.NameSizeNow({ pxPer = 21, scaleRatio = 1 })
+	Check(held and held.held == "max" and held.near == cap and held.raw >= (now and now.near or 0) - 1,
+		("Max %s holds it: near %s, would be %s"):format(cap, tostring(held and held.near), tostring(held and held.raw)))
+	local words = ns.NameSizeLine and ns.NameSizeLine({ pxPer = 21, scaleRatio = 1 })
+	Check(words and words:find("Max size holds them (they would be 20 px)", 1, true) ~= nil, "the line says Max holds them: " .. tostring(words))
+	ns.db.plateNameSizeBy = "flat"
+	local exact = ns.NameSizeNow()
+	Check(exact and exact.exact == 20 and ns.NameSizeLine():find("20 px", 1, true) ~= nil, "Exact pixels: the line says Default's 20 px with no plate")
+	ns.db.plateNameMaxPx, ns.db.plateNameMinPx, ns.db.plateNameFarStep, ns.db.plateNameSizePx, ns.db.plateNameSizeBy = nil, nil, nil, nil, nil
 end
 
 -- No copy of a sizing constant in the page: it reads ns.PLATE_NAME_REACH and the code's own functions.

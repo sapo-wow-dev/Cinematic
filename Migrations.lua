@@ -8613,6 +8613,13 @@ STEPS[#STEPS + 1] = function()
 	if ns.MigrateNamePixels then ns.MigrateNamePixels() end
 end
 
+-- Size by Flat pixels became Exact pixels (the Size tab, 2026-12-18): a name is its row's Size in pixels;
+-- Letter height, Min and Max no longer take part. Every table with Size by Flat has its rows' pixels
+-- rewritten to what they drew, so names keep their size. After the step above (it needs SizePx).
+STEPS[#STEPS + 1] = function()
+	if ns.MigrateNameExactPx then ns.MigrateNameExactPx() end
+end
+
 -- Emote Vision's Classic card is the rounded one ("classic2") since 2026-12-18; the first
 -- Classic stays as "classic". The default is the new one, so anyone who has Cinematic and
 -- never picked a look would see it change: "classic" is written where none is saved (the

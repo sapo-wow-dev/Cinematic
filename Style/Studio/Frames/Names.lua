@@ -283,6 +283,15 @@ local function Reacting(_, v)
 	return mode ~= "one" and mode ~= false and mode ~= "game"
 end
 local function Has(part) return function(row) local p = Parts(row) return row ~= "all" and (not p or p[part] == true) end end
+-- A kind's own Min or Max size (Default's are on the Size tab since 2026-12-18): shown only where one is saved.
+local function OwnLimit(setting)
+	return function(row)
+		if row == "all" then return false end
+		local db = ns.GetDB()
+		local value = db and db[ns.NameLookKey(row, setting)]
+		return value ~= nil and value ~= "inherit"
+	end
+end
 
 -- How far names are: our own sizing on WoW Forever (PlateParts' Look), retail's
 -- plates size themselves. The stage draws names near or far (ns.NameStageScale).
@@ -440,10 +449,10 @@ ns.StyleFrame("names", {
 				-- (2026-12-15, a player's names "really tiny" until targeted: no name is
 				-- drawn under this many pixels, whatever shrinks it. PlateParts' UpdateLook.)
 				N(R.Slider(nil, L["Min size"], 6, 30, 1, "px", { tip = L["No name is drawn smaller than this many pixels."] }),
-					"MinPx"),
+					"MinPx", OwnLimit("MinPx")), -- (Default's are on the Size tab since 2026-12-18; a kind's own stays here, x and all)
 				-- (Max size: 24 px by default, a safeguard. 2026-12-16.)
 				N(R.Slider(nil, L["Max size"], 12, 80, 1, "px",
-					{ tip = L["No name is drawn bigger than this many pixels."] }), "MaxPx"),
+					{ tip = L["No name is drawn bigger than this many pixels."] }), "MaxPx", OwnLimit("MaxPx")),
 				nameOutline, nameOutlineColor),
 			R.Group("Text",
 				ColorBy("all", { GAME, SEE_YOU, CLASS, PLATES }),

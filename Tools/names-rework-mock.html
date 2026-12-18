@@ -183,6 +183,7 @@ background:radial-gradient(ellipse at 50% 40%,#2c3945,#141b22 70%);padding:12px;
 <button data-v="look" aria-pressed="true">1 · Look</button>
 <button data-v="dist" aria-pressed="false">2 · Size and distance</button>
 <button data-v="g3" aria-pressed="false">3 · Previewer grid 3×3</button>
+<button data-v="size" aria-pressed="false">4 · Size, one idea (today vs proposed)</button>
 </div>
 
 <!-- ============ 1 LOOK ============ -->
@@ -249,6 +250,26 @@ background:radial-gradient(ellipse at 50% 40%,#2c3945,#141b22 70%);padding:12px;
 <div class="samp" id="samp"></div>
 <div class="foot"><span>Three sample names at 10, 35 and 52 yards. The last is the game's own (italic).</span></div>
 </div></div></div>
+</section>
+
+<!-- ============ 4 SIZE, ONE IDEA ============ -->
+<section class="view" id="v-size">
+<p class="note"><b>Size, one idea.</b> Flip between <b>Today</b> and <b>Proposed</b>. Drag Size, Min, Max, Far names, and the camera zoom; the three names on the stage show what is really drawn on screen, in pixels. Today the page has three pixel numbers (Size, Letter height, Min and Max) and none says what you will see. Proposed: one mode choice, and the controls that do nothing in that mode grey out. Numbers are made up; where each setting lives is real.</p>
+<div class="g3ctl" id="szver"><span style="color:var(--dim);font-size:12px;align-self:center">Page</span>
+<button data-ver="today" aria-pressed="false">Today</button><button data-ver="new" aria-pressed="true">Proposed</button></div>
+<div class="win">
+<div class="title"><h2>Names</h2><span class="crumb">Interface › Nameplates</span><span class="pill">● On</span></div>
+<div class="pagetabs"><span class="pt">Show</span><span class="pt on">Style ▾</span></div>
+<div class="subrow" id="szsub"><span class="pt on" data-t="look" style="cursor:pointer">Look</span><span class="pt" data-t="size" style="cursor:pointer">Size and distance</span></div>
+<div class="body">
+<div class="stage" id="szstage"><div class="chipbar"><span class="chip">Camera zoom <span style="color:var(--dim)">(mock: the wheel in game)</span> <input type="range" id="sz_zoom" min="0" max="12" value="4" style="width:110px;accent-color:#e2b53f"><b id="sz_zoomv" style="color:var(--gold)">4</b></span></div>
+<div id="szprev" style="position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:34px 12px 8px"></div><div class="ground"></div><div class="legend">Names as drawn on screen, in pixels</div></div>
+<div id="szp-look" class="look"><div class="vlist"><div class="vi root on">Default <small>all names</small></div><div class="vi d1">Your target</div><div class="vi d1">Friendly players</div><div class="vi d2">Group members</div><div class="vi d1">Enemy players</div><div class="vi d1">Hostile NPCs</div><div class="vi d1">Neutral NPCs</div><div class="vi d1">Friendly NPCs</div><div class="vi d1">Service NPCs</div></div><div><div class="folders" style="margin-top:0"><div class="ft on">Name</div><div class="ft">Second line</div><div class="ft">Shadow &amp; glow</div><div class="ft">Position</div></div><div class="sc" id="szname"></div></div></div>
+<div id="szp-size" style="margin-top:12px;display:none"><div class="sc" id="sztab"></div></div>
+</div></div>
+<div class="g3num" id="szsum" style="max-width:90ch"></div>
+<h3 class="sec" style="margin-top:16px">Walkthroughs: what the player does</h3>
+<div class="two" id="szwalk"></div>
 </section>
 
 <div style="margin-top:26px">
@@ -443,6 +464,112 @@ function draw(){
 document.getElementById('g3size').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;px=+b.dataset.px;
  this.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});draw()});
 draw();
+})();
+</script>
+<script>
+/* View 4: Size, one idea. Made-up model: a name's base height is 28 - 2 x camera zoom px (Follow zoom) or 20 px (One size, as at zoom 4);
+   Size is a share of it (px over 20); Far names multiplies past 28 yd; Min and Max hold the result; whole pixels. */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var S={ver:'new',mode:'fixed',size:20,sizeX:16,minPx:8,maxPx:24,flatPx:16,far:0.8,zoom:4};
+var MODE={today:[['zoom','Zoom'],['fixed','Fixed'],['flat','Flat pixels']],new:[['zoom','Follow zoom'],['fixed','One size'],['flat','Exact pixels']]};
+var FAR=[[1,'Same size'],[0.9,'A bit smaller'],[0.8,'Smaller'],[0.65,'Much smaller']];
+var SAMP=[{n:'Grukk',yd:10,ours:true},{n:'Vessa',yd:35,ours:true},{n:'Thorne',yd:52,ours:false}];
+function fld(lbl,inner){var d=document.createElement('div');d.className='fld own';d.innerHTML='<label>'+lbl+'</label><div class="ctl2">'+inner+'</div>';return d}
+function rng(id,min,max,val){return '<input type="range" id="'+id+'" min="'+min+'" max="'+max+'" value="'+val+'" style="flex:1;accent-color:#e2b53f"><b id="'+id+'v" style="min-width:44px">'+val+' px</b>'}
+var fSize=fld('<span id="szlbl">Size</span>',rng('sz_size',6,80,S.size));
+var fMin=fld('<span id="minlbl">Min size</span>',rng('sz_min',6,30,S.minPx));
+var fMax=fld('<span id="maxlbl">Max size</span>',rng('sz_max',12,80,S.maxPx));
+var fMode=fld('<span id="modelbl">Size by</span>','<span class="seg" id="sz_mode"></span>');
+var fFlat=fld('Letter height <span class="inh">(Flat pixels only)</span>',rng('sz_flat',6,60,S.flatPx));
+var fFar=fld('Far names','<span class="seg" id="sz_far"></span>');
+var live=document.createElement('div');live.className='inh';live.id='sz_live';live.style.cssText='margin-top:8px;font-size:12px;color:#e9e3d6;border-left:3px solid #e2b53f;padding-left:10px';
+var ruler=document.createElement('div');
+ruler.innerHTML='<div style="display:flex;height:22px;border-radius:5px;overflow:hidden;font-size:11px;margin:2px 0 4px"><div style="width:46.7%;background:#1a2a1c;color:#b7e0ba;padding:2px 8px">Close</div><div style="width:28.3%;background:#2a2414;color:#ecd08a;padding:2px 8px">Far</div><div style="width:25%;background:#1c2430;color:#a9c8ee;padding:2px 8px">The game\'s own</div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:#8d846f;margin-bottom:8px"><span>0</span><span>28 yd</span><span>45 yd</span><span>60 yd</span></div>';
+function px(S,yd){var base=S.mode==='zoom'?Math.max(6,28-2*S.zoom):20,raw,held=null,r;
+ if(S.mode==='flat'){raw=S.ver==='new'?S.sizeX:S.flatPx*S.size/20}
+ else raw=base*S.size/20*(yd>28?S.far:1);
+ r=raw;
+ if(!(S.ver==='new'&&S.mode==='flat')){
+  if(S.maxPx>0&&r>S.maxPx){r=S.maxPx;held='max'}
+  if(S.minPx>0&&r<S.minPx){r=S.minPx;held='min'}}
+ return {px:Math.round(r),raw:Math.round(raw),held:held}}
+function dummy(lbl,inner){var d=document.createElement('div');d.className='fld';d.innerHTML='<label>'+lbl+'</label><div class="ctl2">'+inner+'</div>';return d}
+$('szsub').addEventListener('click',function(e){var t=e.target.closest('[data-t]');if(!t)return;
+ this.querySelectorAll('.pt').forEach(function(x){x.className='pt'+(x===t?' on':'')});
+ $('szp-look').style.display=t.dataset.t==='look'?'':'none';$('szp-size').style.display=t.dataset.t==='size'?'':'none'});
+function build(){
+ var a=$('szname'),b=$('sztab');a.innerHTML='';b.innerHTML='';
+ a.appendChild(dummy('Font','<span class="dd">The game\'s</span>'));
+ a.appendChild(fSize);
+ a.appendChild(dummy('Opacity','<span class="dd">100%</span>'));
+ b.appendChild(ruler);b.appendChild(fMode);
+ if(S.ver==='today'){a.appendChild(fMin);a.appendChild(fMax);b.appendChild(fFlat);b.appendChild(fFar)}
+ else{b.appendChild(fFar);b.appendChild(fMin);b.appendChild(fMax);b.appendChild(live)}
+ $('modelbl').textContent=S.ver==='today'?'Size by':'Names are';
+ $('minlbl').textContent=S.ver==='today'?'Min size':'Never smaller than';
+ $('maxlbl').textContent=S.ver==='today'?'Max size':'Never bigger than';
+ $('sz_mode').innerHTML=MODE[S.ver].map(function(m){return '<b data-m="'+m[0]+'">'+m[1]+'</b>'}).join('');
+ $('sz_far').innerHTML=FAR.map(function(m){return '<b data-f="'+m[0]+'">'+m[1]+'</b>'}).join('');
+ update()}
+function off(el,yes){el.style.opacity=yes?'.4':'';el.style.pointerEvents=yes?'none':'';el.querySelectorAll('input').forEach(function(i){i.disabled=yes})}
+function update(){
+ var flat=S.mode==='flat',nw=S.ver==='new';
+ var sv=nw&&flat?S.sizeX:S.size;
+ var sl=$('sz_size');sl.min=nw&&flat?4:6;sl.max=80;sl.value=sv;$('sz_sizev').textContent=sv+' px';
+ $('szlbl').textContent=nw&&flat?'Size (on screen)':'Size';
+ $('sz_min').value=S.minPx;$('sz_minv').textContent=S.minPx+' px';$('sz_max').value=S.maxPx;$('sz_maxv').textContent=S.maxPx+' px';
+ fFlat.querySelector('input').value=S.flatPx;fFlat.querySelector('b').textContent=S.flatPx+' px';
+ document.querySelectorAll('#sz_mode b').forEach(function(x){x.className=x.dataset.m===S.mode?'on':''});
+ document.querySelectorAll('#sz_far b').forEach(function(x){x.className=+x.dataset.f===S.far?'on':''});
+ if(nw){off(fMin,flat);off(fMax,flat);off(fFar,flat);off(fFlat,false)}
+ else{off(fMin,false);off(fMax,false);off(fFlat,!flat);off(fFar,flat)}
+ /* live line (proposed only) */
+ var n=px(S,10),f=px(S,35);
+ if(nw){var t;
+  if(flat)t='Names are <b>'+n.px+' px</b> high at any zoom or distance.';
+  else{t='Names are <b>'+n.px+' px</b> high near, <b>'+f.px+' px</b> past 28 yd.';
+   var h=n.held||f.held;if(h)t+=' <span style="color:#e0a43a">'+(h==='max'?'Max':'Min')+' size holds them (they would be '+(n.held?n.raw:f.raw)+' px).</span>'}
+  live.innerHTML=t}
+ /* preview */
+ $('sz_zoomv').textContent=S.zoom;$('sz_zoom').disabled=S.mode!=='zoom';$('sz_zoom').parentNode.style.opacity=S.mode==='zoom'?'':'.5';
+ $('szprev').innerHTML=SAMP.map(function(s){var r=s.ours?px(S,s.yd):{px:12,raw:12,held:null};
+  var cap=s.ours?r.px+' px':'12 px, the game\'s',tag='';
+  if(r.held&&nw)tag='<span style="font-size:11px;color:#e0a43a">held by '+(r.held==='max'?'Max':'Min')+' (would be '+r.raw+' px)</span>';
+  return '<div style="text-align:center;padding:8px 4px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:120px">'
+  +'<div style="font:600 '+Math.min(r.px,80)+'px/1.05 var(--body);text-shadow:0 1px 2px #000;white-space:nowrap;'+(s.ours?'color:#ff6a58':'color:#c9d4e4;font-style:italic')+'">'+s.n+'</div>'
+  +'<div style="font-size:12px;color:var(--gold);margin-top:6px">'+cap+'</div>'+tag
+  +'<div style="font-size:11px;color:#8d846f">'+s.yd+' yd'+(s.ours?'':' · beyond 45 yd')+'</div></div>'}).join('');
+ $('szsum').innerHTML=nw?'Proposed: the line under the Size tab and the number under each name say the same thing, so you never have to work it out. Switch to <b>Today</b> and the same names appear, but the page has no such line.'
+  :'Today: the page never shows these numbers. Size 20 px does not mean 20 px on screen; Min and Max are the only real pixels, and they stay live in every mode.'}
+$('szname').addEventListener('input',function(e){var v=+e.target.value;
+ if(e.target.id==='sz_size'){if(S.ver==='new'&&S.mode==='flat')S.sizeX=v;else S.size=v}
+ else if(e.target.id==='sz_min')S.minPx=v;else if(e.target.id==='sz_max')S.maxPx=v;update()});
+$('sztab').addEventListener('input',function(e){var v=+e.target.value;
+ if(e.target.id==='sz_min')S.minPx=v;else if(e.target.id==='sz_max')S.maxPx=v;else if(e.target.id==='sz_flat')S.flatPx=v;update()});
+$('sztab').addEventListener('click',function(e){var b=e.target.closest('b[data-m],b[data-f]');if(!b)return;
+ if(b.dataset.f){S.far=+b.dataset.f;update();return}
+ var to=b.dataset.m,from=S.mode;if(to===from)return;
+ if(S.ver==='new'){
+  if(to==='flat'){S.sizeX=px(S,10).px}
+  else if(from==='flat'){var base=to==='zoom'?Math.max(6,28-2*S.zoom):20;S.size=Math.max(6,Math.min(80,Math.round(S.sizeX/base*20)))}}
+ S.mode=to;update()});
+$('sz_zoom').addEventListener('input',function(e){S.zoom=+e.target.value;update()});
+$('szver').addEventListener('click',function(e){var b=e.target.closest('button[data-ver]');if(!b||b.dataset.ver===S.ver)return;
+ if(S.mode==='flat'){
+  if(b.dataset.ver==='new'){S.sizeX=Math.round(S.flatPx*S.size/20)}
+  else{S.flatPx=S.sizeX;S.size=20}}
+ S.ver=b.dataset.ver;this.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});build()});
+$('szwalk').innerHTML=
+ '<div class="sc"><h3 class="sec">Today</h3><ol style="margin:0;padding-left:18px;color:#cfc6b4;font-size:13px">'
+ +'<li><b>"My names are too small."</b> Look tab › Size up. Past 24 px nothing changes (Max size holds it, and nothing says so). Find Max size on the same tab, raise it. If Size by is Flat pixels, the height is on the Size tab and Size multiplies it as well.</li>'
+ +'<li style="margin-top:8px"><b>"Same size at any zoom."</b> Size tab › Size by › Fixed. Then Size on the Look tab is still a share of the game\'s, not pixels on screen.</li>'
+ +'<li style="margin-top:8px"><b>"Far names are tiny."</b> Size tab › Far names › Same size. Greyed under Flat pixels, with no sign why.</li></ol></div>'
+ +'<div class="sc"><h3 class="sec">Proposed</h3><ol style="margin:0;padding-left:18px;color:#cfc6b4;font-size:13px">'
+ +'<li><b>"My names are too small."</b> Size tab › Exact pixels, then Size on the Look tab is the pixels you see. Min, Max and Far names grey out: they would do nothing. Or stay on One size: Size is still a share, and a tag under the name says when Max holds it.</li>'
+ +'<li style="margin-top:8px"><b>"Same size at any zoom."</b> Size tab › One size (or Exact pixels, if you want the number).</li>'
+ +'<li style="margin-top:8px"><b>"Far names are tiny."</b> Size tab › Far names, in the same group as Never smaller / bigger than, so a far name is held where you set it. Greyed only in Exact pixels.</li></ol></div>';
+build();
 })();
 </script>
 </body>

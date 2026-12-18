@@ -1551,7 +1551,9 @@ DEFAULTS.plateNameFarY = -38
 -- above), "fixed" one size, as at zoom 4 (PlateParts' FIXED_ZOOM).
 -- Fixed to start (the user, 2026-11-23: "make fixed zoom default").
 DEFAULTS.plateNameSizeBy = "fixed"
--- ("flat": every name that many letter pixels high at any zoom or distance, times its row's
+-- (2026-12-18: "flat" is Exact pixels on the page: a name is its row's Size in px, and plateNameFlatPx below
+-- is no longer read; MigrateNameExactPx (NameRowLook.lua) moved it into the Size rows. It stays here for
+-- that migration and for old saves. Before: "flat": every name that many letter pixels high at any zoom or distance, times its row's
 -- Size, inside Min and Max size; Fixed's Raise. 2026-12-17, the user's ask. Read only with Flat.)
 DEFAULTS.plateNameFlatPx = 16
 -- Forever: Far names smaller's one step past ~40 yards from the camera

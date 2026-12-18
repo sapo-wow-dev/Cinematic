@@ -599,6 +599,102 @@ function ns.MigrateNamePixels()
 	db.nameSizePxV1 = true
 end
 
+-- 2026-12-18 (the Name Style Size tab rework, Tools/names-rework-plan.md): "Flat pixels" became "Exact
+-- pixels". A name was Letter height (plateNameFlatPx) x its row's Size over 20, held inside Min and Max;
+-- now it is its row's Size in pixels, and Min, Max and Letter height take no part. A saved table with Size
+-- by "flat" gets each row's SizePx (and Line2Px, the same size share of its name) rewritten to the pixels
+-- it drew, held inside the row's Min and Max, so every name keeps its size. Declared: the rounding to
+-- whole pixels, and a row held by Min or Max keeps the held size. Other tables are not touched.
+-- Not run per frame or per plate: once at login, a few dozen keys per table.
+function ns.MigrateNameExactPxTable(t)
+	if type(t) ~= "table" or t.plateNameSizeBy ~= "flat" then return 0 end
+	local flatPx = tonumber(t.plateNameFlatPx) or 16
+	if flatPx <= 0 then flatPx = 16 end
+	local themed = ns.NameThemeLook and ns.NameThemeLook(t.nameTheme or "main") or nil
+	local function Prefix(row) return row == "all" and "plateName" or "nameLook" .. row end
+	local function Up(at) if at == "all" then return nil end return ROW_PARENT[at] or "all" end
+	local function Round(value) return math.max(1, math.floor(value + 0.5)) end
+	-- (A row's number up its chain: its own, the parent's..., the theme's, the game's; zero counts, Max off is 0.)
+	local function Chain(row, setting, game)
+		local at = row
+		while at do
+			local value = tonumber(t[Prefix(at) .. setting])
+			if value then return value end
+			at = Up(at)
+		end
+		local themeValue = themed and tonumber(themed[setting])
+		if themeValue ~= nil then return themeValue end
+		return game
+	end
+	local function OldName(row)
+		local at = row
+		while at do
+			local px = tonumber(t[Prefix(at) .. "SizePx"])
+			if px and px > 0 then return px end
+			at = Up(at)
+		end
+		return themed and themed.Size and Round(themed.Size * PX_BASE) or PX_BASE
+	end
+	local function OldLine(row) return Chain(row, "Line2Px", PX_BASE) end
+	local drawn = {}
+	for _, each in ipairs(ns.NAME_ROWS) do
+		local row = each.key
+		local px = flatPx * OldName(row) / PX_BASE
+		local min, max = Chain(row, "MinPx", GAME.MinPx), Chain(row, "MaxPx", GAME.MaxPx)
+		if max > 0 and px > max then px = max end
+		if min > 0 and px < min then px = min end
+		drawn[row] = { name = Round(px), line = Round(px * OldLine(row) / OldName(row)) }
+	end
+	local changed = 0
+	-- (Rows in the order they go by: a parent's pixels are in place before the rows under it.)
+	for _, each in ipairs(ns.NAME_ROWS) do
+		local row = each.key
+		for _, setting in ipairs({ "SizePx", "Line2Px" }) do
+			local want = drawn[row][setting == "SizePx" and "name" or "line"]
+			local at, now = row, nil
+			while at and not now do
+				now = tonumber(t[Prefix(at) .. setting])
+				if now and now <= 0 then now = nil end
+				at = Up(at)
+			end
+			if not now then
+				now = setting == "SizePx" and (themed and themed.Size and Round(themed.Size * PX_BASE) or PX_BASE) or PX_BASE
+			end
+			if now ~= want or row == "all" then
+				if t[Prefix(row) .. setting] ~= want then changed = changed + 1 end
+				t[Prefix(row) .. setting] = want
+			end
+		end
+	end
+	return changed
+end
+function ns.MigrateNameExactPx()
+	local db = ns.db
+	if not db or db.nameExactPxV1 then return end
+	local function Each(fn)
+		fn(db)
+		for _, saved in pairs(db.profiles or {}) do
+			if type(saved) == "table" then
+				fn(saved)
+				fn(saved.settings)
+			end
+		end
+		for _, point in pairs(db.profileResetPoints or {}) do fn(point) end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do
+			for _, backup in pairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then fn(backup.settings) end
+			end
+		end
+		for _, gone in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			for _, backup in pairs(type(gone) == "table" and type(gone.backups) == "table" and gone.backups or {}) do
+				if type(backup) == "table" then fn(backup.settings) end
+			end
+		end
+	end
+	Each(ns.MigrateNameExactPxTable)
+	db.nameExactPxV1 = true
+end
+
 -- The second line's letters as a row has them (the plates' and the Name
 -- Style preview's, 2026-11-17): the name's while it matches the name
 -- (Line2Match), else its own. S(setting): the row's value. Gives { font,
