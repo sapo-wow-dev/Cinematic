@@ -386,6 +386,7 @@ ns.AddonKit.TOUCHES = {
 	"Settings",
 	"SettingsPanel",
 	"ShapeshiftButton#",
+	"Shared",
 	"SharedTooltip_SetBackdropStyle",
 	"ShoppingTooltip#",
 	"ShowUIPanel",

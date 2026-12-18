@@ -34,6 +34,8 @@ local function Make(name, parent, rect, mouse)
 	frame.GetEffectiveScale = function() return 1 end
 	frame.IsVisible = function() return true end
 	frame.IsMouseEnabled = function() return mouse end
+	-- (Frames.lua IsIconNear asks motion first since 986808b0: the stand-in answers as the game's icons do.)
+	frame.IsMouseMotionEnabled = function() return mouse end
 	frame.IsForbidden = function() return false end
 	frame.IsMouseOver = function(_, top, bottom, left, right)
 		return cx >= rect[1] + (left or 0) and cx <= rect[1] + rect[3] + (right or 0)

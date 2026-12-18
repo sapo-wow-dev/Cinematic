@@ -307,6 +307,9 @@ local function RunMode(mode)
 	db.shoulderCamFramesStrength, db.shoulderCamBackAfter = 1, 0
 	db.shoulderCamFakeSelf = true
 	db.idleOrbit, db.idleOrbitDelay = true, 6
+	-- (The Calm Timer as a player from before 2026-12-17 has it, 60 s: at the new default, 30 s, its end
+	-- (a known wake) falls inside the busy 3 s window and adds a decision to the standing-still timer's.)
+	db.calmTime = 60
 	cvars.cameraFov, cvars.CameraKeepCharacterCentered = "90", "1"
 	cast:ClearAllPoints()
 	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)

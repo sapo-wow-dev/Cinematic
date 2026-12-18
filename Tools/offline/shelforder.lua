@@ -72,7 +72,13 @@ local tabs, lastTab = {}, 0
 for hub in sections:gmatch('{%s*"([^"]+)"') do
 	tabs[#tabs + 1] = hub
 	local at = place[hub]
-	if not at then
+	if hub == "Overview" then
+		-- The Overview first, 2026-12-17: a tab only, no line of its own in the left list.
+		if #tabs ~= 1 then
+			fails = fails + 1
+			print("FAIL Cinematic tab Overview: wanted first")
+		end
+	elseif not at then
 		fails = fails + 1
 		print("FAIL Cinematic tab " .. hub .. ": not in menu.order")
 	elseif at < lastTab then

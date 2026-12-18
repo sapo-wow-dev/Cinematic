@@ -3,7 +3,7 @@ Fix: the path's "Cinematic" crumb and /cine, with a Style page open in the Cinem
 Found by: audit 2026-12-17 (checkup review of v2.1.63..HEAD)
 Code: Options.lua: ns.ShowHubTab (callers: the crumb, Options.lua ~4702; ns.OpenOptions with no page, ~26643)
 Clients: both
-Base: b53233d6
+Base: v2.1.63
 
 ## Before / after
 - Before: from a Style page, the Cinematic crumb or /cine showed Style's old card list, no tab lit, no way to tell where you are.
@@ -24,8 +24,9 @@ Test: Tools/offline/hubtabbackmatrix.lua retail
 ## Meant to change
 | Matrix | Cell | Before | After |
 |--------|------|--------|-------|
-| hubtabback | path=crumb hub=in | in-page=nil drawn=hub6 | in-page=nil drawn=overview |
-| hubtabback | path=cine hub=in | in-page=nil drawn=hub6 | in-page=nil drawn=overview |
+| hubtabback | path=crumb hub=in | in-page=nil drawn=hub5 | in-page=nil drawn=overview |
+| hubtabback | path=cine hub=in | in-page=nil drawn=hub5 | in-page=nil drawn=overview |
+| hubtabback | path=hubpage | in-page=Style drawn=hub5 | in-page=Style drawn=hub6 |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |

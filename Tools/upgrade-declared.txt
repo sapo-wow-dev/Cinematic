@@ -111,3 +111,11 @@ NEW ON tabOn:Shoulder Cam/page:mouselook | the Shoulder Cam page's new Mouse Loo
 since v2.1.62
 UPDATE hoverWhenV1 | Hover Groups' When button (Any time, Only out of combat, Only in combat) became the Show in row every page has; the once-only update writes each group's old when as the same rule ("not combat" / "combat") over live settings, saved profiles and reset points, so what the mouse brings up and when stays the same (b80d861f, the user's OK 2026-12-17)
 DROPPED hoverGroups.11.when | the Raid Frame Manager group's when ("calm") moves into its Show in row as the rule "not combat" by hoverWhenV1, so nothing changes for the player (b80d861f, the user's OK 2026-12-17)
+
+
+since v2.1.63
+UPDATE calmTimeKeepV1 | the Calm Timer starts at 30 for new installs (d48f7a14, the user 2026-12-17); an existing player's live settings, saved profile copies and reset points without calmTime get 60, so nothing changes for them
+NEW ON wheelZoomFast | a Wheel Zoom option (b05b6a19) that does nothing until the new Wheel Zoom tab's own switch, off to start, is turned on
+NEW ON tabOn:Profiler/tab:1 | the Profiler page now has three tabs (Recording, By feature, Performance mode: 0a50f6a0-era commits 0beca02b, a753e4fe); a tab is on as a page piece, its Performance mode switches are off to start, nothing runs for a player until they turn one on
+NEW ON tabOn:Profiler/tab:2 | the Profiler page now has three tabs (Recording, By feature, Performance mode: 0a50f6a0-era commits 0beca02b, a753e4fe); a tab is on as a page piece, its Performance mode switches are off to start, nothing runs for a player until they turn one on
+NEW ON tabOn:Profiler/tab:3 | the Profiler page now has three tabs (Recording, By feature, Performance mode: 0a50f6a0-era commits 0beca02b, a753e4fe); a tab is on as a page piece, its Performance mode switches are off to start, nothing runs for a player until they turn one on

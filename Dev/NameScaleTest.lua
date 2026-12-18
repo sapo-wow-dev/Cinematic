@@ -1085,7 +1085,7 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 	cineMode = true,
 	settings = { "plateNameStyle", "plateNameSizeBy", "plateNameFarStep" },
 	cvars = { "nameplateMinScale", "nameplateMaxScaleDistance", "nameplateMinScaleDistance", "nameplateSelectedScale" },
-	needs = "for the target step: out of a fight, near a friendly NPC whose name shows over its head",
+	needs = "for the target step: out of a fight, near a friendly NPC whose name shows over its head; for selectedplate: an enemy targeted, out of a fight",
 	context = function()
 		local set = ns.plates and ns.plates.FAR_NAME_CVARS
 		return ("Size by %s, Far names %s, set held %s at %s, CineMode %s"):format(tostring(ns.db.plateNameSizeBy),
@@ -1322,6 +1322,123 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 			r:Verdict(okAll, "the new way: name and title at the UI's scale at every setting (" .. table.concat(line, "; ") .. ")")
 			r:Verdict(new[1.5].watching, "the setting's change started the watch by itself (CVAR_UPDATE)")
 			SetCVar("nameplateSelectedScale", was)
+		end },
+		-- (The user, 2026-12-17: "why are nameplates getting bigger when i target
+		-- them?" Two shots, an enemy plate targeted (bar and level box bigger) and
+		-- not. The target step above proves only OUR NAME's scale. Data before a
+		-- cause: this one measures every part of the plate, drawn width in UI
+		-- pixels, three ways: targeted as it is, untargeted (ClearTarget, the same
+		-- plate), and targeted with nameplateSelectedScale 1. At 1 the same size as
+		-- untargeted = the game's own growth; still bigger at 1 = something else
+		-- grows it, and the parts' list says what. Reads only; the target and the
+		-- setting are put back. Tools/tests/selected-plate-grows.md.)
+		{ key = "selectedplate", title = "an enemy plate targeted and not: what grows",
+			run = function(r)
+			local TS = ns.TestSteps
+			if InCombatLockdown() then return r:Skip("in a fight: the setting and the target aren't ours to change") end
+			if not TS.Need(r, "enemyTarget") then return r:Skip("no enemy targeted") end
+			local ui = UIParent:GetEffectiveScale()
+			local was = GetCVar("nameplateSelectedScale")
+			r:Keep("selected", was)
+			local plate = C_NamePlate.GetNamePlateForUnit("target")
+			if not plate then return r:Fail("the target has no plate (too far, or plates off)") end
+			local unit = TS.UnitOf(plate) or "target"
+			local guid = UnitGUID("target")
+			local text = ns.PlateNameText and ns.PlateNameText(plate)
+			local flare = _G.FlareUI
+			r:Log(("context: CineMode %s, Name Style %s, nameplateSelectedScale %s, UI scale %s, FlareUI loaded %s "
+				.. "(its Nameplates up %s), plate's unit %s, classification %s"):format(
+				tostring(ns.IsCineModeOn()), tostring(ns.db.plateNameStyle), tostring(was), TS.Show(ui),
+				tostring(C_AddOns.IsAddOnLoaded("FlareUI")),
+				tostring(type(flare) == "table" and type(flare.Nameplates) == "table" and not flare.Nameplates.standDown),
+				TS.Show(unit), TS.Show(UnitClassification and UnitClassification("target"))))
+			local function Eff(region)
+				if not region or not region.GetEffectiveScale then return nil end
+				local ok, scale = pcall(region.GetEffectiveScale, region)
+				scale = ok and TS.Num(scale)
+				return scale and ui > 0 and scale / ui or nil
+			end
+			local function F3(n) return n and ("%.3f"):format(n) or "unreadable" end
+			-- One part's drawn size in UI pixels: width and height x its effective scale.
+			local function Part(f)
+				local okW, w = pcall(f.GetWidth, f)
+				local okH, h = pcall(f.GetHeight, f)
+				local e = Eff(f)
+				w, h = okW and TS.Num(w), okH and TS.Num(h)
+				if not (w and h and e) then return nil end
+				return w * e, h * e, e
+			end
+			local function Name(f, i)
+				local okN, name = pcall(f.GetName, f)
+				local okT, kind = pcall(f.GetObjectType, f)
+				return (okN and name) or ((okT and kind or "?") .. "#" .. i)
+			end
+			local function Snap(label)
+				local s = { parts = {}, widest = 0 }
+				s.plate, s.unitFrame, s.text = Eff(plate), Eff(plate.UnitFrame), Eff(text)
+				local function Add(owner, list)
+					for i = 1, #list do
+						local f = list[i]
+						if ns.Reachable(f) then
+							local okS, shown = pcall(f.IsShown, f)
+							local w, h, e = Part(f)
+							if okS and shown and w and w > 1 and h > 1 then
+								s.parts[#s.parts + 1] = { name = owner .. "/" .. Name(f, i), w = w, h = h, e = e }
+								if w > s.widest then s.widest = w end
+							end
+						end
+					end
+				end
+				if plate.UnitFrame then Add("UnitFrame", { plate.UnitFrame:GetChildren() }) end
+				Add("plate", { plate:GetChildren() })
+				r:Log(("%s: plate eff %s, UnitFrame eff %s, our name eff %s, widest part %.1f UI px, nameplateSelectedScale %s")
+					:format(label, F3(s.plate), F3(s.unitFrame), F3(s.text), s.widest, tostring(GetCVar("nameplateSelectedScale"))))
+				for i, p in ipairs(s.parts) do
+					if i <= 14 then r:Log(("   %s: %.1f x %.1f px, eff %s"):format(p.name, p.w, p.h, F3(p.e))) end
+				end
+				return s
+			end
+			local function Settle() r:Sleep(1.5) end -- (the game's ease takes a few frames)
+			local function Shot(label) r:Shot(label, { behind = { plate.UnitFrame or plate } }) end
+			-- A. As it is: targeted.
+			Settle()
+			local a = Snap("A targeted, setting " .. tostring(was))
+			Shot("A targeted")
+			-- B. The same plate, untargeted.
+			-- (ClearTarget and TargetUnit are forbidden to an addon even in a button's click: run qbdb4,
+			-- 2026-12-17, BLOCKED both. The player does them; the step waits for the result.)
+			r:WaitFor("Untarget it: press Escape, or click empty ground. (The plate is read untargeted.)",
+				{ check = function() return not ns.Flag(UnitExists("target")) end })
+			Settle()
+			local b = Snap("B untargeted")
+			Shot("B untargeted")
+			-- C. Targeted again, the setting at 1.
+			r:WaitFor("Target the same enemy again (click it, or press your target-last-target key).",
+				{ check = function() return ns.Flag(UnitExists("target")) and UnitGUID("target") == guid end })
+			SetCVar("nameplateSelectedScale", 1)
+			Settle()
+			local c = Snap("C targeted, setting 1")
+			Shot("C targeted, setting 1")
+			SetCVar("nameplateSelectedScale", was)
+			if UnitGUID("target") ~= guid then
+				r:Log("could not target it again: the target stays cleared (TargetUnit and TargetLastTarget refused)")
+			end
+			local wasN = tonumber(was) or 1.2
+			local grow = b.widest > 0 and a.widest / b.widest or nil
+			local grow1 = b.widest > 0 and c.widest / b.widest or nil
+			r:Log(("targeted / untargeted drawn width: %s at the setting %s, %s at 1"):format(F3(grow), tostring(was), F3(grow1)))
+			r:Verdict(grow ~= nil and grow > 1.02,
+				("the targeted plate draws bigger than untargeted at setting %s (%s x): the report reproduces"):format(tostring(was), F3(grow)))
+			r:Verdict(grow ~= nil and grow1 ~= nil and math.abs(grow1 - 1) < 0.02,
+				("at nameplateSelectedScale 1 the targeted plate is the untargeted size (%s x): the game's setting is the whole growth; "
+				.. "anything else grows it if not: see the parts above"):format(F3(grow1)))
+			r:Verdict(grow ~= nil and math.abs(grow - wasN) < 0.03,
+				("the growth is the setting itself (%s x vs %s)"):format(F3(grow), tostring(was)))
+			if a.text then
+				r:Verdict(math.abs(a.text - 1) < 0.01, ("our name on this plate stays at the UI's scale targeted (%s)"):format(F3(a.text)))
+			else
+				r:Log("our name on this plate: not measured (ns.PlateNameText gave none: Name Style's text isn't on an enemy's plate here)")
+			end
 		end },
 	},
 	putBack = function(extra)

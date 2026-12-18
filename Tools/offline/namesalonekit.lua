@@ -178,6 +178,9 @@ C_NamePlate.GetNamePlateForUnit = function(unit)
 end
 ns.PlateNameText = nil
 
+-- (The Calm Timer as a player from before 2026-12-17 has it, 60 s: the truth step reads the target's
+-- bar while the earlier steps' fights are still calming; the new default 30 s has run out by then.)
+ns.db.calmTime = 60
 local fails = 0
 for _, broken in ipairs({ false, true }) do
 	if broken then

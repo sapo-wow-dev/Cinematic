@@ -37,6 +37,8 @@ local GAME_ONLY = {
 	{ "fadestep", "the parts were taken and faded" }, { "fadestep", "a fade step at least" },
 	-- (Its old and new cost alike on the stand-in: targetparts, cdmlayouts, 2026-12-17 /perf.)
 	{ "targetparts", "an apply at least" }, { "cdmlayouts", "bar hooks at least" },
+	-- (The stand-in's frames take no clicks, so the walk finds none to turn off: clickswalk, 7d5d761e.)
+	{ "clickswalk", "the walk turned" },
 }
 local function GameOnly(line)
 	for _, each in ipairs(GAME_ONLY) do

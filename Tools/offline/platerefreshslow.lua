@@ -45,6 +45,9 @@ end
 Check(ns.plates and ns.plates.FilteredWait and ns.plates.RefreshSoon, "the timed refresh's wait found")
 if not (ns.plates and ns.plates.FilteredWait) then return print("1 FAILED") end
 ns.db.handlePlates = true
+-- (The Calm Timer as a player from before 2026-12-17 has it, 60 s: the plates stay filtered through the
+-- 40 s settling run below. At the new default, 30 s, they are unfiltered by then and nothing rolls.)
+ns.db.calmTime = 60
 ns.SettingsPanelShown = function() return settingsOpen end
 
 local rolls, rollAt = 0, {}

@@ -39,6 +39,9 @@ Tools/discord-inbox/
 # Old-release runs kept between checks (Tools/runcache.py): rebuilt on their own
 Tools/.cache/
 
+# Offline checks' scratch output (Tools/offline/padmenu.lua makes it)
+Tools/offline/_scratch/
+
 # Profiler recordings and reports (Tools/perf/analyze.py): game data from this PC
 Tools/perf/history/
 Tools/perf/reports/

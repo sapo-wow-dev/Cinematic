@@ -1,0 +1,46 @@
+# Names go away and come back while the camera turns: test ledger
+Goal: friendly NPC names stay put while the camera turns (user's video 2026-12-17 02-33-03: a snowy camp, CineMode on, Hegnar Rumbleshot's name dims for an instant twice in 7.8 s; Angus / Fusilier Middlecamp / Courtebottes / Fusilier Wheeler / Eclaireur Klemmy stack on each other; a player, Ghoowy: the Balanced profile makes names "behave normally").
+Code: Dev/NpcNamesTest.lua (steps turnleft, turnright, marksoff, rowsbalanced), Plates/PlateParts.lua, Plates/PlateSleep.lua, Effects.lua
+Settings read 2026-12-17: Profiles/ProfileChoices.lua. Cinema and Shoulder Cam differ from each other in 1 key (shoulderCam); Balanced, Subtle and Auto-Hide UI share the plain plate set, Cinema and Shoulder Cam the "pure-plates + ultra-plates" set (Tools/offline/_scratch/profilediff2.lua).
+
+## Questions
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q1 | Do friendly NPC names drop / arrive late while the camera turns, in a city? | forever | YES, q6e9f (druid, Shoulder Cam, Stormwind, 40 plates): turn left 4 drops, 9 late (to 0.92 s, 22 frames), 14 plates went and came; turn right 0 drops, 5 late. A drop = name drawn, then blank with the plate still up at alpha ~1 (asleep true), plate removed 0.2-0.75 s later | q6e9f |
+| Q2 | Does Balanced's plate setup (marks off; marks + rows) remove them on the same character? | forever | open: qbef9 ran on a level 6 mage, 0 plates up, every step NO DATA | qbef9 |
+| Q3 | Are the dropped / late names on units that are on screen? | forever | open: a plate's place can't be read (plate-screen-position); screenshots only | |
+| Q4 | What makes our name blank while the plate is up (asleep true, worked out false)? | forever | open | |
+
+## Reevaluation before run 4
+- Broke: the plan that one more Stormwind run would compare three settings. qbef9 was run on a level 6 mage (UnitNameNPC 1, nameplateShowFriendlyNPCs 0, 0 plates up): turnleft, marksoff and rowsbalanced all read NO DATA, nothing compared. Also its log showed 11 of 12 marks already off there: that character is not on Shoulder Cam.
+- Unknown: whether the marks, the plate rows, or neither remove the drops and lates (Q2); whether the units are on screen (Q3); why our name is blank with the plate up (Q4); whether the video's camp (not a city) behaves like Stormwind.
+- Covers: run 4 is on the druid (pinned), where q6e9f measured 4 drops and 9 lates in the same turn: turnleft is the baseline of the run, marksoff and rowsbalanced are read against it. Answers Q2. It cannot answer Q3 (no plate place) or Q4 (the reason line only says asleep). A run varies by crowd (q6e9f's turn left and right differed 4 to 0 drops): if turnleft shows fewer than 2 drops and 4 lates the comparison is too thin and says so.
+
+## Runs
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| q632b | 2026-12-17 | npcnames ready turnleft turnright | nothing | WASTED (place): dead, Stranglethorn Vale, hostile mobs only |
+| q6e9f | 2026-12-17 | npcnames ready turnleft turnright | Q1 | Q2-Q4 |
+| qbef9 | 2026-12-17 | npcnames ready turnleft marksoff rowsbalanced | nothing | WASTED (setup): level 6 mage, 0 plates, NO DATA; test fixed: ready fails with no NPC plate |
+| q294a | 2026-12-17 | npcnames ready turnleft marksoff rowsbalanced | nothing | CUT OFF by a /reload mid-run, no log |
+| q18da | 2026-12-17 | same | Q2 not answered: again the level 6 mage, profile "My setup", 11 of 12 marks already off (marksoff changed 1 flag). turnleft: 7 late names (0.6-0.84 s, Harlan Bagley x7, every FLASH has mouseover true: the cursor rested on him), 0 drops, 33 plates went and came. marksoff: 1 late, 25 went and came. rowsbalanced: 1 late, 26 went and came | the baseline had no marks on; its lates carry a mouseover (a confound); marks as the cause untested. Test fixed: ready now fails when fewer than 6 of the 12 marks are on |
+
+## Build 2026-12-17 after q18da: the run sets its own baseline
+- Steps marksbase (Shoulder Cam's marks, rows, markOrder set by the test), marksoff (marks as Balanced), rowsbalanced (marks + rows as Balanced), each a 12 s left turn, kept for the run and put back by the kit. Any character, any profile: nothing depends on what the character had. The ready step asks for the cursor in a screen corner (q18da's flashes all had mouseover true) and only logs the marks it found.
+- Read: marksbase is the baseline; marksoff and rowsbalanced are compared with it (drops, lates, plates that went and came). A baseline with fewer than 2 drops and 4 lates is too thin to compare: say so.
+| qb42e | 2026-12-17 | npcnames ready marksbase marksoff rowsbalanced | the test sets its own baseline (27 keys) on the level 6 mage; marksbase 3 drops, 6 late, marksoff 0 / 4, rowsbalanced 0 / 2 | NOT settled: the baseline's events are one quest NPC under the mouse (Harlan Bagley, 5 of 6 flashes mouseover true); the place was a small armor shop (merchants behind a counter leave the screen as it turns). Test fixed: events within 2 s of the mouse on a unit counted apart ("by design"); run in Dun Morogh, the video's zone |
+
+## Build 2026-12-17 after qb42e
+- A flash, drop or late within 2 s of the mouse over that unit goes to step.hoverFlashes / hoverDrops / hoverLate, logged as "(mouseover, by design)", and no longer fails the step. The verdict lines show both counts.
+- Place: Dun Morogh (the video's zone), pinned with --zone.
+
+## Reevaluation before run 7
+- Broke: the plan that a self-set baseline on any character in a city compares the marks and rows. qb42e set the baseline (27 keys) but the place was a small Stormwind armor shop (NPCs leave the screen as the camera turns: names go with them) and the baseline's events were one quest NPC under the mouse (Harlan Bagley, mouseover true on 5 of 6 flashes). q18da before it: the same NPC, 7 lates, all mouseover.
+- Unknown: do the marks or the plate rows change drops and late names for NPCs that stay on screen (Q2)? Does the video's camp (Dun Morogh, open ground, NPCs 5-15 yards apart, low camera) behave as Stormwind did (Q1 held for q6e9f: 4 drops, 9 late)? Are those names on screen (Q3)? Why is our name blank with the plate up (Q4)? Does the mouse stay off the NPCs with the cursor in a corner?
+- Covers: run 7 is in Dun Morogh (the video's zone, pinned), the three steps against marksbase as the baseline, mouseover events counted apart (by design) so one hovered NPC cannot carry a step. It answers Q2 if marksbase has at least 2 drops and 4 late (else too thin: said so). It cannot answer Q3 (a plate's place is unreadable) or Q4 (the reason line only says asleep).
+| qa921 | 2026-12-17 | npcnames ready marksbase marksoff rowsbalanced | Q2 in Dun Morogh (level 6 priest, "My setup", 4-5 NPC plates, not the camp): NO difference. flashes 29 / 29 / 28, drops 0 / 0 / 0, late 2 / 3 / 3 (marksbase / marksoff / rowsbalanced), mouseover events 0. Names drawn in 665 of 665 frames with plates up (marksbase), 657 of 657 (marksoff), 604 of 647 (rowsbalanced) | the video's symptom is a name that DIMS and comes back; the recorder's drawn flag needs alpha above 0.05 and cannot see a dim. Test fixed: DIP = a drawn name at 0.9 or more within a second and below 0.7 now, logged with the plate's alphas, verdict "dips". Plates here are recreated every ~1.4 s of the turn (plate up 0.02 s on each FLASH) |
+| qf7dc | 2026-12-17 | npcnames ready marksbase marksoff rowsbalanced | Q5 in Dun Morogh (level 6 priest, "My setup", Ironforge NPCs, not the camp): NO dips in any step (0 / 0 / 0), 0 drops, late 2 / 0 / 6 (1 of the 6 under the mouse), flashes 28 / 28 / 24, plates went and came 47 / 48 / 50. Marks and rows make no difference to names here, and the dim of the video did not show | the video's dim not reproduced; the camp and the character of the video not run. Marks and rows ruled out for this place; the other ~80 keys Balanced and Shoulder Cam differ in (Tools/offline/_scratch/profilediff.lua) untested |
+
+## Where the video was recorded (the user, 2026-12-17)
+Kharanos, Dun Morogh, 46.6 / 53.7 on the level 6 PRIEST (profile "My setup", not Shoulder Cam: the Shoulder Cam / Balanced idea came from a player's report, Ghoowy, not from the video's character). qa921 and qf7dc ran on this priest in Dun Morogh among Ironforge NPCs (Senir Whitebeard, Peria Lamenur, Dannie Fizzwizzle) but not known to be at the camp (Hegnar Rumbleshot, Angus, Fusilier Middlecamp). Run 9: the priest's OWN settings at the camp, steps turnleft and turnright with the dip detector, nothing set by the test.
+| q1805 | 2026-12-17 | npcnames ready turnleft turnright | the priest's own settings in Dun Morogh: 0 dips, 0 drops (turn left) / 0 (right), late 2 / 0, flashes 23 / 20 (6 / 9 more under the mouse), plates went and came 47 / 50 | NOT THE CAMP: none of Hegnar, Angus, Fusilier Middlecamp, Courtebottes, Fusilier Wheeler, Eclaireur Klemmy had a plate (the plates were Senir Whitebeard, Peria Lamenur, Dannie Fizzwizzle, Ironforge Mountaineer, Golorn Frostbeard, Shelby Stoneflint, Ragnar Thunderbrew, Eric Brighthammer). Test fixed: ready logs the position, zone and subzone and which camp NPCs have a plate |

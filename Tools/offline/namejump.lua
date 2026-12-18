@@ -150,7 +150,8 @@ ns.db.plateNameFarStep, ns.db.plateNameSizeBy = nil, nil
 -- (The page's body made on first open since 2026-12-03, lazyPages: the game's
 -- OnShow makes it as the test opens it; the stand-in's Show runs no scripts.)
 ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Name Style"] } })
-ns.HandleSlash("debug namesize")
+-- (The steps by key: selectedplate needs a real targeted enemy and stops the run here.)
+ns.HandleSlash("debug namesize page tabs off picks")
 Advance(30)
 local sizeLog = CinematicDB.nameSizeTestLog
 Check("namesize: seven choices made", Has(sizeLog, "PASS page: seven choices made (7)") ~= nil, Has(sizeLog, "choices made"))

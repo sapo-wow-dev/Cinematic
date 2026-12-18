@@ -111,6 +111,8 @@ name | nameplateOccludedAlphaMult | read
 name | nameplateOtherTopInset | hold
 name | nameplateSelectedAlpha | read
 name | nameplateShowAll | hold
+name | nameplateShowClassColor | player the Style > Nameplates Colors switch, the player's own pick after a confirm (ns.SetYourCVar); stays
+name | nameplateShowFriendlyClassColor | player the Style > Nameplates Colors switch, the player's own pick after a confirm (ns.SetYourCVar); stays
 name | nameplateShowEnemies | hold
 name | nameplateShowEnemyGuardians | hold
 name | nameplateShowEnemyMinions | hold

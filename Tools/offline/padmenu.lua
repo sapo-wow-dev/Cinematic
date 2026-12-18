@@ -230,6 +230,14 @@ rawset(_G, "MENU_DUMP_AFTER", function(ns, _, pages, Flush)
 	if not ok then Check("every menu ran", false, err) end
 end)
 local dump = assert(loadfile("Tools/style-lab/menu_dump.lua"))
-dump("forever", "Tools/offline/_scratch/padmenu-menu.json", "gamepad")
+-- (The scratch folder isn't kept in git: made here when a clean checkout or a cleanup left it out.)
+local OUT = "Tools/offline/_scratch/padmenu-menu.json"
+local probe = io.open(OUT, "w")
+if probe then
+	probe:close()
+else
+	os.execute('mkdir "Tools\\offline\\_scratch" 2>nul || mkdir -p Tools/offline/_scratch')
+end
+dump("forever", OUT, "gamepad")
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end

@@ -103,7 +103,9 @@ local function Advance(seconds)
 		now = now + 0.1
 		-- (the Vignette row as its rule says: its own working out is ruletests')
 		local facts = ns.sharedFacts
+		-- (camera:mouselook, the picker's word since a3cfa785: RuleAxes.lua's camera axis says it while Mouse Look is on)
 		ns.effectWanted.vignette = cine and (rule() == "mouselook" and looking
+			or rule() == "camera:mouselook" and looking
 			or rule() == "cam_mouselook" and facts ~= nil and facts.cam_mouselook == true)
 		-- (Each "Hit the mob" a fight of its own: out of the last one first, then in.)
 		if asked and asked:find("Hit the mob", 1, true) then

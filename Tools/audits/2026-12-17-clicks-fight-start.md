@@ -3,7 +3,7 @@ Fix: 7d5d761e turned clicks off on every hidden frame (unit frames, chat, buffs 
 Found by: audit 2026-12-17 (checkup review)
 Code: Frames.lua: ns.EntryClicksBack (callers: UpdateEntryClicks, the unmanage path ~1541, the fightWatch event)
 Clients: both
-Base: d6975894
+Base: v2.1.63
 
 ## Before / after
 - Before: the lockdown on when the event ran: no frame got its clicks back; a hidden player, target or party frame stayed unclickable for the fight.
@@ -25,7 +25,10 @@ Test: Tools/offline/clicksfightmatrix.lua retail
 | Matrix | Cell | Before | After |
 |--------|------|--------|-------|
 | clicksfight | protected=no lock=already | clicks=off logged=no | clicks=on logged=no |
-| clicksfight | protected=yes lock=already | clicks=off logged=no | clicks=off logged=yes |
+| clicksfight | group=bars protected=yes lock=already | clicks=off logged=no | clicks=off logged=yes |
+| clicksfight | group=chat protected=yes lock=already | clicks=on logged=no | clicks=off logged=yes |
+| clicksfight | group=player protected=yes lock=already | clicks=on logged=no | clicks=off logged=yes |
+| clicksfight | group=quests protected=yes lock=already | clicks=on logged=no | clicks=off logged=yes |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |

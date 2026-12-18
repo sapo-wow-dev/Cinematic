@@ -349,6 +349,9 @@ local function RunClient(client)
 	Advance(8)
 	combat = false
 	IsInInstance, UnitCanAttack, GameTooltip.GetUnit = inInstance, canAttack, tipUnit
+	-- (The Camera page step, a3cfa785/aa3d0b2f: the last of the full run, 20 s of its own, to its DONE.)
+	mo, focus = nil, WorldFrame
+	Advance(40)
 	local log = CinematicDB.mouseWordsTestLog or {}
 	local done, bad = nil, {}
 	for _, line in ipairs(log) do

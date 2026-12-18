@@ -922,6 +922,9 @@ function Bench:Install()
 			return 0, 1
 		end
 		M.IsMouseEnabled = function(f) return rawget(f, "_mouse") == true end
+		-- (Motion as the recorded mouse state: the recording keeps IsMouseEnabled only. Frames.lua
+		-- IsIconNear asks motion first since 986808b0, 100+ times a frame in a recording.)
+		M.IsMouseMotionEnabled = function(f) return rawget(f, "_mouse") == true end
 		-- (The mouse over its rect, offsets widening it as the game's do:
 		-- top, bottom, left, right. The cursor is in screen units: divided by
 		-- the frame's effective scale.)

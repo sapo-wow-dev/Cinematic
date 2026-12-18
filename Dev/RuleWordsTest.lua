@@ -217,7 +217,11 @@ local function DotButtons()
 	local byLabel = {}
 	for _, group in ipairs(ns.RulePieces()) do
 		for _, piece in ipairs(group[3]) do
-			if type(piece[1]) == "string" and type(piece[2]) == "string" then byLabel[piece[2]] = piece[1] end
+			-- (Not the Camera page's camera:<key> buttons: a camera named like a Travel word (AFK,
+			-- Auto-run, RP Walk) would take its label over, aa3d0b2f.)
+			if type(piece[1]) == "string" and type(piece[2]) == "string" and not piece[1]:find("^camera:") then
+				byLabel[piece[2]] = piece[1]
+			end
 		end
 	end
 	local found = {}
