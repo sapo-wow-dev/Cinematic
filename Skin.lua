@@ -129,6 +129,45 @@ function ns.ApplyMenuSkin(force)
 	end
 end
 
+-- A solid backing behind the game's whole settings window (menuBacking, the
+-- General page; off by default, the user's ask 2026-12-18), so the world and
+-- other frames stop showing through its 80% fill. One texture on the window
+-- itself, on its lowest layer and fitted to the edges of the window's own fill, so it
+-- shows and hides with the window and sits under all the window's own art.
+-- Made the first time it is on; after that only a SetShown. (Pages sit on
+-- the window as before; this is not a cover over the page area, which the
+-- user removed 2026-12-10.)
+do
+	local backing
+	-- force: on whatever the setting says (the test kit's shots of the settings, Dev/TestKit.lua Run:Shot,
+	-- so the world doesn't show through them); called again without it puts the setting's answer back.
+	function ns.ApplyMenuBacking(force)
+		local on = (force or (ns.db and ns.db.menuBacking)) and true or false
+		if not backing then
+			local settings = _G.SettingsPanel
+			if not on or not settings or not settings.CreateTexture then return end
+			backing = settings:CreateTexture(nil, "BACKGROUND", nil, -8)
+			-- (Fitted to the window's own fill, not its frame: the frame is 7 px wider on the left, 18 taller
+			-- on top and 3 on the right and bottom than the art, so a backing on the whole frame stuck out
+			-- past the border, the user's zoom 2026-12-18. The game's template anchors its Bg there:
+			-- Blizzard_SettingsPanelTemplates.xml, TOPLEFT 7,-18 and BOTTOMRIGHT -3,3.)
+			local fill = settings.Bg
+			if fill and fill.GetObjectType then
+				backing:SetPoint("TOPLEFT", fill, "TOPLEFT")
+				backing:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+			else
+				backing:SetPoint("TOPLEFT", settings, "TOPLEFT", 7, -18)
+				backing:SetPoint("BOTTOMRIGHT", settings, "BOTTOMRIGHT", -3, 3)
+			end
+			local color, r, g, b = _G.PANEL_BACKGROUND_COLOR, 0.12, 0.12, 0.13
+			if color and color.GetRGB then r, g, b = color:GetRGB() end
+			backing:SetColorTexture(r, g, b, 1)
+			ns.menuBackingTexture = backing -- (for the checks)
+		end
+		backing:SetShown(on)
+	end
+end
+
 local function Register(thing, apply)
 	skinned[thing] = apply
 	Apply(thing, apply, ns.CurrentMenuSkin())

@@ -1661,8 +1661,15 @@ end
 -- A paced screenshot. opts (optional):
 --   behind = frame or { frames }  a solid panel behind each, for this shot only
 --   pad = 12, color = { r, g, b, a }
+--   noBacking = true  no solid backing behind the settings window for this shot
+-- (A shot with the game's settings window open has Cinematic's Solid settings background on for it, so what
+-- is behind the window doesn't make its text hard to read; the setting itself isn't changed.)
 function Run:Shot(label, opts)
 	opts = opts or {}
+	local settings = _G.SettingsPanel
+	local backing = not opts.noBacking and ns.ApplyMenuBacking and settings and settings:IsShown()
+		and not (ns.db and ns.db.menuBacking)
+	if backing then ns.ApplyMenuBacking(true) end
 	local behind = opts.behind
 	if behind and type(behind) ~= "table" or (behind and behind.GetObjectType) then behind = { behind } end
 	local backed = behind and ShowBacks(behind, opts.pad or 12, opts.color or BACK_COLOR) or 0
@@ -1699,13 +1706,14 @@ function Run:Shot(label, opts)
 	local speed = GetUnitSpeed and GetUnitSpeed("player")
 	local moving = type(speed) == "number" and not IsSecret(speed) and speed > 0
 	Say(self, ("  screenshot %s: WoWScrnShot_%s%s%s [%s]%s%s"):format(tostring(label), date("%m%d%y_%H%M%S"),
-		ok and "" or " (failed)", behind and (" (background behind %d of %d frame(s))"):format(backed, #behind) or "",
+		(ok and "" or " (failed)") .. (backing and " (settings backing on for the shot)" or ""), behind and (" (background behind %d of %d frame(s))"):format(backed, #behind) or "",
 		format, #outNames > 0 and (" (kept out: " .. table.concat(outNames, ", ") .. ")") or "",
 		moving and (" (you were MOVING, %.1f yd/s, box %s)"):format(speed, tostring(self.mode)) or ""))
 	self:Sleep(SHOT_AFTER)
 	for _, frame in ipairs(out) do frame:Show() end
 	if Kit.onShot then pcall(Kit.onShot, false) end
 	if behind then HideBacks() end
+	if backing then ns.ApplyMenuBacking() end
 end
 
 -- Waits for the user (or the game) with no time limit. opts:

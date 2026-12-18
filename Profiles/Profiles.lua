@@ -23,6 +23,7 @@ local L = ns.L
 local GLOBAL_KEYS = {
 	enabled = true, minimapButton = true, addonCompartment = true, minimapAngle = true, logDetail = true, language = true,
 	slashComplete = true, slashUsage = true, -- (SlashComplete.lua: the account's)
+	menuBacking = true, -- (Skin.lua: a solid backing behind the settings window, the account's)
 	masterWheelOrder = true, masterWheelOff = true, customWheels = true, wheelExtras = true, -- (Wheels pages)
 	cameraScripts = true, -- (CameraScripts.lua: your scripts, the same in every profile)
 	cdmRingCharges = true, -- (UI/CooldownRing.lua: the most charges seen per buff, a fact, not a setting)

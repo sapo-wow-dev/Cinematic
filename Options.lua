@@ -3518,12 +3518,23 @@ function PageMakers.CreatePanel()
 		Tooltip(skinMenu, L["The look of Cinematic's settings windows: HD is flat and dark, and SD looks like the game's own."])
 		controls[#controls + 1] = skinMenu
 
+		-- A solid backing behind the whole settings window (menuBacking, the
+		-- account's; Skin.lua ApplyMenuBacking). Off by default.
+		local backingCheck = Check(panel, "menuBacking", L["Solid settings background"],
+			L["Puts a solid backing behind the whole settings window, so the world does not show through it."],
+			function(value)
+				ns.GetDB().menuBacking = value
+				if ns.ApplyMenuBacking then ns.ApplyMenuBacking() end
+			end)
+		backingCheck:SetPoint("TOPLEFT", skinMenu, "BOTTOMLEFT", 0, -8)
+		ns.menuBackingCheck = backingCheck -- (for the checks)
+
 		-- Whether CineMode may turn on the game's Show Offscreen Nameplates
 		-- (plateOffscreen, Effects' ns.plates.OffscreenWhy): a profile setting.
 		-- None on a client without it.
 		if GetCVar("nameplateShowOffscreen") ~= nil then
 			local offLabel = Label(panel, "GameFontHighlight", L["Allow offscreen nameplates in CineMode"])
-			offLabel:SetPoint("TOPLEFT", skinMenu, "BOTTOMLEFT", 4, -14)
+			offLabel:SetPoint("TOPLEFT", backingCheck, "BOTTOMLEFT", 4, -14)
 			local OFF_TIP = L["Keeps plates for people behind you, so Heal Vision and Emote Vision see them too."]
 			local OFF_CHOICES = {
 				{ value = "auto", text = L["Auto"], tip = L["Only where Heal Vision or Emote Vision use them."] },

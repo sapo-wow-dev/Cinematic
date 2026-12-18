@@ -94,6 +94,7 @@ local DEFAULTS = {
 	minimapButton = true,     -- show the minimap button
 	addonCompartment = true,  -- list Cinematic in the game's addon compartment
 	slashComplete = true,     -- suggestions over the chat box while typing /cine (SlashComplete.lua)
+	menuBacking = false,      -- a solid backing behind the game's whole settings window (Skin.lua ApplyMenuBacking)
 	minimapAngle = 205,       -- its position around the minimap, in degrees (clear of the dungeon finder's eye)
 	hideCombatText = false,   -- no floating combat text (heals, regen) in cinematic mode out of combat (after the Calm Timer)
 	hideWorldText = false,    -- no floating world text at all (XP gained, damage and healing numbers): a blank font, from the next game start
@@ -8289,6 +8290,7 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			ns.MusicTrace(("LOGIN volume %s music %s"):format(GetCVar("Sound_MusicVolume"), GetCVar("Sound_EnableMusic")))
 		end)
 		Guard(RestoreSavedCVars)
+		Guard(ns.ApplyMenuBacking) -- (off by default: a no-op till the player turns it on)
 		Guard(ns.ReleaseAllSpeeds, "left held when the game last closed")
 		Guard(function()
 			if ns.musicBackOn and GetCVar("Sound_EnableMusic") == "0" then
