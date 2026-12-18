@@ -75,9 +75,9 @@ local function Run(ns, _, _, Flush)
 		end
 		if key and #line == 1 then
 			seen = seen + 1
-		elseif key and #line == 0 and #keys == 1 and ns.TabCarriesSwitch(key) then
-			-- (2026-12-16, 4dce64cc: a folder tab carrying the page's switch in itself: the line has none, not twice.)
-			seen = seen + 1
+		-- (2026-12-18, the user: "camera missing enable toggle": a folder tab carrying the page's switch
+		-- no longer takes it out of the top line, so a page with a switch fails here with none in it.
+		-- Was: 2026-12-16, 4dce64cc, allowed none when a tab carried it.)
 		elseif key or #line > 0 then
 			Fail(("%s > %s (tab %s): %d switches in its top line, its page has %s"):format(hub, root, name, #line, tostring(key)))
 		end
@@ -159,8 +159,9 @@ local function Run(ns, _, _, Flush)
 	end
 	-- (2026-12-16, 4dce64cc: the Raid tab carries its switch inside itself while picked; the heading's is hidden, so not twice.)
 	local carried = ns.TabCarriesSwitch("showInRaid")
-	Check((raid == 1 or (raid == 0 and carried)) and party == 0,
-		("Raid's own switch by its heading (%d) or carried by its tab (%s), Party's not there too (%d)"):format(raid, tostring(carried), party))
+	-- (2026-12-18, the user, both: the heading shows it too, so raid == 1 is required, carried or not.)
+	Check(raid == 1 and party == 0,
+		("Raid's own switch by its heading (%d), also carried by its tab (%s), Party's not there too (%d)"):format(raid, tostring(carried), party))
 	-- A favorite: the star by the name, the switch right of it.
 	bar = Open("Card Vision")
 	ns.SetFavorite(ns.FavoriteHere(), true)

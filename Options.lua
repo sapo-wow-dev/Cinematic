@@ -1304,11 +1304,8 @@ local function MakeHeaderSwitch(content, switch)
 	toggle:SetScript("OnShow", PaintHeaderSwitch)
 	-- (content.headerSwitchTwin: the key of a folder tab's own switch on this page, the Cameras
 	-- page's General tab: the tab carries it, so this one stays hidden, 2026-12-16.)
-	if not at and content.headerSwitchTwin == switch.key then
-		toggle:Hide()
-		toggle.Show = toggle.Hide
-		toggle.SetShown = function() end
-	end
+	-- (2026-12-18, the user: "camera missing enable toggle", option A: shown, as the tab's own
+	-- is too; no longer hidden. content.headerSwitchTwin is still set by CameraManager.lua.)
 	if at then
 		switch.header = toggle
 		PaintHeaderSwitch(toggle)
@@ -11692,7 +11689,8 @@ function PageMakers.CreateCombatPanel()
 					local first = tab.sections[1]
 					local header = first.switch and not first.switchOnTop and first.switch.header
 					if header then
-						header:SetShown(not ((subTabsShown and IconOf(first.key) == icon) or ns.TabCarriesSwitch(first.switch.key)))
+						-- (Shown with the tab's own: the user 2026-12-18, option A, both; hidden by 2026-12-16's rule till then.)
+						header:SetShown(true)
 					end
 				end
 			end

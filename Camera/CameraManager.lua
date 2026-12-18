@@ -266,14 +266,9 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 	-- is open). (General holds every camera: its right-click is the page's own
 	-- switch, Enable Cameras, as a tab closing everything in it, 2026-11-17.)
 	local flip = switch and type(switch.settingKey) == "string" and switch.settingKey or nil
-	-- (The page's header switch is that same key: the General tab's switch carries it, so it isn't shown twice.)
+	-- (The page's header switch is that same key, and shows beside the tab's own: the user
+	-- 2026-12-18, "camera missing enable toggle", both. Hidden 2026-12-16 till then.)
 	content.headerSwitchTwin = flip
-	if flip and content.pageHeaderSwitch then
-		local header = content.pageHeaderSwitch
-		header:Hide()
-		header.Show = header.Hide
-		header.SetShown = function() end
-	end
 	local panel, tabs, ShowTab, base = ns.FolderTabs(content, { { L["General"], flip = flip },
 		{ "" } },
 		function(i) Pick(i) end)
