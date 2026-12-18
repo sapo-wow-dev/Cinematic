@@ -242,7 +242,6 @@ do
 	local function Menu() return canvas.overviewMenu() end
 	local function MenuItem(i) return Menu().items[i] end
 	local function TicksAre(ticks, want)
-		if ticks.read then return ticks.read() == want end -- (Interface: the Show in rows' Always)
 		for _, tick in ipairs(ticks) do if (ns.GetDB()[tick] == true) ~= want then return false end end
 		return true
 	end
@@ -251,8 +250,6 @@ do
 		Check(row.drop ~= nil and row.drop:IsShown() and not row.segment:IsShown(),
 			("%s: the dropdown shows, not the pill"):format(row.name))
 		local snap = Snapshot()
-		local showSnap = {} -- (cineShow is a table: the shallow snapshot shares it)
-		for key, value in pairs(ns.GetDB().cineShow or {}) do showSnap[key] = value end
 		local wasOff = ns.PageSwitchOff(row.name)
 		Click(row.drop) -- (opens the menu under it)
 		Check(Menu() ~= nil and Menu():IsShown() and Menu().row == row, ("%s: a click opens the menu"):format(row.name))
@@ -277,11 +274,6 @@ do
 		-- (Put back as it was: the keys it wrote, and its switch.)
 		for key, value in pairs(snap) do ns.GetDB()[key] = value end
 		for _, key in ipairs(Changed(snap, Snapshot())) do ns.GetDB()[key] = nil end
-		if ns.GetDB().cineShow then
-			local show = ns.GetDB().cineShow
-			for key in pairs(show) do show[key] = nil end
-			for key, value in pairs(showSnap) do show[key] = value end
-		end
 		if ns.PageSwitchOff(row.name) ~= wasOff then ns.FlipPageSwitch(row.name) end
 		canvas.overviewPaint()
 	end
@@ -317,57 +309,6 @@ do
 	Check(withDrop >= 3, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
 	Check(plain >= 1, ("%d rows keep the pill"):format(plain))
 	Check(picked == withDrop, "every dropdown was picked through")
-
-	-- Interface's heading (2026-12-18, the user: Off / CineMode / Always too): its Always is the Show in rows'
-	-- own Always tick, written on every row that takes a plain one; the rows it can't (their own Always setting,
-	-- a game setting, a rule) are left as they were; its rows stay plain pills.
-	local hud = tileOf["UI Manager"]
-	local hudTicks = ns.OverviewTicksOf("HUD:hud")
-	Check(hudTicks ~= nil and hudTicks.read ~= nil and hudTicks.write ~= nil, "Interface's heading has the dropdown (Show in rows' Always)")
-	if hud and hud.generalState and hudTicks then
-		local db = ns.GetDB()
-		local saveShow = {}
-		for key, value in pairs(db.cineShow) do saveShow[key] = value end
-		local wasOff = ns.PageSwitchOff("HUD:hud")
-		local state = hud.generalState
-		local left = {} -- (a row Always can't take: what it said before)
-		local taken = {}
-		for _, item in ipairs(ns.COMBAT_SHOW) do
-			if item.setAlways or item.alwaysOn or item.showKey or item.usable or ns.CINE_SHOW_SETTING[item.key] then
-				left[item.key] = ns.IsCineShowOn(item.key)
-			elseif not (ns.RuleTest and ns.RuleTest(item.key)) then
-				taken[#taken + 1] = item.key
-			end
-		end
-		Check(#taken > 10, ("Interface: %d Show in rows take a plain Always"):format(#taken))
-		Check(ns.OutsideApply(state, hudTicks, 3), "Interface: Always is taken")
-		local allOn = true
-		for _, key in ipairs(taken) do if not ns.IsCineShowOn(key) then allOn = false end end
-		Check(allOn and ns.OutsidePicked(state, hudTicks) == 3, "Interface: Always ticks every row that takes one, the heading reads Always")
-		local same = true
-		for key, was in pairs(left) do if ns.IsCineShowOn(key) ~= was then same = false end end
-		Check(same, "Interface: the rows Always can't take are left as they were")
-		db.cineShow[taken[1]] = false
-		Check(ns.OutsidePicked(state, hudTicks) == 2, "Interface: one row not ticked, the heading reads CineMode")
-		Check(ns.OutsideApply(state, hudTicks, 2), "Interface: CineMode is taken")
-		local noneOn = true
-		for _, key in ipairs(taken) do if ns.IsCineShowOn(key) then noneOn = false end end
-		Check(noneOn and ns.OutsidePicked(state, hudTicks) == 2 and not ns.PageSwitchOff("HUD:hud"),
-			"Interface: CineMode clears every one, the page stays on")
-		local offTaken = ns.OutsideApply(state, hudTicks, 1)
-		canvas.overviewPaint() -- (the state read again, as the page's repaint does)
-		Check(offTaken and ns.PageSwitchOff("HUD:hud") and ns.OutsidePicked(hud.generalState, hudTicks) == 1,
-			"Interface: Off turns the General switch off")
-		for _, row in ipairs(hud.rows) do
-			if row.state and row.state.hasSwitch ~= false then
-				Check(row.drop == nil and row.segment:IsShown(), row.name .. ": Interface row stays a plain pill")
-			end
-		end
-		for key in pairs(db.cineShow) do db.cineShow[key] = nil end
-		for key, value in pairs(saveShow) do db.cineShow[key] = value end
-		if ns.PageSwitchOff("HUD:hud") ~= wasOff then ns.FlipPageSwitch("HUD:hud") end
-		canvas.overviewPaint()
-	end
 end
 
 -- Camera's heading (2026-12-18, the user: one switch for all cameras, in or out of CineMode): Enable Cameras,

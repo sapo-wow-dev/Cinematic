@@ -7722,59 +7722,6 @@ function PageMakers.CreateRevealPanel()
 		-- them; outside it they come only while your own plates show.)
 		["Emote Vision Nameplates"] = { cineOnly = true },
 	}
-	-- Interface (2026-12-18, the user: its heading is Off / CineMode / Always too). Its Always is not
-	-- an outside-CineMode tick but the Show in rows' own Always column (db.cineShow): read = every
-	-- row that can take a plain Always has it ticked, write = tick or clear them all in one pass.
-	-- Left out, as ns.CanShowRowAlways leaves them: a row with an Always setting of its own, one a
-	-- game setting turns off, a hidden-by-Classic one (showKey) and one whose Always is another setting.
-	-- (The list of rows kept till COMBAT_SHOW grows; a row's rule is read each time: it replaces the ticks.)
-	local showRows, showRowsN, showRowSet
-	local function ShowRows()
-		local list = ns.COMBAT_SHOW
-		if showRows and showRowsN == #list then return showRows end
-		showRows, showRowsN, showRowSet = {}, #list, {}
-		for _, item in ipairs(list) do
-			local key = item.key
-			if key and not (item.setAlways or item.alwaysOn or item.showKey or item.usable or ns.CINE_SHOW_SETTING[key]) then
-				showRows[#showRows + 1] = item
-				showRowSet[key] = true
-			end
-		end
-		return showRows
-	end
-	local INTERFACE_TICKS = {
-		-- (read: Always is picked when every row without a rule has its Always ticked.)
-		read = function()
-			local any = false
-			for _, item in ipairs(ShowRows()) do
-				if not (ns.RuleTest and ns.RuleTest(item.key)) then
-					if not ns.IsCineShowOn(item.key) then return false end
-					any = true
-				end
-			end
-			return any
-		end,
-		write = function(always)
-			local rows, db = ShowRows(), ns.GetDB()
-			-- (A row left out that follows one of these until it has its own: pinned to what it shows now.)
-			for follower, leader in pairs(ns.ROW_FALLBACK or {}) do
-				if showRowSet[leader] and not showRowSet[follower] and db.cineShow[follower] == nil
-					and not ns.CINE_SHOW_SETTING[follower] then
-					db.cineShow[follower] = ns.IsCineShowOn(follower) and true or false
-				end
-			end
-			for _, item in ipairs(rows) do
-				if not (ns.RuleTest and ns.RuleTest(item.key)) then db.cineShow[item.key] = always end
-			end
-			for _, item in ipairs(rows) do
-				if item.apply then item.apply() end
-			end
-			if ns.BumpSettings then ns.BumpSettings() end
-		end,
-		tips = { L["This page does nothing."], L["Each part shows or fades as its own Show in says; Always is cleared on every part."],
-			L["Every part stays shown through CineMode: Always is ticked on every part that can take it."] },
-	}
-	OUTSIDE["HUD:hud"] = INTERFACE_TICKS
 	-- (Held to CineMode while Cameras is: their Always does nothing then.)
 	local CAMERA_HELD = { ["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
 	local function TicksOf(name)
@@ -7792,7 +7739,6 @@ function PageMakers.CreateRevealPanel()
 	local function Picked(entry, ticks)
 		if not entry.on then return 1 end
 		if not ticks or ticks.cineOnly then return 2 end
-		if ticks.read then return ticks.read() and 3 or 2 end
 		local db = ns.GetDB()
 		for _, tick in ipairs(ticks) do
 			if not TickOn(db, tick) then return 2 end
@@ -7819,11 +7765,7 @@ function PageMakers.CreateRevealPanel()
 			if not on then ns.FlipPageSwitch(entry.name) end
 			if ticks then
 				local db = ns.GetDB()
-				if ticks.write then
-					ticks.write(i == 3)
-				else
-					for _, tick in ipairs(ticks) do db[tick] = i == 3 end
-				end
+				for _, tick in ipairs(ticks) do db[tick] = i == 3 end
 				if ns.RefreshOutsideCine then ns.RefreshOutsideCine(true) end
 				Refresh()
 				if not ns.PageSwitchOff(entry.name) and PlaySound and SOUNDKIT then
