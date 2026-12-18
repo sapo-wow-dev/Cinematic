@@ -97,11 +97,27 @@ do
 		ns.OpenOptions(page)
 		if ns.ShowHubPage then ns.ShowHubPage(page) end
 		ns.PaintPageSwitches()
-		return ns.GameBoxOf and ns.GameBoxOf(page)
+		return ns.gameOptionFrames and ns.gameOptionFrames[page]
+	end
+	-- (In the tab's own content, not up in the hub's corner: the user, 2026-12-18, "they need to be
+	-- in the tab": the frame sits well inside the page (its section, the page's content, its scroll
+	-- and canvas), the corner tick was 2 below the hub's host.)
+	local function Depth(frame)
+		local depth, up = 0, frame
+		while up do
+			up, depth = up:GetParent(), depth + 1
+		end
+		return depth
 	end
 	for _, each in ipairs({ { "HUD:prd", "nameplateShowSelf" }, { "HUD:cdm", "cooldownViewerEnabled" }, { "Damage Vision", "damageMeterEnabled" } }) do
-		local box = Show(each[1], each[2])
-		Check(each[1] .. ": the game's option box shows while it's on", box and box:IsShown() or false, tostring(box))
+		local frame = Show(each[1], each[2])
+		Check(each[1] .. ": the Your game options frame is made", frame ~= nil, tostring(frame))
+		local box = frame and frame.check
+		if frame then
+			Check(each[1] .. ": it's in the page's content, not the hub's corner", Depth(frame) >= 6, tostring(Depth(frame)))
+			Check(each[1] .. ": it's ticked and shown with the page", box:GetChecked() and frame:IsVisible() and true or false,
+				tostring(frame:IsVisible()))
+		end
 		if box then
 			box:GetScript("OnClick")(box)
 			Check(each[1] .. ": a click asks first, nothing written", asked ~= nil and pad.stored[each[2]] == "1", pad.stored[each[2]])
@@ -114,17 +130,14 @@ do
 			end
 			applyFn()
 			Check(each[1] .. ": Accept turns it off", pad.stored[each[2]] == "0", pad.stored[each[2]])
-			Check(each[1] .. ": its box is gone, the card back", not box:IsShown() and ns.GameBoxOf(each[1]) == box, "still shown")
+			ns.offCardBox = nil
+			ns.PaintPageSwitches()
+			Check(each[1] .. ": the card is back", ns.offCardBox ~= nil, "no card")
 		end
 	end
 	-- (Not on the other tabs: Show Advanced and Style keep to the card.)
 	for _, other in ipairs({ "PRD Keep Up", "Personal Style" }) do
-		pad.stored.nameplateShowSelf = "1"
-		ns.OpenOptions(other)
-		if ns.ShowHubPage then ns.ShowHubPage(other) end
-		ns.PaintPageSwitches()
-		local box = ns.GameBoxOf(other)
-		Check(other .. ": no game option box", not (box and box:IsShown()), "shown")
+		Check(other .. ": no game option frame", ns.gameOptionFrames[other] == nil, "made")
 	end
 	ns.AskGameSetting = realAsk
 end

@@ -1697,6 +1697,10 @@ function ns.CreateDamageVisionPanel(kit)
 	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
 	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
+	-- The game's Damage Meter it reads, ticked in the framed Your game options (turn it off
+	-- again here; off, the page's card has Turn on): Options.lua's ns.GameOptionFrame.
+	local gameBox = ns.GameOptionFrame(content, "Damage Vision", 360)
+	if gameBox then stack:Add(gameBox, "label") end
 	-- The preview (ns.MakeDamageVisionPreview, above): under the switch, the
 	-- rows under it.
 	local preview = ns.MakeDamageVisionPreview(content)
