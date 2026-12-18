@@ -398,7 +398,8 @@ function ns.MakeOverviewInto(parent, kit)
 					if not row then return end
 					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 					GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
-					GameTooltip:AddLine(row.ticks and row.ticks.cineOnly and self.index == 2
+					GameTooltip:AddLine(row.ticks and row.ticks.tips and row.ticks.tips[self.index]
+						or row.ticks and row.ticks.cineOnly and self.index == 2
 						and L["Works while CineMode is on, and outside it while friendly nameplates show."]
 						or CHOICE_TIPS[self.index], 1, 1, 1, true)
 					local why = ns.OutsideInertLine(row.state, row.ticks, self.index)
