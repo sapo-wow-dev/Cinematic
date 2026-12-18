@@ -51,7 +51,7 @@ ns.TestKit.Define({
 	key = "nameStylePageTest",
 	title = "Name Style page rework",
 	about = "the new Name Style page: stage, tabs, color bars, ruler, pixel sizes, class-color warning, migration, and no text colliding",
-	settings = { "plateNameSizePx", "plateNameLine2Px", "plateNameStyle", "plateNameSizeBy", "plateNameMinPx", "plateNameMaxPx", "plateNameFarStep" },
+	settings = { "plateNameSizePx", "plateNameLine2Px", "plateNameStyle", "plateNameSizeBy", "plateNameMinPx", "plateNameMaxPx", "plateNameFarStep", "nameLookTargetSizePx" },
 	files = { "Options.lua", "Style/Studio/Frames/Names.lua", "Plates/NameRowLook.lua" },
 	context = function() return "Name Style page; Forever" end,
 	steps = {
@@ -341,6 +341,79 @@ ns.TestKit.Define({
 				r:Verdict(false, "ns.NameSizeNow is there")
 			end
 			if ns.nameStylePickTab then ns.nameStylePickTab(1) end
+		end },
+		{ key = "kindtree", title = "Applies to: the kinds as a tree", handsOff = true, run = function(r)
+			-- (2026-12-18, the user: "this doesnt show the tree structure". The list indents each kind under the one it
+			-- goes by, draws its branch lines, and puts a gold dot and a count on a kind with settings of yours.)
+			local host = select(2, Page(r))
+			local row = host and host.body and host.body.pickRow
+			r:Verdict(row ~= nil and row.variantDrop:IsShown(), "Applies to is on the page")
+			if not (row and row.variantDrop:IsShown()) then return end
+			local own = ns.NameLookKey and ns.NameLookKey("Target", "SizePx")
+			if own then r:Set(own, 26) end
+			local function Open()
+				if not (_G.CinematicStudioList and _G.CinematicStudioList:IsShown()) then row.variantDrop:Click() end
+				r:Sleep(0.5)
+				return _G.CinematicStudioList
+			end
+			local list = Open()
+			r:Verdict(list ~= nil and list:IsShown(), "the list opens")
+			if not list then return end
+			local shown = {}
+			for _, each in ipairs(list.rows) do if each:IsShown() then shown[#shown + 1] = each end end
+			local rows = ns.NAME_ROWS
+			r:Verdict(#shown == #rows, ("one row a kind (%d rows, %d kinds)"):format(#shown, #rows))
+			local function Guides(each)
+				local n = 0
+				for _, g in ipairs(each.guides or {}) do if g:IsShown() then n = n + 1 end end
+				return n
+			end
+			local function Step(each) return (Steps.Num(each.text:GetLeft()) or 0) - (Steps.Num(each:GetLeft()) or 0) end
+			local bad, byKey = {}, {}
+			for i, k in ipairs(rows) do
+				local each = shown[i]
+				if each then
+					byKey[k.key] = each
+					local want = 8 + k.depth * 14
+					if each.text:GetText() ~= k.label then bad[#bad + 1] = k.key .. " is out of order" end
+					if math.abs(Step(each) - want) > 1.5 then bad[#bad + 1] = ("%s text %.1f in, wanted %d"):format(k.key, Step(each), want) end
+					if (k.depth > 0) ~= (Guides(each) >= 2) then bad[#bad + 1] = ("%s has %d branch lines at depth %d"):format(k.key, Guides(each), k.depth) end
+				end
+			end
+			r:Verdict(#bad == 0, #bad == 0 and "every kind sits one step in under the kind it goes by, with its branch" or table.concat(bad, "; "))
+			local gm, gmm, fr = byKey.GroupMembers, byKey.GroupMinions, byKey.Friends
+			if gm and gmm and fr then
+				r:Verdict(Step(fr) < Step(gm) and Step(gm) < Step(gmm), "Group members' minions are under Group members, under Friendly players")
+				r:Verdict(Guides(gm) >= 3, "Group members' branch goes on to the kind after it (" .. Guides(gm) .. " lines)")
+				r:Verdict(Guides(gmm) >= 3, "a line runs down past Group members' minions to the kinds under Friendly players (" .. Guides(gmm) .. " lines)")
+			end
+			local tk, df = byKey.Target, byKey.all
+			if tk and own then
+				r:Verdict(tk.cnt ~= nil and tk.cnt:IsShown() and tonumber(tk.cnt:GetText()) ~= nil and tonumber(tk.cnt:GetText()) >= 1,
+					"Your target has a dot and a count: " .. tostring(tk.cnt and tk.cnt:GetText()))
+			end
+			r:Verdict(df and not (df.cnt and df.cnt:IsShown()) and Guides(df) == 0, "Default has no branch and no dot")
+			r:Shot("Applies to as a tree", { behind = list })
+			-- (Typed words list the matches flat: a branch needs its neighbors.)
+			list.find:SetText("friendly")
+			r:Sleep(0.4)
+			local first
+			for _, each in ipairs(list.rows) do if each:IsShown() then first = each break end end
+			r:Verdict(first ~= nil and Guides(first) == 0 and math.abs(Step(first) - 8) <= 1.5, "typed words list the matches flat, no branch")
+			list.find:SetText("")
+			r:Sleep(0.3)
+			-- (A pick: Group members from the tree, then Default back.)
+			local function Pick(key)
+				local list2 = Open()
+				for _, each in ipairs(list2.rows) do
+					if each:IsShown() and each.value == key then each:Click() break end
+				end
+				r:Sleep(0.5)
+			end
+			Pick("GroupMembers")
+			r:Verdict(host.variant == "GroupMembers", "picking Group members from the tree picks it (" .. tostring(host.variant) .. ")")
+			Pick("all")
+			r:Verdict(host.variant == "all", "and Default again (" .. tostring(host.variant) .. ")")
 		end },
 		{ key = "gameclass", proven = "namestylepage run q9396 (2026-12-18): 67 pass, 0 fail", title = "class-color switch warning (Cancel)", handsOff = true, run = function(r)
 			local _, editor = Page(r)

@@ -244,6 +244,92 @@ end
 -- The picker list (Drop, and Tiles' More...): one at a time, a Find box over
 -- a scrolling list; each entry drawn in its font or over its texture.
 local list
+-- A tree in a list (an entry's depth: Names' kinds under the one they go by, 2026-12-18, the user: "this
+-- doesnt show the tree structure"): each level a step in, a branch line from its parent's text down to it
+-- (carried on past a kind with kinds after it at its level), and a gold dot with a count where the entry holds
+-- settings of yours (o.count(o), asked as the list opens, never as it draws). Typed words list the matches
+-- flat. Entries without a depth (every other list) are drawn as ever.
+local TREE_STEP, GUIDE = 14, { 0.45, 0.36, 0.17, 1 }
+local function PrepTree(options)
+	local tree, anc = false, {}
+	for i, o in ipairs(options) do
+		if o.depth then
+			tree = true
+			o.more = false
+			for j = i + 1, #options do
+				local d = options[j].depth or 0
+				if d < o.depth then break end
+				if d == o.depth then o.more = true break end
+			end
+			o.pass = o.pass or {}
+			for l = 1, o.depth - 1 do o.pass[l] = anc[l] and anc[l].more or false end
+			anc[o.depth] = o
+			o.n = (o.depth > 0 and o.count) and o.count(o) or 0
+		end
+	end
+	return tree
+end
+local function Guide(row, k)
+	row.guides = row.guides or {}
+	local t = row.guides[k]
+	if not t then
+		t = row:CreateTexture(nil, "ARTWORK")
+		t:SetColorTexture(GUIDE[1], GUIDE[2], GUIDE[3], GUIDE[4])
+		row.guides[k] = t
+	end
+	t:ClearAllPoints()
+	t:Show()
+	return t
+end
+local function TreeDress(row, o, drawTree, rh)
+	local used = 0
+	if row.dot then row.dot:Hide() row.cnt:Hide() end
+	local d = drawTree and o.depth
+	if d then
+		local mid = math.floor(rh / 2)
+		local function X(l) return 8 + (l - 1) * TREE_STEP + 3 end
+		if d > 0 then
+			used = used + 1
+			local up = Guide(row, used)
+			up:SetSize(1, mid)
+			up:SetPoint("TOPLEFT", X(d), 0)
+			used = used + 1
+			local across = Guide(row, used)
+			across:SetSize(TREE_STEP - 5, 1)
+			across:SetPoint("TOPLEFT", X(d), -mid)
+			if o.more then
+				used = used + 1
+				local down = Guide(row, used)
+				down:SetSize(1, rh - mid)
+				down:SetPoint("TOPLEFT", X(d), -mid)
+			end
+			for l = 1, d - 1 do
+				if o.pass and o.pass[l] then
+					used = used + 1
+					local through = Guide(row, used)
+					through:SetSize(1, rh)
+					through:SetPoint("TOPLEFT", X(l), 0)
+				end
+			end
+		end
+		if o.n and o.n > 0 then
+			if not row.dot then
+				row.cnt = C.Text(row, "GameFontNormalSmall")
+				row.cnt:SetPoint("RIGHT", -8, 0)
+				row.dot = row:CreateTexture(nil, "OVERLAY")
+				row.dot:SetTexture(FLAT)
+				row.dot:SetVertexColor(1, 0.82, 0)
+				row.dot:SetSize(4, 4)
+				row.dot:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+			end
+			row.cnt:SetText(o.n)
+			row.cnt:Show()
+			row.dot:Show()
+			row.text:SetPoint("RIGHT", -34, 0)
+		end
+	end
+	if row.guides then for k = used + 1, #row.guides do row.guides[k]:Hide() end end
+end
 local function ListFrame()
 	if list then return list end
 	list = CreateFrame("Frame", "CinematicStudioList", UIParent)
@@ -291,6 +377,7 @@ local function ListFrame()
 		local text = (find:GetText() or ""):lower()
 		local shown, heads, y, lastGroup = 0, 0, 0, nil
 		local w = list.body:GetWidth()
+		local drawTree = list.tree and text == "" -- (typed words list the matches flat: a branch needs its neighbors)
 		for _, row in ipairs(list.rows) do row:Hide() end
 		for _, h in ipairs(list.heads) do h:Hide() end
 		for _, o in ipairs(list.options or {}) do
@@ -359,6 +446,7 @@ local function ListFrame()
 				end
 				local left = 8
 				row.sample:SetVertexColor(1, 1, 1)
+					if drawTree and o.depth then left = 8 + o.depth * TREE_STEP end -- (a tree: each level in a step)
 				if o.texture or o.atlas then
 					row.sample:Show()
 					SetSample(row.sample, o)
@@ -391,6 +479,7 @@ local function ListFrame()
 				end
 				local accent = Role("accent")
 				row.pick:SetColorTexture(accent[1], accent[2], accent[3], row.value == list.current and 0.16 or 0)
+				TreeDress(row, o, drawTree, rh)
 				row:Show()
 			end
 		end
@@ -436,6 +525,7 @@ function C.OpenList(anchor, options, current, onPick, onHover, noFind)
 		return false
 	end
 	f.options, f.current, f.onPick, f.onHover = options, current, onPick, onHover
+	f.tree = PrepTree(options)
 	f.anchor = anchor
 	if noFind == nil then noFind = #options <= 8 end -- (a short menu needs no Find box)
 	if anchor and anchor.HookScript and not anchor.studioListHooked then

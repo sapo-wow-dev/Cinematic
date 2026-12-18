@@ -361,7 +361,7 @@ local variants = {}
 for _, row in ipairs(ns.NAME_ROWS) do
 	local key = row.key
 	variants[#variants + 1] = setmetatable({ id = key }, { __index = function(_, field)
-		if field == "label" then return ns.NameRowLabel(key) or key end
+		if field == "label" then return ns.NameRowLabel(key) or key elseif field == "depth" then return row.depth end
 	end })
 end
 

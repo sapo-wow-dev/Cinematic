@@ -184,6 +184,7 @@ background:radial-gradient(ellipse at 50% 40%,#2c3945,#141b22 70%);padding:12px;
 <button data-v="dist" aria-pressed="false">2 · Size and distance</button>
 <button data-v="g3" aria-pressed="false">3 · Previewer grid 3×3</button>
 <button data-v="size" aria-pressed="false">4 · Size, one idea (today vs proposed)</button>
+<button data-v="kinds" aria-pressed="false">5 · Kinds: showing the tree</button>
 </div>
 
 <!-- ============ 1 LOOK ============ -->
@@ -270,6 +271,35 @@ background:radial-gradient(ellipse at 50% 40%,#2c3945,#141b22 70%);padding:12px;
 <div class="g3num" id="szsum" style="max-width:90ch"></div>
 <h3 class="sec" style="margin-top:16px">Walkthroughs: what the player does</h3>
 <div class="two" id="szwalk"></div>
+</section>
+
+<!-- ============ 5 KINDS PICKER ============ -->
+<section class="view" id="v-kinds">
+<style>
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
+.kpc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpc h4{font:400 16px var(--disp);color:var(--gold);margin:0 0 2px}.kpc p{margin:0 0 10px;color:var(--dim);font-size:12.5px}
+.kpc .cur{font-size:12px;color:var(--dim);margin-top:10px}.kpc .cur b{color:var(--gold)}
+.dd{position:relative;display:inline-block;min-width:230px}
+.ddb{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#0b0a08;border:1px solid #4a3d26;border-radius:4px;padding:5px 10px;color:var(--ink);cursor:pointer;font:13px var(--body);width:100%}
+.ddb:after{content:"\25BC";color:var(--gold);font-size:9px}
+.ddl{display:none;position:absolute;z-index:5;top:100%;left:0;right:0;margin-top:3px;background:#0b0a08;border:1px solid #4a3d26;border-radius:4px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.7);min-width:250px}
+.dd.open .ddl{display:block}.dd:after{content:none}
+.ddl .find{background:#000;border:1px solid #3a3022;color:var(--dim);padding:3px 8px;margin-bottom:4px;font-size:12px;border-radius:3px}
+.ki{position:relative;display:flex;gap:6px;align-items:baseline;padding:3px 8px 3px calc(8px + var(--d)*16px);cursor:pointer;font-size:13px;color:var(--ink);border-radius:3px;white-space:nowrap}
+.ki:hover{background:#2a2216}.ki.on{background:#3a2e15;color:var(--gold)}
+.ki.c:before{content:"";position:absolute;left:calc(var(--d)*16px - 6px);top:-2px;height:calc(50% + 2px);width:9px;border-left:1px solid #6b5326;border-bottom:1px solid #6b5326;border-radius:0 0 0 4px}
+.ki .n{color:var(--gold);font-size:11px;margin-left:auto;padding-left:10px}.ki .n:before{content:"\25CF ";font-size:8px}
+.ki small{color:#8d846f;font-size:11px}
+.rail{width:170px}.rail .ki{padding-top:2px;padding-bottom:2px;font-size:12.5px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px}
+.kchip{background:#0b0a08;border:1px solid #4a3d26;border-radius:999px;padding:3px 11px;cursor:pointer;color:var(--dim)}
+.kchip.on{color:var(--gold);border-color:#6b5326;background:#2a2216}.crumbs .sp{color:#6b5326}
+.kids{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.kids .kchip{font-size:12px}
+.mini{display:flex;gap:12px;align-items:flex-start}.mini .sc2{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;color:var(--dim);font-size:12px;background:var(--card)}
+</style>
+<p class="note"><b>Showing the tree.</b> The game's "Applies to" list is flat, so Group members does not look like it belongs to Friendly players. Three compact ways to show it; click in each. <b>A</b> keeps your dropdown and indents it with the branch lines and dots. <b>B</b> is a narrow rail that is always open. <b>C</b> is one row of chips: where you are, then only the kinds directly under it. Which kind sits under which is from the earlier mock, and the minions and Recent allies placement is my guess to check against the code.</p>
+<div class="kp" id="kp"></div>
 </section>
 
 <div style="margin-top:26px">
@@ -570,6 +600,38 @@ $('szwalk').innerHTML=
  +'<li style="margin-top:8px"><b>"Same size at any zoom."</b> Size tab › One size (or Exact pixels, if you want the number).</li>'
  +'<li style="margin-top:8px"><b>"Far names are tiny."</b> Size tab › Far names, in the same group as Never smaller / bigger than, so a far name is held where you set it. Greyed only in Exact pixels.</li></ol></div>';
 build();
+})();
+</script>
+<script>
+/* View 5: Kinds, showing the tree. Depth and counts are made up; the shape is the earlier mock's. */
+(function(){
+var K=[['Default',0,0,'all names'],['Your target',1,4],['Friendly players',1,2],['Group members',2,1],["Group members' minions",3,0],['Recent allies',2,0],["Friendly players' minions",2,0],['Enemy players',1,0],["Enemy players' minions",2,0],['Hostile NPCs',1,3],['Neutral NPCs',1,0],['Friendly NPCs',1,0],['Service NPCs',1,1],['Vendors',2,0]];
+var cur=3,root=document.getElementById('kp');
+function kid(i,pick){var k=K[i],e=document.createElement('div');e.className='ki'+(k[1]?' c':'')+(i===cur?' on':'');e.style.setProperty('--d',k[1]);
+e.innerHTML=k[0]+(k[3]?' <small>'+k[3]+'</small>':'')+(k[2]?'<span class="n">'+k[2]+'</span>':'');e.onclick=function(ev){ev.stopPropagation();cur=i;pick()};return e}
+function card(t,d){var c=document.createElement('div');c.className='kpc';c.innerHTML='<h4>'+t+'</h4><p>'+d+'</p><div class="kbody"></div><div class="cur"></div>';root.appendChild(c);return c}
+function parent(i){for(var j=i-1;j>=0;j--)if(K[j][1]<K[i][1])return j;return -1}
+function path(i){var a=[];while(i>=0){a.unshift(i);i=parent(i)}return a}
+function kids(i){var a=[];for(var j=i+1;j<K.length&&K[j][1]>K[i][1];j++)if(K[j][1]===K[i][1]+1)a.push(j);return a}
+var A=card('A · Dropdown, drawn as a tree','Same compact closed box. The open list shows the branch lines, the indent and the dots (kinds with settings of their own).');
+var B=card('B · Rail, always open','About 170 px wide beside the folder tabs. Nothing to open; the tree is the picker.');
+var C=card('C · Chips: where you are, what is under it','One row. The path to the kind, then only its direct children, so it stays short however many kinds there are.');
+var dd=document.createElement('div');dd.className='dd';A.querySelector('.kbody').appendChild(dd);
+function draw(){
+ dd.innerHTML='<div class="ddb">'+K[cur][0]+'</div><div class="ddl"><div class="find">Find...</div></div>';
+ var l=dd.querySelector('.ddl');K.forEach(function(k,i){l.appendChild(kid(i,draw))});
+ dd.querySelector('.ddb').onclick=function(e){e.stopPropagation();dd.classList.toggle('open')};
+ var rb=B.querySelector('.kbody');rb.innerHTML='<div class="mini"><div class="rail"></div><div class="sc2">Name &middot; Second line &middot; Shadow &amp; glow &middot; Position<br>(the settings card, as now)</div></div>';
+ K.forEach(function(k,i){rb.querySelector('.rail').appendChild(kid(i,draw))});
+ var cb=C.querySelector('.kbody');cb.innerHTML='<div class="crumbs"></div><div class="kids"></div>';
+ path(cur).forEach(function(i,n,a){if(n)cb.querySelector('.crumbs').insertAdjacentHTML('beforeend','<span class="sp">&rsaquo;</span>');
+  var b=document.createElement('span');b.className='kchip'+(i===cur?' on':'');b.textContent=K[i][0];b.onclick=function(){cur=i;draw()};cb.querySelector('.crumbs').appendChild(b)});
+ var ks=kids(cur);if(!ks.length)cb.querySelector('.kids').innerHTML='<span style="color:#8d846f;font-size:12px">Nothing under this kind.</span>';
+ ks.forEach(function(i){var b=document.createElement('span');b.className='kchip';b.textContent=K[i][0]+(K[i][2]?'  \u25CF '+K[i][2]:'');b.onclick=function(){cur=i;draw()};cb.querySelector('.kids').appendChild(b)});
+ [A,B,C].forEach(function(c){c.querySelector('.cur').innerHTML='Editing <b>'+K[cur][0]+'</b>'+(cur?' &middot; follows '+K[parent(cur)][0]:'')});
+}
+document.addEventListener('click',function(){dd.classList.remove('open')});
+draw();
 })();
 </script>
 </body>

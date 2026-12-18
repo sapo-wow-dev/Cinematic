@@ -11,6 +11,8 @@ ns.Module({ "style", "visions", "atmosphere" }, function() -- (Style's pages and
 local L = ns.L
 local Studio = ns.Studio
 local C = Studio.C
+-- How many settings of yours one entry of a tree list holds (the list asks as it opens, not as it draws).
+local function VariantCount(o) return #Studio.Changed(o.frame, o[1]) end
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 local LABEL_W = 110 -- (room for "Custom color" whole: it was cut, run qd398)
 
@@ -487,7 +489,7 @@ function Studio.Body(parent, width, host)
 		if hasVariants then
 			row.forLabel:SetText(f.variantsLabel or L["Applies to"])
 			local vopts = {}
-			for _, v in ipairs(f.variants) do vopts[#vopts + 1] = { v.id, v.label } end
+			for _, v in ipairs(f.variants) do vopts[#vopts + 1] = { v.id, v.label, depth = v.depth, frame = v.depth and f or nil, count = v.depth and VariantCount or nil } end -- (depth: a tree, Names' kinds under the one they go by: the list draws its branches and a dot with how many settings of yours a kind holds; the user 2026-12-18: "this doesnt show the tree structure")
 			row.variantDrop.options = vopts
 			row.variantDrop:SetValue(variant)
 		end
