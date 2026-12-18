@@ -6,6 +6,11 @@
 --               ones) has none of its kept frames taking clicks
 --   2 fading in CineMode off: a frame fading up takes none until it arrives
 --               at full, then takes them as usual (read every frame)
+--   3 motion    CineMode on: every frame turned click-off still notices the mouse
+--               (motion on), the hover the groups' reveal reads
+--   4 hover     the mouse on a buff icon (one ask): the buffs come up, as the
+--               hover check counts a click-off icon (2026-12-17, the user: "mousing
+--               over frames is not working as good": IsMouseEnabled read false)
 -- Into CinematicDB.clickThroughTestLog.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -150,6 +155,65 @@ ns.TestKit.Define({
 			local all = pick.clicksKnown and #pick.clicksKnown or 0
 			r:Verdict(after == nil or after == all or pick.clicksOff == nil,
 				("arrived: its clicks back (%s taking of %d kept)"):format(tostring(after), all))
+		end },
+		{ key = "motion", title = "click-off frames still notice the mouse", handsOff = true, run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			if not Steps.Cine(r, true) then return end
+			r:Sleep(4)
+			local kept, lost, noMotionApi, clickOffEnabled = 0, {}, 0, 0
+			for _, entry in ipairs(Candidates()) do
+				local list = entry.clicksOff and entry.clicksKnown
+				if list then
+					for i = 1, #list do
+						local frame = list[i]
+						if ns.Reachable(frame) then
+							if not frame.IsMouseMotionEnabled then
+								noMotionApi = noMotionApi + 1
+							else
+								kept = kept + 1
+								if ns.Flag(frame:IsMouseEnabled()) then clickOffEnabled = clickOffEnabled + 1 end
+								if not ns.Flag(frame:IsMouseMotionEnabled()) and #lost < 20 then
+									lost[#lost + 1] = ("%s (%s) %s"):format(tostring(entry.name), tostring(entry.group), tostring(frame:GetDebugName()))
+								end
+							end
+						end
+					end
+				end
+			end
+			r:Log(("%d click-off frames read, %d without the motion call, %d still answer IsMouseEnabled true"):format(
+				kept, noMotionApi, clickOffEnabled))
+			r:Verdict(kept > 0, "some click-off frames were read")
+			r:Verdict(#lost == 0, #lost == 0 and "every click-off frame still has mouse motion on"
+				or ("lost motion: " .. table.concat(lost, "; ")))
+		end },
+		{ key = "hover", title = "the mouse on a buff icon", run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			if not Steps.Cine(r, true) then return end
+			r:Sleep(4)
+			local pick
+			for _, entry in ipairs(Candidates()) do
+				if entry.group == "buffs" and entry.alpha == 0 and entry.clicksOff and entry.clicksKnown and #entry.clicksKnown > 0 then
+					pick = entry
+					break
+				end
+			end
+			if not pick then r:Skip("no hidden buffs frame with click-off icons (no buffs on you?)") return end
+			local function OnIcon()
+				for _, frame in ipairs(pick.clicksKnown) do
+					if ns.Reachable(frame) and ns.Flag(frame:IsVisible()) and ns.Flag(frame:IsMouseOver()) then return true end
+				end
+				return false
+			end
+			r:WaitFor("Put the mouse where one of your BUFF icons is (they are faded) and leave it there till DONE",
+				{ check = OnIcon })
+			r:Prompt("Hands off: keep the mouse there", nil, nil, nil, true)
+			r:Sleep(1.5)
+			if not OnIcon() then return r:Fail("the mouse left the icon: nothing read") end
+			r:Log(("buffs %s: alpha %s, clicksOff %s, hovered %s"):format(tostring(pick.name), tostring(pick.alpha),
+				tostring(pick.clicksOff), tostring(ns.IsEntryHovered(pick))))
+			r:Verdict(ns.IsEntryHovered(pick) == true, "the hover check counts the click-off icon under the mouse")
+			r:Verdict((pick.alpha or 0) > 0, "the buffs came up under the mouse")
+			r:Shot("buffs, hovered")
 		end },
 	},
 })

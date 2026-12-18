@@ -34,7 +34,7 @@ local function Plain(value)
 end
 
 local function Who()
-	local stack = debugstack(2, 14, 0) or ""
+	local stack = debugstack and debugstack(2, 14, 0) or ""
 	local out = {}
 	for line in stack:gmatch("[^\n]+") do
 		if not line:find("MinimapReloadFlashTest", 1, true) and not line:find("^%[C%]") then

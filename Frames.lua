@@ -2625,7 +2625,12 @@ function ns.EntryClicksBack(entry)
 		for i = #list, stuck + 1, -1 do list[i] = nil end
 		if stuck == 0 then
 			entry.clicksOff = nil
-		elseif not ns.clicksStuckSeen then
+		else
+			-- (The ones given back above are off again after the fight: forget the
+			-- child count so the next pass gives all back and walks again.)
+			entry.clicksChildren = nil
+		end
+		if stuck > 0 and not ns.clicksStuckSeen then
 			ns.clicksStuckSeen = ("%d frames of %s (%s) stay off for the fight"):format(stuck, tostring(entry.group), tostring(entry.name))
 			ns.Log("clicks", "fight began with the lockdown already on: " .. ns.clicksStuckSeen)
 		end
@@ -2981,7 +2986,12 @@ do
 	local function IsIconNear(child, depth, padX, padY)
 		-- (Any of these can come back secret on Forever: ns.Flag reads that as false.)
 		if not IsForbidden(child) and ns.Flag(child:IsVisible()) then
-			if ns.Flag(child:IsMouseEnabled()) and ns.Flag(child:IsMouseOver(padY, -padY, -padX, padX)) then
+			-- (Motion, not IsMouseEnabled: that reads false once the icon's clicks
+			-- are off, as a hidden frame's are since 7d5d761e, and the buffs then
+			-- never came up under the mouse though their tooltip did, 2026-12-17.)
+			local takesMouse = (child.IsMouseMotionEnabled and ns.Flag(child:IsMouseMotionEnabled()))
+				or ns.Flag(child:IsMouseEnabled())
+			if takesMouse and ns.Flag(child:IsMouseOver(padY, -padY, -padX, padX)) then
 				return true
 			end
 			if depth > 1 and IsNearIcon(depth - 1, padX, padY, child:GetChildren()) then

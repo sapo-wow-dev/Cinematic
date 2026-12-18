@@ -53,7 +53,10 @@ local function Make(name, parent, rect, opts)
 		end
 		return true
 	end
-	frame.IsMouseEnabled = function() return opts.mouse ~= false end
+	-- (As the game: SetMouseClickEnabled(false) makes IsMouseEnabled read false while
+	-- motion stays on, so hover and tooltips still work. Set frame.clicksOff.)
+	frame.IsMouseEnabled = function(self) return opts.mouse ~= false and not self.clicksOff end
+	frame.IsMouseMotionEnabled = function() return opts.mouse ~= false end
 	frame.IsForbidden = function() return false end
 	frame.IsMouseOver = function(self, top, bottom, left, right)
 		local r = self.rect
@@ -432,4 +435,19 @@ do
 		:format(pairsSeen), ("%d wrong"):format(wrong))
 end
 
-print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
+-- Hidden buffs take no clicks (7d5d761e, 2026-12-17): the icons' clicks off, the mouse
+-- on an icon still counts as the buffs hovered (IsMouseEnabled read false: the buffs
+-- never came up under the mouse, though their tooltip did).
+do
+	for i = 1, 4 do icons[i].clicksOff = true end
+	cx, cy = 1000 - 2 * 40 + 16, 706
+	focus = FocusAt()
+	Check(not icons[2]:IsMouseEnabled() and icons[2]:IsMouseMotionEnabled(), "icons' clicks off: IsMouseEnabled false, motion on")
+	Check(ns.IsEntryHovered(buffEntry) == true, "buffs with their icons' clicks off: the mouse on an icon counts as hovered")
+	cx, cy = 100, 100
+	focus = FocusAt()
+	Check(ns.IsEntryHovered(buffEntry) == false, "buffs with their icons' clicks off: the mouse far away is not hovered")
+	for i = 1, 4 do icons[i].clicksOff = nil end
+end
+
+print(failed == 0 and "ALL PASSED"or (failed .. " FAILED"))
