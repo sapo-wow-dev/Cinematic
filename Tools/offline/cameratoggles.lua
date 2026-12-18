@@ -154,7 +154,57 @@ do
 	Redraw()
 	grid.SetHeight = nil
 	for _, tile in ipairs(canvas.cameraTiles) do tile.SetPoint = nil end
-	Check(low > 0 and height == low + 94, ("the grid %s tall, its last row from %s (94 tall)"):format(tostring(height), low))
+	Check(low > 0 and height == low + 24, ("the grid %s tall, its last row from %s (24 tall)"):format(tostring(height), low))
+end
+
+-- The rows (2026-12-18, the user: "more in line with our other menu"): gold headings in order
+-- Special Cams, Automatic cameras, Your cams (last); built-in cameras under Automatic, a
+-- camera of yours under Your cams, + New camera the very last row; flat 24 high rows, two
+-- columns, none on another.
+do
+	local made = ns.AddCameraScript and ns.AddCameraScript(nil, "My test camera")
+	Check(made ~= nil, "a camera of yours is made")
+	Redraw()
+	-- (The offline frames keep no points: each SetPoint's place is noted as the grid is laid out.)
+	local at = {}
+	local function Note(frame)
+		frame.SetPoint = function(self, _, _, _, x, y) at[self] = { x or 0, -(y or 0) } end
+	end
+	for _, tile in ipairs(canvas.cameraTiles) do Note(tile) end
+	for _, head in ipairs(canvas.cameraGroupHeads) do Note(head) end
+	Redraw()
+	local function Top(frame) return at[frame][1], at[frame][2] end
+	local heads, names = {}, {}
+	for _, head in ipairs(canvas.cameraGroupHeads) do
+		if head:IsShown() then heads[#heads + 1] = { text = head.text:GetText(), y = at[head][2] } end
+	end
+	table.sort(heads, function(a, b) return a.y < b.y end)
+	for _, head in ipairs(heads) do names[#names + 1] = head.text end
+	local want = "Special Cams, Automatic cameras, Your cams"
+	Check(table.concat(names, ", ") == want, "headings in order: " .. table.concat(names, ", "))
+	local mineY, builtinMax, newY = nil, 0, nil
+	for _, tile in ipairs(canvas.cameraTiles) do
+		if tile:IsShown() then
+			local _, y = Top(tile)
+						if not tile.script then newY = y
+			elseif not tile.script.builtin then mineY = math.min(mineY or y, y)
+			else builtinMax = math.max(builtinMax, y) end
+		end
+	end
+	Check(builtinMax == 222, "built-ins in rows 26 apart (24 high, 2 between), the last row at " .. builtinMax)
+	Check(mineY and mineY > builtinMax and newY and newY >= mineY, ("Your cams last: built-ins to y %s, yours at %s, + New camera at %s"):format(
+		tostring(builtinMax), tostring(mineY), tostring(newY)))
+	local columns = {}
+	for _, tile in ipairs(canvas.cameraTiles) do
+		if tile:IsShown() then columns[select(1, Top(tile))] = true end
+	end
+	local n = 0
+	for _ in pairs(columns) do n = n + 1 end
+	Check(n == 2, n .. " columns of rows")
+	for _, tile in ipairs(canvas.cameraTiles) do tile.SetPoint = nil end
+	for _, head in ipairs(canvas.cameraGroupHeads) do head.SetPoint = nil end
+	ns.DeleteCameraScript(made.id)
+	Redraw()
 end
 
 -- Held: the Camera page off, the Scenes page off.

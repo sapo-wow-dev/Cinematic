@@ -1187,18 +1187,19 @@ local function CameraToggles(r)
 		local name, switch = tile.name:GetText() or "?", tile.switch
 		if switch and switch:IsVisible() then
 			switches = switches + 1
-			local over = tile.name:GetBottom() - switch:GetTop()
-			local under = switch:GetBottom() - tile:GetBottom()
-			r:Log(("  %s: name %.1f tall, %.1f over its switch, %.1f under it, %s%s"):format(name, tile.name:GetHeight(),
-				over, under, switch.on and "on" or "off", switch.why and ", greyed" or ""))
-			if over < 0.5 or under < 2 then bad[#bad + 1] = ("%s: %.1f over, %.1f under"):format(name, over, under) end
+			-- (A row since 2026-12-18: the name left of its switch, the switch inside the row.)
+			local gap = switch:GetLeft() - tile.name:GetRight()
+			local inside = tile:GetRight() - switch:GetRight()
+			r:Log(("  %s: name %.1f wide, %.1f left of its switch, %.1f in from the row's end, %s%s"):format(name,
+				tile.name:GetWidth(), gap, inside, switch.on and "on" or "off", switch.why and ", greyed" or ""))
+			if gap < 0.5 or inside < 2 then bad[#bad + 1] = ("%s: %.1f apart, %.1f in"):format(name, gap, inside) end
 			for _, hit in ipairs(r:Overlaps(switch, root)) do bad[#bad + 1] = name .. " covers " .. hit end
 		else
 			r:Log(("  %s: no switch, its line %q"):format(name, tile.count:GetText() or ""))
 			if tile.script and (tile.count:GetText() or "") == "" then bad[#bad + 1] = name .. ": no switch and no words" end
 		end
 	end
-	r:Verdict(switches >= 9 and #bad == 0, ("%d switches on %d tiles, each under its name and inside its tile: %s"):format(
+	r:Verdict(switches >= 9 and #bad == 0, ("%d switches on %d tiles, each right of its name and inside its row: %s"):format(
 		switches, #all, #bad == 0 and "all" or table.concat(bad, "; ")))
 	-- (Three rows of cameras fit the window: no scroll bar. The grid counted an
 	-- empty gap under its last row, a bar for nothing: qf031's shots.)
