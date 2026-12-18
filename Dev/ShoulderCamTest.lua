@@ -11367,7 +11367,15 @@ if ns.TestKit then
 				r:Verdict(math.abs(moved + 1) < 0.1 and took < 0.4,
 					("one notch: 1 yard in (%+.2f), glided in %.2f s (Glide 0.15; want under 0.4)"):format(moved, took))
 				moved = Measure("three notches at once", { "CameraZoomIn", "CameraZoomIn", "CameraZoomIn" })
-				r:Verdict(math.abs(moved + 5) < 0.15, ("a fast scroll, 3 notches: 1 + 1 + 3 = 5 yards in (%+.2f)"):format(moved))
+				r:Verdict(math.abs(moved + 7) < 0.2, ("a fast scroll, 3 notches at once: 1 + 3 + 3 = 7 yards in (%+.2f)"):format(moved))
+				-- (B89, 2026-12-17: the extra goes by the time between notches, 0.25 s,
+				-- not by what's left to glide.)
+				moved = Measure("2 notches 0.1 s apart", { "CameraZoomIn", "CameraZoomIn" }, 0.1)
+				r:Verdict(math.abs(moved + 4) < 0.2, ("2 notches 0.1 s apart: 1 + 3 = 4 yards in (%+.2f)"):format(moved))
+				moved = Measure("2 notches 0.2 s apart", { "CameraZoomIn", "CameraZoomIn" }, 0.2)
+				r:Verdict(math.abs(moved + 4) < 0.2, ("2 notches 0.2 s apart (the glide long done, as a normal scroll): 1 + 3 = 4 yards in (%+.2f)"):format(moved))
+				moved = Measure("2 notches 0.4 s apart", { "CameraZoomIn", "CameraZoomIn" }, 0.4)
+				r:Verdict(math.abs(moved + 2) < 0.2, ("2 notches 0.4 s apart: slow, 2 yards, no extra (%+.2f)"):format(moved))
 				r:Set("wheelZoomStep", 0.5)
 				moved = Measure("Each notch 0.5", { "CameraZoomOut" })
 				r:Verdict(math.abs(moved - 0.5) < 0.08, ("Each notch 0.5: half a yard out (%+.2f)"):format(moved))
@@ -11378,22 +11386,43 @@ if ns.TestKit then
 				r:Set("wheelZoomGlide", 0)
 				moved = Measure("Glide 0", { "CameraZoomIn" })
 				r:Verdict(math.abs(moved + 1) < 0.1, ("Glide 0: 1 yard in, the game's own zoom (%+.2f)"):format(moved))
+				moved = Measure("Glide 0, 2 notches 0.1 s apart", { "CameraZoomIn", "CameraZoomIn" }, 0.1)
+				r:Verdict(math.abs(moved + 4) < 0.2, ("Glide 0, 2 notches 0.1 s apart: the extra shows too, 4 yards in (%+.2f; B89 never did)"):format(moved))
 				r:Set("wheelZoomGlide", 0.15)
-				-- Your own scroll, through the binding (the one real action).
-				To(12)
-				local ins, outs = 0, 0
+				-- Your own scroll, through the binding (the one real action): every
+				-- click's time, the yards that should have come (Each notch, plus the
+				-- extra when it came under 0.25 s after the last one the same way), and
+				-- the yards that did. B89's feel check, 2026-12-17.
+				To(14)
+				local clicks = {}
 				local inButton, outButton = _G.CinematicZoomKeyIn, _G.CinematicZoomKeyOut
-				if inButton then inButton:HookScript("OnClick", function() ins = ins + 1 end) end
-				if outButton then outButton:HookScript("OnClick", function() outs = outs + 1 end) end
+				local hooked = ns.wheelFeelClicks == nil
+				ns.wheelFeelClicks = clicks
+				if hooked then
+					if inButton then inButton:HookScript("OnClick", function() local c = ns.wheelFeelClicks if c then c[#c + 1] = { GetTime(), true } end end) end
+					if outButton then outButton:HookScript("OnClick", function() local c = ns.wheelFeelClicks if c then c[#c + 1] = { GetTime(), false } end end) end
+				end
 				local zoomWas, asked = Zoom(), GetTime()
-				r:WaitFor("Scroll your mouse wheel IN 3 or 4 notches now.", { seconds = 20, check = function()
-					return GetTime() - asked > 20 or (ins > 0 and select(3, ns.SmoothZoomState()) == 0)
+				r:WaitFor("Scroll your mouse wheel IN about 4 notches, quickly, as you normally zoom. Then wait.", { seconds = 25, check = function()
+					local now, last = GetTime(), clicks[#clicks]
+					return now - asked > 25 or (last ~= nil and now - last[1] > 1.2 and select(3, ns.SmoothZoomState()) == 0)
 				end })
-				r:Sleep(1.2)
-				local went = zoomWas - Zoom()
-				r:Verdict(ins > 0 and went >= ins - outs - 0.2 and select(3, ns.SmoothZoomState()) == 0,
-					("your scroll went through Wheel Zoom: %d in, %d out, %.2f -> %.2f yards (in %.2f; want %d or more, more when fast)")
-					:format(ins, outs, zoomWas, Zoom(), went, ins - outs))
+				r:Sleep(0.5)
+				local went, want, quick, prev = zoomWas - Zoom(), 0, 0, nil
+				local gaps = {}
+				for i, c in ipairs(clicks) do
+					local extra = prev and prev[2] == c[2] and c[1] - prev[1] < 0.25
+					if extra then quick = quick + 1 end
+					if prev then gaps[#gaps + 1] = ("%.0f"):format((c[1] - prev[1]) * 1000) end
+					want = want + (c[2] and 1 or -1) * (1 + (extra and 2 or 0))
+					prev = c
+					if i > 12 then break end
+				end
+				want = math.min(want, zoomWas) -- (never in past 0)
+				r:Log(("your scroll: %d notches, gaps in ms: %s; %d within 0.25 s"):format(#clicks, table.concat(gaps, " "), quick))
+				r:Verdict(#clicks > 0 and math.abs(went - want) < 0.4 and select(3, ns.SmoothZoomState()) == 0,
+					("your scroll through Wheel Zoom: %d notches, %d of them quick, %.2f -> %.2f yards (went %.2f in, wanted %.2f)")
+					:format(#clicks, quick, zoomWas, Zoom(), went, want))
 				-- The tab off: the game's wheel.
 				r:Set(TAB, false)
 				ns.ApplyShoulderCam()

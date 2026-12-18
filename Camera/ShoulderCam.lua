@@ -6260,7 +6260,7 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 	kit.GreyUnless(glide, On)
 	stack:Header(host, L["Scrolling fast"])
 	local fast = stack:Add(kit.Check(host, "wheelZoomFast", L["Faster when you scroll fast"],
-		L["A notch while the last ones are still gliding goes further."], function(value)
+		L["A notch soon after the last one goes further."], function(value)
 			ns.GetDB().wheelZoomFast = value
 			if ns.RefreshOptions then ns.RefreshOptions() end
 		end), "check")

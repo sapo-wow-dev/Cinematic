@@ -5130,7 +5130,7 @@ do
 	-- (wheel = the Shoulder Cam's Wheel Zoom tab on (ApplyShoulderCam): the
 	-- wheel's notches by its settings, glided by time (Timed, below).)
 	local zoomKeys = { owner = nil, armed = false, speed = false, smooth = false, wheel = false, SPLIT = 10, pending = 0,
-		step = 0, per = 1, timed = false, glideLeft = 0, FAST_AHEAD = 1.2 }
+		step = 0, per = 1, timed = false, glideLeft = 0, FAST_GAP = 0.25, lastAt = -1000, lastOut = false }
 	-- Wheel Zoom's glide (Tools/wheel-zoom-plan.md): what's still to go asked
 	-- by time, not frames, so a glide takes as long at 30, 60 or 144 fps: each
 	-- frame the share of it this frame is of the glide's time left, in whole
@@ -5159,18 +5159,23 @@ do
 		end
 	end
 	-- A notch with Wheel Zoom on: Each notch's yards (more with Faster when you
-	-- scroll fast, while what's left is over FAST_AHEAD, as DynamicCam's
-	-- Reactive Zoom), out +, in -. The other way drops what's left first (the
-	-- user, 2026-12-17: turns at once). Never in past 0 nor out past the
-	-- farthest (rule forever.zoom.out-past-farthest-snaps-in: asked out from
-	-- past it goes IN). Cost: a few sums, one GetCameraZoom and one GetCVar a
-	-- notch; no garbage.
+	-- scroll fast: a notch the same way within FAST_GAP seconds of the last one
+	-- adds Extra each notch; by the time between notches, not by what's left to
+	-- glide, which stayed under the old 1.2 yards at a normal scroll and never
+	-- showed with Glide 0, a player 2026-12-17), out +, in -. The other way drops
+	-- what's left first (the user, 2026-12-17: turns at once). Never in past 0 nor
+	-- out past the farthest (rule forever.zoom.out-past-farthest-snaps-in: asked
+	-- out from past it goes IN). Cost: a few sums, one GetTime, one GetCameraZoom
+	-- and one GetCVar a notch; no garbage.
 	function zoomKeys.Notch(out)
 		local db = ns.db
 		local left = zoomKeys.pending
 		if left ~= 0 and (left > 0) ~= out then left = 0 end
+		local at = GetTime()
+		local quick = zoomKeys.lastOut == out and at - zoomKeys.lastAt < zoomKeys.FAST_GAP
+		zoomKeys.lastAt, zoomKeys.lastOut = at, out
 		local add = tonumber(db.wheelZoomStep) or 1
-		if db.wheelZoomFast ~= false and math.abs(left) > zoomKeys.FAST_AHEAD then
+		if quick and db.wheelZoomFast ~= false then
 			add = add + (tonumber(db.wheelZoomFastStep) or 2)
 		end
 		left = left + (out and add or -add)

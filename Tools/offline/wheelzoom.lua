@@ -87,6 +87,7 @@ local function Notch(name, n)
 end
 local function Fresh(at)
 	zooms, zoomNow = {}, at or 8
+	now = now + 10 -- (a fresh scroll: the last notch long ago)
 end
 
 -- Defaults: off, 1 yard, 0.15 s, fast on, 2 yards more.
@@ -138,28 +139,64 @@ Run(1 / 60)
 Check(math.abs(Sum() - 3) < 1e-6, ("Each notch 3: 3 yards out (%.3f)"):format(Sum()))
 ns.db.wheelZoomStep = 1
 
--- Scrolling fast: a notch while more than 1.2 yards is still to go adds the extra.
+-- Scrolling fast: a notch the same way within 0.25 s of the last adds the extra
+-- (B89: it was "more than 1.2 yards still to go", which a normal scroll never
+-- reached and Glide 0 never showed).
+local function Quick(n, gap) -- n notches, gap seconds apart (the clock moves, no frames)
+	for i = 1, n do
+		if i > 1 then now = now + gap end
+		Notch("CameraZoomIn")
+	end
+end
+now = now + 10
 Fresh()
-Notch("CameraZoomIn", 3) -- (1, then 1 left: +1, then 2 left: +1 +2)
+Quick(3, 0.1) -- (1, then +1 +2, then +1 +2)
 local _, _, left = ns.SmoothZoomState()
-Check(math.abs(left + 5) < 1e-6, ("3 quick notches, fast on: 1 + 1 + 3 = 5 yards to go (%.3f)"):format(left))
+Check(math.abs(left + 7) < 1e-6, ("3 notches 0.1 s apart, fast on: 1 + 3 + 3 = 7 yards to go (%.3f)"):format(left))
 Run(1 / 60)
-Check(math.abs(Sum() + 5) < 1e-6, ("...5 yards in (%.3f)"):format(Sum()))
+Check(math.abs(Sum() + 7) < 1e-6, ("...7 yards in (%.3f)"):format(Sum()))
+-- (The player's case: a normal scroll, the glide long done between some notches' frames.)
+now = now + 10
+Fresh()
+Quick(2, 0.2)
+_, _, left = ns.SmoothZoomState()
+Check(math.abs(left + 4) < 1e-6, ("2 notches 0.2 s apart: 1 + 3 = 4 yards to go (%.3f)"):format(left))
+Run(1 / 60)
+-- (Glide 0: the extra shows too.)
+ns.db.wheelZoomGlide = 0
+now = now + 10
+Fresh()
+Quick(2, 0.1)
+Check(math.abs(Sum() + 4) < 1e-6, ("Glide 0, 2 notches 0.1 s apart: 1 + 3 = 4 yards (%.3f)"):format(Sum()))
+ns.db.wheelZoomGlide = 0.15
+-- (Past the gap: slow, no extra.)
+now = now + 10
+Fresh()
+Quick(3, 0.3)
+Run(1 / 60)
+Check(math.abs(Sum() + 3) < 1e-6, ("3 notches 0.3 s apart: 3 yards, no extra (%.3f)"):format(Sum()))
+-- (The other way, even a moment after: no extra, it turns.)
+now = now + 10
+Fresh()
+Notch("CameraZoomIn")
+now = now + 0.05
+Notch("CameraZoomOut")
+_, _, left = ns.SmoothZoomState()
+Check(math.abs(left - 1) < 1e-6, ("in, then out 0.05 s later: 1 yard out, no extra (%.3f)"):format(left))
+Run(1 / 60)
 ns.db.wheelZoomFast = false
+now = now + 10
 Fresh()
-Notch("CameraZoomIn", 3)
+Quick(3, 0.1)
 Run(1 / 60)
-Check(math.abs(Sum() + 3) < 1e-6, ("fast off: 3 notches, 3 yards (%.3f)"):format(Sum()))
+Check(math.abs(Sum() + 3) < 1e-6, ("fast off: 3 quick notches, 3 yards (%.3f)"):format(Sum()))
 ns.db.wheelZoomFast, ns.db.wheelZoomFastStep = true, 4
-Fresh()
-Notch("CameraZoomIn", 3)
+now = now + 10
+Fresh(14) -- (room to zoom in 11)
+Quick(3, 0.1)
 Run(1 / 60)
-Check(math.abs(Sum() + 7) < 1e-6, ("Extra each notch 4: 1 + 1 + 5 = 7 yards (%.3f)"):format(Sum()))
+Check(math.abs(Sum() + 11) < 1e-6, ("Extra each notch 4: 1 + 5 + 5 = 11 yards (%.3f)"):format(Sum()))
 ns.db.wheelZoomFastStep = 2
--- (Slow notches, each done before the next: never the extra.)
-Fresh()
-for _ = 1, 3 do Notch("CameraZoomIn") Run(1 / 60) end
-Check(math.abs(Sum() + 3) < 1e-6, ("3 slow notches: 3 yards, no extra (%.3f)"):format(Sum()))
 
 -- A notch the other way mid-glide: what's left dropped, the new one whole.
 Fresh()
