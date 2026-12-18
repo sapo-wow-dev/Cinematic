@@ -122,14 +122,18 @@ Check("Time: no Night darkness slider (the Night card has it)", not Has(time, "N
 Check("Time: no Subtle, Medium or Strong buttons", not Has(time, "Subtle") and not Has(time, "Medium"))
 Check("Time: the preview's recipe pills; the phase editor folded (no hint, no Reset)",
 	Has(time, "Time of day") and not Has(time, "Click a phase above") and not Has(time, "Reset"))
-Check("Zones: the moods, no tick of its own", Has(zones, "Swamp and jungle") and not Has(zones, "Use the zone colors"))
+Check("Zones: the Mood pill and Strength here on the card, the mood tiles in a closed drawer, no tick of its own",
+	Has(zones, "Mood") and Has(zones, "Strength here") and not Has(zones, "Swamp and jungle")
+	and not Has(zones, "Use the zone colors"))
+Check("Zones: no recipe strip, no Place card, no 'Zone mood' heading",
+	not Has(zones, "what you see") and not Has(zones, "Zone mood"))
 Check("Zones: not the phase cards", not Has(zones, "Golden hour"))
 Check("Zones: the same Show in pill as the Time page (a drawer, closed: no Always column)",
 	Has(zones, "Show in") and Has(zones, "Set below") and not Has(zones, "Always"))
 Check("Time: the top row has the pill, the drawer is closed", Has(time, "Set below") and not Has(time, "Combat"))
 Check("Color tint: no Show in row", not Has(look, "Show in"))
-Check("Zones: More is closed (no Strength here, no Holidays)",
-	not Has(zones, "Strength here") and not Has(zones, "Holidays") and not Has(zones, "At zone borders"))
+Check("Zones: More is closed (no Look here, no Holidays)",
+	not Has(zones, "Look here") and not Has(zones, "Holidays") and not Has(zones, "At zone borders"))
 Check("Color tint: the looks and its strength", Has(look, "Choose a look") and Has(look, "Strength") and Has(look, "Warm"))
 Check("Color tint: neither the moods, the phase cards nor the part ticks",
 	not Has(look, "Swamp and jungle") and not Has(look, "Golden hour") and not Has(look, "Use the "))
@@ -189,8 +193,8 @@ Check("Time, More open: no second Time of day strength (the top Strength is the 
 Check("Zones: its More is found and clicked", ClickMore(canvases["Tint Zones"]))
 ns.lowHealthKit.Refresh()
 zones = Texts(canvases["Tint Zones"])
-Check("Zones, More open: Strength here, At zone borders, Holidays",
-	Has(zones, "Strength here") and Has(zones, "At zone borders") and Has(zones, "Holidays"))
+Check("Zones, More open: Look here, At zone borders, Holidays",
+	Has(zones, "Look here") and Has(zones, "At zone borders") and Has(zones, "Holidays"))
 
 -- A button by its words (the first whose own text is exactly it).
 local function FindButton(canvas, words)
@@ -227,7 +231,32 @@ for _, name in ipairs({ "Tint", "Tint Zones" }) do
 end
 Check("Color tint: no Show in pill", FindButton(canvases["Tint Style"], "Set below") == nil)
 
--- The three mood buttons beside "Zone mood" light the one in use here.
+-- The Mood pill opens the mood tiles (a drawer, shut at first) and a second click shuts it; its words are the
+-- place's mood.
+do
+	local pill
+	local function Walk(f, depth)
+		if pill or depth > 16 then return end
+		if f.isMoodPill then pill = f return end
+		for _, kid in ipairs({ f:GetChildren() }) do Walk(kid, depth + 1) end
+	end
+	Walk(canvases["Tint Zones"], 0)
+	Check("Zones: the Mood pill is found", pill ~= nil)
+	if pill then
+		ns.db.zoneTints = {}
+		ns.lowHealthKit.Refresh()
+		Check("Mood pill: reads Built-in mood: ... with the mood built in", (pill:GetText() or ""):find("^Built%-in mood: ") ~= nil, pill:GetText())
+		pill:GetScript("OnClick")(pill)
+		local opened = Texts(canvases["Tint Zones"])
+		Check("Mood pill: a click opens the tiles (Swamp and jungle, Any color...) and lights it",
+			Has(opened, "Swamp and jungle") and Has(opened, "Any color...") and pill.picked == true)
+		pill:GetScript("OnClick")(pill)
+		Check("Mood pill: a second click shuts them", not Has(Texts(canvases["Tint Zones"]), "Swamp and jungle")
+			and pill.picked == false)
+	end
+end
+
+-- The three mood buttons in the mood drawer light the one in use here.
 do
 	local place = GetRealZoneText() or ""
 	local built, none, any = FindButton(canvases["Tint Zones"], "Built-in mood"),

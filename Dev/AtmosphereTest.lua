@@ -1109,7 +1109,14 @@ ns.TestKit.Define({
 				local more = FindUnder(canvas, function(f)
 					return f.words and f.words.GetText and f.words:GetText() == "+ More" and f.Click ~= nil
 				end)
-				if more then more:Click() r:Sleep(0.5) end
+				if more then
+					if ns.noRealLayout and more.GetScript and more:GetScript("OnClick") then
+						more:GetScript("OnClick")(more) -- (the stand-in clicks no scripts)
+					else
+						more:Click()
+					end
+					r:Sleep(0.5)
+				end
 				Real(more ~= nil, "the page's More line is there")
 			end
 
@@ -1168,9 +1175,17 @@ ns.TestKit.Define({
 			local zonesPage = Open("Tint Zones")
 			if zonesPage then
 				local zone = GetRealZoneText() or ""
-				Words(zonesPage, { "Zone mood", "Whole zone", "Place", "Snow", "Swamp and jungle", "Deep twilight", "Void",
+				Words(zonesPage, { "Mood", "Whole zone", "Place" })
+					-- (The mood tiles are a drawer under the Mood pill, shut until it is clicked, 2026-12-18.)
+					local moodPill = FindUnder(zonesPage, function(f) return f.isMoodPill end)
+					r:Verdict(moodPill ~= nil, "the Mood pill is there")
+					if moodPill then moodPill:GetScript("OnClick")(moodPill) end -- (the stand-in clicks no scripts)
+					r:Sleep(0.3)
+					Words(zonesPage, { "Snow", "Swamp and jungle", "Deep twilight", "Void",
 					"Built-in mood", "No tint here", "Any color..." })
-				OpenMore(zonesPage) -- (Look here, Strength here, the borders and Holidays are under More)
+				if moodPill then moodPill:GetScript("OnClick")(moodPill) end -- (shut again)
+					r:Sleep(0.3)
+					OpenMore(zonesPage) -- (Look here, the borders and Holidays are under More)
 				Words(zonesPage, { "Look here", "At zone borders" })
 				local chips = {}
 				for _, mood in ipairs(ns.GetZoneMoods()) do

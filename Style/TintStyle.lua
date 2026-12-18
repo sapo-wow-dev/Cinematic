@@ -1107,46 +1107,42 @@ function ns.CreateTintStylePanel(kit, which)
 	-- ── Zone mood: the look's zone part, for where you're standing ────────
 	-- Four rounded cards in one section: the place (name, mood, which part, the
 	-- place picker), the mood choices, then Strength here and Look here side by side.
-	local place = Section(content, 380)
+	-- (One card since 2026-12-18: the place, its Mood pill and Strength here on a row; the mood tiles are a
+	-- drawer under them, shut until the pill is clicked.)
+	local place = Section(content, 124)
 	sections[#sections + 1] = place
 	Own(place, "zones")
-	local HEAD_H = 98
 	local card = CreateFrame("Frame", nil, place)
 	card:SetPoint("TOPLEFT", 0, 0)
 	card:SetPoint("TOPRIGHT", 0, 0)
-	card:SetHeight(HEAD_H)
+	card:SetHeight(124)
 	card.recordAs = place.recordAs
 	RoundCard(card, 10)
-	local moodCard = CreateFrame("Frame", nil, place)
-	moodCard:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -8)
-	moodCard:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", 0, -8)
+	local moodCard = CreateFrame("Frame", nil, card) -- (the drawer of mood tiles)
+	moodCard:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -124)
+	moodCard:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -124)
 	moodCard.recordAs = place.recordAs
-	RoundCard(moodCard, 10)
-	-- (No note after it: the three choices sit to its right, on its line, 2026-12-18.)
-	Heading(kit, moodCard, L["Zone mood"], nil, 14)
+	moodCard:Hide()
+	local moodOpen = false
 	local HALF_W = math.floor((PAGE_W - 8) / 2)
 	-- (Under More, with the zone borders, holidays and places: a section of its own, shown when More is open.)
 	local zonesMoreHead = Section(content, 24)
 	sections[#sections + 1] = zonesMoreHead
 	Own(zonesMoreHead, "zones")
-	local hereRow = Section(content, 92)
+	local hereRow = Section(content, 66)
 	sections[#sections + 1] = hereRow
 	Own(hereRow, "zones")
 	zonesMoreHead.body = hereRow
-	local strengthCard = CreateFrame("Frame", nil, hereRow)
-	strengthCard:SetSize(HALF_W, 92)
-	strengthCard:SetPoint("TOPLEFT", hereRow, "TOPLEFT", 0, 0)
-	strengthCard.recordAs = hereRow.recordAs
-	RoundCard(strengthCard, 10)
+	-- (Strength here moved up into the place's card; Look here is the one card left in More.)
 	local lookCard = CreateFrame("Frame", nil, hereRow)
-	lookCard:SetSize(PAGE_W - HALF_W - 8, 92)
-	lookCard:SetPoint("TOPLEFT", strengthCard, "TOPRIGHT", 8, 0)
+	lookCard:SetSize(HALF_W, 66)
+	lookCard:SetPoint("TOPLEFT", hereRow, "TOPLEFT", 0, 0)
 	lookCard.recordAs = hereRow.recordAs
 	RoundCard(lookCard, 10)
 	local hereSwatch = Square(card, 46, 46, 8)
 	hereSwatch:SetPoint("TOPLEFT", 14, -14)
 	local hereName = Text(card, "GameFontNormalLarge")
-	hereName:SetPoint("TOPLEFT", hereSwatch, "TOPRIGHT", 12, -3)
+	hereName:SetPoint("TOPLEFT", hereSwatch, "TOPRIGHT", 12, -8)
 	hereName:SetPoint("RIGHT", card, "RIGHT", -214, 0)
 	hereName:SetWordWrap(false)
 	local hereMood = Text(card, "GameFontHighlightSmall")
@@ -1231,10 +1227,10 @@ function ns.CreateTintStylePanel(kit, which)
 	end
 	-- (The second row of the card: which part the choices change, or the way back.)
 	local backHere = Chip(card, L["Back to where you are"], 160)
-	backHere:SetPoint("BOTTOMLEFT", 14, 12)
+	backHere:SetPoint("TOPLEFT", 14, -68)
 	backHere:SetScript("OnClick", function() Edit(nil) end)
 	local scopeZone = Chip(card, L["Whole zone"], 100)
-	scopeZone:SetPoint("BOTTOMLEFT", 14, 12)
+	scopeZone:SetPoint("TOPLEFT", 14, -68)
 	local scopeArea = Chip(card, "", 150)
 	scopeArea:SetPoint("LEFT", scopeZone, "RIGHT", 4, 0)
 	TipOn(scopeZone, L["The choices below change the whole zone."])
@@ -1251,14 +1247,15 @@ function ns.CreateTintStylePanel(kit, which)
 	end
 	-- (An empty label: the anchor the chips below hang from, under the heading.)
 	local moodLabel = Text(moodCard, "GameFontHighlightSmall", "")
-	moodLabel:SetPoint("TOPLEFT", 14, -36)
+	moodLabel:SetPoint("TOPLEFT", 0, 0)
 	local moodChips = {}
 	local MOOD_ACROSS = 4 -- (5 cut "Swamp and jungle": the Menu Lab, 2026-12-18, seen once the tab was its own page)
 	local MOOD_W = math.floor((PAGE_W - 28 - (MOOD_ACROSS - 1) * 4) / MOOD_ACROSS)
 	for i, mood in ipairs(ns.GetZoneMoods()) do
 		local chip = CreateFrame("Button", nil, moodCard)
 		chip:SetSize(MOOD_W, 24)
-		local col, row = (i - 1) % MOOD_ACROSS, math.floor((i - 1) / MOOD_ACROSS)
+		-- (After the two tiles in front, Built-in and No tint here.)
+		local col, row = (i + 1) % MOOD_ACROSS, math.floor((i + 1) / MOOD_ACROSS)
 		chip:SetPoint("TOPLEFT", moodLabel, "BOTTOMLEFT", col * (MOOD_W + 4), -2 - row * 30)
 		-- (A rounded square with a light edge, so a white one reads as a color.)
 		local dot = Square(chip, 14, 14, 4)
@@ -1277,21 +1274,23 @@ function ns.CreateTintStylePanel(kit, which)
 		chip:SetScript("OnClick", function(self) SetHere(self.key) end)
 		moodChips[i] = chip
 	end
-	local moodRows = math.ceil(#moodChips / MOOD_ACROSS)
-	local MOOD_BUTTONS_Y = 2 + moodRows * 30 -- (the chips' height; the three buttons are on the heading's line)
-	-- (To the right of "Zone mood", the lit one the choice in use: built-in, none, or your own color.)
+	-- (The drawer's tiles: Built-in and No tint here first, then the moods, then Any color... last; the lit one is in use.)
+	local moodRows = math.ceil((#moodChips + 3) / MOOD_ACROSS)
+	local MOOD_DRAWER_H = 2 + moodRows * 30
+	local function GridSpot(button, index)
+		button:SetSize(MOOD_W, 24)
+		button:SetPoint("TOPLEFT", moodLabel, "BOTTOMLEFT", (index % MOOD_ACROSS) * (MOOD_W + 4),
+			-2 - math.floor(index / MOOD_ACROSS) * 30)
+	end
 	local anyColor = SoftButton(moodCard)
-	anyColor:SetSize(110, 22)
-	anyColor:SetPoint("TOPRIGHT", moodCard, "TOPRIGHT", -14, -9)
+	GridSpot(anyColor, #moodChips + 2)
 	anyColor:SetText(L["Any color..."])
 	local noTint = SoftButton(moodCard)
-	noTint:SetSize(110, 22)
-	noTint:SetPoint("RIGHT", anyColor, "LEFT", -6, 0)
+	GridSpot(noTint, 1)
 	noTint:SetText(L["No tint here"])
 	noTint:SetScript("OnClick", function() SetHere("none") end)
 	local builtIn = SoftButton(moodCard)
-	builtIn:SetSize(110, 22)
-	builtIn:SetPoint("RIGHT", noTint, "LEFT", -6, 0)
+	GridSpot(builtIn, 0)
 	builtIn:SetText(L["Built-in mood"])
 	TipOn(builtIn, L["Back to the mood Cinematic gives this place."])
 	builtIn:SetScript("OnClick", function() SetHere(nil) end)
@@ -1306,13 +1305,38 @@ function ns.CreateTintStylePanel(kit, which)
 		end)
 	end)
 
+	-- The Mood pill: the place's mood now, its color in a dot; a click opens the tiles under it.
+	local moodPill = SoftButton(card)
+	moodPill:SetSize(HALF_W - 16, 26)
+	moodPill.isMoodPill = true -- (for the tests)
+	local moodArrow = moodPill:CreateTexture(nil, "OVERLAY")
+	moodArrow:SetSize(16, 16)
+	moodArrow:SetPoint("RIGHT", moodPill, "RIGHT", -4, 0)
+	moodArrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+	moodArrow:SetTexCoord(0.2, 0.8, 0.25, 0.75)
+	local moodDot = Square(moodPill, 14, 14, 3)
+	moodDot:SetPoint("LEFT", 8, 0)
+	local moodWords = moodPill:GetFontString()
+	moodWords:ClearAllPoints()
+	moodWords:SetPoint("LEFT", moodDot, "RIGHT", 6, 0)
+	moodWords:SetPoint("RIGHT", moodArrow, "LEFT", -2, 0)
+	moodWords:SetJustifyH("LEFT")
+	moodWords:SetWordWrap(false)
+	local moodPillLabel = Text(card, "GameFontHighlightSmall", L["Mood"])
+	moodPillLabel:SetTextColor(0.66, 0.63, 0.59)
+	TipOn(moodPill, L["Pick this place's mood. Click to open the moods."])
+	moodPill:SetScript("OnClick", function()
+		moodOpen = not moodOpen
+		kit.Refresh()
+	end)
+
 	local function TargetStrength()
 		if editing then return ns.GetZoneTintStrength(editing) end
 		local area, _, _, _, areaStrength, _, areaOwn = ns.GetAreaTintInfo()
 		if target == "area" and area then return areaStrength, areaOwn end
 		return ns.GetZoneTintStrength(GetRealZoneText() or "")
 	end
-	local hereSlider = kit.Slider(strengthCard, {
+	local hereSlider = kit.Slider(card, {
 		noSettingId = true, -- (a zone's: no one setting for /cine find)
 		get = function() return (TargetStrength()) end,
 		set = function(value)
@@ -1324,12 +1348,33 @@ function ns.CreateTintStylePanel(kit, which)
 		UpdatePreview()
 	end)
 	hereSlider:SetWidth(HALF_W - 32)
-	hereSlider:SetPoint("TOPLEFT", strengthCard, "TOPLEFT", 16, -18)
 	kit.Tooltip(hereSlider, L["How strong the zone looks are in this place."])
-	local sameStrength = SoftButton(strengthCard)
-	sameStrength:SetSize(140, 22)
-	sameStrength:SetPoint("BOTTOMLEFT", strengthCard, "BOTTOMLEFT", 14, 10)
-	sameStrength:SetText(L["Same as everywhere"])
+	-- (Back to the main Strength: shown only while this place has its own, by the slider's right end.)
+	local sameStrength = SoftButton(card)
+	sameStrength:SetSize(60, 20)
+	sameStrength:SetText(L["Reset"])
+	-- The place's rows: the chips row (a place picked, or an area) pushes the Mood and Strength row down;
+	-- the mood tiles are a drawer under them.
+	local function LayoutPlace(shift)
+		local rowY = 72 + shift
+		moodPillLabel:ClearAllPoints()
+		moodPill:ClearAllPoints()
+		moodPill:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(rowY + 18))
+		moodPillLabel:SetPoint("BOTTOMLEFT", moodPill, "TOPLEFT", 2, 3)
+		hereSlider:ClearAllPoints()
+		hereSlider:SetPoint("TOPLEFT", card, "TOPLEFT", HALF_W + 16, -(rowY + 2))
+		sameStrength:ClearAllPoints()
+		sameStrength:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -(rowY + 2))
+		local height = rowY + 18 + 26 + 14
+		moodCard:ClearAllPoints()
+		moodCard:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -height)
+		moodCard:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -height)
+		moodCard:SetHeight(MOOD_DRAWER_H)
+		moodCard:SetShown(moodOpen)
+		if moodOpen then height = height + MOOD_DRAWER_H + 12 end
+		card:SetHeight(height)
+		place:SetHeight(height)
+	end
 	TipOn(sameStrength, L["Back to the main Strength in this place."])
 	sameStrength:SetScript("OnClick", function()
 		local name = TargetName()
@@ -1372,9 +1417,7 @@ function ns.CreateTintStylePanel(kit, which)
 		lookLabel:SetTextColor(0.66, 0.63, 0.59)
 		TipOn(lookHere, L["A look of its own for this place, used instead of your main look."])
 	end
-	-- Mood card: heading, the chips, the three buttons; then the two half cards under it.
-	moodCard:SetHeight(36 + MOOD_BUTTONS_Y + 14)
-	place:SetHeight(HEAD_H + 8 + (36 + MOOD_BUTTONS_Y + 14))
+	LayoutPlace(0)
 
 	-- ── At zone borders: how one zone's mood gives way to the next ────────
 	local borders = Section(content, 30 + 3 * 46 + 6)
@@ -1616,9 +1659,11 @@ function ns.CreateTintStylePanel(kit, which)
 		if usesColor then
 			Add(colorPart, (ns.GetTintPictureColors(db.tintColor)), L["Color tint"], ns.GetTintPresetLabel(db.tintColor))
 		end
-		recipe:SetShown(#list > 0)
-		preview:SetHeight(#list > 0 and 124 or 94)
-		if #list == 0 then return end
+		-- (Not on the Zones page: the strip of parts is left out there, 2026-12-18.)
+		local showRecipe = #list > 0 and tab ~= "zones"
+		recipe:SetShown(showRecipe)
+		preview:SetHeight(showRecipe and 124 or 94)
+		if not showRecipe then return end
 		if #list > 1 then
 			list[#list + 1] = resultPart
 			ShowPart(resultPart, "=", product, L["what you see"])
@@ -1731,22 +1776,21 @@ function ns.CreateTintStylePanel(kit, which)
 	local function RefreshPlace(db)
 		local area = ns.GetAreaTintInfo()
 		if not area then target = "zone" end
-		local name, moodText, own, color
+		local name, moodText, color
 		if editing then
-			local _, label, isOverride, c = ns.GetZoneTintInfo(editing)
-			name, moodText, own, color = editing, label, isOverride, c
+			local _, label, _, c = ns.GetZoneTintInfo(editing)
+			name, moodText, color = editing, label, c
 		else
-			local zone, label, isOverride, c = ns.GetZoneTintInfo()
-			name, moodText, own, color = zone ~= "" and zone or "?", label, isOverride, c
+			local zone, label, _, c = ns.GetZoneTintInfo()
+			name, moodText, color = zone ~= "" and zone or "?", label, c
 			if target == "area" and area then
-				local _, areaLabel, areaOwn, areaColor = ns.GetAreaTintInfo()
-				name, moodText, own, color = area .. "  (" .. zone .. ")", areaLabel, areaOwn, areaColor
+				local _, areaLabel, _, areaColor = ns.GetAreaTintInfo()
+				name, moodText, color = area .. "  (" .. zone .. ")", areaLabel, areaColor
 			end
 		end
 		hereSwatch:SetColor(color)
 		hereName:SetText(name)
-		hereMood:SetText(moodText .. "  ·  " .. (own and L["your choice"] or L["built in"]) ..
-			(editing and ("  ·  " .. L["not where you are"]) or ""))
+		hereMood:SetText(editing and L["not where you are"] or "")
 		backHere:SetShown(editing ~= nil)
 		scopeArea:SetShown(not editing and area ~= nil)
 		scopeZone:SetShown(not editing and area ~= nil)
@@ -1763,6 +1807,12 @@ function ns.CreateTintStylePanel(kit, which)
 		anyColor:Pick(type(current) == "table")
 		local _, ownStrength = TargetStrength()
 		sameStrength:SetShown(ownStrength and true or false)
+		-- The Mood pill: Built-in: the mood's name, or none, or the color picked.
+		moodDot:SetColor(color)
+		moodPill:SetText(current == nil and (L["Built-in mood"] .. ": " .. moodText) or
+			(current == "none" and L["No tint here"] or moodText))
+		moodPill:Pick(moodOpen)
+		LayoutPlace((editing or area) and 28 or 0)
 		if lookHere then lookHere:GenerateMenu() end
 		if picker then picker:GenerateMenu() end
 	end
