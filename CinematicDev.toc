@@ -454,6 +454,7 @@ Dev\DungeonPlatesTest.lua
 Dev\NpcNamesTest.lua
 Dev\NameScaleTest.lua
 Dev\NameStylePageTest.lua
+Dev\ShotRateTest.lua
 Dev\MenuBackingTest.lua
 Dev\NameReshowTest.lua
 Dev\NameSizingPageTest.lua

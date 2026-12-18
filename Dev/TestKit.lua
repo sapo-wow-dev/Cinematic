@@ -92,7 +92,14 @@ local defs, order = {}, {}
 local current -- the run going now (one at a time)
 local NIL = "<nil>" -- (SavedVariables keeps no nils in a table)
 local backs, HideBacks -- (the screenshot backgrounds, below)
-local SHOT_BEFORE, SHOT_AFTER = 1.5, 1.2
+-- (Shot timing, from the shotrate probe, run q4dec 2026-12-18 on Forever at 80 fps: the game names a
+-- file by the second, so two calls less than 1 s apart can make ONE file; a gap of 1.0 s never
+-- collided (real gaps 1.002 to 1.005), 1.05 is the floor kept. The picture is taken within 0.03 s
+-- of the call: a box shown again in the same frame IS in it, shown 0.03 s later is NOT, and 0.1 s
+-- hidden before the call was enough. So the box is hidden for SHOT_HIDE before and SHOT_HOLD
+-- after the call, not for the whole wait. SHOT_BEFORE: the settle time before it, box up.)
+local SHOT_BEFORE, SHOT_GAP, SHOT_HIDE, SHOT_HOLD = 1.5, 1.05, 0.1, 0.1
+local lastShotCall = 0 -- (GetTime of the last Screenshot() call: the next waits SHOT_GAP after it)
 
 -- A value for the log: a secret one as "secret" (one secret piece makes the
 -- whole line secret, and the log keeps only "secret" for it).
@@ -1673,6 +1680,20 @@ function Run:Shot(label, opts)
 	local behind = opts.behind
 	if behind and type(behind) ~= "table" or (behind and behind.GetObjectType) then behind = { behind } end
 	local backed = behind and ShowBacks(behind, opts.pad or 12, opts.color or BACK_COLOR) or 0
+	local format = LosslessShots()
+	-- (opts.before: seconds to wait first, for something brief on screen: the
+	-- usual 1.5 s let the game's 1.9 s combat texts fade before the shot,
+	-- selftextstyle gamematch, qb2b9. The box and the queue's panel stay up
+	-- through it and go only for the last SHOT_HIDE: they blinked off for 2.7 s
+	-- a shot, the user 2026-12-18.)
+	local fps = GetFramerate and GetFramerate() or 0
+	-- (At least 3 frames, a slow frame rate drawing the box before the shot is taken.)
+	local hide = math.max(SHOT_HIDE, (type(fps) == "number" and fps > 0) and 3 / fps or 0)
+	local hold = math.max(SHOT_HOLD, hide)
+	self:Sleep(math.max(0, (tonumber(opts.before) or SHOT_BEFORE) - hide))
+	-- (One shot a second at most: a file is named by the second. Waited with the box up.)
+	local paced = lastShotCall + SHOT_GAP - (GetTime() + hide)
+	if paced > 0 then self:Sleep(paced) end
 	-- (Out of the shot: the test queue's panel and the red error window. The
 	-- test's own box and its button rows too, hidden, not faded, since
 	-- 2026-12-10: they covered the Cinematic page's header in q8dad's shots,
@@ -1695,12 +1716,9 @@ function Run:Shot(label, opts)
 		banner:Hide()
 		outNames[#outNames + 1] = "notice"
 	end
-	local format = LosslessShots()
-	-- (opts.before: seconds to wait first, for something brief on screen: the
-	-- usual 1.5 s let the game's 1.9 s combat texts fade before the shot,
-	-- selftextstyle gamematch, qb2b9. One shot a second still: SHOT_AFTER.)
-	self:Sleep(tonumber(opts.before) or SHOT_BEFORE)
+	self:Sleep(hide)
 	local ok = pcall(function() Screenshot() end)
+	lastShotCall = GetTime()
 	-- (Moving as it's taken: the shot isn't of a still scene. q8324's 9 ring
 	-- shots were taken running, with no hands-off box up: say it on the line.)
 	local speed = GetUnitSpeed and GetUnitSpeed("player")
@@ -1709,7 +1727,7 @@ function Run:Shot(label, opts)
 		(ok and "" or " (failed)") .. (backing and " (settings backing on for the shot)" or ""), behind and (" (background behind %d of %d frame(s))"):format(backed, #behind) or "",
 		format, #outNames > 0 and (" (kept out: " .. table.concat(outNames, ", ") .. ")") or "",
 		moving and (" (you were MOVING, %.1f yd/s, box %s)"):format(speed, tostring(self.mode)) or ""))
-	self:Sleep(SHOT_AFTER)
+	self:Sleep(hold)
 	for _, frame in ipairs(out) do frame:Show() end
 	if Kit.onShot then pcall(Kit.onShot, false) end
 	if behind then HideBacks() end

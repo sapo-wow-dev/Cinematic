@@ -23,6 +23,13 @@ local function Page(r)
 		ns.ShowHubPage("Name Style")
 		r:Sleep(0.8)
 	end
+	-- (The Look tab, always: the page opens on the tab last picked, the Size tab after the ruler step or a
+	-- player's last visit, and the stage and editor are hidden there: run qeae7, 2026-12-18: tabs
+	-- audited "0 things" ten times on the Size tab, and its shots showed it.)
+	if ns.nameStylePickTab then
+		ns.nameStylePickTab(1)
+		r:Sleep(0.4)
+	end
 	return ns.nameStyleStage, ns.nameStyleEditor
 end
 
