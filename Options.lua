@@ -10333,18 +10333,13 @@ function PageMakers.CreateCamerasPanel()
 	do
 		local cameraCanvas, cameraContent, cameraSwitch = canvas, content, switch -- (the Scenes page's below)
 		lazyPages.Add(canvas, "Cameras", function()
-			-- (The hub's other pages as cards, 2026-12-06: ns.HubCards, split
-			-- the same day (the user: scripts, scenes and triggers first
-			-- confused players): the Special Cams' over the cameras on
-			-- General, the pages that make cameras (the band Cameras) on the
-			-- Advanced tab. Placed there: CameraManager.lua. The Special Cams
-			-- are tiles of its grid since 2026-12-10, no cards.)
-			local making = ns.HubCards(cameraContent, "Camera", "Cameras", 600, { only = "Cameras", title = "", compact = true })
+			-- (The Special Cams are tiles of its grid since 2026-12-10, no cards.
+			-- The Scenes, Triggers and Scripts cards of the Advanced tab went
+			-- 2026-12-18: those pages are Auto Cams' lines in the left list.)
 			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
-			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, nil, making)
+			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, nil)
 			cameraCanvas:SetScript("OnShow", PageShown(function()
 				Refresh()
-				if making then making.Refresh() end
 			end, cameraContent))
 		end)
 	end

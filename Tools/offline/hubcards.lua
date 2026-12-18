@@ -35,7 +35,8 @@ ns.OpenOptions("HUD:hud")
 -- { hub, its General page (left out of the cards) }
 local HUBS = {
 	{ "UI Manager", "HUD:hud" },
-	{ "Camera", "Cameras" }, { "Atmosphere", "Effects" }, { "Style", "Style General" },
+	-- (Camera: no cards since 2026-12-18, its Advanced tab went; checked below.)
+	{ "Atmosphere", "Effects" }, { "Style", "Style General" },
 	{ "Visions", "Visions General" }, { "Quality of life", "General" },
 	{ "Help", "Help" }, -- (Addons: the Interface hub's Addons band since 2026-12-09)
 }
@@ -259,22 +260,20 @@ local function SpecialTiles(button)
 	table.sort(opened)
 	return table.concat(names, ","), table.concat(opened, ",")
 end
--- (My Shots: no page made on either client, so no card.)
-Check(Names(Carded(making)) == "Camera Scripts,Scenes,Triggers", "Camera Advanced: its cards " .. Names(Carded(making)))
-Check(making and #making.heads == 0, "Camera Advanced: no heading over its cards")
+-- (2026-12-18, the user: the Advanced tab goes; Scenes, Triggers and Scripts are
+-- Auto Cams' lines in the left list. No cards made for them, no Advanced tab.)
+Check(making == nil, "Camera: no Advanced cards made (the tab is gone)")
 local PickTab = cameraCanvas and cameraCanvas.PickCameraTab
 Check(PickTab ~= nil, "Camera: its tabs can be picked")
-if PickTab and special and making then
+if PickTab and special then
 	-- (Its title, intro and switch as General had them, after a trip to
-	-- Advanced: the hidden switch shown again sat over the tabs, qbcbf.)
+	-- a camera's tab: the hidden switch shown again sat over the tabs, qbcbf.)
 	local heads = cameraCanvas.cameraHeads or {}
 	local before = {}
 	for i, frame in ipairs(heads) do before[i] = frame:IsShown() end
 	Check(#heads == 3 and before[3] == false, "Camera: its own switch hidden (the header's shown)")
-	PickTab(2)
-	Check(making:IsShown() and not special:IsShown(), "Camera: Advanced shows its cards, not the Special Cams'")
 	PickTab(1)
-	Check(special:IsShown() and not making:IsShown(), "Camera: General shows the Special Cams', not Advanced's")
+	Check(special:IsShown(), "Camera: General shows the Special Cams'")
 	local shown, opened = SpecialTiles()
 	Check(shown == wantSpecial, "Camera General: Special Cams' tiles " .. shown)
 	Check(opened == wantSpecial, "Camera General: each tile opens its page: " .. opened)

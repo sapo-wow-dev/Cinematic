@@ -250,18 +250,19 @@ end
 
 -- canvas, content: the General page's; title, intro, switch: what's on it
 -- now (hidden off the General tab); helper: the Special Cams' cards, over
--- the cameras on General; advanced: the cards of the pages that make
--- cameras (Scenes, Triggers, Scripts), the Advanced tab's.
+-- the cameras on General.
 -- (2026-12-06, the user: players saw scripts, scenes and triggers first and
 -- got confused; General is the cameras that play by themselves, then the
--- Special Cams.)
--- Tabs: 1 General, 2 Advanced, 3 the open camera's.
-local GENERAL, ADVANCED, CAMERA = 1, 2, 3
-function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, advanced)
+-- Special Cams. 2026-12-18, the user: the Advanced tab, with the Scenes,
+-- Triggers and Scripts cards, goes: Auto Cams' lines in the left list open
+-- those pages.)
+-- Tabs: 1 General, 2 the open camera's.
+local GENERAL, CAMERA = 1, 2
+function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 	local openId -- (the camera whose tab is open, or nil)
 	local Pick, Menu -- (below)
 
-	-- The folder tabs: General, Advanced, and the camera's (hidden while none
+	-- The folder tabs: General and the camera's (hidden while none
 	-- is open). (General holds every camera: its right-click is the page's own
 	-- switch, Enable Cameras, as a tab closing everything in it, 2026-11-17.)
 	local flip = switch and type(switch.settingKey) == "string" and switch.settingKey or nil
@@ -274,7 +275,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 		header.SetShown = function() end
 	end
 	local panel, tabs, ShowTab, base = ns.FolderTabs(content, { { L["General"], flip = flip },
-		{ L["Advanced"], L["The pages that make cameras: scenes, triggers and scripts."] }, { "" } },
+		{ "" } },
 		function(i) Pick(i) end)
 	base:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + 16))
 	panel:SetPoint("TOPLEFT", base)
@@ -351,17 +352,6 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 		Line("TOPLEFT", "TOPRIGHT", nil, 1)
 		Line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
 	end
-	-- The Advanced tab: the pages that make cameras, as cards.
-	local advHint = kit.Label(content, "GameFontHighlightSmall",
-		L["For making cameras of your own, or finding out why one played."])
-	advHint:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-	advHint:Hide()
-	if advanced then
-		advanced:ClearAllPoints()
-		advanced:SetPoint("TOPLEFT", advHint, "BOTTOMLEFT", 0, -10)
-		advanced:Hide()
-	end
-
 	-- A camera's tab.
 	local view = CreateFrame("Frame", nil, content)
 	view:SetSize(WIDTH, 1)
@@ -690,7 +680,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 
 	local heads, kept, onGeneral = { title, intro, switch }, {}, true
 	canvas.cameraHeads = heads -- (for the checks: Tools/offline/hubcards.lua, FavStarsTest's cameratabs)
-	-- General or Advanced (the camera's tab closes); CAMERA: id's (a new
+	-- General (the camera's tab closes); CAMERA: id's (a new
 	-- camera of yours for none), or the one open.
 	function Pick(i, id)
 		if i == CAMERA and id == nil and openId == nil then
@@ -722,8 +712,6 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 		onGeneral = general
 		if helper then helper:SetShown(general) end
 		grid:SetShown(general)
-		advHint:SetShown(i == ADVANCED)
-		if advanced then advanced:SetShown(i == ADVANCED) end
 		view:SetShown(i == CAMERA)
 		if general then LayoutGrid() end
 		if canvas.scroll then canvas.scroll:SetVerticalScroll(0) end

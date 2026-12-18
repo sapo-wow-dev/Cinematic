@@ -943,11 +943,13 @@ local function CameraTabs(r)
 	-- user: "make shoulder cam an icon like the auto cam section": the grid
 	-- is checked, Special Cams tiles and automatic cameras together.)
 	local special = canvas.cameraGrid
+	-- (2026-12-18: no Advanced tab, no cards for Scenes, Triggers, Scripts: Auto Cams' lines.)
 	local making = ns.hubCardsMade and ns.hubCardsMade["Camera:Cameras"]
-	if not (Pick and special and making) then
-		return r:Fail(("the split isn't there: tabs %s, Special Cams %s, Advanced %s (reload?)"):format(
-			tostring(Pick ~= nil), tostring(special ~= nil), tostring(making ~= nil)))
+	if not (Pick and special) then
+		return r:Fail(("the page isn't there: tabs %s, Special Cams %s (reload?)"):format(
+			tostring(Pick ~= nil), tostring(special ~= nil)))
 	end
+	r:Verdict(making == nil, "no Advanced cards made (the tab is gone): " .. tostring(making ~= nil))
 	local root = canvas.content or canvas
 	local function Look(label, holder)
 		local hits = r:Overlaps(holder, root)
@@ -1096,17 +1098,12 @@ local function CameraTabs(r)
 			#found == 0 and "none" or table.concat(found, ", ")))
 	end
 	NoBacking("General")
-	-- (From Advanced back to General first: the page's own switch, hidden for
-	-- the header's, came back over the tabs that way, qbcbf's shot.)
-	Pick(2)
-	r:Sleep(0.2)
 	Pick(1)
 	r:Sleep(0.4)
 	local switch = canvas.cameraHeads and canvas.cameraHeads[3]
 	r:Verdict(switch ~= nil and not switch:IsVisible(),
 		"General: the page's own switch stays hidden (the header's shown): " .. tostring(switch and switch:IsVisible()))
-	r:Verdict(special:IsVisible() and not making:IsVisible(),
-		("General: the camera grid %s, Advanced's cards %s"):format(tostring(special:IsVisible()), tostring(making:IsVisible())))
+	r:Verdict(special:IsVisible(), "General: the camera grid " .. tostring(special:IsVisible()))
 	local shoulderTile = false
 	for _, tile in ipairs(canvas.specialTiles or {}) do
 		if tile:IsVisible() and tile.page == "Shoulder Cam" then shoulderTile = true end
@@ -1117,17 +1114,6 @@ local function CameraTabs(r)
 	if kitBox then kitBox:Hide() end
 	r:Shot("Camera > General: Special Cams, then automatic cameras", { behind = _G.SettingsPanel })
 	if kitBox then kitBox:Show() end
-	Pick(2)
-	r:Sleep(0.4)
-	r:Verdict(making:IsVisible() and not special:IsVisible(),
-		("Advanced: its cards %s, the camera grid %s"):format(tostring(making:IsVisible()), tostring(special:IsVisible())))
-	Look("Advanced", making)
-	Below("Advanced", making)
-	NoBacking("Advanced")
-	if kitBox then kitBox:Hide() end
-	r:Shot("Camera > Advanced: Scenes, Triggers, Scripts", { behind = _G.SettingsPanel })
-	if kitBox then kitBox:Show() end
-	Pick(1)
 	-- (As a player sees it: no kit panel behind the window, the game's own
 	-- window back alone, as on its own pages.)
 	r:Sleep(0.3)
@@ -1785,7 +1771,7 @@ ns.TestKit.Define({
 			handsOff = true, run = HubCards },
 		{ key = "unitcard", title = "Unit Frames' card: Off and On flip its three tabs' switches, CineMode on",
 			handsOff = true, run = UnitCard },
-		{ key = "cameratabs", title = "Camera: General has the automatic cameras and Special Cams, Advanced the rest",
+		{ key = "cameratabs", title = "Camera: General has the automatic cameras and Special Cams, no Advanced tab",
 			handsOff = true, run = CameraTabs },
 		{ key = "cameratoggles", title = "Camera > General: an on/off switch under each camera, clicked and back",
 			handsOff = true, run = CameraToggles },
