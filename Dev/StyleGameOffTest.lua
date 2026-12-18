@@ -344,7 +344,6 @@ ns.TestKit.Define({
 					marksOn = function() return tostring(ns.StyleOn("plateMarks")) end,
 					platesOn = function() return tostring(ns.StyleOn("handlePlateStyle")) end,
 					showIn = function() return tostring(ns.RowOnAnywhere and ns.RowOnAnywhere(MARK_ROW, ns.IsCineShowOn(MARK_ROW))) end,
-					styleTab = function() return tostring(ns.PlateStyleTabOff and ns.PlateStyleTabOff()) .. " (tab off)" end,
 					always = function() return tostring(ns.db.targetArrowAlways) end,
 					targetRow = function() return ("show %s style %s"):format(tostring(ns.TargetMarkSetting("Show", "target")),
 						tostring(ns.TargetMarkSetting("Style", "target"))) end,

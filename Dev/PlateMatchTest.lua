@@ -649,6 +649,16 @@ ns.TestKit.Define({
 				pcall(ns.OpenOptions, "Nameplate Style")
 				r:Sleep(1)
 				local panel = _G.SettingsPanel
+				-- (q25c2, 2026-12-18: the window came up on the Nameplates page's Show tab, not
+				-- its Style tab, and the preview wasn't found. Say what's up, and ask for the
+				-- Style tab by name, as a click on it does (ns.ShowHubPage), once, if it isn't.)
+				if on and panel and not FindWith(panel, "lookPreview") then
+					r:Log(("  Nameplate Style's preview not up after OpenOptions; asking for its tab (ShowHubPage %s)")
+						:format(tostring(ns.ShowHubPage)))
+					if ns.ShowHubPage then pcall(ns.ShowHubPage, "Nameplate Style") end
+					r:Sleep(1)
+					r:Log("  after ShowHubPage the preview is " .. (FindWith(panel, "lookPreview") and "up" or "still not up"))
+				end
 				local card = ns.PageOffCardWanted and ns.PageOffCardWanted("Nameplate Style")
 				if not on then
 					r:Verdict(card == true, "page switch off: the off card shows in its place")
@@ -742,9 +752,12 @@ ns.TestKit.Define({
 						local top, previewTop = holder and holder:GetTop(), page and page:GetTop()
 						local left, previewRight = holder and holder:GetLeft(), page and page:GetRight()
 						r:Log(("  editor top %s left %s, preview top %s right %s"):format(S(top), S(left), S(previewTop), S(previewRight)))
-						if ns.noRealLayout then r:Skip("the editor right of the preview (no real layout offline)") else
-							r:Verdict(top and previewTop and left and previewRight and math.abs(previewTop - top) < 20
-								and left >= previewRight - 1 or false, "the editor right of the preview")
+						-- (Under the preview since the Style page's one column, 2026-12-11: q1b23's shot, 2026-12-18,
+						-- the editor's top below the preview's bottom, inside its width. Was: right of it.)
+						local previewBottom, previewLeft = page and page:GetBottom(), page and page:GetLeft()
+						if ns.noRealLayout then r:Skip("the editor under the preview (no real layout offline)") else
+							r:Verdict(top and previewBottom and left and previewLeft and top <= previewBottom + 2
+								and left >= previewLeft - 1 and left < previewRight or false, "the editor under the preview")
 						end
 						local okO, hits = pcall(r.Overlaps, r, holder, content)
 						if ns.noRealLayout then

@@ -256,10 +256,11 @@ Check("Nameplate Style: one big game plate, its lists, every unit and state on i
 	and Count(log, "verdict SKIP stylepage: %a+: places not read") == 4
 	and Count(log, "verdict PASS stylepage: page state %a+: as your settings draw it") == #ns.GAME_PLATE_STATES)
 -- (The Theme list and Customize: the Style Studio's editor since 2026-11-25.)
-Check("Nameplate Style: the editor right of the preview",
+-- (Under the preview, not right of it, since the Style page's one column: 2026-12-18.)
+Check("Nameplate Style: the editor under the preview",
 	Has(log, "verdict PASS stylepage: the editor shown") ~= nil
-	and (Has(log, "verdict PASS stylepage: the editor right of the preview") ~= nil
-		or Has(log, "verdict SKIP stylepage: the editor right of the preview") ~= nil))
+	and (Has(log, "verdict PASS stylepage: the editor under the preview") ~= nil
+		or Has(log, "verdict SKIP stylepage: the editor under the preview") ~= nil))
 Check("Nameplate Style: a theme pointed at leaves the saved one alone", Has(log, "verdict PASS stylepage: a theme pointed at") ~= nil)
 Check("Nameplate Style off: the off card", Has(log, "verdict PASS stylepage: page switch off: the off card") ~= nil)
 -- (The stand-in has no real layout: the overlap check SKIPs, never a pass.)

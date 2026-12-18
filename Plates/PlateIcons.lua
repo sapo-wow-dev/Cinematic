@@ -35,14 +35,10 @@ end
 -- works out the facts each time.)
 local READ_EVERY = 0.25
 local readAt, readNow = -1, {}
--- (2026-11-26: the Nameplates page's Style tab, where the Show in row is: a tab
--- is a container, so off, neither Smart's marks nor Default's colors show. Read
--- as the Nameplates page's other tabs are, ns.PlateTabOff: the page's own switch
--- is the callers'.)
-local STYLE_TAB = "tabOn:Nameplates:PlateStyleShow"
-function ns.PlateStyleTabOff()
-	return ns.db ~= nil and ns.db[STYLE_TAB] == false
-end
+-- (2026-12-18: the Nameplates page's Style tab, with Nameplate Style's Show in row,
+-- is gone, the user: "style should be on or off, not dynamic". Smart's marks and
+-- Default's colors follow Nameplate Style's own switches, always, in and out of
+-- CineMode: no tab switch, no row.)
 local function Wanted(part, cinematic)
 	-- (KindColors: Default's colors, by the same Show in row as the marks, 2026-11-26.)
 	local colours = part == "KindColors"
@@ -58,7 +54,7 @@ local function Wanted(part, cinematic)
 	-- wanted, so their When loop rests too. The in-game gating test saw it run
 	-- with Style off. Audit 2026-11-25.)
 	if part == "TargetArrow" and not ns.StyleOn("plateMarks") then return false end
-	if (colours or part == "TargetArrow") and ns.PlateStyleTabOff() then return false end
+	if colours or part == "TargetArrow" then return true end
 	-- (Its row's Always: only while the row has no rule, ns.AlwaysTickOn.)
 	if ns.AlwaysTickOn(key) then return true end
 	if not cinematic then return false end
@@ -235,15 +231,3 @@ function ns.CreatePlateIconsPage(kit)
 	kit.RegisterSubpage(canvas, "Plate Icons", L["Nameplate Icons"])
 end
 
--- The Nameplate Style page's Show in row (Options.lua), as the icons'.
-function ns.TargetMarksShowRow(onChange)
-	return { key = ROW_KEY.TargetArrow, label = L["Nameplate Style"], alwaysKey = ALWAYS_KEY.TargetArrow,
-		tip = L["When the marks and their colors show on the plates."],
-		alwaysOn = function() return ns.GetDB()[ALWAYS_KEY.TargetArrow] end,
-		setAlways = function(value)
-			ns.GetDB()[ALWAYS_KEY.TargetArrow] = value
-			if onChange then onChange() end
-		end,
-		alwaysTip = L["Shows everywhere, in and out of CineMode, so the other columns don't matter."],
-		apply = onChange }
-end

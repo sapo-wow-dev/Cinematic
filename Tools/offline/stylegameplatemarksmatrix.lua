@@ -6,10 +6,10 @@
 --   python -I Tools/audit.py diff Tools/offline/stylegameplatemarksmatrix.lua forever --base <ref>
 -- The plates at the game's look otherwise (The game's theme), the page on, then
 -- the settle (as at login on the update, a profile loaded, The game's theme).
--- The marks show by their Show in row (platemark:show, PlateIcons.lua): its
--- Always (targetArrowAlways) or a tick (Tar enemy, Open world); the Nameplates
--- page's Style tab on or off (off, none show); the rows as a new install has
--- them (every row's Show off), your target's row shown (its arrow, as players
+-- The marks always show (2026-12-18, the user "style should be on or off, not
+-- dynamic": the Show in row and the Nameplates page's Style tab are gone; this was
+-- once a matrix of that row's Always and ticks and the tab's switch). The rows as
+-- a new install has them (every row's Show off), your target's row shown (its arrow, as players
 -- from before have it: Core.lua's SMART_OLD), every row shown but drawing
 -- nothing (no mark, no Also color, full opacity, the plate's own size), or
 -- that with your target's Opacity at 50%, its Width at 80% or its bar in its
@@ -64,10 +64,7 @@ Matrix.Run({
 	name = "style-game-off-plate-marks",
 	fixed = { client = client },
 	dims = {
-		{ "always", { "on", "off" } },
-		{ "tick", { "none", "enemy", "world" } },
 		{ "rows", { "new", "target", "plain", "alpha", "width", "tint" } },
-		{ "tab", { "on", "off" } },
 		{ "look", { "none", "row", "default" } },
 	},
 	cell = function(c)
@@ -77,13 +74,6 @@ Matrix.Run({
 		db.handlePlateStyle = true
 		if not ns.StyleOn("handlePlateStyle") then return "page not on" end
 		if ns.StylePageChanges("handlePlateStyle") then return "changed already" end
-		db.targetArrowAlways = c.always == "on"
-		if c.tick ~= "none" then
-			local list = c.tick == "enemy" and "enemyShow" or "worldShow"
-			db[list] = db[list] or {}
-			db[list][ROW] = true
-		end
-		if c.tab == "off" then db[TAB] = false end
 		for _, kind in ipairs(Kinds()) do
 			if c.rows ~= "new" and c.rows ~= "target" then
 				db[Key(kind, "Show")] = true
@@ -107,33 +97,20 @@ Matrix.Run({
 	pins = {
 		-- (Nothing of Smart's drawn: off.)
 		{ "", "switch=off" },
-		-- (The marks shown (Always, or a tick), the Style tab on, and a row that
-		-- draws something: your target's arrow, an opacity, a size, an Also color.)
-		{ "always=on tab=on rows=target", "switch=on" },
-		{ "always=on tab=on rows=alpha", "switch=on" },
-		{ "always=on tab=on rows=width", "switch=on" },
-		{ "always=on tab=on rows=tint", "switch=on" },
-		{ "tick=enemy tab=on rows=target", "switch=on" },
-		{ "tick=enemy tab=on rows=alpha", "switch=on" },
-		{ "tick=enemy tab=on rows=width", "switch=on" },
-		{ "tick=enemy tab=on rows=tint", "switch=on" },
-		{ "tick=world tab=on rows=target", "switch=on" },
-		{ "tick=world tab=on rows=alpha", "switch=on" },
-		{ "tick=world tab=on rows=width", "switch=on" },
-		{ "tick=world tab=on rows=tint", "switch=on" },
+		-- (A row that draws something: your target's arrow, an opacity, a size, an
+		-- Also color.)
+		{ "rows=target", "switch=on" },
+		{ "rows=alpha", "switch=on" },
+		{ "rows=width", "switch=on" },
+		{ "rows=tint", "switch=on" },
 		-- (Your target's row with a Look of its own, or Default's Look under every
-		-- row: on only while the marks show and a row is shown for it to reach,
-		-- PlateParts.lua's FittingRow. Here the rows shown but drawing nothing.
-		-- Before: on with the marks shown nowhere too; the user 2026-12-10, "Count
-		-- it only while shown". Fix card 2026-12-10-style-game-off-row-look.md.)
-		{ "always=on tab=on rows=plain look=row", "switch=on" },
-		{ "tick=enemy tab=on rows=plain look=row", "switch=on" },
-		{ "tick=world tab=on rows=plain look=row", "switch=on" },
+		-- row: on only while a row is shown for it to reach, PlateParts.lua's
+		-- FittingRow. Here the rows shown but drawing nothing. Fix card
+		-- 2026-12-10-style-game-off-row-look.md.)
+		{ "rows=plain look=row", "switch=on" },
 		-- (Default's own row is shown as a new install has it: its Look reaches
 		-- every plate no other row fits, rows=new too.)
-		{ "always=on tab=on look=default", "switch=on" },
-		{ "tick=enemy tab=on look=default", "switch=on" },
-		{ "tick=world tab=on look=default", "switch=on" },
+		{ "look=default", "switch=on" },
 	},
 })
 -- luacheck: pop

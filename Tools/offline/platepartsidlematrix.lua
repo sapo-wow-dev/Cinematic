@@ -68,15 +68,13 @@ Matrix.Run({
 	pins = {
 		-- (Out of CineMode the parts are the game's but for an override; the
 		-- target marks by their row. Page on: every loop, as before.)
-		{ "page=on override=none custom=none arrow=on", "health=1.00 arrow=1.00 calls=18" },
-		{ "page=on override=none custom=none arrow=off", "health=1.00 arrow=0.00 calls=18" },
-		{ "page=on override=hide custom=none arrow=on", "health=0.00 arrow=1.00 calls=18" },
-		{ "page=on override=hide custom=none arrow=off", "health=0.00 arrow=0.00 calls=18" },
+		-- (2026-12-18: the marks' Show in row is gone, so the Always tick no longer
+		-- counts: page on, they are up either way. The user: "style on or off".)
+		{ "page=on override=none custom=none", "health=1.00 arrow=1.00 calls=18" },
+		{ "page=on override=hide custom=none", "health=0.00 arrow=1.00 calls=18" },
 		-- (A kind's own parts: their overrides read once a tick, not once a kind.)
-		{ "page=on override=none custom=one arrow=on", "health=1.00 arrow=1.00 calls=18" },
-		{ "page=on override=none custom=one arrow=off", "health=1.00 arrow=0.00 calls=18" },
-		{ "page=on override=hide custom=one arrow=on", "health=0.00 arrow=1.00 calls=18" },
-		{ "page=on override=hide custom=one arrow=off", "health=0.00 arrow=0.00 calls=18" },
+		{ "page=on override=none custom=one", "health=1.00 arrow=1.00 calls=18" },
+		{ "page=on override=hide custom=one", "health=0.00 arrow=1.00 calls=18" },
 		-- (Page off, an override set: the loops run.)
 		-- (813c496b: with Nameplates off the target arrow reads off too. Pin
 		-- updated at the checkup of 2026-12-11, OK'd by the user.)

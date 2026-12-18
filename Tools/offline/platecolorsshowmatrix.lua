@@ -4,14 +4,12 @@
 --   python -I Tools/audit.py diff Tools/offline/platecolorsshowmatrix.lua forever --base <ref>
 -- A hostile NPC's plate (a stand-in plate, the real UpdatePlateParts, RefreshTargetArrow and
 -- TintTarget) that no Smart row fits, Default's colors giving hostile NPCs a bar color (set) or
--- none (unset), Nameplate Style on or off, Smart's marks on or off, and the Show in row (on the
--- Nameplates page's Style tab): Always ticked, Out of combat ticked (the rest of the row: in
--- CineMode only), or nothing ticked. CineMode on or off, and either settled there or a quarter
--- of the way through the change (fade in and fade out times 1 s, 0.25 s after CineMode came
--- or went). Each cell: the bar's color ("-" the game's, "kind" Default's) and how far it's in.
--- The rule (2026-11-26): Default's colors show as the Show in row says, as Smart's marks do
--- (its Always; in CineMode the rest of it too), eased in and out at CineMode's fade times,
--- never a snap. (They painted at full wherever the marks' level was 0.)
+-- none (unset), Nameplate Style on or off, Smart's marks on or off. CineMode on or off, and
+-- either settled there or a quarter of the way through the change (fade in and fade out
+-- times 1 s, 0.25 s after CineMode came or went). Each cell: the bar's color ("-" the
+-- game's, "kind" Default's) and how far it's in.
+-- The rule (2026-12-18): Default's colors are on with Nameplate Style, always. (Till then the
+-- Nameplates page's Style tab and its Show in row said when: gone.)
 
 local client = arg and arg[1] or "forever"
 local now = 1000
@@ -71,7 +69,6 @@ Matrix.Run({
 		{ "default", { "set", "unset" } },
 		{ "style", { "on", "off" } },
 		{ "smart", { "on", "off" } },
-		{ "show", { "always", "cinemode", "none" } },
 		{ "cine", { "on", "off" } },
 		{ "phase", { "settled", "fading" } },
 	},
@@ -85,8 +82,6 @@ Matrix.Run({
 		db.plateKindColor_hostileNpcs = c.default == "set" and "custom" or "game"
 		db.plateKindColor_hostileNpcsR, db.plateKindColor_hostileNpcsG, db.plateKindColor_hostileNpcsB = KIND[1], KIND[2], KIND[3]
 		db.plateNameColor = "game"
-		db.targetArrowAlways = c.show == "always"
-		db.quietShow["platemark:show"] = c.show == "cinemode" or nil
 		local cine = c.cine == "on"
 		-- (Settled in the other state first for a change, else in this one.)
 		local before = c.phase == "fading" and not cine or (c.phase ~= "fading" and cine)
@@ -103,14 +98,9 @@ Matrix.Run({
 	pins = {
 		-- (Nothing set, or Nameplate Style off: the game's.)
 		{ "", "bar=-" },
-		-- (Always: in and out of CineMode, at full.)
-		{ "default=set style=on show=always", "bar=kind@1.00" },
-		-- (The rest of the row, in CineMode: in, eased in as it comes, out as it goes.)
-		{ "default=set style=on show=cinemode cine=on phase=settled", "bar=kind@1.00" },
-		{ "default=set style=on show=cinemode cine=on phase=fading", "bar=kind@0.25" },
-		{ "default=set style=on show=cinemode cine=off phase=fading", "bar=kind@0.75" },
-		-- (Out of CineMode with no Always, or nothing ticked: the game's.)
-		{ "default=set style=on show=cinemode cine=off phase=settled", "bar=-" },
-		{ "default=set style=on show=none", "bar=-" },
+		-- (2026-12-18, the user "style should be on or off, not dynamic": the Show in row
+		-- is gone, so Default's colors are at full, in and out of CineMode and while it
+		-- fades, whenever Nameplate Style is on and a color is set.)
+		{ "default=set style=on", "bar=kind@1.00" },
 	},
 })

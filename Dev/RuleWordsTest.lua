@@ -869,7 +869,7 @@ ns.TestKit.Define({
 -- Rules, settings, CineMode and the camera put back after. Into
 -- CinematicDB.alwaysRuleTestLog. Dev copy only.
 do
-	local ROWS = { "minimap", "waypoint", "shoulder:cam", "skyride:cam", "plateicon:ClassEnemy", "platemark:show" }
+	local ROWS = { "minimap", "waypoint", "shoulder:cam", "skyride:cam", "plateicon:ClassEnemy" }
 	local function Alpha(name)
 		local frame = _G[name]
 		if not frame or not frame.GetEffectiveAlpha then return nil end
@@ -903,7 +903,7 @@ do
 		gamepad = false,
 		cineMode = true, -- (step 2 turns CineMode on itself: the AFK camera runs in it)
 		settings = { "alwaysShowMinimap", "alwaysShowWaypoint", "shoulderCamAlways", "skyrideCamAlways",
-			"plateIconAlwaysClassEnemy", "targetArrowAlways" },
+			"plateIconAlwaysClassEnemy" },
 		files = { "Frames.lua", "Camera/ShoulderCam.lua", "Camera/SkyrideCam.lua", "Plates/PlateIcons.lua", "UI/Why.lua" },
 		setup = function(r)
 			ns.db.frameRules = ns.db.frameRules or {}
@@ -980,7 +980,8 @@ do
 					end
 					end
 					-- A plate icon and the target marks: Always ticked; rule "never": not wanted, in CineMode or out.
-					for _, item in ipairs({ { "ClassEnemy", "plateicon:ClassEnemy" }, { "TargetArrow", "platemark:show" } }) do
+					-- (The target marks' row is gone, 2026-12-18: they follow Nameplate Style, always.)
+					for _, item in ipairs({ { "ClassEnemy", "plateicon:ClassEnemy" } }) do
 						SetRuleWait(r, item[2], "")
 						local inFree, outFree = Try(ns.PlateIconWanted, item[1], true), Try(ns.PlateIconWanted, item[1], false)
 						SetRuleWait(r, item[2], "never")

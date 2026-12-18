@@ -14650,19 +14650,8 @@ function PageMakers.CreatePlatesPanel()
 		local partsTop = PartsSection(L["Default plate parts"], "Parts", L["Default parts"])
 		defaultPartsSection = sections[#sections]
 
-		-- When Nameplate Style's look (its colors and Smart's marks) shows in CineMode: its
-		-- Show in row, moved here from the Style page (the mock, 2026-11-25: "get rid of it
-		-- all" there; the user picked this tab for it).
-		local styleShowSection = Section(L["Nameplate Style"], "PlateStyleShow", L["Style"])
-		BeginSection(styleShowSection)
-		-- (Its label narrowed so the Show in table, with its wider dropdowns, is
-		-- the box's width: at the page's own it ran 62 px past the box, the
-		-- user's screenshot 2026-12-06, /cine debug sweep boxes.)
-		local styleShowLast = ShowTable(content, styleShowSection.frame, { opts = { anyFight = true }, underHeader = true,
-			labelWidth = SECTION_WIDTH - ns.GridTableWidth(0),
-			ns.TargetMarksShowRow(function() if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end end) },
-			L["Nameplates"], L["Nameplate Style"])
-		EndSection(styleShowSection, styleShowLast)
+		-- (Nameplate Style's Style tab and its Show in row were here till 2026-12-18: the
+		-- user, "style should be on or off, not dynamic": its look follows its own switches.)
 
 		-- Names, laid out the same way. Outside cinematic mode the game's own
 		-- name options decide.

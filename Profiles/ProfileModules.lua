@@ -437,9 +437,9 @@ ns.PROFILE_MODULES = {
 			set("frameRules", { ["plate:YourTarget"] = "enemyplayer or hostilenpc or neutralplayer or neutralnpc" })
 			-- Your target's name up always (the Target section's Names row).
 			set("nameAlwaysYourTarget", true)
-			-- An arrow over your target's plate all through CineMode, with no
-			-- target frame to show what you've targeted.
-			set("targetArrowAlways", true) -- (the Nameplate Style page's Show in row: Always, as it has no Cine column)
+			-- (An arrow over your target's plate, with no target frame to show what you've
+			-- targeted: the marks follow Nameplate Style's switches always since 2026-12-18, so
+			-- this module no longer sets the Show in row's Always (targetArrowAlways): gone.)
 			set("plateInstanceFriends", "hide")
 			set("plateInstanceFriendlyNPCs", "hide")
 		end },

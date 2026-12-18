@@ -36,6 +36,8 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "not wanted" },
-		{ "style=on smart=on always=on", "wanted" },
+		-- (2026-12-18: the Style tab and its Show in row are gone, the user "style should be
+		-- on or off, not dynamic": the Always tick, still set in cells, no longer counts.)
+		{ "style=on smart=on", "wanted" },
 	},
 })

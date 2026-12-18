@@ -294,10 +294,9 @@ end
 -- rule, and the Nameplates page's Style tab on. Marks, Also colors, opacity,
 -- size and looks all wait on it (PlateParts.lua's RefreshTargetArrow). Before:
 -- the old grid's plate*PartTargetArrow keys, read by nothing since the rows.)
-local MARK_ROW = "platemark:show"
+-- (2026-12-18: the Show in row and the Style tab are gone: the marks show always.)
 local function MarksShow()
-	if ns.PlateStyleTabOff and ns.PlateStyleTabOff() then return false end
-	return ns.RowOnAnywhere(MARK_ROW, ns.IsCineShowOn(MARK_ROW))
+	return true
 end
 -- (A row shown that draws something on its plates: a mark, an Also color, an
 -- opacity or a size, as PlateParts.lua's PlateLook and OthersOn read it.)
