@@ -1645,7 +1645,22 @@ local function ScanTopLevelFrames()
 	for _, group in pairs(AUTO_PATTERNS) do
 		if GroupHandled(group) then anyAuto = true end
 	end
-	for _, frame in ipairs(anyAuto and { UIParent:GetChildren() } or seen.none) do
+	-- (UIParent's children into one kept list, no ~570-slot table a round: 8.2 KB, 0.87 ms in /cine debug
+	-- perf partsplit q18bb, 2026-12-18. ns.perfOld.scanKids: a new table, as before. Fix card
+	-- 2026-12-18-scan-top-list.md.)
+	local kids, count = seen.none, 0
+	if anyAuto then
+		if ns.perfOld and ns.perfOld.scanKids then
+			kids = { UIParent:GetChildren() }
+			count = #kids
+		else
+			kids = ns.scanKidsTop
+			if not kids then kids = {} ns.scanKidsTop = kids end
+			count = ns.FillChildren(kids, UIParent:GetChildren())
+		end
+	end
+	for i = 1, count do
+		local frame = kids[i]
 		if not seen[frame] and ns.Reachable(frame) then
 			local name = frame:GetName()
 			if name then
