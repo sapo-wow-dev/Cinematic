@@ -27,6 +27,7 @@ writing it at once. A test changed after it was queued runs with the code loaded
 """
 import argparse
 import importlib.util
+import json
 import os
 import random
 import re
@@ -284,6 +285,39 @@ def session_problem(session):
     return ("%r looks like a made-up handle, not the session's sidebar title. Pass the title word for word "
             "(look it up with the session tools: list_sessions / get_session), e.g. --session \"Finish the "
             "standing-still loops\"." % session)
+
+
+def real_session_titles():
+    """Titles of the sessions the Claude app has saved on disk that are not archived, or None when the folder is not
+    found. 2026-12-18: the box said "Camera director event-driven refactor", the title of a session archived 9 days
+    before (q007e); the user: "the session name is wrong ... fixed for future tests". Read only by `add`/`errors`."""
+    base = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Claude-Data")
+    if not os.path.isdir(base):
+        return None
+    titles, seen = set(), False
+    for root, _dirs, files in os.walk(base):
+        if "claude-code-sessions" not in root:
+            continue
+        for name in files:
+            if not (name.startswith("local_") and name.endswith(".json")):
+                continue
+            try:
+                with open(os.path.join(root, name), "r", encoding="utf-8", errors="replace") as f:
+                    d = json.load(f)
+            except (OSError, ValueError):
+                continue
+            seen = True
+            if isinstance(d, dict) and d.get("title") and not d.get("isArchived"):
+                titles.add(d["title"])
+    return titles if seen else None
+
+
+def session_title_problem(session, titles):
+    """Why a well-formed --session is still refused: no session has that title. "" when fine or titles unknown."""
+    if titles is None or (session or "").strip() in titles:
+        return ""
+    return ("%r is not the title of an open (not archived) session. Use this session's own title "
+            "from get_session \"self\", word for word." % session)
 
 
 # Steps no session may queue on its own: (test, step key). 2026-12-03, perf reststill (~90 s hands off, every loop
@@ -1117,6 +1151,11 @@ def _selftest(fails, sweep):
               and session_problem("rest-loops") != "" and session_problem("perf_fights") != ""
               and session_problem("Tooltips") != "" and session_problem("") != ""
               and session_problem("   ") != "", session_problem("rest-loops"))
+        check("session title: a title no session has is refused; a real one, or no sessions found, is fine",
+              session_title_problem("Camera director event-driven refactor", {"Gamepad menu navigation"}) != ""
+              and session_title_problem("Gamepad menu navigation", {"Gamepad menu navigation"}) == ""
+              and session_title_problem("Anything at all", None) == "",
+              session_title_problem("Camera director event-driven refactor", {"x"}))
         flare = [{"key": k} for k in ("solo", "setup", "target", "rows", "tracker", "own", "back", "done")]
         check("solo: an addon test's steps without its solo step refused (2026-12-09, flareui tracker); with it,"
               " the whole test, a test with none, or a why is fine",
@@ -1406,7 +1445,7 @@ def main():
     e.add_argument("--client", choices=list(ONE_CLIENT))
     o = p.parse_args()
     if o.cmd in ("add", "errors"):
-        why = session_problem(o.session)
+        why = session_problem(o.session) or session_title_problem(o.session, real_session_titles())
         if why:
             print("testqueue: refused, --session " + why)
             return 1
