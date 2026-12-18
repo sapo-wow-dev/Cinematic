@@ -1347,7 +1347,11 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 		return
 	end
 	tintDirty = false
-	pace.busy = true -- (something moved: every tick till it's still)
+	-- (busy only for a fade, set below: a redraw alone (the drift's 0.25 s, the clock's refresh, a
+	-- settings change) is drawn in this run, and the second half had no reason to run once more for it.
+	-- It did, every time, ~0.5 ms a run, 1.5 a second in /perf 2026-12-18. ns.perfOld.tintBusy: as before.
+	-- Fix card 2026-12-18-tint-redraw-busy.md.)
+	pace.busy = ns.perfOld and ns.perfOld.tintBusy or false
 	tintLevel = FadeLevel(tintLevel, target, elapsed)
 	layerLevel.vignette = FadeLevel(layerLevel.vignette, vignetteWant, elapsed)
 	layerLevel.weather = FadeLevel(layerLevel.weather, weatherWant, elapsed)
@@ -1356,6 +1360,7 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 		or layerLevel.inn ~= innWant then
 		pace.fading = true
 	end
+	if pace.fading then pace.busy = true end -- (a fade or a blend: every tick till it's still)
 	ApplyTint(tintLevel, layerLevel.vignette, layerLevel.weather)
 end
 -- (Core.lua's idleTick.RestMoving: something here wants every tick, a redraw
