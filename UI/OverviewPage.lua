@@ -59,7 +59,7 @@ ns.OVERVIEW_LEAD = LEAD_ROW -- (the tests')
 -- row's is the vignette's. (A page of a hub that isn't on a card: none.)
 local DEMO_OF = {
 	["HUD:units"] = "mouseover", ["HUD:cdm"] = "cooldowns", ["Nameplates"] = "plates", ["Combat Text Style"] = "combatText",
-	["Shoulder Cam"] = "shoulder", ["Cameras"] = "camera",
+	["Shoulder Cam"] = "shoulder", ["Cameras"] = "camera", ["Camera/Cameras"] = "camera", -- (Auto Cams' band switch row, by the band's id: the welcome window's Auto Cams demo)
 	["Tint"] = "tint", ["Letterbox"] = "bars", ["Screen Effects"] = "screenEffects", ["Audio"] = "audio",
 	["Heal Vision"] = "heal", ["Damage Vision"] = "damage", ["Vitals Vision"] = "vitals", ["Roll Vision"] = "roll",
 	["Duel Vision"] = "duel", ["Death Vision"] = "deathVision", ["Teleport Vision"] = "tele", ["Emote Vision"] = "emote",
