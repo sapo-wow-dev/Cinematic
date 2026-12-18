@@ -2756,7 +2756,6 @@ L["Every part below is Cinematic's own code: an addon can only time its own. For
 
 -- WhatsNew.lua: the Help page (Community)
 L["Help"] = "Ayuda"
-L["Stuck, or something looks wrong? Read up in the guide, or report it to us. Click a link and press Ctrl+C to copy it, then paste it into your browser (addons can't open one)."] = "¿Atascado, o algo se ve mal? Consulta la guía o avísanos. Haz clic en un enlace y pulsa Ctrl+C para copiarlo, y pégalo en tu navegador (los addons no pueden abrir uno)."
 L["Guidebook"] = "Guía"
 L["How every page, camera and Vision works."] = "Cómo funciona cada página, cámara y Visión."
 L["Troubleshooting"] = "Solución de problemas"
@@ -8730,7 +8729,6 @@ L["Doesn't count"] = "No cuenta"
 L["Don't change"] = "No cambiar"
 L["Down/up with a plate"] = "Abajo/arriba con placa"
 L["Down/up without a plate"] = "Abajo/arriba sin placa"
-L["Each kind of unit's plate color, under every Smart row. Class is for players only."] = "El color de placa de cada tipo de unidad, bajo todas las filas de Inteligente. Clase es solo para jugadores."
 L["Each name in its unit's color from Colors"] = "Cada nombre en el color de su unidad de Colores"
 L["Each player's class color"] = "El color de clase de cada jugador"
 L["Edit rule"] = "Editar regla"
@@ -11717,3 +11715,78 @@ L["A new Performance mode tab on the Profiler page: three switches that make Cin
 -- Changelog.lua: Hidden frames let clicks through
 L["Hidden frames let clicks through"] = "Los marcos ocultos dejan pasar los clics"
 L["In CineMode, a frame that's hidden or still fading in no longer takes clicks: they go through to the world, even for a Mouseover group turned Off. Once a frame is fully up it works as usual."] = "En CineMode, un marco oculto o que aún aparece ya no recibe clics: pasan al mundo, incluso con un grupo de Mouseover desactivado. Cuando el marco está del todo visible funciona como siempre."
+
+-- ProfilerPage.lua
+L["%.3f ms a frame"] = "%.3f ms por fotograma"
+L["%.4f ms a frame"] = "%.4f ms por fotograma"
+L["(about %.3f ms saved)"] = "(unos %.3f ms ahorrados)"
+L["Biggest part"] = "Parte mayor"
+L["Getting ready to record"] = "Preparando la grabación"
+L["Lighter: half as often"] = "Más ligero: la mitad de veces"
+L["No recording yet. Record one on the Recording tab."] = "Aún no hay grabación. Graba una en la pestaña Grabación."
+L["Record on the Recording tab to see what it costs."] = "Graba en la pestaña Grabación para ver lo que cuesta."
+L["Record on the Recording tab to see what these three cost."] = "Graba en la pestaña Grabación para ver lo que cuestan estos tres."
+L["Recording"] = "Grabación"
+L["Slows the three costliest loops of Cinematic: what each saves and what you'd see."] = "Frena los tres bucles más costosos de Cinematic: lo que ahorra cada uno y lo que verías."
+L["The catch:"] = "La pega:"
+L["The graph, every addon's figure and the recording of Cinematic's own parts."] = "El gráfico, la cifra de cada addon y la grabación de las partes propias de Cinematic."
+L["The last recording by feature: what each part of Cinematic costs."] = "La última grabación por función: lo que cuesta cada parte de Cinematic."
+L["The update tick and the rules every feature goes through: not split between features."] = "El tick de actualización y las reglas por las que pasa cada función: no se reparte entre funciones."
+L["These three: %.3f ms a frame"] = "Estos tres: %.3f ms por fotograma"
+L["Timers no feature claims yet."] = "Temporizadores que ninguna función reclama aún."
+L["about %.3f ms a frame"] = "unos %.3f ms por fotograma"
+
+-- PerfMode.lua
+L["A change made by another addon is put right up to a second later. Moving, turning and zooming are the same."] = "Un cambio hecho por otro addon se corrige hasta un segundo después. Moverse, girar y hacer zoom funcionan igual."
+L["A name fades in or out a frame or two later; how long it takes is the same."] = "Un nombre aparece o se desvanece uno o dos fotogramas más tarde; cuánto tarda es lo mismo."
+L["An icon set to come up when ready can come up to 0.1 s later in a fight."] = "Un icono configurado para aparecer cuando está listo puede aparecer hasta 0,1 s más tarde en combate."
+L["By feature"] = "Por función"
+L["Cooldown icons"] = "Iconos de reutilización"
+L["Cooldown icons are looked at half as often: every 0.2 s in a fight, every 0.6 s or 2 s out of one."] = "Los iconos de reutilización se revisan la mitad de veces: cada 0,2 s en combate, cada 0,6 s o 2 s fuera de él."
+L["Plate names"] = "Placas de nombre"
+L["Plate names fade and look at distance up to 40 times a second, not every frame."] = "Los nombres de las placas se desvanecen y miran la distancia hasta 40 veces por segundo, no en cada fotograma."
+L["Shoulder Cam, standing still"] = "Cámara al hombro, quieto"
+L["The settled Shoulder Cam looks again every second, not twice a second (your model's size every 2 s)."] = "La Cámara al hombro ya asentada vuelve a mirar cada segundo, no dos veces por segundo (el tamaño de tu modelo cada 2 s)."
+
+-- Camera/ShoulderCam.lua
+L["A notch while the last ones are still gliding goes further."] = "Un paso de la rueda mientras los anteriores aún se deslizan llega más lejos."
+L["A smooth mouse wheel zoom: you choose how far each notch goes and how long it glides there."] = "Un zoom suave con la rueda del ratón: eliges cuánto avanza cada paso y cuánto tarda en deslizarse hasta allí."
+L["Each notch"] = "Cada paso"
+L["Extra each notch"] = "Extra por paso"
+L["Faster when you scroll fast"] = "Más rápido si desplazas rápido"
+L["Glide"] = "Deslizamiento"
+L["How far each mouse wheel notch zooms, and how smoothly."] = "Cuánto hace zoom cada paso de la rueda del ratón y con qué suavidad."
+L["How far one notch of the mouse wheel zooms."] = "Cuánto hace zoom un paso de la rueda del ratón."
+L["How long the camera takes to glide to each notch. At 0, the game's own zoom."] = "Cuánto tarda la cámara en deslizarse a cada paso. Con 0, el zoom del propio juego."
+L["How much further each notch goes when you scroll fast."] = "Cuánto más lejos llega cada paso cuando desplazas rápido."
+L["Scrolling fast"] = "Desplazar rápido"
+
+-- Options.lua
+L["Change it"] = "Cambiar"
+L["Change your game setting?"] = "¿Cambiar tu opción del juego?"
+L["CineMode, and the parts of Cinematic one by one."] = "CineMode y las partes de Cinematic, una por una."
+L["Overview"] = "Resumen"
+L["This changes the game's NPC Names to %s, in the game's own options, for all your characters. You can change it back here or there."] = "Esto cambia los Nombres de PNJ del juego a %s, en las opciones del propio juego, para todos tus personajes. Puedes volver a cambiarlo aquí o allí."
+L["This turns the game's %s off, in the game's own options, for all your characters. You can change it back here or there."] = "Esto desactiva %s del juego, en las opciones del propio juego, para todos tus personajes. Puedes volver a cambiarlo aquí o allí."
+L["This turns the game's %s on, in the game's own options, for all your characters. You can change it back here or there."] = "Esto activa %s del juego, en las opciones del propio juego, para todos tus personajes. Puedes volver a cambiarlo aquí o allí."
+
+-- Style/Studio/Frames/Nameplates.lua
+L["Each kind of unit's plate color and its Fade, under every Smart row. Class is for players only. The two ticks are the game's own Nameplate Class Color."] = "El color de placa de cada tipo de unidad y su Fundido, bajo todas las filas de Inteligente. Clase es solo para jugadores. Las dos casillas son el Color de clase de las placas de nombre del propio juego."
+L["Follows the game's Nameplate Class Color setting, above"] = "Sigue la opción Color de clase de las placas de nombre del juego, arriba"
+L["The game won't change nameplate settings in a fight. Try again after it."] = "El juego no cambia las opciones de las placas de nombre en combate. Inténtalo de nuevo después."
+L["The game's (class colors)"] = "Las del juego (colores de clase)"
+L["The game's (no class colors)"] = "Las del juego (sin colores de clase)"
+L["The game's own Nameplate Class Color setting for this side. Changing it here changes it in the game's options; it asks first."] = "La opción Color de clase de las placas de nombre del propio juego para este lado. Cambiarla aquí la cambia en las opciones del juego; te pregunta antes."
+L["This game doesn't have that setting."] = "Este juego no tiene esa opción."
+L["This turns the game's Nameplate Class Color off for %s, in the game's own options, for all your characters. You can change it back here or there."] = "Esto desactiva el Color de clase de las placas de nombre del juego para %s, en las opciones del propio juego, para todos tus personajes. Puedes volver a cambiarlo aquí o allí."
+L["This turns the game's Nameplate Class Color on for %s, in the game's own options, for all your characters. You can change it back here or there."] = "Esto activa el Color de clase de las placas de nombre del juego para %s, en las opciones del propio juego, para todos tus personajes. Puedes volver a cambiarlo aquí o allí."
+L["What this kind's plates come out as now, and where its Fade ends."] = "Cómo quedan ahora las placas de este tipo y dónde acaba su Fundido."
+
+-- UI/OverviewPage.lua
+L["Fading, Calm Timer and more »"] = "Fundido, Temporizador de calma y más »"
+
+-- WhatsNew.lua
+L["Stuck, or something looks wrong? Try the tools, or open Links to read up in the guide or report it to us."] = "¿Atascado, o algo se ve mal? Prueba las herramientas, o abre Vínculos para leer la guía o avisarnos."
+
+-- UI/RuleCatalog.lua
+L["True while this camera is running."] = "Verdadero mientras esta cámara está en marcha."
