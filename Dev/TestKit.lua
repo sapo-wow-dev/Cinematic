@@ -1959,6 +1959,11 @@ function Kit.Finish(run, done)
 			"Your settings are put back. /reload, then say \"check log\".", 1, 0.6, 0.3)
 	end
 	ns.Print(("%s %s"):format(title, summary))
+	-- (A test that turned the gamepad UI on: the button to turn it off, in a solo run;
+	-- the queue's end box has its own.)
+	if not Kit.queueStop and Kit.PadLeftOn() and not InCombatLockdown() then
+		Kit.ShowButtons({ { kind = "padoff" } })
+	end
 	-- (The held error window, if errors came: not in the queue, which opens it at its end.)
 	if not Kit.queueStop and ns.DevErrorWindowRelease then ns.DevErrorWindowRelease() end
 	C_Timer.After(60, function() if not current and ns.PadTestBoxHide then ns.PadTestBoxHide(run) end end)
@@ -2235,11 +2240,23 @@ end
 function Kit.GamepadUI()
 	return _G.InputUtil and _G.InputUtil.IsGamepadUIEnabled and _G.InputUtil.IsGamepadUIEnabled() == true or false
 end
+-- A test turned the gamepad UI on and it is still on: the end box offers
+-- "Turn off the gamepad UI" (Only our secure button can: SetCVar is blocked).
+function Kit.PadLeftOn()
+	if not (CinematicDB and CinematicDB.testPadWasOn) then return false end
+	if Kit.GamepadUI() then return true end
+	CinematicDB.testPadWasOn = nil
+	return false
+end
 function Kit.GamepadGate(run)
 	local want = run.def.gamepad
 	if want == nil then return end
 	want = want and true or false
 	local now = Kit.GamepadUI()
+	-- (A test that needs it on: the end of the run offers the off button, so it
+	-- is not left on for the next one. Kept in CinematicDB: turning it on
+	-- reloads the UI, and the end can come after that.)
+	if want and CinematicDB then CinematicDB.testPadWasOn = true end
 	Say(run, ("gamepad UI %s, this test needs it %s"):format(now and "on" or "off", want and "on" or "off"))
 	if now == want then return end
 	-- (Picked up after a step's own reload: not asked again. A test that

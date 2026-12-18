@@ -466,7 +466,10 @@ local function EndButtons(sub)
 	end
 	Q.endSub = sub
 	if ns.padTestBox and ns.padTestBox.sub then ns.padTestBox.sub:SetText(sub) if ns.padTestBox.Fit then ns.padTestBox:Fit() end end
-	Q.buttons = Kit.ShowButtons({ { kind = "reload" }, { label = "Close", fn = Close } })
+	-- (A test turned the gamepad UI on and it is still on: the button to turn it off.)
+	local entries = { { kind = "reload" }, { label = "Close", fn = Close } }
+	if Kit.PadLeftOn and Kit.PadLeftOn() then table.insert(entries, 2, { kind = "padoff" }) end
+	Q.buttons = Kit.ShowButtons(entries)
 end
 
 function Q.Finish(how)
