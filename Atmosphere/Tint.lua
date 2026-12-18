@@ -784,9 +784,32 @@ local function GradeTint(out, color, mode, strength, boost)
 	return out
 end
 
+-- Never darker than (db.tintFloor, 0 = off): a darkening tint colour lifted
+-- toward white until its brightness, with the weather's colour over it (the two
+-- multiply on screen), is at least the floor. Brightness = the usual luma
+-- weights. Fills color in place, no garbage. (The vignette and the game's own
+-- night light are not in it: the first is edges, the second isn't ours.)
+local function FloorLift(color, over, floor)
+	local light = color[1] * over[1] * 0.299 + color[2] * over[2] * 0.587 + color[3] * over[3] * 0.114
+	if light >= floor then return end
+	local room = (1 - color[1]) * over[1] * 0.299 + (1 - color[2]) * over[2] * 0.587
+		+ (1 - color[3]) * over[3] * 0.114
+	if room <= 0 then return end
+	local lift = math.min(1, (floor - light) / room)
+	for c = 1, 3 do
+		color[c] = color[c] + (1 - color[c]) * lift
+	end
+end
+
 local function ApplyTint(level, vignetteLevel, weatherLevel)
 	local preset = PresetOf(shownPreset)
 	local isZone = preset.key == "zone" or preset.key == "zonetime"
+	-- (The weather's colour first: the floor counts it. It is drawn below.)
+	local weather = Scratch("weather")
+	weather[4] = 1
+	for c = 1, 3 do
+		weather[c] = 1 - (1 - weatherColor[c]) * weatherLevel
+	end
 	-- (Lifted where the Glow shows, its row: in an inn to start with. Lifted by
 	-- innLevel alone, the switch since the Glow got its row, every tint was at
 	-- 40% everywhere, 2026-11-23 till fixed: "this zone looked a lot darker".)
@@ -821,6 +844,11 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 		tintTexture:SetBlendMode(preset.mode)
 		local low = GradeTint(Scratch("low"), bottom, preset.mode, strength, boost)
 		local high = GradeTint(Scratch("high"), top, preset.mode, strength, boost)
+		local floor = db.tintFloor
+		if floor and floor > 0 and preset.mode == "MOD" then
+			FloorLift(low, weather, floor)
+			FloorLift(high, weather, floor)
+		end
 		SetGradient(tintTexture, "VERTICAL", low, high)
 		tintTexture:Show()
 		-- (What it drew, for the welcome window's demos' test: Dev/ShelfTest.lua.
@@ -860,11 +888,6 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 		innGlowTexture:Hide()
 	end
 
-	local weather = Scratch("weather")
-	weather[4] = 1
-	for c = 1, 3 do
-		weather[c] = 1 - (1 - weatherColor[c]) * weatherLevel
-	end
 	if weather[1] < 1 or weather[2] < 1 or weather[3] < 1 then
 		SetGradient(weatherTexture, "VERTICAL", weather, weather)
 		weatherTexture:Show()

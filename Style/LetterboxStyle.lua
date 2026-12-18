@@ -27,9 +27,13 @@ local EFFECT_PAGES = {
 			"row and its Style tab keep their settings for when you turn it back on." },
 	tint = { name = "Tint", page = "Tint", style = "Tint Style",
 		tip = "Where and when the tint shows.",
-		styleTip = "The color grading: a preset, the time of day and each zone's mood.",
+		styleTip = "The color grading: the look to pick and make.",
+		mid = {
+			{ "Time of day", "Tint Time", "The color for each part of the day: the time part of the look." },
+			{ "Zones", "Tint Zones", "Each zone's and area's mood: the zone part of the look." },
+		},
 		intro = "The color grading over the game world in CineMode. The row below sets where and when it shows; " ..
-			"with nothing ticked, it's off. Set its preset, time of day and zone tints on the Style tab. " ..
+			"with nothing ticked, it's off. Set its look on the Style tab, and the time of day and zone colors on their tabs. " ..
 			"The Visual Effects page's Enable Page turns it off too. The UI isn't tinted.",
 		switchTip = "When on, the tint shows where the row below says. Turn it off for no tint anywhere; this page " ..
 			"and its Style tab keep their settings for when you turn it back on." },
@@ -223,6 +227,27 @@ EFFECT_PAGES.tint.More = function(kit, content, stack)
 				ns.RefreshTint()
 			end), "check")
 	end
+	-- Night's own strength, up here where a "too dark at night" player looks
+	-- (it was two clicks down on the Style tab, on a phase card). The same
+	-- setting: Tint.lua's ns.SetTimePhaseStrength; it counts with the Style
+	-- page on, as the phase strengths always did.
+	local night = stack:Add(kit.Slider(content, {
+		noSettingId = true, -- (a time of day's: no one setting for /cine find, as on the Style tab)
+		get = function()
+			for _, phase in ipairs(ns.GetTimePhases()) do
+				if phase.name == "Night" then return phase.strength end
+			end
+			return 1
+		end,
+		set = function(value) ns.SetTimePhaseStrength("Night", value) end,
+	}, L["Night darkness"], 0, 100, 5, function(value)
+		return value == 0 and L["Off"] or ("%d%%"):format(value)
+	end, 100, ns.RefreshTint), "slider")
+	kit.Tooltip(night, L["How dark the tint makes the night. Lower is brighter."])
+	kit.GreyUnless(night, function(db) return ns.StyleOn("tintStyle", db) end)
+	local floor = stack:Add(kit.Slider(content, "tintFloor", L["Never darker than"], 0, 80, 5,
+		function(value) return value == 0 and L["Off"] or ("%d%%"):format(value) end, 100, ns.RefreshTint), "slider")
+	kit.Tooltip(floor, L["Stops the tint, with the weather's, going below this brightness, whatever the time and zone."])
 	local timeStrength = stack:Add(kit.Slider(content, "timeTintStrength", L["Time of day strength"], 0, 100, 5,
 		"%d%%", 100, ns.RefreshTint), "slider")
 	kit.Tooltip(timeStrength, L["How strongly the time-of-day color applies."])
@@ -270,10 +295,19 @@ end
 -- put under them.
 function ns.EffectTabs(content, title, effect, picked)
 	local info = EFFECT_PAGES[effect]
-	local panel = ns.PageTabs(content, {
-		{ L[info.name], info.page, L[info.tip] },
-		{ L["Style"], info.style, L[info.styleTip] },
-	}, picked)
+	local list = { { L[info.name], info.page, L[info.tip] } }
+	-- (The Tint's Time of day and Zones, each its own page between the two since 2026-12-18.)
+	for _, tab in ipairs(info.mid or {}) do list[#list + 1] = { L[tab[1]], tab[2], L[tab[3]] } end
+	list[#list + 1] = { L["Style"], info.style, L[info.styleTip] }
+	-- (picked: 1 the first, 2 the Style tab, or a page's name.)
+	if picked == 2 then
+		picked = #list
+	elseif type(picked) == "string" then
+		for i, tab in ipairs(list) do
+			if tab[2] == picked then picked = i break end
+		end
+	end
+	local panel = ns.PageTabs(content, list, picked)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
 end

@@ -4939,6 +4939,9 @@ do
 			{ "Audio", "Interface\\Icons\\INV_Misc_Drum_01", section = "Audio" },
 			-- (The effects' looks: a Style tab on each effect's page since 2026-12-11, tabOf it.)
 			{ "Tint Style", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", tabOf = "Tint" },
+			-- (The Tint's Time of day and Zones: each a folder tab since 2026-12-18, one switch with Tint Style's.)
+			{ "Tint Time", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", tabOf = "Tint" },
+			{ "Tint Zones", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", tabOf = "Tint" },
 			{ "Letterbox Style", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", label = "Letterbox", tabOf = "Letterbox" },
 			{ "Weather Style", "Interface\\Icons\\Spell_Frost_IceStorm", label = "Weather", tabOf = "Weather" },
 		} },
@@ -28885,6 +28888,8 @@ ns.OnLanguage(function()
 		end
 		if ns.CreateTintStylePanel then -- (TintStyle.lua; an effect's look: made with Style left out too, Modules.lua)
 			ns.CreateTintStylePanel(ns.lowHealthKit)
+			ns.CreateTintStylePanel(ns.lowHealthKit, "time") -- (its Time of day and Zones tabs, pages of their own)
+			ns.CreateTintStylePanel(ns.lowHealthKit, "zones")
 			Lap("CreateTintStylePanel")
 		end
 		PageMakers.CreateGraphicsPanel()

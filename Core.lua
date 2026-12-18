@@ -182,6 +182,7 @@ local DEFAULTS = {
 	rainViewScale = 0,     -- in rain, the view distance comes in from yours (Graphics.lua); 0 in every profile since 2026-11-23
 	tintClock = "game",    -- time-of-day tint follows "game" (realm) time or "local" (computer) time
 	timeTintStrength = 1,  -- how strongly the time-of-day colour applies (both time presets)
+	tintFloor = 0,         -- Never darker than: the tint (with the weather's) is lifted to at least this brightness (0 = off; Tint.lua)
 	tintPreviewHour = -2,  -- options-page preview of the time-of-day tint at this hour (-1 = now, -2 = not picked)
 	alwaysShowMinimap = false, -- keep the whole minimap group visible in cinematic mode
 	alwaysShowWaypoint = true, -- keep retail's quest waypoint visible in cinematic mode

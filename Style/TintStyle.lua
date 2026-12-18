@@ -203,12 +203,22 @@ local function GroupLabel(section, text)
 	return Text(section, ns.LOOK_DIM, text)
 end
 
-function ns.CreateTintStylePanel(kit)
+-- The Tint's pages under its folder tabs (Tint, Time of day, Zones, Style): one
+-- builder, each page only its own tab's sections (which: "look" = the Style tab,
+-- "time", "zones"). They share the one switch, tintStyle (Enable Page), as the
+-- Style tab always held all three.
+local TINT_PAGES = {
+	look = { page = "Tint Style", intro = "The color grading over the game world." },
+	time = { page = "Tint Time", intro = "The color for each part of the day: the time part of the look." },
+	zones = { page = "Tint Zones", intro = "Each zone's and area's mood: the zone part of the look." },
+}
+function ns.CreateTintStylePanel(kit, which)
+	which = TINT_PAGES[which] and which or "look"
+	local pageInfo = TINT_PAGES[which]
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Tint"])
-	ns.EffectTabs(content, title, "tint", 2)
-	local intro = kit.PageIntro(content, title,
-		L["The color grading over the game world."])
+	ns.EffectTabs(content, title, "tint", pageInfo.page)
+	local intro = kit.PageIntro(content, title, L[pageInfo.intro])
 	-- (Off: the tint keeps to its plain look, the defaults: Tint.lua's Look.)
 	local switch = kit.PageSwitch(content, "tintStyle", L["Enable Page"],
 		L["When on, the tint looks the way this page sets it. When off, it uses the plain look: the " ..
@@ -228,7 +238,7 @@ function ns.CreateTintStylePanel(kit)
 	local sections = {}
 	local hoverKey, draft -- a tile under the mouse; the tint you're making (or editing)
 	local editing -- another place being edited on the Zones tab (its name), or nil: where you stand
-	local tab = "look" -- the tab shown: "look", "zones" or "time"
+	local tab = which -- the tab this page is: "look", "zones" or "time" (folder tabs of the Tint, not in-page buttons since 2026-12-18)
 	local pickedPhase -- the phase picked to change (and shown), or nil
 	local RefreshAll, UpdatePreview, RefreshRecipe
 
@@ -343,18 +353,17 @@ function ns.CreateTintStylePanel(kit)
 		glow:SetAllPoints()
 		glow:SetColorTexture(1, 1, 1, 0.05)
 		TipOn(button, info[3])
-		button:SetScript("OnClick", function(self)
-			tab = self.key
-			draft, hoverKey = nil, nil
-			kit.Refresh()
-		end)
+		-- (The folder tabs over the page are the tabs now: these only keep their
+		-- names for the note's wording and RefreshTabs.)
+		button:Hide()
 		tabButtons[i] = button
 	end
+	tabLine:Hide()
 	-- Said on the Zones and Time of day tabs when the look doesn't use that part.
 	local tabNote = Text(tabBar, ns.LOOK_DIM)
-	tabNote:SetPoint("BOTTOMLEFT", tabButtons[#tabButtons], "BOTTOMRIGHT", 14, 9)
+	tabNote:SetPoint("BOTTOMLEFT", tabBar, "BOTTOMLEFT", 0, 9)
 	tabNote:SetPoint("RIGHT", tabBar, "RIGHT", 0, 0)
-	tabNote:SetJustifyH("RIGHT")
+	tabNote:SetJustifyH("LEFT")
 	tabNote:SetWordWrap(false)
 
 	-- ── Choose a look ─────────────────────────────────────────────────────
@@ -641,7 +650,7 @@ function ns.CreateTintStylePanel(kit)
 	local day = Section(content, 240)
 	sections[#sections + 1] = day
 	day.tab = "time"
-	local dayHead = Heading(kit, day, L["Time of day"], L["The time-of-day part of the look; click the bar to preview any hour."])
+	local dayHead = Heading(kit, day, L["Time of day"], L["Click the bar to preview any hour."])
 	local clockGame = Chip(day, L["Game time"], 90)
 	local clockLocal = Chip(day, L["My clock"], 90)
 	clockLocal:SetPoint("TOPRIGHT", day, "TOPRIGHT", 0, 2)
@@ -920,7 +929,7 @@ function ns.CreateTintStylePanel(kit)
 	local moodLabel = Text(card, "GameFontHighlightSmall", L["Mood"])
 	moodLabel:SetPoint("TOPLEFT", 12, -54)
 	local moodChips = {}
-	local MOOD_ACROSS = 5
+	local MOOD_ACROSS = 4 -- (5 cut "Swamp and jungle": the Menu Lab, 2026-12-18, seen once the tab was its own page)
 	local MOOD_W = math.floor((PAGE_W - 24 - (MOOD_ACROSS - 1) * 4) / MOOD_ACROSS)
 	for i, mood in ipairs(ns.GetZoneMoods()) do
 		local chip = CreateFrame("Button", nil, card)
@@ -1244,6 +1253,7 @@ function ns.CreateTintStylePanel(kit)
 		else
 			tabNote:SetText("")
 		end
+		tabBar.wanted = tabNote:GetText() ~= "" -- (a line only when it has a note)
 	end
 
 	local function RefreshLooks(db)
@@ -1437,15 +1447,16 @@ function ns.CreateTintStylePanel(kit)
 	-- (/cine find on a setting in a tab's section: that tab picked first,
 	-- Options.lua's ShowMatch. /cine find holidayMoods glowed the Zones tab's
 	-- hidden row: the findcheck sweep, 2026-12-10.)
+	-- (Each tab is its own page now: the sections of the other tabs are made
+	-- here too, never shown, and left out of the page's search; /cine find
+	-- reaches a setting on the page whose tab it is.)
 	for _, section in ipairs(sections) do
 		if section.tab then
-			section.openSection = function()
-				if tab == section.tab then return end
-				tab = section.tab
-				draft, hoverKey = nil, nil
-				kit.Refresh()
+			if section.tab == tab then
+				section.openWhenHidden = true
+			else
+				section.searchSkip = true
 			end
-			section.openWhenHidden = true
 		end
 	end
 
@@ -1455,14 +1466,19 @@ function ns.CreateTintStylePanel(kit)
 		local key, zoneColor, _, zoneValue, other, own = Shown()
 		status:SetText(StatusText(key, own, other))
 		RefreshTabs(key)
-		RefreshLooks(db)
-		RefreshEditor()
-		RefreshStrength(db)
+		-- (Only this page's own tab: the others' sections aren't shown.)
+		if tab == "look" then
+			RefreshLooks(db)
+			RefreshEditor()
+			RefreshStrength(db)
+		end
 		RefreshRecipe(db, key, zoneColor, zoneValue, other)
-		RefreshDay(db)
-		RefreshPlace(db)
-		RefreshHolidays(db)
-		RefreshPlaces()
+		if tab == "time" then RefreshDay(db) end
+		if tab == "zones" then
+			RefreshPlace(db)
+			RefreshHolidays(db)
+			RefreshPlaces()
+		end
 		UpdatePreview()
 		Layout()
 		-- (Page off: its tiles and pickers, not kit controls, dim and take no clicks.)
@@ -1499,7 +1515,10 @@ function ns.CreateTintStylePanel(kit)
 	end)
 	-- ...and its Holidays line as the calendar's answer comes (Holidays.lua):
 	-- it said "No holiday today." with the Faire on, q47ac.
+	-- (Three pages now, each made on its first open: each passes it on.)
+	local passOn = ns.TintPageHolidayChanged
 	ns.TintPageHolidayChanged = function()
+		if passOn then passOn() end
 		if canvas:IsVisible() then RefreshAll() end
 	end
 
@@ -1512,8 +1531,8 @@ function ns.CreateTintStylePanel(kit)
 		draft, hoverKey, editing, pickedPhase = nil, nil, nil, nil
 	end)
 	end
-	ns.LazyPageBody(canvas, "Tint Style", MakeBody)
+	ns.LazyPageBody(canvas, pageInfo.page, MakeBody)
 	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Tint Style", L["Tint Style"])
+	kit.RegisterSubpage(canvas, pageInfo.page, L[pageInfo.page])
 end
 end) -- (ns.Module "atmosphere")

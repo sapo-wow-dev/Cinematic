@@ -34,7 +34,8 @@ local db = ns.db
 db.styleGeneral, db.tintStyle, db.holidayMoods = true, true, true
 ns.RefreshHolidays()
 wow.Fire("CALENDAR_UPDATE_EVENT_LIST")
-local canvas = ns.settingsCanvases["Tint Style"]
+-- (The Holidays line is on the Zones tab's page since 2026-12-18: Tint Zones.)
+local canvas = ns.settingsCanvases["Tint Zones"]
 ns.MakeLazyPages("test", { { canvas = canvas } })
 canvas:Show()
 ns.TintPageHolidayChanged() -- (the page's refresh: the line's first text)

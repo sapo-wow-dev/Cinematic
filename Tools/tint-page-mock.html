@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tint pages mock</title>
+<style>
+:root{--gold:#ffd100;--dim:#a8a095;--txt:#e8e2d6;--panel:#14110d;--line:#4a3f22}
+*{box-sizing:border-box}
+body{margin:0;background:#07060a;color:var(--txt);font:13px/1.35 Arial,sans-serif;padding:18px}
+h1{font-size:15px;color:var(--gold);margin:0 0 4px}
+.note{color:var(--dim);margin:0 0 12px}
+.win{width:780px;background:var(--panel);border:1px solid var(--line);padding:16px 20px}
+.crumb{color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.tabs span{padding:6px 16px;border:1px solid var(--line);border-bottom:none;background:#1d1810;cursor:pointer;color:var(--dim)}
+.tabs span.on{background:#3a2f12;color:var(--gold);border-color:var(--gold)}
+h2{color:var(--gold);font-size:13px;font-weight:normal;margin:16px 0 6px;border-bottom:1px solid #2a2418;padding-bottom:3px}
+.row{display:flex;align-items:center;gap:12px;margin:7px 0}
+.row label{width:170px}
+.val{width:64px;color:var(--gold)}
+input[type=range]{flex:1;accent-color:#c9a227}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#1d1810;padding:4px 10px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.chip.on{background:#3a2f12;color:var(--gold);border-color:var(--gold)}
+.chip i{width:12px;height:12px;border:1px solid #000;display:inline-block}
+.hint{color:var(--dim);font-size:12px}
+.bar{display:flex;height:34px;border:1px solid var(--line);cursor:pointer;position:relative}
+.bar div{flex:1}
+.bar .mark{position:absolute;top:-4px;bottom:-4px;width:3px;background:#fff;pointer-events:none;flex:none}
+.scale{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;margin:2px 0 8px}
+.scene{height:100px;border:1px solid var(--line);position:relative;overflow:hidden;margin:8px 0}
+.scene .sky{position:absolute;inset:0;background:linear-gradient(#8fb6e6,#d9c9a3 60%,#4d6b34 60%,#31471f)}
+.scene .wash{position:absolute;inset:0;mix-blend-mode:multiply}
+.scene .cap{position:absolute;left:8px;bottom:6px;font-size:12px;color:#fff;text-shadow:0 0 3px #000;z-index:2}
+.phase{display:grid;grid-template-columns:22px 110px 1fr 54px 22px;gap:10px;align-items:center;margin:6px 0;padding:6px 8px;background:#1a160f;border:1px solid #2a2418}
+.phase.cur{border-color:var(--gold)}
+.sw{width:22px;height:22px;border:1px solid #000}
+.reset{color:var(--dim);cursor:pointer;text-align:center}
+.card{background:#1a160f;border:1px solid #2a2418;padding:10px 12px;margin:8px 0}
+.card b{color:var(--txt)}
+.pill{display:inline-block;border:1px solid var(--line);padding:1px 8px;margin-left:8px;color:var(--dim);font-size:11px}
+.warn{color:#ff9f6b}
+.place{display:grid;grid-template-columns:18px 1fr 130px 70px;gap:10px;align-items:center;padding:4px 8px;border-bottom:1px solid #221d12}
+.place.cur{background:#2a2412}
+input[type=text]{background:#0c0a07;border:1px solid var(--line);color:var(--txt);padding:4px 8px;width:100%}
+.switch{margin:0 0 8px}
+</style></head><body>
+<h1>Tint split into three pages (mock, nothing built)</h1>
+<p class="note">Look · Time of day · Zones. Everything is live: drag sliders, click the day bar, pick a zone mood. The preview multiplies the same way the addon does (time colour × zone colour × overall strength).</p>
+<div class="win" id="page"></div>
+
+<script>
+const PH=[
+ {n:"Night",c:[.5,.58,.88],s:.65,d:.65},
+ {n:"Dawn",c:[1,.78,.78],s:1,d:1},
+ {n:"Day",c:[1,1,1],s:1,d:1},
+ {n:"Golden hour",c:[1,.82,.6],s:1,d:1},
+ {n:"Dusk",c:[.78,.62,.88],s:1,d:1}];
+const by=n=>PH.find(p=>p.n===n);
+const KEYS=[[0,"Night"],[300,"Night"],[390,"Dawn"],[480,"Day"],[1020,"Day"],[1110,"Golden hour"],[1200,"Dusk"],[1290,"Night"],[1440,"Night"]];
+const MOODS={none:["No mood",[1,1,1]],dusky:["Dusky",[.72,.75,.92]],gloomy:["Gloomy",[.76,.83,.82]],twilight:["Twilight",[.86,.8,1]],deeptwilight:["Deep twilight",[.72,.64,1]],void:["Void",[.7,.64,.9]],desert:["Desert",[1,.86,.66]],snow:["Snow",[.82,.9,1]],forest:["Forest",[.92,.98,.85]],golden:["Golden",[1,.9,.7]]};
+const PLACES=[["Duskwood","dusky"],["Elwynn Forest","forest"],["Tanaris","desert"],["Dun Morogh","snow"],["Shadowmoon Valley","void"],["Teldrassil","twilight"],["Eastern Plaguelands","gloomy"]];
+const st={tab:"time",hour:23,overall:100,floor:0,timeAll:100,mood:"dusky",zoneOwn:null,place:"Duskwood",preset:"Balanced",look:"Zone + time of day",clock:"Game time"};
+const rgb=c=>`rgb(${c.map(v=>Math.round(Math.max(0,Math.min(1,v))*255)).join(",")})`;
+const luma=x=>x[0]*.299+x[1]*.587+x[2]*.114;
+const applied=p=>p.c.map(v=>1-(1-v)*p.s);
+const zs=()=>(st.zoneOwn??st.overall)/100;
+function colorAt(min,withZone=true){
+ let r=[1,1,1],name="Day";
+ for(let i=0;i<KEYS.length-1;i++){const a=KEYS[i],b=KEYS[i+1];
+  if(min>=a[0]&&min<b[0]){const t=(min-a[0])/(b[0]-a[0]);
+   const A=applied(by(a[1])),B=applied(by(b[1]));
+   r=A.map((v,k)=>v+(B[k]-v)*t);name=(t<.5?a:b)[1];break}}
+ r=r.map(v=>1-(1-v)*st.timeAll/100);
+ if(withZone){const z=MOODS[st.mood][1].map(v=>1-(1-v)*zs());r=r.map((v,k)=>v*z[k])}
+ r=r.map(v=>1-(1-v)*st.overall/100);
+ let l=luma(r),floored=false;const f=st.floor/100;
+ if(f>0&&l<f){const k=(f-l)/(1-l);r=r.map(v=>v+(1-v)*k);l=luma(r);floored=true}
+ return {r,name,l,floored}}
+const fmt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(Math.round(m%60)).padStart(2,"0");
+const slider=(label,key,min,max,step,v,suffix="%",extra="")=>`<div class="row"><label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-k="${key}"><span class="val">${v}${suffix}</span></div>${extra}`;
+
+function preview(){
+ const cur=colorAt(st.hour*60);
+ const bar=[...Array(24)].map((_,h)=>`<div data-h="${h}" style="background:${rgb(colorAt(h*60+30).r)}" title="${fmt(h*60)}"></div>`).join("");
+ return `<div class="bar" id="bar">${bar}<div class="mark" style="left:${(st.hour+.5)/24*100}%"></div></div>
+ <div class="scale"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+ <div class="scene"><div class="sky"></div><div class="wash" style="background:${rgb(cur.r)}"></div>
+ <div class="cap">${fmt(st.hour*60)} · ${cur.name} · ${MOODS[st.mood][0]} · brightness ${Math.round(cur.l*100)}%${cur.floored?" · floor held it up":""}</div></div>
+ <div class="hint">Click the bar to preview any hour. Tint only: the game's own night light is under it.</div>`}
+
+function look(){
+ const looks=["None","Warm","Cool","Night","Dusk gradient","Sepia-ish","Dreamy","Custom","Time of day","Zone","Zone + time of day"];
+ return `<h2>Look</h2>
+ <div class="chips">${looks.map(l=>`<span class="chip ${st.look===l?"on":""}" data-look="${l}">${l}</span>`).join("")}</div>
+ <div class="hint" style="margin:6px 0">${/time|Zone/.test(st.look)?'This look uses <b>Time of day</b> and <b>Zones</b>: tune them on their own tabs.':'A single color. Time of day and Zones are not used by this look.'}</div>
+ <h2>How strong</h2>
+ ${slider("Overall strength","overall",5,100,1,st.overall)}
+ ${slider("Never darker than","floor",0,80,5,st.floor,"%","<div class='hint' style='margin-left:182px'>The whole stack (time × zone × weather × vignette) can't go below this brightness. Off = as today.</div>")}
+ <h2>Preview</h2>${preview()}
+ <h2>Show in</h2><div class="card hint">The Always / Combat / Target / Location row, as now.</div>
+ <details><summary style="color:var(--gold);cursor:pointer">More</summary>
+ <div class="row"><label>Classic boost</label><span class="hint">checkbox, classic clients</span></div>
+ <div class="row"><label>Drift amount</label><span class="hint">slider +/-8%</span></div>
+ <div class="row"><label>Dim the world map</label><span class="hint">slider + Match the tint</span></div></details>`}
+
+function time(){
+ const order=["Dawn","Day","Golden hour","Dusk","Night"];
+ const cur=colorAt(st.hour*60);
+ return `<h2>Your day <span class="chips" style="display:inline-flex;margin-left:12px">${["Game time","My clock"].map(c=>`<span class="chip ${st.clock===c?"on":""}" data-clock="${c}">${c}</span>`).join("")}</span></h2>
+ ${preview()}
+ <h2>Night brightness</h2>
+ <div class="row"><div class="chips">${["Bright","Balanced","Dark"].map(n=>`<span class="chip ${st.preset===n?"on":""}" data-p="${n}">${n}</span>`).join("")}</div><span class="hint">Quick pick for the Night slider below.</span></div>
+ <h2>Each part of the day</h2>
+ ${order.map(n=>{const p=by(n);return `<div class="phase ${cur.name===n?"cur":""}"><div class="sw" style="background:${rgb(applied(p))}" title="Click to change color"></div><div>${n}</div>
+  <input type="range" min="0" max="100" step="5" value="${Math.round(p.s*100)}" data-s="${n}"><span class="val">${Math.round(p.s*100)}%</span><span class="reset" data-r="${n}" title="Back to default">↺</span></div>`}).join("")}
+ <div class="hint">0% = no tint at that time. Swatch = color (picker, as now).</div>
+ ${slider("All of the day","timeAll",0,100,5,st.timeAll,"%","<div class='hint' style='margin-left:182px'>Scales every part above at once. This is today's 'Time of day strength'.</div>")}`}
+
+function zones(){
+ const own=st.zoneOwn!==null;
+ return `<h2>Where you are</h2>
+ <div class="card"><div class="row" style="margin:0"><div class="sw" style="width:30px;height:30px;background:${rgb(MOODS[st.mood][1])}"></div>
+ <div><b>${st.place}</b><span class="pill">${MOODS[st.mood][0]}</span><div class="hint">${own?"Own strength "+st.zoneOwn+"%":"Follows overall strength ("+st.overall+"%)"}</div></div></div></div>
+ <h2>Mood</h2>
+ <div class="chips">${Object.entries(MOODS).map(([k,m])=>`<span class="chip ${st.mood===k?"on":""}" data-mood="${k}"><i style="background:${rgb(m[1])}"></i>${m[0]}</span>`).join("")}</div>
+ <div class="row" style="margin-top:10px"><label>Strength here</label><input type="range" min="0" max="100" step="5" value="${st.zoneOwn??st.overall}" data-k="zoneOwn"><span class="val">${st.zoneOwn??st.overall}%</span><span class="reset" data-r="zone" title="Follow overall strength">↺</span></div>
+ <div class="hint" style="margin-left:182px">Only this place. Default follows Overall strength on the Look tab.</div>
+ <h2>Preview here, at any hour</h2>${preview()}
+ <div class="hint ${colorAt(st.hour*60).l<.5?'warn':''}">${colorAt(st.hour*60).l<.5?"This place at this hour is darker than half. Lower Night or set a floor on the Look tab.":" "}</div>
+ <h2>Every place</h2>
+ <input type="text" placeholder="Search zones and areas">
+ <div style="margin-top:6px">${PLACES.map(([n,m])=>`<div class="place ${n===st.place?"cur":""}" data-place="${n}"><div class="sw" style="width:16px;height:16px;background:${rgb(MOODS[m][1])}"></div><span>${n}</span><span class="hint">${MOODS[m][0]}</span><span class="hint">follows</span></div>`).join("")}</div>
+ <details><summary style="color:var(--gold);cursor:pointer;margin-top:10px">At zone borders</summary>
+ <div class="row"><label>Fade time</label><span class="hint">3.0 sec</span></div>
+ <div class="row"><label>Pause between tints</label><span class="hint">flying 6 sec · ground 1.5 sec</span></div></details>`}
+
+function render(){
+ const el=document.getElementById("page");
+ el.innerHTML=`<div class="crumb">Cinematic &gt; Atmosphere &gt; Visuals &gt; Tint <span class="pill">on</span></div>
+ <div class="tabs">${[["look","Look"],["time","Time of day"],["zones","Zones"],["style","Style"]].map(([k,n])=>`<span class="${st.tab===k?"on":""}" data-t="${k}">${n}</span>`).join("")}</div>
+ ${st.tab==="look"?look():st.tab==="time"?time():st.tab==="zones"?zones():'<h2>Style</h2><div class="card hint">As today: the look gallery, My tints and the editor.</div>'}`;
+ const on=(sel,f)=>el.querySelectorAll(sel).forEach(f);
+ on("[data-t]",e=>e.onclick=()=>{st.tab=e.dataset.t;render()});
+ on("#bar",e=>e.onclick=ev=>{const d=ev.target.closest("[data-h]");if(d){st.hour=+d.dataset.h;render()}});
+ on("[data-look]",e=>e.onclick=()=>{st.look=e.dataset.look;render()});
+ on("[data-clock]",e=>e.onclick=()=>{st.clock=e.dataset.clock;render()});
+ on("[data-mood]",e=>e.onclick=()=>{st.mood=e.dataset.mood;render()});
+ on("[data-place]",e=>e.onclick=()=>{const m=PLACES.find(p=>p[0]===e.dataset.place);st.place=m[0];st.mood=m[1];st.zoneOwn=null;render()});
+ on("[data-s]",e=>e.oninput=()=>{by(e.dataset.s).s=e.value/100;st.hour={Night:23,Dawn:6,Day:12,"Golden hour":18,Dusk:20}[e.dataset.s];if(e.dataset.s==="Night")st.preset="";render()});
+ on("[data-r]",e=>e.onclick=()=>{if(e.dataset.r==="zone")st.zoneOwn=null;else{const p=by(e.dataset.r);p.s=p.d}render()});
+ on("[data-p]",e=>e.onclick=()=>{st.preset=e.dataset.p;by("Night").s={Bright:.25,Balanced:.65,Dark:1}[st.preset];st.hour=23;render()});
+ on("[data-k]",e=>e.oninput=()=>{st[e.dataset.k]=+e.value;render()});
+}
+render();
+</script></body></html>
