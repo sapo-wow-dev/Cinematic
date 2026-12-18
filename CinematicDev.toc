@@ -379,6 +379,7 @@ Dev\SimProbeTest.lua
 Dev\SimCalibrateTest.lua
 Dev\ShieldProbeTest.lua
 Dev\HearthToysTest.lua
+Dev\LoadingCamTest.lua
 Dev\SpellScanTest.lua
 Dev\CdmRingTest.lua
 Dev\CdmBothTest.lua
