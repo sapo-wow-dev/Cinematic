@@ -10,6 +10,7 @@
 local _, ns = ...
 
 local ADDON = "ProcDoc"
+local Steps = ns.TestSteps
 
 local function Container() return rawget(_G, "ProcDocAuraContainer") end
 
@@ -74,6 +75,25 @@ local function Missing(r)
 	if not IsLoaded(ADDON) then r:Skip("ProcDoc isn't loaded") return true end
 end
 
+-- ProcDoc's logout setup (its cdmFrame, PLAYER_LOGOUT -> CDM.Setup: puts ticked
+-- buffs into Blizzard's Tracked Buffs and un-hides rows, through the Cooldown
+-- Manager's own data and Edit Mode calls). Three Cooldown Viewer errors tainted
+-- by 'ProcDoc' fired at exactly its PLAYER_LOGOUT in run qd7a5 (08:29:05.28, a
+-- reload 19 s after a pull). Its script, called by hand: the same code without
+-- logging out, so each state can be tried. Logs what it raised and its own
+-- last-error global; the kit's step end line counts Blizzard's errors.
+local function LogoutSetup(r, label)
+	local frame = rawget(_G, "ProcDocCooldownManagerFrame")
+	local fn = frame and frame:GetScript("OnEvent")
+	if not fn then r:Fail("ProcDoc's event script isn't there") return end
+	local before = rawget(_G, "ProcDoc_LastError")
+	local ok, err = pcall(fn, frame, "PLAYER_LOGOUT")
+	r:Log(("%s: its logout setup, in a fight %s: pcall %s %s; ProcDoc_LastError before %s, after %s"):format(label,
+		tostring(InCombatLockdown()), tostring(ok), ok and "" or tostring(err), tostring(before),
+		tostring(rawget(_G, "ProcDoc_LastError"))))
+	r:Sleep(1) -- (a viewer's refresh may come a moment after)
+end
+
 ns.TestKit.Define({
 	name = "procdocsupport",
 	key = "procDocSupportTest",
@@ -101,6 +121,17 @@ ns.TestKit.Define({
 			r:Verdict(ns.IsFaded(piece), "our scan holds ProcDoc's alert piece")
 			r:Shot("ProcDoc alert preview")
 		end },
+		{ key = "traceon", title = "ProcDoc's trace on (its /procdoc trace)", run = function(r)
+			if Missing(r) then return end
+			local db = rawget(_G, "ProcDocDB")
+			local run = SlashCmdList and SlashCmdList.PROCDOC
+			if type(db) ~= "table" or not run then return r:Skip("no ProcDocDB or slash command") end
+			if type(db.globalVars) == "table" and db.globalVars.trace then
+				return r:Log("its trace was already on")
+			end
+			run("trace") -- (a toggle: on, a fresh log, saved at the reload)
+			r:Log(("trace on: %s"):format(tostring(type(db.globalVars) == "table" and db.globalVars.trace)))
+		end },
 		{ key = "container", title = "its aura container held by the row", run = function(r)
 			if Missing(r) then return end
 			local c = Container()
@@ -109,21 +140,22 @@ ns.TestKit.Define({
 				tostring(ns.Flag(c:IsProtected()))))
 			r:Verdict(ns.IsFaded(c), "our row holds ProcDocAuraContainer")
 		end },
+		{ key = "logoutout", title = "its logout setup, out of a fight", run = function(r)
+			if Missing(r) then return end
+			if InCombatLockdown() then return r:Skip("in a fight already") end
+			LogoutSetup(r, "out of a fight")
+		end },
 		{ key = "fight", title = "the container in a fight", run = function(r)
 			if Missing(r) then return end
 			local c = Container()
 			if not c then return r:Skip("no aura container made yet") end
-			if not InCombatLockdown() then
-				r:WaitFor("Pull a mob (attack anything). It goes on by itself.", { events = { "PLAYER_REGEN_DISABLED" } })
+			-- (Steps.Need "fight" reads InCombatLockdown(): the lock itself. The
+			-- PLAYER_REGEN_DISABLED event fires a moment before it, and qd7a5
+			-- measured at "in a fight false".)
+			if not Steps.Need(r, "fight", { ask = "Pull a mob (attack anything). It goes on by itself.", handsOff = true }) then
+				r:Fail("never in a fight: nothing measured")
+				return
 			end
-			-- (the event fires a moment before InCombatLockdown() is true: q-run
-			-- qd7a5 measured at "in a fight false". Wait for the lock, then a
-			-- couple of seconds in, and measure twice.)
-			local giveUp = GetTime() + 8
-			r:WaitFor(nil, { handsOff = true, check = function()
-				return (InCombatLockdown() or GetTime() > giveUp) or nil
-			end })
-			if not InCombatLockdown() then r:Fail("never locked down within 8 s of the pull: nothing measured") return end
 			for _, label in ipairs({ "at the lock", "3 s in" }) do
 				if label ~= "at the lock" then
 					r:Sleep(3)
@@ -135,7 +167,37 @@ ns.TestKit.Define({
 					label, tostring(InCombatLockdown()), alpha, tostring(ns.Flag(c:IsProtected())), tostring(ok),
 					ok and "" or tostring(err), tostring(ns.IsFaded(c)), tostring(c:IsMouseEnabled())))
 				r:Verdict(ok and InCombatLockdown(), "SetAlpha on ProcDocAuraContainer works " .. label .. " (locked down)")
+				LogoutSetup(r, label)
 			end
+		end },
+		{ key = "logoutafter", title = "its logout setup, 18 s after the fight", run = function(r)
+			if Missing(r) then return end
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight (kill it or run off). It goes on by itself.", handsOff = true })
+			r:Sleep(18) -- (qd7a5's logout came 19 s after the pull, out of the fight)
+			LogoutSetup(r, "18 s after the fight")
+		end },
+		{ key = "logout", title = "a real logout, as in qd7a5", run = function(r)
+			if Missing(r) then return end
+			r:WaitFor("Reload now (the real PLAYER_LOGOUT, out of the fight). Errors it raises are in the log.",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "tracelines", title = "what ProcDoc's setup did at that logout", run = function(r)
+			if Missing(r) then return end
+			local db = rawget(_G, "ProcDocDB")
+			local log = type(db) == "table" and db.trace
+			if type(log) ~= "table" then return r:Skip("no trace log saved") end
+			local shown = 0
+			for i = 1, #log do
+				local line = tostring(log[i])
+				if line:find("setup", 1, true) or line:find("Cooldown Manager", 1, true) then
+					shown = shown + 1
+					if shown <= 25 then r:Log("trace: " .. line) end
+				end
+			end
+			r:Log(("trace: %d line(s) in all, %d about setup or the Cooldown Manager"):format(#log, shown))
+			local run = SlashCmdList and SlashCmdList.PROCDOC
+			if type(db.globalVars) == "table" and db.globalVars.trace and run then run("trace") end -- (off again)
+			r:Log(("its trace now: %s"):format(tostring(type(db.globalVars) == "table" and db.globalVars.trace)))
 		end },
 	},
 })
