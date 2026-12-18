@@ -7046,6 +7046,29 @@ STEPS[#STEPS + 1] = function()
 	ns.db.breathBarKeepV1 = true
 end
 
+-- Then, the same day (the user 2026-12-18): hide the game's breath bar goes OFF for
+-- every player, existing ones too (a player could not see their breath under water and
+-- the setting was hard to find). Every saved true (live settings, profile copies, reset
+-- points) becomes false. Once; a player who wants it hidden ticks it again.
+-- (db: the saved settings; Tools/offline/breathbardefault.lua hands in pretend ones.)
+function ns.BreathBarOffForAll(db)
+	local function Off(store)
+		if type(store) == "table" and rawget(store, "lowBreathHideBar") == true then store.lowBreathHideBar = false end
+	end
+	Off(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Off(saved)
+			if type(saved) == "table" and type(saved.settings) == "table" then Off(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.breathBarOffV1 then return end
+	ns.BreathBarOffForAll(ns.db)
+	ns.db.breathBarOffV1 = true
+end
+
 -- Quality of life's pages start off in every profile from 2026-12-04 (the
 -- user): its General page, the wheels and the Keyboard Map (their defaults
 -- false now) and Fishing (no longer in every built-in's modules). A saved
