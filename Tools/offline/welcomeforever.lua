@@ -320,11 +320,14 @@ do
 		Check("new: Shoulder Cam off again", db.shoulderCam == false and not Row(ns, "shoulder").control.on)
 	end
 	local S = W.State()
-	Check("new: page 1 on", S.iface and S.cams and S.atmo and S.tint and S.letterbox and S.auto,
+	Check("new: page 1 on", S.iface and S.cams and S.atmo and S.tint and not S.letterbox and S.auto,
 		("iface %s cams %s atmo %s tint %s letterbox %s auto %s"):format(tostring(S.iface), tostring(S.cams),
 			tostring(S.atmo), tostring(S.tint), tostring(S.letterbox), tostring(S.auto)))
 	Check("new: Shoulder Cam off", S.shoulder == false and db.shoulderCam == false)
 	Check("new: Auto-hide UI on, Cinematic layout off", S.iface and S.layout == "default", S.layout)
+	-- (The Letterbox starts off, 2026-12-18: switched on for the rows below.)
+	Flip(ns, "letterbox")
+	Check("new: Letterbox switched on", Row(ns, "letterbox").control.on == true and db.letterbox == true)
 	-- (The letterbox in fights goes with the Cinematic layout, the user
 	-- 2026-12-09: off = fades in fights (row not Always), on = up through them.)
 	Check("new: layout off: the letterbox fades in fights (row not Always)", db.letterboxAlways ~= true,
@@ -601,6 +604,7 @@ do
 	local ns, _, popups = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
 	local db = ns.db
+	Flip(ns, "letterbox") -- (off to start since 2026-12-18: on for this run)
 	Flip(ns, "tint")
 	Check("off: Tint off", db.tintPage == false)
 	Flip(ns, "fade")

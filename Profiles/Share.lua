@@ -243,8 +243,10 @@ function ns.ExportProfile(name, longForm)
 		-- 20261218: your target's name up always in every profile: one from
 		-- before left it out as off, ns.TargetNameOffForImport.
 		-- 20261219: friendly plates in dungeons and raids Hidden to start with:
-		-- one from before left them out as Target, ns.PlateInstanceTargetForImport.)
-		defaultsSince = 20261219,
+		-- one from before left them out as Target, ns.PlateInstanceTargetForImport.
+		-- 20261220: the Letterbox Off to start with: one from before left it
+		-- out as on, ns.LetterboxOnForImport.)
+		defaultsSince = 20261220,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -353,6 +355,9 @@ function ns.ReadSharedProfile(text)
 	end
 	if (tonumber(data.defaultsSince) or 0) < 20261219 and ns.PlateInstanceTargetForImport then
 		ns.PlateInstanceTargetForImport(data.settings)
+	end
+	if (tonumber(data.defaultsSince) or 0) < 20261220 and ns.LetterboxOnForImport then
+		ns.LetterboxOnForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

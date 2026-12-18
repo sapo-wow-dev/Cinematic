@@ -8491,6 +8491,47 @@ STEPS[#STEPS + 1] = function()
 	ns.db.plateInstanceHiddenV1 = true
 end
 
+-- The Letterbox starts Off since 2026-12-18 (the user: "turn off letterbox by
+-- default. new installs/resets only"), on before. Players from before keep it
+-- on: true written where a setup left it out and its profile's old base had it
+-- on (a built-in whose modules turn it off, No letterbox, stays off). The live
+-- settings (by the active profile's base), saved profiles and reset points (by
+-- their base), backups and older shared codes (stored against the defaults,
+-- where a missing one meant on). Once.
+-- Cost: once ever, a base per saved profile and reset point.
+-- (db: the saved settings; Tools/offline/letterboxoffdefault.lua hands in old ones.)
+local LETTERBOX_OLD = { letterbox = true }
+function ns.LetterboxOnForImport(settings)
+	if type(settings) == "table" and settings.letterbox == nil then settings.letterbox = true end
+end
+function ns.LetterboxOnKeep(db)
+	local function Keep(store, name)
+		if type(store) ~= "table" or store.letterbox ~= nil then return end
+		local ok, old = pcall(ns.RawProfileBase, name, LETTERBOX_OLD)
+		if not ok or type(old) ~= "table" or old.letterbox == true then store.letterbox = true end
+	end
+	Keep(db, db.liveProfile or db.profile)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end
+	local function KeepBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.LetterboxOnForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do KeepBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then KeepBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.letterboxOffV1 then return end
+	if not ns.newInstall then ns.LetterboxOnKeep(ns.db) end
+	ns.db.letterboxOffV1 = true
+end
+
 -- Respect Blizzard setting (Plates/FollowGame.lua): on for everyone, players
 -- from before too (the user, 2026-12-15: it is a bug fix when on). No step:
 -- the three keys are new, so every account, saved profile, built-in and older

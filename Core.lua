@@ -118,7 +118,7 @@ local DEFAULTS = {
 	fadeInTime = 1.5,
 	combatFadeInTime = 0.2,   -- ...for fades in during a fight (the UI coming back as it starts)
 	hiddenAlpha = 0,          -- Opacity while hidden: how much of what CineMode hides still shows (0-1); a row's own: rowHiddenAlpha
-	letterbox = true,
+	letterbox = false,  -- off to start since 2026-12-18 (Migrations.lua letterboxOffV1 keeps it on for players from before)
 	letterboxPage = true,  -- the Letterbox page's Enable Page (off: no bars; tintPage: the Tint page's)
 	tintPage = true,
 	-- The Weather page's Enable Page (2026-11-23: its own icon, out of General),
@@ -2765,6 +2765,9 @@ do
 				DEFAULTS[key] = nil
 			end
 		end
+		-- (The letterbox's switch started off from 2026-12-18; its Show in row still starts as the
+		-- old default had it: shown. Left at the switch's, ConvertRow made the row "nowhere".)
+		OLD_GRID_DEFAULTS.letterbox = true
 		-- The defaults: the old defaults, gone over.
 		for _, row in ipairs(OFF_GRID_ROWS) do
 			local result = ConvertRow(row, function(key) return ns.OldGridDefault(key) and true or false end)

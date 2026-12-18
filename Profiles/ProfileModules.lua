@@ -1083,6 +1083,13 @@ end
 -- Editor's) go on after, in the new form.
 function ns.ApplyModules(resolved, base, client, onSet, keepOld)
 	local written = {}
+	-- (The letterbox's switch starts off from 2026-12-18, but its Show in row still starts shown:
+	-- the old grids go over by the switch, so one no module turned off goes over as on, "old"
+	-- standing in for true, then reads the new default again. Core.lua OLD_GRID_DEFAULTS.letterbox.)
+	local letterboxWas
+	if not keepOld and ns.DEFAULTS.letterbox == false and base.letterbox == false then
+		letterboxWas, base.letterbox = false, "old"
+	end
 	local function Pass(data)
 		for _, entry in ipairs(resolved) do
 			local module = entry.module
@@ -1114,6 +1121,7 @@ function ns.ApplyModules(resolved, base, client, onSet, keepOld)
 	if not keepOld and ns.ConvertOffGrids then
 		ns.ConvertOffGrids(base, ns.OldGridDefault, { all = true })
 	end
+	if base.letterbox == "old" then base.letterbox = letterboxWas end
 	Pass(true)
 	return base
 end
