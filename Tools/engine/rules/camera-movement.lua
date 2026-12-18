@@ -1160,4 +1160,16 @@ return {
     proof = "/cine debug shoulderclose run q59ff (Forever, level 5 rogue, 3440x1440): stops and per-frame sweep; shots WoWScrnShot_121026_065232/065249",
     source = "Tools/tests/shoulder-close.md",
   },
+  {
+    id = "forever.camera.distance-rate-mult-saturates-at-3",
+    area = "camera",
+    clients = { "forever" },
+    api = { "SetCVar", "GetCVar", "cameraDistanceRateMult" },
+    when = "cameraDistanceRateMult set to 1, 3, 5, 8, 12 and a 3 yard zoom traced by the chat bubble",
+    rule = "The game takes cameraDistanceRateMult up to 12 (GetCVar reads back 1, 3, 5, 8, 12 exactly, right after SetCVar and 0.3 s later). The camera arrives sooner up to 3 and no sooner past it: the game's own 3 yard zoom reached 90% by the bubble in 0.42 s at 1, 0.12 s at 3, 0.12 s at 5, 0.11 s at 8 and 12 (last move 0.67 s at 1, 0.28 s at 3, 0.18 s at 8 and 12). Wheel Zoom's 3 yard notch (Glide 0.15) arrived in 0.32 s at 1 and 0.21 s at 3 to 12: our glide bounds it. NOT KNOWN: rates past 12, and whether a notch longer than 3 yards gains from more than 3.",
+    status = "tested",
+    tested = "2026-12-18",
+    proof = "/cine debug shoulderpage wheelspeed (run q1e24, Forever)",
+    source = "Tools/tests/wheel-zoom-speed.md",
+  },
 }

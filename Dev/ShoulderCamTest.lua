@@ -11329,6 +11329,26 @@ if ns.TestKit then
 				end
 				r:Verdict(shown == 5 and clear == 5, ("Wheel Zoom tab: %d of 5 settings shown, %d with nothing over them %s")
 					:format(shown, clear, table.concat(hit, " | ")))
+				-- (2026-12-18, the user: every slider reaches Off at 0, and goes higher. The
+				-- real sliders' own ranges and what their words say at the least and top.)
+				local tops = { wheelZoomStep = 10, wheelZoomGlide = 1, wheelZoomRate = 5, wheelZoomFastStep = 10 }
+				for _, key in ipairs({ "wheelZoomStep", "wheelZoomGlide", "wheelZoomRate", "wheelZoomFastStep" }) do
+					local control = Find(host, key)
+					local lo, hi
+					if control then lo, hi = control:GetMinMaxValues() end
+					local was = ns.db[key]
+					ns.db[key] = 0
+					if control then control:Refresh() end
+					local zero = control and control.title and control.title:GetText() or ""
+					ns.db[key] = tops[key]
+					if control then control:Refresh() end
+					local top = control and control.title and control.title:GetText() or ""
+					ns.db[key] = was
+					if control then control:Refresh() end
+					r:Verdict(lo == 0 and hi == tops[key] and zero:find(ns.L["Off"], 1, true) ~= nil and top:find(ns.L["Off"], 1, true) == nil,
+						("%s: slider runs %s to %s (want 0 to %s), at 0 it reads %s, at the top %s"):format(key, Text(lo), Text(hi),
+						tops[key], Text(zero), Text(top)))
+				end
 				-- (Its words are the header's tip since 2026-12-17, the user: no paragraph under it.)
 				local wzt = ns.wheelZoomTab or {}
 				local onEnter = wzt.tip and wzt.tip:GetScript("OnEnter")
@@ -11381,6 +11401,9 @@ if ns.TestKit then
 				r:Set("wheelZoomStep", 0.5)
 				moved = Measure("Each notch 0.5", { "CameraZoomOut" })
 				r:Verdict(math.abs(moved - 0.5) < 0.08, ("Each notch 0.5: half a yard out (%+.2f)"):format(moved))
+				r:Set("wheelZoomStep", 0)
+				moved = Measure("Each notch Off", { "CameraZoomOut" })
+				r:Verdict(math.abs(moved - 1) < 0.1, ("Each notch Off: the game's own 1 yard out (%+.2f)"):format(moved))
 				r:Set("wheelZoomStep", 1)
 				moved = Measure("in, then out 0.05 s later", { "CameraZoomIn", "CameraZoomOut" }, 0.05)
 				r:Verdict(moved > 0.3 and moved < 1.05,
@@ -11470,7 +11493,7 @@ if ns.TestKit then
 			-- ours decides it. Also whether GetCameraZoom is the camera (rules
 			-- getcamerazoom-is-end and small-zoom-lands-at-once disagree): the first
 			-- two traces read your chat bubble's height too. One click for the say.)
-			{ key = "wheelspeed", title = "Wheel Zoom: how long a notch takes to arrive, the game's own against ours, at distance rate 1 and 3",
+			{ key = "wheelspeed", title = "Wheel Zoom: how long a notch takes to arrive, the game's own against ours, at distance rate 1, 3, 5, 8 and 12",
 				run = function(r)
 				local TAB = ns.WHEEL_ZOOM_TAB_KEY
 				if not (TAB and ns.WantWheelZoom and ns.SmoothZoomClick and ns.CallCameraFunction) then return r:Fail("no Wheel Zoom in this build") end
@@ -11564,27 +11587,33 @@ if ns.TestKit then
 				end
 				local function Own(yards) return function() ns.CallCameraFunction("CameraZoomOut", yards) end end
 				local function Notch() ns.SmoothZoomClick("CameraZoomOut") end
-				local function Case(rate, bubble)
-					Trace("game's own, 1 yard", rate, { { 0, Own(1) } }, 2.0, bubble)
-					Trace("game's own, 3 yards", rate, { { 0, Own(3) } }, 2.0, bubble)
-					Trace("Wheel Zoom, 1 notch (1 yd over 0.15 s)", rate, { { 0, Notch } }, 2.0, bubble)
-					Trace("Wheel Zoom, 3 notches 0.08 s apart (7 yd)", rate, { { 0, Notch }, { 0.08, Notch }, { 0.16, Notch } }, 2.4, bubble)
-				end
 				-- The bubble traces first (a line lasts about 10 s): the game's own 3 yards and ours, rate 1.
 				Trace("game's own, 3 yards", 1, { { 0, Own(3) } }, 2.0, true)
 				Trace("Wheel Zoom, 3 notches 0.08 s apart (7 yd)", 1, { { 0, Notch }, { 0.08, Notch }, { 0.16, Notch } }, 2.4, true)
-				for _, rate in ipairs({ 1, 3 }) do Case(rate, false) end
-				-- Other settings, rate 1 and 3: a shorter glide, a bigger notch, no glide.
-				for _, rate in ipairs({ 1, 3 }) do
-					r:Set("wheelZoomGlide", 0.05)
-					Trace("Wheel Zoom, 1 notch, Glide 0.05", rate, { { 0, Notch } }, 2.0, false)
-					r:Set("wheelZoomGlide", 0.15)
+				-- (2026-12-18, the user: widen Camera speed. How high does the game take
+				-- cameraDistanceRateMult and does a higher one keep arriving sooner? Rates
+				-- 1 and 3 were measured by q0612 / qbb01, so the rest of the old list (the
+				-- Case loops, Glide 0.05, Glide 0) is left out. For each rate: what
+				-- GetCVar says right after SetCVar and 0.3 s later, the game's own 3 yd
+				-- by the bubble, and ours (Each notch 3, Camera speed = the rate, the
+				-- CVar written by the notch itself, read back 0.1 s into the trace).)
+				ns.rateReads = {}
+				for _, rate in ipairs({ 1, 3, 5, 8, 12 }) do
+					SetCVar("cameraDistanceRateMult", tostring(rate))
+					local right = GetCVar("cameraDistanceRateMult")
+					r:Sleep(0.3)
+					r:Log(("RATEREAD set %s: GetCVar right after %s, 0.3 s after %s"):format(rate, Text(right), Text(GetCVar("cameraDistanceRateMult"))))
+					Trace("game's own, 3 yards", rate, { { 0, Own(3) } }, 2.0, true)
 					r:Set("wheelZoomStep", 3)
-					Trace("Wheel Zoom, 1 notch, Each notch 3 (3 yd over 0.15 s)", rate, { { 0, Notch } }, 2.0, false)
+					r:Set("wheelZoomRate", rate)
+					Trace("Wheel Zoom, 1 notch, Each notch 3, Camera speed", 1, { { 0, Notch }, { 0.1, function()
+						ns.rateReads[rate] = tonumber(GetCVar("cameraDistanceRateMult"))
+						r:Log(("RATEREAD Camera speed %s: the notch's own write reads back %s 0.1 s in"):format(rate, Text(GetCVar("cameraDistanceRateMult"))))
+					end } }, 2.0, true)
+					results[#results].rate = rate
 					r:Set("wheelZoomStep", 1)
-					r:Set("wheelZoomGlide", 0)
-					Trace("Wheel Zoom, 3 notches 0.08 s apart, Glide 0 (7 yd)", rate, { { 0, Notch }, { 0.08, Notch }, { 0.16, Notch } }, 2.4, false)
-					r:Set("wheelZoomGlide", 0.15)
+					r:Set("wheelZoomRate", 1)
+					r:Sleep(0.7) -- (the hold ends, the CVar is yours again)
 				end
 				SetCVar("cameraDistanceRateMult", tostring(rateWas or "1"))
 				r:Keep("hold", nil)
@@ -11595,14 +11624,18 @@ if ns.TestKit then
 				local function Find(label, rate)
 					for _, x in ipairs(results) do if x.label == label and x.rate == rate and x.z then return x end end
 				end
-				local g1, g3 = Find("game's own, 3 yards", 1), Find("game's own, 3 yards", 3)
-				local w1, w3 = Find("Wheel Zoom, 3 notches 0.08 s apart (7 yd)", 1), Find("Wheel Zoom, 3 notches 0.08 s apart (7 yd)", 3)
-				local function T90(x) return x and x.z and x.z.t90 and ("%.2f s"):format(x.z.t90) or "-" end
-				r:Log(("ANSWER 90%% arrival by GetCameraZoom: the game's own 3 yd %s at rate 1, %s at rate 3; ours, 3 quick notches (7 yd) %s at rate 1, %s at rate 3")
-					:format(T90(g1), T90(g3), T90(w1), T90(w3)))
-				local enough = #results == 16
+				local function T(x, col)
+					local c = x and (col == "y" and x.y or x.z)
+					return c and c.t90 and ("%.2f"):format(c.t90) or "-"
+				end
+				for _, rate in ipairs({ 1, 3, 5, 8, 12 }) do
+					local g, w = Find("game's own, 3 yards", rate), Find("Wheel Zoom, 1 notch, Each notch 3, Camera speed", rate)
+					r:Log(("ANSWER rate %s: 90%% arrival, the game's own 3 yd: bubble %s s, GetCameraZoom %s s; ours, a 3 yd notch: bubble %s s, GetCameraZoom %s s; the CVar read back %s")
+						:format(rate, T(g, "y"), T(g), T(w, "y"), T(w), Text(ns.rateReads[rate])))
+				end
+				local enough = #results == 12
 				for _, x in ipairs(results) do enough = enough and x.frames > 20 and x.z ~= nil and math.abs(x.z.total) > 0.3 end
-				r:Verdict(enough, ("traced %d of 16 zooms, each over 20 frames and moving more than 0.3 yd"):format(#results))
+				r:Verdict(enough, ("traced %d of 12 zooms, each over 20 frames and moving more than 0.3 yd"):format(#results))
 			end },
 			-- (2026-12-18, the DynamicCam audit: its Reactive Zoom drives the camera
 			-- with MoveViewOutStart / InStart (a speed, as a share of cameraZoomSpeed)

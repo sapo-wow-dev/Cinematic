@@ -202,6 +202,42 @@ Run(1 / 60)
 Check(math.abs(Sum() + 11) < 1e-6, ("Extra each notch 4: 1 + 5 + 5 = 11 yards (%.3f)"):format(Sum()))
 ns.db.wheelZoomFastStep = 2
 
+-- The lower ends read Off (2026-12-18, the user): Each notch Off = the game's own
+-- 1 yard (not a wheel that does nothing), Extra each notch Off = no extra, the
+-- tops of the sliders work too.
+ns.db.wheelZoomStep = 0
+now = now + 10
+Fresh()
+Notch("CameraZoomOut")
+Run(1 / 60)
+Check(math.abs(Sum() - 1) < 1e-6, ("Each notch Off (0): the game's own 1 yard out (%.3f)"):format(Sum()))
+now = now + 10
+Fresh(14)
+Quick(3, 0.1)
+Run(1 / 60)
+Check(math.abs(Sum() + 7) < 1e-6, ("Each notch Off, 3 quick notches: 1 + 3 + 3 = 7 yards in (%.3f)"):format(Sum()))
+ns.db.wheelZoomStep = 1
+ns.db.wheelZoomFastStep = 0
+now = now + 10
+Fresh()
+Quick(3, 0.1)
+Run(1 / 60)
+Check(math.abs(Sum() + 3) < 1e-6, ("Extra each notch Off (0): 3 quick notches, 3 yards, no extra (%.3f)"):format(Sum()))
+ns.db.wheelZoomFastStep = 2
+ns.db.wheelZoomStep = 10
+now = now + 10
+Fresh(30)
+Notch("CameraZoomIn")
+Run(1 / 60)
+Check(math.abs(Sum() + 10) < 1e-6, ("Each notch at its top, 10: 10 yards in (%.3f)"):format(Sum()))
+ns.db.wheelZoomStep, ns.db.wheelZoomFastStep = 10, 10
+now = now + 10
+Fresh(30)
+Quick(2, 0.1)
+Run(1 / 60)
+Check(math.abs(Sum() + 30) < 1e-6, ("Each notch 10 + Extra 10, 2 quick notches: 10 + 20 = 30 yards in (%.3f)"):format(Sum()))
+ns.db.wheelZoomStep, ns.db.wheelZoomFastStep = 1, 2
+
 -- A notch the other way mid-glide: what's left dropped, the new one whole.
 Fresh()
 Notch("CameraZoomIn")
@@ -378,6 +414,13 @@ Frames(60, 1 / 60)
 Check(rateWrites == 0 and next(ns.db.heldSpeeds) == nil, "no such setting on the client: nothing written, nothing held")
 GetCVar = noCVar -- luacheck: ignore 121 122
 cvars[RATE] = keepRate
+-- A saved value far past the game's useful range is held to 12.
+ns.db.wheelZoomRate = 40
+Fresh()
+Notch("CameraZoomIn")
+Check(tonumber(cvars[RATE]) == 12, ("Camera speed 40 saved: held to 12 (%s)"):format(cvars[RATE]))
+Frames(120, 1 / 60)
+Check(tonumber(cvars[RATE]) == 1, "...and yours back")
 ns.db.wheelZoomRate = 1
 
 print(("%d passed, %d failed"):format(pass, fail))

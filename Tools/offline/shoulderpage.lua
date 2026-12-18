@@ -74,6 +74,31 @@ Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:wheelzoom"] == false, "Wheel Zoom's t
 local wzt = ns.wheelZoomTab or {}
 Check(wzt.tip and wzt.tip.searchTip and wzt.tip:GetScript("OnEnter") and true or false,
 	"Wheel Zoom's header has the tip, no paragraph under it")
+-- (Every slider reaches Off at its least, the user 2026-12-18; Camera speed reads Off at 1 too, the game's own.)
+for _, key in ipairs({ "wheelZoomStep", "wheelZoomGlide", "wheelZoomRate", "wheelZoomFastStep" }) do
+	local s = wzt[({ wheelZoomStep = "step", wheelZoomGlide = "glide", wheelZoomRate = "rate", wheelZoomFastStep = "extra" })[key]]
+	local lo = s:GetMinMaxValues()
+	local hi = ({ wheelZoomStep = 10, wheelZoomGlide = 1, wheelZoomRate = 5, wheelZoomFastStep = 10 })[key] -- (the stand-in slider keeps no range)
+	local was = ns.db[key]
+	ns.db[key] = 0
+	s:Refresh()
+	local zero = s.title:GetText() or ""
+	ns.db[key] = hi
+	s:Refresh()
+	local top = s.title:GetText() or ""
+	ns.db[key] = was
+	s:Refresh()
+	Check(lo == 0 and zero:find("Off", 1, true) ~= nil and top:find("Off", 1, true) == nil,
+		("%s: least is 0 and reads Off (%s), top %s reads %s"):format(key, zero, tostring(hi), top))
+end
+ns.db.wheelZoomRate = 1
+wzt.rate:Refresh()
+Check((wzt.rate.title:GetText() or ""):find("Off", 1, true) ~= nil, "Camera speed 1, the default, reads Off: the game's own speed")
+ns.db.wheelZoomRate = 1.5
+wzt.rate:Refresh()
+Check((wzt.rate.title:GetText() or ""):find("1.5x", 1, true) ~= nil, "a saved Camera speed 1.5 still reads 1.5x")
+ns.db.wheelZoomRate = 1
+wzt.rate:Refresh()
 -- (Mouse Look the same, 2026-12-17: its header holds the words as a tip.)
 local mlt = ns.mouseLookTab or {}
 Check(mlt.tip and mlt.tip.searchTip and mlt.tip:GetScript("OnEnter") and true or false,

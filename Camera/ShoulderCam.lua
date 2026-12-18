@@ -6252,16 +6252,22 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 		local db = ns.GetDB()
 		return ns.PageSetting("shoulderCam") and db[ns.WHEEL_ZOOM_TAB_KEY] == true
 	end
-	local step = stack:Add(kit.Slider(host, "wheelZoomStep", L["Each notch"], 0.5, 5, 0.5, L["%.1f yards"]), "slider")
-	kit.Tooltip(step, L["How far one notch of the mouse wheel zooms."])
+	-- (Every slider here reaches Off at its least, the user 2026-12-18. Off by
+	-- slider: Each notch the game's own 1 yard, Glide the game's own zoom, Camera
+	-- speed the game's own speed (1, or less, writes nothing), Extra each notch none.)
+	local function Yards(value) return value <= 0 and L["Off"] or L["%.1f yards"]:format(value) end
+	local step = stack:Add(kit.Slider(host, "wheelZoomStep", L["Each notch"], 0, 10, 0.5, Yards), "slider")
+	kit.Tooltip(step, L["How far one notch of the mouse wheel zooms. At Off, the game's own 1 yard."])
 	kit.GreyUnless(step, On)
-	local glide = stack:Add(kit.Slider(host, "wheelZoomGlide", L["Glide"], 0, 0.5, 0.05, L["%.2f sec"]), "slider")
-	kit.Tooltip(glide, L["How long the camera takes to glide to each notch. At 0, the game's own zoom."])
+	local glide = stack:Add(kit.Slider(host, "wheelZoomGlide", L["Glide"], 0, 1, 0.05,
+		function(value) return value <= 0 and L["Off"] or L["%.2f sec"]:format(value) end), "slider")
+	kit.Tooltip(glide, L["How long the camera takes to glide to each notch. At Off, the game's own zoom."])
 	kit.GreyUnless(glide, On)
 	-- (Camera speed, 2026-12-18, a player's report: the game's camera eases to
 	-- each zoom goal and Glide can't shorten that. 1 writes nothing.)
-	local rate = stack:Add(kit.Slider(host, "wheelZoomRate", L["Camera speed"], 1, 4, 0.5, L["%.1fx"]), "slider")
-	kit.Tooltip(rate, L["How fast the camera catches up to each notch. 1 is the game's own speed. Higher arrives sooner."])
+	local rate = stack:Add(kit.Slider(host, "wheelZoomRate", L["Camera speed"], 0, 5, 0.5,
+		function(value) return value <= 1 and L["Off"] or L["%.1fx"]:format(value) end), "slider")
+	kit.Tooltip(rate, L["How fast the camera catches up to each notch. At Off (1 or less), the game's own speed. Higher arrives sooner."])
 	kit.GreyUnless(rate, On)
 	stack:Header(host, L["Scrolling fast"])
 	local fast = stack:Add(kit.Check(host, "wheelZoomFast", L["Faster when you scroll fast"],
@@ -6270,9 +6276,9 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 			if ns.RefreshOptions then ns.RefreshOptions() end
 		end), "check")
 	kit.GreyUnless(fast, On)
-	local extra = stack:Add(kit.Slider(host, "wheelZoomFastStep", L["Extra each notch"], 0.5, 5, 0.5, L["%.1f yards"]),
+	local extra = stack:Add(kit.Slider(host, "wheelZoomFastStep", L["Extra each notch"], 0, 10, 0.5, Yards),
 		"slider", 16)
-	kit.Tooltip(extra, L["How much further each notch goes when you scroll fast."])
+	kit.Tooltip(extra, L["How much further each notch goes when you scroll fast. At Off, none."])
 	kit.GreyUnless(extra, function() return On() and ns.GetDB().wheelZoomFast ~= false end)
 	ns.wheelZoomTab = { step = step, glide = glide, rate = rate, fast = fast, extra = extra, header = header, tip = tip } -- (the tests: Find, r:Overlaps)
 end

@@ -5213,7 +5213,10 @@ do
 		local at = GetTime()
 		local quick = zoomKeys.lastOut == out and at - zoomKeys.lastAt < zoomKeys.FAST_GAP
 		zoomKeys.lastAt, zoomKeys.lastOut = at, out
+		-- (Each notch Off, 0: the game's own notch, 1 yard, not a wheel that does
+		-- nothing.)
 		local add = tonumber(db.wheelZoomStep) or 1
+		if add <= 0 then add = 1 end
 		if quick and db.wheelZoomFast ~= false then
 			add = add + (tonumber(db.wheelZoomFastStep) or 2)
 		end
@@ -5223,7 +5226,9 @@ do
 		left = math.max(-now, math.min(left, math.max(0, far - now)))
 		local glide = tonumber(db.wheelZoomGlide) or 0
 		zoomKeys.timed, zoomKeys.pending, zoomKeys.glideLeft = true, left, glide
-		local rate = tonumber(db.wheelZoomRate) or 1
+		-- (Past 3 the camera arrives no sooner, run q1e24 (the game takes 12, 5 to 12 all
+		-- read 0.11 to 0.12 s); the slider stops at 5, a saved value past 12 is held to it.)
+		local rate = math.min(tonumber(db.wheelZoomRate) or 1, 12)
 		if rate > 1 then zoomKeys.RateOn(rate, glide) end
 		if glide <= 0 then -- (no glide: all of it at once, the game's own zoom moving it)
 			zoomKeys.pending = 0
