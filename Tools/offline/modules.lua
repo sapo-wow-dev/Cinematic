@@ -89,7 +89,7 @@ local SPECS = {
 			"Quest Talk Style", "Quest Item Style" },
 		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
-		staysWithAtmosphere = { "Tint Time", "Tint Zones", "Tint Style", "Letterbox Style", "Weather Style" },
+		staysWithAtmosphere = { "Letterbox Style", "Weather Style" }, -- (the Tint's pages are Atmosphere pages, not Style's, since 2026-12-18)
 		-- (Left out, its General page goes too since 2026-12-06 (1a7b7d40): no
 		-- Style line, its Load box on Settings > Unloaded. The user, "style
 		-- should not show in the left nav when not loaded".)
@@ -108,7 +108,7 @@ local SPECS = {
 			"Atmosphere/Letterbox.lua",
 			"Graphics.lua", "Style/LetterboxStyle.lua", "Style/TintStyle.lua", "Style/Studio/Frames/Atmosphere.lua" },
 		allowed = {},
-		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Time", "Tint Zones", "Tint Style",
+		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Zones", "Tint Style",
 			"Letterbox Style", "Weather Style" },
 		general = "Effects", box = "Load Atmosphere", ask = "Atmosphere",
 		-- (Its settings are Core.lua's: none of its own to write down.)

@@ -79,7 +79,7 @@ if noStyle then
 	end
 	-- (The Atmosphere effects' looks the same, in the Atmosphere hub: a tab on
 	-- each effect's page. Fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
-	for _, pair in ipairs({ { "Tint", "Tint Style" }, { "Letterbox", "Letterbox Style" }, { "Weather", "Weather Style" } }) do
+	for _, pair in ipairs({ { "Letterbox", "Letterbox Style" }, { "Weather", "Weather Style" } }) do -- (not the Tint: its look is the Color tint page since 2026-12-18)
 		local canvas, list = Shown(pair[1])
 		local tab
 		for _, each in ipairs(canvas and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}) do
@@ -126,7 +126,7 @@ local BACK = {
 	["Nameplate Quick"] = "Nameplates", -- (the Quick tab, PlateQuickPage.lua, 2026-12-01)
 	["Nameplate Auras"] = "Nameplates", -- (the Auras tab, PlateQuickPage.lua, c5331d43, 2026-12-10)
 	["Name Style"] = "Nameplate Names", -- (a Style page again, 2026-12-10; the Names icon's tab 2026-12-06 to 12-10)
-	["Letterbox Style"] = "Letterbox", ["Tint Style"] = "Tint", ["Weather Style"] = "Weather",
+	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather",
 	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
 	["Damage Vision Look"] = "Damage Vision", ["Emote Vision Style"] = "Emote Vision",
@@ -142,7 +142,7 @@ local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style T
 	"Interface Recolor", "Visions Style" } -- (All Visions: Style General's tab since 2026-12-11, the user)
 -- Settings pages = the look its Style tab opens first (a row of looks: its first).
 local FORWARD = {
-	["Letterbox"] = "Letterbox Style", ["Tint"] = "Tint Style", ["Weather"] = "Weather Style",
+	["Letterbox"] = "Letterbox Style", ["Weather"] = "Weather Style",
 	["Vitals Vision"] = "Vitals Style", ["Roll Vision"] = "Roll Style", ["Quest Vision"] = "Quest Talk Style",
 	["Damage Vision"] = "Damage Vision Look", ["Emote Vision"] = "Emote Vision Style", ["Card Vision"] = "Card Styles",
 	-- (Nameplates' palette opens the first Nameplate tab, Quick since 2026-12-02: the user, "quick first in the tab".)

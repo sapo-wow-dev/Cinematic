@@ -276,6 +276,8 @@ local WHEN = {
 	["Teleport Vision"] = "Shows as you teleport or use a Hearthstone",
 	["Emote Vision"] = "Shows a card when someone emotes at you or another of its moments happens",
 	["Card Vision"] = "Each card is on the Cards tab", ["Tint"] = "Tints the world by the time of day and where you are",
+	["Tint Zones"] = "A mood color for each zone and area you're in",
+	["Tint Style"] = "One color over the whole screen, on top of the time of day and zone colors",
 	["Letterbox"] = "Black bars at the top and bottom of the screen in CineMode",
 	["Weather"] = "Tints the scene in rain, snow and sandstorms in CineMode",
 	["Screen Effects"] = "A vignette, glow and haze on the screen's edges in CineMode",

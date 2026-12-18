@@ -34,7 +34,7 @@ local BACK = {
 	{ "Nameplate Style", "Nameplates" }, { "Nameplate Marks", "Nameplates" }, { "Cast Bar Style", "Nameplates" },
 	{ "Nameplate Layout", "Nameplates" }, { "Nameplate Quick", "Nameplates" }, -- (Style hub pages since 11-25 and 12-01)
 	{ "Name Style", "Nameplate Names" },
-	{ "Letterbox Style", "Letterbox" }, { "Tint Style", "Tint" }, { "Weather Style", "Weather" },
+	{ "Letterbox Style", "Letterbox" }, { "Weather Style", "Weather" },
 	{ "Vitals Style", "Vitals Vision" }, { "Roll Style", "Roll Vision" },
 	{ "Quest Talk Style", "Quest Vision" }, { "Quest Item Style", "Quest Vision" },
 	{ "Damage Vision Look", "Damage Vision" }, { "Emote Vision Style", "Emote Vision" },
@@ -42,7 +42,7 @@ local BACK = {
 }
 -- Settings page = its palette's Style page.
 local FORWARD = {
-	{ "Letterbox", "Letterbox Style" }, { "Tint", "Tint Style" }, { "Weather", "Weather Style" },
+	{ "Letterbox", "Letterbox Style" }, { "Weather", "Weather Style" },
 	{ "Vitals Vision", "Vitals Style" }, { "Roll Vision", "Roll Style" }, { "Quest Vision", "Quest Talk Style" },
 	{ "Damage Vision", "Damage Vision Look" }, { "Emote Vision", "Emote Vision Style" },
 	-- (Nameplates' palette opens the first Nameplate tab, Quick since 2026-12-02.)

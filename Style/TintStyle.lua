@@ -20,7 +20,6 @@ local LIVING = { "zonetime", "timeofday", "zone", "none" }
 local FIXED = { "warm", "cool", "night", "dusk", "sepia", "dreamy" }
 local TIME_LOOKS = { timeofday = true, zonetime = true }
 local ZONE_LOOKS = { zone = true, zonetime = true }
-local STRENGTH_CHIPS = { { "Subtle", 0.4 }, { "Medium", 0.7 }, { "Strong", 1 } }
 -- Quick colors for a tint of your own (any other: the color picker).
 local PALETTE = {
 	{ 1, 0.82, 0.6 }, { 1, 0.7, 0.5 }, { 1, 0.62, 0.62 }, { 0.95, 0.72, 0.88 }, { 0.79, 0.63, 1 },
@@ -112,76 +111,6 @@ local function Scene(parent, width, height, from)
 	return scene
 end
 
--- A look's tile: its scene, its name under it; ring gold while picked.
-local function Tile(parent, width, height, sceneHeight)
-	local tile = CreateFrame("Button", nil, parent)
-	tile:SetSize(width, height)
-	local back = tile:CreateTexture(nil, "BACKGROUND")
-	back:SetAllPoints()
-	back:SetColorTexture(0.1, 0.095, 0.085, 0.95)
-	tile.scene = Scene(tile, width - 4, sceneHeight)
-	tile.scene:SetPoint("TOP", 0, -2)
-	tile.scene:EnableMouse(false)
-	tile.name = Text(tile, ns.LOOK_TEXT)
-	tile.name:SetPoint("TOPLEFT", tile.scene, "BOTTOMLEFT", 5, -5)
-	tile.name:SetPoint("TOPRIGHT", tile.scene, "BOTTOMRIGHT", -5, -5)
-	tile.name:SetWordWrap(false)
-	local glow = tile:CreateTexture(nil, "HIGHLIGHT")
-	glow:SetAllPoints()
-	glow:SetColorTexture(1, 1, 1, 0.08)
-	Edges(tile)
-	return tile
-end
-
--- A plain button that rings gold while picked (the strength chips, clocks...).
-local function Chip(parent, text, width)
-	local button = ns.PanelButton(parent)
-	button:SetSize(width or 80, 22)
-	button:SetText(text)
-	Edges(button)
-	button.Ring(button, false)
-	button.edges:SetShown(false)
-	function button.Pick(self, on)
-		self.edges:SetShown(on)
-		if on then self:Ring(true) end
-	end
-	return button
-end
-
--- A color square that opens the color picker.
-local function Swatch(parent, size)
-	local swatch = CreateFrame("Button", nil, parent)
-	swatch:SetSize(size, size)
-	local border = swatch:CreateTexture(nil, "BACKGROUND")
-	border:SetAllPoints()
-	border:SetColorTexture(0, 0, 0, 0.9)
-	swatch.fill = swatch:CreateTexture(nil, "ARTWORK")
-	swatch.fill:SetPoint("TOPLEFT", 1, -1)
-	swatch.fill:SetPoint("BOTTOMRIGHT", -1, 1)
-	swatch.fill:SetColorTexture(1, 1, 1, 1)
-	local glow = swatch:CreateTexture(nil, "HIGHLIGHT")
-	glow:SetAllPoints()
-	glow:SetColorTexture(1, 1, 1, 0.15)
-	function swatch.SetColor(_, color)
-		swatch.fill:SetColorTexture(color[1], color[2], color[3], 1)
-	end
-	Edges(swatch)
-	swatch.edges:Hide()
-	function swatch.Pick(self, on)
-		self.edges:SetShown(on)
-		if on then self:Ring(true) end
-	end
-	return swatch
-end
-
--- A section: a frame the page stacks under the one before (Layout).
-local function Section(content, height)
-	local section = CreateFrame("Frame", nil, content)
-	section:SetSize(PAGE_W, height)
-	section.recordAs = content -- (its settings are the page's: Reset page)
-	return section
-end
-
 -- A rounded card (ns.RoundBox, the look C cards), or a flat one with grey edges where
 -- the Style art isn't loaded (Atmosphere alone). card:Ring(true) = picked (gold edge).
 -- Cached: a redraw of the page repaints only what changed (no garbage, no texture calls).
@@ -203,6 +132,164 @@ local function RoundCard(frame, corner, fill)
 	end
 	frame:Ring(false)
 	return frame
+end
+
+-- A look's tile: its scene, its name under it; ring gold while picked.
+local function Tile(parent, width, height, sceneHeight)
+	local tile = CreateFrame("Button", nil, parent)
+	tile:SetSize(width, height)
+	tile.scene = Scene(tile, width - 6, sceneHeight)
+	tile.scene:SetPoint("TOP", 0, -3)
+	tile.scene:EnableMouse(false)
+	tile.name = Text(tile, ns.LOOK_TEXT)
+	tile.name:SetPoint("TOPLEFT", tile.scene, "BOTTOMLEFT", 5, -5)
+	tile.name:SetPoint("TOPRIGHT", tile.scene, "BOTTOMRIGHT", -5, -5)
+	tile.name:SetWordWrap(false)
+	local glow = tile:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetPoint("TOPLEFT", 4, -4)
+	glow:SetPoint("BOTTOMRIGHT", -4, 4)
+	glow:SetColorTexture(1, 1, 1, 0.08)
+	RoundCard(tile, 5, { 0.1, 0.095, 0.085 }) -- (rounded, 2026-12-18; the scene sits inside it)
+	return tile
+end
+
+-- A soft button (2026-12-18, in place of the game's square panel button): a rounded box in the cards' art,
+-- gold words, a lighter fill under the mouse, gold while picked (button:Pick(on)), dim while disabled. It
+-- fits its words as the panel button did. Painted only when its state changes (never per frame); a flat
+-- box where the Style art isn't loaded.
+local SOFT = {
+	fill = { 0.1, 0.1, 0.11 }, over = { 0.16, 0.16, 0.17 }, pick = { 0.24, 0.2, 0.06 }, off = { 0.07, 0.07, 0.08 },
+	edge = { 0.3, 0.3, 0.32, 0.85 }, edgeOver = { 0.5, 0.5, 0.53, 0.95 }, edgePick = { 1, 0.82, 0, 0.7 },
+	edgeOff = { 0.22, 0.22, 0.24, 0.6 },
+}
+local function PaintSoft(button)
+	local off = not button:IsEnabled()
+	local on, over = button.picked and true or false, (not off) and button.hover and true or false
+	local state = (on and 1 or 0) + (over and 2 or 0) + (off and 4 or 0)
+	if button.softState == state then return end
+	button.softState = state
+	local fill = off and SOFT.off or on and SOFT.pick or over and SOFT.over or SOFT.fill
+	local edge = off and SOFT.edgeOff or on and SOFT.edgePick or over and SOFT.edgeOver or SOFT.edge
+	if ns.RoundBox then
+		ns.RoundBox(button, fill, edge, 7)
+	else
+		if not button.flat then
+			button.flat = button:CreateTexture(nil, "BACKGROUND")
+			button.flat:SetAllPoints()
+		end
+		button.flat:SetColorTexture(fill[1], fill[2], fill[3], 1)
+	end
+end
+local function SoftFit(button)
+	if button.fittingWords then return end
+	local text = button:GetFontString()
+	local words = text and (tonumber(text:GetUnboundedStringWidth()) or 0) or 0
+	local width = tonumber(button:GetWidth()) or 0
+	if words > 0 and width > 0 and words + 20 > width then
+		button.fittingWords = true
+		button:SetWidth(math.ceil(words) + 20)
+		button.fittingWords = nil
+	end
+end
+local function SoftButton(parent)
+	if ns.PageBuildStep then ns.PageBuildStep() end -- (a settings page made ahead: may stop here till the next frame)
+	local button = CreateFrame("Button", nil, parent)
+	button:SetSize(80, 22)
+	local words = button:CreateFontString(nil, "OVERLAY", "GameFontNormal") -- (its own words, a region of the button)
+	words:SetPoint("CENTER")
+	button:SetFontString(words)
+	button:SetNormalFontObject("GameFontNormal")
+	button:SetHighlightFontObject("GameFontHighlight")
+	button:SetDisabledFontObject("GameFontDisable")
+	hooksecurefunc(button, "SetText", SoftFit)
+	hooksecurefunc(button, "SetWidth", SoftFit)
+	hooksecurefunc(button, "SetSize", SoftFit)
+	button:HookScript("OnEnter", function(self) self.hover = true; PaintSoft(self) end)
+	button:HookScript("OnLeave", function(self) self.hover = false; PaintSoft(self) end)
+	for _, method in ipairs({ "SetEnabled", "Enable", "Disable" }) do
+		hooksecurefunc(button, method, PaintSoft)
+	end
+	function button.Pick(self, on)
+		self.picked = on and true or false
+		PaintSoft(self)
+	end
+	PaintSoft(button)
+	return button
+end
+
+-- A soft button that goes gold while picked (the clocks, the zone and area choice...).
+local function Chip(parent, text, width)
+	local button = SoftButton(parent)
+	button:SetSize(width or 80, 22)
+	button:SetText(text)
+	return button
+end
+
+-- Every color square on these pages is a rounded one (2026-12-18): a frame whose rounded box (ns.RoundBox,
+-- the cards' art) is the color, with a soft light edge, gold while picked or hovered. box:SetColor(color)
+-- paints it, only when the color or state changed (a settings click, never per frame); a flat square where
+-- the Style art isn't loaded.
+local SQUARE_EDGE, SQUARE_LIT = { 0.85, 0.85, 0.85, 0.5 }, { 1, 0.82, 0, 1 }
+local function PaintSquare(box)
+	local color = box.rgb
+	local edge = (box.picked or box.hover) and SQUARE_LIT or SQUARE_EDGE
+	if ns.RoundBox then
+		ns.RoundBox(box, color, edge, box.corner)
+	else
+		if not box.flat then
+			box.flat = box:CreateTexture(nil, "ARTWORK")
+			box.flat:SetAllPoints()
+		end
+		box.flat:SetColorTexture(color[1], color[2], color[3], 1)
+	end
+end
+local function MakeSquare(box, corner)
+	box.corner = corner or 4
+	box.rgb = { 1, 1, 1, 1 }
+	box.painted = false
+	function box.SetColor(self, color)
+		local rgb = self.rgb
+		if self.painted and rgb[1] == color[1] and rgb[2] == color[2] and rgb[3] == color[3] then return end
+		rgb[1], rgb[2], rgb[3] = color[1], color[2], color[3]
+		self.painted = true
+		PaintSquare(self)
+	end
+	function box.LightUp(self, picked, hover)
+		picked, hover = picked and true or false, hover and true or false
+		if self.picked == picked and self.hover == hover and self.painted then return end
+		self.picked, self.hover = picked, hover
+		self.painted = true
+		PaintSquare(self)
+	end
+	box:LightUp(false, false)
+	return box
+end
+local function Square(parent, width, height, corner)
+	local box = CreateFrame("Frame", nil, parent)
+	box:SetSize(width, height or width)
+	return MakeSquare(box, corner)
+end
+
+-- A color square that opens the color picker.
+local function Swatch(parent, size)
+	local swatch = CreateFrame("Button", nil, parent)
+	swatch:SetSize(size, size)
+	MakeSquare(swatch, size >= 22 and 6 or 4)
+	swatch:HookScript("OnEnter", function(self) self:LightUp(self.picked, true) end)
+	swatch:HookScript("OnLeave", function(self) self:LightUp(self.picked, false) end)
+	function swatch.Pick(self, on)
+		self:LightUp(on, self.hover)
+	end
+	return swatch
+end
+
+-- A section: a frame the page stacks under the one before (Layout).
+local function Section(content, height)
+	local section = CreateFrame("Frame", nil, content)
+	section:SetSize(PAGE_W, height)
+	section.recordAs = content -- (its settings are the page's: Reset page)
+	section.recordSection = true -- (under the section its own heading names: Options.lua's RecordKey)
+	return section
 end
 
 -- inset: a heading inside a card (its distance from the card's edges).
@@ -231,25 +318,68 @@ end
 -- builder, each page only its own tab's sections (which: "look" = the Style tab,
 -- "time", "zones"). They share the one switch, tintStyle (Enable Page), as the
 -- Style tab always held all three.
+-- Three sidebar pages since 2026-12-18 (before: folder tabs of the Tint page):
+--   time  = "Tint" (shown as Time of day): the tint effect's switch and Show in row, the time of day colors
+--   zones = "Tint Zones" (Zones): each place's mood
+--   look  = "Tint Style" (Color tint): one look laid over the other two, its own switch
 local TINT_PAGES = {
-	look = { page = "Tint Style", intro = "The color grading over the game world." },
-	time = { page = "Tint Time", intro = "The color for each part of the day: the time part of the look." },
-	zones = { page = "Tint Zones", intro = "Each zone's and area's mood: the zone part of the look." },
+	look = { page = "Tint Style", name = "Color tint", switch = "tintColorOn",
+		intro = "One color over the whole screen, on top of the time of day and zone colors." },
+	time = { page = "Tint", name = "Time of day", switch = "tintPage",
+		intro = "The color for each part of the day. The row below sets where and when the tint shows." },
+	zones = { page = "Tint Zones", name = "Zones", switch = "tintStyle",
+		intro = "Each zone's and area's mood." },
 }
+-- Which parts the main look has, and the look for the parts: the main look (tintPreset) is only the time of
+-- day and zone parts now (zonetime, timeofday, zone, none); the Color tint is its own setting.
+local function PartsOf(db)
+	local look = db.tintPreset
+	return look == "timeofday" or look == "zonetime", look == "zone" or look == "zonetime"
+end
+local function LookOfParts(time, zone)
+	return (time and zone and "zonetime") or (time and "timeofday") or (zone and "zone") or "none"
+end
 function ns.CreateTintStylePanel(kit, which)
 	which = TINT_PAGES[which] and which or "look"
 	local pageInfo = TINT_PAGES[which]
 	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Tint"])
-	ns.EffectTabs(content, title, "tint", pageInfo.page)
+	-- Every page's sections are built on each page (one builder), but only this page's own count as its
+	-- settings (Reset page, /cine find, the modules' scopes): another page's section records into a sink.
+	local sink = CreateFrame("Frame")
+	local function Own(section, tabName)
+		section.tab = tabName
+		if tabName ~= nil and tabName ~= which then section.recordAs = sink end
+	end
+	local title = kit.Label(content, "GameFontNormalLarge", L[pageInfo.name])
+	-- (Nothing above it now: the folder tabs, ns.EffectTabs, anchored it. Without a point, everything under
+	-- it had none and the page drew empty, 2026-12-18.)
+	title:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -16)
 	local intro = kit.PageIntro(content, title, L[pageInfo.intro])
-	-- (Off: the tint keeps to its plain look, the defaults: Tint.lua's Look.)
-	local switch = kit.PageSwitch(content, "tintStyle", L["Enable Page"],
-		L["When on, the tint looks the way this page sets it. When off, it uses the plain look: the " ..
+	-- (Time of day: the tint effect's own switch, its Show in row below. Zones: off, the tint keeps to its
+	-- plain look, the defaults: Tint.lua's Look. Color tint: its own switch.)
+	local switchTip = {
+		look = L["When on, the color shows over the world, on top of the time of day and zone colors."],
+		time = L["When on, the tint shows where the row below says. Turn it off for no tint anywhere; its pages " ..
+			"keep their settings for when you turn it back on."],
+		zones = L["When on, the tint looks the way this page sets it. When off, it uses the plain look: the " ..
 			"default preset, with none of your own zone, area or time of day colors. This page keeps its " ..
 			"settings for when you turn it back on."],
-		intro, function() ns.RefreshTint() end)
-	for _, key in ipairs({ "tintPreset", "timeTintStrength", "tintClock" }) do kit.RecordKey(content, key) end
+	}
+	local switch = kit.PageSwitch(content, pageInfo.switch, L["Enable Page"], switchTip[which], intro,
+		function(value)
+			-- (The switch is also the page's part of the look: time of day or zone colors in tintPreset.)
+			if which ~= "look" then
+				local db = ns.GetDB()
+				local time, zone = PartsOf(db)
+				if which == "time" then time = value else zone = value end
+				db.tintPreset = LookOfParts(time, zone)
+			end
+			ns.letterboxDirty = true; ns.RefreshTint()
+		end)
+	for _, key in ipairs(({ time = { "tintPreset", "timeTintStrength", "tintClock" }, zones = { "tintPreset" },
+		look = {} })[which]) do
+		kit.RecordKey(content, key)
+	end
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
 	-- a step more, to keep the change small. Its zone watcher only redraws
@@ -338,77 +468,60 @@ function ns.CreateTintStylePanel(kit, which)
 		else
 			part.pill:SetPoint("LEFT", recipe, "LEFT", 0, 0)
 		end
-		part.swatchEdge = part.pill:CreateTexture(nil, "ARTWORK", nil, 1)
-		part.swatchEdge:SetSize(16, 16)
-		part.swatchEdge:SetPoint("LEFT", 6, 0)
-		part.swatchEdge:SetColorTexture(0.85, 0.85, 0.85, 0.9)
-		part.swatch = part.pill:CreateTexture(nil, "ARTWORK", nil, 2)
-		part.swatch:SetSize(14, 14)
-		part.swatch:SetPoint("CENTER", part.swatchEdge, "CENTER")
+		part.swatch = Square(part.pill, 16, 16, 4)
+		part.swatch:SetPoint("LEFT", 6, 0)
 		part.text = Text(part.pill, "GameFontHighlightSmall")
-		part.text:SetPoint("LEFT", part.swatchEdge, "RIGHT", 6, 0)
+		part.text:SetPoint("LEFT", part.swatch, "RIGHT", 6, 0)
 		part.text:SetWordWrap(false)
 		recipeParts[#recipeParts + 1] = part
 		return part
 	end
 	local zonePart = RecipePart()
 	local timePart = RecipePart(zonePart)
-	local resultPart = RecipePart(timePart)
-
-	-- ── The tabs: Look, Zones, Time of day ────────────────────────────────
-	local tabBar = Section(content, 30)
-	sections[#sections + 1] = tabBar
-	local tabLine = tabBar:CreateTexture(nil, "BACKGROUND")
-	tabLine:SetColorTexture(GREY_EDGE[1], GREY_EDGE[2], GREY_EDGE[3], 1)
-	tabLine:SetPoint("BOTTOMLEFT")
-	tabLine:SetPoint("BOTTOMRIGHT")
-	tabLine:SetHeight(1)
-	local tabButtons = {}
-	for i, info in ipairs({
-		{ "look", L["Look"], L["Pick the look, make your own and set how strong it is."] },
-		{ "zones", L["Zones"], L["Each zone's and area's mood: the zone part of the look."] },
-		{ "time", L["Time of day"], L["The color for each part of the day: the time part of the look."] },
-	}) do
-		local button = CreateFrame("Button", nil, tabBar)
-		button.key = info[1]
-		button.words = Text(button, "GameFontNormal", info[2])
-		button.words:SetPoint("CENTER", 0, 1)
-		button:SetSize(button.words:GetStringWidth() + 28, 30)
-		if i == 1 then
-			button:SetPoint("BOTTOMLEFT")
-		else
-			button:SetPoint("BOTTOMLEFT", tabButtons[i - 1], "BOTTOMRIGHT", 4, 0)
+	local colorPart = RecipePart(timePart)
+	local resultPart = RecipePart(colorPart)
+	-- (Placed again each redraw: the parts the look uses, in a row, none left gaps.)
+	local function ChainParts(list)
+		-- (Four parts, the longest names, are wider than the card: each pill gives up its share, its text
+		-- cut short. Seen once the page drew, Menu Lab 2026-12-18: +46 and +176 px past the edge.)
+		local used = 0
+		for i, part in ipairs(list) do
+			used = used + part.pill:GetWidth() + (i > 1 and 16 + math.ceil(part.op:GetStringWidth()) or 0)
 		end
-		button.mark = button:CreateTexture(nil, "ARTWORK")
-		button.mark:SetColorTexture(1, 0.82, 0, 1)
-		button.mark:SetPoint("BOTTOMLEFT")
-		button.mark:SetPoint("BOTTOMRIGHT")
-		button.mark:SetHeight(2)
-		local glow = button:CreateTexture(nil, "HIGHLIGHT")
-		glow:SetAllPoints()
-		glow:SetColorTexture(1, 1, 1, 0.05)
-		TipOn(button, info[3])
-		-- (The folder tabs over the page are the tabs now: these only keep their
-		-- names for the note's wording and RefreshTabs.)
-		button:Hide()
-		tabButtons[i] = button
+		local over = used - (PAGE_W - 24)
+		if over > 0 then
+			local give = math.ceil(over / #list)
+			for _, part in ipairs(list) do
+				local width = math.max(60, part.pill:GetWidth() - give)
+				part.pill:SetWidth(width)
+				part.text:SetWidth(width - 36)
+			end
+		end
+		for i, part in ipairs(list) do
+			part.pill:ClearAllPoints()
+			part.op:ClearAllPoints()
+			if i == 1 then
+				part.pill:SetPoint("LEFT", recipe, "LEFT", 0, 0)
+			else
+				part.op:SetPoint("LEFT", list[i - 1].pill, "RIGHT", 8, 0)
+				part.pill:SetPoint("LEFT", part.op, "RIGHT", 8, 0)
+			end
+		end
 	end
-	tabLine:Hide()
-	-- Said on the Zones and Time of day tabs when the look doesn't use that part.
-	local tabNote = Text(tabBar, ns.LOOK_DIM)
-	tabNote:SetPoint("BOTTOMLEFT", tabBar, "BOTTOMLEFT", 0, 9)
-	tabNote:SetPoint("RIGHT", tabBar, "RIGHT", 0, 0)
-	tabNote:SetJustifyH("LEFT")
-	tabNote:SetWordWrap(false)
 
-	-- ── Choose a look ─────────────────────────────────────────────────────
+	-- (The time of day and zone colors' own tick is gone, 2026-12-18: the page's switch up top does it, see
+	-- the switch's callback above.)
+
+	-- ── The Color tint's looks (Color tint page) ──────────────────────────
 	local looks = Section(content, 100)
-	looks.tab = "look"
+	Own(looks, "look")
 	sections[#sections + 1] = looks
 	Heading(kit, looks, L["Choose a look"])
 	local tiles = {}
 	local function PickLook(key)
-		ns.GetDB().tintPreset = key
+		local db = ns.GetDB()
+		db.tintColor = key
+		db.tintColorOn = true
 		draft = nil
 		Changed()
 	end
@@ -416,7 +529,7 @@ function ns.CreateTintStylePanel(kit, which)
 		local tile = Tile(looks, width, height, sceneHeight)
 		tile.key = key
 		tile:SetScript("OnClick", function(self)
-			if self.key:find("^mine") and ns.GetDB().tintPreset == self.key and not draft then
+			if self.key:find("^mine") and ns.GetDB().tintColor == self.key and ns.GetDB().tintColorOn and not draft then
 				-- (A picked tint of yours, clicked again: edit it.)
 				local mine = ns.GetMyTint(self.key)
 				if mine then
@@ -440,30 +553,10 @@ function ns.CreateTintStylePanel(kit, which)
 		return tile
 	end
 
-	local livingLabel = GroupLabel(looks, L["Main looks"])
-	livingLabel:SetPoint("TOPLEFT", 0, -24)
-	local LIVING_W = math.floor((PAGE_W - 3 * GAP) / 4)
-	for i, key in ipairs(LIVING) do
-		local tile = LookTile(key, LIVING_W, 60, 34)
-		tile:SetPoint("TOPLEFT", livingLabel, "BOTTOMLEFT", (i - 1) * (LIVING_W + GAP), -5)
-		tile.name:SetText(presetInfo[key].label)
-		TipOn(tile, presetInfo[key].tip)
-		if key == "zonetime" then
-			local badge = tile.scene:CreateTexture(nil, "OVERLAY")
-			badge:SetColorTexture(1, 0.82, 0, 1)
-			local words = Text(tile.scene, ns.LOOK_TEXT, L["Recommended"])
-			words:SetTextColor(0.1, 0.08, 0)
-			words:SetPoint("TOPRIGHT", -8, -6)
-			badge:SetPoint("TOPLEFT", words, "TOPLEFT", -4, 2)
-			badge:SetPoint("BOTTOMRIGHT", words, "BOTTOMRIGHT", 4, -2)
-		end
-	end
-	local livingBottom = tiles[1]
-
-	-- More looks: the one-color ones, your own tints, + New tint (placed by RefreshLooks).
+	-- The one-color looks, your own tints, + New tint (placed by RefreshLooks).
 	local SMALL_W = math.floor((PAGE_W - 6 * GAP) / 7)
-	local mineLabel = GroupLabel(looks, L["More looks"])
-	mineLabel:SetPoint("TOPLEFT", livingBottom, "BOTTOMLEFT", 0, -12)
+	local mineLabel = GroupLabel(looks, "") -- (only the anchor the tiles hang from)
+	mineLabel:SetPoint("TOPLEFT", looks, "TOPLEFT", 0, -22)
 	local function ShortName(key)
 		return (presetInfo[key].label:gsub(" /.*", ""):gsub("%-ish$", ""):gsub(" gradient$", ""))
 	end
@@ -477,17 +570,15 @@ function ns.CreateTintStylePanel(kit, which)
 	local mineTiles = {}
 	local newTile = CreateFrame("Button", nil, looks)
 	newTile:SetSize(SMALL_W, 50)
-	local newBack = newTile:CreateTexture(nil, "BACKGROUND")
-	newBack:SetAllPoints()
-	newBack:SetColorTexture(0.07, 0.065, 0.06, 0.9)
-	Edges(newTile)
+	RoundCard(newTile, 5, { 0.07, 0.065, 0.06 })
 	local plus = Text(newTile, "GameFontNormalLarge", "+")
 	plus:SetPoint("CENTER", 0, 7)
 	local newWords = Text(newTile, ns.LOOK_TEXT, L["New tint"])
 	newWords:SetPoint("TOP", plus, "BOTTOM", 0, -4)
 	newWords:SetTextColor(1, 0.82, 0)
 	local newGlow = newTile:CreateTexture(nil, "HIGHLIGHT")
-	newGlow:SetAllPoints()
+	newGlow:SetPoint("TOPLEFT", 4, -4)
+	newGlow:SetPoint("BOTTOMRIGHT", -4, 4)
 	newGlow:SetColorTexture(1, 1, 1, 0.08)
 	TipOn(newTile, L["Make your own tint with your own colors."])
 	newTile:SetScript("OnClick", function()
@@ -498,12 +589,14 @@ function ns.CreateTintStylePanel(kit, which)
 	-- ── Your own tint: making or editing one ──────────────────────────────
 	local editor = Section(content, 182)
 	sections[#sections + 1] = editor
-	editor.tab = "look"
-	local editorBack = editor:CreateTexture(nil, "BACKGROUND")
-	editorBack:SetAllPoints()
-	editorBack:SetColorTexture(0.11, 0.1, 0.08, 0.95)
-	Edges(editor)
-	editor:Ring(true)
+	Own(editor, "look")
+	-- (A rounded card with a gold edge: the one being made is picked.)
+	RoundCard(editor, 10, { 0.11, 0.1, 0.08 })
+	if ns.RoundBox then
+		ns.RoundBox(editor, { 0.11, 0.1, 0.08 }, CARD_PICK_EDGE, 10)
+	else
+		editor:Ring(true)
+	end
 	local editorTitle = Text(editor, "GameFontNormal", L["Make your own tint"])
 	editorTitle:SetPoint("TOPLEFT", 12, -10)
 	local editorNote = Text(editor, "GameFontHighlightSmall", L["The scene above shows it as you choose."])
@@ -512,8 +605,12 @@ function ns.CreateTintStylePanel(kit, which)
 
 	local nameLabel = Text(editor, "GameFontHighlightSmall", L["Name"])
 	nameLabel:SetPoint("TOPLEFT", 12, -36)
-	local nameBox = ns.SkinEditBox(CreateFrame("EditBox", nil, editor, "InputBoxTemplate"))
-	nameBox:SetSize(150, 20)
+	-- (Not the game's input box: its art is square. A plain edit box on a rounded back.)
+	local nameBox = CreateFrame("EditBox", nil, editor)
+	nameBox:SetFontObject("GameFontHighlight")
+	nameBox:SetTextInsets(8, 8, 0, 0)
+	RoundCard(nameBox, 6, { 0.05, 0.05, 0.06 })
+	nameBox:SetSize(150, 22)
 	nameBox:SetAutoFocus(false)
 	nameBox:SetMaxLetters(24)
 	nameBox:SetPoint("LEFT", nameLabel, "RIGHT", 12, 0)
@@ -522,6 +619,8 @@ function ns.CreateTintStylePanel(kit, which)
 	end)
 	nameBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	nameBox:SetScript("OnEditFocusGained", function(self) self:Ring(true) end) -- (gold while typing)
+	nameBox:SetScript("OnEditFocusLost", function(self) self:Ring(false) end)
 
 	local function DraftCheck(text, tip, x, y)
 		local check = ns.SkinCheck(CreateFrame("CheckButton", nil, editor, "UICheckButtonTemplate"))
@@ -587,7 +686,7 @@ function ns.CreateTintStylePanel(kit, which)
 	local startLabel = Text(editor, "GameFontHighlightSmall", L["Start from"])
 	startLabel:SetPoint("TOPLEFT", 12, -132)
 	for i, key in ipairs(FIXED) do
-		local start = ns.PanelButton(editor)
+		local start = SoftButton(editor)
 		start:SetSize(68, 20)
 		start:SetPoint("LEFT", startLabel, "RIGHT", 12 + (i - 1) * 72, 0)
 		start:SetText(ShortName(key))
@@ -614,7 +713,7 @@ function ns.CreateTintStylePanel(kit, which)
 		end)
 	end
 
-	local saveButton = ns.PanelButton(editor)
+	local saveButton = SoftButton(editor)
 	saveButton:SetSize(90, 22)
 	saveButton:SetPoint("BOTTOMRIGHT", -12, 10)
 	saveButton:SetText(L["Save tint"])
@@ -630,12 +729,12 @@ function ns.CreateTintStylePanel(kit, which)
 			fields.color2 = draft.color2
 			key = ns.AddMyTint(fields)
 		end
-		ns.GetDB().tintPreset = key
+		ns.GetDB().tintColor, ns.GetDB().tintColorOn = key, true
 		draft = nil
 		nameBox:ClearFocus()
 		Changed()
 	end)
-	local cancelButton = ns.PanelButton(editor)
+	local cancelButton = SoftButton(editor)
 	cancelButton:SetSize(80, 22)
 	cancelButton:SetPoint("RIGHT", saveButton, "LEFT", -6, 0)
 	cancelButton:SetText(CANCEL or L["Cancel"])
@@ -644,7 +743,7 @@ function ns.CreateTintStylePanel(kit, which)
 		nameBox:ClearFocus()
 		RefreshAll()
 	end)
-	local deleteButton = ns.PanelButton(editor)
+	local deleteButton = SoftButton(editor)
 	deleteButton:SetSize(80, 22)
 	deleteButton:SetPoint("BOTTOMLEFT", 12, 10)
 	deleteButton:SetText(DELETE or L["Delete"])
@@ -656,36 +755,25 @@ function ns.CreateTintStylePanel(kit, which)
 		Changed()
 	end)
 
-	-- ── Strength ──────────────────────────────────────────────────────────
-	local strength = Section(content, 100)
+	-- ── Strength: the Color tint's own (Color tint page) ──────────────────
+	local strength = Section(content, 66)
 	sections[#sections + 1] = strength
-	strength.tab = "look"
-	Heading(kit, strength, L["Strength"], L["Applies to every look. A place can have its own on Zone mood."])
-	local strengthSlider = kit.Slider(strength, "tintStrength", L["Strength"], 5, 100, 1, "%d%%", 100, function()
+	Own(strength, "look")
+	Heading(kit, strength, L["Strength"])
+	local strengthSlider = kit.Slider(strength, "tintColorStrength", L["Strength"], 5, 100, 1, "%d%%", 100, function()
 		ns.RefreshTint()
 		UpdatePreview()
 		RefreshAll()
 	end)
 	strengthSlider:SetWidth(300)
 	strengthSlider:SetPoint("TOPLEFT", 2, -46)
-	kit.Tooltip(strengthSlider, L["How strongly the tint colors the world, for every look."])
-	local chips = {}
-	for i, chip in ipairs(STRENGTH_CHIPS) do
-		local button = Chip(strength, L[chip[1]], 76)
-		button:SetPoint("LEFT", strengthSlider, "RIGHT", 18 + (i - 1) * 82, 0)
-		button.value = chip[2]
-		button:SetScript("OnClick", function(self)
-			ns.GetDB().tintStrength = self.value
-			Changed()
-		end)
-		chips[i] = button
-	end
+	kit.Tooltip(strengthSlider, L["How strongly the color shows over the world."])
 
 	-- ── Time of day: the look's time part (Time of day, Zone + time of day) ─
 	local day = Section(content, 330)
 	RoundCard(day, 10)
 	sections[#sections + 1] = day
-	day.tab = "time"
+	Own(day, "time")
 	local dayHead = Heading(kit, day, L["Time of day"], L["Click the bar to preview any hour."], 14)
 	local clockGame = Chip(day, L["Game time"], 90)
 	local clockLocal = Chip(day, L["My clock"], 90)
@@ -700,7 +788,7 @@ function ns.CreateTintStylePanel(kit, which)
 	local CELL_W = BAR_W / 24
 	local bar = CreateFrame("Frame", nil, day)
 	bar:SetSize(BAR_W, BAR_H)
-	bar:SetPoint("TOPLEFT", 14, -46)
+	bar:SetPoint("TOPLEFT", 14, -56) -- (10 lower than it was: the arrow and its time sit above the bar)
 	local cells = {}
 	for hour = 0, 23 do
 		local cell = CreateFrame("Button", nil, bar)
@@ -726,9 +814,13 @@ function ns.CreateTintStylePanel(kit, which)
 		end)
 		cells[hour] = cell
 	end
-	local barEdges = CreateFrame("Frame", nil, bar)
-	barEdges:SetAllPoints()
-	Edges(barEdges)
+	-- (A rounded tray under the bar, 3 px bigger all round, in place of the square outline: the hours stay
+	-- flat colors, so the tray's soft corners hold them.)
+	local barTray = CreateFrame("Frame", nil, day)
+	barTray:SetPoint("TOPLEFT", bar, "TOPLEFT", -3, 3)
+	barTray:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 3, -3)
+	barTray:SetFrameLevel(math.max(0, bar:GetFrameLevel() - 1))
+	RoundCard(barTray, 6, { 0.05, 0.05, 0.06 })
 	local marker = bar:CreateTexture(nil, "OVERLAY")
 	marker:SetColorTexture(0.08, 0.06, 0, 1)
 	marker:SetSize(3, BAR_H)
@@ -745,15 +837,52 @@ function ns.CreateTintStylePanel(kit, which)
 	end
 	local dayNow = Text(day, "GameFontHighlightSmall")
 	dayNow:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -20)
-	-- While an hour's previewed: where the real time is on the bar, and a
-	-- button back to it.
-	local nowMark = bar:CreateTexture(nil, "OVERLAY")
-	nowMark:SetColorTexture(1, 1, 1, 0.9)
-	nowMark:SetSize(1, BAR_H)
-	-- (Its label inside the bar, dark on the light colors: above it, the clock buttons.)
-	local nowWords = Text(bar, ns.LOOK_TEXT, L["now"])
-	nowWords:SetPoint("TOPLEFT", nowMark, "TOPRIGHT", 3, -3)
-	nowWords:SetTextColor(0.08, 0.06, 0.04)
+	-- The real time, always (2026-12-18): a gold arrow over the bar with the time in a small pill on it. The
+	-- marker above is the previewed hour, only while one is previewed.
+	local nowArrow = CreateFrame("Frame", nil, day)
+	nowArrow:SetSize(15, 8)
+	nowArrow:SetFrameLevel(bar:GetFrameLevel() + 4)
+	-- (A downward triangle drawn from rows of gold, 15 wide down to 1: no game texture, so it is the same on every
+	-- client; the first try used the scroll button's art and drew its whole box, 2026-12-18.)
+	for row = 0, 7 do
+		local line = nowArrow:CreateTexture(nil, "OVERLAY")
+		line:SetColorTexture(1, 0.82, 0, 1)
+		line:SetSize(15 - row * 2, 1)
+		line:SetPoint("TOP", nowArrow, "TOP", 0, -row)
+	end
+	local nowPill = CreateFrame("Frame", nil, nowArrow)
+	nowPill:SetHeight(16)
+	nowPill:SetFrameLevel(nowArrow:GetFrameLevel() + 1)
+	RoundCard(nowPill, 8, { 0.24, 0.2, 0.06 })
+	nowPill:Ring(true)
+	local nowWords = Text(nowPill, "GameFontNormalSmall")
+	nowWords:SetPoint("CENTER")
+	local lastNow
+	local function PlaceNow()
+		local db = ns.GetDB()
+		if not db then return end
+		local realHour, realMinute
+		if db.tintClock == "local" then
+			local now = date("*t")
+			realHour, realMinute = now.hour, now.min
+		else
+			realHour, realMinute = GetGameTime()
+		end
+		realHour, realMinute = realHour or 0, realMinute or 0
+		local stamp = (realHour * 60 + realMinute) * 2 + (db.tintClock == "local" and 1 or 0)
+		if stamp == lastNow then return end -- (the same minute: nothing to move)
+		lastNow = stamp
+		local x = (realHour + realMinute / 60) * CELL_W
+		nowArrow:ClearAllPoints()
+		nowArrow:SetPoint("BOTTOM", bar, "TOPLEFT", x, 2)
+		nowWords:SetText(L["Now %02d:%02d"]:format(realHour, realMinute))
+		local half = math.ceil((tonumber(nowWords:GetStringWidth()) or 40) / 2) + 8
+		nowPill:SetWidth(half * 2)
+		-- (The pill stays inside the bar's width; the arrow keeps the true place.)
+		local shift = math.max(half - x, 0) - math.max(x + half - BAR_W, 0)
+		nowPill:ClearAllPoints()
+		nowPill:SetPoint("BOTTOM", nowArrow, "TOP", shift, 1)
+	end
 
 	local phaseCards = {}
 	local CARD_W = math.floor((BAR_W - 4 * GAP) / 5)
@@ -766,8 +895,7 @@ function ns.CreateTintStylePanel(kit, which)
 		glow:SetPoint("BOTTOMRIGHT", -3, 3)
 		glow:SetColorTexture(1, 1, 1, 0.08)
 		-- (The phase's color: a band across the top of the rounded card.)
-		card.swatch = card:CreateTexture(nil, "ARTWORK")
-		card.swatch:SetHeight(14)
+		card.swatch = Square(card, 20, 14, 4)
 		card.swatch:SetPoint("TOPLEFT", 6, -6)
 		card.swatch:SetPoint("TOPRIGHT", -6, -6)
 		card.label = Text(card, ns.LOOK_TEXT, L[phase.name])
@@ -800,7 +928,7 @@ function ns.CreateTintStylePanel(kit, which)
 	local phaseHint = Text(phaseRow, "GameFontHighlightSmall", L["Click a phase above to change its color and strength."])
 	phaseHint:SetPoint("LEFT", phaseRow, "LEFT", 14, 0)
 	phaseHint:SetTextColor(0.66, 0.63, 0.59)
-	phaseRow.recordAs = content
+	phaseRow.recordAs = day.recordAs
 	local phaseName = Text(phaseRow, "GameFontNormal")
 	phaseName:SetPoint("LEFT", 14, 0)
 	phaseName:SetWidth(90)
@@ -831,7 +959,7 @@ function ns.CreateTintStylePanel(kit, which)
 	end)
 	phaseSlider:SetWidth(200)
 	phaseSlider:SetPoint("LEFT", phaseSwatch, "RIGHT", 22, -6) -- (its label sits above the track: the row is tall enough, q8d6c)
-	local phaseReset = ns.PanelButton(phaseRow)
+	local phaseReset = SoftButton(phaseRow)
 	phaseReset:SetSize(80, 22)
 	phaseReset:SetPoint("LEFT", phaseSlider, "RIGHT", 20, 0)
 	phaseReset:SetText(L["Reset"])
@@ -841,61 +969,184 @@ function ns.CreateTintStylePanel(kit, which)
 		ns.SetTimePhaseStrength(pickedPhase, nil)
 		Changed()
 	end)
-	-- How strong the whole time part is (each phase has its own above).
-	local timeSlider = kit.Slider(day, "timeTintStrength", L["Time of day strength"], 0, 100, 5, "%d%%", 100,
-		function()
-			ns.RefreshTint()
-			UpdatePreview()
+	-- (The day card ends under the phase editor: its Strength is the card under it, More the one after.)
+	day:SetHeight(56 + BAR_H + 44 + 54 + 14 + 58 + 14)
+
+	-- ── Show in (Time of day page): where and when the tint shows ─────────
+	-- (The tint effect's row, as its page had it: Always, Combat, Target, Location. It gates the
+	-- zone and Color tint too: one effect.)
+	-- (A drawer since 2026-12-18: closed, the top row's pill says Always or Set below; open, this section shows
+	-- under the top row. The same row on the Zones page: one master for the tint.)
+	local showIn = Section(content, 64) -- (the heading, the column labels and the one row: no empty space under it)
+	sections[#sections + 1] = showIn
+	Own(showIn, which == "zones" and "zones" or "time")
+	showIn.wanted = false
+	local showOpen = false
+	local showHead = Heading(kit, showIn, L["Show in"])
+	if which ~= "look" then
+		ns.EffectShowRows(showIn, showHead, "tint")
+	end
+
+	-- ── The top row (Time of day and Zones): Strength on the left, the Show in pill on the right ──
+	local topRow = Section(content, 60)
+	RoundCard(topRow, 10)
+	sections[#sections + 1] = topRow
+	Own(topRow, which == "zones" and "zones" or "time")
+	local overall = kit.Slider(topRow, "tintStrength", L["Strength"], 5, 100, 1, "%d%%", 100, function()
+		ns.RefreshTint()
+		UpdatePreview()
+		RefreshAll()
+	end)
+	overall:SetWidth(300)
+	overall:SetPoint("TOPLEFT", 14, -28)
+	kit.Tooltip(overall, L["How strongly the tint colors the world."])
+	local showPill = SoftButton(topRow)
+	showPill:SetSize(150, 24)
+	showPill:SetPoint("TOPRIGHT", topRow, "TOPRIGHT", -14, -26)
+	local pillArrow = showPill:CreateTexture(nil, "OVERLAY")
+	pillArrow:SetSize(16, 16)
+	pillArrow:SetPoint("RIGHT", showPill, "RIGHT", -4, 0)
+	pillArrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+	pillArrow:SetTexCoord(0.2, 0.8, 0.25, 0.75)
+	local pillWords = showPill:GetFontString()
+	pillWords:ClearAllPoints()
+	pillWords:SetPoint("LEFT", showPill, "LEFT", 10, 0)
+	pillWords:SetPoint("RIGHT", pillArrow, "LEFT", -2, 0)
+	pillWords:SetJustifyH("LEFT")
+	pillWords:SetWordWrap(false)
+	local showLabel = Text(topRow, "GameFontHighlightSmall", L["Show in"])
+	showLabel:SetPoint("BOTTOMLEFT", showPill, "TOPLEFT", 2, 3)
+	showLabel:SetTextColor(0.66, 0.63, 0.59)
+	TipOn(showPill, L["Where and when the tint shows in CineMode. Click to change."])
+	showPill:SetScript("OnClick", function()
+		showOpen = not showOpen
+		RefreshAll()
+	end)
+
+	-- ── More (Time of day page) ───────────────────────────────────────────
+
+	-- More: the settings few change, folded away (a click on its title opens it).
+	local timeMoreHead = Section(content, 24)
+	sections[#sections + 1] = timeMoreHead
+	Own(timeMoreHead, "time")
+	local timeMore = Section(content, 14 + 4 * 46 + 2 * 30 + 6)
+	RoundCard(timeMore, 10)
+	sections[#sections + 1] = timeMore
+	Own(timeMore, "time")
+	local function MoreHead(head, body)
+		local button = CreateFrame("Button", nil, head)
+		button:SetPoint("TOPLEFT")
+		button:SetSize(160, 24) -- (its own room: the head's width is the layout's, the Menu Lab saw "+ More" cut)
+		button.words = Text(button, "GameFontNormal")
+		button.words:SetPoint("LEFT", 2, 0)
+		button.words:SetWidth(160) -- (the text has room: the Menu Lab saw "+ More" cut without a width)
+		local glow = button:CreateTexture(nil, "HIGHLIGHT")
+		glow:SetAllPoints()
+		glow:SetColorTexture(1, 1, 1, 0.05)
+		button:SetScript("OnClick", function()
+			body.opened = not body.opened
 			RefreshAll()
 		end)
-	timeSlider:SetWidth(300)
-	timeSlider:SetPoint("TOPLEFT", phaseRow, "BOTTOMLEFT", 2, -30)
-	local dayDivider = day:CreateTexture(nil, "ARTWORK")
-	dayDivider:SetColorTexture(GREY_EDGE[1], GREY_EDGE[2], GREY_EDGE[3], 0.6)
-	dayDivider:SetPoint("TOPLEFT", phaseRow, "BOTTOMLEFT", 0, -14)
-	dayDivider:SetPoint("TOPRIGHT", phaseRow, "BOTTOMRIGHT", 0, -14)
-	dayDivider:SetHeight(1)
-	kit.Tooltip(timeSlider, L["How strongly the time-of-day part applies."])
+		head.button = button
+		function head.Paint()
+			button.words:SetText((body.opened and "- " or "+ ") .. L["More"])
+			body.wanted = body.opened and true or false
+			for _, follower in ipairs(head.followers or {}) do follower.wanted = body.wanted end
+		end
+	end
+	MoreHead(timeMoreHead, timeMore)
+	local function MoreSlider(parent, row, key, label, minV, maxV, step, fmt, tip)
+		local slider = kit.Slider(parent, key, label, minV, maxV, step, fmt, 100, function() ns.RefreshTint() end)
+		slider:SetWidth(300)
+		slider:SetPoint("TOPLEFT", 14, -14 - (row - 1) * 46 - 18)
+		kit.Tooltip(slider, tip)
+		return slider
+	end
+	local function Off(value) return value == 0 and L["Off"] or ("%d%%"):format(value) end
+	MoreSlider(timeMore, 1, "timeTintStrength", L["Time of day strength"], 0, 100, 5, "%d%%",
+		L["How strongly the time-of-day color applies."])
+	MoreSlider(timeMore, 2, "tintFloor", L["Never darker than"], 0, 80, 5, Off,
+		L["Stops the tint, with the weather's, going below this brightness, whatever the time and zone."])
+	-- (All the way left is Off: tintDrift off, the amount kept for next time.)
+	kit.RecordKey(timeMore, "tintDrift")
+	kit.RecordKey(timeMore, "tintDriftAmount")
+	local driftAmount = kit.Slider(timeMore, {
+		key = "tintDriftAmount", -- (its id for /cine find)
+		get = function()
+			local db = ns.GetDB()
+			return db.tintDrift and db.tintDriftAmount or 0
+		end,
+		set = function(value)
+			local db = ns.GetDB()
+			db.tintDrift = value > 0
+			if value > 0 then db.tintDriftAmount = value end
+		end,
+	}, L["Drift amount"], 0, 15, 1, function(value)
+		return value == 0 and L["Off"] or ("+/-%d%%"):format(value)
+	end, 100, ns.RefreshTint)
+	driftAmount:SetWidth(300)
+	driftAmount:SetPoint("TOPLEFT", 14, -14 - 2 * 46 - 18)
+	kit.Tooltip(driftAmount, L["Lets the tint's strength slowly drift up and down by this much."])
+	MoreSlider(timeMore, 4, "mapDim", L["Dim the world map"], 0, 80, 5, Off,
+		L["Darkens and tints the world map in CineMode so it doesn't flash bright."])
+	local matchTint = kit.Check(timeMore, "mapDimFollowTint", L["Match the tint"],
+		L["Dims the world map only as much as the tint is dark right now."], function(value)
+			ns.GetDB().mapDimFollowTint = value
+			ns.RefreshTint()
+		end)
+	matchTint:SetPoint("TOPLEFT", 12, -14 - 4 * 46 - 6)
+	if not ns.isRetail then -- (retail's world shows the tint as it is)
+		local boost = kit.Check(timeMore, "tintClassicBoost", L["Classic boost"],
+			L["Makes the tint stronger on this client, whose brighter world shows it less."], function(value)
+				ns.GetDB().tintClassicBoost = value
+				ns.RefreshTint()
+			end)
+		boost:SetPoint("TOPLEFT", 12, -14 - 4 * 46 - 36)
+	end
 
 	-- ── Zone mood: the look's zone part, for where you're standing ────────
 	-- Four rounded cards in one section: the place (name, mood, which part, the
 	-- place picker), the mood choices, then Strength here and Look here side by side.
 	local place = Section(content, 380)
 	sections[#sections + 1] = place
-	place.tab = "zones"
+	Own(place, "zones")
 	local HEAD_H = 98
 	local card = CreateFrame("Frame", nil, place)
 	card:SetPoint("TOPLEFT", 0, 0)
 	card:SetPoint("TOPRIGHT", 0, 0)
 	card:SetHeight(HEAD_H)
-	card.recordAs = content
+	card.recordAs = place.recordAs
 	RoundCard(card, 10)
 	local moodCard = CreateFrame("Frame", nil, place)
 	moodCard:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -8)
 	moodCard:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", 0, -8)
-	moodCard.recordAs = content
+	moodCard.recordAs = place.recordAs
 	RoundCard(moodCard, 10)
-	Heading(kit, moodCard, L["Zone mood"], L["The zone part of the look, kept for every visit."], 14)
+	-- (No note after it: the three choices sit to its right, on its line, 2026-12-18.)
+	Heading(kit, moodCard, L["Zone mood"], nil, 14)
 	local HALF_W = math.floor((PAGE_W - 8) / 2)
-	local strengthCard = CreateFrame("Frame", nil, place)
+	-- (Under More, with the zone borders, holidays and places: a section of its own, shown when More is open.)
+	local zonesMoreHead = Section(content, 24)
+	sections[#sections + 1] = zonesMoreHead
+	Own(zonesMoreHead, "zones")
+	local hereRow = Section(content, 92)
+	sections[#sections + 1] = hereRow
+	Own(hereRow, "zones")
+	zonesMoreHead.body = hereRow
+	local strengthCard = CreateFrame("Frame", nil, hereRow)
 	strengthCard:SetSize(HALF_W, 92)
-	strengthCard:SetPoint("TOPLEFT", moodCard, "BOTTOMLEFT", 0, -8)
-	strengthCard.recordAs = content
+	strengthCard:SetPoint("TOPLEFT", hereRow, "TOPLEFT", 0, 0)
+	strengthCard.recordAs = hereRow.recordAs
 	RoundCard(strengthCard, 10)
-	local lookCard = CreateFrame("Frame", nil, place)
+	local lookCard = CreateFrame("Frame", nil, hereRow)
 	lookCard:SetSize(PAGE_W - HALF_W - 8, 92)
 	lookCard:SetPoint("TOPLEFT", strengthCard, "TOPRIGHT", 8, 0)
-	lookCard.recordAs = content
+	lookCard.recordAs = hereRow.recordAs
 	RoundCard(lookCard, 10)
-	local hereSwatchEdge = card:CreateTexture(nil, "ARTWORK")
-	hereSwatchEdge:SetSize(46, 46)
-	hereSwatchEdge:SetPoint("TOPLEFT", 14, -14)
-	hereSwatchEdge:SetColorTexture(0.85, 0.85, 0.85, 0.9)
-	local hereSwatch = card:CreateTexture(nil, "ARTWORK", nil, 1)
-	hereSwatch:SetSize(44, 44)
-	hereSwatch:SetPoint("CENTER", hereSwatchEdge, "CENTER")
+	local hereSwatch = Square(card, 46, 46, 8)
+	hereSwatch:SetPoint("TOPLEFT", 14, -14)
 	local hereName = Text(card, "GameFontNormalLarge")
-	hereName:SetPoint("TOPLEFT", hereSwatchEdge, "TOPRIGHT", 12, -3)
+	hereName:SetPoint("TOPLEFT", hereSwatch, "TOPRIGHT", 12, -3)
 	hereName:SetPoint("RIGHT", card, "RIGHT", -214, 0)
 	hereName:SetWordWrap(false)
 	local hereMood = Text(card, "GameFontHighlightSmall")
@@ -1009,15 +1260,10 @@ function ns.CreateTintStylePanel(kit, which)
 		chip:SetSize(MOOD_W, 24)
 		local col, row = (i - 1) % MOOD_ACROSS, math.floor((i - 1) / MOOD_ACROSS)
 		chip:SetPoint("TOPLEFT", moodLabel, "BOTTOMLEFT", col * (MOOD_W + 4), -2 - row * 30)
-		local dot = chip:CreateTexture(nil, "ARTWORK")
-		dot:SetSize(12, 12)
+		-- (A rounded square with a light edge, so a white one reads as a color.)
+		local dot = Square(chip, 14, 14, 4)
 		dot:SetPoint("LEFT", 5, 0)
-		dot:SetColorTexture(mood.color[1], mood.color[2], mood.color[3], 1)
-		-- (An outline under the dot, so a white one reads as a color.)
-		local dotEdge = chip:CreateTexture(nil, "ARTWORK", nil, -1)
-		dotEdge:SetSize(14, 14)
-		dotEdge:SetPoint("CENTER", dot, "CENTER")
-		dotEdge:SetColorTexture(0.85, 0.85, 0.85, 0.9)
+		dot:SetColor(mood.color)
 		local words = Text(chip, ns.LOOK_TEXT, mood.label)
 		words:SetPoint("LEFT", dot, "RIGHT", 5, 0)
 		words:SetPoint("RIGHT", -2, 0)
@@ -1032,22 +1278,23 @@ function ns.CreateTintStylePanel(kit, which)
 		moodChips[i] = chip
 	end
 	local moodRows = math.ceil(#moodChips / MOOD_ACROSS)
-	local MOOD_BUTTONS_Y = 2 + moodRows * 30 + 6 -- (under the chips)
-	local builtIn = ns.PanelButton(moodCard)
+	local MOOD_BUTTONS_Y = 2 + moodRows * 30 -- (the chips' height; the three buttons are on the heading's line)
+	-- (To the right of "Zone mood", the lit one the choice in use: built-in, none, or your own color.)
+	local anyColor = SoftButton(moodCard)
+	anyColor:SetSize(110, 22)
+	anyColor:SetPoint("TOPRIGHT", moodCard, "TOPRIGHT", -14, -9)
+	anyColor:SetText(L["Any color..."])
+	local noTint = SoftButton(moodCard)
+	noTint:SetSize(110, 22)
+	noTint:SetPoint("RIGHT", anyColor, "LEFT", -6, 0)
+	noTint:SetText(L["No tint here"])
+	noTint:SetScript("OnClick", function() SetHere("none") end)
+	local builtIn = SoftButton(moodCard)
 	builtIn:SetSize(110, 22)
-	builtIn:SetPoint("TOPLEFT", moodLabel, "BOTTOMLEFT", 0, -MOOD_BUTTONS_Y)
+	builtIn:SetPoint("RIGHT", noTint, "LEFT", -6, 0)
 	builtIn:SetText(L["Built-in mood"])
 	TipOn(builtIn, L["Back to the mood Cinematic gives this place."])
 	builtIn:SetScript("OnClick", function() SetHere(nil) end)
-	local noTint = ns.PanelButton(moodCard)
-	noTint:SetSize(110, 22)
-	noTint:SetPoint("LEFT", builtIn, "RIGHT", 6, 0)
-	noTint:SetText(L["No tint here"])
-	noTint:SetScript("OnClick", function() SetHere("none") end)
-	local anyColor = ns.PanelButton(moodCard)
-	anyColor:SetSize(110, 22)
-	anyColor:SetPoint("LEFT", noTint, "RIGHT", 6, 0)
-	anyColor:SetText(L["Any color..."])
 	TipOn(anyColor, L["Choose your own color for this place."])
 	anyColor:SetScript("OnClick", function()
 		local name = TargetName()
@@ -1079,7 +1326,7 @@ function ns.CreateTintStylePanel(kit, which)
 	hereSlider:SetWidth(HALF_W - 32)
 	hereSlider:SetPoint("TOPLEFT", strengthCard, "TOPLEFT", 16, -18)
 	kit.Tooltip(hereSlider, L["How strong the zone looks are in this place."])
-	local sameStrength = ns.PanelButton(strengthCard)
+	local sameStrength = SoftButton(strengthCard)
 	sameStrength:SetSize(140, 22)
 	sameStrength:SetPoint("BOTTOMLEFT", strengthCard, "BOTTOMLEFT", 14, 10)
 	sameStrength:SetText(L["Same as everywhere"])
@@ -1126,14 +1373,34 @@ function ns.CreateTintStylePanel(kit, which)
 		TipOn(lookHere, L["A look of its own for this place, used instead of your main look."])
 	end
 	-- Mood card: heading, the chips, the three buttons; then the two half cards under it.
-	moodCard:SetHeight(36 + MOOD_BUTTONS_Y + 22 + 14)
-	place:SetHeight(HEAD_H + 8 + (36 + MOOD_BUTTONS_Y + 22 + 14) + 8 + 92)
+	moodCard:SetHeight(36 + MOOD_BUTTONS_Y + 14)
+	place:SetHeight(HEAD_H + 8 + (36 + MOOD_BUTTONS_Y + 14))
+
+	-- ── At zone borders: how one zone's mood gives way to the next ────────
+	local borders = Section(content, 30 + 3 * 46 + 6)
+	RoundCard(borders, 10)
+	sections[#sections + 1] = borders
+	Own(borders, "zones")
+	Heading(kit, borders, L["At zone borders"], nil, 14)
+	for i, spec in ipairs({
+		{ "zoneFadeTime", L["Fade time"], 0.5, 10, 0.5, L["%.1f sec"],
+			L["How long one zone's mood takes to fade out and the next to fade in."] },
+		{ "zoneGapFlying", L["Pause between tints when flying"], 0, 20, 1, L["%d sec"],
+			L["An untinted gap between two zones' moods while you're flying."] },
+		{ "zoneGapTime", L["Pause between tints on the ground"], 0, 10, 0.5, L["%.1f sec"],
+			L["The same pause when you cross a border on foot or riding."] },
+	}) do
+		local slider = kit.Slider(borders, spec[1], spec[2], spec[3], spec[4], spec[5], spec[6])
+		slider:SetWidth(300)
+		slider:SetPoint("TOPLEFT", 14, -48 - (i - 1) * 46)
+		kit.Tooltip(slider, spec[7])
+	end
 
 	-- ── Holidays (holidayMoods, Atmosphere/Holidays.lua) ──────────────────
 	local holidays = Section(content, 84)
 	RoundCard(holidays, 10)
 	sections[#sections + 1] = holidays
-	holidays.tab = "zones"
+	Own(holidays, "zones")
 	Heading(kit, holidays, L["Holidays"], nil, 14)
 	local holidayCheck = kit.Check(holidays, "holidayMoods", L["Holiday moods"],
 		L["During a holiday such as the Feast of Winter Veil, capital cities' color leans toward the holiday's, " ..
@@ -1161,7 +1428,7 @@ function ns.CreateTintStylePanel(kit, which)
 	local places = Section(content, 70)
 	RoundCard(places, 10)
 	sections[#sections + 1] = places
-	places.tab = "zones"
+	Own(places, "zones")
 	local placesHead = Heading(kit, places, L["Places you've changed"], nil, 14)
 	local MAX_ROWS = 15
 	local placeRows = {}
@@ -1172,8 +1439,7 @@ function ns.CreateTintStylePanel(kit, which)
 		local stripe = row:CreateTexture(nil, "BACKGROUND")
 		stripe:SetAllPoints()
 		stripe:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.02 or 0.045)
-		row.swatch = row:CreateTexture(nil, "ARTWORK")
-		row.swatch:SetSize(14, 14)
+		row.swatch = Square(row, 14, 14, 4)
 		row.swatch:SetPoint("LEFT", 8, 0)
 		row.name = Text(row, "GameFontHighlightSmall")
 		row.name:SetPoint("LEFT", row.swatch, "RIGHT", 8, 0)
@@ -1184,13 +1450,13 @@ function ns.CreateTintStylePanel(kit, which)
 		row.desc:SetPoint("RIGHT", row, "RIGHT", -140, 0)
 		row.desc:SetWordWrap(false)
 		row.stripe = stripe
-		row.edit = ns.PanelButton(row)
+		row.edit = SoftButton(row)
 		row.edit:SetSize(56, 20)
 		row.edit:SetPoint("RIGHT", -76, 0)
 		row.edit:SetText(L["Edit"])
 		TipOn(row.edit, L["Loads this place into the editor above, wherever you are."])
 		row.edit:SetScript("OnClick", function() if row.zone then Edit(row.zone) end end)
-		row.reset = ns.PanelButton(row)
+		row.reset = SoftButton(row)
 		row.reset:SetSize(66, 20)
 		row.reset:SetPoint("RIGHT", -4, 0)
 		row.reset:SetText(L["Reset"])
@@ -1206,12 +1472,15 @@ function ns.CreateTintStylePanel(kit, which)
 		placeRows[i] = row
 	end
 	local placesMore = Text(places, "GameFontHighlightSmall")
+	-- (The Zones page's More: the Strength here and Look here cards, the borders, holidays and the places.)
+	zonesMoreHead.followers = { borders, holidays, places }
+	MoreHead(zonesMoreHead, hereRow)
 
 	-- ── Refreshing ────────────────────────────────────────────────────────
 	local function PaintTile(tile, key)
 		local top, bottom, mode = ns.GetTintPictureColors(key)
 		local db = ns.GetDB()
-		local shown = math.max(math.min(1, db.tintStrength or 1), 0.8)
+		local shown = math.max(math.min(1, db.tintColorStrength or 1), 0.8)
 		tile.scene:Tint(top, bottom, mode, top and shown)
 	end
 
@@ -1252,17 +1521,38 @@ function ns.CreateTintStylePanel(kit, which)
 			scene:Tint(top, bottom, mode, math.min(1, db.tintStrength or 1))
 			return
 		end
-		local key, zoneColor, zoneStrength, _, other = Shown()
-		key = hoverKey or key
-		if other and ZONE_LOOKS[key] then
-			-- (Another place: its own mood and strength, with the time of day as it is now.)
-			local top = zoneColor
-			if key == "zonetime" then top = Mul(zoneColor, (ns.GetTintPictureColors("timeofday"))) end
-			scene:Tint(top, top, "MOD", math.min(1, zoneStrength or db.tintStrength or 1))
+		if tab == "look" then
+			-- (The Color tint page: the color alone, as it's drawn at its own strength.)
+			local top, bottom, mode = ns.GetTintPictureColors(hoverKey or db.tintColor)
+			scene:Tint(top, bottom, mode, top and math.min(1, db.tintColorStrength or 1))
 			return
 		end
-		local top, bottom, mode = ns.GetTintPictureColors(key)
-		scene:Tint(top, bottom, mode, top and math.min(1, ns.GetTintStrengthFor(key) or 1))
+		local key, zoneColor, zoneStrength, _, other = Shown()
+		key = hoverKey or key
+		local top, bottom, mode, shown
+		if other and ZONE_LOOKS[key] then
+			-- (Another place: its own mood and strength, with the time of day as it is now.)
+			top = zoneColor
+			if key == "zonetime" then top = Mul(zoneColor, (ns.GetTintPictureColors("timeofday"))) end
+			bottom, mode, shown = top, "MOD", math.min(1, zoneStrength or db.tintStrength or 1)
+		else
+			top, bottom, mode = ns.GetTintPictureColors(key)
+			shown = top and math.min(1, ns.GetTintStrengthFor(key) or 1)
+		end
+		-- (The Color tint over it, when it's on: both multiply, so the two colors as drawn, multiplied.)
+		local colorTop, colorBottom, colorMode = nil, nil, nil
+		if db.tintColorOn then colorTop, colorBottom, colorMode = ns.GetTintPictureColors(db.tintColor) end
+		if colorTop and colorMode ~= "ADD" and (not top or mode ~= "ADD") then
+			local colorShown = math.min(1, db.tintColorStrength or 1)
+			if not top then
+				top, bottom, mode, shown = colorTop, colorBottom, colorMode, colorShown
+			else
+				local a, b = Grade(top, shown or 0, "MOD"), Grade(bottom or top, shown or 0, "MOD")
+				local c, d = Grade(colorTop, colorShown, "MOD"), Grade(colorBottom or colorTop, colorShown, "MOD")
+				top, bottom, mode, shown = Mul(a, c), Mul(b, d), "MOD", 1
+			end
+		end
+		scene:Tint(top, bottom, mode, shown)
 	end
 
 	local function StatusText(key, own, other)
@@ -1278,11 +1568,11 @@ function ns.CreateTintStylePanel(kit, which)
 	local function ShowPart(part, op, color, name, value)
 		part.op:SetText(op or "")
 		if color then
-			part.swatch:SetColorTexture(color[1], color[2], color[3], 1)
+			part.swatch:SetColor(color)
 		end
 		part.swatch:SetShown(color ~= nil)
-		part.swatchEdge:SetShown(color ~= nil)
 		part.text:SetText("|cffffd100" .. name .. "|r" .. (value and ("  " .. value) or ""))
+		part.text:SetWidth(0) -- (its own width again: ChainParts may have cut it)
 		part.pill:SetWidth(math.ceil(part.text:GetStringWidth()) + 36) -- (6 + dot 16 + 6 before the text, 8 after)
 		part.pill:Show()
 		part.op:Show()
@@ -1294,60 +1584,52 @@ function ns.CreateTintStylePanel(kit, which)
 		part.swatch:Hide()
 		part.text:Hide()
 	end
-	function RefreshRecipe(db, key, zoneColor, zoneValue, other)
+	-- The parts the look uses: Zone mood × Time of day × Color tint = what you see. (Not on the Color tint
+	-- page: its picture is the color alone.)
+	function RefreshRecipe(db, key, zoneColor, zoneValue)
 		local usesZone, usesTime = ZONE_LOOKS[key], TIME_LOOKS[key]
-		recipe:SetShown(usesZone or usesTime or false)
-		preview:SetHeight((usesZone or usesTime) and 124 or 94)
-		if not (usesZone or usesTime) then return end
-		local timeValue
+		local usesColor = db.tintColorOn and ns.GetTintPictureColors(db.tintColor) and true or false
+		if tab == "look" then usesZone, usesTime, usesColor = false, false, false end
+		local list, product = {}, nil
+		local function Add(part, color, name, value)
+			-- (All three inputs and the result: the names alone, the card is not wide enough for each one's value too.)
+			if usesZone and usesTime and usesColor then value = nil end
+			list[#list + 1] = part
+			ShowPart(part, #list > 1 and "×" or nil, color, name, value)
+			product = product and Mul(product, color) or color
+		end
+		HidePart(zonePart)
+		HidePart(timePart)
+		HidePart(colorPart)
+		HidePart(resultPart)
+		if usesZone then Add(zonePart, zoneColor, L["Zone mood"], zoneValue) end
 		if usesTime then
 			local phase, hour, minute = ns.GetTimeOfDayInfo()
+			local timeValue
 			if (db.tintPreviewHour or -1) >= 0 then
 				timeValue = L[phase] .. (" (%02d:00, %s)"):format(hour, L["preview"])
 			else
 				timeValue = L[phase] .. (" (%02d:%02d)"):format(hour, minute)
 			end
+			Add(timePart, (ns.GetTintPictureColors("timeofday")), L["Time of day"], timeValue)
 		end
-		local timeColor = usesTime and (ns.GetTintPictureColors("timeofday")) or nil
-		if usesZone and usesTime then
-			local result = other and Mul(zoneColor, timeColor) or (ns.GetTintPictureColors("zonetime"))
-			ShowPart(zonePart, nil, zoneColor, L["Zone mood"], zoneValue)
-			ShowPart(timePart, "×", timeColor, L["Time of day"], timeValue)
-			ShowPart(resultPart, "=", result, L["what you see"])
-		elseif usesZone then
-			ShowPart(zonePart, nil, zoneColor, L["Zone mood"], zoneValue)
-			HidePart(timePart)
-			HidePart(resultPart)
-		else
-			ShowPart(zonePart, nil, timeColor, L["Time of day"], timeValue)
-			HidePart(timePart)
-			HidePart(resultPart)
+		if usesColor then
+			Add(colorPart, (ns.GetTintPictureColors(db.tintColor)), L["Color tint"], ns.GetTintPresetLabel(db.tintColor))
 		end
-	end
-
-	local function RefreshTabs(key)
-		for _, button in ipairs(tabButtons) do
-			local on = button.key == tab
-			button.mark:SetShown(on)
-			if on then button.words:SetTextColor(1, 0.82, 0) else button.words:SetTextColor(0.66, 0.63, 0.59) end
+		recipe:SetShown(#list > 0)
+		preview:SetHeight(#list > 0 and 124 or 94)
+		if #list == 0 then return end
+		if #list > 1 then
+			list[#list + 1] = resultPart
+			ShowPart(resultPart, "=", product, L["what you see"])
 		end
-		local note = ""
-		if tab == "zones" and not ZONE_LOOKS[key] then
-			note = L["Not in your look: pick Zone or Zone + time of day."]
-		elseif tab == "time" and not TIME_LOOKS[key] then
-			note = L["Not in your look: pick Time of day or Zone + time of day."]
-		end
-		tabNote:SetText(note)
-		-- (A line only when it has a note. From our own string, not tabNote:GetText(): q8d6c's
-		-- shots showed the empty line kept, a 50 pixel gap under the preview; why GetText said
-		-- so is not known, the Time page's gap check in Dev/AtmosphereTest.lua tests this.)
-		tabBar.wanted = note ~= ""
+		ChainParts(list)
 	end
 
 	local function RefreshLooks(db)
 		for _, tile in ipairs(tiles) do
 			PaintTile(tile, tile.key)
-			tile:Ring(not draft and db.tintPreset == tile.key)
+			tile:Ring(not draft and db.tintColorOn and db.tintColor == tile.key)
 		end
 		local mine = ns.GetMyTints()
 		local across = 7
@@ -1372,7 +1654,7 @@ function ns.CreateTintStylePanel(kit, which)
 			tile.name:SetText(tint.name or "?")
 			Place(tile, first + i)
 			PaintTile(tile, tint.key)
-			tile:Ring(db.tintPreset == tint.key and (not draft or draft.key == tint.key))
+			tile:Ring(db.tintColorOn and db.tintColor == tint.key and (not draft or draft.key == tint.key))
 			tile:Show()
 		end
 		for i = #mine + 1, #mineTiles do mineTiles[i]:Hide() end
@@ -1380,7 +1662,7 @@ function ns.CreateTintStylePanel(kit, which)
 		Place(newTile, slots)
 		newTile:Ring(draft ~= nil and draft.key == nil)
 		local rows = math.ceil(slots / across)
-		looks:SetHeight(24 + 17 + 60 + 12 + 17 + rows * 50 + (rows - 1) * GAP + 4)
+		looks:SetHeight(22 + 5 + rows * 50 + (rows - 1) * GAP + 4)
 	end
 
 	local function RefreshEditor()
@@ -1401,13 +1683,6 @@ function ns.CreateTintStylePanel(kit, which)
 		deleteButton:SetShown(draft.key ~= nil)
 	end
 
-	local function RefreshStrength(db)
-		for _, chip in ipairs(chips) do
-			chip:Pick(math.abs((db.tintStrength or 1) - chip.value) < 0.005)
-		end
-		strength:SetHeight(66)
-	end
-
 	local function RefreshDay(db)
 		clockGame:Pick(db.tintClock ~= "local")
 		clockLocal:Pick(db.tintClock == "local")
@@ -1426,22 +1701,13 @@ function ns.CreateTintStylePanel(kit, which)
 			dayNow:SetText((db.tintClock == "local" and L["Now: %s (%02d:%02d your time)"]
 				or L["Now: %s (%02d:%02d game time)"]):format(L[phase], hour, minute))
 		end
-		nowMark:SetShown(previewing)
-		nowWords:SetShown(previewing)
-		if previewing then
-			local realHour, realMinute
-			if db.tintClock == "local" then
-				local now = date("*t")
-				realHour, realMinute = now.hour, now.min
-			else
-				realHour, realMinute = GetGameTime()
-			end
-			nowMark:ClearAllPoints()
-			nowMark:SetPoint("TOPLEFT", bar, "TOPLEFT", ((realHour or 0) + (realMinute or 0) / 60) * CELL_W, 0)
-		end
+		-- (The marker is the previewed hour only; the arrow is always the real time.)
+		marker:SetShown(previewing)
+		markerTop:SetShown(previewing)
+		PlaceNow()
 		for _, c in ipairs(phaseCards) do
 			local p = PhaseOf(c.name)
-			c.swatch:SetColorTexture(p.color[1], p.color[2], p.color[3], 1)
+			c.swatch:SetColor(p.color)
 			c.sub:SetText(("%d%%"):format(p.strength * 100 + 0.5) .. ((p.own or p.ownStrength) and
 				("  ·  " .. L["yours"]) or ""))
 			c:Ring(c.name == pickedPhase)
@@ -1476,7 +1742,7 @@ function ns.CreateTintStylePanel(kit, which)
 				name, moodText, own, color = area .. "  (" .. zone .. ")", areaLabel, areaOwn, areaColor
 			end
 		end
-		hereSwatch:SetColorTexture(color[1], color[2], color[3], 1)
+		hereSwatch:SetColor(color)
 		hereName:SetText(name)
 		hereMood:SetText(moodText .. "  ·  " .. (own and L["your choice"] or L["built in"]) ..
 			(editing and ("  ·  " .. L["not where you are"]) or ""))
@@ -1490,6 +1756,10 @@ function ns.CreateTintStylePanel(kit, which)
 		end
 		local current = db.zoneTints and db.zoneTints[TargetName()]
 		for _, chip in ipairs(moodChips) do chip:Ring(current == chip.key) end
+		-- (Which choice is in use here: none of the three is lit while a built-in mood chip is the pick.)
+		builtIn:Pick(current == nil)
+		noTint:Pick(current == "none")
+		anyColor:Pick(type(current) == "table")
 		local _, ownStrength = TargetStrength()
 		sameStrength:SetShown(ownStrength and true or false)
 		if lookHere then lookHere:GenerateMenu() end
@@ -1505,7 +1775,7 @@ function ns.CreateTintStylePanel(kit, which)
 			row.zone = zone
 			if zone then
 				local _, label, _, color = ns.GetZoneTintInfo(zone)
-				row.swatch:SetColorTexture(color[1], color[2], color[3], 1)
+				row.swatch:SetColor(color)
 				local strengthHere, ownStrength = ns.GetZoneTintStrength(zone)
 				local preset = ns.GetZonePreset(zone)
 				row.name:SetText(zone)
@@ -1534,8 +1804,10 @@ function ns.CreateTintStylePanel(kit, which)
 		places:SetHeight(42 + shownRows * 24 + 22)
 	end
 
-	-- Above the tabs: the preview and the tabs; then each tab's own.
-	sections = { preview, tabBar, looks, editor, strength, place, holidays, places, day }
+	-- The preview above all; then each page's own sections (section.tab: the page it's for).
+	-- (Show in first on the Time of day page, the row that says where the tint shows, 2026-12-18.)
+	sections = { topRow, showIn, preview, day, timeMoreHead, timeMore,
+		place, zonesMoreHead, hereRow, borders, holidays, places, looks, editor, strength }
 	-- (/cine find on a setting in a tab's section: that tab picked first,
 	-- Options.lua's ShowMatch. /cine find holidayMoods glowed the Zones tab's
 	-- hidden row: the findcheck sweep, 2026-12-10.)
@@ -1556,25 +1828,33 @@ function ns.CreateTintStylePanel(kit, which)
 		local db = ns.GetDB()
 		if not db then return end
 		local key, zoneColor, _, zoneValue, other, own = Shown()
-		status:SetText(StatusText(key, own, other))
-		RefreshTabs(key)
-		-- (Only this page's own tab: the others' sections aren't shown.)
+		status:SetText(tab == "look" and L["Right now: %s"]:format("|cffffd100" .. ns.GetTintPresetLabel(
+			db.tintColorOn and db.tintColor or "none") .. "|r") or StatusText(key, own, other))
+		-- (Only this page's own sections: the others' aren't shown.)
 		if tab == "look" then
 			RefreshLooks(db)
 			RefreshEditor()
-			RefreshStrength(db)
 		end
-		RefreshRecipe(db, key, zoneColor, zoneValue, other)
-		if tab == "time" then RefreshDay(db) end
+		RefreshRecipe(db, key, zoneColor, zoneValue)
+		if tab ~= "look" then
+			showPill:SetText(db.tintAlways and L["Always"] or L["Set below"])
+			showPill:Pick(showOpen)
+			showIn.wanted = showOpen
+		end
+		if tab == "time" then
+			RefreshDay(db)
+			timeMoreHead.Paint()
+		end
 		if tab == "zones" then
 			RefreshPlace(db)
 			RefreshHolidays(db)
 			RefreshPlaces()
+			zonesMoreHead.Paint()
 		end
 		UpdatePreview()
 		Layout()
 		-- (Page off: its tiles and pickers, not kit controls, dim and take no clicks.)
-		local on = ns.PageOn("tintStyle")
+		local on = ns.PageOn(pageInfo.switch)
 		for _, section in ipairs(sections) do section:SetAlpha(on and 1 or 0.45) end
 		if not on and not content.offBlock then
 			local block = CreateFrame("Frame", nil, content)
@@ -1591,6 +1871,8 @@ function ns.CreateTintStylePanel(kit, which)
 			block:SetShown(not on)
 		end
 	end
+	-- (What the other pages' sections recorded: dropped, they aren't this page's settings.)
+	if ns.ForgetPageKeys then ns.ForgetPageKeys(sink) end
 	-- One control for the whole page: kit.Refresh (a profile switch, Reset page) redraws it.
 	local master = CreateFrame("Frame", nil, content)
 	master:SetSize(1, 1)
@@ -1614,11 +1896,20 @@ function ns.CreateTintStylePanel(kit, which)
 		if canvas:IsVisible() then RefreshAll() end
 	end
 
+	-- (The Time of day page's arrow follows the clock while the page shows: a check each 15 s, which moves it
+	-- only when the minute changed. Nothing runs with the page shut.)
+	local nowTicker
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		ns.SetTintPreview(true)
 		kit.Refresh()
+		if tab == "time" and not nowTicker and C_Timer and C_Timer.NewTicker then
+			nowTicker = C_Timer.NewTicker(15, function()
+				if canvas:IsVisible() then PlaceNow() end
+			end)
+		end
 	end, content))
 	canvas:SetScript("OnHide", function()
+		if nowTicker then nowTicker:Cancel(); nowTicker = nil end
 		ns.SetTintPreview(false)
 		draft, hoverKey, editing, pickedPhase = nil, nil, nil, nil
 	end)

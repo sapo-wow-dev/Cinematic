@@ -5919,6 +5919,49 @@ STEPS[#STEPS + 1] = function()
 	end
 	ns.db.vignetteOffV1 = true
 end
+-- The Color tint (2026-12-18): a fixed look saved as the tint's main look
+-- (Warm, Cool, Night, Dusk, Sepia, Dreamy, Custom, a tint of yours) moves to
+-- the Color tint (Screen Effects) and the main look is None, so the picture
+-- is the one it was: that look alone, at the same strength. tintStyle off
+-- showed the default look whatever was saved (Tint.lua's Look), so there the
+-- look is only kept, switched off, not laid over it. Here, in every saved
+-- profile and reset point.
+local LIVING_TINT_LOOKS = { zonetime = true, timeofday = true, zone = true, none = true }
+function ns.TintColorFromPreset(t)
+	if type(t) ~= "table" then return end
+	local look = t.tintPreset
+	if type(look) ~= "string" or LIVING_TINT_LOOKS[look] then return end
+	t.tintColor = look
+	t.tintColorOn = t.tintStyle ~= false
+	t.tintColorStrength = t.tintStrength or 1
+	t.tintPreset = "none"
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.tintColorMovedV1 then return end
+	ns.TintColorFromPreset(ns.db)
+	for _, list in ipairs({ ns.db.profiles or false, ns.db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do ns.TintColorFromPreset(saved) end
+	end
+	ns.db.tintColorMovedV1 = true
+end
+-- The Night phase's strength starts at 40% now (the user 2026-12-18), was 65% built in (nothing saved). An existing
+-- player's live settings, saved profiles and reset points with no Night strength of their own get 0.65 written, so
+-- the screen is drawn the same; a new install, and a reset, get the new 40%. Once.
+function ns.NightKeepForOld(t)
+	if type(t) ~= "table" then return end
+	if type(t.timePhaseStrength) ~= "table" then t.timePhaseStrength = {} end
+	if t.timePhaseStrength.Night == nil then t.timePhaseStrength.Night = 0.65 end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.nightStrengthKeepV1 then return end
+	if not ns.newInstall then
+		ns.NightKeepForOld(ns.db)
+		for _, list in ipairs({ ns.db.profiles or false, ns.db.profileResetPoints or false }) do
+			for _, saved in pairs(type(list) == "table" and list or {}) do ns.NightKeepForOld(saved) end
+		end
+	end
+	ns.db.nightStrengthKeepV1 = true
+end
 -- The Glow's and Haze's Show in rows (2026-11-23): their rules to start with
 -- (Core.lua's RULE_DEFAULTS: in an inn, the camera modes), but nowhere where
 -- the glow or haze was off (their sliders' Off then): the rule cleared ("",

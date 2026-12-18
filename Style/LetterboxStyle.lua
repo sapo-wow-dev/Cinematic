@@ -25,18 +25,9 @@ local EFFECT_PAGES = {
 			"the Style tab. The Visual Effects page's Enable Page turns them off too.",
 		switchTip = "When on, the bars show where the row below says. Turn it off for no letterbox anywhere; the " ..
 			"row and its Style tab keep their settings for when you turn it back on." },
-	tint = { name = "Tint", page = "Tint", style = "Tint Style",
-		tip = "Where and when the tint shows.",
-		styleTip = "The color grading: the look to pick and make.",
-		mid = {
-			{ "Time of day", "Tint Time", "The color for each part of the day: the time part of the look." },
-			{ "Zones", "Tint Zones", "Each zone's and area's mood: the zone part of the look." },
-		},
-		intro = "The color grading over the game world in CineMode. The row below sets where and when it shows; " ..
-			"with nothing ticked, it's off. Set its look on the Style tab, and the time of day and zone colors on their tabs. " ..
-			"The Visual Effects page's Enable Page turns it off too. The UI isn't tinted.",
-		switchTip = "When on, the tint shows where the row below says. Turn it off for no tint anywhere; this page " ..
-			"and its Style tab keep their settings for when you turn it back on." },
+	-- (The tint has no effect page of its own since 2026-12-18: its Show in row is on its Time of day page,
+	-- TintStyle.lua, through ns.EffectShowRows: only its name is used here.)
+	tint = { name = "Tint", page = "Tint" },
 	-- (Its own icon since 2026-11-23, out of the Visual Effects page: its row,
 	-- strength and view distance here, its colors on the Style tab.)
 	weather = { name = "Weather", page = "Weather", style = "Weather Style",
@@ -312,6 +303,32 @@ function ns.EffectTabs(content, title, effect, picked)
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
 end
 
+-- An effect's Show in rows under header (parent: content, or a section of the
+-- Tint page): a row each, the page's effect, then its extraRows, the Weather
+-- page's screen effects since 2026-11-23: { effect, label } each. Returns
+-- the last row's label (Options.lua's ShowTable). The Tint's (2026-12-18)
+-- sit on its Time of day page, TintStyle.lua.
+function ns.EffectShowRows(parent, header, effect)
+	local info = EFFECT_PAGES[effect]
+	local rows = { opts = { quiet = true, cam = true, anyFight = true }, underHeader = true }
+	local function Row(fx, label)
+		local key, alwaysKey = "effect:" .. fx, fx .. "Always"
+		rows[#rows + 1] = { key = key, label = label, alwaysKey = alwaysKey,
+			alwaysOn = function() return ns.GetDB()[alwaysKey] end,
+			setAlways = function(value) ns.GetDB()[alwaysKey] = value end,
+			alwaysTip = L["Shows the whole time in CineMode, including fights and the Calm Timer after them."],
+			apply = function()
+				local switch = ns.EFFECT_SWITCHES and ns.EFFECT_SWITCHES[fx]
+				if switch then ns.GetDB()[switch] = ns.RowOnAnywhere(key, ns.GetDB()[alwaysKey]) end
+				ns.letterboxDirty = true
+				if ns.RefreshTint then ns.RefreshTint() end
+			end }
+	end
+	Row(effect, L[info.name])
+	for _, extra in ipairs(info.extraRows or {}) do Row(extra[1], L[extra[2]]) end
+	return ns.ShowTable(parent, header, rows, L[info.name])
+end
+
 -- An effect's first tab: its Show in row (effect:<effect>, as the Visual
 -- Effects page's rows: off everywhere switches it off).
 function ns.CreateEffectPanel(kit, effect)
@@ -330,25 +347,7 @@ function ns.CreateEffectPanel(kit, effect)
 	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local header = stack:Header(content, L["Show in"])
-	-- (A row each: the page's effect, then its extraRows, the Weather page's
-	-- screen effects since 2026-11-23: { effect, label } each.)
-	local rows = { opts = { quiet = true, cam = true, anyFight = true }, underHeader = true }
-	local function Row(fx, label)
-		local key, alwaysKey = "effect:" .. fx, fx .. "Always"
-		rows[#rows + 1] = { key = key, label = label, alwaysKey = alwaysKey,
-			alwaysOn = function() return ns.GetDB()[alwaysKey] end,
-			setAlways = function(value) ns.GetDB()[alwaysKey] = value end,
-			alwaysTip = L["Shows the whole time in CineMode, including fights and the Calm Timer after them."],
-			apply = function()
-				local switch = ns.EFFECT_SWITCHES and ns.EFFECT_SWITCHES[fx]
-				if switch then ns.GetDB()[switch] = ns.RowOnAnywhere(key, ns.GetDB()[alwaysKey]) end
-				ns.letterboxDirty = true
-				if ns.RefreshTint then ns.RefreshTint() end
-			end }
-	end
-	Row(effect, L[info.name])
-	for _, extra in ipairs(info.extraRows or {}) do Row(extra[1], L[extra[2]]) end
-	local lastRow = ns.ShowTable(content, header, rows, L[info.name])
+	local lastRow = ns.EffectShowRows(content, header, effect)
 	stack:Continue(lastRow, "label")
 	if info.More then
 		info.More(kit, content, kit.Stack(lastRow, "label", true))

@@ -780,13 +780,13 @@ ns.PROFILE_MODULES = {
 		apply = function(set) set("letterboxOffInCombat", false) end },
 	-- (The tint's strength: Subtle's a third, Blank Slate's half (should you
 	-- turn its tint on), Balanced's two thirds, Cinema's full.)
-	{ key = "tint-light", name = "Light tint", scope = { "Tint/How strong" },
+	{ key = "tint-light", name = "Light tint", scope = { "Tint/top" },
 		tip = "The tint at a third of its strength (Strength 33%).",
 		apply = function(set) set("tintStrength", 0.33) end },
-	{ key = "tint-half", name = "Half tint", scope = { "Tint/How strong" },
+	{ key = "tint-half", name = "Half tint", scope = { "Tint/top" },
 		tip = "The tint at half its strength (Strength 50%).",
 		apply = function(set) set("tintStrength", 0.5) end },
-	{ key = "tint-medium", name = "Medium tint", scope = { "Tint/How strong" },
+	{ key = "tint-medium", name = "Medium tint", scope = { "Tint/top" },
 		tip = "The tint at two thirds of its strength (Strength 66%).",
 		apply = function(set) set("tintStrength", 0.66) end },
 	-- (weather-view-distance, Cinema's and Shoulder Cam's, gone 2026-11-23: no

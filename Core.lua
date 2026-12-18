@@ -163,6 +163,13 @@ local DEFAULTS = {
 	calmFullAfter = 6,        -- ...this many seconds after they're full
 	tintPreset = "zonetime",   -- screen tint over the game world (see TINT_PRESETS)
 	tintStrength = 1,
+	-- Color tint (Screen Effects page, 2026-12-18): one look (Warm, Cool, a tint of yours...) laid over the
+	-- world ON TOP of the time of day and zone colours, which tintPreset now only picks (zonetime,
+	-- timeofday, zone, none). Off to start with; a fixed look saved in tintPreset moves here
+	-- (Migrations.lua, ns.TintColorFromPreset). Its strength is its own.
+	tintColorOn = false,
+	tintColor = "warm",
+	tintColorStrength = 1,
 	holidayMoods = false,  -- during a holiday the zone's tint leans to its color, and the time-of-day title names it (Holidays.lua)
 	tintClassicBoost = false, -- classic clients, on: the tint a little stronger, as their brighter world hides it (Tint.lua)
 	tintCustomR = 1, tintCustomG = 0.8, tintCustomB = 0.6,

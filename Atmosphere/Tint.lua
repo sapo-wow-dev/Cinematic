@@ -618,7 +618,9 @@ end
 
 -- A phase's own strength (default full), and the colour as applied: blended
 -- toward no change by that strength.
-local DEFAULT_PHASE_STRENGTH = { Night = 0.65 } -- others: full
+-- (Night 40% for new installs and a reset, the user 2026-12-18; an existing player's Night stays 65%: Migrations.lua's
+-- NightKeepForOld writes it into their saves.)
+local DEFAULT_PHASE_STRENGTH = { Night = 0.4 } -- others: full
 local function PhaseStrength(name)
 	local look = Look()
 	return look.timePhaseStrength and look.timePhaseStrength[name] or DEFAULT_PHASE_STRENGTH[name] or 1
@@ -725,6 +727,14 @@ end
 -- Gradient across a texture, coping with both the colour-object API of newer
 -- clients and the older number-based one. Colours are { r, g, b, a }; for
 
+-- The Color tint (Screen Effects page): a fixed look (Warm, Cool, a tint of
+-- yours...) multiplied over the world on top of the time of day and zone
+-- colours. db.tintColor is its look's key, tintColorOn its switch,
+-- tintColorStrength its strength (with the tint's level and Classic boost, no
+-- drift, no floor: those are the time and zone colours'). Fields on ns: no
+-- more locals for this file's main chunk. Apply fills ns.mapDim's colour
+-- factor in out, returns whether it drew.
+ns.tintColor = { mid = { 1, 1, 1 }, low = {}, high = {} }
 local function CreateTint()
 	tintFrame = CreateFrame("Frame", "CinematicTint", UIParent)
 	ns.CoverWorld(tintFrame)
@@ -758,6 +768,12 @@ local function CreateTint()
 	weatherTexture:SetColorTexture(1, 1, 1, 1)
 	weatherTexture:SetBlendMode("MOD")
 	weatherTexture:Hide()
+
+	-- The Color tint's own wash (ns.tintColor, below), over the time/zone one.
+	ns.tintColor.texture = host:CreateTexture(nil, "BACKGROUND", nil, 2)
+	ns.tintColor.texture:SetAllPoints()
+	ns.tintColor.texture:SetColorTexture(1, 1, 1, 1)
+	ns.tintColor.texture:Hide()
 
 	vignetteEdges = CreateVignette(tintFrame)
 	tintFrame:Hide()
@@ -801,6 +817,44 @@ local function FloorLift(color, over, floor)
 	for c = 1, 3 do
 		color[c] = color[c] + (1 - color[c]) * lift
 	end
+end
+
+function ns.tintColor.Apply(level)
+	local state, texture = ns.tintColor, ns.tintColor.texture
+	if not texture then return false end
+	local strength = db.tintColorOn and (db.tintColorStrength or 1) * level or 0
+	local key = db.tintColor
+	local preset = strength > 0 and key and PresetOf(key)
+	if not preset or not preset.mode or preset.dynamic then
+		texture:Hide()
+		state.drawn = false
+		return false
+	end
+	local top, bottom
+	if preset.key == "custom" then
+		top = Scratch("top")
+		top[1], top[2], top[3] = db.tintCustomR or 1, db.tintCustomG or 0.8, db.tintCustomB or 0.6
+		bottom = top
+	else
+		top = preset.top or preset.color
+		bottom = preset.bottom or preset.color
+	end
+	if not top then
+		texture:Hide()
+		state.drawn = false
+		return false
+	end
+	local boost = not ns.isRetail and db.tintClassicBoost and CLASSIC_BOOST or 1
+	texture:SetBlendMode(preset.mode)
+	local low = GradeTint(state.low, bottom, preset.mode, math.min(1, strength), boost)
+	local high = GradeTint(state.high, top, preset.mode, math.min(1, strength), boost)
+	SetGradient(texture, "VERTICAL", low, high)
+	texture:Show()
+	for c = 1, 3 do
+		state.mid[c] = preset.mode == "MOD" and (low[c] + high[c]) / 2 or 1
+	end
+	state.drawn = true
+	return true
 end
 
 local function ApplyTint(level, vignetteLevel, weatherLevel)
@@ -872,6 +926,13 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 		ns.mapDim.color[1], ns.mapDim.color[2], ns.mapDim.color[3] = 1, 1, 1
 	end
 
+	-- (The Color tint over it: its darkening, with the world map's dim.)
+	if ns.tintColor.Apply(level) then
+		for c = 1, 3 do
+			ns.mapDim.color[c] = ns.mapDim.color[c] * ns.tintColor.mid[c]
+		end
+	end
+
 	local glow = innLevel * layerLevel.inn * (db.innGlowAmount or 0)
 	if glow > 0 then
 		-- The zone's colour with its brightest channel at 1, so it shifts the
@@ -922,7 +983,8 @@ end
 -- The washes off, whatever else went wrong (they aren't the tint frame's own
 -- on Forever: hiding it doesn't hide them).
 function ns.HideTintWash()
-	for _, texture in ipairs({ tintTexture or false, innGlowTexture or false, weatherTexture or false }) do
+	for _, texture in ipairs({ tintTexture or false, innGlowTexture or false, weatherTexture or false,
+		ns.tintColor.texture or false }) do
 		if texture then texture:Hide() end
 	end
 	if tintFrame then tintFrame:Hide() end
@@ -1177,6 +1239,7 @@ ns.tintPace.Live, ns.tintPace.LiveAgain = ns.SettingsGate(function()
 		if type(own) == "number" and own > 0 then strength = true end
 	end
 	d.tint = (preset and strength) or (db.mapDim or 0) > 0
+		or (db.tintColorOn and (db.tintColorStrength or 1) > 0 and true or false) -- (the Color tint)
 	d.vignette = db.vignette and ns.VignetteAlpha(db.vignetteStrength) > 0 or false
 	d.weather = db.weatherTint and (db.weatherTintStrength or 0) > 0 or false
 	d.inn = db.innGlow and ((db.innGlowAmount or 0) > 0 or d.tint) or false

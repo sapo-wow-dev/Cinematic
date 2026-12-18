@@ -47,7 +47,7 @@ local HOME = {
 	["Damage Vision Look"] = "Damage Vision",
 	["Vitals Style"] = "Vitals Vision", ["Range Hint Style"] = "Range Vision", ["Quest Talk Style"] = "Quest Vision",
 	["Quest Item Style"] = "Quest Vision", ["Roll Style"] = "Roll Vision", ["Emote Vision Style"] = "Emote Vision",
-	["Card Styles"] = "Card Vision", ["Tint Style"] = "Tint", ["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather",
+	["Card Styles"] = "Card Vision", ["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather",
 }
 -- Icons with several looks: their row of looks, in order (Layout: Forever only).
 local ROWS = {

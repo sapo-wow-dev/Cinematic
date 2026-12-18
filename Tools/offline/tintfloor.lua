@@ -51,7 +51,17 @@ local function Luma(d) return (d.r or 1) * 0.299 + (d.g or 1) * 0.587 + (d.b or 
 
 Check("Never darker than is Off by default", ns.DEFAULTS.tintFloor == 0, ns.DEFAULTS.tintFloor)
 
--- Old save: no tintFloor at all, and 0: the built-in night (0.5, 0.58, 0.88 at 65%).
+-- Old save: no tintFloor at all, and 0: the built-in night (0.5, 0.58, 0.88 at 65%, what an existing player
+-- has written for them now: Migrations.lua's NightKeepForOld).
+db.timePhaseStrength = {}
+ns.NightKeepForOld(db)
+Check("an old save keeps Night at 65% (written for it)", db.timePhaseStrength.Night == 0.65, db.timePhaseStrength.Night)
+local own = { timePhaseStrength = { Night = 0.3 } }
+ns.NightKeepForOld(own)
+Check("an own Night strength is left alone", own.timePhaseStrength.Night == 0.3)
+local bare = {}
+ns.NightKeepForOld(bare)
+Check("a profile with no phase strengths gets 65% too", bare.timePhaseStrength and bare.timePhaseStrength.Night == 0.65)
 db.tintFloor = nil
 Run()
 local d = Drawn()
@@ -71,8 +81,14 @@ Check("Night 100%: the colour itself", Near(Drawn().r, 0.5) and Near(Drawn().b, 
 ns.SetTimePhaseStrength("Night", 0.25)
 Run()
 Check("Night darkness 25% is brighter than the default", Luma(Drawn()) > before + 0.03, Luma(Drawn()))
-ns.SetTimePhaseStrength("Night", 0.65)
-Check("Night at the default keeps no value of its own", db.timePhaseStrength.Night == nil, db.timePhaseStrength.Night)
+ns.SetTimePhaseStrength("Night", 0.4)
+Check("Night at the default (40%) keeps no value of its own", db.timePhaseStrength.Night == nil, db.timePhaseStrength.Night)
+-- A new install or a reset (nothing saved) draws Night at 40%: 0.5, 0.58, 0.88 at 40% is 0.8, 0.832, 0.952.
+Run()
+d = Drawn()
+Check("a new install's Night is 40%", Near(d.r, 0.8) and Near(d.g, 0.832) and Near(d.b, 0.952),
+	("%.3f %.3f %.3f"):format(d.r or -1, d.g or -1, d.b or -1))
+Check("...brighter than the 65% an old save keeps", Luma(d) > before + 0.03, Luma(d))
 
 -- The floor lifts a darker tint to itself, toward white (red rises most: it was lowest).
 ns.SetTimePhaseStrength("Night", 1)

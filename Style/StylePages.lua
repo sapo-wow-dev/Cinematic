@@ -575,7 +575,7 @@ local KEPT_LOOK_PAGES = { ["Visions Style"] = "visions", ["Vitals Style"] = "vis
 	["Damage Vision Look"] = "visions", ["Emote Vision Style"] = "visions", ["Card Styles"] = "visions",
 	["Quest Talk Style"] = "visions", ["Quest Item Style"] = "visions", ["Roll Style"] = "visions",
 	["Range Hint Style"] = "visions",
-	["Tint Style"] = "atmosphere", ["Letterbox Style"] = "atmosphere", ["Weather Style"] = "atmosphere" }
+	["Letterbox Style"] = "atmosphere", ["Weather Style"] = "atmosphere" }
 -- Whether page (a Style hub page's id) is made with Style left out: a kept look's, its part loaded.
 function ns.KeptLookPage(page)
 	local part = page and KEPT_LOOK_PAGES[page]
@@ -654,7 +654,7 @@ ns.STYLE_PAGES = {
 	["Bubble Style"] = true, ["Tooltip Style"] = true, ["Minimap Style"] = true,
 	["Visions Style"] = true, ["Damage Vision Look"] = true, ["Vitals Style"] = true, ["Range Hint Style"] = true,
 	["Quest Talk Style"] = true, ["Quest Item Style"] = true, ["Roll Style"] = true, ["Emote Vision Style"] = true,
-	["Card Styles"] = true, ["Tint Style"] = true, ["Letterbox Style"] = true, ["Weather Style"] = true,
+	["Card Styles"] = true, ["Letterbox Style"] = true, ["Weather Style"] = true,
 }
 -- Whether a look's page is made this session: Style loaded, or a look made with its
 -- own part (ns.KeptLookPage). Not one: no tab for it (it'd open nothing).

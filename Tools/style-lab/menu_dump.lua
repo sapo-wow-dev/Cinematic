@@ -319,6 +319,7 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") o
 	_G.GetTime = function() return F.now or 0 end
 	_G.ChatTypeInfo = { SAY = { r = 1, g = 1, b = 1 }, YELL = { r = 1, g = 0.25, b = 0.25 } }
 	_G.GetGameTime = function() return 12, 0 end -- (noon: Time of Day's title compares the hour)
+	_G.GetClockTime = _G.GetClockTime or function() return 12, 0 end -- (the tint's own clock: without it the tint pages draw nothing)
 	_G.InputUtil = { IsGamepadUIEnabled = function() return state.gamepad end }
 	_G.PANEL_BACKGROUND_COLOR = { GetRGB = function() return 0.12, 0.12, 0.13 end }
 	-- (The Error Messages page (UI/ErrorText.lua) lists its errors only with the
@@ -933,6 +934,16 @@ end
 if ns.ApplyMenuSkin then pcall(ns.ApplyMenuSkin, true) end
 
 local pages = ns.SettingsPages and ns.SettingsPages() or {}
+-- (An error the addon reports while a page is made or opened is a warning here: a page that failed to build
+-- drew nothing and had no finding, 2026-12-18.)
+local reportedErrors = {}
+do
+	local was = ns.ReportError
+	ns.ReportError = function(err, ...)
+		reportedErrors[#reportedErrors + 1] = "error: " .. tostring(err):match("^[^\n]*")
+		if was then return was(err, ...) end
+	end
+end
 local result = { client = client, state = stateArg or "", pages = {}, window = { w = 920, h = 724 } }
 local started = os.clock()
 for index, page in ipairs(pages) do
@@ -951,6 +962,17 @@ for index, page in ipairs(pages) do
 		else
 			if ns.ApplyMenuSkin then pcall(ns.ApplyMenuSkin, true) end
 			Flush(panel, SETTLE)
+			-- (A shown part with no position drew nothing, and no finding said so: the Tint pages, 2026-12-18,
+			-- their title had no anchor, so nothing under it had one.)
+			if page.canvas.content then
+				local lost = 0
+				for _, kid in ipairs({ page.canvas.content:GetChildren() }) do
+					if kid:IsShown() and kid:GetHeight() > 1 and kid:GetTop() == nil then lost = lost + 1 end
+				end
+				if lost > 0 then
+					entry.error = ("%d shown parts have no position, the page draws nothing (an unanchored title?)"):format(lost)
+				end
+			end
 			local clock = os.clock()
 			Explore(page, entry, {}, "")
 			if page.key == "Range Vision" then RangePopups(entry) end
@@ -1035,6 +1057,7 @@ local after = rawget(_G, "MENU_DUMP_AFTER")
 if after then after(ns, wow, pages, Flush) end
 
 result.seconds = os.clock() - started
+for _, line in ipairs(reportedErrors) do wow.warnings[#wow.warnings + 1] = line end
 result.warnings = wow.warnings
 
 local file = assert(io.open(outPath, "w"))

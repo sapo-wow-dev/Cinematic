@@ -56,7 +56,7 @@ local PARTS = {
 		-- (Nor the Atmosphere effects' looks: kept with Atmosphere loaded, each a
 		-- tab on its effect's page, 2026-12-06. Fix card
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
-		staysWithAtmosphere = { "Tint Style", "Letterbox Style", "Weather Style" },
+		staysWithAtmosphere = { "Letterbox Style", "Weather Style" },
 		frames = { "CinematicSelfText" }, switch = "styleGeneral", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks",
 		recheck = "no Style line with Style left out, the Visions' looks in the Visions hub, the Atmosphere effects' looks in the Atmosphere hub, 2026-12-06" },
 	{ part = "atmosphere", label = "Atmosphere", general = "Effects",
@@ -672,11 +672,9 @@ ns.TestKit.Define({
 						tostring(yours)))
 					r:Verdict(ns.PageHub("Tint Style") == "Atmosphere", ("Tint Style in the Atmosphere hub: %s"):format(
 						tostring(ns.PageHub("Tint Style"))))
-					ns.OpenOptions("Tint")
+					ns.OpenOptions("Tint Style") -- (the Color tint: a page of the Atmosphere hub since 2026-12-18)
 					r:Sleep(1)
-					ns.ShowHubPage("Tint Style") -- (as its folder tab's click does: ns.PageTabs)
-					r:Sleep(1)
-					r:Verdict(ns.PageOnScreen("Tint Style"), "its tab opens Tint Style")
+					r:Verdict(ns.PageOnScreen("Tint Style"), "the Color tint page opens")
 					r:Shot("Tint Style, Style left out", { behind = _G.SettingsPanel })
 				end
 				if visions then

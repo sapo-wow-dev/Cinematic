@@ -107,10 +107,16 @@ ns.StyleKeyGet, ns.StyleKeyPut = KeyGet, KeyPut
 
 local function RecordKey(parent, key, section)
 	-- (A Look popout's controls count as its page's: StylePages.lua.)
+	-- (recordSection: a section of the Tint's pages, TintStyle.lua, under the section its own heading names,
+	-- not the page's last heading.)
+	local own = parent and parent.recordSection and SectionOf(parent) or nil
 	parent = parent and parent.recordAs or parent
 	if type(key) == "string" then
 		pageKeys[parent] = pageKeys[parent] or {}
-		if not pageKeys[parent][key] then pageKeys[parent][key] = section or SectionOf(parent) end
+		if not pageKeys[parent][key] then
+			if section == nil and own then section = own end
+			pageKeys[parent][key] = section or SectionOf(parent)
+		end
 	end
 end
 -- Pages sharing a list (the Standard Frames columns: Standard Frames, Gamepad,
@@ -126,6 +132,13 @@ local function RecordRow(parent, key, row, section)
 	pageRows[parent] = pageRows[parent] or {}
 	pageRows[parent][key] = pageRows[parent][key] or {}
 	if not pageRows[parent][key][row] then pageRows[parent][key][row] = section end
+end
+-- Forgets what was recorded under a frame: the Tint's pages are built by one builder, each making the
+-- other pages' sections too (never shown), which record into a frame of their own and are dropped
+-- here, so only a page's own sections count as its settings. (TintStyle.lua, 2026-12-18.)
+function ns.ForgetPageKeys(frame)
+	pageKeys[frame] = nil
+	pageRows[frame] = nil
 end
 -- Every page's settings by the page's name (as registered): { keys = key ->
 -- section, rows = list -> row -> section, sections = { section... } }, a
@@ -4933,20 +4946,19 @@ do
 		-- (the look and the sound: the visual effects' pages, then Audio)
 		{ name = "Atmosphere", colors = { Visuals = { 0.65, 0.45, 0.9 }, Audio = { 0.3, 0.7, 0.5 } }, pages = {
 			{ "Effects", "Interface\\Icons\\Spell_Holy_Restoration", label = "General" }, -- (in no section: a band of its own)
-			{ "Tint", "Interface\\Icons\\INV_Misc_Gem_Variety_02", section = "Visuals" },
-			-- (Tint Style and Letterbox Style: the Style hub's since 2026-11-17.)
+			-- (The tint's three pages since 2026-12-18, each a sidebar entry: Time of day (page "Tint": the tint
+			-- effect's switch and Show in row), Zones, and the Color tint ("Tint Style", after Screen Effects).)
+			{ "Tint", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Time of day", section = "Visuals" },
+			{ "Tint Zones", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Zones", section = "Visuals" },
 			{ "Letterbox", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", section = "Visuals" },
 			-- (Weather: its own icon since 2026-11-23, out of General; its Style tab the Style hub's.)
 			{ "Weather", "Interface\\Icons\\Spell_Frost_IceStorm", section = "Visuals" },
 			-- (Screen Effects: its own icon since 2026-12-06, out of General.)
 			{ "Screen Effects", "Interface\\Icons\\Spell_Shadow_DetectInvisibility", section = "Visuals" },
+			{ "Tint Style", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Color tint", section = "Visuals" },
 			{ "Graphics+", "Interface\\Icons\\INV_Misc_Gem_Pearl_04", label = "Graphics Boost", section = "Visuals" },
 			{ "Audio", "Interface\\Icons\\INV_Misc_Drum_01", section = "Audio" },
 			-- (The effects' looks: a Style tab on each effect's page since 2026-12-11, tabOf it.)
-			{ "Tint Style", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", tabOf = "Tint" },
-			-- (The Tint's Time of day and Zones: each a folder tab since 2026-12-18, one switch with Tint Style's.)
-			{ "Tint Time", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", tabOf = "Tint" },
-			{ "Tint Zones", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", tabOf = "Tint" },
 			{ "Letterbox Style", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", label = "Letterbox", tabOf = "Letterbox" },
 			{ "Weather Style", "Interface\\Icons\\Spell_Frost_IceStorm", label = "Weather", tabOf = "Weather" },
 		} },
@@ -29214,8 +29226,7 @@ ns.OnLanguage(function()
 	-- (The Atmosphere hub's other pages, and the Style hub's Tint page: none
 	-- with Atmosphere left out, Modules.lua. Its General page has the box.)
 	if ns.ModuleLoaded("atmosphere") then
-		ns.CreateEffectPanel(ns.lowHealthKit, "tint") -- (LetterboxStyle.lua: its Show in row)
-		Lap("CreateEffectPanel")
+		-- (The tint's Show in row is on its Time of day page, TintStyle.lua, since 2026-12-18.)
 		ns.CreateEffectPanel(ns.lowHealthKit, "weather") -- (and the weather's, its strength and view distance)
 		Lap("CreateEffectPanel")
 		PageMakers.CreateScreenEffectsPanel() -- (the vignette's, glow's and haze's rows and strengths)
@@ -29225,8 +29236,8 @@ ns.OnLanguage(function()
 			Lap("CreateWeatherStylePanel")
 		end
 		if ns.CreateTintStylePanel then -- (TintStyle.lua; an effect's look: made with Style left out too, Modules.lua)
-			ns.CreateTintStylePanel(ns.lowHealthKit)
-			ns.CreateTintStylePanel(ns.lowHealthKit, "time") -- (its Time of day and Zones tabs, pages of their own)
+			ns.CreateTintStylePanel(ns.lowHealthKit, "look") -- (the Color tint)
+			ns.CreateTintStylePanel(ns.lowHealthKit, "time") -- (Time of day, with the tint's Show in row: page "Tint")
 			ns.CreateTintStylePanel(ns.lowHealthKit, "zones")
 			Lap("CreateTintStylePanel")
 		end

@@ -1245,7 +1245,7 @@ local function InSettings(key, base)
 	local keys = IN_PROFILE[key]
 	if not (keys and base) then return nil end
 	if base.visualEffects == false and (key == "bars" or key == "tint") then return false end
-	if key == "tint" and base.tintPreset == "none" then return false end
+	if key == "tint" and base.tintPreset == "none" and not base.tintColorOn then return false end
 	for _, each in ipairs(keys) do
 		if not On(base, each) then return false end
 	end
@@ -1451,7 +1451,7 @@ function ns.ShowMeSwitch(key, on, batch)
 		local effect = EFFECT_OF[key]
 		if effect then
 			Set("visualEffects", true)
-			if key == "tint" and db.tintPreset == "none" then
+			if key == "tint" and db.tintPreset == "none" and not db.tintColorOn then
 				Set("tintPreset", ns.DEFAULTS.tintPreset ~= "none" and ns.DEFAULTS.tintPreset or "zonetime")
 			end
 			if not ns.ShowMeOn(key) then

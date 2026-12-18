@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tint top row - mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1a1410;color:#ddd;font:13px/1.35 Verdana,Arial,sans-serif;padding:20px}
+h1{font-size:14px;color:#ffd100;margin:0 0 4px}
+.note{color:#999;font-size:12px;margin-bottom:14px;max-width:900px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.btn{border:1px solid #2e261a;border-radius:14px;padding:3px 14px;background:#1a1510;font-size:12px;cursor:pointer;color:#ddd}
+.btn.on{border-color:#b8962e;background:#241c10;color:#ffd100}
+.win{width:820px;background:#0d0b09;border:1px solid #2e261a;border-radius:16px;padding:14px 18px 22px}
+.crumb{color:#ffd100;margin-bottom:12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #2a2219;padding-bottom:10px}.crumb span{color:#ddd}
+.sw{display:inline-block;width:34px;height:16px;border-radius:9px;background:#3a9a3a;position:relative}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.card{background:#16120e;border:1px solid #2a2219;border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.card h3{margin:0 0 10px;font-size:13px;color:#ffd100;font-weight:normal}
+.top{display:flex;align-items:center;gap:22px;background:#16120e;border:1px solid #2a2219;border-radius:14px;padding:10px 16px;margin-bottom:10px}
+.top .s{display:flex;align-items:center;gap:12px;flex:1}
+.top .s b{font-weight:normal;color:#ffd100}
+.sl{flex:1;height:8px;background:#2a2218;position:relative;border:1px solid #2e261a;border-radius:6px}
+.sl u{position:absolute;left:0;top:0;bottom:0;background:#c9a31a;border-radius:6px}
+.sl em{position:absolute;top:-3px;width:12px;height:12px;margin-left:-6px;background:#ddd;border-radius:6px}
+.val{color:#ffd100;width:44px;text-align:right}
+.show{display:flex;align-items:center;gap:10px}
+.show b{font-weight:normal;color:#ffd100}
+.pill{border:1px solid #3a3226;border-radius:9px;background:#0b0907;padding:4px 8px 4px 12px;min-width:132px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.pill.open{border-color:#b8962e;background:#241c10}
+.pill i{display:inline-block;width:20px;height:20px;border-radius:6px;background:#2a2218;border:1px solid #4a4030;color:#ffd100;text-align:center;font-style:normal;font-size:12px;line-height:18px}
+.drawer{display:none;background:#16120e;border:1px solid #2a2219;border-radius:14px;padding:10px 16px 14px;margin:-4px 0 10px}
+.drawer.open{display:block}
+.cols{display:grid;grid-template-columns:90px 70px 1fr 1fr 1fr;gap:10px;font-size:11px;margin-bottom:6px}
+.cols span:nth-child(2){color:#ffd100}.cols span:nth-child(3){color:#e08a80}.cols span:nth-child(4){color:#d9a443}.cols span:nth-child(5){color:#7fb0e0}
+.line{display:grid;grid-template-columns:90px 70px 1fr 1fr 1fr;gap:10px;align-items:center;background:#1c1712;border-radius:10px;padding:6px 8px}
+.chk{width:14px;height:14px;border-radius:5px;background:#ffd100;display:inline-block}
+.dd{height:22px;border-radius:8px;background:#0b0907;border:1px solid #2a2219}
+.bar{height:46px;background:linear-gradient(90deg,#000,#ddd);position:relative;margin:6px 0 10px;border-radius:12px;overflow:hidden}
+.bar b{position:absolute;top:10px;font-weight:normal;background:#000;padding:1px 7px;font-size:12px;border-radius:8px}
+.ph{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ph div{border:1px solid #2a2219;border-radius:12px;background:#0b0907;padding:8px;font-size:12px;height:54px}
+.page{display:none}.page.on{display:block}
+.mood{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mood div{border:1px solid #2a2219;border-radius:14px;padding:4px 10px;background:#0b0907;font-size:12px}
+.ref{color:#999;font-size:12px;margin-top:14px;max-width:800px}
+</style></head><body>
+<h1>Tint pages: Strength and Show in in one row at the top</h1>
+<div class="note">Click the page buttons, and click the Show in picker: it opens the full Show in row under it, as Range Vision's "All rows" does. One Strength and one Show in: the same two settings on both pages.</div>
+<div class="tabs"><span class="btn on" data-p="t">Time of day</span><span class="btn" data-p="z">Zones</span></div>
+<div class="win">
+<div class="crumb">Cinematic &gt; Atmosphere &gt; Visuals &gt; <span id="pn">Time of day</span> <i class="sw"></i></div>
+
+<div class="top">
+  <div class="s"><b>Strength</b><div class="sl"><u style="width:100%"></u><em style="left:100%"></em></div><div class="val">100%</div></div>
+  <div class="show"><b>Show in</b><div class="pill" id="pill"><span>Always</span><i>&#9906;</i></div></div>
+</div>
+<div class="drawer" id="drawer">
+  <div class="cols"><span></span><span>Always</span><span>Combat</span><span>Target</span><span>Location</span></div>
+  <div class="line"><span>Tint</span><span><i class="chk"></i></span><span class="dd"></span><span class="dd"></span><span class="dd"></span></div>
+</div>
+
+<div class="page on" id="t">
+  <div class="card"><h3>Right now: Zone + time of day</h3><div class="bar"><b style="left:8px">Without</b><b style="right:8px">With tint</b></div>The preview and its recipe pills</div>
+  <div class="card"><h3>Time of day</h3><div class="bar" style="height:34px;background:linear-gradient(90deg,#8a9ae0,#ffcaca,#fff,#ffc890,#c9a0e0)"></div><div class="ph"><div>Night</div><div>Dawn</div><div>Day</div><div>Golden hour</div><div>Dusk</div></div></div>
+  <div class="ref">The Time of day page loses its separate Strength card under the phases and its Show in row; both are in the top row.</div>
+</div>
+<div class="page" id="z">
+  <div class="card"><h3>Right now: Zone + time of day</h3><div class="bar"><b style="left:8px">Without</b><b style="right:8px">With tint</b></div>The preview and its recipe pills</div>
+  <div class="card"><h3>Elwynn Forest</h3>Place: Where you are</div>
+  <div class="card"><h3>Zone mood</h3><div class="mood"><div>Snow</div><div>Desert</div><div>Savanna</div><div>Forest</div></div></div>
+  <div class="ref">The Zones page gets the same row. "Strength here" (this place only) stays in its More.</div>
+</div>
+</div>
+<script>
+var pill=document.getElementById('pill'),dr=document.getElementById('drawer');
+pill.onclick=function(){pill.classList.toggle('open');dr.classList.toggle('open')};
+document.querySelectorAll('.tabs .btn').forEach(function(b){b.onclick=function(){
+ document.querySelectorAll('.tabs .btn').forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+ document.querySelectorAll('.page').forEach(function(p){p.classList.remove('on')});
+ document.getElementById(b.dataset.p).classList.add('on');
+ document.getElementById('pn').textContent=b.textContent}});
+</script>
+</body></html>

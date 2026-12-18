@@ -1104,8 +1104,17 @@ ns.TestKit.Define({
 				end
 			end
 
-			-- Time of day
-			local day = Open("Tint Time")
+			-- (A page's More line, closed: its button, "+ More". Clicked: the folded settings show.)
+			local function OpenMore(canvas)
+				local more = FindUnder(canvas, function(f)
+					return f.words and f.words.GetText and f.words:GetText() == "+ More" and f.Click ~= nil
+				end)
+				if more then more:Click() r:Sleep(0.5) end
+				Real(more ~= nil, "the page's More line is there")
+			end
+
+			-- Time of day (page "Tint" since 2026-12-18, with the tint's Show in row)
+			local day = Open("Tint")
 			if ns.lowHealthKit and ns.lowHealthKit.Refresh then pcall(ns.lowHealthKit.Refresh) end -- (the page drawn with the settings above)
 			if day then
 				Words(day, { "Time of day", "Zone mood", "what you see", "Night", "Dawn", "Day", "Golden hour", "Dusk",
@@ -1126,8 +1135,8 @@ ns.TestKit.Define({
 				r:Verdict(#cards == 5, #cards .. " phase cards found")
 				local crowd = ns.noRealLayout and {} or CrowdLine(cards, day) -- (the stand-in has no layout)
 				r:Verdict(#crowd == 0 and #cards == 5, "phase cards apart, inside the page" .. (#crowd > 0 and (": " .. table.concat(crowd, ", ")) or ""))
-				local slider = FindUnder(day, function(f) return HasText(f, "^Time of day strength") end)
-				Real(slider ~= nil, "the Time of day strength slider is there")
+				local slider = FindUnder(day, function(f) return HasText(f, "^Strength") end)
+				Real(slider ~= nil, "the Strength slider is there")
 				r:Shot("Time of day, no phase picked", { behind = panel })
 				-- A phase picked: its editor shown, the hint gone; again: back.
 				local dayCard = cards[3]
@@ -1146,7 +1155,15 @@ ns.TestKit.Define({
 					Real((ns.db.tintPreviewHour or -1) < 0 and RegionWith(day, "Click a phase above to change its color and strength.") ~= nil,
 						"again: back to the real time, the hint back")
 				end
-				Clear("Time of day strength", slider)
+				Clear("Strength", slider)
+				-- More opened: its sliders there, nothing over them.
+				OpenMore(day)
+				for _, name in ipairs({ "^Time of day strength", "^Never darker than", "^Drift amount", "^Dim the world map" }) do
+					local control = FindUnder(day, function(f) return HasText(f, name) end)
+					Real(control ~= nil, name:sub(2) .. " is there under More")
+					Clear(name:sub(2), control)
+				end
+				r:Shot("Time of day, More open", { behind = panel })
 			end
 
 			-- Zones
@@ -1154,7 +1171,9 @@ ns.TestKit.Define({
 			if zonesPage then
 				local zone = GetRealZoneText() or ""
 				Words(zonesPage, { "Zone mood", "Whole zone", "Place", "Snow", "Swamp and jungle", "Deep twilight", "Void",
-					"Built-in mood", "No tint here", "Any color...", "Look here" })
+					"Built-in mood", "No tint here", "Any color..." })
+				OpenMore(zonesPage) -- (Look here, Strength here, the borders and Holidays are under More)
+				Words(zonesPage, { "Look here", "At zone borders" })
 				local chips = {}
 				for _, mood in ipairs(ns.GetZoneMoods()) do
 					local chip = FindUnder(zonesPage, function(f) return f.key == mood.key and f.Ring ~= nil and f.Click ~= nil end)

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Time of day: a "now" arrow (mock)</title>
+<style>
+body{background:#14110d;color:#ddd;font:13px "Friz Quadrata",Segoe UI,sans-serif;margin:0;padding:24px}
+h2{color:#ffd100;font-size:15px;margin:22px 0 6px}
+p.note{color:#8a8478;margin:4px 0 10px;max-width:760px}
+.card{width:716px;background:#1b1914;border:1px solid #2c2a25;border-radius:10px;padding:14px;margin-bottom:6px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top b{color:#ffd100;font-weight:normal;font-size:14px}.top span{color:#8a8478;margin-left:10px}
+.btn{display:inline-block;border:1px solid #4d4a40;border-radius:7px;padding:3px 12px;color:#ffd100;background:#1a1a1c;margin-left:6px}
+.btn.on{background:#3d330f;border-color:#b89500}
+.wrap{position:relative;margin:34px 0 0}
+.bar{display:flex;height:44px;border:1px solid #555;border-radius:5px;overflow:hidden}
+.bar i{flex:1;display:block}
+.ticks{position:relative;height:16px;color:#aaa;font-size:11px}
+.ticks span{position:absolute;transform:translateX(-50%)}
+/* the arrow: a gold triangle over the bar, a thin line down through it, the time in a small pill above */
+.now{position:absolute;top:-30px;transform:translateX(-50%);text-align:center}
+.now .pill{background:#3d330f;border:1px solid #b89500;border-radius:9px;color:#ffd100;padding:1px 9px;font-size:11px;white-space:nowrap}
+.now .tri{width:0;height:0;margin:2px auto 0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid #ffd100}
+.now .line{position:absolute;left:50%;top:45px;width:2px;height:44px;margin-left:-1px;background:#ffd100;opacity:.9}
+.prev{position:absolute;top:0;height:44px;width:2px;background:#fff;opacity:.85}
+.prevtag{position:absolute;top:50px;transform:translateX(-50%);color:#ddd;font-size:11px;white-space:nowrap}
+.status{color:#ffd100;font-size:12px;margin:6px 0}
+.status s{text-decoration:none;color:#ddd}
+.cmp{display:flex;gap:30px}.cmp .card{width:350px}
+</style></head><body>
+<h1 style="font-size:16px;color:#ffd100;margin:0 0 4px">Time of day: an arrow at what time it is now</h1>
+<p class="note">The gold arrow points at the real time on the day bar, with the time in a small pill on it. It is always there, so you can see where the day is. Clicking the bar to preview an hour keeps the arrow and adds the white line for the hour you picked (the line the page has now).</p>
+
+<h2>1. Normal: just the arrow</h2>
+<div class="card" id="a"></div>
+
+<h2>2. Previewing 02:00: the arrow stays on now, a white line marks the preview</h2>
+<div class="card" id="b"></div>
+
+<h2>3. Now is near the edge (23:50): the pill stays inside the bar's width</h2>
+<div class="card" id="c"></div>
+
+<script>
+const cols=['#aab4ee','#aab4ee','#aab4ee','#aab4ee','#aab4ee','#aab4ee','#c2c4e8','#ffc8cc','#ffe3e3','#fff','#fff','#fff','#fff','#fff','#fff','#fff','#fff','#ffeedd','#ffd0a0','#e0b0d0','#c8a0e0','#aab4ee','#aab4ee','#aab4ee'];
+function build(id,hour,min,prev){
+  const t=hour+min/60, x=t/24*100;
+  const label=String(hour).padStart(2,'0')+':'+String(min).padStart(2,'0');
+  const clamp=Math.min(Math.max(x,6),94); // the pill's edge keeps inside; the arrow keeps its true place
+  let h=`<div class="top"><div><b>Time of day</b><span>Click the bar to preview any hour.</span></div><div><span class="btn on">Game time</span><span class="btn">My clock</span></div></div>
+  <div class="wrap"><div class="now" style="left:${x}%"><div class="pill" style="transform:translateX(${(clamp-x)/100*660}px)">Now ${label}</div><div class="tri"></div></div>
+  <div class="bar">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}</div>`;
+  if(prev!=null) h+=`<div class="prev" style="left:${prev/24*100}%"></div><div class="prevtag" style="left:${prev/24*100}%">Previewing 0${prev}:00</div>`;
+  h+=`</div><div class="ticks" style="margin-top:${prev!=null?18:2}px"><span style="left:0">00:00</span><span style="left:25%">06:00</span><span style="left:50%">12:00</span><span style="left:75%">18:00</span><span style="left:100%">24:00</span></div>
+  <div class="status">${prev!=null?'Previewing: Night (02:00)  <s>(click it again for the real time)</s>':'Now: Dusk ('+label+' game time)'}</div>`;
+  document.getElementById(id).innerHTML=h;
+}
+build('a',19,12,null);build('b',19,12,2);build('c',23,50,null);
+</script></body></html>
