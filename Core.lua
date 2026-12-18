@@ -8466,6 +8466,12 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			quickStart = true -- straight in rather than after the fade delay
 			startSnapUntil = GetTime() + START_SNAP_WINDOW
 			snapRound = snapRound + 1
+			-- (The tick's first run was the SECOND frame: the first one's time is near 0, under TICK, so it
+			-- returned early. After a /reload the second frame came 1.9 s later (a stall), so the first frame's
+			-- picture, the whole UI, stayed up that long: the minimap a blank box in FlareUI's frame. Run qbc49,
+			-- frame by frame: frame 1 at alpha 1, frame 2 1.89 s long, our fade in it. Started at TICK, the
+			-- snap is in frame 1, before it is drawn. One assignment per login.)
+			if accumulated < TICK then accumulated = TICK end
 			ns.LoginZoom()
 		end
 	elseif event == "PLAYER_LOGOUT" then

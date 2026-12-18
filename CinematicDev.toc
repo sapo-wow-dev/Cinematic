@@ -426,6 +426,7 @@ Dev\EuiQuestHoverTest.lua
 Dev\QuestieQuestHoverTest.lua
 Dev\FlareUIQuestHoverTest.lua
 Dev\FlareUIPlateFadeTest.lua
+Dev\MinimapReloadFlashTest.lua
 Dev\PlateFlickerTest.lua
 Dev\TurnLagTest.lua
 Dev\PlateCostTest.lua
