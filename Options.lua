@@ -5876,8 +5876,16 @@ do
 				-- protects while one's on (the Personal Resource Display's: a
 				-- blocked action a click, till 2026-12-12). Still off after:
 				-- the card says so. Tools/offline/offcardfight.lua)
-				if not ns.CVarFightStops(self.cvar) then pcall(SetCVar, self.cvar, "1") end
-				card.failed = GetCVar(self.cvar) == "0" and self.cvar or nil
+				-- Asks first (ns.AskGameSetting, the Respect boxes' warning): the write
+				-- and the repaint run on Accept only; Cancel leaves the card as it is.
+				local cvar, game = self.cvar, card.gameName
+				ns.AskGameSetting(L["This turns the game's %s on, in the game's own options, for all your characters. You can change it back here or there."]
+					:format(game or cvar), function()
+					if not ns.CVarFightStops(cvar) then pcall(SetCVar, cvar, "1") end
+					card.failed = GetCVar(cvar) == "0" and cvar or nil
+					ns.PaintPageSwitches()
+				end)
+				return
 			elseif self.switch then
 				FlipSwitch(self.switch)
 			end
@@ -5958,6 +5966,7 @@ do
 				or L["Turn it on to see and change its settings."])
 			card.button:SetText(L["Turn on %s"]:format(name))
 			card.button.switch, card.button.cvar = nil, game.cvar
+			card.gameName = name -- (the box's words: the click asks first)
 		end
 		local box = not game and BoxSwitch(switch)
 		local stuck = not game and (not box or select(2, SwitchState(box)))

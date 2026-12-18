@@ -23,6 +23,8 @@ local db = ns.GetDB()
 db.enabled, db.handleFrames = true, true -- (a new install: off, every card then says so instead)
 ns.BumpSettings()
 
+-- (The click asks first: these checks accept at once; the last block looks at the asking.)
+ns.AskGameSetting = function(_, apply) apply() end
 -- The card over a page, its button clicked.
 local function Click()
 	for _, child in ipairs({ ns.offCardBox:GetChildren() }) do
@@ -66,6 +68,22 @@ if Open("HUD:cdm", "cooldownViewerEnabled") then
 	Check("Cooldown Manager in a fight: turned on, not protected", pad.stored.cooldownViewerEnabled == "1",
 		pad.stored.cooldownViewerEnabled)
 	Check("Cooldown Manager in a fight: nothing blocked", #pad.blocked == 0, #pad.blocked)
+end
+-- The click asks first (ns.AskGameSetting): Cancel writes nothing, Accept writes.
+do
+	local realAsk, asked, applyFn = ns.AskGameSetting, nil, nil
+	ns.AskGameSetting = function(text, apply) asked, applyFn = text, apply end
+	db.damageVision = true -- (the page on: only then its game option's card shows)
+	ns.BumpSettings()
+	if Open("Damage Vision", "damageMeterEnabled") then
+		Click()
+		Check("asks first: the box names the game's Damage Meter",
+			asked and asked:find("game's Damage Meter on", 1, true) and asked:find("all your characters", 1, true) and true or false, asked)
+		Check("asks first: nothing written before Accept", pad.stored.damageMeterEnabled == "0", pad.stored.damageMeterEnabled)
+		applyFn()
+		Check("Accept: turned on", pad.stored.damageMeterEnabled == "1", pad.stored.damageMeterEnabled)
+	end
+	ns.AskGameSetting = realAsk
 end
 print(failed == 0 and "PASS offcardfight" or ("FAIL offcardfight: %d"):format(failed))
 os.exit(failed == 0 and 0 or 1)
