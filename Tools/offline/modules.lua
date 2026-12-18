@@ -18,11 +18,12 @@
 --         didn't have.
 --   Back: loaded again, the setting as changed, the copy of its defaults gone.
 --
---   python -I Tools/offline/run.py Tools/offline/modules.lua
+--   python -I Tools/offline/modulesall.py            (every part, both tocs, both clients)
+--   python -I Tools/offline/modulesall.py --quick    (forever + Cinematic.toc, work in progress)
+--   python -I Tools/offline/modulesall.py --part style --selftest ...
+-- (run.py on this file with no arguments hands over to modulesall.py.)
 -- Exit 1 on any problem.
-local LUA = os.getenv("CINE_LUA") or "lua5.1"
 local phase, client, toc, tmp, partArg = ...
-local TOCS = { "Cinematic.toc", "CinematicDev.toc" }
 
 -- Each part: its files, pages, Load box and what shows it's left out.
 local SPECS = {
@@ -88,7 +89,7 @@ local SPECS = {
 			"Quest Talk Style", "Quest Item Style" },
 		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
-		staysWithAtmosphere = { "Tint Style", "Letterbox Style", "Weather Style" },
+		staysWithAtmosphere = { "Tint Time", "Tint Zones", "Tint Style", "Letterbox Style", "Weather Style" },
 		-- (Left out, its General page goes too since 2026-12-06 (1a7b7d40): no
 		-- Style line, its Load box on Settings > Unloaded. The user, "style
 		-- should not show in the left nav when not loaded".)
@@ -107,7 +108,8 @@ local SPECS = {
 			"Atmosphere/Letterbox.lua",
 			"Graphics.lua", "Style/LetterboxStyle.lua", "Style/TintStyle.lua", "Style/Studio/Frames/Atmosphere.lua" },
 		allowed = {},
-		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Style", "Letterbox Style", "Weather Style" },
+		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Time", "Tint Zones", "Tint Style",
+			"Letterbox Style", "Weather Style" },
 		general = "Effects", box = "Load Atmosphere", ask = "Atmosphere",
 		-- (Its settings are Core.lua's: none of its own to write down.)
 		setting = { "vignetteStrength", 0.33 }, noOwnDefaults = true,
@@ -137,7 +139,6 @@ local SPECS = {
 	},
 }
 for part, spec in pairs(SPECS) do spec.part = part end
-local ORDER ={ "visions", "cameras", "style", "atmosphere", "qol", "both", "all" }
 
 -- Values as Lua source (the settings handed from one run to the next).
 local function Dump(value)
@@ -202,32 +203,23 @@ local function GlobalsReadAtLoad()
 	return bad
 end
 
+-- The load-time globals scan on its own (modulesall.py runs it once).
+if phase == "globals" then
+	local bad = GlobalsReadAtLoad()
+	for _, line in ipairs(bad) do print("modules: " .. line) end
+	if #bad == 0 then print("modules globals: ok") end
+	os.exit(#bad == 0 and 0 or 1)
+end
+
+-- No phase: the whole set is Tools/offline/modulesall.py's (three chains at
+-- a time, a limit on each phase, a line as each ends). This loop ran them one
+-- after another with io.popen, said nothing till each ended and had no limit:
+-- 84 runs, over 40 minutes of nothing, 2026-12-18.
 if not phase then
-	local failed = false
-	for _, line in ipairs(GlobalsReadAtLoad()) do
-		print("modules: " .. line)
-		failed = true
-	end
-	for _, part in ipairs(ORDER) do
-		for _, eachToc in ipairs(TOCS) do
-			for _, eachClient in ipairs({ "forever", "retail" }) do
-				local file = os.tmpname()
-				for _, eachPhase in ipairs({ "on", "off", "back" }) do
-					local pipe = io.popen(("%s Tools/offline/modules.lua %s %s %s %s %s 2>&1"):format(LUA, eachPhase,
-						eachClient, eachToc, file, part))
-					local out = pipe:read("*a")
-					pipe:close()
-					io.write(out)
-					if not out:find(("modules %s %s %s %s: ok"):format(part, eachPhase, eachClient, eachToc), 1, true) then
-						failed = true
-					end
-				end
-				os.remove(file)
-			end
-		end
-	end
-	print(failed and "modules: FAILED" or "modules: all ok")
-	os.exit(failed and 1 or 0)
+	-- (CINE_LUA is run.py's python command; plain python otherwise.)
+	local python = (os.getenv("CINE_LUA") or ""):match("^(.-) %-I ") or "python"
+	local code = os.execute(('%s -I Tools/offline/modulesall.py'):format(python))
+	os.exit((code == 0 or code == true) and 0 or 1)
 end
 
 local parts = partArg == "both" and { "visions", "cameras" } or partArg == "all" and { "visions", "cameras", "style", "atmosphere", "qol" }
@@ -356,13 +348,26 @@ local RUNAWAY = "ran too long"
 -- (With ran set: every Lua function called, by its file and first line, for
 -- the leak scan below.)
 local ran
+-- (Each function looked at once: the hook ran on every call and built a
+-- string and a table each time, 138 of a 145 s off run, 2026-12-18. Now a
+-- call of a function seen before costs one getinfo and a lookup.)
+local seenFn = setmetatable({}, { __mode = "k" })
 local function Once(fn, ...)
 	if ran then
+		local getinfo = debug.getinfo
 		debug.sethook(function(event)
 			if event == "count" then error(RUNAWAY) end
-			local info = debug.getinfo(2, "S")
+			local f = getinfo(2, "f")
+			f = f and f.func
+			if f == nil or seenFn[f] then return end
+			seenFn[f] = true
+			local info = getinfo(f, "S")
 			if info and info.what == "Lua" then ran[info.source .. ":" .. info.linedefined] = info end
-		end, "c", 100000000)
+		-- (The same 2,000,000 as the run without the call hook, not 100,000,000:
+		-- a loop the stand-in never ends (UI/Chat.lua MarkChatHolders walking
+		-- GetParent, which gives the stub for ever) ran 100M instructions each
+		-- time it was cut off, 118 of a 145 s off run, 2026-12-18.)
+		end, "c", 2000000)
 	else
 		debug.sethook(function() error(RUNAWAY) end, "", 2000000)
 	end

@@ -210,3 +210,5 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
 - `hublasttab.lua`: the tab last open under each settings icon (db.hubLastTab) kept through a /reload and a loading
   screen, forgotten by a real login, so each icon opens on its own page after a logout. One item's pages (`forget` in
   HUBS: Card Settings, Card Style, Card Sounds, Trigger Settings) are never saved: their icon opens its list page.
+
+- `modulesall.py [--quick] [--part <name>] [--limit <s>]`: the parts check (`modules.lua`: each part left out, then back, the rest of the addon still working). 28 chains (part x toc x client) of on, off, back, three at a time, a line per phase, a limit per phase ("STUCK:"), a total; the full set takes about 4 minutes, `--quick` (forever, Cinematic.toc) about 1 minute. Running `modules.lua` with no arguments hands over to it. `modulesbreaks.py` runs deliberate breaks through it (a frame made while left out, a part's global read at load, always-loaded code calling into a part, a Style file calling Atmosphere at load, and a control with nothing broken): each must fail, the control must pass.
