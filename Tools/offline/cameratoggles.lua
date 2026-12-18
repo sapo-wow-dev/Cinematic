@@ -29,11 +29,17 @@ local function Check(ok, text)
 end
 if ns.MakeLazyPages then ns.MakeLazyPages("cameratoggles test") end
 RunTimers()
+-- (2026-12-18, the user: General is the Special Cams only, the cameras are Camera > Auto
+-- Cams' page, id "Camera/Cameras": two canvases, `general` and `canvas`.)
 ns.OpenOptions("Cameras")
 RunTimers()
 local db = ns.GetDB()
 db.cameraModes, db.cameraScenes = true, true
-local canvas = ns.settingsCanvases.Cameras
+local general = ns.settingsCanvases.Cameras
+general.cameraGrid.Refresh()
+ns.OpenOptions("Camera/Cameras")
+RunTimers()
+local canvas = ns.settingsCanvases["Camera/Cameras"]
 canvas.PickCameraTab(1)
 
 local function TileOf(id)
@@ -42,7 +48,7 @@ local function TileOf(id)
 	end
 end
 local function SpecialOf(page)
-	for _, tile in ipairs(canvas.specialTiles) do
+	for _, tile in ipairs(general.specialTiles) do
 		if tile:IsShown() and tile.page == page then return tile end
 	end
 end
@@ -50,7 +56,7 @@ local function Click(tile, button)
 	tile.switch:GetScript("OnClick")(tile.switch, button or "LeftButton")
 	RunTimers()
 end
-local function Redraw() canvas.cameraGrid.Refresh() end
+local function Redraw() canvas.cameraGrid.Refresh() general.cameraGrid.Refresh() end
 -- Each scene's row, its camera and on or off, as text.
 local function Scenes(only)
 	local list = {}
@@ -180,7 +186,7 @@ do
 	end
 	table.sort(heads, function(a, b) return a.y < b.y end)
 	for _, head in ipairs(heads) do names[#names + 1] = head.text end
-	local want = "Special Cams, Automatic cameras, Your cams"
+	local want = "Automatic cameras, Your cams" -- (the Special Cams are General's since 2026-12-18)
 	Check(table.concat(names, ", ") == want, "headings in order: " .. table.concat(names, ", "))
 	local mineY, builtinMax, newY = nil, 0, nil
 	for _, tile in ipairs(canvas.cameraTiles) do
@@ -191,7 +197,8 @@ do
 			else builtinMax = math.max(builtinMax, y) end
 		end
 	end
-	Check(builtinMax == 222, "built-ins in rows 26 apart (24 high, 2 between), the last row at " .. builtinMax)
+	-- (156: the heading's 26, then 5 rows' 26 each: nothing over them now, 222 with the Special Cams.)
+	Check(builtinMax == 156,"built-ins in rows 26 apart (24 high, 2 between), the last row at " .. builtinMax)
 	Check(mineY and mineY > builtinMax and newY and newY >= mineY, ("Your cams last: built-ins to y %s, yours at %s, + New camera at %s"):format(
 		tostring(builtinMax), tostring(mineY), tostring(newY)))
 	local columns = {}
@@ -220,7 +227,10 @@ for _, key in ipairs({ "cameraModes", "cameraScenes" }) do
 	Check(TileOf("flight").switch.why == nil and TileOf("flight").switch.on, key .. " on again: as it was")
 end
 
--- The Special Cams: their page's switch.
+-- The Special Cams: their page's switch (General is the page shown for it: its tiles repaint
+-- only while it shows).
+ns.OpenOptions("Cameras")
+RunTimers()
 for _, page in ipairs(client == "retail" and { "Shoulder Cam", "Skyriding Cam" } or { "Shoulder Cam" }) do
 	local tile = SpecialOf(page)
 	local key = ns.PageSwitchKey(page)
@@ -236,6 +246,8 @@ for _, page in ipairs(client == "retail" and { "Shoulder Cam", "Skyriding Cam" }
 end
 
 -- The rest of the tile opens the camera's tab, as before.
+ns.OpenOptions("Camera/Cameras")
+RunTimers()
 TileOf("fish"):GetScript("OnClick")(TileOf("fish"), "LeftButton")
 Check(not canvas.cameraGrid:IsShown(), "a click on the tile itself opens the camera's tab")
 canvas.PickCameraTab(1)

@@ -129,7 +129,7 @@ local function ActiveShot()
 	local key = ns.ActiveEvent and ns.ActiveEvent()
 	if key == "Manual" then
 		id = ns.testShot -- (its Test button: as the page's other buttons, with the page off too)
-	elseif key and ns.db and ns.db.cameraShots ~= false then -- (My Shots off: the camera's own numbers)
+	elseif key and ns.db and not ns.AutoPageOff("cameraShots") then -- (My Shots off: the camera's own numbers)
 		id = ns.ShotOf(ns.TriggerSetting(key, "camera"))
 	end
 	local _, set = ns.ShotList()

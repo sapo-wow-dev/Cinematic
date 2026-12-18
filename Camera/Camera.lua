@@ -4052,6 +4052,7 @@ function ns.ReportCameraGates()
 	ns.Print("every camera:")
 	Check("Cinematic on", db.enabled)
 	Check("Enable Cameras (Scenes page)", db.cameraModes ~= false)
+	Check("Auto Cams on", db.cameraAuto ~= false)
 	Check("Scenes page on", db.cameraScenes ~= false, ("Triggers page %s, Scripts page %s"):format(
 		db.cameraTriggers == false and "off" or "on", db.cameraScriptsPage == false and "off" or "on"))
 	Check("CineMode on", ns.lastCinematic, not ns.lastCinematic and tostring(ns.cineOffWhy) or nil)

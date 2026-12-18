@@ -87,7 +87,13 @@ for _, def in ipairs(ns.OVERVIEW_TILES) do
 			want[#want + 1] = page.name
 		end
 	end
-	-- (Camera: the General page is the heading's switch and dropdown, no row; its band's pages have none.)
+	-- (Camera: the General page is the heading's switch and dropdown, no row; its band's pages have none but
+	-- the band's own switch, Auto Cams, a row by the band's id, last.)
+	if hold then
+		for id, band in pairs(ns.BAND_SWITCH) do
+			if band.hub == def.hub then want[#want + 1] = id end
+		end
+	end
 	if #want == 0 and not StateOf(def.hub, def.general) then
 		Check(tile == nil, ("%s: nothing of it here, no tile"):format(def.label))
 	elseif not tile then
@@ -221,10 +227,14 @@ for _, tile in ipairs(canvas.overviewTiles) do
 	local wantHeads = {}
 	for _, page in ipairs(ns.HubCardPages(tile.def.hub) or {}) do
 		if page.name ~= tile.def.general and page.hasSwitch and not page.dev and page.section
-			and not (tile.def.holdBand and tile.generalState and page.section == tile.def.holdBand) then
+			and not (tile.def.holdBand and tile.generalState and page.section == tile.def.holdBand
+				and not ns.BAND_SWITCH[page.name]) then
 			local label = ns.BandLabel(page.section)
 			if wantHeads[#wantHeads] ~= label then wantHeads[#wantHeads + 1] = label end
 		end
+	end
+	for _, band in pairs(ns.BAND_SWITCH) do -- (the band's own switch row: under its band's heading)
+		if band.hub == tile.def.hub and tile.generalState then wantHeads[#wantHeads + 1] = ns.BandLabel(band.band) end
 	end
 	local haveHeads = {}
 	for _, head in ipairs(tile.heads or {}) do haveHeads[#haveHeads + 1] = head.label end
@@ -349,6 +359,70 @@ do
 			end
 			if not wasOff then ns.FlipPageSwitch("Cameras") end
 			db.outsideCineCameras = save[1]
+			canvas.overviewPaint()
+		end
+	end
+end
+
+-- Auto Cams (2026-12-18, the user: a switch on the Auto Cams page, the Overview's Automatic Cameras row the
+-- same one): one key, cameraAuto, a plain pill; off, the Scenes, Triggers, Scripts and My Shots pages read
+-- off (ns.Setting, ns.AutoPageOff), not their own keys written; held with Enable Cameras off; Shoulder and
+-- Skyriding Cam keep their own, and are plain pills on the card, not dropdowns.
+do
+	local camera = tileOf["Camera"]
+	local id
+	for each, band in pairs(ns.BAND_SWITCH) do if band.hub == "Camera" then id = each end end
+	if camera and id then
+		local db = ns.GetDB()
+		local row
+		for _, each in ipairs(camera.rows) do
+			if each.name == id then row = each end
+			if each.name == "Shoulder Cam" or each.name == "Skyriding Cam" then
+				Check(each.drop == nil or not each.drop:IsShown(), ("Camera: %s is a plain pill"):format(each.name))
+			end
+		end
+		Check(row ~= nil and row.head ~= nil and row.head.label == ns.BandLabel("Cameras"), "Auto Cams: a row under the Auto Cams heading")
+		Check(row ~= nil and (row.drop == nil or not row.drop:IsShown()), "Auto Cams: a plain pill, no dropdown")
+		Check(row ~= nil and camera.rows[#camera.rows] == row, "Auto Cams: the last row, under Special Cams")
+		Check(ns.OVERVIEW_DEMOS and ns.OVERVIEW_DEMOS[id] == "camera", "Auto Cams: its demo is the welcome window's camera demo")
+		if row then
+			local keys = { "cameraModes", "cameraAuto", "cameraScenes", "cameraTriggers", "cameraScriptsPage", "cameraShots",
+				"shoulderCam", "skyrideCam", "outsideCineCameras", "outsideCineShoulder", "outsideCineSkyride" }
+			local save = {}
+			for _, key in ipairs(keys) do save[key] = db[key] end
+			db.cameraModes, db.cameraAuto = true, true
+			for _, key in ipairs({ "cameraScenes", "cameraTriggers", "cameraScriptsPage", "cameraShots", "shoulderCam" }) do db[key] = true end
+			canvas.overviewPaint()
+			Check(row.state and row.state.on and not row.state.held, "Auto Cams: reads on")
+			for _, key in ipairs({ "cameraScenes", "cameraTriggers", "cameraScriptsPage", "cameraShots" }) do
+				Check(ns.Setting(key) == true and not ns.AutoPageOff(key), ("Auto Cams on: %s works"):format(key))
+			end
+			local before = {}
+			for _, key in ipairs(keys) do before[key] = db[key] end
+			Press(row.segment, false)
+			canvas.overviewPaint()
+			Check(db.cameraAuto == false, "Auto Cams: the pill off writes cameraAuto")
+			for _, key in ipairs({ "cameraScenes", "cameraTriggers", "cameraScriptsPage", "cameraShots" }) do
+				Check(ns.Setting(key) == false and ns.AutoPageOff(key), ("Auto Cams off: %s is held off"):format(key))
+				Check(db[key] == true, ("Auto Cams off: %s's own key not written"):format(key))
+			end
+			for _, key in ipairs(keys) do
+				if key ~= "cameraAuto" then Check(db[key] == before[key], ("Auto Cams off: %s unchanged"):format(key)) end
+			end
+			-- (Cameras start on CineMode since 2026-12-18; this check is about Auto Cams, so outside CineMode too.)
+			local heldWas = db.outsideCineCameras
+			db.outsideCineCameras = true
+			Check(ns.Setting("shoulderCam") == true, "Auto Cams off: Shoulder Cam keeps working")
+			db.outsideCineCameras = heldWas
+			Press(row.segment, true)
+			canvas.overviewPaint()
+			Check(db.cameraAuto == true and ns.Setting("cameraScenes") == true, "Auto Cams: the pill on turns the pages back")
+			db.cameraModes = false
+			canvas.overviewPaint()
+			Check(row.state.held and not row.state.on, "Auto Cams: held while Enable Cameras is off")
+			ns.FlipBandSwitch(id)
+			Check(db.cameraAuto == true, "Auto Cams: no flip while held")
+			for _, key in ipairs(keys) do db[key] = save[key] end
 			canvas.overviewPaint()
 		end
 	end

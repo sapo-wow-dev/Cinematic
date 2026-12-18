@@ -67,9 +67,18 @@ local function CamOf(value)
 end
 function ns.CameraValueMode(value) return CamOf(value) end
 
--- (The Scenes, Triggers, Scripts and My Shots pages' switches under Enable
--- Cameras whichever parts load: the switch tree's shape the same. Audit 2026-11-25)
-ns.SetPageMaster({ "cameraScenes", "cameraTriggers", "cameraScriptsPage", "cameraShots" }, "cameraModes")
+-- (Auto Cams, 2026-12-18, the user: a switch on the Auto Cams page, and the Overview's Automatic Cameras
+-- row, over the Scenes, Triggers, Scripts and My Shots pages' switches; itself under Enable Cameras.
+-- Whichever parts load: the switch tree's shape the same. Audit 2026-11-25)
+ns.DEFAULTS.cameraAuto = true
+ns.SetPageMaster({ "cameraAuto" }, "cameraModes")
+ns.SetPageMaster({ "cameraScenes", "cameraTriggers", "cameraScriptsPage", "cameraShots" }, "cameraAuto")
+-- Whether a page of the Auto Cams band is off by its own switch or by Auto Cams (for the code that reads
+-- the page's key itself: Enable Cameras' hold is the director's, as before). A table read each, no garbage.
+function ns.AutoPageOff(key)
+	local db = ns.db
+	return db ~= nil and (db[key] == false or db.cameraAuto == false)
+end
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 
@@ -626,6 +635,7 @@ function ns.CameraRowsOffWhy(cam)
 	local keys = OWN_TRIGGER[cam]
 	if cam == "quest" then keys = { ns.QuestCamEvent and ns.QuestCamEvent() or "Quest" } end
 	if not keys then return "its event's row decides (see the event line)" end
+	if ns.db and ns.db.cameraAuto == false then return "Auto Cams is off" end
 	if ns.db and ns.db.cameraScenes == false then return "the Scenes page is off" end
 	local why = {}
 	for _, key in ipairs(keys) do

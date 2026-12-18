@@ -52,7 +52,7 @@ local gateCache = { version = false, list = {} }
 local function Parts(key)
 	local version = ns.triggerLibVersion or 0
 	-- (The Triggers page off: none of yours for it, TriggerLibrary.lua.)
-	local own = not (ns.db and ns.db.cameraTriggers == false)
+	local own = not ns.AutoPageOff("cameraTriggers")
 	if gateCache.version ~= version or gateCache.own ~= own then
 		gateCache.version, gateCache.own, gateCache.list = version, own, {}
 	end
@@ -264,7 +264,7 @@ function ns.BuiltInSourceOrder(id)
 end
 function ns.ApplyBuiltInOrders()
 	-- (The Triggers page off: their places as we ship them.)
-	local own = not (ns.db and ns.db.cameraTriggers == false)
+	local own = not ns.AutoPageOff("cameraTriggers")
 	for _, source in ipairs(BUILT_IN) do
 		local order = own and ns.BuiltInSourceOrder(source.id) or ns.BUILT_IN_SOURCE_ORDER[source.id]
 		if order ~= source.order then

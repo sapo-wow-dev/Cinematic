@@ -293,16 +293,56 @@ end
 -- (2026-12-18, the user: the Advanced tab goes; Scenes, Triggers and Scripts are
 -- Auto Cams' lines in the left list. No cards made for them, no Advanced tab.)
 Check(making == nil, "Camera: no Advanced cards made (the tab is gone)")
-local PickTab = cameraCanvas and cameraCanvas.PickCameraTab
-Check(PickTab ~= nil, "Camera: its tabs can be picked")
-if PickTab and special then
-	-- (Its title, intro and switch as General had them, after a trip to
-	-- a camera's tab: the hidden switch shown again sat over the tabs, qbcbf.)
-	local heads = cameraCanvas.cameraHeads or {}
-	local before = {}
-	for i, frame in ipairs(heads) do before[i] = frame:IsShown() end
-	Check(#heads == 3 and before[3] == false, "Camera: its own switch hidden (the header's shown)")
-	PickTab(1)
+-- (2026-12-18, the user: General is the Special Cams only, no camera tabs; the cameras are
+-- Camera > Auto Cams' page, id "Camera/Cameras", its own canvas: the cameras, then the
+-- band's Scenes, Triggers and Scripts as cards.)
+-- (rawget: the offline frames answer any missing field with a stand-in.)
+Check(cameraCanvas and rawget(cameraCanvas, "PickCameraTab") == nil, "Camera General: no camera tabs (they are Auto Cams')")
+do
+	local autoCanvas = ns.settingsCanvases["Camera/Cameras"]
+	Check(autoCanvas ~= nil and autoCanvas ~= cameraCanvas and rawget(autoCanvas, "ShowBand") == nil, "Camera/Cameras: a page of its own, not the shared band page")
+	ns.OpenOptions("Camera/Cameras")
+	Check(autoCanvas and rawget(autoCanvas, "PickCameraTab") ~= nil, "Camera/Cameras: its camera tabs can be picked")
+	-- (2026-12-18, the user: "no toggle for auto cams": the page's switch, cameraAuto, by its title; one click
+	-- flips only that key, held with Enable Cameras off.)
+	local toggle = autoCanvas and rawget(autoCanvas, "autoSwitch")
+	Check(toggle ~= nil and toggle:IsShown() and toggle.key == "cameraAuto", "Camera/Cameras: a switch by its title, cameraAuto")
+	if toggle then
+		local db = ns.GetDB()
+		local keep = { db.cameraModes, db.cameraAuto, db.cameraScenes, db.cameraTriggers, db.cameraScriptsPage, db.cameraShots, db.shoulderCam }
+		db.cameraModes, db.cameraAuto = true, true
+		toggle:GetScript("OnClick")(toggle)
+		Check(db.cameraAuto == false, "Camera/Cameras: its switch off writes cameraAuto")
+		Check(db.cameraScenes == keep[3] and db.cameraTriggers == keep[4] and db.cameraScriptsPage == keep[5]
+			and db.cameraShots == keep[6] and db.shoulderCam == keep[7], "Camera/Cameras: its switch writes no page's own key")
+		toggle:GetScript("OnClick")(toggle)
+		Check(db.cameraAuto == true, "Camera/Cameras: its switch on again")
+		db.cameraModes = keep[1]
+		db.cameraAuto = keep[2]
+	end
+	if autoCanvas and rawget(autoCanvas, "PickCameraTab") then
+		ns.OpenOptions("Camera/Cameras")
+		autoCanvas.PickCameraTab(1)
+		local shownTiles = 0
+		for _, tile in ipairs(autoCanvas.cameraTiles) do if tile:IsShown() then shownTiles = shownTiles + 1 end end
+		Check(shownTiles >= 12, "Camera/Cameras: the cameras' rows shown (" .. shownTiles .. ", + New camera too)")
+		Check(autoCanvas.cameraGrid:IsShown(), "Camera/Cameras: the cameras' list shows")
+		local cards = autoCanvas.cameraCards()
+		local names = {}
+		for _, card in ipairs(cards and cards.cards or {}) do names[#names + 1] = card.entry.open end
+		table.sort(names)
+		local text = table.concat(names, ",")
+		Check(text:find("Scenes", 1, true) and text:find("Triggers", 1, true) and text:find("Camera Scripts", 1, true),
+			"Camera/Cameras: Scenes, Triggers and Scripts as cards under the cameras: " .. text)
+		autoCanvas.PickCameraTab(2, "flight")
+		Check(not cards:IsShown() and not autoCanvas.cameraGrid:IsShown(), "Camera/Cameras: a camera's tab open, the list and the cards away")
+		autoCanvas.PickCameraTab(1)
+		Check(cards:IsShown() and autoCanvas.cameraGrid:IsShown(), "Camera/Cameras: back on the first tab, both again")
+	end
+end
+if special then
+	ns.OpenOptions("Cameras")
+	special.Refresh()
 	Check(special:IsShown(), "Camera: General shows the Special Cams'")
 	local shown, opened = SpecialTiles()
 	Check(shown == wantSpecial, "Camera General: Special Cams' tiles " .. shown)
@@ -311,9 +351,10 @@ if PickTab and special then
 	-- audit 2026-12-10, Tools/audits/2026-12-10-camera-special-tile-right-click.md.)
 	local _, openedRight = SpecialTiles("RightButton")
 	Check(openedRight == "", "Camera General: a right click on a tile opens no page: " .. openedRight)
-	local same = true
-	for i, frame in ipairs(heads) do same = same and frame:IsShown() == before[i] end
-	Check(same, "Camera: back on General, its title, intro and switch as they were")
+	-- (The pages left: the checks below read which page shows.)
+	cameraCanvas:Hide()
+	ns.settingsCanvases["Camera/Cameras"]:Hide()
+	ns.OpenOptions("")
 end
 -- The band of the pages that make cameras shows "Auto Cams", its id still
 -- Cameras (2026-12-06, the user: "Camera and Cameras is too confusing").
@@ -814,7 +855,9 @@ for _, id in ipairs(bandIds) do
 	ns.OpenOptions(id)
 	local page = ns.settingsCanvases[id]
 	Check(page and page.bandShown == id and page:IsShown(), id .. ": ns.OpenOptions opens it")
-	local list = page and page.bandLists[id]
+	-- (Camera/Cameras, 2026-12-18: Auto Cams' own page, its cards under the cameras.)
+	local lists = page and rawget(page, "bandLists")
+	local list = lists and lists[id] or (page and rawget(page, "cameraCards") and page.cameraCards() or nil)
 	Check(list ~= nil and list ~= false and list:IsShown(), id .. ": its cards made and shown")
 	-- (No Turn all off / on button: the user took it out 2026-12-06.)
 	local turnAll = 0

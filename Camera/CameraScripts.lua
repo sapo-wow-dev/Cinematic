@@ -1161,13 +1161,13 @@ end
 -- settings sweep, Dev/Sweep.lua, found it; Migrations.lua step 23 moves it.)
 ns.DEFAULTS.cameraScriptsPage = true
 function ns.ScriptBlocked(value)
-	return type(value) == "string" and ns.db ~= nil and ns.db.cameraScriptsPage == false
+	return type(value) == "string" and ns.AutoPageOff("cameraScriptsPage")
 		and value:find("^script:u%d+$") ~= nil
 end
 -- The script a camera plays (by id): as its page has it, or with the page
 -- off, a built-in one as we ship it and none of yours.
 function ns.CameraScriptToPlay(id)
-	if id == "skyride" or not (ns.db and ns.db.cameraScriptsPage == false) then return ns.FindCameraScript(id) end
+	if id == "skyride" or not ns.AutoPageOff("cameraScriptsPage") then return ns.FindCameraScript(id) end
 	for _, each in ipairs(BUILT_IN) do
 		if each.id == id then
 			local script = ns.CleanCameraScript(each.make(), each.id, true)

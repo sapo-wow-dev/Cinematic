@@ -27,11 +27,11 @@ local function Check(ok, text)
 end
 if ns.MakeLazyPages then ns.MakeLazyPages("camerapagebuttons test") end
 RunTimers()
-ns.OpenOptions("Cameras")
+ns.OpenOptions("Camera/Cameras") -- (Camera > Auto Cams, 2026-12-18: the cameras are its page's)
 RunTimers()
 local db = ns.GetDB()
 db.cameraModes, db.cameraScenes = true, true
-local canvas = ns.settingsCanvases.Cameras
+local canvas = ns.settingsCanvases["Camera/Cameras"]
 canvas.PickCameraTab(1)
 local b = canvas.cameraViewButtons
 Check(b and b.run and b.copy and b.rename and b.delete, "the tab's buttons are there")

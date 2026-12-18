@@ -938,10 +938,11 @@ local function CameraTabs(r)
 	if not (ns.OpenOptions and canvas) then return r:Skip("no Cameras page (Cameras left out?)") end
 	ns.OpenOptions("Cameras")
 	r:Sleep(0.8)
-	local Pick = canvas.PickCameraTab
-	-- (The Special Cams are tiles of the camera grid since 2026-12-10, the
-	-- user: "make shoulder cam an icon like the auto cam section": the grid
-	-- is checked, Special Cams tiles and automatic cameras together.)
+	-- (2026-12-18, the user: General is the Special Cams only; the cameras and the Scenes,
+	-- Triggers and Scripts cards are Camera > Auto Cams' own page, "Camera/Cameras": checked
+	-- after General, below. Not run in game yet.)
+	local auto = ns.settingsCanvases and ns.settingsCanvases["Camera/Cameras"]
+	local Pick = auto and auto.PickCameraTab
 	local special = canvas.cameraGrid
 	-- (2026-12-18: no Advanced tab, no cards for Scenes, Triggers, Scripts: Auto Cams' lines.)
 	local making = ns.hubCardsMade and ns.hubCardsMade["Camera:Cameras"]
@@ -1098,27 +1099,40 @@ local function CameraTabs(r)
 			#found == 0 and "none" or table.concat(found, ", ")))
 	end
 	NoBacking("General")
-	Pick(1)
 	r:Sleep(0.4)
-	local switch = canvas.cameraHeads and canvas.cameraHeads[3]
-	r:Verdict(switch ~= nil and not switch:IsVisible(),
-		"General: the page's own switch stays hidden (the header's shown): " .. tostring(switch and switch:IsVisible()))
-	r:Verdict(special:IsVisible(), "General: the camera grid " .. tostring(special:IsVisible()))
+	r:Verdict(special:IsVisible(), "General: the Special Cams' grid " .. tostring(special:IsVisible()))
 	local shoulderTile = false
 	for _, tile in ipairs(canvas.specialTiles or {}) do
 		if tile:IsVisible() and tile.page == "Shoulder Cam" then shoulderTile = true end
 	end
-	r:Verdict(shoulderTile, "General: Shoulder Cam is a tile above the automatic cameras: " .. tostring(shoulderTile))
+	r:Verdict(shoulderTile, "General: Shoulder Cam is a Special Cams tile: " .. tostring(shoulderTile))
 	Look("General, Special Cams", special)
 	Below("General", special)
 	if kitBox then kitBox:Hide() end
-	r:Shot("Camera > General: Special Cams, then automatic cameras", { behind = _G.SettingsPanel })
+	r:Shot("Camera > General: the Special Cams only", { behind = _G.SettingsPanel })
 	if kitBox then kitBox:Show() end
 	-- (As a player sees it: no kit panel behind the window, the game's own
 	-- window back alone, as on its own pages.)
 	r:Sleep(0.3)
 	if kitBox then kitBox:Hide() end
 	r:Shot("Camera > General as a player sees it (no test background behind the window)")
+	if kitBox then kitBox:Show() end
+	-- Auto Cams: the cameras, Your cams, then Scenes, Triggers and Scripts as cards under them.
+	ns.OpenOptions("Camera/Cameras")
+	r:Sleep(0.8)
+	Pick(1)
+	r:Sleep(0.4)
+	local cards = auto.cameraCards and auto.cameraCards()
+	r:Verdict(auto.cameraGrid:IsVisible() and cards ~= nil and cards:IsVisible(),
+		"Auto Cams: the cameras' list and the cards under it show")
+	if cards then
+		local gap = auto.cameraGrid:GetBottom() - cards:GetTop()
+		r:Verdict(gap >= 6 and gap <= 60, ("Auto Cams: the cards sit under the list, %.0f apart"):format(gap))
+		local hits = r:Overlaps(cards, auto.content or auto)
+		r:Verdict(#hits == 0, "Auto Cams: the cards overlap nothing: " .. (#hits == 0 and "none" or table.concat(hits, "; ")))
+	end
+	if kitBox then kitBox:Hide() end
+	r:Shot("Camera > Auto Cams: the cameras, Your cams, then Scenes, Triggers and Scripts", { behind = _G.SettingsPanel })
 	if kitBox then kitBox:Show() end
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 		pcall(HideUIPanel, _G.SettingsPanel)
@@ -1149,19 +1163,26 @@ local function CameraToggles(r)
 	if shoulderKey then r:Set(shoulderKey, db[shoulderKey]) end
 	r:Set("cameraModes", true)
 	r:Set("cameraScenes", true)
+	-- (2026-12-18, the user: General is the Special Cams only, the cameras are Camera > Auto Cams'
+	-- page, "Camera/Cameras": `general` and `canvas`. Not run in game yet.)
+	local general = canvas
+	canvas = ns.settingsCanvases["Camera/Cameras"]
+	if not canvas then return r:Skip("no Auto Cams page (Cameras left out?)") end
 	ns.OpenOptions("Cameras")
 	r:Sleep(0.8)
-	canvas.PickCameraTab(1)
-	r:Sleep(0.4)
-	if not canvas.cameraTiles then return r:Fail("no camera tiles to look at (reload?)") end
-	local root = canvas.content or canvas
 	local all, fish, shoulder = {}, nil, nil
-	for _, tile in ipairs(canvas.specialTiles or {}) do
+	for _, tile in ipairs(general.specialTiles or {}) do
 		if tile:IsVisible() then
 			all[#all + 1] = tile
 			if tile.page == "Shoulder Cam" then shoulder = tile end
 		end
 	end
+	ns.OpenOptions("Camera/Cameras")
+	r:Sleep(0.8)
+	canvas.PickCameraTab(1)
+	r:Sleep(0.4)
+	if not canvas.cameraTiles then return r:Fail("no camera tiles to look at (reload?)") end
+	local root = canvas.content or canvas
 	for _, tile in ipairs(canvas.cameraTiles) do
 		if tile:IsVisible() then
 			all[#all + 1] = tile
@@ -1192,7 +1213,7 @@ local function CameraToggles(r)
 	local range = canvas.scroll and canvas.scroll:GetVerticalScrollRange() or 0
 	r:Log(("  page: content %.1f tall, the view %.1f, scroll range %.1f"):format(root:GetHeight(),
 		canvas.scroll and canvas.scroll:GetHeight() or 0, range))
-	if #all - #(canvas.specialTiles or {}) <= 18 then
+	if #all - #(general.specialTiles or {}) <= 18 then
 		r:Verdict(range < 0.5, ("nothing to scroll to: range %.1f"):format(range))
 	end
 	local function Shot(label)
@@ -1201,7 +1222,7 @@ local function CameraToggles(r)
 		r:Shot(label, { behind = _G.SettingsPanel })
 		if kitBox then kitBox:Show() end
 	end
-	Shot("Camera > General: a switch under each camera")
+	Shot("Camera > Auto Cams: a switch beside each camera")
 	local function Close()
 		if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 			pcall(HideUIPanel, _G.SettingsPanel)
@@ -1221,7 +1242,7 @@ local function CameraToggles(r)
 		local middle, now = Scenes(), fish.switch.on
 		r:Verdict(now == not was and middle ~= before, ("Fish camera: a click turns it %s (was %s)"):format(
 			now and "on" or "off", was and "on" or "off"))
-		Shot("Camera > General: the Fish camera's switch flipped")
+		Shot("Camera > Auto Cams: the Fish camera's switch flipped")
 		fish.switch:Click()
 		r:Sleep(0.3)
 		r:Verdict(Scenes() == before and fish.switch.on == was, "Fish camera: a second click, every scene as it was: " ..
@@ -1229,6 +1250,9 @@ local function CameraToggles(r)
 	else
 		r:Skip("Fish camera: in no scene here, no switch to click")
 	end
+	-- (Its tile paints only while General shows: that page for this.)
+	ns.OpenOptions("Cameras")
+	r:Sleep(0.6)
 	if shoulder and shoulder.switch and shoulderKey then
 		local was = db[shoulderKey] and true or false
 		shoulder.switch:Click()
@@ -1241,6 +1265,8 @@ local function CameraToggles(r)
 	else
 		r:Fail("Shoulder Cam: no switch on its tile")
 	end
+	ns.OpenOptions("Camera/Cameras")
+	r:Sleep(0.6)
 	r:Set("cameraScenes", false)
 	ns.lowHealthKit.Refresh() -- (as the Scenes page's own switch does)
 	r:Sleep(0.4)
@@ -1251,7 +1277,7 @@ local function CameraToggles(r)
 	if fish and fish.switch then fish.switch:Click() end
 	r:Sleep(0.2)
 	r:Verdict(greyed >= 8 and Scenes() == before, ("Scenes page off: %d switches greyed, a click changes nothing"):format(greyed))
-	Shot("Camera > General with the Scenes page off: the switches greyed")
+	Shot("Camera > Auto Cams with the Scenes page off: the switches greyed")
 	r:Set("cameraScenes", true)
 	r:Sleep(0.3)
 	Close()
@@ -1265,10 +1291,11 @@ end
 -- camera is removed by the test itself). Which scenes go back to no camera,
 -- the names: Tools/offline/camerapagebuttons.lua.
 local function CameraView(r)
-	local canvas = ns.settingsCanvases and ns.settingsCanvases.Cameras
-	if not (ns.OpenOptions and canvas) then return r:Skip("no Cameras page (Cameras left out?)") end
+	-- (Camera > Auto Cams' page since 2026-12-18, id "Camera/Cameras": the cameras' tabs are its.)
+	local canvas = ns.settingsCanvases and ns.settingsCanvases["Camera/Cameras"]
+	if not (ns.OpenOptions and canvas) then return r:Skip("no Auto Cams page (Cameras left out?)") end
 	r:Set("cameraModes", true)
-	ns.OpenOptions("Cameras")
+	ns.OpenOptions("Camera/Cameras")
 	r:Sleep(0.8)
 	-- (Made as the page is first opened: looked up after it.)
 	local b = canvas.cameraViewButtons

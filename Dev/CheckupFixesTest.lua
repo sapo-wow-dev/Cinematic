@@ -498,7 +498,7 @@ end
 local function Flip(r, camera)
 	ns.db.cameraModes, ns.db.cameraScenes = true, true
 	if ns.BumpSettings then ns.BumpSettings() end
-	local canvas = ns.PageCanvas and ns.PageCanvas("Cameras") or ns.settingsCanvases.Cameras
+	local canvas = ns.settingsCanvases["Camera/Cameras"] -- (Auto Cams' page: the cameras, since 2026-12-18)
 	canvas.PickCameraTab(1)
 	canvas.cameraGrid.Refresh()
 	for _, tile in ipairs(canvas.cameraTiles or {}) do

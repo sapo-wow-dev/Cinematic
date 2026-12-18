@@ -38,7 +38,7 @@ local WIDE_FROM = 560 -- (a page this wide: two columns, all on one screen; narr
 -- the hub's order, taken where this client has the page.
 local TILES = {
 	{ hub = "UI Manager", label = "Interface", general = "HUD:hud", about = "The parts of your screen CineMode fades." },
-	{ hub = "Camera", label = "Camera", general = "Cameras", about = "How the camera moves and frames you.",
+	{ hub = "Camera", label = "Cameras", general = "Cameras", about = "How the camera moves and frames you.",
 		holdBand = "Cameras" },
 	{ hub = "Atmosphere", label = "Atmosphere", general = "Effects", about = "Color, weather, sound and screen effects." },
 	{ hub = "Visions", label = "Visions", general = "Visions General", about = "Screen cues for what happens to you." },
@@ -331,13 +331,22 @@ function ns.MakeOverviewInto(parent, kit)
 		local function States(hub)
 			for key in pairs(scratch) do scratch[key] = nil end
 			local pages = ns.HubCardPages(hub) or {}
+			-- (A band's own switch is a row too: Camera's Auto Cams, by the band's id: Options.lua's BAND_SWITCH.)
+			for id, def in pairs(ns.BAND_SWITCH or {}) do
+				if def.hub == hub then
+					local state = ns.BandSwitchState(id)
+					if state then pages[#pages + 1] = state end
+				end
+			end
 			for _, page in ipairs(pages) do scratch[page.name] = page end
 			return scratch, pages
 		end
 
 		local function Pick(state, want)
 			if not state or InertLine(state) then return end
-			if (state.on and true or false) ~= want then ns.FlipPageSwitch(state.name) end
+			if (state.on and true or false) ~= want then
+				if ns.BAND_SWITCH and ns.BAND_SWITCH[state.name] then ns.FlipBandSwitch(state.name) else ns.FlipPageSwitch(state.name) end
+			end
 			Repaint()
 			PaintCine()
 		end
@@ -526,7 +535,8 @@ function ns.MakeOverviewInto(parent, kit)
 			-- Shoulder and Skyriding Cam; each keeps its own switch on its page.)
 			for _, page in ipairs(pages) do
 				if page.name ~= def.general and page.hasSwitch and not page.dev
-					and not (def.holdBand and general and general.hasSwitch and page.section == def.holdBand) then
+					and not (def.holdBand and general and general.hasSwitch and page.section == def.holdBand
+					and not (ns.BAND_SWITCH and ns.BAND_SWITCH[page.name])) then
 					if page.name == LEAD_ROW.page and page.section == LEAD_ROW.band then
 						-- (The Tint section's own line: no heading, the tint's Show in dropdown on it,
 						-- its other pages indented under it.)
@@ -709,7 +719,10 @@ function ns.MakeOverviewInto(parent, kit)
 		local PLAIN_PILL = { Nameplates = true, Tint = true, Letterbox = true, Audio = true,
 			["Heal Vision"] = true, ["Damage Vision"] = true, ["Vitals Vision"] = true, ["Quest Vision"] = true,
 			["Roll Vision"] = true, ["Teleport Vision"] = true, ["Duel Vision"] = true, ["Emote Vision"] = true,
-			["Card Vision"] = true, ["Death Vision"] = true }
+			["Card Vision"] = true, ["Death Vision"] = true,
+			-- (Camera, 2026-12-18, the user: only the heading has Off / CineMode / Always, the rows plain pills;
+			-- Shoulder and Skyriding Cam keep their own outside-CineMode tick on their pages.)
+			["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
 		local function TicksFor(name)
 			if PLAIN_PILL[name] or not ns.OutsideTicksOf then return nil end
 			return ns.OutsideTicksOf(name)

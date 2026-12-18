@@ -24,12 +24,12 @@ end)
 RunTimers()
 if ns.MakeLazyPages then ns.MakeLazyPages("groupkept matrix") end
 RunTimers()
-ns.OpenOptions("Cameras")
+ns.OpenOptions("Camera/Cameras") -- (Camera > Auto Cams, 2026-12-18: the cameras are its page's)
 RunTimers()
 ns.SwitchProfileLayout = function() end -- (Edit Mode layouts: no part of this, the stand-in has no screen size)
 local db = ns.GetDB()
 db.profileChosen = true
-local canvas = ns.settingsCanvases.Cameras
+local canvas = ns.settingsCanvases["Camera/Cameras"]
 local HOME = ns.ActiveProfile()
 ns.NewProfile("Kept A")
 RunTimers()

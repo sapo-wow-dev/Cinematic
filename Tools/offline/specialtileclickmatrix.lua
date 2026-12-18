@@ -13,7 +13,7 @@ end)
 if ns.MakeLazyPages then ns.MakeLazyPages("specialtileclick test") end
 ns.OpenOptions("Cameras")
 local canvas = ns.settingsCanvases.Cameras
-if canvas and canvas.PickCameraTab then canvas.PickCameraTab(1) end
+if canvas and canvas.cameraGrid then canvas.cameraGrid.Refresh() end -- (General: the Special Cams only since 2026-12-18)
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({

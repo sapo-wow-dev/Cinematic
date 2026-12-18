@@ -5799,6 +5799,10 @@ do
 		-- on left the look greyed by it. Checkup 2026-12-11.)
 		local db = ns.GetDB()
 		if db and db.styleGeneral == false then return L["Off with the General page's switch."] end
+		-- (The Auto Cams pages under their own switch, 2026-12-18: Enable Cameras off says its own first.)
+		if db and db.cameraAuto == false and db.cameraModes ~= false and ns.PageSwitchOf(key or "") == "cameraAuto" then
+			return L["Off with the Auto Cams switch."]
+		end
 		return key and ns.FeatureHeldOff(key) and L["Off with this page's switch."] or L["Off with the General page's switch."]
 	end
 	ns.HeldSwitchLine = HeldLine
@@ -6532,32 +6536,44 @@ do
 				end
 				local page, n = nil, 0
 				local hubLabel = L[hub.label or hub.name]
+				local function Put(canvas, id)
+					canvas:SetParent(hub.host)
+					canvas:ClearAllPoints()
+					canvas:SetAllPoints(hub.host)
+					canvas:Hide()
+					canvas.name, canvas.pageName = hubLabel, id
+					ns.WatchSettingsCanvas(canvas)
+				end
 				local function Add(id, band, sub, icon)
 					if ns.bandPages[id] then return end
-					if not page then
-						page = ns.MakeBandPage(hub.name)
-						page:SetParent(hub.host)
-						page:ClearAllPoints()
-						page:SetAllPoints(hub.host)
-						page:Hide()
-						page.name, page.pageName = hubLabel, id
-						ns.WatchSettingsCanvas(page)
+					-- (2026-12-18, the user: Camera > Auto Cams shows the cameras that play by
+					-- themselves plus Scenes, Triggers and Scripts: a page of its own, made by
+					-- ns.MakeAutoCamsPage, in the shared page's place. Nil: the shared one.)
+					local host = id == "Camera/Cameras" and ns.MakeAutoCamsPage and ns.MakeAutoCamsPage()
+					if host then
+						Put(host, id)
+					else
+						if not page then
+							page = ns.MakeBandPage(hub.name)
+							Put(page, id)
+						end
+						host = page
 					end
 					local label = sub and L[sub] or ns.BandLabel(band)
-					local tile = CreateTile(hub, page, id, icon, label)
+					local tile = CreateTile(hub, host, id, icon, label)
 					tile:Hide()
 					n = n + 1
 					tile.order = #hub.pages + 1 + n / 100
 					tile.band, tile.section, tile.sub = band, band, sub
 					tile.noSwitch, tile.noDot, tile.bandPage = true, true, true
-					tile.onSelect = function() page.ShowBand(id, band, sub, label) end
+					tile.onSelect = function() if host.ShowBand then host.ShowBand(id, band, sub, label) end end
 					byName[id] = tile
 					ns.bandPages[id] = true
 					ns.settingsCanvases = ns.settingsCanvases or {}
-					ns.settingsCanvases[id] = page
+					ns.settingsCanvases[id] = host
 					-- (Found by its path, as the top line reads it: Visions > Combat.)
 					local name = hubLabel .. " > " .. ns.BandLabel(band) .. (sub and (" > " .. label) or "")
-					local searchPage = { name = name, key = id, canvas = page, order = tile.order }
+					local searchPage = { name = name, key = id, canvas = host, order = tile.order }
 					searchPages[#searchPages + 1] = searchPage
 					hub.searchPages[#hub.searchPages + 1] = searchPage
 				end
@@ -10417,7 +10433,8 @@ function PageMakers.CreateCamerasPanel()
 			-- The Scenes, Triggers and Scripts cards of the Advanced tab went
 			-- 2026-12-18: those pages are Auto Cams' lines in the left list.)
 			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
-			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, nil)
+			-- (2026-12-18, the user: General is the Special Cams only; the cameras are Auto Cams'.)
+			ns.SpecialCamsPage(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch)
 			cameraCanvas:SetScript("OnShow", PageShown(function()
 				Refresh()
 			end, cameraContent))
@@ -20879,6 +20896,29 @@ end
 -- shows that band's cards, made the first time and kept, only painted
 -- again after (and as the page shows). Nothing per frame.
 -- (On ns: this file's main chunk is near Lua's 200 locals.)
+-- A band's own switch on its page (2026-12-18, the user: Auto Cams had none): by the band's id, the key
+-- of the switch by its title (Auto Cams' page: ns.MakeAutoCamsPage). It holds the pages of the band (their
+-- keys' master, Core.lua's PAGE_SWITCH).
+ns.BAND_SWITCH = { ["Camera/Cameras"] = { key = "cameraAuto", label = "Auto Cams", hub = "Camera", band = "Cameras",
+	icon = "Interface\\Icons\\Spell_Holy_MindVision", tip = "Turns Scenes, Triggers, Scripts and My Shots on or off." } }
+-- A band switch as the Overview reads it (a page's state, as ns.HubPageStates gives one): its row's name is
+-- the band's id. Held while the switch over it (Enable Cameras) is off.
+function ns.BandSwitchState(id)
+	local def = ns.BAND_SWITCH[id]
+	local db = ns.GetDB()
+	if not def or not db then return nil end
+	local held = ns.MasterOff(def.key, db) and true or false
+	return { name = id, label = L[def.label], icon = def.icon, hasSwitch = true, section = def.band, key = def.key,
+		on = not held and db[def.key] ~= false, held = held, fixed = held }
+end
+function ns.FlipBandSwitch(id)
+	local def = ns.BAND_SWITCH[id]
+	local db = ns.GetDB()
+	if not def or not db or ns.MasterOff(def.key, db) then return end
+	db[def.key] = db[def.key] == false
+	Refresh()
+	if ns.PaintPageSwitches then ns.PaintPageSwitches() end
+end
 function ns.MakeBandPage(hubName)
 	local canvas, content = CreateScrollPage(true)
 	local title = Label(content, "GameFontNormalLarge", "")
@@ -20912,6 +20952,37 @@ function ns.MakeBandPage(hubName)
 		Refresh()
 		Paint()
 	end, content))
+	return canvas, content
+end
+
+-- Camera > Auto Cams' page (2026-12-18, the user: "it should be these plus those"): the
+-- cameras that play by themselves and Your cams (CameraManager.lua), then the band's
+-- Scenes, Triggers and Scripts as cards. In the shared band page's place for that one
+-- band (ns.AddBandPages); nil with Cameras left out, so the shared page serves. Made at
+-- login: its frames (the title); the cameras and cards the first time it's needed.
+-- (On ns: this file's main chunk is near Lua's 200 locals.)
+function ns.MakeAutoCamsPage()
+	if not (ns.CameraManager and ns.ModuleLoaded("cameras")) then return end
+	local canvas, content = CreateScrollPage()
+	local title = Label(content, "GameFontNormalLarge", ns.BandLabel("Cameras"))
+	title:SetPoint("TOPLEFT", 16, -16)
+	canvas.bandShown = "Camera/Cameras" -- (what ns.ShownOptionsPage and the checks read, as the shared page's)
+	lazyPages.Add(canvas, "Auto Cams", function()
+		-- (The title is the grid's helper: it sits over the grid, no other intro here.)
+		-- (Its own switch, cameraAuto, by the title and on the tab (tabFlip), over Scenes, Triggers, Scripts and
+		-- My Shots: the user, 2026-12-18, "no toggle for auto cams". ns.BAND_SWITCH: the Overview's row.)
+		local def = ns.BAND_SWITCH["Camera/Cameras"]
+		PageSwitch(content, def.key, L[def.label], L[def.tip], title)
+		local own = pageSwitches[content]
+		own.at, own.tip = { content, title }, L[def.tip]
+		MakeHeaderSwitch(content, own)
+		canvas.autoSwitch = own.header -- (the checks': Tools/offline/hubcards.lua)
+		ns.CameraManager(ns.lowHealthKit, canvas, content, title, nil, nil, title, L["Auto Cams"], def.key)
+		canvas:SetScript("OnShow", PageShown(function()
+			Refresh()
+		end, content))
+	end)
+	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	return canvas, content
 end
 
