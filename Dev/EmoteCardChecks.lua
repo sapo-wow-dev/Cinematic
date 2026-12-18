@@ -210,6 +210,14 @@ local function Shape(card, case)
 			end
 		end
 	end
+	-- The drain line too: on a backing, not floating in the air under the tray (2026-12-18, the recipe toast).
+	if card.bar and card.bar:IsShown() and Rect(card.bar) and look ~= "wheel" then
+		local held, line = false, Rect(card.bar)
+		for _, back in ipairs(backings) do
+			if Holds(back, line) then held = true break end
+		end
+		if not held then bad[#bad + 1] = "hanging in the air: the drain line is not inside any panel, tray or art" end
+	end
 	-- Sticking out: no emote and no word past the card's own edge (the wheel's side emotes and a long
 	-- name did, run q90b0), and no word in the last 10 of an art look's piece (its border: the scroll's name touched it).
 	if cardBox then

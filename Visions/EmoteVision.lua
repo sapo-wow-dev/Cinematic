@@ -2187,7 +2187,7 @@ function ns.EmoteVisionLay(moment, emotes)
 		end
 		ns.EmoteFitText(card.line, style.lineAt and style.lineAt[3] or (aw - left - right), lineTop, style.textBottom)
 		card.textBottom = style.textBottom -- (Dev's checks read it)
-		local barIn
+		local barIn, barY
 		if style.stack then
 			local stack = style.stack
 			for i, button in ipairs(buttons) do
@@ -2210,16 +2210,18 @@ function ns.EmoteVisionLay(moment, emotes)
 				card.tray:ClearAllPoints()
 				card.tray:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -trayTop)
 				card.tray:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, -trayTop)
-				card.tray:SetHeight(rowsHigh + 12)
-				top = trayTop + rowsHigh + 14
+				-- (The tray takes the drain line too: it floated in the air under the tray, 2026-12-18.)
+				card.tray:SetHeight(rowsHigh + 20)
+				top = trayTop + rowsHigh + 22
+				barY = 13
 			else
 				top = top + Rows(buttons, aw / 2, top, aw - 16)
 			end
-			height = top + 12
-			barIn = 8
+			height = top + (barY and 6 or 12)
+			barIn = barY and 14 or 8
 		end
 		card.barWidth = aw - barIn * 2
-		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", barIn, style.stack and 8 or 4)
+		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", barIn, barY or (style.stack and 8 or 4))
 		card.panel:ClearAllPoints()
 		card.panel:SetAllPoints()
 	else
