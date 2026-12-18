@@ -510,7 +510,7 @@ local function Reading(step, x, y)
 	local want = WorkedOut(step[1])
 	local factor = shift and math.abs(want) > 0.001 and shift / want or nil
 	if factor then sweep.readings[#sweep.readings + 1] = factor end
-	if sweep.name == "height" then
+	if sweep.name == "height" or sweep.name == "heightup" or sweep.name == "heighttop" then
 		-- (y: -1 the bottom, 1 the top; "down" = how far below the screen's
 		-- middle, % of half its height. The tilt read back as the game has it.)
 		local pitch, pad = GetCVar("test_cameraDynamicPitch"), GetCVar("test_cameraDynamicPitchBaseFovPad")
@@ -601,6 +601,34 @@ do
 		end
 	end
 	SWEEPS.height = steps
+	-- (heightup: the pads ABOVE 0.4, for a Vertical offset that sits you
+	-- higher than the game does (a player's wish, 2026-12-18). Rule
+	-- forever.dynamicpitch.pad-curve has 0.7 only. Per zoom: the tilt off,
+	-- then each pad up to 2 (is there a top? does 15 yd ever sit higher than
+	-- the tilt off?), then 0.4 and the tilt off again (drift).)
+	local up = {}
+	for _, zoom in ipairs({ 8, 4, 15 }) do
+		up[#up + 1] = { 0, zoom, { [P] = "0", [PAD] = "0.4" } }
+		for _, pad in ipairs({ "0.4", "0.55", "0.7", "0.85", "1", "1.25", "1.5", "2" }) do
+			up[#up + 1] = { 0, nil, { [P] = "1", [PAD] = pad } }
+		end
+		up[#up + 1] = { 0, nil, { [P] = "0", [PAD] = "0.4" } }
+	end
+	SWEEPS.heightup = up
+	-- (heighttop: run qf193 found the pad capped at 1 (the game says "Value
+	-- out of range (0 - 1)"), 0.85 sitting you higher than the tilt off at 8
+	-- and 15 yd and pad 1 back at the tilt off's height. Where between 0.85
+	-- and 1 does it turn, and what does 4 yd do (qf193's 4 yd steps ran with
+	-- the character moved sideways, x 0.49)? Each zoom: off, the pads, off.)
+	local top = {}
+	for _, zoom in ipairs({ 8, 4, 12 }) do
+		top[#top + 1] = { 0, zoom, { [P] = "0", [PAD] = "0.4" } }
+		for _, pad in ipairs({ "0.85", "0.9", "0.95", "0.98", "1" }) do
+			top[#top + 1] = { 0, nil, { [P] = "1", [PAD] = pad } }
+		end
+		top[#top + 1] = { 0, nil, { [P] = "0", [PAD] = "0.4" } }
+	end
+	SWEEPS.heighttop = top
 end
 
 local function Sweep(what)
@@ -646,7 +674,7 @@ local function Sweep(what)
 		held = { offset = GetCVar(SHOULDER), centered = GetCVar(CENTERED), zoom = Zoom(),
 			bubbles = what == "calibrate" and GetCVar("chatBubbles") or nil,
 			reduce = what == "calibrate" and GetCVar(REDUCE) or nil } }
-	if what == "height" then
+	if what == "height" or what == "heightup" or what == "heighttop" then
 		local held = {}
 		for _, name in ipairs({ "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad", "chatBubbles", REDUCE }) do
 			held[name] = GetCVar(name)
@@ -8217,6 +8245,16 @@ local function KitHeight(r)
 	r:Shot(("Height on screen 100%% at %.1f yards: you, and the frames under you"):format(Zoom()))
 	Apply(0.5)
 	r:Verdict(Num(P) == 1 and Num(PAD) == 0.3, ("50%%: tilt %s pad %s (want 1, 0.3)"):format(Text(Num(P)), Text(Num(PAD))))
+	-- (Under 0, higher than the game puts you, 2026-12-18: the pad from this
+	-- zoom's tilt-off pad up to 0.85 at -100%, rule forever.dynamicpitch.pad-high-cap.)
+	Apply(-1)
+	r:Verdict(Num(P) == 1 and Num(PAD) == 0.85, ("-100%%: tilt %s pad %s (want 1, 0.85)"):format(Text(Num(P)), Text(Num(PAD))))
+	r:Sleep(1)
+	r:Shot(("Vertical offset -100%% at %.1f yards: higher than the game puts you"):format(Zoom()))
+	Apply(-0.5)
+	local wantHalf = tonumber(ns.ShoulderTilt.Pad(-0.5, 1, Zoom()))
+	r:Verdict(Num(P) == 1 and wantHalf and math.abs((Num(PAD) or 0) - wantHalf) < 0.003 and wantHalf < 0.85,
+		("-50%%: tilt %s pad %s (want 1, %s)"):format(Text(Num(P)), Text(Num(PAD)), Text(wantHalf)))
 	Apply(0)
 	r:Verdict(Num(P) == wasP and Num(PAD) == wasPad, ("0%%: tilt %s pad %s (want yours back: %s, %s)"):format(
 		Text(Num(P)), Text(Num(PAD)), Text(wasP), Text(wasPad)))
@@ -9191,6 +9229,12 @@ local kitDef = ns.TestKit and ns.TestKit.Define({
 		{ key = "heightsweep", title = "how low the game's camera tilt puts you on screen, per strength and zoom (sweep height)",
 			say = "Stand still on a ground mount somewhere open and flat, nothing targeted.",
 			run = function(r) KitSweep(r, "height") end },
+		{ key = "heightupsweep", title = "how high the game's camera tilt can put you on screen: pads 0.4 to 2, per zoom (sweep heightup)",
+			say = "Stand still on a ground mount somewhere open and flat, nothing targeted.",
+			run = function(r) KitSweep(r, "heightup") end },
+		{ key = "heighttopsweep", title = "where the game's camera tilt turns near its top pad (0.85 to 1) at 8, 4 and 12 yards (sweep heighttop)",
+			say = "Stand still on a ground mount somewhere open and flat, nothing targeted.",
+			run = function(r) KitSweep(r, "heighttop") end },
 		{ key = "heightzoom", title = "where you are on screen each frame as you zoom, Height on screen off, on, and on with the offset held",
 			say = "Stand still somewhere open and flat, on a ground mount if you can, nothing targeted.",
 			run = KitHeightZoom },

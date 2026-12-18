@@ -558,6 +558,18 @@ return {
     source = "Tools/tests/logs/2026-12-09-forever-testQueue_q3369Log-d3dd56d8.txt",
   },
   {
+    id = "forever.dynamicpitch.pad-high-cap",
+    area = "actioncam",
+    clients = { "forever" },
+    api = { "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad" },
+    when = "standing still on foot, Redridge Mountains outdoors, zoom 8, 4 and 12 (runs qf193, qaaea); 15 yd read twice with a tilt-off baseline that drifted (0.093 then 0.264): not trusted",
+    rule = "The pad takes 0 to 1 only (above: 'Value out of range (0.000000 - 1.000000)', the old value stays). Above the tilt-off pad it sits you HIGHER than the tilt off, about 0.75 of half the screen per 1.0 of pad (zoom 8: 0.4 -> 0.245, 0.55 -> 0.356, 0.7 -> 0.470, 0.85 -> 0.585, tilt off 0.442). It tops out by 0.85: 0.9, 0.95 and 0.98 read the same as 0.85 (zoom 8, 4, 12), and pad 1 reads the same as the tilt off. Highest lift over the tilt off: 8 yd +0.125, 4 yd +0.135, 12 yd +0.122 of half the screen (run qaaea), so about the same at every zoom, against 0.19 to 0.38 lower on the other side.",
+    status = "tested",
+    tested = "2026-12-18",
+    proof = "/cine debug shoulder heightupsweep (run qf193), heighttopsweep (run qaaea)",
+    source = "Tools/tests/logs/2026-12-18-forever-testQueue_qaaeaLog-*.txt",
+  },
+  {
     id = "forever.dynamicpitch.pad-inert-tilt-off",
     area = "actioncam",
     clients = { "forever" },

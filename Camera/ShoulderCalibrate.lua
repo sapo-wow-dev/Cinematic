@@ -541,13 +541,13 @@ function ns.ShoulderCalibrationReset(key)
 end
 
 -- A form's own Horizontal (which "spot", 5-40%) or Vertical ("height",
--- 0-100%) offset, over the page's slider (ns.ShoulderFormOffsets reads it),
+-- -100 to 100%) offset, over the page's slider (ns.ShoulderFormOffsets reads it),
 -- or its typed size ("size"; a mount's per side, "right" and "left": ScaleOf
 -- reads it); value nil: back to the page's, or the measured or built-in size.
 -- An entry left empty goes.
 -- ({ least, most, decimals kept }: each typed, an offset as a share to 4
 -- places (27.25% = 0.2725), a size to 4 places.)
-local FORM_RANGE = { spot = { 0.05, 0.4, 4 }, height = { 0, 1, 4 }, size = { 0.05, 10, 4 }, right = { 0.05, 10, 4 },
+local FORM_RANGE = { spot = { 0.05, 0.4, 4 }, height = { -1, 1, 4 }, size = { 0.05, 10, 4 }, right = { 0.05, 10, 4 },
 	left = { 0.05, 10, 4 } }
 function ns.ShoulderFormOffsetSet(key, which, value)
 	local db, range = ns.db, FORM_RANGE[which]
@@ -721,8 +721,8 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		-- sliders: the same ranges as theirs.)
 		row.h = NumberBox(row, COLS.h + 6, "spot", 5, 40, true, L["Horizontal"],
 			L["This form's own Horizontal offset, 5 to 40%, then press Enter. Empty: the Shoulder Cam page's again."])
-		row.v = NumberBox(row, COLS.v + 6, "height", 0, 100, true, L["Vertical"],
-			L["This form's own Vertical offset, 0 to 100%, then press Enter. Empty: the Shoulder Cam page's again."])
+		row.v = NumberBox(row, COLS.v + 6, "height", -100, 100, true, L["Vertical"],
+			L["This form's own Vertical offset, -100 to 100%, then press Enter. Empty: the Shoulder Cam page's again."])
 		-- (When it was measured: Result's tooltip.)
 		row.sureHit = CreateFrame("Frame", nil, row)
 		row.sureHit:SetPoint("LEFT", row, "LEFT", COLS.sure, 0)

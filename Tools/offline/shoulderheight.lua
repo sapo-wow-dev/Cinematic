@@ -118,6 +118,79 @@ Apply(false, 1)
 p, pad = Tilt()
 Check(p == 0 and pad == 0.4, ("Shoulder Cam off at 100%%: yours again (%s, %s)"):format(tostring(p), tostring(pad)))
 
+-- Higher than the game does (Vertical offset under 0, 2026-12-18, a player's
+-- wish; rule forever.dynamicpitch.pad-high-cap, runs qf193 and qaaea): the pad
+-- from the zoom's tilt-off pad up to 0.85 at -100%, never above (the game
+-- takes 0 to 1 and 0.9 up reads as 0.85). Positive values above are the old
+-- ones, unchanged.
+Apply(false, 0)
+Settle(7)
+cvars[P], cvars[PAD] = YOURS_P, YOURS_PAD
+zoomNow = 8
+Apply(true, -1)
+Settle(4)
+p, pad = Tilt()
+Check(p == 1 and pad == 0.85, ("-100%%: the tilt on at pad 0.85 (%s, %s)"):format(tostring(p), tostring(pad)))
+-- (Turned off, the pad eases back down to the off pad, then yours are given back.)
+Apply(false, -1)
+pads = Settle(7)
+local downOut = true
+for i = 2, #pads do if tonumber(pads[i]) > tonumber(pads[i - 1]) + 1e-9 then downOut = false end end
+p, pad = Tilt()
+Check(downOut and p == 0 and pad == 0.4, ("Shoulder Cam off at -100%%: the pad only goes down, then yours again (%s, %s)")
+	:format(tostring(p), tostring(pad)))
+local HT, heightWas = ns.ShoulderTilt, UIParent.GetHeight
+local function Close(x, y) return math.abs(x - y) < 1e-6 end
+local off8 = ns.ShoulderTilt.OffPad(8)
+cvars[P], cvars[PAD] = YOURS_P, YOURS_PAD
+Apply(true, -1)
+Settle(4)
+for _, case in ipairs({ { -1, 0.85 }, { -2, 0.85 }, { -0.5, off8 + (0.85 - off8) * 0.5 }, { -0.05, off8 + (0.85 - off8) * 0.05 } }) do
+	Apply(true, case[1])
+	p, pad = Tilt()
+	Check(p == 1 and math.abs(pad - case[2]) < 0.0006, ("%d%%: tilt %s pad %s (want 1, %.3f)"):format(case[1] * 100,
+		tostring(p), tostring(pad), case[2]))
+end
+Apply(true, 0)
+p, pad = Tilt()
+Check(p == 0 and pad == 0.4, ("back to 0%%: yours again (%s, %s)"):format(tostring(p), tostring(pad)))
+-- (The pad is always one the game takes and never above the cap, whatever the height or zoom.)
+local inRange = true
+for height = -3, 3, 0.25 do
+	for zoom = 1, 40 do
+		local value = tonumber(ns.ShoulderTilt.Pad(height, 1, zoom))
+		if not (value and value >= 0.2 - 1e-9 and value <= 0.85 + 1e-9) then inRange = false end
+	end
+end
+Check(inRange, "the pad written is always 0.2 to 0.85, whatever the height and zoom")
+Check(Close(HT.Drop(-1, 8), -(0.85 - off8) * 75) and Close(HT.Drop(-2, 8), HT.Drop(-1, 8)) and HT.Drop(-1, 8) < -15
+	and HT.Drop(-0.5, 8) > HT.Drop(-1, 8) and Close(HT.Drop(0, 8), 12.5) and Close(HT.Drop(1, 8), 25.6),
+	("the drop under 0 is a lift (-100%% at 8 yd %.2f), the positive side unchanged"):format(HT.Drop(-1, 8)))
+rawset(UIParent, "GetHeight", function() return 768 end)
+Apply(true, -1)
+Settle(4)
+Check(HT.k == 1 and HT.height == -1 and HT.Lift(8) > 0 and Close(HT.Lift(8), -HT.Drop(-1, 8) / 100 * 384),
+	("-100%%: the frames that follow you lift up with you, %.1f units (k %s, height %s)"):format(HT.Lift(8), tostring(HT.k),
+	tostring(HT.height)))
+Apply(true, 0)
+Check(HT.Lift(8) == 0, "0%: no lift")
+rawset(UIParent, "GetHeight", heightWas)
+Apply(true, 0)
+Settle(2)
+if ns.ShoulderFormOffsetSet then
+	ns.ShoulderFormOffsetSet("onfoot", "height", -0.5)
+	Check(ns.db.shoulderCamForms and ns.db.shoulderCamForms.onfoot and ns.db.shoulderCamForms.onfoot.height == -0.5,
+		"a form's own Vertical takes -50%")
+	ns.ShoulderFormOffsetSet("onfoot", "height", -3)
+	Check(ns.db.shoulderCamForms.onfoot.height == -1, "...and -300% is kept at -100%")
+	ns.ShoulderFormOffsetSet("onfoot", "height", nil)
+else
+	Check(false, "ns.ShoulderFormOffsetSet is there (ShoulderCalibrate.lua loaded)")
+end
+Apply(false, 0)
+Settle(7)
+cvars[P], cvars[PAD] = YOURS_P, YOURS_PAD
+
 -- (Paused, here on a flight path (Flight camera unticked, its default): the
 -- tilt eases out with the offset, the pad up to the off pad, then yours back;
 -- the checkup of a606a8f4 had it given back at once, a 0.2 s jump. And the

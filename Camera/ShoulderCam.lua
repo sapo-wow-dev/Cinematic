@@ -838,7 +838,13 @@ function ns.ShoulderBlendShare() return blend end
 -- 8 between 0.4 and 0.7 (0.616), at 15 past 0.7 (0.787, carried on from 0.4
 -- and 0.7: no pad over 0.7 measured). Straight lines between, held past the
 -- ends. (On the driver's table: the file's main chunk is at Lua's 200 locals.)
-drive.tilt = { OFF = { { 4, 0.298 }, { 8, 0.616 }, { 15, 0.787 } }, words = {} }
+-- HIGH_PAD: the highest pad that still lifts you (rule
+-- forever.dynamicpitch.pad-high-cap, runs qf193 and qaaea 2026-12-18: the pad
+-- takes 0 to 1, 0.9 and up read the same as 0.85, pad 1 as the tilt off), and
+-- HIGH_SLOPE how far up a pad over the tilt-off pad lifts you, 0.75 of half
+-- the screen a whole pad (zoom 8: 0.4 to 0.85 moved 0.34). Vertical offset
+-- under 0 uses both: the way to sit higher than the game does.
+drive.tilt = { OFF = { { 4, 0.298 }, { 8, 0.616 }, { 15, 0.787 } }, words = {}, HIGH_PAD = 0.85, HIGH_SLOPE = 0.75 }
 function drive.tilt.OffPad(zoom)
 	local OFF = drive.tilt.OFF
 	zoom = tonumber(zoom) or 8
@@ -862,8 +868,9 @@ end
 -- POLL only while it eases, as the offset already is.)
 function drive.tilt.Pad(height, k, zoom)
 	local tilt = drive.tilt
-	local want = 0.4 - 0.2 * math.min(1, height)
 	local off = tilt.OffPad(zoom)
+	-- (Under 0: higher than the tilt off, from its pad up to HIGH_PAD at -100%.)
+	local want = height < 0 and off + (tilt.HIGH_PAD - off) * math.min(1, -height) or 0.4 - 0.2 * math.min(1, height)
 	local n = math.floor((off + (want - off) * math.max(0, math.min(1, k))) * 1000 + 0.5)
 	local words = tilt.words[n]
 	if not words then
@@ -1034,6 +1041,11 @@ end
 function drive.tilt.Drop(height, zoom)
 	local DROP, row = drive.tilt.DROP, drive.tilt.DropRow
 	zoom = tonumber(zoom) or 8
+	if height < 0 then
+		-- (Higher: a negative drop, in hundredths of half the screen, as the pad lifts you.)
+		local tilt = drive.tilt
+		return -(tilt.HIGH_PAD - tilt.OffPad(zoom)) * math.min(1, -height) * tilt.HIGH_SLOPE * 100
+	end
 	if zoom <= DROP[1][1] then return row(DROP[1], height) end
 	for i = 2, #DROP do
 		local b = DROP[i]
@@ -1051,7 +1063,7 @@ end
 -- follower look: arithmetic only.)
 function drive.tilt.Lift(zoom, strength)
 	local tilt = drive.tilt
-	if not (tilt.k and tilt.k > 0 and tilt.height and tilt.height > 0) then return 0 end
+	if not (tilt.k and tilt.k > 0 and tilt.height and tilt.height ~= 0) then return 0 end
 	return -tilt.Drop(tilt.height, zoom) / 100 * (UIParent:GetHeight() / 2) * tilt.k * (strength or 1)
 end
 ns.ShoulderTilt = drive.tilt -- (Tools/offline/shoulderheight.lua)
@@ -1438,7 +1450,7 @@ end
 -- GetCVar; a SetCVar for a new thousandth as the zoom moves.)
 function drive.tilt.GiveBack(yours, height)
 	GiveBack(yours, "test_cameraDynamicPitch")
-	if paused and height > 0 and GetCVar("test_cameraDynamicPitch") == "0" then
+	if paused and height ~= 0 and GetCVar("test_cameraDynamicPitch") == "0" then
 		drive.tilt.WritePad(yours, height, 0)
 	else
 		GiveBack(yours, "test_cameraDynamicPitchBaseFovPad")
@@ -4270,7 +4282,7 @@ function ns.ApplyShoulderCam()
 			-- (wrote forgotten: each POLL reads the pad back, as before, so a
 			-- write from outside is caught.)
 			drive.tilt.wrote = nil
-			drive.tilt.ours = height > 0 and (k > 0 or not paused)
+			drive.tilt.ours = height ~= 0 and (k > 0 or not paused)
 			if drive.tilt.ours then
 				Write(yours, "test_cameraDynamicPitch", "1")
 				drive.tilt.WritePad(yours, height, k)
@@ -4279,7 +4291,7 @@ function ns.ApplyShoulderCam()
 			end
 			-- (And the wheel's zoom spread over frames while the tilt's on: it
 			-- jumps to each notch's end at once otherwise. Core.lua.)
-			if ns.WantSmoothZoom then ns.WantSmoothZoom(height > 0 and (k > 0 or not paused)) end
+			if ns.WantSmoothZoom then ns.WantSmoothZoom(height ~= 0 and (k > 0 or not paused)) end
 			-- (Wheel Zoom: its tab on, the camera not paused (its Show in row).)
 			if ns.WantWheelZoom then ns.WantWheelZoom(not paused and ns.db[ns.WHEEL_ZOOM_TAB_KEY] == true) end
 			-- (The strengths at 0 before the focus goes on, so it can't snap.)
@@ -6413,9 +6425,9 @@ function ns.CreateShoulderCamPanel(kit)
 	kit.Tooltip(spot, L["How far from the middle of the screen you sit."])
 	kit.GreyUnless(spot, IfOn)
 	-- (User 2026-12-09: a player's "a little lower".)
-	local heightSlider = stack:Add(kit.Slider(content, "shoulderCamHeight", L["Vertical offset"], 0, 100, 5, "%d%%", 100,
+	local heightSlider = stack:Add(kit.Slider(content, "shoulderCamHeight", L["Vertical offset"], -100, 100, 5, "%d%%", 100,
 		OffsetChanged), "slider")
-	kit.Tooltip(heightSlider, L["Tilts the camera so you sit lower on the screen and see more of the sky ahead. Strongest zoomed out."])
+	kit.Tooltip(heightSlider, L["Over 0 you sit lower on the screen and see more of the sky ahead, most when zoomed out. Under 0 you sit higher than the game puts you."])
 	kit.GreyUnless(heightSlider, IfOn)
 	-- (The floor for Vertical offset's drop, drive.tilt.Room: the user, 2026-12-10.
 	-- Under it, indented, since mock C (the user, 2026-12-11): on the Follow HUD tab
@@ -6505,7 +6517,8 @@ function ns.CreateShoulderCamPanel(kit)
 			local share = math.min(ns.ShoulderSpotAt(ZOOM, true), near * SPOT_HOLD / ZOOM)
 			local side = db.shoulderCamSide == "left" and 1 or -1 -- (over the right shoulder: you sit left)
 			local height = tonumber(db.shoulderCamHeight) or 0
-			local lower = height > 0 and (0.125 + 0.131 * math.min(1, height)) or 0
+			-- (Under 0 higher: the measured lift, 0.125 of half the screen at -100%, rule forever.dynamicpitch.pad-high-cap.)
+			local lower = height > 0 and (0.125 + 0.131 * math.min(1, height)) or height < 0 and 0.125 * math.max(-1, height) or 0
 			you:ClearAllPoints()
 			you:SetPoint("CENTER", preview, "CENTER", side * share * W, -lower * H / 2)
 			SetPortraitTexture(you, "player")

@@ -146,11 +146,11 @@ Check(Under("shoulderCamSpot") == "tabOn:Shoulder Cam/page:1", "the first tab's 
 Check(Under("shoulderCamTalkIn") == "tabOn:Shoulder Cam/page:turning", "Turning's own switch (" .. Under("shoulderCamTalkIn") .. ")")
 Check(Under("tabOn:Shoulder Cam/page:turning") == "shoulderCam", "Turning's switch under the page's (" .. Under("tabOn:Shoulder Cam/page:turning") .. ")")
 
--- Every offset slider applies as it moves.
+-- Every offset slider applies as it moves. (Vertical offset runs -100 to 100: the slider itself 0 to 200, so 150 is 50%: Options.lua Slider.)
 local applied = 0
 local real = ns.ApplyShoulderCam
 ns.ApplyShoulderCam = function() applied = applied + 1 end
-for _, each in ipairs({ { "shoulderCamSpot", 25 }, { "shoulderCamHeight", 50 }, { "shoulderCamSpotFar", 15 },
+for _, each in ipairs({ { "shoulderCamSpot", 25 }, { "shoulderCamHeight", 150 }, { "shoulderCamSpotFar", 15 },
 	{ "shoulderCamSpotFarAt", 20 } }) do
 	local slider = Find(first, each[1])
 	local script = slider and slider:GetScript("OnValueChanged")
