@@ -1672,6 +1672,16 @@ ns.TestKit.Define({
 				end
 				r:Verdict(card.stubL:IsShown() and card.stubR:IsShown() and other == 0,
 					("%s tab: gold stubs on both its sides, %d on the other tabs (leg %s)"):format(which, other, tostring(card.leg:IsShown())))
+				-- (2026-12-18, the user's crop: the gold side 2 px thick above, 1 px below; run qa538 still so on the right
+				-- with a flat stub. The stubs are the art's own side strip, the corner wide, on the tab's side itself: the same
+				-- filtered pixels as the side above them. The shot's crop shows it; here, the strips' place.)
+				if not ns.noRealLayout then
+					local lipL = (card.stubL:GetLeft() or 0) - (card:GetLeft() or 0)
+					local lipR = (card:GetRight() or 0) - (card.stubR:GetRight() or 0)
+					r:Verdict(math.abs(lipL) < 0.01 and math.abs(lipR) < 0.01 and math.abs(card.stubL:GetWidth() - 10) < 0.01,
+						("%s tab: its gold strips on the tab's own sides (%.3f left, %.3f right in, %.3f wide)"):format(
+							which, lipL, lipR, card.stubL:GetWidth()))
+				end
 				r:Shot(("Nameplate Style, the %s tab picked (%s)"):format(which, tostring(card.partId)), { behind = SettingsPanel })
 			end
 			if was then host:Pick(was) end
