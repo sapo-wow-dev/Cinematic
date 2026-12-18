@@ -139,9 +139,12 @@ SmartNavigation = {
 }
 Check("the stand-ins are up", ns.GamepadUIOn() == true)
 
+-- (The tab show calls, stand-ins that ask the cursor to look again as the page's tab pick does: the tabs step's wiring.)
+ns.ShowKeybindsTab = function() ns.PadRescan() end
+ns.ShowProfilesTab = function() ns.PadRescan() end
 Check("the test is defined", ns.TestKit.Has("padreach") ~= nil)
 ns.HandleSlash("debug padreach")
-Advance(120) -- (the static step, 8 slider pages, 5 stale pages: each waits a second or two)
+Advance(150) -- (the static step, 8 slider pages, 5 stale pages, 4 tabs: each waits a second or two)
 local log = CinematicDB.padReachTestLog
 Check("the static step read the pages", Has(log, "PADREACH static total: %d+ pages") ~= nil, Has(log, "PADREACH static total"))
 Check("the static step found the slider", Has(log, "CAN'T FOCUS Slider") ~= nil, Has(log, "CAN'T FOCUS"))
@@ -149,6 +152,8 @@ Check("the static step did not flag the button", Has(log, "CAN'T FOCUS Button") 
 Check("the stale step read the page on screen", Has(log, "PADREACH page .-: main group 2 buttons") ~= nil, Has(log, "PADREACH page"))
 Check("the stale step ended with its total and the one refresh call", Has(log, "PADREACH stale total") ~= nil
 	and Has(log, "RefreshButtonGroups called once") ~= nil, Has(log, "PADREACH stale"))
+Check("the tabs step: a second visit of each tab asked the game's rescan", Has(log, "PADREACH tabs Keybinds %(second visit%).-1 call%(s%)") ~= nil
+	and Has(log, "PADREACH tabs Profiles %(second visit%).-1 call%(s%)") ~= nil, Has(log, "PADREACH tabs"))
 Check("the rescan step: five shows made one call to the game's rescan", Has(log, "PADREACH rescan .-: 5 shows, 1 call%(s%) made") ~= nil, Has(log, "PADREACH rescan"))
 Check("a page that is not the one asked for is not counted", Has(log, "not the page on screen") ~= nil or Has(log, "PADREACH sliders total: [1-9]") ~= nil,
 	Has(log, "PADREACH sliders"))

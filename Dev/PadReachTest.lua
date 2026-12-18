@@ -612,6 +612,38 @@ ns.TestKit.Define({
 			r:Verdict(read > 0, ("pages read: %d"):format(read))
 			r:Log(("PADREACH stale total: %d pages read, %d findings"):format(read, totals.bad))
 		end },
+		-- (Tabs of the Cinematic page shown again, hands off. The pages above bounce back to the Overview (the game's cursor
+		-- picks the old line again: Tools/tests/style-links-gamepad.md), so no page gets a second visit there; a tab of the
+		-- page already open does not change the left list, so it can't bounce. Keybinds, Profiles, Keybinds, Profiles: each
+		-- later show is a second visit. Per show: the asks that became calls, and what the cursor lists and misses.)
+		{ key = "tabs", title = "a tab shown again: the cursor's list looked at", handsOff = true, run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			r:Require(Nav() ~= nil, "SmartNavigation is there")
+			r:Require(not InCombatLockdown(), "out of combat")
+			r:Require(type(ns.ShowKeybindsTab) == "function" and type(ns.ShowProfilesTab) == "function", "the tab show calls are there")
+			-- (Run q881f: the tab show calls alone left the window shut, nothing on screen to read. ns.OpenOptions opens it at the
+			-- Cinematic page and shows the tab; from the Cinematic page already open no other line is picked, so no bounce.)
+			local seen, secondCalls, secondShows = {}, 0, 0
+			for _, name in ipairs({ "Keybinds", "Profiles", "Keybinds", "Profiles" }) do
+				local calls, bad, before = ns.padRescans or 0, totals.bad, ListedCount()
+				pcall(ns.OpenOptions, name)
+				r:Sleep(1.5)
+				if Signature() == "" then r:Log("PADREACH tabs " .. name .. ": no page on screen after the open") end
+				local made, after = (ns.padRescans or 0) - calls, ListedCount()
+				local again = seen[name] == true
+				seen[name] = true
+				r:Log(("PADREACH tabs %s (%s): page on screen %s; %d call(s) to the game's rescan; the cursor lists %d buttons before, %d after"):format(
+					name, again and "second visit" or "first visit", Signature(), made, before, after))
+				Analyze(r, Signature())
+				r:Log(("PADREACH tabs %s (%s): %d findings"):format(name, again and "second visit" or "first visit", totals.bad - bad))
+				if again then
+					secondShows = secondShows + 1
+					if made >= 1 then secondCalls = secondCalls + 1 end
+				end
+			end
+			r:Verdict(secondShows == 2, ("both tabs were shown a second time (%d)"):format(secondShows))
+			r:Verdict(secondCalls == secondShows, ("each tab shown again asked the game's rescan (%d of %d)"):format(secondCalls, secondShows))
+		end },
 		-- (The fix, Skin.lua ns.PadRescan: a page shown again asks the game's cursor to look at the window once. The page on
 		-- screen has its own show script run as the game runs it, five times in a row; the cursor's list is counted before and
 		-- after, and the asks that became calls counted: one, not five. Hands off.)

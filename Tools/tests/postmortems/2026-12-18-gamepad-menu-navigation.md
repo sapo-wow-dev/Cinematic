@@ -18,7 +18,9 @@ Date: 2026-12-18. Runs: 8 (budget 3), 0 wasted. Ledger: Tools/tests/gamepad-menu
 - Run 6 (qb016): the page check compared with the last page, not the page asked for (the Buffs & Debuffs shot was the Overview, counted); the stale list did not reproduce, so the probe never ran; the user still had to click Done.
 - Run 7 (q7081): every open after Shoulder Cam went back to the Overview, so the stale step read 0 pages and failed (loud, as built); it did answer the question (RefreshButtonGroups 60 to 133 buttons, no error).
 - Run 8 (qd482): confirmed one call per five shows, 4.2 ms, but "133 before and 133 after" proves nothing, as the step before had already called it. No page was shown a second time: the open bounce is the blocker.
-- The register above says 0 wasted: runs 5 to 8 each answered one thing, but four of them were needed because a step counted a page it had not shown.
+- Run 9 (q881f): wasted, my test bug: the new `tabs` step assumed ns.ShowKeybindsTab opens the Settings window; it was shut, so nothing was on screen and all 5 verdicts failed. Fixed by opening through ns.OpenOptions.
+- Run 10 (q0f9e): 10 pass. Tabs shown a second time make one rescan call each and the list fills (0 to 60, 60 to 133); the list was never stale on a second visit, so it does not show the rescan mends a stale page.
+- The register above says 0 wasted (before runs 9 and 10): runs 5 to 8 each answered one thing, but four of them were needed because a step counted a page it had not shown.
 
 ## What would have caught it before the run
 - The Menu Lab (run 3). Reading the game's source for what makes the cursor rescan (SmartNavigation.lua:260) before run 1: the stale list was in the game's code all along. A page check against the page asked for (not the last page) in the first hands-off step. Calling RefreshButtonGroups in run 1's probe, with its before and after counts.
