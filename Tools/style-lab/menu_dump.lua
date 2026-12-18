@@ -17,7 +17,8 @@
 -- on=a,on=b), off=<key> (one turned off, the same way: off=handlePlates,
 -- off=namesAlone draws the Names page's line for names held back), card=<id>
 -- (that card picked on Card Vision's tabs: card=sleepBag, whose Style tab has
--- rows of its own).
+-- rows of its own), tintnew (the Color tint page with "+ New tint" clicked: the "Make your own tint"
+-- card drawn, 2026-12-18).
 --
 -- The window: SettingsPanel's frame from the game's own export (Forever,
 -- Blizzard_SettingsPanel.xml): 920 x 724; its CategoryList 199 wide at 18,-76
@@ -38,6 +39,7 @@ for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	elseif key == "openhover" then state.openhover = true
 	elseif key == "hovercards" then state.hovercards = value or "collapsed"
 	elseif key == "cine" then state.cine = true
+	elseif key == "tintnew" then state.tintnew = true
 	elseif key == "only" then state.only = value and value:lower()
 	elseif key == "card" then state.card = value
 	elseif key == "on" and value then state.on[#state.on + 1] = value
@@ -972,6 +974,24 @@ for index, page in ipairs(pages) do
 				if lost > 0 then
 					entry.error = ("%d shown parts have no position, the page draws nothing (an unanchored title?)"):format(lost)
 				end
+			end
+			-- (tintnew: the "+ New tint" tile's own click, so the editor card is on the page.)
+			if state.tintnew and page.key == "Tint Style" and page.canvas.content then
+				local function Click(frame)
+					if frame.GetRegions then
+						for _, region in ipairs({ frame:GetRegions() }) do
+							if region.GetText and region:GetText() == ns.L["New tint"] and frame.GetScript
+								and frame:GetScript("OnClick") then
+								frame:GetScript("OnClick")(frame)
+								return true
+							end
+						end
+					end
+					for _, kid in ipairs({ frame:GetChildren() }) do
+						if Click(kid) then return true end
+					end
+				end
+				if Click(page.canvas.content) then Flush(panel, SETTLE) else entry.error = "tintnew: no New tint tile" end
 			end
 			local clock = os.clock()
 			Explore(page, entry, {}, "")

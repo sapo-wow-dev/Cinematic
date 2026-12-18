@@ -587,7 +587,8 @@ function ns.CreateTintStylePanel(kit, which)
 	end)
 
 	-- ── Your own tint: making or editing one ──────────────────────────────
-	local editor = Section(content, 182)
+	-- (208 tall: Cancel and Save sit 24 under the Start from row, not touching it, 2026-12-18.)
+	local editor = Section(content, 208)
 	sections[#sections + 1] = editor
 	Own(editor, "look")
 	-- (A rounded card with a gold edge: the one being made is picked.)
@@ -756,17 +757,18 @@ function ns.CreateTintStylePanel(kit, which)
 	end)
 
 	-- ── Strength: the Color tint's own (Color tint page) ──────────────────
-	local strength = Section(content, 66)
+	-- (A rounded top row since 2026-12-18, first on the page like the Zones page's: Strength at 14, -28.)
+	local strength = Section(content, 60)
+	RoundCard(strength, 10)
 	sections[#sections + 1] = strength
 	Own(strength, "look")
-	Heading(kit, strength, L["Strength"])
 	local strengthSlider = kit.Slider(strength, "tintColorStrength", L["Strength"], 5, 100, 1, "%d%%", 100, function()
 		ns.RefreshTint()
 		UpdatePreview()
 		RefreshAll()
 	end)
 	strengthSlider:SetWidth(300)
-	strengthSlider:SetPoint("TOPLEFT", 2, -46)
+	strengthSlider:SetPoint("TOPLEFT", 14, -28)
 	kit.Tooltip(strengthSlider, L["How strongly the color shows over the world."])
 
 	-- ── Time of day: the look's time part (Time of day, Zone + time of day) ─
@@ -950,8 +952,8 @@ function ns.CreateTintStylePanel(kit, which)
 	end)
 	local phaseSlider = kit.Slider(phaseRow, {
 		noSettingId = true, -- (a time of day's: no one setting for /cine find)
-		get = function() local p = PhaseOf(pickedPhase); return p and p.strength or 1 end,
-		set = function(value) ns.SetTimePhaseStrength(pickedPhase, value) end,
+		get = function() local p = PhaseOf(pickedPhase); return p and p.shown or 0.5 end,
+		set = function(value) ns.SetTimePhaseShown(pickedPhase, value) end,
 	}, L["Strength"], 0, 100, 5, "%d%%", 100, function()
 		ns.RefreshTint()
 		UpdatePreview()
@@ -1923,7 +1925,7 @@ function ns.CreateTintStylePanel(kit, which)
 		for _, c in ipairs(phaseCards) do
 			local p = PhaseOf(c.name)
 			c.swatch:SetColor(p.color)
-			c.sub:SetText(("%d%%"):format(p.strength * 100 + 0.5) .. ((p.own or p.ownStrength) and
+			c.sub:SetText(("%d%%"):format(p.shown * 100 + 0.5) .. ((p.own or p.ownStrength) and
 				("  ·  " .. L["yours"]) or ""))
 			c:Ring(c.name == pickedPhase)
 		end
@@ -2034,8 +2036,8 @@ function ns.CreateTintStylePanel(kit, which)
 
 	-- The preview above all; then each page's own sections (section.tab: the page it's for).
 	-- (Show in first on the Time of day page, the row that says where the tint shows, 2026-12-18.)
-	sections = { topRow, showIn, preview, day, timeMoreHead, timeMore,
-		place, zonesMoreHead, hereRow, borders, holidays, places, looks, editor, strength }
+	sections = { topRow, strength, showIn, preview, day, timeMoreHead, timeMore,
+		place, zonesMoreHead, hereRow, borders, holidays, places, looks, editor }
 	-- (/cine find on a setting in a tab's section: that tab picked first,
 	-- Options.lua's ShowMatch. /cine find holidayMoods glowed the Zones tab's
 	-- hidden row: the findcheck sweep, 2026-12-10.)
