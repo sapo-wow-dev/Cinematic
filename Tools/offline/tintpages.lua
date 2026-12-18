@@ -120,8 +120,8 @@ Check("Time: More is closed (no Never darker than, no Drift amount)",
 	not Has(time, "Never darker than") and not Has(time, "Drift amount"))
 Check("Time: no Night darkness slider (the Night card has it)", not Has(time, "Night darkness"))
 Check("Time: no Subtle, Medium or Strong buttons", not Has(time, "Subtle") and not Has(time, "Medium"))
-Check("Time: the preview's recipe pills and the phase editor's hint",
-	Has(time, "Time of day") and Has(time, "Click a phase above"))
+Check("Time: the preview's recipe pills; the phase editor folded (no hint, no Reset)",
+	Has(time, "Time of day") and not Has(time, "Click a phase above") and not Has(time, "Reset"))
 Check("Zones: the moods, no tick of its own", Has(zones, "Swamp and jungle") and not Has(zones, "Use the zone colors"))
 Check("Zones: not the phase cards", not Has(zones, "Golden hour"))
 Check("Zones: the same Show in pill as the Time page (a drawer, closed: no Always column)",
@@ -155,12 +155,37 @@ for name, least in pairs({ ["Tint"] = 2, ["Tint Zones"] = 5, ["Tint Style"] = 6 
 	Check(name .. ": " .. soft .. " soft buttons (at least " .. least .. ")", soft >= least)
 end
 
+-- Corners about a quarter of the height (2026-12-18, "too rounded, it looks squished"): no card over 8 px, no
+-- soft button over 6 (22 px high), no color square over 5.
+local function Corners(canvas)
+	local worst, worstButton, seen = 0, 0, 0
+	local function Walk(f, depth)
+		if depth > 16 then return end
+		local c = f.themeSliceCorner
+		if type(c) == "number" then
+			seen = seen + 1
+			if c > worst then worst = c end
+			if f.softState ~= nil and c > worstButton then worstButton = c end
+		end
+		for _, kid in ipairs({ f:GetChildren() }) do Walk(kid, depth + 1) end
+	end
+	Walk(canvas, 0)
+	return worst, worstButton, seen
+end
+for _, name in ipairs({ "Tint", "Tint Zones", "Tint Style" }) do
+	local worst, worstButton, seen = Corners(canvases[name])
+	Check(name .. ": " .. seen .. " rounded boxes, none over 8 px (" .. worst .. "), buttons none over 6 (" .. worstButton .. ")",
+		seen > 0 and worst <= 8 and worstButton <= 6)
+end
+
 -- More opens on a click: the folded settings show.
 Check("Time: its More is found and clicked", ClickMore(canvases["Tint"]))
 ns.lowHealthKit.Refresh()
 time = Texts(canvases["Tint"])
 Check("Time, More open: Never darker than, Drift amount, Dim the world map",
 	Has(time, "Never darker than") and Has(time, "Drift amount") and Has(time, "Dim the world map"))
+Check("Time, More open: no second Time of day strength (the top Strength is the one)",
+	not Has(time, "Time of day strength"))
 Check("Zones: its More is found and clicked", ClickMore(canvases["Tint Zones"]))
 ns.lowHealthKit.Refresh()
 zones = Texts(canvases["Tint Zones"])

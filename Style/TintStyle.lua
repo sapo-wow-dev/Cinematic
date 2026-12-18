@@ -128,7 +128,7 @@ local function RoundCard(frame, corner, fill)
 		on = on and true or false
 		if self.cardOn == on then return end
 		self.cardOn = on
-		ns.RoundBox(self, on and CARD_PICK or fill or CARD_FILL, on and CARD_PICK_EDGE or CARD_EDGE, corner or 8)
+		ns.RoundBox(self, on and CARD_PICK or fill or CARD_FILL, on and CARD_PICK_EDGE or CARD_EDGE, math.min(corner or 8, 8))
 	end
 	frame:Ring(false)
 	return frame
@@ -171,7 +171,7 @@ local function PaintSoft(button)
 	local fill = off and SOFT.off or on and SOFT.pick or over and SOFT.over or SOFT.fill
 	local edge = off and SOFT.edgeOff or on and SOFT.edgePick or over and SOFT.edgeOver or SOFT.edge
 	if ns.RoundBox then
-		ns.RoundBox(button, fill, edge, 7)
+		ns.RoundBox(button, fill, edge, 5) -- (about a quarter of its 22 px: 7 made the ends look squished, 2026-12-18)
 	else
 		if not button.flat then
 			button.flat = button:CreateTexture(nil, "BACKGROUND")
@@ -274,7 +274,7 @@ end
 local function Swatch(parent, size)
 	local swatch = CreateFrame("Button", nil, parent)
 	swatch:SetSize(size, size)
-	MakeSquare(swatch, size >= 22 and 6 or 4)
+	MakeSquare(swatch, size >= 22 and 5 or 3)
 	swatch:HookScript("OnEnter", function(self) self:LightUp(self.picked, true) end)
 	swatch:HookScript("OnLeave", function(self) self:LightUp(self.picked, false) end)
 	function swatch.Pick(self, on)
@@ -376,7 +376,7 @@ function ns.CreateTintStylePanel(kit, which)
 			end
 			ns.letterboxDirty = true; ns.RefreshTint()
 		end)
-	for _, key in ipairs(({ time = { "tintPreset", "timeTintStrength", "tintClock" }, zones = { "tintPreset" },
+	for _, key in ipairs(({ time = { "tintPreset", "tintClock" }, zones = { "tintPreset" },
 		look = {} })[which]) do
 		kit.RecordKey(content, key)
 	end
@@ -461,7 +461,7 @@ function ns.CreateTintStylePanel(kit, which)
 		part.op:SetTextColor(0.66, 0.63, 0.59)
 		part.pill = CreateFrame("Frame", nil, recipe)
 		part.pill:SetHeight(24)
-		RoundCard(part.pill, 12, { 0.05, 0.05, 0.06 })
+		RoundCard(part.pill, 6, { 0.05, 0.05, 0.06 })
 		if after then
 			part.op:SetPoint("LEFT", after.pill, "RIGHT", 8, 0)
 			part.pill:SetPoint("LEFT", part.op, "RIGHT", 8, 0)
@@ -593,7 +593,7 @@ function ns.CreateTintStylePanel(kit, which)
 	-- (A rounded card with a gold edge: the one being made is picked.)
 	RoundCard(editor, 10, { 0.11, 0.1, 0.08 })
 	if ns.RoundBox then
-		ns.RoundBox(editor, { 0.11, 0.1, 0.08 }, CARD_PICK_EDGE, 10)
+		ns.RoundBox(editor, { 0.11, 0.1, 0.08 }, CARD_PICK_EDGE, 8)
 	else
 		editor:Ring(true)
 	end
@@ -609,7 +609,7 @@ function ns.CreateTintStylePanel(kit, which)
 	local nameBox = CreateFrame("EditBox", nil, editor)
 	nameBox:SetFontObject("GameFontHighlight")
 	nameBox:SetTextInsets(8, 8, 0, 0)
-	RoundCard(nameBox, 6, { 0.05, 0.05, 0.06 })
+	RoundCard(nameBox, 4,{ 0.05, 0.05, 0.06 })
 	nameBox:SetSize(150, 22)
 	nameBox:SetAutoFocus(false)
 	nameBox:SetMaxLetters(24)
@@ -840,20 +840,21 @@ function ns.CreateTintStylePanel(kit, which)
 	-- The real time, always (2026-12-18): a gold arrow over the bar with the time in a small pill on it. The
 	-- marker above is the previewed hour, only while one is previewed.
 	local nowArrow = CreateFrame("Frame", nil, day)
-	nowArrow:SetSize(15, 8)
+	nowArrow:SetSize(12, 10)
 	nowArrow:SetFrameLevel(bar:GetFrameLevel() + 4)
-	-- (A downward triangle drawn from rows of gold, 15 wide down to 1: no game texture, so it is the same on every
-	-- client; the first try used the scroll button's art and drew its whole box, 2026-12-18.)
-	for row = 0, 7 do
-		local line = nowArrow:CreateTexture(nil, "OVERLAY")
-		line:SetColorTexture(1, 0.82, 0, 1)
-		line:SetSize(15 - row * 2, 1)
-		line:SetPoint("TOP", nowArrow, "TOP", 0, -row)
-	end
+	-- (The left list's own fold arrow, Textures/ListArrow.tga, a smooth gold triangle drawn at 32 px, turned
+	-- down. The first tries, the scroll button's art and rows of gold pixels, drew a box and then jagged
+	-- edges, 2026-12-18. Its tip is about 5.6 px under its center at this size, so the center sits that far
+	-- above the frame's bottom, which is the point on the bar.)
+	local arrowArt = nowArrow:CreateTexture(nil, "OVERLAY")
+	arrowArt:SetTexture((ns.HELP_DISC:gsub("HelpDisc$", "ListArrow")))
+	arrowArt:SetSize(18, 18)
+	arrowArt:SetPoint("CENTER", nowArrow, "BOTTOM", 0, 5.6)
+	arrowArt:SetRotation(-math.pi / 2)
 	local nowPill = CreateFrame("Frame", nil, nowArrow)
 	nowPill:SetHeight(16)
 	nowPill:SetFrameLevel(nowArrow:GetFrameLevel() + 1)
-	RoundCard(nowPill, 8, { 0.24, 0.2, 0.06 })
+	RoundCard(nowPill, 5, { 0.24, 0.2, 0.06 })
 	nowPill:Ring(true)
 	local nowWords = Text(nowPill, "GameFontNormalSmall")
 	nowWords:SetPoint("CENTER")
@@ -902,7 +903,7 @@ function ns.CreateTintStylePanel(kit, which)
 		card.label:SetPoint("TOPLEFT", card.swatch, "BOTTOMLEFT", 2, -5)
 		card.sub = Text(card, ns.LOOK_DIM)
 		card.sub:SetPoint("TOPLEFT", card.label, "BOTTOMLEFT", 0, -2)
-		RoundCard(card, 8, { 0.05, 0.05, 0.06 })
+		RoundCard(card, 6, { 0.05, 0.05, 0.06 })
 		card.name, card.hour = phase.name, phase.hour
 		TipOn(card, L["Click to change %s and see it; click again to go back."]:format(
 			L[phase.name]))
@@ -920,14 +921,12 @@ function ns.CreateTintStylePanel(kit, which)
 		phaseCards[i] = card
 	end
 
-	-- The picked phase's editor: a card under the phase cards (a hint in it while none is picked).
+	-- The picked phase's editor: a card under the phase cards, folded away (no card, no hint) until a phase is
+	-- picked (2026-12-18).
 	local phaseRow = CreateFrame("Frame", nil, day)
 	phaseRow:SetSize(BAR_W, 58)
 	phaseRow:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -108)
 	RoundCard(phaseRow, 8, { 0.05, 0.05, 0.06 })
-	local phaseHint = Text(phaseRow, "GameFontHighlightSmall", L["Click a phase above to change its color and strength."])
-	phaseHint:SetPoint("LEFT", phaseRow, "LEFT", 14, 0)
-	phaseHint:SetTextColor(0.66, 0.63, 0.59)
 	phaseRow.recordAs = day.recordAs
 	local phaseName = Text(phaseRow, "GameFontNormal")
 	phaseName:SetPoint("LEFT", 14, 0)
@@ -970,7 +969,8 @@ function ns.CreateTintStylePanel(kit, which)
 		Changed()
 	end)
 	-- (The day card ends under the phase editor: its Strength is the card under it, More the one after.)
-	day:SetHeight(56 + BAR_H + 44 + 54 + 14 + 58 + 14)
+	local DAY_H_CLOSED, DAY_H_OPEN = 56 + BAR_H + 44 + 54 + 14, 56 + BAR_H + 44 + 54 + 14 + 58 + 14
+	day:SetHeight(DAY_H_CLOSED)
 
 	-- ── Show in (Time of day page): where and when the tint shows ─────────
 	-- (The tint effect's row, as its page had it: Always, Combat, Target, Location. It gates the
@@ -1029,7 +1029,7 @@ function ns.CreateTintStylePanel(kit, which)
 	local timeMoreHead = Section(content, 24)
 	sections[#sections + 1] = timeMoreHead
 	Own(timeMoreHead, "time")
-	local timeMore = Section(content, 14 + 4 * 46 + 2 * 30 + 6)
+	local timeMore = Section(content, 14 + 3 * 46 + 2 * 30 + 6)
 	RoundCard(timeMore, 10)
 	sections[#sections + 1] = timeMore
 	Own(timeMore, "time")
@@ -1063,9 +1063,9 @@ function ns.CreateTintStylePanel(kit, which)
 		return slider
 	end
 	local function Off(value) return value == 0 and L["Off"] or ("%d%%"):format(value) end
-	MoreSlider(timeMore, 1, "timeTintStrength", L["Time of day strength"], 0, 100, 5, "%d%%",
-		L["How strongly the time-of-day color applies."])
-	MoreSlider(timeMore, 2, "tintFloor", L["Never darker than"], 0, 80, 5, Off,
+	-- (No second "Time of day strength" here since 2026-12-18: the Strength in the top row is the one. The
+	-- saved timeTintStrength still applies as it was.)
+	MoreSlider(timeMore, 1, "tintFloor", L["Never darker than"], 0, 80, 5, Off,
 		L["Stops the tint, with the weather's, going below this brightness, whatever the time and zone."])
 	-- (All the way left is Off: tintDrift off, the amount kept for next time.)
 	kit.RecordKey(timeMore, "tintDrift")
@@ -1085,23 +1085,23 @@ function ns.CreateTintStylePanel(kit, which)
 		return value == 0 and L["Off"] or ("+/-%d%%"):format(value)
 	end, 100, ns.RefreshTint)
 	driftAmount:SetWidth(300)
-	driftAmount:SetPoint("TOPLEFT", 14, -14 - 2 * 46 - 18)
+	driftAmount:SetPoint("TOPLEFT", 14, -14 - 1 * 46 - 18)
 	kit.Tooltip(driftAmount, L["Lets the tint's strength slowly drift up and down by this much."])
-	MoreSlider(timeMore, 4, "mapDim", L["Dim the world map"], 0, 80, 5, Off,
+	MoreSlider(timeMore, 3, "mapDim", L["Dim the world map"], 0, 80, 5, Off,
 		L["Darkens and tints the world map in CineMode so it doesn't flash bright."])
 	local matchTint = kit.Check(timeMore, "mapDimFollowTint", L["Match the tint"],
 		L["Dims the world map only as much as the tint is dark right now."], function(value)
 			ns.GetDB().mapDimFollowTint = value
 			ns.RefreshTint()
 		end)
-	matchTint:SetPoint("TOPLEFT", 12, -14 - 4 * 46 - 6)
+	matchTint:SetPoint("TOPLEFT", 12, -14 - 3 * 46 - 6)
 	if not ns.isRetail then -- (retail's world shows the tint as it is)
 		local boost = kit.Check(timeMore, "tintClassicBoost", L["Classic boost"],
 			L["Makes the tint stronger on this client, whose brighter world shows it less."], function(value)
 				ns.GetDB().tintClassicBoost = value
 				ns.RefreshTint()
 			end)
-		boost:SetPoint("TOPLEFT", 12, -14 - 4 * 46 - 36)
+		boost:SetPoint("TOPLEFT", 12, -14 - 3 * 46 - 36)
 	end
 
 	-- ── Zone mood: the look's zone part, for where you're standing ────────
@@ -1272,7 +1272,7 @@ function ns.CreateTintStylePanel(kit, which)
 		glow:SetPoint("TOPLEFT", 3, -3)
 		glow:SetPoint("BOTTOMRIGHT", -3, 3)
 		glow:SetColorTexture(1, 1, 1, 0.08)
-		RoundCard(chip, 12, { 0.05, 0.05, 0.06 })
+		RoundCard(chip, 6, { 0.05, 0.05, 0.06 })
 		chip.key = mood.key
 		chip:SetScript("OnClick", function(self) SetHere(self.key) end)
 		moodChips[i] = chip
@@ -1712,15 +1712,16 @@ function ns.CreateTintStylePanel(kit, which)
 				("  ·  " .. L["yours"]) or ""))
 			c:Ring(c.name == pickedPhase)
 		end
-		-- The phase row only with a phase picked; else a hint in its place.
+		-- The phase row only with a phase picked; the day card is as tall as what shows (the page lays out after).
 		local p = pickedPhase and PhaseOf(pickedPhase)
-		phaseRow:Ring(p and true or false)
-		phaseName:SetShown(p and true or false)
-		phaseSwatch:SetShown(p and true or false)
-		phaseSlider:SetShown(p and true or false)
-		phaseReset:SetShown(p and true or false)
-		phaseHint:SetShown(not p)
+		phaseRow:SetShown(p and true or false)
+		day:SetHeight(p and DAY_H_OPEN or DAY_H_CLOSED)
 		if p then
+			phaseRow:Ring(true)
+			phaseName:SetShown(true)
+			phaseSwatch:SetShown(true)
+			phaseSlider:SetShown(true)
+			phaseReset:SetShown(true)
 			phaseName:SetText(L[pickedPhase])
 			phaseSwatch:SetColor(p.color)
 			phaseReset:SetEnabled(p.own or p.ownStrength)

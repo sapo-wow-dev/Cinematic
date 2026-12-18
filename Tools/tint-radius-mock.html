@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tint corner radius mock</title>
+<style>
+body{background:#14110d;color:#ddd;font:13px Georgia,serif;margin:24px}
+h2{font-size:14px;color:#e0b050;margin:26px 0 8px}
+.row{display:flex;gap:28px;flex-wrap:wrap}
+.col{width:330px}
+.cap{color:#9a9288;font-size:12px;margin:0 0 6px}
+.card{background:#1d1a15;border:1px solid #4a4237;padding:10px 12px;display:flex;align-items:center;gap:10px;color:#e0b050}
+.sw{width:22px;height:22px;background:#f1f4d6;border:1px solid #6b6455;flex:none}
+.btn{background:#2a251d;border:1px solid #5a5040;color:#ddd;height:22px;line-height:20px;padding:0 12px;font-size:12px}
+.btn.on{border-color:#e0b050;color:#e0b050}
+.tile{width:70px;height:46px;background:#0d0c0b;border:1px solid #4a4237;margin-right:6px;display:inline-block}
+.phase{width:92px;height:54px;background:#0d0c0b;border:1px solid #4a4237;display:inline-block;margin-right:6px;vertical-align:top;padding:6px;box-sizing:border-box}
+.phase i{display:block;height:14px;background:#456}
+.big{background:#1d1a15;border:1px solid #4a4237;height:64px;margin-top:8px}
+/* A: now, B: capped at a quarter of the height, C: tighter */
+.A .card,.A .big{border-radius:10px}.A .sw{border-radius:8px}.A .btn{border-radius:11px}.A .tile{border-radius:10px}.A .phase{border-radius:8px}.A .phase i{border-radius:4px}
+.B .card{border-radius:6px}.B .big{border-radius:8px}.B .sw{border-radius:5px}.B .btn{border-radius:5px}.B .tile{border-radius:6px}.B .phase{border-radius:6px}.B .phase i{border-radius:3px}
+.C .card{border-radius:4px}.C .big{border-radius:6px}.C .sw{border-radius:3px}.C .btn{border-radius:4px}.C .tile{border-radius:4px}.C .phase{border-radius:4px}.C .phase i{border-radius:2px}
+</style></head><body>
+<h1 style="font-size:16px;color:#ddd">Is it the corners? Same controls, three radii</h1>
+<p class="cap">A is how it is now (a short box gets a nearly round end). B caps every corner near a quarter of the height. C is tighter still.</p>
+<div class="row">
+<div class="col A"><h2>A: now</h2>
+<div class="card"><span class="sw"></span>Zone mood</div>
+<p><span class="btn">Built-in mood</span> <span class="btn on">No tint here</span> <span class="btn">Any color...</span></p>
+<span class="tile"></span><span class="tile"></span><span class="tile"></span>
+<p><span class="phase"><i></i>Night</span><span class="phase"><i></i>Dawn</span><span class="phase"><i></i>Day</span></p>
+<div class="big"></div></div>
+<div class="col B"><h2>B: quarter of the height (my pick)</h2>
+<div class="card"><span class="sw"></span>Zone mood</div>
+<p><span class="btn">Built-in mood</span> <span class="btn on">No tint here</span> <span class="btn">Any color...</span></p>
+<span class="tile"></span><span class="tile"></span><span class="tile"></span>
+<p><span class="phase"><i></i>Night</span><span class="phase"><i></i>Dawn</span><span class="phase"><i></i>Day</span></p>
+<div class="big"></div></div>
+<div class="col C"><h2>C: tighter</h2>
+<div class="card"><span class="sw"></span>Zone mood</div>
+<p><span class="btn">Built-in mood</span> <span class="btn on">No tint here</span> <span class="btn">Any color...</span></p>
+<span class="tile"></span><span class="tile"></span><span class="tile"></span>
+<p><span class="phase"><i></i>Night</span><span class="phase"><i></i>Dawn</span><span class="phase"><i></i>Day</span></p>
+<div class="big"></div></div>
+</div>
+</body></html>

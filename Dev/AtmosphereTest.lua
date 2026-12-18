@@ -1118,7 +1118,7 @@ ns.TestKit.Define({
 			if ns.lowHealthKit and ns.lowHealthKit.Refresh then pcall(ns.lowHealthKit.Refresh) end -- (the page drawn with the settings above)
 			if day then
 				Words(day, { "Time of day", "Zone mood", "what you see", "Night", "Dawn", "Day", "Golden hour", "Dusk",
-					"Click a phase above to change its color and strength.", "Game time", "My clock" })
+					"Game time", "My clock" })
 				-- The gap under the preview card (q8d6c: an empty line kept 50 pixels there): the recipe's last
 				-- text to the next card's first.
 				local N = ns.TestSteps and ns.TestSteps.Num or function(v) return type(v) == "number" and v or nil end
@@ -1143,22 +1143,20 @@ ns.TestKit.Define({
 				if dayCard then
 					dayCard:Click()
 					r:Sleep(0.6)
-					local hint = RegionWith(day, "Click a phase above to change its color and strength.")
 					local reset = FindUnder(day, function(f) return f.GetText and f:GetText() == ns.L["Reset"] end)
-					Real(hint == nil and reset ~= nil, ("Day picked: the hint gone (%s), Reset shown (%s)"):format(
-						tostring(hint == nil), tostring(reset ~= nil)))
+					Real(reset ~= nil, "Day picked: the phase editor's Reset shown: " .. tostring(reset ~= nil))
 					Real((ns.db.tintPreviewHour or -1) >= 0, "the picked phase previews its hour: " .. tostring(ns.db.tintPreviewHour))
 					Clear("Reset", reset)
 					r:Shot("Time of day, Day picked", { behind = panel })
 					dayCard:Click()
 					r:Sleep(0.4)
-					Real((ns.db.tintPreviewHour or -1) < 0 and RegionWith(day, "Click a phase above to change its color and strength.") ~= nil,
-						"again: back to the real time, the hint back")
+					Real((ns.db.tintPreviewHour or -1) < 0 and not RegionWith(day, "Click a phase above to change its color and strength."),
+						"again: back to the real time, the phase editor folded")
 				end
 				Clear("Strength", slider)
 				-- More opened: its sliders there, nothing over them.
 				OpenMore(day)
-				for _, name in ipairs({ "^Time of day strength", "^Never darker than", "^Drift amount", "^Dim the world map" }) do
+				for _, name in ipairs({ "^Never darker than", "^Drift amount", "^Dim the world map" }) do
 					local control = FindUnder(day, function(f) return HasText(f, name) end)
 					Real(control ~= nil, name:sub(2) .. " is there under More")
 					Clear(name:sub(2), control)
