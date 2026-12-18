@@ -1692,6 +1692,13 @@ local function ScanTopLevelFrames()
 end
 
 local function ScanAddonFrames()
+	-- (UIParent's children, asked for once a call and walked by each row with a pattern or a match
+	-- function in its own order: the first to claim a frame keeps it, as walking afresh for each did.
+	-- Each fresh {...} was a ~570-slot table, ~9 KB, 4 of them 37.6 KB of the scan round's 57 KB
+	-- (/cine debug perf partsplit qbb6f, 2026-12-18). Into one kept list, no table made.
+	-- ns.perfOld.scanKids: a fresh table for each row, as before. Fix card 2026-12-18-scan-kids-list.md.)
+	local kids, count
+	local oldWay = ns.perfOld and ns.perfOld.scanKids
 	for _, known in ipairs(ns.ADDON_FRAMES) do
 		if known.loaded and ns.IsAddonFramesOn(known.key) then
 			local group = "addon:" .. known.key
@@ -1699,7 +1706,16 @@ local function ScanAddonFrames()
 				AddFrame(_G[name], group)
 			end
 			if known.match or known.patterns then
-				for _, frame in ipairs({ UIParent:GetChildren() }) do
+				if oldWay then
+					kids = { UIParent:GetChildren() }
+					count = #kids
+				elseif not count then
+					kids = ns.scanKidsAddon
+					if not kids then kids = {} ns.scanKidsAddon = kids end
+					count = ns.FillChildren(kids, UIParent:GetChildren())
+				end
+				for i = 1, count do
+					local frame = kids[i]
 					if not seen[frame] and ns.Reachable(frame) then
 						local name = frame:GetName()
 						if name then
