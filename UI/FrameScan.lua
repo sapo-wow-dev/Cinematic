@@ -92,7 +92,8 @@ function ns.BuildFrameScanPanel(parent, width)
 
 	local function RowTip(self)
 		local item = self.item
-		if not item or item.head then return end
+		-- (a count row, "12 unnamed frames" or "+N more frames", has no frame: no tip)
+		if not item or item.head or item.more then return end
 		local rec = item.rec
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(rec.name, 1, 1, 1)

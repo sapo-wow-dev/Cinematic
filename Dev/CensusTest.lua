@@ -111,6 +111,23 @@ ns.TestKit.Define({
 				r:Sleep(0.5)
 			end
 			r:Shot("the Scan frames page, an addon opened")
+			-- the mouse on EVERY row, count rows ("12 unnamed frames", "+N more") too: qe171's
+			-- error was the tip reading a frame that a count row doesn't have (UI/FrameScan.lua RowTip)
+			local entered, bad, counts = 0, nil, 0
+			for _, child in ipairs({ panel:GetChildren() }) do
+				for _, row in ipairs({ child:GetChildren() }) do
+					local enter = row.item and row:IsShown() and row:GetScript("OnEnter")
+					if enter then
+						entered = entered + 1
+						if row.item.more then counts = counts + 1 end
+						local okTip, errTip = pcall(enter, row)
+						if not okTip and not bad then bad = errTip end
+						if row:GetScript("OnLeave") then row:GetScript("OnLeave")(row) end
+					end
+				end
+			end
+			r:Log(("tips tried on %d rows, %d of them count rows"):format(entered, counts))
+			r:Verdict(entered > 0 and not bad, "the mouse on every row raises no error: " .. tostring(bad))
 			-- the mouse on a frame row: its frame outlined, as the poll asks
 			local target
 			for _, child in ipairs({ panel:GetChildren() }) do
