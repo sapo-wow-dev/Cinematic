@@ -764,6 +764,10 @@ if arg[1] and not update then
 			if source.unit and source.unit.scene == id then return source end
 		end
 	end
+	-- (Cameras' tick under Outside CineMode starts off since 5bfd869d, and these run outside CineMode: ticked for
+	-- these checks, put back after.)
+	local keptOutsideCameras = ns.GetDB().outsideCineCameras
+	ns.GetDB().outsideCineCameras = true
 	local before = #ns.CAMERA_TRIGGERS
 	local id = ns.AddCustomTrigger("key:1", "key", "vista", "Photo mode")
 	local rows = ns.GetDB().cameraRows
@@ -813,6 +817,7 @@ if arg[1] and not update then
 			if each:find("^" .. id) then Problem("its row's still in the order: " .. each) end
 		end
 	end
+	ns.GetDB().outsideCineCameras = keptOutsideCameras
 	-- A built-in trigger deleted (CameraRows' deleted list): its rows go, it
 	-- starts no camera, and Add back brings it back as it was.
 	local afkCamera = ns.CameraRowValue("AFK", "camera")
@@ -1503,6 +1508,8 @@ if arg[1] and not update then
 		ns.CameraRowsChanged()
 		-- The same for walking and running, and what goes with a quest giver's
 		-- or a conversation's camera, played as a script.
+		local keptOutside = db.outsideCineCameras
+		db.outsideCineCameras = true -- (off to start with since 5bfd869d; these run outside CineMode)
 		for _, cam in ipairs({ "walk", "run" }) do
 			local was, wait, always = db[cam .. "Camera"], db[cam .. "CameraDelay"], db["camAlways" .. cam]
 			local offKey = "sceneOff" .. (cam == "walk" and "Walk" or "Run")
@@ -1515,6 +1522,7 @@ if arg[1] and not update then
 			if ns.CameraPlaysHere(cam) then print("problem	the " .. cam .. " camera plays with its scene ticked off") end
 			db[cam .. "Camera"], db[cam .. "CameraDelay"], db["camAlways" .. cam], db[offKey] = was, wait, always, off
 		end
+		db.outsideCineCameras = keptOutside
 		local running, immersive = ns.CameraScriptRunning, db.chatCamImmersive
 		ns.CameraScriptRunning = function() return true end
 		if not ns.QuestCamActive() then print("problem	a quest giver's script doesn't count as the quest camera") end

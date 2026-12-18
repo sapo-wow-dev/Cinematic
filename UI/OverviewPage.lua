@@ -407,7 +407,7 @@ function ns.MakeOverviewInto(parent, kit)
 					if not row then return end
 					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 					GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
-					GameTooltip:AddLine(row.ticks and row.ticks.cineOnly and self.index == 2
+					GameTooltip:AddLine(row.ticks and row.ticks.cineOnly and not row.ticks.plain and self.index == 2
 						and L["Works while CineMode is on, and outside it while friendly nameplates show."]
 						or CHOICE_TIPS[self.index], 1, 1, 1, true)
 					local why = ns.OutsideInertLine(row.state, row.ticks, self.index)
@@ -723,7 +723,12 @@ function ns.MakeOverviewInto(parent, kit)
 			-- (Camera, 2026-12-18, the user: only the heading has Off / CineMode / Always, the rows plain pills;
 			-- Shoulder and Skyriding Cam keep their own outside-CineMode tick on their pages.)
 			["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
+		-- (Interface, 2026-12-18, the user: its heading is the dropdown like the others but only Off and
+		-- CineMode, no Always: Always would show every part through CineMode. No ticks to write: a pick is
+		-- the General switch alone. One shared table, nothing made per paint.)
+		local INTERFACE_TICKS = { cineOnly = true, plain = true }
 		local function TicksFor(name)
+			if name == "HUD:hud" then return INTERFACE_TICKS end
 			if PLAIN_PILL[name] or not ns.OutsideTicksOf then return nil end
 			return ns.OutsideTicksOf(name)
 		end

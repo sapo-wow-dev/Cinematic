@@ -319,6 +319,24 @@ do
 	Check(withDrop >= 3, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
 	Check(plain >= 1, ("%d rows keep the pill"):format(plain))
 	Check(picked == withDrop, "every dropdown was picked through")
+	-- Interface's heading is the dropdown too, but Off and CineMode only (2026-12-18, the user: "like the others
+	-- except no always options"; its Always would keep every part shown through CineMode). It writes no ticks;
+	-- Through above ran it (Off, CineMode, no Always item). Its rows stay pills.
+	local hudTicks = ns.OverviewTicksOf("HUD:hud")
+	Check(hudTicks ~= nil and hudTicks.cineOnly and #hudTicks == 0, "Interface's heading has the two-choice (Off, CineMode) dropdown, no ticks")
+	local hud = tileOf["UI Manager"]
+	Check(hud and hud.generalRow and hud.generalRow.drop ~= nil and hud.generalRow.drop:IsShown()
+		and not hud.generalRow.segment:IsShown(), "Interface's heading shows the dropdown, not the pill")
+	if hud and hud.generalRow and hud.generalRow.drop then
+		Click(hud.generalRow.drop)
+		local menu = canvas.overviewMenu()
+		Check(menu:IsShown() and menu.items[1]:IsShown() and menu.items[2]:IsShown() and not menu.items[3]:IsShown(),
+			"Interface's menu has Off and CineMode, no Always")
+		Click(menu.items[2])
+	end
+	for _, row in ipairs(hud and hud.rows or {}) do
+		Check(row.drop == nil or not row.drop:IsShown(), ("Interface: %s stays a plain pill"):format(row.name))
+	end
 end
 
 -- Camera's heading (2026-12-18, the user: one switch for all cameras, in or out of CineMode): Enable Cameras,
@@ -412,11 +430,7 @@ do
 			-- (Cameras start on CineMode since 2026-12-18; this check is about Auto Cams, so outside CineMode too.)
 			local heldWas = db.outsideCineCameras
 			db.outsideCineCameras = true
-			-- (Cameras start on CineMode since 2026-12-18; this check is about Auto Cams, so outside CineMode too.)
-			local heldWas = db.outsideCineCameras
-			db.outsideCineCameras = true
 			Check(ns.Setting("shoulderCam") == true, "Auto Cams off: Shoulder Cam keeps working")
-			db.outsideCineCameras = heldWas
 			db.outsideCineCameras = heldWas
 			Press(row.segment, true)
 			canvas.overviewPaint()
