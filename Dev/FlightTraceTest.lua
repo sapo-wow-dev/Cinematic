@@ -50,14 +50,7 @@ ns.TestKit.Define({
 					{ check = function() return UnitOnTaxi("player") and "took off" end })
 			end
 			local takeoff = GetTime()
-			r:Log(("takeoff seen at our clock %.2f; Cinematic's own mark: route %s, start %s (%s s before this read)"):format(
-				takeoff, tostring(ns.flight and ns.flight.route), tostring(ns.flight and ns.flight.start),
-				ns.flight and ns.flight.start and ("%.2f"):format(takeoff - ns.flight.start) or "?"))
-			local route = ns.flight and ns.flight.route
-			local saved = route and ns.db.flightTimes and ns.db.flightTimes[route]
-			r:Log(("route %s, our saved time %s s (as if without the talent), Frequent Flier %s, flightSpeedScale %s"):format(
-				tostring(route), tostring(saved), tostring(IsPlayerSpell and IsPlayerSpell(TALENT) or false),
-				tostring(ns.db.flightSpeedScale)))
+			local route, noted, saved -- read a second in: Cinematic's tick sets ns.flight.route / start after takeoff (q9435 logged route nil)
 			r:Prompt("Flying: hands off, the test is reading your position", nil, nil, nil, true)
 
 			local n, hidden = 0, 0
@@ -70,6 +63,17 @@ ns.TestKit.Define({
 				local north, west, height, speed = Read()
 				local t = GetTime() - t0
 				n = n + 1
+				if not noted and t >= 1 then
+					noted = true
+					route = ns.flight and ns.flight.route
+					saved = route and ns.db.flightTimes and ns.db.flightTimes[route]
+					r:Log(("takeoff at our clock %.2f; Cinematic's own mark: route %s, start %s (%s s before takeoff)"):format(
+						takeoff, tostring(route), tostring(ns.flight and ns.flight.start),
+						ns.flight and ns.flight.start and ("%.2f"):format(takeoff - ns.flight.start) or "?"))
+					r:Log(("route %s, our saved time %s s (as if without the talent), Frequent Flier %s, flightSpeedScale %s"):format(
+						tostring(route), tostring(saved), tostring(IsPlayerSpell and IsPlayerSpell(TALENT) or false),
+						tostring(ns.db.flightSpeedScale)))
+				end
 				if north and west then
 					rows[#rows + 1] = { t, north, west, height, speed }
 					first = first or rows[#rows]
