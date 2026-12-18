@@ -275,6 +275,8 @@ local ZONE_AREA_IDS = {
 	[15947] = "forest",                                                -- Zul'Aman
 	[15355] = "deeptwilight",                                          -- Harandar
 	[16648] = "void",                                                  -- Voidstorm
+	-- Forever's newer zones (area IDs from a scan in game, run qbe92, 2026-12-18)
+	[16591] = "swamp", [16651] = "moonlit", [16593] = "summer",        -- Riverglades, Shen'dralas, Zephras Isle
 }
 -- Mood order for the options page.
 local ZONE_MOOD_ORDER = { "snow", "desert", "savanna", "swamp", "blight", "volcanic", "forest", "dusky", "forge", "hearth", "dusty",
