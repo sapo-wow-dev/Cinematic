@@ -144,6 +144,36 @@ local function Layout(label, holder)
 				tostring(card.natural), #(card.chips or {}), own)
 		end
 	end
+	-- (A compact group of five cards or fewer: one full-width column, 2026-12-18, the user: "dont think
+	-- i like the 2 columns when its just 2 items". Six or more: two. An explicit columns list: its own.)
+	if holder.compact then
+		for _, group in ipairs(holder.groups or {}) do
+			local entries, wide, beside, n = group[2], false, false, 0
+			for _, card in ipairs(holder.cards or {}) do
+				for _, e in ipairs(entries) do
+					if e == card.entry then
+						n = n + 1
+						for _, p in ipairs(placed) do
+							if p.frame == card then
+								if p.col and p.col > 0 then beside = true end
+								if p.width == holder.layoutWidth then wide = true end
+							end
+						end
+					end
+				end
+			end
+			if n > 0 and n <= 5 and holder.columns == 2 and (beside or not wide) and not holder.explicitColumns then
+				bad[#bad + 1] = ("group '%s' of %d cards not one full-width column"):format(tostring(group[1]), n)
+			end
+			local chipped = false
+			for _, e in ipairs(entries) do
+				for _, tab in ipairs(e.tabs or {}) do if tab.own then chipped = true end end
+			end
+			if n > 5 and holder.columns == 2 and not beside and not chipped and not holder.explicitColumns then
+				bad[#bad + 1] = ("group '%s' of %d cards not in two columns"):format(tostring(group[1]), n)
+			end
+		end
+	end
 	Check(#placed > 0 and #bad == 0, ("%s: %d cards, one a row, no holes, none stretched%s"):format(label,
 		#(holder.cards or {}), #bad == 0 and "" or (": " .. table.concat(bad, "; "))))
 end

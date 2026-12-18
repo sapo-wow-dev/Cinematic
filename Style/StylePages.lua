@@ -2851,6 +2851,7 @@ function ns.MakeCardList(parent, groups, width, opts)
 	end
 	local cardW = columns == 1 and width or math.floor((width - COL_GAP * (columns - 1)) / columns)
 	holder.columns, holder.cardWidth, holder.colGap = columns, cardW, COL_GAP -- (the checks')
+	holder.compact, holder.explicitColumns = compact and true or false, opts and opts.columns and true or false -- (the checks')
 	-- (Each heading and card top to bottom, with the room left over it: the
 	-- checks' hole test. holder.gaps: the room allowed.)
 	holder.placed, holder.gaps = {}, { GAP, HEAD_GAP, GROUP_GAP, SUB_GAP, 0 }
@@ -2877,7 +2878,12 @@ function ns.MakeCardList(parent, groups, width, opts)
 			-- the user: "maybe two columns on a different page?")
 			local list = cards and entries or {}
 			local gColumns, gWidth = columns, cardW
-			if compact and columns > 1 and Chipped(entries) then gColumns, gWidth = 1, width end
+			-- (A compact group of five cards or fewer is one full-width column: two cards in two
+			-- half-width columns looked odd, 2026-12-18, the user. Six or more: the columns. Not for
+			-- an explicit opts.columns, Style > Pages' two.)
+			if compact and columns > 1 and (Chipped(entries) or (not (opts and opts.columns) and #list <= 5)) then
+				gColumns, gWidth = 1, width
+			end
 			for n, entry in ipairs(list) do
 				local col = (n - 1) % gColumns
 				local left = col * (gWidth + COL_GAP)
