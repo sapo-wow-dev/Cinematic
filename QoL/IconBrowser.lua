@@ -403,6 +403,7 @@ function ns.IconBrowser(canvas, onPick, source)
 	slider:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
 	slider:SetValueStep(1)
 	if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+	ns.PadSliderSteps(slider) -- (the gamepad UI on: an up and a down the cursor can stand on)
 
 	local function Draw()
 		for i, cell in ipairs(cells) do

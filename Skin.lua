@@ -543,6 +543,80 @@ function ns.SkinSlider(slider)
 	return slider
 end
 
+-- A - and a + left of a slider of ours, with the gamepad UI on. The game's
+-- cursor stands only on what its focus rule takes (a Button, an EditBox, a frame with
+-- OnMouseDown / OnMouseUp), and a Slider with only OnValueChanged isn't one: run qf7ec,
+-- 334 sliders, rule forever.gamepad.slider-not-focusable. The game's own sliders have step
+-- buttons for the same reason. Each click moves the slider one step (its own
+-- OnValueChanged then does what a drag does). Built once with the slider, only with the
+-- gamepad UI on (turning it on reloads the UI): no buttons, no hooks and no garbage for
+-- everyone else. Greyed with the slider.
+local STEP_W, STEP_H = 14, 14 -- (inside the slider's own height)
+local function PadStep(button)
+	local slider = button.slider
+	if not Enabled(slider) then return end
+	local low, high = slider:GetMinMaxValues()
+	local step = slider:GetValueStep()
+	if not (step and step > 0) then step = (high - low) / 20 end
+	local value = slider:GetValue() + button.direction * step
+	-- (Snapped to a whole step from the low end: a float add can land just off one.)
+	value = low + math.floor((value - low) / step + 0.5) * step
+	slider:SetValue(math.max(low, math.min(high, value)))
+end
+function ns.PadSliderSteps(slider)
+	if slider.padSteps or not (ns.PadMenuOn and ns.PadMenuOn()) then return slider end
+	-- (A vertical bar, a list's scroll bar: its two ends give up 16 each to an up and a down button, so
+	-- nothing is covered; not made where the bar isn't placed by two ends. Run qcea1: the picker lists'
+	-- bars were the 8 sliders left.)
+	local vertical = slider.GetOrientation and slider:GetOrientation() == "VERTICAL"
+	local top, bottom
+	if vertical then
+		if not slider.GetNumPoints then return slider end
+		for i = 1, ns.NumPoints(slider) do -- (0 when the count is secret or refused)
+			local point, rel, relPoint, x, y = slider:GetPoint(i)
+			if type(point) == "string" and point:find("TOP") then top = { point, rel, relPoint, x, y }
+			elseif type(point) == "string" and point:find("BOTTOM") then bottom = { point, rel, relPoint, x, y } end
+		end
+		if not (top and bottom) then return slider end
+	end
+	local plus, minus
+	for _, side in ipairs({ { vertical and "v" or "+", 1 }, { vertical and "^" or "-", -1 } }) do
+		local button = ns.PanelButton(slider)
+		button.keepWidth = true
+		button:SetText(side[1])
+		button:SetSize(vertical and math.max(14, slider:GetWidth()) or STEP_W, vertical and 14 or STEP_H)
+		button:SetFrameLevel(slider:GetFrameLevel() + 2)
+		button.slider, button.direction = slider, side[2]
+		button:SetScript("OnClick", PadStep)
+		if side[2] == 1 then plus = button else minus = button end
+	end
+	if vertical then
+		slider:ClearAllPoints()
+		slider:SetPoint(top[1], top[2], top[3], top[4], top[5] - 16)
+		slider:SetPoint(bottom[1], bottom[2], bottom[3], bottom[4], bottom[5] + 16)
+		minus:SetPoint(top[1], top[2], top[3], top[4], top[5])
+		plus:SetPoint(bottom[1], bottom[2], bottom[3], bottom[4], bottom[5])
+	end
+	local function Grey()
+		local on = Enabled(slider)
+		plus:SetEnabled(on)
+		minus:SetEnabled(on)
+	end
+	OnEnabledChange(slider, Grey)
+	Grey()
+	local steps = { plus = plus, minus = minus, vertical = vertical or nil }
+	-- A horizontal slider's pair sits on its own two ends, - at the left and + at the right, inside its
+	-- height: nothing else on the page can be under them. Above it they covered the slider over and its
+	-- value in rows 23 px apart (run q5939); left of it, the name or the page's own layout (the Menu Lab, 21
+	-- pages, then 71 findings). The thumb is hidden at the very ends only.
+	if not vertical then
+		minus:SetPoint("LEFT", slider, "LEFT", 0, 0)
+		plus:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
+	end
+	slider.padSteps = steps
+	return slider
+end
+
 -- A WowStyle1DropdownTemplate dropdown in both looks. HD: flat, dark, a thin
 -- edge, a lighter hover; its arrow and text stay.
 function ns.SkinDropdown(dropdown)
@@ -704,6 +778,25 @@ do
 		-- (One answer for the gamepad UI everywhere: Frames.lua's, in a pcall and
 		-- never on retail. Checkup 2026-12-10.)
 		return ns.GamepadUIOn ~= nil and ns.GamepadUIOn() or false
+	end
+
+	-- The gamepad UI's cursor lists the settings window's buttons only when a frame is MADE in it (its CreateFrame
+	-- hook, SmartNavigation.lua:260), not as a page or tab already made is shown: after one was shown the cursor stood
+	-- on nothing, or on a list from the page before (runs q5939, q0218). Asked to look again, out of combat, it listed
+	-- 133 buttons where it had 60 and gave no error (run q7081). So a page, tab or icon shown asks (ns.PadRescan);
+	-- the look is taken once, a moment after the last ask, and only with the gamepad UI on and the window open.
+	local rescanWaiting = false
+	local function Rescan()
+		rescanWaiting = false
+		local nav, panel = rawget(_G, "SmartNavigation"), _G.SettingsPanel
+		if InCombatLockdown() or not (type(nav) == "table" and nav.RefreshButtonGroups and panel and panel:IsShown()) then return end
+		ns.padRescans = (ns.padRescans or 0) + 1 -- (/cine debug padreach)
+		pcall(nav.RefreshButtonGroups, nav)
+	end
+	function ns.PadRescan()
+		if rescanWaiting or not ns.PadMenuOn() then return end
+		rescanWaiting = true
+		C_Timer.After(0.2, Rescan)
 	end
 
 	-- The stand-in description: what the game's menu description offers our

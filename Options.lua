@@ -594,6 +594,7 @@ local function Slider(parent, key, label, minV, maxV, step, fmt, scale, onChange
 		if fs then fs:Hide() end
 	end
 	ns.SkinSlider(slider) -- (the menu look: Skin.lua)
+	ns.PadSliderSteps(slider) -- (the gamepad UI on: a - and a + the cursor can stand on)
 
 	local title = Label(slider, "GameFontHighlight")
 	title:SetPoint("BOTTOMLEFT", slider, "TOPLEFT", 0, 4)
@@ -2473,7 +2474,11 @@ function lazyPages.Add(canvas, name, build)
 	local function FirstShow(self, ...)
 		if inFirstShow then return end
 		inFirstShow = true
+		-- (A page made before: the game's cursor was not told it is back (ns.PadRescan, Skin.lua); one made now was, by the
+		-- frame OffNav made.)
+		local wasMade = made
 		local ok, err = pcall(Make, "opened")
+		if wasMade and ns.PadRescan then ns.PadRescan() end
 		-- (Its build stopped partway, Make false: its OnShow, if set, reads what
 		-- it never made.)
 		if ok and err ~= false and ownShow then ok, err = pcall(ownShow, self, ...) end
@@ -5498,6 +5503,7 @@ do
 		ns.EndPageRun(run)
 		-- (Its line in the left list lit, its groups open: menu.MarkLine.)
 		if menu.MarkLine then menu.MarkLine(hub.name, tile.english, tile.tabOf) end
+		if ns.PadRescan then ns.PadRescan() end -- (the cursor's list, Skin.lua)
 	end
 
 	-- An icon's first tab: its Show in list's (icon.showIn, ns.ShowInTabs) first under it, the
@@ -13236,7 +13242,10 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 			if GameTooltip:IsOwned(self) and self:GetScript("OnEnter") then self:GetScript("OnEnter")(self) end
 		end
 		tab:SetScript("OnClick", function(self, button)
-			if button ~= "RightButton" then return onClick(i) end
+			if button ~= "RightButton" then
+				if ns.PadRescan then ns.PadRescan() end -- (the cursor's list, Skin.lua)
+				return onClick(i)
+			end
 			self:Flip()
 		end)
 		tabs[i] = tab
@@ -20569,6 +20578,7 @@ function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTa
 		for n, host in ipairs(hosts) do host:SetShown(n == i) end
 		if links and i == linksTab then links.Show() end
 		if onPick then onPick(i) end
+		if ns.PadRescan then ns.PadRescan() end -- (the cursor's list, Skin.lua)
 		FitContentHeight(content)
 		C_Timer.After(0, function() FitContentHeight(content) end)
 	end
@@ -28086,6 +28096,7 @@ function PageMakers.CreateMouseoverPanel()
 		scrollBar:SetThumbTexture(thumb)
 		scrollBar:SetValueStep(1)
 		if scrollBar.SetObeyStepOnDrag then scrollBar:SetObeyStepOnDrag(true) end
+		ns.PadSliderSteps(scrollBar) -- (the gamepad UI on: an up and a down the cursor can stand on)
 
 		-- Adding a frame to group number index. A frame on screen that isn't
 		-- faded yet is added to the Advanced Frames list first (as /cine add

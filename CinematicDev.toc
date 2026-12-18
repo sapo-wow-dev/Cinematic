@@ -339,6 +339,7 @@ Dev\CursorDriverTest.lua
 Dev\LookDockTest.lua
 Dev\BlockedLineTest.lua
 Dev\PadCloseTest.lua
+Dev\PadReachTest.lua
 Dev\PadRollTest.lua
 Dev\WelcomePadTest.lua
 Dev\WelcomeWinTest.lua
