@@ -946,6 +946,59 @@ function ns.HideThemeSlice(frame)
 	if not slice then return end
 	for _, piece in ipairs(slice.fill) do piece:Hide() end
 	for _, piece in ipairs(slice.edge) do piece:Hide() end
+	if slice.lines then for _, line in ipairs(slice.lines) do line:Hide() end end
+end
+
+-- A small box (corner under 8): the art's straight sides are its 1-2 px line shrunk to the corner's size,
+-- under a pixel, so a side blurred or vanished by where the box sat on the pixel grid (seen in game,
+-- 2026-12-18: tops, lefts and rights missing on the soft buttons and pills). Those sides are plain 1 px
+-- lines instead, snapped to the grid; the curved corners keep the art.
+-- (Runs qace9 to q071e, 2026-12-18, UI scale 0.64. A line snapped to the pixel grid came out 0 rows (one pixel
+-- exactly, or 1.02: not drawn at all on the Now pill's top and bottom), 1 or 2 depending on where the box sat;
+-- at 1.5 px the top and bottom drew but the sides came out 2 px. Off the grid like the corners' art (ThemeNoSnap),
+-- one pixel thick: always there, joined to the corners, never doubled. The offline stand-in's PixelUtil gives
+-- nothing: then 1 unit.)
+local LINE_PIXELS = 1
+local function PixelLine(line, side)
+	local px
+	if PixelUtil and PixelUtil.GetNearestPixelSize then
+		px = tonumber(PixelUtil.GetNearestPixelSize(1, line:GetEffectiveScale(), 1))
+	end
+	local size = (px and px > 0) and px * LINE_PIXELS or 1
+	if side == "h" then line:SetHeight(size) else line:SetWidth(size) end
+	ns.ThemeNoSnap(line)
+end
+
+local function SmallBoxLines(frame, slice, r, g, b, a)
+	local lines = slice.lines
+	if not lines then
+		local top, left, right, bottom = slice.edge[2], slice.edge[4], slice.edge[6], slice.edge[8]
+		local corner = frame.themeSliceCorner or CORNER
+		local out = frame.themeSliceOut or 0
+		lines = {}
+		for i = 1, 4 do lines[i] = frame:CreateTexture(nil, "ARTWORK", nil, -8) end -- (over the fill's BACKGROUND layer outright)
+		-- (Held to the frame itself, not to the corner textures: the Now pill is dressed before it has a width
+		-- or a place, and its top and bottom went missing in game, 2026-12-18.)
+		lines[1]:SetPoint("TOPLEFT", frame, "TOPLEFT", corner - out, out)
+		lines[1]:SetPoint("TOPRIGHT", frame, "TOPRIGHT", out - corner, out)
+		PixelLine(lines[1], "h")
+		lines[2]:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", corner - out, -out)
+		lines[2]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", out - corner, -out)
+		PixelLine(lines[2], "h")
+		lines[3]:SetPoint("TOPLEFT", frame, "TOPLEFT", -out, out - corner)
+		lines[3]:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -out, corner - out)
+		PixelLine(lines[3], "w")
+		lines[4]:SetPoint("TOPRIGHT", frame, "TOPRIGHT", out, out - corner)
+		lines[4]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", out, corner - out)
+		PixelLine(lines[4], "w")
+		slice.lines = lines
+		slice.sideArt = { top, left, right, bottom }
+	end
+	for _, piece in ipairs(slice.sideArt) do piece:Hide() end
+	for _, line in ipairs(lines) do
+		line:SetColorTexture(r, g, b, a)
+		line:Show()
+	end
 end
 
 -- Gives whether it's shaped (false: draw the plain panel). shape: this one, not
@@ -973,6 +1026,11 @@ function ns.DressThemeSlice(frame, r, g, b, a, er, eg, eb, ea, shape)
 	for _, piece in ipairs(slice.edge) do
 		piece:SetVertexColor(er, eg, eb, ea or 1)
 		piece:Show()
+	end
+	if shape == "round" and (frame.themeSliceCorner or CORNER) < 8 then
+		SmallBoxLines(frame, slice, er, eg, eb, ea or 1)
+	elseif slice.lines then
+		for _, line in ipairs(slice.lines) do line:Hide() end
 	end
 	return true
 end

@@ -56,6 +56,11 @@ PASS or FAIL line with its own time, then one line for all of it:
   (every row's show logic for every rule word and tick column, against its
   baseline per client), with each tool's selftest (the rule walk's: each
   mutant must FAIL);
+- the Menu Lab (Tools/style-lab/build.py --menu-all, 6 states): every settings page and tab laid out in the
+  stand-in window; a finding its baseline lacks fails (--update there if it is meant);
+- the small boxes' edge lines in the newest in-game /cine debug pilledge run of each client, read off its
+  screenshots (Tools/edgeshot.py --latest): none, or older than the code, is listed, never a FAIL; a line not
+  drawn in a run of this code FAILs;
 - the audit kit (Tools/audit.py): its selftest, every fix card's matrix
   against the last tag (a changed cell no card declares fails), and every
   test, ledger or rule expectation changed since the tag (listed, with
@@ -1131,6 +1136,17 @@ def main():
         jobs.append(Job("player impact scan (labels, pages, commands, keys, CVars, hooks, load)",
                         [PY, "-I", "Tools/release-audit.py", "impact"], judge_impact))
         jobs.append(Job("other addons vs our support", [PY, "-I", "Tools/addon-check.py"], judge_addons))
+        # (The Menu Lab, every settings page and tab in the stand-in window, 6 states: a finding the baseline lacks
+        # fails. The layout bugs it sees cost in-game runs, 2026-12-06; never in a prerelease before 2026-12-18.)
+        jobs.append(Job("Menu Lab: every settings page, 6 states (Tools/style-lab/build.py --menu-all)",
+                        [PY, "-I", "Tools/style-lab/build.py", "--menu-all"], lambda ok, out: (ok, last_line(out)),
+                        limit=1200))
+        # (The small boxes' edge lines in the newest in-game /cine debug pilledge run, read off its screenshots:
+        # none, or older than the code, is listed and never a FAIL; a run of this code with a line not drawn FAILs.)
+        for edge_client in CLIENTS:
+            jobs.append(Job("small box edge lines in the last in-game run, %s (Tools/edgeshot.py)" % edge_client,
+                            [PY, "-I", "Tools/edgeshot.py", "--latest", edge_client],
+                            lambda ok, out: (ok, last_line(out))))
         jobs.append(Job("the game's on-screen frames no row names vs Tools/uncovered-<client>.txt (Tools/uncovered.py)",
                         [PY, "-I", "Tools/uncovered.py"], lambda ok, out: (ok, last_line(out))))
         jobs.append(Job("uncovered frames check's own checks (Tools/uncovered.py --selftest)",

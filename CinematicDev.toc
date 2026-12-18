@@ -366,6 +366,7 @@ Dev\ErrorTypesProbe.lua
 Dev\XpRepBarsTest.lua
 Dev\ListFoldTest.lua
 Dev\KitCheckTest.lua
+Dev\PillEdgeTest.lua
 Dev\ServiceKindsTest.lua
 Dev\FlightNodesTest.lua
 Dev\FlightTraceTest.lua

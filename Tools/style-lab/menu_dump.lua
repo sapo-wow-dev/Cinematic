@@ -575,6 +575,39 @@ local function Look(page, path, entry)
 			table.sort(findings)
 		end
 	end
+	-- A small rounded box's four edge lines (Style/StyleThemes.lua SmallBoxLines) must each have a size: the
+	-- lab's empty PixelUtil once left them 0 high and nothing said so (2026-12-18, the Now pill had no top or
+	-- bottom line in game and the checks passed). A line shown with no width or height, or fewer than four
+	-- lines on a box dressed small, is a finding.
+	do
+		local empty, boxes = 0, 0
+		local function Lines(frame, depth)
+			if depth > 40 or rawget(frame, "_shown") == false then return end
+			local slice = rawget(frame, "themeSlice")
+			if slice and slice.lines then
+				boxes = boxes + 1
+				local bad
+				if #slice.lines ~= 4 then bad = "has " .. #slice.lines .. " edge lines" end
+				for i, line in ipairs(slice.lines) do
+					if rawget(line, "_shown") ~= false then
+						local _, _, w, h = F.Rect(line)
+						if not (w and h and w > 0 and h > 0) then
+							bad = ("its %s line has no size (%sx%s)"):format(({ "top", "bottom", "left", "right" })[i],
+								tostring(w), tostring(h))
+						end
+					end
+				end
+				if bad then
+					empty = empty + 1
+					if empty <= 3 then findings[#findings + 1] = "edge: a small box " .. bad end
+				end
+			end
+			for _, child in ipairs(frame._children or {}) do Lines(child, depth + 1) end
+		end
+		Lines(canvas, 0)
+		if empty > 3 then findings[#findings + 1] = ("edge: %d more small boxes with a bad edge line"):format(empty - 3) end
+		if empty > 0 then table.sort(findings) end
+	end
 	local probe = os.getenv("MENU_PROBE")
 	if probe then
 		local function Walk(frame, depth)
