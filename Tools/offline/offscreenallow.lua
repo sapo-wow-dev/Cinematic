@@ -87,16 +87,18 @@ Check(passes == 3, "the plates pass ran for each choice (" .. passes .. " of 3)"
 Check(not applied.off, "no choice holds Show Offscreen off")
 Check(applied.on == true, "Always took the on set up in a pass")
 
--- The General tab's dropdown, and the old Nameplates tick gone.
+-- The Nameplates page's Settings tab has the dropdown (not General, 2026-12-18), and the old
+-- Nameplates tick is gone.
 local pages = ns.PageSettings()
-local general = pages.Cinematic and pages.Cinematic.keys or {}
-Check(general.plateOffscreen ~= nil, "Settings > General has the plateOffscreen setting (Reset, profiles)")
+local plates = pages.Nameplates and pages.Nameplates.keys or {}
+Check(plates.plateOffscreen ~= nil, "Nameplates has the plateOffscreen setting (Reset, profiles)")
 local elsewhere = {}
 for name, page in pairs(pages) do
-	if name ~= "Cinematic" and page.keys.plateOffscreen then elsewhere[#elsewhere + 1] = name end
+	if name ~= "Nameplates" and page.keys.plateOffscreen then elsewhere[#elsewhere + 1] = name end
 	if page.keys.plateShowOffscreen then elsewhere[#elsewhere + 1] = name .. " (old tick)" end
 end
 Check(#elsewhere == 0, "on no other page, the old tick gone (" .. table.concat(elsewhere, ", ") .. ")")
+Check(ns.follow and ns.follow.offscreenBox ~= nil, "the Settings tab has the game's Show offscreen nameplates box")
 local found, foundPage = ns.FindSetting("plateOffscreen")
 Check(found ~= nil, "/cine find plateOffscreen reaches it (" .. tostring(found) .. ", " .. tostring(foundPage) .. ")")
 

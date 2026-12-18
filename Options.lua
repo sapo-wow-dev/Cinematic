@@ -3529,46 +3529,8 @@ function PageMakers.CreatePanel()
 		backingCheck:SetPoint("TOPLEFT", skinMenu, "BOTTOMLEFT", 0, -8)
 		ns.menuBackingCheck = backingCheck -- (for the checks)
 
-		-- Whether CineMode may turn on the game's Show Offscreen Nameplates
-		-- (plateOffscreen, Effects' ns.plates.OffscreenWhy): a profile setting.
-		-- None on a client without it.
-		if GetCVar("nameplateShowOffscreen") ~= nil then
-			local offLabel = Label(panel, "GameFontHighlight", L["Allow offscreen nameplates in CineMode"])
-			offLabel:SetPoint("TOPLEFT", backingCheck, "BOTTOMLEFT", 4, -14)
-			local OFF_TIP = L["Keeps plates for people behind you, so Heal Vision and Emote Vision see them too."]
-			local OFF_CHOICES = {
-				{ value = "auto", text = L["Auto"], tip = L["Only where Heal Vision or Emote Vision use them."] },
-				{ value = "always", text = L["Always"], tip = L["All through CineMode."] },
-				{ value = "never", text = L["Never"], tip = L["Cinematic never turns them on."] },
-			}
-			-- (A change is picked up as the old Nameplates tick's was: the
-			-- settings' Refresh, then the plates' next pass.)
-			local offMenu = Dropdown(panel, "plateOffscreen", OFF_CHOICES, 180)
-			local last = offMenu
-			if offMenu then
-				offMenu:SetPoint("TOPLEFT", offLabel, "BOTTOMLEFT", -4, -6)
-				Tooltip(offMenu, OFF_TIP)
-			else
-				-- (No modern dropdown on this client: one tick per choice.)
-				local above = offLabel
-				for _, choice in ipairs(OFF_CHOICES) do
-					local pick = Choice(panel, "plateOffscreen", choice.value, choice.text, choice.tip)
-					pick:SetPoint("TOPLEFT", above, "BOTTOMLEFT", above == offLabel and -4 or 0, -2)
-					above = pick
-				end
-				last = above
-			end
-			-- (Its id for /cine find plateOffscreen: a dropdown is left out of
-			-- the search walk, and its label is only text. A frame of its own,
-			-- nothing drawn, carries the id and lights label and dropdown.)
-			local finder = CreateFrame("Frame", nil, panel)
-			finder:SetSize(1, 1)
-			finder:SetPoint("TOPLEFT", offLabel, "TOPLEFT")
-			finder.settingKey = "plateOffscreen"
-			finder.searchLabel = L["Allow offscreen nameplates in CineMode"]
-			finder.searchTip = OFF_TIP
-			finder.searchEdges = { top = offLabel, bottom = last, left = last, right = last }
-		end
+		-- (Allow offscreen nameplates in CineMode (plateOffscreen) was here till
+		-- 2026-12-18: it is on Interface > Nameplates > Settings now.)
 	end
 
 	-- (Start in CineMode: on the Settings tab's CineMode part, the same
@@ -4015,10 +3977,14 @@ do
 	function menu.EndLineOf(shown, ours)
 		local root = ns.settingsCategory
 		if not (root and type(shown) == "table" and shown.GetParentCategory) then return nil end
-		local group, each = nil, shown
-		while type(each) == "table" and each.GetParentCategory do
+		local group, each, hops = nil, shown, 0
+		-- (Bounded: a category that answers itself as its parent, as the lab's stand-in
+		-- window's does, looped here for ever, 2026-12-18.)
+		while type(each) == "table" and each.GetParentCategory and hops < 12 do
+			hops = hops + 1
 			local up = each:GetParentCategory()
 			if up == root then group = each break end
+			if up == each then break end
 			each = up
 		end
 		if not (group and ours[group]) then return nil end
@@ -14500,7 +14466,7 @@ function PageMakers.CreatePlatesPanel()
 					local before = Widgets() -- (all from here in its box, hidden while closed: not the +/-)
 					local inset = TOGGLE_W + (kind[3] and 18 or 0) + 10
 					local custom = Check(content, "plateOwnParts" .. kind[1], L["Use custom parts"],
-						L["Gives these nameplates their own parts instead of the Default parts tab's."], function(value)
+						L["Gives these nameplates their own parts instead of the Parts tab's."], function(value)
 						ns.GetDB()["plateOwnParts" .. kind[1]] = value
 						if value then ns.CopyDefaultPlateParts(kind[1]) end
 						Relayout()
@@ -14511,7 +14477,7 @@ function PageMakers.CreatePlatesPanel()
 					local usingDefault = CreateFrame("Button", nil, content)
 					usingDefault.text = usingDefault:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 					usingDefault.text:SetPoint("LEFT")
-					usingDefault.text:SetText(L["Using Default parts >"])
+					usingDefault.text:SetText(L["Using the Parts tab >"])
 					usingDefault:SetSize(usingDefault.text:GetStringWidth() + 4, 18)
 					usingDefault:SetPoint("LEFT", custom.Text or custom.text or custom, "RIGHT", 16, 0)
 					usingDefault:SetScript("OnClick", function()
@@ -14642,8 +14608,103 @@ function PageMakers.CreatePlatesPanel()
 			return top
 		end
 		-- (The Default parts tab: every kind's, but for kinds set to Use custom parts.)
-		local partsTop = PartsSection(L["Default plate parts"], "Parts", L["Default parts"])
+		local partsTop = PartsSection(L["Default plate parts"], "Parts", L["Parts"])
 		defaultPartsSection = sections[#sections]
+
+		-- The Settings tab (2026-12-18, the user: the offscreen setting belongs on the
+		-- Nameplates page, "more like the other ones where we change game setting"):
+		-- Allow offscreen nameplates in CineMode (plateOffscreen, Effects'
+		-- ns.plates.OffscreenWhy: a profile setting) and, in a Your game options frame
+		-- as the Enemy tab's, the game's own Show Offscreen Nameplates (asks first,
+		-- ns.AskGameSetting; a setting CineMode holds keeps yours to put back). None
+		-- on a client without it. A tab is a container like the rest (its switch off: both read off).
+		if GetCVar("nameplateShowOffscreen") ~= nil then
+			local settingsSection = Section(L["Nameplate settings"], "Settings", L["Settings"])
+			BeginSection(settingsSection)
+			local offLabel = Label(content, "GameFontHighlight", L["Allow offscreen nameplates in CineMode"])
+			offLabel:SetPoint("TOPLEFT", settingsSection.frame, "BOTTOMLEFT", 0, -12)
+			local OFF_TIP = L["Keeps plates for people behind you, so Heal Vision and Emote Vision see them too."]
+			local OFF_CHOICES = {
+				{ value = "auto", text = L["Auto"], tip = L["Only where Heal Vision or Emote Vision use them."] },
+				{ value = "always", text = L["Always"], tip = L["All through CineMode."] },
+				{ value = "never", text = L["Never"], tip = L["Cinematic never turns them on."] },
+			}
+			local offMenu = Dropdown(content, "plateOffscreen", OFF_CHOICES, 180)
+			local above
+			if offMenu then
+				offMenu:SetPoint("TOPLEFT", offLabel, "BOTTOMLEFT", -4, -6)
+				Tooltip(offMenu, OFF_TIP)
+				above = offMenu
+			else
+				-- (No modern dropdown on this client: one tick per choice.)
+				above = offLabel
+				for _, choice in ipairs(OFF_CHOICES) do
+					local pick = Choice(content, "plateOffscreen", choice.value, choice.text, choice.tip)
+					pick:SetPoint("TOPLEFT", above, "BOTTOMLEFT", above == offLabel and -4 or 0, -2)
+					above = pick
+				end
+			end
+			-- (Its id for /cine find plateOffscreen: a dropdown is left out of the search
+			-- walk, and its label is only text. A frame of its own carries the id.)
+			local finder = CreateFrame("Frame", nil, content)
+			finder:SetSize(1, 1)
+			finder:SetPoint("TOPLEFT", offLabel, "TOPLEFT")
+			finder.settingKey = "plateOffscreen"
+			finder.searchLabel = L["Allow offscreen nameplates in CineMode"]
+			finder.searchTip = OFF_TIP
+			finder.searchEdges = { top = offLabel, bottom = above, left = above, right = above }
+
+			-- Your game options: the game's own box, as the Respect boxes' (RespectBox).
+			local group = CreateFrame("Frame", nil, content, BackdropTemplateMixin and "BackdropTemplate")
+			group:SetSize(SECTION_WIDTH, 52)
+			group:SetPoint("TOPLEFT", above, "BOTTOMLEFT", above == offMenu and 4 or 0, -18)
+			if group.SetBackdrop then
+				group:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+				group:SetBackdropColor(1, 0.82, 0, 0.04)
+				group:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
+			end
+			local caption = Label(content, "GameFontNormalSmall", L["Your game options"])
+			caption.searchSkip = true
+			caption:SetPoint("TOPLEFT", group, "TOPLEFT", 10, -6)
+			local GAME_CVAR, GAME_LABEL = "nameplateShowOffscreen", L["Show offscreen nameplates"]
+			local gameCheck = ns.SkinCheck(CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate"))
+			gameCheck:SetSize(22, 22)
+			gameCheck:SetPoint("TOPLEFT", group, "TOPLEFT", 12, -25)
+			gameCheck.searchSkip, gameCheck.noSettingId = true, true
+			local gameText = Label(content, "GameFontHighlightSmall", GAME_LABEL)
+			gameText.searchSkip = true
+			gameText:SetPoint("LEFT", gameCheck, "RIGHT", 2, 0)
+			gameCheck:SetScript("OnClick", function(self)
+				-- (Asks first: the box stays as it was till Accept.)
+				local want = self:GetChecked() and true or false
+				self:SetChecked(not want)
+				ns.AskGameSetting((want and L["This turns the game's %s on, in the game's own options, for all your characters. You can change it back here or there."]
+					or L["This turns the game's %s off, in the game's own options, for all your characters. You can change it back here or there."])
+					:format(GAME_LABEL), function()
+					if ns.follow.SetGame(GAME_CVAR, want) then
+						self:SetChecked(want)
+					else
+						ns.Print(L["the game won't change nameplate and name settings in a fight: try again once it's over"])
+						self:SetChecked(ns.follow.IsOn(GAME_CVAR))
+					end
+				end)
+			end)
+			gameCheck:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(GAME_LABEL, 1, 1, 1)
+				GameTooltip:AddLine(L["Your own setting, as in the game's options window."], nil, nil, nil, true)
+				GameTooltip:Show()
+			end)
+			gameCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			function gameCheck:Refresh() self:SetChecked(ns.follow.IsOn(GAME_CVAR)) end
+			controls[#controls + 1] = gameCheck
+			-- (The tests' handles: the box, and the same list the Respect boxes' are in, so
+			-- Tools/offline/gamesettingask.lua clicks it too.)
+			ns.follow.offscreenBox = gameCheck
+			ns.follow.edits = ns.follow.edits or {}
+			ns.follow.edits.plateOffscreen = { { spec = { label = GAME_LABEL }, check = gameCheck, cvar = GAME_CVAR } }
+			EndSection(settingsSection, group)
+		end
 
 		-- (Nameplate Style's Style tab and its Show in row were here till 2026-12-18: the
 		-- user, "style should be on or off, not dynamic": its look follows its own switches.)
