@@ -8532,6 +8532,55 @@ STEPS[#STEPS + 1] = function()
 	ns.db.letterboxOffV1 = true
 end
 
+-- The Cameras and Visions headings start on CineMode since 2026-12-18 (the user: "the 4 main triple
+-- options should be CineMode, new installs/resets only"): their ticks (ns.HEADER_TICKS) were on before.
+-- Players from before keep them on: true written where a setup left one out and its profile's old base
+-- had it on, in live settings, saved profiles, reset points, backups and deleted profiles' backups;
+-- older shared codes read as on. Once.
+-- Cost: once ever, a base per saved profile and reset point.
+-- (Tools/offline/headerscinedefault.lua hands in old ones.)
+local function HeadersOld()
+	local old = {}
+	for _, tick in ipairs(ns.HEADER_TICKS) do old[tick] = true end
+	return old
+end
+function ns.HeadersOnForImport(settings)
+	if type(settings) ~= "table" then return end
+	for _, tick in ipairs(ns.HEADER_TICKS) do
+		if settings[tick] == nil then settings[tick] = true end
+	end
+end
+function ns.HeadersOnKeep(db)
+	local old = HeadersOld()
+	local function Keep(store, name)
+		if type(store) ~= "table" then return end
+		local ok, base = pcall(ns.RawProfileBase, name, old)
+		for _, tick in ipairs(ns.HEADER_TICKS) do
+			if store[tick] == nil and (not ok or type(base) ~= "table" or base[tick] == true) then store[tick] = true end
+		end
+	end
+	Keep(db, db.liveProfile or db.profile)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end
+	local function KeepBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.HeadersOnForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do KeepBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then KeepBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.headersCineV1 then return end
+	if not ns.newInstall then ns.HeadersOnKeep(ns.db) end
+	ns.db.headersCineV1 = true
+end
+
 -- Respect Blizzard setting (Plates/FollowGame.lua): on for everyone, players
 -- from before too (the user, 2026-12-15: it is a bug fix when on). No step:
 -- the three keys are new, so every account, saved profile, built-in and older

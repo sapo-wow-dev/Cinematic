@@ -412,7 +412,11 @@ do
 			-- (Cameras start on CineMode since 2026-12-18; this check is about Auto Cams, so outside CineMode too.)
 			local heldWas = db.outsideCineCameras
 			db.outsideCineCameras = true
+			-- (Cameras start on CineMode since 2026-12-18; this check is about Auto Cams, so outside CineMode too.)
+			local heldWas = db.outsideCineCameras
+			db.outsideCineCameras = true
 			Check(ns.Setting("shoulderCam") == true, "Auto Cams off: Shoulder Cam keeps working")
+			db.outsideCineCameras = heldWas
 			db.outsideCineCameras = heldWas
 			Press(row.segment, true)
 			canvas.overviewPaint()

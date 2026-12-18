@@ -2094,11 +2094,17 @@ local OUTSIDE_CINE = {
 	deathScreen = "outsideCineDeath", -- (Death Vision too, as every other Vision: the user, 2026-11-25. Audit 2026-11-25)
 }
 for _, tick in pairs(OUTSIDE_CINE) do DEFAULTS[tick] = true end
+-- (CineMode to start with, 2026-12-18, the user: "the 4 main triple options should be CineMode, new
+-- installs/resets only": the Cameras and Visions headings' ticks. Migrations.lua headersCineV1 keeps
+-- them on for players from before. Shoulder, Skyriding and music keep their own, on.)
+ns.HEADER_TICKS = { "outsideCineCameras", "outsideCineHeal", "outsideCineDamage", "outsideCineVitals",
+	"outsideCineQuest", "outsideCineRoll", "outsideCineTeleport", "outsideCineDuel", "outsideCineEmote",
+	"outsideCineCards", "outsideCineDeath" }
 ns.OUTSIDE_CINE = OUTSIDE_CINE
 -- And the Camera group's master tick (2026-11-15, on to start with): off, none
 -- of Cinematic's cameras move the view while CineMode is off. A scene whose
 -- CineMode tick is on still plays, bringing CineMode on with it.
-DEFAULTS.outsideCineCameras = true
+for _, tick in ipairs(ns.HEADER_TICKS) do DEFAULTS[tick] = false end -- (Cameras' master tick and the ten Visions')
 local CAMERA_SWITCHES = { shoulderCam = true, skyrideCam = true }
 local function OutsideBlocked(db, key)
 	if ns.lastCinematic then return false end

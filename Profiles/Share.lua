@@ -245,8 +245,10 @@ function ns.ExportProfile(name, longForm)
 		-- 20261219: friendly plates in dungeons and raids Hidden to start with:
 		-- one from before left them out as Target, ns.PlateInstanceTargetForImport.
 		-- 20261220: the Letterbox Off to start with: one from before left it
-		-- out as on, ns.LetterboxOnForImport.)
-		defaultsSince = 20261220,
+		-- out as on, ns.LetterboxOnForImport.
+		-- 20261221: the Cameras and Visions headings on CineMode to start with: one from
+		-- before left their ticks out as on, ns.HeadersOnForImport.)
+		defaultsSince = 20261221,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -358,6 +360,9 @@ function ns.ReadSharedProfile(text)
 	end
 	if (tonumber(data.defaultsSince) or 0) < 20261220 and ns.LetterboxOnForImport then
 		ns.LetterboxOnForImport(data.settings)
+	end
+	if (tonumber(data.defaultsSince) or 0) < 20261221 and ns.HeadersOnForImport then
+		ns.HeadersOnForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then
