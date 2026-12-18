@@ -260,6 +260,7 @@ local function PrintDebugHelp()
 	print("  /cine debug viewdist - pulls the view distance in (again: puts it back), says if the game took it")
 	print("  /cine debug corpse - how far your body is (as a ghost) and the corpse run's vignette")
 	print("  /cine debug flight - the flight route, its known time and when the camera settles")
+	print("  /cine debug flighttimes - every learned flight route and its time, in a box to copy")
 	print("  /cine debug orbit - the camera rotation's state")
 	print("  /cine debug flyby - the fly-by's state and the random ones planned")
 	print("  /cine debug fishing - right-click reeling: whether you're fishing, what soft targeting picked (the bobber?), its settings and the keys bound now")
@@ -1529,6 +1530,15 @@ local function HandleSlash(msg)
 					or "waiting"))
 		elseif not f.pending then
 			ns.Print("flight: not flying. Talk to a flight master and pick a destination, then try again.")
+		end
+	elseif cmd == "debug" and arg == "flighttimes" then
+		local text, n = ns.FlightTimesText()
+		if n == 0 then
+			ns.Print("flighttimes: no routes learned yet. Take a flight and land, then try again.")
+		elseif ns.ShowReportText then
+			ns.ShowReportText("Flight times", "Press Ctrl+C to copy every learned flight route and its time.", text)
+		else
+			print(text)
 		end
 	elseif cmd == "debug" and arg == "weather" then
 		local w = ns.GetWeatherDebug()

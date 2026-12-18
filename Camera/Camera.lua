@@ -5162,6 +5162,25 @@ local function RecordFlightTime(route, seconds)
 	ns.db.flightTimes[route] = seconds / scale
 end
 
+-- Every route's learned time as text, one line each, sorted by route:
+-- "route = saved seconds (today's seconds)". Saved is as if without the talent;
+-- today's has the speed scale and the talent. For /cine debug flighttimes only
+-- (runs once per command, one table and one string).
+function ns.FlightTimesText()
+	local times = ns.db.flightTimes
+	local routes, n = {}, 0
+	for route in pairs(times) do n = n + 1; routes[n] = tostring(route) end
+	table.sort(routes)
+	local lines = { ("flightTimes: %d routes, speed scale %.3f, talent scale %.3f"):format(
+		n, ns.db.flightSpeedScale or 1, TalentFlightScale()) }
+	for i = 1, n do
+		local route = routes[i]
+		local saved = times[route] or times[tonumber(route)]
+		lines[i + 1] = ("%s = %.1f (today %.1f)"):format(route, saved, KnownFlightTime(route) or saved)
+	end
+	return table.concat(lines, "\n"), n
+end
+
 local function PlanAutoFlyBys()
 	local plan = { times = {}, key = flightSince }
 	if flightSince == -math.huge then
