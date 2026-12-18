@@ -61,6 +61,9 @@ local function Held(glide)
 	end
 	ns.db.shoulderCamYours = yours
 	ns.db.shoulderCam = true
+	-- (The Cameras heading's tick on, as a player from before has it: it starts off since 5bfd869d, which holds the
+	-- camera to CineMode, and this stand-in has none. The gate has its own test, shouldercinegate.lua.)
+	ns.db.outsideCineCameras = true
 end
 
 local function Is(cvars_, names)

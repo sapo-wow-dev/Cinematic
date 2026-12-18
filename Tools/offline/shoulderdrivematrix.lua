@@ -193,6 +193,9 @@ local function Setup(follow)
 	for k in pairs(cvars) do cvars[k] = nil end
 	cvars.cameraFov, cvars.CameraKeepCharacterCentered = "90", "1"
 	db.shoulderCamNoticed, db.cameraModes, db.shoulderCam = true, true, true
+	-- (The Cameras heading's tick on, as a player from before has it: it starts off since 5bfd869d and holds the camera
+	-- to CineMode, which this stand-in has none of. The gate has its own test, shouldercinegate.lua.)
+	db.outsideCineCameras = true
 	db.shoulderCamAlways, db.shoulderCamSide, db.shoulderCamSwapTime = true, "right", 1.5
 	db.shoulderCamTalkTurn, db.shoulderCamTalkTurnAlways = true, true
 	db.shoulderCamTargetTurn, db.shoulderCamTargetTurnAlways = true, true

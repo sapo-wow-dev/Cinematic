@@ -2287,7 +2287,14 @@ function ns.RefreshOutsideCine(force)
 	for _, tick in pairs(OUTSIDE_CINE) do
 		if db[tick] == false then any = true break end
 	end
+	-- (The Cameras heading's tick holds the Shoulder Cam to CineMode too, ns.Setting; it's not one of
+	-- OUTSIDE_CINE's. 2026-12-18, the Overview audit.)
+	if db.outsideCineCameras == false then any = true end
 	if not any then return end
+	-- (The Shoulder Cam held by that gate isn't looking: its driver rests while it's off, so nothing woke it
+	-- as CineMode came on (a reload, a calm) or the heading was picked Always. On a flip or a pick only; a
+	-- look of its own that finds nothing to change. Tools/offline/shouldercinegate.lua.)
+	if ns.ApplyShoulderCam then ns.Guard(ns.ApplyShoulderCam) end
 	for _, name in ipairs({ "RefreshNameCVars", "ApplyHealVisionFrames", "ApplyHealVisionPlates", "RefreshPlateNameStyle",
 		"RefreshTargetQuestIcon", "UpdateQuestGlow", "RefreshQuestItemButton", "RefreshRollWindow",
 		"WakeQuestTalkLoops", -- (Quest Talk's loops, by Allow outside CineMode: Audit 2026-11-25)
