@@ -38,7 +38,8 @@ local WIDE_FROM = 560 -- (a page this wide: two columns, all on one screen; narr
 -- the hub's order, taken where this client has the page.
 local TILES = {
 	{ hub = "UI Manager", label = "Interface", general = "HUD:hud", about = "The parts of your screen CineMode fades." },
-	{ hub = "Camera", label = "Camera", general = "Cameras", about = "How the camera moves and frames you." },
+	{ hub = "Camera", label = "Camera", general = "Cameras", about = "How the camera moves and frames you.",
+		asRow = { band = "Cameras", label = "Auto Cams" } },
 	{ hub = "Atmosphere", label = "Atmosphere", general = "Effects", about = "Color, weather, sound and screen effects." },
 	{ hub = "Visions", label = "Visions", general = "Visions General", about = "Screen cues for what happens to you." },
 }
@@ -472,11 +473,19 @@ function ns.MakeOverviewInto(parent, kit)
 			local states, pages = States(def.hub)
 			local general = states[def.general]
 			local rows = {}
+			-- (asRow, Camera: the hub's General page is one row, "Auto Cams", with the
+			-- Off / CineMode / Always dropdown, in place of its heading's switch and of
+			-- the band's pages (Scenes, Triggers, Scripts: the user, 2026-12-17). They
+			-- are all held by that page's switch and its outside-CineMode tick; each
+			-- keeps its own switch on its page.)
+			local asRow = def.asRow and general and general.hasSwitch and def.asRow or nil
 			for _, page in ipairs(pages) do
-				if page.name ~= def.general and page.hasSwitch and not page.dev then
+				if page.name ~= def.general and page.hasSwitch and not page.dev
+					and not (asRow and page.section == asRow.band) then
 					rows[#rows + 1] = { name = page.name, section = page.section }
 				end
 			end
+			if asRow then rows[#rows + 1] = { name = def.general, label = L[asRow.label] } end
 			if not general and #rows == 0 then return nil end
 			local tile = CreateFrame("Frame", nil, content)
 			tile.def, tile.rows = def, rows
@@ -493,7 +502,7 @@ function ns.MakeOverviewInto(parent, kit)
 			open:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
 			open:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
 			tile.open = open
-			if general and general.hasSwitch then
+			if general and general.hasSwitch and not asRow then
 				tile.general = MakeToggle(tile, function(want) Pick(tile.generalState, want) end)
 				tile.general:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -18, -5) -- (right edge as the rows' controls; 16 high: centered on the 22-high heading, as the dropdown is)
 				tile.general.tip = function() return InertLine(tile.generalState) end
@@ -532,7 +541,7 @@ function ns.MakeOverviewInto(parent, kit)
 				-- than the button reads as cut to the layout check.)
 				row.icon = frame:CreateTexture(nil, "ARTWORK")
 				row.icon:SetSize(18, 18)
-				row.icon:SetPoint("LEFT", row.head and 14 or 2, 0)
+				row.icon:SetPoint("LEFT", (row.head or row.label) and 14 or 2, 0) -- (Auto Cams: in line with the rows over it)
 				row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 				row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 				row.text:SetJustifyH("LEFT")
@@ -646,7 +655,7 @@ function ns.MakeOverviewInto(parent, kit)
 						layoutDirty = true
 					end
 					if state then
-						row.text:SetText(state.label or row.name)
+						row.text:SetText(row.label or state.label or row.name)
 						if state.icon then row.icon:SetTexture(state.icon) end
 						row.icon:SetDesaturated(not state.on)
 						row.icon:SetAlpha(state.on and 1 or 0.6)

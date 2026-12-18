@@ -80,9 +80,15 @@ for _, tile in ipairs(canvas.overviewTiles) do tileOf[tile.def.hub] = tile end
 for _, def in ipairs(ns.OVERVIEW_TILES) do
 	local tile = tileOf[def.hub]
 	local want = {}
+	local asRow = def.asRow and StateOf(def.hub, def.general) and def.asRow
 	for _, page in ipairs(pagesOf[def.hub]) do
-		if page.name ~= def.general and page.hasSwitch and not page.dev then want[#want + 1] = page.name end
+		if page.name ~= def.general and page.hasSwitch and not page.dev
+			and not (asRow and page.section == asRow.band) then
+			want[#want + 1] = page.name
+		end
 	end
+	-- (Camera: the General page is the one "Auto Cams" row, last, in place of its band's pages.)
+	if asRow then want[#want + 1] = def.general end
 	if #want == 0 and not StateOf(def.hub, def.general) then
 		Check(tile == nil, ("%s: nothing of it here, no tile"):format(def.label))
 	elseif not tile then
@@ -212,7 +218,8 @@ for _, tile in ipairs(canvas.overviewTiles) do
 	-- A heading for each area of the hub, in the left list's order and names, its rows under it.
 	local wantHeads = {}
 	for _, page in ipairs(ns.HubCardPages(tile.def.hub) or {}) do
-		if page.name ~= tile.def.general and page.hasSwitch and not page.dev and page.section then
+		if page.name ~= tile.def.general and page.hasSwitch and not page.dev and page.section
+			and not (tile.def.asRow and page.section == tile.def.asRow.band) then
 			local label = ns.BandLabel(page.section)
 			if wantHeads[#wantHeads] ~= label then wantHeads[#wantHeads + 1] = label end
 		end
@@ -285,6 +292,24 @@ do
 	Check(withDrop >= 12, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
 	Check(plain >= 1, ("%d rows keep the pill"):format(plain))
 	Check(picked == withDrop, "every dropdown was picked through")
+end
+
+-- Camera's Auto Cams (2026-12-17, the user): one row, no heading switch, no Scenes / Triggers / Scripts
+-- rows, the dropdown holding the Cameras page's switch and its outside-CineMode tick.
+do
+	local camera = tileOf["Camera"]
+	if camera then
+		local row
+		for _, each in ipairs(camera.rows) do
+			Check(each.name ~= "Scenes" and each.name ~= "Triggers" and each.name ~= "Camera Scripts",
+				("Camera: no %s row (Auto Cams holds them)"):format(each.name))
+			if each.name == "Cameras" then row = each end
+		end
+		Check(row ~= nil and row.text:GetText() == L["Auto Cams"], "Camera: one Auto Cams row")
+		Check(camera.general == nil, "Camera: no switch in its heading")
+		Check(row ~= nil and row.drop ~= nil and row.drop:IsShown(), "Camera: the Auto Cams row has the Off / CineMode / Always dropdown")
+		Check(row ~= nil and row == camera.rows[#camera.rows] and row.head == nil, "Camera: Auto Cams last, under no heading")
+	end
 end
 
 print(failed == 0 and "ALL PASS" or ("FAILED: " .. failed))
