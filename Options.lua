@@ -7531,9 +7531,9 @@ function PageMakers.CreateRevealPanel()
 		if entry.fixed and (i == 1 or not row.ticks) then return L["On and off with the General page's switch."] end
 		if i == 3 and row.tickHeld then return L["Cameras (Camera tab) is set to CineMode."] end
 	end
-	local function Choose(row, i)
-		local entry, ticks = row.entry, row.ticks
-		if not entry or Inert(row, i) then return end
+	-- The writes of a pick (1 Off, 2 CineMode, 3 Always), shared with the
+	-- Overview's rows (UI/OverviewPage.lua, ns.OutsideApply): one place sets them.
+	local function Apply(entry, ticks, i)
 		-- (On now, read again: the card may be painted from before.)
 		local on = not ns.PageSwitchOff(entry.name)
 		if i == 1 then
@@ -7550,7 +7550,28 @@ function PageMakers.CreateRevealPanel()
 				end
 			end
 		end
+	end
+	local function Choose(row, i)
+		local entry, ticks = row.entry, row.ticks
+		if not entry or Inert(row, i) then return end
+		Apply(entry, ticks, i)
 		FillOverview()
+	end
+	-- For the Overview's rows (2026-12-17, B86: its hub tabs are hidden, so the
+	-- cards' Off / CineMode / Always were gone from the menu): the page's ticks
+	-- (nil: no choice, a plain pill), which of the three is picked, why one can't
+	-- be taken now, and the pick itself. A held Cameras tick (CAMERA_HELD) is
+	-- read here as the cards read it.
+	function ns.OutsideTicksOf(name) return TicksOf(name) end
+	function ns.OutsidePicked(state, ticks) return Picked(state, ticks) end
+	function ns.OutsideInertLine(state, ticks, i)
+		local held = ticks and CAMERA_HELD[state.name] and ns.GetDB().outsideCineCameras == false or false
+		return Inert({ entry = state, ticks = ticks, tickHeld = held }, i)
+	end
+	function ns.OutsideApply(state, ticks, i)
+		if not state or ns.OutsideInertLine(state, ticks, i) then return false end
+		Apply(state, ticks, i)
+		return true
 	end
 	local function ChoiceTip(self)
 		local row, i = self.row, self.index
