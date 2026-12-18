@@ -44,6 +44,30 @@ local TILES = {
 }
 ns.OVERVIEW_TILES = TILES -- (the tests')
 
+-- The page sits on the Unit frames panel's look (2026-12-17, the user's screenshot of it):
+-- 0.12/0.12/0.13 at 90% and a gray line, the cards inset PANEL_X, PANEL_Y inside it.
+local PANEL_X, PANEL_Y = 10, 8
+local function MakePanel(frame)
+	local bg = frame:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.12, 0.12, 0.13, 0.9)
+	local function Line(a, b, w, h)
+		local line = frame:CreateTexture(nil, "BORDER")
+		line:SetColorTexture(0.42, 0.42, 0.42, 1)
+		if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false) end
+		if line.SetTexelSnappingBias then line:SetTexelSnappingBias(0) end
+		line:SetPoint(a, frame, a)
+		line:SetPoint(b, frame, b)
+		if w then line:SetWidth(w) end
+		if h then line:SetHeight(h) end
+	end
+	Line("TOPLEFT", "BOTTOMLEFT", 1)
+	Line("TOPRIGHT", "BOTTOMRIGHT", 1)
+	Line("TOPLEFT", "TOPRIGHT", nil, 1)
+	Line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+	frame.panelFill = bg
+end
+
 local DIVIDER = { 0.55, 0.45, 0.2, 0.6 } -- (the game's heading line, as Combat's on the Interface page)
 
 -- A thin line under a heading (one texture), as the pages' section headings have.
@@ -189,6 +213,7 @@ end
 function ns.MakeOverviewInto(parent, kit)
 	local content = CreateFrame("Frame", nil, parent)
 	local canvas = content -- (what the tests read the fields off)
+	MakePanel(content)
 	content:SetHeight(2 * (TILE_H + GAP))
 	content:SetWidth(math.max(300, parent:GetWidth() or 0))
 	local function MakeBody()
@@ -470,7 +495,7 @@ function ns.MakeOverviewInto(parent, kit)
 			tile.open = open
 			if general and general.hasSwitch then
 				tile.general = MakeToggle(tile, function(want) Pick(tile.generalState, want) end)
-				tile.general:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -2, -2)
+				tile.general:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -18, -5) -- (right edge as the rows' controls; 16 high: centered on the 22-high heading, as the dropdown is)
 				tile.general.tip = function() return InertLine(tile.generalState) end
 				-- (Its dropdown as a row's, when its page has the choice: Atmosphere's General
 				-- page is Effects, the vignette's and weather's Allow outside CineMode.)
@@ -578,7 +603,7 @@ function ns.MakeOverviewInto(parent, kit)
 				if row.goes then
 					row.drop:SetPoint("RIGHT", row.frame, "RIGHT", -4, 0)
 				else
-					row.drop:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", -2, -4)
+					row.drop:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", -18, -3) -- (right edge as the rows' controls; 20 high: centered on the heading, as the pill is)
 				end
 				row.drop.searchSkip = true
 			end
@@ -656,7 +681,7 @@ function ns.MakeOverviewInto(parent, kit)
 			layoutDirty = false
 			local width = content:GetWidth()
 			if not width or width < 300 then width = 640 end
-			local inner = width
+			local inner = width - 2 * PANEL_X
 			card:SetWidth(inner)
 			local columns = inner >= WIDE_FROM and 2 or 1
 			local colW = columns == 2 and math.floor((inner - GAP) / 2) or inner
@@ -664,10 +689,10 @@ function ns.MakeOverviewInto(parent, kit)
 				local col, line = (i - 1) % columns, math.floor((i - 1) / columns)
 				tile:SetWidth(colW)
 				tile:ClearAllPoints()
-				tile:SetPoint("TOPLEFT", content, "TOPLEFT", col * (colW + GAP), -line * (TILE_H + GAP))
+				tile:SetPoint("TOPLEFT", content, "TOPLEFT", PANEL_X + col * (colW + GAP), -PANEL_Y - line * (TILE_H + GAP))
 				Stack(tile, colW - 14)
 			end
-			content:SetHeight(math.ceil(#tiles / columns) * (TILE_H + GAP))
+			content:SetHeight(math.ceil(#tiles / columns) * (TILE_H + GAP) - GAP + 2 * PANEL_Y)
 		end
 		content:HookScript("OnSizeChanged", Layout)
 		Layout()

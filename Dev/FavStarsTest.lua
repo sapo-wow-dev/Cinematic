@@ -1379,12 +1379,19 @@ local function HubChips(r)
 		if each.entry.open == "Advanced Frames" then card = each end
 	end
 	if not card then return r:Fail("no Loaded card on Addons General") end
+	local L = ns.L
 	r:Verdict(math.abs(card:GetHeight() - 44) < 0.5, ("the Loaded card one line: %.0f tall"):format(card:GetHeight()))
 	-- (Each chip by its words: StylePages' Chip keeps them in chip.text.)
 	local found = {}
 	for _, chip in ipairs(card.chips or {}) do found[chip.text:GetText()] = chip end
-	-- (No chips on Loaded's row since 2026-12-17, the user: its parts stay in the left list.)
-	r:Verdict(next(found) == nil, "the Loaded row draws no chips")
+	local nameRight = card.name and card.name:GetLeft() and (card.name:GetLeft() + (card.name:GetStringWidth() or 0))
+	for _, text in ipairs({ L["Find frames"], L["Not running"], L["Support files"] }) do
+		local chip = found[text]
+		local inside = chip and chip:IsVisible() and chip:GetRight() and card:GetRight()
+			and chip:GetRight() <= card:GetRight() + 0.5 and chip:GetBottom() >= card:GetBottom() - 0.5
+			and chip:GetTop() <= card:GetTop() + 0.5 and nameRight and chip:GetLeft() >= nameRight
+		r:Verdict(inside and true or false, ("the Loaded card's %s chip shown inside it, right of its name"):format(text))
+	end
 	-- (Its hits returned, not said: a verdict, q7d65 judged nothing.)
 	local hits = r:Overlaps(holder, panel)
 	r:Verdict(#hits == 0, "Addons' cards overlap nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
@@ -1393,6 +1400,15 @@ local function HubChips(r)
 	if _G.GameTooltip then _G.GameTooltip:Hide() end
 	r:Shot("Addons > General, the Loaded card one line with its three chips", { behind = panel })
 	if kitBox then kitBox:Show() end
+	local chip = found[L["Not running"]]
+	if chip then
+		chip:Click()
+		r:Sleep(0.8)
+		local category = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
+		local lit = category and category.GetName and category:GetName() or "?"
+		r:Verdict(lit == L["Not running"], ("the Not running chip opens its part: %q lit (want %q)"):format(lit,
+			L["Not running"]))
+	end
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 
