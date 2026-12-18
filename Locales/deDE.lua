@@ -11547,7 +11547,7 @@ L["Shoulder Cam, standing still"] = "Schulterkamera, im Stand"
 L["The settled Shoulder Cam looks again every second, not twice a second (your model's size every 2 s)."] = "Die ruhende Schulterkamera prüft jede Sekunde neu, nicht zweimal pro Sekunde (die Größe deines Modells alle 2 s)."
 
 -- Camera/ShoulderCam.lua
-L["A notch while the last ones are still gliding goes further."] = "Ein Rastschritt, während die letzten noch gleiten, geht weiter."
+L["A notch soon after the last one goes further."] = "Ein Rastschritt kurz nach dem letzten geht weiter."
 L["A smooth mouse wheel zoom: you choose how far each notch goes and how long it glides there."] = "Ein sanfter Mausrad-Zoom: Du wählst, wie weit jeder Rastschritt geht und wie lange er dorthin gleitet."
 L["Each notch"] = "Pro Rastschritt"
 L["Extra each notch"] = "Zusätzlich pro Rastschritt"

@@ -11544,7 +11544,7 @@ L["Shoulder Cam, standing still"] = "Из-за плеча, на месте"
 L["The settled Shoulder Cam looks again every second, not twice a second (your model's size every 2 s)."] = "Установившаяся камера «Из-за плеча» перепроверяется раз в секунду, а не дважды в секунду (размер вашей модели — раз в 2 с)."
 
 -- Camera/ShoulderCam.lua (Wheel Zoom)
-L["A notch while the last ones are still gliding goes further."] = "Щелчок, пока предыдущие еще скользят, уходит дальше."
+L["A notch soon after the last one goes further."] = "Щелчок сразу после предыдущего уходит дальше."
 L["A smooth mouse wheel zoom: you choose how far each notch goes and how long it glides there."] = "Плавный зум колесом мыши: вы выбираете, как далеко уходит каждый щелчок и как долго идет скольжение."
 L["Each notch"] = "Каждый щелчок"
 L["Extra each notch"] = "Добавка за щелчок"

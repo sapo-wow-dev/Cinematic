@@ -11543,7 +11543,7 @@ L["Shoulder Cam, standing still"] = "肩部镜头，站立不动时"
 L["The settled Shoulder Cam looks again every second, not twice a second (your model's size every 2 s)."] = "稳定后的肩部镜头每秒重新检查一次，而不是每秒两次（你的模型大小每 2 秒一次）。"
 
 -- Camera/ShoulderCam.lua (Wheel Zoom)
-L["A notch while the last ones are still gliding goes further."] = "上几格还在滑动时再滚一格，会走得更远。"
+L["A notch soon after the last one goes further."] = "紧接上一格再滚一格，会走得更远。"
 L["A smooth mouse wheel zoom: you choose how far each notch goes and how long it glides there."] = "平滑的鼠标滚轮缩放：你可以选择每一格走多远，以及滑动多久。"
 L["Each notch"] = "每一格"
 L["Extra each notch"] = "每格额外距离"

@@ -11539,7 +11539,7 @@ L["Shoulder Cam, standing still"] = "어깨 카메라, 정지 중"
 L["The settled Shoulder Cam looks again every second, not twice a second (your model's size every 2 s)."] = "안정된 어깨 카메라는 초당 두 번이 아니라 1초마다 다시 확인합니다(캐릭터 모델 크기는 2초마다)."
 
 -- Camera/ShoulderCam.lua
-L["A notch while the last ones are still gliding goes further."] = "이전 칸이 아직 이동 중일 때의 한 칸은 더 멀리 갑니다."
+L["A notch soon after the last one goes further."] = "직전 칸 바로 뒤의 한 칸은 더 멀리 갑니다."
 L["A smooth mouse wheel zoom: you choose how far each notch goes and how long it glides there."] = "부드러운 마우스 휠 확대/축소. 한 칸당 거리와 이동 시간을 정합니다."
 L["Each notch"] = "한 칸당"
 L["Extra each notch"] = "한 칸당 추가"
