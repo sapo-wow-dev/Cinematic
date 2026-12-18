@@ -21165,13 +21165,22 @@ function PageMakers.CreateRangeHintPanel()
 		end
 		-- (Self highlight: only on a client with the game's Self Highlight.)
 		local PLACES = {}
-		-- (The copies too, Plate2 and so on, 2026-12-18: made now, shown when added.)
+		-- (Every row's slot, 2026-12-18: made now, shown while the row is on the page.)
 		for _, place in ipairs(ns.RANGE_ALL_PLACES) do
-			if place ~= "Self" or GetCVar("findYourselfAnywhere") ~= nil then PLACES[#PLACES + 1] = place end
+			if (place ~= "Self" and place ~= "Self2") or GetCVar("findYourselfAnywhere") ~= nil then PLACES[#PLACES + 1] = place end
 		end
-		local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"], Frame = L["Target frame"],
-			Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"], Sound = L["Sound"],
-			Plate2 = L["Nameplate 2"], Plate3 = L["Nameplate 3"], Frame2 = L["Target frame 2"] }
+		local TYPE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"], Frame = L["Target frame"],
+			Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"], Sound = L["Sound"] }
+		-- (A slot's type, and its name when the first: PLACE_TEXT. NameOf, below, numbers
+		-- the rows of a type as they are listed.)
+		local function TypeOf(place) return ns.RANGE_BASE_OF_SLOT[place] or place end
+		local function IsSound(place) return TypeOf(place) == "Sound" end
+		local PLACE_TEXT = {}
+		for type, slots in pairs(ns.RANGE_SLOTS_OF) do
+			for i, slot in ipairs(slots) do
+				PLACE_TEXT[slot] = i == 1 and TYPE_TEXT[type] or ("%s %d"):format(TYPE_TEXT[type], i)
+			end
+		end
 		local CHOICE_TEXT = {
 			-- ("spell", the mark as the spell's icon, a choice of its own since
 			-- 2026-12-03. Mark, Arc of dots, Warm edge, Focus pull, Top edge: gone
@@ -21195,6 +21204,7 @@ function PageMakers.CreateRangeHintPanel()
 			Camera = L["What the camera does."],
 			Click = L["Click a nameplate: a ring where you clicked and a line from it to you, for a moment. Ring: just the ring. Its palette styles both."],
 		}
+		CHOICE_TIPS.Sound = L["A sound as you come into range of your target, and one as you go out."]
 		for slot, base in pairs(ns.RANGE_BASE_OF_SLOT) do CHOICE_TIPS[slot] = CHOICE_TIPS[base] end
 		-- Self highlight's row: the game's parts, each mix its own entry. Its
 		-- switch (rangeLookSelfHighlight) and parts (its style keys) set together.
@@ -21231,11 +21241,14 @@ function PageMakers.CreateRangeHintPanel()
 		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do CHOICE_OF[ns.RANGE_PLACE_OF_TAB[c.tab]] = c end
 		-- (A copy picks from its place's list, in a setting of its own.)
 		for slot, base in pairs(ns.RANGE_BASE_OF_SLOT) do
-			CHOICE_OF[slot] = { key = ns.RANGE_ROW_CHOICE[slot], list = CHOICE_OF[base].list, tab = CHOICE_OF[base].tab }
+			if CHOICE_OF[base] then
+				CHOICE_OF[slot] = { key = ns.RANGE_ROW_CHOICE[slot], list = CHOICE_OF[base].list, tab = CHOICE_OF[base].tab }
+			end
 		end
 		CHOICE_OF.Self = { key = SELF_KEY, list = {} }
+		CHOICE_OF.Self2 = CHOICE_OF.Self -- (a second Self highlight never runs: nothing of its own to pick)
 		-- A place's looks, each art its own entry ("arrows|pointers"), made once.
-		local LOOK_LISTS = { Self = SELF_LIST }
+		local LOOK_LISTS = { Self = SELF_LIST, Self2 = SELF_LIST }
 		for _, place in ipairs(PLACES) do
 			local list = {}
 			for _, value in ipairs(CHOICE_OF[place].list) do
@@ -21256,6 +21269,7 @@ function PageMakers.CreateRangeHintPanel()
 		end
 		-- The place's look now, as its list's value (with its art), and picking one.
 		local function LookGet(place)
+			if place == "Self2" then return "none" end
 			if place == "Self" then
 				if not Saved(SELF_KEY) then return "none" end
 				local parts = ""
@@ -21274,6 +21288,7 @@ function PageMakers.CreateRangeHintPanel()
 		end
 		local function LookSet(place, value)
 			local db = ns.GetDB()
+			if place == "Self2" then return end
 			if place == "Self" then
 				value = tostring(value)
 				db[SELF_KEY] = value ~= "none"
@@ -21302,10 +21317,10 @@ function PageMakers.CreateRangeHintPanel()
 			{ value = "out", text = L["Only clicks while your target's out of range"] },
 			{ value = "in", text = L["Only clicks while your target's in range"] },
 		}
-		local function WhenList(place) return place == "Click" and CLICK_WHEN_LIST or WHEN_LIST end
+		local function WhenList(place) return TypeOf(place) == "Click" and CLICK_WHEN_LIST or WHEN_LIST end
 		-- (No palette beside a look any more, the user 2026-12-16: "we dont need that style link anymore".)
 		local function PlaceUsed(place)
-			if place == "Sound" then return ns.RangeSoundOn() end
+			if IsSound(place) then return ns.RangeSoundOn(place) end
 			return ns.RangePlaceOn and ns.RangePlaceOn(place) or false
 		end
 
@@ -21330,11 +21345,12 @@ function PageMakers.CreateRangeHintPanel()
 		-- every look off (RangeHint.lua's ns.RangeHintOn).
 		local tabHosts, PickTab
 		tabHosts, PickTab, TabsShown = ns.PageTabsBelow(content, top, {
-			{ L["Alerts"], L["Each place's look, the spell whose range it checks, and when it shows."] },
-			{ L["Show in"], L["Where each place's look shows in CineMode. Every row starts on Always."] },
+			{ L["Alerts"], L["Each row's look, the spell whose range it checks, and when it shows."] },
 		}, ns.RANGE_ALERTS_TABS or "Range Vision/page")
-		local alerts, showTab = tabHosts[1], tabHosts[2]
-		ns.rangeVisionPickTab = PickTab -- (the kit test)
+		local alerts = tabHosts[1]
+		-- (Show in is under each row now, 2026-12-18: one tab. The old second tab's number
+		-- still picks the one.)
+		ns.rangeVisionPickTab = function() return PickTab(1) end -- (the kit test)
 		local alertsKey = "tabOn:" .. (ns.RANGE_ALERTS_TABS or "Range Vision/page") .. ":1"
 		-- (Its tab flipped: the looks put right at once.)
 		ns.tabSwitchHooks[alertsKey] = function() Woken() end
@@ -21479,9 +21495,9 @@ function PageMakers.CreateRangeHintPanel()
 		-- nothing per frame, but the walk Test's poll (one, as before).
 		-- One tile per look: a look with arts (ARTS) shows its saved art's
 		-- picture, its arts as swatches under the tiles once it's picked.
-		local TILE_LISTS = { Self = SELF_LIST }
+		local TILE_LISTS = { Self = SELF_LIST, Self2 = SELF_LIST }
 		for _, place in ipairs(PLACES) do
-			if place ~= "Self" then
+			if place ~= "Self" and place ~= "Self2" then
 				local list = {}
 				for _, value in ipairs(CHOICE_OF[place].list) do
 					list[#list + 1] = { value = value, look = value, text = CHOICE_TEXT[value] or value }
@@ -21557,7 +21573,7 @@ function PageMakers.CreateRangeHintPanel()
 		-- When or preview; its own cells after theirs, below.)
 		local ROWS = {}
 		for _, place in ipairs(PLACES) do ROWS[#ROWS + 1] = place end
-		ROWS[#ROWS + 1] = "Sound"
+		for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do ROWS[#ROWS + 1] = slot end
 		for i, place in ipairs(ROWS) do
 			local name = CreateFrame("Button", nil, alerts)
 			name:SetSize(120, ROW_H)
@@ -21566,7 +21582,7 @@ function PageMakers.CreateRangeHintPanel()
 			words:SetPoint("LEFT", name, "LEFT", 4, 0)
 			words:SetText(PLACE_TEXT[place])
 			name.words = words
-			Tooltip(name, place == "Sound" and L["A sound as you come into range of your target, and one as you go out."]
+			Tooltip(name, IsSound(place) and L["A sound as you come into range of your target, and one as you go out."]
 				or L["A place a look can show. Point at it to see it in the preview."])
 			nameOf[place] = name
 			nameW = math.max(nameW, words:GetStringWidth() or 0)
@@ -21792,9 +21808,9 @@ function PageMakers.CreateRangeHintPanel()
 		-- its picker, which turns orange (the audit, 2026-12-12: it did nothing,
 		-- with no word why). Asked as the page refreshes.
 		local function LookCant(place)
-			if place == "Camera" and LookGet(place) == "lean" and ns.ShoulderTurnsToTarget and ns.ShoulderTurnsToTarget() then
+			if TypeOf(place) == "Camera" and LookGet(place) == "lean" and ns.ShoulderTurnsToTarget and ns.ShoulderTurnsToTarget() then
 				return L["Camera leans does nothing while Shoulder Cam's Turn to enemy is on: that one turns the camera."]
-			elseif (place == "Frame" or place == "Frame2") and LookGet(place) ~= "none" then
+			elseif TypeOf(place) == "Frame" and LookGet(place) ~= "none" then
 				local parent = _G.TargetFrame and _G.TargetFrame:GetParent()
 				if ns.IsLeftAlone("TargetFrame") or not parent or (parent ~= UIParent and not parent:IsShown()) then
 					return L["Target frame's looks can't show: another addon replaced the game's target frame."]
@@ -21828,7 +21844,7 @@ function PageMakers.CreateRangeHintPanel()
 			if place == "Self" then
 				for _, part in ipairs(SELF_PARTS) do RecordKey(content, SELF_KEY .. part) end
 			end
-			if place ~= "Click" then RecordKey(content, ns.RangePressKey(place)) end -- (Click has no press)
+			if TypeOf(place) ~= "Click" then RecordKey(content, ns.RangePressKey(place)) end -- (Click has no press)
 			local choiceTip = CHOICE_TIPS[place] .. "\n" .. LOOK_TIP
 			local look = Picker(place, "look", LOOK_X, LOOK_W, choiceTip)
 			look.rangeLookChoice = CHOICE_OF[place].key -- (the kit test: the list it picks from)
@@ -21852,7 +21868,7 @@ function PageMakers.CreateRangeHintPanel()
 			end
 			GreyUnless(look, AlertsOn)
 			local range = Picker(place, "range", RANGE_X, RANGE_W,
-				L["The spell whose range it checks. Click to pick another, or Melee."] .. (place == "Click" and ""
+				L["The spell whose range it checks. Click to pick another, or Melee."] .. (TypeOf(place) == "Click" and ""
 					or " " .. L["With When on a press: the attacks that count, each at its own range."]))
 			range.Refresh = function(self)
 				if LookGet(place) == "none" then
@@ -21877,7 +21893,7 @@ function PageMakers.CreateRangeHintPanel()
 			end
 			GreyUnless(range, UsedTest(place))
 			local whenKey = "rangePlaceWhen" .. place
-			local whenTip = place == "Click" and L["Which clicks show it. Click to pick."] or L["When it shows. Click to pick."]
+			local whenTip = TypeOf(place) == "Click" and L["Which clicks show it. Click to pick."] or L["When it shows. Click to pick."]
 			local when = Picker(place, "when", WHEN_X, WHEN_W, whenTip)
 			when.Refresh = function(self)
 				self:SetText(LookGet(place) == "none" and "-" or WHEN_SHORT[Saved(whenKey)] or "-")
@@ -21901,15 +21917,29 @@ function PageMakers.CreateRangeHintPanel()
 		-- picked on our Sounds panel (the cards': "why not use our sound picker
 		-- panel?"). Its When cell only says which of the two have one. A speaker
 		-- where the others have their palette.
-		local SOUND_LINES = { { key = "rangeSoundIn", text = L["Coming in"] }, { key = "rangeSoundOut", text = L["Going out"] } }
+		-- (Each Sound row its own two sounds: ns.RANGE_SOUND_KEYS, by slot.)
+		local SOUND_LINES_OF = {}
+		local function SoundLines(slot)
+			local lines = SOUND_LINES_OF[slot]
+			if not lines then
+				lines = { { key = ns.RANGE_SOUND_KEYS.into[slot], text = L["Coming in"] },
+					{ key = ns.RANGE_SOUND_KEYS.out[slot], text = L["Going out"] } }
+				SOUND_LINES_OF[slot] = lines
+			end
+			return lines
+		end
 		local SOUND_FIRST = { "Alerts", "Chimes", "Bells" }
 		local function SoundText(id) return id ~= 0 and ns.CombatSoundName(id) or L["None"] end
-		do
-			for _, line in ipairs(SOUND_LINES) do RecordKey(content, line.key) end
-			RecordKey(content, ns.RangeHintSpellKey("Sound"))
-			local look = Picker("Sound", "look", LOOK_X, LOOK_W, L["The sounds it plays. Click to pick them."])
+		for _, soundSlot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
+			for _, line in ipairs(SoundLines(soundSlot)) do RecordKey(content, line.key) end
+			RecordKey(content, ns.RangeHintSpellKey(soundSlot))
+			if ns.RANGE_BASE_OF_SLOT[soundSlot] then -- (Reset page takes the extra sound rows away)
+				RecordKey(content, "rangeCopy" .. soundSlot)
+				RecordKey(content, "rangePlaceWhen" .. soundSlot)
+			end
+			local look = Picker(soundSlot, "look", LOOK_X, LOOK_W, L["The sounds it plays. Click to pick them."])
 			look.Refresh = function(self)
-				local into, out = ns.RangeSounds()
+				local into, out = ns.RangeSounds(soundSlot)
 				PicShown(self, false)
 				if into ~= 0 and out ~= 0 then
 					self:SetText(SoundText(into) .. " / " .. SoundText(out))
@@ -21921,12 +21951,12 @@ function PageMakers.CreateRangeHintPanel()
 				Gold(self.words, self.picked)
 			end
 			GreyUnless(look, AlertsOn)
-			local range = Picker("Sound", "range", RANGE_X, RANGE_W, L["The spell whose range it checks. Click to pick another, or Melee."])
+			local range = Picker(soundSlot, "range", RANGE_X, RANGE_W, L["The spell whose range it checks. Click to pick another, or Melee."])
 			range.Refresh = function(self)
-				local on = ns.RangeSoundOn()
+				local on = ns.RangeSoundOn(soundSlot)
 				if on then
-					local text, picked = SpellText("Sound")
-					SpellPic(self.pic, "Sound", picked)
+					local text, picked = SpellText(soundSlot)
+					SpellPic(self.pic, soundSlot, picked)
 					self:SetText(text)
 				else
 					self:SetText("-")
@@ -21936,10 +21966,10 @@ function PageMakers.CreateRangeHintPanel()
 				Box(self)
 				Gold(self.words, self.picked)
 			end
-			GreyUnless(range, UsedTest("Sound"))
+			GreyUnless(range, UsedTest(soundSlot))
 			local when = CreateFrame("Frame", nil, alerts)
 			when:SetSize(WHEN_W, ROW_H)
-			when:SetPoint("LEFT", nameOf.Sound, "LEFT", WHEN_X, 0)
+			when:SetPoint("LEFT", nameOf[soundSlot], "LEFT", WHEN_X, 0)
 			when.words = when:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 			when.words:SetPoint("LEFT", when, "LEFT", 8, 0)
 			when.words:SetPoint("RIGHT", when, "RIGHT", 0, 0)
@@ -21948,24 +21978,24 @@ function PageMakers.CreateRangeHintPanel()
 			when.searchSkip = true
 			Tooltip(when, L["Plays as you cross its range, by which of its two sounds are picked."])
 			when.Refresh = function(self)
-				local into, out = ns.RangeSounds()
+				local into, out = ns.RangeSounds(soundSlot)
 				self.words:SetText(into ~= 0 and out ~= 0 and L["In and out"] or into ~= 0 and L["Coming in"]
 					or out ~= 0 and L["Going out"] or "-")
 				local on = AlertsOn(ns.GetDB()) and (into ~= 0 or out ~= 0)
 				self.words:SetTextColor(on and 0.85 or 0.5, on and 0.85 or 0.5, on and 0.85 or 0.5)
 			end
 			controls[#controls + 1] = when
-			ns.rangePlaceRows.Sound.when = when
+			ns.rangePlaceRows[soundSlot].when = when
 			local hear = CreateFrame("Button", nil, alerts)
 			hear:SetSize(18, 18)
-			hear:SetPoint("LEFT", nameOf.Sound, "LEFT", WHEN_X + WHEN_W + 6, 0)
+			hear:SetPoint("LEFT", nameOf[soundSlot], "LEFT", WHEN_X + WHEN_W + 6, 0)
 			hear:SetNormalTexture("Interface\\Common\\VoiceChat-Speaker")
 			hear:SetHighlightTexture("Interface\\Common\\VoiceChat-On")
 			hear:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
 			hear:SetScript("OnDisable", function(self) self:SetAlpha(0.35) end)
 			Tooltip(hear, L["Plays its sounds: coming in, then going out."])
 			hear:SetScript("OnClick", function()
-				local into, out = ns.RangeSounds()
+				local into, out = ns.RangeSounds(soundSlot)
 				if into ~= 0 then ns.PlayOwnSound(into) end
 				if out == 0 then return end
 				if into == 0 then return ns.PlayOwnSound(out) end
@@ -21974,78 +22004,264 @@ function PageMakers.CreateRangeHintPanel()
 			hear.searchSkip = true
 			hear.Refresh = function() end -- (nothing of its own to show: GreyUnless calls it)
 			controls[#controls + 1] = hear
-			GreyUnless(hear, UsedTest("Sound"))
-			ns.rangePlaceRows.Sound.hear = hear
+			GreyUnless(hear, UsedTest(soundSlot))
+			ns.rangePlaceRows[soundSlot].hear = hear
 		end
-		-- Duplicate row and Remove (the user, 2026-12-18; Tools/range-copies-plan.md): a button
-		-- at each row's end. The Nameplate and Target frame rows have one that adds the next
-		-- copy (its own look, spell, When and Show in); a copy has one that takes it away.
-		-- A look is used by one row of its place: the others' tiles grey.
+		-- Rows (the user, 2026-12-18; Tools/range-rows-plan.md): the rows on the page are the ones
+		-- ns.RangeRowList gives, a line each (name, look, spell, When, a button that takes it
+		-- away) and under it a Show in pill that opens that row's Show in, and the reason when it
+		-- would not run (greyed: its look held by an earlier row, no look yet, a second Self
+		-- highlight). "+ Add row" under them adds one of any type; "All rows" is a Show in every
+		-- row's must also pass.
 		do
+			local MASTER, SUB_H, DRAWER_H = "All", 22, 60
 			local COPY_X = WHEN_X + WHEN_W + GAP
-			local FAMILIES = { Plate = ns.RANGE_COPIES_OF.Plate, Frame = ns.RANGE_COPIES_OF.Frame }
-			local function NextFree(base)
-				for _, slot in ipairs(FAMILIES[base]) do
-					if not ns.RangeSlotAdded(slot) then return slot end
+			ns.rangePlaceSubs = {}
+			local subs = ns.rangePlaceSubs
+			local list = {}
+			local function AlwaysKey(slot) return slot == MASTER and "rangeAllAlways" or "rangePlaceAlways" .. slot end
+			local function RowKey(slot) return slot == MASTER and ns.RANGE_ALL_ROW or ns.RANGE_PLACE_ROW[slot] end
+			local function Label2(slot) return slot == MASTER and L["All rows"] or PLACE_TEXT[slot] end
+			local function AlwaysOf(slot)
+				local value = ns.GetDB()[AlwaysKey(slot)]
+				if value == nil then value = ns.DEFAULTS[AlwaysKey(slot)] end
+				return value ~= false
+			end
+			-- Reset page: each row's Show in settings.
+			local function RecordShow(slot)
+				RecordKey(content, AlwaysKey(slot))
+				for _, column in ipairs(FRAME_COLUMNS) do
+					if column[3] ~= "cineShow" then
+						RecordKey(content, column[3])
+						RecordRow(content, column[3], RowKey(slot))
+					end
+				end
+				for _, name in ipairs({ "calmShow", "quietShow", "camShow", "rowFollow", "frameRules", "rowHiddenAlpha" }) do
+					RecordKey(content, name)
+					RecordRow(content, name, RowKey(slot))
 				end
 			end
-			local rowsShown
-			local function LayoutRows()
-				local at = 0
-				for _, place in ipairs(ROWS) do
-					local row = ns.rangePlaceRows[place]
-					local on = ns.RangeSlotAdded(place)
-					for _, part in ipairs({ "name", "look", "range", "when", "copy" }) do
-						if row[part] then
-							local show = on
-							if part == "copy" and not ns.RANGE_BASE_OF_SLOT[place] then show = on and NextFree(place) ~= nil end
-							row[part]:SetShown(show)
-						end
+			local WHY = {
+				none = function(_, slot)
+					return IsSound(slot) and L["Not running: pick a sound."] or L["Not running: pick a look."]
+				end,
+				same = function(other) return L["Not running: %s has this look already."]:format(Label2(other)) end,
+				once = function() return L["Not running: the game has one Self highlight."] end,
+				fights = function(other) return L["Not running: its look and %s's can't share the screen."]:format(Label2(other)) end,
+			}
+			local function BuildDrawer(slot, sub)
+				local layout = ns.GRID_TABLE_LAYOUT
+				local drawer = CreateFrame("Frame", nil, alerts)
+				drawer:SetSize(ns.GridWidth(layout), DRAWER_H)
+				ns.GridHeadings(ns.GRID_KIT, drawer, drawer, 0, layout)
+				local function Key() return RowKey(slot) end
+				local function SetAlways(value) ns.GetDB()[AlwaysKey(slot)] = value end
+				local parts = ns.ListRowParts(Key, FRAME_COLUMNS, nil, SetAlways, { anyFight = true })
+				local row = ns.GridRow(ns.GRID_KIT, drawer, 0, layout, {
+					band = 1,
+					always = { isOn = function() return AlwaysOf(slot) end, set = SetAlways,
+						tip = slot == MASTER and L["Every row also needs this: Always lets each row's own Show in decide."]
+							or L["Shows wherever its When says, so the other columns don't matter."] },
+					menus = parts.menus,
+					rule = { key = Key, label = function() return Label2(slot) end, grid = parts.grid,
+						words = parts.words, apply = parts.apply },
+					changed = Changed,
+				})
+				row:SetPoint("TOPLEFT", drawer, "TOPLEFT", 0, -ns.GRID_KIT.headingHeight - 4)
+				sub.drawer = drawer
+				return drawer
+			end
+			local function MakeSub(slot, width)
+				local sub = {}
+				subs[slot] = sub
+				sub.pill = BoxButton(alerts, width, SUB_H - 2, "GameFontHighlightSmall")
+				sub.pill.searchSkip = true
+				Tooltip(sub.pill, L["Where this shows in CineMode. Click to change."])
+				Lit(sub.pill)
+				sub.pill:SetScript("OnClick", function()
+					sub.open = not sub.open
+					if sub.open and not sub.drawer then BuildDrawer(slot, sub) end
+					ns.rangePlaceLayout()
+					Refresh() -- (a drawer made just now: its ticks and menus say what is set)
+				end)
+				sub.pill.Refresh = function(self)
+					self.picked = sub.open and true or false
+					self:SetText(L["Show in: %s"]:format(AlwaysOf(slot) and L["Always"] or L["Set below"]))
+					Box(self)
+					Gold(self.words, self.picked)
+				end
+				GreyUnless(sub.pill, AlertsOn)
+				controls[#controls + 1] = sub.pill
+				RecordShow(slot)
+				return sub
+			end
+			for _, place in ipairs(ROWS) do
+				local sub = MakeSub(place, NAME_COL - GAP)
+				sub.why = alerts:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+				sub.why:SetTextColor(1, 0.6, 0.25)
+				sub.why:SetJustifyH("LEFT")
+				sub.why:SetWidth(430)
+				sub.why:SetWordWrap(false)
+				sub.why.cutByDesign = true
+				local x = BoxButton(alerts, PAL_W, ROW_H - 4, "GameFontHighlightSmall")
+				-- (A sound row has its play button in that place: its x on the line under it.)
+				if IsSound(place) then
+					x:SetPoint("LEFT", sub.pill, "LEFT", COPY_X, 0)
+				else
+					x:SetPoint("LEFT", nameOf[place], "LEFT", COPY_X, 0)
+				end
+				x:SetText("x")
+				x.searchSkip = true
+				Tooltip(x, L["Take this row away."])
+				Lit(x)
+				x:SetScript("OnClick", function()
+					ns.RangeRowRemove(place)
+					sub.open = false
+					if pop then pop:Hide() end
+					Changed()
+					ns.rangePlaceLayout()
+				end)
+				x.Refresh = Box
+				GreyUnless(x, AlertsOn)
+				controls[#controls + 1] = x
+				ns.rangePlaceRows[place].copy = x
+			end
+			local master = MakeSub(MASTER, NAME_COL - GAP)
+			master.label = alerts:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			master.label:SetText(L["All rows"])
+			master.note = alerts:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+			master.note:SetText(L["A Show in every row must also pass."])
+			-- Add row, and its menu of types.
+			local add = BoxButton(alerts, 120, ROW_H - 2, "GameFontHighlightSmall")
+			add:SetText("+ " .. L["Add row"])
+			add.searchSkip = true
+			Tooltip(add, L["Adds a row of any type. Rows can share a look, but only the first one runs."])
+			Lit(add)
+			local menu = CreateFrame("Frame", nil, alerts)
+			menu:SetPoint("TOPLEFT", add, "BOTTOMLEFT", 0, -2)
+			menu:SetFrameLevel(add:GetFrameLevel() + 30)
+			menu:SetSize(150, #ns.RANGE_TYPES * 24 + 8)
+			menu:EnableMouse(true)
+			menu:Hide()
+			if ns.RoundBox then ns.RoundBox(menu, { 0.08, 0.08, 0.09 }, C.PICK_EDGE, 8) end
+			local items = {}
+			for n, type in ipairs(ns.RANGE_TYPES) do
+				local item = BoxButton(menu, 142, 22, "GameFontHighlightSmall")
+				item:SetPoint("TOPLEFT", menu, "TOPLEFT", 4, -4 - (n - 1) * 24)
+				item:SetText(TYPE_TEXT[type])
+				item.searchSkip = true
+				Lit(item)
+				item:SetScript("OnClick", function()
+					menu:Hide()
+					if ns.RangeRowAdd(type) then Changed() end
+					ns.rangePlaceLayout()
+				end)
+				item.Refresh = Box
+				items[type] = item
+			end
+			add:SetScript("OnClick", function()
+				menu:SetShown(not menu:IsShown())
+				ns.rangePlaceLayout()
+				for type, item in pairs(items) do
+					local free = false
+					for _, slot in ipairs(ns.RANGE_SLOTS_OF[type]) do
+						if not ns.RangeRowListed(slot) and (slot ~= "Self2") then free = true end
 					end
-					if on then
-						nameOf[place]:ClearAllPoints()
-						nameOf[place]:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, -HEAD_H - at * (ROW_H + ROW_GAP))
-						at = at + 1
+					item:SetEnabled(free and #list < ns.RANGE_MAX_ROWS)
+				end
+			end)
+			add:SetScript("OnHide", function() menu:Hide() end)
+			menu:SetScript("OnHide", function() if ns.rangePlaceLayout then ns.rangePlaceLayout() end end)
+			add.Refresh = Box
+			GreyUnless(add, function(db) return AlertsOn(db) and #list < ns.RANGE_MAX_ROWS end)
+			controls[#controls + 1] = add
+			ns.rangeAddRow, ns.rangeAddMenu, ns.rangeAddItems = add, menu, items
+
+			local heightKey
+			local function LayoutRows()
+				ns.RangeRowList(list)
+				local listed = {}
+				for _, slot in ipairs(list) do listed[slot] = true end
+				local y = -HEAD_H
+				local function Drawer(slot)
+					local sub = subs[slot]
+					if sub.drawer then sub.drawer:SetShown(sub.open and true or false) end
+					if sub.open and sub.drawer then
+						sub.drawer:ClearAllPoints()
+						sub.drawer:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, y)
+						y = y - DRAWER_H - 4
 					end
 				end
+				for _, place in ipairs(ROWS) do
+					local row, sub = ns.rangePlaceRows[place], subs[place]
+					if not listed[place] then
+						for _, part in ipairs({ "name", "look", "range", "when", "copy", "hear" }) do
+							if row[part] then row[part]:Hide() end
+						end
+						sub.pill:Hide()
+						sub.why:Hide()
+						sub.open = false
+						if sub.drawer then sub.drawer:Hide() end
+					end
+				end
+				for _, place in ipairs(list) do
+					local row, sub = ns.rangePlaceRows[place], subs[place]
+					if row then -- (Self: none on a client without the game's Self Highlight)
+					nameOf[place]:ClearAllPoints()
+					nameOf[place]:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, y)
+					for _, part in ipairs({ "name", "look", "range", "when", "copy", "hear" }) do
+						if row[part] then row[part]:Show() end
+					end
+					y = y - ROW_H - 2
+					sub.pill:ClearAllPoints()
+					sub.pill:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, y)
+					sub.pill:Show()
+					local reason, other = ns.RangeRowStatus(place)
+					local why = reason and WHY[reason](other, place)
+					sub.why:ClearAllPoints()
+					sub.why:SetPoint("LEFT", sub.pill, "RIGHT", 8, 0)
+					sub.why:SetText(why or "")
+					sub.why:SetShown(why ~= nil)
+					sub.reason = reason
+					local alpha = reason and 0.4 or 1
+					if sub.alpha ~= alpha then
+						sub.alpha = alpha
+						for _, part in ipairs({ "name", "look", "range", "when", "hear" }) do
+							if row[part] then row[part]:SetAlpha(alpha) end
+						end
+					end
+					y = y - SUB_H
+					Drawer(place)
+					y = y - ROW_GAP
+					end
+				end
+				add:ClearAllPoints()
+				add:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, y - 4)
+				local addY = y - 4
+				y = y - ROW_H - 10
+				master.label:ClearAllPoints()
+				master.label:SetPoint("TOPLEFT", alerts, "TOPLEFT", 4, y - 4)
+				master.note:ClearAllPoints()
+				master.note:SetPoint("LEFT", master.label, "RIGHT", 10, 0)
+				y = y - 20
+				master.pill:ClearAllPoints()
+				master.pill:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, y)
+				y = y - SUB_H
+				Drawer(MASTER)
+				-- (The Add row menu hangs under its button: the page is as long as it needs, or the
+				-- scroll's end would cut it.)
+				if menu:IsShown() then y = math.min(y, addY - menu:GetHeight() - 8) end
 				cantNote:ClearAllPoints()
-				cantNote:SetPoint("TOPLEFT", alerts, "TOPLEFT", 4, -HEAD_H - at * (ROW_H + ROW_GAP) - 6)
-				if rowsShown ~= at then -- (the page's height only when a row came or went)
-					rowsShown = at
+				cantNote:SetPoint("TOPLEFT", alerts, "TOPLEFT", 4, y - 10)
+				local key = #list * 100 + math.floor(y)
+				if heightKey ~= key then -- (the page's height only when a row came, went or opened)
+					heightKey = key
 					FitContentHeight(content)
 				end
 			end
-			for _, place in ipairs(ROWS) do
-				local base, slot = ns.RANGE_COPIES_OF[place] and place, ns.RANGE_BASE_OF_SLOT[place] and place
-				if base or slot then
-					local button = BoxButton(alerts, PAL_W, ROW_H - 4, "GameFontHighlightSmall")
-					button:SetPoint("LEFT", nameOf[place], "LEFT", COPY_X, 0)
-					button:SetText(slot and "x" or "+")
-					button.searchSkip = true
-					Tooltip(button, slot and L["Take this row away."] or L["Duplicate row: another row for this place, with its own look, spell and When."])
-					Lit(button)
-					button:SetScript("OnClick", function()
-						local db = ns.GetDB()
-						if slot then
-							ns.RangeResetSlot(slot)
-							if pop then pop:Hide() end
-						else
-							local free = NextFree(base)
-							if not free then return end
-							db["rangeCopy" .. free] = true
-						end
-						Changed()
-						LayoutRows()
-					end)
-					button.Refresh = Box
-					GreyUnless(button, AlertsOn)
-					controls[#controls + 1] = button
-					ns.rangePlaceRows[place].copy = button
-				end
-			end
-			controls[#controls + 1] = { Refresh = LayoutRows } -- (a profile or Reset page can add or take copies)
+			controls[#controls + 1] = { Refresh = LayoutRows } -- (a profile or Reset page can add or take rows)
 			ns.rangePlaceLayout = LayoutRows -- (the kit test and the offline check)
-			ns.rangePlaceFamilies = FAMILIES
+			ns.rangePlaceMaster = master
 			LayoutRows()
 		end
 		-- (The walk in's Test: on the preview, left of its Pause (RangeLooks.lua;
@@ -22084,43 +22300,22 @@ function PageMakers.CreateRangeHintPanel()
 				local texts = {}
 				for _, item in ipairs(LOOK_LISTS[place]) do texts[#texts + 1] = item.text end
 				for _, item in ipairs(TILE_LISTS[place]) do texts[#texts + 1] = item.text end
-				if place == "You" then texts[#texts + 1] = L["Move it in Edit Mode."] end
+				if TypeOf(place) == "You" then texts[#texts + 1] = L["Move it in Edit Mode."] end
 				StandIn(place, "look", texts)
 				StandIn(place, "range", { L["Auto"], L["Melee"] })
 				local whenTexts = {}
 				for _, each in ipairs(WhenList(place)) do whenTexts[#whenTexts + 1] = each.text end
-				if place ~= "Click" then
+				if TypeOf(place) ~= "Click" then
 					whenTexts[#whenTexts + 1] = L["On key press"]
 					whenTexts[#whenTexts + 1] = L["Show for at least"]
 				end
 				StandIn(place, "when", whenTexts)
 			end
-			StandIn("Sound", "look", { L["Coming in"], L["Going out"], L["Sounds"] })
-			StandIn("Sound", "range", { L["Auto"], L["Melee"] })
+			for _, soundSlot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
+				StandIn(soundSlot, "look", { L["Coming in"], L["Going out"], L["Sounds"] })
+				StandIn(soundSlot, "range", { L["Auto"], L["Melee"] })
+			end
 		end
-
-		-- Show in: a row per place, Always ticked to start with (the user: "they
-		-- should all have the same defaults of always"). Out of CineMode: wherever
-		-- it's on. Its own tab, the standard Show in table.
-		local showHeader = Header(showTab, L["Show in"])
-		showHeader:SetPoint("TOPLEFT", showTab, "TOPLEFT", 0, 0)
-		local rows = { opts = { anyFight = true }, underHeader = true }
-		for _, place in ipairs(ROWS) do
-			local alwaysKey = "rangePlaceAlways" .. place
-			rows[#rows + 1] = { key = ns.RANGE_PLACE_ROW[place], label = PLACE_TEXT[place], alwaysKey = alwaysKey,
-				-- (A copy not added yet: greyed, till its Duplicate row on Alerts.)
-				usable = ns.RANGE_BASE_OF_SLOT[place] and function() return ns.RangeSlotAdded(place) end or nil,
-				tip = ns.RANGE_BASE_OF_SLOT[place] and L["Add this row with Duplicate row on the Alerts tab."] or nil,
-				alwaysOn = function()
-					local value = ns.GetDB()[alwaysKey]
-					if value == nil then value = ns.DEFAULTS[alwaysKey] end
-					return value
-				end,
-				setAlways = function(value) ns.GetDB()[alwaysKey] = value Changed() end,
-				alwaysTip = L["Shows wherever its When says, so the other columns don't matter."],
-				apply = Changed }
-		end
-		ns.ShowTable(showTab, showHeader, rows, L["Range Vision"])
 
 		-- The popup's parts, a place's each, made on their first open and kept:
 		-- its look tiles (one per look; a look with arts, its swatches under
@@ -22129,7 +22324,7 @@ function PageMakers.CreateRangeHintPanel()
 		-- and "Kinobalken-Stauchung" cut at 126.)
 		local TILE_W, PER_ROW = 150, 4
 		-- (The places whose tiles show the look as it is in game, 64 x 36.)
-		local SCENES = { You = true, Plate = true, Frame = true, Plate2 = true, Plate3 = true, Frame2 = true }
+		local SCENES = { You = true, Plate = true, Frame = true }
 		-- (38 px icons: "Melee" ran past a 32 px one onto the next, run q449a's shots.)
 		local SPELL, PER_STRIP = 42, 10
 		local SWATCH, PILL = 32, 108
@@ -22162,7 +22357,7 @@ function PageMakers.CreateRangeHintPanel()
 			b:SetScript("OnClick", click)
 			b:SetScript("OnEnable", function(self) self.icon:SetDesaturated(false) self:SetAlpha(1) end)
 			b:SetScript("OnDisable", function(self) self.icon:SetDesaturated(true) self:SetAlpha(0.5) end)
-			if preview and place ~= "Sound" then preview:Watch(b, ns.RANGE_BASE_OF_SLOT[place] or place) end
+			if preview and not IsSound(place) then preview:Watch(b, TypeOf(place)) end
 			return b
 		end
 		function Build(place, part)
@@ -22181,19 +22376,20 @@ function PageMakers.CreateRangeHintPanel()
 				control.pageSwitch = SwitchOf(picker)
 				if test then GreyUnless(control, test) end
 				controls[#controls + 1] = control
-				if preview and place ~= "Sound" then preview:Watch(control, ns.RANGE_BASE_OF_SLOT[place] or place) end
+				if preview and not IsSound(place) then preview:Watch(control, TypeOf(place)) end
 			end
 			-- (Its new size, the popup's after it while it's the one shown.)
 			local function Size(w, h)
 				pane:SetSize(w, h)
 				if p.pane == pane then Fit() end
 			end
-			if part == "look" and place == "Sound" then
+			if part == "look" and IsSound(place) then
 				-- A line each: its name, its sound, play, Change (the Sounds panel,
 				-- beside the settings) and None.
 				local LINE, NAME_W, CHANGE_W, NONE_W = 32, 190, 90, 70
 				local lineX = 0
 				local lines = {}
+				local SOUND_LINES = SoundLines(place)
 				for n, line in ipairs(SOUND_LINES) do
 					local words = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 					words:SetPoint("LEFT", pane, "TOPLEFT", 2, -13 - (n - 1) * LINE)
@@ -22249,12 +22445,12 @@ function PageMakers.CreateRangeHintPanel()
 					Own(none, AlertsOn)
 					lines[n] = { key = line.key, said = said, play = play, change = change, none = none }
 				end
-				ns.rangeSoundLines = lines -- (the kit test)
+				if place == "Sound" then ns.rangeSoundLines = lines end -- (the kit test)
 				pane:SetSize(lineX + NAME_W + 6 + 26 + 6 + CHANGE_W + 6 + NONE_W, LINE + 26)
 			elseif part == "look" then
 				local items = TILE_LISTS[place]
 				local tiles = {}
-				local scenes = SCENES[place] and ns.MakeRangeLookScene
+				local scenes = SCENES[TypeOf(place)] and ns.MakeRangeLookScene
 				local TILE_H = scenes and 68 or 48
 				for n, item in ipairs(items) do
 					local tile = BoxButton(pane, TILE_W - 6, TILE_H, "GameFontHighlightSmall")
@@ -22581,12 +22777,12 @@ function PageMakers.CreateRangeHintPanel()
 				local whenKey = "rangePlaceWhen" .. place
 				local pills = {}
 				local list = WhenList(place)
-				local tip = place == "Click" and L["Asked as you click, of this row's spell."]
+				local tip = TypeOf(place) == "Click" and L["Asked as you click, of this row's spell."]
 					or L["When this place's look shows. Coming in, going out and a press: for a moment."]
 				-- (Two lines, each named, but Click's: by your distance, on a press
 				-- of an attack.)
 				local lineX, LINE_H = 0, 32
-				if place ~= "Click" then
+				if TypeOf(place) ~= "Click" then
 					for n, text in ipairs({ L["By distance"], L["On key press"] }) do
 						local words = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 						words:SetPoint("LEFT", pane, "TOPLEFT", 2, -13 - (n - 1) * LINE_H)

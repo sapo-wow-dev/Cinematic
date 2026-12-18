@@ -110,10 +110,18 @@ ns.RANGE_LOOK_CHOICES, ns.RANGE_LOOK_TICKS = CHOICES, TICKS
 -- (the base row, then its copies in the order added) whose choice is that look;
 -- its range, When, keep time and Show in are that row's. One table: this file
 -- is near Lua's 200 locals.
-local COPY = { slots = { Plate = { "Plate", "Plate2", "Plate3" }, Frame = { "Frame", "Frame2" } },
-	of = { rangeLookPlate = "Plate", rangeLookFrame = "Frame" }, key = {}, base = {},
+local COPY = { slots = {}, of = {}, key = {}, base = {}, row = {}, -- (row: [style id] = the row that holds its look)
+	youA = { Trail = 1, Reticle = 1, RippleYou = 1, March = 1, Halo = 1 }, edgeA = { Vignette = 1, Letterbox = 1 },
+	clickA = { Click = 1, ClickRing = 1 },
 	plateA = { Brackets = 1, Arrows = 1, Beacon = 1 }, plateOut = { Brackets = false, Arrows = false, Beacon = false },
 	frameA = { FrameFade = 1, FrameRing = 1 }, whenKeys = {} }
+-- (Every type with a look list has its rows, the first the row every player has:
+-- Under you 7, Nameplate 3, Target frame 2, Screen edge 2, Camera 2, Click 4.
+-- Self highlight is a tick on its first row; a second row never runs.)
+for _, family in ipairs({ "You", "Plate", "Frame", "Edge", "Camera", "Click" }) do
+	COPY.slots[family] = ns.RANGE_SLOTS_OF[family]
+	COPY.of["rangeLook" .. family] = family
+end
 for family, list in pairs(COPY.slots) do
 	for i, slot in ipairs(list) do
 		COPY.base[slot] = family
@@ -157,7 +165,8 @@ local function Choice(key)
 end
 -- The trail's shape, from its choice: dots, chevrons, arc.
 local function TrailShape()
-	local value = tostring(Choice("rangeLookYou"))
+	-- (The row that holds the trail: its choice says the shape.)
+	local value = tostring(Choice(COPY.key[COPY.row.Trail] or "rangeLookYou"))
 	return value:match("^trail:(%a+)$") or "dots"
 end
 -- The ring's Show on Click's style page (its page off: shown, as it starts).
@@ -178,12 +187,7 @@ local function On(key)
 	if not tab then return false end
 	local is = LOOK_IS[key]
 	if is then
-		if COPY.of[is[1]] then return COPY.Holder(key) ~= nil end
-		local value = tostring(Choice(is[1]))
-		if is[2] == "trail" then return value:sub(1, 6) == "trail:" end
-		if is[2] == "line" then return IsLine(value) end
-		if is[2] == "ring" then return value == "ring" or (IsLine(value) and RingShown()) end
-		return value == is[2]
+		return COPY.Holder(key) ~= nil
 	end
 	if TICK_NEED[key] and GetCVar(TICK_NEED[key]) == nil then return false end
 	return Choice(key) and true or false
@@ -198,18 +202,157 @@ ns.RANGE_PLACE_OF_TAB = PLACE_OF_TAB
 -- The row that holds a look now: for the Nameplate's and Target frame's looks the
 -- first row (base, then copies added) that picked it, nil if none; every other
 -- look's own place.
+-- Whether a choice's value is a look (a trail: any trail; a line: any of the click's
+-- lines; the ring: alone, or with a line while its style's Show is on).
+function COPY.Is(is, value)
+	value = tostring(value)
+	if is[2] == "trail" then return value:sub(1, 6) == "trail:" end
+	if is[2] == "line" then return IsLine(value) end
+	if is[2] == "ring" then return value == "ring" or (IsLine(value) and RingShown()) end
+	return value == is[2]
+end
 function COPY.Holder(look)
 	local is = LOOK_IS[look]
 	local family = is and COPY.of[is[1]]
 	if not family then return PLACE_OF_TAB[TAB_OF[look]] end
 	local list = COPY.slots[family]
+	local Is = COPY.Is
 	for i = 1, #list do
 		local slot = list[i]
-		if (i == 1 or ns.RangeSlotAdded(slot)) and Choice(COPY.key[slot]) == is[2] then return slot end
+		if (i == 1 or ns.RangeSlotAdded(slot)) and Is(is, Choice(COPY.key[slot])) then return slot end
 	end
 	return nil
 end
 ns.RangeLookHolder = COPY.Holder -- (the row that holds a look now, nil if none)
+
+-- ---------------------------------------------------------------------------
+-- Rows (the user 2026-12-18; Tools/range-rows-plan.md): the Alerts tab starts
+-- with one row and adds any row of any type. A row is a slot of a type. Listed:
+-- an added slot (rangeCopy<Slot>), or the first of its type while its look is not
+-- None (a Self highlight tick on, a sound picked), or kept on the page this
+-- session (a row you just set to None stays, so it doesn't vanish under you).
+-- No saved setting is new for the first rows: a player's existing look keeps it listed.
+-- ---------------------------------------------------------------------------
+COPY.pinned = {} -- [slot] = true: kept on the page till the game restarts (never saved)
+-- (Pairs of looks that cannot share the screen, { lookA, lookB }: filled only from
+-- what the Range lab shows. None known yet, none guessed.)
+COPY.fights = {}
+local TYPE_ORDER = ns.RANGE_TYPES
+-- Whether a row is on the page now.
+function ns.RangeRowListed(slot)
+	local base = ns.RANGE_BASE_OF_SLOT[slot]
+	if base then return ns.RangeSlotAdded(slot) end
+	if COPY.pinned[slot] then return true end
+	if slot == "Self" then return Choice("rangeLookSelfHighlight") and true or false end
+	if slot == "Sound" then return ns.RangeSoundOn("Sound") end
+	local key = COPY.key[slot]
+	return key ~= nil and tostring(Choice(key)) ~= "none"
+end
+-- Every row on the page, in the order they run: by type, then in its slots' order.
+function ns.RangeRowList(list)
+	list = list or {}
+	wipe(list)
+	for i = 1, #TYPE_ORDER do
+		local slots = ns.RANGE_SLOTS_OF[TYPE_ORDER[i]]
+		for j = 1, #slots do
+			if ns.RangeRowListed(slots[j]) then list[#list + 1] = slots[j] end
+		end
+	end
+	return list
+end
+-- Why a row would not run, from what the engine knows: "none" (no look or sound
+-- picked), "same" (its look is held by an earlier row, the other one), "once" (a
+-- second Self highlight: the game has one ring), "fights" (its look cannot share
+-- the screen with another row's). nil: it runs (whatever its Show in or When says).
+function ns.RangeRowStatus(slot)
+	if slot == "Self2" then return "once", "Self" end
+	if slot == "Self" then
+		if Choice("rangeLookSelfHighlight") then return nil end
+		return "none"
+	end
+	if slot == "Sound" or ns.RANGE_BASE_OF_SLOT[slot] == "Sound" then
+		if ns.RangeSoundOn(slot) then return nil end
+		return "none"
+	end
+	local family = COPY.base[slot]
+	local key = COPY.key[slot]
+	if not (family and key) then return nil end
+	local value = tostring(Choice(key))
+	if value == "none" then return "none" end
+	local fights = COPY.fights
+	for look, is in pairs(LOOK_IS) do
+		if is[1] == "rangeLook" .. family and COPY.Is(is, value) then
+			local holder = COPY.Holder(look)
+			if holder ~= slot then return "same", holder, look end
+			for i = 1, #fights do
+				local a, b = fights[i][1], fights[i][2]
+				local other = look == a and b or look == b and a or nil
+				if other and COPY.Holder(other) then return "fights", COPY.Holder(other), other end
+			end
+		end
+	end
+	return nil
+end
+-- The look a new row of a type starts on: the first of its list no row holds, so it
+-- works at once ("none" when every look is used).
+function ns.RangeRowFreeLook(type)
+	for _, c in ipairs(CHOICES) do
+		if c.key == "rangeLook" .. type then
+			for _, value in ipairs(c.list) do
+				if value ~= "none" then
+					local used = false
+					for look, is in pairs(LOOK_IS) do
+						if is[1] == c.key and COPY.Is(is, value) and COPY.Holder(look) then used = true end
+					end
+					if not used then return value end
+				end
+			end
+		end
+	end
+	return "none"
+end
+-- A row of a type added: the first slot not on the page, started on a free look.
+-- Gives the slot, or nil (every slot of that type is on the page, or the page has
+-- ns.RANGE_MAX_ROWS rows).
+function ns.RangeRowAdd(type)
+	local list = ns.RangeRowList(COPY.listA or {})
+	COPY.listA = list
+	if #list >= ns.RANGE_MAX_ROWS then return nil end
+	local slots = ns.RANGE_SLOTS_OF[type]
+	if not slots then return nil end
+	local db = ns.GetDB and ns.GetDB() or ns.db
+	for i = 1, #slots do
+		local slot = slots[i]
+		if not ns.RangeRowListed(slot) then
+			local look = type ~= "Self" and type ~= "Sound" and ns.RangeRowFreeLook(type) or nil
+			if ns.RANGE_BASE_OF_SLOT[slot] then db["rangeCopy" .. slot] = true end
+			if look then db[COPY.key[slot]] = look end
+			if slot == "Self" then db.rangeLookSelfHighlight = true end
+			COPY.pinned[slot] = true
+			return slot
+		end
+	end
+	return nil
+end
+-- A row taken away. The first row of a type goes back to None (its other settings stay,
+-- Add row brings it back as it was); an added row has every setting of its put back.
+function ns.RangeRowRemove(slot)
+	local db = ns.GetDB and ns.GetDB() or ns.db
+	COPY.pinned[slot] = nil
+	if ns.RANGE_BASE_OF_SLOT[slot] then
+		ns.RangeResetSlot(slot)
+	elseif slot == "Self" then
+		db.rangeLookSelfHighlight = false
+	elseif slot == "Sound" then
+		db.rangeSoundIn, db.rangeSoundOut = 0, 0
+	elseif COPY.key[slot] then
+		db[COPY.key[slot]] = "none"
+	end
+end
+-- A row kept on the page whatever its look (the page's tests, and a row just added), or let go.
+function ns.RangeRowPin(slot, on)
+	COPY.pinned[slot] = on and true or nil
+end
 local PLACE_LOOKS = {} -- [place] = its looks' names (choices and ticks)
 for look in pairs(LOOK_IS) do
 	local place = PLACE_OF_TAB[TAB_OF[look]]
@@ -421,7 +564,7 @@ local STYLE_OF = {
 ns.RANGE_LOOK_STYLE_OF = STYLE_OF
 -- Each style's place (its look's tab): the live looks ease toward that
 -- place's own answer.
-local PLACE_OF_STYLE = {}
+local PLACE_OF_STYLE = COPY.row
 for look, id in pairs(STYLE_OF) do PLACE_OF_STYLE[id] = PLACE_OF_TAB[TAB_OF[look]] end
 
 -- Each setting's key, joined once ("rangeLook" .. id .. field).
@@ -529,8 +672,9 @@ local SPRING_W, SPRING_DAMP = 2 * math.pi * 2.6, 0.55
 local function RetRows() return math.floor(Num("Reticle", "Most", 1, 4) + 0.5) end
 local function ReticleStep(st, elapsed)
 	local dt = elapsed / oneShotScale
-	if st.target > 0 then st.reticle = 0 end -- (out again: the lock turns back, see below)
-	local topOn, lockOn, spark = st.target > 0, false, 0
+	local out = TargetOf(st, "Reticle") > 0 -- (its own row's answer)
+	if out then st.reticle = 0 end -- (out again: the lock turns back, see below)
+	local topOn, lockOn, spark = out, false, 0
 	if st.reticle > 0 then
 		local t = (st.reticleLen - st.reticle) / oneShotScale - Num("Reticle", "Fade", 0.01) * (RetRows() - 0.4)
 		lockOn = t >= 0
@@ -653,7 +797,10 @@ end
 -- lock, the halo's flash; "Plate": the plate's flash), nil: all (a preview).
 local function Arrive(st, place)
 	st.flashLen = FLASH_TIME * oneShotScale
-	if place == nil or place == "You" then
+	-- (Each of Under you's looks arrives with its own row: the ripple, the halo's
+	-- flash and the reticle's lock. A preview, no place: all.)
+	local rowOf = PLACE_OF_STYLE
+	if place == nil or place == rowOf.RippleYou then
 		-- (A pulse's ring still going out: past its first half, the arrival's
 		-- ring waits for it (Advance starts it); in its first half, it is the
 		-- arrival's. Started over, it snapped back small: Range Vision lab
@@ -664,10 +811,14 @@ local function Arrive(st, place)
 		else
 			st.rippleYouLen, st.rippleYou = len, len
 		end
+		st.pulseIn = 0
+	end
+	if place == nil or place == rowOf.Halo then
 		-- (A flash still running (in, out and in again at the edge): it runs on,
 		-- not started over: its swell dropped back in one frame, the lab's scene edge.)
 		if st.flashYou <= 0 then st.flashYou = st.flashLen end
-		st.pulseIn = 0
+	end
+	if place == nil or place == rowOf.Reticle then
 		st.reticleLen = ReticleLen()
 		st.reticle = st.reticleLen
 	end
@@ -695,7 +846,7 @@ local function Pulse(st, on)
 	if st.rippleYou > 0 or st.pulseIn > 0 then return false end
 	local len = Num("RippleYou", "Length", 0.2) * oneShotScale
 	st.rippleYouLen, st.rippleYou = len, len
-	st.pulseIn = len + PULSE_GAP * math.max(1, st.target) * oneShotScale
+	st.pulseIn = len + PULSE_GAP * math.max(1, TargetOf(st, "RippleYou")) * oneShotScale
 	return true
 end
 -- (The mark textures have the shape a small share of them: an 11 px dot drew
@@ -1388,15 +1539,17 @@ local function DrawReticle(rig, st, alpha, r, g, b)
 	end
 end
 function DrawYou(rig, st, want, alpha, r, g, b)
+	-- (alpha: a number, or one per look: each look by its own row's Show in.)
+	local per = COPY.Per
 	local trail = want("rangeLookTrail")
 	if trail or rig.trailLit then
 		rig.trailLit = trail
-		DrawTrail(rig, st, trail, alpha, r, g, b)
+		DrawTrail(rig, st, trail, per(alpha, "Trail"), r, g, b)
 	end
 	local reticle = want("rangeLookReticle")
 	if reticle then
 		rig.retLit = true
-		DrawReticle(rig, st, alpha, r, g, b)
+		DrawReticle(rig, st, per(alpha, "Reticle"), r, g, b)
 	elseif rig.retLit then
 		rig.retLit = false
 		HideReticle(rig)
@@ -1404,16 +1557,16 @@ function DrawYou(rig, st, want, alpha, r, g, b)
 	local march = want("rangeLookMarch")
 	if march or rig.marchLit then
 		rig.marchLit = march
-		YouArt.March(rig, st, alpha, r, g, b, march)
+		YouArt.March(rig, st, per(alpha, "March"), r, g, b, march)
 	end
 	local halo = want("rangeLookHalo")
 	if halo or rig.haloLit then
 		rig.haloLit = halo
-		YouArt.Halo(rig, st, alpha, r, g, b, st.target > 0, halo)
+		YouArt.Halo(rig, st, per(alpha, "Halo"), r, g, b, TargetOf(st, "Halo") > 0, halo)
 	end
 	if st.rippleYou > 0 and want("rangeLookRippleYou") then
 		local rr, rg, rb = LookColor("RippleYou", r, g, b)
-		DrawRipple(rig.ringYou, st.rippleYou, st.rippleYouLen, "RippleYou", alpha, rr, rg, rb)
+		DrawRipple(rig.ringYou, st.rippleYou, st.rippleYouLen, "RippleYou", per(alpha, "RippleYou"), rr, rg, rb)
 		rig.ringYouLit = true
 	elseif rig.ringYouLit then
 		rig.ringYouLit = false
@@ -1746,7 +1899,7 @@ local function DrawEdges(rig, st, want, alpha, r, g, b)
 		local a = 0
 		local k = K(st, "Vignette")
 		if vignette and k > 0.005 then
-			a = math.min(1, k) * alpha * (ns.VignetteAlpha and ns.VignetteAlpha(Num("Vignette", "Strength", 0, 1))
+			a = math.min(1, k) * COPY.Per(alpha, "Vignette") * (ns.VignetteAlpha and ns.VignetteAlpha(Num("Vignette", "Strength", 0, 1))
 				or Num("Vignette", "Strength", 0, 1)) * Num("Vignette", "Alpha", 0, 1)
 		end
 		rig.vignetteLit = a > 0
@@ -1761,7 +1914,7 @@ local function DrawEdges(rig, st, want, alpha, r, g, b)
 		local bar = box and h * Num("Letterbox", "Height", 0) * K(st, "Letterbox") or 0
 		-- (Own color off: the mark's, as its tip says; it drew black.)
 		local lr, lg, lb = LookColor("Letterbox", r, g, b)
-		local barAlpha = bar > 0.5 and alpha * Num("Letterbox", "Alpha", 0, 1) or 0
+		local barAlpha = bar > 0.5 and COPY.Per(alpha, "Letterbox") * Num("Letterbox", "Alpha", 0, 1) or 0
 		-- (On the screen, from CineMode's own bars' inner edge while they're up:
 		-- under them, the squeeze's start was hidden, the user 2026-12-05.
 		-- Atmosphere/Letterbox.lua keeps what they cover and wakes us as they
@@ -2144,9 +2297,11 @@ local function DrawClickOne(rig, want, alpha, r, g, b)
 	-- (Each its own style: the ring at the click, gone after its Length; the
 	-- line, gone once its tail reaches you. Either alone.)
 	local wantRing, wantLine = want("rangeLookClickRing"), want("rangeLookClickLine")
+	-- (A live click: each look played or not by its own row's When and answer.)
+	if click and click.line ~= nil then wantLine, wantRing = wantLine and click.line, wantRing and click.ring end
 	local ringFor = Num("ClickRing", "Length", 0.05, 2)
 	-- (Its shape: the Click tab's list. A client with no Lines: no line.)
-	local shape = tostring(Choice("rangeLookClick"))
+	local shape = tostring(Choice(COPY.key[PLACE_OF_STYLE.Click] or "rangeLookClick")) -- (live: a pick mid-flight changes it)
 	-- (A preview, Line's own style page, with None picked: the tracer, so its
 	-- page shows a line to style.)
 	if not rig.live and not BEAM_SEGS[shape] then shape = "tracer" end
@@ -2185,7 +2340,7 @@ local function DrawClickOne(rig, want, alpha, r, g, b)
 			click.nudged = turned
 		end
 	end
-	local a = alpha * Num("Click", "Alpha", 0, 1)
+	local a = COPY.Per(alpha, "Click") * Num("Click", "Alpha", 0, 1)
 	-- (In range or not: Click's own spell's answer as you clicked, kept on the
 	-- click (reaches), so clearing your target mid-flight changes nothing, the
 	-- user 2026-12-04: "if i click and untarget the unit the ring color goes
@@ -2227,7 +2382,10 @@ local function DrawClickOne(rig, want, alpha, r, g, b)
 		return
 	end
 	local rr, rg, rb
-	if inRange then
+	-- (The ring's own row's answer, when it has one of its own.)
+	local ringReaches = click.reachesRing
+	if ringReaches == nil then ringReaches = click.reaches end
+	if ringReaches == true then
 		rr, rg, rb = Num("ClickRing", "InR", 0, 1), Num("ClickRing", "InG", 0, 1), Num("ClickRing", "InB", 0, 1)
 	else
 		rr, rg, rb = LookColor("ClickRing", r, g, b)
@@ -2237,7 +2395,7 @@ local function DrawClickOne(rig, want, alpha, r, g, b)
 	local w = (20 + p * 15) * Num("ClickRing", "Size", 0.3, 3)
 	ring:SetSize(w, w)
 	ring:SetVertexColor(rr, rg, rb)
-	ring:SetAlpha(alpha * Num("ClickRing", "Alpha", 0, 1) * (1 - p))
+	ring:SetAlpha(COPY.Per(alpha, "ClickRing") * Num("ClickRing", "Alpha", 0, 1) * (1 - p))
 end
 
 -- Each click its own line and ring (the user 2026-12-11: "multiple clicks
@@ -3178,7 +3336,7 @@ function DEMO_CLICKS.Step()
 	if not due or demoHold or not demoAt or GetTime() - demoAt < due[1] then return end
 	DEMO_CLICKS.past = DEMO_CLICKS.past + 1
 	if (active.rangeLookClickLine or active.rangeLookClickRing)
-		and ns.RangeClickPlays(Choice("rangePlaceWhenClick"), due[2]) then
+		and ns.RangeClickPlays(Choice(COPY.WhenKey(PLACE_OF_STYLE.Click or "Click")), due[2]) then
 		DEMO_CLICKS.Pretend(due[2])
 	end
 end
@@ -3247,12 +3405,12 @@ local function Draw(elapsed)
 	live.wasIn = live.wasInOf.You
 	local r, g, b = Color()
 	-- (Each place's Show in row: its own alpha. The Test: all.)
-	local youA = demo and 1 or Shown("You")
-	local edgeA = demo and 1 or Shown("Edge")
-	local cameraA = demo and 1 or Shown("Camera")
-	local clickA = demo and 1 or Shown("Click")
+	-- (Each look by its own row's Show in: the table of that family, one alpha each.)
+	local ya, ea, ca = COPY.youA, COPY.edgeA, COPY.clickA
+	for id in pairs(ya) do ya[id] = demo and 1 or Shown(PLACE_OF_STYLE[id]) end
+	for id in pairs(ea) do ea[id] = demo and 1 or Shown(PLACE_OF_STYLE[id]) end
+	for id in pairs(ca) do ca[id] = demo and 1 or Shown(PLACE_OF_STYLE[id]) end
 	local selfA = demo and 1 or Shown("Self")
-	local youOut = live.targetOf.You > 0
 	-- (Each plate and frame look by its own row: its Show in, its answer.)
 	local pa, po, fa = COPY.plateA, COPY.plateOut, COPY.frameA
 	for id in pairs(pa) do
@@ -3261,10 +3419,9 @@ local function Draw(elapsed)
 		po[id] = (live.targetOf[row] or 0) > 0
 	end
 	for id in pairs(fa) do fa[id] = demo and 1 or Shown(PLACE_OF_STYLE[id]) end
-	local cameraOut = live.targetOf.Camera > 0
-	Pulse(live, active.rangeLookRippleYou and youOut and youA > 0)
+	Pulse(live, active.rangeLookRippleYou and TargetOf(live, "RippleYou") > 0 and ya.RippleYou > 0)
 	local rg = Rig()
-	DrawYou(rg, live, Act, youA, r, g, b)
+	DrawYou(rg, live, Act, ya, r, g, b)
 	if plateActive and foe and Hang() then -- (the Test too: never on a friend's plate)
 		rg.plate:Show()
 		DrawPlate(rg, live, Act, pa, r, g, b, po)
@@ -3281,14 +3438,17 @@ local function Draw(elapsed)
 	else
 		YouArt.FrameOff(YouArt.frame)
 	end
-	DrawEdges(rg, live, Act, edgeA, r, g, b)
+	DrawEdges(rg, live, Act, ea, r, g, b)
 	ClicksAge(rg, elapsed)
 	if demo then DEMO_CLICKS.Step() end
-	DrawClick(rg, Act, clickA, r, g, b)
-	Breathe(cameraOut and cameraA > 0 and foe)
+	DrawClick(rg, Act, ca, r, g, b)
+	-- (The camera's two, each by its own row's answer and Show in.)
+	local breatheOut = TargetOf(live, "Breathe") > 0 and (demo and 1 or Shown(PLACE_OF_STYLE.Breathe)) > 0 and foe
+	local leanOut = TargetOf(live, "Lean") > 0 and (demo and 1 or Shown(PLACE_OF_STYLE.Lean)) > 0 and foe
+	Breathe(breatheOut)
 	-- (Its own row: its own answer and Show in. The Test's walk in shows it too.)
 	SelfHighlight(live.targetOf.Self > 0 and selfA > 0 and (foe or demo ~= nil))
-	local leaning = Lean(cameraOut and cameraA > 0 and foe, elapsed)
+	local leaning = Lean(leanOut, elapsed)
 	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0 or live.flashYou > 0
 		or (frameRing and live.flashFrame > 0) or ClicksFlying(rg) -- (the reticle's lock: Advance's moving, ReticleStep)
 end
@@ -3515,6 +3675,16 @@ local function ClickLooksOn() return On("rangeLookClickLine") or On("rangeLookCl
 local ASK_EVERY, ASK_MOST = 0.05, 5
 local asking -- the click still waiting for its answer, or nil
 local asks = 0
+-- The rows that hold the click's line and its ring now (nil: none), and whether
+-- each plays for the answers it has: the click's line and ring are each played
+-- by their own row's When (rangePlaceWhenClick, Click2...).
+local function ClickRows() return COPY.Holder("rangeLookClickLine"), COPY.Holder("rangeLookClickRing") end
+local function Decide(click)
+	local lr, rr = click.rowL, click.rowR
+	click.line = lr ~= nil and ns.RangeClickPlays(Choice(COPY.WhenKey(lr)), click.reaches)
+	click.ring = rr ~= nil and ns.RangeClickPlays(Choice(COPY.WhenKey(rr)), click.reachesRing)
+	return click.line or click.ring
+end
 local function AskAgain()
 	local click = asking
 	if not click then return end
@@ -3523,32 +3693,48 @@ local function AskAgain()
 		return
 	end
 	asks = asks + 1
-	local reaches = ns.RangeClickAnswer()
 	local probe = click.probe
 	probe.asks = asks + 1
-	if reaches == nil then
-		if asks < ASK_MOST then C_Timer.After(ASK_EVERY, AskAgain) else asking = nil end
+	local lr, rr = click.rowL, click.rowR
+	local reachesL, reachesR = click.reaches, click.reachesRing
+	if lr and reachesL == nil then reachesL = ns.RangeClickAnswer(lr) end
+	if rr and reachesR == nil then
+		if rr == lr then reachesR = reachesL else reachesR = ns.RangeClickAnswer(rr) end
+	end
+	local missing = (lr and reachesL == nil) or (rr and reachesR == nil)
+	if missing and asks < ASK_MOST then
+		C_Timer.After(ASK_EVERY, AskAgain)
 		return
 	end
 	asking = nil
-	click.reaches, probe.reaches = reaches, reaches
-	if not probe.drawn and ns.RangeClickPlays(Choice("rangePlaceWhenClick"), reaches) then
+	click.reaches, click.reachesRing = reachesL, reachesR
+	probe.reaches = reachesL
+	if lr == nil and rr then click.reaches = reachesR end
+	local plays = Decide(click)
+	if not probe.drawn and plays then
 		AddClick(Rig(), click)
 		probe.drawn = true
 		Kick()
 	end
 end
 local function PlayClick(press, probe)
-	local when = Choice("rangePlaceWhenClick")
-	local reaches, spell = ns.RangeClickAnswer()
-	probe.when, probe.reaches, probe.spell, probe.asks = when, reaches, spell, 1
-	local click = { x = press.x, y = press.y, age = 0, facing = Facing(), reaches = reaches, probe = probe }
+	local lr, rr = ClickRows()
+	local reachesL, spellL, reachesR, spellR
+	if lr then reachesL, spellL = ns.RangeClickAnswer(lr) end
+	if rr then
+		if rr == lr then reachesR, spellR = reachesL, spellL else reachesR, spellR = ns.RangeClickAnswer(rr) end
+	end
+	local reaches, spell = reachesL, spellL
+	if lr == nil then reaches, spell = reachesR, spellR end
+	probe.when, probe.reaches, probe.spell, probe.asks = Choice(COPY.WhenKey(lr or rr or "Click")), reaches, spell, 1
+	local click = { x = press.x, y = press.y, age = 0, facing = Facing(), reaches = reaches, reachesRing = reachesR,
+		rowL = lr, rowR = rr, probe = probe }
 	asking = nil -- (an older one still waiting: this one's instead)
-	if reaches == nil and spell then
+	if (lr and reachesL == nil and spellL) or (rr and reachesR == nil and spellR) then
 		asking, asks = click, 0
 		C_Timer.After(ASK_EVERY, AskAgain)
 	end
-	if not ns.RangeClickPlays(when, reaches) then return end
+	if not Decide(click) then return end
 	AddClick(Rig(), click)
 	probe.drawn = true
 	Kick()

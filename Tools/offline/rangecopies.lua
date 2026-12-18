@@ -33,13 +33,18 @@ local function Plate() -- the plate looks' alphas: brackets, arrows, beacon
 end
 
 -- What every player has, and what a copy starts as.
-Check(#ns.RANGE_PLACES == 7 and #ns.RANGE_SLOTS == 3 and #ns.RANGE_ALL_PLACES == 10,
-	"seven rows for everyone, three copies (Nameplate 2, 3 and Target frame 2)")
+-- (Rows, 2026-12-18: every type has slots, 17 extra in all; Click's When starts on any, a
+-- sound slot has no look or When of its own, a second Self highlight has no look. Was:
+-- three copies, all "none"/"out". Expectation-changed, pending the user's OK.)
+Check(#ns.RANGE_PLACES == 7 and #ns.RANGE_SLOTS == 17 and #ns.RANGE_ALL_PLACES == 22,
+	"seven rows for everyone, seventeen extra slots (You 2 to 7, Self 2, Plate 2 and 3, Frame 2, Edge 2, Camera 2, Click 2 to 4, Sound 2 and 3)")
 for _, slot in ipairs(ns.RANGE_SLOTS) do
-	Check(ns.DEFAULTS["rangeCopy" .. slot] == false and ns.DEFAULTS["rangeLook" .. slot] == "none"
-		and ns.DEFAULTS["rangePlaceWhen" .. slot] == "out" and ns.DEFAULTS["rangePlaceAlways" .. slot] == true
+	local type = ns.RANGE_BASE_OF_SLOT[slot]
+	local lookOk = type == "Self" or type == "Sound" or ns.DEFAULTS["rangeLook" .. slot] == "none"
+	local whenOk = type == "Sound" or ns.DEFAULTS["rangePlaceWhen" .. slot] == (type == "Click" and "any" or "out")
+	Check(ns.DEFAULTS["rangeCopy" .. slot] == false and lookOk and whenOk and ns.DEFAULTS["rangePlaceAlways" .. slot] == true
 		and ns.DEFAULTS["rangePlaceSpell" .. slot .. "MAGE"] == "auto" and not ns.RangeSlotAdded(slot),
-		slot .. ": not added, None, While out, Always, Auto")
+		slot .. ": not added, no look, its When, Always, Auto")
 end
 
 -- Base picks hold their look, as before: every plate and frame look on its base row.
@@ -184,28 +189,35 @@ ns.RangeResetSlot("Frame2")
 ns.db.rangeLookFrame = "none"
 Refresh()
 
--- The page: a Duplicate row on Nameplate and Target frame, a Remove on each copy.
+-- The page: a row listed per ns.RangeRowList, + Add row for any type, an x on each row.
 if ns.MakeLazyPages and ns.SettingsPageCanvas then
 	ns.MakeLazyPages("rangecopies", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
 end
 local rows = ns.rangePlaceRows or {}
-Check(rows.Plate and rows.Plate.copy and rows.Frame and rows.Frame.copy and rows.Plate2 and rows.Plate2.copy
-	and rows.Plate3 and rows.Frame2 and rows.Frame2.copy, "the page has a copy button on Nameplate, Target frame and each copy")
-Check(not rows.Plate2.name:IsShown() and not rows.Plate3.name:IsShown() and not rows.Frame2.name:IsShown()
-	and rows.Plate.copy:IsShown() and rows.Frame.copy:IsShown() and not rows.You.copy,
-	"nothing added: the copies' rows hidden, Duplicate shown on the two rows")
 local function Click(button) button:GetScript("OnClick")(button) end
-Click(rows.Plate.copy)
-Check(ns.db.rangeCopyPlate2 == true and rows.Plate2.name:IsShown() and rows.Plate2.look:IsShown() and not rows.Plate3.name:IsShown(),
-	"Duplicate row: Nameplate 2 added and shown")
-Click(rows.Plate.copy)
-Check(ns.db.rangeCopyPlate3 == true and rows.Plate3.name:IsShown() and not rows.Plate.copy:IsShown(),
-	"Duplicate row again: Nameplate 3 added, no room left so Duplicate goes")
+local function Shown(place) return rows[place].name:IsShown() end
+Refresh()
+ns.rangePlaceLayout()
+Check(rows.Plate and rows.Plate.copy and rows.Plate2 and rows.Plate2.copy and rows.Plate3 and rows.Frame2 and rows.Sound3 and rows.Click4
+	and rows.You7 and rows.Camera2 and rows.Edge2 and ns.rangeAddRow, "the page made every slot's row, an x on each, and + Add row")
+Check(not Shown("Plate") and not Shown("Plate2") and not Shown("Plate3") and not Shown("Frame2"),
+	"nothing picked or added: no row of those listed")
+ns.db.rangeLookPlate = "brackets"
+ns.rangePlaceLayout()
+Check(Shown("Plate") and not Shown("Plate2"), "a look picked on the first row lists it")
+ns.rangeAddRow:GetScript("OnClick")(ns.rangeAddRow)
+Check(ns.rangeAddMenu:IsShown() and ns.rangeAddItems.Plate:IsEnabled(), "Add row opens its menu of types")
+Click(ns.rangeAddItems.Plate)
+Check(ns.db.rangeCopyPlate2 == true and Shown("Plate2") and not ns.rangeAddMenu:IsShown() and ns.db.rangeLookPlate2 ~= "none"
+	and ns.db.rangeLookPlate2 ~= "brackets", "Add row on Nameplate: Nameplate 2 listed, on a look no row holds")
+Click(ns.rangeAddItems.Plate) -- (the menu is shut: the click is the item's own)
+Check(ns.db.rangeCopyPlate3 == true and Shown("Plate3"), "Add row again: Nameplate 3")
 Click(rows.Plate2.copy)
-Check(ns.db.rangeCopyPlate2 == nil and not rows.Plate2.name:IsShown() and rows.Plate3.name:IsShown() and rows.Plate.copy:IsShown(),
-	"Remove on Nameplate 2: gone, Nameplate 3 stays, Duplicate back")
+Check(ns.db.rangeCopyPlate2 == nil and not Shown("Plate2") and Shown("Plate3"), "x on Nameplate 2: gone, Nameplate 3 stays")
 Click(rows.Plate.copy)
-Check(ns.db.rangeCopyPlate2 == true, "Duplicate row takes the first free copy (Nameplate 2 again)")
+Check(ns.db.rangeLookPlate == "none" and not Shown("Plate"), "x on the first Nameplate row: its look to None, the row off the page")
+Click(rows.Plate3.copy)
+Check(ns.db.rangeCopyPlate3 == nil and not Shown("Plate3"), "x on Nameplate 3")
 -- A look held by another row is greyed on this one's tiles.
 ns.db.rangeLookPlate = "brackets"
 Refresh()

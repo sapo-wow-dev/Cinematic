@@ -732,19 +732,43 @@ local function RangePopups(entry)
 		end
 		if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 		Flush(panel, SETTLE)
-		-- (The page itself with all three added: its rows, Duplicate and Remove buttons.)
+		-- (The page itself with all three added: its rows, x buttons, Add row and All rows. Then
+		-- its other states, 2026-12-18: Show in opened under two rows and under All rows, a
+		-- conflict (Nameplate 2 on Nameplate's look: greyed, its reason), the Add row menu.)
 		local page = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
-		if page then
+		local function PageState(tabs)
+			if not page then return end
+			Flush(panel, SETTLE)
 			local window = {}
 			window.items, window.w, window.h = F.Dump(panel)
 			local root = page.scroll and page.scroll:GetScrollChild() or page.content or page
 			local full = { items = F.Dump(root) }
 			full.w, full.h = Extent(full.items)
 			full.w = math.max(full.w, 665)
-			entry.states[#entry.states + 1] = { tabs = "Alerts, three copies added", findings = {}, window = window, full = full }
+			entry.states[#entry.states + 1] = { tabs = tabs, findings = {}, window = window, full = full }
+		end
+		PageState("Alerts, three rows added")
+		local subs = ns.rangePlaceSubs or {}
+		if subs.Plate and subs.All then
+			subs.Plate.pill:GetScript("OnClick")(subs.Plate.pill)
+			subs.All.pill:GetScript("OnClick")(subs.All.pill)
+			PageState("Alerts, Show in open under Nameplate and All rows")
+			subs.Plate.pill:GetScript("OnClick")(subs.Plate.pill)
+			subs.All.pill:GetScript("OnClick")(subs.All.pill)
+			local was = db.rangeLookPlate2
+			db.rangeLookPlate2 = db.rangeLookPlate
+			if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+			PageState("Alerts, Nameplate 2 on Nameplate's look: not running")
+			db.rangeLookPlate2 = was
+			if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+		end
+		if ns.rangeAddRow then
+			ns.rangeAddRow:GetScript("OnClick")(ns.rangeAddRow)
+			PageState("Alerts, the Add row menu open")
+			ns.rangeAddRow:GetScript("OnClick")(ns.rangeAddRow)
 		end
 	end
-	for _, place in ipairs(pass == 1 and withSound or ns.RANGE_SLOTS or {}) do
+	for _, place in ipairs(pass == 1 and withSound or { "Plate2", "Plate3", "Frame2" }) do
 		-- ("press": the Range cell's list with When on a press, its keys stood in,
 		-- 2026-12-12.)
 		for _, part in ipairs(place == "Sound" and { "look", "range" }
@@ -756,6 +780,19 @@ local function RangePopups(entry)
 				ns.RangePressChoices = ManyChoices
 				ns.ReadSpellKeys = function() return setmetatable({}, { __index = function() return "s-5" end }) end
 				if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+			end
+			-- (The page scrolled to the row, as a player's: each row is two lines now, so the lower
+			-- rows are past this window's bottom unscrolled, 2026-12-18.)
+			do
+				local pg = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
+				local row = ns.rangePlaceRows and ns.rangePlaceRows[place]
+				local anchor = row and row[part == "press" and "range" or part]
+				local child = pg and pg.scroll and pg.scroll:GetScrollChild()
+				if anchor and child and anchor:GetTop() and child:GetTop() then
+					local range = pg.scroll:GetVerticalScrollRange() or 0
+					pg.scroll:SetVerticalScroll(math.min(range, math.max(0, child:GetTop() - anchor:GetTop() - 120)))
+					Flush(panel, SETTLE)
+				end
 			end
 			local ok, pop = pcall(ns.rangePlaceOpen, place, part == "press" and "range" or part)
 			Flush(panel, SETTLE)

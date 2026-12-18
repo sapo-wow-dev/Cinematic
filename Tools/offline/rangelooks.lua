@@ -2125,8 +2125,13 @@ do
 	-- (Self highlight its own row since 2026-12-11, under Under you.)
 	-- (Target frame, 2026-12-12, after Nameplate.)
 	-- (Sound, 2026-12-12, the last row: nothing to show, so not a place.)
-	Check(count == 8 and rows.Sound ~= nil and #places == 7 and places[2] == "Self" and places[3] == "Plate" and places[4] == "Frame",
-		("a row per place (%d), Self highlight second, Target frame after Nameplate"):format(count))
+	-- (2026-12-18, rows: a new page lists one row, Under you; every place's row is made, and
+	-- listed as it's added. Was: all eight shown. Expectation-changed, pending the user's OK.)
+	local made = 0
+	for _, row in pairs(rows) do if row.name then made = made + 1 end end
+	Check(count == 1 and made >= 8 and rows.Sound ~= nil and rows.You.name:IsShown() and #places == 7 and places[2] == "Self"
+		and places[3] == "Plate" and places[4] == "Frame",
+		("a row per place made (%d), one listed (%d), Self highlight second, Target frame after Nameplate"):format(made, count))
 	Check(ns.rangeLookTabs == nil, "no look tabs any more")
 	local function Names(list)
 		local names = {}

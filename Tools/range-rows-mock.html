@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Range Vision: rows, conflicts and Show in on one tab (mock)</title>
+<meta name="claude:search" content="Interactive mock of a game UI addon's Range Vision tab: a live scene with a distance slider, a list of alert rows as cards (look, spell range, When, Show in), an Add row menu for any type, and a Not running banner on rows that conflict. Show in merged into each row. Dark gold game-menu look. Also called a settings page mockup.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--gold2:#c9a227;--dim:#9b9684;--bg:#0b0c0f;--panel:#17160f;--card:#1f1d14;--card2:#26231a;--line:#3d3826;--warn:#f0a93b;--ok:#6fd38a;--txt:#e9e2c8}
+*{box-sizing:border-box}
+body{background:radial-gradient(1200px 500px at 50% -100px,#2a2412 0,#0b0c0f 70%) fixed;color:var(--txt);font:14px "Friz Quadrata TT",Georgia,"Segoe UI",serif;margin:0;padding:22px 16px 40px}
+.win{max-width:980px;margin:0 auto;background:linear-gradient(#1b1a12,#121109);border:1px solid #5a4b1c;border-radius:10px;padding:18px 20px 24px;box-shadow:0 20px 60px #000b,inset 0 0 0 1px #00000066}
+.crumb{color:var(--dim);font-size:12px;display:flex;gap:6px;align-items:center}.crumb b{color:var(--gold);font-weight:normal}
+.crumb .sw{margin-left:auto;width:34px;height:18px;border-radius:9px;background:#2e6b3e;position:relative;border:1px solid #4a9a5e}.crumb .sw:after{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#d8f5de}
+.demo{display:flex;gap:6px;align-items:center;margin:12px 0 0;font:12px system-ui,Segoe UI,sans-serif;color:var(--dim)}
+.demo button{font:inherit;background:#15140e;color:#bdb79d;border:1px solid var(--line);border-radius:14px;padding:3px 12px;cursor:pointer}
+.demo button.cur{color:#1a1500;background:var(--gold);border-color:var(--gold)}
+.tabs{display:flex;gap:6px;margin:14px 0 14px}
+.tab{padding:5px 18px;border-radius:7px;font-size:13px;color:var(--dim);border:1px solid transparent}
+.tab.cur{color:var(--gold);background:#2c2512;border-color:#6b5a1e}
+.scene{position:relative;height:228px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(180deg,#3a5a7a 0,#6c8b9a 38%,#4c6a45 38%,#2e4a2a 70%,#22351f 100%);transition:box-shadow .25s}
+.scene:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 60% 30%,#fff3,transparent 60%)}
+.tf{position:absolute;left:14px;top:12px;width:210px;display:flex;gap:8px;align-items:center;background:#1b1810d9;border:1px solid #7b6a2c;border-radius:30px 8px 8px 30px;padding:5px 10px 5px 5px;font:11px system-ui;color:#f0e6b8}
+.por{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#d28a6a,#6e3326);border:2px solid #9b8838;transition:.2s;position:relative}
+.por.fade{filter:grayscale(1) brightness(.55);border-color:#555}
+.por.ring:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 10px var(--gold)}
+.tf .bars i{display:block;height:7px;border-radius:3px;background:#b33;margin:3px 0;width:120px}.tf .bars i+i{background:#3b6fc4;width:100px}
+.mob{position:absolute;left:62%;top:92px;width:56px;height:96px;transform:translateX(-50%);background:linear-gradient(#5b3947,#3a2430);border-radius:28px 28px 8px 8px;box-shadow:0 14px 10px -6px #0008}
+.plate{position:absolute;left:62%;top:50px;transform:translateX(-50%)}
+.plate .nm{position:relative;font:11px system-ui;color:#f3e8b4;background:#14110acc;border:1px solid #6e5f26;border-radius:4px;padding:2px 22px;white-space:nowrap}
+.plate .hp{height:7px;margin:3px 0 0;background:#b33;border-radius:3px}
+.brk{position:absolute;inset:-6px -8px -4px;opacity:0;transition:.18s;pointer-events:none}
+.brk:before,.brk:after{content:"";position:absolute;top:0;bottom:0;width:8px;border:2px solid var(--gold)}
+.brk:before{left:0;border-right:0}.brk:after{right:0;border-left:0}
+.arw{position:absolute;top:3px;font-size:15px;color:#7fd6ff;opacity:0;transition:.18s;text-shadow:0 0 6px #7fd6ff}.arw.l{left:-18px}.arw.r{right:-18px}
+.bcn{position:absolute;left:50%;top:-24px;width:18px;height:18px;border:3px solid #ff9a3a;border-radius:50%;transform:translateX(-50%);opacity:0;transition:.18s;box-shadow:0 0 10px #ff9a3a}
+.on{opacity:1!important}
+.me{position:absolute;left:14%;bottom:20px;width:30px;height:62px;border-radius:15px 15px 5px 5px;background:linear-gradient(#5a86b8,#2c4a70);transition:left .15s}
+.trail{position:absolute;bottom:14px;display:flex;gap:6px;opacity:0;transition:.18s;color:var(--gold);font-size:13px;letter-spacing:2px;text-shadow:0 0 6px #000}
+.selfring{position:absolute;bottom:10px;width:56px;height:16px;border-radius:50%;border:2px solid #8be1ff;opacity:0;transition:.18s;box-shadow:0 0 8px #8be1ff}
+.cams{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+.chip{font:11px system-ui;padding:3px 10px;border-radius:12px;background:#17150bd9;border:1px solid #6b5a1e;color:var(--gold);opacity:0;transition:.2s}
+.dist{display:flex;align-items:center;gap:12px;margin:10px 2px 4px;font:12px system-ui;color:var(--dim)}
+.dist input{flex:1;accent-color:var(--gold2)}.dist b{color:var(--gold);min-width:52px;text-align:right;font-weight:600}
+.rows{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.card{position:relative;background:linear-gradient(90deg,var(--card),var(--card2));border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:9px;padding:10px 12px 10px 12px;display:grid;grid-template-columns:168px 1fr 1fr 1fr 150px 30px;gap:8px 10px;align-items:center;transition:.15s}
+.card.bad{border-left-color:#555;background:#15140f;border-color:#2c2a20}
+.card.bad>*:not(.why):not(.x){filter:grayscale(1);opacity:.4}
+.card.bad .sel{cursor:pointer}
+.card:hover{border-color:#5a4b1c}
+.who{display:flex;gap:10px;align-items:center;min-width:0}
+.ico{flex:none;width:34px;height:34px;border-radius:9px;background:#14120a;border:1px solid #4a3f1c;display:grid;place-items:center}
+.who b{display:block;font-weight:normal;color:var(--txt);font-size:14px;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:5px;font:10px system-ui;letter-spacing:.04em;text-transform:uppercase;color:var(--ok)}
+.st:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.card.bad .st{color:#9a9580}
+.cell{position:relative}
+.sel{width:100%;display:flex;align-items:center;gap:8px;background:#100f09;border:1px solid #4b4326;border-radius:7px;padding:6px 9px;color:var(--txt);font:13px system-ui;cursor:pointer}
+.sel:hover{border-color:var(--gold2)}.sel .g{flex:none;width:30px;height:20px;display:grid;place-items:center}
+.sel .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sel .c{color:#8a835f;font-size:10px}
+.sel small{color:var(--dim);margin-left:4px}
+.show{width:100%;justify-content:space-between}
+.pill{font:12px system-ui;border-radius:12px;padding:2px 10px;background:#3a3015;color:var(--gold);border:1px solid #6b5a1e}
+.pill.part{background:#122733;color:#8fd0ff;border-color:#2c5a78}
+.x{width:28px;height:28px;border-radius:7px;background:#190f0c;border:1px solid #5a3128;color:#e58b72;cursor:pointer;font-size:15px}
+.x:hover{background:#3a1b14}
+.why{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:7px;background:#3a2a0f;border:1px solid #6e4e14;color:#ffd9a0;font:12.5px system-ui}
+.why .bang{flex:none;width:20px;height:20px;border-radius:50%;background:var(--warn);color:#2b1a00;font:bold 13px/20px system-ui;text-align:center}
+.why b{color:#fff2d4;font-weight:600}.why small{display:block;color:#d9b97a;margin-top:2px}
+.menu{position:absolute;z-index:20;background:#16140c;border:1px solid #7a6620;border-radius:9px;padding:6px;box-shadow:0 14px 40px #000c;min-width:260px;max-height:300px;overflow:auto}
+.menu div{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;font:13px system-ui;cursor:pointer;color:var(--txt)}
+.menu div:hover{background:#2c2512}.menu div.off{opacity:.4;cursor:default}.menu div.off:hover{background:none}
+.menu small{margin-left:auto;color:var(--dim);font-size:11px}
+.pop{grid-column:1/-1;display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#12110b;border:1px solid #4b4326;border-radius:8px;font:12px system-ui;color:var(--dim)}
+.pop label{display:flex;gap:6px;align-items:center;color:var(--txt)}.pop select{background:#100f09;color:var(--txt);border:1px solid #4b4326;border-radius:6px;padding:4px 8px;font:inherit}
+.pop .dis{opacity:.4;pointer-events:none}
+.pop input{accent-color:var(--gold2)}
+.master{margin-top:12px;background:linear-gradient(90deg,#1f1a0c,#17150b);border:1px solid #6b5a1e;border-radius:9px;padding:10px 12px;display:grid;grid-template-columns:168px 1fr 150px;gap:8px 10px;align-items:center}
+.master .mt{font:12px system-ui;color:var(--dim)}
+.chev{display:inline-block;transition:.15s}.chev.open{transform:rotate(180deg)}
+.foot{display:flex;align-items:center;gap:16px;margin-top:14px}
+.add{font:600 13px system-ui;color:#1a1500;background:linear-gradient(var(--gold),var(--gold2));border:0;border-radius:8px;padding:8px 18px;cursor:pointer;box-shadow:0 2px 0 #7a6210}
+.add:hover{filter:brightness(1.08)}
+.sum{font:12px system-ui;color:var(--dim)}.sum b{color:var(--warn);font-weight:600}.sum em{color:var(--ok);font-style:normal}
+.empty{padding:28px;text-align:center;color:var(--dim);font:13px system-ui;border:1px dashed #4b4326;border-radius:9px}
+.help{margin-top:6px;font:11.5px system-ui;color:var(--dim)}
+.cols{display:grid;grid-template-columns:168px 1fr 1fr 1fr 150px 30px;gap:10px;padding:0 15px;margin-top:14px;font:11px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--gold2)}
+</style></head><body>
+<div class="win">
+ <div class="crumb">Cinematic <span>›</span> Visions <span>›</span> Combat <span>›</span> <b>Range Vision</b><span class="sw"></span></div>
+ <div class="demo">Start as:
+  <button data-s="new" class="cur">New player</button><button data-s="old">Existing player</button><button data-s="mess">Conflicts demo</button>
+  <span style="margin-left:auto">mock: nothing is saved</span></div>
+ <div class="tabs"><div class="tab cur">Alerts</div><div class="tab">Style</div></div>
+
+ <div class="scene" id="scene">
+  <div class="tf"><div class="por" id="por"></div><div class="bars"><i></i><i></i></div></div>
+  <div class="cams" id="cams"></div>
+  <div class="mob"></div>
+  <div class="plate"><div class="bcn" id="bcn"></div><div class="nm">Gnarlpine Warrior<div class="brk" id="brk"></div><span class="arw l" id="al">❯</span><span class="arw r" id="ar">❮</span></div><div class="hp"></div></div>
+  <div class="me" id="me"></div><div class="trail" id="trail" style="left:calc(14% + 40px)">❯❯❯</div><div class="selfring" id="selfring" style="left:calc(14% - 13px)"></div>
+ </div>
+ <div class="dist">Enemy distance <input type="range" id="dist" min="3" max="45" value="26"><b id="dv">26 yd</b></div>
+
+ <div class="master" id="master"></div>
+ <div class="cols"><div>Row</div><div>Look</div><div>Range</div><div>When</div><div>Show in</div><div></div></div>
+ <div class="rows" id="rows"></div>
+ <div class="foot"><button class="add" id="add">+ Add row</button><span class="sum" id="sum"></span></div>
+ <div class="help">Rows run from the top. The first row to use a look has it; a row that cannot run keeps its settings and says why.</div>
+</div>
+<div class="menu" id="menu" hidden></div>
+
+<script>
+const SPELLS=[["Auto (melee)",5],["Fire Blast",20],["Frostbolt",30],["Fireball",35],["Scorch",30]];
+const WHENS=["While out of range","While in range","Coming into range","Going out of range"];
+const COMBAT=["Any time","In combat only","Out of combat only"],TARGET=["Any enemy","Only bosses","Only players"],LOC=["Anywhere","Not in cities","Dungeons only"];
+const TYPES={
+ "Under you":{c:"#6fb3ff",looks:["Spell icon","Trail of dots","Trail of chevrons","Reticle","Ripple","March","Halo"],max:7,fights:[["Trail of dots","Trail of chevrons"]]},
+ "Self highlight":{c:"#8be1ff",looks:["Game ring"],max:1,single:true},
+ "Nameplate":{c:"#ffd100",looks:["Lock-on brackets","Arrows","Beacon"],max:3},
+ "Target frame":{c:"#d28a6a",looks:["Faded portrait","Portrait ring"],max:2},
+ "Screen edge":{c:"#c26bff",looks:["Vignette","Letterbox"],max:2},
+ "Camera":{c:"#7be0a0",looks:["Breathe","Lean"],max:2,fights:[["Breathe","Lean"]]},
+ "Click":{c:"#ff8a5a",looks:["Ring","Tracer","Bolt","Lightning"],max:4,fights:[["Tracer","Bolt"],["Tracer","Lightning"],["Bolt","Lightning"]]},
+ "Sound":{c:"#e0c46a",looks:["Soft chime","Low drum"],max:3,sound:true},
+};
+const ORDER=Object.keys(TYPES);
+const SVG=(s,c)=>`<svg width="30" height="20" viewBox="0 0 30 20" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s}</svg>`;
+const G={
+ "Spell icon":c=>SVG('<rect x="9" y="3" width="12" height="14" rx="3"/>',c),
+ "Trail of dots":c=>SVG('<circle cx="6" cy="10" r="1.5" fill="'+c+'"/><circle cx="14" cy="10" r="2" fill="'+c+'"/><circle cx="23" cy="10" r="2.6" fill="'+c+'"/>',c),
+ "Trail of chevrons":c=>SVG('<path d="M4 5l5 5-5 5M12 5l5 5-5 5M20 5l5 5-5 5"/>',c),
+ "Reticle":c=>SVG('<circle cx="15" cy="10" r="6"/><path d="M15 1v4M15 15v4M6 10h4M20 10h4"/>',c),
+ "Ripple":c=>SVG('<ellipse cx="15" cy="10" rx="4" ry="2"/><ellipse cx="15" cy="10" rx="9" ry="5"/>',c),
+ "March":c=>SVG('<path d="M5 14l5-8 5 8 5-8"/>',c),"Halo":c=>SVG('<ellipse cx="15" cy="10" rx="10" ry="4"/>',c),
+ "Game ring":c=>SVG('<ellipse cx="15" cy="12" rx="9" ry="4"/>',c),
+ "Lock-on brackets":c=>SVG('<path d="M8 3H4v14h4M22 3h4v14h-4"/>',c),"Arrows":c=>SVG('<path d="M4 5l5 5-5 5M26 5l-5 5 5 5"/>',c),
+ "Beacon":c=>SVG('<circle cx="15" cy="8" r="5"/><path d="M15 15v4"/>',c),
+ "Faded portrait":c=>SVG('<circle cx="15" cy="10" r="7" stroke-dasharray="2 3"/>',c),"Portrait ring":c=>SVG('<circle cx="15" cy="10" r="7"/><circle cx="15" cy="10" r="3"/>',c),
+ "Vignette":c=>SVG('<rect x="3" y="3" width="24" height="14" rx="5" stroke-dasharray="3 2"/>',c),"Letterbox":c=>SVG('<path d="M3 5h24M3 15h24"/>',c),
+ "Breathe":c=>SVG('<path d="M3 10c4-8 8-8 12 0s8 8 12 0"/>',c),"Lean":c=>SVG('<path d="M6 16l18-12M6 16h8"/>',c),
+ "Ring":c=>SVG('<circle cx="15" cy="10" r="6"/>',c),"Tracer":c=>SVG('<path d="M4 16L26 4"/>',c),"Bolt":c=>SVG('<path d="M5 15L26 5"/><path d="M18 6l-3 4h4l-3 4"/>',c),"Lightning":c=>SVG('<path d="M16 2L9 11h6l-3 7 9-10h-6z"/>',c),
+ "Soft chime":c=>SVG('<path d="M6 8v4M11 5v10M16 7v6M21 4v12"/>',c),"Low drum":c=>SVG('<ellipse cx="15" cy="7" rx="9" ry="3"/><path d="M6 7v7c0 2 4 3 9 3s9-1 9-3V7"/>',c),
+ "None":c=>SVG('<path d="M6 10h18" stroke-dasharray="2 3"/>',c),
+};
+const glyph=(l,c)=>(G[l]||G.None)(c);
+let rows=[],id=0,openShow=null;
+const mk=(type,look,spell,when,show)=>({id:++id,type,look,spell:spell||0,when:when||0,show:show||{always:true,c:0,t:0,l:0}});
+const PRESET={
+ new:()=>[mk("Under you","Trail of chevrons",1)],
+ old:()=>[mk("Under you","Trail of chevrons",1),mk("Nameplate","Lock-on brackets",1),mk("Target frame","Portrait ring",3),mk("Screen edge","Vignette",3,0,{always:false,c:1,t:0,l:0})],
+ mess:()=>[mk("Under you","Trail of chevrons",1),mk("Nameplate","Lock-on brackets",1),mk("Nameplate","Lock-on brackets",2),mk("Camera","Breathe",3),mk("Camera","Lean",3),mk("Self highlight","Game ring",3),mk("Self highlight","Game ring",2),mk("Click","None",0),mk("Sound","None",0)],
+};
+const nameOf=r=>{const n=rows.filter(x=>x.type===r.type).indexOf(r);return n?`${r.type} ${n+1}`:r.type};
+function analyse(){const held={},seen={},out=new Map();
+ rows.forEach(r=>{const T=TYPES[r.type],me=nameOf(r);let why=null;
+  if(r.look==="None")why={h:T.sound?"No sound picked":"No look picked",s:"Pick one from the Look list."};
+  else if(T.single&&seen[r.type])why={h:`${r.type} runs once`,s:`${seen[r.type]} above already has it. Take this row away, or leave it as it is.`};
+  else if(!T.sound&&held[r.type+"|"+r.look])why={h:`${r.look} is already used by ${held[r.type+"|"+r.look]}`,s:"A look runs once, on the first row that uses it. Pick another look."};
+  else if(T.fights)for(const [a,b] of T.fights){const o=r.look===a?b:r.look===b?a:null;if(o&&held[r.type+"|"+o]){why={h:`${r.look} fights ${o} on ${held[r.type+"|"+o]}`,s:"These two can't share the screen. Pick another look."};break}}
+  out.set(r,why);if(!why){held[r.type+"|"+r.look]=me;seen[r.type]=seen[r.type]||me}});
+ return {out,held}}
+const showText=s=>s.always?"Always":[COMBAT[s.c]!=="Any time"?COMBAT[s.c].replace(" only",""):null,TARGET[s.t]!=="Any enemy"?TARGET[s.t]:null,LOC[s.l]!=="Anywhere"?LOC[s.l]:null].filter(Boolean).join(" · ")||"Any time";
+const popHtml=(sh,i)=>`<div class="pop"><label><input type="checkbox" data-sh="always" data-i="${i}" ${sh.always?"checked":""}> Always (wherever its When says)</label>
+    <span class="${sh.always?"dis":""}" style="display:flex;gap:14px;align-items:center">
+    <label>Combat <select data-sh="c" data-i="${i}">${COMBAT.map((o,k)=>`<option value="${k}" ${k===sh.c?"selected":""}>${o}</option>`)}</select></label>
+    <label>Target <select data-sh="t" data-i="${i}">${TARGET.map((o,k)=>`<option value="${k}" ${k===sh.t?"selected":""}>${o}</option>`)}</select></label>
+    <label>Location <select data-sh="l" data-i="${i}">${LOC.map((o,k)=>`<option value="${k}" ${k===sh.l?"selected":""}>${o}</option>`)}</select></label></span></div>`;
+const master={always:true,c:0,t:0,l:0};
+function renderMaster(){document.getElementById("master").innerHTML=`<div class="who"><div class="ico">${SVG('<circle cx="15" cy="10" r="6"/><circle cx="15" cy="10" r="2" fill="#ffd100"/>','#ffd100')}</div><div><b>All rows</b><span class="st" style="color:var(--gold2)">Show in</span></div></div>
+ <div class="mt">Applies to every row below, on top of each row's own Show in. Most players leave it Always.</div>
+ <div class="cell"><div class="sel show" data-show="m"><span class="pill ${master.always?"":"part"}">${showText(master)}</span><span class="c chev ${openShow==="m"?"open":""}">▾</span></div></div>
+ ${openShow==="m"?popHtml(master,"m").replace('class="pop"','class="pop" style="grid-column:1/-1"'):""}`}
+function render(){renderMaster();const {out,held}=analyse();const el=document.getElementById("rows");
+ if(!rows.length){el.innerHTML=`<div class="empty">No rows. Range Vision shows nothing until you add one.</div>`}else el.innerHTML=rows.map((r,i)=>{
+  const T=TYPES[r.type],why=out.get(r),me=nameOf(r),sp=SPELLS[r.spell];
+  return `<div class="card ${why?"bad":""}">
+   <div class="who"><div class="ico">${glyph(T.looks[0],T.c)}</div><div><b>${me}</b><span class="st">${why?"Not running":"Running"}</span></div></div>
+   <div class="cell"><div class="sel" data-pick="look" data-i="${i}"><span class="g">${glyph(r.look,T.c)}</span><span class="t">${r.look}</span><span class="c">▾</span></div></div>
+   <div class="cell"><div class="sel" data-pick="spell" data-i="${i}"><span class="g">${T.sound&&0?"":'<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="#2a3b66" stroke="#6f9bff" stroke-width="1.5"/><path d="M7 14l8-6" stroke="#cfe0ff" stroke-width="2"/></svg>'}</span><span class="t">${sp[0]}<small>${r.spell?sp[1]+" yd":""}</small></span><span class="c">▾</span></div></div>
+   <div class="cell"><div class="sel" data-pick="when" data-i="${i}"><span class="t">${WHENS[r.when]}</span><span class="c">▾</span></div></div>
+   <div class="cell"><div class="sel show" data-show="${i}"><span class="pill ${r.show.always?"":"part"}">${showText(r.show)}</span><span class="c chev ${openShow===r.id?"open":""}">▾</span></div></div>
+   <button class="x" data-x="${i}" title="Take this row away">×</button>
+   ${why?`<div class="why"><span class="bang">!</span><div><b>Not running: ${why.h}.</b><small>${why.s}</small></div></div>`:""}
+   ${openShow===r.id?popHtml(r.show,i):""}
+  </div>`}).join("");
+ const bad=[...out.values()].filter(Boolean).length;
+ document.getElementById("sum").innerHTML=rows.length?`${rows.length-bad} running`+(bad?` &nbsp;·&nbsp; <b>${bad} not running</b> (greyed)`:` &nbsp;·&nbsp; <em>all running</em>`):"";
+ scene(out)}
+// the scene: what each running row does at this distance
+function scene(out){const d=+document.getElementById("dist").value;document.getElementById("dv").textContent=d+" yd";
+ const act={},tags=[];
+ rows.forEach(r=>{if(out.get(r))return;const y=SPELLS[r.spell][1],outR=d>y,on=(r.when===0||r.when===3)?outR:!outR;if(on)act[r.look]=1});
+ const q=(id,k,cls="on")=>document.getElementById(id).classList.toggle(cls,!!k);
+ q("brk",act["Lock-on brackets"]);q("al",act["Arrows"]);q("ar",act["Arrows"]);q("bcn",act["Beacon"]);
+ const por=document.getElementById("por");por.className="por"+(act["Faded portrait"]?" fade":"")+(act["Portrait ring"]?" ring":"");
+ const tr=document.getElementById("trail");q("trail",act["Trail of chevrons"]||act["Trail of dots"]);tr.textContent=act["Trail of dots"]&&!act["Trail of chevrons"]?"• • •":"❯❯❯";
+ q("selfring",act["Game ring"]);
+ document.getElementById("scene").style.boxShadow=act["Vignette"]?"inset 0 0 70px 18px #5a1d8acc":"none";
+ document.getElementById("me").style.left=Math.max(6,Math.min(40,14+(26-d)*0.3))+"%";
+ const cams=[["Breathe","camera breathes"],["Lean","camera leans"],["Ring","click ring"],["Tracer","click tracer"],["Bolt","click bolt"],["Lightning","click lightning"],["Soft chime","♪ soft chime"],["Low drum","♪ low drum"],["Reticle","reticle under you"],["Ripple","ripple under you"],["March","march under you"],["Halo","halo under you"],["Spell icon","spell icon under you"],["Letterbox","letterbox bars"]];
+ document.getElementById("cams").innerHTML=cams.filter(c=>act[c[0]]).map(c=>`<span class="chip on">${c[1]}</span>`).join("")}
+const menu=document.getElementById("menu");let anchor=null;
+function openMenu(el,html,fn){anchor=el;const b=el.getBoundingClientRect();menu.innerHTML=html;menu.hidden=false;menu.style.left=(b.left+scrollX)+"px";menu.style.top=(b.bottom+scrollY+4)+"px";menu.onclick=e=>{const d=e.target.closest("[data-v]");if(!d||d.classList.contains("off"))return;fn(d.dataset.v);menu.hidden=true}}
+document.addEventListener("click",e=>{
+ const pick=e.target.closest("[data-pick]"),sh=e.target.closest("[data-show]"),x=e.target.closest("[data-x]"),add=e.target.closest("#add");
+ if(pick){e.stopPropagation();const r=rows[+pick.dataset.i],T=TYPES[r.type],k=pick.dataset.pick,{held}=analyse(),me=nameOf(r);
+  if(k==="look")openMenu(pick,["None",...T.looks].map(l=>{const h=l!=="None"&&!T.sound&&held[r.type+"|"+l]&&held[r.type+"|"+l]!==me&&held[r.type+"|"+l];return `<div class="${h?"off":""}" data-v="${l}">${glyph(l,T.c)}<span>${l}</span>${h?`<small>${h} has it</small>`:""}</div>`}).join(""),v=>{r.look=v;render()});
+  if(k==="spell")openMenu(pick,SPELLS.map((s,n)=>`<div data-v="${n}"><span>${s[0]}</span><small>${n?s[1]+" yd":"no spell"}</small></div>`).join(""),v=>{r.spell=+v;render()});
+  if(k==="when")openMenu(pick,WHENS.map((s,n)=>`<div data-v="${n}"><span>${s}</span></div>`).join(""),v=>{r.when=+v;render()});return}
+ if(sh){const k=sh.dataset.show==="m"?"m":rows[+sh.dataset.show].id;openShow=openShow===k?null:k;render();return}
+ if(x){rows.splice(+x.dataset.x,1);render();return}
+ if(add){e.stopPropagation();const {held}=analyse();openMenu(add,ORDER.map(t=>{const n=rows.filter(r=>r.type===t).length,T=TYPES[t],full=n>=T.max;return `<div class="${full?"off":""}" data-v="${t}">${glyph(T.looks[0],T.c)}<span>${t}</span><small>${full?(T.single?"one row, added":"every look used"):n?n+" now":""}</small></div>`}).join(""),t=>{
+  const T=TYPES[t],{held}=analyse();const free=T.looks.find(l=>!held[t+"|"+l]&&!(T.fights||[]).some(([a,b])=>(l===a&&held[t+"|"+b])||(l===b&&held[t+"|"+a])))||"None";rows.push(mk(t,free,T.sound?0:1));render()});return}
+ if(!e.target.closest(".menu"))menu.hidden=true});
+document.addEventListener("change",e=>{const s=e.target.dataset;if(!s.sh)return;const r=s.i==="m"?master:rows[+s.i];if(s.sh==="always")r.show.always=e.target.checked;else r.show[s.sh]=+e.target.value;render()});
+document.getElementById("dist").oninput=()=>scene(analyse().out);
+document.querySelectorAll(".demo button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".demo button").forEach(x=>x.classList.remove("cur"));b.classList.add("cur");rows=PRESET[b.dataset.s]();openShow=null;render()});
+rows=PRESET.new();render();
+</script></body></html>

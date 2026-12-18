@@ -54,7 +54,8 @@ end
 local SLOT_LOOK = { Plate2 = "arrows", Plate3 = "beacon", Frame2 = "fade" }
 for _, slot in ipairs(ns.RANGE_SLOTS or {}) do
 	Add("copy" .. slot, "rangeCopy" .. slot, true)
-	Add("look" .. slot, "rangeLook" .. slot, SLOT_LOOK[slot])
+	-- (Rows, 2026-12-18: a second Self highlight or a sound row has no look of its own to set.)
+	if ns.DEFAULTS["rangeLook" .. slot] ~= nil then Add("look" .. slot, "rangeLook" .. slot, SLOT_LOOK[slot]) end
 	Add("range" .. slot, ns.RangeHintSpellKey(slot), "melee")
 	Add("when" .. slot, "rangePlaceWhen" .. slot, "in")
 	Add("always" .. slot, "rangePlaceAlways" .. slot, false)
@@ -65,6 +66,11 @@ Add("soundIn", "rangeSoundIn", 206593)
 Add("soundOut", "rangeSoundOut", 206823)
 Add("rangeSound", ns.RangeHintSpellKey("Sound"), "melee")
 Add("alwaysSound", "rangePlaceAlwaysSound", false)
+Add("alwaysAll", "rangeAllAlways", false) -- (the master Show in, 2026-12-18)
+for _, slot in ipairs({ "Sound2", "Sound3" }) do
+	Add("soundIn" .. slot, ns.RANGE_SOUND_KEYS.into[slot], 206593)
+	Add("soundOut" .. slot, ns.RANGE_SOUND_KEYS.out[slot], 206823)
+end
 Add("switch", "handleRangeHint", not ns.ResetBase().handleRangeHint)
 names[#names + 1] = "showRow"
 names[#names + 1] = "otherpage"

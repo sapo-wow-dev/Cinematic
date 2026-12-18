@@ -60,29 +60,51 @@ DEFAULTS.rangeVisionAlways = false
 -- user: "why isnt self highlight its own row?"; before, a tick on Under you,
 -- its spell, When and Show in Under you's.)
 -- (Frame: your target's frame, its portrait, 2026-12-12.)
--- (Copies, the user 2026-12-18; Tools/range-copies-plan.md: Plate2, Plate3 and
--- Frame2 are rows copied from the Nameplate and Target frame rows, each with its
--- own look, spell, When and Show in. A look is held by one row of its place.
--- Added with the page's Duplicate row (rangeCopy<Slot>); in PLACES and RANGED
--- always, so every loop below gives them their keys. ns.RANGE_PLACES stays the
--- seven rows every player has; ns.RANGE_SLOTS are the copies.)
-local PLACES = { "You", "Self", "Plate", "Plate2", "Plate3", "Frame", "Frame2", "Edge", "Camera", "Click" }
-local RANGED = { "You", "Self", "Plate", "Plate2", "Plate3", "Frame", "Frame2", "Edge", "Camera" }
-ns.RANGE_PLACES = { "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click" }
-ns.RANGE_SLOTS = { "Plate2", "Plate3", "Frame2" }
-ns.RANGE_ALL_PLACES, ns.RANGE_RANGED_PLACES = PLACES, RANGED
--- The copies of each place that has them, in the order they are added. A copy is
--- added by the page's Duplicate row (rangeCopy<Slot>), the first not added.
-ns.RANGE_COPIES_OF = { Plate = { "Plate2", "Plate3" }, Frame = { "Frame2" } }
+-- (Rows, the user 2026-12-18; Tools/range-rows-plan.md: the Alerts tab starts
+-- with ONE row and "+ Add row" adds a row of any type. Every type has its rows
+-- as named SLOTS, each with its own look, spell, When, keep time and Show in
+-- (the keys the loops below make): You (7: the looks that can run at once),
+-- Self, Plate (3), Frame (2), Edge (2), Camera (2), Click (4), Sound (3).
+-- A slot after the first is added by its flag rangeCopy<Slot>; the first of
+-- each type is the row every player has, listed while its look is not None.
+-- A look is held by one row of its type: the first that picked it. Every slot is
+-- in PLACES (RANGED, but Click's) always, so every loop below gives them keys.
+-- ns.RANGE_PLACES stays the seven rows every player has.)
+ns.RANGE_TYPES = { "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click", "Sound" }
+ns.RANGE_SLOTS_OF = {
+	You = { "You", "You2", "You3", "You4", "You5", "You6", "You7" },
+	Self = { "Self", "Self2" },
+	Plate = { "Plate", "Plate2", "Plate3" },
+	Frame = { "Frame", "Frame2" },
+	Edge = { "Edge", "Edge2" },
+	Camera = { "Camera", "Camera2" },
+	Click = { "Click", "Click2", "Click3", "Click4" },
+	Sound = { "Sound", "Sound2", "Sound3" },
+}
+local PLACES, RANGED = {}, {}
+ns.RANGE_SLOTS, ns.RANGE_COPIES_OF = {}, {}
 local BASE_OF_SLOT = {}
-for place, list in pairs(ns.RANGE_COPIES_OF) do
-	for _, slot in ipairs(list) do
-		BASE_OF_SLOT[slot] = place
-		DEFAULTS["rangeCopy" .. slot] = false
+for _, type in ipairs(ns.RANGE_TYPES) do
+	local list = ns.RANGE_SLOTS_OF[type]
+	for i, slot in ipairs(list) do
+		if type ~= "Sound" then
+			PLACES[#PLACES + 1] = slot
+			if type ~= "Click" then RANGED[#RANGED + 1] = slot end
+		end
+		if i > 1 then
+			BASE_OF_SLOT[slot] = type
+			ns.RANGE_SLOTS[#ns.RANGE_SLOTS + 1] = slot
+			ns.RANGE_COPIES_OF[type] = ns.RANGE_COPIES_OF[type] or {}
+			table.insert(ns.RANGE_COPIES_OF[type], slot)
+			DEFAULTS["rangeCopy" .. slot] = false
+		end
 	end
 end
+ns.RANGE_PLACES = { "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click" }
+ns.RANGE_ALL_PLACES, ns.RANGE_RANGED_PLACES = PLACES, RANGED
 ns.RANGE_BASE_OF_SLOT = BASE_OF_SLOT
--- Whether a copy has been added (a row that isn't a copy: always there).
+ns.RANGE_MAX_ROWS = 12
+-- Whether a row has been added (a first row of its type: always there).
 function ns.RangeSlotAdded(slot)
 	if not BASE_OF_SLOT[slot] then return true end
 	local db = ns.db
@@ -132,6 +154,7 @@ end
 -- when"): "any" (every click), "out" or "in", your target's range as you click.
 ns.RANGE_CLICK_WHEN = { "any", "out", "in" }
 DEFAULTS.rangePlaceWhenClick = "any"
+for _, slot in ipairs(ns.RANGE_SLOTS_OF.Click) do DEFAULTS["rangePlaceWhen" .. slot] = "any" end
 -- Whether a click plays with that answer (nil: the game gave none).
 function ns.RangeClickPlays(when, reaches)
 	if when == "out" then return reaches == false end
@@ -147,17 +170,43 @@ PLACE_ROW.Sound = "range:sound"
 ns.CINE_SHOW_SETTING["range:sound"] = "rangePlaceAlwaysSound"
 DEFAULTS.rangePlaceAlwaysSound = true
 DEFAULTS.rangeSoundIn, DEFAULTS.rangeSoundOut = 0, 0
--- The two sounds' ids now (0: none).
-function ns.RangeSounds()
-	local db = ns.db
-	return tonumber(db and db.rangeSoundIn) or 0, tonumber(db and db.rangeSoundOut) or 0
+-- (More Sound rows, 2026-12-18: Sound2 and Sound3, each its own pair of sounds,
+-- spell, Show in row and When-free: they play as the answer turns.)
+for i = 2, #ns.RANGE_SLOTS_OF.Sound do
+	local slot = ns.RANGE_SLOTS_OF.Sound[i]
+	PLACE_ROW[slot] = "range:" .. slot:lower()
+	ns.CINE_SHOW_SETTING[PLACE_ROW[slot]] = "rangePlaceAlways" .. slot
+	DEFAULTS["rangePlaceAlways" .. slot] = true
+	DEFAULTS["rangeSoundIn" .. slot:sub(6)], DEFAULTS["rangeSoundOut" .. slot:sub(6)] = 0, 0
 end
-function ns.RangeSoundOn()
-	local into, out = ns.RangeSounds()
+-- The master Show in row (the user 2026-12-18, "Combine with rows"): a row on top
+-- of the page, "All rows", ANDed with each row's own. Always to start with, so
+-- nothing changes for a player who never opens it.
+local MASTER_ROW = "range:all"
+ns.RANGE_ALL_ROW = MASTER_ROW
+ns.CINE_SHOW_SETTING[MASTER_ROW] = "rangeAllAlways"
+DEFAULTS.rangeAllAlways = true
+-- The two sounds' ids now (0: none), of a Sound row (nil: the first's).
+local SOUND_IN, SOUND_OUT = { Sound = "rangeSoundIn" }, { Sound = "rangeSoundOut" }
+for i = 2, #ns.RANGE_SLOTS_OF.Sound do
+	local slot = ns.RANGE_SLOTS_OF.Sound[i]
+	SOUND_IN[slot], SOUND_OUT[slot] = "rangeSoundIn" .. slot:sub(6), "rangeSoundOut" .. slot:sub(6)
+end
+ns.RANGE_SOUND_KEYS = { into = SOUND_IN, out = SOUND_OUT } -- ([slot] = the setting)
+function ns.RangeSounds(slot)
+	local db = ns.db
+	slot = slot or "Sound"
+	return tonumber(db and db[SOUND_IN[slot]]) or 0, tonumber(db and db[SOUND_OUT[slot]]) or 0
+end
+function ns.RangeSoundOn(slot)
+	if slot and ns.RangeSlotAdded and not ns.RangeSlotAdded(slot) then return false end
+	local into, out = ns.RangeSounds(slot)
 	return into ~= 0 or out ~= 0
 end
 
 local hereAt, hereNow = {}, {}
+local MASTER_PLACE = "All" -- (its row range:all: PLACE_ROW.All)
+PLACE_ROW.All = MASTER_ROW
 local Testing -- (below: a Test or Edit Mode running)
 -- Whether a place's Show in row says here now (nil: Under you's).
 function ns.RangeVisionHere(place)
@@ -168,6 +217,11 @@ function ns.RangeVisionHere(place)
 	if now - (hereAt[place] or -1) >= 0.25 then -- (asked a few times a second, not each frame)
 		hereAt[place] = now
 		local ok, here = pcall(ns.RowOnNow, PLACE_ROW[place] or ROW_KEY, nil, true)
+		-- (The master row, "All rows": ANDed with the row's own. Always to start with.)
+		-- (Ticked Always, as it starts: no second question at all.)
+		if ok and here and place ~= MASTER_PLACE and ns.db and ns.db.rangeAllAlways == false then
+			here = ns.RangeVisionHere(MASTER_PLACE)
+		end
 		hereNow[place] = ok and here and true or false
 	end
 	return hereNow[place]
@@ -195,7 +249,7 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGH
 for _, class in ipairs(CLASSES) do
 	DEFAULTS["rangeHintSpell" .. class] = "auto"
 	for _, place in ipairs(PLACES) do DEFAULTS["rangePlaceSpell" .. place .. class] = "auto" end
-	DEFAULTS["rangePlaceSpellSound" .. class] = "auto"
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do DEFAULTS["rangePlaceSpell" .. slot .. class] = "auto" end
 	-- (Which presses count, for the two press Whens: "any", "ranged", "melee",
 	-- or the attacks picked, their ids joined by commas.)
 	for _, place in ipairs(RANGED) do DEFAULTS["rangePlacePress" .. place .. class] = "any" end
@@ -209,10 +263,13 @@ function ns.RangeResetSlot(slot)
 	if not db then return end
 	db["rangeCopy" .. slot], db["rangeLook" .. slot] = nil, nil
 	db["rangePlaceWhen" .. slot], db["rangePlaceAlways" .. slot] = nil, nil
-	db[KEEP.key[slot]] = nil
+	if KEEP.key[slot] then db[KEEP.key[slot]] = nil end
+	local into, out = ns.RANGE_SOUND_KEYS.into[slot], ns.RANGE_SOUND_KEYS.out[slot]
+	if into then db[into], db[out] = nil, nil end
 	for _, class in ipairs(CLASSES) do
 		db["rangePlaceSpell" .. slot .. class], db["rangePlacePress" .. slot .. class] = nil, nil
 	end
+	-- (The look's own press and click settings stay; they are the type's.)
 end
 
 local CHECK_EVERY = 0.1 -- seconds between range checks
@@ -1083,6 +1140,7 @@ end
 -- foe: THE gate (TargetWhyNot below, kept): true only while your target is
 -- alive and attackable. Every part of Range Vision that draws on or for the
 -- target reads this and nothing else (never UnitExists("target") alone).
+local markRow = "You" -- (the Under you row that holds the spell icon look, Check sets it)
 local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, foe = false }
 -- Each place's own answer (the plan's per-place alerts), kept tables refilled
 -- at each check: spell, reaches, why, steps, stepsMax; show (its When says
@@ -1099,7 +1157,11 @@ end
 state.places = places
 -- Sound's: side, the side of the range it last knew or sounded for (nil: not
 -- yet, a new target); at, when it last played; again: a later ask is waiting.
-local sound = { spell = nil, reaches = nil, why = "off", side = nil, at = 0, again = false, plays = 0, last = nil }
+local soundOf = {}
+for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
+	soundOf[slot] = { spell = nil, reaches = nil, why = "off", side = nil, at = 0, again = false, plays = 0, last = nil }
+end
+local sound = soundOf.Sound -- (the first row's: the tests)
 local HoldOver -- (below: a coming-in or going-out hold ran out, asked again)
 local HearPresses -- (below: the press events on or off)
 local pressHeard = false
@@ -1224,8 +1286,8 @@ end
 -- Click's: its own spell asked afresh, once as you click (your target may have
 -- changed this instant, before the next check). Gives the answer (nil: none
 -- yet) and the spell (nil: none to ask).
-function ns.RangeClickAnswer()
-	local spell = ChosenSpell("Click")
+function ns.RangeClickAnswer(slot)
+	local spell = ChosenSpell(slot or "Click")
 	if not spell then return nil, nil end
 	return AskReach(spell), spell
 end
@@ -1253,7 +1315,7 @@ local function Evaluate(whyNot, place)
 	local reaches = Reach(spell)
 	if reaches == false then return true, "out of range", spell, reaches end
 	-- (Too close: only the spell icon, with the words that say so. Forever only.)
-	if tooClose[spell] and place == "You" and not ns.isRetail and reaches and look.rangeHintText == "farclose" then
+	if tooClose[spell] and place == markRow and not ns.isRetail and reaches and look.rangeHintText == "farclose" then
 		return true, "too close", spell, false
 	end
 	return false, reaches and "in range" or "no answer", spell, reaches
@@ -1455,7 +1517,12 @@ local function SyncChecks(usable)
 			end
 		end
 	end
-	if usable and sound.spell then wantChecks[sound.spell] = true end
+	if usable then
+		for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
+			local spell = soundOf[slot].spell
+			if spell then wantChecks[spell] = true end
+		end
+	end
 	for id in pairs(wantChecks) do
 		if not enabled[id] then
 			enabled[id] = true
@@ -1545,12 +1612,12 @@ local PRESS_STEPS = 3
 -- Gives whether it changed, and whether its mark (Under you's) did.
 local function CheckPlace(place, whyNot, foe, now)
 	local pl = places[place]
-	local on = PlaceOn(place) or (place == "You" and editing)
+	local on = PlaceOn(place) or (place == markRow and editing)
 	local out, why, spell, reaches = false, "place off", nil, nil
 	local when = on and WhenOf(place) or "out"
 	-- (On a press: no spell of its own asked here, only whether a press's hold
 	-- is still on. The Test and Edit Mode: as any other place.)
-	local onPress = on and PRESS_WHEN[when] and now >= demoUntil and not (editing and place == "You") or false
+	local onPress = on and PRESS_WHEN[when] and now >= demoUntil and not (editing and place == markRow) or false
 	pl.onPress = onPress
 	if onPress then
 		why = not ns.RangeHintOn() and "off" or whyNot or now < pl.heldUntil and "pressed" or "waiting for a press"
@@ -1558,7 +1625,7 @@ local function CheckPlace(place, whyNot, foe, now)
 	elseif on then
 		out, why, spell, reaches = Evaluate(whyNot, place)
 	end
-	if editing and place == "You" then out, why = true, "edit mode" end
+	if editing and place == markRow then out, why = true, "edit mode" end
 	local steps, stepsMax = 0, 0
 	if on and not onPress then steps, stepsMax = Steps(spell, reaches, place) end
 	local special = why == "test" or why == "edit mode"
@@ -1591,17 +1658,19 @@ end
 -- a crossing inside the gap.
 local SOUND_GAP = 1
 local function SoundAgain()
-	sound.again = false
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do soundOf[slot].again = false end
 	HoldOver()
 end
-local function CheckSound(whyNot, foe, now)
-	local into, out = ns.RangeSounds()
+local function CheckSound(slot, whyNot, foe, now)
+	local sound = soundOf[slot]
+	local into, out = ns.RangeSounds(slot)
+	if not ns.RangeSlotAdded(slot) then into, out = 0, 0 end
 	if into == 0 and out == 0 or not foe or editing or now < demoUntil then
 		sound.why = foe and "off" or whyNot or "off"
 		sound.spell, sound.reaches, sound.side = nil, nil, nil
 		return
 	end
-	local spell = ChosenSpell("Sound")
+	local spell = ChosenSpell(slot)
 	if spell ~= sound.spell then sound.spell, sound.side = spell, nil end
 	local reaches = nil
 	if spell then reaches = Reach(spell) end
@@ -1623,10 +1692,10 @@ local function CheckSound(whyNot, foe, now)
 	end
 	sound.side = reaches
 	local id = reaches and into or out
-	if id == 0 or not ns.RangeVisionHere("Sound") then return end
+	if id == 0 or not ns.RangeVisionHere(slot) then return end
 	sound.at, sound.plays, sound.last = now, sound.plays + 1, id
 	local played = ns.PlayOwnSound and ns.PlayOwnSound(id)
-	ns.Log("range", ("Sound: %s, %d %s (%s)"):format(sound.why, id, played and "played" or "not played",
+	ns.Log("range", ("%s: %s, %d %s (%s)"):format(slot, sound.why, id, played and "played" or "not played",
 		tostring(SpellName(spell) or spell)))
 end
 
@@ -1640,11 +1709,14 @@ local function Check()
 	local now = GetTime()
 	local changed, moved = false, foe ~= state.foe
 	local presses = false
+	-- (The spell icon is held by the Under you row that picked it, else the first.)
+	local holder = ns.RangeLookHolder and ns.RangeLookHolder("rangeLookSpell")
+	markRow = holder or "You"
 	for _, place in ipairs(RANGED) do
 		local placeChanged, placeMoved = CheckPlace(place, whyNot, foe, now)
 		if places[place].onPress then presses = true end
 		if placeMoved then moved = true end
-		if placeChanged and place == "You" then changed = true end
+		if placeChanged and place == markRow then changed = true end
 		-- (Wanted detail only: a line a place for each target and crossing pushed
 		-- everything else out of a player's log.)
 		if placeChanged and ns.LogDetailOn() then
@@ -1653,9 +1725,9 @@ local function Check()
 				tostring(SpellName(pl.spell) or pl.spell)))
 		end
 	end
-	CheckSound(whyNot, foe, now)
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do CheckSound(slot, whyNot, foe, now) end
 	-- (Under you's, for the mark and the tests.)
-	local you = places.You
+	local you = places[markRow]
 	state.out, state.why, state.spell, state.reaches = you.show, you.why, you.spell, you.reaches
 	state.steps, state.stepsMax, state.foe, state.kept = you.steps, you.stepsMax, foe, you.kept
 	if presses ~= pressHeard then HearPresses(presses) end
@@ -1756,7 +1828,10 @@ local function Usable()
 		-- (A press's hold: its target's death and its Show in row, watched till it ends.)
 		if why == "out of range" or why == "in range" or why == "too close" or why == "pressed" then return true end
 	end
-	return sound.reaches ~= nil
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
+		if soundOf[slot].reaches ~= nil then return true end
+	end
+	return false
 end
 -- Any place's spell with a least range (the too-close check has no event).
 local function NeedsPoll()
@@ -1764,7 +1839,11 @@ local function NeedsPoll()
 		local pl = places[place]
 		if pl.on and not pl.onPress and pl.spell and LeastRange(pl.spell) > 0 then return true end
 	end
-	return sound.spell ~= nil and LeastRange(sound.spell) > 0
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
+		local spell = soundOf[slot].spell
+		if spell ~= nil and LeastRange(spell) > 0 then return true end
+	end
+	return false
 end
 
 local Watching -- (below: starts or stops the slow watch)
@@ -1921,7 +2000,7 @@ end
 -- another enemy straight after one on the other side played coming in or
 -- going out, nobody having moved (audit 2026-12-12).
 local function NewTarget()
-	sound.side = nil -- (another enemy: nobody crossed anything)
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do soundOf[slot].side = nil end -- (another enemy: nobody crossed anything)
 	for _, place in ipairs(RANGED) do
 		local pl = places[place]
 		pl.wasIn = nil
@@ -1991,7 +2070,10 @@ function Wake()
 			pl.onPress, pl.when, pl.upAt, pl.kept = false, nil, nil, false
 		end
 		state.kept = false
-		sound.why, sound.spell, sound.reaches, sound.side = "off", nil, nil, nil
+		for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
+			local sound = soundOf[slot]
+			sound.why, sound.spell, sound.reaches, sound.side = "off", nil, nil, nil
+		end
 		if pressHeard then HearPresses(false) end
 		SetMarkAlpha(0)
 		Listen(false)

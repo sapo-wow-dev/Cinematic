@@ -153,6 +153,15 @@ for _, row in pairs(ns.rangePlaceRows or {}) do
 		end
 	end
 end
+-- (Rows, 2026-12-18: the Show in pills and the Add row button and its menu's types too.)
+for _, sub in pairs(ns.rangePlaceSubs or {}) do if sub.pill then sub.pill.Click = RealClick end end
+if ns.rangeAddRow then ns.rangeAddRow.Click = RealClick end
+for _, item in pairs(ns.rangeAddItems or {}) do
+	item.Click = RealClick
+	local on = true
+	item.SetEnabled = function(_, value) on = value and true or false end
+	item.IsEnabled = function() return on end
+end
 for _, test in ipairs(ns.rangeLookTests or {}) do test.Click = RealClick end
 for _, list in pairs(ns.rangePlaceTiles or {}) do for _, tile in ipairs(list) do tile.Click = RealClick end end
 for _, byLook in pairs(ns.rangePlaceSwatches or {}) do

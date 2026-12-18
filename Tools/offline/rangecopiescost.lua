@@ -62,6 +62,20 @@ local function Measure(name, setup)
 	for second = 1, 10 do
 		for _, id in ipairs(SPELLS) do Answer(id, second % 2 == 0) end
 		Run(1, 1 / 60)
+		-- (The stand-in's own garbage with twelve rows, 300 MB a second, hit run.py's 3 GB limit with
+		-- the collector stopped for the ten: collected between seconds, the hook off for it.)
+		debug.sethook()
+		collectgarbage("restart") collectgarbage() collectgarbage("stop")
+		last, lastc = nil, collectgarbage("count")
+		debug.sethook(function(_, line)
+			local c = collectgarbage("count")
+			if last and c > lastc and last:find("Tools[/\\]offline", 1) == nil then
+				ours = ours + (c - lastc)
+				lines[last] = (lines[last] or 0) + (c - lastc)
+			end
+			last = debug.getinfo(2, "S").short_src .. ":" .. line
+			lastc = collectgarbage("count")
+		end, "l")
 	end
 	debug.sethook()
 	if os.getenv("HOOK") == name then
@@ -102,8 +116,23 @@ local _, gAll = Measure("plate x3 and frame x2", function()
 	ns.db[ns.RangeHintSpellKey("Plate")], ns.db[ns.RangeHintSpellKey("Plate2")], ns.db[ns.RangeHintSpellKey("Plate3")] = 2136, 116, 133
 	ns.db[ns.RangeHintSpellKey("Frame")], ns.db[ns.RangeHintSpellKey("Frame2")] = 133, 2136
 end)
+-- The most rows (rows, 2026-12-18): twelve, each its own look, the three spells shared out.
+local _, gTwelve = Measure("twelve rows, every type", function()
+	local db = ns.db
+	for _, slot in ipairs({ "Plate2", "Plate3", "Frame2", "Edge2", "Camera2", "You2", "You3", "You4" }) do db["rangeCopy" .. slot] = true end
+	for key, value in pairs({ rangeLookPlate = "brackets", rangeLookPlate2 = "arrows", rangeLookPlate3 = "beacon",
+		rangeLookFrame = "fade", rangeLookFrame2 = "portraitring", rangeLookEdge = "vignette", rangeLookEdge2 = "letterbox",
+		rangeLookCamera = "breathe", rangeLookCamera2 = "lean", rangeLookYou = "trail:dots", rangeLookYou2 = "reticle",
+		rangeLookYou3 = "ripple" }) do db[key] = value end
+	local n = 0
+	for _, slot in ipairs(ns.RangeRowList()) do
+		n = n + 1
+		db[ns.RangeHintSpellKey(slot)] = SPELLS[n % 3 + 1]
+	end
+end)
 -- The copies add no garbage while off, and not much with all of them on.
 Check(gOff <= gBase + 8, ("copies saved but not added: no more garbage than one row (%.0f vs %.0f bytes a frame)"):format(gOff, gBase))
 Check(gThree <= gBase + 16 and gAll <= gBase + 24, ("three and five rows: the addon's own garbage stays small (%.0f, %.0f vs %.0f bytes a frame)"):format(gThree, gAll, gBase))
+Check(gTwelve <= gBase + 80, ("twelve rows: the addon's own garbage stays small (%.0f vs %.0f bytes a frame)"):format(gTwelve, gBase))
 env.Done("rangecopiescost")
 -- luacheck: pop

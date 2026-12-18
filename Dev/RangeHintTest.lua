@@ -1976,8 +1976,13 @@ ns.TestKit.Define({
 				r:Verdict(combat["range:self"] == combat["range:you"], ("Self highlight's row ticked In combat as Under you's (%s, %s)"):format(
 					tostring(combat["range:self"]), tostring(combat["range:you"])))
 			end
+			-- (Rows, 2026-12-18: a row is on the page once it has a look; this step judges every
+			-- place's row, so each is kept there, let go at the end.)
+			for _, place in ipairs(ns.RANGE_PLACES) do ns.RangeRowPin(place, true) end
+			ns.RangeRowPin("Sound", true)
 			pcall(ns.OpenOptions, "Range Vision")
 			r:Sleep(0.8)
+			if ns.rangePlaceLayout then ns.rangePlaceLayout() end
 			local panel = _G.SettingsPanel or UIParent
 			local rows = ns.rangePlaceRows or {}
 			-- (Since 2026-12-11, Tools/range-vision-row-pickers-plan.md: a row per
@@ -2024,24 +2029,31 @@ ns.TestKit.Define({
 				r:Log(("the Alerts page scrolls %s px at this window size"):format(tostring(range and math.floor(range + 0.5))))
 			end
 			r:Shot("Range Vision > Alerts: the rows", { behind = panel })
-			-- Show in: its own tab, a row per place, every one on Always (a new player's).
-			if ns.rangeVisionPickTab then
-				ns.rangeVisionPickTab(2)
-				r:Sleep(0.4)
-				-- (Asked of its tab too: the offline stand-in's IsVisible doesn't ask parents.)
-				local card = rows.You and rows.You.name
-				local cardsHidden = card ~= nil and not (card:IsVisible() and card:GetParent():IsShown())
+			-- Show in: under each row (the pill opens it), and one for all rows; every one on Always
+			-- (a new player's).
+			do
+				local subs = ns.rangePlaceSubs or {}
 				local always = 0
 				for _, place in ipairs(ns.RANGE_PLACES) do
 					local value = ns.GetDB()["rangePlaceAlways" .. place]
 					if value == nil then value = ns.DEFAULTS["rangePlaceAlways" .. place] end
 					if value == true then always = always + 1 end
 				end
-				r:Verdict(cardsHidden and always == #ns.RANGE_PLACES, ("the Show in tab: the rows hidden, %d of %d rows on Always"):format(
-					always, #ns.RANGE_PLACES))
-				r:Shot("Range Vision > Show in", { behind = panel })
-				ns.rangeVisionPickTab(1)
-				r:Sleep(0.3)
+				r:Verdict(subs.You and subs.You.pill:IsVisible() and subs.All and always == #ns.RANGE_PLACES,
+					("each row has its Show in pill, %d of %d rows on Always"):format(always, #ns.RANGE_PLACES))
+				if subs.You and subs.All then
+					subs.You.pill:Click()
+					subs.All.pill:Click()
+					r:Sleep(0.4)
+					r:Verdict(subs.You.drawer and subs.You.drawer:IsVisible() and subs.All.drawer and subs.All.drawer:IsVisible(),
+						"Show in opened under Under you and under All rows")
+					ScrollTo(subs.All.pill)
+					r:Shot("Range Vision: a row's Show in and All rows' open", { behind = panel })
+					subs.You.pill:Click()
+					subs.All.pill:Click()
+					r:Sleep(0.3)
+					ScrollTo(nil)
+				end
 			end
 			-- Each picker opens its popup: shown under (or over) it, inside the
 			-- window, its buttons clear of each other, pictures drawn; then closed
@@ -2126,17 +2138,13 @@ ns.TestKit.Define({
 						elseif part == "range" then
 							local key = pop and pop:GetScript("OnKeyDown")
 							if key then key(pop, "ESCAPE") end
-						elseif ns.rangeVisionPickTab then
-							ns.rangeVisionPickTab(2)
+						else
+							picker:Click()
 						end
 						r:Sleep(0.2)
-						local how = part == "look" and "its picker again" or part == "range" and "Esc" or "the Show in tab"
+						local how = part == "range" and "Esc" or "its picker again"
 						r:Verdict(not (pop and pop:IsShown()) and panel:IsShown() == windowWas,
 							("%s's %s popup closed by %s, the window as it was (shown %s)"):format(place, part, how, tostring(windowWas)))
-						if part == "when" and ns.rangeVisionPickTab then
-							ns.rangeVisionPickTab(1)
-							r:Sleep(0.2)
-						end
 						ScrollTo(nil)
 					end
 				end
@@ -2147,17 +2155,19 @@ ns.TestKit.Define({
 				local picker = rows.Click and rows.Click.look
 				local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
 				if picker and canvas and canvas.scroll then
-					ScrollTo(nil)
+					-- (Rows, 2026-12-18: Click is far down the page now, a line each and a Show in line
+					-- under it: scrolled to its row to open it, then back to the top, where it is out of view.)
+					ScrollTo(picker)
 					r:Sleep(0.1)
 					picker:Click()
 					r:Sleep(0.2)
-					canvas.scroll:SetVerticalScroll(canvas.scroll:GetVerticalScrollRange() or 0)
+					canvas.scroll:SetVerticalScroll(0)
 					r:Sleep(0.2)
 					local pop = ns.rangePlacePopup
 					local top, bottom = picker:GetTop(), picker:GetBottom()
 					local inView = top and bottom and bottom >= canvas.scroll:GetBottom() - 1 and top <= canvas.scroll:GetTop() + 1
 					r:Verdict((pop and pop:IsShown() or false) == (inView and true or false),
-						("scrolled to the bottom: Click's popup open %s, its picker in view %s"):format(
+						("scrolled back to the top: Click's popup open %s, its picker in view %s"):format(
 						tostring(pop and pop:IsShown()), tostring(inView)))
 					if ns.rangePlaceClose then ns.rangePlaceClose() end
 					ScrollTo(nil)
@@ -4987,12 +4997,16 @@ ns.TestKit.Define({
 			r:Verdict(ns.RangeSounds() == 0 and row.when.words:GetText() == ns.L["Going out"] and not (picker and picker:IsShown()),
 				"None: coming in off, When says " .. tostring(row.when.words:GetText()) .. ", the panel closed")
 			ns.rangePlaceClose()
-			if ns.rangeVisionPickTab then
-				ns.rangeVisionPickTab(2)
-				r:Sleep(0.4)
-				r:Shot("Show in: the Sound row", { behind = panel })
-				ns.rangeVisionPickTab(1)
+			do
+				local sub = ns.rangePlaceSubs and ns.rangePlaceSubs.Sound
+				if sub then
+					sub.pill:Click()
+					r:Sleep(0.4)
+					r:Shot("Show in: the Sound row", { behind = panel })
+					sub.pill:Click()
+				end
 			end
+			for _, slot in ipairs(ns.RANGE_ALL_PLACES) do ns.RangeRowPin(slot, nil) end
 			ScrollTo(nil)
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 		end },
@@ -5015,12 +5029,14 @@ ns.TestKit.Define({
 			end
 			r:Log(("the first row: %s (%s yd), the copies: %s (%s yd)"):format(tostring(C_Spell.GetSpellName(hit)),
 				tostring(yards[hit]), tostring(C_Spell.GetSpellName(far)), tostring(yards[far])))
+			for _, slot in ipairs(ns.RANGE_ALL_PLACES) do ns.RangeRowPin(slot, nil) end -- (no row kept from another step)
 			r:Set("handleRangeHint", true)
 			RowsAsNew(r)
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
 			r:Set("rangeLookSelfHighlight", false)
-			for _, slot in ipairs(ns.RANGE_SLOTS) do
+			for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do r:Set(ns.RANGE_SOUND_KEYS.into[slot] or "rangeSoundIn", 0) r:Set(ns.RANGE_SOUND_KEYS.out[slot] or "rangeSoundOut", 0) end
+			for _, slot in ipairs({ "Plate2", "Plate3" }) do
 				r:Set("rangeCopy" .. slot, true)
 				r:Set("rangePlaceAlways" .. slot, true)
 				r:Set("rangePlaceWhen" .. slot, "out")
@@ -5099,28 +5115,65 @@ ns.TestKit.Define({
 			local rows = ns.rangePlaceRows or {}
 			r:Verdict(ok, "Range Vision's page opened")
 			r:Verdict(rows.Plate2 and rows.Plate2.name:IsVisible() and rows.Plate3 and rows.Plate3.name:IsVisible()
-				and rows.Plate2.copy and rows.Plate2.copy:IsVisible(), "the page shows Nameplate 2 and 3 with their Remove buttons")
+				and rows.Plate2.copy and rows.Plate2.copy:IsVisible(), "the page shows Nameplate 2 and 3 with their x buttons")
 			ScrollTo(rows.Plate3 and rows.Plate3.name)
 			local panel = _G.SettingsPanel or UIParent
 			local hits = rows.Plate2 and rows.Plate2.copy and r:Overlaps(rows.Plate2.copy, panel) or {}
-			r:Verdict(#hits == 0, "Nameplate 2's Remove button: nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+			r:Verdict(#hits == 0, "Nameplate 2's x button: nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
 			r:Shot("Range Vision's rows with Nameplate 2 and 3", { behind = panel })
-			-- Remove Nameplate 2: its look let go, its row gone; the Duplicate comes back.
+			-- x on Nameplate 2: its look let go, its row gone.
 			if rows.Plate2 and rows.Plate2.copy then rows.Plate2.copy:Click() end
 			r:Sleep(0.6)
-			r:Verdict(ns.db.rangeCopyPlate2 == nil and ns.db.rangeLookPlate2 == nil and not rows.Plate2.name:IsVisible()
-				and rows.Plate.copy:IsVisible(), "Remove: Nameplate 2 gone, its settings back, Duplicate row shown again")
+			r:Verdict(ns.db.rangeCopyPlate2 == nil and ns.db.rangeLookPlate2 == nil and not rows.Plate2.name:IsVisible(),
+				"x: Nameplate 2 gone, its settings back")
 			b, a, c = Say("Plate 2 removed, both out")
-			r:Verdict(not places.Plate2.show and places.Plate.show and places.Plate3.show, "Remove: Nameplate 2 shows nothing, the others as they were")
+			r:Verdict(not places.Plate2.show and places.Plate.show and places.Plate3.show, "x: Nameplate 2 shows nothing, the others as they were")
 			Pic(a < 0.05 and b > 0.3 and c > 0.3, ("pictures drawn: no arrows, the brackets and beacon stay (%.2f %.2f %.2f)"):format(b, a, c))
-			if rows.Plate and rows.Plate.copy then rows.Plate.copy:Click() end
-			r:Sleep(0.6)
-			r:Verdict(ns.db.rangeCopyPlate2 == true and rows.Plate2.name:IsVisible(), "Duplicate row: Nameplate 2 is back, empty (None)")
+			-- Add row, through its real button and menu: a row of each type.
+			local function AddRow(type)
+				local before = #ns.RangeRowList()
+				if ns.rangeAddRow then ns.rangeAddRow:Click() end
+				r:Sleep(0.2)
+				local item = ns.rangeAddItems and ns.rangeAddItems[type]
+				if item and item:IsEnabled() then item:Click() end
+				r:Sleep(0.3)
+				local ok = #ns.RangeRowList() == before + 1
+				if not ok then
+					r:Log(("Add row %s did nothing: the menu %s, its item %s and %s, %d rows listed"):format(type,
+						ns.rangeAddMenu and ns.rangeAddMenu:IsShown() and "open" or "shut", item and "there" or "missing",
+						item and item:IsEnabled() and "enabled" or "greyed", before) .. ": " .. table.concat(ns.RangeRowList(), ","))
+				end
+				return ok
+			end
+			r:Verdict(AddRow("Plate") and ns.db.rangeCopyPlate2 == true and rows.Plate2.name:IsVisible(),
+				"Add row, Nameplate: Nameplate 2 is back, on a look no row holds")
+			local made = {}
+			for _, type in ipairs({ "You", "Frame", "Edge", "Camera", "Click", "Sound" }) do made[type] = AddRow(type) end
+			r:Verdict(made.You and made.Frame and made.Edge and made.Camera and made.Click and made.Sound,
+				("Add row for every type: You %s, Frame %s, Edge %s, Camera %s, Click %s, Sound %s"):format(tostring(made.You),
+				tostring(made.Frame), tostring(made.Edge), tostring(made.Camera), tostring(made.Click), tostring(made.Sound)))
+			ScrollTo(ns.rangeAddRow)
+			r:Shot("Range Vision: a row of each type added", { behind = panel })
+			-- Two rows on one look: the second greyed with its reason.
+			r:Set("rangeLookPlate2", ns.db.rangeLookPlate)
+			ns.RangeHintRefresh()
+			ns.RangeLooksRefresh()
+			if ns.rangePlaceLayout then ns.rangePlaceLayout() end
+			r:Sleep(0.4)
+			local subs = ns.rangePlaceSubs or {}
+			local why = subs.Plate2 and subs.Plate2.why
+			r:Verdict(why and why:IsVisible() and (why:GetText() or ""):find("Not running") ~= nil
+				and (ns.noRealLayout or rows.Plate2.name:GetAlpha() < 1)
+				and not subs.Plate.why:IsVisible(), "two rows on one look: the second says Not running and is greyed (" .. tostring(why and why:GetText()) .. ")")
+			ScrollTo(rows.Plate2.name)
+			r:Shot("Range Vision: Nameplate 2 not running, greyed", { behind = panel })
 			ScrollTo(nil)
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			RH.Fake(nil)
-			r:Set("rangeCopyPlate2", nil)
-			r:Set("rangeLookPlate2", nil)
+			for _, slot in ipairs(ns.RangeRowList()) do ns.RangeRowRemove(slot) end
+			ns.RangeRowRemove("Plate2")
+			ns.RangeRowRemove("Plate3")
+			for _, slot in ipairs({ "You2", "Frame", "Edge", "Camera", "Click", "Sound" }) do ns.RangeRowRemove(slot) end
 		end },
 		{ key = "tworows", title = "two rows, two spells: melee under you, a ranged spell on the plate, and the Whens",
 			handsOff = true, needs = "an enemy you can target, any distance", run = function(r)
