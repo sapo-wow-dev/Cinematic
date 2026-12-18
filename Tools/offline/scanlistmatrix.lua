@@ -136,7 +136,8 @@ local cells = Matrix.Run({
 })
 
 -- The garbage: four rows with a pattern, one whole scan, the new way against the old (ns.perfOld.scanKids:
--- a fresh table for each row). Each table is a ~570-slot table, ~9 KB.
+-- a fresh table for each row). Each table is a ~570-slot table, ~9 KB. (No full collect before a count:
+-- it shrinks the Lua stack, and a 570-value call grows it again, which a count reads as garbage.)
 if os.getenv("MATRIX_NOPINS") ~= "1" then
 	local failed = (cells and cells.fails or 0) > 0
 	local function Check(ok, text)
@@ -147,8 +148,7 @@ if os.getenv("MATRIX_NOPINS") ~= "1" then
 	for i = 1, 4 do rows[i] = { key = "slG" .. i, loaded = true, patterns = { "^SlNoSuchFrame" .. i .. "$" } } ns.db.addonFrames["slG" .. i] = true end
 	ns.ADDON_FRAMES = rows
 	local function KB()
-		collectgarbage("collect")
-		collectgarbage("stop")
+		collectgarbage("stop") -- (no full collect first: it shrinks the stack, and a 570-value call grows it again)
 		local before = collectgarbage("count")
 		ns.BuildManagedList()
 		local used = collectgarbage("count") - before
@@ -166,10 +166,7 @@ if os.getenv("MATRIX_NOPINS") ~= "1" then
 	local baseKB = KB() -- (no rows: what the rest of a whole scan makes)
 	print(("a whole scan, four rows with a pattern: %.1f KB, old way %.1f KB, no rows %.1f KB"):format(newKB, oldKB, baseKB))
 	Check(oldKB - newKB > 20, ("saves over 20 KB a scan (%.1f -> %.1f)"):format(oldKB, newKB))
-	-- (The stand-in's own GetChildren makes a ~9 KB table each call, and the game's makes none: the
-	-- numbers here are the stand-in's. The real figure is /cine debug perf partsplit's "addon frames" part.)
-	Check(newKB - baseKB < (oldKB - baseKB) * 0.6,
-		("the four rows add well under the old way's (%.1f against %.1f)"):format(newKB - baseKB, oldKB - baseKB))
+	Check(newKB - baseKB < 2, ("the four rows add under 2 KB over a scan with none (%.1f over %.1f)"):format(newKB - baseKB, baseKB))
 	Check(oldKB - baseKB > 25, ("old way: the four rows added over 25 KB (%.1f)"):format(oldKB - baseKB))
 	if failed then os.exit(1) end
 end
