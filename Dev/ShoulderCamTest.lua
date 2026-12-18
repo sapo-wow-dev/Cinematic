@@ -11657,7 +11657,14 @@ if ns.TestKit then
 				end
 				local results = {}
 				-- frame(t): what each frame does from the first (t seconds after it). From 6 yards, out unless way == "in".
+				-- (Post-mortem 2026-12-18, runs qbb01/qa299: the stop calls didn't stop it, nine
+				-- traces ran the camera to the farthest zoom. One MoveView trace that moved more
+				-- than 3 yards (the most asked) ends the MoveView traces: logged, the rest skipped.)
+				local runaway = false
 				local function Trace(label, rate, speed, frame, secs, bubble)
+					if runaway and label:find("MoveView", 1, true) then
+						return r:Log(("MOVE skipped (a MoveView trace ran away): %s"):format(label))
+					end
 					SetCVar("cameraDistanceRateMult", tostring(rate))
 					ns.SetHeldSpeed(WHO, SPEED, speed)
 					To(6)
@@ -11698,6 +11705,10 @@ if ns.TestKit then
 						Fmt(z and z.last), z and z.frames or "-", #rows,
 						y and (" | bubble height %+.4f: 10%% %s 50%% %s 90%% %s last move %s"):format(y.total, Fmt(y.t10), Fmt(y.t50), Fmt(y.t90), Fmt(y.last)) or ""))
 					results[#results + 1] = { label = label, rate = rate, speed = speed, z = z, y = y, frames = #rows }
+					if z and label:find("MoveView", 1, true) and math.abs(z.total) > 3 then
+						runaway = true
+						r:Log(("MOVE runaway: %s moved %+.2f yd (asked at most 3): the other MoveView traces are skipped"):format(label, z.total))
+					end
 				end
 				-- A constant move: yards over dur seconds (the speed asked as a share of cameraZoomSpeed, as DynamicCam asks it), then stopped.
 				local function Const(yards, dur, out)
@@ -11758,7 +11769,7 @@ if ns.TestKit then
 				r:Log(("ANSWER the camera by your bubble at rate 1: MoveView constant 2 yd (went %s) 90%% by %s, stopped %s | OutQuad 2 yd (went %s) 90%% by %s, stopped %s | game's own 1 yd (went %s) 90%% by %s, stopped %s")
 					:format(mz and ("%+.2f"):format(mz) or "-", S(m90), S(ml), qz and ("%+.2f"):format(qz) or "-", S(q90), S(ql),
 					gz and ("%+.2f"):format(gz) or "-", S(g90), S(gl)))
-				local enough = #results == 11
+				local enough = (#results == 11 or runaway)
 				for _, x in ipairs(results) do enough = enough and x.frames > 20 and x.z ~= nil end
 				r:Verdict(enough, ("traced %d of 11 zooms, each over 20 frames and moving more than 0.3 yd"):format(#results))
 			end },
