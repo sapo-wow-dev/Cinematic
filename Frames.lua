@@ -2224,6 +2224,13 @@ end
 -- (The place it names: ns.RowWhere's, the row's own icon in the Interface hub and
 -- the exact /cine find id. B45, 2026-12-16: it said "on the HUD page", and no icon
 -- has that name since the HUD's sections became icons of their own, 2026-11-16.)
+-- The row a frame's holder fades with (the Hover Groups picker adds it in the
+-- frame's place), or nil when the frame holds no row's frames. Once per click.
+function ns.HeldMemberRow(name)
+	local frame = rawget(_G, name)
+	local held = type(frame) == "table" and frame.GetObjectType and ns.HeldBuiltIn(frame)
+	return type(held) == "table" and ns.HoverRowFor(held) or nil
+end
 function ns.HeldRowMessage(name, held)
 	local key = type(held) == "table" and ns.HoverRowFor and ns.HoverRowFor(held)
 	return ns.RowMessage(name, key)

@@ -391,6 +391,12 @@ local function HoverGroup(r)
 		local said = ns.HeldRowMessage("HealKitAnchor", held)
 		r:Log("the line: " .. tostring(said))
 		r:Verdict(type(said) == "string" and said:find("row:party", 1, true) ~= nil, "the line names the Party frames row")
+		-- (The Hover Groups picker: picking it adds this row in its place.)
+		r:Verdict(ns.HeldMemberRow("HealKitAnchor") == "party", "the picker would add the Party frames row for it ("
+			.. tostring(ns.HeldMemberRow("HealKitAnchor")) .. ")")
+		-- (Not UIParent: it holds every faded frame. q60bf's test bug.)
+		r:Verdict(ns.HeldMemberRow("WorldFrame") == nil, "and no row for a frame that holds none ("
+			.. tostring(ns.HeldMemberRow("WorldFrame")) .. ")")
 	else
 		r:Log("no HealKitAnchor frame here: the drop isn't judged")
 	end

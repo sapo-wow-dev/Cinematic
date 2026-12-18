@@ -27787,12 +27787,23 @@ function PageMakers.CreateMouseoverPanel()
 			local key = item.key
 			local name = key:match("^frame:(.+)$")
 			if name then
-				ns.AddUnderMouse(name)
-				if not ns.GetDB().extraFrames[name] then
-					return
+				-- (One holding a row's frames, like HealKit's HealKitAnchor: it can't be
+				-- faded on its own, so the row that fades them goes in the group, and the
+				-- chat says so. Was only a chat line saying where to set it, with
+				-- CineMode on and chat faded, nothing seemed to happen. B92, 2026-12-18.)
+				local row = ns.HeldMemberRow(name)
+				if row and byKey[row] then
+					ns.Print(L["%s holds frames that fade with the %s row: that row is in the group now."]
+						:format(name, byKey[row].label))
+					key = row
+				else
+					ns.AddUnderMouse(name)
+					if not ns.GetDB().extraFrames[name] then
+						return
+					end
+					key = "extra:" .. name
+					AddToCatalog(key, name, L["custom"])
 				end
-				key = "extra:" .. name
-				AddToCatalog(key, name, L["custom"])
 			end
 			local members = Writable()[index].members
 			for _, member in ipairs(members) do

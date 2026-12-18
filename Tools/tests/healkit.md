@@ -38,3 +38,10 @@ Not covered by these runs: a real raid, raid pets, and other players' frames. It
 - Covers: this run answers Q9 (the cooldown icons step plus the log's "let be" grep). The not-tested items need a group and can't be had in this run; the rest of the test stays as it passed in q26d0/qfd56.
 | 4 | 2026-12-17 | healkit (q9689, Forever) | Q9 (47 pass, 0 fail, 0 errors) | none |
 | 5 | 2026-12-18 | healkit solo hovergroup back (q816d, q218d, Forever) | Q10 (B92): HealKitAnchor added by hand is dropped with a line naming row:party (both runs); a Hover Group of Party frames + minimap comes up with the mouse on HealKitParty1 (q218d: minimap 1.00, 4 pass, 0 errors). q816d failed only because the Two versions card was on screen; the step now answers it (Both, put back) | none |
+| 6 | 2026-12-18 | healkit solo hovergroup back (q60bf, Forever) | Q11 (B92 picker): HeldMemberRow("HealKitAnchor") = party (pass); the hover and the drop line again pass. 1 fail was a test bug: UIParent holds every faded frame, so it is no negative control | the negative control with WorldFrame |
+
+## Reevaluation before run 7
+- Broke: I used UIParent as "a frame that holds no row"; it holds all of them, so HeldMemberRow gave a row. Not a code fault: the picker lists UIParent's children, never UIParent.
+- Unknown: whether a frame that holds no row gets nil (WorldFrame). Not known: the picker's click itself (the menu wiring) is read from code, not run.
+- Covers: this run answers the negative control only; everything else passed in q218d and q60bf.
+| 7 | 2026-12-18 | healkit solo hovergroup back (qec3c, Forever) | Q12: HeldMemberRow("WorldFrame") is nil, the rest as before (6 pass, 0 fail, 0 errors) | none |
