@@ -7024,6 +7024,28 @@ STEPS[#STEPS + 1] = function()
 	ns.db.calmTimeKeepV1 = true
 end
 
+-- Hide the game's breath bar starts off for a new install from 2026-12-18 (the
+-- user; it was on). A player from before who never touched it keeps it on:
+-- their settings, saved profile copies and reset points without it get true. Once.
+-- (db: the saved settings; Tools/offline/breathbardefault.lua hands in pretend ones.)
+function ns.BreathBarKeepForOld(db)
+	local function Keep(store)
+		if type(store) == "table" and rawget(store, "lowBreathHideBar") == nil then store.lowBreathHideBar = true end
+	end
+	Keep(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Keep(saved)
+			if type(saved) == "table" and type(saved.settings) == "table" then Keep(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.breathBarKeepV1 then return end
+	if not ns.newInstall then ns.BreathBarKeepForOld(ns.db) end
+	ns.db.breathBarKeepV1 = true
+end
+
 -- Quality of life's pages start off in every profile from 2026-12-04 (the
 -- user): its General page, the wheels and the Keyboard Map (their defaults
 -- false now) and Fishing (no longer in every built-in's modules). A saved
