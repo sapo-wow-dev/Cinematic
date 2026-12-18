@@ -141,3 +141,25 @@ ticks with their own arrival flash) and every hard-coded place count again
 (Tools/offline/rangehint.lua, rangesound.lua, Dev/RangeHintTest.lua, Options.lua,
 menu_dump.lua). Commit 6b22d4b3 did the same for the plate and frame; the table
 and tests are the starting point.
+
+## Show in as a column of the row (2026-12-18, after the first build)
+
+The user, looking at the built page: "this looks bad. The show in needs to look
+like the same row." Mock: Tools/range-rows-showin-mock.html (nothing built).
+
+- Show in becomes the fourth picker of the row, after Look, Range and When: same
+  height, same box, own heading. It reads "Always" or "Set below". One line per
+  row; the second pill line goes.
+- Clicking it opens the drawer straight under the row, on the same grid, with a
+  gold top edge: the Show in tick columns (Always, In combat, Tar enemy, Tar
+  friendly, the zone lists). Same drawer code as now, moved and re-anchored.
+- All rows is one more line in the same grid with only its Show in filled.
+- Not running: the whole line greys, the amber reason sits under it (unchanged).
+- Widths: name 104, then Look, Range, When and Show in share the rest
+  (about 31 / 27 / 20 / 16 %), so a spell name or "While out of range" may
+  clip: the picker shows its full text in its tooltip, as today.
+- Touches: Options.lua CreateRangeHintPanel only (the column widths, the pill
+  becomes a picker, LayoutRows stops adding a pill line); rangerowskit and
+  Dev/RangeHintTest.lua click the picker where they clicked the pill; Menu Lab
+  states re-shot. No setting changes; no new keys.
+- Performance: layout runs on refresh only, as now; one fewer frame per row.

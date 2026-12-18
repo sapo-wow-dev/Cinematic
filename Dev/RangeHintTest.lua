@@ -97,9 +97,12 @@ local function ScrollTo(frame)
 	local now = scroll:GetVerticalScroll() or 0
 	local viewBottom = scroll:GetBottom()
 	local frameBottom = frame:GetBottom()
-	if viewBottom and frameBottom and frameBottom < viewBottom + 8 then
-		local range = scroll:GetVerticalScrollRange() or 0
-		scroll:SetVerticalScroll(math.max(0, math.min(range, now + (viewBottom + 8 - frameBottom))))
+	local viewTop, frameTop = scroll:GetTop(), frame:GetTop()
+	local range = scroll:GetVerticalScrollRange() or 0
+	if viewBottom and frameBottom and frameBottom < viewBottom + 30 then
+		scroll:SetVerticalScroll(math.max(0, math.min(range, now + (viewBottom + 30 - frameBottom))))
+	elseif viewTop and frameTop and frameTop > viewTop - 8 then -- (scrolled past it: the picker's top above the view)
+		scroll:SetVerticalScroll(math.max(0, math.min(range, now - (frameTop - (viewTop - 8)))))
 	end
 end
 
@@ -2040,7 +2043,19 @@ ns.TestKit.Define({
 					if value == true then always = always + 1 end
 				end
 				r:Verdict(subs.You and subs.You.pill:IsVisible() and subs.All and always == #ns.RANGE_PLACES,
-					("each row has its Show in pill, %d of %d rows on Always"):format(always, #ns.RANGE_PLACES))
+					("each row has its Show in picker, %d of %d rows on Always"):format(always, #ns.RANGE_PLACES))
+				-- (Show in is the row's fourth column: on the row's own line, clear of When and the x.)
+				local rowOf = ns.rangePlaceRows.You
+				if subs.You and rowOf and rowOf.when and rowOf.copy then
+					local hits = {}
+					local pl, pr = subs.You.pill:GetLeft(), subs.You.pill:GetRight()
+					for name, other in pairs({ when = rowOf.when, x = rowOf.copy, look = rowOf.look, range = rowOf.range }) do
+						local l, rt = other:GetLeft(), other:GetRight()
+						if not ns.noRealLayout and pl and pr and l and rt and l < pr - 1 and rt > pl + 1 then hits[#hits + 1] = name end
+					end
+					local same = ns.noRealLayout or math.abs((subs.You.pill:GetTop() or 0) - (rowOf.when:GetTop() or 0)) < 4
+					r:Verdict(#hits == 0 and same, ("Show in on You's own line, clear of Look, Range, When and the x: %d overlaps"):format(#hits))
+				end
 				if subs.You and subs.All then
 					subs.You.pill:Click()
 					subs.All.pill:Click()
@@ -2092,6 +2107,8 @@ ns.TestKit.Define({
 						r:Log(("  %s's %s picker greyed (its look None): not opened"):format(place, part))
 					else
 						ScrollTo(picker)
+						r:Sleep(0.1) -- (the page's scroll range follows a layout a frame later: again, now it's long enough)
+						ScrollTo(picker)
 						r:Sleep(0.05)
 						picker:Click()
 						r:Sleep(0.3)
@@ -2124,9 +2141,12 @@ ns.TestKit.Define({
 						r:Verdict(clearBottom, ("%s's %s popup: above the page's bottom, clear of the window's buttons (%s, %s)")
 							:format(place, part, tostring(pb and math.floor(pb)), tostring(vb and math.floor(vb))))
 						r:Verdict(open and Inside(pop, panel) and #buttons >= want and #hits == 0 and #spill == 0,
-							("%s's %s popup: open %s, inside the window %s, %d buttons (%d at least), clear (over: %s; words past: %s)")
+							("%s's %s popup: open %s, inside the window %s, %d buttons (%d at least), clear (over: %s; words past: %s; picker %s..%s in view %s..%s, scrolled %s of %s)")
 							:format(place, part, tostring(open), tostring(open and Inside(pop, panel)), #buttons, want,
-							#hits > 0 and table.concat(hits, ", ") or "none", #spill > 0 and table.concat(spill, ", ") or "none"))
+							#hits > 0 and table.concat(hits, ", ") or "none", #spill > 0 and table.concat(spill, ", ") or "none",
+							tostring(picker:GetTop() and math.floor(picker:GetTop())), tostring(picker:GetBottom() and math.floor(picker:GetBottom())),
+							tostring(view and view:GetTop() and math.floor(view:GetTop())), tostring(view and view:GetBottom() and math.floor(view:GetBottom())),
+							tostring(view and view.GetVerticalScroll and math.floor(view:GetVerticalScroll())), tostring(view and view.GetVerticalScrollRange and math.floor(view:GetVerticalScrollRange()))))
 						r:Verdict(#blank == 0, ("%s's %s popup: pictures drawn and words placed (blank: %s)"):format(place, part,
 							#blank > 0 and table.concat(blank, ", ") or "none"))
 						if SHOTS[place .. ":" .. part] then r:Shot(("Range Vision > %s's %s popup"):format(names[place], part)) end

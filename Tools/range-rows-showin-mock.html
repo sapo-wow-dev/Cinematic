@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Range Vision rows: Show in as a column of the row (mock)</title>
+<meta name="claude:search" content="Mock of a game addon settings tab: alert rows where Show in is a fourth picker in the same row (Look, Range, When, Show in), opening a drawer of tick boxes directly under the row on the same column grid; a master All rows line in the same grid; Not running rows greyed with a reason. Compares the current layout (a pill on a second line) with the proposed one.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9b9684;--txt:#ece6cf;--line:#4b4326;--warn:#f0a93b}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 14px 40px;background:#0b0c0f radial-gradient(900px 400px at 50% -80px,#2a2412,#0b0c0f 70%) fixed;color:var(--txt);font:13px "Friz Quadrata TT",Georgia,serif}
+h2{font:600 13px system-ui;color:#bdb79d;margin:26px auto 8px;max-width:760px}
+h2 small{color:var(--dim);font-weight:400}
+.demo{max-width:760px;margin:0 auto 10px;font:12px system-ui;color:var(--dim);display:flex;gap:8px;align-items:center}
+.demo button{font:inherit;background:#15140e;color:#bdb79d;border:1px solid var(--line);border-radius:14px;padding:3px 12px;cursor:pointer}
+.demo button.cur{color:#1a1500;background:var(--gold);border-color:var(--gold)}
+/* the panel, as the game draws it: dark glass, gold tab, gold column headings */
+.panel{max-width:760px;margin:0 auto;background:#1c1c1ccc;border:1px solid #6a6a6a;padding:14px 16px 16px}
+.tab{display:inline-block;margin:-30px 0 8px -4px;padding:3px 14px;background:#222;border:1px solid #8a7a3a;border-bottom:0;color:#ece6cf;font-size:12px}
+.tab i{display:inline-block;width:34px;height:14px;border-radius:7px;background:#2e6b3e;vertical-align:middle;margin-left:8px;position:relative}
+.tab i:after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#e6f7ea}
+/* ONE grid for everything: heading, rows, the drawer, the master */
+.g{display:grid;grid-template-columns:104px 3.1fr 2.7fr 2fr 1.55fr 24px;column-gap:6px}
+.head{color:var(--gold);font-size:12px;margin-bottom:5px;height:16px}
+.head div{padding-left:4px}
+.row{margin-bottom:5px;align-items:start;min-height:30px}
+.row .nm{padding-left:4px;font-size:13px;line-height:28px}
+.pk{display:flex;align-items:center;height:28px;background:#0e0e0e;border:1px solid #333;border-radius:5px;padding:0 4px 0 8px;gap:6px;font:12px system-ui;color:var(--txt);cursor:pointer;white-space:nowrap;overflow:hidden}
+.pk:hover{border-color:#8a7a3a}
+.pk .t{flex:1;overflow:hidden;text-overflow:ellipsis}
+.pk .ic{flex:none;width:16px;height:16px;display:grid;place-items:center}
+.pk .btn{flex:none;width:18px;height:18px;border-radius:5px;background:#3a2c0e;border:1px solid #8a6a1a;display:grid;place-items:center;color:var(--gold);font-size:9px}
+.pk.open{border-color:var(--gold)}
+.pk.set{color:#8fd0ff}
+.x{height:28px;border-radius:5px;background:#190f0c;border:1px solid #5a3128;color:#e58b72;cursor:pointer;font:13px system-ui;display:grid;place-items:center}
+.x:hover{background:#3a1b14}
+/* Show in drawer: same grid, hangs from the row, spans Look..Show in */
+.drawer{grid-column:2/6;margin:-2px 0 7px;background:#141209;border:1px solid #5a4b1c;border-top:2px solid var(--gold);border-radius:0 0 5px 5px;padding:8px 10px 9px;font:12px system-ui}
+.drawer .dh{display:grid;grid-template-columns:repeat(6,1fr);color:var(--gold);margin-bottom:5px;font-size:11px}
+.drawer .dr{display:grid;grid-template-columns:repeat(6,1fr);align-items:center}
+.cb{display:inline-block;vertical-align:middle;width:15px;height:15px;border:1px solid #777;background:#0e0e0e;border-radius:3px;position:relative;cursor:pointer}
+.cb.on{border-color:var(--gold);background:#3a2c0e}.cb.on:after{content:"";position:absolute;left:4px;top:0;width:4px;height:9px;border:solid var(--gold);border-width:0 2px 2px 0;transform:rotate(40deg)}
+.cb.fade{opacity:.35}
+.drawer .note{margin-top:7px;color:var(--dim);font-size:11px}
+/* not running */
+.row.bad .nm,.row.bad .pk{opacity:.4}
+.row.bad .pk{filter:grayscale(1)}
+.why{grid-column:2/6;margin:-2px 0 7px;color:var(--warn);font:11.5px system-ui;padding-left:4px}
+.why:before{content:"! ";font-weight:700}
+.add{margin:8px 0 0;font:12px system-ui;color:var(--txt);background:#2a2a2a;border:1px solid #777;border-radius:5px;padding:5px 18px;cursor:pointer}
+.add:hover{border-color:var(--gold)}
+.master{margin-top:14px;padding-top:10px;border-top:1px solid #333}
+.master .nm{color:var(--gold);padding-left:4px}
+.master .sub{grid-column:2/5;font:11.5px system-ui;color:var(--dim);padding-left:4px}
+.menu{position:absolute;z-index:9;background:#16140c;border:1px solid #7a6620;border-radius:6px;padding:4px;min-width:200px;box-shadow:0 10px 30px #000c;font:12px system-ui}
+.menu div{padding:5px 10px;border-radius:4px;cursor:pointer}.menu div:hover{background:#2c2512}
+.cmp{display:grid;grid-template-columns:1fr;gap:0}
+.old .pillrow{display:grid;grid-template-columns:104px 1fr;margin-bottom:8px}
+.old .pill{grid-column:1/2;height:24px;border:1px solid #444;background:#222;border-radius:4px;font:11px system-ui;display:grid;place-items:center;margin-top:3px}
+.note2{max-width:760px;margin:8px auto 0;font:12px system-ui;color:var(--dim);line-height:1.5}
+.note2 b{color:#d8d2b8}
+</style></head><body>
+
+<h2>Now <small>(your screenshot): Show in is a pill on a second line, not part of the row</small></h2>
+<div class="panel old"><span class="tab">Alerts<i></i></span>
+ <div class="g head"><div></div><div>Look</div><div>Range</div><div>When</div><div></div><div></div></div>
+ <div class="g row"><div class="nm">Under you</div><div class="pk"><span class="ic">&#10095;</span><span class="t">Trail of chevrons</span><span class="btn">&#9679;</span></div><div class="pk"><span class="t">Auto (Judgement)</span><span class="btn">&#9679;</span></div><div class="pk"><span class="t">While out</span><span class="btn">&#9679;</span></div><div></div><div class="x">x</div></div>
+ <div class="pillrow"><div class="pill">Show in: Always</div></div>
+ <div class="g row"><div class="nm">Target frame</div><div class="pk"><span class="ic">&#9679;</span><span class="t">Faded portrait</span><span class="btn">&#9679;</span></div><div class="pk"><span class="t">Auto (Judgement)</span><span class="btn">&#9679;</span></div><div class="pk"><span class="t">While out</span><span class="btn">&#9679;</span></div><div></div><div class="x">x</div></div>
+ <div class="pillrow"><div class="pill">Show in: Always</div></div>
+</div>
+
+<h2>Proposed <small>Show in is the fourth column of the same row. Click it and the drawer hangs from the row.</small></h2>
+<div class="demo">Try: <button data-s="a" class="cur">Everything on Always</button><button data-s="b">One row set below</button><button data-s="c">With a not running row</button><span style="margin-left:auto">mock: nothing is saved</span></div>
+<div class="panel" id="panel"></div>
+<div class="note2">
+<b>What changes.</b> Show in joins Look, Range and When as a column, same height, same picker box, with a heading. One line per row, so the page is half as tall as the two-line rows.
+The picker reads <b>Always</b> or <b>Set below</b> (blue). Clicking it opens the drawer straight under the row, on the same grid: the same tick columns Show in has everywhere else (Always, In combat, Tar enemy, Tar friendly, then the zone lists). The drawer has a gold top edge so it reads as part of that row.
+<b>All rows</b> is one more line in the same grid, with only its Show in filled, so the master looks like a row, not a separate pill.
+<b>Not running</b> stays: the whole line greys, and one amber line under it says why.
+</div>
+
+<div class="menu" id="menu" hidden></div>
+<script>
+const ST={a:{rows:[["Under you","&#10095;","Trail of chevrons","Auto (Judgement)","While out",0,0],["Target frame","&#9679;","Faded portrait","Auto (Judgement)","While out",0,0]],all:0,open:-1},
+ b:{rows:[["Under you","&#10095;","Trail of chevrons","Auto (Judgement)","While out",1,1],["Target frame","&#9679;","Faded portrait","Auto (Judgement)","While out",0,0]],all:0,open:0},
+ c:{rows:[["Under you","&#10095;","Trail of chevrons","Auto (Judgement)","While out",0,0],["Nameplate","&#10095;","Lock-on brackets","Auto (Judgement)","While out",0,0],["Nameplate 2","&#10095;","Lock-on brackets","Fire Blast (20 yd)","While in",0,0,"Nameplate has this look already. Pick another look."]],all:1,open:2}};
+let S,cur="a";
+const COLS=["Always","In combat","Tar enemy","Tar friendly","Zones","Instances"];
+function pick(r,i){const set=r[5];return `<div class="pk ${S.open==i?"open":""} ${set?"set":""}" data-i="${i}"><span class="t">${set?"Set below":"Always"}</span><span class="btn">${S.open==i?"&#9650;":"&#9660;"}</span></div>`}
+function drawer(r,i,all){
+ const set=all?S.all:r[5],ticks=set?[0,1,0,0,0,0]:[1,0,0,0,0,0];
+ return `<div class="drawer"><div class="dh">${COLS.map(c=>`<div>${c}</div>`).join("")}</div><div class="dr">${ticks.map((t,k)=>`<div><span class="cb ${t?"on":""} ${(!set&&k>0)?"fade":""}" data-d="${i}" data-k="${k}"></span></div>`).join("")}</div><div class="note">${all?"A Show in on every row must also pass.":"Always is ticked, so the others are not needed."}</div></div>`}
+function draw(){
+ let h=`<span class="tab">Alerts<i></i></span><div class="g head"><div></div><div>Look</div><div>Range</div><div>When</div><div>Show in</div><div></div></div>`;
+ S.rows.forEach((r,i)=>{const bad=!!r[7];
+  h+=`<div class="g row ${bad?"bad":""}"><div class="nm">${r[0]}</div><div class="pk"><span class="ic">${r[1]}</span><span class="t">${r[2]}</span><span class="btn">&#9679;</span></div><div class="pk"><span class="t">${r[3]}</span><span class="btn">&#9679;</span></div><div class="pk"><span class="t">${r[4]}</span><span class="btn">&#9679;</span></div>${pick(r,i)}<div class="x" data-x="${i}">x</div>`;
+  if(bad)h+=`<div class="why">Not running: ${r[7]}</div>`;
+  if(S.open==i)h+=drawer(r,i,0);
+  h+=`</div>`.replace("</div>","</div>")});
+ h+=`<button class="add" id="add">+ Add row</button>`;
+ h+=`<div class="g row master"><div class="nm">All rows</div><div class="sub">A Show in on every row must also pass.</div><div class="pk ${S.open==99?"open":""} ${S.all?"set":""}" data-i="99"><span class="t">${S.all?"Set below":"Always"}</span><span class="btn">${S.open==99?"&#9650;":"&#9660;"}</span></div><div></div>${S.open==99?drawer(0,99,1):""}</div>`;
+ document.getElementById("panel").innerHTML=h;
+}
+function load(k){cur=k;S=JSON.parse(JSON.stringify(ST[k]));document.querySelectorAll(".demo button").forEach(b=>b.classList.toggle("cur",b.dataset.s==k));draw()}
+document.querySelectorAll(".demo button").forEach(b=>b.onclick=()=>load(b.dataset.s));
+document.getElementById("panel").onclick=e=>{
+ const pk=e.target.closest(".pk[data-i]");
+ if(pk){const i=+pk.dataset.i;S.open=S.open==i?-1:i;draw();return}
+ const x=e.target.closest("[data-x]");if(x){S.rows.splice(+x.dataset.x,1);S.open=-1;draw();return}
+ const cb=e.target.closest(".cb");if(cb){const i=+cb.dataset.d;if(i==99)S.all=S.all?0:1;else{const r=S.rows[i];r[5]=r[5]?0:1}draw();return}
+ if(e.target.id=="add"){const m=document.getElementById("menu"),b=e.target.getBoundingClientRect();
+  m.innerHTML=["Under you","Self highlight","Nameplate","Target frame","Screen edge","Camera","Click","Sound"].map(t=>`<div>${t}</div>`).join("");
+  m.style.left=b.left+"px";m.style.top=(b.bottom+scrollY+2)+"px";m.hidden=false;
+  m.onclick=ev=>{const t=ev.target.textContent;if(S.rows.length<12)S.rows.push([t,"&#9679;","First free look","Auto (Judgement)","While out",0,0]);m.hidden=true;draw()}}
+};
+document.addEventListener("click",e=>{if(!e.target.closest("#add")&&!e.target.closest("#menu"))document.getElementById("menu").hidden=true});
+load("a");
+</script></body></html>

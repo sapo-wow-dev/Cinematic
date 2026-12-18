@@ -21600,14 +21600,19 @@ function PageMakers.CreateRangeHintPanel()
 		end
 		local NAME_COL = math.max(124, math.ceil(nameW) + 24)
 		for _, name in pairs(nameOf) do name:SetWidth(NAME_COL - GAP) end
-		local free = 600 - NAME_COL - PAL_W - 3 * GAP
-		local LOOK_W = math.floor(free * 0.40)
-		local RANGE_W = math.floor(free * 0.34)
-		local WHEN_W = free - LOOK_W - RANGE_W
+		-- (Show in is the row's fourth column, the user, 2026-12-18: "the show in needs to look like
+		-- the same row"; Tools/range-rows-showin-mock.html.)
+		local free = 600 - NAME_COL - PAL_W - 4 * GAP
+		local LOOK_W = math.floor(free * 0.32)
+		local RANGE_W = math.floor(free * 0.28)
+		local SHOW_W = math.floor(free * 0.19)
+		local WHEN_W = free - LOOK_W - RANGE_W - SHOW_W
 		local LOOK_X = NAME_COL
 		local RANGE_X = LOOK_X + LOOK_W + GAP
 		local WHEN_X = RANGE_X + RANGE_W + GAP
-		for _, head in ipairs({ { L["Look"], LOOK_X }, { L["Range"], RANGE_X }, { L["When"], WHEN_X } }) do
+		local SHOW_X = WHEN_X + WHEN_W + GAP
+		for _, head in ipairs({ { L["Look"], LOOK_X }, { L["Range"], RANGE_X }, { L["When"], WHEN_X },
+			{ L["Show in"], SHOW_X } }) do
 			local label = Label(alerts, "GameFontNormalSmall", head[1])
 			label:SetPoint("BOTTOMLEFT", alerts, "TOPLEFT", head[2] + 4, -HEAD_H + 6)
 		end
@@ -21982,7 +21987,7 @@ function PageMakers.CreateRangeHintPanel()
 			when:SetPoint("LEFT", nameOf[soundSlot], "LEFT", WHEN_X, 0)
 			when.words = when:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 			when.words:SetPoint("LEFT", when, "LEFT", 8, 0)
-			when.words:SetPoint("RIGHT", when, "RIGHT", 0, 0)
+			when.words:SetPoint("RIGHT", when, "RIGHT", -22, 0) -- (the speaker is at its right end)
 			when.words:SetJustifyH("LEFT")
 			when.words:SetWordWrap(false)
 			when.searchSkip = true
@@ -21998,7 +22003,7 @@ function PageMakers.CreateRangeHintPanel()
 			ns.rangePlaceRows[soundSlot].when = when
 			local hear = CreateFrame("Button", nil, alerts)
 			hear:SetSize(18, 18)
-			hear:SetPoint("LEFT", nameOf[soundSlot], "LEFT", WHEN_X + WHEN_W + 6, 0)
+			hear:SetPoint("LEFT", nameOf[soundSlot], "LEFT", WHEN_X + WHEN_W - 22, 0)
 			hear:SetNormalTexture("Interface\\Common\\VoiceChat-Speaker")
 			hear:SetHighlightTexture("Interface\\Common\\VoiceChat-On")
 			hear:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
@@ -22019,13 +22024,13 @@ function PageMakers.CreateRangeHintPanel()
 		end
 		-- Rows (the user, 2026-12-18; Tools/range-rows-plan.md): the rows on the page are the ones
 		-- ns.RangeRowList gives, a line each (name, look, spell, When, a button that takes it
-		-- away) and under it a Show in pill that opens that row's Show in, and the reason when it
+		-- away) with a Show in picker (opens that row's Show in under it), and under it the reason when it
 		-- would not run (greyed: its look held by an earlier row, no look yet, a second Self
 		-- highlight). "+ Add row" under them adds one of any type; "All rows" is a Show in every
 		-- row's must also pass.
 		do
-			local MASTER, SUB_H, DRAWER_H = "All", 22, 60
-			local COPY_X = WHEN_X + WHEN_W + GAP
+			local MASTER, WHY_H, DRAWER_H = "All", 16, 60
+			local COPY_X = SHOW_X + SHOW_W + GAP
 			ns.rangePlaceSubs = {}
 			local subs = ns.rangePlaceSubs
 			local list = {}
@@ -22081,10 +22086,21 @@ function PageMakers.CreateRangeHintPanel()
 				sub.drawer = drawer
 				return drawer
 			end
-			local function MakeSub(slot, width)
+			local function MakeSub(slot)
 				local sub = {}
 				subs[slot] = sub
-				sub.pill = BoxButton(alerts, width, SUB_H - 2, "GameFontHighlightSmall")
+				sub.pill = BoxButton(alerts, SHOW_W, ROW_H, "GameFontHighlightSmall")
+				local arrow = sub.pill:CreateTexture(nil, "ARTWORK")
+				arrow:SetSize(16, 16)
+				arrow:SetPoint("RIGHT", sub.pill, "RIGHT", -3, 0)
+				arrow:SetTexture(ARROW)
+				arrow:SetTexCoord(0.2, 0.8, 0.25, 0.75)
+				sub.pill.words:ClearAllPoints()
+				sub.pill.words:SetPoint("LEFT", sub.pill, "LEFT", 8, 0)
+				sub.pill.words:SetPoint("RIGHT", arrow, "LEFT", -2, 0)
+				sub.pill.words:SetJustifyH("LEFT")
+				sub.pill.words:SetWordWrap(false)
+				sub.pill.words.cutByDesign = true
 				sub.pill.searchSkip = true
 				Tooltip(sub.pill, L["Where this shows in CineMode. Click to change."])
 				Lit(sub.pill)
@@ -22096,7 +22112,7 @@ function PageMakers.CreateRangeHintPanel()
 				end)
 				sub.pill.Refresh = function(self)
 					self.picked = sub.open and true or false
-					self:SetText(L["Show in: %s"]:format(AlwaysOf(slot) and L["Always"] or L["Set below"]))
+					self:SetText(AlwaysOf(slot) and L["Always"] or L["Set below"])
 					Box(self)
 					Gold(self.words, self.picked)
 				end
@@ -22106,7 +22122,7 @@ function PageMakers.CreateRangeHintPanel()
 				return sub
 			end
 			for _, place in ipairs(ROWS) do
-				local sub = MakeSub(place, NAME_COL - GAP)
+				local sub = MakeSub(place)
 				sub.why = alerts:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 				sub.why:SetTextColor(1, 0.6, 0.25)
 				sub.why:SetJustifyH("LEFT")
@@ -22114,12 +22130,7 @@ function PageMakers.CreateRangeHintPanel()
 				sub.why:SetWordWrap(false)
 				sub.why.cutByDesign = true
 				local x = BoxButton(alerts, PAL_W, ROW_H - 4, "GameFontHighlightSmall")
-				-- (A sound row has its play button in that place: its x on the line under it.)
-				if IsSound(place) then
-					x:SetPoint("LEFT", sub.pill, "LEFT", COPY_X, 0)
-				else
-					x:SetPoint("LEFT", nameOf[place], "LEFT", COPY_X, 0)
-				end
+				x:SetPoint("LEFT", nameOf[place], "LEFT", COPY_X, 0)
 				x:SetText("x")
 				x.searchSkip = true
 				Tooltip(x, L["Take this row away."])
@@ -22136,11 +22147,11 @@ function PageMakers.CreateRangeHintPanel()
 				controls[#controls + 1] = x
 				ns.rangePlaceRows[place].copy = x
 			end
-			local master = MakeSub(MASTER, NAME_COL - GAP)
+			local master = MakeSub(MASTER)
 			master.label = alerts:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 			master.label:SetText(L["All rows"])
-			master.note = alerts:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-			master.note:SetText(L["A Show in every row must also pass."])
+			-- (The user, 2026-12-18: the picker right after the words, no sentence; its tip says it.)
+			Tooltip(master.pill, L["A Show in every row must also pass."])
 			-- Add row, and its menu of types.
 			local add = BoxButton(alerts, 120, ROW_H - 2, "GameFontHighlightSmall")
 			add:SetText("+ " .. L["Add row"])
@@ -22224,14 +22235,15 @@ function PageMakers.CreateRangeHintPanel()
 					end
 					y = y - ROW_H - 2
 					sub.pill:ClearAllPoints()
-					sub.pill:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, y)
+					sub.pill:SetPoint("LEFT", nameOf[place], "LEFT", SHOW_X, 0)
 					sub.pill:Show()
 					local reason, other = ns.RangeRowStatus(place)
 					local why = reason and WHY[reason](other, place)
 					sub.why:ClearAllPoints()
-					sub.why:SetPoint("LEFT", sub.pill, "RIGHT", 8, 0)
+					sub.why:SetPoint("TOPLEFT", alerts, "TOPLEFT", LOOK_X + 4, y)
 					sub.why:SetText(why or "")
 					sub.why:SetShown(why ~= nil)
+					if why then y = y - WHY_H end
 					sub.reason = reason
 					local alpha = reason and 0.4 or 1
 					if sub.alpha ~= alpha then
@@ -22239,8 +22251,8 @@ function PageMakers.CreateRangeHintPanel()
 						for _, part in ipairs({ "name", "look", "range", "when", "hear" }) do
 							if row[part] then row[part]:SetAlpha(alpha) end
 						end
+						sub.pill:SetAlpha(alpha)
 					end
-					y = y - SUB_H
 					Drawer(place)
 					y = y - ROW_GAP
 					end
@@ -22250,13 +22262,10 @@ function PageMakers.CreateRangeHintPanel()
 				local addY = y - 4
 				y = y - ROW_H - 10
 				master.label:ClearAllPoints()
-				master.label:SetPoint("TOPLEFT", alerts, "TOPLEFT", 4, y - 4)
-				master.note:ClearAllPoints()
-				master.note:SetPoint("LEFT", master.label, "RIGHT", 10, 0)
-				y = y - 20
+				master.label:SetPoint("TOPLEFT", alerts, "TOPLEFT", 4, y - 8)
 				master.pill:ClearAllPoints()
-				master.pill:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, y)
-				y = y - SUB_H
+				master.pill:SetPoint("LEFT", master.label, "RIGHT", 12, 0)
+				y = y - ROW_H - 2
 				Drawer(MASTER)
 				-- (The Add row menu hangs under its button: the page is as long as it needs, or the
 				-- scroll's end would cut it.)
