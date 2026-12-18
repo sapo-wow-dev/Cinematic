@@ -17,6 +17,11 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function
 	rawset(E, "WeatherType", { None = 0, Rain = 1, Snow = 2, Sandstorm = 3, Miscellaneous = 4 })
 	rawset(_G, "GetGameTime", function() return 12, 0 end) -- (the time of day's clock: noon)
 	rawset(_G, "GetClockTime", function() return 12, 0 end)
+	-- (The zone names the Place drawer lists: the stand-in has none. Snow's three: two real, one filler.)
+	local map = rawget(_G, "C_Map")
+	if type(map) ~= "table" then map = {} rawset(_G, "C_Map", map) end
+	local FIXED_NAMES = { [1] = "Dun Morogh", [36] = "Alterac Mountains", [618] = "***On Map Dungeon***" }
+	rawset(map, "GetAreaInfo", function(id) return FIXED_NAMES[id] or ("Zone " .. id) end)
 end)
 -- luacheck: pop
 
@@ -122,8 +127,8 @@ Check("Time: no Night darkness slider (the Night card has it)", not Has(time, "N
 Check("Time: no Subtle, Medium or Strong buttons", not Has(time, "Subtle") and not Has(time, "Medium"))
 Check("Time: the preview's recipe pills; the phase editor folded (no hint, no Reset)",
 	Has(time, "Time of day") and not Has(time, "Click a phase above") and not Has(time, "Reset"))
-Check("Zones: the Mood pill and Strength here on the card, the mood tiles in a closed drawer, no tick of its own",
-	Has(zones, "Mood") and Has(zones, "Strength here") and not Has(zones, "Swamp and jungle")
+Check("Zones: the Mood pill (Built-in mood: ...) and Strength here on the card, the mood tiles in a closed drawer, no tick of its own",
+	Has(zones, "Built-in mood: ") and Has(zones, "Strength here") and not Has(zones, "Swamp and jungle")
 	and not Has(zones, "Use the zone colors"))
 Check("Zones: no recipe strip, no Place card, no 'Zone mood' heading",
 	not Has(zones, "what you see") and not Has(zones, "Zone mood"))
@@ -253,6 +258,81 @@ do
 		pill:GetScript("OnClick")(pill)
 		Check("Mood pill: a second click shuts them", not Has(Texts(canvases["Tint Zones"]), "Swamp and jungle")
 			and pill.picked == false)
+	end
+end
+
+-- The Place pill opens a searchable drawer: Where you are, the zones in folded groups by mood; a group opens on
+-- a click, a zone row picks that place (the drawer shuts, the Zone row shows it), Where you are comes back.
+do
+	local zonesPage = canvases["Tint Zones"]
+	local pill, box
+	local function Walk(f, depth)
+		if depth > 16 then return end
+		if f.isPlacePill then pill = f end
+		if f.GetObjectType and f:GetObjectType() == "EditBox" and f.searchSkip then box = f end
+		for _, kid in ipairs({ f:GetChildren() }) do Walk(kid, depth + 1) end
+	end
+	Walk(zonesPage, 0)
+	Check("Zones: the Place pill is found, reads Where you are", pill ~= nil and (pill:GetText() or "") == "Where you are",
+		pill and pill:GetText())
+	local function Rows(test)
+		local found
+		local function Look(f, depth)
+			if found or depth > 16 or (f.IsShown and not f:IsShown()) then return end
+			if f.entry and test(f.entry) then found = f return end
+			for _, kid in ipairs({ f:GetChildren() }) do Look(kid, depth + 1) end
+		end
+		Look(zonesPage, 0)
+		return found
+	end
+	Check("Zones: the Place drawer is shut (no row of it shown)", Rows(function() return true end) == nil)
+	if pill then
+		ns.db.zoneTints = {}
+		pill:GetScript("OnClick")(pill)
+		local opened = Texts(zonesPage)
+		Check("Place pill: a click opens the drawer (Zones heading, Where you are row) and lights it",
+			Has(opened, "Zones") and pill.picked == true and Rows(function(e) return e.name == false end) ~= nil)
+		local group = Rows(function(e) return e.fold ~= nil end)
+		Check("Place drawer: a mood group row is there, folded (its zones not listed)", group ~= nil)
+		if group then
+			local firstZone
+			for _, zone in ipairs(ns.GetMoodZones()) do
+				if zone.mood == group.entry.fold and not zone.name:find("^%*%*%*") then firstZone = zone.name break end
+			end
+			group:GetScript("OnClick")(group)
+			Check("Place drawer: a click on the group lists its zones", firstZone ~= nil and Has(Texts(zonesPage), firstZone), firstZone)
+			local row = firstZone and Rows(function(e) return e.name == firstZone end)
+			if row then
+				row:GetScript("OnClick")(row)
+				Check("Place drawer: a zone row picks it (drawer shut, the pill and the Zone row read its name)",
+					(pill:GetText() or "") == firstZone and not pill.picked and Has(Texts(zonesPage), "Place"))
+				pill:GetScript("OnClick")(pill)
+				local back = Rows(function(e) return e.name == false end)
+				if back then
+					back:GetScript("OnClick")(back)
+					Check("Place drawer: Where you are comes back", (pill:GetText() or "") == "Where you are")
+				else
+					Check("Place drawer: Where you are comes back", false, "no row")
+				end
+			else
+				Check("Place drawer: a zone row picks it", false, "no row for " .. tostring(firstZone))
+			end
+		end
+		if box then
+			pill:GetScript("OnClick")(pill)
+			box:SetText("zzzz") -- (the stand-in's SetText runs no scripts, as the game's does: run it)
+			box:GetScript("OnTextChanged")(box)
+			Check("Place drawer: words with no match say Nothing matches.", Has(Texts(zonesPage), "Nothing matches."))
+			box:SetText("Dun")
+			box:GetScript("OnTextChanged")(box)
+			Check("Place drawer: Dun finds Dun Morogh, and no filler zone (***On Map Dungeon***) is listed",
+				Has(Texts(zonesPage), "Dun Morogh") and not Has(Texts(zonesPage), "On Map Dungeon"))
+			box:SetText("")
+			box:GetScript("OnTextChanged")(box)
+			pill:GetScript("OnClick")(pill)
+		else
+			Check("Place drawer: the search box is found", false)
+		end
 	end
 end
 

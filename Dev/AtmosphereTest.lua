@@ -1175,7 +1175,9 @@ ns.TestKit.Define({
 			local zonesPage = Open("Tint Zones")
 			if zonesPage then
 				local zone = GetRealZoneText() or ""
-				Words(zonesPage, { "Mood", "Whole zone", "Place" })
+				if ns.lowHealthKit and ns.lowHealthKit.Refresh then ns.lowHealthKit.Refresh() end -- (the row names are set by a refresh)
+				r:Sleep(0.3)
+				Words(zonesPage, { "Built-in mood", "Zone", "Place" })
 					-- (The mood tiles are a drawer under the Mood pill, shut until it is clicked, 2026-12-18.)
 					local moodPill = FindUnder(zonesPage, function(f) return f.isMoodPill end)
 					r:Verdict(moodPill ~= nil, "the Mood pill is there")

@@ -1139,17 +1139,12 @@ function ns.CreateTintStylePanel(kit, which)
 	lookCard:SetPoint("TOPLEFT", hereRow, "TOPLEFT", 0, 0)
 	lookCard.recordAs = hereRow.recordAs
 	RoundCard(lookCard, 10)
-	local hereSwatch = Square(card, 46, 46, 8)
-	hereSwatch:SetPoint("TOPLEFT", 14, -14)
-	local hereName = Text(card, "GameFontNormalLarge")
-	hereName:SetPoint("TOPLEFT", hereSwatch, "TOPRIGHT", 12, -8)
-	hereName:SetPoint("RIGHT", card, "RIGHT", -214, 0)
-	hereName:SetWordWrap(false)
-	local hereMood = Text(card, "GameFontHighlightSmall")
-	hereMood:SetPoint("TOPLEFT", hereName, "BOTTOMLEFT", 0, -4)
-	hereMood:SetPoint("RIGHT", card, "RIGHT", -214, 0)
-	hereMood:SetWordWrap(false)
-	hereMood:SetTextColor(0.66, 0.63, 0.59)
+	-- (2026-12-18: the place card is a Place pill with a searchable drawer, then a Zone row and, inside a
+	-- subzone, a Subzone row; each row has its own Mood pill and Strength here.)
+	local placeOpen, placeUnfolded, placeFilter = false, {}, ""
+	local PLACE_ROWS, PLACE_ROW_H = 9, 20
+	local PLACE_DRAWER_H = 6 + 26 + 6 + PLACE_ROWS * PLACE_ROW_H + 6
+	local tiers = {} -- "zone" and "area": { kind, name, pill, dot, slider, reset }
 
 	-- What the choices below change: where you stand (the zone, or the area
 	-- you're in), or another place picked from the list (editing: its name).
@@ -1180,6 +1175,7 @@ function ns.CreateTintStylePanel(kit, which)
 		else
 			editing = name
 		end
+		placeOpen = false
 		kit.Refresh()
 	end
 	local function ChangedPlaces()
@@ -1198,45 +1194,198 @@ function ns.CreateTintStylePanel(kit, which)
 		table.sort(list)
 		return list
 	end
-	-- Any other place: the ones you've changed, then every zone with a mood.
-	local picker
-	local okPicker, pickerMenu = ns.MenuDropdown(card)
-	if okPicker and pickerMenu and pickerMenu.SetupMenu then
-		picker = pickerMenu
-		picker:SetWidth(190)
-		picker:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -26)
-		local pickerLabel = Text(card, "GameFontHighlightSmall", L["Place"])
-		pickerLabel:SetPoint("BOTTOMLEFT", picker, "TOPLEFT", 2, 3)
-		pickerLabel:SetTextColor(0.66, 0.63, 0.59)
-		picker:SetupMenu(function(_, root)
-			root:CreateRadio(L["Where you are"], function() return editing == nil end, function() Edit(nil) end)
+	-- A pill for the card: a soft button with a color dot at its left and a drop arrow at its right.
+	local function PillButton(parent, width)
+		local pill = SoftButton(parent)
+		pill:SetSize(width, 26)
+		local arrow = pill:CreateTexture(nil, "OVERLAY")
+		arrow:SetSize(16, 16)
+		arrow:SetPoint("RIGHT", pill, "RIGHT", -4, 0)
+		arrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+		arrow:SetTexCoord(0.2, 0.8, 0.25, 0.75)
+		local dot = Square(pill, 14, 14, 3)
+		dot:SetPoint("LEFT", 8, 0)
+		local words = pill:GetFontString()
+		words:ClearAllPoints()
+		words:SetPoint("LEFT", dot, "RIGHT", 6, 0)
+		words:SetPoint("RIGHT", arrow, "LEFT", -2, 0)
+		words:SetJustifyH("LEFT")
+		words:SetWordWrap(false)
+		pill.dot = dot
+		return pill
+	end
+	-- The Place pill and its drawer: a search box; with nothing typed, Where you are, the places you've
+	-- changed, then the zones in groups by mood (each folded); typed words list every match.
+	local placeLabel = Text(card, "GameFontHighlightSmall", L["Place"])
+	placeLabel:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -10)
+	placeLabel:SetTextColor(0.66, 0.63, 0.59)
+	local placePill = PillButton(card, 240)
+	placePill:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -26)
+	placePill.isPlacePill = true -- (for the tests)
+	TipOn(placePill, L["Edit another place's mood without going there."])
+	local placeTrail = Text(card, "GameFontHighlightSmall")
+	placeTrail:SetPoint("LEFT", placePill, "RIGHT", 12, 0)
+	placeTrail:SetPoint("RIGHT", card, "RIGHT", -14, 0)
+	placeTrail:SetJustifyH("RIGHT")
+	placeTrail:SetWordWrap(false)
+	placeTrail:SetTextColor(0.66, 0.63, 0.59)
+	local placeDrawer = CreateFrame("Frame", nil, card)
+	placeDrawer:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -58)
+	placeDrawer:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -58)
+	placeDrawer:SetHeight(PLACE_DRAWER_H)
+	placeDrawer.recordAs = place.recordAs
+	placeDrawer:EnableMouseWheel(true)
+	placeDrawer:Hide()
+	RoundCard(placeDrawer, 8, { 0.07, 0.065, 0.06 })
+	local placeScroll, placeEntries = 0, {}
+	local placeRowsUI = {}
+	local PaintPlaceList
+	local okSearch, placeSearch = pcall(CreateFrame, "EditBox", nil, placeDrawer, "SearchBoxTemplate")
+	if not okSearch or not placeSearch then
+		placeSearch = ns.SkinEditBox(CreateFrame("EditBox", nil, placeDrawer, "InputBoxTemplate"))
+	end
+	placeSearch:SetHeight(22)
+	placeSearch:SetPoint("TOPLEFT", placeDrawer, "TOPLEFT", 10, -6)
+	placeSearch:SetPoint("TOPRIGHT", placeDrawer, "TOPRIGHT", -8, -6)
+	placeSearch:SetAutoFocus(false)
+	placeSearch.searchSkip = true
+	if placeSearch.Instructions then placeSearch.Instructions:SetText(L["Search zones and places..."]) end
+	placeSearch:HookScript("OnTextChanged", function(self)
+		placeFilter = (self:GetText() or ""):match("^%s*(.-)%s*$")
+		placeScroll = 0
+		if PaintPlaceList then PaintPlaceList() end
+	end)
+	placeSearch:SetScript("OnEscapePressed", function(self)
+		self:SetText("")
+		self:ClearFocus()
+	end)
+	placeSearch:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	-- (The game's own filler zones, left out of the list.)
+	local function RealZone(name)
+		return not name:find("^%*%*%*") and not name:lower():find("unused", 1, true)
+	end
+	local function PlaceEntry(name, head)
+		local _, label, _, color = ns.GetZoneTintInfo(name)
+		return { text = name, name = name, right = label, color = color, head = head }
+	end
+	local function BuildPlaceEntries()
+		local list, query = {}, placeFilter:lower()
+		local hereZone, _, _, hereColor = ns.GetZoneTintInfo()
+		local area = ns.GetAreaTintInfo()
+		if query == "" then
+			list[#list + 1] = { text = L["Where you are"], name = false, right = area or hereZone, color = hereColor,
+				on = editing == nil }
 			local changed = ChangedPlaces()
 			if #changed > 0 then
-				ns.MenuTitle(root, L["Places you've changed"])
-				for _, name in ipairs(changed) do
-					root:CreateRadio(name, function() return editing == name end, function() Edit(name) end)
+				list[#list + 1] = { text = L["Places you've changed"] .. " (" .. #changed .. ")", head = true }
+				for _, name in ipairs(changed) do list[#list + 1] = PlaceEntry(name) end
+			end
+			list[#list + 1] = { text = L["Zones"], head = true }
+			local byMood = {}
+			for _, zone in ipairs(ns.GetMoodZones()) do
+				if RealZone(zone.name) then
+					byMood[zone.mood] = byMood[zone.mood] or {}
+					table.insert(byMood[zone.mood], zone.name)
 				end
 			end
-			ns.MenuTitle(root, L["All zones"])
+			for _, mood in ipairs(ns.GetZoneMoods()) do
+				local zones = byMood[mood.key]
+				if zones then
+					local open = placeUnfolded[mood.key]
+					list[#list + 1] = { text = (open and "- " or "+ ") .. mood.label .. "  |cff8a8478" .. #zones .. "|r",
+						fold = mood.key, color = mood.color }
+					if open then
+						for _, name in ipairs(zones) do
+							local row = PlaceEntry(name)
+							row.indent = true
+							list[#list + 1] = row
+						end
+					end
+				end
+			end
+		else
+			local seen = {}
+			local function Add(name)
+				if name and name ~= "" and not seen[name] and name:lower():find(query, 1, true) then
+					seen[name] = true
+					list[#list + 1] = PlaceEntry(name)
+				end
+			end
+			Add(area)
+			Add(hereZone)
+			for _, name in ipairs(ChangedPlaces()) do Add(name) end
 			for _, zone in ipairs(ns.GetMoodZones()) do
-				root:CreateRadio(zone.name, function() return editing == zone.name end,
-					function() Edit(zone.name) end)
+				if RealZone(zone.name) then Add(zone.name) end
+			end
+			if #list == 0 then list[1] = { text = L["Nothing matches."], head = true } end
+		end
+		for _, entry in ipairs(list) do
+			if entry.name and editing == entry.name then entry.on = true end
+		end
+		return list
+	end
+	for i = 1, PLACE_ROWS do
+		local row = CreateFrame("Button", nil, placeDrawer)
+		row:SetHeight(PLACE_ROW_H)
+		row:SetPoint("TOPLEFT", placeDrawer, "TOPLEFT", 8, -(38 + (i - 1) * PLACE_ROW_H))
+		row:SetPoint("TOPRIGHT", placeDrawer, "TOPRIGHT", -8, -(38 + (i - 1) * PLACE_ROW_H))
+		row.recordAs = place.recordAs
+		local glow = row:CreateTexture(nil, "HIGHLIGHT")
+		glow:SetAllPoints()
+		glow:SetColorTexture(1, 1, 1, 0.07)
+		row.dot = Square(row, 10, 10, 2)
+		row.dot:SetPoint("LEFT", 6, 0)
+		row.words = Text(row, ns.LOOK_TEXT, "")
+		row.words:SetPoint("LEFT", row.dot, "RIGHT", 8, 0)
+		row.words:SetJustifyH("LEFT")
+		row.words:SetWordWrap(false)
+		row.right = Text(row, "GameFontHighlightSmall", "")
+		row.right:SetPoint("RIGHT", -6, 0)
+		row.right:SetJustifyH("RIGHT")
+		row.right:SetTextColor(0.66, 0.63, 0.59)
+		row.right:SetWidth(150)
+		row.words:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
+		row:SetScript("OnClick", function(self)
+			local entry = self.entry
+			if not entry or entry.head then return end
+			if entry.fold then
+				placeUnfolded[entry.fold] = not placeUnfolded[entry.fold] or nil
+				kit.Refresh()
+			else
+				Edit(entry.name or nil)
 			end
 		end)
-		TipOn(picker, L["Edit another place's mood without going there."])
+		placeRowsUI[i] = row
 	end
-	-- (The second row of the card: which part the choices change, or the way back.)
-	local backHere = Chip(card, L["Back to where you are"], 160)
-	backHere:SetPoint("TOPLEFT", 14, -68)
-	backHere:SetScript("OnClick", function() Edit(nil) end)
-	local scopeZone = Chip(card, L["Whole zone"], 100)
-	scopeZone:SetPoint("TOPLEFT", 14, -68)
-	local scopeArea = Chip(card, "", 150)
-	scopeArea:SetPoint("LEFT", scopeZone, "RIGHT", 4, 0)
-	TipOn(scopeZone, L["The choices below change the whole zone."])
-	TipOn(scopeArea, L["The choices below change just the area you're in, over the zone's."])
-	scopeZone:SetScript("OnClick", function() target = "zone"; kit.Refresh() end)
-	scopeArea:SetScript("OnClick", function() target = "area"; kit.Refresh() end)
+	PaintPlaceList = function()
+		placeEntries = BuildPlaceEntries()
+		placeScroll = math.max(0, math.min(placeScroll, #placeEntries - PLACE_ROWS))
+		for i, row in ipairs(placeRowsUI) do
+			local entry = placeEntries[i + placeScroll]
+			row.entry = entry
+			if entry then
+				local color = entry.on and "|cffffd100" or (entry.head and "|cffe0b050" or "")
+				row.words:SetText(color .. (entry.indent and "   " or "") .. entry.text .. (color ~= "" and "|r" or ""))
+				row.right:SetText(entry.right or "")
+				row.dot:SetShown(entry.color ~= nil)
+				if entry.color then row.dot:SetColor(entry.color) end
+				row:Show()
+				row:SetEnabled(not entry.head)
+			else
+				row:Hide()
+			end
+		end
+	end
+	placeDrawer:SetScript("OnMouseWheel", function(_, delta)
+		placeScroll = placeScroll - delta * 3
+		PaintPlaceList()
+	end)
+	placePill:SetScript("OnClick", function()
+		placeOpen = not placeOpen
+		placeSearch:SetText("")
+		placeScroll = 0
+		kit.Refresh()
+	end)
 
 	local function SetHere(value)
 		local name = TargetName()
@@ -1306,66 +1455,90 @@ function ns.CreateTintStylePanel(kit, which)
 	end)
 
 	-- The Mood pill: the place's mood now, its color in a dot; a click opens the tiles under it.
-	local moodPill = SoftButton(card)
-	moodPill:SetSize(HALF_W - 16, 26)
-	moodPill.isMoodPill = true -- (for the tests)
-	local moodArrow = moodPill:CreateTexture(nil, "OVERLAY")
-	moodArrow:SetSize(16, 16)
-	moodArrow:SetPoint("RIGHT", moodPill, "RIGHT", -4, 0)
-	moodArrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
-	moodArrow:SetTexCoord(0.2, 0.8, 0.25, 0.75)
-	local moodDot = Square(moodPill, 14, 14, 3)
-	moodDot:SetPoint("LEFT", 8, 0)
-	local moodWords = moodPill:GetFontString()
-	moodWords:ClearAllPoints()
-	moodWords:SetPoint("LEFT", moodDot, "RIGHT", 6, 0)
-	moodWords:SetPoint("RIGHT", moodArrow, "LEFT", -2, 0)
-	moodWords:SetJustifyH("LEFT")
-	moodWords:SetWordWrap(false)
-	local moodPillLabel = Text(card, "GameFontHighlightSmall", L["Mood"])
-	moodPillLabel:SetTextColor(0.66, 0.63, 0.59)
-	TipOn(moodPill, L["Pick this place's mood. Click to open the moods."])
-	moodPill:SetScript("OnClick", function()
-		moodOpen = not moodOpen
-		kit.Refresh()
-	end)
-
-	local function TargetStrength()
-		if editing then return ns.GetZoneTintStrength(editing) end
-		local area, _, _, _, areaStrength, _, areaOwn = ns.GetAreaTintInfo()
-		if target == "area" and area then return areaStrength, areaOwn end
-		return ns.GetZoneTintStrength(GetRealZoneText() or "")
+	-- The rows: Zone (or the place picked from the list), then Subzone inside one. Each has its own name,
+	-- Mood pill (its color in a dot; a click opens the mood tiles for that row), Strength here and a Reset.
+	local TIER_H = 56
+	local function TierName(level)
+		if level == "area" then return (ns.GetAreaTintInfo()) or "" end
+		return editing or GetRealZoneText() or ""
 	end
-	local hereSlider = kit.Slider(card, {
-		noSettingId = true, -- (a zone's: no one setting for /cine find)
-		get = function() return (TargetStrength()) end,
-		set = function(value)
-			local name = TargetName()
-			if name ~= "" then ns.SetZoneTintStrength(name, value) end
-		end,
-	}, L["Strength here"], 0, 100, 5, "%d%%", 100, function()
-		ns.RefreshTint()
-		UpdatePreview()
-	end)
-	hereSlider:SetWidth(HALF_W - 32)
-	kit.Tooltip(hereSlider, L["How strong the zone looks are in this place."])
-	-- (Back to the main Strength: shown only while this place has its own, by the slider's right end.)
-	local sameStrength = SoftButton(card)
-	sameStrength:SetSize(60, 20)
-	sameStrength:SetText(L["Reset"])
-	-- The place's rows: the chips row (a place picked, or an area) pushes the Mood and Strength row down;
-	-- the mood tiles are a drawer under them.
-	local function LayoutPlace(shift)
-		local rowY = 72 + shift
-		moodPillLabel:ClearAllPoints()
-		moodPill:ClearAllPoints()
-		moodPill:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(rowY + 18))
-		moodPillLabel:SetPoint("BOTTOMLEFT", moodPill, "TOPLEFT", 2, 3)
-		hereSlider:ClearAllPoints()
-		hereSlider:SetPoint("TOPLEFT", card, "TOPLEFT", HALF_W + 16, -(rowY + 2))
-		sameStrength:ClearAllPoints()
-		sameStrength:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -(rowY + 2))
-		local height = rowY + 18 + 26 + 14
+	local function TierStrength(level)
+		if level == "area" then
+			local _, _, _, _, areaStrength, _, areaOwn = ns.GetAreaTintInfo()
+			return areaStrength or 1, areaOwn
+		end
+		return ns.GetZoneTintStrength(TierName("zone"))
+	end
+	local function MakeTier(level)
+		local tier = { which = level }
+		tier.kind = Text(card, "GameFontHighlightSmall", "")
+		tier.kind:SetTextColor(0.66, 0.63, 0.59)
+		tier.name = Text(card, "GameFontNormal", "")
+		tier.name:SetWidth(122)
+		tier.name:SetJustifyH("LEFT")
+		tier.name:SetWordWrap(false)
+		tier.pill = PillButton(card, 196)
+		tier.pill.isMoodPill = true -- (for the tests)
+		tier.pill.which = level
+		TipOn(tier.pill, L["Pick this place's mood. Click to open the moods."])
+		tier.pill:SetScript("OnClick", function()
+			if moodOpen and target == level then
+				moodOpen = false
+			else
+				moodOpen, target = true, level
+			end
+			kit.Refresh()
+		end)
+		tier.slider = kit.Slider(card, {
+			noSettingId = true, -- (a zone's: no one setting for /cine find)
+			get = function() return (TierStrength(level)) end,
+			set = function(value)
+				local name = TierName(level)
+				if name ~= "" then ns.SetZoneTintStrength(name, value) end
+			end,
+		}, L["Strength here"], 0, 100, 5, "%d%%", 100, function()
+			ns.RefreshTint()
+			UpdatePreview()
+		end)
+		tier.slider:SetWidth(170)
+		kit.Tooltip(tier.slider, L["How strong the zone looks are in this place."])
+		-- (Back to the main Strength: shown only while this row has its own.)
+		tier.reset = SoftButton(card)
+		tier.reset:SetSize(46, 20)
+		tier.reset:SetText(L["Reset"])
+		TipOn(tier.reset, L["Back to the main Strength in this place."])
+		tier.reset:SetScript("OnClick", function()
+			local name = TierName(level)
+			if name ~= "" then ns.SetZoneTintStrength(name, nil) end
+			Changed()
+		end)
+		tiers[level] = tier
+		return tier
+	end
+	MakeTier("zone")
+	MakeTier("area")
+	-- The card top to bottom: the Place pill (and its drawer, when open), the shown rows, the mood tiles.
+	local function LayoutPlace()
+		local y = 62
+		placeDrawer:SetShown(placeOpen)
+		if placeOpen then y = y + PLACE_DRAWER_H + 8 end
+		for _, level in ipairs({ "zone", "area" }) do
+			local tier = tiers[level]
+			for _, part in ipairs({ tier.kind, tier.name, tier.pill, tier.slider, tier.reset }) do
+				part:ClearAllPoints()
+				part:SetShown(tier.shown and true or false)
+			end
+			if tier.shown then
+				tier.kind:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -(y + 6))
+				tier.name:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -(y + 24))
+				tier.pill:SetPoint("TOPLEFT", card, "TOPLEFT", 146, -(y + 18))
+				tier.slider:SetPoint("TOPLEFT", card, "TOPLEFT", 356, -(y + 2))
+				tier.reset:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -(y + 21))
+				tier.reset:SetShown(tier.ownStrength and true or false)
+				y = y + TIER_H
+			end
+		end
+		local height = y + 10
 		moodCard:ClearAllPoints()
 		moodCard:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -height)
 		moodCard:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -height)
@@ -1375,12 +1548,6 @@ function ns.CreateTintStylePanel(kit, which)
 		card:SetHeight(height)
 		place:SetHeight(height)
 	end
-	TipOn(sameStrength, L["Back to the main Strength in this place."])
-	sameStrength:SetScript("OnClick", function()
-		local name = TargetName()
-		if name ~= "" then ns.SetZoneTintStrength(name, nil) end
-		Changed()
-	end)
 
 	-- Another look in this place (left out on clients without the menu).
 	local lookHere
@@ -1417,7 +1584,8 @@ function ns.CreateTintStylePanel(kit, which)
 		lookLabel:SetTextColor(0.66, 0.63, 0.59)
 		TipOn(lookHere, L["A look of its own for this place, used instead of your main look."])
 	end
-	LayoutPlace(0)
+	tiers.zone.shown = true
+	LayoutPlace()
 
 	-- ── At zone borders: how one zone's mood gives way to the next ────────
 	local borders = Section(content, 30 + 3 * 46 + 6)
@@ -1775,46 +1943,53 @@ function ns.CreateTintStylePanel(kit, which)
 
 	local function RefreshPlace(db)
 		local area = ns.GetAreaTintInfo()
-		if not area then target = "zone" end
-		local name, moodText, color
+		if not area or editing then target = "zone" end
+		local zones = db.zoneTints or {}
+		-- The Place pill: where you are, or the place picked; the trail shows zone > subzone.
+		local zoneName, zoneLabel, _, zoneColor = ns.GetZoneTintInfo(editing)
 		if editing then
-			local _, label, _, c = ns.GetZoneTintInfo(editing)
-			name, moodText, color = editing, label, c
+			placePill:SetText(editing)
+			placePill.dot:SetColor(zoneColor)
+			placeTrail:SetText(L["Not where you are"])
 		else
-			local zone, label, _, c = ns.GetZoneTintInfo()
-			name, moodText, color = zone ~= "" and zone or "?", label, c
-			if target == "area" and area then
-				local _, areaLabel, _, areaColor = ns.GetAreaTintInfo()
-				name, moodText, color = area .. "  (" .. zone .. ")", areaLabel, areaColor
-			end
+			placePill:SetText(L["Where you are"])
+			placePill.dot:SetColor(zoneColor)
+			placeTrail:SetText(area and (zoneName .. "  >  " .. area) or zoneName)
 		end
-		hereSwatch:SetColor(color)
-		hereName:SetText(name)
-		hereMood:SetText(editing and L["not where you are"] or "")
-		backHere:SetShown(editing ~= nil)
-		scopeArea:SetShown(not editing and area ~= nil)
-		scopeZone:SetShown(not editing and area ~= nil)
-		if area and not editing then
-			scopeArea:SetText(L["Just %s"]:format(area))
-			scopeZone:Pick(target == "zone")
-			scopeArea:Pick(target == "area")
+		placePill:Pick(placeOpen)
+		if placeOpen then PaintPlaceList() end
+		-- The rows: Zone (or the place picked), and Subzone while you're in one.
+		local zone, sub = tiers.zone, tiers.area
+		zone.shown, sub.shown = true, (area ~= nil and not editing)
+		zone.kind:SetText(editing and L["Place"] or L["Zone"])
+		zone.name:SetText(zoneName ~= "" and zoneName or "?")
+		local zoneNow = zones[TierName("zone")]
+		zone.pill.dot:SetColor(zoneColor)
+		zone.pill:SetText(zoneNow == nil and (L["Built-in mood"] .. ": " .. zoneLabel) or
+			(zoneNow == "none" and L["No tint here"] or zoneLabel))
+		zone.pill:Pick(moodOpen and target == "zone")
+		local _, zoneOwnStrength = TierStrength("zone")
+		zone.ownStrength = zoneOwnStrength
+		if sub.shown then
+			local _, areaLabel, _, areaColor = ns.GetAreaTintInfo()
+			local subNow = zones[area]
+			sub.kind:SetText(L["Subzone"])
+			sub.name:SetText(area)
+			sub.pill.dot:SetColor(areaColor)
+			sub.pill:SetText(subNow == nil and L["Same as zone"] or (subNow == "none" and L["No tint here"] or areaLabel))
+			sub.pill:Pick(moodOpen and target == "area")
+			local _, areaOwnStrength = TierStrength("area")
+			sub.ownStrength = areaOwnStrength
 		end
-		local current = db.zoneTints and db.zoneTints[TargetName()]
+		local current = zones[TargetName()]
 		for _, chip in ipairs(moodChips) do chip:Ring(current == chip.key) end
 		-- (Which choice is in use here: none of the three is lit while a built-in mood chip is the pick.)
+		builtIn:SetText(target == "area" and L["Same as zone"] or L["Built-in mood"])
 		builtIn:Pick(current == nil)
 		noTint:Pick(current == "none")
 		anyColor:Pick(type(current) == "table")
-		local _, ownStrength = TargetStrength()
-		sameStrength:SetShown(ownStrength and true or false)
-		-- The Mood pill: Built-in: the mood's name, or none, or the color picked.
-		moodDot:SetColor(color)
-		moodPill:SetText(current == nil and (L["Built-in mood"] .. ": " .. moodText) or
-			(current == "none" and L["No tint here"] or moodText))
-		moodPill:Pick(moodOpen)
-		LayoutPlace((editing or area) and 28 or 0)
+		LayoutPlace()
 		if lookHere then lookHere:GenerateMenu() end
-		if picker then picker:GenerateMenu() end
 	end
 
 	local function RefreshPlaces()
@@ -1962,8 +2137,7 @@ function ns.CreateTintStylePanel(kit, which)
 	canvas:SetScript("OnHide", function()
 		if nowTicker then nowTicker:Cancel(); nowTicker = nil end
 		ns.SetTintPreview(false)
-		draft, hoverKey, editing, pickedPhase = nil, nil, nil, nil
-	end)
+		draft, hoverKey, editing, pickedPhase = nil, nil, nil, nil	end)
 	end
 	ns.LazyPageBody(canvas, pageInfo.page, MakeBody)
 	canvas:Hide()

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Zones page: zone, subzone and a better place picker</title>
+<style>
+body{background:#14110d;color:#ddd;font:13px Georgia,serif;margin:24px}
+h1{font-size:16px;margin:0 0 4px}
+h2{font-size:14px;color:#e0b050;margin:0 0 4px}
+.cap{color:#9a9288;font-size:12px;margin:0 0 10px;max-width:520px}
+.row{display:flex;gap:36px;flex-wrap:wrap;align-items:flex-start;margin-bottom:28px}
+.page{width:520px;background:#0f0d0a;border:1px solid #3a3228;padding:12px;border-radius:6px}
+.card{background:#1d1a15;border:1px solid #4a4237;border-radius:6px;padding:12px 14px;margin-bottom:8px}
+.gold{color:#e0b050}.dim{color:#9a9288;font-size:12px}
+.top{display:flex;gap:10px;align-items:center}
+.sw{width:34px;height:34px;border-radius:7px;border:1px solid #6b6455;background:#fff;flex:none}
+.sw.s{width:14px;height:14px;border-radius:3px}
+.name{font-size:16px;color:#e0b050}
+.pill{background:#2a251d;border:1px solid #5a5040;border-radius:5px;height:22px;line-height:20px;padding:0 10px;font-size:12px;color:#ddd;display:inline-block}
+.pill.on{border-color:#e0b050;color:#e0b050}
+.right{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.t{background:#0d0c0b;border:1px solid #3a3228;border-radius:5px;padding:4px 7px;display:flex;gap:6px;align-items:center;font-size:12px;height:20px}
+.t.on{border-color:#e0b050;color:#e0b050}
+.more{color:#e0b050;margin:12px 0 8px;font-size:13px}
+.sl{height:6px;background:#2a251d;border-radius:3px;margin:8px 0;position:relative}
+.sl i{position:absolute;left:0;top:0;height:6px;background:#d4a017;border-radius:3px}
+.dd{background:#0d0c0b;border:1px solid #4a4237;border-radius:5px;height:26px;line-height:26px;padding:0 8px;font-size:12px;display:flex;align-items:center;gap:8px}
+.dd b{margin-left:auto;color:#e0b050;font-weight:normal}
+.lbl{font-size:11px;color:#9a9288;margin-bottom:2px}
+.two{display:flex;gap:8px}.two>div{flex:1}
+.note{margin-top:8px;color:#9a9288;font-size:12px;max-width:520px}
+.tier{display:flex;gap:10px;align-items:center;padding:8px 0}
+.tier+.tier{border-top:1px solid #3a3228}
+.tier .who{width:150px}
+.tier .who .k{font-size:11px;color:#9a9288}
+.tier .who .v{color:#e0b050;font-size:14px}
+.tier .mood{flex:1}
+.tier .st{width:120px}
+.seg{display:flex;border:1px solid #5a5040;border-radius:5px;overflow:hidden;width:max-content}
+.seg span{padding:3px 14px;font-size:12px;background:#2a251d}
+.seg span.on{background:#3a2f12;color:#e0b050}
+.srch{background:#0d0c0b;border:1px solid #e0b050;border-radius:5px;height:26px;line-height:26px;padding:0 8px;color:#9a9288;font-size:12px}
+.list{margin-top:8px;max-height:none}
+.grp{color:#e0b050;font-size:11px;letter-spacing:.5px;margin:8px 0 3px}
+.it{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:4px;font-size:12px}
+.it:hover,.it.on{background:#2a251d}
+.it.on{color:#e0b050}
+.it .dot{width:10px;height:10px;border-radius:2px;border:1px solid #6b6455;flex:none}
+.it .r{margin-left:auto;color:#9a9288;font-size:11px}
+.it.sub{padding-left:28px;color:#bbb}
+.drawer{border:1px solid #4a4237;border-radius:6px;background:#15130f;padding:8px;margin-top:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+</style></head><body>
+<h1>Zones page: zone and subzone, and a better place picker</h1>
+<p class="cap">In the game a place has two levels: the zone (Elwynn Forest) and the subzone inside it (Goldshire, Lion's Pride Inn). Today that is the "Whole zone / Just Lion's Pride Inn" chips. These make the two levels visible rows.</p>
+
+<div class="row">
+
+<div><h2>1: two rows, Zone and Subzone</h2>
+<p class="cap">Both are always on view. The Subzone row says "Same as zone" until you give it its own mood, so you see what you inherit.</p>
+<div class="page">
+ <div class="card">
+  <div class="top"><div><div class="lbl">Place</div><div class="dd" style="width:230px">Where you are<b>&#9662;</b></div></div>
+   <span class="dim right">Elwynn Forest &#8250; Lion's Pride Inn</span></div>
+  <div style="margin-top:8px">
+   <div class="tier"><div class="who"><div class="k">ZONE</div><div class="v">Elwynn Forest</div></div>
+    <div class="mood"><div class="dd"><span class="sw s" style="background:#f0f7dc"></span>Forest<b>&#9662;</b></div></div>
+    <div class="st"><div class="lbl">Strength: 100%</div><div class="sl"><i style="width:100%"></i></div></div></div>
+   <div class="tier"><div class="who"><div class="k">SUBZONE</div><div class="v">Lion's Pride Inn</div></div>
+    <div class="mood"><div class="dd"><span class="sw s" style="background:#f0f7dc"></span>Same as zone<b>&#9662;</b></div></div>
+    <div class="st"><div class="lbl">Strength: 100%</div><div class="sl"><i style="width:100%"></i></div></div></div>
+  </div>
+ </div>
+ <div class="more">+ More</div>
+</div>
+<p class="note">Clear, nothing hidden. Costs one more row; most players only ever touch the Zone row.</p>
+</div>
+
+<div><h2>2: a Zone | Subzone switch</h2>
+<p class="cap">One mood row, one strength. The switch says which level you are editing. The other level is a short line under it.</p>
+<div class="page">
+ <div class="card">
+  <div class="top"><div><div class="lbl">Place</div><div class="dd" style="width:230px">Where you are<b>&#9662;</b></div></div>
+   <div class="seg right"><span>Zone</span><span class="on">Lion's Pride Inn</span></div></div>
+  <div class="two" style="margin-top:12px;align-items:flex-end">
+   <div><div class="lbl">Mood</div><div class="dd"><span class="sw s" style="background:#f0f7dc"></span>Same as Elwynn Forest<b>&#9662;</b></div></div>
+   <div><div class="lbl">Strength here: 100%</div><div class="sl"><i style="width:100%"></i></div></div>
+  </div>
+  <div class="dim" style="margin-top:6px">Elwynn Forest (zone): Forest, 100%</div>
+ </div>
+ <div class="more">+ More</div>
+</div>
+<p class="note">Same size as the page now. The switch is the old "Whole zone / Just ..." chips, as a proper control with the zone's own mood echoed under it.</p>
+</div>
+
+</div>
+
+<h1>The place picker</h1>
+<p class="cap">Now: one flat list of every zone, A to Z, with no search and Blizzard's "***On Map Dungeon***" and "UNUSED" entries in it. Both ideas below fix that.</p>
+
+<div class="row">
+
+<div><h2>P1: search + groups, in a drawer</h2>
+<p class="cap">Type to filter. With nothing typed: Where you are, then the places you changed, then the zones by continent (folded). Picking a zone shows its subzones under it.</p>
+<div class="page">
+ <div class="card">
+  <div class="lbl">Place</div><div class="dd" style="border-color:#e0b050">Where you are<b>&#9652;</b></div>
+  <div class="drawer">
+   <div class="srch">Search zones and places...</div>
+   <div class="list">
+    <div class="it on"><span class="dot" style="background:#f0f7dc"></span>Where you are<span class="r">Lion's Pride Inn</span></div>
+    <div class="grp">YOU CHANGED (3)</div>
+    <div class="it"><span class="dot" style="background:#cfe1f5"></span>Dun Morogh<span class="r">Snow</span></div>
+    <div class="it"><span class="dot" style="background:#bfa890"></span>Ironforge &#8250; The Great Forge<span class="r">Forge</span></div>
+    <div class="it"><span class="dot" style="background:#fff"></span>Stormwind City<span class="r">Built-in</span></div>
+    <div class="grp">ZONES</div>
+    <div class="it">&#9656; Eastern Kingdoms<span class="r">38</span></div>
+    <div class="it">&#9662; Kalimdor<span class="r">41</span></div>
+    <div class="it sub">Ashenvale</div>
+    <div class="it sub">Azshara</div>
+    <div class="it sub">Darkshore</div>
+    <div class="it">&#9656; Outland<span class="r">7</span></div>
+    <div class="it">&#9656; Northrend<span class="r">10</span></div>
+   </div>
+  </div>
+ </div>
+</div>
+<p class="note">Fast for both kinds of player: "I want this place" (type 3 letters) and "show me what I changed". Dungeon and unused entries are left out.</p>
+</div>
+
+<div><h2>P2: with a search, the subzones show too</h2>
+<p class="cap">Typing "inn" finds places at both levels, each tagged with its zone, and a dot shows its mood. One click opens the page for that place.</p>
+<div class="page">
+ <div class="card">
+  <div class="lbl">Place</div><div class="dd" style="border-color:#e0b050">Where you are<b>&#9652;</b></div>
+  <div class="drawer">
+   <div class="srch" style="color:#ddd">inn|</div>
+   <div class="list">
+    <div class="grp">SUBZONES</div>
+    <div class="it on"><span class="dot" style="background:#f0f7dc"></span>Lion's Pride Inn<span class="r">Elwynn Forest</span></div>
+    <div class="it"><span class="dot" style="background:#fff"></span>Gallows' End Tavern<span class="r">Duskwood</span></div>
+    <div class="it"><span class="dot" style="background:#fff"></span>Scarlet Raven Tavern<span class="r">Duskwood</span></div>
+    <div class="it"><span class="dot" style="background:#fff"></span>Thunderbrew Distillery<span class="r">Dun Morogh</span></div>
+    <div class="grp">ZONES</div>
+    <div class="it"><span class="dot" style="background:#fff"></span>Winterspring<span class="r">Kalimdor</span></div>
+   </div>
+  </div>
+  <div class="chips"><span class="pill">&#8592; Where you are</span><span class="pill on">Lion's Pride Inn</span><span class="pill">Elwynn Forest</span></div>
+ </div>
+</div>
+<p class="note">The small chips under it are the path: hit "Elwynn Forest" to move up to the zone, "Where you are" to jump back.</p>
+</div>
+
+</div>
+</body></html>
