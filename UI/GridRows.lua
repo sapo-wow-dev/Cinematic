@@ -1119,6 +1119,8 @@ function ns.GridTable(content, columnTop, rows, kit)
 		end
 		local row = ns.GridRow(kit, content, LABEL_WIDTH, LAYOUT, spec)
 		row.debugName = item.label -- (for the dev copy's page timing)
+		-- (The mouse on the row brings its frames up with an outline, RowPeek.lua.)
+		if ns.PeekRegister then ns.PeekRegister(row, item, LABEL_WIDTH) end
 		-- (item.value(): a game setting the row goes with, after its name, kept
 		-- up with the dot: "Self highlight: Off" in red. Its tip says what it is.)
 		if item.value then

@@ -22,6 +22,7 @@
 Modules.lua
 Checks.lua
 FrameGuess.lua
+FrameCensus.lua
 FadeDetached.lua
 Locales\Locales.lua
 Locales\deDE.lua
@@ -42,11 +43,14 @@ PerfMode.lua
 Migrations.lua
 Skin.lua
 UI\GridRows.lua
+UI\RowPeek.lua
+UI\FrameScan.lua
 UI\RuleCatalog.lua
 UI\RuleEditor.lua
 UI\HideUI.lua
 AddonSupport.lua
 UI\FrameLinks.lua
+FrameMaps.lua
 Support\Details.lua
 Support\CooldownManagerCentered.lua
 Support\ForeverEnhancedCooldownManager.lua

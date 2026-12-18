@@ -7681,6 +7681,8 @@ function ns.EnsureTables()
 	ns.db.addonFrames = ns.db.addonFrames or {} -- Advanced Frames page: key -> false when switched off
 	ns.db.addonSupportOff = ns.db.addonSupportOff or {} -- the same, a supported addon's support: addon -> true (the account's)
 	ns.db.conflictPicks = ns.db.conflictPicks or {} -- Addon Conflicts: row id -> "theirs", "ours" or "both" (the account's)
+	ns.db.frameMethods = ns.db.frameMethods or {} -- Addon Conflicts: row id -> how its frame is held (Conflicts.lua, absent = Auto; the account's)
+	ns.db.frameMaps = ns.db.frameMaps or {} -- Addons > Frames, Scan frames: addon folder -> the frames you turned on from a scan (FrameMaps.lua; the account's)
 	ns.db.clashesFound = ns.db.clashesFound or {} -- Addon Conflicts: frame name -> addon folder found fighting its fade (Conflicts.lua)
 	ns.db.addonFights = ns.db.addonFights or {} -- Addon Conflicts: an Addons row's key -> its addon folder, once its frames were seen setting their own alpha against the fade (Conflicts.lua; empty to start with, so nothing changes for anyone till it happens)
 	-- Keybinds page, Frames tab: rows hidden by their key, row key -> "hide" (the account's; Frames.lua)

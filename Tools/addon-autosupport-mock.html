@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Addon auto-support: Scan frames, hover tour, fight rows with Method (mock)</title>
+<meta name="claude:search" content="Interactive mock of a game UI addon's Addons menu: a Frames page with a Scan frames button and result list per addon (owner, state, guess), a hover tour overlay, and Conflicts rows showing what was fought, who, how sure and a Method dropdown (Auto, On the tick, Reactive, Wrap parent, Hold). Dark gold game-menu look. Also called a settings page mockup.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--gold2:#c9a227;--dim:#9b9684;--card:#1f1d14;--card2:#26231a;--line:#3d3826;--warn:#f0a93b;--ok:#6fd38a;--bad:#e58b72;--txt:#e9e2c8}
+*{box-sizing:border-box}
+body{background:radial-gradient(1200px 500px at 50% -100px,#2a2412 0,#0b0c0f 70%) fixed;color:var(--txt);font:14px "Friz Quadrata TT",Georgia,"Segoe UI",serif;margin:0;padding:22px 16px 40px}
+.win{max-width:1000px;margin:0 auto;background:linear-gradient(#1b1a12,#121109);border:1px solid #5a4b1c;border-radius:10px;padding:18px 20px 24px;box-shadow:0 20px 60px #000b}
+.crumb{color:var(--dim);font-size:12px}.crumb b{color:var(--gold);font-weight:normal}
+.views{display:flex;gap:6px;margin:12px 0 0;font:12px system-ui;color:var(--dim);align-items:center;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}
+.views button{background:#15140e;color:#bdb79d;border:1px solid var(--line);border-radius:14px;padding:3px 12px}
+.views button.cur{color:#1a1500;background:var(--gold);border-color:var(--gold)}
+.tabs{display:flex;gap:6px;margin:14px 0}
+.tab{padding:5px 18px;border-radius:7px;font-size:13px;color:var(--dim);border:1px solid transparent}
+.tab.cur{color:var(--gold);background:#2c2512;border-color:#6b5a1e}
+.note{font:12px system-ui;color:var(--dim);margin:6px 0 12px;line-height:1.5}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.btn{background:#2c2512;color:var(--gold);border:1px solid #6b5a1e;border-radius:7px;padding:6px 16px;font:13px system-ui}
+.btn:hover{background:#3a3015}.btn.ghost{background:#100f09;color:#bdb79d;border-color:#4b4326}
+.btn[disabled]{opacity:.4;cursor:default}
+.chk{font:12px system-ui;color:var(--dim);display:flex;gap:6px;align-items:center}
+.prog{height:6px;border-radius:3px;background:#100f09;border:1px solid var(--line);flex:1;min-width:120px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--gold2);transition:width .15s}
+.grp{border:1px solid var(--line);border-radius:9px;background:linear-gradient(90deg,var(--card),var(--card2));margin-bottom:10px;overflow:hidden}
+.gh{display:flex;gap:10px;align-items:center;padding:9px 12px;cursor:pointer}
+.gh b{font-weight:normal;font-size:14px}.gh .sub{font:11px system-ui;color:var(--dim)}
+.gh .sp{flex:1}
+.badge{font:10px system-ui;letter-spacing:.04em;text-transform:uppercase;border-radius:10px;padding:2px 8px;border:1px solid}
+.b-ok{color:var(--ok);border-color:#2f6b40}.b-w{color:var(--warn);border-color:#6e4e14}.b-g{color:#8fd0ff;border-color:#2c5a78}.b-d{color:#9a9580;border-color:#3d3826}
+.fr{display:grid;grid-template-columns:22px 1.6fr 100px 90px 1.2fr 120px;gap:8px;align-items:center;padding:6px 12px;border-top:1px solid #2c2a20;font:12.5px system-ui}
+.fr.h{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.04em;background:#15140e}
+.fr .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}
+.fr .nm small{color:var(--dim)}
+.sel{display:flex;align-items:center;gap:8px;background:#100f09;border:1px solid #4b4326;border-radius:7px;padding:4px 9px;color:var(--txt);font:12.5px system-ui;position:relative}
+.sel:hover{border-color:var(--gold2)}.sel .t{flex:1}.sel .c{color:#8a835f;font-size:10px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}
+.guess{color:#d9b97a}.sure{color:var(--ok)}
+.menu{position:absolute;z-index:30;left:0;top:30px;background:#16140c;border:1px solid #7a6620;border-radius:9px;padding:6px;box-shadow:0 14px 40px #000c;min-width:300px}
+.menu div{padding:6px 10px;border-radius:6px;font:13px system-ui;cursor:pointer}
+.menu div small{display:block;color:var(--dim);font-size:11px;margin-top:1px}
+.menu div:hover{background:#2c2512}.menu div.off{opacity:.4;cursor:default}.menu div.off:hover{background:none}
+.menu div.cur{color:var(--gold)}
+/* conflicts */
+.card{position:relative;background:linear-gradient(90deg,var(--card),var(--card2));border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:9px;padding:10px 12px;margin-bottom:10px}
+.card.dep{border-left-color:#8fd0ff}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top b{font-weight:normal;font-size:14px}.top .sub{font:11px system-ui;color:var(--dim)}
+.who3{display:flex;gap:0;margin-left:auto}
+.who3 span{font:12px system-ui;padding:4px 12px;border:1px solid #4b4326;background:#100f09;color:#bdb79d;cursor:pointer}
+.who3 span:first-child{border-radius:7px 0 0 7px}.who3 span:last-child{border-radius:0 7px 7px 0}
+.who3 span+span{border-left:0}.who3 span.cur{background:#3a3015;color:var(--gold);border-color:#6b5a1e}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 6px}
+.fact{background:#100f09;border:1px solid #2f2c1f;border-radius:7px;padding:6px 9px;font:12px system-ui}
+.fact i{display:block;font-style:normal;color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.meth{display:flex;gap:10px;align-items:center;margin-top:8px;font:12px system-ui;color:var(--dim);flex-wrap:wrap}
+.meth .sel{min-width:200px}
+.why{margin-top:8px;padding:7px 11px;border-radius:7px;background:#3a2a0f;border:1px solid #6e4e14;color:#ffd9a0;font:12.5px system-ui}
+.why.ok{background:#12301c;border-color:#2f6b40;color:#bfeacb}
+.spark{display:flex;align-items:flex-end;gap:2px;height:30px}
+.spark i{width:5px;background:var(--warn);border-radius:1px}
+.sw2{width:34px;height:18px;border-radius:9px;background:#2e6b3e;position:relative;border:1px solid #4a9a5e;display:inline-block;vertical-align:middle}
+.sw2:after{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#d8f5de}
+/* screen preview + hover outlines (Part H) */
+.pv{position:sticky;top:8px;z-index:5;height:150px;border-radius:9px;overflow:hidden;border:1px solid var(--line);margin:0 0 12px;background:linear-gradient(180deg,#3a5a7a 0,#6c8b9a 45%,#4c6a45 45%,#22351f 100%)}
+.pv .cap{position:absolute;left:8px;top:6px;font:10px system-ui;color:#fffc;text-shadow:0 1px 2px #000;letter-spacing:.04em;text-transform:uppercase}
+.pv .g{position:absolute;background:#17150b99;border:1px solid #ffffff22;border-radius:4px;font:9px system-ui;color:#fff9;padding:2px 4px;overflow:hidden;white-space:nowrap}
+.pv .o{position:absolute;display:none;pointer-events:none}
+.pv .o i{position:absolute;inset:-3px;border:2px solid var(--gold);border-radius:4px;animation:pl .7s ease-in-out infinite alternate}
+.pv .o.ghost i{border-style:dashed;opacity:.6;animation:none}
+.pv .o.off i{border-color:#8fd0ff}
+.pv .o.dep i{border:1px dashed #ffd100aa;animation:none}
+.pv .o em{position:absolute;left:-3px;top:calc(100% + 5px);font:10px system-ui;font-style:normal;color:var(--gold);white-space:nowrap;text-shadow:0 1px 2px #000}
+.pv .o.off em{color:#8fd0ff}
+@keyframes pl{from{opacity:1}to{opacity:.45}}
+.fr:hover,.card:hover{border-color:#6b5a1e;background:#ffd10010}
+/* tour */
+.scene{position:relative;height:300px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(180deg,#3a5a7a 0,#6c8b9a 40%,#4c6a45 40%,#22351f 100%)}
+.fk{position:absolute;background:#17150bdd;border:1px solid #7b6a2c;border-radius:6px;font:11px system-ui;color:#f0e6b8;padding:6px 9px;transition:.15s}
+.fk.done{border-color:#2f8f50;color:#bfeacb}
+.fk.next{border-color:var(--gold);box-shadow:0 0 0 3px #ffd10066,0 0 18px #ffd100aa}
+.fk .tick{color:var(--ok);margin-right:4px}
+.reveal{position:absolute;opacity:0;transition:.2s}
+.tourbox{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#0e0d08f0;border:1px solid #7a6620;border-radius:9px;padding:9px 14px;font:12.5px system-ui;min-width:420px;text-align:center}
+.tourbox b{color:var(--gold);font-weight:normal}
+.cursor{position:absolute;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #fff;transform:rotate(-30deg);filter:drop-shadow(0 1px 2px #000);pointer-events:none;transition:left .25s,top .25s}
+.legend{font:12px system-ui;color:var(--dim);margin-top:10px;line-height:1.7}
+.legend b{color:var(--txt);font-weight:normal}
+.pane{display:none}.pane.cur{display:block}
+</style></head><body>
+<div class="win">
+<div class="crumb">Cinematic &rsaquo; <b>Addons</b> &rsaquo; <span id="crumb">Frames</span></div>
+<div class="views">View:
+ <button data-v="scan" class="cur">1 Scan frames</button>
+ <button data-v="tour">2 Hover tour</button>
+ <button data-v="conf">3 Conflicts: fights + Method</button>
+ <button data-v="greyed">4 Method that can't work</button>
+ <button data-v="stale">5 Out-of-date map</button>
+</div>
+<div class="tabs"><div class="tab">General</div><div class="tab" id="tabC">Conflicts</div><div class="tab cur" id="tabF">Frames</div></div>
+
+<!-- 1 SCAN -->
+<div class="pane cur" id="p-scan">
+ <div class="note">Finds the frames other addons made, hidden ones too, so Cinematic can fade them with the rest of your UI. Nothing is changed until you tick a frame. Takes a few seconds; it reads your UI and writes nothing to it.</div>
+ <div class="bar">
+  <button class="btn" id="scanBtn">Scan frames</button>
+  <button class="btn ghost" id="tourBtn" disabled>Hover tour</button>
+  <label class="chk"><input type="checkbox" checked> Only addons that are loaded</label>
+  <div class="prog"><i id="prog"></i></div><span class="chk" id="progT">Not scanned</span>
+ </div>
+ <div class="pv" id="pv1"><div class="cap">Your screen: point at a row to see its frame</div></div>
+ <div id="results"></div>
+ <div class="legend"><b>Shown</b> = on screen now. <b>Hidden</b> = exists, not shown. <b>Hover</b> = appeared only when the mouse was over something (found by the tour).
+ <b>Sure</b> = the game itself says which addon made it. <span class="guess">Guess</span> = worked out from where it sits or its name; it is not turned on until you tick it.</div>
+</div>
+
+<!-- 2 TOUR -->
+<div class="pane" id="p-tour">
+ <div class="note">The game can't move your mouse, so the tour shows where to point. It only reads what is under the cursor. Not offered with a gamepad.</div>
+ <div class="scene" id="scene">
+  <div class="fk" style="left:14px;top:12px" data-t="0">EllesmereUIPlayerFrame</div>
+  <div class="fk" style="left:230px;top:12px" data-t="1">EllesmereUITargetFrame</div>
+  <div class="fk" style="right:14px;top:12px" data-t="2">Minimap holder</div>
+  <div class="fk" style="left:14px;bottom:70px" data-t="3">Chat tab strip</div>
+  <div class="fk" style="left:40%;bottom:130px" data-t="4">Action bar 1</div>
+  <div class="reveal" id="rv" style="left:40%;bottom:164px"><div class="fk next" style="position:static;display:inline-block">Bar flyout (hover-only)</div></div>
+  <div class="cursor" id="cur" style="left:30px;top:30px"></div>
+  <div class="tourbox"><div id="tourT"><b>Spot 1 of 5</b>: put the mouse over the highlighted box.</div>
+   <div style="margin-top:7px"><button class="btn ghost" id="tourNext">Simulate: mouse over it</button> <button class="btn ghost" id="tourSkip">Skip</button> <button class="btn ghost" id="tourStop">Stop</button></div></div>
+ </div>
+ <div class="legend">Each spot is ticked after the mouse has been over it for a moment. When something <b>appears</b> as the mouse arrives (the bar flyout), it is recorded as <b>Hover</b>, with the frame that caused it, so it can fade and come back with the rest.</div>
+</div>
+
+<!-- 3 CONFLICTS -->
+<div class="pane" id="p-conf">
+ <div class="note">A row appears when another addon keeps writing to a frame Cinematic is fading. Now it names <b>what</b> was fought, not only alpha. Who wins (Theirs / Ours / Both) is the same as today; <b>Method</b> is how Ours is enforced and is under Advanced.</div>
+ <div class="pv" id="pv2"><div class="cap">Your screen: point at a row to see its frame</div></div>
+ <div class="card" data-o="EllesmereUITargetFrame" data-dep="">
+  <div class="top"><div><b>EllesmereUITargetFrame</b><div class="sub">EllesmereUI &middot; <span class="sure">sure</span> (stack named it twice)</div></div>
+   <div class="who3" data-g="1"><span>Theirs</span><span class="cur">Ours</span><span>Both</span></div></div>
+  <div class="facts">
+   <div class="fact"><i>Fought</i>Alpha</div>
+   <div class="fact"><i>Kind</i>Ping-pong (flicker)</div>
+   <div class="fact"><i>Rate</i>41 a second at peak</div>
+   <div class="fact"><i>Last minute</i><div class="spark" id="sp1"></div></div>
+  </div>
+  <div class="meth">Method <div class="sel" data-m="m1" style="cursor:pointer"><span class="t">Auto: Reactive</span><span class="c">&#9660;</span></div>
+   <span>Auto chose <b style="color:var(--txt);font-weight:normal">Reactive</b> because it sets alpha right after ours, 41 a second.</span></div>
+ </div>
+ <div class="card" data-o="GlassChatFrame1Tab">
+  <div class="top"><div><b>GlassChatFrame1Tab</b><div class="sub">Glass &middot; <span class="sure">sure</span> (its row)</div></div>
+   <div class="who3"><span>Theirs</span><span class="cur">Ours</span><span>Both</span></div></div>
+  <div class="facts">
+   <div class="fact"><i>Fought</i>Shown (Show again)</div>
+   <div class="fact"><i>Kind</i>Show-time write</div>
+   <div class="fact"><i>Rate</i>6 in 10 seconds</div>
+   <div class="fact"><i>Last minute</i><div class="spark" id="sp2"></div></div>
+  </div>
+  <div class="meth">Method <div class="sel" data-m="m2" style="cursor:pointer"><span class="t">Auto: Reactive + show</span><span class="c">&#9660;</span></div></div>
+ </div>
+ <div class="card dep" data-o="MinimapCluster" data-dep="LeaPlusMinimapBar,QuestieMapButton,TitanPanelBarButton">
+  <div class="top"><div><b>Used by another addon</b><div class="sub">No fight. Cinematic fades <b style="font-weight:normal">MinimapCluster</b>; these sit on it and go with it.</div></div></div>
+  <div class="facts" style="grid-template-columns:repeat(3,1fr)">
+   <div class="fact"><i>Anchored to it</i>Leatrix_PlusMinimapBar</div>
+   <div class="fact"><i>Anchored to it</i>QuestieMapButton</div>
+   <div class="fact"><i>Anchored to it</i>TitanPanelBarButton</div>
+  </div>
+  <div class="meth"><button class="btn ghost">Fade these too</button><span>They keep their own place; they just come and go with the minimap.</span></div>
+ </div>
+ <div class="legend"><b>Auto</b> picks from what it saw, tells you why, and a method you pick always wins. Saved for the account; <b>Default</b> goes back to Auto.</div>
+</div>
+
+<!-- 4 GREYED -->
+<div class="pane" id="p-greyed">
+ <div class="note">A method that can't work on this frame is shown with the reason instead of vanishing (open question 3: grey with reason, or hide).</div>
+ <div class="card">
+  <div class="top"><div><b>ElvUF_Player</b><div class="sub">ElvUI &middot; <span class="sure">sure</span></div></div>
+   <div class="who3"><span>Theirs</span><span class="cur">Ours</span><span>Both</span></div></div>
+  <div class="facts">
+   <div class="fact"><i>Fought</i>Alpha</div><div class="fact"><i>Kind</i>Their own fade</div>
+   <div class="fact"><i>Rate</i>5 a second</div><div class="fact"><i>Last minute</i><div class="spark" id="sp3"></div></div>
+  </div>
+  <div class="meth">Method <div class="sel" data-m="m3" style="cursor:pointer"><span class="t">Auto: Relative</span><span class="c">&#9660;</span></div></div>
+  <div class="why">Why Reactive is greyed: ElvUI hooks this frame, so Cinematic can't set a secret alpha on it in a fight. Relative follows its fade instead.</div>
+ </div>
+</div>
+
+<!-- 5 STALE -->
+<div class="pane" id="p-stale">
+ <div class="note">The shipped or saved map of an addon is checked once at login. A map that no longer fits the addon says so before a player has to.</div>
+ <div class="grp"><div class="gh"><span class="dot" style="background:var(--warn)"></span><b>FlareUI</b><span class="sub">map made for 6.13, installed 6.15</span><span class="sp"></span><span class="badge b-w">Map out of date</span></div>
+  <div style="padding:9px 12px;font:12.5px system-ui;border-top:1px solid #2c2a20;line-height:1.6">
+   <b style="color:var(--warn);font-weight:normal">9 of 22 frames from the map are gone</b> (FlareUIPlayerFrame, FlareUIBar2&hellip;). Those are no longer faded. The other 13 still work.<br>
+   <button class="btn" style="margin-top:6px">Scan FlareUI again</button> <button class="btn ghost" style="margin-top:6px">Show the 9 frames</button></div></div>
+ <div class="grp"><div class="gh"><span class="dot" style="background:var(--ok)"></span><b>DaylightUI</b><span class="sub">map made for 2.2.7, installed 2.2.7</span><span class="sp"></span><span class="badge b-ok">Map fits</span></div></div>
+</div>
+
+</div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+// views
+function view(v){$$('.views button').forEach(b=>b.classList.toggle('cur',b.dataset.v===v));
+ $$('.pane').forEach(p=>p.classList.remove('cur'));$('#p-'+v).classList.add('cur');
+ const c=(v==='conf'||v==='greyed');$('#tabC').classList.toggle('cur',c);$('#tabF').classList.toggle('cur',!c);
+ $('#crumb').textContent=c?'Conflicts':'Frames';closeMenu()}
+$$('.views button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+// scan data
+const DATA=[
+ {a:'EllesmereUI',v:'6.2.1',f:[['EllesmereUIPlayerFrame','Shown','player','sure',1],['EllesmereUITargetFrame','Shown','target','sure',1],['EllesmereUIChatBG1','Shown','chat','sure',1],['EllesmereUIBar1Flyout','Hover','mainbar','guess',0],['(unnamed) tab strip','Shown','chat','guess',0],['EllesmereUIOptions','Hidden','(window, left alone)','sure',0]]},
+ {a:'Glass',v:'1.4.0',f:[['GlassFrame','Shown','chat','sure',1],['GlassChatFrame1Tab','Shown','chat','sure',1],['GlassEditBox','Hidden','(left alone)','sure',0]]},
+ {a:'Leatrix_Plus',v:'3.0.4',f:[['LeaPlusMinimapBar','Shown','minimap','guess',0],['LeaPlusHoverPanel','Hover','minimap','guess',0]]}];
+const B={Shown:'b-ok',Hidden:'b-d',Hover:'b-g'};
+function render(){const r=$('#results');r.innerHTML='';DATA.forEach((d,i)=>{
+ const g=document.createElement('div');g.className='grp';
+ const on=d.f.filter(x=>x[4]).length;
+ g.innerHTML=`<div class="gh" data-i="${i}"><span style="color:var(--gold)">${i==0?'&#9662;':'&#9656;'}</span><b>${d.a}</b><span class="sub">${d.v} &middot; ${d.f.length} frames found, ${on} turned on</span><span class="sp"></span><span class="badge b-ok">Map fits</span></div>`+
+ (i==0?`<div class="fr h"><span></span><span>Frame</span><span>Now</span><span>Made by</span><span>Fades with</span><span></span></div>`+
+ d.f.map(x=>`<div class="fr" data-o="${x[0]}" data-st="${x[1]}" data-on="${x[4]}"><input type="checkbox" ${x[4]?'checked':''} ${x[1]=='Hidden'?'':''}><span class="nm">${x[0]}</span><span><span class="badge ${B[x[1]]}">${x[1]}</span></span><span class="${x[3]=='sure'?'sure':'guess'}">${x[3]=='sure'?'Sure':'Guess'}</span><span><div class="sel"><span class="t">${x[2]}</span><span class="c">&#9660;</span></div></span><span style="color:var(--dim);font-size:11px">${x[1]=='Hover'?'found by the tour':''}</span></div>`).join(''):'');
+ r.appendChild(g)});
+ const sh=document.createElement('div');sh.className='bar';sh.style.marginTop='8px';
+ sh.innerHTML='<button class="btn">Turn on ticked frames</button><button class="btn ghost">Share this map</button><span class="chk">Saved for your account. Cinematic\'s own reviewed lists always win over yours.</span>';r.appendChild(sh)}
+$('#scanBtn').onclick=()=>{let n=0;const t=setInterval(()=>{n+=8;$('#prog').style.width=Math.min(n,100)+'%';$('#progT').textContent='Reading frames '+Math.min(n,100)+'%';
+ if(n>=100){clearInterval(t);$('#progT').textContent='3 addons, 11 frames (4 hidden or hover), 1,942 frames read in 0.4 s';$('#tourBtn').disabled=false;render()}},90)};
+$('#tourBtn').onclick=()=>view('tour');
+// tour
+const spots=$$('.fk[data-t]');let at=0;
+function mark(){spots.forEach((s,i)=>{s.classList.toggle('next',i===at);s.classList.toggle('done',i<at);
+ s.innerHTML=(i<at?'<span class="tick">&#10003;</span>':'')+s.textContent.replace('\u2713','')});
+ if(at<spots.length){const s=spots[at];$('#cur').style.left=(s.offsetLeft+20)+'px';$('#cur').style.top=(s.offsetTop+12)+'px';
+  $('#tourT').innerHTML=`<b>Spot ${at+1} of ${spots.length}</b>: put the mouse over the highlighted box (${s.textContent.replace('\u2713','')}).`}
+ else $('#tourT').innerHTML='<b>Done.</b> 5 spots, 1 hover-only frame found: Bar flyout. It is on the Frames page as Hover.'}
+$('#tourNext').onclick=()=>{if(at>=spots.length)return;if(at===4){$('#rv').classList.add('on');$('#rv').style.opacity=1}at++;mark()};
+$('#tourSkip').onclick=()=>{if(at<spots.length){at++;mark()}};
+$('#tourStop').onclick=()=>view('scan');
+mark();
+// conflicts: who toggle + sparks + method menus
+$$('.who3').forEach(w=>[...w.children].forEach(s=>s.onclick=()=>{[...w.children].forEach(c=>c.classList.toggle('cur',c===s))}));
+function spark(id,arr){$(id).innerHTML=arr.map(h=>`<i style="height:${h}px"></i>`).join('')}
+spark('#sp1',[8,14,26,30,22,28,30,18,10,24,29,30,16,9]);spark('#sp2',[2,0,0,6,0,0,0,5,0,0,6,0,0,0]);spark('#sp3',[10,12,11,13,10,12,9,12,11,10,12,11,10,13]);
+const METH=[['Auto','What runs today; picks from what it saw.',0],['On the tick','Check in the normal pass only. No hook on their frame. Cheapest; may flicker one pass.',0],['Reactive','Put ours back the moment they set alpha. A hook per write.',0],['Reactive + show','Reactive, and also when they show the frame again.',0],['Wrap parent','Fade the holder above it; their alpha on the child changes nothing visible.',0],['Relative','Follow their own fade and scale ours by it.',0],['Hold','Alpha 0, mouse and keys off, until released.',0],['Leave alone','Same as Theirs, for this frame only.',0]];
+let openFor=null;
+function closeMenu(){$$('.menu').forEach(m=>m.remove());openFor=null}
+$$('[data-m]').forEach(el=>el.onclick=e=>{e.stopPropagation();const same=openFor===el;closeMenu();if(same)return;openFor=el;
+ const m=document.createElement('div');m.className='menu';
+ const greyed=el.dataset.m==='m3';
+ m.innerHTML=METH.map(([n,d])=>{const off=greyed&&(n==='Reactive'||n==='Reactive + show');
+  return `<div class="${off?'off':''}">${n}<small>${off?'Not here: ElvUI hooks this frame (secret alpha in a fight)':d}</small></div>`}).join('');
+ el.appendChild(m);[...m.children].forEach(c=>c.onclick=ev=>{ev.stopPropagation();if(c.classList.contains('off'))return;el.querySelector('.t').textContent=c.firstChild.textContent;closeMenu()})});
+document.addEventListener('click',closeMenu);
+// ---- Part H: hover a row, outline its frame on the screen preview
+// name -> [left%, top%, w%, h%, label when ghost]
+const SC={EllesmereUIPlayerFrame:[2,14,20,18],EllesmereUITargetFrame:[24,14,20,18],EllesmereUIChatBG1:[2,56,26,34],
+ EllesmereUIBar1Flyout:[40,52,22,10,'Appears when the mouse is over the bar'],'(unnamed) tab strip':[2,46,26,8],EllesmereUIOptions:[34,20,32,50,'Window, hidden now'],
+ GlassFrame:[2,56,26,34],GlassChatFrame1Tab:[2,46,12,8],GlassEditBox:[2,92,26,6,'Hidden until you type'],
+ LeaPlusMinimapBar:[74,34,22,7],LeaPlusHoverPanel:[74,44,22,12,'Appears when the mouse is over the minimap'],
+ MinimapCluster:[76,6,20,26],QuestieMapButton:[78,10,6,6],TitanPanelBarButton:[0,0,100,6],Leatrix_PlusMinimapBar:[74,34,22,7]};
+function drawPv(pv){pv.querySelectorAll('.g,.o').forEach(n=>n.remove());
+ const mk=(n,cls)=>{const b=SC[n];if(!b)return null;const d=document.createElement('div');d.className=cls;
+  d.style.cssText=`left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;height:${b[3]}%`;return d};
+ Object.keys(SC).forEach(n=>{const d=mk(n,'g');if(d&&!SC[n][4]){d.textContent=n.replace('EllesmereUI','').replace('Leatrix_Plus','');pv.appendChild(d)}})}
+function outline(pv,name,cls,label){const b=SC[name];if(!b)return;const o=document.createElement('div');o.className='o '+cls;
+ o.style.cssText=`display:block;left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;height:${b[3]}%`;
+ o.innerHTML='<i></i>'+(label?`<em>${label}</em>`:'');pv.appendChild(o)}
+function peek(el){const pv=el.closest('.pane').querySelector('.pv');if(!pv)return;pv.querySelectorAll('.o').forEach(n=>n.remove());
+ const n=el.dataset.o;if(!n)return;const b=SC[n];
+ if(el.classList.contains('dep')){outline(pv,n,'','Cinematic fades this');(el.dataset.dep||'').split(',').forEach(d=>outline(pv,d,'dep',''));return}
+ if(el.classList.contains('card')){outline(pv,n,'', 'Fought: ' );return}
+ const st=el.dataset.st,on=el.dataset.on==='1';
+ if(st==='Shown')outline(pv,n,on?'':'off',on?'Turned on':'Found, not turned on yet');
+ else if(st==='Hover')outline(pv,n,'ghost off',(b&&b[4])||'Appears on hover');
+ else outline(pv,n,'ghost',(b&&b[4])||'Hidden now')}
+document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-o]');if(el)peek(el)});
+document.addEventListener('mouseout',e=>{const el=e.target.closest('[data-o]');if(el&&!el.contains(e.relatedTarget)){const pv=el.closest('.pane').querySelector('.pv');if(pv)pv.querySelectorAll('.o').forEach(n=>n.remove())}});
+drawPv($('#pv1'));drawPv($('#pv2'));
+render();
+</script></body></html>

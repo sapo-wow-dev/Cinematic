@@ -405,6 +405,7 @@ function M.CreateFrame(kind, name, parent, template)
 	local frame = NewObject(kind or "Frame", name, parent)
 	if type(template) == "string" and template:find("Check") then frame.Text = frame:CreateFontString() end
 	frames[#frames + 1] = frame
+	frame._idx = #frames -- (EnumerateFrames: creation order, as the game's list)
 	if type(name) == "string" then _G[name] = frame end
 	return frame
 end
@@ -429,6 +430,10 @@ end
 function M.Install(client)
 	local env = {
 		CreateFrame = M.CreateFrame,
+		EnumerateFrames = function(prev)
+			local nextFrame = frames[(prev and prev._idx or 0) + 1]
+			return nextFrame
+		end,
 		UIParent = M.CreateFrame("Frame", "UIParent"),
 		WorldFrame = M.CreateFrame("Frame", "WorldFrame"),
 		-- (A real frame: the minimap button reads its scale and size as numbers.)

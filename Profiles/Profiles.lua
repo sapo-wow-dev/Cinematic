@@ -36,6 +36,8 @@ local GLOBAL_KEYS = {
 	peeksLog = true, -- (/cine debug peeks log)
 	addonSupportOff = true, -- (Addons page: supported addons switched off, AddonSupport.lua)
 	conflictPicks = true, -- (Addon Conflicts: whose version plays, AddonSupport.lua)
+	frameMethods = true, -- (Addon Conflicts: how a fought frame is held, Conflicts.lua)
+	frameMaps = true, -- (Scan frames: the frames you turned on per addon, FrameMaps.lua)
 	frameForce = true, frameKeysReset = true, frameForceAt = true, keyGroups = true, keyGroupTop = true,
 	keyGroupsSeeded = true, keyGroupsRowKeysMoved = true, frameKeysResetV1 = true, -- (Keybinds page, Frames tab: rows hidden by their key, Frames.lua)
 }

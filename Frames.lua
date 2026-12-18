@@ -834,7 +834,7 @@ local OnOwnSetAlpha = ns.Profiled("Own SetAlpha hook", function(frame, alpha)
 	local entry = alphaHooked[frame]
 	-- (entry.backoff: an addon row's frame set at more than 30 a second is let be
 	-- for 5 s, the pass puts ours back after: ns.NoteAddonFight, Conflicts.lua.)
-	if not entry or entry.settingAlpha or entry.backoff or (entry.gameTile and VisualAlpha(entry) >= 1) then
+	if not entry or entry.settingAlpha or entry.backoff or entry.methodTick or (entry.gameTile and VisualAlpha(entry) >= 1) then
 		return
 	end
 	if ns.AlphaTrace then ns.AlphaTrace(entry, "SetAlpha", alpha) end
@@ -17829,6 +17829,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			or (questTimerUp and entry.group == "questtimer")
 			or (trackerTimerUp and entry.group == "quests" and entry.frame == _G.ObjectiveTrackerFrame)
 			or (petUnhappyUp and entry.name == "PetFrame")
+			-- (The mouse on its row in the settings, UI/RowPeek.lua: up till it leaves.)
+			or (ns.peekFrames and entry.name and ns.peekFrames[entry.name])
 			or (entry.name and ns.KEEP_UP[entry.name] and ns.KEEP_UP[entry.name]() ~= nil)
 			or (flashTestUp and ns.COOLDOWN_BAR_GROUPS[entry.name])
 			or (triggered[row] and not (debuffsOnly and auraOnly[row]

@@ -248,6 +248,15 @@ local function RowGuess(name, rect, hiddenGame)
 	return "own row", "no clue"
 end
 
+-- For the census (FrameCensus.lua): the hidden game frames' spots, worked out
+-- once for a whole census, and the row a frame would follow, with why.
+function ns.GuessSpots() return HiddenGameFrames() end
+function ns.GuessRowFor(frame, name, spots)
+	local left, bottom, width, height = Rect(frame)
+	local rect = left and not IsBigHolder(frame) and { left, bottom, width, height } or nil
+	return RowGuess(name, rect, spots or HiddenGameFrames())
+end
+
 -- The first named frame a few levels into an unnamed one, with its addon:
 -- a hint at whose it is.
 local function NamedInside(frame, depth)

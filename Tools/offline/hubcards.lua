@@ -366,7 +366,7 @@ do
 		bandOf[icon.name] = icon.band
 		if icon.band == "Addons" then lastBand = "Addons" elseif lastBand == "Addons" then afterInfo = false end
 	end
-	for _, name in ipairs({ "Advanced Frames", "Addon Links", "Addon Find Frames", "Addon Not Running", "Addon Support Files" }) do
+	for _, name in ipairs({ "Advanced Frames", "Addon Links", "Addon Find Frames", "Addon Scan Frames", "Addon Not Running", "Addon Support Files" }) do
 		Check(bandOf[name] == "Addons", ("Interface: %s in the Addons band (%s)"):format(name, tostring(bandOf[name])))
 	end
 	for _, name in ipairs({ "Addon Support", "Addon Conflicts" }) do

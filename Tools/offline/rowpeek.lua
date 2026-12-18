@@ -1,0 +1,139 @@
+-- Hover a frames-table row in the settings, its frames come up (UI/RowPeek.lua).
+--   python -I Tools/offline/run.py Tools/offline/rowpeek.lua < /dev/null
+-- PASS or FAIL per check. 2026-12-16.
+local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
+
+local fails = 0
+local function Check(name, got, want)
+	local ok = got == want
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. " (" .. tostring(got) .. ")")
+end
+
+Check("hooks there", type(ns.PeekRegister) == "function" and type(ns.PeekPoll) == "function", true)
+if type(ns.PeekRegister) ~= "function" or type(ns.PeekPoll) ~= "function" then os.exit(1) end
+
+-- A row: a frame whose mouse test we set.
+local function MakeRow()
+	local row = CreateFrame("Frame", nil, UIParent)
+	row.mouse = false
+	row.IsMouseOver = function(self) return self.mouse end
+	return row
+end
+local playerRow, targetRow, artRow = MakeRow(), MakeRow(), MakeRow()
+_G.PlayerFrame = CreateFrame("Frame", "PlayerFrame", UIParent)
+_G.TargetFrame = CreateFrame("Frame", "TargetFrame", UIParent)
+_G.TargetFrame:Hide() -- no target
+
+ns.PeekRegister(playerRow, { key = "player", frames = { "PlayerFrame" } }, 100)
+ns.PeekRegister(targetRow, { key = "target", frames = { "TargetFrame", "NoSuchFrame" } }, 100)
+ns.PeekRegister(artRow, { key = "art" }, 100) -- no frames: not registered
+
+local function State()
+	local key, shown = ns.PeekState()
+	return key, shown
+end
+
+-- (the rows show with their page)
+playerRow:Show() targetRow:Show() artRow:Show()
+local _, shown = State()
+Check("two rows on screen (the one with no frames isn't counted)", shown, 2)
+Check("nothing kept up before the mouse", ns.peekFrames, nil)
+
+playerRow.mouse = true
+ns.PeekPoll()
+Check("player row hovered", (State()), "player")
+Check("player frame kept up", ns.peekFrames and ns.peekFrames.PlayerFrame, true)
+Check("target frame not kept up yet", ns.peekFrames and ns.peekFrames.TargetFrame, nil)
+
+local table1 = ns.peekFrames
+playerRow.mouse, targetRow.mouse = false, true
+ns.PeekPoll()
+Check("moved to the target row", (State()), "target")
+Check("target frame kept up (no target: the ghost outline)", ns.peekFrames and ns.peekFrames.TargetFrame, true)
+Check("an unknown frame name is carried, not an error", ns.peekFrames and ns.peekFrames.NoSuchFrame, true)
+Check("player frame let go", ns.peekFrames and ns.peekFrames.PlayerFrame, nil)
+Check("the same table is reused, no garbage per move", ns.peekFrames == table1, true)
+
+ns.framesWake = nil
+ns.PeekPoll() -- still on the target row: nothing changes, no wake
+Check("same row again: no frames pass woken", ns.framesWake, nil)
+
+targetRow.mouse = false
+ns.PeekPoll()
+Check("mouse away: nothing hovered", (State()), nil)
+Check("mouse away: nothing kept up", ns.peekFrames, nil)
+Check("mouse away: the frames pass woken", ns.framesWake, "row peek")
+
+-- A row listing one thing's variants (the Cast bar's five): an outline for each place
+-- they show in, one; none showing, one ghost. (A user shot 2026-12-16: three boxes.)
+local function Variant(name, shown, left, unplaced)
+	local frame = rawget(_G, name) or CreateFrame("Frame", name, UIParent)
+	_G[name] = frame
+	frame.GetRect = function() return left, 100, 250, 20 end
+	-- (placed: an anchor with a real offset; the game's default, unplaced: 0, 0)
+	frame.GetPoint = function() return "TOPLEFT", UIParent, "TOPLEFT", unplaced and 0 or left, unplaced and 0 or 100 end
+	if shown then frame:Show() else frame:Hide() end
+	return frame
+end
+local function Outlines()
+	local count = 0
+	for i = 1, 6 do
+		local out = ns.PeekOutline(i)
+		if out and out:IsShown() then count = count + 1 end
+	end
+	return count
+end
+local castRow = MakeRow()
+Variant("CastA", false, 300) Variant("CastB", false, 300) Variant("CastC", false, 500)
+Variant("CastD", false, 700) Variant("CastE", false, 900)
+ns.PeekRegister(castRow, { key = "castbar", frames = { "CastA", "CastB", "CastC", "CastD", "CastE" } }, 100)
+castRow.mouse = true
+ns.PeekPoll()
+Check("five hidden variants: one ghost outline, not five", Outlines(), 1)
+castRow.mouse = false
+ns.PeekPoll()
+Check("mouse away: no outlines", Outlines(), 0)
+Variant("CastB", true, 300) Variant("CastC", true, 300) Variant("CastD", true, 700)
+castRow.mouse = true
+ns.PeekPoll()
+Check("three showing, two at one place: an outline for each place, two", Outlines(), 2)
+castRow.mouse = false
+ns.PeekPoll()
+Check("mouse away again: no outlines", Outlines(), 0)
+
+-- Hidden and never placed (the cast bars' default anchor, run q1010 2026-12-17: the
+-- ghost sat in the screen's corner): no ghost at all, and one hung on an unplaced
+-- hidden frame is as unplaced.
+for _, name in ipairs({ "CastA", "CastB", "CastC", "CastD", "CastE" }) do Variant(name, false, 300, true) end
+castRow.mouse = true
+ns.PeekPoll()
+Check("five hidden, all at the default anchor: no ghost", Outlines(), 0)
+Check("one at 0, 0 on the screen is unplaced", ns.PeekUnplaced(_G.CastA), true)
+_G.CastB.GetPoint = function() return "BOTTOM", _G.CastA, "TOP", 0, 18 end
+Check("hung on an unplaced hidden frame: unplaced too", ns.PeekUnplaced(_G.CastB), true)
+Variant("CastC", false, 500)
+Check("a real offset: placed", ns.PeekUnplaced(_G.CastC), false)
+castRow.mouse = false
+ns.PeekPoll()
+castRow.mouse = true
+ns.PeekPoll()
+Check("one hidden frame with a real place among them: its ghost", Outlines(), 1)
+castRow.mouse = false
+ns.PeekPoll()
+
+playerRow.mouse = true
+ns.PeekPoll()
+-- (the stand-in's Hide() runs no scripts, the game's does: run each row's OnHide)
+for _, row in ipairs({ playerRow, targetRow, artRow, castRow }) do
+	row:Hide()
+	local onHide = row:GetScript("OnHide")
+	if onHide then onHide(row) end
+end
+local _, stillShown = State()
+Check("page closed: no rows on screen", stillShown, 0)
+Check("page closed: nothing hovered", (State()), nil)
+Check("page closed: nothing kept up", ns.peekFrames, nil)
+
+print(fails == 0 and "ALL PASS" or ("FAILS: " .. fails))
+os.exit(fails == 0 and 0 or 1)

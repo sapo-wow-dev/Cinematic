@@ -333,11 +333,45 @@ end
 
 -- Its pick put to work: Theirs lets the frame go (the yield below), Ours
 -- follows their SetAlpha at once.
+-- (The Method, ns.FrameMethod below: how Ours is kept. Auto is what ran before
+-- methods: follow their SetAlpha at once. Tick: followed by the pass only, no
+-- hook of ours on their frame. Show: Auto, and a frames pass woken when they show
+-- the frame again. Hold: alpha 0, mouse and keys off, till released. Leave
+-- alone: let go, as Theirs. Hooked ones stay hooked: a hook can't be taken off,
+-- see Frames.lua's OnOwnSetAlpha, so an inert one does nothing.)
+local Ledger -- (the fight ledger, below)
+local showWatched = setmetatable({}, { __mode = "k" })
+local function WatchShow(frame)
+	if showWatched[frame] ~= nil or not frame.HookScript then return end
+	showWatched[frame] = false
+	ns.TimedHookScript("Conflicts.lua", frame, "OnShow", function(self)
+		if showWatched[self] then
+			ns.framesWake = "addon shown again"
+			if ns.WakeTick then ns.WakeTick("addon shown again") end
+		end
+	end)
+end
 local function ApplyClash(clash)
-	local ours = Active(clash) and ClashPick(clash) == "ours"
-	if ours ~= clash.following then
-		ns.FollowOwnAlpha({ clash.name }, true, not ours)
-		clash.following = ours
+	local method = ns.FrameMethod(clash.row)
+	local ours = Active(clash) and ClashPick(clash) == "ours" and method ~= "leave"
+	local frame = _G[clash.name]
+	local hold = ours and method == "hold" and type(frame) == "table" and frame.SetAlpha ~= nil
+	local want = ours and not hold and (method == "tick" and "tick" or "hook") or false
+	if want ~= clash.following then
+		if clash.following then ns.FollowOwnAlpha({ clash.name }, true, true) end
+		if want then ns.FollowOwnAlpha({ clash.name }, want == "hook", false) end
+		clash.following = want
+	end
+	if hold and not clash.holding then
+		Hold(frame)
+		clash.holding = true
+	elseif not hold and clash.holding then
+		if type(frame) == "table" then Release(frame) end
+		clash.holding = false
+	end
+	if type(frame) == "table" and frame.HookScript then
+		WatchShow(frame)
+		showWatched[frame] = ours and method == "show" or false
 	end
 	ns.frameYieldStamp = (ns.frameYieldStamp or 0) + 1
 	-- (The frames pass at once, Core.lua: its SyncSwitches lets the frame go
@@ -371,7 +405,7 @@ end
 
 ns.AddFrameYield(function(frame)
 	local clash = clashOf[frame]
-	if clash and Active(clash) and ClashPick(clash) == "theirs" then return clash.folder end
+	if clash and Active(clash) and (ClashPick(clash) == "theirs" or ns.FrameMethod(clash.row) == "leave") then return clash.folder end
 	return nil
 end)
 
@@ -439,6 +473,7 @@ function ns.OnFrameFought(entry)
 		return
 	end
 	judged[frame] = true
+	Ledger(frame)
 	if ns.NoteFight then ns.NoteFight(name, entry) end -- (Recent's line, Why window)
 	local stats = ns.clashStats
 	if stats then stats.flagged[#stats.flagged + 1] = name end
@@ -447,6 +482,124 @@ function ns.OnFrameFought(entry)
 		listenHooked[frame] = true
 		ns.TimedHook("Conflicts.lua", frame, "SetAlpha", OnListenedAlpha)
 	end
+end
+
+-- Methods and the fight ledger ---------------------------------------------------
+-- How a fought frame is held (the Method, beside who wins: Theirs / Ours / Both).
+-- Saved account-wide in db.frameMethods[row id] (absent = Auto, what ran before
+-- methods existed: nothing changes for anyone who doesn't pick one). The Auto
+-- row only *says* what it would suggest from what the ledger saw (ns.FightFacts);
+-- it never switches to it by itself.
+ns.FRAME_METHODS = {
+	{ value = "auto", text = "Auto", tip = "What runs without a choice: Cinematic follows the other addon's changes at once once it keeps doing it." },
+	{ value = "tick", text = "On the tick", tip = "Cinematic checks in its normal pass only and puts its fade back then. Nothing is hooked on their frame. Cheapest; the frame may show for a moment." },
+	{ value = "reactive", text = "Reactive", tip = "Cinematic puts its fade back the moment they set the alpha, however often. A hook on their frame." },
+	{ value = "show", text = "Reactive + show", tip = "Reactive, and Cinematic also checks the moment they show the frame again." },
+	{ value = "hold", text = "Hold", clash = true, tip = "The frame is kept at alpha 0 with the mouse and keys off, until you pick another." },
+	{ value = "leave", text = "Leave alone", tip = "Cinematic stops fading this frame, as Theirs does, for this frame only." },
+}
+local METHOD_KIND = { pingpong = "reactive", show = "show", fade = "reactive", late = "tick" }
+local KIND_TEXT = {
+	pingpong = "Ping-pong (it flickers)", show = "Shown again by them", fade = "Their own fade", late = "A late write",
+}
+function ns.FrameMethodOf(id)
+	local db = ns.db
+	local methods = db and type(db.frameMethods) == "table" and db.frameMethods
+	return methods and methods[id] or "auto"
+end
+function ns.FrameMethod(row) return ns.FrameMethodOf(row.id) end
+-- "clash" (one frame), "fight" (an addon row's frames) or nil: only those hold frames.
+function ns.FrameMethodKind(row)
+	local key = row and row.key
+	if type(key) ~= "string" then return nil end
+	if key:find("^clash:") then return "clash" end
+	if key:find("^fight:") then return "fight" end
+	return nil
+end
+-- The methods this row offers, each with the reason it can't be picked, or nil.
+function ns.FrameMethodChoices(row)
+	local kind = ns.FrameMethodKind(row)
+	if not kind then return nil end
+	local frameName = kind == "clash" and row.key:sub(7) or nil
+	local out = {}
+	for _, method in ipairs(ns.FRAME_METHODS) do
+		if not method.clash or kind == "clash" then
+			local off
+			if (method.value == "reactive" or method.value == "show" or method.value == "hold")
+				and frameName and ns.NO_SECRET_ALPHA and ns.NO_SECRET_ALPHA[frameName] then
+				off = L["%s hooks this frame, and an alpha it keeps secret in a fight can't be set over it."]:format(row.addon)
+			end
+			out[#out + 1] = { value = method.value, text = L[method.text], tip = L[method.tip], off = off }
+		end
+	end
+	return out
+end
+function ns.SetFrameMethod(row, method)
+	local db = ns.GetDB()
+	db.frameMethods = db.frameMethods or {}
+	db.frameMethods[row.id] = method ~= "auto" and method or nil
+	if row.onPick then row.onPick(ns.ConflictPick(row)) end
+	if ns.ConflictsChanged then ns.ConflictsChanged() end
+end
+
+-- The ledger: what a fought frame was seen doing. Alpha is counted by Frames.lua
+-- (the put-backs, ns.NoteAddonFight); here the shows (OnShow, only on a frame
+-- already flagged) are counted too, and the kind worked out from the numbers.
+-- No table per write: numbers on the entry and one { shows } per flagged frame.
+local ledger = setmetatable({}, { __mode = "k" })
+function Ledger(frame)
+	if ledger[frame] or type(frame) ~= "table" or not frame.HookScript then return end
+	local l = { shows = 0 }
+	ledger[frame] = l
+	ns.TimedHookScript("Conflicts.lua", frame, "OnShow", function() l.shows = l.shows + 1 end)
+end
+ns.FightLedger = Ledger
+
+local function EntryOf(frame)
+	for _, entry in ipairs(ns.managed or NONE) do
+		if entry.frame == frame then return entry end
+	end
+	return nil
+end
+
+-- The kind from the numbers: show-time (they show it again, most of what they do),
+-- their own fade, ping-pong (their sets come in a stream), or a late write.
+function ns.FightKind(frame, entry)
+	local l = ledger[frame]
+	local shows = l and l.shows or 0
+	local sets = entry and entry.fN or 0
+	local minute = entry and ((entry.fC or 0) + (entry.fP or 0)) or 0
+	if shows >= 3 and shows * 2 >= sets then return "show", shows, minute end
+	if type(rawget(frame, "cinematicFadeEnd")) == "number" then return "fade", shows, minute end
+	if (entry and (entry.fSn or 0) >= 5) or minute >= 15 or (entry and (entry.clashN or 0) >= ns.CLASH_PUTBACKS) then
+		return "pingpong", shows, minute
+	end
+	return "late", shows, minute
+end
+
+-- What the page shows for a Method row: nil if it holds no frame we know yet.
+function ns.FightFacts(row)
+	local kind = ns.FrameMethodKind(row)
+	local frame, entry
+	if kind == "clash" then
+		frame = _G[row.key:sub(7)]
+		entry = type(frame) == "table" and EntryOf(frame) or nil
+	elseif kind == "fight" then
+		local key = row.key:sub(7)
+		for _, each in ipairs(ns.managed or NONE) do
+			if each.addonKey == key and each.fN and (not entry or each.fN > entry.fN) then entry = each end
+		end
+		frame = entry and entry.frame
+	end
+	if not frame then return nil end
+	local what, shows, minute
+	local k
+	k, shows, minute = ns.FightKind(frame, entry)
+	what = shows > 0 and L["Alpha and shown again"] or L["Alpha"]
+	return { frame = frame, entry = entry, kind = k, kindText = L[KIND_TEXT[k]], what = what, shows = shows,
+		minute = minute, who = row.addon,
+		sure = kind == "fight" and L["its row"] or L["its call stack named it twice"],
+		suggest = METHOD_KIND[k], dependents = ns.CensusDependents and ns.CensusDependents(frame) or nil }
 end
 
 -- Addons rows' fights ------------------------------------------------------------
@@ -485,6 +638,8 @@ local function FightPick(key)
 	local db = ns.db
 	local folder = db and type(db.addonFights) == "table" and db.addonFights[key]
 	if not folder then return "both" end
+	-- (Method Leave alone: as Theirs.)
+	if type(db.frameMethods) == "table" and db.frameMethods[folder .. ":fight:" .. key] == "leave" then return "theirs" end
 	-- (The id kept: a new string each time otherwise.)
 	local id = pickIds[key]
 	if not id or id.folder ~= folder then
@@ -498,13 +653,25 @@ end
 -- Frames.lua, as a frame of the row is added: followed at once from the start.
 function ns.AddonFightHooked(key)
 	local db = ns.db
-	return db and type(db.addonFights) == "table" and db.addonFights[key] and FightPick(key) ~= "theirs" or false
+	if not (db and type(db.addonFights) == "table" and db.addonFights[key]) then return false end
+	return FightPick(key) ~= "theirs" and ns.FrameMethodOf(db.addonFights[key] .. ":fight:" .. key) ~= "tick"
 end
 
 local function ApplyFight(key)
-	if FightPick(key) ~= "theirs" then
-		for _, entry in ipairs(ns.managed) do
-			if entry.addonKey == key and not ns.EntryHooked(entry) then ns.HookEntryAlpha(entry) end
+	local db = ns.db
+	local folder = db and type(db.addonFights) == "table" and db.addonFights[key]
+	local method = folder and ns.FrameMethodOf(folder .. ":fight:" .. key) or "auto"
+	local tick = method == "tick"
+	for _, entry in ipairs(ns.managed) do
+		if entry.addonKey == key then
+			entry.methodTick = tick or nil
+			if method == "reactive" or method == "show" then entry.noBackoff = true end
+			if method == "auto" then entry.noBackoff = nil end
+			if not tick and FightPick(key) ~= "theirs" and not ns.EntryHooked(entry) then ns.HookEntryAlpha(entry) end
+			if entry.frame and entry.frame.HookScript and FightPick(key) ~= "theirs" then
+				WatchShow(entry.frame)
+				showWatched[entry.frame] = method == "show"
+			end
 		end
 	end
 	ns.frameYieldStamp = (ns.frameYieldStamp or 0) + 1
@@ -538,6 +705,7 @@ local function FlagFight(entry)
 	ns.ForgetFightNames()
 	FightRow(key, known)
 	if not entry.name then fightOf[entry.frame] = key end
+	Ledger(entry.frame)
 	ns.Log("support", ("Fight: %s's frame %s set its own alpha %d times against the fade (%d at once, %d in the last minute): row on Addons > Conflicts, pick %s"):format(
 		known.addon, tostring(entry.name or "(unnamed)"), entry.fN, entry.fH or 0, (entry.fC or 0) + (entry.fP or 0), FightPick(key)))
 	if ns.ConflictsChanged then ns.ConflictsChanged() end
@@ -587,7 +755,7 @@ function ns.NoteAddonFight(entry, hooked)
 		FlagFight(entry)
 	end
 	if not hooked and entry.fC + (entry.fP or 0) >= PROMOTE_AT and FightPick(key) ~= "theirs"
-		and not ns.EntryHooked(entry) then
+		and not entry.methodTick and not ns.EntryHooked(entry) then
 		ns.HookEntryAlpha(entry)
 		ns.Log("support", ("Fight: %s's frame %s followed at once from now on (set %d times in a minute)"):format(
 			key, tostring(entry.name or "(unnamed)"), entry.fC + (entry.fP or 0)))
@@ -841,15 +1009,78 @@ function ns.CreateConflictsPanel(kit)
 		row.state:SetPoint("LEFT", row.dot, "RIGHT", 5, 0)
 		row.picks = PickButtons(row, Pick)
 		row.picks:SetPoint("LEFT", COLUMNS[4], 0)
+		-- (A frame we hold, a clash or a fight row: a second line, what the ledger saw
+		-- of it and the Method it's held by. ns.FightFacts, ns.FrameMethodChoices.)
+		row.facts = kit.Label(row, "GameFontDisableSmall")
+		row.facts:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 10, 3)
+		row.facts:SetWidth(380)
+		row.facts:SetJustifyH("LEFT")
+		row.facts:SetWordWrap(false)
 		row:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
 			GameTooltip:SetText(L[self.conflict.label], 1, 1, 1)
 			GameTooltip:AddLine(About(self.conflict), nil, nil, nil, true)
+			local facts = self.facts.full
+			if facts then GameTooltip:AddLine(facts, 0.8, 0.8, 0.8, true) end
 			GameTooltip:Show()
 		end)
 		row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		rows[i] = row
 		return row
+	end
+	-- The Method dropdown of a row that holds a frame (made when first needed).
+	local function MethodDropdown(row)
+		if row.method ~= nil then return row.method or nil end
+		local ok, dd = ns.MenuDropdown(row)
+		if not (ok and dd and dd.SetupMenu) then
+			row.method = false
+			return nil
+		end
+		dd:SetWidth(160)
+		dd:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 410, 0)
+		dd:SetupMenu(function(_, root)
+			local conflict = row.conflict
+			for _, choice in ipairs(ns.FrameMethodChoices(conflict) or {}) do
+				local radio = root:CreateRadio(choice.text, function() return ns.FrameMethod(conflict) == choice.value end,
+					function()
+						ns.SetFrameMethod(conflict, choice.value)
+						Build()
+					end)
+				radio:SetTooltip(function(tooltip)
+					tooltip:SetText(choice.text, 1, 1, 1)
+					tooltip:AddLine(choice.tip, nil, nil, nil, true)
+					if choice.off then tooltip:AddLine(choice.off, 1, 0.6, 0.3, true) end
+				end)
+				-- (A method that can't work here is shown, greyed, with why in its tip.)
+				if choice.off and radio.SetEnabled then radio:SetEnabled(false) end
+			end
+		end)
+		row.method = dd
+		return dd
+	end
+	local function FactsText(facts, method)
+		local text = L["Fought: %s. %s. %d in the last minute. By %s (%s)."]:format(facts.what, facts.kindText,
+			facts.minute, facts.who, facts.sure)
+		if method == "auto" and facts.suggest then
+			local name
+			for _, each in ipairs(ns.FRAME_METHODS) do if each.value == facts.suggest then name = L[each.text] end end
+			if name then text = text .. " " .. L["Suggested: %s."]:format(name) end
+		end
+		local count = facts.dependents and #facts.dependents or 0
+		if count > 0 then text = text .. " " .. L["%d frames hang on it."]:format(count) end
+		return text
+	end
+	-- What the mouse on the row outlines: the frame, and what hangs on it.
+	local function RowRefs(row)
+		local out = {}
+		local facts = ns.FightFacts(row.conflict)
+		if not facts then return out end
+		out[1] = { frame = facts.frame, look = "on", word = facts.kindText, keep = false }
+		for _, dep in ipairs(facts.dependents or NONE) do
+			if #out >= 6 then break end
+			out[#out + 1] = { frame = dep.frame, look = "dep" }
+		end
+		return out
 	end
 	local function Header(i, text)
 		local header = headers[i]
@@ -888,6 +1119,26 @@ function ns.CreateConflictsPanel(kit)
 			row.dot:SetVertexColor(on and 0.3 or 0.4, on and 0.7 or 0.4, on and 0.3 or 0.4)
 			row.state:SetText(on and L["On"] or L["Off"])
 			row.picks:SetRow(conflict)
+			local holds = ns.FrameMethodKind(conflict) ~= nil
+			row:SetHeight(holds and 46 or 26)
+			if holds then
+				local facts = ns.FightFacts(conflict)
+				local method = ns.FrameMethod(conflict)
+				row.facts.full = facts and FactsText(facts, method) or nil
+				row.facts:SetText(facts and FactsText(facts, method) or L["Not seen fighting this session."])
+				row.facts:Show()
+				local dd = MethodDropdown(row)
+				if dd then
+					dd:Show()
+					if dd.GenerateMenu then dd:GenerateMenu() end
+				end
+				ns.PeekRegisterRefs(row, function() return RowRefs(row) end, "conflict")
+			else
+				row.facts.full = nil
+				row.facts:Hide()
+				if row.method then row.method:Hide() end
+				ns.PeekForget(row)
+			end
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
 			row:Show()
