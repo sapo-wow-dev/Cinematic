@@ -2620,6 +2620,28 @@ function ns.MakeVisionPreview(parent, get, spec)
 		end
 	end
 
+	-- Whether another frame is on top of a row where the mouse is (an open
+	-- dropdown or look popup over it): IsMouseOver is the row's box only. The
+	-- frame under the mouse counts as on top when it isn't the row or in it and
+	-- is drawn above it (higher strata, or the same and a higher level).
+	-- Called only while the mouse is inside a watched row, ten times a second at
+	-- most: GetMouseFoci's one small table.
+	local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5,
+		FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+	local function CoveredRow(row)
+		local focus = ns.MouseFocus()
+		if not focus or not focus.GetFrameStrata then return false end
+		local f = focus
+		while f do
+			if f == row then return false end
+			f = f.GetParent and f:GetParent() or nil
+		end
+		local above, below = STRATA[focus:GetFrameStrata()] or 0, STRATA[row:GetFrameStrata()] or 0
+		if above ~= below then return above > below end
+		return focus:GetFrameLevel() > row:GetFrameLevel()
+	end
+	ns.VisionPreviewCoveredRow = CoveredRow
+
 	local sinceTick, sinceRead = 0, READ_EVERY
 	local function Tick(_, elapsed)
 		sinceTick, sinceRead = sinceTick + elapsed, sinceRead + elapsed
@@ -2630,7 +2652,8 @@ function ns.MakeVisionPreview(parent, get, spec)
 		local hover = forced
 		local mode = preview.mode
 		for _, each in ipairs(forced and NONE or watch) do
-			if (each[3] == nil or each[3] == mode) and each[1]:IsVisible() and each[1]:IsMouseOver() then
+			if (each[3] == nil or each[3] == mode) and each[1]:IsVisible() and each[1]:IsMouseOver()
+				and not CoveredRow(each[1]) then
 				hover = each[2]
 				break
 			end
