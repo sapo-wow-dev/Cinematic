@@ -74,6 +74,13 @@ Check("Zones: not the phase cards", not Has(shown["Tint Zones"], "Golden hour"))
 Check("Style: the looks (Choose a look)", Has(shown["Tint Style"], "Choose a look"))
 Check("Style: neither the moods nor the phase cards",
 	not Has(shown["Tint Style"], "Swamp and jungle") and not Has(shown["Tint Style"], "Golden hour"))
+-- The rounded cards (2026-12-18): the recipe pills on the preview card, the phase editor's
+-- hint inside its card on Time, Strength here and the Holidays card on Zones.
+Check("Time: the preview's recipe pills and the phase editor's hint",
+	Has(shown["Tint Time"], "Zone mood") and Has(shown["Tint Time"], "Time of day") and Has(shown["Tint Time"], "Click a phase above"))
+Check("Zones: the cards (Zone mood, Strength here, Holidays)",
+	Has(shown["Tint Zones"], "Zone mood") and Has(shown["Tint Zones"], "Strength here") and Has(shown["Tint Zones"], "Holidays"))
+Check("Zones: not the phase editor's hint", not Has(shown["Tint Zones"], "Click a phase above"))
 -- The Tint page's folder tabs: the four, in order.
 local labels = {}
 for _, row in ipairs(ns.tabRows or {}) do

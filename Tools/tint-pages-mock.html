@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tint: Time of day and Zones, mock</title>
+<style>
+:root{--gold:#ffd100;--text:#f2ead8;--dim:#a89f90;--card:#1a1814;--card2:#12100d;--edge:#3a352c;--page:#0e0c0a}
+*{box-sizing:border-box}
+body{margin:0;background:#050505;color:var(--text);font:13px/1.3 "Friz Quadrata TT",Georgia,serif;padding:20px;display:flex;gap:24px;flex-wrap:wrap}
+.win{width:1062px;height:851px;background:var(--page);border:2px solid #5a4a2a;position:relative;overflow:hidden}
+.win h6{margin:0;position:absolute;top:0;left:0;right:0;text-align:center;color:var(--gold);font-size:14px;padding:7px;background:#1b1610;font-weight:normal}
+.list{position:absolute;left:12px;top:40px;bottom:50px;width:230px;border-right:1px solid var(--edge);color:var(--gold);line-height:26px;padding-left:10px}
+.list div{color:var(--text)}
+.pane{position:absolute;left:262px;top:40px;right:14px;bottom:50px;overflow:hidden}
+.crumb{color:var(--gold);font-size:14px;margin-bottom:10px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--edge);margin-bottom:12px}
+.tab{padding:6px 14px;border:1px solid var(--edge);border-bottom:0;border-radius:6px 6px 0 0;background:#14120f;color:var(--gold);font-size:12px}
+.tab.on{background:var(--card);border-color:#7a6a3a;position:relative;top:1px}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+.h{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.h b{color:var(--gold);font-weight:normal;font-size:15px}.h span{color:var(--dim);font-size:12px}
+.sp{flex:1}
+/* preview banner */
+.scene{height:84px;border-radius:8px;position:relative;overflow:hidden;background:linear-gradient(90deg,#222 0,#8c8c8c 38%,#e8e8e8 100%);border:1px solid var(--edge)}
+.scene:before{content:"";position:absolute;left:0;top:0;bottom:0;width:38%;background:linear-gradient(90deg,#111,#555)}
+.scene:after{content:"";position:absolute;left:38%;top:0;bottom:0;width:2px;background:var(--gold)}
+.badge{position:absolute;top:8px;background:#000a;padding:2px 8px;border-radius:10px;font-size:12px}
+.recipe{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:7px;background:var(--card2);border:1px solid var(--edge);border-radius:14px;padding:4px 12px 4px 6px;font-size:12px}
+.pill i{width:16px;height:16px;border-radius:50%;border:1px solid #fff6;display:block}
+.pill em{color:var(--gold);font-style:normal}.pill u{text-decoration:none;color:var(--dim)}
+.op{color:var(--dim)}
+.now{color:var(--dim);font-size:12px;margin-top:8px}.now b{color:var(--gold);font-weight:normal}
+/* segmented */
+.seg{display:flex;border:1px solid var(--edge);border-radius:14px;overflow:hidden}
+.seg span{padding:4px 14px;font-size:12px;background:var(--card2);color:var(--dim)}
+.seg span.on{background:#3b3114;color:var(--gold)}
+/* day bar */
+.bar{display:flex;height:42px;border-radius:8px;overflow:hidden;border:1px solid var(--edge);position:relative}
+.bar div{display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:11px;color:#0009}
+.ticks{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;margin-top:3px}
+.mk{position:absolute;top:-6px;bottom:-4px;width:3px;background:var(--gold);box-shadow:0 0 0 1px #000}
+.mk:before{content:"08:21";position:absolute;top:-16px;left:-16px;background:var(--gold);color:#000;border-radius:8px;font-size:10px;padding:0 6px}
+.phases{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+.ph{background:var(--card2);border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.ph i{display:block;height:16px}
+.ph div{padding:6px 10px}.ph small{color:var(--dim);display:block}
+.ph.on{border-color:var(--gold);background:#231d0d}
+.editor{background:var(--card2);border:1px solid var(--gold);border-top-width:1px;border-radius:0 0 8px 8px;margin-top:-1px;padding:12px 14px;display:flex;align-items:center;gap:16px}
+.sw{width:30px;height:30px;border-radius:6px;border:1px solid #fff6}
+.sl{flex:1;display:flex;align-items:center;gap:10px;color:var(--dim);font-size:12px}
+.sl .t{flex:1;height:6px;background:#2b261c;border-radius:3px;position:relative}
+.sl .t u{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#8a6d00,var(--gold))}
+.sl .t s{position:absolute;top:-5px;width:14px;height:16px;border-radius:4px;background:#d8d0bc}
+.btn{border:1px solid #6a2a1a;background:linear-gradient(#7a1f12,#4a120a);border-radius:4px;padding:3px 14px;font-size:12px}
+.btn.g{border-color:var(--edge);background:#26221a;color:var(--text)}
+.foot{display:flex;align-items:center;gap:14px;border-top:1px solid var(--edge);margin-top:12px;padding-top:10px}
+/* zones */
+.place{display:flex;gap:14px;align-items:center}
+.big{width:44px;height:44px;border-radius:8px;border:1px solid #fff6;background:#fff}
+.moods{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mood{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--edge);border-radius:14px;padding:3px 10px 3px 4px;font-size:12px;height:26px}
+.mood i{width:18px;height:18px;border-radius:50%;border:1px solid #fff5}
+.mood.on{border-color:var(--gold);background:#231d0d;color:var(--gold)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lbl{color:var(--dim);font-size:11px;margin-bottom:5px}
+.dd{background:var(--card2);border:1px solid var(--edge);border-radius:6px;padding:5px 10px;font-size:12px;display:flex;justify-content:space-between}
+.dd:after{content:"\25BE";color:var(--gold)}
+.note{position:absolute;left:262px;bottom:6px;color:var(--dim);font-size:11px}
+.cap{width:100%;color:var(--dim);font-size:12px;margin-bottom:-10px}
+</style></head><body>
+<div class="cap">Mock only, nothing built. Left: Time of day. Right: Zones. Same shared banner on both and on Tint. Real parts and controls from Style/TintStyle.lua, same 19 zone moods.</div>
+
+<!-- ================= TIME OF DAY ================= -->
+<div class="win"><h6>Options</h6>
+<div class="list">Cinematic<div>Interface</div><div>Camera</div><div>Atmosphere</div><div>&nbsp;&nbsp;Visuals</div><div style="color:var(--gold)">&nbsp;&nbsp;&nbsp;&nbsp;Tint</div><div>&nbsp;&nbsp;&nbsp;&nbsp;Letterbox</div></div>
+<div class="pane">
+<div class="crumb">Cinematic &gt; Atmosphere &gt; Visuals &gt; Tint</div>
+<div class="tabs"><div class="tab">Tint</div><div class="tab on">Time of day</div><div class="tab">Zones</div><div class="tab">Style</div></div>
+
+<div class="card">
+ <div class="scene"><span class="badge" style="left:8px">Without</span><span class="badge" style="right:8px;color:var(--gold)">With tint</span></div>
+ <div class="recipe"><div class="pill"><i style="background:#fff"></i><u>Zone mood</u> No tint (Riverglades)</div><span class="op">&times;</span>
+ <div class="pill"><i style="background:#fff"></i><u>Time of day</u> Day (08:21)</div><span class="op">=</span>
+ <div class="pill"><i style="background:#fff"></i><em>What you see</em></div></div>
+</div>
+
+<div class="card" style="padding-bottom:0;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:0">
+ <div class="h"><b>Time of day</b><span>Click the bar to preview any hour.</span><div class="sp"></div>
+  <div class="seg"><span class="on">Game time</span><span>My clock</span></div></div>
+ <div style="position:relative;padding-top:14px">
+  <div class="bar"><div style="flex:6;background:#aab4ee">Night</div><div style="flex:1.2;background:#c8c2ee"></div><div style="flex:1.2;background:#ffc6cc">Dawn</div><div style="flex:1.2;background:#ffe6e6"></div><div style="flex:7;background:#fff">Day</div><div style="flex:1.2;background:#ffe9d0"></div><div style="flex:1.2;background:#ffd2a0">Golden</div><div style="flex:1.2;background:#e0b0d0"></div><div style="flex:1.2;background:#c0a8e0">Dusk</div><div style="flex:3;background:#aab4ee"></div><span class="mk" style="left:36%;top:8px"></span></div>
+  <div class="ticks"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+ </div>
+ <div class="now">Now: <b>Day (08:21 game time)</b></div>
+ <div class="phases">
+  <div class="ph"><i style="background:#8a96e8"></i><div>Night<small>65%</small></div></div>
+  <div class="ph"><i style="background:#ffc0c8"></i><div>Dawn<small>100%</small></div></div>
+  <div class="ph on"><i style="background:#fff"></i><div style="color:var(--gold)">Day<small>100%</small></div></div>
+  <div class="ph"><i style="background:#ffd09c"></i><div>Golden hour<small>100%</small></div></div>
+  <div class="ph"><i style="background:#b898e0"></i><div>Dusk<small>100%</small></div></div>
+ </div>
+ <div style="height:12px"></div>
+</div>
+<div class="editor" style="border-radius:0 0 8px 8px;margin-top:0;border-color:var(--gold)">
+ <b style="color:var(--gold);font-weight:normal;width:60px">Day</b><div class="sw" style="background:#fff"></div>
+ <div class="sl">Strength<div class="t"><u style="width:100%"></u><s style="left:calc(100% - 14px)"></s></div>100%</div>
+ <div class="btn g">Reset</div>
+</div>
+<div class="card" style="margin-top:12px;display:flex;align-items:center;gap:16px">
+ <div><div style="color:var(--gold);font-size:14px">Time of day strength</div><div class="lbl" style="margin:2px 0 0">How strongly the whole time-of-day part applies.</div></div>
+ <div class="sl" style="max-width:340px;margin-left:auto"><div class="t"><u style="width:100%"></u><s style="left:calc(100% - 14px)"></s></div>100%</div>
+</div>
+</div></div>
+
+<!-- ================= ZONES ================= -->
+<div class="win"><h6>Options</h6>
+<div class="list">Cinematic<div>Interface</div><div>Camera</div><div>Atmosphere</div><div>&nbsp;&nbsp;Visuals</div><div style="color:var(--gold)">&nbsp;&nbsp;&nbsp;&nbsp;Tint</div><div>&nbsp;&nbsp;&nbsp;&nbsp;Letterbox</div></div>
+<div class="pane">
+<div class="crumb">Cinematic &gt; Atmosphere &gt; Visuals &gt; Tint</div>
+<div class="tabs"><div class="tab">Tint</div><div class="tab">Time of day</div><div class="tab on">Zones</div><div class="tab">Style</div></div>
+
+<div class="card">
+ <div class="scene" style="height:64px"><span class="badge" style="left:8px">Without</span><span class="badge" style="right:8px;color:var(--gold)">With tint</span></div>
+ <div class="recipe"><div class="pill"><i style="background:#fff"></i><u>Zone mood</u> No tint (Riverglades)</div><span class="op">&times;</span>
+ <div class="pill"><i style="background:#fff"></i><u>Time of day</u> Day (08:21)</div><span class="op">=</span>
+ <div class="pill"><i style="background:#fff"></i><em>What you see</em></div></div>
+</div>
+
+<div class="card">
+ <div class="place"><div class="big"></div>
+  <div><div style="font-size:16px">Riverglades</div><div style="color:var(--dim);font-size:12px">No tint &middot; built in</div></div>
+  <div class="sp"></div>
+  <div class="seg"><span class="on">Whole zone</span><span>Just Bristle Hills</span></div>
+  <div style="width:170px"><div class="lbl">Place</div><div class="dd">Where you are</div></div>
+ </div>
+</div>
+
+<div class="card">
+ <div class="h"><b>Mood</b><span>The zone part of the look, kept for every visit.</span></div>
+ <div class="moods">
+  <div class="mood"><i style="background:#cfe4ff"></i>Snow</div><div class="mood"><i style="background:#ffd9a8"></i>Desert</div><div class="mood"><i style="background:#ffe9c2"></i>Savanna</div><div class="mood"><i style="background:#c8e8c0"></i>Swamp and jungle</div>
+  <div class="mood"><i style="background:#d6e29a"></i>Blighted</div><div class="mood"><i style="background:#ffc0a8"></i>Volcanic</div><div class="mood"><i style="background:#e6f6d6"></i>Forest</div><div class="mood"><i style="background:#b8b8e8"></i>Dusky</div>
+  <div class="mood"><i style="background:#c8b098"></i>Forge</div><div class="mood"><i style="background:#fff0dc"></i>Warm</div><div class="mood"><i style="background:#ffd0b0"></i>Dusty red</div><div class="mood"><i style="background:#c8e0b0"></i>Sickly</div>
+  <div class="mood"><i style="background:#fff"></i>Airy</div><div class="mood"><i style="background:#d0e0ff"></i>Moonlit</div><div class="mood"><i style="background:#b8d0c8"></i>Gloomy</div><div class="mood"><i style="background:#d8c8f8"></i>Twilight</div>
+  <div class="mood"><i style="background:#a898f0"></i>Deep twilight</div><div class="mood"><i style="background:#ffe0b0"></i>Golden</div><div class="mood"><i style="background:#ffd8b0"></i>Autumn</div><div class="mood"><i style="background:#f0f8f0"></i>Summer</div>
+  <div class="mood"><i style="background:#b0f0c0"></i>Fel</div><div class="mood"><i style="background:#a898d8"></i>Void</div>
+ </div>
+ <div class="foot"><div class="btn g">Built-in mood</div><div class="btn g">No tint here</div><div class="btn g">Any color...</div></div>
+</div>
+
+<div class="two">
+ <div class="card" style="margin:0"><div class="lbl">Strength here</div>
+  <div class="sl"><div class="t"><u style="width:100%"></u><s style="left:calc(100% - 14px)"></s></div>100%</div>
+  <div class="btn g" style="display:inline-block;margin-top:10px">Same as everywhere</div></div>
+ <div class="card" style="margin:0"><div class="lbl">Look here</div>
+  <div class="dd">Same as everywhere</div>
+  <div class="lbl" style="margin-top:10px">A look of its own for this place.</div></div>
+</div>
+<div class="card" style="margin-top:12px"><div class="h" style="margin:0"><b>Holidays</b><span>Holiday moods: capital cities lean toward the holiday's color.</span><div class="sp"></div><span style="color:var(--gold)">On</span></div></div>
+</div></div>
+</body></html>
