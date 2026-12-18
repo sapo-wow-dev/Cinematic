@@ -1,0 +1,108 @@
+-- A route's estimated flight time (Camera.lua ns.EstimateFlightSeconds, ns.NoteFlightEstimate,
+-- KnownFlightTime) on a pretend flight map, both clients:
+--   python -I Tools/offline/run.py Tools/offline/flightestimate.lua < /dev/null
+-- Forever only (retail and Classic Era give nothing: not measured there). One hop = straight yards
+-- x 1.27 / 30.3; two hops add; no hops listed, a map-crossing node or a throwing API give nil, and
+-- the hook never throws. Your own timed flight wins over the estimate; the estimate takes the
+-- speed scale and the talent like a timed one; the departure card and line (FlightDuration)
+-- show only a timed flight; nothing is saved. PASS or FAIL per check.
+-- luacheck: push ignore 111 112 113 121 122 212 431
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+local function Near(a, b, tol) return type(a) == "number" and math.abs(a - b) <= (tol or 0.05) end
+
+local function RunClient(client)
+	print("== " .. client)
+	local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+	local forever = client == "forever"
+	local now = 1000
+	GetTime = function() return now end
+	local function Vec(x, y) return { x = x, y = y, GetXY = function(self) return self.x, self.y end } end
+	-- slot: 1 A (here), 2 B 3000 yd north, 3 C 4000 yd west of B (2 hops), 4 D (no hops listed), 5 E (map crossing)
+	local spot = { { 0, 0 }, { 3000, 0 }, { 3000, 4000 }, { 9000, 9000 }, { 100, 100 } }
+	local names = { "A", "B", "C", "D", "E" }
+	local hops = { {}, { { 1, 2 } }, { { 1, 2 }, { 2, 3 } }, {}, { { 1, 5 } } }
+	local throws = false
+	GetTaxiMapID = function() return 1463 end
+	NumTaxiNodes = function() return 5 end
+	TaxiNodeName = function(i) return names[i] end
+	TaxiNodeGetType = function(i) return i == 1 and "CURRENT" or "REACHABLE" end
+	GetNumRoutes = function(i) if throws then error("api gone") end return #hops[i] end
+	TaxiGetNodeSlot = function(i, h, source) return hops[i][h][source and 1 or 2] end
+	C_TaxiMap = { GetAllTaxiNodes = function()
+		local out = {}
+		for i = 1, 5 do
+			out[i] = { slotIndex = i, name = names[i], position = Vec(spot[i][1] / 10000, spot[i][2] / 10000),
+				isMapLayerTransition = i == 5 }
+		end
+		return out
+	end }
+	C_Map = C_Map or {}
+	-- (the pretend map is 10000 yd across, so a position times 10000 is its yards)
+	C_Map.GetWorldPosFromMapPos = function(mapID, v) return mapID, Vec(v.x * 10000, v.y * 10000) end
+	local talent = false
+	IsPlayerSpell = function(id) return talent and id == 1225490 end
+	local taxi
+	TakeTaxiNode = function() end
+	hooksecurefunc = function(name, fn) taxi = fn end
+	ns.HookTaxiRoutes()
+
+	local one, two = 3000 * 1.27 / 30.3, 7000 * 1.27 / 30.3
+	if forever then
+		Check("one hop: straight yards x 1.27 / 30.3", Near(ns.EstimateFlightSeconds(2), one), ns.EstimateFlightSeconds(2))
+		Check("two hops add", Near(ns.EstimateFlightSeconds(3), two), ns.EstimateFlightSeconds(3))
+		Check("no hops listed: nil (more than one hop is unknown)", ns.EstimateFlightSeconds(4) == nil)
+		Check("a node crossing maps: nil", ns.EstimateFlightSeconds(5) == nil)
+	else
+		Check("not Forever: nil", ns.EstimateFlightSeconds(2) == nil)
+	end
+
+	-- The pick (the secure hook on TakeTaxiNode).
+	ns.db.flightTimes = {}
+	ns.flightEstimates = {}
+	taxi(2)
+	Check("a pick of an unflown route keeps its estimate", forever and Near(ns.flightEstimates["A > B"], one) or (not forever and ns.flightEstimates["A > B"] == nil),
+		ns.flightEstimates["A > B"])
+	ns.flight = { route = "A > B", start = now }
+	local left = ns.FlightTimeLeft()
+	Check("the flight knows when it lands from the estimate", forever and Near(left, one) or (not forever and left == nil), left)
+	Check("the card and line show no estimate (FlightDuration nil)", ns.FlightDuration() == nil)
+	now = now + 20
+	left = ns.FlightTimeLeft()
+	Check("time left counts down", forever and Near(left, one - 20) or (not forever and left == nil), left)
+	now = now - 20
+	if forever then
+		talent = true
+		Check("the talent shortens it by 1/1.2", Near(ns.FlightTimeLeft(), one / 1.2), ns.FlightTimeLeft())
+		talent = false
+		ns.db.flightSpeedScale = 1.1
+		Check("the speed scale lengthens it", Near(ns.FlightTimeLeft(), one * 1.1), ns.FlightTimeLeft())
+		ns.db.flightSpeedScale = nil
+	end
+	Check("nothing saved for an estimate", next(ns.db.flightTimes) == nil)
+
+	-- Your own timed flight wins, the estimate goes.
+	ns.db.flightTimes["A > B"] = 100
+	taxi(2)
+	Check("a timed route has no estimate", ns.flightEstimates["A > B"] == nil)
+	Check("your time wins", Near(ns.FlightTimeLeft(), 100), ns.FlightTimeLeft())
+	Check("a timed flight shows on the card and line", ns.FlightDuration() == 100, ns.FlightDuration())
+
+	-- A route nobody can estimate, and an API that throws: no error out of the hook.
+	taxi(4)
+	Check("no hops listed: no estimate kept", ns.flightEstimates["A > D"] == nil)
+	throws = true
+	local ok, err = pcall(taxi, 3)
+	Check("a throwing API doesn't throw out of the hook", ok, err)
+	Check("and keeps no estimate", ns.flightEstimates["A > C"] == nil)
+	throws = false
+end
+
+RunClient("forever")
+RunClient("retail")
+print(fails == 0 and "all passed" or (fails .. " failed"))
+if fails > 0 then os.exit(1) end
+-- luacheck: pop

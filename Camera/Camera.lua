@@ -5136,7 +5136,9 @@ end
 -- them into today's. flightSpeedScale catches anything else that changes
 -- every flight's speed, learned from one flight instead of one per route.
 local function KnownFlightTime(route)
-	local base = route and ns.db.flightTimes[route]
+	-- Your own timed flight, or else the estimate made as the route was picked
+	-- (ns.NoteFlightEstimate; Forever only, never saved).
+	local base = route and (ns.db.flightTimes[route] or (ns.flightEstimates and ns.flightEstimates[route]))
 	return base and base * (ns.db.flightSpeedScale or 1) * TalentFlightScale()
 end
 
@@ -5466,6 +5468,62 @@ ns.FLIGHT_CVARS = ns.CVarSet("Follow off: flight", "camera follow off for the wh
 local TAXI_PICK_WINDOW = 30 -- seconds between picking a destination and takeoff
 local pendingRoute, pendingRouteAt
 ns.flight = {}           -- route and start (time) of the flight in progress
+ns.flightEstimates = {}  -- route -> seconds (as without the talent), for routes with no timed flight yet
+
+-- A route's time before anyone has flown it: the straight yards of each hop
+-- (the flight map's node positions as world yards) times a path factor, over
+-- the flight speed. Measured on Forever (tests/flight-estimate.md, q9435): a
+-- flight runs at 30.3 yd/s with no wait at either end, and a path is longer than
+-- the straight line, 1.27 times at the median of 25 single-hop routes on
+-- Eastern Kingdoms (1.08 to 1.64; the way back often differs). On those routes
+-- one factor is off by 12% at the median, 22% at worst (the routes it was taken
+-- from). Returns nil when a time can't be told: not Forever, no map open, no hops
+-- listed (most DISTANT nodes list none: more than one hop, unknown), a node with
+-- no position, or a hop crossing maps. Once per pick of a route with no time saved.
+function ns.EstimateFlightSeconds(destSlot)
+	local FLIGHT_SPEED, PATH_FACTOR = 30.3, 1.27
+	if not (ns.isForever and GetTaxiMapID and GetNumRoutes and TaxiGetNodeSlot and C_TaxiMap
+		and C_TaxiMap.GetAllTaxiNodes and C_Map and C_Map.GetWorldPosFromMapPos) then
+		return nil
+	end
+	local hops = GetNumRoutes(destSlot)
+	local mapID = GetTaxiMapID()
+	if not hops or hops < 1 or not mapID then
+		return nil
+	end
+	local nodes = C_TaxiMap.GetAllTaxiNodes(mapID)
+	local bySlot = {}
+	for i = 1, #nodes do
+		local node = nodes[i]
+		if node.slotIndex then bySlot[node.slotIndex] = node end
+	end
+	local yards = 0
+	for hop = 1, hops do
+		local from, to = bySlot[TaxiGetNodeSlot(destSlot, hop, true)], bySlot[TaxiGetNodeSlot(destSlot, hop, false)]
+		if not (from and to) or from.isMapLayerTransition or to.isMapLayerTransition then
+			return nil
+		end
+		local _, a = C_Map.GetWorldPosFromMapPos(mapID, from.position)
+		local _, b = C_Map.GetWorldPosFromMapPos(mapID, to.position)
+		if not (a and b) then
+			return nil
+		end
+		local ax, ay = a:GetXY()
+		local bx, by = b:GetXY()
+		yards = yards + math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
+	end
+	return yards * PATH_FACTOR / FLIGHT_SPEED
+end
+
+-- On a route's pick: its estimate, kept for this session, unless you have flown it.
+function ns.NoteFlightEstimate(route, destSlot)
+	if ns.db.flightTimes[route] then
+		ns.flightEstimates[route] = nil
+		return
+	end
+	local ok, seconds = pcall(ns.EstimateFlightSeconds, destSlot)
+	ns.flightEstimates[route] = ok and seconds or nil
+end
 
 function ns.HookTaxiRoutes()
 	if not TakeTaxiNode then
@@ -5481,6 +5539,7 @@ function ns.HookTaxiRoutes()
 		local to = TaxiNodeName(index)
 		if from and to then
 			pendingRoute, pendingRouteAt = from .. " > " .. to, GetTime()
+			ns.NoteFlightEstimate(pendingRoute, index)
 		end
 	end)
 end
@@ -5497,7 +5556,8 @@ ns.FlightTimeLeft = FlightTimeLeft -- (camera scripts' Wait until landing: Camer
 -- going (nil: not flying, or a route not flown before), for the Flight
 -- departure card and its line (CardMoments.lua, FlightLine.lua).
 function ns.FlightDuration()
-	local duration = ns.flight.start and KnownFlightTime(ns.flight.route)
+	-- (Only a timed flight: the card and the line give an exact time, not an estimate.)
+	local duration = ns.flight.start and ns.db.flightTimes[ns.flight.route or ""] and KnownFlightTime(ns.flight.route)
 	if not duration then return nil end
 	return duration, GetTime() - ns.flight.start
 end
