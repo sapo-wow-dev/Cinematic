@@ -605,6 +605,7 @@ ns.LAZY_PAGE_SWITCHES = {
 		["wheelZoomFast"] = "tabOn:Shoulder Cam/page:wheelzoom",
 		["wheelZoomFastStep"] = "tabOn:Shoulder Cam/page:wheelzoom",
 		["wheelZoomGlide"] = "tabOn:Shoulder Cam/page:wheelzoom",
+		["wheelZoomRate"] = "tabOn:Shoulder Cam/page:wheelzoom",
 		["wheelZoomStep"] = "tabOn:Shoulder Cam/page:wheelzoom",
 	},
 	-- forever links: end
@@ -1036,6 +1037,7 @@ ns.LAZY_PAGE_SWITCHES = {
 		["wheelZoomFast"] = "tabOn:Shoulder Cam/page:wheelzoom",
 		["wheelZoomFastStep"] = "tabOn:Shoulder Cam/page:wheelzoom",
 		["wheelZoomGlide"] = "tabOn:Shoulder Cam/page:wheelzoom",
+		["wheelZoomRate"] = "tabOn:Shoulder Cam/page:wheelzoom",
 		["wheelZoomStep"] = "tabOn:Shoulder Cam/page:wheelzoom",
 	},
 	-- retail links: end

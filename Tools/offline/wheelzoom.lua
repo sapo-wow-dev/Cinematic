@@ -7,7 +7,8 @@
 -- (In game: /cine debug shoulderpage wheelzoom, Dev/ShoulderCamTest.lua.)
 
 local client = arg and arg[1] or "forever"
-local cvars = { cameraDistanceMaxZoomFactor = "1" }
+local cvars = { cameraDistanceMaxZoomFactor = "1", cameraDistanceRateMult = "1" }
+local rateWrites = 0
 local taxi = false
 local KEYS = { CAMERAZOOMIN = { "MOUSEWHEELUP", "PAGEUP" }, CAMERAZOOMOUT = { "MOUSEWHEELDOWN" } }
 local overrides, zooms = {}, {}
@@ -18,7 +19,10 @@ local function Install()
 	GetTime = function() return now end
 	GetCameraZoom = function() return zoomNow end
 	GetCVar = function(name) return cvars[name] or "0" end
-	SetCVar = function(name, value) cvars[name] = tostring(value) end
+	SetCVar = function(name, value)
+		if name == "cameraDistanceRateMult" then rateWrites = rateWrites + 1 end
+		cvars[name] = tostring(value)
+	end
 	InCombatLockdown = function() return false end
 	IsIndoors = function() return false end
 	IsMounted = function() return false end
@@ -288,6 +292,93 @@ Check(wheel == true, "back from the flight: on again")
 Apply(false, true, 0)
 armed, _, _, _, _, wheel = ns.SmoothZoomState()
 Check(not wheel and not armed and next(overrides) == nil, "Shoulder Cam off: the game's wheel")
+
+-- Camera speed (wheelZoomRate, 2026-12-18, B89): the game's camera rate held
+-- around your own scroll only. Default 1 writes nothing.
+Check(D.wheelZoomRate == 1, "default Camera speed 1")
+local RATE = "cameraDistanceRateMult"
+local function Frames(n, dt) -- n frames of the slider's own OnUpdate
+	local _, _, _, slider = ns.SmoothZoomState()
+	local fn = slider and slider:GetScript("OnUpdate")
+	for _ = 1, n do if fn then fn(slider, dt) end end
+end
+Apply(true, true, 0)
+ns.db.wheelZoomRate = 1
+cvars[RATE], rateWrites = "1", 0
+Fresh()
+Notch("CameraZoomIn")
+Frames(60, 1 / 60)
+Check(rateWrites == 0 and cvars[RATE] == "1", ("Camera speed 1: the rate never written (%d writes)"):format(rateWrites))
+-- Over 1: taken on the first notch, once while notches keep coming, back 0.5 s after the glide.
+ns.db.wheelZoomRate = 3
+Fresh()
+Quick(3, 0.1)
+Check(tonumber(cvars[RATE]) == 3 and rateWrites == 1,
+	("Camera speed 3: set on the scroll's first notch, once (%s, %d writes)"):format(cvars[RATE], rateWrites))
+Frames(30, 1 / 60) -- (the glide, 0.15 s, then 0.35 s of the 0.5 s hold: still held)
+Check(tonumber(cvars[RATE]) == 3, ("...still 3 while the hold runs (%s)"):format(cvars[RATE]))
+Frames(30, 1 / 60)
+Check(tonumber(cvars[RATE]) == 1 and rateWrites == 2 and next(ns.db.heldSpeeds) == nil,
+	("...yours (1) back 0.5 s after the glide, nothing left held (%s, %d writes)"):format(cvars[RATE], rateWrites))
+-- A second scroll takes it again.
+Fresh()
+Notch("CameraZoomIn")
+Check(tonumber(cvars[RATE]) == 3, "a second scroll takes it again")
+Frames(120, 1 / 60)
+Check(tonumber(cvars[RATE]) == 1, "...and puts it back")
+-- Glide 0: no glide, the hold still runs and ends.
+ns.db.wheelZoomGlide = 0
+Fresh()
+Notch("CameraZoomIn")
+Check(tonumber(cvars[RATE]) == 3 and #zooms == 1, "Glide 0, Camera speed 3: set, the one ask made")
+Frames(40, 1 / 60)
+Check(tonumber(cvars[RATE]) == 1, ("Glide 0: back after the hold (%s)"):format(cvars[RATE]))
+ns.db.wheelZoomGlide = 0.15
+-- Yours is the player's own change during the hold: not written over.
+Fresh()
+Notch("CameraZoomIn")
+cvars[RATE] = "2"
+Frames(120, 1 / 60)
+Check(tonumber(cvars[RATE]) == 2 and next(ns.db.heldSpeeds) == nil, ("a change of yours during the hold stays (%s)"):format(cvars[RATE]))
+cvars[RATE] = "1"
+-- The tab off mid-hold: back at once.
+Fresh()
+Notch("CameraZoomIn")
+Frames(5, 1 / 60)
+Apply(true, false, 0)
+Check(tonumber(cvars[RATE]) == 1 and next(ns.db.heldSpeeds) == nil, ("the tab off mid-hold: yours back at once (%s)"):format(cvars[RATE]))
+Apply(true, true, 0)
+-- Logout while held (ReleaseAllSpeeds): back, and the next scroll takes it again.
+Fresh()
+Notch("CameraZoomIn")
+ns.ReleaseAllSpeeds("test")
+Check(tonumber(cvars[RATE]) == 1, "logout while held: yours back")
+Frames(5, 1 / 60)
+Fresh()
+Notch("CameraZoomIn")
+Check(tonumber(cvars[RATE]) == 3, "...and the next scroll takes it again")
+Frames(120, 1 / 60)
+-- DynamicCam's zoom on: nothing written.
+ns.zoomBypass = true
+rateWrites = 0
+Fresh()
+Notch("CameraZoomIn")
+Frames(60, 1 / 60)
+Check(rateWrites == 0, ("DynamicCam's zoom on, Camera speed 3: nothing written (%d)"):format(rateWrites))
+ns.zoomBypass = nil
+-- A client without the setting: nothing held, no error.
+local keepRate = cvars[RATE]
+cvars[RATE] = nil
+local noCVar = GetCVar
+GetCVar = function(name) if name == RATE then return nil end return noCVar(name) end -- luacheck: ignore 121 122
+rateWrites = 0
+Fresh()
+Notch("CameraZoomIn")
+Frames(60, 1 / 60)
+Check(rateWrites == 0 and next(ns.db.heldSpeeds) == nil, "no such setting on the client: nothing written, nothing held")
+GetCVar = noCVar -- luacheck: ignore 121 122
+cvars[RATE] = keepRate
+ns.db.wheelZoomRate = 1
 
 print(("%d passed, %d failed"):format(pass, fail))
 print(fail == 0 and "ALL PASS" or (fail .. " FAILED"))

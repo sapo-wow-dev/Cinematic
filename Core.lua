@@ -599,6 +599,7 @@ local DEFAULTS = {
 	wheelZoomGlide = 0.15,    -- seconds a notch glides (0: the game's own)
 	wheelZoomFast = true,     -- a notch while one is still far from done goes further
 	wheelZoomFastStep = 2,    -- ...this many yards more
+	wheelZoomRate = 1,        -- Camera speed: cameraDistanceRateMult around your scroll (1: the game's, nothing written)
 	headSwayStrength = 2,     -- test_cameraHeadMovementStrength
 	headSwayMoving = 1,       -- ...MovingStrength
 	headSwayStanding = 0.3,   -- ...StandingStrength (the game's)
@@ -5155,8 +5156,45 @@ do
 		end
 		if math.abs(zoomKeys.pending) < 1e-6 or (all and ask == 0) then
 			zoomKeys.pending = 0
-			zoomKeys.slider:Hide()
+			if not zoomKeys.rateLeft then zoomKeys.slider:Hide() end
 		end
+	end
+	-- Camera speed (the Wheel Zoom tab, 2026-12-18, a player's report, B89): the
+	-- game's camera eases to every zoom goal, and cameraDistanceRateMult 3 about
+	-- halves that ease (runs qbb01, qa299). Held only around your own scroll
+	-- (our cameras' zooms are timed at the game's rate): the first notch takes it
+	-- (ns.SetHeldSpeed: yours noted, put back at the next login after a crash),
+	-- and it goes back RATE_HOLD seconds after the glide's last ask, by the
+	-- slider frame's own OnUpdate (no new frame, no timer closure). A change you
+	-- make meanwhile is yours: not written over. Cost: nothing at rate 1; at
+	-- more, two CVar calls a scroll (not a notch), a compare a frame while held.
+	local RATE_CVAR, RATE_HOLD = "cameraDistanceRateMult", 0.5
+	function zoomKeys.RateOn(rate, glide)
+		if zoomKeys.rateSet ~= rate or not Held(RATE_CVAR) then -- (or let go from outside: logout, the watch)
+			if not tonumber(GetCVar(RATE_CVAR)) then return end -- (a client without it)
+			ns.SetHeldSpeed("wheelzoom", RATE_CVAR, rate)
+			zoomKeys.rateSet = rate
+		end
+		zoomKeys.rateLeft = glide + RATE_HOLD
+		zoomKeys.slider:Show()
+	end
+	function zoomKeys.RateOff()
+		if not zoomKeys.rateSet then return end
+		local set = zoomKeys.rateSet
+		zoomKeys.rateSet, zoomKeys.rateLeft = nil, nil
+		local now = tonumber(GetCVar(RATE_CVAR))
+		if now and math.abs(now - set) > 0.01 then
+			-- (You changed it meanwhile: it's yours, not put back over.)
+			local held = holders[RATE_CVAR]
+			if held then held.wheelzoom = nil end
+			if not Held(RATE_CVAR) then
+				holders[RATE_CVAR] = nil
+				ns.db.heldSpeeds[RATE_CVAR], ns.db.ownSpeeds[RATE_CVAR] = nil, nil
+			end
+		else
+			ns.ReleaseSpeed("wheelzoom", RATE_CVAR)
+		end
+		if zoomKeys.pending == 0 and zoomKeys.slider then zoomKeys.slider:Hide() end
 	end
 	-- A notch with Wheel Zoom on: Each notch's yards (more with Faster when you
 	-- scroll fast: a notch the same way within FAST_GAP seconds of the last one
@@ -5184,6 +5222,8 @@ do
 		left = math.max(-now, math.min(left, math.max(0, far - now)))
 		local glide = tonumber(db.wheelZoomGlide) or 0
 		zoomKeys.timed, zoomKeys.pending, zoomKeys.glideLeft = true, left, glide
+		local rate = tonumber(db.wheelZoomRate) or 1
+		if rate > 1 then zoomKeys.RateOn(rate, glide) end
 		if glide <= 0 then -- (no glide: all of it at once, the game's own zoom moving it)
 			zoomKeys.pending = 0
 			local ask = ns.ZoomAsk(math.abs(left), math.abs(left))
@@ -5198,7 +5238,15 @@ do
 		-- (For the test, the dev copy only: run q4b81 saw 0.2 a frame. The
 		-- checkup of 20c59257: not counted in the player copy.)
 		if ns.isDev then zoomKeys.calls = (zoomKeys.calls or 0) + 1 end
-		if zoomKeys.pending == 0 then return zoomKeys.slider:Hide() end
+		local hold = zoomKeys.rateLeft
+		if hold then
+			hold = hold - (elapsed or 0)
+			if hold <= 0 then zoomKeys.RateOff() else zoomKeys.rateLeft = hold end
+		end
+		if zoomKeys.pending == 0 then
+			if not zoomKeys.rateLeft then zoomKeys.slider:Hide() end
+			return
+		end
 		if zoomKeys.timed then return zoomKeys.Timed(elapsed or 0) end
 		-- (One step a frame per notch still to go, so a fast scroll keeps up:
 		-- one step a frame whatever was queued crept, 5 notches in 50 frames,
@@ -5304,6 +5352,7 @@ do
 		want = want and true or false
 		if want == zoomKeys.wheel then return end
 		zoomKeys.wheel = want
+		if not want and zoomKeys.RateOff then zoomKeys.RateOff() end -- (the tab off mid-scroll: yours back now)
 		if ns.Log then ns.Log("cvar", "Wheel Zoom " .. (want and "on" or "off") ..
 			(want and ns.zoomBypass and " (standing aside: DynamicCam's zoom is on)" or "")) end
 		if CameraZoomIn and CameraZoomOut and GetBindingKey and SetOverrideBindingClick then SyncZoomKeys() end

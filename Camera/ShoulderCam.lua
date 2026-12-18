@@ -6258,6 +6258,11 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 	local glide = stack:Add(kit.Slider(host, "wheelZoomGlide", L["Glide"], 0, 0.5, 0.05, L["%.2f sec"]), "slider")
 	kit.Tooltip(glide, L["How long the camera takes to glide to each notch. At 0, the game's own zoom."])
 	kit.GreyUnless(glide, On)
+	-- (Camera speed, 2026-12-18, a player's report: the game's camera eases to
+	-- each zoom goal and Glide can't shorten that. 1 writes nothing.)
+	local rate = stack:Add(kit.Slider(host, "wheelZoomRate", L["Camera speed"], 1, 4, 0.5, L["%.1fx"]), "slider")
+	kit.Tooltip(rate, L["How fast the camera catches up to each notch. 1 is the game's own speed. Higher arrives sooner."])
+	kit.GreyUnless(rate, On)
 	stack:Header(host, L["Scrolling fast"])
 	local fast = stack:Add(kit.Check(host, "wheelZoomFast", L["Faster when you scroll fast"],
 		L["A notch soon after the last one goes further."], function(value)
@@ -6269,7 +6274,7 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 		"slider", 16)
 	kit.Tooltip(extra, L["How much further each notch goes when you scroll fast."])
 	kit.GreyUnless(extra, function() return On() and ns.GetDB().wheelZoomFast ~= false end)
-	ns.wheelZoomTab = { step = step, glide = glide, fast = fast, extra = extra, header = header, tip = tip } -- (the tests: Find, r:Overlaps)
+	ns.wheelZoomTab = { step = step, glide = glide, rate = rate, fast = fast, extra = extra, header = header, tip = tip } -- (the tests: Find, r:Overlaps)
 end
 
 function ns.CreateShoulderCamPanel(kit)
