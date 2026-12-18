@@ -463,7 +463,7 @@ for _, button in ipairs(ns.effectPreviewButtons or {}) do
 end
 -- (By key: a step added before them moves the numbers. live, innslider,
 -- hazeslider and pageswitch need the game's CineMode tick.)
-ns.HandleSlash("debug atmosphere page weatherpage stylepage vignette weather inn viewdist haze colors buttons worldwords")
+ns.HandleSlash("debug atmosphere page weatherpage stylepage vignette weather inn viewdist haze colors buttons worldwords tintcards")
 Run(80)
 local done
 for _, line in ipairs(CinematicDB.atmosphereTestLog or {}) do

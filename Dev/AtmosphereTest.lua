@@ -34,6 +34,11 @@
 --  20 holidaytint Winter Veil (forced): in a capital city the zone part leans to it and the
 --                 tint drawn moves; anywhere else both stay (where you are),
 --                 in CineMode; the title under the zone's name names it; back after
+--  21 tintcards   the Tint pages' rounded cards (2026-12-18, commit e8e6cb5a), Time of day and Zones in the
+--                 real window: texts shown whole (Swamp and jungle not cut), the phase cards and mood chips
+--                 apart and inside the page, the Place and Look here pickers and the sliders there,
+--                 nothing over them; a phase picked (its editor shown, the hint gone), a mood clicked and
+--                 put back; a shot of each page (every shot to be opened)
 -- Into CinematicDB.atmosphereTestLog. Dev copy only.
 local _, ns = ...
 
@@ -156,6 +161,46 @@ local function TextsWith(root, words, out, depth)
 	return out
 end
 
+
+-- The first shown text region under root that says exactly this (partial: has it in it, plain).
+local function RegionWith(root, text, partial, depth)
+	if (depth or 0) > 12 then return end
+	for _, region in ipairs({ root:GetRegions() }) do
+		if region.GetText and ShownPlain(region) then
+			local got = region:GetText()
+			if not (issecretvalue and issecretvalue(got)) and type(got) == "string"
+				and (got == text or (partial and got:find(text, 1, true))) then return region end
+		end
+	end
+	for _, child in ipairs({ root:GetChildren() }) do
+		if not (child.IsForbidden and child:IsForbidden()) and ShownPlain(child) then
+			local found = RegionWith(child, text, partial, (depth or 0) + 1)
+			if found then return found end
+		end
+	end
+end
+
+-- Frames of a list that overlap another by more than 1 pixel, or sit outside the page (rects read
+-- with Steps.Num: a secret one is skipped, never an error).
+local function CrowdLine(frames, page)
+	local N = ns.TestSteps and ns.TestSteps.Num or function(v) return type(v) == "number" and v or nil end
+	local bad = {}
+	local pl, pr = N(page:GetLeft()), N(page:GetRight())
+	for i, a in ipairs(frames) do
+		local al, ar, at, ab = N(a:GetLeft()), N(a:GetRight()), N(a:GetTop()), N(a:GetBottom())
+		if al and ar and pl and pr and (al < pl - 1 or ar > pr + 1) then bad[#bad + 1] = ("%d outside the page"):format(i) end
+		for j = i + 1, #frames do
+			local b = frames[j]
+			local bl, br, bt, bb = N(b:GetLeft()), N(b:GetRight()), N(b:GetTop()), N(b:GetBottom())
+			if al and bl and ar and br and at and bt and ab and bb
+				and math.min(ar, br) - math.max(al, bl) > 1 and math.min(at, bt) - math.max(ab, bb) > 1 then
+				bad[#bad + 1] = ("%d x %d"):format(i, j)
+			end
+		end
+	end
+	return bad
+end
+
 -- Today's holiday by our own read of the calendar (the step's answer to
 -- check Holidays.lua's against): the first with a tint, else a title.
 local function TodaysHoliday(r)
@@ -190,7 +235,8 @@ ns.TestKit.Define({
 		"innGlowAmount", "tintPage", "rainViewScale", "depthOfField", "dofScale", "styleGeneral", "weatherStyle",
 		"weatherRainR", "weatherRainG", "weatherRainB", "weatherBlendTime", "innAlways", "hazeAlways", "weatherPage",
 		"frostAlways", "rainlensAlways", "densityAlways", "weatherFrost", "weatherRainLens", "weatherDensityOn",
-		"weatherFrostStrength", "weatherRainLensStrength", "weatherLightningStrength", "weatherDensityLevel" },
+		"weatherFrostStrength", "weatherRainLensStrength", "weatherLightningStrength", "weatherDensityLevel",
+		"tintPreviewHour", "zoneTints" },
 	cvars = { "horizonStart", "farclip", "weatherDensity" },
 	-- (The rows' rules SetRule changed: yours back. "<nil>": the kit's mark for none.)
 	putBack = function(extra)
@@ -864,22 +910,20 @@ ns.TestKit.Define({
 			local function Close()
 				if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then pcall(HideUIPanel, SettingsPanel) end
 			end
-			-- (Opened again until its tabs show: q2b4d's first open landed on
+			-- (The Zones tab is a page of its own since 2026-12-18 ("Tint Zones"):
+			-- opened again until its page shows, q2b4d's first open landed on
 			-- Cinematic's main page.)
-			local ok, err, tab
+			local ok, err
+			local canvas = ns.settingsCanvases and ns.settingsCanvases["Tint Zones"]
 			for try = 1, 3 do
-				ok, err = pcall(ns.OpenOptions, "Tint Style")
-				Until(r, 3, function()
-					tab = FindUnder(panel, function(f) return f.key == "zones" and f.words ~= nil end)
-					return tab ~= nil
-				end)
-				r:Log(("open %d: ok %s, Zones tab %s"):format(try, tostring(ok), tostring(tab ~= nil)))
-				if tab then break end
+				ok, err = pcall(ns.OpenOptions, "Tint Zones")
+				Until(r, 3, function() return canvas ~= nil and canvas:IsVisible() end)
+				r:Log(("open %d: ok %s, the Zones page %s"):format(try, tostring(ok), tostring(canvas ~= nil and canvas:IsVisible())))
+				if canvas and canvas:IsVisible() then break end
 			end
-			r:Verdict(ok, "the Tint page opened" .. (ok and "" or (": " .. tostring(err))))
-			r:Verdict(tab ~= nil, "its Zones tab found")
-			if not tab then r:Shot("the page shown instead", { behind = panel }) Close() return end
-			tab:Click()
+			r:Verdict(ok, "the Tint Zones page opened" .. (ok and "" or (": " .. tostring(err))))
+			r:Verdict(canvas ~= nil and canvas:IsVisible(), "its page shown")
+			if not (canvas and canvas:IsVisible()) then r:Shot("the page shown instead", { behind = panel }) Close() return end
 			r:Sleep(0.5)
 			local check = FindUnder(panel, function(f) return f.searchLabel == "Holiday moods" end)
 			r:Verdict(check ~= nil, "Holiday moods shown on the Zones tab")
@@ -1006,6 +1050,154 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			r:Verdict(ns.HolidayNow() == TodaysHoliday(r), "back to the calendar's: " .. tostring(ns.HolidayNow()))
 			CineOff(r)
+		end },
+		-- (The Tint pages' rounded cards, 2026-12-18, commit e8e6cb5a: drawn only in the game, the
+		-- Menu Lab has no dropdowns or slider tracks. Time of day and Zones, each in the real window.)
+		{ key = "tintcards", title = "the Tint pages' rounded cards: Time of day and Zones", seconds = 40, run = function(r)
+			r:Set("styleGeneral", true)
+			r:Set("tintStyle", true)
+			r:Set("tintPreset", "zonetime") -- (the recipe's three pills)
+			r:Set("tintPreviewHour", -1)
+			local zones = {}
+			for k, v in pairs(ns.db.zoneTints or {}) do zones[k] = v end
+			r:Set("zoneTints", zones) -- (the mood click below: your own back at the end)
+			local panel = _G.SettingsPanel or UIParent
+			local function Close()
+				if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then pcall(HideUIPanel, SettingsPanel) end
+			end
+			local function Open(page)
+				local canvas = ns.settingsCanvases and ns.settingsCanvases[page]
+				for try = 1, 3 do
+					local ok = pcall(ns.OpenOptions, page)
+					Until(r, 3, function() return canvas ~= nil and canvas:IsVisible() end)
+					r:Log(("open %s %d: ok %s, shown %s"):format(page, try, tostring(ok), tostring(canvas ~= nil and canvas:IsVisible())))
+					if canvas and canvas:IsVisible() then break end
+				end
+				r:Sleep(1)
+				r:Verdict(canvas ~= nil and canvas:IsVisible(), page .. " shown")
+				if canvas and canvas:IsVisible() then return canvas end
+			end
+			local function Words(canvas, list)
+				for _, text in ipairs(list) do
+					local region = RegionWith(canvas, text, true)
+					local cut = region and not ns.noRealLayout and region:IsTruncated() == true
+					r:Verdict(region ~= nil and not cut, ("%q %s"):format(text, region == nil and "NOT shown"
+						or cut and "CUT SHORT" or "shown whole"))
+				end
+			end
+			-- (The stand-in has no real layout and clicks no scripts: its answers are logged, the game's are verdicts.)
+			local function Real(ok, text)
+				if ns.noRealLayout then r:Log("  (stand-in) " .. text .. ": " .. tostring(ok)) else r:Verdict(ok, text) end
+			end
+			-- A control and what it covers on the page.
+			local function Clear(name, control)
+				if not control then Real(false, name .. ": not found") return end
+				ScrollTo(control)
+				r:Sleep(0.3)
+				local hits = r:Overlaps(control, panel)
+				r:Verdict(#hits == 0, name .. ": nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+			end
+			local function HasText(f, pattern)
+				for _, region in ipairs({ f:GetRegions() }) do
+					local t = region.GetText and region:GetText()
+					if type(t) == "string" and not (issecretvalue and issecretvalue(t)) and t:find(pattern) then return true end
+				end
+			end
+
+			-- Time of day
+			local day = Open("Tint Time")
+			if ns.lowHealthKit and ns.lowHealthKit.Refresh then pcall(ns.lowHealthKit.Refresh) end -- (the page drawn with the settings above)
+			if day then
+				Words(day, { "Time of day", "Zone mood", "what you see", "Night", "Dawn", "Day", "Golden hour", "Dusk",
+					"Click a phase above to change its color and strength.", "Game time", "My clock" })
+				-- The gap under the preview card (q8d6c: an empty line kept 50 pixels there): the recipe's last
+				-- text to the next card's first.
+				local N = ns.TestSteps and ns.TestSteps.Num or function(v) return type(v) == "number" and v or nil end
+				local seen, nextCard = RegionWith(day, "what you see", true), RegionWith(day, "Click the bar to preview any hour.", true)
+				local gap = seen and nextCard and N(seen:GetBottom()) and N(nextCard:GetTop()) and (N(seen:GetBottom()) - N(nextCard:GetTop()))
+				r:Log("gap from the recipe to the Time of day card: " .. tostring(gap))
+				Real(gap ~= nil and gap > 0 and gap < 80, "no empty strip under the preview card (under 80, was about 105): " .. tostring(gap))
+				local cards = {}
+				for _, name in ipairs({ "Night", "Dawn", "Day", "Golden hour", "Dusk" }) do
+					-- (The phase cards: Buttons with their phase's name and hour, Style/TintStyle.lua.)
+					local card = FindUnder(day, function(f) return f.name == name and f.hour ~= nil and f.Click ~= nil end)
+					if card then cards[#cards + 1] = card end
+				end
+				r:Verdict(#cards == 5, #cards .. " phase cards found")
+				local crowd = ns.noRealLayout and {} or CrowdLine(cards, day) -- (the stand-in has no layout)
+				r:Verdict(#crowd == 0 and #cards == 5, "phase cards apart, inside the page" .. (#crowd > 0 and (": " .. table.concat(crowd, ", ")) or ""))
+				local slider = FindUnder(day, function(f) return HasText(f, "^Time of day strength") end)
+				Real(slider ~= nil, "the Time of day strength slider is there")
+				r:Shot("Time of day, no phase picked", { behind = panel })
+				-- A phase picked: its editor shown, the hint gone; again: back.
+				local dayCard = cards[3]
+				if dayCard then
+					dayCard:Click()
+					r:Sleep(0.6)
+					local hint = RegionWith(day, "Click a phase above to change its color and strength.")
+					local reset = FindUnder(day, function(f) return f.GetText and f:GetText() == ns.L["Reset"] end)
+					Real(hint == nil and reset ~= nil, ("Day picked: the hint gone (%s), Reset shown (%s)"):format(
+						tostring(hint == nil), tostring(reset ~= nil)))
+					Real((ns.db.tintPreviewHour or -1) >= 0, "the picked phase previews its hour: " .. tostring(ns.db.tintPreviewHour))
+					Clear("Reset", reset)
+					r:Shot("Time of day, Day picked", { behind = panel })
+					dayCard:Click()
+					r:Sleep(0.4)
+					Real((ns.db.tintPreviewHour or -1) < 0 and RegionWith(day, "Click a phase above to change its color and strength.") ~= nil,
+						"again: back to the real time, the hint back")
+				end
+				Clear("Time of day strength", slider)
+			end
+
+			-- Zones
+			local zonesPage = Open("Tint Zones")
+			if zonesPage then
+				local zone = GetRealZoneText() or ""
+				Words(zonesPage, { "Zone mood", "Whole zone", "Place", "Snow", "Swamp and jungle", "Deep twilight", "Void",
+					"Built-in mood", "No tint here", "Any color...", "Look here" })
+				local chips = {}
+				for _, mood in ipairs(ns.GetZoneMoods()) do
+					local chip = FindUnder(zonesPage, function(f) return f.key == mood.key and f.Ring ~= nil and f.Click ~= nil end)
+					if chip then chips[#chips + 1] = chip end
+				end
+				r:Verdict(#chips == #ns.GetZoneMoods(), ("%d of %d mood chips found"):format(#chips, #ns.GetZoneMoods()))
+				local crowd = ns.noRealLayout and {} or CrowdLine(chips, zonesPage)
+				r:Verdict(#crowd == 0, "mood chips apart, inside the page" .. (#crowd > 0 and (": " .. table.concat(crowd, ", ")) or ""))
+				local placeLabel = RegionWith(zonesPage, "Place")
+				local picker = placeLabel and FindUnder(placeLabel:GetParent(), function(f) return f.SetupMenu ~= nil end)
+				r:Verdict(picker ~= nil, "the Place picker is there")
+				Clear("the Place picker", picker)
+				local lookLabel = RegionWith(zonesPage, "Look here")
+				local look = lookLabel and FindUnder(lookLabel:GetParent(), function(f) return f.SetupMenu ~= nil end)
+				r:Verdict(look ~= nil, "the Look here picker is there")
+				Clear("the Look here picker", look)
+				local strength = FindUnder(zonesPage, function(f) return HasText(f, "^Strength here") end)
+				Real(strength ~= nil, "the Strength here slider is there")
+				Clear("the Strength here slider", strength)
+				ScrollTo(chips[1] or zonesPage)
+				r:Shot("Zones, the place and the moods", { behind = panel })
+				-- A mood clicked: this place's mood is it, then the built-in one back.
+				local snow = chips[1]
+				local builtIn = FindUnder(zonesPage, function(f) return f.GetText and f:GetText() == ns.L["Built-in mood"] end)
+				if snow and builtIn and zone ~= "" then
+					snow:Click()
+					r:Sleep(0.5)
+					Real((ns.db.zoneTints or {})[zone] == ns.GetZoneMoods()[1].key,
+						("Snow clicked: %s's mood is %s"):format(zone, tostring((ns.db.zoneTints or {})[zone])))
+					r:Shot("Zones, Snow picked (its chip lit)", { behind = panel })
+					builtIn:Click()
+					r:Sleep(0.5)
+					Real((ns.db.zoneTints or {})[zone] == nil, "Built-in mood: the place's own mood is gone again")
+				else
+					r:Verdict(false, ("Snow chip %s, Built-in mood %s, zone %q"):format(tostring(snow ~= nil), tostring(builtIn ~= nil), zone))
+				end
+				local holidays = FindUnder(zonesPage, function(f) return f.searchLabel == "Holiday moods" end)
+				r:Verdict(holidays ~= nil, "the Holidays card's check is there")
+				if holidays then ScrollTo(holidays) end
+				r:Sleep(0.4)
+				r:Shot("Zones, Holidays and Places you've changed", { behind = panel })
+			end
+			Close()
 		end },
 	},
 })
