@@ -1532,7 +1532,9 @@ function ns.CreateTintStylePanel(kit, which)
 				tier.kind:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -(y + 6))
 				tier.name:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -(y + 24))
 				tier.pill:SetPoint("TOPLEFT", card, "TOPLEFT", 146, -(y + 18))
-				tier.slider:SetPoint("TOPLEFT", card, "TOPLEFT", 356, -(y + 2))
+				-- (The slider's own top sits 26 above where it draws its bar: seen in game, 2026-12-18; the bar lines
+				-- up with the Mood pill's middle.)
+				tier.slider:SetPoint("TOPLEFT", card, "TOPLEFT", 356, -(y + 28))
 				tier.reset:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -(y + 21))
 				tier.reset:SetShown(tier.ownStrength and true or false)
 				y = y + TIER_H
