@@ -2663,6 +2663,9 @@ end
 local function ClicksWanted(entry, alpha)
 	if alpha >= 1 then return true end
 	if alpha <= 0 then return false end
+	-- (The mouse is on it and it's coming up: clicks work while it fades in, or
+	-- the first 1.5 s of clicks on a hovered bar went to the world, B93.)
+	if entry.hoverUp then return true end
 	-- (Opacity while hidden: its faint look still takes clicks.)
 	if entry.hiddenFloor then return true end
 	local target = entry.dirtyTarget or 1
@@ -18014,6 +18017,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 		end
 		-- (Its target, for the dirty set: it stands while nothing it goes by moves.)
 		entry.dirtyTarget = target
+		-- (Under the mouse and on its way up: it takes clicks at once, ClicksWanted.)
+		entry.hoverUp = (hovered[row] and target > 0) or nil
 		-- (Just shown by the game while the frames rested: right at once.)
 		if entry.snapTo then
 			entry.snapTo = nil

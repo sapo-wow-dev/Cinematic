@@ -86,6 +86,24 @@ for _, group in ipairs({ "quests", "buffs", "player", "target", "party", "chat",
 	Check(Clicks(entry), group .. ": arrived, clicks back")
 end
 
+-- The mouse on it, coming up (B93, 2026-12-18): clicks work while it fades in, from the
+-- first step above 0; the mouse gone, the rest of the fade takes none again.
+for _, group in ipairs({ "bars", "sidebars", "quests", "buffs", "chat", "player" }) do
+	local entry = Make(group)
+	Step(entry, 0, 0)
+	entry.hoverUp = true
+	Step(entry, 0.05, 1)
+	Check(Clicks(entry), group .. ": mouse on it, fading in at 0.05, clicks work")
+	Step(entry, 0.6, 1)
+	Check(Clicks(entry), group .. ": mouse on it, fading in at 0.6, clicks work")
+	entry.hoverUp = nil
+	Step(entry, 0.7, 0)
+	Check(not Clicks(entry), group .. ": mouse gone, fading out, clicks go through")
+	entry.hoverUp = true
+	Step(entry, 0, 0)
+	Check(not Clicks(entry), group .. ": hidden, even with hoverUp, clicks go through (alpha 0)")
+end
+
 -- A frame whose target is a share (half): arrived at it, clicks back.
 local share = Make("buffs")
 Step(share, 0, 0)

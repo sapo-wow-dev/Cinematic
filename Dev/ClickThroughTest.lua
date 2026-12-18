@@ -206,6 +206,25 @@ ns.TestKit.Define({
 			end
 			r:WaitFor("Put the mouse where one of your BUFF icons is (they are faded) and leave it there till DONE",
 				{ check = OnIcon })
+			-- (B93, 2026-12-18: the icons must take clicks while the buffs fade up under the
+			-- mouse, not only once they have arrived. Read every frame of the fade.)
+			local fadeSteps, fadeOn = 0, 0
+			local till = GetTime() + 2
+			while GetTime() < till do
+				local alpha, target = pick.alpha or 0, pick.dirtyTarget or 1
+				if alpha >= target - 0.001 and target > 0 then break end
+				if alpha > 0 then
+					fadeSteps = fadeSteps + 1
+					if (Taking(pick) or 0) > 0 then fadeOn = fadeOn + 1 end
+				end
+				r:Sleep(0.016)
+			end
+			r:Log(("fade under the mouse: %d frames read below the target, %d with the icons taking clicks"):format(fadeSteps, fadeOn))
+			if fadeSteps > 0 then
+				r:Verdict(fadeOn == fadeSteps, ("the buff icons take clicks all through the fade up under the mouse (%d of %d)"):format(fadeOn, fadeSteps))
+			else
+				r:Log("the fade was over before it was read: clicks during it not judged")
+			end
 			r:Prompt("Hands off: keep the mouse there", nil, nil, nil, true)
 			r:Sleep(1.5)
 			if not OnIcon() then return r:Fail("the mouse left the icon: nothing read") end

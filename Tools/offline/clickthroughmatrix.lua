@@ -30,7 +30,7 @@ end
 
 -- How far each fade is: alpha, and the alpha it fades to.
 local STATES = {
-	hidden = { 0, 0 }, fadingout = { 0.6, 0 }, fadingin = { 0.3, 1 }, arrived = { 0.5, 0.5 }, full = { 1, 1 },
+	hidden = { 0, 0 }, fadingout = { 0.6, 0 }, fadingin = { 0.3, 1 }, hoverin = { 0.3, 1 }, arrived = { 0.5, 0.5 }, full = { 1, 1 },
 }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -39,7 +39,7 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "group", { "bars", "sidebars", "quests", "buffs", "chat", "player", "cooldowns" } },
-		{ "fade", { "hidden", "fadingout", "fadingin", "arrived", "full" } },
+		{ "fade", { "hidden", "fadingout", "fadingin", "hoverin", "arrived", "full" } },
 		{ "faint", { "no", "yes" } },
 		{ "editmode", { "off", "on" } },
 	},
@@ -49,7 +49,8 @@ Matrix.Run({
 		local frame = New()
 		frame.kids[1] = New()
 		local alpha, target = STATES[c.fade][1], STATES[c.fade][2]
-		local entry = { frame = frame, group = c.group, name = "M_" .. c.group, alpha = alpha, dirtyTarget = target }
+		local entry = { frame = frame, group = c.group, name = "M_" .. c.group, alpha = alpha, dirtyTarget = target,
+			hoverUp = c.fade == "hoverin" or nil } -- (the mouse on it, coming up: B93)
 		-- (Opacity while hidden: drawn from its floor up, as SetEntryAlpha passes it.)
 		local drawn = alpha
 		if c.faint == "yes" then
@@ -63,7 +64,7 @@ Matrix.Run({
 	-- no faint look and no Edit Mode; on otherwise. The bars' own old answer for the
 	-- same cells is what audit.py diff compares.
 	expect = function(c)
-		if c.editmode == "on" or c.faint == "yes" or c.fade == "arrived" or c.fade == "full" then return "clicks on" end
+		if c.editmode == "on" or c.faint == "yes" or c.fade == "arrived" or c.fade == "full" or c.fade == "hoverin" then return "clicks on" end
 		return "clicks off"
 	end,
 })
