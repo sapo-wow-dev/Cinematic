@@ -61,8 +61,8 @@ local DEMO_OF = {
 	["Card Vision"] = "cards",
 }
 ns.OVERVIEW_DEMOS = DEMO_OF -- (the tests')
-local EYE_SIZE, EYE_SLOT = 20, 24 -- (the eye's size; the room each row leaves for it, in line)
-ns.OVERVIEW_EYE = { size = EYE_SIZE, slot = EYE_SLOT } -- (the tests')
+local EYE_SIZE = 18 -- (the demo eye's size: the row icon's, which it replaces while the mouse is on the row)
+ns.OVERVIEW_EYE = { size = EYE_SIZE } -- (the tests')
 
 -- The frame the demo fades while it plays: the Settings window (the row's top-level
 -- parent), as the welcome window fades itself.
@@ -583,9 +583,9 @@ function ns.MakeOverviewInto(parent, kit)
 				-- than the button reads as cut to the layout check.)
 				row.icon = frame:CreateTexture(nil, "ARTWORK")
 				row.icon:SetSize(18, 18)
-				-- (EYE_SLOT in from there for the demo eye, on every row: the names line up.)
+				-- (The demo eye takes the icon's place while the mouse is on the row.)
 				local base = (row.head or row.label) and 14 or 2 -- (Auto Cams: in line with the rows over it)
-				row.icon:SetPoint("LEFT", base + EYE_SLOT, 0)
+				row.icon:SetPoint("LEFT", base, 0)
 				row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 				row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 				row.text:SetJustifyH("LEFT")
@@ -615,10 +615,30 @@ function ns.MakeOverviewInto(parent, kit)
 				if demo and ns.MakeDemoEye and ns.ShowMeAvailable and ns.ShowMeAvailable(demo) then
 					local eye = ns.MakeDemoEye(frame, demo, { size = EYE_SIZE, notice = true,
 						fade = function() return TopOf(frame) end })
-					eye:SetPoint("LEFT", frame, "LEFT", base + (EYE_SLOT - EYE_SIZE) / 2, 0)
+					eye:SetPoint("CENTER", row.icon, "CENTER")
+						eye:Hide()
+						-- (The eye or the icon: the eye while the mouse is on the row or its demo plays.
+						-- The mouse going from the name's button onto the eye leaves the button: each
+						-- asks whether the mouse is still on the other, so nothing flickers; no timer.)
+						row.Sync = function()
+							eye:Update()
+							local show = eye.running or eye:IsMouseOver() or goes:IsMouseOver()
+							eye:SetShown(show and true or false)
+							row.icon:SetShown(not show)
+							if show then eye:Update() end
+						end
 					eye.RowEnter = function() eye:LookRound() EyeTip(eye) end
-					eye.RowLeave = function() if GameTooltip:IsOwned(eye) then GameTooltip:Hide() end end
-					goes:HookScript("OnEnter", function() eye:Update() eye:LookRound() end)
+					eye.RowLeave = function()
+							if GameTooltip:IsOwned(eye) then GameTooltip:Hide() end
+							row.Sync()
+						end
+					goes:HookScript("OnEnter", function()
+							eye:Show()
+							row.icon:Hide()
+							eye:Update()
+							eye:LookRound()
+						end)
+						goes:HookScript("OnLeave", function() row.Sync() end)
 					row.eye = eye
 				end
 				row.segment = MakeToggle(frame, function(want) Pick(row.state, want) end)
@@ -717,7 +737,7 @@ function ns.MakeOverviewInto(parent, kit)
 						row.icon:SetAlpha(state.on and 1 or 0.6)
 						row.text:SetAlpha(state.on and not state.held and 1 or 0.6)
 						row.segment.Paint(state.on and not state.held, InertLine(state) ~= nil)
-						if row.eye then row.eye:Update() end
+						if row.Sync then row.Sync() end
 						local ticks = state.hasSwitch ~= false and ns.OutsideTicksOf and ns.OutsideTicksOf(row.name) or nil
 						RowMode(row, ticks)
 						if ticks then
@@ -783,7 +803,7 @@ function ns.MakeOverviewInto(parent, kit)
 				if not canvas:IsVisible() then return end
 				for _, tile in ipairs(tiles) do
 					for _, row in ipairs(tile.rows) do
-						if row.eye and row.frame:IsShown() then row.eye:Update() end
+						if row.Sync and row.frame:IsShown() then row.Sync() end
 					end
 				end
 			end)

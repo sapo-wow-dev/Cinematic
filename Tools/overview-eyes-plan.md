@@ -103,3 +103,6 @@ Stays plain (no good demo):
 No setting changes: no new saved key. The eye only plays demos, which already
 leave your settings as they are. A row's eye is not listed in What's new until
 the release; new English text (row tooltips) falls back to English until then.
+
+## Changed 2026-12-18 (the user: "when a person mouseovers the row, the eye replaces the icon")
+The eye no longer sits before the icon. It is hidden at rest and takes the icon's place (18 px, the icon's) while the mouse is on the row, or while its demo plays; the icon is back when the mouse leaves and no demo plays. A click on the eye plays the demo; a click anywhere else on the row opens the page. The room kept before the icons is gone. No hover on a gamepad: no eyes there. Tests: Tools/offline/overview.lua (the hover block), Dev/OverviewPageTest.lua step eyes (qcf24).

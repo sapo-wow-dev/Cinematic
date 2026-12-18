@@ -339,8 +339,61 @@ do
 	-- (Before the icon, a place kept on every row: the room is the eye's size or more. The stand-in's
 	-- frames have no positions: the Menu Lab's shots and its layout check read where they sit.)
 	local eyeBox = ns.OVERVIEW_EYE
-	Check(eyeBox ~= nil and eyeBox.slot >= eyeBox.size and eyeBox.size >= 16,
-		("eyes: each row leaves room for the eye before its icon (%s of %s)"):format(tostring(eyeBox and eyeBox.slot), tostring(eyeBox and eyeBox.size)))
+	Check(eyeBox ~= nil and eyeBox.slot == nil and eyeBox.size == 18,
+		"eyes: no room kept before the icon (the eye takes the icon's place, 18 like it)")
+	-- Hover (2026-12-18, the user: the eye replaces the icon while the mouse is on the row): hidden at rest,
+	-- shown in the icon's place on the row or the eye, back to the icon on leaving; a running demo keeps it.
+	do
+		local over -- (the frame the mouse is on: the stand-in's IsMouseOver)
+		local function Mouse(frame) over = frame end
+		local tintRow, plainRow = rowOf["Tint"], nil
+		for _, tile in ipairs(canvas.overviewTiles) do
+			for _, row in ipairs(tile.rows) do
+				if not row.eye and not plainRow then plainRow = row end
+			end
+		end
+		for _, row in ipairs({ tintRow, rowOf["Screen Effects"] }) do
+			rawset(row.eye, "IsMouseOver", function(self) return over == self end)
+			rawset(row.goes, "IsMouseOver", function(self) return over == self end)
+		end
+		local eye, goes, icon = tintRow.eye, tintRow.goes, tintRow.icon
+		Mouse(nil)
+		tintRow.Sync()
+		Check(not eye:IsShown() and icon:IsShown(), "eyes: at rest the icon shows, the eye is hidden")
+		Mouse(goes)
+		goes:GetScript("OnEnter")(goes)
+		Check(eye:IsShown() and not icon:IsShown(), "eyes: the mouse on the row: the eye shows, the icon is hidden")
+		-- onto the eye: the button's leave fires first; the eye must stay
+		Mouse(eye)
+		goes:GetScript("OnLeave")(goes)
+		eye:GetScript("OnEnter")(eye)
+		Check(eye:IsShown() and not icon:IsShown(), "eyes: the mouse going from the row onto the eye does not flicker")
+		-- and back
+		Mouse(goes)
+		eye:GetScript("OnLeave")(eye)
+		Check(eye:IsShown() and not icon:IsShown(), "eyes: the mouse going from the eye back onto the row keeps the eye")
+		Mouse(nil)
+		goes:GetScript("OnLeave")(goes)
+		Check(not eye:IsShown() and icon:IsShown(), "eyes: the mouse leaving: the icon is back, the eye hidden")
+		-- a click on the row's name still opens its page, not the demo
+		local opened
+		local realOpen = ns.OpenOptions
+		ns.OpenOptions = function(name) opened = name end
+		Click(goes)
+		ns.OpenOptions = realOpen
+		Check(opened == "Tint", "eyes: a click on the row opens its page (" .. tostring(opened) .. ")")
+		-- a running demo keeps the eye with the mouse away; the icon is back when it ends
+		local realRunning = ns.ShowMeRunning
+		ns.ShowMeRunning = function(key) if key == "tint" then return true end return realRunning(key) end
+		tintRow.Sync()
+		Check(eye:IsShown() and not icon:IsShown(), "eyes: a demo playing keeps its row's eye with the mouse away")
+		ns.ShowMeRunning = realRunning
+		tintRow.Sync()
+		Check(not eye:IsShown() and icon:IsShown(), "eyes: the demo ending brings the icon back")
+		-- a row with no demo never swaps
+		Check(plainRow ~= nil and plainRow.eye == nil and plainRow.Sync == nil and plainRow.icon:IsShown(),
+			"eyes: a row with no demo has no eye and keeps its icon")
+	end
 	-- A click: ns.ShowMe(demo, the window faded, forced, no length, every demo fades).
 	local realShowMe, realBlocked = ns.ShowMe, ns.ShowMeBlocked
 	local last

@@ -164,8 +164,17 @@ ns.TestKit.Define({
 				r:Verdict(screen ~= nil and screen.eye ~= nil, "the Screen Effects row has its eye")
 				if not (screen and screen.eye) then return end
 				canvas.overviewPaint()
-				r:Shot("the Overview with its eyes", { behind = SettingsPanel })
 				local eye = screen.eye
+				-- Hover (the user 2026-12-18: the eye replaces the icon while the mouse is on the row): no real
+				-- mouse here, so the row's own enter and leave scripts are run.
+				r:Verdict(not eye:IsShown() and screen.icon:IsShown(), "at rest: the icon shows, the eye is hidden")
+				r:Shot("the Overview at rest: icons, no eyes", { behind = SettingsPanel })
+				screen.goes:GetScript("OnEnter")(screen.goes)
+				r:Sleep(0.5)
+				r:Verdict(eye:IsShown() and not screen.icon:IsShown(), "row entered: the eye shows in the icon's place")
+				r:Shot("a row hovered: its eye in the icon's place", { behind = SettingsPanel })
+				screen.goes:GetScript("OnLeave")(screen.goes)
+				r:Verdict(not eye:IsShown() and screen.icon:IsShown(), "row left: the icon is back")
 				local before = SettingsPanel:GetAlpha()
 				r:Verdict(eye.blocked == nil, ("the vignette's eye is free (%s)"):format(tostring(eye.blocked)))
 				eye:GetScript("OnClick")(eye)
@@ -174,11 +183,13 @@ ns.TestKit.Define({
 				r:Verdict(SettingsPanel:GetAlpha() < before, ("the Settings window is faded (%.2f from %.2f)"):format(SettingsPanel:GetAlpha(), before))
 				local notice = ns.DemoNotice and ns.DemoNotice()
 				r:Verdict(notice ~= nil and notice:IsShown(), ("the notice with Stop is up (%s)"):format(notice and notice.title:GetText() or "none"))
+				r:Verdict(eye:IsShown() and not screen.icon:IsShown(), "playing: the row keeps its eye with the mouse away")
 				r:Shot("the vignette playing, window faded")
 				if notice then notice.stop:GetScript("OnClick")(notice.stop) end
 				r:Sleep(0.5)
 				r:Verdict(not ns.ShowMeRunning("screenEffects") and SettingsPanel:GetAlpha() == before and not (notice and notice:IsShown()),
 					("Stop: it ended, the window is back (%.2f), the notice gone"):format(SettingsPanel:GetAlpha()))
+					r:Verdict(not eye:IsShown() and screen.icon:IsShown(), "Stop: the icon is back")
 				-- Closing the settings while it plays ends it, and the window is back when reopened.
 				eye:GetScript("OnClick")(eye)
 				r:Sleep(1)
