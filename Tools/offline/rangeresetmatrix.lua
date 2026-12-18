@@ -50,6 +50,16 @@ for _, place in ipairs(ns.RANGE_PLACES) do
 	if ns.RANGE_KEEP_KEY and ns.RANGE_KEEP_KEY[place] then Add("keep" .. place, ns.RANGE_KEEP_KEY[place], 3) end
 	if place ~= "Click" and ns.RangePressKey then Add("press" .. place, ns.RangePressKey(place), "melee") end
 end
+-- (The row copies, 2026-12-18: Reset page takes each away, with everything it set.)
+local SLOT_LOOK = { Plate2 = "arrows", Plate3 = "beacon", Frame2 = "fade" }
+for _, slot in ipairs(ns.RANGE_SLOTS or {}) do
+	Add("copy" .. slot, "rangeCopy" .. slot, true)
+	Add("look" .. slot, "rangeLook" .. slot, SLOT_LOOK[slot])
+	Add("range" .. slot, ns.RangeHintSpellKey(slot), "melee")
+	Add("when" .. slot, "rangePlaceWhen" .. slot, "in")
+	Add("always" .. slot, "rangePlaceAlways" .. slot, false)
+	if ns.RANGE_KEEP_KEY and ns.RANGE_KEEP_KEY[slot] then Add("keep" .. slot, ns.RANGE_KEEP_KEY[slot], 3) end
+end
 -- (The Sound row, 2026-12-12: nothing to show, so not one of the places.)
 Add("soundIn", "rangeSoundIn", 206593)
 Add("soundOut", "rangeSoundOut", 206823)

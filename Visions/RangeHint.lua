@@ -60,9 +60,34 @@ DEFAULTS.rangeVisionAlways = false
 -- user: "why isnt self highlight its own row?"; before, a tick on Under you,
 -- its spell, When and Show in Under you's.)
 -- (Frame: your target's frame, its portrait, 2026-12-12.)
-local PLACES = { "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click" }
-local RANGED = { "You", "Self", "Plate", "Frame", "Edge", "Camera" }
-ns.RANGE_PLACES, ns.RANGE_RANGED_PLACES = PLACES, RANGED
+-- (Copies, the user 2026-12-18; Tools/range-copies-plan.md: Plate2, Plate3 and
+-- Frame2 are rows copied from the Nameplate and Target frame rows, each with its
+-- own look, spell, When and Show in. A look is held by one row of its place.
+-- Added with the page's Duplicate row (rangeCopy<Slot>); in PLACES and RANGED
+-- always, so every loop below gives them their keys. ns.RANGE_PLACES stays the
+-- seven rows every player has; ns.RANGE_SLOTS are the copies.)
+local PLACES = { "You", "Self", "Plate", "Plate2", "Plate3", "Frame", "Frame2", "Edge", "Camera", "Click" }
+local RANGED = { "You", "Self", "Plate", "Plate2", "Plate3", "Frame", "Frame2", "Edge", "Camera" }
+ns.RANGE_PLACES = { "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click" }
+ns.RANGE_SLOTS = { "Plate2", "Plate3", "Frame2" }
+ns.RANGE_ALL_PLACES, ns.RANGE_RANGED_PLACES = PLACES, RANGED
+-- The copies of each place that has them, in the order they are added. A copy is
+-- added by the page's Duplicate row (rangeCopy<Slot>), the first not added.
+ns.RANGE_COPIES_OF = { Plate = { "Plate2", "Plate3" }, Frame = { "Frame2" } }
+local BASE_OF_SLOT = {}
+for place, list in pairs(ns.RANGE_COPIES_OF) do
+	for _, slot in ipairs(list) do
+		BASE_OF_SLOT[slot] = place
+		DEFAULTS["rangeCopy" .. slot] = false
+	end
+end
+ns.RANGE_BASE_OF_SLOT = BASE_OF_SLOT
+-- Whether a copy has been added (a row that isn't a copy: always there).
+function ns.RangeSlotAdded(slot)
+	if not BASE_OF_SLOT[slot] then return true end
+	local db = ns.db
+	return db ~= nil and db["rangeCopy" .. slot] == true
+end
 local PLACE_ROW, PLACE_BIT = {}, {}
 ns.RANGE_PLACE_ROW = PLACE_ROW
 for i, place in ipairs(PLACES) do
@@ -174,6 +199,20 @@ for _, class in ipairs(CLASSES) do
 	-- (Which presses count, for the two press Whens: "any", "ranged", "melee",
 	-- or the attacks picked, their ids joined by commas.)
 	for _, place in ipairs(RANGED) do DEFAULTS["rangePlacePress" .. place .. class] = "any" end
+end
+
+-- A copy taken away (the page's Remove): every setting of its back to its default,
+-- so the next Duplicate starts clean. Not the base rows.
+function ns.RangeResetSlot(slot)
+	if not BASE_OF_SLOT[slot] then return end
+	local db = ns.db
+	if not db then return end
+	db["rangeCopy" .. slot], db["rangeLook" .. slot] = nil, nil
+	db["rangePlaceWhen" .. slot], db["rangePlaceAlways" .. slot] = nil, nil
+	db[KEEP.key[slot]] = nil
+	for _, class in ipairs(CLASSES) do
+		db["rangePlaceSpell" .. slot .. class], db["rangePlacePress" .. slot .. class] = nil, nil
+	end
 end
 
 local CHECK_EVERY = 0.1 -- seconds between range checks

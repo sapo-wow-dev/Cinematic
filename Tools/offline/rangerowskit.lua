@@ -142,7 +142,7 @@ for _, place in ipairs(ns.RANGE_PLACES or {}) do
 	end
 end
 for _, row in pairs(ns.rangePlaceRows or {}) do
-	for _, part in ipairs({ "name", "look", "range", "when" }) do
+	for _, part in ipairs({ "name", "look", "range", "when", "copy" }) do
 		local control = row[part]
 		if control then
 			control.Click = RealClick
@@ -206,6 +206,45 @@ for _, line in ipairs(log or {}) do if line:find("verdict PASS") then passes = p
 Check("enough judged", passes >= 20, passes .. " passed")
 if os.getenv("KIT_LOG") or fails > 0 then
 	for _, line in ipairs(log or {}) do print("  log: " .. line) end
+end
+-- The copies step (2026-12-18, Tools/range-copies-plan.md): three nameplate rows, a look each,
+-- the page's Duplicate row and Remove. DONE, no Lua error, every verdict the stand-in can judge,
+-- every setting of it put back (the copies not added, their looks None).
+do
+	local was = { copy = ns.db.rangeCopyPlate2, look = ns.db.rangeLookPlate2, look3 = ns.db.rangeLookPlate3,
+		copy3 = ns.db.rangeCopyPlate3, plate = ns.db.rangeLookPlate }
+	-- (The looks' pieces keep their alpha, as in game: the stand-in's always say 1.)
+	local F = ns.RangeLooks.frames
+	local pieces = { F.beacon }
+	for _, t in ipairs(F.corners) do pieces[#pieces + 1] = t end
+	for _, t in ipairs(F.ends) do pieces[#pieces + 1] = t end
+	for _, t in ipairs(pieces) do
+		t.SetAlpha = function(self, a) self._a = a end
+		t.GetAlpha = function(self) return self._a or 1 end
+		t._a = 0
+	end
+	ns.TestKitRun("rangehint copies")
+	Advance(90)
+	local copyLog = CinematicDB.rangeHintTestLog
+	local bad = {}
+	for _, line in ipairs(copyLog or {}) do
+		if line:find("verdict FAIL") then
+			local known = false
+			for _, words in ipairs(NOT_HERE) do if line:find(words, 1, true) then known = true end end
+			if not known then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end
+		end
+	end
+	Check("copies: no Lua error", Has(copyLog, "Lua error") == nil, Has(copyLog, "Lua error"))
+	Check("copies: DONE, ran (not skipped)", Has(copyLog, "DONE: ") ~= nil and not ns.TestKit.Running() and Has(copyLog, "SKIP copies") == nil
+		and Has(copyLog, "each row asks its own spell") ~= nil, Has(copyLog, "SKIP") or (copyLog and copyLog[#copyLog]))
+	Check("copies: every verdict the stand-in can judge passed", #bad == 0, table.concat(bad, " | "))
+	Check("copies: settings put back", ns.db.rangeCopyPlate2 == was.copy and ns.db.rangeLookPlate2 == was.look
+		and ns.db.rangeCopyPlate3 == was.copy3 and ns.db.rangeLookPlate3 == was.look3 and ns.db.rangeLookPlate == was.plate,
+		("copy2 %s look2 %s copy3 %s look3 %s plate %s"):format(tostring(ns.db.rangeCopyPlate2), tostring(ns.db.rangeLookPlate2),
+		tostring(ns.db.rangeCopyPlate3), tostring(ns.db.rangeLookPlate3), tostring(ns.db.rangeLookPlate)))
+	if os.getenv("KIT_LOG") or fails > 0 then
+		for _, line in ipairs(copyLog or {}) do print("  copylog: " .. line) end
+	end
 end
 -- The clickwhen step (2026-12-12): its one action, a click on a new enemy, made
 -- here: the press, then the target change, the game answering at once, or only

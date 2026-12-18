@@ -21165,11 +21165,13 @@ function PageMakers.CreateRangeHintPanel()
 		end
 		-- (Self highlight: only on a client with the game's Self Highlight.)
 		local PLACES = {}
-		for _, place in ipairs(ns.RANGE_PLACES) do
+		-- (The copies too, Plate2 and so on, 2026-12-18: made now, shown when added.)
+		for _, place in ipairs(ns.RANGE_ALL_PLACES) do
 			if place ~= "Self" or GetCVar("findYourselfAnywhere") ~= nil then PLACES[#PLACES + 1] = place end
 		end
 		local PLACE_TEXT = { You = L["Under you"], Self = L["Self highlight"], Plate = L["Nameplate"], Frame = L["Target frame"],
-			Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"], Sound = L["Sound"] }
+			Edge = L["Screen edge"], Camera = L["Camera"], Click = L["Click"], Sound = L["Sound"],
+			Plate2 = L["Nameplate 2"], Plate3 = L["Nameplate 3"], Frame2 = L["Target frame 2"] }
 		local CHOICE_TEXT = {
 			-- ("spell", the mark as the spell's icon, a choice of its own since
 			-- 2026-12-03. Mark, Arc of dots, Warm edge, Focus pull, Top edge: gone
@@ -21193,6 +21195,7 @@ function PageMakers.CreateRangeHintPanel()
 			Camera = L["What the camera does."],
 			Click = L["Click a nameplate: a ring where you clicked and a line from it to you, for a moment. Ring: just the ring. Its palette styles both."],
 		}
+		for slot, base in pairs(ns.RANGE_BASE_OF_SLOT) do CHOICE_TIPS[slot] = CHOICE_TIPS[base] end
 		-- Self highlight's row: the game's parts, each mix its own entry. Its
 		-- switch (rangeLookSelfHighlight) and parts (its style keys) set together.
 		-- (Circle: the ring on the ground, an arrow on it where you face.)
@@ -21226,6 +21229,10 @@ function PageMakers.CreateRangeHintPanel()
 		}
 		local CHOICE_OF = {}
 		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do CHOICE_OF[ns.RANGE_PLACE_OF_TAB[c.tab]] = c end
+		-- (A copy picks from its place's list, in a setting of its own.)
+		for slot, base in pairs(ns.RANGE_BASE_OF_SLOT) do
+			CHOICE_OF[slot] = { key = ns.RANGE_ROW_CHOICE[slot], list = CHOICE_OF[base].list, tab = CHOICE_OF[base].tab }
+		end
 		CHOICE_OF.Self = { key = SELF_KEY, list = {} }
 		-- A place's looks, each art its own entry ("arrows|pointers"), made once.
 		local LOOK_LISTS = { Self = SELF_LIST }
@@ -21482,6 +21489,10 @@ function PageMakers.CreateRangeHintPanel()
 				TILE_LISTS[place] = list
 			end
 		end
+		-- (The plate's and target frame's looks are held by one row each: the row that holds
+		-- one greys its tile on the others, tagged with that row.)
+		local HELD_NAME = { brackets = "rangeLookBrackets", arrows = "rangeLookArrows", beacon = "rangeLookBeacon",
+			fade = "rangeLookFrameFade", portraitring = "rangeLookFrameRing" }
 		local function SavedArt(look)
 			local art = ARTS[look]
 			return art and tostring(Saved(art[1])) or nil
@@ -21783,7 +21794,7 @@ function PageMakers.CreateRangeHintPanel()
 		local function LookCant(place)
 			if place == "Camera" and LookGet(place) == "lean" and ns.ShoulderTurnsToTarget and ns.ShoulderTurnsToTarget() then
 				return L["Camera leans does nothing while Shoulder Cam's Turn to enemy is on: that one turns the camera."]
-			elseif place == "Frame" and LookGet(place) ~= "none" then
+			elseif (place == "Frame" or place == "Frame2") and LookGet(place) ~= "none" then
 				local parent = _G.TargetFrame and _G.TargetFrame:GetParent()
 				if ns.IsLeftAlone("TargetFrame") or not parent or (parent ~= UIParent and not parent:IsShown()) then
 					return L["Target frame's looks can't show: another addon replaced the game's target frame."]
@@ -21799,7 +21810,7 @@ function PageMakers.CreateRangeHintPanel()
 		cantNote.words:SetJustifyH("LEFT")
 		cantNote.words:SetTextColor(1, 0.6, 0.25)
 		cantNote.Refresh = function(self)
-			local camera, frame = LookCant("Camera"), LookCant("Frame")
+			local camera, frame = LookCant("Camera"), LookCant("Frame") or LookCant("Frame2")
 			self.words:SetText(camera and frame and camera .. "\n" .. frame or camera or frame or "")
 		end
 		controls[#controls + 1] = cantNote
@@ -21810,6 +21821,7 @@ function PageMakers.CreateRangeHintPanel()
 		for _, art in pairs(ARTS) do RecordKey(content, art[1]) end
 		for _, place in ipairs(PLACES) do
 			RecordKey(content, CHOICE_OF[place].key)
+			if ns.RANGE_BASE_OF_SLOT[place] then RecordKey(content, "rangeCopy" .. place) end -- (Reset page takes the copies away)
 			RecordKey(content, ns.RangeHintSpellKey(place))
 			RecordKey(content, "rangePlaceWhen" .. place)
 			if KEEP_KEY[place] then RecordKey(content, KEEP_KEY[place]) end -- (not Click)
@@ -21877,10 +21889,10 @@ function PageMakers.CreateRangeHintPanel()
 			end
 			GreyUnless(when, UsedTest(place))
 			if preview then
-				preview:Watch(nameOf[place], place)
+				preview:Watch(nameOf[place], ns.RANGE_BASE_OF_SLOT[place] or place)
 				for _, part in ipairs({ "look", "range", "when" }) do
 					local picker = ns.rangePlaceRows[place][part]
-					if picker then preview:Watch(picker, place) end
+					if picker then preview:Watch(picker, ns.RANGE_BASE_OF_SLOT[place] or place) end
 				end
 			end
 		end
@@ -21965,6 +21977,77 @@ function PageMakers.CreateRangeHintPanel()
 			GreyUnless(hear, UsedTest("Sound"))
 			ns.rangePlaceRows.Sound.hear = hear
 		end
+		-- Duplicate row and Remove (the user, 2026-12-18; Tools/range-copies-plan.md): a button
+		-- at each row's end. The Nameplate and Target frame rows have one that adds the next
+		-- copy (its own look, spell, When and Show in); a copy has one that takes it away.
+		-- A look is used by one row of its place: the others' tiles grey.
+		do
+			local COPY_X = WHEN_X + WHEN_W + GAP
+			local FAMILIES = { Plate = ns.RANGE_COPIES_OF.Plate, Frame = ns.RANGE_COPIES_OF.Frame }
+			local function NextFree(base)
+				for _, slot in ipairs(FAMILIES[base]) do
+					if not ns.RangeSlotAdded(slot) then return slot end
+				end
+			end
+			local rowsShown
+			local function LayoutRows()
+				local at = 0
+				for _, place in ipairs(ROWS) do
+					local row = ns.rangePlaceRows[place]
+					local on = ns.RangeSlotAdded(place)
+					for _, part in ipairs({ "name", "look", "range", "when", "copy" }) do
+						if row[part] then
+							local show = on
+							if part == "copy" and not ns.RANGE_BASE_OF_SLOT[place] then show = on and NextFree(place) ~= nil end
+							row[part]:SetShown(show)
+						end
+					end
+					if on then
+						nameOf[place]:ClearAllPoints()
+						nameOf[place]:SetPoint("TOPLEFT", alerts, "TOPLEFT", 0, -HEAD_H - at * (ROW_H + ROW_GAP))
+						at = at + 1
+					end
+				end
+				cantNote:ClearAllPoints()
+				cantNote:SetPoint("TOPLEFT", alerts, "TOPLEFT", 4, -HEAD_H - at * (ROW_H + ROW_GAP) - 6)
+				if rowsShown ~= at then -- (the page's height only when a row came or went)
+					rowsShown = at
+					FitContentHeight(content)
+				end
+			end
+			for _, place in ipairs(ROWS) do
+				local base, slot = ns.RANGE_COPIES_OF[place] and place, ns.RANGE_BASE_OF_SLOT[place] and place
+				if base or slot then
+					local button = BoxButton(alerts, PAL_W, ROW_H - 4, "GameFontHighlightSmall")
+					button:SetPoint("LEFT", nameOf[place], "LEFT", COPY_X, 0)
+					button:SetText(slot and "x" or "+")
+					button.searchSkip = true
+					Tooltip(button, slot and L["Take this row away."] or L["Duplicate row: another row for this place, with its own look, spell and When."])
+					Lit(button)
+					button:SetScript("OnClick", function()
+						local db = ns.GetDB()
+						if slot then
+							ns.RangeResetSlot(slot)
+							if pop then pop:Hide() end
+						else
+							local free = NextFree(base)
+							if not free then return end
+							db["rangeCopy" .. free] = true
+						end
+						Changed()
+						LayoutRows()
+					end)
+					button.Refresh = Box
+					GreyUnless(button, AlertsOn)
+					controls[#controls + 1] = button
+					ns.rangePlaceRows[place].copy = button
+				end
+			end
+			controls[#controls + 1] = { Refresh = LayoutRows } -- (a profile or Reset page can add or take copies)
+			ns.rangePlaceLayout = LayoutRows -- (the kit test and the offline check)
+			ns.rangePlaceFamilies = FAMILIES
+			LayoutRows()
+		end
 		-- (The walk in's Test: on the preview, left of its Pause (RangeLooks.lua;
 		-- the user, 2026-12-12: over the When column it "looks out of place").)
 		ns.rangeLookTests = preview and { preview.testButton } or {} -- (the kit test's)
@@ -22025,6 +22108,9 @@ function PageMakers.CreateRangeHintPanel()
 		for _, place in ipairs(ROWS) do
 			local alwaysKey = "rangePlaceAlways" .. place
 			rows[#rows + 1] = { key = ns.RANGE_PLACE_ROW[place], label = PLACE_TEXT[place], alwaysKey = alwaysKey,
+				-- (A copy not added yet: greyed, till its Duplicate row on Alerts.)
+				usable = ns.RANGE_BASE_OF_SLOT[place] and function() return ns.RangeSlotAdded(place) end or nil,
+				tip = ns.RANGE_BASE_OF_SLOT[place] and L["Add this row with Duplicate row on the Alerts tab."] or nil,
 				alwaysOn = function()
 					local value = ns.GetDB()[alwaysKey]
 					if value == nil then value = ns.DEFAULTS[alwaysKey] end
@@ -22043,7 +22129,7 @@ function PageMakers.CreateRangeHintPanel()
 		-- and "Kinobalken-Stauchung" cut at 126.)
 		local TILE_W, PER_ROW = 150, 4
 		-- (The places whose tiles show the look as it is in game, 64 x 36.)
-		local SCENES = { You = true, Plate = true, Frame = true }
+		local SCENES = { You = true, Plate = true, Frame = true, Plate2 = true, Plate3 = true, Frame2 = true }
 		-- (38 px icons: "Melee" ran past a 32 px one onto the next, run q449a's shots.)
 		local SPELL, PER_STRIP = 42, 10
 		local SWATCH, PILL = 32, 108
@@ -22076,7 +22162,7 @@ function PageMakers.CreateRangeHintPanel()
 			b:SetScript("OnClick", click)
 			b:SetScript("OnEnable", function(self) self.icon:SetDesaturated(false) self:SetAlpha(1) end)
 			b:SetScript("OnDisable", function(self) self.icon:SetDesaturated(true) self:SetAlpha(0.5) end)
-			if preview and place ~= "Sound" then preview:Watch(b, place) end
+			if preview and place ~= "Sound" then preview:Watch(b, ns.RANGE_BASE_OF_SLOT[place] or place) end
 			return b
 		end
 		function Build(place, part)
@@ -22095,7 +22181,7 @@ function PageMakers.CreateRangeHintPanel()
 				control.pageSwitch = SwitchOf(picker)
 				if test then GreyUnless(control, test) end
 				controls[#controls + 1] = control
-				if preview and place ~= "Sound" then preview:Watch(control, place) end
+				if preview and place ~= "Sound" then preview:Watch(control, ns.RANGE_BASE_OF_SLOT[place] or place) end
 			end
 			-- (Its new size, the popup's after it while it's the one shown.)
 			local function Size(w, h)
@@ -22226,14 +22312,21 @@ function PageMakers.CreateRangeHintPanel()
 					end)
 					Tooltip(tile, item.text .. "\n" .. CHOICE_TIPS[place])
 					Lit(tile)
+					local heldName = HELD_NAME[item.look]
+					local function HeldBy()
+						local who = heldName and ns.RangeLookHolder and ns.RangeLookHolder(heldName)
+						if who and who ~= place then return who end
+					end
 					tile.Refresh = function(self)
 						local now = LookGet(place)
+						local who = HeldBy()
+						self:SetText(who and ("%s\n%s"):format(item.text, PLACE_TEXT[who]) or item.text)
 						self.picked = now == item.value or now:match("^[^|]+") == item.value
 						Box(self)
 						Gold(self.words, self.picked)
 						Draw()
 					end
-					Own(tile, AlertsOn)
+					Own(tile, function(db) return AlertsOn(db) and not HeldBy() end)
 					tiles[n] = tile
 				end
 				ns.rangePlaceTiles[place] = tiles

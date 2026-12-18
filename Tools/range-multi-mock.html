@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Range Vision: several ranges mock</title>
+<meta name="claude:search" content="Interactive mock comparing two ways to track several spell ranges in a game UI addon's Range Vision page: a Duplicate row button versus a single Range ladder row. Live scene with nameplate and target frame, distance slider. Dark game-menu look. Also called a settings page mockup.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9a9a;--panel:#1c1b19;--line:#4a4a46;--card:#232220;--red:#c0553a;--ok:#6fd38a}
+*{box-sizing:border-box}
+body{background:#0c0d10;color:#ddd;font:14px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.win{max-width:900px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px 20px}
+.crumb{color:var(--dim);font-size:12px}.crumb b{color:var(--gold);font-weight:normal}
+.pills{display:flex;gap:6px;margin:12px 0 10px}
+.pill{padding:4px 16px;border-radius:14px;border:1px solid var(--line);color:var(--dim);font-size:12px;cursor:pointer}
+.pill.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.stage{border:1px solid var(--line);border-radius:10px;background:#101312;padding:10px}
+.stagehd{display:flex;gap:14px;align-items:center;color:var(--dim);font-size:12px;margin-bottom:8px}
+.stagehd b{color:var(--gold);font-weight:normal}
+.stagehd input{flex:1;accent-color:#c9a227}
+.scene{position:relative;height:210px;border-radius:8px;overflow:hidden;background:linear-gradient(#27382f,#16211b 60%,#0e1511)}
+.tf{position:absolute;left:14px;top:12px;width:190px;background:rgba(30,28,22,.9);border:1px solid #8a7a3a;border-radius:6px;padding:6px 8px;font-size:11px;color:#e6d9a3}
+.tf .por{display:inline-block;width:30px;height:30px;border-radius:50%;background:#7a3a2a;border:2px solid #8a7a3a;vertical-align:middle;margin-right:6px;transition:.2s}
+.tf .por.out{filter:grayscale(1) brightness(.6);border-color:#555}
+.tf .bar{height:8px;background:#a33;border-radius:2px;margin-top:5px}
+.mob{position:absolute;left:58%;top:92px;width:58px;height:92px;background:#4a2f3a;border-radius:28px 28px 8px 8px;transform:translateX(-50%)}
+.me{position:absolute;left:12%;bottom:8px;width:30px;height:56px;background:#36506e;border-radius:14px 14px 4px 4px;transition:left .1s}
+.plate{position:absolute;left:58%;top:44px;transform:translateX(-50%);text-align:center;font-size:11px;color:#e6d9a3}
+.plate .nm{background:rgba(20,18,14,.85);border:1px solid #8a7a3a;border-radius:3px;padding:1px 14px}
+.plate .hp{height:6px;background:#a33;border-radius:2px;margin-top:1px}
+.pips{display:flex;justify-content:center;gap:3px;margin-top:3px}
+.pip{width:16px;height:6px;border-radius:2px;background:#2a2a28;border:1px solid #555;transition:.15s}
+.pip.on{background:var(--ok);border-color:#9fe8b4;box-shadow:0 0 5px #6fd38a}
+.pips.stack{flex-direction:column;align-items:center;gap:2px}
+.pips.stack .pip{width:60px}
+.tfpips{display:flex;gap:3px;margin-top:5px}
+.tfpips .pip{width:22px}
+.say{margin-top:8px;font-size:12px;color:#d0d0d0;min-height:32px}
+h3{color:var(--gold);font-size:13px;font-weight:normal;margin:18px 0 8px}
+h3 small{color:var(--dim);font-size:11px;margin-left:8px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{color:var(--dim);font-weight:normal;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid #2e2d29;vertical-align:middle}
+tr.copy td:first-child{padding-left:22px;color:#cdbf86}
+tr.copy td:first-child:before{content:"\21B3  ";color:var(--dim)}
+.sel{display:inline-block;border:1px solid #666;background:#14130f;border-radius:3px;padding:1px 8px;color:#e0e0e0;min-width:80px}
+.btn{border:1px solid #666;border-radius:4px;background:#14130f;color:#cfcfcf;font-size:11px;padding:2px 10px;cursor:pointer;display:inline-block}
+.btn.gold{color:var(--gold);border-color:#6b5a1e}.btn.x{color:#e58b72;border-color:#6b3a2e}
+.chk{display:inline-block;width:12px;height:12px;border:1px solid #888;border-radius:2px;vertical-align:-2px}.chk.on{background:var(--gold);border-color:var(--gold)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{border:1px solid #55503a;border-radius:12px;padding:2px 6px 2px 10px;background:#2a2820;color:#e6d9a3;font-size:12px}
+.chip s{text-decoration:none;color:#e58b72;margin-left:6px;cursor:pointer}
+.pros{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px;font-size:12px;color:#cfcfcf}
+.pros div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.pros b{color:var(--gold);font-weight:normal;display:block;margin-bottom:4px}
+.pros li{margin-left:14px;margin-bottom:3px}
+.plate{position:absolute}
+.plwrap{position:relative;display:inline-block}
+.brk{position:absolute;inset:-4px -6px 8px -6px;border:2px solid #ffd100;border-top-color:transparent;border-bottom-color:transparent;border-radius:3px;opacity:0;transition:.15s}
+.arw{position:absolute;top:2px;color:#6fd3ff;font-size:13px;opacity:0;transition:.15s}.arw.l{left:-18px}.arw.r{right:-18px}
+.bcn{position:absolute;left:50%;top:-16px;transform:translateX(-50%);width:11px;height:11px;border:2px solid #ff9a3a;border-radius:50%;opacity:0;transition:.15s}
+.show{opacity:1!important}
+.por.ring{box-shadow:0 0 0 3px #6fd3ff}
+.note{color:var(--dim);font-size:11px;margin-top:6px}
+.pane{display:none}.pane.cur{display:block}
+</style></head><body>
+<div class="win">
+<div class="crumb">Visions &gt; <b>Range Vision</b> &nbsp;&middot;&nbsp; mock of two ways to track several ranges (nothing built)</div>
+<div class="pills"><span class="pill cur" data-t="a">A: Duplicate row button</span><span class="pill" data-t="c">A2: Duplicate row, a different look each</span><span class="pill" data-t="b">B: One Range ladder row</span></div>
+
+<div class="stage">
+<div class="stagehd"><b>Mage target dummy</b> distance <input id="d" type="range" min="0" max="45" value="25"> <span id="dv">25 yd</span></div>
+<div class="scene">
+ <div class="tf"><span class="por" id="por"></span>Training Dummy
+  <div class="bar"></div><div class="tfpips" id="tfp"></div></div>
+ <div class="plate"><div class="plwrap"><i class="brk" id="brk"></i><i class="arw l" id="arl">&#9654;</i><i class="arw r" id="arr">&#9664;</i><i class="bcn" id="bcn"></i><div class="nm">Training Dummy</div><div class="hp"></div></div><div class="pips" id="plp"></div></div>
+ <div class="mob"></div><div class="me" id="me"></div>
+</div>
+<div class="say" id="say"></div>
+</div>
+
+<div class="pane cur" id="a">
+<h3>Range Vision rows <small>one row per place, now with a Duplicate button on Nameplate and Target frame</small></h3>
+<table>
+<tr><th>Place</th><th>Look</th><th>Range check</th><th>When</th><th>Show in</th><th></th></tr>
+<tr><td>Under you</td><td><span class="sel">None</span></td><td><span class="sel">Auto</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td></td></tr>
+<tr><td>Nameplate</td><td><span class="sel">Pip</span></td><td><span class="sel">Fire Blast &middot; 20 yd</span></td><td><span class="sel">While in</span></td><td><span class="chk on"></span> Always</td><td><span class="btn gold">+ Duplicate row</span></td></tr>
+<tr class="copy"><td>Nameplate 2</td><td><span class="sel">Pip</span></td><td><span class="sel">Scorch &middot; 30 yd</span></td><td><span class="sel">While in</span></td><td><span class="chk on"></span> Always</td><td><span class="btn x">Remove</span></td></tr>
+<tr class="copy"><td>Nameplate 3</td><td><span class="sel">Pip</span></td><td><span class="sel">Fireball &middot; 35 yd</span></td><td><span class="sel">While in</span></td><td><span class="chk on"></span> Always</td><td><span class="btn x">Remove</span></td></tr>
+<tr><td>Target frame</td><td><span class="sel">Faded portrait</span></td><td><span class="sel">Fireball &middot; 35 yd</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td><span class="btn gold">+ Duplicate row</span></td></tr>
+<tr><td>Screen edge</td><td><span class="sel">None</span></td><td><span class="sel">Auto</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td></td></tr>
+<tr><td>Camera</td><td><span class="sel">None</span></td><td><span class="sel">Auto</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td></td></tr>
+<tr><td>Click</td><td><span class="sel">None</span></td><td><span class="sel">Auto</span></td><td><span class="sel">Every click</span></td><td><span class="chk on"></span> Always</td><td></td></tr>
+</table>
+<div class="note">Up to 3 extra Nameplate rows. Copies that use the Pip look stack under the plate by themselves; other looks would draw on top of each other, so copies only offer Pip.</div>
+<div class="pros"><div><b>Good</b><ul><li>Each range keeps its own When and Show in.</li><li>Mix: a Fireball ring under you plus a Scorch pip on the plate.</li><li>Same page shape players already know.</li></ul></div>
+<div><b>Costs</b><ul><li>Biggest build: places become dynamic, tabs and tests change.</li><li>Many rows to set up one by one.</li><li>Breaks "one look per place" for copies.</li></ul></div></div>
+</div>
+
+<div class="pane" id="c">
+<h3>Range Vision rows <small>Duplicate rows, each copy picks any look the place hasn't used yet</small></h3>
+<table>
+<tr><th>Place</th><th>Look</th><th>Range check</th><th>When</th><th>Show in</th><th></th></tr>
+<tr><td>Nameplate</td><td><span class="sel">Brackets</span></td><td><span class="sel">Fire Blast &middot; 20 yd</span></td><td><span class="sel">While in</span></td><td><span class="chk on"></span> Always</td><td><span class="btn gold">+ Duplicate row</span></td></tr>
+<tr class="copy"><td>Nameplate 2</td><td><span class="sel">Arrows</span></td><td><span class="sel">Scorch &middot; 30 yd</span></td><td><span class="sel">While in</span></td><td><span class="chk on"></span> Always</td><td><span class="btn x">Remove</span></td></tr>
+<tr class="copy"><td>Nameplate 3</td><td><span class="sel">Beacon</span></td><td><span class="sel">Fireball &middot; 35 yd</span></td><td><span class="sel">While in</span></td><td><span class="chk on"></span> Always</td><td><span class="btn x">Remove</span></td></tr>
+<tr class="copy"><td>Nameplate 4</td><td><span class="sel">Pip</span></td><td><span class="sel">Frostbolt &middot; 30 yd</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td><span class="btn x">Remove</span></td></tr>
+<tr><td>Target frame</td><td><span class="sel">Faded portrait</span></td><td><span class="sel">Fireball &middot; 35 yd</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td><span class="btn gold">+ Duplicate row</span></td></tr>
+<tr class="copy"><td>Target frame 2</td><td><span class="sel">Portrait ring</span></td><td><span class="sel">Scorch &middot; 30 yd</span></td><td><span class="sel">While in</span></td><td><span class="chk on"></span> Always</td><td><span class="btn x">Remove</span></td></tr>
+</table>
+<h3>Look list on Nameplate 2 <small>a look another Nameplate row uses is greyed, tagged with that row</small></h3>
+<div class="chips"><span class="chip" style="opacity:.45">None</span><span class="chip" style="opacity:.45">Brackets &middot; Nameplate</span><span class="chip" style="border-color:var(--gold)">Arrows</span><span class="chip" style="opacity:.45">Beacon &middot; Nameplate 3</span><span class="chip" style="opacity:.45">Pip &middot; Nameplate 4</span></div>
+<div class="note">The Nameplate has 4 looks (Brackets, Arrows, Beacon, Pip), so at most 4 rows; the Target frame has 3 (Faded portrait, Portrait ring, Pip), so at most 3. "Duplicate row" greys out when none are left. Brackets, Arrows and Beacon sit in different spots on the plate; I haven't tried them together in game.</div>
+<div class="pros"><div><b>Good</b><ul><li>Every spell gets its own look, When and Show in.</li><li>Fits how rows already work; one spell per row, as today.</li></ul></div>
+<div><b>Costs</b><ul><li>A hard cap of 4 on the plate, 3 on the frame.</li><li>Biggest build; every copy needs its own drawing state.</li><li>Brackets and Arrows may overlap on a narrow plate: unchecked.</li></ul></div></div>
+</div>
+
+<div class="pane" id="b">
+<h3>Range Vision rows <small>a new place, Range ladder, added after Target frame</small></h3>
+<table>
+<tr><th>Place</th><th>Look</th><th>Range check</th><th>When</th><th>Show in</th><th></th></tr>
+<tr><td>Under you</td><td><span class="sel">None</span></td><td><span class="sel">Auto</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td></td></tr>
+<tr><td>Nameplate</td><td><span class="sel">None</span></td><td><span class="sel">Auto</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td></td></tr>
+<tr><td>Target frame</td><td><span class="sel">Faded portrait</span></td><td><span class="sel">Fireball &middot; 35 yd</span></td><td><span class="sel">While out</span></td><td><span class="chk on"></span> Always</td><td></td></tr>
+<tr style="background:#2b2718"><td style="color:var(--gold)">Range ladder</td><td><span class="sel">Pips</span></td><td colspan="2" style="color:var(--dim)">one pip per spell below</td><td><span class="chk on"></span> Always</td><td></td></tr>
+<tr><td>Screen edge, Camera, Click</td><td colspan="5" style="color:var(--dim)">as today</td></tr>
+</table>
+<h3>Range ladder <small>selected row</small></h3>
+<div>Spells (up to 5, from your bars)</div>
+<div class="chips" id="chips"></div>
+<span class="btn gold">+ Add spell</span>
+<div style="margin-top:12px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px">
+<span>Show on: <span class="chk on"></span> Nameplate &nbsp; <span class="chk on"></span> Target frame</span>
+<span>Pip shape: <span class="sel">Bars</span></span>
+<span>Order: <span class="sel">Shortest first</span></span>
+<span><span class="chk"></span> Show yards on the pip</span></div>
+<div class="note">Each pip lights while you are in that spell's range. Add spells from a list of the harmful spells on your bars.</div>
+<div class="pros"><div><b>Good</b><ul><li>One row, one small bar: least clutter, least setup.</li><li>Smaller build: one new place, one new look, reuses the per-spell answers.</li><li>Nothing about existing rows changes.</li></ul></div>
+<div><b>Costs</b><ul><li>One When for the whole ladder (lit while in), no per-spell look or Show in.</li><li>Only the pip look: no rings or arrows per range.</li></ul></div></div>
+</div>
+</div>
+
+<script>
+const SP=[{n:"Fire Blast",r:20},{n:"Scorch",r:30},{n:"Fireball",r:35}];
+let tab="a";
+const $=id=>document.getElementById(id);
+function pips(el,cls){el.innerHTML="";}
+function render(){
+ const d=+$("d").value; $("dv").textContent=d+" yd";
+ $("me").style.left=(58-d*1.1)+"%";
+ const mk=(el,list,stack)=>{el.className=stack?"pips stack":(el.id=="tfp"?"tfpips":"pips");el.innerHTML=list.map(s=>'<div class="pip'+(d<=s.r?' on':'')+'" title="'+s.n+' '+s.r+' yd"></div>').join("")};
+ mk($("plp"),tab=="c"?[SP[0]].filter(x=>0):SP,tab=="a");
+ const c=tab=="c"; $("plp").style.display=tab=="b"||tab=="a"?"flex":"flex";
+ $("brk").classList.toggle("show",c&&d<=20);$("arl").classList.toggle("show",c&&d<=30);$("arr").classList.toggle("show",c&&d<=30);$("bcn").classList.toggle("show",c&&d<=35);
+ if(tab=="a"||tab=="c"){ $("tfp").style.display="none"; $("por").className="por"+(d>35?" out":"")+(tab=="c"&&d<=30?" ring":""); }
+ else { $("tfp").style.display="flex"; mk($("tfp"),SP,false); $("por").className="por"+(d>35?" out":""); }
+ const inl=SP.filter(s=>d<=s.r).map(s=>s.n);
+ $("say").innerHTML="At <b style='color:#ffd100'>"+d+" yd</b>: in range for "+(inl.length?inl.join(", "):"nothing")+(tab=="c"?". Brackets = Fire Blast (20), Arrows = Scorch (30), Beacon = Fireball (35); the portrait ring lights for Scorch and fades past Fireball.":tab=="a"?". Three Nameplate rows, each with its own When; the target frame's portrait fades past Fireball.":". One ladder, shown on the nameplate and the target frame.");
+}
+$("chips").innerHTML=SP.map(s=>'<span class="chip">'+s.n+' <span style="color:var(--dim)">'+s.r+' yd</span><s>&times;</s></span>').join("");
+document.querySelectorAll(".pill").forEach(p=>p.onclick=()=>{tab=p.dataset.t;document.querySelectorAll(".pill").forEach(x=>x.classList.toggle("cur",x==p));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("cur",x.id==tab));render()});
+$("d").oninput=render;render();
+</script></body></html>

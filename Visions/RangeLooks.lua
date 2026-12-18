@@ -105,6 +105,39 @@ for _, t in ipairs(TICKS) do
 end
 for look, is in pairs(LOOK_IS) do TAB_OF[look] = TAB_OF[is[1]] end
 ns.RANGE_LOOK_CHOICES, ns.RANGE_LOOK_TICKS = CHOICES, TICKS
+-- Copies of the Nameplate and Target frame rows (the user, 2026-12-18; Tools/
+-- range-copies-plan.md). A look is held by ONE row of its place: the first row
+-- (the base row, then its copies in the order added) whose choice is that look;
+-- its range, When, keep time and Show in are that row's. One table: this file
+-- is near Lua's 200 locals.
+local COPY = { slots = { Plate = { "Plate", "Plate2", "Plate3" }, Frame = { "Frame", "Frame2" } },
+	of = { rangeLookPlate = "Plate", rangeLookFrame = "Frame" }, key = {}, base = {},
+	plateA = { Brackets = 1, Arrows = 1, Beacon = 1 }, plateOut = { Brackets = false, Arrows = false, Beacon = false },
+	frameA = { FrameFade = 1, FrameRing = 1 }, whenKeys = {} }
+for family, list in pairs(COPY.slots) do
+	for i, slot in ipairs(list) do
+		COPY.base[slot] = family
+		COPY.key[slot] = i == 1 and "rangeLook" .. family or "rangeLook" .. slot
+		if i > 1 then DEFAULTS[COPY.key[slot]] = "none" end
+	end
+end
+-- A number or a table of numbers (one per look: the live plate and frame draw each look by
+-- its own row's answer; a preview gives one for all).
+function COPY.Per(value, id)
+	if type(value) == "table" then return value[id] end
+	return value
+end
+-- The When setting a row has, joined once.
+function COPY.WhenKey(slot)
+	local key = COPY.whenKeys[slot]
+	if not key then
+		key = "rangePlaceWhen" .. slot
+		COPY.whenKeys[slot] = key
+	end
+	return key
+end
+ns.RANGE_ROW_CHOICE = COPY.key -- ([row] = the setting that holds its look)
+ns.RANGE_LOOK_ROWS = COPY.slots -- ([family] = its rows, the base first)
 -- The tab a look is on (its name: rangeLookTrail, a tick's key...), or nil:
 -- Range Look Style's picker heads each look with its tab's name.
 function ns.RangeLookTab(look) return TAB_OF[look] end
@@ -145,6 +178,7 @@ local function On(key)
 	if not tab then return false end
 	local is = LOOK_IS[key]
 	if is then
+		if COPY.of[is[1]] then return COPY.Holder(key) ~= nil end
 		local value = tostring(Choice(is[1]))
 		if is[2] == "trail" then return value:sub(1, 6) == "trail:" end
 		if is[2] == "line" then return IsLine(value) end
@@ -161,6 +195,21 @@ ns.RangeLookOn = On
 -- ns.RANGE_PLACES), and each look's place.
 local PLACE_OF_TAB = { "You", "Plate", "Edge", "Camera", "Click", "Self", "Frame" }
 ns.RANGE_PLACE_OF_TAB = PLACE_OF_TAB
+-- The row that holds a look now: for the Nameplate's and Target frame's looks the
+-- first row (base, then copies added) that picked it, nil if none; every other
+-- look's own place.
+function COPY.Holder(look)
+	local is = LOOK_IS[look]
+	local family = is and COPY.of[is[1]]
+	if not family then return PLACE_OF_TAB[TAB_OF[look]] end
+	local list = COPY.slots[family]
+	for i = 1, #list do
+		local slot = list[i]
+		if (i == 1 or ns.RangeSlotAdded(slot)) and Choice(COPY.key[slot]) == is[2] then return slot end
+	end
+	return nil
+end
+ns.RangeLookHolder = COPY.Holder -- (the row that holds a look now, nil if none)
 local PLACE_LOOKS = {} -- [place] = its looks' names (choices and ticks)
 for look in pairs(LOOK_IS) do
 	local place = PLACE_OF_TAB[TAB_OF[look]]
@@ -174,10 +223,11 @@ for _, t in ipairs(TICKS) do
 end
 -- A place in use: any of its looks on (Range Hint asks its spell only then).
 function ns.RangePlaceOn(place)
-	local looks = PLACE_LOOKS[place]
+	if ns.RangeSlotAdded and not ns.RangeSlotAdded(place) then return false end
+	local looks = PLACE_LOOKS[COPY.base[place] or place]
 	if not looks then return false end
 	for i = 1, #looks do
-		if On(looks[i]) then return true end
+		if On(looks[i]) and COPY.Holder(looks[i]) == place then return true end
 	end
 	return false
 end
@@ -454,7 +504,7 @@ local function NewState()
 end
 local live = NewState()
 local RANGED_PLACES = ns.RANGE_RANGED_PLACES or { "You", "Plate", "Edge", "Camera" }
-live.targetOf, live.maxStepsOf, live.wasInOf = {}, {}, {}
+live.targetOf, live.maxStepsOf, live.wasInOf, live.flashOf = {}, {}, {}, {}
 for _, place in ipairs(RANGED_PLACES) do live.targetOf[place], live.maxStepsOf[place] = 0, 1 end
 local function K(st, id) return st.kOf[id] or 0 end
 -- (The live state: the look's own place's target; a preview's: target.)
@@ -560,8 +610,9 @@ local function Advance(st, elapsed, ids)
 	if ring then
 		local steps, fill = TargetOf(st, "FrameRing"), 1
 		if steps > 0 then
-			local most = st.maxStepsOf and st.maxStepsOf.Frame or st.maxSteps or 1
-			local when = st.targetOf and Choice("rangePlaceWhenFrame")
+			local row = PLACE_OF_STYLE.FrameRing
+			local most = st.maxStepsOf and st.maxStepsOf[row] or st.maxSteps or 1
+			local when = st.targetOf and Choice(COPY.WhenKey(row))
 			if when ~= "in" and when ~= "arrive" and when ~= "pressin" then
 				fill = most > 1 and Clamp01(1 - steps / (most + 1)) or 0
 			end
@@ -581,6 +632,12 @@ local function Advance(st, elapsed, ids)
 	end
 	st.pulseIn = math.max(0, st.pulseIn - elapsed)
 	st.flash = math.max(0, st.flash - elapsed)
+	local flashOf = st.flashOf
+	if flashOf then
+		for slot, left in pairs(flashOf) do
+			if left > 0 then flashOf[slot] = math.max(0, left - elapsed) end
+		end
+	end
 	st.flashYou = math.max(0, st.flashYou - elapsed)
 	st.reticle = math.max(0, st.reticle - elapsed)
 	-- (Only with the reticle drawn, the live one or a preview: no frames for it else.)
@@ -614,8 +671,15 @@ local function Arrive(st, place)
 		st.reticleLen = ReticleLen()
 		st.reticle = st.reticleLen
 	end
-	if (place == nil or place == "Plate") and st.flash <= 0 then st.flash = st.flashLen end
-	if (place == nil or place == "Frame") and st.flashFrame <= 0 then st.flashFrame = st.flashLen end
+	if place == nil or COPY.base[place] == "Plate" then
+		local of = st.flashOf
+		if of and place and (of[place] or 0) <= 0 then of[place] = st.flashLen end
+		if st.flash <= 0 then st.flash = st.flashLen end -- (any row's: the "still moving" reads)
+	end
+	-- (The ring's flash: its own row's arrival.)
+	if (place == nil or (COPY.base[place] == "Frame" and place == PLACE_OF_STYLE.FrameRing)) and st.flashFrame <= 0 then
+		st.flashFrame = st.flashLen
+	end
 end
 -- The ripple while out of range (the user 2026-12-05: "pulse while out, once
 -- in"): a ring each time the last is done and its gap has passed, the gap
@@ -931,9 +995,15 @@ end
 -- (Out of range: up with its steps' easing over its Fade, never at once. It
 -- popped in, 0 to full in one frame, each time you left range: Range Vision
 -- lab, scene leave, 2026-12-11.)
+-- (A plate look's arrival flash: its own row's, live; a preview has the one.)
+function COPY.FlashOf(st, id)
+	local of = st.flashOf
+	if of then return of[PLACE_OF_STYLE[id]] or 0 end
+	return st.flash
+end
 local function LookAlpha(st, id, outNow, flashes)
 	local k = K(st, id)
-	local flash = id == "Halo" and st.flashYou or st.flash
+	local flash = id == "Halo" and st.flashYou or COPY.FlashOf(st, id)
 	-- (What's left of the arrival's flash stays under it either way: out again
 	-- right after coming in, it dropped from the flash's to the steps' in one
 	-- frame, the lab's scene edge.)
@@ -1483,7 +1553,7 @@ local function DrawArrows(rig, st, alpha, r, g, b, outNow, on)
 	-- (Snapping shut: a little bigger for the flash, swelling and back as it
 	-- fades. Each step's move eased at both ends. The nudge plays on while
 	-- they fade, stopped once gone: Range Vision lab 2026-12-11.)
-	local grow = 1 + 0.25 * YouArt.Swell(st.flash, st.flashLen) -- (out again mid-swell: it runs out, no drop)
+	local grow = 1 + 0.25 * YouArt.Swell(COPY.FlashOf(st, "Arrows"), st.flashLen) -- (out again mid-swell: it runs out, no drop)
 	-- (The swell grows outward, away from the bar: from its middle it reached
 	-- 2 px into the bar and name, the lab's scene walk.)
 	local out = 2 + YouArt.Eased(k) * Num("Arrows", "Gap", 0) + (grow - 1) * w * 0.5
@@ -1538,7 +1608,7 @@ local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
 	-- eased. It went a quarter of its height into the bar, over the plate,
 	-- Range Vision lab 2026-12-11.)
 	local rise = Num("Beacon", "Rise", -20, 80)
-	if not outNow and land then rise = rise * Smooth(Clamp01(st.flash / math.max(0.01, st.flashLen))) end
+	if not outNow and land then rise = rise * Smooth(Clamp01(COPY.FlashOf(st, "Beacon") / math.max(0.01, st.flashLen))) end
 	t:ClearAllPoints()
 	t:SetSize(w, h)
 	-- (Over the unit, not the holder's middle: PlacePlate's mid. The top still the holder's.)
@@ -1556,7 +1626,9 @@ local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
 end
 
 -- On the target's nameplate (the rig's holder already placed on it).
-function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
+function DrawPlate(rig, st, want, alphaIn, r, g, b, outIn)
+	-- (alphaIn, outIn: a number and a boolean for the previews, a table by look for the live plate.)
+	local per = COPY.Per
 	-- Brackets: wide apart far, a step in per spell that reaches; shut and
 	-- gone in range (they flash as they close, if Shut is on).
 	-- (Each part drawn while its look is on, and once as it goes off: rig.<part>Lit.)
@@ -1566,7 +1638,7 @@ function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 		local bracketA = 0
 		local kb = K(st, "Brackets")
 		if brackets then
-			bracketA = LookAlpha(st, "Brackets", outNow, S("Brackets", "Shut"))
+			bracketA = LookAlpha(st, "Brackets", per(outIn, "Brackets"), S("Brackets", "Shut"))
 			PlaceCorners(rig, YouArt.Eased(kb) * Num("Brackets", "Gap", 0)) -- (each step eased at both ends)
 		end
 		local cr, cg, cb = LookColor("Brackets", r, g, b)
@@ -1574,18 +1646,18 @@ function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 		if own then cr, cg, cb = 1, 1, 1 end
 		for _, t in ipairs(rig.corners) do
 			t:SetVertexColor(cr, cg, cb)
-			t:SetAlpha(bracketA * alpha * 0.95 * Num("Brackets", "Alpha", 0, 1))
+			t:SetAlpha(bracketA * per(alphaIn, "Brackets") * 0.95 * Num("Brackets", "Alpha", 0, 1))
 		end
 	end
 	local arrows = want("rangeLookArrows")
 	if arrows or rig.arrowsLit then
 		rig.arrowsLit = arrows
-		DrawArrows(rig, st, alpha, r, g, b, outNow, arrows)
+		DrawArrows(rig, st, per(alphaIn, "Arrows"), r, g, b, per(outIn, "Arrows"), arrows)
 	end
 	local beacon = want("rangeLookBeacon")
 	if beacon or rig.beaconLit then
 		rig.beaconLit = beacon
-		DrawBeacon(rig, st, alpha, r, g, b, outNow, beacon)
+		DrawBeacon(rig, st, per(alphaIn, "Beacon"), r, g, b, per(outIn, "Beacon"), beacon)
 	end
 end
 end
@@ -2671,10 +2743,10 @@ local function DrawRing(fr, st, alpha, r, g, b)
 	for _, t in ipairs(fr.lines) do Lit(t, fr.mode == "lines" and whole or 0) end
 	Lit(fr.glint, fr.mode ~= "lines" and full * glint or 0)
 end
-function YouArt.DrawFrame(fr, st, want, alpha, r, g, b)
-	local fade = want("rangeLookFrameFade") and Clamp01(K(st, "FrameFade")) * alpha or 0
+function YouArt.DrawFrame(fr, st, want, alphaIn, r, g, b)
+	local fade = want("rangeLookFrameFade") and Clamp01(K(st, "FrameFade")) * COPY.Per(alphaIn, "FrameFade") or 0
 	YouArt.PaintPortrait(fr, fade * Num("FrameFade", "Gray", 0, 1), 1 - fade * Num("FrameFade", "Dim", 0, 0.9))
-	if want("rangeLookFrameRing") then DrawRing(fr, st, alpha, r, g, b) else YouArt.RingOff(fr) end
+	if want("rangeLookFrameRing") then DrawRing(fr, st, COPY.Per(alphaIn, "FrameRing"), r, g, b) else YouArt.RingOff(fr) end
 end
 -- A small target frame for the previews: two bars and a round portrait in a
 -- gold ring. frame.rig: what DrawFrame draws on; frame.other: a second
@@ -3036,6 +3108,11 @@ local function ComputeActive()
 	wipe(activeIds)
 	wipe(needStepsOf)
 	for _, look in ipairs(LOOKS) do
+		-- (A plate or frame look's row now: the first that picked it, else its base row.)
+		local is = LOOK_IS[look]
+		if is and COPY.of[is[1]] and STYLE_OF[look] then
+			PLACE_OF_STYLE[STYLE_OF[look]] = COPY.Holder(look) or PLACE_OF_TAB[TAB_OF[look]]
+		end
 		-- (The spell icon: Range Hint's own mark, Visions/RangeHint.lua.)
 		local on = look ~= "rangeLookSpell" and On(look) or false
 		local was = active[look]
@@ -3045,7 +3122,7 @@ local function ComputeActive()
 			anyActive = true
 			if SHOWS_STEPS[look] then
 				needSteps = true
-				needStepsOf[PLACE_OF_TAB[TAB_OF[look]]] = true
+				needStepsOf[PLACE_OF_STYLE[STYLE_OF[look]] or PLACE_OF_TAB[TAB_OF[look]]] = true
 			end
 			local id = STYLE_OF[look]
 			if id then
@@ -3171,20 +3248,26 @@ local function Draw(elapsed)
 	local r, g, b = Color()
 	-- (Each place's Show in row: its own alpha. The Test: all.)
 	local youA = demo and 1 or Shown("You")
-	local plateA = demo and 1 or Shown("Plate")
 	local edgeA = demo and 1 or Shown("Edge")
 	local cameraA = demo and 1 or Shown("Camera")
 	local clickA = demo and 1 or Shown("Click")
 	local selfA = demo and 1 or Shown("Self")
 	local youOut = live.targetOf.You > 0
-	local plateOut = live.targetOf.Plate > 0
+	-- (Each plate and frame look by its own row: its Show in, its answer.)
+	local pa, po, fa = COPY.plateA, COPY.plateOut, COPY.frameA
+	for id in pairs(pa) do
+		local row = PLACE_OF_STYLE[id]
+		pa[id] = demo and 1 or Shown(row)
+		po[id] = (live.targetOf[row] or 0) > 0
+	end
+	for id in pairs(fa) do fa[id] = demo and 1 or Shown(PLACE_OF_STYLE[id]) end
 	local cameraOut = live.targetOf.Camera > 0
 	Pulse(live, active.rangeLookRippleYou and youOut and youA > 0)
 	local rg = Rig()
 	DrawYou(rg, live, Act, youA, r, g, b)
 	if plateActive and foe and Hang() then -- (the Test too: never on a friend's plate)
 		rg.plate:Show()
-		DrawPlate(rg, live, Act, plateA, r, g, b, plateOut)
+		DrawPlate(rg, live, Act, pa, r, g, b, po)
 	elseif rg.plate:IsShown() then
 		rg.plate:Hide()
 		StopMotions(rg)
@@ -3194,7 +3277,7 @@ local function Draw(elapsed)
 	local frameRing = active.rangeLookFrameRing
 	local onFrame = foe and (frameRing or active.rangeLookFrameFade) and YouArt.LiveFrame() or nil
 	if onFrame then
-		YouArt.DrawFrame(onFrame, live, Act, demo and 1 or Shown("Frame"), r, g, b)
+		YouArt.DrawFrame(onFrame, live, Act, fa, r, g, b)
 	else
 		YouArt.FrameOff(YouArt.frame)
 	end

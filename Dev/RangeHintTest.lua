@@ -4996,6 +4996,132 @@ ns.TestKit.Define({
 			ScrollTo(nil)
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 		end },
+		-- Row copies (the user, 2026-12-18; Tools/range-copies-plan.md): three rows on the
+		-- nameplate, a look each (brackets, arrows, beacon), the short spell on the first
+		-- and the long one on the other two; then the page's Duplicate row and Remove.
+		{ key = "copies", title = "row copies: three nameplate rows, a look each, and the page's Duplicate row and Remove",
+			handsOff = true, needs = "an enemy you can target, any distance", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RH.Places and ns.RANGE_SLOTS) then
+				return r:Fail("Range Vision's row copies not loaded")
+			end
+			local bar, yards, melee = RH.Spells()
+			local hit, far = melee and melee[1], nil
+			for _, id in ipairs(bar or {}) do if id ~= hit then far = id break end end
+			if not hit and bar and #bar >= 2 and yards[bar[#bar]] < yards[bar[1]] then hit, far = bar[#bar], bar[1] end
+			if not (hit and far) then
+				return r:Skip(("needs two attacks of different reach on your bars (short %s, long %s)"):format(
+					tostring(hit), tostring(far)))
+			end
+			r:Log(("the first row: %s (%s yd), the copies: %s (%s yd)"):format(tostring(C_Spell.GetSpellName(hit)),
+				tostring(yards[hit]), tostring(C_Spell.GetSpellName(far)), tostring(yards[far])))
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r)
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookSelfHighlight", false)
+			for _, slot in ipairs(ns.RANGE_SLOTS) do
+				r:Set("rangeCopy" .. slot, true)
+				r:Set("rangePlaceAlways" .. slot, true)
+				r:Set("rangePlaceWhen" .. slot, "out")
+				r:Set(ns.RANGE_KEEP_KEY[slot], 0) -- (RowsAsNew zeroes the base places only: a copy held 1.5 s, qb8e3)
+			end
+			r:Set("rangeLookPlate", "brackets")
+			r:Set("rangeLookPlate2", "arrows")
+			r:Set("rangeLookPlate3", "beacon")
+			r:Set(ns.RangeHintSpellKey("Plate"), hit)
+			r:Set(ns.RangeHintSpellKey("Plate2"), far)
+			r:Set(ns.RangeHintSpellKey("Plate3"), far)
+			ns.RangeHintRefresh()
+			ns.RangeLooksRefresh()
+			-- (Its nameplate up: the looks are drawn on it, q0fce had a far buzzard with none and judged no picture.)
+			local function Near()
+				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target")
+					and C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target") ~= nil
+			end
+			r:WaitFor("Target an enemy close enough to show its nameplate", { handsOff = Near() or nil, check = function()
+				return Near() and "an enemy with its plate"
+			end })
+			local places = RH.Places()
+			-- (The game's answer is asked by the spell each row resolved: a bar's id can be another, 8955 for Soothe Animal.)
+			hit, far = places.Plate.spell or hit, places.Plate2.spell or far
+			local plateUp = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target") ~= nil
+			r:Log(("the target's nameplate is %s; the pictures are %s"):format(plateUp and "up" or "not up", plateUp and "judged" or "not judged (no plate to draw on: target one near enough)"))
+			local function Pic(ok, text)
+				if plateUp then r:Verdict(ok, text) else r:Log("not judged, no plate: " .. text) end
+			end
+			local function Alphas()
+				local F = RL.frames
+				local b, a = 0, 0
+				for _, t in ipairs(F.corners) do b = math.max(b, t:GetAlpha() or 0) end
+				for _, t in ipairs(F.ends) do a = math.max(a, t:GetAlpha() or 0) end
+				return b, a, F.beacon:GetAlpha() or 0
+			end
+			local function Say(label)
+				local b, a, c = Alphas()
+				r:Log(("%s: Plate %s/%s, Plate2 %s/%s, Plate3 %s/%s (spell/shows) | brackets %.2f arrows %.2f beacon %.2f"):format(label,
+					tostring(places.Plate.spell), tostring(places.Plate.show), tostring(places.Plate2.spell), tostring(places.Plate2.show),
+					tostring(places.Plate3.spell), tostring(places.Plate3.show), b, a, c))
+				return b, a, c
+			end
+			-- Out of the short spell's reach, in the long one's: the brackets only.
+			RH.Fake({ [hit] = false, [far] = true })
+			r:Sleep(1.2)
+			local b, a, c = Say("short out, long in")
+			r:Verdict(places.Plate.spell == hit and places.Plate2.spell == far and places.Plate3.spell == far,
+				"each row asks its own spell")
+			r:Verdict(places.Plate.show and not places.Plate2.show and not places.Plate3.show, "out of the short spell's reach only: Nameplate shows, 2 and 3 do not")
+			Pic(b > 0.3 and a < 0.05 and c < 0.05,
+				("pictures drawn: the brackets, no arrows, no beacon (%.2f %.2f %.2f)"):format(b, a, c))
+			r:Shot("the nameplate: brackets only (short out, long in)")
+			-- Out of both: all three looks, one on each row.
+			RH.Fake({ [hit] = false, [far] = false })
+			r:Sleep(1.2)
+			b, a, c = Say("both out")
+			r:Verdict(places.Plate.show and places.Plate2.show and places.Plate3.show, "out of both: all three rows show")
+			Pic(b > 0.3 and a > 0.3 and c > 0.3,
+				("pictures drawn: brackets, arrows and beacon all up (%.2f %.2f %.2f)"):format(b, a, c))
+			r:Shot("the nameplate: brackets, arrows and beacon together")
+			-- Plate 2's When on While in range: its arrows go with the long spell out.
+			r:Set("rangePlaceWhenPlate2", "in")
+			ns.RangeHintRefresh()
+			r:Sleep(1)
+			b, a, c = Say("Plate 2 on While in range, both out")
+			r:Verdict(not places.Plate2.show and places.Plate.show and places.Plate3.show, "Nameplate 2 on While in range: it does not show while out, the others do")
+			Pic(a < 0.05 and b > 0.3 and c > 0.3,
+				("pictures drawn: no arrows while out (%.2f), the others stay (%.2f %.2f)"):format(a, b, c))
+			r:Set("rangePlaceWhenPlate2", "out")
+			ns.RangeHintRefresh()
+			-- The page: the rows, Duplicate and Remove.
+			local ok = pcall(ns.OpenOptions, "Range Vision")
+			if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+			r:Sleep(1)
+			local rows = ns.rangePlaceRows or {}
+			r:Verdict(ok, "Range Vision's page opened")
+			r:Verdict(rows.Plate2 and rows.Plate2.name:IsVisible() and rows.Plate3 and rows.Plate3.name:IsVisible()
+				and rows.Plate2.copy and rows.Plate2.copy:IsVisible(), "the page shows Nameplate 2 and 3 with their Remove buttons")
+			ScrollTo(rows.Plate3 and rows.Plate3.name)
+			local panel = _G.SettingsPanel or UIParent
+			local hits = rows.Plate2 and rows.Plate2.copy and r:Overlaps(rows.Plate2.copy, panel) or {}
+			r:Verdict(#hits == 0, "Nameplate 2's Remove button: nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+			r:Shot("Range Vision's rows with Nameplate 2 and 3", { behind = panel })
+			-- Remove Nameplate 2: its look let go, its row gone; the Duplicate comes back.
+			if rows.Plate2 and rows.Plate2.copy then rows.Plate2.copy:Click() end
+			r:Sleep(0.6)
+			r:Verdict(ns.db.rangeCopyPlate2 == nil and ns.db.rangeLookPlate2 == nil and not rows.Plate2.name:IsVisible()
+				and rows.Plate.copy:IsVisible(), "Remove: Nameplate 2 gone, its settings back, Duplicate row shown again")
+			b, a, c = Say("Plate 2 removed, both out")
+			r:Verdict(not places.Plate2.show and places.Plate.show and places.Plate3.show, "Remove: Nameplate 2 shows nothing, the others as they were")
+			Pic(a < 0.05 and b > 0.3 and c > 0.3, ("pictures drawn: no arrows, the brackets and beacon stay (%.2f %.2f %.2f)"):format(b, a, c))
+			if rows.Plate and rows.Plate.copy then rows.Plate.copy:Click() end
+			r:Sleep(0.6)
+			r:Verdict(ns.db.rangeCopyPlate2 == true and rows.Plate2.name:IsVisible(), "Duplicate row: Nameplate 2 is back, empty (None)")
+			ScrollTo(nil)
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			RH.Fake(nil)
+			r:Set("rangeCopyPlate2", nil)
+			r:Set("rangeLookPlate2", nil)
+		end },
 		{ key = "tworows", title = "two rows, two spells: melee under you, a ranged spell on the plate, and the Whens",
 			handsOff = true, needs = "an enemy you can target, any distance", run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks

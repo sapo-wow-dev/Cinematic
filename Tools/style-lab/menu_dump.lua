@@ -720,7 +720,31 @@ local function RangePopups(entry)
 	local withSound = {}
 	for _, place in ipairs(ns.RANGE_PLACES) do withSound[#withSound + 1] = place end
 	withSound[#withSound + 1] = "Sound"
-	for _, place in ipairs(withSound) do
+	-- (Pass 2, 2026-12-18: the copies added, a look each, and only their rows' popups drawn: the
+	-- page is three rows longer, so the lowest rows' are past this window's bottom.)
+	local copiesWas = {}
+	for pass = 1, 2 do
+	if pass == 2 then
+		for key, value in pairs({ rangeCopyPlate2 = true, rangeCopyPlate3 = true, rangeCopyFrame2 = true,
+			rangeLookPlate2 = "arrows", rangeLookPlate3 = "beacon", rangeLookFrame2 = "fade" }) do
+			copiesWas[key] = db[key]
+			db[key] = value
+		end
+		if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+		Flush(panel, SETTLE)
+		-- (The page itself with all three added: its rows, Duplicate and Remove buttons.)
+		local page = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
+		if page then
+			local window = {}
+			window.items, window.w, window.h = F.Dump(panel)
+			local root = page.scroll and page.scroll:GetScrollChild() or page.content or page
+			local full = { items = F.Dump(root) }
+			full.w, full.h = Extent(full.items)
+			full.w = math.max(full.w, 665)
+			entry.states[#entry.states + 1] = { tabs = "Alerts, three copies added", findings = {}, window = window, full = full }
+		end
+	end
+	for _, place in ipairs(pass == 1 and withSound or ns.RANGE_SLOTS or {}) do
 		-- ("press": the Range cell's list with When on a press, its keys stood in,
 		-- 2026-12-12.)
 		for _, part in ipairs(place == "Sound" and { "look", "range" }
@@ -805,6 +829,8 @@ local function RangePopups(entry)
 			if part == "press" then db[whenKey], ns.ReadSpellKeys, ns.RangePressChoices = whenWas, readKeys, choices end
 		end
 	end
+	end
+	for key, was in pairs(copiesWas) do db[key] = was end
 	db.rangeLookClick = clickWas
 	db.rangeSoundIn, db.rangeSoundOut = soundsWas[1], soundsWas[2]
 	for _, key in ipairs({ "rangeLookPlate", "rangeLookFrame", "rangeLookEdge", "rangeLookCamera", "rangeLookSelfHighlight" }) do db[key] = keysWas[key] end

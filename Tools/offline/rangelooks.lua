@@ -2118,7 +2118,10 @@ do
 	local rows = ns.rangePlaceRows or {}
 	local places = ns.RANGE_PLACES or {}
 	local count = 0
-	for _ in pairs(rows) do count = count + 1 end
+	-- (The copies' rows are made hidden, shown once added: counted when shown.)
+	for _, row in pairs(rows) do
+		if not row.name or row.name:IsShown() then count = count + 1 end
+	end
 	-- (Self highlight its own row since 2026-12-11, under Under you.)
 	-- (Target frame, 2026-12-12, after Nameplate.)
 	-- (Sound, 2026-12-12, the last row: nothing to show, so not a place.)
