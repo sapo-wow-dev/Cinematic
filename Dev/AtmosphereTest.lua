@@ -236,7 +236,7 @@ ns.TestKit.Define({
 		"weatherRainR", "weatherRainG", "weatherRainB", "weatherBlendTime", "innAlways", "hazeAlways", "weatherPage",
 		"frostAlways", "rainlensAlways", "densityAlways", "weatherFrost", "weatherRainLens", "weatherDensityOn",
 		"weatherFrostStrength", "weatherRainLensStrength", "weatherLightningStrength", "weatherDensityLevel",
-		"tintPreviewHour", "zoneTints" },
+		"tintPreviewHour", "zoneTints", "timePhaseStrength" },
 	cvars = { "horizonStart", "farclip", "weatherDensity" },
 	-- (The rows' rules SetRule changed: yours back. "<nil>": the kit's mark for none.)
 	putBack = function(extra)
@@ -1058,6 +1058,7 @@ ns.TestKit.Define({
 			r:Set("tintStyle", true)
 			r:Set("tintPreset", "zonetime") -- (the recipe's three pills)
 			r:Set("tintPreviewHour", -1)
+			r:Set("timePhaseStrength", {}) -- (every phase at its default: 50%)
 			local zones = {}
 			for k, v in pairs(ns.db.zoneTints or {}) do zones[k] = v end
 			r:Set("zoneTints", zones) -- (the mood click below: your own back at the end)
@@ -1142,6 +1143,17 @@ ns.TestKit.Define({
 				r:Verdict(#cards == 5, #cards .. " phase cards found")
 				local crowd = ns.noRealLayout and {} or CrowdLine(cards, day) -- (the stand-in has no layout)
 				r:Verdict(#crowd == 0 and #cards == 5, "phase cards apart, inside the page" .. (#crowd > 0 and (": " .. table.concat(crowd, ", ")) or ""))
+				-- Every phase's default reads 50% (2026-12-18); 100% is double it.
+				for _, card in ipairs(cards) do
+					local text = card.sub and card.sub.GetText and card.sub:GetText() or ""
+					Real(tostring(text):find("^50%%") ~= nil, card.name .. " card reads 50% by default: " .. tostring(text))
+				end
+				ns.SetTimePhaseShown("Night", 1)
+				local night = ns.GetTimePhases()[1]
+				r:Verdict(night.name == "Night" and math.abs(night.shown - 1) < 0.001 and math.abs(night.strength - 0.8) < 0.001,
+					("Night at 100%% shown: stored %.2f, shown %.2f"):format(night.strength, night.shown))
+				ns.SetTimePhaseShown("Night", 0.5)
+				r:Verdict(ns.db.timePhaseStrength.Night == nil, "Night back at 50%: nothing of its own kept")
 				local slider = FindUnder(day, function(f) return HasText(f, "^Strength") end)
 				Real(slider ~= nil, "the Strength slider is there")
 				r:Shot("Time of day, no phase picked", { behind = panel })
@@ -1189,6 +1201,9 @@ ns.TestKit.Define({
 					r:Sleep(0.3)
 					OpenMore(zonesPage) -- (Look here, the borders and Holidays are under More)
 				Words(zonesPage, { "Look here", "At zone borders" })
+				-- (The chips are in the Mood drawer, found only while it is open; shut again after the click below.)
+				if moodPill then moodPill:GetScript("OnClick")(moodPill) end
+				r:Sleep(0.3)
 				local chips = {}
 				for _, mood in ipairs(ns.GetZoneMoods()) do
 					local chip = FindUnder(zonesPage, function(f) return f.key == mood.key and f.Ring ~= nil and f.Click ~= nil end)
@@ -1197,8 +1212,8 @@ ns.TestKit.Define({
 				r:Verdict(#chips == #ns.GetZoneMoods(), ("%d of %d mood chips found"):format(#chips, #ns.GetZoneMoods()))
 				local crowd = ns.noRealLayout and {} or CrowdLine(chips, zonesPage)
 				r:Verdict(#crowd == 0, "mood chips apart, inside the page" .. (#crowd > 0 and (": " .. table.concat(crowd, ", ")) or ""))
-				local placeLabel = RegionWith(zonesPage, "Place")
-				local picker = placeLabel and FindUnder(placeLabel:GetParent(), function(f) return f.SetupMenu ~= nil end)
+				-- (The Place picker is a pill with a drawer since a9e996bb, no longer a menu button.)
+				local picker = FindUnder(zonesPage, function(f) return f.isPlacePill end)
 				r:Verdict(picker ~= nil, "the Place picker is there")
 				Clear("the Place picker", picker)
 				local lookLabel = RegionWith(zonesPage, "Look here")
@@ -1225,6 +1240,8 @@ ns.TestKit.Define({
 				else
 					r:Verdict(false, ("Snow chip %s, Built-in mood %s, zone %q"):format(tostring(snow ~= nil), tostring(builtIn ~= nil), zone))
 				end
+				if moodPill then moodPill:GetScript("OnClick")(moodPill) end -- (shut again)
+				r:Sleep(0.3)
 				local holidays = FindUnder(zonesPage, function(f) return f.searchLabel == "Holiday moods" end)
 				r:Verdict(holidays ~= nil, "the Holidays card's check is there")
 				if holidays then ScrollTo(holidays) end

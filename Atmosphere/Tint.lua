@@ -630,10 +630,18 @@ end
 local function AppliedPhaseColor(name, out)
 	local color, strength = PhaseColor(name), PhaseStrength(name)
 	out = out or {}
-	out[1] = 1 - (1 - color[1]) * strength
-	out[2] = 1 - (1 - color[2]) * strength
-	out[3] = 1 - (1 - color[3]) * strength
+	-- (Strength can reach 2x its default, so a recoloured phase is held at 0.)
+	out[1] = math.max(0, 1 - (1 - color[1]) * strength)
+	out[2] = math.max(0, 1 - (1 - color[2]) * strength)
+	out[3] = math.max(0, 1 - (1 - color[3]) * strength)
 	return out
+end
+
+-- The strength the sliders and cards show (0-1): the stored one over twice the
+-- phase's default, so every phase's default reads 50% and 100% is double it
+-- (the user 2026-12-18). The stored value and what it draws are unchanged.
+local function ShownPhaseStrength(name)
+	return PhaseStrength(name) / (2 * (DEFAULT_PHASE_STRENGTH[name] or 1))
 end
 
 -- The tint pass's own tables, filled each redraw (ApplyTint made ~1 KB of
@@ -1526,6 +1534,7 @@ ns.GetTimePhases = function()
 			name = phase[1], color = PhaseColor(phase[1]), hour = phase[2],
 			own = db ~= nil and db.timePhaseColors ~= nil and db.timePhaseColors[phase[1]] ~= nil,
 			strength = PhaseStrength(phase[1]),
+			shown = ShownPhaseStrength(phase[1]), -- what the sliders and cards show: default = 0.5
 			ownStrength = db ~= nil and db.timePhaseStrength ~= nil and db.timePhaseStrength[phase[1]] ~= nil,
 		}
 	end
@@ -1545,6 +1554,10 @@ ns.SetTimePhaseStrength = function(name, strength)
 	end
 	db.timePhaseStrength[name] = strength
 	tintDirty = true
+end
+-- The same from the shown scale (0-1, default 0.5): stored as twice the default times it.
+ns.SetTimePhaseShown = function(name, shown)
+	ns.SetTimePhaseStrength(name, shown and shown * 2 * (DEFAULT_PHASE_STRENGTH[name] or 1))
 end
 -- /cine tinttest: each time of day in turn (Dawn to Night), this many seconds
 -- each: the tint glides to it, whatever your preset, and its title shows (with

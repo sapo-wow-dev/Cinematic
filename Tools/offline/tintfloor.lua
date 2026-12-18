@@ -140,6 +140,28 @@ ns.effectWanted.inn = nil
 db.tintFloor = 0
 ns.SetTimePhaseStrength("Night", nil)
 
+-- Shown strengths: every phase's default reads 50%, 100% is double it, the stored value is in the old units.
+local function Phase(name)
+	for _, p in ipairs(ns.GetTimePhases()) do if p.name == name then return p end end
+end
+db.timePhaseStrength = {}
+for _, name in ipairs({ "Night", "Dawn", "Day", "Golden hour", "Dusk" }) do
+	Check(name .. " shows 50% by default", Near(Phase(name).shown, 0.5), Phase(name).shown)
+end
+ns.SetTimePhaseShown("Dawn", 1)
+Check("Dawn 100% stores 2 (twice its default)", Near(db.timePhaseStrength.Dawn, 2), db.timePhaseStrength.Dawn)
+Check("...and shows 100%", Near(Phase("Dawn").shown, 1), Phase("Dawn").shown)
+ns.SetTimePhaseShown("Night", 1)
+Check("Night 100% stores 0.8", Near(db.timePhaseStrength.Night, 0.8), db.timePhaseStrength.Night)
+ns.SetTimePhaseShown("Night", 0.5)
+Check("Night back at 50% keeps no value of its own", db.timePhaseStrength.Night == nil)
+ns.SetTimePhaseShown("Dawn", 0.5)
+Check("Dawn back at 50% keeps no value of its own", db.timePhaseStrength.Dawn == nil)
+db.timePhaseStrength = { Night = 0.65, Dawn = 1 }
+Check("an old save's Night 65% shows 81%, drawn as before", Near(Phase("Night").shown, 0.8125) and Near(Phase("Night").strength, 0.65))
+Check("an old save's Dawn 100% shows 50%", Near(Phase("Dawn").shown, 0.5))
+db.timePhaseStrength = {}
+
 if fails > 0 then
 	print(("%d FAIL"):format(fails))
 	os.exit(1)

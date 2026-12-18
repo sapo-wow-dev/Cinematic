@@ -226,11 +226,11 @@ EFFECT_PAGES.tint.More = function(kit, content, stack)
 		noSettingId = true, -- (a time of day's: no one setting for /cine find, as on the Style tab)
 		get = function()
 			for _, phase in ipairs(ns.GetTimePhases()) do
-				if phase.name == "Night" then return phase.strength end
+				if phase.name == "Night" then return phase.shown end
 			end
-			return 1
+			return 0.5
 		end,
-		set = function(value) ns.SetTimePhaseStrength("Night", value) end,
+		set = function(value) ns.SetTimePhaseShown("Night", value) end,
 	}, L["Night darkness"], 0, 100, 5, function(value)
 		return value == 0 and L["Off"] or ("%d%%"):format(value)
 	end, 100, ns.RefreshTint), "slider")
