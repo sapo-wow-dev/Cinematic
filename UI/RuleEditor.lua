@@ -170,6 +170,10 @@ local function Pieces(text)
 					i = i + 1 + #value
 				elseif OPS[lower] then
 					out[#out + 1] = { op = OPS[lower] }
+				elseif text:sub(i, i) == "[" then
+					local hold = text:match("^%[[%s%d%.]*%]?", i)
+					i = i + #hold
+					out[#out + 1] = { word = lower, raw = word .. hold, hold = hold:match("%d*%.?%d+") or "" }
 				else
 					out[#out + 1] = { word = lower, raw = word }
 				end
@@ -218,7 +222,8 @@ local function PieceLabel(p)
 	end
 	local it = Lookup(p.word)
 	if not it then return p.raw or p.word end
-	return ns.RuleWordName(it)
+	local name = ns.RuleWordName(it)
+	return p.hold and (L["%s (%s s)"]):format(name, p.hold) or name
 end
 
 -- A word's full name: its unit first ("Mouse: Elite"), unless the name says it already
@@ -627,7 +632,7 @@ function BuildEditor()
 		-- caught "combat or" + a word giving "combat or and calm".)
 		local lastWord = before:match("([%w_]+)%s*$")
 		local afterLogic = lastWord and OPS[lastWord:lower()] ~= nil
-		if (not isLogic or word == "(" or word == "not") and not afterLogic and before:find("[%w_\"%)]%s*$") then
+		if (not isLogic or word == "(" or word == "not") and not afterLogic and before:find("[%w_\"%)%]]%s*$") then
 			before = before:gsub("%s+$", "") .. " and"
 			state.autoAnd = before
 		end
@@ -1283,10 +1288,10 @@ function BuildEditor()
 				end
 			elseif p.word or p.axis then
 				local known = p.axis and ns.RULE_AXES and ns.RULE_AXES[p.axis] and p.value ~= ""
-					or (p.word and ns.RULE_WORDS[p.word])
+					or (p.word and ns.RULE_WORDS[p.word] and (not p.hold or ns.CompileRule(p.raw) ~= nil))
 				local yes = false
 				if known and facts then
-					if p.axis then
+					if p.axis or p.hold then
 						local single = ns.CompileRule(p.raw)
 						yes = single and single(facts) and true or false
 					else
@@ -1311,7 +1316,8 @@ function BuildEditor()
 						known and (yes and TEXT[2] or DIM[2] + 0.1) or ERR_C[2], known and (yes and TEXT[3] or DIM[3] + 0.1) or ERR_C[3])
 					c.tipLines = known and { { label }, { p.raw or p.word, 0.6, 0.6, 0.6 },
 						{ yes and L["True where you stand now."] or L["False where you stand now."],
-							yes and TRUE_C[1] or 0.7, yes and TRUE_C[2] or 0.7, yes and TRUE_C[3] or 0.7 } }
+							yes and TRUE_C[1] or 0.7, yes and TRUE_C[2] or 0.7, yes and TRUE_C[3] or 0.7 },
+						{ L["Type [15] after a word: true once it has held for 15 seconds."], 0.6, 0.6, 0.6 } }
 						or { { L["Not a word"] }, { (L["\"%s\" isn't a word CQL knows. Find one on the left, or type a few letters for suggestions."]):format(p.raw or p.word), 1, 0.82, 0 } }
 					c:Show()
 					x = x + w + 4

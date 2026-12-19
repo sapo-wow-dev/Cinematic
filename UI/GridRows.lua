@@ -92,7 +92,8 @@ local function ColoredWords(text)
 	-- (A word, then what's up to the next: spaces, brackets and signs, a | doubled to show as one.)
 	return (text:gsub("([%w_]*)([^%w_]*)", function(word, between)
 		local lower = word:lower()
-		local color = (lower == "and" or lower == "or" or lower == "not") and LOGIC_COLOR
+		-- (A number alone is a word[seconds]'s: grey as the brackets.)
+		local color = (word:find("^%d+$") or lower == "and" or lower == "or" or lower == "not") and LOGIC_COLOR
 			or FieldColor(ns.RULE_WORDS[lower]) or UNKNOWN_COLOR
 		word = word ~= "" and Colored(color, word) or ""
 		between = between:find("%S") and Colored(LOGIC_COLOR, (between:gsub("|", "||"))) or between
@@ -154,6 +155,8 @@ function ns.ReadGridRule(text, grid)
 		local c = text:sub(i, i)
 		if c:find("[%s()]") then
 			i = i + 1
+		elseif c == "[" then
+			return nil, L["the dropdowns have no [seconds]"]
 		else
 			local token = text:match("^[%w_]+", i) or text:match("^[&|!]+", i)
 			if not token then return nil, (L["can't read \"%s\""]):format(c) end

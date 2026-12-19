@@ -5330,6 +5330,49 @@ end
 -- profiles, shared strings, migrations and triggers too, so the words are
 -- taken as each rule is compiled, not as the settings close.
 ns.factsUsed = {}
+-- word[seconds] (2026-12-19, a CQL word once it has been true that long without a break: autorun[15]).
+-- Each one a rule names, set by ns.CompileRule and kept as factsUsed is; its answer a field of the facts
+-- ("autorun[15]"), worked out in each full working out of ns.RuleFacts. heldDue: when the next one comes
+-- true, so the facts are worked out afresh and the watch and the camera director look then: no event fires.
+ns.heldWords, ns.heldByKey = {}, {}
+tickTables.heldSince, tickTables.heldDue = {}, math.huge
+function ns.HeldWordDue() return tickTables.heldDue end
+-- (Every count from now: for a test run again in the same session, Dev/RuleWordsTest.lua.)
+function ns.HeldWordsRestart() for field in pairs(tickTables.heldSince) do tickTables.heldSince[field] = nil end end
+function tickTables.UpdateHeld(facts, now)
+	local since, due = tickTables.heldSince, math.huge
+	for _, held in ipairs(ns.heldWords) do
+		local field, on = held.field
+		-- (The fight and the Calm Timer together as combat, whoever asks: a caller that counts the fight
+		-- alone must not start the count over in the calm.)
+		if field == "combat" then
+			on = tickTables.heldFight or facts.calm
+		elseif field == "nocombat" then
+			on = not (tickTables.heldFight or facts.calm)
+		else
+			on = facts[field]
+		end
+		local value = false
+		if on then
+			local from = since[field] or now
+			since[field] = from
+			local at = from + held.secs
+			if now >= at then
+				value = true
+			elseif at < due then
+				due = at
+			end
+		else
+			since[field] = nil
+		end
+		-- (Come true or gone: the facts watch looks, whoever's working out found it.)
+		if facts[held.key] ~= value then
+			facts[held.key] = value
+			tickTables.factsEvented = true
+		end
+	end
+	tickTables.heldDue = due
+end
 
 do
 	local OPERATORS = { ["and"] = "and", ["&"] = "and", ["&&"] = "and", ["or"] = "or", ["|"] = "or", ["||"] = "or",
@@ -5337,6 +5380,11 @@ do
 	local compiled = {}
 	-- (A value word's token shows as written, in messages.)
 	local AXIS_TOKEN = { __tostring = function(t) return t.axis .. ":" .. table.concat(t.values, ",") end }
+	-- (word[seconds]: the word once it has held that long, tickTables.UpdateHeld.)
+	local HELD_TOKEN = { __tostring = function(t) return ("%s[%g]"):format(t.held, t.secs) end }
+	-- (True for a moment only: nothing to hold.)
+	local NO_HOLD = { entering = true, leaving = true, tipenemy = true, tipfriendly = true, tipgather = true,
+		tipquest = true, tipother = true }
 
 	local function Tokens(text)
 		local tokens = {}
@@ -5373,6 +5421,11 @@ do
 						i = i + 1 + #run
 					end
 					tokens[#tokens + 1] = setmetatable({ axis = word, values = values }, AXIS_TOKEN)
+				elseif text:sub(i, i) == "[" then
+					local number = text:match("^%[%s*(%d*%.?%d+)%s*%]", i)
+					if not number then return nil, ("\"%s[ ]\" needs a number of seconds, like %s[15]"):format(word, word) end
+					i = text:find("]", i, true) + 1
+					tokens[#tokens + 1] = setmetatable({ held = word, secs = tonumber(number) }, HELD_TOKEN)
 				else
 					tokens[#tokens + 1] = OPERATORS[word] or word
 				end
@@ -5392,6 +5445,7 @@ do
 		local usesHover = false -- (a mouse word in it: ns.HoverWords reads from then on)
 		local usesFocus = false -- (a focus word: ns.FocusWords, the same)
 		local words = {} -- (every word it names: ns.factsUsed)
+		local holds = {} -- (its word[seconds]: ns.heldByKey)
 		local Or
 		local function Unary()
 			local token = tokens[pos]
@@ -5415,6 +5469,26 @@ do
 				err = err or ("%s needs a word before it"):format(token:upper())
 			elseif token == ")" then
 				err = err or (tokens[pos - 1] == "(" and "a ( ) has nothing in it" or "a word is missing before a )")
+			elseif type(token) == "table" and token.held then
+				local field = ns.RULE_WORDS[token.held]
+				if not field then
+					err = err or ("\"%s\" isn't a word it knows"):format(token.held)
+					return nil
+				elseif NO_HOLD[field] then
+					err = err or ("\"%s\" is only true for a moment: it can't take [seconds]"):format(token.held)
+					return nil
+				end
+				pos = pos + 1
+				if ns.hoverState.isField[field] then usesHover = true end
+				if ns.focusState.isField[field] then usesFocus = true end
+				words[field] = true
+				local key = ("%s[%g]"):format(field, token.secs)
+				holds[key] = { key = key, field = field, secs = token.secs }
+				-- (combat and nocombat go by who's asking, ns.RuleFactsFor: the word as asked now, and held.)
+				if field == "combat" or field == "nocombat" then
+					return function(f) return f[field] and f[key] end
+				end
+				return function(f) return f[key] end
 			elseif type(token) == "table" then
 				-- (axis:value: RuleAxes.lua's ns.AxisTest. Its axis read from now.)
 				local test, why
@@ -5468,6 +5542,12 @@ do
 			local new = false
 			for field in pairs(words) do
 				if not ns.factsUsed[field] then ns.factsUsed[field], new = true, true end
+			end
+			for key, held in pairs(holds) do
+				if not ns.heldByKey[key] then
+					ns.heldByKey[key], new = held, true
+					ns.heldWords[#ns.heldWords + 1] = held
+				end
 			end
 			-- (A word no rule named before: the shared facts worked out again
 			-- now, so the caller's test reads it right the first time.)
@@ -6965,7 +7045,7 @@ do
 			fight = (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) and true or false
 		end
 		if factsAt and now >= factsAt and now - factsAt < (ns.SlowChecks() and FACTS_SLOW_HOLD or FACTS_HOLD)
-			and fight == factsFight then
+			and fight == factsFight and now < tickTables.heldDue then
 			facts.combat = inCombat
 			facts.nocombat = not inCombat and not facts.calm
 			-- (The camera words: as they are this frame.)
@@ -7154,6 +7234,10 @@ do
 		-- (tank, healer, damage: by event, ns.AddEventFact.)
 		-- (Class and the rest the game announces by event: ns.AddEventFact.)
 		ns.ReadEventFacts(facts, Want, now)
+		if ns.heldWords[1] then
+			tickTables.heldFight = fight
+			tickTables.UpdateHeld(facts, now)
+		end
 		-- (The stamp moves only when a fact did: standing still, the rows'
 		-- answers stay kept across workings out.)
 		local changed = false
@@ -16583,7 +16667,7 @@ tickTables.camSeen = {}
 tickTables.factsSettleTill, tickTables.factsLookedAt = -math.huge, -math.huge
 function tickTables.FactsLookDue(now)
 	if ns.perfOld and ns.perfOld.restEvent then return true end
-	local due = tickTables.factsEvented
+	local due = tickTables.factsEvented or now >= tickTables.heldDue
 	tickTables.factsEvented = false
 	local settleTill = tickTables.factsSettleTill
 	local place = ns.placeWatch and ns.placeWatch.settleTill
@@ -16649,6 +16733,9 @@ function ns.FramesWatch(_, framesRest)
 		local skip = tickTables.WATCH_SKIP
 		for word in pairs(ns.factsUsed) do
 			if not skip[word] and Word(word, facts[word]) then wake = wake or word end
+		end
+		for _, held in ipairs(ns.heldWords) do
+			if Word(held.key, facts[held.key]) then wake = wake or held.key end
 		end
 		if Word("camera", facts.camera) then wake = wake or "camera" end
 		for _, cam in ipairs(ns.RULE_CAMERAS) do

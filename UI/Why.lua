@@ -112,10 +112,15 @@ end
 -- A rule with each situation word green (true now) or grey (false).
 local function ColorRule(text, facts)
 	-- (| starts the game's text codes: doubled, it shows as itself.)
-	return (text:gsub("|", "||"):gsub("[%w_]+", function(word)
+	return (text:gsub("|", "||"):gsub("([%w_]+)(%[?[%s%d%.]*%]?)", function(word, hold)
 		local field = ns.RULE_WORDS[word:lower()]
-		if not field then return word end
-		return (facts[field] and GREEN or GREY) .. word .. "|r"
+		if not field then return word .. hold end
+		local value = facts[field]
+		-- (word[seconds]: green once it has held that long.)
+		local secs = hold:find("^%[") and tonumber(hold:match("%d*%.?%d+"))
+		if not secs then return (value and GREEN or GREY) .. word .. "|r" .. hold end
+		value = value and facts[("%s[%g]"):format(field, secs)]
+		return (value and GREEN or GREY) .. word .. hold .. "|r"
 	end))
 end
 

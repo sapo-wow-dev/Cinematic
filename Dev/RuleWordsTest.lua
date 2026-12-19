@@ -894,6 +894,92 @@ do
 		return value
 	end
 
+	-- /cine debug heldword: CQL's word[seconds] on the Minimap row, CineMode on. Steps:
+	--   1 still  hands off: "not always[5]": the minimap up, gone by itself at 5 s
+	--            (no event fires then: the facts watch's own wake)
+	--   2 run    auto-run, "not autorun[5]": still up at 4 s, fading from 5 s
+	--   3 stop   auto-run off: the minimap back at once
+	-- Rule, settings and CineMode put back after. Into CinematicDB.heldWordTestLog.
+	local function HeldSetup(rule)
+		for _, key in ipairs(MINIMAP_EXTRAS) do ns.db[key] = false end
+		ns.db.frameRules.minimap = rule
+		if not CineOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+	end
+	-- Samples the minimap every 0.1 s from `from`: when it first went under 0.95 and under 0.05.
+	local function Fade(r, from, limit)
+		local started, gone, low4
+		while GetTime() - from < limit and not gone do
+			local alpha, at = Alpha("Minimap") or 1, GetTime() - from
+			if at <= 4 then low4 = math.min(low4 or 1, alpha) end
+			if not started and at > 1 and alpha < (low4 or 1) - 0.05 then started = at end
+			if at > 1 and alpha <= 0.05 then gone = at end
+			r:Sleep(0.1)
+		end
+		return started, gone, low4
+	end
+	local function Judge(r, what, started, gone, low4)
+		local text = ("%s: minimap lowest %s in the first 4 s, fade from %s, gone at %s"):format(what, F(low4),
+			started and ("%.2f s"):format(started) or "never", gone and ("%.2f s"):format(gone) or "never")
+		r:Verdict((low4 or 0) >= 0.9 and started ~= nil and started >= 4.8 and started <= 6 and gone ~= nil, text)
+	end
+	ns.TestKit.Define({
+		name = "heldword",
+		key = "heldWordTest",
+		title = "Rule words after [seconds]",
+		about = "not always[5] standing still, not autorun[5] while auto-running: the minimap fades at 5 s",
+		needs = "Out of a fight, open ground to auto-run a few seconds",
+		gamepad = false,
+		cineMode = true,
+		settings = MINIMAP_EXTRAS,
+		files = { "Frames.lua" },
+		setup = function(r)
+			ns.db.frameRules = ns.db.frameRules or {}
+			local was = ns.db.frameRules.minimap
+			r:Keep("rule", was == nil and NIL or was)
+			r:Keep("cineWas", CineOn())
+			for _, key in ipairs(MINIMAP_EXTRAS) do r:Set(key, false) end
+		end,
+		putBack = function(extra)
+			extra = extra or {}
+			ns.db.frameRules = ns.db.frameRules or {}
+			if extra.rule ~= nil then ns.db.frameRules.minimap = extra.rule ~= NIL and extra.rule or nil end
+			local cine = extra.cineWas
+			if cine ~= nil and cine ~= NIL then SetCine(cine) end
+			return "Minimap rule and CineMode put back"
+		end,
+		steps = {
+			{ key = "still", title = "Stand still: gone at 5 s by itself", seconds = 14, handsOff = true,
+				run = function(r)
+					if InCombatLockdown() then return r:Skip("in a fight: start it out of one") end
+					if not ns.HeldWordsRestart then return r:Fail("no ns.HeldWordsRestart in this copy") end
+					ns.HeldWordsRestart()
+					local from = GetTime()
+					HeldSetup("not always[5]")
+					Judge(r, "standing still, not always[5]", Fade(r, from, 12))
+				end },
+			{ key = "run", title = "Auto-run: gone 5 s after it starts",
+				run = function(r)
+					ns.HeldWordsRestart()
+					HeldSetup("not autorun[5]")
+					r:Sleep(1)
+					r:WaitFor("Press your auto-run key and let it run. Hands off after.", {
+						check = function() return ns.IsAutoRunning() and true or false end })
+					r:Prompt("Let it run", "About 7 seconds.", 8, nil, true)
+					Judge(r, "auto-running, not autorun[5]", Fade(r, GetTime(), 10))
+					r:Shot("auto-run past 5 s")
+				end },
+			{ key = "stop", title = "Stop: the minimap back at once",
+				run = function(r)
+					r:WaitFor("Stop auto-run and stand still", {
+						check = function() return not ns.playerMoving end })
+					local from = GetTime()
+					r:Sleep((ns.db.fadeInTime or 1) + 1)
+					local alpha = Alpha("Minimap")
+					r:Verdict((alpha or 0) >= 0.9, ("stopped: minimap %s %.1f s after"):format(F(alpha), GetTime() - from))
+				end },
+		},
+	})
+
 	ns.TestKit.Define({
 		name = "alwaysrule",
 		key = "alwaysRuleTest",
