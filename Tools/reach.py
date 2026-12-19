@@ -61,6 +61,7 @@ scripts: a hash of each check's script and the files it names.
 """
 import concurrent.futures
 import copy
+import fnmatch
 import hashlib
 import json
 import os
@@ -341,7 +342,7 @@ def run_checks(items, folder, at_once=3, limit=3600, say=print, cwd=None, each=N
 
     def one(item):
         key, argv = item[0], item[1]
-        env = dict(os.environ, CINE_REACH_DIR=folder, CINE_REACH_RUN=key)
+        env = dict(os.environ, CINE_REACH_DIR=folder, CINE_REACH_RUN=key, CINE_SLOT="1")
         if argv[0].endswith("switchreload.py"):
             argv = argv + ["--jobs", "1"]  # (it runs 3 Lua runs at once by itself: 3 here would be 9)
         with many.room():
@@ -531,6 +532,33 @@ def cmd_build(argv):
 CODE_EXT = (".lua", ".py")
 # (A changed file with one of these that no check names could be read by one in a way the text doesn't show.)
 DATA_EXT = (".lua", ".txt", ".json", ".csv", ".tsv", ".xml", ".toc", ".yml", ".yaml", ".cfg", ".ini")
+# Files whose readers no text shows (a name built at run time, a tool that is no
+# Lua check): the Lua check scripts that read each, () = none of them (what does
+# read it runs on every re-run anyway). One not here and unnamed runs all.
+# (Since v2.1.66 an addon kit baseline and modules.lua each ran all 1582.)
+READ_BY = (
+    ("Tools/addon-kit/*.txt", ()),                  # (the addon kit's own tools)
+    ("Tools/offline/addon-baseline/*", ()),         # (addon-check.py)
+    ("Tools/offline/addon-frames/ProcDoc.txt", ()), # (addon-check.py)
+    ("Tools/offline/profile-settings-*.txt", ("Tools/offline/check.lua", "Tools/offline/rangehint.lua")),
+    ("Tools/upgrade-declared.txt", ()),             # (upgrade-check.py)
+    ("Tools/offline/upgrade-dump.lua", ()),         # (upgrade-check.py)
+    ("Tools/offline/modules.lua", ()),              # (opt-in, by modulesall.py)
+    ("Tools/offline/modulesall.py", ()),
+    ("Tools/offline/modulesbreaks.py", ()),
+    ("Tools/offline/many.py", ()),                  # (the runners' queue: no check's result depends on it)
+    ("Tools/offline/rangecopies.lua", ()),          # (run by hand: no PASS lines)
+    ("Tools/offline/rangecopiescost.lua", ()),
+    ("Tools/offline/rangerows.lua", ()),
+)
+
+
+def read_by(path, closures):
+    """The checks READ_BY says read path, or None when it has no line."""
+    for pattern, scripts in READ_BY:
+        if fnmatch.fnmatchcase(path, pattern):
+            return {k for k, c in closures.items() if any(s in c for s in scripts)}
+    return None
 TOKEN = re.compile(r"[A-Za-z0-9_][\w.-]*\.(?:lua|txt|json|py|csv|tsv)\b")
 GENERIC_DIRS = {"offline", "sim", "Tools", "."}
 
@@ -1032,9 +1060,14 @@ def since_plan(ref, paths, items, light, data=None, blob_fn=None, tree=None, dif
             continue
         if p.startswith("Tools/"):
             by = tree.claimed_by(p, closures)
-            for k in by:
+            listed = read_by(p, closures)
+            for k in by | (listed or set()):
                 add(k, "%s changed (its script or a file it names)" % p)
-            if not by and (ext in DATA_EXT or (ext == ".py" and p.startswith("Tools/offline/"))):
+            # (A script deleted that nothing names: nothing left can run it. A data file is different, its
+            # name may be built at run time.)
+            gone = ext in CODE_EXT and p not in tree.set
+            if not by and listed is None and not gone and (ext in DATA_EXT
+                                                           or (ext == ".py" and p.startswith("Tools/offline/"))):
                 return {k: "%s changed" % p for k in keys}, \
                     "%s changed and no check names it (a baseline or a helper: it may be read in a way the text doesn't show)" % p
             continue
@@ -1249,6 +1282,13 @@ def selftest():
         check("since: a data file no check names runs every check", bool(every) and len(run) == 3, (run, every))
         run, every = plan(["Tools/offline/addon-frames/F.txt"], "", {})
         check("since: an unnamed data file in a folder of its own: every check", bool(every), run)
+        run, every = plan(["Tools/addon-kit/baseline-forever.txt", "Tools/offline/modules.lua"], "", {})
+        check("since: a file READ_BY says no Lua check reads runs none for it (c, never mapped, still runs)",
+              every is None and set(run) == {"Tools/offline/c.lua"}, (run, every))
+        check("READ_BY: a file it names a reader of reaches that check, one with no line says so",
+              read_by("Tools/offline/profile-settings-retail.txt",
+                      {"k": {"Tools/offline/check.lua"}, "j": {"Tools/offline/a.lua"}}) == {"k"}
+              and read_by("Tools/offline/new.txt", {}) is None)
         run, every = plan(["Tools/tests/x.md", "docs/a.md"], "", {})
         check("since: notes alone reach nothing (c, never mapped, still runs)",
               every is None and set(run) == {"Tools/offline/c.lua"}, run)

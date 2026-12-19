@@ -77,6 +77,9 @@ rule, 2026-12-12). Keep their value, or declare it with the user's OK. Read
 back only `grep -v "^PASS"`. A check already red at the last checkup (its
 `[finding open]` line) isn't raised again.
 
+**After any FAIL, follow the release skill's "After a failed check"**: sort
+every failure before fixing any.
+
 ## 3. Code audit (release step 4, the slice)
 
 ```
@@ -134,8 +137,11 @@ with nothing to ask goes on to step 7 at once.
   checkup's own fixes: audit them as release step 9b does (`areas <R>`,
   `impact <R>`), add them to the plan, and ask once if they raise anything.
 - If anything changed since R (fixes, landings, updates): take a new check
-  point and run the checks again, the same two commands as step 2. They must
-  end `prerelease: all passed`. Then `since <that point>`: unchanged means
+  point and run the checks again. If step 2 had a FAIL, follow the release
+  skill's "After a failed check": fixes as one batch, then
+  `python -I Tools/prerelease.py --after-fail < /dev/null` in place of step 2's
+  second command. With no FAIL, the same two commands as step 2. Either way
+  the run must end `prerelease: all passed`. Then `since <that point>`: unchanged means
   the point is the end; changed means read and check what came in, and run
   them again. With nothing changed since R, R is the end.
 

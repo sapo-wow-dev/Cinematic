@@ -138,6 +138,9 @@ parallel pass of 2026-12-17):
      for it. The prerelease line just says when each client last ran it
      (or "never") and whether that run is of this code; a stale or missing
      run is never a FAIL and never a finding. Two cases still count:
+   - **After any FAIL: "After a failed check" below**, before anything is run
+     again (the user, 2026-12-19: one release ran the checks 5 times, each
+     small fix leaving another break downstream).
      - **`/release game`** (the word `game` after /release): the user wants
        them this time. Right after starting the offline run, give the
        commands, each in its own code block: `/cine prerelease` on Forever,
@@ -401,7 +404,9 @@ parallel pass of 2026-12-17):
 11a. **One check re-run**, once the fixes, What's new and translations are
     all in (9a's `--update` first when it applies):
     `python -I Tools/prerelease.py --since $(cat <scratchpad>/review-point) < /dev/null`
-    in the background (since 2026-12-17: only the ~100 s fast gate when
+    in the background; **when any check failed in step 3, run
+    `python -I Tools/prerelease.py --after-fail < /dev/null` instead** ("After
+    a failed check" below) (since 2026-12-17: only the ~100 s fast gate when
     nothing but locale files, notes and docs changed since the review;
     otherwise every non-Lua check and only the Lua checks the change can reach:
     how it narrows and the reach map are in reference.md). It says which and
@@ -489,6 +494,26 @@ parallel pass of 2026-12-17):
     issue, offer a short draft reply for it and leave the issue open.
     Then drop the checkups' snapshot refs (the new tag is the next base):
     `git for-each-ref --format="%(refname)" refs/checkups | xargs -r -n1 git update-ref -d`.
+
+## After a failed check (release and checkup)
+
+A fix isn't done when the failed check passes; it's done when everything it
+can reach passes too. Before anything is run again:
+
+1. **Sort every failure**, not just the first: a real bug, a wrong check, a
+   gap in the stand-in game, or a timeout from a busy PC (run alone, it
+   passes). Each needs its cause read, not guessed.
+2. **Audit each fix before making it**: what else reads or calls what changes,
+   and which checks pin the old behavior (`python -I Tools/reach.py tests`).
+   A fix to the stand-in or to a check gets the same look. A changed
+   expectation still needs the user's OK.
+3. **Make all the fixes as one batch**, then the cheap checks first (the
+   changed tool's selftest, luacheck). Stop there if one fails.
+4. **One run**: `python -I Tools/prerelease.py --after-fail < /dev/null`,
+   in the background: every check that failed plus every one the changes since
+   the last run can reach (`--list` names them first). A change to
+   `load.lua`, `wow.lua` or a `.toc` reaches everything; it says so.
+5. Still a FAIL: back to 1 with the whole list. Never fix one and rerun.
 
 ## Quick release (`/release quick`)
 

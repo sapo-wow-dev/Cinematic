@@ -348,7 +348,9 @@ ns.TestKit.Define({
 					end
 					Waits()
 					local names, at, byNow, why = ns.MinimapSweepLast()
-					if byNow ~= lastBy then
+					-- (Up already by the first look, under the same name as before:
+					-- still logged once.)
+					if byNow ~= lastBy or (byNow and top >= 0.5) then
 						lastBy = byNow
 						r:Log(("    %s %.1f s: the minimap brought up by %s (alpha %.2f, mouse over it %s)"):format(label,
 							GetTime() - started, tostring(byNow), Minimap:GetEffectiveAlpha() or -1,

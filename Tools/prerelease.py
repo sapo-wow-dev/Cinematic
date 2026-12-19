@@ -56,7 +56,7 @@ PASS or FAIL line with its own time, then one line for all of it:
   (every row's show logic for every rule word and tick column, against its
   baseline per client), with each tool's selftest (the rule walk's: each
   mutant must FAIL);
-- the Menu Lab (Tools/style-lab/build.py --menu-all, 6 states): every settings page and tab laid out in the
+- the Menu Lab (Tools/style-lab/build.py --menu, a job for each of MENU_STATES): every settings page and tab laid out in the
   stand-in window; a finding its baseline lacks fails (--update there if it is meant);
 - the small boxes' edge lines in the newest in-game /cine debug pilledge run of each client, read off its
   screenshots (Tools/edgeshot.py --latest): none, or older than the code, is listed, never a FAIL; a line not
@@ -73,10 +73,18 @@ optional (none, or an older one, is listed, never a FAIL; a run of this
 code with a NEW FAIL still FAILs); --needgame makes a full run of this code
 on each client a must, as before 2026-11-30.
 
+--after-fail: the run after a failed one. Every check that failed, plus every
+one that what changed since that run can reach (--since's narrowing, against
+the tree that run checked), so a fix that breaks something else shows at once.
+With --list it names them and runs nothing. Each run records its tree and
+failures in Tools/.cache/last-run.json.
+
 Exit 1 on any FAIL. Needs lupa (pip install lupa) and luacheck in ~/bin.
 The game's folder: CINE_WOW, else C:/Program Files (x86)/World of Warcraft.
 """
+import ast
 import glob
+import importlib.util
 import json
 import os
 import re
@@ -145,12 +153,77 @@ def narrow(jobs, ref, paths):
     return kept
 
 
+LAST_RUN = os.path.join(ROOT, "Tools", ".cache", "last-run.json")
+
+
+def release_audit():
+    spec = importlib.util.spec_from_file_location("release_audit", os.path.join(ROOT, "Tools", "release-audit.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def worktree_tree():
+    """The working tree as a git tree id (release-audit.py's, the shared index untouched), None when git can't."""
+    try:
+        return release_audit().worktree_tree()
+    except (Exception, SystemExit):
+        return None
+
+
+def read_last_run(path=LAST_RUN):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def save_last_run(jobs, tree, whole, path=LAST_RUN):
+    """What --after-fail starts from: the tree the run checked and what failed. A partial run (--fast, --since)
+    keeps the older tree, so what changed before it is still looked at; a failure stays until its check runs."""
+    old = read_last_run(path) or {}
+    ran = {j.name for j in jobs}
+    failed = sorted({j.name for j in jobs if not j.ok} | (set(old.get("failed", [])) - ran))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"tree": tree if whole else old.get("tree"), "failed": failed}, f, indent=0)
+
+
+def after_fail(jobs, record, paths, narrower=None):
+    """The jobs a run after a failed one needs: every check that failed, and every one that what changed since
+    that run can reach, as one run, so a fix that breaks something else shows now and not after the next full
+    run (the user, 2026-12-19). All of them with nothing to go on."""
+    if not record or not record.get("tree") or paths is None:
+        print("prerelease: after a failure: no record of a whole run to go from: running all of it")
+        return jobs
+    failed = set(record.get("failed", []))
+    reached = []
+    if paths and light_only(paths):
+        reached = [j for j in jobs if j.name.startswith(FAST_PREFIXES)]
+    elif paths:
+        cards = {j: list(j.cmd) for j in jobs if j.name.startswith("fix cards' matrices")}
+        reached = (narrower or narrow)(list(jobs), record["tree"], paths)
+        for job, cmd in cards.items():
+            if job.name in failed:
+                job.cmd = cmd  # (a failed matrix runs again whether or not the change reaches it)
+    kept = [j for j in jobs if j.name in failed or j in reached]
+    print("prerelease: after a failure: %d that failed, %d files changed since that run, %d checks to run of %d"
+          % (len(failed), len(paths), len(kept), len(jobs)))
+    for name in sorted(failed - {j.name for j in jobs}):
+        print("prerelease: failed last time and is no longer a check: %s" % name)
+    return kept
+
+
 def changed_since(ref):
     """Paths changed since ref: commits, the working tree and untracked files. None when git can't say."""
     try:
         def git(*a):
             return subprocess.run(["git"] + list(a), cwd=ROOT, capture_output=True, text=True, check=True,
                                   stdin=subprocess.DEVNULL).stdout.split("\n")
+        if git("cat-file", "-t", ref)[0] == "tree":  # (a run's record: untracked files are in it)
+            now = worktree_tree()
+            return None if now is None else sorted(p for p in git("diff", "--name-only", ref, now) if p.strip())
         return sorted({p for p in git("diff", "--name-only", ref) + git("ls-files", "-o", "--exclude-standard")
                        if p.strip()})
     except (OSError, subprocess.CalledProcessError):
@@ -366,12 +439,15 @@ OFFLINE_TESTS = [
 ]
 
 
-PASS_PRINT = re.compile(r'"(PASS[ "%]|FAIL |ok  )')
+PASS_PRINT = re.compile(r'"\s*(PASS[ "%]|FAIL |ok  )|ALL PASS|all ok')
+VERDICT_HELPERS = ("restclock.lua", "rangevisionenv.lua")
 CLIENT_ARG = re.compile(r'client\w*\s*=\s*[^\n]*arg\s+and\s+arg\[1\]')
 # Offline files that print PASS/FAIL lines but aren't tests to run on their
 # own: run above with their own arguments (the sweep per client, the check,
 # the updates on your saved settings). A helper that matches goes here too.
-NOT_RUN = {"sweep.lua", "check.lua", "migrate-test.lua",
+NOT_RUN = {"sweep.lua", "check.lua", "migrate-test.lua", "matrix.lua",
+           # (A stand-in; and a survey of 2026-12-16 whose rule the user turned back on 2026-12-18, f5594989.)
+           "gamepadmode.lua", "tabswitchdupes.lua",
            # (Stand-ins dofile'd by tests: the rest-sleep matrices' clock, Range Vision's game.)
            "restclock.lua", "rangevisionenv.lua",
            # (Run through switchreload.py: a long run in one process dies at random.)
@@ -379,11 +455,19 @@ NOT_RUN = {"sweep.lua", "check.lua", "migrate-test.lua",
 
 
 def found_tests():
-    """Every other offline test (prints PASS / FAIL / ok lines, not an audit matrix: those run through
-    Tools/audit.py prerelease), so a new test runs before a release without being listed by hand. Before
-    2026-11-23 only the hand list ran: 71 tests never did, 3 of them failing (prerelease audit). One whose
-    client comes from arg[1] runs on both. Its name: the file's first comment line."""
+    """Every other offline test (prints PASS / FAIL / ok lines, itself or through a helper in VERDICT_HELPERS,
+    or an audit matrix no fix card names: the others run through Tools/audit.py prerelease), so a new test
+    runs before a release without being listed by hand. Before 2026-11-23 only the hand list ran: 71 tests
+    never did, 3 of them failing (prerelease audit); until 2026-12-19 a verdict printed by a helper or
+    another way, and a matrix with no card, were still missed: 25, 2 of them failing. One whose client comes
+    from arg[1] runs on both. Its name: the file's first comment line."""
+    import audit
     listed = {each[1] for each in OFFLINE_TESTS}
+    carded = {test for card in audit.all_cards() for test, _ in card["tests"]}
+    helpers = {}
+    for name in VERDICT_HELPERS:
+        with open(os.path.join(ROOT, "Tools", "offline", name), encoding="utf-8", errors="replace") as f:
+            helpers[name] = f.read()
     found = []
     for path in sorted(glob.glob(os.path.join(ROOT, "Tools", "offline", "*.lua"))):
         script = "Tools/offline/" + os.path.basename(path)
@@ -391,7 +475,10 @@ def found_tests():
             continue
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
-        if "Matrix.Run" in text or not PASS_PRINT.search(text):
+        if "Matrix.Run" in text:
+            if script in carded:
+                continue
+        elif not PASS_PRINT.search(text + "".join(t for name, t in helpers.items() if name in text)):
             continue
         head = next((l[3:].strip() for l in text.splitlines() if l.startswith("-- ")), script)
         head = re.sub(r"\s*[(,]\s*(dev tool, )?(offline|Lua 5\.1)\b.*$", "", head).rstrip(" :,(") or script
@@ -430,6 +517,13 @@ def lua_checks():
     for name, script, *args in OFFLINE_TESTS + found_tests():
         out.append((name, run + [script] + args, judge_test, 1, None))
     return out
+
+
+def menu_states():
+    """build.py's MENU_STATES, read off its text (importing it needs its drawing libraries)."""
+    with open(os.path.join(ROOT, "Tools", "style-lab", "build.py"), encoding="utf-8") as f:
+        found = re.search(r"^MENU_STATES = (\[.*?\])", f.read(), re.S | re.M)
+    return ast.literal_eval(found.group(1))
 
 
 def lua_files():
@@ -521,6 +615,23 @@ def read_times():
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+FAILURES = os.path.join(ROOT, "Tools", ".cache", "check-failures.tsv")
+
+
+def record_failures(jobs, path=FAILURES):
+    """A line per failed check (date, commit, name), kept: which checks ever catch something was written
+    nowhere, so an audit of the checks had nothing to go on (2026-12-19)."""
+    failed = [j.name for j in jobs if not j.ok]
+    if not failed:
+        return
+    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
+                          text=True).stdout.strip()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        for name in failed:
+            f.write("%s\t%s\t%s\n" % (time.strftime("%Y-%m-%d %H:%M"), head, name))
 
 
 def order(jobs, times):
@@ -632,7 +743,7 @@ def judge_test(ok, output):
     if passed:
         return True, "%d checks passed" % passed
     end = last_line(output)
-    if re.search(r"(?i)all passed|all pass$|^ok$", end):
+    if re.search(r"(?i)^all pass\b|all passed|all pass$|all ok$|^\d+ checks, 0 failed$|^ok$", end):
         return True, end
     return False, "no PASS lines and no all-passed end: " + end
 
@@ -757,7 +868,10 @@ def selftest():
     global WOW
     real, failed = WOW, 0
     for name, output, want in (("a test's FAIL line fails it", "PASS a\nFAIL b\n", False),
-                               ("an echoed 'FAIL: ...' verdict text doesn't", "PASS a\nFAIL: 0 drawn\nALL PASS\n", True)):
+                               ("an echoed 'FAIL: ...' verdict text doesn't", "PASS a\nFAIL: 0 drawn\nALL PASS\n", True),
+                               ("an all-passed end with its counts passes", "ALL PASS: 3 pass, 0 fail\n", True),
+                               ("a count of checks with none failed passes", "63 checks, 0 failed\n", True),
+                               ("a count with one failed doesn't", "63 checks, 1 failed\n", False)):
         got = judge_test(True, output)[0]
         print("%s  test lines: %s" % ("PASS" if got == want else "FAIL", name))
         failed += 0 if got == want else 1
@@ -939,6 +1053,45 @@ def selftest():
     if left:
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(child)] if os.name == "nt" else ["kill", str(child)],
                        capture_output=True)
+    kept_at = os.path.join(folder, "failures.tsv")
+    passed = Job("fine", [])
+    passed.ok = True
+    record_failures([passed, stuck], kept_at)
+    record_failures([passed], kept_at)
+    with open(kept_at, encoding="utf-8") as f:
+        rows = f.read().splitlines()
+    good = len(rows) == 1 and rows[0].endswith("\tstuck")
+    failed += 0 if good else 1
+    print("%s a failed check is written down, a passing one isn't" % ("PASS" if good else "FAIL"))
+    # --after-fail: what failed and what the change since can reach; a failure stays until its check runs.
+    last = os.path.join(folder, "last-run.json")
+    a, b, c = Job("a", []), Job("b", []), Job("luacheck", [])
+    cards = Job("fix cards' matrices vs the last release", ["whole"])
+    a.ok, b.ok, c.ok, cards.ok = False, True, True, False
+    save_last_run([a, b, c, cards], "T1", True, last)
+    record = read_last_run(last)
+
+    def reaches_b(jobs, ref, paths):
+        for j in jobs:
+            if j is cards:
+                j.cmd = ["narrowed"]
+        return [j for j in jobs if j is b or j is cards]
+
+    good = (record == {"tree": "T1", "failed": sorted(["a", cards.name])}
+            and after_fail([a, b, c, cards], record, [], reaches_b) == [a, cards]
+            and after_fail([a, b, c, cards], record, ["Frames.lua"], reaches_b) == [a, b, cards]
+            and cards.cmd == ["whole"]
+            and after_fail([a, b, c, cards], record, ["docs/x.md"], reaches_b) == [a, c, cards]
+            and after_fail([a, b], None, ["Frames.lua"]) == [a, b] and after_fail([a, b], record, None) == [a, b])
+    c.ok = True
+    save_last_run([c], "T2", False, last)  # (a partial run: the tree and the other failures stay)
+    good = good and read_last_run(last) == record
+    a.ok = True
+    save_last_run([a], "T3", True, last)
+    good = good and read_last_run(last) == {"tree": "T3", "failed": [cards.name]}
+    failed += 0 if good else 1
+    print("%s after a failure: the failed checks and what the change reaches; a failure stays until it is run" % (
+        "PASS" if good else "FAIL"))
     good = (limit_for(stuck, {}) == 900 and limit_for(stuck, {"stuck": 3}) == 180
             and limit_for(stuck, {"stuck": 100}) == 400 and limit_for(stuck, {"stuck": 1152}) == 1200)
     failed += 0 if good else 1
@@ -980,9 +1133,13 @@ def selftest():
     def is_matrix(script):
         with open(os.path.join(ROOT, script), encoding="utf-8", errors="replace") as f:
             return "Matrix.Run" in f.read()
-    good = "Tools/offline/followhud.lua" in found and not any(is_matrix(s) for s in found)
+    import audit
+    carded = {test for card in audit.all_cards() for test, _ in card["tests"]}
+    good = ("Tools/offline/followhud.lua" in found and not any(is_matrix(s) and s in carded for s in found)
+            and "Tools/offline/grouprevealmatrix.lua" in found and "Tools/offline/cdmrestmatrix.lua" in found)
     failed += 0 if good else 1
-    print("%s found tests: a test not in the list is run (followhud), no audit matrix" % ("PASS" if good else "FAIL"))
+    print("%s found tests: a test not in the list is run (followhud), a matrix with no fix card and one whose "
+          "helper prints its verdicts too, no carded matrix" % ("PASS" if good else "FAIL"))
     global last_code_change
     real_since = last_code_change
     try:
@@ -1138,9 +1295,12 @@ def main():
         jobs.append(Job("other addons vs our support", [PY, "-I", "Tools/addon-check.py"], judge_addons))
         # (The Menu Lab, every settings page and tab in the stand-in window, 6 states: a finding the baseline lacks
         # fails. The layout bugs it sees cost in-game runs, 2026-12-06; never in a prerelease before 2026-12-18.)
-        jobs.append(Job("Menu Lab: every settings page, 6 states (Tools/style-lab/build.py --menu-all)",
-                        [PY, "-I", "Tools/style-lab/build.py", "--menu-all"], lambda ok, out: (ok, last_line(out)),
-                        limit=1200))
+        # (A job a state, each a load of its own anyway: as one job the states ran one after another, 489 s.)
+        for state_client, state in menu_states():
+            jobs.append(Job("Menu Lab: every settings page, %s (Tools/style-lab/build.py --menu)" % (
+                " ".join((state_client, state)).strip()),
+                            [PY, "-I", "Tools/style-lab/build.py", "--menu", state_client, state],
+                            lambda ok, out: (ok, last_line(out)), limit=1200))
         # (The small boxes' edge lines in the newest in-game /cine debug pilledge run, read off its screenshots:
         # none, or older than the code, is listed and never a FAIL; a run of this code with a line not drawn FAILs.)
         for edge_client in CLIENTS:
@@ -1170,7 +1330,12 @@ def main():
                     jobs.append(Job("updates on your %s %s" % (client, name),
                                     lua + ["Tools/offline/migrate-test.lua", client, toc, path, out], judge_migrate))
         fast = "--fast" in sys.argv
-        if "--since" in sys.argv:
+        tree = worktree_tree()  # (taken before the run: what changes during it counts next time)
+        if "--after-fail" in sys.argv:
+            record = read_last_run()
+            since = record and record.get("tree")
+            jobs = after_fail(jobs, record, changed_since(since) if since else None)
+        elif "--since" in sys.argv:
             ref = sys.argv[sys.argv.index("--since") + 1]
             paths = changed_since(ref)
             if paths is None:
@@ -1190,6 +1355,10 @@ def main():
               "keeping %d of those cores%s..." % (len(jobs), CORES, FIXCARDS_CORES,
                                                   "" if not fast else " (fast set only)"))
         sys.stdout.flush()
+        if "--list" in sys.argv:
+            print("\n".join(j.name for j in jobs))
+            shutil.rmtree(scratch, ignore_errors=True)
+            return
         began = time.time()
         times = read_times()
         run_jobs(order(jobs, times), CORES, scratch, {job: limit_for(job, times) for job in jobs})
@@ -1198,6 +1367,8 @@ def main():
         os.makedirs(os.path.dirname(TIMES), exist_ok=True)
         with open(TIMES, "w", encoding="utf-8") as f:
             json.dump(times, f, indent=0, sort_keys=True)
+        record_failures(jobs)
+        save_last_run(jobs, tree, whole=not (fast or "--since" in sys.argv))
 
     failed = 0
     for job in jobs:

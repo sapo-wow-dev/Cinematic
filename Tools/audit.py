@@ -920,6 +920,8 @@ def cmd_precommit(staged_dir):
     names = [n for n in names if n.endswith(".md") and not os.path.basename(n).upper().startswith(("README", "TEMPLATE"))]
     if not names:
         return 0
+    # (A commit never queues behind another session's long run.)
+    os.environ["CINE_SLOT"] = "1"
     code_changed = any(not p.startswith(("Tools/", ".claude/", "docs/")) for p in
                        git("diff", "--cached", "--name-only").stdout.split())
     # (Every card's rows count, staged ones as staged, the rest as in HEAD:
@@ -1129,8 +1131,13 @@ def selftest():
         with lock:
             now[0] -= 1
         return i
+    held = os.environ.get("CINE_SLOT")
+    os.environ["CINE_SLOT"] = "1"  # (not waiting on other sessions' checks)
     check("side by side: in order, never more than three", list(side_by_side(slow, range(6))) == list(range(6))
           and 1 < most[0] <= 3)
+    os.environ.pop("CINE_SLOT")
+    if held:
+        os.environ["CINE_SLOT"] = held
     # (Each old code and source its own folder, its tests in it before the first run.)
     made, real = [], (tree, with_harness, run_lua, runcache.get, runcache.put)
     with tempfile.TemporaryDirectory() as top:

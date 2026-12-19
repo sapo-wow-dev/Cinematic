@@ -25,7 +25,8 @@ local mana, reads = 1000, 0
 local ns, wow = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function(stand)
 	clock.Install()
 	UnitPower = function()
-		reads = reads + 1
+		-- (The cost watcher's own reads: retail's mana bar, PersonalMana.lua, reads it on each tick too.)
+		if debug.getinfo(2, "S").source:find("PersonalManaCost", 1, true) then reads = reads + 1 end
 		return mana
 	end
 	UnitPowerType = function() return 0 end

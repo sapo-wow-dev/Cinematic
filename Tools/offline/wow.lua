@@ -364,6 +364,9 @@ function Methods:GetRight() return 100 end
 function Methods:GetTop() return 20 end
 function Methods:GetBottom() return 0 end
 function Methods:GetCenter() return 50, 10 end
+-- (Nothing, as the game for a region it hasn't placed. The stub's table broke the parked minimap's hover
+-- box (Frames.lua BoxAdd, "compare number with table", 5a76e9bb); numbers made platematch.lua try places.)
+function Methods:GetRect() end
 function Methods:GetNumPoints() return 0 end
 function Methods:GetFrameLevel() return 1 end
 function Methods:GetFrameStrata() return "MEDIUM" end
@@ -451,6 +454,8 @@ function M.Install(client)
 		seterrorhandler = function() end,
 		GetCVarBool = function() return false end,
 		SetCVar = function() end,
+		-- (No key bound: nothing, as the game. The stub's table broke QoL/Reload.lua's concat.)
+		GetBindingKey = function() end,
 		InCombatLockdown = function() return false end,
 		IsInInstance = function() return false, "none" end,
 		IsInGroup = function() return false end,

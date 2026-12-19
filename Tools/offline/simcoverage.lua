@@ -194,6 +194,7 @@ local NOT_KNOWN = {
 	-- (Frames looked up by name (the Follow HUD's and Cinematic layout's lists, 2026-12-13),
 	-- that the recordings' frame map lacks: never shown in them, or not on that client. The
 	-- game gives the frame or nil; which, per recording, isn't recorded.)
+	C_Navigation = "the dev copy's wind guide's marker (Dev/WindGuide.lua), not recorded",
 	CastingBarFrame = "a frame the recording lacks", GamepadPlayerCastingBarFrame = "a frame the recording lacks",
 	LossOfControlFrame = "a frame the recording lacks", MainMenuBar = "a frame the recording lacks",
 	OverrideActionBar = "a frame the recording lacks", SpellActivationOverlayContainerFrame = "a frame the recording lacks",

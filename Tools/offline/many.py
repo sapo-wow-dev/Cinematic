@@ -22,7 +22,9 @@ Only for checks that don't need each other: one reading what another writes
 (modules.lua on, off, back) still goes in order, by hand.
 
 Each run has run.py's 3 GB limit, and a new one waits while the PC has under
-4 GB free (other sessions run checks too), so it can't fill the memory.
+4 GB free (other sessions run checks too), so it can't fill the memory. The
+three are the whole PC's: every session's many.py, audit.py and reach.py share
+them (slot files in the temp folder). A commit's matrices don't queue.
 """
 import concurrent.futures
 import contextlib
@@ -73,13 +75,56 @@ def wait_for_room(free=free_memory, keep=None):
             running[0] += 1
 
 
+SLOTS = os.path.join(tempfile.gettempdir(), "cine-check-slots")
+
+
+def lock_slot(path):
+    """The open file holding the slot's lock, or None when another has it. The system lets go when the process
+    ends, however it ends: nothing is ever left locked."""
+    f = open(path, "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return f
+    except OSError:
+        f.close()
+        return None
+
+
+def take_slot(folder=SLOTS, most=MOST, wait=1.0):
+    """One of the PC's slots: three at a time over every session's many.py, audit.py and reach.py, not three
+    each. A check a slot's holder starts (CINE_SLOT) takes none: it would wait on its own parent."""
+    if os.environ.get("CINE_SLOT"):
+        return None
+    os.makedirs(folder, exist_ok=True)
+    said = False
+    while True:
+        for n in range(most):
+            held = lock_slot(os.path.join(folder, "slot%d" % n))
+            if held:
+                return held
+        if not said:
+            said = True
+            print("waiting: %d checks already run on this PC (other sessions')" % most, file=sys.stderr, flush=True)
+        time.sleep(wait)
+
+
 @contextlib.contextmanager
 def room():
     """A check runs inside this (Tools/audit.py's too)."""
     wait_for_room()
+    held = None
     try:
+        held = take_slot()
         yield
     finally:
+        if held:
+            held.close()
         with count_lock:
             running[0] -= 1
 
@@ -108,6 +153,7 @@ def run(job, limit, show_all):
     with room(), open(path, "wb") as f:
         began = time.time()
         p = subprocess.Popen([sys.executable, "-I", "Tools/offline/run.py"] + args, cwd=folder,
+                             env=dict(os.environ, CINE_SLOT="1"),
                              stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
         try:
             code = p.wait(timeout=limit)
@@ -154,6 +200,21 @@ def selftest():
     wait_for_room(lambda: 0, 5)
     check("the only one never waits", running[0] == 1)
     time.sleep = real
+    running[0] = 0
+    folder, held_env = tempfile.mkdtemp(prefix="cine-slots-test-"), os.environ.pop("CINE_SLOT", None)
+    a, b = take_slot(folder, 2), take_slot(folder, 2)
+    check("two slots of two are taken, a third finds none", a and b
+          and not any(lock_slot(os.path.join(folder, "slot%d" % n)) for n in range(2)))
+    a.close()
+    c = take_slot(folder, 2)
+    check("a slot let go is taken again", c)
+    b.close()
+    c.close()
+    os.environ["CINE_SLOT"] = "1"
+    check("a slot holder's own check takes none", take_slot(folder, 2) is None)
+    del os.environ["CINE_SLOT"]
+    if held_env:
+        os.environ["CINE_SLOT"] = held_env
     return fails
 
 
