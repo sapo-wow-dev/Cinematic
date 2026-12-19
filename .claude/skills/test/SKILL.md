@@ -129,6 +129,9 @@ or a line in the ledger saying why it doesn't apply):
 - **Data before a cause**: when an offline probe cannot show the number the
   question is about (the harness' screen scale made every height tiny), do not
   change the code on a guess. Log the numbers in one in-game run first.
+- **Every state of our own bindings**: a pad or key feature's run presses its
+  grab / second stage too, then the game's chords (LB + RB + ...) and view
+  buttons. A card left alone proved nothing (2026-12-19, q99b2 then qa0e7).
 - **Protection**: InCombatLockdown, protected / forbidden frames, taint, the
   dev error and BLOCKED counts before and after each step.
 - **Clients**: Forever first. Retail only when the user brings it up; a

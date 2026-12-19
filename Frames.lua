@@ -11387,23 +11387,39 @@ function ns.PadMovementHeld()
 	if padWatcher:IsShown() and padMoveHeld then
 		return true
 	end
+	ns.ReadPad()
+	return ns.padStickHeld
+end
+-- Whether a shoulder or trigger is held: the start of the game's own chords.
+function ns.PadShoulderHeld()
+	ns.ReadPad()
+	return ns.padShoulderHeld
+end
+ns.PAD_SHOULDERS = { PADLSHOULDER = true, PADRSHOULDER = true, PADLTRIGGER = true, PADRTRIGGER = true }
+-- One reading of the pad a frame, for both.
+function ns.ReadPad()
 	local now = GetTime()
 	if ns.padStickAt == now then
-		return ns.padStickHeld
+		return
 	end
-	ns.padStickAt, ns.padStickHeld = now, false
+	ns.padStickAt, ns.padStickHeld, ns.padShoulderHeld = now, false, false
 	if not (C_GamePad and C_GamePad.GetDeviceMappedState and GetCVarBool("GamePadEnable")) then
-		return false
+		return
 	end
 	local ok, state = pcall(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID
 		and C_GamePad.GetActiveDeviceID() or nil)
 	if not ok or type(state) ~= "table" then
-		return false
+		return
 	end
 	if type(state.buttons) == "table" then
 		for index, down in ipairs(state.buttons) do
-			if down and PAD_MOVE[ButtonName(index)] then
-				ns.padStickHeld = true
+			if down then
+				local name = ButtonName(index)
+				if PAD_MOVE[name] then
+					ns.padStickHeld = true
+				elseif ns.PAD_SHOULDERS[name] then
+					ns.padShoulderHeld = true
+				end
 			end
 		end
 	end
@@ -11417,7 +11433,6 @@ function ns.PadMovementHeld()
 			end
 		end
 	end
-	return ns.padStickHeld
 end
 -- For /cine debug mode: what the gamepad reads now (mode, the watch, every
 -- button down by name, each stick by name and push).

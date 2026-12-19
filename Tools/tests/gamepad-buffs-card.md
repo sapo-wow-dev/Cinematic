@@ -22,6 +22,17 @@ fix from the logged focus / bindings. Fail with Q3 failing too -> not Emote Visi
 buff frame or the game): the alpha line says whether CineMode had faded the buffs.
 
 | Q4 | With the fix, do buffs, quest tracker and chat show while the controller is in them, and fade after B? | forever | YES (frame alpha 1, then 0). Chat: tabs up, no message lines in the shot, why not known | run q242d, 6 pass |
+| Q5 | With the card's face buttons taken (after the grab button), do LB+RB+Y and Y in the view still work? | forever | NO: LB+RB+Y pressed the card's Y button (Pad press CinematicEmotePad3), no view; with the view open, A went to the card (CinematicEmotePad1) and closed it | run qa0e7 steps 7, 8 (step 8's Y press was never made) |
+| Q6 | With a card up, do the bags move and take Y? | forever | YES, grab button not pressed (user: all worked) | run qa0e7 step 9 |
+| Q7 | Grab set to D-pad down: does LB+RB+D-pad down still open chat? | forever | NO: every press went to the card's grab button | run qa0e7 step 10 (the test's Grabbed() read PAD4, unbound on a 2-emote card) |
+| Q8 | With the card yielding, do LB+RB chords open with a card up, and does it hold nothing in a view or bags? | forever | YES: buffs and chat opened (grab pressed first; D-pad grab), bags focus ContainerFrameCombinedBags with nothing of ours. In the buff view: "buttons given to the game" 07:37:37 to 07:37:48 and the right stick did nothing, as meant (step 8 skipped: its words asked for something to happen) | run qba53, 5 pass, three shots opened |
+
+## Reevaluation before run 4
+- Broke: run 1 and 2 never pressed the card's grab button, so its bindings looked harmless.
+- Unknown: Do the shoulders and triggers show as held in the pad's state in time for the chord? Do the bags count
+  as a view (SmartNavigation frame)? Does the card take anything with a view open?
+- Covers: grabopen and dpad = the shoulders, in time; grabview = a view; window = the bags. A fight is not
+  covered: bindings are cleared as it starts, unchanged.
 
 Fix (2026-12-19): Frames.lua ns.PadFocusFrame counts the focused frame as hovered.
 

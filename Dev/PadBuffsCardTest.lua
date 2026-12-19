@@ -130,6 +130,47 @@ end
 
 local failed
 
+-- Whether the card holds the face buttons now.
+local function Grabbed()
+	local ok, action = pcall(GetBindingAction, "PAD1", true) -- (a 2-emote card leaves PAD4 alone)
+	return ok and tostring(action):find("CinematicEmotePad", 1, true) ~= nil
+end
+
+-- Whether any button the card can take is bound to it now.
+local function Ours()
+	for _, key in ipairs({ "PADRSTICK", "PADDDOWN", "PAD1", "PAD2", "PAD3", "PAD4" }) do
+		local ok, action = pcall(GetBindingAction, key, true)
+		if ok and tostring(action):find("CinematicEmotePad", 1, true) then return true end
+	end
+	return false
+end
+
+-- A card up with its face buttons taken by the grab button key.
+local function Grab(r, key, press)
+	r:Set("emoteVisionPadGrab", key)
+	ns.HideEmoteCard()
+	if not Card(r) then
+		r:Fail("no card came up")
+		return false
+	end
+	local got = r:WaitFor(press, { check = Grabbed, buttons = { "Nothing happened" } })
+	State(r, "after the grab button")
+	if got == "button" then
+		r:Verdict(false, "the card's grab button did nothing (you said)")
+		return false
+	end
+	return true
+end
+
+-- Back out of whatever view is open.
+local function Closed(r)
+	ns.HideEmoteCard()
+	if Focus() ~= nil then
+		r:WaitFor("Press B until everything is closed.", { check = function() return Focus() == nil end,
+			buttons = { "It's closed" } })
+	end
+end
+
 ns.TestKit.Define({
 	name = "emotepadbuffs",
 	key = "emotePadBuffsTest",
@@ -139,7 +180,7 @@ ns.TestKit.Define({
 	cineMode = true,
 	needs = "Out of a fight, standing still, a buff on you and a tracked quest; mouse left over the world",
 	files = { "Frames.lua", "Visions/EmoteVision.lua" },
-	settings = { "emoteVision", "emoteVisionHold" },
+	settings = { "emoteVision", "emoteVisionHold", "emoteVisionPadGrab" },
 	context = function()
 		return ("emoteVision %s, grab %s, look %s, emote aura tooltip cvar %s"):format(
 			tostring(ns.db and ns.db.emoteVision), tostring(ns.EmoteOpt("emoteVisionPadGrab")),
@@ -196,17 +237,85 @@ ns.TestKit.Define({
 			Open(r, "Emote Vision off")
 			r:Shot("buff view, Emote Vision off")
 		end },
-		{ key = "buffs", title = "view buffs shows the buffs", run = function(r)
+		{ key = "buffs", proven = "q242d: shown while focused, faded after B", title = "view buffs shows the buffs", run = function(r)
 			ns.HideEmoteCard()
 			Reveal(r, "buffs", "Hold LB + RB and press Y.", InBuffs)
 		end },
-		{ key = "quests", title = "the quest tracker by controller", run = function(r)
+		{ key = "quests", proven = "q242d: the same", title ="the quest tracker by controller", run = function(r)
 			Reveal(r, "quest tracker", "Hold LB + RB and press D-pad up.", function()
 				return Focus() ~= nil and Focus() == _G.ObjectiveTrackerFrame
 			end)
 		end },
-		{ key = "chat", title = "the chat by controller", run = function(r)
+		{ key = "chat", proven = "q242d: the same", title = "the chat by controller", run = function(r)
 			Reveal(r, "chat", "Hold LB + RB and press D-pad down.", IsChat)
+		end },
+		-- (What the first runs never did: the card's face buttons taken, and the grab on the D-pad.)
+		{ key = "grabopen", title = "Y after the card's grab button", run = function(r)
+			r:Set("emoteVision", true)
+			r:Set("emoteVisionHold", 600)
+			if not Grab(r, "PADRSTICK", "Click the right stick in. Keep standing still.") then return end
+			local got = r:WaitFor("Now hold LB + RB and press Y, within 5 seconds.", {
+				check = function() return InBuffs() or not ns.EmoteCardShown() end,
+				buttons = { "Nothing happened" },
+			})
+			State(r, "grabbed, after LB+RB+Y")
+			r:Verdict(InBuffs(), ("grabbed: LB+RB+Y opens the buff view (%s)"):format(
+				got == "button" and "nothing happened, you said"
+				or InBuffs() and "it did" or "the card took the press and went"))
+			r:Shot("grabbed, after Y")
+			Closed(r)
+		end },
+		{ key = "grabview", title = "the grab button with the buff view open", run = function(r)
+			r:Set("emoteVision", true)
+			r:Set("emoteVisionHold", 600)
+			r:Set("emoteVisionPadGrab", "PADRSTICK")
+			Card(r)
+			if not Open(r, "view first") then return end
+			r:WaitFor("Click the right stick in (nothing should happen), then click Done.", {
+				buttons = { "Done" },
+			})
+			local _, button = State(r, "view open, after the grab")
+			r:Log("grabbed now: " .. tostring(Grabbed()))
+			-- (qa0e7: A in the open view went to the card. Its bindings say it now: nothing to press.)
+			r:Verdict(not Ours() and ns.EmoteCardShown(), ("view open: the card up (%s), holding no button (%s); button %s")
+				:format(tostring(ns.EmoteCardShown() and true or false), tostring(not Ours()), Name(button)))
+			r:Shot("view open, after the grab")
+			Closed(r)
+		end },
+		{ key = "window", title = "your bags with a card up", run = function(r)
+			r:Set("emoteVision", true)
+			r:Set("emoteVisionHold", 600)
+			r:Set("emoteVisionPadGrab", "PADRSTICK")
+			ns.HideEmoteCard()
+			Card(r)
+			-- (Do the bags count as a view the card yields to? Read while they're open.)
+			local got = r:WaitFor("Open your bags by controller and keep them open.", {
+				check = function() return Focus() ~= nil end,
+				buttons = { "They're open" },
+			})
+			r:Sleep(0.5)
+			local frame = State(r, "bags, card up")
+			r:Verdict(frame ~= nil and not Ours(), ("bags open: focus %s (%s), the card holds no button (%s)"):format(
+				Name(frame), got == "button" and "your click" or "seen", tostring(not Ours())))
+			r:Shot("bags, card up")
+			Closed(r)
+		end },
+		{ key = "dpad", title = "the grab button set to D-pad down", run = function(r)
+			r:Set("emoteVision", true)
+			r:Set("emoteVisionHold", 600)
+			r:Set("emoteVisionPadGrab", "PADDDOWN")
+			ns.HideEmoteCard()
+			Card(r)
+			State(r, "D-pad grab, card up")
+			local got = r:WaitFor("Hold LB + RB and press D-pad down, to open your chat.", {
+				check = function() return IsChat() or Grabbed() end,
+				buttons = { "Nothing happened" },
+			})
+			State(r, "D-pad grab, after LB+RB+down")
+			r:Verdict(IsChat(), ("grab on D-pad down: LB+RB+down still opens chat (%s)"):format(
+				IsChat() and "it did" or got == "button" and "nothing happened" or "the card grabbed instead"))
+			r:Shot("D-pad grab, chat")
+			Closed(r)
 		end },
 	},
 })

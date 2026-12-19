@@ -1524,7 +1524,7 @@ function nameLink.pad.Hint()
 		b = b ~= "" and b or L["Right face button"]
 		text = (nameLink.pad.CanTarget() and L["Pick an emote, %s targets them, or move to cancel"]
 			or L["Pick an emote, %s closes, or move to cancel"]):format(b)
-	elseif nameLink.pad.bound then
+	elseif nameLink.pad.bound and not nameLink.pad.yielded then
 		local key, name = nameLink.pad.GrabKey()
 		local grab = nameLink.pad.Label(key)
 		text = L["%s: answer with the face buttons"]:format(grab ~= "" and grab or L[name])
@@ -1546,6 +1546,29 @@ function nameLink.pad.Fit(text, icon, high)
 		return head .. math.floor(h * share) .. ":" .. math.floor(w * share)
 	end))
 end
+-- Our bindings win over the game's, its chords (LB + RB + Y views your buffs) and its views' own
+-- buttons included (run qa0e7): with a shoulder or trigger held, or the controller in a view, the
+-- card holds none.
+function nameLink.pad.Busy()
+	if ns.PadShoulderHeld and ns.PadShoulderHeld() then return true end
+	return (ns.PadFocusFrame and ns.PadFocusFrame()) ~= nil
+end
+function nameLink.pad.BindGrab()
+	SetOverrideBindingClick(nameLink.pad.owner, true, (nameLink.pad.GrabKey()), nameLink.pad.grab:GetName())
+end
+-- Gives every button back while busy, the grab button taken again after.
+function nameLink.pad.Yield(busy)
+	if busy == (nameLink.pad.yielded or false) or InCombatLockdown() then return end
+	nameLink.pad.yielded = busy
+	if busy then
+		ClearOverrideBindings(nameLink.pad.owner)
+		nameLink.pad.grabbed = false
+	else
+		nameLink.pad.BindGrab()
+	end
+	ns.Log("emote", "Pad: " .. (busy and "buttons given to the game" or "grab button taken again"))
+	nameLink.pad.Hint()
+end
 -- With the card up: binds only the grab button, the face buttons kept for
 -- these card buttons (in order) till it's pressed.
 function nameLink.pad.Bind(list)
@@ -1553,8 +1576,9 @@ function nameLink.pad.Bind(list)
 	nameLink.pad.list = list
 	if list and #list > 0 and nameLink.pad.On() then
 		nameLink.pad.Make()
-		SetOverrideBindingClick(nameLink.pad.owner, true, (nameLink.pad.GrabKey()), nameLink.pad.grab:GetName())
+		nameLink.pad.BindGrab()
 		nameLink.pad.bound = true
+		nameLink.pad.Yield(nameLink.pad.Busy()) -- (a card arriving while a view is open takes nothing)
 	end
 	ns.Log("emote", ("Pad: card up, grab button %s %s (gamepad on %s, fight %s, %d emotes)"):format(
 		(nameLink.pad.GrabKey()), nameLink.pad.bound and "bound" or "not bound",
@@ -1562,7 +1586,7 @@ function nameLink.pad.Bind(list)
 	nameLink.pad.Hint()
 end
 function nameLink.pad.Grab()
-	if not (nameLink.pad.bound and nameLink.pad.list) or InCombatLockdown() then return end
+	if not (nameLink.pad.bound and nameLink.pad.list) or nameLink.pad.yielded or InCombatLockdown() then return end
 	local list = nameLink.pad.list
 	for i, key in ipairs(nameLink.pad.keys) do
 		local button = nameLink.pad.buttons[i]
@@ -1599,6 +1623,8 @@ function nameLink.pad.Release()
 end
 -- Each frame of the card's: the grab ends as you move or its time's up.
 function nameLink.pad.Tick(elapsed)
+	if not nameLink.pad.bound then return end
+	nameLink.pad.Yield(nameLink.pad.Busy())
 	if not nameLink.pad.grabbed then return end
 	nameLink.pad.grabAge = nameLink.pad.grabAge + elapsed
 	if nameLink.pad.grabAge >= nameLink.pad.GRAB_FOR or ns.Flag(IsPlayerMoving())
@@ -1620,7 +1646,7 @@ function nameLink.pad.Report()
 end
 -- Everything back to the game.
 function nameLink.pad.Clear()
-	nameLink.pad.list = nil
+	nameLink.pad.list, nameLink.pad.yielded = nil, false
 	if nameLink.pad.bound and not InCombatLockdown() then
 		ClearOverrideBindings(nameLink.pad.owner)
 		nameLink.pad.bound, nameLink.pad.grabbed = false, false
