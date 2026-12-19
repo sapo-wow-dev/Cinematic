@@ -2787,6 +2787,10 @@ function ns.UpdateEntryClicks(entry, alpha)
 	entry.clicksOff = off
 end
 
+-- (A button or box of ours made under a managed frame after its clicks were
+-- listed: listed again, so it takes no clicks while that frame is faded.)
+function ns.ClicksChanged() clicksLayout = clicksLayout + 1 end
+
 -- (PLAYER_REGEN_DISABLED comes just before the lockdown: still free to change.)
 local fightWatch = ns.TimedFrame("Frames.lua")
 fightWatch:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -9935,7 +9939,14 @@ do
 	-- the rest of that reveal. (Retail-style tracker: sections with
 	-- usedBlocks, keyed by quest ID.) Scenario progress focuses the scenario
 	-- section the same way, key SCENARIO: its header, stage and objectives.
-	local focus = { on = false, quests = {}, since = 0, othersAlpha = 1,
+	-- (search: the Quest Log's search box has text and Search the quest log
+	-- is on, UI/QuestSearch.lua: the quests that match are the focus until
+	-- the box empties, whatever else shows the tracker or hovers it.)
+	-- (listed: UI/QuestSearch.lua draws its own list of the matches, so every
+	-- quest of the game's is faded, at once: no fade, no gaps, no stand-ins.)
+	-- (boxHold: the search box on the tracker's header is open: the tracker
+	-- stays up and its header stays, ns.QuestSearchBoxHold.)
+	local focus = { on = false, quests = {}, since = 0, othersAlpha = 1, search = false, boxHold = false, listed = false, snapped = false,
 		-- (The game's tracker walked only while something can change it, see
 		-- QuestFocusTick: walkUntil after a tracker change, walkedAt the last
 		-- walk, walkAlpha the tracker's alpha then, lastFound / lastSaw its
@@ -10024,7 +10035,7 @@ do
 			wipe(planned)
 			wipe(added)
 			jobCount = 0
-			if not (active and ns.db.questRevealOnlyThat and ns.db.questRevealCollapse)
+			if not (active and not focus.listed and (focus.search or (ns.db.questRevealOnlyThat and ns.db.questRevealCollapse)))
 				or focus.quests[SCENARIO] or (timers and timers[SCENARIO]) then
 				return
 			end
@@ -10059,6 +10070,14 @@ do
 			end
 			if not startTop or #planned == 0 then
 				return
+			end
+			-- (The header stays with our search box open: the quests stack under it.)
+			if focus.boxHold then
+				local top = Top(tracker.Header)
+				local okHeight, height = pcall(ScreenHeight, tracker.Header)
+				if top and okHeight and type(height) == "number" and not IsSecretValue(height) then
+					startTop = top - height - QUEST_GAP * tracker:GetEffectiveScale()
+				end
 			end
 			-- (Stacked from the top in the order they're in.)
 			table.sort(planned, Higher)
@@ -10362,7 +10381,7 @@ do
 								local blockAlpha = alpha
 								if scenarioSection then
 									blockAlpha = sectionAlpha
-								elseif focus.quests[id] or timers and timers[id] then
+								elseif not focus.listed and (focus.quests[id] or timers and timers[id]) then
 									sectionHas = true
 									drawnFocus[id] = block
 									-- (Drawn up top instead: Close the gaps.)
@@ -10411,13 +10430,14 @@ do
 		for i = 1, 2 do
 			local part = i == 1 and tracker.Header or tracker.NineSlice
 			if type(part) == "table" and part.SetAlpha and not IsForbidden(part) then
-				ns.FadeRelative(part, alpha)
+				ns.FadeRelative(part, (i == 1 and (focus.boxHold or focus.listed)) and 1 or alpha)
 			end
 		end
 		questGaps.Draw(tracker)
 		return found, sawQuests
 	end
 	local function Focus(questID)
+		if focus.search or focus.boxHold then return end -- (the search holds the tracker: UI/QuestSearch.lua)
 		if not (ns.db and ns.db.questRevealOnlyThat and (type(questID) == "number" or questID == SCENARIO)) then
 			focus.on = false
 			return
@@ -10610,7 +10630,7 @@ do
 		if ns.QuestStandIn then
 			local missing = wipe(missingFocus)
 			local below
-			if focus.on and want == 0 and sawQuests and not timers then
+			if focus.on and want == 0 and sawQuests and not timers and not focus.listed then
 				for questID in pairs(focus.quests) do
 					if type(questID) == "number" and not drawnFocus[questID] and Watched(questID) then
 						missing[#missing + 1] = questID
@@ -10653,7 +10673,7 @@ do
 		-- reveal ends, the tracker fading back out with the rest still faded,
 		-- instead of the whole tracker coming up for a quest not on it (seen
 		-- 2026-11-18, Forever, 20 tracked). Else, an unknown shape: the lot.)
-		if not found and focus.on and now - focus.since > FOCUS_FIND_TIME then
+		if not found and focus.on and not focus.search and now - focus.since > FOCUS_FIND_TIME then
 			if sawQuests and not timers then
 				if questRevealUntil > now then
 					questRevealUntil = now
@@ -10677,6 +10697,7 @@ do
 		end
 	end
 	local function Reveal(setting, questID)
+		if focus.search or focus.boxHold then return end -- (the search's quests only, its hold kept)
 		if ns.db and ns.db[setting] then
 			local alphaBefore = focus.entry and focus.entry.alpha
 			Focus(questID)
@@ -10724,9 +10745,71 @@ do
 	-- (Dev support tests, Dev/OneMoreQuestSupportTest.lua: that quest revealed
 	-- as its progress would, for another addon's tracker in the game's place.)
 	function ns.TestQuestReveal(questID) Reveal("questRevealOnProgress", questID) end
+	-- Search the quest log (UI/QuestSearch.lua): the quests whose questIDs are
+	-- keys of `set` are the only ones the tracker shows, held up until this is
+	-- called with nil (the box emptied or the switch went off). The set is
+	-- copied, so the caller can refill its own.
+	local SEARCH_HOLD = 3600 -- (seconds: ended by the box emptying, not the clock)
+	-- (The game's tracker put at alpha now, not by the pass: it can idle for
+	-- seconds between steps of a fade, run q1690 2026-12-19.)
+	local function Snap(alpha)
+		local entry = focus.entry
+		if not (entry and entry.frame) then return end
+		focus.othersAlpha, focus.snapped = alpha, alpha == 0
+		ApplyFocus(entry.frame, alpha, nil, alpha == 0)
+		focus.walkedAt, focus.walkAlpha = GetTime(), entry.alpha
+	end
+	-- list: the caller draws the matches itself; returns true if the game's
+	-- quests are now all faded for it.
+	function ns.QuestSearchSet(set, list)
+		local now = GetTime()
+		focus.walkUntil = now + focus.WALK_AFTER
+		if not set then
+			if focus.search then
+				local snapped = focus.snapped
+				focus.search, ns.questSearchOn, focus.on, focus.listed = false, false, false, false
+				wipe(focus.quests)
+				if snapped then Snap(1) end
+				questRevealUntil = focus.boxHold and now + SEARCH_HOLD or now
+				ns.framesWake = "quest search"
+				if ns.WakeTick then ns.WakeTick("quest search") end
+			end
+			return
+		end
+		if not focus.search then focus.since = now end
+		focus.search, ns.questSearchOn, focus.on = true, true, true
+		wipe(focus.quests)
+		for questID in pairs(set) do focus.quests[questID] = true end
+		questRevealUntil = now + SEARCH_HOLD
+		focus.listed = (list and focus.entry and focus.entry.frame) and true or false
+		if focus.listed then
+			Snap(0)
+			if ns.QuestStandInHide then ns.QuestStandInHide() end
+		end
+		ns.framesWake = "quest search"
+		if ns.WakeTick then ns.WakeTick("quest search") end
+		return focus.listed
+	end
+	-- The search box on the tracker's header opened or closed: while it's
+	-- open the tracker is up, searching or not, so it can be typed in.
+	function ns.QuestSearchBoxHold(open)
+		local now = GetTime()
+		focus.boxHold = open and true or false
+		focus.walkUntil = now + focus.WALK_AFTER
+		if not focus.search then
+			focus.on = false
+			wipe(focus.quests)
+			questRevealUntil = open and now + SEARCH_HOLD or now
+		end
+		ns.framesWake = "quest search"
+		if ns.WakeTick then ns.WakeTick("quest search") end
+	end
 	-- (The same test: whether the quest focus is on now, and how far the
 	-- others have faded.)
 	function ns.PerfQuestFocusState() return focus.on, focus.othersAlpha end
+	-- (Dev/QuestFocusTest.lua's search step: whether the shown quests are drawn as copies at
+	-- the tracker's top, their own blocks then at alpha 0: Close the gaps.)
+	function ns.QuestGapsUp() return questGaps.up end
 	-- When a quest was last picked up, or a tracked one moved on (Keep open's
 	-- "Only after progress", Minimap page). QUEST_WATCH_UPDATE gives a quest
 	-- ID on retail and a quest log index on the older clients.
@@ -18048,8 +18131,11 @@ function ns.UpdateFrames(cinematic, elapsed)
 			local questKb = clock and collectgarbage("count") -- (its garbage apart, inside "applying")
 			-- (Kept on the entry for the steps between passes: the tracker
 			-- fades there too, ns.UpdateFadingFrames, with its focus after.)
-			entry.qfShowAll = (shownAnyway or not ns.db.questRevealOnlyThat) and true or false
-			entry.qfTimerOnly = (trackerTimerUp and not shownAnyway
+			-- (A search of the quest log holds its own quests up: nothing else
+			-- shows the lot, ns.QuestSearchSet.)
+			local searching = ns.questSearchOn
+			entry.qfShowAll = ((shownAnyway or not ns.db.questRevealOnlyThat) and not searching) and true or false
+			entry.qfTimerOnly = (trackerTimerUp and not shownAnyway and not searching
 				and (not triggered[row] or (questReveal and ns.db.questRevealOnlyThat))) and true or false
 			tickTables.qfEntry = entry -- (for the steps between passes, ns.UpdateFadingFrames)
 			ns.QuestFocusTick(entry, entry.qfShowAll, elapsed, entry.qfTimerOnly)

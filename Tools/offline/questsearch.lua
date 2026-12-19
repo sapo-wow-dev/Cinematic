@@ -1,0 +1,457 @@
+-- The quest tracker following the Quest Log's search box (offline, Lua 5.1 via run.py):
+--   python -I Tools/offline/run.py Tools/offline/questsearch.lua [forever|retail] < /dev/null
+-- UI/QuestSearch.lua + Frames.lua's ns.QuestSearchSet (plan Tools/quest-tracker-search-plan.md).
+-- Checks: the match (name, objectives, every word, any case, nothing typed = no
+-- search); the box's text driving the tracker's quests (the matching ones stay up,
+-- the rest fade, then back when the box empties); the switch off = no filter; a
+-- reveal (accepted quest, progress) not adding a quest while a search is up; no
+-- match = all faded and held; and the cost: 40 quests, 10 keystrokes = one build
+-- of the quest texts, no quest log calls after it, the garbage of a keystroke.
+-- PASS or FAIL per check.
+-- luacheck: push ignore 111 112 113 121 122 142 143
+local client = arg and arg[1] or "forever"
+local failed = 0
+local function Check(ok, text)
+	print((ok and "PASS " or "FAIL ") .. text)
+	if not ok then failed = failed + 1 end
+end
+local T = { now = 1000, fight = false }
+package.path = "Tools/offline/?.lua;" .. package.path
+T.wow = dofile("Tools/offline/wow.lua")
+T.wow.Install(client)
+
+-- The quest log: 40 quests, a header between, each with an objective.
+local log, calls = {}, { info = 0, objectives = 0, entries = 0 }
+for i = 1, 40 do
+	log[#log + 1] = { questID = 1000 + i, title = (i == 7 and "Supplies from Darkshire" or ("Quest number " .. i)),
+		isHeader = false, objective = (i == 7 and "Collect 8 Crate of Rations" or ("Kill " .. i .. " Boars")) }
+end
+table.insert(log, 20, { title = "Elwynn Forest", isHeader = true })
+C_QuestLog = C_QuestLog or {}
+C_QuestLog.GetNumQuestLogEntries = function() calls.entries = calls.entries + 1 return #log end
+C_QuestLog.GetInfo = function(i) calls.info = calls.info + 1 return log[i] end
+C_QuestLog.GetQuestObjectives = function(id)
+	calls.objectives = calls.objectives + 1
+	for _, q in ipairs(log) do
+		if q.questID == id then return { { text = q.objective } } end
+	end
+end
+C_QuestLog.GetQuestWatchType = function() return 0 end
+C_QuestLog.ReadyForTurnIn = function() return false end
+C_QuestLog.IsFailed = function() return false end
+local sequencedID = nil
+IsQuestSequenced = function(id) return id == sequencedID end
+C_QuestLog.GetNextWaypointText = function() return nil end
+local superTracked, complete = 0, {}
+C_QuestLog.IsComplete = function(id) return complete[id] == true end
+C_SuperTrack = { GetSuperTrackedQuestID = function() return superTracked end }
+local levels, elites, cvars = {}, {}, {}
+C_QuestLog.GetQuestDifficultyLevel = function(id) return levels[id] end
+C_QuestLog.IsEliteQuest = function(id) return elites[id] == true end
+C_CVar = C_CVar or {}
+local realBool = C_CVar.GetCVarBool
+C_CVar.GetCVarBool = function(name)
+	if cvars[name] ~= nil then return cvars[name] end
+	return realBool and realBool(name)
+end
+
+-- The Quest Log's search box.
+local box = { text = "", hooks = {} }
+function box:GetText() return self.text end
+function box:HookScript(kind, fn) self.hooks[kind] = fn end
+function box:Type(text) self.text = text if self.hooks.OnTextChanged then self.hooks.OnTextChanged(self) end end
+QuestScrollFrame = { SearchBox = box }
+
+T.ns = {}
+for line in io.lines("Cinematic.toc") do
+	line = line:gsub("\r", "")
+	if line ~= "" and not line:find("^#") then
+		local chunk, err = loadfile((line:gsub("\\", "/")))
+		local ok, runErr = chunk ~= nil, err
+		if chunk then ok, runErr = pcall(chunk, "Cinematic", T.ns) end
+		if not ok then T.wow.Warn(line .. ": " .. tostring(runErr)) end
+	end
+end
+T.wow.Fire("ADDON_LOADED", "Cinematic")
+T.wow.Fire("PLAYER_LOGIN")
+GetTime = function() return T.now end
+InCombatLockdown = function() return T.fight end
+UnitAffectingCombat = function() return T.fight end
+local ns = T.ns
+
+-- A stand-in tracker, as questfocusfadematrix.lua's: one module, quest blocks.
+local function Part()
+	local p = { alpha = 1 }
+	p.GetAlpha = function(self) return self.alpha end
+	p.SetAlpha = function(self, a) self.alpha = a end
+	p.GetChildren = function() end
+	return p
+end
+ns.Reachable = function(frame) return type(frame) == "table" end
+local tracker, section = Part(), Part()
+local blocks = { [1007] = Part(), [1008] = Part(), [1009] = Part() }
+section.usedBlocks = { quests = blocks }
+tracker.modules = { section }
+_G.ObjectiveTrackerFrame = tracker
+local entry = { frame = tracker, alpha = 0, group = "quests", name = "ObjectiveTrackerFrame" }
+ns.db.handleQuests, ns.db.questRevealOnProgress, ns.db.questRevealOnlyThat = true, true, true
+ns.db.questRevealTime = 600
+
+local function Tick(seconds)
+	local stop = T.now + seconds
+	while T.now < stop - 1e-6 do
+		T.now = T.now + 0.1
+		ns.questFocusFading = nil
+		-- (As the frames pass: not shown for anything else; a search shows its own.)
+		local showAll = not ns.questSearchOn and false
+		ns.QuestFocusTick(entry, showAll, 0.1, false)
+	end
+end
+local function Alphas() return blocks[1007].alpha, blocks[1008].alpha, blocks[1009].alpha end
+
+-- 1. The match.
+ns.db.questSearch = true
+local function Matched(text)
+	local set = ns.QuestSearchMatches(text)
+	if not set then return false end
+	local n = 0
+	for _ in pairs(set) do n = n + 1 end
+	return n, set
+end
+local n, set = Matched("darkshire")
+Check(n == 1 and set[1007], "a name word finds its quest")
+n, set = Matched("CRATE rations")
+Check(n == 1 and set[1007], "words in the objective, any case, all of them")
+n = Matched("crate boars")
+Check(n == 0, "a word from each of two quests finds none (all words must match)")
+n = Matched("boars")
+Check(n == 39, "'boars' finds the 39 Kill quests (" .. tostring(n) .. ")")
+Check(ns.QuestSearchMatches("   ") == nil and ns.QuestSearchMatches("") == nil, "nothing typed = no search")
+
+-- 2. The box drives the tracker.
+Tick(1)
+Check(ns.questSearchOn ~= true, "no search up before typing")
+box:Type("darkshire")
+Check(ns.questSearchOn == true, "typing starts the search")
+Tick(1)
+local a, b, c = Alphas()
+Check(a == 1 and b == 0 and c == 0, ("the match stays, the others fade (%.2f %.2f %.2f)"):format(a, b, c))
+box:Type("boars")
+Tick(1)
+a, b, c = Alphas()
+Check(a == 0 and b == 1 and c == 1, ("a new word: the others' turn (%.2f %.2f %.2f)"):format(a, b, c))
+box:Type("zzzz")
+Tick(1)
+a, b, c = Alphas()
+Check(ns.questSearchOn == true and a == 0 and b == 0 and c == 0, "no match: every quest faded, the search held")
+-- A reveal (progress on quest 1008) must not add it.
+ns.TestQuestReveal(1008)
+Tick(1)
+_, b = Alphas()
+Check(b == 0, "a quest's progress while searching doesn't add it")
+box:Type("")
+Tick(1)
+a, b, c = Alphas()
+Check(ns.questSearchOn == false and a == 1 and b == 1 and c == 1, "the box emptied: all back")
+
+-- 3. The switch off: no filter; and off mid-search lets go.
+ns.db.questSearch = false
+box:Type("darkshire")
+Tick(1)
+a, b, c = Alphas()
+Check(ns.questSearchOn ~= true and a == 1 and b == 1 and c == 1, "switch off: typing filters nothing")
+-- (And wakes nothing: with the switch off a keystroke does not reach the tracker at all,
+-- the audit of 2026-12-19: it set the focus walk's two seconds each time.)
+do
+	local realSet, sets = ns.QuestSearchSet, 0
+	ns.QuestSearchSet = function(...) sets = sets + 1 return realSet(...) end
+	box:Type("dark")
+	box:Type("darkshire")
+	box:Type("")
+	ns.QuestSearchSet = realSet
+	Check(sets == 0, "switch off: three keystrokes call ns.QuestSearchSet 0 times (" .. sets .. ")")
+end
+ns.db.questSearch = true
+box:Type("darkshire")
+Tick(1)
+ns.db.questSearch = false
+ns.QuestSearchRefresh()
+Tick(1)
+a, b, c = Alphas()
+Check(ns.questSearchOn == false and a == 1 and b == 1 and c == 1, "switch off mid-search: let go at once")
+box:Type("")
+
+-- 4. The cost.
+ns.db.questSearch = true
+collectgarbage() collectgarbage()
+local before = collectgarbage("count")
+calls.info, calls.objectives = 0, 0
+T.wow.Fire("QUEST_LOG_UPDATE") -- (so the texts are built anew, exactly once, in the loop)
+local word = "darkshire rations"
+for i = 1, 10 do box:Type(word:sub(1, i + 6)) end
+local after = collectgarbage("count")
+Check(calls.info == 41 and calls.objectives == 40, ("10 keystrokes, one build (%d GetInfo, %d objectives calls)")
+	:format(calls.info, calls.objectives))
+Check(after - before < 40, ("garbage of 10 keystrokes: %.1f KB"):format(after - before))
+calls.info, calls.objectives = 0, 0
+box:Type("dark")
+box:Type("")
+Check(calls.info == 0 and calls.objectives == 0, "later keystrokes call nothing of the quest log's")
+-- A quest log event: rebuilt once, the next keystroke only.
+T.wow.Fire("QUEST_LOG_UPDATE")
+T.wow.Fire("QUEST_LOG_UPDATE")
+Check(calls.info == 0, "log events alone read nothing (flag only)")
+box:Type("dark")
+Check(calls.info == 41, "the next keystroke after a log event rebuilds once (" .. calls.info .. ")")
+box:Type("")
+
+-- 5. The box on the tracker's header (questSearchBox).
+do
+	local function Widget()
+		local w = { shown = true, text = "", scripts = {} }
+		local function Run(name, ...) for _, fn in ipairs(w.scripts[name] or {}) do fn(w, ...) end end
+		w.Run = function(_, ...) Run(...) end
+		w.SetScript = function(_, k, fn) w.scripts[k] = { fn } end
+		w.HookScript = function(_, k, fn) w.scripts[k] = w.scripts[k] or {} table.insert(w.scripts[k], fn) end
+		w.Show = function() w.shown = true end
+		w.Hide = function() w.shown = false end
+		w.SetShown = function(_, v) w.shown = v and true or false end
+		w.IsShown = function() return w.shown end
+		w.GetText = function() return w.text end
+		w.SetText = function(_, t) w.text = t end
+		w.Type = function(_, t) w.text = t Run("OnTextChanged") end
+		w.GetFrameLevel = function() return 1 end
+		w.SetFocus = function() w.focused = true end
+		w.ClearFocus = function() if w.focused then w.focused = false Run("OnEditFocusLost") end end
+		w.GetStringHeight = function() return 12 end
+		w.CreateTexture = function() return Widget() end
+		w.CreateFontString = function() return Widget() end
+		w.SetVertexColor = function(_, ...) w.color = { ... } end
+		w.SetDesaturated = function(_, v) w.grey = v end
+		w.SetAtlas = function(_, name) w.atlas = name end
+		w.GetStringWidth = function() return 9 end
+		return setmetatable(w, { __index = function() return function() end end })
+	end
+	local header = Widget()
+	header.MinimizeButton = Widget()
+	tracker.Header = Part()
+	tracker.Header.MinimizeButton = header.MinimizeButton
+	tracker.Header.CreateFontString = header.CreateFontString
+	tracker.Header.GetFrameLevel = header.GetFrameLevel
+	local real = CreateFrame
+
+	CreateFrame = function(kind, ...)
+		if kind == "Button" or kind == "EditBox" then
+			local w = Widget()
+			if kind == "EditBox" then w.clearButton = Widget() end
+
+			return w
+		end
+		return real(kind, ...)
+	end
+	GameTooltip = GameTooltip or Widget()
+	ns.db.handleFrames = true -- (Enable Interface, over the Quest tracker page)
+	ns.db.questSearch, ns.db.questSearchBox = false, false
+	ns.QuestSearchRefresh()
+	Check(ns.QuestSearchBar() == nil, "switch off: nothing is made on the header")
+	ns.db.questSearchBox = true
+	ns.QuestSearchRefresh()
+	local bar = ns.QuestSearchBar()
+	Check(bar ~= nil and bar.button.shown and not bar.box.shown, "switch on: the magnifier, the box closed")
+	tracker.Header.Text = { GetTextColor = function() return 1, 0.82, 0, 1 end }
+	ns.QuestSearchRefresh()
+	local tint = bar.icon.color or {}
+	Check(bar.icon.grey == true and tint[1] == 1 and tint[2] == 0.82 and tint[3] == 0,
+		"the magnifier takes the header title's color")
+	bar.button:Run("OnClick")
+	Tick(1)
+	a, b, c = Alphas()
+	Check(bar.box.shown and bar.box.focused and ns.questSearchOn ~= true and a == 1 and b == 1 and c == 1,
+		"opened: box up with the cursor, nothing filtered yet")
+	Check(not bar.button.shown, "open: the magnifier out of the box's way, one on screen")
+	bar.box:Type("darkshire")
+	Tick(1)
+	a, b, c = Alphas()
+	Check(a == 1 and b == 0 and c == 0, ("typed on the header: filtered (%.2f %.2f %.2f)"):format(a, b, c))
+	Check(tracker.Header.alpha == 1, "the header stays while its box is open (" .. tracker.Header.alpha .. ")")
+	bar.box:ClearFocus() -- (Enter)
+	Check(bar.box.shown and ns.questSearchOn == true, "Enter: the filter kept")
+	ns.db.questSearch = true
+	box:Type("boars")
+	Tick(1)
+	a, b = Alphas()
+	Check(a == 1 and b == 0, "both boxes have text: the tracker's wins")
+	box:Type("")
+	ns.db.questSearch = false
+	bar.box:Type("zzzz")
+	Tick(1)
+	Check(ns.QuestSearchList() == nil, "no tracker on screen: no list, the game's quests filtered as before")
+	bar.box:Run("OnEscapePressed")
+	Tick(1)
+	a, b, c = Alphas()
+	Check(not bar.box.shown and bar.box.text == "" and ns.questSearchOn == false
+		and a == 1 and b == 1 and c == 1, "Escape: closed, emptied, all back")
+	Check(bar.button.shown, "closed: the magnifier back")
+	bar.button:Run("OnClick")
+	bar.box:ClearFocus()
+	Check(not bar.box.shown, "left empty: it closes")
+	bar.button:Run("OnClick")
+	bar.box:Type("darkshire")
+	header.MinimizeButton:Run("OnClick")
+	Check(not bar.box.shown and ns.questSearchOn == false, "the tracker collapsed: the search ends")
+	bar.button:Run("OnClick")
+	bar.box:Type("darkshire")
+	ns.db.questSearchBox = false
+	ns.QuestSearchRefresh()
+	Check(not bar.box.shown and not bar.button.shown and ns.questSearchOn == false, "switch off mid-search: all gone")
+
+	-- 6. The tracker on screen: our own list of the matches, the game's quests
+	-- faded under it at once (no tick between the typing and the check).
+	local opened = {}
+	QuestMapFrame_OpenToQuestDetails = function(id) opened[#opened + 1] = id end
+	tracker.IsVisible = function() return true end
+	tracker.GetHeight = function() return 400 end
+	tracker.GetFrameLevel = function() return 1 end
+	tracker.Header.GetWidth = function() return 250 end
+	tracker.Header.GetBottom = function() return 600 end
+	CreateFrame = function(kind, name, parent, ...)
+		if parent == tracker or kind == "Button" then return Widget() end
+		return real(kind, name, parent, ...)
+	end
+	ns.db.questSearchBox = true
+	ns.QuestSearchRefresh()
+	Tick(1)
+	bar.button:Run("OnClick")
+	bar.box:Type("darkshire")
+	local list = ns.QuestSearchList()
+	a, b, c = Alphas()
+	Check(a == 0 and b == 0 and c == 0, ("list up: every quest of the game's faded at once (%.2f %.2f %.2f)")
+		:format(a, b, c))
+	Check(list and list.frame.shown and list.count == 1 and list.rows[1].questID == 1007
+		and list.rows[1].title.text == "Supplies from Darkshire" and list.rows[1].lines[1].text == "Collect 8 Crate of Rations",
+		("the match listed with its name and objective (%s: %s / %s)"):format(tostring(list and list.count),
+			tostring(list and list.rows[1] and list.rows[1].title.text),
+			tostring(list and list.rows[1] and list.rows[1].lines[1] and list.rows[1].lines[1].text)))
+	Check(tracker.Header.alpha == 1, "the header stays over the list")
+	local row = list.rows[1]
+	Check(row.disc.atlas == "UI-QuestPoi-QuestNumber" and row.mark.atlas == "Quest-In-Progress-Icon-yellow",
+		"a row has the tracker's round icon, in progress")
+	superTracked = 1007
+	T.wow.Fire("SUPER_TRACKING_CHANGED")
+	Check(row.disc.atlas == "UI-QuestPoi-QuestNumber-SuperTracked" and row.mark.atlas == "Quest-In-Progress-Icon-Brown",
+		"the tracked quest's circle lights at once")
+	superTracked, complete[1007] = 0, true
+	T.wow.Fire("QUEST_LOG_UPDATE")
+	bar.box:Type("darkshire") -- (the pass the log event asks for: no timers here)
+	Check(row.disc.atlas == "UI-QuestPoi-QuestNumber" and row.mark.atlas == "UI-QuestIcon-TurnIn-Normal",
+		"a finished quest shows the hand-in mark")
+	do
+		local function Draw()
+			T.wow.Fire("QUEST_LOG_UPDATE")
+			bar.box:Type("darkshire")
+		end
+		-- (Still finished here: the hand-in line alone, no dash.)
+		Draw()
+		local text = row.lines[1]
+		Check(text.text == "Ready for turn-in" and row.dashes[1].shown == false and not row.checks[1],
+			"a finished quest: the turn-in line, no dash")
+		complete[1007] = nil
+		local realObjectives = C_QuestLog.GetQuestObjectives
+		C_QuestLog.GetQuestObjectives = function(id)
+			if id ~= 1007 then return realObjectives(id) end
+			return { { text = "8/8 Crate", finished = true }, { text = "0/1 Ledger", finished = false } }
+		end
+		Draw()
+		Check(row.lines[1].text == "8/8 Crate" and row.dashes[1].shown == false and row.checks[1].shown
+			and row.checks[1].atlas == "ui-questtracker-tracker-check",
+			"a finished objective: ticked, no dash")
+		sequencedID = 1007
+		Draw()
+		Check(row.lines[1].text == "0/1 Ledger" and not row.lines[2].shown, "a quest in steps: its finished ones gone")
+		sequencedID = nil
+		Draw()
+		Check(row.lines[2].text == "0/1 Ledger" and row.dashes[2].shown and not row.checks[2],
+			"an open objective: its dash, no tick")
+		C_QuestLog.GetNextWaypointText = function() return "Through the gate" end
+		superTracked = 1007
+		T.wow.Fire("SUPER_TRACKING_CHANGED")
+		Check(row.lines[1].text:find("Through the gate") and row.dashes[1].shown and not row.checks[1].shown,
+			"the tracked quest: its waypoint first, the tick gone from that line")
+		superTracked = 0
+		T.wow.Fire("SUPER_TRACKING_CHANGED")
+		C_QuestLog.GetNextWaypointText, C_QuestLog.GetQuestObjectives = nil, realObjectives
+		Draw()
+		Check(not row.checks[1].shown and not row.lines[2].shown and not row.dashes[2].shown,
+			"a row used again leaves no tick or dash behind")
+	end
+	complete[1007] = nil
+	do
+		local function Title()
+			T.wow.Fire("QUEST_LOG_UPDATE")
+			bar.box:Type("darkshire")
+			return row.title.text
+		end
+		levels[1007], cvars.showQuestLevel, cvars.colorblindMode = 44, false, false
+		local off = Title()
+		cvars.showQuestLevel = true
+		local on = Title()
+		elites[1007] = true
+		local elite = Title()
+		local name = "Supplies from Darkshire"
+		if ns.isRetail then
+			Check(off == name and on == "[44] " .. name and elite == "[44] " .. name,
+				"retail: the level only with its setting on (" .. on .. ")")
+		else
+			Check(off == "[44] " .. name and elite == "[44+] " .. name,
+				"Forever: the level always, + an elite (" .. elite .. ")")
+		end
+		elites[1007] = nil
+		local realPlayer, realColor, realOverrides = C_PlayerInfo, GetDifficultyColor, QuestUtilsOverrides
+		C_PlayerInfo = { GetContentDifficultyQuestForPlayer = function() return 2 end }
+		GetDifficultyColor = function() return { r = 1, g = 1, b = 0 } end
+		QuestUtilsOverrides = { GetQuestTagText = function(id) return id == 1007 and "(Dungeon)" or nil end }
+		cvars.showQuestDifficultyColor = false
+		local plain = Title()
+		cvars.showQuestDifficultyColor = true
+		local colored = Title()
+		Check(plain == "[44] " .. name .. " (Dungeon)", "the tag after the name, as the tracker writes it (" .. plain .. ")")
+		Check(colored == "|cffffff00[44] " .. name .. " (Dungeon)|r",
+			"the difficulty's color round it all, with that setting on")
+		C_PlayerInfo, GetDifficultyColor, QuestUtilsOverrides = realPlayer, realColor, realOverrides
+		cvars.showQuestDifficultyColor = false
+		levels[1007] = nil
+		Title()
+	end
+	list.rows[1]:Run("OnClick")
+	T.fight = true
+	list.rows[1]:Run("OnClick")
+	T.fight = false
+	Check(#opened == 1 and opened[1] == 1007, "a click opens that quest; in a fight it does nothing")
+	bar.box:Type("boars")
+	local more = tonumber((list.more.text or ""):match("%+(%d+)")) or 0
+	Check(list.count > 3 and list.count + more == 39 and list.more.shown,
+		("more than fits: %d rows and +%d"):format(list.count, more))
+	bar.box:Type("zzzz")
+	Check(list.count == 0 and list.none.shown and not list.rows[1].shown, "no match: said in the list")
+	Tick(2)
+	a, b, c = Alphas()
+	Check(a == 0 and b == 0 and c == 0, "still faded after the passes")
+	bar.box:Run("OnEscapePressed")
+	a, b, c = Alphas()
+	Check(not list.frame.shown and a == 1 and b == 1 and c == 1, "Escape: list gone, the game's quests back at once")
+	ns.db.questSearch = true
+	box:Type("darkshire")
+	a, b = Alphas()
+	Check(list.frame.shown and list.count == 1 and a == 0 and b == 0, "the Quest Log's box lists the same way")
+	tracker.isCollapsed = true
+	box:Type("darkshir")
+	Check(not list.frame.shown, "tracker collapsed: no list")
+	tracker.isCollapsed = false
+	box:Type("")
+	a, b = Alphas()
+	Check(not list.frame.shown and a == 1 and b == 1, "Quest Log box emptied: all back")
+	CreateFrame = real
+end
+
+-- luacheck: pop
+print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

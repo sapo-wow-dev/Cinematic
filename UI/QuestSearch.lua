@@ -1,0 +1,617 @@
+-- Cinematic: the quest tracker follows the Quest Log's search box (Map & Quest
+-- Log, "Search Quest Log"; Quest tracker page, Follow the quest log search).
+-- Typing there lists the matching tracked quests in a list of our own on the
+-- tracker, the game's quests faded out under it (Frames.lua
+-- ns.QuestSearchSet), until the box is empty. The game's quests are never
+-- moved: every match shows whatever the tracker had room for or has
+-- collapsed, and a click on a row opens that quest. The game clears the box when the map
+-- closes (QuestMapFrame_OnHide), which ends it. Forever and retail
+-- (QuestScrollFrame.SearchBox); Classic Era has no such box.
+--
+-- Search box in the quest tracker (questSearchBox): our own box on the
+-- tracker's header. A magnifier opens it; it filters the same way and wins
+-- over the Quest Log's box while it has text. Enter keeps the filter and gives
+-- the keys back, Escape or the X ends it. Ours only, children of the header:
+-- nothing is written to the game's frames.
+--
+-- The game's own matcher (QuestSearcher) is file-local, so the match is
+-- ours: every word typed is found, any case, in the quest's name or its
+-- objectives' text. Performance: runs once per change of the box's text (and
+-- once more, half a second after a quest log event, while a search is up),
+-- never per frame; the list's rows are pooled and laid out only then. Each
+-- quest's lowercased text is kept (rebuilt only after a
+-- quest log event, from the log's own calls) so a keystroke walks strings
+-- and calls nothing of the game's; the tables are reused.
+local _, ns = ...
+local CreateFrame = ns.TimedFile("UI/QuestSearch.lua")
+
+local questLog = C_QuestLog
+local texts = {}   -- [questID] = lowercased name and objectives, kept until a log event
+local dirty = true -- the log changed since texts was built
+local matches = {} -- the questIDs that match now (reused)
+local data = {}    -- [questID] = { title, lines = { { text, done } } }, for the list's rows
+local order = {}   -- the questIDs in the log's order
+local words = {}   -- the words typed (reused)
+local applyAt = nil -- a re-apply is waiting (after a log event while searching)
+local hooked = false
+
+local function Plain(value)
+	return type(value) == "string" and not (issecretvalue and issecretvalue(value))
+end
+
+local function Number(value)
+	return type(value) == "number" and not (issecretvalue and issecretvalue(value))
+end
+
+local function Box()
+	local scroll = _G.QuestScrollFrame
+	return type(scroll) == "table" and scroll.SearchBox or nil
+end
+
+-- The quest the arrow points to, or nil.
+local function Tracked()
+	local read = _G.C_SuperTrack and _G.C_SuperTrack.GetSuperTrackedQuestID
+	local questID = read and read()
+	if Number(questID) then return questID end
+end
+
+-- "[44] " as the tracker writes it before a name: always on WoW Forever ("+"
+-- an elite), on retail with its quest level or colorblind setting on. The
+-- settings are read by C_CVar, not the game's cache (ours would taint it).
+local function Level(questID)
+	local read = _G.C_CVar and _G.C_CVar.GetCVarBool
+	if ns.isRetail and not (read and (read("showQuestLevel") or read("colorblindMode"))) then return "" end
+	local level = questLog.GetQuestDifficultyLevel and questLog.GetQuestDifficultyLevel(questID)
+	if not (Number(level) and level > 0) then return "" end
+	local elite = not ns.isRetail and questLog.IsEliteQuest and questLog.IsEliteQuest(questID)
+	return "[" .. level .. ((elite and ns.Flag(elite)) and "+] " or "] ")
+end
+
+-- The name as the tracker writes it: level first, the "(Dungeon)" tag after
+-- (WoW Forever), and all of it in the difficulty's color with that setting on.
+-- The two game functions asked only read; its cached setting is not asked.
+local function Title(questID, name)
+	local overrides = _G.QuestUtilsOverrides
+	local tag = overrides and overrides.GetQuestTagText and overrides.GetQuestTagText(questID)
+	if Plain(tag) and tag ~= "" then name = name .. " " .. tag end
+	name = Level(questID) .. name
+	local read = _G.C_CVar and _G.C_CVar.GetCVarBool
+	local difficulty = _G.C_PlayerInfo and _G.C_PlayerInfo.GetContentDifficultyQuestForPlayer
+	if not (read and read("showQuestDifficultyColor") and difficulty and _G.GetDifficultyColor) then return name end
+	local of = difficulty(questID)
+	local color = Number(of) and _G.GetDifficultyColor(of)
+	if not color then return name end
+	return ("|cff%02x%02x%02x%s|r"):format(color.r * 255 + 0.5, color.g * 255 + 0.5, color.b * 255 + 0.5, name)
+end
+
+-- (The kinds of line: color, no dash, ticked. One kind a line, not three
+-- fields: less garbage.)
+local KINDS = {
+	open = { "Normal" },
+	done = { "Complete", true, true },
+	hand = { "Normal", true },
+	ready = { "Complete", true },
+	failed = { "Failed", true },
+}
+
+local function Line(entry, text, kind)
+	if Plain(text) and text ~= "" then
+		entry.lines[#entry.lines + 1] = { text = text, kind = kind or "open" }
+	end
+end
+
+-- A quest's lines, as the tracker's quest module picks them (DoQuestObjectives
+-- and UpdateSingle): a finished objective ticked, no dash; a finished quest
+-- only its hand-in line; the next waypoint first for the tracked quest.
+local function Lines(entry, questID, index, info, objectives, isTracked)
+	local waypoint = questLog.GetNextWaypointText and (isTracked or entry.complete)
+		and questLog.GetNextWaypointText(questID)
+	-- (Above the hand-in line or the objectives, the tracked quest's only.)
+	local above = nil
+	if isTracked and Plain(waypoint) then
+		local format = _G.WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL
+		above = format and format:format(waypoint) or waypoint
+	end
+	if entry.complete then
+		local how = _G.GetQuestLogCompletionText and _G.GetQuestLogCompletionText(index)
+		if info.isAutoComplete then
+			Line(entry, _G.QUEST_WATCH_QUEST_COMPLETE)
+			Line(entry, _G.QUEST_WATCH_CLICK_TO_COMPLETE)
+		elseif Plain(how) and how ~= "" then
+			Line(entry, above)
+			Line(entry, how, "hand")
+		elseif Plain(waypoint) then
+			Line(entry, waypoint)
+		else
+			Line(entry, _G.QUEST_WATCH_QUEST_READY or "Ready for turn-in", "ready")
+		end
+		return
+	end
+	local failed = questLog.IsFailed and questLog.IsFailed(questID)
+	if failed and ns.Flag(failed) then
+		Line(entry, _G.FAILED or "Failed", "failed")
+		return
+	end
+	Line(entry, above)
+	local sequenced = _G.IsQuestSequenced and _G.IsQuestSequenced(questID)
+	sequenced = sequenced and ns.Flag(sequenced)
+	for o = 1, type(objectives) == "table" and #objectives or 0 do
+		local objective = objectives[o]
+		if objective then
+			if not objective.finished then
+				Line(entry, objective.text)
+			elseif not sequenced then
+				Line(entry, objective.text, "done")
+			end
+		end
+	end
+end
+
+-- Every quest in the log (not its headers): its name and objectives, lowercased.
+local function Build()
+	wipe(texts)
+	wipe(data)
+	wipe(order)
+	dirty = false
+	if not (questLog and questLog.GetNumQuestLogEntries and questLog.GetInfo) then return end
+	local objectivesOf = questLog.GetQuestObjectives
+	local tracked = Tracked()
+	for i = 1, questLog.GetNumQuestLogEntries() do
+		local info = questLog.GetInfo(i)
+		local questID = info and not info.isHeader and info.questID
+		if type(questID) == "number" and questID > 0 then
+			local text = Plain(info.title) and info.title or ""
+			local entry = { title = text, lines = {} }
+			local complete = questLog.IsComplete and questLog.IsComplete(questID)
+			entry.complete = complete and ns.Flag(complete) and true or false
+			local kind = _G.C_QuestInfoSystem and _G.C_QuestInfoSystem.GetQuestClassification
+				and _G.C_QuestInfoSystem.GetQuestClassification(questID)
+			if Number(kind) then entry.kind = kind end
+			entry.title = Title(questID, entry.title)
+			local objectives = objectivesOf and objectivesOf(questID)
+			if type(objectives) == "table" then
+				for o = 1, #objectives do
+					local line = objectives[o] and objectives[o].text
+					if Plain(line) and line ~= "" then text = text .. "\n" .. line end
+				end
+			end
+			Lines(entry, questID, i, info, objectives, tracked == questID)
+			texts[questID] = text:lower()
+			data[questID] = entry
+			order[#order + 1] = questID
+		end
+	end
+end
+
+-- The questIDs matching the words, in `matches`; false with nothing typed.
+local function Match(typed)
+	wipe(words)
+	for word in typed:lower():gmatch("%S+") do words[#words + 1] = word end
+	if #words == 0 then return false end
+	if dirty then Build() end
+	wipe(matches)
+	for questID, text in pairs(texts) do
+		local all = true
+		for i = 1, #words do
+			if not text:find(words[i], 1, true) then all = false break end
+		end
+		if all then matches[questID] = true end
+	end
+	return true
+end
+
+local bar = nil -- { button, box }: made the first time it's wanted
+
+-- What to search for: our box's text, else the Quest Log's (with its switch on).
+local function Typed()
+	if bar and bar.box:IsShown() then
+		local own = bar.box:GetText()
+		if Plain(own) and own:find("%S") then return own, true end
+	end
+	if ns.db and ns.db.questSearch then
+		local box = Box()
+		local typed = box and box.GetText and box:GetText()
+		if Plain(typed) then return typed, false end
+	end
+end
+
+-- The list of matches: ours, a child of the tracker (it fades with it), under
+-- its header. It takes the mouse over the whole of the faded tracker, so no
+-- click lands on a quest or item button that can't be seen.
+local list = nil -- { frame, rows, more, none, shown, count }
+local ROW_GAP, LINE_GAP, INDENT = 9, 2, 28
+local TITLE, TITLE_OVER = { 0.75, 0.61, 0 }, { 1, 0.82, 0 }
+local SHADES = { Normal = { 0.8, 0.8, 0.8 }, Complete = { 0.6, 0.6, 0.6 }, Failed = { 0.8, 0.1, 0.1 } }
+local TICK = "ui-questtracker-tracker-check"
+
+local function Color(name, fallback)
+	local colors = _G.OBJECTIVE_TRACKER_COLOR
+	local color = type(colors) == "table" and colors[name]
+	if color then return color.r, color.g, color.b end
+	return fallback[1], fallback[2], fallback[3]
+end
+
+-- The round icon the tracker puts left of a quest: the game's own pictures
+-- on two textures of ours (its button would run its code from our row). By
+-- the quest's classification: { circle, hand-in mark }.
+local ICONS = {}
+do
+	local kinds = _G.Enum and _G.Enum.QuestClassification or {}
+	local function Kind(name, art, bang)
+		local pair = {
+			"UI-QuestPoi" .. art .. "-QuestNumber",
+			bang or ("UI-QuestPoi" .. art .. "-QuestBangTurnIn"),
+		}
+		pair[3] = pair[1] .. "-SuperTracked"
+		ICONS[name == "plain" and "plain" or kinds[name] or name] = pair
+	end
+	Kind("plain", "", "UI-QuestIcon-TurnIn-Normal")
+	Kind("Campaign", "Campaign")
+	Kind("Calling", "Campaign", "UI-DailyQuestPoiCampaign-QuestBangTurnIn")
+	Kind("Legendary", "Legendary")
+	Kind("Important", "Important")
+	Kind("Recurring", "Recurring")
+	Kind("Meta", "Wrapper")
+end
+
+local function Icon(row, questID, entry)
+	local pair = ICONS[entry.kind or "plain"] or ICONS.plain
+	local chosen = Tracked() == questID
+	row.disc:SetAtlas(pair[chosen and 3 or 1], true)
+	if entry.complete then
+		row.mark:SetAtlas(pair[2], true)
+	else
+		row.mark:SetAtlas(chosen and "Quest-In-Progress-Icon-Brown" or "Quest-In-Progress-Icon-yellow", true)
+	end
+end
+
+local function Font(name, fallback) return _G[name] and name or fallback end
+
+-- The quest opened as a click on its name in the tracker does. Not in a
+-- fight: the game refuses an addon's windows there.
+local function OpenQuest(questID)
+	if InCombatLockdown() then return end
+	local open = _G.QuestMapFrame_OpenToQuestDetails
+	if open then open(questID) end
+end
+
+local function RowEnter(row) row.title:SetTextColor(Color("HeaderHighlight", TITLE_OVER)) end
+local function RowLeave(row) row.title:SetTextColor(Color("Header", TITLE)) end
+local function RowClick(row) OpenQuest(row.questID) end
+
+local function Text(parent, font)
+	local text = parent:CreateFontString(nil, "OVERLAY", font)
+	text:SetJustifyH("LEFT")
+	text:SetWordWrap(true)
+	return text
+end
+
+local function Row(i)
+	local row = list.rows[i]
+	if row then return row end
+	row = CreateFrame("Button", nil, list.frame)
+	row.title = Text(row, Font("ObjectiveTrackerHeaderFont", "GameFontNormal"))
+	row.title:SetPoint("TOPLEFT", row, "TOPLEFT", INDENT, 0)
+	row.lines, row.dashes, row.checks = {}, {}, {}
+	row.disc = row:CreateTexture(nil, "ARTWORK", nil, 0)
+	row.disc:SetPoint("CENTER", row, "TOPLEFT", INDENT - 17, -5)
+	row.mark = row:CreateTexture(nil, "ARTWORK", nil, 1)
+	row.mark:SetPoint("CENTER", row.disc, "CENTER", 0, 0)
+	row:SetScript("OnEnter", RowEnter)
+	row:SetScript("OnLeave", RowLeave)
+	row:SetScript("OnClick", RowClick)
+	list.rows[i] = row
+	return row
+end
+
+-- One quest in its row; returns the row's height.
+local function Fill(row, questID, width)
+	local entry = data[questID]
+	row.questID = questID
+	row:SetWidth(width)
+	row.title:SetWidth(width - INDENT)
+	row.title:SetText(entry.title)
+	Icon(row, questID, entry)
+	RowLeave(row)
+	local height = row.title:GetStringHeight()
+	local font = Font("ObjectiveTrackerLineFont", "GameFontHighlightSmall")
+	for i = 1, #entry.lines do
+		local text, dash = row.lines[i], row.dashes[i]
+		if not text then
+			text, dash = Text(row, font), row:CreateFontString(nil, "OVERLAY", font)
+			dash:SetText(_G.QUEST_DASH or "- ")
+			row.lines[i], row.dashes[i] = text, dash
+		end
+		local line = entry.lines[i]
+		local kind = KINDS[line.kind]
+		local r, g, b = Color(kind[1], SHADES[kind[1]])
+		-- (A line without a dash keeps its place: the text stays in step.)
+		local indent = dash:GetStringWidth()
+		if not (Number(indent) and indent > 0) then indent = 8 end
+		local y = height + LINE_GAP
+		dash:ClearAllPoints()
+		dash:SetPoint("TOPLEFT", row, "TOPLEFT", INDENT, -y + 1)
+		dash:SetTextColor(r, g, b)
+		dash:SetShown(not kind[2])
+		text:ClearAllPoints()
+		text:SetPoint("TOPLEFT", row, "TOPLEFT", INDENT + indent, -y)
+		text:SetWidth(width - INDENT - indent)
+		text:SetText(line.text)
+		text:SetTextColor(r, g, b)
+		text:Show()
+		local check = row.checks[i]
+		if kind[3] and not check then
+			check = row:CreateTexture(nil, "ARTWORK")
+			check:SetSize(16, 16)
+			check:SetAtlas(TICK, false)
+			row.checks[i] = check
+		end
+		if check then
+			check:ClearAllPoints()
+			check:SetPoint("TOPLEFT", row, "TOPLEFT", INDENT - 10, -y + 2)
+			check:SetShown(kind[3] == true)
+		end
+		height = y + text:GetStringHeight()
+	end
+	for i = #entry.lines + 1, #row.lines do
+		row.lines[i]:Hide()
+		row.dashes[i]:Hide()
+		if row.checks[i] then row.checks[i]:Hide() end
+	end
+	row:SetHeight(height)
+	return height
+end
+
+local function HideList()
+	if list then
+		list.frame:Hide()
+		list.shown, list.count = false, 0
+	end
+end
+
+-- The matching tracked quests, in the log's order, as far down as the screen goes.
+local function ShowList(tracker)
+	local header = tracker.Header
+	if not list then
+		local frame = CreateFrame("Frame", nil, tracker)
+		frame:EnableMouse(true)
+		list = { frame = frame, rows = {}, shown = false, count = 0 }
+		list.more = Text(frame, "GameFontDisableSmall")
+		list.none = Text(frame, "GameFontDisableSmall")
+		list.none:SetText(ns.L["No tracked quest matches"])
+	end
+	local frame = list.frame
+	frame:SetFrameLevel(math.min(9000, tracker:GetFrameLevel() + 60))
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -6)
+	local width, bottom, whole = header:GetWidth(), header:GetBottom(), tracker:GetHeight()
+	if not (Number(width) and width > 0) then width = 248 end
+	local room = Number(bottom) and bottom - 40 or 500
+	local watch = questLog and questLog.GetQuestWatchType
+	local used, more, y = 0, 0, 0
+	for i = 1, #order do
+		local questID = order[i]
+		if matches[questID] and (not watch or watch(questID) ~= nil) then
+			if more > 0 then
+				more = more + 1
+			else
+				local row = Row(used + 1)
+				local height = Fill(row, questID, width)
+				if y + height > room and used > 0 then
+					row:Hide()
+					more = 1
+				else
+					used = used + 1
+					row:ClearAllPoints()
+					row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+					row:Show()
+					y = y + height + ROW_GAP
+				end
+			end
+		end
+	end
+	for i = used + 1, #list.rows do list.rows[i]:Hide() end
+	list.none:ClearAllPoints()
+	list.none:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT, 0)
+	list.none:SetShown(used == 0)
+	list.more:ClearAllPoints()
+	list.more:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT, -y)
+	list.more:SetShown(more > 0)
+	if more > 0 then list.more:SetText("+" .. more) end
+	frame:SetSize(width, math.max(y + 16, Number(whole) and whole - 40 or 0))
+	frame:Show()
+	list.shown, list.count = true, used
+end
+
+-- The tracker up and open, to draw a list on (an addon's tracker in its place,
+-- or a collapsed one: none, ns.QuestSearchSet still filters).
+local function OpenTracker()
+	local tracker = _G.ObjectiveTrackerFrame
+	if type(tracker) ~= "table" or type(tracker.Header) ~= "table" or tracker.isCollapsed then return end
+	if tracker.IsVisible and ns.Flag(tracker:IsVisible()) then return tracker end
+end
+
+local function Apply()
+	applyAt = nil
+	local typed, own = Typed()
+	local none = false
+	if typed and Match(typed) then
+		local tracker = OpenTracker()
+		-- (True: the game's quests are faded and ours go in their place.)
+		if ns.QuestSearchSet(matches, tracker ~= nil) then
+			ShowList(tracker)
+			none = own and list.count == 0 or false
+		else
+			HideList()
+		end
+	else
+		HideList()
+		-- (Else nothing to follow, and a keystroke with the switch off wakes nothing.
+		-- Audit 2026-12-19.)
+		if ns.questSearchOn then ns.QuestSearchSet(nil) end
+	end
+	if bar then
+		if none then bar.box:SetTextColor(1, 0.4, 0.4) else bar.box:SetTextColor(1, 1, 1) end
+	end
+end
+
+-- Our box emptied, hidden, and the tracker let go.
+local function Close()
+	if not (bar and bar.box:IsShown()) then return end
+	bar.box:Hide() -- (hidden first: the focus it loses calls this again)
+	bar.box:SetText("")
+	bar.box:ClearFocus()
+	bar.button:Show()
+	-- (SetText on a hidden box runs no OnTextChanged: its X and hint put right here.)
+	if _G.SearchBoxTemplate_OnTextChanged then pcall(_G.SearchBoxTemplate_OnTextChanged, bar.box) end
+	if ns.QuestSearchBoxHold then ns.QuestSearchBoxHold(false) end
+	Apply()
+end
+
+local function Open()
+	-- (The box has its own magnifier: ours out of its way, one on screen.)
+	GameTooltip:Hide()
+	bar.button:Hide()
+	bar.box:Show()
+	if ns.QuestSearchBoxHold then ns.QuestSearchBoxHold(true) end
+	bar.box:SetFocus()
+	Apply()
+end
+
+local function Header()
+	local tracker = _G.ObjectiveTrackerFrame
+	local header = type(tracker) == "table" and tracker.Header
+	if type(header) == "table" and header.MinimizeButton then return header end
+end
+
+local function Make(header)
+	local button = CreateFrame("Button", nil, header)
+	button:SetSize(16, 16)
+	local filter = header.FilterButton
+	button:SetPoint("RIGHT", (filter and filter:IsShown()) and filter or header.MinimizeButton, "LEFT", -4, 0)
+	local icon = button:CreateTexture(nil, "ARTWORK")
+	icon:SetAllPoints()
+	icon:SetAtlas("common-search-magnifyingglass")
+	button:SetScript("OnClick", function()
+		if bar.box:IsShown() then Close() else Open() end
+	end)
+	button:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:SetText(ns.L["Search quests"])
+		GameTooltip:Show()
+	end)
+	button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+	local box = CreateFrame("EditBox", nil, header, "SearchBoxTemplate")
+	box:Hide()
+	box:SetAutoFocus(false)
+	box:SetHeight(20)
+	box:SetPoint("LEFT", header, "LEFT", 10, 0)
+	box:SetPoint("RIGHT", button, "RIGHT", 0, 0)
+	box:SetFrameLevel(header:GetFrameLevel() + 5)
+	-- (Over the header's title.)
+	local cover = box:CreateTexture(nil, "BACKGROUND", nil, -8)
+	cover:SetColorTexture(0.05, 0.04, 0.02, 1)
+	cover:SetPoint("TOPLEFT", -8, 1)
+	cover:SetPoint("BOTTOMRIGHT", 3, -1)
+	box:HookScript("OnTextChanged", Apply)
+	box:SetScript("OnEscapePressed", Close)
+	box:SetScript("OnEnterPressed", box.ClearFocus)
+	box:HookScript("OnEditFocusLost", function(self)
+		-- (Left empty: closed, or an empty box would hold the tracker up.)
+		if self:GetText() == "" then Close() end
+	end)
+	if box.clearButton then box.clearButton:HookScript("OnClick", Close) end
+
+	-- (Collapsing the tracker ends the search: its quests are gone with it.)
+	header.MinimizeButton:HookScript("OnClick", function()
+		Close()
+		Apply()
+	end)
+	bar = { button = button, box = box, icon = icon }
+	if ns.ClicksChanged then ns.ClicksChanged() end
+end
+
+-- The magnifier in the header title's color (the atlas is grey: greyed out
+-- first, so the tint comes out as that color).
+local function Tint(header)
+	local title = header and header.Text
+	if not (title and title.GetTextColor) then return end
+	local r, g, b = title:GetTextColor()
+	if not (Number(r) and Number(g) and Number(b)) then return end
+	bar.icon:SetDesaturated(true)
+	bar.icon:SetVertexColor(r, g, b)
+end
+
+-- The magnifier there or not, as the switches say.
+local function ShowBar()
+	if ns.db and ns.db.questSearchBox and ns.PageOn and ns.PageOn("handleQuests") then
+		if not bar then
+			local header = Header()
+			if not header then return end
+			Make(header)
+		end
+		bar.button:SetShown(not bar.box:IsShown())
+		Tint(Header())
+	elseif bar then
+		Close()
+		bar.button:Hide()
+	end
+end
+
+-- A switch on the Quest tracker page was clicked: follow the boxes now, or let go.
+function ns.QuestSearchRefresh()
+	ShowBar()
+	Apply()
+end
+
+-- (Tests: the header's magnifier and box, once made.)
+function ns.QuestSearchBar()
+	return bar
+end
+
+-- (Tests: the list of matches, once made.)
+function ns.QuestSearchList()
+	return list
+end
+
+-- (Tests, Dev/QuestFocusTest.lua: the matching alone, for a text.)
+function ns.QuestSearchMatches(typed)
+	if Match(typed) then return matches end
+end
+
+local function Hook()
+	local box = Box()
+	if hooked or not (box and box.HookScript) then return end
+	hooked = true
+	box:HookScript("OnTextChanged", Apply)
+end
+
+local events = CreateFrame("Frame")
+for _, event in ipairs({ "PLAYER_LOGIN", "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED",
+	"SUPER_TRACKING_CHANGED" }) do
+	pcall(events.RegisterEvent, events, event)
+end
+events:SetScript("OnEvent", function(_, event)
+	if event == "PLAYER_LOGIN" then
+		Hook()
+		ShowBar()
+		return
+	end
+	if event == "SUPER_TRACKING_CHANGED" then
+		-- (The lit circle and the waypoint line move: the list made again.)
+		dirty = true
+		if list and list.shown then Apply() end
+		return
+	end
+	ShowBar() -- (a profile or page switch since: two table reads when nothing changed)
+	dirty = true
+	-- (The box may not exist yet at login: tried again on these events until it is hooked.)
+	if not hooked then Hook() end
+	-- (While a search is up its quests' text may have moved on: look again, once,
+	-- after the burst of log events settles.)
+	if ns.questSearchOn and not applyAt then
+		applyAt = true
+		ns.TimedAfter("UI/QuestSearch.lua", 0.5, Apply)
+	end
+end)

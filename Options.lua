@@ -20170,7 +20170,8 @@ function PageMakers.CreateQuestTrackerPanel()
 	local reveal = Check(content, "questRevealOnAccept", L["New quest"],
 		L["Accepting a quest shows the quest tracker."])
 	local switch = PageSwitch(content, "handleQuests", L["Enable Page"],
-		L["Turns this page's quest tracker settings on or off."], subtitle)
+		L["Turns this page's quest tracker settings on or off."], subtitle,
+		function() if ns.QuestSearchRefresh then ns.QuestSearchRefresh() end end)
 
 	-- One part (ns.PageTabsBelow, its tabs not drawn: the icon's pick them):
 	-- Reveal. (Its Addon Frame Links: the Addons hub's Links page, 2026-11-17.)
@@ -20252,7 +20253,26 @@ function PageMakers.CreateQuestTrackerPanel()
 		timer = Check(content, "questTimerShow", L["Show timers in the quest tracker while one is running"],
 			L["Keeps the quest tracker's timers up while one is running."])
 	end
-	timer:SetPoint("TOPLEFT", questCollapse, "BOTTOMLEFT", -QUEST_INDENT, -2)
+	-- The Quest Log's own search box (Map & Quest Log) also filters the tracker
+	-- (UI/QuestSearch.lua). Forever and retail: the box is QuestScrollFrame's.
+	local beforeTimer, timerX = questCollapse, -QUEST_INDENT
+	if ns.OptionAvailable({ frames = { "QuestScrollFrame" } }) then
+		local searchRow = Check(content, "questSearch", L["Follow the quest log search"],
+			L["Typing in the Quest Log's search box lists just the matching quests in the tracker."])
+		searchRow:SetPoint("TOPLEFT", questCollapse, "BOTTOMLEFT", -QUEST_INDENT, -2)
+		searchRow:HookScript("OnClick", function()
+			if ns.QuestSearchRefresh then ns.QuestSearchRefresh() end
+		end)
+		timerX = 0
+		local boxRow = Check(content, "questSearchBox", L["Search box in the quest tracker"],
+			L["A magnifier on the tracker's header opens a box that lists just the matching quests."])
+		boxRow:SetPoint("TOPLEFT", searchRow, "BOTTOMLEFT", 0, -2)
+		boxRow:HookScript("OnClick", function()
+			if ns.QuestSearchRefresh then ns.QuestSearchRefresh() end
+		end)
+		beforeTimer = boxRow
+	end
+	timer:SetPoint("TOPLEFT", beforeTimer, "BOTTOMLEFT", timerX, -2)
 	-- (The damaged gear figure's two switches: its own Show in row since
 	-- 2026-12-10, Frames.lua's durability, Menus & Info; a player looked there.)
 

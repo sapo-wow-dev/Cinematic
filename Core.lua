@@ -209,6 +209,8 @@ local DEFAULTS = {
 	questScenarioCalm = false,  -- ...and stays up for the Calm Timer (if longer than the mouseover time)
 	questRevealOnlyThat = true, -- those two reveals show just that quest, the rest of the tracker faded
 	questRevealCollapse = true, -- ...drawn at the top of the tracker, not in its own place under the faded ones
+	questSearch = false,        -- the Quest Log's search box also filters the tracker (UI/QuestSearch.lua)
+	questSearchBox = false,     -- a search box of our own on the quest tracker's header (UI/QuestSearch.lua)
 	questRevealTime = 8,        -- seconds a reveal keeps the tracker up, in place of the mouseover time (0 = off)
 	-- Party & Raid's Show Advanced (2026-12-13): which changes to your group are the
 	-- Hover Groups' Group joins or leaves event. All on: as it was before the page.

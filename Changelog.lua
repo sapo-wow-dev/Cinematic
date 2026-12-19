@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-19", page = "Quest Tracker", title = "Quest tracker search",
+		text = "Find a tracked quest from a magnifier on the quest tracker, or from the Quest Log's search box. " ..
+			"Both are on the Quest Tracker page, off to start with." },
 	{ date = "2026-12-18", page = "Addon Support", client = "forever", title = "ProcDoc support",
 		text = "ProcDoc's proc alerts get a row on the Addons page, so they fade and come back with your other " ..
 			"frames, in a fight too." },

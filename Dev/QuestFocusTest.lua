@@ -142,6 +142,63 @@ local function Blocks()
 	return count
 end
 
+local function Search(r) return (r.arg or ""):find("search") ~= nil end
+
+-- (The search step's reads: each drawn quest block's alpha, by quest ID, from every
+-- section's usedBlocks; Steps.Num keeps a secret one out.)
+local function BlockAlphas()
+	local out, count = {}, 0
+	local tracker = _G.ObjectiveTrackerFrame
+	if type(tracker) ~= "table" or type(tracker.modules) ~= "table" then return out, 0 end
+	for _, section in ipairs(tracker.modules) do
+		if type(section) == "table" and type(section.usedBlocks) == "table" then
+			for _, group in pairs(section.usedBlocks) do
+				if type(group) == "table" then
+					for id, block in pairs(group) do
+						if type(id) == "number" and type(block) == "table" and block.GetAlpha then
+							local ok, alpha = pcall(block.GetAlpha, block)
+							alpha = ok and ns.TestSteps.Num(alpha) or nil
+							if alpha then out[id] = alpha count = count + 1 end
+						end
+					end
+				end
+			end
+		end
+	end
+	return out, count
+end
+
+local function SearchLine(alphas, set)
+	local parts = {}
+	for id, alpha in pairs(alphas) do
+		parts[#parts + 1] = ("%d%s=%.2f"):format(id, set[id] and "*" or "", alpha)
+	end
+	table.sort(parts)
+	return table.concat(parts, " ")
+end
+
+-- (Our list of matches, UI/QuestSearch.lua: the quest IDs on its rows, and whether it shows.)
+local function Listed()
+	local list = ns.QuestSearchList and ns.QuestSearchList()
+	local ids, count = {}, 0
+	if not (list and list.frame:IsVisible()) then return ids, 0, false, list end
+	for i = 1, list.count do
+		ids[list.rows[i].questID] = true
+		count = count + 1
+	end
+	return ids, count, true, list
+end
+
+-- (The game's quest blocks still to be seen.)
+local function StillUp()
+	local up, high = 0, 0
+	for _, alpha in pairs((BlockAlphas())) do
+		high = math.max(high, alpha)
+		if alpha >= 0.05 then up = up + 1 end
+	end
+	return up, high
+end
+
 local function Fields(r, name, object)
 	if type(object) ~= "table" then
 		r:Log(name .. ": none")
@@ -204,39 +261,17 @@ end
 
 local blockWatch -- (blocked actions, the height test's play)
 
--- (The pace step's reads: each drawn quest block's alpha, by quest ID, from every
--- section's usedBlocks; Steps.Num keeps a secret one out.)
-local function BlockAlphas()
-	local out, count = {}, 0
-	local tracker = _G.ObjectiveTrackerFrame
-	if type(tracker) ~= "table" or type(tracker.modules) ~= "table" then return out, 0 end
-	for _, section in ipairs(tracker.modules) do
-		if type(section) == "table" and type(section.usedBlocks) == "table" then
-			for _, group in pairs(section.usedBlocks) do
-				if type(group) == "table" then
-					for id, block in pairs(group) do
-						if type(id) == "number" and type(block) == "table" and block.GetAlpha then
-							local ok, alpha = pcall(block.GetAlpha, block)
-							alpha = ok and ns.TestSteps.Num(alpha) or nil
-							if alpha then out[id] = alpha count = count + 1 end
-						end
-					end
-				end
-			end
-		end
-	end
-	return out, count
-end
-
 ns.TestKit.Define({
 	name = "questfocus",
 	key = "questFocus",
 	title = "Quest focus test",
-	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3)",
-	needs = "Quests in your tracker with mobs to kill for them",
+	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3; search: the Quest Log's search box, hands off, 4, and the box on the tracker's header and its list, two clicks and a few letters, 5)",
+	needs = "Quests in your tracker with mobs to kill for them (search: 2 or more quests in the tracker, out of combat; retail: a Campaign one and a Quests one)",
+	gamepad = false, -- (every step looks at the tracker and the map with the mouse)
 	settings = { "questRevealOnProgress", "questRevealOnAccept", "questRevealOnScenario", "questRevealOnlyThat",
-		"questRevealCollapse", "questProgressCalm", "questAcceptCalm", "questRevealTime", "calmTime" },
-	files = { "Frames.lua", "UI/QuestStandIn.lua" },
+		"questRevealCollapse", "questProgressCalm", "questAcceptCalm", "questRevealTime", "calmTime", "questSearch",
+		"questSearchBox" },
+	files = { "Frames.lua", "UI/QuestStandIn.lua", "UI/QuestSearch.lua" },
 	context = function()
 		local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
 		return ("Quest tracker page on %s; addons: Questie %s (Questie_BaseFrame %s), EllesmereUI tracker %s, addon tracker up %s")
@@ -248,11 +283,13 @@ ns.TestKit.Define({
 		active = nil
 		ns.questFocusRec = nil
 		if unforce then unforce() end
+		if ns.QuestSearchRefresh then ns.QuestSearchRefresh() end -- (the header box, as the settings say)
 		if blockWatch then blockWatch:UnregisterAllEvents() end
 		return "the recording stopped"
 	end,
 	steps = {
 		{ key = "record", title = "4 minutes of questing recorded", seconds = LENGTH, run = function(r)
+			if Search(r) and not Numbered(r) then return r:Skip("questfocus search: the search step only") end
 			if Height(r) and not Numbered(r) then return r:Skip("questfocus height: the height steps only") end
 			active = { r = r, last = {}, shots = 0, lines = 0, reveals = 0 }
 			local rec = active
@@ -353,6 +390,325 @@ ns.TestKit.Define({
 				{ seconds = HEIGHT_PLAY, check = function() return GetTime() >= stopAt end })
 			blockWatch:UnregisterAllEvents()
 			r:Verdict(blocked == 0, ("%d blocked action(s) while you played"):format(blocked))
+		end },
+		-- Self-running, hands off (the user, 2026-12-17: the tracker follows the Quest Log's search box,
+		-- Tools/quest-tracker-search-plan.md): CineMode on, Follow the quest log search on, the Quest Log
+		-- opened, the box set to the first watched quest's name, the tracker's blocks read (the match
+		-- up, the rest faded), shot, the box emptied (all back), then typed again and the map closed
+		-- (the game clears the box: the search must end). Out of combat, 2 watched quests.
+		{ key = "search", title = "the tracker follows the Quest Log's search box", seconds = 40, handsOff = true,
+			run = function(r)
+			if not Search(r) and not Numbered(r) then return r:Skip("questfocus search runs this") end
+			local Steps = ns.TestSteps
+			local log, tracker, scroll = C_QuestLog, _G.ObjectiveTrackerFrame, _G.QuestScrollFrame
+			local OpenQuestLog, WorldMapFrame = _G.OpenQuestLog, _G.WorldMapFrame
+			if not (log and log.GetNumQuestWatches and tracker and scroll and scroll.SearchBox and ns.QuestSearchMatches
+				and OpenQuestLog and WorldMapFrame) then
+				return r:Skip("no quest watches API, tracker, Quest Log search box or ns.QuestSearchMatches here")
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			local watched = {}
+			for i = 1, log.GetNumQuestWatches() do
+				local id = log.GetQuestIDForQuestWatchIndex(i)
+				local title = id and log.GetTitleForQuestID(id)
+				if type(id) == "number" and type(title) == "string" and not (issecretvalue and issecretvalue(title)) then
+					watched[#watched + 1] = { id = id, title = title }
+				end
+			end
+			if #watched < 2 then return r:Skip(("%d watched quest(s): two or more in the tracker first"):format(#watched)) end
+			if not Steps.Cine(r, true) then return end
+			r:Set("questSearch", true)
+			local word = watched[1].title
+			local set = ns.QuestSearchMatches(word)
+			if not set then return r:Fail("no match set for " .. word) end
+			local inSet, notInSet = 0, 0
+			for _, q in ipairs(watched) do
+				if set[q.id] then inSet = inSet + 1 else notInSet = notInSet + 1 end
+			end
+			r:Log(("search text %q: %d of %d watched quests match"):format(word, inSet, #watched))
+			if inSet == 0 or notInSet == 0 then
+				return r:Skip("the first quest's name matches none or all of the watched quests: nothing to tell apart")
+			end
+			OpenQuestLog()
+			local box = scroll.SearchBox
+			local till = GetTime() + 5
+			while not box:IsVisible() and GetTime() < till do r:Sleep(0.25) end
+			r:Log(("quest log open: box visible %s, map maximized %s, tracker shown %s, tracker alpha %s"):format(
+				tostring(box:IsVisible()), tostring(WorldMapFrame.IsMaximized and WorldMapFrame:IsMaximized()),
+				tostring(tracker:IsShown()), Steps.Show(Steps.Num(tracker:GetAlpha()))))
+			if not box:IsVisible() then return r:Fail("the Quest Log's search box never showed") end
+
+			box:SetText(word)
+			r:Sleep(0.5) -- (OnTextChanged runs next frame; the game's quests are faded at once)
+			local up, high = StillUp()
+			local ids, count, shown = Listed()
+			local missing = 0
+			for _, q in ipairs(watched) do
+				if set[q.id] and not ids[q.id] then missing = missing + 1 end
+			end
+			r:Verdict(ns.questSearchOn == true and shown and count > 0 and missing == 0 and up == 0,
+				("typed %q: search on %s; list shown %s, %d row(s), %d match(es) missing; %d game block(s) still up (highest %.2f)")
+				:format(word, tostring(ns.questSearchOn), tostring(shown), count, missing, up, high))
+			r:Shot("typed: the list with the quest log open")
+
+			box:SetText("")
+			r:Sleep(0.5)
+			local after = BlockAlphas()
+			local min, max = 1, 0
+			for _, alpha in pairs(after) do min, max = math.min(min, alpha), math.max(max, alpha) end
+			r:Log("emptied: blocks: " .. SearchLine(after, set))
+			r:Shot("emptied: the tracker with the quest log open")
+			local _, _, stillShown = Listed()
+			r:Verdict(ns.questSearchOn == false and max - min < 0.05 and not stillShown,
+				("emptied: search on %s, block alphas %.2f to %.2f, list shown %s"):format(tostring(ns.questSearchOn), min, max,
+				tostring(stillShown)))
+
+			-- (The game clears the box when the map closes: the search must end with it.)
+			box:SetText(word)
+			r:Sleep(1)
+			local was = ns.questSearchOn
+			HideUIPanel(WorldMapFrame)
+			r:Sleep(2.5)
+			r:Verdict(was == true and ns.questSearchOn == false,
+				("map closed: search was %s, now %s; the box says %s"):format(tostring(was), tostring(ns.questSearchOn),
+				Steps.Show(box:GetText())))
+		end },
+		-- (The box on the tracker's header, Tools/quest-tracker-search-plan.md part 2: faded it
+		-- takes no clicks; opened it holds the tracker and its header up; typed it filters, the
+		-- quests under the header; Escape ends it. Then the player does it once for real.)
+		{ key = "box", title = "the search box on the tracker's header", seconds = 40, run = function(r)
+			if not Search(r) and not Numbered(r) then return r:Skip("questfocus search runs this") end
+			local Steps = ns.TestSteps
+			local log, tracker = C_QuestLog, _G.ObjectiveTrackerFrame
+			local header = tracker and tracker.Header
+			if not (log and log.GetNumQuestWatches and header and ns.QuestSearchBar) then
+				return r:Skip("no quest watches API, tracker header or ns.QuestSearchBar here")
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			local word
+			for i = 1, log.GetNumQuestWatches() do
+				local id = log.GetQuestIDForQuestWatchIndex(i)
+				local title = id and log.GetTitleForQuestID(id)
+				if type(title) == "string" and not (issecretvalue and issecretvalue(title)) then word = title break end
+			end
+			if not word then return r:Skip("no watched quest: one in the tracker first") end
+			if not Steps.Cine(r, true) then return end
+			r:Set("questSearch", false)
+			r:Set("questSearchBox", true)
+			ns.QuestSearchRefresh()
+			local bar = ns.QuestSearchBar()
+			if not bar then
+				return r:Fail("no box made (Quest tracker page on " .. tostring(ns.PageOn("handleQuests")) .. ")")
+			end
+			local function Alpha(frame) return Steps.Show(Steps.Num(frame:GetAlpha())) end
+			r:Prompt("Hands off: the tracker fades, then its search box is tried.", nil, 8, nil, true)
+			r:WaitStable(function() local alpha = Steps.Num(tracker:GetAlpha()) return alpha and alpha < 0.05 end, 2, 15)
+			local faded = Steps.Num(tracker:GetAlpha())
+			if faded and faded < 0.05 then
+				r:Verdict(not bar.button:IsMouseClickEnabled(), ("faded: tracker alpha %.2f, magnifier takes clicks %s")
+					:format(faded, tostring(bar.button:IsMouseClickEnabled())))
+			else
+				r:Log("tracker did not fade (alpha " .. Alpha(tracker) .. "): the faded click check not made")
+			end
+
+			bar.button:Click()
+			r:Sleep(2)
+			r:Verdict(bar.box:IsShown() and bar.box:HasFocus() and (Steps.Num(tracker:GetAlpha()) or 0) > 0.9,
+				("opened: box shown %s, cursor in it %s, tracker alpha %s, header alpha %s"):format(
+				tostring(bar.box:IsShown()), tostring(bar.box:HasFocus()), Alpha(tracker), Alpha(header)))
+			r:Shot("box open and empty", { behind = header })
+
+			bar.box:SetText(word)
+			r:Sleep(0.5)
+			local set = ns.QuestSearchMatches(word) or {}
+local _, count, shown, list = Listed()
+			local up, high = StillUp()
+			r:Log(("typed %s: rows %d, game blocks: %s"):format(word, count, SearchLine((BlockAlphas()), set)))
+			r:Verdict(ns.questSearchOn == true and shown and count > 0 and up == 0 and (Steps.Num(header:GetAlpha()) or 0) > 0.9,
+				("typed: search on %s, list shown %s with %d row(s), %d game block(s) still up (highest %.2f), header alpha %s")
+				:format(tostring(ns.questSearchOn), tostring(shown), count, up, high, Alpha(header)))
+			r:Shot("typed: the list of matches under the box", { behind = list and list.frame or tracker })
+
+			-- (Each row's round icon against the one on the game's own block.)
+			local function Compare(what)
+				local same, other = 0, {}
+				local quests, differ = 0, {}
+				local function Said(text, dash, tick) -- (one line: its words, dash and tick)
+					return ("%s%s%s"):format(dash and "- " or "", tostring(text), tick and " [tick]" or "")
+				end
+				local function Shown(region) return region and region:IsShown() and true or false end
+				local function SameLines(row, block)
+					local theirs, ours = {}, {}
+					for _, line in pairs(type(block.usedLines) == "table" and block.usedLines or {}) do
+						local text = line.Text and line.Text:GetText()
+						if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+							theirs[#theirs + 1] = Said(text, Shown(line.Dash), Shown(line.Icon))
+						end
+					end
+					for i, text in ipairs(row.lines) do
+						if text:IsShown() then ours[#ours + 1] = Said(text:GetText(), Shown(row.dashes[i]), Shown(row.checks[i])) end
+					end
+					table.sort(theirs)
+					table.sort(ours)
+					local a, b = table.concat(ours, " / "), table.concat(theirs, " / ")
+					if a == b then quests = quests + 1
+					else differ[#differ + 1] = ("quest %d ours {%s} game's {%s}"):format(row.questID, a, b) end
+				end
+				local levels, wrong = 0, {}
+				local titles, unlike = 0, {}
+				local function Lead(text) -- ("[44] " before a name, without color codes)
+					if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return "unreadable" end
+					return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")):match("^%[%d+%+?%]") or "none"
+				end
+				local function Art(region)
+					local atlas = region and region.GetAtlas and region:GetAtlas()
+					return type(atlas) == "string" and atlas:lower() or "none"
+				end
+				for i = 1, count do
+					local row = list.rows[i]
+					for _, section in ipairs(type(tracker.modules) == "table" and tracker.modules or {}) do
+						for _, blocks in pairs(type(section.usedBlocks) == "table" and section.usedBlocks or {}) do
+							local block = type(blocks) == "table" and blocks[row.questID]
+							if type(block) == "table" then SameLines(row, block) end
+							local poi = type(block) == "table" and block.poiButton
+							if type(block) == "table" and block.HeaderText then
+								-- (The whole title, color codes and tag and all.)
+								local mine, its = row.title:GetText(), block.HeaderText:GetText()
+								if type(its) == "string" and not (issecretvalue and issecretvalue(its)) then
+									if mine:lower() == its:lower() then titles = titles + 1
+									else unlike[#unlike + 1] = ("quest %d ours %s, game's %s"):format(row.questID,
+										(mine:gsub("|", "||")), (its:gsub("|", "||"))) end
+								end
+								local ours, theirs = Lead(row.title:GetText()), Lead(block.HeaderText:GetText())
+								if ours == theirs then levels = levels + 1
+								else wrong[#wrong + 1] = ("quest %d ours %s, game's %s"):format(row.questID, ours, theirs) end
+							end
+							if poi then
+								local ours = Art(row.disc) .. " + " .. Art(row.mark)
+								local theirs = Art(poi.NormalTexture) .. " + " .. Art(poi.Display and poi.Display.Icon)
+								if ours == theirs then same = same + 1
+								else other[#other + 1] = ("quest %d ours %s, game's %s"):format(row.questID, ours, theirs) end
+							end
+						end
+					end
+				end
+				r:Verdict(same > 0 and #other == 0, (what .. ": row icons: %d the same as the game's, %d not %s")
+					:format(same, #other, table.concat(other, "; ")))
+				r:Verdict(quests > 0 and #differ == 0, (what .. ": rows' lines: %d the same as the game's, %d not %s")
+					:format(quests, #differ, table.concat(differ, "; ")))
+				r:Verdict(levels > 0 and #wrong == 0, (what .. ": row levels: %d the same as the game's, %d not %s")
+					:format(levels, #wrong, table.concat(wrong, "; ")))
+				r:Verdict(titles > 0 and #unlike == 0, (what .. ": row titles with color and tag: %d the same as the game's, %d not %s")
+					:format(titles, #unlike, table.concat(unlike, "; ")))
+			end
+			Compare("one match")
+
+			-- (A watched quest from each area of the tracker, retail's Campaign apart from Quests.)
+			local watchType, areas = log.GetQuestWatchType, 0
+			for i, section in ipairs(type(tracker.modules) == "table" and tracker.modules or {}) do
+				local name = Steps.Show(section.headerText or i)
+				local id, title
+				for _, blocks in pairs(type(section.usedBlocks) == "table" and section.usedBlocks or {}) do
+					for blockID in pairs(blocks) do
+						local t = type(blockID) == "number" and watchType and watchType(blockID) ~= nil
+							and log.GetTitleForQuestID(blockID)
+						if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then id, title = blockID, t end
+					end
+				end
+				if id then
+					areas = areas + 1
+					bar.box:SetText(title)
+					r:Sleep(0.5)
+					local ids, rows, listUp = Listed()
+					up = StillUp()
+					r:Verdict(listUp and ids[id] == true and up == 0, ("%s area: its quest listed %s (%d row(s)), %d game block(s) still up")
+						:format(name, tostring(ids[id] == true), rows, up))
+					r:Shot("searched in the " .. name .. " area", { behind = list and list.frame or tracker })
+				end
+			end
+			r:Log(("areas with a watched quest: %d"):format(areas))
+
+			-- (Many matches: a letter most quests have, to see the list's length and its "+N".)
+			bar.box:SetText("e")
+			r:Sleep(0.5)
+			_, count = Listed()
+			Compare("many matches")
+			r:Log(("'e': %d row(s), more line %s, list height %s, header bottom %s"):format(count,
+				Steps.Show(list and list.more:IsShown() and list.more:GetText() or "none"),
+				Steps.Show(list and Steps.Num(list.frame:GetHeight())), Steps.Show(Steps.Num(header:GetBottom()))))
+			r:Shot("many matches", { behind = list and list.frame or tracker })
+
+			bar.box:SetText("zzzz")
+			r:Sleep(0.5)
+			_, count, shown = Listed()
+			up = StillUp()
+			r:Verdict(shown and count == 0 and list.none:IsShown() and up == 0,
+				("no match: list shown %s, %d row(s), %d game block(s) still up"):format(tostring(shown), count, up))
+			r:Shot("no match", { behind = tracker })
+
+			-- (A row's click opens the quest's details, as the tracker's own name click does:
+			-- an addon asking for the map, so the step's blocked count is the answer.)
+			bar.box:SetText(word)
+			r:Sleep(0.5)
+			local row = list and list.count > 0 and list.rows[1]
+			if row then
+				row:Click()
+				r:Sleep(1.5)
+				local details = _G.QuestMapFrame and _G.QuestMapFrame.DetailsFrame
+				r:Verdict(_G.WorldMapFrame:IsShown() and details and details:IsShown() and details.questID == row.questID,
+					("row clicked (by the test): map shown %s, details shown %s, of quest %s (wanted %d)"):format(
+					tostring(_G.WorldMapFrame:IsShown()), tostring(details and details:IsShown()),
+					Steps.Show(details and details.questID), row.questID))
+				r:Shot("row clicked: the quest's details")
+				HideUIPanel(_G.WorldMapFrame)
+				r:Sleep(0.5)
+			else
+				r:Fail("no row to click")
+			end
+
+			bar.box:GetScript("OnEscapePressed")(bar.box)
+			r:Sleep(0.5)
+			local low, top, after = 1, 0, 0
+			for _, alpha in pairs((BlockAlphas())) do low, top, after = math.min(low, alpha), math.max(top, alpha), after + 1 end
+			local _, _, stillShown = Listed()
+			r:Verdict(not bar.box:IsShown() and not stillShown and ns.questSearchOn == false and top - low < 0.05,
+				("Escape: box shown %s, list shown %s, search on %s, %d block(s) alpha %.2f to %.2f"):format(
+				tostring(bar.box:IsShown()), tostring(stillShown), tostring(ns.questSearchOn), after, low, top))
+
+			-- (The real thing: a click, keys, a click on a row and Escape.)
+			local typed, since, strays = nil, nil, {}
+			local function Mouse()
+				local frame = list and list.frame
+				if not (frame and frame:IsVisible() and frame:IsMouseOver() and GetMouseFoci) then return end
+				local focus = GetMouseFoci()[1]
+				local at = focus
+				while at and at ~= frame and at.GetParent do at = at:GetParent() end
+				if focus and at ~= frame and focus ~= bar.box then
+					strays[Steps.Show(focus.GetDebugName and focus:GetDebugName())] = true
+				end
+			end
+			r:WaitFor("Click the magnifier, type a few letters of one quest, then hold the mouse on a listed quest.", {
+				check = function()
+					Mouse()
+					local text = bar.box:IsShown() and bar.box:GetText() or ""
+					if text ~= "" and text ~= typed then typed, since = text, GetTime() end
+					return since ~= nil and GetTime() - since >= 2 and list and list.frame:IsMouseOver()
+				end })
+			_, count, shown = Listed()
+			up = StillUp()
+			local stray = next(strays)
+			r:Verdict(shown and up == 0 and not stray, ("by hand, typed %q: %d row(s), %d game block(s) still up, under the mouse %s")
+				:format(tostring(typed), count, up, stray and ("the game's " .. stray) or "only ours"))
+			r:Shot("by hand: typed, the mouse on the list", { behind = list and list.frame or tracker })
+			local map, opened = _G.WorldMapFrame, false
+			r:WaitFor("Click that quest, close the map, click in the box and press Escape.", {
+				check = function()
+					if map:IsShown() then opened = true end
+					return opened and not map:IsShown() and not bar.box:IsShown()
+				end })
+			r:Verdict(opened and ns.questSearchOn == false,
+				("by hand: the click opened the map %s, closed with Escape, search on %s"):format(tostring(opened),
+				tostring(ns.questSearchOn)))
 		end },
 		-- (Self-running, hands off: one quest shown alone, then the focus ends while the other frames fade in
 		-- beside it. The other quests stopped part way for seconds then: the passes in between didn't tick the
