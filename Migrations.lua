@@ -8739,7 +8739,12 @@ function ns.EmoteLookOldForOld(db)
 end
 STEPS[#STEPS + 1] = function()
 	if ns.db.emoteLookKeptV1 then return end
-	if not ns.newInstall then ns.EmoteLookOldForOld(ns.db) end
+	if not ns.newInstall then
+		ns.EmoteLookOldForOld(ns.db)
+		-- (With the Style page off the game goes by the default, not the saved look:
+		-- EmoteVision.lua's ns.EmoteOpt keeps the old one for them.)
+		ns.db.emoteLookOldDefault = true
+	end
 	ns.db.emoteLookKeptV1 = true
 end
 

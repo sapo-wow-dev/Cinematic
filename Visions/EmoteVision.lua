@@ -586,7 +586,11 @@ do
 	end
 	function ns.EmoteOpt(key)
 		local tab = TAB[key]
-		if tab and ns.db and not ns.PageOn(tab) then return DEFAULTS[key] end
+		if tab and ns.db and not ns.PageOn(tab) then
+			-- (Who had Cinematic before the Quest window look keeps the old default.)
+			if key == "emoteVisionLook" and ns.db.emoteLookOldDefault then return "classic" end
+			return DEFAULTS[key]
+		end
 		return DB()[key]
 	end
 end
@@ -940,7 +944,7 @@ local LOOK_TIPS = {
 	bubble = "The game's own chat bubble, as speech from behind you, pointing at their face.",
 	subtitle = "Outlined words on a dark band that fades out at both ends, like movie subtitles, with the " ..
 		"emotes on dark tabs. Their face isn't shown.",
-	banner = "A dark band between two gold lines, with a heading like A KINDNESS or SAVED above the name. " ..
+	banner = "A dark panel with a heading like A KINDNESS or SAVED above the name. " ..
 		"Their face isn't shown.",
 	wheel = "Their face in a dark disc with the emotes around it, like Cinematic's wheels.",
 	lootgold = "The game's loot toast with a gold edge: their face in the item frame, the emotes on tabs below.",

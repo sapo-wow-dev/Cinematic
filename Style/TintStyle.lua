@@ -157,7 +157,8 @@ local function Tile(parent, width, height, sceneHeight)
 		self.fitBase = self.fitBase or size
 		size = self.fitBase
 		self:SetFont(font, size, flags)
-		while size > 8 and self:GetStringWidth() > room do
+		-- (A cut name's own width is what's drawn: the whole text's is asked.)
+		while size > 8 and (self.GetUnboundedStringWidth or self.GetStringWidth)(self) > room do
 			size = size - 1
 			self:SetFont(font, size, flags)
 		end

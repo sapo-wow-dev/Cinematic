@@ -20321,7 +20321,7 @@ function ns.CreateQuestQoLPanel()
 		L["Turns this page's quest tracker settings on or off."], subtitle, Changed)
 
 	local function MakeBody()
-	local box = Check(content, "questSearchBox", L["Search Box In Quest Tracker"],
+	local box = Check(content, "questSearchBox", L["Search box in quest tracker"],
 		L["A magnifier on the tracker's header opens a box that lists just the matching quests."])
 	box:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", 0, -14)
 	box:HookScript("OnClick", function() Changed() Refresh() end) -- (greys the two below)

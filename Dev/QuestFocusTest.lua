@@ -768,7 +768,7 @@ local _, count, shown, list = Listed()
 			if not (_G.QuestScrollFrame and ns.OpenOptions and _G.SettingsPanel) then return r:Skip("no QoL tab here") end
 			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
 			local L = ns.L
-			local names = { L["Search Box In Quest Tracker"], L["Keep open while filtered"], L["Follow the quest log search"] }
+			local names = { L["Search box in quest tracker"], L["Keep open while filtered"], L["Follow the quest log search"] }
 			-- (The boxes on screen, by their labels.)
 			local function Find(frame, found)
 				local text = frame.Text or frame.text

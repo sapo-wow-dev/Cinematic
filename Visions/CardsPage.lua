@@ -2751,11 +2751,14 @@ function ns.CreateCardGeneralPanel(kit)
 		local leatrix = stack:Add(kit.Check(content, "cardDepartureLeatrix", L["Use Leatrix Plus flight times"],
 			L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."],
 			function(value) PutLeatrix("cardDepartureLeatrix", value) end), "check")
-		kit.GreyUnless(leatrix, function() return ns.AddonUp("Leatrix_Plus") end)
+		-- (Retail's Leatrix Plus has no flight bar.)
+		kit.GreyUnless(leatrix, function() return not ns.isRetail and ns.AddonUp("Leatrix_Plus") end)
 		local hide = stack:Add(kit.Check(content, "cardDepartureLeatrixHide", L["Hide Leatrix Plus's flight bar"],
 			L["Keeps its flight bar out of sight. Its flight times are still used."],
 			function(value) PutLeatrix("cardDepartureLeatrixHide", value) end), "check", 16)
-		kit.GreyUnless(hide, function(db) return db.cardDepartureLeatrix and ns.AddonUp("Leatrix_Plus") end)
+		kit.GreyUnless(hide, function(db)
+			return not ns.isRetail and db.cardDepartureLeatrix and ns.AddonUp("Leatrix_Plus")
+		end)
 		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	end)
 	canvas:Hide()
