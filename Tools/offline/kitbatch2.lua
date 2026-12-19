@@ -102,7 +102,11 @@ for _, test in ipairs(TESTS) do
 	Check(cmd .. ": key " .. key, def and def.key == key, def and def.key)
 	Check(cmd .. ": ns." .. fn .. " gone", ns[fn] == nil)
 	if def then
+		-- (emotefit declares gamepad = true: the stand-in in gamepad mode for it.)
+		local input = _G.InputUtil
+		if cmd == "emotefit" then _G.InputUtil = { IsGamepadUIEnabled = function() return true end } end
 		local log = Drive(cmd, key)
+		_G.InputUtil = input
 		local done = Has(log, "DONE: ")
 		Check(cmd .. ": reaches DONE", done ~= nil, Has(log, "STOPPED") or (log and log[#log]))
 		Check(cmd .. ": no Lua error in the test", Has(log, "Lua error") == nil, Has(log, "Lua error"))
@@ -128,6 +132,26 @@ Check("numbers 1: verdicts per style", Has(log, "plain 22K via") ~= nil, Has(log
 local opt = ns.EmoteOpt
 Drive("emotefit 1", "emoteFit")
 Check("emotefit: Emote Vision's readers put back", ns.EmoteOpt == opt)
+-- (The backgrounds' own step: fourteen cards measured, its readers put back.
+-- The test declares gamepad = true, so the stand-in in gamepad mode for it; its
+-- waits run out, no Skip step. The stand-in has no art, so only the background lines are counted.)
+local input = _G.InputUtil
+_G.InputUtil = { IsGamepadUIEnabled = function() return true end }
+Start("emotefit backs", "emoteFit")
+for _ = 1, 240 do
+	Advance(1)
+	if not ns.TestKit.Running() then break end
+end
+log = CinematicDB.emoteFitLog
+_G.InputUtil = input
+local drawn = 0
+for _, line in ipairs(log or {}) do
+	if line:find(": background ", 1, true) and not line:find("DONE: ", 1, true) and not line:find("verdicts:", 1, true) then drawn = drawn + 1 end
+end
+Check("emotefit backs: fourteen cards with their backgrounds read", drawn == 14, drawn)
+Check("emotefit backs: reaches DONE", Has(log, "DONE: ") ~= nil, log and log[#log])
+Check("emotefit backs: no Lua error", Has(log, "Lua error") == nil, Has(log, "Lua error"))
+Check("emotefit backs: readers put back", ns.EmoteOpt == opt)
 
 -- bufftest: its buff settings set for the run and put back.
 ns.db.buffPeek, ns.db.handleFrames = false, false

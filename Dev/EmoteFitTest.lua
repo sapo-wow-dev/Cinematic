@@ -15,9 +15,9 @@
 -- Into CinematicDB.emoteFitLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
-local LOOKS = { "classic2", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
+local LOOKS = { "classic2", "quest", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
 	"lootgold", "lootsilver", "recipe", "scroll", "lootwin", "cosmetic" }
-local TITLES = { classic2 = "Classic", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
+local TITLES = { classic2 = "Classic", classiciron = "Classic iron", quest = "Quest window", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
 	banner = "Banner", wheel = "Wheel", lootgold = "Loot toast", lootsilver = "Item received", recipe = "Recipe toast",
 	scroll = "Achievement scroll", lootwin = "Loot window", cosmetic = "Cosmetic toast" }
 local SIZES = { 1, 1.5 }
@@ -38,7 +38,7 @@ local function ShowCase(case)
 	-- (The style and size pretended: what Show reads, nothing saved.)
 	ns.EmoteOpt = function(key)
 		if key == "emoteVisionLook" then return case.look end
-		if key == "emoteVisionPortrait" then return true end
+		if key == "emoteVisionPortrait" then return not case.bare end
 		if key == "emoteVisionScale" then return 1 end
 		return run.oldOpt(key)
 	end
@@ -51,7 +51,7 @@ local function ShowCase(case)
 		return copy
 	end
 	local ok, shown, card = pcall(ns.EmoteFitShow, { kind = "Emote", name = case.name or "Someone Longername", class = "PALADIN",
-		icon = "Interface\\Icons\\INV_Misc_QuestionMark", line = "thanks you.", emotes = case.emotes, test = true })
+		icon = "Interface\\Icons\\INV_Misc_QuestionMark", line = "thanks you.", emotes = case.emotes, unit = case.unit, test = true })
 	if not ok then
 		Say("  ERROR " .. tostring(shown))
 		return nil, 1
@@ -77,6 +77,21 @@ local function IconButton(card)
 			if words and words:find("^|[AT]") then return text, words end
 		end
 	end
+end
+
+-- Whether the game knows what pad it has: when it can't read the controller's type
+-- it labels the buttons with its "Generic" set, numbers, and every check above still
+-- passed on a card reading 1 3 4 (the user's screenshot, 2026-12-19). Once a step.
+local function PadKnown(r)
+	if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return end
+	local ok, style = pcall(function()
+		local state = C_GamePad.GetDeviceMappedState(C_GamePad.GetActiveDeviceID())
+		return state and state.labelStyle
+	end)
+	local known = ok and style ~= nil and style ~= "Generic"
+	r:Verdict(known, ("pad: controller type %s, bottom face button reads \"%s\"%s"):format(tostring(ok and style or nil),
+		tostring(ns.PadButtonText and ns.PadButtonText("PAD1")),
+		known and "" or ": pad not recognized, so cards show numbers, not letters (press a button on it and run again)"))
 end
 
 -- The icon check's own control: the pad's icon put back at its full size, as
@@ -108,19 +123,26 @@ local function Style(look)
 			for _, size in ipairs(SIZES) do
 				for _, set in ipairs(SETS) do list[#list + 1] = { size = size, emotes = set } end
 			end
-			list[#list + 1] = { size = 1.5, emotes = SETS[2], name = "Someone Longername-Tarren Mill" }
+				list[#list + 1] = { size = 1.5, emotes = SETS[2], name = "Someone Longername-Tarren Mill" }
+				-- (The quest window: a real face in its ring, and the frame without one.)
+				if look == "quest" then
+					list[#list + 1] = { size = 1, emotes = SETS[1], name = "Twilight Enforcer", unit = "player" }
+					list[#list + 1] = { size = 1, emotes = SETS[1], name = "Twilight Enforcer", bare = true }
+				end
 			do
 			for _, each in ipairs(list) do
 					local size, emotes = each.size, each.emotes
 				n = n + 1
-				local case = { look = look, size = size, emotes = emotes, name = each.name }
+				local case = { look = look, size = size, emotes = emotes, name = each.name, unit = each.unit, bare = each.bare }
 				-- (The menu look the panel buttons wear, as Skin.lua holds it and as
 				-- it'd be read now: they went from the game's to flat mid-run once.)
 				Say(("card %d: %s, size %d%%, %d emotes, menu look %s (now %s)"):format(n, look, size * 100, #emotes,
 					tostring(ns.CurrentMenuSkin and ns.CurrentMenuSkin()), tostring(ns.MenuSkin and ns.MenuSkin())))
 				local card, errors = ShowCase(case)
 				r:Sleep(SHOW_AT)
-				local label = ("%s, size %d%%, %d emotes%s"):format(TITLES[look], size * 100, #emotes, each.name and ", name with its realm" or "")
+				if n == 1 then PadKnown(r) end
+				local label = ("%s, size %d%%, %d emotes%s"):format(TITLES[look], size * 100, #emotes,
+						each.unit and ", a real face" or each.bare and ", no portrait" or each.name and ", name with its realm" or "")
 				if InCombatLockdown() then return r:Skip("a fight began: the rest of this style left") end
 				if card and card:IsShown() then
 					local problems = ns.EmoteCardChecks.Measure(case, card, Say)
@@ -145,11 +167,91 @@ local function Style(look)
 	end
 end
 
+-- Every look with a background or a tray, a short card and a tall one each: the
+-- card's background, the tray's and the rounded emotes' drawn (pieces and art)
+-- with the tray's worn rim, the usual measures, a screenshot; then the Style
+-- tab, for the two Classic tiles.
+local BACKS = {
+	{ look = "classic2", card = "parchment", tray = "tray" },
+	{ look = "classiciron", card = "iron", tray = "trayIron" },
+	{ look = "lootgold", tray = "tray", button = "button" },
+	{ look = "lootsilver", tray = "tray", button = "button" },
+	{ look = "recipe", tray = "tray", button = "button" },
+	{ look = "scroll", tray = "tray", button = "button" },
+	{ look = "cosmetic", tray = "trayPurple", button = "buttonPurple" },
+}
+
+-- Whether frame has background kind, drawn (nil: none); and how many pieces.
+local function Drawn(frame, kind)
+	local used = frame.backUsed or 0
+	if not kind then return frame.backKind == nil and used == 0, used end
+	local first = used > 0 and frame.backPieces[1]
+	return frame.backKind == kind and first and first:IsShown() and first:GetTexture() ~= nil, used
+end
+
+local function Backs(r)
+	if InCombatLockdown() then return r:Skip("in a fight: the cards wait for out of one") end
+	if not (ns.EmoteFitShow and ns.EmoteOpt and ns.StyleLook and ns.EMOTE_BACKS) then return r:Skip("Emote Vision isn't loaded") end
+	run = run or { oldOpt = ns.EmoteOpt, oldLook = ns.StyleLook }
+	run.r = r
+	PadKnown(r)
+	for _, want in ipairs(BACKS) do
+		for _, set in ipairs(SETS) do
+			local look = want.look
+			local label = ("%s, %s card"):format(TITLES[look], #set > 3 and "tall" or "short")
+			local case = { look = look, size = 1, emotes = set }
+			local card, errors = ShowCase(case)
+			r:Sleep(SHOW_AT)
+			if InCombatLockdown() then return r:Skip("a fight began: the rest left") end
+			if card and card:IsShown() then
+				local cardOk, cardPieces = Drawn(card.panel, want.card)
+				local trayOk, trayPieces = Drawn(card.tray, want.tray)
+				local rim = card.tray.wornEdge and card.tray.wornEdge[1]
+				local pills, good = 0, 0
+				for _, word in ipairs(card.words) do
+					if word:IsShown() and word.pill:IsShown() then
+						pills = pills + 1
+						if Drawn(word.pill, want.button) then good = good + 1 end
+					end
+				end
+				r:Verdict(cardOk and trayOk and rim ~= nil and rim:IsShown() and good == pills
+					and (want.button == nil or pills > 0),
+					("%s: background card %s (%d), tray %s (%d), rim %s, emotes %d of %d with %s"):format(label,
+						tostring(card.panel.backKind), cardPieces, tostring(card.tray.backKind), trayPieces,
+						tostring(rim ~= nil and rim:IsShown()), good, pills, tostring(want.button)))
+				-- (The timer: a slim cast bar on each of these looks, the game's art drawn.)
+				local bar = card.bar
+				local shown = card.castBack ~= nil and card.castBack:IsShown() and card.castFrame:IsShown()
+				r:Verdict(shown and card.barFill ~= nil and bar:IsShown() and bar:GetTexture() ~= nil
+					and math.abs(bar:GetHeight() - 8) < 0.5,
+					("%s: timer cast art %s, frame %s, %.0f x %.0f of %.0f"):format(label, tostring(ns.EMOTE_CAST.info ~= false),
+						tostring(shown), bar:GetWidth() or 0, bar:GetHeight() or 0, card.barWidth or 0))
+				local problems = ns.EmoteCardChecks.Measure(case, card, Say)
+				r:Verdict(problems == 0, ("%s: %d problem(s)"):format(label, problems))
+				if ns.PadTestBoxHide then ns.PadTestBoxHide() end
+				r:Shot(label, { behind = card })
+				if ns.padTestBox then ns.padTestBox:Show() end
+			else
+				r:Fail(label .. (errors > 0 and ": the card errored" or ": no card"))
+			end
+			if ns.HideEmoteCard then ns.HideEmoteCard() end
+		end
+	end
+	PutBack()
+	if ns.OpenOptions then
+		ns.OpenOptions("Emote Vision Style")
+		r:Sleep(1.2)
+		r:Shot("Emote Vision, Style: the Classic and Classic iron tiles")
+		ns.TestKit.CloseSettings()
+	end
+end
+
 -- (Written out, not built in a loop: the test queue picks a step by its key
 -- and can't read keys made in a loop.)
 local SECONDS = 5 * (SHOW_AT + 2)
 local steps = {
 	{ key = "classic2", title = TITLES.classic2 .. ": four cards", seconds = SECONDS, run = Style("classic2") },
+	{ key = "quest", title = TITLES.quest .. ": seven cards", seconds = 7 * (SHOW_AT + 2), run = Style("quest") },
 	{ key = "classic", title = TITLES.classic .. ": four cards", seconds = SECONDS, run = Style("classic") },
 	{ key = "parchment", title = TITLES.parchment .. ": four cards", seconds = SECONDS, run = Style("parchment") },
 	{ key = "bubble", title = TITLES.bubble .. ": four cards", seconds = SECONDS, run = Style("bubble") },
@@ -162,6 +264,7 @@ local steps = {
 	{ key = "scroll", title = TITLES.scroll .. ": four cards", seconds = SECONDS, run = Style("scroll") },
 	{ key = "lootwin", title = TITLES.lootwin .. ": four cards", seconds = SECONDS, run = Style("lootwin") },
 	{ key = "cosmetic", title = TITLES.cosmetic .. ": four cards", seconds = SECONDS, run = Style("cosmetic") },
+	{ key = "backs", title = "Trays and backgrounds", seconds = 15 * (SHOW_AT + 2), run = Backs },
 }
 
 ns.TestKit.Define({

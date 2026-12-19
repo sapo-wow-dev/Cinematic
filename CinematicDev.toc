@@ -333,6 +333,7 @@ Dev\KeysBarsTest.lua
 Dev\DimNameTest.lua
 Dev\EmoteCardChecks.lua
 Dev\EmoteFitTest.lua
+Dev\QuestWindowArtTest.lua
 Dev\UnitDriftTest.lua
 Dev\CombatTextTest.lua
 Dev\NumberStyleTest.lua

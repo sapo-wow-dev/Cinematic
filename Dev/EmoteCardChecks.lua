@@ -139,7 +139,7 @@ end
 -- tray behind them, and a text or picture running over another frame or the card's edge.
 -- STRICT looks (the restyled ones) fail on each; the others only say so as a note, until
 -- they are restyled too.
-local STRICT = { classic2 = true, parchment = true, bubble = true, subtitle = true, banner = true, wheel = true,
+local STRICT = { classic2 = true, classiciron = true, quest = true, parchment = true, bubble = true, subtitle = true, banner = true, wheel = true,
 	lootgold = true, lootsilver = true, recipe = true, scroll = true, lootwin = true, cosmetic = true }
 local ROUND = { "Tooltip-Border", "Tooltips", "DialogBox-Gold-Border" } -- (edge files with rounded corners)
 local function Rounded(info)
@@ -181,7 +181,7 @@ local function Shape(card, case)
 	end
 	-- Hanging in the air: each emote inside some backing (the tray, panel, art or bubble).
 	local backings = {}
-	for _, frame in ipairs({ card.tray, card.panel, card.bubble, card.art }) do
+	for _, frame in ipairs({ card.tray, card.panel, card.bubble, card.art, card.quest }) do
 		if frame and frame:IsShown() and (frame ~= card.panel or panelInfo or panelRound) and Rect(frame) then
 			backings[#backings + 1] = Rect(frame)
 		end
@@ -245,6 +245,22 @@ local function Shape(card, case)
 		end
 		-- (The name on the line: a wrapped name ran onto "thanks you." in the loot window, run q2ff3.)
 		if boxes.name and boxes.line and Overlap(boxes.name, boxes.line) then bad[#bad + 1] = "overlap: the name runs into the line" end
+		-- (The quest window: the name whole in the title bar, clear of the ring and the close
+		-- button; the line clear of the ring; no emote on either.)
+		if look == "quest" then
+			local ring = card.portrait:IsShown() and Rect(card.portrait) or nil
+			local close = card.close:IsShown() and Rect(card.close) or nil
+			for _, key in ipairs({ "name", "line" }) do
+				if boxes[key] and ring and Overlap(boxes[key], ring) then bad[#bad + 1] = "overlap: the " .. key .. " covers the face" end
+				if boxes[key] and close and Overlap(boxes[key], close) then bad[#bad + 1] = "overlap: the " .. key .. " covers the close button" end
+			end
+			if Cut(card.name) then bad[#bad + 1] = "overlap: the name is cut short in the title bar" end
+			for _, each in ipairs(Buttons(card)) do
+				local rect = Rect(each.button)
+				if rect and ring and Overlap(rect, ring) then bad[#bad + 1] = "overlap: " .. tostring(each.text:GetText()) .. " covers the face" end
+				if rect and boxes.line and Overlap(rect, boxes.line) then bad[#bad + 1] = "overlap: " .. tostring(each.text:GetText()) .. " covers the line" end
+			end
+		end
 	end
 	-- Overlapping: the texts and the face over each other, and nothing within 4 of the card's rounded edge.
 	local face = card.portrait:IsShown() and Rect(card.portrait) or nil
@@ -259,7 +275,7 @@ local function Shape(card, case)
 		end
 		if box and card.tray:IsShown() and Overlap(box, Rect(card.tray)) then bad[#bad + 1] = "overlap: the " .. key .. " runs into the tray" end
 	end
-	if face and edge and card.art and not card.art:IsShown() and not Holds(edge, face) and look ~= "bubble" then
+	if face and edge and card.art and not card.art:IsShown() and not Holds(edge, face) and look ~= "bubble" and look ~= "quest" then
 		bad[#bad + 1] = "overlap: the face touches the card's edge"
 	end
 	-- (A line cut to "..." : what the first Classic did at 150% on a long one.)

@@ -43,9 +43,9 @@ ns.HideThemeSlice = function(frame) rawset(frame, "_round", nil) end
 
 -- The looks, in the menu's order (the game-art looks' sheets are in the
 -- build's art, so none falls back to Classic here).
-local LOOKS = { "classic2", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
+local LOOKS = { "classic2", "quest", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
 	"lootgold", "lootsilver", "recipe", "scroll", "lootwin", "cosmetic" }
-local NAMES = { classic2 = "Classic", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
+local NAMES = { classic2 = "Classic", quest = "Quest window", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble", subtitle = "Subtitle",
 	banner = "Banner", wheel = "Wheel", lootgold = "Loot toast", lootsilver = "Item received", recipe = "Recipe toast",
 	scroll = "Achievement scroll", lootwin = "Loot window", cosmetic = "Cosmetic toast" }
 -- (The in-game test's two sets: the thank card's own three, six of the longest names.)
@@ -70,6 +70,24 @@ local CASES = {
 	{ id = "pad100", name = "100%, gamepad icons", size = 1, emotes = LONG, pad = true },
 	{ id = "pad150", name = "150%, gamepad icons", size = 1.5, emotes = LONG, pad = true },
 }
+
+-- (The Quest window's art: the sizes and sheet spots the game gave, run qe7ae, and its frame's
+-- corners as plain textures. Without them the card would fall back to Classic.)
+-- luacheck: globals C_Texture NineSliceUtil
+C_Texture = C_Texture or {}
+local atlasWas = C_Texture.GetAtlasInfo
+C_Texture.GetAtlasInfo = function(atlas)
+	-- (Only the quest window's: any other atlas answered turned the timer's cast bar on here too.)
+	if not (atlas == "QuestBG-Parchment" or atlas:find("Metal", 1, true)) then return atlasWas and atlasWas(atlas) end
+	local portrait = atlas:find("Portrait", 1, true) ~= nil
+	return { width = atlas == "QuestBG-Parchment" and 299 or 95, height = atlas == "QuestBG-Parchment" and 407 or 95,
+		file = portrait and 2 or 1, leftTexCoord = 0.001, rightTexCoord = 0.293, topTexCoord = 0.001, bottomTexCoord = 0.398 }
+end
+NineSliceUtil = { ApplyLayoutByName = function(frame)
+	for _, part in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner" }) do
+		frame[part] = frame:CreateTexture()
+	end
+end }
 
 if ns.EmoteCardChecks == nil then error("Dev/EmoteCardChecks.lua is not loaded (CinematicDev.toc)") end
 local realOpt, realLook = ns.EmoteOpt, ns.StyleLook

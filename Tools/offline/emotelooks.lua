@@ -19,7 +19,7 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" (" .. tostring(detail) .. ")") or ""))
 end
 
-local OLD = { "classic2", "classic", "parchment", "bubble", "subtitle", "banner", "wheel" }
+local OLD = { "classic2", "classiciron", "classic", "parchment", "bubble", "subtitle", "banner", "wheel" }
 -- (Each art look: the card's width it must have, and whether it has a frame over the face.)
 local ART = {
 	lootgold = { w = 303, framed = true }, lootsilver = { w = 307, framed = true }, recipe = { w = 309 },
@@ -64,26 +64,45 @@ do
 	Check("classic2: the panel is the round art (or the gold dialog edge where that is out)", card.panel.emoteRound == true
 		or (info and tostring(info.edgeFile):find("DialogBox-Gold-Border", 1, true) ~= nil))
 	Check("classic2: the tray is shown", card and card.tray:IsShown())
-	-- (A rim like the minimap's from the game's chipped gold box, 2026-12-19: outer band, white
-	-- strip, inner band; off in every other look.)
+	-- (2026-12-19, the user picked mock C: the chamfered metal box on the minimap border sheet, tinted
+	-- bronze, one copy; off in every other look.)
 	local function Worn()
 		local n = 0
-		for _, each in ipairs(card.panel.wornEdge or {}) do if each[1]:IsShown() then n = n + 1 end end
+		for _, piece in ipairs(card.panel.wornEdge or {}) do if piece:IsShown() then n = n + 1 end end
 		return n
 	end
-	Check("classic2: the rim's 80 pieces shown", Worn() == 80, Worn())
+	Check("classic2: the rim's 8 pieces shown", Worn() == 8, Worn())
 	do
-		-- (Lit from the top left: the outer band's top brighter than its bottom, the inner's the other way.)
-		local function Tone(layerStart, side) return card.panel.wornEdge[layerStart + side][3][1] end
-		Check("classic2: outer band light on top, dark at the bottom", Tone(0, 2) > Tone(0, 7))
-		Check("classic2: inner band dark on top, light at the bottom", Tone(24, 2) < Tone(24, 7))
+		local worn = ns.EMOTE_WORN
+		Check("classic2: the rim is the minimap sheet's box", worn.art.file:find("UI%-Minimap%-Border") ~= nil)
+		Check("classic2: the rim is bronze", worn.color[1] > worn.color[2] and worn.color[2] > worn.color[3])
 	end
 	for _, other in ipairs({ "banner", "classic", "parchment" }) do
 		LayOut(other)
 		Check(other .. " after classic2: no worn border", Worn() == 0, Worn())
 	end
 	LayOut("classic2")
-	Check("classic2 again: the worn border is back", Worn() == 80, Worn())
+	Check("classic2 again: the worn border is back", Worn() == 8, Worn())
+	-- (The weathered background: parchment on Classic, iron on Classic iron, none elsewhere.)
+	local function Back()
+		local n = 0
+		for _, t in ipairs(card.panel.backPieces or {}) do if t:IsShown() then n = n + 1 end end
+		return card.panel.backKind, n
+	end
+	-- (The stand-in lays nothing out: the card's panel given a size.)
+	card.panel.GetWidth, card.panel.GetHeight = function() return 300 end, function() return 180 end
+	for _, case in ipairs({ { "classic2", "parchment" }, { "classiciron", "iron" }, { "classic2", "parchment" } }) do
+		LayOut(case[1])
+		local kind, n = Back()
+		Check(case[1] .. ": its background is " .. case[2] .. ", drawn", kind == case[2] and n >= 13, tostring(kind) .. " " .. n)
+		Check(case[1] .. ": the worn border too", Worn() == 8, Worn())
+	end
+	for _, other in ipairs({ "classic", "parchment", "banner" }) do
+		LayOut(other)
+		local kind, n = Back()
+		Check(other .. " after Classic: no background", kind == nil and n == 0, tostring(kind) .. " " .. n)
+	end
+	LayOut("classic2")
 	-- (2026-12-18, the user: "use old game buttons": Classic's emotes are the game's own buttons again,
 	-- in the tray; no word buttons.)
 	local gameButtons = 0
@@ -135,6 +154,144 @@ for look, want in pairs(ART) do
 	-- (A look after an old one, and an old one after it: nothing left over.)
 	local _, _, again = LayOut("classic")
 	Check(look .. ": then Classic shows no art", again and not again.art:IsShown() and not again.artFrame:IsShown())
+end
+
+-- The trays' worn rim and grain, and the toast looks' parchment emotes (2026-12-19, the user:
+-- "too clean"; mock B's tray with E's buttons).
+do
+	local function Sized(frame, w, h)
+		frame.GetWidth, frame.GetHeight = function() return w end, function() return h end
+	end
+	local function Kind(frame)
+		local n = 0
+		for _, t in ipairs(frame.backPieces or {}) do if t:IsShown() then n = n + 1 end end
+		return frame.backKind, n
+	end
+	local function Rim(frame)
+		local n = 0
+		for _, piece in ipairs(frame.wornEdge or {}) do if piece:IsShown() then n = n + 1 end end
+		return n
+	end
+	local _, _, card = LayOut("scroll")
+	Sized(card.tray, 290, 48)
+	for _, word in ipairs(card.words) do Sized(word.pill, 100, 22) end
+	for _, case in ipairs({ { "classic2", "tray" }, { "classiciron", "trayIron" }, { "lootgold", "tray", "button" },
+		{ "lootsilver", "tray", "button" }, { "recipe", "tray", "button" }, { "scroll", "tray", "button" },
+		{ "cosmetic", "trayPurple", "buttonPurple" }, { "banner" }, { "lootwin" }, { "parchment" }, { "scroll", "tray", "button" } }) do
+		local look, tray, button = case[1], case[2], case[3]
+		LayOut(look)
+		local kind, n = Kind(card.tray)
+		if tray then
+			Check(look .. ": tray grain " .. tray .. ", worn rim", kind == tray and n >= 9 and Rim(card.tray) == 8,
+				tostring(kind) .. " " .. n .. ", rim " .. Rim(card.tray))
+		else
+			Check(look .. ": no tray shown", not card.tray:IsShown())
+		end
+		local pills, good = 0, 0
+		for _, word in ipairs(card.words) do
+			if word:IsShown() and word.pill:IsShown() then
+				pills = pills + 1
+				local k, pieces = Kind(word.pill)
+				if k == button and (button and pieces >= 9 or not button and pieces == 0) then good = good + 1 end
+			end
+		end
+		Check(look .. ": its rounded emotes " .. (button or "plain"), good == pills and (not button or pills > 0),
+			good .. " of " .. pills)
+	end
+end
+
+-- The Quest window (2026-12-19): the game's quest window at a card's size.
+do
+	-- (The stand-in has neither the atlases nor the frame layouts: without them, Classic.)
+	local slices = _G.NineSliceUtil
+	local _, _, card = LayOut("quest")
+	Check("quest: a client without the art shows Classic", card and card.quest == nil and card.tray:IsShown())
+	C_Texture = C_Texture or {} -- luacheck: ignore 111 112 121 122 142 143
+	local was = C_Texture.GetAtlasInfo -- luacheck: ignore 113 143
+	C_Texture.GetAtlasInfo = function() -- luacheck: ignore 112 122 142
+		return { width = 299, height = 407, file = 1, leftTexCoord = 0.001, rightTexCoord = 0.293,
+			topTexCoord = 0.001, bottomTexCoord = 0.398 }
+	end
+	local layouts = {}
+	_G.NineSliceUtil = { ApplyLayoutByName = function(frame, name)
+		layouts[#layouts + 1] = name
+		for _, part in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner" }) do
+			frame[part] = frame:CreateTexture()
+		end
+	end }
+	local ok, err
+	ok, err, card = LayOut("quest")
+	Check("quest: lays out", ok and card and card.quest ~= nil, err)
+	if card and card.quest then
+		Check("quest: its frame shown, no tray, no rim", card.quest:IsShown() and not card.tray:IsShown() and not card.panel:IsShown())
+		Check("quest: 16 pieces of parchment", #card.quest.paper == 16, #card.quest.paper)
+		Check("quest: the portrait frame", layouts[1] == "PortraitFrameTemplate", layouts[1])
+		Check("quest: the line capitalized", (card.line:GetText() or ""):match("^%l") == nil, card.line:GetText())
+		Check("quest: no class ring over the frame's own", not card.ring:IsShown())
+		Check("quest: the game's buttons", Shown(card.buttons) > 0 and Shown(card.words) == 0)
+		Check("quest: 300 wide", card.given and card.given[1] == 300, card.given and card.given[1])
+		db.emoteVisionPortrait = false
+		LayOut("quest")
+		Check("quest, no portrait: the other frame", layouts[2] == "ButtonFrameTemplateNoPortrait"
+			and card.quest.edges[false]:IsShown() and not card.quest.edges[true]:IsShown(), layouts[2])
+		db.emoteVisionPortrait = true
+		LayOut("quest")
+		Check("quest: each frame made once", #layouts == 2, #layouts)
+		LayOut("classic2")
+		Check("quest then Classic: the quest frame put away", not card.quest:IsShown() and card.tray:IsShown())
+	end
+	C_Texture.GetAtlasInfo, _G.NineSliceUtil = was, slices -- luacheck: ignore 112 122 142
+end
+
+-- The timer as a slim cast bar (2026-12-19): the looks with a tray, in the card's color.
+do
+	C_Texture = C_Texture or {} -- luacheck: ignore 111 112 121 122 142 143
+	local was = C_Texture.GetAtlasInfo -- luacheck: ignore 113 143
+	-- (The stand-in keeps no size: what the bar is last given is written down.)
+	local given = {}
+	local function Timer(look)
+		local _, _, card = LayOut(look)
+		local bar = card.bar
+		if not bar.written then
+			bar.written = true
+			bar.SetHeight = function(_, h) given.h = h end
+			bar.SetWidth = function(_, w) given.w = w end
+			bar.SetTexCoord = function(_, _, right) given.right = right end
+		end
+		local ok, err
+		ok, err, card = LayOut(look)
+		return ok and card, err
+	end
+	-- (A client without the atlases: the thin line, as before.)
+	ns.EMOTE_CAST.info = nil
+	C_Texture.GetAtlasInfo = function() end -- luacheck: ignore 112 122 142
+	local card = Timer("lootgold")
+	Check("no cast bar art: the thin line", card and given.h == 2 and not (card.castBack and card.castBack:IsShown()), given.h)
+	ns.EMOTE_CAST.info = nil
+	C_Texture.GetAtlasInfo = function() -- luacheck: ignore 112 122 142
+		return { width = 6, height = 22, file = 1, leftTexCoord = 0.2, rightTexCoord = 0.6, topTexCoord = 0.1, bottomTexCoord = 0.2 }
+	end
+	for _, look in ipairs({ "classic2", "classiciron", "lootgold", "lootsilver", "recipe", "scroll", "cosmetic" }) do
+		card = Timer(look)
+		Check(look .. ": a slim cast bar", card and given.h == 8 and card.castBack and card.castBack:IsShown()
+			and card.castFrame:IsShown() and card.castPip:IsShown(), given.h)
+		if card and card.castBack then
+			ns.EmoteDrain(card, 1)
+			local whole = given.w
+			Check(look .. ": whole, the whole fill", math.abs(whole - card.barWidth) < 0.5 and math.abs(given.right - 0.6) < 0.001,
+				tostring(whole) .. " " .. tostring(given.right))
+			ns.EmoteDrain(card, 0.5)
+			Check(look .. ": half gone, the fill cut at half", math.abs(given.w - whole / 2) < 0.5
+				and math.abs(given.right - 0.4) < 0.001, tostring(given.w) .. " " .. tostring(given.right))
+		end
+	end
+	for _, look in ipairs({ "classic", "parchment", "bubble", "subtitle", "banner", "lootwin" }) do
+		card = Timer(look)
+		Check(look .. ": keeps the thin line", card and given.h == 2
+			and not (card.castBack and card.castBack:IsShown()), given.h)
+	end
+	ns.EMOTE_CAST.info = nil
+	C_Texture.GetAtlasInfo = was -- luacheck: ignore 112 122 142
 end
 
 -- A client without the sheet: Classic.

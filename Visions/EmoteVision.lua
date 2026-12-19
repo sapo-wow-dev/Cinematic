@@ -720,7 +720,7 @@ local LOOKS = {
 	-- one under it, from 2026-12-18: a rounded panel, the emotes as rounded buttons in a
 	-- rounded tray, and nothing hanging in the air.)
 	classic = { layout = "left", width = 300, panel = "visions", buttons = "panel", bar = GOLD, close = true },
-	classic2 = { layout = "left", width = 300, panel = "rounded", worn = true, buttons = "panel", tray = true, fitText = true, bar = GOLD, barInset = 6,
+	classic2 = { layout = "left", width = 300, panel = "rounded", worn = true, back = "parchment", trayBack = "tray", buttons = "panel", tray = true, fitText = true, bar = GOLD, barInset = 6, castColor = { 1, 0.82, 0.35 },
 		close = true, closeAt = { -7, -7 }, tab = { 0.17, 0.13, 0.07, 1 }, tabEdge = { 0.85, 0.68, 0.25 }, link = GOLD },
 	-- (Its words nearly black-brown: lighter browns were hard to read on the paper.)
 	parchment = { layout = "left", width = 290, fitText = true, buttons = "pill", tab = { 0.5, 0.34, 0.14, 0.35 }, close = true,
@@ -740,6 +740,11 @@ local LOOKS = {
 		tab = { 0.16, 0.12, 0.06, 1 }, tabEdge = { 0.85, 0.68, 0.25 }, headingColor = { 0.79, 0.64, 0.29 },
 		panel = "rounded",
 		name = { 1, 1, 1 }, line = { 0.75, 0.71, 0.6 }, link = { 0.79, 0.64, 0.29 }, bar = { 0.79, 0.64, 0.29 } },
+	-- (The game's quest window, at a card's size: its portrait frame, their name in the title
+	-- bar, the words on its parchment. See ns.EmoteQuestFrame.)
+	quest = { layout = "quest", width = 300, buttons = "panel", bar = GOLD, close = true, closeAt = { 3, 2 }, closeScale = 1,
+		face = 58, name = { 1, 0.82, 0 }, line = { 0.14, 0.08, 0.02 },
+		lineFont = "Fonts\\MORPHEUS.TTF" },
 	wheel = { layout = "wheel", width = 200, fitText = true, buttons = "pill", fit = true, face = 56, outline = true,
 		tab = { 0.1, 0.08, 0.05, 0.95 }, tabEdge = { 0.85, 0.68, 0.25 }, link = GOLD },
 }
@@ -763,21 +768,25 @@ do
 	local TRAY_PURPLE = { fill = { 0.11, 0.045, 0.16, 0.95 }, edge = EDGE_PURPLE }
 	local TRAY_DARK, TRAY_BROWN ={ fill = { 0.04, 0.03, 0.02, 0.95 }, edge = EDGE }, { fill = { 0.1, 0.065, 0.03, 0.95 }, edge = EDGE_BROWN }
 	LOOKS.lootgold = { layout = "art", textBottom = 60, buttons = "pill", tab = PILL_DARK, tabEdge = EDGE, tray = TRAY_DARK, link = WORDS, bar = WORDS,
+		castColor = { 1, 0.78, 0.12 }, trayBack = "tray", tabBack = "button",
 		art = { file = LOOT, w = 1024, h = 256, box = { 585, 82, 818, 135 }, scale = 1.3 }, padTop = 4,
 		frame = { file = LOOT, w = 1024, h = 256, box = { 750, 146, 808, 203 }, scale = 0.9, x = 10, y = 9 },
 		face = 40, faceAt = { 16, 15 }, text = { x = 74, hy = 8, ny = 28 }, heading = true, headingColor = WORDS,
 		name = { 1, 1, 1 }, line = { 0.85, 0.8, 0.7 } }
 	LOOKS.lootsilver = { layout = "art", textBottom = 78, buttons = "pill", tab = PILL_DARK, tabEdge = EDGE, tray = TRAY_DARK, link = WORDS, bar = WORDS,
+		castColor = { 0.82, 0.86, 0.94 }, trayBack = "tray", tabBack = "button",
 		art = { file = LOOT, w = 1024, h = 256, box = { 300, 158, 556, 235 }, scale = 1.2 },
 		frame = { file = LOOT, w = 1024, h = 256, box = { 949, 3, 1006, 60 }, scale = 0.95, x = 18, y = 19 },
 		face = 40, faceAt = { 25, 26 }, text = { x = 90, hy = 14, ny = 38 }, textRight = 24, heading = true,
 		headingFixed = "You received", headingColor = { 0.9, 0.88, 0.8 },
 		name = { 0.78, 0.45, 1 }, line = { 0.85, 0.8, 0.7 } }
-	LOOKS.recipe = { layout = "art", textBottom = 69, buttons = "pill", tab = PILL_BROWN, tabEdge = EDGE_BROWN, tray = TRAY_BROWN, link = WORDS, bar = WORDS,
+	LOOKS.recipe = { layout = "art", textBottom = 69, buttons = "pill", tab = PILL_BROWN, tabEdge = EDGE, tray = TRAY_BROWN, link = WORDS, bar = WORDS,
+		castColor = { 0.9, 0.62, 0.3 }, trayBack = "tray", tabBack = "button",
 		art = { file = "Interface\\LootFrame\\RecipeToast", w = 512, h = 128, box = { 3, 5, 312, 90 }, scale = 1 },
 		face = 52, faceAt = { 21, 14 }, text = { x = 88, hy = 10, ny = 30 }, textRight = 24, heading = true, headingColor = WORDS,
 		name = { 1, 1, 1 }, line = { 0.9, 0.85, 0.75 } }
-	LOOKS.scroll = { layout = "art", textBottom = 66, buttons = "pill", tab = PILL_BROWN, tabEdge = EDGE_BROWN, tray = TRAY_BROWN, link = WORDS, bar = WORDS,
+	LOOKS.scroll = { layout = "art", textBottom = 66, buttons = "pill", tab = PILL_BROWN, tabEdge = EDGE, tray = TRAY_BROWN, link = WORDS, bar = WORDS,
+		castColor = { 1, 0.82, 0.38 }, trayBack = "tray", tabBack = "button",
 		art = { file = "Interface\\AchievementFrame\\UI-Achievement-Alert-Background", w = 512, h = 128,
 			box = { 2, 2, 312, 90 }, scale = 1 },
 		frame = { file = "Interface\\AchievementFrame\\UI-Achievement-IconFrame", w = 128, h = 128,
@@ -791,10 +800,78 @@ do
 		stack = { x = 23, y = 77, w = 148, h = 21, pitch = 25 },
 		name = { 1, 1, 1 }, line = { 0.85, 0.8, 0.7 } }
 	LOOKS.cosmetic = { layout = "art", textBottom = 75, buttons = "pill", tab = PILL_PURPLE, tabEdge = EDGE_PURPLE, tray = TRAY_PURPLE, link = { 0.95, 0.85, 1 }, bar = EDGE_PURPLE,
+		castColor = { 0.78, 0.55, 1 }, trayBack = "trayPurple", tabBack = "buttonPurple", rim = { 0.85, 0.62, 1 },
 		art = { file = "Interface\\LootFrame\\CosmeticToast", w = 512, h = 128, box = { 2, 3, 302, 106 }, scale = 1 },
 		face = 52, faceAt = { 34, 25 }, text = { x = 96, hy = 26, ny = 40 }, textRight = 38, nameSize = 14, heading = true,
 		headingColor = { 0.92, 0.75, 1 }, name = { 1, 1, 1 }, line = { 0.9, 0.85, 0.95 } }
 end
+-- The timer as a slim cast bar in the card's color (the looks with a tray, style.castColor),
+-- from the game's own cast bar art; a client without it keeps the thin line. On ns: this
+-- chunk is at the local cap. The atlases are looked up once; the textures made once a card.
+ns.EMOTE_CAST = { height = 8, fill = "ui-castingbar-filling-standard", back = "ui-castingbar-background",
+	frame = "ui-castingbar-frame", pip = "ui-castingbar-pip" }
+function ns.EmoteCastArt()
+	local art = ns.EMOTE_CAST
+	if art.info == nil then
+		local info = C_Texture and C_Texture.GetAtlasInfo
+		local fill, pip = info and info(art.fill), info and info(art.pip)
+		art.info = fill and pip and info(art.back) and info(art.frame) and fill.leftTexCoord
+			and { fill = fill, pip = pip } or false
+	end
+	return art.info
+end
+-- The timer with left (1 whole, 0 gone) of its width: the cast fill is cut, not squeezed.
+function ns.EmoteDrain(c, left)
+	c.bar:SetWidth(math.max(1, (c.barWidth or 100) * left))
+	local fill = c.barFill
+	if fill then
+		c.bar:SetTexCoord(fill.leftTexCoord, fill.leftTexCoord + (fill.rightTexCoord - fill.leftTexCoord) * left,
+			fill.topTexCoord, fill.bottomTexCoord)
+	end
+end
+-- Dresses c.bar (placed and sized by the layout) as the style's timer.
+function ns.EmoteCastBar(c, style)
+	local art = style.castColor and style.bar and ns.EmoteCastArt()
+	local back, edge, pip = c.castBack, c.castFrame, c.castPip
+	if not art then
+		if c.barFill then
+			c.barFill = nil
+			c.bar:SetTexCoord(0, 1, 0, 1)
+			c.bar:SetDesaturated(false)
+			c.bar:SetVertexColor(1, 1, 1, 1)
+		end
+		if style.bar then c.bar:SetColorTexture(style.bar[1], style.bar[2], style.bar[3], 0.8) end
+		c.bar:SetHeight(2)
+		if back then back:Hide() edge:Hide() pip:Hide() end
+		return
+	end
+	local names, color = ns.EMOTE_CAST, style.castColor
+	if not back then
+		back = c.front:CreateTexture(nil, "ARTWORK", nil, -1)
+		edge = c.front:CreateTexture(nil, "ARTWORK", nil, 1)
+		pip = c.front:CreateTexture(nil, "OVERLAY")
+		back:SetAtlas(names.back)
+		edge:SetAtlas(names.frame)
+		pip:SetAtlas(names.pip)
+		pip:SetDesaturated(true)
+		back:SetPoint("BOTTOMLEFT", c.bar, "BOTTOMLEFT")
+		edge:SetPoint("TOPLEFT", back, "TOPLEFT", -1, 1)
+		edge:SetPoint("BOTTOMRIGHT", back, "BOTTOMRIGHT", 1, -1)
+		pip:SetPoint("CENTER", c.bar, "RIGHT")
+		pip:SetSize(16 * (art.pip.width or 6) / (art.pip.height or 22), 16)
+		c.castBack, c.castFrame, c.castPip = back, edge, pip
+	end
+	c.barFill = art.fill
+	c.bar:SetTexture(art.fill.file)
+	c.bar:SetDesaturated(true)
+	c.bar:SetVertexColor(color[1], color[2], color[3], 1)
+	c.bar:SetHeight(names.height)
+	pip:SetVertexColor(color[1], color[2], color[3], 1)
+	back:SetSize(c.barWidth or 100, names.height)
+	back:Show() edge:Show() pip:Show()
+	ns.EmoteDrain(c, 1)
+end
+
 -- A text smaller a point at a time till it fits: its words no wider than room
 -- and, with a bottom, its last line ending above it (top: where it starts,
 -- the same way). At a big text size the art looks' line wrapped onto the
@@ -835,13 +912,21 @@ function ns.EmoteArtPiece(texture, piece)
 	texture:SetSize(w, h)
 	return w, h
 end
-local LOOK_ORDER = { "classic2", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
+-- (Classic iron: Classic's card on pitted iron.)
+LOOKS.classiciron = {}
+for key, value in pairs(LOOKS.classic2) do LOOKS.classiciron[key] = value end
+LOOKS.classiciron.back = "iron"
+LOOKS.classiciron.trayBack = "trayIron"
+local LOOK_ORDER = { "classic2", "classiciron", "quest", "classic", "parchment", "bubble", "subtitle", "banner", "wheel",
 	"lootgold", "lootsilver", "recipe", "scroll", "lootwin", "cosmetic" }
-local LOOK_NAMES = { classic2 = "Classic", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble",
+local LOOK_NAMES = { classic2 = "Classic", classiciron = "Classic iron", quest = "Quest window", classic = "Classic (old)", parchment = "Parchment letter", bubble = "Speech bubble",
 	subtitle = "Subtitle", banner = "Banner", wheel = "Wheel", lootgold = "Loot toast", lootsilver = "Item received",
 	recipe = "Recipe toast", scroll = "Achievement scroll", lootwin = "Loot window", cosmetic = "Cosmetic toast" }
 local LOOK_TIPS = {
-	classic2 = "A dark panel with rounded corners, and the emotes as rounded buttons in a tray under the words.",
+	classic2 = "Burnt parchment in a worn metal rim, and the emotes as rounded buttons in a tray under the words.",
+	classiciron = "As Classic, on pitted iron.",
+	quest = "The game's quest window at a card's size: their face in the ring, their name in the title bar, " ..
+		"the words on torn parchment.",
 	classic = "The first Classic: a dark panel with the Visions Style border and the emotes as the game's buttons.",
 	parchment = "A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes " ..
 		"on brown tabs.",
@@ -891,6 +976,7 @@ local Hide, Next
 local function LookNow()
 	local style = LOOKS[ns.EmoteOpt("emoteVisionLook")] or LOOKS.classic2
 	if style.art and not ns.EmoteArtOk(style) then return LOOKS.classic2 end
+	if style.layout == "quest" and not ns.EmoteQuestOk() then return LOOKS.classic2 end
 	return style
 end
 
@@ -930,103 +1016,297 @@ function ns.EmoteRounded(frame, fill, edge, corner)
 	return true
 end
 
--- Classic's border: a rim like the minimap ring's, made of the game's own
--- chipped gold box (a piece of its neutral frame sheet) drawn three times, one
--- inside another: a band, a thin white strip, a band. Lit from the top left:
--- there the outer band is tan and the inner brown, at the bottom right they
--- swap. color: Visions Style's line color in place of the tan. on false: taken
--- off. Gives whether it drew (false: a client without the sheet keeps the
--- plain line). Each piece: its corners kept their size, its sides stretched.
--- A dim line is brought up by adding copies on. 80 textures made once a card;
--- nothing per frame.
-do
-	local LIGHT, MID, DARK = { 1, 1, 1 }, { 0.78, 0.68, 0.62 }, { 0.55, 0.42, 0.36 }
-	local CREAM = { 0.96, 0.88, 0.74 }
-	-- (A band's copies: the gold twice, then greyed and added for the tan.)
-	local BAND = { { 1, 1, 1 }, { 1, 1, 1 }, { 0.6, 0.55, 0.5, grey = true } }
-	local WHITE = { CREAM, CREAM, CREAM, CREAM }
-	for _, pass in ipairs(WHITE) do pass.grey = true end
-	-- (The eight pieces in order: top left, top, top right, left, right, bottom
-	-- left, bottom, bottom right.)
-	local OUTER = { LIGHT, LIGHT, MID, LIGHT, DARK, MID, DARK, DARK }
-	local INNER = { DARK, DARK, MID, DARK, LIGHT, MID, LIGHT, LIGHT }
-	local STRIP = { LIGHT, LIGHT, LIGHT, LIGHT, MID, LIGHT, MID, MID }
-	-- (inset: how far inside the card's edge the line's middle sits; scale: how
-	-- big the art is drawn, so how thick its line is. Drawn in this order.)
-	ns.EMOTE_WORN = { art = { file = "Interface\\FrameGeneral\\UIFrameNeutral" },
-		box = { 258, 592, 645, 797 }, sheet = 1024, corner = 24, line = 8.3,
-		layers = {
-			{ inset = 2, scale = 1.8, passes = BAND, tones = OUTER },
-			{ inset = 6, scale = 1.8, passes = BAND, tones = INNER },
-			{ inset = 4, scale = 1, passes = WHITE, tones = STRIP },
-		} }
-end
+-- Classic's border: the chamfered metal box on the game's minimap border
+-- sheet (the zone name's), tinted bronze: its corners kept their shape, its
+-- sides stretched. The art brings its own light and dark. color: Visions
+-- Style's line color in place of the bronze. on false: taken off. Gives
+-- whether it drew (false: a client without the sheet keeps the plain line).
+-- 8 textures made once a card; nothing per frame.
+-- (box: the art's pixels on the sheet; corner: of those, a corner's side;
+-- size: that corner on the card; out: how far past the card's edge.)
+ns.EMOTE_WORN = { art = { file = "Interface\\Minimap\\UI-Minimap-Border" },
+	box = { 84, 1, 254, 26 }, sheet = 256, corner = 10, size = 14, out = 2.5,
+	color = { 1, 0.83, 0.54 } }
 local function MakeWornEdge(panel)
 	local worn = ns.EMOTE_WORN
 	local l, t, r, b = worn.box[1], worn.box[2], worn.box[3], worn.box[4]
 	local c, size = worn.corner, worn.sheet
 	local across = { l / size, (l + c) / size, (r - c) / size, r / size }
 	local down = { t / size, (t + c) / size, (b - c) / size, b / size }
-	local pieces, level = {}, -8
+	local pieces = {}
+	for row = 1, 3 do
+		for column = 1, 3 do
+			if not (row == 2 and column == 2) then
+				local piece = panel:CreateTexture(nil, "BORDER")
+				piece:SetTexture(worn.art.file)
+				piece:SetTexCoord(across[column], across[column + 1], down[row], down[row + 1])
+				if ns.ThemeNoSnap then ns.ThemeNoSnap(piece) end
+				pieces[#pieces + 1] = piece
+			end
+		end
+	end
+	local tl, top, tr, left, right, bl, bottom, br = unpack(pieces)
+	local out = worn.out
+	tl:SetPoint("TOPLEFT", -out, out)
+	tr:SetPoint("TOPRIGHT", out, out)
+	bl:SetPoint("BOTTOMLEFT", -out, -out)
+	br:SetPoint("BOTTOMRIGHT", out, -out)
+	for _, piece in ipairs({ tl, tr, bl, br }) do piece:SetSize(worn.size, worn.size) end
 	local function Between(piece, a, aPoint, z, zPoint)
 		piece:SetPoint("TOPLEFT", a, aPoint)
 		piece:SetPoint("BOTTOMRIGHT", z, zPoint)
 	end
-	for _, layer in ipairs(worn.layers) do
-		local out, corner = worn.line * layer.scale - layer.inset, c * layer.scale
-		for index, pass in ipairs(layer.passes) do
-			local p = {}
-			for row = 1, 3 do
-				for column = 1, 3 do
-					if not (row == 2 and column == 2) then
-						local piece = panel:CreateTexture(nil, "BORDER", nil, level)
-						piece:SetTexture(worn.art.file)
-						piece:SetTexCoord(across[column], across[column + 1], down[row], down[row + 1])
-						if index > 1 then piece:SetBlendMode("ADD") end
-						if ns.ThemeNoSnap then ns.ThemeNoSnap(piece) end
-						p[#p + 1] = piece
-						pieces[#pieces + 1] = { piece, pass, layer.tones[#p] }
-					end
-				end
-			end
-			level = level + 1
-			local tl, top, tr, left, right, bl, bottom, br = unpack(p)
-			tl:SetPoint("TOPLEFT", -out, out)
-			tr:SetPoint("TOPRIGHT", out, out)
-			bl:SetPoint("BOTTOMLEFT", -out, -out)
-			br:SetPoint("BOTTOMRIGHT", out, -out)
-			for _, piece in ipairs({ tl, tr, bl, br }) do piece:SetSize(corner, corner) end
-			Between(top, tl, "TOPRIGHT", tr, "BOTTOMLEFT")
-			Between(left, tl, "BOTTOMLEFT", bl, "TOPRIGHT")
-			Between(right, tr, "BOTTOMLEFT", br, "TOPRIGHT")
-			Between(bottom, bl, "TOPRIGHT", br, "BOTTOMLEFT")
-		end
-	end
+	Between(top, tl, "TOPRIGHT", tr, "BOTTOMLEFT")
+	Between(left, tl, "BOTTOMLEFT", bl, "TOPRIGHT")
+	Between(right, tr, "BOTTOMLEFT", br, "TOPRIGHT")
+	Between(bottom, bl, "TOPRIGHT", br, "BOTTOMLEFT")
 	return pieces
 end
 function ns.EmoteWornEdge(panel, on, color)
 	if not (on and ns.EmoteArtOk(ns.EMOTE_WORN)) then
-		for _, each in ipairs(panel.wornEdge or {}) do each[1]:Hide() end
+		for _, piece in ipairs(panel.wornEdge or {}) do piece:Hide() end
 		return false
 	end
 	panel.wornEdge = panel.wornEdge or MakeWornEdge(panel)
-	for _, each in ipairs(panel.wornEdge) do
-		local piece, pass, tone = each[1], each[2], each[3]
-		-- (A picked line color: every copy greyed and tinted to it; the strip stays white.)
-		local tint = color ~= nil and pass[1] ~= 0.96
-		local by = tint and color or pass
-		piece:SetDesaturated(tint or pass.grey == true)
-		piece:SetVertexColor(by[1] * tone[1], by[2] * tone[2], by[3] * tone[3], 1)
+	color = color or ns.EMOTE_WORN.color
+	for _, piece in ipairs(panel.wornEdge) do
+		piece:SetDesaturated(true)
+		piece:SetVertexColor(color[1], color[2], color[3], 1)
 		piece:Show()
 	end
 	return true
+end
+
+-- The weathered backgrounds, under the worn border: burnt parchment or pitted
+-- iron on Classic's card (back), a darker grain on a look's tray (trayBack) and
+-- scorched parchment on its rounded emotes (tabBack). The game's own art,
+-- tinted, over the border art's dark inside and just within its line, its
+-- corners cut as the border's. Iron tiles; the parchment's burnt edges are part
+-- of its art, so it is nine-sliced and keeps their width. Drawn again only when
+-- the frame's size or look changes; textures made once, nothing per frame:
+-- about 45 on a card or a tray, 13 (iron), 15 on each button.
+do
+	local PAPER = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal"
+	-- (near, far: the inset from the left and top, from the right and bottom;
+	-- cut: the corner's; slice: the burnt edge in the art, and on the frame;
+	-- least: no side as short as this.)
+	local function Paper(tint, corner, more)
+		local back = { art = { file = PAPER .. (more and more.colored and "" or "-Desaturated") },
+			w = 512, h = 256, slice = { art = 65, card = corner }, tint = tint, least = corner * 2 }
+		if more and more.button then back.near, back.far, back.cut = 2, 2, 1 end
+		return back
+	end
+	local function Iron(tint, least)
+		return { art = { file = "Interface\\BankFrame\\Bank-Background" }, w = 256, h = 256,
+			tint = { tint, tint, tint }, least = least }
+	end
+	ns.EMOTE_BACKS = {
+		parchment = Paper({ 0.829, 0.674, 0.492 }, 32),
+		iron = Iron(0.595, 64),
+		tray = Paper({ 0.62, 0.44, 0.26 }, 16),
+		trayIron = Iron(0.4, 16),
+		trayPurple = Paper({ 0.5, 0.3, 0.66 }, 16),
+		button = Paper({ 0.34, 0.34, 0.34 }, 9, { colored = true, button = true }),
+		buttonPurple = Paper({ 0.38, 0.2, 0.52 }, 9, { button = true }),
+	}
+end
+do
+	-- (Card units: the inset from the left and top, from the right and bottom, the corner's
+	-- cut; and the art's pixels per unit.)
+	local NEAR, FAR, CUT, TEXEL = 1.5, 3.5, 6, 1.2
+	local function HideFrom(pieces, first)
+		for i = first, #pieces do pieces[i]:Hide() end
+	end
+	-- The art's cells across or down: { from, to (card), from, to (art, 0-1) }.
+	local function Cells(back, long, art)
+		local s = back.slice
+		if not s then return { { 0, long, 0, long * TEXEL / art } } end
+		local e = s.art / art
+		return { { 0, s.card, 0, e }, { s.card, long - s.card, e, 1 - e }, { long - s.card, long, 1 - e, 1 } }
+	end
+	local function Draw(panel)
+		local back = panel.backKind and ns.EMOTE_BACKS[panel.backKind]
+		if not back then return end
+		local wide, high = panel:GetWidth() or 0, panel:GetHeight() or 0
+		if wide <= back.least or high <= back.least then return end -- (not sized yet)
+		local near, far, cut = back.near or NEAR, back.far or FAR, back.cut or CUT
+		if panel.backDrawn == panel.backKind and panel.backWide == wide and panel.backHigh == high then return end
+		panel.backDrawn, panel.backWide, panel.backHigh = panel.backKind, wide, high
+		-- The cut corners as one-unit strips, and the middle.
+		local rows = { { near, wide - far, near + cut, high - far - cut } }
+		for i = 0, cut - 1 do
+			rows[#rows + 1] = { near + cut - i, wide - far - cut + i, near + i, near + i + 1 }
+			rows[#rows + 1] = { near + cut - i, wide - far - cut + i, high - far - i - 1, high - far - i }
+		end
+		local across, down = Cells(back, wide, back.w), Cells(back, high, back.h)
+		local pieces, used = panel.backPieces, 0
+		for _, r in ipairs(rows) do
+			for _, a in ipairs(across) do
+				for _, d in ipairs(down) do
+					local x0, x1 = math.max(r[1], a[1]), math.min(r[2], a[2])
+					local y0, y1 = math.max(r[3], d[1]), math.min(r[4], d[2])
+					if x1 > x0 and y1 > y0 then
+						used = used + 1
+						local t = pieces[used]
+						if not t then
+							t = panel:CreateTexture(nil, "ARTWORK")
+							pieces[used] = t
+						end
+						local u, v = (a[4] - a[3]) / (a[2] - a[1]), (d[4] - d[3]) / (d[2] - d[1])
+						t:SetTexture(back.art.file, "REPEAT", "REPEAT")
+						t:SetTexCoord(a[3] + (x0 - a[1]) * u, a[3] + (x1 - a[1]) * u,
+							d[3] + (y0 - d[1]) * v, d[3] + (y1 - d[1]) * v)
+						t:SetVertexColor(back.tint[1], back.tint[2], back.tint[3], 1)
+						t:ClearAllPoints()
+						t:SetPoint("TOPLEFT", panel, "TOPLEFT", x0, -y0)
+						t:SetSize(x1 - x0, y1 - y0)
+						t:Show()
+					end
+				end
+			end
+		end
+		panel.backUsed = used
+		HideFrom(pieces, used + 1)
+	end
+	-- kind: a name in ns.EMOTE_BACKS; nil or false takes it off. A client without
+	-- the art keeps the plain dark fill.
+	function ns.EmoteCardBack(panel, kind)
+		local back = kind and ns.EMOTE_BACKS[kind]
+		if not (back and ns.EmoteArtOk(back)) then
+			if panel.backKind then
+				panel.backKind, panel.backDrawn, panel.backUsed = nil, nil, 0
+				HideFrom(panel.backPieces, 1)
+			end
+			return
+		end
+		panel.backKind, panel.backPieces = kind, panel.backPieces or {}
+		if not panel.backHooked then
+			panel.backHooked = true
+			panel:HookScript("OnSizeChanged", Draw)
+		end
+		Draw(panel)
+	end
+end
+
+-- The Quest window look's frame, all the game's own art: the rock the quest
+-- window is filled with, its parchment, and its metal frame (with the portrait
+-- ring, or without). Made on a card the first time the look is laid out on it;
+-- pieces are placed again only when the card's height changes. Nothing per frame.
+-- A client without the art shows Classic.
+do
+	local PAPER, CORNER = "QuestBG-Parchment", "UI-Frame-PortraitMetal-CornerTopLeft"
+	local ROCK = "Interface\\FrameGeneral\\UI-Background-Rock"
+	-- (The parchment's torn edge: in the art's pixels, and on the card.)
+	local EDGE_ART, EDGE = 16, 9
+	-- (The frame's bottom corners, cut short: at the game's full height they
+	-- ran up past the top ones on a card this low and left a step under the ring.)
+	local FOOT = 32
+	local function Info(atlas)
+		local a = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+		if a and type(a.width) == "number" then return a end
+	end
+	local ok
+	function ns.EmoteQuestOk()
+		if not ok then ok = (_G.NineSliceUtil and Info(PAPER) and Info(CORNER)) and true or false end
+		return ok
+	end
+	-- The parchment, torn on all four sides: only its right and bottom edges are
+	-- torn in the art, so the card's is that corner of it mirrored four ways,
+	-- which also leaves no seam. 16 textures.
+	local function Paper(quest, x, y, w, h)
+		if quest.paperW == w and quest.paperH == h then return end
+		quest.paperW, quest.paperH = w, h
+		local a = Info(PAPER)
+		local du, dv = a.rightTexCoord - a.leftTexCoord, a.bottomTexCoord - a.topTexCoord
+		local eu, ev = du * EDGE_ART / a.width, dv * EDGE_ART / a.height
+		local u1, v1 = a.rightTexCoord - eu, a.bottomTexCoord - ev
+		local u0 = u1 - math.min(du - 2 * eu, eu * (w / 2 - EDGE) / EDGE)
+		local v0 = v1 - math.min(dv - 2 * ev, ev * (h / 2 - EDGE) / EDGE)
+		local function Cells(long, outer, near, far)
+			local half = long / 2
+			return { { 0, EDGE, outer, near }, { EDGE, half, near, far }, { half, long - EDGE, far, near },
+				{ long - EDGE, long, near, outer } }
+		end
+		local cols, rows = Cells(w, a.rightTexCoord, u1, u0), Cells(h, a.bottomTexCoord, v1, v0)
+		local n = 0
+		for _, c in ipairs(cols) do
+			for _, r in ipairs(rows) do
+				n = n + 1
+				local piece = quest.paper[n]
+				if not piece then
+					piece = quest:CreateTexture(nil, "BORDER")
+					piece:SetTexture(a.file or a.filename)
+					quest.paper[n] = piece
+				end
+				piece:SetTexCoord(c[3], c[4], r[3], r[4])
+				piece:ClearAllPoints()
+				piece:SetPoint("TOPLEFT", quest, "TOPLEFT", x + c[1], -(y + r[1]))
+				piece:SetSize(c[2] - c[1], r[2] - r[1])
+			end
+		end
+	end
+	-- One of the frame's corners, only its top or bottom part, high units of it.
+	local function Crop(piece, atlas, high, bottom)
+		local a = piece and Info(atlas)
+		if not a then return end
+		high = math.min(high, a.height)
+		local share = (a.bottomTexCoord - a.topTexCoord) * high / a.height
+		piece:SetTexture(a.file or a.filename)
+		piece:SetTexCoord(a.leftTexCoord, a.rightTexCoord, bottom and a.bottomTexCoord - share or a.topTexCoord,
+			bottom and a.bottomTexCoord or a.topTexCoord + share)
+		piece:SetSize(a.width, high)
+	end
+	local function Edge(quest, portrait, high)
+		local edge = quest.edges[portrait]
+		if not edge then
+			edge = CreateFrame("Frame", nil, quest)
+			edge:SetAllPoints()
+			edge:SetFrameLevel(quest:GetFrameLevel() + 2)
+			pcall(_G.NineSliceUtil.ApplyLayoutByName, edge, portrait and "PortraitFrameTemplate" or "ButtonFrameTemplateNoPortrait")
+			quest.edges[portrait] = edge
+		end
+		if edge.high ~= high then
+			edge.high = high
+			local top = high + 19 - FOOT -- (the frame stands 16 above the card and 3 below it)
+			Crop(edge.TopLeftCorner, portrait and CORNER or "UI-Frame-Metal-CornerTopLeft", top)
+			Crop(edge.TopRightCorner, "UI-Frame-Metal-CornerTopRight", top)
+			Crop(edge.BottomLeftCorner, "UI-Frame-Metal-CornerBottomLeft", FOOT, true)
+			Crop(edge.BottomRightCorner, "UI-Frame-Metal-CornerBottomRight", FOOT, true)
+		end
+		return edge
+	end
+	-- card: laid out as high as height, its parchment at y and paperHigh high.
+	function ns.EmoteQuestFrame(card, portrait, height, width, y, paperHigh)
+		local quest = card.quest
+		if not quest then
+			quest = CreateFrame("Frame", nil, card)
+			quest:SetAllPoints()
+			quest:SetFrameLevel(card:GetFrameLevel() + 1)
+			quest.paper, quest.edges = {}, {}
+			local rock = quest:CreateTexture(nil, "BACKGROUND")
+			rock:SetPoint("TOPLEFT", 2, -2)
+			rock:SetPoint("BOTTOMRIGHT", -2, 2)
+			rock:SetTexture(ROCK, "REPEAT", "REPEAT")
+			rock:SetHorizTile(true)
+			rock:SetVertTile(true)
+			card.quest = quest
+		end
+		Paper(quest, 8, y, width - 16, paperHigh)
+		portrait = portrait and true or false
+		if quest.edges[not portrait] then quest.edges[not portrait]:Hide() end
+		Edge(quest, portrait, height):Show()
+		quest:Show()
+	end
 end
 
 -- The panel behind the words, as the style says (classic: Visions Style's
 -- border).
 local function Panel(style)
 	local panel = card.panel
-	if not style.worn then ns.EmoteWornEdge(panel, false) end
+	if not style.worn then
+		ns.EmoteWornEdge(panel, false)
+		ns.EmoteCardBack(panel)
+	end
 	if panel.emoteRound and style.panel ~= "rounded" then
 		-- (Another look's panel: the round art off, its own backdrop set below.)
 		panel.emoteRound = false
@@ -1038,6 +1318,7 @@ local function Panel(style)
 	if panel.wash then panel.wash:SetShown(type(style.panel) == "table" and style.panel.paper == true) end
 	for _, half in ipairs(card.shade) do half:SetShown(style.panel == "shade") end
 	for _, half in ipairs(card.backing) do half:SetShown(style.layout == "wheel") end
+	local lineColor -- (Classic's: Visions Style's line color, its tray's rim too)
 	if style.panel == "visions" then
 		local kind, size, r, g, b = ns.StyleBorder(Look(), "emoteBorder", BORDER_GOLD)
 		if kind == "line" then
@@ -1065,7 +1346,9 @@ local function Panel(style)
 		local worn = style.worn and ns.EmoteArtOk(ns.EMOTE_WORN)
 		if worn then line = { 0, 0, 0, 0 } end
 		local rounded = ns.EmoteRounded(panel, { 0.04, 0.04, 0.05, 0.92 }, line, 12)
-		ns.EmoteWornEdge(panel, rounded and worn, kind == "line" and { r, g, b } or nil)
+		lineColor = kind == "line" and { r, g, b } or nil
+		ns.EmoteWornEdge(panel, rounded and worn, lineColor)
+		ns.EmoteCardBack(panel, rounded and worn and style.back)
 		if not rounded then
 			panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
 				edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", edgeSize = 16,
@@ -1111,12 +1394,19 @@ local function Panel(style)
 	if style.tray then
 		-- (A look's own tray colors, or Classic's. Colors set again, the art kept: nothing per frame.)
 		local own = type(style.tray) == "table" and style.tray
-		ns.EmoteRounded(card.tray, own and own.fill or ns.EMOTE_TRAY.fill, own and own.edge or ns.EMOTE_TRAY.edge, 9)
+		-- (The worn rim in place of the thin line, the grain inside it.)
+		local worn = style.trayBack and ns.EmoteArtOk(ns.EMOTE_WORN)
+		local edge = own and own.edge or ns.EMOTE_TRAY.edge
+		if worn then edge = { edge[1], edge[2], edge[3], 0 } end
+		local rounded = ns.EmoteRounded(card.tray, own and own.fill or ns.EMOTE_TRAY.fill, edge, 9)
+		ns.EmoteWornEdge(card.tray, rounded and worn, style.rim or lineColor)
+		ns.EmoteCardBack(card.tray, rounded and worn and style.trayBack)
 	end
 	card.disc:SetShown(style.layout == "wheel")
 	card.discEdge:SetShown(style.layout == "wheel")
 	card.art:SetShown(style.layout == "art")
 	if style.layout ~= "art" then card.artFrame:Hide() end
+	if card.quest and style.layout ~= "quest" then card.quest:Hide() end
 end
 
 -- Plays emote at the one on the card ("none": at no one, for the group's
@@ -1873,6 +2163,7 @@ local function Create(parent)
 		card.panel:SetAlpha(alpha)
 		card.bubble:SetAlpha(alpha)
 		card.tray:SetAlpha(alpha)
+		if card.quest then card.quest:SetAlpha(alpha) end
 		card.front:SetAlpha(alpha)
 		card.disc:SetAlpha(alpha)
 		card.discEdge:SetAlpha(alpha)
@@ -1935,7 +2226,7 @@ local function Create(parent)
 			return
 		end
 		self:SetAlpha(math.min(1, age / FADE_IN))
-		self.bar:SetWidth(math.max(1, (self.barWidth or 100) * (1 - math.min(1, age / hold))))
+		ns.EmoteDrain(self, 1 - math.min(1, age / hold))
 		if age >= hold then self.leaving = 0 return end
 		-- (Twice a second: are they still there? Gone: the card goes too.)
 		self.sinceThere = (self.sinceThere or 0) + elapsed
@@ -2013,13 +2304,15 @@ local function StyleButton(style, look, panelButton, word, text, icon)
 		button.text:SetText(text)
 		Color(button.text, style.link)
 		local tab, box, pill = style.buttons == "tab", style.buttons == "box", style.buttons == "pill"
+		local rounded
 		button.back:SetShown(tab)
 		local back = style.tab or { 0, 0, 0, 0.45 }
 		if tab then button.back:SetColorTexture(back[1], back[2], back[3], back[4]) end
 		button.pill:SetShown(pill)
 		if pill then
 			local edge = style.tabEdge or GOLD
-			if not ns.EmoteRounded(button.pill, back, edge, 6) then
+			rounded = ns.EmoteRounded(button.pill, back, edge, 6)
+			if not rounded then
 				button.pill:SetBackdropColor(back[1], back[2], back[3], back[4])
 				button.pill:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
 			end
@@ -2041,6 +2334,7 @@ local function StyleButton(style, look, panelButton, word, text, icon)
 		button.width = math.ceil(button.text:GetStringWidth()) + ((tab or box or pill) and 22 or 8)
 		if pill then button.width = math.max(68, button.width) end -- (rounded ones not tiny)
 		button:SetSize(button.width, BUTTON_H - 2)
+		if pill then ns.EmoteCardBack(button.pill, rounded and style.tabBack) end
 	end
 	return button
 end
@@ -2137,9 +2431,11 @@ function ns.EmoteVisionLay(moment, emotes)
 	-- (In case they were left dimmed by a hover.)
 	card.portrait:SetAlpha(1)
 	card.name:SetAlpha(1)
-	card.ring:SetShown(face and style.layout ~= "art") -- (the game-art looks have their own frames)
+	-- (The game-art looks and the quest window have their own frames round the face.)
+	card.ring:SetShown(face and style.layout ~= "art" and style.layout ~= "quest")
 	if face then Face(moment) end
 	card.close:SetShown(style.close == true)
+	card.close:SetScale(style.closeScale or 0.7)
 	local buttons = EmoteButtons(style, emotes, look)
 	local width = style.width
 	local height
@@ -2147,9 +2443,45 @@ function ns.EmoteVisionLay(moment, emotes)
 	card.portrait:ClearAllPoints()
 	card.bar:ClearAllPoints()
 	card.bar:SetShown(style.bar ~= nil)
-	if style.bar then card.bar:SetColorTexture(style.bar[1], style.bar[2], style.bar[3], 0.8) end
+	local cast = style.castColor and style.bar and ns.EmoteCastArt()
 
-	if style.layout == "left" then
+	if style.layout == "quest" then
+		-- The quest window: the face in its ring at the top left corner, the name in
+		-- the title bar, the line on the parchment, the game's buttons under it.
+		if face then card.portrait:SetPoint("TOPLEFT", card, "TOPLEFT", -3, 7) end
+		local titleLeft = face and 58 or 12
+		local room = width - titleLeft - 28
+		-- (The title bar is low: the name no bigger than it takes, narrower till it fits.)
+		local file, size, flags = card.name:GetFont()
+		if file and size and size > 15 then ns.SetTextFont(card.name, file, 15, flags) end
+		card.name:SetWordWrap(false)
+		card.name:SetJustifyH("CENTER")
+		card.name:SetWidth(room)
+		ns.EmoteFitText(card.name, room)
+		card.name:SetPoint("TOPLEFT", card, "TOPLEFT", titleLeft, -math.floor(13 - card.name:GetStringHeight() / 2))
+
+		card.line:SetText((tostring(moment.line or ""):gsub("^%l", string.upper)))
+		file, size, flags = card.line:GetFont()
+		if ROMAN and file and size then ns.SetTextFont(card.line, style.lineFont, size * 1.4, flags) end
+		card.line:SetShadowOffset(0, 0)
+		-- (In the card's middle where it fits clear of the face, else in the room beside it.)
+		local left = face and 58 or 16
+		local right = left
+		if face and card.line:GetUnboundedStringWidth() > width - 2 * left then right = 16 end
+		card.line:SetJustifyH("CENTER")
+		card.line:SetWidth(width - left - right)
+		ns.EmoteFitText(card.line, width - left - right, 0, 1000) -- (no bottom: it may take a second line)
+		local lineHigh = card.line:GetStringHeight()
+		local paperTop, paperHigh = 25, math.max(34, math.ceil(lineHigh) + 18)
+		card.line:SetPoint("TOPLEFT", card, "TOPLEFT", left, -math.floor(paperTop + (paperHigh - lineHigh) / 2 + 0.5))
+		local top = paperTop + paperHigh + 6
+		height = math.floor(top + Rows(buttons, width / 2, top, width - 24) + 13 + 0.5)
+		ns.EmoteQuestFrame(card, face, height, width, paperTop, paperHigh)
+		card.barWidth = width - 20
+		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 10, 6)
+		card.close:ClearAllPoints()
+		card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", style.closeAt[1], style.closeAt[2])
+	elseif style.layout == "left" then
 		-- Face on the left (outside the panel for the bubble), the words beside it.
 		local out = style.faceOut or 0
 		local inside = out > 0 and out or 0 -- (where the panel starts)
@@ -2188,7 +2520,7 @@ function ns.EmoteVisionLay(moment, emotes)
 			top = top + 6
 		end
 		local barIn = style.barInset or 0 -- (the bubble's: clear of its rounded edge)
-		height = top + 14 + barIn / 2
+		height = top + 14 + barIn / 2 + (cast and 5 or 0) -- (a cast bar is taller than the line)
 		card.panel:ClearAllPoints()
 		card.panel:SetPoint("TOPLEFT", card, "TOPLEFT", inside, 0)
 		card.panel:SetPoint("BOTTOMRIGHT")
@@ -2200,8 +2532,9 @@ function ns.EmoteVisionLay(moment, emotes)
 			card.bubble.tail:SetPoint("RIGHT", card.bubble, "LEFT", card.bubble.tailInto or 3, 0)
 			card.bubble.tail:SetPoint("TOP", card, "TOP", 0, -24)
 		end
-		card.barWidth = width - inside - 16 - barIn * 2
-		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", inside + 8 + barIn, 5 + barIn / 2)
+		local barSide = cast and 16 or 8 + barIn
+		card.barWidth = width - inside - barSide * 2
+		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", inside + barSide, cast and 9 or 5 + barIn / 2)
 		card.close:ClearAllPoints()
 		-- (closeAt: the close button inside the panel's rounded corner, not sticking out past it.)
 		card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", style.closeAt and style.closeAt[1] or 2,
@@ -2350,14 +2683,14 @@ function ns.EmoteVisionLay(moment, emotes)
 				card.tray:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -trayTop)
 				card.tray:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, -trayTop)
 				-- (The tray takes the drain line too: it floated in the air under the tray, 2026-12-18.)
-				card.tray:SetHeight(rowsHigh + 20)
-				top = trayTop + rowsHigh + 22
-				barY = 13
+				card.tray:SetHeight(rowsHigh + (cast and 26 or 20))
+				top = trayTop + rowsHigh + (cast and 28 or 22)
+				barY = cast and 14 or 13
 			else
 				top = top + Rows(buttons, aw / 2, top, aw - 16)
 			end
 			height = top + (barY and 6 or 12)
-			barIn = barY and 14 or 8
+			barIn = barY and (cast and 17 or 14) or 8
 		end
 		card.barWidth = aw - barIn * 2
 		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", barIn, barY or (style.stack and 8 or 4))
@@ -2429,6 +2762,7 @@ function ns.EmoteVisionLay(moment, emotes)
 	-- (Whole pixels: the bubble's and the letter's tiled edges went crooked, seams
 	-- showing, on a size from the words' heights.)
 	card:SetSize(math.floor(width + 0.5), math.floor(height + 0.5))
+	ns.EmoteCastBar(card, style)
 	return face, buttons
 end
 
@@ -5062,7 +5396,7 @@ function ns.MakeEmoteVisionPreview(parent)
 			alpha = 0.35 -- (off, or no emotes: no card)
 		end
 		own:SetAlpha(alpha)
-		own.bar:SetWidth(math.max(1, (own.barWidth or 100) * left))
+		ns.EmoteDrain(own, left)
 		ns.VisionPreviewLight(edges, held ~= nil)
 		self.shownId, self.shownOff = moment.id, not Shows(moment)
 	end
@@ -5332,15 +5666,29 @@ local function Dot(area, layer, r, g, b, size, point, x, y)
 	tex:SetPoint(point or "CENTER", area, point or "CENTER", x or 0, y or 0)
 	return tex
 end
-local LOOK_DRAW = {
-	classic2 = function(area)
+local function ClassicTile(r, g, b)
+	return function(area)
 		Rect(area, "BACKGROUND", 0.55, 0.42, 0.16, 1, 92, 38)
-		Rect(area, "BORDER", 0.04, 0.04, 0.05, 1, 90, 36)
+		Rect(area, "BORDER", r, g, b, 1, 90, 36)
 		Dot(area, "ARTWORK", 0.85, 0.85, 0.85, 12, "TOPLEFT", 8, -5)
 		Rect(area, "ARTWORK", 1, 1, 1, 0.9, 40, 3, "TOPLEFT", 24, -7)
 		Rect(area, "ARTWORK", 1, 0.82, 0, 0.9, 54, 3, "TOPLEFT", 24, -13)
 		Rect(area, "ARTWORK", 0.25, 0.2, 0.1, 1, 80, 11, "BOTTOM", 0, 4)
 		for i = 0, 2 do Rect(area, "OVERLAY", 0.1, 0.09, 0.07, 1, 22, 6, "BOTTOMLEFT", 12 + i * 25, 6) end
+	end
+end
+local LOOK_DRAW = {
+	classic2 = ClassicTile(0.22, 0.14, 0.07),
+	classiciron = ClassicTile(0.14, 0.14, 0.14),
+	quest = function(area)
+		Rect(area, "BACKGROUND", 0.45, 0.33, 0.14, 1, 92, 40)
+		Rect(area, "BORDER", 0.17, 0.15, 0.13, 1, 88, 36)
+		Rect(area, "ARTWORK", 0.8, 0.64, 0.38, 1, 84, 14, "TOPLEFT", 8, -11)
+		Dot(area, "OVERLAY", 0.45, 0.33, 0.14, 17, "TOPLEFT", 0, 1)
+		Dot(area, "OVERLAY", 0.85, 0.85, 0.85, 12, "TOPLEFT", 2, -1)
+		Rect(area, "OVERLAY", 1, 0.82, 0, 0.9, 36, 3, "TOPLEFT", 36, -5)
+		Rect(area, "OVERLAY", 0.14, 0.08, 0.02, 1, 46, 3, "TOPLEFT", 28, -16)
+		for i = 0, 2 do Rect(area, "ARTWORK", 0.4, 0.08, 0.08, 1, 24, 8, "BOTTOMLEFT", 9 + i * 27, 5) end
 	end,
 	classic = function(area)
 		Rect(area, "BACKGROUND", 0.55, 0.42, 0.16, 1, 92, 40)
