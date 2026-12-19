@@ -26,7 +26,8 @@ Test: Tools/offline/sweepparkmatrix.lua forever
 |--------|------|--------|-------|
 | dotsweep-parked | map=parked mouse=away quest=on fight=no | * | sweeps; tracking during off, after on; map back where it was; area look during waits, after asked |
 | dotsweep-parked | map=parked mouse=away quest=off | * | sweeps; tracking during off, after off; map back where it was; area look during asked, after asked |
-| dotsweep-parked | map=parked mouse=away quest=on fight=yes | * | sweeps; tracking during on, after on; map back where it was; area look during asked, after asked |
+| dotsweep-parked | map=parked mouse=away quest=on fight=yes | * | sweeps; tracking during off, after on; map back where it was; area look during waits, after asked |
+| dotsweep-parked | map=inplace mouse=away quest=on fight=yes | * | sweeps; tracking during off, after on; map back where it was; area look during waits, after asked |
 | dotsweep-parked | map=parked mouse=onspot | * | no sweep: the mouse |
 | dotsweep-parked | map=inplace mouse=away quest=on fight=no | * | sweeps; tracking during off, after on; map back where it was; area look during waits, after asked |
 
@@ -36,4 +37,6 @@ Test: Tools/offline/sweepparkmatrix.lua forever
 | none | | | | |
 
 ## Risk
-medium: everyone with Nearby Dots on Forever, every few seconds while the map is faded. In game (q7ba0): the arc gone, the tracking put back, areas the same, no errors. Not proven in game: the area reveal's wait (added after that run), a fight starting mid-search (whether the game takes the tracking call then), other addons reacting to the tracking changes, retail.
+medium: everyone with Nearby Dots on Forever, every few seconds while the map is faded. In game (q7ba0): the arc gone, the tracking put back, areas the same, no errors. Not proven in game: the area reveal's wait (added after that run), a fight starting mid-search, other addons reacting to the tracking changes, retail.
+
+Later the same day: the fight exception was removed (a search in a fight left Track Quest POIs on and the arc showed, the user's report). In game (q5803): the switch works in a fight, nothing blocked, no arc in 3 shots.

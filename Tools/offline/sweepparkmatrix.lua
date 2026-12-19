@@ -118,7 +118,7 @@ Matrix.Run({
 		{ "", "?" },
 		{ "quest=on fight=no", "sweeps; tracking during off, after on; map back where it was; area look during waits, after asked" },
 		{ "quest=off fight=no", "sweeps; tracking during off, after off; map back where it was; area look during asked, after asked" },
-		{ "quest=on fight=yes", "sweeps; tracking during on, after on; map back where it was; area look during asked, after asked" },
+		{ "quest=on fight=yes", "sweeps; tracking during off, after on; map back where it was; area look during waits, after asked" },
 		{ "quest=off fight=yes", "sweeps; tracking during off, after off; map back where it was; area look during asked, after asked" },
 		{ "mouse=onspot", "no sweep: the mouse" },
 		{ "map=shrunk", "no sweep: the map moved or shrunk" },

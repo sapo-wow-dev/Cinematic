@@ -2058,9 +2058,9 @@ function cursor.Begin()
 	-- muting is spread over frames below.)
 	s.underTestBefore = ns.minimapUnderTest
 	cursor.s = s
-	-- (Not in a fight: whether the game takes the call then isn't known.)
+	-- (In fights too: left on there, the arc showed, 2026-12-19.)
 	-- (ns.devKeepQuestTrackingTill: dotsweep's control shots.)
-	if not (InCombatLockdown() or (ns.devKeepQuestTrackingTill and GetTime() < ns.devKeepQuestTrackingTill)) then
+	if not (ns.devKeepQuestTrackingTill and GetTime() < ns.devKeepQuestTrackingTill) then
 		local index, on = cursor.QuestTracking()
 		if index and on and pcall(C_Minimap.SetTracking, index, false) then cursor.questOwed = true end
 	end

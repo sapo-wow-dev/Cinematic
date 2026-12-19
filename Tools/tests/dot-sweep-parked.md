@@ -15,8 +15,11 @@ Code: UI/NodeSweep.lua (cursor.NotReady, cursor.MouseOnSpot), Frames.lua (ns.Par
 | Q2 | Is it parked again after a sweep and on its own spot once up? | forever | open (offline yes) | steps node, areas |
 | Q3 | Does a quest area's outline show near the pointer during a sweep? | forever | open | step areas shots |
 | Q4 | Are the quest areas still drawn after sweeps? | forever | open | step areas last shot |
+| Q9 | In a fight, does the game take C_Minimap.SetTracking off and on again (read back, no blocked action)? | forever | YES: off in all 3 shots' reads, back on while still in the fight, 0 blocked, 0 errors | run 7 (q5803) |
+| Q10 | With the switch off in a fight, no arc at the pointer? | forever | YES in 3 of 3 shots (no control shot with it on in a fight) | run 7 (q5803) |
 
 ## Plan tree
+Q9 yes and Q10 no arc: keep the fight fix (the InCombatLockdown skip is gone). Q9 no: no sweep in a fight while Track Quest POIs is on.
 Q3 no: done. Q3 yes: the outline needs hiding without SetQuestBlobOutsideAlpha (B75); decide from the shots (a skip while a quest area is near is the fallback).
 
 ## Reevaluation before run 4
@@ -33,3 +36,4 @@ Q3 no: done. Q3 yes: the outline needs hiding without SetQuestBlobOutsideAlpha (
 | 4 (q52cf) | 2026-12-19 | dotsweep areas | Nothing new: a Mithril Deposit 98 yd off held the map up (test fault: it needed a dot-free spot) | Q5-Q8 |
 | 5 (qbb96) | 2026-12-19 | dotsweep areas | Entry read back on after the run; no sweep, so Q5 and Q8 not tried: Track Humanoids had replaced Find Minerals (test fault: not checked) | Q5-Q8 |
 | 6 (q7ba0) | 2026-12-19 | dotsweep areas | Q8 yes (arc in 4 of 4 control shots). Q5 yes (no arc in 6 of 6 with the switch). Q6 yes (entry back on, areas the same before and after). Q7 none. All 12 shots opened | Done. Not tried: in a fight (switch left alone), retail, turn-in "?" heard during a sweep |
+| 7 (q5803) | 2026-12-19 | dotsweep fight | Q9 yes. Q10 yes, 3 of 3 shots opened, no arc; 3 pass, 0 errors. Step fight proven | Done. Not tried: retail, a fight starting mid-search |

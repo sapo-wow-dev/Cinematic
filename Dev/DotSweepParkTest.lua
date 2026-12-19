@@ -4,6 +4,8 @@
 --   1 node    a dot near you: parked, the sweep runs from there, the minimap comes up, parked again after
 --   2 areas   inside a quest's area, no dot: shots while the sweep holds the map at your pointer (does the
 --             blue outline show there?), then the minimap up (are the areas still drawn?)
+--   3 fight   inside a quest's area in a fight: does the game take the tracking switch then (no blocked
+--             action, read back), and no outline at the pointer
 -- Into CinematicDB.dotSweepParkTestLog. Dev copy only.
 local _, ns = ...
 local Kit = ns.TestKit
@@ -60,6 +62,40 @@ local function QuestTracking()
 			return okInfo and type(info) == "table" and info.active == true
 		end
 	end
+end
+
+-- Shots while a sweep holds the map. A sweep lasts about a second, so a shot can't wait the kit's usual
+-- 1.5 s (run qb38e's three came after it): whether it still has the map is read as the shot is taken.
+local atShot
+local function Round(r, label, delays)
+	if not Kit.dotsweepHooked then
+		Kit.dotsweepHooked = true
+		hooksecurefunc("Screenshot", function()
+			if Kit.dotsweepAtShot then Kit.dotsweepAtShot() end
+		end)
+	end
+	Kit.dotsweepAtShot = function()
+		atShot = (ns.MinimapSweepBusy()) and { left = Minimap:GetLeft(), x = GetCursorPosition(),
+			tracked = QuestTracking(), fight = InCombatLockdown() and true or false } or false
+	end
+	local shots, off, fought = 0, 0, 0
+	for i, delay in ipairs(delays) do
+		if not Sweeping(r, 30) then break end
+		atShot = nil
+		r:Shot(label .. ", " .. i, { before = delay })
+		if atShot then
+			shots = shots + 1
+			if atShot.tracked == false then off = off + 1 end
+			if atShot.fight then fought = fought + 1 end
+			r:Log(("  %s %d: the sweep had the map (left %s, pointer x %s, Track Quest POIs %s, fight %s)"):format(label, i,
+				tostring(atShot.left), tostring(atShot.x), tostring(atShot.tracked), tostring(atShot.fight)))
+		else
+			r:Log(("  %s %d: the sweep was over, does not count"):format(label, i))
+		end
+		while (ns.MinimapSweepBusy()) do r:Sleep(0.2) end
+	end
+	Kit.dotsweepAtShot = nil
+	return shots, off, fought
 end
 
 ns.TestKit.Define({
@@ -134,45 +170,11 @@ ns.TestKit.Define({
 			r:Set("alwaysShowMinimap", false)
 			local back = GetTime() + 30
 			while GetTime() < back and not Parked() do r:Sleep(0.5) end
-			-- (A sweep lasts about a second, so the shot can't wait the kit's usual 1.5 s: run qb38e's three
-			-- came after it. Whether it still has the map is read as the shot is taken.)
-			local atShot
-			if not Kit.dotsweepHooked then
-				Kit.dotsweepHooked = true
-				hooksecurefunc("Screenshot", function()
-					if Kit.dotsweepAtShot then Kit.dotsweepAtShot() end
-				end)
-			end
-			Kit.dotsweepAtShot = function()
-				atShot = (ns.MinimapSweepBusy())
-					and { left = Minimap:GetLeft(), x = GetCursorPosition(), tracked = QuestTracking() } or false
-			end
-			-- (The arc showed in 1 of run q5565's 3 shots, the first: several moments in the sweep, and the
-			-- first round with the switch off, to see that these shots can show it at all.)
-			local function Round(label, delays)
-				local shots, off = 0, 0
-				for i, delay in ipairs(delays) do
-					if not Sweeping(r, 30) then break end
-					atShot = nil
-					r:Shot(label .. ", " .. i, { before = delay })
-					if atShot then
-						shots = shots + 1
-						if atShot.tracked == false then off = off + 1 end
-						r:Log(("  %s %d: the sweep had the map (left %s, pointer x %s, Track Quest POIs %s)"):format(label, i,
-							tostring(atShot.left), tostring(atShot.x), tostring(atShot.tracked)))
-					else
-						r:Log(("  %s %d: the sweep was over, does not count"):format(label, i))
-					end
-					while (ns.MinimapSweepBusy()) do r:Sleep(0.2) end
-				end
-				return shots, off
-			end
 			ns.devKeepQuestTrackingTill = GetTime() + 60
-			local control = Round("control, switch off", { 0.1, 0.3, 0.5, 0.1 })
+			local control = Round(r, "control, switch off", { 0.1, 0.3, 0.5, 0.1 })
 			ns.devKeepQuestTrackingTill = nil
 			r:Verdict(control > 0, control .. " control shot(s) during a sweep (look: the arc)")
-			local shots, off = Round("with the switch", { 0.1, 0.3, 0.5, 0.1, 0.3, 0.2 })
-			Kit.dotsweepAtShot = nil
+			local shots, off = Round(r, "with the switch", { 0.1, 0.3, 0.5, 0.1, 0.3, 0.2 })
 			r:Verdict(shots > 0 and off == shots, ("%d shot(s) during a sweep, Track Quest POIs off in %d (look: no arc)"):format(shots, off))
 			r:Sleep(3)
 			State(r, "after")
@@ -181,6 +183,29 @@ ns.TestKit.Define({
 			r:Set("alwaysShowMinimap", true)
 			r:Sleep(3)
 			r:Shot("the minimap up after the sweeps (areas still drawn?)")
+			ns.devSkipDotsTill = nil
+		end },
+		{ key = "fight", proven = "dotsweep run q5803: switch off and back in a fight, no arc in 3 shots, nothing blocked",
+			title = "in a fight: the switch still works and no arc shows", run = function(r)
+			if not ns.TestSteps.Cine(r, true) then return end
+			DotsOn(r)
+			for _, key in ipairs({ "minimapRevealAreas", "minimapRevealTurnIns", "minimapRevealIcons", "minimapRevealMapPin" }) do
+				r:Set(key, false)
+			end
+			ns.devSkipDotsTill = GetTime() + 300
+			local tracked = QuestTracking()
+			r:Log("Track Quest POIs before: " .. tostring(tracked))
+			if not ns.TestSteps.Need(r, "fight", { ask = "Inside a quest's blue area, Find Minerals or Herbs on: hit a mob "
+				.. "and keep fighting about 20 s. Keys only, no mouse button held, pointer on open ground" }) then
+				return r:Skip("no fight")
+			end
+			local shots, off, fought = Round(r, "in the fight", { 0.1, 0.3, 0.1 })
+			r:Verdict(fought > 0, fought .. " shot(s) during a sweep in the fight")
+			r:Verdict(fought > 0 and off == shots,
+				("%d shot(s), Track Quest POIs off in %d (look: no arc)"):format(shots, off))
+			State(r, "after the fight shots")
+			r:Verdict(QuestTracking() == tracked, ("Track Quest POIs back: %s (in a fight %s)"):format(
+				tostring(QuestTracking()), tostring(InCombatLockdown() and true or false)))
 			ns.devSkipDotsTill = nil
 		end },
 	},
