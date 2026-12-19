@@ -12032,3 +12032,7 @@ L["Keeps its flight bar out of sight. Its flight times are still used."] = "Mant
 
 -- Visions/FlightLine.lua
 L["The Flight departure card's line is on: it fills up as you fly, when the flight's time is known"] = "La línea de la tarjeta Salida del vuelo está activada: se llena mientras vuelas, cuando se conoce la duración del vuelo"
+
+-- What's new: DungeonJournal support
+L["DungeonJournal support"] = "Compatibilidad con DungeonJournal"
+L["DungeonJournal's quest trackers, run tracker and arrow now hide in CineMode, each with its own row on the Addons page."] = "Los seguimientos de misiones, el seguimiento de la mazmorra y la flecha de DungeonJournal ahora se ocultan en CineMode, cada uno con su propia fila en la página Addons."

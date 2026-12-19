@@ -66,6 +66,7 @@ Support\HorizonSuite.lua
 Support\FlareUI.lua
 Support\FramesForever.lua
 Support\ForeverImmersion.lua
+Support\ForeverDungeonJournal.lua
 Support\WeakAuras.lua
 Support\DBM.lua
 Support\BigWigs.lua

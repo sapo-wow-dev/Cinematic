@@ -1,0 +1,41 @@
+# DungeonJournal's named frames that Support/ForeverDungeonJournal.lua doesn't
+# name, each with why it needs no line there (Tools/addon-check.py check 3). A
+# new frame of its that's in neither = a MISS: decide it. One per line: name
+# or glob (*), a space, why. Checked against v3.0.13, 2026-12-19.
+
+# Click buttons with no art, over the run tracker or the world map
+ForeverDungeonJournalBossTarget* secure buttons over the run tracker's portraits, standing in for it in the Support file
+ForeverDungeonJournalRareTarget* secure buttons over the run tracker's portraits, standing in for it in the Support file
+ForeverDungeonJournalMapClick* secure click catchers over its world map marks
+ForeverDungeonJournalLFGOverlay a secure button over the Group Finder eye
+ForeverDungeonJournalLFGBrowseTab a secure proxy that clicks the Group Finder's Browse tab
+
+# Its minimap button (the Minimap's) and buttons on the World Map
+LibDBIcon10_ForeverDungeonJournal its minimap button, a child of Minimap
+ForeverDungeonJournalWorldMapToggle a button on the World Map
+ForeverDungeonJournalSmallMapButton a button on the World Map
+
+# Windows, menus, popups and tooltips opened by the player or there to be read
+FDJExportFrame its character export window
+ForeverDungeonJournalFrame* its journal window and close button
+ForeverDungeonJournal*Scroll scroll frames inside its windows
+ForeverDungeonJournal*Menu its right-click menus
+ForeverDungeonJournal*Tooltip* its tooltips
+ForeverDungeonJournal*Tip its tooltips
+ForeverDungeonJournalNameScan a hidden tooltip it reads names with
+ForeverDungeonJournal*Panel its windows' pages and settings panels
+ForeverDungeonJournal*Popup its popups
+ForeverDungeonJournal*Notice* its notices
+ForeverDungeonJournal*Ask its yes or no questions
+ForeverDungeonJournalCopyBox a window with a link to copy
+ForeverDungeonJournalCrateContents its crate contents window
+ForeverDungeonJournalFavourites its favourites window
+ForeverDungeonJournalLootFilter* its loot filter window and results
+ForeverDungeonJournalModeChooser its mode chooser window
+ForeverDungeonJournalRPG* its RPG mode's intro, question and done windows
+ForeverDungeonJournalRunLog its run log window
+ForeverDungeonJournalPvPRewardsPage a page of its journal window
+ForeverDungeonJournalSettings its settings window
+ForeverDungeonJournalSettingsSearch its settings search box
+ForeverDungeonJournalUnlockToast a toast there to be read
+ForeverDungeonJournalSmallMap its small map, opened by the player in place of the World Map

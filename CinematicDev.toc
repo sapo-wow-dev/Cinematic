@@ -63,6 +63,7 @@ Support\HorizonSuite.lua
 Support\FlareUI.lua
 Support\FramesForever.lua
 Support\ForeverImmersion.lua
+Support\ForeverDungeonJournal.lua
 Support\WeakAuras.lua
 Support\DBM.lua
 Support\BigWigs.lua
@@ -507,6 +508,7 @@ Dev\ChattynatorSupportTest.lua
 Dev\EnhanceQoLChatSupportTest.lua
 Dev\GuidelimeSupportTest.lua
 Dev\OneMoreQuestSupportTest.lua
+Dev\ForeverDungeonJournalSupportTest.lua
 Dev\BattleTextForeverSupportTest.lua
 Dev\DaylightUISupportTest.lua
 Dev\EllesmereUISupportTest.lua

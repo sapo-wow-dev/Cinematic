@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-19", page = "Addon Support", client = "forever", title = "DungeonJournal support",
+		text = "DungeonJournal's quest trackers, run tracker and arrow now hide in CineMode, each with its own row on " ..
+			"the Addons page." },
 	{ date = "2026-12-19", page = "Card General", client = "forever", title = "Leatrix Plus flight times",
 		text = "The Flight departure card now shows how long a new route takes, using Leatrix Plus's flight bar. " ..
 			"Turn on Show flight times in Leatrix Plus." },
