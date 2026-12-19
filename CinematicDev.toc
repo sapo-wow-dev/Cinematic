@@ -427,6 +427,7 @@ Dev\LevelEmoteTest.lua
 Dev\EmoteSpotTest.lua
 Dev\EmoteGuildTest.lua
 Dev\EmoteMenuTest.lua
+Dev\PadBuffsCardTest.lua
 Dev\AuraPlateTest.lua
 Dev\RankDragonTest.lua
 Dev\FavLinesTest.lua

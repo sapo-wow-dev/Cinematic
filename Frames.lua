@@ -4214,6 +4214,17 @@ function ns.GamepadUIOn()
 	return ok and on == true -- (the game's answer is a boolean; anything else isn't it)
 end
 
+-- The frame the controller is in (Forever's gamepad UI: view buffs, the quest tracker, a chat window), so the
+-- frames' pass can bring it up as the mouse on it would: faded, you couldn't see what you were picking
+-- (2026-12-19). nil with none, or the gamepad UI off. Cost: two calls to the game, no garbage.
+function ns.PadFocusFrame()
+	if not ns.GamepadUIOn() then return nil end
+	local nav = _G.SmartNavigation
+	if not (nav and nav.GetActiveFrame) then return nil end
+	local ok, frame = pcall(nav.GetActiveFrame, nav)
+	return ok and frame or nil
+end
+
 -- Frames added on the Advanced Frames page ("extra:<name>") start out with
 -- nothing ticked: faded the whole time in CineMode until their row says.
 local function IsExtraKey(key)
@@ -16566,6 +16577,12 @@ function ns.FramesWatch(_, framesRest)
 			end
 		end
 	end
+	-- (The controller entering or leaving a frame: no event of the game's for it.)
+	if not framesRest then
+		local padFocus = ns.PadFocusFrame() or false
+		if tickTables.padFocus ~= nil and tickTables.padFocus ~= padFocus then wake = wake or "gamepad focus" end
+		tickTables.padFocus = padFocus
+	end
 	if wake and not framesRest then
 		ns.framesWake = ns.framesWake or ("watch: " .. wake)
 		if ns.profiling then ns.ProfileCount("frames watch woke the pass: " .. wake) end
@@ -17507,6 +17524,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- probe's focus answers stand for it, ns.HoverProbe.)
 			tickTables.probe.focus = focus
 		end
+		local padFocus = ns.PadFocusFrame()
 		for _, entry in ipairs(ns.managed) do
 			entry.row = entry.row or ns.HoverRowFor(entry)
 			local over = entry.hoverWas
@@ -17515,7 +17533,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 				over = tickTables.Hovered(entry, focus)
 				entry.hoverWas = over
 			end
-			if over then
+			-- (The controller in it counts as the mouse on it. Not kept in hoverWas: the mouse's answer.)
+			if over or (entry.frame == padFocus
+				and not ns.HoverRowBlocked(ownPartyRows and entry.rspGroup or entry.row)) then
 				mouseRows[ownPartyRows and entry.rspGroup or entry.row] = true
 				-- (/cine debug minimappulse: which frames count as hovered.)
 				if ns.mmRec then ns.mmRec.Over(entry, still) end
