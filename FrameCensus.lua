@@ -54,11 +54,15 @@ end
 function ns.CensusMarkerCount() return markerCount end
 
 -- Reading a frame -----------------------------------------------------------
+-- (A secret name can't be compared: skipped, as no name.)
+local function Named(name)
+	return type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name ~= ""
+end
 local function NameOf(frame)
 	local name = frame.GetName and frame:GetName()
-	if type(name) == "string" and name ~= "" then return name, true end
+	if Named(name) then return name, true end
 	name = frame.GetDebugName and frame:GetDebugName()
-	if type(name) == "string" and name ~= "" then return name, false end
+	if Named(name) then return name, false end
 	return "?", false
 end
 

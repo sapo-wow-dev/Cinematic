@@ -191,5 +191,29 @@ ns.SyncDetached(panel3)
 Check("a secret call stack: its frame back up, the part back at 1", background:GetAlpha() == 1, background:GetAlpha())
 issecretvalue = realIsSecret -- luacheck: ignore 121
 
+-- A detached part whose name is secret (a player's log, v2.1.67: "compare local
+-- 'name' (a secret string value)", and Cinematic stopped). Faded, no error.
+do
+	local Secret = dofile("Tools/offline/secretstandin.lua")
+	local realType = type
+	Secret.Install()
+	local panel4 = Alpha(CreateFrame("Frame", "TestSecretNamePanel", UIParent))
+	local nameless = Alpha(CreateFrame("Frame", nil, panel4))
+	local name = Secret.New("string")
+	nameless.GetDebugName = function() return name end
+	stack = "[string \"@Interface/AddOns/SomeAddon/Auras.lua\"]:5: in function"
+	nameless:SetIgnoreParentAlpha(true)
+	stack = ""
+	panel4:SetAlpha(0)
+	local fine, problem = pcall(ns.SyncDetached, panel4)
+	Check("a secret name: no error", fine and Secret.touches == 0, problem)
+	Check("a secret name: asked whether secret", Secret.asked[name] ~= nil)
+	Check("a secret name: the part faded with its frame", nameless:GetAlpha() == 0, nameless:GetAlpha())
+	Check("a secret name: listed as ?", (ns.DetachedFor(panel4)[1] or {}).name == "?")
+	panel4:SetAlpha(1)
+	ns.SyncDetached(panel4)
+	type, issecretvalue = realType, realIsSecret -- luacheck: ignore 121
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
