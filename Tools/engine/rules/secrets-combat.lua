@@ -87,7 +87,7 @@ return {
     clients = { "forever" },
     api = { "StatusBar:SetMinMaxValues", "StatusBar:SetValue", "StatusBar:GetValue", "UnitHealthPercent", "Frame:SetAlpha" },
     when = "out of combat (not probed in a fight)",
-    rule = "A StatusBar keeps its value between its min and max and GetValue gives it back at once, hidden bars too, with min, max and value all secret: a min() and max() of secret numbers. The answer is secret and goes on into SetMinMaxValues, SetValue and SetAlpha. Kept between min(H, t) and max(H, 1 - t), an alpha fades in a straight line to a secret H (0-1) at any speed. About 5 us for one such step, no garbage.",
+    rule = "A StatusBar keeps its value between its min and max and GetValue gives it back at once, hidden bars too, with min, max and value all secret: a min() and max() of secret numbers. The answer is secret and goes on into SetMinMaxValues, SetValue and SetAlpha. Kept between min(H, t) and max(H, 1 - t), an alpha fades in a straight line to a secret H (0-1) at any speed. About 5 us for one such step, no garbage. The higher of health's and mana's curve answers (min = one, value = the other, max = 1) keeps a frame up for either: out of combat, /cine debug hrtest manafull, queue qd03e, 2026-12-19.",
     works = { "bar:SetMinMaxValues(low, high) bar:SetValue(v) frame:SetAlpha(bar:GetValue())" },
     status = "tested",
     tested = "2026-12-13",
