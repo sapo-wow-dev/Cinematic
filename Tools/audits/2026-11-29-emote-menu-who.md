@@ -18,8 +18,6 @@ Base: b42b42a
 
 ## States (the matrix)
 The unit (a player, a player the game says isn't one, your pet, another's pet, a guardian/totem, an NPC) and its GUID (readable or secret), per client.
-Test: Tools/offline/emotemenuwhomatrix.lua forever
-Test: Tools/offline/emotemenuwhomatrix.lua retail
 
 ## Meant to change
 | Matrix | Cell | Before | After |
@@ -36,3 +34,5 @@ Test: Tools/offline/emotemenuwhomatrix.lua retail
 
 ## Risk
 low: only menus opened on units in instances. Pinned offline: every unit kind and GUID state, both clients. Not proven offline: whether retail's UnitIsPlayer is ever secret or false for a real player in instances (then they lose the rows there: the user chose to leave that, 2026-11-29). Still open on Forever: a guardian or totem with a secret GUID is player controlled and can't be told apart (pinned as rows).
+
+(2026-12-19: the menu section was removed, B68; its test went with it.)

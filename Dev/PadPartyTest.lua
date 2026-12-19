@@ -50,7 +50,7 @@ local function Slots()
 	return list
 end
 
-local ring, turned, ticker, hooked, invited = {}, {}, nil, false, false
+local ring, turned, ticker, hooked = {}, {}, nil, false
 
 local function Note(text)
 	ring[#ring + 1] = ("%.2f %s"):format(GetTime(), text)
@@ -95,7 +95,6 @@ local function Hook(r)
 		"AssumeCoreBindingsAreUsable" })
 	if C_PartyInfo and C_PartyInfo.InviteUnit then
 		hooksecurefunc(C_PartyInfo, "InviteUnit", function()
-			invited = true
 			Note("invite sent")
 			if ticker then Look(r, "right after the invite") end
 		end)
@@ -148,27 +147,23 @@ end
 -- was clicked 2 sec after the ask, so nothing was tested). A window counts
 -- once it has been open and closed again.
 local ACTIONS = {
-	-- Run 2: the walk camera never ran ("camera none"); in their log it did,
-	-- with its zoom keys, just before the first block. Windows count after it.
-	{ key = "walk", words = "walk camera", done = function() return ns.activeCam == "walk" end },
-	-- Runs 2, 3: radial, a menu, spellbook, map, settings: nothing. Their
-	-- report: it happens inviting someone, after inspecting them; never tried.
+	-- Run 6 (the user's guess, reproduced): our Emote rows in the game's own
+	-- player menu; removed (B68). This proves another player's menu is clean.
+	{ key = "menu", words = "another player's menu", window = function()
+		local manager = Menu and Menu.GetManager and Menu.GetManager()
+		return manager and manager:GetOpenMenu() ~= nil and UnitIsPlayer("target") and not UnitIsUnit("target", "player")
+	end },
 	{ key = "inspect", words = "inspect", window = function() return _G.InspectFrame and _G.InspectFrame:IsShown() end },
-	{ key = "invite", words = "invite", done = function() return invited end },
 	{ key = "radial", words = "radial menu after it",
 		window = function() return _G.GamepadRadial and _G.GamepadRadial:IsShown() end },
 }
-
-local function KeyFor(binding, fallback)
-	return GetBindingKey(binding) or fallback
-end
 
 -- The check the ask waits on: true once every action was seen.
 local function Watcher(r, state)
 	return function()
 		local left = {}
 		for _, a in ipairs(ACTIONS) do
-			if (a.window and not state.walk) or (a.key == "radial" and not state.invite) then
+			if a.key == "radial" and not (state.menu and state.inspect) then
 				left[#left + 1] = a.words
 			elseif not state[a.key] then
 				local ok, on = pcall(a.done or a.window)
@@ -225,26 +220,16 @@ ns.TestKit.Define({
 			Look(r, "CineMode on")
 			local before = (ns.DevErrorCount and ns.DevErrorCount("blocked (no event)") or 0)
 			local state = {}
-			invited = false
-			r:WaitFor(("First start the walk camera: walk mode (%s), then autorun (%s). Then with your controller,"
-				.. " target another player, inspect them and close it. Open their menu, pick Invite. Then open"
-				.. " and close the radial menu"):format(
-				KeyFor("TOGGLERUN", "Toggle Run/Walk key"), KeyFor("TOGGLEAUTORUN", "Toggle Autorun key")),
-				{ check = Watcher(r, state), buttons = { "Done anyway" } })
+			r:WaitFor("NEEDS ANOTHER PLAYER NEARBY (nobody: Skip step). With your controller: target them, open"
+				.. " their menu, move down it and close it. Inspect them and close it. No invite needed."
+				.. " Then open and close the radial menu",
+				{ check = Watcher(r, state) })
 			local missed = {}
 			for _, a in ipairs(ACTIONS) do
 				if not state[a.key] then missed[#missed + 1] = a.words end
 			end
 			r:Verdict(#missed == 0, #missed == 0 and "every action was seen"
 				or "not seen: " .. table.concat(missed, ", "))
-			-- (/cine log's own two lines, Diagnostics.lua.)
-			for _, want in ipairs({ "group: party invite sent", "group: inspect opened" }) do
-				local found, log = false, ns.db.log or {}
-				for i = #log, math.max(1, #log - 400), -1 do
-					if tostring(log[i]):find(want, 1, true) then found = true break end
-				end
-				r:Verdict(found, "/cine log has \"" .. want .. "\"")
-			end
 			r:Sleep(2)
 			Look(r, "after your actions")
 			Scan(r, "after your actions")

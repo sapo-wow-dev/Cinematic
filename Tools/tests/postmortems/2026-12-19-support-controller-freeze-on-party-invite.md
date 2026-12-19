@@ -12,6 +12,8 @@ Date: 2026-12-19. Runs: 3 (budget 3), 1 wasted. Ledger: Tools/tests/party-invite
 
 - Runs 4, 5: Done anyway right away, nothing done; the steps need a second player, which Run all can't promise.
 
+- Run 6 reproduced it: the lead was the user's (our rows in the game's own menu). A grep for every hook into a game menu belonged before run 1.
+
 ## What would have caught it before the run
 - A step that waits for each action it needs, not a Done button.
 - Listing, from the player's log, every state just before the first block and requiring each in run 1.
