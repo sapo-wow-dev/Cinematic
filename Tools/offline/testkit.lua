@@ -233,6 +233,23 @@ local function RunClient(client)
 	Click(run.buttons.Yes)
 	Advance(0.5)
 	Check("Yes clicked: the wait returned it", got == "Yes", got)
+	-- (An ask whose test goes on with no next ask: the box must show the click was taken, run qbb96.)
+	ns.TestKit.Define({ name = "kittook", key = "kitTookTest", title = "Kit took", steps = {
+		{ key = "ask", run = function(r) r:WaitFor("Stand there", { buttons = { "Ready" } }) r:Sleep(30) end } } })
+	run.stopped = true
+	ns.TestKit.ResetLogin()
+	ns.HandleSlash("debug kittook")
+	Advance(2.2)
+	Click(ns.TestKit.Running().buttons.Ready)
+	Check("a click taken: the box says so, HANDS OFF, its words kept", (box or ""):find("HANDS OFF", 1, true) ~= nil
+		and (box or ""):find("Got it: Ready clicked", 1, true) ~= nil and (box or ""):find("Stand there", 1, true) ~= nil, box)
+	Check("and the Ready button is gone", ns.TestKit.Running().buttons.Ready == nil)
+	Click(ns.TestKit.Running().buttons.Stop)
+	ns.HandleSlash("debug kitbuttons")
+	Advance(2.2)
+	run = ns.TestKit.Running()
+	Click(run.buttons.Yes)
+	Advance(0.5)
 	Click(run.buttons["Skip step"])
 	Advance(0.5)
 	Check("Skip step: a SKIP, on to step 3", Has(CinematicDB.kitButtonsTestLog, "SKIP wait: skipped by you") ~= nil

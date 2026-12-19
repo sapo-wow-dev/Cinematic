@@ -588,6 +588,8 @@ local function Probe(step, found, stop, radius, cx, cy)
 						end
 					end
 				end
+				-- (dotsweep's shots near a real node: every dot passed over, for a while.)
+				if ns.devSkipDotsTill and GetTime() < ns.devSkipDotsTill then text = cursor.SKIP end
 				color = nil
 			end
 			if type(text) == "string" and not Secret(text) then
@@ -1928,6 +1930,19 @@ function cursor.OnWorldThing()
 	end
 end
 
+-- Whether your mouse is where the minimap is, or would be: parked off the screen, the spot it left
+-- (ns.IsEntryHovered, which says no while the sweep has it under the pointer, so that's set aside).
+function cursor.MouseOnSpot()
+	if ns.Flag(Minimap:IsMouseOver()) then return true end
+	local entry = MinimapEntry()
+	if not (entry and entry.parkedFullSize) then return false end
+	local before = ns.minimapUnderTest
+	ns.minimapUnderTest = false
+	local hovered = ns.IsEntryHovered(entry)
+	ns.minimapUnderTest = before
+	return hovered and true or false
+end
+
 -- Why the cursor sweep can't run (or go on, started) now, or nil.
 function cursor.NotReady(started, test)
 	-- (In fights with In combat too ticked, or /cine debug cursorsweep combat
@@ -1963,12 +1978,14 @@ function cursor.NotReady(started, test)
 	if GetTime() < (cursor.loadedAt or 0) + cursor.SETTLE then return "the game is still loading in" end
 	local entry = MinimapEntry()
 	if not entry or (entry.alpha or 1) > 0 then return "Cinematic hasn't faded the minimap" end
-	if entry.shrunk or entry.parkedFullSize then return "the minimap is shrunk or moved away" end
+	-- (Parked full size off the screen is fine: the sweep moves it under the pointer from there. Refused, the
+	-- sweep never ran on WoW Forever, which parks at every fade since v2.1.61, B96.)
+	if entry.shrunk then return "the minimap is shrunk" end
 	if (IsMouselooking and IsMouselooking())
 		or (IsMouseButtonDown and (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton"))) then
 		return "you're turning the camera"
 	end
-	if not started and ns.Flag(Minimap:IsMouseOver()) then return "your mouse is over the minimap" end
+	if not started and cursor.MouseOnSpot() then return "your mouse is over the minimap" end
 	-- (The minimap under the pointer takes it off the world: a unit's or a
 	-- chest's cursor (sword, hand, gear) would flick to the arrow and back
 	-- all through the sweep, seen 2026-11-10. Not while the mouse is on one.)
@@ -1982,6 +1999,44 @@ function cursor.NotReady(started, test)
 		-- tell what the pointer had come onto, 2026-11-11.)
 		return "your mouse is on a window (" .. ns.FrameName(focus) .. ")"
 	end
+end
+
+-- The Tracking menu's Track Quest POIs, off while the sweep has the map: a quest area's edge ignores
+-- alpha and drew an arc at the pointer (dotsweep run q5565). Off, the game drops the area (run q2ad2).
+-- Its place in the list is kept and checked: each look at an entry is a table.
+function cursor.QuestTracking()
+	local want = Enum and Enum.MinimapTrackingFilter and Enum.MinimapTrackingFilter.QuestPOIs
+	if not (want and C_Minimap and C_Minimap.SetTracking and C_Minimap.GetTrackingFilter and C_Minimap.GetNumTrackingTypes) then
+		return nil
+	end
+	local function Is(i)
+		local ok, filter = pcall(C_Minimap.GetTrackingFilter, i)
+		return ok and type(filter) == "table" and filter.filterID == want
+	end
+	local index = cursor.questIndex
+	if not (index and Is(index)) then
+		index = nil
+		for i = 1, tonumber(C_Minimap.GetNumTrackingTypes()) or 0 do
+			if Is(i) then index = i break end
+		end
+		cursor.questIndex = index
+	end
+	if not index then return nil end
+	local ok, info = pcall(C_Minimap.GetTrackingInfo, index)
+	return index, ok and type(info) == "table" and info.active == true
+end
+
+-- Back on, if the sweep turned it off. Read back: still off, tried again shortly.
+function cursor.QuestTrackingBack()
+	if not cursor.questOwed or cursor.s then return end
+	local index, on = cursor.QuestTracking()
+	if index and not on then
+		pcall(C_Minimap.SetTracking, index, true)
+		index, on = cursor.QuestTracking()
+		if index and not on then return C_Timer.After(2, cursor.QuestTrackingBack) end
+	end
+	cursor.questOwed = nil
+	cursor.areaQuietTill = GetTime() + 0.5 -- (the game's area answer back before it's asked: questLook.Due)
 end
 
 -- The minimap ready to go under the mouse: where it is, its mouse off (and
@@ -2003,6 +2058,12 @@ function cursor.Begin()
 	-- muting is spread over frames below.)
 	s.underTestBefore = ns.minimapUnderTest
 	cursor.s = s
+	-- (Not in a fight: whether the game takes the call then isn't known.)
+	-- (ns.devKeepQuestTrackingTill: dotsweep's control shots.)
+	if not (InCombatLockdown() or (ns.devKeepQuestTrackingTill and GetTime() < ns.devKeepQuestTrackingTill)) then
+		local index, on = cursor.QuestTracking()
+		if index and on and pcall(C_Minimap.SetTracking, index, false) then cursor.questOwed = true end
+	end
 	-- (In the sweep's own job, the muting goes on next frame once a frame's
 	-- share (BEGIN_MS) is used: all at once it was 4.3-4.7 ms every sweep,
 	-- with the known spots a 5.5-7.1 ms frame each 4 s, recording qd592
@@ -2092,6 +2153,8 @@ function cursor.End()
 		and math.abs(y - (first[5] or 0) - s.oy) < 0.5 then
 		pcall(Minimap.AdjustPointsOffset, Minimap, -s.ox, -s.oy)
 	end
+	-- (After the map is back off the pointer, so the area isn't drawn there.)
+	cursor.QuestTrackingBack()
 	for _, muted in ipairs(s.muted) do
 		local frame, click, motion = muted[1], muted[2], muted[3]
 		if InCombatLockdown() and frame.IsProtected and frame:IsProtected() then
@@ -2135,7 +2198,7 @@ function cursor.Look(px, py)
 			-- (The minimap back in its place for this frame: your mouse on it
 			-- there is you hovering it. The sweep went on and the faded
 			-- minimap wouldn't come up till it ended, 2026-11-13.)
-			if not why and ns.Flag(Minimap:IsMouseOver()) then why = "your mouse came onto the minimap" end
+			if not why and cursor.MouseOnSpot() then why = "your mouse came onto the minimap" end
 			if why then error({ stopped = why }) end
 			s.cx, s.cy = GetCursorPosition()
 		end
@@ -3094,7 +3157,7 @@ function ns.MinimapSweepBusy() return cursor.s ~= nil, sweepJob ~= nil end
 function cursor.Held(now)
 	local spot = cursor.spot
 	if not spot then return false end
-	if now - spot.at > cursor.FOR then
+	if now - spot.at > cursor.FOR or (ns.devSkipDotsTill and now < ns.devSkipDotsTill) then
 		cursor.spot = nil
 		return false
 	end
@@ -3879,6 +3942,9 @@ function questLook.Due(now)
 	local boxes = db and ((db.minimapRevealAreas and "a" or "") .. (db.minimapRevealTurnIns and "t" or "")) or ""
 	if boxes ~= questLook.boxes then questLook.boxes, questLook.dirty = boxes, true end
 	if now - questLook.at < SWEEP_EVERY then return false end
+	-- (A dot sweep has Track Quest POIs off: the game says you're in no area then, IsInsideQuestBlob, and
+	-- that answer would stand till the next look. The last one stands meanwhile; asked again after.)
+	if cursor.questOwed or now < (cursor.areaQuietTill or 0) then return false end
 	return (moving and not near) or questLook.dirty or now - questLook.at >= QUEST_LOOK_STILL
 end
 ns.questLook = questLook -- (Tools/offline/questlookidle.lua)
@@ -3914,7 +3980,8 @@ local function QuestReveals(now, reveal, timer)
 		else
 			-- (From the minimap's own timer, cursor.ArmDue. Moving within MOVE
 			-- yards of the last look, none was due: asked again SWEEP_EVERY on.)
-			cursor.ArmDue(nextAt > now and nextAt or moving and now + SWEEP_EVERY or nil)
+			cursor.ArmDue(nextAt > now and nextAt or (moving or cursor.questOwed or now < (cursor.areaQuietTill or 0))
+				and now + SWEEP_EVERY or nil)
 		end
 		-- (From the timer the pass didn't run: its hold's end is the pass's to ask.)
 		if timer then return reveal and now - seenAt < HOLD or false end

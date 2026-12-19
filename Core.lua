@@ -8562,6 +8562,8 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		local Guard = ns.Guard
 		local yours = ns.SavedForLogout()
 		Guard(ns.RunLogoutGiveBacks) -- (a run of its own cut short: Diagnostics.lua's ns.OnLogout)
+		-- (A dot sweep cut by a /reload: your quest tracking back on before the game saves it.)
+		if ns.EndCursorSweep then Guard(ns.EndCursorSweep, "logging out") end
 		Guard(ns.SaveProfile)
 		Guard(function()
 			ns.MusicTrace(("LOGOUT volume %s music %s"):format(GetCVar("Sound_MusicVolume"), GetCVar("Sound_EnableMusic")))

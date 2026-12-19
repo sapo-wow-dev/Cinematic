@@ -1290,6 +1290,19 @@ end
 -- spot under the box where the button you're asked to click goes.)
 Kit.GIVE_UP = { ["Can't do it"] = true }
 
+-- A click that answers a wait shows at once: HANDS OFF, the big button gone, a line saying it was taken.
+-- (The box stayed as it was while the test went on, so Ready looked dead: ten more clicks in run qbb96,
+-- the user 2026-12-19.) The step's words stay; a next ask draws over all of it.
+local function Took(run, label)
+	if not (run.waiting and run.waiting.answer) then return end
+	SetMode(run, "off")
+	run:Buttons()
+	if not run.boxText then return end
+	run.boxDefault = ("Got it: %s clicked. The test is running, nothing else to click."):format(label)
+	run.boxR, run.boxG, run.boxB, run.boxMode = 0.6, 0.9, 1, "off"
+	Box(run, run.boxText, run.boxDefault, run.boxR, run.boxG, run.boxB, run.boxMode)
+end
+
 function Run:Buttons(extra)
 	local run, entries = self, {}
 	self.lastButtons = extra -- (drawn again once the test queue hooks in after a reload: TestQueue's Q.Login)
@@ -1304,6 +1317,7 @@ function Run:Buttons(extra)
 		if mine.answer then
 			mine.fn = function()
 				Say(run, "  clicked: " .. mine.answer)
+				Took(run, tostring(mine.label or mine.answer))
 				if run.waiting and run.waiting.answer then run.waiting.answer("button", mine.answer) end
 			end
 		elseif mine.click then
@@ -1314,6 +1328,7 @@ function Run:Buttons(extra)
 				Say(run, "  clicked: " .. tostring(mine.label))
 				local results = { pcall(click, run) }
 				if not results[1] then Say(run, "  its call failed: " .. tostring(results[2])) end
+				Took(run, tostring(mine.label))
 				if run.waiting and run.waiting.answer then run.waiting.answer("button", mine.label, results) end
 			end
 		elseif mine.kind == "reload" or mine.kind == "logout" then

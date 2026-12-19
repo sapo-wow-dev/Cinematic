@@ -1505,7 +1505,8 @@ function ns.ParkFullSize(entry)
 		entry.savedRect = { entry.frame:GetRect() }
 		entry.savedEffectiveScale = entry.frame:GetEffectiveScale()
 		entry.parkedFullSize = true
-	elseif not ns.ParkUndone(entry) then
+	elseif (entry.frame == Minimap and ns.MinimapSweepBusy and (ns.MinimapSweepBusy())) or not ns.ParkUndone(entry) then
+		-- (The dot sweep has it under your pointer: it puts it back itself, NodeSweep.lua cursor.End.)
 		return
 	end
 	-- (Again if laid out again or clamped again meanwhile.)

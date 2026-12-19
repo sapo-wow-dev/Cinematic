@@ -348,6 +348,7 @@ Dev\WelcomeWinTest.lua
 Dev\AutoAuraTipTest.lua
 Dev\PingTipTest.lua
 Dev\DotNameTest.lua
+Dev\DotSweepParkTest.lua
 Dev\SecretErrorTest.lua
 Dev\CombatTextKeepTest.lua
 Dev\CineCombatTextTest.lua
