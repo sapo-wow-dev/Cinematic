@@ -908,6 +908,18 @@ return {
     source = "memory: cursor-hide-dead-end",
   },
   {
+    id = "forever.frame.mousescript-enables-mouse",
+    area = "frames",
+    clients = { "forever" },
+    api = { "Frame:EnableMouse", "Frame:IsMouseEnabled", "Frame:SetScript" },
+    when = "always",
+    rule = "A frame can answer IsMouseEnabled true though its code called EnableMouse(false): Leatrix Plus 1.60.44's flight bar does, its OnMouseDown script set after that call (the likely reason). Don't read IsMouseEnabled as another addon's state.",
+    status = "inferred",
+    tested = "2026-12-19",
+    proof = "/cine debug leatrixflight run q0986: its bar mouse=true in flight, its settings closed",
+    source = "Tools/tests/leatrix-flight.md",
+  },
+  {
     id = "retail.cvar.cursorsizepreferred",
     area = "cursor",
     clients = { "retail" },

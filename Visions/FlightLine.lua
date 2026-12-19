@@ -30,6 +30,7 @@ line:SetFrameLevel(3) -- (over the letterbox: Effects.lua's, level 2)
 line:EnableMouse(false)
 line:SetHeight(THICK)
 line:Hide()
+ns.FlightLineFrame = line -- (for /cine debug leatrixflight)
 local track = line:CreateTexture(nil, "ARTWORK")
 track:SetAllPoints()
 track:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.18)
@@ -50,7 +51,7 @@ local function Register()
 	if registered or not ns.WhyRegister then return end
 	registered = true
 	ns.WhyRegister(line, L["Flight progress line"], "Card Vision", {
-		L["The Flight departure card's line is on: on a route you've flown before, it fills up as you fly"] })
+		L["The Flight departure card's line is on: it fills up as you fly, when the flight's time is known"] })
 end
 
 local function Flying() return ns.Flag(ns.OnTaxi()) and true or false end

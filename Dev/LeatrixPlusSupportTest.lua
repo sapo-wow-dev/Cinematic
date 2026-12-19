@@ -541,6 +541,135 @@ local function Bag(r)
 	r:Sleep(1.5)
 end
 
+-- /cine debug leatrixflight: its flight bar's time on the Flight departure card
+-- and its line (Card Vision > Settings, Use Leatrix Plus flight times), over one
+-- real flight with your own saved times set aside, so the route is a new one.
+local function FlightBar()
+	for _, child in ipairs({ UIParent:GetChildren() }) do
+		if not (child.IsForbidden and child:IsForbidden()) and not child:GetName() and type(child.track) == "table"
+			and type(child.time) == "table" and type(child.dest) == "table" and child:IsShown() then
+			return child
+		end
+	end
+end
+-- What our flight line says at its end (nil: not on screen).
+local function LineText()
+	local line = ns.FlightLineFrame
+	if not (line and line:IsShown() and (Plain(line:GetAlpha()) or 0) > 0.5) then return nil end
+	for _, region in ipairs({ line:GetRegions() }) do
+		if region:GetObjectType() == "FontString" then return region:GetText() end
+	end
+end
+local function Clock(text)
+	local minutes, seconds = tostring(text):match("^(%d+):(%d%d)$")
+	return minutes and minutes * 60 + seconds or nil
+end
+local function FlightCheckbox()
+	local frame = EnumerateFrames()
+	while frame do
+		if not frame:IsForbidden() and rawget(frame, "settingKey") == "cardDepartureLeatrix" then return frame end
+		frame = EnumerateFrames(frame)
+	end
+end
+
+ns.TestKit.Define({
+	name = "leatrixflight",
+	key = "leatrixFlightTest",
+	title = "Leatrix Plus flight times",
+	about = "the Flight departure card and its line use Leatrix Plus's flight bar time on a route you haven't timed",
+	needs = "At a flight master, out of fights, with money for one flight (a longer one is better)",
+	addons = { ADDON },
+	gamepad = false,
+	cineMode = true,
+	files = { "Support/LeatrixPlus.lua", "Camera/Camera.lua", "Visions/CardsPage.lua", "Dev/LeatrixPlusSupportTest.lua" },
+	context = function()
+		local db = Settings()
+		return ("Leatrix Plus %s, Show flight times %s"):format(tostring(C_AddOns.GetAddOnMetadata(ADDON, "Version")),
+			tostring(db and db.ShowFlightTimes))
+	end,
+	putBack = function()
+		ns.TestKit.CloseSettings()
+		local was = CinematicDB.leatrixSupportWas
+		if not was then return nil end
+		CinematicDB.leatrixSupportWas = nil
+		AtReload(was)
+		return "Leatrix Plus's settings (at your next /reload)"
+	end,
+	steps = {
+		{ key = "setup", title = "its flight times on", run = function(r)
+			if not ns.AddonUp(ADDON) then return r:Abort("Leatrix Plus didn't load") end
+			if Settings().ShowFlightTimes == "On" then return r:Pass("its Show flight times is on") end
+			Want({ ShowFlightTimes = "On" })
+			r:WaitFor("Reload, to turn on Leatrix Plus's Show flight times", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+		{ key = "menu", title = "the setting", handsOff = true, run = function(r)
+			if Settings().ShowFlightTimes ~= "On" then return r:Abort("Show flight times didn't turn on") end
+			r:Set("cards", true)
+			r:Set("cardDepartureLeatrix", true)
+			ns.OpenOptions("Card General")
+			r:Sleep(1)
+			local box = FlightCheckbox()
+			if r:Verdict(box ~= nil and box:IsVisible(), "the setting shows on Card Vision's Settings tab") then
+				r:Verdict(box:IsEnabled(), "and isn't greyed with Leatrix Plus loaded")
+				local hits = r:Overlaps(box, box:GetParent(), { box.labelText })
+				r:Verdict(#hits == 0, "it covers nothing on the page: " .. table.concat(hits, ", "))
+				r:Shot("Card Vision's Settings tab with Use Leatrix Plus flight times", { behind = SettingsPanel })
+			end
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "flight", title = "one flight", run = function(r)
+			r:Set("cards", true)
+			r:Set("cardDepartureOn", true)
+			r:Set("cardDepartureLine", true)
+			r:Set("cardDepartureLineEdges", 0)
+			r:Set("cardDepartureClock", "clock") -- (the line's time in m:ss, like the bar's)
+			r:Set("cardDepartureLeatrix", true)
+			r:Set("flightTimes", {}) -- (every route new to you for this run, yours back after)
+			if not ns.TestSteps.Cine(r, true) then return end
+			r:WaitFor("Take a flight: open the flight master's map and pick a place", {
+				check = function() return ns.flight.start and ns.Flag(ns.OnTaxi()) end })
+			r:Sleep(2.5)
+			local route = ns.flight.route
+			local bar = FlightBar()
+			local text = bar and bar.time:GetText()
+			local left = Clock(text)
+			local duration, gone = ns.FlightDuration()
+			local lineText = LineText()
+			r:Fields("its bar", {
+				text = function() return text end,
+				place = function() return bar.dest:GetText() end,
+				mouse = function() return bar:IsMouseEnabled() end,
+			})
+			r:Log("our read of its bar: " .. tostring(ns.leatrixFlightSaw))
+			r:Log(("route %s, our duration %s after %s s; our line says %s; card: %s"):format(tostring(route),
+				tostring(duration), tostring(gone), tostring(lineText), tostring(ns.departureTrace.text)))
+			if not left then return r:Skip("Leatrix Plus shows no time for this route: fly another one") end
+			r:Verdict(duration ~= nil and math.abs(duration - gone - left) <= 3, "our time left is its bar's")
+			r:Verdict(tostring(ns.departureTrace.text):find("route known", 1, true) ~= nil, "the departure card got the time")
+			r:Verdict(Clock(lineText) ~= nil and math.abs(Clock(lineText) - left) <= 3,
+				("our flight line counts down with it (%s against %s)"):format(tostring(lineText), tostring(text)))
+			r:Verdict(ns.db.flightTimes[route or ""] == nil, "nothing saved from its bar")
+			r:Shot("the departure card with the time, our line and its bar", { before = 0.3 })
+			-- (The setting, both ways, in the same flight.)
+			r:Set("cardDepartureLeatrix", false)
+			r:Verdict(duration ~= nil and ns.FlightDuration() == nil, "setting off: the time is unknown again")
+			r:Set("cardDepartureLeatrix", true)
+			r:Verdict(duration ~= nil and ns.FlightDuration() == duration, "and back with it on")
+			local began, total = ns.flight.start, duration
+			r:WaitFor("Hands off until you land", { handsOff = true,
+				check = function() return not ns.Flag(ns.OnTaxi()) end })
+			local took = GetTime() - began -- (before the pause: it isn't flight time)
+			r:Sleep(1.5)
+			if total then
+				-- (Its own report's allowance: a bigger gap is its table being off.)
+				r:Verdict(math.abs(took - total) <= 15, ("landed after %.0f s, its bar said %.0f s"):format(took, total))
+			end
+			r:Verdict(route ~= nil and ns.db.flightTimes[route] ~= nil, "your own time saved on landing")
+		end },
+	},
+})
+
 ns.TestKit.Define({
 	name = "leatrix",
 	key = "leatrixSupportTest",

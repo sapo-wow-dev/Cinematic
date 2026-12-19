@@ -30,6 +30,7 @@ DEFAULTS.cardDepartureLine = true -- (its progress line as you fly: FlightLine.l
 DEFAULTS.cardDepartureLinePlace = "top" -- its bar: "top" or "bottom" (no letterbox up: that edge of the screen)
 DEFAULTS.cardDepartureLineEdges = 8 -- seconds at a flight's start and end it shows (between: the mouse over it); 0: always
 DEFAULTS.cardDepartureClock = "minutes" -- the time left at its end: "minutes" (2 min), "clock" (1:12), "none"
+DEFAULTS.cardDepartureLeatrix = true -- (a route you haven't timed: Leatrix Plus's flight bar's time, its Support file)
 DEFAULTS.cardArrivalOn = true
 DEFAULTS.cardRestedOn = true
 DEFAULTS.cardAchievementOn = true
@@ -994,7 +995,8 @@ end
 -- it took you as you land (its arrival shot over by then). The place: the
 -- flight master's node you picked ("Booty Bay, Stranglethorn"), else (landing)
 -- where you are. How long: the route's time the flight camera saved
--- (ns.FlightDuration, Camera.lua), unknown on its first flight; the flight's
+-- (ns.FlightDuration, Camera.lua; on its first flight Leatrix Plus's if its
+-- bar shows one, else unknown); the flight's
 -- own, timed from takeoff (takeoffAt; nil after a /reload in the air).
 local onTaxi, destination, takeoffAt = false, nil, nil
 local DEPART_AFTER = 1 -- seconds after takeoff the departure card shows (as the swing behind you starts)

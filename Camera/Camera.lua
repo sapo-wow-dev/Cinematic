@@ -5554,13 +5554,20 @@ local function FlightTimeLeft()
 end
 ns.FlightTimeLeft = FlightTimeLeft -- (camera scripts' Wait until landing: CameraScripts.lua)
 -- The flight in progress: how long it takes in all and how long it's been
--- going (nil: not flying, or a route not flown before), for the Flight
--- departure card and its line (CardMoments.lua, FlightLine.lua).
+-- going (nil: not flying, or a time not known), for the Flight departure card
+-- and its line (CardMoments.lua, FlightLine.lua).
 function ns.FlightDuration()
-	-- (Only a timed flight: the card and the line give an exact time, not an estimate.)
-	local duration = ns.flight.start and ns.db.flightTimes[ns.flight.route or ""] and KnownFlightTime(ns.flight.route)
+	local start = ns.flight.start
+	if not start then return nil end
+	local gone = GetTime() - start
+	-- (Only a timed flight, yours or else Leatrix Plus's: the card and the line
+	-- give an exact time, not an estimate.)
+	if ns.db.flightTimes[ns.flight.route or ""] then
+		return KnownFlightTime(ns.flight.route), gone
+	end
+	local duration = ns.LeatrixFlightDuration and ns.LeatrixFlightDuration(start, gone)
 	if not duration then return nil end
-	return duration, GetTime() - ns.flight.start
+	return duration, gone
 end
 
 -- On flights the fly-by and the arrival are moves of the flight camera itself

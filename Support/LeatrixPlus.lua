@@ -45,15 +45,56 @@ end
 
 -- Addon Frames row: its flight bar, unnamed on UIParent (made on your first
 -- flight), told by its parts.
+local function IsFlightBar(frame)
+	return type(frame.track) == "table" and type(frame.dest) == "table" and type(frame.time) == "table"
+		and type(frame.edges) == "table" and frame.spark ~= nil
+end
 table.insert(ns.ADDON_FRAMES, {
 	key = "leatrixFlightBar", addon = "Leatrix_Plus",
 	label = "Leatrix Plus flight bar", short = "Leatrix flight bar",
 	about = L["its flight progress bar (Show flight times)"],
-	match = function(frame)
-		return type(frame.track) == "table" and type(frame.dest) == "table" and type(frame.time) == "table"
-			and type(frame.edges) == "table" and frame.spark ~= nil
-	end,
+	match = IsFlightBar,
 })
+
+-- A flight you haven't timed yourself: its flight bar's time left, for the
+-- Flight departure card and its line (ns.FlightDuration, Camera.lua; Card
+-- Vision > Settings, cardDepartureLeatrix). Only what the bar shows on screen
+-- is read, never its table of times, and nothing is saved.
+local flightBar, askedFor, theirs
+local function BarSecondsLeft(route)
+	if not flightBar then
+		for _, child in ipairs({ UIParent:GetChildren() }) do
+			if Usable(child) and not child:GetName() and IsFlightBar(child) then
+				flightBar = child
+				break
+			end
+		end
+	end
+	if not flightBar then return nil, "no bar found" end
+	if not flightBar:IsShown() then return nil, "bar not shown" end
+	-- (While its settings are open it may show a made-up flight: a bar naming
+	-- another place isn't this one. The name is empty with its Destination off.)
+	local name = flightBar.dest:GetText()
+	local goal = route and route:match(" > ([^,]+)")
+	if name and name ~= "" and goal and name ~= goal then return nil, "bar for " .. name end
+	local text = tostring(flightBar.time:GetText() or "")
+	local minutes, seconds = text:match("^(%d+):(%d%d)$")
+	if not minutes then return nil, "bar says '" .. text .. "'" end
+	return minutes * 60 + seconds, "bar says " .. text
+end
+
+-- The flight that took off at start, gone seconds ago: how long it takes in all
+-- (nil: not known). Looked at once a flight: the answer is kept.
+function ns.LeatrixFlightDuration(start, gone)
+	if not (ns.db.cardDepartureLeatrix and ns.AddonUp("Leatrix_Plus")) then return nil end
+	if start ~= askedFor then
+		askedFor = start
+		local left, saw = BarSecondsLeft(ns.flight.route)
+		ns.leatrixFlightSaw = saw -- (for /cine debug leatrixflight)
+		theirs = left and left > 0 and left + gone or nil
+	end
+	return theirs
+end
 
 -- Its square minimap's header bar: the map's unnamed child with its backdrop
 -- (a plain background in its border's art).

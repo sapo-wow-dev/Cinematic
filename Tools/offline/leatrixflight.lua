@@ -1,0 +1,96 @@
+-- Leatrix Plus's flight bar time on the Flight departure card and its line
+-- (Support/LeatrixPlus.lua, ns.FlightDuration; Card Vision > Settings,
+-- cardDepartureLeatrix), on a stand-in of its bar:
+--   python -I Tools/offline/run.py Tools/offline/leatrixflight.lua < /dev/null
+-- luacheck: push ignore 111 112 113 121 122 212 431
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" (" .. tostring(detail) .. ")") or ""))
+end
+local F = dofile("Tools/style-lab/frames.lua")
+
+local function Load(addonLoaded)
+	local now = { t = 100 }
+	local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function(w)
+		F.Install(w)
+		GetTime = function() return now.t end
+		rawset(C_AddOns, "IsAddOnLoaded", function(name) return addonLoaded and name == "Leatrix_Plus" end)
+	end)
+	return ns, now
+end
+
+local ns, now = Load(true)
+local bar = CreateFrame("Frame", nil, UIParent)
+bar.track, bar.dest, bar.edges, bar.spark = {}, {}, {}, {}
+-- (It takes the mouse in flight too: a guard on that may have hidden it, q9975.)
+local text, place = "4:30", "There"
+bar.dest = { GetText = function() return place end }
+bar.time = { GetText = function() return text end }
+bar.IsMouseEnabled = function() return true end
+
+local flights = 0
+-- A new flight on a route never timed, 2 s in.
+local function Takeoff()
+	flights = flights + 1
+	now.t = now.t + 1000
+	ns.flight.route, ns.flight.start = "Here " .. flights .. ", Land > There, Land", now.t
+	now.t = now.t + 2
+	return ns.flight.route
+end
+
+Check("on by default", ns.DEFAULTS.cardDepartureLeatrix == true and ns.db.cardDepartureLeatrix == true)
+local route = Takeoff()
+local duration, gone = ns.FlightDuration()
+Check("untimed route: the bar's time left plus the time gone", duration == 272 and gone == 2, duration)
+Check("nothing saved", ns.db.flightTimes[route] == nil)
+Check("the camera's time left is still unknown", ns.FlightTimeLeft() == nil)
+text, now.t = "3:00", now.t + 60
+duration, gone = ns.FlightDuration()
+Check("looked at once a flight", duration == 272 and gone == 62, duration)
+
+IsPlayerSpell = function() return false end
+ns.db.flightTimes[Takeoff()] = 100
+Check("your own timed flight wins", ns.FlightDuration() == 100, ns.FlightDuration())
+-- Frequent Flier: its bar already shows today's time, so it isn't scaled again.
+IsPlayerSpell = function() return true end
+text = "4:30"
+Takeoff()
+Check("with Frequent Flier the bar's time isn't scaled again", ns.FlightDuration() == 272, ns.FlightDuration())
+
+text = "4:30"
+ns.db.cardDepartureLeatrix = false
+Takeoff()
+Check("setting off: unknown", ns.FlightDuration() == nil)
+ns.db.cardDepartureLeatrix = true
+
+place = "Ironforge"
+Takeoff()
+Check("a bar naming another place (its preview): unknown", ns.FlightDuration() == nil)
+place = ""
+Takeoff()
+Check("its Destination text off: still read", ns.FlightDuration() == 272)
+place = "There"
+
+bar:Hide()
+Takeoff()
+Check("no bar showing: unknown", ns.FlightDuration() == nil)
+bar:Show()
+
+for _, bad in ipairs({ "", "-:--", "0:00", "4:30 left" }) do
+	text = bad
+	Takeoff()
+	Check("unreadable text \"" .. bad .. "\": unknown", ns.FlightDuration() == nil)
+end
+
+text = "1:05"
+Takeoff()
+Check("the next flight reads again", ns.FlightDuration() == 67, ns.FlightDuration())
+
+local other = Load(false)
+other.flight.route, other.flight.start = "A > B", 100
+Check("Leatrix Plus not loaded: unknown", other.FlightDuration() == nil)
+
+-- luacheck: pop
+print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
+os.exit(fails == 0 and 0 or 1)

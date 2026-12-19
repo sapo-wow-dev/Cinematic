@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-19", page = "Card General", client = "forever", title = "Leatrix Plus flight times",
+		text = "The Flight departure card now shows how long a new route takes, using Leatrix Plus's flight bar. " ..
+			"Turn on Show flight times in Leatrix Plus." },
 	{ date = "2026-12-19", page = "Quest Tracker", title = "Quest tracker search",
 		text = "Find a tracked quest from a magnifier on the quest tracker, or from the Quest Log's search box. " ..
 			"Both are on the Quest Tracker page, off to start with." },

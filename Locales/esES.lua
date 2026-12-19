@@ -11792,3 +11792,5 @@ L["Stuck, or something looks wrong? Try the tools, or open Links to read up in t
 L["True while this camera is running."] = "Verdadero mientras esta cámara está en marcha."
 L["Quest tracker search"] = "Búsqueda en el rastreador de misiones"
 L["Find a tracked quest from a magnifier on the quest tracker, or from the Quest Log's search box. Both are on the Quest Tracker page, off to start with."] = "Encuentra una misión seguida desde una lupa en el rastreador de misiones o desde el cuadro de búsqueda del registro de misiones. Ambas están en la página Rastreador de misiones, desactivadas al principio."
+L["Leatrix Plus flight times"] = "Tiempos de vuelo de Leatrix Plus"
+L["The Flight departure card now shows how long a new route takes, using Leatrix Plus's flight bar. Turn on Show flight times in Leatrix Plus."] = "La tarjeta de salida de vuelo ya muestra cuánto dura una ruta nueva, con la barra de vuelo de Leatrix Plus. Activa Show flight times en Leatrix Plus."
