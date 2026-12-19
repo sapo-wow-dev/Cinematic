@@ -61,7 +61,7 @@ table.insert(ns.ADDON_FRAMES, {
 -- Vision > Settings, cardDepartureLeatrix). Only what the bar shows on screen
 -- is read, never its table of times, and nothing is saved.
 local flightBar, askedFor, theirs
-local function BarSecondsLeft(route)
+local function FindFlightBar()
 	if not flightBar then
 		for _, child in ipairs({ UIParent:GetChildren() }) do
 			if Usable(child) and not child:GetName() and IsFlightBar(child) then
@@ -70,7 +70,11 @@ local function BarSecondsLeft(route)
 			end
 		end
 	end
-	if not flightBar then return nil, "no bar found" end
+	return flightBar
+end
+
+local function BarSecondsLeft(route)
+	if not FindFlightBar() then return nil, "no bar found" end
 	if not flightBar:IsShown() then return nil, "bar not shown" end
 	-- (While its settings are open it may show a made-up flight: a bar naming
 	-- another place isn't this one. The name is empty with its Destination off.)
@@ -94,6 +98,36 @@ function ns.LeatrixFlightDuration(start, gone)
 		theirs = left and left > 0 and left + gone or nil
 	end
 	return theirs
+end
+
+-- Hide its flight bar (under the setting above, cardDepartureLeatrixHide): its
+-- parts at alpha 0, not the bar, whose alpha is its Addon Frames row's. It
+-- still runs, so its time left can still be read. Invisible, it takes no mouse
+-- (it has it in flight: a drag would move it). Asked as you lose control
+-- (CardMoments.lua), as the bar shows, and as either box is clicked.
+local hooked, hidden, hadMouse
+local function PartsAlpha(alpha)
+	for _, part in ipairs({ flightBar:GetRegions() }) do part:SetAlpha(alpha) end
+	flightBar.track:SetAlpha(alpha)
+end
+function ns.RefreshLeatrixBar()
+	if not ns.AddonUp("Leatrix_Plus") then return end
+	local db = ns.db
+	local wanted = db.cardDepartureLeatrixHide and db.cardDepartureLeatrix and ns.Setting("cards")
+	if not (wanted or hidden) or not FindFlightBar() then return end
+	if not hooked then
+		hooked = true
+		flightBar:HookScript("OnShow", ns.RefreshLeatrixBar)
+	end
+	if wanted then
+		if not hidden then hidden, hadMouse = true, flightBar:IsMouseEnabled() end
+		PartsAlpha(0)
+		flightBar:EnableMouse(false)
+	else
+		hidden = false
+		PartsAlpha(1)
+		flightBar:EnableMouse(hadMouse)
+	end
 end
 
 -- Its square minimap's header bar: the map's unnamed child with its backdrop

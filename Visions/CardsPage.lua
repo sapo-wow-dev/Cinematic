@@ -2743,9 +2743,19 @@ function ns.CreateCardGeneralPanel(kit)
 		local notch = stack:Add(kit.Check(content, "cardNotchClear", L["Keep cards clear of the camera notch"],
 			L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. Only on a screen with a camera notch."]), "check")
 		kit.GreyUnless(notch, function() return ns.NotchPresent and ns.NotchPresent() end)
+		local function PutLeatrix(key, value)
+			ns.GetDB()[key] = value
+			if ns.RefreshLeatrixBar then ns.RefreshLeatrixBar() end
+			kit.Refresh()
+		end
 		local leatrix = stack:Add(kit.Check(content, "cardDepartureLeatrix", L["Use Leatrix Plus flight times"],
-			L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."]), "check")
+			L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."],
+			function(value) PutLeatrix("cardDepartureLeatrix", value) end), "check")
 		kit.GreyUnless(leatrix, function() return ns.AddonUp("Leatrix_Plus") end)
+		local hide = stack:Add(kit.Check(content, "cardDepartureLeatrixHide", L["Hide Leatrix Plus's flight bar"],
+			L["Keeps its flight bar out of sight. Its flight times are still used."],
+			function(value) PutLeatrix("cardDepartureLeatrixHide", value) end), "check", 16)
+		kit.GreyUnless(hide, function(db) return db.cardDepartureLeatrix and ns.AddonUp("Leatrix_Plus") end)
 		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	end)
 	canvas:Hide()

@@ -564,12 +564,20 @@ local function Clock(text)
 	local minutes, seconds = tostring(text):match("^(%d+):(%d%d)$")
 	return minutes and minutes * 60 + seconds or nil
 end
-local function FlightCheckbox()
+local function FlightCheckbox(key)
 	local frame = EnumerateFrames()
 	while frame do
-		if not frame:IsForbidden() and rawget(frame, "settingKey") == "cardDepartureLeatrix" then return frame end
+		if not frame:IsForbidden() and rawget(frame, "settingKey") == key then return frame end
 		frame = EnumerateFrames(frame)
 	end
+end
+-- The most its flight bar's parts show (0: out of sight).
+local function PartsShow(bar)
+	local most = Plain(bar.track:GetAlpha()) or 0
+	for _, region in ipairs({ bar:GetRegions() }) do
+		if region:IsShown() then most = math.max(most, Plain(region:GetAlpha()) or 0) end
+	end
+	return most
 end
 
 ns.TestKit.Define({
@@ -607,14 +615,26 @@ ns.TestKit.Define({
 			if Settings().ShowFlightTimes ~= "On" then return r:Abort("Show flight times didn't turn on") end
 			r:Set("cards", true)
 			r:Set("cardDepartureLeatrix", true)
+			r:Set("cardDepartureLeatrixHide", false)
 			ns.OpenOptions("Card General")
 			r:Sleep(1)
-			local box = FlightCheckbox()
+			local box = FlightCheckbox("cardDepartureLeatrix")
 			if r:Verdict(box ~= nil and box:IsVisible(), "the setting shows on Card Vision's Settings tab") then
 				r:Verdict(box:IsEnabled(), "and isn't greyed with Leatrix Plus loaded")
 				local hits = r:Overlaps(box, box:GetParent(), { box.labelText })
 				r:Verdict(#hits == 0, "it covers nothing on the page: " .. table.concat(hits, ", "))
-				r:Shot("Card Vision's Settings tab with Use Leatrix Plus flight times", { behind = SettingsPanel })
+				local hide = FlightCheckbox("cardDepartureLeatrixHide")
+				if r:Verdict(hide ~= nil and hide:IsVisible(), "Hide Leatrix Plus's flight bar shows under it") then
+					r:Verdict(hide:IsEnabled() and not hide:GetChecked(), "not greyed, and off")
+					local over = r:Overlaps(hide, hide:GetParent(), { hide.labelText })
+					r:Verdict(#over == 0, "it covers nothing on the page: " .. table.concat(over, ", "))
+				end
+				r:Shot("Card Vision's Settings tab with the two Leatrix Plus boxes", { behind = SettingsPanel })
+				-- (Clicked, so the box under it is asked as a player's click asks it.)
+				box:Click()
+				r:Verdict(hide ~= nil and not hide:IsEnabled(), "greyed with the box above it off")
+				box:Click()
+				r:Verdict(hide ~= nil and hide:IsEnabled(), "and back with it on")
 			end
 			ns.TestKit.CloseSettings()
 		end },
@@ -625,6 +645,7 @@ ns.TestKit.Define({
 			r:Set("cardDepartureLineEdges", 0)
 			r:Set("cardDepartureClock", "clock") -- (the line's time in m:ss, like the bar's)
 			r:Set("cardDepartureLeatrix", true)
+			r:Set("cardDepartureLeatrixHide", true) -- (its bar out of sight from takeoff)
 			r:Set("flightTimes", {}) -- (every route new to you for this run, yours back after)
 			if not ns.TestSteps.Cine(r, true) then return end
 			r:WaitFor("Take a flight: open the flight master's map and pick a place", {
@@ -650,7 +671,22 @@ ns.TestKit.Define({
 			r:Verdict(Clock(lineText) ~= nil and math.abs(Clock(lineText) - left) <= 3,
 				("our flight line counts down with it (%s against %s)"):format(tostring(lineText), tostring(text)))
 			r:Verdict(ns.db.flightTimes[route or ""] == nil, "nothing saved from its bar")
-			r:Shot("the departure card with the time, our line and its bar", { before = 0.3 })
+			r:Fields("its bar, hidden", {
+				shows = function() return PartsShow(bar) end,
+				shown = function() return bar:IsShown() end,
+				mouse = function() return bar:IsMouseEnabled() end,
+				rowAlpha = function() return bar:GetAlpha() end,
+			})
+			r:Verdict(bar:IsShown() and PartsShow(bar) == 0, "Hide its flight bar: out of sight from takeoff, still running")
+			r:Verdict(not bar:IsMouseEnabled(), "and it takes no mouse")
+			r:Shot("the departure card with the time and our line, no flight bar of its own", { before = 0.3 })
+			r:Set("cardDepartureLeatrixHide", false)
+			ns.RefreshLeatrixBar() -- (what the box's click does)
+			-- (The bar as a whole is its Addon Frames row's: in CineMode it may
+			-- still be faded, as in q1ea5.)
+			r:Verdict(PartsShow(bar) == 1, ("box off mid-flight: its parts are back (the bar itself at %.2f, its row's)")
+				:format(Plain(bar:GetAlpha()) or -1))
+			r:Shot("its bar back under our line", { before = 0.3 })
 			-- (The setting, both ways, in the same flight.)
 			r:Set("cardDepartureLeatrix", false)
 			r:Verdict(duration ~= nil and ns.FlightDuration() == nil, "setting off: the time is unknown again")

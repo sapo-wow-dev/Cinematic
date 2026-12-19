@@ -31,6 +31,7 @@ DEFAULTS.cardDepartureLinePlace = "top" -- its bar: "top" or "bottom" (no letter
 DEFAULTS.cardDepartureLineEdges = 8 -- seconds at a flight's start and end it shows (between: the mouse over it); 0: always
 DEFAULTS.cardDepartureClock = "minutes" -- the time left at its end: "minutes" (2 min), "clock" (1:12), "none"
 DEFAULTS.cardDepartureLeatrix = true -- (a route you haven't timed: Leatrix Plus's flight bar's time, its Support file)
+DEFAULTS.cardDepartureLeatrixHide = false -- (and that bar out of sight)
 DEFAULTS.cardArrivalOn = true
 DEFAULTS.cardRestedOn = true
 DEFAULTS.cardAchievementOn = true
@@ -1840,7 +1841,13 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 		if ns.CardOn("reputation") then Renown(...) end
 	elseif event == "PLAYER_CONTROL_LOST" then
 		-- (The departure card goes by the flight camera's takeoff: ns.OnTakeoff.)
-		C_Timer.After(1, function() onTaxi = ns.Flag(UnitOnTaxi("player")) and true or false end)
+		-- (Leatrix Plus's flight bar, hidden at once; again a second on, for a
+		-- flight that starts it late.)
+		if ns.RefreshLeatrixBar then ns.RefreshLeatrixBar() end
+		C_Timer.After(1, function()
+			onTaxi = ns.Flag(UnitOnTaxi("player")) and true or false
+			if onTaxi and ns.RefreshLeatrixBar then ns.RefreshLeatrixBar() end
+		end)
 	elseif event == "PLAYER_CONTROL_GAINED" then
 		if onTaxi then
 			onTaxi = false

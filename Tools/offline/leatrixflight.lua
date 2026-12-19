@@ -22,12 +22,17 @@ end
 
 local ns, now = Load(true)
 local bar = CreateFrame("Frame", nil, UIParent)
-bar.track, bar.dest, bar.edges, bar.spark = {}, {}, {}, {}
+bar.track, bar.dest, bar.edges, bar.spark = CreateFrame("Frame", nil, bar), {}, {}, {}
+local art = { bar:CreateTexture(), bar:CreateTexture() }
+bar.GetRegions = function() return art[1], art[2] end
+local mouse = true
 -- (It takes the mouse in flight too: a guard on that may have hidden it, q9975.)
 local text, place = "4:30", "There"
 bar.dest = { GetText = function() return place end }
 bar.time = { GetText = function() return text end }
-bar.IsMouseEnabled = function() return true end
+bar.IsMouseEnabled = function() return mouse end
+bar.EnableMouse = function(_, on) mouse = on and true or false end
+local function Shows() return math.max(bar.track:GetAlpha(), art[1]:GetAlpha(), art[2]:GetAlpha()) end
 
 local flights = 0
 -- A new flight on a route never timed, 2 s in.
@@ -86,6 +91,37 @@ end
 text = "1:05"
 Takeoff()
 Check("the next flight reads again", ns.FlightDuration() == 67, ns.FlightDuration())
+
+-- Hide its flight bar.
+ns.db.cards = true
+Check("hiding is off by default", ns.DEFAULTS.cardDepartureLeatrixHide == false and Shows() == 1)
+ns.RefreshLeatrixBar()
+Check("off: its bar is left alone", Shows() == 1 and mouse == true)
+ns.db.cardDepartureLeatrixHide = true
+bar:SetAlpha(0.7) -- (its Addon Frames row's)
+ns.RefreshLeatrixBar()
+Check("on: its parts out of sight, no mouse, still shown", Shows() == 0 and mouse == false and bar:IsShown())
+Check("its row's alpha isn't touched", bar:GetAlpha() == 0.7, bar:GetAlpha())
+text = "2:00"
+Takeoff()
+Check("hidden, its time is still read", ns.FlightDuration() == 122, ns.FlightDuration())
+mouse = true -- (its settings' preview gives it the mouse, then shows it)
+bar:Hide()
+bar:Show()
+Check("as it shows again: still no mouse", mouse == false and Shows() == 0)
+ns.db.cardDepartureLeatrix = false
+ns.RefreshLeatrixBar()
+Check("the box above off: its bar is back, mouse and all", Shows() == 1 and mouse == true)
+ns.db.cardDepartureLeatrix = true
+ns.RefreshLeatrixBar()
+ns.db.cards = false
+ns.RefreshLeatrixBar()
+Check("Card Vision off: its bar is back", Shows() == 1)
+ns.db.cards = true
+ns.RefreshLeatrixBar()
+ns.db.cardDepartureLeatrixHide = false
+ns.RefreshLeatrixBar()
+Check("box off: its bar is back", Shows() == 1 and mouse == true)
 
 local other = Load(false)
 other.flight.route, other.flight.start = "A > B", 100
