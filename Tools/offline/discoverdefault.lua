@@ -119,12 +119,15 @@ ns.SaveProfile()
 db.profileResetPoints.Mine = nil
 ns.ResetProfile()
 for _, key in ipairs(KEYS) do
-	Check(key .. ": Reset with no reset point: on", ns.Setting(key) == true, tostring(ns.Setting(key)))
+	-- (What the Reset stores: ns.Setting also asks the Cards heading's tick, off after a Reset since
+	-- 5bfd869d, 2026-12-18: the Visions start on CineMode. The user OK'd the change 2026-12-19.)
+	Check(key .. ": Reset with no reset point: on", db[key] == true, tostring(db[key]))
 end
 
 -- 4: then only Card Vision turned on: the game's "Discovered:" line goes for
 -- our card (the user's screenshot), and the Zone card stands in for its name.
 db.cards = true
+db.outsideCineCards = true -- (a Reset turned the Cards heading's tick off: the Visions start on CineMode, 5bfd869d)
 Check("Discovered card on with Card Vision on", ns.CardOn("discover"))
 Check("Zone card on with Card Vision on", ns.CardOn("zone"))
 local errors = _G.UIErrorsFrame

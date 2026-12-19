@@ -915,7 +915,8 @@ local DEMOS = {
 	-- (The vignette alone, the Screen Effects row's eye (the user 2026-12-18: "just
 	-- demo vignette"): the page's Preview, ns.PreviewEffect, at your strength, the
 	-- window faded to see it. It shows what you have: no switch forced on, so it
-	-- is greyed, with why, while the page or the vignette is off.)
+	-- is greyed, with why, while the page is off. The vignette itself may be off: the
+		-- demo draws it anyway, at your strength or 0.1, 2026-12-18.)
 	screenEffects = { seconds = VIGNETTE_DEMO + 0.5, fade = true,
 		start = function() ns.PreviewEffect("vignette", VIGNETTE_DEMO) end,
 		running = function() return ns.EffectPreviewing("vignette") end,
@@ -924,9 +925,6 @@ local DEMOS = {
 			local db = ns.db
 			if db.screenEffectsPage == false or db.visualEffects == false then
 				return L["Turn on the Screen Effects page to see the vignette."]
-			end
-			if not (db.vignette and (db.vignetteStrength or 0) > 0) then
-				return L["Turn on the vignette to see it."]
 			end
 		end },
 	-- (The day's colors in turn, quietly: the tint as it is now, at night,

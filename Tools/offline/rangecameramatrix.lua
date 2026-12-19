@@ -95,6 +95,7 @@ Matrix.Run({
 			env.cvars["test_cameraTargetFocusEnemy" .. name] = value
 		end
 		ns.db.cameraModes = true
+		ns.db.outsideCineCameras = true -- (the Cameras heading starts on CineMode since 5bfd869d: this cell is about Shoulder Cam on)
 		ns.db.shoulderCam, ns.db.shoulderCamTargetTurn = c.shoulder == "on", c.turn == "on"
 		Fresh("rangeLookLean")
 		writes = {}

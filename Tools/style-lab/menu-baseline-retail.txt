@@ -33,7 +33,6 @@ Game Settings: cut: Faded nameplates can't be clicked, CineM
 Game Settings: cut: Faded nameplates can't be clicked, Duel 
 Game Settings: cut: Friendly guardian nameplates
 Game Settings: cut: Friendly minion nameplates
-General > General: cut: Auto-run camera
 HUD > Menus & Info: cut: Event boxes (top of the screen)
 HUD > Minimap: cut: Objective boxes (below the minimap)
 Held Game Settings: cut: 259 more
@@ -52,11 +51,12 @@ Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars
 Links: cut: Personal resource display
-Loaded > Not running: cut: 192 more
+Loaded > Not running: cut: 194 more
 Loaded > Not running: cut: Controller Forever missing buffs
 Loaded > Not running: cut: Enemy targeted
 Loaded > Not running: cut: Its button prompt over what you can talk
 Loaded > Not running: cut: Its flight progress bar (Show flight tim
+Loaded > Not running: cut: Its proc alerts around the middle of the
 Loaded > Not running: cut: On the personal resource display
 Loaded: cut: Enemy targeted
 Module Editor: cut: 13 more

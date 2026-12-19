@@ -344,6 +344,11 @@ do
 		if ROUND_CUT[part] then
 			Check(("BuildManagedListStep's %s well under the game's %.2f KB a round from before %s (recorded again: "
 				.. "move it back to held)"):format(part, game, CUT2), kb < game / 2, ("%.3f"):format(kb))
+		elseif part == "top level frames" then
+			-- (Since 3441883c it fills a kept list: less garbage than the recorded game run is fine, more than 2x
+			-- fails. Recorded again: hold it within 2x as the others.)
+			Check(("BuildManagedListStep's %s no more than 2x the game's %.2f KB a round"):format(part, game),
+				kb <= game * 2, ("%.3f"):format(kb))
 		else
 			Check(("BuildManagedListStep's %s within 2x of the game's %.2f KB a round"):format(part, game),
 				kb >= game / 2 and kb <= game * 2, ("%.3f"):format(kb))

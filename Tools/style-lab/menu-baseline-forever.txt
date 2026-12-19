@@ -40,14 +40,15 @@ Held Game Settings: cut: 259 more
 Held Game Settings: cut: Floating combat text on
 Held Game Settings: cut: Game's damage numbers off
 Held Game Settings: cut: Game's heal numbers off
+Held Game Settings: cut: Game's low health flash off
 Held Game Settings: cut: Game's pet numbers off
+Held Game Settings: cut: doNotFlashLowHealthWarning
 Held Game Settings: cut: enableFloatingCombatText
 Held Game Settings: cut: floatingCombatTextCombatDamage
 Held Game Settings: cut: floatingCombatTextCombatDamage_v2
 Held Game Settings: cut: floatingCombatTextCombatHealing
 Held Game Settings: cut: floatingCombatTextCombatHealing_v2
 Held Game Settings: cut: floatingCombatTextPetMeleeDamage
-Held Game Settings: cut: floatingCombatTextPetMeleeDamage_v2
 Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars

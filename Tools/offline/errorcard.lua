@@ -325,7 +325,9 @@ db.cardErrorOn = false
 ns.SaveProfile()
 db.profileResetPoints.Cinema = nil
 ns.ResetProfile()
-Check("Reset of a built-in profile: on", ns.Setting("cardErrorOn") == true, tostring(ns.Setting("cardErrorOn")))
+-- (What the Reset stores, not ns.Setting: that also asks the Cards heading's tick, off after a Reset since
+-- 5bfd869d. The user OK'd the change 2026-12-19.)
+Check("Reset of a built-in profile: on", db.cardErrorOn == true, tostring(db.cardErrorOn))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

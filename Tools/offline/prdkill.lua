@@ -121,7 +121,11 @@ Check("a BACK line", Has(log, "BACK power bar drawn again") ~= nil)
 Check("your plate added logged", Has(log, "ADDED player %(YOU%) plate NamePlate1") ~= nil, Has(log, "ADDED"))
 Check("the drop's FAIL verdict", Has(log, "FAIL .*power bar dropped at") ~= nil)
 Check("state lines logged", Has(log, "state fight") ~= nil)
-Check("screenshots: before, at the drop, after", dropShots == 3, dropShots)
+-- (Counted by the shots' own labels: since f8837588 a shot takes about 2 s less, so the border
+-- step's first shot is already taken by the end of the wait, and the bare count read 4.)
+Check("screenshots: before, at the drop, after",
+	Has(log, "screenshot your bars before the fight") ~= nil and Has(log, "screenshot the first drop") ~= nil
+	and Has(log, "screenshot 40 s after the fight") ~= nil, dropShots)
 Check("Always put back", ns.IsCineShowOn("prdpower") == alwaysWas)
 Check("CineMode off again", cine == false)
 Check("no sample error", Has(log, "SAMPLE ERROR") == nil, Has(log, "SAMPLE ERROR"))

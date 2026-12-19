@@ -73,7 +73,9 @@ local cells = Matrix.Run({
 		ns.db.profiles["Mine"] = {}
 		ns.SetProfile("Mine")
 		local db = ns.db
-		db.rollWindow, db.rollSpot = true, nil
+		-- (The Visions' header tick starts off since 5bfd869d; an empty profile has it off, so the window
+		-- would never show outside CineMode. This matrix is about the Dock button, not that tick.)
+		db.rollWindow, db.rollSpot, db.outsideCineRoll = true, nil, true
 		db.rollPlace = c.before == "apart" and "separate" or c.before
 		GroupLootContainer:ClearAllPoints()
 		GroupLootContainer:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 400)

@@ -316,9 +316,10 @@ do
 	Check(effects ~= nil and #effects == 5 and got == 5, "Atmosphere's header dropdown holds all five outside-CineMode ticks")
 	local visions = ns.OverviewTicksOf("Visions General") -- (2026-12-18, the user: the header holds all ten ticks, its rows plain pills)
 	Check(visions ~= nil and #visions == 10, "Visions' header dropdown holds all ten outside-CineMode ticks")
-	Check(withDrop >= 3, ("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
+	Check(withDrop >= 3,("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
 	Check(plain >= 1, ("%d rows keep the pill"):format(plain))
 	Check(picked == withDrop, "every dropdown was picked through")
+
 	-- Interface's heading is the dropdown too, but Off and CineMode only (2026-12-18, the user: "like the others
 	-- except no always options"; its Always would keep every part shown through CineMode). It writes no ticks;
 	-- Through above ran it (Off, CineMode, no Always item). Its rows stay pills.
@@ -347,7 +348,7 @@ do
 	local camera = tileOf["Camera"]
 	if camera then
 		for _, each in ipairs(camera.rows) do
-			Check(each.name ~= "Scenes" and each.name ~= "Triggers" and each.name ~= "Camera Scripts" and each.name ~= "Cameras",
+			Check(each.name ~= "Scenes" and each.name ~= "Triggers" and each.name ~= "Camera Scripts" and each.name ~= "Cameras" and each.name ~= "My Shots",
 				("Camera: no %s row (the heading holds them)"):format(each.name))
 		end
 		local gRow = camera.generalRow

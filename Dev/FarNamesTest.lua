@@ -141,5 +141,34 @@ ns.TestKit.Define({
 			r:Verdict(ok and off == 0, ("%d far name(s) at %.2f of the near %s (whole pixels), %d not"):format(#farSizes,
 				step, tostring(near), off))
 		end },
+		-- (2026-12-18, a Discord ask: friendly NPC names only when near, nothing far. A probe, no verdict
+		-- on the feature: what is drawn for friendly NPCs by ring, and what the game shows past plate range.)
+		{ key = "npcrange", title = "friendly NPC names by distance (probe)", run = function(r)
+			if ns.isRetail then return r:Skip("Forever's names; retail not probed here") end
+			local rows = { within = { n = 0, shown = 0 }, mid = { n = 0, shown = 0 }, far = { n = 0, shown = 0 } }
+			for _, plate in ipairs(Plates()) do
+				if not plate.player and plate.unit and Call(UnitIsFriend, "player", plate.unit) == true
+					and Call(UnitCanAttack, "player", plate.unit) ~= true then
+					local key = plate.band == "<10yd" and "within" or plate.band == "10-28yd" and "mid" or "far"
+					rows[key].n = rows[key].n + 1
+					if plate.shown then rows[key].shown = rows[key].shown + 1 end
+					r:Log(("friendly NPC %s %s, our name shown %s"):format(tostring(plate.name), plate.band, tostring(plate.shown)))
+				end
+			end
+			r:Log(("friendly NPC plates: <10yd %d (%d names), 10-28yd %d (%d), >28yd %d (%d)"):format(rows.within.n,
+				rows.within.shown, rows.mid.n, rows.mid.shown, rows.far.n, rows.far.shown))
+			local cvars = {}
+			for _, name in ipairs({ "nameplateMaxDistance", "nameplateShowFriendlyNPCs", "UnitNameNPC",
+				"UnitNameFriendlySpecialNPCName", "UnitNameInteractiveNPC", "UnitNameNonCombatCreatureName" }) do
+				cvars[#cvars + 1] = name .. " " .. tostring(GetCVar(name))
+			end
+			r:Log("game settings: " .. table.concat(cvars, ", "))
+			r:Verdict(rows.within.n + rows.mid.n + rows.far.n > 0, "friendly NPC plates read (any ring)")
+			r:Prompt("Look at the shot: are there game names over friendly NPCs far away (past the plates)?")
+			ns.namesTestKeepFriends = true
+			r:Sleep(1)
+			r:Shot("friendly NPCs near and far, past plate range")
+			ns.namesTestKeepFriends = nil
+		end },
 	},
 })

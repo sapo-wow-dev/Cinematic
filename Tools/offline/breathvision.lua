@@ -146,6 +146,7 @@ local function RunClient(client)
 	ns.SyncFeatureLoops()
 	Check("on land, tab off: no loop", not LoopOn(wow))
 	db[TAB] = true
+	db.lowBreathHideBar = true -- (off to start since 2896aabd: the checks below are of a player who ticked it)
 	ns.RefreshBreathVision()
 	ns.SyncFeatureLoops()
 	Check("on land, tab on: no loop, hidden", not LoopOn(wow) and not State().shown)

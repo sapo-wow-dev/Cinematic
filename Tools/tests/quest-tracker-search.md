@@ -34,7 +34,7 @@ Code: UI/QuestSearch.lua, Frames.lua (ns.QuestSearchSet, ns.QuestSearchBoxHold),
 | q847f | 2026-12-19 | questfocus search box | Retail 21/21, 0 errors, 0 blocked (Q3 Q4 Q6 Q8-Q14; Campaign and Quests areas); 10 shots seen | shots showed our titles bigger than the tracker's (header font; fixed, the next run compares sizes). Order of matches differs from the tracker's; waypoint and failed lines, fights |
 | q25bf | 2026-12-19 | questfocus search box | Forever 22/22, 0 errors, 0 blocked (Q15: titles 12 of 12 the tracker's size); shots seen | retail not run yet |
 | q1d1c | 2026-12-19 | questfocus search box | Forever 23/23, 0 errors, 0 blocked (Q16: the quest under the mouse lit white); run shots seen | retail not run: entry replaced by the run with the QoL tab (menu step, Keep open off) |
-| qbb29 | 2026-12-19 | questfocus search box menu | Forever 27/27, 0 errors, 0 blocked (Q16 hover, Q17 QoL tab, Q18 Keep open off); shots seen | retail not run yet |
+| qbb29 | 2026-12-19 | questfocus search box menu | Forever 27/27, 0 errors, 0 blocked (Q16 hover, Q17 QoL tab, Q18 Keep open off); shots seen; retail 28/28, 0 errors, 0 blocked, 13 shots seen | done on both games |
 | q1923 | 2026-12-19 | questpad | Forever 1/1, 0 errors, 0 blocked (Q19: a real click on a listed quest with the gamepad UI on opens its details, nothing blocked); shot seen | done |
 
 ## Reevaluation before run 4

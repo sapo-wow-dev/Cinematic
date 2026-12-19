@@ -320,6 +320,7 @@ Dev\PlateRingsProbe.lua
 Dev\PlateRangeTest.lua
 Dev\ThresholdTest.lua
 Dev\CalmHpTest.lua
+Dev\PillEdgeTest.lua
 Dev\FlickerTest.lua
 Dev\PartyFlickerTest.lua
 Dev\ZoneCardTest.lua
@@ -372,7 +373,6 @@ Dev\ListFoldTest.lua
 Dev\KitCheckTest.lua
 Dev\PadOpenTest.lua
 Dev\OffhandScreenTest.lua
-Dev\PillEdgeTest.lua
 Dev\ServiceKindsTest.lua
 Dev\FlightNodesTest.lua
 Dev\FlightTraceTest.lua

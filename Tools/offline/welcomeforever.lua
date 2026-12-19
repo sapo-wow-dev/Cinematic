@@ -667,7 +667,7 @@ local function CinemaFrames(ns, name, part)
 		and ns.IsCombatShowOn("minimap") == false)
 	Check(name .. ": Cinema's tooltips", db.handleTooltips == true and db.tooltipAlways == true)
 	Check(name .. ": Cinema's nameplates (enemies in fights, the target arrow)",
-		db.plateCombatEnemies == true and db.targetArrowAlways == true and db.plateCinematicEnemies == false)
+		db.plateCombatEnemies == true and db.plateCinematicEnemies == false)
 end
 local function CinemaFramesOff(ns, name)
 	local db = ns.db

@@ -343,6 +343,7 @@ ns.AddonKit.TOUCHES = {
 	"QuestLogMicroButton",
 	"QuestMapFrame",
 	"QuestOfferDataProviderMixin",
+	"QuestScrollFrame",
 	"QuestTimerFrame",
 	"QuestTitleFont",
 	"QuestWatchFrame",

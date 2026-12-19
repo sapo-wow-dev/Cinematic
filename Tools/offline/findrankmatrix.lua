@@ -127,7 +127,7 @@ local PINS = {
 	{ "query=language", "Language [CineMode]" },
 	{ "query=translation", "Language [CineMode]" },
 	{ "query=how_do_i_hide_the_minimap", "Minimap [Minimap] (page)" },
-	{ "query=hide_nameplates", "Nameplates [Nameplates] (page)" },
+	{ "query=hide_nameplates", "Hide delay [Name Style]" }, -- (since the Name Style redesign, eea405c8)
 	{ "query=minimap_fade", "Minimap [Minimap] (page)" },
 	{ "query=chat_font", "Font [Bubble Style]" },
 	-- (was Show hidden tooltips [Keybinds]: the stand-in reads a button's text through GetFontString now, so

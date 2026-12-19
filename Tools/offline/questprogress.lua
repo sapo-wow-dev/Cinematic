@@ -417,8 +417,10 @@ db.cardQuestProgressOn = false
 ns.SaveProfile()
 db.profileResetPoints.Cinema = nil
 ns.ResetProfile()
-Check("Reset of a built-in profile: on", ns.Setting("cardQuestProgressOn") == true,
-	tostring(ns.Setting("cardQuestProgressOn")))
+-- (What the Reset stores, not ns.Setting: that also asks the Quest heading's tick, off after a Reset since
+-- 5bfd869d. The user OK'd the change 2026-12-19.)
+Check("Reset of a built-in profile: on", db.cardQuestProgressOn == true,
+	tostring(db.cardQuestProgressOn))
 -- (Done in the middle: a Reset brings it on too, with a reset point from
 -- before the update and with none.)
 db.profileResetPoints.Cinema = { combatOnEnter = true }

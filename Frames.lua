@@ -2095,11 +2095,12 @@ do
 		end
 		AddHeaderArt(cluster and cluster.BorderTop)
 		AddHeaderArt(_G.MinimapBorderTop)
-		-- The dark square behind the tracking button (Forever: atlas
-		-- UI-HUD-Minimap-Button), and any like it behind the calendar.
+		-- (The dark square behind the tracking button, Forever's atlas
+		-- UI-HUD-Minimap-Button, and the one behind the calendar are not header
+		-- art: they fade with their button's row. On the header's row, a hidden
+		-- button left its empty square on screen, a player 2026-12-19.)
 		local tracking = cluster and cluster.Tracking
 		if type(tracking) == "table" then
-			AddHeaderArt(tracking.Background)
 			AddFrame(tracking, "minimaptracking")
 		end
 		-- The zone's name: its button, whose bar art ignores its fade (above).
@@ -2175,17 +2176,6 @@ do
 		local lookForCoords = GroupHandled("minimapcoords") and not (coordsFound and seen[coordsFound])
 		if cluster and lookForCoords then FindCoords(cluster, 2) end
 		if type(Minimap) == "table" and not leftAlone.Minimap and lookForCoords then FindCoords(Minimap, 1) end
-		local calendar = _G.GameTimeFrame
-		if type(calendar) == "table" and calendar.GetRegions and not IsForbidden(calendar)
-			and not leftAlone.GameTimeFrame then
-			for _, region in ipairs({ calendar:GetRegions() }) do
-				local atlas = region.GetAtlas and region:GetAtlas()
-				if type(atlas) == "string" and atlas:lower() == "ui-hud-minimap-button" then
-					AddHeaderArt(region)
-				end
-			end
-			AddHeaderArt(calendar.Background)
-		end
 		if headerStandIn then
 			AddFrame(headerStandIn, "minimapheader")
 		end

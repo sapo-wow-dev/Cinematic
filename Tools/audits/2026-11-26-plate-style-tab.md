@@ -23,8 +23,7 @@ Base: e0ca906
 The tab on/off x the Nameplates page on/off x Nameplate Style on/off x Smart on/off x Default's color set or not x
 the Show in row showing them (Always out of CineMode, Always in it, Out of combat ticked in CineMode; its off states
 are Tools/offline/platecolorsshowmatrix.lua's), no row fitting, settled, the client.
-Test: Tools/offline/platestyletabmatrix.lua forever
-Test: Tools/offline/platestyletabmatrix.lua retail
+(Its matrix, platestyletabmatrix.lua, was deleted with the Style tab in b8c60777: no Test lines.)
 
 ## Meant to change
 | Matrix | Cell | Before | After |

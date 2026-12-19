@@ -17,6 +17,9 @@
 --             the text to speech button and the LB prompt (when the game has
 --             made it) are ours and gone; where the bags' currency box sits
 --             (PASS/FAIL; a frame the game hasn't shown is logged, not judged)
+--   squares   CineMode on: the header kept and the tracking button and calendar
+--             hidden, their dark squares gone with them; the other way round,
+--             up with them (PASS/FAIL; a shot each)
 --   real      a look at the real screen over frames, in that state: none of
 --             ours or named Cinematic listed, nor run q9b1e's four, no slice
 --             over 50 ms; how long, how many (PASS/FAIL)
@@ -64,6 +67,17 @@ local function Field(root, ...)
 		step = step[select(i, ...)]
 	end
 	return type(step) == "table" and step or nil
+end
+
+-- The alpha a texture is drawn at: the game's textures have no GetEffectiveAlpha
+-- (engine rule forever.texture.no-effective-alpha, run q26ae).
+local function Drawn(region)
+	local own = region:GetAlpha()
+	if region.IsIgnoringParentAlpha and ns.Flag(region:IsIgnoringParentAlpha()) then return own end
+	local parent = region:GetParent()
+	local above = parent and parent:GetEffectiveAlpha()
+	if type(own) ~= "number" or type(above) ~= "number" then return nil end
+	return own * above
 end
 
 local function Has(found, fn)
@@ -197,7 +211,13 @@ ns.TestKit.Define({
 			local slot = rawget(_G, "MainStatusTrackingBarContainer")
 			Gone("XP bar slot's frame art", slot and ns.Flag(slot:IsVisible()) and slot.BarFrameTexture or nil)
 			local cluster = rawget(_G, "MinimapCluster")
-			Gone("minimap tracking square", Field(cluster, "Tracking", "Background"))
+			-- (The square goes with its button's row, by the button's alpha, not its own.)
+			local square = Field(cluster, "Tracking", "Background")
+			if square and ns.Flag(square:IsVisible()) then
+				local alpha = Drawn(square)
+				r:Verdict(type(alpha) == "number" and alpha < 0.05,
+					"minimap tracking square gone: drawn alpha " .. Num(alpha))
+			end
 			Gone("minimap zone bar", Field(cluster, "ZoneTextButton", "StateTexture"))
 			-- The new rows' frames: ours, and gone while shown.
 			local function Ours(label, frame)
@@ -219,6 +239,41 @@ ns.TestKit.Define({
 					tostring(token:GetRect() or "none"), tostring(token:IsShown()), tostring(token:IsVisible()),
 					tostring(parent and parent:GetDebugName())))
 			end
+		end },
+		-- (2026-12-19: the squares behind the header's buttons were on the header's
+		-- row, so a hidden tracking button left its empty square on screen.)
+		{ key = "squares", title = "the header buttons' squares go with their buttons", handsOff = true, run = function(r)
+			local rules, follow = Copy(ns.db.frameRules), Copy(ns.db.rowFollow)
+			for _, key in ipairs({ "minimap", "minimapheader", "minimaptracking", "minimapcalendar" }) do
+				rules[key], follow[key] = nil, nil
+			end
+			r:Set("frameRules", rules)
+			r:Set("rowFollow", follow)
+			if not Steps.Cine(r, true) then return end
+			local cluster, calendar = rawget(_G, "MinimapCluster"), rawget(_G, "GameTimeFrame")
+			local squares = { { "tracking", Field(cluster, "Tracking", "Background") },
+				{ "calendar", Field(calendar, "Background") } }
+			local function Case(label, header, buttons)
+				local show = Copy(ns.db.cineShow)
+				show.minimap, show.minimapheader = true, header
+				show.minimaptracking, show.minimapcalendar = buttons, buttons
+				r:Set("cineShow", show)
+				r:Sleep(3)
+				for _, entry in ipairs(squares) do
+					local name, square = entry[1], entry[2]
+					if not square or not ns.Flag(square:IsVisible()) then
+						r:Log(("  %s: no %s square on screen"):format(label, name))
+					else
+						local alpha = Drawn(square)
+						r:Verdict(type(alpha) == "number" and (buttons and alpha > 0.95 or not buttons and alpha < 0.05),
+							("%s: the %s square %s, drawn alpha %s"):format(label, name,
+								buttons and "up with its button" or "gone with its button", Num(alpha)))
+					end
+				end
+				r:Shot(label, { before = 0.5 })
+			end
+			Case("header kept, buttons hidden", true, false)
+			Case("header hidden, buttons kept", false, true)
 		end },
 		{ key = "real", title = "the real screen, over frames", handsOff = true, run = function(r)
 			local result = Look(r)

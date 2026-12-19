@@ -499,6 +499,8 @@ local function Flip(r, camera)
 	ns.db.cameraModes, ns.db.cameraScenes = true, true
 	if ns.BumpSettings then ns.BumpSettings() end
 	local canvas = ns.settingsCanvases["Camera/Cameras"] -- (Auto Cams' page: the cameras, since 2026-12-18)
+	-- (Its tabs exist once the page has been opened; a fresh login, or the offline kit, has not.)
+	if not canvas.cameraGrid and ns.OpenOptions then ns.OpenOptions("Camera/Cameras") end
 	canvas.PickCameraTab(1)
 	canvas.cameraGrid.Refresh()
 	for _, tile in ipairs(canvas.cameraTiles or {}) do

@@ -999,7 +999,17 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 	ns.mapDim.level = level
 	ns.UpdateMapDim()
 
-	local vignetteAlpha = db.vignette and ns.VignetteAlpha(db.vignetteStrength) * vignetteLevel or 0
+	-- (A preview draws with the vignette off too: the Screen Effects row's demo, the
+	-- user 2026-12-18: "shouldn't require vignette being on". At your strength, or
+	-- the default 0.1 if that is 0.)
+	local vignetteAlpha = 0
+	if db.vignette then
+		vignetteAlpha = ns.VignetteAlpha(db.vignetteStrength) * vignetteLevel
+	end
+	if vignetteAlpha == 0 and ns.atmoPreview.kind == "vignette" then
+		vignetteAlpha = ns.VignetteAlpha((db.vignetteStrength or 0) > 0 and db.vignetteStrength or 0.1)
+			* vignetteLevel
+	end
 	SetVignette(vignetteEdges, VIGNETTE_SIZE, vignetteAlpha)
 	-- (What the vignette, glow and weather drew, for /cine debug atmosphere:
 	-- Dev/AtmosphereTest.lua. In ns.tintDrawn, set above.)
@@ -1571,12 +1581,14 @@ end
 -- Your own colour for a phase ({ r, g, b }), or nil for the built-in one.
 ns.SetTimePhaseColor = function(name, color)
 	db = db or ns.GetDB()
+	if not name then return end -- (as SetTimePhaseStrength: no phase picked)
 	db.timePhaseColors[name] = color
 	tintDirty = true
 end
 -- Your own strength for a phase (0-1), or nil for its default.
 ns.SetTimePhaseStrength = function(name, strength)
 	db = db or ns.GetDB()
+	if not name then return end -- (no phase picked: the strength slider has nothing to set; the release run's sweep moved it so, "table index is nil")
 	if strength and math.abs(strength - (DEFAULT_PHASE_STRENGTH[name] or 1)) < 0.001 then
 		strength = nil -- same as the default: nothing of your own to keep
 	end
@@ -1765,6 +1777,12 @@ ns.DeleteMyTint = function(key)
 		if list[i].key == key then table.remove(list, i) end
 	end
 	if db.tintPreset == key then db.tintPreset = ns.DEFAULTS and ns.DEFAULTS.tintPreset or "zonetime" end
+	-- (The Color tint's look too: left on a key that is gone, it was "on" with no tile lit
+	-- and drew nothing. Back to the built-in one, off, as it starts. Audit 2026-12-19.)
+	if db.tintColor == key then
+		db.tintColor = ns.DEFAULTS and ns.DEFAULTS.tintColor or "warm"
+		db.tintColorOn = false
+	end
 	for name, preset in pairs(db.zonePresets or {}) do
 		if preset == key then db.zonePresets[name] = nil end
 	end

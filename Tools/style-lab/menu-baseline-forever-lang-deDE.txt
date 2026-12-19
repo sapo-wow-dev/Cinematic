@@ -1,10 +1,3 @@
-Allgemein > Allgemein: cut: Aussichtskamera
-Allgemein > Allgemein: cut: Autolauf-Kamera
-Allgemein > Allgemein: cut: Gemütliche Kamera
-Allgemein > Allgemein: cut: Langsame Umkreisung
-Allgemein > Allgemein: cut: RP-Gang-Kamera
-Allgemein > Allgemein: cut: Schulterkamera
-Allgemein > Allgemein: cut: Teleportkamera
 Allgemein > Pages: cut: Abklingzeitenmanager
 Allgemein > Pages: cut: Persönliche Ressourcen
 Allgemein > Pages: cut: Questgegenstand-Knopf
@@ -43,12 +36,18 @@ CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spielerrahmen, Beglei
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Stärkungs-/Schwächungszauber, Knopf zu
 Emote Vision: cut: Dasselbe zurück, Winken, Lächeln
 Emote Vision: cut: Gratulieren, Jubeln, Applaudieren
-Erweiterte Rahmen > Not running: cut: 192 more
+Emote: cut: Gegenstand erhalten
+Emote: cut: Kosmetik-Einblendung
+Emote: cut: Rezept-Einblendung
+Erweiterte Rahmen > Not running: cut: 194 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
 Erweiterte Rahmen > Not running: cut: Feind anvisiert
 Erweiterte Rahmen > Not running: cut: On the personal resource display
 Erweiterte Rahmen > Not running: cut: Sein Tastenhinweis über dem, womit du s
 Erweiterte Rahmen > Not running: cut: Seine Flugfortschrittsleiste (Show fligh
+Erweiterte Rahmen > Not running: cut: Seine Proc-Hinweise um die Bildschirmmit
+Farbtönung: cut: Dämmerungsverlauf
+Farbtönung: cut: Neue Tönung
 Gehaltene Spieleinstellungen: cut: 259 more
 Gehaltene Spieleinstellungen: cut: Floating combat text on
 Gehaltene Spieleinstellungen: cut: Game's damage numbers off
@@ -190,9 +189,8 @@ Namensplaketten > Names > Extras: cut: Schlachtzugsmarkierung
 Namensplaketten > Smart: cut: Jede Einheit jenseits von 28 m
 Namensplaketten > Smart: cut: Jede Einheit jenseits von 40 m
 Namensplaketten > Smart: over: Markierung / Aussehen
-Namensplaketten > Standardteile: cut: Quest-/Element-Symbole
-Namensplaketten > Standardteile: cut: Schlachtzugsmarkierung
-Namensplaketten > Stil: cut: Namensplakettenstil
+Namensplaketten > Teile: cut: Quest-/Element-Symbole
+Namensplaketten > Teile: cut: Schlachtzugsmarkierung
 Namensplaketten > Ziel: cut: Mouseover-Namensplaketten
 Persönliche Ressourcen: cut: Allgemein (Die des Spiels)
 Plakettenschalter: cut: Battlegrounds
@@ -202,11 +200,17 @@ Plakettenschalter: cut: Enemy + neutral NPCs
 Plakettenschalter: cut: Friendly pets, totems
 Plakettenschalter: cut: Open world
 Plakettenschalter: cut: Outside CineMode
+Profiler > Aufzeichnung: clash: Leistungsmodus / Auf dem Bildschirm zeigen
+Profiler > Leistungsmodus: clash: Button 28x14 in Leistungsmodus / Auf dem Bildschirm zeigen
+Profiler > Nach Funktion: clash: Leistungsmodus / Auf dem Bildschirm zeigen
 Range Vision > Alerts > Camera's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > Click's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > Edge's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > Frame's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Frame2's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > Plate's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Plate2's range popup: past: "Nahkampf" past its icon
+Range Vision > Alerts > Plate3's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > Self's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > Sound's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > You's range popup: past: "Nahkampf" past its icon
@@ -235,14 +239,17 @@ Standardrahmen > Party & Raid: cut: Schlachtzugsrahmen-Manager
 Standardrahmen > Personal Resources: cut: Persönliche Gesundheitsleiste
 Standardrahmen > Personal Resources: cut: Persönliche Ressourcenleiste
 Standardrahmen > Timers: cut: Schadensanzeige (die des Spiels)
+Tageszeit: clash: Morgendämmerung / Tag
+Tageszeit: cut: Abenddämmerung
+Tageszeit: cut: Klicke auf die Leiste, um eine beliebige
+Tageszeit: cut: Morgendämmerung
+Tageszeit: over: Morgendämmerung / Tag
 Text über dir > Allgemein: cut: Zurücksetzen
 Text über dir > Allgemein: past: Letzter Kampf noch keiner (+30)
 Text über dir > Arten: past: Letzter Kampf noch keiner (+30)
 Text über dir > Aussehen: past: Letzter Kampf noch keiner (+30)
 Tooltips: cut: Allgemein (Die des Spiels)
 Tooltips: cut: tipenemy or (tipgather or tipquest or ti
-Tönung: cut: Dämmerungsverlauf
-Tönung: cut: Neue Tönung
 Verknüpfungen > Links: cut: Gesundheits- und Ressourcenleisten
 Verknüpfungen > Links: cut: Pers. Ressourcenanzeige
 Verknüpfungen > Links: cut: Schwächungszauber
@@ -262,3 +269,4 @@ Verknüpfungen: cut: Pers. Ressourcenanzeige
 Verknüpfungen: past: Abklingzeitenmanager (+43)
 Verknüpfungen: past: Schwungtimer (+137)
 Vitalwerte > Wirbel: past: Deckkraft (+12)
+Zonen: cut: Eingebaute Stimmung: Keine Tönung

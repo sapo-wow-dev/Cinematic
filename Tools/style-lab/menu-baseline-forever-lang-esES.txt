@@ -101,7 +101,6 @@ Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing_v2
 Ajustes del juego retenidos: cut: floatingCombatTextPetMeleeDamage
 Chat > Mensajes del juego: cut: Artesanía de otros jugadores
 Chat > Mensajes del juego: cut: Todos los demás mensajes del sistema
-CineMode > Interfaz: cut: Cargados
 CineMode > Opciones > CineMode: box: Salir del Temporizador de calma con buen (+95 right: 6 s después de tener buena salud)
 CineMode > Opciones > CineMode: box: Temporizador de calma (+18 right: 60 s tras un combate)
 CineMode > Opciones > Perfiles: cut: Cine, con la cámara sobre tu hombro.
@@ -144,17 +143,6 @@ Editor de módulos: cut: Vuelos, teletransportes y ausente
 Estilo de tarjetas: cut: Capítulo
 Estilo de tarjetas: cut: Subtítulo
 Franjas: cut: Fuera de combate
-General > General: cut: Cámara acogedora
-General > General: cut: Cámara al hombro
-General > General: cut: Cámara de autocarrera
-General > General: cut: Cámara de charla
-General > General: cut: Cámara de misiones
-General > General: cut: Cámara de muerte
-General > General: cut: Cámara de paseo RP
-General > General: cut: Cámara de pesca
-General > General: cut: Cámara de teletransporte
-General > General: cut: Cámara de vuelo
-General > General: cut: Cámara panorámica
 General > Pages: cut: Gestor de reutilización
 General > Pages: cut: Tu barra de lanzamiento
 Graphics+ > Cielo y agua: box: Detalle del cielo (skyCloudLod) (+31 right: 0  (la del juego))
@@ -198,12 +186,13 @@ Interruptores de placas: cut: Enemy + neutral NPCs
 Interruptores de placas: cut: Friendly pets, totems
 Interruptores de placas: cut: Open world
 Interruptores de placas: cut: Outside CineMode
-Marcos avanzados > Not running: cut: 192 more
+Marcos avanzados > Not running: cut: 194 more
 Marcos avanzados > Not running: cut: Controller Forever missing buffs
 Marcos avanzados > Not running: cut: Enemigo fijado
 Marcos avanzados > Not running: cut: On the personal resource display
 Marcos avanzados > Not running: cut: Su barra de progreso de vuelo (Show flig
 Marcos avanzados > Not running: cut: Su indicación de botón sobre lo que pu
+Marcos avanzados > Not running: cut: Sus alertas de procs alrededor del centr
 Marcos de unidad > Personal Resources: past: 95% (+17)
 Marcos de unidad: past: 95% (+17)
 Marcos del mando > Mostrar: cut: Aviso de selección grupal (LB)
@@ -235,9 +224,8 @@ Opciones del juego: past: DropdownButton 130x26 in Opciones del juego (+31)
 Placas de nombre > Amistosos: cut: En combate JcJ
 Placas de nombre > Amistosos: cut: Jugadores amistosos
 Placas de nombre > Enemigos: cut: En combate JcJ
-Placas de nombre > Estilo: cut: Estilo de placas de nombre
 Placas de nombre > Names > Objetivo: cut: Nombres al pasar el ratón
-Placas de nombre > Partes predeterminadas: cut: Iconos de misión/widgets
+Placas de nombre > Partes: cut: Iconos de misión/widgets
 Recursos personales: cut: General (La del juego)
 Registro de activadores: cut: Nada todavía. Haz algo que vigile uno d
 Requiere CineMode o Placas visibles: cut: Agradecer, Reverencia, Saludo militar
@@ -247,7 +235,6 @@ Texto sobre ti > Aspecto: past: Último combate ninguno todavía (+172)
 Texto sobre ti > General: cut: Restablecer
 Texto sobre ti > General: past: Último combate ninguno todavía (+172)
 Texto sobre ti > Tipos: past: Último combate ninguno todavía (+172)
-Tinte: cut: Crepúsculo
 Tipos de tarjeta: cut: Capítulo
 Tipos de tarjeta: cut: Subtítulo
 Tooltips: cut: General (La del juego)
@@ -260,8 +247,14 @@ Visión de alcance > Alerts > Edge's range popup: past: "Automático" past its i
 Visión de alcance > Alerts > Edge's range popup: past: "Cuerpo a cuerpo" past its icon
 Visión de alcance > Alerts > Frame's range popup: past: "Automático" past its icon
 Visión de alcance > Alerts > Frame's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Frame2's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Frame2's range popup: past: "Cuerpo a cuerpo" past its icon
 Visión de alcance > Alerts > Plate's range popup: past: "Automático" past its icon
 Visión de alcance > Alerts > Plate's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Plate2's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Plate2's range popup: past: "Cuerpo a cuerpo" past its icon
+Visión de alcance > Alerts > Plate3's range popup: past: "Automático" past its icon
+Visión de alcance > Alerts > Plate3's range popup: past: "Cuerpo a cuerpo" past its icon
 Visión de alcance > Alerts > Self's range popup: past: "Automático" past its icon
 Visión de alcance > Alerts > Self's range popup: past: "Cuerpo a cuerpo" past its icon
 Visión de alcance > Alerts > Sound's range popup: past: "Automático" past its icon

@@ -15,8 +15,8 @@ client = client or "forever"
 local PARTS = { visions = "loadVisions", cameras = "loadCameras", style = "loadStyle", atmosphere = "loadAtmosphere" }
 local MASTERS = {
 	breathBar = "handleFrames",
-	cameraScenes = "cameraModes", cameraTriggers = "cameraModes", cameraScriptsPage = "cameraModes",
-	cameraShots = "cameraModes",
+	cameraScenes = "cameraAuto", cameraTriggers = "cameraAuto", cameraScriptsPage = "cameraAuto",
+	cameraShots = "cameraAuto",
 	emoteVisionPlates = "emoteVision",
 	["tabOn:Vitals:general"] = "lowHealth", ["tabOn:Vitals:blizzard"] = "lowHealth",
 	["tabOn:Vitals:cinematic"] = "lowHealth", ["tabOn:Vitals:swirl"] = "lowHealth",

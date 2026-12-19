@@ -96,6 +96,9 @@ local function RunClient(client, want)
 	ns.PadTestBoxHide = function() end
 	ns.OnTaxi = function() return false end
 	ns.PlayCardCueSound = function() end
+	-- (The Letterbox is off to start since f6b8ddba, 2026-12-18; the cards' bar and this step's
+	-- stand-in assume it is on, as for a player from before. The release run of v2.1.67 found it.)
+	ns.db.letterbox = true
 	ns.LetterboxUp = function() return on end
 	ns.LetterboxHeight = function() return 60, 60 end
 	ns.letterbox = { IsShown = function() return on end, top = { GetHeight = function() return 60 end } }

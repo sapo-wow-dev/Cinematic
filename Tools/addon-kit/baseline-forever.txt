@@ -1,4 +1,4 @@
-H format=1 client=forever build=16001 label=none addons= run=2026-12-16_05:58:27
+H format=1 client=forever build=16001 label=none addons= run=2026-12-18_08:12:53
 R addons.yields	cooldownCenter	ours	v1
 R addons.yields	cooldownDefaults	ours	v1
 R chat.linesOnly	chatIsDefault	true	v1
@@ -174,7 +174,7 @@ R frame.encounter	ArcheologyDigsiteProgressBar.visible	false	v1
 R frame.encounter	EncounterBar.alpha	1	v1
 R frame.encounter	EncounterBar.exists	true	v1
 R frame.encounter	EncounterBar.forbidden	false	v1
-R frame.encounter	EncounterBar.parent	BottomManagedFrameContainer	v1
+R frame.encounter	EncounterBar.parent	UIParent	v1
 R frame.encounter	EncounterBar.shown	true	v1
 R frame.encounter	EncounterBar.visible	true	v1
 R frame.encounter	PlayerBuffTimerManager.alpha	1	v1
@@ -296,18 +296,18 @@ R frame.player	PlayerFrame.forbidden	false	v1
 R frame.player	PlayerFrame.parent	UIParent	v1
 R frame.player	PlayerFrame.shown	true	v1
 R frame.player	PlayerFrame.visible	true	v1
-R frame.prd	PersonalResourceDisplayFrame.alpha	0	v1
+R frame.prd	PersonalResourceDisplayFrame.alpha	1	v1
 R frame.prd	PersonalResourceDisplayFrame.exists	true	v1
 R frame.prd	PersonalResourceDisplayFrame.forbidden	false	v1
 R frame.prd	PersonalResourceDisplayFrame.parent	UIParent	v1
-R frame.prd	PersonalResourceDisplayFrame.shown	false	v1
-R frame.prd	PersonalResourceDisplayFrame.visible	false	v1
+R frame.prd	PersonalResourceDisplayFrame.shown	true	v1
+R frame.prd	PersonalResourceDisplayFrame.visible	true	v1
 R frame.quests	ObjectiveTrackerFrame.alpha	1	v1
 R frame.quests	ObjectiveTrackerFrame.exists	true	v1
 R frame.quests	ObjectiveTrackerFrame.forbidden	false	v1
 R frame.quests	ObjectiveTrackerFrame.parent	RightManagedFrameContainer	v1
-R frame.quests	ObjectiveTrackerFrame.shown	true	v1
-R frame.quests	ObjectiveTrackerFrame.visible	true	v1
+R frame.quests	ObjectiveTrackerFrame.shown	false	v1
+R frame.quests	ObjectiveTrackerFrame.visible	false	v1
 R frame.quests	QuestWatchFrame.exists	false	v1
 R frame.quests	WatchFrame.exists	false	v1
 R frame.raidmanager	CompactRaidFrameManager.alpha	1	v1
@@ -338,8 +338,8 @@ R frame.stance	StanceBar.alpha	1	v1
 R frame.stance	StanceBar.exists	true	v1
 R frame.stance	StanceBar.forbidden	false	v1
 R frame.stance	StanceBar.parent	UIParent	v1
-R frame.stance	StanceBar.shown	true	v1
-R frame.stance	StanceBar.visible	true	v1
+R frame.stance	StanceBar.shown	false	v1
+R frame.stance	StanceBar.visible	false	v1
 R frame.stance	StanceBarFrame.exists	false	v1
 R frame.swing	SwingTimerMainHandFrame.alpha	0	v1
 R frame.swing	SwingTimerMainHandFrame.exists	true	v1
@@ -647,6 +647,12 @@ R touch.AlternatePowerBar	shown	false	v1
 R touch.AlternatePowerBar	visible	false	v1
 R touch.AnchorUtil	kind	table	v1
 R touch.AnchorUtil	sameAsLogin	same	v1
+R touch.ArcheologyDigsiteProgressBar	alpha	1	v1
+R touch.ArcheologyDigsiteProgressBar	forbidden	false	v1
+R touch.ArcheologyDigsiteProgressBar	kind	frame	v1
+R touch.ArcheologyDigsiteProgressBar	parent	UIParent	v1
+R touch.ArcheologyDigsiteProgressBar	shown	false	v1
+R touch.ArcheologyDigsiteProgressBar	visible	false	v1
 R touch.AreAllPanelsDisallowed	kind	function	v1
 R touch.AreAllPanelsDisallowed	sameAsLogin	same	v1
 R touch.ArenaEnemyFramesContainer	alpha	1	v1
@@ -1010,7 +1016,7 @@ R touch.EmoteList	sameAsLogin	same	v1
 R touch.EncounterBar	alpha	1	v1
 R touch.EncounterBar	forbidden	false	v1
 R touch.EncounterBar	kind	frame	v1
-R touch.EncounterBar	parent	BottomManagedFrameContainer	v1
+R touch.EncounterBar	parent	UIParent	v1
 R touch.EncounterBar	shown	true	v1
 R touch.EncounterBar	visible	true	v1
 R touch.EncounterJournal	kind	nil	v1
@@ -1030,6 +1036,12 @@ R touch.EventToastManagerFrame	kind	frame	v1
 R touch.EventToastManagerFrame	parent	UIParent	v1
 R touch.EventToastManagerFrame	shown	false	v1
 R touch.EventToastManagerFrame	visible	false	v1
+R touch.ExternalDefensivesFrame	alpha	1	v1
+R touch.ExternalDefensivesFrame	forbidden	false	v1
+R touch.ExternalDefensivesFrame	kind	frame	v1
+R touch.ExternalDefensivesFrame	parent	UIParent	v1
+R touch.ExternalDefensivesFrame	shown	false	v1
+R touch.ExternalDefensivesFrame	visible	false	v1
 R touch.ExtraActionBarFrame	alpha	1	v1
 R touch.ExtraActionBarFrame	forbidden	false	v1
 R touch.ExtraActionBarFrame	kind	frame	v1
@@ -1183,8 +1195,8 @@ R touch.GameTooltip	alpha	1	v1
 R touch.GameTooltip	forbidden	false	v1
 R touch.GameTooltip	kind	frame	v1
 R touch.GameTooltip	parent	UIParent	v1
-R touch.GameTooltip	shown	false	v1
-R touch.GameTooltip	visible	false	v1
+R touch.GameTooltip	shown	true	v1
+R touch.GameTooltip	visible	true	v1
 R touch.GameTooltipHeaderText	alpha	1	v1
 R touch.GameTooltipHeaderText	forbidden	false	v1
 R touch.GameTooltipHeaderText	kind	frame	v1
@@ -1281,6 +1293,12 @@ R touch.GroupLootHistoryFrame	kind	frame	v1
 R touch.GroupLootHistoryFrame	parent	UIParent	v1
 R touch.GroupLootHistoryFrame	shown	false	v1
 R touch.GroupLootHistoryFrame	visible	false	v1
+R touch.GroupTargeting	alpha	1	v1
+R touch.GroupTargeting	forbidden	false	v1
+R touch.GroupTargeting	kind	frame	v1
+R touch.GroupTargeting	parent	none	v1
+R touch.GroupTargeting	shown	true	v1
+R touch.GroupTargeting	visible	true	v1
 R touch.GuildBankFrame	kind	nil	v1
 R touch.GuildMicroButton	alpha	1	v1
 R touch.GuildMicroButton	forbidden	false	v1
@@ -1320,6 +1338,8 @@ R touch.InspectPaperDollFrame	kind	nil	v1
 R touch.InspectPaperDollItemsFrame	kind	nil	v1
 R touch.InspectUnit	kind	function	v1
 R touch.InspectUnit	sameAsLogin	same	v1
+R touch.IsAnyBagOpen	kind	function	v1
+R touch.IsAnyBagOpen	sameAsLogin	same	v1
 R touch.Item	kind	table	v1
 R touch.Item	sameAsLogin	same	v1
 R touch.ItemButton	kind	nil	v1
@@ -1641,8 +1661,8 @@ R touch.ObjectiveTrackerFrame	alpha	1	v1
 R touch.ObjectiveTrackerFrame	forbidden	false	v1
 R touch.ObjectiveTrackerFrame	kind	frame	v1
 R touch.ObjectiveTrackerFrame	parent	RightManagedFrameContainer	v1
-R touch.ObjectiveTrackerFrame	shown	true	v1
-R touch.ObjectiveTrackerFrame	visible	true	v1
+R touch.ObjectiveTrackerFrame	shown	false	v1
+R touch.ObjectiveTrackerFrame	visible	false	v1
 R touch.OpenAllBags	kind	function	v1
 R touch.OpenAllBags	sameAsLogin	same	v1
 R touch.OpenBackpack	kind	function	v1
@@ -1696,12 +1716,12 @@ R touch.PartyFrame	kind	frame	v1
 R touch.PartyFrame	parent	UIParent	v1
 R touch.PartyFrame	shown	true	v1
 R touch.PartyFrame	visible	true	v1
-R touch.PersonalResourceDisplayFrame	alpha	0	v1
+R touch.PersonalResourceDisplayFrame	alpha	1	v1
 R touch.PersonalResourceDisplayFrame	forbidden	false	v1
 R touch.PersonalResourceDisplayFrame	kind	frame	v1
 R touch.PersonalResourceDisplayFrame	parent	UIParent	v1
-R touch.PersonalResourceDisplayFrame	shown	false	v1
-R touch.PersonalResourceDisplayFrame	visible	false	v1
+R touch.PersonalResourceDisplayFrame	shown	true	v1
+R touch.PersonalResourceDisplayFrame	visible	true	v1
 R touch.PetActionBar	alpha	1	v1
 R touch.PetActionBar	forbidden	false	v1
 R touch.PetActionBar	kind	frame	v1
@@ -1749,6 +1769,12 @@ R touch.PlayerBottomManagedFrameContainer	kind	frame	v1
 R touch.PlayerBottomManagedFrameContainer	parent	PlayerFrame	v1
 R touch.PlayerBottomManagedFrameContainer	shown	true	v1
 R touch.PlayerBottomManagedFrameContainer	visible	true	v1
+R touch.PlayerBuffTimerManager	alpha	1	v1
+R touch.PlayerBuffTimerManager	forbidden	false	v1
+R touch.PlayerBuffTimerManager	kind	frame	v1
+R touch.PlayerBuffTimerManager	parent	UIParent	v1
+R touch.PlayerBuffTimerManager	shown	false	v1
+R touch.PlayerBuffTimerManager	visible	false	v1
 R touch.PlayerCastingBarFrame	alpha	1	v1
 R touch.PlayerCastingBarFrame	forbidden	false	v1
 R touch.PlayerCastingBarFrame	kind	frame	v1
@@ -1923,6 +1949,18 @@ R touch.RaidFrame	kind	frame	v1
 R touch.RaidFrame	parent	RaidParentFrame	v1
 R touch.RaidFrame	shown	true	v1
 R touch.RaidFrame	visible	false	v1
+R touch.RaidTargetingFreeSelection	alpha	1	v1
+R touch.RaidTargetingFreeSelection	forbidden	false	v1
+R touch.RaidTargetingFreeSelection	kind	frame	v1
+R touch.RaidTargetingFreeSelection	parent	UIParent	v1
+R touch.RaidTargetingFreeSelection	shown	false	v1
+R touch.RaidTargetingFreeSelection	visible	false	v1
+R touch.RaidWarningFrame	alpha	1	v1
+R touch.RaidWarningFrame	forbidden	false	v1
+R touch.RaidWarningFrame	kind	frame	v1
+R touch.RaidWarningFrame	parent	UIParent	v1
+R touch.RaidWarningFrame	shown	false	v1
+R touch.RaidWarningFrame	visible	false	v1
 R touch.ReadyCheckFrame	alpha	1	v1
 R touch.ReadyCheckFrame	forbidden	false	v1
 R touch.ReadyCheckFrame	kind	frame	v1
@@ -1997,6 +2035,7 @@ R touch.SettingsPanel	shown	false	v1
 R touch.SettingsPanel	visible	false	v1
 R touch.ShapeshiftButton_	kind	nil	v1
 R touch.ShapeshiftButton_	members	0	v1
+R touch.Shared	kind	nil	v1
 R touch.SharedTooltip_SetBackdropStyle	kind	function	v1
 R touch.SharedTooltip_SetBackdropStyle	sameAsLogin	same	v1
 R touch.ShoppingTooltip_	alpha	1	v1
@@ -2045,15 +2084,15 @@ R touch.StanceBar	alpha	1	v1
 R touch.StanceBar	forbidden	false	v1
 R touch.StanceBar	kind	frame	v1
 R touch.StanceBar	parent	UIParent	v1
-R touch.StanceBar	shown	true	v1
-R touch.StanceBar	visible	true	v1
+R touch.StanceBar	shown	false	v1
+R touch.StanceBar	visible	false	v1
 R touch.StanceButton_	alpha	1	v1
 R touch.StanceButton_	forbidden	false	v1
 R touch.StanceButton_	kind	frame	v1
 R touch.StanceButton_	members	10	v1
 R touch.StanceButton_	parent	StanceBarButtonContainer1	v1
 R touch.StanceButton_	shown	true	v1
-R touch.StanceButton_	visible	true	v1
+R touch.StanceButton_	visible	false	v1
 R touch.StartDuel	kind	function	v1
 R touch.StartDuel	sameAsLogin	same	v1
 R touch.StaticPopupDialogs	kind	table	v1
@@ -2069,6 +2108,8 @@ R touch.StaticPopup_FindVisible	kind	function	v1
 R touch.StaticPopup_FindVisible	sameAsLogin	same	v1
 R touch.StaticPopup_Hide	kind	function	v1
 R touch.StaticPopup_Hide	sameAsLogin	same	v1
+R touch.StaticPopup_IsAnyDialogShown	kind	function	v1
+R touch.StaticPopup_IsAnyDialogShown	sameAsLogin	same	v1
 R touch.StaticPopup_Show	kind	function	v1
 R touch.StaticPopup_Show	sameAsLogin	same	v1
 R touch.StaticPopup_Visible	kind	function	v1
@@ -2216,6 +2257,12 @@ R touch.TextStatusBarText	kind	frame	v1
 R touch.TextStatusBarText	parent	none	v1
 R touch.TextStatusBarText	shown	nil	v1
 R touch.TextStatusBarText	visible	nil	v1
+R touch.TextToSpeechButtonFrame	alpha	1	v1
+R touch.TextToSpeechButtonFrame	forbidden	false	v1
+R touch.TextToSpeechButtonFrame	kind	frame	v1
+R touch.TextToSpeechButtonFrame	parent	UIParent	v1
+R touch.TextToSpeechButtonFrame	shown	true	v1
+R touch.TextToSpeechButtonFrame	visible	true	v1
 R touch.TimeManagerClockButton	alpha	1	v1
 R touch.TimeManagerClockButton	forbidden	false	v1
 R touch.TimeManagerClockButton	kind	frame	v1
@@ -2299,6 +2346,12 @@ R touch.UIWidgetBelowMinimapContainerFrame	kind	frame	v1
 R touch.UIWidgetBelowMinimapContainerFrame	parent	RightManagedFrameContainer	v1
 R touch.UIWidgetBelowMinimapContainerFrame	shown	true	v1
 R touch.UIWidgetBelowMinimapContainerFrame	visible	true	v1
+R touch.UIWidgetCenterScreenContainerFrame	alpha	1	v1
+R touch.UIWidgetCenterScreenContainerFrame	forbidden	false	v1
+R touch.UIWidgetCenterScreenContainerFrame	kind	frame	v1
+R touch.UIWidgetCenterScreenContainerFrame	parent	UIParent	v1
+R touch.UIWidgetCenterScreenContainerFrame	shown	false	v1
+R touch.UIWidgetCenterScreenContainerFrame	visible	false	v1
 R touch.UIWidgetTopCenterContainerFrame	alpha	1	v1
 R touch.UIWidgetTopCenterContainerFrame	forbidden	false	v1
 R touch.UIWidgetTopCenterContainerFrame	kind	frame	v1
@@ -2357,4 +2410,4 @@ R touch.ZoneTextString	kind	frame	v1
 R touch.ZoneTextString	parent	ZoneTextFrame	v1
 R touch.ZoneTextString	shown	true	v1
 R touch.ZoneTextString	visible	false	v1
-D 646 probes, 0 errors; saved 2026-12-16 06:03
+D 657 probes, 0 errors; saved 2026-12-18 08:15

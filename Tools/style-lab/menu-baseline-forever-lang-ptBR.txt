@@ -27,7 +27,6 @@ CineMode > Configurações > Perfis: cut: Sua interface fica como no jogo, a nã
 CineMode > Configurações > Perfis: cut: Só a sua interface se ocultando. Sem re
 CineMode > Configurações > Perfis: cut: Tudo desativado. Ative só as partes que
 CineMode > Configurações > Perfis: cut: Um toque leve. Sua interface só esmaece
-CineMode > Interface: cut: Carregados
 Configurações de câmera > Aconchegante: past: Câmera de bate-papo (+596)
 Configurações de câmera > Aconchegante: past: Câmera de corrida automática (+237)
 Configurações de câmera > Aconchegante: past: Câmera de missão (+464)
@@ -160,19 +159,13 @@ Emote Vision: cut: Agradecer, Reverenciar, Comemorar
 Emote Vision: cut: O mesmo de volta, Acenar, Sorrir
 Emote Vision: cut: Parabenizar, Comemorar, Aplaudir
 Estilo do cartão: cut: Capítulo
+Expressão: clash: Aviso de receita / Pergaminho de conquista
+Expressão: clash: Pergaminho de conquista / Janela de saque
+Expressão: cut: Pergaminho de conquista
 Gatilhos: cut: Corrida automática
 Gatilhos: cut: Doadores de missão
 Gatilhos: cut: Ficar ausente (LDT)
 Gatilhos: cut: You sit by a fire from its card or fire 
-Geral > Geral: cut: Câm. autocorrida
-Geral > Geral: cut: Câmera de bate-papo
-Geral > Geral: cut: Câmera de missão
-Geral > Geral: cut: Câmera de morte
-Geral > Geral: cut: Câmera de ombro
-Geral > Geral: cut: Câmera de passeio RP
-Geral > Geral: cut: Câmera de pesca
-Geral > Geral: cut: Câmera de teleporte
-Geral > Geral: cut: Câmera panorâmica
 Geral > Pages: cut: Botão do item de missão
 Geral > Pages: cut: Gerenciador de recargas
 Geral > Pages: cut: Sua barra de lançamento
@@ -218,9 +211,8 @@ Melhoria gráfica > Mundo: box: Esmaecimento da vegetação rasteira (gr (+59 ri
 Melhoria gráfica > Mundo: box: Nitidez da sombra (shadowTextureSize) (+73 right: 512  (do próprio jogo))
 Placas de nome > Amistoso: cut: Em combate JxJ
 Placas de nome > Amistoso: cut: Jogadores amistosos
-Placas de nome > Estilo: cut: Estilo das placas
 Placas de nome > Inimigo: cut: Em combate JxJ
-Placas de nome > Partes padrão: cut: Ícones de missão/widget
+Placas de nome > Partes: cut: Ícones de missão/widget
 Placas de nome > Smart: cut: Qualquer unidade além de 28 m
 Placas de nome > Smart: cut: Qualquer unidade além de 40 m
 Quadros avançados > Not running: cut: A barra de progresso de voo dele (Show f
@@ -228,6 +220,7 @@ Quadros avançados > Not running: cut: Controller Forever missing buffs
 Quadros avançados > Not running: cut: Forever Enhanced Cooldown Manager (2)
 Quadros avançados > Not running: cut: O aviso de botão dele sobre o que você
 Quadros avançados > Not running: cut: On the personal resource display
+Quadros avançados > Not running: cut: Os alertas de ativação dele em volta d
 Quadros de unidade > Personal Resources: past: 95% (+13)
 Quadros de unidade: past: 95% (+13)
 Quadros padrão > Chat: cut: Botão do menu de bate-papo
@@ -241,7 +234,10 @@ Range Vision > Alerts > Camera's range popup: past: "Corpo a corpo" past its ico
 Range Vision > Alerts > Click's range popup: past: "Corpo a corpo" past its icon
 Range Vision > Alerts > Edge's range popup: past: "Corpo a corpo" past its icon
 Range Vision > Alerts > Frame's range popup: past: "Corpo a corpo" past its icon
+Range Vision > Alerts > Frame2's range popup: past: "Corpo a corpo" past its icon
 Range Vision > Alerts > Plate's range popup: past: "Corpo a corpo" past its icon
+Range Vision > Alerts > Plate2's range popup: past: "Corpo a corpo" past its icon
+Range Vision > Alerts > Plate3's range popup: past: "Corpo a corpo" past its icon
 Range Vision > Alerts > Self's range popup: past: "Corpo a corpo" past its icon
 Range Vision > Alerts > Sound's range popup: past: "Corpo a corpo" past its icon
 Range Vision > Alerts > You's range popup: past: "Corpo a corpo" past its icon
@@ -253,10 +249,9 @@ Texto sobre você > Aparência: past: Última luta nenhum ainda (+101)
 Texto sobre você > Geral: past: Última luta nenhum ainda (+101)
 Texto sobre você > Tipos: past: Última luta nenhum ainda (+101)
 Tipos de cartão: cut: Capítulo
-Tonalidade: clash: Onírica / +
-Tonalidade: cut: Degradê de anoitecer
-Tonalidade: cut: Nova tonalidade
-Tonalidade: cut: Quase sépia
+Tonalidade de cor: clash: Onírica / +
+Tonalidade de cor: cut: Degradê de anoitecer
+Tonalidade de cor: cut: Nova tonalidade
 Vínculos > Links: cut: Barras de vida e poder
 Vínculos > Links: cut: Exibição pessoal de recursos
 Vínculos > Links: cut: Gerenciador de recargas
@@ -273,3 +268,4 @@ Vínculos: cut: Barras de vida e poder
 Vínculos: cut: Exibição pessoal de recursos
 Vínculos: past: Cronômetro de golpes (+221)
 Vínculos: past: Gerenciador de recargas (+85)
+Zonas: cut: Clima embutido: Sem tonalidade

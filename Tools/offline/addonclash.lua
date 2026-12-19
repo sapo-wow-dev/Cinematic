@@ -193,6 +193,18 @@ if row then
 		stack = OURS
 		Check("Ours: their set put straight back to 0", frame._alpha == 0, frame._alpha)
 	end
+	-- Hold (a clash row's method): the frame held at 0 stays held when the half-second holds loop
+	-- runs: a clash row has no hide list, and the loop let its frame go within 0.5 s
+	-- (the audit of 2026-12-19, 094e34a6).
+	ns.SetFrameMethod(row, "hold")
+	Check("Hold: the frame is held at 0 by the pick", frame._alpha == 0, frame._alpha)
+	ns.UpdateConflictHolds()
+	ns.UpdateConflictHolds()
+	ns.UpdateConflictHolds()
+	Check("Hold: still held after the holds loop runs again", frame._alpha == 0, frame._alpha)
+	ns.SetFrameMethod(row, "auto")
+	ns.UpdateConflictHolds()
+	Check("Hold: let go when the method goes back to auto", frame._alpha ~= 0, frame._alpha)
 	ns.SetConflictPick(row, "theirs")
 	Check("back to Theirs: yielded again", ns.FrameYieldedTo(frame) == "OtherFader")
 	-- Forgotten (the dev test's clean-up): faded again, found again.

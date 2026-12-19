@@ -307,11 +307,13 @@ ns.TestKit.Define({
 		end),
 		Step("crits", "Crits stay and Pop: the crit holds", function(r)
 			Defaults()
-			-- (The hit lasts 2.4 s, the staying crit 3.4: the shot, ~1.5 s in, has
-			-- both; ~2.7 s in, the check after it, the crit alone.)
+			-- (The hit lasts 2.4 s, the staying crit 3.4: the shot has both; ~2.7 s in,
+			-- the check after the wait, the crit alone. The wait is its own since the
+			-- kit's shot got quicker, f8837588.)
 			Set({ selfTextSticky = true, selfTextMotion = "pop", selfTextLife = 2.4 })
 			Play(r, { { "-74", "damage", true }, { "-20", "damage" } })
 			r:Shot("6 crits")
+			r:Sleep(1.5)
 			local crit, plain
 			for _, text in ipairs(Live()) do if text.crit then crit = true else plain = true end end
 			return crit and not plain, ("crit still up %s, the hit gone %s"):format(tostring(crit), tostring(not plain))

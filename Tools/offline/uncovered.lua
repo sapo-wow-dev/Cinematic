@@ -49,8 +49,8 @@ local function RunClient(client)
 	UIPanelWindows, UISpecialFrames = { GameMenuFrame = { area = "center" } }, {}
 	Check("the finder is loaded", type(ns.FindUncovered) == "function" and type(ns.ReportUncovered) == "function")
 	local kit = ns.TestKit.Has("uncoveredcheck")
-	Check("its in-game test is a kit test with its 5 steps", kit and #kit.steps == 5 and kit.gamepad == true
-		and kit.steps[2].key == "rowsfade" and kit.steps[3].key == "real")
+	Check("its in-game test is a kit test with its 6 steps", kit and #kit.steps == 6 and kit.gamepad == true
+		and kit.steps[2].key == "rowsfade" and kit.steps[3].key == "squares" and kit.steps[4].key == "real")
 
 	-- Who made a frame, off the call stack.
 	local function Stack(...) return table.concat({ ... }, "\n") end

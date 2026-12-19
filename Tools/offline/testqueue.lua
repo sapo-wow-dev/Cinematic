@@ -120,7 +120,7 @@ local function RunClient(client)
 	Check("queued row: the title alone, then Session, Do, Be lines",
 		Txt(rows[2].title) == "Test kit check" and #rowA == 3
 			and rowA[1]:find("Session:|r |cffd8d8d8Session one|r", 1, true) ~= nil
-			and rowA[2]:find("Do: nothing, hands off", 1, true) ~= nil and rowA[2]:find("(8 steps)", 1, true) ~= nil
+			and rowA[2]:find("Do: nothing, hands off", 1, true) ~= nil and rowA[2]:find("(9 steps)", 1, true) ~= nil
 			and rowA[3]:find("Be: anywhere", 1, true) ~= nil
 			and Txt(rows[2].pill.text) == "Hands off" and rows[2].h == 40 + 2 * 16,
 		tostring(Txt(rows[2].title)) .. " | " .. table.concat(rowA, " | ") .. " | h=" .. tostring(rows[2].h))
@@ -293,7 +293,7 @@ local function RunClient(client)
 	Check("qa DONE with its counts", qa and qa:find("result=DONE pass=%d+ fail=%d+ skip=%d+") ~= nil, qa)
 	Check("qb not a kit test, passed over", qb and qb:find("result=NOT-A-KIT-TEST", 1, true) ~= nil, qb)
 	Check("qc DONE, its own steps", qc and qc:find("result=DONE", 1, true) ~= nil
-		and Has(CinematicDB.testQueue_qcLog, "2 of 8 step") ~= nil, qc)
+		and Has(CinematicDB.testQueue_qcLog, "2 of 9 step") ~= nil, qc)
 	local reloadMid, between
 	for i, text in ipairs(boxes) do
 		if text:find("check log", 1, true) or (text:find("reload", 1, true) and i < #boxes) then reloadMid = reloadMid or text end
@@ -318,7 +318,7 @@ local function RunClient(client)
 	Check("qc (ends inside its start) has one result line, not a DID-NOT-START too", qcLines == 1, qcLines)
 	if qcLines ~= 1 then for _, l in ipairs(CinematicDB.testQueueLog) do print("   " .. l) end end
 	Check("qa's log kept apart (qc ran the same test after)", Has(CinematicDB.testQueue_qaLog, "DONE: ") ~= nil
-		and Has(CinematicDB.testQueue_qaLog, "2 of 8 step") == nil)
+		and Has(CinematicDB.testQueue_qaLog, "2 of 9 step") == nil)
 	Kit.onFinish = realFinish
 	Check("errors after qa's DONE: in qa's copy, at qc's start",
 		Has(CinematicDB.testQueue_qaLog, "errors after the test %(DONE to the next test's start%): 1 kind") ~= nil
@@ -749,7 +749,7 @@ local function RunClient(client)
 	Check("the test's row has Report issue", run and run.buttons and run.buttons["Report issue"] ~= nil)
 	Click(run.buttons["Report issue"])
 	local rbox = Q.reportBox
-	Check("report box: the test and its step", rbox and (Txt(rbox.what) or ""):find("Test kit check|r, step %d+/8")
+	Check("report box: the test and its step", rbox and (Txt(rbox.what) or ""):find("Test kit check|r, step %d+/9")
 		and (Txt(rbox.what) or ""):find("Queued by Reporter", 1, true) ~= nil, rbox and Txt(rbox.what))
 	-- A long "It asked" wraps to many lines: the typing box moves down under it and the box grows.
 	local realHeight = rbox.what.GetStringHeight
@@ -764,7 +764,7 @@ local function RunClient(client)
 	Click(rbox.buttons["Send and skip step"])
 	local issue = Has(CinematicDB.testQueueLog, "issue client=")
 	Check("queue log: the issue with id, test, step and message", issue
-		and issue:find(('issue client=%s id=qr test=kitcheck step=%s/8:'):format(Q.client, tostring(stepBefore)), 1, true)
+		and issue:find(('issue client=%s id=qr test=kitcheck step=%s/9:'):format(Q.client, tostring(stepBefore)), 1, true)
 		and issue:find('msg="mousing over, \\"nothing\\" happens"', 1, true) ~= nil, issue)
 	Check("the test's own log: an ISSUE line", Has(CinematicDB.kitCheckTestLog, "ISSUE reported by you at step") ~= nil)
 	Check("Send and skip step: the step skipped", Has(CinematicDB.kitCheckTestLog, "SKIP .-: skipped by you") ~= nil)

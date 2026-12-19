@@ -2,12 +2,11 @@ Attivatori: cut: You sit by a fire from its card or fire
 Bande nere: cut: Fuori dal combattimento
 Barre dei nomi > Amici: cut: In combattimento PvP
 Barre dei nomi > Nemici: cut: In combattimento PvP
-Barre dei nomi > Parti predefinite: cut: Evidenziazione del bersaglio
-Barre dei nomi > Parti predefinite: cut: Icone missioni/elementi
+Barre dei nomi > Parti: cut: Evidenziazione del bersaglio
+Barre dei nomi > Parti: cut: Icone missioni/elementi
 Barre dei nomi > Smart: cut: Qualsiasi unità entro 11 m
 Barre dei nomi > Smart: cut: Qualsiasi unità oltre 28 m
 Barre dei nomi > Smart: cut: Qualsiasi unità oltre 40 m
-Barre dei nomi > Stile: cut: Stile delle barre dei nomi
 Card Vision: cut: · Combattimento
 Chat > Messaggi del gioco: cut: Creazioni degli altri giocatori
 Chat > Messaggi del gioco: cut: Tutti gli altri messaggi di sistema
@@ -36,7 +35,6 @@ CineMode > Impostazioni > Tasti > Riquadri: cut: Minimappa, Intestazione della m
 CineMode > Impostazioni > Tasti > Riquadri: cut: Riquadri del gruppo, Icone del ruolo, No
 CineMode > Impostazioni > Tasti > Riquadri: cut: Riquadro del giocatore, Riquadro del fam
 CineMode > Impostazioni > Tasti > Riquadri: cut: Tempi di recupero essenziali, Tempi di r
-CineMode > Interfaccia: cut: Caricati
 Collegamenti > Links: cut: Barre di salute e potere
 Collegamenti > Links: cut: Effetti benefici e penalizzanti
 Collegamenti > Links: cut: Effetti benefici seguiti
@@ -74,16 +72,6 @@ Emote Vision: cut: Dare il benvenuto, Salutare con la mano,
 Emote Vision: cut: Ricambia, Salutare con la mano, Sorrider
 Emote Vision: cut: Salutare con la mano, Fare l'occhiolino,
 Emote Vision: cut: Scheda successiva
-Generale > Generale: cut: + Nuova telecamera
-Generale > Generale: cut: Cam. accogliente
-Generale > Generale: cut: Corsa automatica
-Generale > Generale: cut: Passeggiata GdR
-Generale > Generale: cut: Telecamera delle missioni
-Generale > Generale: cut: Telecamera di morte
-Generale > Generale: cut: Telecamera di pesca
-Generale > Generale: cut: Telecamera di teletrasporto
-Generale > Generale: cut: Telecamera di volo
-Generale > Generale: cut: Telecamera panoramica
 Generale > Pages: cut: Gestore tempi di recupero
 Generale > Pages: cut: Testo di combattimento
 Heal Vision > Barre dei nomi: cut: Il gruppo subisce un colpo
@@ -211,6 +199,7 @@ Interruttori barre: cut: Enemy + neutral NPCs
 Interruttori barre: cut: Friendly pets, totems
 Interruttori barre: cut: Open world
 Interruttori barre: cut: Outside CineMode
+Ora del giorno: cut: Clicca la barra per vedere l'anteprima d
 Perché è visibile?: cut: Quindi Cinematic non sta nascondendo nul
 Potenziamento grafico > Cielo e acqua: box: Dettaglio del cielo (skyCloudLod) (+26 right: 0  (del gioco))
 Potenziamento grafico > Cielo e acqua: box: Increspature dell'acqua (rippleDetail) (+26 right: 0  (del gioco))
@@ -240,13 +229,17 @@ Potenziamento grafico > Mondo: box: Distanza visiva (horizonStart, farclip) (+26
 Potenziamento grafico > Mondo: box: Nitidezza dell'ombra (shadowTextureSize) (+40 right: 512  (del gioco))
 Potenziamento grafico > Telecamera: box: Distanza delle barre dei nomi (nameplate (+26 right: 0  (del gioco))
 Potenziamento grafico > Telecamera: box: Distanza massima dello zoom (cameraDista (+37 right: 0.0  (del gioco))
+Profiler > Modalità prestazioni: clash: Button 28x14 in Modalità prestazioni / Mostra sullo schermo
+Profiler > Per funzione: clash: Modalità prestazioni / Mostra sullo schermo
+Profiler > Registrazione: clash: Modalità prestazioni / Mostra sullo schermo
 Registro attivatori: cut: Ancora nulla. Fai qualcosa che uno dei t
 Richiede CineMode o barre dei nomi visibili: cut: Congratularsi, Esultare, Applaudire
 Richiede CineMode o barre dei nomi visibili: cut: Ringraziare, Inchinarsi, Salutare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Abbracciare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Salutare
-Riquadri avanzati > Not running: cut: 192 more
+Riquadri avanzati > Not running: cut: 194 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
+Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
 Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh
 Riquadri avanzati > Not running: cut: La sua indicazione del pulsante su ciò 
 Riquadri avanzati > Not running: cut: Nemico mirato
@@ -275,8 +268,7 @@ Testo su di te > Aspetto: past: Ultimo combattimento ancora nessuno (+130)
 Testo su di te > Generale: cut: Ripristina
 Testo su di te > Generale: past: Ultimo combattimento ancora nessuno (+130)
 Testo su di te > Tipi: past: Ultimo combattimento ancora nessuno (+130)
-Tinta: cut: Crepuscolo
-Tinta: cut: Quasi seppia
 Tipi di schede: cut: Terzo basso
 Tooltip: cut: Generale (Del gioco)
 Tooltip: cut: tipenemy or (tipgather or tipquest or ti
+Zone: cut: Atmosfera integrata: Nessuna tinta

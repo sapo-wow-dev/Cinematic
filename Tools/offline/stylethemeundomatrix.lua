@@ -57,6 +57,8 @@ Matrix.Run({
 		{ "pick=reel from=game", "pick=on undo=on" },
 		-- (The game's: a page at the game's look off; Undo: on again.)
 		{ "pick=game from=reel", "pick=off undo=on" },
+		-- (Nameplate Style's page stays on: its marks and colors follow its own switches, b8c60777.)
+		{ "page=handlePlateStyle from=reel pick=game", "pick=on undo=on" },
 		-- (Pages a theme of ours doesn't dress keep the game's look under it, so
 		-- The game's turns them off as well: the ring's and Combat Text's.)
 	},

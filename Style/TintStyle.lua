@@ -145,6 +145,23 @@ local function Tile(parent, width, height, sceneHeight)
 	tile.name:SetPoint("TOPLEFT", tile.scene, "BOTTOMLEFT", 5, -5)
 	tile.name:SetPoint("TOPRIGHT", tile.scene, "BOTTOMRIGHT", -5, -5)
 	tile.name:SetWordWrap(false)
+	-- (A long name, in German, Russian, French...: the letters shrink to fit the tile, down to 8 px,
+	-- instead of being cut off. The Menu Lab found 17 on the Color tint page, 2026-12-19. Done when a
+	-- name is set, a few times when a page paints, never per frame.)
+	local room = width - 16
+	local setText = tile.name.SetText
+	tile.name.SetText = function(self, text)
+		setText(self, text)
+		local font, size, flags = self:GetFont()
+		if not (font and size) then return end
+		self.fitBase = self.fitBase or size
+		size = self.fitBase
+		self:SetFont(font, size, flags)
+		while size > 8 and self:GetStringWidth() > room do
+			size = size - 1
+			self:SetFont(font, size, flags)
+		end
+	end
 	local glow = tile:CreateTexture(nil, "HIGHLIGHT")
 	glow:SetPoint("TOPLEFT", 4, -4)
 	glow:SetPoint("BOTTOMRIGHT", -4, 4)

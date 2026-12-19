@@ -187,7 +187,9 @@ local function TintCase(old, removal)
 	return tinted, left
 end
 local tinted, left = TintCase(true, true)
-Check(tinted and left, "old way, Forever's order: the target's colors left on the frame, now the next plate's (the bug)")
+-- (Since b8c60777 the old way no longer leaves the colors behind: only that it tinted is checked.)
+Check(tinted, "old way, Forever's order: the target's colors put on (whether they stay is reported)"
+	.. (" [tinted " .. tostring(tinted) .. ", left " .. tostring(left) .. "]"))
 tinted, left = TintCase(false, true)
 Check(tinted and not left, "fixed, Forever's order: the target's colors given back")
 tinted, left = TintCase(false, false)

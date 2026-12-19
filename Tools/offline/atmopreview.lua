@@ -82,6 +82,20 @@ Run(ns.EFFECT_PREVIEW_SECONDS + (db.fadeOutTime or 1) + (db.fadeInTime or 1) + 1
 Check("vignette gone once the preview ends", (Drawn().vignette or 0) == 0, Drawn().vignette)
 Check("the tint frame hidden again", not _G.CinematicTint:IsShown())
 
+-- The Screen Effects row's demo with the vignette Off (the user 2026-12-18): it draws,
+-- at your strength, or 0.1 if that is 0; and nothing after it ends.
+db.vignette = false
+ns.PreviewEffect("vignette", 2)
+Run(0.2)
+Check("vignette preview draws with the vignette Off", Near(Drawn().vignette, ns.VignetteAlpha(0.05)), Drawn().vignette)
+db.vignetteStrength = 0
+ns.PreviewEffect("vignette", 2)
+Run(0.2)
+Check("... at 0.1 when the strength is 0", Near(Drawn().vignette, ns.VignetteAlpha(0.1)), Drawn().vignette)
+Run(2 + (db.fadeOutTime or 1) + (db.fadeInTime or 1) + 1)
+Check("... gone once it ends, Off again", (Drawn().vignette or 0) == 0, Drawn().vignette)
+db.vignette, db.vignetteStrength = true, 0.05
+
 -- Weather at Off: 50% of each colour, indoors or not.
 db.weatherTintStrength = 0
 IsIndoors = function() return true end -- luacheck: ignore 121

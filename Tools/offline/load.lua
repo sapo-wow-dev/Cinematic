@@ -159,5 +159,14 @@ return function(client, toc, onInstall)
 	end
 	Fire("ADDON_LOADED", addonName)
 	Fire("PLAYER_LOGIN")
+	-- The Cameras and Visions headings' ticks start off for a new install since 2026-12-18 (5bfd869d), so
+	-- every check written before then, on a fresh install, ran with its effect off outside CineMode: about
+	-- 30 of them failed at once (found by the v2.1.67 release run, bisected to that commit). They get the
+	-- ticks on here, as a player from before has them; a check about the new start sets
+	-- CINE_NEW_HEADER_TICKS = true before it loads (headerscinedefault.lua), and one that sets a tick
+	-- itself still does (this is only the starting value, in the live settings).
+	if ns.HEADER_TICKS and ns.db and not rawget(_G, "CINE_NEW_HEADER_TICKS") then
+		for _, tick in ipairs(ns.HEADER_TICKS) do ns.db[tick] = true end
+	end
 	return ns, wow
 end

@@ -37,6 +37,9 @@ if savedPath ~= "fresh" then
 end
 
 math.randomseed(1)
+-- (The defaults as a player gets them: load.lua's tick-on for the old tests would show every Cameras
+-- and Visions heading tick as changed.)
+rawset(_G, "CINE_NEW_HEADER_TICKS", true)
 local ns, wow = dofile("Tools/offline/load.lua")(client, toc, function()
 	local now = 1700000000
 	_G.time = function(t) return t and os.time(t) or now end

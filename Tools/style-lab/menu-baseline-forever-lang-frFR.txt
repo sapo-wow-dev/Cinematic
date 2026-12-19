@@ -3,8 +3,7 @@ Barres de nom > Ennemi: cut: En combat JcJ
 Barres de nom > Smart: cut: N'importe quelle unité au-delà de 28 m
 Barres de nom > Smart: cut: N'importe quelle unité au-delà de 40 m
 Barres de nom > Smart: cut: N'importe quelle unité à 11 m
-Barres de nom > Style: cut: Style des barres de nom
-Barres de nom > Éléments par défaut: cut: Icônes de quête/widget
+Barres de nom > Éléments: cut: Icônes de quête/widget
 Boost graphique > Caméra: box: Distance de zoom max (cameraDistanceMaxZ (+7 right: 0.0  (celui du jeu))
 Boost graphique > Ciel et eau: box: Brouillard volumétrique (volumeFog) (+54 right: Désactivé  (celui du jeu))
 Boost graphique > Effets: box: Lueur plein écran (ffxGlow) (+54 right: Désactivé  (celui du jeu))
@@ -19,6 +18,7 @@ Cadres avancés > Not running: cut: Controller Forever missing buffs
 Cadres avancés > Not running: cut: Forever Enhanced Cooldown Manager (2)
 Cadres avancés > Not running: cut: On the personal resource display
 Cadres avancés > Not running: cut: Sa barre de progression de vol (Show fli
+Cadres avancés > Not running: cut: Ses alertes de proc autour du milieu de 
 Cadres avancés > Not running: cut: Son invite de bouton sur ce à quoi vous
 Cadres d'unité > Personal Resources: past: 95% (+11)
 Cadres d'unité: past: 95% (+11)
@@ -35,7 +35,6 @@ Card Vision: cut: · Combat
 Chat > Messages du jeu: cut: Artisanat des autres joueurs
 Chat > Messages du jeu: cut: Progression de compétences
 Chat > Messages du jeu: cut: Tous les autres messages système
-CineMode > Interface: cut: Chargés
 CineMode > Options > CineMode: box: Quitter le Minuteur de calme en pleine s (+50 right: 6 s après être en pleine santé)
 CineMode > Options > Profils: cut: Cinema, avec la caméra par-dessus votre
 CineMode > Options > Profils: cut: D'après vos réglages actuels
@@ -65,16 +64,7 @@ Emote Vision: cut: Au revoir, Saluer de la main, Remercier
 Emote Vision: cut: Bienvenue, Saluer de la main, Bonjour
 Emote Vision: cut: Féliciter, Acclamer, Applaudir
 Emote Vision: cut: Pareil en retour, Saluer de la main, Sou
-Général > Général: cut: + Nouvelle caméra
-Général > Général: cut: Caméra d'épaule
-Général > Général: cut: Caméra de course auto
-Général > Général: cut: Caméra de discussion
-Général > Général: cut: Caméra de marche RP
-Général > Général: cut: Caméra de pêche
-Général > Général: cut: Caméra de quête
-Général > Général: cut: Caméra de téléportation
-Général > Général: cut: Caméra douillette
-Général > Général: cut: Caméra panorama
+Emote: cut: Parchemin de haut fait
 Général > Pages: cut: Bouton d'objet de quête
 Général > Pages: cut: Gestionnaire de recharges
 Général > Pages: cut: Ressources personnelles
@@ -84,6 +74,7 @@ Heal Vision > Cadres d'unité > Défaut: cut: Le groupe encaisse un coup
 Heal Vision > Cadres d'unité > Dégâts: cut: Le groupe encaisse un coup
 Heal Vision > Cadres d'unité > Soigneur: cut: Le groupe encaisse un coup
 Heal Vision > Cadres d'unité > Tank: cut: Le groupe encaisse un coup
+Heure du jour: cut: Cliquez sur la barre pour prévisualiser
 Infobulles: cut: Général (Celui du jeu)
 Infobulles: cut: tipenemy or (tipgather or tipquest or ti
 Interrupteurs des barres: cut: Battlegrounds
@@ -127,6 +118,9 @@ Paramètres du jeu: cut: Noms des familiers ennemis
 Paramètres du jeu: cut: Noms des gardiens ennemis
 Paramètres du jeu: cut: Page Barres de nom : barres hors écran
 Paramètres du jeu: past: DropdownButton 130x26 in Paramètres du jeu (+59)
+Profiler > Enregistrement: clash: Mode performance / Afficher à l'écran
+Profiler > Mode performance: clash: Button 28x14 in Mode performance / Afficher à l'écran
+Profiler > Par fonction: clash: Mode performance / Afficher à l'écran
 Ressources personnelles: cut: Général (Celui du jeu)
 Réglages des caméras > Caméra AFK: past: Caméra de course auto (+206)
 Réglages des caméras > Caméra AFK: past: Caméra de discussion (+553)
@@ -227,13 +221,13 @@ Réglages du jeu retenus: cut: floatingCombatTextCombatHealing
 Réglages du jeu retenus: cut: floatingCombatTextCombatHealing_v2
 Réglages du jeu retenus: cut: floatingCombatTextPetMeleeDamage
 Scripts > Script: cut: Balancement dans les 45° autour de son 
-Teinte: cut: Dégradé crépusculaire
-Teinte: cut: Nouvelle teinte
-Teinte: cut: Sépia léger
+Teinte de couleur: cut: Dégradé crépusculaire
+Teinte de couleur: cut: Nouvelle teinte
 Texte sur vous > Aspect: past: Dernier combat aucun pour l'instant (+125)
 Texte sur vous > Général: cut: Réinitialiser
 Texte sur vous > Général: past: Dernier combat aucun pour l'instant (+125)
 Texte sur vous > Types: past: Dernier combat aucun pour l'instant (+125)
+Zones: cut: Ambiance intégrée: Pas de teinte
 Éditeur de modules: cut: 23 more
 Éditeur de modules: cut: Bandes et teinte
 Éditeur de modules: cut: Celle de WoW Forever

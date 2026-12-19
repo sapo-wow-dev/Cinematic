@@ -467,8 +467,7 @@ local function Stack(anchor, kind, inline)
 			control:SetWidth(180)
 			control.title:ClearAllPoints()
 			control.title:SetPoint("LEFT", control, "RIGHT", 10, 0)
-			control.searchEdges = { top = control, bottom = control, left = name, right = control.title }
-		end
+			control.searchEdges = { top = control, bottom = control, left = name, right = control.title }		end
 		control.rowX = STACK_X[controlKind] -- (a slider's bar sits 2 right of where it's put)
 		self.rows[#self.rows + 1] = { row = row, control = control }
 		self.nameWidth = math.max(self.nameWidth or 0, name:GetStringWidth())
@@ -5247,7 +5246,6 @@ do
 			{ "Weather", "Interface\\Icons\\Spell_Frost_IceStorm", section = "Visuals" },
 			-- (Screen Effects: its own icon since 2026-12-06, out of General.)
 			{ "Screen Effects", "Interface\\Icons\\Spell_Shadow_DetectInvisibility", section = "Visuals" },
-
 			{ "Graphics+", "Interface\\Icons\\INV_Misc_Gem_Pearl_04", label = "Graphics Boost", section = "Visuals" },
 			{ "Audio", "Interface\\Icons\\INV_Misc_Drum_01", section = "Audio" },
 			-- (The effects' looks: a Style tab on each effect's page since 2026-12-11, tabOf it.)
@@ -7894,7 +7892,7 @@ function PageMakers.CreateRevealPanel()
 		["Emote Vision Nameplates"] = { cineOnly = true },
 	}
 	-- (Held to CineMode while Cameras is: their Always does nothing then.)
-	local CAMERA_HELD = { ["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
+	local CAMERA_HELD ={ ["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
 	local function TicksOf(name)
 		if name == "Shoulder Cam" and not (ns.ShoulderCamUnlocked and ns.ShoulderCamUnlocked()) then return nil end
 		return OUTSIDE[name]
@@ -10588,7 +10586,7 @@ function PageMakers.CreateCamerasPanel()
 			-- The Scenes, Triggers and Scripts cards of the Advanced tab went
 			-- 2026-12-18: those pages are Auto Cams' lines in the left list.)
 			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
-			-- (2026-12-18, the user: General is the Special Cams only; the cameras are Auto Cams'.)
+			-- (2026-12-18, the user: General is the Special Cams and the cameras' rows, the same as Auto Cams'; Scenes, Triggers and Scripts are Auto Cams' cards only.)
 			ns.SpecialCamsPage(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch)
 			cameraCanvas:SetScript("OnShow", PageShown(function()
 				Refresh()
@@ -14637,6 +14635,8 @@ function PageMakers.CreatePlatesPanel()
 			local room = SECTION_WIDTH + 12 - (leftX or 0) - KIND_X - 4
 			local dropdown = TickDropdown(content, ticks, math.min(320, room))
 			if not dropdown then return ServiceKindChecks(prefix, kindsLabel, leftX) end
+			-- (Its ticks' settings go under the tab's switch, as the boxes' did: ns.MapTabContainers.)
+			dropdown.linksTicks = true
 			dropdown:SetPoint("LEFT", kindsLabel, "LEFT", KIND_X, 0)
 			Tooltip(dropdown, L["Which kinds of title show. Tick the ones you want."])
 			ns.serviceKindsMenus = ns.serviceKindsMenus or {} -- (for the tests: by prefix)
@@ -20568,12 +20568,17 @@ function ns.MapTabContainers()
 			above[step] = true
 			step = ns.PageSwitchOf(step)
 		end
-		local function Walk(frame, depth)
-			if depth > 30 or (frame.ownTree and frame ~= each.host) then return end
-			local key = frame.settingKey
+		local function Link(key)
 			if type(key) == "string" and key ~= each.key then
 				local now = ns.PageSwitchOf(key)
 				if now == nil or above[now] then ns.SetPageMaster({ key }, each.key) end
+			end
+		end
+		local function Walk(frame, depth)
+			if depth > 30 or (frame.ownTree and frame ~= each.host) then return end
+			Link(frame.settingKey)
+			if frame.linksTicks == true then
+				for _, tick in ipairs(frame.searchKeys) do Link(tick.key) end
 			end
 			for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
 		end
@@ -25755,7 +25760,7 @@ function PageMakers.CreateExtrasPanel()
 			row.grid:Hide()
 		end
 		for _, row in ipairs(extraRows) do row:Hide() end
-		for _, region in ipairs({ tools, headings, defaultRow, smart, foundHead, noneFound, missingNote, supportPanel }) do
+		for _, region in ipairs({ tools, headings, defaultRow, smart, foundHead, noneFound, missingNote, supportPanel, scanPanel }) do
 			region:Hide()
 		end
 		for _, row in ipairs(foundRows) do row:Hide() end

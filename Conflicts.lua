@@ -41,6 +41,9 @@ local held = setmetatable({}, { __mode = "k" }) -- frame -> { mouse =, keyboard 
 local hooked = setmetatable({}, { __mode = "k" })
 local own = setmetatable({}, { __mode = "k" }) -- frame -> the alpha it last set itself
 local applying = false
+-- Frames a clash row (ApplyClash, method Hold) holds: it has no hide list, so
+-- UpdateConflictHolds would let its frame go within half a second. Audit 2026-12-19.
+local clashHeld = setmetatable({}, { __mode = "k" })
 
 local function Known(value)
 	return type(value) == "number" and not (issecretvalue and issecretvalue(value))
@@ -73,11 +76,14 @@ local function Hold(frame)
 	if held[frame] then return end
 	Hook(frame)
 	local had = {}
-	if frame.IsMouseEnabled and frame:IsMouseEnabled() then
+	-- (Mouse and keys of a protected frame can't change in a fight: left alone then,
+	-- only its alpha held.)
+	local locked = InCombatLockdown and InCombatLockdown() and frame.IsProtected and frame:IsProtected()
+	if not locked and frame.IsMouseEnabled and frame:IsMouseEnabled() then
 		had.mouse = true
 		frame:EnableMouse(false)
 	end
-	if frame.IsKeyboardEnabled and frame:IsKeyboardEnabled() then
+	if not locked and frame.IsKeyboardEnabled and frame:IsKeyboardEnabled() then
 		had.keyboard = true
 		frame:EnableKeyboard(false)
 	end
@@ -121,6 +127,7 @@ end
 local want = {}
 function ns.UpdateConflictHolds()
 	wipe(want)
+	for frame in pairs(clashHeld) do want[frame] = true end
 	for _, row in ipairs(ns.CONFLICTS) do
 		if Holding(row) then
 			for _, frame in ipairs(FramesOf(row)) do want[frame] = true end
@@ -364,9 +371,13 @@ local function ApplyClash(clash)
 	end
 	if hold and not clash.holding then
 		Hold(frame)
+		clashHeld[frame] = true
 		clash.holding = true
 	elseif not hold and clash.holding then
-		if type(frame) == "table" then Release(frame) end
+		if type(frame) == "table" then
+			clashHeld[frame] = nil
+			Release(frame)
+		end
 		clash.holding = false
 	end
 	if type(frame) == "table" and frame.HookScript then

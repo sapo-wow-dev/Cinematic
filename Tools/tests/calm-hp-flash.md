@@ -115,3 +115,7 @@ off at the panel's edge. Fixed: event rows wrap.
   reproduced, waiting on the player's Frame log.
 - Covers: longlines makes the longest lines and reads IsTruncated, with a shot. Translations are not covered (none
   made until a release).
+
+## Run 13 result (q1899, longlines)
+DONE 1 pass, 0 errors. The three longest Calm Timer lines wrap onto two lines, none cut off; the shot opened, no
+overlap. Player flash (Q13): still not reproduced; next is the player's Frame log from a release with these lines.

@@ -5,6 +5,7 @@
 -- (Migrations.lua headersCineV1, ns.HeadersOnKeep). Says PASS or FAIL.
 -- luacheck: push ignore 111 112 113
 local client = arg and arg[1] or "forever"
+CINE_NEW_HEADER_TICKS = true -- (this check is about the new start: Tools/offline/load.lua leaves the ticks off)
 CinematicDB = {
 	profile = "Balanced", liveProfile = "Balanced",
 	profiles = { Mine = { combatFadeDelay = 3 }, Theirs = { outsideCineHeal = false }, Wrapped = { settings = { combatFadeDelay = 3 } } },

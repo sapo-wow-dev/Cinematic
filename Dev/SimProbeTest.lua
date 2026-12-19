@@ -1243,6 +1243,94 @@ ns.TestKit.Define({
 			ForeignWrites(r, "fight")
 			r:Verdict(w.total > 0, "events in the fight: " .. w.total)
 		end },
+		{ key = "platecombat", title = "other players' plates: does UnitAffectingCombat read on a plate unit, and is it true for a player in a fight",
+			needs = "the open world (not a city) with other players' nameplates in view, ideally someone fighting near you; up to two minutes",
+			run = function(r)
+			-- (Reads only: no setting changed, nothing to put back.)
+			local function Kind(unit)
+				local ok, isPlayer = pcall(UnitIsPlayer, unit)
+				if not ok or (issecretvalue and issecretvalue(isPlayer)) then return "kind unreadable" end
+				local ok2, attack = pcall(UnitCanAttack, "player", unit)
+				if not ok2 or (issecretvalue and issecretvalue(attack)) then return "kind unreadable" end
+				return (attack and "enemy " or "friendly ") .. (isPlayer and "player" or "npc")
+			end
+			local function Count(kind)
+				local n = 0
+				for i = 1, 40 do
+					local unit = "nameplate" .. i
+					if UnitExists(unit) and Kind(unit) == kind then n = n + 1 end
+				end
+				return n
+			end
+			r:Log(("simprobe platecombat|setup|nameplateShowFriends %s|nameplateShowAll %s|place %s"):format(
+				tostring(GetCVar("nameplateShowFriends")), tostring(GetCVar("nameplateShowAll")),
+				tostring(ns.GetPlaceType and ns.GetPlaceType())))
+			-- (Run 1, q135d, was in Stormwind with nobody fighting: 2162 plain false. This one waits for the open
+			-- world, and reads up to 120 s, ending 10 s after the first plate that reads true.)
+			r:WaitFor("Go out into the open world (not a city) where other players' nameplates are on screen, "
+				.. "ideally with someone fighting nearby. The test starts by itself.",
+				{ check = function()
+					if ns.GetPlaceType and ns.GetPlaceType() == nil and not IsInInstance() and Count("friendly player") > 0 then
+						return "in the open world, a friendly player's plate is up"
+					end
+				end })
+			local tally, groupTally, firstTrue = {}, {}, {}
+			local function Note(t, key, ok, value)
+				local w = t[key] or { yes = 0, no = 0, secret = 0, none = 0, err = 0 }
+				t[key] = w
+				if not ok then w.err = w.err + 1
+				elseif value == nil then w.none = w.none + 1
+				elseif issecretvalue and issecretvalue(value) then w.secret = w.secret + 1
+				elseif value then w.yes = w.yes + 1
+				else w.no = w.no + 1 end
+			end
+			local mineFight, looks, plates = 0, 0, 0
+			local lastTrue
+			for second = 1, 120 do
+				if lastTrue and second - lastTrue > 10 then break end
+				if second % 5 == 1 then
+					r:Prompt(("Reading other players' plates: up to %d more seconds. A fight near you makes it count."):format(121 - second),
+						nil, nil, nil, true)
+				end
+				local mine = Fighting()
+				if mine then mineFight = mineFight + 1 end
+				looks = looks + 1
+				for i = 1, 40 do
+					local unit = "nameplate" .. i
+					if UnitExists(unit) and not UnitIsUnit(unit, "player") then
+						plates = plates + 1
+						local kind = Kind(unit)
+						local ok, value = pcall(UnitAffectingCombat, unit)
+						Note(tally, kind, ok, value)
+						if kind == "friendly player" then
+							local inGroup = UnitInParty(unit) or UnitInRaid(unit)
+							Note(groupTally, inGroup and "in your group" or "not in your group", ok, value)
+							if ok and value == true and not (issecretvalue and issecretvalue(value)) and #firstTrue < 5 then
+								lastTrue = second
+							firstTrue[#firstTrue + 1] = ("%s (%s, %s s, you %s)"):format(unit,
+									inGroup and "group" or "not group", second, mine and "fighting" or "not")
+							end
+						end
+					end
+				end
+				r:Sleep(1)
+			end
+			local function Say(t)
+				local list = {}
+				for key, w in pairs(t) do
+					list[#list + 1] = ("%s: true %d, false %d, secret %d, nil %d, error %d"):format(key, w.yes, w.no,
+						w.secret, w.none, w.err)
+				end
+				table.sort(list)
+				return #list > 0 and table.concat(list, " | ") or "none seen"
+			end
+			r:Log(("simprobe platecombat|by kind|%s"):format(Say(tally)))
+			r:Log(("simprobe platecombat|friendly players|%s"):format(Say(groupTally)))
+			r:Log(("simprobe platecombat|first true|%s"):format(#firstTrue > 0 and table.concat(firstTrue, "; ") or "none"))
+			r:Log(("simprobe platecombat|looks %d, plate reads %d, seconds you fought %d"):format(looks, plates, mineFight))
+			local friendly = tally["friendly player"]
+			r:Verdict(friendly ~= nil, friendly and "friendly players' plates read" or "no friendly player's plate was read")
+		end },
 		{ key = "facts", title = "which events come with each change of the facts read by polling (indoors, swimming...)",
 			run = FactsStep },
 	},
