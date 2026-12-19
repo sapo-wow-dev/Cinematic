@@ -515,10 +515,10 @@ local function Sleep(now)
 		local left = at and at + 0.01 - now
 		if left and left > 0 and left < wait then wait, sleep.dueWhy = left, "auto-run (no key)" end
 	end
-	-- (A rule's word[seconds] coming true (autorun[15]): a step just after, no event fires then.)
+	-- (A rule's word[secs:n] coming true (autorun[secs:15]): a step just after, no event fires then.)
 	local heldAt = ns.HeldWordDue and ns.HeldWordDue()
 	local heldLeft = heldAt and heldAt + 0.01 - now
-	if heldLeft and heldLeft > 0 and heldLeft < wait then wait, sleep.dueWhy = heldLeft, "a word's [seconds] over" end
+	if heldLeft and heldLeft > 0 and heldLeft < wait then wait, sleep.dueWhy = heldLeft, "a word's [secs] over" end
 	-- (A Walk or Run camera's Wait (walkCameraDelay, runCameraDelay) running out while you travel: a step
 	-- just after. Walking stepped a second apart before 2026-12-09 and saw it then.)
 	local travelSince, db = ns.travelSince, ns.db

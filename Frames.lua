@@ -5330,9 +5330,9 @@ end
 -- profiles, shared strings, migrations and triggers too, so the words are
 -- taken as each rule is compiled, not as the settings close.
 ns.factsUsed = {}
--- word[seconds] (2026-12-19, a CQL word once it has been true that long without a break: autorun[15]).
--- Each one a rule names, set by ns.CompileRule and kept as factsUsed is; its answer a field of the facts
--- ("autorun[15]"), worked out in each full working out of ns.RuleFacts. heldDue: when the next one comes
+-- word[secs:n] (2026-12-19, a CQL word once it has been true that long without a break: autorun[secs:15]).
+-- Named in the brackets, so another setting can join secs later. Each one a rule names, set by
+-- ns.CompileRule and kept as factsUsed is; its answer a field of the facts ("autorun[secs:15]"), worked out in each full working out of ns.RuleFacts. heldDue: when the next one comes
 -- true, so the facts are worked out afresh and the watch and the camera director look then: no event fires.
 ns.heldWords, ns.heldByKey = {}, {}
 tickTables.heldSince, tickTables.heldDue = {}, math.huge
@@ -5380,8 +5380,8 @@ do
 	local compiled = {}
 	-- (A value word's token shows as written, in messages.)
 	local AXIS_TOKEN = { __tostring = function(t) return t.axis .. ":" .. table.concat(t.values, ",") end }
-	-- (word[seconds]: the word once it has held that long, tickTables.UpdateHeld.)
-	local HELD_TOKEN = { __tostring = function(t) return ("%s[%g]"):format(t.held, t.secs) end }
+	-- (word[secs:n]: the word once it has held that long, tickTables.UpdateHeld.)
+	local HELD_TOKEN = { __tostring = function(t) return ("%s[secs:%g]"):format(t.held, t.secs) end }
 	-- (True for a moment only: nothing to hold.)
 	local NO_HOLD = { entering = true, leaving = true, tipenemy = true, tipfriendly = true, tipgather = true,
 		tipquest = true, tipother = true }
@@ -5422,8 +5422,14 @@ do
 					end
 					tokens[#tokens + 1] = setmetatable({ axis = word, values = values }, AXIS_TOKEN)
 				elseif text:sub(i, i) == "[" then
-					local number = text:match("^%[%s*(%d*%.?%d+)%s*%]", i)
-					if not number then return nil, ("\"%s[ ]\" needs a number of seconds, like %s[15]"):format(word, word) end
+					local number = text:match("^%[%s*[Ss][Ee][Cc][Ss]%s*:%s*(%d*%.?%d+)%s*%]", i)
+					if not number then
+						local name = text:match("^%[%s*([%a_]+)%s*:", i)
+						if name and name:lower() ~= "secs" then
+							return nil, ("\"%s\" isn't a [ ] setting: use secs, like %s[secs:15]"):format(name, word)
+						end
+						return nil, ("\"%s[ ]\" needs secs and a number, like %s[secs:15]"):format(word, word)
+					end
 					i = text:find("]", i, true) + 1
 					tokens[#tokens + 1] = setmetatable({ held = word, secs = tonumber(number) }, HELD_TOKEN)
 				else
@@ -5445,7 +5451,7 @@ do
 		local usesHover = false -- (a mouse word in it: ns.HoverWords reads from then on)
 		local usesFocus = false -- (a focus word: ns.FocusWords, the same)
 		local words = {} -- (every word it names: ns.factsUsed)
-		local holds = {} -- (its word[seconds]: ns.heldByKey)
+		local holds = {} -- (its word[secs:n]: ns.heldByKey)
 		local Or
 		local function Unary()
 			local token = tokens[pos]
@@ -5475,14 +5481,14 @@ do
 					err = err or ("\"%s\" isn't a word it knows"):format(token.held)
 					return nil
 				elseif NO_HOLD[field] then
-					err = err or ("\"%s\" is only true for a moment: it can't take [seconds]"):format(token.held)
+					err = err or ("\"%s\" is only true for a moment: it can't take [secs:n]"):format(token.held)
 					return nil
 				end
 				pos = pos + 1
 				if ns.hoverState.isField[field] then usesHover = true end
 				if ns.focusState.isField[field] then usesFocus = true end
 				words[field] = true
-				local key = ("%s[%g]"):format(field, token.secs)
+				local key = ("%s[secs:%g]"):format(field, token.secs)
 				holds[key] = { key = key, field = field, secs = token.secs }
 				-- (combat and nocombat go by who's asking, ns.RuleFactsFor: the word as asked now, and held.)
 				if field == "combat" or field == "nocombat" then

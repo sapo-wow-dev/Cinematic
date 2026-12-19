@@ -171,7 +171,8 @@ local function Pieces(text)
 				elseif OPS[lower] then
 					out[#out + 1] = { op = OPS[lower] }
 				elseif text:sub(i, i) == "[" then
-					local hold = text:match("^%[[%s%d%.]*%]?", i)
+					-- ([secs:n], whole or still being typed.)
+					local hold = text:match("^%[%s*[%a_]*%s*:?%s*[%d%.]*%s*%]?", i)
 					i = i + #hold
 					out[#out + 1] = { word = lower, raw = word .. hold, hold = hold:match("%d*%.?%d+") or "" }
 				else
@@ -702,6 +703,7 @@ function BuildEditor()
 	local function Partial()
 		local before = box:GetText():sub(1, box:GetCursorPosition())
 		if before:find(":[%w_,%.%-']*$") then return "" end -- (a value being typed)
+		if before:find("%[[^%]]*$") then return "" end -- (inside a word's brackets)
 		return before:match("([%a_][%w_]*)$") or ""
 	end
 	-- Words for q, best first: the word starts with it, its name does, a search word does,
@@ -1317,7 +1319,7 @@ function BuildEditor()
 					c.tipLines = known and { { label }, { p.raw or p.word, 0.6, 0.6, 0.6 },
 						{ yes and L["True where you stand now."] or L["False where you stand now."],
 							yes and TRUE_C[1] or 0.7, yes and TRUE_C[2] or 0.7, yes and TRUE_C[3] or 0.7 },
-						{ L["Type [15] after a word: true once it has held for 15 seconds."], 0.6, 0.6, 0.6 } }
+						{ L["Type [secs:15] after a word: true once it has held for 15 seconds."], 0.6, 0.6, 0.6 } }
 						or { { L["Not a word"] }, { (L["\"%s\" isn't a word CQL knows. Find one on the left, or type a few letters for suggestions."]):format(p.raw or p.word), 1, 0.82, 0 } }
 					c:Show()
 					x = x + w + 4

@@ -894,10 +894,10 @@ do
 		return value
 	end
 
-	-- /cine debug heldword: CQL's word[seconds] on the Minimap row, CineMode on. Steps:
-	--   1 still  hands off: "not always[5]": the minimap up, gone by itself at 5 s
+	-- /cine debug heldword: CQL's word[secs:n] on the Minimap row, CineMode on. Steps:
+	--   1 still  hands off: "not always[secs:5]": the minimap up, gone by itself at 5 s
 	--            (no event fires then: the facts watch's own wake)
-	--   2 run    auto-run, "not autorun[5]": still up at 4 s, fading from 5 s
+	--   2 run    auto-run, "not autorun[secs:5]": still up at 4 s, fading from 5 s
 	--   3 stop   auto-run off: the minimap back at once
 	-- Rule, settings and CineMode put back after. Into CinematicDB.heldWordTestLog.
 	local function HeldSetup(rule)
@@ -905,11 +905,33 @@ do
 		ns.db.frameRules.minimap = rule
 		if not CineOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 	end
+	-- The minimap up by "always" before a timed rule goes on, so a fade is the rule's own (q7b25: it was
+	-- gone at 1.07 s with nothing saying whether it started down or the rule wasn't read).
+	local function HeldUp(r)
+		HeldSetup("always")
+		local from = GetTime()
+		while GetTime() - from < 5 and (Alpha("Minimap") or 0) < 0.95 do r:Sleep(0.1) end
+		r:Log(("  minimap before the rule: %s after %.1f s"):format(F(Alpha("Minimap")), GetTime() - from))
+	end
+	-- What the game makes of the rule: read or refused, its answer now, and when the next count ends.
+	local function HeldRead(r, rule, when)
+		local test, err = ns.CompileRule(rule)
+		local shows = test and ns.RuleShows("minimap", ns.RuleFactsFor("minimap"))
+		local due = ns.HeldWordDue and ns.HeldWordDue() or math.huge
+		r:Log(("  %s, \"%s\": %s, shows %s, a count due in %s, minimap %s"):format(when, rule,
+			test and "read" or ("refused (" .. tostring(err) .. ")"), tostring(shows),
+			due == math.huge and "none" or ("%.2f s"):format(due - GetTime()), F(Alpha("Minimap"))))
+	end
 	-- Samples the minimap every 0.1 s from `from`: when it first went under 0.95 and under 0.05.
 	local function Fade(r, from, limit)
 		local started, gone, low4
+		local nextLog = 0
 		while GetTime() - from < limit and not gone do
 			local alpha, at = Alpha("Minimap") or 1, GetTime() - from
+			if at >= nextLog then
+				r:Log(("    %.1f s: %.2f"):format(at, alpha))
+				nextLog = nextLog + 0.5
+			end
 			if at <= 4 then low4 = math.min(low4 or 1, alpha) end
 			if not started and at > 1 and alpha < (low4 or 1) - 0.05 then started = at end
 			if at > 1 and alpha <= 0.05 then gone = at end
@@ -925,8 +947,8 @@ do
 	ns.TestKit.Define({
 		name = "heldword",
 		key = "heldWordTest",
-		title = "Rule words after [seconds]",
-		about = "not always[5] standing still, not autorun[5] while auto-running: the minimap fades at 5 s",
+		title = "Rule words after [secs:n]",
+		about = "not always[secs:5] standing still, not autorun[secs:5] while auto-running: the minimap fades at 5 s",
 		needs = "Out of a fight, open ground to auto-run a few seconds",
 		gamepad = false,
 		cineMode = true,
@@ -952,20 +974,22 @@ do
 				run = function(r)
 					if InCombatLockdown() then return r:Skip("in a fight: start it out of one") end
 					if not ns.HeldWordsRestart then return r:Fail("no ns.HeldWordsRestart in this copy") end
+					HeldUp(r)
 					ns.HeldWordsRestart()
 					local from = GetTime()
-					HeldSetup("not always[5]")
-					Judge(r, "standing still, not always[5]", Fade(r, from, 12))
+					HeldSetup("not always[secs:5]")
+					HeldRead(r, "not always[secs:5]", "as set")
+					Judge(r, "standing still, not always[secs:5]", Fade(r, from, 12))
 				end },
 			{ key = "run", title = "Auto-run: gone 5 s after it starts",
 				run = function(r)
 					ns.HeldWordsRestart()
-					HeldSetup("not autorun[5]")
+					HeldSetup("not autorun[secs:5]")
 					r:Sleep(1)
 					r:WaitFor("Press your auto-run key and let it run. Hands off after.", {
 						check = function() return ns.IsAutoRunning() and true or false end })
 					r:Prompt("Let it run", "About 7 seconds.", 8, nil, true)
-					Judge(r, "auto-running, not autorun[5]", Fade(r, GetTime(), 10))
+					Judge(r, "auto-running, not autorun[secs:5]", Fade(r, GetTime(), 10))
 					r:Shot("auto-run past 5 s")
 				end },
 			{ key = "stop", title = "Stop: the minimap back at once",

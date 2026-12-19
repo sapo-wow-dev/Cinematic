@@ -112,16 +112,28 @@ end
 -- A rule with each situation word green (true now) or grey (false).
 local function ColorRule(text, facts)
 	-- (| starts the game's text codes: doubled, it shows as itself.)
-	return (text:gsub("|", "||"):gsub("([%w_]+)(%[?[%s%d%.]*%]?)", function(word, hold)
+	text = text:gsub("|", "||")
+	local out, i = {}, 1
+	while true do
+		local s, e, word = text:find("([%w_]+)", i)
+		if not s then break end
+		-- (A word's brackets go with it, so "secs" in them is never taken for one.)
+		local hold = text:match("^%b[]", e + 1) or ""
 		local field = ns.RULE_WORDS[word:lower()]
-		if not field then return word .. hold end
-		local value = facts[field]
-		-- (word[seconds]: green once it has held that long.)
-		local secs = hold:find("^%[") and tonumber(hold:match("%d*%.?%d+"))
-		if not secs then return (value and GREEN or GREY) .. word .. "|r" .. hold end
-		value = value and facts[("%s[%g]"):format(field, secs)]
-		return (value and GREEN or GREY) .. word .. hold .. "|r"
-	end))
+		out[#out + 1] = text:sub(i, s - 1)
+		if field then
+			local value = facts[field]
+			-- (word[secs:n]: green once it has held that long.)
+			local secs = tonumber(hold:match("%d*%.?%d+"))
+			if secs then value = value and facts[("%s[secs:%g]"):format(field, secs)] end
+			out[#out + 1] = (value and GREEN or GREY) .. word .. hold .. "|r"
+		else
+			out[#out + 1] = word .. hold
+		end
+		i = e + 1 + #hold
+	end
+	out[#out + 1] = text:sub(i)
+	return table.concat(out)
 end
 
 -- (setting: the id of the setting behind it, for its link: ns.OpenSettingByKey.)

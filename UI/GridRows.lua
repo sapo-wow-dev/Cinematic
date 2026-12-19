@@ -92,8 +92,7 @@ local function ColoredWords(text)
 	-- (A word, then what's up to the next: spaces, brackets and signs, a | doubled to show as one.)
 	return (text:gsub("([%w_]*)([^%w_]*)", function(word, between)
 		local lower = word:lower()
-		-- (A number alone is a word[seconds]'s: grey as the brackets.)
-		local color = (word:find("^%d+$") or lower == "and" or lower == "or" or lower == "not") and LOGIC_COLOR
+		local color = (lower == "and" or lower == "or" or lower == "not") and LOGIC_COLOR
 			or FieldColor(ns.RULE_WORDS[lower]) or UNKNOWN_COLOR
 		word = word ~= "" and Colored(color, word) or ""
 		between = between:find("%S") and Colored(LOGIC_COLOR, (between:gsub("|", "||"))) or between
@@ -121,7 +120,7 @@ local function ColoredValueWord(axis, value)
 	end
 	return #names > 0 and (shown .. " " .. Colored(NAME_COLOR, "(" .. table.concat(names, ", ") .. ")")) or shown
 end
-function ns.ColoredRule(text)
+local function ColoredValues(text)
 	local out, i = {}, 1
 	while i <= #text do
 		local s1, e1, a1, v1 = text:find('([%w_]+):("[^"]*")', i)
@@ -134,6 +133,19 @@ function ns.ColoredRule(text)
 		i = e + 1
 	end
 	out[#out + 1] = ColoredWords(text:sub(i))
+	return table.concat(out)
+end
+function ns.ColoredRule(text)
+	local out, i = {}, 1
+	while i <= #text do
+		-- (A word's [secs:n]: grey as the logic, never read as an axis:value.)
+		local s, e = text:find("%b[]", i)
+		if not s then break end
+		out[#out + 1] = ColoredValues(text:sub(i, s - 1))
+		out[#out + 1] = Colored(LOGIC_COLOR, (text:sub(s, e):gsub("|", "||")))
+		i = e + 1
+	end
+	out[#out + 1] = ColoredValues(text:sub(i))
 	return table.concat(out)
 end
 
@@ -156,7 +168,7 @@ function ns.ReadGridRule(text, grid)
 		if c:find("[%s()]") then
 			i = i + 1
 		elseif c == "[" then
-			return nil, L["the dropdowns have no [seconds]"]
+			return nil, L["the dropdowns have no [secs:n]"]
 		else
 			local token = text:match("^[%w_]+", i) or text:match("^[&|!]+", i)
 			if not token then return nil, (L["can't read \"%s\""]):format(c) end

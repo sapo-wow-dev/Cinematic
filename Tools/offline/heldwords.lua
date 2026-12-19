@@ -1,9 +1,9 @@
--- CQL's word[seconds] test (offline, Lua 5.1 via Tools/offline/run.py):
+-- CQL's word[secs:n] test (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/heldwords.lua < /dev/null
--- autorun[15]: the word once it has held that long without a break (Frames.lua,
+-- autorun[secs:15]: the word once it has held that long without a break (Frames.lua,
 -- tickTables.UpdateHeld). On the stand-in game, Forever then retail: what reads
 -- and what doesn't, the moment it comes true and goes, the count starting over,
--- the facts watch and ns.HeldWordDue around that moment, combat[n] by who asks,
+-- the facts watch and ns.HeldWordDue around that moment, combat[secs:n] by who asks,
 -- and the grid and /cine why readers.
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local fails = 0
@@ -29,12 +29,13 @@ local function RunClient(client)
 	local function Run(on) running, ns.playerMoving = on, on end
 
 	-- Reading.
-	for _, text in ipairs({ "autorun[15]", "autorunning[15]", "not autorun[ 2.5 ] and calm", "(mounted[5] or afk[60])" }) do
+	for _, text in ipairs({ "autorun[secs:15]", "autorunning[secs:15]", "not autorun[secs:2.5] and calm", "(mounted[secs:5] or afk[secs:60])" }) do
 		local test, err = ns.CompileRule(text)
 		Check("reads: " .. text, test ~= nil, err)
 	end
-	for _, bad in ipairs({ "autorun[", "autorun[]", "autorun[abc]", "autorun[15", "[15]", "autorun [15]",
-		"nosuch[3]", "entering[3]", "tipquest[3]", "zone:1[3]", "autorun[1][2]" }) do
+	for _, bad in ipairs({ "autorun[", "autorun[]", "autorun[secs]", "autorun[secs:]", "autorun[secs:abc]",
+		"autorun[secs:15", "autorun[15]", "autorun[sec:15]", "[secs:15]", "autorun [secs:15]", "nosuch[secs:3]",
+		"entering[secs:3]", "tipquest[secs:3]", "zone:1[secs:3]", "autorun[secs:1][secs:2]" }) do
 		local test, err = ns.CompileRule(bad)
 		Check("refused: " .. bad, test == nil and type(err) == "string", err)
 	end
@@ -43,8 +44,8 @@ local function RunClient(client)
 	for key in pairs(ns.heldByKey) do ns.heldByKey[key] = nil end
 	for i = #ns.heldWords, 1, -1 do ns.heldWords[i] = nil end
 
-	local test = ns.CompileRule("autorun[15]")
-	local notYet = ns.CompileRule("not autorun[15]")
+	local test = ns.CompileRule("autorun[secs:15]")
+	local notYet = ns.CompileRule("not autorun[secs:15]")
 	local function Facts() return ns.RuleFacts(combat or calm, combat) end
 	local function At(t)
 		now = t
@@ -71,7 +72,7 @@ local function RunClient(client)
 	At(234)
 
 	-- The frames' row answers, kept by the stamp: a row's rule follows.
-	ns.db.frameRules = { minimap = "autorun[3]" }
+	ns.db.frameRules = { minimap = "autorun[secs:3]" }
 	Run(true)
 	At(300)
 	Check("row: not yet", ns.RuleShows("minimap", ns.RuleFactsFor("minimap")) == false)
@@ -84,7 +85,7 @@ local function RunClient(client)
 	-- The facts watch, standing still: nothing else to look for, it still looks when one comes due.
 	local seated = false
 	ns.IsSitting = function() return seated end
-	local sat = ns.CompileRule("sitting[4]")
+	local sat = ns.CompileRule("sitting[secs:4]")
 	seated = true
 	At(400)
 	now = 404.05
@@ -93,12 +94,12 @@ local function RunClient(client)
 	seated = false
 	At(405)
 
-	-- combat[n]: the fight's seconds, whoever asks; the calm after it keeps counting for rows.
-	local fought = ns.CompileRule("combat[5]")
+	-- combat[secs:n]: the fight's seconds, whoever asks; the calm after it keeps counting for rows.
+	local fought = ns.CompileRule("combat[secs:5]")
 	combat = true
 	At(500)
-	Check("combat[5]: not at 4 s", not fought(At(504)))
-	Check("combat[5]: at 5 s", fought(At(505)))
+	Check("combat[secs:5]: not at 4 s", not fought(At(504)))
+	Check("combat[secs:5]: at 5 s", fought(At(505)))
 	combat, calm = false, true
 	Check("calm, a row's ask: still true", fought(At(506)))
 	now = 506.5
@@ -108,12 +109,31 @@ local function RunClient(client)
 	Check("calm over: false", not fought(At(520)))
 
 	-- The other readers.
-	local always, why = ns.ReadGridRule("autorun[15] or combat", { autorun = true, combat = true })
-	Check("dropdowns: it stays a typed rule", always == nil and why == ns.L["the dropdowns have no [seconds]"], why)
-	local colored = ns.ColoredRule("autorun[15]")
-	Check("colored text: the same words", colored:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "autorun[15]", colored)
+	local always, why = ns.ReadGridRule("autorun[secs:15] or combat", { autorun = true, combat = true })
+	Check("dropdowns: it stays a typed rule", always == nil and why == ns.L["the dropdowns have no [secs:n]"], why)
+	local colored = ns.ColoredRule("autorun[secs:15]")
+	Check("colored text: the same words", colored:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "autorun[secs:15]", colored)
 	Check("colored text: the number not red", not colored:find("|cffff6161", 1, true), colored)
-	Check("rule words: the word itself", ns.RuleWords("swimming[9]").swimming == true)
+	Check("rule words: the word itself", ns.RuleWords("swimming[secs:9]").swimming == true)
+	local axed = ns.ColoredRule("afk[secs:9] and zone:1453")
+	Check("colored text: [] beside an axis word", axed:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):find("^afk%[secs:9%] and zone:1453") ~= nil, axed)
+	Check("colored text: [] in the logic's grey", not axed:find("secs|r", 1, true) and axed:find("|cff%x%x%x%x%x%x%[secs:9%]|r") ~= nil, axed)
+	-- (The messages: the name that isn't a setting, and the old bare number, both say secs.)
+	local _, named = ns.CompileRule("autorun[sec:15]")
+	Check("message: an unknown name says secs", named and named:find("\"sec\" isn't", 1, true) and named:find("autorun[secs:15]", 1, true), named)
+	local _, bare = ns.CompileRule("autorun[16]")
+	Check("message: a bare number shows the form", bare and bare:find("autorun[secs:15]", 1, true), bare)
+	Check("reads: any case, spaces", ns.CompileRule("autorun[ Secs : 7 ]") ~= nil)
+	-- (/cine why's rule line: the word and its brackets in one color, the words after still colored.)
+	ns.db.frameRules = { ["tooltip:All"] = "autorun[secs:3] or combat" }
+	ns.lastTooltipWhy = { handled = true, cinematic = true, kinds = { tipenemy = true } }
+	local _, _, lines = ns.WhyExplainForTest({ tooltip = true })
+	local shown
+	for _, line in ipairs(lines or {}) do
+		if line.text and line.text:find("autorun", 1, true) then shown = line.text end
+	end
+	Check("why: the brackets stay with their word", shown and shown:find("|cff%x%x%x%x%x%xautorun%[secs:3%]|r or |cff%x%x%x%x%x%xcombat|r") ~= nil, shown)
+	ns.db.frameRules = nil
 end
 
 for _, client in ipairs({ "forever", "retail" }) do RunClient(client) end
