@@ -57,7 +57,10 @@ face buttons, its own buttons and wheels around the game's gamepad bar, plus
   (LayerNames.lua:243), Blizzard Art end caps `ControllerForeverEndCapLeft/Right`
   (EndCaps.lua:158), bag counter `ControllerForeverBagCounter` (BagCount.lua:160),
   Missing Buffs `ControllerForeverMissingBuffs` / `...BuffsUp`
-  (MissingBuffs.lua:798, 1117), pet abilities `ControllerForeverPetAbilities`
+  (MissingBuffs.lua:798, 1117). Their icons, and proc alerts', are drawn in
+  unnamed aura containers on UIParent, only anchored to the row (v3.9.75:
+  MissingBuffs.lua:1013, 1228, ProcAlerts.lua:710): faded with each row by
+  the support's search, pet abilities `ControllerForeverPetAbilities`
   (PetAbilities.lua:168), proc alerts `ControllerForeverProcAlerts`
   (ProcAlerts.lua:220), radars `ControllerForeverBuffRadar`/`2`/`3`,
   `...DispelRadar`, `...RezRadar` (BuffRadar.lua:1686, 2606; DispelRadar.lua:1652;

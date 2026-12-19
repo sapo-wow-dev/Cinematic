@@ -174,14 +174,39 @@ local function OffChanged()
 	ns.Log("support", "Controller Forever: the frames it holds at 0 changed: ours gone over again")
 end
 
+-- The game's aura containers it draws its buff icons in: each made on UIParent
+-- and only anchored to its row (MissingBuffs.lua:1013 lights, :1228 Buffs Up,
+-- ProcAlerts.lua:710), so fading the row left the icons up (the user,
+-- 2026-12-19). It sets their alpha itself (shown 1, idle 0): followed, hooked.
+local function AddContainer(owner, key)
+	local holder = type(owner) == "table" and rawget(owner, "container")
+	if type(holder) == "table" and not ns.IsFaded(holder) and ns.IsAddonFramesOn(key) then
+		ns.AddFoundFrame(holder, "addon:" .. key, true, true)
+	end
+end
+local function ScanContainers()
+	local buffs = Part("MissingBuffs")
+	if buffs then
+		AddContainer(rawget(buffs, "up"), "cfBuffsUp")
+		local lights = rawget(buffs, "lights")
+		if type(lights) == "table" then
+			for _, light in pairs(lights) do AddContainer(light, "cfMissingBuffs") end
+		end
+	end
+	local procs = Part("ProcAlerts")
+	if procs then AddContainer(rawget(procs, "light"), "cfProcAlerts") end
+end
+
 -- Frames with no name: its totem range covers over its totem bar's slots
--- (TotemRange.lua:205, on UIParent) and its enemy letters' holder
--- (EnemyList.lua:1458). Picked up by the frames pass's search.
+-- (TotemRange.lua:205, on UIParent), its enemy letters' holder
+-- (EnemyList.lua:1458) and its aura containers above. Picked up by the frames
+-- pass's search.
 -- (No look of its buttons taken from its Layout state: it holds some of
 -- them at 0 on purpose, LB, RB, L3, R3, ST and SE with no row of ours
 -- on them (run q6c32), and its look would bring them up. Its own writes,
 -- followed, are its look.)
 local function ScanFrames()
+	ScanContainers()
 	local totems = Part("Totems")
 	local range = totems and rawget(totems, "range")
 	local covers = type(range) == "table" and rawget(range, "covers")

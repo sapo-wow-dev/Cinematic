@@ -185,4 +185,39 @@ Check("5 its camera view 'game': Shoulder Cam plays", ns.FeatureYieldedTo("shoul
 view = "right"
 Check("5 one of its camera views: Shoulder Cam stands aside", ns.FeatureYieldedTo("shoulderCam") == "Controller Forever")
 
+-- 6. Its aura containers: on UIParent, only anchored to their rows, so the
+-- rows' fade never reached the icons (the user, 2026-12-19). Its own alpha:
+-- 1 shown, 0 idle.
+local function Box(alpha) return Track(CreateFrame("Frame", nil, UIParent), alpha) end
+local up, lit, proc, kept = Box(1), Box(0), Box(1), Box(1)
+local cf = rawget(_G, "ControllerForever")
+cf.MissingBuffs = { up = { container = up }, lights = { { container = lit }, {} } }
+cf.ProcAlerts = {}
+ns.db.handleAddonFrames = true
+pcall(ns.BuildManagedList)
+cf.ProcAlerts.light = { container = proc } -- (made later: the next search has it)
+ns.db.addonFrames.cfProcAlerts = nil
+pcall(ns.BuildManagedList)
+for _, each in ipairs({ { "Buffs Up", up, "addon:cfBuffsUp" }, { "a missing buff light", lit, "addon:cfMissingBuffs" },
+	{ "proc alerts", proc, "addon:cfProcAlerts" } }) do
+	local entry = Entry(each[2])
+	Check("6 " .. each[1] .. " container fades with its row", entry ~= nil and entry.group == each[3],
+		entry and entry.group)
+	if entry then
+		local own = each[2]:GetAlpha()
+		ns.SetEntryAlpha(entry, 0)
+		each[2]:SetAlpha(1) -- (it shows its icons again, mid-fade)
+		Check("6 " .. each[1] .. " stays hidden as it shows them", each[2]:GetAlpha() < 0.05, each[2]:GetAlpha())
+		ns.SetEntryAlpha(entry, 1)
+		Check("6 " .. each[1] .. " back with its row", each[2]:GetAlpha() > 0.95, each[2]:GetAlpha())
+		each[2]:SetAlpha(own == 0 and 0 or 1)
+		Check("6 " .. each[1] .. " still at its own say", math.abs(each[2]:GetAlpha() - (own == 0 and 0 or 1)) < 0.05,
+			each[2]:GetAlpha())
+	end
+end
+ns.db.addonFrames.cfBuffsUp = false -- (its row Always)
+cf.MissingBuffs.up = { container = kept }
+pcall(ns.BuildManagedList)
+Check("6 a row set to Always leaves its container alone", Entry(kept) == nil)
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
