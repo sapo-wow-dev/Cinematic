@@ -4410,7 +4410,7 @@ local function Tabs(content, title, picked)
 	local panel = ns.PageTabs(content, {
 		{ L["Works Everywhere"], "Emote Vision", L["Turn it on, pick which moments show a card and the emotes on each, and where it sits."] },
 		{ L["Nameplates Required"], "Emote Vision Nameplates", L["Cards that need the other player's nameplate. CineMode keeps it for them."] },
-		{ L["Settings"], "Emote Vision Settings", L["Which cards to skip, how long they stay, and the player menu."] },
+		{ L["Settings"], "Emote Vision Settings", L["Which cards to skip and how long they stay."] },
 		{ L["Look"], "Emote Vision Style", L["Its style, words, frame, face and size."] },
 	}, picked)
 	title:ClearAllPoints()

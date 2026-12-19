@@ -224,7 +224,7 @@ local function PieceLabel(p)
 	local it = Lookup(p.word)
 	if not it then return p.raw or p.word end
 	local name = ns.RuleWordName(it)
-	return p.hold and (L["%s (%s s)"]):format(name, p.hold) or name
+	return (p.hold or "") ~= "" and (L["%s (%s s)"]):format(name, p.hold) or name
 end
 
 -- A word's full name: its unit first ("Mouse: Elite"), unless the name says it already
@@ -1319,7 +1319,8 @@ function BuildEditor()
 					c.tipLines = known and { { label }, { p.raw or p.word, 0.6, 0.6, 0.6 },
 						{ yes and L["True where you stand now."] or L["False where you stand now."],
 							yes and TRUE_C[1] or 0.7, yes and TRUE_C[2] or 0.7, yes and TRUE_C[3] or 0.7 },
-						{ L["Type [secs:15] after a word: true once it has held for 15 seconds."], 0.6, 0.6, 0.6 } }
+						-- (A value word takes no brackets.)
+						not p.axis and { L["Type [secs:15] after a word: true once it has held for 15 seconds."], 0.6, 0.6, 0.6 } or nil }
 						or { { L["Not a word"] }, { (L["\"%s\" isn't a word CQL knows. Find one on the left, or type a few letters for suggestions."]):format(p.raw or p.word), 1, 0.82, 0 } }
 					c:Show()
 					x = x + w + 4
