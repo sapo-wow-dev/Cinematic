@@ -67,3 +67,39 @@ shows the frame fully up. Q11: not reproduced here (shots ~1.6 s apart, a 0.5 s 
 moves 1.5 s on each drink tick; Frame log lines "fight no, calm none, curve yes, share yes". Not tried: eating,
 the player's class level, frFR, 1920x1080. Stop testing here until the player sends a Frame log from a release
 with the context lines.
+
+## Run 9 by the queue (queued): a long drink on a high-level character
+The user, 2026-12-19: retry on a high-level player where drinking takes longer; could be a timing issue.
+Q13: during a long drink (health full, mana part), does the player frame hide and come back? forever, open.
+Q14: does any plain low write to the frame's alpha end up last (not written over by the curve)? forever, open.
+
+## Reevaluation before run 10
+- Broke: the two drinks were level 6-7, a few seconds long, and watched by 18 shots about 1.6 s apart.
+- Unknown: whether a long drink shows it; a dip between two shots; eating with health under full; his class,
+  language and screen; what starts it on his screen.
+- Covers: up to 60 s of drinking = Q13 by the shots, Q14 by a hook on every SetAlpha of the frame. It can't see a
+  dip that only the game's curve draws (its value is secret) unless a shot falls in it; nor his language or screen.
+
+## Run 9 result (q3fd5, drink, level 43 druid)
+DONE 1 pass, 0 errors. 38 shots, player frame and bars of every one opened. NOT the player's state: mana was 92% at
+the first shot and 94-100% in caster form until the last two (79-81%), and the druid shifted to cat form three times.
+In cat form (energy) the frame came up while energy was low and hid at full energy, each time: that follows the 85%
+share, not the report. No shot had the frame hidden with the resource low, apart from fades already moving.
+Q13 still open. Q14: no plain write under 0.5 was ever seen left standing (plain 104, secret 3424 writes).
+Test fix: the blue bar reads mana (power type 0) in any form; the prompt says no forms, click only under half.
+The test cannot check "under half" itself (the game keeps the number secret).
+
+## Run 10 result (qcd4b, drink, level 43 druid, caster form)
+DONE 1 pass, 0 errors. 38 shots over 60 s, player frame and bars of every one opened. Health full. Frame up from
+mana 1298 (56%) through 1956 (85%), dimming at 2116 (91%), hidden from 2276 (98%) to the end: one fade out as mana
+passed the 85% share, no come-back. No plain write under 0.5 seen left standing (plain 22, secret 850).
+Q13: not reproduced. Only about 6 s of this drink were under the share, so a longer stretch (start near empty) is
+still untried, as are eating with health under full, his class, language and screen.
+
+## Run 11 result (q90e6, watch, the Frame log's event lines)
+DONE 9 pass, 0 errors. The panel shot: event rows fit, in order (Target dropped, Fight ended, Calm Timer started,
+targeted, dropped, Calm Timer ended (30 s), then the opacity lines). 0 flashes. Ended 39 s after it started while the
+line said 30 s: the sampler has the cause turning to "fall" a few seconds in, which started the timer over with no line
+(what set off the "fall" is not known). Fixed after the run: a "Calm Timer restarted (...)" line, repeats kept as one
+(offline whychanges section 15, both clients; not seen in game). The six calm-end shots were timed for the first end,
+so they all show the frame up before the real one; the fade out itself is covered by the sampler only.

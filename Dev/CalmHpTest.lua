@@ -274,6 +274,16 @@ local function Watch(r, mode)
 			end
 			local frameLogText, frameLogLines
 			if logOpen then
+				-- (The event lines, UI/WhyChanges.lua 2026-12-19: the fight ended and the Calm Timer started and
+				-- ended during the watch, so each has its line, and the panel shows them.)
+				if not state.refought and calmEnd then
+					ns.RedrawChanges()
+					r:Shot("the Frame log's event lines")
+					local said = ns.WhyCopyText() or ""
+					for _, words in ipairs({ "--- Fight ended ---", "--- Calm Timer started (after a fight) ---", "--- Calm Timer ended" }) do
+						r:Verdict(said:find(words, 1, true) ~= nil, "the Frame log has its event line: " .. words)
+					end
+				end
 				frameLogText = ns.WhyCopyText()
 				frameLogLines = ns.ChangeLog()
 			end
@@ -373,7 +383,11 @@ end
 -- (Papyrus, 2026-12-19: it happens while drinking or eating, health often high, mana 50-70%. No run had drunk
 -- anything: the watch above starts from a fight. Here no fight: the player's shares, one click once drinking, then
 -- shots back to back with plain health and mana bars in them, the ease moves, and the Frame log's own lines.)
-local DRINK_SHOTS = 18 -- about 30 s, a drink's length
+-- (The user, 2026-12-19: "retry on a high level player where drinking takes longer, could be a timing issue". So
+-- the whole drink is watched, and every write to the frame's alpha, which sees what falls between two shots.)
+local DRINK_CAP = 60 -- seconds watched at most
+local DRINK_FULL = 8 -- seconds after mana reads full (only when the game lets it be read)
+local DRINK_SHOTS = 40
 
 local function RefBar(y, r2, g, b)
 	local bar = CreateFrame("StatusBar", nil, UIParent)
@@ -406,16 +420,37 @@ local function Drink(r)
 			hp:SetMinMaxValues(0, UnitHealthMax("player"))
 			hp:SetValue(UnitHealth("player"))
 			hp.text:SetFormattedText("HP %d / %d", UnitHealth("player"), UnitHealthMax("player"))
-			mana:SetMinMaxValues(0, UnitPowerMax("player"))
-			mana:SetValue(UnitPower("player"))
-			mana.text:SetFormattedText("Mana %d / %d", UnitPower("player"), UnitPowerMax("player"))
+			-- (Power type 0 = mana whatever the form: q3fd5, a druid's cat energy read as "Mana 11 / 100".)
+			mana:SetMinMaxValues(0, UnitPowerMax("player", 0))
+			mana:SetValue(UnitPower("player", 0))
+			mana.text:SetFormattedText("Mana %d / %d", UnitPower("player", 0), UnitPowerMax("player", 0))
 		end)
 	end
 	local lastEvent, events, moves = {}, {}, {}
 	local start, easeSince
+	-- (Hooks stay for the session, so they only count while `start` is set and `hooking`.)
+	local hooking, last, lastBy, seen, dim = true, "-", "", "-", 0
+	local writes = { plain = 0, secret = 0 }
+	local function Hook(frame)
+		if not frame or not frame.SetAlpha then return end
+		hooksecurefunc(frame, "SetAlpha", function(_, value)
+			if not hooking or not start then return end
+			if issecretvalue and issecretvalue(value) then
+				last, lastBy = "S", ""
+				writes.secret = writes.secret + 1
+			else
+				last = Num(value)
+				writes.plain = writes.plain + 1
+				-- (The caller's stack is built only for a low write: garbage.)
+				lastBy = (type(value) == "number" and value < 0.5 and ns.Stack) and ns.Stack(1, 8, 0) or ""
+			end
+		end)
+	end
+	Hook(entry.frame)
 	local watch = CreateFrame("Frame")
 	local ev = CreateFrame("Frame")
 	local function Stop()
+		hooking = false
 		watch:SetScript("OnUpdate", nil)
 		ev:UnregisterAllEvents()
 		hp:Hide()
@@ -428,7 +463,7 @@ local function Drink(r)
 	-- the Calm Timer, never for mana under the 85% share. So: the Calm Timer over first, then a low start.)
 	r:WaitFor("Waiting for the Calm Timer to end (don't fight)", { handsOff = true,
 		check = function() return not ns.AfterFightCause() and not InCombatLockdown() end })
-	local _, answer = r:WaitFor("Spend mana to UNDER HALF (the blue bar up top; health full), THEN drink. Click as soon as you sit and drink.",
+	local _, answer = r:WaitFor("Spend mana to UNDER HALF (the blue bar up top; health full), without fighting, THEN drink (eat too if you have food). No forms. Click only if the blue bar is still under half.",
 		{ buttons = { "Drinking now", "Can't" } })
 	if answer ~= "Drinking now" then
 		Stop()
@@ -468,14 +503,27 @@ local function Drink(r)
 			Num(entry.alpha), tostring(entry.curveDrawn or false), Num(entry.fadeTarget), Num(Alpha(entry.frame)),
 			tostring(ns.Flag(entry.frame:IsShown())), tostring(easeN), tostring(ns.AfterFightCause()),
 			InCombatLockdown() and " FIGHT" or "")
-		if sig ~= lastSig and #events < 600 then
+		-- (The last write seen at this read: a low plain one that no curve wrote over.)
+		if last ~= seen and #events < 1500 then
+			seen = last
+			local n = tonumber(last)
+			if n and n < 0.5 then dim = dim + 1 end
+			events[#events + 1] = ("%+.2f  last write now %s %s"):format(now - start, last, lastBy)
+		end
+		if sig ~= lastSig and #events < 1500 then
 			lastSig = sig
 			events[#events + 1] = ("%+.2f  %s"):format(now - start, sig)
 		end
 	end)
 	r:Prompt("Watching while you drink (hands off, mouse off your frames)", nil, 200, nil, true)
+	local fullSince
 	for _ = 1, DRINK_SHOTS do
-		if InCombatLockdown() then break end
+		if InCombatLockdown() or GetTime() - start >= DRINK_CAP then break end
+		local power, max = UnitPower("player", 0), UnitPowerMax("player", 0)
+		if Readable(power) and Readable(max) and power >= max then
+			fullSince = fullSince or GetTime()
+			if GetTime() - fullSince >= DRINK_FULL then break end
+		end
 		r:Shot(("drink %+.1f s, ease %s"):format(GetTime() - start, easeSince and "moving" or "still"))
 	end
 	local text = ns.WhyCopyText()
@@ -486,6 +534,8 @@ local function Drink(r)
 		r:Log(("ease %d: moving %+.2f s .. %+.2f s (%.2f s long)"):format(i, m[1], m[2], m[2] - m[1]))
 	end
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do r:Log("copy log: " .. line) end
+	r:Log(("watched %.1f s; alpha writes to the player frame: plain %d, secret %d; times the last write seen was a plain value under 0.5: %d"):format(
+		GetTime() - start, writes.plain, writes.secret, dim))
 	if refought then return r:Skip("a fight started during the watch") end
 	r:Verdict(lastEvent.UNIT_POWER_UPDATE ~= nil, "your mana changed while watched (the drink was seen); what shows is judged from the shots")
 end
@@ -495,7 +545,7 @@ ns.TestKit.Define({
 	key = "calmHpTest",
 	title = "Player health after the Calm Timer",
 	about = "your player frame's health stays hidden after the Calm Timer ends: no half-second flash back",
-	needs = "A mob to hit once (any level), out of a fight; the regen step: a little hurt, then standing still for a few minutes",
+	needs = "The drink step: a high-level mana user with drinks, out of a fight. Other steps: a mob to hit once (any level), out of a fight; the regen step: a little hurt, then standing still for a few minutes",
 	cineMode = true,
 	gamepad = false,
 	files = { "Frames.lua", "Core.lua" },

@@ -666,17 +666,18 @@ clock = clock + 100
 calmCalls = 0
 c1:SetAlpha(0.9)
 clock = clock + 0.1
-inFight, calmCause, calmAgo = true, nil, nil
+-- (A fight flipping would start a new line now: section 15. The other fields flip here.)
+calmAgo = 4
 e1.alpha, e1.fadeTarget, e1.curveDrawn, e1.ease = 0.2, 0, true, { n = 1 }
 c1:SetAlpha(0.2)
 line = LineOf(c1)
 Check("context: a merged fade keeps the state of its first write and of its last", line and line.writes == 2 and line.start
-	and line.finish and line.start.fight == false and line.finish.fight == true and line.start.calm == "fight"
-	and line.finish.calm == nil and line.start.fade == 1 and line.finish.fade == 0.2 and line.start.curve == false
+	and line.finish and line.start.fight == false and line.finish.fight == false and line.start.ago == 3
+	and line.finish.ago == 4 and line.start.fade == 1 and line.finish.fade == 0.2 and line.start.curve == false
 	and line.finish.curve == true and line.finish.ease == 1, line and line.context)
-Check("context: read per line or merge, not more (two writes, two reads)", calmCalls == 2, calmCalls)
-Check("context: the text says start -> end", line and line.context:find("fight no -> yes", 1, true)
-	and line.context:find("calm fight 3 s -> none", 1, true) and line.context:find("fade 1.00 -> 0.20", 1, true)
+Check("context: read per line or merge, not more (two writes: the event look and the line each)", calmCalls == 4, calmCalls)
+Check("context: the text says start -> end", line and line.context:find("fight no", 1, true)
+	and line.context:find("calm fight 3 s -> fight 4 s", 1, true) and line.context:find("fade 1.00 -> 0.20", 1, true)
 	and line.context:find("curve no -> yes", 1, true), line and line.context)
 Check("context: one burst, its length and last write plain", line and line.bursts == 1 and line.burst:find("2 writes over 0.10 s", 1, true)
 	and line.burst:find("last write plain", 1, true), line and line.burst)
@@ -707,7 +708,7 @@ Check("context: a secret write: no error, the line says secret, the context is p
 clock = clock + 2
 ns.NoteBlocked("BadBars", "WhyCtx1:SetPointBase()")
 local text = CopyText()
-Check("copy: the context and the burst under each line", text and text:find("\n  fight no -> yes, calm fight 3 s -> none", 1, true)
+Check("copy: the context and the burst under each line", text and text:find("\n  fight no, calm fight 3 s -> fight 4 s", 1, true)
 	and text:find("\n  2 writes over 0.10 s, 1 burst, longest gap 0.10 s, last write plain", 1, true), text)
 Check("copy: says the opacity and health aren't in it", text and text:find("read secret on this game", 1, true))
 local refusedLine
@@ -738,6 +739,98 @@ Check("context: no Calm Timer function: no calm field, no error", okNil and line
 ns.AfterFightCause = realCalm
 ns.HideChanges()
 InCombatLockdown = realIn -- luacheck: ignore 121
+
+-- 15. Event lines: a fight, the Calm Timer and a target, in order around the changes; none while
+-- shut or paused; not counted as a change or as anyone's.
+do
+	local fight, cause, ago, target = false, nil, nil, false
+	local oldCalm, oldIn, oldExists = ns.AfterFightCause, InCombatLockdown, UnitExists
+	InCombatLockdown = function() return fight end -- luacheck: ignore 121
+	UnitExists = function() return target end -- luacheck: ignore 121
+	ns.AfterFightCause = function() return cause, ago end
+	ns.db.calmTime = 30
+	local frame = TestFrame("WhyEvents")
+	local eventItem = { key = ns.why.RowKey(Entry(frame, "WhyEvents")), title = "Events", entry = Entry(frame, "WhyEvents") }
+	ns.HideChanges()
+	ns.ShowChanges(eventItem, true)
+	local _, _, _, eventPanel = ns.ChangeLog()
+	if eventPanel:GetScript("OnHide") then eventPanel.clear:GetScript("OnClick")(eventPanel.clear) end
+	local function Tick()
+		clock = clock + 2
+		eventPanel:GetScript("OnUpdate")(eventPanel, 0.3)
+	end
+	local function Said()
+		local out = {}
+		local lines = ns.ChangeLog()
+		for i = #lines, 1, -1 do out[#out + 1] = lines[i].text end
+		return table.concat(out, " | ")
+	end
+	Tick()
+	Check("events: opening says nothing", Said() == "", Said())
+	frame:SetAlpha(0.5)
+	fight, cause, ago = true, "fight", 0
+	clock = clock + 0.1
+	frame:SetAlpha(0.6) -- (no tick between: the change itself notices the fight, and does not merge)
+	local said = Said()
+	Check("events: a fight's line is before the change after it, which has its own line",
+		said == "faded it to 50% | Fight started | faded it to 60%", said)
+	fight = false
+	ago = 0.1
+	Tick()
+	said = Said()
+	Check("events: leaving the fight, then the Calm Timer", said:find("Fight ended | Calm Timer started (after a fight)", 1, true), said)
+	ago = 12
+	Tick()
+	cause, ago = nil, nil
+	Tick()
+	Check("events: ended early says so, with its seconds", Said():find("Calm Timer ended early, back to full (12 s)", 1, true), Said())
+	cause, ago = "fight", 0
+	Tick()
+	ago = 29.9
+	Tick()
+	cause, ago = nil, nil
+	Tick()
+	Check("events: ran its time", Said():find("Calm Timer ended (30 s)", 1, true), Said())
+	-- (q90e6: a fall restarted it 4 s in, and "ended (30 s)" came 39 s after "started".)
+	cause, ago = "fight", 0
+	Tick()
+	ago = 4
+	Tick()
+	cause, ago = "fall", 0
+	Tick()
+	Check("events: a restart while it runs says so", Said():find("Calm Timer restarted (after a fall)", 1, true), Said())
+	for _ = 1, 2 do -- (a DoT: it restarts again and again)
+		cause, ago = "health", 2
+		Tick()
+		ago = 0
+		Tick()
+	end
+	local _, restarts = Said():gsub("restarted %(after losing health%)", "")
+	Check("events: repeats of one restart stay one line", restarts == 1, Said())
+	cause, ago = nil, nil
+	Tick()
+	target = true
+	Tick()
+	Check("events: a target", Said():find("You targeted something", 1, true), Said())
+	local text = ns.WhyCopyText()
+	Check("events: in Copy log, marked", text:find("  --- Fight started ---", 1, true), text)
+	local _, head = ns.ChangeLog()
+	Check("events: no one's, no addon named", not text:find("Also changed by", 1, true), head)
+	eventPanel.pause:GetScript("OnClick")(eventPanel.pause)
+	local held = Said()
+	target = false
+	Tick()
+	Check("events: none while paused", Said() == held, Said())
+	eventPanel.pause:GetScript("OnClick")(eventPanel.pause)
+	Tick()
+	Check("events: resuming says nothing for what passed", Said() == held, Said())
+	ns.HideChanges()
+	eventPanel:GetScript("OnHide")(eventPanel)
+	fight = true
+	frame:SetAlpha(0.2)
+	Check("events: shut, nothing kept", ns.ChangeLog() == nil)
+	ns.AfterFightCause, InCombatLockdown, UnitExists = oldCalm, oldIn, oldExists -- luacheck: ignore 121
+end
 
 print(fails == 0 and "all checks passed" or (fails .. " check(s) failed"))
 os.exit(fails == 0 and 0 or 1)

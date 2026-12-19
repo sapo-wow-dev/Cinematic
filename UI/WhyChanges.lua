@@ -27,6 +27,9 @@
 -- A line also reads its context (the fight flag, the Calm Timer, six fields of our own
 -- entry) when it is made or takes another write: after a change got past the compare,
 -- never per hook call; one small table per line, one more for its end.
+-- Event lines (a fight, the Calm Timer, CineMode, a target, a mount, death): while the panel
+-- records, six cheap reads a frame and one before each change line (so an event is above what
+-- it caused), nothing allocated till one of them flips. Shut or paused: nothing.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("UI/WhyChanges.lua")
 local L = ns.L
@@ -45,6 +48,7 @@ local LINE_HEIGHT, NAME_HEIGHT = 32, 20
 local FILL_MS, FILL_MAX, FILL_NEW_ROWS = 0.4, 6, 3
 local OURS, GAME, UNKNOWN = "\1ours", "\1game", "\1unknown" -- (no addon's folder is named so)
 local OUR_FOLDERS = { Cinematic = true, CinematicDev = true, CinematicCalibration = true, CinematicRecorder = true }
+local EVENT_COLOR = { 0.55, 0.8, 1 }
 local PINK, GREEN, GOLD, GREY = { 0.95, 0.64, 0.64 }, { 0.56, 0.89, 0.60 }, { 1, 0.82, 0 }, { 0.55, 0.55, 0.55 }
 
 local function Secret(value)
@@ -190,6 +194,71 @@ local function SameValue(a, b)
 	return a ~= nil and a == b
 end
 
+-- Event lines: what happened around the changes (the user, 2026-12-19: "when calm timer
+-- starts ends, when you leave combat"). No event is registered: the state is read and a line
+-- added where it flipped, so a shut panel costs nothing. A change after one gets its own line
+-- (w.markSeq: nothing merges across an event).
+local EVENT = "\1event"
+local CALM_WORD = { fight = "after a fight", resurrect = "after coming back to life",
+	fall = "after a fall", lifetap = "after Life Tap", health = "after losing health" }
+local EVENTS = {
+	{ "fight", function() return InCombatLockdown() and true or false end, "Fight started", "Fight ended" },
+	{ "cine", function() return ns.lastCinematic and true or false end, "CineMode on", "CineMode off" },
+	{ "target", function() return UnitExists and ns.Flag(UnitExists("target")) and true or false end,
+		"You targeted something", "Target dropped" },
+	{ "mount", function() return IsMounted and ns.Flag(IsMounted()) and true or false end, "Mounted", "Dismounted" },
+	{ "dead", function() return UnitIsDeadOrGhost and ns.Flag(UnitIsDeadOrGhost("player")) and true or false end,
+		"You died", "You're alive again" },
+}
+local function Mark(text)
+	local lines, now = w.lines, GetTime()
+	local last = lines[#lines]
+	if last and last.event and last.text == text then -- (health ticking away restarts the timer each tick)
+		last.at, last.clock = now, time()
+		version = version + 1
+		return
+	end
+	lines[#lines + 1] = { event = true, who = EVENT, kind = "event", text = text, count = 1, at = now, clock = time(),
+		seq = w.seq }
+	w.markSeq, w.seq = w.seq, w.seq + 1
+	if #lines > (w.all and LINES_MAX_ALL or LINES_MAX) then table.remove(lines, 1) end
+	version = version + 1
+end
+-- quiet: take the state as it is now, say nothing (recording starts or goes on).
+local function Poll(quiet)
+	if not w or (w.paused and not quiet) then return end
+	local seen = w.seen_events
+	if not seen then
+		seen = {}
+		w.seen_events, quiet = seen, true
+	end
+	for _, event in ipairs(EVENTS) do
+		local on = event[2]()
+		if seen[event[1]] ~= on then
+			seen[event[1]] = on
+			if not quiet then Mark(L[on and event[3] or event[4]]) end
+		end
+	end
+	-- (The Calm Timer is what's left after a fight: in one, its cause reads "fight" too.)
+	local cause, ago
+	if not seen.fight and ns.AfterFightCause then cause, ago = ns.AfterFightCause() end
+	local calm = cause ~= nil
+	if seen.calm ~= calm then
+		seen.calm = calm
+		if calm and not quiet then
+			Mark(L["Calm Timer started (%s)"]:format(L[CALM_WORD[cause] or cause]))
+		elseif not calm and not quiet and not seen.fight then
+			-- (Only the "back to full" exit cuts it short: ns.EndCalm has no other caller.)
+			local ran, full = seen.calmAgo or 0, ns.db.calmTime or 0
+			Mark((ran < full - 1 and L["Calm Timer ended early, back to full (%d s)"] or L["Calm Timer ended (%d s)"]):format(ran + 0.5))
+		end
+	elseif calm and not quiet and ago and seen.calmAgo and ago < seen.calmAgo - 0.5 then
+		-- (Its seconds went back: a fall, Life Tap or lost health started it over.)
+		Mark(L["Calm Timer restarted (%s)"]:format(L[CALM_WORD[cause] or cause]))
+	end
+	seen.calmAgo = ago
+end
+
 -- A change on the log: onto the line of the same addon and kind from the last
 -- second (a fade is one line, not one a frame), counted again only if someone
 -- else changed it in between.
@@ -226,7 +295,7 @@ local function AddLine(who, kind, value, title, state)
 	local others = false
 	for i = #lines, math.max(1, #lines - 5), -1 do
 		local line = lines[i]
-		if line.kind == kind and line.frame == title then
+		if line.kind == kind and line.frame == title and line.seq > (w.markSeq or 0) then
 			if line.who == who and now - line.at <= MERGE and (kind ~= "show" or line.value == value) then
 				if others or line.passed then line.count = line.count + 1 end
 				local gap = now - line.at
@@ -353,6 +422,7 @@ end
 local function Note(state, kind, value)
 	local now = GetTime()
 	if state.refused[kind] == now then return end -- (the game refused it: the blocked call's line says so)
+	Poll()
 	if w.all and not state.seen then
 		state.seen = true
 		w.changed = (w.changed or 0) + 1
@@ -510,6 +580,7 @@ local function Record(item)
 		w.frames[frame] = StateFor(frame, item.entry, key, true)
 		HookFrame(frame, true)
 	end
+	Poll(true)
 	version = version + 1
 end
 
@@ -529,6 +600,7 @@ local function RecordAll()
 			HookFrame(frame, false)
 		end
 	end
+	Poll(true)
 	version = version + 1
 end
 -- Moves asked for (or put away again): hooked the first time, read from now on.
@@ -560,6 +632,7 @@ local REFUSED_PART = { fade = "fading a part of it refused", show = "showing or 
 	move = "placing a part of it refused", size = "sizing a part of it refused",
 	parent = "putting a part of it in another frame refused" }
 local function LineText(line)
+	if line.event then return line.text end
 	local text
 	if line.refused then
 		local words = (line.part and REFUSED_PART or REFUSED)[line.kind]
@@ -738,7 +811,11 @@ local function VerdictAll(lines)
 	return GREEN, L["No one is fighting over a frame"], L["%d frames changed."]:format(framesN)
 		.. (#others > 0 and (" " .. L["Also changed by %s."]:format(table.concat(others, ", "))) or "")
 end
-local function Verdict(lines)
+local function Verdict(all)
+	local lines = {} -- (the changes only: an event is no one's)
+	for _, line in ipairs(all) do
+		if not line.event then lines[#lines + 1] = line end
+	end
 	if w.all then return VerdictAll(lines) end
 	if w.fight then
 		return PINK, L["Fighting over it"], L[FOUGHT[w.fightKind]]:format(w.fight),
@@ -802,7 +879,9 @@ local function CopyText()
 	if w.skipped > 0 then out[#out + 1] = ("%d changes came too fast to read"):format(w.skipped) end
 	out[#out + 1] = ""
 	for _, line in ipairs(lines) do
-		if line.group then
+		if line.event then
+			out[#out + 1] = ("%s  --- %s ---"):format(Clock(line.clock), line.text)
+		elseif line.group then
 			out[#out + 1] = ("%s  %s, %s: %s"):format(Clock(line.clock), L["%d frames"]:format(#line.states),
 				WhoText(line.who), LineText(line))
 			for _, state in ipairs(line.states) do out[#out + 1] = "    " .. TitleOf(state) end
@@ -953,7 +1032,7 @@ function Draw()
 	local whos, has, kinds = { "all" }, {}, {}
 	for _, line in ipairs(lines) do
 		kinds[line.kind] = true
-		if not has[line.who] then
+		if not line.event and not has[line.who] then
 			has[line.who] = true
 			whos[#whos + 1] = line.who
 		end
@@ -1030,7 +1109,18 @@ function Draw()
 		return row
 	end
 	for _, line in ipairs(lines) do
-		if (filter == "all" or line.who == filter) and (kindFilter == "all" or line.kind == kindFilter)
+		if line.event then
+			if not fighting then
+				local row = Row(NAME_HEIGHT)
+				row.line, row.state = line, nil
+				row:EnableMouse(false)
+				row.clock:SetText(Clock(line.clock))
+				row.who:SetText(line.text)
+				row.who:SetTextColor(EVENT_COLOR[1], EVENT_COLOR[2], EVENT_COLOR[3])
+				row.what:SetText("")
+				row:Show()
+			end
+		elseif (filter == "all" or line.who == filter) and (kindFilter == "all" or line.kind == kindFilter)
 			and (not fighting or (not line.group and (line.refused
 				or (fighting[line.frame] and line.who ~= GAME and line.who ~= UNKNOWN)))) then
 			local row = Row(LINE_HEIGHT)
@@ -1294,6 +1384,7 @@ local function MakePanel()
 				state.shown, state.parent = ns.Flag(frame:IsShown()) and true or false, frame:GetParent()
 				if not w.all or w.moves then Place(state, frame) end
 			end
+			Poll(true)
 		end
 		Draw()
 	end)
@@ -1336,6 +1427,7 @@ local function MakePanel()
 
 	local since = 0
 	ns.SetOnUpdate(panel, function(_, elapsed)
+		Poll()
 		if w and w.filling and w.filling[1] then FillTick() end
 		since = since + elapsed
 		if since < 0.25 then return end
@@ -1390,7 +1482,7 @@ function ns.ChangeLog()
 	if not w then return nil end
 	local out, lines = {}, Lines()
 	for i, line in ipairs(lines) do
-		out[i] = { who = WhoText(line.who), text = LineText(line), kind = line.kind, count = line.count,
+		out[i] = { who = line.event and "" or WhoText(line.who), event = line.event, text = LineText(line), kind = line.kind, count = line.count,
 			refused = line.refused, frame = line.frame, group = line.group and #line.states or nil, open = line.open,
 			filled = line.group and (line.fillAt or 1) - 1 or nil, fillFrames = line.fillFrames, fillWorst = line.fillWorst,
 			fillRead = line.fillRead, fillDraw = line.fillDraw, fillTrace = line.fillTrace,
