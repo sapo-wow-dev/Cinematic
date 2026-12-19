@@ -429,6 +429,13 @@ do
 		local state = ("zone %s, time %s, color %s"):format(tostring(zone), tostring(time), tostring(color))
 		Check("Strip (" .. state .. "): Right now names " .. look, ns.GetTintPresetHere() == look
 			and Has(t, "Right now: ") and Has(t, ns.GetTintPresetLabel(look)), ns.GetTintPresetHere())
+		-- (The Zones page's own strip, a page of its own with its own line: the user, 2026-12-18, Zones showed
+		-- only "Time of day".)
+		local zt = Texts(canvases["Tint Zones"])
+		Check("Zones page (" .. state .. "): Right now names " .. look,
+			Has(zt, "Right now: ") and Has(zt, ns.GetTintPresetLabel(look)), ns.GetTintPresetHere())
+		Check("Zones page (" .. state .. "): no recipe strip (left out there, by design)", not Has(zt, "Zone mood")
+			and not Has(zt, "what you see"))
 		Check("Strip (" .. state .. "): the Zone mood pill", Has(t, "Zone mood") == zone)
 		Check("Strip (" .. state .. "): the Color tint pill", Has(t, "Color tint") == color)
 		local parts = (zone and 1 or 0) + (time and 1 or 0) + (color and 1 or 0)
