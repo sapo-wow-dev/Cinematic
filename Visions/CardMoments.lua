@@ -1843,10 +1843,11 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 		-- (The departure card goes by the flight camera's takeoff: ns.OnTakeoff.)
 		-- (Leatrix Plus's flight bar, hidden at once; again a second on, for a
 		-- flight that starts it late.)
-		if ns.RefreshLeatrixBar then ns.RefreshLeatrixBar() end
+		local leatrix = ns.RefreshLeatrixBar and ns.AddonUp("Leatrix_Plus")
+		if leatrix then ns.RefreshLeatrixBar() end
 		C_Timer.After(1, function()
 			onTaxi = ns.Flag(UnitOnTaxi("player")) and true or false
-			if onTaxi and ns.RefreshLeatrixBar then ns.RefreshLeatrixBar() end
+			if onTaxi and leatrix then ns.RefreshLeatrixBar() end
 		end)
 	elseif event == "PLAYER_CONTROL_GAINED" then
 		if onTaxi then

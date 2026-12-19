@@ -11580,3 +11580,4 @@ L["What this kind's plates come out as now, and where its Fade ends."] = "Как
 
 -- UI/RuleCatalog.lua
 L["True while this camera is running."] = "Истинно, пока работает эта камера."
+L["Loot window"] = "Список добычи"

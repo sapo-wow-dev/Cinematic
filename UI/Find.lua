@@ -152,6 +152,9 @@ local function PageTitle(entry, path, nameCount)
 	local crumbs = path.crumbs or {}
 	local title = entry.text
 	if (nameCount[entry.text] or 0) > 1 and crumbs[#crumbs] then title = crumbs[#crumbs] end
+	-- A feature's QoL tab goes by its page's name: told apart, "Quest Tracker:
+	-- QoL".
+	if entry.page.key:match(" QoL$") then return title .. ": " .. L["QoL"], { [L["QoL"]:lower()] = true } end
 	if GENERIC[title:lower()] and #crumbs >= 2 and crumbs[#crumbs - 1] ~= title then
 		return crumbs[#crumbs - 1] .. ": " .. title, { [title:lower()] = true }
 	end

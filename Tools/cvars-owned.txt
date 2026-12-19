@@ -26,6 +26,7 @@ name | cameraYawSmoothSpeed | hold
 name | cameraZoomSpeed | own cvarputbackmatrix.lua:speeds
 name | chatBubbles | hold
 name | chatBubblesParty | hold
+name | colorblindMode | read
 name | cooldownViewerEnabled | own cvarputbackmatrix.lua:profileswitch
 name | countdownForCooldowns | read
 name | cursorSizePreferred | dev /cine debug cursorsize
@@ -161,6 +162,8 @@ name | shadowMode | read
 name | shadowRt | read
 name | shadowSoft | read
 name | shadowTextureSize | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
+name | showQuestDifficultyColor | read
+name | showQuestLevel | read
 name | showSwingTimer | read
 name | showTimestamps | read
 name | skyCloudLod | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
