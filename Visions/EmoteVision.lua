@@ -746,7 +746,10 @@ local LOOKS = {
 	-- bar, the words on a burnt parchment (the quest window's own, mirrored to fit, had a
 	-- blotch in its middle). See ns.EmoteQuestFrame. Its emotes in a bronze-rimmed tray on the
 	-- stone warmed to leather: bare grey stone looked out of place, the user, 2026-12-19.)
-	quest = { layout = "quest", width = 300, buttons = "panel", bar = GOLD, close = true, closeAt = { 3, -3 }, closeScale = 1,
+	-- (The X where the game puts it on this frame, at the frame's own 1.25: Forever's
+	-- art takes a 28 button at 0, 3; Retail's 24 at 1, 0.)
+	quest = { layout = "quest", width = 300, buttons = "panel", bar = GOLD, close = true, closeScale = 1.25,
+		closeSize = ns.isRetail and 24 or 28, closeAt = ns.isRetail and { 1, 0 } or { 0, 3 },
 		tray = true, trayBack = "trayQuest", castColor = { 1, 0.82, 0.35 },
 		face = 72, name = { 1, 0.82, 0 }, line = { 0.14, 0.08, 0.02 },
 		lineFont = "Fonts\\MORPHEUS.TTF" },
@@ -2459,6 +2462,7 @@ function ns.EmoteVisionLay(moment, emotes)
 	if face then Face(moment) end
 	card.close:SetShown(style.close == true)
 	card.close:SetScale(style.closeScale or 0.7)
+	card.close:SetSize(style.closeSize or 24, style.closeSize or 24)
 	local buttons = EmoteButtons(style, emotes, look)
 	local width = style.width
 	local height

@@ -257,6 +257,11 @@ local function Shape(card, case)
 			if tray and boxes.line and Overlap(boxes.line, tray) then bad[#bad + 1] = "overlap: the tray covers the line" end
 			local ring = card.portrait:IsShown() and Rect(card.portrait) or nil
 			local close = card.close:IsShown() and Rect(card.close) or nil
+			-- (A scaled button answers in its own units: into the card's.)
+			local scale = close and card.close:GetScale() or 1
+			if close then
+				for side, at in pairs(close) do close[side] = at * scale end
+			end
 			for _, key in ipairs({ "name", "line" }) do
 				if boxes[key] and ring and Overlap(boxes[key], ring) then bad[#bad + 1] = "overlap: the " .. key .. " covers the face" end
 				if boxes[key] and close and Overlap(boxes[key], close) then bad[#bad + 1] = "overlap: the " .. key .. " covers the close button" end
