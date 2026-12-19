@@ -1772,6 +1772,10 @@ function ns.CreateTintStylePanel(kit, which)
 		if own then
 			text = text .. " " .. L["(this place's own look)"]
 		end
+		-- (The Time of day switch is the tint's own, so on the Zones page nothing shows while it is off: say why.)
+		if tab == "zones" and ns.GetDB().tintPage == false then
+			text = text .. " " .. L["(Time of day is off: no tint shows)"]
+		end
 		return text
 	end
 
@@ -2055,7 +2059,8 @@ function ns.CreateTintStylePanel(kit, which)
 		if not db then return end
 		local key, zoneColor, _, zoneValue, other, own = Shown()
 		status:SetText(tab == "look" and L["Right now: %s"]:format("|cffffd100" .. ns.GetTintPresetLabel(
-			db.tintColorOn and db.tintPage ~= false and db.tintColor or "none") .. "|r") or StatusText(key, own, other))
+			db.tintColorOn and db.tintPage ~= false and db.tintColor or "none") .. "|r")
+			.. (db.tintPage == false and (" " .. L["(Time of day is off: no tint shows)"]) or "") or StatusText(key, own, other))
 		-- (Only this page's own sections: the others' aren't shown.)
 		if tab == "look" then
 			RefreshLooks(db)

@@ -443,7 +443,7 @@ do
 		-- only "Time of day".)
 		local zt = Texts(canvases["Tint Zones"])
 		Check("Zones page (" .. state .. "): Right now names " .. shownLook,
-			RightNow(zt) == ns.GetTintPresetLabel(shownLook), RightNow(zt))
+			RightNow(zt) == ns.GetTintPresetLabel(shownLook) .. (time and "" or " (Time of day is off: no tint shows)"), RightNow(zt))
 		Check("Zones page (" .. state .. "): no recipe strip (left out there, by design)", not Has(zt, "Zone mood")
 			and not Has(zt, "what you see"))
 		Check("Strip (" .. state .. "): the Zone mood pill", Has(t, "Zone mood") == (zone and time))

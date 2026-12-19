@@ -200,7 +200,7 @@ ns.TestKit.Define({
 			-- (All back on, for the next steps.)
 			Flip(r, "zones", true) Flip(r, "time", true) Flip(r, "color", false)
 		end },
-		{ key = "zones", proven = "tintswitches run qdb55 (2026-12-18): 70 PASS, Forever", title = "the Zones page's own line", run = function(r)
+		{ key = "zones", title = "the Zones page's own line", run = function(r)
 			if not (Flip(r, "zones", true) and Flip(r, "time", true) and Flip(r, "color", false)) then return end
 			ns.db.tintPreset = "zonetime"
 			ns.RefreshTint()
@@ -217,7 +217,9 @@ ns.TestKit.Define({
 			Flip(r, "time", false)
 			r:Sleep(1.5)
 			got = RightNow(zones)
-			r:Verdict(got == LABELS.none, ("Time of day off: the Zones page says %q, wanted %q"):format(got, LABELS.none))
+			-- (The note says why nothing shows, 2026-12-18, the user: "add the note".)
+			local want = LABELS.none .. " (Time of day is off: no tint shows)"
+			r:Verdict(got == want, ("Time of day off: the Zones page says %q, wanted %q"):format(got, want))
 			r:Shot("Zones page, Time of day off", { behind = panel })
 			Flip(r, "time", true)
 			Flip(r, "zones", false)
