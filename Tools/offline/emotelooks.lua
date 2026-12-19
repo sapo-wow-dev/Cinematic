@@ -55,7 +55,7 @@ for _, look in ipairs(OLD) do
 end
 -- Classic (classic2): rounded, a tray, rounded emotes; the first Classic as it was (no tray, no pills).
 do
-	Check("the default look is the new Classic", ns.DEFAULTS.emoteVisionLook == "classic2", ns.DEFAULTS.emoteVisionLook)
+	Check("the default look is the Quest window", ns.DEFAULTS.emoteVisionLook == "quest", ns.DEFAULTS.emoteVisionLook)
 	local _, _, card = LayOut("classic2")
 	-- (The stand-in keeps no backdrop: what the card hands to SetBackdrop is written down.)
 	local info
@@ -244,8 +244,11 @@ do
 	ok, err, card = LayOut("quest")
 	Check("quest: lays out", ok and card and card.quest ~= nil, err)
 	if card and card.quest then
-		Check("quest: its frame shown, no tray, no rim", card.quest:IsShown() and not card.tray:IsShown() and not card.panel:IsShown())
-		Check("quest: 16 pieces of parchment", #card.quest.paper == 16, #card.quest.paper)
+		Check("quest: its frame shown, the tray in it, no card rim", card.quest:IsShown() and card.tray:IsShown()
+			and not card.panel:IsShown())
+		Check("quest: the tray's warm stone", card.tray.backKind == "trayQuest" or not ns.EmoteArtOk(ns.EMOTE_WORN),
+			card.tray.backKind)
+		Check("quest: 9 pieces of parchment", #card.quest.paper == 9, #card.quest.paper)
 		Check("quest: the portrait frame", layouts[1] == "PortraitFrameTemplate", layouts[1])
 		Check("quest: the line capitalized", (card.line:GetText() or ""):match("^%l") == nil, card.line:GetText())
 		Check("quest: no class ring over the frame's own", not card.ring:IsShown())
@@ -292,7 +295,7 @@ do
 	C_Texture.GetAtlasInfo = function() -- luacheck: ignore 112 122 142
 		return { width = 6, height = 22, file = 1, leftTexCoord = 0.2, rightTexCoord = 0.6, topTexCoord = 0.1, bottomTexCoord = 0.2 }
 	end
-	for _, look in ipairs({ "classic2", "classiciron", "lootgold", "lootsilver", "recipe", "scroll", "cosmetic" }) do
+	for _, look in ipairs({ "classic2", "classiciron", "quest", "lootgold", "lootsilver", "recipe", "scroll", "cosmetic" }) do
 		card = Timer(look)
 		Check(look .. ": a slim cast bar", card and given.h == 8 and card.castBack and card.castBack:IsShown()
 			and card.castFrame:IsShown() and card.castPip:IsShown(), given.h)

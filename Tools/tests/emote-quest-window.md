@@ -30,6 +30,27 @@ Run 2 asks: Q5 does the built card draw clean in game (cut corners, mirrored par
 portrait, long name, 6 emotes, 150%, gamepad icons)?
 | qfa30 | 2026-12-19 | emotefit quest (Forever) 7 pass, 0 errors, 7 shots opened | Q5 | none |
 
+Run 3 asks: Q6 (the user: "the bottom background looks out of place", picked mock B) does the warmed
+stone and the bronze tray behind the emotes draw clean in game: rim inside the metal frame, timer line
+under it, six emotes, 150%, no portrait?
+
+| qed7a | 2026-12-19 | emotefit quest (Forever) 7 pass, 1 fail (pad type not read), 7 shots opened | - | Q6 in part: the five cards shot show the tray clean; the two 150% six-emote shots have no card, cause not known |
+
+## Reevaluation before run 4
+- Broke: that a passed layout check means the card was on screen when shot (qed7a: two empty shots).
+- Unknown: why the two 150% six-emote cards are missing from their shots (hidden, faded, or drawn under
+  the backing); whether the cast bar (added after qed7a, the user: "progress bar like the others") sits
+  clear of the tray and inside the metal frame.
+- Covers: the same seven cards. A new verdict per card records shown, alpha, age, leaving, mouse over,
+  strata and level right after its shot; the shots show the bar. Cannot: the pad type (the game's).
+
+| qd8d3 | 2026-12-19 | emotefit quest (Forever) 15 pass, 0 errors, 7 shots opened | Q6 | run 3's two empty shots: not seen again, cause not known |
+| qb5bd | 2026-12-19 | emotefit quest (Forever): burnt parchment, frame at 1.25, line 1.9x. 15 pass, 0 errors, 7 shots opened | fits at 100% and 150%, gamepad on | at 150% the line sits right of centre (too wide for equal margins) |
+| qaae1 | 2026-12-19 | emotefit quest (Forever): parchment to the bottom, tray and cast bar pulled in. 15 pass, 0 errors, 7 shots opened | matches the picked mock at 100% and 150% | - |
+
+Q6 answer: draws clean: warm stone, tray rim inside the metal frame, cast bar clear under the tray, six
+emotes and 150% fit, no-portrait frame right. All seven cards up at their shots (alpha 1.00).
+
 Q5 answer: draws clean: no step under the ring, parchment torn on four sides with no seam, long names whole,
 6 emotes and 150% fit, no-portrait frame right. A unit portrait has its own opaque black ground, so a color
 under the face never shows (the brown circle was taken out; same picture).

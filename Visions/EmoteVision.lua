@@ -741,9 +741,12 @@ local LOOKS = {
 		panel = "rounded",
 		name = { 1, 1, 1 }, line = { 0.75, 0.71, 0.6 }, link = { 0.79, 0.64, 0.29 }, bar = { 0.79, 0.64, 0.29 } },
 	-- (The game's quest window, at a card's size: its portrait frame, their name in the title
-	-- bar, the words on its parchment. See ns.EmoteQuestFrame.)
-	quest = { layout = "quest", width = 300, buttons = "panel", bar = GOLD, close = true, closeAt = { 3, 2 }, closeScale = 1,
-		face = 58, name = { 1, 0.82, 0 }, line = { 0.14, 0.08, 0.02 },
+	-- bar, the words on a burnt parchment (the quest window's own, mirrored to fit, had a
+	-- blotch in its middle). See ns.EmoteQuestFrame. Its emotes in a bronze-rimmed tray on the
+	-- stone warmed to leather: bare grey stone looked out of place, the user, 2026-12-19.)
+	quest = { layout = "quest", width = 300, buttons = "panel", bar = GOLD, close = true, closeAt = { 3, -3 }, closeScale = 1,
+		tray = true, trayBack = "trayQuest", castColor = { 1, 0.82, 0.35 },
+		face = 72, name = { 1, 0.82, 0 }, line = { 0.14, 0.08, 0.02 },
 		lineFont = "Fonts\\MORPHEUS.TTF" },
 	wheel = { layout = "wheel", width = 200, fitText = true, buttons = "pill", fit = true, face = 56, outline = true,
 		tab = { 0.1, 0.08, 0.05, 0.95 }, tabEdge = { 0.85, 0.68, 0.25 }, link = GOLD },
@@ -947,8 +950,8 @@ local LOOK_TIPS = {
 	lootwin = "The game's loot window: their face in the ring, the emotes as loot rows.",
 	cosmetic = "The game's purple cosmetic toast, for the big moments.",
 }
--- (Classic, the rounded one, for new players. A saved "classic" stays the old look.)
-DEFAULTS.emoteVisionLook = "classic2"
+-- (The Quest window card for new installs and resets, since 2026-12-19. A saved look stays.)
+DEFAULTS.emoteVisionLook = "quest"
 -- The banner's heading over the name, by moment.
 local HEADINGS = { Buff = "A KINDNESS", Res = "SAVED", Emote = "A GREETING", Summon = "SUMMONED",
 	Trade = "A FAIR TRADE", Level = "LEVEL UP", Dungeon = "VICTORY", Duel = "THE DUEL", Join = "WELCOME",
@@ -1116,6 +1119,9 @@ do
 		trayScroll = Paper({ 0.98, 0.79, 0.33 }, 16),
 		trayIron = Iron(0.4, 16),
 		trayPurple = Paper({ 0.5, 0.3, 0.66 }, 16),
+		-- (The quest window's: its own stone, warmed.)
+		trayQuest = { art = { file = "Interface\\FrameGeneral\\UI-Background-Rock" }, w = 1024, h = 1024,
+			tint = { 1, 0.7, 0.42 }, least = 16 },
 		buttonLoot = Paper({ 0.29, 0.29, 0.34 }, 9, { button = true }),
 		buttonSilver = Paper({ 0.27, 0.31, 0.43 }, 9, { button = true }),
 		buttonRecipe = Paper({ 0.94, 0.6, 0.36 }, 9, { button = true }),
@@ -1202,15 +1208,19 @@ do
 end
 
 -- The Quest window look's frame, all the game's own art: the rock the quest
--- window is filled with, its parchment, and its metal frame (with the portrait
--- ring, or without). Made on a card the first time the look is laid out on it;
--- pieces are placed again only when the card's height changes. Nothing per frame.
--- A client without the art shows Classic.
+-- window is filled with, a burnt parchment, and its metal frame (with the
+-- portrait ring, or without). Made on a card the first time the look is laid out
+-- on it; pieces are placed again only when the card's height changes. Nothing per
+-- frame. A client without the art shows Classic.
 do
-	local PAPER, CORNER = "QuestBG-Parchment", "UI-Frame-PortraitMetal-CornerTopLeft"
+	local CORNER = "UI-Frame-PortraitMetal-CornerTopLeft"
 	local ROCK = "Interface\\FrameGeneral\\UI-Background-Rock"
-	-- (The parchment's torn edge: in the art's pixels, and on the card.)
-	local EDGE_ART, EDGE = 16, 9
+	-- (The parchment with its burnt edge, 512 x 256: the edge in the art's
+	-- pixels, and on the card.)
+	local PAPER = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal"
+	local EDGE_ART, EDGE = 65, 20
+	-- (The frame drawn this much bigger than the game's: a taller title bar.)
+	local UP = 1.25
 	-- (The frame's bottom corners, cut short: at the game's full height they
 	-- ran up past the top ones on a card this low and left a step under the ring.)
 	local FOOT = 32
@@ -1220,27 +1230,18 @@ do
 	end
 	local ok
 	function ns.EmoteQuestOk()
-		if not ok then ok = (_G.NineSliceUtil and Info(PAPER) and Info(CORNER)) and true or false end
+		if not ok then ok = (_G.NineSliceUtil and Info(CORNER)) and true or false end
 		return ok
 	end
-	-- The parchment, torn on all four sides: only its right and bottom edges are
-	-- torn in the art, so the card's is that corner of it mirrored four ways,
-	-- which also leaves no seam. 16 textures.
+	-- The parchment, burnt on all four sides: the art cut in nine, so its edge
+	-- keeps its width at any size. 9 textures.
 	local function Paper(quest, x, y, w, h)
 		if quest.paperW == w and quest.paperH == h then return end
 		quest.paperW, quest.paperH = w, h
-		local a = Info(PAPER)
-		local du, dv = a.rightTexCoord - a.leftTexCoord, a.bottomTexCoord - a.topTexCoord
-		local eu, ev = du * EDGE_ART / a.width, dv * EDGE_ART / a.height
-		local u1, v1 = a.rightTexCoord - eu, a.bottomTexCoord - ev
-		local u0 = u1 - math.min(du - 2 * eu, eu * (w / 2 - EDGE) / EDGE)
-		local v0 = v1 - math.min(dv - 2 * ev, ev * (h / 2 - EDGE) / EDGE)
-		local function Cells(long, outer, near, far)
-			local half = long / 2
-			return { { 0, EDGE, outer, near }, { EDGE, half, near, far }, { half, long - EDGE, far, near },
-				{ long - EDGE, long, near, outer } }
-		end
-		local cols, rows = Cells(w, a.rightTexCoord, u1, u0), Cells(h, a.bottomTexCoord, v1, v0)
+		local edge = math.min(EDGE, h / 2)
+		local eu, ev = EDGE_ART / 512, EDGE_ART / 256
+		local cols = { { 0, edge, 0, eu }, { edge, w - edge, eu, 1 - eu }, { w - edge, w, 1 - eu, 1 } }
+		local rows = { { 0, edge, 0, ev }, { edge, h - edge, ev, 1 - ev }, { h - edge, h, 1 - ev, 1 } }
 		local n = 0
 		for _, c in ipairs(cols) do
 			for _, r in ipairs(rows) do
@@ -1248,7 +1249,7 @@ do
 				local piece = quest.paper[n]
 				if not piece then
 					piece = quest:CreateTexture(nil, "BORDER")
-					piece:SetTexture(a.file or a.filename)
+					piece:SetTexture(PAPER)
 					quest.paper[n] = piece
 				end
 				piece:SetTexCoord(c[3], c[4], r[3], r[4])
@@ -1274,13 +1275,15 @@ do
 		if not edge then
 			edge = CreateFrame("Frame", nil, quest)
 			edge:SetAllPoints()
+			edge:SetScale(UP) -- (on the card's own corners: only its offsets and pieces grow)
 			edge:SetFrameLevel(quest:GetFrameLevel() + 2)
 			pcall(_G.NineSliceUtil.ApplyLayoutByName, edge, portrait and "PortraitFrameTemplate" or "ButtonFrameTemplateNoPortrait")
 			quest.edges[portrait] = edge
 		end
 		if edge.high ~= high then
 			edge.high = high
-			local top = high + 19 - FOOT -- (the frame stands 16 above the card and 3 below it)
+			-- (The frame stands 16 above the card and 3 below it, in its own units.)
+			local top = high / UP + 19 - FOOT
 			Crop(edge.TopLeftCorner, portrait and CORNER or "UI-Frame-Metal-CornerTopLeft", top)
 			Crop(edge.TopRightCorner, "UI-Frame-Metal-CornerTopRight", top)
 			Crop(edge.BottomLeftCorner, "UI-Frame-Metal-CornerBottomLeft", FOOT, true)
@@ -1288,8 +1291,8 @@ do
 		end
 		return edge
 	end
-	-- card: laid out as high as height, its parchment at y and paperHigh high.
-	function ns.EmoteQuestFrame(card, portrait, height, width, y, paperHigh)
+	-- card: laid out as high as height, its parchment from y down.
+	function ns.EmoteQuestFrame(card, portrait, height, width, y)
 		local quest = card.quest
 		if not quest then
 			quest = CreateFrame("Frame", nil, card)
@@ -1302,9 +1305,11 @@ do
 			rock:SetTexture(ROCK, "REPEAT", "REPEAT")
 			rock:SetHorizTile(true)
 			rock:SetVertTile(true)
+			rock:SetVertexColor(1, 0.65, 0.38) -- (dark leather, with the frame's bronze and the page)
 			card.quest = quest
 		end
-		Paper(quest, 8, y, width - 16, paperHigh)
+		-- (Down to the bottom rim: the tray and the timer line lie on it.)
+		Paper(quest, 9, y, width - 17, height - y - 5)
 		portrait = portrait and true or false
 		if quest.edges[not portrait] then quest.edges[not portrait]:Hide() end
 		Edge(quest, portrait, height):Show()
@@ -2459,42 +2464,51 @@ function ns.EmoteVisionLay(moment, emotes)
 	card.portrait:ClearAllPoints()
 	card.bar:ClearAllPoints()
 	card.bar:SetShown(style.bar ~= nil)
+	-- (Dev's checks: the quest look's long line takes a second line, its page taller.)
+	card.line.wrapOk = style.layout == "quest" or nil
 	local cast = style.castColor and style.bar and ns.EmoteCastArt()
 
 	if style.layout == "quest" then
 		-- The quest window: the face in its ring at the top left corner, the name in
 		-- the title bar, the line on the parchment, the game's buttons under it.
-		if face then card.portrait:SetPoint("TOPLEFT", card, "TOPLEFT", -3, 7) end
-		local titleLeft = face and 58 or 12
-		local room = width - titleLeft - 28
-		-- (The title bar is low: the name no bigger than it takes, narrower till it fits.)
+		if face then card.portrait:SetPoint("TOPLEFT", card, "TOPLEFT", -4, 9) end
+		local titleLeft = face and 72 or 12
+		local room = width - titleLeft - 36
+		-- (The title bar: the name no bigger than it takes, narrower till it fits.)
 		local file, size, flags = card.name:GetFont()
-		if file and size and size > 15 then ns.SetTextFont(card.name, file, 15, flags) end
+		if file and size and size > 17 then ns.SetTextFont(card.name, file, 17, flags) end
 		card.name:SetWordWrap(false)
 		card.name:SetJustifyH("CENTER")
 		card.name:SetWidth(room)
 		ns.EmoteFitText(card.name, room)
-		card.name:SetPoint("TOPLEFT", card, "TOPLEFT", titleLeft, -math.floor(13 - card.name:GetStringHeight() / 2))
+		card.name:SetPoint("TOPLEFT", card, "TOPLEFT", titleLeft, -math.floor(16 - card.name:GetStringHeight() / 2))
 
 		card.line:SetText((tostring(moment.line or ""):gsub("^%l", string.upper)))
 		file, size, flags = card.line:GetFont()
-		if ROMAN and file and size then ns.SetTextFont(card.line, style.lineFont, size * 1.4, flags) end
+		if ROMAN and file and size then ns.SetTextFont(card.line, style.lineFont, size * 1.9, flags) end
 		card.line:SetShadowOffset(0, 0)
 		-- (In the card's middle where it fits clear of the face, else in the room beside it.)
-		local left = face and 58 or 16
+		local left = face and 72 or 16 -- (the face's ring reaches down over the page)
 		local right = left
 		if face and card.line:GetUnboundedStringWidth() > width - 2 * left then right = 16 end
 		card.line:SetJustifyH("CENTER")
 		card.line:SetWidth(width - left - right)
 		ns.EmoteFitText(card.line, width - left - right, 0, 1000) -- (no bottom: it may take a second line)
 		local lineHigh = card.line:GetStringHeight()
-		local paperTop, paperHigh = 25, math.max(34, math.ceil(lineHigh) + 18)
+		local paperTop, paperHigh = 31, math.max(64, math.ceil(lineHigh) + 40)
 		card.line:SetPoint("TOPLEFT", card, "TOPLEFT", left, -math.floor(paperTop + (paperHigh - lineHigh) / 2 + 0.5))
-		local top = paperTop + paperHigh + 6
-		height = math.floor(top + Rows(buttons, width / 2, top, width - 24) + 13 + 0.5)
-		ns.EmoteQuestFrame(card, face, height, width, paperTop, paperHigh)
-		card.barWidth = width - 20
-		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 10, 6)
+		-- (The tray under the page, the emotes 6 inside it, then the timer line.)
+		local trayTop = paperTop + paperHigh + 4
+		local rowsHigh = Rows(buttons, width / 2, trayTop + 6, width - 46)
+		card.tray:ClearAllPoints()
+		card.tray:SetPoint("TOPLEFT", card, "TOPLEFT", 17, -trayTop)
+		card.tray:SetPoint("TOPRIGHT", card, "TOPRIGHT", -17, -trayTop)
+		card.tray:SetHeight(rowsHigh + 12)
+		height = math.floor(trayTop + rowsHigh + 12 + (cast and 24 or 15) + 0.5) -- (a cast bar is taller)
+		ns.EmoteQuestFrame(card, face, height, width, paperTop)
+		local barSide = cast and 22 or 18 -- (in with the tray, the page showing round both)
+		card.barWidth = width - barSide * 2
+		card.bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", barSide, cast and 11 or 8)
 		card.close:ClearAllPoints()
 		card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", style.closeAt[1], style.closeAt[2])
 	elseif style.layout == "left" then
@@ -5699,7 +5713,7 @@ local LOOK_DRAW = {
 	quest = function(area)
 		Rect(area, "BACKGROUND", 0.45, 0.33, 0.14, 1, 92, 40)
 		Rect(area, "BORDER", 0.17, 0.15, 0.13, 1, 88, 36)
-		Rect(area, "ARTWORK", 0.8, 0.64, 0.38, 1, 84, 14, "TOPLEFT", 8, -11)
+		Rect(area, "ARTWORK", 0.6, 0.45, 0.22, 1, 84, 16, "TOPLEFT", 8, -11)
 		Dot(area, "OVERLAY", 0.45, 0.33, 0.14, 17, "TOPLEFT", 0, 1)
 		Dot(area, "OVERLAY", 0.85, 0.85, 0.85, 12, "TOPLEFT", 2, -1)
 		Rect(area, "OVERLAY", 1, 0.82, 0, 0.9, 36, 3, "TOPLEFT", 36, -5)

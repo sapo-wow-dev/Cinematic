@@ -248,6 +248,13 @@ local function Shape(card, case)
 		-- (The quest window: the name whole in the title bar, clear of the ring and the close
 		-- button; the line clear of the ring; no emote on either.)
 		if look == "quest" then
+			-- (Its emotes in a tray, the timer line under it.)
+			local tray = card.tray:IsShown() and Rect(card.tray) or nil
+			if not tray then bad[#bad + 1] = "quest: no tray behind the emotes" end
+			if tray and card.bar:IsShown() and Rect(card.bar) and Overlap(Rect(card.bar), tray) then
+				bad[#bad + 1] = "overlap: the drain line runs into the tray"
+			end
+			if tray and boxes.line and Overlap(boxes.line, tray) then bad[#bad + 1] = "overlap: the tray covers the line" end
 			local ring = card.portrait:IsShown() and Rect(card.portrait) or nil
 			local close = card.close:IsShown() and Rect(card.close) or nil
 			for _, key in ipairs({ "name", "line" }) do

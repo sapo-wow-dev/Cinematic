@@ -150,6 +150,13 @@ local function Style(look)
 					-- (The test's box out of the card's shot, as the old run had it.)
 					if ns.PadTestBoxHide then ns.PadTestBoxHide() end
 					r:Shot(label, { behind = card })
+					-- (Still up once shot: two shots of run qed7a, six emotes at 150%, showed the
+					-- backing and no card, and every check above had passed.)
+					local shown, alpha = card:IsShown(), tonumber((card:GetEffectiveAlpha())) or 0
+					r:Verdict(shown and alpha > 0.9, ("%s: still up at the shot (shown %s, alpha %.2f, age %.1f, "
+						.. "leaving %s, mouse over %s, strata %s level %s)"):format(label, tostring(shown), alpha,
+						tonumber(card.age) or -1, tostring(card.leaving), tostring(ns.Flag(card:IsMouseOver())),
+						tostring(card:GetFrameStrata()), tostring(card:GetFrameLevel())))
 					if ns.padTestBox then ns.padTestBox:Show() end
 					-- (On the card that had it: a look that shrinks its words shrinks the icon with them.)
 					if n == 4 and look == "classic2" then Control(r, case, card, label) end
