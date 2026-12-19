@@ -13377,3 +13377,105 @@ do
 		})
 	end
 end
+
+-- /cine debug shouldergate (2026-12-18, the Overview audit; fix 04acef5f): the Shoulder Cam starts by itself
+-- after a /reload with the Cameras heading on CineMode. Step 1 sets that up and asks for the Reload; a frame made as
+-- this file loads (before the settings, at login) times what comes next into CinematicDB.shoulderGateTimes, step 2
+-- (picked up 2 s after the reload) reads it: when CineMode came on (ns.lastCinematic), when ApplyShoulderCam took
+-- the camera on (shoulderCamYours made), when the offset first read over 0.05. Pass: on within 1 s of CineMode, the
+-- offset within 3 s. Before the fix the first wait for an unrelated event (a target, a zone, a fight).
+do
+	local gate = { OFFSET = "test_cameraOverShoulder" }
+	-- (Saved variables load AFTER this file runs, so the arm flag is read in the first frame, never here: the first
+	-- run, qf7be, looked here, saw nothing, made no watcher and step 2 skipped. 2026-12-18.)
+	local from = GetTime()
+	local watch = CreateFrame("Frame")
+	watch:SetScript("OnUpdate", function(self)
+		if not (CinematicDB and CinematicDB.shoulderGateArmed == true) then
+			self:SetScript("OnUpdate", nil) -- not armed: the frame does nothing more
+			return
+		end
+		local times = CinematicDB.shoulderGateTimes
+		if type(times) ~= "table" or times.first == nil then
+			times = {}
+			CinematicDB.shoulderGateTimes = times
+		end
+		local at = GetTime() - from
+		if times.first == nil then
+			times.first = at
+			times.cineAtFirstFrame = ns.lastCinematic and true or false
+			times.modeOn = ns.IsCineModeOn and ns.IsCineModeOn() and true or false
+		end
+		if times.cine == nil and ns.lastCinematic then times.cine = at end
+		if times.applied == nil and ns.db and ns.db.shoulderCamYours ~= nil then times.applied = at end
+		local value = tonumber(GetCVar(gate.OFFSET))
+		if times.offset == nil and value and value > 0.05 then times.offset, times.value = at, value end
+		if times.offset or at > 45 then
+			times.pause = ns.ShoulderPauseReason and ns.ShoulderPauseReason() or nil
+			times.done, times.last = true, at
+			self:SetScript("OnUpdate", nil)
+		end
+	end)
+	if ns.TestKit and ns.TestKit.Define then
+		ns.TestKit.Define({ name = "shouldergate", key = "shoulderGateTest", title = "Shoulder Cam starts after a reload",
+			about = "the Shoulder Cam with the Cameras heading on CineMode: after a /reload it starts as CineMode comes on, not at the next target, zone or fight",
+			needs = "outdoors, on foot, out of a fight; CineMode comes on by itself after the reload (Start in CineMode); one click: Reload",
+			gamepad = false, cineMode = true, files = { "Camera/ShoulderCam.lua", "Core.lua" },
+			cvars = { gate.OFFSET, "CameraReduceUnexpectedMovement" },
+			settings = { "shoulderCam", "shoulderCamNoticed", "cameraModes", "outsideCineCameras", "outsideCineShoulder" },
+			context = function()
+				return ("shoulder %s, paused %s, CineMode on %s, lit %s, Cameras heading tick %s"):format(
+					tostring(ns.Setting("shoulderCam")), tostring(ns.ShoulderPauseReason and ns.ShoulderPauseReason()),
+					tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ns.lastCinematic), tostring(ns.db.outsideCineCameras))
+			end,
+			putBack = function()
+				CinematicDB.shoulderGateArmed, CinematicDB.shoulderGateTimes = nil, nil
+				if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
+				return "the Shoulder Cam's settings back to yours"
+			end,
+			steps = {
+				{ key = "arm", title = "Shoulder Cam on, the Cameras heading on CineMode, then the Reload",
+					run = function(r)
+						r:Log(("before the reload: paused %s, CineMode on %s, lit %s"):format(tostring(ns.ShoulderPauseReason and ns.ShoulderPauseReason()),
+							tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ns.lastCinematic)))
+						r:Set("shoulderCam", true)
+						r:Set("shoulderCamNoticed", true)
+						r:Set("cameraModes", true)
+						r:Set("outsideCineCameras", false) -- (the heading on CineMode: the gate closed out of CineMode)
+						r:Set("outsideCineShoulder", true)
+						CinematicDB.shoulderGateTimes = nil
+						CinematicDB.shoulderGateArmed = true
+						r:WaitFor("Stand outdoors, out of a fight, then click Reload. After it, hands off: it watches the camera start.",
+							{ check = function() return false end, buttons = { { kind = "reload" } } })
+					end },
+				{ key = "watch", title = "the first 45 s after the reload: when CineMode came on and when the camera started",
+					say = "Hands off.", handsOff = true,
+					run = function(r)
+						local t = CinematicDB.shoulderGateTimes
+						if not (CinematicDB.shoulderGateArmed and t) then
+							return r:Skip("no reload from step 1 came first (nothing was timed)")
+						end
+						r:WaitFor("Hands off: timing the Shoulder Cam after the reload", { handsOff = true, check = function() return t.done end })
+						CinematicDB.shoulderGateArmed = nil
+						local function S(v) return v and ("%.2f s"):format(v) or "never" end
+						r:Log(("timeline from the file loading: first frame %s (CineMode lit already %s, mode on %s), CineMode lit %s, camera on (ApplyShoulderCam took it) %s, offset over 0.05 %s (%s), paused now %s")
+							:format(S(t.first), tostring(t.cineAtFirstFrame), tostring(t.modeOn), S(t.cine), S(t.applied), S(t.offset),
+								tostring(t.value), tostring(t.pause)))
+						if not t.cine then
+							return r:Skip("CineMode never lit within 45 s of the reload: not tested (it wasn't in CineMode)")
+						end
+						if t.applied and t.applied < t.cine then
+							return r:Skip(("the camera was on before CineMode lit (%s, then %s): the gate wasn't closed"):format(S(t.applied), S(t.cine)))
+						end
+						if t.pause and not t.offset then
+							return r:Skip("paused: " .. tostring(t.pause) .. " (stand outdoors, on foot)")
+						end
+						r:Verdict(t.applied ~= nil and t.applied - t.cine <= 1,
+							("the camera took itself on within 1 s of CineMode lighting (lit %s, on %s)"):format(S(t.cine), S(t.applied)))
+						r:Verdict(t.offset ~= nil and t.offset - t.cine <= 3,
+							("the offset over 0.05 within 3 s of CineMode lighting (lit %s, offset %s)"):format(S(t.cine), S(t.offset)))
+					end },
+			},
+		})
+	end
+end
