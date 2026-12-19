@@ -2,3 +2,7 @@
 # Kept by hand, never written by --update: a touch point the code reaches that has no probe and
 # no line here FAILs. A probe for one takes its line off (the check says so).
 QuestScrollFrame  the Quest Log's own search box, hooked once for OnTextChanged by UI/QuestSearch.lua (Follow the quest log search, off by default); no addon probe yet, so no addon is known to touch it (2026-12-19, v2.1.67 release)
+CampaignQuestObjectiveTracker  read by the quest tracker search (UI/QuestSearch.lua, off by default); no addon probe yet (2026-12-19, v2.1.67 release)
+QuestObjectiveTracker  read by the quest tracker search (UI/QuestSearch.lua, off by default); no addon probe yet (2026-12-19, v2.1.67 release)
+ObjectiveTrackerLineFont  the tracker's own line font, read for the search's list (UI/QuestSearch.lua); no addon probe yet (2026-12-19, v2.1.67 release)
+PortraitFrameTemplate  the game's template for the Emote card's quest window look (Cinematic's own frame); no addon probe needed yet (2026-12-19, v2.1.67 release)
