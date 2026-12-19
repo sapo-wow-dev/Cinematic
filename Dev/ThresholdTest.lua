@@ -28,6 +28,7 @@
 --   8-11       the same on EllesmereUI's player frame: loaded alone by the
 --              test (a Reload), the fight, your addons back (a Reload)
 --   12-13      a Reload, then a fall: the Calm Timer opens, your health's up
+--   manafull  health full before your mana: the player frame stays up
 --   14 powerbars  one short fight: the power bars under your character, kept
 --              up by their share, never dip as it starts or ends (PASS /
 --              FAIL by every frame, shots before, half way and after)
@@ -640,6 +641,49 @@ local function PowerBarsStep(r)
 	Stop()
 end
 
+-- Health full while mana is still under its Keep up share (a player's report
+-- 2026-12-19: the player frame went, then came back). Which curves the frame
+-- goes by is readable, though health and mana aren't: logged as it changes,
+-- and shot every few seconds.
+local function ManaFullStep(r)
+	WaitCine(r)
+	local entry = PlayerEntry()
+	if not entry then return r:Skip("no player frame the ease can draw") end
+	local powerType = UnitPowerType("player")
+	if Readable(powerType) and powerType ~= 0 then return r:Skip("your power isn't mana now") end
+	Quiet(setmetatable({}, { __newindex = function(_, key, value) r:Set(key, value) end }))
+	ns.SetKeepUp(function(key, value) r:Set(key, value) end, "prHealthPlayer", 1, 0.99, 0.99)
+	ns.SetKeepUp(function(key, value) r:Set(key, value) end, "prPowerPlayer", 1, 0.9, 0.9)
+	r:Set("prHealthPlayerFade", 0)
+	r:Set("calmTime", 2)
+	ns.BumpSettings()
+	r:WaitFor("Cast on yourself till your mana is well under half, then jump off something for a little damage. "
+		.. "No mobs.", { events = { "UNIT_COMBAT" }, filter = function(_, unit, action)
+			return ns.Flag(unit == "player") and ns.Flag(action == "WOUND")
+		end })
+	r:Prompt("Now STOP casting. Sit and drink, hands off, mouse away. Watch your player frame as your health fills.",
+		"45 s.", 45, nil, true)
+	local start, shotAt, last = GetTime(), 0, nil
+	while GetTime() - start < 45 do
+		local spec = entry.manaSecret
+		local by = not spec and "none" or spec.health and (spec.powerType and "health and power" or "health") or "power"
+		if by ~= last then
+			last = by
+			r:Log(("%.1f s: frame goes by %s; fade %s"):format(GetTime() - start, by, Num(entry.alpha)))
+		end
+		if GetTime() - shotAt >= 8 then
+			shotAt = GetTime()
+			r:Shot(("player frame at %d s, by %s"):format(math.floor(shotAt - start), by), { pad = 4 })
+		end
+		r:Sleep(0.25)
+	end
+	r:Verdict(last == "health and power", "goes by both at once: " .. tostring(last))
+	r:Verdict(ns.lowManaSecretError == nil, "never refused: " .. tostring(ns.lowManaSecretError or "no error"))
+	local _, answer = r:WaitFor("While your mana wasn't full yet, did your player frame disappear and then come back?",
+		{ buttons = { "Yes", "No", "Couldn't tell" } })
+	r:Verdict(answer == "No", "stayed up till mana was back, you said it disappeared: " .. tostring(answer))
+end
+
 ns.TestKit.Define({
 	name = "hrtest",
 	key = "hrtestTest",
@@ -755,5 +799,6 @@ ns.TestKit.Define({
 			proven = "hrtest run 5 (q21a5): the first health change after the reload, Calm Timer open, bar up" },
 		{ run = PowerBarsStep, key = "powerbars", title = "the power bars stay up as a fight starts and ends",
 			proven = "hrtest run 6 (q71b4): our own fade part way in 361 frames, the bars down with it in none" },
+		{ run = ManaFullStep, key = "manafull", title = "health full, mana not: the player frame stays up" },
 	},
 })

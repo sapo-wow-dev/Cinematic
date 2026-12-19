@@ -552,18 +552,45 @@ local NOT_FULL_CURVE = 0.999
 function ns.HealthCurveReady()
 	return CurveAt(NOT_FULL_CURVE) ~= nil and UnitHealthPercent ~= nil
 end
-local function SecretHealthAlpha(frame, curve)
-	frame:SetAlpha(UnitHealthPercent("player", true, curve))
+-- A value kept between two others, secret ones too: a hidden status bar does
+-- it (rule forever.statusbar.clamps-secrets).
+local bar
+local function Clamp(value, low, high)
+	if not bar then
+		bar = CreateFrame("StatusBar")
+		bar:Hide()
+	end
+	bar:SetMinMaxValues(low, high)
+	bar:SetValue(value)
+	return bar:GetValue()
 end
-local function SecretPowerAlpha(frame, curve, powerType)
-	frame:SetAlpha(UnitPowerPercent("player", powerType, false, curve))
+-- The game's answer now: health's curve, power's, or with both the higher of
+-- the two, so either one keeps the frame up. (One at a time, the frame went at
+-- full health and came back for low mana: a player's report 2026-12-19.)
+local function Sample(health, curve, powerType, powerCurve)
+	if not health then return UnitPowerPercent("player", powerType, false, curve) end
+	local answer = UnitHealthPercent("player", true, curve)
+	if powerCurve then
+		answer = Clamp(UnitPowerPercent("player", powerType, false, powerCurve), answer, 1)
+	end
+	return answer
+end
+-- A spec's curves (ns.ThresholdSecret's): the first, and power's beside health's.
+local function SpecCurves(spec)
+	local curve = CurveAt(spec.share, spec.range, spec.floor)
+	local powerCurve = spec.health and spec.powerType and CurveAt(spec.powerShare, 0, spec.floor) or nil
+	return curve, powerCurve
+end
+local function SecretAlpha(frame, health, curve, powerType, powerCurve)
+	frame:SetAlpha(Sample(health, curve, powerType, powerCurve))
 end
 
 -- Whether a frame's Show below can't be told because the game won't say,
 -- so the game sets its alpha (ns.SetThresholdSecretAlpha): what it goes by
--- ({ health = true } or { powerType = n }, and the share), or false. Health
--- first (a fight's). As KeepYourFrameUp picks the rows. (One table per row,
--- filled again: asked for every frame, every pass.)
+-- ({ health = true, share } and/or { powerType = n }: health's share in
+-- share, power's beside it in powerShare, alone in share), or false. As
+-- KeepYourFrameUp picks the rows. (One table per row, filled again: asked for
+-- every frame, every pass.)
 local secretSpecs = {}
 function ns.ThresholdSecret(setting, entry)
 	local db = ns.db
@@ -585,10 +612,6 @@ function ns.ThresholdSecret(setting, entry)
 		secretSpecs[row] = spec
 	end
 	spec.range, spec.floor = 0, 0
-	-- (Health and power both secret: one curve per frame, so the one that's
-	-- changing now. Health at rest out of a fight is full (it regenerates
-	-- till it is), so its curve would show nothing: power's then. 2026-11-13:
-	-- health first always left the player frame deaf to low mana.)
 	-- (Fade to: fully up under it, fading out to none at the share.)
 	local fadeStart, fadeFull = FadeRange(db, healthKey, hShare)
 	local healthShare, healthRange = hShare, spec.range
@@ -608,15 +631,9 @@ function ns.ThresholdSecret(setting, entry)
 			powerType = unknown
 		end
 	end
-	-- (Health's curve while it changes, or changed after power last did:
-	-- power's only once power is the one changing. Health resting between
-	-- regen ticks swapped to a full mana's curve and back, so the frame went
-	-- up and down (shares under 99% for both, 2026-11-14). A ghost's health
-	-- doesn't regenerate and isn't full: health's.)
-	local now = GetTime()
-	if healthSecret and (powerType == nil or not RestedNow("health", now)
-		or lastChange.health >= lastChange.power or ns.Flag(UnitIsDeadOrGhost("player"))) then
-		spec.health, spec.powerType, spec.share, spec.range = true, nil, healthShare, healthRange
+	if healthSecret then
+		spec.health, spec.share, spec.range = true, healthShare, healthRange
+		spec.powerType, spec.powerShare = powerType, pShare
 		return spec
 	end
 	if powerType ~= nil then
@@ -626,14 +643,10 @@ function ns.ThresholdSecret(setting, entry)
 	return false
 end
 function ns.SetThresholdSecretAlpha(frame, spec)
-	local curve = spec and CurveAt(spec.share, spec.range, spec.floor)
+	if not spec then return end
+	local curve, powerCurve = SpecCurves(spec)
 	if not curve then return end
-	local ok, err
-	if spec.health then
-		ok, err = pcall(SecretHealthAlpha, frame, curve)
-	else
-		ok, err = pcall(SecretPowerAlpha, frame, curve, spec.powerType)
-	end
+	local ok, err = pcall(SecretAlpha, frame, spec.health, curve, spec.powerType, powerCurve)
 	ns.lowManaSecretError = not ok and tostring(err) or nil
 end
 
@@ -654,19 +667,13 @@ do
 	local TRACKS = 8 -- (at most this many changes fading at once: closer ones wait for the next slot)
 	local stamps = { health = 0, power = 0 } -- (counted up by each change, SecretEaseChanged)
 	local eased, driver = {}, nil -- eased[entry] = true: its alpha is ours to ease
-	local bar
 
-	local function Clamp(value, low, high)
-		bar:SetMinMaxValues(low, high)
-		bar:SetValue(value)
-		return bar:GetValue()
-	end
 	local function Progress(since, duration)
 		return duration > 0 and math.min(1, math.max(0, since / duration)) or 1
 	end
-	local function Sample(ease)
-		if ease.powerType then return UnitPowerPercent("player", ease.powerType, false, ease.curve) end
-		return UnitHealthPercent("player", true, ease.curve)
+	-- Counted up by every change the entry goes by: health's, power's or both.
+	local function Stamp(ease)
+		return (ease.health and stamps.health or 0) + (ease.powerType and stamps.power or 0)
 	end
 
 	-- Where the fade is now. Tracks run out: the last one that has is the
@@ -700,12 +707,12 @@ do
 
 	-- A change since the last sample: a track to what the game says now.
 	local function Catch(ease, now)
-		local stamp = stamps[ease.powerType and "power" or "health"]
+		local stamp = Stamp(ease)
 		if ease.stamp == stamp then return end
 		local n = ease.n
 		if n > 0 and now - ease.at[n] < math.max(ns.FadeInTime(), ns.FadeOutTime()) / TRACKS then return end
 		n = n + 1
-		ease.to[n], ease.at[n], ease.n = Sample(ease), now, n
+		ease.to[n], ease.at[n], ease.n = Sample(ease.health, ease.curve, ease.powerType, ease.powerCurve), now, n
 		ease.stamp = stamp
 	end
 
@@ -743,7 +750,7 @@ do
 			local ease = entry.ease
 			if entry.removed or ns.secretEaseOff then
 				ns.EndSecretEase(entry)
-			elseif ease.n > 0 or ease.stamp ~= stamps[ease.powerType and "power" or "health"] then
+			elseif ease.n > 0 or ease.stamp ~= Stamp(ease) then
 				TryDraw(entry, ease)
 				bars = bars or ease.bars
 				busy = busy or ease.n > 0
@@ -772,31 +779,28 @@ do
 	-- from hidden, fading in. bars: the resource bars' stand-in. False: not here.
 	function ns.BeginSecretEase(entry, spec, up, bars)
 		if ns.secretEaseOff then return false end
-		local curve = CurveAt(spec.share, spec.range, spec.floor)
+		local curve, powerCurve = SpecCurves(spec)
 		if not curve then return false end
-		if not bar then
-			bar = CreateFrame("StatusBar")
-			bar:Hide()
-		end
 		local ease = entry.ease
 		if not ease then
 			ease = { at = {}, to = {}, n = 0, base = 0 }
 			entry.ease = ease
 		end
-		local powerType = not spec.health and spec.powerType or nil
+		local health, powerType = spec.health, spec.powerType
 		if eased[entry] then
-			if ease.curve ~= curve or ease.powerType ~= powerType then
-				ease.curve, ease.powerType, ease.stamp = curve, powerType, nil
+			if ease.curve ~= curve or ease.health ~= health or ease.powerType ~= powerType
+				or ease.powerCurve ~= powerCurve then
+				ease.health, ease.curve, ease.powerType, ease.powerCurve, ease.stamp = health, curve, powerType, powerCurve, nil
 				Wake()
 			end
 			return true
 		end
-		ease.curve, ease.powerType, ease.bars = curve, powerType, bars
+		ease.health, ease.curve, ease.powerType, ease.powerCurve, ease.bars = health, curve, powerType, powerCurve, bars
 		ease.n, ease.base, ease.stamp = 0, 0, nil
 		if up then
-			local ok, now = pcall(Sample, ease)
+			local ok, now = pcall(Sample, health, curve, powerType, powerCurve)
 			if not ok then return false end
-			ease.base, ease.stamp = now, stamps[powerType and "power" or "health"]
+			ease.base, ease.stamp = now, Stamp(ease)
 		end
 		eased[entry] = true
 		Wake()

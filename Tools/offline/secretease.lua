@@ -17,6 +17,8 @@
 local OWN = (...) == "own" or (arg and arg[1] == "own") or false
 local now, health, fighting = 100, 1, false
 local samples = 0
+-- (Your power: rage, at rest, until the mana case.)
+local mana, powerType = 1, 1
 local function Refuse() error("a secret was used", 2) end
 local SECRET = { __add = Refuse, __sub = Refuse, __mul = Refuse, __div = Refuse, __unm = Refuse, __lt = Refuse,
 	__le = Refuse, __concat = Refuse, __tostring = Refuse, __len = Refuse }
@@ -40,27 +42,29 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	issecretvalue = IsSecret
 	UnitHealth = function() return Secret(health * 1000) end
 	UnitHealthMax = function() return 1000 end
-	UnitPower = function() return 0 end
+	UnitPower = function() return powerType == 0 and Secret(mana * 100) or 0 end
 	UnitPowerMax = function() return 100 end
-	UnitPowerType = function() return 1, "RAGE" end
+	UnitPowerType = function() return powerType, powerType == 0 and "MANA" or "RAGE" end
 	Enum.LuaCurveType = { Linear = 0 }
 	C_CurveUtil = { CreateCurve = function()
 		local points = {}
 		return { points = points, SetType = function() end,
 			AddPoint = function(_, x, y) points[#points + 1] = { x, y } end }
 	end }
-	UnitHealthPercent = function(_, _, curve)
+	local function Along(value, curve)
 		samples = samples + 1
 		local p = curve.points
 		for i = 2, #p do
-			if health <= p[i][1] then
+			if value <= p[i][1] then
 				local a, b = p[i - 1], p[i]
-				local t = b[1] > a[1] and (health - a[1]) / (b[1] - a[1]) or 1
+				local t = b[1] > a[1] and (value - a[1]) / (b[1] - a[1]) or 1
 				return Secret(a[2] + (b[2] - a[2]) * t)
 			end
 		end
 		return Secret(p[#p][2])
 	end
+	UnitHealthPercent = function(_, _, curve) return Along(health, curve) end
+	UnitPowerPercent = function(_, _, _, curve) return Along(mana, curve) end
 	local frame = CreateFrame("Frame", "PlayerFrame", UIParent)
 	frame.SetAlpha = function(self, alpha) self.testAlpha = alpha end
 	frame.GetAlpha = function(self) return self.testAlpha or 1 end
@@ -374,6 +378,50 @@ if OWN then
 	Health(1)
 	Run(3)
 end
+
+-- Health and mana both secret (a player's report 2026-12-19: the frame went
+-- at full health, then came back for low mana): either one under its share
+-- keeps it up, at every frame.
+powerType = 0
+ns.SetKeepUp(function(k, v) db[k] = v end, "prPowerPlayer", 1, 0.9, 0.9)
+Share(1, 0.99)
+local function Mana(value)
+	mana = value
+	wow.Fire("UNIT_POWER_UPDATE", "player", "MANA")
+end
+Health(0.6)
+Mana(0.2)
+Run(5)
+-- Eating and drinking: a tick of each every 2 s, health full first.
+run = Run(12, function(i)
+	if i % 120 == 1 then
+		Health(math.min(1, health + 0.1))
+		Mana(math.min(0.8, mana + 0.05))
+	end
+end)
+Check(health == 1 and Near(run.low, 1), "health full, mana under its share: stays up", Say(run))
+run = Run(5)
+Check(Near(run.low, 1), "...and with both at rest", Say(run))
+Mana(1)
+run = Run(3)
+Check(Near(run.last, 0) and run.jump < 0.04 and Near(run.took, 1.5, 0.15), "mana back too: fades out over 1.5 s", Say(run))
+Health(0.5)
+run = Run(3)
+Check(Near(run.last, 1) and run.jump < 0.08, "hurt with full mana: up", Say(run))
+Health(1)
+Mana(0.5)
+run = Run(3)
+Check(Near(run.low, 1), "health full as mana drops: no dip", Say(run))
+ns.secretEaseOff = "test"
+run = Run(3)
+Check(Near(run.low, 1), "with the ease off: the higher of the two as well", Say(run))
+ns.secretEaseOff = nil
+Mana(1)
+Run(3)
+powerType = 1
+ns.SetKeepUp(function(k, v) db[k] = v end, "prPowerPlayer", 0, 0, 0)
+Share(1, 0.95)
+Run(6)
 
 -- Its garbage while it fades (real numbers stand for secrets: the stand-in
 -- secret is a table, the game's isn't).
