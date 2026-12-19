@@ -39,7 +39,7 @@ Emote Vision: cut: Gratulieren, Jubeln, Applaudieren
 Emote: cut: Gegenstand erhalten
 Emote: cut: Kosmetik-Einblendung
 Emote: cut: Rezept-Einblendung
-Erweiterte Rahmen > Not running: cut: 194 more
+Erweiterte Rahmen > Not running: cut: 195 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
 Erweiterte Rahmen > Not running: cut: Feind anvisiert
 Erweiterte Rahmen > Not running: cut: On the personal resource display

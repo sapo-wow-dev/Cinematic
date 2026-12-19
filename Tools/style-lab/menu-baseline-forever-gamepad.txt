@@ -53,7 +53,7 @@ Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars
 Links: cut: Personal resource display
-Loaded > Not running: cut: 194 more
+Loaded > Not running: cut: 195 more
 Loaded > Not running: cut: Controller Forever missing buffs
 Loaded > Not running: cut: Enemy targeted
 Loaded > Not running: cut: Its button prompt over what you can talk

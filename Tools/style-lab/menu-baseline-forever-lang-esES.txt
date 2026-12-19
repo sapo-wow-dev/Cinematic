@@ -186,7 +186,7 @@ Interruptores de placas: cut: Enemy + neutral NPCs
 Interruptores de placas: cut: Friendly pets, totems
 Interruptores de placas: cut: Open world
 Interruptores de placas: cut: Outside CineMode
-Marcos avanzados > Not running: cut: 194 more
+Marcos avanzados > Not running: cut: 195 more
 Marcos avanzados > Not running: cut: Controller Forever missing buffs
 Marcos avanzados > Not running: cut: Enemigo fijado
 Marcos avanzados > Not running: cut: On the personal resource display

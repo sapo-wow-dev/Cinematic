@@ -72,14 +72,17 @@ local function RunClient(client, blockAll, opts)
 	local fight = false
 	InCombatLockdown = function() return fight end
 	UnitAffectingCombat = function() return fight end
-	local plates = 0
+	local plates, openPlate = 0, 0 -- (openPlate: the plate combat step's, World leaves it)
 	UnitExists = function(unit)
 		if unit == "player" then return true end
 		if unit == "target" then return fight end
 		local n = tonumber((unit or ""):match("^nameplate(%d+)$") or "")
-		return n ~= nil and n <= plates
+		return n ~= nil and n <= math.max(plates, openPlate)
 	end
 	UnitIsUnit = function(a, b) return a == b end
+	-- (The plate combat step: another player's friendly plate out in the open.)
+	UnitIsPlayer = function(unit) return unit ~= nil end
+	UnitCanAttack = function() return false end
 	UnitHealth = function(unit) return (fight and client == "forever" and unit ~= "player") and SECRET or 100 end
 	UnitHealthMax = function() return 100 end
 	UnitName = function(unit) return unit end
@@ -204,6 +207,7 @@ local function RunClient(client, blockAll, opts)
 		return hookBefore(a, b, ...)
 	end
 	local factsAt -- (seconds into the facts step's wait)
+	local openWorld -- (passes spent at the plate combat step's open world ask)
 	math.randomseed(7)
 	local cine = true
 	ns.IsCineModeOn = function() return cine end
@@ -220,6 +224,11 @@ local function RunClient(client, blockAll, opts)
 		Advance(0.5)
 		local run = ns.TestKit.Running()
 		if not run then break end
+		-- (No plate as it asks, then one: a wait whose check is already true waits for it to change.)
+		if box:find("Go out into the open world", 1, true) then
+			openWorld = (openWorld or 0) + 1
+			openPlate = openWorld > 1 and 1 or 0
+		end
 		if box:find("Nothing has changed yet", 1, true) and run.buttons and run.buttons["Keep going"] then
 			Click(run.buttons["Keep going"])
 		elseif box:find("Press Done", 1, true) and run.buttons and run.buttons.Done then
@@ -291,12 +300,15 @@ local function RunClient(client, blockAll, opts)
 		local other
 		for _, line in ipairs(log or {}) do
 			if line:find("asked: ", 1, true) and not line:find("Move around, any of", 1, true)
-				and not line:find("Nothing has changed yet", 1, true) then other = line end
+				and not line:find("Nothing has changed yet", 1, true)
+				-- (Plate combat, added in v2.1.67, isn't proven yet either.)
+				and not line:find("Go out into the open world", 1, true) then other = line end
 		end
 		-- (The globals list, new 2026-12-07, isn't proven: it runs each time.)
 		local older
 		for _, line in ipairs(log or {}) do
-			if line:find("simprobe %a+|") and not line:find("simprobe engine|globals|", 1, true) then older = line end
+			if line:find("simprobe %a+|") and not line:find("simprobe engine|globals|", 1, true)
+				and not line:find("simprobe platecombat|", 1, true) then older = line end
 		end
 		Check("plain: every older step proven (simprobe runs 1-3): nothing asked but the new facts step",
 			older == nil and other == nil, older or other)

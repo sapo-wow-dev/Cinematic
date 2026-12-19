@@ -6,3 +6,4 @@ CampaignQuestObjectiveTracker  read by the quest tracker search (UI/QuestSearch.
 QuestObjectiveTracker  read by the quest tracker search (UI/QuestSearch.lua, off by default); no addon probe yet (2026-12-19, v2.1.67 release)
 ObjectiveTrackerLineFont  the tracker's own line font, read for the search's list (UI/QuestSearch.lua); no addon probe yet (2026-12-19, v2.1.67 release)
 PortraitFrameTemplate  the game's template for the Emote card's quest window look (Cinematic's own frame); no addon probe needed yet (2026-12-19, v2.1.67 release)
+C_PartyInfo  only a post hook on InviteUnit for /cine log's "party invite sent" line (Diagnostics.lua); it changes nothing another addon sees (2026-12-19, v2.1.68 release)

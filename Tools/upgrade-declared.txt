@@ -153,3 +153,12 @@ DROPPED tabOn:Range Vision/page:2 | the Range Vision Alerts page no longer has a
 CHANGED targetArrowAlways: true -> false | the Cinema and Shoulder Cam built-in profiles no longer set it (b8c60777): the target marks and Default colors follow Nameplate Style switches always, and PlateIcons Wanted returns true for them without reading it, so nothing is drawn differently; only its saved value in profile copies changes (the user chose "keep it for existing players" 2026-12-19: the value is not read, so keeping it changes nothing on screen)
 NEW ON cardDepartureLeatrix | Flight departure card: Use Leatrix Plus flight times (c4404bf6) starts on; only with Leatrix Plus installed, the card can show its time for a route not timed yet (the user: "Keep both on", 2026-12-19)
 NEW ON questSearchKeepOpen | Quest tracker search: Keep open while filtered (d13e0d35) starts on; the tracker stays up while the new search box has text in it, and fades as usual otherwise (the user: "Keep both on", 2026-12-19)
+
+
+since v2.1.67
+NEW ON addonFrames.djArrow | the DungeonJournal support rows (124fd078): they exist only for a player with DungeonJournal installed, and start like every new addon row, so its arrow hides as the Addons page default says; nothing changes without DungeonJournal (the user OKd it, 2026-12-19)
+NEW ON calmShow.addon:djArrow | as addonFrames.djArrow above
+NEW ON combatShow.addon:djArrow | as addonFrames.djArrow above
+NEW ON enemyShow.addon:djArrow | as addonFrames.djArrow above
+DROPPED emoteVisionPlayerMenu | the right-click menu's Emote section is removed (eb2a147b, it broke controller bindings); the saved value stays and nothing reads it (the user OKd it, 2026-12-19)
+DROPPED emoteVisionMenuEmotes | as emoteVisionPlayerMenu above

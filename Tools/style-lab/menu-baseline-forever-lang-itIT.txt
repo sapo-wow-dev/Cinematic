@@ -237,7 +237,7 @@ Richiede CineMode o barre dei nomi visibili: cut: Congratularsi, Esultare, Appla
 Richiede CineMode o barre dei nomi visibili: cut: Ringraziare, Inchinarsi, Salutare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Abbracciare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Salutare
-Riquadri avanzati > Not running: cut: 194 more
+Riquadri avanzati > Not running: cut: 195 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
 Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
 Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh

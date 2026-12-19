@@ -159,7 +159,6 @@ Emote Vision: cut: Agradecer, Reverenciar, Comemorar
 Emote Vision: cut: O mesmo de volta, Acenar, Sorrir
 Emote Vision: cut: Parabenizar, Comemorar, Aplaudir
 Estilo do cartão: cut: Capítulo
-Expressão: clash: Aviso de receita / Pergaminho de conquista
 Expressão: clash: Pergaminho de conquista / Janela de saque
 Expressão: cut: Pergaminho de conquista
 Gatilhos: cut: Corrida automática
