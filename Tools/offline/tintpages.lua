@@ -418,6 +418,13 @@ do
 		sw:SetChecked(value)
 		sw:GetScript("OnClick")(sw)
 	end
+	-- ("Right now" exactly, the text after it: a word on the page is no proof.)
+	local function RightNow(texts)
+		for text in pairs(texts) do
+			local name = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^Right now: (.*)$")
+			if name then return name end
+		end
+	end
 	ns.db.tintPreset, ns.db.tintColor = "zonetime", "warm"
 	for bits = 0, 7 do
 		local zone, time, color = bits % 2 == 1, math.floor(bits / 2) % 2 == 1, bits >= 4
@@ -425,20 +432,23 @@ do
 		Click("Tint", "tintPage", time)
 		Click("Tint Style", "tintColorOn", color)
 		local look = (zone and time and "zonetime") or (time and "timeofday") or (zone and "zone") or "none"
+		-- (The Time of day switch is the tint effect's own, Core.lua's effectAsk: off, nothing draws, so the pages say
+		-- None and show no parts, the zone moods and the Color tint included; the user 2026-12-18, "master".)
+		local shownLook = time and look or "none"
 		local t = Texts(timePage)
 		local state = ("zone %s, time %s, color %s"):format(tostring(zone), tostring(time), tostring(color))
-		Check("Strip (" .. state .. "): Right now names " .. look, ns.GetTintPresetHere() == look
-			and Has(t, "Right now: ") and Has(t, ns.GetTintPresetLabel(look)), ns.GetTintPresetHere())
+		Check("Strip (" .. state .. "): Right now names " .. shownLook, ns.GetTintPresetHere() == look
+			and RightNow(t) == ns.GetTintPresetLabel(shownLook), RightNow(t))
 		-- (The Zones page's own strip, a page of its own with its own line: the user, 2026-12-18, Zones showed
 		-- only "Time of day".)
 		local zt = Texts(canvases["Tint Zones"])
-		Check("Zones page (" .. state .. "): Right now names " .. look,
-			Has(zt, "Right now: ") and Has(zt, ns.GetTintPresetLabel(look)), ns.GetTintPresetHere())
+		Check("Zones page (" .. state .. "): Right now names " .. shownLook,
+			RightNow(zt) == ns.GetTintPresetLabel(shownLook), RightNow(zt))
 		Check("Zones page (" .. state .. "): no recipe strip (left out there, by design)", not Has(zt, "Zone mood")
 			and not Has(zt, "what you see"))
-		Check("Strip (" .. state .. "): the Zone mood pill", Has(t, "Zone mood") == zone)
-		Check("Strip (" .. state .. "): the Color tint pill", Has(t, "Color tint") == color)
-		local parts = (zone and 1 or 0) + (time and 1 or 0) + (color and 1 or 0)
+		Check("Strip (" .. state .. "): the Zone mood pill", Has(t, "Zone mood") == (zone and time))
+		Check("Strip (" .. state .. "): the Color tint pill", Has(t, "Color tint") == (color and time))
+		local parts = time and ((zone and 1 or 0) + 1 + (color and 1 or 0)) or 0
 		Check("Strip (" .. state .. "): 'what you see' with two parts or more", Has(t, "what you see") == (parts > 1))
 	end
 	Click("Tint Zones", "tintStyle", true)

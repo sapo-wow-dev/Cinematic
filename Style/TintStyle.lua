@@ -354,8 +354,9 @@ function ns.CreateTintStylePanel(kit, which)
 	-- the look, Tint.lua's FilterPreset.)
 	local switchTip = {
 		look = L["When on, the color shows over the world, on top of the time of day and zone colors."],
-		time = L["When on, the time of day colors show where the row below says. Turn it off for no time of day " ..
-			"colors; this page keeps its settings for when you turn it back on."],
+		time = L["When on, the tint shows where the row below says. Turn it off for no tint at all: the time of day " ..
+			"colors, the zone moods and the Color tint go with it. The pages keep their settings for when you " ..
+			"turn it back on."],
 		zones = L["When on, the zone moods show, set the way this page says. Turn it off for no zone moods; " ..
 			"this page keeps its settings for when you turn it back on."],
 	}
@@ -1704,15 +1705,17 @@ function ns.CreateTintStylePanel(kit, which)
 	-- look is the place's own.
 	local function Shown()
 		local db = ns.GetDB()
+		-- (The Time of day switch is the tint effect's own: off, nothing draws, so the look shown is None.)
+		local off = db.tintPage == false
 		if editing and tab == "zones" then
 			local _, label, _, color = ns.GetZoneTintInfo(editing)
-			return ns.FilterTintPreset(ns.GetZonePreset(editing) or db.tintPreset), color, (ns.GetZoneTintStrength(editing)),
+			return off and "none" or ns.FilterTintPreset(ns.GetZonePreset(editing) or db.tintPreset), color, (ns.GetZoneTintStrength(editing)),
 				label .. " (" .. editing .. ")", true, ns.GetZonePreset(editing) ~= nil
 		end
 		local here, from = ns.GetTintPresetHere()
 		local area, areaLabel, areaOwn = ns.GetAreaTintInfo()
 		local zone, label = ns.GetZoneTintInfo()
-		return here or ns.FilterTintPreset(db.tintPreset), (ns.GetTintPictureColors("zone")), nil,
+		return off and "none" or here or ns.FilterTintPreset(db.tintPreset), (ns.GetTintPictureColors("zone")), nil,
 			(areaOwn and areaLabel or label) .. " (" .. (areaOwn and area or zone) .. ")", false, from ~= nil
 	end
 
@@ -1744,7 +1747,8 @@ function ns.CreateTintStylePanel(kit, which)
 		end
 		-- (The Color tint over it, when it's on: both multiply, so the two colors as drawn, multiplied.)
 		local colorTop, colorBottom, colorMode = nil, nil, nil
-		if db.tintColorOn then colorTop, colorBottom, colorMode = ns.GetTintPictureColors(db.tintColor) end
+		-- (The Time of day switch is the tint effect's own: off, the Color tint isn't drawn either.)
+		if db.tintColorOn and db.tintPage ~= false then colorTop, colorBottom, colorMode = ns.GetTintPictureColors(db.tintColor) end
 		if colorTop and colorMode ~= "ADD" and (not top or mode ~= "ADD") then
 			local colorShown = math.min(1, db.tintColorStrength or 1)
 			if not top then
@@ -1791,7 +1795,7 @@ function ns.CreateTintStylePanel(kit, which)
 	-- page: its picture is the color alone.)
 	function RefreshRecipe(db, key, zoneColor, zoneValue)
 		local usesZone, usesTime = ZONE_LOOKS[key], TIME_LOOKS[key]
-		local usesColor = db.tintColorOn and ns.GetTintPictureColors(db.tintColor) and true or false
+		local usesColor = db.tintColorOn and db.tintPage ~= false and ns.GetTintPictureColors(db.tintColor) and true or false
 		if tab == "look" then usesZone, usesTime, usesColor = false, false, false end
 		local list, product = {}, nil
 		local function Add(part, color, name, value)
@@ -2047,7 +2051,7 @@ function ns.CreateTintStylePanel(kit, which)
 		if not db then return end
 		local key, zoneColor, _, zoneValue, other, own = Shown()
 		status:SetText(tab == "look" and L["Right now: %s"]:format("|cffffd100" .. ns.GetTintPresetLabel(
-			db.tintColorOn and db.tintColor or "none") .. "|r") or StatusText(key, own, other))
+			db.tintColorOn and db.tintPage ~= false and db.tintColor or "none") .. "|r") or StatusText(key, own, other))
 		-- (Only this page's own sections: the others' aren't shown.)
 		if tab == "look" then
 			RefreshLooks(db)
