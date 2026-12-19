@@ -178,6 +178,7 @@ Camera\CameraTriggerEditor.lua
 Camera\TriggersPage.lua
 Camera\ShotsPage.lua
 Camera\CameraScripts.lua
+Dev\QuickCams.lua
 Visions\QuestTalk.lua
 Visions\TalkingHeads.lua
 Camera\CameraTests.lua
@@ -621,3 +622,4 @@ Dev\UncoveredTest.lua
 Dev\ProfilerBoxTest.lua
 Dev\EuiBarCapsTest.lua
 Dev\EuiPortraitTest.lua
+Dev\QuickCamsTest.lua

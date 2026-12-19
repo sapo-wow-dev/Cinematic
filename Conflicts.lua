@@ -562,7 +562,10 @@ function Ledger(frame)
 	if ledger[frame] or type(frame) ~= "table" or not frame.HookScript then return end
 	local l = { shows = 0 }
 	ledger[frame] = l
-	ns.TimedHookScript("Conflicts.lua", frame, "OnShow", function() l.shows = l.shows + 1 end)
+	-- (pcall: a frame can refuse any new OnShow, "cannot replace a forbidden
+	-- script handler" (ControllerForever's proc alerts, 2026-12-19): its shows
+	-- just aren't counted, and the rest of the flagging goes on.)
+	pcall(ns.TimedHookScript, "Conflicts.lua", frame, "OnShow", function() l.shows = l.shows + 1 end)
 end
 ns.FightLedger = Ledger
 

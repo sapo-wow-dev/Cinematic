@@ -2240,6 +2240,10 @@ local function StepZoom(elapsed)
 	if blend and t < blend.secs then
 		speed = blend.speed + (speed - blend.speed) * EaseShape(t, 2 * blend.secs, 0.5)
 	end
+	-- (50: the game's top for cameraZoomSpeed. Past it the write is refused,
+	-- "Value out of range (0.002778 - 50.000000)": Quick Cams' 32 yards back in
+	-- 1 s, run q603d 2026-12-19.)
+	speed = math.min(50, speed)
 	if not zoomer.sent or math.abs(speed - zoomer.sent) > zoomer.sent * 0.15 then -- (the zoom's step, see ZOOM_RELEASE_TIME)
 		ns.SetHeldSpeed(ZOOM_WHO, ZOOM_CVAR, speed)
 		zoomer.sent = speed
@@ -2263,6 +2267,19 @@ local function StepZoom(elapsed)
 			zoomer.sentAt = now
 			Send(ahead < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
 			zoomer.asked = zoomer.asked + (ahead < 0 and -ask or ask)
+		end
+	elseif t >= T then
+		-- (The path's over: the game rounds each ask short, so what's asked
+		-- never adds up to where it landed, 0.14 yd farther out after Quick
+		-- Cams' 32 yard way back (run q2b43). What's left is asked from where
+		-- the camera is, once it's still, in whole fiftieths: those land exact.)
+		if still and now - zoomer.sentAt >= ZOOM_SEND_EVERY then
+			local miss, step = zoomer.goal - zoom, ns.ZOOM_ASK_STEP or 0.02
+			local ask = math.floor(math.abs(miss) / step + 0.25) * step
+			if ask > 0 then
+				zoomer.sentAt = now
+				Send(miss < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
+			end
 		end
 	elseif now - zoomer.sentAt >= ZOOM_SEND_EVERY then
 		local point = zoomer.from + (zoomer.goal - zoomer.from) * EaseProgress(math.min(T, t + ZOOM_LEAD), T, zoomer.ease)
@@ -3828,13 +3845,19 @@ function ns.ScriptEndsOnCamera()
 end
 
 -- Plays a script now, from its page or a command. False and why if it can't.
-function ns.PlayCameraScript(script)
+-- (carry: the one playing's turn and tilt handed to this one, so its Put back
+-- undoes both: a quick cam over another, Dev/QuickCams.lua.)
+function ns.PlayCameraScript(script, carry)
 	if not ns.db.enabled then return false, L["Cinematic is off (/cine on turns it on)"] end
 	if ns.IsSuspended() then return false, L["Cinematic is stopped for this session: /cine resume starts it again."] end
 	if InFight() then return false, L["not in combat"] end
 	-- (One playing: finished first, not just stopped (Start's StopAll), or its
 	-- raised zoom max, end music and key scene stayed on. Audit 2026-11-22.)
-	if run then Finish("replaced") end
+	if run then
+		local yaw, pitch = movers.yaw.amount, movers.pitch.amount
+		Finish("replaced")
+		if carry then zoomer.carry = { yaw = yaw, pitch = pitch } end
+	end
 	stoppedFor = nil
 	Start(script, nil, nil)
 	-- (The watcher may be asleep between decisions: it plays the script.)
@@ -3955,6 +3978,11 @@ end
 function ns.StopCameraScript()
 	if run then Finish("stopped") return true end
 	return false
+end
+-- The one playing ended as its steps running out would: on to When it ends
+-- (a quick cam's key pressed again). Already there: left to finish.
+function ns.EndCameraScript()
+	if run and run.phase == "steps" then BeginEnding("stopped") end
 end
 -- (A safety stop: the one playing stops where it is, its settings back. Not
 -- held as one you stopped: after /cine resume its trigger starts it again.)

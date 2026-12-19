@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Camera: Quick tab (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#111113;font:13px -apple-system,"Segoe UI",Arial,sans-serif;color:#f5f5f7}
+.win{width:720px;height:520px;background:#1c1c1e;border-radius:14px;display:flex;overflow:hidden;box-shadow:0 20px 60px #0008}
+.list{width:250px;flex:none;background:#242426;padding:16px 10px;border-right:1px solid #333336}
+.seg{display:flex;background:#161618;border-radius:8px;padding:2px;margin:0 4px 14px}
+.seg span{flex:1;text-align:center;padding:4px 0;border-radius:6px;color:#98989d;font-size:12px}
+.seg span.on{background:#48484a;color:#fff}
+.item{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer}
+.item.on{background:#3a3a3d}
+.item .k{margin-left:auto;color:#8e8e93;font-size:11px}
+.sep{height:1px;background:#38383a;margin:8px}
+.ic{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.detail{flex:1;padding:26px 28px;display:flex;flex-direction:column}
+h1{font-size:22px;margin:0 0 3px;font-weight:600}
+.sub{color:#98989d;margin-bottom:20px}
+.group{background:#2c2c2e;border-radius:10px;padding:0 14px;margin-bottom:8px}
+.row{display:flex;align-items:center;height:42px;border-top:1px solid #3a3a3c}
+.row:first-child{border-top:0}
+.row .r{margin-left:auto;display:flex;align-items:center;gap:10px;color:#98989d}
+.pill{background:#48484a;color:#fff;border-radius:6px;padding:4px 12px;font-size:12px}
+.pill.none{color:#aeaeb2}
+.sw{width:36px;height:22px;border-radius:11px;background:#d9a81e;position:relative;cursor:pointer}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:9px;background:#fff}
+.sw.off{background:#545458}.sw.off:after{right:auto;left:2px}
+.track{width:130px;height:4px;border-radius:2px;position:relative}
+.track:after{content:"";position:absolute;left:var(--p);top:-7px;width:18px;height:18px;margin-left:-9px;border-radius:9px;background:#fff}
+.val{width:36px;text-align:right}
+.hint{color:#8e8e93;font-size:12px;padding:2px 14px 12px}
+.foot{margin-top:auto;text-align:right;color:#d9a81e;font-size:12px}
+.wheel{position:relative;width:200px;height:200px;margin:0 auto 14px}
+.wheel div{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.wheel .hub{width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:35px;background:#2c2c2e;color:#98989d;font-size:12px}
+</style></head><body>
+<div class="win">
+ <div class="list">
+  <div class="seg"><span>General</span><span class="on">Quick</span></div>
+  <div id="list"></div>
+ </div>
+ <div class="detail" id="detail"></div>
+</div>
+<script>
+const M=[
+ {n:"Spin",i:"&#8635;",c:"#0a84ff",k:"Shift R",d:"One full turn around you.",s:[["Time","3 s",30],["Direction","Left"]]},
+ {n:"Look back",i:"&#8646;",c:"#5e5ce6",k:"Mouse 4",d:"Turns to see behind you.",s:[["Time","0.5 s",10],["Key","Hold or tap"]],h:"Hold to peek. Tap to stay."},
+ {n:"Zoom out",i:"&#8982;",c:"#30b0c7",d:"Pulls far back, then returns.",s:[["Time","1.5 s",20],["Distance","39 yd",75]]},
+ {n:"Fly-by",i:"&#8767;",c:"#34a853",d:"Looks back slowly, then comes around.",s:[]},
+ {n:"Hero shot",i:"&#9733;",c:"#ff9f0a",d:"Comes in low and close, then circles you.",s:[["Distance","6 yd",25],["One circle","20 s",45]]},
+ {n:"Reveal",i:"&#9968;",c:"#ff6b35",d:"Starts close, pulls out to the horizon.",s:[["Time","6 s",40],["Distance","39 yd",75]]},
+ {n:"Side view",i:"&#9680;",c:"#bf5af2",d:"Turns to your side.",s:[["Side","Right"],["Time","1 s",15],["Key","Hold or tap"]],h:"Hold to peek. Tap to stay."}];
+let sel=1; const on=M.map(()=>true);
+const ic=m=>`<span class="ic" style="background:${m.c}">${m.i}</span>`;
+const row=(a,b)=>`<div class="row">${a}<div class="r">${b}</div></div>`;
+const key=k=>`<span class="pill${k?'':' none'}">${k||'Set key'}</span>`;
+function draw(){
+ const item=(i,icon,name,k)=>`<div class="item${sel==i?' on':''}" onclick="sel=${i};draw()">${icon}${name}<span class="k">${k||''}</span></div>`;
+ list.innerHTML=item(0,'<span class="ic" style="background:#636366">&#9673;</span>','Wheel','Mouse 5')+'<div class="sep"></div>'+M.map((m,i)=>item(i+1,ic(m),m.n,m.k)).join('');
+ const foot='<div class="foot">Reset page</div>';
+ if(sel==0){
+  const shown=M.filter((m,i)=>on[i]);
+  const ring=shown.map((m,j)=>{const a=j/shown.length*6.283;return `<div style="left:${100+78*Math.sin(a)}px;top:${100-78*Math.cos(a)}px;background:${m.c}">${m.i}</div>`}).join('');
+  detail.innerHTML=`<h1>Wheel</h1><div class="sub">All your moves on one key.</div><div class="wheel">${ring}<div class="hub" style="left:100px;top:100px">Point</div></div><div class="group">${row('Key',key('Mouse 5'))}</div><div class="hint">Hold the key, point and let go. Or tap it and click.</div>${foot}`;
+  return;
+ }
+ const m=M[sel-1];
+ const settings=m.s.map(s=>row(s[0],s[2]===undefined?`<span class="pill">${s[1]} &#8964;</span>`:`<div class="track" style="--p:${s[2]}%;background:linear-gradient(90deg,#d9a81e ${s[2]}%,#545458 0)"></div><span class="val">${s[1]}</span>`)).join('');
+ detail.innerHTML=`<h1>${m.n}</h1><div class="sub">${m.d}</div>
+ <div class="group">${row('Key',key(m.k))}${row('On the wheel',`<div class="sw${on[sel-1]?'':' off'}" onclick="on[${sel-1}]=!on[${sel-1}];draw()"></div>`)}</div>
+ <div class="hint">Press again to stop.</div>
+ ${settings?`<div class="group">${settings}</div>`:''}${m.h?`<div class="hint">${m.h}</div>`:''}${foot}`;
+}
+if(location.hash)sel=+location.hash.slice(1);
+draw();
+</script>
+</body></html>

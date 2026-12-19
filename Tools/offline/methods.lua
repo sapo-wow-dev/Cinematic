@@ -127,5 +127,10 @@ Check("auto: the choice is dropped", ns.db.frameMethods[row.id] == nil)
 Check("auto: not yielded, followed again", ns.FrameYieldedTo(frame) == nil and ns.AddonFightHooked("fightTest") == true)
 Check("auto: back to what ran before (no never-let-be forced)", entry.noBackoff ~= true)
 
+-- a frame that refuses a new OnShow (ControllerForever's proc alerts, 2026-12-19)
+Check("a frame refusing OnShow: flagged with no error", (pcall(ns.FightLedger, {
+	HookScript = function() error("cannot replace a forbidden script handler") end,
+})))
+
 if fails > 0 then print(fails .. " check(s) failed") os.exit(1) end
 print("all passed")

@@ -1650,6 +1650,28 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     source = "pasted by the user, 2026-12-05 11:47:26 (CinematicDev)",
   },
   {
+    id = "fight-ledger-forbidden-onshow",
+    status = "fixed",
+    title = "Flagging a fought addon frame hooked its OnShow, which the frame refuses (Conflicts.lua)",
+    match = { all = { "cannot replace a forbidden script handler", "Conflicts.lua", "in function 'NoteAddonFight'" } },
+    why = {
+      call = "frame:HookScript(\"OnShow\") in Ledger (Conflicts.lua), through ns.TimedHookScript",
+      caller = "ns.NoteAddonFight flagging ControllerForeverProcAlerts, from our SetAlpha hook (Frames.lua)",
+      path = "ControllerForever redraws its proc alerts -> SetAlpha -> our hook -> 6th time: FlagFight -> Ledger -> HookScript refused (x1 per load; 14:30:41 and 14:35:13)",
+      rule = "a frame can refuse a new script handler; why this one does is not known",
+      pattern = "HookScript / SetScript on another addon's frame, found by name, without pcall",
+    },
+    dont = "Don't hook a script on another addon's frame outside a pcall.",
+    fix = "2026-12-19: Ledger's HookScript is in a pcall; that frame's shows aren't counted. Tools/offline/methods.lua. Not yet seen clean in game.",
+    seen = { "2026-12-19" },
+    example = [[error: Frame:HookScript(): Cannot assign script handler for 'onshow' (cannot replace a forbidden script handler)
+[CinematicDev/Modules.lua]:185: in function 'TimedHookScript'
+[CinematicDev/Conflicts.lua]:565: in function <CinematicDev/Conflicts.lua:561>
+[CinematicDev/Conflicts.lua]:719: in function <CinematicDev/Conflicts.lua:710>
+[CinematicDev/Conflicts.lua]:766: in function 'NoteAddonFight']],
+    source = "test queue q603d, Forever, 2026-12-19 14:30:41",
+  },
+  {
     id = "runbinding-forbidden",
     status = "fixed",
     title = "A dev test ran a key binding with RunBinding: forbidden to addons (Dev/CVarTraceTest.lua)",

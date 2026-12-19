@@ -5227,6 +5227,8 @@ do
 				forget = true }, -- (one trigger's page: not reopened by the icon, Select)
 			{ "Camera Scripts", "Interface\\Icons\\INV_Scroll_05", label = "Scripts", section = "Cameras" }, -- (CameraScriptsPage.lua)
 			{ "My Shots", "Interface\\Icons\\INV_Misc_Spyglass_02", section = "Cameras" }, -- (ShotsPage.lua)
+			-- (In no section, so its line comes after Auto Cams'.)
+			{ "Quick Cams", "Interface\\Icons\\Ability_Whirlwind", dev = true }, -- (Dev/QuickCams.lua)
 			-- (Camera Settings: the Dev hub's since 2026-12-09, so the Camera hub
 			-- shows what players see.)
 		} },
@@ -29508,6 +29510,10 @@ ns.OnLanguage(function()
 	if ns.isDev and ns.CreateMinimapCopyPage then -- (MinimapCopy.lua: the Dev hub)
 		ns.CreateMinimapCopyPage(ns.lowHealthKit)
 		Lap("CreateMinimapCopyPage")
+	end
+	if ns.isDev and ns.CreateQuickCamsPage then -- (QuickCams.lua: the Camera hub)
+		ns.CreateQuickCamsPage(ns.lowHealthKit)
+		Lap("CreateQuickCamsPage")
 	end
 	-- (Each band's General page first, for its line to open: Style's too,
 	-- which has no lines; a heading's Open » and the top line reach it.)

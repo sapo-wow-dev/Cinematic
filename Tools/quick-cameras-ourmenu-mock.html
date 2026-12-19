@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Camera > Quick Cams (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#111113;font:13px "Friz Quadrata TT",Georgia,"Times New Roman",serif;color:#fff}
+.win{width:720px;background:#1e1e20;border:1px solid #333;padding:10px 12px 16px}
+.title{text-align:center;color:#ffd100;margin-bottom:12px}
+.body{display:flex;gap:22px}
+.left{width:160px;flex:none}
+.cats{display:flex;gap:6px;margin:0 6px 10px}.cats span{flex:1;text-align:center;padding:5px;background:#2a2a2c;color:#ffd100}.cats span:last-child{background:#3d3418;color:#fff}
+.tree{background:#141416;min-height:450px;padding:6px 0;color:#ffd100}
+.tree div{padding:2px 8px;line-height:16px}.tree .l1{padding-left:18px}.tree .l2{padding-left:26px}.tree .on{background:#3d3418;color:#fff}
+.main{flex:1;min-width:0}
+.crumb{display:flex;align-items:center;gap:8px;padding:6px 0 12px;border-bottom:1px solid #555;margin-bottom:14px;color:#ffd100}
+.crumb i{color:#777;font-style:normal}.crumb span{color:#fff}
+.sw{display:inline-block;width:25px;height:13px;border-radius:7px;background:#3f9a4a;border:1px solid #9c9c9c;position:relative;cursor:pointer;flex:none}
+.sw:after{content:"";position:absolute;right:1px;top:1px;width:9px;height:9px;border-radius:5px;background:#fff}
+.sw.off{background:#111}.sw.off:after{right:auto;left:1px;background:#888}
+.tabs{display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid #666;font-size:11px}
+.tab{padding:4px 12px;background:#0d0d0e;border:1px solid #555;border-bottom:0;border-radius:4px 4px 0 0;color:#ffd100;cursor:pointer;display:flex;align-items:center;gap:8px}
+.tab.on{color:#fff;border-color:#c9a227;background:#1e1e20;padding-top:6px}
+.reset{margin-left:auto;color:#ffd100;padding-bottom:4px;cursor:pointer}
+.box{border:1px solid #666;border-top:0;padding:8px 8px 14px;min-height:390px}
+.head{color:#ffd100;margin:6px 0 4px;display:flex}
+.cols{margin-left:auto;display:flex;font-size:11px}
+.c1{width:110px;text-align:center}.c2{width:90px;display:flex;justify-content:center}
+.row{display:flex;align-items:center;height:22px;cursor:pointer}
+.row.sel{background:#2c2c2f}
+.ic{width:14px;height:14px;margin:0 8px 0 4px;border:1px solid #000;border-radius:2px}
+.row .r{margin-left:auto;display:flex;align-items:center}
+.dim{color:#777}.gold{color:#ffd100}
+.set{padding-left:6px}.set .v{margin-left:auto;margin-right:110px;color:#ffd100}
+.hint{font-size:11px;padding:2px 0 4px 6px}
+.wheel{position:relative;width:200px;height:196px;margin:14px auto 4px}
+.wheel div{position:absolute;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:7px;border:1px solid #000}
+.wheel .hub{width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:33px;background:#000a;display:flex;align-items:center;justify-content:center;font-size:11px}
+</style></head><body>
+<div class="win">
+ <div class="title">Options</div>
+ <div class="body">
+  <div class="left">
+   <div class="cats"><span>Game</span><span>AddOns</span></div>
+   <div class="tree">
+    <div>- Cinematic</div><div class="l1">+ Interface</div><div class="l1">- Camera</div>
+    <div class="l2">Shoulder Cam</div><div class="l2">+ Auto Cams</div><div class="l2 on">Quick Cams</div>
+    <div class="l1">+ Atmosphere</div><div class="l1">+ Visions</div><div class="l1">+ Help &amp; Community</div><div class="l1">Dev</div>
+   </div>
+  </div>
+  <div class="main">
+   <div class="crumb">Cinematic <i>&gt;</i> Camera <i>&gt;</i> <span>Quick Cams</span> <b class="sw"></b></div>
+   <div class="tabs" id="tabs"></div>
+   <div class="box" id="box"></div>
+  </div>
+ </div>
+</div>
+<script>
+const M=[
+ ["Spin","#4f86d9","Shift-R",[["Time","3.0 sec"],["Direction","Left"]]],
+ ["Look back","#7a6fd0","Mouse Button 4",[["Time","0.5 sec"],["The key","Hold or tap"]]],
+ ["Zoom out","#3f9fae",null,[["Time","1.5 sec"],["Distance","39 yards"]]],
+ ["Fly-by","#5a9c55",null,[]],
+ ["Hero shot","#d08c2e",null,[["Distance","6 yards"],["One circle","20 sec"]]],
+ ["Reveal","#c4603a",null,[["Time","6.0 sec"],["Distance","39 yards"]]],
+ ["Side view","#a061c4",null,[["Side","Right"],["Time","1.0 sec"],["The key","Hold or tap"]]]];
+let tab=1,sel=0,wait=null,wheelKey="Mouse Button 5";const on=M.map(()=>true);
+const START=JSON.stringify(M.map(m=>m[3]));
+const CHOICES={"Time":["0.5 sec","1.0 sec","1.5 sec","3.0 sec","6.0 sec"],"Direction":["Left","Right"],"Side":["Right","Left"],"The key":["Hold or tap","Tap only","Hold only"],"Distance":["6 yards","15 yards","25 yards","39 yards"],"One circle":["10 sec","20 sec","30 sec"]};
+const sw=(o,c)=>`<b class="sw${o?'':' off'}" ${c||''}></b>`;
+// id: a move's number, or 'w' for the wheel
+const getKey=id=>id=='w'?wheelKey:M[id][2];
+const setKey=(id,k)=>{if(id=='w')wheelKey=k;else M[id][2]=k};
+const key=id=>{const k=getKey(id);return `<span class="${wait===id?'gold':k?'gold':'dim'}" title="Click to bind, right-click to clear" onclick="event.stopPropagation();wait=${id=='w'?"'w'":id};draw()" oncontextmenu="event.preventDefault();event.stopPropagation();setKey(${id=='w'?"'w'":id},null);wait=null;draw()">${wait===id?'Press a key...':k||'Not bound'}</span>`};
+function bind(name,e){
+ let k=(e.ctrlKey?'Ctrl-':'')+(e.altKey?'Alt-':'')+(e.shiftKey?'Shift-':'')+name;
+ M.forEach(m=>{if(m[2]==k)m[2]=null});if(wheelKey==k)wheelKey=null;
+ setKey(wait,k);wait=null;draw();
+}
+addEventListener('keydown',e=>{if(wait===null)return;e.preventDefault();if(e.key=='Escape'){wait=null;draw();return}if(['Shift','Control','Alt'].includes(e.key))return;bind(e.key.length==1?e.key.toUpperCase():e.key,e)});
+addEventListener('mousedown',e=>{if(wait===null||e.button<1||e.button==2)return;e.preventDefault();bind('Mouse Button '+(e.button==1?3:e.button+1),e)});
+function step(i,j){const s=M[i][3][j],c=CHOICES[s[0]];s[1]=c[(c.indexOf(s[1])+1)%c.length];draw()}
+function reset(){JSON.parse(START).forEach((s,i)=>M[i][3]=s);on.fill(true);wait=null;draw()}
+function draw(){
+ tabs.innerHTML=`<div class="tab${tab==1?' on':''}" onclick="tab=1;draw()">Wheel${tab==1?sw(true):''}</div><div class="tab${tab==0?' on':''}" onclick="tab=0;draw()">Moves${tab==0?sw(true):''}</div><div class="reset" onclick="reset()">Reset page</div>`;
+ if(tab==1){
+  const s=M.filter((m,i)=>on[i]);
+  box.innerHTML=`<div class="head">Quick wheel</div><div class="row set">Wheel key<span class="v">${key('w')}</span></div><div class="hint">Hold the key, point at a move and let go. Tap it to leave the wheel up.</div>
+  <div class="wheel">${s.map((m,j)=>{const a=j/s.length*6.283;return `<div style="left:${100+76*Math.sin(a)}px;top:${98-76*Math.cos(a)}px;background:${m[1]}" title="${m[0]}"></div>`}).join('')}<div class="hub" style="left:100px;top:98px">${s[0]?s[0][0]:''}</div></div>`;
+  return;
+ }
+ const m=M[sel];
+ box.innerHTML=`<div class="head">Moves<div class="cols"><span class="c1">Key</span><span class="c2">On wheel</span></div></div>`+
+  M.map((x,i)=>`<div class="row${i==sel?' sel':''}" onclick="sel=${i};draw()"><span class="ic" style="background:${x[1]}"></span>${x[0]}<div class="r"><span class="c1">${key(i)}</span><span class="c2">${sw(on[i],`onclick="event.stopPropagation();on[${i}]=!on[${i}];draw()"`)}</span></div></div>`).join('')+
+  (m[3].length?`<div class="head" style="margin-top:16px">${m[0]}</div>`+m[3].map((s,j)=>`<div class="row set" onclick="step(${sel},${j})">${s[0]}<span class="v">${s[1]}</span></div>`).join(''):'');
+}
+draw();
+</script>
+</body></html>
