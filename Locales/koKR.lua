@@ -2766,7 +2766,7 @@ L["Don't show"] = "표시 안 함"
 L["Just the line."] = "선만."
 L["Time left:"] = "남은 시간:"
 L["The time left at the line's end."] = "선 끝에 표시할 남은 시간."
-L["The Flight departure card's line is on: on a route you've flown before, it fills up as you fly"] = "비행 출발 카드의 선이 켜져 있습니다: 전에 날아 본 경로에서 비행하는 동안 채워집니다"
+L["The Flight departure card's line is on: it fills up as you fly, when the flight's time is known"] = "비행 출발 카드의 선이 켜져 있습니다: 비행 시간을 알면 비행하는 동안 채워집니다"
 L["Where:"] = "위치:"
 
 -- EmoteVision.lua
@@ -4186,7 +4186,7 @@ L["Shows the result as its card or as a big banner."] = "결과를 카드나 큰
 L["Its look is the Triumph card type's (the Style tab), its sound on the Sounds tab."] = "모양은 개선 카드 종류를 따르고(스타일 탭), 소리는 소리 탭에서 정합니다."
 L["Its look is the Victory card type's (the Style tab), its sound on the Sounds tab."] = "모양은 승리 카드 종류를 따르고(스타일 탭), 소리는 소리 탭에서 정합니다."
 L["Your own words for the banner; blank shows YOU DIED."] = "배너에 쓸 나만의 문구. 비우면 YOU DIED를 표시합니다."
-L["Shows a line that fills up as you fly a route you've flown before."] = "전에 날아 본 경로를 비행할 때 차오르는 선을 표시합니다."
+L["Shows a line that fills up as you fly, when the flight's time is known."] = "비행 시간을 알면 비행하는 동안 차오르는 선을 표시합니다."
 L["RareScanner"] = "RareScanner"
 L["Move cards clear of the chat"] = "카드를 대화창에서 비키기"
 L["Moves lower third cards up so they don't cover the chat."] = "하단 자막 카드를 위로 옮겨 대화창을 가리지 않게 합니다."
@@ -9833,7 +9833,7 @@ L["When the time of day changes, the rules are read top to bottom, and the first
 L["Horn of Echeyakee"] = "에체야키의 뿔피리"
 
 -- Visions/EmoteVision.lua
-L["A dark band between two gold lines, with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "두 금색 선 사이의 어두운 띠, 이름 위에 '친절'이나 '구원받음' 같은 제목. 얼굴은 보이지 않습니다."
+L["A dark panel with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "어두운 패널, 이름 위에 '친절'이나 '구원받음' 같은 제목. 얼굴은 보이지 않습니다."
 L["A dark panel with the Visions Style border and the emotes as buttons."] = "Visions 스타일 테두리를 두른 어두운 패널, 감정 표현은 버튼으로."
 L["A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes on brown tabs."] = "갈색 테두리의 게임 편지지에 쓴 편지, 빨간 봉인 속 얼굴, 갈색 탭 위의 감정 표현."
 L["An enemy player keeps you targeted for 5 seconds while you're out of a fight, not in battlegrounds (needs enemy nameplates on). Once they've looked away, it can happen again."] = "전투 밖에서 적 플레이어가 나를 5초 동안 계속 대상으로 잡음. 전장 제외(적 이름표가 켜져 있어야 함). 상대가 눈을 돌린 뒤에는 다시 일어날 수 있습니다."
@@ -11841,3 +11841,28 @@ L["The game's loot window: their face in the ring, the emotes as loot rows."] = 
 L["The game's purple cosmetic toast, for the big moments."] = "중요한 순간을 위한 게임의 보라색 치장품 알림."
 L["The game's recipe toast, a brown bar with a round window for their face."] = "게임의 제조법 알림. 상대의 얼굴이 들어가는 둥근 창이 달린 갈색 바."
 L["You received"] = "획득했습니다"
+
+-- Options.lua
+L["A magnifier on the tracker's header opens a box that lists just the matching quests."] = "퀘스트 추적기 머리글의 돋보기를 누르면 일치하는 퀘스트만 보여 주는 상자가 열립니다."
+L["Extras for the quest tracker."] = "퀘스트 추적기의 추가 기능."
+L["Keep open while filtered"] = "검색 중에는 계속 열기"
+L["QoL"] = "편의 기능"
+L["Search box in quest tracker"] = "퀘스트 추적기 검색창"
+L["The tracker stays up while the search has text."] = "검색창에 글자가 있는 동안 퀘스트 추적기가 계속 표시됩니다."
+L["This page opens when the fight ends."] = "이 페이지는 전투가 끝나면 열립니다."
+
+-- UI/QuestSearch.lua
+L["No tracked quest matches"] = "일치하는 추적 퀘스트가 없습니다"
+L["Search quests"] = "퀘스트 검색"
+
+-- UI/WhyChanges.lua
+L["Calm Timer ended (%d s)"] = "진정 타이머 종료 (%d초)"
+L["Calm Timer ended early, back to full (%d s)"] = "진정 타이머 조기 종료, 모두 회복 (%d초)"
+L["Calm Timer restarted (%s)"] = "진정 타이머 다시 시작 (%s)"
+L["Calm Timer started (%s)"] = "진정 타이머 시작 (%s)"
+
+-- Visions/CardsPage.lua
+L["Hide Leatrix Plus's flight bar"] = "Leatrix Plus 비행 바 숨기기"
+L["Keeps its flight bar out of sight. Its flight times are still used."] = "Leatrix Plus의 비행 바를 숨깁니다. 비행 시간은 계속 사용합니다."
+L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."] = "날아 본 적 없는 경로에서는 비행 출발 카드와 그 선이 Leatrix Plus 비행 바의 시간을 사용합니다. Leatrix Plus에서 Show flight times를 켜야 합니다."
+L["Use Leatrix Plus flight times"] = "Leatrix Plus 비행 시간 사용"

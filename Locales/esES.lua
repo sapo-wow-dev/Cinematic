@@ -3479,7 +3479,6 @@ L["Don't show"] = "No mostrar"
 L["Just the line."] = "Solo la línea."
 L["Time left:"] = "Tiempo restante:"
 L["The time left at the line's end."] = "El tiempo restante al final de la línea."
-L["The Flight departure card's line is on: on a route you've flown before, it fills up as you fly"] = "La línea de la tarjeta Salida del vuelo está activada: en una ruta que ya has volado, se llena mientras vuelas"
 L["As you come into an inn or a city (not at login, not in a fight): the place's name. The same place at most once every 10 minutes."] = "Al entrar en una posada o una ciudad (no al conectarte, no en combate): el nombre del lugar. El mismo lugar como mucho una vez cada 10 minutos."
 L["As you reach a new level (after the fight, if you're in one): the level, the zone and how long it took this session. Max level at the cap."] = "Al alcanzar un nuevo nivel (tras el combate, si estás en uno): el nivel, la zona y cuánto tardaste en esta sesión. Nivel máximo al llegar al tope."
 L["An achievement you earn: its name and points."] = "Un logro que consigues: su nombre y sus puntos."
@@ -5178,7 +5177,6 @@ L["Shows the result as its card or as a big banner."] = "Muestra el resultado co
 L["Its look is the Triumph card type's (the Style tab), its sound on the Sounds tab."] = "Su aspecto es el del tipo de tarjeta Triunfo (pestaña Estilo), su sonido en la pestaña Sonidos."
 L["Its look is the Victory card type's (the Style tab), its sound on the Sounds tab."] = "Su aspecto es el del tipo de tarjeta Victoria (pestaña Estilo), su sonido en la pestaña Sonidos."
 L["Your own words for the banner; blank shows YOU DIED."] = "Tu propio texto para el estandarte; en blanco muestra HAS MUERTO."
-L["Shows a line that fills up as you fly a route you've flown before."] = "Muestra una línea que se llena al volar una ruta que ya has volado."
 L["RareScanner"] = "RareScanner"
 L["Move cards clear of the chat"] = "Apartar las tarjetas del chat"
 L["Moves lower third cards up so they don't cover the chat."] = "Sube las tarjetas del tercio inferior para que no tapen el chat."
@@ -9991,7 +9989,7 @@ L["When the time of day changes, the rules are read top to bottom, and the first
 L["Horn of Echeyakee"] = "Cuerno de Echeyakee"
 
 -- Visions/EmoteVision.lua
-L["A dark band between two gold lines, with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "Una franja oscura entre dos líneas doradas, con un encabezado como UNA AMABILIDAD o SALVADO sobre el nombre. No se muestra su cara."
+L["A dark panel with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "Un panel oscuro con un encabezado como UNA AMABILIDAD o SALVADO sobre el nombre. No se muestra su cara."
 L["A dark panel with the Visions Style border and the emotes as buttons."] = "Un panel oscuro con el borde del Estilo de Visiones y los gestos como botones."
 L["A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes on brown tabs."] = "Una carta en el papel de correo del juego con borde marrón, su cara en un sello rojo y los gestos en pestañas marrones."
 L["An enemy player keeps you targeted for 5 seconds while you're out of a fight, not in battlegrounds (needs enemy nameplates on). Once they've looked away, it can happen again."] = "Un jugador enemigo te mantiene como objetivo 5 segundos mientras estás fuera de combate, no en campos de batalla (requiere las placas de enemigos activadas). Cuando haya dejado de mirarte, puede volver a pasar."
@@ -12005,3 +12003,32 @@ L["Quest tracker search"] = "Búsqueda en el rastreador de misiones"
 L["Find a tracked quest from a magnifier on the quest tracker, or from the Quest Log's search box. Both are on the Quest Tracker's QoL tab, off to start with."] = "Encuentra una misión seguida desde una lupa en el rastreador de misiones o desde el cuadro de búsqueda del registro de misiones. Ambas están en la pestaña QoL del rastreador de misiones, desactivadas al principio."
 L["Leatrix Plus flight times"] = "Tiempos de vuelo de Leatrix Plus"
 L["The Flight departure card now shows how long a new route takes, using Leatrix Plus's flight bar. Turn on Show flight times in Leatrix Plus."] = "La tarjeta de salida de vuelo ya muestra cuánto dura una ruta nueva, con la barra de vuelo de Leatrix Plus. Activa Show flight times en Leatrix Plus."
+
+-- UI/WhyChanges.lua
+L["Calm Timer ended (%d s)"] = "Temporizador de calma terminado (%d s)"
+L["Calm Timer ended early, back to full (%d s)"] = "Temporizador de calma terminado antes, al máximo otra vez (%d s)"
+L["Calm Timer restarted (%s)"] = "Temporizador de calma reiniciado (%s)"
+L["Calm Timer started (%s)"] = "Temporizador de calma iniciado (%s)"
+
+-- Options.lua
+L["This page opens when the fight ends."] = "Esta página se abre cuando acaba el combate."
+L["QoL"] = "QoL"
+L["Extras for the quest tracker."] = "Extras para el seguimiento de misiones."
+L["Search box in quest tracker"] = "Buscador en el seguimiento"
+L["A magnifier on the tracker's header opens a box that lists just the matching quests."] = "Una lupa en la cabecera del seguimiento abre un cuadro que muestra solo las misiones que coinciden."
+L["Keep open while filtered"] = "Mantener abierto al filtrar"
+L["The tracker stays up while the search has text."] = "El seguimiento sigue visible mientras la búsqueda tenga texto."
+
+-- UI/QuestSearch.lua
+L["No tracked quest matches"] = "Ninguna misión seguida coincide"
+L["Search quests"] = "Buscar misiones"
+
+-- Visions/CardsPage.lua
+L["Shows a line that fills up as you fly, when the flight's time is known."] = "Muestra una línea que se llena mientras vuelas, cuando se conoce la duración del vuelo."
+L["Use Leatrix Plus flight times"] = "Usar tiempos de Leatrix Plus"
+L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."] = "En una ruta que no has volado, la tarjeta Salida del vuelo y su línea usan el tiempo de la barra de vuelo de Leatrix Plus. Hace falta activar Show flight times en Leatrix Plus."
+L["Hide Leatrix Plus's flight bar"] = "Ocultar barra de Leatrix Plus"
+L["Keeps its flight bar out of sight. Its flight times are still used."] = "Mantiene oculta su barra de vuelo. Sus tiempos de vuelo se siguen usando."
+
+-- Visions/FlightLine.lua
+L["The Flight departure card's line is on: it fills up as you fly, when the flight's time is known"] = "La línea de la tarjeta Salida del vuelo está activada: se llena mientras vuelas, cuando se conoce la duración del vuelo"

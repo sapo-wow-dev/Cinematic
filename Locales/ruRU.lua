@@ -2766,7 +2766,6 @@ L["Don't show"] = "Не показывать"
 L["Just the line."] = "Только линия."
 L["Time left:"] = "Осталось:"
 L["The time left at the line's end."] = "Оставшееся время на конце линии."
-L["The Flight departure card's line is on: on a route you've flown before, it fills up as you fly"] = "Линия карточки вылета включена: на уже пройденном маршруте она заполняется в полёте"
 L["Where:"] = "Где:"
 
 -- EmoteVision.lua
@@ -4185,7 +4184,6 @@ L["Shows the result as its card or as a big banner."] = "Показывает и
 L["Its look is the Triumph card type's (the Style tab), its sound on the Sounds tab."] = "Ее вид — от типа «Триумф» (вкладка «Стиль»), звук — на вкладке «Звуки»."
 L["Its look is the Victory card type's (the Style tab), its sound on the Sounds tab."] = "Ее вид — от типа «Победа» (вкладка «Стиль»), звук — на вкладке «Звуки»."
 L["Your own words for the banner; blank shows YOU DIED."] = "Ваш текст для баннера; пусто — ВЫ ПОГИБЛИ."
-L["Shows a line that fills up as you fly a route you've flown before."] = "Показывает линию, заполняющуюся по ходу полета по уже знакомому маршруту."
 L["RareScanner"] = "RareScanner"
 L["Move cards clear of the chat"] = "Сдвигать карточки от чата"
 L["Moves lower third cards up so they don't cover the chat."] = "Поднимает карточки нижней трети, чтобы они не закрывали чат."
@@ -9845,7 +9843,7 @@ L["When the time of day changes, the rules are read top to bottom, and the first
 L["Horn of Echeyakee"] = "Рог Эчеяки"
 
 -- Visions/EmoteVision.lua
-L["A dark band between two gold lines, with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "Темная полоса между двумя золотыми линиями, с заголовком вроде ДОБРОТА или СПАСЕН над именем. Лицо не показано."
+L["A dark panel with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "Темная панель с заголовком вроде ДОБРОТА или СПАСЕН над именем. Лицо не показано."
 L["A dark panel with the Visions Style border and the emotes as buttons."] = "Темная панель с рамкой стиля Visions и эмоциями в виде кнопок."
 L["A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes on brown tabs."] = "Письмо на почтовой бумаге игры с коричневым краем, лицо в красной печати, а эмоции на коричневых вкладках."
 L["An enemy player keeps you targeted for 5 seconds while you're out of a fight, not in battlegrounds (needs enemy nameplates on). Once they've looked away, it can happen again."] = "Вражеский игрок держит вас в цели 5 секунд, пока вы вне боя, не на полях боя (нужны вражеские индикаторы). Когда он отведет взгляд, это может случиться снова."
@@ -11784,3 +11782,32 @@ L["Mouse over the spot where your gamepad frames sit and they come back."] = "Н
 L["Mouse over the spot where your party and raid frames sit and they come back. Without a group, a party of its own shows."] = "Наведите мышь на место, где находятся ваши рамки группы и рейда, и они вернутся. Без группы показывается своя группа."
 L["Mouse over the spot where your personal resource bars sit and they come back."] = "Наведите мышь на место, где находятся ваши личные полосы ресурсов, и они вернутся."
 L["Mouse over the spot where your unit frames sit and they come back, along with their group."] = "Наведите мышь на место, где находятся ваши рамки юнитов, и они вернутся вместе со своей группой."
+
+-- Options.lua
+L["This page opens when the fight ends."] = "Эта страница откроется, когда закончится бой."
+L["QoL"] = "Удобство"
+L["Extras for the quest tracker."] = "Дополнения для списка заданий."
+L["Search box in quest tracker"] = "Поиск в списке заданий"
+L["A magnifier on the tracker's header opens a box that lists just the matching quests."] = "Лупа в заголовке списка открывает поле поиска: в списке остаются только подходящие задания."
+L["Keep open while filtered"] = "Не скрывать при поиске"
+L["The tracker stays up while the search has text."] = "Список заданий остается на экране, пока в поиске есть текст."
+
+-- UI/QuestSearch.lua
+L["No tracked quest matches"] = "Нет подходящих отслеживаемых заданий"
+L["Search quests"] = "Поиск заданий"
+
+-- UI/WhyChanges.lua
+L["Calm Timer started (%s)"] = "Таймер затишья запущен (%s)"
+L["Calm Timer ended early, back to full (%d s)"] = "Таймер затишья завершен досрочно: все восполнено (%d с)"
+L["Calm Timer ended (%d s)"] = "Таймер затишья истек (%d с)"
+L["Calm Timer restarted (%s)"] = "Таймер затишья перезапущен (%s)"
+
+-- Visions/CardsPage.lua
+L["Shows a line that fills up as you fly, when the flight's time is known."] = "Показывает линию, заполняющуюся по ходу полета, если известно время полета."
+L["Use Leatrix Plus flight times"] = "Время полета из Leatrix Plus"
+L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."] = "На маршруте, по которому вы еще не летали, карточка вылета и ее линия берут время с полосы полета Leatrix Plus. Нужно включить Show flight times в Leatrix Plus."
+L["Hide Leatrix Plus's flight bar"] = "Скрыть полосу Leatrix Plus"
+L["Keeps its flight bar out of sight. Its flight times are still used."] = "Убирает ее полосу полета с глаз. Ее время полета по-прежнему используется."
+
+-- Visions/FlightLine.lua
+L["The Flight departure card's line is on: it fills up as you fly, when the flight's time is known"] = "Линия карточки вылета включена: она заполняется в полёте, если известно время полета"

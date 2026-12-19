@@ -2766,7 +2766,6 @@ L["Don't show"] = "不顯示"
 L["Just the line."] = "只顯示線。"
 L["Time left:"] = "剩餘時間："
 L["The time left at the line's end."] = "線末端的剩餘時間。"
-L["The Flight departure card's line is on: on a route you've flown before, it fills up as you fly"] = "起飛卡片的線已開啟：在飛過的航線上，它會隨飛行填滿"
 L["Where:"] = "位置："
 
 -- EmoteVision.lua
@@ -4185,7 +4184,6 @@ L["Shows the result as its card or as a big banner."] = "以卡片或大型橫�
 L["Its look is the Triumph card type's (the Style tab), its sound on the Sounds tab."] = "它的外觀採用「凱旋」卡片類型(樣式分頁),音效在音效分頁中。"
 L["Its look is the Victory card type's (the Style tab), its sound on the Sounds tab."] = "它的外觀採用「勝利」卡片類型(樣式分頁),音效在音效分頁中。"
 L["Your own words for the banner; blank shows YOU DIED."] = "你自己為橫幅寫的文字;留空則顯示「你死了」。"
-L["Shows a line that fills up as you fly a route you've flown before."] = "飛行你曾飛過的路線時,顯示一條逐漸填滿的線。"
 L["RareScanner"] = "RareScanner"
 L["Move cards clear of the chat"] = "將卡片移開聊天視窗"
 L["Moves lower third cards up so they don't cover the chat."] = "將下方三分之一卡片上移,避免蓋住聊天視窗。"
@@ -9844,7 +9842,7 @@ L["When the time of day changes, the rules are read top to bottom, and the first
 L["Horn of Echeyakee"] = "伊徹亞基之角"
 
 -- Visions/EmoteVision.lua
-L["A dark band between two gold lines, with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "兩條金線之間的深色橫帶，名字上方有「善意」或「得救」之類的標題。不顯示他們的臉。"
+L["A dark panel with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "一塊深色面板，名字上方有「善意」或「得救」之類的標題。不顯示他們的臉。"
 L["A dark panel with the Visions Style border and the emotes as buttons."] = "帶有 Visions 樣式邊框的深色面板，表情動作以按鈕呈現。"
 L["A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes on brown tabs."] = "寫在遊戲信紙上、帶棕色邊緣的信，他們的臉在紅色封蠟中，表情動作在棕色標籤上。"
 L["An enemy player keeps you targeted for 5 seconds while you're out of a fight, not in battlegrounds (needs enemy nameplates on). Once they've looked away, it can happen again."] = "非戰鬥中，敵方玩家持續選取你 5 秒（不含戰場；需開啟敵方名條）。他們移開目光後，可以再次觸發。"
@@ -11783,3 +11781,32 @@ L["Mouse over the spot where your gamepad frames sit and they come back."] = "�
 L["Mouse over the spot where your party and raid frames sit and they come back. Without a group, a party of its own shows."] = "把滑鼠移到你的隊伍和團隊框架所在的位置，它們就會回來。沒有隊伍時會顯示一個範例隊伍。"
 L["Mouse over the spot where your personal resource bars sit and they come back."] = "把滑鼠移到你的個人資源條所在的位置，它們就會回來。"
 L["Mouse over the spot where your unit frames sit and they come back, along with their group."] = "把滑鼠移到你的單位框架所在的位置，它們就會連同所在群組一起回來。"
+
+-- Options.lua
+L["This page opens when the fight ends."] = "戰鬥結束後會開啟此頁面。"
+L["QoL"] = "便利功能"
+L["Extras for the quest tracker."] = "任務追蹤的附加功能。"
+L["Search box in quest tracker"] = "任務追蹤中的搜尋框"
+L["A magnifier on the tracker's header opens a box that lists just the matching quests."] = "任務追蹤標題列上的放大鏡可開啟搜尋框，只列出符合的任務。"
+L["Keep open while filtered"] = "搜尋時保持顯示"
+L["The tracker stays up while the search has text."] = "搜尋框中有文字時，任務追蹤會保持顯示。"
+
+-- UI/QuestSearch.lua
+L["No tracked quest matches"] = "沒有符合的追蹤任務"
+L["Search quests"] = "搜尋任務"
+
+-- UI/WhyChanges.lua
+L["Calm Timer started (%s)"] = "平靜計時開始（%s）"
+L["Calm Timer ended early, back to full (%d s)"] = "平靜計時提早結束，已恢復全滿（%d 秒）"
+L["Calm Timer ended (%d s)"] = "平靜計時結束（%d 秒）"
+L["Calm Timer restarted (%s)"] = "平靜計時重新開始（%s）"
+
+-- Visions/CardsPage.lua
+L["Shows a line that fills up as you fly, when the flight's time is known."] = "已知飛行時間時，顯示一條隨飛行逐漸填滿的線。"
+L["Use Leatrix Plus flight times"] = "使用 Leatrix Plus 飛行時間"
+L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."] = "在你沒飛過的航線上，起飛卡片及其進度線會使用 Leatrix Plus 飛行條上的時間。需要在 Leatrix Plus 中開啟 Show flight times（顯示飛行時間）。"
+L["Hide Leatrix Plus's flight bar"] = "隱藏 Leatrix Plus 飛行條"
+L["Keeps its flight bar out of sight. Its flight times are still used."] = "不顯示它的飛行條。仍會使用它的飛行時間。"
+
+-- Visions/FlightLine.lua
+L["The Flight departure card's line is on: it fills up as you fly, when the flight's time is known"] = "起飛卡片的線已開啟：已知飛行時間時，它會隨飛行填滿"
