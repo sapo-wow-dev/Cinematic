@@ -123,6 +123,33 @@ if ns.letterbox then
 	Fire({ isSpanned = true, width = 1920, height = 1080 })
 end
 
+-- Cards (Visions/Cards.lua): their slot frame sits on the game screen too, and a
+-- card is sized by it (a player, 2026-12-18: a combat card centered on the whole
+-- window, its band across both monitors).
+if ns.Cards and ns.Cards.Fire and ns.RefitCards then
+	local sizes = {}
+	local play = ns.PlayCard
+	ns.PlayCard = function(frame, look, width, height, ...)
+		sizes[#sizes + 1] = { frame = frame, width = width, height = height }
+		return play(frame, look, width, height, ...)
+	end
+	Fire({ isSpanned = true, width = 1920, height = 1080 })
+	ns.Cards.Fire("zone", { name = "Elwynn Forest", sub = "" }, true)
+	local card = _G.CinematicCard
+	Check("spanned: a card's frame is made on the game screen", card ~= nil and card.cardScreen == anchor)
+	Check("spanned: a card is drawn at the game screen's size", sizes[1] and sizes[1].width == 1920 and sizes[1].height == 1080,
+		sizes[1] and (sizes[1].width .. "x" .. sizes[1].height))
+	if card then
+		Track(card)
+		Fire({ isSpanned = false, width = 3840, height = 1080 })
+		Check("span ended: the card frame back on the whole window", card.cardScreen == nil and card._points.TOPLEFT == nil)
+		Fire({ isSpanned = true, width = 1920, height = 1080 })
+		Check("spanned again: the card frame refits onto the game screen", card._points.TOPLEFT and card._points.TOPLEFT.rel == anchor
+			and card._points.BOTTOMRIGHT.rel == anchor)
+	end
+	ns.PlayCard = play
+end
+
 -- The span ended: back on UIParent.
 Fire({ isSpanned = false, width = 3840, height = 1080 })
 Check("span ended: no game screen", ns.GameScreen() == nil)

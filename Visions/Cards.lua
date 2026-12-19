@@ -655,12 +655,33 @@ local function Slot(spot)
 end
 local main = Slot("main")
 ns.Cards = {}
+-- A card slot's frame: the whole window, or the game's screen with Offhand's
+-- span (Support/Offhand.lua: ns.GameScreen), so a card centers on the screen the
+-- game is on and its band stops at its edge (a player, 2026-12-18: effects
+-- spilled onto the second monitor). Refit by ns.RefitWorldCovers.
+local function FitCard(frame)
+	local screen = ns.GameScreen and ns.GameScreen() or nil
+	if frame.cardScreen == screen and frame.cardFitted then return end
+	frame.cardScreen, frame.cardFitted = screen, true
+	frame:ClearAllPoints()
+	if screen then
+		frame:SetPoint("TOPLEFT", screen, "TOPLEFT")
+		frame:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT")
+	else
+		frame:SetAllPoints(UIParent)
+	end
+end
+function ns.RefitCards()
+	for _, slot in pairs(slots) do
+		if slot.frame then FitCard(slot.frame) end
+	end
+end
 local function Screen(slot)
 	if not slot.frame then
 		-- (The main spot's keeps its old name: /cine find and the tests' shots.)
 		local frame = CreateFrame("Frame", slot.spot == "main" and "CinematicCard" or ("CinematicCard_" .. slot.spot),
 			UIParent)
-		frame:SetAllPoints(UIParent)
+		FitCard(frame)
 		frame:SetFrameStrata("LOW")
 		frame:EnableMouse(false)
 		ns.AddOverlay(frame)
@@ -676,7 +697,7 @@ local function SpotOf(id, card, look)
 	local place = look.combatPlace
 	if (place ~= "top" and place ~= "bottom") or card.picture or look.combatStyle == "banner" then return "main" end
 	if not (ns.db.letterbox and ns.lastCinematic and ns.LetterboxHeight) then return "main" end
-	local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+	local w, h = ns.CoverSize()
 	if select(place == "top" and 1 or 2, ns.LetterboxHeight(ns.LetterboxLook(), w, h)) < 1 then return "main" end
 	local align = look.combatAlign
 	return place .. "_" .. ((align == "left" or align == "right") and align or "center")
@@ -811,7 +832,7 @@ end
 local function Lay(row, list, dry)
 	local n = #list
 	if n == 0 then return true end
-	local width = UIParent:GetWidth()
+	local width = ns.CoverSize()
 	local gap = math.max(ROW_GAP_MIN, width * ROW_GAP)
 	local notchLeft, notchRight = NotchInWay(row, list, gap)
 	if n == 1 and not notchLeft then
@@ -966,7 +987,8 @@ local function Start(slot, card)
 	card.spot = slot.spot
 	local look = card.look or ns.CardLook(card.id) -- (look: the Card Types tab's Test, a style's)
 	slot.next = slot.next or function() Next(slot) end
-	ns.PlayCard(Screen(slot), look, UIParent:GetWidth(), UIParent:GetHeight(), 1, card, slot.next)
+	local width, height = ns.CoverSize()
+	ns.PlayCard(Screen(slot), look, width, height, 1, card, slot.next)
 end
 -- A card just started alone in lane (list its row's, laid out), its words too
 -- wide for either side of a Mac's camera notch and so still under it: started
@@ -990,14 +1012,14 @@ local function StartAt(row, lane, list, fit)
 	Lay(row, list)
 end
 function ShrinkToFit(row, lane, list)
-	local width = UIParent:GetWidth()
+	local width, screenHeight = ns.CoverSize()
 	local gap = math.max(ROW_GAP_MIN, width * ROW_GAP)
 	local notchLeft, notchRight = NotchInWay(row, list, gap)
 	if not notchLeft then return end
 	local under, words = UnderNotch(lane, notchLeft, notchRight)
 	if not under then return end
 	local cue, card = lane.frame.cue, lane.current
-	local least = UIParent:GetHeight() * FIT_MIN
+	local least = screenHeight * FIT_MIN
 	local leftRoom, rightRoom = notchLeft - ROW_EDGE, width - ROW_EDGE - notchRight
 	if Crowds(row, ROW_EDGE, notchLeft, gap) then leftRoom = 0 end
 	if Crowds(row, notchRight, width - ROW_EDGE, gap) then rightRoom = 0 end
@@ -1044,7 +1066,7 @@ end
 -- fight's run of the same red line) isn't drawn, measured and put away each
 -- time, nor logged. Checkup 2026-12-10.)
 local function Beside(row, lane, card, skip, instead)
-	local width = UIParent:GetWidth()
+	local width = ns.CoverSize()
 	local look = card.look or ns.CardLook(card.id)
 	local name, sub = card.name, card.sub
 	local plain = not (issecretvalue and (issecretvalue(name) or issecretvalue(sub)))

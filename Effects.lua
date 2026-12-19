@@ -7951,6 +7951,7 @@ do
 		for frame in pairs(ns.worldCovers) do
 			ns.FitWorldCover(frame)
 		end
+		if ns.RefitCards then ns.RefitCards() end -- (Visions/Cards.lua's slot frames)
 	end
 
 	-- (No locals here: Effects.lua's main chunk is at Lua's 200 cap.)
