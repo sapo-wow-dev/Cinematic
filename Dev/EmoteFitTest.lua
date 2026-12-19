@@ -174,10 +174,10 @@ end
 local BACKS = {
 	{ look = "classic2", card = "parchment", tray = "tray" },
 	{ look = "classiciron", card = "iron", tray = "trayIron" },
-	{ look = "lootgold", tray = "tray", button = "button" },
-	{ look = "lootsilver", tray = "tray", button = "button" },
-	{ look = "recipe", tray = "tray", button = "button" },
-	{ look = "scroll", tray = "tray", button = "button" },
+	{ look = "lootgold", tray = "trayLoot", button = "buttonLoot" },
+	{ look = "lootsilver", tray = "traySilver", button = "buttonSilver" },
+	{ look = "recipe", tray = "trayRecipe", button = "buttonRecipe" },
+	{ look = "scroll", tray = "trayScroll", button = "buttonScroll" },
 	{ look = "cosmetic", tray = "trayPurple", button = "buttonPurple" },
 }
 

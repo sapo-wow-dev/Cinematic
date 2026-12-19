@@ -1,5 +1,5 @@
 # Post-mortem: Default card gritty border
-Date: 2026-12-19. Runs: 9 (budget 3), 1 wasted. Ledger: Tools/tests/emote-card-redesign.md
+Date: 2026-12-19. Runs: 10 (budget 3), 1 wasted. Ledger: Tools/tests/emote-card-redesign.md
 
 ## Runs (from the queue's history)
   run 1 qd77b emotefit classic2 | why first | answers: Does Classic's new game-art border draw, clear of the close button, emotes and drain line? | forever DONE pass=5 fail=0 skip=0
@@ -12,6 +12,7 @@ Date: 2026-12-19. Runs: 9 (budget 3), 1 wasted. Ledger: Tools/tests/emote-card-r
   run 7 q9c45 emotefit backs | backgrounds built into the card | forever DONE pass=8 (q48a3 pulled before running: either client)
   run 8 q9541 emotefit backs | new ask: the reply tray gritty too, built from mocks | forever DONE pass=28
   run 9 q729d emotefit backs | new ask: the timer as a slim cast bar; pad check added after queueing | forever DONE pass=42 fail=1 (pad type nil)
+  run 10 qe396 emotefit backs | new ask: each toast's tray in its card's color, built from mocks | forever DONE pass=42 fail=1 (pad type nil again)
 
 ## What went wrong
 <!-- Each wasted or avoidable run: what really happened, in a line. -->
@@ -19,6 +20,7 @@ Date: 2026-12-19. Runs: 9 (budget 3), 1 wasted. Ledger: Tools/tests/emote-card-r
 
 - Background mocks boosted each texture's contrast, which SetVertexColor can't do; the user picked C from a picture the game could not draw.
 - q48a3: a gamepad test queued without --client, so Retail could have been asked to run it.
+- The pad check added for run 9 failed in runs 9 and 10 alike, right after the gamepad UI was turned on and reloaded; its cause is still not known.
 
 ## What would have caught it before the run
 <!-- Offline (run.py, the sim, a stand-in), the preflight, reading the game's code, a probe in an earlier run... -->

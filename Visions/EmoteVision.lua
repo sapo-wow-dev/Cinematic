@@ -759,6 +759,10 @@ do
 	local LOOT = "Interface\\LootFrame\\LootToast"
 	local EDGE, EDGE_BROWN = { 0.6, 0.47, 0.2 }, { 0.5, 0.36, 0.14 }
 	local WORDS = { 0.9, 0.75, 0.35 }
+	-- (Item received: silver, as its frame: the rim, the buttons' edges and words.)
+	local SILVER, SILVER_EDGE = { 0.82, 0.84, 0.89 }, { 0.55, 0.57, 0.62 }
+	local PILL_BLACK = { 0.11, 0.1, 0.1, 1 }
+	local TRAY_SILVER = { fill = { 0.04, 0.04, 0.04, 0.95 }, edge = SILVER_EDGE }
 	-- (The emotes as rounded buttons in a rounded tray under the art, as Classic's; the rows of
 	-- the loot window stay on its art. The tray a shade darker than its buttons.)
 	local PILL_DARK, PILL_BROWN = { 0.15, 0.12, 0.08, 1 }, { 0.25, 0.17, 0.08, 1 }
@@ -768,25 +772,25 @@ do
 	local TRAY_PURPLE = { fill = { 0.11, 0.045, 0.16, 0.95 }, edge = EDGE_PURPLE }
 	local TRAY_DARK, TRAY_BROWN ={ fill = { 0.04, 0.03, 0.02, 0.95 }, edge = EDGE }, { fill = { 0.1, 0.065, 0.03, 0.95 }, edge = EDGE_BROWN }
 	LOOKS.lootgold = { layout = "art", textBottom = 60, buttons = "pill", tab = PILL_DARK, tabEdge = EDGE, tray = TRAY_DARK, link = WORDS, bar = WORDS,
-		castColor = { 1, 0.78, 0.12 }, trayBack = "tray", tabBack = "button",
+		castColor = { 1, 0.78, 0.12 }, trayBack = "trayLoot", tabBack = "buttonLoot",
 		art = { file = LOOT, w = 1024, h = 256, box = { 585, 82, 818, 135 }, scale = 1.3 }, padTop = 4,
 		frame = { file = LOOT, w = 1024, h = 256, box = { 750, 146, 808, 203 }, scale = 0.9, x = 10, y = 9 },
 		face = 40, faceAt = { 16, 15 }, text = { x = 74, hy = 8, ny = 28 }, heading = true, headingColor = WORDS,
 		name = { 1, 1, 1 }, line = { 0.85, 0.8, 0.7 } }
-	LOOKS.lootsilver = { layout = "art", textBottom = 78, buttons = "pill", tab = PILL_DARK, tabEdge = EDGE, tray = TRAY_DARK, link = WORDS, bar = WORDS,
-		castColor = { 0.82, 0.86, 0.94 }, trayBack = "tray", tabBack = "button",
+	LOOKS.lootsilver = { layout = "art", textBottom = 78, buttons = "pill", tab = PILL_BLACK, tabEdge = SILVER_EDGE, tray = TRAY_SILVER, link = SILVER, bar = SILVER,
+		castColor = { 0.82, 0.86, 0.94 }, trayBack = "traySilver", tabBack = "buttonSilver", rim = SILVER,
 		art = { file = LOOT, w = 1024, h = 256, box = { 300, 158, 556, 235 }, scale = 1.2 },
 		frame = { file = LOOT, w = 1024, h = 256, box = { 949, 3, 1006, 60 }, scale = 0.95, x = 18, y = 19 },
 		face = 40, faceAt = { 25, 26 }, text = { x = 90, hy = 14, ny = 38 }, textRight = 24, heading = true,
 		headingFixed = "You received", headingColor = { 0.9, 0.88, 0.8 },
 		name = { 0.78, 0.45, 1 }, line = { 0.85, 0.8, 0.7 } }
 	LOOKS.recipe = { layout = "art", textBottom = 69, buttons = "pill", tab = PILL_BROWN, tabEdge = EDGE, tray = TRAY_BROWN, link = WORDS, bar = WORDS,
-		castColor = { 0.9, 0.62, 0.3 }, trayBack = "tray", tabBack = "button",
+		castColor = { 0.9, 0.62, 0.3 }, trayBack = "trayRecipe", tabBack = "buttonRecipe",
 		art = { file = "Interface\\LootFrame\\RecipeToast", w = 512, h = 128, box = { 3, 5, 312, 90 }, scale = 1 },
 		face = 52, faceAt = { 21, 14 }, text = { x = 88, hy = 10, ny = 30 }, textRight = 24, heading = true, headingColor = WORDS,
 		name = { 1, 1, 1 }, line = { 0.9, 0.85, 0.75 } }
 	LOOKS.scroll = { layout = "art", textBottom = 66, buttons = "pill", tab = PILL_BROWN, tabEdge = EDGE, tray = TRAY_BROWN, link = WORDS, bar = WORDS,
-		castColor = { 1, 0.82, 0.38 }, trayBack = "tray", tabBack = "button",
+		castColor = { 1, 0.82, 0.38 }, trayBack = "trayScroll", tabBack = "buttonScroll",
 		art = { file = "Interface\\AchievementFrame\\UI-Achievement-Alert-Background", w = 512, h = 128,
 			box = { 2, 2, 312, 90 }, scale = 1 },
 		frame = { file = "Interface\\AchievementFrame\\UI-Achievement-IconFrame", w = 128, h = 128,
@@ -1104,9 +1108,18 @@ do
 		parchment = Paper({ 0.829, 0.674, 0.492 }, 32),
 		iron = Iron(0.595, 64),
 		tray = Paper({ 0.62, 0.44, 0.26 }, 16),
+		-- (Each game-art look's own, its card's color: one brown under all four
+		-- "still dont match color wise", the user, 2026-12-19.)
+		trayLoot = Paper({ 0.26, 0.27, 0.3 }, 16),
+		traySilver = Paper({ 0.25, 0.28, 0.39 }, 16),
+		trayRecipe = Paper({ 0.85, 0.55, 0.33 }, 16),
+		trayScroll = Paper({ 0.98, 0.79, 0.33 }, 16),
 		trayIron = Iron(0.4, 16),
 		trayPurple = Paper({ 0.5, 0.3, 0.66 }, 16),
-		button = Paper({ 0.34, 0.34, 0.34 }, 9, { colored = true, button = true }),
+		buttonLoot = Paper({ 0.29, 0.29, 0.34 }, 9, { button = true }),
+		buttonSilver = Paper({ 0.27, 0.31, 0.43 }, 9, { button = true }),
+		buttonRecipe = Paper({ 0.94, 0.6, 0.36 }, 9, { button = true }),
+		buttonScroll = Paper({ 1, 0.86, 0.36 }, 9, { button = true }),
 		buttonPurple = Paper({ 0.38, 0.2, 0.52 }, 9, { button = true }),
 	}
 end

@@ -175,9 +175,10 @@ do
 	local _, _, card = LayOut("scroll")
 	Sized(card.tray, 290, 48)
 	for _, word in ipairs(card.words) do Sized(word.pill, 100, 22) end
-	for _, case in ipairs({ { "classic2", "tray" }, { "classiciron", "trayIron" }, { "lootgold", "tray", "button" },
-		{ "lootsilver", "tray", "button" }, { "recipe", "tray", "button" }, { "scroll", "tray", "button" },
-		{ "cosmetic", "trayPurple", "buttonPurple" }, { "banner" }, { "lootwin" }, { "parchment" }, { "scroll", "tray", "button" } }) do
+	for _, case in ipairs({ { "classic2", "tray" }, { "classiciron", "trayIron" }, { "lootgold", "trayLoot", "buttonLoot" },
+		{ "lootsilver", "traySilver", "buttonSilver" }, { "recipe", "trayRecipe", "buttonRecipe" },
+		{ "scroll", "trayScroll", "buttonScroll" }, { "cosmetic", "trayPurple", "buttonPurple" }, { "banner" },
+		{ "lootwin" }, { "parchment" }, { "scroll", "trayScroll", "buttonScroll" } }) do
 		local look, tray, button = case[1], case[2], case[3]
 		LayOut(look)
 		local kind, n = Kind(card.tray)
@@ -197,6 +198,26 @@ do
 		end
 		Check(look .. ": its rounded emotes " .. (button or "plain"), good == pills and (not button or pills > 0),
 			good .. " of " .. pills)
+	end
+	-- (Each toast's tray in its card's color, and Item received's rim silver: one brown under
+	-- all four "still dont match color wise", the user, 2026-12-19.)
+	local function Watch(pieces)
+		for _, t in ipairs(pieces) do
+			t.SetVertexColor = function(self, r, g, b) self.rgb = ("%.2f %.2f %.2f"):format(r, g, b) end
+		end
+	end
+	Watch(card.tray.wornEdge)
+	Watch(card.tray.backPieces)
+	for _, case in ipairs({ { "lootgold", "0.26 0.27 0.30" }, { "lootsilver", "0.25 0.28 0.39", "0.82 0.84 0.89" },
+		{ "recipe", "0.85 0.55 0.33" }, { "scroll", "0.98 0.79 0.33" } }) do
+		LayOut(case[1])
+		local grain, rim = card.tray.backPieces[1].rgb, card.tray.wornEdge[1].rgb
+		Check(case[1] .. ": tray grain in its card's color", grain == case[2], tostring(grain))
+		if case[3] then
+			Check(case[1] .. ": a silver rim", rim == case[3], tostring(rim))
+		else
+			Check(case[1] .. ": the rim stays off silver", rim ~= nil and rim ~= "0.82 0.84 0.89", tostring(rim))
+		end
 	end
 end
 
