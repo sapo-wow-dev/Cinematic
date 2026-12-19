@@ -1768,9 +1768,12 @@ end
 function nameLink.pad.On()
 	return ns.IsGamePadOn and ns.IsGamePadOn() and not InCombatLockdown()
 end
--- The game's own name for a button, as the pad prints it ("" if none).
+-- The game's own name for a button, as the pad prints it ("" if none). A pad it can't name gets
+-- its "Generic" icons, numbers (the user's card read 1 3 4, 2026-12-19): the letters then.
 function nameLink.pad.Label(key)
-	return ns.PadButtonText and ns.PadButtonText(key) or ""
+	local text = ns.PadButtonText and ns.PadButtonText(key) or ""
+	local n = text:match("Gamepad_Gen_([1-4])_")
+	return n and _G["KEY_PAD" .. n .. "_LTR"] or text
 end
 function nameLink.pad.Make()
 	if nameLink.pad.owner then return end

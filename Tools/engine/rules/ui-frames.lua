@@ -2847,4 +2847,18 @@ return {
     proof = "/cine debug flighttrace, queue q9435 (Stormwind to Darkshire, Frequent Flier off). Not tested: other routes' traces, a mount with a different speed, Frequent Flier on",
     source = "Tools/tests/flight-estimate.md",
   },
+  {
+    id = "forever.gamepad.unnamed-pad-numbers",
+    area = "gamepad",
+    clients = { "forever" },
+    api = { "GetBindingText", "C_GamePad.GetDeviceMappedState", "KEY_PAD1_LTR" },
+    when = "gamepad mode, the game not knowing the controller's type (labelStyle nil)",
+    rule = "GetBindingText(\"PAD1\"..\"PAD4\") gives the Generic icons, numbers 1 to 4 (Gamepad_Gen_1_64), when the active pad has no labelStyle. The lettered icons stay in KEY_PAD1_LTR..KEY_PAD4_LTR (A, B, X, Y).",
+    works = { "show KEY_PADn_LTR where the text reads Gamepad_Gen_n" },
+    fails = { "GetBindingText alone for a face button badge" },
+    status = "tested",
+    tested = "2026-12-19",
+    proof = "emotefit runs' logs: controller type nil, |A:Gamepad_Gen_1_64|a. KEY_PADn_LTR (Blizzard_SharedXML/SharedConstants.lua) seen drawn as A, X, Y on a card, run qace3",
+    source = "Visions/EmoteVision.lua nameLink.pad.Label",
+  },
 }

@@ -101,5 +101,31 @@ held = {}
 Frame()
 Check(binds.PADRSTICK ~= nil, "let go: its grab button")
 
+-- The badges: a pad the game can't name (its Generic icons are numbers) shows letters; one it can
+-- name keeps the game's own.
+local function Markup(name) return "|A:Gamepad_" .. name .. "_64:24:24|a" end
+for i, letter in ipairs({ "A", "B", "X", "Y" }) do _G["KEY_PAD" .. i .. "_LTR"] = Markup("Ltr_" .. letter) end
+local function Badges(set)
+	ns.PadButtonText = function(key) return set[key] and Markup(set[key]) or "" end
+	ns.HideEmoteCard()
+	card:GetScript("OnHide")(card)
+	now = now + 0.1
+	ns.EmoteFitShow({ kind = "Emote", name = "Someone", class = "PALADIN", icon = "x", line = "thanks you.",
+		emotes = { "YW", "BOW", "SMILE" }, test = true })
+	local found = {}
+	for _, group in ipairs({ card.buttons, card.words }) do
+		for _, button in ipairs(group) do
+			local text = button:IsShown() and (button.text or button:GetFontString())
+			local name = text and (text:GetText() or ""):match("Gamepad_(%a+_%w+)_")
+			if name then found[#found + 1] = name end
+		end
+	end
+	return table.concat(found, " ")
+end
+local got = Badges({ PAD1 = "Gen_1", PAD3 = "Gen_3", PAD4 = "Gen_4" })
+Check(got == "Ltr_A Ltr_X Ltr_Y", "unnamed pad: letters on the card, got " .. got)
+got = Badges({ PAD1 = "Shp_Cross", PAD3 = "Shp_Square", PAD4 = "Shp_Triangle" })
+Check(got == "Shp_Cross Shp_Square Shp_Triangle", "named pad: the game's own, got " .. got)
+
 print(failed == 0 and "PASS emotepadyield" or ("FAIL emotepadyield: " .. failed))
 os.exit(failed == 0 and 0 or 1)

@@ -79,19 +79,18 @@ local function IconButton(card)
 	end
 end
 
--- Whether the game knows what pad it has: when it can't read the controller's type
--- it labels the buttons with its "Generic" set, numbers, and every check above still
--- passed on a card reading 1 3 4 (the user's screenshot, 2026-12-19). Once a step.
-local function PadKnown(r)
-	if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return end
+-- The card's pad icons are letters or shapes, never numbers: for a controller the game can't
+-- name it gives its "Generic" set, and every check above still passed on a card reading 1 3 4
+-- (the user's screenshot, 2026-12-19). Once a step, on the first card.
+local function Lettered(r, card)
 	local ok, style = pcall(function()
 		local state = C_GamePad.GetDeviceMappedState(C_GamePad.GetActiveDeviceID())
 		return state and state.labelStyle
 	end)
-	local known = ok and style ~= nil and style ~= "Generic"
-	r:Verdict(known, ("pad: controller type %s, bottom face button reads \"%s\"%s"):format(tostring(ok and style or nil),
-		tostring(ns.PadButtonText and ns.PadButtonText("PAD1")),
-		known and "" or ": pad not recognized, so cards show numbers, not letters (press a button on it and run again)"))
+	local _, words = IconButton(card)
+	r:Verdict(words ~= nil and not words:find("Gamepad_Gen_[1-4]_"),
+		("pad: controller type %s, the game reads \"%s\", the card reads \"%s\""):format(tostring(ok and style or nil),
+			tostring(ns.PadButtonText and ns.PadButtonText("PAD1")), tostring(words)))
 end
 
 -- The icon check's own control: the pad's icon put back at its full size, as
@@ -140,7 +139,6 @@ local function Style(look)
 					tostring(ns.CurrentMenuSkin and ns.CurrentMenuSkin()), tostring(ns.MenuSkin and ns.MenuSkin())))
 				local card, errors = ShowCase(case)
 				r:Sleep(SHOW_AT)
-				if n == 1 then PadKnown(r) end
 				local label = ("%s, size %d%%, %d emotes%s"):format(TITLES[look], size * 100, #emotes,
 						each.unit and ", a real face" or each.bare and ", no portrait" or each.name and ", name with its realm" or "")
 				if InCombatLockdown() then return r:Skip("a fight began: the rest of this style left") end
@@ -148,6 +146,7 @@ local function Style(look)
 					local problems = ns.EmoteCardChecks.Measure(case, card, Say)
 					r:Verdict(problems == 0, ("%s: %d problem(s)"):format(label, problems))
 					if not IconButton(card) then r:Fail(label .. ": no pad icon on the card") end
+					if n == 1 then Lettered(r, card) end
 					-- (The test's box out of the card's shot, as the old run had it.)
 					if ns.PadTestBoxHide then ns.PadTestBoxHide() end
 					r:Shot(label, { behind = card })
@@ -194,7 +193,7 @@ local function Backs(r)
 	if not (ns.EmoteFitShow and ns.EmoteOpt and ns.StyleLook and ns.EMOTE_BACKS) then return r:Skip("Emote Vision isn't loaded") end
 	run = run or { oldOpt = ns.EmoteOpt, oldLook = ns.StyleLook }
 	run.r = r
-	PadKnown(r)
+	local lettered
 	for _, want in ipairs(BACKS) do
 		for _, set in ipairs(SETS) do
 			local look = want.look
@@ -204,6 +203,7 @@ local function Backs(r)
 			r:Sleep(SHOW_AT)
 			if InCombatLockdown() then return r:Skip("a fight began: the rest left") end
 			if card and card:IsShown() then
+				if not lettered then lettered = true Lettered(r, card) end
 				local cardOk, cardPieces = Drawn(card.panel, want.card)
 				local trayOk, trayPieces = Drawn(card.tray, want.tray)
 				local rim = card.tray.wornEdge and card.tray.wornEdge[1]
@@ -246,10 +246,27 @@ local function Backs(r)
 	end
 end
 
+-- One Quest window card: the pad's buttons read as letters (see Lettered).
+local function Letters(r)
+	if InCombatLockdown() then return r:Skip("in a fight: the card waits for out of one") end
+	if not (ns.EmoteFitShow and ns.EmoteOpt and ns.StyleLook) then return r:Skip("Emote Vision isn't loaded") end
+	run = run or { oldOpt = ns.EmoteOpt, oldLook = ns.StyleLook }
+	run.r = r
+	local card = ShowCase({ look = "quest", size = 1, emotes = SETS[1] })
+	r:Sleep(SHOW_AT)
+	if not (card and card:IsShown()) then return r:Fail("no card to read") end
+	Lettered(r, card)
+	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
+	r:Shot("pad letters", { behind = card })
+	if ns.padTestBox then ns.padTestBox:Show() end
+	if ns.HideEmoteCard then ns.HideEmoteCard() end
+end
+
 -- (Written out, not built in a loop: the test queue picks a step by its key
 -- and can't read keys made in a loop.)
 local SECONDS = 5 * (SHOW_AT + 2)
 local steps = {
+	{ key = "letters", title = "Gamepad buttons read as letters: one card", seconds = SHOW_AT + 2, run = Letters },
 	{ key = "classic2", title = TITLES.classic2 .. ": four cards", seconds = SECONDS, run = Style("classic2") },
 	{ key = "quest", title = TITLES.quest .. ": seven cards", seconds = 7 * (SHOW_AT + 2), run = Style("quest") },
 	{ key = "classic", title = TITLES.classic .. ": four cards", seconds = SECONDS, run = Style("classic") },
