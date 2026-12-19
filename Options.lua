@@ -4209,7 +4209,19 @@ do
 		local line = type(data) == "table" and data.data
 		if type(line) == "table" then ns.PlatesPageClick(line.category) end
 	end
-	function menu.PaintArrows()
+	-- (The lines with a line drawn under them: what shows, whatever a flag says.
+	-- One table, kept and wiped.)
+	menu.drawnUnder = {}
+	function menu.SeeDrawn(data)
+		local inner = type(data) == "table" and data.data
+		local category = type(inner) == "table" and inner.category
+		local parent = category and category.GetParentCategory and category:GetParentCategory()
+		if parent then menu.drawnUnder[parent] = true end
+	end
+	-- settle: from the look every 0.15 s, not from inside a click, where the
+	-- game has flagged a line open and not made its list yet.
+	-- Cost, gamepad UI on: one more walk of the list's lines a look, no garbage.
+	function menu.PaintArrows(settle)
 		local list = SettingsPanel and SettingsPanel.GetCategoryList and SettingsPanel:GetCategoryList()
 		local box = list and list.ScrollBox
 		if not (box and box.ForEachFrame) then
@@ -4232,6 +4244,12 @@ do
 		menu.endLine, menu.endGroup, menu.endDepth = menu.EndLineOf(shown, ours)
 		menu.endShown = shown
 		menu.endButton, menu.endRight = nil, nil
+		local padOn = ns.GamepadUIOn()
+		if padOn then
+			wipe(menu.drawnUnder)
+			local provider = box.GetDataProvider and box:GetDataProvider()
+			if provider then provider:ForEach(menu.SeeDrawn) else padOn = false end
+		end
 		box:ForEachFrame(function(button)
 			seen = seen + 1
 			local category = CategoryOf(button, ours)
@@ -4298,10 +4316,22 @@ do
 				button.cineArrow:SetPoint("CENTER", toggle, "CENTER", 0, 0)
 				-- (Only an open line shows its arrow, pointing down; a folded one
 				-- none, its +/- still there to click, unseen: the user,
-				-- 2026-12-06, "hide the > unless one is expanded".)
+				-- 2026-12-06, "hide the > unless one is expanded". With the gamepad
+				-- UI on a folded one shows it pointing right, 2026-12-19, "Mouse,
+				-- add the ►": a mouse press there picks the line before the click,
+				-- so the line itself opens nothing.)
 				local open = category.IsExpanded and category:IsExpanded() or category.expanded
-				button.cineArrow:SetRotation(-math.pi / 2)
-				button.cineArrow:SetShown(open and true or false)
+				if padOn and open and not menu.drawnUnder[category] then
+					-- (Flagged open with nothing under it: the arrow's first click
+					-- would only close it, run qea2d.)
+					if settle and not InCombatLockdown() and category.SetExpanded then
+						category:SetExpanded(false)
+						ns.padOpenCleared = (ns.padOpenCleared or 0) + 1 -- (for the test)
+					end
+					open = false
+				end
+				button.cineArrow:SetRotation(open and -math.pi / 2 or 0)
+				button.cineArrow:SetShown((open or padOn) and true or false)
 				toggle:SetAlpha(0)
 				button.cineToggle = toggle
 				-- (Painted again the moment it's clicked: the list made again
@@ -4469,6 +4499,7 @@ do
 		pad.bound = line.Toggle
 	end
 	function ns.TestPadAim(settle) menu.pad.Aim(settle) end -- (listclick.lua)
+	function ns.TestPaintArrows(settle) menu.PaintArrows(settle) end
 	function menu.pad.Enter()
 		local ok, err = pcall(menu.pad.Aim, false)
 		if not ok and ns.Log then ns.Log("error", "left list gamepad A: " .. tostring(err)) end
@@ -4488,7 +4519,7 @@ do
 				wait = wait - elapsed
 				if wait > 0 then return end
 				wait = 0.15
-				local ok, err = pcall(menu.PaintArrows)
+				local ok, err = pcall(menu.PaintArrows, true)
 				if ok then ok, err = pcall(menu.pad.Aim, true) end
 				if not ok and not menu.arrowError then
 					menu.arrowError = true

@@ -435,6 +435,47 @@ do
 	combat = false
 	cursor = nil
 	ns.TestPadAim(true)
+
+	-- With the gamepad UI on a closed line shows its arrow pointing right, to
+	-- click with the mouse (2026-12-19).
+	local function Arrow(category)
+		local b = ButtonOf(category)
+		return b and b.cineArrow, b
+	end
+	local function Watch(category)
+		local arrow = Arrow(category)
+		if not arrow then return end
+		arrow.SetRotation = function(self, r) self.turn = r end
+		arrow.SetShown = function(self, on) self.on = on end
+	end
+	Fresh()
+	ns.TestPaintArrows(true)
+	Watch(group)
+	ns.TestPaintArrows(true)
+	local arrow = Arrow(group)
+	Check("arrow: gamepad UI on, a closed line shows one, pointing right",
+		arrow and arrow.on == true and arrow.turn == 0)
+	group.expanded = true -- (flagged open, nothing drawn: a mouse press's pick)
+	ns.TestPaintArrows()
+	Check("arrow: from inside a click the flag is left alone", group.expanded == true and arrow.turn == 0)
+	ns.TestPaintArrows(true)
+	Check("arrow: at the next look the stale flag is cleared", group.expanded == false)
+	Arrows()
+	local _, line = Arrow(group)
+	line.Toggle:Click()
+	Watch(group)
+	ns.TestPaintArrows(true)
+	arrow = Arrow(group)
+	Check("arrow: one click on it opens the line, pointing down", Drawn(group.subcategories[1])
+		and arrow.on == true and arrow.turn == -math.pi / 2)
+	padOn = false
+	Fresh()
+	ns.TestPaintArrows(true)
+	Watch(group)
+	ns.TestPaintArrows(true)
+	arrow = Arrow(group)
+	Check("arrow: gamepad UI off, a closed line shows none", arrow and arrow.on == false)
+	padOn = true
 end
 
 -- A page not built yet waits out a fight with the gamepad UI on (2026-12-19).

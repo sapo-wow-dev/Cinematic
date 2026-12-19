@@ -114,3 +114,15 @@ brings q0616's blocked lines back): a built page is the "off" case.
 The user: the list is much better, and settings are not something to mess with
 in a fight. Q10-Q12 not run (queued probe removed): the jump to the top line in
 a fight stays, cause not known; the held-page fix is checked offline only.
+
+## 2026-12-19: the mouse (a ► on closed lines with the gamepad UI on)
+The user: "Mouse, add the ►". Arrow drawn pointing right on closed lines; a
+stale open flag is cleared at the 0.15 s look (never from inside a click).
+Offline: listclick.lua "arrow:" checks, ALL PASS.
+
+### Run q3ffa (padopen mouse, Forever): DONE 1 pass; errors +0, blocked +0
+- Shot 103405: 6 closed lines with the arrow. Shot 103412: one click on
+  Combat's opened it (also in the log).
+- The PASS verdict itself was weak: it read Interface, open before the first
+  click, clicked twice. The step now counts only a click on a closed line
+  (not rerun).
