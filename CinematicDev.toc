@@ -499,6 +499,7 @@ Dev\EuiCastTest.lua
 Dev\ElvFishBarTest.lua
 Dev\ElvUIPartyTest.lua
 Dev\FlareUISupportTest.lua
+Dev\FlareUIHealthClickTest.lua
 Dev\QuestieSupportTest.lua
 Dev\GlassSupportTest.lua
 Dev\ChattynatorSupportTest.lua

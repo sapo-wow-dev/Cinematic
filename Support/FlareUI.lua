@@ -248,7 +248,54 @@ ns.WhenAddonLoads("FlareUI", function()
 	end
 end)
 
+-- Its click button over the health bar under your character (7.3.14,
+-- ResourceBars.lua: a secure button on UIParent that copies the bar's place,
+-- and hides while the bar is faded to nothing). Secure, so it can't be shown
+-- in a fight: faded out when one started, the bar came up with no clicks for
+-- the whole fight. PLAYER_REGEN_DISABLED comes just before the lock, so it's
+-- placed there, as FlareUI places it. Once per fight, no garbage.
+local CLICK = "FlareUI_ResourceHealthClick"
+local ASKED = { name = "FlareUI_Resource_health", group = "prd" }
+-- FlareUI's own Show choices that keep the bar away in a fight.
+local NOT_IN_FIGHTS = { never = true, mouseover = true, nocombat = true, ["mouseover,nocombat"] = true }
+-- Whether the bar comes up in the fight that's starting.
+local function HealthUpInFight()
+	local visibility = type(_G.FlareUI) == "table" and _G.FlareUI.Visibility
+	if type(visibility) == "table" and visibility.GetShow and NOT_IN_FIGHTS[visibility:GetShow("rb_health")] then
+		return false
+	end
+	local force = ns.db.frameForce
+	if force and force.prd == false then return false end
+	if not ns.IsCineModeOn() or not ns.StaysInCombat() or ns.IsCombatShowOn("prd") then return true end
+	return ns.KeepYourFrameUp ~= nil and ns.KeepYourFrameUp("prdWhenNotFull", ASKED, false, true) or false
+end
+local function ReadyHealthClick()
+	local bar, button = _G.FlareUI_Resource_health, _G[CLICK]
+	if not (bar and button and ns.db) or InCombatLockdown() or not ns.IsFaded(bar) then return end
+	if not ns.Flag(bar:IsVisible()) then return end
+	if HealthUpInFight() then
+		local left, bottom, width, height = bar:GetRect()
+		if not left or width <= 0 then return end
+		local scale = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		button:SetFrameLevel(bar:GetFrameLevel() + 8)
+		button:ClearAllPoints()
+		button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * scale, bottom * scale)
+		button:SetSize(width * scale, height * scale)
+		button:Show()
+	else
+		-- (Not coming up: a button left on, the game drawing the faded bar from
+		-- your secret health, would take clicks over nothing all fight.)
+		local alpha = bar:GetEffectiveAlpha()
+		if (issecretvalue and issecretvalue(alpha)) or alpha <= 0 then
+			button:Hide()
+		end
+	end
+end
+
 ns.WhenAddonLoads("FlareUI", function()
+	local fight = ns.TimedFrame("Support/FlareUI.lua")
+	fight:RegisterEvent("PLAYER_REGEN_DISABLED")
+	fight:SetScript("OnEvent", ReadyHealthClick)
 	ns.FadeWithRows(ROWS)
 	-- Kept up by the Health & Resources page like the game's frames (Show
 	-- below, Opacity while hidden...): before, its player frame stayed faded
@@ -288,6 +335,13 @@ ns.WhenAddonLoads("FlareUI", function()
 		-- the fight ends: checked with each scan till then.)
 		LeaveKeptTargetAlone()
 		LeaveGameTrackerAlone()
+		-- The mouse on its click button is on the health bar: the button sits
+		-- beside the bar, not in it (made at login, after this file loads).
+		local click, bar = _G[CLICK], _G.FlareUI_Resource_health
+		if click and bar and ns.hoverStandIn[click] ~= bar then
+			ns.hoverStandIn[click] = bar
+			ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1
+		end
 		-- Its quest item buttons, numbered as they're made (on UIParent: they're
 		-- secure, so not in the tracker).
 		local i = 1
