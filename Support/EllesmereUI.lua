@@ -337,8 +337,8 @@ do
 		elseif Secret(ours) then
 			alpha = ours
 		elseif Secret(was) then
-			if ours >= 1 then return end
-			alpha = ours
+			-- (Fully up: theirs again, not our last part-way one.)
+			if ours >= 1 then alpha = was else alpha = ours end
 		elseif frame._visWrap then
 			alpha = was * ours
 		else
