@@ -133,9 +133,10 @@ card for any commit whose message says code audit / audit fix.
 
 ## 7. Before a release
 
-`Tools/prerelease.py` runs every card's matrices against the last tag (a
-changed cell no card declares fails: a later change broke a pinned neighbor)
-and lists every expectation changed since the tag with its OK line. The
+`Tools/prerelease.py` runs the matrices of the cards new or changed since the
+last tag against it (every card's: `Tools/audit.py prerelease --all`); a
+changed cell no card declares fails: a later change broke a pinned neighbor. It also
+lists every expectation changed since the tag with its OK line. The
 release review shows both.
 
 ## Tools

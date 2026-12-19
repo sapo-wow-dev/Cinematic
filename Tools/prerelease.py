@@ -61,8 +61,8 @@ PASS or FAIL line with its own time, then one line for all of it:
 - the small boxes' edge lines in the newest in-game /cine debug pilledge run of each client, read off its
   screenshots (Tools/edgeshot.py --latest): none, or older than the code, is listed, never a FAIL; a line not
   drawn in a run of this code FAILs;
-- the audit kit (Tools/audit.py): its selftest, every fix card's matrix
-  against the last tag (a changed cell no card declares fails), and every
+- the audit kit (Tools/audit.py): its selftest, the matrix of each fix card new since the last tag
+  run against that tag (a changed cell no card declares fails), and every
   test, ledger or rule expectation changed since the tag (listed, with
   whether its commit carried the user's OK; never a FAIL).
 Then the last /cine prerelease runs on each client, read from the dev
@@ -456,7 +456,7 @@ NOT_RUN = {"sweep.lua", "check.lua", "migrate-test.lua", "matrix.lua",
 
 def found_tests():
     """Every other offline test (prints PASS / FAIL / ok lines, itself or through a helper in VERDICT_HELPERS,
-    or an audit matrix no fix card names: the others run through Tools/audit.py prerelease), so a new test
+    or an audit matrix no fix card names: a card's runs through Tools/audit.py prerelease), so a new test
     runs before a release without being listed by hand. Before 2026-11-23 only the hand list ran: 71 tests
     never did, 3 of them failing (prerelease audit); until 2026-12-19 a verdict printed by a helper or
     another way, and a matrix with no card, were still missed: 25, 2 of them failing. One whose client comes
@@ -1265,9 +1265,13 @@ def main():
         # 1035-1601 s with half the cores idle. Now it starts first (the longest) with its cores reserved, the
         # others fill the rest, and run_jobs' memory gate holds a start back while the PC is short of memory.
         # Its limit is 3600 s: alone it took 31 minutes (2026-12-17, 795 tests), more beside the others.)
-        jobs.append(Job("fix cards' matrices vs the last release (Tools/audits)", [PY, "-I", "Tools/audit.py",
-                                                                                   "prerelease"], judge_audit,
-                        cores=FIXCARDS_CORES, limit=3600))
+        # (Only the cards new since the last release, the user 2026-12-19: the full set was 3260 s of a 3367 s
+        # run. Every card's: python -I Tools/audit.py prerelease --all, when wanted.)
+        import audit
+        new = audit.card_runs(audit.new_cards(audit.all_cards(), audit.changed_paths(audit.last_tag())))
+        cards_cores = max(1, min(FIXCARDS_CORES, len(new)))
+        jobs.append(Job("fix cards' matrices, new cards vs the last release (Tools/audits)",
+                        [PY, "-I", "Tools/audit.py", "prerelease"], judge_audit, cores=cards_cores, limit=3600))
         jobs.append(Job("expectations changed since the last release", [PY, "-I", "Tools/audit.py", "since"],
                         judge_since))
         jobs.append(Job("upgrade check (existing players' settings)", [PY, "-I", "Tools/upgrade-check.py"],
@@ -1351,9 +1355,8 @@ def main():
         elif "--after-fast" in sys.argv:
             # The release's main run, right after a passed --fast on the same tree: not run twice.
             jobs = [j for j in jobs if not j.name.startswith(FAST_PREFIXES)]
-        print("prerelease: %d checks, %d at a time, longest first; the fix cards' matrices start first, "
-              "keeping %d of those cores%s..." % (len(jobs), CORES, FIXCARDS_CORES,
-                                                  "" if not fast else " (fast set only)"))
+        print("prerelease: %d checks, %d at a time, longest first%s..." % (
+            len(jobs), CORES, "" if not fast else " (fast set only)"))
         sys.stdout.flush()
         if "--list" in sys.argv:
             print("\n".join(j.name for j in jobs))

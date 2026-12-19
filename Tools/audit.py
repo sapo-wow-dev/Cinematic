@@ -32,9 +32,11 @@ live in Tools/audits/. From the repo root:
       OK line each commit gave, for the release review. Never a FAIL.
   python -I Tools/audit.py precommit <staged dir>
       The pre-commit hook: each staged fix card's matrices, HEAD vs staged.
-  python -I Tools/audit.py prerelease [REF]
-      Every fix card's matrices against REF (last tag), --loose: any change
-      since the tag no card declares FAILs.
+  python -I Tools/audit.py prerelease [REF] [--all]
+      The matrices of the fix cards added or changed since REF (last tag), or
+      naming a test that was, against REF, --loose: any change since the tag
+      no card declares FAILs. A release and a checkup run this. --all: every
+      card's matrices (run when wanted, about an hour).
   python -I Tools/audit.py warm [REF]
       Keeps the old-code runs of every fix card's matrix for REF (last tag),
       three at a time, so the release's prerelease starts with them done.
@@ -1008,15 +1010,45 @@ def cmd_warm(ref):
     return 0
 
 
-def cmd_prerelease(ref):
-    ref = ref or last_tag()
-    cards = all_cards()
-    changes = [c for card in cards for c in card["changes"]]
+def changed_paths(ref):
+    """The fix cards and offline tests added or changed since ref, committed or not; None when git can't say."""
+    where = ("--", "Tools/audits", "Tools/offline")
+    diffed = git("diff", "--name-only", "--no-renames", ref, *where)
+    new = git("ls-files", "--others", "--exclude-standard", *where)
+    if diffed.returncode or new.returncode:
+        return None
+    return set(diffed.stdout.splitlines()) | set(new.stdout.splitlines())
+
+
+def new_cards(cards, changed):
+    """The cards a release runs: the card itself, or a test it names, added or changed (changed_paths)."""
+    if changed is None:
+        return cards
+    return [c for c in cards if os.path.relpath(c["path"], ROOT).replace("\\", "/") in changed
+            or any(test in changed for test, _ in c["tests"])]
+
+
+def card_runs(cards):
     tests = []
     for card in cards:
         for t in card["tests"]:
             if t not in tests:
                 tests.append(t)
+    return tests
+
+
+def cmd_prerelease(ref, every=False):
+    # (A release runs only the new cards' tests, the user 2026-12-19: all 822 were 3260 s of a 3367 s run.
+    # Every card's rows still count: a new card's matrix can show a change an older card declares.)
+    ref = ref or last_tag()
+    cards = all_cards()
+    changes = [c for card in cards for c in card["changes"]]
+    tests = card_runs(cards if every else new_cards(cards, changed_paths(ref)))
+    older = len(card_runs(cards)) - len(tests)
+    note = " (%d more in older cards: audit.py prerelease --all)" % older if older else ""
+    if not tests:
+        print("audit matrices vs %s: 0 tests, 0 FAIL%s" % (ref, note))
+        return 0
     # (Side by side: about 6 minutes one after another at 59 runs. The old
     # code exported and every test copied in first, so no two runs write a
     # file at once; each run gets its own copy of the card rows it marks.)
@@ -1033,7 +1065,7 @@ def cmd_prerelease(ref):
         for lines, f in pool.map(one, tests):
             report([l for l in lines if not l.startswith("PASS ") or "cells" in l])
             fails += f
-    print("audit matrices vs %s: %d tests, %d FAIL" % (ref, len(tests), fails))
+    print("audit matrices vs %s: %d tests, %d FAIL%s" % (ref, len(tests), fails, note))
     return fails
 
 
@@ -1044,6 +1076,12 @@ def selftest():
         nonlocal fails
         fails += 0 if ok else 1
         print(("PASS " if ok else "FAIL ") + name)
+    cards = [{"path": os.path.join(ROOT, "Tools", "audits", n + ".md"), "tests": [("Tools/offline/%s.lua" % n, [])]}
+             for n in ("card", "test", "old")]
+    picked = new_cards(cards, {"Tools/audits/card.md", "Tools/offline/test.lua", "Tools/offline/wow.lua"})
+    check("release: a new or changed card runs, and one whose test changed; an older one doesn't",
+          picked == cards[:2])
+    check("release: every card when git can't say what changed", new_cards(cards, None) == cards)
     old_test = ('local function Check(name, ok) end\n'
                 'Check(client .. ": 1 the card plays", played == 1, played)\n'
                 'Check(client .. ": 3 the game\'s zone line shows",\n'
@@ -1235,7 +1273,9 @@ def main():
         if cmd == "precommit":
             return 1 if cmd_precommit(argv[0]) else 0
         if cmd == "prerelease":
-            return 1 if cmd_prerelease(argv[0] if argv else None) else 0
+            every = "--all" in argv
+            argv = [x for x in argv if x != "--all"]
+            return 1 if cmd_prerelease(argv[0] if argv else None, every) else 0
         if cmd == "warm":
             return cmd_warm(argv[0] if argv else None)
         if cmd == "selftest":

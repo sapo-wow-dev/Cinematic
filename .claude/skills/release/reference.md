@@ -30,7 +30,9 @@ phase 2, with the user's OK.
 
 ## Fix cards and changed expectations (the audit kit, /audit skill)
 
-The "fix cards' matrices" line FAILs on a matrix cell that changed since the
+The "fix cards' matrices" line runs the cards new or changed since the last
+tag, or naming a test that was (every card: `python -I Tools/audit.py
+prerelease --all`, only when the user asks or on their own). It FAILs on a matrix cell that changed since the
 last tag with no card declaring it (a later change broke a neighbor an audit
 pinned) or a cell its test pins differently: each is a finding. To find which
 commit changed a failing cell, `python -I Tools/reach.py tests --base <c>^

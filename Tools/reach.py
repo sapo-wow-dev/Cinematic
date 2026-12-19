@@ -28,8 +28,9 @@ an hour). From the repo root:
   python -I Tools/reach.py since REF
       What a re-run since REF would run and why (nothing is run): what
       prerelease.py --since REF runs of its Lua checks.
-  python -I Tools/reach.py cards --since REF
-      audit.py prerelease for the fix cards' matrices that change reaches.
+  python -I Tools/reach.py cards --since REF [--all]
+      audit.py prerelease for the fix cards' matrices that change reaches (of
+      the new cards only; --all: of every card).
 
 What reaches a matrix (or any mapped check): a changed line inside a function it called; a changed
 line outside every function (top-level code runs at load, in every matrix); a
@@ -1107,7 +1108,7 @@ def cmd_since(ref, plain=False):
     return 0
 
 
-def cmd_cards(ref):
+def cmd_cards(ref, every=False):
     """cards --since REF: audit.py prerelease (every fix card's matrix, the last tag's code against this), only
     for the matrices the change since REF can reach; every one when it can't tell."""
     import prerelease
@@ -1129,7 +1130,7 @@ def cmd_cards(ref):
     print("reach: %d of %d fix-card matrices reached by what changed since %s" % (len({test_key(*t) for t in mine}),
                                                                               len(items), ref))
     sys.stdout.flush()
-    return 1 if audit.cmd_prerelease(None) else 0
+    return 1 if audit.cmd_prerelease(None, every) else 0
 
 
 def cmd_tests(base, new, run):
@@ -1369,7 +1370,7 @@ def main():
         if cmd == "since":
             return cmd_since(argv[0] if argv else "HEAD")
         if cmd == "cards" and "--since" in argv:
-            return cmd_cards(argv[argv.index("--since") + 1])
+            return cmd_cards(argv[argv.index("--since") + 1], "--all" in argv)
         if cmd == "tests":
             return cmd_tests(audit.opt(argv, "--base", "HEAD"), audit.opt(argv, "--new", "staged"), "--run" in argv)
         if cmd == "selftest":

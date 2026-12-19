@@ -118,8 +118,8 @@ parallel pass of 2026-12-17):
    (`--after-fast` leaves out the fast set, which just passed on this same
    tree: ~100 s not paid twice. If anything changed since the gate, run plain
    `python -I Tools/prerelease.py` instead.) It runs as many at a time as the
-   PC has cores, longest first (the fix cards' matrices start first beside
-   them, keeping half the cores; a start waits while the PC has under 4 GB
+   PC has cores, longest first (the fix cards' job keeps up to half the
+   cores; a start waits while the PC has under 4 GB
    free), and keeps the last tag's runs between runs (Tools/runcache.py), so
    the first run after a new tag is the slow one and a re-run after fixes
    (step 9) is quicker. `CINE_NOCACHE=1` runs everything from scratch.
@@ -127,7 +127,9 @@ parallel pass of 2026-12-17):
    summary). Between them the gate and this run cover luacheck, the Lua 5.1
    compile of every file, check-toc, the full offline check, the settings
    sweep on the stand-in game (both clients, against
-   `Tools/offline/sweep-baseline-<client>.txt`), the fix cards' matrices, the
+   `Tools/offline/sweep-baseline-<client>.txt`), the matrices of the fix cards
+   new or changed since the last tag (not the older ones, the user,
+   2026-12-19: never add `--all` here), the
    upgrade check and every once-only update on the user's own saved settings;
    then it reads the last in-game `/cine prerelease` runs from the saved
    settings. Together they must end `prerelease: all passed`. Each FAIL line is
@@ -444,7 +446,7 @@ parallel pass of 2026-12-17):
     The "Package and release" workflow builds it and uploads to CurseForge
     and GitHub releases (`gh` isn't installed). Give the user the link
     https://github.com/sapo-wow-dev/Cinematic/actions to watch it. Right
-    after it, in the same message: 14b's warm (background) and 14a's bug-list
+    after it, in the same message: 14a's bug-list
     work (light: its commit touches only `Tools/bugs.md`), then 15.
 
     **If the workflow can't run** (GitHub down again): tag locally
@@ -457,19 +459,6 @@ parallel pass of 2026-12-17):
     paste it into the Changelog box with type Markdown (left empty, the file
     has no changelog on CurseForge or in its app). The Discord post
     doesn't go out this way.
-
-14b. **Warm the next release's old side** (2026-12-17, every release, quick and
-    fast path too), right after the tag is pushed, in the background:
-    ```
-    python -I Tools/audit.py warm vX.Y.Z > <scratchpad>/warm.txt
-    ```
-    It keeps the new tag's old-code run of every fix card's matrix
-    (Tools/runcache.py, three at a time, only the missing ones), so the next
-    release's first prerelease run doesn't pay about 570 s for them. Never
-    wait for it and never start it beside another offline check run (the
-    three-at-a-time rule); its last line says how many were kept. A failed or
-    skipped warm costs only that time at the next release. Don't mention it
-    in the report unless it errored.
 
 14a. **The bug list** (`Tools/bugs.md`, the user, 2026-12-12; every release,
     quick and fast path too), once the tag is pushed, so it never holds the

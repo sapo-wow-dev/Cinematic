@@ -7,7 +7,7 @@ skill (`.claude/skills/audit/SKILL.md`); start from `TEMPLATE.md`.
 
 `Tools/audit.py` reads the cards: `Base:` (the code before the fix), `Test:` lines (matrix tests,
 `Tools/offline/matrix.lua`) and the **Meant to change** table. `audit.py card <card>` checks one;
-the pre-commit hook checks a staged one against HEAD; `Tools/prerelease.py` checks all of them against the last
+the pre-commit hook checks a staged one against HEAD; `Tools/prerelease.py` checks the ones new since the last release (all of them: `Tools/audit.py prerelease --all`) against the last
 tag, so a later change that flips a pinned cell fails there.
 
 Each card's title line says what it covers (no list here: it went stale as cards were added). The 2026-11-22
