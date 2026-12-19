@@ -33,3 +33,37 @@ Note: the Why window and its Frame log were open during q7130 and show in every 
 - Q9: is the Frame log's context TRUE (agrees with the sampler)? Q10: what do the lines say around the ease moves (writes, bursts, gaps)? Offline: Tools/offline/whychanges.lua checks 14 (forever and retail).
 
 - q3297 (Forever, regen, 5/0/0, errors +0): Q9 YES: 11 Frame log lines with a context, 0 disagree with the sampler's fight/calm history; the plain 100% line appeared where the sampler's fade rose to 1.00 (during the fight, -6.2 s). Q10: after the Calm Timer the log shows 9 "set its opacity" lines ~2 s apart, each "2 writes, last write secret", fade 0.00, curve yes, ease 0 or 1 (the 1.5 s moves, 5 pairs ~0.5 s apart); the 58-write burst at the Calm Timer end had 2 bursts, longest gap 0.37 s. 12 shots opened: player frame hidden in all, HP bar and panel drawn. No flash seen (0). The player's flash cause is still NOT known; the log just carries the data now.
+
+## Run 9 (queued, drink): the player's new fact
+2026-12-19, Papyrus: it happens with high HP and mana about 50-70%, drinking or eating. No run had drunk anything.
+Only Cinematic enabled also shows it (their third log), so another addon is not needed for it.
+
+| # | Question | Client | Answer |
+|---|----------|--------|--------|
+| Q11 | While drinking with full health and part mana, does the player frame hide and come back? | forever | open |
+| Q12 | What do the Frame log and our ease do during a drink? | forever | open |
+
+## Reevaluation before run 9
+- Broke: every run started from a fight and watched health coming back; the player sees it while drinking, a state never tried.
+- Unknown: whether it shows during a drink here; which value moves it (mana share 0.85, health link); whether eating differs from drinking.
+- Covers: drink step = Q11 by 18 shots with HP and mana bars, Q12 by the ease moves, events and copy log. It can't cover his class, frFR or screen.
+
+## Reevaluation before run 7
+- Broke: every run started from a fight and watched health after the Calm Timer; the player sees it far from the Calm Timer, while drinking or eating with health often high and mana 50-70%.
+- Unknown: does the frame hide and come back while drinking (Q11)? what do the Frame log and our ease do then (Q12)? does eating differ from drinking? which value moves it (mana share 0.85, health link)? does it need a mage, frFR or 1920x1080? what triggers it on his screen (Q4, Q5 still open)?
+- Covers: drink step = Q11 by 18 shots with HP and mana bars, Q12 by the ease moves, events and copy log, and the 0.85 share and health link are set as his. It can't cover eating alone, his class, language or screen.
+
+## Run 7 result (qa617, drink, level 6 mage)
+DONE 1 pass, 0 errors. 18 shots opened: frame up at mana 268 and 294, fading at 331, hidden from full mana to the
+end; no come-back seen. NOT the player's state: the click came 4 s before the Calm Timer ended and mana was 74%,
+so after it ended mana was already over the 85% share. Q11, Q12 still open. Fix: wait for the Calm Timer to end
+before asking, and ask for mana under half.
+
+## Run 8 result (q6947, drink from 36% mana, level 7 mage)
+DONE 1 pass, 0 errors. 18 shots opened. Frame up from mana 129 through 327, dimming as it reached 360, then hidden
+to the end; it never came back, no dip seen. The Calm Timer ended 4 s in (the player fought to spend mana), while
+mana was low: our fade ran 1 -> 0 with the game's curve over it, and the shot that by timing falls in that second
+shows the frame fully up. Q11: not reproduced here (shots ~1.6 s apart, a 0.5 s dip can fall between). Q12: ease
+moves 1.5 s on each drink tick; Frame log lines "fight no, calm none, curve yes, share yes". Not tried: eating,
+the player's class level, frFR, 1920x1080. Stop testing here until the player sends a Frame log from a release
+with the context lines.
