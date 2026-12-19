@@ -1,0 +1,20 @@
+# Tint switches: test ledger
+Goal: the Zones, Time of day and Color tint switches do what the pages say, and the pages say what the game draws.
+Code: Atmosphere/Tint.lua (TimeLook), Style/TintStyle.lua (Shown, UpdatePreview, RefreshRecipe), Core.lua effectAsk; test Dev/TintSwitchesTest.lua (`/cine debug tintswitches`)
+
+## Questions
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q1 | Time of day off: does the game draw nothing (effectWanted.tint false, level 0, Color tint not drawn) in all 4 states with it off? | forever | YES, all 4 (wanted false, level 0, Color tint not drawn) | run 2 qdb55 | read from Core.lua:6762, mirrored (not run) in tintswitchesmatrix |
+| Q2 | Clicking each real switch (no refresh by the test): do the Time of day page's line and pills follow, in all 8 states? | forever | YES, all 8, plus the draw (look and Color tint) | run 2 qdb55 | offline stand-in clicks scripts, the game's repaint is not run |
+| Q3 | Every switch on: the Zones page says "Zone + time of day" (the user's screenshot said "Time of day", cause unknown) | forever | YES in runs 1 and 2 (shots 195956, 201447): the earlier "Time of day" did not reproduce, cause not known | runs 1, 2 | audit 2026-12-18; saved values were zonetime / true / true |
+| Q4 | Zones off keeps the red Night: the same Night drawn as with Zones on | forever | YES, identical 0.892 0.722 0.737 both ways | run 2 qdb55 | tintzonesoffmatrix (getters only, not the draw) |
+
+## Plan tree
+Q3 matches: the "Time of day" report was a stale page (a build before the reload), nothing to fix. Q3 shows "Time of day": the log has the db values, the strip text and the draw; read them before any change. Q1/Q2 FAIL: the offending state is named in the verdict. Retail not needed (user, 2026-12-18).
+
+## Runs
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 1 | 2026-12-18 | qefde `/cine debug tintswitches` | Q3 (the Zones page says "Zone + time of day" with every switch on, 19:59:55). Q1, Q2, Q4: nothing | The test's switch finder found none of the three switches in the game (offline it did), so no state was ever clicked and the 59 FAILs are the test's. Fix: the finder also searches the settings window and UIParent, the first miss stops the step, and the miss logs every frame with that key |
+| 2 | 2026-12-18 | qdb55 `/cine debug tintswitches` | Q1, Q2, Q3, Q4: 70 PASS, 0 errors, 5 shots opened | nothing open. The three long steps are marked proven; `full` runs them again |
