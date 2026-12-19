@@ -318,6 +318,7 @@ Dev\AggroTest.lua
 Dev\PlateRingsProbe.lua
 Dev\PlateRangeTest.lua
 Dev\ThresholdTest.lua
+Dev\CalmHpTest.lua
 Dev\FlickerTest.lua
 Dev\PartyFlickerTest.lua
 Dev\ZoneCardTest.lua
