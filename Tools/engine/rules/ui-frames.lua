@@ -2873,4 +2873,18 @@ return {
     proof = "emotefit runs' logs: controller type nil, |A:Gamepad_Gen_1_64|a. KEY_PADn_LTR (Blizzard_SharedXML/SharedConstants.lua) seen drawn as A, X, Y on a card, run qace3",
     source = "Visions/EmoteVision.lua nameLink.pad.Label",
   },
+  {
+    id = "forever.gamepad.quest-details-secure-click",
+    area = "gamepad",
+    clients = { "forever" },
+    api = { "QuestMapFrame_OpenToQuestDetails", "SecureActionButtonTemplate", "ObjectiveTrackerBlockHeaderMixin:OnClick", "WorldMapMixin:FocusDetails" },
+    when = "gamepad UI on, out of combat",
+    rule = "Opening a quest's details moves the controller onto the map (FocusDetails), allowed to secure code only: called from addon code it is blocked, and SetPreferredGamepadInteractTarget() is forbidden afterwards. A real click on a SecureActionButton (type click, clickbutton = the tracker block's HeaderButton, faded to alpha 0) opens the details with nothing blocked.",
+    works = { "a secure button over our control that clicks the game's own button" },
+    fails = { "QuestMapFrame_OpenToQuestDetails from an addon's OnClick" },
+    status = "tested",
+    tested = "2026-12-19",
+    proof = "the user's blocked lines at 10:29 and 10:30; /cine debug questpad, queue q1923: details of quest 14 open, errors 0, blocked 0",
+    source = "UI/QuestSearch.lua Cover",
+  },
 }

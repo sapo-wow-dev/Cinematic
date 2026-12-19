@@ -420,6 +420,36 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 [CinematicDev/Style/Studio/Controls.lua]:64: in function <...erface/AddOns/CinematicDev/Style/Studio/Controls.lua:60>]],
     source = "the user, Forever, 17:47:35 2026-11-25, hovering choices on the Names page (reported by the Names page session)",
   },
+  {
+    id = "quest-details-gamepad-open",
+    status = "fixed",
+    title = "A search result clicked with the gamepad UI on: blocked lines, and more after it (Forever)",
+    match = {
+      all = { "QuestMapFrame_ShowQuestDetails", "QuestSearch.lua" },
+    },
+    why = {
+      call = "SmartNavigation EnsureIsSecure in SelectButton / ActivateBinding (SmartNavigation.lua:84), later SetPreferredGamepadInteractTarget() forbidden",
+      caller = "UI/QuestSearch.lua RowClick > OpenQuest > QuestMapFrame_OpenToQuestDetails",
+      path = "our result list opened the quest by calling the game's function from the row's own OnClick",
+      rule = "with the gamepad UI on, opening quest details moves the controller onto the map (WorldMapMixin:FocusDetails), which only secure code may do; under addon code it is blocked and the taint stays in the gamepad bindings",
+      pattern = "calling a game function that opens a window or panel from an addon's own click, never tried with the gamepad UI on",
+    },
+    dont = "Don't call QuestMapFrame_OpenToQuestDetails (or show the map) from our code with the gamepad UI on: put a secure button over the control that clicks the game's own button.",
+    fix = "2026-12-19: OpenQuest returns with the gamepad UI on; under the mouse a SecureActionButton (type click) over the row clicks the tracker block's HeaderButton, or QuestLogMicroButton with no block. Tools/offline/questsearch.lua section 8; /cine debug questpad",
+    seen = { "2026-12-19" },
+    example = [[
+Interface action failed line, (out of combat)
+[C]: in function 'DisplayInterfaceActionBlockedMessage'
+[Blizzard_GamepadSmartNavigation/SmartNavigation.lua]:84: in function <.../Blizzard_GamepadSmartNavigation/SmartNavigation.lua:74>
+[Blizzard_GamepadSmartNavigation/SmartNavigation.lua]:277: in function 'ActivateBinding'
+[Blizzard_WorldMap/Blizzard_WorldMap.lua]:620: in function 'FocusDetails'
+[Blizzard_WorldMap/Blizzard_WorldMap.lua]:536: in function 'OnOpenQuestDetails'
+[Blizzard_UIPanels_Game/Mainline/QuestMapFrame.lua]:1112: in function 'QuestMapFrame_ShowQuestDetails'
+[Blizzard_UIPanels_Game/Mainline/QuestMapFrame.lua]:1182: in function 'open'
+[CinematicDev/UI/QuestSearch.lua]:278: in function <CinematicDev/UI/QuestSearch.lua:275>
+]],
+  },
+
   -- Menus -----------------------------------------------------------------
   {
     id = "menu-row-smartnav-fight",

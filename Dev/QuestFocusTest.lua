@@ -270,7 +270,7 @@ ns.TestKit.Define({
 	gamepad = false, -- (every step looks at the tracker and the map with the mouse)
 	settings = { "questRevealOnProgress", "questRevealOnAccept", "questRevealOnScenario", "questRevealOnlyThat",
 		"questRevealCollapse", "questProgressCalm", "questAcceptCalm", "questRevealTime", "calmTime", "questSearch",
-		"questSearchBox" },
+		"questSearchBox", "questSearchKeepOpen", "handleQuests" },
 	files = { "Frames.lua", "UI/QuestStandIn.lua", "UI/QuestSearch.lua" },
 	context = function()
 		local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
@@ -417,6 +417,7 @@ ns.TestKit.Define({
 			end
 			if #watched < 2 then return r:Skip(("%d watched quest(s): two or more in the tracker first"):format(#watched)) end
 			if not Steps.Cine(r, true) then return end
+			r:Set("questSearchBox", true)
 			r:Set("questSearch", true)
 			local word = watched[1].title
 			local set = ns.QuestSearchMatches(word)
@@ -556,6 +557,8 @@ local _, count, shown, list = Listed()
 				end
 				local levels, wrong = 0, {}
 				local titles, unlike = 0, {}
+				local sized, sizes = 0, {}
+				local function Size(text) local _, size = text:GetFont() return size and math.floor(size * 10 + 0.5) / 10 end
 				local function Lead(text) -- ("[44] " before a name, without color codes)
 					if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return "unreadable" end
 					return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")):match("^%[%d+%+?%]") or "none"
@@ -572,6 +575,10 @@ local _, count, shown, list = Listed()
 							if type(block) == "table" then SameLines(row, block) end
 							local poi = type(block) == "table" and block.poiButton
 							if type(block) == "table" and block.HeaderText then
+								local ourSize, itsSize = Size(row.title), Size(block.HeaderText)
+								if ourSize and ourSize == itsSize then sized = sized + 1
+								else sizes[#sizes + 1] = ("quest %d ours %s, game's %s"):format(row.questID,
+									tostring(ourSize), tostring(itsSize)) end
 								-- (The whole title, color codes and tag and all.)
 								local mine, its = row.title:GetText(), block.HeaderText:GetText()
 								if type(its) == "string" and not (issecretvalue and issecretvalue(its)) then
@@ -600,6 +607,8 @@ local _, count, shown, list = Listed()
 					:format(levels, #wrong, table.concat(wrong, "; ")))
 				r:Verdict(titles > 0 and #unlike == 0, (what .. ": row titles with color and tag: %d the same as the game's, %d not %s")
 					:format(titles, #unlike, table.concat(unlike, "; ")))
+				r:Verdict(sized > 0 and #sizes == 0, (what .. ": row title size: %d the same as the game's, %d not %s")
+					:format(sized, #sizes, table.concat(sizes, "; ")))
 			end
 			Compare("one match")
 
@@ -675,6 +684,33 @@ local _, count, shown, list = Listed()
 				("Escape: box shown %s, list shown %s, search on %s, %d block(s) alpha %.2f to %.2f"):format(
 				tostring(bar.box:IsShown()), tostring(stillShown), tostring(ns.questSearchOn), after, low, top))
 
+			-- (Keep open off: left with text in it, the tracker fades as usual, still filtered.)
+			r:Set("questSearchKeepOpen", false)
+			bar.button:Click()
+			bar.box:SetText("e")
+			bar.box:SetFocus()
+			r:Sleep(0.5)
+			bar.box:ClearFocus()
+			r:Prompt("Hands off, mouse away from the tracker: it fades with the search still on.", nil, 15, nil, true)
+			r:WaitStable(function()
+				local alpha = Steps.Num(tracker:GetAlpha())
+				return alpha and alpha < 0.05
+			end, 1, 15)
+			local gone = Steps.Num(tracker:GetAlpha())
+			local first = list and list.rows[1]
+			r:Verdict(gone and gone < 0.05 and ns.questSearchOn == true and bar.box:GetText() == "e" and first ~= nil
+				and not first:IsMouseClickEnabled() and not bar.box:IsMouseClickEnabled(),
+				("Keep open off, box left: tracker alpha %s, search on %s, a row takes clicks %s, the box %s"):format(
+				Steps.Show(gone), tostring(ns.questSearchOn), tostring(first and first:IsMouseClickEnabled()),
+				tostring(bar.box:IsMouseClickEnabled())))
+			r:Set("questSearchKeepOpen", true)
+			ns.QuestSearchRefresh()
+			r:Sleep(1.5)
+			local up2 = Steps.Num(tracker:GetAlpha())
+			r:Verdict(up2 and up2 > 0.95, ("Keep open ticked again: tracker alpha %s"):format(Steps.Show(up2)))
+			bar.box:GetScript("OnEscapePressed")(bar.box)
+			r:Sleep(0.5)
+
 			-- (The real thing: a click, keys, a click on a row and Escape.)
 			local typed, since, strays = nil, nil, {}
 			local function Mouse()
@@ -692,13 +728,29 @@ local _, count, shown, list = Listed()
 					Mouse()
 					local text = bar.box:IsShown() and bar.box:GetText() or ""
 					if text ~= "" and text ~= typed then typed, since = text, GetTime() end
-					return since ~= nil and GetTime() - since >= 2 and list and list.frame:IsMouseOver()
+					if since == nil or GetTime() - since < 2 or not list then return false end
+						for _, row in ipairs(list.rows) do -- (on a quest, not a gap)
+							if row:IsVisible() and row:IsMouseOver() then return true end
+						end
+						return false
 				end })
 			_, count, shown = Listed()
 			up = StillUp()
 			local stray = next(strays)
 			r:Verdict(shown and up == 0 and not stray, ("by hand, typed %q: %d row(s), %d game block(s) still up, under the mouse %s")
 				:format(tostring(typed), count, up, stray and ("the game's " .. stray) or "only ours"))
+			-- (Lit as the tracker lights a quest: the unfinished lines white.)
+			local lit, seen = true, {}
+			for _, row in ipairs(list and list.rows or {}) do
+				if row:IsVisible() and row:IsMouseOver() then
+					for i, tone in ipairs(row.tones) do
+						local red, green, blue = row.lines[i]:GetTextColor()
+						seen[#seen + 1] = ("%s %.2f %.2f %.2f"):format(tone, red, green, blue)
+						if tone == "Normal" and green < 0.95 then lit = false end
+					end
+				end
+			end
+			r:Verdict(#seen > 0 and lit, "by hand: the quest under the mouse lit: " .. table.concat(seen, ", "))
 			r:Shot("by hand: typed, the mouse on the list", { behind = list and list.frame or tracker })
 			local map, opened = _G.WorldMapFrame, false
 			r:WaitFor("Click that quest, close the map, click in the box and press Escape.", {
@@ -709,6 +761,53 @@ local _, count, shown, list = Listed()
 			r:Verdict(opened and ns.questSearchOn == false,
 				("by hand: the click opened the map %s, closed with Escape, search on %s"):format(tostring(opened),
 				tostring(ns.questSearchOn)))
+		end },
+		-- (Self-running: the Quest Tracker's QoL tab in each switch state, the user, 2026-12-19.)
+		{ key = "menu", title = "the Quest Tracker's QoL tab", seconds = 25, handsOff = true, run = function(r)
+			if not Search(r) and not Numbered(r) then return r:Skip("questfocus menu search runs this") end
+			if not (_G.QuestScrollFrame and ns.OpenOptions and _G.SettingsPanel) then return r:Skip("no QoL tab here") end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			local L = ns.L
+			local names = { L["Search Box In Quest Tracker"], L["Keep open while filtered"], L["Follow the quest log search"] }
+			-- (The boxes on screen, by their labels.)
+			local function Find(frame, found)
+				local text = frame.Text or frame.text
+				if frame.GetChecked and text and text.GetText and frame:IsVisible() then
+					for i, name in ipairs(names) do
+						if text:GetText() == name then found[i] = frame end
+					end
+				end
+				for _, child in ipairs({ frame:GetChildren() }) do
+					if not (child.IsForbidden and child:IsForbidden()) then Find(child, found) end
+				end
+				return found
+			end
+			for _, state in ipairs({ { "box off", false, true }, { "box on", true, true }, { "page off", true, false } }) do
+				r:Set("questSearchBox", state[2])
+				r:Set("handleQuests", state[3])
+				local ok, err = pcall(ns.OpenOptions, "Quest QoL")
+				r:Sleep(1)
+				local found, hit = Find(_G.SettingsPanel, {}), {}
+				for i = 1, 3 do
+					if found[i] then
+						for _, other in ipairs(r:Overlaps(found[i], _G.SettingsPanel)) do hit[#hit + 1] = other end
+					end
+				end
+				local seen = found[1] and found[2] and found[3]
+				local live = state[2] and state[3]
+				local greys = seen and (found[2]:IsEnabled() and true or false) == live
+					and (found[3]:IsEnabled() and true or false) == live
+				if state[3] then
+					r:Verdict(ok and seen and greys and #hit == 0, ("%s: opened %s, three boxes %s, sub options %s, over them %s")
+						:format(state[1], tostring(ok or err), tostring(seen and true or false),
+						greys and "right" or "wrong", #hit == 0 and "nothing" or table.concat(hit, ", ")))
+				else
+					r:Log(("%s: opened %s, three boxes %s"):format(state[1], tostring(ok or err), tostring(seen and true or false)))
+				end
+				r:Shot("QoL tab, " .. state[1], { behind = _G.SettingsPanel })
+			end
+			r:Set("handleQuests", true)
+			HideUIPanel(_G.SettingsPanel)
 		end },
 		-- (Self-running, hands off: one quest shown alone, then the focus ends while the other frames fade in
 		-- beside it. The other quests stopped part way for seconds then: the passes in between didn't tick the
@@ -790,6 +889,62 @@ local _, count, shown, list = Listed()
 			end
 			r:Verdict(took ~= nil and took <= fade + 0.6, ("others back in %s, fade %.2f s, frames fading beside them")
 				:format(took and ("%.2f s"):format(took) or "more than 6 s", fade))
+		end },
+	},
+})
+
+-- A search result clicked with the gamepad UI on (2026-12-19: our own call to
+-- open the quest raised blocked lines, and more of them after): the player's
+-- real click, on the secure button over the row, then the map closed by them
+-- and a few steps, where the lines that followed came.
+ns.TestKit.Define({
+	name = "questpad",
+	key = "questPad",
+	title = "Quest search, gamepad UI",
+	about = "a listed quest clicked in the tracker's search with the gamepad UI on: its details open, nothing blocked",
+	needs = "WoW Forever, out of combat, 2 or more quests in the tracker",
+	gamepad = true,
+	settings = { "questSearchBox", "questSearchKeepOpen", "handleQuests" },
+	files = { "UI/QuestSearch.lua" },
+	putBack = function()
+		if ns.QuestSearchRefresh then ns.QuestSearchRefresh() end
+	end,
+	steps = {
+		{ key = "open", title = "a listed quest opens from a real click", seconds = 60, run = function(r)
+			local Steps = ns.TestSteps
+			if not (ns.QuestSearchRefresh and ns.QuestSearchCover and _G.WorldMapFrame) then
+				return r:Skip("no quest search or world map here")
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			if not Steps.Cine(r, true) then return end
+			r:Set("questSearchBox", true)
+			ns.QuestSearchRefresh()
+			local details = _G.QuestMapFrame and _G.QuestMapFrame.DetailsFrame
+			local covered
+			r:WaitFor("Point at the quest tracker, click its magnifier, type a few letters of one quest, then click that quest.", {
+				check = function()
+					local cover = ns.QuestSearchCover()
+					if cover and cover:IsShown() and cover.row then
+						covered = { quest = cover.row.questID, target = cover:GetAttribute("clickbutton") }
+					end
+					return _G.WorldMapFrame:IsShown()
+				end })
+			r:Sleep(1.5)
+			if not covered then
+				return r:Fail("the map opened with no secure button seen over a row")
+			end
+			local micro = covered.target == _G.QuestLogMicroButton
+			r:Log(("button over quest %s clicks %s"):format(tostring(covered.quest),
+				micro and "the Quest Log button (no block in the tracker)" or "the game's name of the quest"))
+			local shown = details and details:IsShown()
+			r:Verdict(shown and details.questID == covered.quest or micro,
+				("details shown %s, of quest %s (wanted %s)"):format(tostring(shown),
+				Steps.Show(details and details.questID), tostring(covered.quest)))
+			r:Shot("the quest's details, gamepad UI on")
+			r:WaitFor("Close the map, then walk a few steps.", {
+				check = function() return not _G.WorldMapFrame:IsShown() end })
+			r:Prompt("Keep walking a little: the step counts blocked lines.", nil, 12, nil, false)
+			r:Sleep(12)
 		end },
 	},
 })

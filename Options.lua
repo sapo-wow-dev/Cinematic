@@ -5131,6 +5131,9 @@ do
 			{ "Cursor Hide", "Interface\\Icons\\INV_Misc_Eye_01", section = "Mouseover", tabOf = "Mouseover groups" }, -- (CursorHide.lua)
 			{ "Quest tracker", "Interface\\Icons\\INV_Misc_Note_01", label = "Quest Tracker", section = "Map & Quests",
 				tabOf = "HUD:quests" },
+			-- (Its QoL tab: the tracker's extras, 2026-12-19.)
+			{ "Quest QoL", "Interface\\Icons\\INV_Misc_Note_01", label = "Quest Tracker", section = "Map & Quests",
+				tabOf = "HUD:quests" },
 			-- (Buffs & Debuffs: one icon, its Show in the HUD's, Reveal and links this page's, 2026-11-16.)
 			{ "Buffs/debuffs", "Interface\\Icons\\Spell_Holy_WordFortitude", label = "Buffs/Debuffs", section = "Buffs & Debuffs",
 				tabOf = "HUD:buffs" },
@@ -20284,26 +20287,7 @@ function PageMakers.CreateQuestTrackerPanel()
 		timer = Check(content, "questTimerShow", L["Show timers in the quest tracker while one is running"],
 			L["Keeps the quest tracker's timers up while one is running."])
 	end
-	-- The Quest Log's own search box (Map & Quest Log) also filters the tracker
-	-- (UI/QuestSearch.lua). Forever and retail: the box is QuestScrollFrame's.
-	local beforeTimer, timerX = questCollapse, -QUEST_INDENT
-	if ns.OptionAvailable({ frames = { "QuestScrollFrame" } }) then
-		local searchRow = Check(content, "questSearch", L["Follow the quest log search"],
-			L["Typing in the Quest Log's search box lists just the matching quests in the tracker."])
-		searchRow:SetPoint("TOPLEFT", questCollapse, "BOTTOMLEFT", -QUEST_INDENT, -2)
-		searchRow:HookScript("OnClick", function()
-			if ns.QuestSearchRefresh then ns.QuestSearchRefresh() end
-		end)
-		timerX = 0
-		local boxRow = Check(content, "questSearchBox", L["Search box in the quest tracker"],
-			L["A magnifier on the tracker's header opens a box that lists just the matching quests."])
-		boxRow:SetPoint("TOPLEFT", searchRow, "BOTTOMLEFT", 0, -2)
-		boxRow:HookScript("OnClick", function()
-			if ns.QuestSearchRefresh then ns.QuestSearchRefresh() end
-		end)
-		beforeTimer = boxRow
-	end
-	timer:SetPoint("TOPLEFT", beforeTimer, "BOTTOMLEFT", timerX, -2)
+	timer:SetPoint("TOPLEFT", questCollapse, "BOTTOMLEFT", -QUEST_INDENT, -2)
 	-- (The damaged gear figure's two switches: its own Show in row since
 	-- 2026-12-10, Frames.lua's durability, Menus & Info; a player looked there.)
 
@@ -20317,6 +20301,49 @@ function PageMakers.CreateQuestTrackerPanel()
 	lazyPages.Add(canvas, "Quest tracker", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, L["Quest tracker"], L["Quest Tracker"])
+end
+
+-- Sub-page: the Quest Tracker icon's QoL tab, extras that aren't about when
+-- the tracker shows (the user, 2026-12-19). Its search: UI/QuestSearch.lua.
+function ns.CreateQuestQoLPanel()
+	local canvas, content = CreateScrollPage()
+
+	local title = Label(content, "GameFontNormalLarge", L["QoL"])
+	local tabs = ns.PageTabs(content, ns.ShowInTabs("quests"), ns.ShowInIndex("quests", "Quest QoL"))
+	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
+
+	local subtitle = PageIntro(content, title, L["Extras for the quest tracker."])
+
+	local function Changed() if ns.QuestSearchRefresh then ns.QuestSearchRefresh() end end
+
+	-- (The Quest Tracker page's own switch: it gates this tab too.)
+	local switch = PageSwitch(content, "handleQuests", L["Enable Page"],
+		L["Turns this page's quest tracker settings on or off."], subtitle, Changed)
+
+	local function MakeBody()
+	local box = Check(content, "questSearchBox", L["Search Box In Quest Tracker"],
+		L["A magnifier on the tracker's header opens a box that lists just the matching quests."])
+	box:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", 0, -14)
+	box:HookScript("OnClick", function() Changed() Refresh() end) -- (greys the two below)
+
+	local keep = Check(content, "questSearchKeepOpen", L["Keep open while filtered"],
+		L["The tracker stays up while the search has text."])
+	keep:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 16, -2)
+	keep:HookScript("OnClick", Changed)
+	GreyUnless(keep, function(db) return db.questSearchBox end)
+
+	-- The Quest Log's own search box (Map & Quest Log), QuestScrollFrame's.
+	local follow = Check(content, "questSearch", L["Follow the quest log search"],
+		L["Typing in the Quest Log's search box lists just the matching quests in the tracker."])
+	follow:SetPoint("TOPLEFT", keep, "BOTTOMLEFT", 0, -2)
+	follow:HookScript("OnClick", Changed)
+	GreyUnless(follow, function(db) return db.questSearchBox end)
+
+	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end
+	lazyPages.Add(canvas, "Quest QoL", MakeBody)
+	canvas:Hide()
+	RegisterSubpage(canvas, "Quest QoL", L["Quest Tracker"])
 end
 
 -- Sub-page: Menus & Info's Show Advanced (the user, 2026-12-06): the XP bar,
@@ -29148,6 +29175,7 @@ ns.OnLanguage(function()
 	PageMakers.CreateMinimapPanel()
 	Lap("CreateMinimapPanel")
 	PageMakers.CreateQuestTrackerPanel()
+	if ns.OptionAvailable({ frames = { "QuestScrollFrame" } }) then ns.CreateQuestQoLPanel() end
 	Lap("CreateQuestTrackerPanel")
 	ns.CreateInfoBarsPanel()
 	Lap("CreateInfoBarsPanel")

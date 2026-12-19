@@ -208,7 +208,7 @@ local function Typed()
 		local own = bar.box:GetText()
 		if Plain(own) and own:find("%S") then return own, true end
 	end
-	if ns.db and ns.db.questSearch then
+	if ns.db and ns.db.questSearch and ns.db.questSearchBox and ns.PageOn and ns.PageOn("handleQuests") then
 		local box = Box()
 		local typed = box and box.GetText and box:GetText()
 		if Plain(typed) then return typed, false end
@@ -221,7 +221,10 @@ end
 local list = nil -- { frame, rows, more, none, shown, count }
 local ROW_GAP, LINE_GAP, INDENT = 9, 2, 28
 local TITLE, TITLE_OVER = { 0.75, 0.61, 0 }, { 1, 0.82, 0 }
-local SHADES = { Normal = { 0.8, 0.8, 0.8 }, Complete = { 0.6, 0.6, 0.6 }, Failed = { 0.8, 0.1, 0.1 } }
+local SHADES = { Normal = { 0.8, 0.8, 0.8 }, Complete = { 0.6, 0.6, 0.6 }, Failed = { 0.8, 0.1, 0.1 },
+	NormalHighlight = { 1, 1, 1 }, FailedHighlight = { 1, 0.13, 0.13 } }
+-- A line's color under the mouse; a finished one keeps its own.
+local OVER = { Normal = "NormalHighlight", Failed = "FailedHighlight" }
 local TICK = "ui-questtracker-tracker-check"
 
 local function Color(name, fallback)
@@ -267,16 +270,93 @@ end
 
 local function Font(name, fallback) return _G[name] and name or fallback end
 
+local function PadUI()
+	local input = _G.InputUtil
+	return input ~= nil and input.IsGamepadUIEnabled ~= nil and input.IsGamepadUIEnabled() == true
+end
+
 -- The quest opened as a click on its name in the tracker does. Not in a
--- fight: the game refuses an addon's windows there.
+-- fight: the game refuses an addon's windows there. And never from here with
+-- the gamepad UI on: the map then takes the controller, refused under our
+-- code with blocked lines that go on after (quest-details-gamepad-open). The
+-- cover below makes the click the game's own.
 local function OpenQuest(questID)
-	if InCombatLockdown() then return end
+	if InCombatLockdown() or PadUI() then return end
 	local open = _G.QuestMapFrame_OpenToQuestDetails
 	if open then open(questID) end
 end
 
-local function RowEnter(row) row.title:SetTextColor(Color("HeaderHighlight", TITLE_OVER)) end
-local function RowLeave(row) row.title:SetTextColor(Color("Header", TITLE)) end
+-- A row's colors, lit under the mouse as the tracker lights a quest: the
+-- unfinished lines and their dashes. (A name in its difficulty's color stays
+-- that color: the tracker's does too.)
+local function Paint(row)
+	local over = row.over
+	row.title:SetTextColor(Color(over and "HeaderHighlight" or "Header", over and TITLE_OVER or TITLE))
+	for i = 1, #row.tones do
+		local tone = row.tones[i]
+		local lit = over and OVER[tone]
+		local name = lit or tone
+		row.lines[i]:SetTextColor(Color(name, SHADES[name]))
+		name = lit and "NormalHighlight" or tone
+		row.dashes[i]:SetTextColor(Color(name, SHADES[name]))
+	end
+end
+-- With the gamepad UI on: a secure button over the row under the mouse, which
+-- clicks the game's own name of that quest in the tracker (faded, still
+-- there). No block for it (past the screen's end): the game's Quest Log button.
+local MODULES = { "QuestObjectiveTracker", "CampaignQuestObjectiveTracker" }
+local function GameClick(questID)
+	for i = 1, #MODULES do
+		local module = _G[MODULES[i]]
+		local block = module and module.GetExistingBlock and module:GetExistingBlock(questID)
+		if block and block.HeaderButton then return block.HeaderButton end
+	end
+	local map = _G.WorldMapFrame
+	if not (map and map:IsShown()) then return _G.QuestLogMicroButton end
+end
+
+local cover
+local function Uncover()
+	if cover and cover:IsShown() and not InCombatLockdown() then
+		local row = cover.row
+		cover:Hide()
+		if row then row.over = false Paint(row) end
+	end
+end
+
+local function Cover(row)
+	if InCombatLockdown() then return end
+	local target = GameClick(row.questID)
+	if not target then return Uncover() end
+	-- (By screen rect: a secure frame can't be anchored to our plain rows.)
+	local left, bottom, width, height = row:GetRect()
+	if not (Number(left) and Number(bottom) and Number(width) and Number(height)) then return end
+	if not cover then
+		cover = CreateFrame("Button", "CinematicQuestSearchOpen", UIParent, "SecureActionButtonTemplate")
+		cover:SetAttribute("type", "click")
+		cover:SetAttribute("useOnKeyDown", false)
+		cover:RegisterForClicks("LeftButtonUp")
+		cover:SetFrameStrata("DIALOG")
+		cover:SetScript("OnEnter", function(self) self.row.over = true Paint(self.row) end)
+		cover:SetScript("OnLeave", Uncover)
+	end
+	local scale = row:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	cover.row = row
+	cover:SetAttribute("clickbutton", target)
+	cover:ClearAllPoints()
+	cover:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * scale, bottom * scale)
+	cover:SetSize(width * scale, height * scale)
+	cover:Show()
+end
+
+function ns.QuestSearchCover() return cover end
+
+local function RowEnter(row)
+	row.over = true
+	Paint(row)
+	if PadUI() then Cover(row) end
+end
+local function RowLeave(row) row.over = false Paint(row) end
 local function RowClick(row) OpenQuest(row.questID) end
 
 local function Text(parent, font)
@@ -290,17 +370,21 @@ local function Row(i)
 	local row = list.rows[i]
 	if row then return row end
 	row = CreateFrame("Button", nil, list.frame)
-	row.title = Text(row, Font("ObjectiveTrackerHeaderFont", "GameFontNormal"))
+	-- (The game draws a quest's name in its line font; the header font is the areas'.)
+	row.title = Text(row, Font("ObjectiveTrackerLineFont", "GameFontNormal"))
 	row.title:SetPoint("TOPLEFT", row, "TOPLEFT", INDENT, 0)
-	row.lines, row.dashes, row.checks = {}, {}, {}
+	row.lines, row.dashes, row.checks, row.tones = {}, {}, {}, {}
+	row.over = false
 	row.disc = row:CreateTexture(nil, "ARTWORK", nil, 0)
 	row.disc:SetPoint("CENTER", row, "TOPLEFT", INDENT - 17, -5)
 	row.mark = row:CreateTexture(nil, "ARTWORK", nil, 1)
 	row.mark:SetPoint("CENTER", row.disc, "CENTER", 0, 0)
 	row:SetScript("OnEnter", RowEnter)
 	row:SetScript("OnLeave", RowLeave)
+	row:SetScript("OnHide", RowLeave)
 	row:SetScript("OnClick", RowClick)
 	list.rows[i] = row
+	if ns.ClicksChanged then ns.ClicksChanged() end
 	return row
 end
 
@@ -312,7 +396,6 @@ local function Fill(row, questID, width)
 	row.title:SetWidth(width - INDENT)
 	row.title:SetText(entry.title)
 	Icon(row, questID, entry)
-	RowLeave(row)
 	local height = row.title:GetStringHeight()
 	local font = Font("ObjectiveTrackerLineFont", "GameFontHighlightSmall")
 	for i = 1, #entry.lines do
@@ -324,20 +407,18 @@ local function Fill(row, questID, width)
 		end
 		local line = entry.lines[i]
 		local kind = KINDS[line.kind]
-		local r, g, b = Color(kind[1], SHADES[kind[1]])
+		row.tones[i] = kind[1]
 		-- (A line without a dash keeps its place: the text stays in step.)
 		local indent = dash:GetStringWidth()
 		if not (Number(indent) and indent > 0) then indent = 8 end
 		local y = height + LINE_GAP
 		dash:ClearAllPoints()
 		dash:SetPoint("TOPLEFT", row, "TOPLEFT", INDENT, -y + 1)
-		dash:SetTextColor(r, g, b)
 		dash:SetShown(not kind[2])
 		text:ClearAllPoints()
 		text:SetPoint("TOPLEFT", row, "TOPLEFT", INDENT + indent, -y)
 		text:SetWidth(width - INDENT - indent)
 		text:SetText(line.text)
-		text:SetTextColor(r, g, b)
 		text:Show()
 		local check = row.checks[i]
 		if kind[3] and not check then
@@ -356,13 +437,16 @@ local function Fill(row, questID, width)
 	for i = #entry.lines + 1, #row.lines do
 		row.lines[i]:Hide()
 		row.dashes[i]:Hide()
+		row.tones[i] = nil
 		if row.checks[i] then row.checks[i]:Hide() end
 	end
+	Paint(row)
 	row:SetHeight(height)
 	return height
 end
 
 local function HideList()
+	Uncover()
 	if list then
 		list.frame:Hide()
 		list.shown, list.count = false, 0
@@ -376,6 +460,7 @@ local function ShowList(tracker)
 		local frame = CreateFrame("Frame", nil, tracker)
 		frame:EnableMouse(true)
 		list = { frame = frame, rows = {}, shown = false, count = 0 }
+		if ns.ClicksChanged then ns.ClicksChanged() end -- (faded, it takes no clicks)
 		list.more = Text(frame, "GameFontDisableSmall")
 		list.none = Text(frame, "GameFontDisableSmall")
 		list.none:SetText(ns.L["No tracked quest matches"])
@@ -421,6 +506,11 @@ local function ShowList(tracker)
 	frame:SetSize(width, math.max(y + 16, Number(whole) and whole - 40 or 0))
 	frame:Show()
 	list.shown, list.count = true, used
+	-- (The rows made again under the mouse: covered again, or not at all.)
+	if cover and cover:IsShown() then
+		if cover.row:IsShown() then Cover(cover.row) else Uncover() end
+		if cover:IsShown() then cover.row.over = true Paint(cover.row) end
+	end
 end
 
 -- The tracker up and open, to draw a list on (an addon's tracker in its place,
@@ -431,6 +521,15 @@ local function OpenTracker()
 	if tracker.IsVisible and ns.Flag(tracker:IsVisible()) then return tracker end
 end
 
+-- Whether the search holds the tracker up: always with Keep open; else only
+-- while you're in the box you type in.
+local function In(box) return box and box.HasFocus and ns.Flag(box:HasFocus()) or false end
+local function Held(own)
+	if not (ns.db and ns.db.questSearchKeepOpen == false) then return true end
+	if own then return In(bar.box) end
+	return In(Box())
+end
+
 local function Apply()
 	applyAt = nil
 	local typed, own = Typed()
@@ -438,7 +537,7 @@ local function Apply()
 	if typed and Match(typed) then
 		local tracker = OpenTracker()
 		-- (True: the game's quests are faded and ours go in their place.)
-		if ns.QuestSearchSet(matches, tracker ~= nil) then
+		if ns.QuestSearchSet(matches, tracker ~= nil, Held(own)) then
 			ShowList(tracker)
 			none = own and list.count == 0 or false
 		else
@@ -449,6 +548,11 @@ local function Apply()
 		-- (Else nothing to follow, and a keystroke with the switch off wakes nothing.
 		-- Audit 2026-12-19.)
 		if ns.questSearchOn then ns.QuestSearchSet(nil) end
+	end
+	-- (Our box holds the tracker while it's open: not once you've left it with
+	-- Keep open off and text in it.)
+	if bar and bar.box:IsShown() and ns.QuestSearchBoxHold then
+		ns.QuestSearchBoxHold(not (own and not Held(true)))
 	end
 	if bar then
 		if none then bar.box:SetTextColor(1, 0.4, 0.4) else bar.box:SetTextColor(1, 1, 1) end
@@ -519,8 +623,9 @@ local function Make(header)
 	box:SetScript("OnEnterPressed", box.ClearFocus)
 	box:HookScript("OnEditFocusLost", function(self)
 		-- (Left empty: closed, or an empty box would hold the tracker up.)
-		if self:GetText() == "" then Close() end
+		if self:GetText() == "" then Close() else Apply() end
 	end)
+	box:HookScript("OnEditFocusGained", Apply)
 	if box.clearButton then box.clearButton:HookScript("OnClick", Close) end
 
 	-- (Collapsing the tracker ends the search: its quests are gone with it.)
@@ -585,14 +690,20 @@ local function Hook()
 	if hooked or not (box and box.HookScript) then return end
 	hooked = true
 	box:HookScript("OnTextChanged", Apply)
+	-- (Keep open off: left, the tracker is let go; back in, held again.)
+	local function Left() if ns.questSearchOn then Apply() end end
+	box:HookScript("OnEditFocusGained", Left)
+	box:HookScript("OnEditFocusLost", Left)
 end
 
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_LOGIN", "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED",
-	"SUPER_TRACKING_CHANGED" }) do
+	"SUPER_TRACKING_CHANGED", "PLAYER_REGEN_DISABLED" }) do
 	pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function(_, event)
+	-- (A secure button can't be moved or hidden once the fight has locked.)
+	if event == "PLAYER_REGEN_DISABLED" then return Uncover() end
 	if event == "PLAYER_LOGIN" then
 		Hook()
 		ShowBar()

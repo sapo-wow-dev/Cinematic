@@ -1398,6 +1398,8 @@ local SHOW_IN_TABS = {
 	quests = {
 		{ "Show", "HUD:quests", "CineMode hides the quest tracker: pick when it shows." },
 		{ "Show Advanced", "Quest tracker", "What brings the hidden quest tracker up for a while." },
+		{ "QoL", "Quest QoL", "Extras for the quest tracker, like its search box.",
+			has = function() return ns.OptionAvailable({ frames = { "QuestScrollFrame" } }) end },
 	},
 	-- (The Chat page (Options.lua's CreateChatPanel: Reveal, its own sub-tabs
 	-- under it), then the bubbles' two pages.)

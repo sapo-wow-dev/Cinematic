@@ -59,6 +59,12 @@ end
 local box = { text = "", hooks = {} }
 function box:GetText() return self.text end
 function box:HookScript(kind, fn) self.hooks[kind] = fn end
+function box:HasFocus() return self.focused == true end
+function box:SetFocusForTest(on)
+	self.focused = on
+	local fn = self.hooks[on and "OnEditFocusGained" or "OnEditFocusLost"]
+	if fn then fn(self) end
+end
 function box:Type(text) self.text = text if self.hooks.OnTextChanged then self.hooks.OnTextChanged(self) end end
 QuestScrollFrame = { SearchBox = box }
 
@@ -96,6 +102,7 @@ _G.ObjectiveTrackerFrame = tracker
 local entry = { frame = tracker, alpha = 0, group = "quests", name = "ObjectiveTrackerFrame" }
 ns.db.handleQuests, ns.db.questRevealOnProgress, ns.db.questRevealOnlyThat = true, true, true
 ns.db.questRevealTime = 600
+ns.db.handleFrames = true -- (Enable Interface, over the Quest tracker page)
 
 local function Tick(seconds)
 	local stop = T.now + seconds
@@ -110,7 +117,7 @@ end
 local function Alphas() return blocks[1007].alpha, blocks[1008].alpha, blocks[1009].alpha end
 
 -- 1. The match.
-ns.db.questSearch = true
+ns.db.questSearch, ns.db.questSearchBox = true, true
 local function Matched(text)
 	local set = ns.QuestSearchMatches(text)
 	if not set then return false end
@@ -221,17 +228,20 @@ do
 		w.SetText = function(_, t) w.text = t end
 		w.Type = function(_, t) w.text = t Run("OnTextChanged") end
 		w.GetFrameLevel = function() return 1 end
-		w.SetFocus = function() w.focused = true end
+		w.SetFocus = function() if not w.focused then w.focused = true Run("OnEditFocusGained") end end
+	w.HasFocus = function() return w.focused == true end
 		w.ClearFocus = function() if w.focused then w.focused = false Run("OnEditFocusLost") end end
 		w.GetStringHeight = function() return 12 end
 		w.CreateTexture = function() return Widget() end
-		w.CreateFontString = function() return Widget() end
+		w.CreateFontString = function(_, _, _, template) local f = Widget() f.template = template return f end
 		w.SetVertexColor = function(_, ...) w.color = { ... } end
+	w.SetTextColor = function(_, ...) w.ink = { ... } end
 		w.SetDesaturated = function(_, v) w.grey = v end
 		w.SetAtlas = function(_, name) w.atlas = name end
 		w.GetStringWidth = function() return 9 end
 		return setmetatable(w, { __index = function() return function() end end })
 	end
+	ObjectiveTrackerHeaderFont, ObjectiveTrackerLineFont = {}, {}
 	local header = Widget()
 	header.MinimizeButton = Widget()
 	tracker.Header = Part()
@@ -333,9 +343,18 @@ do
 			tostring(list and list.rows[1] and list.rows[1].title.text),
 			tostring(list and list.rows[1] and list.rows[1].lines[1] and list.rows[1].lines[1].text)))
 	Check(tracker.Header.alpha == 1, "the header stays over the list")
+	Check(list.rows[1].title.template == "ObjectiveTrackerLineFont",
+		"the name in the line font, as the tracker's: " .. tostring(list.rows[1].title.template))
 	local row = list.rows[1]
 	Check(row.disc.atlas == "UI-QuestPoi-QuestNumber" and row.mark.atlas == "Quest-In-Progress-Icon-yellow",
 		"a row has the tracker's round icon, in progress")
+	local function Ink(region) return region.ink and table.concat(region.ink, " ") end
+	local still = Ink(row.lines[1])
+	row:Run("OnEnter")
+	Check(still == "0.8 0.8 0.8" and Ink(row.lines[1]) == "1 1 1" and Ink(row.dashes[1]) == "1 1 1",
+		"under the mouse the line and its dash light: " .. tostring(still) .. " -> " .. tostring(Ink(row.lines[1])))
+	row:Run("OnLeave")
+	Check(Ink(row.lines[1]) == still and Ink(row.dashes[1]) == still, "and dim again as it leaves")
 	superTracked = 1007
 	T.wow.Fire("SUPER_TRACKING_CHANGED")
 	Check(row.disc.atlas == "UI-QuestPoi-QuestNumber-SuperTracked" and row.mark.atlas == "Quest-In-Progress-Icon-Brown",
@@ -450,6 +469,111 @@ do
 	box:Type("")
 	a, b = Alphas()
 	Check(not list.frame.shown and a == 1 and b == 1, "Quest Log box emptied: all back")
+
+	-- 7. The log search is the box's sub option; Keep open while filtered.
+	ns.db.questSearchBox = false
+	ns.QuestSearchRefresh()
+	box:Type("darkshire")
+	Check(ns.questSearchOn == false and not list.frame.shown, "the box's switch off: the log search filters nothing")
+	box:Type("")
+	ns.db.questSearchBox = true
+	ns.QuestSearchRefresh()
+	local held, set = nil, ns.QuestSearchSet
+	ns.QuestSearchSet = function(matches, listed, hold)
+		if matches then held = hold end
+		return set(matches, listed, hold)
+	end
+	bar.button:Run("OnClick")
+	bar.box:Type("darkshire")
+	bar.box:ClearFocus()
+	Check(held == true and tracker.Header.alpha == 1, "Keep open on: left, still held")
+	ns.db.questSearchKeepOpen = false
+	ns.QuestSearchRefresh()
+	Check(held == false, "Keep open off and not in the box: not held")
+	bar.box:SetFocus()
+	Check(held == true, "back in the box: held")
+	bar.box:ClearFocus()
+	Check(held == false, "left again: let go")
+	-- (Faded away and hovered again: still filtered.)
+	entry.alpha = 0
+	Tick(2)
+	a, b, c = Alphas()
+	Check(a == 0 and b == 0 and c == 0 and list.frame.shown and ns.questSearchOn == true,
+		("let go and faded: still the list, the quests still faded (%.2f %.2f %.2f)"):format(a, b, c))
+	ns.db.questSearchKeepOpen = true
+	ns.QuestSearchRefresh()
+	Check(held == true, "Keep open ticked mid-search: held again")
+	bar.box:Run("OnEscapePressed")
+	ns.db.questSearchKeepOpen = false
+	box:SetFocusForTest(true)
+	box:Type("darkshire")
+	Check(held == true, "in the Quest Log's box: held")
+	box:SetFocusForTest(false)
+	Check(held == false, "left the Quest Log's box: let go")
+	box:Type("")
+	ns.db.questSearchKeepOpen = true
+	ns.QuestSearchSet = set
+
+	-- 8. The gamepad UI on: a row's click never opens the quest from our code
+	-- (blocked lines), a secure button over it clicks the game's own name.
+	local pad, cover = true, nil
+	local realInput, realMap, realParent = InputUtil, WorldMapFrame, UIParent
+	InputUtil = { IsGamepadUIEnabled = function() return pad end }
+	WorldMapFrame = { IsShown = function() return false end }
+	UIParent = { GetEffectiveScale = function() return 1 end }
+	QuestLogMicroButton = {}
+	local header1007 = {}
+	QuestObjectiveTracker = { GetExistingBlock = function(_, id)
+		if id == 1007 then return { HeaderButton = header1007 } end
+	end }
+	CampaignQuestObjectiveTracker = { GetExistingBlock = function() end }
+	local stub = CreateFrame
+	CreateFrame = function(kind, name, ...)
+		if name ~= "CinematicQuestSearchOpen" then return stub(kind, name, ...) end
+		cover = { attr = {}, scripts = {}, shown = true }
+		function cover:SetAttribute(k, v) self.attr[k] = v end
+		function cover:SetScript(k, fn) self.scripts[k] = fn end
+		function cover:Show() self.shown = true end
+		function cover:Hide() self.shown = false end
+		function cover:IsShown() return self.shown end
+		function cover:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+		function cover:SetSize(w, h) self.w, self.h = w, h end
+		function cover:RegisterForClicks() end
+		function cover:SetFrameStrata() end
+		function cover:ClearAllPoints() end
+		return cover
+	end
+	bar.button:Run("OnClick")
+	bar.box:Type("darkshire")
+	row = ns.QuestSearchList().rows[1]
+	row.GetRect = function() return 10, 20, 250, 40 end
+	row.GetEffectiveScale = function() return 2 end
+	local before = #opened
+	row:Run("OnClick")
+	Check(#opened == before, "gamepad UI: the row's own click opens nothing from our code")
+	row:Run("OnEnter")
+	Check(cover and cover.shown and cover.attr.type == "click" and cover.attr.clickbutton == header1007
+		and cover.x == 20 and cover.y == 40 and cover.w == 500 and cover.h == 80,
+		"gamepad UI: under the mouse, a secure button over the row clicks the game's name of the quest")
+	T.fight = false
+	T.wow.Fire("PLAYER_REGEN_DISABLED")
+	Check(cover and not cover.shown, "a fight starting takes the button off")
+	QuestObjectiveTracker = { GetExistingBlock = function() end }
+	row:Run("OnEnter")
+	Check(cover.shown and cover.attr.clickbutton == QuestLogMicroButton, "no block for it: the game's Quest Log button")
+	bar.box:Run("OnEscapePressed")
+	Check(not cover.shown, "the search ended: the button goes with the list")
+	pad = false
+	bar.button:Run("OnClick")
+	bar.box:Type("darkshire")
+	cover.shown = false
+	row:Run("OnEnter")
+	before = #opened
+	row:Run("OnClick")
+	Check(not cover.shown and #opened == before + 1, "gamepad UI off: no button, the row opens the quest itself")
+	bar.box:Run("OnEscapePressed")
+	InputUtil, WorldMapFrame, UIParent = realInput, realMap, realParent
+	QuestObjectiveTracker, CampaignQuestObjectiveTracker, QuestLogMicroButton = nil, nil, nil
 	CreateFrame = real
 end
 

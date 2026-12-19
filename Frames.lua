@@ -9946,7 +9946,7 @@ do
 	-- quest of the game's is faded, at once: no fade, no gaps, no stand-ins.)
 	-- (boxHold: the search box on the tracker's header is open: the tracker
 	-- stays up and its header stays, ns.QuestSearchBoxHold.)
-	local focus = { on = false, quests = {}, since = 0, othersAlpha = 1, search = false, boxHold = false, listed = false, snapped = false,
+	local focus = { on = false, quests = {}, since = 0, othersAlpha = 1, search = false, held = false, boxHold = false, listed = false, snapped = false,
 		-- (The game's tracker walked only while something can change it, see
 		-- QuestFocusTick: walkUntil after a tracker change, walkedAt the last
 		-- walk, walkAlpha the tracker's alpha then, lastFound / lastSaw its
@@ -10566,7 +10566,7 @@ do
 			wipe(focus.quests) -- (a reveal's quests gone: just the timer's)
 		end
 		focus.timers = timers
-		if focus.on and (showAll or (questRevealUntil <= now and entry.alpha == 0)) then
+		if focus.on and not focus.search and (showAll or (questRevealUntil <= now and entry.alpha == 0)) then
 			focus.on = false
 			if ns.questFocusRec then
 				ns.questFocusRec("off", showAll and "focus off: shown for something else (hover, fight row, " ..
@@ -10697,7 +10697,8 @@ do
 		end
 	end
 	local function Reveal(setting, questID)
-		if focus.search or focus.boxHold then return end -- (the search's quests only, its hold kept)
+		-- (A search not holding the tracker: a reveal still brings it up, filtered.)
+		if focus.boxHold or (focus.search and focus.held) then return end
 		if ns.db and ns.db[setting] then
 			local alphaBefore = focus.entry and focus.entry.alpha
 			Focus(questID)
@@ -10761,13 +10762,15 @@ do
 	end
 	-- list: the caller draws the matches itself; returns true if the game's
 	-- quests are now all faded for it.
-	function ns.QuestSearchSet(set, list)
+	-- held: false lets the tracker fade as usual with the search still on.
+	function ns.QuestSearchSet(set, list, held)
 		local now = GetTime()
 		focus.walkUntil = now + focus.WALK_AFTER
 		if not set then
 			if focus.search then
 				local snapped = focus.snapped
 				focus.search, ns.questSearchOn, focus.on, focus.listed = false, false, false, false
+				focus.held = false
 				wipe(focus.quests)
 				if snapped then Snap(1) end
 				questRevealUntil = focus.boxHold and now + SEARCH_HOLD or now
@@ -10780,7 +10783,12 @@ do
 		focus.search, ns.questSearchOn, focus.on = true, true, true
 		wipe(focus.quests)
 		for questID in pairs(set) do focus.quests[questID] = true end
-		questRevealUntil = now + SEARCH_HOLD
+		if held ~= false then
+			questRevealUntil = now + SEARCH_HOLD
+		elseif focus.held then
+			questRevealUntil = now
+		end
+		focus.held = held ~= false
 		focus.listed = (list and focus.entry and focus.entry.frame) and true or false
 		if focus.listed then
 			Snap(0)

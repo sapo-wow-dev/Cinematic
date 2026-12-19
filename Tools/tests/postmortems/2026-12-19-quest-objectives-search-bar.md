@@ -27,3 +27,8 @@ Date: 2026-12-19. Runs: 3 (budget 3), 0 wasted. Ledger: Tools/tests/quest-tracke
 ## Cause
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
 cause: missed-state
+
+## Later: blocked lines with the gamepad UI on (found by the user, not by a run)
+- What went wrong: every run had the gamepad UI off, so a row click was never tried with it on; it was blocked and kept raising errors. Also the title's font (bigger than the tracker's) and the missing hover light passed every run and were seen by eye.
+- Would have caught it: a gamepad step for any click of ours that opens a game window or panel.
+- Changes made: /cine debug questpad (Dev/QuestFocusTest.lua), known error quest-details-gamepad-open, engine rule forever.gamepad.quest-details-secure-click, the title-size and hover verdicts in the box step.

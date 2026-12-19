@@ -19,6 +19,9 @@ Code: UI/QuestSearch.lua, Frames.lua (ns.QuestSearchSet, ns.QuestSearchBoxHold),
 | Q12 | Does each result show the level as the game's own title does (user 2026-12-19)? | both | forever yes, retail open | run q0d3b |
 | Q13 | Are each result's difficulty color and tag the same as the game's title (user 2026-12-19)? | both | forever yes, retail open | run q0d3b |
 | Q14 | Do the lines under each result match the game's: tick, dash, turn-in and waypoint (user 2026-12-19)? | both | forever yes (13 quests), retail open | run q2caf |
+| Q16 | A listed quest under the mouse lights as the tracker's does (lines and dashes white; green title unchanged) | both | open | player's screenshots + Block.lua UpdateHighlight |
+| Q17 | The QoL tab: three boxes, sub options greyed with the main one off, nothing overlapping | both | open | user's plan 2026-12-19 |
+| Q18 | Keep open off: box left with text, the tracker fades, the faded list and box take no clicks; ticked again it comes up | both | open | user's plan 2026-12-19 |
 
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
@@ -28,8 +31,19 @@ Code: UI/QuestSearch.lua, Frames.lua (ns.QuestSearchSet, ns.QuestSearchBoxHold),
 | q847f | 2026-12-19 | questfocus search box | Forever 12/12, 0 errors, 0 blocked (Q2 Q3 Q4 Q8 Q9 Q10); 9 shots seen | retail not run yet; fights (Q5) |
 | q0d3b | 2026-12-19 | questfocus search box | Forever 15/15, 0 errors, 0 blocked (Q11 Q12 Q13: one row compared; other rows seen alike in 9 shots) | retail; many rows are compared from the next run; finished-objective and turn-in lines differ (ours "- ", tracker a tick / no dash) |
 | q2caf | 2026-12-19 | questfocus search box | Forever 20/20, 0 errors, 0 blocked (Q14; Q11-Q13 again on 13 of 15 rows) | retail; no waypoint or failed line known to have been up |
+| q847f | 2026-12-19 | questfocus search box | Retail 21/21, 0 errors, 0 blocked (Q3 Q4 Q6 Q8-Q14; Campaign and Quests areas); 10 shots seen | shots showed our titles bigger than the tracker's (header font; fixed, the next run compares sizes). Order of matches differs from the tracker's; waypoint and failed lines, fights |
+| q25bf | 2026-12-19 | questfocus search box | Forever 22/22, 0 errors, 0 blocked (Q15: titles 12 of 12 the tracker's size); shots seen | retail not run yet |
+| q1d1c | 2026-12-19 | questfocus search box | Forever 23/23, 0 errors, 0 blocked (Q16: the quest under the mouse lit white); run shots seen | retail not run: entry replaced by the run with the QoL tab (menu step, Keep open off) |
+| qbb29 | 2026-12-19 | questfocus search box menu | Forever 27/27, 0 errors, 0 blocked (Q16 hover, Q17 QoL tab, Q18 Keep open off); shots seen | retail not run yet |
+| q1923 | 2026-12-19 | questpad | Forever 1/1, 0 errors, 0 blocked (Q19: a real click on a listed quest with the gamepad UI on opens its details, nothing blocked); shot seen | done |
 
 ## Reevaluation before run 4
 - Broke: that the game's own quests could be faded and moved to filter them (slow fade steps, moved copies are pictures).
 - Unknown: whether a row's click taints (Q9, and later map use in a fight), mouse over the hidden blocks (Q10), the list's look on both games, fights.
 - Covers: the box step: Q3 Q4 Q6 Q8 Q9 Q10 with shots; the search step: Q1 with the list. Not fights (Q5).
+
+## Reevaluation before run 7
+- Broke: every run had the gamepad UI off (the test said gamepad = false), so a row's click was never tried with it on; there our call to open the quest is blocked (the user, 2026-12-19, 10:29).
+- Unknown: whether the secure button over a row, clicking the tracker's HeaderButton, opens the details with nothing blocked (during and after); whether a real hover puts that button up in CineMode. A quest with no block (the Quest Log button) is offline only.
+- Covers: /cine debug questpad (gamepad = true, Forever): the real hover and click, the map closed by the player, a few steps, blocked lines counted.
+
