@@ -18051,6 +18051,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			entry.qfShowAll = (shownAnyway or not ns.db.questRevealOnlyThat) and true or false
 			entry.qfTimerOnly = (trackerTimerUp and not shownAnyway
 				and (not triggered[row] or (questReveal and ns.db.questRevealOnlyThat))) and true or false
+			tickTables.qfEntry = entry -- (for the steps between passes, ns.UpdateFadingFrames)
 			ns.QuestFocusTick(entry, entry.qfShowAll, elapsed, entry.qfTimerOnly)
 			if questKb and not ns.framePassTimes then
 				ns.ProfileAdd("frames pass: quest tracker focus", 0, collectgarbage("count") - questKb)
@@ -18422,6 +18423,10 @@ function ns.FadingFramesList() return tickTables.fading end
 function ns.UpdateFadingFrames(elapsed)
 	local fading = tickTables.fading
 	local left, buttons, rows = 0, false, false
+	-- (Show just that quest's others fading: said again by the focus's tick
+	-- below, so the steps go on till they're done.)
+	local questFading, questTicked = ns.questFocusFading, false
+	ns.questFocusFading = nil
 	for i = 1, #fading do
 		local entry = fading[i]
 		fading[i] = nil
@@ -18444,12 +18449,20 @@ function ns.UpdateFadingFrames(elapsed)
 				-- (Show just that quest: its focus with the tracker's alpha, as
 				-- the whole pass does. Kept out of the steps before 2026-12-03.)
 				ns.QuestFocusTick(entry, entry.qfShowAll, elapsed, entry.qfTimerOnly)
+				questTicked = true
 			end
 			if entry.alpha ~= entry.fadeTarget then
 				left = left + 1
 				fading[left] = entry
 			end
 		end
+	end
+	-- (The tracker at its own alpha, only the other quests fading: not in the
+	-- list above, so their fade stopped after one pass while other frames
+	-- faded, till the next whole pass, seconds later (run q1690).)
+	local tracker = tickTables.qfEntry
+	if questFading and not questTicked and tracker and not tracker.removed then
+		ns.QuestFocusTick(tracker, tracker.qfShowAll, elapsed, tracker.qfTimerOnly)
 	end
 	-- (A chat button fading: its column's strip with it, as the whole pass does:
 	-- the buttons' drawn alpha, their Opacity while hidden floor and all.
@@ -18471,7 +18484,7 @@ function ns.UpdateFadingFrames(elapsed)
 		end
 		personalPower.AfterFade(not personalPower.displayOn)
 	end
-	if left == 0 then
+	if left == 0 and not ns.questFocusFading then
 		ns.framesSettled = true
 		ns.framesFadeOnly = false
 	end

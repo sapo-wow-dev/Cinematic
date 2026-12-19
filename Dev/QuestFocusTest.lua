@@ -31,6 +31,7 @@ local HEIGHT_PLAY = 180
 local BIG = 3000
 
 local active -- { r, last, shots, lines, reveals }: the recording going
+local unforce -- (the pace step's hold on the other frames, let go)
 
 function ns.questFocusRecKeys(set)
 	local keys = {}
@@ -203,6 +204,30 @@ end
 
 local blockWatch -- (blocked actions, the height test's play)
 
+-- (The pace step's reads: each drawn quest block's alpha, by quest ID, from every
+-- section's usedBlocks; Steps.Num keeps a secret one out.)
+local function BlockAlphas()
+	local out, count = {}, 0
+	local tracker = _G.ObjectiveTrackerFrame
+	if type(tracker) ~= "table" or type(tracker.modules) ~= "table" then return out, 0 end
+	for _, section in ipairs(tracker.modules) do
+		if type(section) == "table" and type(section.usedBlocks) == "table" then
+			for _, group in pairs(section.usedBlocks) do
+				if type(group) == "table" then
+					for id, block in pairs(group) do
+						if type(id) == "number" and type(block) == "table" and block.GetAlpha then
+							local ok, alpha = pcall(block.GetAlpha, block)
+							alpha = ok and ns.TestSteps.Num(alpha) or nil
+							if alpha then out[id] = alpha count = count + 1 end
+						end
+					end
+				end
+			end
+		end
+	end
+	return out, count
+end
+
 ns.TestKit.Define({
 	name = "questfocus",
 	key = "questFocus",
@@ -222,6 +247,7 @@ ns.TestKit.Define({
 	putBack = function()
 		active = nil
 		ns.questFocusRec = nil
+		if unforce then unforce() end
 		if blockWatch then blockWatch:UnregisterAllEvents() end
 		return "the recording stopped"
 	end,
@@ -327,6 +353,87 @@ ns.TestKit.Define({
 				{ seconds = HEIGHT_PLAY, check = function() return GetTime() >= stopAt end })
 			blockWatch:UnregisterAllEvents()
 			r:Verdict(blocked == 0, ("%d blocked action(s) while you played"):format(blocked))
+		end },
+		-- (Self-running, hands off: one quest shown alone, then the focus ends while the other frames fade in
+		-- beside it. The other quests stopped part way for seconds then: the passes in between didn't tick the
+		-- focus (run q1690; offline Tools/offline/questfocuspace.lua). Asked by name: questfocus pace.)
+		{ key = "pace", title = "the other quests fade back at the fade's pace", seconds = 25, handsOff = true,
+			run = function(r)
+			if not ((r.arg or ""):find("pace") or Numbered(r)) then return r:Skip("questfocus pace runs this") end
+			local Steps = ns.TestSteps
+			local tracker = _G.ObjectiveTrackerFrame
+			if not (tracker and ns.TestQuestReveal and ns.FrameForcedTarget) then return r:Skip("no quest tracker here") end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			if not ns.PageOn("handleQuests") then return r:Skip("Quest tracker page off") end
+			local ids = {}
+			for id in pairs((BlockAlphas())) do ids[#ids + 1] = id end
+			table.sort(ids)
+			if #ids < 2 then return r:Skip(("%d quest(s) drawn in the tracker: two or more first"):format(#ids)) end
+			if not Steps.Cine(r, true) then return end
+			r:Set("questRevealOnProgress", true)
+			r:Set("questRevealOnlyThat", true)
+			r:Set("questRevealCollapse", false)
+			r:Set("questProgressCalm", false)
+			r:Set("questRevealTime", 30)
+			r:Prompt("Hands off, mouse away from the tracker: it shows one quest, then all of them.", nil, 15, nil, true)
+			-- (The action bars down and up as their keys would, Keybinds page: plain fades, which the passes in
+			-- between carry. Every frame at once, the minimap and others that can't go on alone kept whole passes
+			-- running and the case was never reached, run qa2d6.)
+			local forced
+			local was, wasOn = ns.FrameForcedTarget, ns.frameForceOn
+			local function Hook(entry, target)
+				if forced and entry.group == "bars" then return forced end
+				return was(entry, target)
+			end
+			unforce = function()
+				if ns.FrameForcedTarget == Hook then ns.FrameForcedTarget, ns.frameForceOn = was, wasOn end
+				ns.framesWake = "test"
+			end
+			ns.FrameForcedTarget, ns.frameForceOn = Hook, true
+			forced, ns.framesWake = 0, "test"
+			r:WaitStable(function()
+				local alpha = Steps.Num(tracker:GetAlpha())
+				return alpha and alpha < 0.05
+			end, 2, 12)
+			local before = Steps.Num(tracker:GetAlpha())
+			if not before or before >= 0.05 then
+				unforce()
+				return r:Skip("the tracker did not fade (alpha " .. Steps.Show(before) .. ")")
+			end
+			ns.TestQuestReveal(ids[1])
+			r:Sleep(3)
+			-- (The lowest of the other quests' blocks.)
+			local function Others()
+				local low
+				for id, alpha in pairs((BlockAlphas())) do
+					if id ~= ids[1] then low = math.min(low or alpha, alpha) end
+				end
+				return low
+			end
+			local shownAlpha, low = Steps.Num(tracker:GetAlpha()), Others()
+			if not (shownAlpha and shownAlpha > 0.9 and low and low < 0.1) then
+				unforce()
+				return r:Fail(("quest %d not shown alone: tracker alpha %s, others %s"):format(ids[1],
+					Steps.Show(shownAlpha), Steps.Show(low)))
+			end
+			local fade = ns.FadeInTime()
+			r:Set("questRevealOnlyThat", false)
+			forced, ns.framesWake = 1, "test"
+			local from, took, stepped, line = GetTime(), nil, false, {}
+			while GetTime() - from < 6 do
+				r:Sleep(0.1)
+				stepped = stepped or ns.framesFadeOnly == true
+				low = Others()
+				line[#line + 1] = ("%.1f=%s"):format(GetTime() - from, low and ("%.2f"):format(low) or "?")
+				if low and low >= 0.95 then took = GetTime() - from break end
+			end
+			unforce()
+			r:Log("others' lowest alpha by seconds: " .. table.concat(line, " "))
+			if not stepped then
+				return r:Skip("the passes in between never ran: the case was not reached")
+			end
+			r:Verdict(took ~= nil and took <= fade + 0.6, ("others back in %s, fade %.2f s, frames fading beside them")
+				:format(took and ("%.2f s"):format(took) or "more than 6 s", fade))
 		end },
 	},
 })
