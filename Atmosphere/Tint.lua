@@ -410,6 +410,14 @@ local function Look()
 	if db and ns.StyleOn("tintStyle", db) then return db end -- (and Enable Style's, Style loaded. Audit 2026-11-25)
 	return ns.DEFAULTS
 end
+-- The Time of day page's own settings (a phase's color and strength, the clock) are that page's, not the Zones
+-- page's: with the Zones switch off they still count, only the zone moods go (2026-12-18, the user: "the
+-- switches are the parts"). Look() handed back the defaults then, so a Night you made red drew the built-in one.
+-- Off for any other reason (Atmosphere or Style left out, an addon's own look) it is Look()'s answer as before.
+local function TimeLook()
+	if db and db.tintStyle == false then return db end
+	return Look()
+end
 
 -- No tint: one table, read only (ZoneTint made a new {1,1,1} each call, on
 -- every tint pass; /perf garbage 2026-12-03). The options page's getters
@@ -617,7 +625,7 @@ local function BlendZoneColor(elapsed, instant)
 end
 
 local function GetClockTime()
-	if Look().tintClock == "local" then
+	if TimeLook().tintClock == "local" then
 		local now = date("*t")
 		return now.hour, now.min
 	end
@@ -632,7 +640,7 @@ end
 
 -- A phase's colour: your own if you picked one, else the built-in.
 local function PhaseColor(name)
-	local look = Look()
+	local look = TimeLook()
 	return look.timePhaseColors and look.timePhaseColors[name] or DEFAULT_PHASE_COLOR[name]
 end
 
@@ -642,7 +650,7 @@ end
 -- NightKeepForOld writes it into their saves.)
 local DEFAULT_PHASE_STRENGTH = { Night = 0.4 } -- others: full
 local function PhaseStrength(name)
-	local look = Look()
+	local look = TimeLook()
 	return look.timePhaseStrength and look.timePhaseStrength[name] or DEFAULT_PHASE_STRENGTH[name] or 1
 end
 
