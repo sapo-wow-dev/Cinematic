@@ -79,6 +79,8 @@ the tree that run checked), so a fix that breaks something else shows at once.
 With --list it names them and runs nothing. Each run records its tree and
 failures in Tools/.cache/last-run.json.
 
+A check whose process dies of a corrupted heap (exit 0xc0000374) runs once more, and its line says so.
+
 Exit 1 on any FAIL. Needs lupa (pip install lupa) and luacheck in ~/bin.
 The game's folder: CINE_WOW, else C:/Program Files (x86)/World of Warcraft.
 """
@@ -561,6 +563,11 @@ def process_alive(pid):
         return False
 
 
+# A Lua check's process now and then dies of a corrupted heap, inside lupa's Lua 5.1, whatever it checks
+# (2026-12-19; the collector stops load.lua made were most of it, not all). That one way out runs once more.
+HEAP_CRASH = 0xC0000374
+
+
 class Job:
     """One check as a process: its name, command, how to read its output, and how many cores it keeps busy
     (a check that runs its own side by side, like the audit kit's matrices). last: started after every other
@@ -571,8 +578,10 @@ class Job:
         self.last, self.limit = last, limit
         self.key = key  # (a Lua check's key in Tools/reach.py's map; None for any other)
         self.proc = None
+        self.crashed = False  # (ended by HEAP_CRASH once, and was started again)
 
     def start(self, folder):
+        self.folder = folder
         # (Output to a file, not a pipe: a pipe nobody reads yet fills up and
         # stops the check.)
         self.started = time.time()
@@ -593,15 +602,26 @@ class Job:
             self.log.close()
             self.ok, self.output = False, "\n".join(tail)
             self.detail = "stopped after %.0f s: never finished (stuck?)" % self.seconds
+            if self.crashed:
+                self.detail += " (crashed once, %s: run again)" % hex(HEAP_CRASH)
             return True
         self.seconds = time.time() - self.started
         self.log.seek(0)
         output = self.log.read()
         self.log.close()
+        if not self.crashed and self.proc.returncode & 0xffffffff == HEAP_CRASH:
+            self.crashed = True
+            self.start(self.folder)
+            return False
         ok = self.proc.returncode == 0
         detail = ""
         if self.judge:
             ok, detail = self.judge(ok, output)
+        # (A process that crashed says nothing itself: a heap corruption read as a check stopping early.)
+        if not ok and self.proc.returncode not in (0, 1):
+            detail = "exit code %s: %s" % (hex(self.proc.returncode & 0xffffffff), detail)
+        if self.crashed:
+            detail += " (crashed once, %s: run again)" % hex(HEAP_CRASH)
         self.ok, self.output, self.detail = ok, output, detail
         return True
 
@@ -632,6 +652,18 @@ def record_failures(jobs, path=FAILURES):
     with open(path, "a", encoding="utf-8") as f:
         for name in failed:
             f.write("%s\t%s\t%s\n" % (time.strftime("%Y-%m-%d %H:%M"), head, name))
+
+
+def note_times(times, jobs):
+    """Each check's time for the next run's order and limits. A stopped check keeps its old one. A failed one
+    only ever raises it: one that crashed after 28 s set its own limit to the 3-minute least, and every later
+    run stopped it there (2026-12-19)."""
+    for job in jobs:
+        if job.detail.startswith("stopped after"):
+            continue
+        seconds = round(job.seconds, 1)
+        if job.ok or seconds > times.get(job.name, float("inf")):
+            times[job.name] = seconds
 
 
 def order(jobs, times):
@@ -1053,6 +1085,40 @@ def selftest():
     if left:
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(child)] if os.name == "nt" else ["kill", str(child)],
                        capture_output=True)
+    timed = {"ran": 100.0, "crashed": 100.0, "slower": 100.0, "hung": 100.0}
+    made = []
+    for name, ok, seconds, detail in (("ran", True, 30, ""), ("crashed", False, 28, ""), ("slower", False, 140, ""),
+                                      ("hung", False, 400, "stopped after 400 s"), ("new crash", False, 5, ""),
+                                      ("new", True, 7, "")):
+        job = Job(name, [])
+        job.ok, job.seconds, job.detail = ok, seconds, detail
+        made.append(job)
+    note_times(timed, made)
+    good = timed == {"ran": 30, "crashed": 100.0, "slower": 140, "hung": 100.0, "new": 7}
+    failed += 0 if good else 1
+    print("%s times kept: a crashed check can't shorten its own limit" % ("PASS" if good else "FAIL"))
+    crash = Job("crash", [PY, "-c", "import os; os._exit(3)"], judge_test)
+    run_jobs([crash], 2, folder)
+    good = not crash.ok and crash.detail.startswith("exit code 0x3: ")
+    failed += 0 if good else 1
+    print("%s a check that ends some other way than PASS or FAIL names its exit code" % ("PASS" if good else "FAIL"))
+    if os.name == "nt":
+        # (The first run of each leaves a mark; "once" passes its second, "twice" crashes again.)
+        dies = ("import os, sys\n"
+                "if sys.argv[2] == 'twice' or not os.path.exists(sys.argv[1]):\n"
+                "    open(sys.argv[1], 'w').close()\n"
+                "    os._exit(%d)\n"
+                "print('PASS ran')") % (HEAP_CRASH - 2 ** 32)
+        once, twice = (Job(n, [PY, "-c", dies, os.path.join(folder, n + ".mark"), n], judge_test)
+                       for n in ("once", "twice"))
+        run_jobs([once, twice], 2, folder)
+        good = (once.ok and once.detail == "1 checks passed (crashed once, 0xc0000374: run again)"
+                and not twice.ok and twice.detail.startswith("exit code 0xc0000374: ")
+                and twice.detail.endswith("(crashed once, 0xc0000374: run again)")
+                and not crash.crashed)
+        failed += 0 if good else 1
+        print("%s a check that dies of a corrupted heap runs once more, only that way out, and only once" % (
+            "PASS" if good else "FAIL"))
     kept_at = os.path.join(folder, "failures.tsv")
     passed = Job("fine", [])
     passed.ok = True
@@ -1365,8 +1431,7 @@ def main():
         began = time.time()
         times = read_times()
         run_jobs(order(jobs, times), CORES, scratch, {job: limit_for(job, times) for job in jobs})
-        # (A stopped check keeps its old time: its limit stays where it was.)
-        times.update({job.name: round(job.seconds, 1) for job in jobs if not job.detail.startswith("stopped after")})
+        note_times(times, jobs)
         os.makedirs(os.path.dirname(TIMES), exist_ok=True)
         with open(TIMES, "w", encoding="utf-8") as f:
             json.dump(times, f, indent=0, sort_keys=True)

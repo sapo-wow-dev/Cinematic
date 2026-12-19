@@ -35,12 +35,16 @@ return function(client, toc, onInstall)
 	-- The collector held off while a piece runs, so the KB it made is all
 	-- there (not less what a collection took back in the middle). A piece's
 	-- garbage is at most a few MB: held off per piece, never the whole load.
+	-- (Only for loadcost.lua's run, the one that shows the KB: stopping and restarting the collector
+	-- around every file and handler, with files loaded from the kept bytecode, corrupted the heap and
+	-- ended about 1 run in 4 of panelpagematrix with no message, exit 0xC0000374, 2026-12-19.)
 	local function Measure(fn, ...)
-		collectgarbage("stop")
+		local held = wow.timeModules
+		if held then collectgarbage("stop") end
 		local kb, at = collectgarbage("count"), clock()
 		local ok, err = pcall(fn, ...)
 		local ms, made = (clock() - at) * 1000, collectgarbage("count") - kb
-		collectgarbage("restart")
+		if held then collectgarbage("restart") end
 		return ok, err, ms, math.max(0, made)
 	end
 	local cost = { files = {}, events = {}, madeBy = {}, modules = {} }
