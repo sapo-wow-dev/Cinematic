@@ -473,6 +473,9 @@ end
 local cvars, getCVar = {}, _G.GetCVar
 _G.SetCVar = function(name, value) cvars[name] = value ~= nil and tostring(value) or nil end
 _G.GetCVar = function(name) return cvars[name] or getCVar(name) end
+-- (The card's Turn on asks first since 3cb5edac, 2026-12-18: accepted here, as a player's click on Accept,
+-- or the three game-option pages stayed on their card and checked nothing.)
+ns.AskGameSetting = function(_, apply) apply() end
 -- (The stand-in's addon count is nil: the Profiler page, turned on, counts
 -- the addons and threw. No addons in the lab: 0.)
 for _, owner in ipairs({ _G.C_AddOns or {}, _G }) do
@@ -850,6 +853,7 @@ local function RangePopups(entry)
 				ns.ReadSpellKeys = function() return setmetatable({}, { __index = function() return "s-5" end }) end
 				if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 			end
+			local scrolled = 0
 			-- (The page scrolled to the row, as a player's: each row is two lines now, so the lower
 			-- rows are past this window's bottom unscrolled, 2026-12-18.)
 			do
@@ -861,6 +865,7 @@ local function RangePopups(entry)
 					local range = pg.scroll:GetVerticalScrollRange() or 0
 					pg.scroll:SetVerticalScroll(math.min(range, math.max(0, child:GetTop() - anchor:GetTop() - 120)))
 					Flush(panel, SETTLE)
+					scrolled = pg.scroll:GetVerticalScroll() or 0
 				end
 			end
 			local ok, pop = pcall(ns.rangePlaceOpen, place, part == "press" and "range" or part)
@@ -880,7 +885,9 @@ local function RangePopups(entry)
 					local _, bottom = F.Rect(canvas.scroll)
 					vb = bottom
 				end
-				if b and vb and b < vb - 1 then
+				-- (The stand-in doesn't move a scrolled page's rows: the popup is drawn where the unscrolled row is,
+				-- so the scroll just made is added, or the last row (Sound) read 15 under the page, 2026-12-18.)
+				if b and vb and b + scrolled < vb - 1 then
 					findings[#findings + 1] = ("past: the popup below the page's bottom (%.0f under %.0f)"):format(b, vb)
 				end
 				local buttons = {}
