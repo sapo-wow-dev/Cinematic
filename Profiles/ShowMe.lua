@@ -126,6 +126,7 @@ local hoverDemo -- { startAt, rows, pointer, phase }
 -- up together, by their presets, 2026-12-18; the Action Bars row's eye and the
 -- shelf's tile: the Action bars group, below.)
 local UNIT_PRESETS = { player = true, target = true }
+local MockShow, MockSpot -- (the mock party's: below, after Heal Vision's tiles)
 local function HoverGroupRows(presets)
 	local groups = ns.GetHoverGroups and ns.GetHoverGroups() or {}
 	if presets then
@@ -156,10 +157,21 @@ end
 -- the group's first shown frame (in UIParent's units), and its name.
 -- (2026-11-20: the first shown frame could be the XP bar or the bags; no
 -- pointer was seen on the bar.)
+-- (The Buffs row: BuffFrame is a wide container, its middle is no buff: the pointer goes to the first
+-- icon shown. 2026-12-18, q8a9e's shot. One function made once, nothing per call.)
+local firstIcon
+local function PickIcon(button)
+	if not firstIcon and button.IsShown and button:IsShown() then firstIcon = button end
+end
 local function HoverSpot(rows)
 	local best
 	for _, entry in ipairs(ns.managed or {}) do
 		local frame = entry.frame
+		if entry.row == "buffs" and rows[entry.row] and ns.ForEachBuffIcon then
+			firstIcon = nil
+			ns.ForEachBuffIcon(PickIcon)
+			frame = firstIcon -- (none shown: this entry gives no spot)
+		end
 		if rows[entry.row] and frame and frame.GetCenter and ns.Reachable(frame)
 			and ns.Flag(frame:IsVisible()) then
 			local x, y = frame:GetCenter()
@@ -179,6 +191,7 @@ local function StopHoverDemo()
 	hoverDemo = nil
 	ns.SetOnUpdate(hoverFrame, nil)
 	if was.pointer then was.pointer:Hide() end
+	if was.mock then MockShow(false) end
 	ns.previewRows = nil
 	ns.framesWake = "mouseover demo"
 end
@@ -193,8 +206,10 @@ local function HoverStep()
 		d.phase = phase
 		ns.previewRows = phase == 2 and d.rows or NO_ROWS
 		ns.framesWake = "mouseover demo"
+		if d.mock then MockShow(phase == 2) end
 		if d.pointer then
-			local x, y, name = HoverSpot(d.rows)
+			local x, y, name
+			if d.mock then x, y, name = MockSpot() else x, y, name = HoverSpot(d.rows) end
 			d.spot = x and ("%s at %.0f, %.0f"):format(tostring(name), x, y) or "none found"
 			if phase == 2 and x then
 				d.pointer:ClearAllPoints()
@@ -220,9 +235,14 @@ function ns.MouseoverDemoState()
 		hoverPointer and hoverPointer:GetLeft() and ("%.0f, %.0f, strata %s, alpha %.2f"):format(hoverPointer:GetLeft(),
 			hoverPointer:GetTop(), hoverPointer:GetFrameStrata(), hoverPointer:GetEffectiveAlpha()) or nil
 end
-local function StartHoverDemo(presets)
+function ns.MouseoverPointer() return hoverPointer end -- (the tests': the pointer's frame)
+local function StartHoverDemo(presets, mockOK)
 	StopHoverDemo()
 	local rows = HoverGroupRows(presets)
+	-- (mockOK, the Party & Raid row: not in a group (frames of an empty raid are "visible", q8a9e), so the
+	-- demo's own five, as Heal Vision's, come up where the game's party frames go.)
+	local mock = mockOK and not (IsInGroup and IsInGroup() and rows and HoverSpot(rows)) or nil
+	if mock then rows = NO_ROWS end
 	if not rows then error("no mouseover group") end
 	if not hoverPointer then
 		-- (A pointer of its own, not the mouse: drawn over the faded frames,
@@ -236,10 +256,30 @@ local function StartHoverDemo(presets)
 		hoverPointer.art = art
 		hoverPointer:Hide()
 	end
-	hoverDemo = { startAt = GetTime(), rows = rows, pointer = hoverPointer }
+	hoverDemo = { startAt = GetTime(), rows = rows, pointer = hoverPointer, mock = mock }
 	if ns.WakeTickLook then ns.WakeTickLook("mouseover demo") end -- (the tick's full pace, ns.Pace)
 	ns.SetOnUpdate(hoverFrame, HoverStep)
 	HoverStep()
+end
+
+-- The Interface > Combat rows' eyes (2026-12-18, the user: a demo for each, like the Unit Frames
+-- one): the same demo, each with its own row's groups by preset. none: what to say when
+-- nothing of it is on the screen (a key of L). mock: Party & Raid, the demo's own party
+-- when you have none. Unit Frames and Action Bars keep mouseoverUnits and mouseover, above.
+local ROW_HOVER = {
+	mouseoverPrd = { presets = { prd = true }, none = "Your Personal Resource Display isn't on screen: turn it on in the game's settings." },
+	mouseoverParty = { presets = { party = true, raid = true }, mock = true },
+	mouseoverGamepad = { presets = { gamepad = true }, none = "Gamepad frames show only in gamepad mode." },
+	mouseoverBuffs = { presets = { buffs = true }, none = "None of your buffs are on screen." },
+}
+local function HoverBlocked(def)
+	if not (ns.ProfileChosen() and ns.AnyFramePageOn and ns.AnyFramePageOn()) then
+		return L["It brings back a faded frame: pick a level that fades your UI."]
+	end
+	if def.mock then return nil end
+	local rows = HoverGroupRows(def.presets)
+	if not rows then return L["No Mouseover group holds this."] end
+	if not HoverSpot(rows) then return L[def.none] end
 end
 
 -- Heal Vision: it works on the game's party and raid frames, which aren't
@@ -357,6 +397,26 @@ local function StartHealDemo(window)
 	end
 	healDemo = { startAt = GetTime(), tiles = tiles, hits = hits }
 	ns.SetOnUpdate(healStepFrame, HealStep)
+end
+-- The mock party of the Party & Raid row's eye (the Mouseover demo, above): Heal Vision's five,
+-- all at full health, up while the pointer is on them. Made on the first play, nothing runs.
+local MOCK_X, MOCK_Y = 24, 220 -- (where StartHealDemo puts them without a window)
+function MockShow(on)
+	if not on then
+		if healFrame and not healDemo then healFrame:Hide() end
+		return
+	end
+	for _, tile in ipairs(HealTiles()) do
+		tile:SetAlpha(1)
+		tile.health:SetValue(1)
+	end
+	healFrame:ClearAllPoints()
+	healFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", MOCK_X, -MOCK_Y)
+	healFrame:Show()
+end
+function ns.MockPartyShown() return healFrame ~= nil and healFrame:IsShown() end -- (the tests')
+function MockSpot()
+	return MOCK_X + 60, UIParent:GetHeight() - MOCK_Y - 14, L["Party frames"]
 end
 -- (For the tests: each member's { alpha, health } now, the tank's number,
 -- the frame, this play's damage dealer hits and the time into the demo; with
@@ -1035,6 +1095,11 @@ local DEMOS = {
 	duel = { seconds = DUEL_END, fade = true, start = StartDuelDemo, stop = StopDuelDemo,
 		running = function() return duelDemo ~= nil end },
 }
+for key, def in pairs(ROW_HOVER) do
+	DEMOS[key] = { seconds = HOVER_FADE + HOVER_SHOW + HOVER_AFTER + 1.5, fade = true,
+		start = function() StartHoverDemo(def.presets, def.mock) end, stop = StopHoverDemo,
+		switches = { "mouseover" }, blocked = function() return HoverBlocked(def) end }
+end
 -- (Visions left out, Modules.lua: their demos gone, so nothing offers them.)
 ns.ModuleLeftOut("visions", function()
 	for _, key in ipairs({ "vitals", "tele", "emote", "roll", "damage", "timeTitle", "cards", "recap", "deathVision" }) do
@@ -1217,6 +1282,7 @@ local CAM_SCENE = { afk = { "AFK", "afk" }, questCam = { "Quest", "quest" }, fli
 	cozy = { "Campfire", "cozy" }, vista = { "Stare", "vista" }, fish = { "Fishing", "fish" },
 	deathCam = { "Death", true }, walk = { "Walk", "walk" }, run = { "Run", "run" } }
 for key in pairs(CAM_SCENE) do IN_PROFILE[key] = { "cameraModes" } end
+for key in pairs(ROW_HOVER) do IN_PROFILE[key] = { "handleFrames", "mouseover" } end
 -- (Their demos: Cinematic's cameras on while they play, the scene ticked with
 -- a camera picked, and cameras outside CineMode (the welcome window keeps it
 -- off). Blank Slate has them all off: every camera's Test ran and nothing

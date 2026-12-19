@@ -284,5 +284,90 @@ ns.TestKit.Define({
 				r:Verdict(SettingsPanel:GetAlpha() == before, ("reopened: the window is whole (%.2f)"):format(SettingsPanel:GetAlpha()))
 				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			end },
+		-- The Interface > Combat rows' eyes (2026-12-18, the user: a demo for each row, like the Unit Frames
+		-- one; ShowMe.lua ROW_HOVER): each row's eye played from its row. Per row: its blocked line, its
+		-- groups' frames on screen, then the demo's phases: faded, the pointer on the group (a shot there),
+		-- faded again, ended. Party & Raid with no group plays its mock party. A row the game keeps off the
+		-- screen (Gamepad without a gamepad, Personal Resources off) must say why, not play.
+		{ key = "combat", title = "Combat rows' eyes: Personal Resources, Party & Raid, Gamepad Frames, Buffs & Debuffs", seconds = 60,
+			run = function(r)
+				pcall(ns.OpenCineModeOverview)
+				r:Sleep(1)
+				local canvas = OverviewBody()
+				if not canvas then return r:Fail("no Overview page") end
+				canvas.overviewPaint()
+				local rowOf = {}
+				for _, tile in ipairs(canvas.overviewTiles or {}) do
+					for _, row in ipairs(tile.rows) do rowOf[row.name] = row end
+				end
+				local SHOWN = { prd = true, party = true, raid = true, gamepad = true, buffs = true }
+				for _, group in ipairs(ns.GetHoverGroups and ns.GetHoverGroups() or {}) do
+					if SHOWN[group.preset] then
+						local up = {}
+						for _, key in ipairs(group.members or {}) do
+							for _, entry in ipairs(ns.managed or {}) do
+								if entry.row == key and entry.frame and entry.frame.IsVisible and entry.frame:IsVisible() then up[#up + 1] = key break end
+							end
+						end
+						r:Log(("group %s: %s, %d members, on screen: %s"):format(group.preset, group.off and "OFF" or "on",
+							#(group.members or {}), #up > 0 and table.concat(up, ",") or "none"))
+					end
+				end
+				for _, each in ipairs({ { "HUD:prd", "mouseoverPrd" }, { "HUD:party", "mouseoverParty" },
+					{ "Gamepad", "mouseoverGamepad" }, { "HUD:buffs", "mouseoverBuffs" } }) do
+					local row, demo = rowOf[each[1]], each[2]
+					if not row then
+						r:Log(each[1] .. ": no row on this client")
+					else
+						r:Verdict(row.eye ~= nil and row.eye.demo == demo, ("%s has its eye (%s)"):format(each[1], demo))
+						if row.eye then
+							row.goes:GetScript("OnEnter")(row.goes)
+							row.eye:Update()
+							local blocked = row.eye.blocked
+							r:Log(("%s: eye blocked = %s"):format(demo, tostring(blocked)))
+							if blocked then
+								r:Verdict(type(blocked) == "string" and #blocked > 5, ("%s blocked, and says why: %s"):format(demo, tostring(blocked)))
+								row.goes:GetScript("OnLeave")(row.goes)
+							else
+								row.eye:GetScript("OnClick")(row.eye)
+								r:Sleep(3.6)
+								local phase, pointer, spot, art, rect = ns.MouseoverDemoState()
+								r:Log(("%s: phase %s, pointer %s, spot %s, art %s, rect %s, mock party %s"):format(demo, tostring(phase),
+									tostring(pointer), tostring(spot), tostring(art), tostring(rect), tostring(ns.MockPartyShown and ns.MockPartyShown())))
+								r:Verdict(ns.ShowMeRunning(demo) and phase == 2 and pointer, ("%s: the pointer is on the group in the middle phase (phase %s)"):format(demo, tostring(phase)))
+								-- (Where the pointer is against what it should be on: the screen, and for Buffs the first icon
+								-- shown; Party & Raid with no group: the mock party, up. q8a9e: the pointer on a corner, then
+								-- on the middle of BuffFrame, and no mock party.)
+								local pointerFrame = ns.MouseoverPointer and ns.MouseoverPointer()
+								local Steps = ns.TestSteps
+								local left = pointerFrame and Steps.Num(pointerFrame:GetLeft())
+								local top = pointerFrame and Steps.Num(pointerFrame:GetTop())
+								r:Verdict(left ~= nil and top ~= nil and left >= 0 and left < UIParent:GetWidth() - 8 and top > 8,
+									("%s: the pointer is inside the screen (%s, %s of %.0f x %.0f)"):format(demo, tostring(left), tostring(top),
+										UIParent:GetWidth(), UIParent:GetHeight()))
+								if demo == "mouseoverParty" and not IsInGroup() then
+									r:Verdict(ns.MockPartyShown and ns.MockPartyShown(), "mouseoverParty: no group, so the mock party is up")
+								end
+								if demo == "mouseoverBuffs" and ns.ForEachBuffIcon then
+									local icon
+									ns.ForEachBuffIcon(function(button) if not icon and button:IsShown() then icon = button end end)
+									local il, ib, iw, ih = 0, 0, 0, 0
+									if icon then il, ib, iw, ih = icon:GetRect() end
+									r:Log(("first buff icon: %s"):format(icon and ("rect %.0f, %.0f, %.0f x %.0f"):format(il, ib, iw, ih) or "none shown"))
+									local scale = icon and icon:GetEffectiveScale() / UIParent:GetEffectiveScale() or 1
+									r:Verdict(icon ~= nil and left ~= nil and left >= il * scale - 4 and left <= (il + iw) * scale + 4,
+										"mouseoverBuffs: the pointer is on the first buff icon, across")
+								end
+								r:Shot(demo .. ": the pointer on the group", { behind = pointerFrame })
+								r:WaitFor("Waiting for the demo to end", { handsOff = true, check = function() return not ns.ShowMeRunning(demo) end })
+								r:Verdict(not (ns.MockPartyShown and ns.MockPartyShown()), demo .. ": ended, no mock party left up")
+								r:Verdict(SettingsPanel:GetAlpha() > 0.9, ("%s: the Settings window is back (%.2f)"):format(demo, SettingsPanel:GetAlpha()))
+								row.goes:GetScript("OnLeave")(row.goes)
+							end
+						end
+					end
+				end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			end },
 	},
 })

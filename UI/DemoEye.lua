@@ -65,6 +65,10 @@ end
 local EXTRA = {
 	screenEffects = { "Vignette", "Darkens the edges of the screen." },
 	mouseoverUnits = { "Mouseover", "Mouse over the spot where your unit frames sit and they come back, along with their group." },
+	mouseoverPrd = { "Mouseover", "Mouse over the spot where your personal resource bars sit and they come back." },
+	mouseoverParty = { "Mouseover", "Mouse over the spot where your party and raid frames sit and they come back. Without a group, a party of its own shows." },
+	mouseoverGamepad = { "Mouseover", "Mouse over the spot where your gamepad frames sit and they come back." },
+	mouseoverBuffs = { "Mouseover", "Mouse over the spot where your buffs sit and they come back." },
 	duel = { "Duel Vision", "In CineMode, the nameplates of players dueling near you show, every duel at once." },
 }
 function ns.DemoInfo(key)

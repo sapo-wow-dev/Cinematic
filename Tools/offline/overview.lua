@@ -507,7 +507,15 @@ do
 		end
 	end
 	Check(#wrong == 0 and have >= 8, ("eyes: %d rows have one, exactly the rows with a demo here (%d); wrong: %s"):format(have, wanted, table.concat(wrong, ",")))
-	Check(rowOf["HUD:prd"] ~= nil and rowOf["HUD:prd"].eye == nil, "eyes: Personal Resources has no demo, no eye")
+	-- (2026-12-18, the user: a demo for each Combat row like the Unit Frames one: the same Mouseover demo,
+	-- each row's own groups by preset; Party & Raid's has a party of its own when you have none.)
+	for page, demo in pairs({ ["HUD:prd"] = "mouseoverPrd", ["HUD:party"] = "mouseoverParty",
+		["Gamepad"] = "mouseoverGamepad", ["HUD:buffs"] = "mouseoverBuffs" }) do
+		local row = rowOf[page]
+		if row then
+			Check(row.eye and row.eye.demo == demo, "eyes: " .. page .. "'s plays " .. demo)
+		end
+	end
 	Check(rowOf["Screen Effects"] and rowOf["Screen Effects"].eye and rowOf["Screen Effects"].eye.demo == "screenEffects",
 		"eyes: the Screen Effects row's eye plays the vignette demo")
 	Check(rowOf["Tint"] and rowOf["Tint"].eye and rowOf["Tint"].eye.demo == "tint", "eyes: Tint's plays the tint demo")
@@ -522,6 +530,9 @@ do
 		for _, group in ipairs(ns.HOVER_GROUPS_DEFAULT) do seen[group.preset] = group end
 		Check(seen.player and seen.target and seen.bars and #seen.player.members > 0 and #seen.target.members > 0,
 			"eyes: the default groups the two demos pick by preset (bars, player, target) are there with members")
+		for _, preset in ipairs({ "prd", "party", "raid", "gamepad", "buffs" }) do
+			Check(seen[preset] and #seen[preset].members > 0, "eyes: the default " .. preset .. " group the Combat demos pick is there with members")
+		end
 	end
 	-- (Before the icon, a place kept on every row: the room is the eye's size or more. The stand-in's
 	-- frames have no positions: the Menu Lab's shots and its layout check read where they sit.)
