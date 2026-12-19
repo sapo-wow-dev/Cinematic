@@ -170,6 +170,12 @@ def menu_name(client, state):
     return "menu-lab-%s%s" % (client, "-" + tag if tag else "")
 
 
+def same_finding(line):
+    """A finding as the baseline compares it: a long list's "cut: 195 more" counts
+    its rows off screen, which every newly supported addon changes."""
+    return re.sub(r"(: cut: )\d+( more)$", r"\1N\2", line)
+
+
 def menu(client, state, update):
     """One Menu Lab: menu_dump.lua's pages drawn into out/<name>.html, its
     findings checked against menu-baseline-<name>.txt. Returns the new ones."""
@@ -206,8 +212,9 @@ def menu(client, state, update):
         print("  baseline saved: %d findings in %s" % (len(lines), os.path.relpath(base_path, ROOT)))
         return []
     base = set(open(base_path, encoding="utf-8").read().splitlines())
-    new = [line for line in lines if line not in base]
-    gone = [line for line in base if line and line not in set(lines)]
+    had, have = {same_finding(line) for line in base}, {same_finding(line) for line in lines}
+    new = [line for line in lines if same_finding(line) not in had]
+    gone = [line for line in base if line and same_finding(line) not in have]
     print("  %d findings: %d new, %d gone since the baseline" % (len(lines), len(new), len(gone)))
     for line in new:
         print("  NEW " + line)
