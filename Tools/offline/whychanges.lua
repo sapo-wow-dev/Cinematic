@@ -470,6 +470,8 @@ _, headingAll, saysAll = ns.ChangeLog()
 Check("fold: the fight is still found", headingAll:find("^Fights: 1") ~= nil and saysAll:find("OtherFader", 1, true),
 	headingAll .. " / " .. tostring(saysAll))
 Check("fold: 168 frames changed counted once each", foldW.changed == 168, foldW.changed)
+Check("fold: one context for it (its first), not 168", groupLine and groupLine.start and groupLine.start.fight ~= nil
+	and groupLine.finish == nil and groupLine.context and groupLine.burst == nil, groupLine and groupLine.context)
 -- Ours by the write's own words only: an addon's hook inside our call sets another value.
 clock = clock + 5
 before = reads
@@ -633,6 +635,109 @@ for _, each in ipairs(lines) do groups = groups + (each.group and 1 or 0) end
 Check("fold: 12 frames two seconds apart are not a burst", groups == 0 and #lines == 21, #lines)
 ns.RedrawChanges()
 ns.HideChanges()
+
+-- 14. Context on each line: the fight flag, the Calm Timer, our entry's fade, and the burst's
+-- timing (writes, bursts, the longest gap, whether the last write was secret). Read when a line
+-- is made or takes a write, never with the panel shut.
+if panel:GetScript("OnHide") then panel:GetScript("OnHide")(panel) end
+local inFight, calmCause, calmAgo = false, "fight", 3
+local calmCalls = 0
+InCombatLockdown = function() return inFight end -- luacheck: ignore 121
+local realCalm, realIn = ns.AfterFightCause, InCombatLockdown
+ns.AfterFightCause = function() calmCalls = calmCalls + 1 return calmCause, calmAgo end
+local c1, c2, c3 = TestFrame("WhyCtx1"), TestFrame("WhyCtx2"), TestFrame("WhyCtx3")
+local e1, e2, e3 = Entry(c1, "WhyCtx1"), Entry(c2, "WhyCtx2"), Entry(c3, "WhyCtx3")
+e1.alpha, e1.fadeTarget = 1, 1
+ns.ShowChanges(nil, true, true)
+local _, _, _, ctxPanel, ctxW = ns.ChangeLog()
+ctxPanel.clear:GetScript("OnClick")(ctxPanel.clear)
+local function LineOf(frame)
+	local _, _, _, _, cw = ns.ChangeLog()
+	local state = cw and cw.frames[frame]
+	for _, each in ipairs(ns.ChangeLog()) do
+		if state and each.frame == state.title and not each.refused then return each end
+	end
+end
+local function CopyText()
+	return ns.WhyCopyText()
+end
+-- A merged fade: its first write's state and its last, and how many writes.
+clock = clock + 100
+calmCalls = 0
+c1:SetAlpha(0.9)
+clock = clock + 0.1
+inFight, calmCause, calmAgo = true, nil, nil
+e1.alpha, e1.fadeTarget, e1.curveDrawn, e1.ease = 0.2, 0, true, { n = 1 }
+c1:SetAlpha(0.2)
+line = LineOf(c1)
+Check("context: a merged fade keeps the state of its first write and of its last", line and line.writes == 2 and line.start
+	and line.finish and line.start.fight == false and line.finish.fight == true and line.start.calm == "fight"
+	and line.finish.calm == nil and line.start.fade == 1 and line.finish.fade == 0.2 and line.start.curve == false
+	and line.finish.curve == true and line.finish.ease == 1, line and line.context)
+Check("context: read per line or merge, not more (two writes, two reads)", calmCalls == 2, calmCalls)
+Check("context: the text says start -> end", line and line.context:find("fight no -> yes", 1, true)
+	and line.context:find("calm fight 3 s -> none", 1, true) and line.context:find("fade 1.00 -> 0.20", 1, true)
+	and line.context:find("curve no -> yes", 1, true), line and line.context)
+Check("context: one burst, its length and last write plain", line and line.bursts == 1 and line.burst:find("2 writes over 0.10 s", 1, true)
+	and line.burst:find("last write plain", 1, true), line and line.burst)
+-- A dip: write, half a second, write: two bursts, the gap kept.
+inFight, calmCause, calmAgo = false, nil, nil
+e2.alpha = 0
+clock = clock + 5
+c2:SetAlpha(0)
+clock = clock + 0.05
+c2:SetAlpha(0.1)
+clock = clock + 0.5
+e2.alpha = 1
+c2:SetAlpha(1)
+line = LineOf(c2)
+Check("context: a dip (write, 0.5 s, write) is two bursts with the gap kept", line and line.writes == 3 and line.bursts == 2
+	and math.abs(line.gap - 0.5) < 0.001 and line.burst:find("2 bursts, longest gap 0.50 s", 1, true), line and line.burst)
+-- A secret write: the line says so, the context is still plain, no error.
+clock = clock + 5
+e3.alpha = 0.5
+c3:SetAlpha(0.5)
+clock = clock + 0.1
+local okSecret = pcall(function() c3:SetAlpha(SECRET) end)
+line = LineOf(c3)
+Check("context: a secret write: no error, the line says secret, the context is plain", okSecret and line and line.lastSecret
+	and line.burst:find("last write secret", 1, true) and line.context:find("fade 0.50", 1, true)
+	and not line.context:find("secret", 1, true), line and line.burst)
+-- Copy log: the context under each line, two spaces in; a refused line has none.
+clock = clock + 2
+ns.NoteBlocked("BadBars", "WhyCtx1:SetPointBase()")
+local text = CopyText()
+Check("copy: the context and the burst under each line", text and text:find("\n  fight no -> yes, calm fight 3 s -> none", 1, true)
+	and text:find("\n  2 writes over 0.10 s, 1 burst, longest gap 0.10 s, last write plain", 1, true), text)
+Check("copy: says the opacity and health aren't in it", text and text:find("read secret on this game", 1, true))
+local refusedLine
+for _, each in ipairs(ns.ChangeLog()) do refusedLine = refusedLine or (each.refused and each) end
+Check("copy: a refused line has no context", not refusedLine or refusedLine.context == nil)
+-- Caps unchanged, and nothing read with the panel shut.
+for i = 1, 260 do
+	clock = clock + 2
+	c1:SetAlpha((i % 2) * 0.5 + 0.2)
+end
+Check("caps: lines still 200 at most", #ctxW.lines <= 200, #ctxW.lines)
+ns.HideChanges()
+if ctxPanel:GetScript("OnHide") then ctxPanel:GetScript("OnHide")(ctxPanel) end
+calmCalls = 0
+c1:SetAlpha(0.33)
+c1:SetAlpha(0.66)
+Check("shut: no context read", calmCalls == 0 and ns.ChangeLog() == nil, calmCalls)
+-- A part left out (no Calm Timer function): no calm field, no error.
+ns.AfterFightCause = nil
+ns.ShowChanges(nil, true, true)
+local okNil = pcall(function()
+	clock = clock + 5
+	c2:SetAlpha(0.4)
+end)
+line = LineOf(c2)
+Check("context: no Calm Timer function: no calm field, no error", okNil and line and line.context and not line.context:find("calm", 1, true)
+	and line.context:find("fight ", 1, true), line and line.context)
+ns.AfterFightCause = realCalm
+ns.HideChanges()
+InCombatLockdown = realIn -- luacheck: ignore 121
 
 print(fails == 0 and "all checks passed" or (fails .. " check(s) failed"))
 os.exit(fails == 0 and 0 or 1)

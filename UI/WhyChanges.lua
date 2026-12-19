@@ -24,6 +24,9 @@
 -- STACKS_MAX a second at most; LINES_MAX lines kept; redrawn four times a
 -- second, only if something changed. Panel shut: the hooks stay till a
 -- /reload (they can't come off), a table read each.
+-- A line also reads its context (the fight flag, the Calm Timer, six fields of our own
+-- entry) when it is made or takes another write: after a change got past the compare,
+-- never per hook call; one small table per line, one more for its end.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("UI/WhyChanges.lua")
 local L = ns.L
@@ -192,7 +195,33 @@ end
 -- else changed it in between.
 -- (title: the frame's, in the frame log; nil on one row's log. Only a line of
 -- the same frame takes it.)
-local function AddLine(who, kind, value, title)
+-- What the frame was doing when a line was made (its start, s) and at its last write
+-- (its end, e): the plain fields of our own entry for it, the fight flag and the Calm
+-- Timer. Read when a line is made or takes another write (a change that got past the
+-- compare, after the stack read when there is one), never per hook call. Fields set
+-- every time, so a reused table never keeps an old one. Nothing here is secret: the
+-- entry's own fade is our number, not the frame's read.
+local BURST_GAP = 0.2 -- (seconds: a longer gap between two writes of a line starts another burst)
+local function Fill(t, state)
+	local entry = state.entry
+	t.fight = InCombatLockdown() and true or false
+	local cause = ns.AfterFightCause -- (nil: that part isn't loaded, no calm field)
+	if cause then t.calm, t.ago = cause() else t.calm, t.ago = nil, nil end
+	t.noCalm = cause == nil
+	if entry then
+		local fade, target = entry.alpha, entry.fadeTarget
+		t.fade, t.target = Known(fade) and fade or nil, Known(target) and target or nil
+		t.curve, t.share = entry.curveDrawn and true or false, entry.manaSecret ~= nil
+		local ease = entry.ease
+		t.ease = ease and Known(ease.n) and ease.n or 0
+		t.entry = true
+	else
+		t.fade, t.target, t.curve, t.share, t.ease, t.entry = nil, nil, nil, nil, nil, false
+	end
+	return t
+end
+
+local function AddLine(who, kind, value, title, state)
 	local now, lines = GetTime(), w.lines
 	local others = false
 	for i = #lines, math.max(1, #lines - 5), -1 do
@@ -200,6 +229,18 @@ local function AddLine(who, kind, value, title)
 		if line.kind == kind and line.frame == title then
 			if line.who == who and now - line.at <= MERGE and (kind ~= "show" or line.value == value) then
 				if others or line.passed then line.count = line.count + 1 end
+				local gap = now - line.at
+				if gap > line.gap then line.gap = gap end
+				if gap > BURST_GAP then line.bursts = line.bursts + 1 end
+				line.writes, line.lastSecret = line.writes + 1, value == nil and kind == "fade"
+				if state then
+					local e = line.e
+					if not e then
+						e = {}
+						line.e = e
+					end
+					Fill(e, state)
+				end
 				line.value, line.at, line.clock, line.passed = value, now, time(), nil
 				return line
 			end
@@ -207,7 +248,8 @@ local function AddLine(who, kind, value, title)
 		end
 	end
 	local line = { who = who, kind = kind, value = value, count = 1, at = now, clock = time(), seq = w.seq,
-		frame = title }
+		frame = title, first = now, writes = 1, bursts = 1, gap = 0, lastSecret = value == nil and kind == "fade",
+		s = state and Fill({}, state) or nil }
 	lines[#lines + 1] = line
 	w.seq = w.seq + 1
 	if #lines > (w.all and LINES_MAX_ALL or LINES_MAX) then table.remove(lines, 1) end
@@ -299,8 +341,9 @@ local function Fold(state, value, now)
 		end
 	end
 	for i = #lines, kept + 1, -1 do lines[i] = nil end
+	-- (Its context: the burst's first line's, made when it began; the fold has no writes of its own to count.)
 	group = { who = OURS, kind = "fade", value = burst.value or nil, count = 1, at = now, clock = time(), seq = w.seq,
-		group = true, states = burst.order, open = false, fillAt = 1 }
+		group = true, states = burst.order, open = false, fillAt = 1, s = burst.lines[1] and burst.lines[1].s or nil }
 	w.seq = w.seq + 1
 	lines[#lines + 1] = group
 	burst.group, burst.lines = group, nil
@@ -336,7 +379,7 @@ local function Note(state, kind, value)
 	end
 	local title = w.all and TitleOf(state) or nil
 	PassLines(who, kind, title)
-	local line = AddLine(who, kind, value, title)
+	local line = AddLine(who, kind, value, title, state)
 	if folding and w.burst and w.burst.lines then
 		local mine = w.burst.lines
 		if mine[#mine] ~= line then mine[#mine + 1] = line end
@@ -536,6 +579,44 @@ local function LineText(line)
 	return text
 end
 
+-- The context of a line, for Copy log and the row's tooltip (English only, till a release):
+-- "fight no, calm fight 3 s, fade 1.00 -> 0.00, ..." (start -> end where they differ), and
+-- the burst: "3 writes over 1.50 s, 2 bursts, longest gap 0.50 s, last write secret". Built
+-- only when asked for (a copy, a hover), never while recording. The frame's own opacity and
+-- health are secret on Forever, so they are not in it.
+local function YesNo(v) return v and "yes" or "no" end
+local CTX_FIELDS = {
+	{ "fight", function(c) return YesNo(c.fight) end },
+	{ "calm", function(c)
+		if c.noCalm then return nil end
+		return c.calm and ("%s %.0f s"):format(c.calm, c.ago or 0) or "none"
+	end },
+	{ "fade", function(c) return c.entry and (c.fade and ("%.2f"):format(c.fade) or "?") or nil end },
+	{ "target", function(c) return c.entry and (c.target and ("%.2f"):format(c.target) or "none") or nil end },
+	{ "curve", function(c) return c.entry and YesNo(c.curve) or nil end },
+	{ "ease", function(c) return c.entry and tostring(c.ease) or nil end },
+	{ "share", function(c) return c.entry and YesNo(c.share) or nil end },
+}
+local function ContextText(line)
+	local s, e = line.s, line.e
+	if not s then return nil end
+	local out = {}
+	for _, field in ipairs(CTX_FIELDS) do
+		local a = field[2](s)
+		if a then
+			local b = e and field[2](e)
+			out[#out + 1] = (b and b ~= a) and ("%s %s -> %s"):format(field[1], a, b) or ("%s %s"):format(field[1], a)
+		end
+	end
+	return table.concat(out, ", ")
+end
+local function BurstText(line)
+	if not line.writes or line.group then return nil end
+	if line.writes == 1 then return line.lastSecret and "1 write, secret" or "1 write" end
+	return ("%d writes over %.2f s, %d burst%s, longest gap %.2f s, last write %s"):format(line.writes,
+		line.at - line.first, line.bursts, line.bursts == 1 and "" or "s", line.gap, line.lastSecret and "secret" or "plain")
+end
+
 -- Recent's lines (WhyPanel.lua's ns.WhyMoment): a refused call, the first and
 -- again at 10, 100 and 1000 of them; and a frame fought over (Conflicts.lua's
 -- finder, always on: no hook of ours): found, then named or not. One line each,
@@ -703,8 +784,9 @@ local function Clock(at)
 	return at and date("%H:%M:%S", at) or ""
 end
 
-local function CopyLog()
-	if not w then return end
+-- The text Copy log shows (and the dev test reads: ns.WhyCopyText).
+local function CopyText()
+	if not w then return nil end
 	local lines = Lines()
 	local _, heading, text = Verdict(lines)
 	local out = { ("Cinematic %s, %s"):format(ns.Version and ns.Version() or "?",
@@ -728,9 +810,20 @@ local function CopyLog()
 			out[#out + 1] = ("%s  %s%s: %s"):format(Clock(line.clock), line.frame and (line.frame .. ", ") or "",
 				WhoText(line.who), LineText(line))
 		end
+		-- (Two spaces: a fold's names are four, and are counted as names.)
+		local context, burst = ContextText(line), BurstText(line)
+		if context then out[#out + 1] = "  " .. context end
+		if burst and context then out[#out + 1] = "  " .. burst end
 	end
-	ns.ShowReportText(L["Who changes it"], L["Press Ctrl+C to copy this, then paste it to us on Discord or in a bug report."],
-		table.concat(out, "\n"))
+	out[#out + 1] = ""
+	out[#out + 1] = "(The frame's own opacity and health read secret on this game: not in the log.)"
+	return table.concat(out, "\n")
+end
+ns.WhyCopyText = CopyText
+local function CopyLog()
+	local text = CopyText()
+	if not text then return end
+	ns.ShowReportText(L["Who changes it"], L["Press Ctrl+C to copy this, then paste it to us on Discord or in a bug report."], text)
 end
 
 local function Chip(index)
@@ -784,6 +877,21 @@ local function Line(index)
 		elseif self.state then
 			OpenFrame(self.state)
 		end
+	end)
+	-- (What the frame was doing: the line's context, built on the hover only.)
+	row:SetScript("OnEnter", function(self)
+		local line = self.line
+		local context = line and ContextText(line)
+		if not (context and GameTooltip) then return end
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:AddLine("What the frame was doing", 1, 0.82, 0)
+		GameTooltip:AddLine(context, 1, 1, 1, true)
+		local burst = BurstText(line)
+		if burst then GameTooltip:AddLine(burst, 0.7, 0.7, 0.7, true) end
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", function()
+		if GameTooltip then GameTooltip:Hide() end
 	end)
 	local rule = row:CreateTexture(nil, "ARTWORK")
 	rule:SetColorTexture(1, 1, 1, 0.08)
@@ -928,7 +1036,7 @@ function Draw()
 			local row = Row(LINE_HEIGHT)
 			local whoColor = WhoColor(line.who)
 			row.line, row.state = line, nil
-			row:EnableMouse(line.group and true or false)
+			row:EnableMouse((line.group or line.s) and true or false)
 			row.clock:SetText(Clock(line.clock))
 			if line.group then
 				row.who:SetText(("%s%s|r  %s%s|r"):format(Hex(GOLD), L["%d frames"]:format(#line.states), Hex(whoColor),
@@ -1286,7 +1394,8 @@ function ns.ChangeLog()
 			refused = line.refused, frame = line.frame, group = line.group and #line.states or nil, open = line.open,
 			filled = line.group and (line.fillAt or 1) - 1 or nil, fillFrames = line.fillFrames, fillWorst = line.fillWorst,
 			fillRead = line.fillRead, fillDraw = line.fillDraw, fillTrace = line.fillTrace,
-			fillFast = line.fillFast }
+			fillFast = line.fillFast, context = ContextText(line), burst = BurstText(line), start = line.s, finish = line.e,
+			at = line.first, lastAt = line.at, writes = line.writes, bursts = line.bursts, gap = line.gap, lastSecret = line.lastSecret }
 	end
 	local _, heading, text = Verdict(lines)
 	return out, heading, text, panel, w
