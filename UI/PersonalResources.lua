@@ -571,7 +571,9 @@ local function Sample(health, curve, powerType, powerCurve)
 	if not health then return UnitPowerPercent("player", powerType, false, curve) end
 	local answer = UnitHealthPercent("player", true, curve)
 	if powerCurve then
-		answer = Clamp(UnitPowerPercent("player", powerType, false, powerCurve), answer, 1)
+		-- (The clamp refused: health's answer alone, not none.)
+		local ok, higher = pcall(Clamp, UnitPowerPercent("player", powerType, false, powerCurve), answer, 1)
+		if ok then answer = higher end
 	end
 	return answer
 end
