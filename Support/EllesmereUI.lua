@@ -313,7 +313,85 @@ ns.WhenAddonLoads("EllesmereUI", function()
 	end)
 end)
 
+-- A 3D portrait is a PlayerModel, and a model doesn't take its frame's alpha:
+-- the face stayed up round a faded frame (a player, 2026-12-19; run q480f).
+-- EllesmereUI writes its own visibility alpha onto the model, never ours, and
+-- writes it back to 1 on a target change, so both SetAlphas are followed:
+--   player (the frame sits in a wrapper EllesmereUI fades): theirs x the frame's
+--   the others (it fades the frame itself): the lower of the two
+-- A secret alpha (low health) goes on as it is: no math on it.
+-- Cost: two or three reads and one SetAlpha per write to one of these frames or
+-- its model (fade steps, nothing at rest); with no 3D portrait, three reads.
+local FollowPortraits
+do
+	local FRAMES = { "Player", "Pet", "Target", "TargetTarget", "Focus", "FocusTarget" }
+	local theirs, followed, busy = {}, {}, false -- (model -> what EllesmereUI last wrote; it can be secret)
+
+	local function Secret(value) return issecretvalue and issecretvalue(value) end
+
+	local function Apply(frame, model)
+		local ours, was = frame:GetAlpha(), theirs[model]
+		local alpha
+		if not Secret(was) and was == 0 then
+			alpha = 0
+		elseif Secret(ours) then
+			alpha = ours
+		elseif Secret(was) then
+			if ours >= 1 then return end
+			alpha = ours
+		elseif frame._visWrap then
+			alpha = was * ours
+		else
+			alpha = math.min(was, ours)
+		end
+		busy = true
+		model:SetAlpha(alpha)
+		busy = false
+	end
+
+	-- The frame's model, followed from the first time it's there (made when the
+	-- portrait is first set to 3D).
+	local function Follow(frame)
+		local portrait = frame.Portrait
+		local backdrop = portrait and portrait.backdrop
+		local model = backdrop and backdrop._3d
+		if not model or followed[model] then return model end
+		followed[model] = true
+		theirs[model] = model:GetAlpha()
+		-- (Kept as it comes: Apply reads it only through Secret().)
+		ns.TimedHook("Support/EllesmereUI.lua", model, "SetAlpha", function(_, alpha)
+			if busy then return end
+			theirs[model] = alpha
+			Apply(frame, model)
+		end)
+		Apply(frame, model)
+		return model
+	end
+
+	function FollowPortraits()
+		local hooked = {}
+		local function Scan()
+			for _, unit in ipairs(FRAMES) do
+				local frame = _G["EllesmereUIUnitFrames_" .. unit]
+				if frame then
+					if not hooked[frame] then
+						hooked[frame] = true
+						ns.TimedHook("Support/EllesmereUI.lua", frame, "SetAlpha", function()
+							local model = Follow(frame)
+							if model then Apply(frame, model) end
+						end)
+					end
+					Follow(frame)
+				end
+			end
+		end
+		Scan()
+		ns.AddScanner(Scan)
+	end
+end
+
 ns.WhenAddonLoads("EllesmereUIUnitFrames", function()
+	FollowPortraits()
 	ns.FadeWithRows({
 		{ "player", "player", "EllesmereUIUnitFrames_Player", "EllesmereUIUnitFrames_Pet" },
 		{ "target", "target", "EllesmereUIUnitFrames_Target" },

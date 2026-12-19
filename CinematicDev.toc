@@ -616,3 +616,4 @@ Dev\SearchSpeedTest.lua
 Dev\UncoveredTest.lua
 Dev\ProfilerBoxTest.lua
 Dev\EuiBarCapsTest.lua
+Dev\EuiPortraitTest.lua

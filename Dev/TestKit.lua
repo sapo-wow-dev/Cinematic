@@ -946,6 +946,9 @@ local SECURE = {
 	-- this character, as after a Reload. prdlogin, 2026-12-11.)
 	logout = { label = "Log out", macro = "/logout" },
 	targetself = { label = "Target yourself", macro = "/target player" },
+	-- (One click for a target change: cleared, then you again. euiportrait.)
+	retarget = { label = "Retarget yourself", macro = "/cleartarget\n/target player" },
+	targetfocus = { label = "Target and focus yourself", macro = "/focus player\n/target player" },
 	-- (The gamepad gate's buttons: /console from a click on our secure
 	-- button turns the gamepad UI on, 0 blocked, the UI reloads by itself:
 	-- run q66f0 2026-12-05, rule forever.gamepad.interface-style-console-click.
@@ -1802,6 +1805,9 @@ function Run:WaitFor(text, opts)
 	self.waiting = { frame = waiter, ticker = ticker, answer = Done }
 	local started = GetTime()
 	local results = { coroutine.yield() }
+	-- (Its buttons go once it's answered: left up through the step's next
+	-- seconds, the user clicked one 27 times over, q75db.)
+	if opts.buttons then self:Buttons() end
 	Say(self, ("  got it after %.1f s: %s"):format(GetTime() - started, Shown(results[1])))
 	return unpack(results)
 end
