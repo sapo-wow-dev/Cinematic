@@ -56,6 +56,16 @@ local function CharWidth(c)
 	return 0.56
 end
 local function TextWidth(text, size, font)
+	-- (F.atlasText, the Emote Vision lab's: an inline atlas as its markup's width
+	-- at 12 pt, bigger with the font. A little over the game's, so a problem shows
+	-- here first: 24 and 36 against 21.7 and 34.1 at 100% and 150%, run q367d.)
+	local atlas = 0
+	if F.atlasText then
+		text = tostring(text or ""):gsub("|A:[^:|]+:%d+:(%d+)[^|]*|a", function(w)
+			atlas = atlas + tonumber(w) * size / 12
+			return ""
+		end)
+	end
 	size = size <= 10 and size or 10 + (size - 10) * 0.75
 	text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")
 	local width, line = 0, 0
@@ -85,7 +95,7 @@ local function TextWidth(text, size, font)
 			if low:find(key, 1, true) then fit = factor end
 		end
 	end
-	return math.max(width, line) * fit
+	return math.max(width, line) * fit + atlas
 end
 
 local function Scale(o)

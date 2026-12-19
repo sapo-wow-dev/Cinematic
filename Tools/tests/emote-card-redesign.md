@@ -90,3 +90,11 @@ Kit test: `emotefit`. Offline: `Tools/offline/emotelooks.lua`, the Emote Vision 
 - Asks in game (emotefit classic2): does the border draw, sharp and clear of the close button, buttons and drain line?
 - Run qd77b (emotefit classic2, Forever): 5 pass, 0 fail, errors +0. All 5 shots opened: the chipped gold border draws, clear of the close button, emotes and drain line at 100% and 150%. Retail not run.
 - Run qe24d (emotefit classic2, Forever, gamepad on): 5 pass, 0 fail, errors +0. All 5 shots opened: tan band, white strip, brown band, halves swapping at the bottom right. Drain line clear but tight above the inner band. Seen, not from this change: at 150% the A/X/Y icons overlap the row above. Retail not run.
+
+## Gamepad icons over the row above (2026-12-19)
+- Seen in qe24d (emotefit classic2): at text 150% the A, X and Y icons ran into the row above; every check passed. The game draws an inline atlas bigger with the font (the label's 24 x 24 is 36 at 18 pt, read from that run's button widths).
+- Fix: nameLink.pad.Fit (Visions/EmoteVision.lua) measures the icon as drawn and brings its markup down to the button's height (stacked rows: the row's). Every look uses it.
+- Check: Dev/EmoteCardChecks.lua fails an icon taller than its button. Offline, the lab has gamepad cases at 70, 100, 150% and draws the icon as the game does (F.atlasText): the old code failed on all 13 looks, the fix passes. emotefit now has gamepad = true and a control on classic2 (the full-size icon put back must fail).
+- q367d (Forever, emotefit, all 13 looks; run 1 of this fix): 66 pass, 0 fail, errors +0; all 65 shots opened: no icon past its button or into another row. The measured width is the drawn size: the full-size icon reads 21.7 at 100% and 34.1 at 150% (button 24 or 22 high), fitted it reads 22.7 (classic2) or 21.3 (parchment, bubble) at 150%. So at 100% nothing overlapped in game, even on 22-high buttons.
+- Seen in those shots, not from this fix: Classic (old) cuts the name at 150%; the loot window's and cosmetic toast's realm names are very small. The loot window's icon shrinks with its row's words (small on "You're welcome" at 150%).
+- Not run: Retail, keyboard (no icons: the code isn't reached).

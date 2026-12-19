@@ -2,4 +2,5 @@ classic / l150: note: the name "Someone Longername" is cut short (N wide, N room
 classic / line: note: shape: overlap: the line is cut short
 classic / line: note: the name "Someone Longername" is cut short (N wide, N room)
 classic / name: note: the name "Someone Longername-Tarren Mill" is cut short (N wide, N room)
+classic / pad150: note: the name "Someone Longername" is cut short (N wide, N room)
 classic / s150: note: the name "Someone Longername" is cut short (N wide, N room)

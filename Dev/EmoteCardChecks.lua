@@ -271,6 +271,20 @@ local function Shape(card, case)
 	return strict and #bad or 0
 end
 
+-- The pad's icon inside a button's name, as tall as it is drawn (it's square:
+-- its width alone, in the button's own font). The game draws an inline atlas
+-- bigger with the font (24 x 24 at 12 pt), so at 150% the icons ran into the
+-- row above while every width check passed (run qe24d, 2026-12-19). nil: none.
+local function IconHigh(text)
+	local words = text:GetText()
+	local icon = words and (words:match("|A.-|a") or words:match("|T.-|t"))
+	if not icon then return nil end
+	text:SetText(icon)
+	local high = (text.GetUnboundedStringWidth or text.GetStringWidth)(text)
+	text:SetText(words)
+	return high
+end
+
 -- One card measured: a line per button, and its problems counted.
 local function Measure(case, card)
 	local problems = 0
@@ -294,6 +308,10 @@ local function Measure(case, card)
 		local bad = {}
 		if need > wide - pad * 2 + SLACK then bad[#bad + 1] = ("name %.0f wider than its room %.0f"):format(need, wide - pad * 2) end
 		if cut then bad[#bad + 1] = "name cut short" end
+		local icon = IconHigh(text)
+		if icon and icon > box:GetHeight() + SLACK then
+			bad[#bad + 1] = ("icon %.0f tall in a button %.0f high: runs into the row above and below"):format(icon, box:GetHeight())
+		end
 		local rect = Rect(box)
 		if look ~= "wheel" and rect and area and (rect.left < area.left - SLACK or rect.right > area.right + SLACK
 			or rect.bottom < area.bottom - SLACK) then
@@ -315,8 +333,8 @@ local function Measure(case, card)
 			if nx * nx + ny * ny < (radius - SLACK) ^ 2 then bad[#bad + 1] = "covers the face" end
 		end
 		problems = problems + #bad
-		Say(("  %s: %s (button %.0f, name %.0f)%s"):format(#bad > 0 and "BAD" or "ok", word, wide, need,
-			#bad > 0 and (" - " .. table.concat(bad, "; ")) or ""))
+		Say(("  %s: %s (button %.0f x %.0f, name %.0f%s)%s"):format(#bad > 0 and "BAD" or "ok", word, wide, box:GetHeight(), need,
+			icon and (", icon %.1f"):format(icon) or "", #bad > 0 and (" - " .. table.concat(bad, "; ")) or ""))
 	end
 	-- (The name over the buttons: cut short with "..." when long; a note, not
 	-- counted.)

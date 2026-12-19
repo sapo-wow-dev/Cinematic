@@ -68,7 +68,34 @@ local function PutBack()
 	run = nil
 end
 
--- One style's four cards: sizes 100% and 150%, short and long emotes.
+-- The first button that shows a pad icon: its font string and words.
+local function IconButton(card)
+	for _, group in ipairs({ card.buttons or {}, card.words or {} }) do
+		for _, button in ipairs(group) do
+			local text = button:IsShown() and (button.text or (button.GetFontString and button:GetFontString()))
+			local words = text and text:GetText()
+			if words and words:find("^|[AT]") then return text, words end
+		end
+	end
+end
+
+-- The icon check's own control: the pad's icon put back at its full size, as
+-- the cards had it before 2026-12-19, must be found on a 150% card.
+local function Control(r, case, card, label)
+	local text, words = IconButton(card)
+	local raw = ns.PadButtonText and ns.PadButtonText("PAD1") or ""
+	if not text then return r:Fail(label .. ": no pad icon on the card, so the icon check saw nothing") end
+	if raw == "" then return r:Fail(label .. ": the game names no icon for the bottom face button") end
+	text:SetText(raw .. " " .. words:gsub("^|[AT].-|[at] ", ""))
+	local found
+	ns.EmoteCardChecks.Measure(case, card, function(line)
+		if line:find("tall in a button", 1, true) then found = found or line end
+	end)
+	text:SetText(words)
+	r:Verdict(found ~= nil, label .. ": control, the full-size icon is found: " .. tostring(found))
+end
+
+-- One style's cards: sizes 100% and 150%, short and long emotes.
 local function Style(look)
 	return function(r)
 		if InCombatLockdown() then return r:Skip("in a fight: the cards wait for out of one") end
@@ -98,10 +125,13 @@ local function Style(look)
 				if card and card:IsShown() then
 					local problems = ns.EmoteCardChecks.Measure(case, card, Say)
 					r:Verdict(problems == 0, ("%s: %d problem(s)"):format(label, problems))
+					if not IconButton(card) then r:Fail(label .. ": no pad icon on the card") end
 					-- (The test's box out of the card's shot, as the old run had it.)
 					if ns.PadTestBoxHide then ns.PadTestBoxHide() end
 					r:Shot(label, { behind = card })
 					if ns.padTestBox then ns.padTestBox:Show() end
+					-- (On the card that had it: a look that shrinks its words shrinks the icon with them.)
+					if n == 4 and look == "classic2" then Control(r, case, card, label) end
 				elseif card then
 					r:Fail(label .. ": card gone before it could be measured")
 				elseif errors > 0 then
@@ -140,6 +170,8 @@ ns.TestKit.Define({
 	title = "Emote button test",
 	about = "Emote Vision's buttons fit their names in every card style, sizes 100% and 150%; nothing to do",
 	needs = "Out of a fight",
+	-- (The face button icons are on the buttons only in gamepad mode.)
+	gamepad = true,
 	files = { "Visions/EmoteVision.lua", "Skin.lua" },
 	context = function()
 		return ("emote cards: %d, locale %s, text scale %s, pad %s"):format(#LOOKS * #SIZES * #SETS, tostring(GetLocale()),

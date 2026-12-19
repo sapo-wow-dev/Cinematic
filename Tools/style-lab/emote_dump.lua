@@ -19,6 +19,7 @@ local ToJson = dofile("Tools/style-lab/json.lua")
 F.fontFit = { arialn = 0.75 }
 -- (Heights, same run: a line is as high as its font, 10 -> 10.0, 18 -> 18.3, 24 -> 24.2.)
 F.fontHeight = true
+F.atlasText = true
 local client, outPath, only = ...
 client, outPath = client or "forever", outPath or "Tools/style-lab/out/emote.json"
 
@@ -64,6 +65,10 @@ local CASES = {
 	{ id = "ach", name = "100%, the Well done card", size = 1, emotes = { "CONGRATULATE", "CHEER", "APPLAUD" },
 		who = "Aelwyn", kind = "Achievement", line = "earned Explore Elwynn Forest" },
 	{ id = "one", name = "100%, one emote", size = 1, emotes = { "WAVE" }, line = "waves at you.", who = "Pip" },
+	-- (Gamepad mode: the first three buttons wear the pad's face button icons.)
+	{ id = "pad70", name = "70%, gamepad icons", size = 0.7, emotes = LONG, pad = true },
+	{ id = "pad100", name = "100%, gamepad icons", size = 1, emotes = LONG, pad = true },
+	{ id = "pad150", name = "150%, gamepad icons", size = 1.5, emotes = LONG, pad = true },
 }
 
 if ns.EmoteCardChecks == nil then error("Dev/EmoteCardChecks.lua is not loaded (CinematicDev.toc)") end
@@ -75,6 +80,11 @@ local function ShowCase(look, case)
 	-- win over it, run q6936's cosmetic card after the loot window's.)
 	local old = ns.EmoteVisionCard()
 	if old then old.name:SetWidth(0) old.line:SetWidth(0) end
+	ns.IsGamePadOn = function() return case.pad == true end
+	ns.PadButtonText = function(key)
+		local letter = ({ PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y" })[key]
+		return letter and ("|A:Gamepad_Ltr_" .. letter .. "_64:24:24|a") or ""
+	end
 	ns.EmoteOpt = function(key)
 		if key == "emoteVisionLook" then return look end
 		if key == "emoteVisionPortrait" then return not case.bare end

@@ -1532,6 +1532,20 @@ function nameLink.pad.Hint()
 	card.padHint:SetText(text or "")
 	card.padHint:SetShown(text ~= nil)
 end
+-- icon (the pad's button as markup) no taller than high, in text's font: the
+-- game draws an inline icon bigger with the font, so at 150% A, X and Y ran
+-- into the row above (run qe24d). Measured as drawn (it's square: its width),
+-- then its markup's two sizes brought down by the same share. A plain letter
+-- is left as it is. Only with the pad on: three measures a card.
+function nameLink.pad.Fit(text, icon, high)
+	text:SetText(icon)
+	local drawn = text:GetUnboundedStringWidth()
+	if not (drawn and drawn > high) then return icon end
+	local share = high / drawn
+	return (icon:gsub("(|A:[^:|]+:)(%d+):(%d+)", function(head, h, w)
+		return head .. math.floor(h * share) .. ":" .. math.floor(w * share)
+	end))
+end
 -- With the card up: binds only the grab button, the face buttons kept for
 -- these card buttons (in order) till it's pressed.
 function nameLink.pad.Bind(list)
@@ -1951,13 +1965,14 @@ end
 
 -- One button in the style's look: its panel button (panelButton) or word
 -- (word), labeled text, its width set; the other one hidden. Gives it.
-local function StyleButton(style, look, panelButton, word, text)
+local function StyleButton(style, look, panelButton, word, text, icon)
 	panelButton:Hide()
 	word:Hide()
 	local button
 	if style.buttons == "panel" then
 		button = panelButton
 		StyleText(button:GetFontString(), look)
+		if icon then text = nameLink.pad.Fit(button:GetFontString(), icon, BUTTON_H) .. " " .. text end
 		button:SetText(text)
 		-- (fit: as wide as its name, the wheel's, not all the same width; the
 		-- others all BUTTON_W, wider for a name that wouldn't fit in it)
@@ -1967,6 +1982,8 @@ local function StyleButton(style, look, panelButton, word, text)
 	else
 		button = word
 		StyleText(button.text, look, style.outline)
+		-- (As high as its button below, or its row where the look stacks them.)
+		if icon then text = nameLink.pad.Fit(button.text, icon, style.stack and style.stack.h or BUTTON_H - 2) .. " " .. text end
 		button.text:SetText(text)
 		Color(button.text, style.link)
 		local tab, box, pill = style.buttons == "tab", style.buttons == "box", style.buttons == "pill"
@@ -2011,8 +2028,7 @@ local function EmoteButtons(style, emotes, look)
 		local token = emotes[i]
 		if token then
 			local glyph = padOn and i <= #nameLink.pad.keys and nameLink.pad.Label(nameLink.pad.keys[i]) or ""
-			local text = glyph ~= "" and (glyph .. " " .. EmoteName(token)) or EmoteName(token)
-			local button = StyleButton(style, look, card.buttons[i], card.words[i], text)
+			local button = StyleButton(style, look, card.buttons[i], card.words[i], EmoteName(token), glyph ~= "" and glyph or nil)
 			button.token = token
 			list[#list + 1] = button
 		else
