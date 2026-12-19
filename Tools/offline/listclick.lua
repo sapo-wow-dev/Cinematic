@@ -344,6 +344,135 @@ if rootButton then
 	list:CreateCategories()
 end
 
+-- The controller's A opens a closed line (2026-12-19, menu.pad): stood in for
+-- are the game's cursor, the override binding, the secure button's click and
+-- the arrow's own click (flag flipped, list made again).
+do
+	local cursor, key, padOn = nil, nil, true
+	-- (The stand-in sets no global for a named frame, nor keeps attributes.)
+	local Create = CreateFrame
+	CreateFrame = function(kind, name, ...)
+		local f = Create(kind, name, ...)
+		if name == "CinematicPadOpen" then
+			local attrs = {}
+			f.SetAttribute = function(_, k, v) attrs[k] = v end
+			f.GetAttribute = function(_, k) return attrs[k] end
+			_G[name] = f
+		end
+		return f
+	end
+	SmartNavigation = { GetCurrentButton = function() return cursor end }
+	SetOverrideBindingClick = function(_, _, _, name) key = name end
+	ClearOverrideBindings = function() key = nil end
+	ns.GamepadUIOn = function() return padOn end
+	local function PressA()
+		if key ~= "CinematicPadOpen" then return false end
+		_G.CinematicPadOpen:GetAttribute("clickbutton"):Click()
+		return true
+	end
+	local function Arrows()
+		list.ScrollBox:ForEachFrame(function(b)
+			if not b.Toggle then return end
+			b.Toggle:SetScript("OnClick", function()
+				local c = b.elementData.data.category
+				c:SetExpanded(not c:IsExpanded())
+				list:CreateCategories()
+			end)
+			b.Toggle.Click = function(self) self:GetScript("OnClick")(self) end
+		end)
+	end
+	local function Fresh()
+		Click(page)
+		Click(style)
+		group.expanded = false
+		list:CreateCategories()
+		Arrows()
+		local was = cursor
+		cursor = nil
+		ns.TestPadAim(false) -- (nothing under the cursor: gives a binding back)
+		cursor = was and ButtonOf(group)
+	end
+
+	Fresh()
+	cursor = ButtonOf(group)
+	cursor:GetScript("OnEnter")(cursor)
+	Check("pad: cursor on a closed line, A is ours (bound as it enters)", key == "CinematicPadOpen", key)
+	Check("pad: one A opens it", PressA() and Drawn(group.subcategories[1]))
+	ns.TestPadAim(true)
+	Check("pad: on the open line A is the game's", key == nil, key)
+
+	Fresh()
+	group.expanded = true -- (marked open, nothing under it: what run qea2d saw)
+	ns.TestPadAim(false)
+	PressA()
+	Check("pad control (flag left): the first A only closes it (the bug)", not Drawn(group.subcategories[1]))
+	Fresh()
+	group.expanded = true
+	ns.TestPadAim(true)
+	Check("pad: marked open with nothing drawn, one A opens it", PressA() and Drawn(group.subcategories[1]))
+
+	Fresh()
+	ns.TestPadAim(true)
+	cursor = cursor.Toggle
+	ns.TestPadAim(true)
+	Check("pad: cursor on the arrow, A is the game's", key == nil, key)
+	cursor = ButtonOf(group)
+	ns.TestPadAim(true)
+	cursor:GetScript("OnLeave")(cursor)
+	Check("pad: cursor leaves, A given back", key == nil, key)
+	ns.TestPadAim(true)
+	cursor = ButtonOf(page)
+	ns.TestPadAim(true)
+	Check("pad: a plain page line, A is the game's", key == nil, key)
+	cursor = ButtonOf(group)
+	padOn = false
+	ns.TestPadAim(true)
+	Check("pad: gamepad UI off, nothing bound", key == nil, key)
+	padOn = true
+	combat = true
+	ns.TestPadAim(true)
+	Check("pad: in a fight nothing is bound", key == nil, key)
+	combat = false
+	cursor = nil
+	ns.TestPadAim(true)
+end
+
+-- A page not built yet waits out a fight with the gamepad UI on (2026-12-19).
+do
+	local held = ns.HeldPages
+	local padOn = true
+	ns.GamepadUIOn = function() return padOn end
+	local tile = ns.TestLineCategory and ns.OpenFirstTabs
+	Check("held: the menu's parts are there", held ~= nil and tile ~= nil)
+	local Create = CreateFrame
+	local frames = 0
+	CreateFrame = function(...) frames = frames + 1 return Create(...) end
+	combat = true
+	ns.ShowHubPage("HUD:units")
+	local hub = next(held.hubs)
+	Check("held: in a fight an unbuilt page waits", hub ~= nil and hub.held ~= nil, hub and hub.held and hub.held.english)
+	Check("held: nothing made for it", frames == 0, frames .. " frames")
+	Check("held: its line says so", hub ~= nil and hub.heldNote:IsShown() and true)
+	combat = false
+	held:GetScript("OnEvent")(held, "PLAYER_REGEN_ENABLED")
+	Check("held: the fight over, nothing waits", next(held.hubs) == nil and hub ~= nil and not hub.heldNote:IsShown())
+	if hub then
+		local shown = hub.current
+		combat = true
+		if shown then ns.ShowHubPage(shown.english) end
+		Check("held: a page shown before is not held in a fight", next(held.hubs) == nil)
+		combat = false
+	end
+	padOn = false
+	combat = true
+	frames = 0
+	ns.ShowHubPage("HUD:prd")
+	Check("held: gamepad UI off, built in a fight as before", next(held.hubs) == nil)
+	Check("held control: that page does make frames when built", frames > 0, frames .. " frames")
+	combat, padOn = false, true
+	CreateFrame = Create
+end
+
 -- In a fight: no list made by a click on a folded group (Fold waits for the end).
 Click(page)
 Click(style)

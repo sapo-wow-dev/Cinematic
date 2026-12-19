@@ -4259,6 +4259,9 @@ do
 			end
 			if (isOurs or isRoot) and not button.cineFoldHooked then
 				button.cineFoldHooked = true
+				-- (The controller's A: aimed as its cursor enters, given back as it leaves.)
+				button:HookScript("OnEnter", menu.pad.Enter)
+				button:HookScript("OnLeave", menu.pad.Release)
 				button:HookScript("PreClick", function(self)
 					local live = {}
 					for _, each in pairs(subpages) do
@@ -4389,6 +4392,87 @@ do
 		pcall(menu.PaintArrows)
 		C_Timer.After(0, function() pcall(menu.PaintArrows) end)
 	end
+	-- The controller's A opens a closed line of ours (2026-12-19, the user:
+	-- "pressing A expands the selected row"). The game's A on a line only picks
+	-- its page. While the controller's cursor is on a line of ours with an arrow
+	-- and nothing drawn under it, A is bound over the game's to a secure button
+	-- that clicks that arrow, so the game's own code opens it and makes the list
+	-- (ours never does: blocked in fights). Any other time A is the game's. Out
+	-- of fights only. Tools/tests/gamepad-left-list-fold.md, run qea2d.
+	menu.pad = {}
+	function menu.pad.Release()
+		local pad = menu.pad
+		if pad.bound and not InCombatLockdown() then
+			ClearOverrideBindings(pad.owner)
+			pad.bound = nil
+		end
+	end
+	-- (Is a line under pad.asked in the list: what shows, whatever its flag says.)
+	function menu.pad.Look(data)
+		local inner = type(data) == "table" and data.data
+		local category = type(inner) == "table" and inner.category
+		if category and category.GetParentCategory and category:GetParentCategory() == menu.pad.asked then
+			menu.pad.drawn = true
+		end
+	end
+	function menu.pad.Make()
+		local pad = menu.pad
+		local owner = CreateFrame("Frame", nil, SettingsPanel)
+		owner:SetScript("OnHide", pad.Release)
+		-- (Fires before the lockdown: the game's A is back for the whole fight.)
+		owner:RegisterEvent("PLAYER_REGEN_DISABLED")
+		owner:SetScript("OnEvent", pad.Release)
+		local button = CreateFrame("Button", "CinematicPadOpen", UIParent, "SecureActionButtonTemplate")
+		button:SetAttribute("type", "click")
+		button:SetAttribute("useOnKeyDown", true)
+		button:RegisterForClicks("AnyDown")
+		pad.owner, pad.button = owner, button
+	end
+	-- settle: true from the look every 0.15 s, false from the cursor entering a
+	-- line (inside the game's pick, before it has made its list).
+	-- Cost: the cursor's frame read; on a closed line of ours, one walk of the
+	-- list's lines. No garbage.
+	function menu.pad.Aim(settle)
+		local pad = menu.pad
+		if InCombatLockdown() then return end
+		local nav, panel = _G.SmartNavigation, SettingsPanel
+		if not (ns.GamepadUIOn() and nav and nav.GetCurrentButton and panel and panel:IsShown()) then
+			return pad.Release()
+		end
+		local line, onArrow = nav:GetCurrentButton(), false
+		local parent = line and line.GetParent and line:GetParent()
+		if parent and parent.Toggle == line then line, onArrow = parent, true end
+		local category = line and line.GetElementData and LineCategory(line)
+		if not (category and line.Toggle and line.Toggle:IsShown() and menu.ours
+			and (menu.ours[category] or category == ns.settingsCategory)) then
+			return pad.Release()
+		end
+		local list = panel.GetCategoryList and panel:GetCategoryList()
+		local provider = list and list.ScrollBox and list.ScrollBox:GetDataProvider()
+		if not provider then return pad.Release() end
+		pad.asked, pad.drawn = category, false
+		provider:ForEach(pad.Look)
+		if pad.drawn then return pad.Release() end
+		-- (Marked open with nothing under it, left by our fold as the line was
+		-- picked: the arrow would only close it, so A took two presses, run qea2d.)
+		if settle and category.IsExpanded and category:IsExpanded() then
+			category:SetExpanded(false)
+			ns.padOpenCleared = (ns.padOpenCleared or 0) + 1 -- (for the test)
+		end
+		-- (On the arrow itself the game's A clicks it already.)
+		if onArrow then return pad.Release() end
+		if pad.bound == line.Toggle then return end
+		if not pad.button then pad.Make() end
+		pad.button:SetAttribute("clickbutton", line.Toggle)
+		ClearOverrideBindings(pad.owner)
+		SetOverrideBindingClick(pad.owner, true, _G.GAMEPAD_FACE_BOTTOM or "PAD1", "CinematicPadOpen", "LeftButton")
+		pad.bound = line.Toggle
+	end
+	function ns.TestPadAim(settle) menu.pad.Aim(settle) end -- (listclick.lua)
+	function menu.pad.Enter()
+		local ok, err = pcall(menu.pad.Aim, false)
+		if not ok and ns.Log then ns.Log("error", "left list gamepad A: " .. tostring(err)) end
+	end
 	function menu.AutoFold()
 		-- (The list made again: painted at once, not at the next look.)
 		local list = SettingsPanel and SettingsPanel.GetCategoryList and SettingsPanel:GetCategoryList()
@@ -4405,6 +4489,7 @@ do
 				if wait > 0 then return end
 				wait = 0.15
 				local ok, err = pcall(menu.PaintArrows)
+				if ok then ok, err = pcall(menu.pad.Aim, true) end
 				if not ok and not menu.arrowError then
 					menu.arrowError = true
 					if ns.Log then ns.Log("error", "left list arrows: " .. tostring(err)) end
@@ -5634,8 +5719,42 @@ do
 		tile.icon:SetDesaturated(not lit)
 	end
 
+	-- A page not built yet isn't built in a fight with the gamepad UI on
+	-- (2026-12-19): a frame made with Options up has the controller's cursor
+	-- refresh its buttons under our code, "Interface action failed" lines (110,
+	-- run q0616). A line in its place; the page opens as the fight ends. A page
+	-- shown before is shown as ever. Cost: a flag read on each pick.
+	menu.held = CreateFrame("Frame")
+	menu.held.hubs = {}
+	ns.HeldPages = menu.held -- (listclick.lua)
+	function menu.held.Back(hub)
+		local tile = hub.held
+		hub.held, menu.held.hubs[hub] = nil, nil
+		hub.heldNote:Hide()
+		Light(Lit(tile), false)
+		if hub.current then
+			hub.current.canvas:Show()
+			Light(Lit(hub.current), true)
+		end
+		return tile
+	end
+	function menu.held.Hold(tile)
+		local hub = tile.hub
+		if hub.current then
+			hub.current.canvas:Hide()
+			Light(Lit(hub.current), false)
+		end
+		hub.held, menu.held.hubs[hub] = tile, true
+		ns.pagesHeld = (ns.pagesHeld or 0) + 1 -- (for the test)
+		Light(Lit(tile), true)
+		hub.heldNote:Show()
+		menu.held:RegisterEvent("PLAYER_REGEN_ENABLED")
+	end
+
 	local function Select(tile)
 		local hub = tile.hub
+		if hub.held then menu.held.Back(hub) end
+		if not tile.made and InCombatLockdown() and ns.GamepadUIOn() then return menu.held.Hold(tile) end
 		if hub.current == tile then return end
 		local run = ns.StartPageRun(tile.english)
 		local previous = hub.current
@@ -5689,7 +5808,15 @@ do
 		-- (Its line in the left list lit, its groups open: menu.MarkLine.)
 		if menu.MarkLine then menu.MarkLine(hub.name, tile.english, tile.tabOf) end
 		if ns.PadRescan then ns.PadRescan() end -- (the cursor's list, Skin.lua)
+		tile.made = true
 	end
+	menu.held:SetScript("OnEvent", function(self)
+		self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+		for hub in pairs(self.hubs) do -- (cleared as we go: allowed for the key at hand)
+			local tile = menu.held.Back(hub)
+			if hub.frame:IsVisible() then Select(tile) end
+		end
+	end)
 
 	-- An icon's first tab: its Show in list's (icon.showIn, ns.ShowInTabs) first under it, the
 	-- user 2026-12-03: Style > Nameplates in the left list opened Default, Quick is first. Else
@@ -5709,6 +5836,7 @@ do
 	function ns.OpenFirstTabs(icon)
 		local tab = ns.FirstHubTab(icon)
 		Select(tab)
+		if tab.hub.held == tab then return end -- (not built in this fight)
 		local rows = tab.canvas and tab.canvas.content and tab.canvas.content.firstTabs
 		for i = 1, rows and #rows or 0 do rows[i]() end
 	end
@@ -5743,6 +5871,11 @@ do
 		hub.host = CreateFrame("Frame", nil, frame)
 		hub.host:SetPoint("TOPLEFT", 0, -EDGE)
 		hub.host:SetPoint("BOTTOMRIGHT")
+		-- (In a page's place while it waits for the fight's end, menu.held: made now, out of the fight.)
+		hub.heldNote = hub.host:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		hub.heldNote:SetPoint("TOP", 0, -40)
+		hub.heldNote:SetText(L["This page opens when the fight ends."])
+		hub.heldNote:Hide()
 		-- A line between the icons and the page, for its content to scroll under.
 		local divider = frame:CreateTexture(nil, "ARTWORK")
 		divider:SetHeight(1)
