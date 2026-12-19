@@ -809,6 +809,24 @@ do
 	Check("events: repeats of one restart stay one line", restarts == 1, Said())
 	cause, ago = nil, nil
 	Tick()
+	-- Drinking and eating: the buff by the name its spell has; none in a fight, nothing while hidden.
+	local oldSpell, oldAuras, oldSecrets = C_Spell, C_UnitAuras, C_Secrets
+	local buffs, hidden = {}, false
+	C_Spell = { GetSpellName = function(id) return id == 430 and "Drink" or id == 433 and "Food" or nil end } -- luacheck: ignore 121
+	C_UnitAuras = { GetAuraDataBySpellName = function(_, name) return buffs[name] and {} or nil end } -- luacheck: ignore 121
+	C_Secrets = { ShouldAurasBeSecret = function() return hidden end } -- luacheck: ignore 121
+	Tick()
+	buffs.Drink, buffs.Food = true, true
+	Tick()
+	Check("events: drinking and eating start", Said():find("Started drinking | Started eating", 1, true), Said())
+	hidden = true
+	buffs.Drink, buffs.Food = nil, nil
+	Tick()
+	Check("events: buffs hidden, no line", not Said():find("Stopped", 1, true), Said())
+	hidden = false
+	Tick()
+	Check("events: drinking and eating stop", Said():find("Stopped drinking | Stopped eating", 1, true), Said())
+	C_Spell, C_UnitAuras, C_Secrets = oldSpell, oldAuras, oldSecrets -- luacheck: ignore 121
 	target = true
 	Tick()
 	Check("events: a target", Said():find("You targeted something", 1, true), Said())

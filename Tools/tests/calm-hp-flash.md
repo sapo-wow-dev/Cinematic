@@ -103,3 +103,15 @@ line said 30 s: the sampler has the cause turning to "fall" a few seconds in, wh
 (what set off the "fall" is not known). Fixed after the run: a "Calm Timer restarted (...)" line, repeats kept as one
 (offline whychanges section 15, both clients; not seen in game). The six calm-end shots were timed for the first end,
 so they all show the frame up before the real one; the fade out itself is covered by the sampler only.
+
+## Run 12 result (q8b35, sip, level 7 mage)
+DONE 4 pass, 0 errors. Spells 430 / 433 read "Drink" / "Food" and the buffs carry those names and ids: the Frame log
+shows Started and Stopped drinking and eating. Both shots opened: "Calm Timer ended early, back to full (20 s)" cut
+off at the panel's edge. Fixed: event rows wrap.
+
+## Reevaluation before run 13
+- Broke: event lines were assumed to fit one row; only a short Calm Timer line had been seen in game.
+- Unknown: whether a wrapped row lays out right in game (offline stand-ins have no text layout). Player flash: not
+  reproduced, waiting on the player's Frame log.
+- Covers: longlines makes the longest lines and reads IsTruncated, with a shot. Translations are not covered (none
+  made until a release).

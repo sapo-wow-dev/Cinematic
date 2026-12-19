@@ -540,6 +540,87 @@ local function Drink(r)
 	r:Verdict(lastEvent.UNIT_POWER_UPDATE ~= nil, "your mana changed while watched (the drink was seen); what shows is judged from the shots")
 end
 
+-- (The user, 2026-12-19: "can it show when we are drinking/eating too?" The Frame log looks the buffs up by the
+-- names spells 430 and 433 have; only the game can say a drink's and food's buff are called that.)
+local function Sip(r)
+	local entry = PlayerEntry()
+	if not entry then return r:Skip("no PlayerFrame entry in ns.managed") end
+	if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+	for _, id in ipairs({ 430, 433 }) do
+		r:Probe("name of spell " .. id, C_Spell.GetSpellName, id)
+	end
+	local function Said() return ns.WhyCopyText() or "" end
+	local opened = ns.ShowChanges({ key = ns.why.RowKey(entry), title = "Player frame", entry = entry }, true)
+	if not opened then return r:Skip("the Frame log could not be opened") end
+	local _, answer = r:WaitFor("Drink something AND eat something (any drink, any food; full health and mana is fine). Click once you sit with both.",
+		{ buttons = { "Drinking and eating", "Only drinking", "Only eating", "Can't" } })
+	if answer == "Can't" then
+		ns.HideChanges()
+		return r:Skip("you couldn't drink or eat")
+	end
+	r:Sleep(0.6) -- (the lines are read four times a second)
+	for i = 1, 40 do
+		local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+		if not ok or not aura then break end
+		r:Fields("buff " .. i, { name = function() return aura.name end, id = function() return aura.spellId end })
+	end
+	ns.RedrawChanges()
+	r:Shot("the Frame log while drinking or eating")
+	local drank, ate = answer ~= "Only eating", answer ~= "Only drinking"
+	if drank then r:Verdict(Said():find("--- Started drinking ---", 1, true) ~= nil, "the Frame log has its line: Started drinking") end
+	if ate then r:Verdict(Said():find("--- Started eating ---", 1, true) ~= nil, "the Frame log has its line: Started eating") end
+	r:WaitFor("Now hands off till the drink and food run out (about half a minute)", { handsOff = true,
+		check = function()
+			return not Said():find("Started", 1, true) or ((not drank or Said():find("--- Stopped drinking ---", 1, true) ~= nil)
+				and (not ate or Said():find("--- Stopped eating ---", 1, true) ~= nil))
+		end })
+	if drank then r:Verdict(Said():find("--- Stopped drinking ---", 1, true) ~= nil, "the Frame log has its line: Stopped drinking") end
+	if ate then r:Verdict(Said():find("--- Stopped eating ---", 1, true) ~= nil, "the Frame log has its line: Stopped eating") end
+	ns.RedrawChanges()
+	r:Shot("the Frame log after")
+	for line in (Said() .. "\n"):gmatch("([^\n]*)\n") do r:Log("copy log: " .. line) end
+	ns.HideChanges()
+end
+
+-- (q8b35: "Calm Timer ended early, back to full (20 s)" was cut off at the panel's edge. The longest lines, made
+-- here by saying the Calm Timer's cause for a second; nothing to do in game.)
+local function LongLines(r)
+	local entry = PlayerEntry()
+	if not entry then return r:Skip("no PlayerFrame entry in ns.managed") end
+	if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+	if not ns.ShowChanges({ key = ns.why.RowKey(entry), title = "Player frame", entry = entry }, true) then
+		return r:Skip("the Frame log could not be opened")
+	end
+	local real, cause, ago = ns.AfterFightCause, nil, nil
+	ns.AfterFightCause = function() return cause, ago end
+	r:Sleep(0.3)
+	cause, ago = "resurrect", nil
+	r:Sleep(0.3)
+	cause, ago = "health", 5
+	r:Sleep(0.3)
+	ago = 0
+	r:Sleep(0.3)
+	cause, ago = nil, nil
+	r:Sleep(0.3)
+	ns.AfterFightCause = real
+	ns.RedrawChanges()
+	r:Sleep(0.3)
+	local _, _, _, panel = ns.ChangeLog()
+	local seen, cut = 0, 0
+	for _, row in ipairs(panel.rows) do
+		local text = row:IsShown() and row.who:GetText()
+		if text and text:find("Calm Timer", 1, true) then
+			seen = seen + 1
+			local truncated = row.who:IsTruncated()
+			if truncated then cut = cut + 1 end
+			r:Log(("row '%s': %.0f tall, truncated %s"):format(text, row:GetHeight(), tostring(truncated)))
+		end
+	end
+	r:Shot("the Frame log's longest lines")
+	r:Verdict(seen >= 3 and cut == 0, ("the Calm Timer lines are whole: %d shown, %d cut off"):format(seen, cut))
+	ns.HideChanges()
+end
+
 ns.TestKit.Define({
 	name = "calmhp",
 	key = "calmHpTest",
@@ -559,5 +640,7 @@ ns.TestKit.Define({
 		{ key = "watch", title = "hit a mob once, then watch the health after the Calm Timer", run = function(r) return Watch(r, "calm") end },
 		{ key = "regen", title = "the player's rules: a little hurt, health coming back out of a fight", run = function(r) return Watch(r, "regen") end },
 		{ key = "drink", title = "drinking with full health and about half mana, out of a fight", run = Drink },
+		{ key = "sip", title = "the Frame log's drinking and eating lines", run = Sip },
+		{ key = "longlines", title = "the Frame log's longest lines fit (hands off)", run = LongLines },
 	},
 })

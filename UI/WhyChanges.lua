@@ -27,9 +27,10 @@
 -- A line also reads its context (the fight flag, the Calm Timer, six fields of our own
 -- entry) when it is made or takes another write: after a change got past the compare,
 -- never per hook call; one small table per line, one more for its end.
--- Event lines (a fight, the Calm Timer, CineMode, a target, a mount, death): while the panel
--- records, six cheap reads a frame and one before each change line (so an event is above what
--- it caused), nothing allocated till one of them flips. Shut or paused: nothing.
+-- Event lines (a fight, the Calm Timer, CineMode, a target, a mount, death, drinking, eating):
+-- while the panel records, six cheap reads a frame and one before each change line (so an event
+-- is above what it caused), plus your Drink and Food buffs looked up by name four times a second
+-- (the game makes one small table per buff found). Shut or paused: nothing.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("UI/WhyChanges.lua")
 local L = ns.L
@@ -201,6 +202,20 @@ end
 local EVENT = "\1event"
 local CALM_WORD = { fight = "after a fight", resurrect = "after coming back to life",
 	fall = "after a fall", lifetap = "after Life Tap", health = "after losing health" }
+-- Drinking and eating: your own buff, by the name a known drink's and food's spell has in the
+-- game's language. None in a fight. nil: the game hides buffs now (a PvP match), say nothing.
+local DRINK_SPELL, FOOD_SPELL = 430, 433
+local NOURISH_EVERY = 0.25
+local function HasBuff(spellID)
+	if InCombatLockdown() then return false end
+	local hidden = C_Secrets and C_Secrets.ShouldAurasBeSecret
+	if hidden and hidden() then return nil end
+	local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID)
+	if not (name and C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return nil end
+	local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
+	if not ok then return nil end
+	return aura ~= nil
+end
 local EVENTS = {
 	{ "fight", function() return InCombatLockdown() and true or false end, "Fight started", "Fight ended" },
 	{ "cine", function() return ns.lastCinematic and true or false end, "CineMode on", "CineMode off" },
@@ -209,6 +224,8 @@ local EVENTS = {
 	{ "mount", function() return IsMounted and ns.Flag(IsMounted()) and true or false end, "Mounted", "Dismounted" },
 	{ "dead", function() return UnitIsDeadOrGhost and ns.Flag(UnitIsDeadOrGhost("player")) and true or false end,
 		"You died", "You're alive again" },
+	{ "drink", function() return HasBuff(DRINK_SPELL) end, "Started drinking", "Stopped drinking", slow = true },
+	{ "eat", function() return HasBuff(FOOD_SPELL) end, "Started eating", "Stopped eating", slow = true },
 }
 local function Mark(text)
 	local lines, now = w.lines, GetTime()
@@ -232,11 +249,18 @@ local function Poll(quiet)
 		seen = {}
 		w.seen_events, quiet = seen, true
 	end
+	local now = GetTime()
+	local slow = quiet or now - (seen.slowAt or 0) >= NOURISH_EVERY
+	if slow then seen.slowAt = now end
 	for _, event in ipairs(EVENTS) do
-		local on = event[2]()
-		if seen[event[1]] ~= on then
-			seen[event[1]] = on
-			if not quiet then Mark(L[on and event[3] or event[4]]) end
+		if slow or not event.slow then
+			local on = event[2]()
+			local was = seen[event[1]]
+			if on ~= nil and was ~= on then
+				seen[event[1]] = on
+				-- (Nothing seen yet, buffs hidden till now: taken as it is, no line.)
+				if not quiet and was ~= nil then Mark(L[on and event[3] or event[4]]) end
+			end
 		end
 	end
 	-- (The Calm Timer is what's left after a fight: in one, its cause reads "fight" too.)
@@ -1115,10 +1139,17 @@ function Draw()
 				row.line, row.state = line, nil
 				row:EnableMouse(false)
 				row.clock:SetText(Clock(line.clock))
+				row.who:SetWordWrap(true) -- (q8b35: "ended early, back to full (20 s)" was cut off)
 				row.who:SetText(line.text)
 				row.who:SetTextColor(EVENT_COLOR[1], EVENT_COLOR[2], EVENT_COLOR[3])
 				row.what:SetText("")
 				row:Show()
+				local tall = (tonumber(row.who:GetStringHeight()) or 0) + 8
+				if tall > NAME_HEIGHT then
+					row.height = tall
+					row:SetHeight(tall)
+					top = top + tall - NAME_HEIGHT
+				end
 			end
 		elseif (filter == "all" or line.who == filter) and (kindFilter == "all" or line.kind == kindFilter)
 			and (not fighting or (not line.group and (line.refused
@@ -1126,6 +1157,7 @@ function Draw()
 			local row = Row(LINE_HEIGHT)
 			local whoColor = WhoColor(line.who)
 			row.line, row.state = line, nil
+			row.who:SetWordWrap(false)
 			row:EnableMouse((line.group or line.s) and true or false)
 			row.clock:SetText(Clock(line.clock))
 			if line.group then
