@@ -64,6 +64,26 @@ do
 	Check("classic2: the panel is the round art (or the gold dialog edge where that is out)", card.panel.emoteRound == true
 		or (info and tostring(info.edgeFile):find("DialogBox-Gold-Border", 1, true) ~= nil))
 	Check("classic2: the tray is shown", card and card.tray:IsShown())
+	-- (A rim like the minimap's from the game's chipped gold box, 2026-12-19: outer band, white
+	-- strip, inner band; off in every other look.)
+	local function Worn()
+		local n = 0
+		for _, each in ipairs(card.panel.wornEdge or {}) do if each[1]:IsShown() then n = n + 1 end end
+		return n
+	end
+	Check("classic2: the rim's 80 pieces shown", Worn() == 80, Worn())
+	do
+		-- (Lit from the top left: the outer band's top brighter than its bottom, the inner's the other way.)
+		local function Tone(layerStart, side) return card.panel.wornEdge[layerStart + side][3][1] end
+		Check("classic2: outer band light on top, dark at the bottom", Tone(0, 2) > Tone(0, 7))
+		Check("classic2: inner band dark on top, light at the bottom", Tone(24, 2) < Tone(24, 7))
+	end
+	for _, other in ipairs({ "banner", "classic", "parchment" }) do
+		LayOut(other)
+		Check(other .. " after classic2: no worn border", Worn() == 0, Worn())
+	end
+	LayOut("classic2")
+	Check("classic2 again: the worn border is back", Worn() == 80, Worn())
 	-- (2026-12-18, the user: "use old game buttons": Classic's emotes are the game's own buttons again,
 	-- in the tray; no word buttons.)
 	local gameButtons = 0

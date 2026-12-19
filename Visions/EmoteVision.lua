@@ -720,7 +720,7 @@ local LOOKS = {
 	-- one under it, from 2026-12-18: a rounded panel, the emotes as rounded buttons in a
 	-- rounded tray, and nothing hanging in the air.)
 	classic = { layout = "left", width = 300, panel = "visions", buttons = "panel", bar = GOLD, close = true },
-	classic2 = { layout = "left", width = 300, panel = "rounded", buttons = "panel", tray = true, fitText = true, bar = GOLD, barInset = 6,
+	classic2 = { layout = "left", width = 300, panel = "rounded", worn = true, buttons = "panel", tray = true, fitText = true, bar = GOLD, barInset = 6,
 		close = true, closeAt = { -7, -7 }, tab = { 0.17, 0.13, 0.07, 1 }, tabEdge = { 0.85, 0.68, 0.25 }, link = GOLD },
 	-- (Its words nearly black-brown: lighter browns were hard to read on the paper.)
 	parchment = { layout = "left", width = 290, fitText = true, buttons = "pill", tab = { 0.5, 0.34, 0.14, 0.35 }, close = true,
@@ -930,10 +930,103 @@ function ns.EmoteRounded(frame, fill, edge, corner)
 	return true
 end
 
+-- Classic's border: a rim like the minimap ring's, made of the game's own
+-- chipped gold box (a piece of its neutral frame sheet) drawn three times, one
+-- inside another: a band, a thin white strip, a band. Lit from the top left:
+-- there the outer band is tan and the inner brown, at the bottom right they
+-- swap. color: Visions Style's line color in place of the tan. on false: taken
+-- off. Gives whether it drew (false: a client without the sheet keeps the
+-- plain line). Each piece: its corners kept their size, its sides stretched.
+-- A dim line is brought up by adding copies on. 80 textures made once a card;
+-- nothing per frame.
+do
+	local LIGHT, MID, DARK = { 1, 1, 1 }, { 0.78, 0.68, 0.62 }, { 0.55, 0.42, 0.36 }
+	local CREAM = { 0.96, 0.88, 0.74 }
+	-- (A band's copies: the gold twice, then greyed and added for the tan.)
+	local BAND = { { 1, 1, 1 }, { 1, 1, 1 }, { 0.6, 0.55, 0.5, grey = true } }
+	local WHITE = { CREAM, CREAM, CREAM, CREAM }
+	for _, pass in ipairs(WHITE) do pass.grey = true end
+	-- (The eight pieces in order: top left, top, top right, left, right, bottom
+	-- left, bottom, bottom right.)
+	local OUTER = { LIGHT, LIGHT, MID, LIGHT, DARK, MID, DARK, DARK }
+	local INNER = { DARK, DARK, MID, DARK, LIGHT, MID, LIGHT, LIGHT }
+	local STRIP = { LIGHT, LIGHT, LIGHT, LIGHT, MID, LIGHT, MID, MID }
+	-- (inset: how far inside the card's edge the line's middle sits; scale: how
+	-- big the art is drawn, so how thick its line is. Drawn in this order.)
+	ns.EMOTE_WORN = { art = { file = "Interface\\FrameGeneral\\UIFrameNeutral" },
+		box = { 258, 592, 645, 797 }, sheet = 1024, corner = 24, line = 8.3,
+		layers = {
+			{ inset = 2, scale = 1.8, passes = BAND, tones = OUTER },
+			{ inset = 6, scale = 1.8, passes = BAND, tones = INNER },
+			{ inset = 4, scale = 1, passes = WHITE, tones = STRIP },
+		} }
+end
+local function MakeWornEdge(panel)
+	local worn = ns.EMOTE_WORN
+	local l, t, r, b = worn.box[1], worn.box[2], worn.box[3], worn.box[4]
+	local c, size = worn.corner, worn.sheet
+	local across = { l / size, (l + c) / size, (r - c) / size, r / size }
+	local down = { t / size, (t + c) / size, (b - c) / size, b / size }
+	local pieces, level = {}, -8
+	local function Between(piece, a, aPoint, z, zPoint)
+		piece:SetPoint("TOPLEFT", a, aPoint)
+		piece:SetPoint("BOTTOMRIGHT", z, zPoint)
+	end
+	for _, layer in ipairs(worn.layers) do
+		local out, corner = worn.line * layer.scale - layer.inset, c * layer.scale
+		for index, pass in ipairs(layer.passes) do
+			local p = {}
+			for row = 1, 3 do
+				for column = 1, 3 do
+					if not (row == 2 and column == 2) then
+						local piece = panel:CreateTexture(nil, "BORDER", nil, level)
+						piece:SetTexture(worn.art.file)
+						piece:SetTexCoord(across[column], across[column + 1], down[row], down[row + 1])
+						if index > 1 then piece:SetBlendMode("ADD") end
+						if ns.ThemeNoSnap then ns.ThemeNoSnap(piece) end
+						p[#p + 1] = piece
+						pieces[#pieces + 1] = { piece, pass, layer.tones[#p] }
+					end
+				end
+			end
+			level = level + 1
+			local tl, top, tr, left, right, bl, bottom, br = unpack(p)
+			tl:SetPoint("TOPLEFT", -out, out)
+			tr:SetPoint("TOPRIGHT", out, out)
+			bl:SetPoint("BOTTOMLEFT", -out, -out)
+			br:SetPoint("BOTTOMRIGHT", out, -out)
+			for _, piece in ipairs({ tl, tr, bl, br }) do piece:SetSize(corner, corner) end
+			Between(top, tl, "TOPRIGHT", tr, "BOTTOMLEFT")
+			Between(left, tl, "BOTTOMLEFT", bl, "TOPRIGHT")
+			Between(right, tr, "BOTTOMLEFT", br, "TOPRIGHT")
+			Between(bottom, bl, "TOPRIGHT", br, "BOTTOMLEFT")
+		end
+	end
+	return pieces
+end
+function ns.EmoteWornEdge(panel, on, color)
+	if not (on and ns.EmoteArtOk(ns.EMOTE_WORN)) then
+		for _, each in ipairs(panel.wornEdge or {}) do each[1]:Hide() end
+		return false
+	end
+	panel.wornEdge = panel.wornEdge or MakeWornEdge(panel)
+	for _, each in ipairs(panel.wornEdge) do
+		local piece, pass, tone = each[1], each[2], each[3]
+		-- (A picked line color: every copy greyed and tinted to it; the strip stays white.)
+		local tint = color ~= nil and pass[1] ~= 0.96
+		local by = tint and color or pass
+		piece:SetDesaturated(tint or pass.grey == true)
+		piece:SetVertexColor(by[1] * tone[1], by[2] * tone[2], by[3] * tone[3], 1)
+		piece:Show()
+	end
+	return true
+end
+
 -- The panel behind the words, as the style says (classic: Visions Style's
 -- border).
 local function Panel(style)
 	local panel = card.panel
+	if not style.worn then ns.EmoteWornEdge(panel, false) end
 	if panel.emoteRound and style.panel ~= "rounded" then
 		-- (Another look's panel: the round art off, its own backdrop set below.)
 		panel.emoteRound = false
@@ -969,7 +1062,11 @@ local function Panel(style)
 		-- bright gold line, corners 12; the game's gold dialog edge only where that art is out.)
 		local kind, _, r, g, b = ns.StyleBorder(Look(), "emoteBorder", BORDER_GOLD)
 		local line = kind == "line" and { r, g, b, 1 } or { 0.95, 0.76, 0.26, 1 }
-		if not ns.EmoteRounded(panel, { 0.04, 0.04, 0.05, 0.92 }, line, 12) then
+		local worn = style.worn and ns.EmoteArtOk(ns.EMOTE_WORN)
+		if worn then line = { 0, 0, 0, 0 } end
+		local rounded = ns.EmoteRounded(panel, { 0.04, 0.04, 0.05, 0.92 }, line, 12)
+		ns.EmoteWornEdge(panel, rounded and worn, kind == "line" and { r, g, b } or nil)
+		if not rounded then
 			panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
 				edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", edgeSize = 16,
 				insets = { left = 5, right = 5, top = 5, bottom = 5 } })

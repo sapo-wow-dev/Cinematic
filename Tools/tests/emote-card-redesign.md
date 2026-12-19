@@ -84,3 +84,9 @@ Kit test: `emotefit`. Offline: `Tools/offline/emotelooks.lua`, the Emote Vision 
 - Unknown: whether the line shows inside the tray in the game and clears the buttons at 150% with six emotes; whether the bottom edge looks right at zoom.
 - Covers: steps lootgold, lootsilver, recipe, scroll, cosmetic (every tray art look); Retail is not run.
 - Run 19 (q3cb3, five tray art looks, Forever): 25 pass, 0 fail, errors +0. All 25 shots opened. The drain line sits inside the tray on every card, a few pixels above its bottom edge and clear of the buttons at 100% and 150% with six emotes; it is part drained in the shots, as expected. Retail not run.
+
+## Worn border on Classic, 2026-12-19
+- The user: a gritty border like the portraits, from the game files. Classic (classic2) now has the chipped gold box of Interface\FrameGeneral\UIFrameNeutral (ns.EmoteWornEdge). Offline: emotelooks passes both clients.
+- Asks in game (emotefit classic2): does the border draw, sharp and clear of the close button, buttons and drain line?
+- Run qd77b (emotefit classic2, Forever): 5 pass, 0 fail, errors +0. All 5 shots opened: the chipped gold border draws, clear of the close button, emotes and drain line at 100% and 150%. Retail not run.
+- Run qe24d (emotefit classic2, Forever, gamepad on): 5 pass, 0 fail, errors +0. All 5 shots opened: tan band, white strip, brown band, halves swapping at the bottom right. Drain line clear but tight above the inner band. Seen, not from this change: at 150% the A/X/Y icons overlap the row above. Retail not run.
