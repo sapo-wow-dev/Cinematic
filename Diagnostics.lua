@@ -795,6 +795,15 @@ watcher:RegisterEvent("PLAYER_LOGOUT")
 watcher:SetScript("OnEvent", function(_, event, addon, action)
 	if event == "PLAYER_LOGIN" then
 		UseBugGrabber()
+		-- A report says "it happens when I invite or inspect someone": /cine
+		-- log shows when (2026-12-19). No names, logs get posted. Secure hooks;
+		-- a line each time you do it, nothing otherwise.
+		if C_PartyInfo and C_PartyInfo.InviteUnit then
+			hooksecurefunc(C_PartyInfo, "InviteUnit", function() ns.Log("group", "party invite sent") end)
+		end
+		if InspectUnit then
+			hooksecurefunc("InspectUnit", function() ns.Log("group", "inspect opened") end)
+		end
 		-- The released and dev copies share their saved settings.
 		local other = ADDON_NAME == "CinematicDev" and "Cinematic" or "CinematicDev"
 		if IsLoaded and IsLoaded(other) then

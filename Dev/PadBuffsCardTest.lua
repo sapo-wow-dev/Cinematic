@@ -171,6 +171,137 @@ local function Closed(r)
 	end
 end
 
+-- The real mouse on the quest tracker with the gamepad UI on (a player, 2026-12-19: "i cant mousover quest
+-- tracker in gamepad mode"). Every link from the cursor to the tracker's alpha, a line a second and at each
+-- change: which one breaks is the answer.
+local function TrackerEntry()
+	for _, entry in ipairs(ns.managed or {}) do
+		if entry.frame == _G.ObjectiveTrackerFrame and entry.group == "quests" then return entry end
+	end
+end
+
+local function FocusNames()
+	local parts, frame = {}, ns.MouseFocus()
+	while frame and #parts < 8 do
+		if frame.IsForbidden and frame:IsForbidden() then
+			parts[#parts + 1] = "forbidden"
+			break
+		end
+		parts[#parts + 1] = Name(frame)
+		frame = frame:GetParent()
+	end
+	return #parts > 0 and table.concat(parts, " < ") or "nothing"
+end
+
+-- luacheck: read globals IsGamePadCursorControlEnabled
+-- The cursor inside the frame's rect, by numbers (not the game's IsMouseOver, which is what's in question).
+local function Inside(frame)
+	local x, y = GetCursorPosition()
+	local scale = Steps.Num(frame:GetEffectiveScale())
+	local left, bottom, width, height = frame:GetRect()
+	left, bottom, width, height = Steps.Num(left), Steps.Num(bottom), Steps.Num(width), Steps.Num(height)
+	if not (scale and left and bottom and width and height) then return false end
+	x, y = x / scale, y / scale
+	return x >= left and x <= left + width and y >= bottom and y <= bottom + height
+end
+
+-- The tracker's shown sections: whether the cursor is in one (numbers), and each one's two answers.
+local function Sections(tracker)
+	local inside, parts = false, {}
+	for _, child in ipairs({ tracker:GetChildren() }) do
+		if child ~= tracker.NineSlice and not child:IsForbidden() and child:IsVisible() then
+			local here = Inside(child)
+			inside = inside or here
+			parts[#parts + 1] = ("%s rect %s IsMouseOver %s"):format(Name(child), tostring(here),
+				tostring(ns.Flag(child:IsMouseOver())))
+		end
+	end
+	return inside, table.concat(parts, "; ")
+end
+
+-- What the tracker holds: run qc9a8 found no shown section and couldn't say why (no quest tracked? moved?).
+local function Contents(r, tracker, label)
+	local parts = {}
+	for _, child in ipairs({ tracker:GetChildren() }) do
+		if not child:IsForbidden() then
+			parts[#parts + 1] = ("%s %s"):format(Name(child), child:IsShown() and "shown" or "hidden")
+		end
+	end
+	local log, header = _G.C_QuestLog, tracker.Header
+	r:Log(("%s: watched quests %s, tracker shown %s, header shown %s; children: %s"):format(label,
+		tostring(log and log.GetNumQuestWatches and log.GetNumQuestWatches()), tostring(tracker:IsShown()),
+		tostring(header and header:IsShown()), table.concat(parts, ", ")))
+end
+
+local function HasSection(tracker)
+	local _, sections = Sections(tracker)
+	return sections ~= ""
+end
+
+local function MouseOnTracker(r)
+	Steps.Cine(r, false)
+	r:Sleep(2)
+	local tracker, entry = _G.ObjectiveTrackerFrame, TrackerEntry()
+	if not (tracker and entry) then
+		r:Fail(("no tracker (%s) or no entry for it (%s)"):format(tostring(tracker ~= nil), tostring(entry ~= nil)))
+		return
+	end
+	Contents(r, tracker, "CineMode off")
+	if not HasSection(tracker) then
+		local got = r:WaitFor("The test sees no quest in your tracker. Track one (open the Quest Log and track it).", {
+			check = function() return HasSection(tracker) end,
+			buttons = { "I can see one there" },
+		})
+		Contents(r, tracker, got == "button" and "you see a quest, the test doesn't" or "a quest tracked")
+		r:Shot("the tracker, CineMode off")
+		if got == "button" then
+			r:Fail("a quest you see in the tracker is in none of its shown sections")
+			return
+		end
+	end
+	Steps.Cine(r, true)
+	r:Sleep(2)
+	Contents(r, tracker, "CineMode on")
+	local start, last, lastAt, insideFor, at, upInside = nil, nil, 0, 0, GetTime(), 0
+	r:WaitFor("Move the real mouse onto a quest's lines in the tracker (top right) and leave it there. "
+		.. "It ends by itself after 20 seconds. Touch nothing on the controller.", {
+		check = function()
+			local now = GetTime()
+			start = start or now
+			local inside, sections = Sections(tracker)
+			local alpha = Alpha(tracker)
+			if inside then
+				insideFor = insideFor + (now - at)
+				if (alpha or 0) > 0.9 then upInside = upInside + (now - at) end
+			end
+			at = now
+			local rows = ns.HoverRowsNow()
+			local row = entry.row or ns.HoverRowFor(entry)
+			local state = ("inside %s, focus %s, IsEntryHovered %s, FrameEntryHovered %s, hoverWas %s, row %s "
+				.. "hovered %s blocked %s, faded %s, pad focus %s, mouselook %s, pad cursor %s; %s"):format(
+				tostring(inside), FocusNames(), tostring(ns.IsEntryHovered(entry) and true or false),
+				tostring(ns.FrameEntryHovered(entry, ns.MouseFocus()) and true or false),
+				tostring(entry.hoverWas), tostring(row), tostring(rows and rows[row]),
+				tostring(ns.HoverRowBlocked(row)), tostring(ns.IsFaded(tracker)), Name(ns.PadFocusFrame()),
+				tostring(IsMouselooking and IsMouselooking()),
+				tostring(IsGamePadCursorControlEnabled and IsGamePadCursorControlEnabled()), sections)
+			if state ~= last or now - lastAt >= 1 then
+				local x, y = GetCursorPosition()
+				r:Log(("%.1f s, cursor %.0f,%.0f, alpha %s: %s"):format(now - start, x, y, Steps.Show(alpha), state))
+				last, lastAt = state, now
+			end
+			return now - start >= 20
+		end,
+	})
+	if insideFor < 3 then
+		r:Fail(("the cursor was read inside the tracker for only %.1f s: nothing learned about the hover"):format(insideFor))
+	else
+		r:Verdict(upInside > 1, ("the mouse on the tracker: inside %.1f s, the tracker seen %.1f s of it"):format(
+			insideFor, upInside))
+	end
+	r:Shot("mouse on the tracker", { behind = tracker })
+end
+
 ns.TestKit.Define({
 	name = "emotepadbuffs",
 	key = "emotePadBuffsTest",
@@ -317,5 +448,6 @@ ns.TestKit.Define({
 			r:Shot("D-pad grab, chat")
 			Closed(r)
 		end },
+		{ key = "mouse", title = "the real mouse on the quest tracker", run = MouseOnTracker },
 	},
 })
