@@ -63,10 +63,8 @@ local function Ignoring(region)
 	if issecretvalue and issecretvalue(on) then return seenOn[region] end
 	return on == true
 end
--- (A part's name can be secret: comparing it stopped Cinematic, a player's
--- log, v2.1.67. Read as unnamed.)
 local function NameOf(region)
-	local name = Plain(region.GetDebugName and region:GetDebugName() or region.GetName and region:GetName())
+	local name = ns.DebugName(region) or ns.Name(region)
 	return type(name) == "string" and name ~= "" and name or "?"
 end
 

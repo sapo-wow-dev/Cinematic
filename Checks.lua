@@ -144,14 +144,30 @@ if CreateFrame then
 	end)
 end
 
+-- A frame's or region's name, whoever's it is. The game can keep it secret
+-- (a player's log, v2.1.67: comparing one stopped Cinematic): then nil, and a
+-- second answer true, for callers that leave such a frame alone. Every name
+-- read off a frame that isn't ours goes through these (secretlint.py).
+local function ReadName(object, method)
+	local get = object[method]
+	if not get then return nil end
+	local name = get(object)
+	if issecretvalue and issecretvalue(name) then return nil, true end
+	return name
+end
+function Check.Name(object) return ReadName(object, "GetName") end
+function Check.DebugName(object) return ReadName(object, "GetDebugName") end
+ns.Name, ns.DebugName = Check.Name, Check.DebugName
+
 -- A frame's name to show or log, whoever's frame it is (what ns.MouseFocus
 -- gives can be any: while you ping, the game's forbidden PingListenerFrame is
 -- over the whole screen). Always text; nil for no frame.
 function Check.FrameName(frame)
 	if frame == nil then return nil end
 	if not Check.Reachable(frame) then return "a locked frame" end
-	local name = frame.GetDebugName and frame:GetDebugName() or frame.GetName and frame:GetName()
-	if issecretvalue and issecretvalue(name) then return "a frame with a secret name" end
+	local name, hidden = Check.DebugName(frame)
+	if not (name or hidden) then name, hidden = Check.Name(frame) end
+	if hidden then return "a frame with a secret name" end
 	return name or "a frame with no name"
 end
 ns.FrameName = Check.FrameName

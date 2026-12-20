@@ -44,7 +44,12 @@ local function Alpha(frame)
 	frame.IsForbidden = function() return false end
 	return frame
 end
+-- (A secret-name stand-in, in place as the addon loads: ns.Name keeps the
+-- issecretvalue it found then.)
+local Secret = dofile("Tools/offline/secretstandin.lua")
+local realType = type
 local ns = dofile("Tools/offline/load.lua")("forever", nil, function(wow)
+	Secret.Install()
 	hooksecurefunc = RealHook
 	debugstack = function() return stack end -- (FrameGuess.lua and FadeDetached.lua read it)
 	local bar = Alpha(CreateFrame("Frame", "MainActionBar", UIParent))
@@ -148,7 +153,7 @@ Check("the frame back up: the part has its own alpha back", theirs:GetAlpha() ==
 -- A part that answers whether it's detached with a secret (FlareUI's frames
 -- on Forever): faded when the hook saw an addon detach it, left when it didn't.
 local SECRET = {}
-local realIsSecret = issecretvalue
+local realIsSecret = issecretvalue -- (the stand-in's)
 issecretvalue = function(value) return value == SECRET end -- luacheck: ignore 121
 local panel2 = Alpha(CreateFrame("Frame", "TestSecretPanel", UIParent))
 local seenPart = Alpha(CreateFrame("Frame", "TestSeenPart", panel2))
@@ -194,9 +199,6 @@ issecretvalue = realIsSecret -- luacheck: ignore 121
 -- A detached part whose name is secret (a player's log, v2.1.67: "compare local
 -- 'name' (a secret string value)", and Cinematic stopped). Faded, no error.
 do
-	local Secret = dofile("Tools/offline/secretstandin.lua")
-	local realType = type
-	Secret.Install()
 	local panel4 = Alpha(CreateFrame("Frame", "TestSecretNamePanel", UIParent))
 	local nameless = Alpha(CreateFrame("Frame", nil, panel4))
 	local name = Secret.New("string")
@@ -212,8 +214,8 @@ do
 	Check("a secret name: listed as ?", (ns.DetachedFor(panel4)[1] or {}).name == "?")
 	panel4:SetAlpha(1)
 	ns.SyncDetached(panel4)
-	type, issecretvalue = realType, realIsSecret -- luacheck: ignore 121
 end
 
+type = realType -- luacheck: ignore 121
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
