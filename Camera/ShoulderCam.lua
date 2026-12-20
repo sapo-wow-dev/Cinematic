@@ -6261,9 +6261,22 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 	tip:EnableMouse(true)
 	kit.Tooltip(tip, L["A smooth mouse wheel zoom: you choose how far each notch goes and how long it glides there."])
 	header.tipFrame = tip -- (the tests)
+	-- (2026-12-20, a retail player: Camera speed 5 did nothing. With DynamicCam
+	-- loaded the Shoulder Cam, and Wheel Zoom with it, stands aside and the wheel
+	-- goes to its zoom (ShoulderOn, Core.lua's zoom keys), so the sliders below
+	-- change nothing: grey, and a line saying whose zoom it is. Asked when the
+	-- page is drawn: a few calls, nothing a frame.)
+	local function Aside() return ns.FeatureYieldedTo and ns.FeatureYieldedTo("shoulderCam") end
+	local asideNote
+	do
+		local who = Aside()
+		if who then
+			asideNote = stack:Note(host, L["%s is zooming the camera, so Wheel Zoom stays off while it's loaded. These settings do nothing until it's off."]:format(who), 330)
+		end
+	end
 	local function On()
 		local db = ns.GetDB()
-		return ns.PageSetting("shoulderCam") and db[ns.WHEEL_ZOOM_TAB_KEY] == true
+		return ns.PageSetting("shoulderCam") and db[ns.WHEEL_ZOOM_TAB_KEY] == true and not Aside()
 	end
 	-- (Every slider here reaches Off at its least, the user 2026-12-18. Off by
 	-- slider: Each notch the game's own 1 yard, Glide the game's own zoom, Camera
@@ -6293,7 +6306,7 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 		"slider", 16)
 	kit.Tooltip(extra, L["How much further each notch goes when you scroll fast. At Off, none."])
 	kit.GreyUnless(extra, function() return On() and ns.GetDB().wheelZoomFast ~= false end)
-	ns.wheelZoomTab = { step = step, glide = glide, rate = rate, fast = fast, extra = extra, header = header, tip = tip } -- (the tests: Find, r:Overlaps)
+	ns.wheelZoomTab = { step = step, glide = glide, rate = rate, fast = fast, extra = extra, header = header, tip = tip, note = asideNote } -- (the tests: Find, r:Overlaps)
 end
 
 function ns.CreateShoulderCamPanel(kit)

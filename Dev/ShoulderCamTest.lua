@@ -10394,7 +10394,7 @@ if ns.TestKit then
 			if _G.MoveViewOutStop then pcall(_G.MoveViewOutStop) pcall(_G.MoveViewInStop) end
 			-- (The camera speeds tiltpitch set, and the chat bubbles tiltprobe,
 			-- tiltpitch and zoomglide turned on: yours back.)
-			for _, name in ipairs({ "cameraPitchMoveSpeed", "cameraYawMoveSpeed", "chatBubbles", "cameraDistanceRateMult" }) do
+			for _, name in ipairs({ "cameraPitchMoveSpeed", "cameraYawMoveSpeed", "chatBubbles", "cameraDistanceRateMult", "cameraZoomSpeed" }) do
 				local was = extra and extra["cvar:" .. name]
 				if was ~= nil and was ~= "<nil>" then SetCVar(name, was) end
 			end
@@ -11680,6 +11680,116 @@ if ns.TestKit then
 				local enough = #results == 12
 				for _, x in ipairs(results) do enough = enough and x.frames > 20 and x.z ~= nil and math.abs(x.z.total) > 0.3 end
 				r:Verdict(enough, ("traced %d of 12 zooms, each over 20 frames and moving more than 0.3 yd"):format(#results))
+			end },
+			-- (2026-12-20, a retail player: Camera speed 5 looks like Off on a long
+			-- zoom, DynamicCam far quicker. wheelspeed timed 3 yards on Forever
+			-- only. Here: one 15 yard zoom by the bubble, out and in, at distance
+			-- rate 1, 3 and 5 with the zoom speed yours, then 50; and our own
+			-- quick notches at Camera speed 5.)
+			{ key = "longzoom", title = "Camera speed on a long zoom: 15 yards at distance rate 1, 3, 5, then at zoom speed 50",
+				run = function(r)
+				local TAB = ns.WHEEL_ZOOM_TAB_KEY
+				if not (TAB and ns.WantWheelZoom and ns.SmoothZoomClick and ns.CallCameraFunction) then return r:Fail("no Wheel Zoom in this build") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				r:Set(TAB, true)
+				r:Set("wheelZoomStep", 3)
+				r:Set("wheelZoomGlide", 0.15)
+				r:Set("wheelZoomFast", false)
+				local rateWas, speedWas = GetCVar("cameraDistanceRateMult"), GetCVar("cameraZoomSpeed")
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				r:Keep("cvar:cameraZoomSpeed", speedWas)
+				r:Keep("cvar:chatBubbles", GetCVar("chatBubbles"))
+				SetCVar("chatBubbles", "1")
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				ns.ApplyShoulderCam()
+				local _, _, _, _, _, wheel = ns.SmoothZoomState()
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				SetCVar(PITCH, "0")
+				local zoomWas = Zoom()
+				r:Log(("LONG start: zoom %.2f, cameraZoomSpeed %s, rate %s, max factor %s, Wheel Zoom armed %s, another addon's zoom %s"):format(
+					zoomWas, Text(speedWas), Text(rateWas), Text(GetCVar("cameraDistanceMaxZoomFactor")), Text(wheel), Text(ns.zoomBypass)))
+				local said, saidAt = 0, nil
+				local traced = 0
+				local function Trace(label, rate, speed, from, asks)
+					SetCVar("cameraZoomSpeed", tostring(speed))
+					SetCVar("cameraDistanceRateMult", "5") -- (there quickly)
+					local z = Zoom()
+					if math.abs(from - z) > 0.05 then
+						ns.CallCameraFunction(z < from and "CameraZoomOut" or "CameraZoomIn", math.abs(from - z))
+					end
+					r:Sleep(2.0)
+					SetCVar("cameraDistanceRateMult", tostring(rate))
+					if not (BubbleSpot() and saidAt and GetTime() - saidAt < 6) then
+						said = said + 1
+						r:Click("Click Start: it says a line in /say, then zooms the camera far out and back on its own. Stand still, hands off.",
+							function() SendLine("long zoom " .. said) end, "Start")
+						r:Sleep(0.6)
+						saidAt = GetTime() - 0.6
+					end
+					local rows, began, done = {}, GetTime(), 0
+					local sampler = CreateFrame("Frame")
+					sampler:SetScript("OnUpdate", function()
+						local t = GetTime() - began
+						while done < #asks and t >= asks[done + 1][1] do
+							done = done + 1
+							asks[done][2]()
+						end
+						local _, y = BubbleSpot()
+						rows[#rows + 1] = { t, Zoom(), ns.TestSteps.Num(y) }
+					end)
+					r:Sleep(3.0)
+					sampler:SetScript("OnUpdate", nil)
+					local first, last = rows[1] and rows[1][3], rows[#rows] and rows[#rows][3]
+					if not (first and last) then return r:Log("LONG " .. label .. ": no bubble read") end
+					local total, t50, t90, moved, path = last - first, nil, nil, nil, {}
+					local nextAt = 0
+					for i = 2, #rows do
+						local y, was = rows[i][3], rows[i - 1][3]
+						if not (y and was) then return r:Log("LONG " .. label .. ": the bubble was lost midway") end
+						if math.abs(y - was) >= 1 / 720 then moved = rows[i][1] end
+						local f = math.abs(total) > 0.001 and (y - first) / total or 0
+						if not t50 and f >= 0.5 then t50 = rows[i][1] end
+						if not t90 and f >= 0.9 then t90 = rows[i][1] end
+						if rows[i][1] >= nextAt then
+							path[#path + 1] = ("%.0f"):format(f * 100)
+							nextAt = nextAt + 0.1
+						end
+					end
+					traced = traced + 1
+					r:Log(("LONG rate %s speed %s | %s | zoom %.1f -> %.1f | bubble %+.4f: 50%% %s 90%% %s last move %s | %% every 0.1 s: %s"):format(
+						rate, speed, label, rows[1][2], rows[#rows][2], total, t50 and ("%.2f"):format(t50) or "-",
+						t90 and ("%.2f"):format(t90) or "-", moved and ("%.2f"):format(moved) or "-", table.concat(path, " ")))
+				end
+				local function Own(name, yards) return function() ns.CallCameraFunction(name, yards) end end
+				local function Notch() ns.SmoothZoomClick("CameraZoomOut") end
+				local yours = tonumber(speedWas) or 20
+				for _, speed in ipairs({ yours, 50 }) do
+					for _, rate in ipairs({ 1, 3, 5 }) do
+						Trace("game's own, 15 yards out", rate, speed, 4, { { 0, Own("CameraZoomOut", 15) } })
+					end
+					Trace("game's own, 15 yards in", 5, speed, 19, { { 0, Own("CameraZoomIn", 15) } })
+					Trace("game's own, 15 yards in", 1, speed, 19, { { 0, Own("CameraZoomIn", 15) } })
+				end
+				r:Set("wheelZoomRate", 5)
+				local notches = {}
+				for i = 1, 5 do notches[i] = { (i - 1) * 0.06, Notch } end
+				Trace("Wheel Zoom, 5 quick notches of 3, Camera speed 5", 1, yours, 4, notches)
+				r:Set("wheelZoomRate", 1)
+				SetCVar("cameraZoomSpeed", tostring(speedWas))
+				SetCVar("cameraDistanceRateMult", tostring(rateWas))
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				local z = Zoom()
+				if math.abs(zoomWas - z) > 0.05 then
+					ns.CallCameraFunction(z < zoomWas and "CameraZoomOut" or "CameraZoomIn", math.abs(zoomWas - z))
+				end
+				ns.ApplyShoulderCam()
+				r:Verdict(traced == 11, ("traced %d of 11 long zooms by the bubble"):format(traced))
 			end },
 			-- (2026-12-18, the DynamicCam audit: its Reactive Zoom drives the camera
 			-- with MoveViewOutStart / InStart (a speed, as a share of cameraZoomSpeed)
@@ -13475,6 +13585,75 @@ do
 						r:Verdict(t.offset ~= nil and t.offset - t.cine <= 3,
 							("the offset over 0.05 within 3 s of CineMode lighting (lit %s, offset %s)"):format(S(t.cine), S(t.offset)))
 					end },
+			},
+		})
+	end
+end
+
+-- (2026-12-20, a retail player: Camera speed 5 looks like Off, DynamicCam far
+-- quicker. qbc91 ran shoulderpage longzoom to see it with DynamicCam on, but
+-- it was never loaded (addons 1: CinematicDev): the run answered nothing.
+-- This one lists addons = { "DynamicCam" }, so the kit turns it on itself and
+-- stops with one line when it can't. The one step is shoulderpage's longzoom,
+-- the same code, taken from that test; everything else is shoulderpage's too.)
+do
+	local base = ns.TestKit and ns.TestKit.Has("shoulderpage")
+	local step
+	if base then
+		for _, each in ipairs(base.steps) do
+			if each.key == "longzoom" then step = each end
+		end
+	end
+	if step then
+		ns.TestKit.Define({ name = "wheelzoomdc", key = "wheelZoomDcTest", title = "Wheel Zoom Camera speed with DynamicCam loaded",
+			about = "the long zoom timing with DynamicCam loaded: Wheel Zoom armed or standing aside, and how fast quick notches arrive",
+			needs = "on foot, out of a fight", gamepad = false, addons = { "DynamicCam" },
+			files = base.files, cvars = base.cvars, settings = base.settings, context = base.context, putBack = base.putBack,
+			steps = { step,
+				-- (2026-12-20: the Wheel Zoom tab with DynamicCam loaded: the note says whose
+				-- zoom it is, the sliders are grey, nothing covers anything, a shot of it.)
+				{ key = "asidenote", title = "the Wheel Zoom tab with DynamicCam loaded: the note and the grey sliders", run = function(r)
+					local TAB = ns.WHEEL_ZOOM_TAB_KEY
+					if not TAB then return r:Fail("no Wheel Zoom in this build") end
+					if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+					r:Set("shoulderCam", true)
+					r:Set(TAB, true)
+					r:Set("wheelZoomRate", 5)
+					r:Verdict(ns.FeatureYieldedTo("shoulderCam") == "DynamicCam",
+						("the Shoulder Cam stands aside for %s"):format(Text(ns.FeatureYieldedTo("shoulderCam"))))
+					ns.ApplyShoulderCam()
+					local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+					r:Sleep(0.6)
+					local page = ns.shoulderCamPage
+					if not (ok and page) then return r:Fail("the Shoulder Cam page didn't open: " .. Text(err or "no page")) end
+					local tab = ns.shoulderCamPage.WHEEL_ZOOM_TAB or 5
+					page.Pick(tab)
+					r:Sleep(0.6)
+					local wzt = ns.wheelZoomTab or {}
+					local note = wzt.note
+					local words = note and note.GetText and note:GetText() or ""
+					r:Verdict(note ~= nil and note:IsVisible() and words:find("DynamicCam", 1, true) ~= nil,
+						("the note is on the tab and names DynamicCam: %s"):format(Text(words)))
+					local panel = SettingsPanel or UIParent
+					local grey, covered = 0, {}
+					for _, key in ipairs({ "step", "glide", "rate", "fast", "extra" }) do
+						local control = wzt[key]
+						if control and control:IsVisible() then
+							-- (A slider greyed by kit.GreyUnless dims its frame: alpha under 1 or a disabled look.)
+							if (control:GetAlpha() or 1) < 0.95 or (control.IsEnabled and not control:IsEnabled()) then grey = grey + 1 end
+							local hits = r:Overlaps(control, panel)
+							if #hits > 0 then covered[#covered + 1] = key .. ": " .. table.concat(hits, ", ") end
+						end
+					end
+					if note then
+						local hits = r:Overlaps(note, panel)
+						if #hits > 0 then covered[#covered + 1] = "note: " .. table.concat(hits, ", ") end
+					end
+					r:Verdict(grey == 5, ("%d of 5 settings are greyed"):format(grey))
+					r:Verdict(#covered == 0, ("nothing over the note or the settings %s"):format(table.concat(covered, " | ")))
+					r:Shot("Wheel Zoom tab with DynamicCam loaded", { behind = panel })
+					ns.TestKit.CloseSettings()
+				end },
 			},
 		})
 	end

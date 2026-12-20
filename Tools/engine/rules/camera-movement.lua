@@ -1185,6 +1185,18 @@ return {
     source = "Tools/tests/wheel-zoom-speed.md",
   },
   {
+    id = "camera.distance-rate-mult-long-zoom-gain-ends-at-3",
+    area = "camera",
+    clients = { "forever", "retail" },
+    api = { "SetCVar", "cameraDistanceRateMult", "cameraZoomSpeed" },
+    when = "a 15 yard zoom at cameraDistanceRateMult 1, 3, 5 (and cameraZoomSpeed 20 or 50), traced by the chat bubble",
+    rule = "On both clients a long zoom out arrives much sooner at rate 3 than at 1 and no sooner at 5. 90% of 15 yards out: retail 0.59 s at rate 1, 0.34 at 3, 0.40 at 5; Forever 0.97, 0.31, 0.28. A zoom in is slower still at rate 1 (retail 1.45 s, Forever 1.02 with a bounce) and 0.58 s at 5. cameraZoomSpeed 50 adds little (retail rate 5 out 0.40 -> 0.27 s, rate 1 0.59 -> 0.91 s slower). Cinematic's 5 quick Wheel Zoom notches of 3 at Camera speed 5 reached 90% in 0.34 s (retail) and 0.38 s (Forever), quicker than the game's own at rate 1.",
+    status = "tested",
+    tested = "2026-12-20",
+    proof = "/cine debug shoulderpage longzoom (run qd322, Forever and retail)",
+    source = "Tools/tests/wheel-zoom-speed.md",
+  },
+  {
     id = "forever.zoom.speed-top-50",
     area = "camera",
     clients = { "forever" },
