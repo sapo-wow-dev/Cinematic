@@ -108,7 +108,7 @@ ns.TestKit.Define({
 	cineMode = true,
 	files = { "UI/NodeSweep.lua", "Frames.lua" },
 	settings = { "minimapNodesByCursor", "alwaysShowMinimap", "frameRules", "minimapRevealAreas", "minimapRevealTurnIns",
-		"minimapRevealIcons", "minimapRevealMapPin" },
+		"minimapRevealIcons", "minimapRevealMapPin", "minimapDotPing" },
 	steps = {
 		{ key = "node", proven = "dotsweep run q2309: swept parked, Copper Vein brought the minimap up on its spot",
 			title = "a dot near you brings the minimap up", run = function(r)
@@ -134,6 +134,90 @@ ns.TestKit.Define({
 				r:Verdict(entry and not ns.IsParked(entry), "up: back on its own spot")
 				r:Shot("the minimap up for the dot")
 			end
+		end },
+		-- (A player, 2026-12-20: one ping on a dot, never again. run q2309 proved the find, not the ping.)
+		{ key = "ping", proven = "dotsweep run qc3ed: 3 finds standing still (hold 2 natural, 118.9 s), parked each time, 1 ping and the ring on the dot each", title = "standing by a dot: found, pinged, and again after each hold, seen on the minimap", run = function(r)
+			if not ns.TestSteps.Cine(r, true) then return end
+			DotsOn(r)
+			r:Set("minimapDotPing", "ore,herb") -- (a new player's ticks)
+			-- (The quest reveals off, as step areas does: a quest area, a turn-in or a pin nearby holds the map up, run q2309,
+			-- and run qd9cd's map never parked in 45 s in Elwynn.)
+			for _, key in ipairs({ "minimapRevealAreas", "minimapRevealTurnIns", "minimapRevealIcons", "minimapRevealMapPin" }) do
+				r:Set(key, false)
+			end
+			-- (Dots passed over till the map has faded and parked: Nearby Dots must stay ON for that, with it off the
+			-- map shrinks and never parks, run q8e5f. A dot held up before is let go too, so the find after is new.)
+			ns.devSkipDotsTill = GetTime() + 180
+			if not ns.IsGatheringTrackingOn() then
+				r:WaitFor("Turn Find Minerals or Find Herbs on (a character that has one), stand near a node, out of a fight. This box closes by itself", {
+					check = function() return ns.IsGatheringTrackingOn() and not InCombatLockdown() end,
+					buttons = { "Can't" },
+				})
+			end
+			local why, said = nil, nil
+			local waited = GetTime()
+			while not Parked() do
+				local now = ns.IsGatheringTrackingOn() and (InCombatLockdown() and "in a fight" or "faded map not parked yet") or "no gathering tracking"
+				if now ~= why then why = now r:Log("  waiting: " .. now) end
+				if GetTime() - waited > 20 and not said then
+					said = true
+					r:Log(("  still up: map alpha %s, entry alpha %s, parkedFullSize %s; the sweep: %s"):format(
+						tostring(Minimap:GetEffectiveAlpha()), tostring(Entry() and Entry().alpha),
+						tostring(Entry() and Entry().parkedFullSize), tostring(ns.CursorSweepNoted())))
+				end
+				if GetTime() - waited > 45 then
+					ns.devSkipDotsTill = nil
+					return r:Fail("never parked in 45 s: " .. now)
+				end
+				r:Sleep(0.5)
+			end
+			ns.devSkipDotsTill = nil
+			local pings = 0
+			Kit.dotsweepPinged = function() pings = pings + 1 end
+			if not Kit.dotsweepPingHooked then
+				Kit.dotsweepPingHooked = true
+				hooksecurefunc(Minimap, "PingLocation", function()
+					if Kit.dotsweepPinged then Kit.dotsweepPinged() end
+				end)
+			end
+			State(r, "before")
+			-- (The player's report: ONE ping, then never again. So standing still by the dot: three finds. The hold after the
+			-- first ends by itself (about 2 min), the one after the second is ended by devSkipDotsTill (the same path).
+			-- Each must park again, find again and ping again.)
+			local function Cycle(n)
+				pings = 0
+				local up, till = false, GetTime() + 60
+				while GetTime() < till and not up do
+					up = Minimap:GetEffectiveAlpha() > 0.5
+					r:Sleep(0.1)
+				end
+				if up then r:Shot(("find %d: the minimap just up (the ping on the dot?)"):format(n), { before = 0.1 }) end
+				r:Sleep(0.4)
+				local last = ns.dotPingLast
+				r:Log(("find %d: up %s; kinds %s, pinged %s; PingLocation calls %d; sweep: %s"):format(n, tostring(up),
+					tostring(last and last.kinds), tostring(last and last.pinged), pings, tostring(ns.CursorSweepNoted())))
+				r:Verdict(up, up and ("find %d brought the minimap up"):format(n) or ("find %d: the minimap did not come up in 60 s"):format(n))
+				r:Verdict(pings > 0, pings > 0 and ("find %d was pinged"):format(n) or ("find %d: no ping"):format(n))
+				return up
+			end
+			local ok = Cycle(1)
+			for n = 2, 3 do
+				if not ok then break end
+				r:Sleep(4) -- (held up: a few seconds of standing still)
+				r:Log(("  held before hold %d ends: map alpha %s"):format(n, tostring(Minimap:GetEffectiveAlpha())))
+				-- (Hold 2 ends by itself, as a player standing still sees it: cursor.FOR, 120 s. Hold 3 is ended at once.)
+				if n == 3 then ns.devSkipDotsTill = GetTime() + 180 end
+				local waited = GetTime()
+				while not Parked() and GetTime() - waited < (n == 2 and 150 or 30) do r:Sleep(0.5) end
+				r:Log(("  hold %d ended: parked again %s after %.1f s"):format(n, tostring(Parked()), GetTime() - waited))
+				ns.devSkipDotsTill = nil
+				if not Parked() then
+					r:Fail(("the minimap never parked again after hold %d"):format(n))
+					break
+				end
+				ok = Cycle(n)
+			end
+			Kit.dotsweepPinged = nil
 		end },
 		{ key = "areas", title = "in a quest area: what shows at your pointer while it looks", run = function(r)
 			if not ns.TestSteps.Cine(r, true) then return end
