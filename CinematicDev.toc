@@ -158,6 +158,7 @@ Plates\PlateParts.lua
 Plates\PlateIcons.lua
 Plates\PlateGuild.lua
 Camera\Triggers.lua
+Camera\FlightData.lua
 Camera\Camera.lua
 Dev\MouseTurn.lua
 Camera\Director.lua

@@ -2900,4 +2900,18 @@ return {
     proof = "the user's blocked lines at 10:29 and 10:30; /cine debug questpad, queue q1923: details of quest 14 open, errors 0, blocked 0",
     source = "UI/QuestSearch.lua Cover",
   },
+  {
+    id = "forever.taxi.path-lengths",
+    area = "flight",
+    clients = { "forever" },
+    api = { "TaxiPath", "TaxiPathNode", "GetNumRoutes", "TaxiGetNodeSlot" },
+    when = "telling a flight's length before it is flown",
+    rule = "length of the Catmull-Rom curve through TaxiPathNode's points / 30.3 yd/s. Through a stop the flight does not land: where the way out retraces the way in (within 100 yd, unbroken from the stop) it turns across; paths that only cross again further out are flown whole. A free path (cost 0) can be a real flight (Auberdine and Rut'theran Village)",
+    works = { "direct routes: median 0.4% from timed flights, worst 1.2% (29 routes)" },
+    fails = { "summing multi-hop legs whole (up to 14% long)", "cutting at the furthest point the two paths come close (9% short through Stormwind, q ec69)", "leaving out cost-0 paths", "guessing the stops by cheapest fare" },
+    status = "tested",
+    tested = "2026-12-20",
+    proof = "offline, build 1.60.1.71542's tables against 42 flights timed in game (Tools/offline/flightlengths.lua). In game: Lakeshire to Ironforge listed 2 hops and flew 357.2 s (qec69); Ironforge to Sentinel Hill (2 hops, one of the 42) said 279.4 s, flew 273.8 s, the departure card reading \"about 5 min\" (q91f3). Not tested: a multi-hop route the rule was not tuned on; Horde routes; Frequent Flier",
+    source = "Tools/tests/flight-estimate.md",
+  },
 }

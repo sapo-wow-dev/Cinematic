@@ -995,10 +995,10 @@ end
 -- off (once the flight camera's swing round behind you is done), and where
 -- it took you as you land (its arrival shot over by then). The place: the
 -- flight master's node you picked ("Booty Bay, Stranglethorn"), else (landing)
--- where you are. How long: the route's time the flight camera saved
--- (ns.FlightDuration, Camera.lua; on its first flight Leatrix Plus's if its
--- bar shows one, else unknown); the flight's
--- own, timed from takeoff (takeoffAt; nil after a /reload in the air).
+-- where you are. How long (ns.FlightCardTime, Camera.lua): the route's time
+-- the flight camera saved; on its first flight Leatrix Plus's if its bar
+-- shows one, else (Forever) from the game's path lengths, else unknown. The
+-- arrival's is the flight's own, timed from takeoff (takeoffAt; nil after a /reload in the air).
 local onTaxi, destination, takeoffAt = false, nil, nil
 local DEPART_AFTER = 1 -- seconds after takeoff the departure card shows (as the swing behind you starts)
 local function PlaceParts(place)
@@ -1039,7 +1039,7 @@ local function Departed()
 	-- (The node you picked, else the route's end as the flight camera has it.)
 	local place = destination or (ns.flight and ns.flight.route and ns.flight.route:match(" > (.+)$"))
 	if not place then Trace("no destination: not picked at a flight master") return end
-	local duration = ns.FlightDuration()
+	local duration = ns.FlightCardTime()
 	local _, why = ns.CardAllowed("departure")
 	local playing = ns.Cards.Current()
 	if ns.Cards.Fire("departure", DepartureCard(place, duration)) then

@@ -99,6 +99,41 @@ local function RunClient(client)
 	Check("a throwing API doesn't throw out of the hook", ok, err)
 	Check("and keeps no estimate", ns.flightEstimates["A > C"] == nil)
 	throws = false
+
+	-- With the game's path lengths for every hop (FlightData.lua): those, the corner through B
+	-- taken off, and the departure card says it; a hop with no length falls back to the line.
+	Check("path lengths loaded on Forever only", (ns.FLIGHT_YARDS ~= nil) == forever)
+	if not forever then return end
+	local get = C_TaxiMap.GetAllTaxiNodes
+	C_TaxiMap.GetAllTaxiNodes = function(...)
+		local out = get(...)
+		for i = 1, #out do out[i].nodeID = i end
+		return out
+	end
+	ns.FLIGHT_YARDS = { [10002] = 3300, [20003] = 4400 }
+	ns.FLIGHT_CORNERS = { [100020003] = 200 }
+	local path, fromPath = ns.EstimateFlightSeconds(2)
+	Check("one hop: the path's length / 30.3", Near(path, 3300 / 30.3) and fromPath == true, path)
+	path = ns.EstimateFlightSeconds(3)
+	Check("two hops add, less the corner", Near(path, 7500 / 30.3), path)
+	ns.db.flightTimes, ns.flightEstimates, ns.flightFromPath = {}, {}, {}
+	ns.flight = {}
+	taxi(3)
+	ns.flight = { route = "A > C", start = now }
+	Check("the card says the path's time", Near(ns.FlightCardTime(), 7500 / 30.3), ns.FlightCardTime())
+	Check("the line still shows none", ns.FlightDuration() == nil)
+	talent = true
+	Check("the card's takes the talent", Near(ns.FlightCardTime(), 7500 / 30.3 / 1.2), ns.FlightCardTime())
+	talent = false
+	ns.db.flightTimes["A > C"] = 100
+	Check("a timed flight wins on the card", ns.FlightCardTime() == 100, ns.FlightCardTime())
+	ns.db.flightTimes = {}
+	ns.FLIGHT_YARDS[20003] = nil
+	local seconds, exact = ns.EstimateFlightSeconds(3)
+	Check("a hop with no length: the straight line", Near(seconds, two) and exact == false, seconds)
+	taxi(3)
+	Check("and the card says nothing of it", ns.FlightCardTime() == nil, ns.FlightCardTime())
+	C_TaxiMap.GetAllTaxiNodes = get
 end
 
 RunClient("forever")

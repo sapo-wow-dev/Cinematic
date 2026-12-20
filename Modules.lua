@@ -211,7 +211,7 @@ ns.MODULE_STAND_INS = {
 	cameras = {
 		TriggerSetting = No, TriggerStartsCine = No, TriggerHasCamera = No, StillRunsAFK = No, CameraRowsScripted = No,
 		CameraCall = No, TriggerRowNow = Nothing, PlayingCameraScript = Nothing, PlayingCameraKey = Nothing,
-		FlightDuration = Nothing, ActiveEvent = Nothing, FindCameraScript = Nothing,
+		FlightDuration = Nothing, FlightCardTime = Nothing, ActiveEvent = Nothing, FindCameraScript = Nothing,
 		CameraRowsOff = function() return true end,
 		CameraRowsOffWhy = function() return "Cameras aren't loaded (Load Cameras is off)" end,
 		CameraWheelCant = function() return ns.L["Cameras aren't loaded"] end,

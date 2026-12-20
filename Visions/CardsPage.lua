@@ -950,8 +950,8 @@ local TIPS = {
 	newZone = "A whole zone new to you (Westfall, Duskwood) gets a card of its own: its name big in the middle of " ..
 		"the screen, in place of Discovered's. Subzones, dungeons and raids stay on Discovered. Only with " ..
 		"Discovered ticked.",
-	departure = "As a flight takes off: where it's taking you, and about how long it takes on a route you've " ..
-		"flown before. It can also show a line along the top or bottom of the screen that fills up on " ..
+	departure = "As a flight takes off: where it's taking you, and about how long it takes, where that's " ..
+		"known. It can also show a line along the top or bottom of the screen that fills up on " ..
 		"the way.",
 	arrival = "As a flight lands: where it took you, and how long the flight took.",
 	rested = "As you come into an inn or a city (not at login, not in a fight): the place's name. The same " ..

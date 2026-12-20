@@ -5470,21 +5470,24 @@ local TAXI_PICK_WINDOW = 30 -- seconds between picking a destination and takeoff
 local pendingRoute, pendingRouteAt
 ns.flight = {}           -- route and start (time) of the flight in progress
 ns.flightEstimates = {}  -- route -> seconds (as without the talent), for routes with no timed flight yet
+ns.flightFromPath = {}   -- route -> true where that estimate is from the game's path lengths
 
--- A route's time before anyone has flown it: the straight yards of each hop
--- (the flight map's node positions as world yards) times a path factor, over
--- the flight speed. Measured on Forever (tests/flight-estimate.md, q9435): a
--- flight runs at 30.3 yd/s with no wait at either end, and a path is longer than
--- the straight line, 1.27 times at the median of 25 single-hop routes on
--- Eastern Kingdoms (1.08 to 1.64; the way back often differs). On those routes
--- one factor is off by 12% at the median, 22% at worst (the routes it was taken
--- from). Returns nil when a time can't be told: not Forever, no map open, no hops
--- listed (most DISTANT nodes list none: more than one hop, unknown), a node with
--- no position, or a hop crossing maps. Once per pick of a route with no time saved.
+-- A route's time before anyone has flown it, from the hops the map lists.
+-- With every hop in the game's own path lengths (ns.FLIGHT_YARDS and the
+-- corners flown through a stop, FLIGHT_CORNERS: FlightData.lua), that is the
+-- time, within 2% of 39 of 42 timed flights (tests/flight-estimate.md, Q10).
+-- A hop with no length there (a path a patch added): the straight yards of
+-- every hop (the flight map's node positions as world yards) times a path
+-- factor, 1.27 at the median of 25 routes (12% off at the median, 22% at
+-- worst). Both over the flight speed, 30.3 yd/s (q9435). Returns the seconds
+-- and whether they're from the path lengths; nil when a time can't be told:
+-- not Forever, no map open, no hops listed (most DISTANT nodes list none),
+-- and for the straight line a node with no position or a hop crossing maps.
+-- Once per pick of a route with no time saved.
 function ns.EstimateFlightSeconds(destSlot)
 	local FLIGHT_SPEED, PATH_FACTOR = 30.3, 1.27
 	if not (ns.isForever and GetTaxiMapID and GetNumRoutes and TaxiGetNodeSlot and C_TaxiMap
-		and C_TaxiMap.GetAllTaxiNodes and C_Map and C_Map.GetWorldPosFromMapPos) then
+		and C_TaxiMap.GetAllTaxiNodes) then
 		return nil
 	end
 	local hops = GetNumRoutes(destSlot)
@@ -5498,10 +5501,37 @@ function ns.EstimateFlightSeconds(destSlot)
 		local node = nodes[i]
 		if node.slotIndex then bySlot[node.slotIndex] = node end
 	end
-	local yards = 0
+	local lengths, corners = ns.FLIGHT_YARDS, ns.FLIGHT_CORNERS
+	local yards, before = lengths and 0 or nil, nil
+	local ends = {} -- (each hop's two nodes, for the straight line if a length is missing)
 	for hop = 1, hops do
 		local from, to = bySlot[TaxiGetNodeSlot(destSlot, hop, true)], bySlot[TaxiGetNodeSlot(destSlot, hop, false)]
-		if not (from and to) or from.isMapLayerTransition or to.isMapLayerTransition then
+		if not (from and to) then
+			return nil
+		end
+		ends[hop] = { from, to }
+		if yards then
+			local pair = from.nodeID and to.nodeID and from.nodeID * 10000 + to.nodeID
+			local length = pair and lengths[pair]
+			if length then
+				-- (The last hop's pair, then this hop's end: the corner between them.)
+				yards = yards + length - (before and corners[before * 10000 + to.nodeID] or 0)
+				before = pair
+			else
+				yards = nil
+			end
+		end
+	end
+	if yards then
+		return yards / FLIGHT_SPEED, true
+	end
+	if not (C_Map and C_Map.GetWorldPosFromMapPos) then
+		return nil
+	end
+	yards = 0
+	for hop = 1, hops do
+		local from, to = ends[hop][1], ends[hop][2]
+		if from.isMapLayerTransition or to.isMapLayerTransition then
 			return nil
 		end
 		local _, a = C_Map.GetWorldPosFromMapPos(mapID, from.position)
@@ -5513,17 +5543,19 @@ function ns.EstimateFlightSeconds(destSlot)
 		local bx, by = b:GetXY()
 		yards = yards + math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
 	end
-	return yards * PATH_FACTOR / FLIGHT_SPEED
+	return yards * PATH_FACTOR / FLIGHT_SPEED, false
 end
 
 -- On a route's pick: its estimate, kept for this session, unless you have flown it.
 function ns.NoteFlightEstimate(route, destSlot)
+	ns.flightEstimates[route], ns.flightFromPath[route] = nil, nil
 	if ns.db.flightTimes[route] then
-		ns.flightEstimates[route] = nil
 		return
 	end
-	local ok, seconds = pcall(ns.EstimateFlightSeconds, destSlot)
-	ns.flightEstimates[route] = ok and seconds or nil
+	local ok, seconds, fromPath = pcall(ns.EstimateFlightSeconds, destSlot)
+	if ok then
+		ns.flightEstimates[route], ns.flightFromPath[route] = seconds, fromPath or nil
+	end
 end
 
 function ns.HookTaxiRoutes()
@@ -5568,6 +5600,18 @@ function ns.FlightDuration()
 	local duration = ns.LeatrixFlightDuration and ns.LeatrixFlightDuration(start, gone)
 	if not duration then return nil end
 	return duration, gone
+end
+
+-- The flight's length as the departure card words it ("about 4 min"): a timed
+-- one (FlightDuration), else the estimate from the game's path lengths. The
+-- straight-line estimate is too rough to say. nil: not known.
+function ns.FlightCardTime()
+	local duration = ns.FlightDuration()
+	if duration then return duration end
+	local route = ns.flight.start and ns.flight.route
+	if route and ns.flightFromPath[route] then
+		return KnownFlightTime(route)
+	end
 end
 
 -- On flights the fly-by and the arrival are moves of the flight camera itself

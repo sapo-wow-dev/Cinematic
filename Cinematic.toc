@@ -161,6 +161,7 @@ Plates\PlateParts.lua
 Plates\PlateIcons.lua
 Plates\PlateGuild.lua
 Camera\Triggers.lua
+Camera\FlightData.lua
 Camera\Camera.lua
 Camera\Director.lua
 Camera\ZoomGuard.lua
