@@ -1775,6 +1775,25 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
     example = [[ERROR: Interface/AddOns/Cinematic/Camera/Camera.lua:1658: attempt to index a secret string value (execution tainted by 'Cinematic')]],
     source = "a player log, v2.1.59, Forever, 2026-12-16 10:09:45 (bug B72)",
   },
+  {
+    id = "frame-name-secret",
+    status = "fixed",
+    title = "A detached part with a secret name stopped Cinematic (FadeDetached's log line)",
+    match = { all = { "compare local 'name' (a secret string value", "FadeDetached.lua" } },
+    why = {
+      call = "name ~= \"\" in FadeDetached.lua NameOf, name the secret answer of GetDebugName",
+      caller = "Take's log line for a part another addon detached",
+      path = "a player with MiniAuras and EllesmereUI, in play; five in 3 s stop the addon",
+      rule = "a frame's GetName and GetDebugName can answer secret (rule forever.frame.name-secret)",
+      pattern = "a name read off a frame that isn't ours, compared, keyed or searched with no secret check; one shared guard existed (ns.FrameName) and copies went without",
+    },
+    dont = "Read a name off a frame that isn't ours with ns.Name or ns.DebugName (Checks.lua); secretlint.py counts the ones that don't.",
+    fix = "2026-12-20: 7504e428 (the crash), 1b0d1558 (the shared reader), f81ddb19 and c485c41e (the other reads)",
+    engine = { "forever.frame.name-secret" },
+    seen = { "2026-12-19" },
+    example = [[Interface/AddOns/Cinematic/FadeDetached.lua:68: attempt to compare local 'name' (a secret string value, while execution tainted by 'Cinematic')]],
+    source = "a player log, v2.1.67, Forever, 2026-12-19 21:47:48 (bug B103)",
+  },
   -- Game code ------------------------------------------------------------
   {
     id = "privateaurasui-container-not-initialized",

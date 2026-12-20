@@ -59,7 +59,9 @@ The user hit an error in game. The aim is never "make this line go away": it's t
    - a `check` (a regex for the code pattern) wherever code can show the pattern, so the pre-commit hook stops it next
      time. Run `python -I Tools/errors/errors.py check`: every hit gets fixed or marked `-- dont-ok: <id>` with why;
    - a test (an offline Tools/offline/*.lua test with the error's stack where possible, else a /cine debug test);
-   - the engine rule (Tools/engine/rules) when a test showed game behavior.
+   - the engine rule (Tools/engine/rules) when a test showed game behavior;
+   - for a secret-value error: search for every other read of that same call, fix those too, and add the shape to
+     `Tools/offline/secretlint.py` when it didn't catch this one.
    Then `python -I Tools/errors/errors.py selftest`, luacheck and `~/bin/luacompile.py` on the changed files.
 
 6. Any other words after /error are what the user was doing when it happened: use them to narrow it down. An error
