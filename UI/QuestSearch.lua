@@ -260,6 +260,11 @@ end
 local function Icon(row, questID, entry)
 	local pair = ICONS[entry.kind or "plain"] or ICONS.plain
 	local chosen = Tracked() == questID
+	-- (The tracker draws no icons with the game's questPOI off.)
+	local read = _G.C_CVar and _G.C_CVar.GetCVarBool
+	local icons = not (read and read("questPOI") == false)
+	row.disc:SetShown(icons)
+	row.mark:SetShown(icons)
 	row.disc:SetAtlas(pair[chosen and 3 or 1], true)
 	if entry.complete then
 		row.mark:SetAtlas(pair[2], true)
@@ -453,6 +458,33 @@ local function HideList()
 	end
 end
 
+-- The tracker's background (Edit Mode, Opacity) is faded with its quests and
+-- is as tall as all of them: the same pictures on a panel of ours, ending under
+-- the last row. The player's alpha is the one kept from before the fade
+-- (ns.FadeRelative). Made the first time there is one to draw.
+local BOTTOM = 10 -- (the game's bottomModulePadding)
+local function Backing(tracker, height)
+	local slice = tracker.NineSlice
+	local alpha = slice and (slice.cinematicOwnAlpha or slice:GetAlpha())
+	local panel = list.backing
+	if not (Number(alpha) and alpha > 0 and _G.NineSliceUtil) then
+		if panel then panel:Hide() end
+		return
+	end
+	if not panel then
+		panel = CreateFrame("Frame", nil, list.frame)
+		_G.NineSliceUtil.ApplyLayoutByName(panel, "UniqueCornersLayout", "common-opacity-background")
+		list.backing = panel
+	end
+	panel:SetFrameLevel(tracker:GetFrameLevel()) -- (under the header and our rows)
+	panel:ClearAllPoints()
+	panel:SetPoint("TOPLEFT", tracker, "TOPLEFT", -30, 0)
+	panel:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", 5, 0)
+	panel:SetPoint("BOTTOM", list.frame, "TOP", 0, -(height + BOTTOM))
+	panel:SetAlpha(alpha)
+	panel:Show()
+end
+
 -- The matching tracked quests, in the log's order, as far down as the screen goes.
 local function ShowList(tracker)
 	local header = tracker.Header
@@ -504,6 +536,10 @@ local function ShowList(tracker)
 	list.more:SetShown(more > 0)
 	if more > 0 then list.more:SetText("+" .. more) end
 	frame:SetSize(width, math.max(y + 16, Number(whole) and whole - 40 or 0))
+	-- (Down to the last row's end; the "+N" or "no match" line takes 16.)
+	local last = used > 0 and y - ROW_GAP or 0
+	if more > 0 then last = y + 16 elseif used == 0 then last = 16 end
+	Backing(tracker, last)
 	frame:Show()
 	list.shown, list.count = true, used
 	-- (The rows made again under the mouse: covered again, or not at all.)

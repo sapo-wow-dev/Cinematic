@@ -328,6 +328,18 @@ do
 		if parent == tracker or kind == "Button" then return Widget() end
 		return real(kind, name, parent, ...)
 	end
+	-- (The tracker's background at the player's opacity, and a stand-in for ours.)
+	tracker.NineSlice = Part()
+	tracker.NineSlice.alpha = 0.6
+	local backing
+	NineSliceUtil = { ApplyLayoutByName = function(f, layout, kit)
+		backing = { frame = f, layout = layout, kit = kit, shown = false, points = {} }
+		f.SetAlpha = function(_, v) backing.alpha = v end
+		f.Show = function() backing.shown = true end
+		f.Hide = function() backing.shown = false end
+		f.ClearAllPoints = function() backing.points = {} end
+		f.SetPoint = function(_, point, _, _, _, y) backing.points[point] = y end
+	end }
 	ns.db.questSearchBox = true
 	ns.QuestSearchRefresh()
 	Tick(1)
@@ -446,6 +458,28 @@ do
 	list.rows[1]:Run("OnClick")
 	T.fight = false
 	Check(#opened == 1 and opened[1] == 1007, "a click opens that quest; in a fight it does nothing")
+	do
+		local function Bottom() return backing and backing.points.BOTTOM end
+		-- (The title 12, a line gap 2, its one line 12; then the game's 10 under it.)
+		Check(backing and backing.shown and backing.alpha == 0.6 and backing.kit == "common-opacity-background"
+			and tracker.NineSlice.alpha == 0 and Bottom() == -36,
+			("list up: the game's background gone, ours at its opacity under the last row (%s, %s, bottom %s)")
+			:format(tostring(backing and backing.alpha), tostring(tracker.NineSlice.alpha), tostring(Bottom())))
+		bar.box:Type("zzzz")
+		Check(backing.shown and Bottom() == -26, "no match: the background down to that line (" .. tostring(Bottom()) .. ")")
+		tracker.NineSlice.alpha, tracker.NineSlice.cinematicOwnAlpha = 0, nil
+		bar.box:Type("darkshire")
+		Check(not backing.shown, "opacity 0: no background")
+		tracker.NineSlice.alpha = 0.6
+		bar.box:Type("darkshir")
+		Check(backing.shown and backing.alpha == 0.6, "opacity back: the background back")
+		cvars.questPOI = false
+		bar.box:Type("darkshire")
+		Check(row.disc.shown == false and row.mark.shown == false, "questPOI off: no round icon, as the tracker")
+		cvars.questPOI = true
+		bar.box:Type("darkshir")
+		Check(row.disc.shown == true and row.mark.shown == true, "questPOI on: the icon back")
+	end
 	bar.box:Type("boars")
 	local more = tonumber((list.more.text or ""):match("%+(%d+)")) or 0
 	Check(list.count > 3 and list.count + more == 39 and list.more.shown,

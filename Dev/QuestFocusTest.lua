@@ -265,7 +265,7 @@ ns.TestKit.Define({
 	name = "questfocus",
 	key = "questFocus",
 	title = "Quest focus test",
-	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3; search: the Quest Log's search box, hands off, 4, and the box on the tracker's header and its list, two clicks and a few letters, 5)",
+	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3; search: the Quest Log's search box, hands off, 4, and the box on the tracker's header and its list, two clicks and a few letters, 5; its background and text size, hands off, 7)",
 	needs = "Quests in your tracker with mobs to kill for them (search: 2 or more quests in the tracker, out of combat; retail: a Campaign one and a Quests one)",
 	gamepad = false, -- (every step looks at the tracker and the map with the mouse)
 	settings = { "questRevealOnProgress", "questRevealOnAccept", "questRevealOnScenario", "questRevealOnlyThat",
@@ -808,6 +808,79 @@ local _, count, shown, list = Listed()
 			end
 			r:Set("handleQuests", true)
 			HideUIPanel(_G.SettingsPanel)
+		end },
+		-- (Self-running, hands off: the list's background and text against the tracker's own,
+		-- the user's shots 2026-12-20: the Edit Mode opacity was lost in a search. The opacity
+		-- and the text size are set on the widgets alone, as Edit Mode would, and put back.)
+		{ key = "look", title = "the search list keeps the tracker's background and text size", seconds = 20,
+			handsOff = true, run = function(r)
+			if not ((r.arg or ""):find("look") or Search(r) or Numbered(r)) then return r:Skip("questfocus look runs this") end
+			local Steps = ns.TestSteps
+			local log, tracker = C_QuestLog, _G.ObjectiveTrackerFrame
+			local slice, font = tracker and tracker.NineSlice, _G.ObjectiveTrackerLineFont
+			if not (log and log.GetNumQuestWatches and slice and font and ns.QuestSearchBar) then
+				return r:Skip("no quest watches API, tracker background or line font here")
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			local word
+			for i = 1, log.GetNumQuestWatches() do
+				local id = log.GetQuestIDForQuestWatchIndex(i)
+				local title = id and log.GetTitleForQuestID(id)
+				if type(title) == "string" and not (issecretvalue and issecretvalue(title)) then word = title break end
+			end
+			if not word then return r:Skip("no watched quest: one in the tracker first") end
+			if not Steps.Cine(r, true) then return end
+			r:Set("questSearchBox", true)
+			ns.QuestSearchRefresh()
+			local bar = ns.QuestSearchBar()
+			if not bar then return r:Fail("no box made") end
+			local alpha, object = Steps.Num(slice.cinematicOwnAlpha or slice:GetAlpha()), font:GetFontObject()
+			if not (alpha and object) then return r:Skip("the background's alpha or the font unreadable") end
+			unforce = function()
+				unforce = nil
+				slice:SetAlpha(alpha)
+				font:SetFontObject(object)
+				bar.box:GetScript("OnEscapePressed")(bar.box)
+			end
+			r:Prompt("Hands off: the search's background and text size are tried.", nil, 15, nil, true)
+			slice:SetAlpha(0.7)
+			bar.button:Click()
+			r:Sleep(1.5)
+			r:Shot("look 1: the tracker itself, background at 70%")
+
+			-- (The panel's sides against the game's background's, its end under the last row.)
+			local function Judge(what, size)
+				local list = ns.QuestSearchList()
+				local panel = list and list.backing
+				if not (panel and panel:IsVisible() and list.count > 0) then
+					return r:Fail(what .. ": no background of ours up (rows " .. tostring(list and list.count) .. ")")
+				end
+				local row = list.rows[list.count]
+				local function Off(a, b) a, b = Steps.Num(a), Steps.Num(b) return a and b and a - b end
+				local left, right = Off(panel:GetLeft(), slice:GetLeft()), Off(panel:GetRight(), slice:GetRight())
+				local under = not list.more:IsShown() and Off(row:GetBottom(), panel:GetBottom())
+				local _, drawn = list.rows[1].title:GetFont()
+				drawn = Steps.Num(drawn)
+				r:Verdict(Off(panel:GetAlpha(), 0.7) and math.abs(panel:GetAlpha() - 0.7) < 0.01
+					and (Steps.Num(slice:GetAlpha()) or 1) < 0.01 and left and math.abs(left) < 1 and right
+					and math.abs(right) < 1 and (under == false or under and math.abs(under - 10) < 1)
+					and (not size or drawn and math.abs(drawn - size) < 0.5),
+					("%s: ours at alpha %s, the game's %s, sides off %s / %s, ends %s under the last row, title size %s")
+					:format(what, Steps.Show(Steps.Num(panel:GetAlpha())), Steps.Show(Steps.Num(slice:GetAlpha())),
+					Steps.Show(left), Steps.Show(right), Steps.Show(under or nil), Steps.Show(drawn)))
+			end
+			bar.box:SetText(word)
+			r:Sleep(1)
+			Judge("one match")
+			r:Shot("look 2: one match, the same background")
+			bar.box:SetText("")
+			font:SetFontObject("ObjectiveTrackerFont20")
+			bar.box:SetText(word)
+			r:Sleep(1)
+			Judge("text size 20", 20)
+			r:Shot("look 3: text size 20")
+			unforce()
+			r:Sleep(0.5)
 		end },
 		-- (Self-running, hands off: one quest shown alone, then the focus ends while the other frames fade in
 		-- beside it. The other quests stopped part way for seconds then: the passes in between didn't tick the

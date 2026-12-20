@@ -22,6 +22,9 @@ Code: UI/QuestSearch.lua, Frames.lua (ns.QuestSearchSet, ns.QuestSearchBoxHold),
 | Q16 | A listed quest under the mouse lights as the tracker's does (lines and dashes white; green title unchanged) | both | open | player's screenshots + Block.lua UpdateHighlight |
 | Q17 | The QoL tab: three boxes, sub options greyed with the main one off, nothing overlapping | both | open | user's plan 2026-12-19 |
 | Q18 | Keep open off: box left with text, the tracker fades, the faded list and box take no clicks; ticked again it comes up | both | open | user's plan 2026-12-19 |
+| Q20 | Does a search keep the tracker's background at the player's opacity, ending under the last match (user shots 2026-12-20)? | forever | forever yes (offline both), retail open | run qbc2b |
+| Q21 | Text size 20: are our rows the tracker's size? | forever | yes, retail open | run qbc2b |
+| Q22 | questPOI off: no round icons, as the tracker (Blizzard_ObjectiveTrackerManager CanShowPOIs) | both | offline yes; not set in game (a CVar write from us would taint) | source + offline |
 
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
@@ -36,6 +39,7 @@ Code: UI/QuestSearch.lua, Frames.lua (ns.QuestSearchSet, ns.QuestSearchBoxHold),
 | q1d1c | 2026-12-19 | questfocus search box | Forever 23/23, 0 errors, 0 blocked (Q16: the quest under the mouse lit white); run shots seen | retail not run: entry replaced by the run with the QoL tab (menu step, Keep open off) |
 | qbb29 | 2026-12-19 | questfocus search box menu | Forever 27/27, 0 errors, 0 blocked (Q16 hover, Q17 QoL tab, Q18 Keep open off); shots seen; retail 28/28, 0 errors, 0 blocked, 13 shots seen | done on both games |
 | q1923 | 2026-12-19 | questpad | Forever 1/1, 0 errors, 0 blocked (Q19: a real click on a listed quest with the gamepad UI on opens its details, nothing blocked); shot seen | done |
+| qbc2b | 2026-12-20 | questfocus look | Forever 2/2, 0 errors, 0 blocked (Q20 Q21); 3 shots seen | retail not run |
 
 ## Reevaluation before run 4
 - Broke: that the game's own quests could be faded and moved to filter them (slow fade steps, moved copies are pictures).

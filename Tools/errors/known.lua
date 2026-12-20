@@ -48,6 +48,32 @@ return {
   },
   -- Our dev tools ---------------------------------------------------------
   {
+    id = "radial-forced-fight-blocked",
+    status = "fixed",
+    title = "Interface action failed on the bags key in a fight, after the radial probe forced the gamepad menu open (Forever)",
+    match = { all = { "Blizzard_GamepadSmartNavigation/SecureHelper.lua", "FrameShown", "OPENALLBAGS" } },
+    why = {
+      call = "SmartNavigationSecureHelper's invoke of FrameControlsManager.FrameShown, refused under the combat restriction",
+      caller = "the player's bags key (OPENALLBAGS) in Dev/RadialProbeTest.lua's fight step, after GamepadRadial:Show() from addon code",
+      path = "bags key -> ContainerFrame_OnShow -> ContainerFrame.OpenBag -> FrameShown -> SetAttribute refused as ours (x3, run q9221, 2026-12-20 09:44). No Cinematic line in the stack; the forced menu is the only thing that run did to the gamepad frames (likely, not shown field by field)",
+      rule = "a gamepad menu shown from addon code leaves taint behind till a /reload",
+      pattern = "showing one of the game's secure-driven frames from our code",
+    },
+    dont = "Never ship GamepadRadial:Show() from addon code.",
+    fix = "2026-12-20: nothing shipped does it; only the dev probe, whose Reload step clears the taint",
+    check = { pattern = [[GamepadRadial\.Show\b]], allow = { "Dev/RadialProbeTest.lua" } },
+    seen = { "2026-12-20" },
+    example = [[09:44:24 (no event): Interface action failed line, (in combat)
+[C]: in function 'DisplayInterfaceActionBlockedMessage'
+[Blizzard_GamepadSmartNavigation/SecureHelper.lua]:19: in function <...Ons/Blizzard_GamepadSmartNavigation/SecureHelper.lua:17>
+[C]: in function 'SetAttribute'
+[Blizzard_GamepadSmartNavigation/SecureHelper.lua]:182: in function 'FrameShown'
+[Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua]:814: in function 'ContainerFrame_OnShow'
+[Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua]:2211: in function 'ToggleAllBags'
+[OPENALLBAGS]:1: in function <[string "OPENALLBAGS"]:1>]],
+    source = "test queue q9221, /cine debug radialprobe, Forever, 2026-12-20",
+  },
+  {
     id = "freelook-probe-fight-binding",
     status = "fixed",
     title = "Blocked in a fight: the free look probe changed a mouse button's job while turning (CursorDriverTest.lua StopLook)",
@@ -90,7 +116,9 @@ return {
       allow = { "QoL/MenuWheel.lua", "QoL/Reload.lua", "Dev/MouseWordsTest.lua" } },
     fix = "2026-12-16: mlwindow opens our settings window instead. Mouse Look itself opens no window",
     engine = { "forever.taint.character-window-from-addon" },
-    seen = { "2026-12-16" },
+    -- (2026-12-20, run q9221: the same error from /cine debug radialprobe, whose picks on the forced gamepad
+    -- menu open the character window from addon code on purpose. Dev probe only; its Reload step cleared it.)
+    seen = { "2026-12-16", "2026-12-20" },
     example = [[...face/AddOns/Blizzard_TextStatusBar/TextStatusBar.lua:110: attempt to compare a secret number value (execution tainted by 'CinematicDev')
       [C]: ?
       [Blizzard_TextStatusBar/TextStatusBar.lua]:110: in function 'UpdateTextStringWithValues'
@@ -1448,7 +1476,11 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     },
     dont = "Not known yet. The dev copy logs the next one as it happens: Dev/BarTaintCatch.lua scans the first blocked bar call of a session and writes every tainted field with its writer under the bartaint category of /cine log. Read those lines first.",
     fix = "open 2026-11-24: diagnosis only. Dev/BarTaintCatch.lua (auto scan, Tools/offline/bartaintcatch.lua), Dev/BarTaintTest.lua (/cine debug bartaint).",
-    seen = { "2026-11-24" },
+    -- (A way to make it, 2026-12-20, run q9221: /cine debug radialprobe forced GamepadRadial open and its picks
+    -- opened the spellbook and character window from addon code; at the next fight 48 bar calls blocked, bartaint
+    -- naming PlayerSpellsFrame.tabSystem.selectedTabID and SpellBookFrame.PagedSpellsFrame.frames. A /reload
+    -- cleared it. Not shown to be the cause of 2026-11-24.)
+    seen = { "2026-11-24", "2026-12-20" },
     example = [[blocked  (Blizzard_ActionBar)
   CinematicDev: MultiBarBottomLeft:SetFrameStrata() (in combat)
 [C]: in function 'SetFrameStrata'
