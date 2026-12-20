@@ -623,3 +623,4 @@ Dev\ProfilerBoxTest.lua
 Dev\EuiBarCapsTest.lua
 Dev\EuiPortraitTest.lua
 Dev\QuickCamsTest.lua
+Dev\FollowRowTest.lua

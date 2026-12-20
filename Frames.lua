@@ -17376,6 +17376,42 @@ function tickTables.DirtyWalk(entries, whole, now, ownPartyRows)
 	if ns.profiling then ns.ProfileCount("frames pass dirty: some frames", 1) end
 	return walk
 end
+-- A row set to follow another comes up with it for what its ticks and rule
+-- don't say: the mouse on the leader or its Mouseover groups, their events,
+-- the Death Cam keeping them. Only the ticks and rule went along (ns.FollowKey),
+-- so Action bar 6 following Action bar 1 came up only under the mouse itself
+-- (a player, 2026-12-20). Through a chain, one way. up: row -> true, the
+-- hovered, triggered or kept rows. rows: nil, or triggered's auraOnly and
+-- pinged, so a follower comes up as its leader does. A table read or two per
+-- following row a pass, nothing made. Offline followhovermatrix.lua.
+function tickTables.FollowRow(up, key, auraOnly, pinged)
+	local leader = ns.RowLeader(key)
+	for _ = 1, 10 do -- (a loop, which the menu doesn't offer, ends here)
+		if not leader then return end
+		if up[leader] then
+			if auraOnly then
+				if not up[key] then
+					auraOnly[key], pinged[key] = auraOnly[leader], pinged[leader]
+				elseif not auraOnly[leader] then
+					auraOnly[key] = nil
+				end
+			end
+			up[key] = true
+			return
+		end
+		leader = ns.RowLeader(leader)
+	end
+end
+function tickTables.FollowUp(up, auraOnly, pinged)
+	if next(up) == nil then return end
+	local follow = ns.db.rowFollow
+	if follow then
+		for key in pairs(follow) do tickTables.FollowRow(up, key, auraOnly, pinged) end
+	end
+	for key in pairs(ns.FOLLOW_DEFAULTS) do
+		if not follow or follow[key] == nil then tickTables.FollowRow(up, key, auraOnly, pinged) end
+	end
+end
 -- (Why this pass walks every frame, or nil. All four asked every pass, in
 -- the call's order, so each keeps its copy.)
 function tickTables.DirtyWhy(cinematic, odd, listMoved, input)
@@ -17890,6 +17926,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 			end
 		end
 	end
+	-- (Rows that follow one of those come up too.)
+	tickTables.FollowUp(hovered)
+	tickTables.FollowUp(triggered, auraOnly, pinged)
 	-- Mouseover wins over the Unit Frames page: a unit frame up for the mouse
 	-- (or with its Mouseover groups) fades in the parts that page hides. Out
 	-- of CineMode, the frame under the mouse, held as long (the fade out counted).
@@ -17938,6 +17977,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 				for _, key in ipairs(group.members or NO_DEFAULTS) do deathKept[key] = true end
 			end
 		end
+		tickTables.FollowUp(deathKept)
 	end
 	-- Chat Cam's Ultra immersive: through a conversation the whole UI goes,
 	-- CineMode or not, hovering and all (typing still shows the input box).
