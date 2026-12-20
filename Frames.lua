@@ -17280,7 +17280,7 @@ tickTables.DIRTY_INPUTS = { "CineMode", "a fight", "own party rows", "the person
 	"typing", "the chat input box", "an unread whisper", "minimap always", "waypoint always", "keep minimap open",
 	"a quest timer", "a tracker timer", "pet unhappy", "the flash test", "a buff peek", "debuffs only",
 	"a debuff peek", "a buff peek's time", "a new buff unknown", "a new weapon enchant", "after a fight",
-	"the Calm Timer", "the settings", "the frames found", "the frames walked", "the profile" }
+	"the Calm Timer", "the settings", "the frames found", "the frames walked", "the profile", "a settings row hovered" }
 -- (Whether any of the pass's inputs not kept by row moved since the last
 -- pass. Each kept, all of them every pass.)
 function tickTables.InputsMoved(...)
@@ -18072,7 +18072,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			dockPeek, typingWindows, activeEditBox, whisperUnread, minimapAlways, waypointAlways, keepIndoors,
 			questTimerUp, trackerTimerUp, petUnhappyUp, flashTestUp, events.aura, debuffsOnly,
 			debuffPeekOn, buffPeekUntil > now, ns.newBuffUnknown, ns.newBuffEnchant, portraitAllowed, calm,
-			ns.settingsStamp, ns.managedVersion, #entries, ns.db)), now, ownPartyRows)
+			ns.settingsStamp, ns.managedVersion, #entries, ns.db, ns.peekStamp or 0)), now, ownPartyRows)
 	-- (Each frame's parts timed from the last one's end: one clock read a
 	-- part, not one more at each start. /perf 2026-12-03: the timers cost
 	-- 0.97 ms of a 2.5 ms pass, run q8e44.)
@@ -18104,6 +18104,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		-- (Its own row's group is its row too: see ns.RAID_STYLE_PARTY.)
 		local ownRow = ownPartyRows and entry.rspGroup
 		local row = ownRow or entry.row
+		local peeked = ns.peekFrames and entry.name and ns.peekFrames[entry.name]
 		-- (Kept up by a setting, or brought up by an event ticked for one of its Mouseover groups.)
 		local tracking = ((minimapAlways or keepIndoors)
 			and (entry.group == "minimap" or ns.MinimapRevealShows(entry.group)))
@@ -18112,7 +18113,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			or (trackerTimerUp and entry.group == "quests" and entry.frame == _G.ObjectiveTrackerFrame)
 			or (petUnhappyUp and entry.name == "PetFrame")
 			-- (The mouse on its row in the settings, UI/RowPeek.lua: up till it leaves.)
-			or (ns.peekFrames and entry.name and ns.peekFrames[entry.name])
+			or peeked
 			or (entry.name and ns.KEEP_UP[entry.name] and ns.KEEP_UP[entry.name]() ~= nil)
 			or (flashTestUp and ns.COOLDOWN_BAR_GROUPS[entry.name])
 			or (triggered[row] and not (debuffsOnly and auraOnly[row]
@@ -18171,13 +18172,13 @@ function ns.UpdateFrames(cinematic, elapsed)
 		if follows and ownPartyRows and (entry.rspGroup or entry.rsParty) then
 			follows = ns.RAID_STYLE_PARTY[follows] or follows
 		end
-		if follows and cinematic and not hovered[follows] and not triggered[follows]
+		if follows and cinematic and not peeked and not hovered[follows] and not triggered[follows]
 			and not (combatShown and combatShown[GROUP_KEY[follows]]) then
 			target = 0
 		end
 		-- (The chat's tabs and buttons: never up in CineMode without a chat
 		-- window, Chat page's Show in. Typing and docked peeks are chatShowing.)
-		if cinematic and entry.group == "chat" and ns.CHAT_PART_ROW[entry.name or ""] and not chatShowing
+		if cinematic and entry.group == "chat" and ns.CHAT_PART_ROW[entry.name or ""] and not chatShowing and not peeked
 			and not hovered.chat and not triggered.chat and not (combatShown and combatShown[GROUP_KEY.chat]) then
 			target = 0
 		end

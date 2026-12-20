@@ -195,7 +195,10 @@ local function Set(entry)
 		if n == 0 and ghost then Outline(1, ghost) end
 		ns.peekFrames = peekSet
 	end
-	-- (The frames pass at once, as a key's, Frames.lua RefreshFrameForce.)
+	-- (The frames pass at once, as a key's, Frames.lua RefreshFrameForce, and
+	-- over every frame: a hover is in nothing it rechecks by, so without this
+	-- the outline came and the frame stayed faded till the next whole walk.)
+	ns.peekStamp = (ns.peekStamp or 0) + 1
 	ns.framesWake = "row peek"
 	if ns.WakeTick then ns.WakeTick("row peek") end
 end

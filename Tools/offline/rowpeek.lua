@@ -1,7 +1,24 @@
 -- Hover a frames-table row in the settings, its frames come up (UI/RowPeek.lua).
 --   python -I Tools/offline/run.py Tools/offline/rowpeek.lua < /dev/null
 -- PASS or FAIL per check. 2026-12-16.
-local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
+-- luacheck: ignore 111 112 113 121 122 142 143
+-- (A clock of our own, for the frames pass's part at the end.)
+local now, cx = 100, 900
+local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
+	GetTime = function() return now end
+	GetCursorPosition = function() return cx, 100 end
+	IsMouselooking = function() return false end
+	InCombatLockdown = function() return false end
+	UnitAffectingCombat = function() return false end
+	UnitIsDeadOrGhost = function() return false end
+	UnitIsDead = function() return false end
+	UnitIsGhost = function() return false end
+	GetMouseFoci = function() return { WorldFrame } end
+	GetMouseFocus = function() return WorldFrame end
+	ChatEdit_GetActiveWindow = function() return nil end
+	C_Minimap = setmetatable({ GetNumTrackingTypes = function() return 0 end },
+		{ __index = function() return function() end end })
+end)
 
 local fails = 0
 local function Check(name, got, want)
@@ -134,6 +151,60 @@ local _, stillShown = State()
 Check("page closed: no rows on screen", stillShown, 0)
 Check("page closed: nothing hovered", (State()), nil)
 Check("page closed: nothing kept up", ns.peekFrames, nil)
+
+-- The frames pass itself: a hidden frame comes up at the first pass after the
+-- hover, not at the next whole walk (a user shot 2026-12-20: outlines, and the
+-- micro menu and bags still hidden), one following another row too.
+do
+	local db = ns.db
+	db.handleFrames, db.mouseover, db.mouseoverHold = true, true, 0
+	ns.MarkChatHolders = function() end
+	ns.IsChatActive = function() return false end
+	ns.EditModeActive = function() return false end
+	ns.SpellbookOpen = function() return false end
+	wipe(ns.managed)
+	local entries = {}
+	for i, bar in ipairs({ { "MultiBarBottomLeft", "bottomleft" }, { "MultiBar5", "bar6" } }) do
+		local frame = CreateFrame("Frame", nil, UIParent)
+		frame.IsVisible = function() return true end
+		frame.IsShown = frame.IsVisible
+		frame.IsMouseOver = function() return false end
+		entries[i] = { frame = frame, name = bar[1], group = "bars", alpha = 1 }
+		ns.managed[i] = entries[i]
+		ns.KEEP_UP[bar[1]] = nil
+		for _, list in ipairs({ "cineShow", "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow",
+			"bgShow", "worldShow", "cityShow", "groupShow", "instanceShow" }) do
+			db[list] = db[list] or {}
+			db[list].mainbar, db[list][bar[2]] = false, false
+		end
+	end
+	ns.managedVersion = (ns.managedVersion or 0) + 1
+	db.hoverGroups = {}
+	local function Pass(n, step)
+		for _ = 1, n do
+			now = now + step
+			ns.UpdateFrames(true, 0.2)
+		end
+	end
+	local function Alpha(i) return math.floor(entries[i].alpha * 100 + 0.5) / 100 end
+	for _, follow in ipairs({ false, true }) do
+		local what = follow and "following row: " or ""
+		db.rowFollow = follow and { bar6 = "bottomleft" } or {}
+		ns.BumpSettings()
+		ns.PeekSet(nil)
+		now = now + 300
+		Pass(30, 0.2)
+		local i = follow and 2 or 1
+		Check(what .. "faded before the hover", Alpha(i), 0)
+		-- (Passes well inside one whole walk's 2 seconds of the last one.)
+		ns.PeekSet({ key = "bar", frames = { entries[i].name } })
+		Pass(20, 0.02)
+		Check(what .. "up under the hover, before any whole walk is due", Alpha(i), 1)
+		ns.PeekSet(nil)
+		Pass(20, 0.02)
+		Check(what .. "faded again as the mouse leaves", Alpha(i), 0)
+	end
+end
 
 print(fails == 0 and "ALL PASS" or ("FAILS: " .. fails))
 os.exit(fails == 0 and 0 or 1)
