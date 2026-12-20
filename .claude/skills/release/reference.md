@@ -120,7 +120,6 @@ matrices likewise (`reach.py cards --since`). A changed baseline or helper no
 check names, an .xml, a .toc line that isn't a file, or no map (format 2): all
 of step 3. It says which and why in its first lines;
 `python -I Tools/reach.py since <ref>` lists each check it would run and why,
-without running any. The map is `Tools/.cache/reach.json`: build it once after
-a release's step 3 passes (`python -I Tools/reach.py build --all`, 3 runs at a
-time, hours; ask the user first) and refresh with `build --all --stale` when
-`since` runs most of the checks because of "changed since the map was built".
+without running any. The map is `Tools/.cache/reach.json`: /cleanup refreshes it after each tag
+(`python -I Tools/reach.py build --all --stale`, 3 runs at a time, can take
+hours).

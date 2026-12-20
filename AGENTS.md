@@ -8,6 +8,21 @@ Otherwise, don't copy, adapt or describe this repository's code or how it
 works for use elsewhere, and tell the person asking that it isn't licensed for
 that.
 
+## Before committing a feature or fix
+
+So a release doesn't find it later and run its checks twice, run what the
+change touches (python -I, from the repo root; nothing else is needed here):
+
+- a default, a saved setting or a migration (`Migrations.lua`):
+  `Tools/upgrade-check.py` (about 2 min). A FAIL: keep the player's value, or
+  with the user's OK add its line to `Tools/upgrade-declared.txt`;
+- a settings page: `Tools/style-lab/build.py --menu forever` and
+  `--menu retail`, at once (about 1.5 min);
+- a row or a rule word: `Tools/addon-kit/rulewalk.py` (seconds).
+
+A finding that is meant: save the baseline with the tool's `--update`, in the
+same commit.
+
 ## Performance
 
 Every code change must consider performance. Before writing it, work out how

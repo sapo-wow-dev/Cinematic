@@ -10,6 +10,9 @@ the repo root:
                                              locale files changed since <ref>: --fast; else every non-Lua check and
                                              of the Lua ones only those Tools/reach.py says the change can reach
                                              (its map; all of it with no map or a change it can't narrow)
+    python -I Tools/prerelease.py ... --no-cleanup   with any of the above: the checks a release waits for (not the
+                                             developer's baselines, speed benches or tools' selftests)
+    python -I Tools/prerelease.py --cleanup  only those left out, after the tag (the cleanup skill)
     python -I Tools/prerelease.py --game     only the in-game runs' results
     python -I Tools/prerelease.py --nogame   the in-game runs not read at all
     python -I Tools/prerelease.py --needgame each client needs a full in-game run of this code
@@ -119,12 +122,36 @@ FAST_PREFIXES = ("luacheck", "Lua 5.1 compile", "TOCs", "locals to spare", "offl
 # --since <ref>: only files like these changed since it: the fast ones are all that can have gone wrong.
 LIGHT_PREFIXES = ("Locales/", "docs/", "Tools/tests/", "Tools/checkups", "Tools/features/")
 LIGHT_SUFFIXES = (".md",)  # (not .txt: the baselines, upgrade-declared.txt and cvars-owned.txt are checks' inputs)
+# Run after the tag (cleanup_check), besides Tools/addon-kit/, Tools/sim/ and every selftest.
+CLEANUP_SCRIPTS = {"Tools/style-lab/build.py", "Tools/uncovered.py", "Tools/addon-check.py", "Tools/edgeshot.py"} | {
+    "Tools/offline/%s.lua" % name for name in (
+        "simbench", "simcalibrate", "simcoverage", "simgarbage", "simprobe", "simrecorder", "simturn",
+        "simturnchurn", "perftest", "pullframe", "walkreal", "pagecosttest", "panelpagematrix",
+        "rangecopiescost")}
 
 
 def light_only(paths):
     """True when every changed path is text that can't change what the game does: a locale file (its compile
     and luacheck are in the fast set; its keys by translations.py), notes, docs, ledgers. Nothing changed: True."""
     return all(p.replace("\\", "/").startswith(LIGHT_PREFIXES) or p.endswith(LIGHT_SUFFIXES) for p in paths)
+
+
+def cleanup_check(argv):
+    """True for a check that runs after the tag (the cleanup skill), not before it: the developer's baselines,
+    the speed and garbage benches and the tools' own selftests (the user, 2026-12-19: releases out quicker).
+    Nothing here reads existing players' saved settings or whether the addon loads."""
+    script = next((a for a in argv if a.startswith("Tools/") and a != "Tools/offline/run.py"), "")
+    return ("--selftest" in argv or "selftest" in argv or script in CLEANUP_SCRIPTS
+            or script.startswith(("Tools/addon-kit/", "Tools/sim/")))
+
+
+def release_part(jobs, argv):
+    """--no-cleanup: the checks a release waits for. --cleanup: the others. Neither: every one."""
+    if "--no-cleanup" in argv:
+        return [j for j in jobs if not cleanup_check(j.cmd)]
+    if "--cleanup" in argv:
+        return [j for j in jobs if cleanup_check(j.cmd)]
+    return jobs
 
 
 def narrow(jobs, ref, paths):
@@ -1021,6 +1048,19 @@ def selftest():
     finally:
         reach.since_plan, reach.all_items = real_plan, real_items
         shutil.rmtree(work, ignore_errors=True)
+    split = [Job(n, [PY, "-I"] + argv) for n, argv in (
+        ("upgrade", ["Tools/upgrade-check.py"]),
+        ("upgrade selftest", ["Tools/upgrade-check.py", "selftest"]),
+        ("sweep", ["Tools/offline/run.py", "Tools/offline/sweep.lua", "forever"]),
+        ("menu", ["Tools/style-lab/build.py", "--menu", "forever", ""]),
+        ("rulewalk", ["Tools/addon-kit/rulewalk.py"]),
+        ("bench", ["Tools/offline/run.py", "Tools/offline/simbench.lua"]))]
+    good = ([j.name for j in release_part(split, ["--no-cleanup"])] == ["upgrade", "sweep"]
+            and [j.name for j in release_part(split, ["--cleanup"])] == ["upgrade selftest", "menu", "rulewalk", "bench"]
+            and release_part(split, []) == split)
+    failed += 0 if good else 1
+    print("%s --no-cleanup keeps what a release waits for, --cleanup the rest, neither all" % (
+        "PASS" if good else "FAIL"))
     good = (memory_ok([], lambda: 0) and memory_ok([1], lambda: None) and memory_ok([1], lambda: KEEP_FREE)
             and not memory_ok([1], lambda: KEEP_FREE - 1))
     failed += 0 if good else 1
@@ -1421,6 +1461,7 @@ def main():
         elif "--after-fast" in sys.argv:
             # The release's main run, right after a passed --fast on the same tree: not run twice.
             jobs = [j for j in jobs if not j.name.startswith(FAST_PREFIXES)]
+        jobs = release_part(jobs, sys.argv)
         print("prerelease: %d checks, %d at a time, longest first%s..." % (
             len(jobs), CORES, "" if not fast else " (fast set only)"))
         sys.stdout.flush()
@@ -1436,7 +1477,7 @@ def main():
         with open(TIMES, "w", encoding="utf-8") as f:
             json.dump(times, f, indent=0, sort_keys=True)
         record_failures(jobs)
-        save_last_run(jobs, tree, whole=not (fast or "--since" in sys.argv))
+        save_last_run(jobs, tree, whole=not (fast or "--since" in sys.argv or "--cleanup" in sys.argv))
 
     failed = 0
     for job in jobs:

@@ -551,6 +551,7 @@ READ_BY = (
     ("Tools/offline/rangecopies.lua", ()),          # (run by hand: no PASS lines)
     ("Tools/offline/rangecopiescost.lua", ()),
     ("Tools/offline/rangerows.lua", ()),
+    ("Tools/errors/known.lua", ()),                 # (errors.py, the commit hook's own check: no Lua check)
 )
 
 

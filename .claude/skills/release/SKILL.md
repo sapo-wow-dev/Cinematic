@@ -114,10 +114,13 @@ parallel pass of 2026-12-17):
 3. **Checks.** Everything the fast gate didn't run, in one go, started the
    moment the gate passes (background, stdin from /dev/null; its last lines say
    how long it took and its three longest checks):
-   `python -I Tools/prerelease.py --after-fast < /dev/null > <scratchpad>/prerelease.txt`
+   `python -I Tools/prerelease.py --after-fast --no-cleanup < /dev/null > <scratchpad>/prerelease.txt`
+   (`--no-cleanup`: the developer's baselines, speed benches and tools'
+   selftests run after the tag, in /cleanup; the user, 2026-12-19. Never
+   drop the flag here to "be safe")
    (`--after-fast` leaves out the fast set, which just passed on this same
    tree: ~100 s not paid twice. If anything changed since the gate, run plain
-   `python -I Tools/prerelease.py` instead.) It runs as many at a time as the
+   `python -I Tools/prerelease.py --no-cleanup` instead.) It runs as many at a time as the
    PC has cores, longest first (the fix cards' job keeps up to half the
    cores; a start waits while the PC has under 4 GB
    free), and keeps the last tag's runs between runs (Tools/runcache.py), so
@@ -224,6 +227,14 @@ parallel pass of 2026-12-17):
    the review: drop what doesn't hold. A fix the user picks goes through
    the /audit skill (a card, its own commit) when it changes behavior;
    step 9.
+   **Which findings are fixed before the tag** (the user, 2026-12-19:
+   releases out quicker; a code change after the checks means a second run).
+   Only a **must-fix**: new since the last tag AND it changes or loses a
+   player's saved setting, stops the addon loading, throws a Lua error, or
+   blocks an action (taint). Every other finding (an old bug, a risk, a nit)
+   is left as it is: add it to the bug list (`python -I Tools/bugs.py add`,
+   `--next "after vX.Y.Z (cleanup)"`), list it in one line at the review,
+   and /cleanup fixes it. The user can still ask for one now.
 
 4a. **Player impact audit** (not in `/release quick`). Everything an update
    could change for players who already have the addon, from three places:
@@ -319,8 +330,9 @@ parallel pass of 2026-12-17):
    the rest listed and asked after) with its choices: keep it and tell
    players (a subject / What's new line), keep the old behavior for existing
    players (a once-only update or a gate), fix it, or leave it; then what to
-   do with the release: fix the findings first (recommended when there are
-   any), release as is, or stop. They may also reword subjects or drop
+   do with the release: fix the must-fix findings first (recommended when
+   there are any), release as is (recommended when there are none), fix the
+   others too, or stop. They may also reword subjects or drop
    things.
    **End the turn there** (with the notification). Never go on to phase 2
    in the same turn as the review.
@@ -405,9 +417,9 @@ parallel pass of 2026-12-17):
 
 11a. **One check re-run**, once the fixes, What's new and translations are
     all in (9a's `--update` first when it applies):
-    `python -I Tools/prerelease.py --since $(cat <scratchpad>/review-point) < /dev/null`
+    `python -I Tools/prerelease.py --since $(cat <scratchpad>/review-point) --no-cleanup < /dev/null`
     in the background; **when any check failed in step 3, run
-    `python -I Tools/prerelease.py --after-fail < /dev/null` instead** ("After
+    `python -I Tools/prerelease.py --after-fail --no-cleanup < /dev/null` instead** ("After
     a failed check" below) (since 2026-12-17: only the ~100 s fast gate when
     nothing but locale files, notes and docs changed since the review;
     otherwise every non-Lua check and only the Lua checks the change can reach:
@@ -445,9 +457,8 @@ parallel pass of 2026-12-17):
     ```
     The "Package and release" workflow builds it and uploads to CurseForge
     and GitHub releases (`gh` isn't installed). Give the user the link
-    https://github.com/sapo-wow-dev/Cinematic/actions to watch it. Right
-    after it, in the same message: 14a's bug-list
-    work (light: its commit touches only `Tools/bugs.md`), then 15.
+    https://github.com/sapo-wow-dev/Cinematic/actions to watch it. Then
+    step 15 (the bug list is /cleanup's).
 
     **If the workflow can't run** (GitHub down again): tag locally
     (`git tag -a vX.Y.Z -m "vX.Y.Z"`), then
@@ -460,29 +471,21 @@ parallel pass of 2026-12-17):
     has no changelog on CurseForge or in its app). The Discord post
     doesn't go out this way.
 
-14a. **The bug list** (`Tools/bugs.md`, the user, 2026-12-12; every release,
-    quick and fast path too), once the tag is pushed, so it never holds the
-    release up:
-    - each listed bug this release's commits fixed:
-      `python -I Tools/bugs.py fixed <id> <commit>` (the "fixed uncommitted"
-      rows now have one; the plan names their ids). After a release with no
-      checkup, also `fixes <prev tag>` and the release audit's findings, as
-      in the checkup skill's step 8;
-    - `python -I Tools/bugs.py ship vX.Y.Z`: bugs fixed in the tag go to "Fix
-      shipped" (a player reported it) or Closed. Read the rows it says
-      stay: a fix that is in the release under another hash gets its own,
-      then `ship` again;
-    - commit `Tools/bugs.md` alone, `Dev: bug list, vX.Y.Z`, with the
-      full hook. Don't push it: it goes out with the next push.
-
 15. **Report**: the version, the commits (`git log --oneline <prev tag>..`),
-    the bugs it shipped fixes for and the priority 1 and 2 ones still open,
+    the priority 1 and 2 bugs still open, the findings left for /cleanup,
+    the last tag /cleanup finished for (`Tools/.cache/cleanup-tag`; older
+    than the previous tag: say its checks haven't run since),
     what's left uncommitted, if anything, and the timeline
     (`python -I Tools/release-log.py show vX.Y.Z`: work and waiting; a
     fast-path release over 5 min of work: say which step took it). If a commit answers a GitHub
     issue, offer a short draft reply for it and leave the issue open.
     Then drop the checkups' snapshot refs (the new tag is the next base):
     `git for-each-ref --format="%(refname)" refs/checkups | xargs -r -n1 git update-ref -d`.
+    **Then start /cleanup in its own session** (the user, 2026-12-19):
+    `mcp__ccd_session__start_session`, `user_asked`, fresh, this folder
+    (`use_worktree: false`), prompt `/cleanup vX.Y.Z` plus the findings left
+    for it. Without that tool, tell the user to type `/cleanup`. The
+    release is done either way; never wait for it.
 
 ## After a failed check (release and checkup)
 
@@ -498,8 +501,8 @@ can reach passes too. Before anything is run again:
    expectation still needs the user's OK.
 3. **Make all the fixes as one batch**, then the cheap checks first (the
    changed tool's selftest, luacheck). Stop there if one fails.
-4. **One run**: `python -I Tools/prerelease.py --after-fail < /dev/null`,
-   in the background: every check that failed plus every one the changes since
+4. **One run**: `python -I Tools/prerelease.py --after-fail < /dev/null`
+   (in a release, add `--no-cleanup`), in the background: every check that failed plus every one the changes since
    the last run can reach (`--list` names them first). A change to
    `load.lua`, `wow.lua` or a `.toc` reaches everything; it says so.
 5. Still a FAIL: back to 1 with the whole list. Never fix one and rerun.
@@ -537,6 +540,7 @@ offline check still runs (step 2a): GitHub runs it on every push.
    the house style ("Area: what changed, for players", American English,
    dev-only work only in the body, no "Fixes #N"), no Co-Authored-By line.
 5. Push, tag, push the tag (step 14, atomic; while GitHub is down, its manual
-   zip instead), the bug list (step 14a, without `fixes`), then report the version, the commit,
-   the Actions link, and what was left out. Mention that translations
+   zip instead), then report the version, the commit,
+   the Actions link, and what was left out; start /cleanup as step 15 does.
+   Mention that translations
    catch up in the next plain `/release`.
