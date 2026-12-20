@@ -193,6 +193,14 @@ local function ModulesFor(name, oldPicks)
 	return ns.BuiltinModules(builtin)
 end
 
+-- Whether a profile's built-in modules include one (a migration's old values).
+function ns.ProfileHasModule(name, key)
+	for _, entry in ipairs(ModulesFor(name) or {}) do
+		if entry.key == key then return true end
+	end
+	return false
+end
+
 -- The rows' default rules (ns.RULE_DEFAULTS) put into values.frameRules where
 -- it has none for the row (a copy: the table may be a built-in's or a reset
 -- point's). A row's rule cleared on purpose ("") stays cleared.

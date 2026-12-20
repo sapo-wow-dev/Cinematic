@@ -8748,6 +8748,62 @@ STEPS[#STEPS + 1] = function()
 	ns.db.emoteLookKeptV1 = true
 end
 
+-- Smart's marks showed only by Nameplate Style's Show in row until v2.1.67
+-- took it away, and nothing in it was ticked to start with: players who had
+-- never seen a mark got them over their NPCs. Smart goes off, once, where
+-- that row could show nothing (or its Style tab was off), so it looks as it
+-- did. A row with Always, a tick or a rule of its own keeps Smart. Live
+-- settings, saved profiles, reset points and backups.
+-- (The "Cinema: nameplates" module gave the row its Always, and a saved copy
+-- holds only what differed from that. v2.1.67 and .68 stopped writing it, so a
+-- live false there may be theirs: left alone.)
+-- Cost: once ever, a few table reads per saved copy.
+-- (db: the saved settings; Tools/offline/smartrowoffmatrix.lua hands in pretend ones.)
+local MARK_ROW = "platemark:show"
+local MARK_LISTS = { "cineShow", "cineModeShow", "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow",
+	"bgShow", "worldShow", "cityShow", "groupShow", "instanceShow", "rowFollow" }
+function ns.SmartOffWhereNeverShown(db)
+	local function Ticked(store)
+		local rule = type(store.frameRules) == "table" and store.frameRules[MARK_ROW]
+		if rule and rule ~= "" then return true end
+		for _, key in ipairs(MARK_LISTS) do
+			if type(store[key]) == "table" and store[key][MARK_ROW] then return true end
+		end
+		return false
+	end
+	-- (name: the profile it's a copy of, nil for a backup, stored whole.)
+	local function Off(store, name, live)
+		if type(store) ~= "table" or store.plateMarks == false then return end
+		if store["tabOn:Nameplates:PlateStyleShow"] ~= false then
+			if store.targetArrowAlways == true or Ticked(store) then return end
+			if (live or store.targetArrowAlways == nil) and name and ns.ProfileHasModule
+				and ns.ProfileHasModule(name, "pure-plates") then return end
+		end
+		store.plateMarks = false
+	end
+	local function Settings(copy)
+		return type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy
+	end
+	Off(db, db.liveProfile or db.profile, true)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do Off(Settings(copy), name) end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Off(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in ipairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.smartRowOffV1 then return end
+	if not ns.newInstall then ns.SmartOffWhereNeverShown(ns.db) end
+	ns.db.smartRowOffV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

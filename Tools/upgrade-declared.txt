@@ -162,3 +162,6 @@ NEW ON combatShow.addon:djArrow | as addonFrames.djArrow above
 NEW ON enemyShow.addon:djArrow | as addonFrames.djArrow above
 DROPPED emoteVisionPlayerMenu | the right-click menu's Emote section is removed (eb2a147b, it broke controller bindings); the saved value stays and nothing reads it (the user OKd it, 2026-12-19)
 DROPPED emoteVisionMenuEmotes | as emoteVisionPlayerMenu above
+since v2.1.68
+UPDATE smartRowOffV1 | v2.1.67 made the Smart marks show for players whose old Show in row could show nothing: Smart goes off once for them (live, saved profiles, reset points, backups), Always, a tick, a rule or the Cinema nameplates module keep it (the user asked for the fix, 2026-12-20)
+CHANGED plateMarks: true -> false | smartRowOffV1 above
