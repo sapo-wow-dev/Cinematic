@@ -903,6 +903,16 @@ local function WheelPage(kit, info)
 	onMaster.Refresh = function(self) self:SetChecked(IsOnMaster(info.key)) end
 	local preview = Preview(content, L[info.label])
 	local RefreshPage, editor, picker
+	-- The Menu wheel's gamepad look, where the game has its art (Forever).
+	local under, padLook = onMaster, nil
+	if info.key == "menu" and C_Texture and C_Texture.GetAtlasInfo
+		and C_Texture.GetAtlasInfo("gamepad-radial-menu-wheelbg") then
+		padLook = kit.Check(content, "menuWheelPad", L["Gamepad menu look"],
+			L["The gamepad menu's art and pages (mouse wheel)."])
+		padLook:SetPoint("TOPLEFT", onMaster, "BOTTOMLEFT", 0, -4)
+		padLook:HookScript("OnClick", function() RefreshPage() end)
+		under = padLook
+	end
 	local dirty
 
 	if info.extras then
@@ -935,8 +945,9 @@ local function WheelPage(kit, info)
 			if kit.FitContentHeight then kit.FitContentHeight(content) end
 		end
 	else
-		preview:SetPoint("TOPLEFT", onMaster, "BOTTOMLEFT", 2, -16)
+		preview:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 2, -16)
 		RefreshPage = function()
+			if padLook then padLook:Refresh() end
 			preview:SetEntries(info.Entries())
 		end
 	end

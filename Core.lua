@@ -95,6 +95,7 @@ local DEFAULTS = {
 	addonCompartment = true,  -- list Cinematic in the game's addon compartment
 	slashComplete = true,     -- suggestions over the chat box while typing /cine (SlashComplete.lua)
 	menuBacking = false,      -- a solid backing behind the game's whole settings window (Skin.lua ApplyMenuBacking)
+	menuWheelPad = false,     -- the Menu wheel looks and pages like the gamepad menu (QoL/MenuWheel.lua; Forever)
 	minimapAngle = 205,       -- its position around the minimap, in degrees (clear of the dungeon finder's eye)
 	hideCombatText = false,   -- no floating combat text (heals, regen) in cinematic mode out of combat (after the Calm Timer)
 	hideWorldText = false,    -- no floating world text at all (XP gained, damage and healing numbers): a blank font, from the next game start

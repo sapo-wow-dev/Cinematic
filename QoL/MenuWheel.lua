@@ -11,6 +11,12 @@
 -- works in a fight too: opening, picking and closing run as secure snippets
 -- (the only code that may show or click secure frames then), and the ring is
 -- laid out before the fight. Our own code only draws: names, glow, fade.
+--
+-- With "Gamepad menu look" on (menuWheelPad, Forever), the same key brings up
+-- the game's gamepad menu as we draw it, from its art: its three pages of
+-- eight places, turned with the mouse wheel. The game's own menu can't be
+-- shown from an addon: it taints bars and windows (Tools/tests/gamepad-menu-key.md).
+-- luacheck: read globals DISABLED_FONT_COLOR FRAME_LABEL_MAIN_MENU
 local ADDON_NAME, ns = ...
 local CreateFrame = ns.TimedFile("QoL/MenuWheel.lua")
 local L = ns.L
@@ -60,7 +66,49 @@ local FADE_TIME = 0.12
 local HUB_COLOR = { 0, 0, 0, 0.5 }
 local HUB_LIT = { 0.45, 0.36, 0.12, 0.6 }
 
-local wheel, disc, hub, centerText, stateText, keyButton, area, gameMenuButton
+-- The gamepad menu's look. Its pages (left, middle, right) and places are the
+-- game's (GamepadRadial.lua): place 1 east, the rest counter-clockwise. A
+-- place opens by clicking its button (macro: by /click, for one that isn't a
+-- micro button). Left out, with no secure way to do them: Chat, View Buffs,
+-- Minimap Settings, PvP.
+local PAGER = "CinematicMenuWheelPager" -- the mouse wheel clicks this
+local PAD_ATLAS = "gamepad-radial-menu-"
+local PAD_ICON = "gamepad-radial-icon-"
+local PAD_RADIUS = 232   -- the art's outer edge
+local PAD_HEADER = 318   -- the header's middle above the wheel's (the game's)
+local PAD_DOTS = 278     -- the page dots'
+local PAD_HOME = 2       -- the middle page, where it opens
+local PAD_PAGES = {
+	{
+		[1] = { name = "LFDMicroButton", icon = "groupfinder", label = "GROUP_FINDER" },
+		[2] = { name = "LegacyMicroButton", icon = "legacy", label = "LEGACY" },
+		[3] = { name = "StoreMicroButton", icon = "shop", label = "SHOP" },
+		[4] = { name = "GuildMicroButton", icon = "communities", label = "GUILD" },
+		[5] = { name = "QuickJoinToastButton", macro = true, icon = "social", label = "SOCIAL" },
+		[8] = { name = "CollectionsMicroButton", icon = "collections", label = "COLLECTIONS" },
+	},
+	{
+		[1] = { name = "MainMenuBarBackpackButton", macro = true, icon = "bags", label = "BAGS" },
+		[2] = { name = "ProfessionMicroButton", icon = "professions", label = "PROFESSIONS" },
+		[3] = { name = "CharacterMicroButton", icon = "character", label = "CHARACTER" },
+		[4] = { name = "TalentMicroButton", icon = "talents", label = "TALENTS" },
+		[5] = { name = "QuestLogMicroButton", icon = "quests", label = "QUEST_MAPS" },
+		[7] = { name = "MainMenuMicroButton", gameMenu = true, icon = "gamemenu", label = "GAME_MENU" },
+		[8] = { name = "SpellbookMicroButton", icon = "spellbook", label = "SPELLBOOK" },
+	},
+	{
+		[1] = { name = "TimeManagerClockButton", macro = true, icon = "stopwatch", label = "CLOCK" },
+		[2] = { name = "GameTimeFrame", macro = true, icon = "calendar", label = "CALENDAR" },
+	},
+}
+-- (Where each name sits from its icon, by place: the game's.)
+local PAD_TEXT = { { 60, 0 }, { 30, 45 }, { 0, 60 }, { -30, 45 }, { -60, 0 }, { -30, -45 }, { 0, -60 }, { 30, -45 } }
+
+local wheel, disc, hub, centerText, stateText, keyButton, area, gameMenuButton, pager
+local padFrame           -- the gamepad look's art, made the first time it's on
+local padShown = { {}, {}, {} } -- by page and place: what's there as last laid out
+local drawnPage          -- the page the art shows now, or nil (to draw again)
+local isPad = false      -- as last laid out
 local slots = {}         -- secure buttons, one per button the bar could have
 local shown = {}         -- the bar's buttons as last laid out, by slot
 local openButtons = {}   -- by slot: what it clicks for a button with no OnClick
@@ -121,6 +169,12 @@ local function ButtonLabel(button, entry)
 	return (entry.name:gsub("MicroButton$", ""))
 end
 
+-- "Gamepad menu look" is on, on a client that has its art.
+local function PadOn()
+	return ns.db ~= nil and ns.db.menuWheelPad == true and C_Texture and C_Texture.GetAtlasInfo
+		and C_Texture.GetAtlasInfo(PAD_ATLAS .. "wheelbg") ~= nil or false
+end
+
 local function CanOpen(button)
 	return ns.Flag(button:IsEnabled())
 end
@@ -138,7 +192,45 @@ local function SizeSlot(slot, size)
 	slot.ring:SetSize(size + 6, size + 6)
 end
 
+local function PadPlace(i)
+	local angle = math.rad((i - 1) * 45)
+	return math.cos(angle), math.sin(angle)
+end
+
+local function PadSound(key)
+	local sound = SOUNDKIT and SOUNDKIT[key]
+	if sound then
+		PlaySound(sound)
+	end
+end
+
+-- The highlight on a place (grey on one that can't open now).
+local function PadHighlight(index)
+	local light = padFrame.light
+	if not index then
+		light:Hide()
+		return
+	end
+	local x, y = PadPlace(index)
+	light:ClearAllPoints()
+	light:SetPoint("CENTER", padFrame, "CENTER", 150 * x, 150 * y)
+	light:SetRotation(math.rad((index - 1) * 45 - 270))
+	local item = drawnPage and padShown[drawnPage][index]
+	light:SetDesaturated(not (item and CanOpen(item.button)))
+	light:Show()
+end
+
 local function Pick(index)
+	if isPad then
+		if picked ~= index then
+			picked = index
+			PadHighlight(index)
+			if index then
+				PadSound("GAMEPAD_RADIAL_MENU_HIGHLIGHT")
+			end
+		end
+		return
+	end
 	if picked == index then
 		return
 	end
@@ -166,7 +258,53 @@ local function UpdateText()
 	end
 end
 
+-- A place's look as its button is now: greyed where it can't open.
+local function PadState(i, item)
+	local segment = padFrame.places[i]
+	local usable = CanOpen(item.button)
+	segment.icon:SetDesaturated(not usable)
+	segment.off:SetShown(not usable)
+	local color = usable and NORMAL_FONT_COLOR or DISABLED_FONT_COLOR
+	segment.text:SetTextColor(color.r, color.g, color.b)
+end
+
+local function PadDraw(page)
+	drawnPage = page
+	for i, segment in ipairs(padFrame.places) do
+		local item = padShown[page][i]
+		if item then
+			local atlas = PAD_ICON .. item.icon
+			local info = C_Texture.GetAtlasInfo(atlas)
+			if info and info.width > 0 and info.height > 0 then
+				local scale = math.min(57 / info.width, 57 / info.height)
+				segment.icon:SetAtlas(atlas)
+				segment.icon:SetSize(info.width * scale, info.height * scale)
+			end
+			segment.text:SetText(item.title)
+			PadState(i, item)
+		end
+		segment.icon:SetShown(item ~= nil)
+		segment.text:SetShown(item ~= nil)
+		if not item then
+			segment.off:Hide()
+		end
+	end
+	for p, dot in ipairs(padFrame.dots) do
+		dot:SetAtlas("gamepad-radialgamemenu-cursorbg-" .. (p == page and "neutral" or "inactive"))
+		dot:SetSize(15, 15)
+	end
+	PadHighlight(picked)
+end
+
 local function Refresh()
+	if isPad then
+		if drawnPage then
+			for i, item in pairs(padShown[drawnPage]) do
+				PadState(i, item)
+			end
+		end
+		return
+	end
 	for i, item in ipairs(shown) do
 		local slot = slots[i]
 		local open, usable = IsOpen(item.button), CanOpen(item.button)
@@ -220,20 +358,140 @@ local function SetIcon(slot, entry, button)
 	end
 end
 
+-- The gamepad menu's art, ours: made once.
+local function PadMake()
+	padFrame = CreateFrame("Frame", nil, wheel)
+	padFrame:SetPoint("CENTER")
+	padFrame:SetSize(PAD_RADIUS * 2, PAD_RADIUS * 2)
+	padFrame:SetFrameLevel(wheel:GetFrameLevel() + 5)
+	local function Art(atlas, sublevel, native)
+		local texture = padFrame:CreateTexture(nil, "OVERLAY", nil, sublevel)
+		texture:SetAtlas(PAD_ATLAS .. atlas, native)
+		return texture
+	end
+	Art("wheelbg", -3, true):SetPoint("CENTER")
+	padFrame.light = Art("selected", -2, true)
+	padFrame.light:Hide()
+	local header = padFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	header:SetPoint("CENTER", 0, PAD_HEADER)
+	header:SetText(FRAME_LABEL_MAIN_MENU or L["Menu wheel"])
+	header:SetTextColor(1, 1, 1)
+	Art("toptext", -2, true):SetPoint("TOP", header, "BOTTOM", 0, 4)
+	padFrame.dots, padFrame.places = {}, {}
+	for p = 1, #PAD_PAGES do
+		local dot = padFrame:CreateTexture(nil, "OVERLAY")
+		dot:SetPoint("CENTER", (p - 2) * 20, PAD_DOTS)
+		padFrame.dots[p] = dot
+	end
+	for i = 1, 8 do
+		local x, y = PadPlace(i)
+		local off = Art("disabled", -1, true)
+		off:SetPoint("CENTER", 150 * x, 150 * y)
+		off:SetRotation(math.rad((i - 1) * 45 - 270))
+		local icon = padFrame:CreateTexture(nil, "OVERLAY", nil, 1)
+		icon:SetPoint("CENTER", 100 * x, 100 * y)
+		local text = padFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		text:SetSize(80, 40)
+		text:SetPoint("CENTER", icon, "CENTER", PAD_TEXT[i][1], PAD_TEXT[i][2])
+		padFrame.places[i] = { icon = icon, text = text, off = off }
+	end
+end
+
+-- What a place's secure buttons do (nothing, where the game has no such
+-- button).
+local function PadAttributes(key, item)
+	local kind, target, text
+	if item and item.macro then
+		kind, text = "macro", "/click " .. item.name
+	elseif item then
+		kind, target = "click", item.gameMenu and gameMenuButton or item.button
+	end
+	for _, secure in ipairs({ keyButton, area }) do
+		secure:SetAttribute("type-" .. key, kind)
+		secure:SetAttribute("clickbutton-" .. key, target)
+		secure:SetAttribute("macrotext-" .. key, text)
+	end
+end
+
+local function PadTitle(item)
+	local title = _G["RADIAL_LABEL_" .. item.label]
+	return type(title) == "string" and title or ButtonLabel(item.button, item)
+end
+
+-- The gamepad menu's places the game has buttons for, by page and place.
+local function PadList()
+	local pages = {}
+	for p, entries in ipairs(PAD_PAGES) do
+		pages[p] = {}
+		for i, entry in pairs(entries) do
+			local button = _G[entry.name]
+			-- (A micro button the client keeps off its bar stays out.)
+			if type(button) == "table" and (entry.macro or ns.Flag(button:IsShown())) then
+				local item = { name = entry.name, macro = entry.macro, gameMenu = entry.gameMenu,
+					icon = entry.icon, label = entry.label, button = button }
+				item.title = PadTitle(item)
+				pages[p][i] = item
+			end
+		end
+	end
+	return pages
+end
+
+local function PadBuild()
+	if not padFrame then
+		PadMake()
+	end
+	padShown = PadList()
+	for p = 1, #PAD_PAGES do
+		for i = 1, 8 do
+			PadAttributes("p" .. p .. "s" .. i, padShown[p][i])
+		end
+	end
+	for _, slot in ipairs(slots) do
+		slot:Hide()
+	end
+	drawnPage = nil
+end
+
+-- The parts only one look has.
+local function ShowLook()
+	for _, part in ipairs({ disc, hub, centerText, stateText }) do
+		part:SetShown(not isPad)
+	end
+	if padFrame then
+		padFrame:SetShown(isPad)
+	end
+	wheel:SetAttribute("pad", isPad or nil)
+end
+
 -- Lays the ring out for the buttons on the bar now (they change with level,
 -- guild, game rules...). Out of a fight only: in one, the last layout stays.
 local function Build()
 	if InCombatLockdown() then
 		return
 	end
+	-- (Not in UIParent, so it shows with the UI hidden: scaled like it.)
+	wheel:SetScale(UIParent:GetEffectiveScale())
+	isPad = PadOn()
+	picked = nil
+	-- (The gamepad look's header stands above the ring: kept on screen too.)
+	wheel:SetClampRectInsets(0, 0, isPad and PAD_HEADER + 20 - PAD_RADIUS or 0, 0)
+	if isPad then
+		PadBuild()
+		ShowLook()
+		radius = PAD_RADIUS - ICON_SIZE * 0.85 -- (OuterRadius: the art's edge)
+		wheel:SetSize(PAD_RADIUS * 2, PAD_RADIUS * 2)
+		wheel:SetAttribute("outer", PAD_RADIUS)
+		wheel:SetAttribute("count", 8)
+		return
+	end
+	ShowLook()
 	local list = BarButtons()
 	wipe(shown)
 	local count = math.min(#list, #slots)
 	-- (Wider for many icons, so they don't touch.)
 	radius = math.max(MIN_RADIUS, count * (ICON_SIZE + ICON_GAP) / (2 * math.pi))
 	local size = (radius + ICON_SIZE) * 2
-	-- (Not in UIParent, so it shows with the UI hidden: scaled like it.)
-	wheel:SetScale(UIParent:GetEffectiveScale())
 	wheel:SetSize(size, size)
 	disc:SetSize(OuterRadius() * 2, OuterRadius() * 2)
 	wheel:SetAttribute("outer", OuterRadius())
@@ -270,7 +528,7 @@ end
 -- the dead zone in the middle (and, for a click, still on the disc). (The
 -- secure snippets below work it out the same way.)
 local function SlotAtCursor(clicking)
-	local count = #shown
+	local count = isPad and 8 or #shown
 	if count == 0 then
 		return nil
 	end
@@ -278,6 +536,9 @@ local function SlotAtCursor(clicking)
 	local outer = OuterRadius()
 	if x * x + y * y < DEAD_ZONE * DEAD_ZONE or (clicking and x * x + y * y > outer * outer) then
 		return nil
+	end
+	if isPad then
+		return math.floor((math.deg(math.atan2(y, x)) % 360 + 22.5) / 45) % 8 + 1
 	end
 	local step = 360 / count
 	-- (Slot 1 straight up, the rest round clockwise.)
@@ -287,7 +548,12 @@ end
 
 -- With the UI hidden, a window wouldn't show: it's brought back first.
 local function ShowUIFor(index)
-	local item = index and shown[index]
+	local item
+	if isPad then
+		item = index and padShown[wheel:GetAttribute("page") or PAD_HOME][index]
+	else
+		item = index and shown[index]
+	end
 	if item and CanOpen(item.button) and not UIParent:IsShown() then
 		ns.ToggleUI()
 	end
@@ -485,6 +751,12 @@ wheel:WrapScript(keyButton, "OnClick", [[
 		area:EnableMouse(true)
 		return false
 	end
+	if owner:GetAttribute("pad") then
+		local place = math.floor((math.deg(math.atan2(dy, dx)) % 360 + 22.5) / 45) % 8 + 1
+		local page = owner:GetAttribute("page")
+		owner:Hide()
+		return "p" .. page .. "s" .. place
+	end
 	local count = owner:GetAttribute("count")
 	local step = 360 / count
 	local angle = (90 - math.deg(math.atan2(dy, dx))) % 360
@@ -509,6 +781,10 @@ wheel:WrapScript(area, "OnClick", [[
 	if far < dead * dead or far > outer * outer then
 		return false
 	end
+	if owner:GetAttribute("pad") then
+		local place = math.floor((math.deg(math.atan2(dy, dx)) % 360 + 22.5) / 45) % 8 + 1
+		return "p" .. owner:GetAttribute("page") .. "s" .. place
+	end
 	local count = owner:GetAttribute("count")
 	local step = 360 / count
 	local angle = (90 - math.deg(math.atan2(dy, dx))) % 360
@@ -518,6 +794,36 @@ wheel:SetAttribute("_onhide", [[
 	self:ClearBindings()
 	held = false
 ]])
+-- The gamepad look's pages: while it's up, the mouse wheel turns them (with a
+-- modifier held too, as the wheel's own key may have one).
+pager = CreateFrame("Button", PAGER, nil, "SecureHandlerClickTemplate")
+pager:RegisterForClicks("AnyDown", "AnyUp")
+pager:SetFrameRef("wheel", wheel)
+pager:SetAttribute("_onclick", [[
+	-- (Once a notch, whether the game sends the press, the release or both.)
+	if not down and pressed then
+		pressed = false
+		return
+	end
+	pressed = down
+	local wheel = self:GetFrameRef("wheel")
+	local turn = button == "next" and 1 or -1
+	wheel:SetAttribute("page", (wheel:GetAttribute("page") - 1 + turn) % 3 + 1)
+]])
+wheel:SetAttribute("_onshow", [[
+	if not self:GetAttribute("pad") then
+		return
+	end
+	self:SetAttribute("page", 2)
+	self:SetBindingClick(true, "MOUSEWHEELUP", "CinematicMenuWheelPager", "prev")
+	self:SetBindingClick(true, "MOUSEWHEELDOWN", "CinematicMenuWheelPager", "next")
+	self:SetBindingClick(true, "SHIFT-MOUSEWHEELUP", "CinematicMenuWheelPager", "prev")
+	self:SetBindingClick(true, "SHIFT-MOUSEWHEELDOWN", "CinematicMenuWheelPager", "next")
+	self:SetBindingClick(true, "CTRL-MOUSEWHEELUP", "CinematicMenuWheelPager", "prev")
+	self:SetBindingClick(true, "CTRL-MOUSEWHEELDOWN", "CinematicMenuWheelPager", "next")
+	self:SetBindingClick(true, "ALT-MOUSEWHEELUP", "CinematicMenuWheelPager", "prev")
+	self:SetBindingClick(true, "ALT-MOUSEWHEELDOWN", "CinematicMenuWheelPager", "next")
+]])
 
 -- Our side: fades in, and shows what the cursor points at.
 local sinceRefresh = 0
@@ -526,18 +832,32 @@ local function OnUpdate(_, elapsed)
 	if alpha < 1 then
 		wheel:SetAlpha(math.min(1, alpha + elapsed / FADE_TIME))
 	end
+	if isPad then
+		local page = wheel:GetAttribute("page") or PAD_HOME
+		if page ~= drawnPage then
+			if drawnPage then
+				PadSound("GAMEPAD_RADIAL_MENU_TAB_OVER")
+			end
+			PadDraw(page)
+		end
+	end
 	Pick(SlotAtCursor(area:IsMouseEnabled()))
 	sinceRefresh = sinceRefresh + elapsed
 	if sinceRefresh >= 0.2 then
 		sinceRefresh = 0
 		Refresh() -- (a window closing, a button enabled...)
-	else
+	elseif not isPad then
 		UpdateText()
 	end
 end
 wheel:HookScript("OnShow", function()
 	wheel:SetAlpha(0)
 	Pick(nil)
+	drawnPage = nil
+	if isPad then
+		PadSound("GAMEPAD_RADIAL_MENU_OPEN")
+		return
+	end
 	for i, item in ipairs(shown) do
 		if item.entry.portrait then
 			SetPortrait(slots[i]) -- (again, now it's on screen)
@@ -564,6 +884,21 @@ ns.BuildMenuWheel = Build -- (the master wheel's, before it opens this one)
 -- the wheel does.
 function ns.MenuWheelPreview()
 	local list = {}
+	if PadOn() then
+		local pages = PadList()
+		for p = 1, #PAD_PAGES do
+			for i = 1, 8 do
+				local item = pages[p][i]
+				if item then
+					list[#list + 1] = { label = item.title, Paint = function(icon, under)
+						under:Hide()
+						icon:SetAtlas(PAD_ICON .. item.icon)
+					end }
+				end
+			end
+		end
+		return list
+	end
 	for _, item in ipairs(BarButtons()) do
 		local entry, button = item.entry, item.button
 		list[#list + 1] = { label = ButtonLabel(button, entry), Paint = function(icon, under)
