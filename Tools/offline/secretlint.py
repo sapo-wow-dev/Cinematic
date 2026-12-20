@@ -10,6 +10,10 @@ its third place) used as a table key, in == / ~= or as `unit:method` in the hand
 any line that names it in an issecretvalue / Known / Readable / Plain / Secret call. A type() check is no guard
 (a secret keeps its type). Rule store: `x = <text>:GetText()` / `GetAlpha()` written to a table field or
 upvalue with only a type() check on it in the next 4 lines.
+Rules name and debugname (2026-12-20, Tools/audits/2026-12-19-secret-names.md): a frame's name can be
+secret, so read it with ns.Name / ns.DebugName (Checks.lua). name = a GetName answer compared, used as
+a key or given a method with no secret check; debugname = any GetDebugName call with none. Our own
+frames' names are safe: those are what the baseline holds, and a new one still has to use ns.Name.
 Written 2026-12-16; its recall and false positives are in Tools/audits/2026-12-16-secret-ratchet.md.
 """
 import glob
@@ -82,7 +86,55 @@ def store_hits(lines):
     return hits
 
 
-RULES = {"handler": handler_hits, "store": store_hits}
+NAME_GUARD = r"(?:issecretvalue|Secret|IsSecret|Plain|Known|Readable|Named)\s*\("
+NAME_CALL = r"(?:[\w.\]]+:GetName\(\)|pcall\(\s*[\w.]+\.GetName\b[^)]*\))"
+NAME_USED = re.compile(r":GetName\(\)\s*(?:[=~]=|:\w)|[=~]=\s*[\w.]+:GetName\(\)|\[\s*[\w.]+:GetName\(\)\s*\]")
+NAME_SET = re.compile(r"^\s*local\s+(?:\w+\s*,\s*)?(\w+)\s*=.*" + NAME_CALL)
+NAME_WINDOW = 8
+
+
+def code_of(line):
+    return "" if line.lstrip().startswith("--") else line
+
+
+def name_hits(lines):
+    """A GetName answer compared, keyed or given a method before a secret check."""
+    hits = []
+    for i, raw in enumerate(lines):
+        line = code_of(raw)
+        if "GetName" not in line or re.search(NAME_GUARD, line):
+            continue
+        if NAME_USED.search(line):
+            hits.append((i + 1, "GetName()"))
+            continue
+        m = NAME_SET.match(line)
+        if not m:
+            continue
+        v = m.group(1)
+        use = re.compile(r"\b%s\s*[=~]=|[=~]=\s*%s\b|\[\s*%s\s*\]|\b%s:\w" % ((v,) * 4))
+        for j in range(i + 1, min(i + 1 + NAME_WINDOW, len(lines))):
+            body = code_of(lines[j])
+            if re.search(NAME_GUARD, body):
+                break
+            if use.search(body):
+                hits.append((j + 1, v))
+                break
+    return hits
+
+
+def debugname_hits(lines):
+    """Any GetDebugName call with no secret check on it or just after."""
+    hits = []
+    for i, raw in enumerate(lines):
+        if not re.search(r"[.:]GetDebugName\b", code_of(raw)):
+            continue
+        if re.search(NAME_GUARD, "\n".join(lines[i:i + 4])):
+            continue
+        hits.append((i + 1, "GetDebugName"))
+    return hits
+
+
+RULES = {"handler": handler_hits, "store": store_hits, "name": name_hits, "debugname": debugname_hits}
 
 
 def scan(only=None):
@@ -137,6 +189,20 @@ def selftest():
         if got != want:
             bad += 1
             print("FAIL store: wanted %d, got %d for %r" % (want, got, code[:50]))
+    names = [(name_hits, 'local name = frame:GetName()\nif name:find("^a") then end', 1),
+             (name_hits, 'local name = frame:GetName()\nif name and db.ignored[name] then end', 1),
+             (name_hits, 'local ok, name = pcall(frame.GetName, frame)\nif name == "x" then end', 1),
+             (name_hits, 'if frame:GetName() ~= other then end', 1),
+             (name_hits, 'local name = ns.Name(frame)\nif name:find("^a") then end', 0),
+             (name_hits, 'local name = frame:GetName()\nif issecretvalue(name) then return end\nif name == "x" then end', 0),
+             (name_hits, 'local name = frame:GetName()\nprint("frame " .. name)', 0),
+             (debugname_hits, 'local name = region.GetDebugName and region:GetDebugName()\nreturn name', 1),
+             (debugname_hits, 'local name = ns.DebugName(region)', 0)]
+    for fn, code, want in names:
+        got = len(fn(code.split("\n")))
+        if got != want:
+            bad += 1
+            print("FAIL %s: wanted %d, got %d for %r" % (fn.__name__, want, got, code[:60]))
     print("selftest: %s" % ("all passed" if not bad else "%d failed" % bad))
     return bad
 
@@ -161,7 +227,7 @@ def main(argv):
             print("refused: counts went up: %s" % up)
             return 1
         with open(BASELINE, "w", encoding="utf-8", newline="\n") as f:
-            f.write("# Tools/offline/secretlint.py: unguarded event units and stored secrets left (only goes down)\n")
+            f.write("# Tools/offline/secretlint.py: unguarded event units, stored secrets and frame name reads left (only goes down)\n")
             for (rel, rule), n in sorted(counts.items()):
                 f.write("%s %s %d\n" % (rel, rule, n))
         print("baseline written: %d files" % len(counts))
