@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Party & Raid: the menu (mock)</title>
+<style>
+body{margin:0;background:#101012;font:12px "Palatino Linotype",Georgia,serif;color:#e8e8e8;padding:16px}
+.bar{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:14px;font:12px Arial;color:#aaa;width:700px}
+.bar div{display:flex;align-items:center;gap:4px}
+.bar button{font:12px Arial;background:#2a2a2c;color:#fff;border:1px solid #666;border-radius:3px;padding:2px 8px;cursor:pointer}
+.bar button.on{background:#4a3a00;border-color:#ffd100;color:#ffd100}
+.win{width:700px;background:#1a1a1a;border:2px solid #4a4a4a;padding:14px 14px 16px}
+.crumb{color:#ffd100;font-size:12px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.crumb i{color:#777;font-style:normal}.crumb span{color:#fff}
+.sw{display:inline-block;width:30px;height:14px;border-radius:7px;background:#2fa84f;position:relative;vertical-align:middle}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:5px;background:#fff}
+.tabs{display:flex;gap:3px;border-bottom:1px solid #666;margin-top:6px}
+.tab{border:1px solid #666;border-bottom:none;background:#141414;padding:4px 9px;color:#ffd100;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:6px;margin-bottom:-1px}
+.tab.on{background:#1f1f1f;border-color:#ffd100;border-bottom-color:#1f1f1f}
+.tab.dim{color:#999}
+.body{border:1px solid #666;border-top:none;background:#1f1f1f;padding:12px;margin-top:-1px}
+.card{border:1px solid #5a5a5a;padding:10px 12px;background:#202020}
+.title{color:#ffd100;font-size:13px;display:flex;align-items:center;gap:8px}
+.q{display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;border-radius:7px;background:#4a4a4a;color:#bbb;font:10px Arial;cursor:help}
+.same{color:#fff;font-size:11px;display:flex;align-items:center;gap:5px}
+.same input{margin:0}
+.link{color:#73bfff;text-decoration:underline;cursor:pointer}
+.by{color:#ddd;font-size:11px;margin-top:5px}
+.warn{color:#ffb060}
+.row{display:flex;align-items:center;gap:6px;margin-top:10px}
+.row .l{color:#ddd;width:40px;font-size:11px}
+.btn{background:#161616;border:1px solid #5a5a5a;color:#ffd100;font:11px "Palatino Linotype",Georgia,serif;padding:5px 0;width:92px;text-align:center;cursor:pointer}
+.btn.lit{background:#3b3000;border-color:#ffd100;color:#ffd100}
+.undo{color:#ffd100;text-decoration:underline;cursor:pointer;margin-left:6px}
+.heal{margin-top:10px;font-size:11px;color:#8fb0d0}
+.more{margin-top:10px;border:1px solid #5a5a5a;padding:4px 8px;color:#ffd100;cursor:pointer;display:inline-block;font-size:11px}
+.other{margin-top:8px;border:1px solid #5a5a5a;padding:4px 8px;color:#ffd100;cursor:pointer;font-size:11px;text-align:center}
+table{border-collapse:collapse;margin-top:10px;font-size:11px;width:100%}
+th{font-weight:normal;padding:2px 4px;text-align:center;color:#ddd}
+td{padding:2px 4px}
+td.n{width:120px;color:#ddd}
+.dd{border:1px solid #555;padding:2px 6px;display:flex;justify-content:space-between;color:#bbb;background:#161616}
+.dd:after{content:"▾";color:#ffd100}
+.c{border-color:#a04040;color:#ff7a6a}.t{border-color:#a07030}.lo{border-color:#3a6a9a;color:#73bfff}
+.box{display:inline-block;width:13px;height:13px;border:1px solid #888;background:#161616;vertical-align:middle}
+.game{margin-top:10px;border:1px solid #6b591e;background:rgba(255,209,0,.04);padding:6px 10px 8px}
+.game .cap{color:#ffd100;font-size:10px;margin-bottom:4px}
+.game label{display:flex;align-items:center;gap:6px;color:#fff;font-size:11px}
+.game .st{margin-left:10px;font-size:11px}
+.modal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
+.modal .dlg{width:360px;background:#1a1a1a;border:2px solid #6a6a6a;padding:16px;text-align:center;font-size:12px;line-height:1.5}
+.modal .dlg b{display:block;color:#ffd100;margin-bottom:8px}
+.modal .dlg .btn{display:inline-block;margin:12px 6px 0}
+.note{width:700px;color:#999;font:12px/1.55 Arial;margin-top:12px}
+</style></head><body>
+<div class="bar">
+ <div>Frames: <span id="who"></span></div>
+ <div>Right now: <span id="grp"></span></div>
+ <div>Heal Vision: <span id="hv"></span></div>
+ <div>Rows: <span id="show"></span></div>
+</div>
+<div class="win" id="win"></div>
+<div class="note" id="note"></div>
+<div class="modal" id="modal"><div class="dlg" id="dlg"></div></div>
+<script>
+var WHO = {game:"Game", rs:"Game raid-style", elv:"ElvUI", unknown:"Unknown addon"};
+var GRP = {solo:"Solo", party:"In a party", raid:"In a raid"};
+var HV = {off:"Not on for these frames", on:"On"};
+var SHOW = {never:"Nothing ticked", always:"Always ticked", when:"Combat + Location"};
+var S = {who:"rs", grp:"party", hv:"off", show:"always", same:true, tab:null, other:false};
+
+function picker(id, key, set){
+  var el = document.getElementById(id); el.innerHTML = "";
+  for (var k in set) (function(k){
+    var b = document.createElement("button");
+    b.textContent = set[k]; b.className = S[key]===k ? "on" : "";
+    b.onclick = function(){ S[key]=k; if (key==="grp") S.tab=null; draw(); };
+    el.appendChild(b);
+  })(k);
+}
+function drawer(kind){
+  if (S.who==="unknown") return null;
+  if (S.who==="game") return kind==="party" ? "the game's party frames" : "the game's raid frames";
+  if (S.who==="rs") return kind==="party" ? "the game's raid-style party frames" : "the game's raid frames";
+  return WHO[S.who] + (kind==="party" ? "'s party frames" : "'s raid frames");
+}
+function names(kind){ return kind==="party" ? ["Party frames"] : (S.who==="game"||S.who==="rs") ? ["Players","Pets","Raid Frame Manager"] : ["Players","Pets"]; }
+// The default Show in row (ns.ShowTable): its Always box, Combat, Target and
+// Location, one line per row.
+function grid(list, live){
+  var h = "<table><tr><th></th><th>Always</th><th style='color:#ff7a6a'>Combat</th><th style='color:#ffb060'>Target</th><th style='color:#73bfff'>Location</th></tr>";
+  list.forEach(function(n, i){
+    var a = live && S.show==="always" && i===0, w = live && S.show==="when" && i===0;
+    h += "<tr><td class='n'>"+n+"</td><td style='text-align:center'><span class='box' style='"+(a?"background:#ffd100":"")+"'></span></td>"
+      + "<td><div class='dd c'>"+(w?"In combat":"-")+"</div></td><td><div class='dd t'>-</div></td>"
+      + "<td><div class='dd lo'>"+(w?"Instances":"-")+"</div></td></tr>";
+  });
+  return h + "</table>";
+}
+function tip(kind){
+  if (S.grp!==kind || S.show==="never") return "";
+  return "Showing now: " + (S.show==="always" ? "Always is ticked" : "Grouped is ticked, and you're there");
+}
+function card(kind){
+  var who = drawer(kind);
+  var h = "<div class='card'><div class='title'>"+GRP[kind]+" <span class='q' title=\""+tip(kind)+"\">?</span>";
+  h += "</div><div class='by'>"+(who ? "Drawn by "+who : "<span class='warn'>None of the frames Cinematic knows is showing your group.</span>")+"</div>";
+  // The game's own value, said as it is and changeable here after a warning
+  // (the nameplates' Respect boxes' "Your game options" frame). Only while the
+  // game draws the party frames: an addon's frames don't use it.
+  var mine = kind==="party" && (S.who==="game" || S.who==="rs");
+  var shared = mine && S.who==="rs";
+  if (mine) h += "<div class='game'><div class='cap'>Your game options</div><label>"
+    + "<input type='checkbox' data-game='1' "+(shared?"checked":"")+"> Use Raid-Style Party Frames"
+    + "<span class='st' style='color:"+(shared?"#40e040":"#ff9060")+"'>"+(shared?"On":"Off")+"</span></label></div>";
+  // Only with the raid-style frames: they use the In a raid rows, or their own.
+  if (shared) h += "<label class='same' style='margin-top:10px'><input type='checkbox' data-same='1' "+(S.same?"checked":"")+"> Use the <span class='link'>In a raid</span> rows</label>";
+  if (!(shared && S.same)) {
+    h += "<div class='title' style='margin-top:12px;font-size:12px'>Show in</div>"
+      + grid(names(kind), S.grp===kind);
+  }
+  if (S.hv==="on") h += "<div class='heal'><span class='link'>Heal Vision</span> also sets these frames' opacity</div>";
+  h += "<div class='more'>+ Parts</div></div>";
+  if (S.who==="game" || S.who==="rs") {
+    var label = S.who==="rs" ? "the old-style party frames" : "the raid-style party frames";
+    label = label.replace(/^the /, "the game's ");
+    h += "<div class='other' data-other='1'>"+(S.other?"- ":"+ ")+"Settings for "+label+"</div>";
+    if (S.other) h += "<div class='card' style='margin-top:6px'>"+grid(["Party frames"], false)+"</div>";
+  }
+  return h;
+}
+function draw(){
+  picker("who","who",WHO); picker("grp","grp",GRP); picker("hv","hv",HV); picker("show","show",SHOW);
+  var t = S.tab || (S.grp==="raid" ? "raid" : "party");
+  var h = "<div class='crumb'>Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class='sw'></span></div>"
+    + "<div class='tabs'>";
+  ["party","raid"].forEach(function(k){
+    h += "<div class='tab"+(t===k?" on":"")+"' data-tab='"+k+"'>"+GRP[k]+(t===k?" <span class='sw'></span>":"")+"</div>";
+  });
+  h += "<div class='tab'>Show Advanced</div><div class='tab dim'>Style</div></div>";
+  h += "<div class='body'>"+card(t)+"</div>";
+  document.getElementById("win").innerHTML = h;
+  document.getElementById("note").innerHTML =
+    "The menu as it would look: the page's own tabs, the tab that opens on the group you are in, and nothing else added. "
+    + "<b>Your game options</b> says what the game has now (Use Raid-Style Party Frames, an Edit Mode setting). Click it for the warning; Change it flips it and the card follows. "
+    + "It is only there while the game draws the party frames (pick ElvUI to see it go). "
+    + "The old \"Same as raid frames\" is now \"Use the In a raid rows\" and only shows with raid-style frames on. "
+    + "The rows are the default Show in row, the same as every page. Hover the <b>?</b> for why the frames are showing (Rows: Always ticked or Combat + Location, with Right now set to this tab). "
+    + "Heal Vision's line only appears when it really is on for these frames.";
+}
+document.body.onclick = function(e){
+  var m = document.getElementById("modal");
+  if (e.target.closest("[data-cancel]")){ m.style.display="none"; draw(); return; }
+  if (e.target.closest("[data-accept]")){ m.style.display="none"; S.who = S.who==="rs" ? "game" : "rs"; draw(); return; }
+  var d = e.target.closest("[data-tab],[data-other],[data-same],[data-game]");
+  if (!d) return; d = d.dataset;
+  if (d.game){
+    // (The box stays as it is until Accept, as the Respect boxes do.)
+    e.preventDefault();
+    var on = S.who==="rs";
+    document.getElementById("dlg").innerHTML = "<b>Change your game setting?</b>This turns the game's Use Raid-Style Party Frames "
+      + (on ? "off" : "on") + ", in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."
+      + "<br><div class='btn' data-accept='1'>Change it</div><div class='btn' data-cancel='1'>Cancel</div>";
+    m.style.display = "flex";
+  }
+  else if (d.tab){ S.tab=d.tab; draw(); }
+  else if (d.other){ S.other=!S.other; draw(); }
+  else if (d.same){ S.same=e.target.checked; draw(); }
+};
+draw();
+</script></body></html>

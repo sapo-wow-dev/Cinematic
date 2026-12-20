@@ -47,6 +47,7 @@ UI\RuleEditor.lua
 UI\HideUI.lua
 AddonSupport.lua
 UI\FrameLinks.lua
+UI\GroupFrames.lua
 FrameMaps.lua
 Support\Details.lua
 Support\CooldownManagerCentered.lua
@@ -375,6 +376,7 @@ Dev\ErrorTypesProbe.lua
 Dev\XpRepBarsTest.lua
 Dev\ListFoldTest.lua
 Dev\KitCheckTest.lua
+Dev\GroupCardsTest.lua
 Dev\AzertyKeysTest.lua
 Dev\PadOpenTest.lua
 Dev\OffhandScreenTest.lua

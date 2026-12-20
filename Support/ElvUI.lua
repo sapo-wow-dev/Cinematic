@@ -221,6 +221,7 @@ ns.WhenAddonLoads("ElvUI", function()
 	FollowFades()
 	ns.FadeWithRows(ROWS)
 	ns.AddPartyStandIn("ElvUI", function() return _G.ElvUF_Party ~= nil end)
+	ns.AddRaidStandIn("ElvUI", function() return _G.ElvUF_Raid1 ~= nil end)
 	-- Its player frame, player nameplate and pet frame stay up while you or
 	-- your pet recover, as the game's player frame, personal resource display
 	-- and pet frame do (Health & Resources page).

@@ -365,6 +365,19 @@ function ns.PartyStandIn()
 	return nil
 end
 
+-- The same for its raid frames: the Raid card's "Drawn by". state() ->
+-- drawing.
+ns.raidStandIns = {}
+function ns.AddRaidStandIn(addon, state)
+	table.insert(ns.raidStandIns, { addon = addon, state = state })
+end
+function ns.RaidStandIn()
+	for _, standIn in ipairs(ns.raidStandIns) do
+		if standIn.state() then return standIn.addon end
+	end
+	return nil
+end
+
 -- Features another addon has its own version of: the Addon Conflicts page and
 -- window pick whose plays, per feature (Conflicts.lua). Picks, saved for the
 -- account in db.conflictPicks by row id ("<addon>:<key>"): "theirs" (the

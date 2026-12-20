@@ -11848,6 +11848,8 @@ function PageMakers.CreateCombatPanel()
 		-- panel's bottom under it.) The tab last picked is kept across reloads
 		-- (SectionState, its id "Standard Frames/tab", open the section's key).
 		local sections = {}
+		local SECTION_WIDTH = ns.GRID_MENUS and ns.GridTableWidth(FRAME_LABEL_WIDTH)
+			or FRAME_LABEL_WIDTH + #FRAME_COLUMNS * FRAME_COLUMN_WIDTH
 		local picked = { id = "Standard Frames/tab", open = "units" }
 		-- (The panel's top left, under the tabs (placed once they're made, as high
 		-- as their rows); the sections' frames hang on it.)
@@ -11861,6 +11863,9 @@ function PageMakers.CreateCombatPanel()
 		-- (Sections sharing a tab name share its tab, stacked: the party frames,
 		-- raid-style and not. tabs[i] = { label, sections }.)
 		local tabs = {}
+		-- (The kind of party frames not in use: folded under a line till asked.)
+		local otherOpen = false
+		local otherLine
 		local function OwnPartyRows()
 			-- (The page is built before the settings load: the default then.)
 			local db = ns.GetDB()
@@ -11868,6 +11873,7 @@ function PageMakers.CreateCombatPanel()
 		end
 		-- Shows the picked section's tab (its sections one under another, the one
 		-- the game uses now tagged In use), the panel down to its last row.
+		local whyHelp -- (the party or raid section whose "?" says why its frames are showing)
 		local hudNote -- (the HUD icon's page: where its cards go, under its switch)
 		local hudList, MakeHudList -- (and under it, every icon of the hub and its tabs, as cards)
 		local function Layout()
@@ -11913,35 +11919,62 @@ function PageMakers.CreateCombatPanel()
 				section.frame:Hide()
 				section.body:Hide()
 			end
-			local order = {}
+			-- (The Party tab: the section whose rows decide goes first, as its
+			-- card; the other kind of party frames is one line under it, and
+			-- only while the game draws them too.)
+			local order, other = {}, nil
+			local partyPage = tabs[shown].sections[1].card and #tabs[shown].sections > 1
+				and ns.GroupFrames.PartyPage()
 			for _, section in ipairs(tabs[shown].sections) do
 				if section.relayout then section.relayout() end -- (the Unit frames' blocks, open as saved)
-				-- (In use green, Not in use grey with its rows dimmed: still set-able ahead.)
-				if section.inUseTag then
-					local inUse, addon = section.inUse()
-					inUse = inUse == true
-					section.inUseTag:SetText(inUse and (addon and L["In use by %s"]:format(addon) or L["In use"])
-						or L["Not in use"])
-					section.inUseTag:SetTextColor(inUse and 0.3 or 0.6, inUse and 0.9 or 0.6, inUse and 0.3 or 0.6)
-					section.inUseTag:SetShown(#tabs[shown].sections > 1)
-					section.body:SetAlpha(inUse and 1 or 0.5)
+				if partyPage and section.key ~= partyPage then
+					other = section
+				else
+					order[#order + 1] = section
 				end
-				order[#order + 1] = section
 			end
-			-- (The raid-style party frames' grid folded away while Same as raid
-			-- frames is ticked: just their heading, the raid frames' rows decide.)
+			local addon, gameKept = ns.PartyStandIn()
+			if other and addon and not gameKept then other = nil end
+			if other then
+				if not otherLine then
+					otherLine = ns.PanelButton(content)
+					otherLine:SetSize(SECTION_WIDTH - 12, 22)
+					otherLine.searchSkip = true
+					otherLine:SetScript("OnClick", function()
+						otherOpen = not otherOpen
+						Layout()
+					end)
+				end
+				local name = other.key == "rsparty" and L["Settings for raid-style party frames"]
+					or L["Settings for the old-style party frames"]
+				otherLine:SetText((otherOpen and "- " or "+ ") .. name)
+			end
+			if otherLine then otherLine:SetShown(other ~= nil) end
 			local above, bottom
-			for _, section in ipairs(order) do
+			-- (The raid-style party frames' grid folded away while Same as raid
+			-- frames is ticked: just their heading, the raid card's rows decide.)
+			local function PlaceSection(section, primary)
 				section.frame:ClearAllPoints()
 				if bottom then
-					section.frame:SetPoint("TOPLEFT", bottom, "BOTTOMLEFT", 0, -28)
+					section.frame:SetPoint("TOPLEFT", bottom, "BOTTOMLEFT", 0, -10)
 				else
 					section.frame:SetPoint("TOPLEFT", panelTop, "TOPLEFT", 12, -10)
 				end
 				local folded = section.key == "rsparty" and not OwnPartyRows()
 				section.frame:Show()
-				section.body:SetShown(not folded)
-				above, bottom = section, folded and section.frame or section.last
+				if section.card then
+					above, bottom = section, section.Fit(primary, folded)
+				else
+					section.body:SetShown(not folded)
+					above, bottom = section, folded and section.frame or section.last
+				end
+			end
+			for _, section in ipairs(order) do PlaceSection(section, true) end
+			if other then
+				otherLine:ClearAllPoints()
+				otherLine:SetPoint("TOPLEFT", bottom, "BOTTOMLEFT", 0, -12)
+				bottom = otherLine
+				if otherOpen then PlaceSection(other, false) end
 			end
 			-- (The unit frames' Addon Frame Links: the Unit Frames icon's Frame Links tab now.)
 			local inset = 0
@@ -11949,6 +11982,25 @@ function PageMakers.CreateCombatPanel()
 			local help = content.pageHelp
 			if help and order[1] then
 				help.liveTip = order[1].helpTip -- (that section's own tip: Tooltip)
+				-- (A party or raid card's "?" also says why its frames are showing
+				-- now, asked when it's hovered: the answer comes half a second on, so
+				-- the tooltip is drawn again with it. UI/GroupFrames.lua.)
+				whyHelp = order[1].card and order[1] or nil
+				ns.GroupFrames.help = help -- (for /cine debug groupcards)
+				if not help.groupHooked then
+					help.groupHooked = true
+					help:HookScript("OnEnter", function(self)
+						local section = whyHelp
+						if not section then return end
+						ns.GroupFrames.Why(section.key, function(reason)
+							local text = reason and (section.helpTip .. "\n\n" .. L["Showing now: %s"]:format(reason))
+								or section.helpTip
+							if self.liveTip == text or whyHelp ~= section then return end
+							self.liveTip = text
+							if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+						end)
+					end)
+				end
 				menu.TitleLineLeave(content, help) -- (out of the top line, in the page)
 				help:ClearAllPoints()
 				help:SetPoint("CENTER", order[1].helpSpot)
@@ -11985,6 +12037,7 @@ function PageMakers.CreateCombatPanel()
 		-- profile picked: the party frames' In use tags again.)
 		do
 			local watch = CreateFrame("Frame")
+			pcall(watch.RegisterEvent, watch, "GROUP_ROSTER_UPDATE") -- (a card's "Drawn by" and "none of the frames we know")
 			pcall(watch.RegisterEvent, watch, "EDIT_MODE_LAYOUTS_UPDATED")
 			watch:SetScript("OnEvent", function()
 				if content:IsVisible() then Layout() end
@@ -12005,6 +12058,11 @@ function PageMakers.CreateCombatPanel()
 		local tabsOf = {}
 		function ns.PickFramesIcon(icon)
 			SectionState.Restore(picked)
+			-- (Party & Raid, come to from elsewhere while in a raid: its raid tab.)
+			if icon.keys[1] == "party" and IsInRaid and ns.Flag(IsInRaid()) and picked.open ~= "party"
+				and picked.open ~= "rsparty" and picked.open ~= "raid" and ns.ShowHubPage("HUD:raid") then
+				return
+			end
 			if IconOf(picked.open) ~= icon then SectionState.Save(picked, icon.keys[1]) end
 			title:SetText(L[icon.label])
 			title:SetShown(icon.hud == true) -- (a section's: its table's heading names it)
@@ -12079,8 +12137,6 @@ function PageMakers.CreateCombatPanel()
 			return set
 		end
 
-		local SECTION_WIDTH = ns.GRID_MENUS and ns.GridTableWidth(FRAME_LABEL_WIDTH)
-			or FRAME_LABEL_WIDTH + #FRAME_COLUMNS * FRAME_COLUMN_WIDTH
 		-- The Unit frames section where the client has the parts (and menus): a
 		-- block per frame, its row as the other sections' and under it, opened and
 		-- closed with a click on its name (the +/- in the margin), a row per part
@@ -12249,6 +12305,7 @@ function PageMakers.CreateCombatPanel()
 			frame.searchAlways = true
 			section.frame = frame
 			local title = Label(frame, "GameFontNormal", heading)
+			section.title, section.heading = title, heading
 			title:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -3)
 			-- (Room for the page's "?" right of the heading: on the first shown
 			-- section's, the page's own title hidden on a banner icon's page: Layout.)
@@ -12298,8 +12355,8 @@ function PageMakers.CreateCombatPanel()
 			frame.openSection = section.body.openSection
 			local same
 			if page == "rsparty" then
-				same = Check(content, "raidStylePartySame", L["Same as raid frames"],
-					L["Raid-style party frames follow the Raid tab's rows."], function(value)
+				same = Check(content, "raidStylePartySame", L["Use the In a raid rows"],
+					L["Raid-style party frames use the In a raid rows, and have none of their own."], function(value)
 					ns.GetDB().raidStylePartySame = value
 					if not value then
 						CopyRaidRows()
@@ -12316,11 +12373,11 @@ function PageMakers.CreateCombatPanel()
 				text:SetPoint("LEFT", same, "RIGHT", 2, 1)
 				-- ("raid frames" a link to the Raid tab, 2026-11-17: the words split,
 				-- "Same as" still the box's own. Search keeps the whole label.)
-				text:SetText(L["Same as"])
+				text:SetText(L["Use the"])
 				local link = CreateFrame("Button", nil, frame)
 				link:SetFrameLevel(same:GetFrameLevel() + 2)
 				local words = link:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				words:SetText(L["raid frames"])
+				words:SetText(L["In a raid"])
 				words:SetTextColor(0.45, 0.75, 1)
 				words:SetPoint("LEFT")
 				local underline = link:CreateTexture(nil, "OVERLAY")
@@ -12331,7 +12388,11 @@ function PageMakers.CreateCombatPanel()
 				link:SetSize(words:GetStringWidth() + 2, 16)
 				link:SetPoint("LEFT", text, "RIGHT", 4, 0)
 				link.searchSkip = true
-				Tooltip(link, L["Opens the Raid tab."])
+				Tooltip(link, L["Opens the In a raid tab."])
+				local tail = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+				tail:SetText(L["rows"])
+				tail:SetPoint("LEFT", link, "RIGHT", 3, 0)
+				tail.searchSkip = true
 				link:HookScript("OnEnter", function() words:SetTextColor(0.7, 0.9, 1) end)
 				link:HookScript("OnLeave", function() words:SetTextColor(0.45, 0.75, 1) end)
 				link:SetScript("OnClick", function()
@@ -12340,46 +12401,32 @@ function PageMakers.CreateCombatPanel()
 					end
 				end)
 				same.raidLink = link
-				same.searchEdges.right = link -- (a search's highlight over all its words)
+				same.searchEdges.right = tail -- (a search's highlight over all its words)
 			end
-			-- (The two kinds of party frames: which one the game draws, from Edit
-			-- Mode's Use Raid-Style Party Frames, tagged In use or Not in use on
-			-- their heading (Layout), the other's rows dimmed. Back 2026-11-17.)
-			if (page == "party" or page == "rsparty") and ns.RaidStyleParty then
-				local raid = page == "rsparty"
-				-- (Another addon's party frames, ns.PartyStandIn, go by the Party
-				-- frames row whatever Edit Mode says; the game's raid-style ones
-				-- count only where that addon keeps the game's.)
-				section.inUse = function()
-					local addon, gameKept = ns.PartyStandIn()
-					if addon and not raid then return true, addon end
-					if addon and not gameKept then return false, addon end
-					return ns.RaidStyleParty() == raid
+			-- (The party and raid sections: a card each, In a party and In a
+			-- raid: who draws the frames and one Show pick over the rows, the
+			-- grid under Choose when. UI/GroupFrames.lua, Tools/group-frames-plan.md.)
+			local kind = page == "raid" and "raid" or (page == "party" or page == "rsparty") and "party" or nil
+			if kind then
+				section.card = ns.GroupCard(frame, {
+					page = page, kind = kind, width = SECTION_WIDTH, Label = Label, Tooltip = Tooltip,
+					changed = function()
+						Refresh()
+						Layout()
+					end,
+					off = function()
+						local key = ns.SHOW_IN_SWITCH[page]
+						return key ~= nil and (ns.GetDB()[key] == false or ns.MasterOff(key, ns.GetDB()))
+					end,
+				})
+				controls[#controls + 1] = section.card
+				section.card:SetParent(section.body)
+				section.card:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
+				section.body.openSection = function()
+					if kind == "party" and page ~= ns.GroupFrames.PartyPage() then otherOpen = true end
+					Pick(section)
 				end
-				local tag = Label(frame, "GameFontHighlightSmall", L["In use"])
-				local spot = same and same.raidLink or (sectionSwitch and sectionSwitch.header) or after
-				tag:SetPoint("LEFT", spot, "RIGHT", 12, 0)
-				tag.searchSkip = true
-				tag:Hide()
-				-- (Its tip: on a frame over it, a FontString takes no mouse.)
-				local hover = CreateFrame("Frame", nil, frame)
-				hover:SetAllPoints(tag)
-				hover:SetScript("OnEnter", function(self)
-					if not tag:IsShown() then return end
-					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-					local _, addon = section.inUse()
-					local ticked = ns.RaidStyleParty()
-					local text = ticked and L["Your Edit Mode layout has Use Raid-Style Party Frames ticked."]
-						or L["Your Edit Mode layout has Use Raid-Style Party Frames unticked."]
-					if addon then
-						text = (raid and L["%s's party frames replace the game's: they follow the Party frames row."]
-							or L["%s's party frames follow this row."]):format(addon)
-					end
-					GameTooltip:SetText(text, 1, 1, 1, 1, true)
-					GameTooltip:Show()
-				end)
-				hover:SetScript("OnLeave", GameTooltip_Hide)
-				section.inUseTag = tag
+				frame.openSection = section.body.openSection
 			end
 			-- (The personal resource display's and the Cooldown Manager's Show tab: the game's
 			-- own option they need, framed over the table, ns.GameOptionFrame.)
@@ -12389,6 +12436,92 @@ function PageMakers.CreateCombatPanel()
 			sectionRows.underHeader = not gameFrame
 			if page == "units" and ns.GRID_MENUS and ns.HasUnitFrameParts and ns.HasUnitFrameParts() then
 				section.last = UnitBlocks(frame, sectionRows, heading, section)
+			elseif section.card then
+				-- (The frames' rows in one box, their parts in another under a
+				-- line of its own: each opened for a search's hit in it.)
+				local function Box(flag, rows, anchor)
+					local box = CreateFrame("Frame", nil, content)
+					box:SetPoint("TOPLEFT", frame, "TOPLEFT")
+					box:SetSize(1, 1)
+					box.searchAlways = true
+					box.openSection = function()
+						section[flag] = true
+						section.body.openSection()
+					end
+					local seen = Widgets()
+					local last = ShowTable(content, anchor, rows, "Standard Frames", heading)
+					for object in pairs(Widgets()) do
+						if not seen[object] then object:SetParent(box) end
+					end
+					return box, last
+				end
+				local whole, inside = { underHeader = true, followRows = sectionRows }, { underHeader = true, followRows = sectionRows }
+				for _, item in ipairs(sectionRows) do table.insert(item.part and inside or whole, item) end
+				local gridBox, gridLast = Box("custom", whole, section.card)
+				local partsLine, partsNote, partsBox, partsLast
+				if #inside > 0 then
+					partsLine = ns.PanelButton(content)
+					partsLine:SetSize(200, 20)
+					partsLine.searchSkip = true
+					partsLine:SetScript("OnClick", function()
+						section.partsOpen = not section.partsOpen
+						Layout()
+					end)
+					Tooltip(partsLine, L["Names, role icons and the other things drawn on each frame."])
+					partsNote = Label(content, "GameFontHighlightSmall", "")
+					partsNote.searchSkip = true
+					partsBox, partsLast = Box("partsOpen", inside, partsLine)
+					partsLine:SetParent(section.body)
+					partsNote:SetParent(section.body)
+				end
+				gridBox:SetParent(section.body)
+				if partsBox then partsBox:SetParent(section.body) end
+				-- (primary: the card shown; else the other kind of party frames,
+				-- opened from its line. folded: Same as raid frames ticked.)
+				section.Fit = function(primary, folded)
+					section.title:SetText(not primary and section.heading
+						or kind == "raid" and L["In a raid"] or L["In a party"])
+					section.body:SetShown(primary or not folded)
+					section.card:SetShown(primary)
+					if primary then
+						section.card:Paint()
+					else
+						section.card:SetHeight(1)
+					end
+					-- (The default Show in rows, always there: folded away only while
+					-- Use the In a raid rows is ticked.)
+					local grid = not folded
+					gridBox:SetShown(grid)
+					local bottom = grid and gridLast or (primary and section.card or frame)
+					-- (Heal Vision's line under the rows, where it really dims them.)
+					local heal = section.card.heal
+					local healOn = primary and section.card.healOn
+					heal:SetShown(healOn and true or false)
+					if healOn then
+						heal:ClearAllPoints()
+						heal:SetPoint("TOPLEFT", bottom, "BOTTOMLEFT", 0, -8)
+						bottom = heal
+					end
+					if partsLine then
+						local drawn = primary and ns.GroupFrames.Drawer(kind)
+						partsLine:SetShown(not folded and not drawn)
+						partsNote:SetShown(not folded and drawn and true or false)
+						partsBox:SetShown(not folded and not drawn and section.partsOpen or false)
+						if not folded then
+							local line = drawn and partsNote or partsLine
+							line:ClearAllPoints()
+							line:SetPoint("TOPLEFT", bottom, "BOTTOMLEFT", 0, -8)
+							if drawn then
+								partsNote:SetText(L["Parts: drawn by %s, set them there."]:format(drawn))
+							else
+								partsLine:SetText((section.partsOpen and "- " or "+ ") .. L["Parts"])
+							end
+							bottom = (not drawn and section.partsOpen) and partsLast or line
+						end
+					end
+					return bottom
+				end
+				section.last = gridLast
 			else
 				section.last = ShowTable(content, gameFrame or frame, sectionRows, "Standard Frames", heading)
 			end

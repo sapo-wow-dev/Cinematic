@@ -1874,6 +1874,23 @@ do
 		end
 		return false
 	end
+
+	-- Whether Heal Vision is set up to dim the party and raid frames: its page's
+	-- switch (and the Visions'), its Unit Frames tab and the tab your role goes by
+	-- on, no addon's frames standing in, and a box of its ticked or a rule. Not
+	-- "this second" (ns.HealVisionHere reads the place and the fight): the Party &
+	-- Raid cards' line about it, said when it does so at all. Ticks alone
+	-- (ns.HealVisionAny) said so with its page switched off.
+	-- Cost: a few setting reads, when the page is laid out.
+	function ns.HealVisionFramesOn(db)
+		db = db or ns.db
+		if not db or not ns.Setting("handleHealVision") then return false end
+		if ns.FeatureYieldedTo and ns.FeatureYieldedTo("healVisionFrames") then return false end
+		local role = ns.PlayerRole()
+		local tab = ns.HEAL_VISION_TABS[(role and db["healVisionOwn_" .. role]) and role or "DEFAULT"]
+		if tab and not (ns.PageOn(tab) and ns.PageOn(ns.HEAL_VISION_TABS.FRAMES)) then return false end
+		return ns.HealVisionAny(db)
+	end
 end
 
 -- Swing timer page: the ranged bar on top (it and the main hand's trade

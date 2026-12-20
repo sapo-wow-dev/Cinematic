@@ -54,6 +54,11 @@ ns.WhenAddonLoads("HealKit", function()
 		return true, db.keepBlizzard
 	end)
 
+	ns.AddRaidStandIn("HealKit", function()
+		local db = _G.HealKitDB
+		return _G.HealKitRaid ~= nil and type(db) == "table" and db.showFrames ~= "never"
+	end)
+
 	-- Heal Vision fades the game's party and raid frames, which HealKit hides
 	-- unless told to keep them, or to show none of its own. The pick says
 	-- whose: Both (the default: HealKit's frames and the game's), Ours (the

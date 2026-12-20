@@ -529,9 +529,9 @@ local function CineFade(r)
 	ns.TestSteps.Cine(r, false)
 end
 
--- The Party tab with HealKit on and raid-style party frames (stood in: the
--- game's answer alone is replaced): the row HealKit follows reads "In use by
--- HealKit", not "Not in use" (ns.PartyStandIn).
+-- The In a party card with HealKit on and raid-style party frames (stood in:
+-- the game's answer alone is replaced): it reads "Drawn by HealKit" and sets
+-- the Party frames row HealKit follows (ns.PartyStandIn).
 local raidStyleWas
 local function RaidStyleBack()
 	if raidStyleWas then ns.RaidStyleParty, raidStyleWas = raidStyleWas, nil end
@@ -552,7 +552,7 @@ local function Page(r)
 		for _, region in ipairs({ frame:GetRegions() }) do
 			if region.GetText and ns.Flag(region:IsVisible()) then
 				local text = region:GetText()
-				if type(text) == "string" and (text:find("^In use") or text == "Not in use") then seen[#seen + 1] = text end
+				if type(text) == "string" and text:find("^Drawn by") then seen[#seen + 1] = text end
 			end
 		end
 		for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
@@ -560,7 +560,8 @@ local function Page(r)
 	if SettingsPanel then Walk(SettingsPanel, 0) end
 	table.sort(seen)
 	local said = table.concat(seen, " | ")
-	r:Verdict(said == "In use by HealKit | Not in use", "the two party tags read: " .. said)
+	r:Verdict(said:find("Drawn by HealKit", 1, true) ~= nil and ns.GroupFrames.PartyPage() == "party",
+		"the card reads: " .. said .. ", its rows " .. ns.GroupFrames.PartyPage())
 	r:Shot("the Party tab, HealKit and raid-style party frames", { before = 0.3 })
 	RaidStyleBack()
 	Kit.CloseSettings()
@@ -632,7 +633,7 @@ ns.TestKit.Define({
 		{ key = "fight", title = "the same in a fight", run = Fight },
 		{ key = "hovergroup", title = "a Hover Group with the Party frames row, the mouse on HealKit", run = HoverGroup },
 		{ key = "cine", title = "CineMode itself: solo, grouped, portraits", handsOff = true, seconds = 60, run = CineFade },
-		{ key = "page", title = "the Party tab's In use tags", handsOff = true, run = Page },
+		{ key = "page", title = "the In a party card", handsOff = true, run = Page },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.healkitSupportSolo then return r:Log("solo wasn't set by this test") end
 			CinematicDB.healkitSupportSolo = nil

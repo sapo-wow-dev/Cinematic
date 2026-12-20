@@ -352,6 +352,7 @@ ns.WhenAddonLoads("DaylightUI_UnitFrames", function()
 	-- search: its holder's added as found. Kit run qb3b1: 192 missed.)
 	ns.FadeWithRow("party", "party", { "DaylightUIPartyHolder" }, true, true)
 	ns.AddPartyStandIn("DaylightUI", function() return _G.DaylightUIPartyHolder ~= nil end)
+	ns.AddRaidStandIn("DaylightUI", function() return _G.DaylightUIRaidHolder ~= nil end)
 	named.DaylightUIPartyHolder, named.DaylightUIRaidHolder = true, true
 	ns.AddScanner(function()
 		local holder = _G.DaylightUIRaidHolder
