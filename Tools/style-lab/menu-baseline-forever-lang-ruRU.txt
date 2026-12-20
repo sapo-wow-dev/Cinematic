@@ -23,6 +23,8 @@ CineMode > Настройки > Профили: cut: Интерфейс скры
 CineMode > Настройки > Профили: cut: Как можно меньше инте
 CineMode > Настройки > Профили: cut: Между боями, а в бою во
 CineMode > Настройки > Профили: cut: Только скрытие, и всё
+Emote Vision > Add an emote, a card half full: cut: Cinematiccamerawheel  /cinematiccamerawh
+Emote Vision > Add an emote, a full card: cut: Cinematiccamerawheel  /cinematiccamerawh
 Emote Vision: cut: Sit, Встать на колени, Lay
 Emote Vision: cut: Добро пожаловать, Пом
 Emote Vision: cut: Ликовать, Victory, Напряч

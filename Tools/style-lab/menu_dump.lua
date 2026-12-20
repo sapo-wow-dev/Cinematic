@@ -951,6 +951,49 @@ local function RangePopups(entry)
 	Flush(panel, SETTLE)
 end
 
+-- One window's own layout, the pages' check (ns.PageLayoutFindings), as findings.
+local function WindowFindings(window, what)
+	local findings = {}
+	local done, cut, over, past, under, covered, boxed, clash, empty, column = pcall(ns.PageLayoutFindings, window)
+	if not done then
+		wow.Warn(what .. ": layout check: " .. tostring(cut))
+		return findings
+	end
+	for kind, found in pairs({ cut = cut, over = over, past = past, under = under, covered = covered,
+		box = boxed or {}, clash = clash or {}, empty = empty or {}, column = column or {} }) do
+		for _, line in ipairs(found) do findings[#findings + 1] = kind .. ": " .. line end
+		if (found.total or 0) > #found then
+			findings[#findings + 1] = ("%s: %d more"):format(kind, found.total - #found)
+		end
+	end
+	table.sort(findings)
+	return findings
+end
+
+-- Emote Vision's picker (Add an emote): a window of its own on UIParent, so the
+-- page's looks never see it. (Its filter buttons grow to fit their words, and in
+-- French one was drawn over the next, 2026-12-20.) With a card half full and
+-- full, so both counts are drawn; its longest title and the Same back row.
+local function EmotePopups(entry)
+	if not ns.OpenEmotePicker then return end
+	local moment = { name = "Someone in your group levels up", same = true }
+	for _, each in ipairs({ { "a card half full", { "THANK", "BOW", "WAVE" } },
+		{ "a full card", { "THANK", "BOW", "WAVE", "CHEER", "SALUTE", "HELLO" } } }) do
+		local ok, err = pcall(ns.OpenEmotePicker, panel, moment, function() return each[2] end, function() end)
+		Flush(panel, SETTLE)
+		local pop = _G.CinematicEmotePicker
+		if not (ok and pop and pop:IsShown()) then
+			entry.error = "the emote picker didn't show: " .. tostring(err)
+			return
+		end
+		local shot = {}
+		shot.items, shot.w, shot.h = F.Dump(pop)
+		entry.states[#entry.states + 1] = { tabs = "Add an emote, " .. each[1],
+			findings = WindowFindings(pop, "Emote picker"), window = shot, full = shot }
+		pop:Hide()
+	end
+end
+
 -- After login: the timers it left, the pages' made-ahead job; CineMode as asked.
 Flush()
 if state.cine and ns.db then
@@ -1069,6 +1112,7 @@ for index, page in ipairs(pages) do
 			local clock = os.clock()
 			Explore(page, entry, {}, "")
 			if page.key == "Range Vision" then RangePopups(entry) end
+			if page.key == "Emote Vision" then EmotePopups(entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)
 			for _, part in ipairs(page.canvas.hubTabs or {}) do
@@ -1120,20 +1164,7 @@ if W and (not state.only or ("welcome"):find(state.only, 1, true)) then
 			end
 			pcall(W.ShowPage, page)
 			Flush(UIParent, SETTLE)
-			local findings = {}
-			local done, cut, over, past, under, covered, boxed, clash, empty, column = pcall(ns.PageLayoutFindings, window)
-			if not done then
-				wow.Warn("Welcome page " .. page .. ": layout check: " .. tostring(cut))
-			else
-				for kind, found in pairs({ cut = cut, over = over, past = past, under = under, covered = covered,
-					box = boxed or {}, clash = clash or {}, empty = empty or {}, column = column or {} }) do
-					for _, line in ipairs(found) do findings[#findings + 1] = kind .. ": " .. line end
-					if (found.total or 0) > #found then
-						findings[#findings + 1] = ("%s: %d more"):format(kind, found.total - #found)
-					end
-				end
-				table.sort(findings)
-			end
+			local findings = WindowFindings(window, "Welcome page " .. page)
 			local shot = {}
 			shot.items, shot.w, shot.h = F.Dump(window)
 			if not shot.w then shot.w, shot.h = Extent(shot.items) end

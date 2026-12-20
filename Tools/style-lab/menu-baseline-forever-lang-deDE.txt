@@ -34,6 +34,8 @@ CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Schlachtzugsrahmen-Ma
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spieler, Begleiter, Rollensymbole, Bedro
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spielerrahmen, Begleiterrahmen, Totem-Ti
 CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Stärkungs-/Schwächungszauber, Knopf zu
+Emote Vision > Add an emote, a card half full: cut: Cinematiccamerawheel  /cinematiccamerawh
+Emote Vision > Add an emote, a full card: cut: Cinematiccamerawheel  /cinematiccamerawh
 Emote Vision: cut: Dasselbe zurück, Winken, Lächeln
 Emote Vision: cut: Gratulieren, Jubeln, Applaudieren
 Emote: cut: Gegenstand erhalten

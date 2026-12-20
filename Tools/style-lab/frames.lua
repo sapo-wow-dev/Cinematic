@@ -640,7 +640,8 @@ function F.Install(wow)
 			local label = rawget(self, "_label")
 			return label and label._text
 		end
-		return rawget(self, "_text")
+		-- (An edit box gives "" with nothing typed, as in the game.)
+		return rawget(self, "_text") or (self._kind == "EditBox" and "" or nil)
 	end)
 	Set("SetFormattedText", function(self, fmt, ...) self:SetText(fmt:format(...)) end)
 	Set("SetTextColor", function(self, r, g, b, a) self._textColor = { r or 1, g or 1, b or 1, a or 1 } end)

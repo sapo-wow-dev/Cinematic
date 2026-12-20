@@ -4449,6 +4449,7 @@ end
 -- the right. A click adds it to the card, and the window stays open for more
 -- (up to MAX_EMOTES); ones already on it are greyed.
 local PICK_W, PICK_ROWS, PICK_ROW_H, PICK_TOP = 420, 14, 22, 112
+local CHIP_W = (PICK_W - 40) / 4 - 4 -- (a filter button's, in even columns)
 local FILTERS = {
 	{ "all", "All" }, { "common", "Common" }, { "body", "Full body" }, { "gesture", "Gesture" },
 	{ "voice", "Voice" }, { "sound", "Sound" }, { "loops", "Loops or holds" }, { "chat", "Chat only" },
@@ -4518,12 +4519,14 @@ local function Picker()
 	f.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	f.count = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	f.count:SetPoint("LEFT", f.search, "RIGHT", 12, 0)
+	f.count:SetWidth(PICK_W - 262) -- (what's left of the window: a long translation takes a second line)
+	f.count:SetJustifyH("LEFT")
 
-	-- The filters, four to a row.
+	-- The filters, four to a row, placed by LayoutChips.
 	f.chips = {}
 	for i, each in ipairs(FILTERS) do
-		local chip = SmallButton(f, L[each[2]], (PICK_W - 40) / 4 - 4)
-		chip:SetPoint("TOPLEFT", 16 + ((i - 1) % 4) * ((PICK_W - 40) / 4), -62 - math.floor((i - 1) / 4) * 23)
+		local chip = SmallButton(f, L[each[2]], CHIP_W)
+		chip.keepWidth = true -- (not grown to its words, over the next one: LayoutChips gives it its room)
 		chip.key = each[1]
 		chip:SetScript("OnClick", function(self)
 			f.filter, f.offset = self.key, 0
@@ -4538,6 +4541,38 @@ local function Picker()
 		chip:SetScript("OnLeave", GameTooltip_Hide)
 		f.chips[i] = chip
 	end
+
+	-- Four even columns; a row with words too long for one shares its width by
+	-- what each needs (French "En boucle ou tenue" was under "Chat seulement",
+	-- 2026-12-20). Past even that, the words are cut: the tooltip has them whole.
+	function f.LayoutChips()
+		for first = 1, #f.chips, 4 do
+			local need, total, most = {}, 0, 0
+			for n = 1, 4 do
+				local words = f.chips[first + n - 1]:GetFontString()
+				need[n] = math.ceil(words and tonumber(words:GetUnboundedStringWidth()) or 0) + 12
+				total, most = total + need[n], math.max(most, need[n])
+			end
+			local x = 16
+			for n = 1, 4 do
+				local chip = f.chips[first + n - 1]
+				local width = CHIP_W
+				if most > CHIP_W then
+					width = total <= CHIP_W * 4 and need[n] + (CHIP_W * 4 - total) / 4 or need[n] * CHIP_W * 4 / total
+				end
+				chip:ClearAllPoints()
+				chip:SetPoint("TOPLEFT", x, -62 - (first - 1) / 4 * 23)
+				chip:SetWidth(width)
+				local words = chip:GetFontString()
+				if words then
+					words:SetWordWrap(false)
+					words:SetWidth(width - 6)
+				end
+				x = x + width + 4
+			end
+		end
+	end
+	f.LayoutChips()
 
 	-- The list: PICK_ROWS rows, the mouse wheel or the bar beside them scrolls.
 	f.rows = {}
@@ -4565,6 +4600,9 @@ local function Picker()
 		row.play:SetScript("OnLeave", GameTooltip_Hide)
 		row.tags:SetPoint("RIGHT", row.play, "LEFT", -6, 0)
 		row.tags:SetJustifyH("RIGHT")
+		-- (The name stops short of the tags, cut: not over them or the scroll bar.)
+		row.name:SetPoint("RIGHT", row.tags, "LEFT", -6, 0)
+		row.name:SetWordWrap(false)
 		row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		row:SetScript("OnClick", function(self, button)
 			if button == "RightButton" then
@@ -4577,6 +4615,7 @@ local function Picker()
 		row:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(EmoteName(self.token), 1, 1, 1)
+			if self.token == SAME then GameTooltip:AddLine(L["(the emote they did at you)"], 0.6, 0.6, 0.6, true) end
 			GameTooltip:AddLine(self.taken and L["Already on this card (or the card is full). Right-click: play it."]
 				or L["Click: add it to the card. Right-click: play it."], nil, nil, nil, true)
 			GameTooltip:Show()
@@ -4632,6 +4671,10 @@ local function Picker()
 				end
 				row.name:SetText(name)
 				row.tags:SetText(token ~= SAME and EmoteTags(token) or "")
+				-- (Same back's note, where the row can't take it whole: the tooltip has it.)
+				if token == SAME and row.name:GetUnboundedStringWidth() > PICK_W - 90 then
+					row.name:SetText(EmoteName(token))
+				end
 				row.play:SetShown(token ~= SAME)
 				row.name:SetAlpha(row.taken and 0.4 or 1)
 				row.tags:SetAlpha(row.taken and 0.4 or 1)
