@@ -1223,8 +1223,9 @@ local function AddFrame(frame, group)
 	if IsForbidden(frame) then
 		return false
 	end
-	local name = frame:GetName()
-	if name and (ns.db.ignoredFrames[name] or leftAlone[name]) then
+	-- (A secret name: left as its addon drew it, ns.Name.)
+	local name, hidden = ns.Name(frame)
+	if hidden or (name and (ns.db.ignoredFrames[name] or leftAlone[name])) then
 		return false
 	end
 	-- (Its page's master switch off: left alone.)
@@ -1663,7 +1664,7 @@ local function ScanTopLevelFrames()
 	for i = 1, count do
 		local frame = kids[i]
 		if not seen[frame] and ns.Reachable(frame) then
-			local name = frame:GetName()
+			local name = ns.Name(frame)
 			if name then
 				local group = AutoPatternGroup(name)
 				if group then
@@ -1733,7 +1734,7 @@ local function ScanAddonFrames()
 				for i = 1, count do
 					local frame = kids[i]
 					if not seen[frame] and ns.Reachable(frame) then
-						local name = frame:GetName()
+						local name, hidden = ns.Name(frame)
 						if name then
 							for _, pattern in ipairs(known.patterns or {}) do
 								if name:find(pattern) then
@@ -1741,7 +1742,7 @@ local function ScanAddonFrames()
 									break
 								end
 							end
-						elseif known.match and known.match(frame) then
+						elseif not hidden and known.match and known.match(frame) then
 							AddFrame(frame, group)
 						end
 					end
