@@ -452,6 +452,120 @@ local function HoverGroup(r)
 	r.cineAllowed = nil
 end
 
+-- A player's "HealKit no longer fades" (2026-12-19, v2.1.67, HealKit 1.27.0):
+-- what CineMode itself does with its party frames, nothing forced. The Party
+-- frames row at its defaults: solo they fade; grouped they stay up (Grouped is
+-- ticked to start with); Grouped unticked they fade; and with 1.27's portraits.
+local PARTY_LISTS = { "cineShow", "combatShow", "calmShow", "quietShow", "camShow", "worldShow", "cityShow",
+	"groupShow", "instanceShow", "frameRules", "rowFollow" }
+local function PartyRow(r, list, value)
+	local copy = {}
+	for key, v in pairs(ns.db[list] or {}) do copy[key] = v end
+	copy.party = value
+	r:Set(list, copy)
+end
+local function CineFade(r)
+	if not Ready(r) then return end
+	if InCombatLockdown() then return r:Fail("in a fight") end
+	local frames = {}
+	for _, name in ipairs({ "HealKitParty", "HealKitPets" }) do
+		if type(rawget(_G, name)) == "table" then frames[#frames + 1] = { name, rawget(_G, name) } end
+	end
+	r:Log(("in a group %s, in an instance %s"):format(tostring(IsInGroup()), tostring((IsInInstance()))))
+	for _, list in ipairs(PARTY_LISTS) do
+		local mine = ns.db[list] and ns.db[list].party
+		if mine ~= nil then r:Log(("your Party frames row: %s.party = %s"):format(list, tostring(mine))) end
+		PartyRow(r, list, nil)
+	end
+	Force(r, "party", nil)
+	r:Set("mouseover", false)
+	r:Set("handleHealVision", false) -- (as the player has it)
+	-- (A fight just before would hold the UI up for its Calm Timer.)
+	r:Set("calmTime", 1)
+	local function Check(want, label)
+		ns.BuildManagedList()
+		for _, each in ipairs(frames) do
+			local ok, alpha
+			for _ = 1, 3 do -- (a Calm Timer or the fade itself)
+				ok, alpha = Settle(r, each[2], want)
+				if ok then break end
+			end
+			r:Verdict(ok, ("%s: %s at %s"):format(label, each[1], tostring(alpha)))
+			local entry = not ok and Entry(each[2])
+			if entry then
+				local okW, _, status, reasons = pcall(ns.WhyExplainForTest, entry)
+				local lines = {}
+				for _, reason in ipairs(okW and reasons or {}) do lines[#lines + 1] = tostring(reason.text) end
+				r:Log("inspect: " .. tostring(status) .. ": " .. table.concat(lines, "; "))
+			elseif not ok then
+				r:Log(each[1] .. " isn't faded at all")
+			end
+		end
+	end
+	if not ns.TestSteps.Cine(r, true) then return end
+	Check(0, "solo in CineMode they fade")
+	r:Shot("CineMode, solo: HealKit faded", { before = 0.3 })
+	r:Keep("fakeGroup", "unset")
+	ns.fakeGroup = "party"
+	ns.BumpSettings()
+	Check(1, "grouped they stay up (Grouped ticked by default)")
+	r:Shot("CineMode, grouped: HealKit up", { before = 0.3 })
+	PartyRow(r, "groupShow", false)
+	Check(0, "grouped with Grouped unticked they fade")
+	ns.fakeGroup = nil
+	ns.BumpSettings()
+	-- (1.27.0's portraits, a new part of each cell.)
+	local db = Settings()
+	local was = db.portraits
+	r:Keep("portraits", was == nil and "unset" or was)
+	PartyRow(r, "groupShow", nil)
+	db.portraits = "all"
+	Apply()
+	r:Sleep(1)
+	Check(0, "solo with its portraits on they fade")
+	r:Shot("CineMode, portraits on: nothing of HealKit left", { before = 0.3 })
+	db.portraits = was
+	Apply()
+	ns.TestSteps.Cine(r, false)
+end
+
+-- The Party tab with HealKit on and raid-style party frames (stood in: the
+-- game's answer alone is replaced): the row HealKit follows reads "In use by
+-- HealKit", not "Not in use" (ns.PartyStandIn).
+local raidStyleWas
+local function RaidStyleBack()
+	if raidStyleWas then ns.RaidStyleParty, raidStyleWas = raidStyleWas, nil end
+end
+local function Page(r)
+	if not Ready(r) then return end
+	if InCombatLockdown() then return r:Fail("in a fight") end
+	local addon, gameKept = ns.PartyStandIn()
+	r:Verdict(addon == ADDON and not gameKept, "HealKit's party frames stand in (" .. tostring(addon) .. ", game's kept "
+		.. tostring(gameKept) .. ")")
+	raidStyleWas = ns.RaidStyleParty
+	ns.RaidStyleParty = function() return true end
+	ns.HandleSlash("find row:party")
+	r:Sleep(2)
+	local seen = {}
+	local function Walk(frame, depth)
+		if depth > 25 or (frame.IsForbidden and frame:IsForbidden()) then return end
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if region.GetText and ns.Flag(region:IsVisible()) then
+				local text = region:GetText()
+				if type(text) == "string" and (text:find("^In use") or text == "Not in use") then seen[#seen + 1] = text end
+			end
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
+	end
+	if SettingsPanel then Walk(SettingsPanel, 0) end
+	table.sort(seen)
+	local said = table.concat(seen, " | ")
+	r:Verdict(said == "In use by HealKit | Not in use", "the two party tags read: " .. said)
+	r:Shot("the Party tab, HealKit and raid-style party frames", { before = 0.3 })
+	RaidStyleBack()
+	Kit.CloseSettings()
+end
+
 ns.TestKit.Define({
 	name = "healkit",
 	key = "healkitSupportTest",
@@ -463,7 +577,17 @@ ns.TestKit.Define({
 	files = { "Support/HealKit.lua", "Dev/HealKitSupportTest.lua" },
 	context = function() return "HealKit loaded " .. tostring(ns.AddonUp(ADDON)) end,
 	putBack = function(extra)
+		RaidStyleBack()
 		local said = {}
+		if extra.fakeGroup then
+			ns.fakeGroup = nil
+			said[1] = "the group stand-in"
+		end
+		local db = Settings()
+		if extra.portraits ~= nil and db then
+			if extra.portraits == "unset" then db.portraits = nil else db.portraits = extra.portraits end
+			Apply()
+		end
 		local force = ns.db.frameForce
 		for key, value in pairs(extra) do
 			local pick = type(key) == "string" and key:match("^pick:(.+)")
@@ -507,6 +631,8 @@ ns.TestKit.Define({
 		{ key = "vision", title = "Heal Vision stands aside", handsOff = true, run = Vision },
 		{ key = "fight", title = "the same in a fight", run = Fight },
 		{ key = "hovergroup", title = "a Hover Group with the Party frames row, the mouse on HealKit", run = HoverGroup },
+		{ key = "cine", title = "CineMode itself: solo, grouped, portraits", handsOff = true, seconds = 60, run = CineFade },
+		{ key = "page", title = "the Party tab's In use tags", handsOff = true, run = Page },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.healkitSupportSolo then return r:Log("solo wasn't set by this test") end
 			CinematicDB.healkitSupportSolo = nil

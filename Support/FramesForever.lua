@@ -52,6 +52,7 @@ end
 
 ns.WhenAddonLoads("Frames_Forever", function()
 	ns.FadeWithRows(ROWS)
+	ns.AddPartyStandIn("Frames Forever", function() return _G.FramesForeverParty1 ~= nil end)
 	ns.FadeFoundByName("raidplayers", RAID)
 	-- Its player frame stays up while you recover, and its pet frame until
 	-- your pet's health is full, as the game's do (Health & Resources page).

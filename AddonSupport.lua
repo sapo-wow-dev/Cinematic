@@ -346,6 +346,25 @@ function ns.AddHealVisionCells(fn)
 	table.insert(ns.HEAL_VISION_CELLS, fn)
 end
 
+-- Another addon's party frames on the Party frames row, in place of the
+-- game's: the Party tab's "In use" tags go by it (the game's Edit Mode says
+-- nothing about them, so it tagged the row they follow "Not in use" with
+-- raid-style party frames on: a player's HealKit, 2026-12-20). state() ->
+-- drawing (its party frames are made and on), gameKept (the game's are drawn
+-- too). Asked as that page is laid out.
+ns.partyStandIns = {}
+function ns.AddPartyStandIn(addon, state)
+	table.insert(ns.partyStandIns, { addon = addon, state = state })
+end
+-- The first one drawing now: its name, and whether the game's are drawn too.
+function ns.PartyStandIn()
+	for _, standIn in ipairs(ns.partyStandIns) do
+		local drawing, gameKept = standIn.state()
+		if drawing then return standIn.addon, gameKept and true or false end
+	end
+	return nil
+end
+
 -- Features another addon has its own version of: the Addon Conflicts page and
 -- window pick whose plays, per feature (Conflicts.lua). Picks, saved for the
 -- account in db.conflictPicks by row id ("<addon>:<key>"): "theirs" (the

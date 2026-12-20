@@ -16,6 +16,8 @@ Notes on the addon: Tools/addon-kit/addons/HealKit.md
 | Q6 | What do PartyFrame and CompactRaidFrameContainer read (shown, visible, alpha, filtered) while HealKit hides them by roleset? | forever | PartyFrame: shown true, visible false, alpha 1, filtered true. CompactRaidFrameContainer: shown false, visible false, alpha 1, filtered true. Neither was being faded by us then (solo, not in a group) (q6eb1) |
 | Q7 | Does any other Cinematic feature read differently with HealKit loaded (addon kit)? | forever | NO: of 622 probes only its Conflicts row, the Heal Vision stand-aside and PartyFrame not visible differ, all declared (q75f2) |
 
+Q13 (2026-12-19, a player on v2.1.67, HealKit 1.27.0, "HealKit frames no longer fading"; their log has HealKitParty and HealKitPets at 1.00 after every Calm Timer): with the Party frames row at its defaults, do they fade solo (also with 1.27's portraits), stay up grouped, and fade with Grouped unticked? Step `cine`. Offline healkitkit: yes to all.
+
 Left as they are by choice (the user, 2026-12-12): its ready check, resurrection and summon marks ignore their frame's alpha and stay visible.
 Not covered by these runs: a real raid, raid pets, and other players' frames. Its target, target's target, focus and tank frames were only checked by their alpha, not seen fading with someone in them.
 
@@ -45,3 +47,5 @@ Not covered by these runs: a real raid, raid pets, and other players' frames. It
 - Unknown: whether a frame that holds no row gets nil (WorldFrame). Not known: the picker's click itself (the menu wiring) is read from code, not run.
 - Covers: this run answers the negative control only; everything else passed in q218d and q60bf.
 | 7 | 2026-12-18 | healkit solo hovergroup back (qec3c, Forever) | Q12: HeldMemberRow("WorldFrame") is nil, the rest as before (6 pass, 0 fail, 0 errors) | none |
+| 8 | 2026-12-19 | healkit solo cine back (qc88c, Forever, HealKit 1.27.0) | Q13: YES to all (9 pass, 0 fail, 0 errors; 3 shots opened): solo faded, grouped up, Grouped unticked faded, portraits faded | The player's own case: whether they were grouped, or their Party frames row's ticks (their log doesn't say) |
+| 9 | 2026-12-20 | healkit solo page back (q9f20, Forever) | Q14: the Party tab with HealKit and raid-style party frames (the game's answer stood in) reads In use by HealKit / Not in use, and fits (3 pass, 0 errors; shot 082023 opened). Offline partytagmatrix, 8 cells | the other stand-in addons' tags: registered, not run |

@@ -528,6 +528,7 @@ ns.WhenAddonLoads("EllesmereUIRaidFrames", function()
 		-- (Its "your group number" label, on UIParent.)
 		"ERF_PlayerGroup",
 	})
+	ns.AddPartyStandIn("EllesmereUI", function() return UnlockFrame("RF_PartyFrames") ~= nil end)
 	-- Its pet frames: a pet header in a screen-sized holder of no name, outside
 	-- its raid container. With the Pets row.
 	ns.FadeFoundByName("raidpets", { "ERFPetHeader" })

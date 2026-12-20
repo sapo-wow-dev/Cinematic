@@ -351,6 +351,7 @@ ns.WhenAddonLoads("DaylightUI_UnitFrames", function()
 	-- (The raid's group has no frame list of its own, its frames found by a
 	-- search: its holder's added as found. Kit run qb3b1: 192 missed.)
 	ns.FadeWithRow("party", "party", { "DaylightUIPartyHolder" }, true, true)
+	ns.AddPartyStandIn("DaylightUI", function() return _G.DaylightUIPartyHolder ~= nil end)
 	named.DaylightUIPartyHolder, named.DaylightUIRaidHolder = true, true
 	ns.AddScanner(function()
 		local holder = _G.DaylightUIRaidHolder

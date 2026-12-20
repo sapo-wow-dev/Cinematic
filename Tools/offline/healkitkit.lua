@@ -1,4 +1,4 @@
--- /cine debug healkit 2 3 4 5 6 rehearsed (offline, Lua 5.1 via
+-- /cine debug healkit 2 3 4 5 6 8 rehearsed (offline, Lua 5.1 via
 -- Tools/offline/run.py), through the kit with pretend time:
 --   python -I Tools/offline/run.py Tools/offline/healkitkit.lua [log] < /dev/null
 -- Dev/HealKitSupportTest.lua on a stand-in of HealKit (its holders, a cooldown
@@ -109,7 +109,11 @@ local function RunCase(label, broken)
 	end
 	ns.BumpSettings()
 	ns.BuildManagedList()
-	ns.HandleSlash("debug healkit 2 3 4 5 6")
+	-- (CineMode for step 8: the stand-in has no tick to switch it, so the toggle does.)
+	local cine = false
+	ns.IsCineModeOn = function() return cine end
+	Cinematic_ToggleCineMode = function() cine = not cine ns.lastCinematic = cine end
+	ns.HandleSlash("debug healkit 2 3 4 5 6 8")
 	local log
 	for _ = 1, 400 / 0.05 do
 		now = now + 0.05
@@ -120,7 +124,7 @@ local function RunCase(label, broken)
 		table.sort(due, function(a, b) return a.at < b.at end)
 		for _, timer in ipairs(due) do pcall(timer.fn) end
 		icon:SetAlpha(0.7)
-		ns.UpdateFrames(false, 0.05)
+		ns.UpdateFrames(cine, 0.05)
 		log = CinematicDB.healkitSupportTestLog
 		if log and tostring(log[#log]):find("DONE", 1, true) then break end
 	end

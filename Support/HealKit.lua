@@ -48,6 +48,11 @@ ns.WhenAddonLoads("HealKit", function()
 	ns.FadeWithRows({ { "party", "party", "HealKitParty", "HealKitPets" } })
 	ns.FadeFoundByName("raidplayers", { "HealKitRaid" })
 	ns.FadeFoundByName("raidpets", { "HealKitRaidPets" })
+	ns.AddPartyStandIn("HealKit", function()
+		local db = _G.HealKitDB
+		if not _G.HealKitParty or type(db) ~= "table" or db.showFrames == "never" then return false end
+		return true, db.keepBlizzard
+	end)
 
 	-- Heal Vision fades the game's party and raid frames, which HealKit hides
 	-- unless told to keep them, or to show none of its own. The pick says

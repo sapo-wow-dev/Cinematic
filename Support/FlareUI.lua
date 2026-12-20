@@ -297,6 +297,7 @@ ns.WhenAddonLoads("FlareUI", function()
 	fight:RegisterEvent("PLAYER_REGEN_DISABLED")
 	fight:SetScript("OnEvent", ReadyHealthClick)
 	ns.FadeWithRows(ROWS)
+	ns.AddPartyStandIn("FlareUI", function() return _G.FlareUI_Party ~= nil end)
 	-- Kept up by the Health & Resources page like the game's frames (Show
 	-- below, Opacity while hidden...): before, its player frame stayed faded
 	-- after a fall or a fight, as only its HUD row's ticks counted.

@@ -11918,8 +11918,10 @@ function PageMakers.CreateCombatPanel()
 				if section.relayout then section.relayout() end -- (the Unit frames' blocks, open as saved)
 				-- (In use green, Not in use grey with its rows dimmed: still set-able ahead.)
 				if section.inUseTag then
-					local inUse = section.inUse() == true
-					section.inUseTag:SetText(inUse and L["In use"] or L["Not in use"])
+					local inUse, addon = section.inUse()
+					inUse = inUse == true
+					section.inUseTag:SetText(inUse and (addon and L["In use by %s"]:format(addon) or L["In use"])
+						or L["Not in use"])
 					section.inUseTag:SetTextColor(inUse and 0.3 or 0.6, inUse and 0.9 or 0.6, inUse and 0.3 or 0.6)
 					section.inUseTag:SetShown(#tabs[shown].sections > 1)
 					section.body:SetAlpha(inUse and 1 or 0.5)
@@ -12345,7 +12347,15 @@ function PageMakers.CreateCombatPanel()
 			-- their heading (Layout), the other's rows dimmed. Back 2026-11-17.)
 			if (page == "party" or page == "rsparty") and ns.RaidStyleParty then
 				local raid = page == "rsparty"
-				section.inUse = function() return ns.RaidStyleParty() == raid end
+				-- (Another addon's party frames, ns.PartyStandIn, go by the Party
+				-- frames row whatever Edit Mode says; the game's raid-style ones
+				-- count only where that addon keeps the game's.)
+				section.inUse = function()
+					local addon, gameKept = ns.PartyStandIn()
+					if addon and not raid then return true, addon end
+					if addon and not gameKept then return false, addon end
+					return ns.RaidStyleParty() == raid
+				end
 				local tag = Label(frame, "GameFontHighlightSmall", L["In use"])
 				local spot = same and same.raidLink or (sectionSwitch and sectionSwitch.header) or after
 				tag:SetPoint("LEFT", spot, "RIGHT", 12, 0)
@@ -12357,9 +12367,15 @@ function PageMakers.CreateCombatPanel()
 				hover:SetScript("OnEnter", function(self)
 					if not tag:IsShown() then return end
 					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+					local _, addon = section.inUse()
 					local ticked = ns.RaidStyleParty()
-					GameTooltip:SetText(ticked and L["Your Edit Mode layout has Use Raid-Style Party Frames ticked."]
-						or L["Your Edit Mode layout has Use Raid-Style Party Frames unticked."], 1, 1, 1, 1, true)
+					local text = ticked and L["Your Edit Mode layout has Use Raid-Style Party Frames ticked."]
+						or L["Your Edit Mode layout has Use Raid-Style Party Frames unticked."]
+					if addon then
+						text = (raid and L["%s's party frames replace the game's: they follow the Party frames row."]
+							or L["%s's party frames follow this row."]):format(addon)
+					end
+					GameTooltip:SetText(text, 1, 1, 1, 1, true)
 					GameTooltip:Show()
 				end)
 				hover:SetScript("OnLeave", GameTooltip_Hide)
