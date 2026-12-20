@@ -8771,6 +8771,29 @@ STEPS[#STEPS + 1] = function()
 	ns.db.emoteLookKeptV1 = true
 end
 
+-- Auto picks French (AZERTY) on a French game from 2026-12-20; before, US. Whoever has the Keyboard
+-- Map on keeps US (the settings and saved profiles with it on and no layout picked); they can pick
+-- French on its page. A new install, and a map never turned on, get French. Once.
+-- Cost: once ever, a table read per saved profile.
+-- (db: the saved settings; Tools/offline/keyboardazerty.lua hands in pretend ones.)
+function ns.KeyboardLayoutKeptForOld(db)
+	local function Keep(t)
+		if type(t) == "table" and t.keyboardMap == true and (t.kbLayout == nil or t.kbLayout == "auto") then
+			t.kbLayout = "us"
+		end
+	end
+	Keep(db)
+	for _, saved in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Keep(saved)
+		if type(saved) == "table" then Keep(saved.settings) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.kbLayoutKeptV1 then return end
+	if not ns.newInstall and GetLocale() == "frFR" then ns.KeyboardLayoutKeptForOld(ns.db) end
+	ns.db.kbLayoutKeptV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

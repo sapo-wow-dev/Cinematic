@@ -18,7 +18,7 @@ local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.keyboardMap = false   -- at all (its page's switch; off: the map doesn't open. Off in every profile, the user 2026-12-04)
-DEFAULTS.kbLayout = "auto"     -- "auto" (the game's language), "us", "uk", "de", "no"
+DEFAULTS.kbLayout = "auto"     -- "auto" (the game's language), "us", "uk", "de", "fr", "no"
 DEFAULTS.kbExtended = false    -- navigation keys, arrows and Print Screen
 DEFAULTS.kbNumpad = false      -- the numpad (its tick on the map's top bar)
 DEFAULTS.kbMouse = true        -- the mouse buttons and wheel, at the right
@@ -129,6 +129,15 @@ local LAYOUTS = {
 		Join({ CAPS }, Letters("ASDFGHJKL"), { { "Ö", "ö" }, { "Ä", "ä" }, { "#", "#" } }),
 		Join({ ISO_SHIFT, { "<", "<" } }, Letters("YXCVBNM"), COMMA_DOT, { { "-", "-" } }),
 	} },
+	-- (French: the names the game gave in /cine debug azertykeys, 2026-12-20,
+	-- Forever; the number row's are the digits. "<" is taken as German's: the
+	-- keyboard it ran on has no key there.)
+	{ id = "fr", text = "French (AZERTY)", iso = true, altGr = true, rows = {
+		Join({ { "²", "²" } }, DIGITS, { { ")", ")" }, { "=", "=" }, BACK }),
+		Join({ TAB }, Letters("AZERTYUIOP"), { { "^", "^" }, { "$", "$" } }),
+		Join({ CAPS }, Letters("QSDFGHJKLM"), { { "Ù", "ù" }, { "*", "*" } }),
+		Join({ ISO_SHIFT, { "<", "<" } }, Letters("WXCVBN"), { { ",", "," }, { ";", ";" }, { ":", ":" }, { "!", "!" } }),
+	} },
 	{ id = "no", text = "Norwegian", iso = true, altGr = true, rows = {
 		Join({ { "||", "|" } }, DIGITS, { { "+", "+" }, { "\\", "\\" }, BACK }),
 		Join({ TAB }, Letters("QWERTYUIOP"), { { "Å", "å" }, { "¨", "¨" } }),
@@ -142,7 +151,7 @@ for _, layout in ipairs(LAYOUTS) do LAYOUT[layout.id] = layout end
 -- The layout in use: Auto picks by the game's language.
 local function AutoLayoutId()
 	local locale = GetLocale and GetLocale()
-	if locale == "deDE" then return "de" elseif locale == "enGB" then return "uk" end
+	if locale == "deDE" then return "de" elseif locale == "enGB" then return "uk" elseif locale == "frFR" then return "fr" end
 	return "us"
 end
 local function LayoutId()

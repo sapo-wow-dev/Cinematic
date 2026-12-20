@@ -165,3 +165,4 @@ DROPPED emoteVisionMenuEmotes | as emoteVisionPlayerMenu above
 
 since v2.1.68
 UPDATE errorCardNoBarKeptV1 | writes the Error messages card's old No letterbox, "none", in live settings and saved profiles, so players keep the game's red line with no letterbox (the user OK'd the plan, 2026-12-20)
+UPDATE kbLayoutKeptV1 | French game only, live and saved profiles with the Keyboard Map on and no layout picked: US is written in, so they keep the keys they see now (the user OKd it, 2026-12-20)
