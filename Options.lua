@@ -20496,6 +20496,18 @@ function ns.CreateQuestQoLPanel()
 	follow:HookScript("OnClick", Changed)
 	GreyUnless(follow, function(db) return db.questSearchBox end)
 
+	-- A section under the tracker that lists the quests it doesn't hold (its own switch).
+	local others = Check(content, "questOthers", L["Other quests in quest tracker"],
+		L["A section at the bottom lists the quests you aren't tracking."])
+	others:SetPoint("TOPLEFT", follow, "BOTTOMLEFT", -16, -12)
+	others:HookScript("OnClick", function() Changed() Refresh() end) -- (greys the one below)
+
+	local folded = Check(content, "questOthersCollapsed", L["Start collapsed"],
+		L["The section shows only its header until you click it."])
+	folded:SetPoint("TOPLEFT", others, "BOTTOMLEFT", 16, -2)
+	folded:HookScript("OnClick", Changed)
+	GreyUnless(folded, function(db) return db.questOthers end)
+
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	end
 	lazyPages.Add(canvas, "Quest QoL", MakeBody)

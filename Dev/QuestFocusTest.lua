@@ -261,16 +261,47 @@ end
 
 local blockWatch -- (blocked actions, the height test's play)
 
+-- A quest of the log that isn't tracked: its id and name. Every quest tracked: one
+-- that isn't the arrow's, with the id and watch type to track again (the caller
+-- untracks it and puts it back). Nil: none could be had.
+local function Untracked(log)
+	local id, name, retrack, retype
+	for i = 1, log.GetNumQuestLogEntries() do
+		local info = log.GetInfo(i)
+		local qid = info and not info.isHeader and info.questID
+		if type(qid) == "number" and not (issecretvalue and issecretvalue(qid)) and not info.isHidden
+			and not info.isTask and log.GetQuestWatchType(qid) == nil
+			and type(info.title) == "string" and not (issecretvalue and issecretvalue(info.title)) then
+			return qid, info.title
+		end
+	end
+	if log.GetNumQuestWatches and log.RemoveQuestWatch and log.AddQuestWatch then
+		local arrow = _G.C_SuperTrack and _G.C_SuperTrack.GetSuperTrackedQuestID
+		local pointed = arrow and arrow()
+		for i = 1, log.GetNumQuestWatches() do
+			local qid = log.GetQuestIDForQuestWatchIndex(i)
+			local title = qid and log.GetTitleForQuestID(qid)
+			if type(qid) == "number" and qid ~= pointed and type(title) == "string"
+				and not (issecretvalue and (issecretvalue(qid) or issecretvalue(title))) then
+				id, name, retrack, retype = qid, title, qid, log.GetQuestWatchType(qid)
+				break
+			end
+		end
+	end
+	return id, name, retrack, retype
+end
+
 ns.TestKit.Define({
 	name = "questfocus",
 	key = "questFocus",
 	title = "Quest focus test",
-	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3; search: the Quest Log's search box, hands off, 4, and the box on the tracker's header and its list, two clicks and a few letters, 5; its background and text size, hands off, 7; a quest you aren't tracking found, hands off, 8: questfocus all)",
+	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3; search: the Quest Log's search box, hands off, 4, and the box on the tracker's header and its list, two clicks and a few letters, 5; its background and text size, hands off, 7; a quest you aren't tracking found, hands off, 8: questfocus all; the Other quests section under the tracker, hands off, 9: questfocus others)",
 	needs = "Quests in your tracker with mobs to kill for them (search: 2 or more quests in the tracker, out of combat; retail: a Campaign one and a Quests one)",
 	gamepad = false, -- (every step looks at the tracker and the map with the mouse)
 	settings = { "questRevealOnProgress", "questRevealOnAccept", "questRevealOnScenario", "questRevealOnlyThat",
 		"questRevealCollapse", "questProgressCalm", "questAcceptCalm", "questRevealTime", "calmTime", "questSearch",
-		"questSearchBox", "questSearchKeepOpen", "questSearchAll", "handleQuests" },
+		"questSearchBox", "questSearchKeepOpen", "questSearchAll", "questOthers", "questOthersCollapsed",
+		"handleQuests" },
 	files = { "Frames.lua", "UI/QuestStandIn.lua", "UI/QuestSearch.lua" },
 	context = function()
 		local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
@@ -771,7 +802,8 @@ local _, count, shown, list = Listed()
 			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
 			local L = ns.L
 			local names = { L["Search box in quest tracker"], L["Include untracked quests"],
-				L["Keep open while filtered"], L["Follow the quest log search"] }
+				L["Keep open while filtered"], L["Follow the quest log search"],
+				L["Other quests in quest tracker"], L["Start collapsed"] }
 			-- (The boxes on screen, by their labels.)
 			local function Find(frame, found)
 				local text = frame.Text or frame.text
@@ -785,28 +817,33 @@ local _, count, shown, list = Listed()
 				end
 				return found
 			end
-			for _, state in ipairs({ { "box off", false, true }, { "box on", true, true }, { "page off", true, false } }) do
+			-- (Box, page, Other quests: the sub options grey with their own box.)
+			local states = { { "box off", false, true, false }, { "box on", true, true, true },
+				{ "page off", true, false, true } }
+			for _, state in ipairs(states) do
 				r:Set("questSearchBox", state[2])
 				r:Set("handleQuests", state[3])
+				r:Set("questOthers", state[4])
 				local ok, err = pcall(ns.OpenOptions, "Quest QoL")
 				r:Sleep(1)
 				local found, hit = Find(_G.SettingsPanel, {}), {}
-				for i = 1, 4 do
+				for i = 1, 6 do
 					if found[i] then
 						for _, other in ipairs(r:Overlaps(found[i], _G.SettingsPanel)) do hit[#hit + 1] = other end
 					end
 				end
-				local seen = found[1] and found[2] and found[3] and found[4]
+				local seen = found[1] and found[2] and found[3] and found[4] and found[5] and found[6]
 				local live = state[2] and state[3]
 				local greys = seen and (found[2]:IsEnabled() and true or false) == live
 					and (found[3]:IsEnabled() and true or false) == live
 					and (found[4]:IsEnabled() and true or false) == live
+					and (found[6]:IsEnabled() and true or false) == (state[3] and state[4])
 				if state[3] then
-					r:Verdict(ok and seen and greys and #hit == 0, ("%s: opened %s, four boxes %s, sub options %s, over them %s")
+					r:Verdict(ok and seen and greys and #hit == 0, ("%s: opened %s, six boxes %s, sub options %s, over them %s")
 						:format(state[1], tostring(ok or err), tostring(seen and true or false),
 						greys and "right" or "wrong", #hit == 0 and "nothing" or table.concat(hit, ", ")))
 				else
-					r:Log(("%s: opened %s, four boxes %s"):format(state[1], tostring(ok or err), tostring(seen and true or false)))
+					r:Log(("%s: opened %s, six boxes %s"):format(state[1], tostring(ok or err), tostring(seen and true or false)))
 				end
 				r:Shot("QoL tab, " .. state[1], { behind = _G.SettingsPanel })
 			end
@@ -898,32 +935,7 @@ local _, count, shown, list = Listed()
 				return r:Skip("no quest log API or search box here")
 			end
 			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
-			local id, name
-			for i = 1, log.GetNumQuestLogEntries() do
-				local info = log.GetInfo(i)
-				local qid = info and not info.isHeader and info.questID
-				if type(qid) == "number" and not (issecretvalue and issecretvalue(qid)) and not info.isHidden
-					and not info.isTask and log.GetQuestWatchType(qid) == nil
-					and type(info.title) == "string" and not (issecretvalue and issecretvalue(info.title)) then
-					id, name = qid, info.title
-					break
-				end
-			end
-			-- (Every quest tracked: one is untracked for the run and tracked again, as it was.)
-			local retrack, retype
-			if not id and log.GetNumQuestWatches and log.RemoveQuestWatch and log.AddQuestWatch then
-				local arrow = _G.C_SuperTrack and _G.C_SuperTrack.GetSuperTrackedQuestID
-				local pointed = arrow and arrow()
-				for i = 1, log.GetNumQuestWatches() do
-					local qid = log.GetQuestIDForQuestWatchIndex(i)
-					local title = qid and log.GetTitleForQuestID(qid)
-					if type(qid) == "number" and qid ~= pointed and type(title) == "string"
-						and not (issecretvalue and (issecretvalue(qid) or issecretvalue(title))) then
-						id, name, retrack, retype = qid, title, qid, log.GetQuestWatchType(qid)
-						break
-					end
-				end
-			end
+			local id, name, retrack, retype = Untracked(log)
 			if not id then return r:Skip("every quest in your log is tracked, and none could be untracked here") end
 			r:Log(("an untracked quest: %d, %s%s"):format(id, name, retrack and " (untracked by this step)" or ""))
 			if not Steps.Cine(r, true) then return end
@@ -934,7 +946,7 @@ local _, count, shown, list = Listed()
 				end
 				log.RemoveQuestWatch(retrack)
 				r:Sleep(1)
-				r:Log("watched again: " .. tostring(log.GetQuestWatchType(retrack) ~= nil))
+				r:Log("still watched after untracking it: " .. tostring(log.GetQuestWatchType(retrack) ~= nil))
 			end
 			r:Set("questSearchBox", true)
 			r:Set("questSearchAll", true)
@@ -973,6 +985,290 @@ local _, count, shown, list = Listed()
 			r:Shot("all 2: off, nothing for it")
 			unforce()
 			r:Sleep(0.5)
+		end },
+		-- (Self-running, hands off: the Other quests section under the tracker: an untracked quest listed
+		-- in it, under the tracker's own card and on screen, folded by its header, Start collapsed, and
+		-- gone with the switch off. Asked by name: questfocus others.)
+		{ key = "others", title = "the Other quests section under the tracker", seconds = 25,
+			handsOff = true, run = function(r)
+			if not ((r.arg or ""):find("others") or Numbered(r)) then return r:Skip("questfocus others runs this") end
+			local Steps = ns.TestSteps
+			local log, tracker = C_QuestLog, _G.ObjectiveTrackerFrame
+			if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestWatchType and ns.QuestOthers
+				and tracker and tracker.GetBottom) then
+				return r:Skip("no quest log API or tracker here")
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			local id, name, retrack, retype = Untracked(log)
+			if not id then return r:Skip("every quest in your log is tracked, and none could be untracked here") end
+			r:Log(("an untracked quest: %d, %s%s"):format(id, name, retrack and " (untracked by this step)" or ""))
+			-- (CineMode off: the tracker is up as a player sees it. run qa03f, with it on, shot a faded
+			-- tracker and the section with it: nothing but the dark backing in both shots.)
+			if not Steps.Cine(r, false) then return end
+			if retrack then
+				unforce = function()
+					unforce = nil
+					log.AddQuestWatch(retrack, retype)
+				end
+				log.RemoveQuestWatch(retrack)
+				r:Sleep(1)
+			end
+			local undo = unforce
+			unforce = function()
+				unforce = nil
+				if undo then undo() end
+				ns.QuestSearchRefresh()
+			end
+			r:Set("questOthers", true)
+			r:Set("questOthersCollapsed", false)
+			r:Set("handleQuests", true)
+			r:Prompt("Hands off: the Other quests section under the tracker.", nil, 20, nil, true)
+			ns.QuestSearchRefresh()
+			r:Sleep(1.5)
+			local section = ns.QuestOthers()
+			if not (section and section.shown) then
+				r:Verdict(false, "Other quests on: the section is not up (" .. tostring(section and section.total) .. " listed)")
+				return unforce()
+			end
+			local function Listed()
+				for i = 1, section.count do
+					if section.rows[i].questID == id then return section.rows[i] end
+				end
+			end
+			local row = Listed()
+			-- (Where it is: under the tracker's own card, on the screen.)
+			-- (Under where the quests end: the content's bottom, found from the tracker's modules, else its frame's.)
+			local top = Steps.Num(section.frame:GetTop())
+			local base = Steps.Num(section.edge) or Steps.Num(tracker:GetBottom())
+			r:Log(("the quests end at %s (%s), the tracker's frame at %s"):format(Steps.Show(Steps.Num(section.edge)),
+				section.edge and "from its modules" or "not found: the frame's bottom", Steps.Show(Steps.Num(tracker:GetBottom()))))
+			local gap = top and base and base - top
+			-- (Beside the tracker, its top is the tracker's, not 16 under its bottom: only "below" has a gap.)
+			if section.side == "left" then gap = 0 end
+			-- (Seen: the tracker and the section both drawn at an alpha above 0.)
+			local seen = Steps.Num(tracker:GetEffectiveAlpha())
+			local sees = Steps.Num(section.frame:GetEffectiveAlpha())
+			-- (Its rows stay above the action bars' art: 150 or more from the screen's end.)
+			local lowest = Steps.Num(section.rows[section.count] and section.rows[section.count]:GetBottom())
+			r:Verdict(row ~= nil and gap ~= nil and gap >= 0 and (section.side == "left" or gap < 40) and lowest ~= nil and lowest >= 150 and seen ~= nil
+				and seen > 0 and sees ~= nil and sees > 0,
+				("on: %s listed %s, %d of %d rows, %s of the tracker (%s), its lowest row %s from the screen's end, alpha %s / %s")
+				:format(name, tostring(row ~= nil), section.count, section.total, section.side or "?", Steps.Show(gap),
+				Steps.Show(lowest), Steps.Show(seen), Steps.Show(sees)))
+			r:Shot("others 1: the section under the tracker", { behind = { tracker, section.frame } })
+			-- (Its own header folds it.)
+			section.head:Click()
+			r:Sleep(0.5)
+			r:Verdict(section.collapsed and section.count == 0 and section.shown,
+				("a click on the header folds it: %d rows, header shown %s"):format(section.count, tostring(section.shown)))
+			r:Shot("others 2: folded", { behind = { tracker, section.frame } })
+			section.head:Click()
+			r:Sleep(0.5)
+			r:Verdict(not section.collapsed and section.count > 0, ("and again: %d rows"):format(section.count))
+			r:Set("questOthersCollapsed", true)
+			ns.QuestSearchRefresh()
+			r:Sleep(0.5)
+			r:Verdict(section.collapsed and section.count == 0, "Start collapsed on: folded")
+			r:Set("questOthersCollapsed", false)
+			ns.QuestSearchRefresh()
+			r:Set("questOthers", false)
+			ns.QuestSearchRefresh()
+			r:Sleep(0.5)
+			r:Verdict(not section.shown and not section.frame:IsShown(), "switch off: the section is gone")
+			unforce()
+			r:Sleep(0.5)
+		end },
+		-- (Self-running, hands off, a PROBE: how the game's quest blocks are laid out, against our search
+		-- rows (with objectives) and the Other quests rows (names only): sizes, offsets, gaps between
+		-- quests, and how many quests there are against the room. Nothing asserted: the numbers say what
+		-- to match. Asked by name: questfocus match.)
+		{ key = "match", title = "probe: the game's quest blocks against our rows", seconds = 40,
+			handsOff = true, run = function(r)
+			if not ((r.arg or ""):find("match") or Numbered(r)) then return r:Skip("questfocus match runs this") end
+			local Steps = ns.TestSteps
+			local log, tracker = C_QuestLog, _G.ObjectiveTrackerFrame
+			if not (log and log.GetNumQuestLogEntries and log.GetInfo and ns.QuestOthers and tracker and tracker.modules) then
+				return r:Skip("no quest log API or tracker here")
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			if not Steps.Cine(r, false) then return end
+			local Num, Show = Steps.Num, Steps.Show
+			local function Sub(a, b) a, b = Num(a), Num(b) return a and b and math.floor((a - b) * 10 + 0.5) / 10 or nil end
+			local function Size(text)
+				local ok, _, size = pcall(text.GetFont, text)
+				return ok and size and math.floor(size * 10 + 0.5) / 10 or nil
+			end
+			local function FontName(text)
+				local ok, name = pcall(text.GetFont, text)
+				return ok and type(name) == "string" and (name:match("[^\\/]+$") or name) or "nil"
+			end
+			-- (One quest's look, offsets from its own top left: the name, its first two lines, the round icon.)
+			local function Look(what, frame, title, lines, icon)
+				local left, top = Num(frame:GetLeft()), Num(frame:GetTop())
+				local function Off(region)
+					if not (region and region.GetLeft) then return "nil" end
+					return ("(%s,%s)"):format(Show(Sub(region:GetLeft(), left)), Show(Sub(top, region:GetTop())))
+				end
+				local out = {}
+				out[#out + 1] = ("%s: height %s width %s"):format(what, Show(Num(frame:GetHeight())), Show(Num(frame:GetWidth())))
+				if title then
+					out[#out + 1] = ("title at %s, %s %s, text %sx%s"):format(Off(title), FontName(title), Show(Size(title)),
+						Show(Num(title:GetStringWidth())), Show(Num(title:GetStringHeight())))
+				end
+				for i = 1, math.min(#lines, 2) do
+					local text, dash = lines[i].text, lines[i].dash
+					out[#out + 1] = ("line %d at %s, dash at %s, %s %s, %sx%s, %q"):format(i, Off(text), Off(dash), FontName(text),
+						Show(Size(text)), Show(Num(text:GetStringWidth())), Show(Num(text:GetStringHeight())),
+						Show((text:GetText() or ""):sub(1, 24)))
+				end
+				if icon then
+					out[#out + 1] = ("icon at %s, size %sx%s"):format(Off(icon), Show(Num(icon:GetWidth())), Show(Num(icon:GetHeight())))
+				end
+				r:Log(table.concat(out, " | "))
+				-- (Absolute: where its name starts, and the gap from the name to its first line.)
+				return title and Num(title:GetLeft()), title and lines[1] and Sub(title:GetBottom(), lines[1].text:GetTop())
+			end
+			local game, mine, other = {}, {}, {}
+			-- (The game's blocks, in screen order, with the gap from each one's bottom to the next one's top.)
+			local blocks = {}
+			for _, module in ipairs(tracker.modules) do
+				for _, group in pairs(type(module.usedBlocks) == "table" and module.usedBlocks or {}) do
+					for id, block in pairs(type(group) == "table" and group or {}) do
+						if type(block) == "table" and block.HeaderText and block.IsShown and block:IsShown() and Num(block:GetTop()) then
+							blocks[#blocks + 1] = { id = id, block = block, top = Num(block:GetTop()) }
+						end
+					end
+				end
+			end
+			table.sort(blocks, function(a, b) return a.top > b.top end)
+			r:Log(("the game's tracker: %d quest block(s) shown"):format(#blocks))
+			for i = 1, math.min(#blocks, 7) do
+				local block = blocks[i].block
+				local lines = {}
+				for _, line in pairs(type(block.usedLines) == "table" and block.usedLines or {}) do
+					if line.Text and Num(line.Text:GetTop()) then lines[#lines + 1] = { text = line.Text, dash = line.Dash } end
+				end
+				table.sort(lines, function(a, b) return Num(a.text:GetTop()) > Num(b.text:GetTop()) end)
+				local at, toLine = Look("game block " .. i .. " (quest " .. tostring(blocks[i].id) .. ")", block, block.HeaderText,
+					lines, block.poiButton or block.Icon)
+				if i == 1 then game.left, game.toLine = at, toLine end
+				local nextBlock = blocks[i + 1] and blocks[i + 1].block
+				if nextBlock then
+					game.gap = game.gap or Sub(block:GetBottom(), nextBlock:GetTop())
+					-- (Two lines or more: the gap between them, seen once.)
+					if #lines >= 2 and not game.between then
+						game.between = Sub(lines[1].text:GetBottom(), lines[2].text:GetTop())
+					end
+					r:Log(("  gap from its bottom to the next block's top: %s; line-to-line gaps: %s"):format(
+						Show(Sub(block:GetBottom(), nextBlock:GetTop())),
+						(function()
+							local gaps = {}
+							for j = 1, #lines - 1 do gaps[#gaps + 1] = Show(Sub(lines[j].text:GetBottom(), lines[j + 1].text:GetTop())) end
+							if #lines > 0 then gaps[#gaps + 1] = "title->line1 " .. Show(Sub(block.HeaderText:GetBottom(), lines[1].text:GetTop())) end
+							return table.concat(gaps, ", ")
+						end)()))
+				end
+			end
+			-- (Our search list with objectives: a letter most quests have.)
+			r:Set("handleQuests", true)
+			ns.QuestSearchRefresh()
+			local bar = ns.QuestSearchBar()
+			if bar then
+				bar.button:Click()
+				r:Sleep(1)
+				bar.box:SetText("e")
+				r:Sleep(1)
+				local _, count, shown, list = Listed()
+				r:Log(("our search list: shown %s, %d row(s)"):format(tostring(shown), count))
+				for i = 1, math.min(count, 4) do
+					local row = list.rows[i]
+					local lines = {}
+					for j, text in ipairs(row.lines) do
+						if text:IsShown() then lines[#lines + 1] = { text = text, dash = row.dashes[j] } end
+					end
+					local at, toLine = Look("our list row " .. i, row, row.title, lines, row.disc)
+					if i == 1 then mine.left, mine.toLine = at, toLine end
+					local nextRow = list.rows[i + 1]
+					if nextRow and i < count then
+						mine.gap = mine.gap or Sub(row:GetBottom(), nextRow:GetTop())
+						if #lines >= 2 and not mine.between then mine.between = Sub(lines[1].text:GetBottom(), lines[2].text:GetTop()) end
+						r:Log(("  gap to the next row: %s"):format(Show(Sub(row:GetBottom(), nextRow:GetTop()))))
+					end
+				end
+				r:Shot("match 1: our search list", { behind = { tracker, list.frame } })
+				bar.box:SetText("")
+				bar.box:ClearFocus()
+				r:Sleep(0.5)
+				bar.button:Click()
+				r:Sleep(0.5)
+			else
+				r:Log("no search box made")
+			end
+			-- (The Other quests rows now: names only.)
+			local id, _, retrack, retype = Untracked(log)
+			if id then
+				if retrack then
+					unforce = function() unforce = nil log.AddQuestWatch(retrack, retype) end
+					log.RemoveQuestWatch(retrack)
+					r:Sleep(1)
+				end
+				local undo = unforce
+				unforce = function() unforce = nil if undo then undo() end ns.QuestSearchRefresh() end
+				r:Set("questOthers", true)
+				r:Set("questOthersCollapsed", false)
+				ns.QuestSearchRefresh()
+				r:Sleep(1.5)
+				local section = ns.QuestOthers()
+				if section and section.shown then
+					r:Log(("Other quests: %d of %d rows, %s the tracker, header %sx%s"):format(section.count, section.total,
+						tostring(section.side), Show(Num(section.head:GetWidth())), Show(Num(section.head:GetHeight()))))
+					for i = 1, math.min(section.count, 3) do
+						local row = section.rows[i]
+						local lines = {}
+						for j, text in ipairs(row.lines) do
+							if text:IsShown() then lines[#lines + 1] = { text = text, dash = row.dashes[j] } end
+						end
+						local at, toLine = Look("other row " .. i, row, row.title, lines, row.disc)
+						if i == 1 then other.left, other.toLine, other.lines = at, toLine, #lines end
+						local nextRow = section.rows[i + 1]
+						if nextRow and i < section.count then
+							other.gap = other.gap or Sub(row:GetBottom(), nextRow:GetTop())
+							r:Log(("  gap to the next row: %s"):format(Show(Sub(row:GetBottom(), nextRow:GetTop()))))
+						end
+					end
+					r:Shot("match 2: the Other quests rows", { behind = { tracker, section.frame } })
+				else
+					r:Log("Other quests section not up")
+				end
+				r:Set("questOthers", false)
+				ns.QuestSearchRefresh()
+				unforce()
+			else
+				r:Log("every quest is tracked: no Other quests rows to measure")
+			end
+			-- (The size of the problem: the quests in the log, tracked and not, against the room.)
+			local total, watched = 0, 0
+			for i = 1, log.GetNumQuestLogEntries() do
+				local info = log.GetInfo(i)
+				if info and not info.isHeader and not info.isHidden then
+					total = total + 1
+					if log.GetQuestWatchType and log.GetQuestWatchType(info.questID) ~= nil then watched = watched + 1 end
+				end
+			end
+			r:Log(("the log: %d quest(s), %d tracked, %d not; the tracker's frame %s tall, screen %s tall"):format(total, watched,
+				total - watched, Show(Num(tracker:GetHeight())), Show(Num(UIParent:GetHeight()))))
+			-- (The match: ours against the game's, within a unit.)
+			local function Near(a, b) return a ~= nil and b ~= nil and math.abs(a - b) <= 1 end
+			r:Verdict(Near(mine.left, game.left), ("search list: names start where the game's do: ours %s, game's %s"):format(Show(mine.left), Show(game.left)))
+			r:Verdict(Near(other.left, game.left), ("Other quests: names start where the game's do: ours %s, game's %s"):format(Show(other.left), Show(game.left)))
+			r:Verdict(Near(mine.gap, game.gap) and Near(other.gap, game.gap), ("gap between quests: list %s, Other quests %s, game's %s")
+				:format(Show(mine.gap), Show(other.gap), Show(game.gap)))
+			r:Verdict(Near(mine.toLine, game.toLine) and Near(other.toLine, game.toLine), ("name to first line: list %s, Other quests %s, game's %s")
+				:format(Show(mine.toLine), Show(other.toLine), Show(game.toLine)))
+			r:Verdict(other.lines ~= nil and other.lines > 0, ("Other quests rows have their objective lines: %s"):format(Show(other.lines)))
+			-- (Line to line: logged where a quest with two lines was seen on both sides.)
+			r:Log(("line to line gap: game's %s, list %s"):format(Show(game.between), Show(mine.between)))
+			r:Pass("probe done: read the numbers")
 		end },
 		-- (Self-running, hands off: one quest shown alone, then the focus ends while the other frames fade in
 		-- beside it. The other quests stopped part way for seconds then: the passes in between didn't tick the

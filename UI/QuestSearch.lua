@@ -231,7 +231,9 @@ end
 -- its header. It takes the mouse over the whole of the faded tracker, so no
 -- click lands on a quest or item button that can't be seen.
 local list = nil -- { frame, rows, more, none, shown, count }
-local ROW_GAP, LINE_GAP, INDENT, SEP = 9, 2, 28, 18 -- (SEP: the "Not tracked" line's height)
+-- (The game's own: a quest block 10 under the one before it and its lines 4 apart, the title too;
+-- Dev/QuestFocusTest.lua "match", run qf610. SEP: the "Not tracked" line's height.)
+local ROW_GAP, LINE_GAP, INDENT, SEP = 10, 4, 28, 18
 local TITLE, TITLE_OVER = { 0.75, 0.61, 0 }, { 1, 0.82, 0 }
 local SHADES = { Normal = { 0.8, 0.8, 0.8 }, Complete = { 0.6, 0.6, 0.6 }, Failed = { 0.8, 0.1, 0.1 },
 	NormalHighlight = { 1, 1, 1 }, FailedHighlight = { 1, 0.13, 0.13 } }
@@ -383,10 +385,36 @@ local function Text(parent, font)
 	return text
 end
 
-local function Row(i)
-	local row = list.rows[i]
+-- Where the game's own quest names start, to line ours up with them: how far right (or left) of
+-- a left edge of ours our name goes, and the width a row needs for its text to wrap where the
+-- game's does. Read from any quest block the game has up; kept when it has none (no quests in it).
+local gameShift, gameWidth = 0, nil
+local function GameBlock(refLeft)
+	local tracker = _G.ObjectiveTrackerFrame
+	local modules = tracker and tracker.modules
+	if Number(refLeft) and type(modules) == "table" then
+		for _, module in ipairs(modules) do
+			for _, group in pairs(type(module.usedBlocks) == "table" and module.usedBlocks or {}) do
+				for _, block in pairs(type(group) == "table" and group or {}) do
+					if type(block) == "table" and block.HeaderText and block.GetLeft then
+						local left, wide = block:GetLeft(), block:GetWidth()
+						if Number(left) and Number(wide) and wide > 100 then
+							gameShift = math.max(-60, math.min(60, left - refLeft - INDENT))
+							gameWidth = wide + INDENT
+							return gameShift, gameWidth
+						end
+					end
+				end
+			end
+		end
+	end
+	return gameShift, gameWidth
+end
+
+local function Row(pool, i)
+	local row = pool.rows[i]
 	if row then return row end
-	row = CreateFrame("Button", nil, list.frame)
+	row = CreateFrame("Button", nil, pool.frame)
 	-- (The game draws a quest's name in its line font; the header font is the areas'.)
 	row.title = Text(row, Font("ObjectiveTrackerLineFont", "GameFontNormal"))
 	row.title:SetPoint("TOPLEFT", row, "TOPLEFT", INDENT, 0)
@@ -400,13 +428,14 @@ local function Row(i)
 	row:SetScript("OnLeave", RowLeave)
 	row:SetScript("OnHide", RowLeave)
 	row:SetScript("OnClick", RowClick)
-	list.rows[i] = row
+	pool.rows[i] = row
 	if ns.ClicksChanged then ns.ClicksChanged() end
 	return row
 end
 
--- One quest in its row; returns the row's height.
-local function Fill(row, questID, width)
+-- One quest in its row; returns the row's height. Bare: its name only (the
+-- Other quests section).
+local function Fill(row, questID, width, bare)
 	local entry = data[questID]
 	row.questID = questID
 	row:SetWidth(width)
@@ -415,7 +444,8 @@ local function Fill(row, questID, width)
 	Icon(row, questID, entry)
 	local height = row.title:GetStringHeight()
 	local font = Font("ObjectiveTrackerLineFont", "GameFontHighlightSmall")
-	for i = 1, #entry.lines do
+	local count = bare and 0 or #entry.lines
+	for i = 1, count do
 		local text, dash = row.lines[i], row.dashes[i]
 		if not text then
 			text, dash = Text(row, font), row:CreateFontString(nil, "OVERLAY", font)
@@ -451,7 +481,7 @@ local function Fill(row, questID, width)
 		end
 		height = y + text:GetStringHeight()
 	end
-	for i = #entry.lines + 1, #row.lines do
+	for i = count + 1, #row.lines do
 		row.lines[i]:Hide()
 		row.dashes[i]:Hide()
 		row.tones[i] = nil
@@ -475,24 +505,31 @@ end
 -- the last row. The player's alpha is the one kept from before the fade
 -- (ns.FadeRelative). Made the first time there is one to draw.
 local BOTTOM = 10 -- (the game's bottomModulePadding)
-local function Backing(tracker, height)
+-- Below: the Other quests section's own panel, from its top (a card under the
+-- tracker's), not from the tracker's.
+local function Backing(pool, tracker, height, below)
 	local slice = tracker.NineSlice
 	local alpha = slice and (slice.cinematicOwnAlpha or slice:GetAlpha())
-	local panel = list.backing
+	local panel = pool.backing
 	if not (Number(alpha) and alpha > 0 and _G.NineSliceUtil) then
 		if panel then panel:Hide() end
 		return
 	end
 	if not panel then
-		panel = CreateFrame("Frame", nil, list.frame)
+		panel = CreateFrame("Frame", nil, pool.frame)
 		_G.NineSliceUtil.ApplyLayoutByName(panel, "UniqueCornersLayout", "common-opacity-background")
-		list.backing = panel
+		pool.backing = panel
 	end
 	panel:SetFrameLevel(tracker:GetFrameLevel()) -- (under the header and our rows)
 	panel:ClearAllPoints()
-	panel:SetPoint("TOPLEFT", tracker, "TOPLEFT", -30, 0)
-	panel:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", 5, 0)
-	panel:SetPoint("BOTTOM", list.frame, "TOP", 0, -(height + BOTTOM))
+	if below then
+		panel:SetPoint("TOPLEFT", pool.frame, "TOPLEFT", -30, 8)
+		panel:SetPoint("TOPRIGHT", pool.frame, "TOPRIGHT", 5, 8)
+	else
+		panel:SetPoint("TOPLEFT", tracker, "TOPLEFT", -30, 0)
+		panel:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", 5, 0)
+	end
+	panel:SetPoint("BOTTOM", pool.frame, "TOP", 0, -(height + BOTTOM))
 	panel:SetAlpha(alpha)
 	panel:Show()
 end
@@ -517,6 +554,8 @@ local function ShowList(tracker)
 	frame:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -6)
 	local width, bottom, whole = header:GetWidth(), header:GetBottom(), tracker:GetHeight()
 	if not (Number(width) and width > 0) then width = 248 end
+	local shift, gameWide = GameBlock(header:GetLeft())
+	if gameWide then width = gameWide end
 	local room = Number(bottom) and bottom - 40 or 500
 	-- (The tracked quests first, then the others under a "Not tracked" line.)
 	local used, more, y, untracked, sepY = 0, 0, 0, 0, 0
@@ -528,7 +567,7 @@ local function ShowList(tracker)
 					more = more + 1
 				else
 					local lead = (pass == 2 and untracked == 0) and SEP or 0
-					local row = Row(used + 1)
+					local row = Row(list, used + 1)
 					local height = Fill(row, questID, width)
 					if y + lead + height > room and used > 0 then
 						row:Hide()
@@ -540,7 +579,7 @@ local function ShowList(tracker)
 							untracked = untracked + 1
 						end
 						row:ClearAllPoints()
-						row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+						row:SetPoint("TOPLEFT", frame, "TOPLEFT", shift, -y)
 						row:Show()
 						y = y + height + ROW_GAP
 					end
@@ -550,20 +589,20 @@ local function ShowList(tracker)
 	end
 	for i = used + 1, #list.rows do list.rows[i]:Hide() end
 	list.sep:ClearAllPoints()
-	list.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT, -sepY)
+	list.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT + shift, -sepY)
 	list.sep:SetShown(untracked > 0)
 	list.none:ClearAllPoints()
-	list.none:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT, 0)
+	list.none:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT + shift, 0)
 	list.none:SetShown(used == 0)
 	list.more:ClearAllPoints()
-	list.more:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT, -y)
+	list.more:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT + shift, -y)
 	list.more:SetShown(more > 0)
 	if more > 0 then list.more:SetText("+" .. more) end
 	frame:SetSize(width, math.max(y + 16, Number(whole) and whole - 40 or 0))
 	-- (Down to the last row's end; the "+N" or "no match" line takes 16.)
 	local last = used > 0 and y - ROW_GAP or 0
 	if more > 0 then last = y + 16 elseif used == 0 then last = 16 end
-	Backing(tracker, last)
+	Backing(list, tracker, last)
 	frame:Show()
 	list.shown, list.count = true, used
 	-- (The rows made again under the mouse: covered again, or not at all.)
@@ -580,6 +619,171 @@ local function OpenTracker()
 	if type(tracker) ~= "table" or type(tracker.Header) ~= "table" or tracker.isCollapsed then return end
 	if tracker.IsVisible and ns.Flag(tracker:IsVisible()) then return tracker end
 end
+
+-- The Other quests section (questOthers): a card of our own under the tracker,
+-- with a header (a count, a + or - to fold it), then every quest in the log that
+-- isn't watched, its name only, one line each (the game's tracker holds 25
+-- watches). A click opens the quest, as a search row's does. A child of the
+-- tracker: it moves and fades with it. Hidden while a search list is up, with
+-- the tracker collapsed or out of room, or with nothing to list.
+-- Performance: laid out when the log changes (once, half a second after a burst
+-- of events), the tracker opens or closes, or a switch is clicked; never per
+-- frame. Off: one table read.
+local others = nil -- { frame, head, more, rows, collapsed, started, shown, count, total }
+local othersAt = false
+local HEAD, OTHER_GAP = 22, ROW_GAP
+local FLOOR = 190 -- (above the screen's end: the action bars' art, about 120 px at a 0.64 scale)
+local ShowOthers
+
+local function HideOthers()
+	if others and others.shown then
+		Uncover()
+		others.frame:Hide()
+		others.shown = false
+	end
+end
+
+-- Where the tracker's quests end: the lowest bottom of its shown modules with something in
+-- them; nil when none can be read (then its own frame's bottom).
+local function ContentBottom(tracker)
+	local low
+	local modules = tracker.modules
+	for i = 1, type(modules) == "table" and #modules or 0 do
+		local module = modules[i]
+		if type(module) == "table" and module.IsShown and ns.Flag(module:IsShown()) then
+			local bottom, height = module:GetBottom(), module:GetHeight()
+			if Number(bottom) and Number(height) and height > 1 and (not low or bottom < low) then low = bottom end
+		end
+	end
+	return low
+end
+
+local function MakeOthers(tracker)
+	local frame = CreateFrame("Frame", nil, tracker)
+	local head = CreateFrame("Button", nil, frame)
+	head:SetHeight(HEAD - 4)
+	head:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+	head.icon = head:CreateTexture(nil, "ARTWORK")
+	head.icon:SetSize(12, 12)
+	head.icon:SetPoint("LEFT", head, "LEFT", 6, 0)
+	head.text = Text(head, Font("ObjectiveTrackerHeaderFont", "GameFontNormal"))
+	head.text:SetWordWrap(false)
+	head.text:SetPoint("LEFT", head, "LEFT", 24, 0)
+	head:SetScript("OnClick", function()
+		others.collapsed = not others.collapsed
+		ShowOthers()
+	end)
+	local more = Text(frame, "GameFontDisableSmall")
+	-- (A tracker collapsed from its own header: the section goes with it.)
+	local button = tracker.Header and tracker.Header.MinimizeButton
+	if button and button.HookScript then button:HookScript("OnClick", function() ShowOthers() end) end
+	others = { frame = frame, head = head, more = more, rows = {}, shown = false, count = 0, total = 0 }
+	if ns.ClicksChanged then ns.ClicksChanged() end
+	return others
+end
+
+ShowOthers = function()
+	local db = ns.db
+	local tracker = OpenTracker()
+	if not (tracker and db and db.questOthers and ns.PageOn and ns.PageOn("handleQuests"))
+		or (list and list.shown) then
+		return HideOthers()
+	end
+	-- (Under the tracker; with no room there above the action bars' art, beside it on its
+	-- left, from its top: run q8658, a tall tracker's section ran under the bar's gryphon.)
+	-- (Under where its quests end, not under its frame: that is as tall as the Edit Mode size,
+	-- run qa0b5, a tracker of 8 quests ended 330 units above its frame's bottom.)
+	local bottom, top = tracker:GetBottom(), tracker:GetTop()
+	local edge = ContentBottom(tracker)
+	local from = edge or bottom
+	local inside = edge ~= nil and Number(bottom) and edge > bottom + 20
+	local below = not Number(from) or from - 16 - FLOOR >= HEAD + 40
+	if not below and not (Number(top) and top - 40 - FLOOR >= HEAD + 40) then return HideOthers() end
+	if dirty then Build() end
+	local total = 0
+	for i = 1, #order do
+		local entry = data[order[i]]
+		if entry and not entry.watched and not entry.hidden then total = total + 1 end
+	end
+	if total == 0 then return HideOthers() end
+	local section = others or MakeOthers(tracker)
+	local fold = db.questOthersCollapsed == true
+	if section.started ~= fold then section.started, section.collapsed = fold, fold end
+	local frame, head = section.frame, section.head
+	frame:SetFrameLevel(math.min(9000, tracker:GetFrameLevel() + 10))
+	frame:ClearAllPoints()
+	if below and edge and Number(top) then
+		frame:SetPoint("TOPLEFT", tracker, "TOPLEFT", 0, -(top - edge) - 16)
+	elseif below then
+		frame:SetPoint("TOPLEFT", tracker, "BOTTOMLEFT", 0, -16)
+	else
+		frame:SetPoint("TOPRIGHT", tracker, "TOPLEFT", -40, -40)
+	end
+	section.side, section.edge = below and "below" or "left", edge
+	local width = tracker.Header and tracker.Header:GetWidth()
+	if not (Number(width) and width > 0) then width = 248 end
+	local shift, gameWide = GameBlock(tracker:GetLeft())
+	if gameWide then width = gameWide end
+	local room = below and (Number(from) and from - 16 - FLOOR - HEAD or 400) or (top - 40 - FLOOR - HEAD)
+	local used, more, y = 0, 0, 0
+	if not section.collapsed then
+		for i = 1, #order do
+			local questID = order[i]
+			local entry = data[questID]
+			if entry and not entry.watched and not entry.hidden then
+				if more > 0 then
+					more = more + 1
+				else
+					local row = Row(section, used + 1)
+					local height = Fill(row, questID, width)
+					if y + height > room and used > 0 then
+						row:Hide()
+						more = 1
+					else
+						used = used + 1
+						row:ClearAllPoints()
+						row:SetPoint("TOPLEFT", frame, "TOPLEFT", shift, -(HEAD + y))
+						row:Show()
+						y = y + height + OTHER_GAP
+					end
+				end
+			end
+		end
+	end
+	for i = used + 1, #section.rows do section.rows[i]:Hide() end
+	head:SetWidth(width)
+	head.text:SetWidth(width - 26)
+	head.text:SetText(ns.L["Other quests"] .. " (" .. total .. ")")
+	head.icon:SetTexture(section.collapsed and "Interface\\Buttons\\UI-PlusButton-Up"
+		or "Interface\\Buttons\\UI-MinusButton-Up")
+	section.more:ClearAllPoints()
+	section.more:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT + shift, -(HEAD + y))
+	section.more:SetShown(more > 0)
+	if more > 0 then section.more:SetText("+" .. more) end
+	local last = HEAD - 4
+	if more > 0 then last = HEAD + y + 16 elseif used > 0 then last = HEAD + y - OTHER_GAP end
+	frame:SetSize(width, last + 1)
+	-- (Inside the tracker's own card, its background is already behind us: no second one.)
+	if inside then
+		if section.backing then section.backing:Hide() end
+	else
+		Backing(section, tracker, last, true)
+	end
+	frame:Show()
+	section.shown, section.count, section.total = true, used, total
+	-- (The rows made again under the mouse: covered again, or not at all.)
+	if cover and cover:IsShown() and cover.row.questID and section.rows[1] then
+		for i = 1, #section.rows do
+			if section.rows[i] == cover.row then
+				if cover.row:IsShown() then Cover(cover.row) else Uncover() end
+				break
+			end
+		end
+	end
+end
+
+-- (Tests: the Other quests section, once made.)
+function ns.QuestOthers() return others end
 
 -- Whether the search holds the tracker up: always with Keep open; else only
 -- while you're in the box you type in.
@@ -617,6 +821,8 @@ local function Apply()
 	if bar then
 		if none then bar.box:SetTextColor(1, 0.4, 0.4) else bar.box:SetTextColor(1, 1, 1) end
 	end
+	-- (Out of the way while the search list is up, back when it ends.)
+	if (ns.db and ns.db.questOthers) or others then ShowOthers() end
 end
 
 -- Our box emptied, hidden, and the tracker let go.
@@ -727,7 +933,7 @@ end
 -- A switch on the Quest tracker page was clicked: follow the boxes now, or let go.
 function ns.QuestSearchRefresh()
 	ShowBar()
-	Apply()
+	Apply() -- (and the Other quests section, as its switches say)
 end
 
 -- (Tests: the header's magnifier and box, once made.)
@@ -784,5 +990,13 @@ events:SetScript("OnEvent", function(_, event)
 	if ns.questSearchOn and not applyAt then
 		applyAt = true
 		ns.TimedAfter("UI/QuestSearch.lua", 0.5, Apply)
+	end
+	-- (The Other quests section: once, after the burst.)
+	if ns.db and ns.db.questOthers and not othersAt then
+		othersAt = true
+		ns.TimedAfter("UI/QuestSearch.lua", 0.5, function()
+			othersAt = false
+			ShowOthers()
+		end)
 	end
 end)

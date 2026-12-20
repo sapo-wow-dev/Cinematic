@@ -324,7 +324,13 @@ do
 	tracker.GetFrameLevel = function() return 1 end
 	tracker.Header.GetWidth = function() return 250 end
 	tracker.Header.GetBottom = function() return 600 end
-	CreateFrame = function(kind, name, parent, ...)
+	tracker.GetLeft = function() return 1000 end
+	tracker.Header.GetLeft = function() return 1000 end
+	-- (A game quest block 14 right of where our rows would put their names, 240 wide.)
+	blocks[1007].HeaderText = {}
+	blocks[1007].GetLeft = function() return 1000 + 28 + 14 end
+	blocks[1007].GetWidth = function() return 240 end
+	CreateFrame =function(kind, name, parent, ...)
 		if parent == tracker or kind == "Button" then return Widget() end
 		return real(kind, name, parent, ...)
 	end
@@ -460,9 +466,9 @@ do
 	Check(#opened == 1 and opened[1] == 1007, "a click opens that quest; in a fight it does nothing")
 	do
 		local function Bottom() return backing and backing.points.BOTTOM end
-		-- (The title 12, a line gap 2, its one line 12; then the game's 10 under it.)
+		-- (The title 12, a line gap 4, its one line 12; then the game's 10 under it.)
 		Check(backing and backing.shown and backing.alpha == 0.6 and backing.kit == "common-opacity-background"
-			and tracker.NineSlice.alpha == 0 and Bottom() == -36,
+			and tracker.NineSlice.alpha == 0 and Bottom() == -38,
 			("list up: the game's background gone, ours at its opacity under the last row (%s, %s, bottom %s)")
 			:format(tostring(backing and backing.alpha), tostring(tracker.NineSlice.alpha), tostring(Bottom())))
 		bar.box:Type("zzzz")
@@ -538,6 +544,102 @@ do
 	C_QuestLog.GetQuestWatchType = function() return 0 end
 	T.wow.Fire("QUEST_WATCH_LIST_CHANGED")
 	box:Type("")
+
+	-- 6c. Other quests (questOthers): a section under the tracker listing the
+	-- quests it doesn't hold, names only; click opens, the header folds it.
+	tracker.GetBottom = function() return 300 end
+	tracker.GetTop = function() return 900 end
+	local gone = { [1006] = true, [1008] = true, [1009] = true }
+	Entry(1008).isHidden = true
+	C_QuestLog.GetQuestWatchType = function(id) if not gone[id] then return 0 end end
+	T.wow.Fire("QUEST_WATCH_LIST_CHANGED")
+	ns.db.questOthers, ns.db.questOthersCollapsed = false, false
+	ns.QuestSearchRefresh()
+	Check(ns.QuestOthers() == nil, "Other quests off: nothing is made")
+	ns.db.questOthers = true
+	ns.QuestSearchRefresh()
+	local others = ns.QuestOthers()
+	Check(others and others.frame.shown and others.total == 2 and others.count == 2
+		and others.rows[1].questID == 1006 and others.rows[2].questID == 1009,
+		"Other quests on: the two untracked quests listed, the hidden one left out ("
+		.. tostring(others and others.total) .. ")")
+	Check(others.head.text.text == ns.L["Other quests"] .. " (2)", "the header says how many: " .. tostring(others.head.text.text))
+	-- (A row looks like the game's: its objective lines under the name, as a search list's row has them.)
+	Check(others.rows[1].lines[1] and others.rows[1].lines[1]:IsShown() and others.rows[1].dashes[1].shown ~= nil,
+		"a row has its objective lines, like the tracker's: " .. tostring(others.rows[1].lines[1] and others.rows[1].lines[1].text))
+	local clicked = #opened
+	others.rows[1]:Run("OnClick")
+	Check(#opened == clicked + 1 and opened[#opened] == 1006, "a click on a row opens that quest")
+	others.head:Run("OnClick")
+	Check(not others.rows[1]:IsShown() and others.count == 0 and others.shown and others.total == 2,
+		"the header folds it: the rows go, the header stays")
+	others.head:Run("OnClick")
+	Check(others.rows[1]:IsShown() and others.count == 2, "and again: the rows are back")
+	ns.db.questOthersCollapsed = true
+	ns.QuestSearchRefresh()
+	Check(others.collapsed and others.count == 0, "Start collapsed on: folded")
+	ns.db.questOthersCollapsed = false
+	ns.QuestSearchRefresh()
+	Check(not others.collapsed and others.count == 2, "Start collapsed off: open")
+	box:Type("zebra")
+	Check(not others.shown and not others.frame.shown, "a search list up: the section steps aside")
+	box:Type("")
+	Check(others.shown and others.frame.shown, "the search ended: it is back")
+	tracker.isCollapsed = true
+	ns.QuestSearchRefresh()
+	Check(not others.shown, "the tracker collapsed: the section goes with it")
+	tracker.isCollapsed = nil
+	Check(others.side == "below", "room under the tracker: under it")
+	-- (The frame runs to the screen's end, the quests end higher: under the quests, not beside.)
+	tracker.GetBottom = function() return 150 end
+	tracker.GetTop = function() return 900 end
+	local module = { IsShown = function() return true end, GetBottom = function() return 700 end,
+		GetHeight = function() return 300 end }
+	tracker.modules = { section, module }
+	ns.QuestSearchRefresh()
+	Check(others.shown and others.side == "below" and others.edge == 700,
+		"the quests end at 700 above a frame that runs lower: under the quests (" .. tostring(others.edge) .. ")")
+	tracker.modules = { section }
+	ns.QuestSearchRefresh()
+	Check(others.shown and others.side == "left" and others.count == 2, "no room under the tracker (above the bars' art): beside it, on its left")
+	tracker.GetTop = function() return 250 end
+	ns.QuestSearchRefresh()
+	Check(not others.shown, "no room beside it either: hidden")
+	tracker.GetBottom = function() return 300 end
+	gone[1006], gone[1009] = nil, nil
+	T.wow.Fire("QUEST_WATCH_LIST_CHANGED")
+	ns.QuestSearchRefresh()
+	Check(not others.shown, "every quest tracked: no section")
+	gone[1006], gone[1009] = true, true
+	T.wow.Fire("QUEST_WATCH_LIST_CHANGED")
+	ns.QuestSearchRefresh()
+	Check(others.shown, "an untracked quest again: the section is back")
+	-- (A full log, none of it tracked: as many as the room holds, the rest counted on a "+N" line.)
+	Entry(1008).isHidden = nil
+	C_QuestLog.GetQuestWatchType = function() return nil end
+	tracker.GetBottom = function() return 150 end
+	tracker.GetTop = function() return 900 end
+	T.wow.Fire("QUEST_WATCH_LIST_CHANGED")
+	ns.QuestSearchRefresh()
+	local listed = others.count
+	Check(others.shown and others.total == 40 and listed >= 10 and listed < 40 and others.more.shown
+		and others.more.text == "+" .. (40 - listed),
+		("all 40 quests untracked: %d listed with their lines, %s for the rest (%s)"):format(listed,
+		tostring(others.more.text), tostring(others.side)))
+	Check(others.rows[listed].lines[1]:IsShown() and not others.rows[listed + 1]:IsShown(),
+		"the last row shown has its lines; the next one is not drawn")
+	C_QuestLog.GetQuestWatchType = function(id) if not gone[id] then return 0 end end
+	Entry(1008).isHidden = true
+	tracker.GetBottom = function() return 300 end
+	T.wow.Fire("QUEST_WATCH_LIST_CHANGED")
+	ns.QuestSearchRefresh()
+	ns.db.questOthers = false
+	ns.QuestSearchRefresh()
+	Check(not others.shown, "switch off: gone")
+	Entry(1008).isHidden = nil
+	C_QuestLog.GetQuestWatchType = function() return 0 end
+	T.wow.Fire("QUEST_WATCH_LIST_CHANGED")
+	ns.QuestSearchRefresh()
 
 	-- 7. The log search is the box's sub option; Keep open while filtered.
 	ns.db.questSearchBox = false
