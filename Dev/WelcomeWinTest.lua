@@ -73,6 +73,8 @@
 --               opened and closed, then YOUR click on Reload (a shot each)
 --   stackfight  after it: the stack as you log in, then in one short fight
 --               (locked? placed again?), everything back after (a shot)
+--   barsize     the layout as built and with bar 3 at 50% Icon Size: bar 2 stays
+--               off bar 1 (a shot each)
 --   oldcopy     the scratch copy with the cast bar, swing timers and cooldown
 --               rows where our layout had them till 2026-12-13: the stack stays
 --               at the game's height; then copies named Cinematic, 0 to 12
@@ -3390,6 +3392,75 @@ ns.TestKit.Define({
 			r:Verdict(gone, "the scratch layout deleted")
 			r:Verdict(C_EditMode.GetLayouts().activeLayout == kit.from and ns.ActiveLayoutName() == kit.fromName and Widths() == was,
 				("back on %s, the timers %s wide again"):format(tostring(ns.ActiveLayoutName()), Widths()))
+		end },
+		-- (A player's shot 2026-12-20: bar 2 drawn over bar 1. Ours hung bar 2 from bar 3's top and keeps the
+		-- base layout's Icon Size, so a small bar 3 dropped it (run qd3a8). Made by Cinematic's own code, then
+		-- bar 3's size set as a player's own layout would have it: bar 2 stays over bar 1.)
+		{ key = "barsize", title = "Cinematic layout: bar 2 over bar 1 with a small bar 3", handsOff = true, run = function(r)
+			if ns.noRealLayout then return r:Skip("offline: no Edit Mode") end
+			local def = ns.EDIT_MODE_LAYOUTS and ns.EDIT_MODE_LAYOUTS[ns.LAYOUT_NAME]
+			if not (C_EditMode and C_EditMode.GetLayouts and def and def.design) or ns.isRetail then
+				return r:Skip("no Cinematic layout on this client")
+			end
+			local kit = StackKit(r, def)
+			if not kit then return end
+			r:Keep("probeLayout", { from = kit.from, name = kit.fromName })
+			r:Set("layoutStackTest", "Cinematic probe")
+			local SIZE = Enum.EditModeActionBarSetting.IconSize
+			local BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
+			local function Sizes(layout)
+				local out = {}
+				for _, system in ipairs(layout.systems) do
+					if system.system == 0 and system.systemIndex <= 3 then
+						for _, s in ipairs(system.settings) do
+							if s.setting == SIZE then out[system.systemIndex] = 50 + s.value * 10 end
+						end
+					end
+				end
+				return ("bar 1 %s%%, bar 2 %s%%, bar 3 %s%%"):format(tostring(out[1]), tostring(out[2]), tostring(out[3]))
+			end
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do r:Log(("your %s: %s"):format(l.layoutName, Sizes(l))) end
+			-- (value: bar 3's Icon Size, nil as built.)
+			local function Look(label, value)
+				local layout = ns.BuildLayout(ns.LAYOUT_NAME)
+				if not layout then return r:Fail("not built") end
+				layout.layoutName = "Cinematic probe"
+				for _, system in ipairs(layout.systems) do
+					if value and system.system == 0 and system.systemIndex == 3 then
+						for _, s in ipairs(system.settings) do if s.setting == SIZE then s.value = value end end
+					end
+				end
+				local now = C_EditMode.GetLayouts()
+				now.layouts[#now.layouts + 1] = layout
+				C_EditMode.SaveLayouts(now)
+				r:Sleep(0.3)
+				local at
+				for i, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then at = i end end
+				if not at then return r:Fail("the game didn't keep the scratch layout") end
+				if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+				C_EditMode.SetActiveLayout(#kit.presets + at)
+				r:Sleep(1.5)
+				r:Log(("%s: %s"):format(label, Sizes(layout)))
+				kit.Say(label, BARS)
+				local l1, r1, b1, t1 = kit.Box(BARS[1])
+				local l2, r2, b2, t2 = kit.Box(BARS[2])
+				if l1 and l2 then
+					local over = math.min(t1, t2) - math.max(b1, b2)
+					r:Verdict(not (l2 < r1 - 1 and r2 > l1 + 1 and over > 1),
+						("%s: bar 2 over bar 1 by %.0f of bar 1's %.0f height"):format(label, math.max(0, over), t1 - b1))
+				else
+					r:Fail(label .. ": bar 1 or 2 not placed")
+				end
+				local shotOf = {}
+				for _, name in ipairs(BARS) do if _G[name] then shotOf[#shotOf + 1] = _G[name] end end
+				r:Shot(label, { behind = shotOf, pad = 0, before = 0.1 })
+				kit.TakeOff()
+			end
+			Look("as built")
+			Look("bar 3 at 50", 0)
+			local gone = true
+			for _, l in ipairs(C_EditMode.GetLayouts().layouts) do if l.layoutName == "Cinematic probe" then gone = false end end
+			r:Verdict(gone and ns.ActiveLayoutName() == kit.fromName, "scratch deleted, back on " .. tostring(ns.ActiveLayoutName()))
 		end },
 		-- (The user 2026-12-13, "build it in a sub session": the layout touches none of them, but the game's own
 		-- stack of them is raised over our bars (Layouts.lua). With both settings on, as you play, and off, the

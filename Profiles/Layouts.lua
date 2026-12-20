@@ -312,13 +312,15 @@ local RAID_STYLE_PARTY = Enum.EditModeUnitFrameSetting and Enum.EditModeUnitFram
 -- keeps its places till it's made again (Regenerate). The game stacks those frames over bars in its own
 -- places only, so its whole stack is raised over ours while the layout's on (ns.LayoutStack's block, below).
 local DESIGN = {
-	-- (Bar 3's two rows beside bars 1 and 2: its bottom row on bar 1's, and bar 2
-	-- level with its top row, so the gap between 1 and 2 is its own rows' gap.)
+	-- (Bar 3's two rows beside bars 1 and 2: its bottom row on bar 1's, and at the
+	-- same Icon Size its top row level with bar 2.)
 	-- (Bars 2 and 3 2 apart, the gap between buttons in a bar (measured on
 	-- Forever, 2026-11-10), so the three look like one block.)
 	-- (Bar 1 left of centre by half of bar 3 and the gap, so bars 1-3 together are centred.)
 	{ 0, 1, "BOTTOM", "UIParent", "BOTTOM", -141, 42, { [6] = 1 } },        -- action bar 1 (no bar art)
-	{ 0, 2, "TOPRIGHT", "MultiBarBottomRight", "TOPLEFT", -2, 0 },          -- 2
+	-- (Bar 2 on bar 1 itself. Till 2026-12-20 it hung from bar 3's top, and a bar 3 with small icons (the
+	-- base layout's Icon Size is kept) dropped it onto bar 1: run qd3a8, 44 of 45 covered at 50%.)
+	{ 0, 2, "BOTTOMRIGHT", "MainActionBar", "TOPRIGHT", 0, 2 },             -- 2
 	{ 0, 3, "BOTTOMLEFT", "MainActionBar", "BOTTOMRIGHT", 2, 0, { [1] = 2 } }, -- 3 (2 rows)
 	-- (Stance and pet bars in the same spot above bar 2: a class has one or the other.)
 	{ 0, 11, "BOTTOMLEFT", "MultiBarBottomLeft", "TOPLEFT", 0, 4 },         -- stance bar
