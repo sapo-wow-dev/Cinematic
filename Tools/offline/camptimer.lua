@@ -2,11 +2,13 @@
 -- campfire, its bar fills over the minute and waits at 98% for Camp Benefits.
 -- If it never comes, the timer goes after CAMP_GIVE_UP and doesn't start
 -- again till you're up. (2026-12-03: "camp benefits timer doesnt go away",
--- held at 98% while sitting.) When it comes, full and gone 5 s later.
+-- held at 98% while sitting.) When it comes, full and gone 5 s later, and so
+-- when only Boosted Rest comes; none at all with Boosted Rest already on you.
 --   python -I Tools/offline/run.py Tools/offline/camptimer.lua
 local now = 1000
 local tickers = {}
 local benefitsEnd -- Camp Benefits' end on you (nil: not on you)
+local boosted     -- Boosted Rest on you
 -- (The ticker's own function: since 2a418e08 a file's tickers come wrapped by
 -- the profiler's timer (Modules.lua's ns.TimedFile), which keeps it as fn.)
 local function Unwrapped(fn)
@@ -29,6 +31,7 @@ local function Install()
 	InCombatLockdown = function() return false end
 	C_UnitAuras = { GetPlayerAuraBySpellID = function(id)
 		if id == 1229741 and benefitsEnd then return { expirationTime = benefitsEnd } end
+		if id == 1229451 and boosted then return { expirationTime = now + 3600 } end
 	end }
 	-- (Only SleepingBag.lua's and Campfire.lua's half-second watches are run.)
 	C_Timer.NewTicker = function(_, fn)
@@ -167,6 +170,35 @@ Run(59)
 Arrive()
 Run(30)
 Check(appeared == 1 and signals == 1, ("moved and came back: bar %d, signal %d"):format(appeared, signals))
+
+-- 6: a sit that gives Boosted Rest and no Camp Benefits (run q0e34): full as
+-- it arrives, then gone.
+Stand()
+appeared = 0
+Sit()
+Run(59)
+boosted = true
+Run(1)
+up, s = Up()
+Check(up and s.share == 1, ("Boosted Rest came: full: up %s, share %.2f"):format(tostring(up), s.share))
+Run(30)
+s = select(2, Up())
+Check(appeared == 1 and not s.shown, ("...once, then gone: bar %d, shown %s"):format(appeared, tostring(s.shown)))
+
+-- 7: sat again with Boosted Rest still on you: nothing to wait for, no bar.
+Stand()
+appeared = 0
+Sit()
+Run(100)
+Check(appeared == 0, ("sat with Boosted Rest on: the bar came %d time(s)"):format(appeared))
+
+-- 8: it has run out: the next sit shows it again.
+boosted = false
+Stand()
+appeared = 0
+Sit()
+Run(10)
+Check(appeared == 1, ("Boosted Rest gone, sat again: bar %d"):format(appeared))
 
 Check(otherWords == nil, ("never the sleeping bag's words on the fire's line: %s"):format(tostring(otherWords)))
 

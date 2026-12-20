@@ -1,23 +1,25 @@
--- /cine debug campbar: why the Camp Benefits bar flashes in and out while
--- you sit by a fire (Discord 2026-12-19, bug B105; ledger
--- Tools/tests/campbar.md). One thing to do: rest the cursor on a Welcoming
--- Campfire, sit, and stay sitting till DONE (a bit over 3 minutes). Steps:
+-- /cine debug campbar: the Camp Benefits bar by a fire (Discord 2026-12-19,
+-- bug B105; ledger Tools/tests/campbar.md). One sit, under two minutes:
 --   1 setup  hands off: the Camp Benefits card and its timer on (put back
---            after), CineMode on, the buff as it is now
---   2 sit    YOUR TURN: the cursor on the fire, then sit
---   3 watch  hands off, 200 s: every change of the buff's end, resting, the
---            fire's signals, the bar (wanted, shown, faded in or out, put
---            away for a card) and the cards up. The bar should fade in once
---            (PASS/FAIL: a FAIL is the bug seen, its lines say why)
+--            after), CineMode on, what's on you now
+--   2 sit    YOUR TURN: stand, the cursor on a Welcoming Campfire, sit
+--   3 watch  hands off, 100 s: Camp Benefits' and Boosted Rest's ends, rested
+--            XP, resting, the fire's signals and the bar. The bar fades in
+--            once and fills as the buff or the debuff arrives; with Boosted
+--            Rest already on, 20 s and no bar
+-- Standing up mid-watch doesn't end it: it asks you back down and goes on.
+-- (A second sit was cut 2026-12-20: it waited on the fire's card, which comes
+-- once a minute, and then showed nothing. Run q304e: "seems broken".)
 -- Into CinematicDB.campBarTestLog. Dev copy only.
 local _, ns = ...
 
 local CAMP_BENEFITS = 1229741
-local WATCH = 200 -- seconds: the buff at about 60, then renewals at 120 and 180 if it comes each minute
+local BOOSTED_REST = 1229451 -- the debuff that came with it (run qa4a7)
+local WATCH = 100 -- seated seconds: the buff at about 60, then full 5 s and gone
+local NONE = 20   -- ...with Boosted Rest already on: no bar to wait for
 
-local rested -- your rested XP as setup read it, when it stops the run
-local live   -- the run watching (the signals below go in its log)
-local start  -- GetTime() the sit step began
+local live  -- the run watching (the signals below go in its log)
+local start -- GetTime() the first sit step began
 
 local function Stamp() return ("+%.1f s"):format(GetTime() - (start or GetTime())) end
 
@@ -30,36 +32,49 @@ for _, name in ipairs({ "CAMPFIRE_REST", "CAMPFIRE_LEFT", "CAMP_BENEFITS", "CAMP
 	end, function() return live ~= nil and not live.stopped end)
 end
 
--- Camp Benefits now: has it, seconds left, its whole length, when it ends.
-local function Buff()
-	local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, CAMP_BENEFITS)
+-- One of your auras by ID: true, its end, its length, its instance; false if
+-- it isn't on you; nil if the game won't say.
+local function Aura(id)
+	local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
 	if not ok then return nil end
 	if type(aura) ~= "table" then return false end
-	local okRead, ends, duration = pcall(function() return aura.expirationTime, aura.duration end)
+	local okRead, ends, duration, instance = pcall(function()
+		return aura.expirationTime, aura.duration, aura.auraInstanceID
+	end)
 	if not okRead then return true end
-	ends, duration = ns.TestSteps.Num(ends), ns.TestSteps.Num(duration)
-	return true, ends and ends - GetTime(), duration, ends
+	local Num = ns.TestSteps.Num
+	return true, Num(ends), Num(duration), Num(instance)
 end
 
-local function BuffLine()
-	local has, left, duration, ends = Buff()
-	if not has then return "Camp Benefits " .. (has == false and "not on you" or "unreadable") end
-	return ("Camp Benefits on, %s s left of %s, ends %s"):format(left and ("%.0f"):format(left) or "?",
-		tostring(duration), tostring(ends))
+local function AuraLine(name, id)
+	local has, ends, duration, instance = Aura(id)
+	if not has then return name .. (has == false and " not on you" or " unreadable") end
+	return ("%s on, %s s left of %s, ends %s, instance %s"):format(name,
+		ends and ("%.0f"):format(ends - GetTime()) or "?", tostring(duration), tostring(ends), tostring(instance))
 end
 
--- Every buff on you with its length, to tell what the fire itself gives.
-local function Buffs(filter)
+-- Every buff (or debuff) on you with its length.
+local function Auras(filter)
 	local list = {}
 	for i = 1, 40 do
 		local ok, text = pcall(function()
-			local aura = C_UnitAuras.GetAuraDataByIndex("player", i, filter or "HELPFUL")
+			local aura = C_UnitAuras.GetAuraDataByIndex("player", i, filter)
 			return aura and ("%s (%d, %s s)"):format(aura.name, aura.spellId, tostring(aura.duration))
 		end)
 		if not (ok and text) then break end
 		list[#list + 1] = text
 	end
 	return #list > 0 and table.concat(list, ", ") or "none"
+end
+
+local function Rested()
+	local Exhaustion = rawget(_G, "GetXPExhaustion")
+	return ns.TestSteps.Num(Exhaustion and Exhaustion())
+end
+
+local function LogOnYou(r, when)
+	r:Log(("%s: rested XP %s; buffs: %s; debuffs: %s"):format(when, tostring(Rested()), Auras("HELPFUL"), Auras("HARMFUL")))
+	r:Log(("  %s; %s"):format(AuraLine("Camp Benefits", CAMP_BENEFITS), AuraLine("Boosted Rest", BOOSTED_REST)))
 end
 
 -- The cards up now, by id.
@@ -77,20 +92,95 @@ local function Faded(alpha)
 end
 
 local function Line(s)
-	return ("resting %s, by fire %s, since %s, came %s, wait up %s; bar wanted %s, shown %s, %s, share %.2f, in bar %s, in row %s, put away %s; cards %s"):format(
-		tostring(ns.IsResting() and true or false), tostring(s.campByFire == true),
+	return ("resting %s, rested XP %s, by fire %s, since %s, came %s, wait up %s; bar wanted %s, shown %s, %s, share %.2f, in bar %s, in row %s, put away %s; cards %s"):format(
+		tostring(ns.IsResting() and true or false), tostring(Rested()), tostring(s.campByFire == true),
 		s.campSince and ("%.0f"):format(s.campSince - start) or "-",
 		s.campGotAt and ("%.0f"):format(s.campGotAt - start) or "-",
 		tostring(s.campWaitUp == true), tostring(s.wanted), tostring(s.shown), Faded(s.shown and s.alpha or 0),
 		s.share or 0, tostring(s.inBar), tostring(s.inRow), tostring(s.blocked == true), CardsUp())
 end
 
+-- A fresh sit: seen standing, then seated with the fire's cursor rest taken
+-- (the timer starts from nothing else).
+local function FreshSit(r, words)
+	local up = false
+	local function Sat()
+		if not ns.IsResting() then up = true return false end
+		return up and ns.SleepBagState().campByFire == true
+	end
+	if not Sat() then r:WaitFor(words, { check = Sat }) end
+	local sat = ns.IsResting() and ns.SleepBagState().campByFire == true
+	r:Verdict(sat and true or false, "sitting by the fire, its cursor rest seen")
+end
+
+-- Watch `seconds` of sitting. Returns the sits it took, the bar's fade ins,
+-- the times Camp Benefits came or renewed, CAMP_BENEFITS signals, and
+-- Boosted Rest: on as the watch began, arrived during it, the bar full then.
+local function Watch(r, seconds, label)
+	local sits, ins, outs, grants, up, shot = 1, 0, 0, 0, false, 0
+	local signalsFrom = signals.CAMP_BENEFITS or 0
+	local had, lastEnds = Aura(CAMP_BENEFITS)
+	local restOn, restEnds = Aura(BOOSTED_REST)
+	local restCame, full = false, false
+	local sat, last, tick = 0, nil, GetTime()
+	while sat < seconds do
+		if not ns.IsResting() then
+			sits = sits + 1
+			r:Log(("  %s: you stood up, %.0f s sat so far"):format(Stamp(), sat))
+			r:WaitFor("You're up. Sit down by the fire again to go on.", { check = function() return ns.IsResting() end })
+			tick = GetTime()
+		end
+		local s = ns.SleepBagState()
+		local alpha = s.shown and s.alpha or 0
+		if not up and alpha > 0.05 then
+			up, ins = true, ins + 1
+			r:Log(("  %s: bar FADES IN (number %d)"):format(Stamp(), ins))
+		elseif up and alpha <= 0.05 then
+			up, outs = false, outs + 1
+			r:Log(("  %s: bar GONE (number %d)"):format(Stamp(), outs))
+		end
+		local line = Line(s)
+		-- (The share fills all the way through: not a change of its own.)
+		local key = line:gsub("share [%d.]+", "")
+		if key ~= last then
+			last = key
+			r:Log(("  %s: %s"):format(Stamp(), line))
+		end
+		local has, ends = Aura(CAMP_BENEFITS)
+		local moved = ends and lastEnds and ends - lastEnds
+		if has ~= had or (moved and math.abs(moved) > 0.5) then
+			if (has and had == false) or (moved and moved > 5) then grants = grants + 1 end
+			r:Log(("  %s: %s (was on %s, end moved %s)"):format(Stamp(), AuraLine("Camp Benefits", CAMP_BENEFITS),
+				tostring(had), moved and ("%.1f s"):format(moved) or "-"))
+		end
+		had, lastEnds = has, ends
+		local debuff, debuffEnds = Aura(BOOSTED_REST)
+		if debuff and not restOn then restCame = true end
+		if s.campGotAt then full = true end
+		if debuffEnds ~= restEnds and not (debuffEnds and restEnds and math.abs(debuffEnds - restEnds) <= 0.5) then
+			restEnds = debuffEnds
+			r:Log(("  %s: %s"):format(Stamp(), AuraLine("Boosted Rest", BOOSTED_REST)))
+		end
+		if alpha > 0.95 and shot < ins and shot < 2 then
+			shot = ins
+			r:Shot(("the bar, %s, appearance %d"):format(label, ins), { behind = s.frame })
+		end
+		r:Sleep(0.2)
+		sat, tick = sat + (GetTime() - tick), GetTime()
+	end
+	local signaled = (signals.CAMP_BENEFITS or 0) - signalsFrom
+	r:Log(("%s: %.0f s sat in %d sit(s); %d fade in(s), %d gone; Camp Benefits came or renewed %d time(s); CAMP_BENEFITS %d")
+		:format(label, sat, sits, ins, outs, grants, signaled))
+	LogOnYou(r, "at the end")
+	return sits, ins, grants, signaled, restOn, restCame, full
+end
+
 ns.TestKit.Define({
 	name = "campbar",
 	key = "campBarTest",
-	title = "Camp Benefits bar: why it flashes",
-	about = "rest the cursor on a Welcoming Campfire, sit, and stay sitting a bit over 3 minutes",
-	needs = "A character with NO rested XP, by a Welcoming Campfire; out of combat",
+	title = "Camp Benefits bar: once a sit, and when the buff comes",
+	about = "sit by a Welcoming Campfire for under two minutes",
+	needs = "By a Welcoming Campfire; out of combat. Any rested XP; with Boosted Rest still on if you have it",
 	gamepad = false,
 	cineMode = true,
 	settings = { "visions", "emoteVision", "emoteVisionCampBenefits", "emoteVisionCampTimer" },
@@ -104,82 +194,32 @@ ns.TestKit.Define({
 				r:Fail("no Camp Benefits here, or Visions not loaded")
 				return
 			end
-			-- (Run qceb9, 2026-12-20: the user says the buff only comes with no
-			-- rested XP, and a whole watch was lost waiting for it.)
-			local Exhaustion = rawget(_G, "GetXPExhaustion")
-			rested = ns.TestSteps.Num(Exhaustion and Exhaustion())
-			r:Log(("rested XP %s; buffs: %s; debuffs: %s"):format(tostring(rested), Buffs(), Buffs("HARMFUL")))
-			if rested and rested > 0 then
-				r:Fail("setup not met: you have rested XP, so Camp Benefits won't come. Use a character with none")
-				return
-			end
-			rested = nil
+			LogOnYou(r, "as you start")
 			for _, key in ipairs({ "visions", "emoteVision", "emoteVisionCampBenefits", "emoteVisionCampTimer" }) do
 				r:Set(key, true)
 			end
 			ns.TestSteps.Cine(r, true, { keep = "cine" })
 			r:Verdict(ns.CampTimerOn(), "the rest timer is on")
-			r:Log(BuffLine())
 		end },
 		{ key = "sit", title = "the cursor on the fire, then sit", run = function(r)
-			if rested then return r:Skip("you have rested XP") end
 			live, start = r, GetTime()
 			wipe(signals)
-			local function Sat()
-				return ns.IsResting() and ns.SleepBagState().campByFire == true
-			end
-			if not Sat() then
-				r:WaitFor("Stand up. Rest your cursor on the campfire near the middle until the fire's card shows, "
-					.. "then sit. Stay sitting till DONE (a bit over 3 minutes).", { check = Sat })
-			end
-			r:Verdict(Sat(), "sitting by the fire, its cursor rest seen")
+			FreshSit(r, "Stand up, keep your cursor on the campfire for 3 seconds, then sit and stay sitting. "
+				.. "(This box moves on by itself; if it doesn't, stand and do it again.)")
 		end },
-		{ key = "watch", title = "sitting: what the bar does", handsOff = true,
-			say = "Hands off: stay sitting till DONE.", run = function(r)
-			if rested then return r:Skip("you have rested XP") end
+		{ key = "watch", title = "sitting: what the bar and the buff do", handsOff = true,
+			say = "Hands off: stay sitting, under two minutes.", run = function(r)
 			if not live then live, start = r, GetTime() end
-			r:Log(("buffs as you sit: %s; debuffs: %s"):format(Buffs(), Buffs("HARMFUL")))
-			local from, last, lastEnds = GetTime(), nil, nil
-			local ins, outs, renewals, up, upAt = 0, 0, 0, 0, nil
-			while GetTime() - from < WATCH do
-				local s = ns.SleepBagState()
-				local alpha = s.shown and s.alpha or 0
-				if up == 0 and alpha > 0.05 then
-					up, ins = 1, ins + 1
-					r:Log(("  %s: bar FADES IN (number %d)"):format(Stamp(), ins))
-				elseif up == 1 and alpha <= 0.05 then
-					up, outs, upAt = 0, outs + 1, nil
-					r:Log(("  %s: bar GONE (number %d)"):format(Stamp(), outs))
-				end
-				local line = Line(s)
-				-- (The share fills all the way through: not a change of its own.)
-				local key = line:gsub("share [%d.]+", "")
-				if key ~= last then
-					last = key
-					r:Log(("  %s: %s"):format(Stamp(), line))
-				end
-				local _, _, _, ends = Buff()
-				if ends and (not lastEnds or math.abs(ends - lastEnds) > 0.5) then
-					if lastEnds then renewals = renewals + 1 end
-					r:Log(("  %s: %s (end moved %s)"):format(Stamp(), BuffLine(),
-						lastEnds and ("%.1f s"):format(ends - lastEnds) or "first read"))
-					lastEnds = ends
-				end
-				if alpha > 0.95 and not upAt then
-					upAt = GetTime()
-					if ins <= 2 then r:Shot("the bar, appearance " .. ins, { behind = s.frame }) end
-				end
-				if not ns.IsResting() then
-					r:Log(("  %s: not resting any more: watch ended"):format(Stamp()))
-					break
-				end
-				r:Sleep(0.2)
+			LogOnYou(r, "as you sit")
+			if Aura(BOOSTED_REST) then
+				local _, ins = Watch(r, NONE, "Boosted Rest on")
+				r:Verdict(ins == 0, ("Boosted Rest already on: no bar (%d fade in(s))"):format(ins))
+			else
+				local sits, ins, _, signaled, _, restCame, full = Watch(r, WATCH, "one sit")
+				r:Verdict(ins >= 1 and ins <= sits, ("the bar came once a sit: %d fade in(s) in %d sit(s)"):format(ins, sits))
+				r:Verdict(signaled <= sits, ("CAMP_BENEFITS at most once a sit: %d in %d"):format(signaled, sits))
+				if restCame then r:Verdict(full, "the bar filled as Boosted Rest arrived") end
 			end
-			r:Log(("%d fade in(s), %d gone, buff end moved %d time(s), CAMP_BENEFITS %d, watched %.0f s"):format(
-				ins, outs, renewals, signals.CAMP_BENEFITS or 0, GetTime() - from))
-			r:Verdict(GetTime() - from >= WATCH - 1, "stayed sitting the whole watch")
-			r:Verdict(ins >= 1, "the bar was seen")
-			r:Verdict(ins <= 1, ("the bar faded in once, not over and over: %d time(s)"):format(ins))
 			live = nil
 		end },
 	},

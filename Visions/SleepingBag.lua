@@ -241,11 +241,16 @@ end
 -- (Campfire.lua). The same line, "Camp Benefits" and the bar filling over
 -- that minute from when you sat, kneeled or lay down by the fire (the cursor
 -- on it, CAMPFIRE_REST, then resting); full and flashing as it arrives
--- (CAMP_BENEFITS). Up before it: gone, from empty next time.
+-- (CAMP_BENEFITS), or as Boosted Rest does. Up before it: gone, from empty
+-- next time. Boosted Rest already on you: no line, there's nothing to wait for.
 local CAMP_TIME = 60 -- seconds by the fire Camp Benefits takes
 local CAMP_TEST = 8  -- the Test's
 local CAMP_GIVE_UP = CAMP_TIME + 30 -- seconds by the fire with no Camp Benefits before the timer goes
-local camp = { byFire = false } -- since: when you sat by it; gotAt: when Camp Benefits came
+-- The debuff a sit gives with your rest, an hour long. Camp Benefits doesn't
+-- always come with it, and while it's on you a sit gives nothing more
+-- (runs q0e34, qa4a7, 2026-12-20).
+local BOOSTED_REST = 1229451
+local camp = { byFire = false } -- since: when you sat by it; gotAt: when Camp Benefits or Boosted Rest came
 local function CampWanted() return ns.CampTimerOn ~= nil and ns.CampTimerOn() end
 
 -- The card's Test (the Cards page's Test button: Cards.lua's ns.CardTest):
@@ -656,6 +661,16 @@ end
 -- of its own, and the game's PLAYER_UPDATE_RESTING is the rested-XP zone, not
 -- sitting; CAMP_GIVE_UP is a time with no event either.)
 local campTicker
+local function Boosted()
+	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return false end
+	local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, BOOSTED_REST)
+	return ok and type(aura) == "table"
+end
+local function CampCame(what)
+	camp.gotAt = GetTime()
+	pulseAt = camp.gotAt
+	ns.Log("sleepbag", ("%s came %.1f s after resting by the fire"):format(what, camp.gotAt - camp.since))
+end
 local function CampWatch()
 	if not camp.byFire then return end
 	local resting = ns.IsResting and ns.IsResting() and true or false
@@ -664,6 +679,11 @@ local function CampWatch()
 		return
 	end
 	if resting and not camp.since then
+		if Boosted() then
+			camp.waitUp = true
+			ns.Log("sleepbag", "resting by the fire with Boosted Rest on: no Camp Benefits timer")
+			return
+		end
 		camp.since, camp.gotAt = GetTime(), nil
 		ns.Log("sleepbag", "resting by the fire: Camp Benefits timer started")
 		Start()
@@ -679,6 +699,8 @@ local function CampWatch()
 		ns.Log("sleepbag", ("no Camp Benefits %.0f s after resting by the fire: timer put away"):format(
 			GetTime() - camp.since))
 		camp.since, camp.waitUp = nil, true
+	elseif camp.since and not camp.gotAt and Boosted() then
+		CampCame("Boosted Rest")
 	end
 end
 local function CampStop()
@@ -696,9 +718,7 @@ end, CampWanted)
 ns.Listen("CAMPFIRE_LEFT", CampStop, CampWanted)
 ns.Listen("CAMP_BENEFITS", function()
 	if not camp.since or camp.gotAt then return end
-	camp.gotAt = GetTime()
-	pulseAt = camp.gotAt
-	ns.Log("sleepbag", ("Camp Benefits came %.1f s after resting by the fire"):format(camp.gotAt - camp.since))
+	CampCame("Camp Benefits")
 end, CampWanted)
 ns.Listen("CAMP_BENEFITS_DONE", function()
 	camp.since, camp.gotAt, camp.waitUp = nil, nil, true
