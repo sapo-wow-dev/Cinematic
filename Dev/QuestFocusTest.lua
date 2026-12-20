@@ -994,7 +994,43 @@ ns.TestKit.Define({
 			ns.QuestSearchRefresh()
 			local details = _G.QuestMapFrame and _G.QuestMapFrame.DetailsFrame
 			local covered
-			r:WaitFor("Point at the quest tracker, click its magnifier, type a few letters of one quest, then click that quest.", {
+			r:Set("questSearchKeepOpen", true)
+			-- (The tracker's Opacity is per Edit Mode layout: at 0 there is no
+			-- background to copy, q5f3e's case as far as its log can say.)
+			local slice = _G.ObjectiveTrackerFrame and _G.ObjectiveTrackerFrame.NineSlice
+			local function Opacity()
+				return slice and Steps.Num(slice.cinematicOwnAlpha or slice:GetAlpha())
+			end
+			r:Log("the tracker's background opacity: " .. Steps.Show(Opacity()))
+			if Opacity() == 0 then
+				r:WaitFor("Your quest tracker's background is off. In Edit Mode, click the tracker, raise Opacity to about 50%, save and close. Set it back after the test.", {
+					buttons = { { kind = "editmode" }, "Leave it off" },
+					check = function()
+						local mode = _G.EditModeManagerFrame
+						return (Opacity() or 0) > 0 and not (mode and mode:IsShown())
+					end })
+				r:Log("the tracker's background opacity now: " .. Steps.Show(Opacity()))
+			end
+			r:WaitFor("Point at the quest tracker, click its magnifier, type a few letters of one quest. Don't click the quest yet.", {
+				check = function()
+					local _, count, shown = Listed()
+					return shown and count > 0
+				end })
+			r:Sleep(0.5)
+			local _, _, _, list = Listed()
+			local panel = list and list.backing
+			local own, ours = Opacity(), panel and panel:IsVisible() and Steps.Num(panel:GetAlpha())
+			if own == 0 then
+				r:Skip("the tracker's background is off: nothing to copy")
+			else
+				r:Verdict(own ~= nil and ours and math.abs(ours - own) < 0.01,
+					("our background behind the list, gamepad UI on: opacity %s, the tracker's %s"):format(
+					Steps.Show(ours or nil), Steps.Show(own)))
+			end
+			r:Shot("the search list, gamepad UI on")
+			-- (The click and the walk after it: q1923 and q5f3e, nothing blocked.)
+			if r:Proven("q5f3e: a row clicked with the gamepad UI on, 0 blocked") then return end
+			r:WaitFor("Now click that quest.", {
 				check = function()
 					local cover = ns.QuestSearchCover()
 					if cover and cover:IsShown() and cover.row then

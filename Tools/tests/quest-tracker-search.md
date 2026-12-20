@@ -25,6 +25,7 @@ Code: UI/QuestSearch.lua, Frames.lua (ns.QuestSearchSet, ns.QuestSearchBoxHold),
 | Q20 | Does a search keep the tracker's background at the player's opacity, ending under the last match (user shots 2026-12-20)? | forever | forever yes (offline both), retail open | run qbc2b |
 | Q21 | Text size 20: are our rows the tracker's size? | forever | yes, retail open | run qbc2b |
 | Q22 | questPOI off: no round icons, as the tracker (Blizzard_ObjectiveTrackerManager CanShowPOIs) | both | offline yes; not set in game (a CVar write from us would taint) | source + offline |
+| Q23 | Gamepad UI on: background behind the search list, and a real click on a row still opens its details? | forever | yes: background at the tracker's opacity (0.61); click: Quest Log opened for a match with no tracker block, 0 blocked | runs q5f3e, q48f6 |
 
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
@@ -40,6 +41,8 @@ Code: UI/QuestSearch.lua, Frames.lua (ns.QuestSearchSet, ns.QuestSearchBoxHold),
 | qbb29 | 2026-12-19 | questfocus search box menu | Forever 27/27, 0 errors, 0 blocked (Q16 hover, Q17 QoL tab, Q18 Keep open off); shots seen; retail 28/28, 0 errors, 0 blocked, 13 shots seen | done on both games |
 | q1923 | 2026-12-19 | questpad | Forever 1/1, 0 errors, 0 blocked (Q19: a real click on a listed quest with the gamepad UI on opens its details, nothing blocked); shot seen | done |
 | qbc2b | 2026-12-20 | questfocus look | Forever 2/2, 0 errors, 0 blocked (Q20 Q21); 3 shots seen | retail not run |
+| q5f3e | 2026-12-20 | questpad | Forever 1/2: click with gamepad UI on, 0 blocked; background FAIL: the tracker's opacity was off and the test did not read it | rerun with the opacity read |
+| q48f6 | 2026-12-20 | questpad | Forever 1/1, 0 errors: background matches the tracker's 0.61 (Q23); shot seen | done |
 
 ## Reevaluation before run 4
 - Broke: that the game's own quests could be faded and moved to filter them (slow fade steps, moved copies are pictures).
