@@ -126,7 +126,8 @@ end
 
 -- 7: no letterbox up, no card draws bars of its own on the shipped look: a top bar
 -- falls to the lower third (Ticker, Danger, Triumph, a battleground's result;
--- 2026-12-16), and Entering/Leaving combat and Error messages show nothing.
+-- 2026-12-16), Entering/Leaving combat show nothing and Error messages its words
+-- alone (2026-12-20).
 -- (This save is a player from before: the update kept their bar, so the shipped look is
 -- read with its pins taken off. cardownbarupdate.lua checks the pins.)
 for _, style in ipairs({ "ticker", "danger", "triumph" }) do db["cardLookBarFallback_" .. style] = nil end
@@ -136,11 +137,15 @@ for _, id in ipairs({ "attack", "reputation", "collect", "explore", "almost", "s
 	print(("CELL cardsondefault | shipped look event=%s: %s"):format(id, tostring(value)))
 	Check(id .. ": no bar of its own with no letterbox", value == "third", tostring(value))
 end
-for _, id in ipairs({ "combatIn", "combatOut", "error" }) do
+for _, id in ipairs({ "combatIn", "combatOut" }) do
 	local value = ns.CardValue(id, "BarFallback")
 	print(("CELL cardsondefault | shipped look event=%s: %s"):format(id, tostring(value)))
 	Check(id .. ": not shown with no letterbox", value == "none", tostring(value))
 end
+
+-- (The Reset above brought the new default: Error messages' words alone, 2026-12-20.)
+Check("error: its words alone with no letterbox", ns.CardValue("error", "BarFallback") == "words",
+	tostring(ns.CardValue("error", "BarFallback")))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

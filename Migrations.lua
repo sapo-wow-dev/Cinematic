@@ -8699,6 +8699,29 @@ STEPS[#STEPS + 1] = function()
 	ns.db.cardOwnBarKeptV1 = true
 end
 
+-- The Error messages card shows with no letterbox up too: its words alone at
+-- the top (2026-12-20, Cards.lua). A player already here keeps the game's red
+-- line: No letterbox saved as "none" where it isn't saved, in the saved
+-- settings and saved profiles; not their reset points, so a profile's Reset
+-- brings the new one. A new install gets none. Once.
+-- Cost: once ever, a key in each copy.
+-- (db: the saved settings; Tools/offline/errorcard.lua hands in pretend ones.)
+function ns.ErrorCardNoBarOffForOld(db)
+	local function Keep(t)
+		if type(t) == "table" and t.cardBarFallback_error == nil then t.cardBarFallback_error = "none" end
+	end
+	Keep(db)
+	for _, saved in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Keep(saved)
+		if type(saved) == "table" then Keep(saved.settings) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.errorCardNoBarKeptV1 then return end
+	if not ns.newInstall then ns.ErrorCardNoBarOffForOld(ns.db) end
+	ns.db.errorCardNoBarKeptV1 = true
+end
+
 -- Names' sizes in whole pixels (the Name Style page, 2026-12-18): saved Size and Line2Size shares
 -- become SizePx and Line2Px, once, every profile. NameRowLook.lua.
 STEPS[#STEPS + 1] = function()

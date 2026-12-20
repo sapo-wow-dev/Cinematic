@@ -8,7 +8,9 @@
 -- the line gone, the same words again keep the card (no new one), newer
 -- words replace it, no letterbox / a bigger card / the row off leave the
 -- game's line and nothing waiting, yellow lines aren't errors, and a quest's
--- count still goes to its own card. Says PASS or FAIL per check.
+-- count still goes to its own card; with no letterbox, a new install's words
+-- alone at the top with no bar, a player from before's red line kept
+-- (2026-12-20). Says PASS or FAIL per check.
 -- (Optional first argument: another .toc to load, to run it on older code.)
 local now = 100
 local timers = {}
@@ -328,6 +330,64 @@ ns.ResetProfile()
 -- (What the Reset stores, not ns.Setting: that also asks the Cards heading's tick, off after a Reset since
 -- 5bfd869d. The user OK'd the change 2026-12-19.)
 Check("Reset of a built-in profile: on", db.cardErrorOn == true, tostring(db.cardErrorOn))
+
+-- With no letterbox up (2026-12-20): a player from before keeps the game's red
+-- line (saved as "none"); a new install and a Reset show the words alone at the
+-- top, no bar drawn.
+do
+	Check("no letterbox: the words alone to start with", ns.DEFAULTS.cardBarFallback_error == "words",
+		tostring(ns.DEFAULTS.cardBarFallback_error))
+	local old = { profiles = { Mine = {}, Theirs = { cardBarFallback_error = "bar" } },
+		profileResetPoints = { Cinema = {} } }
+	ns.ErrorCardNoBarOffForOld(old)
+	Check("player from before: kept on Don't show", old.cardBarFallback_error == "none"
+		and old.profiles.Mine.cardBarFallback_error == "none", tostring(old.cardBarFallback_error))
+	Check("...their pick stays", old.profiles.Theirs.cardBarFallback_error == "bar")
+	Check("...not in a reset point", old.profileResetPoints.Cinema.cardBarFallback_error == nil)
+	local fresh, real, was = { profiles = { Mine = {} } }, ns.db, ns.newInstall
+	ns.db, ns.newInstall = fresh, true
+	pcall(ns.RunMigrations)
+	ns.db, ns.newInstall = real, was
+	Check("new install: nothing written", fresh.errorCardNoBarKeptV1 == true and fresh.cardBarFallback_error == nil
+		and fresh.profiles.Mine.cardBarFallback_error == nil, tostring(fresh.cardBarFallback_error))
+	db.profileResetPoints.Cinema = nil
+	ns.ResetProfile()
+	Check("Reset: the words alone", db.cardBarFallback_error == "words", tostring(db.cardBarFallback_error))
+	db.cards, db.cardErrorOn = true, true
+	-- (A Reset leaves Card Vision to CineMode: outside it, the game's line.)
+	Reset()
+	letterbox, db.letterbox, ns.lastCinematic = false, false, nil
+	Red("Interrupted")
+	Advance(0.2)
+	Check("out of CineMode, Card Vision in CineMode only: the game's line", ns.Cards.Playing("error") == nil
+		and #errors.lines == 1 and db.outsideCineCards == false, tostring(db.outsideCineCards))
+	db.outsideCineCards = true
+	for _, cinema in ipairs({ false, true }) do
+		local who = cinema and "CineMode, letterbox off" or "out of CineMode"
+		Reset()
+		letterbox = false
+		db.letterbox = false
+		ns.lastCinematic = cinema or nil
+		Red("Interrupted")
+		Advance(0.2)
+		local card = ns.Cards.Playing("error")
+		Check(who .. ": the card, the game's line gone", card ~= nil and #errors.lines == 0, card and card.name or "none")
+		local slot = card and ns.Cards.Spots()[card.spot]
+		local cue = slot and slot.frame and slot.frame.cue
+		Check(who .. ": no bar drawn", cue ~= nil and cue.barSide == "TOP" and cue.ownBar == false
+			and cue.barLead == 0, cue and (tostring(cue.barSide) .. " " .. tostring(cue.ownBar)))
+		-- (One spot with no letterbox, as the other choices: never over a Zone card.)
+		Reset()
+		letterbox = false
+		ns.Cards.Fire("zone", { name = "Elwynn Forest", sub = "" }, true)
+		Advance(0.2)
+		Red("Interrupted")
+		Advance(0.2)
+		Check(who .. ": a Zone card up, the game's line stays", ns.Cards.Playing("error") == nil
+			and #errors.lines == 1 and ns.Cards.Playing("zone") ~= nil, #errors.lines)
+		pcall(ns.Cards.Cut, "zone")
+	end
+end
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

@@ -210,7 +210,7 @@ local FIELDS = {
 	{ "OffsetX", { "combatOffsetX" }, 0 },       -- moved right (left below 0), a share of the screen's width
 	{ "OffsetY", { "combatOffsetY" }, 0 },       -- ...and up, a share of its height
 	{ "BarScale", { "combatBarScale" }, 0.5 },   -- in a bar: the words' height, a share of the bar's
-	{ "BarFallback", { "combatBarFallback" }, "third" }, -- in a bar with no letterbox up: "bar" (one of its own), "third", "screen", "none" (not shown)
+	{ "BarFallback", { "combatBarFallback" }, "third" }, -- in a bar with no letterbox up: "bar" (one of its own), "words" (the same spot, no bar), "third", "screen", "none" (not shown)
 	{ "Style", { "combatStyle" }, "chapter" },   -- "title", "subtitle", "chapter" or "banner"
 	{ "Anim", { "combatAnim" }, "track" },       -- "fade", "reveal", "track", "type" or "slam"
 	{ "Font", { "combatFont" }, "general" },     -- QUEST_ITEM_FONTS (general: General's)
@@ -363,9 +363,10 @@ DEFAULTS.cardBarFallback_combatOut = "none"
 -- (...and with no edge pulse: their styles' is left for the other cards on them.)
 DEFAULTS.cardPulse_combatIn = 0
 DEFAULTS.cardPulse_combatOut = 0
--- (Error messages: the letterbox's bar only, as they; no letterbox up, the
--- game's red line stays. No pulse.)
-DEFAULTS.cardBarFallback_error = "none"
+-- (Error messages: no letterbox up, the words alone at the bar's own spot,
+-- since 2026-12-20; a player from before keeps "none", the game's red line:
+-- Migrations.lua's errorCardNoBarKeptV1. No pulse.)
+DEFAULTS.cardBarFallback_error = "words"
 DEFAULTS.cardPulse_error = 0
 
 -- (cardScale, all the cards bigger or smaller at once, is gone since

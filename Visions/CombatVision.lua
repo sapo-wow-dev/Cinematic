@@ -329,7 +329,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		size = math.max(want * look.combatBarScale, 6 * scale)
 		-- (Too wide for either side of a Mac's camera notch: smaller, Cards.lua's ShrinkToFit.)
 		if boss and boss.fit then size = math.floor(size * boss.fit) end
-		cue.ownBar = not (active and scale == 1)
+		cue.ownBar = not (active and scale == 1) and (active or look.combatBarFallback ~= "words")
 		local side = place == "top" and "TOP" or "BOTTOM"
 		local align = look.combatAlign == "left" and "LEFT" or look.combatAlign == "right" and "RIGHT" or ""
 		point, relative = align ~= "" and align or "CENTER", side .. align

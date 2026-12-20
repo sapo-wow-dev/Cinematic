@@ -225,7 +225,8 @@ ns.TestKit.Define({
 		"cardQuestDoneCenter", "loadVisions", "cardRestedOn", "cardPlace_rested", "cardBase_rested",
 		"cardAlign_rested", "cardNotchClear", "cardSleepBagOn", "cardAlign_sleepBag", "cardAlign_questProgress", "cardBase_questProgress",
 		"cardLookAlign_ticker", "cardBattlegroundOn", "cardPlace_battleground", "cardAlign_battleground",
-		"cardStyle_battleground", "styleGeneral", STREAK_OWN, unpack(SPOT_KEYS) },
+		"cardStyle_battleground", "styleGeneral", STREAK_OWN,
+		"cardBarFallback_error", "outsideCineCards", unpack(SPOT_KEYS) },
 	putBack = function()
 		if ns.FakeNotch then ns.FakeNotch(nil) end -- (the notchfit step's)
 		ns.notchFake, ns.notchKept = nil, nil -- (the notch step's stand-in notch)
@@ -795,6 +796,67 @@ ns.TestKit.Define({
 		-- in a row, game's red lines up, no card, CineMode on. Step 8 ran with
 		-- CineMode off only. The same line three times, through the game's own
 		-- event handler, in CineMode.)
+		{ key = "errornobar", title = "in CineMode, the letterbox off: the red error's words alone at the top, no bar", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set("cardErrorOn", true)
+			r:Set("cardBarFallback_error", "words") -- (a new install's; yours is saved as Don't show)
+			r:Set("outsideCineCards", false) -- (a new install's: Card Vision in CineMode)
+			r:Set("visualEffects", true)
+			local text = _G.ERR_ABILITY_COOLDOWN or "Ability is not ready yet."
+			local function Red() UIErrorsFrame:AddMessage(text, _G.RED_FONT_COLOR:GetRGB()) end
+			-- (No message kind here: the game's line found by its words.)
+			local function LineUp()
+				for _, region in ipairs({ UIErrorsFrame:GetRegions() }) do
+					if region.GetText and region:GetText() == text and ns.Flag(region:IsShown()) then return true end
+				end
+				return false
+			end
+			-- (Where the card's words are, as shares of the screen's height; nil: unreadable.)
+			local function Draw(label, up)
+				for _, id in ipairs({ "error", "questProgress", "levelUp", "zone", "subzone", "discover" }) do ns.Cards.Cut(id) end
+				r:Set("letterboxPage", up)
+				local t = GetTime()
+				r:WaitFor(nil, { check = function() return (ns.LetterboxUp() and true or false) == up and GetTime() - t > 3 or GetTime() - t > 8 end })
+				UIErrorsFrame:Clear()
+				Red()
+				-- (Read at once: a real game error right after takes the card, the
+				-- newest wins, and run q49c3 read "There is nothing to attack." as a FAIL.)
+				local now = ns.Cards.Playing("error")
+				local took = now ~= nil and now.name == text and not LineUp()
+				r:Sleep(0.6)
+				local card = ns.Cards.Playing("error")
+				local slot = card and ns.Cards.Spots()[card.spot]
+				local cue = slot and slot.frame and slot.frame.cue
+				local y = cue and ns.TestSteps.Num(cue.text:GetTop())
+				local height = y and ns.TestSteps.Num(UIParent:GetTop())
+				local share = height and y * cue.text:GetEffectiveScale() / (height * UIParent:GetEffectiveScale())
+				r:Log(("%s: CineMode %s, letterbox up %s, card %s, spot %s, words' top %s of the screen, own bar %s, bars shown %s, game's line shown %s")
+					:format(label, tostring(ns.IsCineModeOn()), tostring(ns.LetterboxUp()), tostring(card and card.name),
+						tostring(card and card.spot), share and ("%.3f"):format(share) or "unreadable",
+						tostring(cue and cue.ownBar), tostring(cue and cue.bars:IsShown()), tostring(LineUp())))
+				return card, cue, share, took
+			end
+			-- Out of CineMode first: Card Vision is CineMode's there, so the game's line.
+			local card = Draw("out of CineMode", false)
+			r:Verdict(not card and LineUp(), "out of CineMode: no card, the game's red line stays")
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local c, cue, bare, took = Draw("CineMode, letterbox off", false)
+			r:Verdict(ns.IsCineModeOn() and not ns.LetterboxUp(), "CineMode on, no letterbox")
+			r:Verdict(c and took, "the card took the words, the game's red line gone")
+			r:Verdict(cue and cue.ownBar == false and not cue.bars:IsShown(), "no bar drawn")
+			r:Verdict(bare and bare > 0.85, "the words at the top of the screen")
+			r:Shot("letterbox off: the words alone, no bar")
+			local c2, _, barred = Draw("CineMode, letterbox up", true)
+			r:Verdict(c2 and bare and barred and math.abs(bare - barred) < 0.03, "the same spot as in the letterbox")
+			r:Shot("letterbox on: the card in the bar, for the same spot")
+			ns.Cards.Cut("error")
+		end },
 		{ key = "errorcine", title = "in CineMode: \"You cannot attack that target.\" three times as the Error messages card", handsOff = true, run = function(r)
 			-- (Card Vision is Visions': left out (Load Visions unticked), no cards. Run qfe27.)
 			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")

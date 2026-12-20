@@ -73,13 +73,14 @@ Matrix.Run({
 		-- (Hidden by the box for now's state: hidden, card or not.)
 		{ "fight=yes boxIn=on", "game alpha=0" },
 		{ "fight=no boxOut=on", "game alpha=0" },
-		-- (Not hidden: the game's line, or the card with its row on and a letterbox up.)
-		{ "fight=yes boxIn=off", "game alpha=1" },
-		{ "fight=no boxOut=off", "game alpha=1" },
-		{ "card=on letterbox=up fight=yes boxIn=off", "card" },
-		{ "card=on letterbox=up fight=no boxOut=off", "card" },
+		-- (Not hidden: the card with its row on, letterbox up or not (a new
+		-- install's words alone, 2026-12-20), else the game's line.)
+		{ "card=off fight=yes boxIn=off", "game alpha=1" },
+		{ "card=off fight=no boxOut=off", "game alpha=1" },
+		{ "card=on fight=yes boxIn=off", "card" },
+		{ "card=on fight=no boxOut=off", "card" },
 		-- (The HUD off: the Error Messages tab off with it, nothing hidden. The user's OK, 2026-12-11.)
-		{ "hud=off", "game alpha=1" },
-		{ "hud=off card=on letterbox=up", "card" },
+		{ "hud=off card=off", "game alpha=1" },
+		{ "hud=off card=on", "card" },
 	},
 })

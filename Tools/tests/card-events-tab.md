@@ -62,3 +62,9 @@ Unknown: the All group placed clear after Banner, the panel Font-only and clear,
 Covers: the all step (group in view and clear, every tile lit, the list every card, Font alone, one font written to all 10, back to one type) and its shot. Offline cardspots.lua proved the scope, chips and header on both clients.
 | q14e2 | forever | 7/7 | all: All card types after Banner, every tile lit, 35 rows, Font alone, one font set on all 10 types, a tile after: one type, Size back; shot matches |
 | q234a | forever | 14/14 | spots: a bar type's panel (Top bar group, Danger): Letterbox scale, then Size, then Font, in order (new PanelOrder check) and clear; Danger now checked for Size too. Step marked proven |
+
+## Error card with no letterbox (2026-12-20)
+
+| question | status | how |
+| --- | --- | --- |
+| Q-nobar1: CineMode, letterbox off, No letterbox "Same spot, no bar": the words alone at the top, where they sit in the bar, no bar drawn, the red line gone; out of CineMode the red line stays | Forever YES: words at the top with no bar, same spot as in the bar, red line kept outside CineMode; the one FAIL was the test reading a real game error that replaced its own (card log 08:31:12.44), check fixed since | run q49c3 (errornobar, 6/1, no errors) |

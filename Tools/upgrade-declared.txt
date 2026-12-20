@@ -162,3 +162,6 @@ NEW ON combatShow.addon:djArrow | as addonFrames.djArrow above
 NEW ON enemyShow.addon:djArrow | as addonFrames.djArrow above
 DROPPED emoteVisionPlayerMenu | the right-click menu's Emote section is removed (eb2a147b, it broke controller bindings); the saved value stays and nothing reads it (the user OKd it, 2026-12-19)
 DROPPED emoteVisionMenuEmotes | as emoteVisionPlayerMenu above
+
+since v2.1.68
+UPDATE errorCardNoBarKeptV1 | writes the Error messages card's old No letterbox, "none", in live settings and saved profiles, so players keep the game's red line with no letterbox (the user OK'd the plan, 2026-12-20)
