@@ -398,6 +398,7 @@ Dev\MinimapTargetTest.lua
 Dev\MinimapDrawnTest.lua
 Dev\DruidProwlTest.lua
 Dev\SleepBagTest.lua
+Dev\CampBarTest.lua
 Dev\SimEvents.lua
 Tools\sim\recorder\SimCore.lua
 Dev\SimProbeTest.lua

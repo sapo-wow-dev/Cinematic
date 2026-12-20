@@ -6,6 +6,7 @@
 --   python -I Tools/offline/run.py Tools/offline/camptimer.lua
 local now = 1000
 local tickers = {}
+local benefitsEnd -- Camp Benefits' end on you (nil: not on you)
 -- (The ticker's own function: since 2a418e08 a file's tickers come wrapped by
 -- the profiler's timer (Modules.lua's ns.TimedFile), which keeps it as fn.)
 local function Unwrapped(fn)
@@ -26,17 +27,20 @@ local function Install()
 	GetTime = function() return now end
 	UnitAffectingCombat = function() return false end
 	InCombatLockdown = function() return false end
-	C_UnitAuras = { GetPlayerAuraBySpellID = function() return nil end }
-	-- (Only SleepingBag.lua's tickers are run: the half-second camp watch.)
+	C_UnitAuras = { GetPlayerAuraBySpellID = function(id)
+		if id == 1229741 and benefitsEnd then return { expirationTime = benefitsEnd } end
+	end }
+	-- (Only SleepingBag.lua's and Campfire.lua's half-second watches are run.)
 	C_Timer.NewTicker = function(_, fn)
 		local t = { fn = fn }
 		function t.Cancel() t.cancelled = true end
-		if debug.getinfo(Unwrapped(fn), "S").source:find("SleepingBag", 1, true) then tickers[#tickers + 1] = t end
+		local source = debug.getinfo(Unwrapped(fn), "S").source
+		if source:find("SleepingBag", 1, true) or source:find("Campfire", 1, true) then tickers[#tickers + 1] = t end
 		return t
 	end
 	-- luacheck: pop
 end
-local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", Install)
+local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", Install)
 local db = ns.db
 db.enabled, db.visions, db.cards = true, true, true
 ns.CampTimerOn = function() return true end
@@ -44,8 +48,15 @@ local resting = false
 ns.IsResting = function() return resting end
 
 local frame = ns.SleepBagState().frame
+local appeared, wasUp, otherWords = 0, false, nil
 local function Run(seconds)
 	for _ = 1, math.floor(seconds * 10 + 0.5) do
+		local s = ns.SleepBagState()
+		local isUp = s.shown and s.wanted and true or false
+		if isUp and not wasUp then appeared = appeared + 1 end
+		wasUp = isUp
+		-- (Fading out too: the line never turns into the sleeping bag's words.)
+		if s.shown and s.text and s.text ~= "" and s.text ~= "Camp Benefits" then otherWords = s.text end
 		now = now + 0.1
 		local update = frame:IsShown() and frame._scripts.OnUpdate
 		if update then update(frame, 0.1) end
@@ -101,6 +112,63 @@ Check(up and s.share == 1, ("Camp Benefits came: full: up %s, share %.2f"):forma
 Run(7)
 s = select(2, Up())
 Check(not s.wanted, ("5 s after it came: going: wanted %s"):format(tostring(s.wanted)))
+
+-- 3: sat through 10 minutes of renewals (AFK by the fire): the bar once, the
+-- card's signal once. Through Campfire.lua's own UNIT_AURA watch. (A player,
+-- 2026-12-19: "the Camp Benefits bar just flashes in and out", B105.)
+ns.HasCampBenefits = function() return true end
+local signals = 0
+ns.Listen("CAMP_BENEFITS", function() signals = signals + 1 end)
+wow.Fire("PLAYER_ENTERING_WORLD") -- (the watch's first look: not on you)
+local function Arrive()
+	benefitsEnd = now + 3600
+	wow.Fire("UNIT_AURA", "player")
+end
+local function Stand()
+	resting = false
+	Run(1)
+end
+local function Sit()
+	resting = true
+	Run(1)
+end
+Stand()
+appeared = 0
+Sit()
+for _ = 1, 10 do
+	Run(59)
+	Arrive()
+end
+Run(30)
+s = select(2, Up())
+Check(appeared == 1, ("10 minutes seated with renewals: the bar came %d time(s)"):format(appeared))
+Check(signals == 1, ("...and Camp Benefits signaled %d time(s)"):format(signals))
+Check(not s.shown, ("...gone while still seated, its updates stopped: shown %s"):format(tostring(s.shown)))
+
+-- 4: up (a jump does the same) and sat again: it shows again, once.
+Stand()
+appeared, signals = 0, 0
+Sit()
+Run(59)
+Arrive()
+Run(30)
+Check(appeared == 1 and signals == 1, ("sat again: bar %d, signal %d"):format(appeared, signals))
+
+-- 5: moved away and back to the fire: it shows again.
+ns.playerMoving = true
+resting = false
+ns.Signal("CAMPFIRE_LEFT")
+Run(2)
+ns.playerMoving = false
+appeared, signals = 0, 0
+ns.Signal("CAMPFIRE_REST", "Campfire")
+Sit()
+Run(59)
+Arrive()
+Run(30)
+Check(appeared == 1 and signals == 1, ("moved and came back: bar %d, signal %d"):format(appeared, signals))
+
+Check(otherWords == nil, ("never the sleeping bag's words on the fire's line: %s"):format(tostring(otherWords)))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end

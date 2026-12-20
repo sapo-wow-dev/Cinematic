@@ -546,7 +546,9 @@ local function Update(_, elapsed)
 		return
 	end
 	frame:SetAlpha(alpha)
-	Draw()
+	-- (Fading out with nothing left to say, a fire's timer just closed: its
+	-- last words kept, not redrawn as the bag's "Well-Rested 0/3".)
+	if test or state.inBag or camp.since then Draw() end
 end
 -- (Its loop turned off for failing: the line put away, its Test stopped, so it
 -- starts afresh. It stayed up, frozen. Audit 2026-11-25.)
@@ -631,19 +633,23 @@ function ns.SleepBagReport()
 	for _, text in ipairs(lines) do ns.Print(text) end
 end
 
--- What it holds now, for /cine debug sleepbagtest (Dev/SleepBagTest.lua).
+-- What it holds now, for /cine debug sleepbagtest (Dev/SleepBagTest.lua) and
+-- campbar (Dev/CampBarTest.lua).
 function ns.SleepBagState()
 	local allowed, why = ns.CardAllowed("sleepBag")
 	return { inBag = state.inBag, stacks = state.stacks, unread = state.unread, fullAt = fullAt,
 		savedID = ns.db and ns.db.sleepBagRestingID, learning = learn ~= nil, shown = frame:IsShown(),
 		alpha = frame:GetAlpha(), wanted = wanted, allowed = allowed, why = why, text = label:GetText(),
 		frame = frame, share = drawn.share, parts = drawn.parts, refreshWait = refreshWait == true,
-		inBar = inBar, inRow = inRow, align = align, shift = shiftNow, blocked = select(2, RowShift()) }
+		inBar = inBar, inRow = inRow, align = align, shift = shiftNow, blocked = select(2, RowShift()),
+		campByFire = camp.byFire, campSince = camp.since, campGotAt = camp.gotAt, campWaitUp = camp.waitUp }
 end
 
 -- Camp Benefits' minute by the fire: watched every half second from the
--- cursor resting on a fire till you move away. After it came (or ended),
--- you stand up first before another minute counts.
+-- cursor resting on a fire till you move away. Once a sit: after it came
+-- and showed full (or ended), you stand up first before another minute
+-- counts, so a renewal while you stay sat never brings the line back (B105,
+-- 2026-12-20: "it just flashes in and out").
 -- (Kept as a poll, event audit 2026-12-07: only while by a fire (CAMPFIRE_REST
 -- to CAMPFIRE_LEFT), one call of our own a look. No event: ns.IsResting is
 -- Camera.lua's own emote state (sit, kneel, lie down), which sends no signal
@@ -664,6 +670,8 @@ local function CampWatch()
 	elseif not resting and camp.since and not camp.gotAt then
 		ns.Log("sleepbag", ("up after %.0f s by the fire, before Camp Benefits"):format(GetTime() - camp.since))
 		camp.since = nil
+	elseif camp.gotAt and GetTime() - camp.gotAt > FULL_HOLD then
+		camp.since, camp.gotAt, camp.waitUp = nil, nil, true
 	elseif camp.since and not camp.gotAt and GetTime() - camp.since > CAMP_GIVE_UP then
 		-- (No Camp Benefits after its minute and more: put away, not held at
 		-- 98% while you sit. Next time from empty, once you're up. 2026-12-03:
@@ -687,7 +695,7 @@ ns.Listen("CAMPFIRE_REST", function()
 end, CampWanted)
 ns.Listen("CAMPFIRE_LEFT", CampStop, CampWanted)
 ns.Listen("CAMP_BENEFITS", function()
-	if not camp.since then return end
+	if not camp.since or camp.gotAt then return end
 	camp.gotAt = GetTime()
 	pulseAt = camp.gotAt
 	ns.Log("sleepbag", ("Camp Benefits came %.1f s after resting by the fire"):format(camp.gotAt - camp.since))

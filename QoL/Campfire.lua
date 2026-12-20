@@ -710,7 +710,9 @@ end)
 -- renews it if you have it already. As it arrives, or its end moves later,
 -- CAMP_BENEFITS (Emote Vision's card: a Stand button, so you get up when you
 -- choose), only while you still sit, kneel or lie there. Not as you log in or
--- reload with it already on you. Then CAMP_BENEFITS_DONE once you're up or moving.
+-- reload with it already on you. Then CAMP_BENEFITS_DONE once you're up or
+-- moving, or two minutes on. Once a sit: a renewal while you stay sat
+-- signals nothing (B105, 2026-12-20).
 local CAMP_BENEFITS = 1229741 -- Camp Benefits' spell ID
 local RENEWED = 5 -- seconds its end must move later by to count as renewed
 local campBenefitsName -- (by name where the game can't look up an aura by ID)
@@ -765,14 +767,19 @@ local function CampBenefits()
 	return false
 end
 
--- After CAMP_BENEFITS: watched every half second till you're up or moving.
-local campWatch -- { ticker, sat = sitting as it came }
-local function StopCampWatch(why)
-	if not campWatch then return end
-	campWatch.ticker:Cancel()
-	campWatch = nil
+-- After CAMP_BENEFITS: watched every half second till you're up or moving,
+-- past its DONE too: that's what lets the next sit signal again.
+local campWatch -- { ticker, at = when it came, done = CAMP_BENEFITS_DONE sent }
+local function CampDone(why)
+	if campWatch.done then return end
+	campWatch.done = true
 	ns.Log("campfire", "CAMP_BENEFITS_DONE: " .. why)
 	ns.Signal("CAMP_BENEFITS_DONE")
+end
+local function StopCampWatch(why)
+	CampDone(why)
+	campWatch.ticker:Cancel()
+	campWatch = nil
 end
 local function WatchStandUp()
 	if ns.playerMoving then
@@ -780,7 +787,7 @@ local function WatchStandUp()
 	elseif not (ns.IsResting and ns.IsResting()) then
 		StopCampWatch("stood up")
 	elseif GetTime() - campWatch.at > 120 then
-		StopCampWatch("two minutes on")
+		CampDone("two minutes on")
 	end
 end
 
@@ -806,8 +813,7 @@ campWatcher:SetScript("OnEvent", ns.Profiled("UNIT_AURA (camp benefits)", functi
 	if gained and not resting then
 		ns.Log("campfire", "Camp Benefits gained but not resting (sat, knelt or lay, not moved since): no card")
 	end
-	if gained and resting and ns.SignalWanted("CAMP_BENEFITS") then
-		if campWatch then campWatch.ticker:Cancel() end
+	if gained and resting and not campWatch and ns.SignalWanted("CAMP_BENEFITS") then
 		campWatch = { at = GetTime() }
 		campWatch.ticker = C_Timer.NewTicker(0.5, WatchStandUp)
 		ns.Signal("CAMP_BENEFITS")
