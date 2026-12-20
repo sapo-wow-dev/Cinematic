@@ -74,6 +74,29 @@ return {
     source = "test queue q9221, /cine debug radialprobe, Forever, 2026-12-20",
   },
   {
+    id = "radial-hide-interact-target-forbidden",
+    status = "fixed",
+    title = "SetPreferredGamepadInteractTarget() forbidden when our test hid the game's gamepad menu (Forever)",
+    match = { all = { "SetPreferredGamepadInteractTarget", "GamepadRadial.lua]:572" } },
+    why = {
+      call = "MainActionBarFrame UpdateInteractIcons -> SetPreferredGamepadInteractTarget, refused: the call chain started in our code",
+      caller = "Dev/MenuWheelPadTest.lua's compare step ended with GamepadRadial:Hide() from the kit's coroutine (resume)",
+      path = "Hide -> OnHide (GamepadRadial.lua:572) -> DeactivateBindingGroup -> InputBindingManager RemoveSet -> UpdateInteractIcons (x1, run qe3c7, 2026-12-20 17:14:36). The game's close code runs under the taint of the addon call that hid it",
+      rule = "a gamepad menu shown or hidden from addon code leaves taint (rule forever.gamepad.radial-forced-from-addon)",
+      pattern = "hiding one of the game's secure-driven frames from our code",
+    },
+    dont = "Never call GamepadRadial:Hide() from addon code; let the Reload end a forced menu.",
+    fix = "2026-12-20: the compare step no longer hides it; the Reload at its end clears it",
+    check = { pattern = [[GamepadRadial:Hide\(]], allow = { "Dev/RadialProbeTest.lua" } },
+    seen = { "2026-12-20" },
+    example = [[17:14:36.26 forbidden: CinematicDev: SetPreferredGamepadInteractTarget() (out of combat)
+[Blizzard_GamepadActionBars/MainActionBarFrame.lua]:373: in function 'UpdateInteractIcons'
+[Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua]:190: in function 'RemoveSet'
+[Blizzard_Gamepad/UI/Radials/GamepadRadial.lua]:572: in function <...GamepadRadial.lua:567>
+[CinematicDev/Dev/TestKit.lua]:1817: in function 'Resume']],
+    source = "test queue qe3c7, /cine debug wheelpad, Forever, 2026-12-20",
+  },
+  {
     id = "freelook-probe-fight-binding",
     status = "fixed",
     title = "Blocked in a fight: the free look probe changed a mouse button's job while turning (CursorDriverTest.lua StopLook)",

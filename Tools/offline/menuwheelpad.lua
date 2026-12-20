@@ -47,10 +47,11 @@ check(key["type-p2s1"] == "macro" and key["macrotext-p2s1"] == "/click MainMenuB
 check(area["type-p2s3"] == "click" and area["clickbutton-p2s3"] == _G.CharacterMicroButton,
 	"Character: its micro button, the catcher too")
 check(key["clickbutton-p2s7"] == ns.MenuWheelGameMenuButton(), "Game Menu: our opener")
-check(key["type-p2s6"] == nil and key["type-p1s6"] == nil and key["type-p3s5"] == nil,
-	"Chat, View Buffs and PvP do nothing")
+check(key["type-p2s6"] == "macro" and key["macrotext-p2s6"] == "/run ChatFrame_OpenChat('')", "Chat: opens the chat box")
+check(key["type-p3s5"] == "macro" and key["macrotext-p3s5"] == "/pvp", "PvP: the typed /pvp")
+check(key["type-p1s6"] == nil and key["type-p1s7"] == nil, "View Buffs and Minimap Settings are left out")
 check(key["macrotext-p1s5"] == "/click QuickJoinToastButton", "Social: the chat's button")
-check(#ns.MenuWheelPreview() == 15, "the page's preview has all 15")
+check(#ns.MenuWheelPreview() == 17, "the page's preview has all 17")
 
 -- The snippets, as the game would run them.
 local file = assert(io.open("QoL/MenuWheel.lua", "rb"))
@@ -119,6 +120,36 @@ for page = 1, 3 do
 	local ok, err = pcall(function() wheel:GetScript("OnUpdate")(wheel, 0.3) end)
 	check(ok, "page " .. page .. " draws" .. (ok and "" or ": " .. tostring(err)))
 end
+
+-- Where the icons sit, the game's way: the place's middle (150 on the axes,
+-- 112 on the diagonals), less 50 times the icon's fit (57 over its art:
+-- 100 x 128 here) along the place's angle.
+attrs.page = 2
+local pad = ns.MenuWheelPadFrame()
+local put = {}
+for i = 1, 8 do
+	rawset(pad.places[i].icon, "SetPoint", function(_, _, _, _, x, y) put[i] = { x, y } end)
+end
+attrs.page = 1 -- (the art draws again when the page changes)
+wheel:GetScript("OnUpdate")(wheel, 0.3)
+attrs.page = 2
+wheel:GetScript("OnUpdate")(wheel, 0.3)
+local fit = math.min(57 / 100, 57 / 128)
+local far = 0
+for i = 1, 8 do
+	local x, y = unpack(put[i] or { 0, 0 })
+	local angle = math.rad((i - 1) * 45)
+	local seg = i % 2 == 1 and 150 or 112
+	local wantX = (i % 2 == 1 and 150 * math.cos(angle) or seg * (math.cos(angle) > 0 and 1 or -1))
+		- 50 * fit * math.cos(angle)
+	local wantY = (i % 2 == 1 and 150 * math.sin(angle) or seg * (math.sin(angle) > 0 and 1 or -1))
+		- 50 * fit * math.sin(angle)
+	if pad.places[i].icon:IsShown() and (math.abs(x - wantX) > 0.01 or math.abs(y - wantY) > 0.01) then
+		far = far + 1
+		print(("  place %d at %.2f, %.2f, want %.2f, %.2f"):format(i, x, y, wantX, wantY))
+	end
+end
+check(far == 0, "every drawn icon sits where the game puts it (" .. far .. " off)")
 wheel:Hide()
 
 ns.db.menuWheelPad = false

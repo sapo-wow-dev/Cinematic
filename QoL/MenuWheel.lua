@@ -69,8 +69,11 @@ local HUB_LIT = { 0.45, 0.36, 0.12, 0.6 }
 -- The gamepad menu's look. Its pages (left, middle, right) and places are the
 -- game's (GamepadRadial.lua): place 1 east, the rest counter-clockwise. A
 -- place opens by clicking its button (macro: by /click, for one that isn't a
--- micro button). Left out, with no secure way to do them: Chat, View Buffs,
--- Minimap Settings, PvP.
+-- micro button; text: by that macro line: Chat opens the chat box (q: a bare
+-- /s did nothing), PvP is /pvp). Left out: View
+-- Buffs (it only focuses the gamepad cursor), Minimap Settings (its menu
+-- doesn't open from a secure click), and the legends (LB/RB, d-pad bar),
+-- which are for a controller.
 local PAGER = "CinematicMenuWheelPager" -- the mouse wheel clicks this
 local PAD_ATLAS = "gamepad-radial-menu-"
 local PAD_ICON = "gamepad-radial-icon-"
@@ -93,16 +96,26 @@ local PAD_PAGES = {
 		[3] = { name = "CharacterMicroButton", icon = "character", label = "CHARACTER" },
 		[4] = { name = "TalentMicroButton", icon = "talents", label = "TALENTS" },
 		[5] = { name = "QuestLogMicroButton", icon = "quests", label = "QUEST_MAPS" },
+		[6] = { text = "/run ChatFrame_OpenChat('')", icon = "chat", label = "CHAT" },
 		[7] = { name = "MainMenuMicroButton", gameMenu = true, icon = "gamemenu", label = "GAME_MENU" },
 		[8] = { name = "SpellbookMicroButton", icon = "spellbook", label = "SPELLBOOK" },
 	},
 	{
 		[1] = { name = "TimeManagerClockButton", macro = true, icon = "stopwatch", label = "CLOCK" },
 		[2] = { name = "GameTimeFrame", macro = true, icon = "calendar", label = "CALENDAR" },
+		[5] = { text = "/pvp", atlas = "Crosshair_PVP_128", label = "PVP" },
 	},
 }
 -- (Where each name sits from its icon, by place: the game's.)
 local PAD_TEXT = { { 60, 0 }, { 30, 45 }, { 0, 60 }, { -30, 45 }, { -60, 0 }, { -30, -45 }, { 0, -60 }, { 30, -45 } }
+-- Each place's middle from the art's: the game's (the diagonals' 112 is its
+-- own number, not 150 at 45 degrees). Its icon sits PAD_PULL toward the
+-- middle from there, and that pull is scaled by the icon's own fit (57 over
+-- its art): the game's SegmentIcon:SetScale.
+local PAD_SEG = { { 150, 0 }, { 112, 112 }, { 0, 150 }, { -112, 112 }, { -150, 0 }, { -112, -112 }, { 0, -150 }, { 112, -112 } }
+local PAD_PULL = 50
+-- A place with no button of its own (a typed command) is always usable.
+local PAD_ALWAYS = { IsEnabled = function() return true end }
 
 local wheel, disc, hub, centerText, stateText, keyButton, area, gameMenuButton, pager
 local padFrame           -- the gamepad look's art, made the first time it's on
@@ -197,6 +210,13 @@ local function PadPlace(i)
 	return math.cos(angle), math.sin(angle)
 end
 
+-- Where a place's icon sits from the art's middle, for the icon's fit scale
+-- (the game's: its middle, less the pull along the place's own angle).
+local function PadIconAt(i, scale)
+	local x, y = PadPlace(i)
+	return PAD_SEG[i][1] - PAD_PULL * scale * x, PAD_SEG[i][2] - PAD_PULL * scale * y
+end
+
 local function PadSound(key)
 	local sound = SOUNDKIT and SOUNDKIT[key]
 	if sound then
@@ -273,12 +293,14 @@ local function PadDraw(page)
 	for i, segment in ipairs(padFrame.places) do
 		local item = padShown[page][i]
 		if item then
-			local atlas = PAD_ICON .. item.icon
+			local atlas = item.atlas or (PAD_ICON .. item.icon)
 			local info = C_Texture.GetAtlasInfo(atlas)
 			if info and info.width > 0 and info.height > 0 then
 				local scale = math.min(57 / info.width, 57 / info.height)
 				segment.icon:SetAtlas(atlas)
 				segment.icon:SetSize(info.width * scale, info.height * scale)
+				segment.icon:ClearAllPoints()
+				segment.icon:SetPoint("CENTER", padFrame, "CENTER", PadIconAt(i, scale))
 			end
 			segment.text:SetText(item.title)
 			PadState(i, item)
@@ -369,7 +391,8 @@ local function PadMake()
 		texture:SetAtlas(PAD_ATLAS .. atlas, native)
 		return texture
 	end
-	Art("wheelbg", -3, true):SetPoint("CENTER")
+	padFrame.bg = Art("wheelbg", -3, true)
+	padFrame.bg:SetPoint("CENTER")
 	padFrame.light = Art("selected", -2, true)
 	padFrame.light:Hide()
 	local header = padFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -389,7 +412,7 @@ local function PadMake()
 		off:SetPoint("CENTER", 150 * x, 150 * y)
 		off:SetRotation(math.rad((i - 1) * 45 - 270))
 		local icon = padFrame:CreateTexture(nil, "OVERLAY", nil, 1)
-		icon:SetPoint("CENTER", 100 * x, 100 * y)
+		icon:SetPoint("CENTER", PadIconAt(i, 0.45))
 		local text = padFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		text:SetSize(80, 40)
 		text:SetPoint("CENTER", icon, "CENTER", PAD_TEXT[i][1], PAD_TEXT[i][2])
@@ -401,7 +424,9 @@ end
 -- button).
 local function PadAttributes(key, item)
 	local kind, target, text
-	if item and item.macro then
+	if item and item.text then
+		kind, text = "macro", item.text
+	elseif item and item.macro then
 		kind, text = "macro", "/click " .. item.name
 	elseif item then
 		kind, target = "click", item.gameMenu and gameMenuButton or item.button
@@ -415,7 +440,10 @@ end
 
 local function PadTitle(item)
 	local title = _G["RADIAL_LABEL_" .. item.label]
-	return type(title) == "string" and title or ButtonLabel(item.button, item)
+	if type(title) == "string" then
+		return title
+	end
+	return item.text and item.label or ButtonLabel(item.button, item)
 end
 
 -- The gamepad menu's places the game has buttons for, by page and place.
@@ -424,11 +452,14 @@ local function PadList()
 	for p, entries in ipairs(PAD_PAGES) do
 		pages[p] = {}
 		for i, entry in pairs(entries) do
-			local button = _G[entry.name]
-			-- (A micro button the client keeps off its bar stays out.)
-			if type(button) == "table" and (entry.macro or ns.Flag(button:IsShown())) then
+			local button = entry.text and PAD_ALWAYS or _G[entry.name]
+			-- (A micro button the client keeps off its bar stays out, and a
+			-- place whose art this client lacks.)
+			local art = not entry.atlas or C_Texture.GetAtlasInfo(entry.atlas)
+			if type(button) == "table" and art and (entry.macro or entry.text or ns.Flag(button:IsShown())) then
 				local item = { name = entry.name, macro = entry.macro, gameMenu = entry.gameMenu,
-					icon = entry.icon, label = entry.label, button = button }
+					icon = entry.icon, label = entry.label, button = button,
+					text = entry.text, atlas = entry.atlas }
 				item.title = PadTitle(item)
 				pages[p][i] = item
 			end
@@ -580,6 +611,9 @@ gameMenuButton:SetScript("OnClick", function()
 end)
 -- (For /cine debug padclose wheel: the game menu slot's button, clicked as the wheel does.)
 function ns.MenuWheelGameMenuButton() return gameMenuButton end
+-- (For /cine debug wheelpad: the gamepad look's art and its eight places, to
+-- measure against the game's own.)
+function ns.MenuWheelPadFrame() return padFrame end
 
 -- The wheel (secure, so the snippets can show, place and hide it in a fight;
 -- outside UIParent, so it shows with the UI hidden): icons round a dark
@@ -892,7 +926,7 @@ function ns.MenuWheelPreview()
 				if item then
 					list[#list + 1] = { label = item.title, Paint = function(icon, under)
 						under:Hide()
-						icon:SetAtlas(PAD_ICON .. item.icon)
+						icon:SetAtlas(item.atlas or (PAD_ICON .. item.icon))
 					end }
 				end
 			end
