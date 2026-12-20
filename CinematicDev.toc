@@ -382,6 +382,7 @@ Dev\FlightTraceTest.lua
 Dev\FlightEstimateTest.lua
 Dev\TintZoneDumpTest.lua
 Dev\SecretProbeTest.lua
+Dev\SecretNamesTest.lua
 Dev\HitActionTest.lua
 Dev\PrivateAurasTest.lua
 Dev\OverlayStackTest.lua

@@ -86,3 +86,9 @@ needs its own design, so it is not included above.
 - Helpers: one `issecretvalue` call per name read, no garbage. The frame scan reads one name per child,
   so the added cost is that many C calls per scan; measured with Tools/perf in step 3.
 - Lint: offline only, under a second. Nothing in game.
+
+## Step 7 result (2026-12-20, run qb3e2)
+
+Secret GetDebugName is common on parts (111 out of a fight, 21 in one), including Blizzard's own aura,
+nameplate and combat text frames; GetName was secret on none. No error with CineMode on.
+So FadeDetached's fix was needed, and N1-N3's guards are caution only. Details: Tools/tests/secret-names.md.
