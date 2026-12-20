@@ -213,6 +213,7 @@ local DEFAULTS = {
 	questSearch = false,        -- the Quest Log's search box also filters the tracker (needs questSearchBox)
 	questSearchBox = false,     -- a search box of our own on the quest tracker's header (UI/QuestSearch.lua)
 	questSearchKeepOpen = true, -- the tracker stays up while a search has text (off: it fades as usual)
+	questSearchAll = true,      -- a search also lists the quests you aren't tracking, under their own line
 	questRevealTime = 8,        -- seconds a reveal keeps the tracker up, in place of the mouseover time (0 = off)
 	-- Party & Raid's Show Advanced (2026-12-13): which changes to your group are the
 	-- Hover Groups' Group joins or leaves event. All on: as it was before the page.

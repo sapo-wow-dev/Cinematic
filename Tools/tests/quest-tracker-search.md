@@ -26,6 +26,8 @@ Code: UI/QuestSearch.lua, Frames.lua (ns.QuestSearchSet, ns.QuestSearchBoxHold),
 | Q21 | Text size 20: are our rows the tracker's size? | forever | yes, retail open | run qbc2b |
 | Q22 | questPOI off: no round icons, as the tracker (Blizzard_ObjectiveTrackerManager CanShowPOIs) | both | offline yes; not set in game (a CVar write from us would taint) | source + offline |
 | Q23 | Gamepad UI on: background behind the search list, and a real click on a row still opens its details? | forever | yes: background at the tracker's opacity (0.61); click: Quest Log opened for a match with no tracker block, 0 blocked | runs q5f3e, q48f6 |
+| Q24 | Include untracked quests (questSearchAll, on by default): a quest of the log you aren't tracking is listed under a Not tracked line, tracked ones first, not with the box off; the QoL tab's four boxes grey right, nothing over them | forever | offline yes (both clients, 5 checks); in game open | run questfocus all menu |
+| Q25 | Does a click on an untracked row open its details (QuestMapFrame_OpenToQuestDetails with no watch)? Gamepad: only the Quest Log button (no block) | forever | open, a hand click (not in this run: hands off) | later |
 
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |

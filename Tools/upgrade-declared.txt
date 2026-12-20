@@ -168,3 +168,5 @@ UPDATE errorCardNoBarKeptV1 | writes the Error messages card's old No letterbox,
 UPDATE kbLayoutKeptV1 | French game only, live and saved profiles with the Keyboard Map on and no layout picked: US is written in, so they keep the keys they see now (the user OKd it, 2026-12-20)
 UPDATE smartRowOffV1 | v2.1.67 made the Smart marks show for players whose old Show in row could show nothing: Smart goes off once for them (live, saved profiles, reset points, backups), Always, a tick, a rule or the Cinema nameplates module keep it (the user asked for the fix, 2026-12-20)
 CHANGED plateMarks: true -> false | smartRowOffV1 above
+since v2.1.69
+NEW ON questSearchAll | Quest tracker search: Include untracked quests starts on; a search of the quest tracker (only with Search box in quest tracker on, off by default) also lists the quests you are not tracking, under a Not tracked line (the user, 2026-12-20: "on by default")

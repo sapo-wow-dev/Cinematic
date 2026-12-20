@@ -504,6 +504,41 @@ do
 	a, b = Alphas()
 	Check(not list.frame.shown and a == 1 and b == 1, "Quest Log box emptied: all back")
 
+	-- 6b. Quests you aren't tracking (questSearchAll): listed after the tracked,
+	-- under a line; the log's hidden ones never; the switch off = tracked only.
+	local function Entry(id)
+		for _, q in ipairs(log) do if q.questID == id then return q end end
+	end
+	local was = { Entry(1005).title, Entry(1006).title, Entry(1008).title }
+	Entry(1005).title, Entry(1006).title, Entry(1008).title = "Zebra hunt", "Zebra pelts", "Zebra trap"
+	Entry(1008).isHidden = true
+	local untracked = { [1006] = true, [1008] = true }
+	C_QuestLog.GetQuestWatchType = function(id) if not untracked[id] then return 0 end end
+	T.wow.Fire("QUEST_WATCH_LIST_CHANGED") -- (the texts built again)
+	box:Type("zebra")
+	Check(list.frame.shown and list.count == 2 and list.rows[1].questID == 1005 and list.rows[2].questID == 1006,
+		"untracked: after the tracked, the log's hidden one left out (" .. tostring(list.count) .. " rows)")
+	Check(list.sep.shown and list.sep.text == ns.L["Not tracked"], "untracked: the Not tracked line is up")
+	box:Type("zebra hunt")
+	Check(list.count == 1 and not list.sep.shown, "only tracked ones match: no Not tracked line")
+	box:Type("zebra")
+	ns.db.questSearchAll = false
+	ns.QuestSearchRefresh()
+	Check(list.count == 1 and list.rows[1].questID == 1005 and not list.sep.shown,
+		"Include untracked off: the tracked one only")
+	box:Type("pelts")
+	Check(list.count == 0 and list.none.shown and list.none.text == ns.L["No tracked quest matches"],
+		"Include untracked off: an untracked quest finds nothing, said as before")
+	ns.db.questSearchAll = true
+	ns.QuestSearchRefresh()
+	Check(list.count == 1 and list.rows[1].questID == 1006 and list.sep.shown and list.none.text == ns.L["No quest matches"],
+		"Include untracked back on: it is found, alone under the line")
+	Entry(1005).title, Entry(1006).title, Entry(1008).title = was[1], was[2], was[3]
+	Entry(1008).isHidden = nil
+	C_QuestLog.GetQuestWatchType = function() return 0 end
+	T.wow.Fire("QUEST_WATCH_LIST_CHANGED")
+	box:Type("")
+
 	-- 7. The log search is the box's sub option; Keep open while filtered.
 	ns.db.questSearchBox = false
 	ns.QuestSearchRefresh()

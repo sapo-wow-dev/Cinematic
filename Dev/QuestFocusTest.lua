@@ -265,12 +265,12 @@ ns.TestKit.Define({
 	name = "questfocus",
 	key = "questFocus",
 	title = "Quest focus test",
-	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3; search: the Quest Log's search box, hands off, 4, and the box on the tracker's header and its list, two clicks and a few letters, 5; its background and text size, hands off, 7)",
+	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3; search: the Quest Log's search box, hands off, 4, and the box on the tracker's header and its list, two clicks and a few letters, 5; its background and text size, hands off, 7; a quest you aren't tracking found, hands off, 8: questfocus all)",
 	needs = "Quests in your tracker with mobs to kill for them (search: 2 or more quests in the tracker, out of combat; retail: a Campaign one and a Quests one)",
 	gamepad = false, -- (every step looks at the tracker and the map with the mouse)
 	settings = { "questRevealOnProgress", "questRevealOnAccept", "questRevealOnScenario", "questRevealOnlyThat",
 		"questRevealCollapse", "questProgressCalm", "questAcceptCalm", "questRevealTime", "calmTime", "questSearch",
-		"questSearchBox", "questSearchKeepOpen", "handleQuests" },
+		"questSearchBox", "questSearchKeepOpen", "questSearchAll", "handleQuests" },
 	files = { "Frames.lua", "UI/QuestStandIn.lua", "UI/QuestSearch.lua" },
 	context = function()
 		local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
@@ -764,11 +764,14 @@ local _, count, shown, list = Listed()
 		end },
 		-- (Self-running: the Quest Tracker's QoL tab in each switch state, the user, 2026-12-19.)
 		{ key = "menu", title = "the Quest Tracker's QoL tab", seconds = 25, handsOff = true, run = function(r)
-			if not Search(r) and not Numbered(r) then return r:Skip("questfocus menu search runs this") end
+			if not Search(r) and not Numbered(r) and not (r.arg or ""):find("menu") then
+				return r:Skip("questfocus menu runs this")
+			end
 			if not (_G.QuestScrollFrame and ns.OpenOptions and _G.SettingsPanel) then return r:Skip("no QoL tab here") end
 			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
 			local L = ns.L
-			local names = { L["Search box in quest tracker"], L["Keep open while filtered"], L["Follow the quest log search"] }
+			local names = { L["Search box in quest tracker"], L["Include untracked quests"],
+				L["Keep open while filtered"], L["Follow the quest log search"] }
 			-- (The boxes on screen, by their labels.)
 			local function Find(frame, found)
 				local text = frame.Text or frame.text
@@ -788,21 +791,22 @@ local _, count, shown, list = Listed()
 				local ok, err = pcall(ns.OpenOptions, "Quest QoL")
 				r:Sleep(1)
 				local found, hit = Find(_G.SettingsPanel, {}), {}
-				for i = 1, 3 do
+				for i = 1, 4 do
 					if found[i] then
 						for _, other in ipairs(r:Overlaps(found[i], _G.SettingsPanel)) do hit[#hit + 1] = other end
 					end
 				end
-				local seen = found[1] and found[2] and found[3]
+				local seen = found[1] and found[2] and found[3] and found[4]
 				local live = state[2] and state[3]
 				local greys = seen and (found[2]:IsEnabled() and true or false) == live
 					and (found[3]:IsEnabled() and true or false) == live
+					and (found[4]:IsEnabled() and true or false) == live
 				if state[3] then
-					r:Verdict(ok and seen and greys and #hit == 0, ("%s: opened %s, three boxes %s, sub options %s, over them %s")
+					r:Verdict(ok and seen and greys and #hit == 0, ("%s: opened %s, four boxes %s, sub options %s, over them %s")
 						:format(state[1], tostring(ok or err), tostring(seen and true or false),
 						greys and "right" or "wrong", #hit == 0 and "nothing" or table.concat(hit, ", ")))
 				else
-					r:Log(("%s: opened %s, three boxes %s"):format(state[1], tostring(ok or err), tostring(seen and true or false)))
+					r:Log(("%s: opened %s, four boxes %s"):format(state[1], tostring(ok or err), tostring(seen and true or false)))
 				end
 				r:Shot("QoL tab, " .. state[1], { behind = _G.SettingsPanel })
 			end
@@ -879,6 +883,94 @@ local _, count, shown, list = Listed()
 			r:Sleep(1)
 			Judge("text size 20", 20)
 			r:Shot("look 3: text size 20")
+			unforce()
+			r:Sleep(0.5)
+		end },
+		-- (Self-running, hands off: a quest of the log that isn't tracked, searched for by its name:
+		-- listed under the Not tracked line with Include untracked quests on, not with it off.
+		-- Asked by name: questfocus all.)
+		{ key = "all", title = "the search finds a quest you aren't tracking", seconds = 20,
+			handsOff = true, run = function(r)
+			if not ((r.arg or ""):find("all") or Numbered(r)) then return r:Skip("questfocus all runs this") end
+			local Steps = ns.TestSteps
+			local log = C_QuestLog
+			if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestWatchType and ns.QuestSearchBar) then
+				return r:Skip("no quest log API or search box here")
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			local id, name
+			for i = 1, log.GetNumQuestLogEntries() do
+				local info = log.GetInfo(i)
+				local qid = info and not info.isHeader and info.questID
+				if type(qid) == "number" and not (issecretvalue and issecretvalue(qid)) and not info.isHidden
+					and not info.isTask and log.GetQuestWatchType(qid) == nil
+					and type(info.title) == "string" and not (issecretvalue and issecretvalue(info.title)) then
+					id, name = qid, info.title
+					break
+				end
+			end
+			-- (Every quest tracked: one is untracked for the run and tracked again, as it was.)
+			local retrack, retype
+			if not id and log.GetNumQuestWatches and log.RemoveQuestWatch and log.AddQuestWatch then
+				local arrow = _G.C_SuperTrack and _G.C_SuperTrack.GetSuperTrackedQuestID
+				local pointed = arrow and arrow()
+				for i = 1, log.GetNumQuestWatches() do
+					local qid = log.GetQuestIDForQuestWatchIndex(i)
+					local title = qid and log.GetTitleForQuestID(qid)
+					if type(qid) == "number" and qid ~= pointed and type(title) == "string"
+						and not (issecretvalue and (issecretvalue(qid) or issecretvalue(title))) then
+						id, name, retrack, retype = qid, title, qid, log.GetQuestWatchType(qid)
+						break
+					end
+				end
+			end
+			if not id then return r:Skip("every quest in your log is tracked, and none could be untracked here") end
+			r:Log(("an untracked quest: %d, %s%s"):format(id, name, retrack and " (untracked by this step)" or ""))
+			if not Steps.Cine(r, true) then return end
+			if retrack then
+				unforce = function()
+					unforce = nil
+					log.AddQuestWatch(retrack, retype)
+				end
+				log.RemoveQuestWatch(retrack)
+				r:Sleep(1)
+				r:Log("watched again: " .. tostring(log.GetQuestWatchType(retrack) ~= nil))
+			end
+			r:Set("questSearchBox", true)
+			r:Set("questSearchAll", true)
+			ns.QuestSearchRefresh()
+			local bar = ns.QuestSearchBar()
+			if not bar then return r:Fail("no box made") end
+			local undo = unforce
+			unforce = function()
+				unforce = nil
+				bar.box:GetScript("OnEscapePressed")(bar.box)
+				if undo then undo() end
+			end
+			r:Prompt("Hands off: the search looks for a quest you aren't tracking.", nil, 15, nil, true)
+			bar.button:Click()
+			bar.box:SetText(name)
+			r:Sleep(1.5)
+			local function Listed()
+				local list = ns.QuestSearchList()
+				local found = false
+				for i = 1, list and list.count or 0 do
+					if list.rows[i].questID == id then found = true end
+				end
+				return found, list
+			end
+			local found, list = Listed()
+			r:Verdict(found and list.sep:IsShown(),
+				("Include untracked on: %s listed %s, the Not tracked line %s"):format(name, tostring(found),
+				tostring(list and list.sep:IsShown())))
+			r:Shot("all 1: the untracked quest, under its line")
+			r:Set("questSearchAll", false)
+			ns.QuestSearchRefresh()
+			r:Sleep(1)
+			found, list = Listed()
+			r:Verdict(not found and not list.sep:IsShown(),
+				("Include untracked off: %s listed %s"):format(name, tostring(found)))
+			r:Shot("all 2: off, nothing for it")
 			unforce()
 			r:Sleep(0.5)
 		end },

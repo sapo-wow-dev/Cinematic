@@ -20342,11 +20342,17 @@ function ns.CreateQuestQoLPanel()
 	local box = Check(content, "questSearchBox", L["Search box in quest tracker"],
 		L["A magnifier on the tracker's header opens a box that lists just the matching quests."])
 	box:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", 0, -14)
-	box:HookScript("OnClick", function() Changed() Refresh() end) -- (greys the two below)
+	box:HookScript("OnClick", function() Changed() Refresh() end) -- (greys the three below)
+
+	local all = Check(content, "questSearchAll", L["Include untracked quests"],
+		L["Searches also list quests you aren't tracking."])
+	all:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 16, -2)
+	all:HookScript("OnClick", Changed)
+	GreyUnless(all, function(db) return db.questSearchBox end)
 
 	local keep = Check(content, "questSearchKeepOpen", L["Keep open while filtered"],
 		L["The tracker stays up while the search has text."])
-	keep:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 16, -2)
+	keep:SetPoint("TOPLEFT", all, "BOTTOMLEFT", 0, -2)
 	keep:HookScript("OnClick", Changed)
 	GreyUnless(keep, function(db) return db.questSearchBox end)
 

@@ -1,6 +1,7 @@
 -- Cinematic: the quest tracker follows the Quest Log's search box (Map & Quest
 -- Log, "Search Quest Log"; Quest tracker page, Follow the quest log search).
--- Typing there lists the matching tracked quests in a list of our own on the
+-- Typing there lists the matching quests (tracked first, the others under a
+-- "Not tracked" line, with Include untracked quests on) in a list of our own on the
 -- tracker, the game's quests faded out under it (Frames.lua
 -- ns.QuestSearchSet), until the box is empty. The game's quests are never
 -- moved: every match shows whatever the tracker had room for or has
@@ -155,6 +156,7 @@ local function Build()
 	dirty = false
 	if not (questLog and questLog.GetNumQuestLogEntries and questLog.GetInfo) then return end
 	local objectivesOf = questLog.GetQuestObjectives
+	local watch = questLog.GetQuestWatchType
 	local tracked = Tracked()
 	for i = 1, questLog.GetNumQuestLogEntries() do
 		local info = questLog.GetInfo(i)
@@ -164,6 +166,11 @@ local function Build()
 			local entry = { title = text, lines = {} }
 			local complete = questLog.IsComplete and questLog.IsComplete(questID)
 			entry.complete = complete and ns.Flag(complete) and true or false
+			-- (Tracked or not, and the entries the Quest Log itself leaves out:
+			-- hidden, a task, a bounty not done: QuestMapFrame's list filter.)
+			entry.watched = not watch or watch(questID) ~= nil
+			entry.hidden = info.isHidden == true or info.isTask == true
+				or (info.isBounty == true and not entry.complete)
 			local kind = _G.C_QuestInfoSystem and _G.C_QuestInfoSystem.GetQuestClassification
 				and _G.C_QuestInfoSystem.GetQuestClassification(questID)
 			if Number(kind) then entry.kind = kind end
@@ -190,12 +197,17 @@ local function Match(typed)
 	if #words == 0 then return false end
 	if dirty then Build() end
 	wipe(matches)
+	-- (Quests you aren't tracking too, unless the switch is off: then only the tracked.)
+	local untracked = not (ns.db and ns.db.questSearchAll == false)
 	for questID, text in pairs(texts) do
-		local all = true
-		for i = 1, #words do
-			if not text:find(words[i], 1, true) then all = false break end
+		local entry = data[questID]
+		if entry and (entry.watched or (untracked and not entry.hidden)) then
+			local all = true
+			for i = 1, #words do
+				if not text:find(words[i], 1, true) then all = false break end
+			end
+			if all then matches[questID] = true end
 		end
-		if all then matches[questID] = true end
 	end
 	return true
 end
@@ -219,7 +231,7 @@ end
 -- its header. It takes the mouse over the whole of the faded tracker, so no
 -- click lands on a quest or item button that can't be seen.
 local list = nil -- { frame, rows, more, none, shown, count }
-local ROW_GAP, LINE_GAP, INDENT = 9, 2, 28
+local ROW_GAP, LINE_GAP, INDENT, SEP = 9, 2, 28, 18 -- (SEP: the "Not tracked" line's height)
 local TITLE, TITLE_OVER = { 0.75, 0.61, 0 }, { 1, 0.82, 0 }
 local SHADES = { Normal = { 0.8, 0.8, 0.8 }, Complete = { 0.6, 0.6, 0.6 }, Failed = { 0.8, 0.1, 0.1 },
 	NormalHighlight = { 1, 1, 1 }, FailedHighlight = { 1, 0.13, 0.13 } }
@@ -495,8 +507,10 @@ local function ShowList(tracker)
 		if ns.ClicksChanged then ns.ClicksChanged() end -- (faded, it takes no clicks)
 		list.more = Text(frame, "GameFontDisableSmall")
 		list.none = Text(frame, "GameFontDisableSmall")
-		list.none:SetText(ns.L["No tracked quest matches"])
+		list.sep = Text(frame, "GameFontDisableSmall")
+		list.sep:SetText(ns.L["Not tracked"])
 	end
+	list.none:SetText(ns.L[(ns.db and ns.db.questSearchAll == false) and "No tracked quest matches" or "No quest matches"])
 	local frame = list.frame
 	frame:SetFrameLevel(math.min(9000, tracker:GetFrameLevel() + 60))
 	frame:ClearAllPoints()
@@ -504,30 +518,40 @@ local function ShowList(tracker)
 	local width, bottom, whole = header:GetWidth(), header:GetBottom(), tracker:GetHeight()
 	if not (Number(width) and width > 0) then width = 248 end
 	local room = Number(bottom) and bottom - 40 or 500
-	local watch = questLog and questLog.GetQuestWatchType
-	local used, more, y = 0, 0, 0
-	for i = 1, #order do
-		local questID = order[i]
-		if matches[questID] and (not watch or watch(questID) ~= nil) then
-			if more > 0 then
-				more = more + 1
-			else
-				local row = Row(used + 1)
-				local height = Fill(row, questID, width)
-				if y + height > room and used > 0 then
-					row:Hide()
-					more = 1
+	-- (The tracked quests first, then the others under a "Not tracked" line.)
+	local used, more, y, untracked, sepY = 0, 0, 0, 0, 0
+	for pass = 1, 2 do
+		for i = 1, #order do
+			local questID = order[i]
+			if matches[questID] and data[questID].watched == (pass == 1) then
+				if more > 0 then
+					more = more + 1
 				else
-					used = used + 1
-					row:ClearAllPoints()
-					row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
-					row:Show()
-					y = y + height + ROW_GAP
+					local lead = (pass == 2 and untracked == 0) and SEP or 0
+					local row = Row(used + 1)
+					local height = Fill(row, questID, width)
+					if y + lead + height > room and used > 0 then
+						row:Hide()
+						more = 1
+					else
+						used = used + 1
+						if pass == 2 then
+							if untracked == 0 then sepY, y = y, y + lead end
+							untracked = untracked + 1
+						end
+						row:ClearAllPoints()
+						row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+						row:Show()
+						y = y + height + ROW_GAP
+					end
 				end
 			end
 		end
 	end
 	for i = used + 1, #list.rows do list.rows[i]:Hide() end
+	list.sep:ClearAllPoints()
+	list.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT, -sepY)
+	list.sep:SetShown(untracked > 0)
 	list.none:ClearAllPoints()
 	list.none:SetPoint("TOPLEFT", frame, "TOPLEFT", INDENT, 0)
 	list.none:SetShown(used == 0)
