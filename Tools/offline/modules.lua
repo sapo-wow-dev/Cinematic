@@ -231,9 +231,16 @@ local function Problem(text) problems[#problems + 1] = text end
 -- What a part's files make: frames, hooks and timers, by the file that asked.
 local made = {}
 local errors = {}
+-- (The game's own getinfo, taken before load.lua puts wow.lua's in its place:
+-- what Caller and the call hook below run counts against a handler's limit,
+-- and that one walks the levels in Lua. Damage Vision's login, 60,000 calls of
+-- 255,000 instructions of its own, "ran too long" with Quality of Life left
+-- out, 2026-12-20. Without its skipping of Modules.lua's helpers: two levels
+-- more looked at.)
+local rawGetinfo = debug.getinfo
 local function Caller()
-	for level = 3, 12 do
-		local info = debug.getinfo(level, "S")
+	for level = 3, 14 do
+		local info = rawGetinfo(level, "S")
 		if not info then return nil end
 		local source = info.source or ""
 		for _, part in ipairs(parts) do
@@ -357,7 +364,7 @@ local function Once(fn, ...)
 		local getinfo = debug.getinfo
 		debug.sethook(function(event)
 			if event == "count" then error(RUNAWAY) end
-			local f = getinfo(2, "f")
+			local f = rawGetinfo(2, "f")
 			f = f and f.func
 			if f == nil or seenFn[f] then return end
 			seenFn[f] = true

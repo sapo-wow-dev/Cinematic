@@ -2154,6 +2154,9 @@ local function EndShake()
 end
 
 ns.SetOnUpdate(shaker, function(_, elapsed)
+	-- (No shake, the frame hidden: the game never runs this then, the offline
+	-- checks' every-update sweep does.)
+	if not shake then return end
 	-- (What the last frame's speeds turned.)
 	for axis, speed in pairs(shake.going) do
 		shake.at[axis] = shake.at[axis] + speed * elapsed
