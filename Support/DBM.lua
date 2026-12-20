@@ -22,7 +22,7 @@ for _, known in ipairs({
 			if not first or not ns.Reachable(first) then
 				return false
 			end
-			local name = first:GetName()
+			local name = ns.Name(first)
 			return name and name:find("^DBT_Bar_%d+$") and true or false
 		end,
 	},

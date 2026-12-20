@@ -93,7 +93,8 @@ local NamedOwner, UnnamedOwner -- (below)
 -- uncovered, Dev/Uncovered.lua): "game", an addon's folder ("Cinematic" for
 -- ours), or nil when nothing tells.
 function ns.FrameOwner(frame)
-	local name = frame:GetName()
+	local name, hidden = ns.Name(frame)
+	if hidden then return nil end -- (a secret name: nothing tells)
 	if name then
 		return NamedOwner(frame, name)
 	end
@@ -262,13 +263,13 @@ end
 local function NamedInside(frame, depth)
 	for _, child in ipairs({ frame:GetChildren() }) do
 		if not IsForbidden(child) then
-			local name = child:GetName()
+			local name, hidden = ns.Name(child)
 			if name then
 				local game, source = GlobalSource(name)
 				if not game then
 					return name, source
 				end
-			elseif depth > 0 then
+			elseif not hidden and depth > 0 then
 				local found, source = NamedInside(child, depth - 1)
 				if found then
 					return found, source
@@ -435,7 +436,8 @@ local function Collect(wantText)
 		if IsForbidden(frame) or ns.IsFaded(frame) or not ns.Flag(frame:IsVisible()) or frame == ns.letterbox then
 			return
 		end
-		local name = frame:GetName()
+		local name, hidden = ns.Name(frame)
+		if hidden then return end -- (a secret name: not listed)
 		local left, bottom, width, height = Rect(frame)
 		local rect = left and { left, bottom, width, height } or nil
 		local area = rect and width * height or 0
@@ -454,7 +456,7 @@ local function Collect(wantText)
 		-- one's known) is looked at too.
 		if depth == 0 and (big or area <= 0 or not source) then
 			for _, child in ipairs({ frame:GetChildren() }) do
-				Consider(child, 1, name or frame:GetDebugName())
+				Consider(child, 1, name or ns.DebugName(frame))
 			end
 		end
 		if source == GAME or (name and not source) or area <= 0 then
@@ -465,7 +467,7 @@ local function Collect(wantText)
 				if wantText and #unnamed < MAX_UNNAMED then
 					local inside, insideSource = NamedInside(frame, 2)
 					unnamed[#unnamed + 1] = ("  %s %s %dx%d at %d,%d strata=%s holds %s%s"):format(
-						frame:GetDebugName(), frame:GetObjectType(), width, height, left, bottom,
+						ns.DebugName(frame) or "?", frame:GetObjectType(), width, height, left, bottom,
 						frame:GetFrameStrata(), inside and ("%s (%s)"):format(inside, insideSource or "?")
 						or "nothing named", before[frame] and ", made before Cinematic loaded (the game's " ..
 						"or an earlier addon's)" or "")
@@ -497,7 +499,7 @@ local function Collect(wantText)
 		entry.frames[#entry.frames + 1] = {
 			name = name, row = row, why = why, kept = status == "you keep it shown", top = depth == 0, holder = big,
 			text = wantText and ("  %s %s %dx%d at %d,%d strata=%s alpha=%s mouse=%s%s -> %s (%s)%s")
-				:format(name or ("(unnamed: %s) %s"):format(how, frame:GetDebugName()), frame:GetObjectType(),
+				:format(name or ("(unnamed: %s) %s"):format(how, ns.DebugName(frame) or "?"), frame:GetObjectType(),
 				width, height, left, bottom, frame:GetFrameStrata(),
 				Plain(alpha) and ("%.2f"):format(alpha) or "secret", tostring(ns.Flag(frame:IsMouseEnabled())),
 				holder and (" in " .. holder) or "", row, why, status and (", " .. status) or ""),
@@ -719,7 +721,7 @@ end
 -- a supported addon's (its rows have it), and something that could be faded.
 local function NamedFrameAddon(frame, name)
 	local db = ns.db
-	if frame:GetName() ~= name or IsForbidden(frame) or db.foundFrames[name] or db.extraFrames[name]
+	if ns.Name(frame) ~= name or IsForbidden(frame) or db.foundFrames[name] or db.extraFrames[name]
 		or db.ignoredFrames[name] or not frame:IsObjectType("Frame") or frame:IsObjectType("GameTooltip") then
 		return nil
 	end

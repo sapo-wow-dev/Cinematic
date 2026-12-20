@@ -95,7 +95,7 @@ ns.RaidStyleView = View
 -- Which group a compact frame is in, by its name (nil: not one of these,
 -- like a nameplate's on the classic clients).
 local function GroupOf(frame)
-	local ok, name = pcall(frame.GetName, frame)
+	local ok, name = pcall(ns.Name, frame)
 	if not (ok and type(name) == "string") then return nil end
 	if name:find("^CompactPartyFrame") then return "PARTY" end
 	if name:find("^CompactArenaFrame") then return "ARENA" end

@@ -3851,7 +3851,8 @@ function aim.OverWorld()
 	local ok, focus = pcall(ns.MouseFocus)
 	if not ok or focus == nil or focus == WorldFrame then return true end
 	if not ns.Reachable(focus) then return true end
-	local okName, name = pcall(focus.GetName, focus)
+	-- (A secret name reads as none: not the world.)
+	local okName, name = pcall(ns.Name, focus)
 	return okName and type(name) == "string" and name:find("^NamePlate") ~= nil or false
 end
 aim.mouse = CreateFrame("Frame")
