@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Quick Cams: bar icons and on screen (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#111113;font:13px "Friz Quadrata TT",Georgia,"Times New Roman",serif;color:#fff}
+.win{width:720px;background:#1e1e20;border:1px solid #333;padding:10px 12px 14px}
+.crumb{display:flex;align-items:center;gap:8px;padding:2px 0 10px;border-bottom:1px solid #555;margin-bottom:12px;color:#ffd100}
+.crumb i{color:#777;font-style:normal}.crumb span{color:#fff}
+.sw{display:inline-block;width:25px;height:13px;border-radius:7px;background:#3f9a4a;border:1px solid #9c9c9c;position:relative;cursor:pointer;flex:none}
+.sw:after{content:"";position:absolute;right:1px;top:1px;width:9px;height:9px;border-radius:5px;background:#fff}
+.sw.off{background:#111}.sw.off:after{right:auto;left:1px;background:#888}
+.tabs{display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid #666;font-size:11px}
+.tab{padding:4px 12px;background:#0d0d0e;border:1px solid #555;border-bottom:0;border-radius:4px 4px 0 0;color:#ffd100;cursor:pointer;display:flex;align-items:center;gap:8px}
+.tab.on{color:#fff;border-color:#c9a227;background:#1e1e20;padding-top:6px}
+.box{border:1px solid #666;border-top:0;padding:10px 12px 14px;min-height:262px}
+.gold{color:#ffd100}.dim{color:#888}.hint{font-size:11px;color:#888;margin:4px 0 8px}
+.row{display:flex;align-items:center;height:26px}
+.ic{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1px solid #000;border-radius:3px;font-size:10px;text-shadow:0 1px 2px #000;flex:none}
+.row .ic{margin-right:8px}
+.c{width:120px;margin-left:auto;text-align:center}.c2{width:80px;display:flex;justify-content:center}.c3{width:150px;text-align:center}
+.btn{display:inline-block;background:#5c1410;border:1px solid #8a6a2a;border-radius:3px;color:#ffd100;font-size:11px;padding:3px 10px;cursor:pointer;min-width:118px}
+.btn.done{background:#2a2a2c;color:#9c9;border-color:#555;cursor:default}
+.head{display:flex;color:#ffd100;font-size:11px;margin-bottom:4px}
+h4{margin:18px 0 6px;color:#ffd100;font-weight:normal;font-size:13px}
+.game{width:720px;height:250px;margin-top:6px;position:relative;border:1px solid #333;background:linear-gradient(#3b5570,#6b7f74 55%,#34462f 56%,#222d1d);overflow:hidden}
+.me{position:absolute;left:350px;top:105px;width:20px;height:70px;border-radius:10px 10px 4px 4px;background:#1a1410}
+.bar{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:120px}
+.pad{position:relative;width:132px;height:106px}
+.slot{position:absolute;width:36px;height:36px;border-radius:8px;background:#000a;border:1px solid #777;display:flex;align-items:center;justify-content:center;font-size:13px;text-shadow:0 1px 2px #000}
+.s0{left:48px;top:0}.s1{left:0;top:35px}.s2{left:96px;top:35px}.s3{left:48px;top:70px}
+.trig{position:absolute;left:48px;top:45px;width:36px;text-align:center;font-size:10px;color:#ddd}
+.strip{position:absolute;display:flex;gap:5px;padding:6px;cursor:pointer}
+.strip .ic{width:34px;height:34px;font-size:13px;opacity:0;transition:opacity .25s}
+.strip:hover .ic{opacity:1}
+.strip.show{border:1px dashed #ffd100;background:#0005}.strip.show .ic{opacity:1}
+.strip .ic.act{border:2px solid #ffd100}
+.tag{position:absolute;left:8px;top:6px;font-size:11px;background:#0009;padding:3px 7px;border-radius:3px}
+</style></head><body>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Camera <i>&gt;</i> <span>Quick Cams</span> <b class="sw"></b></div>
+ <div class="tabs" id="tabs"></div>
+ <div class="box" id="box"></div>
+</div>
+<h4 id="gtitle"></h4>
+<div class="game" id="game"></div>
+<script>
+const M=[["Spin","#4f86d9","Sp"],["Look back","#7a6fd0","Lb"],["Zoom out","#3f9fae","Zo"],["Fly-by","#5a9c55","Fb"],["Hero shot","#d08c2e","He"],["Reveal","#c4603a","Rv"],["Side view","#a061c4","Sv"],["Wheel","#8a6a2a","◎"]];
+const made=[false,true,true,false,false,false,false,true];
+const screen=[false,true,true,false,true,false,false,false];
+let tab=0,strip=true,show=false,size=1,vert=false,playing=null;
+const sw=(o,c)=>`<b class="sw${o?'':' off'}" ${c||''}></b>`;
+const ic=(i,extra)=>`<span class="ic${extra||''}" style="background:${M[i][1]}" title="${M[i][0]}">${M[i][2]}</span>`;
+function draw(){
+ tabs.innerHTML=['Wheel','Moves'].map(n=>`<div class="tab" style="opacity:.45;cursor:default" title="As today">${n}</div>`).join('')+["Action bar","On screen"].map((n,i)=>`<div class="tab${tab==i?' on':''}" onclick="tab=${i};draw()">${n}</div>`).join('');
+ if(tab==0){
+  box.innerHTML=`<div class="hint">Makes an icon for your action bar. Add it with the game's own action bar editor. Press it to play, press again to return.</div>`+
+   `<div class="head"><span class="c c3" style="margin-right:0">Action bar icon</span></div>`+
+   M.map((m,i)=>`<div class="row">${ic(i)}${m[0]}<span class="c c3">${made[i]?'<span class="btn done">Made &#10003;</span>':`<span class="btn" onclick="made[${i}]=true;draw()">Make icon</span>`}</span></div>`).join('')+
+   `<div class="hint">Each icon uses one macro slot. Icons can't be made in a fight.</div>`;
+  const bar=made.map((v,i)=>v?i:null).filter(i=>i!==null);
+  const pad=(list,trig)=>`<div class="pad">${[0,1,2,3].map(s=>`<div class="slot s${s}" style="${list[s]!=null?'background:'+M[list[s]][1]:''}" title="${list[s]!=null?M[list[s]][0]:'Empty'}">${list[s]!=null?M[list[s]][2]:''}</div>`).join('')}<div class="trig">${trig}</div></div>`;
+  gtitle.textContent="On your controller bar, after you add them (layout is a sketch)";
+  game.innerHTML=`<div class="me"></div><div class="bar">${pad(bar.slice(0,4),'LT')}${pad(bar.slice(4,8),'RT')}</div>`;
+  return;
+ }
+ box.innerHTML=`<div class="row">Show on screen<span class="c">${sw(strip,'onclick="strip=!strip;draw()"')}</span></div>
+  <div class="hint">A row of icons that stays hidden until you mouse over it. Mouse only. Hidden in fights.</div>
+  <div class="row">Size<span class="c gold" style="cursor:pointer" onclick="size=size==1?1.25:size==1.25?0.8:1;draw()">${Math.round(size*100)}%</span></div>
+  <div class="row">Direction<span class="c gold" style="cursor:pointer" onclick="vert=!vert;draw()">${vert?'Up and down':'Side by side'}</span></div>
+  <div class="row">Show it so you can drag it<span class="c">${sw(show,'onclick="show=!show;draw()"')}</span></div>
+  <div class="row" style="margin-top:6px">Moves on it<span style="margin-left:14px;display:flex;gap:8px">${M.map((m,i)=>`<span style="cursor:pointer;opacity:${screen[i]?1:.28}" onclick="screen[${i}]=!screen[${i}];draw()">${ic(i)}</span>`).join('')}</span></div>`;
+ gtitle.textContent="In game: move your mouse over the spot";
+ game.innerHTML=`<div class="me"></div><div class="tag">${strip?(playing==null?'Hidden until mouseovered':M[playing][0]+' playing, click again to return'):'Off'}</div>`;
+ if(!strip)return;
+ const el=document.createElement('div');
+ el.className='strip'+(show?' show':'');
+ el.style.cssText=`left:${vert?620:250}px;top:${vert?30:190}px;flex-direction:${vert?'column':'row'};zoom:${size}`;
+ el.innerHTML=M.map((m,i)=>screen[i]?`<span data-i="${i}">${ic(i,playing===i?' act':'')}</span>`:'').join('');
+ el.onclick=e=>{const s=e.target.closest('[data-i]');if(!s)return;const i=+s.dataset.i;playing=playing===i?null:i;draw()};
+ let x,y;
+ el.onmousedown=e=>{if(!show)return;x=e.clientX-el.offsetLeft;y=e.clientY-el.offsetTop;
+  onmousemove=v=>{el.style.left=(v.clientX-x)+'px';el.style.top=(v.clientY-y)+'px'};onmouseup=()=>{onmousemove=onmouseup=null}};
+ game.appendChild(el);
+}
+draw();
+</script>
+</body></html>
