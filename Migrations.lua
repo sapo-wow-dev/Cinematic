@@ -8809,6 +8809,38 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rollLookKeptV1 = true
 end
 
+-- Roll Vision's Party and Raid tabs lost their switches (2026-12-21): a group
+-- that was switched off has its four qualities set to Off instead, and the
+-- switch put back on, so the same rolls show. The settings, saved profiles and
+-- backups. Once. Cost: once ever, a few reads per saved profile.
+-- (settings: a saved settings table; Tools/offline/rolllooks.lua hands in one.)
+function ns.RollGroupSwitchesToOff(settings)
+	if type(settings) ~= "table" then return end
+	for number, group in ipairs({ "Party", "Raid" }) do
+		local key = "tabOn:Roll Vision:" .. number
+		if settings[key] == false then
+			for _, quality in ipairs({ "Uncommon", "Rare", "Epic", "Legendary" }) do
+				settings["rollShow" .. group .. quality] = "off"
+			end
+			settings[key] = true
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rollGroupSwitchesV1 then return end
+	local db = ns.db
+	ns.RollGroupSwitchesToOff(db)
+	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		if type(copy) == "table" then ns.RollGroupSwitchesToOff(type(copy.settings) == "table" and copy.settings or copy) end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.RollGroupSwitchesToOff(backup.settings) end
+		end
+	end
+	db.rollGroupSwitchesV1 = true
+end
+
 -- Auto picks French (AZERTY) on a French game from 2026-12-20; before, US. Whoever has the Keyboard
 -- Map on keeps US (the settings and saved profiles with it on and no layout picked); they can pick
 -- French on its page. A new install, and a map never turned on, get French. Once.

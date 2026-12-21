@@ -1012,7 +1012,8 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- every look's card (the mock, 2026-12-11). Made once with the page; Style's, so only
 	-- with it loaded. Not a link icon: those are the palettes and gears, gone.)
 	-- (None on All Visions, in the Style hub: Pages is a tab beside it.)
-	if ns.STYLE_PAGES[shownPage] and ns.ModuleLoaded("style") and hub ~= "Style" and not content.allStylesLink then
+	if ns.STYLE_PAGES[shownPage] and ns.ModuleLoaded("style") and hub ~= "Style" and not content.allStylesLink
+		and not content.noAllStyles then
 		local link = CreateFrame("Button", nil, content)
 		local text = link:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		text:SetText(ns.L["All styles"] .. " »")

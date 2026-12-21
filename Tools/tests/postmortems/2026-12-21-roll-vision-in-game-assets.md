@@ -44,6 +44,8 @@ Date: 2026-12-21. Runs: 10 (budget 3), 2 wasted. Ledger: Tools/tests/roll-look.m
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
 cause: missed-state
 
+Runs 17 and 18 (the tabbed black menu): run 17 passed, but its shot showed the Card tab's pictures small and top-aligned, which no check measures; run 18 fixed the scale. Change: the shot was opened before calling it done (memory review-every-shot); the offline render has no real art, so a picture's size in its tile is only judged in game.
+
 Runs 13 to 15 (the rebuilt menu and the cast bar timer):
 - Run 13: Try it failed on the first press after a /reload. The roll window's own first Hide ran OnHide and ended the hold. The offline stand-in runs no OnHide, so the offline check passed.
 - Run 14 only found the cause (it logged every caller); run 15 confirmed the fix and the timer.

@@ -193,6 +193,8 @@ for _, page in ipairs(made) do
 		Check(link == nil, page .. ": no All styles link, Style left out")
 	elseif page == "Visions Style" then
 		Check(link == nil, page .. ": no All styles link (in the Style hub, Pages a tab beside it)")
+	elseif page == "Roll Style" then
+		Check(link == nil, page .. ": no All styles link (the user, 2026-12-21)")
 	else
 		local alone = ns.isRetail and page == "Combat Text Style"
 		Check((link ~= nil) ~= alone, page .. (alone and ": no All styles link (no tab row)" or ": an All styles link"))

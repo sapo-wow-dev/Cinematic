@@ -10,6 +10,7 @@ local _, ns = ...
 -- The two pages' tabs (picked: 1 Vision, 2 Style): a small pill bar.
 function ns.RollTabs(content, title, picked)
 	local L = ns.L
+	content.noAllStyles = true -- (no "All styles" link: the Pages tab is where every look's switch is)
 	content.tabPills = 100 -- (StylePages.lua's ns.PageTabs: pills, this wide each, centered)
 	ns.VisionTabs(content, title, "Roll Vision", "Roll Style", picked,
 		L["Turning it on, and which rolls it shows."], L["How the roll window looks."])
@@ -19,11 +20,13 @@ ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style 
 local L = ns.L
 
 local WIDTH, ROW_H = 540, 36
-local PANEL, TRACK, PICK = { 0.12, 0.105, 0.085, 0.96 }, { 0.18, 0.16, 0.125, 1 }, { 0.34, 0.28, 0.17, 1 }
+-- (Neutral black and grey, like the other pages.)
+local PANEL, TRACK, PICK = { 0.09, 0.09, 0.1, 0.96 }, { 0.15, 0.15, 0.17, 1 }, { 0.27, 0.27, 0.31, 1 }
 local LINE, CLEAR = { 1, 1, 1, 0.07 }, { 0, 0, 0, 0 }
-local SOFT, DIM, WHITE = { 0.8, 0.77, 0.7 }, { 0.6, 0.56, 0.48 }, { 1, 1, 1 }
+local SOFT, WHITE = { 0.78, 0.78, 0.82 }, { 1, 1, 1 }
 local GOLD, GOLD_HOVER, DARK = { 1, 0.82, 0.33, 1 }, { 1, 0.89, 0.55, 1 }, { 0.14, 0.11, 0.03 }
-local GREY, GREY_HOVER = { 0.27, 0.28, 0.24, 1 }, { 0.36, 0.37, 0.32, 1 }
+local GREY, GREY_HOVER = { 0.25, 0.25, 0.27, 1 }, { 0.34, 0.34, 0.37, 1 }
+local TAB_H = 48 -- (a panel's tab bar row)
 
 -- A rounded fill (StyleThemes.lua's ns.RoundBox; flat with Style left out).
 local function Box(frame, fill, edge, corner)
@@ -97,19 +100,7 @@ end
 
 -- The preview's rounded ground.
 function ns.RollHeroBack(preview)
-	Box(preview, { 0.14, 0.16, 0.115, 0.96 }, { 1, 1, 1, 0.06 }, 12)
-end
-
--- A section's small heading over a panel.
-local function Heading(content, words, under, gap)
-	local text = Text(content, "GameFontHighlightSmall", words, DIM)
-	text:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 4, -(gap or 18))
-	text:SetJustifyH("LEFT")
-	text:SetHeight(14)
-	local anchor = CreateFrame("Frame", nil, content)
-	anchor:SetSize(1, 1)
-	anchor:SetPoint("TOPLEFT", text, "BOTTOMLEFT", -4, -6)
-	return anchor, text
+	Box(preview, { 0.11, 0.13, 0.095, 0.96 }, { 1, 1, 1, 0.06 }, 12)
 end
 
 -- A rounded panel of rows. :Row(height, test) adds one; :Layout() places those
@@ -129,6 +120,10 @@ local function Group(content, under)
 		row.line:SetHeight(1)
 		row.line:SetPoint("TOPLEFT", 14, 0)
 		row.line:SetPoint("TOPRIGHT", -14, 0)
+		-- (A search match on it: its tab first.)
+		row.openSection = function()
+			if group.openSection then group.openSection() end
+		end
 		self.rows[#self.rows + 1] = row
 		return row
 	end
@@ -150,6 +145,51 @@ local function Group(content, under)
 		return y
 	end
 	return group
+end
+
+-- A panel's first row: its tabs, one wide pill bar. pick(i) on a click; the
+-- bar's buttons are in row.buttons (a right-click: the tab's own switch,
+-- where ns.TabContainer gave it one).
+local function TabBar(group, labels, pick)
+	local row = group:Row(TAB_H)
+	local ground = CreateFrame("Frame", nil, row)
+	ground:SetPoint("TOPLEFT", 10, -9)
+	ground:SetPoint("BOTTOMRIGHT", -10, 9)
+	Box(ground, TRACK, nil, 9)
+	local each = (WIDTH - 26) / #labels
+	row.buttons = {}
+	for i, words in ipairs(labels) do
+		local button = CreateFrame("Button", nil, ground)
+		button:SetSize(each, 24)
+		button:SetPoint("LEFT", 3 + (i - 1) * each, 0)
+		local text = Text(button, "GameFontHighlight")
+		text:SetPoint("CENTER")
+		button:SetFontString(text)
+		button:SetText(words)
+		button.words = text
+		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		button:SetScript("OnClick", function(self, mouse)
+			if mouse == "RightButton" and self.flipKey then
+				ns.FlipSettingKey(self.flipKey)
+			else
+				pick(i)
+			end
+		end)
+		button.SetFlip = function(self, key) self.flipKey = key end -- (ns.TabContainer's)
+		row.buttons[i] = button
+	end
+	return row
+end
+
+-- Every bar's picked tab drawn.
+local function PaintTabs(bars, picked)
+	for _, bar in ipairs(bars) do
+		for i, button in ipairs(bar.buttons) do
+			Box(button, i == picked and PICK or CLEAR, nil, 8)
+			local c = i == picked and WHITE or SOFT
+			button.words:SetTextColor(c[1], c[2], c[3])
+		end
+	end
 end
 
 -- A row's name at its left (indent: a rule under a quality).
@@ -380,53 +420,24 @@ function ns.BuildRollVisionBody(kit, content, anchor)
 		top = preview
 	end
 
-	-- "Show a card for": the group picked, its own switch, and a panel of the
-	-- four qualities.
-	local head = CreateFrame("Frame", nil, content)
-	head:SetSize(WIDTH, 30)
-	head:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -16)
-	local title = Text(head, "GameFontHighlightSmall", L["Show a card for"], DIM)
-	title:SetPoint("BOTTOMLEFT", 4, 4)
+	-- One panel, three tabs (Party, Raid, Cards): each its own rows under the
+	-- same bar, one shown at a time.
+	local tabs = { L[GROUPS[1].short], L[GROUPS[2].short], L["Cards"] }
 	local picked = IsInRaid and IsInRaid() and 2 or 1 -- (the group you're in, to start)
-	local grids, pickers, groupSwitches = {}, {}, {}
+	local grids, bars = {}, {}
 	local Pick
-
-	local ground = CreateFrame("Frame", nil, head)
-	ground:SetSize(2 * 72 + 7, 30)
-	ground:SetPoint("BOTTOMRIGHT", 0, 0)
-	Box(ground, TRACK, nil, 9)
-	for g, group in ipairs(GROUPS) do
-		local button = CreateFrame("Button", nil, ground)
-		button:SetSize(72, 24)
-		button:SetPoint("LEFT", 3 + (g - 1) * 73, 0)
-		local words = Text(button, "GameFontHighlightSmall")
-		words:SetPoint("CENTER")
-		button:SetFontString(words)
-		button:SetText(L[group.short])
-		button.words = words
-		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		button:SetScript("OnClick", function(self, mouse)
-			if mouse == "RightButton" and self.flipKey then
-				ns.FlipSettingKey(self.flipKey)
-			else
-				Pick(g)
-			end
-		end)
-		Tip(button, L[group.tip])
-		-- (ns.TabContainer's: the group's own switch, "tabOn:Roll Vision:<n>".)
-		button.SetFlip = function(self, key) self.flipKey = key end
-		pickers[g] = button
-	end
 
 	local below = CreateFrame("Frame", nil, content)
 	below:SetSize(1, 1)
-	below:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -8)
+	below:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -16)
 
 	for g, groupInfo in ipairs(GROUPS) do
 		local grid = Group(content, below)
 		grids[g] = grid
 		layouts[#layouts + 1] = grid
 		grid.openSection = function() Pick(g) end -- (a search match on it: its group first)
+		bars[g] = TabBar(grid, tabs, function(i) Pick(i) end)
+		Tip(bars[g].buttons[g], L[groupInfo.tip])
 		grid.lines = {}
 		local function Open(r)
 			grid.open = r
@@ -502,46 +513,30 @@ function ns.BuildRollVisionBody(kit, content, anchor)
 				preview:Watch(line, name, groupInfo.key)
 			end
 		end
-		-- The group's own switch (its folder tab's before the mock).
-		local key = "tabOn:Roll Vision:" .. g
-		ns.TabContainer(pickers[g], grid, key)
-		local switch = CreateFrame("Button", nil, head)
-		ns.MakeSwitchLook(switch, 36, 20)
-		switch:SetPoint("RIGHT", ground, "LEFT", -10, 0)
-		switch:SetScript("OnClick", function() ns.FlipSettingKey(key) end)
-		Tip(switch, L["Turns everything on this tab on or off."])
-		switch.key = key
-		groupSwitches[g] = switch
+		-- (No switch drawn: the tab's own, "tabOn:Roll Vision:<n>", is a right-click
+		-- on it, in every panel's bar.)
+		ns.TabContainer(bars[g].buttons[g], grid, "tabOn:Roll Vision:" .. g)
 	end
 
-	-- The group's panel shown, and its pill and switch.
-	local function PaintGroup()
-		local db = ns.GetDB()
-		for g in ipairs(GROUPS) do
-			Box(pickers[g], g == picked and PICK or CLEAR, nil, 8)
-			local c = g == picked and WHITE or SOFT
-			pickers[g].words:SetTextColor(c[1], c[2], c[3])
-			local switch = groupSwitches[g]
-			switch:SetShown(g == picked)
-			ns.PaintSwitchLook(switch, db[switch.key] ~= false, not db.rollWindow)
-		end
-	end
-
-	-- "Cards": how many, yours, who passed.
-	local cardsAnchor = CreateFrame("Frame", nil, content)
-	cardsAnchor:SetSize(1, 1)
-	local under = Heading(content, L["Cards"], cardsAnchor, 0)
-	local cards = Group(content, under)
+	-- The third tab: how many cards, yours, who passed.
+	local cards = Group(content, below)
+	grids[3] = cards
 	layouts[#layouts + 1] = cards
+	cards.openSection = function() Pick(3) end
+	bars[3] = TabBar(cards, tabs, function(i) Pick(i) end)
+	for g in ipairs(GROUPS) do
+		for _, bar in ipairs(bars) do bar.buttons[g].flipKey = "tabOn:Roll Vision:" .. g end
+	end
+
+	-- The picked panel shown.
+	local function PaintGroup() PaintTabs(bars, picked) end
 	Pick = function(g)
 		picked = g
 		for i, grid in ipairs(grids) do
 			grid.away = i ~= g
 			grid:SetShown(i == g)
 		end
-		cardsAnchor:ClearAllPoints()
-		cardsAnchor:SetPoint("TOPLEFT", grids[g], "BOTTOMLEFT", 0, -16)
-		if preview then preview:SetMode(GROUPS[g].key) end -- (its scene the group's)
+		if preview and GROUPS[g] then preview:SetMode(GROUPS[g].key) end -- (its scene the group's)
 		kit.Refresh()
 		PaintGroup()
 		Fit()
@@ -673,25 +668,31 @@ function ns.CreateRollStylePanel(kit)
 		kit.AddControl(button)
 	end
 
-	-- The Style page's own switch, at the tabs' right (its folder tab's before).
-	local own = CreateFrame("Button", nil, content)
-	ns.MakeSwitchLook(own, 36, 20)
-	own:SetPoint("BOTTOMRIGHT", preview, "TOPRIGHT", -4, 16)
-	own:SetScript("OnClick", function() ns.FlipSettingKey("rollStyle") end)
-	Tip(own, L["When on, the window looks the way this page sets it. When off, it uses Roll Vision's usual look."])
-	own.pageSwitch = false
-	own.Refresh = function(self) ns.PaintSwitchLook(self, ns.GetDB().rollStyle ~= false) end
-	kit.AddControl(own)
+	-- One panel, three tabs (Card, Rows, Text): each its own rows under the
+	-- same bar, one shown at a time. (No switch of its own here: Style's Pages tab has it.)
+	local tabs = { L["Card"], L["Rows"], L["Text"] }
+	local bars, grids = {}, {}
+	local Pick
+	local below = CreateFrame("Frame", nil, content)
+	below:SetSize(1, 1)
+	below:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -16)
+	for i = 1, 3 do
+		local group = Group(content, below)
+		grids[i] = group
+		groups[#groups + 1] = group
+		bars[i] = TabBar(group, tabs, function(n) Pick(n) end)
+		group.openSection = function() Pick(i) end
+	end
+	local card, rows, text = grids[1], grids[2], grids[3]
 
-	local cardAnchor = Heading(content, L["Card"], preview)
-	local last
+	local tilesRow = card:Row(124)
 	for i, kind in ipairs({ "classic", "plain" }) do
 		local words = kind == "classic" and L["Classic"] or L["Plain"]
-		local tile = ns.MakeRollStyleTile(content, kind, words)
+		local tile = ns.MakeRollStyleTile(tilesRow, kind, words)
 		if i == 1 then
-			tile:SetPoint("TOPLEFT", cardAnchor, "BOTTOMLEFT", 0, 0)
+			tile:SetPoint("TOPLEFT", tilesRow, "TOPLEFT", 10, -6)
 		else
-			tile:SetPoint("LEFT", last, "RIGHT", 12, 0)
+			tile:SetPoint("TOPRIGHT", tilesRow, "TOPRIGHT", -10, -6)
 		end
 		tile.searchLabel = words
 		tile.searchChoice = true
@@ -704,20 +705,9 @@ function ns.CreateRollStylePanel(kit)
 		tile.Refresh = function(self) self:Draw((ns.RollClassic() and "classic" or "plain") == self.kind) end
 		kit.GreyUnless(tile, On)
 		kit.AddControl(tile)
-		last = tile
 	end
 	kit.RecordKey(content, "rollLook")
-	local tiles = CreateFrame("Frame", nil, content)
-	tiles:SetSize(WIDTH, 170)
-	tiles:SetPoint("TOPLEFT", cardAnchor, "BOTTOMLEFT", 0, 0)
 
-	local function Under(frame, words, gap)
-		local anchor, text = Heading(content, words, frame, gap)
-		local group = Group(content, anchor)
-		group.heading = text
-		groups[#groups + 1] = group
-		return group
-	end
 	local function Pills(group, label, key, list, width, test)
 		local row = group:Row(ROW_H, test)
 		local choices = {}
@@ -738,7 +728,7 @@ function ns.CreateRollStylePanel(kit)
 	end
 
 	-- The plain card's own settings.
-	local plain = Under(tiles, L["Plain card"], 18)
+	local plain = card -- (under the tiles, only while it's Plain)
 	Pills(plain, L["Cards on"], "rollPanel", {
 		{ "rounded", L["The game's frame"], L["A dark panel in the rounded edge of the game's roll frames, " ..
 			"in the item's quality color."] },
@@ -761,8 +751,6 @@ function ns.CreateRollStylePanel(kit)
 	Step(plain, L["Dark ground"], "rollBarGround", 0, 100, 5, "%d%%", 100, L["How dark it is behind the bar."], Plain)
 	Step(plain, L["Bar height"], "rollBarHeight", 2, 10, 1, "%d", 1, L["How tall the bar for the time left is."], Plain)
 
-	-- (Under the plain card's panel: no height and no room while it's Classic.)
-	local rows = Under(plain, L["Rows"])
 	Pills(rows, L["Spacing"], "rollDensity", { { "roomy", L["Roomy"] }, { "compact", L["Compact"] } }, 74)
 	Pills(rows, L["Picks shown as"], "rollPicks", {
 		{ "icons", L["Icons"], L["The game's dice and coin before each name."] },
@@ -791,7 +779,6 @@ function ns.CreateRollStylePanel(kit)
 	Grey(kit, Swatch(kit, content, row, { "rollWinnerR", "rollWinnerG", "rollWinnerB" }, "rollWinnerColor",
 		L["Pick the winner's color."], Picked), On)
 
-	local text = Under(rows, L["Text"])
 	row = text:Row()
 	Grey(kit, (DropRow(kit, content, row, L["Font"], "rollFont", function()
 		local list, choices = {}, ns.StyleFontChoices()
@@ -821,15 +808,21 @@ function ns.CreateRollStylePanel(kit)
 	end
 
 	-- (The panels follow each change; a hidden one's heading with it.)
+	local picked = 1
 	local function Panels()
+		PaintTabs(bars, picked)
 		Fit()
-		for _, group in ipairs(groups) do group.heading:SetShown(group:IsShown()) end
-		-- (Classic: Rows right under the tiles, the plain card's room left out.)
-		rows.heading:ClearAllPoints()
-		rows.heading:SetPoint("TOPLEFT", plain:IsShown() and plain or tiles, "BOTTOMLEFT", 4, -18)
+	end
+	Pick = function(i)
+		picked = i
+		for n, group in ipairs(grids) do
+			group.away = n ~= i
+			group:SetShown(n == i)
+		end
+		Panels()
 	end
 	kit.AddControl({ debugName = "roll style panels", owner = content, Refresh = Panels })
-	Panels()
+	Pick(1)
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	end

@@ -49,6 +49,9 @@ An atlas missing -> the card falls back to Plain: take that atlas's name from th
 
 | 16 (qb510) | 2026-12-21 | rolllook tiles vision timer | Q10, Q13, Q14: 26 pass, 0 fail, no errors, 10 shots opened: both tabs as the mock, Try it over the settings, red bar | a real drop beside the game's own popup; Q5 Retail; gamepad cursor |
 
+| 17 (q4522) | 2026-12-21 | rolllook tiles vision | Q15: black panels, Party/Raid/Cards and Card/Rows/Text tabs as the mock; 26 pass, 0 fail, no errors, 11 shots opened | Card tiles small, top-aligned in their tile |
+| 18 (q68ce) | 2026-12-21 | rolllook tiles | Q15b: tiles fill their tiles (scale 0.62); 9 pass, 0 fail, no errors, shots opened | a real drop beside the game's own popup; Q5 Retail |
+
 ## Reevaluation before run 7
 - Broke: the mock copied today's card once, then the card moved on during the shot's 1.5 s settle (run 6: no winner, no roll, "Rolling"); the small card's red status style was never put back.
 - Unknown: only how the proposed card looks in the three states, for the user to judge. No game fact is open.

@@ -236,10 +236,29 @@ local function Vision(r)
 	if not (Clear(r, try, "Try it") and Clear(r, move, "Move")) then return end
 	r:Shot("Vision tab", { behind = SettingsPanel })
 	r:Sleep(1.2)
-	-- (The lower panel: scrolled to, then back for Try it.)
+	-- (One panel, three tabs: Party, Raid, Cards. No switch, no "Show a card for".)
+	local party, raid, cards = Button(ns.L["Party"]), Button(ns.L["Raid"]), Button(ns.L["Cards"])
+	r:Verdict(party ~= nil and raid ~= nil and cards ~= nil, "the panel's tabs: Party, Raid, Cards")
+	if raid then
+		raid:Click()
+		r:Sleep(0.6)
+		r:Verdict(Segment("rollShowRaidRare") ~= nil and Segment("rollShowPartyRare") == nil, "Raid tab: the Raid rows")
+		r:Shot("Vision tab, Raid", { behind = SettingsPanel })
+		r:Sleep(1.2)
+	end
+	if cards then
+		cards:Click()
+		r:Sleep(0.6)
+		Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollMaxPanels" end), "Cards at once")
+		Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollFade" end), "Step aside")
+		r:Shot("Vision tab, Cards", { behind = SettingsPanel })
+		r:Sleep(1.2)
+	end
+	if party then
+		party:Click()
+		r:Sleep(0.6)
+	end
 	Lower(r, "the Vision tab")
-	Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollMaxPanels" end), "Cards at once")
-	Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollFade" end), "Step aside")
 	r:Shot("Vision tab, scrolled down", { behind = SettingsPanel })
 	r:Sleep(1.2)
 	Top()
@@ -490,7 +509,7 @@ ns.TestKit.Define({
 		-- preview before the look's own refresh: it threw, 2026-12-21.)
 		-- (The player's path: a picture clicked. The preview's two cards follow
 		-- it; the two pictures keep their own look.)
-		{ key = "tiles", title = "the Style tab's two pictures", proven = "rolllook qb510: 8 pass, shots right", seconds = 18, run = function(r)
+		{ key = "tiles", title = "the Style tab's two pictures", seconds = 22, run = function(r)
 			if not Ready(r, "plain") then return end
 			ns.OpenOptions("Roll Style")
 			r:Sleep(1.5)
@@ -511,16 +530,28 @@ ns.TestKit.Define({
 			end
 			Clear(r, Button(ns.L["Try it"]), "Try it on the Style tab")
 			Clear(r, Button(ns.L["Move"]), "Move on the Style tab")
-			Lower(r, "the Style tab")
-			Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollFont" end), "the Font list")
-			Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollShadow" end), "Shadow")
-			r:Shot("the Style tab, scrolled down", { behind = SettingsPanel })
-			r:Sleep(1.2)
+			-- (One panel, three tabs: Card, Rows, Text.)
+			local rows, text = Button(ns.L["Rows"]), Button(ns.L["Text"])
+			r:Verdict(Button(ns.L["Card"]) ~= nil and rows ~= nil and text ~= nil, "the panel's tabs: Card, Rows, Text")
+			if rows then
+				rows:Click()
+				r:Sleep(0.6)
+				Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollNumbers" end), "Roll numbers")
+				r:Shot("the Style tab, Rows", { behind = SettingsPanel })
+				r:Sleep(1.2)
+			end
+			if text then
+				text:Click()
+				r:Sleep(0.6)
+				Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollFont" end), "the Font list")
+				Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollShadow" end), "Shadow")
+				r:Shot("the Style tab, Text", { behind = SettingsPanel })
+				r:Sleep(1.2)
+			end
 			Top()
 			ns.TestKit.CloseSettings()
 		end },
-		{ key = "vision", title = "the Vision tab and Try it", proven = "rolllook qb510: 15 pass, shots right",
-			seconds = 35, run = Vision },
+		{ key = "vision", title = "the Vision tab and Try it", seconds = 40, run = Vision },
 		{ key = "timer", title = "the cast bar timer", proven = "rolllook qb510: 3 pass, shots right",
 			seconds = 15, run = function(r) Timer(r, Find) end },
 		{ key = "move", title = "Move: the sides and one drag", proven = "rolllook qaebf: 6 pass", run = Move },

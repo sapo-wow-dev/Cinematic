@@ -220,6 +220,16 @@ ns.RollLookPlainForOld(picked)
 Check("update: a saved place stays", picked.rollPlace == "left")
 Check("an update writes Plain", db.rollLook == "plain" and db.rollLookOldDefault == true, db.rollLook)
 
+-- The Party and Raid tabs lost their switches: a group that was off has its four qualities Off.
+local off = { ["tabOn:Roll Vision:2"] = false, rollShowRaidRare = "all", rollShowPartyRare = "all" }
+ns.RollGroupSwitchesToOff(off)
+Check("group switch off: its qualities Off, the switch on", off.rollShowRaidRare == "off"
+	and off.rollShowRaidLegendary == "off" and off["tabOn:Roll Vision:2"] == true, off.rollShowRaidRare)
+Check("group switch on: its qualities stay", off.rollShowPartyRare == "all" and off["tabOn:Roll Vision:1"] == nil)
+local kept = { profiles = { One = { settings = { ["tabOn:Roll Vision:1"] = false } } } }
+ns.RollGroupSwitchesToOff(kept.profiles.One.settings)
+Check("group switch off in a profile", kept.profiles.One.settings.rollShowPartyEpic == "off")
+
 -- (Its Style page off goes by the defaults: an old player's stays plain.)
 db.rollStyle = false
 cards = Draw()

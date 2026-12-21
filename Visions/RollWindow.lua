@@ -2798,17 +2798,17 @@ end
 -- frame. A click picks it.
 function ns.MakeRollStyleTile(parent, kind, text)
 	local tile = CreateFrame("Button", nil, parent)
-	tile:SetSize(264, 170)
+	tile:SetSize(250, 112)
 	local name = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	name:SetPoint("BOTTOM", 0, 12)
+	name:SetPoint("BOTTOM", 0, 8)
 	name:SetText(text)
 	local glow = tile:CreateTexture(nil, "HIGHLIGHT")
 	glow:SetAllPoints()
 	glow:SetColorTexture(1, 1, 1, 0.05)
 	local holder = CreateFrame("Frame", nil, tile)
-	holder:SetScale(0.7)
+	holder:SetScale(0.62)
 	holder:SetSize(1, 1)
-	holder:SetPoint("TOP", tile, "TOP", 0, -22)
+	holder:SetPoint("TOP", tile, "TOP", 0, -10)
 	local link, icon = FakeItem(4)
 	local fake, other = FAKE[1], FAKE[2]
 	local won = { playerName = fake[1], playerClass = fake[2], state = NEED, roll = 87, isWinner = true }
@@ -2828,7 +2828,7 @@ function ns.MakeRollStyleTile(parent, kind, text)
 		forced = nil
 		self.picked = picked and true or false
 		if ns.RoundBox then
-			ns.RoundBox(self, { 0.12, 0.105, 0.085, 0.96 }, picked and { 1, 0.82, 0.33, 1 } or { 1, 1, 1, 0.07 }, 10)
+			ns.RoundBox(self, { 0.14, 0.14, 0.16, 1 }, picked and { 1, 0.82, 0.33, 1 } or { 1, 1, 1, 0.07 }, 10)
 		end
 	end
 	tile.kind = kind
