@@ -1,8 +1,8 @@
 -- Roll Vision's card looks (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/rolllooks.lua [forever|retail] < /dev/null
--- Classic (rollLook "classic", the default): the parchment and worn rim behind
--- the card, a tray behind the rows, the game's loot-roll icons, winner's check
--- and quality border, the cast bar; Plain as the card was. Who had Cinematic
+-- Classic (rollLook "classic", the default): the drop popup's border, pitted iron in it, behind
+-- the card, boxes round the name and rows, the game's loot-roll icons, winner's check
+-- and quality border, the game's cast bar as its timer; Plain as the card was. Who had Cinematic
 -- before keeps Plain: live, profiles, backups, a page that's off, an old share
 -- code. A client without the art shows Plain. PASS or FAIL.
 local client = arg and arg[1] or "forever"
@@ -54,6 +54,29 @@ end
 
 Check("the default look is Classic", ns.DEFAULTS.rollLook == "classic", ns.DEFAULTS.rollLook)
 
+-- The first Try it after a reload makes the window and hides it: the game runs
+-- OnHide on that Hide (the stand-in doesn't, so it's done here). Run q4fdc.
+do
+	local make = CreateFrame
+	CreateFrame = function(kind, name, ...) -- luacheck: ignore 121
+		local frame = make(kind, name, ...)
+		if name == "CinematicRolls" then
+			local hide = frame.Hide
+			frame.Hide = function(self)
+				hide(self)
+				local run = self:GetScript("OnHide")
+				if run then run(self) end
+			end
+		end
+		return frame
+	end
+	ns.BumpSettings()
+	ns.RollTry()
+	Check("the first try it, window just made: held", ns.RollHeld() == "try", ns.RollHeld())
+	ns.CloseRollWindow()
+	CreateFrame = make -- luacheck: ignore 121
+end
+
 db.rollLook = "classic"
 local cards = Draw()
 local card = cards[1]
@@ -64,29 +87,9 @@ if card then
 	Check("classic: dressed as the popup's", card.classic == true)
 	Check("classic: the plain panel is off", not (card.bg:IsShown() or card.border:IsShown() or card.outer:IsShown()
 		or card.flat:IsShown() or card.wash:IsShown()))
-	-- (You've yet to pick: the compact card, under the game's roll frame.)
-	Check("classic: compact has no icon border", card.itemSmall:IsShown() and card.qborder
-		and not card.qborder:IsShown())
-	-- (the small card's words stay above the list box as the text grows: the
-	-- rows start 10 lower at 140%, run q336e)
-	local function RowsAt(size)
-		db.rollTextSize = size
-		ns.CloseRollWindow()
-		local row, at = Draw()[1].rows[1], nil
-		ns.CloseRollWindow()
-		local plain = row.SetPoint
-		row.SetPoint = function(self, point, x, y, ...)
-			if point == "TOPLEFT" then at = y end
-			return plain(self, point, x, y, ...)
-		end
-		Draw()
-		row.SetPoint = plain
-		return at
-	end
-	local usual, large = RowsAt(1), RowsAt(1.4)
-	Check("classic: compact rows lower at text 140%", usual == -44 and large == -54,
-		tostring(usual) .. " / " .. tostring(large))
-	db.rollTextSize = 1
+	-- (You've yet to pick: the icon and name all the same.)
+	Check("classic: the icon while you choose", card.icon:IsShown() and card.item:IsShown()
+		and card.qborder and card.qborder:IsShown() and not card.itemSmall:IsShown())
 end
 
 -- A whole card (the Vision page's preview draws them): a won drop's.
@@ -110,6 +113,23 @@ if won then
 	Check("classic: the game's loot roll icons", icons > 0, icons)
 end
 Check("classic: a winner's row has its check", won ~= nil)
+-- The timer: the cast bar, its fill cut to what's left, red for the last quarter.
+local timed
+for _, child in ipairs({ preview:GetChildren() }) do
+	if child.bar and child.bar:IsShown() then timed = child end
+end
+Check("classic: a card with a timer", timed ~= nil)
+if timed then
+	Check("classic: the cast bar, its frame and spark", timed.castOn and timed.castFrame:IsShown()
+		and timed.castPip:IsShown())
+	local cut
+	timed.bar.SetTexCoord = function(_, _, right) cut = right end
+	ns.RollDrain(timed, 0.5)
+	Check("classic: the fill cut at half", cut == 0.5 and timed.castFill == "fill", cut)
+	ns.RollDrain(timed, 0.2)
+	Check("classic: red near the end", cut == 0.2 and timed.castFill == "red", timed.castFill)
+	timed.bar.SetTexCoord = nil
+end
 
 db.rollLook = "plain"
 cards = Draw()
@@ -118,27 +138,21 @@ if card then
 	Check("plain: no art, no boxes, no quality border", not Art(card) and not Boxed(card)
 		and not (card.qborder and card.qborder:IsShown()))
 	Check("plain: the game's frame back", card.border:IsShown() and card.bg:IsShown())
-	Check("plain: not dressed as the popup's", card.classic == false and not card.thin)
+	Check("plain: not dressed as the popup's", card.classic == false)
+	Check("plain: no cast bar left over", not card.castOn and not (card.castFrame and card.castFrame:IsShown()))
+	Check("plain: still the small card while you choose", card.itemSmall:IsShown() and not card.icon:IsShown())
 end
 
--- Under the popup (Popup location Under, one roll on): a drawer while you
--- choose, the whole card once the popup's gone, and never a drawer beside it.
+-- Under the popup (Popup location Under, one roll on): the whole card still.
 local popup = CreateFrame("Frame", nil, UIParent)
 popup:SetSize(277, 67)
-local function Drawn(place, up)
-	db.rollLook, db.rollPlace, db.rollMaxPanels = "classic", place, 1
-	ns.rollFramesStandIn = up and popup or nil
-	ns.CloseRollWindow()
-	return Draw()[1]
-end
 popup:Show()
-card = Drawn("down", true)
-Check("under the popup: a drawer, no name", card.thin and not card.itemSmall:IsShown()
-	and not card.status:IsShown() and not card.close:IsShown())
-card = Drawn("down", false)
-Check("popup gone: the small card", not card.thin and card.itemSmall:IsShown() and card.close:IsShown())
-card = Drawn("right", true)
-Check("beside the popup: no drawer", not card.thin and card.itemSmall:IsShown())
+db.rollLook, db.rollPlace, db.rollMaxPanels = "classic", "down", 1
+ns.rollFramesStandIn = popup
+ns.CloseRollWindow()
+card = Draw()[1]
+Check("under the popup: the icon and name", card.icon:IsShown() and card.item:IsShown() and card.status:IsShown()
+	and card.close:IsShown())
 ns.rollFramesStandIn = nil
 db.rollPlace, db.rollMaxPanels = "down", nil
 ns.CloseRollWindow()
@@ -214,6 +228,66 @@ db.rollLookOldDefault = nil
 cards = Draw()
 Check("page off, new player: classic", cards[1] and Art(cards[1]))
 db.rollStyle = true
+
+-- The Style tab's two pictures: each its own look, whatever is picked.
+db.rollLook = "plain"
+ns.BumpSettings()
+ns.RefreshRollStyle()
+local tiles = {}
+for _, kind in ipairs({ "classic", "plain" }) do
+	local tile = ns.MakeRollStyleTile(UIParent, kind, kind)
+	tile:Draw(kind == "plain")
+	for _, holder in ipairs({ tile:GetChildren() }) do
+		for _, child in ipairs({ holder:GetChildren() }) do
+			if child.rows then tiles[kind] = child end
+		end
+	end
+end
+Check("style pictures: Classic drawn classic while Plain is picked", tiles.classic and Art(tiles.classic))
+Check("style pictures: Plain drawn plain", tiles.plain and not Art(tiles.plain) and tiles.plain.classic == false)
+Check("style pictures: drawing them leaves the pick alone", db.rollLook == "plain" and ns.RollClassic() == false)
+
+-- Try it and Move: sample cards held on screen till stopped.
+db.rollLook = "classic"
+ns.CloseRollWindow()
+ns.RollTry()
+Check("try it: cards up and held", ns.RollHeld() == "try" and #ns.RollCards() > 0 and ns.RollCards()[1]:IsShown())
+ns.RollTry()
+Check("try it again: stopped", ns.RollHeld() == nil and not (_G.CinematicRolls and _G.CinematicRolls:IsShown()))
+-- (The stand-in keeps no strata: what's asked of the window, noted.)
+local strata
+local CinematicRolls = _G.CinematicRolls
+CinematicRolls.SetFrameStrata = function(_, value) strata = value end
+ns.RollMove()
+local bar = _G.CinematicRollsMove
+Check("move: held, its bar up", ns.RollHeld() == "move" and bar and bar:IsShown() and bar.done:IsShown())
+Check("move: over the settings", strata == "FULLSCREEN_DIALOG", strata)
+for _, side in ipairs(bar.sides) do
+	side:GetScript("OnClick")(side)
+	Check("move: " .. side.value .. " picked", db.rollPlace == side.value, db.rollPlace)
+end
+bar.done:GetScript("OnClick")(bar.done)
+Check("done: all gone", ns.RollHeld() == nil and not bar:IsShown() and not CinematicRolls:IsShown()
+	and strata == "MEDIUM", strata)
+ns.RollMove()
+ns.RollTry()
+Check("move then try it: the bar goes", ns.RollHeld() == "try" and not bar:IsShown())
+ns.ToggleRollWindow()
+Check("/cine rolls over a held sample: no longer held", ns.RollHeld() == nil)
+ns.CloseRollWindow()
+db.rollWindow = false
+ns.BumpSettings()
+ns.RollTry()
+Check("Roll Vision off: nothing held", ns.RollHeld() == nil)
+db.rollWindow = true
+
+-- The settings page: its segments and the quality rows.
+ns.BumpSettings()
+local ok, err = pcall(function()
+	ns.OpenOptions("Roll Vision")
+	ns.OpenOptions("Roll Style")
+end)
+Check("both tabs open without an error", ok, err)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

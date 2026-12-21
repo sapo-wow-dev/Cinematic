@@ -1583,6 +1583,61 @@ local function FontSample(dropdown, file, name, line)
 	sample:Show()
 end
 
+-- A few choices side by side as one control ({ value, text, tip } each, each
+-- width wide), the picked one gold with a line under it. key: a setting, or
+-- { get, set }.
+function ns.Segments(parent, key, choices, width, onChange)
+	local holder = CreateFrame("Frame", nil, parent)
+	holder:SetSize(#choices * (width + 1) - 1, 22)
+	local buttons = {}
+	for i, choice in ipairs(choices) do
+		local button = CreateFrame("Button", nil, holder)
+		button:SetSize(width, 22)
+		button:SetPoint("LEFT", holder, "LEFT", (i - 1) * (width + 1), 0)
+		button.back = button:CreateTexture(nil, "BACKGROUND")
+		button.back:SetAllPoints()
+		button.line = button:CreateTexture(nil, "ARTWORK")
+		button.line:SetPoint("BOTTOMLEFT")
+		button.line:SetPoint("BOTTOMRIGHT")
+		button.line:SetHeight(2)
+		button.line:SetColorTexture(1, 0.82, 0, 1)
+		local glow = button:CreateTexture(nil, "HIGHLIGHT")
+		glow:SetAllPoints()
+		glow:SetColorTexture(1, 1, 1, 0.07)
+		button.words = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		button.words:SetPoint("LEFT", 3, 1)
+		button.words:SetPoint("RIGHT", -3, 1)
+		button.words:SetWordWrap(false)
+		button.words:SetText(choice.text)
+		button.value = choice.value
+		if choice.tip then Tooltip(button, choice.tip) end
+		button:SetScript("OnClick", function()
+			KeyPut(key, choice.value)
+			if onChange then onChange(choice.value) end
+			Refresh()
+		end)
+		buttons[i] = button
+	end
+	holder.buttons = buttons
+	holder.Refresh = function()
+		local now = ns.GetDB() and KeyGet(key)
+		for _, button in ipairs(buttons) do
+			local on = now == button.value
+			button.back:SetColorTexture(on and 0.2 or 0.1, on and 0.17 or 0.1, on and 0.08 or 0.12, 0.95)
+			button.line:SetShown(on)
+			button.words:SetTextColor(on and 1 or 0.85, on and 0.82 or 0.85, on and 0 or 0.85)
+		end
+	end
+	function holder.SetEnabled(_, on)
+		for _, button in ipairs(buttons) do button:SetEnabled(on) end
+		holder:SetAlpha(on and 1 or 0.4)
+	end
+	if type(key) == "string" then holder.settingKey = key end
+	controls[#controls + 1] = holder
+	RecordKey(parent, key)
+	return holder
+end
+
 -- A dropdown for a db key with a fixed set of choices ({ value, text,
 -- enabled = optional test(db): greyed in the menu unless it holds }), or
 -- a function giving them each time the menu opens.
@@ -13891,6 +13946,8 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 			-- on its tip. Never cut, never past the bar.)
 			local iconsOnly = room > 0 and each < need and list.allIcons or false
 			if not iconsOnly then each = math.max(each, need) end
+			-- (list.segWide: a small bar, each tab that wide, centered: Roll Vision's.)
+			if list.segWide then each = math.max(list.segWide, need) end
 			rows = { {} }
 			for _, tab in ipairs(tabs) do
 				if tab:IsShown() then
@@ -13983,15 +14040,21 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		Rows()
 		if segBar then
 			-- (Look D's bar: the tabs in a row inside its ground, from the base's top left.)
-			local x = 8 + SEG_PAD
+			local left = 8
+			if list.segWide then
+				local wide = 2 * SEG_PAD - 2
+				for _, tab in ipairs(rows[1]) do wide = wide + tab:GetWidth() + 2 end
+				left = math.max(8, math.floor(((parent:GetWidth() or 0) - 16 - wide) / 2))
+			end
+			local x = left + SEG_PAD
 			for _, tab in ipairs(rows[1]) do
 				tab:ClearAllPoints()
 				tab:SetPoint("BOTTOMLEFT", base, "TOPLEFT", x, SEG_PAD)
 				x = x + tab:GetWidth() + 2
 			end
 			segBar:ClearAllPoints()
-			segBar:SetPoint("BOTTOMLEFT", base, "TOPLEFT", 8, 0)
-			segBar:SetSize(math.max(1, x - 2 + SEG_PAD - 8), SEG_H + 2 * SEG_PAD)
+			segBar:SetPoint("BOTTOMLEFT", base, "TOPLEFT", left, 0)
+			segBar:SetSize(math.max(1, x - 2 + SEG_PAD - left), SEG_H + 2 * SEG_PAD)
 			tabs.height = SEG_H + 2 * SEG_PAD
 			if tabs.Repaint then tabs.Repaint() else
 				for i, tab in ipairs(tabs) do PaintTab(tab, i == picked) end
@@ -24274,294 +24337,9 @@ function PageMakers.CreateVisionPanel()
 			L["Turns Roll Vision on or off."], note, function() ns.RefreshRollWindow() end)
 		local rollCanvas, rollContent = canvas, content
 		lazyPages.Add(canvas, "Roll Vision", function()
-		local canvas, content = rollCanvas, rollContent
-		local stack = Stack(rollSwitch, "check")
-		local function RollsOn(db) return db.rollWindow end
-		-- The preview (RollWindow.lua's ns.MakeRollVisionPreview, the user
-		-- 2026-12-11): made-up drops getting their cards, or not, as the window
-		-- decides with these settings; the grid's tab picks its group. Rows
-		-- watched below (a grid row or cell, and the General rows it covers).
-		local rollPreview
-		if ns.MakeRollVisionPreview and ns.AttachVisionPreview then
-			rollPreview = ns.MakeRollVisionPreview(content, function(key)
-				local db = ns.GetDB()
-				return db and db[key]
-			end)
-			stack:Add(rollPreview, "label")
-			ns.AttachVisionPreview(rollPreview, L["Roll Vision"])
-		end
-		-- Which items get a panel (the grid), then the window's general settings.
-		stack:Header(content, L["Which items"])
-		do
-			-- A folder tab per group (Party/Dungeon: a party, in a dungeon or out;
-			-- Raid), each a grid of rules per item quality: rows Uncommon (and
-			-- below), Rare, Epic, Legendary (and up), columns each a tick or a
-			-- number (roll<Rule><Group><Q>). A row's other cells grey out while
-			-- its Show is off.
-			local GROUPS = {
-				{ key = "Party", text = L["Party/Dungeon"], max = 5,
-					tip = L["The rules while you're in a party: in a dungeon, a delve or out in the world."] },
-				{ key = "Raid", text = L["Raid"], max = 10, tip = L["The rules while you're in a raid group."] },
-			}
-			local ROWS = { { "Uncommon", 2 }, { "Rare", 3 }, { "Epic", 4 }, { "Legendary", 5 } }
-			local COLUMNS = {
-				{ key = "Show", text = L["Show"], choices = {
-					{ value = "off", text = L["Off"], tip = L["No panel; rolls show only in chat."] },
-					{ value = "winner", text = L["Winner"], tip = L["Shows a panel with the winner once the item's won."] },
-					{ value = "all", text = L["All Rolls"], tip = L["Shows a panel as soon as the item drops, with everyone's picks and rolls as they come in, then " ..
-						"the winner."] },
-				},
-					tip = L["Whether items of this quality get a panel in the window."] },
-				{ key = "Usable", text = L["Usable"],
-					tip = L["Only items you can use get a panel."] },
-				{ key = "Best", text = L["Hide Uncounted"],
-					tip = L["Hides Greed and Transmog rolls once someone rolls Need."] },
-				{ key = "Max", text = L["Max Players"], box = true,
-					tip = L["Each item lists at most this many players' rolls; click its panel to see everyone."] },
-			}
-			local NAME_W, COL_W, HEAD_H, ROW_H, PAD = 100, 110, 30, 26, 8
-			-- (Show is wider: its menu reads "Desactivado" in Spanish, 77 wide)
-			COLUMNS[1].w = 130
-			local colX, GRID_W = {}, NAME_W
-			for c, column in ipairs(COLUMNS) do
-				colX[c] = GRID_W + (column.w or COL_W) / 2
-				GRID_W = GRID_W + (column.w or COL_W)
-			end
-			local GRID_H = HEAD_H + ROW_H * #ROWS
-			local labels, grids = {}, {}
-			local panel, ShowTab, base, tabsH
-			local picked = IsInRaid and IsInRaid() and 2 or 1 -- (the group you're in, to start)
-			local function Pick(i)
-				picked = i
-				for g, each in ipairs(grids) do each:SetShown(g == i) end
-				if ShowTab then ShowTab(i) end
-				if rollPreview then rollPreview:SetMode(GROUPS[i].key) end -- (its scene the tab's group)
-				Refresh() -- (the shown grid's cells, as their settings are)
-			end
-			for g, group in ipairs(GROUPS) do
-				local grid = CreateFrame("Frame", nil, content)
-				grid:SetSize(GRID_W, GRID_H)
-				grid.openSection = function() Pick(g) end -- (a search match on it: its tab first)
-				grids[g] = grid
-				for c, column in ipairs(COLUMNS) do
-					local head = Label(grid, "GameFontNormalSmall", column.text)
-					head:SetWidth((column.w or COL_W) - 6)
-					head:SetJustifyH("CENTER")
-					head:SetJustifyV("BOTTOM")
-					head:SetPoint("BOTTOM", grid, "TOPLEFT", colX[c], -HEAD_H + 2)
-					head.searchSkip = true -- (each cell carries the words: below)
-					labels[#labels + 1] = head
-				end
-				for r, row in ipairs(ROWS) do
-					local quality, y = row[1], -HEAD_H - ROW_H * (r - 0.5)
-					-- (The row's line, its name on it: the preview's, pointed at.)
-					local rowHit = CreateFrame("Frame", nil, grid)
-					rowHit:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -HEAD_H - ROW_H * (r - 1))
-					rowHit:SetSize(GRID_W, ROW_H)
-					local name = Label(rowHit, "GameFontHighlight", L[quality])
-					name:SetPoint("LEFT", grid, "TOPLEFT", 4, y)
-					name.qualityColor = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[row[2]]
-					name.searchSkip = true
-					labels[#labels + 1] = name
-					local showKey = "rollShow" .. group.key .. quality
-					-- (Usable: any panel; Hide Uncounted and Max: only All Rolls lists players)
-					local function RowShown(db) return RollsOn(db) and (db[showKey] or "off") ~= "off" end
-					local function RowAll(db) return RollsOn(db) and db[showKey] == "all" end
-					for c, column in ipairs(COLUMNS) do
-						local key = "roll" .. column.key .. group.key .. quality
-						local x = colX[c]
-						local tip = group.text .. ", " .. L[quality] .. ": " .. column.tip
-						local search = group.text .. " " .. L[quality] .. " " .. column.text
-						local dropdown = column.choices
-							and Dropdown(grid, key, column.choices, (column.w or COL_W) - 8, function() ns.RefreshRollWindow() end)
-						if dropdown then
-							dropdown:SetPoint("CENTER", grid, "TOPLEFT", x, y)
-							Tooltip(dropdown, tip)
-							RecordKey(content, key)
-							GreyUnless(dropdown, RollsOn)
-							if rollPreview then rollPreview:Watch(dropdown, quality .. ":" .. column.key, group.key) end
-						elseif column.box then
-							-- (a number: the page's box, alone on its line, centered in its cell)
-							local line = BoxLine(grid)
-							local box = line:Box("", key, 1, group.max, 1, "%d", 1, tip,
-								function() ns.RefreshRollWindow() end)
-							line:SetPoint("LEFT", grid, "TOPLEFT", x - 18, y)
-							box.searchLabel = search
-							RecordKey(content, key)
-							GreyUnless(box, RowAll)
-							if rollPreview then rollPreview:Watch(line, quality .. ":" .. column.key, group.key) end
-						else
-							-- (Show on a client without the game's menus: a tick, All Rolls or Off)
-							local show = column.key == "Show"
-							local cb = Check(grid, key, "", tip, function(value)
-								ns.GetDB()[key] = show and (value and "all" or "off") or value
-								ns.RefreshRollWindow()
-								if show then Refresh() end -- (its row's other cells grey or not)
-							end)
-							if show then
-								local refresh = cb.Refresh
-								cb.Refresh = function(self)
-									refresh(self)
-									self:SetChecked((ns.GetDB()[key] or "off") ~= "off")
-								end
-							end
-							cb:SetPoint("CENTER", grid, "TOPLEFT", x, y)
-							cb.searchLabel = search
-							RecordKey(content, key)
-							GreyUnless(cb, show and RollsOn
-								or column.key == "Best" and RowAll or RowShown)
-							if rollPreview then rollPreview:Watch(cb, quality .. ":" .. column.key, group.key) end
-						end
-					end
-					if rollPreview then rollPreview:Watch(rowHit, quality, group.key) end
-				end
-			end
-			-- The tabs over a panel holding the picked group's grid; a spacer in
-			-- the stack as tall as both.
-			local list = {}
-			for g, group in ipairs(GROUPS) do list[g] = { group.text, group.tip } end
-			local rollTabs
-			panel, rollTabs, ShowTab, base, tabsH = ns.FolderTabs(content, list, Pick)
-			-- (Each tab a container over its group's grid, 2026-11-17.)
-			for g, grid in ipairs(grids) do
-				ns.TabContainer(rollTabs[g], grid, "tabOn:Roll Vision:" .. g)
-				grid.openSection = function() rollTabs[g]:Click() end -- (a cell found: its tab picked)
-			end
-			local host = CreateFrame("Frame", nil, content)
-			host:SetSize(GRID_W + PAD * 2, (tabsH or 24) + GRID_H + PAD * 2)
-			stack:Add(host, "label")
-			panel:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -(tabsH or 24))
-			panel:SetSize(GRID_W + PAD * 2, GRID_H + PAD * 2)
-			base:SetPoint("TOPLEFT", panel, "TOPLEFT")
-			for _, grid in ipairs(grids) do grid:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -PAD) end
-			-- (The headers and quality names dim with the page's switch.)
-			host.Refresh = function()
-				local on = RollsOn(ns.GetDB())
-				for _, label in ipairs(labels) do
-					local color = label.qualityColor
-					if color then label:SetTextColor(color.r, color.g, color.b) end
-					label:SetAlpha(on and 1 or 0.5)
-				end
-			end
-			host.pageSwitch = false -- (dims itself above)
-			controls[#controls + 1] = host
-			for g, grid in ipairs(grids) do grid:SetShown(g == picked) end
-			ShowTab(picked)
-			if rollPreview then
-				rollPreview:SetMode(GROUPS[picked].key)
-				-- (Main: the Party/Dungeon tab, the test's start.)
-				ns.RegisterVisionPreview("roll", { preview = rollPreview, page = "Roll Vision", Main = function() Pick(1) end })
-			end
-		end
-		stack:Header(content, L["General"])
-		-- Where the window comes up (rollPlace).
-		local PLACES = {
-			{ value = "down", text = L["Down"] },
-			{ value = "right", text = L["Right"] },
-			{ value = "left", text = L["Left"] },
-			{ value = "separate", text = L["Separate window"] },
-		}
-		local PLACE_TIP = L["Where the roll window shows: beside the game's roll frames or as its own window."]
-		local function PlacePicked()
-			ns.RefreshRollWindow()
-			Refresh()
-		end
-		stack:Add(Label(content, "GameFontHighlight", L["Popup location"]), "label")
-		local place = Dropdown(content, "rollPlace", PLACES, 200, PlacePicked)
-		if place then
-			stack:Add(place, "dropdown")
-			Tooltip(place, PLACE_TIP)
-			GreyUnless(place, RollsOn)
-		else
-			for _, choice in ipairs(PLACES) do
-				local check = stack:Add(Check(content, "rollPlace", choice.text, PLACE_TIP, function()
-					ns.GetDB().rollPlace = choice.value
-					PlacePicked()
-				end), "check")
-				check.Refresh = function(self) self:SetChecked((ns.GetDB().rollPlace or "right") == choice.value) end
-				GreyUnless(check, RollsOn)
-			end
-		end
-		local panelsLine = stack:Add(BoxLine(content), "label")
-		GreyUnless(panelsLine:Box(L["Items shown at once"], "rollMaxPanels", 1, 8, 1, "%d",
-			1, L["How many items the window shows at once; the oldest goes when a new one drops."]), RollsOn)
-		local ownRoll = stack:Add(Check(content, "rollShowSelf", L["Always show your roll"],
-			L["Your own roll always shows on an item's panel."]), "check")
-		GreyUnless(ownRoll, RollsOn)
-		if rollPreview then
-			rollPreview:Watch(panelsLine, "panels")
-			rollPreview:Watch(ownRoll, "self")
-		end
-		local alwaysNeed = stack:Add(Check(content, "rollAlwaysNeed", L["Always show rolls I need"],
-			L["Items you roll Need on always show everyone's rolls."],
-			function(value)
-				ns.GetDB().rollAlwaysNeed = value
-				ns.RefreshRollWindow()
-			end), "check")
-		GreyUnless(alwaysNeed, RollsOn)
-		if rollPreview then rollPreview:Watch(alwaysNeed, "need") end
-		-- Show selected count: a tick each for Party/Dungeon and Raid
-		-- (rollFooterParty, rollFooterRaid), in one dropdown.
-		local FOOTERS = {
-			{ key = "rollFooterParty", text = L["Party/Dungeon"] },
-			{ key = "rollFooterRaid", text = L["Raid"] },
-		}
-		local FOOTER_TIP = L["Shows the extra lines under an item's players, like who passed, in a party, raid or both."]
-		stack:Add(Label(content, "GameFontHighlight", L["Show selected count"]), "label")
-		local okFooterMenu, footer = ns.MenuDropdown(content)
-		if okFooterMenu and footer and footer.SetupMenu then
-			footer:SetWidth(200)
-			footer.searchSkip = true -- (it shows the current ticks, not a label)
-			footer:SetupMenu(function(_, root)
-				for _, choice in ipairs(FOOTERS) do
-					root:CreateCheckbox(choice.text,
-						function()
-							local db = ns.GetDB()
-							return db ~= nil and db[choice.key] and true or false
-						end,
-						function()
-							local db = ns.GetDB()
-							db[choice.key] = not db[choice.key]
-							ns.RefreshRollWindow()
-							return MenuResponse and MenuResponse.Refresh
-						end)
-				end
-			end)
-			if footer.SetSelectionText then
-				footer:SetSelectionText(function()
-					local db, ticked = ns.GetDB(), {}
-					for _, choice in ipairs(FOOTERS) do
-						if db and db[choice.key] then ticked[#ticked + 1] = choice.text end
-					end
-					return #ticked > 0 and table.concat(ticked, ", ") or L["Off"]
-				end)
-			end
-			footer.Refresh = function(self) self:GenerateMenu() end
-			controls[#controls + 1] = footer
-			for _, choice in ipairs(FOOTERS) do RecordKey(content, choice.key) end
-			stack:Add(footer, "dropdown")
-			Tooltip(footer, FOOTER_TIP)
-			GreyUnless(footer, RollsOn)
-			if rollPreview then rollPreview:Watch(footer, "footer") end
-		else
-			for _, choice in ipairs(FOOTERS) do
-				local check = stack:Add(Check(content, choice.key, L["Show selected count"] .. ": " .. choice.text,
-					FOOTER_TIP, function(value)
-						ns.GetDB()[choice.key] = value
-						ns.RefreshRollWindow()
-					end), "check")
-				GreyUnless(check, RollsOn)
-				if rollPreview then rollPreview:Watch(check, "footer") end
-			end
-		end
-		local rollFade = stack:Add(Check(content, "rollFade", L["Fade if another addon competes"],
-			L["Stays hidden while another addon handles loot rolls."],
-			function(value)
-				ns.GetDB().rollFade = value
-				ns.RefreshRollWindow()
-			end), "check")
-		GreyUnless(rollFade, RollsOn)
-		canvas:SetScript("OnShow", PageShown(Refresh, content))
+		-- (Its preview and panels, as the menu mock draws them: Style/RollStyle.lua.)
+		ns.BuildRollVisionBody(ns.lowHealthKit, rollContent, rollSwitch)
+		rollCanvas:SetScript("OnShow", PageShown(Refresh, rollContent))
 		end)
 		canvas:Hide()
 		RegisterSubpage(canvas, "Roll Vision")

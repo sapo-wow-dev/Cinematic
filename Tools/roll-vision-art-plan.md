@@ -125,3 +125,8 @@ look); the game stacks several popups, which decides which way ours grows.
 If built: replaces the unreleased Classic look, Plain stays, no new setting or
 migration for the look. Cost: about 35 textures a card (border and boxes are
 nine pieces each), made once; nothing per frame.
+
+The card's inside is the bank's pitted iron (`BankFrame\Bank-Background`, tiled,
+at 0.6), solid, with the two boxes at 0.65 so it shows through them: the
+popup's inside under its boxes read as black boxes on a see-through card
+(the user picked iron, 2026-12-21).

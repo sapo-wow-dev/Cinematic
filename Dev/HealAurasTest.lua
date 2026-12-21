@@ -1171,6 +1171,7 @@ VP.vitals = {
 -- against what those rules say for that scene.
 VP.roll = {
 	page = "Roll Vision",
+	quiet = true, -- (no words on it since 2026-12-21: pointing only lights the card)
 	settings = { rollMaxPanels = 4, rollShowSelf = true, rollAlwaysNeed = true, rollFooterParty = false,
 		rollShowPartyUncommon = "off", rollShowPartyRare = "all", rollShowPartyEpic = "all", rollShowPartyLegendary = "all",
 		rollUsablePartyEpic = false, rollUsablePartyRare = false, rollUsablePartyLegendary = false,
@@ -1958,7 +1959,7 @@ local function VpStep(r, id)
 		local said = tostring(preview.say:GetText())
 		-- (Words naming the part, or new ones: run qcab2, Range's words with
 		-- nothing pointed at already told of its Nameplate, its first one on.)
-		r:Verdict(said ~= "" and (said ~= plain or said:find(label, 1, true) ~= nil),
+		r:Verdict(spec.quiet and said == "" or said ~= "" and (said ~= plain or said:find(label, 1, true) ~= nil),
 			("%s: pointing at %s: %s"):format(id, pid, said))
 		if spec.Lit then r:Verdict(spec.Lit(preview, pid), id .. ": " .. pid .. "'s part lit") end
 		if i == 1 then r:Shot(id .. ": pointing at " .. pid, { behind = SettingsPanel }) end

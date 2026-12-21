@@ -60,7 +60,7 @@ DEFAULTS.rollStyle = true
 -- The card itself: "classic" (part of the game's drop popup: its art behind the
 -- card, the recessed boxes round the name and the rows, its timer bar, the
 -- game's loot-roll icons; under the popup while you choose), or "plain" (the
--- card as it was: rollPanel, rollBarTexture...). Who had Cinematic before
+-- card as it was: rollPanel, rollBarTexture...). Inside, pitted iron. Who had Cinematic before
 -- Classic keeps plain (Migrations.lua). Tools/roll-vision-art-plan.md, Round 3.
 DEFAULTS.rollLook = "classic"
 DEFAULTS.rollPanel = "rounded"     -- cards on: "rounded" (the game's roll frame's edge), "flat" (a thin line), "none"
@@ -110,11 +110,17 @@ local function Art()
 	artInfo = found
 	return artInfo
 end
-function ns.RollArtForget() artInfo = nil end -- (Tools/offline/rolllooks.lua)
+local forgetCast -- (the timer's art, asked about again: below)
+function ns.RollArtForget() -- (Tools/offline/rolllooks.lua)
+	artInfo = nil
+	forgetCast()
+end
 
 -- Whether the cards are Classic now. (The page off goes by the defaults:
 -- whoever had Cinematic before Classic keeps plain there too.)
+local forced -- ("classic" or "plain": the Style tab's picture of each, drawn whatever's picked)
 local function Classic(look)
+	if forced then return forced == "classic" and Art() and true or false end
 	if look.rollLook ~= "classic" or not Art() then return false end
 	return not (ns.db and ns.db.rollLookOldDefault and not ns.StyleOn("rollStyle"))
 end
@@ -441,18 +447,21 @@ local CROWN = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
 -- The game hands over every number at once (when all have picked, or time's
 -- up): they're revealed one by one, lowest first, the winner last.
 local REVEAL_GAP = 0.35
--- Classic: the game's drop popup (GroupLootFrame.xml): its width, the width of
--- the drawer under it, how far rows sit in, its icon's corner, the gap under
--- it, and the quality borders round the item's icon.
+-- Classic: the game's drop popup (GroupLootFrame.xml): its width, how far rows
+-- sit in, its icon's corner, the gap under it, and the quality borders round
+-- the item's icon.
 local CLASSIC_X = 10
 -- (One table for all of it, and its functions: the file is near Lua's limit of
 -- 200 locals.) Pieces of the popup's sheet (LootToast, 1024 x 256) in its pixels.
 local LOOT = {
-	W = 277, THIN = 253, ICON_X = 9, ICON_Y = 10, GAP = 3,
+	W = 277, ICON_X = 9, ICON_Y = 10, GAP = 3,
 	BAR = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
 	SHEET = "Interface\\LootFrame\\LootToast",
 	BORDER = { 1, 112, 287, 188 },
-	BODY = { 499, 82, 519, 132 },    -- (a plain stretch of its inside)
+	-- (The card's inside: the bank's pitted iron, solid, darkened; the recessed
+	-- boxes thinned so it shows through them. The popup's own inside, under
+	-- those boxes, was two see-through layers: black boxes on a clear card.)
+	IRON = "Interface\\BankFrame\\Bank-Background", SHADE = 0.6, BOX_ALPHA = 0.65,
 	NAMEBOX = { 342, 89, 482, 127 }, -- (the recessed box behind its item's name)
 }
 local QUALITY_BORDER = { [0] = "white", "white", "green", "blue", "purple", "orange", "artifact", "heirloom" }
@@ -462,6 +471,8 @@ local DismissCard, DragStack, RemoveDrop, FindDrop, Layout -- (below: they need 
 local cards = {}    -- the card frames, reused
 local shown = {}    -- the drops on show, newest first: { key, encounterID, lootListID, info }
 local pinned = false -- opened with /cine rolls: stays until closed
+local held -- Roll Vision's page: "try" (sample drops round and round) or "move" (still, to drag)
+local EndHeld, MoveBar -- (below)
 local testing        -- the test's fake drops, while it runs
 local dismissed = {} -- drops whose window was closed by hand mid-roll: not brought back for them
 local waiting = {} -- drops of a Winner quality seen while rolling: a panel once they're won
@@ -605,14 +616,18 @@ function LOOT.Show(list, on)
 	for _, texture in ipairs(list) do texture:SetShown(on) end
 end
 
--- The popup's inside and grey border behind frame. Textures made once.
+-- Iron in the popup's grey border behind frame. Textures made once.
 function LOOT.Art(frame)
 	if frame.loot then
 		LOOT.Show(frame.loot, true)
 		return
 	end
 	local list = {}
-	local body = Piece(frame, "BACKGROUND", -3, LOOT.BODY[1], LOOT.BODY[2], LOOT.BODY[3], LOOT.BODY[4])
+	local body = frame:CreateTexture(nil, "BACKGROUND", nil, -3)
+	body:SetTexture(LOOT.IRON, "REPEAT", "REPEAT")
+	body:SetHorizTile(true)
+	body:SetVertTile(true)
+	body:SetVertexColor(LOOT.SHADE, LOOT.SHADE, LOOT.SHADE)
 	body:SetAllPoints()
 	list[1] = body
 	local edge = CreateFrame("Frame", nil, frame)
@@ -627,6 +642,7 @@ function LOOT.Box(card)
 	local anchor = CreateFrame("Frame", nil, card)
 	anchor.pieces = {}
 	Sliced(anchor.pieces, card, anchor, "BORDER", 0, LOOT.NAMEBOX, 7)
+	for _, texture in ipairs(anchor.pieces) do texture:SetAlpha(LOOT.BOX_ALPHA) end
 	return anchor
 end
 end
@@ -964,13 +980,62 @@ function LOOT.NameRight(card, inset)
 	end
 end
 
+forgetCast = function() LOOT.cast = nil end
+
+-- Classic's timer: the game's cast bar (background, gold fill, frame, spark),
+-- red for the last quarter, as Emote Vision's. Its atlases asked about once; a
+-- client without one keeps the popup's bar (false).
+function LOOT.CastArt()
+	if LOOT.cast == nil then
+		local info = C_Texture and C_Texture.GetAtlasInfo
+		local fill = info and info("ui-castingbar-filling-standard")
+		local red = info and info("ui-castingbar-interrupted")
+		local pip = info and info("ui-castingbar-pip")
+		LOOT.cast = fill and red and pip and fill.leftTexCoord and info("ui-castingbar-background")
+			and info("ui-castingbar-frame") and { fill = fill, red = red, pip = pip } or false
+	end
+	return LOOT.cast
+end
+
+-- A card's timer dressed as the cast bar (on), or given back to the other bars.
+function LOOT.CastBar(card, on)
+	if not on then
+		if card.castOn then
+			card.castOn = false
+			card.castFrame:Hide()
+			card.castPip:Hide()
+			card.track:SetTexCoord(0, 1, 0, 1)
+			card.bar:SetTexCoord(0, 1, 0, 1)
+		end
+		return
+	end
+	if not card.castFrame then
+		card.castFrame = card:CreateTexture(nil, "ARTWORK", nil, 1)
+		card.castFrame:SetAtlas("ui-castingbar-frame")
+		card.castFrame:SetPoint("TOPLEFT", card.track, "TOPLEFT", -1, 1)
+		card.castFrame:SetPoint("BOTTOMRIGHT", card.track, "BOTTOMRIGHT", 1, -1)
+		card.castPip = card:CreateTexture(nil, "OVERLAY")
+		card.castPip:SetAtlas("ui-castingbar-pip")
+		local pip = LOOT.cast.pip
+		card.castPip:SetSize(14 * (pip.width or 6) / (pip.height or 22), 14)
+		card.castPip:SetPoint("CENTER", card.bar, "RIGHT")
+	end
+	card.castOn, card.castFill = true, nil -- (the fill: Drain's, by the time left)
+	card.track:SetPoint("BOTTOMLEFT", 7, 5)
+	card.track:SetPoint("BOTTOMRIGHT", -7, 5)
+	card.track:SetHeight(8)
+	card.track:SetAtlas("ui-castingbar-background")
+	card.bar:SetHeight(8)
+	card.bar:SetVertexColor(1, 1, 1, 1)
+end
+
 -- A card in the look: its panel, text and the time left's bar.
 local function StyleCard(card, look)
 	card.styled = styleVersion
 	StylePanel(card, look)
 	local classic = Classic(look)
 	card:SetWidth(classic and LOOT.W or CARD_W)
-	card.classic, card.thin = classic, false
+	card.classic = classic
 	card.wash:SetShown(not classic and look.rollPanel ~= "none")
 	card.frame:ClearAllPoints()
 	card.frame:SetPoint("TOPLEFT", classic and LOOT.ICON_X or INSET + 1,
@@ -981,8 +1046,6 @@ local function StyleCard(card, look)
 	else
 		card.item:SetPoint("TOPLEFT", card.frame, "TOPRIGHT", 9, -3)
 	end
-	card.itemSmall:ClearAllPoints()
-	card.itemSmall:SetPoint("TOPLEFT", classic and CLASSIC_X + 4 or INSET + 2, classic and -(INSET + 4) or -INSET)
 	card.close:ClearAllPoints()
 	card.close:SetPoint("TOPRIGHT", classic and -3 or -5, classic and -3 or -5)
 	LOOT.Close(card.close, classic)
@@ -1015,7 +1078,10 @@ local function StyleCard(card, look)
 	end
 	LOOT.NameRight(card, -(INSET + 20 + (classic and 4 or 0)))
 	for _, text in ipairs({ card.item, card.itemSmall, card.status, card.passed }) do StyleText(text, look) end
-	-- (Classic: the popup's own bar, black under yellow.)
+	local cast = classic and LOOT.CastArt()
+	LOOT.CastBar(card, cast)
+	if cast then return end
+	-- (Classic without the cast art: the popup's own bar, black under yellow.)
 	if classic then
 		card.track:SetHeight(8)
 		card.track:SetColorTexture(0, 0, 0, 1)
@@ -1051,9 +1117,20 @@ end
 
 -- The time left's bar with left (1 whole, 0 gone) of its width.
 local function Drain(card, left)
-	local width = card.classic and (card.thin and LOOT.THIN or LOOT.W) - 6 or CARD_W - 2 * INSET - 2
+	local width = card.castOn and LOOT.W - 14 or card.classic and LOOT.W - 6 or CARD_W - 2 * INSET - 2
 	card.bar:SetWidth(math.max(1, width * left))
+	if not card.castOn then return end
+	-- (the fill is cut to what's left, not squeezed; a new file only as it turns red)
+	local name = left <= 0.25 and "red" or "fill"
+	local fill = LOOT.cast[name]
+	if card.castFill ~= name then
+		card.castFill = name
+		card.bar:SetTexture(fill.file)
+	end
+	card.bar:SetTexCoord(fill.leftTexCoord, fill.leftTexCoord + (fill.rightTexCoord - fill.leftTexCoord) * left,
+		fill.topTexCoord, fill.bottomTexCoord)
 end
+ns.RollDrain = Drain -- (Dev/RollLookTest.lua, Tools/offline/rolllooks.lua)
 
 -- Still choosing, Classic: the game's pending dots in the icon's place, one to
 -- three (count; nil: none). Made the first time a row needs them.
@@ -1212,7 +1289,7 @@ local function FillCard(card, drop)
 	local classic = Classic(look)
 	-- (The look read live can be ahead of RefreshRollStyle: the settings page
 	-- draws its preview first. Every card and row is then dressed again.)
-	if classic ~= dressedClassic then
+	if not forced and classic ~= dressedClassic then
 		dressedClassic = classic
 		styleVersion = styleVersion + 1
 	end
@@ -1227,22 +1304,14 @@ local function FillCard(card, drop)
 	local r, g, b = QualityColor(info.itemHyperlink)
 	card.link = info.itemHyperlink
 	card.icon:SetTexture(info.testIcon or ItemIcon(info.itemHyperlink))
-	-- (the game's roll frame, just above, has the icon and name while you
-	-- choose: no need for two; the picks so far, and the need count, are what's left)
-	local compact = YourChoiceDue(info)
-	-- (Classic right under the popup, one roll on: only the rolls, a drawer of
-	-- it. Layout says, card.drawer.)
-	local drawer = compact and classic and card.drawer and true or false
-	card.thin = drawer
-	if classic then card:SetWidth(drawer and LOOT.THIN or LOOT.W) end
+	-- (Plain, while you choose: the game's roll frame has the icon and name, so
+	-- just the name, small. Classic always shows its icon: the user, 2026-12-21.)
+	local compact = not classic and YourChoiceDue(info)
 	card.icon:SetShown(not compact)
 	card.frame:SetShown(not compact)
 	card.hover:SetShown(not compact)
 	card.item:SetShown(not compact)
-	card.itemSmall:SetShown(compact and not drawer)
-	card.status:SetShown(not drawer)
-	card.close:SetShown(not drawer)
-	if card.dock then card.dock:SetShown(not drawer and card.dockTop == true) end
+	card.itemSmall:SetShown(compact)
 	card.status:ClearAllPoints()
 	if compact then
 		card.status:SetPoint("TOPLEFT", card.itemSmall, "BOTTOMLEFT", 0, -3)
@@ -1265,6 +1334,9 @@ local function FillCard(card, drop)
 		if card.quality ~= quality then
 			card.quality = quality
 			card.qborder:SetAtlas("loottoast-itemborder-" .. (QUALITY_BORDER[quality] or "white"))
+			-- (The edge in the quality's color, as the popup's: GroupLootFrame.lua.
+			-- Its nine pieces follow the iron, card.loot[1].)
+			for i = 2, #card.loot do card.loot[i]:SetVertexColor(r, g, b) end
 		end
 		card.qborder:SetShown(not compact)
 		card.frame:SetShown(false) -- (the border's in the colored square's place)
@@ -1331,16 +1403,17 @@ local function FillCard(card, drop)
 	local gone = not Done(info) and not YourChoiceDue(info) and TimeGone(info)
 	card.track:SetShown(gone and true or false)
 	card.bar:SetShown(gone and gone < 1 or false)
+	if card.castOn then
+		card.castFrame:SetShown(card.track:IsShown())
+		card.castPip:SetShown(card.bar:IsShown())
+	end
 	if gone then
 		Drain(card, 1 - gone)
 	end
 
-	-- (Classic's compact card: its tray starts under the two lines of words,
-	-- lower as the text grows. At 140% "1 need" sat on the tray: run q336e.)
-	local words = classic and 36 + math.floor(math.max(0, look.rollTextSize - 1) * 24 + 0.5) or 32
-	local y = drawer and -13 or compact and -(INSET + words)
+	local y = compact and -(INSET + 32)
 		or -(HEAD + (classic and 8 or 6 + math.max(0, look.rollBarHeight - 3)))
-	local wide = drawer and LOOT.THIN or classic and LOOT.W or CARD_W
+	local wide = classic and LOOT.W or CARD_W
 	local rowsTop = y
 	local maxRows = (drop.expanded or winnerOnly) and #rolls or MaxRows(drop)
 	-- (rollShowSelf: yours always listed, one row more under the few if it's further down)
@@ -1454,26 +1527,12 @@ local function FillCard(card, drop)
 	return -y + 4 + under
 end
 
--- One of the game's roll frames on screen (or the dev test's stand-in).
-function LOOT.PopupUp()
-	local standIn = ns.rollFramesStandIn
-	if standIn and ns.Flag(standIn:IsVisible()) then return true end
-	for i = 1, 10 do
-		local frame = _G["GroupLootFrame" .. i]
-		if not frame then break end
-		if ns.Flag(frame:IsVisible()) then return true end
-	end
-	return false
-end
-
 Layout = function()
 	if not window then
 		return
 	end
-	-- (Classic under the popup, one roll on it: a drawer of the popup.)
 	local classic = Classic(Look())
 	window.gap = classic and LOOT.GAP or GAP
-	local drawer = classic and #shown == 1 and RollPlace() == "down" and LOOT.PopupUp()
 	-- (the window is the first column's width, so it stays put under the
 	-- game's roll frames; the second column hangs off its right, or its left
 	-- beside them on the left, clear of them)
@@ -1486,10 +1545,9 @@ Layout = function()
 		end
 		if drop then
 			card = card or NewCard(i)
-			card.drawer = drawer
 			card:SetHeight(FillCard(card, drop))
-			-- (centred in the window's width, the popup's middle: the drawer is narrower)
-			local x = classic and (CARD_W - (card.thin and LOOT.THIN or LOOT.W)) / 2 or 0
+			-- (centred in the window's width, the popup's middle)
+			local x = classic and (CARD_W - LOOT.W) / 2 or 0
 			card:ClearAllPoints()
 			card:SetPoint("TOPLEFT",
 				x + (i > PER_COLUMN and (CARD_W + GAP) * (RollPlace() == "left" and -1 or 1) or 0), y)
@@ -1513,7 +1571,7 @@ Layout = function()
 				local top, docked = i == 1 and not ns.rollDemoSpot, RollPlace() ~= "separate"
 				if card.dockTop ~= top then
 					card.dockTop = top
-					card.dock:SetShown(top and not card.thin)
+					card.dock:SetShown(top)
 					LOOT.NameRight(card,-(INSET + (top and 44 or 20) + (classic and 4 or 0)))
 				end
 				if top and card.dock.docked ~= docked then
@@ -1807,6 +1865,7 @@ local function Close()
 		window:SetAlpha(1)
 		window.liftHeight = nil
 	end
+	EndHeld()
 end
 
 ---------------------------------------------------------------------------
@@ -2094,6 +2153,11 @@ local function CreateWindow()
 	out:SetSmoothing("IN")
 	window.fadeOut:SetScript("OnFinished", function() Close() end)
 	window:Hide()
+	-- (Try it or Move gone with the window, whatever hid it; not with the whole
+	-- UI. After the Hide above: that one ended the first Try it, run q4fdc.)
+	window:SetScript("OnHide", function(self)
+		if held and not self:IsShown() then EndHeld() end
+	end)
 end
 
 local function Show()
@@ -2243,6 +2307,7 @@ watcher:SetScript("OnEvent", function(_, event, encounterID, lootListID)
 	-- logged "Roll Vision is off". Audit 2026-11-25.)
 	if not Enabled() then return end
 	if event == "START_LOOT_ROLL" then
+		if held then Close() end -- (a real roll: the sample makes way)
 		-- (only for the log: does the loot history have it yet, as you're asked?)
 		local open = 0
 		for _, encounter in ipairs(AllEncounters()) do
@@ -2295,6 +2360,7 @@ function ns.ToggleRollWindow()
 		Close()
 		return
 	end
+	EndHeld()
 	testing = nil
 	wipe(shown)
 	local encounters = AllEncounters()
@@ -2452,7 +2518,7 @@ function ns.TestRollWindow(force)
 	end
 	local run = {}
 	testing = run
-	pinned = false
+	pinned = held ~= nil
 	wipe(shown)
 	local players = FakePlayers()
 	local choices = { { GREED, PASS, GREED, PASS, GREED }, { GREED, NEED, PASS, NEED_OFF, GREED },
@@ -2514,14 +2580,162 @@ function ns.TestRollWindow(force)
 					drop.info.allPassed = true
 				end
 			end
-			testing = nil -- (it closes as real ones do)
+			if held == "try" then
+				-- (again in a moment, till Stop)
+				C_Timer.After(4, function()
+					if testing == run and held == "try" then ns.TestRollWindow(true) end
+				end)
+			else
+				testing = nil -- (it closes as real ones do)
+			end
 			Layout()
 			return
 		end
 		Layout()
 		C_Timer.After(1.2, Tick)
 	end
+	if held == "move" then -- (still: a few picks in, so it looks like a roll)
+		for _, drop in ipairs(shown) do
+			for i = 1, 3 do
+				local roll = drop.info.rollInfos[i]
+				if roll then
+					roll.state = drop.choices[i] or PASS
+					if roll.isSelf then drop.info.playerRollState = roll.state end
+				end
+			end
+			drop.info.duration, drop.info.testClock = 3600, true
+		end
+		Layout()
+		return
+	end
 	C_Timer.After(1.2, Tick)
+end
+
+---------------------------------------------------------------------------
+-- Roll Vision's page: Try it and Move, the sample drops on the real screen
+-- over the settings, staying till stopped. Move also comes with the game's
+-- Edit Mode. Nothing runs while neither is on.
+do
+	local bar, outline, done
+	local SIDES = { { "left", L["Left"] }, { "down", L["Below"] }, { "right", L["Right"] },
+		{ "separate", L["Anywhere"] } }
+
+	local function Paint()
+		if not bar then return end
+		local place = ns.Setting("rollPlace")
+		for _, button in ipairs(bar.sides) do
+			if button.value == place then button:LockHighlight() else button:UnlockHighlight() end
+		end
+	end
+
+	local function SetSide(value)
+		local was = ns.Setting("rollPlace")
+		if value == "separate" and was ~= "separate" then
+			ns.RollDockToggle() -- (kept where it is, to drag from there)
+		else
+			ns.db.rollPlace = value
+			if window then
+				window.placedX = nil
+				Place()
+				Layout()
+			end
+			if ns.RefreshOptions then ns.RefreshOptions() end
+		end
+		Paint()
+	end
+
+	MoveBar = function(editMode)
+		if not bar then
+			bar = CreateFrame("Frame", "CinematicRollsMove", UIParent, "BackdropTemplate")
+			bar:SetFrameStrata("FULLSCREEN_DIALOG")
+			bar:SetToplevel(true)
+			bar:EnableMouse(true)
+			bar:SetSize(4 * 82 + 96, 36)
+			bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 190)
+			bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
+				edgeSize = 1 })
+			bar:SetBackdropColor(0.06, 0.05, 0.04, 0.95)
+			bar:SetBackdropBorderColor(0.4, 0.35, 0.22, 1)
+			bar.sides = {}
+			for i, side in ipairs(SIDES) do
+				local button = ns.PanelButton(bar)
+				button:SetSize(80, 22)
+				button:SetText(side[2])
+				button:SetPoint("LEFT", bar, "LEFT", 7 + (i - 1) * 82, 0)
+				button.value = side[1]
+				button:SetScript("OnClick", function(self) SetSide(self.value) end)
+				bar.sides[i] = button
+			end
+			done = ns.PanelButton(bar)
+			done:SetSize(76, 22)
+			done:SetText(L["Done"])
+			done:SetPoint("RIGHT", bar, "RIGHT", -7, 0)
+			done:SetScript("OnClick", function() Close() end)
+			bar.done, bar.outline = done, nil
+
+			outline = CreateFrame("Frame", nil, window, "BackdropTemplate")
+			outline:SetPoint("TOPLEFT", window, "TOPLEFT", -8, 8)
+			outline:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 8, -8)
+			outline:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+			outline:SetBackdropBorderColor(0.31, 0.71, 1, 1)
+			local tag = outline:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			tag:SetPoint("BOTTOMLEFT", outline, "TOPLEFT", 4, 2)
+			tag:SetTextColor(0.31, 0.71, 1)
+			outline.tag = tag
+			bar.outline = outline
+		end
+		-- (Edit Mode closes it itself: no Done.)
+		done:SetShown(not editMode)
+		bar:SetWidth(4 * 82 + (editMode and 12 or 96))
+		outline.tag:SetText(editMode and ns.EditModeName(L["Drag me"]) or L["Drag me"])
+		bar:Show()
+		outline:Show()
+		Paint()
+	end
+
+	EndHeld = function()
+		if not held then return end
+		held, pinned = nil, false
+		if bar then
+			bar:Hide()
+			outline:Hide()
+		end
+		if window then window:SetFrameStrata("MEDIUM") end
+		if ns.RefreshOptions then ns.RefreshOptions() end
+	end
+
+	local function Hold(how, editMode)
+		if not Enabled() then
+			ns.Print(L["Turn on the loot roll window first."])
+			return
+		end
+		EndHeld()
+		held = how
+		ns.TestRollWindow(true)
+		if not (window and window:IsShown()) then return EndHeld() end
+		window:SetFrameStrata(editMode and "HIGH" or "FULLSCREEN_DIALOG")
+		if how == "move" then MoveBar(editMode) end
+		if ns.RefreshOptions then ns.RefreshOptions() end
+	end
+
+	function ns.RollHeld() return held end
+	-- (Each button stops what it started.)
+	function ns.RollTry()
+		if held == "try" then return Close() end
+		Hold("try")
+	end
+	function ns.RollMove()
+		if held == "move" then return Close() end
+		Hold("move")
+	end
+
+	if ns.OnEditMode then
+		ns.OnEditMode(function()
+			if Enabled() and not (ns.db and ns.db.rollFade and Competing()) then Hold("move", true) end
+		end, function()
+			if held == "move" then Close() end
+		end)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -2531,14 +2745,10 @@ end
 -- on, its time running out and round again. Everyone listed. Gives the
 -- holder; :Refresh() draws them again (the page's settings changed).
 
-function ns.MakeRollPreview(parent, width)
+function ns.MakeRollPreview(parent, width, shift)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(width, 200)
 	if holder.SetClipsChildren then holder:SetClipsChildren(true) end
-	local caption = holder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	caption:SetPoint("TOPLEFT", 6, -5)
-	caption:SetText(L["Preview"])
-	caption.searchSkip = true
 	local function Roll(i, state, number, winner)
 		local fake = FAKE[i]
 		return { playerName = fake[1], playerClass = fake[2], state = state, roll = number, isWinner = winner }
@@ -2557,7 +2767,7 @@ function ns.MakeRollPreview(parent, width)
 		previewCards[i] = NewCard(i, holder)
 	end
 	function holder:Refresh()
-		local y = -24
+		local y = -12
 		for i, drop in ipairs(drops) do
 			-- (the second's time runs round)
 			local info = drop.info
@@ -2566,15 +2776,11 @@ function ns.MakeRollPreview(parent, width)
 			end
 			local card = previewCards[i]
 			card:ClearAllPoints()
-			card:SetPoint("TOP", holder, "TOP", 0, y)
+			card:SetPoint("TOP", holder, "TOP", shift or 0, y)
 			card:SetHeight(FillCard(card, drop))
 			y = y - card:GetHeight() - GAP
 		end
-		-- (the scene cut again to its new shape: StylePages.lua)
-		if self:GetHeight() ~= -y + 10 or not self.styleScene then
-			self:SetHeight(-y + 10)
-			ns.StyleScene(self)
-		end
+		if self:GetHeight() ~= -y + 6 then self:SetHeight(-y + 6) end
 	end
 	local since = 0
 	ns.SetOnUpdate(holder, function(self, delta)
@@ -2585,6 +2791,48 @@ function ns.MakeRollPreview(parent, width)
 		end
 	end)
 	return holder
+end
+
+-- The Style tab's two looks, each a small picture: a won drop drawn Classic or
+-- Plain whichever is picked (forced). Drawn as the page refreshes, never per
+-- frame. A click picks it.
+function ns.MakeRollStyleTile(parent, kind, text)
+	local tile = CreateFrame("Button", nil, parent)
+	tile:SetSize(264, 170)
+	local name = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	name:SetPoint("BOTTOM", 0, 12)
+	name:SetText(text)
+	local glow = tile:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetAllPoints()
+	glow:SetColorTexture(1, 1, 1, 0.05)
+	local holder = CreateFrame("Frame", nil, tile)
+	holder:SetScale(0.7)
+	holder:SetSize(1, 1)
+	holder:SetPoint("TOP", tile, "TOP", 0, -22)
+	local link, icon = FakeItem(4)
+	local fake, other = FAKE[1], FAKE[2]
+	local won = { playerName = fake[1], playerClass = fake[2], state = NEED, roll = 87, isWinner = true }
+	local drop = { key = "tile" .. kind, instant = true, expanded = true, info = { itemHyperlink = link,
+		testIcon = icon, winner = won,
+		rollInfos = { won, { playerName = other[1], playerClass = other[2], state = GREED, roll = 42 } } } }
+	local card
+	function tile:Draw(picked)
+		forced = kind
+		card = card or NewCard(9, holder)
+		card:EnableMouse(false)
+		card.hover:EnableMouse(false)
+		card:ClearAllPoints()
+		card:SetPoint("TOP", holder, "TOP", 0, 0)
+		card:SetHeight(FillCard(card, drop))
+		card.close:Hide() -- (a picture to click, not a card to shut)
+		forced = nil
+		self.picked = picked and true or false
+		if ns.RoundBox then
+			ns.RoundBox(self, { 0.12, 0.105, 0.085, 0.96 }, picked and { 1, 0.82, 0.33, 1 } or { 1, 1, 1, 0.07 }, 10)
+		end
+	end
+	tile.kind = kind
+	return tile
 end
 
 ---------------------------------------------------------------------------
@@ -2682,6 +2930,9 @@ end
 
 function ns.MakeRollVisionPreview(parent, get)
 	local WIDTH_ON_STAGE = CARD_W
+	-- (The menu mock's: the cards, Try it and Move beside them, both centered.)
+	local WIDE, TALL, GAP_X = 540, 290, 30
+	local left = math.floor((WIDE - CARD_W * SCALE - GAP_X - 96) / 2)
 	local textLeft = 10 + math.ceil(WIDTH_ON_STAGE * SCALE) + 14
 	local you = { UnitName("player") or L["You"], select(2, UnitClass("player")) }
 	local scenes = { Party = Scene("Party", you), Raid = Scene("Raid", you) }
@@ -2698,31 +2949,12 @@ function ns.MakeRollVisionPreview(parent, get)
 		IDS[row] = { d = d }
 		for _, rule in ipairs(RULES) do IDS[row .. ":" .. rule] = { d = d, rule = rule } end
 	end
-	local HERE = { L["Here you roll Need on it."], L["Here others need it and you greed."],
-		L["Here it's one you can't use, and not yours to roll on."], L["Here you need it too."] }
-	local CALLS = { add = L["It gets a card."], off = L["No card: it shows only in chat."],
-		wait = L["No card till it's won."], unusable = L["No card: you can't use it."], done = L["No card."],
-		cut = L["Its card was pushed out by newer ones (Items shown at once)."],
-		gone = L["Its card went a few seconds after the roll."] }
-	local GROUP_WORDS = { Party = L["Party/Dungeon"], Raid = L["Raid"] }
-
 	local set, last = nil, {}
 	local scene, T, phase, dirty = scenes.Party, 0, 0, true
 	local list = {} -- the drops on show, newest first (the window's shown)
 	local ctx = { Get = function(key) return set[key] end, raid = false }
 	local board, cards = nil, {}
 
-	-- A rule of the window's, asked with the page's settings and the tab's group.
-	local function Ask(fn, a, b)
-		asking = ctx
-		local ok, x = pcall(fn, a, b)
-		asking = nil
-		if not ok then
-			geterrorhandler()(x)
-			return nil
-		end
-		return x
-	end
 	-- Seen, for each drop not on show (one on show is only refreshed).
 	local function SeenAll()
 		for _, drop in ipairs(scene.drops) do
@@ -2823,7 +3055,7 @@ function ns.MakeRollVisionPreview(parent, get)
 
 	local shownN = -1
 	local p = ns.MakeVisionPreview(parent, get, {
-		width = 560, height = 300, textLeft = textLeft, keys = keys,
+		width = WIDE, height = TALL, textLeft = textLeft, keys = keys,
 		Step = function(_, dt)
 			T = T + dt
 			if T >= LOOP then T = T - LOOP end
@@ -2864,58 +3096,45 @@ function ns.MakeRollVisionPreview(parent, get)
 					if card.drop and card.y then card:SetPoint("TOPLEFT", board, "TOPLEFT", 0, card.y + shift) end
 				end
 			end
+			-- (No half cards: one that doesn't fit whole waits.)
+			for _, card in ipairs(cards) do
+				if card.drop and card.y then
+					local top = -card.y - shift
+					card:SetShown(top >= -0.5 and top + card:GetHeight() <= room + 1)
+				end
+			end
+			-- (Try it and Move: off with the page, "Stop" on the one running.)
+			local on, running = get("rollWindow") and true or false, ns.RollHeld and ns.RollHeld()
+			if self.buttons[2] and (on ~= self.buttonsOn or running ~= self.buttonsRunning) then
+				self.buttonsOn, self.buttonsRunning = on, running
+				local move, try = self.buttons[1], self.buttons[2]
+				move:SetEnabled(on)
+				try:SetEnabled(on)
+				move:SetText(running == "move" and L["Stop"] or L["Move"])
+				try:SetText(running == "try" and L["Stop"] or L["Try it"])
+			end
 			if #list ~= shownN then
 				shownN = #list
 				self:SetStatus(L["%d of 4 drops have a card"]:format(shownN))
 			end
 		end,
-		Explain = function(self, hover)
-			local info = hover and IDS[hover]
-			if info then
-				local drop = scene.drops[info.d]
-				local name = L[drop.row]
-				local here = HERE[info.d] .. " " .. (CALLS[drop.on and "add" or drop.call or "add"] or "")
-				if info.rule == "Usable" then
-					return (Ask(QualityRule, "Usable", drop.quality)
-						and L["%s: only items you can use get a card (one still yours to pick on shows while you choose). %s"]
-						or L["%s: items you can't use get a card too. %s"]):format(name, here)
-				elseif info.rule == "Best" then
-					return (Ask(QualityRule, "Best", drop.quality)
-						and L["%s: once someone rolls Need, Greed and Transmog rolls drop off the card and are only counted (yours stays with Always show your roll). %s"]
-						or L["%s: every pick stays on the card. %s"]):format(name, here)
-				elseif info.rule == "Max" then
-					return L["%s: a card lists at most %d players, the rest as \"and N more\". %s"]:format(name,
-						Ask(MaxRows, drop) or 0, here)
-				end
-				local mode = Ask(ShowMode, drop.quality)
-				if mode == "off" then
-					return L["%s: no card, its rolls show only in chat (unless you roll Need, with Always show rolls I need). %s"]:format(name, here)
-				elseif mode == "winner" then
-					return L["%s: a card once it's won, with just the winner. %s"]:format(name, here)
-				end
-				return L["%s: a card as soon as it drops, every pick as it comes in, then the winner. %s"]:format(name, here)
-			end
-			if hover == "panels" then
-				return L["At most %d cards at once, the newest at the top: a new one pushes out the oldest."]:format(Ask(Panels) or 1)
-			elseif hover == "self" then
-				return set.rollShowSelf and L["Your own roll stays on a card when Max Players or Hide Uncounted would cut it. You're second in this group."]
-					or L["Your roll is cut like anyone's by Max Players and Hide Uncounted."]
-			elseif hover == "need" then
-				return set.rollAlwaysNeed and L["Items you roll Need on show every pick, whatever their row says: here the Uncommon, once you need it."]
-					or L["Items you roll Need on go by their row like any other: here the Uncommon stays in chat."]
-			elseif hover == "footer" then
-				local group = self.mode == "Raid" and "Raid" or "Party"
-				return (set["rollFooter" .. group] and L["%s: lines under the players, \"and N more\", the uncounted and who passed."]
-					or L["%s: no lines under the players; the card just ends."]):format(GROUP_WORDS[group])
-			end
-			return L["Your group rolls on four drops, one of each quality. Each gets a card by this tab's row of the grid below, or shows only in chat. Point at a setting to see the cards it decides."]
-		end,
+		-- (No words: what a setting does shows on the cards, lit and there or not.)
+		Explain = function() return "" end,
 	})
 	set = p.set
+	-- (The mock's preview: a rounded ground, big Try it and Move, no words and
+	-- no Pause.)
+	p.back:SetAlpha(0)
+	ns.RollHeroBack(p)
+	p.pauseButton:Hide()
+	p.say:Hide()
+	p.status:SetAlpha(0)
+	local try, move = ns.RollHeroButtons(p, left + math.ceil(CARD_W * SCALE) + GAP_X)
+	p.buttons[1], p.buttons[2] = move, try
 	board = CreateFrame("Frame", nil, p.stage)
 	board:SetScale(SCALE)
-	board:SetPoint("TOPLEFT", p.stage, "TOPLEFT", 10 / SCALE, -10 / SCALE)
-	board:SetSize(WIDTH_ON_STAGE, (p:GetHeight() - 20) / SCALE)
+	board:SetPoint("TOPLEFT", p.stage, "TOPLEFT", left / SCALE, -12 / SCALE)
+	board:SetSize(WIDTH_ON_STAGE, (p:GetHeight() - 24) / SCALE)
 	if board.SetClipsChildren then board:SetClipsChildren(true) end
 	for i = 1, #QUALITIES do
 		local card = NewCard(i, board)

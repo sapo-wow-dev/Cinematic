@@ -3050,4 +3050,18 @@ return {
     proof = "run q875b (minimapsquare dialfade, diallogin): own SetAlpha false before the hook and true after; after a login and CineMode on and off the hooked dial and zone button read alpha 1",
     source = "Frames.lua ns.SetFrameAlpha, Style/MinimapStyle.lua HidePart",
   },
+  {
+    id = "forever.frames.hide-new-frame-runs-onhide",
+    area = "frames",
+    clients = { "forever" },
+    api = { "Frame:Hide", "CreateFrame", "OnHide" },
+    when = "a just-made frame is hidden after its OnHide script is set",
+    rule = "A new frame is shown, so its first Hide() runs OnHide, inside the call that made it. A script that reacts to the frame going away is set after that first Hide. The offline stand-in's Hide runs no OnHide, so a check has to add it.",
+    works = { "SetScript(\"OnHide\", ...) after the first Hide (CreateWindow, Visions/RollWindow.lua)" },
+    fails = { "OnHide set before it: the first Try it after a /reload ended its own hold" },
+    status = "tested",
+    tested = "2026-12-21",
+    proof = "run q4fdc (rolllook vision): the stack shows Hide in CreateWindow running OnHide during the first Try it; fixed, run qa0f4 13 pass",
+    source = "test logs testQueue_q4fdc, testQueue_qa0f4",
+  },
 }

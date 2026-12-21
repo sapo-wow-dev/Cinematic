@@ -873,6 +873,9 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- (current: the tab shown now, picked or set by Show since: a page that's
 	-- more than one tab, Party & Raid's HUD page at Raid, opens Party from it)
 	local current = picked
+	-- (content.tabPills: these tabs a small centered pill bar, each that wide: Roll Vision's.)
+	local pills = content.tabPills and ns.RoundBox and true or nil
+	tabs.pills, tabs.segWide = pills, pills and content.tabPills
 	local panel, tabFrames, ShowTab, base = ns.FolderTabs(content, tabs, function(i)
 		-- (list[i][4]: opens its page even while picked, from a page under it. The
 		-- Style tab of a row of looks: the look last picked there.)
@@ -922,7 +925,8 @@ function ns.PageTabs(content, list, picked, noPalette)
 			if list[i].styleRow then LooksTip(self) else ns.PageSwitchTip(self, list[i][2]) end
 		end)
 	end
-	base:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + 16))
+	-- (The pill bar stands 18 taller than the folder tabs.)
+	base:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + 16 + (pills and 18 or 0)))
 	-- (the panel: just its top edge, a line across the page under the tabs)
 	panel:SetPoint("TOPLEFT", base)
 	panel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
@@ -1030,7 +1034,8 @@ function ns.PageTabs(content, list, picked, noPalette)
 	end
 	-- (kept on screen over the page's off card, to reach the other tabs; two rows: both)
 	content.pageTabs = { panel = panel, frames = allFrames, extra = topPanel,
-		height = subPicked and (2 * ns.FOLDER_TAB_HEIGHT + 34 + (content.lookTabs and content.lookTabs.segBar and 26 or 0)) or nil }
+		height = subPicked and (2 * ns.FOLDER_TAB_HEIGHT + 34 + (content.lookTabs and content.lookTabs.segBar and 26 or 0))
+			or pills and (ns.FOLDER_TAB_HEIGHT + 34) or nil }
 	-- A page under tabs has no title, "?" or On/Off of its own (2026-11-16):
 	-- the tab names it, its tip says what it's for, a right-click on it flips
 	-- its switch. Gone as the page first shows, its parts made by then;

@@ -552,7 +552,7 @@ local DEFAULTS = {
 	rollMaxPanels = 4,         -- ...this many items at once, newest first (4 a column)
 	rollPlace = "down",        --...under the game's roll frames ("down"), beside them ("right", "left"), or
 	                           -- its own window, dragged apart ("separate"; rollSpot: where dropped).
-	                           -- "right" for new installs since 2026-12-11 (was "down"; saved "down" kept)
+	                           -- "down" again since 2026-12-21, with the Classic card ("right" before: saved kept)
 	rollFooterParty = false,   -- ...the lines under a panel's players ("and N more", passes, "Click to..."),
 	rollFooterRaid = true,     -- in a party or dungeon, in a raid (once one rollFooter)
 	cozyInputPause = 2,       -- seconds after you move the camera before it carries on
