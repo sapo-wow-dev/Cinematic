@@ -73,3 +73,55 @@ today: with atlases it keeps the row's last state and skips an unchanged one.
   code on Forever; `C_Texture.GetAtlasInfo` in game confirms them. Which piece
   of the sheet each name is, is assumed from its shape.
 - Retail: not looked at.
+
+## Round 2: Emote Vision's quest window (2026-12-21, mock only, nothing built)
+
+Asked after Classic shipped: the same details as Emote Vision's card. Mock (not
+in the repo): `Tools/style-lab/out/roll-quest-mock.png`, beside the game's roll
+popup and today's card. The popup is drawn from `GroupLootFrame.xml`, not a shot.
+
+What Roll Vision takes from it:
+
+| Emote card | On a roll card |
+|------------|----------------|
+| Face in the corner ring | The item's icon (tooltip on hover, as today) |
+| Gold name in the title bar | Item name, in its quality color |
+| Red X | Close; the dock button beside it |
+| Parchment, one big line | "5 of 5 chosen", "Thrall won: Need" |
+| Dark tray, red buttons | The player rows; no buttons (you roll on the game's popup) |
+| Gold cast bar | Time left to roll (yellow, not the quality color) |
+
+- Your choice still due (the popup is up): no ring, no parchment; title bar,
+  "1 need", rows.
+- Replaces Classic's card rather than adding a look: Classic has not shipped,
+  and Plain stays for existing players. No new setting or migration.
+- About 29 units taller a card (the parchment): three stacked cards about 90.
+
+Build: `ns.EmoteQuestFrame` / `ns.EmoteQuestOk` (EmoteVision.lua) from
+`RollWindow.lua`'s `StyleCard` / `FillCard`; its red close button, fonts and
+cast bar; round icon mask. A client without the frame's art keeps today's
+Classic card. Raid cards and two columns keep their layout.
+
+Check: `Tools/offline/rolllooks.lua`, then one `/cine debug rolllook` run.
+Cost: about 20 textures a card, made once; the parchment is cut again only when
+the card's size changes, so nothing new per tick.
+
+## Round 3: part of the game's drop popup (2026-12-21, B built)
+
+Next to the popup the other looks read as a different window: it is near-black
+with a thin grey border, ours is brown leather or parchment. This round uses
+the popup's own art (`Interface\LootFrame\LootToast`): its inside, grey border,
+recessed name box, icon border, die icons and yellow timer bar.
+
+| Mock | While you choose | After you pick |
+|---|---|---|
+| A: one taller window | the whole card under the popup: icon, name box, rolls in a second box | the card alone, same place |
+| B: drawer | only the rolls, narrower, hung under the popup (no name twice) | grows into A |
+| C: popup size | 277x67 like the popup; picks counted where the buttons were | the winner's die and roll there |
+
+Open: where the card sits. To read as an extension it has to sit against the
+popup (a new place beside Left / Center / Right, or the only place for this
+look); the game stacks several popups, which decides which way ours grows.
+If built: replaces the unreleased Classic look, Plain stays, no new setting or
+migration for the look. Cost: about 35 textures a card (border and boxes are
+nine pieces each), made once; nothing per frame.

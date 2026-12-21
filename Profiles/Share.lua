@@ -342,6 +342,10 @@ function ns.ReadSharedProfile(text)
 	end
 	-- (And Roll Vision's Popup location, Right since 20261212: one from before left it out as Under.)
 	if (tonumber(data.defaultsSince) or 0) < 20261212 and ns.RollPlaceOld then ns.RollPlaceOld(data.settings) end
+	-- (Under again since 20261223: one from between left Right out.)
+	if (tonumber(data.defaultsSince) or 0) < 20261223 and data.settings.rollPlace == nil then
+		data.settings.rollPlace = "right"
+	end
 	-- (And the chat camera's scenes, on since 20261213: one from before left them out as off.)
 	if (tonumber(data.defaultsSince) or 0) < 20261213 and ns.ChatScenesOffForImport then
 		ns.ChatScenesOffForImport(data.settings)

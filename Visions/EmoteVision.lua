@@ -1137,8 +1137,6 @@ do
 		trayRecipe = Paper({ 0.85, 0.55, 0.33 }, 16),
 		trayScroll = Paper({ 0.98, 0.79, 0.33 }, 16),
 		trayIron = Iron(0.4, 16),
-		-- (Roll Vision's Classic tray: a smaller corner, so one row's is drawn too.)
-		trayRoll = Paper({ 0.62, 0.44, 0.26 }, 10),
 		trayPurple = Paper({ 0.5, 0.3, 0.66 }, 16),
 		-- (The quest window's: its own stone, warmed.)
 		trayQuest = { art = { file = "Interface\\FrameGeneral\\UI-Background-Rock" }, w = 1024, h = 1024,

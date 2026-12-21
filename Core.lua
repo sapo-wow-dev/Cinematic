@@ -550,7 +550,7 @@ local DEFAULTS = {
 	rollShowSelf = true,       -- ...your own roll always listed, whatever's cut
 	rollAlwaysNeed = true,     -- ...every pick on an item you roll Need on, whatever its grid says
 	rollMaxPanels = 4,         -- ...this many items at once, newest first (4 a column)
-	rollPlace = "right",       -- ...under the game's roll frames ("down"), beside them ("right", "left"), or
+	rollPlace = "down",        --...under the game's roll frames ("down"), beside them ("right", "left"), or
 	                           -- its own window, dragged apart ("separate"; rollSpot: where dropped).
 	                           -- "right" for new installs since 2026-12-11 (was "down"; saved "down" kept)
 	rollFooterParty = false,   -- ...the lines under a panel's players ("and N more", passes, "Click to..."),

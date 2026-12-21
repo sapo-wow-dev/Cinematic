@@ -11,7 +11,8 @@
 -- setting after it.
 -- The rule: from before and none = Under, as it was then; a saved place always
 -- stays; a new install, a profile picked fresh, and one saved or shared after
--- the update with none = Right.
+-- the update with none = the default: Under again since 2026-12-21, when the
+-- card became part of the drop popup (saved "right" written for who had it).
 -- luacheck: push ignore 111 112 113 121 122 212
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "Cinematic.toc")
@@ -159,15 +160,17 @@ local cells = Matrix.Run({
 		{ "saved=tickapart", "separate" },
 		{ "saved=tickbeside", "right" },
 		-- (A new install, and one saved or shared after the update: none is
-		-- Right. The old ticks aren't settings there: none. The live settings'
-		-- and, at a login, a saved profile's are turned over by the older step.)
-		{ "saved=none path=newinstall", "right" },
-		{ "saved=none path=after", "right" },
-		{ "saved=none path=codenow", "right" },
-		{ "saved=tickapart path=codenow", "right" },
+		-- the default, Under again since 2026-12-21 with the Classic card. The
+		-- old ticks aren't settings there: none. The live settings' and, at a
+		-- login, a saved profile's are turned over by the older step.)
+		{ "saved=none path=newinstall", "down" },
+		{ "saved=none path=after", "down" },
+		{ "saved=none path=codenow", "down" },
+		{ "saved=tickapart path=codenow", "down" },
+		{ "saved=tickbeside path=codenow", "down" },
 		-- (Fresh, or Reset with no reset point: the default.)
-		{ "path=fresh", "right" },
-		{ "path=reset", "right" },
+		{ "path=fresh", "down" },
+		{ "path=reset", "down" },
 	},
 })
 os.exit((cells.fails or 0) == 0 and 0 or 1)

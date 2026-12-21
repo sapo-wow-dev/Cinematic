@@ -61,7 +61,7 @@ function ns.CreateRollStylePanel(kit)
 
 	stack:Header(content, L["Cards"])
 	rows.Choices(L["Style:"], "rollLook", {
-		{ "classic", L["Classic"], L["Burnt parchment in a worn metal rim, with the game's loot roll icons."] },
+		{ "classic", L["Classic"], L["Looks like part of the game's loot roll window."] },
 		{ "plain", L["Plain"], L["A dark card you can change below."] },
 	})
 	rows.Look(L["Look:"], L["Cards"], {
@@ -105,7 +105,7 @@ function ns.CreateRollStylePanel(kit)
 				{ "quality", L["The item's quality"] },
 				{ "gold", L["Gold"] },
 				{ "custom", L["Custom"] },
-			}), "rollBarColor", { "rollBarR", "rollBarG", "rollBarB" }, L["Pick the bar's color."])
+			}, Plain), "rollBarColor", { "rollBarR", "rollBarG", "rollBarB" }, L["Pick the bar's color."], Plain)
 		end,
 		ground = function(look)
 			look.Slider("rollBarGround", L["Dark ground"], 0, 100, 5, "%d%%", 100, L["How dark it is behind the bar."], Plain)

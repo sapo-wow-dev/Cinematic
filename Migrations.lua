@@ -8774,11 +8774,16 @@ end
 -- Roll Vision's card is Classic since 2026-12-21 (RollWindow.lua); the card
 -- before is "plain". The default is the new one, so anyone who has Cinematic
 -- keeps theirs: "plain" is written where no look is saved, as the Emote card's
--- above. A new install's never, and a Reset brings Classic. Once. Cost: once
--- ever, a table read per saved profile and backup.
+-- above. Popup location with it: "down" (under the game's roll frames) since
+-- the same day, "right" before, so "right" is written where none is saved (a
+-- copy from before "right" was the default got its "down" earlier, RollPlaceOld).
+-- A new install's never, and a Reset brings Classic. Once. Cost: once ever, a
+-- table read per saved profile and backup.
 function ns.RollLookPlainForOld(db)
 	local function Keep(saved)
-		if type(saved) == "table" and saved.rollLook == nil then saved.rollLook = "plain" end
+		if type(saved) ~= "table" then return end
+		if saved.rollLook == nil then saved.rollLook = "plain" end
+		if saved.rollPlace == nil then saved.rollPlace = "right" end
 	end
 	Keep(db)
 	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do

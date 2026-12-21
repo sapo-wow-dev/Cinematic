@@ -8,7 +8,7 @@
 local client = arg and arg[1] or "forever"
 -- (The stand-in's Enum has no roll states: every one read the same.)
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
-	Enum.EncounterLootDropRollState = { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3, NoRoll = 4, Pass = 5 }
+	Enum.EncounterLootDropRollState = { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3, NoRoll = 4, Pass = 5 } -- luacheck: ignore 122
 end)
 local db = ns.db
 db.enabled, db.visions, db.rollWindow = true, true, true
@@ -30,12 +30,19 @@ if not ns.hasRollWindow then
 end
 
 -- (The atlases the card asks about; the stand-in has none of its own.)
-C_Texture = C_Texture or {}
+C_Texture = C_Texture or {} -- luacheck: ignore 121
 local artGone = false
-C_Texture.GetAtlasInfo = function(name)
+C_Texture.GetAtlasInfo = function(name) -- luacheck: ignore 122
 	if artGone then return nil end
 	return { width = name == "lootroll-icon-need" and 22 or 20, height = 18, file = 1,
 		leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
+end
+
+local function Art(card)
+	return card.loot and card.loot[1]:IsShown() and true or false
+end
+local function Boxed(card)
+	return card.listBox and card.listBox.pieces[5]:IsShown() and true or false
 end
 
 local function Draw()
@@ -52,16 +59,15 @@ local cards = Draw()
 local card = cards[1]
 Check("classic: a card is made", card ~= nil)
 if card then
-	Check("classic: parchment behind the card", card.art and card.art:IsShown() and card.art.backKind == "parchment")
-	Check("classic: the worn rim", card.art and card.art.wornEdge ~= nil)
-	Check("classic: a tray behind the rows", card.tray and card.tray:IsShown() and card.tray.backKind == "trayRoll")
+	Check("classic: the popup's inside and border", Art(card) and #card.loot == 10, card.loot and #card.loot)
+	Check("classic: a box round the rows", Boxed(card))
+	Check("classic: dressed as the popup's", card.classic == true)
 	Check("classic: the plain panel is off", not (card.bg:IsShown() or card.border:IsShown() or card.outer:IsShown()
 		or card.flat:IsShown() or card.wash:IsShown()))
 	-- (You've yet to pick: the compact card, under the game's roll frame.)
 	Check("classic: compact has no icon border", card.itemSmall:IsShown() and card.qborder
 		and not card.qborder:IsShown())
-	Check("classic: the cast bar", card.cast and card.cast.barFill ~= nil)
-	-- (the small card's words stay above the tray as the text grows: the
+	-- (the small card's words stay above the list box as the text grows: the
 	-- rows start 10 lower at 140%, run q336e)
 	local function RowsAt(size)
 		db.rollTextSize = size
@@ -109,17 +115,39 @@ db.rollLook = "plain"
 cards = Draw()
 card = cards[1]
 if card then
-	Check("plain: no art, no tray, no quality border", not (card.art and card.art:IsShown())
-		and not (card.tray and card.tray:IsShown()) and not (card.qborder and card.qborder:IsShown()))
+	Check("plain: no art, no boxes, no quality border", not Art(card) and not Boxed(card)
+		and not (card.qborder and card.qborder:IsShown()))
 	Check("plain: the game's frame back", card.border:IsShown() and card.bg:IsShown())
-	Check("plain: the thin bar back", not (card.cast and card.cast.barFill))
+	Check("plain: not dressed as the popup's", card.classic == false and not card.thin)
 end
+
+-- Under the popup (Popup location Under, one roll on): a drawer while you
+-- choose, the whole card once the popup's gone, and never a drawer beside it.
+local popup = CreateFrame("Frame", nil, UIParent)
+popup:SetSize(277, 67)
+local function Drawn(place, up)
+	db.rollLook, db.rollPlace, db.rollMaxPanels = "classic", place, 1
+	ns.rollFramesStandIn = up and popup or nil
+	ns.CloseRollWindow()
+	return Draw()[1]
+end
+popup:Show()
+card = Drawn("down", true)
+Check("under the popup: a drawer, no name", card.thin and not card.itemSmall:IsShown()
+	and not card.status:IsShown() and not card.close:IsShown())
+card = Drawn("down", false)
+Check("popup gone: the small card", not card.thin and card.itemSmall:IsShown() and card.close:IsShown())
+card = Drawn("right", true)
+Check("beside the popup: no drawer", not card.thin and card.itemSmall:IsShown())
+ns.rollFramesStandIn = nil
+db.rollPlace, db.rollMaxPanels = "down", nil
+ns.CloseRollWindow()
 
 db.rollLook = "classic"
 artGone = true
 ns.RollArtForget()
 cards = Draw()
-Check("without the art: plain", cards[1] and not (cards[1].art and cards[1].art:IsShown()))
+Check("without the art: plain", cards[1] and not Art(cards[1]))
 artGone = false
 ns.RollArtForget()
 
@@ -140,7 +168,7 @@ local function Switched(look, classic)
 	for _, child in ipairs({ live:GetChildren() }) do
 		if child.rows then
 			made = made + 1
-			right = right and (child.art and child.art:IsShown() and true or false) == classic
+			right = right and Art(child) == classic
 				and child.rows[1].styled == child.styled
 		end
 	end
@@ -167,18 +195,24 @@ local function Update(new)
 	ns.RunMigrations()
 	ns.newInstall = was
 end
+db.rollPlace = nil
 Update(true)
-Check("a new install is left alone", db.rollLook == nil and not db.rollLookOldDefault, db.rollLook)
+Check("a new install is left alone", db.rollLook == nil and not db.rollLookOldDefault and db.rollPlace == nil,
+	db.rollLook)
 Update(false)
+Check("an update writes Popup location Right where none is saved", db.rollPlace == "right", db.rollPlace)
+local picked = { rollPlace = "left" }
+ns.RollLookPlainForOld(picked)
+Check("update: a saved place stays", picked.rollPlace == "left")
 Check("an update writes Plain", db.rollLook == "plain" and db.rollLookOldDefault == true, db.rollLook)
 
 -- (Its Style page off goes by the defaults: an old player's stays plain.)
 db.rollStyle = false
 cards = Draw()
-Check("page off, updated player: plain", cards[1] and not (cards[1].art and cards[1].art:IsShown()))
+Check("page off, updated player: plain", cards[1] and not Art(cards[1]))
 db.rollLookOldDefault = nil
 cards = Draw()
-Check("page off, new player: classic", cards[1] and cards[1].art and cards[1].art:IsShown())
+Check("page off, new player: classic", cards[1] and Art(cards[1]))
 db.rollStyle = true
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
