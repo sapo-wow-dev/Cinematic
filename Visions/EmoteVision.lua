@@ -73,6 +73,19 @@ for _, each in ipairs(EMOTES) do EMOTE_NAMES[each[1]] = each[2] end
 local SAME = "SAME" -- (in a list: "Same back", the emote they did at you)
 local MAX_EMOTES = 6   -- buttons a card can have (three to a row)
 
+-- Emotes whose line the game mistranslates, by the game's language (GetLocale,
+-- not Cinematic's: the game writes the line). One there is never offered or
+-- shown as a button; a saved list keeps it, so taking it out here brings it
+-- back. A new one: the token under its language (esES and esMX apart).
+-- (On ns: this file's main chunk is at Lua's 200-local cap.)
+ns.EMOTE_WRONG_LINE = {
+	frFR = { WELCOME = true }, -- /welcome says "you're welcome" (a player, 2026-12-21)
+}
+function ns.EmoteLineWrong(token)
+	local wrong = ns.EMOTE_WRONG_LINE[GetLocale and GetLocale() or ""]
+	return wrong ~= nil and wrong[token] == true
+end
+
 -- The game's emotes: every one it has a slash command for (EMOTE<n>_TOKEN
 -- and _CMD1, its own numbering: several hundred; the chat menu's Emote list,
 -- EmoteList, is only a short pick of them), and its voice ones (the Voice
@@ -389,7 +402,7 @@ end
 function ns.EmoteVisionEmotes(kind)
 	local list = {}
 	for token in tostring(ns.db and ns.db[MOMENT[kind].key] or ""):gmatch("[%w_]+") do
-		if token:upper() ~= "SAME" then list[#list + 1] = token:upper() end
+		if token:upper() ~= "SAME" and not ns.EmoteLineWrong(token:upper()) then list[#list + 1] = token:upper() end
 	end
 	return list
 end
@@ -685,6 +698,7 @@ end
 -- default newer than it, isn't a button: it would do nothing). With no list
 -- of the game's to ask (its globals gone), all are kept.
 local function HasEmote(token)
+	if ns.EmoteLineWrong(token) then return false end
 	local game = GameEmotes()
 	if #game.text == 0 then return true end
 	return game.command[token] ~= nil or game.isVoice[token] == true
@@ -4655,7 +4669,11 @@ local function Picker()
 	function f.Draw()
 		local list = f.getList and f.getList() or {}
 		local have = {}
-		for _, token in ipairs(list) do have[token] = true end
+		local hidden = 0 -- (on the card's saved list, not offered in this game language)
+		for _, token in ipairs(list) do
+			have[token] = true
+			if ns.EmoteLineWrong(token) then hidden = hidden + 1 end
+		end
 		local full = #list >= MAX_EMOTES
 		for i, row in ipairs(f.rows) do
 			local token = f.items[f.offset + i]
@@ -4681,8 +4699,9 @@ local function Picker()
 			end
 		end
 		f.empty:SetShown(#f.items == 0)
-		f.count:SetText(full and ("|cffff6060" .. L["%d of %d: the card is full"]:format(#list, MAX_EMOTES) .. "|r")
-			or L["%d of %d on this card"]:format(#list, MAX_EMOTES))
+		local on, most = #list - hidden, MAX_EMOTES - hidden
+		f.count:SetText(full and ("|cffff6060" .. L["%d of %d: the card is full"]:format(on, most) .. "|r")
+			or L["%d of %d on this card"]:format(on, most))
 	end
 
 	-- The emotes the search and filter leave, sorted by command (Same back first).
@@ -4708,7 +4727,8 @@ local function Picker()
 		wipe(f.items)
 		for _, token in ipairs(all) do
 			local text = (EmoteName(token) .. " " .. (token ~= SAME and Command(token) or "")):lower()
-			if FilterPasses(f.filter, token) and (find == "" or text:find(find, 1, true)) then
+			if not ns.EmoteLineWrong(token) and FilterPasses(f.filter, token)
+				and (find == "" or text:find(find, 1, true)) then
 				f.items[#f.items + 1] = token
 			end
 		end
@@ -4984,8 +5004,13 @@ local function MomentsGrid(kit, content, stack, plates)
 				Rebuild()
 			end)
 			kit.Tooltip(head.check, L[moment.tip])
-			local list = List(moment)
-			head.count:SetText(("%d/%d"):format(#list, MAX_EMOTES))
+			-- (shown: the saved list's places with a row here; one the game words
+			-- wrong in this language has none, and keeps its place.)
+			local list, shown = List(moment), {}
+			for k, token in ipairs(list) do
+				if not ns.EmoteLineWrong(token) then shown[#shown + 1] = k end
+			end
+			head.count:SetText(("%d/%d"):format(#shown, MAX_EMOTES - (#list - #shown)))
 			head.test:SetScript("OnClick", function() ns.TestEmoteVision(moment.id) end)
 			local open = pageOn and momentOn
 			local expanded = opened[moment.id] and true or false
@@ -4995,7 +5020,7 @@ local function MomentsGrid(kit, content, stack, plates)
 				Rebuild()
 			end)
 			local names = {}
-			for _, token in ipairs(list) do names[#names + 1] = EmoteName(token) end
+			for _, k in ipairs(shown) do names[#names + 1] = EmoteName(list[k]) end
 			head.summary:SetText(not expanded and table.concat(names, ", ") or "")
 			-- (Open: its When line first, then its emotes.)
 			local when = expanded and When(moment)
@@ -5027,7 +5052,8 @@ local function MomentsGrid(kit, content, stack, plates)
 				settings:Show()
 				y = y + settings:GetHeight()
 			end
-			for k, token in ipairs(expanded and list or {}) do
+			for at, k in ipairs(expanded and shown or {}) do
+				local token, above = list[k], shown[at - 1]
 				n = n + 1
 				local row = Row(n)
 				row:ClearAllPoints()
@@ -5043,11 +5069,11 @@ local function MomentsGrid(kit, content, stack, plates)
 				row.name:SetAlpha(open and 1 or 0.5)
 				row.play:SetShown(token ~= SAME)
 				row.play:SetScript("OnClick", function() TryEmote(token) end)
-				row.up:SetEnabled(open and k > 1)
+				row.up:SetEnabled(open and above ~= nil)
 				row.remove:SetEnabled(open)
 				row.up:SetScript("OnClick", function()
 					local now = List(moment)
-					now[k], now[k - 1] = now[k - 1], now[k]
+					now[k], now[above] = now[above], now[k]
 					Save(moment, now)
 				end)
 				row.remove:SetScript("OnClick", function()
@@ -5058,7 +5084,7 @@ local function MomentsGrid(kit, content, stack, plates)
 			end
 			if not expanded then
 				y = y + 2
-			elseif #list == 0 then
+			elseif #shown == 0 then
 				n = n + 1
 				local row = Row(n)
 				row:ClearAllPoints()
@@ -5070,7 +5096,7 @@ local function MomentsGrid(kit, content, stack, plates)
 				row.remove:Hide()
 				y = y + ROW_H
 			else
-				for k = n - #list + 1, n do rows[k].up:Show() rows[k].remove:Show() end
+				for k = n - #shown + 1, n do rows[k].up:Show() rows[k].remove:Show() end
 			end
 			if expanded then
 				head.add:ClearAllPoints()
