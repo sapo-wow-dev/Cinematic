@@ -11696,8 +11696,12 @@ if ns.TestKit then
 				r:Set("shoulderCamHeight", 0)
 				r:Set(TAB, true)
 				r:Set("wheelZoomStep", 3)
-				r:Set("wheelZoomGlide", 0.15)
 				r:Set("wheelZoomFast", false)
+				r:Set("wheelZoomGlide", 0.15)
+				-- (The kit runs with CineMode off: the Cameras allowed outside it,
+				-- or Wheel Zoom stays unarmed. Run qa52a.)
+				r:Set("outsideCineCameras", true)
+				r:Set("outsideCineShoulder", true)
 				local rateWas, speedWas = GetCVar("cameraDistanceRateMult"), GetCVar("cameraZoomSpeed")
 				r:Keep("cvar:cameraDistanceRateMult", rateWas)
 				r:Keep("cvar:cameraZoomSpeed", speedWas)
@@ -11790,6 +11794,140 @@ if ns.TestKit then
 				end
 				ns.ApplyShoulderCam()
 				r:Verdict(traced == 11, ("traced %d of 11 long zooms by the bubble"):format(traced))
+			end },
+			-- (2026-12-20, the same player's clip measured: ours moves at a steady
+			-- pace far under one big zoom, so the pace looks set by yards a notch,
+			-- not by Camera speed. Never timed: a 1 yard notch of ours. Here: real
+			-- notches (the wheel's own path), 1 and 3 yards, a steady scroll and a
+			-- quick flick, at Camera speed 1 and 5, and the game's own scroll.)
+			{ key = "notchspeed", title = "Camera speed on real notches: 1 and 3 yards, a steady scroll, a flick, at 1 and 5",
+				run = function(r)
+				local TAB = ns.WHEEL_ZOOM_TAB_KEY
+				if not (TAB and ns.WantWheelZoom and ns.SmoothZoomClick and ns.CallCameraFunction) then return r:Fail("no Wheel Zoom in this build") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				r:Set(TAB, true)
+				r:Set("wheelZoomGlide", 0.15)
+				r:Set("wheelZoomFastStep", 2)
+				-- (The kit runs with CineMode off: the Cameras allowed outside it.)
+				r:Set("outsideCineCameras", true)
+				r:Set("outsideCineShoulder", true)
+				local rateWas = GetCVar("cameraDistanceRateMult")
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				r:Keep("cvar:chatBubbles", GetCVar("chatBubbles"))
+				SetCVar("chatBubbles", "1")
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				-- (Run qde3b, Forever: unarmed and nothing said why. What
+				-- ApplyShoulderCam asks, the hold as found, the pause both ways.)
+				local held, asks, want = ns.shoulderTestHold, {}, ns.WantWheelZoom
+				ns.WantWheelZoom = function(v) asks[#asks + 1] = tostring(v) return want(v) end
+				ns.ApplyShoulderCam()
+				ns.WantWheelZoom = want
+				local _, _, _, _, _, wheel = ns.SmoothZoomState()
+				local db = ns.GetDB()
+				r:Log(("NOTCH arm: armed %s | asked %s | hold as found %s | DialogueUI camera %s | kept pause %s, fresh %s | switch %s noticed %s always %s tab %s | another addon's zoom %s"):format(
+					Text(wheel), #asks > 0 and table.concat(asks, ",") or "never", Text(held),
+					Text(ns.DialogueUICameraOn and ns.DialogueUICameraOn()), Text(ns.ShoulderPauseReason()), Text(Debug().paused),
+					Text(db.shoulderCam), Text(db.shoulderCamNoticed), Text(db.shoulderCamAlways), Text(db[TAB]), Text(ns.zoomBypass)))
+				r:Verdict(wheel == true, ("Wheel Zoom armed by the Shoulder Cam itself: %s"):format(Text(wheel)))
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				-- (Unarmed: armed by hand, so the notches are still timed. The
+				-- hold keeps ApplyShoulderCam from undoing it.)
+				if wheel ~= true then
+					want(true)
+					local _, _, _, _, _, forced = ns.SmoothZoomState()
+					r:Log(("NOTCH arm: forced on by the test, now %s"):format(Text(forced)))
+				end
+				SetCVar(PITCH, "0")
+				local zoomWas = Zoom()
+				r:Log(("NOTCH start: zoom %.2f, cameraZoomSpeed %s, rate %s"):format(zoomWas, Text(GetCVar("cameraZoomSpeed")), Text(rateWas)))
+				local said, saidAt = 0, nil
+				local function Fresh(need)
+					if BubbleSpot() and saidAt and GetTime() - saidAt + need <= 10 then return end
+					said = said + 1
+					r:Click(said == 1 and "Click Start: it says a line in /say, then zooms the camera in and out on its own. Stand still, hands off."
+						or "Click Say again: your line is fading. Then hands off.",
+						function() SendLine("notch speed " .. said) end, said == 1 and "Start" or "Say again")
+					r:Sleep(0.6)
+					saidAt = GetTime() - 0.6
+				end
+				local traced = 0
+				local function Trace(label, step, fast, rate, count, gap, notch)
+					r:Set("wheelZoomStep", step)
+					r:Set("wheelZoomFast", fast)
+					r:Set("wheelZoomRate", rate)
+					SetCVar("cameraDistanceRateMult", "5") -- (there quickly)
+					local z = Zoom()
+					if math.abs(4 - z) > 0.05 then
+						ns.CallCameraFunction(z < 4 and "CameraZoomOut" or "CameraZoomIn", math.abs(4 - z))
+					end
+					r:Sleep(1.2)
+					SetCVar("cameraDistanceRateMult", "1") -- (ours raises it itself at Camera speed 5)
+					local seconds = (count - 1) * gap + 1.2
+					Fresh(seconds)
+					local rows, began, done, asked = {}, GetTime(), 0, 0
+					local sampler = CreateFrame("Frame")
+					sampler:SetScript("OnUpdate", function()
+						local t = GetTime() - began
+						while done < count and t >= done * gap do
+							done = done + 1
+							notch()
+							asked = t
+						end
+						local _, y = BubbleSpot()
+						rows[#rows + 1] = { t, Zoom(), ns.TestSteps.Num(y), GetCVar("cameraDistanceRateMult") }
+					end)
+					r:Sleep(seconds)
+					sampler:SetScript("OnUpdate", nil)
+					local first, last = rows[1] and rows[1][3], rows[#rows] and rows[#rows][3]
+					if not (first and last) then return r:Log("NOTCH " .. label .. ": no bubble read") end
+					local total, t50, t90, moved, path, zpath, top = last - first, nil, nil, nil, {}, {}, 1
+					local nextAt = 0
+					for i = 2, #rows do
+						local y, was = rows[i][3], rows[i - 1][3]
+						if not (y and was) then return r:Log("NOTCH " .. label .. ": the bubble was lost midway") end
+						top = math.max(top, tonumber(rows[i][4]) or 1)
+						if math.abs(y - was) >= 1 / 720 then moved = rows[i][1] end
+						local f = math.abs(total) > 0.001 and (y - first) / total or 0
+						if not t50 and f >= 0.5 then t50 = rows[i][1] end
+						if not t90 and f >= 0.9 then t90 = rows[i][1] end
+						if rows[i][1] >= nextAt then
+							path[#path + 1] = ("%.0f"):format(f * 100)
+							zpath[#zpath + 1] = ("%.1f"):format(rows[i][2])
+							nextAt = nextAt + 0.1
+						end
+					end
+					traced = traced + 1
+					r:Log(("NOTCH %s | rate %s | zoom %.1f -> %.1f | rate seen %s | bubble %+.4f: 50%% %s 90%% %s last move %s, last notch %.2f | %% every 0.1 s: %s | GetCameraZoom: %s"):format(
+						label, rate, rows[1][2], rows[#rows][2], top, total, t50 and ("%.2f"):format(t50) or "-",
+						t90 and ("%.2f"):format(t90) or "-", moved and ("%.2f"):format(moved) or "-", asked,
+						table.concat(path, " "), table.concat(zpath, " ")))
+				end
+				local function Notch() ns.SmoothZoomClick("CameraZoomOut") end
+				for _, rate in ipairs({ 1, 5 }) do
+					Trace("one notch of 1", 1, false, rate, 1, 0, Notch)
+					Trace("one notch of 3", 3, false, rate, 1, 0, Notch)
+					Trace("steady scroll, 8 notches of 1, 0.2 s apart", 1, false, rate, 8, 0.2, Notch)
+					Trace("flick, 5 notches, default 1 + 2 fast, 0.06 s apart", 1, true, rate, 5, 0.06, Notch)
+					-- (5 reach the far end either way: 3 show Camera speed's reach.)
+					Trace("flick, 3 notches, default 1 + 2 fast, 0.06 s apart", 1, true, rate, 3, 0.06, Notch)
+				end
+				Trace("the game's own, 8 scrolls of 1, 0.2 s apart", 1, false, 1, 8, 0.2,
+					function() ns.CallCameraFunction("CameraZoomOut", 1) end)
+				SetCVar("cameraDistanceRateMult", tostring(rateWas))
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				local z = Zoom()
+				if math.abs(zoomWas - z) > 0.05 then
+					ns.CallCameraFunction(z < zoomWas and "CameraZoomOut" or "CameraZoomIn", math.abs(zoomWas - z))
+				end
+				if wheel ~= true then ns.WantWheelZoom(false) end -- (forced above: as it was)
+				ns.ApplyShoulderCam()
+				r:Verdict(traced == 11, ("traced %d of 11 scrolls by the bubble"):format(traced))
 			end },
 			-- (2026-12-18, the DynamicCam audit: its Reactive Zoom drives the camera
 			-- with MoveViewOutStart / InStart (a speed, as a share of cameraZoomSpeed)
@@ -13585,6 +13723,83 @@ do
 						r:Verdict(t.offset ~= nil and t.offset - t.cine <= 3,
 							("the offset over 0.05 within 3 s of CineMode lighting (lit %s, offset %s)"):format(S(t.cine), S(t.offset)))
 					end },
+			},
+		})
+	end
+end
+
+-- (2026-12-20, the same player, DynamicCam OFF ("I turned off all other mods"),
+-- Camera speed 5 still like Off. Wheel Zoom is armed only when the Shoulder Cam
+-- is on, its notice answered, the camera not paused and the Wheel tab on, and
+-- the tab says none of it. One step: each of those states in turn, then the
+-- state as found, with what the wheel's keys really are: no timing needed, an
+-- unarmed wheel is the game's own zoom, measured in qd322.)
+do
+	local base = ns.TestKit and ns.TestKit.Has("shoulderpage")
+	if base then
+		ns.TestKit.Define({ name = "wheelzonearm", key = "wheelZoneArmTest", title = "Wheel Zoom armed or not: every state that leaves it off",
+			about = "which Shoulder Cam states leave Camera speed 5 unarmed, and what the wheel's keys are in each",
+			needs = "on foot, out of a fight, target nothing", gamepad = false,
+			files = base.files, cvars = base.cvars, settings = base.settings, context = base.context, putBack = base.putBack,
+			steps = {
+				{ key = "armstates", title = "Wheel Zoom armed or not in each state", run = function(r)
+					local TAB = ns.WHEEL_ZOOM_TAB_KEY
+					if not (TAB and ns.WantWheelZoom and ns.SmoothZoomState and ns.ShoulderPauseReason) then return r:Fail("no Wheel Zoom in this build") end
+					if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+					local function Key()
+						local ok, action = pcall(GetBindingAction, "MOUSEWHEELUP", true)
+						return ok and Text(action) or "?"
+					end
+					local function Read(label)
+						ns.ApplyShoulderCam()
+						r:Sleep(0.7)
+						local armed, smooth, _, _, _, wheel = ns.SmoothZoomState()
+						local db = ns.GetDB()
+						r:Log(("ARM %s | wheel armed %s, keys armed %s, smooth %s | pause %s | shoulderCam %s noticed %s always %s tab %s rate %s | another addon's zoom %s | wheel-up key %s | indoors %s mounted %s"):format(
+							label, Text(wheel), Text(armed), Text(smooth), Text(ns.ShoulderPauseReason()),
+							Text(db.shoulderCam), Text(db.shoulderCamNoticed), Text(db.shoulderCamAlways), Text(db[TAB]),
+							Text(db.wheelZoomRate), Text(ns.zoomBypass), Key(),
+							Text(IsIndoors and ns.Flag(IsIndoors())), Text(IsMounted and ns.Flag(IsMounted()))))
+						return wheel
+					end
+					-- (As found: your own settings, nothing changed.)
+					local found = Read("as found")
+					-- (Everything on, outdoors-proof: Always ticks the Show in row.)
+					r:Set("shoulderCam", true)
+					r:Set("shoulderCamNoticed", true)
+					r:Set("shoulderCamAlways", true)
+					r:Set(TAB, true)
+					r:Set("wheelZoomRate", 5)
+					r:Set("outsideCineCameras", true)
+					r:Set("outsideCineShoulder", true)
+					local on = Read("all on")
+					r:Verdict(on == true, "armed with the Shoulder Cam, the notice, Always and the Wheel tab all on")
+					-- (Run qa52a, Forever: unarmed with CineMode off and Cameras'
+					-- Allow outside CineMode unticked, the default for new installs.
+					-- The kit keeps CineMode off.)
+					r:Set("outsideCineCameras", false)
+					local outside = Read("CineMode off, Cameras not allowed outside CineMode")
+					r:Verdict(outside ~= true, ("not armed with CineMode off and Cameras held to CineMode: %s"):format(Text(outside)))
+					r:Set("outsideCineCameras", true)
+					Read("Cameras allowed outside CineMode again")
+					r:Set("shoulderCam", false)
+					local off = Read("Shoulder Cam switch off")
+					r:Set("shoulderCam", true)
+					r:Set(TAB, false)
+					local tabOff = Read("Wheel tab off")
+					r:Set(TAB, true)
+					r:Set("shoulderCamNoticed", false)
+					local notice = Read("notice unanswered")
+					if ns.ShoulderCamAgree then ns.ShoulderCamAgree() end
+					r:Set("shoulderCamNoticed", true)
+					r:Set("shoulderCamAlways", false)
+					local rule = Read("Always off: your Show in rule here")
+					r:Set("shoulderCamAlways", true)
+					Read("back all on")
+					r:Verdict(off ~= true and tabOff ~= true, ("not armed with the switch off (%s) or the tab off (%s)"):format(Text(off), Text(tabOff)))
+					r:Log(("ARM summary: as found %s | notice unanswered %s | Show in rule here %s (self-target needs a protected call: not tried)"):format(
+						Text(found), Text(notice), Text(rule)))
+				end },
 			},
 		})
 	end

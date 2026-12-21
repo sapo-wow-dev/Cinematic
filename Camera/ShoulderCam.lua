@@ -6293,7 +6293,7 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 	-- each zoom goal and Glide can't shorten that. 1 writes nothing.)
 	local rate = stack:Add(kit.Slider(host, "wheelZoomRate", L["Camera speed"], 0, 5, 0.5,
 		function(value) return value <= 1 and L["Off"] or L["%.1fx"]:format(value) end), "slider")
-	kit.Tooltip(rate, L["How fast the camera catches up to each notch. At Off (1 or less), the game's own speed. Higher arrives sooner."])
+	kit.Tooltip(rate, L["Higher zooms farther and faster when you scroll quickly. A single scroll stays fine. At Off (1 or less), the game's own."])
 	kit.GreyUnless(rate, On)
 	stack:Header(host, L["Scrolling fast"])
 	local fast = stack:Add(kit.Check(host, "wheelZoomFast", L["Faster when you scroll fast"],

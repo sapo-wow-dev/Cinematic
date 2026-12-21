@@ -5256,6 +5256,13 @@ do
 	-- out past the farthest (rule forever.zoom.out-past-farthest-snaps-in: asked
 	-- out from past it goes IN). Cost: a few sums, one GetTime, one GetCameraZoom
 	-- and one GetCVar a notch; no garbage.
+	-- Camera speed over 1 also makes a quick notch go further, by a share of
+	-- the distance you're headed for (REACH for each step over 1: at 5, 40%), so
+	-- a flick crosses the whole range and each notch keeps its size on screen.
+	-- The first notch never does: a single scroll stays fine. The game's own
+	-- ease alone did nothing you'd see at 1 yard a notch (run qa52a; a player,
+	-- 2026-12-20: 5 looked like 1).
+	zoomKeys.REACH = 0.1
 	function zoomKeys.Notch(out)
 		local db = ns.db
 		local left = zoomKeys.pending
@@ -5270,8 +5277,12 @@ do
 		if quick and db.wheelZoomFast ~= false then
 			add = add + (tonumber(db.wheelZoomFastStep) or 2)
 		end
-		left = left + (out and add or -add)
 		local now = GetCameraZoom()
+		local speed = tonumber(db.wheelZoomRate) or 1
+		if quick and speed > 1 then
+			add = add + math.max(0, now + left) * zoomKeys.REACH * (math.min(speed, 5) - 1)
+		end
+		left = left + (out and add or -add)
 		local far = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
 		left = math.max(-now, math.min(left, math.max(0, far - now)))
 		local glide = tonumber(db.wheelZoomGlide) or 0

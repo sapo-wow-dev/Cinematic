@@ -138,7 +138,11 @@ or a line in the ledger saying why it doesn't apply):
   retail-only change must not change Forever (or the other way round).
 - **Cinematic's own state**: CineMode on and off, the page switch and every
   parent switch (style-switch-chain), defaults on a fresh install, /reload,
-  migrations.
+  migrations. **The kit runs with CineMode off**, so a camera or Vision under
+  test sets its Allow outside CineMode ticks (`outsideCineCameras` and its
+  own, off by default on new installs), then **checks it is really armed and
+  stops if not**: a measurement of the game's own behavior reads like ours
+  (runs qd322, qbc91, qde3b, 2026-12-20).
 - **Other addons** that touch the same frames (Support/), the gamepad.
 - **What the user sees**: screenshots of each change, paced.
 - **Cost**: ms per frame if it runs in OnUpdate or on every plate.

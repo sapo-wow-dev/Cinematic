@@ -423,6 +423,34 @@ Frames(120, 1 / 60)
 Check(tonumber(cvars[RATE]) == 1, "...and yours back")
 ns.db.wheelZoomRate = 1
 
+-- Camera speed reaches farther on quick notches (2026-12-20, a player: 5 looked
+-- like 1): a share of the distance headed for, never on the first notch.
+local function Flick(rate, from, n, gap, name)
+	ns.db.wheelZoomRate = rate
+	now = now + 10
+	Fresh(from)
+	for i = 1, n do
+		if i > 1 then now = now + gap end
+		Notch(name)
+	end
+	local _, _, toGo = ns.SmoothZoomState()
+	Frames(120, 1 / 60)
+	return math.abs(toGo)
+end
+local one, five = Flick(1, 3, 1, 0.06, "CameraZoomOut"), Flick(5, 3, 1, 0.06, "CameraZoomOut")
+Check(math.abs(one - 1) < 1e-6 and math.abs(five - 1) < 1e-6, ("a single scroll: 1 yard at speed 1 and 5 (%.2f, %.2f)"):format(one, five))
+one, five = Flick(1, 3, 3, 0.06, "CameraZoomOut"), Flick(5, 3, 3, 0.06, "CameraZoomOut")
+Check(math.abs(one - 7) < 1e-6 and math.abs(five - 12) < 1e-6,
+	("3 quick notches out from 3 yd: speed 1 goes 7, speed 5 to the far end (%.2f, %.2f)"):format(one, five))
+local two, three = Flick(2, 3, 2, 0.06, "CameraZoomOut"), Flick(3, 3, 2, 0.06, "CameraZoomOut")
+Check(math.abs(two - 4.4) < 1e-6 and math.abs(three - 4.8) < 1e-6,
+	("2 quick notches from 3 yd: speed 2 goes 4.4, speed 3 4.8 (%.2f, %.2f)"):format(two, three))
+local slow = Flick(5, 3, 3, 0.3, "CameraZoomOut")
+Check(math.abs(slow - 3) < 1e-6, ("speed 5, 3 notches 0.3 s apart: 1 yard each, no reach (%.2f)"):format(slow))
+local back = Flick(5, 15, 3, 0.06, "CameraZoomIn")
+Check(back > 13 and back <= 15, ("3 quick notches in from 15 yd at speed 5: nearly all the way (%.2f)"):format(back))
+ns.db.wheelZoomRate = 1
+
 print(("%d passed, %d failed"):format(pass, fail))
 print(fail == 0 and "ALL PASS" or (fail .. " FAILED"))
 if fail > 0 then os.exit(1) end
