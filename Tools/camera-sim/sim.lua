@@ -21,11 +21,32 @@ if verbose then which = verbose end
 local WORLD = "Tools/camera-sim/world.lua"
 local results = {}
 
+-- The globals as they were before the first world, put back before each: a
+-- world left its own behind (settings, frames, hooks on the game's functions),
+-- the next one was built on them, and each kept the last's 60 MB alive, past
+-- run.py's 3 GB limit.
+local globals = {}
+for k, v in pairs(_G) do globals[k] = v end
+local function CleanGlobals()
+	setmetatable(_G, nil)
+	local added = {}
+	for k in pairs(_G) do
+		if globals[k] == nil then added[#added + 1] = k end
+	end
+	for _, k in ipairs(added) do rawset(_G, k, nil) end
+	for k, v in pairs(globals) do rawset(_G, k, v) end
+	collectgarbage()
+end
+
 -- One run: a fresh world, the scenario, then nothing for a while and the checks.
 local function Play(name, opts, body)
+	CleanGlobals()
 	local W = dofile(WORLD)(client, opts)
 	local ns, cam, me = W.ns, W.cam, W.me
 	ns.db.cameraModes = true
+	-- (The stand-in is a fresh install, never in CineMode, and a fresh install
+	-- holds the cameras to CineMode: every scene held back, none started.)
+	ns.db.outsideCineCameras = true
 	ns.db.questCamNotDaily = false -- (the stand-in can't say what's a daily)
 	if opts.settings then opts.settings(ns.db, ns) end
 	if ns.CameraRowsChanged then ns.CameraRowsChanged() end
@@ -168,12 +189,7 @@ end
 
 -- A window the cameras wait for (the Escape menu).
 local function Window(_, on)
-	local f = rawget(_G, "GameMenuFrame")
-	if type(f) ~= "table" or not rawget(f, "_scripts") then
-		f = CreateFrame("Frame", "GameMenuFrame")
-		f:Hide()
-	end
-	if on then f:Show() else f:Hide() end
+	if on then GameMenuFrame:Show() else GameMenuFrame:Hide() end
 end
 
 Scenario("hearth", function(T)

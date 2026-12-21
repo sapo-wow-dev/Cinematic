@@ -66,7 +66,12 @@ return function(client, opts)
 	UnitPowerMax = function() return 100 end
 	UnitExists = function(unit) return unit == "player" or (unit == "target" and me.target ~= nil) or (unit == "npc" and me.npc == true) end
 	UnitIsPlayer = function(unit) return unit == "player" end
-	UnitGUID = function(unit) if unit == "npc" and me.npc then return "Creature-0-1-2-3-4-5" end return nil end
+	-- (The player's too: a zoom cut off by logging out is kept by character.)
+	UnitGUID = function(unit)
+		if unit == "player" then return "Player-1-00000001" end
+		if unit == "npc" and me.npc then return "Creature-0-1-2-3-4-5" end
+		return nil
+	end
 	UnitName = function(unit) if unit == "target" then return me.target end return "Player", nil end
 	IsMouselooking = function() return me.mouselook end
 	IsMouseButtonDown = function(button)
@@ -256,6 +261,20 @@ return function(client, opts)
 		W.errors[key].n = W.errors[key].n + 1
 	end
 
+	-- The Escape menu, there from the start as in the game (the camera director
+	-- hooks its showing and hiding as it loads), its Show and Hide running those.
+	local menu = CreateFrame("Frame", "GameMenuFrame")
+	menu:Hide()
+	for method, script in pairs({ Show = "OnShow", Hide = "OnHide" }) do
+		local shown = method == "Show"
+		rawset(menu, method, function(self)
+			if self._shown == shown then return end
+			self._shown = shown
+			local fn = self._scripts[script]
+			if fn then fn(self) end
+		end)
+	end
+
 	-- Only the camera files' frames update (the rest of the addon idles).
 	local FILES = { "Camera", "Core", "Director", "QuestCam", "ChatCam", "CustomTriggers", "Triggers",
 		"Campfire", "MouseTurn", "ZoomGuard", "SkyrideCam", "ShowMe", "Shots", "CameraTests", "Shoulder", "Diagnostics",
@@ -281,7 +300,10 @@ return function(client, opts)
 		end
 		return f
 	end
-	if opts.saved then rawset(_G, "CinematicDB", opts.saved) end
+	-- (A fresh install but for opts.saved: a world before this one in the same
+	-- run left its settings in these globals, and they carried over.)
+	rawset(_G, "CinematicDB", opts.saved)
+	rawset(_G, "CinematicCharDB", nil)
 	local toc = opts.toc or "CinematicDev.toc"
 	local addon = toc:match("([^/]+)%.toc$")
 	local ns = {}
