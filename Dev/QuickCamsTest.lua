@@ -491,8 +491,8 @@ ns.TestKit.Define({
 				ns.QuickCam(id, true, true)
 				local ended = Ended(r, 30)
 				live = false
-				-- (Spin goes one way: nothing to wait for. The rest turn back once.)
-				local most = id == "spin" and 0.1 or 0.55
+				-- (Spin and Hero shot go one way: nothing to wait for. The rest turn back once.)
+				local most = (id == "spin" or id == "hero") and 0.1 or 0.55
 				r:Verdict(ended and longest <= most, ("%s: longest still %.2f sec (%.2f at most); gaps %s"):format(
 					id, longest, most, #gaps > 0 and table.concat(gaps, " ") or "none"))
 				r:Sleep(1)
@@ -526,8 +526,176 @@ ns.TestKit.Define({
 				("a click on the slice picks it: picked %s (mouse went over its icon: %s)"):format(
 					tostring(ui.selected()), tostring(onIcon)))
 			r:Verdict(dimmed, "pointing at another slice dimmed the picked one")
-			r:Shot("page wheel after the click", { behind = SettingsPanel })
+			-- (The click plays it, for showing it off from the menu.)
+			r:Sleep(0.5)
+			local reveal
+			for _, spot in ipairs(ui.spots) do
+				if spot.move and spot.move.id == "reveal" then reveal = spot end
+			end
+			r:Verdict(ns.QuickCamPlaying() == "reveal", "the click plays it: " .. tostring(ns.QuickCamPlaying()))
+			r:Verdict(reveal.glow:IsShown() and ui.hub.live, "it glows on the page and the middle is Stop")
+			r:Shot("page wheel while Reveal plays", { behind = SettingsPanel })
+			ui.hub:Click()
+			r:Sleep(0.3)
+			r:Verdict(not ns.QuickCamPlaying() and not ui.hub.live, "the middle stops it")
 			ns.TestKit.CloseSettings()
+		end },
+		-- (The user: "i adjusted something just to have the auto cam move". Your
+		-- own drag ends a cam at once, and nothing zooms back as you walk off.)
+		{ key = "adjust", title = "your drag ends a cam, and it stays ended", run = function(r)
+			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			local was = Zoom()
+			ZoomTo(r, 10)
+			local live, downAt, held = true, nil, {}
+			for _, name in ipairs({ "CameraOrSelectOrMove", "TurnOrAction" }) do
+				hooksecurefunc(name .. "Start", function() if live then downAt = GetTime() end end)
+				hooksecurefunc(name .. "Stop", function()
+					if live and downAt then held[#held + 1] = ("%.2f"):format(GetTime() - downAt) end
+				end)
+			end
+			ns.QuickCam("out", true, true)
+			r:Sleep(1.2)
+			r:WaitFor("Give the camera one SHORT drag with the mouse (a quick nudge)", { buttons = { "Nothing happened" },
+				check = function() return not ns.QuickCamPlaying() end })
+			r:Verdict(not ns.QuickCamPlaying(), "the drag ended Zoom out")
+			r:Sleep(1)
+			live = false
+			r:Log("mouse held, seconds: " .. (#held > 0 and table.concat(held, " ") or "none"))
+			local at = Zoom()
+			local moving = function() return (GetUnitSpeed("player") or 0) > 0 end
+			r:WaitFor("Now walk a few steps and stop (don't touch the camera)", { seconds = 30, check = moving })
+			local walked = moving()
+			r:WaitFor("Stop walking", { seconds = 30, check = function() return not moving() end })
+			r:Sleep(6)
+			-- (Run qdde6 passed this at 0.00 and 0.00: first person.)
+			r:Verdict(walked and at > 5 and math.abs(Zoom() - at) < 0.5,
+				("walking off left your zoom: walked %s, %.2f then %.2f"):format(tostring(walked), at, Zoom()))
+			-- (Measured, not judged: how long a scroll taken mid-cam glides on.)
+			ZoomTo(r, 10)
+			ns.QuickCam("out", true, true)
+			r:Sleep(1.2)
+			local from, started = Zoom(), GetTime()
+			local last, movedAt = from, started
+			CameraZoomIn(4) -- (as your scroll)
+			while GetTime() - started < 10 do
+				r:Sleep(0.1)
+				if math.abs(Zoom() - last) > 0.02 then movedAt = GetTime() end
+				last = Zoom()
+			end
+			r:Log(("scroll of 4 yards mid-cam: zoom %.2f to %.2f, still after %.1f sec"):format(from, Zoom(),
+				movedAt - started))
+			ZoomTo(r, was)
+		end },
+		-- (Run qdde6: a cam cut off as it zoomed back ran on to first person, the
+		-- cause not in the log. Every ask, speed and zoom after the cut, three
+		-- ways: as now; the zoom speed kept where it was; that, and the rest of
+		-- the glide asked back.)
+		{ key = "cut", title = "the zoom after a cam is cut off", run = function(r)
+			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			local was = Zoom()
+			local live, asked, since = false, 0, 0
+			local lines = {}
+			local function Say(text) lines[#lines + 1] = ("%.2f %s"):format(GetTime() - since, text) end
+			for _, name in ipairs({ "CameraZoomIn", "CameraZoomOut" }) do
+				hooksecurefunc(name, function(yards)
+					local by = (name == "CameraZoomIn" and -1 or 1) * (yards or 0)
+					asked = asked + by
+					if live then Say(("ask %+.2f"):format(by)) end
+				end)
+			end
+			local reader = ns.quickCamsTestReader or CreateFrame("Frame")
+			ns.quickCamsTestReader = reader
+			for _, how in ipairs({ "as now", "speed kept", "speed kept, rest asked back" }) do
+				for _, after in ipairs({ 0.3, 1 }) do
+					ZoomTo(r, 10)
+					asked = 0
+					ns.QuickCam("out", true, true)
+					r:Sleep(3.5)
+					local out = Zoom()
+					asked = 0 -- (from here: what's been asked of the way back)
+					since, lines = GetTime(), {}
+					live = true
+					ns.EndCameraScript()
+					r:Sleep(after)
+					local speed, cut = tonumber(GetCVar("cameraZoomSpeed")), Zoom()
+					if how ~= "as now" then ns.SetHeldSpeed("Quick cam probe", "cameraZoomSpeed", speed) end
+					Say(("CUT: zoom %.2f, speed %.2f, asked so far %+.2f from %.2f"):format(cut, speed, asked, out))
+					ns.StopCameraScript()
+					if how == "speed kept, rest asked back" then
+						local back = Zoom() - (out + asked)
+						if back > 0 then CameraZoomOut(back) elseif back < 0 then CameraZoomIn(-back) end
+					end
+					local last, lastSpeed, low = nil, nil, Zoom()
+					reader:SetScript("OnUpdate", function()
+						local zoom, now = Zoom(), GetCVar("cameraZoomSpeed")
+						low = math.min(low, zoom)
+						if now ~= lastSpeed then Say("speed " .. tostring(now)) lastSpeed = now end
+						if not last or math.abs(zoom - last) > 0.3 then Say(("zoom %.2f"):format(zoom)) last = zoom end
+					end)
+					r:Sleep(4)
+					reader:SetScript("OnUpdate", nil)
+					live = false
+					ns.ReleaseSpeed("Quick cam probe", "cameraZoomSpeed")
+					for _, line in ipairs(lines) do r:Log("  " .. line) end
+					r:Verdict(low > 5 and math.abs(Zoom() - cut) < 1.5,
+						("%s, cut %.1f s into the way back: zoom %.2f at the cut, %.2f after (lowest %.2f)"):format(
+							how, after, cut, Zoom(), low))
+					r:Sleep(1)
+				end
+			end
+			ZoomTo(r, was)
+		end },
+		-- (Run qef7b: six cuts from code, none ran on. So the real drag, with who
+		-- asked every zoom, and your wheel apart from it.)
+		{ key = "dragback", title = "your drag on a cam's way back", run = function(r)
+			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			local was = Zoom()
+			ZoomTo(r, 10)
+			local live, since, lines = true, GetTime(), {}
+			local function Say(text)
+				if live and #lines < 150 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - since, text) end
+			end
+			for _, name in ipairs({ "CameraZoomIn", "CameraZoomOut" }) do
+				hooksecurefunc(name, function(yards)
+					if not live then return end
+					local from = debugstack and (debugstack(3, 2, 0) or ""):gsub("%s*\n%s*", " < ") or "?"
+					Say(("%s %.2f from %s"):format(name, yards or 0, from:sub(1, 160)))
+				end)
+			end
+			for _, name in ipairs({ "CameraOrSelectOrMove", "TurnOrAction" }) do
+				hooksecurefunc(name .. "Start", function() Say(name .. " down") end)
+				hooksecurefunc(name .. "Stop", function() Say(name .. " up") end)
+			end
+			local reader = ns.quickCamsTestReader or CreateFrame("Frame")
+			ns.quickCamsTestReader = reader
+			local last
+			reader:SetScript("OnUpdate", function()
+				local zoom = Zoom()
+				if not last or math.abs(zoom - last) > 1 then
+					Say(("zoom %.2f, speed %s"):format(zoom, GetCVar("cameraZoomSpeed")))
+					last = zoom
+				end
+			end)
+			ns.QuickCam("out", true, true)
+			r:WaitFor("Wait. As the camera starts zooming back IN, give it one SHORT drag",
+				{ buttons = { "Nothing happened" }, check = function() return not ns.QuickCamPlaying() end })
+			local at = Zoom()
+			Say(("CAM OVER at %.2f"):format(at))
+			r:Sleep(3)
+			live = false
+			reader:SetScript("OnUpdate", nil)
+			for _, line in ipairs(lines) do r:Log("  " .. line) end
+			r:Verdict(Zoom() > 5 and math.abs(Zoom() - at) < 1.5,
+				("the camera stayed where you caught it: %.2f then %.2f"):format(at, Zoom()))
+			local _, said = r:WaitFor("Did you turn the mouse wheel at all during that?", { buttons = { "Yes", "No" } })
+			r:Log("wheel turned: " .. tostring(said))
+			ZoomTo(r, was)
 		end },
 		{ key = "drag", title = "an icon dragged to your bar", run = function(r)
 			if not ns.PickupQuickMacro then r:Skip("Cameras isn't loaded") return end

@@ -239,9 +239,16 @@ local BUILD = {
 		return { Turn(ns.db.flyByAngle, TURNAROUND, way), Drift(HOLDS.flyby, way) }, TURNAROUND, false, TURNAROUND
 	end,
 	hero = function()
-		-- (It comes in while it circles: one after the other ran long.)
-		return { Together(Zoom(math.max(CLOSEST, Setting("quickHeroYards")), 3), Step("tilt", { deg = 8, secs = 3 }),
-			Turn(360, Setting("quickHeroOrbit"), "left")) }, 1.5, true
+		-- (It comes in while it circles, and pulls back out before the circle is
+		-- done: stopped first and pulled back standing still, it looked odd.)
+		local orbit = Setting("quickHeroOrbit")
+		local into = math.min(3, orbit / 2)
+		local back = math.min(2.5, orbit - into)
+		local here = GetCameraZoom and GetCameraZoom() or 0
+		return { Together(Turn(360, orbit, "left"), Then(
+			Together(Zoom(math.max(CLOSEST, Setting("quickHeroYards")), into), Step("tilt", { deg = 8, secs = into })),
+			Step("wait", { secs = orbit - into - back }),
+			Together(Zoom(here, back), Step("tilt", { deg = -8, secs = back })))) }, 1.5, true
 	end,
 	-- (Never zooms in: a fast zoom in slid on into first person, the user's
 	-- log 2026-12-20 21:01:46. From close by it pulls out to NEAR first.)
@@ -550,6 +557,18 @@ local function StopArt(button)
 	return button
 end
 
+-- The gold ring round the running cam's icon.
+local function Glow(parent)
+	local glow = parent:CreateTexture(nil, "BACKGROUND")
+	glow:SetTexture(GLOW)
+	glow:SetSize(GLOW_SIZE, GLOW_SIZE)
+	glow:SetPoint("CENTER")
+	glow:SetBlendMode("ADD")
+	glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+	glow:Hide()
+	return glow
+end
+
 -- The game's highlight, at place index (or an icon-sized glow without its art).
 local function MakeArc(parent)
 	local made = parent:CreateTexture(nil, "BORDER")
@@ -727,13 +746,7 @@ local function Open()
 			slot.icon:SetAllPoints()
 			slot.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 			Round(slot, slot.icon)
-			slot.glow = slot:CreateTexture(nil, "BACKGROUND")
-			slot.glow:SetTexture(GLOW)
-			slot.glow:SetSize(GLOW_SIZE, GLOW_SIZE)
-			slot.glow:SetPoint("CENTER")
-			slot.glow:SetBlendMode("ADD")
-			slot.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
-			slot.glow:Hide()
+			slot.glow = Glow(slot)
 			slot.name = slot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 			slot.name:SetSize(80, 40)
 			slots[i] = slot
@@ -958,7 +971,10 @@ function ns.CreateQuickCamsPage(kit)
 	-- The middle: the wheel's Stop; here it opens the wheel's and Stop's keys.
 	local hub = StopArt(CreateFrame("Button", nil, face))
 	hub:SetPoint("CENTER")
-	hub:SetScript("OnClick", function() Select("wheel") end)
+	-- (Red while a cam runs: then it stops it, as the real wheel's does.)
+	hub:SetScript("OnClick", function()
+		if Running() then Stop() else Select("wheel") end
+	end)
 
 	local function KeyText(action)
 		local key = GetBindingKey and GetBindingKey(action)
@@ -992,8 +1008,29 @@ function ns.CreateQuickCamsPage(kit)
 		AimArc(hoverArc, face, index)
 		Dim()
 	end
-	ns.SetOnUpdate(face, ns.Profiled("Quick cam page wheel", function() Hover(Under()) end),
-		function() Hover(nil) end)
+	-- As the real wheel: the running cam glows, the others are greyed, the
+	-- middle is Stop. Redrawn only as that changes (now: as the page is drawn).
+	local taken
+	local function State(now)
+		local playing = Playing() or (ns.FlyByTurning() and "flyby") or false
+		local running = Running() and true or false
+		if not now and playing == taken and running == hub.live then return end
+		taken = playing
+		for _, spot in ipairs(spots) do
+			local id = spot.move and spot.move.id
+			local off = id and Busy(id) or false
+			spot.icon:SetDesaturated(off)
+			spot:SetAlpha(off and 0.35 or 1)
+			spot.name:SetAlpha(off and 0.35 or 1)
+			spot.glow:SetShown(id ~= nil and id == playing)
+		end
+		Light(hub, running)
+		if not running and sel == "wheel" then hub.ring:SetVertexColor(GOLD[1], GOLD[2], GOLD[3]) end
+	end
+	ns.SetOnUpdate(face, ns.Profiled("Quick cam page wheel", function()
+		Hover(Under())
+		State()
+	end), function() Hover(nil) end)
 	face:SetScript("OnHide", function() pressed = nil Hover(nil) end)
 
 	local function Drop(from)
@@ -1029,6 +1066,7 @@ function ns.CreateQuickCamsPage(kit)
 		spot.icon:SetAllPoints()
 		spot.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		Round(spot, spot.icon)
+		spot.glow = Glow(spot)
 		spot.hole = Disc(spot, "BORDER", 1, SIZE, FILL) -- (an empty spot)
 		spot.hole:SetPoint("CENTER")
 		spot.plus = kit.Label(spot, "GameFontNormalHuge", "+")
@@ -1051,6 +1089,8 @@ function ns.CreateQuickCamsPage(kit)
 				ns.RemoveQuickCam(self.move.id)
 				Select("wheel")
 			else
+				-- (Played as picked, to show it; the running one goes back.)
+				if not Busy(self.move.id) then ns.QuickCam(self.move.id, true, true) end
 				Select(self.move.id)
 			end
 		end)
@@ -1276,10 +1316,9 @@ function ns.CreateQuickCamsPage(kit)
 		end
 		AimArc(pageArc, face, marked)
 		Dim()
-		local ring = sel == "wheel" and GOLD or STOP_IDLE.edge
-		hub.ring:SetVertexColor(ring[1], ring[2], ring[3])
-		help:SetText(moving and ("Pick a spot for %s."):format(byId[moving].name)
-			or "Click a cam to set it up. Right-click removes it. Drag to move it.")
+		State(true)
+		-- (Only while the Move button is placing one.)
+		help:SetText(moving and ("Pick a spot for %s."):format(byId[moving].name) or "")
 
 		shelfName:SetShown(#gone > 0)
 		for i, move in ipairs(MOVES) do

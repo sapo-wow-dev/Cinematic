@@ -105,10 +105,18 @@ end
 for _, move in ipairs(ns.QUICK_CAMS) do
 	local _, _, script = Longest(move.id)
 	local waits = false
-	local function Look(steps)
+	-- (A wait beside a turn isn't still: Hero's pull-back waits for its place
+	-- in the circle.)
+	local function Look(steps, turning)
 		for _, step in ipairs(steps) do
-			if step.k == "wait" then waits = true end
-			if step.steps then Look(step.steps) end
+			if step.k == "wait" and not turning then waits = true end
+			if step.steps then
+				local beside = turning
+				if step.k == "together" then
+					for _, other in ipairs(step.steps) do beside = beside or other.k == "rotate" end
+				end
+				Look(step.steps, beside)
+			end
 		end
 	end
 	Look(script.steps)
@@ -337,6 +345,20 @@ do
 	Fire(face, "OnMouseDown", "LeftButton")
 	Fire(face, "OnMouseUp", "LeftButton")
 	Check("a click out on the slice picks it", ui.selected() == ui.spots[3].move.id, ui.selected())
+	Check("...and plays it", Playing() == ui.spots[3].move.id, Playing())
+	face:GetScript("OnUpdate")(face, 0.01)
+	Check("the playing cam glows on the page", ui.spots[3].glow:IsShown() and not ui.spots[2].glow:IsShown())
+	Check("...and the page's middle is a live Stop", ui.hub.live)
+	Fire(ui.spots[5], "OnClick", "LeftButton")
+	Check("another clicked meanwhile: its settings, not played",
+		ui.selected() == ui.spots[5].move.id and Playing() == ui.spots[3].move.id, Playing())
+	Fire(ui.hub, "OnClick")
+	face:GetScript("OnUpdate")(face, 0.01)
+	Check("the middle stops it", Playing() == nil and not ui.hub.live and not ui.spots[3].glow:IsShown(), Playing())
+	Fire(ui.hub, "OnClick")
+	Check("idle, the middle opens the wheel's settings", ui.selected() == "wheel", ui.selected())
+	ui.select(ui.spots[3].move.id)
+	Point(3, 175)
 	Check("both on one place: not dimmed", ui.mark:GetAlpha() == 1, ui.mark:GetAlpha())
 	Point(5, 175)
 	Fire(face, "OnMouseDown", "LeftButton")
@@ -363,6 +385,7 @@ do
 	face:GetScript("OnUpdate")(face, 0.01)
 	Check("mouse off the wheel: no highlight", not ui.hover:IsShown())
 	GetCursorPosition = at
+	Stop()
 	ns.ResetQuickCams()
 end
 

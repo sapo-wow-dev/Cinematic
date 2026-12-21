@@ -120,4 +120,30 @@ User after q2c07: "stop isnt stoping", "we should have the active cam have a glo
 
 Page wheel follows the mouse (2026-12-21, user: "make the menu clickable and follow the mouse cursor for highlight"): the whole slice clicks, right-clicks and drags; a highlight goes where the mouse points, the picked place dims meanwhile. Offline quickcams passes both clients. q4f29 (step pagehover): the highlight showed under the real mouse and a click on "Reveal" picked it (PASS). The dim check FAILED as written: it read the mouse 0.3 s later, wherever it was. The same run's shot shows the highlight on Turnaround and Hero shot picked, dimmed. Check now watches during the wait; not rerun.
 
+Hero shot's end (2026-12-21, user: "still a bit wierd at the end. did you rull these all through the simulations?"). They had not all been: the sim played hand copies of Spin, Hero and Look back, and exempted zoom cams from the end check. `sim.lua forever real` now plays all eight as built. It showed Hero slowing to a near stop 12 deg short, surging, stopping, then zooming and tilting back standing still; at 144 fps turns also ran about 1 s long. Fixed: Hero pulls back inside the circle's last 2.5 s; a quick turn's shortfall is made up along the way (CameraScripts, quick only).
+
+## Reevaluation before run 16
+Broke: Hero shot's ending, which the sim's hand copy passed.
+Unknown: whether the game's own turn calls show Hero and Spin with no stop, and how the ending looks to the user.
+Covers: step smooth (Hero held to 0.1 s still, as Spin).
+
+Play from the page (2026-12-21, user: "the cams should be clickable in the menu so i can demo"): a click plays the cam and opens its settings; the page greys, glows and lights Stop as the wheel does. Step pagehover.
+
+q7704 (2026-12-21, pagehover): 6 pass, 0 errors. A real click on "Reveal" played it; the shot shows it glowing, the other seven greyed and the middle a red Stop, which stopped it. The dim check passes now.
+
+Your adjustment ends a cam (2026-12-21, user: "i adjusted something just to have the auto cam move"): a quick cam counts a mouse press after 0.15 s (was 0.4 s, which ignored a short drag), its way back ends on a scroll too, and a cam you cancel no longer saves its zoom (QuestCam held it till you walked off, and the next cam returned to it). Camera sim: five "quick out, ..." scenarios on both clients; the drag one fails without either change. Step adjust (qdde6). Your scroll mid-cam glides slowly (taken at the cam's crawl, as every script): the step times it.
+
+qdde6 (adjust): 2 "pass", but the walk check read 0.00 and 0.00. The drag landed 1 s into Zoom out's way back (39 to 10); the zoom ran on and ZoomGuard saw 1.5 -> 0.0 half a second after the cam ended. The camera was in first person. The check now needs more than 5 yards. Scroll mid-cam: no slow glide in game (38.24 to 34.94, still after 0.1 s), so the sim's glide is wrong there.
+
+## Reevaluation before run 19
+Broke: a cam cut off while it zooms back runs on to first person (dev copy only). Camera sim passes a drag at 0.2, 0.5, 1.0 and 1.5 s into the way back: its stand-in has no such overshoot.
+Unknown: whether the speed put back, the glide's own asks, or something else carries the zoom on; which of two stops holds it.
+Covers: step cut (no user action): as now, speed kept, speed kept and rest asked back, each cut at 0.3 and 1 s, every ask, speed and zoom logged.
+
+qef7b (cut): 6 pass. Zoom out cut from code 0.3 and 1 s into its way back stayed where it was all three ways; at 1 s it read 22 to 26. In qdde6 it read 11.76 at the same moment, further in than the cam had asked: something else was zooming too. Step dragback records every ask and its caller during a real drag.
+
+q06e3 (dragback): a real drag ended Zoom out, camera stayed at 39; only the cam's own asks logged. The drag landed in the hold, before the way back began, so that case is still only covered from code (qef7b). User answered Yes to "did you turn the mouse wheel" (no wheel ask in this run's recorded 3 s; which run they meant is not known). qdde6's jump to first person: not reproduced, a wheel turn is the likeliest cause, not proven. No zoom code changed for it.
+
+qd145: 5 pass, 0 errors. Longest still: Spin 0.00, Hero 0.00, Look back, Turnaround, Portrait 0.37 s (the sim says 0.6 for those). Hero's ending by eye: the user's to say.
+
 qb799 (2026-12-21, quickcams stop greyed smooth): 12 pass, 0 fail, 0 errors, 4 shots looked at. Stop ends Zoom out at once and leaves it at 39; the held key let go on Stop stops Spin; only the running cam glows (gold ring, shots). Longest stop of the turn, from the game's own calls: Spin 0.00, Hero 0.00, Look back 0.36, Turnaround 0.37, Portrait 0.37 s (each after it a 0.2 s creep start). Whether that beat still reads as a pause is the user's to say.

@@ -19,7 +19,18 @@ Date: 2026-12-21. Runs: 14 (budget 3), 5 wasted. Ledger: Tools/tests/quick-cams.
 
   run 15 q4f29 quickcams pagehover | why new-question | answers: does the mouse on a page wheel slice highlight it and a click on the name pick it | forever DONE pass=2 fail=1 (test-bug: read the mouse 0.3 s after the click; its shot shows the dimming working. The check now watches while the mouse moves, Dev/QuickCamsTest.lua `pagehover`)
 
+  run 16 qd145 quickcams smooth | why user-redo | Hero shot's ending was still odd: the sim had played hand copies and exempted zoom cams. It now plays all eight as built (Tools/camera-sim/sim.lua, `real`) | forever DONE pass=5 fail=0
+
+  run 17 q7704 quickcams pagehover | why next-build | does a click on the page wheel play the cam, with glow, greys and a red Stop that stops it | forever DONE pass=6 fail=0
+
+  run 18 qdde6 quickcams adjust | why new-question | does a drag end a cam and leave the zoom | forever DONE pass=2 (the walk check passed at 0.00 and 0.00: test-bug, now needs over 5 yards)
+
+  run 19 qef7b quickcams cut | why missed-state | does a cut from code run the zoom on | forever DONE pass=6, not reproduced
+
+  run 20 q06e3 quickcams dragback | why new-question | who asks the zoom during a real drag | forever DONE pass=1, not reproduced (the drag landed before the way back: the step should have waited for the first zoom-in ask before asking)
+
 ## What went wrong
+- Run 16: the sim's copy of Hero shot passed while the real one stopped and then zoomed back standing still.
 - Run 15: a check read the user's mouse at one instant it never asked them to hold.
 - Run 14: Stop sent the cam back instead of stopping, and Spin paused then crept: both passed run 13, whose checks
   judged only that the cam ended.

@@ -1816,6 +1816,7 @@ local function Begin(m)
 	local gap = run and run.script.quick and ns.QUICK_GAP or STEP_GAP
 	if not m.held and (now - m.lastStop < gap or not ns.ClaimCamera(WHO)) then return end
 	local yours = ns.HoldSpeed(m.who, m.cvar)
+	m.from = m.amount
 	if m.curve then
 		m.share = m.top / yours
 		m.growing = m.curveGrowing
@@ -1906,7 +1907,18 @@ local function StepMove(m, elapsed)
 		speed = math.max(MIN_SPEED, m.cruise * EaseShape(math.min(m.t, m.T), m.T, m.ease))
 		-- (Quick Cams, run qddcd: sent in steps, the speed can leave a turn 14
 		-- deg short at its time, and it crept there at 1 deg/s for 3 sec more.)
-		if m.t > m.T and run and run.script.quick then speed = math.max(speed, math.abs(m.target - m.amount) * 3) end
+		if run and run.script.quick then
+			if m.t > m.T then
+				speed = math.max(speed, math.abs(m.target - m.amount) * 3)
+			else
+				-- (...made up all along the way: left to the end, it slowed to
+				-- nearly nothing and then surged.)
+				local planned = math.abs(m.target - m.from) * (1 - EaseProgress(m.t, m.T, m.ease))
+				if planned > 2 then
+					speed = speed * math.max(0.7, math.min(1.5, math.abs(m.target - m.amount) / planned))
+				end
+			end
+		end
 	end
 	-- (Speed match, blend: from the handed-over move's speed to this one's, over blend seconds.)
 	if m.blendFrom and m.blend > 0 and m.t < m.blend then
@@ -3019,7 +3031,10 @@ local function Finish(why)
 	if not run then return end
 	StopAll()
 	-- (Its When it ends never got the camera back: zoomer.StartDistance.)
-	if not run.endingDone and zoomer.GoesBack(run.script.ending) and math.abs(Zoom() - run.startZoom) > 0.5 then
+	-- (A quick cam you adjusted the view out of: what's on screen is yours now.
+	-- Nothing zooms it back later, this way or QuestCam.lua's below.)
+	local yours = run.script.quick and (why == "camera" or why == "zoom")
+	if not yours and not run.endingDone and zoomer.GoesBack(run.script.ending) and math.abs(Zoom() - run.startZoom) > 0.5 then
 		zoomer.left = { at = Zoom(), home = run.startZoom, when = GetTime() }
 	end
 	-- (You took the camera from a quest script whose When it ends zooms back: the
@@ -3032,7 +3047,7 @@ local function Finish(why)
 	-- (A fight stopping it too, its rule Stop: sat down, you were left 3 yards out.)
 	-- (Walking off from a Chat camera too, its rule Stop: you were left at
 	-- chatCamDistance, where ChatCam.lua's own let-go held it. 2026-12-13.)
-	if (why == "camera" or why == "fight" or (chat and why == "walk")) and ns.QuestCamHoldZoomOut and zoomer.GoesBack(run.script.ending)
+	if not yours and (why == "camera" or why == "fight" or (chat and why == "walk")) and ns.QuestCamHoldZoomOut and zoomer.GoesBack(run.script.ending)
 		and math.abs(Zoom() - run.startZoom) > 0.5 then
 		local speed = chat and Db("chatCamZoomOutSpeed", 0.5) or Db("questCamZoomOutSpeed", 0.5)
 		if speed > 0 then ns.QuestCamHoldZoomOut(run.startZoom, math.max(0.25, speed)) end
@@ -3100,7 +3115,9 @@ local function Act(event)
 	if action == "ignore" then return false end
 	-- (Its When it ends under way: only your camera input or a fight stops
 	-- that; walking on, say, it carries on turning back.)
-	if run.phase == "ending" and event ~= "camera" and event ~= "fight" then return false end
+	-- (A quick cam's way back: your scroll ends that too, turn and all.)
+	if run.phase == "ending" and event ~= "camera" and event ~= "fight"
+		and not (run.script.quick and event == "zoom") then return false end
 	-- (Nor the fight its Put back is for: that fight's still on next frame, and
 	-- stopped the way back as it began, the camera left turned and zoomed
 	-- where the scene had it: 7 yards in at a quest giver as a fight started.)
@@ -3875,11 +3892,15 @@ end
 
 -- A script playing its steps whose Your camera input rule ends it (Stop or
 -- Put back): a quick click on the world isn't that (Camera.lua's
--- IsMouseOnCamera).
+-- IsMouseOnCamera). The seconds a press is held before it counts (false: at
+-- once). A quick cam (Dev/QuickCams.lua) waits less, on its way back too: a
+-- short drag is you adjusting the view.
 function ns.ScriptEndsOnCamera()
-	if not run or run.phase ~= "steps" then return false end
+	if not run then return false end
+	if run.script.quick then return 0.15 end
+	if run.phase ~= "steps" then return false end
 	local rules = run.script.rules
-	return rules.cameraOn ~= false and (rules.camera == "stop" or rules.camera == "putback")
+	return rules.cameraOn ~= false and (rules.camera == "stop" or rules.camera == "putback") and 0.4
 end
 
 -- Plays a script now, from its page or a command. False and why if it can't.

@@ -313,6 +313,125 @@ for _, fps in ipairs({ 30, 144 }) do
 	end
 end
 
+-- Every quick cam as Dev/QuickCams.lua builds it (the copies above are not
+-- it: Hero shot's stopped turning and then zoomed back standing still, and they
+-- passed). Each axis's moving spells are noted: sim.lua forever real
+for _, fps in ipairs({ 30, 144 }) do
+	for _, id in ipairs({ "spin", "back", "out", "flyby", "hero", "reveal", "side", "portrait" }) do
+		-- (maxTurn: their quickest way back, 180 in 1 sec, is meant.)
+		Scenario("real " .. id .. ", " .. fps .. " fps", { tick = 1 / fps, maxTurn = 420, maxZoomRate = 60 }, function(T)
+			local W, ns = T.W, T.ns
+			ns.db.quickCams = true
+			local start, last = W.now, { T.cam.yaw, T.cam.pitch, T.cam.zoom }
+			local least = { 0.5, 0.3, 0.2 } -- (deg/s, deg/s, yards/s: under it, still)
+			local spells = { {}, {}, {} }
+			ns.QuickCam(id, true, true)
+			local mark, marked = start, T.cam.yaw
+			while ns.PlayingCameraScript() and W.now - start < 40 do
+				W.Tick()
+				local now, at = { T.cam.yaw, T.cam.pitch, T.cam.zoom }, W.now - start
+				if verbose and W.now - mark >= 0.25 then
+					print(("  at %5.2f: %6.1f deg/s, %.1f deg round, zoom %.2f, tilt %.1f"):format(at,
+						(now[1] - marked) / (W.now - mark), now[1], now[3], now[2]))
+					mark, marked = W.now, now[1]
+				end
+				for axis = 1, 3 do
+					if math.abs(now[axis] - last[axis]) > least[axis] / fps then
+						local list = spells[axis]
+						local spell = list[#list]
+						if spell and at - spell[2] < 0.1 then spell[2] = at else list[#list + 1] = { at, at } end
+					end
+				end
+				last = now
+			end
+			local said = {}
+			for axis, name in ipairs({ "turn", "tilt", "zoom" }) do
+				local parts = {}
+				for _, spell in ipairs(spells[axis]) do parts[#parts + 1] = ("%.1f-%.1f"):format(spell[1], spell[2]) end
+				said[#said + 1] = name .. " " .. (#parts > 0 and table.concat(parts, " ") or "none")
+			end
+			T.notes[#T.notes + 1] = table.concat(said, "; ") .. ("; over %.1f"):format(W.now - start)
+			-- (A full circle: one spell of turning, on time; Hero's pull-back inside it.)
+			local secs = id == "spin" and ns.db.quickSpinTime or id == "hero" and ns.db.quickHeroOrbit
+			if secs then
+				local turn, zoom = spells[1], spells[3]
+				T.Expect(#turn == 1 and turn[1][2] < secs + 0.5,
+					("the circle of %s sec: %s"):format(tostring(secs), said[1]))
+				T.Expect(id ~= "hero" or zoom[#zoom][2] < turn[#turn][2] + 0.8,
+					("still zooming after the circle: %s"):format(said[3]))
+			end
+		end)
+	end
+end
+
+-- A quick cam you adjust the view out of is over, and nothing puts the zoom
+-- back: not as you walk off, not the next cam (user: "i adjusted something
+-- just to have the auto cam move").
+do
+	local function Adjusted(name, adjust)
+		Scenario("quick out, " .. name, { maxTurn = 420, maxZoomRate = 60, zoomMoves = true }, function(T)
+			local W, ns = T.W, T.ns
+			ns.db.quickCams = true
+			ns.QuickCam("out", true, true)
+			W.Run(1.5)
+			T.Expect(math.abs(T.cam.zoom - T.startZoom) > 3, "it hadn't zoomed out yet: " .. T.cam.zoom)
+			adjust(T, W, ns)
+			W.Run(1.5)
+			T.Expect(not T.Playing(), "still playing: " .. tostring(T.Playing()))
+			-- (A scroll taken at the cam's crawl glides on for a few seconds.)
+			W.Run(7)
+			local yours = T.cam.zoom
+			W.Move(true) W.Run(6) W.Move(false) W.Run(20)
+			T.Expect(math.abs(T.cam.zoom - yours) < 0.5,
+				("walking off moved your zoom: %.1f to %.1f"):format(yours, T.cam.zoom))
+			ns.QuickCam("out", true, true)
+			W.Run(20)
+			T.Expect(math.abs(T.cam.zoom - yours) < 0.75,
+				("the next cam ended at %.1f, not where you were (%.1f)"):format(T.cam.zoom, yours))
+		end)
+	end
+	Adjusted("a short drag", function(_, W) W.Press("left", 60) W.Run(0.25) W.Let("left") end)
+	Adjusted("a short right drag", function(_, W) W.Press("right", 60) W.Run(0.25) W.Let("right") end)
+	Adjusted("you scroll", function(_, W) W.Scroll(-4) end)
+	-- (In game, run qdde6: a drag as the way back zoomed in ran on to first
+	-- person.)
+	for _, after in ipairs({ 0.2, 0.5, 1.0, 1.5 }) do
+		Scenario(("quick out, a drag %.1f s into its way back"):format(after),
+			{ maxTurn = 420, maxZoomRate = 60, zoomMoves = true }, function(T)
+			local W, ns = T.W, T.ns
+			ns.db.quickCams = true
+			ns.QuickCam("out", true, true)
+			W.Run(2.5)
+			ns.EndCameraScript()
+			W.Run(after)
+			local at = T.cam.zoom
+			W.Press("left", 60) W.Run(0.25) W.Let("left")
+			W.Run(8)
+			T.Expect(T.cam.zoom >= T.startZoom - 0.75 and math.abs(T.cam.zoom - at) < 6,
+				("the zoom ran on: %.1f at the drag, %.1f after (started %.1f)"):format(at, T.cam.zoom, T.startZoom))
+		end)
+	end
+	Adjusted("you scroll on its way back", function(T, W)
+		W.Run(20)
+		T.Expect(not T.Playing(), "not over after 20 s")
+		T.ns.QuickCam("out", true, true)
+		W.Run(1.5)
+		T.ns.EndCameraScript()
+		W.Run(0.2)
+		W.Scroll(-4)
+	end)
+	Scenario("quick out, a quick click on something", { maxTurn = 420, maxZoomRate = 60 }, function(T)
+		local W, ns = T.W, T.ns
+		ns.db.quickCams = true
+		ns.QuickCam("out", true, true)
+		W.Run(0.5)
+		W.Press("left") W.Run(0.1) W.Let("left")
+		W.Run(0.3)
+		T.Expect(T.Playing(), "a 0.1 s click ended it")
+		W.Run(30)
+	end)
+end
+
 -- (As in game: the loading screen comes up 0.7 s after the cast, just as the
 -- way back's turn and tilt set off, and stays up 5 s with no frames run.)
 Scenario("hearth, the loading screen comes up as the way back begins", function(T)

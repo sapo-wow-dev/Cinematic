@@ -1899,10 +1899,12 @@ local function IsMouseOnCamera()
 	-- And in any scene your camera input ends for good (its rule Stop or Put
 	-- back: the Tele camera, say): a click to target something mid-cast ended
 	-- it and left you zoomed in. (One that only pauses takes the click as it did.)
-	if mouseCameraHeld and ((ns.IsFishingEvent and ns.IsFishingEvent())
-		or (ns.QuestCamWindowOpen and ns.QuestCamWindowOpen())
-		or (ns.ScriptEndsOnCamera and ns.ScriptEndsOnCamera())) then
-		return GetTime() - mouseCameraHeld >= 0.4
+	if mouseCameraHeld then
+		local script = ns.ScriptEndsOnCamera and ns.ScriptEndsOnCamera() -- (its seconds)
+		if script or (ns.IsFishingEvent and ns.IsFishingEvent())
+			or (ns.QuestCamWindowOpen and ns.QuestCamWindowOpen()) then
+			return GetTime() - mouseCameraHeld >= (script or 0.4)
+		end
 	end
 	if mouseCameraHeld or MouselookIsYou() then
 		return true
