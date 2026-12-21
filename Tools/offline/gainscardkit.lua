@@ -75,6 +75,18 @@ GameTooltip.GetLeft, GameTooltip.GetRight = function() return At() - 10 end, fun
 GameTooltip.GetBottom = function() return (select(2, At())) end
 GameTooltip.GetTop = function() return select(2, At()) + 10 end
 GameTooltip.GetEffectiveScale = function() return UIParent:GetEffectiveScale() end
+-- (Nor words their places: the stand-in's are every frame's, so none.)
+local Create = CreateFrame
+CreateFrame = function(...)
+	local made = Create(...)
+	local CreateFontString = made.CreateFontString
+	made.CreateFontString = function(self, ...)
+		local words = CreateFontString(self, ...)
+		words.GetLeft, words.GetRight = function() end, function() end
+		return words
+	end
+	return made
+end
 -- (Nor does it keep a frame's alpha: the card's own is given one that does.)
 ns.Gains.Moving(false) -- (makes the card)
 local card, alpha = ns.Gains.State().frame, 1

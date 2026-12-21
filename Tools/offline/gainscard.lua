@@ -38,6 +38,20 @@ local function Check(name, ok, detail)
 end
 
 local G = ns.Gains
+-- (The stand-in's words have no width: 10 a letter, colors not counted.)
+local Create = CreateFrame
+CreateFrame = function(...) -- luacheck: ignore 121
+	local made = Create(...)
+	local CreateFontString = made.CreateFontString
+	made.CreateFontString = function(self, ...)
+		local words, text = CreateFontString(self, ...), ""
+		words.SetText = function(_, value) text = tostring(value or "") end
+		words.GetText = function() return text end
+		words.GetStringWidth = function() return #(text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) * 10 end
+		return words
+	end
+	return made
+end
 GameTooltip:Hide() -- luacheck: ignore 113
 -- (The stand-in's frames have no places: a test sets what's in the way.)
 tickers = {} -- (the addon's own, made as it loaded)
@@ -309,6 +323,74 @@ Check("gryphons showing: left of the gryphon", rule == "left" and barX == 546, r
 _G.MainActionBar = Bar(150)
 barX, barY, rule = G.Spot()
 Check("no room beside them: above their left end", rule == "above" and barY == 86 and barX > 150, rule .. " " .. barY)
+
+-- Lanes: a kind each, the newer tallies to the left.
+local function Kill()
+	Reset()
+	G.Add({ kind = "item", name = "Linen Cloth", amount = 4, quality = 1 })
+	G.Add({ kind = "money", amount = 214 })
+	G.Add({ kind = "skill", name = "Skinning", amount = 101 })
+	G.Finish()
+	Pass(0.25)
+	G.Tick()
+end
+local function Lanes()
+	local out = {}
+	for i, lane in ipairs(G.State().lanes) do
+		out[i] = ("%.0f+%.0f %s"):format(lane.at, lane.width, lane.line:GetText())
+	end
+	return table.concat(out, " / ")
+end
+_G.MainActionBar = Bar(1400)
+Kill()
+local lanes = G.State().lanes
+Check("a kill: a lane a kind, items by the bars", #lanes == 3 and lanes[1].at == 0 and lanes[1].line:GetText():find("Linen")
+	and lanes[2].line:GetText():find("214", 1, true) == nil and lanes[2].line:GetText():find("14", 1, true)
+	and lanes[3].line:GetText():find("Skinning"), Lanes())
+Check("...each left of the last, not over it", #lanes == 3 and lanes[2].at >= lanes[1].width
+	and lanes[3].at >= lanes[2].at + lanes[2].width, Lanes())
+Check("...the small word on the first only", lanes[1].meta:GetText() ~= "" and lanes[2].meta:GetText() == "", Lanes())
+Check("...skills in their own color", lanes[3].line:GetText():find("^|cff788cff") ~= nil, lanes[3].line:GetText())
+Pass(2)
+local third = lanes[3]
+G.Add({ kind = "xp", amount = 640 })
+G.Finish()
+Pass(1)
+lanes = G.State().lanes
+Check("a later tally: left of the ones up", #lanes == 4 and lanes[4].at >= third.at + third.width, Lanes())
+local at = lanes[4] and lanes[4].at
+Pass(2.5)
+lanes = G.State().lanes
+Check("...stays where it is when the first are gone", #lanes == 1 and lanes[1].at == at, Lanes())
+G.Add({ kind = "rep", name = "Stormwind", amount = 25 })
+G.Finish()
+Pass(0.5)
+lanes = G.State().lanes
+Check("...and the next takes the free place by the bars", #lanes == 2 and lanes[2].at == 0, Lanes())
+Pass(6)
+Check("lanes all gone: down, nothing ticking", #G.State().lanes == 0 and not G.State().shown and not Ticking())
+_G.MainActionBar = Bar(700)
+UIParent.GetWidth = function() return 700 end -- luacheck: ignore
+_G.MainActionBar = Bar(314)
+Kill()
+lanes = G.State().lanes
+local function OnScreen()
+	for _, lane in ipairs(G.State().lanes) do
+		if lane.at + lane.width > (G.Spot()) - 8 then return false end
+	end
+	return true
+end
+Check("no room for three: those that fit, none off the screen, the rest waiting", #lanes >= 1 and #lanes < 3
+	and lanes[1].line:GetText():find("Linen") ~= nil and OnScreen() and #G.State().ready == 1, Lanes())
+local seen = ""
+for _ = 1, 60 do
+	Pass(0.25)
+	seen = seen .. Lanes()
+end
+Check("...and every piece had its turn", seen:find("Skinning") ~= nil and seen:find("14", 1, true) ~= nil
+	and #G.State().ready == 0 and #G.State().lanes == 0, #G.State().ready)
+Reset()
+UIParent.GetWidth = function() return 2000 end -- luacheck: ignore
 _G.MainActionBar = realBar
 
 -- Switches.

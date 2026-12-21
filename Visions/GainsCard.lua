@@ -1,7 +1,10 @@
 -- The Gains card (the Cards page's Gains tab: gainsCard, off to start). One
--- line at the bottom, no box, in the cards' font and color, that says what you
--- gained once you're done: gains add up in a tally while you're at it, and the
--- tally is said when it's over (Tools/gains-batching-plan.md).
+-- line at the bottom, no box, in the cards' font, that says what you gained
+-- once you're done: gains add up in a tally while you're at it, and the tally
+-- is said when it's over (Tools/gains-batching-plan.md). Each kind is a piece
+-- in its own color and lane: items by the bars, then money, reputation,
+-- experience and skills leftward. A later tally opens left of the lanes still
+-- up; a lane keeps its place till it goes; a piece with no room waits for one.
 --   Held: in a fight, casting, a loot, mail, merchant, trade or bank window
 --   open, dead. Over: a quiet spell after the last of it, longer for some
 --   things (QUIET); a mailbox, merchant or trade when it closes.
@@ -36,6 +39,10 @@ local SIZE, SIZE_MIN, SIZE_MAX = 18, 13, 28 -- the words: SIZE with no letterbox
 local TURN, BUSY_TURN = 5, 3 -- seconds a line stays; shorter with more waiting
 local TICK = 0.25
 local SHOWN = 3 -- items named on a line; the rest are "+N more"
+local LANES = 5 -- pieces up at most (one of each kind)
+local LANE_GAP = 1.6 -- the room between lanes, a share of the words' size
+local PALE = { 0.8, 0.78, 0.72 } -- the small word, commas and "+N more"
+local DOT = "  \194\183  " -- between pieces sharing a lane
 local OLD = 180 -- a tally this old is said at the next quiet moment
 local LONG_AGO = 600 -- a skill not up for this long is worth a line of its own
 local MILESTONE = 25
@@ -47,8 +54,11 @@ local SWITCH = { item = "gainsItems", money = "gainsMoney", skill = "gainsSkill"
 
 local tally -- what's gathering: { gains, born, last, ... }, or nil
 local ready = {} -- finished tallies waiting for the card
-local current, frame, ticker
-local left = 0 -- seconds the line up has left
+local frame, ticker
+-- The lanes on screen, oldest first, and those put away. A lane: a frame with
+-- its words; at (how far left of the card's spot), width, left (seconds).
+local up, spare = {}, {}
+local full = false -- the next tally has no room till a lane goes
 local moving = false
 local open = {} -- windows open now: loot, mail, merchant, trade, bank
 local fightAt, lootAt, lootKind, lastSpell -- what was last going on
@@ -63,22 +73,29 @@ end
 
 ----------------------------------------------------------------------------
 -- What a turn says.
+-- (Apart from one another at a glance: the game's own chat colors for skills,
+-- reputation and experience are nearly one blue.)
+local TINT = { money = "|cffffffff", skill = "|cff788cff", rep = "|cff46d7be", xp = "|cffc882ff" }
+local function Tint(kind, text) return TINT[kind] .. text .. "|r" end
 local function Money(copper)
 	local gold, silver = math.floor(copper / 10000), math.floor(copper / 100) % 100
 	local parts = {}
-	if gold > 0 then parts[#parts + 1] = gold .. "|cffffd700g|r" end
-	if silver > 0 then parts[#parts + 1] = silver .. "|cffc7c7cfs|r" end
-	if copper % 100 > 0 or #parts == 0 then parts[#parts + 1] = (copper % 100) .. "|cffeda55fc|r" end
-	return "+" .. table.concat(parts, " ")
+	local function Coin(amount, letter)
+		parts[#parts + 1] = Tint("money", (#parts == 0 and "+" or "") .. amount) .. letter
+	end
+	if gold > 0 then Coin(gold, "|cffffd700g|r") end
+	if silver > 0 then Coin(silver, "|cffc7c7cfs|r") end
+	if copper % 100 > 0 or #parts == 0 then Coin(copper % 100, "|cffeda55fc|r") end
+	return table.concat(parts, " ")
 end
 
 local function Hex(r, g, b)
 	return ("|cff%02x%02x%02x"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
 end
--- One item as the line has it, in its quality's color (common: the cards').
+-- One item as the line has it, in its quality's color.
 local function Item(gain)
 	local text = gain.amount > 1 and ("%s x%d"):format(gain.name, gain.amount) or gain.name
-	local color = gain.quality ~= 1 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[gain.quality]
+	local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[gain.quality]
 	return color and (Hex(color.r, color.g, color.b) .. text .. "|r") or text
 end
 local function Better(a, b)
@@ -90,8 +107,8 @@ end
 local WORD = { mail = L["Mail"], merchant = L["Sold"], trade = L["Trade"], quest = L["Quest"], fight = L["Loot"],
 	craft = L["Crafted"], mine = L["Mined"], fish = L["Fished"], gather = L["Gathered"] }
 local ORDER = { "mail", "merchant", "trade", "quest", "fight", "craft", "mine", "fish", "gather" }
--- The card's small word and its line, naming at most `named` items.
-local function Words(done, named)
+-- The card's small word and its pieces, one a kind, naming at most `named` items.
+local function Pieces(done, named)
 	local word
 	for _, what in ipairs(ORDER) do
 		if done.doing[what] then word = WORD[what] break end
@@ -105,11 +122,12 @@ local function Words(done, named)
 		elseif kind == "money" then
 			money[#money + 1] = Money(gain.amount)
 		elseif kind == "rep" then
-			rep[#rep + 1] = gain.name .. " +" .. gain.amount
+			rep[#rep + 1] = Tint("rep", gain.name .. " +" .. gain.amount)
 		elseif kind == "xp" then
-			xp[#xp + 1] = "+" .. gain.amount .. " XP"
+			xp[#xp + 1] = Tint("xp", "+" .. gain.amount .. " XP")
 		else
-			skill[#skill + 1] = gain.name .. " " .. gain.amount .. (gain.up > 1 and (" (+%d)"):format(gain.up) or "")
+			skill[#skill + 1] = Tint("skill",
+				gain.name .. " " .. gain.amount .. (gain.up > 1 and (" (+%d)"):format(gain.up) or ""))
 		end
 	end
 	table.sort(items, Better)
@@ -124,7 +142,12 @@ local function Words(done, named)
 	for _, list in ipairs({ money, rep, xp, skill }) do
 		if #list > 0 then parts[#parts + 1] = table.concat(list, ", ") end
 	end
-	return word or (#items > 0 and L["Found"] or L["Gained"]), table.concat(parts, "  \194\183  ")
+	return word or (#items > 0 and L["Found"] or L["Gained"]), parts
+end
+-- ...and the whole of it as one line (the logs and checks).
+local function Words(done, named)
+	local word, parts = Pieces(done, named)
+	return word, table.concat(parts, DOT)
 end
 
 ----------------------------------------------------------------------------
@@ -215,6 +238,12 @@ local function Overlaps(region, l, r, b, t)
 	return al and al < r and ar > l and ab < t and at > b or false
 end
 local UNDER = { "GameTooltip", "ContainerFrameCombinedBags", "ContainerFrame1" }
+-- How far left of the card's spot the lanes up reach.
+local function Reach()
+	local reach = 0
+	for _, lane in ipairs(up) do reach = math.max(reach, lane.at + lane.width) end
+	return reach
+end
 -- Something that has the card's place now (its name), or nil.
 local function InTheWay()
 	if (InCombatLockdown and InCombatLockdown()) then return "fight" end
@@ -228,7 +257,7 @@ local function InTheWay()
 	end
 	local x, y = Spot()
 	local _, size = Measure()
-	local wide = math.max(AREA, current and current.width or 0)
+	local wide = math.max(AREA, Reach())
 	for _, name in ipairs(UNDER) do
 		if Overlaps(_G[name], x - wide, x, y, y + size + 6) then return name end
 	end
@@ -236,7 +265,8 @@ local function InTheWay()
 end
 
 ----------------------------------------------------------------------------
--- The card: the small word, the line and how many wait, side by side.
+-- The card: a lane is the small word (the tally's first) and a piece of its
+-- line, side by side, in a frame of its own inside the card's.
 local function Make()
 	if frame then return frame end
 	frame = CreateFrame("Frame", "CinematicGainsCard", UIParent)
@@ -248,38 +278,48 @@ local function Make()
 	frame.back:SetAllPoints()
 	frame.back:SetColorTexture(0, 0, 0, 0.5)
 	frame.back:Hide()
-	frame.count = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	frame.count:SetPoint("RIGHT")
-	frame.line = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	frame.meta = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	frame.meta:SetPoint("RIGHT", frame.line, "LEFT", -10, 0)
-	local fade = frame:CreateAnimationGroup()
-	local alpha = fade:CreateAnimation("Alpha")
-	alpha:SetFromAlpha(0)
-	alpha:SetToAlpha(1)
-	alpha:SetDuration(0.25)
-	frame.fade = fade
 	frame:Hide()
 	return frame
 end
 
+local function MakeLane()
+	local lane = CreateFrame("Frame", nil, frame)
+	lane.line = lane:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	lane.line:SetPoint("RIGHT")
+	lane.meta = lane:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	lane.meta:SetPoint("RIGHT", lane.line, "LEFT", -10, 0)
+	local fade = lane:CreateAnimationGroup()
+	local alpha = fade:CreateAnimation("Alpha")
+	alpha:SetFromAlpha(0)
+	alpha:SetToAlpha(1)
+	alpha:SetDuration(0.25)
+	lane.fade = fade
+	lane:Hide()
+	return lane
+end
+
 local OUTLINES = { [1] = "OUTLINE", [2] = "THICKOUTLINE" }
--- The cards' font, outline and color, at the size the letterbox bar gives
--- (once a turn).
-local function Style()
+-- The cards' font and outline, at the size the letterbox bar gives (a lane
+-- taken); returns that size and the cards' color.
+local function Style(lane)
 	local look = ns.CardLook and ns.CardLook()
 	local _, size = Measure()
 	local file = look and ns.StyleFontFile and ns.StyleFontFile(look.combatFont) or (GameFontNormalHuge:GetFont())
 	local outline = look and OUTLINES[look.combatOutline] or ""
 	local small = math.floor(size * 0.72 + 0.5)
 	frame:SetHeight(size + 6)
-	for _, part in ipairs({ { frame.line, size }, { frame.meta, small }, { frame.count, small } }) do
+	lane:SetSize(1, size + 6)
+	for _, part in ipairs({ { lane.line, size }, { lane.meta, small } }) do
 		ns.SetPlateNameFont(part[1], GameFontNormalHuge, file, part[2], 1, outline)
 		ns.SetTextShadow(part[1], "on")
+		part[1]:SetTextColor(PALE[1], PALE[2], PALE[3])
 	end
-	frame.meta:SetTextColor(0.8, 0.78, 0.72)
-	frame.count:SetTextColor(0.8, 0.78, 0.72)
-	return look and look.combatInR or 1, look and look.combatInG or 0.82, look and look.combatInB or 0
+	return size, look and look.combatInR or 1, look and look.combatInG or 0.82, look and look.combatInB or 0
+end
+
+local function Width(text)
+	local wide = text.GetStringWidth and Number(text:GetStringWidth())
+	return wide or 0
 end
 
 local function Place()
@@ -288,58 +328,109 @@ local function Place()
 	frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
 end
 
-local function Count()
-	local more = #ready > 0
-	frame.count:SetText(more and ("+" .. #ready) or "")
-	frame.line:ClearAllPoints()
-	if more then
-		frame.line:SetPoint("RIGHT", frame.count, "LEFT", -10, 0)
-	else
-		frame.line:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
-	end
+local function Put_(lane, meta, line)
+	lane.meta:SetText(meta)
+	lane.line:SetText(line)
+	lane.width = Width(lane.line) + (meta ~= "" and Width(lane.meta) + 10 or 0)
 end
 
-local function Width(text)
-	local wide = text.GetStringWidth and Number(text:GetStringWidth())
-	return wide or 0
-end
-local function Paint()
-	local r, g, b = Style()
-	local x = Spot()
-	-- (Fewer items named till the line fits on the screen.)
-	for named = SHOWN, 1, -1 do
-		local meta, line = Words(current, named)
-		frame.meta:SetText(meta)
-		frame.line:SetText(line)
-		current.width = Width(frame.line) + Width(frame.meta) + 50
-		if current.width <= x then break end
-	end
-	frame.line:SetTextColor(r, g, b)
-	Count()
+local function Away(lane)
+	lane.fade:Stop()
+	lane:Hide()
+	lane.tally = nil
+	spare[#spare + 1] = lane
 end
 
 local function Down()
-	current, left = nil, 0
+	for i = #up, 1, -1 do
+		Away(up[i])
+		up[i] = nil
+	end
+	full = false
 	if frame and not moving then frame:Hide() end
 end
 local function Halt()
-	if ticker and not tally and not current and #ready == 0 then
+	if ticker and not tally and #up == 0 and #ready == 0 then
 		ticker:Cancel()
 		ticker = nil
 	end
 end
 
-local function Next()
-	current = table.remove(ready, 1)
-	if not current then return Down() end
-	left = #ready > 0 and BUSY_TURN or TURN
+-- The first place at `from` or left of it, wide enough and clear of the lanes up.
+local function Free(from, width, gap)
+	local moved = true
+	while moved do
+		moved = false
+		for _, lane in ipairs(up) do
+			if from < lane.at + lane.width + gap and from + width + gap > lane.at then
+				from, moved = lane.at + lane.width + gap, true
+			end
+		end
+	end
+	return from
+end
+
+-- The next tally into the lanes, a piece in each, each left of the one before,
+-- as many as have room (never off the screen). False: some are left, waiting
+-- for a lane to go (done.from: the first of them).
+local function Show()
+	local done = ready[1]
 	Make()
-	Place()
-	frame:Show()
-	frame:SetAlpha(1)
-	Paint()
-	frame.fade:Stop()
-	frame.fade:Play()
+	if #up == 0 then
+		Place()
+		frame:Show()
+		frame:SetAlpha(1)
+	end
+	local room = Spot() - 8 -- (from the card's spot to the screen's left edge)
+	local word, parts = Pieces(done)
+	local lanes, from, i = {}, 0, done.from or 1
+	while i <= #parts and #up + #lanes < LANES do
+		local lane = table.remove(spare) or MakeLane()
+		local size = Style(lane)
+		local gap = math.floor(size * LANE_GAP + 0.5)
+		Put_(lane, i == 1 and word or "", parts[i])
+		local at = Free(from, lane.width, gap)
+		if at + lane.width > room then
+			if #up > 0 or #lanes > 0 then
+				Away(lane)
+				break
+			end
+			-- (Too long for the screen even alone: fewer items named.)
+			for named = SHOWN - 1, 1, -1 do
+				word, parts = Pieces(done, named)
+				Put_(lane, i == 1 and word or "", parts[i])
+				if lane.width <= room then break end
+			end
+			at = 0
+		end
+		lane.at = at
+		lanes[#lanes + 1] = lane
+		from, i = at + lane.width + gap, i + 1
+	end
+	if #lanes == 0 then return false end
+	local all = i > #parts
+	if all then
+		table.remove(ready, 1)
+	else
+		done.from = i
+	end
+	local seconds = #ready > 0 and BUSY_TURN or TURN
+	for _, lane in ipairs(lanes) do
+		lane.tally, lane.left = done, seconds
+		lane:ClearAllPoints()
+		lane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -lane.at, 0)
+		lane:Show()
+		lane.fade:Stop()
+		lane.fade:Play()
+		up[#up + 1] = lane
+	end
+	return all
+end
+
+local function Fill()
+	while ready[1] and not full do
+		full = not Show()
+	end
 end
 
 ----------------------------------------------------------------------------
@@ -422,7 +513,6 @@ local function Finish()
 	end
 	if #done.gains == 0 then return end
 	ready[#ready + 1] = done
-	if current and not moving then Count() end
 end
 
 -- Still at it: the tally waits.
@@ -446,14 +536,22 @@ local function Tick()
 			if GetTime() - tally.last >= quiet then Finish() end
 		end
 	end
-	if not current then
-		if #ready > 0 and not InTheWay() then Next() end
+	if #up == 0 then
+		if #ready > 0 and not InTheWay() then Fill() end
 	elseif InTheWay() then
-		frame:SetAlpha(0) -- (the line waits)
+		frame:SetAlpha(0) -- (the lanes wait)
 	else
 		frame:SetAlpha(1)
-		left = left - TICK
-		if left <= 0.001 then Next() end
+		for i = #up, 1, -1 do
+			local lane = up[i]
+			lane.left = lane.left - TICK
+			if lane.left <= 0.001 then
+				Away(table.remove(up, i))
+				full = false
+			end
+		end
+		Fill()
+		if #up == 0 then Down() end
 	end
 	Halt()
 end
@@ -728,11 +826,15 @@ local function Moving(on)
 	moving = on and true or false
 	if moving then
 		Clear()
-		local r, g, b = Style()
-		frame.meta:SetText(L["Gains"])
-		frame.line:SetText(L["Drag me"])
-		frame.line:SetTextColor(r, g, b)
-		Count()
+		local lane = table.remove(spare) or MakeLane()
+		local _, r, g, b = Style(lane)
+		Put_(lane, L["Gains"], L["Drag me"])
+		lane.line:SetTextColor(r, g, b)
+		lane.at, lane.left = 0, 0
+		lane:ClearAllPoints()
+		lane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+		lane:Show()
+		up[1] = lane
 		frame.back:Show()
 		Place()
 		frame:SetAlpha(1)
@@ -750,6 +852,7 @@ local function Moving(on)
 		end)
 		frame:Show()
 	else
+		Down()
 		frame.back:Hide()
 		frame:EnableMouse(false)
 		frame:SetFrameStrata("MEDIUM")
@@ -775,14 +878,16 @@ local function Demo()
 	}) do
 		ready[#ready + 1] = { gains = made.gains, doing = { [made.doing] = true } }
 	end
-	Next()
+	Fill()
 	Start()
 end
 
 ns.Gains = { Add = Add, Read = Read, ChatFilter = ChatFilter, Spot = Spot, InTheWay = InTheWay,
 	Tick = Tick, Words = Words, Finish = Finish, Moving = Moving, Demo = Demo, Clear = Clear,
 	State = function()
-		return { current = current, ready = ready, tally = tally, left = left, moving = moving,
+		local last = up[#up] -- (current: the newest tally up)
+		return { current = last and last.tally, lanes = up, ready = ready, tally = tally, left = last and last.left or 0,
+			moving = moving,
 			shown = frame and frame:IsShown() or false, frame = frame, ticking = ticker ~= nil }
 	end }
 

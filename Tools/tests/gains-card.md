@@ -23,6 +23,17 @@ Batching (Tools/gains-batching-plan.md), for /cine debug gainsflow:
 | Q10 | Is one line said after the quiet time, not before? | forever | yes | qcaed |
 | Q11 | Does a real loot or gather come up on the line? | forever | yes | qcaed |
 
+Lanes (2026-12-21, after run 8): each kind its own piece and color, newer tallies to the left.
+
+| Q | Question | Client | Status | Proof |
+| --- | --- | --- | --- | --- |
+| Q12 | With the game's real text widths, do the lanes sit side by side, none over another, all on the screen, in their colors? | forever | colors yes; q494b: three pieces shared one lane 552 wide in 516 of room, its word off the screen. Now a piece with no room waits: open | q494b |
+
+## Reevaluation before run 10
+- Broke: the lanes plan assumed a shared lane would be short enough; with the game's widths it was wider than the room left of the bars, and the offline stand-in's widths never showed it. Its second shot also came after the lanes had gone.
+- Unknown: with waiting instead of sharing, does items + money sit beside each other on screen and does the skill piece come on the next turn?
+- Covers: the bars and cine steps only (tooltip and tally passed in q494b). Offline now checks that nothing is off the screen and every piece gets a turn.
+
 ## Reevaluation before run 7
 - Broke: run 6 judged two things with a bare PASS / FAIL and logged nothing about why: the Gains tab not up 1 s after opening it by name, and the card not out of sight with the tooltip in its place. Both passed in q1e5f.
 - Unknown: what settings page is up when the open by name misses (and whether 1 s more shows it); what InTheWay, the tooltip's shown, alpha and edges say while the card should be hidden.

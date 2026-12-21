@@ -86,6 +86,29 @@ local function Tooltip(r, when)
 		Steps.Show(tip:GetLeft()), Steps.Show(tip:GetRight()), Steps.Show(tip:GetBottom()), Steps.Show(tip:GetTop()), x, y))
 end
 
+-- The lanes as they're up: a kind each, none over another, all on the screen.
+local function Number(value)
+	return type(value) == "number" and value or nil
+end
+local function Lanes(r, when)
+	local lanes, clear, on, last = ns.Gains.State().lanes, true, true, nil
+	for i, lane in ipairs(lanes) do
+		local word = lane.meta:GetText()
+		local left = Number((word and word ~= "" and lane.meta or lane.line):GetLeft())
+		local right = Number(lane.line:GetRight())
+		r:Log(("  %s lane %d: at %.0f wide %.0f, on screen %s to %s, %s | %s"):format(when, i, lane.at, lane.width,
+			Steps.Show(left), Steps.Show(right), tostring(word), tostring(lane.line:GetText()):gsub("|", "||")))
+		if left and right and lane.width > 0 then
+			clear = clear and (not last or right <= last + 1)
+			on = on and left >= -1
+			last = left
+		end
+	end
+	r:Verdict(clear and on, ("%s: %d lanes, none over another (%s), all on the screen (%s)"):format(when, #lanes,
+		tostring(clear), tostring(on)))
+	return #lanes
+end
+
 local function Round(r, label)
 	ns.Gains.Demo()
 	r:Sleep(0.6)
@@ -94,10 +117,13 @@ local function Round(r, label)
 		label .. ": the card up (" .. Said(state.current) .. ", " .. #state.ready .. " waiting)")
 	Where(r, label)
 	Beside(r)
-	r:Shot(label .. " first line")
-	r:Sleep(5)
-	r:Log("second line: " .. Said(ns.Gains.State().current))
-	r:Shot(label .. " second line")
+	r:Verdict(Lanes(r, label) >= 2, label .. ": the kinds side by side")
+	r:Shot(label .. " lanes")
+	r:Sleep(1.5)
+	-- (Whatever had no room has its turn now. The shot comes a second or two
+	-- after it's asked: asked 5 s later, it found the lanes gone.)
+	Lanes(r, label .. " next turn")
+	r:Shot(label .. " lanes, next turn")
 	ns.Gains.Clear()
 end
 
