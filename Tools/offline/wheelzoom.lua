@@ -7,12 +7,23 @@
 -- (In game: /cine debug shoulderpage wheelzoom, Dev/ShoulderCamTest.lua.)
 
 local client = arg and arg[1] or "forever"
-local cvars = { cameraDistanceMaxZoomFactor = "1", cameraDistanceRateMult = "1" }
+local cvars = { cameraDistanceMaxZoomFactor = "1", cameraDistanceRateMult = "1", cameraZoomSpeed = "20" }
 local rateWrites = 0
 local taxi = false
 local KEYS = { CAMERAZOOMIN = { "MOUSEWHEELUP", "PAGEUP" }, CAMERAZOOMOUT = { "MOUSEWHEELDOWN" } }
 local overrides, zooms = {}, {}
 local now, zoomNow = 100, 8
+-- (A driven camera: yards a second, out +; lost = the game not following it,
+-- its zoom reading the end of the range at once, as run qa4dd saw.)
+local drive, lost, moves, short = 0, false, {}, false
+local function Move(out, share)
+	moves[#moves + 1] = { out, share }
+	drive = (out and 1 or -1) * share * 20
+	if lost and share > 0 then zoomNow = out and 15 or 0 end
+end
+local function World(dt)
+	if not lost then zoomNow = math.max(0, math.min(15, zoomNow + drive * dt)) end
+end
 
 local function Install()
 	-- luacheck: push ignore 111 112 113 121 122
@@ -37,8 +48,18 @@ local function Install()
 	ClearOverrideBindings = function() overrides = {} end
 	SetOverrideBindingClick = function(_, _, key, name) overrides[key] = name end
 	-- (The stand-in camera moves as asked, never past 0.)
-	CameraZoomIn = function(n) zooms[#zooms + 1] = -(n or 1) zoomNow = math.max(0, zoomNow - (n or 1)) end
+	CameraZoomIn = function(n)
+		zooms[#zooms + 1] = -(n or 1)
+		-- (short: the next ask in moves only half, as the stop's did, q8c9c.)
+		local moved = n or 1
+		if short then short, moved = false, moved / 2 end
+		zoomNow = math.max(0, zoomNow - moved)
+	end
 	CameraZoomOut = function(n) zooms[#zooms + 1] = n or 1 zoomNow = zoomNow + (n or 1) end
+	MoveViewOutStart = function(share) Move(true, share) end
+	MoveViewInStart = function(share) Move(false, share) end
+	MoveViewOutStop = function() drive = 0 end
+	MoveViewInStop = function() drive = 0 end
 	-- luacheck: pop
 end
 
@@ -74,8 +95,9 @@ local function Run(dt, max)
 	for f = 1, max or 400 do
 		local before = #zooms
 		if fn then fn(slider, dt) end
+		World(dt)
 		if #zooms > before then last = f end
-		if select(3, ns.SmoothZoomState()) == 0 then break end
+		if select(3, ns.SmoothZoomState()) == 0 and not ns.WheelDolly() then break end
 	end
 	return last
 end
@@ -336,7 +358,10 @@ local RATE = "cameraDistanceRateMult"
 local function Frames(n, dt) -- n frames of the slider's own OnUpdate
 	local _, _, _, slider = ns.SmoothZoomState()
 	local fn = slider and slider:GetScript("OnUpdate")
-	for _ = 1, n do if fn then fn(slider, dt) end end
+	for _ = 1, n do
+		if fn then fn(slider, dt) end
+		World(dt)
+	end
 end
 Apply(true, true, 0)
 ns.db.wheelZoomRate = 1
@@ -362,12 +387,14 @@ Notch("CameraZoomIn")
 Check(tonumber(cvars[RATE]) == 3, "a second scroll takes it again")
 Frames(120, 1 / 60)
 Check(tonumber(cvars[RATE]) == 1, "...and puts it back")
--- Glide 0: no glide, the hold still runs and ends.
+-- Glide 0, Camera speed over 1: driven all the same, the hold runs and ends.
 ns.db.wheelZoomGlide = 0
 Fresh()
 Notch("CameraZoomIn")
-Check(tonumber(cvars[RATE]) == 3 and #zooms == 1, "Glide 0, Camera speed 3: set, the one ask made")
+Check(tonumber(cvars[RATE]) == 3 and #zooms == 0 and ns.WheelDolly() ~= nil,
+	("Glide 0, Camera speed 3: set, and a drive, not one ask (%d asks)"):format(#zooms))
 Frames(40, 1 / 60)
+Check(not ns.WheelDolly() and drive == 0, "Glide 0: the drive over and stopped")
 Check(tonumber(cvars[RATE]) == 1, ("Glide 0: back after the hold (%s)"):format(cvars[RATE]))
 ns.db.wheelZoomGlide = 0.15
 -- Yours is the player's own change during the hold: not written over.
@@ -434,6 +461,7 @@ local function Flick(rate, from, n, gap, name)
 		Notch(name)
 	end
 	local _, _, toGo = ns.SmoothZoomState()
+	if ns.WheelDolly() then toGo = ns.WheelDolly() - zoomNow end
 	Frames(120, 1 / 60)
 	return math.abs(toGo)
 end
@@ -449,7 +477,84 @@ local slow = Flick(5, 3, 3, 0.3, "CameraZoomOut")
 Check(math.abs(slow - 3) < 1e-6, ("speed 5, 3 notches 0.3 s apart: 1 yard each, no reach (%.2f)"):format(slow))
 local back = Flick(5, 15, 3, 0.06, "CameraZoomIn")
 Check(back > 13 and back <= 15, ("3 quick notches in from 15 yd at speed 5: nearly all the way (%.2f)"):format(back))
-ns.db.wheelZoomRate = 1
+
+-- The dolly (Camera speed over 1, Glide on; runs qe12c, qa4dd): woken at speed
+-- 0 on the notch's own frame, driven fast then slower, stopped on the goal.
+Apply(true, true, 0)
+ns.db.wheelZoomRate, ns.db.wheelZoomGlide = 5, 0.15
+local function Start(at, name)
+	now = now + 10
+	Fresh(at)
+	moves = {}
+	Notch(name or "CameraZoomOut")
+end
+ns.db.wheelZoomStep = 8
+Start(5)
+Check(#moves == 1 and moves[1][2] == 0 and #zooms == 0, "dolly: the notch only wakes it (one start at 0, no zoom asked)")
+Frames(1, 1 / 90)
+Check(#moves == 1, "...the notch's own frame drives nothing")
+Frames(1, 1 / 90)
+local firstShare = moves[#moves][2]
+Frames(1, 1 / 90)
+Check(firstShare > 0 and moves[#moves][2] < firstShare, ("...then fast and easing off (%.2f, %.2f)"):format(firstShare, moves[#moves][2]))
+Frames(40, 1 / 90)
+Check(not ns.WheelDolly() and drive == 0 and math.abs(zoomNow - 13) < 0.03,
+	("...stopped, on the goal, nothing left moving (%.3f, speed %.1f)"):format(zoomNow, drive))
+for _, fps in ipairs({ 30, 60, 144 }) do
+	Start(13, "CameraZoomIn")
+	Frames(math.ceil(fps * 0.3), 1 / fps)
+	Check(not ns.WheelDolly() and math.abs(zoomNow - 5) < 0.03, ("dolly in at %d fps: lands on 5 (%.3f)"):format(fps, zoomNow))
+end
+ns.db.wheelZoomStep = 4
+Start(3)
+Frames(3, 1 / 90)
+now = now + 0.05
+Notch("CameraZoomOut")
+local further = ns.WheelDolly()
+Frames(40, 1 / 90)
+Check(further and further > 7 and math.abs(zoomNow - further) < 0.03,
+	("a second notch mid-drive: it goes on to the farther goal (%.2f, %.2f)"):format(further or -1, zoomNow))
+Start(3)
+Frames(5, 1 / 90)
+local at = zoomNow
+now = now + 0.05
+Notch("CameraZoomIn")
+Check(math.abs((ns.WheelDolly() or -9) - math.max(0, at - 4)) < 0.03 and drive == 0,
+	("a notch the other way mid-drive: stopped, turned from where the camera is (%.2f from %.2f)"):format(ns.WheelDolly() or -9, at))
+Frames(40, 1 / 90)
+Check(not ns.WheelDolly() and drive == 0, "...and it ends stopped")
+lost = true
+Start(5)
+Frames(4, 1 / 90)
+lost = false
+Check(not ns.WheelDolly() and drive == 0 and math.abs(zoomNow - 9) < 0.03,
+	("not followed (the zoom reads the farthest): stopped at once, the game's zoom asked to the goal (%.2f)"):format(zoomNow))
+Start(5)
+Frames(4, 1 / 90)
+Apply(true, false, 0)
+Check(not ns.WheelDolly() and drive == 0, "the tab off mid-drive: stopped")
+Apply(true, true, 0)
+Start(0)
+Check(not ns.WheelDolly() and #moves == 0, "out of first person: the game's own zoom, no drive")
+Run(1 / 60)
+ns.db.wheelZoomStep = 8
+Start(4, "CameraZoomIn")
+Frames(3, 1 / 90)
+drive = 0 -- (the camera hanging short of the goal as the drive ends)
+MoveViewInStart = function() end -- luacheck: ignore 121 122
+Frames(13, 1 / 90)
+short = true
+Frames(30, 1 / 90)
+Check(not ns.WheelDolly() and zoomNow < 1e-6, ("into first person, the stop's ask short: asked again, there (%.2f)"):format(zoomNow))
+MoveViewInStart = function(share) Move(false, share) end -- luacheck: ignore 121 122
+Start(5, "CameraZoomIn")
+ns.db.wheelZoomStep = 4.5
+now = now + 10
+Fresh(5)
+Notch("CameraZoomIn")
+Check(ns.WheelDolly() == 0, ("a goal under a yard heading in is first person (%s)"):format(tostring(ns.WheelDolly())))
+Frames(60, 1 / 90)
+ns.db.wheelZoomStep, ns.db.wheelZoomRate = 1, 1
 
 print(("%d passed, %d failed"):format(pass, fail))
 print(fail == 0 and "ALL PASS" or (fail .. " FAILED"))

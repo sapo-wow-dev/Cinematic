@@ -10400,6 +10400,8 @@ if ns.TestKit then
 			end
 			-- (A tilt step stopped midway left its hold on until /reload.)
 			if extra and extra.hold ~= nil then ns.shoulderTestHold = nil end
+			-- (A step that drives the camera, stopped midway: not left moving.)
+			if _G.MoveViewOutStop and _G.MoveViewInStop then _G.MoveViewOutStop() _G.MoveViewInStop() end
 			if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
 			return "the settings closed, the row's rule back, the camera speeds and chat bubbles back, the Shoulder Cam applied again"
 		end,
@@ -11928,6 +11930,488 @@ if ns.TestKit then
 				if wheel ~= true then ns.WantWheelZoom(false) end -- (forced above: as it was)
 				ns.ApplyShoulderCam()
 				r:Verdict(traced == 11, ("traced %d of 11 scrolls by the bubble"):format(traced))
+			end },
+			-- (2026-12-21, the user: "his zoom is like a crazy fast dolly". DynamicCam
+			-- sets the camera's speed each frame (MoveViewOutStart / InStart), done
+			-- in 0.1 s; ours names a goal the game eases to. Our tries at it ran to
+			-- the farthest zoom (runs qbb01, qa299). Which way of stopping lands on
+			-- the goal, and how fast is the camera? Bubble = the camera,
+			-- GetCameraZoom a frame at a time = what the game thinks.)
+			{ key = "dolly", title = "a dolly zoom: the camera driven each frame, ways to stop it on the mark",
+				run = function(r)
+				local OutStart, OutStop = _G.MoveViewOutStart, _G.MoveViewOutStop
+				local InStart, InStop = _G.MoveViewInStart, _G.MoveViewInStop
+				if not (OutStart and OutStop and InStart and InStop and ns.CallCameraFunction) then return r:Fail("no MoveViewOutStart here") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				r:Set("outsideCineCameras", true)
+				r:Set("outsideCineShoulder", true)
+				local rateWas, speedWas = GetCVar("cameraDistanceRateMult"), GetCVar("cameraZoomSpeed")
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				r:Keep("cvar:cameraZoomSpeed", speedWas)
+				r:Keep("cvar:chatBubbles", GetCVar("chatBubbles"))
+				SetCVar("chatBubbles", "1")
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				SetCVar(PITCH, "0")
+				local zoomWas = Zoom()
+				local function Halt() OutStart(0) InStart(0) InStop() OutStop() end
+				-- (The goal put at yards: the game's own zoom, which also takes
+				-- the camera off whatever MoveView left it aiming at.)
+				local function Goal(yards)
+					local d = yards - Zoom()
+					if math.abs(d) >= 0.01 then
+						ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d))
+					else
+						ns.CallCameraFunction("CameraZoomOut", 0.02)
+						ns.CallCameraFunction("CameraZoomIn", 0.02)
+					end
+				end
+				local said, saidAt = 0, nil
+				local function Fresh(need)
+					if BubbleSpot() and saidAt and GetTime() - saidAt + need <= 10 then return end
+					said = said + 1
+					r:Click(said == 1 and "Click Start: it says a line in /say, then zooms the camera in and out on its own for about "
+						.. "half a minute. Stand still, hands off." or "Click Say again: your line is fading. Then hands off.",
+						function() SendLine("dolly " .. said) end, said == 1 and "Start" or "Say again")
+					r:Sleep(0.6)
+					saidAt = GetTime() - 0.6
+				end
+				local DUR, traced, wanted = 0.12, 0, 0
+				-- The ways. Each: what a frame does, from the first (t since it,
+				-- from and to the yards asked). Speed as DynamicCam's shape, fast
+				-- then easing to 0 (OutQuad), a share of cameraZoomSpeed.
+				local function Drive(t, from, to)
+					local share = 2 * math.abs(to - from) * math.max(0, 1 - t / DUR) / DUR / (tonumber(GetCVar("cameraZoomSpeed")) or 20)
+					if to > from then OutStart(share) else InStart(share) end
+				end
+				local ways = {
+					{ "goal only (the game's ease, as Glide Off)", function(_, _, to, s)
+						if not s.done then s.done = true Goal(to) end
+					end },
+					{ "driven, then stopped", function(t, from, to, s)
+						if t < DUR then Drive(t, from, to) elseif not s.done then s.done = true Halt() end
+					end },
+					{ "driven, stopped, goal set", function(t, from, to, s)
+						if t < DUR then Drive(t, from, to) elseif not s.done then s.done = true Halt() Goal(to) end
+					end },
+					{ "driven, goal set each frame", function(t, from, to, s)
+						if t < DUR then Drive(t, from, to) Goal(to) elseif not s.done then s.done = true Halt() Goal(to) end
+					end },
+					{ "goal and drive at once, stopped at the end", function(t, from, to, s)
+						if not s.asked then s.asked = true Goal(to) end
+						if t < DUR then Drive(t, from, to) elseif not s.done then s.done = true Halt() Goal(to) end
+					end },
+					{ "stopped the frame GetCameraZoom reaches the goal", function(t, from, to, s)
+						if s.done then return end
+						if t > 0 and ((to > from and Zoom() >= to) or (to < from and Zoom() <= to)) or t >= DUR then
+							s.done = true Halt() Goal(to)
+						else Drive(t, from, to) end
+					end },
+				}
+				local function Trace(way, rate, zoomSpeed, from, to)
+					wanted = wanted + 1
+					Halt()
+					SetCVar("cameraDistanceRateMult", "5")
+					SetCVar("cameraZoomSpeed", "20")
+					Goal(from)
+					r:Sleep(1.1)
+					SetCVar("cameraDistanceRateMult", tostring(rate))
+					SetCVar("cameraZoomSpeed", tostring(zoomSpeed))
+					Fresh(1.3)
+					local label = ("%s | rate %s speed %s | %d -> %d"):format(way[1], rate, zoomSpeed, from, to)
+					local rows, state, began = {}, {}, GetTime()
+					local sampler = CreateFrame("Frame")
+					sampler:SetScript("OnUpdate", function()
+						local t = GetTime() - began
+						way[2](t, from, to, state)
+						local _, y = BubbleSpot()
+						rows[#rows + 1] = { t, Zoom(), ns.TestSteps.Num(y) }
+					end)
+					r:Sleep(1.2)
+					sampler:SetScript("OnUpdate", nil)
+					Halt()
+					local first, last = rows[1] and rows[1][3], rows[#rows] and rows[#rows][3]
+					if not (first and last) then return r:Log("DOLLY " .. label .. ": no bubble read") end
+					local total, t50, t90, moved, far = last - first, nil, nil, nil, 0
+					local path, goals = {}, {}
+					local nextAt = 0
+					for i = 2, #rows do
+						local y, was = rows[i][3], rows[i - 1][3]
+						if not (y and was) then return r:Log("DOLLY " .. label .. ": the bubble was lost midway") end
+						if math.abs(y - was) >= 1 / 720 then moved = rows[i][1] end
+						local f = math.abs(total) > 0.001 and (y - first) / total or 0
+						far = math.max(far, f)
+						if not t50 and f >= 0.5 then t50 = rows[i][1] end
+						if not t90 and f >= 0.9 then t90 = rows[i][1] end
+						if rows[i][1] >= nextAt then
+							path[#path + 1] = ("%.0f"):format(f * 100)
+							nextAt = nextAt + 0.05
+						end
+						if i <= 12 then goals[#goals + 1] = ("%.1f"):format(rows[i][2]) end
+					end
+					traced = traced + 1
+					r:Log(("DOLLY %s | ended at goal %.2f | bubble %+.4f: 50%% %s 90%% %s last move %s, most %.0f%% | %% every 0.05 s: %s | goal first frames: %s"):format(
+						label, rows[#rows][2], total, t50 and ("%.2f"):format(t50) or "-", t90 and ("%.2f"):format(t90) or "-",
+						moved and ("%.2f"):format(moved) or "-", far * 100, table.concat(path, " "), table.concat(goals, " ")))
+				end
+				for _, way in ipairs(ways) do
+					Trace(way, 1, 20, 5, 13)
+					Trace(way, 5, 20, 5, 13)
+				end
+				-- (In, and the game's top zoom speed, for every driven way.)
+				for i = 2, #ways do
+					Trace(ways[i], 5, 20, 13, 5)
+					Trace(ways[i], 5, 50, 5, 13)
+				end
+				SetCVar("cameraDistanceRateMult", "5")
+				SetCVar("cameraZoomSpeed", "20")
+				Goal(zoomWas)
+				r:Sleep(1)
+				SetCVar("cameraDistanceRateMult", tostring(rateWas))
+				SetCVar("cameraZoomSpeed", tostring(speedWas))
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				ns.ApplyShoulderCam()
+				r:Verdict(traced == wanted, ("traced %d of %d zooms by the bubble"):format(traced, wanted))
+			end },
+			-- (Run qe12c: a drive is a dolly only when GetCameraZoom follows it;
+			-- mostly it reads the farthest / nearest on the first frame. What is
+			-- called just before the drive decides? No bubble: no clicks.)
+			{ key = "dollyarm", title = "a dolly zoom: what makes the game follow a driven camera",
+				run = function(r)
+				local OutStart, OutStop = _G.MoveViewOutStart, _G.MoveViewOutStop
+				local InStart, InStop = _G.MoveViewInStart, _G.MoveViewInStop
+				if not (OutStart and OutStop and InStart and InStop and ns.CallCameraFunction) then return r:Fail("no MoveViewOutStart here") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("outsideCineCameras", true)
+				r:Set("outsideCineShoulder", true)
+				local rateWas, speedWas = GetCVar("cameraDistanceRateMult"), GetCVar("cameraZoomSpeed")
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				r:Keep("cvar:cameraZoomSpeed", speedWas)
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				local zoomWas = Zoom()
+				local function Halt() OutStart(0) InStart(0) InStop() OutStop() end
+				local function Goal(yards)
+					local d = yards - Zoom()
+					if math.abs(d) >= 0.01 then
+						ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d))
+					else
+						ns.CallCameraFunction("CameraZoomOut", 0.02)
+						ns.CallCameraFunction("CameraZoomIn", 0.02)
+					end
+				end
+				local DUR = 0.12
+				-- What happens on the frame before the drive (pre), and on the
+				-- drive's first frame (first).
+				local ways = {
+					{ "nothing before" },
+					{ "halt the frame before", pre = function() Halt() end },
+					{ "halt in the same frame", first = function() Halt() end },
+					{ "drive at 0 the frame before", pre = function(out) if out then OutStart(0) else InStart(0) end end },
+					{ "start and stop the frame before", pre = function(out)
+						if out then OutStart(0.01) OutStop() else InStart(0.01) InStop() end
+					end },
+				}
+				local followed = {}
+				for round = 1, 3 do
+					for _, way in ipairs(ways) do
+						for _, leg in ipairs({ { 5, 13 }, { 13, 5 } }) do
+							local from, to = leg[1], leg[2]
+							local out = to > from
+							Halt()
+							SetCVar("cameraDistanceRateMult", "5")
+							SetCVar("cameraZoomSpeed", "20")
+							Goal(from)
+							r:Sleep(1.1)
+							local start = Zoom()
+							local frame, done, began, rows, stopAt = 0, false, nil, {}, nil
+							local sampler = CreateFrame("Frame")
+							sampler:SetScript("OnUpdate", function(_, elapsed)
+								frame = frame + 1
+								if frame == 1 then
+									if way.pre then way.pre(out) end
+									return
+								end
+								began = began or GetTime()
+								local t, now = GetTime() - began, Zoom()
+								if #rows < 8 then rows[#rows + 1] = ("%.1f/%.0f"):format(now, elapsed * 1000) end
+								if done then return end
+								if frame == 2 and way.first then way.first() end
+								if (frame > 2 and ((out and now >= to) or (not out and now <= to))) or t >= DUR then
+									done, stopAt = true, now
+									Halt()
+									Goal(to)
+								else
+									local share = 2 * math.abs(to - from) * math.max(0, 1 - t / DUR) / DUR / 20
+									if out then OutStart(share) else InStart(share) end
+								end
+							end)
+							r:Sleep(0.8)
+							sampler:SetScript("OnUpdate", nil)
+							Halt()
+							-- (Followed: the third frame's read is between the
+							-- start and the goal, not at either end of the range.)
+							local third = tonumber((rows[3] or ""):match("^[%d.]+"))
+							local ok = third and third > 1 and third < 14.5 and math.abs(third - from) > 0.2 and math.abs(third - to) > 0.05 and true or false
+							followed[way[1]] = (followed[way[1]] or 0) + (ok and 1 or 0)
+							r:Log(("ARM round %d | %s | %d -> %d | from %.2f, %s, stopped at %s, ended %.2f | zoom/frame ms: %s"):format(
+								round, way[1], from, to, start, ok and "FOLLOWED" or "not followed",
+								stopAt and ("%.2f"):format(stopAt) or "-", Zoom(), table.concat(rows, " ")))
+						end
+					end
+				end
+				for _, way in ipairs(ways) do r:Log(("ANSWER %s: followed %d of 6"):format(way[1], followed[way[1]] or 0)) end
+				SetCVar("cameraDistanceRateMult", "5")
+				Goal(zoomWas)
+				r:Sleep(1)
+				SetCVar("cameraDistanceRateMult", tostring(rateWas))
+				SetCVar("cameraZoomSpeed", tostring(speedWas))
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				ns.ApplyShoulderCam()
+				r:Verdict(true, "30 drives logged")
+			end },
+			-- (The dolly built into Wheel Zoom, Core.lua zoomKeys.Dolly: real
+			-- notches. GetCameraZoom follows a driven camera, so no bubble and no
+			-- clicks. Is it followed, does it land, how fast, does it stop?)
+			{ key = "dollywheel", title = "Wheel Zoom's dolly on real notches: lands, stops, turns, goes farther",
+				run = function(r)
+				local TAB = ns.WHEEL_ZOOM_TAB_KEY
+				if not (TAB and ns.WheelDolly and ns.WantWheelZoom and ns.SmoothZoomClick and ns.CallCameraFunction) then return r:Fail("no dolly in this build") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				r:Set(TAB, true)
+				r:Set("wheelZoomGlide", 0.15)
+				r:Set("wheelZoomFast", true)
+				r:Set("wheelZoomFastStep", 2)
+				r:Set("outsideCineCameras", true)
+				r:Set("outsideCineShoulder", true)
+				local rateWas, speedWas = GetCVar("cameraDistanceRateMult"), GetCVar("cameraZoomSpeed")
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				local _, _, _, _, _, wheel = ns.SmoothZoomState()
+				r:Verdict(wheel == true, ("Wheel Zoom armed: %s"):format(Text(wheel)))
+				if wheel ~= true then return end
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				local zoomWas = Zoom()
+				local function Case(label, rate, step, from, notches, gap, dolly)
+					r:Set("wheelZoomStep", step)
+					r:Set("wheelZoomRate", rate)
+					SetCVar("cameraDistanceRateMult", "5")
+					local d = from - Zoom()
+					if math.abs(d) >= 0.01 then ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d)) end
+					r:Sleep(1.2)
+					SetCVar("cameraDistanceRateMult", tostring(rateWas or "1"))
+					local start, rows, done, began, goal = Zoom(), {}, 0, nil, nil
+					local sampler = CreateFrame("Frame")
+					sampler:SetScript("OnUpdate", function()
+						began = began or GetTime()
+						local t = GetTime() - began
+						while done < #notches and t >= done * gap do
+							done = done + 1
+							ns.SmoothZoomClick(notches[done] == "out" and "CameraZoomOut" or "CameraZoomIn")
+							goal = ns.WheelDolly() or goal
+						end
+						rows[#rows + 1] = { t, Zoom() }
+					end)
+					r:Sleep(#notches * gap + 1.2)
+					sampler:SetScript("OnUpdate", nil)
+					local ended = Zoom()
+					local moved, at90, lastMove, path, nextAt = 0, nil, nil, {}, 0
+					for i = 2, #rows do
+						local t, z = rows[i][1], rows[i][2]
+						if math.abs(z - rows[i - 1][2]) > 0.02 then moved, lastMove = moved + 1, t end
+						if not at90 and math.abs(ended - start) > 0.1 and (z - start) / (ended - start) >= 0.9 then at90 = t end
+						if t >= nextAt and #path < 16 then path[#path + 1] = ("%.1f"):format(z) nextAt = nextAt + 0.03 end
+					end
+					r:Log(("WHEEL %s | rate %s step %s | %.2f -> goal %s, ended %.2f | 90%% %s last move %s, %d frames moved | every 0.03 s: %s"):format(
+						label, rate, step, start, goal and ("%.2f"):format(goal) or "-", ended,
+						at90 and ("%.2f"):format(at90) or "-", lastMove and ("%.2f"):format(lastMove) or "-", moved, table.concat(path, " ")))
+					if dolly then
+						r:Verdict(goal ~= nil and moved >= 3 and math.abs(ended - goal) < 0.3 and (lastMove or 9) < #notches * gap + 0.45,
+							("%s: driven %d frames, ended %.2f for %s, stopped by %s s"):format(label, moved, ended,
+								goal and ("%.2f"):format(goal) or "no goal", lastMove and ("%.2f"):format(lastMove) or "-"))
+					end
+				end
+				Case("one notch out", 5, 8, 5, { "out" }, 0.06, true)
+				Case("one notch in", 5, 8, 13, { "in" }, 0.06, true)
+				Case("one notch out, speed 2", 2, 8, 5, { "out" }, 0.06, true)
+				Case("one small notch", 5, 1, 5, { "out" }, 0.06, true)
+				Case("3 quick notches out", 5, 1, 4, { "out", "out", "out" }, 0.06, true)
+				Case("5 quick notches out", 5, 1, 4, { "out", "out", "out", "out", "out" }, 0.05, true)
+				Case("3 quick notches in from far", 5, 1, 15, { "in", "in", "in" }, 0.06, true)
+				Case("8 steady notches out", 5, 1, 3, { "out", "out", "out", "out", "out", "out", "out", "out" }, 0.2, true)
+				Case("out, then in at once", 5, 6, 8, { "out", "in" }, 0.05, true)
+				Case("in to first person", 5, 8, 4, { "in" }, 0.06, true)
+				Case("out of first person", 5, 4, 0, { "out" }, 0.06, false)
+				Case("Camera speed 1 (no dolly)", 1, 8, 5, { "out" }, 0.06, false)
+				-- (Glide Off drives too: the user's own settings, 2026-12-21.)
+				r:Set("wheelZoomGlide", 0)
+				Case("Glide Off, one notch out", 5, 8, 5, { "out" }, 0.06, true)
+				Case("Glide Off, 3 quick notches in", 5, 1, 15, { "in", "in", "in" }, 0.06, true)
+				SetCVar("cameraDistanceRateMult", "5")
+				local d = zoomWas - Zoom()
+				if math.abs(d) >= 0.01 then ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d)) end
+				r:Sleep(1)
+				SetCVar("cameraDistanceRateMult", tostring(rateWas or "1"))
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				ns.ApplyShoulderCam()
+				r:Verdict(GetCVar("cameraZoomSpeed") == speedWas, ("cameraZoomSpeed untouched: %s -> %s"):format(Text(speedWas), Text(GetCVar("cameraZoomSpeed"))))
+			end },
+			-- (Run q12bf: a drive toward first person ended at 0.76. The dolly's,
+			-- or does the game's own zoom stop there too? And what gets it in?)
+			{ key = "dollyfloor", title = "the closest zoom: the game's own against a drive, and what gets on into first person",
+				run = function(r)
+				local OutStart, OutStop = _G.MoveViewOutStart, _G.MoveViewOutStop
+				local InStart, InStop = _G.MoveViewInStart, _G.MoveViewInStop
+				if not (OutStart and OutStop and InStart and InStop and ns.CallCameraFunction) then return r:Fail("no MoveViewInStart here") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				local rateWas = GetCVar("cameraDistanceRateMult")
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				SetCVar("cameraDistanceRateMult", "5")
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				local zoomWas = Zoom()
+				local function Halt() OutStart(0) InStart(0) InStop() OutStop() end
+				local function Ask(fn, yards) if yards > 0 then ns.CallCameraFunction(fn, yards) end end
+				local function Read(label)
+					r:Sleep(0.6)
+					r:Log(("FLOOR %s | GetCameraZoom %.3f"):format(label, Zoom()))
+				end
+				-- stop: the drive ends as the zoom gets to this (yards).
+				local function Drive(stop, after)
+					Halt()
+					Ask("CameraZoomOut", 4 - Zoom())
+					Ask("CameraZoomIn", Zoom() - 4)
+					r:Sleep(0.8)
+					local frame, done, began = 0, false, nil
+					local sampler = CreateFrame("Frame")
+					sampler:SetScript("OnUpdate", function()
+						frame = frame + 1
+						if done then return end
+						if frame == 1 then return InStart(0) end
+						began = began or GetTime()
+						local t = GetTime() - began
+						if (frame > 2 and Zoom() <= stop) or t >= 0.15 then
+							done = true
+							Halt()
+							after()
+						else
+							InStart(2 * 4 * (1 - t / 0.15) / 0.15 / (tonumber(GetCVar("cameraZoomSpeed")) or 20))
+						end
+					end)
+					r:Sleep(0.6)
+					sampler:SetScript("OnUpdate", nil)
+					Halt()
+				end
+				for round = 1, 2 do
+					Halt()
+					Ask("CameraZoomOut", 4 - Zoom())
+					Ask("CameraZoomIn", Zoom() - 4)
+					Read(("round %d from"):format(round))
+					ns.CallCameraFunction("CameraZoomIn", 4)
+					Read(("round %d game's own, 4 yd in"):format(round))
+					ns.CallCameraFunction("CameraZoomIn", 1)
+					Read(("round %d game's own, 1 more"):format(round))
+					Drive(0, function() Ask("CameraZoomIn", Zoom()) end)
+					Read(("round %d drive to 0, then the rest asked (as built)"):format(round))
+					ns.CallCameraFunction("CameraZoomIn", 5)
+					Read(("round %d ...then 5 more asked"):format(round))
+					Drive(0, function() Ask("CameraZoomIn", 5) end)
+					Read(("round %d drive to 0, then 5 asked at once"):format(round))
+					Drive(1.5, function() Ask("CameraZoomIn", Zoom()) end)
+					Read(("round %d drive to 1.5 only, then the rest asked"):format(round))
+					Drive(1.5, function() Ask("CameraZoomIn", 5) end)
+					Read(("round %d drive to 1.5 only, then 5 asked"):format(round))
+				end
+				Halt()
+				Ask("CameraZoomOut", zoomWas - Zoom())
+				Ask("CameraZoomIn", Zoom() - zoomWas)
+				r:Sleep(0.8)
+				SetCVar("cameraDistanceRateMult", tostring(rateWas))
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				ns.ApplyShoulderCam()
+				r:Verdict(true, "the closest zoom logged, both rounds")
+			end },
+			-- (Run qa7bf: a test's drive got into first person, Wheel Zoom's
+			-- own stopped at 0.76 (q12bf). The real notch, the Shoulder Cam on
+			-- and off, and what gets it in from there.)
+			{ key = "dollystuck", title = "Wheel Zoom into first person: the real notch, Shoulder Cam on and off",
+				run = function(r)
+				local TAB = ns.WHEEL_ZOOM_TAB_KEY
+				if not (TAB and ns.WheelDolly and ns.WantWheelZoom and ns.SmoothZoomClick and ns.CallCameraFunction) then return r:Fail("no dolly in this build") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				r:Set(TAB, true)
+				r:Set("wheelZoomGlide", 0.15)
+				r:Set("wheelZoomStep", 8)
+				r:Set("wheelZoomRate", 5)
+				r:Set("outsideCineCameras", true)
+				r:Set("outsideCineShoulder", true)
+				local rateWas = GetCVar("cameraDistanceRateMult")
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				if select(6, ns.SmoothZoomState()) ~= true then return r:Fail("Wheel Zoom not armed") end
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				local zoomWas = Zoom()
+				local function To(yards)
+					local d = yards - Zoom()
+					if math.abs(d) >= 0.01 then ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d)) end
+					r:Sleep(1)
+				end
+				local function Offset(on)
+					SetCVar("test_cameraOverShoulder", on and "1.7" or "0")
+				end
+				local offsetWas = GetCVar("test_cameraOverShoulder")
+				for _, on in ipairs({ true, false }) do
+					for _, from in ipairs({ 4, 12 }) do
+						Offset(on)
+						To(from)
+						ns.SmoothZoomClick("CameraZoomIn")
+						if from > 9 then r:Sleep(0.05) ns.SmoothZoomClick("CameraZoomIn") end
+						r:Sleep(0.8)
+						local line = { ("STUCK offset %s from %d | after the notch %.3f"):format(on and "on" or "off", from, Zoom()) }
+						local function Try(label, fn)
+							if Zoom() < 0.01 then return end
+							fn()
+							r:Sleep(0.6)
+							line[#line + 1] = ("%s -> %.3f"):format(label, Zoom())
+						end
+						Try("the same asked again", function() CameraZoomIn(Zoom()) end)
+						Try("5 asked", function() CameraZoomIn(5) end)
+						Try("out 0.5 then 5 in", function() CameraZoomOut(0.5) CameraZoomIn(5) end)
+						Try("our own call, 5 in", function() ns.CallCameraFunction("CameraZoomIn", 5) end)
+						r:Log(table.concat(line, " | "))
+					end
+				end
+				SetCVar("test_cameraOverShoulder", offsetWas)
+				SetCVar("cameraDistanceRateMult", "5")
+				To(zoomWas)
+				SetCVar("cameraDistanceRateMult", tostring(rateWas))
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				ns.ApplyShoulderCam()
+				r:Verdict(true, "four flicks into first person logged")
 			end },
 			-- (2026-12-18, the DynamicCam audit: its Reactive Zoom drives the camera
 			-- with MoveViewOutStart / InStart (a speed, as a share of cameraZoomSpeed)

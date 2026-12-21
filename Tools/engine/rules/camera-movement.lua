@@ -170,6 +170,18 @@ return {
     source = "runs qbb01, qa299",
   },
   {
+    id = "forever.zoom.moveview-drive-sometimes-a-dolly",
+    area = "camera",
+    clients = { "forever" },
+    api = { "MoveViewOutStart", "MoveViewInStart", "GetCameraZoom" },
+    when = "MoveViewOutStart / InStart each frame for 0.12 s, 5 <-> 13 yards, cameraDistanceRateMult 5, against the game's own CameraZoomOut",
+    rule = "The camera can be driven as a dolly: when GetCameraZoom followed the drive (about 1.3 yards a frame), stopping the frame it reached the goal landed on 13.02 with the camera 90% there in 0.10 s, against 0.30 s for the game's own ask. In most traces GetCameraZoom instead read the farthest (15) or nearest (0) on the first frame and the camera eased there (0.26-0.49 s, and it stayed there unless a goal was set after). At rate 1 a drive was far slower (0.97 s). What decides it (run qa4dd): MoveViewOutStart(0) / InStart(0) on the frame before the drive and left running: followed 6 of 6, out and in, ending 4.99-5.00 and 13.00-13.02 once the goal was set. Nothing before, a stop (the same frame or the one before), or a start and stop the frame before: followed 0 of 24.",
+    status = "tested",
+    tested = "2026-12-21",
+    proof = "/cine debug shoulderpage dolly (run qe12c, Forever 1.60.1, level 43 druid)",
+    source = "runs qe12c, qa4dd",
+  },
+  {
     id = "forever.zoom.out-past-farthest-snaps-in",
     area = "camera",
     clients = { "forever" },

@@ -5245,8 +5245,90 @@ do
 		else
 			ns.ReleaseSpeed("wheelzoom", RATE_CVAR)
 		end
-		if zoomKeys.pending == 0 and zoomKeys.slider then zoomKeys.slider:Hide() end
+		if zoomKeys.pending == 0 and not zoomKeys.dollyTo and not zoomKeys.settleTo and zoomKeys.slider then zoomKeys.slider:Hide() end
 	end
+	-- Camera speed over 1: the camera is driven itself, a dolly (the user,
+	-- 2026-12-21; a named goal the game eases to took 0.30 s, a drive 0.10 s,
+	-- run qe12c). The game follows a drive only when the same move was started
+	-- at speed 0 the frame before (6 of 6, any other lead-in 0 of 24, run
+	-- qa4dd): the notch wakes it, the next frames set the speed, fast and
+	-- easing off over Glide, and it stops as GetCameraZoom gets there, then
+	-- names the goal. Not followed, the read is past the goal on the first
+	-- frame, so it stops at once and the game's own zoom goes there.
+	-- Glide Off drives too, over DRIVE seconds: Camera speed alone is the
+	-- dolly (with Off on the game's zoom, a 5 there never showed it,
+	-- 2026-12-21).
+	-- Cost: a MoveView call, a GetCameraZoom and a GetCVar a frame for Glide
+	-- (or DRIVE) seconds after a notch (0.15 s); no garbage.
+	zoomKeys.DRIVE = 0.15
+	function zoomKeys.DollyHalt()
+		MoveViewOutStart(0)
+		MoveViewInStart(0)
+		MoveViewInStop()
+		MoveViewOutStop()
+	end
+	function zoomKeys.DollyStop()
+		local to = zoomKeys.dollyTo
+		if not to then return end
+		zoomKeys.dollyTo, zoomKeys.dollyWake = nil, nil
+		zoomKeys.DollyHalt()
+		local d = to - GetCameraZoom()
+		if d >= 0.01 then
+			CameraZoomOut(d)
+		elseif d <= -0.01 then
+			CameraZoomIn(-d)
+		else
+			-- (There already: still asked, so the game aims here and not where
+			-- the drive left it.)
+			CameraZoomOut(0.02)
+			CameraZoomIn(0.02)
+		end
+	end
+	-- (The stop's own ask can come up short: into first person it stayed at
+	-- 0.76 and 1.42, and the same asked again got there every time, runs
+	-- q12bf, q8c9c. So one look SETTLE seconds after a drive ends.)
+	zoomKeys.SETTLE = 0.1
+	function zoomKeys.Settle(elapsed)
+		zoomKeys.settleIn = zoomKeys.settleIn - elapsed
+		if zoomKeys.settleIn > 0 then return end
+		local d = zoomKeys.settleTo - GetCameraZoom()
+		zoomKeys.settleTo = nil
+		if d >= 0.05 then CameraZoomOut(d) elseif d <= -0.05 then CameraZoomIn(-d) end
+	end
+	function zoomKeys.DollyTo(to, out, time)
+		-- (Under a yard heading in: first person, nothing sits between.)
+		if not out and to < 1 then to = 0 end
+		zoomKeys.settleTo = nil
+		if zoomKeys.dollyTo and zoomKeys.dollyOut ~= out then
+			zoomKeys.DollyHalt()
+			zoomKeys.dollyTo = nil
+		end
+		if not zoomKeys.dollyTo then
+			if out then MoveViewOutStart(0) else MoveViewInStart(0) end
+			zoomKeys.dollyWake = true
+		end
+		zoomKeys.dollyTo, zoomKeys.dollyOut, zoomKeys.dollyTime = to, out, time
+		zoomKeys.dollyFar, zoomKeys.dollyAt, zoomKeys.dollyMoved = math.abs(to - GetCameraZoom()), 0, false
+		zoomKeys.slider:Show()
+	end
+	function zoomKeys.Dolly(elapsed)
+		-- (The notch's own frame: the wake has this one to itself.)
+		if zoomKeys.dollyWake then
+			zoomKeys.dollyWake = false
+			return
+		end
+		local t, time, to, out = zoomKeys.dollyAt, zoomKeys.dollyTime, zoomKeys.dollyTo, zoomKeys.dollyOut
+		local now = GetCameraZoom()
+		if t >= time or (zoomKeys.dollyMoved and ((out and now >= to) or (not out and now <= to))) then
+			zoomKeys.settleTo, zoomKeys.settleIn = to, zoomKeys.SETTLE
+			return zoomKeys.DollyStop()
+		end
+		local share = 2 * zoomKeys.dollyFar * (1 - t / time) / time / (tonumber(GetCVar(ZOOM_CVAR)) or 20)
+		if out then MoveViewOutStart(share) else MoveViewInStart(share) end
+		zoomKeys.dollyAt, zoomKeys.dollyMoved = t + elapsed, true
+	end
+	-- (For the test: where a drive under way is headed.)
+	function ns.WheelDolly() return zoomKeys.dollyTo end
 	-- A notch with Wheel Zoom on: Each notch's yards (more with Faster when you
 	-- scroll fast: a notch the same way within FAST_GAP seconds of the last one
 	-- adds Extra each notch; by the time between notches, not by what's left to
@@ -5265,7 +5347,9 @@ do
 	zoomKeys.REACH = 0.1
 	function zoomKeys.Notch(out)
 		local db = ns.db
-		local left = zoomKeys.pending
+		-- (A drive under way: what's left is from the camera to where it's headed.)
+		local now = GetCameraZoom()
+		local left = zoomKeys.dollyTo and zoomKeys.dollyTo - now or zoomKeys.pending
 		if left ~= 0 and (left > 0) ~= out then left = 0 end
 		local at = GetTime()
 		local quick = zoomKeys.lastOut == out and at - zoomKeys.lastAt < zoomKeys.FAST_GAP
@@ -5277,7 +5361,6 @@ do
 		if quick and db.wheelZoomFast ~= false then
 			add = add + (tonumber(db.wheelZoomFastStep) or 2)
 		end
-		local now = GetCameraZoom()
 		local speed = tonumber(db.wheelZoomRate) or 1
 		if quick and speed > 1 then
 			add = add + math.max(0, now + left) * zoomKeys.REACH * (math.min(speed, 5) - 1)
@@ -5291,6 +5374,13 @@ do
 		-- read 0.11 to 0.12 s); the slider stops at 5, a saved value past 12 is held to it.)
 		local rate = math.min(tonumber(db.wheelZoomRate) or 1, 12)
 		if rate > 1 then zoomKeys.RateOn(rate, glide) end
+		-- (Out of first person the game's own zoom goes first.)
+		if rate > 1 and left ~= 0 and (now >= 1 or not out) then
+			zoomKeys.pending = 0
+			return zoomKeys.DollyTo(now + left, out, glide > 0 and glide or zoomKeys.DRIVE)
+		end
+		zoomKeys.DollyStop()
+		zoomKeys.settleTo = nil
 		if glide <= 0 then -- (no glide: all of it at once, the game's own zoom moving it)
 			zoomKeys.pending = 0
 			local ask = ns.ZoomAsk(math.abs(left), math.abs(left))
@@ -5310,6 +5400,8 @@ do
 			hold = hold - (elapsed or 0)
 			if hold <= 0 then zoomKeys.RateOff() else zoomKeys.rateLeft = hold end
 		end
+		if zoomKeys.dollyTo then return zoomKeys.Dolly(elapsed or 0) end
+		if zoomKeys.settleTo then return zoomKeys.Settle(elapsed or 0) end
 		if zoomKeys.pending == 0 then
 			if not zoomKeys.rateLeft then zoomKeys.slider:Hide() end
 			return
@@ -5419,6 +5511,10 @@ do
 		want = want and true or false
 		if want == zoomKeys.wheel then return end
 		zoomKeys.wheel = want
+		if not want then
+			zoomKeys.DollyStop()
+			zoomKeys.settleTo = nil
+		end
 		if not want and zoomKeys.RateOff then zoomKeys.RateOff() end -- (the tab off mid-scroll: yours back now)
 		if ns.Log then ns.Log("cvar", "Wheel Zoom " .. (want and "on" or "off") ..
 			(want and ns.zoomBypass and " (standing aside: DynamicCam's zoom is on)" or "")) end

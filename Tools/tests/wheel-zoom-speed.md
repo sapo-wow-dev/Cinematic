@@ -7,6 +7,39 @@ Runs: q3c31 (cut off by a /reload, nothing ran), q0612 (wheelspeed, DONE), qbb01
 - Unknown: whether MoveViewOutStart/InStart with a real stop makes the camera arrive sooner than CameraZoomOut (bubble height at rate 1); whether DynamicCam's OutQuad shape (2 yd over 0.1 s) lands on its 2 yd; whether GetCameraZoom follows the camera when MoveView drives it (trace 1 of qbb01 moved 9 frames, the rest 1); the camera's time for a 1 yd notch and a fast scroll at rate 3 (the rate halved the game's own 1 yd, 0.31 s to 0.16 s).
 - Covers: movespeed now halts the DynamicCam way and logs the bubble for six traces (rate 1 and 3) and GetCameraZoom for five; it can't tell the player's wheel gaps (asked in the reply).
 
+## Reevaluation before run 10
+- Broke: runs 1 to 9 tuned how far and how soon the game's ease arrives. The user's target is DynamicCam's feel, a camera driven each frame ("a crazy fast dolly"), which no asked goal gives: after ab4f1281 it still doesn't feel like the clip.
+- Unknown: does MoveViewOutStart/InStart driven each frame move the camera at the speed asked, on Forever and retail? Which stop lands on the goal (stop alone, stop then goal, goal each frame, goal with the drive, stop when GetCameraZoom gets there)? Does GetCameraZoom follow the camera while driven? Same zooming in, and at zoom speed 50? Does the distance rate change a driven move? How fast is it against the game's own ease?
+- Covers: step dolly traces six ways by the bubble, out at rate 1 and 5, in and at speed 50 for the five driven ones, with GetCameraZoom's first frames: every question above. It can't say how it feels (the user looks on the built version), and not for mounted or first person.
+
+## Reevaluation before run 13
+- Broke: the plan was to make a named goal arrive sooner; the player wants a driven camera (qe12c, qa4dd settled how). The dolly is now built (Core.lua zoomKeys.Dolly) and has only run offline.
+- Unknown: on real notches, is every drive followed, at Camera speed 2 and 5, small and large? Does it land and stop? Does a second notch mid-drive carry it farther, and the other way turn it? First person in and out? Is cameraZoomSpeed left alone? The same on retail? In a fight, mounted, in an instance? How it feels against DynamicCam?
+- Covers: step dollywheel: real notches, speed 2 and 5, one and many, a turn, first person, speed 1 as control, both games. Not fights, mounts or instances (they need the user there: later run), nor the feel (the user's own scroll).
+
+## Run q7159 (2026-12-21, Forever, shoulderpage dollywheel): 12 of 12
+- The 0.1 s second look reaches first person (0.00, both cases). Seen on the way: the read rests at 1.4 for ~0.1 s first, and once went 0.0 -> 1.4 -> 0.0 (a flick from 15): a possible hitch on screen, not judged by eye.
+- Open: retail, fights, mounts, instances, the feel.
+
+## Run q8c9c (2026-12-21, Forever, shoulderpage dollystuck): the stop's ask comes up short
+- After a real notch into first person the camera sat at 1.42 (offset on and off); the same ask again reached 0.000 each time. Built: one look 0.1 s after a drive ends (zoomKeys.Settle), and a goal under 1 yd heading in is 0.
+
+## Reevaluation before run 16
+- Broke: the drive's stop was taken to land by itself; near first person its ask comes up short.
+- Unknown: does the 0.1 s second look reach first person, or is 0.1 s too soon? Do the other cases still pass? Retail? Fights, mounts, instances? The feel?
+- Covers: dollywheel's two first-person cases (now verdicts) and the rest. Not fights, mounts, instances or feel.
+
+## Run q12bf (2026-12-21, Forever, shoulderpage dollywheel): the dolly on real notches
+- 10 of 11: followed on every notch (speed 2 and 5), 90% by 0.12 s (one notch) and 0.21 s (quick notches), stops, goes farther mid-drive, turns. cameraZoomSpeed untouched.
+- Miss: toward first person it ends at 0.76 (goal 0.24 and 0). Retail waiting.
+- Run qa7bf (dollyfloor): the game's own zoom and a test's drive both reach 0.000, so 0.76 is no floor; not reproduced. Open (step dollystuck): Wheel Zoom's own notch, Shoulder Cam offset on and off, what gets on in.
+
+## Run qe12c (2026-12-21, Forever, shoulderpage dolly): the drive is a dolly only sometimes
+- Game's own ask, rate 5, 5 -> 13 yd: 90% at 0.30 s. Driven and stopped the frame GetCameraZoom reached the goal: 90% at 0.10 s, landed 13.02.
+- Most driven traces: GetCameraZoom read 15 (or 0 going in) on frame 1 and the game eased there (0.26-0.49 s). Rate 1 drives crawl (0.97 s).
+- Settled on Forever (run qa4dd, step dollyarm): a MoveViewOutStart(0) / InStart(0) left running on the frame before the drive makes it follow 6 of 6, out and in; every other lead-in 0 of 24.
+- Open: the same on retail (qe12c and dollyarm queued there).
+
 ## Run qb3e1 (2026-12-18, Forever, shoulderpage wheeltab): Camera speed built
 17 pass, 0 fail, errors +0. The slider is on the tab (5 of 5 settings, nothing over them). Camera speed 1: the rate
 never touched. Camera speed 3: the rate was 3 while the notch glided, the player's 1 back 1.3 s after, nothing left
@@ -67,3 +100,8 @@ Built (the user, 2026-12-20): Camera speed over 1 makes a quick notch also go RE
 Open: the Wheel Zoom tab looks live while CineMode holds the Shoulder Cam (a note there, as the DynamicCam one, is the likely fix). The player's arm state and Each notch are unknown.
 
 Clips measured frame by frame (2026-12-20, on-screen width, a rough distance ratio): IMG_5339 (ours) moves at a steady pace, about 2 ratio units a second: out 0.4 to 2.4 s (1x to 5x), part way back to 3.6 s, out again to 6.1 s. No ease or jump, far slower than one big game zoom (qd322), so the pace looks set by how much each scroll asks, not by the camera's catch-up speed. IMG_5340 (DynamicCam): out in about 0.6 s, back in about 0.4 s; from 4 s the camera turns. No scroll clicks audible. The clip can't tell armed from unarmed: both notches are 1 yd by default.
+
+2026-12-21, the user's own save had Glide 0, which skipped the dolly, so their play never showed it. Built: Camera speed over 1 drives at Glide 0 too, over zoomKeys.DRIVE (0.15 s).
+Run 17 (qd65b, dollywheel, Forever, 14 pass 0 fail, errors +0): Glide Off one notch out 90% in 0.12 s, ended 13.02 for 13.00; Glide Off 3 quick notches in from 15, 90% 0.20 s, ended 0.00; the Glide 0.15 cases as q7159. Still there: into first person rests at 1.4 for about 0.1 s before 0.0. Not run: retail.
+
+The user, 2026-12-21, after playing with the Glide Off dolly: "Feels right". Reply draft rewritten for the dolly, not posted.
