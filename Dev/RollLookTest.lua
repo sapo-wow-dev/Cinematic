@@ -192,9 +192,9 @@ local function Scroller()
 	end)
 end
 local scrolled
-function Lower(r, what)
+function Lower(r)
 	scrolled = Scroller()
-	r:Verdict(scrolled ~= nil, what .. " scrolls")
+	-- (A page that fits in the window has nothing to scroll: fine.)
 	if scrolled then
 		scrolled:SetVerticalScroll(scrolled:GetVerticalScrollRange())
 		r:Sleep(0.5)
@@ -234,7 +234,12 @@ local function Vision(r)
 	end
 	local try, move = Button(ns.L["Try it"]), Button(ns.L["Move"])
 	if not (Clear(r, try, "Try it") and Clear(r, move, "Move")) then return end
-	r:Shot("Vision tab", { behind = SettingsPanel })
+	-- (The preview at the top, Settings | Style under it, left to right, 2026-12-21.)
+	local settings, style = Button(ns.L["Settings"]), Button(ns.L["Style"])
+	local tryTop, tabTop = Steps.Num(try:GetTop()), Steps.Num(settings and settings:GetTop())
+	r:Verdict(settings ~= nil and style ~= nil and tryTop ~= nil and tabTop ~= nil and tryTop > tabTop,
+		("the preview stands above the Settings and Style tabs (Try it %s, tab %s)"):format(Steps.Show(tryTop), Steps.Show(tabTop)))
+	r:Shot("Settings tab", { behind = SettingsPanel })
 	r:Sleep(1.2)
 	-- (One panel, three tabs: Party, Raid, Cards. No switch, no "Show a card for".)
 	local party, raid, cards = Button(ns.L["Party"]), Button(ns.L["Raid"]), Button(ns.L["Cards"])
@@ -258,7 +263,7 @@ local function Vision(r)
 		party:Click()
 		r:Sleep(0.6)
 	end
-	Lower(r, "the Vision tab")
+	Lower(r)
 	r:Shot("Vision tab, scrolled down", { behind = SettingsPanel })
 	r:Sleep(1.2)
 	Top()
@@ -522,7 +527,7 @@ ns.TestKit.Define({
 				tile:Click()
 				r:Sleep(1)
 				local worn = Worn(SettingsPanel, { classic = 0, plain = 0 })
-				r:Verdict(ns.Setting("rollLook") == pick and worn[pick] == 3 and worn.classic + worn.plain == 4,
+				r:Verdict(ns.Setting("rollLook") == pick and worn[pick] == 2 and worn.classic + worn.plain == 3, -- (the preview's one card, and the two tiles)
 					("clicked %s: setting %s, cards Classic %d, Plain %d"):format(pick,
 						tostring(ns.Setting("rollLook")), worn.classic, worn.plain))
 				r:Shot("the Style tab, " .. pick .. " picked", { behind = SettingsPanel })

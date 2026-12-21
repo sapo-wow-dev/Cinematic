@@ -36,6 +36,11 @@ Code: Visions/RollWindow.lua, Style/RollStyle.lua, Dev/RollLookTest.lua; offline
 - Covers: step "vision" Q10 (first roll window after the /reload), step "timer" Q13. Both hands off.
 - Added after run 15: both tabs were rebuilt to the approved mock (runs 13-15 tested the controls, never the look against the mock). Q14: do the two tabs look like the mock in game, scroll, and keep their controls working (switches, ..., Try it, Move, the two pictures, the Font list). Steps "tiles", "vision", "timer"; hands off. Not covered: Retail, gamepad cursor.
 
+## Reevaluation before run 19
+- Broke: nothing in the code that runs; the user changed the layout after run 18 (2026-12-21): the preview moves to the page's top, one card, "Vision" renamed "Settings".
+- Unknown: Q16 does the page in game stand as the mock 6 (preview on top, Settings | Style under it, sub-tabs, rows), clear of everything; does the one-card preview show a card whole (Party and Raid) and the red bar near the end.
+- Covers: steps "vision" (preview above the tabs, Raid and Cards tabs, the timer bar step) and "tiles" (Style, one card). Hands off. Not covered: Retail, gamepad cursor, a real drop.
+
 ## Plan tree
 An atlas missing -> the card falls back to Plain: take that atlas's name from the log. Drawn over the words -> the art child's frame level. Overlaps -> the offsets (CLASSIC_X, the track's top, the rows' top).
 
@@ -51,6 +56,8 @@ An atlas missing -> the card falls back to Plain: take that atlas's name from th
 
 | 17 (q4522) | 2026-12-21 | rolllook tiles vision | Q15: black panels, Party/Raid/Cards and Card/Rows/Text tabs as the mock; 26 pass, 0 fail, no errors, 11 shots opened | Card tiles small, top-aligned in their tile |
 | 18 (q68ce) | 2026-12-21 | rolllook tiles | Q15b: tiles fill their tiles (scale 0.62); 9 pass, 0 fail, no errors, shots opened | a real drop beside the game's own popup; Q5 Retail |
+| 19 (q9588) | 2026-12-21 | rolllook tiles vision | Q16: the page stands as mock 6 (preview on top, Settings and Style under it); 22 pass, 5 fail: Move under the preview's status text (real, hidden now), 3 tile counts and a scroll check from the old layout (test) | the 5 fails, fixed
+| 20 (q48f2) | 2026-12-21 | rolllook tiles vision | Q16: 0 fail, no errors; Settings, Raid, Cards, Style Card, Rows, Text shots opened | Retail; gamepad cursor; a real drop beside the game's own popup |
 
 ## Reevaluation before run 7
 - Broke: the mock copied today's card once, then the card moved on during the shot's 1.5 s settle (run 6: no winner, no roll, "Rolling"); the small card's red status style was never put back.

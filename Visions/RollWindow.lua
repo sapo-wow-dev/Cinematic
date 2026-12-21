@@ -2758,10 +2758,7 @@ function ns.MakeRollPreview(parent, width, shift)
 	local drops = {
 		{ key = "preview1", instant = true, expanded = true, info = { itemHyperlink = wonLink, testIcon = wonIcon,
 			winner = won, rollInfos = { won, Roll(2, GREED, 42), Roll(3, TRANSMOG, 15), Roll(4, PASS) } } },
-		{ key = "preview2", instant = true, expanded = true, info = { itemHyperlink = (FakeItem(3)),
-			testIcon = select(2, FakeItem(3)), startTime = GetTime(), duration = 12, testClock = true,
-			rollInfos = { Roll(2, NEED), Roll(1, GREED), Roll(3, NO_ROLL), Roll(4, NO_ROLL) } } },
-	}
+	} -- (one card: the user, 2026-12-21, "just one item is fine")
 	local previewCards = {}
 	for i in ipairs(drops) do
 		previewCards[i] = NewCard(i, holder)
@@ -2931,7 +2928,7 @@ end
 function ns.MakeRollVisionPreview(parent, get)
 	local WIDTH_ON_STAGE = CARD_W
 	-- (The menu mock's: the cards, Try it and Move beside them, both centered.)
-	local WIDE, TALL, GAP_X = 540, 290, 30
+	local WIDE, TALL, GAP_X = 540, 160, 30 -- (one card tall)
 	local left = math.floor((WIDE - CARD_W * SCALE - GAP_X - 96) / 2)
 	local textLeft = 10 + math.ceil(WIDTH_ON_STAGE * SCALE) + 14
 	local you = { UnitName("player") or L["You"], select(2, UnitClass("player")) }
@@ -3100,7 +3097,8 @@ function ns.MakeRollVisionPreview(parent, get)
 			for _, card in ipairs(cards) do
 				if card.drop and card.y then
 					local top = -card.y - shift
-					card:SetShown(top >= -0.5 and top + card:GetHeight() <= room + 1)
+					-- (The one at the top always: the board is one card tall now.)
+				card:SetShown(top >= -0.5 and (top <= 0.5 or top + card:GetHeight() <= room + 1))
 				end
 			end
 			-- (Try it and Move: off with the page, "Stop" on the one running.)
@@ -3129,6 +3127,7 @@ function ns.MakeRollVisionPreview(parent, get)
 	p.pauseButton:Hide()
 	p.say:Hide()
 	p.status:SetAlpha(0)
+	p.status:Hide() -- (its words sat over Move once the board was one card tall: run q9588)
 	local try, move = ns.RollHeroButtons(p, left + math.ceil(CARD_W * SCALE) + GAP_X)
 	p.buttons[1], p.buttons[2] = move, try
 	board = CreateFrame("Frame", nil, p.stage)

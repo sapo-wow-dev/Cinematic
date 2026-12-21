@@ -114,9 +114,19 @@ if won then
 end
 Check("classic: a winner's row has its check", won ~= nil)
 -- The timer: the cast bar, its fill cut to what's left, red for the last quarter.
+-- (The Style preview is one won card now, 2026-12-21: the Vision page's preview has the timer.)
 local timed
-for _, child in ipairs({ preview:GetChildren() }) do
-	if child.bar and child.bar:IsShown() then timed = child end
+local function FindTimed(frame)
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child.bar and child.bar:IsShown() and child.castOn then return child end
+		local found = FindTimed(child)
+		if found then return found end
+	end
+end
+if ns.MakeRollVisionPreview and ns.MakeVisionPreview then
+	local vision = ns.MakeRollVisionPreview(UIParent, function(key) return db[key] end)
+	vision:SetTime(1)
+	timed = FindTimed(vision)
 end
 Check("classic: a card with a timer", timed ~= nil)
 if timed then
@@ -186,7 +196,7 @@ local function Switched(look, classic)
 				and child.rows[1].styled == child.styled
 		end
 	end
-	Check("switched to " .. look .. " live: cards and rows dressed for it", ok and made == 2 and right, made)
+	Check("switched to " .. look .. " live: cards and rows dressed for it", ok and made == 1 and right, made)
 end
 Switched("classic", true)
 Switched("plain", false)

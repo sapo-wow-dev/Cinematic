@@ -1577,10 +1577,10 @@ end
 
 -- A Vision page's two tabs: Vision (vision, its page) and Style (style's),
 -- picked 1 or 2, a tip each. title: the page's, put under them.
-function ns.VisionTabs(content, title, vision, style, picked, visionTip, styleTip)
+function ns.VisionTabs(content, title, vision, style, picked, visionTip, styleTip, visionName)
 	local L = ns.L
 	local panel = ns.PageTabs(content, {
-		{ L["Vision"], vision, visionTip },
+		{ visionName or L["Vision"], vision, visionTip },
 		{ L["Style"], style, styleTip },
 	}, picked)
 	title:ClearAllPoints()

@@ -53,3 +53,5 @@ Runs 13 to 15 (the rebuilt menu and the cast bar timer):
 - Changes: Tools/offline/rolllooks.lua "the first try it, window just made" runs OnHide on Hide as the game does; engine rule forever.frames.hide-new-frame-runs-onhide (Tools/engine/rules/ui-frames.lua).
 
 Runs 11 and 12: run 11's stand-in popup was drawn from the XML alone and missed the edge tint and the bar's width that GroupLootFrame.lua and the XML set. Caught by the user's question, not the test. Lesson made a change: a stand-in of a game frame is built from its XML and its setup code, both read in full (Dev/RollLookTest.lua StandIn).
+
+Runs 19 and 20: the page was rearranged (preview on top, one card) and three Style checks still counted two preview cards and a Vision check needed a scroll. Run 19 caught them, plus a real overlap (the preview's status line over Move). Change: Dev/RollLookTest.lua counts the one card; the status line stays hidden (Visions/RollWindow.lua). Run 20 passed.

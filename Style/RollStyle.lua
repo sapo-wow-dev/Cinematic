@@ -12,8 +12,21 @@ function ns.RollTabs(content, title, picked)
 	local L = ns.L
 	content.noAllStyles = true -- (no "All styles" link: the Pages tab is where every look's switch is)
 	content.tabPills = 100 -- (StylePages.lua's ns.PageTabs: pills, this wide each, centered)
-	ns.VisionTabs(content, title, "Roll Vision", "Roll Style", picked,
-		L["Turning it on, and which rolls it shows."], L["How the roll window looks."])
+	local panel = ns.VisionTabs(content, title, "Roll Vision", "Roll Style", picked,
+		L["Turning it on, and which rolls it shows."], L["How the roll window looks."], L["Settings"])
+	-- (The bar's base, for the preview to stand above it: ns.RollPreviewFirst.)
+	content.rollTabBase = panel and select(2, panel:GetPoint(1))
+end
+
+-- The preview at the page's top, the two tabs under it (the user, 2026-12-21).
+function ns.RollPreviewFirst(content, preview)
+	preview:ClearAllPoints()
+	preview:SetPoint("TOPLEFT", content, "TOPLEFT", 10, -12)
+	local base = content.rollTabBase
+	if base then
+		base:ClearAllPoints()
+		base:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", -2, -50) -- (the pill bar stands 38 above it)
+	end
 end
 
 ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style or not. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
@@ -416,8 +429,7 @@ function ns.BuildRollVisionBody(kit, content, anchor)
 			local db = ns.GetDB()
 			return db and db[key]
 		end)
-		preview:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 2, -10)
-		top = preview
+		ns.RollPreviewFirst(content, preview)
 	end
 
 	-- One panel, three tabs (Party, Raid, Cards): each its own rows under the
@@ -429,7 +441,7 @@ function ns.BuildRollVisionBody(kit, content, anchor)
 
 	local below = CreateFrame("Frame", nil, content)
 	below:SetSize(1, 1)
-	below:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -16)
+	below:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 2, -16)
 
 	for g, groupInfo in ipairs(GROUPS) do
 		local grid = Group(content, below)
@@ -651,7 +663,7 @@ function ns.CreateRollStylePanel(kit)
 
 	-- The preview: a won drop and one being picked on, Try it and Move beside.
 	preview = ns.MakeRollPreview(content, WIDTH, -62)
-	preview:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", 2, -10)
+	ns.RollPreviewFirst(content, preview)
 	ns.RollHeroBack(preview)
 	kit.AddControl(preview)
 	preview.pageSwitch = false
@@ -675,7 +687,7 @@ function ns.CreateRollStylePanel(kit)
 	local Pick
 	local below = CreateFrame("Frame", nil, content)
 	below:SetSize(1, 1)
-	below:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -16)
+	below:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", 2, -16)
 	for i = 1, 3 do
 		local group = Group(content, below)
 		grids[i] = group
