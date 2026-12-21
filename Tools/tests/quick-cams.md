@@ -83,3 +83,24 @@ q0d6a (2026-12-20, quickcams moves zoom, standing still): 15 pass, 0 fail, 0 err
 qd722 (2026-12-20, quickcams moves run; a ghost, the running part at 8.8 yd/s): 26 pass, 2 fail, 0 errors, 11 shots looked at. One-ask zooms landed and returned while running (38 held, back within 0.02; highest read 39.00 on that far trip). Every cam 6.5 to 9.2 s except Hero 10.8 and 10.9 (the 2 fails). After the run: Hero's circle 5 -> 4 s (quickHeroLap), not measured in game.
 
 q1683 (2026-12-20, quickcams moves stop): 25 pass, 0 fail, 0 errors, 11 shots looked at. Turnaround 11.1 s, Hero 13.0, the rest 4.7 to 9.6; every zoom back. Wheel's Stop: a big red circle, no text; an empty middle when nothing runs.
+
+## Reevaluation before run 10
+- Broke: nothing in the code paths; q1683 passed 25/0. Later rounds come from how the cams feel (speed, delay, look), which the runs never judged.
+- Unknown: only whether Turnaround now turns at once, and the new icon's look.
+- Covers: Q22 in this run. Not covered: how fast Spin and Hero shot feel (yours to judge), retail.
+
+## User feedback after q1683 (2026-12-20)
+Stop is the mock's icon (red with a white rounded square; grey when nothing runs). Turnaround waited 1.6 s before turning (the fly-by's still spell, with nothing to ease out): skipped for it from rest. Spin half as fast (6 s); Hero's circle 12 s (was 7).
+- Q22: is the camera turning 1 s after Turnaround's press? Does the icon draw right in both looks? Do Spin, Turnaround and Hero still end by themselves with the zoom back?
+
+qab24 (2026-12-20, quickcams moves flyby stop): 27 pass, 1 fail, 0 errors. Turning 1 s after the press (75 deg/s setting). The fail was the test's: at 4 s it is now round and holding. Found beside it: Hero shot took 10.3 s, so its circle was 5 s, not 12: the key quickHeroCircle had been used before and the dev profile still held 5. Renamed quickHeroOrbit (never saved); the test now wants 12 s at least.
+
+qddcd (2026-12-20, quickcams moves flyby stop): 26 pass, 3 fail, 0 errors, 14 shots looked at. Hero 17.9 s (the circle is whole); new icons and both Stop looks draw right. Fails: fly-by mid-turn is the test's (the shot took 2 s first; check moved before it, not rerun). Spin 11.1 s (6.7 in qab24, same 6 s setting): its turn ran 9.5 s, about the length + 3 s give-up of StepMove, cause not proven. Reveal 10.7 s: the way back dipped to 9.4 from 12.07 before settling, cause not proven.
+
+Offline after qddcd (camera simulator, no game run): Spin's cause PROVEN: the speed goes in steps (5% and 1 unit at least), so at 6.2 s the turn can be 1 to 14 deg short, then creeps at about 1 deg/s until the T + 3 give-up (6.8 to 11.1 s by frame rate, as the game's 6.7 and 11.1). Tried there, not kept: past T, speed at least 3 x what's left ends every rate in 6.8 to 8.3 s. Reveal: the simulator runs it clean (7.8 to 8.3 s, never under 12.07), so it can't show the dip. Game log: the way back was asked from about 18.8 yd, not the 20 it was sent to; no line records the asks or the camera per frame.
+
+Fix (2026-12-21): found while making the Spin check pass: CleanCameraScript dropped oneZoom, so NO running cam ever had it. Every Quick Cam zoom so far was steered, including q0d6a's and qd722's "asked once" trips and the Reveal that dipped (likely q9012's fault, not proven). The old offline check only read the table handed in. Kept in the clean copy now; turns past their time close at 3 x what's left; each one-ask zoom leaves a "one-ask zoom" log line. Simulator: round at 6.8 to 7.0 s at 30/90/144 fps, both clients, 0 of 56 failed. One-ask zoom NOT yet run in game.
+
+qaa1a (2026-12-21, quickcams moves zoom): 27 pass, 1 fail, 0 errors, 13 shots looked at. First run with oneZoom really on (the running script read back). Zooms land within 0.02 and return; Reveal no dip. BUT every one-ask zoom made the zoom guard log "the camera jumped A -> B yards in one frame" for the WHOLE distance (13.2 -> 39, 6, 20; 8 -> 38; 4 -> 6): it cuts, no glide, whatever cameraZoomSpeed. The checks judged ends only and passed it. Fail: close-by Reveal 10.0 s of 10.
+
+2026-12-21, the user's "switch it off": the one-ask zoom code is taken out (zooms steered, as every run before qaa1a). Scripts now carry `quick` (kept by the clean copy): turns close fast past their time, and each zoom logs "quick zoom after ..." (from, to, now, closest, furthest). Offline checks pass, camera simulator 0 of 56 on both clients. Not rerun in game: the turn code ran in qaa1a.

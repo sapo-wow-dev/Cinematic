@@ -13,10 +13,10 @@ local _, ns = ...
 
 local DEFAULTS = {
 	quickCams = true,
-	quickSpinSecs = 3, quickSpinWay = "left",
+	quickSpinTime = 6, quickSpinWay = "left",
 	quickBackSecs = 0.5, quickBackKey = "both",
 	quickOutSecs = 1.5, quickOutYards = 39,
-	quickHeroYards = 6, quickHeroRound = 7,
+	quickHeroYards = 6, quickHeroOrbit = 12,
 	quickRevealTime = 3, quickRevealFar = 20,
 	quickSideWay = "right", quickSideSecs = 1, quickSideKey = "both",
 	quickPortraitSecs = 1.5, quickPortraitYards = 5,
@@ -26,11 +26,11 @@ local MOVES = {
 	{ id = "spin", name = "Spin", tip = "One full turn around you.", button = "Spin",
 		icon = "Interface\\Icons\\Spell_Nature_EarthBind" },
 	{ id = "back", name = "Look back", tip = "Turns to see behind you, then returns.", button = "Back",
-		keys = "quickBackKey", icon = "Interface\\Icons\\Ability_Vanish" },
+		keys = "quickBackKey", icon = "Interface\\Icons\\Ability_Whirlwind" },
 	{ id = "out", name = "Zoom out", tip = "Pulls far back, then returns.", button = "Out",
 		icon = "Interface\\Icons\\INV_Misc_Spyglass_03" },
 	{ id = "flyby", name = "Turnaround", tip = "Slowly turns round, holds, then comes back.", button = "Flyby",
-		icon = "Interface\\Icons\\Ability_Druid_TravelForm" },
+		icon = "Interface\\Icons\\Ability_Vanish" },
 	{ id = "hero", name = "Hero shot", tip = "Comes in low, circles you once, then returns.", button = "Hero",
 		icon = "Interface\\Icons\\INV_Banner_02" },
 	{ id = "reveal", name = "Reveal", tip = "Pulls out and turns a little, then returns.", button = "Reveal",
@@ -152,7 +152,7 @@ end
 -- and whether that way back zooms.
 local BUILD = {
 	spin = function()
-		return { Turn(360, Setting("quickSpinSecs"), Setting("quickSpinWay")) }, 1, false
+		return { Turn(360, Setting("quickSpinTime"), Setting("quickSpinWay")) }, 1, false
 	end,
 	back = function(held)
 		local secs = Setting("quickBackSecs")
@@ -164,8 +164,8 @@ local BUILD = {
 	end,
 	hero = function()
 		-- (It comes in while it circles: one after the other ran long.)
-		return { Together(Zoom(math.max(CLOSEST, Setting("quickHeroYards")), 2), Step("tilt", { deg = 8, secs = 2 }),
-			Turn(360, Setting("quickHeroRound"), "left")) }, 1.5, true
+		return { Together(Zoom(math.max(CLOSEST, Setting("quickHeroYards")), 3), Step("tilt", { deg = 8, secs = 3 }),
+			Turn(360, Setting("quickHeroOrbit"), "left")) }, 1.5, true
 	end,
 	-- (Never zooms in: a fast zoom in slid on into first person, the user's
 	-- log 2026-12-20 21:01:46. From close by it pulls out to NEAR first.)
@@ -249,7 +249,7 @@ local function Play(move, held)
 	local steps, back, zooms = BUILD[move.id](held)
 	local ok, why = ns.PlayCameraScript({ id = "quick_" .. move.id, name = move.name, steps = steps,
 		ending = { Step("putback", { secs = math.max(0.5, back), zoom = zooms and "yes" or "no" }) },
-		rules = RULES, oneZoom = true })
+		rules = RULES, quick = true })
 	if not ok then ns.Print(("%s: %s"):format(move.name, tostring(why))) end
 end
 
@@ -440,11 +440,22 @@ local function HasArt(name)
 	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) and true or false
 end
 
--- The middle: the move pointed at, else, while a cam runs, a big red Stop
--- button. The wheel opens under your cursor, on that button, so it takes a
--- click, or pointing away and back: letting the key go without moving never
--- stops a cam.
+-- The middle: the move pointed at, else a big Stop button, red while a cam
+-- runs and grey when there's nothing to stop. The wheel opens under your
+-- cursor, on that button, so it takes a click, or pointing away and back:
+-- letting the key go without moving never stops a cam.
+local STOP_LIVE = { fill = { 0.72, 0.15, 0.1 }, edge = { 1, 0.55, 0.42 }, mark = { 1, 0.95, 0.91 } }
+local STOP_IDLE = { fill = { 0.165, 0.145, 0.13 }, edge = { 0.33, 0.29, 0.255 }, mark = { 0.435, 0.4, 0.357 } }
 local stop, lastRunning, lastPicked, moved
+
+local function Light(live)
+	local look = live and STOP_LIVE or STOP_IDLE
+	stop.live = live
+	stop.disc:SetVertexColor(unpack(look.fill))
+	stop.ring:SetVertexColor(unpack(look.edge))
+	Tint(stop.mark, look.mark)
+end
+
 local function Middle()
 	local running = Running() or false
 	if running == lastRunning and picked == lastPicked then return end
@@ -452,11 +463,12 @@ local function Middle()
 	label:SetText(picked and shown[picked].name or "")
 	local taken = picked and running and shown[picked].name ~= running
 	sub:SetText(taken and "stop the cam first" or picked and "let go" or "")
-	stop:SetShown(running and not picked and true or false)
+	Light(running and true or false)
+	stop:SetShown(not picked)
 end
 
 local function OverStop()
-	return stop:IsShown() and stop:IsMouseOver() and true or false
+	return stop.live and stop:IsShown() and stop:IsMouseOver() and true or false
 end
 
 local function Pick(index)
@@ -543,9 +555,16 @@ local function Make()
 	stop:SetSize(96, 96)
 	stop:SetPoint("CENTER")
 	stop:Hide()
-	-- (That disc has a 3 px margin in 128: sized up to draw 96 and 90 across.)
-	Disc(stop, "ARTWORK", 0, 101, { 1, 0.55, 0.42 }, BIG_DISC):SetPoint("CENTER")
-	Disc(stop, "ARTWORK", 1, 95, { 0.72, 0.15, 0.1 }, BIG_DISC):SetPoint("CENTER")
+	-- (That disc has a 3 px margin in 128: sized up to draw 96 and 88 across.)
+	stop.ring = Disc(stop, "ARTWORK", 0, 101, STOP_IDLE.edge, BIG_DISC)
+	stop.ring:SetPoint("CENTER")
+	stop.disc = Disc(stop, "ARTWORK", 1, 93, STOP_IDLE.fill, BIG_DISC)
+	stop.disc:SetPoint("CENTER")
+	-- (The rounded square, on its own frame to draw over the discs.)
+	local mark = CreateFrame("Frame", nil, stop)
+	mark:SetSize(36, 36)
+	mark:SetPoint("CENTER")
+	stop.mark = Shape(mark, 0, 0, 10)
 	wheel.stop = stop
 	wheel:SetScript("OnMouseUp", function() if not OnPad() then Pick(SlotAtCursor()) end Choose(true) end)
 	wheel:SetScript("OnGamePadStick", OnStick)
@@ -712,13 +731,13 @@ local KEY_MODES = { { value = "both", text = "Hold or tap" }, { value = "tap", t
 local function Seconds(v) return ("%.1f sec"):format(v) end
 local function Yards(v) return ("%d yards"):format(v) end
 local SETTINGS = {
-	spin = { { "slider", "quickSpinSecs", "Time", 1, 10, 0.5, Seconds }, { "pick", "quickSpinWay", "Direction", WAYS } },
+	spin = { { "slider", "quickSpinTime", "Time", 1, 10, 0.5, Seconds }, { "pick", "quickSpinWay", "Direction", WAYS } },
 	back = { { "slider", "quickBackSecs", "Time", 0.5, 3, 0.5, Seconds }, { "pick", "quickBackKey", "The key", KEY_MODES } },
 	out = { { "slider", "quickOutSecs", "Time", 0.5, 5, 0.5, Seconds },
 		{ "slider", "quickOutYards", "Distance", 10, 39, 1, Yards } },
 	flyby = {},
 	hero = { { "slider", "quickHeroYards", "Distance", 5, 15, 1, Yards },
-		{ "slider", "quickHeroRound", "One circle", 3, 20, 1, Seconds } },
+		{ "slider", "quickHeroOrbit", "One circle", 3, 20, 1, Seconds } },
 	reveal = { { "slider", "quickRevealTime", "Time", 1, 10, 1, Seconds },
 		{ "slider", "quickRevealFar", "Distance", 10, 39, 1, Yards } },
 	side = { { "pick", "quickSideWay", "Side", WAYS }, { "slider", "quickSideSecs", "Time", 0.5, 3, 0.5, Seconds },

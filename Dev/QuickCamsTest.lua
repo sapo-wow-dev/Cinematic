@@ -51,11 +51,12 @@ local function Run(r, id, mid, least)
 			id, tostring(played), tostring(ended), took, before, Zoom(), low, high))
 	-- (Quick: none is to run on.)
 	-- (The two that go all the way round, or there and back slowly, get longer.)
-	local most = (id == "hero" or id == "flyby") and 14 or 10
+	local most = id == "hero" and 22 or id == "flyby" and 14 or 10
 	r:Verdict(ended and took <= most, ("%s: quick, over in %.1f sec (%d at most)"):format(id, took, most))
 	if least then
 		r:Verdict(low >= least - 0.05, ("%s: never closer than %.1f (got %.2f)"):format(id, least, low))
 	end
+	return took
 end
 
 local function ZoomTo(r, yards)
@@ -64,10 +65,10 @@ local function ZoomTo(r, yards)
 	r:Sleep(1.5)
 end
 
--- One zoom there (to `to` yards, over secs) and, `hold` sec on, back: steered
--- as the cameras' zooms are (once false) or asked once (oneZoom). cut: at
+-- One zoom there (to `to` yards, over secs) and, `hold` sec on, back. cut: at
 -- that many sec, "end" sends it back, "stop" leaves it. Read every frame.
-local function Trip(r, once, to, secs, hold, cut, how)
+-- (A zoom asked once was tried instead: it cut there in one frame, run qaa1a.)
+local function Trip(r, to, secs, hold, cut, how)
 	local function Step(kind, fields)
 		local step = ns.NewCameraScriptStep(kind)
 		for key, value in pairs(fields) do step[key] = value end
@@ -80,7 +81,7 @@ local function Trip(r, once, to, secs, hold, cut, how)
 	reader:SetScript("OnUpdate", function()
 		t.low, t.high = math.min(t.low, Zoom()), math.max(t.high, Zoom())
 	end)
-	ns.PlayCameraScript({ id = "quicktest_zoom", name = "Zoom trip", oneZoom = once,
+	ns.PlayCameraScript({ id = "quicktest_zoom", name = "Zoom trip", quick = true,
 		steps = { Step("zoom", { of = "yards", to = to, secs = secs, past = "yes" }),
 			Step("wait", { what = "time", secs = hold }) },
 		ending = { Step("putback", { secs = secs, zoom = "yes" }) },
@@ -91,15 +92,14 @@ local function Trip(r, once, to, secs, hold, cut, how)
 	else
 		r:Sleep(secs + hold - 0.3)
 		t.held = Zoom()
-		r:Shot(("zoom %s to %d, held"):format(once and "asked once" or "steered", to))
+		r:Shot(("zoom to %d, held"):format(to))
 	end
 	local untilAt = GetTime() + 30
 	while ns.PlayingCameraScript() and GetTime() < untilAt do r:Sleep(0.25) end
 	r:Sleep(4) -- (whatever was asked has run by now: this is where it is)
 	reader:SetScript("OnUpdate", nil)
 	t.after = Zoom()
-	r:Log(("%s, %.1f to %d%s: held %s, lowest %.2f, highest %.2f, after %.2f"):format(once and "one ask" or "steered",
-		t.from, to, cut and (", " .. how .. " at " .. cut) or "", t.held and ("%.2f"):format(t.held) or "-", t.low, t.high,
+	r:Log(("zoom %.1f to %d%s: held %s, lowest %.2f, highest %.2f, after %.2f"):format(t.from, to, cut and (", " .. how .. " at " .. cut) or "", t.held and ("%.2f"):format(t.held) or "-", t.low, t.high,
 		t.after))
 	return t
 end
@@ -136,7 +136,9 @@ ns.TestKit.Define({
 			Run(r, "side", 2)
 			Run(r, "flyby", 4)
 			Run(r, "out", 2.5)
-			Run(r, "hero", 5)
+			-- (Run qab24: an old saved value under a reused key made the circle 5 sec.)
+			local took = Run(r, "hero", 5)
+			r:Verdict(took >= 12, ("hero: its circle isn't cut short, %.1f sec (12 at least)"):format(took))
 			Run(r, "portrait", 3, math.min(Zoom(), 5))
 			Run(r, "reveal", 8, math.min(Zoom(), 8))
 			-- (From close by: it pulls out, never further in.)
@@ -145,8 +147,7 @@ ns.TestKit.Define({
 			Run(r, "reveal", 3, Zoom())
 			ZoomTo(r, was)
 		end },
-		-- (The steered trips are the comparison: logged, not judged.)
-		{ key = "zoom", title = "zooms steered and asked once", run = function(r)
+		{ key = "zoom", title = "zooms there and back", run = function(r)
 			if not ns.PlayCameraScript then r:Skip("Cameras isn't loaded") return end
 			r:Set("cameraModes", true)
 			local was = Zoom()
@@ -157,19 +158,15 @@ ns.TestKit.Define({
 						t.after, t.from))
 			end
 			ZoomTo(r, 8)
-			Trip(r, false, 38, 1.5, 3)
-			ZoomTo(r, 8)
-			Good("far, asked once", Trip(r, true, 38, 1.5, 3), 38)
+			Good("far", Trip(r, 38, 1.5, 3), 38)
 			ZoomTo(r, 4)
-			Trip(r, false, 6, 2, 6)
-			ZoomTo(r, 4)
-			Good("small, asked once", Trip(r, true, 6, 2, 6), 6)
+			Good("small", Trip(r, 6, 2, 6), 6)
 			ZoomTo(r, 8)
-			local t = Trip(r, true, 38, 1.5, 3, 0.6, "end")
+			local t = Trip(r, 38, 1.5, 3, 0.6, "end")
 			r:Verdict(math.abs(t.after - t.from) < 0.3 and t.low >= t.from - 0.3,
 				("sent back mid-zoom: lowest %.2f, back at %.2f from %.2f"):format(t.low, t.after, t.from))
 			ZoomTo(r, 8)
-			t = Trip(r, true, 38, 1.5, 3, 0.6, "stop")
+			t = Trip(r, 38, 1.5, 3, 0.6, "stop")
 			r:Verdict(t.high <= 38.3 and t.low >= t.from - 0.3,
 				("stopped mid-zoom: %.2f to %.2f, left at %.2f"):format(t.low, t.high, t.after))
 			ZoomTo(r, was)
@@ -185,7 +182,7 @@ ns.TestKit.Define({
 			if not Moving() then r:Skip("not running") return end
 			local was = Zoom()
 			ZoomTo(r, 8)
-			local t = Trip(r, true, 38, 1.5, 1.5)
+			local t = Trip(r, 38, 1.5, 1.5)
 			r:Verdict(math.abs(t.held - 38) < 0.5 and t.low >= t.from - 0.3 and math.abs(t.after - t.from) < 0.3,
 				("running, far: held %.2f (asked 38), lowest %.2f, back at %.2f from %.2f, still running %s"):format(
 					t.held, t.low, t.after, t.from, tostring(Moving())))
@@ -207,13 +204,19 @@ ns.TestKit.Define({
 			local yaw = tonumber(GetCVar("cameraYawMoveSpeed"))
 			r:Shot("before the fly-by")
 			ns.QuickCam("flyby", true)
-			r:Sleep(4)
-			r:Shot("fly-by after 4 sec")
-			-- (Switched on isn't turning: the turn itself must be under way.)
+			-- (It used to hold still 1.6 sec first: turning within a second now.)
+			r:Sleep(1)
+			local early = tonumber(GetCVar("cameraYawMoveSpeed"))
+			r:Verdict(ns.yawAxis.moving and early ~= yaw and early > 1,
+				("turning 1 sec after the press: %s, turn speed %s"):format(tostring(ns.yawAxis.moving), tostring(early)))
+			r:Sleep(1.2) -- (mid-turn: by 4 sec it is round and holding, run qab24)
+			-- (Switched on isn't turning: the turn itself must be under way. Read
+			-- before the shot, which takes 2 sec of the turn: run qddcd.)
 			local speed = tonumber(GetCVar("cameraYawMoveSpeed"))
 			r:Verdict(ns.FlyByRunning() and ns.yawAxis.moving and speed ~= yaw,
-				("fly-by after 4 sec: running %s, camera turning %s, turn speed %s (yours %s)"):format(
+				("fly-by mid-turn: running %s, camera turning %s, turn speed %s (yours %s)"):format(
 					tostring(ns.FlyByRunning()), tostring(ns.yawAxis.moving), tostring(speed), tostring(yaw)))
+			r:Shot("fly-by mid-turn")
 			local stopped = ns.StopQuickCam()
 			r:Sleep(1)
 			r:Verdict(stopped and not ns.FlyByRunning() and not ns.yawAxis.moving
@@ -224,13 +227,15 @@ ns.TestKit.Define({
 			if not ns.StopQuickCam then r:Skip("Cameras isn't loaded") return end
 			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
 			ns.ResetQuickCams()
-			local function Up(name, button)
+			local function Up(name, red)
 				ns.QuickWheel(true)
 				ns.QuickWheel(false) -- (a tap: it stays up)
 				r:Sleep(0.3)
 				local frame = _G.CinematicQuickWheelFrame
-				local shows = frame and frame.stop and frame.stop:IsShown() and true or false
-				r:Verdict(shows == button, ("%s: Stop button shown %s"):format(name, tostring(shows)))
+				local stop = frame and frame.stop
+				local shows = stop and stop:IsShown() and true or false
+				r:Verdict(shows and stop.live == red, ("%s: Stop button shown %s, red %s"):format(name, tostring(shows),
+					tostring(stop and stop.live)))
 				r:Shot(name, { behind = frame and (frame:GetChildren()) })
 				ns.QuickWheel(true) -- (its key again closes it)
 			end

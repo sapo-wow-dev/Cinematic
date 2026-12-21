@@ -136,7 +136,10 @@ local _, _, portrait = Longest("portrait")
 Check("nothing closer than 5 yards", portrait.steps[1].steps[2].to == 5, portrait.steps[1].steps[2].to)
 ns.db.quickPortraitYards = 5
 Check("your scroll ends a cam", reveal.rules.zoom == "stop")
-Check("a cam's zooms are asked once", reveal.oneZoom == true)
+-- (Read back from the running script: once it checked the table handed in,
+-- and the clean copy dropped the flag on the way.)
+Check("a running cam is marked quick",
+	ns.CleanCameraScript(reveal, "quick_reveal").quick == true and reveal.quick == true)
 
 -- A removed move: its key, the wheel's pick and its macro do nothing.
 ns.RemoveQuickCam("spin")
@@ -261,7 +264,7 @@ GetMacroIndexByName = function(name) return macros[name] and 1 or 0 end
 CreateMacro = function(name, icon, body) macros[name] = { icon = icon, body = body } return 1 end
 Check("a macro is made", ns.MakeQuickMacro("back") == true and macros["QCam Look back"] ~= nil)
 Check("its words and icon", macros["QCam Look back"].body == "/click CinematicQuickBarBack"
-	and macros["QCam Look back"].icon == "Ability_Vanish", macros["QCam Look back"].icon)
+	and macros["QCam Look back"].icon == "Ability_Whirlwind", macros["QCam Look back"].icon)
 for name in pairs(macros) do Check("name fits: " .. name, #name <= 16) end
 InCombatLockdown = function() return true end
 local made, why = ns.MakeQuickMacro("out")
@@ -311,6 +314,7 @@ ns.orbitFrame:SetScript("OnUpdate", nil)
 Press("flyby", true, true)
 Check("Fly-by starts", ns.FlyByRunning(), ns.QuickCamRunning())
 Check("Fly-by wakes the orbit", not ns.OrbitAsleep())
+Check("Turnaround from rest turns at once", ns.yawAxis.moving == true, ns.yawAxis.moving)
 Check("Stop ends a fly-by", ns.StopQuickCam() and not ns.FlyByRunning())
 
 -- Stop: nothing running, then a move sent back, then left where it is.
@@ -322,14 +326,14 @@ Check("Stop sends it back", ns.StopQuickCam() and ended == 1, ended)
 ns.StopQuickCam()
 Check("Stop again leaves it there", ended == 1 and Playing() == nil, Playing())
 
--- The wheel's middle: lit only while a cam runs.
+-- The wheel's middle: red only while a cam runs, grey else.
 local wheelFrame = _G.CinematicQuickWheelFrame
 Click("CinematicQuickBarWheel")
-Check("idle: no Stop button", not wheelFrame.stop:IsShown())
+Check("idle: the Stop button is grey", wheelFrame.stop:IsShown() and not wheelFrame.stop.live)
 Click("CinematicQuickBarWheel")
 Press("spin", true, true)
 Click("CinematicQuickBarWheel")
-Check("running: the Stop button shows", wheelFrame.stop:IsShown())
+Check("running: the Stop button is red", wheelFrame.stop:IsShown() and wheelFrame.stop.live)
 local over = wheelFrame.stop.IsMouseOver
 wheelFrame.stop.IsMouseOver = function() return true end
 GetCursorPosition = function() return 0, 0 end

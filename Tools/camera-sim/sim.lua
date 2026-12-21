@@ -204,6 +204,39 @@ Scenario("hearth", function(T)
 	W.Loading()
 end)
 
+-- (Quick Cams' Spin, run qddcd: 11 sec for a 6 sec turn at some frame rates,
+-- the last degrees crept in. Each of its zooms leaves a line in the log.)
+for _, fps in ipairs({ 30, 90, 144 }) do
+	-- (maxZoomRate: the stand-in lands an ask of 0.1 at once, 14 y/s for the one
+	-- frame at 144 fps.)
+	Scenario("quick turn ends on time, " .. fps .. " fps", { tick = 1 / fps, maxZoomRate = 16 }, function(T)
+		local W, ns = T.W, T.ns
+		local function S(kind, fields)
+			local step = ns.NewCameraScriptStep(kind)
+			for key, value in pairs(fields) do step[key] = value end
+			return step
+		end
+		local start, yaw, zoom = W.now, T.cam.yaw, T.cam.zoom
+		ns.PlayCameraScript({ id = "quick_spin", name = "Spin", quick = true,
+			steps = { S("together", { steps = {
+				S("rotate", { deg = 360, secs = 6, way = "left", speedUp = "short", slowDown = "short" }),
+				S("zoom", { of = "yards", to = zoom + 6, secs = 2, past = "yes" }) } }) },
+			ending = { S("putback", { secs = 2, zoom = "yes" }) },
+			rules = { camera = "stop", fight = "stop", walk = "ignore", zoom = "stop", ends = "stop" } })
+		local round
+		while ns.PlayingCameraScript() and W.now - start < 30 do
+			W.Tick()
+			if not round and math.abs(T.cam.yaw - yaw) > 359 then round = W.now - start end
+		end
+		local took, turned = W.now - start, T.cam.yaw - yaw
+		T.Expect(round and round < 7.5, ("a 6 sec turn was round after %s sec"):format(tostring(round)))
+		T.Expect(math.abs(math.abs(turned) - 360) < 3, ("turned %.1f, not back where it began"):format(turned))
+		T.Expect(T.Count("quick zoom after") == 2,
+			("%d zoom lines in the log, not 2"):format(T.Count("quick zoom after")))
+		T.notes[#T.notes + 1] = ("round after %.1f sec, ended after %.1f"):format(round or 0, took)
+	end)
+end
+
 -- (As in game: the loading screen comes up 0.7 s after the cast, just as the
 -- way back's turn and tilt set off, and stays up 5 s with no frames run.)
 Scenario("hearth, the loading screen comes up as the way back begins", function(T)

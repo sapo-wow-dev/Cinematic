@@ -4907,7 +4907,9 @@ end
 -- Takes the camera over from the flight camera, stopping its sway and tilt:
 -- where it's pointing is the flight camera's tracking on flights (or with a
 -- camera running), straight behind you otherwise.
-local function TakeOver()
+-- quick (Quick Cams' Turnaround): from a camera at rest there is nothing to
+-- ease out, so no still spell either: that was 1.6 sec of nothing.
+local function TakeOver(quick)
 	local tracked = ns.orbit.level > 0 or ns.OnTaxi()
 	flyby.view = tracked and -ns.orbit.angle or 0
 	-- Whatever the flight camera was doing (its drift, or a sway the arrival
@@ -4922,7 +4924,8 @@ local function TakeOver()
 	-- (Longer from a faster sway, so it never brakes hard.)
 	local T = math.min(FLYBY.HANDOVER_MAX, math.max(FLYBY.HANDOVER, math.abs(rate) / FLYBY.BRAKE_RATE,
 		math.abs(tilt) / FLYBY.BRAKE_RATE))
-	flyby.handover = { rate = rate, tilt = tilt, view = flyby.view, T = T, t = 0 }
+	flyby.handover = not (quick and rate == 0 and tilt == 0)
+		and { rate = rate, tilt = tilt, view = flyby.view, T = T, t = 0 } or nil
 	-- The slow zoom, if it's gliding, comes to a stop meanwhile too, done
 	-- halfway through the still moment: a zoom moving under a turn snaps it.
 	ns.BrakeIdleZoom(T + FLYBY.QUIET * 0.5)
@@ -4974,7 +4977,7 @@ function ns.ToggleFlyBy(quiet, times)
 		ns.orbit.flyByWanted, ns.orbit.flyByQuiet = true, quiet or false
 		return true
 	end
-	TakeOver()
+	TakeOver(times ~= nil)
 	flyby.quiet, flyby.times = quiet or false, times
 	-- Which way round: the side the camera's on, if it's off to one side
 	-- (it turns on out from there); either, from behind you.
@@ -4986,9 +4989,9 @@ function ns.ToggleFlyBy(quiet, times)
 		local turn = flyby.side * ns.db.flyByAngle - flyby.view
 		BeginStep("out", turn, math.max(FLYBY.LINE_UP_MIN,
 			FLYBY.Time("flyByTurnTime") * math.abs(turn) / math.max(1, ns.db.flyByAngle)))
-	elseif math.abs(flyby.view) < 0.5 then
+	elseif math.abs(flyby.view) < (times and 5 or 0.5) then
 		-- (Behind you already: nothing to line up, and that was 1.5 sec of nothing.)
-		BeginStep("out", flyby.side * ns.db.flyByAngle, FLYBY.Time("flyByTurnTime"))
+		BeginStep("out", flyby.side * ns.db.flyByAngle - flyby.view, FLYBY.Time("flyByTurnTime"))
 	else
 		BeginStep("lineup", -flyby.view, LineUpTime())
 	end
