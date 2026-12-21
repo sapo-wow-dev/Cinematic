@@ -27,10 +27,10 @@ local MOVES = {
 		icon = "Interface\\Icons\\Spell_Nature_EarthBind" },
 	{ id = "back", name = "Look back", tip = "Turns to see behind you, then returns.", button = "Back",
 		keys = "quickBackKey", icon = "Interface\\Icons\\Ability_Whirlwind" },
-	{ id = "out", name = "Zoom out", tip = "Pulls far back, then returns.", button = "Out",
-		icon = "Interface\\Icons\\INV_Misc_Spyglass_03" },
 	{ id = "flyby", name = "Turnaround", tip = "Slowly turns round, holds, then comes back.", button = "Flyby",
 		icon = "Interface\\Icons\\Ability_Vanish" },
+	{ id = "out", name = "Zoom out", tip = "Pulls far back, then returns.", button = "Out",
+		icon = "Interface\\Icons\\INV_Misc_Spyglass_03" },
 	{ id = "hero", name = "Hero shot", tip = "Comes in low, circles you once, then returns.", button = "Hero",
 		icon = "Interface\\Icons\\INV_Banner_02" },
 	{ id = "reveal", name = "Reveal", tip = "Pulls out and turns a little, then returns.", button = "Reveal",
@@ -64,7 +64,7 @@ local HOLD = 0.3   -- a key held this long was a peek: letting go returns
 local HELD_MOST = 30 -- seconds a held key is believed (a release the game never sends)
 -- Seconds each cam holds its view before it goes back by itself.
 local HOLDS = { back = 2, side = 2, out = 2.5, flyby = 2, reveal = 1.5, portrait = 2.5 }
-local NEAR, CLOSEST = 8, 5 -- yards: Reveal pulls out from here at least; no cam comes closer than CLOSEST
+local CLOSEST = 5 -- yards: no cam comes closer than this
 local TURNAROUND = 3.5 -- seconds each way (how far round: your fly-by's angle)
 
 local function Step(kind, fields)
@@ -95,6 +95,13 @@ local function Removed(id) return (tonumber(Setting("quickSlot_" .. id)) or 0) =
 -- The wheel as saved: spot number -> move. Two moves saved on one spot (a
 -- profile put together by hand): the later one takes the first free spot.
 local function Spots()
+	-- (2026-12-21: Zoom out and Turnaround swapped places. A wheel saved with
+	-- both on their old spots follows, once: dragged back since, it stays.)
+	local db = ns.db
+	if db and not db.quickOutSwapped then
+		db.quickOutSwapped = true
+		if db.quickSlot_out == 3 and db.quickSlot_flyby == 4 then db.quickSlot_out, db.quickSlot_flyby = 4, 3 end
+	end
 	local spots, late = {}, {}
 	for _, move in ipairs(MOVES) do
 		local at = tonumber(Setting("quickSlot_" .. move.id)) or 0
@@ -251,15 +258,13 @@ local BUILD = {
 			Together(Zoom(here, back), Step("tilt", { deg = -8, secs = back })))) }, 1.5, true
 	end,
 	-- (Never zooms in: a fast zoom in slid on into first person, the user's
-	-- log 2026-12-20 21:01:46. From close by it pulls out to NEAR first.)
+	-- log 2026-12-20 21:01:46. One pull out from wherever you are: a zoom of
+	-- its own first stood still before the turn began, the user 2026-12-21.)
 	reveal = function()
 		local secs = Setting("quickRevealTime")
 		local here = GetCameraZoom and GetCameraZoom() or 0
-		local steps = {}
-		if here < NEAR then steps[1] = Zoom(NEAR, 0.8) end
-		steps[#steps + 1] = Together(Zoom(math.max(Setting("quickRevealFar"), here), secs),
-			Then(Turn(45, secs, "left"), Drift(HOLDS.reveal, "left")))
-		return steps, 1.5, true, secs + (here < NEAR and 0.8 or 0)
+		return { Together(Zoom(math.max(Setting("quickRevealFar"), here), secs),
+			Then(Turn(45, secs, "left"), Drift(HOLDS.reveal, "left"))) }, 1.5, true, secs
 	end,
 	side = function(held)
 		local secs = Setting("quickSideSecs")
@@ -910,6 +915,7 @@ local function Pill(parent, width, text, onClick, fill)
 end
 
 local PANEL_W, PANEL_H, WHEEL_H, CAM = 236, 350, 350, 40
+local KEY_H = 28 -- (the wheel's key, under the wheel)
 local SCALE = 0.75 -- (the page's wheel: the real one, smaller)
 
 function ns.CreateQuickCamsPage(kit)
@@ -934,7 +940,7 @@ function ns.CreateQuickCamsPage(kit)
 	-- The highlight on the picked place, and the one under the cursor.
 	local pageArc, hoverArc = MakeArc(face), MakeArc(face)
 	local marked, hovered, pressed
-	body:SetSize(across * SCALE + 10 + PANEL_W, WHEEL_H + 50)
+	body:SetSize(across * SCALE + 10 + PANEL_W, WHEEL_H + 50 + KEY_H)
 	local panel = Rounded(CreateFrame("Frame", nil, body), 18, PANEL)
 	panel:SetPoint("TOPLEFT", face, "TOPRIGHT", 10, 0)
 	panel:SetSize(PANEL_W, PANEL_H)
@@ -1106,9 +1112,48 @@ function ns.CreateQuickCamsPage(kit)
 		spots[i] = spot
 	end
 
-	-- Under the wheel: the removed moves, and Reset.
+	-- Under the wheel, centered on it: the Wheel and Stop icons to drag to a
+	-- bar, then the wheel's key (seen whichever cam is picked; a click sets it).
+	local under = CreateFrame("Frame", nil, body)
+	under:SetPoint("TOP", body, "TOPLEFT", across * SCALE / 2, -(20 + across * SCALE + 6))
+	under:SetSize(268, KEY_H) -- (28 + 8 + 28 + 14 + 62 + 8 + 120)
+	local barIcons = {}
+	for i, entry in ipairs({ ICONS[#ICONS - 1], ICONS[#ICONS] }) do
+		local grab = CreateFrame("Button", nil, under)
+		grab:SetSize(28, 28)
+		grab:SetPoint("TOPLEFT", (i - 1) * 36, 3)
+		local ring, icon = Portrait(grab, 24)
+		ring:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+		icon:SetTexture(entry.icon)
+		grab:RegisterForDrag("LeftButton")
+		grab:SetScript("OnDragStart", function()
+			local ok, why = ns.PickupQuickMacro(entry.id)
+			if not ok then ns.Print(("macro not made: %s"):format(tostring(why))) end
+			Draw()
+		end)
+		kit.Tooltip(grab, entry.name .. ": drag to your action bar.")
+		barIcons[entry.id] = grab
+	end
+	local wheelPill = Rounded(CreateFrame("Frame", nil, under), 10, FILL)
+	wheelPill:SetSize(120, 22)
+	wheelPill:SetPoint("TOPRIGHT", 0, 0)
+	local wheelWord = kit.Label(wheelPill, "GameFontNormalSmall", "")
+	wheelWord:SetPoint("CENTER")
+	local wheelName = kit.Label(under, "GameFontHighlightSmall", "Wheel key")
+	wheelName:SetWidth(62)
+	wheelName:SetJustifyH("RIGHT")
+	wheelName:SetPoint("RIGHT", wheelPill, "LEFT", -8, 0)
+	local wheelKey = kit.CreateKeybindButton(under, ns.QUICK_WHEEL_ACTION, 1)
+	wheelKey:SetAllPoints(wheelPill)
+	wheelKey:SetAlpha(0)
+	hooksecurefunc(wheelKey, "SetText", function(_, text)
+		-- (The menu's own "Not bound", as words that say what a click does.)
+		wheelWord:SetText(text:find("Not bound", 1, true) and "Set a key" or text)
+	end)
+
+	-- Then the removed moves, and Reset.
 	local shelfName = kit.Label(body, "GameFontDisableSmall", "Removed:")
-	shelfName:SetPoint("TOPLEFT", face, "BOTTOMLEFT", 0, -6)
+	shelfName:SetPoint("TOPLEFT", face, "BOTTOMLEFT", 0, -6 - KEY_H)
 	local chips = {}
 	for i, move in ipairs(MOVES) do
 		chips[i] = Pill(body, 84, "+ " .. move.name, function()
@@ -1327,7 +1372,7 @@ function ns.CreateQuickCamsPage(kit)
 			if chip:IsShown() then
 				chip:ClearAllPoints()
 				-- (Four a line.)
-				chip:SetPoint("TOPLEFT", body, "TOPLEFT", 58 + (at % 4) * 90, -(26 + across * SCALE + math.floor(at / 4) * 26))
+				chip:SetPoint("TOPLEFT", body, "TOPLEFT", 58 + (at % 4) * 90, -(26 + KEY_H + across * SCALE + math.floor(at / 4) * 26))
 				at = at + 1
 			end
 		end
@@ -1393,7 +1438,8 @@ function ns.CreateQuickCamsPage(kit)
 	end
 	ns.quickCamsUI = { face = face, mark = pageArc, hover = hoverArc, spots = spots, hub = hub,grab = grab, panel = panel, makers = makers, keys = keyPills,
 		emoteRows = emoteRows, emotes = emotePills, other = other, emoteList = emotes,
-		select = Select, draw = function() Draw() end, selected = function() return sel end } -- (Dev/QuickCamsTest.lua)
+		select = Select, draw = function() Draw() end, selected = function() return sel end, -- (Dev/QuickCamsTest.lua)
+		wheelKey = wheelKey, wheelWord = wheelWord, barIcons = barIcons, under = under }
 
 	kit.OnReset(content, function() Draw() end)
 	canvas:SetScript("OnShow", kit.PageShown(function()
@@ -1402,7 +1448,7 @@ function ns.CreateQuickCamsPage(kit)
 		kit.Refresh()
 		kit.RefreshKeybinds()
 		Draw()
-		content:SetHeight(WHEEL_H + 160)
+		content:SetHeight(WHEEL_H + 160 + KEY_H)
 		kit.FitContentHeight(content)
 	end, content))
 	kit.RegisterSubpage(canvas, "Quick Cams", "Quick Cams")

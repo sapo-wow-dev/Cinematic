@@ -24,6 +24,16 @@ local function Install()
 	IsIndoors = function() return false end
 	GetTime = function() return clock end
 	GetCursorPosition = function() return 500, 400 end
+	-- (A frame's SetText hooked as the game does it, for the page's key words;
+	-- every other hook left out: the dev files' own need the game.)
+	hooksecurefunc = function(of, name, hook)
+		if name ~= "SetText" or type(of) ~= "table" then return end
+		local old = of.SetText
+		of.SetText = function(self, text)
+			old(self, text)
+			hook(self, text)
+		end
+	end
 	-- luacheck: pop
 end
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
@@ -152,7 +162,8 @@ Check("Reveal from 10 yards only pulls out", reveal.steps[1].k == "together" and
 	and #reveal.steps[1].steps == 2, reveal.steps[1].k)
 GetCameraZoom = function() return 3 end
 _, _, reveal = Longest("reveal")
-Check("Reveal from close by eases out to 8 first", reveal.steps[1].k == "zoom" and reveal.steps[1].to == 8)
+Check("Reveal from close by is the one pull out, turning with it", #reveal.steps == 1
+	and reveal.steps[1].k == "together" and reveal.steps[1].steps[1].to == 20, reveal.steps[1].k)
 GetCameraZoom = function() return 30 end
 _, _, reveal = Longest("reveal")
 Check("Reveal from farther out doesn't come in", reveal.steps[1].steps[1].to == 30, reveal.steps[1].steps[1].to)
@@ -178,7 +189,7 @@ ns.AddQuickCam("spin")
 Check("added back to its own spot", ns.QuickCamSpots()[1].id == "spin")
 ns.MoveQuickCam("spin", 3)
 local on = ns.QuickCamSpots()
-Check("moved onto another: they swap", on[3].id == "spin" and on[1].id == "out")
+Check("moved onto another: they swap", on[3].id == "spin" and on[1].id == "flyby")
 ns.MoveQuickCam("spin", 8)
 on = ns.QuickCamSpots()
 Check("moved to the last spot: Portrait takes its place", on[8].id == "spin" and on[3].id == "portrait")
@@ -192,7 +203,14 @@ Check("two saved on one spot: both still on the wheel", count == 7, count) -- (P
 ns.ResetQuickCams()
 on = ns.QuickCamSpots()
 Check("reset: the first order, Portrait last", on[1].id == "spin" and on[7].id == "side" and on[8].id == "portrait")
-Check("Turnaround is the fly-by's name", on[4].id == "flyby" and on[4].name == "Turnaround", on[4].name)
+Check("Turnaround is the fly-by's name", on[3].id == "flyby" and on[3].name == "Turnaround", on[3].name)
+Check("Zoom out below it", on[4].id == "out", on[4].id)
+ns.db.quickOutSwapped, ns.db.quickSlot_out, ns.db.quickSlot_flyby = nil, 3, 4
+on = ns.QuickCamSpots()
+Check("a wheel saved the old way swaps", on[3].id == "flyby" and on[4].id == "out", on[3].id)
+ns.MoveQuickCam("out", 3)
+Check("dragged back, it stays", ns.QuickCamSpots()[3].id == "out")
+ns.ResetQuickCams()
 
 ns.db.quickCams = false
 Press("spin", true, true)
@@ -265,7 +283,7 @@ Stop()
 Click("CinematicQuickBarWheel")
 Stick("Camera", 1, 0)
 Stick("Camera", 0, 0)
-Check("pushed right: the third move", Playing() == "out", Playing())
+Check("pushed right: the third move", Playing() == "flyby", Playing())
 Stop()
 -- An empty place (Portrait removed): letting go there plays nothing.
 ns.RemoveQuickCam("portrait")
@@ -323,6 +341,36 @@ local function Fire(frame_, script, ...) frame_:GetScript(script)(frame_, ...) e
 Fire(ui.spots[2], "OnClick", "RightButton")
 Check("right-click removes", ns.QuickCamSpots()[2] == nil)
 ns.ResetQuickCams()
+
+-- The wheel's key, under the wheel.
+do
+	local get, said = GetBindingKey, nil -- (the offline frames don't keep text)
+	ui.wheelWord.SetText = function(_, text) said = text end
+	ui.wheelWord.GetText = function() return said end
+	GetBindingKey = function() end
+	ns.RefreshKeybindsPage()
+	Check("no wheel key: it asks for one", ui.wheelWord:GetText() == "Set a key", ui.wheelWord:GetText())
+	GetBindingKey = function(action) if action == ns.QUICK_WHEEL_ACTION then return "SHIFT-Q" end end
+	local words = GetBindingText
+	GetBindingText = function(key) return key end
+	ns.RefreshKeybindsPage()
+	Check("the wheel's key shows", (ui.wheelWord:GetText() or ""):find("Q", 1, true), ui.wheelWord:GetText())
+	ui.select("hero")
+	ns.RefreshKeybindsPage()
+	Check("...whichever cam is picked", (ui.wheelWord:GetText() or ""):find("Q", 1, true), ui.wheelWord:GetText())
+	ui.select("spin")
+	GetBindingKey, GetBindingText = get, words
+	ns.RefreshKeybindsPage()
+end
+
+-- Beside the key: the wheel's and Stop's icons, dragged to a bar.
+do
+	local pick, held = ns.PickupQuickMacro, {}
+	ns.PickupQuickMacro = function(id) held[#held + 1] = id return true end
+	for _, id in ipairs({ "wheel", "stop" }) do ui.barIcons[id]:GetScript("OnDragStart")(ui.barIcons[id]) end
+	Check("dragged from under the wheel: its macro", table.concat(held, " ") == "wheel stop", table.concat(held, " "))
+	ns.PickupQuickMacro = pick
+end
 
 -- The page wheel: a whole slice clicks, and the highlight follows the mouse.
 do
@@ -476,8 +524,8 @@ Check("idle: no glow", Glowing() == "", Glowing())
 Click("CinematicQuickBarWheel")
 Press("out", true, true)
 Click("CinematicQuickBarWheel")
-Check("running: the other seven greyed", Greyed() == 7 and not slots[3].off, Greyed())
-Check("running: the playing cam glows", Glowing() == "3", Glowing())
+Check("running: the other seven greyed", Greyed() == 7 and not slots[4].off, Greyed())
+Check("running: the playing cam glows", Glowing() == "4", Glowing())
 ns.IsGamePadOn = function() return true end
 frame:GetScript("OnGamePadStick")(frame, "Camera", 0, 0)
 frame:GetScript("OnGamePadStick")(frame, "Camera", 0, 1)
