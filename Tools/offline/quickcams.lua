@@ -102,6 +102,16 @@ Check("the wheel opens and a tap leaves it up", ok and _G.CinematicQuickWheelFra
 ns.QuickWheel(true)
 Check("its key again closes it", not _G.CinematicQuickWheelFrame:IsShown())
 
+-- The spots are the game's, clockwise from the top: top, upper right, right.
+local function Spot(i, x, y)
+	local gotX, gotY = ns.PadWheel.IconAt((3 - i) % 8 + 1, 0.45)
+	Check("place " .. i .. " is the game's", math.abs(gotX - x) < 0.5 and math.abs(gotY - y) < 0.5,
+		("%.1f, %.1f"):format(gotX, gotY))
+end
+Spot(1, 0, 127.5)
+Spot(2, 96.1, 96.1)
+Spot(3, 127.5, 0)
+
 local pageOk, pageErr = pcall(ns.OpenOptions, "Quick Cams")
 Check("the page opens", pageOk, pageErr)
 

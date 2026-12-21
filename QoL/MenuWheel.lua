@@ -20,6 +20,33 @@
 local ADDON_NAME, ns = ...
 local CreateFrame = ns.TimedFile("QoL/MenuWheel.lua")
 local L = ns.L
+
+-- Where the game's gamepad wheel puts things (place 1 east, the rest
+-- counter-clockwise), outside the module: Quick Cams' wheel reads them too
+-- (Dev/QuickCams.lua).
+-- Each place's middle from the art's: the game's (the diagonals' 112 is its
+-- own number, not 150 at 45 degrees). Its icon sits PAD_PULL toward the
+-- middle from there, and that pull is scaled by the icon's own fit (57 over
+-- its art): the game's SegmentIcon:SetScale.
+local PAD_SEG = { { 150, 0 }, { 112, 112 }, { 0, 150 }, { -112, 112 }, { -150, 0 }, { -112, -112 }, { 0, -150 }, { 112, -112 } }
+local PAD_PULL = 50
+local function PadPlace(i)
+	local angle = math.rad((i - 1) * 45)
+	return math.cos(angle), math.sin(angle)
+end
+ns.PadWheel = {
+	radius = 232, -- the art's outer edge
+	-- (Where each name sits from its icon, by place: the game's.)
+	text = { { 60, 0 }, { 30, 45 }, { 0, 60 }, { -30, 45 }, { -60, 0 }, { -30, -45 }, { 0, -60 }, { 30, -45 } },
+	Place = PadPlace,
+	-- Where a place's icon sits from the art's middle, for the icon's fit
+	-- scale (the game's: its middle, less the pull along the place's angle).
+	IconAt = function(i, scale)
+		local x, y = PadPlace(i)
+		return PAD_SEG[i][1] - PAD_PULL * scale * x, PAD_SEG[i][2] - PAD_PULL * scale * y
+	end,
+}
+
 ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 -- Each button the game might have (in the bar's order, for a client whose
@@ -77,7 +104,8 @@ local HUB_LIT = { 0.45, 0.36, 0.12, 0.6 }
 local PAGER = "CinematicMenuWheelPager" -- the mouse wheel clicks this
 local PAD_ATLAS = "gamepad-radial-menu-"
 local PAD_ICON = "gamepad-radial-icon-"
-local PAD_RADIUS = 232   -- the art's outer edge
+local PAD_RADIUS = ns.PadWheel.radius
+local PadPlace, PadIconAt, PAD_TEXT = ns.PadWheel.Place, ns.PadWheel.IconAt, ns.PadWheel.text
 local PAD_HEADER = 318   -- the header's middle above the wheel's (the game's)
 local PAD_DOTS = 278     -- the page dots'
 local PAD_HOME = 2       -- the middle page, where it opens
@@ -106,14 +134,6 @@ local PAD_PAGES = {
 		[5] = { text = "/pvp", atlas = "Crosshair_PVP_128", label = "PVP" },
 	},
 }
--- (Where each name sits from its icon, by place: the game's.)
-local PAD_TEXT = { { 60, 0 }, { 30, 45 }, { 0, 60 }, { -30, 45 }, { -60, 0 }, { -30, -45 }, { 0, -60 }, { 30, -45 } }
--- Each place's middle from the art's: the game's (the diagonals' 112 is its
--- own number, not 150 at 45 degrees). Its icon sits PAD_PULL toward the
--- middle from there, and that pull is scaled by the icon's own fit (57 over
--- its art): the game's SegmentIcon:SetScale.
-local PAD_SEG = { { 150, 0 }, { 112, 112 }, { 0, 150 }, { -112, 112 }, { -150, 0 }, { -112, -112 }, { 0, -150 }, { 112, -112 } }
-local PAD_PULL = 50
 -- A place with no button of its own (a typed command) is always usable.
 local PAD_ALWAYS = { IsEnabled = function() return true end }
 
@@ -203,18 +223,6 @@ local function SizeSlot(slot, size)
 	slot.art:SetSize(size, size)
 	slot.glow:SetSize(size + 10, size + 10)
 	slot.ring:SetSize(size + 6, size + 6)
-end
-
-local function PadPlace(i)
-	local angle = math.rad((i - 1) * 45)
-	return math.cos(angle), math.sin(angle)
-end
-
--- Where a place's icon sits from the art's middle, for the icon's fit scale
--- (the game's: its middle, less the pull along the place's own angle).
-local function PadIconAt(i, scale)
-	local x, y = PadPlace(i)
-	return PAD_SEG[i][1] - PAD_PULL * scale * x, PAD_SEG[i][2] - PAD_PULL * scale * y
 end
 
 local function PadSound(key)

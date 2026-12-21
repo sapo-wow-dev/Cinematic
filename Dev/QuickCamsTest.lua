@@ -127,6 +127,40 @@ ns.TestKit.Define({
 			live = false
 			r:Verdict(frame ~= nil and not frame:IsShown(), "its key again closes it")
 		end },
+		{ key = "layout", title = "the wheel's icons and names",
+			proven = "quickcams qbf01: 7 on the game's spots, names uncut and outside, shot", run = function(r)
+			if not ns.QuickWheel then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams", "quickWheelOn" }) do r:Set(key, true) end
+			for _, move in ipairs(ns.QUICK_CAMS) do r:Set("quickWheel_" .. move.id, true) end
+			ns.QuickWheel(true)
+			ns.QuickWheel(false) -- (a tap: it stays up)
+			r:Sleep(0.3)
+			local frame = _G.CinematicQuickWheelFrame
+			local face = frame and frame:GetChildren()
+			if not face or not frame:IsShown() then r:Fail("the wheel didn't stay up") return end
+			local cx, cy = face:GetCenter()
+			r:Log(("face %.0f x %.0f"):format(face:GetWidth(), face:GetHeight()))
+			local names, off, cut, out = {}, 0, 0, 0
+			for _, slot in ipairs({ face:GetChildren() }) do
+				if slot.name and slot:IsShown() then
+					local x, y = slot:GetCenter()
+					x, y = x - cx, y - cy
+					local nx, ny = slot.name:GetCenter()
+					local far = math.sqrt((nx - cx) ^ 2 + (ny - cy) ^ 2)
+					r:Log(("%s: icon %.1f, %.1f; name %.1f, %.1f, %.0f wide"):format(slot.name:GetText(),
+						x, y, nx - cx, ny - cy, slot.name:GetStringWidth()))
+					local d = math.sqrt(x * x + y * y)
+					if d < 126 or d > 137 then off = off + 1 end
+					if slot.name:IsTruncated() then cut = cut + 1 end
+					if far < d - 1 then out = out + 1 end
+					names[#names + 1] = slot.name
+				end
+			end
+			r:Verdict(#names == 7 and off == 0, ("%d icons, %d away from the game's spots"):format(#names, off))
+			r:Verdict(cut == 0 and out == 0, ("names: %d cut off, %d nearer the middle than their icon"):format(cut, out))
+			r:Shot("wheel layout", { behind = face })
+			ns.QuickWheel(true)
+		end },
 		{ key = "page", title = "the menu page", proven = "quickcams qc9d6: the four tabs draw, nothing under the buttons",
 			run = function(r)
 			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end

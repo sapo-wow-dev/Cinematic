@@ -183,11 +183,13 @@ _G["BINDING_NAME_" .. ns.QUICK_WHEEL_ACTION] = "Quick cam wheel"
 -- The wheel ---------------------------------------------------------------------
 
 -- Laid out and aimed like the game's controller wheel: eight places clockwise
--- from the top, its art, and on a controller the stick pushed at a move and
+-- from the top, its art, its spots for icons and names (ns.PadWheel, shared
+-- with the Menu wheel's gamepad look), and on a controller the stick pushed at a move and
 -- let go (a click of the stick cancels). Our own frame: the game's own wheel
 -- is its menu's, run from its input stack.
-local RADIUS, SIZE, DEAD_ZONE, TAP = 130, 46, 70, 0.25
+local SIZE, DEAD_ZONE, TAP = 46, 70, 0.25
 local ARC_RADIUS, SEGMENTS = 150, 8 -- (where the game puts its highlight)
+local FIT = 0.45 -- (the game's icons' usual scale: the pull toward the middle)
 local PUSH, REST = 0.5, 0.2         -- (stick: picks above, plays below)
 local CANCEL_KEY = "PADRSTICK"
 local BACK_ART, PICK_ART = "gamepad-radial-menu-wheelbg", "gamepad-radial-menu-selected"
@@ -211,6 +213,9 @@ local function SlotToward(x, y)
 end
 
 local function Angle(index) return math.rad(90 - (index - 1) * 360 / SEGMENTS) end
+
+-- Our place (clockwise from the top) as the game numbers it.
+local function GamePlace(index) return (3 - index) % SEGMENTS + 1 end
 
 local function SlotAtCursor()
 	local x, y = GetCursorPosition()
@@ -249,9 +254,10 @@ local function Pick(index)
 	arc:SetShown(index ~= nil)
 	if not index then return end
 	local angle = Angle(index)
-	local far = arc.art and ARC_RADIUS or RADIUS
+	local x, y = ARC_RADIUS * math.cos(angle), ARC_RADIUS * math.sin(angle)
+	if not arc.art then x, y = ns.PadWheel.IconAt(GamePlace(index), FIT) end
 	arc:ClearAllPoints()
-	arc:SetPoint("CENTER", face, "CENTER", far * math.cos(angle), far * math.sin(angle))
+	arc:SetPoint("CENTER", face, "CENTER", x, y)
 	if arc.art then arc:SetRotation(angle - math.rad(270)) end
 end
 
@@ -290,10 +296,12 @@ local function Make()
 	wheel:SetFrameStrata("DIALOG")
 	wheel:Hide()
 	face = CreateFrame("Frame", nil, wheel)
-	face:SetSize((ARC_RADIUS + SIZE) * 2, (ARC_RADIUS + SIZE) * 2)
+	local art = HasArt(BACK_ART)
+	local across = art and ns.PadWheel.radius * 2 or (ARC_RADIUS + SIZE) * 2
+	face:SetSize(across, across) -- (held on screen by it: all of the art)
 	face:SetClampedToScreen(true)
 	local back = face:CreateTexture(nil, "BACKGROUND")
-	if HasArt(BACK_ART) then
+	if art then
 		back:SetPoint("CENTER")
 		back:SetAtlas(BACK_ART, true)
 	else
@@ -359,15 +367,18 @@ local function Open()
 			slot.icon = slot:CreateTexture(nil, "ARTWORK")
 			slot.icon:SetAllPoints()
 			slot.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-			slot.name = slot:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-			slot.name:SetPoint("TOP", slot, "BOTTOM", 0, -3)
+			slot.name = slot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			slot.name:SetSize(80, 40)
 			slots[i] = slot
 		end
 		slot:SetShown(shown[i] ~= nil)
 		if shown[i] then
-			local angle = Angle(i)
+			local place = GamePlace(i)
+			local text = ns.PadWheel.text[place]
 			slot:ClearAllPoints()
-			slot:SetPoint("CENTER", face, "CENTER", RADIUS * math.cos(angle), RADIUS * math.sin(angle) + 6)
+			slot:SetPoint("CENTER", face, "CENTER", ns.PadWheel.IconAt(place, FIT))
+			slot.name:ClearAllPoints()
+			slot.name:SetPoint("CENTER", slot, "CENTER", text[1], text[2])
 			slot.icon:SetTexture(shown[i].icon)
 			slot.name:SetText(shown[i].name)
 		end

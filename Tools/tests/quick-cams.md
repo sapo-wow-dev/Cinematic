@@ -18,7 +18,8 @@ Code: Dev/QuickCams.lua, Camera/CameraScripts.lua (PlayCameraScript carry, EndCa
 | Q11 | A second press of the Wheel icon closes the wheel on a controller | forever | NO: user says it gets stuck, 15 s, no error; cause unknown | q7058 wheel (issue) |
 | Q12 | Our frame gets the "Camera" stick events (the zero on let go too), and returning false holds the camera still | forever | open (game code: InputAxisBinding.lua) | |
 | Q13 | The game's wheel art draws in our frame, highlight turned to the pick | forever | open | |
-| Q14 | An override on PADRSTICK closes the wheel | forever | open | |
+| Q14 | An override on PADRSTICK closes the wheel | forever | YES | q4ac2 |
+| Q15 | Do the wheel's icons and names sit on the game's spots (ns.PadWheel, shared with the Menu wheel), names uncut? | forever | YES: 7 of 7 on the spots, none cut, shot right | qbf01 layout |
 
 ## Plan tree
 Q6 blocked or silent: a SecureActionButton macro instead. Q8 question-mark icon: give the fileID. Q9 wrong slot: flip y from the logged reading. Controller (2026-12-20, mock Tools/quick-cams-bar-icons-mock.html): action bar macros, not a pad button of ours.
