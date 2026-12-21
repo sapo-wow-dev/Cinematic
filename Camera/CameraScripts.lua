@@ -45,7 +45,9 @@ local CHANGE = 0.05         -- speed setting changes smaller than this share are
 local PRIME_TIME = 0.2      -- seconds the lowest setting goes in before a move starts...
 local PRIME_SHARE = 0.001   -- ...creeping meanwhile at this share of it (see FLYBY.PRIME_SHARE)
 local RESTORE_DELAY = 0.3   -- seconds after a move stops before your speed setting comes back
-local STEP_GAP = 0.6        -- seconds between a turn or tilt stopping and the next starting
+ns.QUICK_DRIFT = 3          -- degrees a second: a quick cam's drift while it holds
+ns.QUICK_GAP = 0.35         -- ...and its STEP_GAP: the longer pause showed (as QuestCam's DRIFT_GAP)
+local STEP_GAP = 0.6       -- seconds between a turn or tilt stopping and the next starting
 local MAX_STEPS = 80        -- steps in a script, all lists and depths together
 local MAX_DEPTH = 8         -- Together, Repeat and Wait until inside each other (the flight cruise goes 7 deep)
 local MAX_SCRIPTS = 30
@@ -1811,7 +1813,8 @@ local function Begin(m)
 		if m.curve then growing = m.curveGrowing else growing = m.target > m.amount end
 		if growing ~= held.growing or not ns.ClaimCamera(WHO) then DropHeld(m) end
 	end
-	if not m.held and (now - m.lastStop < STEP_GAP or not ns.ClaimCamera(WHO)) then return end
+	local gap = run and run.script.quick and ns.QUICK_GAP or STEP_GAP
+	if not m.held and (now - m.lastStop < gap or not ns.ClaimCamera(WHO)) then return end
 	local yours = ns.HoldSpeed(m.who, m.cvar)
 	if m.curve then
 		m.share = m.top / yours
@@ -1909,6 +1912,9 @@ local function StepMove(m, elapsed)
 	if m.blendFrom and m.blend > 0 and m.t < m.blend then
 		speed = m.blendFrom + (speed - m.blendFrom) * EaseShape(m.t, 2 * m.blend, 0.5)
 	end
+	-- (Quick Cams never stop dead: a turn slows to the drift's speed, and the
+	-- drift after it carries straight on from there.)
+	if run and run.script.quick and m == movers.yaw and not m.curve then speed = math.max(speed, ns.QUICK_DRIFT) end
 	local setting = math.min(m.most, math.max(MIN_SETTING, speed / m.share))
 	if not m.sent then
 		Send(Command(m) .. "Start", m.share)
@@ -2423,6 +2429,8 @@ local STEP = {}
 function STEP.rotate(step)
 	local way = Way(step, math.random, run.onceLeft)
 	local m = movers.yaw
+	-- (A quick cam's drift, its hold: no speeding up to it.)
+	if run.script.quick and step.speedUp == "none" then run.drifted = true end
 	MoveTo(m, m.amount + (way == "left" and step.deg or -step.deg), step.secs, StepEase(step), step.blend)
 	WaitMover(m)
 end
@@ -2529,8 +2537,19 @@ function STEP.putback(step)
 	local yaw, pitch = movers.yaw, movers.pitch
 	DropHeld(yaw)
 	DropHeld(pitch)
-	while GetTime() - math.max(yaw.lastStop, pitch.lastStop) < STEP_GAP do Yield() end
-	MoveTo(yaw, yaw.amount - Wrap(yaw.amount), step.secs, EASES.smooth)
+	-- (The short way round, except after a quick cam's drift: back the way it
+	-- came. A Look back drifted past 180 else went on round the whole circle.)
+	local home = run.drifted and 0 or yaw.amount - Wrap(yaw.amount)
+	if not run.script.quick then
+		while GetTime() - math.max(yaw.lastStop, pitch.lastStop) < STEP_GAP do Yield() end
+	else
+		-- (A full turn a few degrees out is left: the Spin stopped, waited,
+		-- then crept them. Only what has somewhere to go waits for its gap.)
+		if not run.drifted and math.abs(home - yaw.amount) < 8 then home = yaw.amount end
+		while (home ~= yaw.amount and GetTime() - yaw.lastStop < ns.QUICK_GAP)
+			or (math.abs(pitch.amount) >= 0.5 and GetTime() - pitch.lastStop < ns.QUICK_GAP) do Yield() end
+	end
+	MoveTo(yaw, home, step.secs, EASES.smooth)
 	MoveTo(pitch, 0, step.secs, EASES.smooth)
 	if step.zoom == "yes" then ZoomTo(run.startZoom, step.secs) end
 	WaitMover(yaw)
@@ -3038,8 +3057,11 @@ local function Finish(why)
 	if endMusic and ns.EndSceneMusic then ns.EndSceneMusic(endMusic) end
 	-- (A scene its key started: over too, so the next press starts it again.)
 	local trigger = run.trigger
+	local quick = run.script.quick and run.script
 	run = nil
 	ns.zoomWhileSteering[WHO] = nil
+	-- (Its emote ends with it: Dev/QuickCams.lua.)
+	if quick and ns.QuickCamEnded then ns.QuickCamEnded(quick) end
 	if trigger and ns.EndCustomKeyScene then ns.EndCustomKeyScene(trigger) end
 end
 

@@ -29,10 +29,7 @@ end
 -- the closest the camera may come (nil: no check).
 local function Run(r, id, mid, least)
 	local before, from = Zoom(), GetTime()
-	local function On()
-		if id == "flyby" then return ns.FlyByRunning() end
-		return ns.QuickCamPlaying() == id
-	end
+	local function On() return ns.QuickCamPlaying() == id end
 	ns.QuickCam(id, true, true)
 	local played = On() and true or false
 	local low, high, shot = before, before, false
@@ -113,7 +110,8 @@ ns.TestKit.Define({
 	gamepad = false,
 	files = { "Dev/QuickCams.lua", "Camera/CameraScripts.lua" },
 	settings = { "cameraModes", "quickCams", "quickBackKey", "quickSlot_spin", "quickSlot_back", "quickSlot_out",
-		"quickSlot_flyby", "quickSlot_hero", "quickSlot_reveal", "quickSlot_side", "quickSlot_portrait" },
+		"quickSlot_flyby", "quickSlot_hero", "quickSlot_reveal", "quickSlot_side", "quickSlot_portrait",
+		"quickEmote_portrait", "quickEmote_side" },
 	cvars = { "cameraDistanceMaxZoomFactor", "cameraSmoothStyle", "cameraYawMoveSpeed" },
 	putBack = function(extra)
 		if extra and extra.zoomSpeed then SetCVar("cameraZoomSpeed", extra.zoomSpeed) end
@@ -193,34 +191,27 @@ ns.TestKit.Define({
 			ZoomTo(r, was)
 			r:WaitFor("Turn auto-run off", { check = function() return not Moving() end, seconds = 20 })
 		end },
-		{ key = "flyby", title = "a fly-by from a sleeping camera", run = function(r)
+		{ key = "flyby", title = "Turnaround, and its drift", run = function(r)
 			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
 			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
 			ns.ResetQuickCams()
 			r:Sleep(1)
-			-- (The bug: asleep, nothing stepped it. Put to sleep if it isn't.)
-			r:Log("orbit asleep before: " .. tostring(ns.OrbitAsleep()))
-			if not ns.OrbitAsleep() then ns.orbitFrame:SetScript("OnUpdate", nil) end
 			local yaw = tonumber(GetCVar("cameraYawMoveSpeed"))
-			r:Shot("before the fly-by")
-			ns.QuickCam("flyby", true)
-			-- (It used to hold still 1.6 sec first: turning within a second now.)
+			r:Shot("before Turnaround")
+			ns.QuickCam("flyby", true, true)
 			r:Sleep(1)
-			local early = tonumber(GetCVar("cameraYawMoveSpeed"))
-			r:Verdict(ns.yawAxis.moving and early ~= yaw and early > 1,
-				("turning 1 sec after the press: %s, turn speed %s"):format(tostring(ns.yawAxis.moving), tostring(early)))
-			r:Sleep(1.2) -- (mid-turn: by 4 sec it is round and holding, run qab24)
-			-- (Switched on isn't turning: the turn itself must be under way. Read
-			-- before the shot, which takes 2 sec of the turn: run qddcd.)
+			r:Verdict(ns.QuickCamPlaying() == "flyby" and tonumber(GetCVar("cameraYawMoveSpeed")) ~= yaw,
+				("turning 1 sec after the press: playing %s, turn speed %s"):format(tostring(ns.QuickCamPlaying()),
+					GetCVar("cameraYawMoveSpeed")))
+			r:Sleep(3.5) -- (round after 3.5 sec: in its hold, which drifts)
 			local speed = tonumber(GetCVar("cameraYawMoveSpeed"))
-			r:Verdict(ns.FlyByRunning() and ns.yawAxis.moving and speed ~= yaw,
-				("fly-by mid-turn: running %s, camera turning %s, turn speed %s (yours %s)"):format(
-					tostring(ns.FlyByRunning()), tostring(ns.yawAxis.moving), tostring(speed), tostring(yaw)))
-			r:Shot("fly-by mid-turn")
+			r:Verdict(ns.QuickCamPlaying() == "flyby" and speed ~= yaw,
+				("drifting in its hold: turn speed %s (yours %s)"):format(tostring(speed), tostring(yaw)))
+			r:Shot("Turnaround drifting")
 			local stopped = ns.StopQuickCam()
+			local ended = Ended(r, 10)
 			r:Sleep(1)
-			r:Verdict(stopped and not ns.FlyByRunning() and not ns.yawAxis.moving
-				and tonumber(GetCVar("cameraYawMoveSpeed")) == yaw,
+			r:Verdict(stopped and ended and tonumber(GetCVar("cameraYawMoveSpeed")) == yaw,
 				("Stop ends it: turn speed back at %s"):format(GetCVar("cameraYawMoveSpeed")))
 		end },
 		{ key = "stop", title = "the wheel's Stop", run = function(r)
@@ -245,17 +236,32 @@ ns.TestKit.Define({
 			r:Sleep(2)
 			Up("wheel during Zoom out", true)
 			local stopped = ns.StopQuickCam()
-			local ended = Ended(r, 10)
+			local gone, at = not ns.QuickCamPlaying(), Zoom()
+			r:Sleep(1.5)
+			r:Verdict(stopped and gone and math.abs(Zoom() - at) < 0.3,
+				("Stop stops at once: over %s, zoom %.2f then %.2f 1.5 sec on"):format(tostring(gone), at, Zoom()))
+			ZoomTo(r, before)
+			-- (The held key let go on the lit Stop, the cursor not moved.)
+			ns.QuickCam("spin", true, true)
 			r:Sleep(1)
-			r:Verdict(stopped and ended and math.abs(Zoom() - before) < 0.05,
-				("Stop sends Zoom out back: zoom %.2f before and %.2f after"):format(before, Zoom()))
+			ns.QuickWheel(true)
+			r:Sleep(0.6)
+			local stop = _G.CinematicQuickWheelFrame.stop
+			local onStop = stop:IsShown() and stop:IsMouseOver()
+			ns.QuickWheel(false)
+			if onStop then
+				r:Verdict(not ns.QuickCamPlaying(), "the wheel key held and let go on Stop stops Spin")
+			else
+				r:Log("held key: cursor not on Stop (near a screen edge), not judged")
+				ns.StopCameraScript()
+			end
 			ns.OpenOptions("Quick Cams")
 			r:Sleep(0.5)
 			ns.quickCamsUI.select("stop")
 			r:Sleep(0.4)
-			local over = r:Overlaps(ns.quickCamsUI.stopper, SettingsPanel)
-			r:Verdict(#over == 0, "nothing under the Stop key button " .. table.concat(over, ", "))
-			r:Shot("page with Stop picked", { behind = SettingsPanel })
+			local over = r:Overlaps(ns.quickCamsUI.hub, SettingsPanel)
+			r:Verdict(#over == 0, "nothing under the page's Stop button " .. table.concat(over, ", "))
+			r:Shot("page with Wheel and Stop picked", { behind = SettingsPanel })
 			ns.TestKit.CloseSettings()
 		end },
 		{ key = "over", title = "one cam at a time, your scroll wins", run = function(r)
@@ -267,9 +273,8 @@ ns.TestKit.Define({
 			r:Sleep(2.5)
 			ns.QuickCam("spin", true, true)
 			ns.QuickCam("flyby", true, true)
-			r:Verdict(ns.QuickCamPlaying() == "out" and not ns.FlyByRunning(),
-				("Spin and Turnaround over Zoom out: playing %s, fly-by %s"):format(tostring(ns.QuickCamPlaying()),
-					tostring(ns.FlyByRunning())))
+			r:Verdict(ns.QuickCamPlaying() == "out",
+				("Spin and Turnaround over Zoom out: playing %s"):format(tostring(ns.QuickCamPlaying())))
 			CameraZoomIn(5) -- (as your scroll)
 			r:Sleep(1)
 			r:Verdict(not ns.QuickCamPlaying(), ("a scroll ends it, camera left at %.1f"):format(Zoom()))
@@ -394,6 +399,104 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			Look("opened again, zoom out picked", "out")
 			ns.TestKit.CloseSettings()
+		end },
+		-- (New: whether the game lets a cam fire an emote, and that Sit brings no
+		-- camera of its own over it.)
+		{ key = "emote", title = "a cam's emote", run = function(r)
+			if not ns.QuickEmoteToken then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			r:Set("quickEmote_portrait", "WAVE")
+			r:Set("quickEmote_side", "SIT")
+			local heard, live = {}, true
+			local listen = CreateFrame("Frame")
+			listen:RegisterEvent("CHAT_MSG_TEXT_EMOTE")
+			listen:SetScript("OnEvent", function(_, _, text) if live then heard[#heard + 1] = text end end)
+			ns.QuickCam("portrait", true, true)
+			r:Sleep(0.3)
+			r:Verdict(#heard == 0, "Portrait: no emote before the camera is there")
+			r:Sleep(2)
+			r:Verdict(#heard > 0, "Portrait: waved once there: " .. tostring(heard[1]))
+			r:Shot("portrait wave")
+			Ended(r, 8)
+			r:Sleep(1)
+			ns.QuickCam("side", true, true)
+			r:Sleep(2)
+			r:Verdict(ns.QuickCamPlaying() == "side" and not ns.IsSitting(),
+				("sitting in the cam: playing %s, Cinematic counts you sitting %s"):format(
+					tostring(ns.QuickCamPlaying()), tostring(ns.IsSitting())))
+			r:Shot("side view sitting")
+			Ended(r, 8)
+			r:Sleep(1.5)
+			live = false
+			listen:UnregisterAllEvents()
+			r:Shot("after the sit cam")
+			local _, said = r:WaitFor("Did your character stand back up as Side view ended?", { buttons = { "Yes", "No" } })
+			r:Verdict(said == "Yes", "stood up as the cam ended")
+			ns.OpenOptions("Quick Cams")
+			r:Sleep(0.5)
+			ns.quickCamsUI.select("portrait")
+			for _, row in ipairs(ns.quickCamsUI.emoteRows) do
+				if row.id == "portrait" then row.pill:GetScript("OnClick")(row.pill) end
+			end
+			r:Sleep(0.4)
+			r:Shot("the emote list", { behind = SettingsPanel })
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "greyed", title = "the wheel while a cam runs", run = function(r)
+			if not ns.QuickWheel then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			ns.QuickCam("out", true, true)
+			r:Sleep(0.5)
+			ns.QuickWheel(true)
+			ns.QuickWheel(false) -- (a tap: it stays up)
+			r:Sleep(0.3)
+			local frame = _G.CinematicQuickWheelFrame
+			local grey = 0
+			for _, slot in pairs(frame and frame.slots or {}) do
+				if slot:IsShown() and slot.off then grey = grey + 1 end
+			end
+			r:Verdict(grey == 7, ("%d of the 8 greyed during Zoom out"):format(grey))
+			local glowing = {}
+			for _, slot in pairs(frame and frame.slots or {}) do
+				if slot:IsShown() and slot.glow:IsShown() then glowing[#glowing + 1] = slot.name:GetText() end
+			end
+			r:Verdict(table.concat(glowing, " ") == "Zoom out", "glowing: " .. table.concat(glowing, ", "))
+			r:Shot("wheel greyed", { behind = frame and (frame:GetChildren()) })
+			ns.QuickWheel(true)
+			ns.StopCameraScript()
+		end },
+		-- (The user: "a weird pause" in Spin. Every stop of the turn and the next
+		-- start are timed, from the game's own calls.)
+		{ key = "smooth", title = "no pause in a cam's turn", run = function(r)
+			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			local live, stoppedAt, longest, gaps = false, nil, 0, {}
+			local function Stopped() if live then stoppedAt = stoppedAt or GetTime() end end
+			local function Started()
+				if not (live and stoppedAt) then return end
+				local gap = GetTime() - stoppedAt
+				stoppedAt = nil
+				if gap > 0.05 then gaps[#gaps + 1] = ("%.2f"):format(gap) end
+				longest = math.max(longest, gap)
+			end
+			for _, way in ipairs({ "Left", "Right" }) do
+				hooksecurefunc("MoveView" .. way .. "Start", Started)
+				hooksecurefunc("MoveView" .. way .. "Stop", Stopped)
+			end
+			for _, id in ipairs({ "spin", "back", "flyby", "hero", "portrait" }) do
+				stoppedAt, longest, gaps, live = nil, 0, {}, true
+				ns.QuickCam(id, true, true)
+				local ended = Ended(r, 30)
+				live = false
+				-- (Spin goes one way: nothing to wait for. The rest turn back once.)
+				local most = id == "spin" and 0.1 or 0.55
+				r:Verdict(ended and longest <= most, ("%s: longest still %.2f sec (%.2f at most); gaps %s"):format(
+					id, longest, most, #gaps > 0 and table.concat(gaps, " ") or "none"))
+				r:Sleep(1)
+			end
 		end },
 		{ key = "drag", title = "an icon dragged to your bar", run = function(r)
 			if not ns.PickupQuickMacro then r:Skip("Cameras isn't loaded") return end

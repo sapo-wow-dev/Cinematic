@@ -237,6 +237,82 @@ for _, fps in ipairs({ 30, 90, 144 }) do
 	end)
 end
 
+-- (The user, 2026-12-21: "it should always be moving". A cam's hold drifts on
+-- from its turn; only the turn back may pause it, for the game's gap.)
+for _, fps in ipairs({ 30, 144 }) do
+	-- (maxTurn: a quick cam's 180 in 2 sec is meant to be quick.)
+	Scenario("quick cam never stops till it turns back, " .. fps .. " fps", { tick = 1 / fps, maxTurn = 220 }, function(T)
+		local W, ns = T.W, T.ns
+		local function S(kind, fields)
+			local step = ns.NewCameraScriptStep(kind)
+			for key, value in pairs(fields) do step[key] = value end
+			return step
+		end
+		local start, first = W.now, T.cam.yaw
+		ns.PlayCameraScript({ id = "quick_back", name = "Look back", quick = true,
+			steps = { S("rotate", { deg = 180, secs = 2, way = "left", speedUp = "short", slowDown = "short" }),
+				S("rotate", { deg = ns.QUICK_DRIFT * 3, secs = 3, way = "left", speedUp = "none", slowDown = "none" }) },
+			ending = { S("putback", { secs = 2, zoom = "no" }) },
+			rules = { camera = "stop", fight = "stop", walk = "ignore", zoom = "stop", ends = "stop" } })
+		local yaw, began, still, longest, furthest = first, false, 0, 0, 0
+		while ns.PlayingCameraScript() and W.now - start < 30 do
+			W.Tick()
+			local by = T.cam.yaw - yaw
+			yaw = T.cam.yaw
+			began = began or math.abs(yaw - first) > 2 -- (past its start's creep)
+			furthest = math.max(furthest, math.abs(yaw - first))
+			-- (Till it is as far round as it goes: what follows is the way back.)
+			if began and math.abs(yaw - first) >= furthest - 0.01 and W.now - start < 4.5 then
+				still = math.abs(by) < 0.5 / fps and still + 1 / fps or 0
+				longest = math.max(longest, still)
+			end
+		end
+		T.Expect(longest < 0.15, ("stood still %.2f sec in its turn or hold"):format(longest))
+		T.Expect(furthest > 186 and furthest < 193, ("went %.1f round, not 180 and a drift"):format(furthest))
+		T.Expect(math.abs(T.cam.yaw - first) < 3, ("back at %.1f, not where it began"):format(T.cam.yaw - first))
+	end)
+end
+
+-- (The user, 2026-12-21: "a weird pause towards the end" of Spin, and others
+-- not smooth: it stopped, waited the gap, then crept a few degrees.)
+for _, fps in ipairs({ 30, 144 }) do
+	for _, cam in ipairs({ { name = "Spin", deg = 360 }, { name = "Spin a touch long", deg = 363 },
+		{ name = "Hero shot", deg = 360, zoom = true } }) do
+		Scenario(cam.name .. " ends without a pause, " .. fps .. " fps", { tick = 1 / fps, maxTurn = 220, maxZoomRate = 16 }, function(T)
+			local W, ns = T.W, T.ns
+			local function S(kind, fields)
+				local step = ns.NewCameraScriptStep(kind)
+				for key, value in pairs(fields) do step[key] = value end
+				return step
+			end
+			local start, first, zoom = W.now, T.cam.yaw, T.cam.zoom
+			local turn = S("rotate", { deg = cam.deg, secs = 4, way = "left", speedUp = "short", slowDown = "short" })
+			ns.PlayCameraScript({ id = "quick_spin", name = "Spin", quick = true,
+				steps = cam.zoom and { S("together", { steps = { turn,
+					S("zoom", { of = "yards", to = zoom + 4, secs = 3, past = "yes" }) } }) } or { turn },
+				ending = { S("putback", { secs = 1, zoom = cam.zoom and "yes" or "no" }) },
+				rules = { camera = "stop", fight = "stop", walk = "ignore", zoom = "stop", ends = "stop" } })
+			local yaw, z, still, longest, stopped = first, zoom, 0, 0, nil
+			while ns.PlayingCameraScript() and W.now - start < 30 do
+				W.Tick()
+				local moving = math.abs(T.cam.yaw - yaw) > 0.5 / fps or math.abs(T.cam.zoom - z) > 0.2 / fps
+				yaw, z = T.cam.yaw, T.cam.zoom
+				if math.abs(yaw - first) > 2 then
+					still = not moving and still + 1 / fps or 0
+					if moving then longest, stopped = math.max(longest, stopped or 0), nil
+					else stopped = still end
+				end
+			end
+			-- (After a zoom back the script reads the zoom settled before it ends:
+			-- nothing left to move by then.)
+			-- (0.2: a zoom easing off from nothing reads still for a few frames.)
+			T.Expect(longest < 0.2, ("stood still %.2f sec and moved again"):format(longest))
+			T.Expect(cam.zoom or (stopped or 0) < 0.45, ("still %.2f sec before it ended"):format(stopped or 0))
+			T.Expect(math.abs(T.cam.zoom - zoom) < 0.5, ("zoom left at %.1f, not %.1f"):format(T.cam.zoom, zoom))
+		end)
+	end
+end
+
 -- (As in game: the loading screen comes up 0.7 s after the cast, just as the
 -- way back's turn and tilt set off, and stays up 5 s with no frames run.)
 Scenario("hearth, the loading screen comes up as the way back begins", function(T)

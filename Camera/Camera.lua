@@ -249,6 +249,16 @@ local function PerformEmote(token)
 		pcall(DoEmote, token)
 	end
 end
+-- A quick cam's emote (Dev/QuickCams.lua), at no one. Part of the shot: no
+-- Sit or Dance camera of its own.
+function ns.CamEmote(token)
+	if DoEmote then
+		pcall(DoEmote, token, "none")
+	elseif C_ChatInfo and C_ChatInfo.PerformEmote then
+		pcall(C_ChatInfo.PerformEmote, token, "none")
+	end
+	emoteEvent = nil
+end
 function ns.LieDownForDeathTest()
 	PerformEmote("LAYDOWN")
 	emoteEvent = nil
@@ -4907,9 +4917,7 @@ end
 -- Takes the camera over from the flight camera, stopping its sway and tilt:
 -- where it's pointing is the flight camera's tracking on flights (or with a
 -- camera running), straight behind you otherwise.
--- quick (Quick Cams' Turnaround): from a camera at rest there is nothing to
--- ease out, so no still spell either: that was 1.6 sec of nothing.
-local function TakeOver(quick)
+local function TakeOver()
 	local tracked = ns.orbit.level > 0 or ns.OnTaxi()
 	flyby.view = tracked and -ns.orbit.angle or 0
 	-- Whatever the flight camera was doing (its drift, or a sway the arrival
@@ -4924,8 +4932,7 @@ local function TakeOver(quick)
 	-- (Longer from a faster sway, so it never brakes hard.)
 	local T = math.min(FLYBY.HANDOVER_MAX, math.max(FLYBY.HANDOVER, math.abs(rate) / FLYBY.BRAKE_RATE,
 		math.abs(tilt) / FLYBY.BRAKE_RATE))
-	flyby.handover = not (quick and rate == 0 and tilt == 0)
-		and { rate = rate, tilt = tilt, view = flyby.view, T = T, t = 0 } or nil
+	flyby.handover = { rate = rate, tilt = tilt, view = flyby.view, T = T, t = 0 }
 	-- The slow zoom, if it's gliding, comes to a stop meanwhile too, done
 	-- halfway through the still moment: a zoom moving under a turn snaps it.
 	ns.BrakeIdleZoom(T + FLYBY.QUIET * 0.5)
@@ -4944,13 +4951,7 @@ end
 
 -- Starts a fly-by, or stops the one running. Returns false and why if it
 -- can't. quiet: a random one (no messages unless /cine debug flybys is on).
--- times (Quick Cams' Turnaround): { flyByTurnTime, flyByHold, flyByBackTime }
--- for this one, yours else. (Not on a flight: the flight camera's own.)
-function FLYBY.Time(key)
-	return flyby.times and flyby.times[key] or ns.db[key]
-end
-
-function ns.ToggleFlyBy(quiet, times)
+function ns.ToggleFlyBy(quiet)
 	if flyby.active then
 		EndFlyBy()
 		return true, L["stopped"]
@@ -4977,8 +4978,8 @@ function ns.ToggleFlyBy(quiet, times)
 		ns.orbit.flyByWanted, ns.orbit.flyByQuiet = true, quiet or false
 		return true
 	end
-	TakeOver(times ~= nil)
-	flyby.quiet, flyby.times = quiet or false, times
+	TakeOver()
+	flyby.quiet = quiet or false
 	-- Which way round: the side the camera's on, if it's off to one side
 	-- (it turns on out from there); either, from behind you.
 	flyby.side = flyby.view > 5 and 1 or flyby.view < -5 and -1 or (math.random() < 0.5 and 1 or -1)
@@ -4988,10 +4989,10 @@ function ns.ToggleFlyBy(quiet, times)
 		-- whipped it back the other way and then reversed, which showed as a snap.
 		local turn = flyby.side * ns.db.flyByAngle - flyby.view
 		BeginStep("out", turn, math.max(FLYBY.LINE_UP_MIN,
-			FLYBY.Time("flyByTurnTime") * math.abs(turn) / math.max(1, ns.db.flyByAngle)))
-	elseif math.abs(flyby.view) < (times and 5 or 0.5) then
+			ns.db.flyByTurnTime * math.abs(turn) / math.max(1, ns.db.flyByAngle)))
+	elseif math.abs(flyby.view) < 0.5 then
 		-- (Behind you already: nothing to line up, and that was 1.5 sec of nothing.)
-		BeginStep("out", flyby.side * ns.db.flyByAngle - flyby.view, FLYBY.Time("flyByTurnTime"))
+		BeginStep("out", flyby.side * ns.db.flyByAngle, ns.db.flyByTurnTime)
 	else
 		BeginStep("lineup", -flyby.view, LineUpTime())
 	end
@@ -5089,11 +5090,11 @@ local function StepFlyBy(now, elapsed)
 	end
 	if flyby.t >= flyby.T then
 		if flyby.phase == "lineup" then
-			BeginStep("out", flyby.side * ns.db.flyByAngle - flyby.view, FLYBY.Time("flyByTurnTime"))
+			BeginStep("out", flyby.side * ns.db.flyByAngle - flyby.view, ns.db.flyByTurnTime)
 		elseif flyby.phase == "out" then
-			BeginStep("hold", 0, FLYBY.Time("flyByHold"))
+			BeginStep("hold", 0, ns.db.flyByHold)
 		elseif flyby.phase == "hold" then
-			BeginStep("back", -flyby.view, FLYBY.Time("flyByBackTime"))
+			BeginStep("back", -flyby.view, ns.db.flyByBackTime)
 			FlyBySay("turning back behind you", true)
 		else
 			EndFlyBy() -- (handing over where it actually got to)

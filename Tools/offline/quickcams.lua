@@ -35,11 +35,9 @@ local function Stop() ns.StopCameraScript() end
 
 Check("eight moves", #ns.QUICK_CAMS == 8, #ns.QUICK_CAMS)
 for _, move in ipairs(ns.QUICK_CAMS) do
-	if move.id ~= "flyby" then
-		Press(move.id, true)
-		Check(move.name .. " plays", Playing() == move.id, Playing())
-		Stop()
-	end
+	Press(move.id, true)
+	Check(move.name .. " plays", Playing() == move.id, Playing())
+	Stop()
 	Check(move.name .. " has its button", _G["CinematicQuick" .. move.button] ~= nil)
 end
 
@@ -80,7 +78,7 @@ Press("out", true)
 Press("spin", true)
 Check("a second move does nothing", Playing() == "out", Playing())
 Press("flyby", true, true)
-Check("no fly-by over a cam", not ns.FlyByRunning())
+Check("no Turnaround over a cam", Playing() == "out", Playing())
 Stop()
 
 -- Every cam ends by itself: no wait longer than its hold; a held key's is
@@ -100,12 +98,32 @@ local function Longest(id, held)
 	return most, spins, script
 end
 for _, move in ipairs(ns.QUICK_CAMS) do
-	if move.id ~= "flyby" then
-		local most, spins = Longest(move.id)
-		Check(move.name .. " ends by itself", most <= 4 and not spins, most)
-	end
+	local most, spins = Longest(move.id)
+	Check(move.name .. " ends by itself", most <= 4 and not spins, most)
 end
-Check("a held key waits 30 sec at most", (Longest("back", true)) == 30)
+-- Never still: no cam waits, and a hold drifts the way its turn went.
+for _, move in ipairs(ns.QUICK_CAMS) do
+	local _, _, script = Longest(move.id)
+	local waits = false
+	local function Look(steps)
+		for _, step in ipairs(steps) do
+			if step.k == "wait" then waits = true end
+			if step.steps then Look(step.steps) end
+		end
+	end
+	Look(script.steps)
+	Check(move.name .. " never waits still", not waits)
+end
+do
+	local _, _, back = Longest("back")
+	local turn, drift = back.steps[1], back.steps[2]
+	Check("a hold drifts on the way it turned", drift.k == "rotate" and drift.way == turn.way
+		and drift.deg == drift.secs * ns.QUICK_DRIFT, drift.way)
+end
+do
+	local _, _, held = Longest("back", true)
+	Check("a held key drifts 30 sec at most", held.steps[2].secs == 30, held.steps[2].secs)
+end
 
 local timers, realAfter = {}, C_Timer.After
 C_Timer.After = function(secs, fn) timers[#timers + 1] = { secs = secs, fn = fn } end
@@ -134,6 +152,7 @@ GetCameraZoom = function() return 10 end
 ns.db.quickPortraitYards = 4
 local _, _, portrait = Longest("portrait")
 Check("nothing closer than 5 yards", portrait.steps[1].steps[2].to == 5, portrait.steps[1].steps[2].to)
+Check("Turnaround is a cam of its own now", (select(3, Longest("flyby"))).id == "quick_flyby")
 ns.db.quickPortraitYards = 5
 Check("your scroll ends a cam", reveal.rules.zoom == "stop")
 -- (Read back from the running script: once it checked the table handed in,
@@ -311,20 +330,17 @@ IsMouselooking = function() return false end
 IsMouseButtonDown = function() return false end
 ns.ClearMouseCameraHeld()
 ns.orbitFrame:SetScript("OnUpdate", nil)
-Press("flyby", true, true)
+ns.ToggleFlyBy()
 Check("Fly-by starts", ns.FlyByRunning(), ns.QuickCamRunning())
 Check("Fly-by wakes the orbit", not ns.OrbitAsleep())
-Check("Turnaround from rest turns at once", ns.yawAxis.moving == true, ns.yawAxis.moving)
 Check("Stop ends a fly-by", ns.StopQuickCam() and not ns.FlyByRunning())
 
--- Stop: nothing running, then a move sent back, then left where it is.
+-- Stop: nothing running, then a move stopped where it is.
 Check("nothing running: Stop does nothing", ns.StopQuickCam() == false and ns.QuickCamRunning() == nil)
 Press("back", true, true)
 Check("a running cam is named", ns.QuickCamRunning() == "Look back", ns.QuickCamRunning())
 ended = 0
-Check("Stop sends it back", ns.StopQuickCam() and ended == 1, ended)
-ns.StopQuickCam()
-Check("Stop again leaves it there", ended == 1 and Playing() == nil, Playing())
+Check("Stop stops it at once, not sent back", ns.StopQuickCam() and ended == 0 and Playing() == nil, Playing())
 
 -- The wheel's middle: red only while a cam runs, grey else.
 local wheelFrame = _G.CinematicQuickWheelFrame
@@ -350,9 +366,103 @@ Press("back", true, true)
 ended = 0
 Click("CinematicQuickBarWheel")
 Click("CinematicQuickWheelCancel")
-Check("controller: the stick's click stops it", ended == 1 and not wheelFrame:IsShown(), ended)
+Check("controller: the stick's click stops it", Playing() == nil and not wheelFrame:IsShown(), Playing())
 ns.IsGamePadOn = function() return false end
 Stop()
+
+-- The held wheel key let go on the lit Stop, the cursor never moved: stops.
+Press("spin", true, true)
+wheelFrame.stop.IsMouseOver = function() return true end
+ns.QuickWheel(true)
+clock = clock + 0.5
+ns.QuickWheel(false)
+wheelFrame.stop.IsMouseOver = over
+Check("held and let go on Stop: stops", not wheelFrame:IsShown() and Playing() == nil, Playing())
+
+-- While a cam runs the wheel greys the others, and they can't be picked.
+ns.ResetQuickCams()
+Click("CinematicQuickBarWheel")
+local slots = wheelFrame.slots
+local function Greyed()
+	local n = 0
+	for i = 1, 8 do
+		if slots[i].off then n = n + 1 end
+	end
+	return n
+end
+local function Glowing()
+	local list = {}
+	for i = 1, 8 do
+		if slots[i].glow:IsShown() then list[#list + 1] = i end
+	end
+	return table.concat(list, " ")
+end
+Check("idle: no cam greyed", Greyed() == 0, Greyed())
+Check("idle: no glow", Glowing() == "", Glowing())
+Click("CinematicQuickBarWheel")
+Press("out", true, true)
+Click("CinematicQuickBarWheel")
+Check("running: the other seven greyed", Greyed() == 7 and not slots[3].off, Greyed())
+Check("running: the playing cam glows", Glowing() == "3", Glowing())
+ns.IsGamePadOn = function() return true end
+frame:GetScript("OnGamePadStick")(frame, "Camera", 0, 0)
+frame:GetScript("OnGamePadStick")(frame, "Camera", 0, 1)
+frame:GetScript("OnGamePadStick")(frame, "Camera", 0, 0)
+Check("a greyed cam can't be picked", frame:IsShown() and Playing() == "out", Playing())
+ns.IsGamePadOn = function() return false end
+Click("CinematicQuickWheelCancel")
+Stop()
+
+-- Emotes: at the view, only while the cam's still going there, and a held one
+-- ends with it.
+local said, cancelled = {}, 0
+DoEmote = function(token) said[#said + 1] = token end
+CancelEmote = function() cancelled = cancelled + 1 end
+timers = {}
+C_Timer.After = function(secs, fn) timers[#timers + 1] = { secs = secs, fn = fn } end
+ns.db.quickEmote_portrait, ns.db.quickEmote_spin, ns.db.quickEmote_side = "WAVE", "DANCE", "KNEEL"
+Press("portrait", true, true)
+Check("an emote waits for the view", #said == 0 and timers[1] and timers[1].secs == ns.Setting("quickPortraitSecs"),
+	#said)
+timers[1].fn()
+Check("...then plays", said[1] == "WAVE", said[1])
+Stop()
+Check("a wave needs no ending", #said == 1 and cancelled == 0, #said)
+said, timers = {}, {}
+Press("portrait", true, true)
+Stop()
+timers[1].fn()
+Check("stopped before the view: no emote", #said == 0, #said)
+Press("spin", true, true)
+Check("Spin's plays at once", said[1] == "DANCE", said[1])
+Stop()
+Check("a dance is stopped as the cam ends", cancelled == 1, cancelled)
+said, timers = {}, {}
+Press("side", true, true)
+timers[1].fn()
+Stop()
+Check("kneeling: stood up as the cam ends", said[1] == "KNEEL" and said[2] == "STAND", table.concat(said, " "))
+said, timers = {}, {}
+Press("side", true, true)
+timers[1].fn()
+ns.playerMoving = true
+Stop()
+ns.playerMoving = false
+Check("moved since: left alone", #said == 1, #said)
+C_Timer.After = realAfter
+EMOTE5_TOKEN, EMOTE5_CMD1, EMOTE5_CMD2 = "FLIRT", "/flirt", "/charm"
+Check("a typed command finds its emote", ns.QuickEmoteToken("/charm") == "FLIRT"
+	and ns.QuickEmoteToken(" Flirt ") == "FLIRT" and ns.QuickEmoteToken("nothing") == nil)
+
+-- The page: the panel's emote row and list.
+ui.select("back")
+local row
+for _, one in ipairs(ui.emoteRows) do if one.id == "back" then row = one end end
+Fire(row.pill, "OnClick")
+Check("the emote row opens the list", ui.emoteList:IsShown())
+Fire(ui.emotes[2], "OnClick")
+Check("picking one saves it and closes", ns.db.quickEmote_back == "WAVE" and not ui.emoteList:IsShown(),
+	ns.db.quickEmote_back)
 
 local player = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", Install)
 Check("the player copy has none of it", player.QuickCam == nil and player.CreateQuickCamsPage == nil
