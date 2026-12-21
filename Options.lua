@@ -5315,6 +5315,7 @@ do
 			{ "Card Vision", "Interface\\Icons\\INV_Misc_Book_09", section = "Moments" },
 			-- (its Settings tab: what's for every card)
 			{ "Card General", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", label = "Settings" },
+			{ "Card Gains", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", label = "Gains" }, -- (GainsCard.lua)
 			-- (an event's own pages: not tabs on the page's, opened from its row)
 			-- (forget: not reopened by the icon, Select: its event is lost on a /reload)
 			{ "Card Settings", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", forget = true },
@@ -29402,6 +29403,8 @@ ns.OnLanguage(function()
 		Lap("CreateCardsPanel")
 		ns.CreateCardGeneralPanel(ns.lowHealthKit)
 		Lap("CreateCardGeneralPanel")
+		ns.CreateCardGainsPanel(ns.lowHealthKit)
+		Lap("CreateCardGainsPanel")
 		ns.CreateCardStylesPanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
 		Lap("CreateCardStylesPanel")
 		ns.CreateCardSettingsPanel(ns.lowHealthKit)

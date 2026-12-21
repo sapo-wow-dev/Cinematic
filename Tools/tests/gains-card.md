@@ -1,0 +1,46 @@
+# Gains card: test ledger
+Goal: one small card at the bottom that shows what you gain, one thing at a time.
+Code: Visions/GainsCard.lua (CardsPage.lua's Gains tab); offline Tools/offline/gainscard.lua;
+in game Dev/GainsCardTest.lua
+
+## Questions
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q1 | The game's own loot / reputation / skill formats read by our patterns? | forever | YES | run 1 step 2 |
+| Q2 | Beside the default bars: the card in the right corner, clear of them? With CineMode on? | forever | YES | run 2 |
+| Q3 | The tooltip in its place: card out of sight, turn waiting? | forever | YES | run 2 |
+| Q4 | A real loot comes up on the card? | forever | YES | run 2 |
+| Q5 | Are loot lines secret in a dungeon fight (nothing read then)? | both | open: needs a dungeon; not asked of run 1 | - |
+
+Batching (Tools/gains-batching-plan.md), for /cine debug gainsflow:
+
+| Q | Question | Client | Status | Proof |
+| --- | --- | --- | --- | --- |
+| Q6 | Does a vein's every tap come from the same node, and is its end told? | forever | yes, same GameObject all 4 taps; no end event seen | q93dd |
+| Q7 | Is GetRemainingRecasts right through a craft run and after a stop? | forever | open: nothing crafted | - |
+| Q8 | Do mailed items print a loot line, or only change the bags? | forever | open: no mail opened; the build counts bags, either way works | - |
+| Q9 | Time from a fight's end to its loot, and between two veins? | forever | loot from 0.25 s before the fight ends to 9 s after, never 3 s apart; only one vein | q93dd |
+| Q10 | Is one line said after the quiet time, not before? | forever | yes | qcaed |
+| Q11 | Does a real loot or gather come up on the line? | forever | yes | qcaed |
+
+## Reevaluation before run 7
+- Broke: run 6 judged two things with a bare PASS / FAIL and logged nothing about why: the Gains tab not up 1 s after opening it by name, and the card not out of sight with the tooltip in its place. Both passed in q1e5f.
+- Unknown: what settings page is up when the open by name misses (and whether 1 s more shows it); what InTheWay, the tooltip's shown, alpha and edges say while the card should be hidden.
+- Covers: both, in the tab and tooltip steps alone, each with its readings logged. Nothing else is asked again: Q10 and Q11 passed. Not covered: crafting and mail (no way to make them here without the user's materials and mail).
+
+qcaed (2026-12-21): 20 pass, 2 fail. Q10 yes (four gains 1.5 s apart, one line after 3 s quiet). Q11 yes (Silk Cloth, 2s 83c, 342 XP on one line). The Roll Vision errors at 11:01:20 were before the run; its own session fixed them at 11:02.
+
+## Runs
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 1 | 2026-12-21 | /cine debug gainscard (q46a7) | Q1 yes: all five formats read | Stopped in step 3: the test's own log line (InTheWay returned no value). The tab opened by name showed Events in the shot. |
+| 2 | 2026-12-21 | /cine debug gainscard (q3216) | Q2, Q3, Q4 yes: 13 pass; the tab opens by name | Shots: Items dropdown blank, card over the letterbox bar's edge, '1 other items'. All fixed offline; steps 1 and 4 confirm the first two |
+| 3 | 2026-12-21 | /cine debug gainscard tab cine (qbcb3) | Dropdown reads All; the card sits inside the letterbox bar: 3 pass | None. '1 other items' is pinned offline (gainscard.lua), not asked again in game |
+
+2026-12-21, after run 3: the user turned the boxed card down (not our card style, and it must sit left of
+bottom-center bars). Redrawn as one line with no box, left of the bars. Run 4 (q1e5f) asks only that.
+| 4 | 2026-12-21 | /cine debug gainscard full (q1e5f) | 15 pass; the line ends left of bar 1 (997 of 1011), in the bottom bar with CineMode | With the gryphons showing: none were up (offline only). A real loot (Iron Ore) showed |
+| 5 | 2026-12-21 | /cine debug gainsflow (q93dd) | Q6, Q9 (one vein, two fights with loot and skinning; chat lines plain outdoors) | Q7, Q8: no crafting or mail in the run |
+| 6 | 2026-12-21 | /cine debug gainscard (qcaed) | Q10, Q11: 20 pass | 2 FAILs with nothing logged about why (Gains tab by name; card under the tooltip) |
+| 7 | 2026-12-21 | /cine debug gainscard tab tooltip (qffde) | 5 pass, tab by name up at 1 s | The tooltip passed with CineMode off; the fail was with CineMode on, which this step didn't turn on. The tab miss didn't recur |
+| 8 | 2026-12-21 | /cine debug gainscard tooltip (qd756) | 3 pass with CineMode ON: the tooltip is visible there and the card gets out of its way (shot) | Why runs 6's two checks failed: neither recurred, cause unknown (CineMode alone is not it) |

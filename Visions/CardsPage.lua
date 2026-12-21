@@ -24,10 +24,12 @@ local function CardTabs(content, title, picked)
 		{ L["Events"], "Card Vision", L["Each event's card on or off, and where it shows."] },
 		{ L["Card Types"], "Card Styles", L["The card types cards start from. A change to one applies to every card using it."] },
 		{ L["Settings"], "Card General", L["Settings for every card."] },
+		{ L["Gains"], "Card Gains", L["One small card for what you gain."] },
 	}, picked)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
 end
+ns.CardTabs = CardTabs -- (GainsCard.lua's tab)
 
 -- An event's own pages' top: the page's two tabs, Events lit (it's under
 -- it; a click goes back to it), the event's icon and name as the title, and

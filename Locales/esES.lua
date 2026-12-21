@@ -12025,3 +12025,7 @@ L["Type [secs:15] after a word: true once it has held for 15 seconds."] = "Escri
 L["its dungeon quest tracker windows"] = "sus ventanas de seguimiento de misiones de mazmorra"
 L["its dungeon run tracker"] = "su seguimiento de la mazmorra"
 L["the dropdowns have no [secs:n]"] = "las listas desplegables no tienen [secs:n]"
+
+-- What's new: the gains card
+L["Gains card"] = "Tarjeta de ganancias"
+L["One line at the bottom of the screen sums up what you got once you're done: loot, money, skill, reputation and experience. Off until you turn it on."] = "Una línea en la parte inferior de la pantalla resume lo que has conseguido cuando terminas: botín, dinero, habilidad, reputación y experiencia. Desactivada hasta que la actives."

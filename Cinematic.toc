@@ -218,6 +218,7 @@ Visions\CombatSoundRules.lua
 Visions\CombatVision.lua
 Visions\Cards.lua
 Visions\CardsPage.lua
+Visions\GainsCard.lua
 Visions\Recap.lua
 Visions\ZoneCard.lua
 Visions\CardMoments.lua

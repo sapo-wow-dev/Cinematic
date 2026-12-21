@@ -222,6 +222,7 @@ Visions\CombatSoundRules.lua
 Visions\CombatVision.lua
 Visions\Cards.lua
 Visions\CardsPage.lua
+Visions\GainsCard.lua
 Visions\Recap.lua
 Visions\ZoneCard.lua
 Visions\CardMoments.lua
@@ -635,6 +636,8 @@ Dev\ProfilerBoxTest.lua
 Dev\EuiBarCapsTest.lua
 Dev\EuiPortraitTest.lua
 Dev\QuickCamsTest.lua
+Dev\GainsCardTest.lua
+Dev\GainsFlowProbeTest.lua
 Dev\LayoutGroupsTest.lua
 Dev\FollowRowTest.lua
 Dev\RadialProbeTest.lua

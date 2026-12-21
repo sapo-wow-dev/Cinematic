@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-21", page = "Card Gains", title = "Gains card",
+		text = "One line at the bottom of the screen sums up what you got once you're done: loot, money, skill, " ..
+			"reputation and experience. Off until you turn it on." },
 	{ date = "2026-12-19", page = "Addon Support", client = "forever", title = "DungeonJournal support",
 		text = "DungeonJournal's quest trackers, run tracker and arrow now hide in CineMode, each with its own row on " ..
 			"the Addons page." },
