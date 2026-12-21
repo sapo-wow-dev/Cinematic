@@ -34,7 +34,100 @@ local function Report(r, list, label)
 	table.sort(keys)
 	r:Log(("%s: %d tainted field(s), %d by Cinematic"):format(label, #keys, ours))
 	for i = 1, math.min(#keys, 80) do r:Log(("    %s  (by %s)"):format(keys[i], list[keys[i]])) end
+	if r.charInfo then -- (the control step: fields of ours are what it expects, so no verdict)
+		r:Log(label .. ": INFO, the control: fields by Cinematic are expected here")
+		return
+	end
 	r:Verdict(ours == 0, label .. ": no bar, spellbook or micro button field written by Cinematic")
+end
+
+-- What the character window's OnShow reads (Camelot/CharacterFrame.lua:710-735):
+-- its frames, the player's and pet's bars, the micro buttons, the window manager.
+local CHAR_ROOTS = { "CharacterFrame", "PaperDollFrame", "PlayerFrame", "PetFrame", "PetFrameHealthBar",
+	"PetFrameManaBar", "CharacterMicroButton", "MicroMenu", "FramePositionDelegate", "UIPanelWindows",
+	"GameMenuFrame", "SettingsPanel", "PlayerSpellsFrame" }
+local CHAR_GLOBALS = { "UpdateMicroButtons", "PlayerFrame_GetHealthBar", "PlayerFrame_GetManaBar",
+	"PlayerFrame_GetAlternatePowerBar", "UnitPVPName", "ShowUIPanel", "HideUIPanel", "ToggleCharacter",
+	"PlaySound", "FrameUtil" }
+local function CharScan()
+	if type(issecurevariable) ~= "function" then return nil end
+	local list, seen = {}, {}
+	local function Walk(t, path, depth)
+		if seen[t] or depth < 1 then return end
+		seen[t] = true
+		pcall(function()
+			for key, value in pairs(t) do
+				local name = path .. (type(key) == "string" and ("." .. key) or ("[" .. tostring(key) .. "]"))
+				if type(key) == "string" then
+					local ok, secure, who = pcall(issecurevariable, t, key)
+					if ok and not secure then list[name] = tostring(who or "?") end
+				end
+				if type(value) == "table" and not (issecretvalue and issecretvalue(value)) then
+					Walk(value, name, depth - 1)
+				end
+			end
+		end)
+	end
+	for _, name in ipairs(CHAR_GLOBALS) do
+		local ok, secure, who = pcall(issecurevariable, name)
+		if ok and not secure then list["_G." .. name] = tostring(who or "?") end
+	end
+	for _, name in ipairs(CHAR_ROOTS) do
+		local t = _G[name]
+		if type(t) == "table" then Walk(t, name, 2) end
+	end
+	-- (The player's bars the OnShow gets through functions, not names.)
+	for _, getter in ipairs({ "PlayerFrame_GetHealthBar", "PlayerFrame_GetManaBar" }) do
+		local ok, bar = pcall(_G[getter] or function() end)
+		if ok and type(bar) == "table" then Walk(bar, getter .. "()", 2) end
+	end
+	-- (The window manager's slots: a slot set to nil is gone from pairs.)
+	if type(_G.FramePositionDelegate) == "table" then
+		for _, key in ipairs({ "left", "center", "right", "doublewide", "fullscreen" }) do
+			local ok, secure, who = pcall(issecurevariable, _G.FramePositionDelegate, key)
+			if ok and not secure then list["FramePositionDelegate." .. key .. " (slot)"] = tostring(who or "?") end
+		end
+	end
+	return list
+end
+
+-- The fields new since `base`, reported (Report's verdict, only those); returns the new full scan.
+local function CharNew(r, base, label)
+	local now = CharScan() or {}
+	local fresh = {}
+	for path, who in pairs(now) do
+		if not base[path] then fresh[path] = who end
+	end
+	Report(r, fresh, label .. " (new since the step before)")
+	return now
+end
+
+-- The TextStatusBar.lua:110 errors so far, and the newest one's own frames (the kit
+-- merges the same message, so only the newest stack is kept: read it after each
+-- action). Which call came from the open (ShowStatusBarText), the close
+-- (HideStatusBarText) or something else. (Run 2's x4 were all read as "the
+-- control's" with only the first stack seen: the close's, not the open's.)
+local function Compare110()
+	local n, stack = 0, nil
+	for _, entry in ipairs(ns.DevErrorEntries and ns.DevErrorEntries() or {}) do
+		if type(entry.message) == "string" and entry.message:find("TextStatusBar.lua:110", 1, true) then
+			n = n + (entry.count or 1)
+			stack = entry.stack
+		end
+	end
+	return n, stack
+end
+local function Said110(r, label, before)
+	local n, stack = Compare110()
+	local kinds = {}
+	for line in tostring(stack or ""):gmatch("[^\n]+") do
+		local fn = line:match("in function '([^']+)'") or line:match("CharacterFrame%.lua%]?:(%d+)")
+		if fn and (fn:find("StatusBarText") or fn:find("^%d+$") or fn == "SetUIPanel" or fn == "ShowUIPanel"
+			or fn == "HideUIPanel" or fn == "ToggleCharacter") then kinds[#kinds + 1] = fn end
+	end
+	r:Log(("%s: %d new TextStatusBar.lua:110 error(s) (newest by %s)"):format(label, n - (before or 0),
+		#kinds > 0 and table.concat(kinds, " < ") or "no stack kept"))
+	return n
 end
 
 -- The game keeps its own copy of some settings (Blizzard_SharedXMLBase
@@ -70,7 +163,7 @@ end
 ns.TestKit.Define({
 	name = "bartaint", key = "barTaintTest", title = "Action bars: fields we tainted",
 	about = "opening the spellbook in a fight blocked every action bar call as ours: which bar or spellbook field we wrote",
-	settings = {},
+	settings = { "loadQoL", "handleQuality", "talentLink", "talentCalc", "reloadKeepWindows", "dragPanels" },
 	cvars = { "threatShowNumeric", "threatWarning" },
 	putBack = function(extra)
 		if extra[THREAT] == nil then return end
@@ -218,6 +311,216 @@ ns.TestKit.Define({
 				book = function() return PlayerSpellsFrame and PlayerSpellsFrame:IsShown() end,
 				cineMode = function() return ns.IsCineModeOn() end,
 			})
+		end },
+		-- Player report 2026-12-21 (B115, Forever): their own character key gave 52x
+		-- TextStatusBar.lua:110 "compare a secret number, tainted by Cinematic". The
+		-- window's OnShow (Camelot/CharacterFrame.lua:710) reads the panel
+		-- manager, the micro buttons and the player's bars before :729. Each
+		-- step does what one of our features does from our code, out of a
+		-- fight, and scans what that read for fields we wrote (new since the
+		-- step before). The last asks for your own character key, one press,
+		-- and counts the TextStatusBar errors. No known fix yet: the
+		-- verdicts only name which step first leaves a field ours.
+		{ key = "charscan", title = "the character window's roots: scan and setup (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			r:Verdict(Control(r), "control: the scan sees a field we wrote as tainted")
+			r:Fields("setup", {
+				talentLink = function() return ns.Setting("talentLink") end,
+				talentCalc = function() return ns.Setting("talentCalc") end,
+				reloadKeepWindows = function() return ns.Setting("reloadKeepWindows") end,
+				dragPanels = function() return ns.Setting("dragPanels") end,
+				centerPanels = function() return ns.Setting("centerPanels") end,
+				gamepadUI = function() return ns.IsGamePadOn and ns.IsGamePadOn() end,
+				characterShown = function() return CharacterFrame and CharacterFrame:IsShown() end,
+			})
+			local list = CharScan()
+			if not list then return r:Skip("no issecurevariable on this client") end
+			r.charBase = list
+			Report(r, list, "the character window's roots at the start")
+		end },
+		{ key = "charsettings", title = "open and close our settings as our code does (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not r.charBase then return r:Skip("no scan to compare with (charscan first)") end
+			pcall(ns.OpenOptions)
+			r:Sleep(1)
+			if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
+			r:Sleep(0.5)
+			r.charBase = CharNew(r, r.charBase, "after our settings opened and closed")
+		end },
+		{ key = "chartalents", title = "show and hide the talents window from our code, as the Talent buttons do (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not r.charBase then return r:Skip("no scan to compare with (charscan first)") end
+			if not _G.PlayerSpellsFrame and _G.PlayerSpellsFrame_LoadUI then pcall(_G.PlayerSpellsFrame_LoadUI) end
+			local frame = _G.PlayerSpellsFrame or _G.PlayerTalentFrame or _G.TalentFrame
+			if not frame then return r:Skip("no talents window on this client") end
+			pcall(ShowUIPanel, frame)
+			r:Sleep(1)
+			pcall(HideUIPanel, frame)
+			r:Sleep(0.5)
+			r.charBase = CharNew(r, r.charBase, "after the talents window shown and hidden by us")
+		end },
+		{ key = "chargamemenu", title = "show and hide the Game Menu as the Menu Wheel's slot does (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not (r.charBase and GameMenuFrame) then return r:Skip("no scan to compare with, or no Game Menu") end
+			pcall(ShowUIPanel, GameMenuFrame)
+			r:Sleep(1)
+			pcall(HideUIPanel, GameMenuFrame)
+			r:Sleep(0.5)
+			r.charBase = CharNew(r, r.charBase, "after the Game Menu shown and hidden by us")
+		end },
+		{ key = "charkey", title = "press your own character key once (your one action)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if CharacterFrame and CharacterFrame:IsShown() then
+				r:WaitFor("Close the character window first.", { check = function() return not CharacterFrame:IsShown() end })
+			end
+			local function Count()
+				local n = 0
+				for _, entry in ipairs(ns.DevErrorEntries and ns.DevErrorEntries() or {}) do
+					if type(entry.message) == "string" and entry.message:find("TextStatusBar.lua:110", 1, true) then
+						n = n + (entry.count or 1)
+					end
+				end
+				return n
+			end
+			local before = Count()
+			r:WaitFor("Press your own character key (not the micro button, not the Menu Wheel). Then leave the window open.",
+				{ check = function() return CharacterFrame and CharacterFrame:IsShown() end })
+			r:Sleep(1.5)
+			r:Shot("character window by your key")
+			local errors = Count() - before
+			r:Log(("TextStatusBar.lua:110 errors from the key: %d"):format(errors))
+			r.charBase = CharNew(r, r.charBase or {}, "with the character window open from your key")
+			r:Verdict(errors == 0, "the character key opened the window with no secret-compare error after our settings, talents and Game Menu opens")
+		end },
+		-- Run 1 (q0ea6) was clean but the Quality of life page was OFF (handleQuality is
+		-- off in every profile), so talentLink, talentCalc, reloadKeepWindows and
+		-- dragPanels read false and their code never ran. Run 2: the page and those
+		-- features on (put back at the end), their own entry points where we can call
+		-- them, then the same key press, then the one call known to taint
+		-- (ToggleCharacter from our code, what Reload.lua's restore does) as the
+		-- control: its key press should give the player's error.
+		-- Run 2 (qc397): Quality of Life was left out in the test profile (loadQoL off:
+		-- qolLoaded=false, no ToggleTalentCalc), so charqol failed its setup check.
+		-- charload loads it first, one Reload (put back at the end, as the wheel
+		-- test does), and charqol then needs it.
+		{ key = "charload", title = "Quality of Life loaded (one Reload if it is left out)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if ns.ModuleLoaded and ns.ModuleLoaded("qol") then return r:Log("Quality of Life already loaded") end
+			r:Set("loadQoL", true)
+			r:WaitFor("Click Reload, to load Quality of Life (switched off again at the end).",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "charqol", title = "turn the Quality of life page and its window features on, scan (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not (ns.ModuleLoaded and ns.ModuleLoaded("qol")) then
+				return r:Abort("Quality of Life not loaded (charload first): none of its features exist")
+			end
+			for _, key in ipairs({ "handleQuality", "talentLink", "talentCalc", "reloadKeepWindows", "dragPanels" }) do
+				r:Set(key, true)
+			end
+			r:Sleep(0.5)
+			r:Fields("setup now", {
+				handleQuality = function() return ns.Setting("handleQuality") end,
+				talentLink = function() return ns.Setting("talentLink") end,
+				talentCalc = function() return ns.Setting("talentCalc") end,
+				reloadKeepWindows = function() return ns.Setting("reloadKeepWindows") end,
+				dragPanels = function() return ns.Setting("dragPanels") end,
+				qolLoaded = function() return ns.ModuleLoaded and ns.ModuleLoaded("qol") end,
+				calcCall = function() return type(ns.ToggleTalentCalc) end,
+				-- (The Menu wheel's character slot: with an OnClick on the game's button the wheel clicks it, secure; without, our ToggleCharacter, MenuWheel.lua:550.)
+				charMicroOnClick = function() return _G.CharacterMicroButton and _G.CharacterMicroButton:GetScript("OnClick") ~= nil end,
+				gamepadUI = function() return ns.IsGamePadOn and ns.IsGamePadOn() end,
+			})
+			r:Verdict(ns.Setting("talentCalc") and ns.Setting("dragPanels") and ns.Setting("reloadKeepWindows"),
+				"the features read ON now (else this run tests nothing)")
+			r.charBase = CharScan()
+			if not r.charBase then return r:Skip("no issecurevariable on this client") end
+			Report(r, r.charBase, "the character window's roots with the features on")
+		end },
+		{ key = "chartalcalc", title = "Talent calculator opened, then Back to talents as its button does (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not r.charBase then return r:Skip("no scan to compare with (charqol first)") end
+			if not ns.ToggleTalentCalc then return r:Skip("no Talent calculator on this client") end
+			ns.ToggleTalentCalc()
+			r:Sleep(1)
+			r.charBase = CharNew(r, r.charBase, "after the Talent calculator opened")
+			-- (BackToTalents, TalentCalc.lua:996: the calculator hides, then the class talents tab opens.)
+			pcall(ns.ToggleTalentCalc)
+			if _G.PlayerSpellsUtil and _G.PlayerSpellsUtil.OpenToClassTalentsTab then
+				pcall(_G.PlayerSpellsUtil.OpenToClassTalentsTab)
+			elseif _G.PlayerSpellsFrame then
+				pcall(ShowUIPanel, _G.PlayerSpellsFrame)
+			end
+			r:Sleep(1)
+			r:Shot("talents opened by Back to talents")
+			if _G.PlayerSpellsFrame and _G.PlayerSpellsFrame:IsShown() then pcall(HideUIPanel, _G.PlayerSpellsFrame) end
+			r:Sleep(0.5)
+			r.charBase = CharNew(r, r.charBase, "after Back to talents opened and closed the talents window")
+		end },
+		{ key = "charkey2", title = "press your own character key once more, features on (your one action)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if CharacterFrame and CharacterFrame:IsShown() then
+				r:WaitFor("Close the character window first.", { check = function() return not CharacterFrame:IsShown() end })
+			end
+			local function Count()
+				local n = 0
+				for _, entry in ipairs(ns.DevErrorEntries and ns.DevErrorEntries() or {}) do
+					if type(entry.message) == "string" and entry.message:find("TextStatusBar.lua:110", 1, true) then
+						n = n + (entry.count or 1)
+					end
+				end
+				return n
+			end
+			local before = Count()
+			r:WaitFor("Press your own character key (not the micro button, not the Menu Wheel). Then leave the window open.",
+				{ check = function() return CharacterFrame and CharacterFrame:IsShown() end })
+			r:Sleep(1.5)
+			local errors = Count() - before
+			Said110(r, "your key, features on", before)
+			r:Log(("TextStatusBar.lua:110 errors from the key: %d"):format(errors))
+			r.charBase = CharNew(r, r.charBase or {}, "with the character window open from your key, features on")
+			r:Verdict(errors == 0, "the character key gave no secret-compare error with the Quality of life features on")
+		end },
+		{ key = "chartoggle", title = "the control: ToggleCharacter from our code as the reload restore does, then your key (your one action)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if CharacterFrame and CharacterFrame:IsShown() then pcall(HideUIPanel, CharacterFrame) end
+			r:Sleep(0.5)
+			local function Count()
+				local n = 0
+				for _, entry in ipairs(ns.DevErrorEntries and ns.DevErrorEntries() or {}) do
+					if type(entry.message) == "string" and entry.message:find("TextStatusBar.lua:110", 1, true) then
+						n = n + (entry.count or 1)
+					end
+				end
+				return n
+			end
+			local base = CharScan() or {}
+			local before = Count()
+			-- (Reload.lua:18's open, and its Restore after a reload.)
+			pcall(ToggleCharacter, "PaperDollFrame")
+			r:Sleep(1)
+			local ours = Count() - before
+			Said110(r, "our ToggleCharacter (the open)", before)
+			r:Log(("TextStatusBar.lua:110 errors from our own ToggleCharacter: %d"):format(ours))
+			r:Shot("character window opened by our ToggleCharacter")
+			r.charInfo = true
+			local after = CharNew(r, base, "after our own ToggleCharacter")
+			r.charInfo = nil
+			local beforeClose = Count()
+			pcall(HideUIPanel, CharacterFrame)
+			r:Sleep(0.5)
+			Said110(r, "our HideUIPanel (the close)", beforeClose)
+			before = Count()
+			r:WaitFor("Now press your own character key once more (the window is closed). Then leave it open.",
+				{ check = function() return CharacterFrame and CharacterFrame:IsShown() end })
+			r:Sleep(1.5)
+			local keyErrors = Count() - before
+			Said110(r, "your key (the open)", before)
+			r:Log(("TextStatusBar.lua:110 errors from your key after our ToggleCharacter: %d"):format(keyErrors))
+			local last = CharNew(r, after, "with the window open from your key, after our ToggleCharacter")
+			-- (Not a pass or fail of ours: it is the control. Errors here = the player's error reproduced by that call.)
+			r:Verdict(true, ("control, INFO: our ToggleCharacter %d error(s), your key after it %d error(s); a /reload clears it"):format(ours, keyErrors))
+			if last and ours + keyErrors > 0 then r:Log("the player's error shape reproduced by a ToggleCharacter from our code") end
 		end },
 		-- (No gamepad = on/off for it: the copy is kept the same way in both.)
 		{ key = "threatcvar", title = "the threat percent setting written by us (target yourself if asked)", proven = "q8c32 2026-12-12 3/3", run = function(r)

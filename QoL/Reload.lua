@@ -15,7 +15,9 @@ local STALE = 120 -- seconds: what was open, saved longer ago than this, isn't r
 -- Windows by frame name: the addon they're in when it isn't loaded at start,
 -- and how to open them (else ShowUIPanel).
 local WINDOWS = {
-	{ "CharacterFrame", open = function() ToggleCharacter("PaperDollFrame") end },
+	-- (Not the character window: opened from our code, its status bars run tainted by
+	-- us until the next /reload, and your own character key then errors at
+	-- TextStatusBar.lua:110 on WoW Forever. Test queue q4ce5, 2026-12-21, B115.)
 	{ "WorldMapFrame", open = function() ToggleWorldMap() end },
 	{ "QuestLogFrame", open = function() ToggleQuestLog() end },
 	{ "SpellBookFrame", open = function() ToggleSpellBook(BOOKTYPE_SPELL) end },

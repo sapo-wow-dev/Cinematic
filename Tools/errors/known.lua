@@ -132,11 +132,13 @@ return {
       pattern = "a test opening a game window for a player's action by calling the game's toggle itself",
     },
     dont = "Never open the character window (or another game window that shows unit values) from our code; to stand in for a window, open our own settings (ns.OpenOptions).",
-    -- (Allowed: the Menu wheel's and the reload list's, opened by the player's
-    -- click through our code: whether those run tainted too is NOT KNOWN yet;
-    -- MouseWordsTest's, another test that needs the character window itself.)
+    -- (Allowed: the Menu wheel's, which only runs where the game's micro button has
+    -- no click of its own (Forever's has one, q4ce5); MouseWordsTest's, another test
+    -- that needs the character window itself. The reload restore's was TAINTING
+    -- (q4ce5: our open, then the player's own key errors until /reload, B115): taken out
+    -- 2026-12-21, so QoL/Reload.lua is no longer allowed to call it.)
     check = { pattern = [[ToggleCharacter\(]],
-      allow = { "QoL/MenuWheel.lua", "QoL/Reload.lua", "Dev/MouseWordsTest.lua" } },
+      allow = { "QoL/MenuWheel.lua", "Dev/MouseWordsTest.lua" } },
     fix = "2026-12-16: mlwindow opens our settings window instead. Mouse Look itself opens no window",
     engine = { "forever.taint.character-window-from-addon" },
     -- (2026-12-20, run q9221: the same error from /cine debug radialprobe, whose picks on the forced gamepad

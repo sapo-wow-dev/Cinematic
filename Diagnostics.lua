@@ -870,6 +870,18 @@ local function Summary()
 	if ScreenSize then width, height = ScreenSize() end
 	add(("client: %s, %d fps now, screen %sx%s, ui scale %.2f"):format(tostring(ns.CLIENT),
 		math.floor((GetFramerate() or 0) + 0.5), tostring(width), tostring(height), UIParent:GetEffectiveScale()))
+	-- (Gamepad mode, for every report: the gamepad UI shown (Forever), the game's
+	-- last word on the pad being the input in use, and GamePadEnable, which is 1
+	-- on Forever with the gamepad UI off, so it alone doesn't say. Once per log.)
+	do
+		local okUi, ui = pcall(function() return ns.IsGamePadOn and ns.IsGamePadOn() end)
+		local okEnable, enable = pcall(GetCVarBool, "GamePadEnable")
+		add(("gamepad: UI %s, pad in use %s (%d changes), GamePadEnable %s"):format(
+			okUi and (ui and "on" or "off") or (ns.isRetail and "none on retail" or "?"),
+			ns.PadCameraActive and (ns.PadCameraActive() and "yes" or "no") or "?",
+			ns.PadCameraChanges and ns.PadCameraChanges() or 0,
+			okEnable and (enable and "on" or "off") or "?"))
+	end
 	-- (A Mac's camera notch: the game's Notch Mode, its calls' raw answers and
 	-- where Card Vision reads it, ns.NotchRect. Only with a notched screen.)
 	if ns.NotchPresent and ns.NotchPresent() then

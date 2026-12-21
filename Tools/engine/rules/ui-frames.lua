@@ -878,7 +878,7 @@ return {
     fails = { "ToggleCharacter(\"PaperDollFrame\") from addon code" },
     status = "tested",
     tested = "2026-12-16",
-    proof = "/cine debug freelook step mlwindow, queue q4550: opened and closed once, 2 errors at TextStatusBar.lua:110 tainted by CinematicDev",
+    proof = "/cine debug freelook step mlwindow, queue q4550: opened and closed once, 2 errors at TextStatusBar.lua:110 tainted by CinematicDev. Also q qc397 (bartaint chartoggle, 2026-12-21): the taint stays: our open leaves CharacterFrame.selectedTab, .activeSubframe, PlayerFrame.healthbar.lockShow and 7 PaperDollFrame.CharacterModelScene fields ours, and the player's OWN character key after it errors again at :110 until a /reload (the player's B115 report)",
     source = "Tools/tests/free-look.md",
   },
   {

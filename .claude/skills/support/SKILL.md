@@ -25,7 +25,9 @@ the user says so.**
 - Pull out what's given: **client** (WoW Forever, retail, Classic Era),
   **Cinematic version**, **other addons** (and their versions), what they did,
   what they expected, what they saw. A pasted `/cine log` has all of it: its
-  first lines are the setup summary (version, game build, client, changed
+  first lines are the setup summary (version, game build, client, a `gamepad:`
+  line (UI on/off, pad in use, GamePadEnable; added 2026-12-21, older logs
+  lack it: ask), changed
   settings, other addons, errors this session).
 - What's missing and could change the answer: ask. Either one short question
   to the user, or a line in the draft reply asking the player (almost always
