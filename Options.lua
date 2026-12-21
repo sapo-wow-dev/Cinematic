@@ -11878,6 +11878,12 @@ function PageMakers.CreateCombatPanel()
 		local hudList, MakeHudList -- (and under it, every icon of the hub and its tabs, as cards)
 		local function Layout()
 			SectionState.Restore(picked)
+			-- (A party that follows the raid rows has no tab of its own: a way in
+			-- to it, a search's hit or a saved tab, goes to Party & Raid.)
+			if (picked.open == "party" or picked.open == "rsparty") and ns.GroupFrames.Shared() then
+				SectionState.Save(picked, "raid")
+				if content:IsVisible() and ns.ShowHubPage("HUD:raid") then return end
+			end
 			-- (The HUD icon: its switch and note, no section.)
 			local hud = picked.open == "hud"
 			if hudNote then hudNote:SetShown(hud) end
@@ -11934,7 +11940,10 @@ function PageMakers.CreateCombatPanel()
 				end
 			end
 			local addon, gameKept = ns.PartyStandIn()
-			if other and addon and not gameKept then other = nil end
+			-- (The other kind only while an addon and the game both draw party
+			-- frames: otherwise the first switch on the card turns one into the
+			-- other, and its rows come with it.)
+			if other and not (addon and gameKept) then other = nil end
 			if other then
 				if not otherLine then
 					otherLine = ns.PanelButton(content)
@@ -12029,6 +12038,13 @@ function PageMakers.CreateCombatPanel()
 				end
 			end
 			ShowTab(shown)
+			-- (Party & Raid's tabs, one or two: read again, as the game's setting
+			-- can change with the page up.)
+			local mine = IconOf(tabs[shown].sections[1].key)
+			if mine and mine.tabs == "party" and content.pageTabs then
+				content.pageTabs.Show(mine.tabIndex or 1)
+				ns.GroupFrames.strip = content.pageTabs -- (for /cine debug groupcards)
+			end
 			if PlaceTop then PlaceTop() end -- (the tabs' rows, measured again as they're shown)
 			panel:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMLEFT", above.width + 6 - inset, -12)
 			FitContentHeight(content)
@@ -12355,8 +12371,8 @@ function PageMakers.CreateCombatPanel()
 			frame.openSection = section.body.openSection
 			local same
 			if page == "rsparty" then
-				same = Check(content, "raidStylePartySame", L["Use the In a raid rows"],
-					L["Raid-style party frames use the In a raid rows, and have none of their own."], function(value)
+				same = Check(content, "raidStylePartySame", L["Use the Raid rows"],
+					L["Raid-style party frames use the Raid rows, and have none of their own."], function(value)
 					ns.GetDB().raidStylePartySame = value
 					if not value then
 						CopyRaidRows()
@@ -12364,44 +12380,14 @@ function PageMakers.CreateCombatPanel()
 					Refresh()
 					Layout() -- (its grid folds away while ticked)
 				end)
-				-- (Right after its heading (past the "?"'s room), its words right
-				-- of the box. Hidden with its tab.)
+				-- (No box in the heading any more: the card's second switch, Separate
+				-- settings for the party, is this setting turned round. The box stays
+				-- made, hidden, as the setting's own control.)
 				same:SetParent(frame)
-				local text = same.Text or same.text
-				same:SetPoint("LEFT", after, "RIGHT", 8, 0)
-				text:ClearAllPoints()
-				text:SetPoint("LEFT", same, "RIGHT", 2, 1)
-				-- ("raid frames" a link to the Raid tab, 2026-11-17: the words split,
-				-- "Same as" still the box's own. Search keeps the whole label.)
-				text:SetText(L["Use the"])
-				local link = CreateFrame("Button", nil, frame)
-				link:SetFrameLevel(same:GetFrameLevel() + 2)
-				local words = link:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				words:SetText(L["In a raid"])
-				words:SetTextColor(0.45, 0.75, 1)
-				words:SetPoint("LEFT")
-				local underline = link:CreateTexture(nil, "OVERLAY")
-				underline:SetColorTexture(0.45, 0.75, 1, 0.6)
-				underline:SetHeight(1)
-				underline:SetPoint("TOPLEFT", words, "BOTTOMLEFT", 0, -1)
-				underline:SetPoint("TOPRIGHT", words, "BOTTOMRIGHT", 0, -1)
-				link:SetSize(words:GetStringWidth() + 2, 16)
-				link:SetPoint("LEFT", text, "RIGHT", 4, 0)
-				link.searchSkip = true
-				Tooltip(link, L["Opens the In a raid tab."])
-				local tail = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				tail:SetText(L["rows"])
-				tail:SetPoint("LEFT", link, "RIGHT", 3, 0)
-				tail.searchSkip = true
-				link:HookScript("OnEnter", function() words:SetTextColor(0.7, 0.9, 1) end)
-				link:HookScript("OnLeave", function() words:SetTextColor(0.45, 0.75, 1) end)
-				link:SetScript("OnClick", function()
-					for _, each in ipairs(sections) do
-						if each.key == "raid" then return Pick(each) end
-					end
-				end)
-				same.raidLink = link
-				same.searchEdges.right = tail -- (a search's highlight over all its words)
+				same.searchSkip = true
+				same:Hide()
+				same.Show = same.Hide
+				same.SetShown = same.Hide
 			end
 			-- (The party and raid sections: a card each, In a party and In a
 			-- raid: who draws the frames and one Show pick over the rows, the
@@ -12413,6 +12399,23 @@ function PageMakers.CreateCombatPanel()
 					changed = function()
 						Refresh()
 						Layout()
+					end,
+					ownRows = OwnPartyRows,
+					-- (The second switch: on gives the party rows of its own, copied
+					-- from the raid's, as unticking the old box did.)
+					separate = function(value)
+						ns.GetDB().raidStylePartySame = not value
+						if value then CopyRaidRows() end
+						Refresh()
+						Layout()
+					end,
+					-- (A pick takes the page along: Party & Raid while shared, else the
+					-- party's own tab.)
+					go = function()
+						local key = ns.GroupFrames.Shared() and "raid" or ns.GroupFrames.PartyPage()
+						for _, each in ipairs(sections) do
+							if each.key == key then return Pick(each) end
+						end
 					end,
 					off = function()
 						local key = ns.SHOW_IN_SWITCH[page]
@@ -12480,7 +12483,7 @@ function PageMakers.CreateCombatPanel()
 				-- opened from its line. folded: Same as raid frames ticked.)
 				section.Fit = function(primary, folded)
 					section.title:SetText(not primary and section.heading
-						or kind == "raid" and L["In a raid"] or L["In a party"])
+						or kind == "raid" and (ns.GroupFrames.Shared() and L["Party & Raid"] or L["Raid"]) or L["Party"])
 					section.body:SetShown(primary or not folded)
 					section.card:SetShown(primary)
 					if primary then
@@ -13908,6 +13911,10 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 	local function Show(picked)
 		tabs.picked = picked
 		if ns.FavoriteStarsPaint then ns.FavoriteStarsPaint() end -- (Favorites.lua: where you are changed)
+		for i, each in ipairs(list) do
+			if each.gone then tabs[i]:SetShown(not each.gone()) end
+			if each.rename then tabs[i]:SetText(each.rename()) end
+		end
 		Rows()
 		if segBar then
 			-- (Look D's bar: the tabs in a row inside its ground, from the base's top left.)

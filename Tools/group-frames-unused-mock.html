@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Party & Raid: a page that isn't in use (mock)</title>
+<style>
+body{margin:0;background:#101012;font:12px "Palatino Linotype",Georgia,serif;color:#e8e8e8;padding:16px}
+h2{font:bold 13px Arial;color:#ccc;margin:18px 0 6px}
+.win{width:700px;background:#1a1a1a;border:2px solid #4a4a4a;padding:14px 14px 16px}
+.crumb{color:#ffd100;font-size:12px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.crumb i{color:#777;font-style:normal}.crumb span{color:#fff}
+.sw{display:inline-block;width:30px;height:14px;border-radius:7px;background:#2fa84f;position:relative;vertical-align:middle}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:5px;background:#fff}
+.sw.off{background:#555}.sw.off:after{right:auto;left:2px}
+.tabs{display:flex;gap:3px;border-bottom:1px solid #666;margin-top:6px}
+.tab{border:1px solid #666;border-bottom:none;background:#141414;padding:4px 9px;color:#ffd100;font-size:11px;display:flex;align-items:center;gap:6px;margin-bottom:-1px}
+.tab.on{background:#1f1f1f;border-color:#ffd100;border-bottom-color:#1f1f1f}
+.tab.dim{color:#999}
+.tab small{color:#999;font-size:9px}
+.body{border:1px solid #666;border-top:none;background:#1f1f1f;padding:12px;margin-top:-1px}
+.card{border:1px solid #5a5a5a;padding:10px 12px;background:#202020}
+.title{color:#ffd100;font-size:13px;display:flex;align-items:center;gap:8px}
+.q{display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;border-radius:7px;background:#4a4a4a;color:#bbb;font:10px Arial}
+.same{color:#fff;font-size:11px;display:flex;align-items:center;gap:5px;margin-top:10px}
+.link{color:#73bfff;text-decoration:underline}
+.by{color:#ddd;font-size:11px;margin-top:5px}
+.unused{color:#ffb060;font-size:11px;margin-top:5px}
+.banner{margin-top:8px;border:1px solid #8a5a2a;background:rgba(255,150,60,.08);padding:8px 10px;color:#ffd7b0;font-size:11px;line-height:1.5}
+.banner b{color:#ffb060}
+.game{margin-top:10px;border:1px solid #6b591e;background:rgba(255,209,0,.04);padding:6px 10px 8px}
+.game .cap{color:#ffd100;font-size:10px;margin-bottom:4px}
+.game label{display:flex;align-items:center;gap:6px;color:#fff;font-size:11px}
+.game .st{margin-left:10px;font-size:11px;color:#40e040}
+.other{margin-top:8px;border:1px solid #5a5a5a;padding:4px 8px;color:#ffd100;font-size:11px;text-align:center}
+.dim-block{opacity:.45}
+.note{width:700px;color:#999;font:12px/1.55 Arial;margin-top:6px}
+</style></head><body>
+
+<h2>Now (built, unreleased): one orange line</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party <span class="sw"></span></div><div class="tab">In a raid</div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body"><div class="card">
+  <div class="title">In a party <span class="q">?</span></div>
+  <div class="by">Drawn by the game's raid-style party frames</div>
+  <div class="unused">Not used right now: these frames follow the In a raid rows.</div>
+  <label class="same"><input type="checkbox" checked> Use the <span class="link">In a raid</span> rows</label>
+  <div class="game"><div class="cap">Your game options</div><label><input type="checkbox" checked> Use Raid-Style Party Frames <span class="st">On</span></label></div>
+  <div class="other">+ Settings for the old-style party frames</div>
+ </div></div>
+</div>
+<div class="note">Small, but it sits among five other lines and is easy to read past.</div>
+
+<h2>B: a banner that says what to do, and a tab that looks unused</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party <small>uses In a raid</small></div><div class="tab">In a raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body"><div class="card">
+  <div class="title">In a party <span class="q">?</span></div>
+  <div class="banner"><b>Nothing to set here.</b> Your party uses the game's raid-style frames, which follow the <span class="link">In a raid</span> rows.<br>
+   To give the party its own rows, untick the box below.</div>
+  <label class="same"><input type="checkbox" checked> Use the <span class="link">In a raid</span> rows</label>
+  <div class="game"><div class="cap">Your game options</div><label><input type="checkbox" checked> Use Raid-Style Party Frames <span class="st">On</span></label></div>
+  <div class="other">+ Settings for the old-style party frames</div>
+ </div></div>
+</div>
+<div class="note">The tab itself says "uses In a raid" and its green switch moves to the tab whose rows count, so the strip already tells the story before the page is read. The banner replaces the "Drawn by" line here.</div>
+
+<h2>C: the unused page folds away, only the choice stays</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party <small>uses In a raid</small></div><div class="tab">In a raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body"><div class="card">
+  <div class="title">In a party <span class="q">?</span></div>
+  <label class="same"><input type="checkbox" checked> Party frames use the <span class="link">In a raid</span> rows <span style="color:#999">(go to In a raid to change them)</span></label>
+  <div class="game"><div class="cap">Your game options</div><label><input type="checkbox" checked> Use Raid-Style Party Frames <span class="st">On</span></label></div>
+  <div class="other">+ Settings for the old-style party frames</div>
+ </div></div>
+</div>
+<div class="note">Shortest page. The "Drawn by" line is gone (the sentence in the checkbox says it); the link is the only thing to do.</div>
+<style>
+.ap{padding:18px 8px 6px;text-align:center}
+.ap h3{margin:0;font:600 17px Arial;color:#f2f2f2}
+.ap p{margin:6px auto 0;max-width:430px;font:12px/1.5 Arial;color:#9a9a9a}
+.ap .go{display:inline-block;margin-top:10px;color:#73bfff;font:12px Arial}
+.list{margin:18px auto 4px;max-width:520px;border:1px solid #3a3a3a;border-radius:8px;background:#242424}
+.li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 14px}
+.li+.li{border-top:1px solid #333}
+.li b{display:block;font:13px Arial;color:#eee;font-weight:normal}
+.li small{display:block;font:11px/1.4 Arial;color:#8a8a8a;margin-top:2px}
+.tg{flex:none;width:34px;height:20px;border-radius:10px;background:#444;position:relative}
+.tg:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:8px;background:#fff}
+.tg.on{background:#2fa84f}.tg.on:after{left:16px}
+</style>
+<h2>D: Apple-style: one plain sentence, two switches, nothing else</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party <small>uses In a raid</small></div><div class="tab">In a raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body">
+  <div class="ap">
+   <h3>Your party uses the raid frames</h3>
+   <p>The game draws your party in the raid style, so it follows the settings on the In a raid tab.</p>
+   <span class="go">Open In a raid ›</span>
+  </div>
+  <div class="list">
+   <div class="li"><div><b>Raid-style party frames</b><small>The game's own setting. Turn it off to get the old party frames.</small></div><span class="tg on"></span></div>
+   <div class="li"><div><b>Separate settings for the party</b><small>Give your party its own rows instead of the raid's.</small></div><span class="tg"></span></div>
+  </div>
+ </div>
+</div>
+<div class="note">The page says one thing, in a sentence a stranger can read, and has one link. The two choices are plain switches with a gray line each: no "Your game options" frame, no "Drawn by", no old-style button (turning the first switch off brings the old party frames and their rows back). Turning the first switch asks the same warning as now. With raid-style off, the page is the usual rows page.</div>
+<style>
+.pill{display:inline-block;margin-top:12px;padding:6px 22px;border:1px solid #4d80bf;background:#1f3350;color:#8dcbff;font:13px Arial}
+.chev{color:#6a6a6a;font:20px Arial;flex:none;line-height:1}
+.li.go{cursor:pointer}.li.go b{color:#8dcbff}
+</style>
+<h2>E: the link as a button (what is built now)</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party</div><div class="tab">In a raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body">
+  <div class="ap"><h3>Your party uses the raid frames</h3>
+   <p>The game draws your party in the raid style, so it follows the settings on the In a raid tab.</p>
+   <span class="pill">Open In a raid ›</span></div>
+  <div class="list">
+   <div class="li"><div><b>Raid-style party frames</b><small>The game's own setting. Turn it off to get the old party frames.</small></div><span class="tg on"></span></div>
+   <div class="li"><div><b>Separate settings for the party</b><small>Give your party its own rows instead of the raid's.</small></div><span class="tg"></span></div>
+  </div>
+ </div>
+</div>
+<h2>F: no link above; "In a raid settings" is the last row of the list, with a chevron</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party</div><div class="tab">In a raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body">
+  <div class="ap"><h3>Your party uses the raid frames</h3>
+   <p>The game draws your party in the raid style, so it follows the settings on the In a raid tab.</p></div>
+  <div class="list">
+   <div class="li go"><div><b>Open the In a raid settings</b><small>The rows that decide when your party frames show.</small></div><span class="chev">›</span></div>
+   <div class="li"><div><b>Raid-style party frames</b><small>The game's own setting. Turn it off to get the old party frames.</small></div><span class="tg on"></span></div>
+   <div class="li"><div><b>Separate settings for the party</b><small>Give your party its own rows instead of the raid's.</small></div><span class="tg"></span></div>
+  </div>
+ </div>
+</div>
+<div class="note">E is built now: a filled button under the sentence. F puts the jump first in the list as a row with a chevron, like iOS Settings, so everything you can do on the page is one list and the sentence is only a sentence. In F, with separate settings on, the row goes away (the rows are right there).</div>
+<style>
+.open2{flex:none;padding:5px 16px;border:1px solid #4d80bf;border-radius:5px;background:#1f3350;color:#8dcbff;font:12px Arial}
+.inl{color:#8dcbff;text-decoration:underline;text-underline-offset:2px}
+</style>
+<h2>G: the row has a button on its right, so it reads as something to press</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party</div><div class="tab">In a raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body">
+  <div class="ap"><h3>Your party uses the raid frames</h3>
+   <p>The game draws your party in the raid style, so it follows the settings on the In a raid tab.</p></div>
+  <div class="list">
+   <div class="li"><div><b>Party rows</b><small>Which rows decide when your party frames show.</small></div><span class="open2">Open In a raid ›</span></div>
+   <div class="li"><div><b>Raid-style party frames</b><small>The game's own setting. Turn it off to get the old party frames.</small></div><span class="tg on"></span></div>
+   <div class="li"><div><b>Separate settings for the party</b><small>Give your party its own rows instead of the raid's.</small></div><span class="tg"></span></div>
+  </div>
+ </div>
+</div>
+<h2>H: the link is inside the sentence, underlined like a web link</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party</div><div class="tab">In a raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body">
+  <div class="ap"><h3>Your party uses the raid frames</h3>
+   <p>The game draws your party in the raid style, so it follows the settings on the <span class="inl">In a raid tab</span>.</p></div>
+  <div class="list">
+   <div class="li"><div><b>Raid-style party frames</b><small>The game's own setting. Turn it off to get the old party frames.</small></div><span class="tg on"></span></div>
+   <div class="li"><div><b>Separate settings for the party</b><small>Give your party its own rows instead of the raid's.</small></div><span class="tg"></span></div>
+  </div>
+ </div>
+</div>
+<div class="note">G keeps the list but gives the row a real button on the right, the same blue as E. H has no extra control: the words "In a raid tab" in the sentence are the link, underlined.</div>
+<h2>I: one box. The explanation is the first row, with the button beside it</h2>
+<div class="win">
+ <div class="crumb">Cinematic <i>&gt;</i> Interface <i>&gt;</i> Combat <i>&gt;</i> <span>Party &amp; Raid</span> <span class="sw"></span></div>
+ <div class="tabs"><div class="tab on">In a party</div><div class="tab">In a raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab dim">Style</div></div>
+ <div class="body">
+  <div class="list">
+   <div class="li"><div><b>Your party uses the raid frames</b><small>It follows the settings on the In a raid tab.</small></div><span class="open2">Open In a raid ›</span></div>
+   <div class="li"><div><b>Raid-style party frames</b><small>The game's own setting. Turn it off to get the old party frames.</small></div><span class="tg on"></span></div>
+   <div class="li"><div><b>Separate settings for the party</b><small>Give your party its own rows instead of the raid's.</small></div><span class="tg"></span></div>
+  </div>
+ </div>
+</div>
+<div class="note">Nothing floats above the box. With separate settings on, the first row goes away and the party's own rows show under the two switches.</div>
+</body></html>

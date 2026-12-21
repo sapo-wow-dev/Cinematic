@@ -1,10 +1,11 @@
--- Cinematic: the Party & Raid page's two cards, In a party and In a raid.
--- Which frames draw your group (the game's, raid style or not, or an addon's),
--- which of them are on screen now, the game's own Use Raid-Style Party Frames
--- said and changeable after a warning, and Heal Vision's word about them. The
--- rows themselves are the default Show in rows (Options.lua). Nothing here
--- runs till that page asks: per page layout, roster change and "?" hover,
--- never per frame. (Tools/group-frames-plan.md)
+-- Cinematic: the Party & Raid page's cards, Party and Raid (one, Party & Raid,
+-- while the party follows the raid rows). Which frames draw your group (the
+-- game's, raid style or not, or an addon's), which of them are on screen now,
+-- the game's own Use Raid-Style Party Frames as a pick, asked before it's
+-- changed, and Heal Vision's word about them. The rows themselves are the
+-- default Show in rows (Options.lua). Nothing here runs till that page asks:
+-- per page layout, roster change and "?" hover, never per frame.
+-- (Tools/group-frames-plan.md)
 local _, ns = ...
 local L = ns.L
 
@@ -24,6 +25,14 @@ function Group.PartyPage()
 		return "rsparty"
 	end
 	return "party"
+end
+
+-- Whether the party follows the raid rows: raid-style party frames with no
+-- rows of their own. The page then has one "Party & Raid" tab. (Read as the
+-- page's tabs are shown and laid out.)
+function Group.Shared()
+	local db = ns.GetDB and ns.GetDB()
+	return db ~= nil and db.raidStylePartySame ~= false and Group.PartyPage() == "rsparty"
 end
 
 local function Secret(value)
@@ -130,40 +139,51 @@ end
 -- saved with C_EditMode.SaveLayouts, then put on again with SetActiveLayout
 -- (UpdateLayoutInfo from addon code taints it: rule
 -- forever.editmode.updatelayoutinfo-taints). Run once per click.
-function Group.SetRaidStyle(on)
-	if InCombatLockdown() then return false, "fight" end
-	if EditModeHas() then
-		if Group.PadKeepsRaidStyle() then return false, "pad" end
-		local manager = _G.EditModeManagerFrame
-		if manager:IsShown() then return false, "open" end
-		local info = C_EditMode.GetLayouts()
-		local presets = _G.EditModePresetLayoutManager
-		presets = presets and presets:GetCopyOfPresetLayouts() or {}
-		local layout = info and info.activeLayout and info.layouts[info.activeLayout - #presets]
-		if not layout then return false, "preset" end
-		local want = on and 1 or 0
-		local done
-		for _, system in ipairs(layout.systems) do
-			if system.system == Enum.EditModeSystem.UnitFrame
-				and system.systemIndex == Enum.EditModeUnitFrameSystemIndices.Party then
-				for _, setting in ipairs(system.settings) do
-					if setting.setting == Enum.EditModeUnitFrameSetting.UseRaidStylePartyFrames then
-						setting.value = want
-						done = true
-					end
+-- What stands in the way of writing it, as one of SetRaidStyle's words; or nil
+-- and, with Edit Mode, the layouts and the setting in the active one. Run once
+-- per click.
+local function Find()
+	if InCombatLockdown() then return "fight" end
+	if not EditModeHas() then
+		if HasCVar() then return nil end
+		return "none"
+	end
+	if Group.PadKeepsRaidStyle() then return "pad" end
+	if _G.EditModeManagerFrame:IsShown() then return "open" end
+	local info = C_EditMode.GetLayouts()
+	local presets = _G.EditModePresetLayoutManager
+	presets = presets and presets:GetCopyOfPresetLayouts() or {}
+	local layout = info and info.activeLayout and info.layouts[info.activeLayout - #presets]
+	if not layout then return "preset" end
+	for _, system in ipairs(layout.systems) do
+		if system.system == Enum.EditModeSystem.UnitFrame
+			and system.systemIndex == Enum.EditModeUnitFrameSystemIndices.Party then
+			for _, setting in ipairs(system.settings) do
+				if setting.setting == Enum.EditModeUnitFrameSetting.UseRaidStylePartyFrames then
+					return nil, info, setting
 				end
 			end
 		end
-		if not done then return false, "missing" end
+	end
+	return "missing"
+end
+
+-- Why it can't be written now, or nil: asked before the warning.
+function Group.CantSet()
+	return (Find())
+end
+
+function Group.SetRaidStyle(on)
+	local why, info, setting = Find()
+	if why then return false, why end
+	if setting then
+		setting.value = on and 1 or 0
 		if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
 		C_EditMode.SaveLayouts(info)
 		C_EditMode.SetActiveLayout(info.activeLayout)
 		return true
 	end
-	if HasCVar() then
-		return (pcall(SetCVar, CVAR, on and "1" or "0")), nil
-	end
-	return false, "none"
+	return (pcall(SetCVar, CVAR, on and "1" or "0")), nil
 end
 
 -- (Said when a write didn't happen; the words made when asked, as the locale
@@ -181,70 +201,112 @@ local function WhyNot(word)
 end
 Group.WhyNot = WhyNot
 
--- The card's head, above a section's rows. spec: page, kind ("party" /
--- "raid"), width, Label, Tooltip, changed (lay the page out again), off()
--- (its section switched off). card.heal: Heal Vision's line, placed by the
--- page under the rows (card.healOn says whether it shows).
+local BOX = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }
+
+-- A title and two buttons side by side, the picked one filled. Set(1 or 2,
+-- dim) paints it; a click on the other one calls onPick(its number). The
+-- words that explain each are its tooltip, not on the page.
+local function Picker(parent, Label, title, first, second, tip, onPick)
+	local picker = CreateFrame("Frame", nil, parent)
+	local name = Label(picker, "GameFontHighlightSmall", title)
+	name:SetPoint("LEFT", picker, "LEFT", 0, 0)
+	name.searchSkip = true
+	local x = math.ceil(name:GetStringWidth() or 80) + 8
+	picker.buttons = {}
+	for i, word in ipairs({ first, second }) do
+		local button = CreateFrame("Button", nil, picker, BackdropTemplateMixin and "BackdropTemplate")
+		local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		text:SetPoint("CENTER")
+		text:SetText(word)
+		button.text = text
+		local wide = math.max(60, math.ceil(text:GetStringWidth() or 40) + 22)
+		button:SetSize(wide, 22)
+		button:SetPoint("LEFT", picker, "LEFT", x, 0)
+		x = x + wide - 1 -- (one shared edge)
+		if button.SetBackdrop then button:SetBackdrop(BOX) end
+		button.searchSkip, button.noSettingId = true, true
+		button:SetScript("OnClick", function()
+			if picker.picked ~= i then onPick(i) end
+		end)
+		button:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(title, 1, 1, 1)
+			GameTooltip:AddLine(tip, nil, nil, nil, true)
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		picker.buttons[i] = button
+	end
+	picker:SetSize(x + 1, 22)
+	function picker:Set(picked, dim)
+		self.picked = picked
+		for i, button in ipairs(self.buttons) do
+			local on = i == picked
+			if button.SetBackdropColor then
+				if on then
+					button:SetBackdropColor(0.18, 0.29, 0.42, 1)
+					button:SetBackdropBorderColor(0.3, 0.5, 0.75, 1)
+				else
+					button:SetBackdropColor(0.09, 0.09, 0.09, 1)
+					button:SetBackdropBorderColor(0.33, 0.33, 0.33, 1)
+				end
+			end
+			local shade = dim and 0.45 or (on and 1 or 0.65)
+			button.text:SetTextColor(shade, shade, shade)
+			button:SetEnabled(not dim)
+		end
+		name:SetAlpha(dim and 0.45 or 1)
+	end
+	return picker
+end
+
+-- The card's head, above a section's rows: the two pickers, and an addon's
+-- name where it draws the frames (Tools/party-raid-quiet-mock.html, J). spec:
+-- page, kind ("party" / "raid"), width, Label, Tooltip, changed (lay the page
+-- out again), go() (to the tab a pick leads to), ownRows(), separate(value),
+-- off() (its section switched off). card.heal: Heal Vision's line, placed by
+-- the page under the rows (card.healOn says whether it shows).
 function ns.GroupCard(parent, spec)
 	local card = CreateFrame("Frame", nil, parent)
 	card:SetSize(spec.width, 1)
 	local Label, Tooltip = spec.Label, spec.Tooltip
 
 	local by = Label(card, "GameFontHighlightSmall", "")
-	by:SetWidth(spec.width)
 	by:SetJustifyH("LEFT")
 	by.searchSkip = true
 
-	-- The game's own option, in the faint gold frame the plates' Respect boxes
-	-- have (ns.GameOptionFrame): what the game has now, a click asks first.
-	local game = CreateFrame("Frame", nil, card, BackdropTemplateMixin and "BackdropTemplate")
-	game:SetSize(spec.width, 54)
-	if game.SetBackdrop then
-		game:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-		game:SetBackdropColor(1, 0.82, 0, 0.04)
-		game:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
+	local function Changed()
+		if spec.changed then spec.changed() end
 	end
-	local caption = Label(game, "GameFontNormalSmall", L["Your game options"])
-	caption:SetPoint("TOPLEFT", game, "TOPLEFT", 10, -6)
-	caption.searchSkip = true
-	local check = ns.SkinCheck(CreateFrame("CheckButton", nil, game, "UICheckButtonTemplate"))
-	check:SetSize(22, 22)
-	check:SetPoint("TOPLEFT", game, "TOPLEFT", 12, -27)
-	check.searchSkip, check.noSettingId = true, true
-	local optionName = L["Use Raid-Style Party Frames"]
-	local text = Label(game, "GameFontHighlightSmall", optionName)
-	text:SetPoint("LEFT", check, "RIGHT", 4, 0)
-	text.searchSkip = true
-	local state = Label(game, "GameFontHighlightSmall", "")
-	state:SetPoint("LEFT", text, "RIGHT", 10, 0)
-	state.searchSkip = true
-	check:SetScript("OnClick", function(self)
-		local want = not Group.RaidStyleNow()
-		self:SetChecked(not want) -- (as it is till Accept)
-		if Group.PadKeepsRaidStyle() then return ns.Print(WhyNot("pad")) end
-		ns.AskGameSetting(want
-			and L["This turns the game's Use Raid-Style Party Frames on, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."]
-			or L["This turns the game's Use Raid-Style Party Frames off, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."],
-			function()
-				local ok, why = Group.SetRaidStyle(want)
-				if not ok then ns.Print(WhyNot(why)) end
-				-- (Edit Mode puts a layout on a moment later. Still not so then: it
-				-- has it saved, and takes it at the next reload.)
-				C_Timer.After(1.5, function()
-					if ok and Group.RaidStyleNow() ~= want then
-						ns.ReloadOrAsk(L["Edit Mode has it saved. It shows after a reload."])
-					end
-					if spec.changed then spec.changed() end
+	local style = Picker(card, Label, L["Party frames"], L["Raid style"], L["Classic"],
+		L["The game's own setting for how your party is drawn. Changing it asks first."], function(pick)
+			local want = pick == 1
+			-- (Said at the click: no warning to accept for a change the game won't take.)
+			local cant = Group.CantSet()
+			if cant then return ns.Print(WhyNot(cant)) end
+			ns.AskGameSetting(want
+				and L["This turns the game's Use Raid-Style Party Frames on, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."]
+				or L["This turns the game's Use Raid-Style Party Frames off, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."],
+				function()
+					local ok, why = Group.SetRaidStyle(want)
+					if not ok then ns.Print(WhyNot(why)) end
+					-- (Edit Mode puts a layout on a moment later. Still not so then: it
+					-- has it saved, and takes it at the next reload.)
+					C_Timer.After(1.5, function()
+						if ok and Group.RaidStyleNow() ~= want then
+							ns.ReloadOrAsk(L["Edit Mode has it saved. It shows after a reload."])
+						end
+						Changed()
+						if ok and spec.go then spec.go() end
+					end)
 				end)
-			end)
-	end)
-	check:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(optionName, 1, 1, 1)
-		GameTooltip:AddLine(L["Your own setting, as in the game's Edit Mode."], nil, nil, nil, true)
-		GameTooltip:Show()
-	end)
-	check:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		end)
+	local own = Picker(card, Label, L["Settings"], L["Shared"], L["Separate"],
+		L["Shared: your party follows the raid's rows. Separate: your party has rows of its own."], function(pick)
+			if spec.separate then spec.separate(pick == 2) end
+			if spec.go then spec.go() end
+		end)
+	card.stylePick, card.ownPick = style, own
 
 	-- Heal Vision's word about these frames: a link to its page, shown only
 	-- when it is set up to dim them (ns.HealVisionFramesOn).
@@ -263,48 +325,54 @@ function ns.GroupCard(parent, spec)
 	-- (For /cine debug groupcards.)
 	Group.cards = Group.cards or {}
 	Group.cards[spec.page] = card
-	card.by, card.game, card.gameCheck, card.gameState = by, game, check, state
+	card.by = by
+
+	local function Own() return spec.ownRows and spec.ownRows() or false end
 
 	-- Greyed with the section's switch off (a page's controls: ns's Refresh).
 	function card:Refresh()
-		check:SetEnabled(not spec.off())
+		local dim = spec.off and spec.off() or false
+		style:Set(Group.RaidStyleNow() and 1 or 2, dim)
+		own:Set(Own() and 2 or 1, dim)
 	end
 
 	-- Lays the head out for what's true now.
 	function card:Paint()
-		local y = 0
-		by:ClearAllPoints()
-		by:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -4)
-		by:Show()
+		-- (The pickers on the party's card, and on the raid's while the two are
+		-- one; only while the game draws the party too, as an addon's own frames
+		-- don't use the game's setting.)
+		local _, gameKept = ns.PartyStandIn()
+		local picks = (spec.kind == "party" or Group.Shared())
+			and (not ns.PartyStandIn() or gameKept) and Group.HasRaidStyle() and true or false
+		-- (The second only with the raid-style frames: the old ones have rows of
+		-- their own anyway.)
+		local two = picks and Group.PartyPage() == "rsparty"
+		local y = -4
+		style:SetShown(picks)
+		own:SetShown(two)
+		if picks then
+			style:ClearAllPoints()
+			style:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y - 4)
+			own:ClearAllPoints()
+			own:SetPoint("LEFT", style, "RIGHT", 24, 0)
+			y = y - 34
+		end
+		-- (The game's own frames need no sentence: only an addon's name, or that
+		-- none of the frames we know has your group.)
 		local addon = Group.Drawer(spec.kind)
 		local _, unknown = Group.Now()
 		local words
-		if unknown and not addon and (ns.Flag(IsInRaid()) and "raid" or "party") == spec.kind then
-			words = L["None of the frames Cinematic knows is showing your group."]
-		elseif addon then
-			words = L["Drawn by %s"]:format(addon)
-		elseif spec.page == "rsparty" then
-			words = L["Drawn by the game's raid-style party frames"]
-		elseif spec.kind == "raid" then
-			words = L["Drawn by the game's raid frames"]
-		else
-			words = L["Drawn by the game's party frames"]
+		if addon then
+			words = L["%s frames"]:format(addon)
+		elseif unknown and (ns.Flag(IsInRaid()) and "raid" or "party") == spec.kind then
+			words = L["No known frames show your group"]
 		end
-		by:SetText(words)
-		y = y - 24
-
-		-- (Only the party's, and only while the game draws it too: an addon's
-		-- own frames don't use the game's setting.)
-		local _, gameKept = ns.PartyStandIn()
-		local showGame = spec.kind == "party" and (not ns.PartyStandIn() or gameKept) and Group.HasRaidStyle()
-		game:SetShown(showGame)
-		if showGame then
-			game:ClearAllPoints()
-			game:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
-			local on = Group.RaidStyleNow()
-			check:SetChecked(on)
-			state:SetText(on and ("|cff40e040" .. L["On"] .. "|r") or ("|cffff9060" .. L["Off"] .. "|r"))
-			y = y - 60
+		by:SetShown(words ~= nil)
+		if words then
+			by:SetText(words)
+			by:ClearAllPoints()
+			by:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y - 2)
+			y = y - 20
 		end
 		card.healOn = ns.HealVisionFramesOn and ns.HealVisionFramesOn() or false
 		card:SetHeight(-y)

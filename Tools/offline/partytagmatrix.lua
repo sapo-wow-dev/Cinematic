@@ -1,22 +1,21 @@
--- The Party & Raid page's two cards (UI/GroupFrames.lua) on the real settings
--- page: who the card says draws your party (ns.PartyStandIn; a player's
--- HealKit, 2026-12-20: with raid-style party frames on, the row HealKit follows
--- read "Not in use"), which rows it sets, the Show pick read from them and
--- written back, and the line for the other kind of party frames.
+-- The Party & Raid page's cards (UI/GroupFrames.lua) on the real settings
+-- page: the addon the card names as drawing your party (ns.PartyStandIn; a
+-- player's HealKit, 2026-12-20: with raid-style party frames on, the row HealKit
+-- follows read "Not in use"), which rows it sets and whether that's the one
+-- Party & Raid tab, and the line for the other kind of party frames.
 --   python -I Tools/offline/run.py Tools/offline/partytagmatrix.lua forever < /dev/null
--- Each cell: "<Drawn by> | <rows> | <line for the other kind>".
+-- Each cell: "<addon line> | <rows> | <line for the other kind>".
 
 local client = arg and arg[1] or "forever"
 local W
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w) W = w.Methods end)
 
--- Every text the page sets, latest first wins: the card's and the line's.
-local drawn, line = nil, nil
+-- The other kind's line: the last text set that reads so.
+local line = nil
 do
 	local set = W.SetText
 	W.SetText = function(self, text)
 		if type(text) == "string" then
-			if text:find("^Drawn by") then drawn = self end
 			if text:find("Settings for ", 1, true) then line = self end
 		end
 		return set(self, text)
@@ -55,18 +54,20 @@ Matrix.Run({
 		end
 		party.openSection()
 		local page = Group.PartyPage()
-		return tostring(drawn and drawn:GetText()) .. " | " .. page .. " | "
+		local shared = Group.Shared()
+		local card = Group.cards[shared and "raid" or page]
+		return (card.by:IsShown() and card.by:GetText() or "-") .. " | " .. page .. (shared and ", one tab" or "") .. " | "
 			.. (line and line:IsShown() and (line:GetText():gsub("^[%+%-] ", "")) or "-")
 	end,
 	pins = {
-		{ "standIn=none raidStyle=off", "Drawn by the game's party frames | party | Settings for raid-style party frames" },
-		{ "standIn=none raidStyle=on", "Drawn by the game's raid-style party frames | rsparty | Settings for the old-style party frames" },
-		{ "standIn=HealKit-off raidStyle=off", "Drawn by the game's party frames | party | Settings for raid-style party frames" },
-		{ "standIn=HealKit-off raidStyle=on", "Drawn by the game's raid-style party frames | rsparty | Settings for the old-style party frames" },
-		{ "standIn=HealKit raidStyle=off", "Drawn by HealKit | party | -" },
-		{ "standIn=HealKit raidStyle=on", "Drawn by HealKit | party | -" },
-		{ "standIn=HealKit+game raidStyle=off", "Drawn by HealKit | party | Settings for raid-style party frames" },
-		{ "standIn=HealKit+game raidStyle=on", "Drawn by HealKit | party | Settings for raid-style party frames" },
+		{ "standIn=none raidStyle=off", "- | party | -" },
+		{ "standIn=none raidStyle=on", "- | rsparty, one tab | -" },
+		{ "standIn=HealKit-off raidStyle=off", "- | party | -" },
+		{ "standIn=HealKit-off raidStyle=on", "- | rsparty, one tab | -" },
+		{ "standIn=HealKit raidStyle=off", "HealKit frames | party | -" },
+		{ "standIn=HealKit raidStyle=on", "HealKit frames | party | -" },
+		{ "standIn=HealKit+game raidStyle=off", "HealKit frames | party | Settings for raid-style party frames" },
+		{ "standIn=HealKit+game raidStyle=on", "HealKit frames | party | Settings for raid-style party frames" },
 	},
 })
 
@@ -106,6 +107,18 @@ for _, case in ipairs({ { "active", 1, "preset" }, { "shown", true, "open" }, { 
 	assert(done == false and word == case[3] and saved == nil and activated == nil,
 		case[1] .. " answers " .. tostring(word) .. " and writes nothing")
 	assert(Group.WhyNot(word) ~= "", "its words")
+	-- (The card's picker says so at the click: no warning first.)
+	assert(Group.CantSet() == case[3], case[1] .. " known before asking: " .. tostring(Group.CantSet()))
+	local asked, ask = 0, ns.AskGameSetting
+	ns.AskGameSetting = function() asked = asked + 1 end
+	local pick = Group.cards.party.stylePick
+	local other = pick.buttons[pick.picked == 1 and 2 or 1]
+	other:GetScript("OnClick")(other)
+	assert(asked == 0, case[1] .. ": the picker asked first")
 	state = { active = 2, shown = false, combat = false, pad = false }
+	assert(Group.CantSet() == nil, "nothing in the way: " .. tostring(Group.CantSet()))
+	other:GetScript("OnClick")(other)
+	assert(asked == 1, "with nothing in the way, the picker asks")
+	ns.AskGameSetting = ask
 end
 print("game raid-style setting: ok")

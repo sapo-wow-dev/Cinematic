@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Party & Raid without the reading (mock)</title>
+<style>
+body{margin:0;background:#101012;font:12px Arial;color:#e8e8e8;padding:14px 16px}
+h2{font:bold 14px Arial;color:#fff;margin:4px 0 8px}
+h3{font:11px Arial;color:#8a8a8a;margin:12px 0 4px}
+.f,.seg span,.chip,td,th{white-space:nowrap}
+.cols{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.col{width:480px}
+.tabs{display:flex;gap:3px}
+.tab{border:1px solid #555;border-bottom:none;background:#151515;padding:4px 10px;color:#ffd100;font-size:11px;display:flex;align-items:center;gap:7px}
+.tab.on{background:#202020;border-color:#ffd100}
+.box{border:1px solid #5a5a5a;background:#202020;padding:12px}
+.bar{display:flex;align-items:center;gap:22px;margin-bottom:10px;min-height:24px}
+.f{display:flex;align-items:center;gap:8px;color:#bbb}
+.seg{display:inline-flex;border:1px solid #555;border-radius:6px;overflow:hidden}
+.seg span{padding:4px 12px;color:#999;background:#181818}
+.seg span.on{background:#2d4a6b;color:#fff}
+.sw{display:inline-block;width:28px;height:14px;border-radius:7px;background:#2fa84f;position:relative}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:5px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{font-weight:normal;color:#ffd100;padding:2px 4px}
+td{padding:2px 3px;height:20px}
+td.n{background:#2a2a2a;padding-left:6px;width:38%}
+.c{display:inline-block;width:12px;height:12px;border:1px solid #888;background:#111}
+.d{display:block;height:18px;line-height:18px;padding:0 6px;border:1px solid}
+.r{border-color:#8a3b3b;background:#241616}.o{border-color:#8a6a2a;background:#241e14}.b{border-color:#33608c;background:#141c26;color:#cde}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #4d80bf;background:#1b2c44;border-radius:11px;padding:3px 10px;color:#bfe0ff}
+.chip b{font-weight:normal;color:#7d9cc0;border-left:1px solid #3c5a80;padding-left:7px}
+.addon{margin-left:auto;border:1px solid #555;border-radius:4px;padding:2px 8px;color:#aaa}
+</style></head><body>
+<div class="cols">
+
+<div class="col">
+<h2>J (my pick): one tab when they are the same thing</h2>
+<h3>Raid-style party frames (the usual case)</h3>
+<div class="tabs"><div class="tab on">Party &amp; Raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab">Style</div></div>
+<div class="box">
+ <div class="bar">
+  <div class="f">Party frames <span class="seg"><span class="on">Raid style</span><span>Classic</span></span></div>
+  <div class="f">Settings <span class="seg"><span class="on">Shared</span><span>Separate</span></span></div>
+ </div>
+ <table><tr><th></th><th>Always</th><th>Combat</th><th>Target</th><th>Location</th></tr>
+ <tr><td class="n">Players</td><td align="center"><span class="c"></span></td><td><span class="d r">-</span></td><td><span class="d o">-</span></td><td><span class="d b">2 of 5</span></td></tr>
+ <tr><td class="n">Pets</td><td align="center"><span class="c"></span></td><td><span class="d r">-</span></td><td><span class="d o">-</span></td><td><span class="d b">BGs &amp; arenas</span></td></tr>
+ <tr><td class="n">Raid Frame Manager</td><td align="center"><span class="c"></span></td><td><span class="d r">-</span></td><td><span class="d o">-</span></td><td><span class="d b">-</span></td></tr></table>
+</div>
+<h3>"Separate" or "Classic" picked: two tabs appear</h3>
+<div class="tabs"><div class="tab on">Party <span class="sw"></span></div><div class="tab">Raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab">Style</div></div>
+<div class="box">
+ <div class="bar">
+  <div class="f">Party frames <span class="seg"><span>Raid style</span><span class="on">Classic</span></span></div>
+ </div>
+ <table><tr><th></th><th>Always</th><th>Combat</th><th>Target</th><th>Location</th></tr>
+ <tr><td class="n">Players</td><td align="center"><span class="c"></span></td><td><span class="d r">-</span></td><td><span class="d o">-</span></td><td><span class="d b">2 of 5</span></td></tr></table>
+</div>
+</div>
+
+<div class="col">
+<h2>K: keep both tabs, Party shows the rows itself</h2>
+<h3>Party tab: the raid's rows, editable right here</h3>
+<div class="tabs"><div class="tab on">Party <span class="sw"></span></div><div class="tab">Raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab">Style</div></div>
+<div class="box">
+ <div class="bar">
+  <div class="f">Party frames <span class="seg"><span class="on">Raid style</span><span>Classic</span></span></div>
+  <span class="chip">&#128279; Same as Raid <b>Unlink</b></span>
+ </div>
+ <table><tr><th></th><th>Always</th><th>Combat</th><th>Target</th><th>Location</th></tr>
+ <tr><td class="n">Players</td><td align="center"><span class="c"></span></td><td><span class="d r">-</span></td><td><span class="d o">-</span></td><td><span class="d b">2 of 5</span></td></tr>
+ <tr><td class="n">Pets</td><td align="center"><span class="c"></span></td><td><span class="d r">-</span></td><td><span class="d o">-</span></td><td><span class="d b">BGs &amp; arenas</span></td></tr></table>
+</div>
+<h3>Another addon draws the frames: its name, no sentence</h3>
+<div class="tabs"><div class="tab on">Party &amp; Raid <span class="sw"></span></div><div class="tab">Show Advanced</div><div class="tab">Style</div></div>
+<div class="box">
+ <div class="bar"><span class="addon">ElvUI frames</span></div>
+ <table><tr><th></th><th>Always</th><th>Combat</th><th>Target</th><th>Location</th></tr>
+ <tr><td class="n">Players</td><td align="center"><span class="c"></span></td><td><span class="d r">-</span></td><td><span class="d o">-</span></td><td><span class="d b">2 of 5</span></td></tr></table>
+</div>
+</div>
+
+</div>
+</body></html>

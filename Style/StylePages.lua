@@ -861,7 +861,7 @@ function ns.PageTabs(content, list, picked, noPalette)
 	local tabs = {}
 	-- (off: its page's switch off, its name greyed; quietOff: the tip's line is ns.PageSwitchTip's.)
 	for i, each in ipairs(list) do
-		tabs[i] = { each[1], each[3], quietOff = true,
+		tabs[i] = { each[1], each[3], quietOff = true, gone = each.gone, rename = each.rename,
 			off = function()
 				if each.styleRow then return LooksOff() end
 				return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false
@@ -897,6 +897,16 @@ function ns.PageTabs(content, list, picked, noPalette)
 	local function ShowAt(i)
 		current = i
 		ShowTab(i)
+	end
+	-- (A tab that hides or renames itself: read again each time the page shows,
+	-- only for the set on screen, its panel up.)
+	for _, each in ipairs(list) do
+		if each.gone or each.rename then
+			content:HookScript("OnShow", function()
+				if panel:IsShown() then ShowAt(current) end
+			end)
+			break
+		end
 	end
 	local ShowLook -- (the row of looks' own, when it's drawn)
 	-- (Show: by the list's index as given; a tab in another hub, none here.)
@@ -1383,8 +1393,12 @@ local SHOW_IN_TABS = {
 	},
 	-- (Two of the HUD page's sections, then RaidStyle.lua's page)
 	party = {
-		{ "In a party", "HUD:party", "CineMode hides the party frames: pick when they show." },
-		{ "In a raid", "HUD:raid", "CineMode hides the raid frames: pick when they show." },
+		-- (While the party follows the raid rows there's one tab, "Party & Raid":
+		-- gone() hides a tab, rename() names it, read each time the tabs are shown.)
+		{ "Party", "HUD:party", "CineMode hides the party frames: pick when they show.",
+			gone = function() return ns.GroupFrames.Shared() end },
+		{ "Raid", "HUD:raid", "CineMode hides the raid frames: pick when they show.",
+			rename = function() return ns.L[ns.GroupFrames.Shared() and "Party & Raid" or "Raid"] end },
 		-- (Options.lua's CreateGroupRevealPanel: both tabs' frames, 2026-12-13.)
 		{ "Show Advanced", "Group Reveal", "What brings the hidden party and raid frames up for a while." },
 		{ "Raid Style", "Raid Style", "How the raid frames and raid-style party frames look." },
@@ -1497,7 +1511,8 @@ function ns.ShowInTabs(key)
 	local L, list = ns.L, {}
 	for _, each in ipairs(SHOW_IN_TABS[key]) do
 		if not each.has or each.has() then
-			list[#list + 1] = { L[each[1]], each[2], L[each[3]], back = each.back, backSection = each.backSection }
+			list[#list + 1] = { L[each[1]], each[2], L[each[3]], back = each.back, backSection = each.backSection,
+				gone = each.gone, rename = each.rename }
 		end
 	end
 	return list

@@ -17,6 +17,32 @@ Code: UI/GroupFrames.lua, Options.lua (the party, rsparty and raid sections), Su
 | Q10 | Heal Vision's line only with its page switch on (and a box ticked) | retail | yes (off: gone with boxes ticked; on: shown) | run 5 step 2, shots 165743 / 165749 |
 | Q11 | The page's ? says why the frames are showing (CineMode on, rows Always) | retail | yes, both Use-the-In-a-raid-rows cases | run 5 step 5, shots 165915 / 165927 |
 | Q12 | The new card's rows, game option and Heal Vision line lay out with nothing over them in the real window | retail | yes (Overlaps clear, all 9 shots opened) | run 5 steps 1, 2, 4 |
+| Q13 | Design D (Tools/group-frames-unused-mock.html): a party page following the raid rows says so (headline, sentence, link) and nothing overlaps; the two switches lay out in the real window | retail | yes (Overlaps clear, shots 184305 / 184310 / 184313 opened) | run 6 qdb80 steps 1, 5 |
+| Q14 | The second switch (separate settings for the party) flips raidStylePartySame from the card and the page lays out again both ways | retail | yes, both ways | run 6 qdb80 step 5 |
+| Q15 | Layout I (one box: the explanation and button are the list's first row) lays out in the real window with nothing over it, both ways of the second switch | retail | yes (Overlaps clear, all 5 shots opened) | run 7 qbc6e steps 1, 5 |
+
+| Q16 | J (Tools/party-raid-quiet-mock.html): one "Party & Raid" tab while shared, Party and Raid otherwise, on the rows page and Show Advanced; the two pickers fit with nothing over them | forever | yes (retail untested by choice) | runs 9 and 10 (q4b6d, q0d3f) |
+| Q17 | A pick takes the page along (Separate → Party tab, Shared → Party & Raid, Classic → Party tab) | forever | yes, all three (retail untested by choice) | runs 9 and 10 (q4b6d, q0d3f) |
+
+| Q18 | A preset layout's refusal in the real game (was Q8) | forever | yes: Accept leaves the setting, chat says why. It only says so after the warning's Accept | run 8 q132d step 4, shot 203028 |
+
+Run 8 (2026-12-20, q132d, forever, `groupcards solo ask own parts`): 18 pass, 0 fail, 1 skip, errors +0, all 4 shots opened. Classic party frames on the Modern preset: Party and Raid tabs, the party frames picker, the warning, Parts. Not seen on Forever: the one Party & Raid tab and the Shared/Separate picker (`own` skipped, raid-style off; needs a layout of the player's own).
+
+| Q19 | On a built-in layout the picker says it can't be changed at the click, with no warning first | forever | open | run 9 |
+
+Run 9 (2026-12-20, q4b6d, forever, `groupcards solo ask`): 28 pass, 0 fail, errors +0, all 4 shots opened, on a layout of the player's own with raid-style on. Q16 yes on Forever for the rows page (one Party & Raid tab, both pickers); Q17 yes for Classic (Accept goes to the Party tab). Q19 not run (no built-in layout): offline only, partytagmatrix.lua.
+
+Run 10 (2026-12-20, q0d3f, forever, `groupcards solo own`): 30 pass, 0 fail, errors +0, all 5 shots opened: Party & Raid shared, Separate splits the tabs, Shared joins them, Show Advanced under the one tab.
+
+## Reevaluation before run 7
+- Broke: nothing in the code's facts; the user rejected layouts D to I (long text, clunky) and picked J, a new layout.
+- Unknown: Q16 and Q17 in the real window (tab widths after a rename, the pickers' widths with the game's fonts, the popup from a picker). Q8, Forever and ElvUI / EllesmereUI stay untested by choice.
+- Covers: solo (tabs and pickers on both cards), ask (the picker's popup, Cancel, Accept, where the page goes), own (Shared and Separate both ways, Show Advanced under the one tab), parts.
+
+## Reevaluation before run 10
+- Broke: nothing. Run 9 passed; the retail run qa97f was never run and the user chose Forever only (it's removed).
+- Unknown: the Shared / Separate picker clicked in the real game (the tabs splitting and joining, Show Advanced under the one tab). J on retail stays untested by choice; Q19 (a built-in layout's refusal) offline only.
+- Covers: step own, on a layout of the player's own with raid-style on (as run 9 had).
 
 ## Plan tree
 Q3 no -> log which holder was visible with no unit, widen HasMember. Q6 no -> per-addon frame names.
@@ -29,6 +55,8 @@ Q3 no -> log which holder was visible with no unit, widen HasMember. Q6 no -> pe
 | 3 | 2026-12-20 | groupcards (retail, qe5c1): 20 pass, 0 fail | Q2 party picks and Undo, Q4 yes (alpha 1 / 0, shots) | Q5: step 3 ran with CineMode off, so its reason check passed with nothing to check. Reading the code after: the card asked ns.why.Explain once, which answers "Checking..." on a first ask, so the line would not show. Fixed with ns.WhyLater; step 3 now turns CineMode on and requires the line. The queued forever run q73e2 checks it |
 | 4 | 2026-12-20 | groupcards solo group (retail, q612f): 6 pass, 0 fail, errors +0, on the OLD card (picks, Showing now line) | Q5 yes on retail: with CineMode on the card shows "Showing now: Always is ticked" with Same as raid unticked (Always button lit, Hide them) and ticked (line only); all 5 shots opened | Forever (Q2-Q4, Q6) and ElvUI / EllesmereUI detection: untested by choice |
 | 5 | 2026-12-20 | groupcards (retail, qf4f4): 28 pass, 0 fail, errors +0 | Q7, Q9, Q10, Q11, Q12 | Q8 (a preset layout's refusal in the real game); Forever; ElvUI / EllesmereUI |
+| 6 | 2026-12-20 | groupcards solo own parts (retail, qdb80): 23 pass, 0 fail, errors +0, design D | Q13, Q14 | Q8; Forever; ElvUI / EllesmereUI |
+| 7 | 2026-12-20 | groupcards solo own parts (retail, qbc6e): 23 pass, 0 fail, errors +0, layout I | Q15 | Q8; Forever; ElvUI / EllesmereUI |
 
 ## Reevaluation before run 4
 - Broke: the card was redrawn after the user's screenshots (too much; Heal Vision link shown while off; the default Show in rows wanted; the game's raid-style value said and changeable). The old picks, Undo and Showing now line are gone, so run 4's proofs of them no longer stand.
