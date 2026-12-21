@@ -636,7 +636,7 @@ local function ZoomTo(distance, T, why, by)
 	zoomer.cruise = math.abs(distance - now) / (zoomer.T * (1 - MOVE_EASE))
 	zoomer.last, zoomer.sentAt, zoomer.stillSince, zoomer.sent = now, 0, nil, nil
 	zoomer.rate, zoomer.rateGoal, zoomer.leaving, zoomer.easeOut = 1, 1, false, nil
-	zoomer.moving, zoomer.startedAt = true, GetTime()
+	zoomer.moving, zoomer.startedAt, zoomer.again = true, GetTime(), 0
 end
 
 -- Hurries the zoom along so what's left of it takes about T seconds. It runs
@@ -669,7 +669,7 @@ local function EaseZoomStop(T)
 	-- and sent none, so it sat 1 yard short for 4.5 sec.)
 	zoomer.asked = zoomer.from + (zoomer.asked or 0) - zoom
 	zoomer.from, zoomer.goal, zoomer.t, zoomer.T = zoom, zoom + sign * speed * T / 2, 0, T
-	zoomer.cruise, zoomer.easeOut, zoomer.rate, zoomer.rateGoal = speed, true, 1, 1
+	zoomer.cruise, zoomer.easeOut, zoomer.rate, zoomer.rateGoal, zoomer.again = speed, true, 1, 1, 0
 	return zoomer.goal
 end
 
@@ -743,9 +743,14 @@ local function StepZoom(elapsed)
 	-- commands so far already have it heading.
 	-- (Vertical offset's tilt on: every frame, the path's own step since the
 	-- last ask, ns.ZoomAsk (Core.lua); once the path's over with the camera
-	-- still short, what's asked counts from where it is, so the rest is asked.)
+	-- still short, what's asked counts from where it is, so the rest is asked:
+	-- a yard of it in all. A camera creeping behind reads still, and asked
+	-- again it ran on past: CameraScripts.lua's StepZoom, 2026-12-21.)
 	if ns.SmoothZoomOn and ns.SmoothZoomOn() then
-		if t >= T and still then zoomer.asked = zoom - zoomer.from end
+		local short = math.abs(zoomer.goal - zoom)
+		if t >= T and still and short > ZOOM_DONE and short <= 1 - zoomer.again then
+			zoomer.again, zoomer.asked = zoomer.again + short, zoom - zoomer.from
+		end
 		local ahead = ZoomPath(math.min(T, t)) - (zoomer.from + (zoomer.asked or 0))
 		local ask = ns.ZoomAsk(math.abs(ahead), math.abs(zoomer.goal - zoomer.from - (zoomer.asked or 0)))
 		-- (Never the other way while the path runs: the smooth zoom turned on

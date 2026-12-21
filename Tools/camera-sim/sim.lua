@@ -364,6 +364,78 @@ for _, fps in ipairs({ 30, 144 }) do
 	end
 end
 
+-- (The user, 2026-12-21: "why is there a pause after the first zoom for
+-- reveal?" From close by it zoomed to 8 alone, settled, then began to turn.)
+for _, fps in ipairs({ 30, 144 }) do
+	Scenario("Reveal from close by turns from the start, " .. fps .. " fps",
+		{ tick = 1 / fps, maxTurn = 420, maxZoomRate = 60, zoomMoves = true }, function(T)
+		local W, ns = T.W, T.ns
+		ns.db.quickCams = true
+		T.cam.zoom, T.cam.goal = 4, 4
+		W.AfterLoading() -- (put there, not zoomed: no snap)
+		local start, first, turned = W.now, T.cam.yaw, nil
+		ns.QuickCam("reveal", true, true)
+		while ns.PlayingCameraScript() and W.now - start < 40 do
+			W.Tick()
+			if not turned and math.abs(T.cam.yaw - first) > 1 then turned = W.now - start end
+		end
+		T.Expect(turned and turned < 0.6, ("turning only after %.2f sec"):format(turned or -1))
+		T.Expect(math.abs(T.cam.zoom - 4) < 0.5, ("zoom left at %.1f, not 4"):format(T.cam.zoom))
+	end)
+end
+
+-- (The user, 2026-12-21: "sometimes zoom out returns all the way in". Their
+-- log 14:52:42: the way back fell behind, crept, and the camera ran on into
+-- first person once the zoom was let go. The game's zoom here: behind on the
+-- way back, and one frame in eight it doesn't move.)
+for _, fps in ipairs({ 30, 100, 144, 300 }) do
+	Scenario("Zoom out never comes back closer than it began, ".. fps .. " fps",
+		-- (Zoom rate: the sim lands an ask of 0.1 at once, 30 y/s at 300 fps.)
+		{ tick = 1 / fps, maxTurn = 420, maxZoomRate = 100, zoomMoves = true }, function(T)
+		local W, ns = T.W, T.ns
+		ns.db.quickCams = true
+		ns.SmoothZoomOn = function() return true end
+		local move, frame = W.MoveCamera, 0
+		W.MoveCamera = function(dt)
+			frame = frame + 1
+			local zoom = T.cam.zoom
+			move(dt)
+			local back = T.cam.goal < T.cam.zoom
+			if frame % 8 == 0 then T.cam.zoom = zoom
+			elseif back then T.cam.zoom = math.max(T.cam.zoom, zoom - 12 * dt) end
+		end
+		T.cam.zoom, T.cam.goal = 6, 6
+		W.AfterLoading()
+		local start, least = W.now, 6
+		ns.QuickCam("out", true, true)
+		while W.now - start < 30 do
+			W.Tick()
+			if not ns.PlayingCameraScript() or T.cam.zoom < 7 then least = math.min(least, T.cam.zoom) end
+		end
+		W.MoveCamera = move
+		T.Expect(least > 4.9 and math.abs(T.cam.zoom - 6) < 1.1, -- (a yard: what's asked again in all)
+			("came in to %.2f and ended at %.2f, from 6"):format(least, T.cam.zoom))
+	end)
+end
+
+-- (And whatever left the game with zoom still to run: asked back out.)
+Scenario("Zoom out run on past its start is asked back out",
+	{ maxTurn = 420, maxZoomRate = 60, zoomMoves = true }, function(T)
+	local W, ns = T.W, T.ns
+	ns.db.quickCams = true
+	T.cam.zoom, T.cam.goal = 6, 6
+	W.AfterLoading()
+	local start, ran = W.now, false
+	ns.QuickCam("out", true, true)
+	while W.now - start < 30 do
+		W.Tick()
+		if not ran and not ns.PlayingCameraScript() then
+			T.cam.goal, ran = 1, true -- (the zoom left in the game)
+		end
+	end
+	T.Expect(ran and math.abs(T.cam.zoom - 6) < 0.5, ("ended at %.2f, from 6"):format(T.cam.zoom))
+end)
+
 -- A quick cam you adjust the view out of is over, and nothing puts the zoom
 -- back: not as you walk off, not the next cam (user: "i adjusted something
 -- just to have the auto cam move").

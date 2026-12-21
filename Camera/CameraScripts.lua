@@ -2170,6 +2170,26 @@ function zoomer.Note()
 		:format(zoomer.t, zoomer.from, zoomer.goal, Zoom(), zoomer.low, zoomer.high))
 end
 
+-- A quick cam's way in never leaves you closer than where it was headed: the
+-- game can still have zoom left to run as your speed comes back (the user:
+-- "sometimes zoom out returns all the way in"). Looked at twice after, then
+-- asked back out; not once you've scrolled, or with a zoom of ours going.
+-- (Cost: two timers and a closure per quick cam's way in; nothing per frame.)
+function zoomer.Watch(goal)
+	if not (C_Timer and C_Timer.After) then return end
+	local from = GetTime()
+	local function Look()
+		if zoomer.moving or zoomer.pending or (ns.lastPlayerZoomAt or 0) >= from then return end
+		local short = goal - Zoom()
+		if short < 0.5 then return end
+		ns.Log("zoom", ("quick cam ran in past %.2f to %.2f: asked back out"):format(goal, Zoom()))
+		Send("CameraZoomOut", short)
+		goal = 0 -- (once: the second look asks nothing more)
+	end
+	C_Timer.After(2, Look)
+	C_Timer.After(3.5, Look)
+end
+
 local function StopZoom(now)
 	zoomer.pending = false
 	if now and zoomer.release then -- (easing back: yours now)
@@ -2178,7 +2198,10 @@ local function StopZoom(now)
 	end
 	if not zoomer.moving then return end
 	zoomer.moving = false
-	if zoomer.quick then zoomer.Note() end
+	if zoomer.quick then
+		zoomer.Note()
+		if zoomer.goal < zoomer.from then zoomer.Watch(zoomer.goal) end
+	end
 	local yours = ns.SpeedHeld(ZOOM_CVAR, ZOOM_WHO) and ns.YourSpeed(ZOOM_CVAR)
 	if not now and yours and zoomer.sent and yours > zoomer.sent then
 		zoomer.release = { from = zoomer.sent, to = yours, t = 0 }
@@ -2221,7 +2244,7 @@ local function BeginZoom()
 	zoomer.cruise = math.abs(zoomer.goal - now) / (zoomer.T * Flat(zoomer.ease))
 	zoomer.last, zoomer.sentAt, zoomer.stillSince, zoomer.sent, zoomer.asked = now, 0, nil, nil, 0
 	zoomer.pending, zoomer.moving = false, true
-	zoomer.low, zoomer.high = now, now
+	zoomer.low, zoomer.high, zoomer.again = now, now, 0
 end
 
 local function StepZoom(elapsed)
@@ -2253,6 +2276,15 @@ local function StepZoom(elapsed)
 	local still = math.abs(zoom - zoomer.last) < ZOOM_STILL
 	zoomer.last = zoom
 	if zoomer.quick then zoomer.low, zoomer.high = math.min(zoomer.low, zoom), math.max(zoomer.high, zoom) end
+	-- (Whether what's left may be asked again: a yard of it in all, a zoom
+	-- (zoomer.again, what's been asked twice). A camera creeping behind its
+	-- path reads still; asked the rest again it had that twice over, and ran on
+	-- past: into first person on the way in, the user's log 2026-12-21
+	-- 14:52:42, out to the max in the sim. Whatever the game does, a zoom now
+	-- asks at most a yard past where it's headed; the rounding short it makes
+	-- up, 0.6 yd over 32 yards, fits inside.)
+	local short = math.abs(zoomer.goal - zoom)
+	local rest = still and short <= 1 - zoomer.again
 	if t >= T and math.abs(zoomer.goal - zoom) < ZOOM_DONE and still then
 		zoomer.stillSince = zoomer.stillSince or now
 		if now - zoomer.stillSince >= ZOOM_SETTLED then
@@ -2289,7 +2321,9 @@ local function StepZoom(elapsed)
 	-- (a step that landed short), what's asked counts from where it is, so
 	-- the rest is asked.)
 	if ns.SmoothZoomOn and ns.SmoothZoomOn() then
-		if t >= T and still then zoomer.asked = zoom - zoomer.from end
+		if t >= T and rest and short > ZOOM_DONE then
+			zoomer.asked, zoomer.again = zoom - zoomer.from, zoomer.again + short
+		end
 		local point = zoomer.from + (zoomer.goal - zoomer.from) * EaseProgress(math.min(T, t), T, zoomer.ease)
 		local ahead = point - (zoomer.from + zoomer.asked)
 		local ask = ns.ZoomAsk(math.abs(ahead), math.abs(zoomer.goal - zoomer.from - zoomer.asked))
@@ -2307,11 +2341,11 @@ local function StepZoom(elapsed)
 		-- never adds up to where it landed, 0.14 yd farther out after Quick
 		-- Cams' 32 yard way back (run q2b43). What's left is asked from where
 		-- the camera is, once it's still, in whole fiftieths: those land exact.)
-		if still and now - zoomer.sentAt >= ZOOM_SEND_EVERY then
+		if rest and now - zoomer.sentAt >= ZOOM_SEND_EVERY then
 			local miss, step = zoomer.goal - zoom, ns.ZOOM_ASK_STEP or 0.02
 			local ask = math.floor(math.abs(miss) / step + 0.25) * step
 			if ask > 0 then
-				zoomer.sentAt = now
+				zoomer.sentAt, zoomer.again = now, zoomer.again + ask
 				Send(miss < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
 			end
 		end
