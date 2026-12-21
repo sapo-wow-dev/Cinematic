@@ -45,11 +45,11 @@ end
 -- its frames, the player's and pet's bars, the micro buttons, the window manager.
 local CHAR_ROOTS = { "CharacterFrame", "PaperDollFrame", "PlayerFrame", "PetFrame", "PetFrameHealthBar",
 	"PetFrameManaBar", "CharacterMicroButton", "MicroMenu", "FramePositionDelegate", "UIPanelWindows",
-	"GameMenuFrame", "SettingsPanel", "PlayerSpellsFrame" }
+	"GameMenuFrame", "SettingsPanel", "PlayerSpellsFrame", "TargetFrame", "FocusFrame" }
 local CHAR_GLOBALS = { "UpdateMicroButtons", "PlayerFrame_GetHealthBar", "PlayerFrame_GetManaBar",
 	"PlayerFrame_GetAlternatePowerBar", "UnitPVPName", "ShowUIPanel", "HideUIPanel", "ToggleCharacter",
 	"PlaySound", "FrameUtil" }
-local function CharScan()
+local function CharScan(extra) -- (extra: more frame names to walk, a window's own)
 	if type(issecurevariable) ~= "function" then return nil end
 	local list, seen = {}, {}
 	local function Walk(t, path, depth)
@@ -73,6 +73,10 @@ local function CharScan()
 		if ok and not secure then list["_G." .. name] = tostring(who or "?") end
 	end
 	for _, name in ipairs(CHAR_ROOTS) do
+		local t = _G[name]
+		if type(t) == "table" then Walk(t, name, 2) end
+	end
+	for _, name in ipairs(extra or {}) do
 		local t = _G[name]
 		if type(t) == "table" then Walk(t, name, 2) end
 	end
@@ -128,6 +132,82 @@ local function Said110(r, label, before)
 	r:Log(("%s: %d new TextStatusBar.lua:110 error(s) (newest by %s)"):format(label, n - (before or 0),
 		#kinds > 0 and table.concat(kinds, " < ") or "no stack kept"))
 	return n
+end
+
+-- One window opened from our code the way a player-facing feature does (B115's
+-- class: the reload restore opened the character window and left the player's bars
+-- ours). Scans the shared roots and the window's own before and after, reports the
+-- shared ones (a verdict: the window must leave none ours) and the window's own
+-- (INFO), counts TextStatusBar.lua:110 errors from the open, then closes it.
+local function UnderOwn(path, ownNames)
+	for _, name in ipairs(ownNames) do
+		local rest = path:sub(#name + 1, #name + 1)
+		if path:sub(1, #name) == name and (rest == "." or rest == "[" or rest == "") then return true end
+	end
+	return false
+end
+local function AnyShown(ownNames)
+	for _, name in ipairs(ownNames) do
+		local frame = _G[name]
+		if frame and frame.IsShown and ns.Flag(frame:IsShown()) then return true end
+	end
+	return false
+end
+-- (direct: a second way to open it, tried when the first showed nothing, so the log says why.)
+local function WinRun(r, label, ownNames, open, close, direct)
+	local base = CharScan(ownNames) or {}
+	local before = Compare110()
+	local ok, err = pcall(open)
+	r:Sleep(1)
+	local shown = AnyShown(ownNames)
+	if not ok then r:Log(("%s: the open raised %s"):format(label, tostring(err))) end
+	if not shown then
+		local parts = {}
+		for _, name in ipairs(ownNames) do
+			parts[#parts + 1] = ("_G.%s is a %s"):format(name, type(_G[name]))
+		end
+		r:Log(label .. ": did not show after the restore's open: " .. table.concat(parts, ", "))
+		if direct then
+			local ok2, err2 = pcall(direct)
+			r:Sleep(1)
+			shown = AnyShown(ownNames)
+			r:Log(("%s: our own direct open: ok %s%s, shown %s"):format(label, tostring(ok2),
+				ok2 and "" or (" (" .. tostring(err2) .. ")"), tostring(shown)))
+		end
+		if not shown then
+			pcall(close)
+			return
+		end
+	end
+	local now = CharScan(ownNames) or {}
+	local own, shared = {}, {}
+	for path, who in pairs(now) do
+		if not base[path] then (UnderOwn(path, ownNames) and own or shared)[path] = who end
+	end
+	local ownCount = 0
+	for _, who in pairs(own) do if who:find("^Cinematic") then ownCount = ownCount + 1 end end
+	r:Log(("%s: its own fields now ours: %d (INFO, the window's own state)"):format(label, ownCount))
+	Report(r, shared, label .. ": shared roots (bars, window manager, micro buttons)")
+	local after = Said110(r, label .. " open", before)
+	r:Verdict(after - before == 0, label .. ": opened from our code with no secret-compare error")
+	pcall(close)
+	r:Sleep(0.5)
+end
+-- (A window's entry in the restore's list, opened with no pcall around it but ours:
+-- its addon loaded first, then its own open or ShowUIPanel.)
+local function WinDirect(window)
+	local name = window[1]
+	if window.addon then
+		local load = C_AddOns and C_AddOns.LoadAddOn or _G.LoadAddOn
+		if load then load(window.addon) end
+	end
+	if window.open then window.open() elseif _G[name] then ShowUIPanel(_G[name]) end
+end
+local function CloseFrame(name)
+	return function()
+		local frame = _G[name]
+		if frame and frame.IsShown and ns.Flag(frame:IsShown()) then HideUIPanel(frame) end
+	end
 end
 
 -- The game keeps its own copy of some settings (Blizzard_SharedXMLBase
@@ -521,6 +601,75 @@ ns.TestKit.Define({
 			-- (Not a pass or fail of ours: it is the control. Errors here = the player's error reproduced by that call.)
 			r:Verdict(true, ("control, INFO: our ToggleCharacter %d error(s), your key after it %d error(s); a /reload clears it"):format(ours, keyErrors))
 			if last and ours + keyErrors > 0 then r:Log("the player's error shape reproduced by a ToggleCharacter from our code") end
+		end },
+		-- B115's class (Tools/tests/game-window-open-taint.md): the restore opened the
+		-- character window from our code and left the player's bars ours. Each other
+		-- window the restore reopens, run through the restore's own opener
+		-- (ns.ReloadOpenWindows), then the other places our code opens one (the
+		-- Inspect window as Talent link does, the bags as the restore does), then
+		-- your own character key once, after all of them.
+		{ key = "winscan", title = "reopen each game window the way the reload restore does, scan, close (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not (ns.ReloadOpenWindows and ns.ReloadWindows) then
+				return r:Abort("Quality of Life not loaded (charload first): the restore's opener does not exist")
+			end
+			if not CharScan() then return r:Skip("no issecurevariable on this client") end
+			if CharacterFrame and CharacterFrame:IsShown() then pcall(HideUIPanel, CharacterFrame) end
+			for _, window in ipairs(ns.ReloadWindows) do
+				local name = window[1]
+				if not name:find("^Cinematic") then
+					if InCombatLockdown() then r:Log(name .. ": in a fight, left") else
+						pcall(CloseFrame(name)) -- (a toggle would close one left open)
+						WinRun(r, name, { name }, function() ns.ReloadOpenWindows({ windows = { name } }) end, CloseFrame(name),
+							function() WinDirect(window) end)
+					end
+				end
+			end
+		end },
+		-- Run q1e62 (the first try): Friends, Encounter Journal and Group Finder exist on
+		-- Forever but showed nothing after the restore's open, and said not why. Only
+		-- those three, with the reason logged (the frame, its addon, a raised error) and
+		-- our own direct open as a second try.
+		{ key = "winwhy", title = "Friends, Encounter Journal and Group Finder again, with the reason logged (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not (ns.ReloadOpenWindows and ns.ReloadWindows) then
+				return r:Abort("Quality of Life not loaded (charload first): the restore's opener does not exist")
+			end
+			if not CharScan() then return r:Skip("no issecurevariable on this client") end
+			local want = { FriendsFrame = true, EncounterJournal = true, PVEFrame = true }
+			for _, window in ipairs(ns.ReloadWindows) do
+				local name = window[1]
+				if want[name] then
+					r:Log(("%s: addon %s, loaded %s, frame is a %s before"):format(name, tostring(window.addon),
+						tostring(window.addon and C_AddOns and C_AddOns.IsAddOnLoaded(window.addon)), type(_G[name])))
+					pcall(CloseFrame(name))
+					WinRun(r, name, { name }, function() ns.ReloadOpenWindows({ windows = { name } }) end, CloseFrame(name),
+						function() WinDirect(window) end)
+				end
+			end
+		end },
+		{ key = "winother", title = "the Inspect window as Talent link opens it, and the bags as the restore does (nothing to do)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not (ns.ReloadOpenWindows and CharScan()) then return r:Abort("Quality of Life not loaded (charload first)") end
+			if _G.InspectUnit then
+				WinRun(r, "InspectFrame", { "InspectFrame", "InspectPaperDollFrame" },
+					function() InspectUnit("player") end, CloseFrame("InspectFrame"))
+			end
+			WinRun(r, "bags", { "ContainerFrameCombinedBags", "ContainerFrame1" },
+				function() ns.ReloadOpenWindows({ bags = true }) end,
+				function() if _G.CloseAllBags then CloseAllBags() end end)
+		end },
+		{ key = "winkey", title = "press your own character key once, after every window above (your one action)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if CharacterFrame and CharacterFrame:IsShown() then
+				r:WaitFor("Close the character window first.", { check = function() return not CharacterFrame:IsShown() end })
+			end
+			local before = Compare110()
+			r:WaitFor("Press your own character key (not the micro button, not the Menu Wheel). Then leave the window open.",
+				{ check = function() return CharacterFrame and CharacterFrame:IsShown() end })
+			r:Sleep(1.5)
+			local after = Said110(r, "your key, after every window opened from our code", before)
+			r:Verdict(after - before == 0, "the character key gave no secret-compare error after the restore's windows, Inspect and bags opened from our code")
 		end },
 		-- (No gamepad = on/off for it: the copy is kept the same way in both.)
 		{ key = "threatcvar", title = "the threat percent setting written by us (target yourself if asked)", proven = "q8c32 2026-12-12 3/3", run = function(r)

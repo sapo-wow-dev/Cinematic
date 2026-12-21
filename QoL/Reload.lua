@@ -155,6 +155,10 @@ fightWait:SetScript("OnEvent", function(_, event)
 	end
 end)
 
+-- (The restore's own opener and window list, for /cine debug bartaint: it runs
+-- each window through the code a reload runs. No work at runtime.)
+ns.ReloadOpenWindows, ns.ReloadWindows = OpenWindows, WINDOWS
+
 -- Opens again what was open, if it was saved just now (this reload's).
 local function Restore()
 	if not ns.db then return end

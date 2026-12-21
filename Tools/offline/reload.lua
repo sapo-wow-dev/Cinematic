@@ -199,6 +199,18 @@ do
 	_G.ToggleCharacter = nil -- luacheck: ignore 121
 end
 
+-- The dev test's hook (bartaint winscan): the restore's own opener, by window name.
+do
+	opened = {}
+	Check("the test hook exists", type(ns.ReloadOpenWindows) == "function" and type(ns.ReloadWindows) == "table")
+	ns.ReloadOpenWindows({ windows = { "FriendsFrame" } })
+	Check("the hook opens a window by name through the restore's code", #opened == 1, table.concat(opened, ","))
+	Check("the list has no character window", (function()
+		for _, window in ipairs(ns.ReloadWindows) do if window[1] == "CharacterFrame" then return false end end
+		return true
+	end)())
+end
+
 -- ns.ShowPopup (padclose popup, run q97e3: a StaticPopup of ours closed with
 -- WoW Forever's gamepad UI on got SetPreferredGamepadInteractTarget()
 -- forbidden). Gamepad UI on: our own window, the game's popup never shown;
