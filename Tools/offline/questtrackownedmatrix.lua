@@ -103,7 +103,8 @@ Matrix.Run({
 	},
 	cell = function(c)
 		box, listReady = c.before == "on", true
-		local ns, Run = Login(nil)
+		-- (The once-only repair already done, so "before=off" is your own choice: questpoismatrix.lua.)
+		local ns, Run = Login({ questPOIsRepaired = true })
 		local onDisk = Copy(CinematicCharDB) -- (what a crash leaves: the last write)
 		Search(ns)
 		local during = box

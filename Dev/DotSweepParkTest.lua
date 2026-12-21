@@ -257,7 +257,9 @@ ns.TestKit.Define({
 			ns.devKeepQuestTrackingTill = GetTime() + 60
 			local control = Round(r, "control, switch off", { 0.1, 0.3, 0.5, 0.1 })
 			ns.devKeepQuestTrackingTill = nil
-			r:Verdict(control > 0, control .. " control shot(s) during a sweep (look: the arc)")
+			-- (No arc in any control shot: the look proves nothing. Seen from well inside an area, runs qe670
+			-- and qf95a; open the control shots before asking for another run.)
+			r:Verdict(control > 0, control .. " control shot(s) during a sweep (look: the arc; none in any = not proven)")
 			local shots, off = Round(r, "with the switch", { 0.1, 0.3, 0.5, 0.1, 0.3, 0.2 })
 			r:Verdict(shots > 0 and off == shots, ("%d shot(s) during a sweep, Track Quest POIs off in %d (look: no arc)"):format(shots, off))
 			r:Sleep(3)

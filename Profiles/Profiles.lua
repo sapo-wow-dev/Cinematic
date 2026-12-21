@@ -1453,7 +1453,7 @@ function ns.ResetAddon(settingsOnly)
 	-- they're still unticked again after a reset: Support/ForeverImmersion.lua.)
 	-- (trackQuestOwed: quest tracking a search still has to give back, UI/NodeSweep.lua.)
 	local keepChar = { cardSeen = true, talkingHeadSeen = true, cooldownTotemSpells = true, fiTicked = true,
-		trackQuestOwed = true }
+		trackQuestOwed = true, questPOIsRepaired = true } -- (and its once-only repair, done)
 	if settingsOnly then keepChar.layoutOwn, keepChar.layoutBarsOn = true, true end
 	local charKept = {}
 	if type(char) == "table" then

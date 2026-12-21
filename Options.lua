@@ -593,6 +593,59 @@ function ns.GameOptionFrame(parent, page, width)
 	ns.gameOptionFrames[page] = group
 	return group
 end
+-- The same gold frame for Track Quest POIs, on the Minimap page's Show tab (WoW Forever,
+-- UI/NodeSweep.lua: the game's tracking menu leaves it out). The game's real state, ticked or
+-- not; a click asks first. Read only as the page refreshes. nil: not on this client.
+function ns.QuestPOIFrame(parent, width)
+	if not (ns.isForever and ns.QuestPOIs) then return nil end
+	local group = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate")
+	group:SetSize(width or 360, 54)
+	if group.SetBackdrop then
+		group:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+		group:SetBackdropColor(1, 0.82, 0, 0.04)
+		group:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
+	end
+	local caption = Label(group, "GameFontNormalSmall", L["Your game options"])
+	caption:SetPoint("TOPLEFT", group, "TOPLEFT", 10, -6)
+	caption.searchSkip = true
+	local check = ns.SkinCheck(CreateFrame("CheckButton", nil, group, "UICheckButtonTemplate"))
+	check:SetSize(22, 22)
+	check:SetPoint("TOPLEFT", group, "TOPLEFT", 12, -27)
+	check.searchSkip, check.noSettingId = true, true
+	local text = Label(group, "GameFontHighlightSmall", "Track Quest POIs")
+	text:SetPoint("LEFT", check, "RIGHT", 4, 0)
+	text.searchSkip = true
+	local name = "Track Quest POIs" -- (the game's own, in your language, once its list answers)
+	group.Refresh = function()
+		local on, gameName = ns.QuestPOIs()
+		if gameName then name = gameName end
+		text:SetText(name)
+		check:SetChecked(on == true)
+		check:SetEnabled(on ~= nil)
+	end
+	check:SetScript("OnClick", function(self)
+		-- (Asks first: the box stays as it was till Accept.)
+		local want = self:GetChecked() and true or false
+		self:SetChecked(not want)
+		ns.AskGameSetting((want and L["This turns %s on: your quest areas show on the minimap."]
+			or L["This turns %s off: your quest areas leave the minimap. You can turn it back on here."])
+			:format(name), function()
+			ns.SetQuestPOIs(want)
+			group.Refresh()
+		end)
+	end)
+	check:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(name, 1, 1, 1)
+		GameTooltip:AddLine(L["The quest areas on the minimap. The game's tracking menu leaves this out."], nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	check:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	group.check = check
+	ns.questPOIFrame = group -- (the tests' handle: Dev/QuestTrackOwedTest.lua)
+	group.Refresh()
+	return group
+end
 local function Check(parent, key, label, tip, onChange)
 	local cb = ns.SkinCheck(CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate"))
 	cb:SetSize(26, 26)
@@ -12531,6 +12584,14 @@ function PageMakers.CreateCombatPanel()
 				section.last = gridLast
 			else
 				section.last = ShowTable(content, gameFrame or frame, sectionRows, "Standard Frames", heading)
+			end
+			-- (Under the minimap's rows: the game's Track Quest POIs, ns.QuestPOIFrame.)
+			local quests = page == "minimap" and ns.QuestPOIFrame(content, SECTION_WIDTH)
+			if quests then
+				quests:SetPoint("TOP", section.last, "BOTTOM", 0, -12)
+				quests:SetPoint("LEFT", frame, "LEFT", 0, 0)
+				controls[#controls + 1] = quests
+				section.last = quests
 			end
 			for object in pairs(Widgets()) do
 				if not before[object] then

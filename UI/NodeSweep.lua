@@ -2043,6 +2043,51 @@ function cursor.QuestTrackingBack()
 	cursor.areaQuietTill = GetTime() + 0.5 -- (the game's area answer back before it's asked: questLook.Due)
 end
 
+-- WoW Forever's tracking menu leaves Track Quest POIs out and keeps it on (Camelot's
+-- MinimapConstants: always on), so one found off can't be ticked back by hand. Once per
+-- character it's turned back on: an older search of ours could leave it off. Not for a game
+-- set to list every tracking option (its menu has the box: off may be your choice).
+function cursor.QuestRepair()
+	local char = ns.chardb
+	if not (ns.isForever and char) or char.questPOIsRepaired then return end
+	if GetCVar("minimapTrackingShowAll") ~= "1" then
+		if cursor.s then return C_Timer.After(2, cursor.QuestRepair) end -- (off for this search)
+		local index, on = cursor.QuestTracking()
+		if not index then return end -- (the list not there yet: the next loading screen looks)
+		if not on then
+			pcall(C_Minimap.SetTracking, index, true)
+			if not select(2, cursor.QuestTracking()) then return end
+			ns.Log("nodes", "Track Quest POIs was off: turned back on, once for this character")
+		end
+	end
+	char.questPOIsRepaired = true
+end
+
+-- The Minimap page's Your game options box (Options.lua, ns.QuestPOIFrame): the game's own
+-- setting and the name it gives it. Off only for a search's moment counts as on. nil: not here.
+function ns.QuestPOIs()
+	if not ns.isForever then return nil end
+	local index, on = cursor.QuestTracking()
+	if not index then return nil end
+	local ok, info = pcall(C_Minimap.GetTrackingInfo, index)
+	return on or cursor.questOwed == true, ok and type(info) == "table" and info.name or nil
+end
+
+-- ...and set from that box: your choice, so a search owes nothing and the once-only repair is done.
+function ns.SetQuestPOIs(want)
+	local index = ns.isForever and cursor.QuestTracking()
+	if not index then return false end
+	local char = ns.chardb
+	if char then char.questPOIsRepaired = true end
+	-- (A search has it off right now: on is given back as it ends.)
+	cursor.questOwed = cursor.s and want or nil
+	if char then char.trackQuestOwed = cursor.questOwed end
+	if cursor.s then return true end
+	pcall(C_Minimap.SetTracking, index, want)
+	local _, on = cursor.QuestTracking()
+	return on == want
+end
+
 -- The minimap ready to go under the mouse: where it is, its mouse off (and
 -- its children's), the game's icons at ICONS.
 function cursor.Begin()
@@ -3215,6 +3260,9 @@ do
 			if ns.chardb and ns.chardb.trackQuestOwed then
 				cursor.questOwed = true
 				C_Timer.After(2, cursor.QuestTrackingBack)
+			end
+			if ns.isForever and ns.chardb and not ns.chardb.questPOIsRepaired then
+				C_Timer.After(2, cursor.QuestRepair)
 			end
 			return
 		end
