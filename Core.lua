@@ -5375,7 +5375,12 @@ do
 	function zoomKeys.ActionNotch(out)
 		local db = ns.db
 		local at = GetTime()
-		if zoomKeys.actOut == out and at < zoomKeys.actUntil then return end
+		-- (The pause runs from your last scroll, this one too: a flick longer
+		-- than a short pause can't move two stops.)
+		if zoomKeys.actOut == out and at < zoomKeys.actUntil then
+			zoomKeys.actUntil = at + (tonumber(db.wheelZoomPause) or 1.5)
+			return
+		end
 		local now = GetCameraZoom()
 		local far = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
 		local goal

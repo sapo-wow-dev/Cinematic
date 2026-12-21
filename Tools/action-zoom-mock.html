@@ -20,6 +20,10 @@ input[type=range]{width:230px;accent-color:#e8b923}
 .seg{display:flex;background:#0b0b0e;border-radius:9px;padding:3px}
 .seg span{padding:4px 18px;border-radius:7px;cursor:pointer;color:#aaa49a}
 .seg span.on{background:#38342b;color:#fff}
+.pick{display:flex;align-items:center;gap:10px}
+.num{display:flex;align-items:center;gap:4px;background:#0b0b0e;border:2px solid #38342b;border-radius:9px;padding:3px 9px;color:#8b857a;cursor:text}
+.num:focus-within{border-color:#e8b923}
+.num input{width:34px;background:none;border:0;outline:0;color:#fff;font:inherit;text-align:right}
 .sw{width:42px;height:24px;border-radius:12px;background:#38342b;position:relative;cursor:pointer}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:10px;background:#fff;transition:.2s}
 .sw.on{background:#e8b923}.sw.on::after{left:20px}
@@ -52,7 +56,7 @@ input[type=range]{width:230px;accent-color:#e8b923}
    <div id="rail"><div id="line"></div><div id="you"></div><div id="wait"></div><div id="cam"></div></div>
   </div>
   <div class="box">
-   <div class="row">Pause<div class="seg" id="pause"><span data-v="0.8">Short</span><span data-v="1.5" class="on">Normal</span><span data-v="2.5">Long</span></div></div>
+   <div class="row">Pause<div class="pick"><div class="seg" id="pause"><span data-v="0.3">Short</span><span data-v="1.5" class="on">Normal</span><span data-v="2.5">Long</span></div><label class="num"><input id="secs" type="text" inputmode="decimal" value="1.5" maxlength="4">s</label></div></div>
    <div class="row">Camera speed<input type="range" min="1" max="5" step="0.5" value="4"></div>
   </div>
  </div>
@@ -89,7 +93,7 @@ rail.onpointermove=e=>{
 rail.onpointerup=()=>{ if(held&&!held.moved){held.s.off=!held.s.off} held=null; draw() };
 rail.addEventListener("wheel",e=>{
  e.preventDefault(); const dir=e.deltaY>0?1:-1, now=performance.now();
- if(dir===lockDir&&now<until)return;
+ if(dir===lockDir&&now<until){until=now+pause*1000;return} // the pause counts from your last scroll
  const on=stops.filter(s=>!s.off), next=dir>0?on.find(s=>s.d>at+.3):on.reverse().find(s=>s.d<at-.3);
  if(!next)return; at=next.d; lockDir=dir; until=now+pause*1000; draw();
 },{passive:false});
@@ -103,7 +107,12 @@ document.querySelectorAll(".card").forEach(c=>c.onclick=()=>{
  document.querySelectorAll(".card").forEach(x=>x.classList.toggle("on",x===c));
  ["smooth","action"].forEach(m=>$(m).classList.toggle("hide",m!==c.dataset.mode)); draw();
 });
-document.querySelectorAll("#pause span").forEach(b=>b.onclick=()=>{document.querySelectorAll("#pause span").forEach(x=>x.classList.toggle("on",x===b));pause=+b.dataset.v});
+const secs=$("secs");
+function setPause(v){pause=Math.round(Math.max(.1,Math.min(5,v))*100)/100;secs.value=pause;document.querySelectorAll("#pause span").forEach(x=>x.classList.toggle("on",+x.dataset.v===pause))}
+document.querySelectorAll("#pause span").forEach(b=>b.onclick=()=>setPause(+b.dataset.v));
+secs.onfocus=()=>secs.select();
+secs.onkeydown=e=>{if(e.key==="Enter")secs.blur();if(e.key==="Escape"){secs.value=pause;secs.blur()}};
+secs.onblur=()=>{const v=parseFloat(secs.value.replace(",","."));v>0?setPause(v):secs.value=pause};
 $("fast").onclick=()=>{$("fast").classList.toggle("on");$("extra").classList.toggle("hide",!$("fast").classList.contains("on"))};
 draw();
 </script>

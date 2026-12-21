@@ -85,6 +85,23 @@ do
 		"the Action card clicked: Action's settings only")
 	if wzt.pause then wzt.pause.tiles[3]:GetScript("OnClick")(wzt.pause.tiles[3]) end
 	Check(ns.db.wheelZoomPause == 2.5, "Long: a 2.5 s pause")
+	if wzt.pause then
+		local box, tiles = wzt.pause.box, wzt.pause.tiles
+		box.HasFocus = function() return false end -- (the stand-in's is no real answer)
+		box.cancelled = nil -- (from Long's click above, taken for focused)
+		tiles[1]:GetScript("OnClick")(tiles[1])
+		Check(ns.db.wheelZoomPause == 0.3 and box:GetText() == "0.3", "Short: 0.3 s, shown in the box")
+		for _, case in ipairs({ { "0,8", 0.8 }, { "9", 5 }, { "0.01", 0.1 }, { "abc", 0.1 }, { "-2", 0.1 }, { "", 0.1 } }) do
+			box:SetText(case[1])
+			box:GetScript("OnEditFocusLost")(box)
+			Check(ns.db.wheelZoomPause == case[2] and box:GetText() == tostring(case[2]),
+				("typed '%s': %s s (%s)"):format(case[1], case[2], tostring(ns.db.wheelZoomPause)))
+		end
+		box:SetText("3")
+		box:GetScript("OnEscapePressed")(box)
+		box:GetScript("OnEditFocusLost")(box)
+		Check(ns.db.wheelZoomPause == 0.1, "Escape: not saved")
+	end
 	-- (The pictures' and the line's own frames run; a dot dragged right goes
 	-- farther, short of the next one; clicked, off and on.)
 	if cards then

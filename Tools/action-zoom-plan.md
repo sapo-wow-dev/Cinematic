@@ -1,6 +1,6 @@
-# Action Zoom: plan (2026-12-21, built, waiting on run q6913)
+# Action Zoom: plan (2026-12-21, built)
 
-As built: the pause counts from the camera's move; Action has its own Camera speed
+As built: the pause counts from the last scroll; Action has its own Camera speed
 (wheelZoomActionSpeed, the move takes 0.6 / speed seconds); a stop turned off is
 wheelZoomSkip<Stop>.
 
@@ -40,5 +40,18 @@ was turned down: "think apple".)
 - Kit test: lands on each stop on both clients; drag and click on the line, shots.
 - Untested: the dolly in a fight and on retail.
 
-## Open
-- Pause counts from the camera's move (the mock's way), or from the last notch?
+## The Pause row (2026-12-21, built, passed in game run q086b)
+The user: "short needs to be shorter. we also need a box to the right that shows the
+value as well as allows us to override."
+- Short 0.3 s (was 0.8). Normal 1.5 and Long 2.5 stay, the default stays 1.5.
+- A box right of Long shows the seconds; type over it. Enter or clicking away saves,
+  Escape puts it back, a comma counts as a point, kept to 0.1 - 5 s. A value that is
+  no preset lights no tile.
+- The pause counts from the last scroll (each ignored notch starts it again), so a
+  long flick can't move two stops with a short pause. (As built: from the first notch.)
+- Core.lua: ActionNotch sets actUntil on an ignored notch too.
+- Camera/ShoulderCam.lua: BuildWheelZoomAction, one EditBox (InputBoxTemplate,
+  ns.SkinEditBox) on the pause row; Short's value.
+- No migration: unreleased. Cost: nothing new per frame; one GetTime per notch.
+- Test: wheelzoom.lua (a flick longer than the pause, a 0.3 pause releasing),
+  shoulderpage.lua (typed, clamped, junk, tiles), then one kit run of actionzoom.

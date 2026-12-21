@@ -581,10 +581,10 @@ now = now + 1
 Notch("CameraZoomOut")
 Land()
 Check(At(12), ("1 s later: still held (%.2f)"):format(zoomNow))
-now = now + 0.6
+now = now + 1.6
 Notch("CameraZoomOut")
 Land()
-Check(At(22), ("after 1.5 s: the next one (%.2f)"):format(zoomNow))
+Check(At(22), ("1.5 s after the last: the next one (%.2f)"):format(zoomNow))
 -- The other way at once, and mid-move back to the stop it left.
 Notch("CameraZoomIn")
 Land()
@@ -614,6 +614,20 @@ now = now + 10
 Notch("CameraZoomOut")
 Land()
 Check(At(5), ("first person, out: Behind, by the game's own zoom (%.2f)"):format(zoomNow))
+-- A short pause runs from the last notch: a flick longer than it is one stop.
+ns.db.wheelZoomPause = 0.3
+Fresh(5)
+for _ = 1, 6 do
+	Notch("CameraZoomOut")
+	now = now + 0.2
+	Frames(2, 1 / 90)
+end
+Land()
+Check(At(12), ("1.2 s of notches, 0.3 s pause: one stop (%.2f)"):format(zoomNow))
+now = now + 0.35
+Notch("CameraZoomOut")
+Land()
+Check(At(22), ("0.35 s after the last: the next one (%.2f)"):format(zoomNow))
 ns.db.wheelZoomPause = 0
 Fresh(5)
 Notch("CameraZoomOut")

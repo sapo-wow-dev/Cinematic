@@ -114,3 +114,6 @@ Run 18 q6913: 9 pass 2 fail. Both fails the test's: this character's farthest zo
 - Unknown: does a scroll from Medium land on Far (22) and from Far on the farthest? Does the dolly (Smooth and Action) work on retail? In a fight? Does dragging and clicking a dot work with a real cursor?
 - Covers: step actionzoom answers the first. Retail: runs qe12c, qb08c, q12bf wait for a retail login (Action is not queued there). A fight and a real cursor need the user's hands: not in this hands-off run; the drag and click are checked offline (shoulderpage.lua), and the user tries them after.
 Run 19 q518d: 10 pass 1 fail. Medium to Far 22.01 landed. The fail: Quick Cams (queued just before) had the farthest raised and gave 15 back at 13:08:57, over the step's 2.6. The step now waits for no hold first; not rerun.
+
+Pause row (2026-12-21): Short 0.3, a seconds box, the pause from the last scroll. Offline pass. Run 20 queued (actionzoom): short pause vs a long flick, the box, its shot.
+Run 20 q086b: 14 pass 0 fail, errors 0. 0.3 s pause holds a 0.9 s flick and releases; box saves 0,8 as 0.8; three shots checked.

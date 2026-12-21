@@ -6549,19 +6549,52 @@ function ns.BuildWheelZoomAction(part, stack, kit, On)
 	words:SetPoint("LEFT", pause, "LEFT", 2, 0)
 	words:SetText(L["Pause"])
 	pause.tiles = {}
-	for i, each in ipairs({ { 0.8, L["Short"] }, { 1.5, L["Normal"] }, { 2.5, L["Long"] } }) do
+	local box -- (the seconds, right of the tiles: any pause typed over)
+	for i, each in ipairs({ { 0.3, L["Short"] }, { 1.5, L["Normal"] }, { 2.5, L["Long"] } }) do
 		local tile = WheelTile(pause, 78, 24, each[2])
 		tile:SetPoint("LEFT", pause, "LEFT", 150 + (i - 1) * 82, 0)
 		tile.words:SetPoint("CENTER")
 		tile.value = each[1]
 		tile:SetScript("OnClick", function()
 			if not On() then return end
+			-- (Half-typed in the box: dropped, not saved over this as it loses focus.)
+			if box:HasFocus() then
+				box.cancelled = true
+				box:ClearFocus()
+			end
 			ns.GetDB().wheelZoomPause = each[1]
 			pause:Refresh()
 		end)
 		kit.Tooltip(tile, L["How long before another scroll the same way moves on again."])
 		pause.tiles[i] = tile
 	end
+	box = ns.SkinEditBox(CreateFrame("EditBox", nil, pause, "InputBoxTemplate"))
+	box:SetSize(40, 20)
+	box:SetAutoFocus(false)
+	box:SetMaxLetters(4)
+	box:SetJustifyH("RIGHT")
+	box:SetPoint("LEFT", pause, "LEFT", 406, 0)
+	local unit = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	unit:SetPoint("LEFT", box, "RIGHT", 4, 0)
+	unit:SetText(L["sec"])
+	local function Now() return tostring(tonumber(ns.GetDB().wheelZoomPause) or 1.5) end
+	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEscapePressed", function(self)
+		self.cancelled = true
+		self:ClearFocus()
+	end)
+	box:SetScript("OnEditFocusLost", function(self)
+		-- (A comma counts as the point. Not a number above 0: as it was.)
+		local typed = not self.cancelled and On() and tonumber((self:GetText():gsub(",", ".")))
+		self.cancelled = nil
+		if typed and typed > 0 then
+			ns.GetDB().wheelZoomPause = math.floor(math.max(0.1, math.min(5, typed)) * 100 + 0.5) / 100
+		end
+		self:SetText(Now())
+		pause:Refresh()
+	end)
+	kit.Tooltip(box, L["How long before another scroll the same way moves on again."])
+	pause.box = box
 	pause.searchLabel = L["Pause"]
 	pause.searchEdges = { top = pause, bottom = pause, left = pause, right = pause }
 	pause.settingKey = "wheelZoomPause"
@@ -6570,6 +6603,7 @@ function ns.BuildWheelZoomAction(part, stack, kit, On)
 		local now = tonumber(ns.GetDB().wheelZoomPause) or 1.5
 		self:SetAlpha(On() and 1 or 0.4)
 		for _, tile in ipairs(self.tiles) do tile:Pick(math.abs(tile.value - now) < 0.01) end
+		if not self.box:HasFocus() then self.box:SetText(Now()) end
 	end
 	kit.AddControl(pause)
 	stack:Add(pause, "check")

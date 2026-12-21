@@ -12331,8 +12331,21 @@ if ns.TestKit then
 				To(5)
 				Scroll("a wild flick moves one stop", "out", 8, 12)
 				Scroll("still in the pause", "out", 1, 12, 0.3)
-				r:Sleep(1)
+				r:Sleep(1.6) -- (the pause runs from that last scroll)
 				Scroll("after the pause", "out", 1, 22)
+				-- (Short, 0.3 s: notches longer than it are still one stop.)
+				r:Set("wheelZoomPause", 0.3)
+				To(5)
+				local from = Zoom()
+				for _ = 1, 6 do
+					ns.SmoothZoomClick("CameraZoomOut")
+					r:Sleep(0.15)
+				end
+				r:Sleep(0.6)
+				r:Verdict(math.abs(Zoom() - 12) < 0.4, ("ACTION short pause, 6 notches over 0.9 s | from %.2f: at %.2f, for 12.0"):format(
+					from, Zoom()))
+				Scroll("0.6 s after, short pause", "out", 1, 22)
+				r:Set("wheelZoomPause", 1.5)
 				Scroll("the other way at once", "in", 1, 12)
 				To(5)
 				Scroll("in to first person", "in", 1, 0, 1.2)
@@ -12354,6 +12367,18 @@ if ns.TestKit then
 				local tab = ns.wheelZoomTab
 				r:Verdict(tab.action:IsVisible() and not tab.smooth:IsVisible(), "Action picked: its settings only on the page")
 				r:Shot("Wheel tab, Action", { behind = SettingsPanel })
+				-- (The pause box: typed with a comma, as the player would leave it.)
+				local box = tab.pause and tab.pause.box
+				if not box then return r:Fail("no pause box") end
+				box:SetFocus()
+				box:SetText("0,8")
+				box:ClearFocus()
+				r:Sleep(0.3)
+				r:Verdict(ns.db.wheelZoomPause == 0.8 and box:GetText() == "0.8",
+					("ACTION pause box | typed 0,8: saved %s, shows %s"):format(Text(ns.db.wheelZoomPause), Text(box:GetText())))
+				r:Shot("Wheel tab, pause typed", { behind = SettingsPanel })
+				r:Set("wheelZoomPause", 1.5)
+				tab.pause:Refresh()
 				r:Set("wheelZoomAction", false)
 				tab.cards:Refresh()
 				r:Sleep(0.3)
