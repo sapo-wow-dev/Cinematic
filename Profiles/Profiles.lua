@@ -1451,7 +1451,9 @@ function ns.ResetAddon(settingsOnly)
 	local char = CinematicCharDB
 	-- (fiTicked: Forever Immersion's Don't fade boxes we ticked for Ours, so
 	-- they're still unticked again after a reset: Support/ForeverImmersion.lua.)
-	local keepChar = { cardSeen = true, talkingHeadSeen = true, cooldownTotemSpells = true, fiTicked = true }
+	-- (trackQuestOwed: quest tracking a search still has to give back, UI/NodeSweep.lua.)
+	local keepChar = { cardSeen = true, talkingHeadSeen = true, cooldownTotemSpells = true, fiTicked = true,
+		trackQuestOwed = true }
 	if settingsOnly then keepChar.layoutOwn, keepChar.layoutBarsOn = true, true end
 	local charKept = {}
 	if type(char) == "table" then

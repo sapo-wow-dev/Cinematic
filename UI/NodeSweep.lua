@@ -2026,7 +2026,9 @@ function cursor.QuestTracking()
 	return index, ok and type(info) == "table" and info.active == true
 end
 
--- Back on, if the sweep turned it off. Read back: still off, tried again shortly.
+-- Back on, if the sweep turned it off. Read back: still off, tried again shortly. That it's owed is
+-- saved for the character too (chardb.trackQuestOwed) until it reads on again, and past a logout:
+-- whether the game keeps what's set then isn't known, so the next login looks.
 function cursor.QuestTrackingBack()
 	if not cursor.questOwed or cursor.s then return end
 	local index, on = cursor.QuestTracking()
@@ -2035,6 +2037,8 @@ function cursor.QuestTrackingBack()
 		index, on = cursor.QuestTracking()
 		if index and not on then return C_Timer.After(2, cursor.QuestTrackingBack) end
 	end
+	-- (No entry to read: still owed, the next login tries.)
+	if index and ns.chardb and cursor.endedBy ~= "logging out" then ns.chardb.trackQuestOwed = nil end
 	cursor.questOwed = nil
 	cursor.areaQuietTill = GetTime() + 0.5 -- (the game's area answer back before it's asked: questLook.Due)
 end
@@ -2062,7 +2066,10 @@ function cursor.Begin()
 	-- (ns.devKeepQuestTrackingTill: dotsweep's control shots.)
 	if not (ns.devKeepQuestTrackingTill and GetTime() < ns.devKeepQuestTrackingTill) then
 		local index, on = cursor.QuestTracking()
-		if index and on and pcall(C_Minimap.SetTracking, index, false) then cursor.questOwed = true end
+		if index and on and pcall(C_Minimap.SetTracking, index, false) then
+			cursor.questOwed = true
+			if ns.chardb then ns.chardb.trackQuestOwed = true end
+		end
 	end
 	-- (In the sweep's own job, the muting goes on next frame once a frame's
 	-- share (BEGIN_MS) is used: all at once it was 4.3-4.7 ms every sweep,
@@ -3203,6 +3210,12 @@ do
 	loot:SetScript("OnEvent", function(_, event, addon, fn)
 		if event == "PLAYER_ENTERING_WORLD" then
 			cursor.loadedAt = GetTime()
+			-- (A search cut off last time may have left your quest tracking off: a moment for the
+			-- game's own list first.)
+			if ns.chardb and ns.chardb.trackQuestOwed then
+				cursor.questOwed = true
+				C_Timer.After(2, cursor.QuestTrackingBack)
+			end
 			return
 		end
 		if event == "PLAYER_REGEN_ENABLED" then
