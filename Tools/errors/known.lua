@@ -152,6 +152,36 @@ return {
     source = "test queue q4550, /cine debug freelook, Forever, 2026-12-16 07:00:45",
   },
   {
+    id = "game-window-open-from-our-code",
+    status = "fixed",
+    title = "The player's character key errors (TextStatusBar.lua:110, tainted by 'Cinematic') after our reload restore opened the character window",
+    match = { all = { "TextStatusBar.lua:110", "attempt to compare a secret number value (execution tainted by 'Cinematic')" } },
+    why = {
+      call = "ShowStatusBarText -> UpdateTextString -> UpdateTextStringWithValues compares the player's secret health (CharacterFrame OnShow, Camelot/CharacterFrame.lua:729), run from the player's own TOGGLECHARACTER0 key",
+      caller = "QoL/Reload.lua WINDOWS, the CharacterFrame entry (ToggleCharacter(\"PaperDollFrame\") 0.5 s after a reload)",
+      path = "Keep windows open across a reload (reloadKeepWindows, Quality of life): our open left PlayerFrame.healthbar.lockShow and CharacterFrame fields ours until the next /reload, so the player's own key ran the OnShow tainted (q4ce5, B115)",
+      rule = "a game window opened from addon code leaves the fields its OnShow wrote ours; a later compare on a secret value errors (rule forever.taint.character-window-from-addon). Only the character window does it of the windows we open: q1e62 and q055d found the others (World Map, talents, Communities, Collections, Achievements, Macros, AddOn list, Inspect, bags) leave no shared field ours",
+      pattern = "our code opening a game window the game's own key or button would open, from a restore, a timer or an event",
+    },
+    dont = "Don't open a game window from our code unless a test has shown it leaves no shared field ours (/cine debug bartaint winscan, winother, winkey); the files below are the ones that did. A new window or a new file: run that test for it first, then add the file here with its queue id.",
+    -- (Allowed, each with the run that showed it clean on Forever: Options.lua, our settings
+    -- window (q0ea6); QoL/Reload.lua, the restore's windows (q1e62, q055d; the character window is
+    -- out of it); QoL/TalentCalc.lua and QoL/TalentLink.lua, talents and Inspect (q0ea6, q4ce5, q1e62);
+    -- QoL/MenuWheel.lua, the Game Menu (q0ea6). Retail's windows were not run.)
+    check = { pattern = [=[(?<![\w"'.:])(ToggleWorldMap|ToggleQuestLog|ToggleSpellBook|ToggleFriendsFrame|ToggleAchievementFrame|ToggleCollectionsJournal|ToggleEncounterJournal|ToggleTalentFrame|TogglePlayerSpellsFrame|PVEFrame_ToggleFrame|ToggleGameMenu|InspectUnit|ShowUIPanel)\s*[(,]]=],
+      allow = { "Options.lua", "QoL/Reload.lua", "QoL/TalentCalc.lua", "QoL/TalentLink.lua", "QoL/MenuWheel.lua", "Dev/" } },
+    fix = "2026-12-21, e3d922f7: the character window is out of the restore's list (B115); a9332d67: the test that opens every other one and found them clean",
+    engine = { "forever.taint.character-window-from-addon" },
+    seen = { "2026-12-21" },
+    example = [[52x Blizzard_TextStatusBar/TextStatusBar.lua:110: attempt to compare a secret number value (execution tainted by 'Cinematic')
+      [Blizzard_TextStatusBar/TextStatusBar.lua]:110: in function 'UpdateTextStringWithValues'
+      [Blizzard_TextStatusBar/TextStatusBar.lua]:89: in function 'UpdateTextString'
+      [Blizzard_TextStatusBar/TextStatusBar.lua]:261: in function 'ShowStatusBarText'
+      [Blizzard_UIPanels_Game/Camelot/CharacterFrame.lua]:729: in function <...ns/Blizzard_UIPanels_Game/Camelot/CharacterFrame.lua:710>]],
+    note = "Forever. The player's report had no Cinematic line in the stack: the taint is carried by the window's fields.",
+    source = "support case 2026-12-21 (B115), test queue q4ce5, q1e62, q055d",
+  },
+  {
     id = "buffwatch-secret-update-list",
     status = "fixed",
     title = "The dev copy's buff watcher walked a secret list of updated buffs (BuffFadeTest.lua, caught: a buffwatch line, not an error)",
