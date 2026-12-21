@@ -108,11 +108,13 @@ local function HasMeter()
 		and Enum.DamageMeterType and true or false
 end
 
--- Whether the game's meter is on (Options > Gameplay Enhancements > Enable
--- Damage Meter: off, it keeps nothing). Ours to ask, not to turn on. (Its
--- Auto Reset starts the meter afresh, which is when The whole run starts.)
+-- Whether the game's meter counts. Ours to ask, not to turn on. (Its Auto
+-- Reset starts the meter afresh, which is when The whole run starts.)
 -- (IsDamageMeterAvailable says the meter can run here, not that it's ticked:
--- the tick is its own CVar, so that's asked first.)
+-- the tick is its own CVar, Options > Gameplay Enhancements > Enable Damage
+-- Meter.) On Forever the tick only hides the game's window, the meter counts
+-- with it off (run q1825, 2026-12-21), and other meters (EnhanceQoL,
+-- EllesmereUI) turn it off: not asked there (B110). Retail: not tried, asked.
 local METER_CVAR = "damageMeterEnabled"
 local function MeterCVar()
 	local value = C_CVar and C_CVar.GetCVar and C_CVar.GetCVar(METER_CVAR)
@@ -121,7 +123,7 @@ local function MeterCVar()
 end
 
 local function MeterOn()
-	if MeterCVar() == false then return false end
+	if not ns.isForever and MeterCVar() == false then return false end
 	if not C_DamageMeter.IsDamageMeterAvailable then return true end
 	local ok, available = pcall(C_DamageMeter.IsDamageMeterAvailable)
 	return not ok or available ~= false
@@ -227,7 +229,8 @@ local function Restricted()
 end
 
 -- For the full report (DamageReport.lua).
-ns.DamageVisionMeter = { HasMeter = HasMeter, MeterType = MeterType, Rows = Rows, Restricted = Restricted }
+ns.DamageVisionMeter = { HasMeter = HasMeter, MeterOn = MeterOn, MeterType = MeterType, Rows = Rows,
+	Restricted = Restricted }
 
 -- The game's damage meter windows (DamageMeterStyle.lua finds them), looked
 -- for once a second: the one it sits over, and how much of the meter shows.
@@ -307,6 +310,8 @@ local function Allowed()
 	if db.damageVisionDuring == "boss" and not fighting and not state.boss then return false, "not a boss fight" end
 	return true
 end
+
+ns.DamageVisionMeter.Allowed = Allowed -- (/cine debug meteroff says why it's hidden)
 
 -- The display -----------------------------------------------------------------
 

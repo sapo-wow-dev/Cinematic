@@ -6293,8 +6293,11 @@ do
 	-- (HUD:cdm: the Cooldown Manager icon's Show tab, its own since 2026-11-17.)
 	for _, page in ipairs({ "Cooldown Manager", "HUD:cdm" }) do ns.GAME_OPTION_PAGES[page] = CDM_OPTION end
 	for _, page in ipairs({ "HUD:prd", "PRD Keep Up", "Personal Style" }) do ns.GAME_OPTION_PAGES[page] = PRD_OPTION end
-	-- (Damage Vision reads the game's damage meter: off, it counts nothing.)
-	ns.GAME_OPTION_PAGES["Damage Vision"] = { cvar = "damageMeterEnabled", name = "Damage Meter" }
+	-- (Damage Vision reads the game's damage meter: off, it counts nothing. Not on Forever, where
+	-- it counts anyway and other meters turn it off: no card and no box there, B110.)
+	if not ns.isForever then
+		ns.GAME_OPTION_PAGES["Damage Vision"] = { cvar = "damageMeterEnabled", name = "Damage Meter" }
+	end
 	-- (The pages whose Show tab has the framed "Your game options" box to turn it off again,
 	-- ns.GameOptionFrame, 2026-12-18.)
 	ns.GAME_OPTION_SHOW = { ["HUD:prd"] = true, ["HUD:cdm"] = true, ["Damage Vision"] = true }

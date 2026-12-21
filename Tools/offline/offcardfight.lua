@@ -5,10 +5,13 @@
 -- for one: a blocked action a click (found reading the code after the
 -- softtarget-held-in-fight fix). A setting a fight doesn't protect (the
 -- Cooldown Manager's) still turns on in one. PASS or FAIL per check.
+-- Damage Vision has no card and no box on Forever (B110, 2026-12-21: the
+-- meter counts with the game's tick off); "retail" as the argument: it has.
+local client = arg and arg[1] or "forever"
 local clock = dofile("Tools/offline/restclock.lua")
 local pad = dofile("Tools/offline/gamepadmode.lua")
 rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
-local ns = dofile("Tools/offline/load.lua")("forever", nil, function(wow)
+local ns = dofile("Tools/offline/load.lua")(client, nil, function(wow)
 	clock.Install()
 	pad.Install(wow)
 end)
@@ -75,7 +78,12 @@ do
 	ns.AskGameSetting = function(text, apply) asked, applyFn = text, apply end
 	db.damageVision = true -- (the page on: only then its game option's card shows)
 	ns.BumpSettings()
-	if Open("Damage Vision", "damageMeterEnabled") then
+	if client == "forever" then
+		Check("Forever: Damage Vision has no game option card", ns.GAME_OPTION_PAGES["Damage Vision"] == nil, "it has")
+		rawset(_G, "C_DamageMeter", { IsDamageMeterAvailable = function() return true end })
+		pad.stored.damageMeterEnabled = "0"
+		Check("Forever: the meter counts with the tick off", ns.DamageVisionMeter.MeterOn() == true, "off")
+	elseif Open("Damage Vision", "damageMeterEnabled") then
 		Click()
 		Check("asks first: the box names the game's Damage Meter",
 			asked and asked:find("game's Damage Meter on", 1, true) and asked:find("all your characters", 1, true) and true or false, asked)
@@ -109,7 +117,7 @@ do
 		end
 		return depth
 	end
-	for _, each in ipairs({ { "HUD:prd", "nameplateShowSelf" }, { "HUD:cdm", "cooldownViewerEnabled" }, { "Damage Vision", "damageMeterEnabled" } }) do
+	for _, each in ipairs({ { "HUD:prd", "nameplateShowSelf" }, { "HUD:cdm", "cooldownViewerEnabled" }, client ~= "forever" and { "Damage Vision", "damageMeterEnabled" } or nil }) do
 		local frame = Show(each[1], each[2])
 		Check(each[1] .. ": the Your game options frame is made", frame ~= nil, tostring(frame))
 		local box = frame and frame.check

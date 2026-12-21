@@ -145,6 +145,18 @@ return {
     source = "memory: forever-secret-values",
   },
   {
+    id = "forever.damagemeter.counts-with-setting-off",
+    area = "secrets",
+    clients = { "forever" },
+    api = { "C_DamageMeter", "damageMeterEnabled" },
+    when = "always",
+    rule = "With damageMeterEnabled 0 from login, C_DamageMeter still counts fights (rows, sessions, DAMAGE_METER_COMBAT_SESSION_UPDATED, IsDamageMeterAvailable true); the setting only hides the game's window. Other meters (EnhanceQoL, EllesmereUI) set it 0.",
+    status = "tested",
+    tested = "2026-12-21",
+    proof = "/cine debug meteroff (run q1825)",
+    source = "Dev/MeterOffTest.lua",
+  },
+  {
     id = "forever.unit_combat.amount-secret",
     area = "secrets",
     clients = { "forever" },
