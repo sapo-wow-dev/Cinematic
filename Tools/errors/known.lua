@@ -1869,6 +1869,25 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
     example = [[Interface/AddOns/CinematicDev/Visions/RollWindow.lua:1158: attempt to index field 'qborder' (a nil value)]],
     source = "the user's log, Forever, 2026-12-21 11:01:20",
   },
+  {
+    id = "createframe-minimap-unknown-type",
+    status = "fixed",
+    title = "Unable to create frame type: Minimap (an addon can't make a second minimap)",
+    match = { all = { "Unable to create frame type: Minimap" } },
+    why = {
+      call = "CreateFrame(\"Minimap\", ...) from Dev/SecondMapTest.lua, three times (one per step)",
+      caller = "the probe for a second minimap (run q1f2c), in a pcall",
+      path = "the call raises \"Unknown frame type 'Minimap'\" for us, and the game also writes its own console error, which pcall doesn't stop",
+      rule = "Minimap is a frame type only the game's XML can make: there is one minimap (forever.minimap.no-second-minimap)",
+      pattern = "asking the game again for something it already refused",
+    },
+    dont = "Don't CreateFrame(\"Minimap\"). Nor a <Minimap> in addon XML: same refusal at load.",
+    fix = "2026-12-21: the probe's second-minimap steps are gone (answered). Seen again 13:25 from the probe's XML try (Dev/SecondMap.xml:4), gone since: the file and its .toc line removed, the XML refusal settled",
+    check = { pattern = [=[CreateFrame\(\s*["']Minimap["']]=] },
+    seen = { "2026-12-21" },
+    example = [[Unable to create frame type: Minimap]],
+    source = "test queue q1f2c, Forever 71542, 2026-12-21 13:01",
+  },
   -- Game code ------------------------------------------------------------
   {
     id = "privateaurasui-container-not-initialized",

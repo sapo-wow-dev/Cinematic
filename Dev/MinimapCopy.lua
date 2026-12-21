@@ -10,7 +10,10 @@
 -- the page too.
 -- Show copy: a live copy (north up, outdoors only) to the left of the real
 -- minimap, the same size and zoom, with its own player arrow.
--- /cine debug minimapcopy [show|hide]. Only in CinematicDev.toc.
+-- Dots (the user, 2026-12-21): while CineMode has the real minimap faded, it's
+-- scanned over and over (NodeSweep.lua's whole grid) and each dot heard is
+-- marked on the copy, at its place in the world so it moves as you do.
+-- /cine debug minimapcopy [show|hide|dots]. Only in CinematicDev.toc.
 local _, ns = ...
 
 local TILE = 1600 / 3 -- yards across one map square (and its minimap tile)
@@ -25,6 +28,16 @@ local UPDATE = 0 -- seconds between moves of the copy (every frame: at 1/30 it l
 local copy -- the live copy's frame
 local pattern -- the path shape that worked (a format: dir, column, row), once tested
 local results = {} -- the last test's tries, for the page
+
+local GAP = 4      -- seconds between two passes: the real dots show and the pointer is yours
+local MERGE = 18   -- minimap units: heard points this close are one dot
+local scanning = false
+local dots = {}    -- { n, w } yards, from the last whole pass
+local heard = {}   -- the same, one per heard point, of the pass running
+local passes = { done = 0, cut = 0, points = 0, dots = 0, held = 0 }
+local pingState -- (a dev probe, ns.MinimapCopyPings: nodes pinged and the pulses on the copy)
+local RING_COLOR = { ore = { 0.15, 0.45, 1 }, herb = { 0.1, 1, 0.2 }, treasure = { 1, 0.65, 0 }, unknown = { 1, 1, 1 } }
+local PING_MEMORY, RING_LIFE = 60, 3 -- seconds: a node gone this long is pinged again; a pulse's life
 
 local function Say(text)
 	ns.Log("minimapcopy", text)
@@ -153,6 +166,391 @@ end
 
 -- The live copy ---------------------------------------------------------------
 
+-- Dots --------------------------------------------------------------------------
+
+local function Heard(px, py)
+	local north, west = UnitPosition("player")
+	local radius = C_Minimap.GetViewRadius()
+	if not (north and radius) or (issecretvalue and (issecretvalue(north) or issecretvalue(west))) then return end
+	local perUnit = 2 * radius / Minimap:GetWidth()
+	heard[#heard + 1] = { n = north + py * perUnit, w = west - px * perUnit, px = px, py = py }
+end
+
+-- What the sweep made of the point it just heard (NodeSweep.lua's hook, right after Heard): a plain
+-- node dot, or a known spot / quest / area / target / one your filters skip. One point can have several
+-- lines; any node line makes it a node.
+local function Classed(px, py, isNode, text, result)
+	local h = heard[#heard]
+	if not (h and h.px == px and h.py == py) then return end
+	if isNode then
+		h.node, h.result = true, h.result or result
+	else
+		h.text = h.text or text
+	end
+end
+
+local function Gather()
+	local reach = MERGE * 2 * C_Minimap.GetViewRadius() / Minimap:GetWidth()
+	local found = {}
+	for _, point in ipairs(heard) do
+		local near
+		for _, dot in ipairs(found) do
+			if (dot.n - point.n) ^ 2 + (dot.w - point.w) ^ 2 <= reach ^ 2 then near = dot break end
+		end
+		if near then
+			near.node, near.result, near.text = near.node or point.node, near.result or point.result, near.text or point.text
+				near.count = near.count + 1
+			near.n = near.n + (point.n - near.n) / near.count
+			near.w = near.w + (point.w - near.w) / near.count
+		else
+			found[#found + 1] = { n = point.n, w = point.w, count = 1, node = point.node, result = point.result, text = point.text }
+		end
+	end
+	return found
+end
+
+local function FadedNow()
+	return (Minimap:GetEffectiveAlpha() or 1) <= 0.01
+end
+
+-- Every dot a whole pass heard is looked at, not only the first (the user, 2026-12-21: the real
+-- Nearby Dots stops at the first node, holds the minimap up and scans no more till it fades): one
+-- not remembered gets one ping, the game's own (Minimap:PingLocation, as NodeSweep.lua's) and/or
+-- a pulse of ours on the copy; one still there is seen again and left alone; one gone for
+-- PING_MEMORY seconds is new again. With the filter on, only nodes of a kind you tick get one.
+local function PingNew(now)
+	local p = pingState
+	if not p then return end
+	local north, west = UnitPosition("player")
+	local radius = C_Minimap.GetViewRadius()
+	if not (north and radius) or (issecretvalue and (issecretvalue(north) or issecretvalue(west))) then return end
+	local width = Minimap:GetWidth()
+	local perYard = width / (2 * radius)
+	local reach = MERGE * 2 * radius / width
+	local nearest, nearestAway
+	for _, dot in ipairs(dots) do
+		local rec
+		for _, known in ipairs(p.records) do
+			if (known.n - dot.n) ^ 2 + (known.w - dot.w) ^ 2 <= reach ^ 2 then rec = known break end
+		end
+		local fresh = not rec or now - rec.seen >= PING_MEMORY
+		if not rec then
+			rec = {}
+			p.records[#p.records + 1] = rec
+		end
+		rec.n, rec.w, rec.seen = dot.n, dot.w, now
+		if fresh then
+			p.decided = p.decided + 1
+			-- (The sweep's own verdict, its filters the real feature uses: a quest giver's mark, a quest's area,
+			-- a known spot, your target's mark or a dot your filters skip is no node. Then your Ping ticks.)
+			local kind, ping = "unknown", true
+			if p.filter then
+				if not dot.node then
+					ping = false
+					local why = dot.text or "not heard as a node"
+					p.dropped[why] = (p.dropped[why] or 0) + 1
+					rec.why = why
+				else
+					local kinds = ns.DotKinds(ns.CURSOR_DOT_NAMES.dot, dot.result)
+					for _, k in ipairs({ "ore", "herb", "treasure", "unknown" }) do
+						if kinds[k] then kind = k break end
+					end
+					if not ns.DotPingWanted(kinds) then
+						ping = false
+						p.unwanted = p.unwanted + 1
+						rec.why = "kind " .. kind .. " not ticked"
+					end
+				end
+			end
+			rec.kind = kind
+			if ping then
+				p.pinged = p.pinged + 1
+				p.kinds[kind] = (p.kinds[kind] or 0) + 1
+				if p.own then p.rings[#p.rings + 1] = { n = dot.n, w = dot.w, at = now, kind = kind } end
+				-- (The game draws ONE ring, so it goes on the nearest new node; ours are on all.)
+				local away = (dot.n - north) ^ 2 + (dot.w - west) ^ 2
+				if not nearestAway or away < nearestAway then nearest, nearestAway = dot, away end
+			end
+		end
+	end
+	if nearest and p.game and Minimap.PingLocation then
+		ns.nodePingAt = now -- (not a ping of yours for the Minimap page's Pings)
+		if pcall(Minimap.PingLocation, Minimap, (west - nearest.w) * perYard, (nearest.n - north) * perYard) then
+			p.calls = p.calls + 1
+		end
+	end
+end
+
+-- (nil: off. game, own: which pings to make; filter: only what the sweep calls a node and your Ping ticks
+-- allow; starts with nothing remembered.)
+function ns.MinimapCopyPings(game, own, filter)
+	if game == nil then
+		pingState = nil
+		return
+	end
+	pingState = { game = game, own = own, filter = filter, records = {}, rings = {}, decided = 0, calls = 0,
+		pinged = 0, unwanted = 0, dropped = {}, kinds = {} }
+	return pingState
+end
+
+-- What the pointer is on, or nil. A scan takes the world from under your
+-- mouse (the NPC and its cursor, run qa9e5), so none starts meanwhile. The
+-- unit is asked straight out too: with tooltips off there's none to read.
+local function PointingAt()
+	if ns.Flag(UnitExists("mouseover")) and not ns.Flag(UnitPlayerControlled("mouseover")) then return "a unit" end
+	return ns.CursorOnWorldThing and ns.CursorOnWorldThing()
+end
+
+local HOLD_LOOK = 0.5 -- seconds till it's looked at again (and the quiet after you move off)
+
+local scanner = CreateFrame("Frame")
+scanner:Hide()
+local running, startedAt, nextAt = false, 0, 0
+function ns.MinimapCopyScan() -- (each frame while scanning; offline checks call it too)
+	local _, busy = ns.MinimapSweepBusy()
+	if busy then return end
+	local now = GetTime()
+	if running then
+		running, nextAt = false, now + GAP
+		local _, _, _, why = ns.MinimapSweepLast()
+		if why then
+			passes.cut = passes.cut + 1
+			passes.why = tostring(why)
+		else
+			dots = Gather()
+				PingNew(now)
+			passes.done, passes.points, passes.dots = passes.done + 1, #heard, #dots
+			passes.seconds = now - startedAt
+		end
+		return
+	end
+	-- (Not while you're turning the camera or the map is up: the pass would only stop.)
+	if now < nextAt or not FadedNow() or IsMouselooking() or IsMouseButtonDown() then return end
+	if PointingAt() then
+		nextAt, passes.held = now + HOLD_LOOK, passes.held + HOLD_LOOK
+		return
+	end
+	wipe(heard)
+	running, startedAt = true, now
+	ns.StartCursorSweepForTest(true)
+end
+ns.SetOnUpdate(scanner, ns.MinimapCopyScan)
+
+-- Nearby Dots' own sweep off meanwhile: it would bring the minimap up.
+local canSweep = ns.CanCursorSweepMinimap
+ns.CanCursorSweepMinimap = function()
+	return not scanning and canSweep()
+end
+
+-- Kept full size while scanning, so the fade parks it off the screen instead
+-- of shrinking it (the sweep refuses a shrunk one). Not ns.minimapStayFullSize:
+-- that leaves it in place, where the fade writes the quest blob setters (B75).
+local keepFull = ns.KeepMinimapFullSize
+ns.KeepMinimapFullSize = function()
+	return scanning or keepFull()
+end
+
+-- Between passes the real minimap stays in its place, faded, with the game's own
+-- dots, arrows and quest areas drawn: they ignore alpha, so they show over the
+-- copy (the user, 2026-12-21: "Try it"). No quest blob setter is written then (B75).
+local iconsHidden, blobsHidden = ns.SetMinimapIconsHidden, ns.SetMinimapBlobsHidden
+ns.SetMinimapIconsHidden = function(hidden)
+	return iconsHidden(hidden and not scanning)
+end
+ns.SetMinimapBlobsHidden = function(hidden, parked)
+	if scanning then return blobsHidden(false) end
+	return blobsHidden(hidden, parked)
+end
+
+local function Apply()
+	for _, entry in ipairs(ns.managed or {}) do
+		if entry.frame == Minimap then ns.SetEntryAlpha(entry, entry.alpha or 1) end
+	end
+end
+
+function ns.MinimapCopyDots(want)
+	if want == nil then want = not scanning end
+	if want == scanning then return scanning end
+	scanning = want
+	ns.minimapStayFullSize = want or nil -- (not parked: the game's dots show in place)
+	wipe(dots)
+	wipe(heard)
+	passes = { done = 0, cut = 0, points = 0, dots = 0, held = 0 }
+	pingState = nil
+	running, nextAt = false, 0
+	ns.devSweepHeard = want and Heard or nil
+	ns.devSweepClass = want and Classed or nil
+	if ns.EndCursorSweep then ns.EndCursorSweep("minimap copy dots") end
+	if want then ns.CursorSweepLetGo() end
+	Apply()
+	scanner:SetShown(want)
+	ns.MinimapCopyShow(want)
+	return scanning
+end
+
+function ns.MinimapCopyIsScanning() return scanning and true or false end
+
+function ns.MinimapCopyDotState()
+	return passes, dots, copy
+end
+
+local function DrawDots(north, west, perYard, size)
+	copy.marks = copy.marks or {}
+	local used = 0
+	-- (Ours only while a pass has the real minimap away: else the game's show.)
+	local show = not scanning or ns.MinimapSweepBusy()
+	for _, dot in ipairs(show and dots or {}) do
+		local x, y = (west - dot.w) * perYard, (dot.n - north) * perYard
+		if x * x + y * y <= (size / 2) ^ 2 then
+			used = used + 1
+			local mark = copy.marks[used]
+			if not mark then
+				mark = copy:CreateTexture(nil, "OVERLAY", nil, 6)
+				-- (The game's own gold dot: the second row's first cell of its icon sheet.)
+				mark:SetTexture("Interface\\Minimap\\ObjectIcons")
+				mark:SetTexCoord(0, 0.125, 0.125, 0.25)
+				mark:SetSize(16, 16)
+				copy.marks[used] = mark
+			end
+			mark:ClearAllPoints()
+			mark:SetPoint("CENTER", copy, "CENTER", x, y)
+			mark:Show()
+		end
+	end
+	for i = used + 1, #copy.marks do copy.marks[i]:Hide() end
+end
+
+-- The pulses of ours (a gold disc growing and fading over RING_LIFE) where a node was just pinged.
+local function DrawRings(north, west, perYard, size)
+	local p = pingState
+	copy.ringTex = copy.ringTex or {}
+	local used = 0
+	if p then
+		local now = GetTime()
+		for i = #p.rings, 1, -1 do
+			if now - p.rings[i].at > RING_LIFE then table.remove(p.rings, i) end
+		end
+		for _, ring in ipairs(p.rings) do
+			local x, y = (west - ring.w) * perYard, (ring.n - north) * perYard
+			if x * x + y * y <= (size / 2) ^ 2 then
+				used = used + 1
+				local tex = copy.ringTex[used]
+				if not tex then
+					tex = copy:CreateTexture(nil, "OVERLAY", nil, 5)
+					tex:SetColorTexture(1, 0.82, 0.1, 1)
+					local mask = copy:CreateMaskTexture()
+					mask:SetAllPoints(tex)
+					mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+					tex:AddMaskTexture(mask)
+					copy.ringTex[used] = tex
+				end
+				local age = (now - ring.at) / RING_LIFE
+				local c = RING_COLOR[ring.kind] or RING_COLOR.unknown
+				if tex.kind ~= ring.kind then tex.kind = ring.kind tex:SetColorTexture(c[1], c[2], c[3], 1) end
+				tex:SetSize(14 + 44 * age, 14 + 44 * age)
+				tex:SetAlpha(1 - 0.6 * age)
+				tex:ClearAllPoints()
+				tex:SetPoint("CENTER", copy, "CENTER", x, y)
+				tex:Show()
+			end
+		end
+	end
+	for i = used + 1, #copy.ringTex do copy.ringTex[i]:Hide() end
+end
+
+-- The quest area drawn by us (the user, 2026-12-21: "Build and queue", a probe): the game's own
+-- world map draws one with a QuestPOIFrame (Blizzard_SharedMapDataProviders/QuestBlobDataProvider
+-- .xml), the size of the whole zone map and the blob in map places. Here it is the zone's size in
+-- the copy's pixels, hung so the player's map position is the middle, like the tiles, and cut to
+-- the copy's square (a frame can't take the round mask: the corners show). Whether it can be made
+-- on Forever, where it lands and what it costs is what /cine debug copyplay areamine asks.
+local function Num(v)
+	return type(v) == "number" and not (issecretvalue and issecretvalue(v)) and v or nil
+end
+
+function ns.MinimapCopyArea(on)
+	if not copy then return false, "no copy yet" end
+	local a = copy.area
+	if on == nil then return a and a.on or false end
+	if not on then
+		if a then a.on = false a.box:Hide() end
+		return true
+	end
+	if not a then
+		local box = CreateFrame("Frame", nil, copy)
+		box:SetAllPoints(copy)
+		box:SetFrameLevel(copy:GetFrameLevel() + 3)
+		box:SetClipsChildren(true)
+		local made, frame = pcall(CreateFrame, "QuestPOIFrame", nil, box)
+		if not made or not frame then return false, "CreateFrame: " .. tostring(frame) end
+		local missing = {}
+		for _, method in ipairs({ "SetMapID", "SetFillTexture", "SetBorderTexture", "SetFillAlpha", "SetBorderAlpha",
+				"SetBorderScalar", "DrawBlob", "DrawNone" }) do
+			if not frame[method] then missing[#missing + 1] = method end
+		end
+		if #missing > 0 then return false, "no methods: " .. table.concat(missing, ", ") end
+		-- (The world map's own look: QuestBlobPinMixin:OnLoad.)
+		frame:SetFillTexture("Interface\\WorldMap\\UI-QuestBlob-Inside")
+		frame:SetBorderTexture("Interface\\WorldMap\\UI-QuestBlob-Outside")
+		frame:SetFillAlpha(128)
+		frame:SetBorderAlpha(192)
+		frame:SetBorderScalar(1.0)
+		pcall(frame.EnableMouse, frame, false)
+		a = { box = box, frame = frame, ms = 0, n = 0, worst = 0 }
+		copy.area = a
+	end
+	a.on, a.key = true, nil
+	a.box:Show()
+	return true, "made"
+end
+
+-- What it did: why it is not placed, the quest, the sizes, and its cost per frame.
+function ns.MinimapCopyAreaState()
+	return copy and copy.area
+end
+
+-- The game's own area for the real minimap, hidden or not, past the wrapper above (which holds it
+-- back while the copy scans): the blank mask and the blob setters, B75. A dev probe only.
+function ns.MinimapCopyHideRealBlobs(hidden)
+	return blobsHidden(hidden, false)
+end
+
+local function PlaceArea(perYard)
+	local a = copy.area
+	if not (a and a.on) then return end
+	local t0 = debugprofilestop()
+	local mapID = C_Map.GetBestMapForUnit("player")
+	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+	local x, y
+	if pos and pos.GetXY then x, y = pos:GetXY() end
+	local w, h
+	if mapID then w, h = C_Map.GetMapWorldSize(mapID) end
+	x, y, w, h = Num(x), Num(y), Num(w), Num(h)
+	if not (x and y and w and h and w > 0 and h > 0) then
+		a.why = "no map position or size here"
+		a.box:Hide()
+		return
+	end
+	a.why = nil
+	a.box:Show()
+	local wpx, hpx = w * perYard, h * perYard
+	a.frame:SetSize(wpx, hpx)
+	a.frame:ClearAllPoints()
+	a.frame:SetPoint("TOPLEFT", a.box, "CENTER", -x * wpx, y * hpx)
+	local quest = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and Num(C_SuperTrack.GetSuperTrackedQuestID()) or 0
+	local key = ("%s:%s:%d"):format(tostring(mapID), tostring(quest), math.floor(wpx))
+	if key ~= a.key then
+		a.key, a.quest, a.map, a.w, a.h, a.x, a.y = key, quest, mapID, w, h, x, y
+		a.draws = (a.draws or 0) + 1
+		a.frame:SetMapID(mapID)
+		a.frame:DrawNone()
+		if quest > 0 then a.frame:DrawBlob(quest, true) end
+	end
+	a.x, a.y = x, y
+	local took = debugprofilestop() - t0
+	a.ms, a.n, a.worst = a.ms + took, a.n + 1, math.max(a.worst, took)
+end
+
 -- The game's ring round the minimap (as MinimapStyle.lua: Forever's and
 -- retail's compass, classic clients' border), mirrored onto the copy every
 -- frame: its art, color, grey and place next to the minimap, so a Style
@@ -267,8 +665,29 @@ function ns.MinimapCopyUpdate()
 	copy:SetSize(size, Minimap:GetHeight())
 	copy:ClearAllPoints()
 	-- (scales match, so offsets do; both rings' overhang kept clear)
-	copy:SetPoint("TOPRIGHT", Minimap, "TOPLEFT", -12 - 2 * MirrorRings(), 0)
-	local dir, gx, gy = Where()
+	if scanning then
+		-- (In the minimap's own place, under it, so the game's dots draw over
+		-- the copy. A pass moves the real one: its place is read between them.)
+		local busy = ns.MinimapSweepBusy()
+		local left, bottom
+		if not busy then left, bottom = Minimap:GetLeft(), Minimap:GetBottom() end
+		if left and bottom then copy.place = { left, bottom } end
+		-- (Never left without a place: with none it didn't draw at all, run qc53e.)
+		if copy.place then
+			copy:SetPoint("BOTTOMLEFT", copy.place[1], copy.place[2])
+		else
+			copy:SetPoint("TOPRIGHT", -30, -40)
+		end
+		copy.placedBy = copy.place and "the minimap's place" or "the corner"
+		copy:SetFrameStrata("BACKGROUND")
+		if not busy then MirrorRings() end
+		copy:SetAlpha(FadedNow() and 1 or 0)
+	else
+		copy:SetFrameStrata("HIGH")
+		copy:SetAlpha(1)
+		copy:SetPoint("TOPRIGHT", Minimap, "TOPLEFT", -12 - 2 * MirrorRings(), 0)
+	end
+	local dir, gx, gy, north, west = Where()
 	local radius = C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
 	local why = not pattern and "no tile path found yet: Test tiles first"
 		or not dir and gx or not radius and "no view radius"
@@ -279,8 +698,14 @@ function ns.MinimapCopyUpdate()
 	local facing = GetPlayerFacing()
 	copy.arrow:SetShown(facing ~= nil)
 	if facing then copy.arrow:SetRotation(facing) end
-	if why then return end
+	if why then
+		if copy.marks then for _, mark in ipairs(copy.marks) do mark:Hide() end end
+		if copy.area then copy.area.box:Hide() end
+		return
+	end
 	local perYard = size / (2 * radius)
+	PlaceArea(perYard)
+	DrawRings(north, west, perYard, size)
 	local tilePx = TILE * perYard
 	local col, row = math.floor(gx), math.floor(gy)
 	local i = 0
@@ -299,6 +724,8 @@ function ns.MinimapCopyUpdate()
 			tile:SetPoint("TOPLEFT", copy, "CENTER", (col + dc - gx) * tilePx, -(row + dr - gy) * tilePx)
 		end
 	end
+	DrawDots(north, west, perYard, size)
+	copy.note:SetShown(not scanning)
 end
 
 function ns.MinimapCopyShow(show)
@@ -318,7 +745,8 @@ end
 
 -- /cine debug minimapcopy [show|hide]
 function ns.MinimapCopyCommand(arg)
-	if arg == "show" then ns.MinimapCopyShow(true)
+	if arg == "dots" then ns.Print("minimap copy dots: " .. (ns.MinimapCopyDots() and "on" or "off"))
+	elseif arg == "show" then ns.MinimapCopyShow(true)
 	elseif arg == "hide" then ns.MinimapCopyShow(false)
 	else ns.MinimapCopyTest() end
 end

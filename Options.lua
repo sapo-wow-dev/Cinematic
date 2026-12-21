@@ -20113,6 +20113,31 @@ function PageMakers.CreateMinimapPanel()
 				Tooltip(unknown, L["What a dot does when no name you know fits it."])
 				GreyUnless(unknown, IfNames)
 			end
+			-- (Dev only, 2026-12-21, the user: "add a button here to try this new experimental scan feature": the minimap
+			-- copy (Dev/MinimapCopy.lua) scans the whole minimap over and over under the faded real one and pings every
+			-- new dot. Live, not saved: off at every login. Left out when the dev file isn't loaded.)
+			if ns.MinimapCopyDots and ns.MinimapCopyIsScanning then
+				local copyTry = ns.SkinCheck(CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate"))
+				copyTry:SetSize(26, 26)
+				local copyText = copyTry.Text or copyTry.text
+				if not copyText then
+					copyText = copyTry:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+					copyText:SetPoint("LEFT", copyTry, "RIGHT", 2, 0)
+				end
+				copyTry.labelText = copyText
+				copyText:SetFontObject("GameFontHighlightLarge")
+				copyText:SetText("|cffff2020(DEV)|r Try the copy scan")
+				Tooltip(copyTry, "Dev only. Scans the whole minimap under the faded one, pings every new dot of a kind you tick, "
+					.. "and shows a copy of the map. Scans while the minimap is faded, not while this window is open. Off again at every login.")
+				copyTry:SetScript("OnClick", function(self)
+					ns.MinimapCopyDots(self:GetChecked() and true or false)
+				end)
+				copyTry.Refresh = function(self) self:SetChecked(ns.MinimapCopyIsScanning()) end
+				copyTry.searchSkip = true
+				controls[#controls + 1] = copyTry
+				ns.copyTryRow = copyTry -- (Dev/MinimapCopyTest.lua's row step)
+				Boxed(copyTry, 20)
+			end
 			-- (A dot three or more lines tall goes by Dots it can't name, 2026-12-02;
 			-- learning from gathering is always on, no box. The settings audit, 2026-11-30.)
 		end

@@ -320,6 +320,7 @@ Dev\FakeNotch.lua
 Dev\DemoHub.lua
 Dev\MinimapTiles.lua
 Dev\MinimapCopy.lua
+Dev\MinimapCopyTest.lua
 Dev\LowManaTest.lua
 Dev\WhyTest.lua
 Dev\WhyChangesTest.lua
@@ -405,6 +406,8 @@ Dev\HolidayProbeTest.lua
 Dev\VitalsRecoverTest.lua
 Dev\CyrillicTest.lua
 Dev\MinimapTargetTest.lua
+Dev\SecondMapTest.lua
+Dev\DotsOnly.lua
 Dev\MinimapDrawnTest.lua
 Dev\DruidProwlTest.lua
 Dev\SleepBagTest.lua

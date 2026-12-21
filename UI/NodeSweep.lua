@@ -590,6 +590,8 @@ local function Probe(step, found, stop, radius, cx, cy)
 				end
 				-- (dotsweep's shots near a real node: every dot passed over, for a while.)
 				if ns.devSkipDotsTill and GetTime() < ns.devSkipDotsTill then text = cursor.SKIP end
+					-- (dev: Dev/MinimapCopy.lua's pings: what this point turned out to be, a node or not, and its name read.)
+					if ns.devSweepClass then ns.devSweepClass(dx, dy, text == cursor.DOT, text, pointResult) end
 				color = nil
 			end
 			if type(text) == "string" and not Secret(text) then
@@ -1929,6 +1931,7 @@ function cursor.OnWorldThing()
 		return "your mouse is on something in the world"
 	end
 end
+ns.CursorOnWorldThing = cursor.OnWorldThing -- (dev: Dev/MinimapCopy.lua waits on it)
 
 -- Whether your mouse is where the minimap is, or would be: parked off the screen, the spot it left
 -- (ns.IsEntryHovered, which says no while the sweep has it under the pointer, so that's set aside).
@@ -2240,7 +2243,7 @@ function cursor.Look(px, py)
 	for _ = 1, cursor.TRIES do
 		local s = cursor.s
 		if not (s and sweepJob and coroutine.running() == sweepJob) then error({ stopped = "the minimap came up" }) end
-		if s.frames - (s.peeked or 0) >= cursor.PEEK and not cursor.diag then
+		if s.frames - (s.peeked or 0) >= cursor.PEEK and not cursor.diag and not ns.devSweepNoPeek then
 			s.peeked = s.frames
 			Minimap:AdjustPointsOffset(-s.ox, -s.oy)
 			s.ox, s.oy = 0, 0
@@ -2314,6 +2317,7 @@ function cursor.Look(px, py)
 			if type(lines) == "table" and not Secret(lines) then
 				if #lines > 0 then
 					s.heard = s.heard + 1
+						if ns.devSweepHeard then ns.devSweepHeard(px, py) end -- (dev: Dev/MinimapCopy.lua's dots)
 					-- (/cine debug minimappulse: what an answer held. A sweep heard
 					-- something at 4 points yet no name came out, 2026-11-13.)
 					if ns.mmRec and #(cursor.lineInfo or {}) < 6 then
@@ -3327,7 +3331,7 @@ local function CursorSweep(all)
 	local found, probes = Probe(STEP, {}, not all and IsNode or nil, reach)
 	-- (The test: how far from where each name was heard it still answers,
 	-- out along the four ways, a unit at a time: the size of a dot's answer.)
-	if all and type(found) == "table" then
+	if all and not ns.devSweepHeard and type(found) == "table" then
 		cursor.reach = {}
 		local done = 0
 		for name, entry in pairs(found) do
