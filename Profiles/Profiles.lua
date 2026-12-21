@@ -1430,6 +1430,9 @@ function ns.ResetAddon(settingsOnly)
 		end
 		-- (The first pick's game settings box, seen once: not asked again.)
 		kept.gameSettingsNoticeSeen = ns.db.gameSettingsNoticeSeen or nil
+		-- (The yes to the game's experimental camera settings, the Shoulder
+		-- Cam's: an agreement, not a setting. Reset Everything asks again.)
+		kept.shoulderCamNoticed = ns.db.shoulderCamNoticed or nil
 		-- The once-only updates done (Core.lua's ...V1, ...V2 marks): the kept
 		-- profiles have them already. Without the marks they ran again at the
 		-- reload, writing their old values into the built-ins (the profile came
