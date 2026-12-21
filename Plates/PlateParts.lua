@@ -899,6 +899,8 @@ local zoom = 0 -- the camera's distance from you, this frame
 -- SIGHT_CLEAR of clear counts as clear. Full plates are left dimmed as the
 -- game has them. [plate] = how far it shows (nil: all).
 local sight = {}
+-- (How much of a name shows past its distance and walls fade: PlateClicks.lua.)
+function ns.PlateSightOf(plate) return sight[plate] or 1 end
 local dimSince = {} -- [plate] = when its plate was first seen dimmed
 local clearSince = {} -- [plate] = when its plate was last seen go clear
 local SIGHT_CLEAR = 0.2 -- seconds (the fade itself: the page's Fade time)
@@ -5061,6 +5063,7 @@ ns.SetOnUpdate(farWatch, ns.PerfPaced(ns.Profiled("Plate names", function(self, 
 			sight[plate] = level < 1 and level or nil
 			personal = personal or PersonalPlate()
 			ApplyPlate(plate, personal)
+			if ns.PlateClicks then ns.PlateClicks.Sight(plate) end
 		end
 	end
 	for plate, swap in pairs(swaps) do

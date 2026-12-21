@@ -149,6 +149,7 @@ Visions\QuestGlow.lua
 Style\StyleFonts.lua
 Visions\QuestItemButton.lua
 Plates\PlateSleep.lua
+Plates\PlateClicks.lua
 Plates\FollowGame.lua
 Effects.lua
 Atmosphere\Music.lua
@@ -484,6 +485,7 @@ Dev\FontStepTest.lua
 Dev\NameConsoleTest.lua
 Dev\FarNamesTest.lua
 Dev\HoverPlateTest.lua
+Dev\PlateClickTest.lua
 Dev\MouseWordsTest.lua
 Dev\TalkNamesTest.lua
 Dev\NpcTitleTest.lua

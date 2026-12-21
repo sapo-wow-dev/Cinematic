@@ -152,6 +152,7 @@ Visions\QuestGlow.lua
 Style\StyleFonts.lua
 Visions\QuestItemButton.lua
 Plates\PlateSleep.lua
+Plates\PlateClicks.lua
 Plates\FollowGame.lua
 Effects.lua
 Atmosphere\Music.lua

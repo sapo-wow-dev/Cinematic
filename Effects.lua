@@ -4132,11 +4132,14 @@ local function SetPlateAlphas(plate, alpha, body, name, mark, text, service)
 	ns.SetPlateBody(plate, body, name, mark, text, service)
 	ns.SetPlateAlpha(plate, alpha, alpha * body)
 	ns.plateSleep.After(plate)
+	-- (A plate you can't see takes no clicks: Plates/PlateClicks.lua.)
+	if ns.PlateClicks then ns.PlateClicks.Update(plate, alpha, body or 1, name or 0, mark or 0) end
 end
 
 -- Leaves a plate's alpha to the game (or its nameplate addon) again.
 local function LetGoOfPlate(plate)
 	ns.plateSleep.Shown(plate)
+	if ns.PlateClicks then ns.PlateClicks.Full(plate) end
 	if plate.UnitFrame then
 		FadeBarHighlight(plate.UnitFrame, false)
 		plate.UnitFrame.cinematicAlpha = nil
