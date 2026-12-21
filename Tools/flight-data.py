@@ -1,4 +1,5 @@
-"""Writes Camera/FlightData.lua (WoW Forever's flight path lengths) from the game's own tables.
+"""Writes Camera/FlightData.lua (WoW Forever's flight path lengths) or, for a Retail build (12.x),
+Camera/FlightDataRetail.lua, from the game's own tables.
 
     python -I Tools/flight-data.py TaxiPath.<build>.csv TaxiPathNode.<build>.csv
 
@@ -14,6 +15,12 @@ import sys
 TOGETHER = 100 # yd: the way into a stop and the way out of it this close are the same stretch...
 STEP = 15      # ...walked back from the stop in steps of this
 MIN_SAVED = 30 # yd: a corner saving less than a second isn't kept
+# Retail's flights cut less at a stop than Forever's: half the retraced stretch puts 7 logged flights
+# within about 4% (whole: up to 14% off). Fitted on those flights, not yet checked on others.
+RETAIL_SHARE = 0.5
+# Retail routes the lengths get wrong (about 15% long: the flight cuts past Fairbreeze), with the
+# seconds they took, both ways: [(from, to)].
+RETAIL_TIMED = {(3134, 3131): 89.2, (3131, 3134): 88.7}
 
 
 def read(path):
@@ -105,12 +112,22 @@ def entries(table, per_line=8):
 def main():
     paths_csv, points_csv = sys.argv[1], sys.argv[2]
     found = re.search(r"(\d+\.\d+\.\d+\.\d+)", os.path.basename(points_csv))
+    build_id = found.group(1) if found else "unknown"
+    # Forever's builds start with 1. (Retail's: 12.): each client has its own file, Retail's only loaded there.
+    forever = build_id.startswith("1.")
+    name, flag = ("FlightData.lua", "isForever") if forever else ("FlightDataRetail.lua", "isRetail")
     yards, corners = build(load(paths_csv, points_csv))
-    lua = """-- Written by Tools/flight-data.py from WoW Forever's own TaxiPath and TaxiPathNode tables
+    measured = ""
+    if not forever:
+        corners = {k: v * RETAIL_SHARE for k, v in corners.items()}
+        measured = ("\t-- Seconds flown, for the routes the lengths get wrong: [from * 10000 + to].\n"
+                    "\tns.FLIGHT_SECONDS = {\n\t\t%s\n\t}\n") % " ".join(
+            "[%d]=%.1f," % (a * 10000 + b, v) for (a, b), v in sorted(RETAIL_TIMED.items()))
+    lua = """-- Written by Tools/flight-data.py from %s's own TaxiPath and TaxiPathNode tables
 -- (build %s). Don't edit by hand. For ns.EstimateFlightSeconds (Camera.lua).
 local _, ns = ...
 ns.Module("cameras", function() -- (only with Cameras loaded, Modules.lua)
-	if not ns.isForever then return end
+	if not ns.%s then return end
 	-- Yards along the path from one flight master to the next: [from * 10000 + to], node ids.
 	ns.FLIGHT_YARDS = {
 %s
@@ -119,10 +136,12 @@ ns.Module("cameras", function() -- (only with Cameras loaded, Modules.lua)
 	ns.FLIGHT_CORNERS = {
 %s
 	}
-end)
-""" % (found.group(1) if found else "unknown", entries({a * 10000 + b: round(v) for (a, b), v in yards.items()}),
-       entries({(a * 10000 + b) * 10000 + d: round(v) for (a, b, d), v in corners.items()}, 6))
-    target = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Camera", "FlightData.lua")
+%send)
+""" % ("WoW Forever" if forever else "Retail", build_id, flag,
+       entries({a * 10000 + b: round(v) for (a, b), v in yards.items()}),
+       entries({(a * 10000 + b) * 10000 + d: round(v) for (a, b, d), v in corners.items()}, 6),
+       measured)
+    target = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Camera", name)
     with open(target, "w", encoding="utf-8", newline="\r\n") as f:
         f.write(lua)
     print("%s: %d paths, %d corners, %d bytes" % (target, len(yards), len(corners), os.path.getsize(target)))

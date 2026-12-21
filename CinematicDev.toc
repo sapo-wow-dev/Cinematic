@@ -160,6 +160,7 @@ Plates\PlateIcons.lua
 Plates\PlateGuild.lua
 Camera\Triggers.lua
 Camera\FlightData.lua
+Camera\FlightDataRetail.lua [AllowLoadGameType mainline]
 Camera\Camera.lua
 Dev\MouseTurn.lua
 Camera\Director.lua
@@ -384,6 +385,7 @@ Dev\ServiceKindsTest.lua
 Dev\FlightNodesTest.lua
 Dev\FlightTraceTest.lua
 Dev\FlightEstimateTest.lua
+Dev\FlightLogger.lua
 Dev\TintZoneDumpTest.lua
 Dev\SecretProbeTest.lua
 Dev\SecretNamesTest.lua

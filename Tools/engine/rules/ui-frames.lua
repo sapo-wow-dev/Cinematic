@@ -3012,15 +3012,15 @@ return {
   {
     id = "forever.taxi.path-lengths",
     area = "flight",
-    clients = { "forever" },
+    clients = { "forever", "retail" },
     api = { "TaxiPath", "TaxiPathNode", "GetNumRoutes", "TaxiGetNodeSlot" },
     when = "telling a flight's length before it is flown",
-    rule = "length of the Catmull-Rom curve through TaxiPathNode's points / 30.3 yd/s. Through a stop the flight does not land: where the way out retraces the way in (within 100 yd, unbroken from the stop) it turns across; paths that only cross again further out are flown whole. A free path (cost 0) can be a real flight (Auberdine and Rut'theran Village)",
+    rule = "length of the Catmull-Rom curve through TaxiPathNode's points / 30.3 yd/s. Through a stop the flight does not land: where the way out retraces the way in (within 100 yd, unbroken from the stop) it turns across (Forever; Retail saves only about half of that stretch); paths that only cross again further out are flown whole. A free path (cost 0) can be a real flight (Auberdine and Rut'theran Village)",
     works = { "direct routes: median 0.4% from timed flights, worst 1.2% (29 routes)" },
     fails = { "summing multi-hop legs whole (up to 14% long)", "cutting at the furthest point the two paths come close (9% short through Stormwind, q ec69)", "leaving out cost-0 paths", "guessing the stops by cheapest fare" },
     status = "tested",
     tested = "2026-12-20",
-    proof = "offline, build 1.60.1.71542's tables against 42 flights timed in game (Tools/offline/flightlengths.lua). In game: Lakeshire to Ironforge listed 2 hops and flew 357.2 s (qec69); Ironforge to Sentinel Hill (2 hops, one of the 42) said 279.4 s, flew 273.8 s, the departure card reading \"about 5 min\" (q91f3). Not tested: a multi-hop route the rule was not tuned on; Horde routes; Frequent Flier",
+    proof = "offline, build 1.60.1.71542's tables against 42 flights timed in game (Tools/offline/flightlengths.lua). In game: Lakeshire to Ironforge listed 2 hops and flew 357.2 s (qec69); Ironforge to Sentinel Hill (2 hops, one of the 42) said 279.4 s, flew 273.8 s, the departure card reading \"about 5 min\" (q91f3). Retail (q64d7, build 12.1.7.71586): stops and nodeIDs read, 57 of 66 routes list stops; Tranquillien to Sanctum of Light (2 hops) flew 89.4 s where the table's yards at 30.3 yd/s say 103.7 s (+16%); q4cd4 read the positions: cruise 29.9 yd/s, walked 2504 yd against the table's 3147, because the flight cuts straight past the middle stop (520 yd off the line) instead of its out-and-back loop. Retail's multi-hop rule is not known; the Forever rule (retrace within 100 yd) saves 202 yd of the 640. Not tested: a multi-hop route the rule was not tuned on; Horde routes; Frequent Flier",
     source = "Tools/tests/flight-estimate.md",
   },
 }

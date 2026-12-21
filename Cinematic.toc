@@ -163,6 +163,7 @@ Plates\PlateIcons.lua
 Plates\PlateGuild.lua
 Camera\Triggers.lua
 Camera\FlightData.lua
+Camera\FlightDataRetail.lua [AllowLoadGameType mainline]
 Camera\Camera.lua
 Camera\Director.lua
 Camera\ZoomGuard.lua

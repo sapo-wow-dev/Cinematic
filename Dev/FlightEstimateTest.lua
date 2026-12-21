@@ -5,7 +5,7 @@
 --               (the median, 75th and worst error), PASS/FAIL
 --   2 flight    one flight: the shortest route from here with more than one hop (else
 --               the shortest of all); a time saved for it is held out, you fly it:
---               the flight must take what the card says (3%), the estimate must be made as it is picked, the flight must know its
+--               the flight must take what the card says (3%, Retail 4.5%), the estimate must be made as it is picked, the flight must know its
 --               time left from it, the departure card must say it (the line not), the real time
 --               against the estimate is logged; your time is put back at the end
 -- Into CinematicDB.flightEstimateTestLog. Dev copy only.
@@ -14,6 +14,11 @@ local _, ns = ...
 local function Median(list)
 	table.sort(list)
 	return list[math.ceil(#list / 2)]
+end
+
+local function Plain(v)
+	if issecretvalue and issecretvalue(v) then return nil end
+	if type(v) == "number" then return v end
 end
 
 -- The node ids a route flies through, "5>2>6" ("?" where the map gives none).
@@ -36,8 +41,8 @@ ns.TestKit.Define({
 	title = "Flight estimate",
 	about = "the estimated flight time against our timed flights, then one real flight on an estimate alone",
 	cineMode = true, -- (cards only show in CineMode: the step turns it on, qec69)
-	needs = "Stand at a flight master (Stormwind is good: it has a two-hop route), open its flight map, then take the flight the test names",
-	files = { "Dev/FlightEstimateTest.lua", "Camera/Camera.lua", "Camera/FlightData.lua" },
+	needs = "Stand at a flight master (on Forever, Stormwind is good: it has a two-hop route), open its flight map, then take the flight the test names",
+	files = { "Dev/FlightEstimateTest.lua", "Camera/Camera.lua", "Camera/FlightData.lua", "Camera/FlightDataRetail.lua" },
 	-- (r:Keep'd below: a held route's time, put back at the end, on a stop or at the next login.)
 	putBack = function(extra)
 		local key, saved = extra.heldRoute, extra.heldTime
@@ -76,7 +81,7 @@ ns.TestKit.Define({
 					if ok and est and fromPath and kind == "REACHABLE" and (not pick
 						or (hops > 1 and pick.hops == 1)
 						or ((hops > 1) == (pick.hops > 1) and est < pick.estimate)) then
-						pick = { key = key, slot = i, name = name, hops = hops, saved = saved, estimate = est }
+						pick = { key = key, slot = i, name = name, hops = hops, saved = saved, estimate = est, via = Via(i, hops) }
 					end
 					r:Log(("route to slot %d %s (%s, %d hops, %s): estimate %s, timed %s%s"):format(i, tostring(name), tostring(kind),
 						hops, Via(i, hops), ok and est and ("%.1f"):format(est) or (ok and "none" or "ERROR " .. tostring(est)),
@@ -92,7 +97,11 @@ ns.TestKit.Define({
 			r:Verdict(made > 0, ("estimates made: %d routes (%d with none)"):format(made, none))
 			r:Verdict(#errors == 0 or (Median(errors) <= 0.02 and errors[#errors] <= 0.05),
 				("estimates within 2%% at the median and 5%% at worst of our timed flights (%d compared)"):format(#errors))
-			r:Verdict(#errors > 0, ("this master has timed routes to compare (%d)"):format(#errors))
+			if #errors == 0 and ns.isRetail then
+				r:Log("no timed route to compare here yet (Retail has none saved): the flight below gives the speed")
+			else
+				r:Verdict(#errors > 0, ("this master has timed routes to compare (%d)"):format(#errors))
+			end
 		end },
 		{ key = "flight", title = "one flight on an estimate alone", run = function(r)
 			if not held then return r:Skip("step 1 found no route with a path estimate here") end
@@ -139,12 +148,41 @@ ns.TestKit.Define({
 			r:Verdict(type(shown) == "string" and shown:find("^fired") ~= nil, "the departure card fired: " .. tostring(shown))
 			r:Shot("departure card with a first flight's time")
 			local start = ns.flight.start
-			r:WaitFor("Flying: hands off", { handsOff = true, check = function() return not UnitOnTaxi("player") and "landed" end })
+			-- Read the position all the way (as flighttrace does), so a miss says path or speed (Retail, q64d7:
+			-- 89 s over a table path that said 104 s, the speed at takeoff 30.2 yd/s).
+			local rows, px, py, walked = {}, nil, nil, 0
+			while UnitOnTaxi("player") do
+				local ok, north, west = pcall(UnitPosition, "player")
+				north, west = ok and Plain(north), ok and Plain(west)
+				if north and west then
+					rows[#rows + 1] = { GetTime() - start, north, west }
+					if px then walked = walked + math.sqrt((north - px) ^ 2 + (west - py) ^ 2) end
+					px, py = north, west
+				end
+				r:Sleep(0.5)
+			end
+			local moves = {}
+			for i = 3, #rows do -- (over one second, to keep a read's jitter out)
+				local a, b = rows[i - 2], rows[i]
+				moves[#moves + 1] = math.sqrt((b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2) / (b[1] - a[1])
+			end
+			table.sort(moves)
+			local first, last = rows[1], rows[#rows]
+			r:Log(("walked %.0f yd by %d reads against the table's %.0f yd; straight line %.0f yd; cruise (median) %s yd/s, top %s yd/s"):format(
+				walked, #rows, held.estimate * 30.3, first and last and math.sqrt((last[2] - first[2]) ^ 2 + (last[3] - first[3]) ^ 2) or 0,
+				moves[1] and ("%.1f"):format(moves[math.ceil(#moves / 2)]) or "?", moves[1] and ("%.1f"):format(moves[#moves]) or "?"))
+			for i = 1, #rows, 8 do
+				r:Log(("trace t=%.1f north=%.1f west=%.1f"):format(rows[i][1], rows[i][2], rows[i][3]))
+			end
 			local flew = GetTime() - start -- (today's seconds: the talent and all)
+			-- (The speed the path's yards imply: the table's yards are the estimate at 30.3 yd/s.)
+			r:Log(("the flight's speed from the path lengths: %.2f yd/s (%.0f yd in %.1f s, %d hop(s), %s)"):format(
+				held.estimate * 30.3 / flew, held.estimate * 30.3, flew, held.hops, held.via))
 			r:Sleep(1.5)
-			r:Verdict(card ~= nil and math.abs(flew - card) / flew <= 0.03,
-				("the flight took what the card said, within 3%% (%.1f s against %s, %d hop(s))"):format(
-				flew, card and ("%.1f"):format(card) or "nothing", held.hops))
+			local close = ns.isRetail and 4.5 or 3 -- (Retail's stops are fitted less closely, Q12)
+			r:Verdict(card ~= nil and math.abs(flew - card) / flew <= close / 100,
+				("the flight took what the card said, within %s%% (%.1f s against %s, %d hop(s))"):format(
+				tostring(close), flew, card and ("%.1f"):format(card) or "nothing", held.hops))
 			local real = ns.db.flightTimes[held.key]
 			r:Log(("landed; the flight measured %s s by our marks (started %s), the estimate was %.1f s%s"):format(
 				real and ("%.1f"):format(real) or "nothing", start and ("%.1f"):format(start) or "?", held.estimate,

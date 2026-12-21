@@ -106,7 +106,8 @@ return function(client, toc, onInstall)
 	end
 
 	for line in io.lines(toc) do
-		line = line:gsub("\r", "")
+		-- (A trailing [AllowLoadGameType ...] is the game's: every file is loaded here, and gates itself.)
+		line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 		if line ~= "" and not line:find("^#") then
 			local path = line:gsub("\\", "/")
 			local at = clock()

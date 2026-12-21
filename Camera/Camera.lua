@@ -5475,18 +5475,21 @@ ns.flightFromPath = {}   -- route -> true where that estimate is from the game's
 -- A route's time before anyone has flown it, from the hops the map lists.
 -- With every hop in the game's own path lengths (ns.FLIGHT_YARDS and the
 -- corners flown through a stop, FLIGHT_CORNERS: FlightData.lua), that is the
--- time, within 2% of 39 of 42 timed flights (tests/flight-estimate.md, Q10).
+-- time, within 2% of 39 of 42 timed flights on Forever (tests/flight-estimate.md,
+-- Q10) and about 4% of 7 on Retail (Q12). A route the lengths are known to get
+-- wrong has its flown seconds instead (ns.FLIGHT_SECONDS, Retail).
 -- A hop with no length there (a path a patch added): the straight yards of
 -- every hop (the flight map's node positions as world yards) times a path
 -- factor, 1.27 at the median of 25 routes (12% off at the median, 22% at
 -- worst). Both over the flight speed, 30.3 yd/s (q9435). Returns the seconds
 -- and whether they're from the path lengths; nil when a time can't be told:
--- not Forever, no map open, no hops listed (most DISTANT nodes list none),
--- and for the straight line a node with no position or a hop crossing maps.
+-- not Forever or Retail, no map open, no hops listed (most DISTANT nodes list
+-- none), and for the straight line (Forever only) a node with no position or
+-- a hop crossing maps.
 -- Once per pick of a route with no time saved.
 function ns.EstimateFlightSeconds(destSlot)
 	local FLIGHT_SPEED, PATH_FACTOR = 30.3, 1.27
-	if not (ns.isForever and GetTaxiMapID and GetNumRoutes and TaxiGetNodeSlot and C_TaxiMap
+	if not ((ns.isForever or ns.isRetail) and GetTaxiMapID and GetNumRoutes and TaxiGetNodeSlot and C_TaxiMap
 		and C_TaxiMap.GetAllTaxiNodes) then
 		return nil
 	end
@@ -5522,10 +5525,16 @@ function ns.EstimateFlightSeconds(destSlot)
 			end
 		end
 	end
+	local first, last = ends[1][1].nodeID, ends[hops][2].nodeID
+	local flown = ns.FLIGHT_SECONDS and first and last and ns.FLIGHT_SECONDS[first * 10000 + last]
+	if flown then
+		return flown, true
+	end
 	if yards then
 		return yards / FLIGHT_SPEED, true
 	end
-	if not (C_Map and C_Map.GetWorldPosFromMapPos) then
+	-- (The straight line and its factor were measured on Forever only.)
+	if not (ns.isForever and C_Map and C_Map.GetWorldPosFromMapPos) then
 		return nil
 	end
 	yards = 0

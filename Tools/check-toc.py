@@ -28,7 +28,8 @@ def read_toc(name):
             if m:
                 meta[m.group(1)] = m.group(2).strip()
             elif line and not line.startswith("#"):
-                files.append(line.replace("\\", "/"))
+                # (A game type tag after the name, "File.lua [AllowLoadGameType mainline]", is not part of it.)
+                files.append(re.sub(r"\s*\[[^\]]*\]\s*$", "", line).replace("\\", "/"))
     return files, meta
 
 

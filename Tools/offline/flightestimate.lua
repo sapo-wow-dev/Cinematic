@@ -102,8 +102,6 @@ local function RunClient(client)
 
 	-- With the game's path lengths for every hop (FlightData.lua): those, the corner through B
 	-- taken off, and the departure card says it; a hop with no length falls back to the line.
-	Check("path lengths loaded on Forever only", (ns.FLIGHT_YARDS ~= nil) == forever)
-	if not forever then return end
 	local get = C_TaxiMap.GetAllTaxiNodes
 	C_TaxiMap.GetAllTaxiNodes = function(...)
 		local out = get(...)
@@ -116,6 +114,10 @@ local function RunClient(client)
 	Check("one hop: the path's length / 30.3", Near(path, 3300 / 30.3) and fromPath == true, path)
 	path = ns.EstimateFlightSeconds(3)
 	Check("two hops add, less the corner", Near(path, 7500 / 30.3), path)
+	ns.FLIGHT_SECONDS = { [10003] = 89.2 }
+	path, fromPath = ns.EstimateFlightSeconds(3)
+	Check("a route with flown seconds: those", Near(path, 89.2) and fromPath == true, path)
+	ns.FLIGHT_SECONDS = nil
 	ns.db.flightTimes, ns.flightEstimates, ns.flightFromPath = {}, {}, {}
 	ns.flight = {}
 	taxi(3)
@@ -130,7 +132,12 @@ local function RunClient(client)
 	ns.db.flightTimes = {}
 	ns.FLIGHT_YARDS[20003] = nil
 	local seconds, exact = ns.EstimateFlightSeconds(3)
-	Check("a hop with no length: the straight line", Near(seconds, two) and exact == false, seconds)
+	if forever then
+		Check("a hop with no length: the straight line", Near(seconds, two) and exact == false, seconds)
+	else
+		-- (The straight line and its factor are Forever's: Retail says nothing.)
+		Check("a hop with no length, on Retail: no estimate", seconds == nil, seconds)
+	end
 	taxi(3)
 	Check("and the card says nothing of it", ns.FlightCardTime() == nil, ns.FlightCardTime())
 	C_TaxiMap.GetAllTaxiNodes = get

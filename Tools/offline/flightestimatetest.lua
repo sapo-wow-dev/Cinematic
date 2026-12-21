@@ -89,6 +89,7 @@ local function RunClient(client)
 	ns.HookTaxiRoutes()
 	local onTaxi = false
 	UnitOnTaxi = function() return onTaxi end
+	UnitPosition = function() return now * 30, 5000 end -- (30 yd a second north)
 	local before = { ["Stormwind > Sentinel Hill"] = 78.4, ["Stormwind > Lakeshire"] = 113.2 }
 	ns.db.flightTimes = { ["Stormwind > Sentinel Hill"] = 78.4, ["Stormwind > Lakeshire"] = 113.2 }
 	ns.flightEstimates = {}
@@ -128,6 +129,7 @@ local function RunClient(client)
 	Check("the card has the path's time", Has(log, "verdict PASS flight: the departure card has the path") ~= nil, Has(log, "card time"))
 	Check("the flight took what the card said", Has(log, "verdict PASS flight: the flight took what the card said") ~= nil,
 		Has(log, "flight took"))
+	Check("the flight's walked path logged at 30 yd/s", Has(log, "walked 2[12]%d%d yd by %d+ reads.*cruise %(median%) 30%.0 yd/s") ~= nil, Has(log, "walked"))
 	Check("the landing's time logged against the estimate", Has(log, "landed; the flight measured 78.5 s") ~= nil, Has(log, "landed"))
 	Check("the held time is put back", math.abs((ns.db.flightTimes["Stormwind > Sentinel Hill"] or 0) - before["Stormwind > Sentinel Hill"]) < 1e-9,
 		ns.db.flightTimes["Stormwind > Sentinel Hill"])

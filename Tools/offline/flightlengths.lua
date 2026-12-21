@@ -88,6 +88,26 @@ for _, route in ipairs(ROUTES) do
 end
 Check("routes within 3% of the timed flight", within == #ROUTES - off and within >= 42,
 	("%d of %d, worst %.1f%%"):format(within, #ROUTES, worst * 100))
+
+-- Retail (build 12.1.7.71586), the flights Dev/FlightLogger.lua and the test recorded.
+local RETAIL = {
+	{ 61.1, { 3134, 3133 } }, -- Tranquillien to Fairbreeze
+	{ 411.8, { 3133, 3134, 68, 383, 384, 670 } }, -- Fairbreeze to Strahnbrad
+	{ 100.6, { 670, 13, 667, 668 } }, -- Strahnbrad to Southpoint Gate
+	{ 101.1, { 1537, 56, 599 } }, -- Shattered Landing to Bogpaddle
+	{ 819.3, { 599, 70, 21, 635, 68, 3134, 3133, 3131 } }, -- Bogpaddle to Sanctum of Light
+	{ 88.6, { 3131, 3133, 3134 } }, -- Sanctum of Light to Tranquillien
+	{ 89.2, { 3134, 3133, 3131 } }, -- Tranquillien to Sanctum of Light
+	{ 166.1, { 3134, 3128, 3129 } }, -- Tranquillien to Shadebasin Watch
+}
+ns = dofile("Tools/offline/load.lua")("retail", "CinematicDev.toc")
+for _, route in ipairs(RETAIL) do
+	stops = route[2]
+	local seconds = ns.EstimateFlightSeconds(#stops)
+	Check(("retail %d>%d within 4.5%%"):format(stops[1], stops[#stops]),
+		seconds and math.abs(seconds - route[1]) / route[1] <= 0.045,
+		("%.1f s against %.1f"):format(seconds or 0, route[1]))
+end
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop
