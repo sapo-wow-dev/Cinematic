@@ -155,6 +155,12 @@ end
 local NPC_ALL = "UnitNameNPC"
 CVAR_SETS[#CVAR_SETS + 1] = ns.CVarSet("Names: All NPCs", "off unless all three NPC name rows stay up",
 	{ key = "AllNPCs", values = { [NPC_ALL] = "0" }, secure = true, playerWins = true })
+-- With your game on All NPC Names the hostile setting is off, so taking All
+-- NPCs away left enemies past plate range unnamed: that setting on instead,
+-- while All NPCs is held off and the Hostile row doesn't hide them.
+CVAR_SETS[#CVAR_SETS + 1] = ns.CVarSet("Names: enemies, for All NPCs",
+	"enemy names stay while All NPC names is held off",
+	{ key = "EnemiesForAll", values = { UnitNameHostleNPC = "1" }, secure = true, playerWins = true })
 
 -- The Nameplates and Names icons' tabs (Options.lua's folder tabs, each a
 -- switch: tabOn:Nameplates:<key>, a right-click). Their rows are list rows,
@@ -866,6 +872,7 @@ function ns.UpdateCVars(cinematic, fightStarting)
 	-- (While profiling a pull: the rows' choices timed apart from their
 	-- writes, as "fight start: names" held 1.5 ms of our own with the game's
 	-- SetCVar already out of it, recording qe8a8 2026-12-04.)
+	local hostileOff, allOff = false, false
 	for _, set in ipairs(CVAR_SETS) do
 		-- (The Names icon's switch off (handleNames, its own since 2026-11-17,
 		-- was the Nameplates page's): names are left to the game.)
@@ -880,9 +887,20 @@ function ns.UpdateCVars(cinematic, fightStarting)
 		-- at once in a city crowd, a vendor close by has no name: the user's call.)
 		local forcedOff = set.key == "InteractiveNPCs" and ns.PageOn("handleNames") and ns.PlatesForcedHere(cinematic)
 		-- (Nor with its row's tab off: the game's own names. Audit 2026-11-25)
-		local want = forcedOff or (ns.PlatesCinematic(cinematic) and ns.PageOn("handleNames")
-			and not ns.NameTabOff(set.key) and not NameKeptHere(set.key, inCombat)
-			and not (ns.db.handlePlates and ns.plates.NamesOnPlates(set.key, inCombat))) or immersive
+		local want
+		if set.key == "EnemiesForAll" then
+			-- (After the Hostile and All NPCs sets above, which say what's held.)
+			want = allOff and not hostileOff and not immersive and ns.follow.Own(NPC_ALL) == "1"
+		else
+			want = forcedOff or (ns.PlatesCinematic(cinematic) and ns.PageOn("handleNames")
+				and not ns.NameTabOff(set.key) and not NameKeptHere(set.key, inCombat)
+				and not (ns.db.handlePlates and ns.plates.NamesOnPlates(set.key, inCombat))) or immersive
+			if set.key == "HostileNPCs" then
+				hostileOff = want and true or false
+			elseif set.key == "AllNPCs" then
+				allOff = want and true or false
+			end
+		end
 		local applyAt = namesFrom and debugprofilestop()
 		ns.ApplyCVarSet(set, want or false)
 		if applyAt then ns.ProfileAdd("fight start: names written", debugprofilestop() - applyAt, 0, applyAt) end

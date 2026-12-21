@@ -485,6 +485,7 @@ Dev\NamesAloneTest.lua
 Dev\FontStepTest.lua
 Dev\NameConsoleTest.lua
 Dev\FarNamesTest.lua
+Dev\NameGapTest.lua
 Dev\HoverPlateTest.lua
 Dev\PlateClickTest.lua
 Dev\MouseWordsTest.lua

@@ -900,6 +900,29 @@ local function Summary()
 		add("game settings held: " .. table.concat(left, ", "))
 	end
 
+	-- (B112: the game's name and nameplate settings as they are now, its default
+	-- marked where it differs: odd values can leave a unit with no name.)
+	do
+		local GetDefault = C_CVar and C_CVar.GetCVarDefault or GetCVarDefault
+		local found = {}
+		for _, cvar in ipairs({ "UnitNameNPC", "UnitNameHostleNPC", "UnitNameInteractiveNPC",
+			"UnitNameFriendlySpecialNPCName", "UnitNameEnemyPlayerName", "nameplateShowAll", "nameplateShowEnemies",
+			"nameplateShowFriendlyNPCs", "nameplateMaxDistance", "nameplateMinAlpha", "nameplateMaxAlpha",
+			"nameplateMinAlphaDistance", "nameplateMaxAlphaDistance", "nameplateOccludedAlphaMult",
+			"nameplateSelectedAlpha", "nameplateNotSelectedAlpha" }) do
+			local ok, value = pcall(GetCVar, cvar)
+			if ok and value ~= nil then
+				local okDefault, default = pcall(GetDefault, cvar)
+				local same = not okDefault or default == nil or default == value
+					or (tonumber(default) ~= nil and tonumber(default) == tonumber(value))
+				found[#found + 1] = cvar .. "=" .. tostring(value) .. (same and "" or " (default " .. tostring(default) .. ")")
+			end
+		end
+		if #found > 0 then
+			add("game settings for names and plates: " .. table.concat(found, ", "))
+		end
+	end
+
 	-- (B75: the game's settings behind the minimap's quest areas and ? marks.)
 	if ns.MinimapGameSettings then
 		local ok, found = pcall(ns.MinimapGameSettings)

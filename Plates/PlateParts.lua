@@ -934,6 +934,8 @@ ns.plateSightNear = { is = {}, at = {}, left = {}, back = {}, service = {}, far 
 -- OUT_HOLD (a unit walking on the line doesn't flip). Out of fights only:
 -- in a fight the check can't be read and a name keeps its size.
 ns.plateSightNear.out, ns.plateSightNear.outAt, ns.plateSightNear.OUT_HOLD = {}, {}, 1
+ns.plateSightNear.FADES = { "nameplateMinAlpha", "nameplateMaxAlpha", "nameplateNotSelectedAlpha",
+	"nameplateSelectedAlpha" }
 -- A reading (out: past 28 yards) for a plate at now: the first taken at
 -- once, a change once it has held OUT_HOLD. True when a known one changed
 -- (its name to size again). (Tools/offline/namescale.lua.)
@@ -5019,6 +5021,19 @@ ns.SetOnUpdate(farWatch, ns.PerfPaced(ns.Profiled("Plate names", function(self, 
 	-- (In sight or not: see sight. Plates showing just a name.)
 	local near = ns.plateSightNear
 	local fighting = InCombatLockdown()
+	-- (Out of sight: fainter than any plate in view can be. The game also
+	-- fades units in plain view, by distance and, with a target, the others:
+	-- under the lowest of those is a wall. Not the wall fade's own value: at 1
+	-- every distance fade read as a wall, qc2c0. Where the two overlap the
+	-- name shows. -1: that fade is off.)
+	if (near.wallAt or 0) <= now then
+		local low = 1
+		for _, cvar in ipairs(near.FADES) do
+			local value = tonumber(GetCVar(cvar))
+			if value and value >= 0 and value < low then low = value end
+		end
+		near.wall, near.wallAt = low - 0.05, now + FAR_CHECK
+	end
 	for plate in pairs(nameShare) do
 		local level = sight[plate] or 1
 		local okAlpha, alpha = pcall(plate.GetAlpha, plate)
@@ -5045,7 +5060,7 @@ ns.SetOnUpdate(farWatch, ns.PerfPaced(ns.Profiled("Plate names", function(self, 
 		-- Service NPCs names. See plateSightNear.service.)
 		local floor = ns.PlateSightFloor(near.is[plate], near.service[plate], fighting, ns.db.nameServiceFarDim)
 		local dimmed = not ns.namesTestNoSight and floor and (bodyShare[plate] or 1) < 0.5 and okAlpha
-			and Known(alpha) and alpha < 0.99
+			and Known(alpha) and alpha < near.wall
 		near.far[plate] = dimmed and not near.is[plate] or nil
 		if dimmed then
 			dimSince[plate], clearSince[plate] = dimSince[plate] or now, nil
