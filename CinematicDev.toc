@@ -633,6 +633,7 @@ Dev\ProfilerBoxTest.lua
 Dev\EuiBarCapsTest.lua
 Dev\EuiPortraitTest.lua
 Dev\QuickCamsTest.lua
+Dev\LayoutGroupsTest.lua
 Dev\FollowRowTest.lua
 Dev\RadialProbeTest.lua
 Dev\MenuWheelPadTest.lua

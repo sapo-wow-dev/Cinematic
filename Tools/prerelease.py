@@ -259,6 +259,7 @@ def changed_since(ref):
         return None
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
+    ("Hover groups follow a layout picked in Edit Mode, yours left alone", "Tools/offline/layoutgroupsmatrix.lua"),
     ("Gamepad UI: every game setting Cinematic holds, in and out of fights, gives yours back",
      "Tools/offline/gamepadcvarsmatrix.lua"),
     ("Personal Resource Display off card: Turn on clicked in a fight, nothing blocked", "Tools/offline/offcardfight.lua"),

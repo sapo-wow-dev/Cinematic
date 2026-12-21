@@ -1164,6 +1164,44 @@ function ns.FinishLayoutFade()
 	if pending then ns.PreviewProfile(pending) end
 end
 
+-- The hover groups that go with our layout (Retail group: the menus and XP
+-- bar apart from the bars, as our layout puts them in the corner) follow a
+-- layout picked in Edit Mode, as they follow the welcome window's switch:
+-- off ours, Classic group, only while they're still Retail group as picked
+-- (groups you've changed stay); back on ours, Retail group again, only where
+-- we changed them (db.layoutGroupsBack[profile], not a profile's setting) and
+-- they're still Classic group. (The user 2026-12-21: left with our groups on
+-- their own layout, the welcome switch already reading off.)
+-- Cost: as Edit Mode closes on a layout onto or off ours, two walks of the
+-- hover groups' settings at most; nothing else.
+local function OursShown(name)
+	return name == ns.LAYOUT_NAME or name == "Shoulder Cam"
+end
+local function HoverGroupsWithLayout(was, active)
+	local db = ns.db
+	if not ns.ApplyPart then return end
+	local profile = ns.ActiveProfile()
+	local marks = db.layoutGroupsBack
+	local part, label
+	if OursShown(was) and not ns.EDIT_MODE_LAYOUTS[active] then
+		-- (Classic group already: with Bartender4 or Dominos, "split" reads as it.)
+		if ns.SlotPartMatches("bars", "grouped") or not ns.SlotPartMatches("bars", "split") then return end
+		marks = marks or {}
+		marks[profile], db.layoutGroupsBack = true, marks
+		part, label = "grouped", L["Classic group"]
+	elseif OursShown(active) and marks and marks[profile] then
+		marks[profile] = nil
+		if not next(marks) then db.layoutGroupsBack = nil end
+		if not ns.SlotPartMatches("bars", "grouped") then return end
+		part, label = "split", L["Retail group"]
+	else
+		return
+	end
+	ns.ApplyPart("bars", part)
+	ns.Print(L["the %s profile's Hover Groups are now %s"]:format(ns.ProfileLabel(profile), label))
+	ns.Log("state", "hover groups with the layout: " .. part)
+end
+
 -- Leaving Edit Mode on another layout than the profile's: the profile takes
 -- it (a profile that leaves the layout alone stays so; one on the game's
 -- own stays so while it's a preset), so logging in, or switching back to the
@@ -1206,8 +1244,10 @@ local function AdoptLayout()
 	ns.Print(L["the %s profile now uses the Edit Mode layout %s"]:format(
 		ns.ProfileLabel(ns.ActiveProfile()), at and info.layouts[at].layoutName or active))
 	ns.Log("state", "edit mode layout picked in edit mode: " .. active)
+	HoverGroupsWithLayout(want, active)
 	if ns.RefreshOptions then ns.RefreshOptions() end
 end
+ns.AdoptLayout = AdoptLayout -- (the dev test: as Edit Mode closing)
 if _G.EditModeManagerFrame and C_EditMode and C_EditMode.GetLayouts then
 	_G.EditModeManagerFrame:HookScript("OnHide", AdoptLayout)
 end
