@@ -4934,11 +4934,20 @@ local function TakeOver()
 	end
 	flyby.active, flyby.started = true, GetTime()
 	flyby.onTaxi = ns.OnTaxi()
+	-- (On foot with nothing else going the orbit is asleep, and it's what
+	-- steps a fly-by: the chat line came and the camera never moved.)
+	ns.WakeOrbit()
 end
 
 -- Starts a fly-by, or stops the one running. Returns false and why if it
 -- can't. quiet: a random one (no messages unless /cine debug flybys is on).
-function ns.ToggleFlyBy(quiet)
+-- times (Quick Cams' Turnaround): { flyByTurnTime, flyByHold, flyByBackTime }
+-- for this one, yours else. (Not on a flight: the flight camera's own.)
+function FLYBY.Time(key)
+	return flyby.times and flyby.times[key] or ns.db[key]
+end
+
+function ns.ToggleFlyBy(quiet, times)
 	if flyby.active then
 		EndFlyBy()
 		return true, L["stopped"]
@@ -4966,7 +4975,7 @@ function ns.ToggleFlyBy(quiet)
 		return true
 	end
 	TakeOver()
-	flyby.quiet = quiet or false
+	flyby.quiet, flyby.times = quiet or false, times
 	-- Which way round: the side the camera's on, if it's off to one side
 	-- (it turns on out from there); either, from behind you.
 	flyby.side = flyby.view > 5 and 1 or flyby.view < -5 and -1 or (math.random() < 0.5 and 1 or -1)
@@ -4976,7 +4985,10 @@ function ns.ToggleFlyBy(quiet)
 		-- whipped it back the other way and then reversed, which showed as a snap.
 		local turn = flyby.side * ns.db.flyByAngle - flyby.view
 		BeginStep("out", turn, math.max(FLYBY.LINE_UP_MIN,
-			ns.db.flyByTurnTime * math.abs(turn) / math.max(1, ns.db.flyByAngle)))
+			FLYBY.Time("flyByTurnTime") * math.abs(turn) / math.max(1, ns.db.flyByAngle)))
+	elseif math.abs(flyby.view) < 0.5 then
+		-- (Behind you already: nothing to line up, and that was 1.5 sec of nothing.)
+		BeginStep("out", flyby.side * ns.db.flyByAngle, FLYBY.Time("flyByTurnTime"))
 	else
 		BeginStep("lineup", -flyby.view, LineUpTime())
 	end
@@ -5074,11 +5086,11 @@ local function StepFlyBy(now, elapsed)
 	end
 	if flyby.t >= flyby.T then
 		if flyby.phase == "lineup" then
-			BeginStep("out", flyby.side * ns.db.flyByAngle - flyby.view, ns.db.flyByTurnTime)
+			BeginStep("out", flyby.side * ns.db.flyByAngle - flyby.view, FLYBY.Time("flyByTurnTime"))
 		elseif flyby.phase == "out" then
-			BeginStep("hold", 0, ns.db.flyByHold)
+			BeginStep("hold", 0, FLYBY.Time("flyByHold"))
 		elseif flyby.phase == "hold" then
-			BeginStep("back", -flyby.view, ns.db.flyByBackTime)
+			BeginStep("back", -flyby.view, FLYBY.Time("flyByBackTime"))
 			FlyBySay("turning back behind you", true)
 		else
 			EndFlyBy() -- (handing over where it actually got to)
@@ -5369,6 +5381,12 @@ function ns.UpdateFlyBy(now, elapsed)
 		end
 	end
 	return driving
+end
+
+-- A fly-by of its own that can be stopped (not the turn behind you for
+-- landing, nor one the flight camera makes between its sways).
+function ns.FlyByRunning()
+	return flyby.active and flyby.phase ~= "settle"
 end
 
 -- Whether a fly-by (or the settle) is turning the camera right now.

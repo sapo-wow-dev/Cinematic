@@ -1,65 +1,71 @@
 -- Cinematic: Quick Cams (dev copy only, CinematicDev.toc). One-off camera
--- moves on a key each, or all on one wheel: Spin, Look back, Zoom out, Fly-by,
--- Hero shot, Reveal and Side view. Each is a small camera script played by
+-- moves on a key each, or all on one wheel: Spin, Look back, Zoom out,
+-- Turnaround (the fly-by; id flyby), Hero shot, Reveal, Side view and
+-- Portrait. Each but Turnaround is a small camera script played by
 -- CameraScripts.lua (ns.PlayCameraScript), so nothing runs until a key is
 -- pressed. Keys are CLICK bindings on this file's buttons, so the player
 -- copy's Key Bindings list has none of them. For a controller (and anyone
--- else) each move and the wheel can also be a macro to put on an action bar,
--- and a row of icons can sit on screen, unseen until the mouse is over it.
--- Menu mocks: Tools/quick-cameras-ourmenu-mock.html,
--- Tools/quick-cams-bar-icons-mock.html.
+-- else) each move and the wheel can also be a macro on an action bar.
+-- Each move has a spot on the wheel, 1-8 clockwise from the top (0: removed,
+-- and then its key and macro do nothing). Menu mock:
+-- Tools/quick-cams-one-page-mock.html.
 local _, ns = ...
 
 local DEFAULTS = {
-	quickCams = true, quickWheelOn = true, quickMovesOn = true,
+	quickCams = true,
 	quickSpinSecs = 3, quickSpinWay = "left",
 	quickBackSecs = 0.5, quickBackKey = "both",
 	quickOutSecs = 1.5, quickOutYards = 39,
-	quickHeroYards = 6, quickHeroSecs = 20,
-	quickRevealSecs = 6, quickRevealYards = 39,
+	quickHeroYards = 6, quickHeroRound = 7,
+	quickRevealTime = 3, quickRevealFar = 20,
 	quickSideWay = "right", quickSideSecs = 1, quickSideKey = "both",
-	quickRowOn = false, quickRowSize = 1, quickRowWay = "across", quickRowDrag = false,
+	quickPortraitSecs = 1.5, quickPortraitYards = 5,
 }
+local SPOTS = 8
 local MOVES = {
 	{ id = "spin", name = "Spin", tip = "One full turn around you.", button = "Spin",
-		icon = "Interface\\Icons\\Ability_Whirlwind" },
-	{ id = "back", name = "Look back", tip = "Turns to see behind you.", button = "Back", keys = "quickBackKey",
-		icon = "Interface\\Icons\\Ability_Rogue_Feint" },
-	{ id = "out", name = "Zoom out", tip = "Pulls far back. Press again to return.", button = "Out",
+		icon = "Interface\\Icons\\Spell_Nature_EarthBind" },
+	{ id = "back", name = "Look back", tip = "Turns to see behind you, then returns.", button = "Back",
+		keys = "quickBackKey", icon = "Interface\\Icons\\Ability_Vanish" },
+	{ id = "out", name = "Zoom out", tip = "Pulls far back, then returns.", button = "Out",
 		icon = "Interface\\Icons\\INV_Misc_Spyglass_03" },
-	{ id = "flyby", name = "Fly-by", tip = "Slowly looks back, then comes around again.", button = "Flyby",
+	{ id = "flyby", name = "Turnaround", tip = "Slowly turns round, holds, then comes back.", button = "Flyby",
 		icon = "Interface\\Icons\\Ability_Druid_TravelForm" },
-	{ id = "hero", name = "Hero shot", tip = "Comes in low and close, then circles you.", button = "Hero",
-		icon = "Interface\\Icons\\Ability_Warrior_BattleShout" },
-	{ id = "reveal", name = "Reveal", tip = "Starts close, then pulls out to the horizon.", button = "Reveal",
-		icon = "Interface\\Icons\\INV_Misc_Map_01" },
-	{ id = "side", name = "Side view", tip = "Turns to your side.", button = "Side", keys = "quickSideKey",
-		icon = "Interface\\Icons\\Ability_Hunter_Pathfinding" },
+	{ id = "hero", name = "Hero shot", tip = "Comes in low, circles you once, then returns.", button = "Hero",
+		icon = "Interface\\Icons\\INV_Banner_02" },
+	{ id = "reveal", name = "Reveal", tip = "Pulls out and turns a little, then returns.", button = "Reveal",
+		icon = "Interface\\Icons\\Achievement_Zone_Mulgore_01" },
+	{ id = "side", name = "Side view", tip = "Turns to your side, then returns.", button = "Side",
+		keys = "quickSideKey", icon = "Interface\\Icons\\Ability_Rogue_Disguise" },
+	{ id = "portrait", name = "Portrait", tip = "Turns round to your face, then returns.",
+		button = "Portrait", icon = "Interface\\Icons\\Achievement_Character_Human_Female" },
 }
 local byId = {}
-for _, move in ipairs(MOVES) do
-	DEFAULTS["quickWheel_" .. move.id] = true
+for i, move in ipairs(MOVES) do
+	DEFAULTS["quickSlot_" .. move.id] = i
 	move.action = "CLICK CinematicQuick" .. move.button .. ":LeftButton"
 	byId[move.id] = move
 end
--- What can be a macro or sit on screen: the moves, and the wheel.
+-- What can be a macro: the moves, and the wheel.
 local ICONS = {}
-for i, move in ipairs(MOVES) do
-	ICONS[i] = move
-	DEFAULTS["quickRow_" .. move.id] = true
-end
+for i, move in ipairs(MOVES) do ICONS[i] = move end
 ICONS[#ICONS + 1] = { id = "wheel", name = "Wheel", button = "Wheel", icon = "Interface\\Icons\\INV_Misc_Orb_01" }
-DEFAULTS.quickRow_wheel = false
+ICONS[#ICONS + 1] = { id = "stop", name = "Stop", button = "Stop", icon = "Interface\\Icons\\Spell_ChargeNegative",
+	action = "CLICK CinematicQuickStop:LeftButton", tip = "Stops the cam that's playing." }
 for key, value in pairs(DEFAULTS) do ns.DEFAULTS[key] = value end
 ns.QUICK_CAMS = MOVES
 ns.QUICK_WHEEL_ACTION = "CLICK CinematicQuickWheel:LeftButton"
 ns.SetPageMaster({ "quickCams" }, "cameraModes")
-ns.SetPageMaster({ "quickWheelOn", "quickMovesOn", "quickRowOn" }, "quickCams")
 
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 
 local HOLD = 0.3   -- a key held this long was a peek: letting go returns
-local STAY = 3600  -- a move that stays does so until pressed again (an hour at most)
+local HELD_MOST = 30 -- seconds a held key is believed (a release the game never sends)
+-- Seconds each cam holds its view before it goes back by itself.
+local HOLDS = { back = 2, side = 2, out = 2.5, reveal = 1.5, portrait = 2.5 }
+local NEAR, CLOSEST = 8, 5 -- yards: Reveal pulls out from here at least; no cam comes closer than CLOSEST
+-- Turnaround is the fly-by, at a quick cam's pace (your fly-by key keeps yours).
+local TURNAROUND = { flyByTurnTime = 3.5, flyByHold = 2, flyByBackTime = 3.5 }
 
 local function Step(kind, fields)
 	local step = ns.NewCameraScriptStep(kind)
@@ -73,9 +79,74 @@ local function Zoom(yards, secs)
 	return Step("zoom", { of = "yards", to = yards, secs = secs, past = "yes" })
 end
 local function Together(...) return Step("together", { steps = { ... } }) end
-local function Stay() return Step("wait", { what = "time", secs = STAY }) end
+local function Wait(secs) return Step("wait", { what = "time", secs = secs }) end
 
 local Setting = function(key) return ns.Setting(key) end
+
+-- The spots ----------------------------------------------------------------------
+
+local function Removed(id) return (tonumber(Setting("quickSlot_" .. id)) or 0) == 0 end
+
+-- The wheel as saved: spot number -> move. Two moves saved on one spot (a
+-- profile put together by hand): the later one takes the first free spot.
+local function Spots()
+	local spots, late = {}, {}
+	for _, move in ipairs(MOVES) do
+		local at = tonumber(Setting("quickSlot_" .. move.id)) or 0
+		if at >= 1 and at <= SPOTS and not spots[at] then spots[at] = move
+		elseif at ~= 0 then late[#late + 1] = move end
+	end
+	for _, move in ipairs(late) do
+		for at = 1, SPOTS do
+			if not spots[at] then spots[at] = move break end
+		end
+	end
+	return spots
+end
+ns.QuickCamSpots = Spots
+
+local function Save(spots)
+	local db, at = ns.GetDB(), {}
+	for spot, move in pairs(spots) do at[move.id] = spot end
+	for _, move in ipairs(MOVES) do db["quickSlot_" .. move.id] = at[move.id] or 0 end
+end
+
+-- To spot `to`: onto another move, they swap; a removed move comes back (and
+-- whatever was there leaves).
+function ns.MoveQuickCam(id, to)
+	local spots, from = Spots(), nil
+	for spot, move in pairs(spots) do
+		if move.id == id then from = spot end
+	end
+	local other = spots[to]
+	spots[to] = byId[id]
+	if from and from ~= to then spots[from] = other end
+	Save(spots)
+end
+
+-- Back on the wheel: at `to`, else its own first spot, else the first free one.
+function ns.AddQuickCam(id, to)
+	local spots = Spots()
+	local home = DEFAULTS["quickSlot_" .. id]
+	if not to and not spots[home] then to = home end
+	for at = 1, SPOTS do
+		if not to and not spots[at] then to = at end
+	end
+	ns.MoveQuickCam(id, to)
+end
+
+function ns.RemoveQuickCam(id)
+	local spots = Spots()
+	for spot, move in pairs(spots) do
+		if move.id == id then spots[spot] = nil end
+	end
+	Save(spots)
+end
+
+function ns.ResetQuickCams()
+	local db = ns.GetDB()
+	for _, move in ipairs(MOVES) do db["quickSlot_" .. move.id] = DEFAULTS["quickSlot_" .. move.id] end
+end
 
 -- The move's steps from your settings now, and how long its way back takes
 -- and whether that way back zooms.
@@ -83,35 +154,46 @@ local BUILD = {
 	spin = function()
 		return { Turn(360, Setting("quickSpinSecs"), Setting("quickSpinWay")) }, 1, false
 	end,
-	back = function()
+	back = function(held)
 		local secs = Setting("quickBackSecs")
-		return { Turn(180, secs, "left"), Stay() }, secs, false
+		return { Turn(180, secs, "left"), Wait(held or HOLDS.back) }, secs, false
 	end,
 	out = function()
 		local secs = Setting("quickOutSecs")
-		return { Zoom(Setting("quickOutYards"), secs), Stay() }, secs, true
+		return { Zoom(Setting("quickOutYards"), secs), Wait(HOLDS.out) }, secs, true
 	end,
 	hero = function()
-		local circle = Setting("quickHeroSecs")
-		local speed = 360 / circle
-		return { Together(Zoom(Setting("quickHeroYards"), 2), Step("tilt", { deg = 8, secs = 2 })),
-			Step("spin", { start = 0, accel = math.max(0.5, speed / 2), max = speed, secs = 0, way = "left" }) },
-			1.5, true
+		-- (It comes in while it circles: one after the other ran long.)
+		return { Together(Zoom(math.max(CLOSEST, Setting("quickHeroYards")), 2), Step("tilt", { deg = 8, secs = 2 }),
+			Turn(360, Setting("quickHeroRound"), "left")) }, 1.5, true
 	end,
+	-- (Never zooms in: a fast zoom in slid on into first person, the user's
+	-- log 2026-12-20 21:01:46. From close by it pulls out to NEAR first.)
 	reveal = function()
-		local secs = Setting("quickRevealSecs")
-		return { Zoom(3, 0.8), Together(Zoom(Setting("quickRevealYards"), secs), Turn(45, secs, "left"),
-			Step("tilt", { deg = 6, secs = secs })), Stay() }, 1.5, true
+		local secs = Setting("quickRevealTime")
+		local here = GetCameraZoom and GetCameraZoom() or 0
+		local steps = {}
+		if here < NEAR then steps[1] = Zoom(NEAR, 0.8) end
+		steps[#steps + 1] = Together(Zoom(math.max(Setting("quickRevealFar"), here), secs), Turn(45, secs, "left"))
+		steps[#steps + 1] = Wait(HOLDS.reveal)
+		return steps, 1.5, true
 	end,
-	side = function()
+	side = function(held)
 		local secs = Setting("quickSideSecs")
-		return { Turn(90, secs, Setting("quickSideWay")), Stay() }, secs, false
+		return { Turn(90, secs, Setting("quickSideWay")), Wait(held or HOLDS.side) }, secs, false
+	end,
+	-- (Half a turn from behind you: your face. From elsewhere, the far side of where you were.
+	-- Lowered as it turns: from your usual height, looking down, a hat hid the face, run q7e99.)
+	portrait = function()
+		local secs = Setting("quickPortraitSecs")
+		return { Together(Turn(180, secs, "left"), Zoom(math.max(CLOSEST, Setting("quickPortraitYards")), secs),
+			Step("tilt", { deg = 15, secs = secs })), Wait(HOLDS.portrait) }, secs, true
 	end,
 }
 
 -- (Walking carries on: these are asked for by key. Your camera input or a
--- fight stops one where it is.)
-local RULES = { camera = "stop", fight = "stop", walk = "ignore", zoom = "ignore", ends = "stop" }
+-- fight stops one where it is. Your scroll too: your zoom wins.)
+local RULES = { camera = "stop", fight = "stop", walk = "ignore", zoom = "stop", ends = "stop" }
 
 local function Playing()
 	local script = ns.PlayingCameraScript and ns.PlayingCameraScript()
@@ -127,33 +209,82 @@ local function Return()
 	return true
 end
 
-local function Play(move)
+-- The cam running now, by name (nil: none).
+local function Running()
+	local id = Playing()
+	if id then return byId[id] and byId[id].name end
+	return ns.FlyByRunning() and byId.flyby.name or nil
+end
+ns.QuickCamRunning = Running
+
+-- Stops it: sent back the way its key would. Asked again on the way back: left
+-- where it is. False: nothing was running.
+local asked
+local function Stop()
+	if not ns.db or not ns.Setting("quickCams") then return false end
+	if Playing() then
+		local script = ns.PlayingCameraScript()
+		if asked == script then ns.StopCameraScript()
+		else
+			asked = script
+			ns.EndCameraScript()
+		end
+		return true
+	end
+	if ns.FlyByRunning() then
+		ns.ToggleFlyBy()
+		return true
+	end
+	return false
+end
+ns.StopQuickCam = Stop
+
+-- held: seconds to wait while its key is down (nil: its own hold).
+local function Play(move, held)
 	if move.id == "flyby" then
-		Cinematic_FlyBy() -- (its own toggle: again stops it)
+		local _, message = ns.ToggleFlyBy(nil, TURNAROUND) -- (again stops it)
+		if message then ns.Print(("%s: %s"):format(move.name, message)) end
 		return
 	end
-	local steps, back, zooms = BUILD[move.id]()
-	-- (One quick move over another: the new one's way back undoes both.)
-	local over = Playing() ~= nil
+	local steps, back, zooms = BUILD[move.id](held)
 	local ok, why = ns.PlayCameraScript({ id = "quick_" .. move.id, name = move.name, steps = steps,
-		ending = { Step("putback", { secs = math.max(0.5, back), zoom = (zooms or over) and "yes" or "no" }) },
-		rules = RULES }, over)
+		ending = { Step("putback", { secs = math.max(0.5, back), zoom = zooms and "yes" or "no" }) },
+		rules = RULES, oneZoom = true })
 	if not ok then ns.Print(("%s: %s"):format(move.name, tostring(why))) end
 end
 
--- A move asked for. from: nil its key (down and up, the Moves tab's switch),
--- "row" its icon on screen (down and up), "tap" the wheel or a macro (one
--- press: neither can tell when you let go).
+-- One cam at a time: another one playing (or on its way back), or a fly-by
+-- turning, and a press does nothing.
+local function Busy(id)
+	local playing = Playing()
+	if playing then return playing ~= id end
+	return id ~= "flyby" and ns.FlyByTurning() and true or false
+end
+
+-- A tapped Look back or Side view (its key let go at once): back after its
+-- turn and its hold, like a press on the wheel.
+local function EndAfter(id, at)
+	local script = ns.PlayingCameraScript()
+	local turn = Setting(id == "back" and "quickBackSecs" or "quickSideSecs")
+	C_Timer.After(math.max(0, turn + HOLDS[id] - (GetTime() - at)), function()
+		if ns.PlayingCameraScript() == script then ns.EndCameraScript() end
+	end)
+end
+
+-- A move asked for. from: nil its key (down and up), "tap" the wheel or a
+-- macro (one press: neither can tell when you let go).
 local pressedAt = {}
 local function Press(move, down, from)
-	if not ns.db or not ns.Setting("quickCams") then return end
-	if not from and not ns.Setting("quickMovesOn") then return end
+	if not ns.db or not ns.Setting("quickCams") or Removed(move.id) then return end
 	local mode = from ~= "tap" and move.keys and ns.Setting(move.keys) or "tap"
 	if not down then
 		local at = pressedAt[move.id]
 		pressedAt[move.id] = nil
-		if at and Playing() == move.id and (mode == "hold" or (mode == "both" and GetTime() - at >= HOLD)) then
+		if not at or Playing() ~= move.id then return end
+		if mode == "hold" or (mode == "both" and GetTime() - at >= HOLD) then
 			Return()
+		elseif mode == "both" then
+			EndAfter(move.id, at)
 		end
 		return
 	end
@@ -162,8 +293,9 @@ local function Press(move, down, from)
 		Return()
 		return
 	end
+	if Busy(move.id) then return end
 	pressedAt[move.id] = GetTime()
-	Play(move)
+	Play(move, mode ~= "tap" and HELD_MOST or nil)
 end
 ns.QuickCam = function(id, down, fromWheel) Press(byId[id], down ~= false, fromWheel and "tap" or nil) end
 
@@ -179,6 +311,68 @@ for _, move in ipairs(MOVES) do
 	_G["BINDING_NAME_" .. move.action] = "Quick cam: " .. move.name
 end
 _G["BINDING_NAME_" .. ns.QUICK_WHEEL_ACTION] = "Quick cam wheel"
+KeyButton("CinematicQuickStop", function(down) if down then Stop() end end)
+_G["BINDING_NAME_CLICK CinematicQuickStop:LeftButton"] = "Quick cam: Stop"
+
+-- Rounded art of our own, for the wheel's Stop and the page (no sharp edges,
+-- and Style may be off): a disc's quarters for the corners, three flat bands
+-- between them.
+local DISC = "Interface\\AddOns\\Cinematic\\Textures\\CdmDisc"
+local BIG_DISC = "Interface\\AddOns\\Cinematic\\Textures\\ActionRoundMask"
+local GOLD, EDGE = { 1, 0.82, 0 }, { 0.36, 0.29, 0.17 }
+local FILL, PANEL, RED = { 0.07, 0.05, 0.04 }, { 0.09, 0.07, 0.05 }, { 0.3, 0.08, 0.06 }
+
+local function Shape(frame, sub, inset, radius)
+	local parts = {}
+	local function Part()
+		local part = frame:CreateTexture(nil, "BACKGROUND", nil, sub)
+		parts[#parts + 1] = part
+		return part
+	end
+	local function Band(x1, y1, x2, y2, from, to)
+		local band = Part()
+		band:SetTexture("Interface\\Buttons\\WHITE8X8")
+		band:SetPoint("TOPLEFT", frame, from, x1, y1)
+		band:SetPoint("BOTTOMRIGHT", frame, to, x2, y2)
+	end
+	local r, i = radius, inset
+	Band(i + r, -i, -i - r, -i - r, "TOPLEFT", "TOPRIGHT")
+	Band(i, -i - r, -i, i + r, "TOPLEFT", "BOTTOMRIGHT")
+	Band(i + r, i + r, -i - r, i, "BOTTOMLEFT", "BOTTOMRIGHT")
+	for _, c in ipairs({ { "TOPLEFT", i, -i, 0, 0.5, 0, 0.5 }, { "TOPRIGHT", -i, -i, 0.5, 1, 0, 0.5 },
+		{ "BOTTOMLEFT", i, i, 0, 0.5, 0.5, 1 }, { "BOTTOMRIGHT", -i, i, 0.5, 1, 0.5, 1 } }) do
+		local corner = Part()
+		corner:SetTexture(DISC)
+		corner:SetTexCoord(c[4], c[5], c[6], c[7])
+		corner:SetSize(r, r)
+		corner:SetPoint(c[1], c[2], c[3])
+	end
+	return parts
+end
+
+local function Tint(parts, color)
+	for _, part in ipairs(parts) do part:SetVertexColor(color[1], color[2], color[3], color[4] or 1) end
+end
+
+-- A rounded box with a one pixel edge: frame.Colors(fill, edge).
+local function Rounded(frame, radius, fill, edge)
+	local outer, inner = Shape(frame, -8, 0, radius), Shape(frame, -7, 1, radius - 1)
+	function frame.Colors(f, e)
+		Tint(inner, f)
+		Tint(outer, e or EDGE)
+	end
+	frame.Colors(fill, edge)
+	return frame
+end
+
+-- (art: the 128 px disc for a big circle, the 32 px one came out jagged there.)
+local function Disc(frame, layer, sub, size, color, art)
+	local disc = frame:CreateTexture(nil, layer, nil, sub)
+	disc:SetTexture(art or DISC)
+	disc:SetSize(size, size)
+	disc:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+	return disc
+end
 
 -- The wheel ---------------------------------------------------------------------
 
@@ -246,11 +440,30 @@ local function HasArt(name)
 	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) and true or false
 end
 
+-- The middle: the move pointed at, else, while a cam runs, a big red Stop
+-- button. The wheel opens under your cursor, on that button, so it takes a
+-- click, or pointing away and back: letting the key go without moving never
+-- stops a cam.
+local stop, lastRunning, lastPicked, moved
+local function Middle()
+	local running = Running() or false
+	if running == lastRunning and picked == lastPicked then return end
+	lastRunning, lastPicked = running, picked
+	label:SetText(picked and shown[picked].name or "")
+	local taken = picked and running and shown[picked].name ~= running
+	sub:SetText(taken and "stop the cam first" or picked and "let go" or "")
+	stop:SetShown(running and not picked and true or false)
+end
+
+local function OverStop()
+	return stop:IsShown() and stop:IsMouseOver() and true or false
+end
+
 local function Pick(index)
 	if picked == index then return end
 	picked = index
-	label:SetText(index and shown[index].name or "Quick cams")
-	sub:SetText(index and "let go" or (OnPad() and "push the stick" or "point at a move"))
+	if index then moved = true end
+	Middle()
 	arc:SetShown(index ~= nil)
 	if not index then return end
 	local angle = Angle(index)
@@ -266,10 +479,12 @@ local function Close()
 	if wheel and wheel:IsShown() then wheel:Hide() end
 end
 
-local function Choose()
+local function Choose(clicked)
 	local move = picked and shown[picked]
+	local onStop = not move and not OnPad() and (clicked or moved) and OverStop()
 	Close()
-	if move then Press(move, true, "tap") end
+	if move then Press(move, true, "tap")
+	elseif onStop then Stop() end
 end
 
 -- The camera stick, while the wheel is up: it aims, and the camera doesn't
@@ -324,12 +539,21 @@ local function Make()
 	label:SetWidth(DEAD_ZONE * 2 - 8)
 	sub = face:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	sub:SetPoint("CENTER", 0, -14)
-	wheel:SetScript("OnMouseUp", function() if not OnPad() then Pick(SlotAtCursor()) end Choose() end)
+	stop = CreateFrame("Frame", nil, face)
+	stop:SetSize(96, 96)
+	stop:SetPoint("CENTER")
+	stop:Hide()
+	-- (That disc has a 3 px margin in 128: sized up to draw 96 and 90 across.)
+	Disc(stop, "ARTWORK", 0, 101, { 1, 0.55, 0.42 }, BIG_DISC):SetPoint("CENTER")
+	Disc(stop, "ARTWORK", 1, 95, { 0.72, 0.15, 0.1 }, BIG_DISC):SetPoint("CENTER")
+	wheel.stop = stop
+	wheel:SetScript("OnMouseUp", function() if not OnPad() then Pick(SlotAtCursor()) end Choose(true) end)
 	wheel:SetScript("OnGamePadStick", OnStick)
 	-- (Only while it's up, so the stick's click stays the game's otherwise.)
 	local cancel = CreateFrame("Button", "CinematicQuickWheelCancel", UIParent)
 	cancel:RegisterForClicks("AnyDown")
-	cancel:SetScript("OnClick", Close)
+	-- (On a controller the stick's click stops a running cam as it closes.)
+	cancel:SetScript("OnClick", function() Close() Stop() end)
 	cancel:Hide()
 	wheel:SetScript("OnHide", function()
 		heldSince = nil
@@ -345,33 +569,34 @@ local function Make()
 	ns.SetOnUpdate(wheel, ns.Profiled("Quick cam wheel", function()
 		if InCombatLockdown() then Close() return end
 		if not OnPad() then Pick(SlotAtCursor()) end
+		Middle() -- (the cam can end while the wheel is up)
 	end), Close)
 	ns.OnLoadingScreen(Close)
 	ns.AddOverlay(wheel)
 	tinsert(UISpecialFrames, "CinematicQuickWheelFrame")
 end
 
--- The moves ticked On the wheel, round the cursor.
+-- The moves on their spots, round the cursor.
 local function Open()
 	if not wheel then Make() end
 	wipe(shown)
-	for _, move in ipairs(MOVES) do
-		if ns.Setting("quickWheel_" .. move.id) then shown[#shown + 1] = move end
-	end
-	if #shown == 0 then return false end
-	for i = 1, math.max(#shown, #slots) do
+	for spot, move in pairs(Spots()) do shown[spot] = move end
+	if not next(shown) then return false end
+	moved = false
+	for i = 1, SPOTS do
 		local slot = slots[i]
-		if not slot then
+		if not slot and shown[i] then
 			slot = CreateFrame("Frame", nil, face)
 			slot:SetSize(SIZE, SIZE)
 			slot.icon = slot:CreateTexture(nil, "ARTWORK")
 			slot.icon:SetAllPoints()
 			slot.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			Round(slot, slot.icon)
 			slot.name = slot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 			slot.name:SetSize(80, 40)
 			slots[i] = slot
 		end
-		slot:SetShown(shown[i] ~= nil)
+		if slot then slot:SetShown(shown[i] ~= nil) end
 		if shown[i] then
 			local place = GamePlace(i)
 			local text = ns.PadWheel.text[place]
@@ -393,8 +618,8 @@ local function Open()
 	end
 	picked = nil
 	arc:Hide()
-	label:SetText("Quick cams")
-	sub:SetText(OnPad() and "push the stick" or "point at a move")
+	lastRunning = nil
+	Middle()
 	wheel:Show()
 	if OnPad() then
 		armed = not StickPushed()
@@ -405,7 +630,7 @@ local function Open()
 end
 
 local function Wheel(down)
-	if not ns.db or not ns.Setting("quickCams") or not ns.Setting("quickWheelOn") then return end
+	if not ns.db or not ns.Setting("quickCams") then return end
 	if down then
 		if wheel and wheel:IsShown() then Close() return end
 		if InCombatLockdown() then ns.Print("the quick cam wheel can't open in a fight") return end
@@ -413,7 +638,7 @@ local function Wheel(down)
 	elseif heldSince then
 		local held = GetTime() - heldSince
 		heldSince = nil
-		if picked then Choose()
+		if picked or (moved and not OnPad() and OverStop()) then Choose()
 		elseif held < TAP then wheel:EnableMouse(not OnPad()) -- (tapped: left up)
 		else Close() end
 	end
@@ -426,7 +651,7 @@ KeyButton("CinematicQuickWheel", Wheel)
 -- The wheel from a macro or its icon on screen: one press opens it; a click
 -- or the stick let go plays a move, and another press closes it.
 local function TapWheel()
-	if not ns.db or not ns.Setting("quickCams") or not ns.Setting("quickWheelOn") then return end
+	if not ns.db or not ns.Setting("quickCams") then return end
 	if wheel and wheel:IsShown() then Choose() return end
 	if InCombatLockdown() then ns.Print("the quick cam wheel can't open in a fight") return end
 	if Open() then wheel:EnableMouse(not OnPad()) end
@@ -437,7 +662,9 @@ for _, entry in ipairs(ICONS) do
 	local button = CreateFrame("Button", "CinematicQuickBar" .. entry.button, UIParent)
 	button:RegisterForClicks("AnyUp")
 	button:SetScript("OnClick", function()
-		if entry.id == "wheel" then TapWheel() else Press(entry, true, "tap") end
+		if entry.id == "wheel" then TapWheel()
+		elseif entry.id == "stop" then Stop()
+		else Press(entry, true, "tap") end
 	end)
 	button:Hide()
 	entry.macro = "QCam " .. entry.name -- (16 letters at most)
@@ -445,7 +672,7 @@ for _, entry in ipairs(ICONS) do
 end
 
 local function HasMacro(entry)
-	return _G.GetMacroIndexByName ~= nil and (_G.GetMacroIndexByName(entry.macro) or 0) > 0
+	return _G.GetMacroIndexByName ~= nil and (tonumber(_G.GetMacroIndexByName(entry.macro)) or 0) > 0
 end
 
 -- Makes the entry's macro (one of the account's). False and why: not made.
@@ -463,123 +690,19 @@ function ns.MakeQuickMacro(id)
 	return false, "no such move"
 end
 
--- The row on screen --------------------------------------------------------------
-
-local ROW_SIZE, ROW_GAP, ROW_PAD = 34, 5, 6
-local row, fighting
-local rowButtons = {}
-
-local function RowOn() return ns.db and ns.Setting("quickCams") and ns.Setting("quickRowOn") and true or false end
-
--- Seen only with the mouse over it, or while you're placing it. (Alpha alone:
--- a hidden frame would get no mouse.)
-local function Reveal()
-	row:SetAlpha((ns.db.quickRowDrag or row:IsMouseOver()) and 1 or 0)
-end
-
-local UpdateRow
-local function MakeRow()
-	row = CreateFrame("Frame", "CinematicQuickRow", UIParent)
-	row:SetMovable(true)
-	row:SetClampedToScreen(true)
-	row:EnableMouse(true)
-	local function Enter(self)
-		if not RowOn() then UpdateRow() return end -- (turned off elsewhere: a profile, Cameras)
-		Reveal()
-		if self.entry then
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(self.entry.name)
-			GameTooltip:Show()
+-- The macro on the cursor, to drop on a bar. False and why: not picked up.
+function ns.PickupQuickMacro(id)
+	if InCombatLockdown() then return false, "not in a fight" end
+	local ok, why = ns.MakeQuickMacro(id)
+	if not ok then return false, why end
+	for _, entry in ipairs(ICONS) do
+		if entry.id == id and _G.PickupMacro then
+			_G.PickupMacro(entry.macro)
+			return true
 		end
 	end
-	local function Leave()
-		GameTooltip:Hide()
-		Reveal()
-	end
-	local function DragStart() if ns.db.quickRowDrag then row:StartMoving() end end
-	local function DragStop()
-		row:StopMovingOrSizing()
-		local point, _, relativePoint, x, y = row:GetPoint()
-		ns.db.quickRowPoint = { point, relativePoint, x, y }
-	end
-	row:SetScript("OnEnter", Enter)
-	row:SetScript("OnLeave", Leave)
-	row:RegisterForDrag("LeftButton")
-	row:SetScript("OnDragStart", DragStart)
-	row:SetScript("OnDragStop", DragStop)
-	for i, entry in ipairs(ICONS) do
-		local button = CreateFrame("Button", "CinematicQuickRow" .. entry.button, row)
-		button.entry = entry
-		button:SetSize(ROW_SIZE, ROW_SIZE)
-		local icon = button:CreateTexture(nil, "ARTWORK")
-		icon:SetAllPoints()
-		icon:SetTexture(entry.icon)
-		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		-- (Down and up apart: a release off the button still ends a peek.)
-		button:SetScript("OnMouseDown", function(_, which)
-			if which ~= "LeftButton" or ns.db.quickRowDrag or entry.id == "wheel" then return end
-			Press(entry, true, "row")
-		end)
-		button:SetScript("OnMouseUp", function(_, which)
-			if which ~= "LeftButton" or ns.db.quickRowDrag then return end
-			if entry.id == "wheel" then TapWheel() else Press(entry, false, "row") end
-		end)
-		button:SetScript("OnEnter", Enter)
-		button:SetScript("OnLeave", Leave)
-		button:RegisterForDrag("LeftButton")
-		button:SetScript("OnDragStart", DragStart)
-		button:SetScript("OnDragStop", DragStop)
-		rowButtons[i] = button
-	end
-	row:RegisterEvent("PLAYER_REGEN_DISABLED")
-	row:RegisterEvent("PLAYER_REGEN_ENABLED")
-	row:SetScript("OnEvent", function(_, event)
-		fighting = event == "PLAYER_REGEN_DISABLED"
-		UpdateRow()
-	end)
+	return false, "no macros on this client"
 end
-
--- The row as your settings say it (made the first time it's on).
-function UpdateRow()
-	if not row then
-		if not RowOn() then return end
-		MakeRow()
-		fighting = InCombatLockdown()
-	end
-	local down = ns.Setting("quickRowWay") == "down"
-	local count = 0
-	for i, entry in ipairs(ICONS) do
-		local button, on = rowButtons[i], ns.Setting("quickRow_" .. entry.id) and true or false
-		button:SetShown(on)
-		if on then
-			local at = ROW_PAD + count * (ROW_SIZE + ROW_GAP)
-			button:ClearAllPoints()
-			button:SetPoint("TOPLEFT", row, "TOPLEFT", down and ROW_PAD or at, down and -at or -ROW_PAD)
-			count = count + 1
-		end
-	end
-	local long = ROW_PAD * 2 + math.max(1, count) * (ROW_SIZE + ROW_GAP) - ROW_GAP
-	local short = ROW_PAD * 2 + ROW_SIZE
-	row:SetSize(down and short or long, down and long or short)
-	row:SetScale(ns.db.quickRowSize or 1)
-	row:ClearAllPoints()
-	local saved = ns.db.quickRowPoint
-	if saved then
-		row:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
-	else
-		row:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 220)
-	end
-	row:SetShown(RowOn() and count > 0 and not fighting)
-	Reveal()
-end
-ns.UpdateQuickRow = UpdateRow
-
-local login = CreateFrame("Frame")
-login:RegisterEvent("PLAYER_ENTERING_WORLD")
-login:SetScript("OnEvent", function()
-	if ns.db then ns.db.quickRowDrag = false end -- (placing it ends with the session)
-	UpdateRow()
-end)
 
 -- The page (Camera > Quick Cams) ------------------------------------------------
 
@@ -589,257 +712,401 @@ local KEY_MODES = { { value = "both", text = "Hold or tap" }, { value = "tap", t
 local function Seconds(v) return ("%.1f sec"):format(v) end
 local function Yards(v) return ("%d yards"):format(v) end
 local SETTINGS = {
-	spin = { { "slider", "quickSpinSecs", "Time", 1, 10, 0.5, Seconds }, { "drop", "quickSpinWay", "Direction", WAYS } },
-	back = { { "slider", "quickBackSecs", "Time", 0.5, 3, 0.5, Seconds }, { "drop", "quickBackKey", "The key", KEY_MODES } },
+	spin = { { "slider", "quickSpinSecs", "Time", 1, 10, 0.5, Seconds }, { "pick", "quickSpinWay", "Direction", WAYS } },
+	back = { { "slider", "quickBackSecs", "Time", 0.5, 3, 0.5, Seconds }, { "pick", "quickBackKey", "The key", KEY_MODES } },
 	out = { { "slider", "quickOutSecs", "Time", 0.5, 5, 0.5, Seconds },
 		{ "slider", "quickOutYards", "Distance", 10, 39, 1, Yards } },
 	flyby = {},
-	hero = { { "slider", "quickHeroYards", "Distance", 3, 15, 1, Yards },
-		{ "slider", "quickHeroSecs", "One circle", 8, 60, 2, Seconds } },
-	reveal = { { "slider", "quickRevealSecs", "Time", 2, 15, 1, Seconds },
-		{ "slider", "quickRevealYards", "Distance", 10, 39, 1, Yards } },
-	side = { { "drop", "quickSideWay", "Side", WAYS }, { "slider", "quickSideSecs", "Time", 0.5, 3, 0.5, Seconds },
-		{ "drop", "quickSideKey", "The key", KEY_MODES } },
+	hero = { { "slider", "quickHeroYards", "Distance", 5, 15, 1, Yards },
+		{ "slider", "quickHeroRound", "One circle", 3, 20, 1, Seconds } },
+	reveal = { { "slider", "quickRevealTime", "Time", 1, 10, 1, Seconds },
+		{ "slider", "quickRevealFar", "Distance", 10, 39, 1, Yards } },
+	side = { { "pick", "quickSideWay", "Side", WAYS }, { "slider", "quickSideSecs", "Time", 0.5, 3, 0.5, Seconds },
+		{ "pick", "quickSideKey", "The key", KEY_MODES } },
+	portrait = { { "slider", "quickPortraitSecs", "Time", 0.5, 5, 0.5, Seconds },
+		{ "slider", "quickPortraitYards", "Distance", 5, 10, 1, Yards } },
 }
+
+-- A move's picture, round, in a ring (ring:SetVertexColor marks it).
+local function Portrait(frame, size)
+	local ring = Disc(frame, "BORDER", 0, size + 4, EDGE)
+	ring:SetPoint("CENTER", frame, "TOP", 0, -size / 2 - 2)
+	local icon = frame:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(size, size)
+	icon:SetPoint("CENTER", ring)
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	Round(frame, icon)
+	return ring, icon
+end
+
+local function Pill(parent, width, text, onClick, fill)
+	local button = CreateFrame("Button", nil, parent)
+	button:SetSize(width, 22)
+	Rounded(button, 10, fill or FILL)
+	button.text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	button.text:SetPoint("CENTER")
+	button.text:SetText(text or "")
+	button:SetScript("OnEnter", function(self) self.Colors(fill or FILL, GOLD) end)
+	button:SetScript("OnLeave", function(self) self.Colors(fill or FILL, EDGE) end)
+	button:SetScript("OnClick", onClick)
+	return button
+end
+
+local PANEL_W, PANEL_H, WHEEL_W, WHEEL_H = 236, 350, 330, 350
+local RING, CAM = 124, 40
 
 function ns.CreateQuickCamsPage(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", "Quick Cams")
 	title:SetPoint("TOPLEFT", 16, -16)
 	local intro = kit.PageIntro(content, title, "One-off camera moves on a key each, or all on one wheel.")
-	kit.PageSwitch(content, "quickCams", "Enable Page", "Turns the quick cams on or off.", intro, UpdateRow)
+	local Draw
+	kit.PageSwitch(content, "quickCams", "Enable Page", "Turns the quick cams on or off.", intro,
+		function() Draw() end)
 
-	local tabs, ShowTab, base, panel, tabList
-	local bodies, picked, sel = {}, 1, MOVES[1]
-	local function Layout()
-		local body = bodies[picked]
-		ShowTab(picked)
-		for i, each in ipairs(bodies) do each:SetShown(i == picked) end
-		content:SetHeight(math.max(1, body:GetHeight() + 100))
-		kit.FitContentHeight(content)
-	end
-	panel, tabList, ShowTab, base = ns.FolderTabs(content, {
-		{ "Wheel", "All your moves on one key." }, { "Moves", "A key and settings for each move." },
-		{ "Action bar", "Icons for your action bar, for a controller too." },
-		{ "On screen", "A row of icons on screen." },
-	}, function(i) picked = i Layout() end)
-	tabs = tabList
-	ns.quickCamsTabs = tabList -- (Dev/QuickCamsTest.lua)
-	-- (The tabs stand above their base: room for them.)
-	base:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", -8, -(ns.FOLDER_TAB_HEIGHT + 14))
-	panel:SetPoint("TOPLEFT", base)
-	panel:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-	panel:SetHeight(1)
-	-- (The Action bar tab has no switch: a macro is there once you make it.)
-	local SWITCHES = { "quickWheelOn", "quickMovesOn", false, "quickRowOn" }
-	for i, height in ipairs({ 320, 430, 300, 200 }) do
-		local key = SWITCHES[i]
-		if key then
-			local holder = CreateFrame("Frame", nil, content)
-			holder:SetSize(1, 1)
-			kit.PageSwitch(holder, key, "Enable Page", "Turns this tab on or off.", holder,
-				key == "quickRowOn" and UpdateRow or nil)
-			tabs[i]:SetFlip(key)
-		end
-		local body = CreateFrame("Frame", nil, content)
-		body:SetPoint("TOPLEFT", base, "BOTTOMLEFT", 8, -10)
-		body:SetSize(560, height)
-		bodies[i] = body
+	local body = CreateFrame("Frame", nil, content)
+	body:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
+	body:SetSize(WHEEL_W + 10 + PANEL_W, WHEEL_H + 50)
+	local help = kit.Label(body, "GameFontDisableSmall", "")
+	help:SetPoint("TOPLEFT", 0, 0)
+
+	local face = CreateFrame("Frame", nil, body)
+	face:SetPoint("TOPLEFT", 0, -16)
+	face:SetSize(WHEEL_W, WHEEL_H)
+	local panel = Rounded(CreateFrame("Frame", nil, body), 18, PANEL)
+	panel:SetPoint("TOPLEFT", face, "TOPRIGHT", 10, 0)
+	panel:SetSize(PANEL_W, PANEL_H)
+
+	-- sel: a move's id, "wheel" or "add" (at: the empty spot clicked).
+	-- moving: the move the Move button is placing. dragging: one being dragged.
+	local sel, addAt, moving, dragging = MOVES[1].id, nil, nil, nil
+	local function Select(id, at)
+		sel, addAt, moving = id, at, nil
+		kit.StopListening()
+		Draw()
 	end
 
-	-- Wheel tab: its key and how it looks.
-	local wheelBody = bodies[1]
-	local wheelText = kit.Label(wheelBody, "GameFontHighlight", "Wheel key")
-	wheelText:SetPoint("TOPLEFT", 0, -6)
-	local wheelKey = kit.CreateKeybindButton(wheelBody, ns.QUICK_WHEEL_ACTION, 1)
-	wheelKey:SetPoint("TOPLEFT", 200, 0)
-	local hint = kit.Label(wheelBody, "GameFontDisableSmall",
-		"Hold the key, point at a move and let go. Tap it to leave the wheel up.")
-	hint:SetPoint("TOPLEFT", 0, -30)
-	local previews = {}
-	local function Preview()
-		local n = 0
-		for i, move in ipairs(MOVES) do
-			local icon = previews[i]
-			local on = ns.Setting("quickWheel_" .. move.id) and true or false
-			icon:SetShown(on)
-			if on then
-				n = n + 1
-				local angle = Angle(n)
-				icon:ClearAllPoints()
-				icon:SetPoint("CENTER", wheelBody, "TOPLEFT", 200 + 90 * math.cos(angle), -170 + 90 * math.sin(angle))
+	-- What follows the cursor during a drag (runs only while one is on).
+	local ghost = CreateFrame("Frame", nil, body)
+	ghost:SetFrameStrata("TOOLTIP")
+	ghost.depthSkip = true -- (follows the cursor: not part of the page's height)
+	ghost:SetSize(CAM, CAM)
+	ghost:Hide()
+	local ghostIcon = ghost:CreateTexture(nil, "ARTWORK")
+	ghostIcon:SetAllPoints()
+	ghostIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	Round(ghost, ghostIcon)
+	local function Follow()
+		local x, y = GetCursorPosition()
+		local scale = ghost:GetEffectiveScale()
+		ghost:ClearAllPoints()
+		ghost:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+	end
+	ns.SetOnUpdate(ghost, ns.Profiled("Quick cam drag", Follow), function() ghost:Hide() end)
+
+	-- The hub: the wheel's own settings.
+	local hub = CreateFrame("Button", nil, face)
+	hub:SetSize(100, 100)
+	hub:SetPoint("CENTER", face, "CENTER", 0, 6)
+	-- (That art has a 3 px margin in 128: sized up to draw 100 and 96 across.)
+	local hubRing = Disc(hub, "BACKGROUND", 0, 105, EDGE, BIG_DISC)
+	hubRing:SetPoint("CENTER")
+	Disc(hub, "BACKGROUND", 1, 101, FILL, BIG_DISC):SetPoint("CENTER")
+	local hubName = kit.Label(hub, "GameFontNormal", "Wheel")
+	hubName:SetPoint("CENTER", 0, 10)
+	local hubKey = kit.Label(hub, "GameFontHighlightSmall", "")
+	hubKey:SetPoint("CENTER", 0, -10)
+	hub:SetScript("OnClick", function() Select("wheel") end)
+
+	-- In the free corner: the Stop action's key and icon.
+	local stopper = Pill(face, 64, "Stop key", function() Select("stop") end)
+	stopper:SetPoint("TOPRIGHT", face, "TOPRIGHT", 0, 0)
+
+	local function KeyText(action)
+		local key = GetBindingKey and GetBindingKey(action)
+		if not key then return "no key" end
+		return GetBindingText and GetBindingText(key) or key
+	end
+
+	local function Drop(from)
+		ghost:Hide()
+		dragging = nil
+		for i, spot in ipairs(ns.quickCamsUI.spots) do
+			if spot:IsShown() and spot:IsMouseOver() then
+				ns.MoveQuickCam(from, i)
+				break
 			end
 		end
-	end
-	for i, move in ipairs(MOVES) do
-		previews[i] = wheelBody:CreateTexture(nil, "ARTWORK")
-		previews[i]:SetSize(34, 34)
-		previews[i]:SetTexture(move.icon)
-		previews[i]:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		Select(from)
 	end
 
-	-- Moves tab: a row each, then the picked one's settings.
-	local movesBody = bodies[2]
-	local keyHead = kit.Label(movesBody, "GameFontNormalSmall", "Key")
-	keyHead:SetPoint("TOPLEFT", 240, 0)
-	local wheelHead = kit.Label(movesBody, "GameFontNormalSmall", "On wheel")
-	wheelHead:SetPoint("TOPLEFT", 350, 0)
-	local heading = kit.Label(movesBody, "GameFontNormal", sel.name)
-	heading:SetPoint("TOPLEFT", 0, -240)
-	local about = kit.Label(movesBody, "GameFontDisableSmall", sel.tip)
-	about:SetPoint("TOPLEFT", 0, -258)
-	local groups, marks = {}, {}
-	local function Select(move)
-		sel = move
-		heading:SetText(move.name)
-		about:SetText(move.tip)
-		for id, group in pairs(groups) do group:SetShown(id == move.id) end
-		for id, mark in pairs(marks) do mark:SetShown(id == move.id) end
+	-- The eight spots.
+	local spots = {}
+	for i = 1, SPOTS do
+		local spot = CreateFrame("Button", nil, face)
+		spot:SetSize(70, CAM + 32)
+		local angle = Angle(i)
+		spot:SetPoint("TOP", face, "CENTER", RING * math.cos(angle), RING * math.sin(angle) + 6 + CAM / 2)
+		spot.ring, spot.icon = Portrait(spot, CAM)
+		spot.hole = Disc(spot, "BORDER", 1, CAM, FILL) -- (an empty spot: a ring, not a blob)
+		spot.hole:SetPoint("CENTER", spot.ring)
+		spot.plus = kit.Label(spot, "GameFontDisableLarge", "+")
+		spot.plus:SetPoint("CENTER", spot.ring)
+		spot.name = kit.Label(spot, "GameFontHighlightSmall", "")
+		spot.name:SetPoint("TOP", spot, "TOP", 0, -CAM - 6)
+		spot.key = kit.Label(spot, "GameFontNormalSmall", "")
+		spot.key:SetPoint("TOP", spot.name, "BOTTOM", 0, -1)
+		spot:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		spot:RegisterForDrag("LeftButton")
+		spot:SetScript("OnClick", function(self, button)
+			if moving then
+				ns.MoveQuickCam(moving, i)
+				Select(moving)
+			elseif not self.move then
+				Select("add", i)
+			elseif button == "RightButton" then
+				ns.RemoveQuickCam(self.move.id)
+				Select("wheel")
+			else
+				Select(self.move.id)
+			end
+		end)
+		spot:SetScript("OnDragStart", function(self)
+			if not self.move then return end
+			dragging = self.move.id
+			ghostIcon:SetTexture(self.move.icon)
+			Follow()
+			ghost:Show()
+			Draw()
+		end)
+		spot:SetScript("OnDragStop", function() if dragging then Drop(dragging) end end)
+		spots[i] = spot
 	end
-	for i, move in ipairs(MOVES) do
-		local y = -18 - (i - 1) * 28
-		local row = CreateFrame("Button", nil, movesBody)
-		row:SetPoint("TOPLEFT", 0, y)
-		row:SetSize(220, 26)
-		local mark = row:CreateTexture(nil, "BACKGROUND")
-		mark:SetAllPoints()
-		mark:SetColorTexture(1, 1, 1, 0.08)
-		marks[move.id] = mark
-		local icon = row:CreateTexture(nil, "ARTWORK")
-		icon:SetPoint("LEFT", 4, 0)
-		icon:SetSize(18, 18)
-		icon:SetTexture(move.icon)
-		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		local text = kit.Label(row, "GameFontHighlight", move.name)
-		text:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-		row:SetScript("OnClick", function() Select(move) end)
-		local key = kit.CreateKeybindButton(movesBody, move.action, 1)
-		key:SetSize(120, 22)
-		key:SetPoint("TOPLEFT", 225, y - 2)
-		local tick = kit.Check(movesBody, "quickWheel_" .. move.id, "", "Shows " .. move.name .. " on the wheel.",
-			function(value)
-				ns.GetDB()["quickWheel_" .. move.id] = value
-				Preview()
-			end)
-		tick:SetPoint("TOPLEFT", 365, y)
 
-		local group = CreateFrame("Frame", nil, movesBody)
-		group:SetPoint("TOPLEFT", 0, -280)
-		group:SetSize(560, 150)
-		groups[move.id] = group
-		local top = 0
-		for _, setting in ipairs(SETTINGS[move.id]) do
+	-- Under the wheel: the removed moves, and Reset.
+	local shelfName = kit.Label(body, "GameFontDisableSmall", "Removed:")
+	shelfName:SetPoint("TOPLEFT", face, "BOTTOMLEFT", 0, -6)
+	local chips = {}
+	for i, move in ipairs(MOVES) do
+		chips[i] = Pill(body, 84, "+ " .. move.name, function()
+			ns.AddQuickCam(move.id)
+			Select(move.id)
+		end)
+	end
+	local reset = Pill(body, 90, "Reset wheel", function()
+		ns.ResetQuickCams()
+		Select(MOVES[1].id)
+	end)
+
+	-- The panel: a group per move, one for the wheel, one for adding.
+	local heading = kit.Label(panel, "GameFontNormalLarge", "")
+	heading:SetPoint("TOPLEFT", 14, -12)
+	local about = kit.Label(panel, "GameFontDisableSmall", "")
+	about:SetPoint("TOPLEFT", 14, -32)
+	about:SetWidth(PANEL_W - 28)
+
+	-- The icon you drag to a bar.
+	local grab = CreateFrame("Button", nil, panel)
+	grab:SetSize(40, 40)
+	grab:SetPoint("TOPLEFT", 14, -66)
+	local grabRing, grabIcon = Portrait(grab, 36)
+	grabRing:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+	local grabHint = kit.Label(panel, "GameFontDisableSmall", "Drag to your action bar")
+	grabHint:SetPoint("LEFT", grab, "RIGHT", 10, 0)
+	grab:RegisterForDrag("LeftButton")
+	grab:SetScript("OnDragStart", function()
+		local ok, why = ns.PickupQuickMacro(sel)
+		if not ok then ns.Print(("macro not made: %s"):format(tostring(why))) end
+		Draw()
+	end)
+
+	local groups, makers, picks, keyPills = {}, {}, {}, {}
+	for _, entry in ipairs(ICONS) do
+		local group = CreateFrame("Frame", nil, panel)
+		group:SetPoint("TOPLEFT", 14, -114)
+		group:SetSize(PANEL_W - 28, PANEL_H - 124)
+		groups[entry.id] = group
+		local function Row(text, top)
+			local name = kit.Label(group, "GameFontHighlightSmall", text)
+			name:SetPoint("TOPLEFT", 0, -top - 5)
+		end
+
+		-- The key: the menu's own binding button, unseen over a rounded one.
+		Row("Key", 0)
+		local pill = Rounded(CreateFrame("Frame", nil, group), 10, FILL)
+		pill:SetSize(120, 22)
+		pill:SetPoint("TOPRIGHT", 0, 0)
+		local word = kit.Label(pill, "GameFontNormalSmall", "")
+		word:SetPoint("CENTER")
+		local bind = kit.CreateKeybindButton(group, entry.action or ns.QUICK_WHEEL_ACTION, 1)
+		bind:SetAllPoints(pill)
+		bind:SetAlpha(0)
+		hooksecurefunc(bind, "SetText", function(_, text)
+			word:SetText(text)
+			hubKey:SetText(KeyText(ns.QUICK_WHEEL_ACTION))
+			local spot = spots[tonumber(ns.Setting("quickSlot_" .. entry.id)) or 0]
+			if spot and entry.action then spot.key:SetText(KeyText(entry.action)) end
+		end)
+		keyPills[entry.id] = bind
+
+		local top = 28
+		for _, setting in ipairs(SETTINGS[entry.id] or {}) do
 			if setting[1] == "slider" then
 				local slider = kit.Slider(group, setting[2], setting[3], setting[4], setting[5], setting[6], setting[7])
-				slider:SetPoint("TOPLEFT", 8, -top - 18)
-				top = top + 46
+				slider:SetPoint("TOPLEFT", 4, -top - 18)
+				slider:SetWidth(PANEL_W - 40)
+				top = top + 42
 			else
-				local name = kit.Label(group, "GameFontHighlight", setting[3])
-				name:SetPoint("TOPLEFT", 8, -top - 8)
-				local drop = kit.Dropdown(group, setting[2], setting[4], 140)
-				if drop then drop:SetPoint("TOPLEFT", 100, -top - 2) end
-				top = top + 34
+				local key, choices = setting[2], setting[4]
+				kit.RecordKey(content, key)
+				Row(setting[3], top)
+				local pick = Pill(group, 120, "", function()
+					local now = 1
+					for n, choice in ipairs(choices) do
+						if choice.value == ns.Setting(key) then now = n end
+					end
+					ns.GetDB()[key] = choices[now % #choices + 1].value
+					Draw()
+				end)
+				pick:SetPoint("TOPRIGHT", 0, -top)
+				picks[#picks + 1] = { pill = pick, key = key, choices = choices }
+				top = top + 28
 			end
 		end
-	end
-	Select(sel)
 
-	-- Action bar tab: a macro each, made on a click.
-	local barBody = bodies[3]
-	local barHint = kit.Label(barBody, "GameFontDisableSmall",
-		"Add an icon to your bar with the game's own bar editor. Press it to play, again to return.\n"
-		.. "Wheel: press it, then click a move, or push the right stick at one and let go.")
-	barHint:SetPoint("TOPLEFT", 0, -4)
-	barHint:SetJustifyH("LEFT")
-	local makers = {}
-	local function Makers()
-		for i, entry in ipairs(ICONS) do
-			local made = HasMacro(entry)
-			makers[i]:SetText(made and "Made" or "Make icon")
-			makers[i]:SetEnabled(not made)
-		end
-	end
-	for i, entry in ipairs(ICONS) do
-		local y = -40 - (i - 1) * 28
-		local icon = barBody:CreateTexture(nil, "ARTWORK")
-		icon:SetPoint("TOPLEFT", 4, y - 2)
-		icon:SetSize(18, 18)
-		icon:SetTexture(entry.icon)
-		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		local name = kit.Label(barBody, "GameFontHighlight", entry.name)
-		name:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-		local make = ns.PanelButton(barBody)
-		make:SetSize(130, 22)
-		make:SetPoint("TOPLEFT", 225, y)
-		make:SetScript("OnClick", function()
+		local make = Pill(group, 120, "Make macro", function()
 			local ok, why = ns.MakeQuickMacro(entry.id)
-			if not ok then ns.Print(("%s icon not made: %s"):format(entry.name, why)) end
-			Makers()
+			if not ok then ns.Print(("%s macro not made: %s"):format(entry.name, why)) end
+			Draw()
 		end)
-		makers[i] = make
-	end
-	ns.quickCamsMakers = makers -- (Dev/QuickCamsTest.lua)
-	local note = kit.Label(barBody, "GameFontDisableSmall", "Each icon uses one macro slot. Not in a fight.")
-	note:SetPoint("TOPLEFT", 0, -270)
-
-	-- On screen tab.
-	local screenBody = bodies[4]
-	local screenHint = kit.Label(screenBody, "GameFontDisableSmall",
-		"Hidden until you mouse over it. Mouse only. Gone in fights.")
-	screenHint:SetPoint("TOPLEFT", 0, -4)
-	local size = kit.Slider(screenBody, "quickRowSize", "Size", 0.6, 1.6, 0.05,
-		function(v) return ("%d%%"):format(v * 100 + 0.5) end, nil, UpdateRow)
-	size:SetPoint("TOPLEFT", 8, -40)
-	local wayName = kit.Label(screenBody, "GameFontHighlight", "Direction")
-	wayName:SetPoint("TOPLEFT", 8, -76)
-	local way = kit.Dropdown(screenBody, "quickRowWay",
-		{ { value = "across", text = "Side by side" }, { value = "down", text = "Up and down" } }, 140, UpdateRow)
-	if way then way:SetPoint("TOPLEFT", 100, -70) end
-	local drag = kit.Check(screenBody, "quickRowDrag", "Show it so you can drag it",
-		"Keeps the row on screen to drag it where you want it.", function(value)
-			ns.GetDB().quickRowDrag = value
-			UpdateRow()
-		end)
-	drag:SetPoint("TOPLEFT", 4, -102)
-	local onIt = kit.Label(screenBody, "GameFontHighlight", "Moves on it")
-	onIt:SetPoint("TOPLEFT", 8, -146)
-	local ticks = {}
-	local function Ticks()
-		for i, entry in ipairs(ICONS) do
-			ticks[i]:SetAlpha(ns.Setting("quickRow_" .. entry.id) and 1 or 0.3)
+		make:SetPoint("BOTTOMLEFT", 0, 28)
+		make.entry = entry
+		makers[#makers + 1] = make
+		if byId[entry.id] then
+			local move = Pill(group, 80, "Move", function()
+				moving = entry.id
+				Draw()
+			end)
+			move:SetPoint("BOTTOMRIGHT", 0, 28)
+			local remove = Pill(group, PANEL_W - 28, "Remove", function()
+				ns.RemoveQuickCam(entry.id)
+				Select("wheel")
+			end, RED)
+			remove:SetPoint("BOTTOMLEFT", 0, 0)
 		end
 	end
-	for i, entry in ipairs(ICONS) do
-		local tick = CreateFrame("Button", nil, screenBody)
-		tick:SetSize(28, 28)
-		tick:SetPoint("TOPLEFT", 100 + (i - 1) * 34, -138)
-		local icon = tick:CreateTexture(nil, "ARTWORK")
-		icon:SetAllPoints()
-		icon:SetTexture(entry.icon)
-		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		tick:SetScript("OnClick", function()
-			local db = ns.GetDB()
-			db["quickRow_" .. entry.id] = not db["quickRow_" .. entry.id]
-			Ticks()
-			UpdateRow()
+
+	local adds = CreateFrame("Frame", nil, panel)
+	adds:SetPoint("TOPLEFT", 14, -66)
+	adds:SetSize(PANEL_W - 28, PANEL_H - 76)
+	local addPills = {}
+	for i, move in ipairs(MOVES) do
+		addPills[i] = Pill(adds, PANEL_W - 28, move.name, function()
+			ns.AddQuickCam(move.id, addAt)
+			Select(move.id)
 		end)
-		tick:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(entry.name)
-			GameTooltip:Show()
-		end)
-		tick:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		ticks[i] = tick
 	end
 
+	for _, move in ipairs(MOVES) do kit.RecordKey(content, "quickSlot_" .. move.id) end
+
+	-- Everything as your settings say it now.
+	function Draw()
+		if not ns.db then return end
+		local on = Spots()
+		local gone, at = {}, 0
+		for _, move in ipairs(MOVES) do
+			if Removed(move.id) then gone[#gone + 1] = move end
+		end
+		if sel == "add" and #gone == 0 then sel = "wheel" end
+		if byId[sel] and Removed(sel) then sel = "wheel" end
+		for i, spot in ipairs(spots) do
+			local move = on[i]
+			spot.move = move
+			-- (An empty spot: only while there is something to put on it.)
+			spot:SetShown(move ~= nil or #gone > 0 or moving ~= nil or dragging ~= nil)
+			spot.icon:SetShown(move ~= nil)
+			spot.plus:SetShown(move == nil)
+			spot.hole:SetShown(move == nil)
+			if move then spot.icon:SetTexture(move.icon) end
+			spot.name:SetText(move and move.name or "")
+			spot.key:SetText(move and KeyText(move.action) or "")
+			local marked = move and move.id == sel or (sel == "add" and addAt == i)
+			local ring = marked and GOLD or EDGE
+			spot.ring:SetVertexColor(ring[1], ring[2], ring[3])
+		end
+		local ring = sel == "wheel" and GOLD or EDGE
+		hubRing:SetVertexColor(ring[1], ring[2], ring[3])
+		hubKey:SetText(KeyText(ns.QUICK_WHEEL_ACTION))
+		help:SetText(moving and ("Pick a spot for %s."):format(byId[moving].name)
+			or "Click a cam to set it up. Right-click removes it. Drag to move it.")
+
+		shelfName:SetShown(#gone > 0)
+		for i, move in ipairs(MOVES) do
+			local chip = chips[i]
+			chip:SetShown(Removed(move.id))
+			if chip:IsShown() then
+				chip:ClearAllPoints()
+				-- (Four a line.)
+				chip:SetPoint("TOPLEFT", face, "BOTTOMLEFT", 58 + (at % 4) * 90, -math.floor(at / 4) * 26)
+				at = at + 1
+			end
+		end
+		local changed = false
+		for _, move in ipairs(MOVES) do
+			if (tonumber(ns.Setting("quickSlot_" .. move.id)) or 0) ~= DEFAULTS["quickSlot_" .. move.id] then changed = true end
+		end
+		reset:SetShown(changed)
+		reset:ClearAllPoints()
+		reset:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", 0, -6)
+
+		for id, group in pairs(groups) do group:SetShown(id == sel) end
+		adds:SetShown(sel == "add")
+		grab:SetShown(sel ~= "add")
+		grabHint:SetShown(sel ~= "add")
+		if sel == "add" then
+			heading:SetText("Add a cam")
+			about:SetText("Pick one for this spot.")
+			local n = 0
+			for i, move in ipairs(MOVES) do
+				addPills[i]:SetShown(Removed(move.id))
+				if Removed(move.id) then
+					addPills[i]:SetPoint("TOPLEFT", 0, -n * 28)
+					n = n + 1
+				end
+			end
+		else
+			for _, entry in ipairs(ICONS) do
+				if entry.id == sel then
+					heading:SetText(entry.name)
+					grabIcon:SetTexture(entry.icon)
+					about:SetText(entry.tip or "Hold its key, point at a cam and let go. Tap it to leave the wheel up.")
+				end
+			end
+		end
+		for _, pick in ipairs(picks) do
+			for _, choice in ipairs(pick.choices) do
+				if choice.value == ns.Setting(pick.key) then pick.pill.text:SetText(choice.text) end
+			end
+		end
+		for _, make in ipairs(makers) do
+			local made = HasMacro(make.entry)
+			make.text:SetText(made and "Macro made" or "Make macro")
+			make:SetEnabled(not made)
+		end
+		body:SetAlpha(ns.Setting("quickCams") and 1 or 0.4)
+	end
+	ns.quickCamsUI = { spots = spots, hub = hub, stopper = stopper, grab = grab, panel = panel, makers = makers, keys = keyPills,
+		select = Select, draw = function() Draw() end } -- (Dev/QuickCamsTest.lua)
+
+	kit.OnReset(content, function() Draw() end)
 	canvas:SetScript("OnShow", kit.PageShown(function()
+		moving, dragging = nil, nil
+		ghost:Hide()
 		kit.Refresh()
 		kit.RefreshKeybinds()
-		Preview()
-		Makers()
-		Ticks()
-		UpdateRow()
-		Layout()
+		Draw()
+		content:SetHeight(WHEEL_H + 160)
+		kit.FitContentHeight(content)
 	end, content))
 	kit.RegisterSubpage(canvas, "Quick Cams", "Quick Cams")
 end

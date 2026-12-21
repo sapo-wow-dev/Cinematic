@@ -1,20 +1,21 @@
 -- /cine debug quickcams: Quick Cams (Dev/QuickCams.lua) in game. Stand still
--- out of a fight. One thing for you, at the end: hold F9 and let go. Steps:
---   1 moves  each move played, then sent back: it plays, it ends, the zoom
---            comes back where it was (PASS/FAIL, a shot mid-move and after:
---            the turn can't be read, the shots say where the camera ended)
---   2 over   Zoom out, then Spin over it: one move, and the zoom comes back
+-- out of a fight. One thing for you: drag an icon to your bar. Steps:
+--   1 moves  each cam tapped and left: it ends by itself, the zoom comes back
+--            (a shot mid-move); Portrait and Reveal never too close
+--   2 over   Spin and Turnaround do nothing over Zoom out; a scroll ends it
 --   3 wheel  the wheel up (a shot), closed again
---   4 page   both tabs of Camera > Quick Cams (shots)
---   5 hold   F9 held on Look back: down and up both reach the button, and
---            letting go returns
---   6 row    the icons on screen: unseen, seen under your mouse, a click on
---            Look back plays it and another returns
+--   4 layout the wheel's icons and names on the game's spots
+--   5 spots  a removed move leaves its place empty on the wheel
+--   6 page   Camera > Quick Cams with each cam picked (shots)
+--   7 drag   the page's icon dragged to your bar (the macro it made is deleted)
+--   8 hold   F9 held on Look back: down and up both reach the button
 -- Into CinematicDB.quickCamsTestLog. Dev copy only.
+-- luacheck: globals CameraZoomIn CameraZoomOut
 -- /cine debug quickcamspad (controller UI on): the action bar macros. Made,
 -- put on your bar by you, pressed; the wheel aimed with the right stick.
 -- Into CinematicDB.quickCamsPadTestLog.
 local _, ns = ...
+-- luacheck: globals GetMacroIndexByName DeleteMacro PickupAction
 
 local function Zoom() return GetCameraZoom and GetCameraZoom() or 0 end
 
@@ -24,21 +25,83 @@ local function Ended(r, seconds)
 	return not ns.QuickCamPlaying()
 end
 
--- One move: played, seen mid-way, sent back, its end waited for.
-local function Run(r, id, mid)
-	local before = Zoom()
-	ns.QuickCam(id, true)
-	local played = ns.QuickCamPlaying() == id
-	r:Sleep(mid)
-	r:Shot(id .. " mid-move")
-	r:Log(("%s: playing %s, zoom %.1f -> %.1f"):format(id, tostring(ns.QuickCamPlaying()), before, Zoom()))
-	if ns.QuickCamPlaying() == id then ns.QuickCam(id, true) end
-	local ended = Ended(r, 10)
+-- One move, tapped and left alone: seen mid-way, it ends by itself. least:
+-- the closest the camera may come (nil: no check).
+local function Run(r, id, mid, least)
+	local before, from = Zoom(), GetTime()
+	local function On()
+		if id == "flyby" then return ns.FlyByRunning() end
+		return ns.QuickCamPlaying() == id
+	end
+	ns.QuickCam(id, true, true)
+	local played = On() and true or false
+	local low, high, shot = before, before, false
+	while On() and GetTime() - from < 40 do
+		r:Sleep(0.2)
+		low, high = math.min(low, Zoom()), math.max(high, Zoom())
+		if not shot and GetTime() - from >= mid then
+			shot = true
+			r:Shot(id .. " mid-move")
+		end
+	end
+	local ended, took = not On(), GetTime() - from
 	r:Sleep(1)
-	r:Shot(id .. " after")
 	r:Verdict(played and ended and math.abs(Zoom() - before) < 0.05,
-		("%s: played %s, ended %s, zoom %.2f before and %.2f after"):format(id, tostring(played), tostring(ended),
-			before, Zoom()))
+		("%s: played %s, ended by itself %s after %.1f sec, zoom %.2f before and %.2f after (%.1f to %.1f)"):format(
+			id, tostring(played), tostring(ended), took, before, Zoom(), low, high))
+	-- (Quick: none is to run on.)
+	-- (The two that go all the way round, or there and back slowly, get longer.)
+	local most = (id == "hero" or id == "flyby") and 14 or 10
+	r:Verdict(ended and took <= most, ("%s: quick, over in %.1f sec (%d at most)"):format(id, took, most))
+	if least then
+		r:Verdict(low >= least - 0.05, ("%s: never closer than %.1f (got %.2f)"):format(id, least, low))
+	end
+end
+
+local function ZoomTo(r, yards)
+	local by = Zoom() - yards
+	if by > 0 then CameraZoomIn(by) elseif by < 0 then CameraZoomOut(-by) end
+	r:Sleep(1.5)
+end
+
+-- One zoom there (to `to` yards, over secs) and, `hold` sec on, back: steered
+-- as the cameras' zooms are (once false) or asked once (oneZoom). cut: at
+-- that many sec, "end" sends it back, "stop" leaves it. Read every frame.
+local function Trip(r, once, to, secs, hold, cut, how)
+	local function Step(kind, fields)
+		local step = ns.NewCameraScriptStep(kind)
+		for key, value in pairs(fields) do step[key] = value end
+		return step
+	end
+	local t = { from = Zoom() }
+	t.low, t.high = t.from, t.from
+	local reader = ns.quickCamsTestReader or CreateFrame("Frame")
+	ns.quickCamsTestReader = reader
+	reader:SetScript("OnUpdate", function()
+		t.low, t.high = math.min(t.low, Zoom()), math.max(t.high, Zoom())
+	end)
+	ns.PlayCameraScript({ id = "quicktest_zoom", name = "Zoom trip", oneZoom = once,
+		steps = { Step("zoom", { of = "yards", to = to, secs = secs, past = "yes" }),
+			Step("wait", { what = "time", secs = hold }) },
+		ending = { Step("putback", { secs = secs, zoom = "yes" }) },
+		rules = { camera = "stop", fight = "stop", walk = "ignore", zoom = "ignore", ends = "stop" } })
+	if cut then
+		r:Sleep(cut)
+		if how == "end" then ns.EndCameraScript() else ns.StopCameraScript() end
+	else
+		r:Sleep(secs + hold - 0.3)
+		t.held = Zoom()
+		r:Shot(("zoom %s to %d, held"):format(once and "asked once" or "steered", to))
+	end
+	local untilAt = GetTime() + 30
+	while ns.PlayingCameraScript() and GetTime() < untilAt do r:Sleep(0.25) end
+	r:Sleep(4) -- (whatever was asked has run by now: this is where it is)
+	reader:SetScript("OnUpdate", nil)
+	t.after = Zoom()
+	r:Log(("%s, %.1f to %d%s: held %s, lowest %.2f, highest %.2f, after %.2f"):format(once and "one ask" or "steered",
+		t.from, to, cut and (", " .. how .. " at " .. cut) or "", t.held and ("%.2f"):format(t.held) or "-", t.low, t.high,
+		t.after))
+	return t
 end
 
 ns.TestKit.Define({
@@ -46,67 +109,171 @@ ns.TestKit.Define({
 	key = "quickCamsTest",
 	title = "Quick Cams",
 	about = "every quick camera move, the wheel, the page, and one held key",
-	needs = "Stand still out of a fight, camera zoomed about halfway; at the end you hold F9",
+	needs = "Stand still out of a fight, camera zoomed about halfway, a free bar spot and a free macro slot",
 	gamepad = false,
 	files = { "Dev/QuickCams.lua", "Camera/CameraScripts.lua" },
-	settings = { "cameraModes", "quickCams", "quickWheelOn", "quickMovesOn", "quickBackKey", "quickWheel_spin",
-		"quickRowOn", "quickRowDrag", "quickRowSize", "quickRowWay", "quickRow_back" },
+	settings = { "cameraModes", "quickCams", "quickBackKey", "quickSlot_spin", "quickSlot_back", "quickSlot_out",
+		"quickSlot_flyby", "quickSlot_hero", "quickSlot_reveal", "quickSlot_side", "quickSlot_portrait" },
 	cvars = { "cameraDistanceMaxZoomFactor", "cameraSmoothStyle", "cameraYawMoveSpeed" },
 	putBack = function(extra)
 		if extra and extra.zoomSpeed then SetCVar("cameraZoomSpeed", extra.zoomSpeed) end
 		if ns.quickCamsTestKeys then ClearOverrideBindings(ns.quickCamsTestKeys) end
 		if ns.StopCameraScript then ns.StopCameraScript() end
-		-- (The settings are back by now: the row as they say.)
-		if ns.UpdateQuickRow then ns.UpdateQuickRow() end
+		-- (Only a macro this run made: the drag step's.)
+		if extra and extra.dragMade and not InCombatLockdown() and (GetMacroIndexByName(extra.dragMade) or 0) > 0 then
+			DeleteMacro(extra.dragMade)
+		end
 	end,
 	steps = {
-		{ key = "moves", title = "each move, there and back", proven = "quickcams q646d: every move returns within 0.05 yd", run = function(r)
+		{ key = "moves", title = "each cam ends by itself", run = function(r)
 			if not ns.QuickCam then r:Skip("Cameras isn't loaded (Modules)") return end
-			for _, key in ipairs({ "cameraModes", "quickCams", "quickWheelOn", "quickMovesOn" }) do r:Set(key, true) end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
 			r:Set("quickBackKey", "both")
 			r:Sleep(0.5)
 			Run(r, "spin", 1.5)
 			Run(r, "back", 1.5)
 			Run(r, "side", 2)
+			Run(r, "flyby", 4)
 			Run(r, "out", 2.5)
 			Run(r, "hero", 5)
-			Run(r, "reveal", 4)
-			ns.QuickCam("flyby", true)
-			r:Sleep(3)
-			r:Shot("flyby mid-move")
-			r:Log("flyby turning: " .. tostring(ns.FlyByTurning and ns.FlyByTurning()))
-			r:Verdict(ns.FlyByTurning and ns.FlyByTurning() and true or false, "Fly-by is turning")
-			ns.QuickCam("flyby", true) -- (again: it stops)
-			r:Sleep(6)
+			Run(r, "portrait", 3, math.min(Zoom(), 5))
+			Run(r, "reveal", 8, math.min(Zoom(), 8))
+			-- (From close by: it pulls out, never further in.)
+			local was = Zoom()
+			ZoomTo(r, 4)
+			Run(r, "reveal", 3, Zoom())
+			ZoomTo(r, was)
 		end },
-		{ key = "over", title = "one move over another", proven = "quickcams q646d: returns within 0.05 yd, 50 is the zoom speed top", run = function(r)
+		-- (The steered trips are the comparison: logged, not judged.)
+		{ key = "zoom", title = "zooms steered and asked once", run = function(r)
+			if not ns.PlayCameraScript then r:Skip("Cameras isn't loaded") return end
+			r:Set("cameraModes", true)
+			local was = Zoom()
+			local function Good(name, t, to)
+				r:Verdict(math.abs(t.held - to) < 0.5 and t.low >= math.min(t.from, to) - 0.3
+					and t.high <= math.max(t.from, to) + 0.3 and math.abs(t.after - t.from) < 0.3,
+					("%s: held %.2f (asked %d), %.2f to %.2f, back at %.2f from %.2f"):format(name, t.held, to, t.low, t.high,
+						t.after, t.from))
+			end
+			ZoomTo(r, 8)
+			Trip(r, false, 38, 1.5, 3)
+			ZoomTo(r, 8)
+			Good("far, asked once", Trip(r, true, 38, 1.5, 3), 38)
+			ZoomTo(r, 4)
+			Trip(r, false, 6, 2, 6)
+			ZoomTo(r, 4)
+			Good("small, asked once", Trip(r, true, 6, 2, 6), 6)
+			ZoomTo(r, 8)
+			local t = Trip(r, true, 38, 1.5, 3, 0.6, "end")
+			r:Verdict(math.abs(t.after - t.from) < 0.3 and t.low >= t.from - 0.3,
+				("sent back mid-zoom: lowest %.2f, back at %.2f from %.2f"):format(t.low, t.after, t.from))
+			ZoomTo(r, 8)
+			t = Trip(r, true, 38, 1.5, 3, 0.6, "stop")
+			r:Verdict(t.high <= 38.3 and t.low >= t.from - 0.3,
+				("stopped mid-zoom: %.2f to %.2f, left at %.2f"):format(t.low, t.high, t.after))
+			ZoomTo(r, was)
+		end },
+		-- (Run q9012's zooms broke with the character running; q0d6a stood still.)
+		{ key = "run", title = "the zooms while you run", run = function(r)
 			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
-			-- (Is 50 the game's top? Rule forever.zoom.speed-top-50.)
-			local was = GetCVar("cameraZoomSpeed")
-			r:Keep("zoomSpeed", was)
-			SetCVar("cameraZoomSpeed", 50)
-			local at50 = tonumber(GetCVar("cameraZoomSpeed"))
-			SetCVar("cameraZoomSpeed", 56)
-			local at56 = tonumber(GetCVar("cameraZoomSpeed"))
-			SetCVar("cameraZoomSpeed", was)
-			r:Verdict(at50 == 50 and at56 == 50, ("zoom speed: asked 50 reads %s, asked 56 reads %s"):format(
-				tostring(at50), tostring(at56)))
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			local function Moving() return (GetUnitSpeed("player") or 0) > 0 end
+			r:WaitFor("Face flat open ground and turn auto-run on (about 40 sec of running)",
+				{ check = Moving, seconds = 60 })
+			if not Moving() then r:Skip("not running") return end
+			local was = Zoom()
+			ZoomTo(r, 8)
+			local t = Trip(r, true, 38, 1.5, 1.5)
+			r:Verdict(math.abs(t.held - 38) < 0.5 and t.low >= t.from - 0.3 and math.abs(t.after - t.from) < 0.3,
+				("running, far: held %.2f (asked 38), lowest %.2f, back at %.2f from %.2f, still running %s"):format(
+					t.held, t.low, t.after, t.from, tostring(Moving())))
+			Run(r, "out", 2.5)
+			Run(r, "reveal", 3, math.min(Zoom(), 8))
+			Run(r, "hero", 3)
+			r:Verdict(Moving(), "still running at the end: every zoom above was made on the move")
+			ZoomTo(r, was)
+			r:WaitFor("Turn auto-run off", { check = function() return not Moving() end, seconds = 20 })
+		end },
+		{ key = "flyby", title = "a fly-by from a sleeping camera", run = function(r)
+			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			r:Sleep(1)
+			-- (The bug: asleep, nothing stepped it. Put to sleep if it isn't.)
+			r:Log("orbit asleep before: " .. tostring(ns.OrbitAsleep()))
+			if not ns.OrbitAsleep() then ns.orbitFrame:SetScript("OnUpdate", nil) end
+			local yaw = tonumber(GetCVar("cameraYawMoveSpeed"))
+			r:Shot("before the fly-by")
+			ns.QuickCam("flyby", true)
+			r:Sleep(4)
+			r:Shot("fly-by after 4 sec")
+			-- (Switched on isn't turning: the turn itself must be under way.)
+			local speed = tonumber(GetCVar("cameraYawMoveSpeed"))
+			r:Verdict(ns.FlyByRunning() and ns.yawAxis.moving and speed ~= yaw,
+				("fly-by after 4 sec: running %s, camera turning %s, turn speed %s (yours %s)"):format(
+					tostring(ns.FlyByRunning()), tostring(ns.yawAxis.moving), tostring(speed), tostring(yaw)))
+			local stopped = ns.StopQuickCam()
+			r:Sleep(1)
+			r:Verdict(stopped and not ns.FlyByRunning() and not ns.yawAxis.moving
+				and tonumber(GetCVar("cameraYawMoveSpeed")) == yaw,
+				("Stop ends it: turn speed back at %s"):format(GetCVar("cameraYawMoveSpeed")))
+		end },
+		{ key = "stop", title = "the wheel's Stop", run = function(r)
+			if not ns.StopQuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			local function Up(name, button)
+				ns.QuickWheel(true)
+				ns.QuickWheel(false) -- (a tap: it stays up)
+				r:Sleep(0.3)
+				local frame = _G.CinematicQuickWheelFrame
+				local shows = frame and frame.stop and frame.stop:IsShown() and true or false
+				r:Verdict(shows == button, ("%s: Stop button shown %s"):format(name, tostring(shows)))
+				r:Shot(name, { behind = frame and (frame:GetChildren()) })
+				ns.QuickWheel(true) -- (its key again closes it)
+			end
+			Up("wheel with nothing running", false)
 			local before = Zoom()
 			ns.QuickCam("out", true)
-			r:Sleep(2.5)
-			ns.QuickCam("spin", true)
-			local swapped = ns.QuickCamPlaying() == "spin"
-			local ended = Ended(r, 15)
+			r:Sleep(2)
+			Up("wheel during Zoom out", true)
+			local stopped = ns.StopQuickCam()
+			local ended = Ended(r, 10)
 			r:Sleep(1)
-			r:Shot("after spin over zoom out")
-			r:Verdict(swapped and ended and math.abs(Zoom() - before) < 0.05,
-				("swapped %s, ended %s, zoom %.2f before and %.2f after"):format(tostring(swapped), tostring(ended),
-					before, Zoom()))
+			r:Verdict(stopped and ended and math.abs(Zoom() - before) < 0.05,
+				("Stop sends Zoom out back: zoom %.2f before and %.2f after"):format(before, Zoom()))
+			ns.OpenOptions("Quick Cams")
+			r:Sleep(0.5)
+			ns.quickCamsUI.select("stop")
+			r:Sleep(0.4)
+			local over = r:Overlaps(ns.quickCamsUI.stopper, SettingsPanel)
+			r:Verdict(#over == 0, "nothing under the Stop key button " .. table.concat(over, ", "))
+			r:Shot("page with Stop picked", { behind = SettingsPanel })
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "over", title = "one cam at a time, your scroll wins", run = function(r)
+			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			local before = Zoom()
+			ns.QuickCam("out", true, true)
+			r:Sleep(2.5)
+			ns.QuickCam("spin", true, true)
+			ns.QuickCam("flyby", true, true)
+			r:Verdict(ns.QuickCamPlaying() == "out" and not ns.FlyByRunning(),
+				("Spin and Turnaround over Zoom out: playing %s, fly-by %s"):format(tostring(ns.QuickCamPlaying()),
+					tostring(ns.FlyByRunning())))
+			CameraZoomIn(5) -- (as your scroll)
+			r:Sleep(1)
+			r:Verdict(not ns.QuickCamPlaying(), ("a scroll ends it, camera left at %.1f"):format(Zoom()))
+			ZoomTo(r, before)
 		end },
 		{ key = "wheel", title = "the wheel", proven = "quickcams qd440: a tap leaves it up, its key closes it, the art draws",
 			run = function(r)
 			if not ns.QuickWheel then r:Skip("Cameras isn't loaded") return end
-			for _, key in ipairs({ "cameraModes", "quickCams", "quickWheelOn" }) do r:Set(key, true) end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
 			ns.QuickWheel(true)
 			r:Sleep(0.1)
 			ns.QuickWheel(false) -- (a tap: it stays up)
@@ -127,11 +294,10 @@ ns.TestKit.Define({
 			live = false
 			r:Verdict(frame ~= nil and not frame:IsShown(), "its key again closes it")
 		end },
-		{ key = "layout", title = "the wheel's icons and names",
-			proven = "quickcams qbf01: 7 on the game's spots, names uncut and outside, shot", run = function(r)
+		{ key = "layout", title = "the wheel's icons and names", run = function(r)
 			if not ns.QuickWheel then r:Skip("Cameras isn't loaded") return end
-			for _, key in ipairs({ "cameraModes", "quickCams", "quickWheelOn" }) do r:Set(key, true) end
-			for _, move in ipairs(ns.QUICK_CAMS) do r:Set("quickWheel_" .. move.id, true) end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
 			ns.QuickWheel(true)
 			ns.QuickWheel(false) -- (a tap: it stays up)
 			r:Sleep(0.3)
@@ -156,60 +322,101 @@ ns.TestKit.Define({
 					names[#names + 1] = slot.name
 				end
 			end
-			r:Verdict(#names == 7 and off == 0, ("%d icons, %d away from the game's spots"):format(#names, off))
+			r:Verdict(#names == 8 and off == 0, ("%d icons, %d away from the game's spots"):format(#names, off))
 			r:Verdict(cut == 0 and out == 0, ("names: %d cut off, %d nearer the middle than their icon"):format(cut, out))
 			r:Shot("wheel layout", { behind = face })
 			ns.QuickWheel(true)
 		end },
-		{ key = "page", title = "the menu page", proven = "quickcams qc9d6: the four tabs draw, nothing under the buttons",
-			run = function(r)
+		{ key = "spots", title = "a removed move's place", run = function(r)
+			if not ns.RemoveQuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			ns.RemoveQuickCam("back")
+			ns.QuickCam("back", true)
+			r:Verdict(not ns.QuickCamPlaying(), "a removed move doesn't play")
+			ns.QuickWheel(true)
+			ns.QuickWheel(false)
+			r:Sleep(0.3)
+			local frame = _G.CinematicQuickWheelFrame
+			local face = frame and frame:GetChildren()
+			local count = 0
+			for _, slot in ipairs(face and { face:GetChildren() } or {}) do
+				if slot.name and slot:IsShown() then count = count + 1 end
+			end
+			r:Verdict(count == 7, ("%d icons on the wheel"):format(count))
+			r:Shot("wheel with a gap", { behind = face })
+			ns.QuickWheel(true)
+			ns.ResetQuickCams()
+		end },
+		{ key = "page", title = "the menu page", run = function(r)
 			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
 			ns.OpenOptions("Quick Cams")
 			r:Sleep(1)
-			for i, name in ipairs({ "Wheel tab", "Moves tab", "Action bar tab", "On screen tab" }) do
-				local tab = ns.quickCamsTabs and ns.quickCamsTabs[i]
-				if tab then tab:Click() end
-				r:Sleep(0.5)
-				r:Verdict(tab ~= nil, name .. " opened")
-				if i == 3 then
-					local over = 0
-					for _, button in ipairs(ns.quickCamsMakers or {}) do
-						local hits = r:Overlaps(button, SettingsPanel)
-						if #hits > 0 then over = over + 1 r:Log("make button covers: " .. table.concat(hits, ", ")) end
+			local ui = ns.quickCamsUI
+			if not ui then r:Fail("the page wasn't made") return end
+			local function Look(name, id)
+				ui.select(id)
+				r:Sleep(0.4)
+				local over = {}
+				for _, make in ipairs(ui.makers) do
+					if make:IsVisible() then
+						for _, hit in ipairs(r:Overlaps(make, SettingsPanel)) do over[#over + 1] = hit end
 					end
-					r:Verdict(#(ns.quickCamsMakers or {}) == 8 and over == 0, "8 Make buttons, nothing under them")
 				end
+				r:Verdict(#over == 0, name .. ": nothing under the macro button " .. table.concat(over, ", "))
+				-- (Run q8449: a scrollbar on the page opened the second time, cause unknown.)
+				local scroll = ui.panel:GetParent():GetParent():GetParent()
+				r:Log(("%s: scroll range %.0f"):format(name, scroll:GetVerticalScrollRange()))
+				r:Verdict(scroll:GetVerticalScrollRange() < 1, name .. ": the page fits, no scrolling")
 				r:Shot(name, { behind = SettingsPanel })
 			end
+			Look("spin picked", "spin")
+			Look("side view picked", "side")
+			Look("hero shot picked", "hero")
+			Look("wheel picked", "wheel")
+			ns.RemoveQuickCam("back")
+			ns.RemoveQuickCam("hero")
+			Look("two removed", "wheel")
+			ui.select("add", 2)
+			r:Sleep(0.4)
+			r:Shot("adding a cam", { behind = SettingsPanel })
+			ns.ResetQuickCams()
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.5)
+			ns.OpenOptions("Quick Cams")
+			r:Sleep(0.5)
+			Look("opened again, zoom out picked", "out")
 			ns.TestKit.CloseSettings()
 		end },
-		{ key = "row", title = "the icons on screen", proven = "quickcams qc9d6: hidden, found by the mouse, two clicks",
-			run = function(r)
-			if not ns.UpdateQuickRow then r:Skip("Cameras isn't loaded") return end
-			for _, key in ipairs({ "cameraModes", "quickCams", "quickRowOn", "quickRow_back" }) do r:Set(key, true) end
-			r:Set("quickRowDrag", false)
-			r:Set("quickRowSize", 1)
-			r:Set("quickRowWay", "across")
-			ns.UpdateQuickRow()
-			local row = _G.CinematicQuickRow
-			r:Verdict(row ~= nil and row:IsShown(), "the row is up")
-			if not row then return end
-			r:Log(("row left %s bottom %s width %s"):format(tostring(row:GetLeft()), tostring(row:GetBottom()),
-				tostring(row:GetWidth())))
-			local function Seen() return (row:GetAlpha() or 0) > 0.9 end
-			if not row:IsMouseOver() then
-				r:Verdict(not Seen(), "unseen with the mouse away")
-				r:Shot("row hidden")
+		{ key = "drag", title = "an icon dragged to your bar", run = function(r)
+			if not ns.PickupQuickMacro then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			local name = "QCam Zoom out"
+			if (GetMacroIndexByName(name) or 0) == 0 then r:Keep("dragMade", name) end
+			ns.OpenOptions("Quick Cams")
+			r:Sleep(0.5)
+			ns.quickCamsUI.select("out")
+			local function OnBar()
+				for slot = 1, 180 do
+					if GetActionInfo(slot) == "macro" and GetActionText(slot) == name then return slot end
+				end
 			end
-			r:WaitFor("Move your mouse just above the bottom middle of the screen, onto the hidden icons",
-				{ check = Seen })
-			r:Shot("row under the mouse")
-			r:WaitFor("Click the second icon (Look back), a quick click",
-				{ check = function() return ns.QuickCamPlaying() == "back" end })
-			r:Sleep(1)
-			r:Verdict(ns.QuickCamPlaying() == "back", "a click plays it and it stays")
-			r:WaitFor("Click it again", { check = function() return not ns.QuickCamPlaying() end })
-			r:Pass("the second click sent the camera back")
+			local had = OnBar()
+			local got = r:WaitFor("Drag the big icon under 'Zoom out' onto a free spot on your action bar",
+				{ buttons = { "Can't" }, check = function() return not had and OnBar() or false end })
+			r:Log(("macro %s, on the bar at %s (before: %s)"):format(tostring(GetMacroIndexByName(name)),
+				tostring(OnBar()), tostring(had)))
+			r:Shot("dragged to the bar")
+			r:Verdict(got ~= "button" and OnBar() ~= nil, "the dragged icon lands on the bar")
+			local slot = OnBar()
+			if slot and not had and not InCombatLockdown() then
+				PickupAction(slot)
+				ClearCursor()
+			end
+			ns.TestKit.CloseSettings()
 		end },
 		{ key = "hold", title = "a held key", proven = "quickcams q603d: down 1, up 1, returns", run = function(r)
 			if not ns.QuickCam then r:Skip("Cameras isn't loaded") return end
@@ -260,7 +467,7 @@ ns.TestKit.Define({
 	needs = "Controller in hand, standing still out of a fight, two free spots on your bar and two free macro slots",
 	gamepad = true,
 	files = { "Dev/QuickCams.lua" },
-	settings = { "cameraModes", "quickCams", "quickWheelOn", "quickWheel_spin" },
+	settings = { "cameraModes", "quickCams", "quickSlot_spin", "quickSlot_back" },
 	putBack = function(extra)
 		if ns.StopCameraScript then ns.StopCameraScript() end
 		for _, name in ipairs(extra and extra.made or {}) do
@@ -270,7 +477,8 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "make", title = "the icons made", run = function(r)
 			if not ns.MakeQuickMacro then r:Skip("Cameras isn't loaded") return end
-			for _, key in ipairs({ "cameraModes", "quickCams", "quickWheelOn", "quickWheel_spin" }) do r:Set(key, true) end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
 			-- (Only the ones this run makes are deleted after it.)
 			local made = {}
 			for _, name in pairs(MADE) do

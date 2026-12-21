@@ -2,143 +2,159 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Quick Cams wheel mock</title>
+<title>Quick cam wheel: Stop and the last tile</title>
 <style>
-  body { margin: 0; background: #17140f; color: #e9e2d0; font: 14px/1.4 "Segoe UI", sans-serif; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 18px; }
+  body { margin: 0; background: #17120e; color: #cbbfae; font: 14px/1.45 "Segoe UI", sans-serif; padding: 20px; }
   h1 { font-size: 18px; color: #ffd100; margin: 0 0 4px; }
-  p { margin: 0 0 12px; color: #bdb49c; }
-  button { background: #241f16; color: #ffd100; border: 1px solid #6b5a2e; border-radius: 4px; padding: 5px 12px; cursor: pointer; }
-  button.on { background: #4a3c14; border-color: #ffd100; }
-  .row { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
-  .screen { position: relative; background: linear-gradient(#2c3320, #3a3018 60%, #241d10); border: 1px solid #4a422c; border-radius: 6px; }
-  svg { display: block; user-select: none; touch-action: none; }
-  .side { width: 250px; }
-  .pad { width: 130px; height: 130px; border-radius: 50%; background: #0d0b08; border: 2px solid #6b5a2e; position: relative; margin: 8px 0; cursor: grab; touch-action: none; }
-  .knob { position: absolute; width: 52px; height: 52px; border-radius: 50%; background: #5a5244; border: 2px solid #9a8f76; left: 37px; top: 37px; pointer-events: none; }
-  .log { min-height: 22px; color: #7fd17f; font-weight: 600; }
-  ul { padding-left: 18px; color: #bdb49c; margin: 8px 0; }
+  p { margin: 0 0 12px; max-width: 980px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 14px; }
+  .set { display: flex; gap: 6px; align-items: center; }
+  .set b { color: #8d8274; font-weight: 600; margin-right: 2px; }
+  button { background: #221a13; color: #e8dcc8; border: 1px solid #5c492b; border-radius: 12px; padding: 4px 12px; cursor: pointer; font: inherit; }
+  button.on { background: #5c492b; color: #ffd100; border-color: #ffd100; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { text-align: center; color: #8d8274; margin-top: 6px; }
+  svg { display: block; }
+  svg text { font-family: "Segoe UI", sans-serif; text-anchor: middle; }
+  .stopIcons { display: flex; gap: 14px; margin-top: 18px; }
+  .card { background: #1f1812; border: 1px solid #3f3322; border-radius: 16px; padding: 10px 14px; text-align: center; cursor: pointer; width: 150px; }
+  .card.on { border-color: #ffd100; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Quick Cams wheel, redone</h1>
-  <p>Built like the game's controller wheel. Our own frame; the icons here are stand-ins.</p>
-  <p>
-    <button id="mPad" class="on">Controller</button>
-    <button id="mMouse">Mouse and key</button>
-    <button id="open">Open the wheel</button>
-  </p>
-  <div class="row">
-    <div class="screen"><svg id="wheel" width="640" height="520" viewBox="-320 -260 640 520"></svg></div>
-    <div class="side">
-      <div id="padBox">
-        <b>Right stick</b> (drag it, then let go)
-        <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
-        <button id="r3">Click the stick (cancel)</button>
-      </div>
-      <ul id="how"></ul>
-      <div class="log" id="log"></div>
-    </div>
+<h1>Quick cam wheel: Stop and the last tile</h1>
+<p>Drawn stand-ins, not the game's art. Point at a tile to see the middle change. "Now" is what is in game today.</p>
+<div class="bar">
+  <div class="set" data-set="layout"><b>Layout</b><button data-v="now">Now</button><button data-v="hub" class="on">A: Portrait tile, Stop in the middle</button><button data-v="tile">B: Stop is the last tile</button></div>
+  <div class="set" data-set="run"><b>Cam</b><button data-v="idle">Nothing running</button><button data-v="on" class="on">Spin running</button></div>
+  <div class="set" data-set="last"><b>A's last tile</b><button data-v="portrait" class="on">Portrait</button><button data-v="top">Top down</button><button data-v="low">Low angle</button></div>
+</div>
+<div class="row">
+  <figure><svg id="wheel" width="520" height="520" viewBox="-260 -260 520 520"></svg><figcaption id="cap"></figcaption></figure>
+  <div>
+    <b style="color:#ffd100">Stop icon</b>
+    <div class="stopIcons" id="icons"></div>
   </div>
 </div>
 <script>
-const moves = [
-  ["Spin", "#3f7fb5", "⟳"], ["Look back", "#4b6ea8", "↶"], ["Zoom out", "#8a7a3a", "⤢"],
-  ["Fly-by", "#2f7f8f", "➰"], ["Hero shot", "#a0542c", "★"], ["Reveal", "#7a6b4a", "⛰"],
-  ["Side view", "#3a5f9a", "◧"], null
-];
+const state = { layout: "hub", run: "on", last: "portrait", icon: "square", over: null };
 const NS = "http://www.w3.org/2000/svg";
-const svg = document.getElementById("wheel");
-const el = (tag, attrs, parent = svg) => {
-  const e = document.createElementNS(NS, tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  parent.appendChild(e);
-  return e;
+const CAMS = [["Spin","spin"],["Look back","back"],["Zoom out","out"],["Fly-by","fly"],["Hero shot","hero"],["Reveal","reveal"],["Side view","side"]];
+const LAST = { portrait: ["Portrait","portrait"], top: ["Top down","top"], low: ["Low angle","low"] };
+function el(tag, at, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in at) n.setAttribute(k, at[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function text(parent, x, y, s, fill, size, weight) {
+  el("text", { x, y, fill, "font-size": size || 13, "font-weight": weight || 400 }, parent).textContent = s;
+}
+const GLYPH = {
+  spin: "M-9 -2a10 10 0 1 1 3 10M-9 -2l-4 -4M-9 -2l5 -3",
+  back: "M9 8V0a8 8 0 0 0-8-8h-9M-3 -13l-6 5 6 5",
+  out: "M-10 -3v-7h7M10 -3v-7h-7M-10 3v7h7M10 3v7h-7",
+  fly: "M-12 6C-6 -12 6 -12 12 6M12 6l-6 -2M12 6l1 -7",
+  hero: "M0 -11l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z",
+  reveal: "M-12 8h24M-7 8a7 7 0 0 1 14 0M0 -10v5M-11 -5l4 4M11 -5l-4 4",
+  side: "M-3 -11a5 5 0 1 0 .1 0M-7 11v-7a5 6 0 0 1 9 -3l5 3",
+  portrait: "M0 -10a5 5 0 1 0 .1 0M-10 11c1-12 19-12 20 0",
+  top: "M0 -12v9M-4 -7l4 4 4-4M-10 5a10 6 0 1 0 20 0a10 6 0 1 0 -20 0",
+  low: "M-12 10h24M-8 10L5 -9M5 -9l-8 2M5 -9l1 8"
 };
-const R = 190, IN = 78;
-const at = (deg, r) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)];
+function camIcon(parent, x, y, key) {
+  const g = el("g", { transform: `translate(${x} ${y})` }, parent);
+  el("circle", { r: 24, fill: "#24364a", stroke: "#8a7446", "stroke-width": 2 }, g);
+  el("path", { d: GLYPH[key], fill: "none", stroke: "#dbeaf7", "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+}
+/* Three ways to draw Stop: all round or rounded, nothing sharp. */
+function stopIcon(parent, x, y, r, live, kind) {
+  const g = el("g", { transform: `translate(${x} ${y}) scale(${r / 24})` }, parent);
+  const red = live ? "#b8261a" : "#2a2521", edge = live ? "#ff8d6b" : "#544b41", mark = live ? "#fff3e8" : "#6f665b";
+  if (kind === "ring") {
+    el("circle", { r: 23, fill: "#1a130f", stroke: red, "stroke-width": 4 }, g);
+    el("rect", { x: -8, y: -8, width: 16, height: 16, rx: 4, fill: live ? "#e0412f" : mark }, g);
+  } else if (kind === "cross") {
+    el("circle", { r: 24, fill: red, stroke: edge, "stroke-width": 2 }, g);
+    el("path", { d: "M-8 -8L8 8M8 -8L-8 8", stroke: mark, "stroke-width": 5, "stroke-linecap": "round" }, g);
+  } else {
+    el("circle", { r: 24, fill: red, stroke: edge, "stroke-width": 2 }, g);
+    el("rect", { x: -9, y: -9, width: 18, height: 18, rx: 5, fill: mark }, g);
+  }
+}
+function polar(r, deg) { const a = deg * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; }
 function wedge(i) {
-  const a = i * 45 - 22.5, b = a + 45;
-  const [x1, y1] = at(a, R), [x2, y2] = at(b, R), [x3, y3] = at(b, IN), [x4, y4] = at(a, IN);
-  return `M${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${IN} ${IN} 0 0 0 ${x4} ${y4}Z`;
+  const mid = -90 + i * 45, a = mid - 21.5, b = mid + 21.5;
+  const [x1, y1] = polar(232, a), [x2, y2] = polar(232, b), [x3, y3] = polar(90, b), [x4, y4] = polar(90, a);
+  return `M${x1} ${y1}A232 232 0 0 1 ${x2} ${y2}L${x3} ${y3}A90 90 0 0 0 ${x4} ${y4}Z`;
 }
-const root = el("g", {});
-el("circle", { r: R + 8, fill: "rgba(12,10,7,.82)", stroke: "#8a7436", "stroke-width": 2 }, root);
-el("circle", { r: IN - 4, fill: "rgba(0,0,0,.55)", stroke: "#6b5a2e" }, root);
-const lit = el("path", { fill: "rgba(255,209,0,.28)", stroke: "#ffd100", "stroke-width": 2, d: "" }, root);
-for (let i = 0; i < 8; i++) {
-  const [sx, sy] = at(i * 45 - 22.5, IN), [ex, ey] = at(i * 45 - 22.5, R);
-  el("line", { x1: sx, y1: sy, x2: ex, y2: ey, stroke: "#4a3f22" }, root);
-  const m = moves[i];
-  if (!m) continue;
-  const [x, y] = at(i * 45, (R + IN) / 2 + 2);
-  el("rect", { x: x - 21, y: y - 29, width: 42, height: 42, rx: 6, fill: m[1], stroke: "#c9b36a" }, root);
-  el("text", { x, y: y - 1, "text-anchor": "middle", "font-size": 24, fill: "#fff" }, root).textContent = m[2];
-  el("text", { x, y: y + 29, "text-anchor": "middle", "font-size": 12, fill: "#ffd100" }, root).textContent = m[0];
-}
-const title = el("text", { y: -2, "text-anchor": "middle", "font-size": 16, fill: "#ffd100", "font-weight": 600 }, root);
-const hint = el("text", { y: 20, "text-anchor": "middle", "font-size": 11, fill: "#bdb49c" }, root);
-
-let mode = "pad", up = false, pick = -1, dragging = false;
-const log = t => document.getElementById("log").textContent = t;
 function draw() {
-  root.style.display = up ? "" : "none";
-  const m = moves[pick];
-  lit.setAttribute("d", m ? wedge(pick) : "");
-  title.textContent = m ? m[0] : "Quick cams";
-  hint.textContent = m ? "let go" : (mode === "pad" ? "push the stick" : "point at a move");
+  const svg = document.getElementById("wheel");
+  svg.textContent = "";
+  const running = state.run === "on", now = state.layout === "now";
+  el("circle", { r: 244, fill: "#0e0b09", stroke: "#6b5a3d", "stroke-width": 6 }, svg);
+  const tiles = CAMS.slice();
+  if (state.layout === "hub") tiles.push(LAST[state.last]);
+  else if (state.layout === "tile") tiles.push(["Stop", "stop"]);
+  else tiles.push(null);
+  tiles.forEach((tile, i) => {
+    const g = el("g", {}, svg);
+    const over = state.over === i && tile;
+    const dead = tile && tile[1] === "stop" && !running;
+    el("path", { d: wedge(i), fill: over && !dead ? "#3a2c14" : "#181310", stroke: "#4d412e", "stroke-width": 3 }, g);
+    if (!tile) return;
+    const mid = -90 + i * 45, [ix, iy] = polar(138, mid), [tx, ty] = polar(196, mid);
+    if (tile[1] === "stop") stopIcon(g, ix, iy, 24, running, state.icon);
+    else camIcon(g, ix, iy, tile[1]);
+    text(g, tx, ty + 5, tile[1] === "stop" && running ? "Stop Spin" : tile[0], dead ? "#6f665b" : "#ffd100");
+    g.addEventListener("mouseenter", () => { state.over = i; draw(); });
+  });
+  el("circle", { r: 84, fill: "#120e0b", stroke: "#6b5a3d", "stroke-width": 5 }, svg);
+  const tile = state.over === null ? null : tiles[state.over];
+  const name = tile ? tile[0] : "Quick cams";
+  const hint = tile ? (tile[1] === "stop" && !running ? "nothing to stop" : "let go") : "point at a move";
+  if (state.layout === "hub" && running && !tile) {
+    text(svg, 0, -34, "Quick cams", "#ffd100", 16, 600);
+    stopIcon(svg, 0, 8, 26, true, state.icon);
+    text(svg, 0, 56, "Stop Spin", "#ffb4a0", 13, 600);
+  } else {
+    text(svg, 0, -8, name, "#ffd100", 17, 600);
+    text(svg, 0, 14, hint, "#8d8274", 12);
+    if (now) {
+      el("ellipse", { cx: 0, cy: 46, rx: 56, ry: 12, fill: running ? "#8c1f17" : "#1f1f1f" }, svg);
+      text(svg, 0, 50, running ? "Stop Spin" : "Stop", running ? "#ffd100" : "#6f665b", 12);
+    }
+  }
+  document.getElementById("cap").textContent = now ? "Now: a red smudge under two lines of text, and one dead tile."
+    : state.layout === "hub" ? "A: 8 cams. Stop shows only while a cam runs. Controller: click the right stick."
+    : "B: 7 cams and Stop. Greyed until a cam runs. Controller: push toward it and let go.";
+  const icons = document.getElementById("icons");
+  icons.textContent = "";
+  for (const [kind, label] of [["square", "Rounded square (pick)"], ["ring", "Ring"], ["cross", "Cross"]]) {
+    const card = document.createElement("div");
+    card.className = "card" + (state.icon === kind ? " on" : "");
+    const s = el("svg", { width: 130, height: 60, viewBox: "-65 -30 130 60" });
+    stopIcon(s, -28, 0, 24, true, kind);
+    stopIcon(s, 30, 0, 24, false, kind);
+    card.appendChild(s);
+    card.appendChild(document.createTextNode(label));
+    card.onclick = () => { state.icon = kind; draw(); };
+    icons.appendChild(card);
+  }
 }
-function choose() {
-  if (!up) return;
-  const m = moves[pick];
-  up = false; pick = -1; draw();
-  log(m ? "Plays: " + m[0] : "Closed, nothing played");
-}
-// x right, y down (screen)
-function aim(x, y) {
-  if (!up) return;
-  const deg = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
-  const i = Math.floor((deg + 22.5) / 45) % 8;
-  pick = moves[i] ? i : -1;
-  draw();
-}
-const pad = document.getElementById("pad"), knob = document.getElementById("knob");
-function stick(e) {
-  const r = pad.getBoundingClientRect();
-  let x = e.clientX - r.left - 65, y = e.clientY - r.top - 65;
-  const len = Math.hypot(x, y), max = 39;
-  if (len > max) { x *= max / len; y *= max / len; }
-  knob.style.transform = `translate(${x}px,${y}px)`;
-  if (len > max * 0.5) aim(x, y);
-}
-pad.addEventListener("pointerdown", e => { dragging = true; pad.setPointerCapture(e.pointerId); stick(e); });
-pad.addEventListener("pointermove", e => { if (dragging) stick(e); });
-pad.addEventListener("pointerup", () => { dragging = false; knob.style.transform = ""; if (pick >= 0) choose(); });
-document.getElementById("r3").onclick = () => { up = false; pick = -1; draw(); log("Cancelled"); };
-svg.addEventListener("pointermove", e => {
-  if (mode !== "mouse" || !up) return;
-  const r = svg.getBoundingClientRect();
-  const x = e.clientX - r.left - 320, y = e.clientY - r.top - 260;
-  if (Math.hypot(x, y) < IN) { pick = -1; draw(); } else aim(x, y);
+document.querySelectorAll(".set").forEach(set => {
+  set.addEventListener("click", e => {
+    const v = e.target.dataset.v;
+    if (!v) return;
+    state[set.dataset.set] = v;
+    state.over = null;
+    set.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.target));
+    draw();
+  });
 });
-svg.addEventListener("click", () => { if (mode === "mouse") choose(); });
-const HOW = {
-  pad: ["Press the Wheel icon on your bar", "Push the right stick toward a move", "Let go: it plays", "Click the stick: cancel", "The camera holds still while it's up"],
-  mouse: ["Hold your wheel key, point, let go", "Or tap it, then click a move", "Click the middle: close"]
-};
-function setMode(m) {
-  mode = m; up = true; pick = -1;
-  document.getElementById("mPad").classList.toggle("on", m === "pad");
-  document.getElementById("mMouse").classList.toggle("on", m === "mouse");
-  document.getElementById("padBox").style.display = m === "pad" ? "" : "none";
-  document.getElementById("how").innerHTML = HOW[m].map(t => `<li>${t}</li>`).join("");
-  log(""); draw();
-}
-document.getElementById("mPad").onclick = () => setMode("pad");
-document.getElementById("mMouse").onclick = () => setMode("mouse");
-document.getElementById("open").onclick = () => { up = true; pick = -1; log(""); draw(); };
-setMode("pad");
+document.getElementById("wheel").addEventListener("mouseleave", () => { state.over = null; draw(); });
+draw();
 </script>
 </body>
 </html>

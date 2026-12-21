@@ -49,3 +49,37 @@ qd440 (2026-12-20, quickcams wheel): 3 pass, 0 errors. The mouse wheel draws rig
 - Covers: the wheel step: a shot with the pad's events off (Q13), a real push (Q11), a click logged by override and result (Q14). The mouse look isn't in it.
 
 q4ac2 (2026-12-20, quickcamspad): 8 pass. Q11 YES (let go played Spin). Q13 YES (shot: art and highlight right). Q14 YES (the override got the click). The pad-button read added as a backup was removed. qf578's cancel "fail" was likely the test: a move on its way back still counts as playing.
+
+## One-page menu (2026-12-20)
+Mock Tools/quick-cams-one-page-mock.html. No tabs; each move has a saved spot (quickSlot_<id>, 0 removed); the panel's icon drags a macro to a bar; the on-screen row is gone (in git history, 7ada0d86). Offline: quickcams.lua passes; Menu Lab clean, both clients.
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q16 | Do the new page's parts draw right (rounded art, spots, panel, slider), nothing covering the buttons? | forever | YES but: empty spots filled solid, wheel circle jagged, a scrollbar on the second open (fixed or logged, run 2) | q8449 shots |
+| Q17 | Does the panel's icon, dragged, land on an action bar as our macro? | forever | YES, slot 69 | q8449 drag |
+| Q18 | Does a removed cam leave its place empty on the wheel? | forever | YES (shot); the FAIL was the test's count | q8449 spots |
+
+qc2df (2026-12-20, quickcams spots page): 14 pass, 0 errors. Q16 and Q18 closed (shots: rings, smooth circle, scroll range 0 on every state, also opened again; why q8449's scrollbar showed isn't known). Not run in game: drag on the wheel, Move, right-click remove; the page with a controller.
+
+## Fly-by fix and Stop (2026-12-20)
+Cause: a fly-by on foot never woke the sleeping orbit, so nothing stepped it (user's log: no turn speed taken in 7.6 s; the old step passed on "switched on"). Also: from behind you, no 1.5 s line-up of nothing. Stop: key, macro, and the wheel's middle (lit only while a cam runs).
+- Q19: does a fly-by started from a sleeping camera turn, and does Stop end it?
+- Q20: the wheel's middle idle and during a cam; Stop sends Zoom out back; page fits.
+q42c3 (2026-12-20, quickcams flyby stop): 6 pass, 0 errors. Q19 YES (orbit was asleep, camera turning at 4 s, shots differ). Q20 YES (middle grey idle, red "Stop Zoom out" during; zoom back 8.04 -> 8.05; page fits). Not run in game: a real click on the middle Stop, the controller stick click, the Stop key or bar icon.
+
+## Portrait, Turnaround and the Stop button (2026-12-20)
+Mock Tools/quick-cams-wheel-mock.html, A. Eighth cam Portrait (turn 180, zoom in, stays); Fly-by is named Turnaround; the wheel's Stop is a red round button below the middle, only while a cam runs.
+- Q21: does Portrait show your face and come back? Does the new button draw right, and do 8 icons and names sit uncut?
+q7e99 (2026-12-20, quickcams portrait stop layout): 7 pass, 0 errors. New button and 8 tiles draw right (shots). Portrait turns to your front and returns, but from above: the hat hid the face. Fix: tilt 15 as it turns.
+q0eae (2026-12-20, quickcams portrait): 1 pass, 0 errors. With the tilt the face shows (shot; cat form, so no hat tried), zoom 7.95 back to 7.95. The face sits low: the action bars cover its mouth with CineMode off.
+q9012 (2026-12-20, quickcams moves over layout): 10 pass, 5 fail, 0 errors. Every cam ends by itself (spin 4.3 s, back 6.7, side 8.1, out 11.6, portrait 10.8, reveal 13 to 19, hero 27.4); one at a time, scroll ends one, new icons draw. ZOOM BROKEN: Zoom out's way back slid from 4.7 to 0.0 with nothing asked (zoom guard 21:24:38), Hero (asked 6 yd) sat at 39, Reveal dipped to 0.0; after values off by up to 4.5 yd. Cause not proven; suspect the script zoomer changing cameraZoomSpeed while an ask is still running. Portrait's "never closer than 5" fail is the test's (it started at 4.36). The character was running throughout.
+
+## Reevaluation before run 7
+- Broke: the runs took the script zoom as proven (q646d: every move returned within 0.05 yd) and judged only the end value; run 6 judged the lowest and highest zoom too and the zoom was far off.
+- Unknown: does a zoom asked once at one speed land where asked, where the steered one does not (30 yd and 2 yd)? Sent back mid-zoom, does it return? Stopped mid-zoom, does it stay within the asked distance? Do all cams then come back to their start?
+- Covers: all of them in this run. "zoom" runs steered and asked-once side by side, then the two mid-zoom cases; "moves" runs every cam. Not covered: retail, and the other cameras, which keep the steered zoom.
+
+q0d6a (2026-12-20, quickcams moves zoom, standing still): 15 pass, 0 fail, 0 errors, 12 shots looked at. Every cam back to its start zoom; one-ask zooms held 38.00 and 6.00 as asked; sent back and stopped mid-zoom fine. The STEERED zooms landed too (37.99, 6.00), so this run did not reproduce q9012's overshoot and the cause is still unproven. Difference left: in q9012 the character was running at 7 yd/s. Untested: one-ask zooms while running. Hero shot takes 20 s.
+
+qd722 (2026-12-20, quickcams moves run; a ghost, the running part at 8.8 yd/s): 26 pass, 2 fail, 0 errors, 11 shots looked at. One-ask zooms landed and returned while running (38 held, back within 0.02; highest read 39.00 on that far trip). Every cam 6.5 to 9.2 s except Hero 10.8 and 10.9 (the 2 fails). After the run: Hero's circle 5 -> 4 s (quickHeroLap), not measured in game.
+
+q1683 (2026-12-20, quickcams moves stop): 25 pass, 0 fail, 0 errors, 11 shots looked at. Turnaround 11.1 s, Hero 13.0, the rest 4.7 to 9.6; every zoom back. Wheel's Stop: a big red circle, no text; an empty middle when nothing runs.

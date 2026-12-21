@@ -2140,8 +2140,38 @@ local function Zoom()
 	return GetCameraZoom and GetCameraZoom() or 0
 end
 
+-- A script with oneZoom: the whole zoom asked once, at one speed, held till
+-- it's over (ONCE_SETTLE past it: the camera eases in behind). No steering,
+-- no speed change while it moves. (Quick Cams, run q9012: steered 30 yd
+-- zooms ended far from their goal, one in first person.)
+zoomer.ONCE_SETTLE = 1
+function zoomer.Once(now)
+	local by = zoomer.goal - now
+	local speed = math.min(50, math.max(ZOOM_MIN_SPEED, math.abs(by) / zoomer.T))
+	ns.SetHeldSpeed(ZOOM_WHO, ZOOM_CVAR, speed)
+	zoomer.sent, zoomer.t = speed, 0
+	zoomer.ends = math.abs(by) / speed + zoomer.ONCE_SETTLE
+	local step = ns.ZOOM_ASK_STEP or 0.02
+	Send(by < 0 and "CameraZoomIn" or "CameraZoomOut", math.floor(math.abs(by) / step + 0.5) * step)
+end
+-- Stopped with its one ask still running: the speed stays till that's over
+-- (raised now, the rest of it would run at the new speed).
+function zoomer.OnceLeft()
+	local sent = zoomer.sent
+	C_Timer.After(zoomer.ends - zoomer.t, function()
+		if zoomer.moving or zoomer.yours or zoomer.sent ~= sent then return end
+		zoomer.sent = nil
+		ns.ReleaseSpeed(ZOOM_WHO, ZOOM_CVAR)
+	end)
+end
+
 local function StopZoom(now)
 	zoomer.pending = false
+	if zoomer.moving and zoomer.once and zoomer.t < zoomer.ends then
+		zoomer.moving = false
+		zoomer.OnceLeft()
+		return
+	end
 	if now and zoomer.release then -- (easing back: yours now)
 		zoomer.release, zoomer.sent = nil, nil
 		ns.ReleaseSpeed(ZOOM_WHO, ZOOM_CVAR)
@@ -2167,6 +2197,7 @@ local function ZoomTo(distance, T, ease)
 	local now = Zoom()
 	if math.abs(distance - now) < ZOOM_DONE then return end
 	zoomer.goal, zoomer.T, zoomer.ease = distance, math.max(ZOOM_MIN_TIME, T or 0), ease or EASES.gentle
+	zoomer.once = run and run.script.oneZoom and true or false
 	zoomer.pending = true
 end
 
@@ -2189,6 +2220,7 @@ local function BeginZoom()
 	zoomer.cruise = math.abs(zoomer.goal - now) / (zoomer.T * Flat(zoomer.ease))
 	zoomer.last, zoomer.sentAt, zoomer.stillSince, zoomer.sent, zoomer.asked = now, 0, nil, nil, 0
 	zoomer.pending, zoomer.moving = false, true
+	if zoomer.once then zoomer.Once(now) end
 end
 
 local function StepZoom(elapsed)
@@ -2211,6 +2243,14 @@ local function StepZoom(elapsed)
 					zoomer.sent = speed
 				end
 			end
+		end
+		return
+	end
+	if zoomer.once then
+		zoomer.t = zoomer.t + elapsed
+		if zoomer.t >= zoomer.ends then
+			zoomer.moving, zoomer.sent = false, nil
+			ns.ReleaseSpeed(ZOOM_WHO, ZOOM_CVAR)
 		end
 		return
 	end

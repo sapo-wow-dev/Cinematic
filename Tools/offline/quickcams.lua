@@ -1,8 +1,9 @@
 -- Quick Cams (dev copy), offline, Lua 5.1 via Tools/offline/run.py:
 --   python -I Tools/offline/run.py Tools/offline/quickcams.lua < /dev/null
 -- Each move's key plays its camera script, pressing again sends it back, a
--- held key returns on release, one move over another replaces it, and the
+-- held key returns on release, one cam plays at a time, and the
 -- player copy has none of it. PASS or FAIL per check.
+-- luacheck: ignore 121 122 (stand-ins for the game's globals)
 
 local fails = 0
 local function Check(name, ok, detail)
@@ -32,7 +33,7 @@ local function Playing() return ns.QuickCamPlaying() end
 local function Press(id, down, wheel) ns.QuickCam(id, down, wheel) end
 local function Stop() ns.StopCameraScript() end
 
-Check("seven moves", #ns.QUICK_CAMS == 7, #ns.QUICK_CAMS)
+Check("eight moves", #ns.QUICK_CAMS == 8, #ns.QUICK_CAMS)
 for _, move in ipairs(ns.QUICK_CAMS) do
 	if move.id ~= "flyby" then
 		Press(move.id, true)
@@ -74,20 +75,95 @@ Check("Tap only stays when held", ended == 0 and Playing() == "back", ended)
 Stop()
 ns.db.quickBackKey = "both"
 
--- One over another.
+-- One cam at a time.
 Press("out", true)
 Press("spin", true)
-Check("a second move replaces the first", Playing() == "spin", Playing())
+Check("a second move does nothing", Playing() == "out", Playing())
+Press("flyby", true, true)
+Check("no fly-by over a cam", not ns.FlyByRunning())
 Stop()
 
--- The switches.
-ns.db.quickMovesOn = false
-Press("spin", true)
-Check("Moves tab off: its keys do nothing", Playing() == nil, Playing())
-Press("spin", true, true)
-Check("Moves tab off: the wheel still picks", Playing() == "spin", Playing())
+-- Every cam ends by itself: no wait longer than its hold; a held key's is
+-- capped, and tapped it returns after the hold.
+local function Longest(id, held)
+	local script
+	local realPlay = ns.PlayCameraScript
+	ns.PlayCameraScript = function(s, ...) script = s return realPlay(s, ...) end
+	Press(id, true, not held)
+	ns.PlayCameraScript = realPlay
+	local most, spins = 0, false
+	for _, step in ipairs(script.steps) do
+		if step.k == "wait" then most = math.max(most, step.secs) end
+		if step.k == "spin" then spins = true end
+	end
+	Stop()
+	return most, spins, script
+end
+for _, move in ipairs(ns.QUICK_CAMS) do
+	if move.id ~= "flyby" then
+		local most, spins = Longest(move.id)
+		Check(move.name .. " ends by itself", most <= 4 and not spins, most)
+	end
+end
+Check("a held key waits 30 sec at most", (Longest("back", true)) == 30)
+
+local timers, realAfter = {}, C_Timer.After
+C_Timer.After = function(secs, fn) timers[#timers + 1] = { secs = secs, fn = fn } end
+ended = 0
+Press("back", true)
+clock = clock + 0.1
+Press("back", false)
+Check("a tapped key is sent back after its hold", #timers == 1 and math.abs(timers[1].secs - 2.4) < 0.01,
+	timers[1] and timers[1].secs)
+timers[1].fn()
+Check("...then returns", ended == 1, ended)
 Stop()
-ns.db.quickMovesOn = true
+C_Timer.After = realAfter
+
+-- Reveal: never in (from 10 yards out to 20, no zoom first), never low.
+local _, _, reveal = Longest("reveal")
+Check("Reveal from 10 yards only pulls out", reveal.steps[1].k == "together" and reveal.steps[1].steps[1].to == 20
+	and #reveal.steps[1].steps == 2, reveal.steps[1].k)
+GetCameraZoom = function() return 3 end
+_, _, reveal = Longest("reveal")
+Check("Reveal from close by eases out to 8 first", reveal.steps[1].k == "zoom" and reveal.steps[1].to == 8)
+GetCameraZoom = function() return 30 end
+_, _, reveal = Longest("reveal")
+Check("Reveal from farther out doesn't come in", reveal.steps[1].steps[1].to == 30, reveal.steps[1].steps[1].to)
+GetCameraZoom = function() return 10 end
+ns.db.quickPortraitYards = 4
+local _, _, portrait = Longest("portrait")
+Check("nothing closer than 5 yards", portrait.steps[1].steps[2].to == 5, portrait.steps[1].steps[2].to)
+ns.db.quickPortraitYards = 5
+Check("your scroll ends a cam", reveal.rules.zoom == "stop")
+Check("a cam's zooms are asked once", reveal.oneZoom == true)
+
+-- A removed move: its key, the wheel's pick and its macro do nothing.
+ns.RemoveQuickCam("spin")
+Press("spin", true)
+Check("removed: its key does nothing", Playing() == nil, Playing())
+Press("spin", true, true)
+Check("removed: the wheel can't pick it", Playing() == nil and ns.QuickCamSpots()[1] == nil, Playing())
+ns.AddQuickCam("spin")
+Check("added back to its own spot", ns.QuickCamSpots()[1].id == "spin")
+ns.MoveQuickCam("spin", 3)
+local on = ns.QuickCamSpots()
+Check("moved onto another: they swap", on[3].id == "spin" and on[1].id == "out")
+ns.MoveQuickCam("spin", 8)
+on = ns.QuickCamSpots()
+Check("moved to the last spot: Portrait takes its place", on[8].id == "spin" and on[3].id == "portrait")
+ns.RemoveQuickCam("back")
+ns.AddQuickCam("back", 3)
+Check("added to the spot asked for", ns.QuickCamSpots()[3].id == "back")
+ns.db.quickSlot_hero = 3
+local count = 0
+for _ in pairs(ns.QuickCamSpots()) do count = count + 1 end
+Check("two saved on one spot: both still on the wheel", count == 7, count) -- (Portrait left as Look back took its spot)
+ns.ResetQuickCams()
+on = ns.QuickCamSpots()
+Check("reset: the first order, Portrait last", on[1].id == "spin" and on[7].id == "side" and on[8].id == "portrait")
+Check("Turnaround is the fly-by's name", on[4].id == "flyby" and on[4].name == "Turnaround", on[4].name)
+
 ns.db.quickCams = false
 Press("spin", true, true)
 Check("page off: nothing", Playing() == nil, Playing())
@@ -117,20 +193,18 @@ Check("the page opens", pageOk, pageErr)
 
 -- luacheck: ignore 111 112 113 121 122 (stand-ins for the game's globals, below)
 -- A macro's /click arrives as one release on the icon's own button: it plays,
--- again returns, whatever the key mode and with the Moves tab off.
+-- again returns, whatever the key mode.
 local function Click(name, down)
 	local button = _G[name]
 	button:GetScript("OnClick")(button, "LeftButton", down and true or false)
 end
-ns.db.quickMovesOn = false
 ended = 0
 Click("CinematicQuickBarBack")
-Check("a macro plays its move (Moves tab off)", Playing() == "back", Playing())
+Check("a macro plays its move", Playing() == "back", Playing())
 clock = clock + 1
 Click("CinematicQuickBarBack")
 Check("the macro again returns", ended == 1, ended)
 Stop()
-ns.db.quickMovesOn = true
 for _, move in ipairs(ns.QUICK_CAMS) do
 	Check(move.name .. " has its macro button", _G["CinematicQuickBar" .. move.button] ~= nil)
 end
@@ -163,13 +237,15 @@ Stick("Camera", 1, 0)
 Stick("Camera", 0, 0)
 Check("pushed right: the third move", Playing() == "out", Playing())
 Stop()
--- The eighth place is empty: letting go there plays nothing.
+-- An empty place (Portrait removed): letting go there plays nothing.
+ns.RemoveQuickCam("portrait")
 Click("CinematicQuickBarWheel")
 Stick("Camera", -0.7, 0.7)
 Stick("Camera", 0, 0)
 Check("an empty place: nothing, still up", frame:IsShown() and Playing() == nil, Playing())
 Click("CinematicQuickWheelCancel")
 Check("the stick's click closes it", not frame:IsShown() and Playing() == nil, Playing())
+ns.ResetQuickCams()
 -- Pushed already as it opens: that release is the camera's.
 push.len = 1
 Click("CinematicQuickBarWheel")
@@ -185,7 +261,7 @@ GetMacroIndexByName = function(name) return macros[name] and 1 or 0 end
 CreateMacro = function(name, icon, body) macros[name] = { icon = icon, body = body } return 1 end
 Check("a macro is made", ns.MakeQuickMacro("back") == true and macros["QCam Look back"] ~= nil)
 Check("its words and icon", macros["QCam Look back"].body == "/click CinematicQuickBarBack"
-	and macros["QCam Look back"].icon == "Ability_Rogue_Feint", macros["QCam Look back"].icon)
+	and macros["QCam Look back"].icon == "Ability_Vanish", macros["QCam Look back"].icon)
 for name in pairs(macros) do Check("name fits: " .. name, #name <= 16) end
 InCombatLockdown = function() return true end
 local made, why = ns.MakeQuickMacro("out")
@@ -195,53 +271,84 @@ CreateMacro = function() error("full") end
 made, why = ns.MakeQuickMacro("spin")
 Check("no free slot says so", made == false and why ~= nil, why)
 
--- The row on screen: off by default; on, unseen till the mouse is over it.
-Check("row off: not made", rawget(_G, "CinematicQuickRow") == nil)
-ns.db.quickRowOn = true
-ns.UpdateQuickRow()
-local row = _G.CinematicQuickRow
--- (The stand-in's GetAlpha keeps nothing: keep it here.)
-local alpha
-row.SetAlpha = function(_, a) alpha = a end
-ns.UpdateQuickRow()
-Check("row on: up and unseen", row:IsShown() and alpha == 0, alpha)
-Check("seven moves on it, not the wheel", _G.CinematicQuickRowSpin:IsShown() and not _G.CinematicQuickRowWheel:IsShown())
-local over = true
-row.IsMouseOver = function() return over end
+-- A macro picked up for a bar: made first, then on the cursor.
+CreateMacro = function(name, icon, body) macros[name] = { icon = icon, body = body } return 1 end
+local held
+PickupMacro = function(name) held = name end
+Check("dragged: the macro is made and held", ns.PickupQuickMacro("out") == true and held == "QCam Zoom out", held)
+InCombatLockdown = function() return true end
+held = nil
+Check("not dragged in a fight", ns.PickupQuickMacro("spin") == false and held == nil, held)
+InCombatLockdown = function() return false end
+
+-- The page's own state: the spots, the panel, the wheel's gap.
+local ui = ns.quickCamsUI
+Check("the page made its parts", ui ~= nil and #ui.spots == 8 and #ui.makers == 10)
+ui.draw()
+Check("all eight spots filled", ui.spots[8]:IsShown() and ui.spots[8].move.id == "portrait")
+ns.RemoveQuickCam("spin")
+ui.draw()
+Check("a removed cam: its empty spot offers it", ui.spots[1]:IsShown() and ui.spots[1].move == nil)
 local function Fire(frame_, script, ...) frame_:GetScript(script)(frame_, ...) end
-Fire(row, "OnEnter")
-Check("mouse over: seen", alpha == 1, alpha)
-over = false
-Fire(row, "OnLeave")
-Check("mouse off: unseen", alpha == 0, alpha)
-ns.db.quickMovesOn = false
+Fire(ui.spots[2], "OnClick", "RightButton")
+Check("right-click removes", ns.QuickCamSpots()[2] == nil)
+ns.ResetQuickCams()
+for i = 1, 8 do
+	local ok2, err2 = pcall(ui.select, ui.spots[i].move and ui.spots[i].move.id or "add", i)
+	Check("panel for spot " .. i, ok2, err2)
+end
+local okWheel, errWheel = pcall(ui.select, "wheel")
+Check("panel for the wheel", okWheel, errWheel)
+
+local okStop, errStop = pcall(ui.select, "stop")
+Check("panel for Stop", okStop, errStop)
+
+-- Fly-by wakes the sleeping orbit (it's what steps it), and Stop ends it.
+IsMouselooking = function() return false end
+IsMouseButtonDown = function() return false end
+ns.ClearMouseCameraHeld()
+ns.orbitFrame:SetScript("OnUpdate", nil)
+Press("flyby", true, true)
+Check("Fly-by starts", ns.FlyByRunning(), ns.QuickCamRunning())
+Check("Fly-by wakes the orbit", not ns.OrbitAsleep())
+Check("Stop ends a fly-by", ns.StopQuickCam() and not ns.FlyByRunning())
+
+-- Stop: nothing running, then a move sent back, then left where it is.
+Check("nothing running: Stop does nothing", ns.StopQuickCam() == false and ns.QuickCamRunning() == nil)
+Press("back", true, true)
+Check("a running cam is named", ns.QuickCamRunning() == "Look back", ns.QuickCamRunning())
 ended = 0
-local back = _G.CinematicQuickRowBack
-Fire(back, "OnMouseDown", "LeftButton")
-Check("its icon plays (Moves tab off)", Playing() == "back", Playing())
-clock = clock + 1
-Fire(back, "OnMouseUp", "LeftButton")
-Check("held on the icon: returns on release", ended == 1, ended)
+Check("Stop sends it back", ns.StopQuickCam() and ended == 1, ended)
+ns.StopQuickCam()
+Check("Stop again leaves it there", ended == 1 and Playing() == nil, Playing())
+
+-- The wheel's middle: lit only while a cam runs.
+local wheelFrame = _G.CinematicQuickWheelFrame
+Click("CinematicQuickBarWheel")
+Check("idle: no Stop button", not wheelFrame.stop:IsShown())
+Click("CinematicQuickBarWheel")
+Press("spin", true, true)
+Click("CinematicQuickBarWheel")
+Check("running: the Stop button shows", wheelFrame.stop:IsShown())
+local over = wheelFrame.stop.IsMouseOver
+wheelFrame.stop.IsMouseOver = function() return true end
+GetCursorPosition = function() return 0, 0 end
+Click("CinematicQuickBarWheel")
+Check("its macro again, not moved: closes, the cam plays on", not wheelFrame:IsShown()
+	and ns.QuickCamRunning() == "Spin", ns.QuickCamRunning())
+Click("CinematicQuickBarWheel")
+wheelFrame:GetScript("OnMouseUp")(wheelFrame)
+wheelFrame.stop.IsMouseOver = over
+Check("a click on it stops the cam", not wheelFrame:IsShown())
 Stop()
-ns.db.quickMovesOn = true
-ns.db.quickRowDrag = true
-ns.UpdateQuickRow()
-Check("placing it: seen", alpha == 1, alpha)
-Fire(back, "OnMouseDown", "LeftButton")
-Fire(back, "OnMouseUp", "LeftButton")
-Check("placing it: a click plays nothing", Playing() == nil, Playing())
-ns.db.quickRowDrag = false
-Fire(row, "OnEvent", "PLAYER_REGEN_DISABLED")
-Check("a fight hides it", not row:IsShown())
-Fire(row, "OnEvent", "PLAYER_REGEN_ENABLED")
-Check("back after it", row:IsShown())
-ns.db.quickCams = false
-Fire(row, "OnEnter")
-Check("page off: gone at the next mouse over", not row:IsShown())
-ns.db.quickCams = true
-ns.db.quickRowOn = false
-ns.UpdateQuickRow()
-Check("row off: hidden", not row:IsShown())
+ns.IsGamePadOn = function() return true end
+Press("back", true, true)
+ended = 0
+Click("CinematicQuickBarWheel")
+Click("CinematicQuickWheelCancel")
+Check("controller: the stick's click stops it", ended == 1 and not wheelFrame:IsShown(), ended)
+ns.IsGamePadOn = function() return false end
+Stop()
 
 local player = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", Install)
 Check("the player copy has none of it", player.QuickCam == nil and player.CreateQuickCamsPage == nil
