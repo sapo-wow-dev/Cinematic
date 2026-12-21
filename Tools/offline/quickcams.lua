@@ -315,6 +315,57 @@ local function Fire(frame_, script, ...) frame_:GetScript(script)(frame_, ...) e
 Fire(ui.spots[2], "OnClick", "RightButton")
 Check("right-click removes", ns.QuickCamSpots()[2] == nil)
 ns.ResetQuickCams()
+
+-- The page wheel: a whole slice clicks, and the highlight follows the mouse.
+do
+	ui.select("spin")
+	local face, at = ui.face, GetCursorPosition
+	face.IsMouseOver = function() return true end
+	face.GetCenter = function() return 0, 0 end
+	face.GetEffectiveScale = function() return 1 end
+	local alpha = 1 -- (the offline frames don't keep it)
+	ui.mark.SetAlpha = function(_, value) alpha = value end
+	ui.mark.GetAlpha = function() return alpha end
+	local function Point(place, far)
+		local angle = math.rad(90 - (place - 1) * 45)
+		GetCursorPosition = function() return far * math.cos(angle), far * math.sin(angle) end
+		face:GetScript("OnUpdate")(face, 0.01)
+	end
+	Point(3, 175)
+	Check("pointing at a slice highlights it", ui.hover:IsShown())
+	Check("the picked place dims meanwhile", ui.mark:GetAlpha() < 1, ui.mark:GetAlpha())
+	Fire(face, "OnMouseDown", "LeftButton")
+	Fire(face, "OnMouseUp", "LeftButton")
+	Check("a click out on the slice picks it", ui.selected() == ui.spots[3].move.id, ui.selected())
+	Check("both on one place: not dimmed", ui.mark:GetAlpha() == 1, ui.mark:GetAlpha())
+	Point(5, 175)
+	Fire(face, "OnMouseDown", "LeftButton")
+	Point(6, 175)
+	Fire(face, "OnMouseUp", "LeftButton")
+	Check("let go on another slice: nothing picked", ui.selected() == ui.spots[3].move.id, ui.selected())
+	Point(3, 20)
+	Check("the middle: no highlight", not ui.hover:IsShown() and ui.mark:GetAlpha() == 1)
+	Point(3, 900)
+	Check("off the ring: no highlight", not ui.hover:IsShown())
+	local last = ui.spots[8].move.id
+	Point(2, 175)
+	Fire(face, "OnMouseDown", "LeftButton")
+	Fire(face, "OnDragStart")
+	Point(8, 175)
+	Fire(face, "OnMouseUp", "LeftButton")
+	Fire(face, "OnDragStop")
+	Check("a slice dragged to another swaps", ns.QuickCamSpots()[2].id == last, ns.QuickCamSpots()[2].id)
+	Point(4, 175)
+	Fire(face, "OnMouseDown", "RightButton")
+	Fire(face, "OnMouseUp", "RightButton")
+	Check("right-click on a slice removes", ns.QuickCamSpots()[4] == nil)
+	face.IsMouseOver = function() return false end
+	face:GetScript("OnUpdate")(face, 0.01)
+	Check("mouse off the wheel: no highlight", not ui.hover:IsShown())
+	GetCursorPosition = at
+	ns.ResetQuickCams()
+end
+
 for i = 1, 8 do
 	local ok2, err2 = pcall(ui.select, ui.spots[i].move and ui.spots[i].move.id or "add", i)
 	Check("panel for spot " .. i, ok2, err2)

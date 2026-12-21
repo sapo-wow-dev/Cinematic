@@ -472,10 +472,15 @@ local function Round(frame, texture)
 	texture:AddMaskTexture(mask)
 end
 
--- The move in the direction (x, y) from the middle, y up (nil: an empty place).
-local function SlotToward(x, y)
+-- The place in the direction (x, y) from the middle, y up.
+local function Toward(x, y)
 	local step = 360 / SEGMENTS
-	local index = math.floor(((90 - math.deg(math.atan2(y, x))) % 360 + step / 2) / step) % SEGMENTS + 1
+	return math.floor(((90 - math.deg(math.atan2(y, x))) % 360 + step / 2) / step) % SEGMENTS + 1
+end
+
+-- The move there (nil: an empty place).
+local function SlotToward(x, y)
+	local index = Toward(x, y)
 	return shown[index] and index or nil
 end
 
@@ -913,7 +918,9 @@ function ns.CreateQuickCamsPage(kit)
 	face:SetPoint("TOPLEFT", 0, -20)
 	local across = WheelBack(face)
 	face:SetSize(across, across)
-	local pageArc = MakeArc(face)
+	-- The highlight on the picked place, and the one under the cursor.
+	local pageArc, hoverArc = MakeArc(face), MakeArc(face)
+	local marked, hovered, pressed
 	body:SetSize(across * SCALE + 10 + PANEL_W, WHEEL_H + 50)
 	local panel = Rounded(CreateFrame("Frame", nil, body), 18, PANEL)
 	panel:SetPoint("TOPLEFT", face, "TOPRIGHT", 10, 0)
@@ -959,20 +966,59 @@ function ns.CreateQuickCamsPage(kit)
 		return GetBindingText and GetBindingText(key) or key
 	end
 
+	-- The eight spots.
+	local spots = {}
+
+	-- The place whose slice of the ring is under the cursor, as the real wheel
+	-- aims (nil: off the ring, or nothing to click there).
+	local function Under()
+		if not face:IsMouseOver() then return end
+		local cx, cy = face:GetCenter()
+		if not cx then return end
+		local x, y = GetCursorPosition()
+		local scale = face:GetEffectiveScale()
+		x, y = x / scale - cx, y / scale - cy
+		local far = x * x + y * y
+		if far < DEAD_ZONE * DEAD_ZONE or far > across * across / 4 then return end
+		local index = Toward(x, y)
+		return spots[index]:IsShown() and index or nil
+	end
+
+	-- The picked place dims while the cursor points at another.
+	local function Dim() pageArc:SetAlpha(hovered and hovered ~= marked and 0.4 or 1) end
+	local function Hover(index)
+		if index == hovered then return end
+		hovered = index
+		AimArc(hoverArc, face, index)
+		Dim()
+	end
+	ns.SetOnUpdate(face, ns.Profiled("Quick cam page wheel", function() Hover(Under()) end),
+		function() Hover(nil) end)
+	face:SetScript("OnHide", function() pressed = nil Hover(nil) end)
+
 	local function Drop(from)
 		ghost:Hide()
 		dragging = nil
-		for i, spot in ipairs(ns.quickCamsUI.spots) do
-			if spot:IsShown() and spot:IsMouseOver() then
-				ns.MoveQuickCam(from, i)
-				break
-			end
-		end
+		local to = Under()
+		if to then ns.MoveQuickCam(from, to) end
 		Select(from)
 	end
 
-	-- The eight spots.
-	local spots = {}
+	-- A whole slice is its spot: click, right-click and drag anywhere on it.
+	face:EnableMouse(true)
+	face:RegisterForDrag("LeftButton")
+	face:SetScript("OnMouseDown", function() pressed = Under() end)
+	face:SetScript("OnMouseUp", function(_, button)
+		local i = pressed
+		pressed = nil
+		if i and i == Under() then spots[i]:GetScript("OnClick")(spots[i], button) end
+	end)
+	face:SetScript("OnDragStart", function()
+		local spot = pressed and spots[pressed]
+		pressed = nil -- (a drag is no click)
+		if spot then spot:GetScript("OnDragStart")(spot) end
+	end)
+	face:SetScript("OnDragStop", function() if dragging then Drop(dragging) end end)
 	for i = 1, SPOTS do
 		local spot = CreateFrame("Button", nil, face)
 		spot:SetSize(SIZE, SIZE)
@@ -1224,11 +1270,12 @@ function ns.CreateQuickCamsPage(kit)
 			spot.name:SetText(move and move.name or "")
 			spot.key:SetText(move and KeyText(move.action) or "")
 		end
-		local marked
+		marked = nil
 		for i = 1, SPOTS do
 			if (on[i] and on[i].id == sel) or (sel == "add" and addAt == i) then marked = i end
 		end
 		AimArc(pageArc, face, marked)
+		Dim()
 		local ring = sel == "wheel" and GOLD or STOP_IDLE.edge
 		hub.ring:SetVertexColor(ring[1], ring[2], ring[3])
 		help:SetText(moving and ("Pick a spot for %s."):format(byId[moving].name)
@@ -1305,9 +1352,9 @@ function ns.CreateQuickCamsPage(kit)
 		end
 		body:SetAlpha(ns.Setting("quickCams") and 1 or 0.4)
 	end
-	ns.quickCamsUI = { spots = spots, hub = hub, grab = grab, panel = panel, makers = makers, keys = keyPills,
+	ns.quickCamsUI = { face = face, mark = pageArc, hover = hoverArc, spots = spots, hub = hub,grab = grab, panel = panel, makers = makers, keys = keyPills,
 		emoteRows = emoteRows, emotes = emotePills, other = other, emoteList = emotes,
-		select = Select, draw = function() Draw() end } -- (Dev/QuickCamsTest.lua)
+		select = Select, draw = function() Draw() end, selected = function() return sel end } -- (Dev/QuickCamsTest.lua)
 
 	kit.OnReset(content, function() Draw() end)
 	canvas:SetScript("OnShow", kit.PageShown(function()

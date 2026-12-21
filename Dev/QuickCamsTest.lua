@@ -498,6 +498,37 @@ ns.TestKit.Define({
 				r:Sleep(1)
 			end
 		end },
+		-- (The page's wheel, with your own mouse: a slice clicks away from its
+		-- icon, and the highlight goes where you point.)
+		{ key = "pagehover", title = "the page wheel follows the mouse", run = function(r)
+			if not ns.OpenOptions or not ns.QuickCamSpots then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			ns.OpenOptions("Quick Cams")
+			r:Sleep(0.5)
+			local ui = ns.quickCamsUI
+			ui.select("spin")
+			local followed, onIcon, dimmed = false, false, false
+			local got = r:WaitFor("Move the mouse round the wheel, then click the NAME 'Reveal' (not its icon)",
+				{ buttons = { "Nothing happened" }, check = function()
+					if ui.hover:IsShown() then
+						followed = true
+						-- (Seen while the mouse is moving: it may be anywhere afterwards.)
+						if ui.mark:GetAlpha() < 1 then dimmed = true end
+					end
+					for _, spot in ipairs(ui.spots) do
+						if spot.move and spot.move.id == "reveal" and spot:IsMouseOver() then onIcon = true end
+					end
+					return ui.selected() == "reveal"
+				end })
+			r:Verdict(followed, "the highlight showed under the mouse")
+			r:Verdict(got ~= "button" and ui.selected() == "reveal",
+				("a click on the slice picks it: picked %s (mouse went over its icon: %s)"):format(
+					tostring(ui.selected()), tostring(onIcon)))
+			r:Verdict(dimmed, "pointing at another slice dimmed the picked one")
+			r:Shot("page wheel after the click", { behind = SettingsPanel })
+			ns.TestKit.CloseSettings()
+		end },
 		{ key = "drag", title = "an icon dragged to your bar", run = function(r)
 			if not ns.PickupQuickMacro then r:Skip("Cameras isn't loaded") return end
 			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end

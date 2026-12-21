@@ -17,7 +17,10 @@ Date: 2026-12-21. Runs: 14 (budget 3), 5 wasted. Ledger: Tools/tests/quick-cams.
   run 13 q2c07 quickcams moves flyby stop page emote greyed | why next-build | answers: Can a cam fire an emote on Forever, at the view, and do you stand up after Sit? Do the other cams grey on the wheel? Does the page's wheel art and its names look right? Do the drifting holds and the rebuilt Turnaround run clean? | forever DONE pass=46 fail=0 skip=0
   run 14 qb799 quickcams stop greyed smooth | why user-redo | answers: Stop halts at once; held key on Stop; only the running cam glows; no pause in Spin, turns back under 0.55 sec | forever DONE pass=12 fail=0 skip=0
 
+  run 15 q4f29 quickcams pagehover | why new-question | answers: does the mouse on a page wheel slice highlight it and a click on the name pick it | forever DONE pass=2 fail=1 (test-bug: read the mouse 0.3 s after the click; its shot shows the dimming working. The check now watches while the mouse moves, Dev/QuickCamsTest.lua `pagehover`)
+
 ## What went wrong
+- Run 15: a check read the user's mouse at one instant it never asked them to hold.
 - Run 14: Stop sent the cam back instead of stopping, and Spin paused then crept: both passed run 13, whose checks
   judged only that the cam ended.
 - Runs 1, 10, 11: a check judged the wrong thing (the history marks them test-bug).
