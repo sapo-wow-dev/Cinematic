@@ -22,7 +22,7 @@ local function Move(out, share)
 	if lost and share > 0 then zoomNow = out and 15 or 0 end
 end
 local function World(dt)
-	if not lost then zoomNow = math.max(0, math.min(15, zoomNow + drive * dt)) end
+	if not lost then zoomNow = math.max(0, math.min(15 * tonumber(cvars.cameraDistanceMaxZoomFactor), zoomNow + drive * dt)) end
 end
 
 local function Install()
@@ -555,6 +555,78 @@ Notch("CameraZoomIn")
 Check(ns.WheelDolly() == 0, ("a goal under a yard heading in is first person (%s)"):format(tostring(ns.WheelDolly())))
 Frames(60, 1 / 90)
 ns.db.wheelZoomStep, ns.db.wheelZoomRate = 1, 1
+
+-- Action (2026-12-21): a scroll goes to the next stop; the same way waits.
+Check(D.wheelZoomAction == false and D.wheelZoomPause == 1.5 and D.wheelZoomActionSpeed == 4
+	and D.wheelZoomBehind == 5 and D.wheelZoomMedium == 12 and D.wheelZoomFar == 22 and D.wheelZoomSkipFirst == false
+	and D.wheelZoomSkipMax == false, "defaults: Smooth picked, 1.5 s, speed 4, stops 5 / 12 / 22, all on")
+for _, key in ipairs({ "wheelZoomPause", "wheelZoomActionSpeed", "wheelZoomBehind", "wheelZoomMedium", "wheelZoomFar",
+	"wheelZoomSkipFirst", "wheelZoomSkipBehind", "wheelZoomSkipMedium", "wheelZoomSkipFar", "wheelZoomSkipMax" }) do
+	ns.db[key] = D[key]
+end
+ns.db.wheelZoomAction = true
+cvars.cameraDistanceMaxZoomFactor = "2.6" -- (39 yards, so Far's 22 is short of the farthest)
+local function Land() Frames(120, 1 / 90) return zoomNow end
+local function At(yards) return math.abs(zoomNow - yards) < 0.06 end
+Fresh(12)
+Notch("CameraZoomOut")
+Land()
+Check(At(22), ("Medium, a scroll out: Far (%.2f)"):format(zoomNow))
+-- A wild flick moves one stop; the same way waits out the pause.
+Fresh(5)
+Notch("CameraZoomOut", 8)
+Land()
+Check(At(12), ("eight notches from Behind: one stop (%.2f)"):format(zoomNow))
+now = now + 1
+Notch("CameraZoomOut")
+Land()
+Check(At(12), ("1 s later: still held (%.2f)"):format(zoomNow))
+now = now + 0.6
+Notch("CameraZoomOut")
+Land()
+Check(At(22), ("after 1.5 s: the next one (%.2f)"):format(zoomNow))
+-- The other way at once, and mid-move back to the stop it left.
+Notch("CameraZoomIn")
+Land()
+Check(At(12), ("the other way at once (%.2f)"):format(zoomNow))
+Fresh(12)
+Notch("CameraZoomOut")
+Frames(4, 1 / 90)
+Notch("CameraZoomIn")
+Land()
+Check(At(12), ("turned back mid-move: the stop it left (%.2f)"):format(zoomNow))
+-- A stop off is passed over; the ends stay put.
+ns.db.wheelZoomSkipMedium = true
+Fresh(5)
+Notch("CameraZoomOut")
+Land()
+Check(At(22), ("Medium off: Behind to Far (%.2f)"):format(zoomNow))
+ns.db.wheelZoomSkipMedium = false
+Fresh(5)
+Notch("CameraZoomIn")
+Land()
+Check(At(0), ("Behind, in: first person (%.2f)"):format(zoomNow))
+now = now + 10
+zooms = {}
+Notch("CameraZoomIn")
+Check(not ns.WheelDolly() and #zooms == 0, "first person, in: nothing")
+now = now + 10
+Notch("CameraZoomOut")
+Land()
+Check(At(5), ("first person, out: Behind, by the game's own zoom (%.2f)"):format(zoomNow))
+ns.db.wheelZoomPause = 0
+Fresh(5)
+Notch("CameraZoomOut")
+Land()
+Notch("CameraZoomOut")
+Land()
+Check(At(22), ("no pause: each notch a stop (%.2f)"):format(zoomNow))
+ns.db.wheelZoomPause, ns.db.wheelZoomAction = 1.5, false
+-- The page's dot, dragged: asks are for the change since the last one.
+zooms, zoomNow = {}, 8
+local sent = ns.WheelZoomShow(10)
+ns.WheelZoomShow(14, sent)
+Check(math.abs(Sum() - 6) < 1e-6, ("a dragged dot: 8 to 10 to 14, 6 yards asked (%.2f)"):format(Sum()))
 
 print(("%d passed, %d failed"):format(pass, fail))
 print(fail == 0 and "ALL PASS" or (fail .. " FAILED"))

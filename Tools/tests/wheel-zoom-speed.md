@@ -105,3 +105,12 @@ Clips measured frame by frame (2026-12-20, on-screen width, a rough distance rat
 Run 17 (qd65b, dollywheel, Forever, 14 pass 0 fail, errors +0): Glide Off one notch out 90% in 0.12 s, ended 13.02 for 13.00; Glide Off 3 quick notches in from 15, 90% 0.20 s, ended 0.00; the Glide 0.15 cases as q7159. Still there: into first person rests at 1.4 for about 0.1 s before 0.0. Not run: retail.
 
 The user, 2026-12-21, after playing with the Glide Off dolly: "Feels right". Reply draft rewritten for the dolly, not posted.
+
+Action Zoom (a second card on the tab, Tools/action-zoom-plan.md): built 2026-12-21, offline wheelzoom.lua and shoulderpage.lua pass. Run 18 q6913 (actionzoom, Forever) queued: stops, the pause, first person, the page.
+Run 18 q6913: 9 pass 2 fail. Both fails the test's: this character's farthest zoom is 15 yd (cameraDistanceMaxZoomFactor 1), so Far (22) lands at 15. The step now sets 2.6 for the run. Flick, pause, turn back, first person, the page: pass.
+
+## Reevaluation before run 19
+- Broke: run 18's step assumed the farthest zoom holds 22 yd; this character's is 15 (cameraDistanceMaxZoomFactor 1). The step now sets 2.6 itself.
+- Unknown: does a scroll from Medium land on Far (22) and from Far on the farthest? Does the dolly (Smooth and Action) work on retail? In a fight? Does dragging and clicking a dot work with a real cursor?
+- Covers: step actionzoom answers the first. Retail: runs qe12c, qb08c, q12bf wait for a retail login (Action is not queued there). A fight and a real cursor need the user's hands: not in this hands-off run; the drag and click are checked offline (shoulderpage.lua), and the user tries them after.
+Run 19 q518d: 10 pass 1 fail. Medium to Far 22.01 landed. The fail: Quick Cams (queued just before) had the farthest raised and gave 15 back at 13:08:57, over the step's 2.6. The step now waits for no hold first; not rerun.

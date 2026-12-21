@@ -12273,6 +12273,95 @@ if ns.TestKit then
 				ns.ApplyShoulderCam()
 				r:Verdict(GetCVar("cameraZoomSpeed") == speedWas, ("cameraZoomSpeed untouched: %s -> %s"):format(Text(speedWas), Text(GetCVar("cameraZoomSpeed"))))
 			end },
+			-- (Action, 2026-12-21: real notches go stop to stop, one a pause; and
+			-- its page, shot.)
+			{ key = "actionzoom", title = "Wheel Zoom Action: one stop a scroll, the pause, turning back, its page",
+				run = function(r)
+				local TAB = ns.WHEEL_ZOOM_TAB_KEY
+				if not (TAB and ns.WHEEL_ZOOM_STOPS and ns.SmoothZoomClick and ns.CallCameraFunction) then return r:Fail("no Action zoom in this build") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				for key, value in pairs({ shoulderCam = true, shoulderCamAlways = true, shoulderCamHeight = 0, [TAB] = true,
+					wheelZoomAction = true, wheelZoomPause = 1.5, wheelZoomActionSpeed = 4, wheelZoomBehind = 5,
+					wheelZoomMedium = 12, wheelZoomFar = 22, wheelZoomSkipFirst = false, wheelZoomSkipBehind = false,
+					wheelZoomSkipMedium = false, wheelZoomSkipFar = false, wheelZoomSkipMax = false,
+					outsideCineCameras = true, outsideCineShoulder = true }) do
+					r:Set(key, value)
+				end
+				local rateWas = GetCVar("cameraDistanceRateMult")
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				-- (Room for every stop: with the game's farthest at 15 yd, Far's 22
+				-- is the farthest, run q6913.)
+				-- (An earlier test's camera can still hold the farthest raised, and
+				-- gives yours back when it lets go, over ours: run q518d, Quick
+				-- Cams'. Waited out first.)
+				for _ = 1, 60 do
+					if not select(2, ns.ZoomMaxHolds()) then break end
+					r:Sleep(0.5)
+				end
+				local maxWas = GetCVar("cameraDistanceMaxZoomFactor")
+				r:Keep("cvar:cameraDistanceMaxZoomFactor", maxWas)
+				SetCVar("cameraDistanceMaxZoomFactor", "2.6")
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				local _, _, _, _, _, wheel = ns.SmoothZoomState()
+				r:Verdict(wheel == true, ("Wheel Zoom armed: %s"):format(Text(wheel)))
+				if wheel ~= true then return end
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				local zoomWas = Zoom()
+				local function To(yards)
+					SetCVar("cameraDistanceRateMult", "5")
+					local d = yards - Zoom()
+					if math.abs(d) >= 0.01 then ns.CallCameraFunction(d > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(d)) end
+					r:Sleep(1.6) -- (past the pause too)
+					SetCVar("cameraDistanceRateMult", tostring(rateWas or "1"))
+				end
+				local function Scroll(label, way, notches, want, wait)
+					local start = Zoom()
+					for _ = 1, notches do
+						ns.SmoothZoomClick(way == "out" and "CameraZoomOut" or "CameraZoomIn")
+						r:Sleep(0.04)
+					end
+					r:Sleep(wait or 0.8)
+					r:Verdict(math.abs(Zoom() - want) < 0.4, ("ACTION %s | %d notch %s from %.2f: at %.2f, for %.1f"):format(
+						label, notches, way, start, Zoom(), want))
+				end
+				To(12)
+				Scroll("one notch", "out", 1, 22)
+				To(5)
+				Scroll("a wild flick moves one stop", "out", 8, 12)
+				Scroll("still in the pause", "out", 1, 12, 0.3)
+				r:Sleep(1)
+				Scroll("after the pause", "out", 1, 22)
+				Scroll("the other way at once", "in", 1, 12)
+				To(5)
+				Scroll("in to first person", "in", 1, 0, 1.2)
+				r:Sleep(1)
+				Scroll("out of first person", "out", 1, 5, 1.2)
+				local far = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
+				To(22)
+				Scroll("Far to the farthest", "out", 1, far)
+				To(zoomWas)
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
+				ns.ApplyShoulderCam()
+				ns.OpenOptions("Shoulder Cam")
+				r:Sleep(0.5)
+				local page = ns.shoulderCamPage
+				if not page then return r:Fail("no Shoulder Cam page") end
+				page.Pick(page.WHEEL_ZOOM_TAB)
+				r:Sleep(0.5)
+				local tab = ns.wheelZoomTab
+				r:Verdict(tab.action:IsVisible() and not tab.smooth:IsVisible(), "Action picked: its settings only on the page")
+				r:Shot("Wheel tab, Action", { behind = SettingsPanel })
+				r:Set("wheelZoomAction", false)
+				tab.cards:Refresh()
+				r:Sleep(0.3)
+				r:Verdict(tab.smooth:IsVisible() and not tab.action:IsVisible(), "Smooth picked: its settings only")
+				r:Shot("Wheel tab, Smooth", { behind = SettingsPanel })
+				ns.TestKit.CloseSettings()
+				SetCVar("cameraDistanceMaxZoomFactor", tostring(maxWas))
+			end },
 			-- (Run q12bf: a drive toward first person ended at 0.76. The dolly's,
 			-- or does the game's own zoom stop there too? And what gets it in?)
 			{ key = "dollyfloor", title = "the closest zoom: the game's own against a drive, and what gets on into first person",

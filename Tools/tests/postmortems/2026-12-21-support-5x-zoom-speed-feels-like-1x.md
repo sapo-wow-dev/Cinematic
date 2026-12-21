@@ -20,6 +20,7 @@ Date: 2026-12-21. Runs: 13 (budget 3), 3 wasted. Ledger: Tools/tests/wheel-zoom-
 - Runs 1 and 5: Wheel Zoom was not armed on Forever (Cameras held to CineMode, the kit turns CineMode off), so the game's own scroll was timed and read as ours.
 - Run 7: stopped part way.
 - Not a run, the worst miss: after the dolly passed, the user judged it with Glide Off saved, which skipped it. They had never seen it.
+- The player's video was read as arrival time and distance, not as how the camera moves, so the first fix made quick scrolls go farther. The user had to say it was a "crazy fast dolly".
 
 ## What would have caught it before the run
 - A verdict that Wheel Zoom is armed, before any timing.
@@ -30,6 +31,7 @@ Date: 2026-12-21. Runs: 13 (budget 3), 3 wasted. Ledger: Tools/tests/wheel-zoom-
 - Dev/ShoulderCamTest.lua:12262, two cases with the user's own Glide Off.
 - Core.lua:5259, Camera speed over 1 drives at Glide Off too.
 - Memory note read-saved-settings-before-feel.
+- Memory note describe-video-motion-first: a video's motion is described next to ours and confirmed before building.
 
 ## Cause
 cause: setup

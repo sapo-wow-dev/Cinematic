@@ -12029,3 +12029,7 @@ L["the dropdowns have no [secs:n]"] = "las listas desplegables no tienen [secs:n
 -- What's new: the gains card
 L["Gains card"] = "Tarjeta de ganancias"
 L["One line at the bottom of the screen sums up what you got once you're done: loot, money, skill, reputation and experience. Off until you turn it on."] = "Una línea en la parte inferior de la pantalla resume lo que has conseguido cuando terminas: botín, dinero, habilidad, reputación y experiencia. Desactivada hasta que la actives."
+
+-- What's new: Action Zoom
+L["Action Zoom"] = "Zoom de acción"
+L["A new Wheel Zoom style where each scroll takes the camera to the next set distance, so you can't zoom all the way out by accident."] = "Un nuevo estilo de Zoom con rueda en el que cada giro lleva la cámara a la siguiente distancia fijada, para que no puedas alejarla del todo sin querer."

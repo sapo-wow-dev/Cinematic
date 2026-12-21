@@ -1,0 +1,110 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Wheel Zoom mock</title><style>
+body{margin:0;background:#0b0b0e;color:#f2eee6;font:14px "Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;padding:28px 12px}
+.panel{width:560px}
+h1{font:normal 26px Georgia,serif;margin:0 0 18px;text-align:center}
+.cards{display:flex;gap:14px}
+.card{flex:1;background:#17161a;border:2px solid transparent;border-radius:14px;padding:14px;cursor:pointer;text-align:center}
+.card.on{border-color:#e8b923;background:#1e1b14}
+.mini{position:relative;height:34px;margin:0 8px 8px}
+.mini i{position:absolute;top:16px;height:2px;left:0;right:0;background:#4a463d}
+.mini s{position:absolute;top:14px;width:6px;height:6px;border-radius:3px;background:#8b857a}
+.mini b{position:absolute;top:10px;width:14px;height:14px;margin-left:-7px;border-radius:5px;background:#e8b923}
+#m1 b{animation:glide 3s ease-in-out infinite alternate}
+#m2 b{animation:hop 4.5s cubic-bezier(.1,.9,.2,1) infinite}
+@keyframes glide{from{left:5%}to{left:95%}}
+@keyframes hop{0%,20%{left:5%}25%,45%{left:35%}50%,70%{left:65%}75%,95%{left:95%}}
+.box{background:#17161a;border-radius:14px;margin-top:14px;padding:6px 20px}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid #ffffff12}
+.row:first-child{border:0}
+input[type=range]{width:230px;accent-color:#e8b923}
+.seg{display:flex;background:#0b0b0e;border-radius:9px;padding:3px}
+.seg span{padding:4px 18px;border-radius:7px;cursor:pointer;color:#aaa49a}
+.seg span.on{background:#38342b;color:#fff}
+.sw{width:42px;height:24px;border-radius:12px;background:#38342b;position:relative;cursor:pointer}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:10px;background:#fff;transition:.2s}
+.sw.on{background:#e8b923}.sw.on::after{left:20px}
+#rail{position:relative;height:150px;margin:8px 0 4px;touch-action:none;user-select:none}
+#line{position:absolute;left:48px;right:30px;top:70px;height:4px;border-radius:2px;background:#38342b}
+#you{position:absolute;left:2px;top:54px;width:18px;text-align:center}
+#you::before{content:"";display:block;width:12px;height:12px;margin:0 auto;border-radius:6px;background:#6fb4ff}
+#you::after{content:"";display:block;width:18px;height:20px;border-radius:9px 9px 3px 3px;background:#6fb4ff}
+.stop{position:absolute;top:60px;width:70px;margin-left:-35px;text-align:center;cursor:pointer}
+.stop i{display:block;width:20px;height:20px;margin:0 auto;border-radius:10px;background:#f2eee6;border:2px solid #f2eee6;box-sizing:border-box}
+.stop.drag{cursor:grab}
+.stop b{display:block;font-weight:normal;font-size:12px;margin-top:10px}
+.stop small{display:block;color:#8b857a;font-size:11px}
+.stop.off i{background:#17161a;border-color:#4a463d}.stop.off b,.stop.off small{color:#5c574e}
+#cam{position:absolute;top:22px;width:26px;height:18px;margin-left:-13px;border-radius:5px;background:#e8b923;transition:left .18s cubic-bezier(.1,.9,.2,1)}
+#cam::before{content:"";position:absolute;left:-7px;top:4px;border:5px solid transparent;border-right:7px solid #e8b923;border-left:0}
+#wait{position:absolute;top:14px;height:3px;border-radius:2px;background:#e8b923;margin-left:-16px}
+.hide{display:none}
+.note{color:#6f6a61;font-size:12px;text-align:center;margin-top:16px}
+</style></head><body>
+<div class="panel">
+ <h1>Wheel Zoom</h1>
+ <div class="cards">
+  <div class="card" data-mode="smooth"><div class="mini" id="m1"><i></i><b></b></div>Smooth</div>
+  <div class="card on" data-mode="action"><div class="mini" id="m2"><i></i><s style="left:3%"></s><s style="left:34%"></s><s style="left:63%"></s><s style="left:93%"></s><b></b></div>Action</div>
+ </div>
+
+ <div id="action">
+  <div class="box">
+   <div id="rail"><div id="line"></div><div id="you"></div><div id="wait"></div><div id="cam"></div></div>
+  </div>
+  <div class="box">
+   <div class="row">Pause<div class="seg" id="pause"><span data-v="0.8">Short</span><span data-v="1.5" class="on">Normal</span><span data-v="2.5">Long</span></div></div>
+   <div class="row">Camera speed<input type="range" min="1" max="5" step="0.5" value="4"></div>
+  </div>
+ </div>
+
+ <div id="smooth" class="hide">
+  <div class="box">
+   <div class="row">Each notch<input type="range" min="0" max="10" step="0.5" value="1"></div>
+   <div class="row">Glide<input type="range" min="0" max="1" step="0.05" value="0"></div>
+   <div class="row">Camera speed<input type="range" min="1" max="5" step="0.5" value="4"></div>
+  </div>
+  <div class="box">
+   <div class="row">Faster when you scroll fast<div class="sw" id="fast"></div></div>
+   <div class="row hide" id="extra">Extra each notch<input type="range" min="0" max="10" step="0.5" value="2"></div>
+  </div>
+ </div>
+
+ <div class="note">Mock only, not on the in-game page: scroll over the line to try it, drag a middle dot to move it, click a dot to turn it off.</div>
+</div>
+<script>
+const MAX=39, stops=[{n:"First person",d:0},{n:"Behind",d:5},{n:"Medium",d:12},{n:"Far",d:22},{n:"Max",d:MAX}];
+const $=id=>document.getElementById(id), rail=$("rail"), cam=$("cam");
+let at=12, until=0, lockDir=0, pause=1.5, held=null;
+const px=d=>48+Math.sqrt(d/MAX)*(rail.clientWidth-78), dist=x=>Math.pow(Math.max(0,Math.min(1,(x-48)/(rail.clientWidth-78))),2)*MAX;
+stops.forEach((s,i)=>{
+ s.el=document.createElement("div"); s.el.className="stop"+(i>0&&i<4?" drag":""); s.el.innerHTML="<i></i><b></b><small></small>"; rail.appendChild(s.el);
+ s.el.onpointerdown=e=>{held={s,i,x:e.clientX,moved:false};rail.setPointerCapture(e.pointerId);e.preventDefault()};
+});
+rail.onpointermove=e=>{
+ if(!held||held.i===0||held.i===4)return; if(!held.moved&&Math.abs(e.clientX-held.x)<4)return;
+ held.moved=true; const i=held.i;
+ held.s.d=Math.max(stops[i-1].d+1,Math.min(stops[i+1].d-1,Math.round(dist(e.clientX-rail.getBoundingClientRect().left))));
+ held.s.off=false; at=held.s.d; draw();
+};
+rail.onpointerup=()=>{ if(held&&!held.moved){held.s.off=!held.s.off} held=null; draw() };
+rail.addEventListener("wheel",e=>{
+ e.preventDefault(); const dir=e.deltaY>0?1:-1, now=performance.now();
+ if(dir===lockDir&&now<until)return;
+ const on=stops.filter(s=>!s.off), next=dir>0?on.find(s=>s.d>at+.3):on.reverse().find(s=>s.d<at-.3);
+ if(!next)return; at=next.d; lockDir=dir; until=now+pause*1000; draw();
+},{passive:false});
+function draw(){
+ stops.forEach(s=>{s.el.style.left=px(s.d)+"px";s.el.classList.toggle("off",!!s.off);s.el.querySelector("b").textContent=s.n;
+  s.el.querySelector("small").textContent=s.d===0||s.d===MAX?"":s.d+" yd"});
+ cam.style.left=px(at)+"px"; $("wait").style.left=px(at)+"px";
+}
+(function tick(){const left=Math.max(0,(until-performance.now())/(pause*1000));$("wait").style.width=32*left+"px";requestAnimationFrame(tick)})();
+document.querySelectorAll(".card").forEach(c=>c.onclick=()=>{
+ document.querySelectorAll(".card").forEach(x=>x.classList.toggle("on",x===c));
+ ["smooth","action"].forEach(m=>$(m).classList.toggle("hide",m!==c.dataset.mode)); draw();
+});
+document.querySelectorAll("#pause span").forEach(b=>b.onclick=()=>{document.querySelectorAll("#pause span").forEach(x=>x.classList.toggle("on",x===b));pause=+b.dataset.v});
+$("fast").onclick=()=>{$("fast").classList.toggle("on");$("extra").classList.toggle("hide",!$("fast").classList.contains("on"))};
+draw();
+</script>
+</body></html>

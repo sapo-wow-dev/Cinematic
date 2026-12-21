@@ -72,6 +72,51 @@ Check(page.WHEEL_ZOOM_TAB == 5 and Find(wz, "wheelZoomStep") and Find(wz, "wheel
 Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:wheelzoom"] == false, "Wheel Zoom's tab off to start")
 -- (No paragraph under its header since 2026-12-17, the user: its words are the header's tip.)
 local wzt = ns.wheelZoomTab or {}
+-- (Its two cards: only the picked one's settings show.)
+do
+	local cards, on, was = wzt.cards, ns.db["tabOn:Shoulder Cam/page:wheelzoom"], ns.db.shoulderCam
+	local modes = ns.db.cameraModes
+	ns.db["tabOn:Shoulder Cam/page:wheelzoom"], ns.db.shoulderCam, ns.db.cameraModes = true, true, true
+	ns.db.wheelZoomAction = false
+	if cards then cards:Refresh() end
+	Check(cards and cards.smooth:IsShown() and not cards.action:IsShown(), "Smooth picked: its settings only")
+	if cards then cards.list[2]:GetScript("OnClick")(cards.list[2]) end
+	Check(cards and ns.db.wheelZoomAction == true and cards.action:IsShown() and not cards.smooth:IsShown(),
+		"the Action card clicked: Action's settings only")
+	if wzt.pause then wzt.pause.tiles[3]:GetScript("OnClick")(wzt.pause.tiles[3]) end
+	Check(ns.db.wheelZoomPause == 2.5, "Long: a 2.5 s pause")
+	-- (The pictures' and the line's own frames run; a dot dragged right goes
+	-- farther, short of the next one; clicked, off and on.)
+	if cards then
+		cards:GetScript("OnUpdate")(cards, 0.1)
+		local line = wzt.line
+		line:Refresh()
+		line:GetScript("OnUpdate")(line, 0.1)
+		local dot, x, cursor, show = line.dots[3], 100, GetCursorPosition, ns.WheelZoomShow -- luacheck: ignore 113
+		local getCVar, shown = GetCVar, {} -- luacheck: ignore 113
+		GetCVar = function(name) return name == "cameraDistanceMaxZoomFactor" and "2.6" or getCVar(name) end -- luacheck: ignore 111 121
+		ns.WheelZoomShow = function(yards) shown[#shown + 1] = yards return yards end
+		GetCursorPosition = function() return x * line:GetEffectiveScale() + (line:GetLeft() or 0), 0 end -- luacheck: ignore 111 121
+		local was3 = ns.db.wheelZoomMedium
+		dot:GetScript("OnMouseDown")(dot, "LeftButton")
+		x = 300
+		dot:GetScript("OnUpdate")(dot, 0.1)
+		dot:GetScript("OnMouseUp")(dot)
+		Check(ns.db.wheelZoomMedium > was3 and ns.db.wheelZoomMedium < ns.db.wheelZoomFar and shown[1] == ns.db.wheelZoomMedium
+			and ns.db.wheelZoomSkipMedium ~= true,
+			("Medium dragged out: %s yd, short of Far, the camera sent there"):format(tostring(ns.db.wheelZoomMedium)))
+		for _, want in ipairs({ false, true }) do
+			dot:GetScript("OnMouseDown")(dot, "LeftButton")
+			dot:GetScript("OnMouseUp")(dot)
+			Check((ns.db.wheelZoomSkipMedium ~= true) == want, "Medium clicked: " .. (want and "on" or "off"))
+		end
+		ns.db.wheelZoomMedium, ns.WheelZoomShow = was3, show
+		GetCursorPosition, GetCVar = cursor, getCVar -- luacheck: ignore 111 121
+	end
+	ns.db.wheelZoomAction, ns.db.wheelZoomPause = false, 1.5
+	ns.db["tabOn:Shoulder Cam/page:wheelzoom"], ns.db.shoulderCam, ns.db.cameraModes = on, was, modes
+	if cards then cards:Refresh() end
+end
 Check(wzt.tip and wzt.tip.searchTip and wzt.tip:GetScript("OnEnter") and true or false,
 	"Wheel Zoom's header has the tip, no paragraph under it")
 -- (Every slider reaches Off at its least, the user 2026-12-18; Camera speed reads Off at 1 too, the game's own.)

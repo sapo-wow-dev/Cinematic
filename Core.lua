@@ -616,6 +616,19 @@ local DEFAULTS = {
 	wheelZoomFast = true,     -- a notch while one is still far from done goes further
 	wheelZoomFastStep = 2,    -- ...this many yards more
 	wheelZoomRate = 1,        -- Camera speed: cameraDistanceRateMult around your scroll (1: the game's, nothing written)
+	-- Action (the tab's second card, 2026-12-21, the user: so a scroll can't go all
+	-- the way by accident): a scroll goes to the next stop, the next one waits.
+	wheelZoomAction = false,  -- the card picked (false: Smooth, the settings above)
+	wheelZoomPause = 1.5,     -- seconds before the same way moves on again
+	wheelZoomActionSpeed = 4, -- Camera speed there: the move takes 0.6 / this seconds
+	wheelZoomBehind = 5,      -- the middle stops' distances, yards
+	wheelZoomMedium = 12,
+	wheelZoomFar = 22,
+	wheelZoomSkipFirst = false, -- a stop turned off (first person, ..., the farthest)
+	wheelZoomSkipBehind = false,
+	wheelZoomSkipMedium = false,
+	wheelZoomSkipFar = false,
+	wheelZoomSkipMax = false,
 	headSwayStrength = 2,     -- test_cameraHeadMovementStrength
 	headSwayMoving = 1,       -- ...MovingStrength
 	headSwayStanding = 0.3,   -- ...StandingStrength (the game's)
@@ -5345,8 +5358,65 @@ do
 	-- ease alone did nothing you'd see at 1 yard a notch (run qa52a; a player,
 	-- 2026-12-20: 5 looked like 1).
 	zoomKeys.REACH = 0.1
+	-- Action: the stops, nearest first. at: yards (nil: the farthest).
+	zoomKeys.STOPS = {
+		{ skip = "wheelZoomSkipFirst", at = 0 },
+		{ skip = "wheelZoomSkipBehind", key = "wheelZoomBehind" },
+		{ skip = "wheelZoomSkipMedium", key = "wheelZoomMedium" },
+		{ skip = "wheelZoomSkipFar", key = "wheelZoomFar" },
+		{ skip = "wheelZoomSkipMax" },
+	}
+	ns.WHEEL_ZOOM_STOPS = zoomKeys.STOPS
+	-- A notch on Action: on to the next stop that way, from where the camera is.
+	-- More notches the same way wait wheelZoomPause from that move; the other way
+	-- acts at once, and mid-move goes back to the stop it left. Cost: a locked
+	-- notch a GetTime and two compares; a move five stops looked at, one
+	-- GetCameraZoom, one GetCVar, then the dolly's own; no garbage.
+	function zoomKeys.ActionNotch(out)
+		local db = ns.db
+		local at = GetTime()
+		if zoomKeys.actOut == out and at < zoomKeys.actUntil then return end
+		local now = GetCameraZoom()
+		local far = 15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1)
+		local goal
+		if zoomKeys.dollyTo and zoomKeys.dollyOut ~= out then goal = zoomKeys.actFrom end
+		if not goal then
+			for _, stop in ipairs(zoomKeys.STOPS) do
+				if db[stop.skip] ~= true then
+					local d = stop.at or math.min(tonumber(stop.key and db[stop.key]) or far, far)
+					if out and d > now + 0.5 then goal = d break end
+					if not out and d < now - 0.5 then goal = d end
+				end
+			end
+		end
+		if not goal then return end
+		zoomKeys.actOut, zoomKeys.actUntil = out, at + (tonumber(db.wheelZoomPause) or 1.5)
+		zoomKeys.actFrom = zoomKeys.dollyTo or now
+		zoomKeys.pending = 0
+		local speed = math.max(1, math.min(tonumber(db.wheelZoomActionSpeed) or 4, 5))
+		local time = 0.6 / speed
+		if speed > 1 then zoomKeys.RateOn(speed, time) end
+		-- (Out of first person the game's own zoom goes first.)
+		if now < 1 and out then
+			zoomKeys.DollyStop()
+			zoomKeys.settleTo = nil
+			local ask = ns.ZoomAsk(goal - now, goal - now)
+			if ask > 0 then CameraZoomOut(ask) end
+			return
+		end
+		return zoomKeys.DollyTo(goal, out, time)
+	end
+	-- (The page's stop line, a dot dragged: the camera goes where it says. from:
+	-- where the last call sent it, the game adding each ask to its own goal.)
+	function ns.WheelZoomShow(yards, from)
+		from = from or GetCameraZoom()
+		local d = yards - from
+		if d >= 0.05 then CameraZoomOut(d) elseif d <= -0.05 then CameraZoomIn(-d) end
+		return yards
+	end
 	function zoomKeys.Notch(out)
 		local db = ns.db
+		if db.wheelZoomAction then return zoomKeys.ActionNotch(out) end
 		-- (A drive under way: what's left is from the camera to where it's headed.)
 		local now = GetCameraZoom()
 		local left = zoomKeys.dollyTo and zoomKeys.dollyTo - now or zoomKeys.pending

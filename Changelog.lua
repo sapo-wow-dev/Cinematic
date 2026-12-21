@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-21", page = "Shoulder Cam", title = "Action Zoom",
+		text = "A new Wheel Zoom style where each scroll takes the camera to the next set distance, so you can't " ..
+			"zoom all the way out by accident." },
 	{ date = "2026-12-21", page = "Card Gains", title = "Gains card",
 		text = "One line at the bottom of the screen sums up what you got once you're done: loot, money, skill, " ..
 			"reputation and experience. Off until you turn it on." },

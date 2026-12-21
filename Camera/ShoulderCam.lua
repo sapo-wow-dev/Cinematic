@@ -6282,31 +6282,303 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 	-- slider: Each notch the game's own 1 yard, Glide the game's own zoom, Camera
 	-- speed the game's own speed (1, or less, writes nothing), Extra each notch none.)
 	local function Yards(value) return value <= 0 and L["Off"] or L["%.1f yards"]:format(value) end
-	local step = stack:Add(kit.Slider(host, "wheelZoomStep", L["Each notch"], 0, 10, 0.5, Yards), "slider")
+	-- (Two cards, Smooth and Action, 2026-12-21, the user: not a tick box. Only
+	-- the picked one's settings show: each set on a frame of its own, laid under
+	-- the cards. recordAs: Reset page counts them as this tab's.)
+	local cards = ns.BuildWheelZoomCards(host, kit, On)
+	stack:Add(cards, "check")
+	local function Part()
+		local part = CreateFrame("Frame", nil, host)
+		part:SetAllPoints(host)
+		part.recordAs = host.recordAs or host
+		local under = CreateFrame("Frame", nil, part)
+		under:SetSize(1, 1)
+		under:SetPoint("TOPLEFT", cards, "BOTTOMLEFT", 0, 0)
+		return part, kit.Stack(under, "check", true)
+	end
+	local smooth, action
+	smooth, stack = Part()
+	local actionStack
+	action, actionStack = Part()
+	local line, pause, speed = ns.BuildWheelZoomAction(action, actionStack, kit, On)
+	cards.smooth, cards.action = smooth, action
+	local step = stack:Add(kit.Slider(smooth, "wheelZoomStep", L["Each notch"], 0, 10, 0.5, Yards), "slider")
 	kit.Tooltip(step, L["How far one notch of the mouse wheel zooms. At Off, the game's own 1 yard."])
 	kit.GreyUnless(step, On)
-	local glide = stack:Add(kit.Slider(host, "wheelZoomGlide", L["Glide"], 0, 1, 0.05,
+	local glide = stack:Add(kit.Slider(smooth, "wheelZoomGlide", L["Glide"], 0, 1, 0.05,
 		function(value) return value <= 0 and L["Off"] or L["%.2f sec"]:format(value) end), "slider")
 	kit.Tooltip(glide, L["How long the camera takes to glide to each notch. At Off, the game's own zoom."])
 	kit.GreyUnless(glide, On)
 	-- (Camera speed, 2026-12-18, a player's report: the game's camera eases to
 	-- each zoom goal and Glide can't shorten that. 1 writes nothing.)
-	local rate = stack:Add(kit.Slider(host, "wheelZoomRate", L["Camera speed"], 0, 5, 0.5,
+	local rate = stack:Add(kit.Slider(smooth, "wheelZoomRate", L["Camera speed"], 0, 5, 0.5,
 		function(value) return value <= 1 and L["Off"] or L["%.1fx"]:format(value) end), "slider")
 	kit.Tooltip(rate, L["Higher zooms farther and faster when you scroll quickly. A single scroll stays fine. At Off (1 or less), the game's own."])
 	kit.GreyUnless(rate, On)
-	stack:Header(host, L["Scrolling fast"])
-	local fast = stack:Add(kit.Check(host, "wheelZoomFast", L["Faster when you scroll fast"],
+	stack:Header(smooth, L["Scrolling fast"])
+	local fast = stack:Add(kit.Check(smooth, "wheelZoomFast", L["Faster when you scroll fast"],
 		L["A notch soon after the last one goes further."], function(value)
 			ns.GetDB().wheelZoomFast = value
 			if ns.RefreshOptions then ns.RefreshOptions() end
 		end), "check")
 	kit.GreyUnless(fast, On)
-	local extra = stack:Add(kit.Slider(host, "wheelZoomFastStep", L["Extra each notch"], 0, 10, 0.5, Yards),
+	local extra = stack:Add(kit.Slider(smooth, "wheelZoomFastStep", L["Extra each notch"], 0, 10, 0.5, Yards),
 		"slider", 16)
 	kit.Tooltip(extra, L["How much further each notch goes when you scroll fast. At Off, none."])
 	kit.GreyUnless(extra, function() return On() and ns.GetDB().wheelZoomFast ~= false end)
-	ns.wheelZoomTab = { step = step, glide = glide, rate = rate, fast = fast, extra = extra, header = header, tip = tip, note = asideNote } -- (the tests: Find, r:Overlaps)
+	ns.wheelZoomTab = { step = step, glide = glide, rate = rate, fast = fast, extra = extra, header = header, tip = tip, note = asideNote,
+		cards = cards, line = line, pause = pause, speed = speed, smooth = smooth, action = action } -- (the tests: Find, r:Overlaps)
+	cards:Refresh()
+end
+
+-- A round dot of one color.
+local function WheelDot(parent, size, r, g, b, layer)
+	local dot = parent:CreateTexture(nil, layer or "ARTWORK")
+	dot:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+	dot:SetVertexColor(r, g, b)
+	dot:SetSize(size, size)
+	return dot
+end
+local function WheelBar(parent, w, h, r, g, b, a, layer)
+	local bar = parent:CreateTexture(nil, layer or "ARTWORK")
+	bar:SetColorTexture(r, g, b, a or 1)
+	bar:SetSize(w, h)
+	return bar
+end
+-- A tile to pick one of a few: dark, gold-edged when picked.
+local function WheelTile(parent, w, h, text)
+	local tile = CreateFrame("Button", nil, parent)
+	tile:SetSize(w, h)
+	local back = WheelBar(tile, w, h, 0.1, 0.1, 0.12, 0.9, "BACKGROUND")
+	back:SetAllPoints(tile)
+	local edges = {}
+	for i, at in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
+		{ "TOPRIGHT", "BOTTOMRIGHT" } }) do
+		local edge = WheelBar(tile, 2, 2, 0.91, 0.73, 0.14, 1, "BORDER")
+		edge:SetPoint(at[1])
+		edge:SetPoint(at[2])
+		edges[i] = edge
+	end
+	local words = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	words:SetText(text)
+	tile.words = words
+	function tile:Pick(on)
+		for _, edge in ipairs(edges) do edge:SetShown(on) end
+		back:SetColorTexture(on and 0.14 or 0.1, on and 0.12 or 0.1, on and 0.08 or 0.12, 0.9)
+		words:SetFontObject(on and "GameFontNormal" or "GameFontHighlight")
+	end
+	return tile
+end
+
+-- The two cards, each with its camera moving on its line: Smooth gliding,
+-- Action hopping from stop to stop. Cost: two SetPoints a frame while the tab
+-- is on screen, nothing otherwise.
+function ns.BuildWheelZoomCards(host, kit, On)
+	local row = CreateFrame("Frame", nil, host)
+	row:SetSize(440, 74)
+	local list = {}
+	for i, each in ipairs({ { false, L["Smooth"], L["Every notch of the wheel zooms a little."] },
+		{ true, L["Action"], L["A scroll goes to the next stop, and the one after waits."] } }) do
+		local card = WheelTile(row, 214, 74, each[2])
+		card:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) * 226, 0)
+		card.words:SetPoint("BOTTOM", card, "BOTTOM", 0, 12)
+		local rail = WheelBar(card, 170, 2, 0.35, 0.33, 0.29)
+		rail:SetPoint("TOP", card, "TOP", 0, -22)
+		if each[1] then
+			for stop = 0, 3 do
+				local dot = WheelDot(card, 7, 0.6, 0.57, 0.51, "OVERLAY")
+				dot:SetPoint("CENTER", rail, "LEFT", stop * 56.6, 0)
+			end
+		end
+		card.rail = rail
+		card.marker = WheelBar(card, 14, 10, 0.91, 0.73, 0.14, 1, "OVERLAY")
+		card.marker:SetPoint("CENTER", rail, "LEFT", 0, 0)
+		card.value = each[1]
+		card:SetScript("OnClick", function()
+			if not On() then return end
+			ns.GetDB().wheelZoomAction = each[1]
+			row:Refresh() -- (the cards and which settings show, at once)
+			if ns.RefreshOptions then ns.RefreshOptions() end
+		end)
+		kit.Tooltip(card, each[3])
+		card.searchLabel = each[2]
+		card.searchEdges = { top = card, bottom = card, left = card, right = card }
+		list[i] = card
+	end
+	local t = 0
+	row:SetScript("OnUpdate", function(_, elapsed)
+		t = (t + elapsed) % 6
+		-- (Smooth: there and back. Action: a quick hop, then a rest, four stops.)
+		local glide = 1 - math.abs(t / 3 - 1)
+		list[1].marker:SetPoint("CENTER", list[1].rail, "LEFT", glide * 170, 0)
+		local beat = t / 1.5
+		local from = math.floor(beat)
+		local part = math.min(1, (beat - from) / 0.12)
+		list[2].marker:SetPoint("CENTER", list[2].rail, "LEFT", ((from - 1 + part) % 4) * 56.6, 0)
+	end)
+	row.list = list
+	row.settingKey = "wheelZoomAction"
+	kit.RecordKey(host, "wheelZoomAction")
+	function row:Refresh()
+		local action = ns.GetDB().wheelZoomAction == true
+		for _, card in ipairs(list) do
+			card:Pick(card.value == action)
+			card:SetAlpha(On() and 1 or 0.4)
+		end
+		if self.smooth then self.smooth:SetShown(not action) end
+		if self.action then self.action:SetShown(action) end
+	end
+	kit.AddControl(row)
+	return row
+end
+
+-- Action's settings: the stops on a line out from you (drag a dot to set how
+-- far, the camera going there as you drag; click one to turn it off), the
+-- pause and the camera speed. Cost: while the line is on screen one
+-- GetCameraZoom and a SetPoint a frame.
+local WHEEL_STOP_WORDS = { L["First person"], L["Behind"], L["Medium"], L["Far"], L["Max"] }
+function ns.BuildWheelZoomAction(part, stack, kit, On)
+	local WIDTH, LEFT, SPAN, GAP = 440, 56, 344, 50
+	local line = CreateFrame("Frame", nil, part)
+	line:SetSize(WIDTH, 96)
+	local stops = ns.WHEEL_ZOOM_STOPS
+	local function Far() return 15 * math.max(1, tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1) end
+	local function Yards(i)
+		local stop = stops[i]
+		return stop.at or math.min(tonumber(stop.key and ns.GetDB()[stop.key]) or Far(), Far())
+	end
+	local function X(yards) return LEFT + math.sqrt(math.max(0, yards) / Far()) * SPAN end
+	local rail = WheelBar(line, SPAN, 4, 0.3, 0.28, 0.24)
+	rail:SetPoint("LEFT", line, "TOPLEFT", LEFT, -40)
+	local head = WheelDot(line, 12, 0.44, 0.71, 1)
+	head:SetPoint("CENTER", line, "TOPLEFT", 18, -32)
+	local body = WheelDot(line, 20, 0.44, 0.71, 1)
+	body:SetPoint("CENTER", line, "TOPLEFT", 18, -46)
+	local camera = WheelBar(line, 22, 14, 0.91, 0.73, 0.14, 1, "OVERLAY")
+	camera:SetPoint("CENTER", line, "TOPLEFT", LEFT, -14)
+	local dots, held = {}, nil
+	local function Lay()
+		local at = {}
+		for i = 1, #stops do at[i] = X(Yards(i)) end
+		-- (Never on top of each other, a short farthest zoom say.)
+		for i = #stops - 1, 2, -1 do at[i] = math.min(at[i], at[i + 1] - GAP) end
+		local db = ns.GetDB()
+		for i, dot in ipairs(dots) do
+			local on = db[stops[i].skip] ~= true
+			dot:ClearAllPoints()
+			dot:SetPoint("CENTER", line, "TOPLEFT", at[i], -40)
+			dot.ring:SetVertexColor(on and 0.95 or 0.35, on and 0.93 or 0.33, on and 0.9 or 0.29)
+			dot.hole:SetShown(not on)
+			dot.name:SetFontObject(on and "GameFontHighlightSmall" or "GameFontDisableSmall")
+			dot.yards:SetText(stops[i].key and L["%d yd"]:format(math.floor(Yards(i) + 0.5)) or "")
+		end
+	end
+	local function Drag(dot)
+		local scale = line:GetEffectiveScale()
+		local x = GetCursorPosition() / scale - (line:GetLeft() or 0)
+		if not held.moved and math.abs(x - held.x) < 4 then return end
+		held.moved = true
+		local i, db = dot.index, ns.GetDB()
+		if not stops[i].key then return end
+		local share = math.max(0, math.min(1, (x - LEFT) / SPAN))
+		local low = math.floor(Yards(i - 1)) + 1
+		local high = math.max(low, math.ceil(Yards(i + 1)) - 1)
+		local yards = math.max(low, math.min(high, math.floor(share * share * Far() + 0.5)))
+		if yards == db[stops[i].key] and db[stops[i].skip] ~= true then return end
+		db[stops[i].key], db[stops[i].skip] = yards, false
+		held.sent = ns.WheelZoomShow(yards, held.sent)
+		Lay()
+	end
+	local function Let(dot)
+		if not held then return end
+		local moved = held.moved
+		held = nil
+		dot:SetScript("OnUpdate", nil)
+		if not moved and On() then
+			local db = ns.GetDB()
+			db[stops[dot.index].skip] = db[stops[dot.index].skip] ~= true
+		end
+		Lay()
+	end
+	for i = 1, #stops do
+		local dot = CreateFrame("Button", nil, line)
+		dot:SetSize(28, 28)
+		dot.index = i
+		dot.ring = WheelDot(dot, 18, 1, 1, 1)
+		dot.ring:SetPoint("CENTER")
+		dot.hole = WheelDot(dot, 12, 0.08, 0.08, 0.1, "OVERLAY")
+		dot.hole:SetPoint("CENTER")
+		-- (The words on the line, not the little button: on it they were cut.)
+		dot.name = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		dot.name:SetPoint("TOP", dot, "CENTER", 0, -16)
+		dot.name:SetText(WHEEL_STOP_WORDS[i])
+		dot.yards = line:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		dot.yards:SetPoint("TOP", dot.name, "BOTTOM", 0, -2)
+		dot:SetScript("OnMouseDown", function(self, button)
+			if button ~= "LeftButton" or not On() then return end
+			held = { x = GetCursorPosition() / line:GetEffectiveScale() - (line:GetLeft() or 0) }
+			self:SetScript("OnUpdate", Drag)
+		end)
+		dot:SetScript("OnMouseUp", Let)
+		dot:SetScript("OnHide", function(self) held = nil self:SetScript("OnUpdate", nil) end)
+		kit.Tooltip(dot, stops[i].key and L["Drag to set how far this stop is. Click to turn it off or on."]
+			or L["Click to turn this stop off or on."])
+		dots[i] = dot
+	end
+	line:SetScript("OnUpdate", function()
+		local zoom = GetCameraZoom()
+		if type(zoom) == "number" then camera:SetPoint("CENTER", line, "TOPLEFT", X(math.min(zoom, Far())), -14) end
+	end)
+	line.dots = dots
+	line.searchLabel = L["Stops"]
+	line.searchEdges = { top = line, bottom = line, left = line, right = line }
+	for _, stop in ipairs(stops) do
+		kit.RecordKey(part, stop.skip)
+		if stop.key then kit.RecordKey(part, stop.key) end
+	end
+	function line:Refresh()
+		self:SetAlpha(On() and 1 or 0.4)
+		Lay()
+	end
+	kit.AddControl(line)
+	stack:Add(line, "check")
+
+	local pause = CreateFrame("Frame", nil, part)
+	pause:SetSize(WIDTH, 24)
+	local words = pause:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	words:SetPoint("LEFT", pause, "LEFT", 2, 0)
+	words:SetText(L["Pause"])
+	pause.tiles = {}
+	for i, each in ipairs({ { 0.8, L["Short"] }, { 1.5, L["Normal"] }, { 2.5, L["Long"] } }) do
+		local tile = WheelTile(pause, 78, 24, each[2])
+		tile:SetPoint("LEFT", pause, "LEFT", 150 + (i - 1) * 82, 0)
+		tile.words:SetPoint("CENTER")
+		tile.value = each[1]
+		tile:SetScript("OnClick", function()
+			if not On() then return end
+			ns.GetDB().wheelZoomPause = each[1]
+			pause:Refresh()
+		end)
+		kit.Tooltip(tile, L["How long before another scroll the same way moves on again."])
+		pause.tiles[i] = tile
+	end
+	pause.searchLabel = L["Pause"]
+	pause.searchEdges = { top = pause, bottom = pause, left = pause, right = pause }
+	pause.settingKey = "wheelZoomPause"
+	kit.RecordKey(part, "wheelZoomPause")
+	function pause:Refresh()
+		local now = tonumber(ns.GetDB().wheelZoomPause) or 1.5
+		self:SetAlpha(On() and 1 or 0.4)
+		for _, tile in ipairs(self.tiles) do tile:Pick(math.abs(tile.value - now) < 0.01) end
+	end
+	kit.AddControl(pause)
+	stack:Add(pause, "check")
+
+	local speed = stack:Add(kit.Slider(part, "wheelZoomActionSpeed", L["Camera speed"], 1, 5, 0.5,
+		function(value) return L["%.1fx"]:format(value) end), "slider")
+	kit.Tooltip(speed, L["How fast the camera gets to the next stop."])
+	kit.GreyUnless(speed, On)
+	return line, pause, speed
 end
 
 function ns.CreateShoulderCamPanel(kit)
