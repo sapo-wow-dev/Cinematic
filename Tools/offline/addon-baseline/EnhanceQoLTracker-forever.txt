@@ -1,0 +1,20 @@
+# version 13.31.0
+EnableMouse(false or a variable) in EnhanceQoLObjectiveTracker/QuestDetails.lua
+frame EQOL
+frame EQOL*
+frame EQOLObjectiveTrackerPanel
+frame EQOLTrackerBlockTemplate
+frame EQOLTrackerBonusBlockTemplate
+frame EQOLTrackerBonusProgressBarTemplate
+frame EQOLTrackerHeaderPopup
+frame EQOLTrackerItemButtonTemplate
+frame EQOLTrackerLineTemplate
+frame EQOLTrackerQuestAction
+frame EQOLTrackerQuestBlockTemplate
+frame EQOLTrackerQuestDetails
+frame EQOLTrackerQuestLineTemplate
+frame EQOLTrackerQuestProgressBarTemplate
+frame EQOLTrackerScenarioProgressBarTemplate
+frame EQOLTrackerTimerTemplate
+partial mouse handling in EnhanceQoLObjectiveTracker/Appearance.lua
+partial mouse handling in EnhanceQoLObjectiveTracker/Categories.lua

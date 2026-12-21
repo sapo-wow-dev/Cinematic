@@ -27,6 +27,7 @@ KNOWN_REPOS = {
     "betterblizzplates": "Bodify/BetterBlizzPlates",
     "daylightui": "dayightt/DaylightUI",
     "ellesmereui": "EllesmereGaming/EllesmereUI",
+    "enhanceqol": "R41z0r/EnhanceQoL",
     "elvui": "tukui-org/ElvUI",
     "flareui": "malkkav/FlareUI",
     "glass": "mixxorz/Glass",

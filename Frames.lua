@@ -10054,8 +10054,10 @@ do
 			tostring(focus.timers ~= nil), table.concat(keys, ","))
 	end
 	local SCENARIO = "scenario"
+	ns.questScenarioViews = {} -- (another tracker's scenario sections: Support/EnhanceQoLTracker.lua)
 	local function IsScenarioSection(section)
 		return section == _G.ScenarioObjectiveTracker or type(section.StageBlock) == "table"
+			or ns.questScenarioViews[section]
 	end
 	local FOCUS_FIND_TIME = 0.5 -- none of its quests found in the tracker by then: show the lot
 	-- (Kept lists of children, refilled each tick, not made anew: the
@@ -10516,6 +10518,27 @@ do
 		end
 		questGaps.Draw(tracker)
 		return found, sawQuests
+	end
+	-- The same walk for another addon's tracker built as the game's (modules
+	-- with usedBlocks), with its own Close the gaps copies, so neither takes
+	-- the other's down. walk(container, othersAlpha, timers, active) returns
+	-- whether a shown quest is in it, and the alpha it faded the others to
+	-- (1 with a search list up: the list is drawn on the game's tracker, so
+	-- another's is left as it is).
+	function ns.QuestFocusWalker()
+		local gaps, drawn = MakeQuestGaps(), {}
+		return function(container, othersAlpha, timers, active)
+			local mineGaps, mineDrawn = questGaps, drawnFocus
+			questGaps, drawnFocus = gaps, drawn
+			if focus.listed then othersAlpha = 1 end
+			local ok, found = pcall(ApplyFocus, container, othersAlpha, timers, active)
+			questGaps, drawnFocus = mineGaps, mineDrawn
+			if not ok then
+				geterrorhandler()(found)
+				return false, othersAlpha
+			end
+			return found, othersAlpha
+		end
 	end
 	local function Focus(questID)
 		if focus.search or focus.boxHold then return end -- (the search holds the tracker: UI/QuestSearch.lua)

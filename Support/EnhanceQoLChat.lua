@@ -144,3 +144,5 @@ ns.AddonKitExpect("EnhanceQoLChatSocial", "*.chatquickjoin", "*", "moved to its 
 ns.AddonKitExpect("EnhanceQoLChatSocial", "touch.ChatFrameMenuButton", "*", "moved to its toolbar slot")
 ns.AddonKitExpect("EnhanceQoLChatSocial", "touch.ChatFrameChannelButton", "*", "its toolbar replaces the channel button")
 ns.AddonKitExpect("EnhanceQoLChatSocial", "touch.QuickJoinToastButton", "*", "moved to its toolbar slot")
+ns.AddonKitExpect("EnhanceQoLChatSocial", "frame.chattts", "TextToSpeechButtonFrame.*", "parked in its hidden frame with the game's chat")
+ns.AddonKitExpect("EnhanceQoLChatSocial", "touch.TextToSpeechButtonFrame", "*", "parked in its hidden frame with the game's chat")

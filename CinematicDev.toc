@@ -89,6 +89,7 @@ Support\RareScanner.lua
 Support\Glass.lua
 Support\Chattynator.lua
 Support\EnhanceQoLChat.lua
+Support\EnhanceQoLTracker.lua
 Support\GamepadXIV.lua
 Support\ControllerForever.lua
 Support\Prat.lua
@@ -552,6 +553,7 @@ Dev\AddonClashTest.lua
 Dev\AddonFightTest.lua
 Dev\ControllerForeverFlickerTest.lua
 Dev\ControllerForeverSupportTest.lua
+Dev\EnhanceQoLTrackerSupportTest.lua
 Dev\AddonTest.lua
 Dev\EuiCooldownTest.lua
 Dev\BuffFadeTest.lua

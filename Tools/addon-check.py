@@ -57,10 +57,14 @@ EXTRA_PREFIXES = {
     "RXPGuides": ["RXP"],
     # (Folder totalRP3, frames TRP3_ToolbarFrame, TRP3_TargetFrame...)
     "totalRP3": ["TRP3_"],
+    # (Its frames: EQOLObjectiveTrackerPanel, EQOLTracker...)
+    "EnhanceQoLObjectiveTracker": ["EQOL"],
 }
 # Names a Support file mentions that are built in ways a text search can't
 # find (left out of check 1): "<Support file>": {names}.
 NOT_CHECKED = {
+    # (Views it names "EQOL" .. the game module's name.)
+    "EnhanceQoLTracker": {"EQOLScenarioObjectiveTracker", "EQOLChallengeObjectiveTracker"},
     # (Its party and raid frames' holders: its Group's name .. "Holder"
     # (DaylightUI_UnitFrames/Group.lua), "DaylightUIParty" / "DaylightUIRaid".
     # Seen made by the addon kit's rows stage, run qded2, 2026-11-25, v2.2.7.)

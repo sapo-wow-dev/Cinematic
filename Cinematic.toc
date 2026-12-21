@@ -92,6 +92,7 @@ Support\RareScanner.lua
 Support\Glass.lua
 Support\Chattynator.lua
 Support\EnhanceQoLChat.lua
+Support\EnhanceQoLTracker.lua
 Support\GamepadXIV.lua
 Support\ControllerForever.lua
 Support\Prat.lua
