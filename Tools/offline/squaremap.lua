@@ -7,7 +7,19 @@
 -- (UI/NodeSweep.lua), and the update moving Interface Recolor's off switch
 -- to the new page (Migrations.lua). Says PASS or FAIL per check.
 -- (Optional first argument: another .toc to load, to run it on older code.)
-local ns = dofile("Tools/offline/load.lua")("forever", arg and arg[1])
+-- (The stand-in's hooksecurefunc does nothing: one that hooks, as the game's,
+-- for the held-part checks. In place before any file takes it.)
+local ns = dofile("Tools/offline/load.lua")("forever", arg and arg[1], function()
+	_G.hooksecurefunc = function(object, name, fn)
+		if type(object) ~= "table" then return end -- (a global's: not needed here)
+		local was = object[name]
+		if type(was) ~= "function" then return end
+		rawset(object, name, function(...)
+			was(...)
+			fn(...)
+		end)
+	end
+end)
 
 local fails = 0
 local function Check(name, ok, detail)
@@ -133,6 +145,31 @@ db.minimapStyle = true
 db.mmHideZoom, db.mmHideDial = false, false
 Refresh()
 Check("rows off: still back", zoomIn.alpha == 1 and dial.alpha == 1)
+-- A held part against CineMode's fade (ns.SetFrameAlpha): our hook gives the
+-- frame a SetAlpha of its own, which must not read as a swapped no-op and be
+-- written round (a player's ticked dial came back most days, run q875b).
+local methods = {}
+function methods.SetAlpha(self, a) self.alpha = a end
+function methods.GetAlpha(self) return self.alpha end
+local held = setmetatable({ alpha = 1 }, { __index = methods })
+_G.MinimapCluster = { DielFrame = held }
+db.mmHideDial = true
+Refresh()
+Check("a metatable dial: hidden, with a SetAlpha of its own", held.alpha == 0 and rawget(held, "SetAlpha") ~= nil)
+ns.SetFrameAlpha(held, 1)
+Check("...the fade's full alpha leaves it hidden", held.alpha == 0, held.alpha)
+ns.SetFrameAlpha(held, 0.5)
+Check("...and its next write too", held.alpha == 0, held.alpha)
+db.mmHideDial = false
+Refresh()
+ns.SetFrameAlpha(held, 0.5)
+Check("unticked: the fade sets it again", held.alpha == 0.5, held.alpha)
+-- (A SetAlpha swapped for nothing, as Kaliel's Tracker's: still written round.)
+local swapped = setmetatable({ alpha = 1 }, { __index = methods })
+swapped.SetAlpha = function() end
+ns.SetFrameAlpha(swapped, 0.25)
+Check("a swapped no-op SetAlpha is still written round", swapped.alpha == 0.25, swapped.alpha)
+
 for _, case in ipairs({ { "gold", 0.93 }, { "black", 0 }, { "white", 1 } }) do
 	db.mmBorderColor = case[1]
 	Refresh()

@@ -90,10 +90,12 @@ local function SetHidden(texture, hide)
 			hooked[texture] = true
 			hooksecurefunc(texture, "SetAlpha", HideAgain)
 		end
+		ns.alphaHolds[texture] = true -- (CineMode's fade: not to be written round, Frames.lua)
 		HideAgain(texture)
 	elseif hidden[texture] then
 		local alpha = hidden[texture]
 		hidden[texture] = nil
+		ns.alphaHolds[texture] = false
 		texture:SetAlpha(type(alpha) == "number" and alpha or 1)
 	end
 end

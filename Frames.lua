@@ -508,6 +508,12 @@ end
 -- is a no-op, its own fades call the real one). Found once per frame, by the
 -- alpha not taking; frames without a SetAlpha of their own go straight there.
 -- (On ns, not a local: this file is at the 200 locals cap.)
+-- A frame we hooked ourselves to hold it at 0 (the Minimap page's Hide rows,
+-- an Addon Conflicts row) has a SetAlpha of its own too, and its alpha not
+-- taking is the hold working: never written round. Those files list theirs
+-- here, frame -> true while held, false once let go (the hook stays on). A
+-- player's ticked "Day and night dial" came back most days, run q875b.
+ns.alphaHolds = setmetatable({}, { __mode = "k" })
 do
 	local raw = setmetatable({}, { __mode = "k" }) -- frame -> the game's SetAlpha
 	function ns.SetFrameAlpha(frame, alpha)
@@ -517,7 +523,7 @@ do
 			return
 		end
 		frame:SetAlpha(alpha)
-		if set == nil and rawget(frame, "SetAlpha") ~= nil then
+		if set == nil and rawget(frame, "SetAlpha") ~= nil and ns.alphaHolds[frame] == nil then
 			local now = frame:GetAlpha()
 			local meta = getmetatable(frame)
 			local methods = meta and meta.__index
@@ -618,6 +624,8 @@ local function ReapplyIfChanged(entry)
 	end
 	local alpha = entry.frame:GetAlpha()
 	if (issecretvalue and issecretvalue(alpha)) or math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
+		-- (Held at 0 by us, ns.alphaHolds: nobody to put back, and no fight to count.)
+		if ns.alphaHolds[entry.frame] then return end
 		if not (issecretvalue and issecretvalue(alpha)) then
 			ns.framesResetWatch[entry] = true
 			-- (Counted: put back CLASH_PUTBACKS times in CLASH_WINDOW s, the

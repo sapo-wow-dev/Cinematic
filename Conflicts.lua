@@ -88,6 +88,7 @@ local function Hold(frame)
 		frame:EnableKeyboard(false)
 	end
 	held[frame] = had
+	ns.alphaHolds[frame] = true -- (CineMode's fade: not to be written round, Frames.lua)
 	Zero(frame)
 end
 
@@ -95,6 +96,7 @@ local function Release(frame)
 	local had = held[frame]
 	if not had then return end
 	held[frame] = nil
+	ns.alphaHolds[frame] = false
 	if had.mouse then frame:EnableMouse(true) end
 	if had.keyboard then frame:EnableKeyboard(true) end
 	applying = true

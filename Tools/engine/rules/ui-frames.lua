@@ -3036,4 +3036,18 @@ return {
     proof = "offline, build 1.60.1.71542's tables against 42 flights timed in game (Tools/offline/flightlengths.lua). In game: Lakeshire to Ironforge listed 2 hops and flew 357.2 s (qec69); Ironforge to Sentinel Hill (2 hops, one of the 42) said 279.4 s, flew 273.8 s, the departure card reading \"about 5 min\" (q91f3). Retail (q64d7, build 12.1.7.71586): stops and nodeIDs read, 57 of 66 routes list stops; Tranquillien to Sanctum of Light (2 hops) flew 89.4 s where the table's yards at 30.3 yd/s say 103.7 s (+16%); q4cd4 read the positions: cruise 29.9 yd/s, walked 2504 yd against the table's 3147, because the flight cuts straight past the middle stop (520 yd off the line) instead of its out-and-back loop. Retail's multi-hop rule is not known; the Forever rule (retrace within 100 yd) saves 202 yd of the 640. Not tested: a multi-hop route the rule was not tuned on; Horde routes; Frequent Flier",
     source = "Tools/tests/flight-estimate.md",
   },
+  {
+    id = "forever.frames.hooksecurefunc-leaves-a-field",
+    area = "frames",
+    clients = { "forever" },
+    api = { "hooksecurefunc", "rawget", "Frame:SetAlpha" },
+    when = "a method hooked on a frame with hooksecurefunc",
+    rule = "After hooksecurefunc(frame, \"SetAlpha\", fn) the frame has a SetAlpha field of its own (rawget(frame, \"SetAlpha\") ~= nil), the same as when an addon swaps the method. A field there does not tell a hook from a swapped method, and the metatable's SetAlpha goes round the hook.",
+    works = { "keep our own list of the frames we hooked to hold" },
+    fails = { "taking rawget(frame, \"SetAlpha\") ~= nil with an alpha that did not take as a swapped no-op" },
+    status = "tested",
+    tested = "2026-12-21",
+    proof = "run q875b (minimapsquare dialfade, diallogin): own SetAlpha false before the hook and true after; after a login and CineMode on and off the hooked dial and zone button read alpha 1",
+    source = "Frames.lua ns.SetFrameAlpha, Style/MinimapStyle.lua HidePart",
+  },
 }

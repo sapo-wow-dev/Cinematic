@@ -67,13 +67,49 @@ local function MapShot(r, label)
 	r:Shot(label)
 end
 
+-- The dial (or the zone button) as the game has it, and as CineMode's fade
+-- holds it: its alpha, whether its SetAlpha is a field of its own (a hook put
+-- there), and the fade's entry.
+local function PartLine(r, label, frame)
+	if type(frame) ~= "table" then return r:Log(label .. ": no frame") end
+	local entry
+	for _, one in ipairs(ns.managed) do
+		if one.frame == frame then entry = one break end
+	end
+	r:Log(("%s: alpha %s, own SetAlpha %s, managed %s, applied %s, base %s, CineMode %s"):format(label,
+		tostring(frame:GetAlpha()), tostring(rawget(frame, "SetAlpha") ~= nil), tostring(entry and entry.group),
+		tostring(entry and entry.applied), tostring(entry and entry.baseAlpha), tostring(ns.lastCinematic)))
+end
+local function HiddenParts(r, label, justLog)
+	local cluster = _G.MinimapCluster
+	local dial, zone = cluster.DielFrame, cluster.ZoneTextButton
+	PartLine(r, label .. ", dial", dial)
+	PartLine(r, label .. ", zone button", zone)
+	if justLog then return end -- (before the tick they show, rightly)
+	r:Verdict(dial:GetAlpha() == 0, label .. ": the day and night dial hidden")
+	r:Verdict(not zone or zone:GetAlpha() == 0, label .. ": the zone button hidden")
+end
+local function HideParts(r)
+	r:Set("styleGeneral", true)
+	r:Set("minimapStyle", true)
+	r:Set("handleMinimap", true)
+	r:Set("mmHideZoneBar", true)
+	r:Set("mmHideDial", true)
+	Apply()
+end
+local function NoDial()
+	local cluster = _G.MinimapCluster
+	return not (type(cluster) == "table" and cluster.DielFrame)
+end
+
 ns.TestKit.Define({
 	name = "minimapsquare",
 	key = "minimapSquareTest",
 	title = "Square minimap (Style > Minimap)",
 	about = "the Minimap page, then the square minimap on, its border, faded and back, round again; nothing to do",
 	settings = { "styleGeneral", "minimapStyle", "mmSquare", "mmSquareBorderSize", "mmBorderColor",
-		"mmHeaderInside", "mmScale", "mmHideZoom", "mmHideZoneBar", "mmHideDial", "mmButtons" },
+		"mmHeaderInside", "mmScale", "mmHideZoom", "mmHideZoneBar", "mmHideDial", "mmButtons", "handleMinimap" },
+	files = { "Style/MinimapStyle.lua", "Frames.lua" },
 	context = function()
 		local db = ns.db
 		return ("styleGeneral %s, minimapStyle %s, mmSquare %s, border %s size %s, shape %s, other minimap addons: %s"):format(
@@ -203,6 +239,8 @@ ns.TestKit.Define({
 			r:Verdict(math.abs((ns.MinimapPartsState().scale or 0) - 1) < 0.01, "back to 100%")
 		end },
 		{ key = "hide", title = "zoom buttons, zone bar and dial hidden, then back", run = function(r)
+			r:Set("styleGeneral", true) -- (run alone, the page may be off: q342f)
+			r:Set("minimapStyle", true)
 			r:Set("mmHideZoom", true)
 			r:Set("mmHideZoneBar", true)
 			r:Set("mmHideDial", true)
@@ -244,6 +282,35 @@ ns.TestKit.Define({
 			r:Verdict(RingAlpha() > 0, "the game's round ring back")
 			r:Verdict(edges == false, "border hidden")
 			MapShot(r, "round minimap again (map drawn, not blank)")
+		end },
+		-- (11-13, 2026-12-21: a player's ticked "Day and night dial" comes back
+		-- most days. Steps 1-10 are skipped when these are asked for alone.)
+		{ key = "dialfade", title = "hidden dial and zone bar through CineMode on and off", run = function(r)
+			if NoDial() then return r:Skip("no day and night dial on this client") end
+			HiddenParts(r, "before the tick", true)
+			HideParts(r)
+			HiddenParts(r, "right after the tick")
+			if not ns.TestSteps.Cine(r, true) then return end
+			PartLine(r, "CineMode on, dial", _G.MinimapCluster.DielFrame)
+			if not ns.TestSteps.Cine(r, false) then return end
+			HiddenParts(r, "after CineMode on and off")
+			CloseOptions()
+			r:Shot("minimap after CineMode on and off (no dial, no zone bar)", { behind = _G.MinimapCluster })
+		end },
+		{ key = "dialreload", title = "reload with them ticked", run = function(r)
+			if NoDial() then return r:Skip("no day and night dial on this client") end
+			HideParts(r)
+			r:WaitFor("Click Reload below", { check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "diallogin", title = "after login, then CineMode on and off", run = function(r)
+			if NoDial() then return r:Skip("no day and night dial on this client") end
+			r:Sleep(7)
+			HiddenParts(r, "after login")
+			r:Shot("minimap after login (no dial, no zone bar)", { behind = _G.MinimapCluster })
+			if not ns.TestSteps.Cine(r, true) then return end
+			if not ns.TestSteps.Cine(r, false) then return end
+			HiddenParts(r, "after login, CineMode on and off")
+			r:Shot("minimap after login and CineMode (no dial, no zone bar)", { behind = _G.MinimapCluster })
 		end },
 	},
 })
