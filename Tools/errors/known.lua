@@ -1849,6 +1849,24 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
     example = [[Interface/AddOns/Cinematic/FadeDetached.lua:68: attempt to compare local 'name' (a secret string value, while execution tainted by 'Cinematic')]],
     source = "a player log, v2.1.67, Forever, 2026-12-19 21:47:48 (bug B103)",
   },
+  {
+    id = "rollcard-look-switch-parts-missing",
+    status = "fixed",
+    title = "Ticking Classic in Roll Vision's Style tab threw, and the preview's update loop was turned off",
+    match = { all = { "RollWindow.lua", "a nil value" }, any = { "field 'qborder'", "field 'cast'" } },
+    why = {
+      call = "card.qborder:SetAtlas in FillCard and card.cast.style in BarColor, both nil",
+      caller = "the settings page drawing its preview again (Options.lua's refresh of its controls) right after rollLook changed",
+      path = "the card read the chosen style live, but its parts are only made by StyleCard, which waits for RefreshRollStyle's styleVersion; the page redraws its preview before that",
+      rule = "a settings control's click refreshes the page's controls before (and apart from) the setting's own Changed",
+      pattern = "parts made under one setting's value at styling time, used under its value read again at fill time; the offline check and the kit test both called RefreshRollStyle after every change, so neither saw the player's order",
+    },
+    dont = "Don't trust a styled-version number alone when a fill reads the look live: what decides which parts exist must itself force the restyle (FillCard's dressedClassic).",
+    fix = "2026-12-21: FillCard bumps styleVersion when Classic differs from what cards were dressed in; Tools/offline/rolllooks.lua 'switched to ... live'",
+    seen = { "2026-12-21" },
+    example = [[Interface/AddOns/CinematicDev/Visions/RollWindow.lua:1158: attempt to index field 'qborder' (a nil value)]],
+    source = "the user's log, Forever, 2026-12-21 11:01:20",
+  },
   -- Game code ------------------------------------------------------------
   {
     id = "privateaurasui-container-not-initialized",

@@ -240,6 +240,12 @@ off card over it (`ns.PageOffCardWanted`), a shot behind `SettingsPanel`.
 only ever opened the page with Style left out. The user: "checking the menu
 should be a common step in development".)
 
+**A new or changed setting on a page is changed by clicking its own control**,
+in the test (`box:Click()`) and offline by redrawing before the look's own
+refresh, never only by `r:Set` + a refresh call: the control redraws the page
+first. (2026-12-21: ticking Roll Vision's Classic box threw, after three
+runs that set the value in code had passed; Dev/RollLookTest.lua "switch".)
+
 ### Prove once, then leave it out
 
 Every user action (a Reload click, a "do you see it?" question, a shot to look

@@ -57,6 +57,11 @@ end
 -- defaults, whatever the page's set to). Colors as R, G, B keys.
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.rollStyle = true
+-- The card itself: "classic" (Emote Vision's Classic: burnt parchment in a worn
+-- metal rim, the rows on a tray, the game's loot-roll icons and cast bar), or
+-- "plain" (the card as it was: rollPanel, rollBarTexture...). Who had Cinematic
+-- before Classic keeps plain (Migrations.lua). Tools/roll-vision-art-plan.md.
+DEFAULTS.rollLook = "classic"
 DEFAULTS.rollPanel = "rounded"     -- cards on: "rounded" (the game's roll frame's edge), "flat" (a thin line), "none"
 DEFAULTS.rollAlpha = 0.88          -- ...their background's opacity
 DEFAULTS.rollDensity = "roomy"     -- player rows: "roomy" or "compact"
@@ -82,6 +87,38 @@ local function Look()
 	return ns.StyleLook("rollStyle")
 end
 local styleVersion = 1 -- (one more each time the look changes: cards and rows put in it again)
+local dressedClassic -- (the style, Classic or not, they were last dressed in: FillCard)
+
+-- The game's art Classic is made of, asked once: the loot history's atlases,
+-- and Emote Vision's rim and parchment (EmoteVision.lua, the same Visions
+-- module). Without them, plain.
+local ATLASES = { "lootroll-icon-need", "lootroll-icon-greed", "lootroll-icon-transmog", "lootroll-icon-pass",
+	"lootroll-icon-checkmark", "lootroll-pendingdot" }
+local artInfo -- ([atlas] = its info; false: not on this client)
+local function Art()
+	if artInfo ~= nil then return artInfo end
+	artInfo = false
+	local Get = C_Texture and C_Texture.GetAtlasInfo
+	if not (Get and ns.EmoteCardBack and ns.EmoteArtOk(ns.EMOTE_WORN) and ns.EmoteArtOk(ns.EMOTE_BACKS.parchment)) then
+		return artInfo
+	end
+	local found = {}
+	for _, name in ipairs(ATLASES) do
+		found[name] = Get(name)
+		if not found[name] then return artInfo end
+	end
+	artInfo = found
+	return artInfo
+end
+function ns.RollArtForget() artInfo = nil end -- (Tools/offline/rolllooks.lua)
+
+-- Whether the cards are Classic now. (The page off goes by the defaults:
+-- whoever had Cinematic before Classic keeps plain there too.)
+local function Classic(look)
+	if look.rollLook ~= "classic" or not Art() then return false end
+	return not (ns.db and ns.db.rollLookOldDefault and not ns.StyleOn("rollStyle"))
+end
+ns.RollClassic = function() return Classic(Look()) end -- (the Style page: its plain-only rows)
 
 -- The text's font: its own file unless the client's language needs the
 -- game's (Cyrillic, Korean, Chinese names: boxes in the others).
@@ -404,6 +441,12 @@ local CROWN = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
 -- The game hands over every number at once (when all have picked, or time's
 -- up): they're revealed one by one, lowest first, the winner last.
 local REVEAL_GAP = 0.35
+-- Classic: how far its rows and lines sit in from the card's edge (inside the
+-- rim), its item's corner, and the quality borders round the item's icon.
+local CLASSIC_X = 10
+local CLASSIC_ICON_X, CLASSIC_ICON_Y = 11, 9
+local CAST_PLAIN = {} -- (ns.EmoteCastBar's "no cast bar": takes it off)
+local QUALITY_BORDER = { [0] = "white", "white", "green", "blue", "purple", "orange", "artifact", "heirloom" }
 
 local window
 local DismissCard, DragStack, RemoveDrop, FindDrop, Layout -- (below: they need the window's insides)
@@ -415,9 +458,25 @@ local dismissed = {} -- drops whose window was closed by hand mid-roll: not brou
 local waiting = {} -- drops of a Winner quality seen while rolling: a panel once they're won
 local RollPicks -- (Picks, below: a drop's picks as one log line)
 
-local function SetStateIcon(texture, state)
+local CLASSIC_ICON = { [NEED] = "lootroll-icon-need", [NEED_OFF] = "lootroll-icon-need",
+	[GREED] = "lootroll-icon-greed", [TRANSMOG] = "lootroll-icon-transmog", [PASS] = "lootroll-icon-pass" }
+-- (Only as it changes: Layout runs ten times a second while a roll's on.)
+local function SetStateIcon(texture, state, classic, size)
+	if texture.state == state and texture.classic == classic and texture.size == size then return end
+	texture.state, texture.classic, texture.size = state, classic, size
+	local atlas = classic and CLASSIC_ICON[state]
+	texture:SetSize(size, size)
 	texture:SetDesaturated(false)
 	texture:SetVertexColor(1, 1, 1)
+	if atlas then
+		local info = artInfo[atlas]
+		texture:SetAtlas(atlas)
+		-- (The art isn't square: its own shape, as wide as the row's icon.)
+		texture:SetSize(size, size * (info.height or 1) / (info.width or 1))
+		if state == NEED_OFF then texture:SetVertexColor(0.65, 0.75, 1) end
+		return
+	end
+	texture:SetTexCoord(0, 1, 0, 1) -- (an atlas's left on it)
 	if state == TRANSMOG and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(TRANSMOG_ATLAS) then
 		texture:SetAtlas(TRANSMOG_ATLAS)
 	elseif state == NEED or state == NEED_OFF then
@@ -496,8 +555,37 @@ local function Panel(frame)
 	return border
 end
 
--- A panel's look: its background's opacity, the rounded edge or a flat line, or neither.
-local function StylePanel(frame, look)
+-- Classic's backing on frame: the parchment (or the tray's) and, on the card,
+-- the worn rim, on a child under the frame's own pieces. Textures made once.
+local function Backing(frame, key, below, kind, rim)
+	local art = frame[key]
+	if not art then
+		art = CreateFrame("Frame", nil, frame)
+		art:SetFrameLevel(math.max(0, (frame:GetFrameLevel() or 2) - below))
+		frame[key] = art
+		if rim then art:SetAllPoints() end
+	end
+	art:Show()
+	if rim then ns.EmoteWornEdge(art, true) end
+	ns.EmoteCardBack(art, kind)
+	return art
+end
+
+-- A panel's look: its background's opacity, the rounded edge or a flat line, or neither;
+-- Classic: its own art in their place (kind: the parchment to use).
+local function StylePanel(frame, look, kind)
+	if Classic(look) then
+		frame.bg:Hide()
+		frame.outer:Hide()
+		frame.border:Hide()
+		frame.flat:Hide()
+		ns.HideThemeSlice(frame)
+		if frame.themeOrnament then frame.themeOrnament:Hide() end
+		Backing(frame, "art", 2, kind or "parchment", true)
+		return
+	end
+	if frame.art then frame.art:Hide() end
+	if frame.themeOrnament then frame.themeOrnament:Show() end
 	local panel = look.rollPanel
 	frame.bg:SetShown(panel ~= "none")
 	local back, edge = ns.ThemePanel() -- (the style theme's panel)
@@ -632,9 +720,21 @@ end
 -- A row in the look: its height, text, and the pick as an icon or a word.
 local function StyleRow(row, look)
 	row.styled = styleVersion
+	local classic = Classic(look)
+	row:SetWidth(classic and CARD_W - 2 * CLASSIC_X or CARD_W - 2 * INSET + 4)
+	if classic then
+		row.crown:SetAtlas("lootroll-icon-checkmark")
+	else
+		row.crown:SetTexCoord(0, 1, 0, 1)
+		row.crown:SetTexture(CROWN)
+	end
+	if row.dots then
+		for _, dot in ipairs(row.dots) do dot:Hide() end
+	end
 	local height = RowHeight(look)
 	row:SetHeight(height)
 	row.icon:SetSize(height - 2, height - 2)
+	row.icon.state = nil -- (its atlas's shape set again)
 	for _, text in ipairs({ row.name, row.roll, row.pick }) do StyleText(text, look) end
 	local words = look.rollPicks == "words"
 	row.icon:SetShown(not words)
@@ -672,6 +772,8 @@ end
 local function NewCard(index, parent)
 	local card = CreateFrame("Button", nil, parent or window)
 	card:SetWidth(CARD_W)
+	-- (Room under it for Classic's parchment and tray.)
+	card:SetFrameLevel(((parent or window):GetFrameLevel() or 1) + 3)
 	card.border = Panel(card) -- (coloured as its item's quality, as the game's roll frames are)
 	card.wash = card:CreateTexture(nil, "BACKGROUND", nil, -1)
 	card.wash:SetPoint("TOPLEFT", RIM, -RIM)
@@ -733,6 +835,7 @@ local function NewCard(index, parent)
 		DragStack(card)
 		card.dock = DockButton(card, close) -- (shown on the top panel only: Layout)
 	end
+	card.close = close
 	card.rows = {}
 	-- Hovering the icon shows the item; shift-click links it, as the game's item buttons do.
 	card.hover = CreateFrame("Button", nil, card)
@@ -770,14 +873,54 @@ end
 local function StyleCard(card, look)
 	card.styled = styleVersion
 	StylePanel(card, look)
-	card.wash:SetShown(look.rollPanel ~= "none")
+	local classic = Classic(look)
+	card.wash:SetShown(not classic and look.rollPanel ~= "none")
+	card.frame:ClearAllPoints()
+	card.frame:SetPoint("TOPLEFT", classic and CLASSIC_ICON_X or INSET + 1,
+		classic and -CLASSIC_ICON_Y or -INSET + 1)
+	card.itemSmall:ClearAllPoints()
+	card.itemSmall:SetPoint("TOPLEFT", classic and CLASSIC_X + 4 or INSET + 2, classic and -(INSET + 4) or -INSET)
+	card.close:ClearAllPoints()
+	card.close:SetPoint("TOPRIGHT", classic and -8 or -5, classic and -8 or -5)
+	-- (Both item lines' right ends: Layout's again, by the look's room.)
+	card.dockTop = nil
+	local right = -(INSET + 20 + (classic and 4 or 0))
+	card.item:SetPoint("RIGHT", card, "RIGHT", right, 0)
+	card.itemSmall:SetPoint("RIGHT", card, "RIGHT", right, 0)
+	card.passed:SetWidth(CARD_W - 2 * (classic and CLASSIC_X + 4 or INSET))
+	local top = classic and -(HEAD + 1) or -(HEAD - 3)
+	card.track:ClearAllPoints()
+	card.track:SetPoint("TOPLEFT", classic and CLASSIC_X or INSET, top)
+	card.track:SetPoint("TOPRIGHT", classic and -CLASSIC_X or -INSET, top)
+	-- (The cast bar off first: the plain bar's height and fill are set below.)
+	if card.cast and card.cast.barFill then ns.EmoteCastBar(card.cast, CAST_PLAIN) end
+	card.castR = nil
+	if classic then
+		card.cast = card.cast or { front = card, bar = card.bar, style = {},
+			barWidth = CARD_W - 2 * CLASSIC_X - 2 }
+		local tray = card.tray
+		if not tray then
+			tray = Backing(card, "tray", 1, "trayRoll")
+			tray.top = nil
+		else
+			ns.EmoteCardBack(tray, "trayRoll")
+		end
+		if not card.qborder then
+			card.qborder = card:CreateTexture(nil, "OVERLAY")
+			card.qborder:SetSize(ICON + 8, ICON + 8)
+			card.qborder:SetPoint("CENTER", card.frame)
+		end
+	else
+		if card.tray then card.tray:Hide() end
+		if card.qborder then card.qborder:Hide() end
+	end
 	for _, text in ipairs({ card.item, card.itemSmall, card.status, card.passed }) do StyleText(text, look) end
 	local height = look.rollBarHeight
 	card.track:SetHeight(height + 2)
 	card.track:SetColorTexture(0, 0, 0, tonumber(look.rollBarGround) or 0.6)
 	card.bar:SetHeight(height)
 	-- (Flat, or the game's: a color of its own, BarColor's; else the texture, tinted.)
-	if look.rollBarTexture == "flat" or not ns.SetStyleTexture(card.bar, look.rollBarTexture) then
+	if classic or look.rollBarTexture == "flat" or not ns.SetStyleTexture(card.bar, look.rollBarTexture) then
 		card.bar:SetVertexColor(1, 1, 1, 1) -- (BarColor's colour texture, untinted)
 	end
 end
@@ -789,11 +932,55 @@ local function BarColor(card, look, r, g, b)
 	elseif look.rollBarColor == "custom" then
 		r, g, b = look.rollBarR, look.rollBarG, look.rollBarB
 	end
+	if Classic(look) then
+		-- (The cast bar tinted: dressed again only as the color changes.)
+		if card.castR ~= r or card.castG ~= g or card.castB ~= b then
+			card.castR, card.castG, card.castB = r, g, b
+			local style = card.cast.style
+			style.castColor = style.castColor or {}
+			style.bar = style.castColor
+			style.castColor[1], style.castColor[2], style.castColor[3] = r, g, b
+			ns.EmoteCastBar(card.cast, style)
+			if not card.cast.barFill then card.bar:SetHeight(look.rollBarHeight) end -- (no cast art: a line)
+		end
+		return
+	end
 	if look.rollBarTexture ~= "flat" and ns.StyleTexturePath(look.rollBarTexture) then
 		card.bar:SetVertexColor(r, g, b, 0.9)
 	else
 		card.bar:SetColorTexture(r, g, b, 0.9)
 	end
+end
+
+-- The time left's bar with left (1 whole, 0 gone) of its width.
+local function Drain(card, left)
+	if card.cast and card.cast.barFill then
+		ns.EmoteDrain(card.cast, left)
+	else
+		card.bar:SetWidth(math.max(1, (CARD_W - 2 * INSET - 2) * left))
+	end
+end
+
+-- Still choosing, Classic: the game's pending dots in the icon's place, one to
+-- three (count; nil: none). Made the first time a row needs them.
+local function PendingDots(row, count)
+	if not count then
+		if row.dots then
+			for _, dot in ipairs(row.dots) do dot:Hide() end
+		end
+		return
+	end
+	if not row.dots then
+		row.dots = {}
+		for i = 1, 3 do
+			local dot = row:CreateTexture(nil, "ARTWORK")
+			dot:SetAtlas("lootroll-pendingdot")
+			dot:SetSize(4, 4)
+			dot:SetPoint("LEFT", 4 + (i - 1) * 5, 0)
+			row.dots[i] = dot
+		end
+	end
+	for i, dot in ipairs(row.dots) do dot:SetShown(i <= count) end
 end
 
 -- The status line under the item's name.
@@ -928,6 +1115,13 @@ local function FillCard(card, drop)
 	local info = drop.info
 	local now = GetTime()
 	local look = Look()
+	local classic = Classic(look)
+	-- (The look read live can be ahead of RefreshRollStyle: the settings page
+	-- draws its preview first. Every card and row is then dressed again.)
+	if classic ~= dressedClassic then
+		dressedClassic = classic
+		styleVersion = styleVersion + 1
+	end
 	if card.styled ~= styleVersion then
 		StyleCard(card, look)
 	end
@@ -953,7 +1147,7 @@ local function FillCard(card, drop)
 	else
 		card.status:SetPoint("TOPLEFT", card.item, "BOTTOMLEFT", 0, -5)
 	end
-	card.status:SetPoint("RIGHT", card, "RIGHT", -(INSET + (card.dockTop and 44 or 20)), 0) -- (clear of the x, and the dock button on the top panel)
+	card.status:SetPoint("RIGHT", card, "RIGHT", -(INSET + (card.dockTop and 44 or 20) + (classic and 4 or 0)), 0) -- (clear of the x, and the dock button on the top panel)
 	card.item:SetText(ItemText(info.itemHyperlink) or "")
 	card.itemSmall:SetText(ItemText(info.itemHyperlink) or "")
 	card.frame:SetColorTexture(r, g, b, 0.9)
@@ -964,6 +1158,15 @@ local function FillCard(card, drop)
 		Gradient(card.wash, r, g, b, washAlpha, 0)
 	end
 	BarColor(card, look, r, g, b)
+	if classic then
+		local quality = ItemQuality(info.itemHyperlink) or 1
+		if card.quality ~= quality then
+			card.quality = quality
+			card.qborder:SetAtlas("loottoast-itemborder-" .. (QUALITY_BORDER[quality] or "white"))
+		end
+		card.qborder:SetShown(not compact)
+		card.frame:SetShown(false) -- (the border's in the colored square's place)
+	end
 
 	card.rollList = card.rollList or {}
 	card.passedList = card.passedList or {}
@@ -1023,13 +1226,24 @@ local function FillCard(card, drop)
 
 	-- (not while the game's roll frame is up for you: it has its own)
 	local gone = not Done(info) and not YourChoiceDue(info) and TimeGone(info)
-	card.track:SetShown(gone and true or false)
+	local cast = classic and card.cast.barFill and true or false
+	card.track:SetShown(gone and not cast and true or false)
 	card.bar:SetShown(gone and gone < 1 or false)
+	if card.cast and card.cast.castBack then
+		card.cast.castBack:SetShown(cast and gone and true or false)
+		card.cast.castFrame:SetShown(cast and gone and true or false)
+		card.cast.castPip:SetShown(cast and gone and gone < 1 or false)
+	end
 	if gone then
-		card.bar:SetWidth(math.max(1, (CARD_W - 2 * INSET - 2) * (1 - gone)))
+		Drain(card, 1 - gone)
 	end
 
-	local y = compact and -(INSET + 32) or -(HEAD + 6 + math.max(0, look.rollBarHeight - 3))
+	-- (Classic's compact card: its tray starts under the two lines of words,
+	-- lower as the text grows. At 140% "1 need" sat on the tray: run q336e.)
+	local words = classic and 36 + math.floor(math.max(0, look.rollTextSize - 1) * 24 + 0.5) or 32
+	local y = compact and -(INSET + words)
+		or -(HEAD + (classic and 10 or 6 + math.max(0, look.rollBarHeight - 3)))
+	local rowsTop = y
 	local maxRows = (drop.expanded or winnerOnly) and #rolls or MaxRows(drop)
 	-- (rollShowSelf: yours always listed, one row more under the few if it's further down)
 	if Get("rollShowSelf") and maxRows < #rolls then
@@ -1051,8 +1265,8 @@ local function FillCard(card, drop)
 			if row.styled ~= styleVersion then
 				StyleRow(row, look)
 			end
-			row:SetPoint("TOPLEFT", INSET - 4, y)
-			SetStateIcon(row.icon, roll.state)
+			row:SetPoint("TOPLEFT", classic and CLASSIC_X or INSET - 4, y)
+			SetStateIcon(row.icon, roll.state, classic, RowHeight(look) - 2)
 			SetPickWord(row.pick, roll.state, look)
 			row.name:SetText(ClassText(roll.playerName, roll.playerClass))
 			local choosing = roll.state == NO_ROLL
@@ -1077,12 +1291,14 @@ local function FillCard(card, drop)
 				end
 			elseif type(roll.roll) == "number" then
 				row.roll:SetText("") -- (its turn's coming)
-			elseif choosing then
+			elseif choosing and not (classic and look.rollPicks ~= "words") then
 				row.roll:SetText(Dots())
 				row.roll:SetTextColor(0.5, 0.5, 0.5)
 			else
 				row.roll:SetText("")
 			end
+			PendingDots(row, classic and choosing and look.rollPicks ~= "words"
+				and math.floor(GetTime() * 2.5) % 3 + 1 or nil)
 			row.lit:SetShown(won and look.rollWinner == "lit" or false)
 			row.crown:SetShown(mark or false)
 			row:Show()
@@ -1115,13 +1331,26 @@ local function FillCard(card, drop)
 	if #lines > 0 and Get("rollFooter" .. RollGroup()) then
 		card.passed:SetText(table.concat(lines, "\n"))
 		card.passed:ClearAllPoints()
-		card.passed:SetPoint("TOPLEFT", INSET, y - 4)
+		card.passed:SetPoint("TOPLEFT", classic and CLASSIC_X + 4 or INSET, y - 4)
 		card.passed:Show()
 		y = y - 4 - card.passed:GetStringHeight()
 	else
 		card.passed:Hide()
 	end
-	return -y + INSET
+	if not classic then
+		return -y + INSET
+	end
+	-- (The tray behind the rows and lines, to just inside the rim.)
+	local tray = card.tray
+	local filled = y < rowsTop
+	tray:SetShown(filled)
+	if filled and tray.top ~= rowsTop then
+		tray.top = rowsTop
+		tray:ClearAllPoints()
+		tray:SetPoint("TOPLEFT", card, "TOPLEFT", CLASSIC_X - 2, rowsTop + 4)
+		tray:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -(CLASSIC_X - 2), 6)
+	end
+	return -y + INSET + 4
 end
 
 Layout = function()
@@ -1164,7 +1393,7 @@ Layout = function()
 				if card.dockTop ~= top then
 					card.dockTop = top
 					card.dock:SetShown(top)
-					local inset = -(INSET + (top and 44 or 20))
+					local inset = -(INSET + (top and 44 or 20) + (Classic(Look()) and 4 or 0))
 					card.item:SetPoint("RIGHT", card, "RIGHT", inset, 0)
 					card.itemSmall:SetPoint("RIGHT", card, "RIGHT", inset, 0)
 				end
@@ -1184,7 +1413,7 @@ Layout = function()
 	-- (nothing to show, from /cine rolls: a panel saying so)
 	if window.empty.styled ~= styleVersion then
 		window.empty.styled = styleVersion
-		StylePanel(window.empty, Look())
+		StylePanel(window.empty, Look(), "trayRoll")
 		StyleText(window.empty.text, Look())
 	end
 	window.empty:SetShown(#shown == 0)
@@ -1724,6 +1953,7 @@ local function CreateWindow()
 	ns.SetOnUpdate(window, OnUpdate)
 
 	local empty = CreateFrame("Button", nil, window)
+	empty:SetFrameLevel((window:GetFrameLevel() or 1) + 3)
 	empty:SetPoint("TOPLEFT")
 	empty:SetPoint("TOPRIGHT")
 	empty:SetHeight(36)
@@ -2011,6 +2241,7 @@ function ns.RollDebug()
 end
 
 -- Whether the window is up now (the minimap button's glow).
+function ns.RollCards() return cards end -- (Dev/RollLookTest.lua, Tools/offline/rolllooks.lua)
 function ns.RollVisionActive()
 	return window and window:IsShown() and true or false
 end
@@ -2492,10 +2723,10 @@ function ns.MakeRollVisionPreview(parent, get)
 			local ok, err = pcall(Decide)
 			asking = nil
 			if not ok then geterrorhandler()(err) end
-			local width = math.max(1, (CARD_W - 2 * INSET - 2) * (1 - math.min(T / DURATION, 1)))
+			local left = 1 - math.min(T / DURATION, 1)
 			local want, room = 0, board:GetHeight()
 			for _, card in ipairs(cards) do
-				if card.drop and card.bar:IsShown() then card.bar:SetWidth(width) end
+				if card.drop and card.bar:IsShown() then Drain(card, left) end
 				local lit = Covers(card, self.hover)
 				ns.VisionPreviewLight(card.light, lit)
 				-- (The first card lit, if its foot is past the board's: slid up to show it.)

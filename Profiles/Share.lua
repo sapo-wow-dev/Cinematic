@@ -247,8 +247,10 @@ function ns.ExportProfile(name, longForm)
 		-- 20261220: the Letterbox Off to start with: one from before left it
 		-- out as on, ns.LetterboxOnForImport.
 		-- 20261221: the Cameras and Visions headings on CineMode to start with: one from
-		-- before left their ticks out as on, ns.HeadersOnForImport.)
-		defaultsSince = 20261221,
+		-- before left their ticks out as on, ns.HeadersOnForImport.
+		-- 20261223: Roll Vision's Classic card the default: one from before
+		-- had the plain one.)
+		defaultsSince = 20261223,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -333,6 +335,10 @@ function ns.ReadSharedProfile(text)
 	-- (And New zone, on since 20261211: one from before left it out as off.)
 	if (tonumber(data.defaultsSince) or 0) < 20261211 and ns.CardsOnForImport and ns.NEW_ZONE_ON_NEW then
 		ns.CardsOnForImport(data.settings, ns.NEW_ZONE_ON_NEW)
+	end
+	-- (And Roll Vision's Classic card, the default since 20261223: one from before had the plain one.)
+	if (tonumber(data.defaultsSince) or 0) < 20261223 and data.settings.rollLook == nil then
+		data.settings.rollLook = "plain"
 	end
 	-- (And Roll Vision's Popup location, Right since 20261212: one from before left it out as Under.)
 	if (tonumber(data.defaultsSince) or 0) < 20261212 and ns.RollPlaceOld then ns.RollPlaceOld(data.settings) end

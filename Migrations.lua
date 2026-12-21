@@ -8771,6 +8771,39 @@ STEPS[#STEPS + 1] = function()
 	ns.db.emoteLookKeptV1 = true
 end
 
+-- Roll Vision's card is Classic since 2026-12-21 (RollWindow.lua); the card
+-- before is "plain". The default is the new one, so anyone who has Cinematic
+-- keeps theirs: "plain" is written where no look is saved, as the Emote card's
+-- above. A new install's never, and a Reset brings Classic. Once. Cost: once
+-- ever, a table read per saved profile and backup.
+function ns.RollLookPlainForOld(db)
+	local function Keep(saved)
+		if type(saved) == "table" and saved.rollLook == nil then saved.rollLook = "plain" end
+	end
+	Keep(db)
+	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		if type(copy) == "table" then Keep(type(copy.settings) == "table" and copy.settings or copy) end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Keep(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rollLookKeptV1 then return end
+	if not ns.newInstall then
+		ns.RollLookPlainForOld(ns.db)
+		-- (The Style page off goes by the default: RollWindow.lua keeps plain.)
+		ns.db.rollLookOldDefault = true
+	end
+	ns.db.rollLookKeptV1 = true
+end
+
 -- Auto picks French (AZERTY) on a French game from 2026-12-20; before, US. Whoever has the Keyboard
 -- Map on keeps US (the settings and saved profiles with it on and no layout picked); they can pick
 -- French on its page. A new install, and a map never turned on, get French. Once.

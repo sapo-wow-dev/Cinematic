@@ -56,7 +56,14 @@ function ns.CreateRollStylePanel(kit)
 	test.Refresh = function(self) self:SetEnabled(ns.GetDB().rollWindow and true or false) end
 
 
+	-- (Classic has its own art: the rows that only dress the plain card grey out.)
+	local function Plain(db) return rows.On(db) and not (ns.RollClassic and ns.RollClassic()) end
+
 	stack:Header(content, L["Cards"])
+	rows.Choices(L["Style:"], "rollLook", {
+		{ "classic", L["Classic"], L["Burnt parchment in a worn metal rim, with the game's loot roll icons."] },
+		{ "plain", L["Plain"], L["A dark card you can change below."] },
+	})
 	rows.Look(L["Look:"], L["Cards"], {
 		backColor = function(look)
 			look.Choices(L["Cards on:"], "rollPanel", {
@@ -64,11 +71,11 @@ function ns.CreateRollStylePanel(kit)
 					"in the item's quality color."] },
 				{ "flat", L["Flat"], L["A dark panel with a thin line around it, in the item's quality color."] },
 				{ "none", L["Nothing"], L["Just the text, over the world."] },
-			})
+			}, Plain)
 		end,
 		backAlpha = function(look)
 			look.Slider("rollAlpha", L["Opacity"], 20, 100, 5, "%d%%", 100, L["How see-through the cards are."],
-				function(db) return rows.On(db) and db.rollPanel ~= "none" end)
+				function(db) return Plain(db) and db.rollPanel ~= "none" end)
 		end,
 	})
 	rows.Choices(L["Rows:"], "rollDensity", {
@@ -92,7 +99,7 @@ function ns.CreateRollStylePanel(kit)
 
 	stack:Header(content, L["Time left"])
 	rows.Look(L["Look:"], L["Time left"], {
-		texture = { "rollBarTexture", L["The bar's fill, including textures other addons share."], label = L["Bar texture:"], tint = { 1, 0.82, 0 }, game = L["Flat"] },
+		texture = { "rollBarTexture", L["The bar's fill, including textures other addons share."], label = L["Bar texture:"], tint = { 1, 0.82, 0 }, game = L["Flat"], test = Plain },
 		barColor = function(look)
 			look.Swatch(look.Choices(L["Bar color:"], "rollBarColor", {
 				{ "quality", L["The item's quality"] },
@@ -101,10 +108,10 @@ function ns.CreateRollStylePanel(kit)
 			}), "rollBarColor", { "rollBarR", "rollBarG", "rollBarB" }, L["Pick the bar's color."])
 		end,
 		ground = function(look)
-			look.Slider("rollBarGround", L["Dark ground"], 0, 100, 5, "%d%%", 100, L["How dark it is behind the bar."])
+			look.Slider("rollBarGround", L["Dark ground"], 0, 100, 5, "%d%%", 100, L["How dark it is behind the bar."], Plain)
 		end,
 	})
-	rows.Slider("rollBarHeight", L["Bar height"], 2, 10, 1, "%d", 1, L["How tall the bar for the time left is."])
+	rows.Slider("rollBarHeight", L["Bar height"], 2, 10, 1, "%d", 1, L["How tall the bar for the time left is."], Plain)
 
 	stack:Header(content, L["Picks"])
 	local function Words(db) return rows.On(db) and db.rollPicks == "words" end
