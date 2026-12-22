@@ -99,6 +99,8 @@ MainActionBar = { IsShown = function() return true end, IsVisible = function() r
 	GetBottom = function() return 0 end, GetTop = function() return 80 end }
 card.SetAlpha = function(_, value) alpha = value end
 card.GetAlpha = function() return alpha end
+-- (Card Vision's page, with the Gains card on it, is made when first opened: made here as the game does.)
+ns.MakeLazyPages("gainscardkit")
 Check("a kit test", ns.TestKit.Has("gainscard") ~= nil)
 ns.TestKitRun("gainscard full")
 local looted = false

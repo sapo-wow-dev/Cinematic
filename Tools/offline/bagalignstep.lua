@@ -133,8 +133,9 @@ local function RunClient(client, want)
 	end
 end
 
-RunClient("forever", 12)
-RunClient("retail", 6)
+-- (2026-12-21: the Style tab's own checks went with the tabs: 12 and 6 became 8 and 5.)
+RunClient("forever", 8)
+RunClient("retail", 5)
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

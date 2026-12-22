@@ -105,14 +105,19 @@ local function Better(a, b)
 	return a.order < b.order
 end
 
-local WORD = { mail = L["Mail"], merchant = L["Sold"], trade = L["Trade"], quest = L["Quest"], fight = L["Loot"],
-	craft = L["Crafted"], mine = L["Mined"], fish = L["Fished"], gather = L["Gathered"] }
+-- (Made on first use, once: L at file load is before the language is set, so its words stayed English.)
+local WORD
+local function KindWords()
+	WORD = WORD or { mail = L["Mail"], merchant = L["Sold"], trade = L["Trade"], quest = L["Quest"], fight = L["Loot"],
+		craft = L["Crafted"], mine = L["Mined"], fish = L["Fished"], gather = L["Gathered"] }
+	return WORD
+end
 local ORDER = { "mail", "merchant", "trade", "quest", "fight", "craft", "mine", "fish", "gather" }
 -- The card's small word and its pieces, one a kind, naming at most `named` items.
 local function Pieces(done, named)
 	local word
 	for _, what in ipairs(ORDER) do
-		if done.doing[what] then word = WORD[what] break end
+		if done.doing[what] then word = KindWords()[what] break end
 	end
 	local items, money, rep, xp, skill = {}, {}, {}, {}, {}
 	for order, gain in ipairs(done.gains) do

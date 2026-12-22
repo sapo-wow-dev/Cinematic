@@ -445,6 +445,7 @@ local function RoundButton(parent, width, height, text)
 	label:SetWordWrap(false)
 	button.label = label
 	function button:SetText(words) label:SetText(words or "") end
+	function button:GetText() return label:GetText() end -- (a plain Button's own would say nothing: its text is on our label)
 	function button:Paint()
 		if self.lit then Round(self, PICK, PICK_EDGE, 6)
 		elseif self.over then Round(self, HOVER, HOVER_EDGE, 6)
@@ -2612,7 +2613,7 @@ function ns.CreateCardsPanel(kit)
 		local ownReset = RoundButton(lookRow, 84, 22)
 		ownReset:SetPoint("RIGHT", lookRow, "RIGHT", -6, 0)
 		ownReset:SetScript("OnClick", function()
-			if CARD.scope == "all" and not IsGroup() then
+			if CARD.scope == "all" and not IsGroup() and CARD.now ~= "sleepBag" then
 				local db = ns.GetDB()
 				for _, field in ipairs(ns.CARD_FIELDS) do db[ns.CardStyleKey(field[1], ns.CardBase(CARD.now))] = "default" end
 			else
@@ -3063,13 +3064,14 @@ function ns.CreateCardsPanel(kit)
 				local bag = not grouped and CARD.now == "sleepBag"
 				local styleOff = not grouped and ns.CardPartOff(CARD.now, "style")
 				if bag or grouped then scope:Hide() else Put(scope) end
-				if bag then lookRow:Hide() else Put(lookRow) end
+				-- (The Sleeping bag's line has no card type: its card is only the Reset, and only when it has changes.)
+				if bag and #OwnNames(CARD.now) == 0 then lookRow:Hide() else Put(lookRow) end
 				local boxTop = y -- (the settings' card starts under the Type card)
 				-- (Its Look is of the card, not of "all of its type".)
 				local ownLook = grouped or CARD.scope ~= "all"
-				base:SetShown(ownLook)
-				lookName:Show()
-				lookType:SetShown(not ownLook)
+				base:SetShown(ownLook and not bag)
+				lookName:SetShown(not bag)
+				lookType:SetShown(not ownLook and not bag)
 				-- (Its switch only when there's something for it to switch off.)
 				if not grouped and (styleOff or #OwnNames(CARD.now) > 0) then Put(lookHead) else lookHead:Hide() y = y + 3 end
 				local lookHolder, holderY
@@ -3232,7 +3234,7 @@ function ns.CreateCardsPanel(kit)
 				button:Paint()
 			end
 			local count = 0
-			if CARD.scope == "all" then
+			if CARD.scope == "all" and CARD.now ~= "sleepBag" then
 				for _, each in ipairs(GROUPS) do
 					for _, field in ipairs(each[2]) do
 						if ns.CardStyleIsOwn(style, field) then count = count + 1 break end

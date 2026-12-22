@@ -186,3 +186,4 @@ CHANGED rollShowRaidLegendary: "all" -> "off" | rollGroupSwitchesV1 above, seen 
 CHANGED rollShowRaidRare: "all" -> "off" | rollGroupSwitchesV1 above, seen only where the Raid tab was switched off
 CHANGED tabOn:Roll Vision:1: false -> true | rollGroupSwitchesV1 above
 CHANGED tabOn:Roll Vision:2: false -> true | rollGroupSwitchesV1 above
+NEW ON tabOn:Card:* | Card Vision's parts switches (Style, Settings, Sounds of each card): written true by the page on first open already; the game reads only a saved false as off, so nothing changes for a player (LazyPageDefaults.lua lists them now; the user OK, 2026-12-21)

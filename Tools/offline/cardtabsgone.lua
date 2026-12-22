@@ -51,8 +51,11 @@ Check("old-style profile copy: Places off, Rested unticked", old.cardRestedOn ==
 
 -- (Every card's tick under a tab, as the tabs held them: none left out.)
 local ticks = {}
+-- (The boat cards came after the tabs went, 2026-12-22: never under a tab, so not listed there.)
+local afterTabs = {}
+for _, key in ipairs(ns.BOAT_CARDS_ON_NEW or {}) do afterTabs[key] = true end
 for _, event in ipairs(ns.CARD_EVENTS or {}) do
-	if event.on then ticks[event.on] = true end
+	if event.on and not afterTabs[event.on] then ticks[event.on] = true end
 end
 local all = {}
 for n = 1, 6 do all[TAB .. n] = false end

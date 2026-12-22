@@ -336,6 +336,11 @@ function ns.ReadSharedProfile(text)
 	if (tonumber(data.defaultsSince) or 0) < 20261211 and ns.CardsOnForImport and ns.NEW_ZONE_ON_NEW then
 		ns.CardsOnForImport(data.settings, ns.NEW_ZONE_ON_NEW)
 	end
+	-- (And the Gains card, on for a new install since 20261223: one from before had none, so off.
+	-- Migrations.lua's GAINS_CARD_ON_NEW. No export of a released version has 20261223 or more.)
+	if (tonumber(data.defaultsSince) or 0) < 20261223 and ns.CardsOnForImport and ns.GAINS_CARD_ON_NEW then
+		ns.CardsOnForImport(data.settings, ns.GAINS_CARD_ON_NEW)
+	end
 	-- (And Roll Vision's Classic card, the default since 20261223: one from before had the plain one.)
 	if (tonumber(data.defaultsSince) or 0) < 20261223 and data.settings.rollLook == nil then
 		data.settings.rollLook = "plain"

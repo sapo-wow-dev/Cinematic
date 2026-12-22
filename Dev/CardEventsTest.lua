@@ -173,7 +173,7 @@ ns.TestKit.Define({
 	about = "the one-screen page: the list, the picked card's settings, the Quest progress and Error messages cards, " ..
 		"nothing to do",
 	gamepad = false,
-	settings = { "cards", "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
+	settings = { "cards", "cardQuestProgressOn", "cardErrorOn", "cardBarFallback_error", "visualEffects", "letterboxPage",
 		"cardQuestDoneCenter", "loadVisions", "cardRestedOn", "cardPlace_rested", "cardBase_rested",
 		"cardAlign_rested", "cardNotchClear", "cardSleepBagOn", "cardAlign_sleepBag", "cardAlign_questProgress", "cardBase_questProgress",
 		"cardLookAlign_ticker", "cardBattlegroundOn", "cardPlace_battleground", "cardAlign_battleground",
@@ -2126,6 +2126,10 @@ ns.TestKit.Define({
 			r:Set("errorsHideOutside", false)
 			r:Set("cardQuestProgressOn", true)
 			r:Set("cardErrorOn", true)
+			-- (A player from before 2026-12-20, Style on, has No letterbox "Don't show" for this card; Style off
+			-- and a new install show the words alone, which would take the red line too.)
+			r:Set("styleGeneral", true)
+			r:Set("cardBarFallback_error", "none")
 			r:Set("visualEffects", true)
 			r:Set("letterboxPage", true)
 			r:Set("cards", false)
@@ -2253,6 +2257,7 @@ ns.TestKit.Define({
 			r:Log(("stand-in notch %.0f-%.0f, screen %.0f wide (screen pixels)"):format(notchL, notchR, screen))
 			if bag then
 				if ns.SleepBagTestRunning() then ns.SleepBagTest() r:Sleep(1) end
+				r:Set("cardAlign_sleepBag", "left") -- (as its row's pick did, before the tabs went)
 				ns.SleepBagTest()
 				r:Sleep(1.5)
 				local line = ns.SleepBagState().frame

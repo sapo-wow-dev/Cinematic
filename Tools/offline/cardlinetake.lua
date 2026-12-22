@@ -79,6 +79,8 @@ local SECRET = "secret words"
 issecretvalue = function(value) return value == SECRET end -- luacheck: ignore 111 112 121 122
 db.enabled, db.cards = true, true
 db.cardQuestProgressOn, db.cardErrorOn = true, true
+-- (A player from before 2026-12-20, Style on: No letterbox "Don't show". Style off and new installs show the words alone.)
+db.styleGeneral, db.cardBarFallback_error = true, "none"
 bars = false
 local fails = 0
 local function Check(name, ok, detail)

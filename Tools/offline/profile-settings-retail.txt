@@ -32,6 +32,7 @@ Auto-Hide UI|combatOnEnter=false
 Auto-Hide UI|combatOnLeave=false
 Auto-Hide UI|deathScreen=false
 Auto-Hide UI|duelPlates=false
+Auto-Hide UI|gainsCard=false
 Auto-Hide UI|graphicsPlus=false
 Auto-Hide UI|handleCooldowns=false
 Auto-Hide UI|handleHealVision=false

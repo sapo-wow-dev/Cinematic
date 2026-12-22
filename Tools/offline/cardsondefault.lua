@@ -117,6 +117,16 @@ Check("share code from before: its own on kept", mine.cardRestedOn == true)
 local zoneCode = {}
 ns.CardsOnForImport(zoneCode, ns.NEW_ZONE_ON_NEW)
 Check("share code from before: New zone off", zoneCode.cardNewZoneOn == false, tostring(zoneCode.cardNewZoneOn))
+-- (The Gains card: on for a new install and a reset, off for a code from before 20261223.)
+local gainsCode = {}
+ns.CardsOnForImport(gainsCode, ns.GAINS_CARD_ON_NEW)
+Check("share code from before: Gains card off", gainsCode.gainsCard == false, tostring(gainsCode.gainsCard))
+local gainsMine = { gainsCard = true }
+ns.CardsOnForImport(gainsMine, ns.GAINS_CARD_ON_NEW)
+Check("share code from before: its own Gains on kept", gainsMine.gainsCard == true)
+Check("the Gains card is on to start with, its update marked done", ns.DEFAULTS.gainsCard == true and db.gainsCardOnNewV1 == true,
+	tostring(ns.DEFAULTS.gainsCard) .. "/" .. tostring(db.gainsCardOnNewV1))
+Check("Auto-Hide UI turns the Gains card off", autohide.gainsCard == false, tostring(autohide.gainsCard))
 
 -- 6: Card Vision turned on: each row's card on.
 db.cards = true

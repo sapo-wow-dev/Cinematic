@@ -572,8 +572,10 @@ ns.PROFILE_MODULES = {
 				if ns.DEFAULTS[key] ~= nil and ns.DEFAULTS[key] ~= false then set(key, false) end
 			end
 			-- (And every other Cards page row: on to start with since 2026-12-10.)
-			for _, key in ipairs(ns.CARDS_ON_NEW or {}) do
-				if ns.DEFAULTS[key] ~= nil and ns.DEFAULTS[key] ~= false then set(key, false) end
+			for _, list in ipairs({ ns.CARDS_ON_NEW or {}, ns.GAINS_CARD_ON_NEW or {} }) do
+				for _, key in ipairs(list) do
+					if ns.DEFAULTS[key] ~= nil and ns.DEFAULTS[key] ~= false then set(key, false) end
+				end
 			end
 			KeysOff(set) -- (the wheels and Keyboard Map too, the user 2026-11-22)
 		end },

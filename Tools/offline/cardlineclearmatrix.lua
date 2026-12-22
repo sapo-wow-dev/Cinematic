@@ -112,6 +112,8 @@ Matrix.Run({
 	cell = function(c)
 		db.enabled, db.cards = true, true
 		db.cardErrorOn, db.cardDiscoverOn = true, true
+		-- (A player from before 2026-12-20, Style on: No letterbox "Don't show". Style off and new installs show the words alone.)
+		db.styleGeneral, db.cardBarFallback_error = true, "none"
 		db.cardQuestProgressOn = c.questRow == "on"
 		for _, id in ipairs({ "error", "questProgress", "discover", "newZone", "zone", "subzone" }) do
 			pcall(ns.Cards.Cut, id)

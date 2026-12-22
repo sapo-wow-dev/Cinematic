@@ -452,6 +452,7 @@ local function SmallButton(parent, text, width)
 	button.label = label
 	function button:GetFontString() return label end
 	function button:SetText(words) label:SetText(words or "") end
+	function button:GetText() return label:GetText() end -- (a plain Button's own would say nothing: its text is on our label)
 	local function Paint(self)
 		if self.over and self:IsEnabled() then
 			ns.RoundBox(self, BUTTON_LIT, BUTTON_LIT_EDGE, 6)

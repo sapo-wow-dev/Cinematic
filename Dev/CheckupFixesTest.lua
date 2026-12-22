@@ -406,7 +406,8 @@ local function OpenBag()
 		end
 	end
 	link:GetScript("OnClick")(link)
-	ns.OpenOptions("Card Style") -- (the Card Vision page, the card picked "Only this card")
+	ns.OpenOptions("Card Style") -- (the old name: the card picked, "Only this card")
+	ns.OpenOptions("Card Vision") -- (the page itself, which the offline stand-in shows)
 	MakePages("Card Vision")
 	if ns.lowHealthKit then ns.lowHealthKit.Refresh() end
 end
