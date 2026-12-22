@@ -54,3 +54,12 @@ qa261 (rounded ring seen; a stray ring where the parked Minimap sits, rings roun
   Bindings.xml as the same toggle).
 - Covers: the action is back in Bindings.xml as an alias; the step binds a free key to it, verifies it reads back,
   runs the move, verifies the key is on CINEMATIC_TOGGLETOOLTIPS, puts it back. The page shot of run 18 is already seen.
+
+## Reevaluation before run 20
+- Broke: nothing in the last runs; a report from play: the pin key did nothing in the gaps between quests, on the main
+  chat window, on custom frames, and on the camera wheel on the screen.
+- Unknown: whether the chat window fails on its own focus or only in its empty parts; whether a custom frame under the
+  real cursor (no mouse focus) is found by its rectangle and held up by its own key; whether the wheel eases to clear.
+- Covers: new step `reach`: the quest tracker and chat picked on the frame and in a gap (no focus), a test frame added
+  as /cine add does and put under the real cursor (faded, pinned, let go, put back), and the wheel on the screen
+  (pinned to clear, let go to rest, put back). Offline checks already pass both clients.

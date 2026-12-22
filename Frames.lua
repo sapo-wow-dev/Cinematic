@@ -4455,6 +4455,19 @@ do
 				end
 			end
 		end
+		-- (The pin key on a frame with no row, a custom or an addon's: "n:<frame name>", or
+		-- "G:<its group>" for one with no name. "p:<id>" is a frame that fades itself
+		-- (ns.RegisterPin), which reads its own key.)
+		for key, state in pairs(force) do
+			local kind, rest = key:match("^([nG]):(.+)$")
+			if kind == "n" then
+				ns.frameForceOn = true
+				forcedNames[rest], namesBy[rest] = state, nil
+			elseif kind == "G" then
+				ns.frameForceOn = true
+				forcedGroups[rest], groupsBy[rest] = state, nil
+			end
+		end
 	end
 	-- The key group's name when a managed frame is shown or hidden by one,
 	-- else nil (Inspect's Why.lua).
@@ -4611,22 +4624,68 @@ do
 	-- What a press at focus keeps up: the hovered rows (the smallest managed
 	-- frame holding focus), the force keys to set (their roots, and the key
 	-- groups holding them), and the managed entries to ripple. nil: nothing.
-	function ns.PinPick(focus)
-		if not focus or not ns.managed then return nil end
+	-- Frames that fade themselves, not through a row (the camera wheel on the screen):
+	-- id -> { label, frame = function: the frame, or nil }. Pinned, they read their own
+	-- key, db.frameForce["p:<id>"] == "show".
+	local pinnables = {}
+	function ns.RegisterPin(id, label, getFrame) pinnables[id] = { label = label, frame = getFrame } end
+	function ns.PinIsOn(id)
+		local force = ns.db and ns.db.frameForce
+		return force and force["p:" .. id] == "show" or false
+	end
+	-- The smallest managed frame (or registered one) that inside(frame) says holds the mouse.
+	local function Smallest(inside)
 		local best, bestArea
 		for _, entry in ipairs(ns.managed) do
 			local frame = entry.frame
-			if frame and (IsInside(focus, frame) or ns.FocusOnBarButton(frame, focus)) then
+			if frame and inside(frame) then
 				local area = Area(frame) or math.huge
 				if not best or area < bestArea then best, bestArea = entry, area end
 			end
 		end
+		for id, pin in pairs(pinnables) do
+			local frame = pin.frame()
+			if frame and inside(frame) then
+				local area = Area(frame) or math.huge
+				if not best or area < bestArea then
+					best, bestArea = { frame = frame, name = pin.label, pinId = id }, area
+				end
+			end
+		end
+		return best
+	end
+	-- (The mouse over a frame's rectangle, shown. For the gaps the game gives no focus in: between
+	-- quests, a chat window's empty part. Not a frame over most of the screen: it holds every spot.)
+	local function Under(frame)
+		if IsForbidden(frame) or not ns.Flag(frame:IsVisible()) then return false end
+		-- (ns.pinOver: the in-game test stands in for the mouse's place.)
+		if ns.pinOver then
+			if not ns.pinOver(frame) then return false end
+		elseif not ns.Flag(frame:IsMouseOver()) then
+			return false
+		end
+		local area, screen = Area(frame), UIParent:GetWidth() * UIParent:GetHeight()
+		return area ~= nil and area > 0 and area < screen * 0.4
+	end
+	function ns.PinPick(focus)
+		if not ns.managed then return nil end
+		local best = focus and Smallest(function(frame)
+			return IsInside(focus, frame) or ns.FocusOnBarButton(frame, focus)
+		end)
+		best = best or Smallest(Under)
 		if not best then return nil end
+		if best.pinId then
+			return { hovered = {}, targets = { "p:" .. best.pinId }, entries = { best }, label = best.name }
+		end
 		local hovered = {}
 		for _, item in ipairs(ns.COMBAT_SHOW) do
 			if EntryHas(best, item) then hovered[#hovered + 1] = item end
 		end
-		if #hovered == 0 then return nil end
+		if #hovered == 0 then
+			-- (No row holds it, a custom frame or an addon's: its own key, by its name.)
+			local key = best.name and ("n:" .. best.name) or ("G:" .. tostring(best.group))
+			return { hovered = hovered, targets = { key }, entries = { best }, label = best.name or best.group }
+		end
 		-- (The roots, then the rows that follow them: the rows to ripple.)
 		local roots, targets, rows, seen = {}, {}, {}, {}
 		for _, item in ipairs(hovered) do

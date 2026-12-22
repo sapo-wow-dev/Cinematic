@@ -211,6 +211,72 @@ ns.PinRipple(map, 1, "PinMapLabel")
 Check("the ripple knows what it is round", ns.PinRippleFrames()[1].label == "PinMapLabel")
 Check("a frame past the cap doesn't", ns.PinRipple(map, 13) == false)
 
+-- A frame with no row (a custom or an addon's), a gap with no mouse focus, and a frame that fades itself.
+do
+	ns.db.frameForce, ns.db.frameForceAt = {}, {}
+	local custom = Fake("PinCustom", 120, 60)
+	local mine = { frame = custom, name = "PinCustom", group = "extra:PinCustom", alpha = 0 }
+	local unnamed = { frame = Fake("PinUnnamed", 100, 40), group = "extra:guess1", alpha = 0 }
+	local huge = Fake("PinHuge", 1800, 1000)
+	table.insert(ns.managed, mine)
+	table.insert(ns.managed, unnamed)
+	table.insert(ns.managed, { frame = huge, group = "extra:huge", alpha = 1 })
+	local pick = ns.PinPick(custom)
+	Check("a custom frame is picked by its own key", pick and pick.targets[1] == "n:PinCustom" and #pick.hovered == 0 and pick.entries[1] == mine,
+		pick and pick.targets[1])
+	Check("and its ripple knows its name", pick and pick.label == "PinCustom")
+	ns.MouseFocus = function() return custom end
+	ns.PinFrameUnderMouse()
+	Check("pressed: its key reads shown", ns.db.frameForce["n:PinCustom"] == "show")
+	Check("and the frame pass holds it up", ns.FrameForcedTarget(mine, 0) == 1 and ns.frameForceOn == true)
+	Check("the other custom frame isn't touched", ns.FrameForcedTarget(unnamed, 0) == 0)
+	ns.PinFrameUnderMouse()
+	Check("pressed again: let go", ns.db.frameForce["n:PinCustom"] == nil and ns.FrameForcedTarget(mine, 0) == 0)
+	-- (A frame with no name: by its group.)
+	pick = ns.PinPick(unnamed.frame)
+	Check("one with no name is picked by its group", pick and pick.targets[1] == "G:extra:guess1", pick and pick.targets[1])
+	ns.MouseFocus = function() return unnamed.frame end
+	ns.PinFrameUnderMouse()
+	Check("and held by it", ns.FrameForcedTarget(unnamed, 0) == 1)
+	ns.PinFrameUnderMouse()
+	Check("and let go", ns.FrameForcedTarget(unnamed, 0) == 0)
+	-- The gap: no focus, the mouse over a frame's rectangle.
+	ns.pinOver = function(frame) return frame == map end
+	pick = ns.PinPick(nil)
+	Check("no mouse focus, the mouse over the map's rectangle: the map's row", pick and pick.hovered[1] and pick.hovered[1].key == "minimap",
+		pick and pick.targets[1])
+	ns.pinOver = function(frame) return frame == custom end
+	pick = ns.PinPick(nil)
+	Check("no focus, over a custom frame: its key", pick and pick.targets[1] == "n:PinCustom")
+	ns.pinOver = function(frame) return frame == huge end
+	Check("no focus, over a frame that fills the screen: nothing", ns.PinPick(nil) == nil)
+	ns.pinOver = function(frame) return frame == custom or frame == map end
+	pick = ns.PinPick(nil)
+	Check("over two: the smaller", pick and pick.targets[1] == "n:PinCustom", pick and pick.targets[1])
+	ns.pinOver = nil
+	Check("no focus and the mouse nowhere: nothing", ns.PinPick(nil) == nil)
+	-- A frame that fades itself.
+	local wheel = Fake("PinWheel", 150, 150)
+	local shown = true
+	ns.RegisterPin("pinwheel", "Wheel", function() return shown and wheel or nil end)
+	pick = ns.PinPick(wheel)
+	Check("a registered frame is picked by its own key", pick and pick.targets[1] == "p:pinwheel" and pick.entries[1].frame == wheel,
+		pick and pick.targets[1])
+	ns.MouseFocus = function() return wheel end
+	ns.PinFrameUnderMouse()
+	Check("pressed: it reads on", ns.PinIsOn("pinwheel") == true)
+	ns.PinFrameUnderMouse()
+	Check("pressed again: off", ns.PinIsOn("pinwheel") == false)
+	shown = false
+	Check("hidden, it isn't picked", ns.PinPick(wheel) == nil)
+	ns.MouseFocus = function() return nil end
+	for i = #ns.managed, 1, -1 do
+		if ns.managed[i] == mine or ns.managed[i] == unnamed or ns.managed[i].frame == huge then table.remove(ns.managed, i) end
+	end
+	ns.db.frameForce, ns.db.frameForceAt = {}, {}
+	ns.RefreshFrameForce()
+end
+
 -- The key itself.
 local xml = io.open("Bindings.xml", "rb"):read("*a")
 Check("Bindings.xml has the key", xml:find('name="CINEMATIC_PINFRAME"', 1, true) and xml:find("Cinematic_PinFrame()", 1, true))

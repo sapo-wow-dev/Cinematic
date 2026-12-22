@@ -7,7 +7,8 @@
 --   3 groupkey a Hover Group's own key on its Mouseover card (F10 bound by this test, put back)
 --   4 tipkey   Keybinds > Frames as built (shot); an old tooltip key moves to the one (a free key, put back)
 --   5 fold     an old key group copy folds into its Hover Group's key (a sandbox; a free key bound by this test, put back)
---   6 key     the real key (F9 bound by this test): your mouse on the minimap, one press
+--   6 reach   the gaps (quest tracker, chat), a custom frame under the real cursor, and the camera wheel
+--   7 key     the real key (F9 bound by this test): your mouse on the minimap, one press
 -- Into CinematicDB.pinFrameTestLog. Dev copy only.
 local _, ns = ...
 
@@ -90,6 +91,9 @@ ns.TestKit.Define({
 	files = { "Frames.lua", "Bindings.xml" },
 	settings = { "frameKeysReset" },
 	putBack = function()
+		ns.pinOver = nil
+		if ns.pinReachUndo then ns.pinReachUndo() end
+		if ns.pinWheelUndo then ns.pinWheelUndo() end
 		if ns.pinFoldUndo then ns.pinFoldUndo() end
 		if ns.pinTipUndo then ns.pinTipUndo() end
 		ns.pinRippleSlow = nil
@@ -458,6 +462,131 @@ ns.TestKit.Define({
 			Undo()
 			r:Verdict(ns.db.keyGroups == wasKeyGroups and (GetBindingAction(testKey) or "") == "",
 				"your key groups and " .. testKey .. " are put back")
+		end },
+		{ key = "reach", title = "the gaps, the chat window, a custom frame and the camera wheel", run = function(r)
+			if not (ns.PinPick and ns.RegisterPin) then r:Skip("the pin key isn't in this copy") return end
+			CineOn(r)
+			Clear()
+			-- 1: the quest tracker and the chat window, as the mouse on the frame itself and as the mouse in a gap
+			-- (the game names no frame there: ns.MouseFocus nil, the place found from the frame's rectangle).
+			-- (The chat window's text is ChatFrame1, not the first frame of the chat row: the dock.)
+			for _, spec in ipairs({ { "quests", "the quest tracker" }, { "chat", "the chat dock" }, { "ChatFrame1", "the main chat window" } }) do
+				local entry = spec[1] == "ChatFrame1" and EntryOf(_G.ChatFrame1) or EntryByGroup(spec[1])
+				if not entry then
+					r:Log(spec[2] .. " isn't a managed frame here (skipped)")
+				else
+					local onFrame = ns.PinPick(entry.frame)
+					ns.pinOver = function(frame) return frame == entry.frame end
+					local inGap = ns.PinPick(nil)
+					ns.pinOver = nil
+					r:Log(("%s (%s): on the frame -> %s; in a gap -> %s"):format(spec[2], tostring(entry.name),
+						onFrame and table.concat(onFrame.targets, ",") or "nothing", inGap and table.concat(inGap.targets, ",") or "nothing"))
+					r:Verdict(onFrame ~= nil and #onFrame.hovered > 0, spec[2] .. ": the mouse on the frame picks its row")
+					r:Verdict(inGap ~= nil and #inGap.hovered > 0, spec[2] .. ": the mouse in a gap (no focus) picks its row too")
+				end
+			end
+			-- 2: a custom frame, added as /cine add does, faded, then kept up where the real cursor is.
+			local name = "CinematicPinTestFrame"
+			if ns.pinReachUndo then ns.pinReachUndo() end
+			local f = _G[name] or CreateFrame("Frame", name, UIParent)
+			f:SetSize(160, 90)
+			f:EnableMouse(false)
+			if not f.fill then
+				f.fill = f:CreateTexture(nil, "BACKGROUND")
+				f.fill:SetAllPoints()
+				f.fill:SetColorTexture(0.2, 0.5, 0.9, 0.9)
+			end
+			local cx, cy = GetCursorPosition()
+			local scale = UIParent:GetEffectiveScale()
+			f:ClearAllPoints()
+			f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx / scale, cy / scale)
+			f:Show()
+			local key = "extra:" .. name
+			local function UndoReach()
+				ns.ForgetExtraFrame(name)
+				for _, list in ipairs({ "combatShow", "calmShow", "enemyShow", "friendlyShow", "frameRules" }) do
+					if ns.db[list] then ns.db[list][key] = nil end
+				end
+				for _, place in ipairs(ns.PLACE_SHOW or {}) do
+					if ns.db[place.list] then ns.db[place.list][key] = nil end
+				end
+				f:Hide()
+				ns.pinReachUndo = nil
+			end
+			ns.pinReachUndo = UndoReach
+			ns.AddUnderMouse(name)
+			local entry = EntryOf(f)
+			r:Verdict(entry ~= nil, "the test frame is a custom frame now (/cine add)")
+			if entry then
+				ns.pinRippleSlow = 5
+				r:Verdict(Until(r, 8, function() return (entry.alpha or 1) < 0.1 end),
+					("faded by its row first (alpha %.2f)"):format(entry.alpha or -1))
+				Stand(nil)
+				local pick = ns.PinPick(ns.MouseFocus())
+				r:Verdict(pick ~= nil and pick.targets[1] == "n:" .. name,
+					"the real cursor over it, no focus: picked as " .. (pick and tostring(pick.targets[1]) or "nothing"))
+				ns.PinFrameUnderMouse()
+				r:Verdict(ns.db.frameForce["n:" .. name] == "show", "pressed: its own key reads shown")
+				r:Verdict(RippleOn(r), "the ripple frame is up and playing")
+				r:Sleep(0.5)
+				r:Shot("rings round a custom frame, pinned (slowed 5x)")
+				r:Verdict(Until(r, 6, function() return (entry.alpha or 0) > 0.9 end),
+					("the custom frame came up (alpha %.2f)"):format(entry.alpha or -1))
+				ns.PinFrameUnderMouse()
+				r:Verdict(ns.db.frameForce["n:" .. name] == nil, "pressed again: let go")
+				r:Verdict(Until(r, 8, function() return (entry.alpha or 1) < 0.1 end),
+					("and it faded back (alpha %.2f)"):format(entry.alpha or -1))
+				Unstand()
+				ns.pinRippleSlow = nil
+			end
+			UndoReach()
+			Clear()
+			-- 3: the camera wheel on the screen, which eases its own opacity (not a row).
+			local hud, db = ns.quickHud, ns.GetDB()
+			if not (hud and ns.QuickHudApply) then
+				r:Log("no camera wheel in this copy (skipped)")
+			else
+				local wasShown = db.quickHud
+				local function UndoWheel()
+					db.quickHud = wasShown
+					ns.QuickHudApply()
+					ns.pinWheelUndo = nil
+				end
+				ns.pinWheelUndo = UndoWheel
+				db.quickHud = true
+				ns.QuickHudApply()
+				local wheel = hud.frame
+				if not (wheel and wheel:IsShown()) then
+					r:Log("the camera wheel has no moves on its spots here, so it can't show (skipped)")
+				else
+					ns.pinRippleSlow = 5
+					Stand(wheel)
+					local rest = hud.Goal(false)
+					r:Log(("the wheel rests at %.2f; the real cursor on it: %s"):format(rest, tostring(hud.over)))
+					local pick = ns.PinPick(wheel)
+					r:Verdict(pick ~= nil and pick.targets[1] == "p:quickhud",
+						"the mouse on the wheel picks it: " .. (pick and tostring(pick.targets[1]) or "nothing"))
+					ns.PinFrameUnderMouse()
+					r:Verdict(ns.PinIsOn("quickhud"), "pressed: the wheel's pin reads on")
+					r:Verdict(Until(r, 4, function() return wheel:GetAlpha() > 0.99 end),
+						("the wheel is fully clear (alpha %.2f)"):format(wheel:GetAlpha()))
+					r:Sleep(0.5)
+					r:Shot("the camera wheel pinned, fully clear (rings slowed 5x)")
+					ns.PinFrameUnderMouse()
+					r:Verdict(not ns.PinIsOn("quickhud"), "pressed again: let go")
+					if hud.over then
+						r:Log("the real cursor is on the wheel, so it stays clear (the rest check is skipped)")
+					else
+						r:Verdict(Until(r, 4, function() return math.abs(wheel:GetAlpha() - rest) < 0.02 end),
+							("and it eased back to rest (alpha %.2f, rest %.2f)"):format(wheel:GetAlpha(), rest))
+					end
+					Unstand()
+					ns.pinRippleSlow = nil
+				end
+				UndoWheel()
+			end
+			Clear()
+			CineOff(r)
 		end },
 		{ key = "key", title = "the real key, the mouse on the minimap", run = function(r)
 			if not (ns.PinFrameUnderMouse and Minimap) then r:Skip("the pin key isn't in this copy") return end

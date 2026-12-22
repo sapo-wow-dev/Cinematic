@@ -1028,7 +1028,15 @@ local function HudLay()
 end
 
 -- The opacity it eases to: clear with the mouse on it, else the player's own.
-function HUD.Goal(inside) return inside and 1 or HudRest() end
+-- (Or clear for good, while the pin key has it: Frames.lua, ns.PinIsOn.)
+function HUD.Goal(inside) return (inside or ns.PinIsOn and ns.PinIsOn("quickhud")) and 1 or HudRest() end
+-- The pin key (Keybinds, Frames) on the wheel: one press keeps it clear, another lets it go.
+if ns.RegisterPin then
+	ns.RegisterPin("quickhud", ns.L["Quick cams wheel"], function()
+		local f = HUD.frame
+		return f and f:IsShown() and f or nil
+	end)
+end
 
 local function HudTick(f, elapsed)
 	if HUD.placing then
