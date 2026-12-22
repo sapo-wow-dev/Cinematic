@@ -2559,7 +2559,6 @@ L["You haven't made a wheel yet."] = "你還沒有建立任何輪盤。"
 L["You leave"] = "你離開"
 L["You level up"] = "你升級了"
 L["You turn in a quest"] = "你交付任務"
-L["You were holding the key that shows tooltips"] = "你正按住顯示滑鼠提示的按鍵"
 L["You're challenged"] = "你被邀請決鬥"
 L["You're not on the meter"] = "你不在統計上"
 L["You're not on the meter yet"] = "你還不在統計上"
@@ -11328,7 +11327,6 @@ L["Copy log"] = "複製記錄"
 L["Fighting"] = "爭搶中"
 L["Fighting over it"] = "正在爭搶它"
 L["Fights: %d. Calls refused: %d."] = "爭搶：%d 次。被拒絕的呼叫：%d 次。"
-L["Frame log"] = "框架記錄"
 L["It names %s. The frame can go missing or out of place until the fight ends."] = "它指明了 %s。在戰鬥結束前，該框架可能消失或錯位。"
 L["Keep playing: this fills in by itself."] = "繼續遊戲：這裡會自動填入。"
 L["No one is fighting over a frame"] = "沒有人在爭搶框架"
@@ -12013,3 +12011,48 @@ L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "開啟或關�
 
 -- Camera/ShoulderCam.lua
 L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "鏡頭如何轉向、搖擺和縮放，以及滑鼠的作用，無論是否開啟肩膀鏡頭。"
+
+-- Frames.lua
+L["%s kept up, press again to let go"] = "已保持顯示 %s，再按一次即可放開"
+L["%s let go"] = "已放開 %s"
+-- Dev/CameraInputLogTest.lua
+L["Camera input started (%s)"] = "鏡頭輸入開始（%s）"
+L["Camera input stopped"] = "鏡頭輸入停止"
+-- Options.lua
+L["Frame and tooltip keys"] = "框架與滑鼠提示按鍵"
+L["Hide/show key"] = "隱藏/顯示按鍵"
+L["No key groups yet."] = "尚無按鍵群組。"
+-- Core.lua, Options.lua
+L["Pin frame/group"] = "固定框架/群組"
+-- Options.lua
+L["Press it to hide this group's frames, press it again to bring them back."] = "按下可隱藏此群組的框架，再按一次可讓它們回來。"
+L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] = "滑鼠指向框架時按下，無論其各列如何設定，都會讓它及其所在群組保持顯示。再按一次即可放開。"
+-- Camera/QuickCams.lua
+L["Quick cams wheel"] = "快速鏡頭輪盤"
+-- Core.lua, Options.lua
+L["Show or hide tooltips"] = "顯示或隱藏滑鼠提示"
+L["Show or hide tooltips (old key)"] = "顯示或隱藏滑鼠提示（舊按鍵）"
+-- Camera/MouseLook.lua
+L["The left-click stays on until the fight ends."] = "左鍵保持開啟，直到戰鬥結束。"
+-- Options.lua
+L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."] = "你的「顯示或隱藏滑鼠提示」按鍵（按鍵設定，框架）可開啟或關閉此項。"
+-- Camera/Camera.lua
+L["mouse button"] = "滑鼠按鍵"
+L["mouselook"] = "滑鼠視角"
+-- Options.lua
+L["no key"] = "無按鍵"
+-- Frames.lua
+L["nothing under the mouse to keep up"] = "滑鼠下沒有可保持顯示的內容"
+-- Camera/Camera.lua
+L["pad button"] = "控制器按鈕"
+L["pad stick"] = "控制器搖桿"
+L["press held"] = "按鍵按住中"
+-- UI/WhyChanges.lua
+L["You started moving"] = "你開始移動"
+L["You stopped moving"] = "你停止了移動"
+L["You left the ground"] = "你離開了地面"
+L["You landed"] = "你落地了"
+
+-- Changelog.lua (Screen wheel and Pin key)
+L["Screen wheel and Pin key"] = "螢幕輪盤與固定鍵"
+L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "快速鏡頭輪盤可以放在螢幕上(預設關閉),有獨立的不透明度、大小和位置。新的固定框架/群組按鍵(按鍵設定的框架分頁)會讓滑鼠下的框架及其群組一直顯示,直到你再按一次。"

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-22", page = "Quick Cams", title = "Screen wheel and Pin key",
+		text = "The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. " ..
+			"The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again." },
 	{ date = "2026-12-21", page = "Quick Cams", title = "Quick Cams",
 		text = "One-off camera moves on a key each, or all on one wheel or controller macro: Spin, Look back, " ..
 			"Zoom out, Turnaround, Hero shot, Reveal, Side view and Portrait. Set them up on the Quick Cams page." },

@@ -2559,7 +2559,6 @@ L["You haven't made a wheel yet."] = "Você ainda não criou uma roda."
 L["You leave"] = "Você sai"
 L["You level up"] = "Você sobe de nível"
 L["You turn in a quest"] = "Você entrega uma missão"
-L["You were holding the key that shows tooltips"] = "Você estava segurando a tecla que mostra as dicas"
 L["You're challenged"] = "Você é desafiado"
 L["You're not on the meter"] = "Você não está no medidor"
 L["You're not on the meter yet"] = "Você ainda não está no medidor"
@@ -11298,7 +11297,6 @@ L["Copy log"] = "Copiar registro"
 L["Fighting"] = "Em disputa"
 L["Fighting over it"] = "Em disputa por ele"
 L["Fights: %d. Calls refused: %d."] = "Disputas: %d. Chamadas recusadas: %d."
-L["Frame log"] = "Registro de quadros"
 L["It names %s. The frame can go missing or out of place until the fight ends."] = "Cita %s. O quadro pode sumir ou ficar fora do lugar até o fim da luta."
 L["Keep playing: this fills in by itself."] = "Continue jogando: isto se preenche sozinho."
 L["No one is fighting over a frame"] = "Ninguém está disputando um quadro"
@@ -12060,3 +12058,47 @@ L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Ativa ou desat
 
 -- Camera/ShoulderCam.lua
 L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Como a câmera gira, balança e dá zoom, e o que o mouse faz, com ou sem a câmera de ombro."
+
+-- Frames.lua
+L["%s kept up, press again to let go"] = "%s mantido visível, aperte de novo para soltar"
+L["%s let go"] = "%s solto"
+L["nothing under the mouse to keep up"] = "nada sob o mouse para manter visível"
+
+-- UI/WhyChanges.lua
+L["Camera input started (%s)"] = "Entrada da câmera iniciada (%s)"
+L["Camera input stopped"] = "Entrada da câmera parada"
+L["You started moving"] = "Você começou a se mover"
+L["You stopped moving"] = "Você parou de se mover"
+L["You left the ground"] = "Você saiu do chão"
+L["You landed"] = "Você pousou"
+
+-- Options.lua
+L["Frame and tooltip keys"] = "Teclas de quadros e dicas"
+L["Hide/show key"] = "Tecla ocultar/mostrar"
+L["No key groups yet."] = "Ainda não há grupos de teclas."
+L["Pin frame/group"] = "Fixar quadro/grupo"
+L["Press it to hide this group's frames, press it again to bring them back."] = "Aperte para ocultar os quadros deste grupo e aperte de novo para trazê-los de volta."
+L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] = "Aperte com o mouse sobre um quadro para manter ele e o grupo visíveis, não importa o que digam suas linhas. Aperte de novo para soltá-los."
+L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."] = "Sua tecla Mostrar ou ocultar dicas (Atalhos, Quadros) liga e desliga isto."
+L["no key"] = "sem tecla"
+
+-- Core.lua
+L["Show or hide tooltips"] = "Mostrar ou ocultar dicas"
+L["Show or hide tooltips (old key)"] = "Mostrar ou ocultar dicas (tecla antiga)"
+
+-- Camera/QuickCams.lua
+L["Quick cams wheel"] = "Roda das câmeras rápidas"
+
+-- Camera/MouseLook.lua
+L["The left-click stays on until the fight ends."] = "O clique esquerdo continua ativo até o fim da luta."
+
+-- Camera/Camera.lua
+L["mouse button"] = "botão do mouse"
+L["mouselook"] = "visão do mouse"
+L["pad button"] = "botão do controle"
+L["pad stick"] = "analógico do controle"
+L["press held"] = "aperto mantido"
+
+-- Changelog.lua (Screen wheel and Pin key)
+L["Screen wheel and Pin key"] = "Roda na tela e tecla Fixar"
+L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "A roda das Câmeras rápidas pode ficar na sua tela (desligada por padrão), com opacidade, tamanho e posição próprios. A nova tecla Fixar quadro/grupo, na aba Quadros dos Atalhos, mantém o quadro sob o mouse e o grupo dele visíveis até você apertar de novo."

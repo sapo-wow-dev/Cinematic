@@ -2557,7 +2557,6 @@ L["You haven't made a wheel yet."] = "Vous n'avez pas encore créé de roue."
 L["You leave"] = "Vous partez"
 L["You level up"] = "Vous montez de niveau"
 L["You turn in a quest"] = "Vous rendez une quête"
-L["You were holding the key that shows tooltips"] = "Vous mainteniez la touche qui affiche les infobulles"
 L["You're challenged"] = "On vous défie"
 L["You're not on the meter"] = "Vous n'êtes pas sur le compteur"
 L["You're not on the meter yet"] = "Vous n'êtes pas encore sur le compteur"
@@ -11263,7 +11262,6 @@ L["Mouse Look on and off"] = "Vue souris activée et désactivée"
 -- Dev/WhyChangesTest.lua
 L["Fighting over it"] = "Bataille autour de lui"
 L["Fights: %d. Calls refused: %d."] = "Combats : %d. Appels refusés : %d."
-L["Frame log"] = "Journal du cadre"
 L["Who changes it"] = "Qui le modifie"
 
 -- Dev/WhyTest.lua
@@ -12005,3 +12003,43 @@ L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Active ou dés
 
 -- Camera/ShoulderCam.lua
 L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Comment la caméra tourne, se balance et zoome, et ce que fait la souris, avec ou sans la caméra d'épaule."
+
+-- Frames.lua
+L["nothing under the mouse to keep up"] = "rien sous la souris à maintenir"
+L["%s let go"] = "%s relâché"
+L["%s kept up, press again to let go"] = "%s maintenu, appuyez à nouveau pour relâcher"
+
+-- UI/WhyChanges.lua
+L["Camera input started (%s)"] = "Entrée caméra démarrée (%s)"
+L["Camera input stopped"] = "Entrée caméra arrêtée"
+
+-- Options.lua
+L["Frame and tooltip keys"] = "Touches des cadres et infobulles"
+L["Pin frame/group"] = "Épingler cadre/groupe"
+L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] = "Appuyez dessus avec la souris sur un cadre pour le garder, avec son groupe, affiché quoi que disent ses lignes. Appuyez à nouveau pour les relâcher."
+L["Show or hide tooltips"] = "Afficher ou masquer les infobulles"
+L["No key groups yet."] = "Aucun groupe de touches pour l'instant."
+L["Hide/show key"] = "Touche masquer/afficher"
+L["Press it to hide this group's frames, press it again to bring them back."] = "Appuyez dessus pour masquer les cadres de ce groupe, puis à nouveau pour les ramener."
+L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."] = "Votre touche Afficher ou masquer les infobulles (Raccourcis, Cadres) active et désactive ceci."
+L["no key"] = "aucune touche"
+
+-- Core.lua
+L["Show or hide tooltips (old key)"] = "Afficher ou masquer les infobulles (ancienne touche)"
+
+-- Camera/QuickCams.lua
+L["Quick cams wheel"] = "Roue des caméras rapides"
+
+-- Camera/MouseLook.lua
+L["The left-click stays on until the fight ends."] = "Le clic gauche reste actif jusqu'à la fin du combat."
+
+-- Camera/Camera.lua
+L["mouse button"] = "bouton de souris"
+L["mouselook"] = "vue souris"
+L["pad stick"] = "stick de manette"
+L["pad button"] = "bouton de manette"
+L["press held"] = "appui maintenu"
+
+-- Changelog.lua (Screen wheel and Pin key)
+L["Screen wheel and Pin key"] = "Roue à l'écran et touche Épingler"
+L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "La roue des Caméras rapides peut se placer sur votre écran (désactivée par défaut), avec sa propre opacité, taille et position. La nouvelle touche Épingler cadre/groupe, dans l'onglet Cadres des Raccourcis, maintient le cadre sous la souris et son groupe affichés jusqu'à un nouvel appui."

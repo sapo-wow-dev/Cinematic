@@ -2558,7 +2558,6 @@ L["You haven't made a wheel yet."] = "Du hast noch kein Rad erstellt."
 L["You leave"] = "Du gehst"
 L["You level up"] = "Du steigst eine Stufe auf"
 L["You turn in a quest"] = "Du gibst eine Quest ab"
-L["You were holding the key that shows tooltips"] = "Du hast die Taste gehalten, die Tooltips zeigt"
 L["You're challenged"] = "Du wirst herausgefordert"
 L["You're not on the meter"] = "Du bist nicht in der Anzeige"
 L["You're not on the meter yet"] = "Du bist noch nicht in der Anzeige"
@@ -11263,7 +11262,6 @@ L["Mouse Look on and off"] = "Mausblick ein und aus"
 -- Dev/WhyChangesTest.lua
 L["Fighting over it"] = "Kämpft darum"
 L["Fights: %d. Calls refused: %d."] = "Kämpfe: %d. Abgelehnte Aufrufe: %d."
-L["Frame log"] = "Rahmenprotokoll"
 L["Who changes it"] = "Wer es ändert"
 
 -- Dev/WhyTest.lua
@@ -12005,3 +12003,43 @@ L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Schaltet Drehe
 
 -- Camera/ShoulderCam.lua
 L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Wie sich die Kamera dreht, pendelt und zoomt und was die Maus tut, mit oder ohne Schulterkamera."
+
+-- Frames.lua
+L["nothing under the mouse to keep up"] = "nichts unter der Maus zum Festhalten"
+L["%s let go"] = "%s losgelassen"
+L["%s kept up, press again to let go"] = "%s bleibt sichtbar, erneut drücken zum Loslassen"
+
+-- UI/WhyChanges.lua
+L["Camera input started (%s)"] = "Kameraeingabe gestartet (%s)"
+L["Camera input stopped"] = "Kameraeingabe beendet"
+
+-- Options.lua
+L["Frame and tooltip keys"] = "Rahmen- und Tooltip-Tasten"
+L["Pin frame/group"] = "Rahmen/Gruppe fixieren"
+L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] = "Drücke sie mit der Maus auf einem Rahmen, um ihn und seine Gruppe sichtbar zu halten, egal was ihre Zeilen sagen. Erneut drücken, um sie loszulassen."
+L["Show or hide tooltips"] = "Tooltips zeigen oder verbergen"
+L["No key groups yet."] = "Noch keine Tastengruppen."
+L["Hide/show key"] = "Taste zum Verbergen/Zeigen"
+L["Press it to hide this group's frames, press it again to bring them back."] = "Drücke sie, um die Rahmen dieser Gruppe zu verbergen, und noch einmal, um sie zurückzuholen."
+L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."] = "Deine Taste „Tooltips zeigen oder verbergen“ (Tastenbelegungen, Rahmen) schaltet dies ein und aus."
+L["no key"] = "keine Taste"
+
+-- Core.lua
+L["Show or hide tooltips (old key)"] = "Tooltips zeigen oder verbergen (alte Taste)"
+
+-- Camera/QuickCams.lua
+L["Quick cams wheel"] = "Schnellkamera-Rad"
+
+-- Camera/MouseLook.lua
+L["The left-click stays on until the fight ends."] = "Der Linksklick bleibt an, bis der Kampf endet."
+
+-- Camera/Camera.lua
+L["mouse button"] = "Maustaste"
+L["mouselook"] = "Mausblick"
+L["pad stick"] = "Pad-Stick"
+L["pad button"] = "Pad-Taste"
+L["press held"] = "Druck gehalten"
+
+-- Changelog.lua (Screen wheel and Pin key)
+L["Screen wheel and Pin key"] = "Bildschirmrad und Pin-Taste"
+L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "Das Quick-Cams-Rad kann auf deinem Bildschirm sitzen (standardmäßig aus), mit eigener Deckkraft, Größe und Position. Die neue Taste Frame/Gruppe anheften (Tastenbelegung, Tab Frames) hält den Frame unter deiner Maus und seine Gruppe oben, bis du sie erneut drückst."

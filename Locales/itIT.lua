@@ -2560,7 +2560,6 @@ L["You haven't made a wheel yet."] = "Non hai ancora creato una ruota."
 L["You leave"] = "Te ne vai"
 L["You level up"] = "Sali di livello"
 L["You turn in a quest"] = "Consegni una missione"
-L["You were holding the key that shows tooltips"] = "Tenevi premuto il tasto che mostra i tooltip"
 L["You're challenged"] = "Vieni sfidato"
 L["You're not on the meter"] = "Non sei sul misuratore"
 L["You're not on the meter yet"] = "Non sei ancora sul misuratore"
@@ -11299,7 +11298,6 @@ L["Copy log"] = "Copia registro"
 L["Fighting"] = "In lotta"
 L["Fighting over it"] = "In lotta per questo"
 L["Fights: %d. Calls refused: %d."] = "Scontri: %d. Chiamate rifiutate: %d."
-L["Frame log"] = "Registro dei riquadri"
 L["It names %s. The frame can go missing or out of place until the fight ends."] = "Nomina %s. Il riquadro può mancare o essere fuori posto fino alla fine dello scontro."
 L["Keep playing: this fills in by itself."] = "Continua a giocare: si compila da solo."
 L["No one is fighting over a frame"] = "Nessuno si contende un riquadro"
@@ -12061,3 +12059,47 @@ L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Attiva o disat
 
 -- Camera/ShoulderCam.lua
 L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Come la camera ruota, oscilla e zooma, e cosa fa il mouse, con o senza la Shoulder Cam."
+
+-- Frames.lua
+L["%s kept up, press again to let go"] = "%s tenuto visibile, premi di nuovo per rilasciarlo"
+L["%s let go"] = "%s rilasciato"
+L["nothing under the mouse to keep up"] = "niente sotto il mouse da tenere visibile"
+
+-- UI/WhyChanges.lua
+L["Camera input started (%s)"] = "Input della camera avviato (%s)"
+L["Camera input stopped"] = "Input della camera fermato"
+L["You started moving"] = "Hai iniziato a muoverti"
+L["You stopped moving"] = "Ti sei fermato"
+L["You left the ground"] = "Hai lasciato il suolo"
+L["You landed"] = "Sei atterrato"
+
+-- Options.lua
+L["Frame and tooltip keys"] = "Tasti di riquadri e tooltip"
+L["Hide/show key"] = "Tasto nascondi/mostra"
+L["No key groups yet."] = "Ancora nessun gruppo di tasti."
+L["Pin frame/group"] = "Fissa riquadro/gruppo"
+L["Press it to hide this group's frames, press it again to bring them back."] = "Premilo per nascondere i riquadri di questo gruppo, premilo di nuovo per riportarli."
+L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] = "Premilo con il mouse su un riquadro per tenere visibili lui e il suo gruppo, qualunque cosa dicano le sue righe. Premi di nuovo per rilasciarli."
+L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."] = "Il tuo tasto Mostra o nascondi i tooltip (Tasti, Riquadri) attiva e disattiva questa opzione."
+L["no key"] = "nessun tasto"
+
+-- Core.lua
+L["Show or hide tooltips"] = "Mostra o nascondi i tooltip"
+L["Show or hide tooltips (old key)"] = "Mostra o nascondi i tooltip (vecchio tasto)"
+
+-- Camera/QuickCams.lua
+L["Quick cams wheel"] = "Ruota delle telecamere rapide"
+
+-- Camera/MouseLook.lua
+L["The left-click stays on until the fight ends."] = "Il clic sinistro resta attivo fino alla fine dello scontro."
+
+-- Camera/Camera.lua
+L["mouse button"] = "pulsante del mouse"
+L["mouselook"] = "visuale del mouse"
+L["pad button"] = "pulsante del controller"
+L["pad stick"] = "levetta del controller"
+L["press held"] = "pressione tenuta"
+
+-- Changelog.lua (Screen wheel and Pin key)
+L["Screen wheel and Pin key"] = "Ruota sullo schermo e tasto Fissa"
+L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "La ruota delle Camere rapide può stare sullo schermo (disattivata di default), con opacità, dimensione e posizione proprie. Il nuovo tasto Fissa riquadro/gruppo, nella scheda Riquadri dei Tasti, mantiene visibile il riquadro sotto il mouse e il suo gruppo finché non lo premi di nuovo."

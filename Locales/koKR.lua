@@ -2559,7 +2559,6 @@ L["You haven't made a wheel yet."] = "아직 휠을 만들지 않았습니다."
 L["You leave"] = "떠남"
 L["You level up"] = "레벨 업"
 L["You turn in a quest"] = "퀘스트 완료 보고"
-L["You were holding the key that shows tooltips"] = "툴팁을 보여 주는 키를 누르고 있었음"
 L["You're challenged"] = "결투 신청받음"
 L["You're not on the meter"] = "측정기에 내가 없음"
 L["You're not on the meter yet"] = "아직 측정기에 내가 없음"
@@ -11295,7 +11294,6 @@ L["Copy log"] = "로그 복사"
 L["Fighting"] = "다투는 중"
 L["Fighting over it"] = "이것을 두고 다투는 중"
 L["Fights: %d. Calls refused: %d."] = "다툼: %d회. 거부된 호출: %d회."
-L["Frame log"] = "프레임 로그"
 L["It names %s. The frame can go missing or out of place until the fight ends."] = "%s을(를) 가리킵니다. 전투가 끝날 때까지 프레임이 사라지거나 제자리에 있지 않을 수 있습니다."
 L["Keep playing: this fills in by itself."] = "계속 플레이하세요. 저절로 채워집니다."
 L["No one is fighting over a frame"] = "프레임을 두고 다투는 것이 없습니다"
@@ -12057,3 +12055,47 @@ L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "방향 전환,
 
 -- Camera/ShoulderCam.lua
 L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "카메라가 회전하고 흔들리고 확대/축소되는 방식과 마우스의 동작입니다. 어깨 카메라와 관계없이 적용됩니다."
+
+-- Frames.lua
+L["%s kept up, press again to let go"] = "%s 유지 중, 해제하려면 다시 누르세요"
+L["%s let go"] = "%s 해제됨"
+L["nothing under the mouse to keep up"] = "마우스 아래에 유지할 대상이 없습니다"
+
+-- UI/WhyChanges.lua
+L["Camera input started (%s)"] = "카메라 입력 시작 (%s)"
+L["Camera input stopped"] = "카메라 입력 중지"
+L["You started moving"] = "이동을 시작했습니다"
+L["You stopped moving"] = "이동을 멈췄습니다"
+L["You left the ground"] = "땅에서 떨어졌습니다"
+L["You landed"] = "착지했습니다"
+
+-- Options.lua
+L["Frame and tooltip keys"] = "프레임 및 툴팁 키"
+L["Hide/show key"] = "숨김/표시 키"
+L["No key groups yet."] = "아직 키 그룹이 없습니다."
+L["Pin frame/group"] = "프레임/그룹 고정"
+L["Press it to hide this group's frames, press it again to bring them back."] = "누르면 이 그룹의 프레임을 숨기고, 다시 누르면 되돌립니다."
+L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] = "프레임 위에 마우스를 올리고 누르면 행 설정과 관계없이 그 프레임과 그룹을 계속 표시합니다. 다시 누르면 해제됩니다."
+L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."] = "툴팁 표시/숨김 키(단축키, 프레임)로 이 기능을 켜고 끕니다."
+L["no key"] = "키 없음"
+
+-- Core.lua
+L["Show or hide tooltips"] = "툴팁 표시/숨김"
+L["Show or hide tooltips (old key)"] = "툴팁 표시/숨김 (이전 키)"
+
+-- Camera/QuickCams.lua
+L["Quick cams wheel"] = "빠른 카메라 휠"
+
+-- Camera/MouseLook.lua
+L["The left-click stays on until the fight ends."] = "왼쪽 클릭은 전투가 끝날 때까지 유지됩니다."
+
+-- Camera/Camera.lua
+L["mouse button"] = "마우스 버튼"
+L["mouselook"] = "마우스 시점"
+L["pad button"] = "패드 버튼"
+L["pad stick"] = "패드 스틱"
+L["press held"] = "누름 유지"
+
+-- Changelog.lua (Screen wheel and Pin key)
+L["Screen wheel and Pin key"] = "화면 휠과 고정 키"
+L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "빠른 카메라 휠을 화면에 둘 수 있으며(기본값은 꺼짐) 투명도, 크기, 위치를 따로 정할 수 있습니다. 새로운 프레임/그룹 고정 키(단축키의 프레임 탭)는 마우스 아래의 프레임과 그 그룹을 다시 누를 때까지 계속 보이게 합니다."

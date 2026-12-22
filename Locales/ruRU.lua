@@ -2559,7 +2559,6 @@ L["You haven't made a wheel yet."] = "Вы еще не создали ни од�
 L["You leave"] = "Вы уходите"
 L["You level up"] = "Вы получаете уровень"
 L["You turn in a quest"] = "Вы сдаете задание"
-L["You were holding the key that shows tooltips"] = "Вы удерживали клавишу показа подсказок"
 L["You're challenged"] = "Вас вызывают"
 L["You're not on the meter"] = "Вас нет на измерителе"
 L["You're not on the meter yet"] = "Вас пока нет на измерителе"
@@ -11329,7 +11328,6 @@ L["Copy log"] = "Копировать журнал"
 L["Fighting"] = "Идет борьба"
 L["Fighting over it"] = "Борьба за нее"
 L["Fights: %d. Calls refused: %d."] = "Борьба: %d. Отклоненных вызовов: %d."
-L["Frame log"] = "Журнал рамок"
 L["It names %s. The frame can go missing or out of place until the fight ends."] = "Он называет %s. Рамка может пропасть или сместиться, пока бой не закончится."
 L["Keep playing: this fills in by itself."] = "Продолжайте играть: это заполнится само."
 L["No one is fighting over a frame"] = "Ни за одну рамку нет борьбы"
@@ -12014,3 +12012,48 @@ L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Включае
 
 -- Camera/ShoulderCam.lua
 L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Как камера поворачивается, покачивается и приближается, и что делает мышь, с камерой из-за плеча или без неё."
+
+-- Frames.lua
+L["%s kept up, press again to let go"] = "%s закреплено, нажмите ещё раз, чтобы отпустить"
+L["%s let go"] = "%s отпущено"
+-- Dev/CameraInputLogTest.lua
+L["Camera input started (%s)"] = "Ввод камеры начат (%s)"
+L["Camera input stopped"] = "Ввод камеры прекращён"
+-- Options.lua
+L["Frame and tooltip keys"] = "Клавиши рамок и подсказок"
+L["Hide/show key"] = "Клавиша скрытия/показа"
+L["No key groups yet."] = "Групп клавиш пока нет."
+-- Core.lua, Options.lua
+L["Pin frame/group"] = "Закрепить рамку/группу"
+-- Options.lua
+L["Press it to hide this group's frames, press it again to bring them back."] = "Нажмите, чтобы скрыть рамки этой группы, и нажмите ещё раз, чтобы вернуть их."
+L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] = "Нажмите, наведя мышь на рамку, чтобы удержать её и её группу на экране, что бы ни говорили их строки. Нажмите ещё раз, чтобы отпустить."
+-- Camera/QuickCams.lua
+L["Quick cams wheel"] = "Колесо быстрых камер"
+-- Core.lua, Options.lua
+L["Show or hide tooltips"] = "Показать или скрыть подсказки"
+L["Show or hide tooltips (old key)"] = "Показать или скрыть подсказки (старая клавиша)"
+-- Camera/MouseLook.lua
+L["The left-click stays on until the fight ends."] = "Левая кнопка остаётся включённой до конца боя."
+-- Options.lua
+L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."] = "Ваша клавиша «Показать или скрыть подсказки» (Клавиши, Рамки) включает и отключает это."
+-- Camera/Camera.lua
+L["mouse button"] = "кнопка мыши"
+L["mouselook"] = "обзор мышью"
+-- Options.lua
+L["no key"] = "нет клавиши"
+-- Frames.lua
+L["nothing under the mouse to keep up"] = "под мышью нечего закреплять"
+-- Camera/Camera.lua
+L["pad button"] = "кнопка геймпада"
+L["pad stick"] = "стик геймпада"
+L["press held"] = "нажатие удерживается"
+-- UI/WhyChanges.lua
+L["You started moving"] = "Вы начали двигаться"
+L["You stopped moving"] = "Вы остановились"
+L["You left the ground"] = "Вы оторвались от земли"
+L["You landed"] = "Вы приземлились"
+
+-- Changelog.lua (Screen wheel and Pin key)
+L["Screen wheel and Pin key"] = "Колесо на экране и клавиша закрепления"
+L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "Колесо быстрых камер можно разместить на экране (по умолчанию выключено), со своей прозрачностью, размером и местом. Новая клавиша закрепления рамки/группы (Назначения клавиш, вкладка Рамки) удерживает рамку под мышью и её группу на экране, пока вы не нажмёте её снова."

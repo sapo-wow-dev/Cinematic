@@ -3164,7 +3164,6 @@ L["The last tooltip, %d sec ago"] = "La última descripción, hace %d s"
 L["No tooltip yet this session: point at something, then look again"] = "Aún no hubo ninguna descripción: señala algo y vuelve a mirar"
 L["The Tooltips page is off, so Cinematic leaves tooltips alone"] = "La página Tooltips está desactivada, así que Cinematic no las toca"
 L["CineMode was off, so tooltips show as usual"] = "CineMode estaba desactivado, así que las descripciones se muestran como siempre"
-L["You were holding the key that shows tooltips"] = "Mantenías pulsada la tecla que muestra las descripciones"
 L["Hide until the mouse is still: the mouse hadn't been still long enough"] = "Ocultar hasta que el ratón esté quieto: no estuvo quieto el tiempo suficiente"
 L["The Tooltips row was off then for: %s"] = "La fila Tooltips estaba desactivada entonces para: %s"
 L["The Tooltips row was on then for: %s"] = "La fila Tooltips estaba activada entonces para: %s"
@@ -11449,7 +11448,6 @@ L["Mouse Look on and off"] = "Vista con ratón activada y desactivada"
 -- Dev/WhyChangesTest.lua
 L["Fighting over it"] = "Disputa por él"
 L["Fights: %d. Calls refused: %d."] = "Peleas: %d. Llamadas rechazadas: %d."
-L["Frame log"] = "Registro del marco"
 L["Who changes it"] = "Quién lo cambia"
 
 -- Dev/WhyTest.lua
@@ -12227,3 +12225,43 @@ L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Activa o desac
 
 -- Camera/ShoulderCam.lua
 L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Cómo gira, se balancea y hace zoom la cámara, y qué hace el ratón, con o sin la cámara al hombro."
+
+-- Frames.lua
+L["nothing under the mouse to keep up"] = "nada bajo el ratón que mantener visible"
+L["%s let go"] = "%s soltado"
+L["%s kept up, press again to let go"] = "%s se mantiene visible, pulsa de nuevo para soltarlo"
+
+-- UI/WhyChanges.lua
+L["Camera input started (%s)"] = "Entrada de cámara iniciada (%s)"
+L["Camera input stopped"] = "Entrada de cámara detenida"
+
+-- Options.lua
+L["Frame and tooltip keys"] = "Teclas de marcos y descripciones"
+L["Pin frame/group"] = "Fijar marco/grupo"
+L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] = "Púlsala con el ratón sobre un marco para mantenerlo a él y a su grupo visibles, digan lo que digan sus filas. Púlsala de nuevo para soltarlos."
+L["Show or hide tooltips"] = "Mostrar u ocultar descripciones"
+L["No key groups yet."] = "Aún no hay grupos de teclas."
+L["Hide/show key"] = "Tecla ocultar/mostrar"
+L["Press it to hide this group's frames, press it again to bring them back."] = "Púlsala para ocultar los marcos de este grupo y de nuevo para recuperarlos."
+L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."] = "Tu tecla Mostrar u ocultar descripciones (Teclas, Marcos) activa y desactiva esto."
+L["no key"] = "sin tecla"
+
+-- Core.lua
+L["Show or hide tooltips (old key)"] = "Mostrar u ocultar descripciones (tecla antigua)"
+
+-- Camera/QuickCams.lua
+L["Quick cams wheel"] = "Rueda de cámaras rápidas"
+
+-- Camera/MouseLook.lua
+L["The left-click stays on until the fight ends."] = "El clic izquierdo sigue activo hasta que termine el combate."
+
+-- Camera/Camera.lua
+L["mouse button"] = "botón del ratón"
+L["mouselook"] = "vista con ratón"
+L["pad stick"] = "palanca del mando"
+L["pad button"] = "botón del mando"
+L["press held"] = "pulsación mantenida"
+
+-- Changelog.lua (Screen wheel and Pin key)
+L["Screen wheel and Pin key"] = "Rueda en pantalla y tecla Fijar"
+L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "La rueda de Cámaras rápidas puede estar en tu pantalla (desactivada por defecto), con su propia opacidad, tamaño y posición. La nueva tecla Fijar marco/grupo, en la pestaña Marcos de Atajos, mantiene visible el marco bajo el ratón y su grupo hasta que la pulses de nuevo."
