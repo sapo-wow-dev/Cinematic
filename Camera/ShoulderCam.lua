@@ -4293,8 +4293,10 @@ function ns.ApplyShoulderCam()
 			-- (And the wheel's zoom spread over frames while the tilt's on: it
 			-- jumps to each notch's end at once otherwise. Core.lua.)
 			if ns.WantSmoothZoom then ns.WantSmoothZoom(height ~= 0 and (k > 0 or not paused)) end
-			-- (Wheel Zoom: its tab on, the camera not paused (its Show in row).)
-			if ns.WantWheelZoom then ns.WantWheelZoom(not paused and ns.db[ns.WHEEL_ZOOM_TAB_KEY] == true) end
+			-- (Wheel Zoom: its tab on. Not by the camera's pause (its Show in row, a
+			-- mount, a roof): a player's scroll and Camera speed went off on a
+			-- mount, 2026-12-22, B123. The pause is the offset's, not the wheel's.)
+			if ns.WantWheelZoom then ns.WantWheelZoom(ns.db[ns.WHEEL_ZOOM_TAB_KEY] == true) end
 			-- (The strengths at 0 before the focus goes on, so it can't snap.)
 			if TalkOn() then
 				SetTalkShare(yours, talk.share)
@@ -6311,7 +6313,7 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 	kit.GreyUnless(glide, On)
 	-- (Camera speed, 2026-12-18, a player's report: the game's camera eases to
 	-- each zoom goal and Glide can't shorten that. 1 writes nothing.)
-	local rate = stack:Add(kit.Slider(smooth, "wheelZoomRate", L["Camera speed"], 0, 5, 0.5,
+	local rate = stack:Add(kit.Slider(smooth, "wheelZoomRate", L["Camera speed"], 0, 5, 0.1,
 		function(value) return value <= 1 and L["Off"] or L["%.1fx"]:format(value) end), "slider")
 	kit.Tooltip(rate, L["Higher zooms farther and faster when you scroll quickly. A single scroll stays fine. At Off (1 or less), the game's own."])
 	kit.GreyUnless(rate, On)

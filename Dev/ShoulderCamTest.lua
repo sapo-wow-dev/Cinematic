@@ -11532,6 +11532,110 @@ if ns.TestKit then
 					Text(GetBindingAction(wheelKey, true))))
 				To(12)
 			end },
+			-- (2026-12-22, a player: "Mounting up turns the scroll speed off", and Camera
+			-- speed in 0.1 steps (1.2x, 1.3x). Cause read in the code: Wheel Zoom follows the
+			-- Shoulder Cam's pause (ApplyShoulderCam: WantWheelZoom(not paused ...)), and a
+			-- row still on "not mounted" pauses it on a mount. Here the pause is made by the
+			-- row (Always off, a rule with nothing ticked: the same "show in" pause a mount
+			-- gives), no mount needed. Nothing to do by hand.)
+			{ key = "wheelpause", title = "Wheel Zoom and Camera speed stay on while the Shoulder Cam is paused (a mount), speed steps of 0.1",
+				run = function(r)
+				local TAB = ns.WHEEL_ZOOM_TAB_KEY
+				if not (TAB and ns.WantWheelZoom and ns.SmoothZoomClick and ns.SmoothZoomState) then return r:Fail("no Wheel Zoom in this build") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				-- (Runs q876d, q9a81, qa990: the kit leaves CineMode off, ns.Setting("shoulderCam")
+				-- is false outside it (applied false), so ApplyShoulderCam took the Wheel Zoom off:
+				-- not our bug, a test one. The player plays in CineMode: on, as the other steps.)
+				r.cineAllowed = true
+				if ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
+					pcall(Cinematic_ToggleCineMode)
+					r:Sleep(0.8)
+				end
+				r:Log(("CineMode on: %s"):format(Text(ns.IsCineModeOn and ns.IsCineModeOn())))
+				r:Set("shoulderCam", true)
+				r:Set("shoulderCamAlways", true)
+				r:Set("shoulderCamHeight", 0)
+				r:Set(TAB, true)
+				r:Set("wheelZoomStep", 1)
+				r:Set("wheelZoomGlide", 0.15)
+				r:Set("wheelZoomRate", 1.2)
+				r:Set("wheelZoomAction", false) -- (q6e24: the rate read 4, the Action card's speed: the Smooth card's here)
+				ns.db.frameRules = ns.db.frameRules or {}
+				r:Keep("rule:" .. SHOULDER_ROW, ns.db.frameRules[SHOULDER_ROW])
+				ns.ApplyShoulderCam()
+				WaitUnpaused(r)
+				ns.ApplyShoulderCam()
+				local wheel
+				-- (Run q876d: wheel false here although nothing was paused. Everything that
+				-- can hold ApplyShoulderCam's wheel line back, read.)
+				r:Log(("why: paused %s, shoulderTestHold %s, noticed %s, tab %s, shoulderCam %s, always %s, zoomBypass %s, DialogueUI %s"):format(
+					Text(Debug().paused), Text(ns.shoulderTestHold), Text(ns.db.shoulderCamNoticed), Text(ns.db[TAB]),
+					Text(ns.db.shoulderCam), Text(ns.db.shoulderCamAlways), Text(ns.zoomBypass),
+					Text(ns.DialogueUICameraOn and ns.DialogueUICameraOn())))
+				-- (Second look, q9a81: all those read plain and it was still false. Set it by hand
+				-- and watch whether a poll takes it back, and whether the line even runs.)
+				local probe = {}
+				ns.WantWheelZoom(true)
+				probe[#probe + 1] = select(6, ns.SmoothZoomState())
+				r:Sleep(0.6)
+				probe[#probe + 1] = select(6, ns.SmoothZoomState())
+				ns.ApplyShoulderCam()
+				probe[#probe + 1] = select(6, ns.SmoothZoomState())
+				r:Log(("wheel by hand: set %s, 0.6 s on %s, after an Apply %s; applied %s, ShoulderOn paused %s"):format(
+					Text(probe[1]), Text(probe[2]), Text(probe[3]), Text(Debug().applied), Text(Debug().paused)))
+				ns.WantWheelZoom(false)
+				ns.ApplyShoulderCam()
+				wheel = select(6, ns.SmoothZoomState())
+				r:Verdict(wheel == true, ("not paused: Wheel Zoom is on (%s)"):format(Text(wheel)))
+				-- Camera speed 1.2 in 0.1 steps: the slider's step and what it reads.
+				local page, host = Open(r, ns.shoulderCamPage and ns.shoulderCamPage.WHEEL_ZOOM_TAB or 5)
+				if not page then return end
+				local control = Find(host, "wheelZoomRate")
+				local step = control and control.GetValueStep and control:GetValueStep()
+				local was = ns.db.wheelZoomRate
+				ns.db.wheelZoomRate = 1.2
+				if control then control:Refresh() end
+				local words = control and control.title and control.title:GetText() or ""
+				ns.db.wheelZoomRate = was
+				if control then control:Refresh() end
+				r:Verdict(step ~= nil and step <= 0.1001 and words:find("1.2", 1, true) ~= nil and words:find(ns.L["Off"], 1, true) == nil,
+					("Camera speed slider: step %s (want 0.1), at 1.2 it reads %s"):format(Text(step), Text(words)))
+				ns.TestKit.CloseSettings()
+				-- A notch at 1.2 while not paused: the rate is held at 1.2, yours back after.
+				local rateWas = GetCVar("cameraDistanceRateMult")
+				if rateWas == nil then return r:Skip("no cameraDistanceRateMult on this client") end
+				r:Keep("cvar:cameraDistanceRateMult", rateWas)
+				SetCVar("cameraDistanceRateMult", "1")
+				local function NotchRate()
+					local z = Zoom()
+					if z < 6 then ns.CallCameraFunction("CameraZoomOut", 12 - z) r:Sleep(1.5) end
+					ns.SmoothZoomClick("CameraZoomIn")
+					r:Sleep(0.1)
+					local during = tonumber(GetCVar("cameraDistanceRateMult"))
+					r:Sleep(1.3)
+					return during, tonumber(GetCVar("cameraDistanceRateMult"))
+				end
+				local during, after = NotchRate()
+				r:Verdict(during ~= nil and math.abs(during - 1.2) < 0.01 and after == 1,
+					("not paused, Camera speed 1.2: the rate is 1.2 during the notch (%s), yours (1) back after (%s)"):format(Text(during), Text(after)))
+				-- Paused by the row, as a mount does it under the old rule.
+				ns.db.frameRules[SHOULDER_ROW] = ""
+				r:Set("shoulderCamAlways", false)
+				ns.ApplyShoulderCam()
+				r:Sleep(0.6)
+				ns.ApplyShoulderCam()
+				local paused = Debug().paused
+				_, _, _, _, _, wheel = ns.SmoothZoomState()
+				r:Verdict(paused == "show in", ("the Shoulder Cam is paused by its row (%s)"):format(Text(paused)))
+				r:Verdict(wheel == true, ("PAUSED: Wheel Zoom still on (%s; before the fix it went off with the pause)"):format(Text(wheel)))
+				during, after = NotchRate()
+				r:Verdict(during ~= nil and math.abs(during - 1.2) < 0.01 and after == 1,
+					("PAUSED: Camera speed 1.2 still works, rate during the notch %s, after %s"):format(Text(during), Text(after)))
+				-- Put back.
+				r:Set("shoulderCamAlways", true)
+				ns.db.frameRules[SHOULDER_ROW] = nil
+				ns.ApplyShoulderCam()
+			end },
 			-- (2026-12-18, a player: "Speed remains slow", Extra each notch only drags
 			-- one notch out. Wheel Zoom sets yards and glide time; what we don't
 			-- know is how long a notch really takes to ARRIVE, the game's own against

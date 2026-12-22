@@ -337,16 +337,17 @@ Run(1 / 60, 30)
 Check(#zooms == 10 and math.abs(Sum() + 1) < 1e-6, ("tab off mid-glide: the rest dropped, the next notch the offset's (%d, %.3f)")
 	:format(#zooms, Sum()))
 
--- Paused (a flight path) and the Shoulder Cam off: the game's.
+-- Paused (a flight path, a mount: B123, 2026-12-22): Wheel Zoom stays on, the
+-- pause is the offset's. The Shoulder Cam off: the game's.
 Apply(true, true, 0)
 taxi = true
 for _ = 1, 40 do now = now + 0.2 ns.ApplyShoulderCam() end
 armed, _, _, _, _, wheel = ns.SmoothZoomState()
-Check(not wheel and not armed, ("paused (a flight path): Wheel Zoom off, the game's wheel (%s)"):format(tostring(armed)))
+Check(wheel == true and armed == "wheel", ("paused (a flight path): Wheel Zoom stays on (%s)"):format(tostring(armed)))
 taxi = false
 for _ = 1, 40 do now = now + 0.2 ns.ApplyShoulderCam() end
 _, _, _, _, _, wheel = ns.SmoothZoomState()
-Check(wheel == true, "back from the flight: on again")
+Check(wheel == true, "back from the flight: still on")
 Apply(false, true, 0)
 armed, _, _, _, _, wheel = ns.SmoothZoomState()
 Check(not wheel and not armed and next(overrides) == nil, "Shoulder Cam off: the game's wheel")
