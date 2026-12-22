@@ -5880,7 +5880,6 @@ L["Another player's plate shows once their health drops below this."] = "其他�
 L["How much of a hidden player's plate still shows."] = "隱藏的玩家名條仍顯示多少。"
 L["A pet's or minion's plate shows once its health drops below this."] = "寵物或僕從的生命值低於此值時顯示其名條。"
 L["How much of a hidden pet's plate still shows."] = "隱藏的寵物名條仍顯示多少。"
-L["Hold your Show hidden tooltips key to see a hidden tooltip in CineMode."] = "按住「顯示隱藏的滑鼠提示」鍵,即可在 CineMode 中看到隱藏的滑鼠提示。"
 L["Turns tooltip hiding in CineMode on or off."] = "開啟或關閉 CineMode 中的滑鼠提示隱藏。"
 L["How long tooltips take to fade in and out."] = "滑鼠提示淡入與淡出所需的時間。"
 L["Hides tooltips once the mouse is still, or shows them only once it's still."] = "滑鼠靜止時隱藏滑鼠提示,或只在靜止時才顯示。"

@@ -1918,6 +1918,7 @@ local function ResetPage(content, only)
 	-- if the player saved one.)
 	local base = ns.ResetBase()
 	local point = db.profileResetPoints and db.profileResetPoints[ns.ActiveProfile()]
+	local oldHoverGroups = db.hoverGroups -- (a reset puts a list back: groups gone lose their keys, below)
 	-- (A row of a shared list that's yours, as RESET_KEEPS_MINE: your own
 	-- triggers' and added copies' When went, the rows themselves left on the
 	-- page with nowhere to play. Checkup 2026-12-12.)
@@ -1969,6 +1970,7 @@ local function ResetPage(content, only)
 			db[key] = default
 		end
 	end
+	if oldHoverGroups and db.hoverGroups ~= oldHoverGroups and ns.ForgetLostHoverKeys then ns.ForgetLostHoverKeys(oldHoverGroups) end
 	ns.letterboxDirty = true
 	if ns.ResyncVitalsLook then ns.ResyncVitalsLook() end -- (the theme's own look back on its settings)
 	if resetHooks[content] then resetHooks[content]() end
@@ -25123,7 +25125,7 @@ function PageMakers.CreateTooltipPanel()
 	local mouseTabs = ns.PageTabs(content, ns.ShowInTabs("mouse"), ns.ShowInIndex("mouse", "Tooltips"))
 	title:SetPoint("TOPLEFT", mouseTabs, "BOTTOMLEFT", 8, -14)
 
-	local note = PageIntro(content, title, L["Hold your Show hidden tooltips key to see a hidden tooltip in CineMode."])
+	local note = PageIntro(content, title, L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."])
 	local switch = PageSwitch(content, "handleTooltips", L["Enable Page"],
 		L["Turns tooltip hiding in CineMode on or off."], note)
 
@@ -29182,8 +29184,15 @@ function PageMakers.CreateMouseoverPanel()
 		-- (A key set or cleared here, or in the game's own list: the cards' key chips read again.)
 		local bindingsEvent = CreateFrame("Frame")
 		bindingsEvent:RegisterEvent("UPDATE_BINDINGS")
+		-- (One layout a frame: the game fires it more than once for one key set.)
+		local bindingsLater
 		bindingsEvent:SetScript("OnEvent", function()
+			if bindingsLater or not canvas:IsVisible() then return end
+			bindingsLater = true
+			C_Timer.After(0, function()
+				bindingsLater = nil
 			if canvas:IsVisible() then Layout() end
+		end)
 		end)
 		canvas:SetScript("OnHide", function()
 			results:Hide()

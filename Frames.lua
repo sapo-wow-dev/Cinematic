@@ -4629,9 +4629,15 @@ do
 	-- key, db.frameForce["p:<id>"] == "show".
 	local pinnables = {}
 	function ns.RegisterPin(id, label, getFrame) pinnables[id] = { label = label, frame = getFrame } end
+	-- (The key built once per id: the camera wheel asks every frame it is up.)
+	local pinKeys = setmetatable({}, { __index = function(t, id)
+		local key = "p:" .. id
+		t[id] = key
+		return key
+	end })
 	function ns.PinIsOn(id)
 		local force = ns.db and ns.db.frameForce
-		return force and force["p:" .. id] == "show" or false
+		return force and force[pinKeys[id]] == "show" or false
 	end
 	-- The smallest managed frame (or registered one) that inside(frame) says holds the mouse.
 	local function Smallest(inside)
@@ -4946,23 +4952,69 @@ do
 		for _, each in ipairs(ns.GetHoverGroups()) do
 			if (each.keyId or 0) > top then top = each.keyId end
 		end
+		-- (The other profiles' groups too: the game's keys are one set for the character, so two
+		-- profiles handing out the same id would share a key. Once per new key.)
+		for _, saved in pairs(ns.db.profiles or {}) do
+			local list = type(saved) == "table" and (type(saved.settings) == "table" and saved.settings.hoverGroups or saved.hoverGroups)
+			if type(list) == "table" then
+				for _, each in pairs(list) do
+					if type(each) == "table" and type(each.keyId) == "number" and each.keyId > top then top = each.keyId end
+				end
+			end
+		end
 		ns.db.hoverKeyTop = top + 1
 		group.keyId = top + 1
 		ns.NameHoverKeyBinding(group)
 		return group.keyId
 	end
 	-- A Hover Group deleted: its keys unbound (out of combat), its rows back to theirs.
+	-- (In a fight the keys can't be changed: the id waits in pendingHoverUnbind and goes when it ends.)
+	local pendingHoverUnbind
+	local function UnbindHoverId(id)
+		local keys = { GetBindingKey("CLICK " .. ns.FRAME_KEY_BUTTON .. ":h" .. tostring(id)) }
+		for _, each in ipairs(keys) do SetBinding(each) end
+		if #keys > 0 then SaveBindings(GetCurrentBindingSet()) end
+	end
 	function ns.ForgetHoverKey(group)
 		if not (group and group.keyId) then return end
 		local key = "h" .. tostring(group.keyId)
 		if not InCombatLockdown() then
-			local keys = { GetBindingKey(ns.HoverKeyAction(group)) }
-			for _, each in ipairs(keys) do SetBinding(each) end
-			if #keys > 0 then SaveBindings(GetCurrentBindingSet()) end
+			UnbindHoverId(group.keyId)
+		else
+			if not pendingHoverUnbind then
+				pendingHoverUnbind = {}
+				local waiter = ns.TimedFrame("Frames.lua")
+				waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+				waiter:SetScript("OnEvent", function()
+					local ids = pendingHoverUnbind
+					pendingHoverUnbind = {}
+					for id in pairs(ids) do
+						-- (A group made again with that id meanwhile keeps its key.)
+						local used
+						for _, each in ipairs(ns.GetHoverGroups()) do
+							if each.keyId == id then used = true end
+						end
+						if not used then ns.Guard(UnbindHoverId, id) end
+					end
+				end)
+			end
+			pendingHoverUnbind[group.keyId] = true
 		end
 		if ns.db.frameForce then ns.db.frameForce[key] = nil end
 		if ns.db.frameForceAt then ns.db.frameForceAt[key] = nil end
 		Changed()
+	end
+	-- Groups gone by a reset (the Mouseover page's Reset puts the list back): those whose key id the
+	-- new list doesn't have lose their keys, as a Delete does. (old: the list before.)
+	function ns.ForgetLostHoverKeys(old)
+		if type(old) ~= "table" then return end
+		local have = {}
+		for _, each in ipairs(ns.GetHoverGroups()) do
+			if each.keyId then have[each.keyId] = true end
+		end
+		for _, group in ipairs(old) do
+			if type(group) == "table" and group.keyId and not have[group.keyId] then ns.ForgetHoverKey(group) end
+		end
 	end
 	-- A new key group (the Frames tab's New key group): its id one past the
 	-- highest yet, so a deleted group's key never lands on another.

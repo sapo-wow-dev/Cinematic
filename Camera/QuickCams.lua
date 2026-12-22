@@ -1038,6 +1038,22 @@ if ns.RegisterPin then
 	end)
 end
 
+-- The mouse: the frame takes it only while the Move button is placing (to drag), the middle's Stop only
+-- while it shows at all; at opacity 0 neither takes a click meant for what is under it. Asked only when it
+-- changes. (B137.)
+local function HudMouse(alpha)
+	local drag = HUD.placing and true or false
+	if HUD.mouseDrag ~= drag then
+		HUD.mouseDrag = drag
+		HUD.frame:EnableMouse(drag)
+	end
+	local stop = not drag and alpha > 0
+	if HUD.mouseStop ~= stop then
+		HUD.mouseStop = stop
+		HUD.hub:EnableMouse(stop)
+	end
+end
+
 local function HudTick(f, elapsed)
 	if HUD.placing then
 		if f:GetAlpha() ~= 1 then f:SetAlpha(1) end
@@ -1060,8 +1076,10 @@ local function HudTick(f, elapsed)
 	local alpha = f:GetAlpha()
 	if alpha ~= goal then
 		local step = elapsed * HUD_FADE
-		f:SetAlpha(math.abs(goal - alpha) <= step and goal or alpha + (goal > alpha and step or -step))
+		alpha = math.abs(goal - alpha) <= step and goal or alpha + (goal > alpha and step or -step)
+		f:SetAlpha(alpha)
 	end
+	HudMouse(alpha)
 end
 
 local function HudEndPlace()
@@ -1072,7 +1090,7 @@ local function HudEndPlace()
 	HUD.edge:Hide()
 	HUD.handle:Hide()
 	HUD.bar:Hide()
-	HUD.hub:EnableMouse(true)
+	HudMouse(f:GetAlpha())
 	ns.SetOnUpdate(HUD.handle, nil)
 	HudSaveSpot()
 	HudPlace()
@@ -1101,7 +1119,6 @@ local function HudMake()
 	f:SetFrameStrata("MEDIUM")
 	f:SetMovable(true)
 	f:SetClampedToScreen(true)
-	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	local across = WheelBack(f)
 	f:SetSize(across, across)
@@ -1145,8 +1162,8 @@ local function HudMake()
 	HUD.bar:SetPoint("BOTTOM", f, "TOP", 0, 6)
 	local hint = HUD.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("TOP")
-	hint:SetText("Drag to move. Drag the dot to resize.")
-	local done = Pill(HUD.bar, 70, "Done", HudEndPlace)
+	hint:SetText(ns.L["Drag to move. Drag the dot to resize."])
+	local done = Pill(HUD.bar, 70, ns.L["Done"], HudEndPlace)
 	done:SetPoint("BOTTOM")
 	HUD.bar:Hide()
 
@@ -1213,7 +1230,7 @@ function ns.QuickHudPlace()
 	HUD.edge:Show()
 	HUD.handle:Show()
 	HUD.bar:Show()
-	HUD.hub:EnableMouse(false)
+	HudMouse(1)
 end
 
 ns.quickHud = HUD -- (Dev/QuickCamsTest.lua)

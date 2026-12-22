@@ -5883,7 +5883,6 @@ L["Another player's plate shows once their health drops below this."] = "A placa
 L["How much of a hidden player's plate still shows."] = "O quanto da placa de um jogador oculto ainda aparece."
 L["A pet's or minion's plate shows once its health drops below this."] = "A placa de um ajudante ou lacaio aparece quando a vida dele cai abaixo disto."
 L["How much of a hidden pet's plate still shows."] = "O quanto da placa de um ajudante oculto ainda aparece."
-L["Hold your Show hidden tooltips key to see a hidden tooltip in CineMode."] = "Segure a sua tecla de mostrar dicas ocultas para ver uma dica oculta no CineMode."
 L["Turns tooltip hiding in CineMode on or off."] = "Ativa ou desativa a ocultação de dicas no CineMode."
 L["How long tooltips take to fade in and out."] = "Quanto tempo as dicas levam para aparecer e esmaecer."
 L["Hides tooltips once the mouse is still, or shows them only once it's still."] = "Oculta as dicas quando o mouse fica parado, ou só as mostra quando ele fica parado."

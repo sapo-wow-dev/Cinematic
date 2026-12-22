@@ -1367,7 +1367,7 @@ L["Duel Vision"] = "Duel Vision"
 L["Duel Vision test: not shown now (%s)."] = "Тест Duel Vision: сейчас не показывается (%s)."
 L["Duel starts"] = "Начало дуэли"
 L["Dungeon"] = "Подземелье"
-L["Dungeon done"] = "Подземелье пройдено"
+L["Dungeon done"] = "Подз. пройдено"
 L["Dungeon line"] = "Строка подземелья"
 L["Dungeons & raids"] = "Подземелья и рейды"
 L["Each Vision's own"] = "Свой у каждого Vision"
@@ -5880,7 +5880,6 @@ L["Another player's plate shows once their health drops below this."] = "Инд�
 L["How much of a hidden player's plate still shows."] = "Насколько виден скрытый индикатор игрока."
 L["A pet's or minion's plate shows once its health drops below this."] = "Индикатор питомца или прислужника показывается, когда его здоровье ниже этого."
 L["How much of a hidden pet's plate still shows."] = "Насколько виден скрытый индикатор питомца."
-L["Hold your Show hidden tooltips key to see a hidden tooltip in CineMode."] = "Удерживайте клавишу «Показать скрытые подсказки», чтобы увидеть скрытую подсказку в CineMode."
 L["Turns tooltip hiding in CineMode on or off."] = "Включает или выключает скрытие подсказок в CineMode."
 L["How long tooltips take to fade in and out."] = "Сколько подсказки появляются и исчезают."
 L["Hides tooltips once the mouse is still, or shows them only once it's still."] = "Скрывает подсказки, когда мышь неподвижна, или показывает их только тогда."
@@ -6567,7 +6566,7 @@ L["Flight arrival"] = "Прибытие полета"
 L["GREAT ENEMY FELLED"] = "ВЕЛИКИЙ ВРАГ ПОВЕРЖЕН"
 L["Journal"] = "Дневник"
 L["Milestone"] = "Веха"
-L["New mount or pet"] = "Новый транспорт или питомец"
+L["New mount or pet"] = "Маунт/питомец"
 L["Profession rank"] = "Ранг профессии"
 L["Pulse"] = "Пульс"
 L["Quiet"] = "Тихо"
@@ -9787,7 +9786,7 @@ L["Click a row for all its reasons and its settings. It keeps itself up to date:
 L["Only frames Cinematic fades are listed: the addons it knows, and the frames you add on Addons > Frames. For any other addon's frame, use Pick a frame on screen."] = "В списке только рамки, которые скрывает Cinematic: известные ему аддоны и рамки, добавленные вами в Аддоны > Рамки. Для рамки любого другого аддона используйте «Выбрать рамку на экране»."
 
 -- Visions/CardMoments.lua
-L["Explore progress"] = "Прогресс исследования"
+L["Explore progress"] = "Исследование"
 
 -- Visions/Cards.lua
 L["Bosses and rares"] = "Боссы и редкие"
@@ -10283,7 +10282,7 @@ L["When it shows. Click to pick."] = "Когда он показывается. 
 L["Where each place's look shows in CineMode. Every row starts on Always."] = "Где вид каждого места показывается в CineMode. Каждая строка начинается со «Всегда»."
 L["While in"] = "Пока внутри"
 L["While in range"] = "Пока в досягаемости"
-L["While out"] = "Пока снаружи"
+L["While out"] = "Снаружи"
 L["While out of range"] = "Пока вне досягаемости"
 L["no spell"] = "нет заклинания"
 
@@ -10383,7 +10382,7 @@ L["Fade range %d%%: members fade out over the %d%% of health above their line in
 L["Fade range 0%: members pop in and out right at their line."] = "«Диапазон проявления» 0%: участники появляются и исчезают прямо на своей черте."
 L["Far away 100%: members out of healing range go by their health. Here that's Khadgar."] = "«Вдали» 100%: участники вне дальности лечения следуют своему здоровью. Здесь это Кадгар."
 L["Friendly players' plates show when they're hurt and fade when they're not. Your target's always shows; the dead's stay hidden."] = "Индикаторы дружественных игроков видны, когда те ранены, и угасают, когда нет. Индикатор вашей цели виден всегда; у мертвых остаются скрытыми."
-L["Group takes a hit"] = "Группа получает удар"
+L["Group takes a hit"] = "Удар по группе"
 L["Knocks everyone's health down at once, to watch them show and fade."] = "Сбивает здоровье всем разом, чтобы посмотреть, как они появляются и угасают."
 L["Members out of your healing range stay at %d%%. Here that's Khadgar."] = "Участники вне дальности вашего лечения остаются на %d%%. Здесь это Кадгар."
 L["Mouseover 0%: the mouse changes nothing. Raise it, then point at a member."] = "«Наведение» 0%: мышь ничего не меняет. Увеличьте его, затем наведите на участника."
@@ -10474,7 +10473,7 @@ L["Your roll is cut like anyone's by Max Players and Hide Uncounted."] = "Ваш
 L["A form on GitHub (it takes a free account). Paste your log into it (type /cine log)."] = "Форма на GitHub (нужна бесплатная учетная запись). Вставьте в нее свой журнал (введите /cine log)."
 
 -- Frames.lua
-L["Error messages"] = "Сообщения об ошибках"
+L["Error messages"] = "Ошибки"
 L["The red error text at the top of the screen, and the yellow quest lines with it."] = "Красный текст ошибок вверху экрана и вместе с ним желтые строки заданий."
 
 -- Options.lua
@@ -11295,7 +11294,7 @@ L["%s holds frames that fade with rows on the Interface page: set them there."] 
 L["%s holds frames that fade with the %s row: set it in %s, or type /cine find row:%s."] = "В %s есть рамки, которые скрываются вместе со строкой «%s»: настройте ее в разделе %s или введите /cine find row:%s."
 L["This frame fades with the %s row of the Interface page: set it there."] = "Эта рамка скрывается вместе со строкой «%s» на странице «Интерфейс»: настройте ее там."
 L["This frame fades with the %s row: set it in %s, or type /cine find row:%s."] = "Эта рамка скрывается вместе со строкой «%s»: настройте ее в разделе %s или введите /cine find row:%s."
-L["Group targeting prompt (LB)"] = "Подсказка выбора группы (LB)"
+L["Group targeting prompt (LB)"] = "Выбор группы (LB)"
 L["Raid warnings and boss emotes in the middle of the screen."] = "Объявления рейду и эмоции боссов посреди экрана."
 L["Text to speech button"] = "Кнопка озвучивания текста"
 L["The LB prompt under your raid-style party or raid frames, to pick a member with the D-pad."] = "Подсказка LB под вашими рамками группы или рейда в стиле рейда: выбор участника крестовиной."
@@ -12021,7 +12020,7 @@ L["Camera input started (%s)"] = "Ввод камеры начат (%s)"
 L["Camera input stopped"] = "Ввод камеры прекращён"
 -- Options.lua
 L["Frame and tooltip keys"] = "Клавиши рамок и подсказок"
-L["Hide/show key"] = "Клавиша скрытия/показа"
+L["Hide/show key"] = "Клавиша показа"
 L["No key groups yet."] = "Групп клавиш пока нет."
 -- Core.lua, Options.lua
 L["Pin frame/group"] = "Закрепить рамку/группу"

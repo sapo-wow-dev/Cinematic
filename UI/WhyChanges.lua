@@ -225,8 +225,8 @@ local EVENTS = {
 	{ "dead", function() return UnitIsDeadOrGhost and ns.Flag(UnitIsDeadOrGhost("player")) and true or false end,
 		"You died", "You're alive again" },
 	-- (Walking and jumping, the user 2026-12-22: a scene ends on your walk too, its Walk rule. Moving is
-	-- Camera.lua's own flag, from the game's start and stop moving events: nil with Cameras left out,
-	-- so no line. In the air is the game's IsFalling: a jump or a fall. A table read and a call a frame.)
+	-- the flag Core.lua keeps from the game's start and stop moving events (set false at load, never nil).
+	-- In the air is the game's IsFalling: a jump or a fall. A table read and a call a frame.)
 	{ "move", function() if ns.playerMoving == nil then return nil end return ns.playerMoving and true or false end,
 		"You started moving", "You stopped moving" },
 	{ "air", function() return IsFalling and IsFalling() and true or false end, "You left the ground", "You landed" },

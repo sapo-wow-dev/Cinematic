@@ -5872,7 +5872,6 @@ L["Another player's plate shows once their health drops below this."] = "La barr
 L["How much of a hidden player's plate still shows."] = "Ce qui reste visible de la barre d'un joueur masqué."
 L["A pet's or minion's plate shows once its health drops below this."] = "La barre d'un familier ou serviteur s'affiche quand sa vie passe sous ce seuil."
 L["How much of a hidden pet's plate still shows."] = "Ce qui reste visible de la barre d'un familier masqué."
-L["Hold your Show hidden tooltips key to see a hidden tooltip in CineMode."] = "Maintenez votre touche Afficher les infobulles masquées pour voir une infobulle masquée en CineMode."
 L["Turns tooltip hiding in CineMode on or off."] = "Active ou désactive le masquage des infobulles en CineMode."
 L["How long tooltips take to fade in and out."] = "Le temps d'apparition et de disparition des infobulles."
 L["Hides tooltips once the mouse is still, or shows them only once it's still."] = "Masque les infobulles quand la souris est immobile, ou ne les affiche que lorsqu'elle l'est."
