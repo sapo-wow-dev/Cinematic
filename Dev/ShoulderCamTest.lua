@@ -11715,6 +11715,60 @@ if ns.TestKit then
 				r:Set(TURN, true)
 				ns.ApplyShoulderCam()
 			end },
+			-- (2026-12-22: Turning on its own asks the experimental notice once. Cancel turns the
+			-- Turning tab off and leaves the Shoulder Cam alone; Accept starts the turn. The
+			-- answers are the popup's own handlers, as its buttons call them.)
+			{ key = "turningnotice", title = "Turning on its own asks the notice: Cancel turns Turning off, Accept starts it",
+				run = function(r)
+				local TURN = ns.TURNING_TAB_KEY
+				local POP = "CINEMATIC_TURNING_NOTICE"
+				if not TURN then return r:Fail("no Turning tab key in this build") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r.cineAllowed = true
+				if ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
+					pcall(Cinematic_ToggleCineMode)
+					r:Sleep(0.8)
+				end
+				r:Set("shoulderCam", false)
+				r:Set("cameraControls", true)
+				r:Set("shoulderCamNoticed", false)
+				r:Set(TURN, true)
+				r:Set("shoulderCamTargetTurn", true)
+				r:Set("shoulderCamTalkTurn", false)
+				r:Keep("cvar:test_cameraTargetFocusEnemyEnable", GetCVar("test_cameraTargetFocusEnemyEnable"))
+				local function Shown() return StaticPopup_Visible and StaticPopup_Visible(POP) and true or false end
+				ns.ApplyShoulderCam()
+				r:Sleep(0.5)
+				r:Verdict(Shown() and not Debug().turnAlone and GetCVar("test_cameraTargetFocusEnemyEnable") == "0",
+					("the notice is up, nothing running till it's answered (popup %s, turnAlone %s, enable %s)"):format(
+						Text(Shown()), Text(Debug().turnAlone), Text(GetCVar("test_cameraTargetFocusEnemyEnable"))))
+				r:Shot("the Turning notice")
+				ns.ApplyShoulderCam()
+				ns.ApplyShoulderCam()
+				r:Verdict(Shown(), "asked once: still the one popup after more applies")
+				StaticPopupDialogs[POP].OnCancel()
+				ns.HidePopup(POP)
+				r:Sleep(0.4)
+				r:Verdict(ns.db[TURN] == false and ns.db.shoulderCam == false and ns.db.shoulderCamNoticed ~= true and not Shown(),
+					("Cancel: the Turning tab is off (%s), the Shoulder Cam as it was (%s), not noticed (%s)"):format(
+						Text(ns.db[TURN]), Text(ns.db.shoulderCam), Text(ns.db.shoulderCamNoticed)))
+				ns.ApplyShoulderCam()
+				r:Sleep(0.4)
+				r:Verdict(not Shown(), "...and it doesn't come back with the tab off")
+				r:Set(TURN, true)
+				ns.ApplyShoulderCam()
+				r:Sleep(0.5)
+				r:Verdict(Shown(), "the tab back on: asked again")
+				StaticPopupDialogs[POP].OnAccept()
+				ns.HidePopup(POP)
+				r:Sleep(0.6)
+				r:Verdict(ns.db.shoulderCamNoticed == true and Debug().turnAlone == true
+					and GetCVar("test_cameraTargetFocusEnemyEnable") == "1",
+					("Accept: noticed, the turn runs (turnAlone %s, enable %s)"):format(
+						Text(Debug().turnAlone), Text(GetCVar("test_cameraTargetFocusEnemyEnable"))))
+				r:Set("shoulderCamNoticed", true)
+				ns.ApplyShoulderCam()
+			end },
 			-- (2026-12-22: the menu as shown. General's Quick Cams and Controls bands, a Controls row's
 			-- click opening the Controls page on its tab, and the Controls page itself: shots,
 			-- nothing over anything.)

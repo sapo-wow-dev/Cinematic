@@ -1282,10 +1282,15 @@ function ns.ResetShoulderSession() ns.cameraWarningQuiet = nil end
 
 -- Our notice, once: Accept and it starts; Cancel turns it off.
 local asking
+-- (asking: true for the Shoulder Cam's, "turning" for Turning's on its own, 2026-12-22: Cancel there turns
+-- the Turning tab off, not the Shoulder Cam, which it never asked for.)
 local function Answered(yes)
+	local turning = asking == "turning"
 	asking = nil
 	if yes then
 		ns.db.shoulderCamNoticed = true
+	elseif turning then
+		ns.db[TURNING_TAB_KEY] = false
 	else
 		ns.db.shoulderCam = false
 	end
@@ -1301,15 +1306,35 @@ function ns.ShoulderCamAgree()
 	-- (Head Sway waits on the notice: accepted, it owes a reload now.)
 	if ns.CheckHeadSwayReload then ns.CheckHeadSwayReload() end
 	if asking then
-		if ns.HidePopup then ns.HidePopup("CINEMATIC_SHOULDER_NOTICE") end
+		if ns.HidePopup then
+			ns.HidePopup("CINEMATIC_SHOULDER_NOTICE")
+			ns.HidePopup("CINEMATIC_TURNING_NOTICE")
+		end
 		asking = nil
 		-- (Held back for the question: on now.)
 		ns.ApplyShoulderCam()
 	end
 end
-local function AskNotice()
+local function AskNotice(turning)
 	if asking then return end
-	asking = true
+	asking = turning and "turning" or true
+	if turning then
+		-- (Turning on its own: the same experimental settings, the focus ones.)
+		if not StaticPopupDialogs.CINEMATIC_TURNING_NOTICE then
+			StaticPopupDialogs.CINEMATIC_TURNING_NOTICE = {
+				text = L["Turning uses some of Blizzard's experimental camera settings. The game would " ..
+					"warn about them every time you log in, so Cinematic keeps that warning away while " ..
+					"Turning is on. If the camera ever acts up, turn Turning off and your own camera " ..
+					"settings come back."],
+				button1 = ACCEPT or L["Accept"], button2 = CANCEL or L["Cancel"],
+				OnAccept = function() Answered(true) end,
+				OnCancel = function() Answered(false) end,
+				timeout = 0, whileDead = true, hideOnEscape = false,
+			}
+		end
+		ns.ShowPopup("CINEMATIC_TURNING_NOTICE")
+		return
+	end
 	if not StaticPopupDialogs.CINEMATIC_SHOULDER_NOTICE then
 		StaticPopupDialogs.CINEMATIC_SHOULDER_NOTICE = {
 			text = L["The Shoulder Cam uses one of Blizzard's experimental camera settings. The game would " ..
@@ -4261,6 +4286,11 @@ function ns.ApplyShoulderCam()
 	drive.tilt.k, drive.tilt.ours = 0, nil -- (no tilt written below: none for Frames follow you either)
 	-- (Turning with the Shoulder Cam off: one of its two turns ticked, its tab on, 2026-12-22.)
 	local turnAlone = not ShoulderOn() and (ns.db.shoulderCamTalkTurn or ns.db.shoulderCamTargetTurn) and TurnAllowed() and true or false
+	-- (Turning on its own asks the notice too, once: a turn ticked, its tab and the page on.)
+	if not ns.db.shoulderCamNoticed and not ShoulderOn() and (ns.db.shoulderCamTalkTurn or ns.db.shoulderCamTargetTurn)
+		and not ns.IsSuspended() and ns.Setting(TURNING_TAB_KEY) ~= false and ns.Setting("cameraControls") ~= false then
+		AskNotice(true)
+	end
 	if ShoulderOn() and not ns.db.shoulderCamNoticed then
 		AskNotice() -- (nothing written till it's answered)
 	elseif ShoulderOn() then

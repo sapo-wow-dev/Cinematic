@@ -633,13 +633,15 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 			local why = pageOff and (db.cameraControls == false and L["Off with the Controls page's switch."]
 				or ns.HeldSwitchLine("cameraControls")) or nil
 			for i, control in ipairs({
-				{ L["Turning"], ns.TURNING_TAB_KEY, 1 }, { L["Head Sway"], ns.HEAD_SWAY_TAB_KEY, 2 },
-				{ L["Mouse Look"], ns.MOUSE_LOOK_TAB_KEY, 3 }, { L["Wheel Zoom"], ns.WHEEL_ZOOM_TAB_KEY, 4 } }) do
+				{ L["Turning"], ns.TURNING_TAB_KEY, 1, "Interface\\Icons\\Ability_Hunter_Pathfinding" },
+				{ L["Head Sway"], ns.HEAD_SWAY_TAB_KEY, 2, "Interface\\Icons\\Spell_Nature_Earthquake" },
+				{ L["Mouse Look"], ns.MOUSE_LOOK_TAB_KEY, 3, "Interface\\Icons\\INV_Misc_Eye_01" },
+				{ L["Wheel Zoom"], ns.WHEEL_ZOOM_TAB_KEY, 4, "Interface\\Icons\\INV_Misc_Spyglass_01" } }) do
 				local key = control[2]
 				if key then
 					local value = db[key]
 					if value == nil then value = ns.DEFAULTS[key] end
-					local tile = TailRow(i, "Controls", "Interface\\Icons\\INV_Misc_Gear_01", control[1], value ~= false and value ~= nil,
+					local tile = TailRow(i, "Controls", control[4], control[1], value ~= false and value ~= nil,
 						why, FlipControl, function()
 							ns.OpenOptions("Controls")
 							C_Timer.After(0, function()

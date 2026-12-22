@@ -5350,8 +5350,8 @@ do
 			-- (In no section, so its line comes after Auto Cams'.)
 			{ "Quick Cams", "Interface\\Icons\\Ability_Whirlwind" }, -- (Camera/QuickCams.lua)
 			-- (Controls, last, 2026-12-22, the user: the camera menu as a folder. Turning, Sway, Mouse and
-			-- Wheel as its tabs; Camera/ShoulderCam.lua builds it. The icon is a stand-in till one's picked.)
-			{ "Controls", "Interface\\Icons\\INV_Misc_Gear_01" },
+			-- Wheel as its tabs; Camera/ShoulderCam.lua builds it.)
+			{ "Controls", "Interface\\Icons\\INV_Misc_Gear_08" },
 			-- (Camera Settings: the Dev hub's since 2026-12-09, so the Camera hub
 			-- shows what players see.)
 		} },
