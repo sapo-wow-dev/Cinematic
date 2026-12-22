@@ -1,5 +1,13 @@
-Card Vision: cut: · Бой
-Card Vision: over: · меняет только этот т / Тест
+Card Vision: cut: Все карточки «Опаснос
+Card Vision: cut: Вступление в бой
+Card Vision: cut: Новый транспорт или п
+Card Vision: cut: Подземелье пройдено
+Card Vision: cut: Прибытие полета
+Card Vision: cut: Прогресс исследовани
+Card Vision: cut: Редкий повержен
+Card Vision: cut: Сообщения об ошибках
+Card Vision: cut: Сюжетное задание
+Card Vision: cut: Этап достижения
 CineMode > Настройки > CineMode: box: Завершать таймер зати (+192 right: через 6 с после восста)
 CineMode > Настройки > CineMode: box: Таймер затишья (+55 right: 60 с после боя)
 CineMode > Настройки > Клавиши > Рамки: cut: Баффы и дебаффы, Кнопк
@@ -63,8 +71,9 @@ Range Vision > Alerts > Plate3's range popup: past: "Ближний бой" past
 Range Vision > Alerts > Self's range popup: past: "Ближний бой" past its icon
 Range Vision > Alerts > Sound's range popup: past: "Ближний бой" past its icon
 Range Vision > Alerts > You's range popup: past: "Ближний бой" past its icon
-Roll Vision > Группа/подземелье: cut: |Hitem:0|hТестовый предме
-Roll Vision > Рейд: cut: |Hitem:0|hТестовый предме
+Roll Vision: cut: |Hitem:0|hТестовый предме
+Roll Vision: cut: Все броски
+Roll Vision: cut: Победитель
 Время суток: cut: Время суток
 Время суток: cut: Настроение зоны
 Время суток: cut: Цветной оттенок
@@ -289,7 +298,7 @@ Roll Vision > Рейд: cut: |Hitem:0|hТестовый предме
 Рамки геймпада > Показывать: cut: Прицел (точка в центре
 Расширенные рамки > Loaded: cut: Копировать во все
 Расширенные рамки > Loaded: over: По умолчанию / Копировать во все
-Расширенные рамки > Not running: cut: 195 more
+Расширенные рамки > Not running: cut: 198 more
 Расширенные рамки > Not running: cut: Controller Forever missing buffs
 Расширенные рамки > Not running: cut: On the personal resource display
 Расширенные рамки > Not running: cut: Враг в цели
@@ -316,6 +325,7 @@ Roll Vision > Рейд: cut: |Hitem:0|hТестовый предме
 Редактор модулей: cut: Почти всегда
 Редактор модулей: cut: Также Общий и Торговл
 Розыгрыш: cut: |Hitem:0|hТестовый предме
+Розыгрыш: cut: Качество предмета
 Связи > Links: cut: Вспомогательные
 Связи > Links: cut: Личный дисплей ресурс
 Связи > Links: cut: Менеджер восстановле
@@ -345,13 +355,6 @@ Roll Vision > Рейд: cut: |Hitem:0|hТестовый предме
 Стандартные рамки > Minimap: cut: Окна целей (под миника
 Стандартные рамки > Personal Resources: cut: Личная полоса здоровь
 Стандартные рамки > Timers: cut: Измеритель урона (игр
-Стиль карточек: cut: Автоматически
-Стиль карточек: cut: Выравнивание
-Стиль карточек: cut: Затухание
-Стиль карточек: cut: Низ кадра
-Стиль карточек: cut: Показывать
-Стиль карточек: cut: Пульсация краев
-Стиль карточек: cut: Субтитр
 Стиль: темы: cut: Багровый авангард
 Сценарии > Сценарий: cut: Покачивание в предела
 Сцены: cut: НИП, с которыми вы гов
@@ -360,17 +363,11 @@ Roll Vision > Рейд: cut: |Hitem:0|hТестовый предме
 Текст о вас > Вид: past: Последний бой пока не (+180)
 Текст о вас > Виды: past: Последний бой пока не (+180)
 Текст о вас > Общие: past: Последний бой пока не (+180)
-Типы карточек: cut: Автоматически
-Типы карточек: cut: Затухание
-Типы карточек: cut: Низ кадра
-Типы карточек: cut: Показывать
-Типы карточек: cut: Пульсация краев
-Типы карточек: cut: Субтитр
 Триггеры: cut: /kneel (преклонить колен
 Триггеры: cut: You sit by a fire from its card or fire 
 Триггеры: cut: Стоять на месте
 Триггеры: cut: Те, кто дает задания
-Удерживаемые настройки игры: cut: 259 more
+Удерживаемые настройки игры: cut: 260 more
 Удерживаемые настройки игры: cut: Floating combat text on
 Удерживаемые настройки игры: cut: Game's damage numbers off
 Удерживаемые настройки игры: cut: Game's heal numbers off

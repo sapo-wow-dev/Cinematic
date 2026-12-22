@@ -86,7 +86,7 @@ Ajustes de cámara > Giro con ratón: past: Frame 131x24 in Giro con ratón (+65
 Ajustes de cámara > Giro con ratón: past: Frame 131x44 in Frame (+657)
 Ajustes de cámara > Giro con ratón: past: Giro con ratón (+657)
 Ajustes del activador > Termina: cut: Según diga el código de su cámara, po
-Ajustes del juego retenidos: cut: 259 more
+Ajustes del juego retenidos: cut: 260 more
 Ajustes del juego retenidos: cut: Floating combat text on
 Ajustes del juego retenidos: cut: Game's damage numbers off
 Ajustes del juego retenidos: cut: Game's heal numbers off
@@ -140,8 +140,6 @@ Editor de módulos: cut: Lo que dicen los PNJ
 Editor de módulos: cut: Música en las cámaras
 Editor de módulos: cut: También General y Comercio
 Editor de módulos: cut: Vuelos, teletransportes y ausente
-Estilo de tarjetas: cut: Capítulo
-Estilo de tarjetas: cut: Subtítulo
 Franjas: cut: Fuera de combate
 General > Pages: cut: Gestor de reutilización
 General > Pages: cut: Tu barra de lanzamiento
@@ -186,7 +184,7 @@ Interruptores de placas: cut: Enemy + neutral NPCs
 Interruptores de placas: cut: Friendly pets, totems
 Interruptores de placas: cut: Open world
 Interruptores de placas: cut: Outside CineMode
-Marcos avanzados > Not running: cut: 195 more
+Marcos avanzados > Not running: cut: 198 more
 Marcos avanzados > Not running: cut: Controller Forever missing buffs
 Marcos avanzados > Not running: cut: Enemigo fijado
 Marcos avanzados > Not running: cut: On the personal resource display
@@ -235,8 +233,8 @@ Texto sobre ti > Aspecto: past: Último combate ninguno todavía (+172)
 Texto sobre ti > General: cut: Restablecer
 Texto sobre ti > General: past: Último combate ninguno todavía (+172)
 Texto sobre ti > Tipos: past: Último combate ninguno todavía (+172)
-Tipos de tarjeta: cut: Capítulo
-Tipos de tarjeta: cut: Subtítulo
+Tirada: cut: El marco del juego
+Tirada: cut: La calidad del objeto
 Tooltips: cut: General (La del juego)
 Tooltips: cut: tipenemy or (tipgather or tipquest or ti
 Visión de alcance > Alerts > Camera's range popup: past: "Automático" past its icon
@@ -262,7 +260,12 @@ Visión de alcance > Alerts > Sound's range popup: past: "Cuerpo a cuerpo" past 
 Visión de alcance > Alerts > You's range popup: past: "Automático" past its icon
 Visión de alcance > Alerts > You's range popup: past: "Cuerpo a cuerpo" past its icon
 Visión de gestos: cut: Siguiente tarjeta
-Visión de tarjetas: cut: · Combate
+Visión de tarjetas: cut: Entrar en un combate JcJ
+Visión de tarjetas: cut: Mazmorra despejada
+Visión de tarjetas: cut: Nueva montura o mascota
+Visión de tarjetas: cut: Progreso de exploración
+Visión de tarjetas: cut: Progreso de misión
+Visión de tarjetas: cut: Rango de profesión
 Vínculos > Links: cut: Barra de recursos personal
 Vínculos > Links: cut: Barras de salud y poder
 Vínculos > Links: cut: Seguimiento de misiones

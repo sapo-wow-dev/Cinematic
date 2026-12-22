@@ -6,7 +6,10 @@ Auslöser: cut: Priorität
 Auslöser: cut: You sit by a fire from its card or fire 
 Auslöserprotokoll: cut: Noch nichts. Tu etwas, worauf einer dein
 Braucht CineMode oder Sichtbare Namensplaketten: cut: Winken, Hallo, Salutieren
-Card Vision: cut: · Kampf
+Card Vision: cut: Betreten eines PvP-Kampfes
+Card Vision: cut: Dungeon abgeschlossen
+Card Vision: cut: Erkundungsfortschritt
+Card Vision: cut: Neues Reittier oder Haustier
 Chat > Gespräche: cut: Schlachtzugswarnungen
 Chat > Spielmeldungen: cut: Alle anderen Systemmeldungen
 Chat > Spielmeldungen: cut: Herstellen anderer Spieler
@@ -41,7 +44,7 @@ Emote Vision: cut: Gratulieren, Jubeln, Applaudieren
 Emote: cut: Gegenstand erhalten
 Emote: cut: Kosmetik-Einblendung
 Emote: cut: Rezept-Einblendung
-Erweiterte Rahmen > Not running: cut: 195 more
+Erweiterte Rahmen > Not running: cut: 198 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
 Erweiterte Rahmen > Not running: cut: Feind anvisiert
 Erweiterte Rahmen > Not running: cut: On the personal resource display
@@ -50,7 +53,7 @@ Erweiterte Rahmen > Not running: cut: Seine Flugfortschrittsleiste (Show fligh
 Erweiterte Rahmen > Not running: cut: Seine Proc-Hinweise um die Bildschirmmit
 Farbtönung: cut: Dämmerungsverlauf
 Farbtönung: cut: Neue Tönung
-Gehaltene Spieleinstellungen: cut: 259 more
+Gehaltene Spieleinstellungen: cut: 260 more
 Gehaltene Spieleinstellungen: cut: Floating combat text on
 Gehaltene Spieleinstellungen: cut: Game's damage numbers off
 Gehaltene Spieleinstellungen: cut: Game's heal numbers off
@@ -167,8 +170,6 @@ Kameraeinstellungen > Todeskamera: past: Mausdrehung (+454)
 Kameraeinstellungen > Todeskamera: past: Questkamera (+278)
 Kameraeinstellungen > Todeskamera: past: Todeskamera (+192)
 Kampftext > Zauber: over: Kritische Treffer / Ticks
-Kartenstil: cut: Untertitel
-Kartentypen: cut: Untertitel
 Kinobalken: cut: Außerhalb des Kampfes
 Modul-Editor: cut: 21 more
 Modul-Editor: cut: Auch Allgemein und Handel
@@ -271,4 +272,6 @@ Verknüpfungen: cut: Pers. Ressourcenanzeige
 Verknüpfungen: past: Abklingzeitenmanager (+43)
 Verknüpfungen: past: Schwungtimer (+137)
 Vitalwerte > Wirbel: past: Deckkraft (+12)
+Würfeln: cut: Qualität des Gegenstands
+Würfeln: cut: Rahmen des Spiels
 Zonen: cut: Eingebaute Stimmung: Keine Tönung

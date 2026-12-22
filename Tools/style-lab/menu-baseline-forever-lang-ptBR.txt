@@ -1,6 +1,12 @@
 Bate-papo > Mensagens do jogo: cut: Criação de outros jogadores
 Bate-papo > Mensagens do jogo: cut: Todas as outras mensagens do sistema
-Card Vision: cut: · Combate
+Card Vision: cut: Entrando em combate
+Card Vision: cut: Entrando numa luta JxJ
+Card Vision: cut: Masmorra concluída
+Card Vision: cut: Nova montaria ou mascote
+Card Vision: cut: Progresso de exploração
+Card Vision: cut: Progresso de missão
+Card Vision: cut: Sequência de abates
 CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 1, Barra de ações 2 (
 CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 4 (direita), Barra de a
 CineMode > Configurações > Atalhos > Quadros: cut: Barra de ações 6, Barra de ações 7, 
@@ -112,7 +118,7 @@ Configurações de câmera > Giro com o mouse: past: Frame 151x24 in Giro com o 
 Configurações de câmera > Giro com o mouse: past: Frame 151x44 in Frame (+710)
 Configurações de câmera > Giro com o mouse: past: Giro com o mouse (+710)
 Configurações do gatilho > Termina: cut: Como o código da câmera dele mandar, p
-Configurações do jogo retidas: cut: 259 more
+Configurações do jogo retidas: cut: 260 more
 Configurações do jogo retidas: cut: Floating combat text on
 Configurações do jogo retidas: cut: Game's damage numbers off
 Configurações do jogo retidas: cut: Game's heal numbers off
@@ -158,7 +164,6 @@ Editor de módulos: cut: Voos, teleportes e ausência
 Emote Vision: cut: Agradecer, Reverenciar, Comemorar
 Emote Vision: cut: O mesmo de volta, Acenar, Sorrir
 Emote Vision: cut: Parabenizar, Comemorar, Aplaudir
-Estilo do cartão: cut: Capítulo
 Expressão: clash: Pergaminho de conquista / Janela de saque
 Expressão: cut: Pergaminho de conquista
 Gatilhos: cut: Corrida automática
@@ -244,10 +249,11 @@ Registro de gatilhos: cut: Nada ainda. Faça algo que um dos seus g
 Requer CineMode ou Placas visíveis: cut: Acenar, Olá, Prestar continência
 Requer CineMode ou Placas visíveis: cut: Agradecer, Reverenciar, Prestar continê
 Requer CineMode ou Placas visíveis: cut: Parabenizar, Comemorar, Aplaudir
+Rolagem: cut: A qualidade do item
+Roll Vision: cut: Todas as rolagens
 Texto sobre você > Aparência: past: Última luta nenhum ainda (+101)
 Texto sobre você > Geral: past: Última luta nenhum ainda (+101)
 Texto sobre você > Tipos: past: Última luta nenhum ainda (+101)
-Tipos de cartão: cut: Capítulo
 Tonalidade de cor: clash: Onírica / +
 Tonalidade de cor: cut: Degradê de anoitecer
 Tonalidade de cor: cut: Nova tonalidade

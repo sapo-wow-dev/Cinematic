@@ -7,7 +7,16 @@ Barre dei nomi > Parti: cut: Icone missioni/elementi
 Barre dei nomi > Smart: cut: Qualsiasi unità entro 11 m
 Barre dei nomi > Smart: cut: Qualsiasi unità oltre 28 m
 Barre dei nomi > Smart: cut: Qualsiasi unità oltre 40 m
-Card Vision: cut: · Combattimento
+Card Vision: cut: Avanzamento di livello
+Card Vision: cut: Entrata in combattimento
+Card Vision: cut: Grado della professione
+Card Vision: cut: Inizio di uno scontro PvP
+Card Vision: cut: Missione della storia
+Card Vision: cut: Nuova cavalcatura o mascotte
+Card Vision: cut: Progressi della missione
+Card Vision: cut: Progressi esplorazione
+Card Vision: cut: Spedizione completata
+Card Vision: cut: Uscita dal combattimento
 Chat > Messaggi del gioco: cut: Creazioni degli altri giocatori
 Chat > Messaggi del gioco: cut: Tutti gli altri messaggi di sistema
 CineMode > Impostazioni > CineMode: box: Timer di calma (+15 right: 60 s dopo un combattimento)
@@ -80,7 +89,7 @@ Heal Vision > Riquadri delle unità > Difensore: cut: Il gruppo subisce un colpo
 Heal Vision > Riquadri delle unità > Guaritore: cut: Il gruppo subisce un colpo
 Heal Vision > Riquadri delle unità > Predefinito: cut: Il gruppo subisce un colpo
 Impostazioni attivatore > Finisce: cut: Come dice il codice della sua telecamera
-Impostazioni di gioco trattenute: cut: 259 more
+Impostazioni di gioco trattenute: cut: 260 more
 Impostazioni di gioco trattenute: cut: Floating combat text on
 Impostazioni di gioco trattenute: cut: Game's damage numbers off
 Impostazioni di gioco trattenute: cut: Game's heal numbers off
@@ -237,7 +246,7 @@ Richiede CineMode o barre dei nomi visibili: cut: Congratularsi, Esultare, Appla
 Richiede CineMode o barre dei nomi visibili: cut: Ringraziare, Inchinarsi, Salutare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Abbracciare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Salutare
-Riquadri avanzati > Not running: cut: 195 more
+Riquadri avanzati > Not running: cut: 198 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
 Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
 Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh
@@ -256,19 +265,18 @@ Riquadri standard > Menus & Info: cut: Indicatore equip. danneggiato
 Riquadri standard > Menus & Info: cut: Riquadri degli eventi (in cima allo sche
 Riquadri standard > Minimap: cut: Intestazione della minimappa
 Riquadri standard > Minimap: cut: Riquadri degli obiettivi (sotto la minim
-Riquadri standard > Party & Raid: cut: Evidenziazione della minaccia
 Riquadri standard > Party & Raid: cut: Gestore dei riquadri d'incursione
 Riquadri standard > Timers: cut: Misuratore di danni (quello del gioco)
 Riquadri standard > Unit Frames > Evidenziazione: cut: Cerchio del bersaglio: Disattivato
 Riquadri standard > Unit Frames > Evidenziazione: cut: Evidenziazione di te stesso: Disattivato
 Riquadri standard > Unit Frames > Riquadri delle unità: cut: Bersaglio del bersaglio del focus
 Risorse personali: cut: Generale (Del gioco)
-Stile della scheda: cut: Terzo basso
 Testo su di te > Aspetto: past: Ultimo combattimento ancora nessuno (+130)
 Testo su di te > Generale: cut: Ripristina
 Testo su di te > Generale: past: Ultimo combattimento ancora nessuno (+130)
 Testo su di te > Tipi: past: Ultimo combattimento ancora nessuno (+130)
-Tipi di schede: cut: Terzo basso
+Tiro: cut: La cornice del gioco
+Tiro: cut: La qualità dell'oggetto
 Tooltip: cut: Generale (Del gioco)
 Tooltip: cut: tipenemy or (tipgather or tipquest or ti
 Zone: cut: Atmosfera integrata: Nessuna tinta

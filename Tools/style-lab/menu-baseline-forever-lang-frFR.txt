@@ -31,7 +31,10 @@ Cadres standard > Minimap: cut: Cases d'objectif (sous la minicarte)
 Cadres standard > Timers: cut: Mètre de dégâts (celui du jeu)
 Cadres standard > Unit Frames > Cadres d'unité: cut: Cible de la cible de la focalisation
 Cadres standard > Unit Frames > Surbrillance: cut: Surbrillance perso: Désactivé
-Card Vision: cut: · Combat
+Card Vision: cut: Entrée dans un combat JcJ
+Card Vision: cut: Nouvelle monture ou mascotte
+Card Vision: cut: Progression d'exploration
+Card Vision: cut: Progression de quête
 Chat > Messages du jeu: cut: Artisanat des autres joueurs
 Chat > Messages du jeu: cut: Progression de compétences
 Chat > Messages du jeu: cut: Tous les autres messages système
@@ -84,6 +87,7 @@ Interrupteurs des barres: cut: Enemy + neutral NPCs
 Interrupteurs des barres: cut: Friendly pets, totems
 Interrupteurs des barres: cut: Open world
 Interrupteurs des barres: cut: Outside CineMode
+Jet: cut: La qualité de l'objet
 Journal des déclencheurs: cut: Rien pour l'instant. Faites quelque chos
 Liens > Links: cut: Affichage ressources perso
 Liens > Links: cut: Améliorations & affaibl.
@@ -207,7 +211,7 @@ Réglages des caméras > Rotation à la souris: past: Frame 159x24 in Rotation �
 Réglages des caméras > Rotation à la souris: past: Frame 159x44 in Frame (+675)
 Réglages des caméras > Rotation à la souris: past: Rotation à la souris (+675)
 Réglages du déclencheur > Fin: cut: Selon le code de sa caméra, pour l'inst
-Réglages du jeu retenus: cut: 259 more
+Réglages du jeu retenus: cut: 260 more
 Réglages du jeu retenus: cut: Floating combat text on
 Réglages du jeu retenus: cut: Game's damage numbers off
 Réglages du jeu retenus: cut: Game's heal numbers off
