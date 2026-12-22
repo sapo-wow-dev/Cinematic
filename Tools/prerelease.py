@@ -731,6 +731,22 @@ def free_memory():
         return None
 
 
+# (A release waits ~11 min for the whole run to print anything, and its failures that need the user's OK, an
+# upgrade line not declared or a changed expectation, were only asked after it, 2026-12-22. Each failure is
+# now printed the moment its check ends, "NOW FAIL", with "[needs the user's OK]" for those three: the
+# release watches for the line and asks while the rest runs. The end of the run prints them all again.)
+ASK_JUDGES = ("judge_upgrade", "judge_since", "judge_audit")
+
+
+def say_failed_now(job):
+    if getattr(job, "ok", True):
+        return
+    ask = getattr(job.judge, "__name__", "") in ASK_JUDGES
+    detail = (job.detail or last_line(job.output))[:300].replace("\n", " ")
+    print("NOW FAIL%s  %s (%.0f s): %s" % (" [needs the user's OK]" if ask else "", job.name, job.seconds, detail))
+    sys.stdout.flush()
+
+
 def run_jobs(jobs, cores, folder, limits=None, free=None):
     """Start jobs in order, keeping at most `cores` cores busy (a job bigger than that runs alone) and the
     PC's free memory over KEEP_FREE; one past its limit (limits: {job: seconds}) is stopped and FAILs."""
@@ -745,7 +761,13 @@ def run_jobs(jobs, cores, folder, limits=None, free=None):
             running.append(job)
             busy += job.cores
         time.sleep(0.05)
-        running = [j for j in running if not j.done(limits.get(j))]
+        still = []
+        for j in running:
+            if j.done(limits.get(j)):
+                say_failed_now(j)
+            else:
+                still.append(j)
+        running = still
 
 
 def last_line(output, starts=None):
@@ -1097,6 +1119,24 @@ def selftest():
     failed += 0 if good else 1
     print("%s side by side: 2 cores' worth at a time, two small ones together, the 3-core one alone%s" % (
         "PASS" if good else "FAIL", "" if good else " (most %d, alone %s)" % (most, alone)))
+    import contextlib
+    import io
+    nope = Job("nope", [PY, "-c", "print('FAIL x')"], judge_test)
+    def stand_in(ok, output):
+        return ok, "FAIL not declared"
+    stand_in.__name__ = "judge_upgrade"  # (the real one writes the player's upgrade file)
+    upg = Job("upg", [PY, "-c", "print('x'); raise SystemExit(1)"], stand_in)
+    fine = Job("fine", [PY, "-c", "print('PASS a')"], judge_test)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        run_jobs([nope, upg, fine], 3, folder)
+    lines = buf.getvalue().splitlines()
+    good = (sum(l.startswith("NOW FAIL  nope") for l in lines) == 1
+            and sum(l.startswith("NOW FAIL [needs the user's OK]  upg") for l in lines) == 1
+            and not any("fine" in l for l in lines))
+    failed += 0 if good else 1
+    print("%s a failing check prints NOW FAIL as it ends, [needs the user's OK] for the upgrade, since and "
+          "card checks, and a passing one nothing%s" % ("PASS" if good else "FAIL", "" if good else ": %r" % lines))
     stuck = Job("stuck", [PY, "-c", "import time; time.sleep(30)"])
     run_jobs([stuck], 2, folder, {stuck: 0.5})
     good = not stuck.ok and stuck.detail.startswith("stopped after") and stuck.seconds < 10

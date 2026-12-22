@@ -126,6 +126,17 @@ parallel pass of 2026-12-17):
    free), and keeps the last tag's runs between runs (Tools/runcache.py), so
    the first run after a new tag is the slow one and a re-run after fixes
    (step 9) is quicker. `CINE_NOCACHE=1` runs everything from scratch.
+   **Watch for failures while it runs** (2026-12-22: a failure that needs the
+   user's OK was only asked after the whole run and the audit; v2.1.70 stopped
+   on the user 3 times): the run prints `NOW FAIL  <check> (<s> s): <why>` the
+   moment a check ends, with `[needs the user's OK]` for the upgrade check,
+   changed expectations and fix cards. Start a Monitor (load it with
+   ToolSearch) on `grep --line-buffered "^NOW FAIL" <scratchpad>/prerelease.txt`
+   in the same message as the run. A plain `NOW FAIL`: note it for the batch
+   below, make no fix mid-run. A `[needs the user's OK]` one: put the question
+   (AskUserQuestion, with the PushNotification) at once while the run and the
+   audit go on, so the answer is in hand when the run ends; "After a failed
+   check" below still decides the fixes as one batch.
    Read back only `grep -v "^PASS"` of the file (the FAIL lines and the
    summary). Between them the gate and this run cover luacheck, the Lua 5.1
    compile of every file, check-toc, the full offline check, the settings
