@@ -557,9 +557,9 @@ Frames(60, 1 / 90)
 ns.db.wheelZoomStep, ns.db.wheelZoomRate = 1, 1
 
 -- Action (2026-12-21): a scroll goes to the next stop; the same way waits.
-Check(D.wheelZoomAction == false and D.wheelZoomPause == 1.5 and D.wheelZoomActionSpeed == 4
+Check(D.wheelZoomAction == false and D.wheelZoomPause == 1 and D.wheelZoomActionSpeed == 4
 	and D.wheelZoomBehind == 5 and D.wheelZoomMedium == 12 and D.wheelZoomFar == 22 and D.wheelZoomSkipFirst == false
-	and D.wheelZoomSkipMax == false, "defaults: Smooth picked, 1.5 s, speed 4, stops 5 / 12 / 22, all on")
+	and D.wheelZoomSkipMax == false, "defaults: Smooth picked, 1 s, speed 4, stops 5 / 12 / 22, all on")
 for _, key in ipairs({ "wheelZoomPause", "wheelZoomActionSpeed", "wheelZoomBehind", "wheelZoomMedium", "wheelZoomFar",
 	"wheelZoomSkipFirst", "wheelZoomSkipBehind", "wheelZoomSkipMedium", "wheelZoomSkipFar", "wheelZoomSkipMax" }) do
 	ns.db[key] = D[key]
@@ -577,14 +577,14 @@ Fresh(5)
 Notch("CameraZoomOut", 8)
 Land()
 Check(At(12), ("eight notches from Behind: one stop (%.2f)"):format(zoomNow))
-now = now + 1
+now = now + 0.6
 Notch("CameraZoomOut")
 Land()
-Check(At(12), ("1 s later: still held (%.2f)"):format(zoomNow))
-now = now + 1.6
+Check(At(12), ("0.6 s later: still held (%.2f)"):format(zoomNow))
+now = now + 1.1
 Notch("CameraZoomOut")
 Land()
-Check(At(22), ("1.5 s after the last: the next one (%.2f)"):format(zoomNow))
+Check(At(22), ("1 s after the last: the next one (%.2f)"):format(zoomNow))
 -- The other way at once, and mid-move back to the stop it left.
 Notch("CameraZoomIn")
 Land()
@@ -635,7 +635,7 @@ Land()
 Notch("CameraZoomOut")
 Land()
 Check(At(22), ("no pause: each notch a stop (%.2f)"):format(zoomNow))
-ns.db.wheelZoomPause, ns.db.wheelZoomAction = 1.5, false
+ns.db.wheelZoomPause, ns.db.wheelZoomAction = 1, false
 -- The page's dot, dragged: asks are for the change since the last one.
 zooms, zoomNow = {}, 8
 local sent = ns.WheelZoomShow(10)

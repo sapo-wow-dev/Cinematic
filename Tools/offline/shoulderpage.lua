@@ -130,7 +130,7 @@ do
 		ns.db.wheelZoomMedium, ns.WheelZoomShow = was3, show
 		GetCursorPosition, GetCVar = cursor, getCVar -- luacheck: ignore 111 121
 	end
-	ns.db.wheelZoomAction, ns.db.wheelZoomPause = false, 1.5
+	ns.db.wheelZoomAction, ns.db.wheelZoomPause = false, 1
 	ns.db["tabOn:Shoulder Cam/page:wheelzoom"], ns.db.shoulderCam, ns.db.cameraModes = on, was, modes
 	if cards then cards:Refresh() end
 end

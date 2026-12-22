@@ -6550,7 +6550,7 @@ function ns.BuildWheelZoomAction(part, stack, kit, On)
 	words:SetText(L["Pause"])
 	pause.tiles = {}
 	local box -- (the seconds, right of the tiles: any pause typed over)
-	for i, each in ipairs({ { 0.3, L["Short"] }, { 1.5, L["Normal"] }, { 2.5, L["Long"] } }) do
+	for i, each in ipairs({ { 0.3, L["Short"] }, { 1, L["Normal"] }, { 2.5, L["Long"] } }) do
 		local tile = WheelTile(pause, 78, 24, each[2])
 		tile:SetPoint("LEFT", pause, "LEFT", 150 + (i - 1) * 82, 0)
 		tile.words:SetPoint("CENTER")
@@ -6577,7 +6577,7 @@ function ns.BuildWheelZoomAction(part, stack, kit, On)
 	local unit = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	unit:SetPoint("LEFT", box, "RIGHT", 4, 0)
 	unit:SetText(L["sec"])
-	local function Now() return tostring(tonumber(ns.GetDB().wheelZoomPause) or 1.5) end
+	local function Now() return tostring(tonumber(ns.GetDB().wheelZoomPause) or 1) end
 	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	box:SetScript("OnEscapePressed", function(self)
 		self.cancelled = true
@@ -6600,7 +6600,7 @@ function ns.BuildWheelZoomAction(part, stack, kit, On)
 	pause.settingKey = "wheelZoomPause"
 	kit.RecordKey(part, "wheelZoomPause")
 	function pause:Refresh()
-		local now = tonumber(ns.GetDB().wheelZoomPause) or 1.5
+		local now = tonumber(ns.GetDB().wheelZoomPause) or 1
 		self:SetAlpha(On() and 1 or 0.4)
 		for _, tile in ipairs(self.tiles) do tile:Pick(math.abs(tile.value - now) < 0.01) end
 		if not self.box:HasFocus() then self.box:SetText(Now()) end

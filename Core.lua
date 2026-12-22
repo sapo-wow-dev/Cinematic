@@ -2076,7 +2076,7 @@ for page, keys in pairs({
 	-- The Cards page's rows (Cards.lua) and the time of day at login.
 	cards = { "combatOnEnter", "combatOnLeave", "cardBossOn", "storyZoneCard", "storyZoneSubzones", "storyRecap",
 		"timeOfDayMessage", "timeOfDayChange", "chatAttackAlert", "cardDuelOn", "cardDeathOn", "cardLevelUpOn",
-		"cardDiscoverOn", "cardNewZoneOn", "cardDepartureOn", "cardArrivalOn", "cardRestedOn", "cardSleepBagOn", "cardAchievementOn", "cardExploreOn", "cardAlmostOn", "cardStepOn",
+		"cardDiscoverOn", "cardNewZoneOn", "cardDepartureOn", "cardArrivalOn", "cardBoatDockOn", "cardBoatDepartureOn", "cardBoatArrivalOn", "cardRestedOn", "cardSleepBagOn", "cardAchievementOn", "cardExploreOn", "cardAlmostOn", "cardStepOn",
 		"cardReputationOn", "cardCollectOn",
 		"cardProfessionOn", "cardQuestOn", "cardClearedOn", "cardRareOn", "cardBattlegroundOn", "cardStreakOn",
 		"cardBossDownOn", "cardFelledOn", "cardRevivedOn", "cardCombatPvpOn", "cardQuestProgressOn", "cardErrorOn" },
@@ -5378,7 +5378,7 @@ do
 		-- (The pause runs from your last scroll, this one too: a flick longer
 		-- than a short pause can't move two stops.)
 		if zoomKeys.actOut == out and at < zoomKeys.actUntil then
-			zoomKeys.actUntil = at + (tonumber(db.wheelZoomPause) or 1.5)
+			zoomKeys.actUntil = at + (tonumber(db.wheelZoomPause) or 1)
 			return
 		end
 		local now = GetCameraZoom()
@@ -5395,7 +5395,7 @@ do
 			end
 		end
 		if not goal then return end
-		zoomKeys.actOut, zoomKeys.actUntil = out, at + (tonumber(db.wheelZoomPause) or 1.5)
+		zoomKeys.actOut, zoomKeys.actUntil = out, at + (tonumber(db.wheelZoomPause) or 1)
 		zoomKeys.actFrom = zoomKeys.dollyTo or now
 		zoomKeys.pending = 0
 		local speed = math.max(1, math.min(tonumber(db.wheelZoomActionSpeed) or 4, 5))

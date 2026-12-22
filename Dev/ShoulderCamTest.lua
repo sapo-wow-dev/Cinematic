@@ -12281,7 +12281,7 @@ if ns.TestKit then
 				if not (TAB and ns.WHEEL_ZOOM_STOPS and ns.SmoothZoomClick and ns.CallCameraFunction) then return r:Fail("no Action zoom in this build") end
 				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 				for key, value in pairs({ shoulderCam = true, shoulderCamAlways = true, shoulderCamHeight = 0, [TAB] = true,
-					wheelZoomAction = true, wheelZoomPause = 1.5, wheelZoomActionSpeed = 4, wheelZoomBehind = 5,
+					wheelZoomAction = true, wheelZoomPause = 1, wheelZoomActionSpeed = 4, wheelZoomBehind = 5,
 					wheelZoomMedium = 12, wheelZoomFar = 22, wheelZoomSkipFirst = false, wheelZoomSkipBehind = false,
 					wheelZoomSkipMedium = false, wheelZoomSkipFar = false, wheelZoomSkipMax = false,
 					outsideCineCameras = true, outsideCineShoulder = true }) do
@@ -12345,7 +12345,7 @@ if ns.TestKit then
 				r:Verdict(math.abs(Zoom() - 12) < 0.4, ("ACTION short pause, 6 notches over 0.9 s | from %.2f: at %.2f, for 12.0"):format(
 					from, Zoom()))
 				Scroll("0.6 s after, short pause", "out", 1, 22)
-				r:Set("wheelZoomPause", 1.5)
+				r:Set("wheelZoomPause", 1)
 				Scroll("the other way at once", "in", 1, 12)
 				To(5)
 				Scroll("in to first person", "in", 1, 0, 1.2)
@@ -12377,7 +12377,7 @@ if ns.TestKit then
 				r:Verdict(ns.db.wheelZoomPause == 0.8 and box:GetText() == "0.8",
 					("ACTION pause box | typed 0,8: saved %s, shows %s"):format(Text(ns.db.wheelZoomPause), Text(box:GetText())))
 				r:Shot("Wheel tab, pause typed", { behind = SettingsPanel })
-				r:Set("wheelZoomPause", 1.5)
+				r:Set("wheelZoomPause", 1)
 				tab.pause:Refresh()
 				r:Set("wheelZoomAction", false)
 				tab.cards:Refresh()
