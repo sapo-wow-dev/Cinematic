@@ -11940,7 +11940,6 @@ L["Settings for the old-style party frames"] = "Einstellungen für die Gruppenra
 L["Share data with other Cinematic players"] = "Daten mit anderen Cinematic-Spielern teilen"
 L["Showing now: %s"] = "Jetzt gezeigt: %s"
 L["Start collapsed"] = "Eingeklappt starten"
-L["The quest areas on the minimap. The game's tracking menu leaves this out."] = "Die Questgebiete auf der Minikarte. Das Aufspür-Menü des Spiels lässt sie aus."
 L["The section shows only its header until you click it."] = "Der Abschnitt zeigt nur seine Kopfzeile, bis du ihn anklickst."
 L["This turns %s off: your quest areas leave the minimap. You can turn it back on here."] = "Das schaltet %s aus: Deine Questgebiete verschwinden von der Minikarte. Du kannst es hier wieder einschalten."
 L["This turns %s on: your quest areas show on the minimap."] = "Das schaltet %s ein: Deine Questgebiete erscheinen auf der Minikarte."

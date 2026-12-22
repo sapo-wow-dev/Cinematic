@@ -11845,7 +11845,6 @@ L["Searches also list quests you aren't tracking."] = "Поиск также п�
 L["Settings for raid-style party frames"] = "Настройки рамок группы в стиле рейда"
 L["Settings for the old-style party frames"] = "Настройки рамок группы в старом стиле"
 L["Share data with other Cinematic players"] = "Делиться данными с другими игроками Cinematic"
-L["The quest areas on the minimap. The game's tracking menu leaves this out."] = "Области заданий на миникарте. В меню отслеживания игры этого пункта нет."
 L["The section shows only its header until you click it."] = "Раздел показывает только заголовок, пока вы не нажмете на него."
 L["This turns %s off: your quest areas leave the minimap. You can turn it back on here."] = "Это выключит %s: области заданий исчезнут с миникарты. Вы можете снова включить это здесь."
 L["This turns %s on: your quest areas show on the minimap."] = "Это включит %s: области заданий появятся на миникарте."

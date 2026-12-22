@@ -11844,7 +11844,6 @@ L["Searches also list quests you aren't tracking."] = "搜索也会列出你未�
 L["Settings for raid-style party frames"] = "团队风格小队框体的设置"
 L["Settings for the old-style party frames"] = "旧式小队框体的设置"
 L["Share data with other Cinematic players"] = "与其他 Cinematic 玩家分享数据"
-L["The quest areas on the minimap. The game's tracking menu leaves this out."] = "小地图上的任务区域。游戏自带的追踪菜单中没有此项。"
 L["The section shows only its header until you click it."] = "该分区在点击前只显示标题。"
 L["This turns %s off: your quest areas leave the minimap. You can turn it back on here."] = "这会关闭 %s：你的任务区域将从小地图上消失。你可以在此重新开启。"
 L["This turns %s on: your quest areas show on the minimap."] = "这会开启 %s：你的任务区域将显示在小地图上。"

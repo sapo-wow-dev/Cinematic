@@ -11958,7 +11958,6 @@ L["Settings for the old-style party frames"] = "예전 스타일 파티 창 설�
 L["Share data with other Cinematic players"] = "다른 Cinematic 플레이어와 데이터 공유"
 L["Showing now: %s"] = "지금 표시 중: %s"
 L["Start collapsed"] = "접은 채로 시작"
-L["The quest areas on the minimap. The game's tracking menu leaves this out."] = "미니맵의 퀘스트 지역입니다. 게임의 추적 메뉴에는 없습니다."
 L["The section shows only its header until you click it."] = "클릭하기 전에는 구역 제목만 표시됩니다."
 L["This turns %s off: your quest areas leave the minimap. You can turn it back on here."] = "%s을(를) 끕니다. 퀘스트 지역이 미니맵에서 사라집니다. 여기서 다시 켤 수 있습니다."
 L["This turns %s on: your quest areas show on the minimap."] = "%s을(를) 켭니다. 퀘스트 지역이 미니맵에 표시됩니다."
