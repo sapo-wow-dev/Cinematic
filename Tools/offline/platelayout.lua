@@ -838,6 +838,20 @@ do
 	Check("aura look: nothing made a refresh, numbers hidden and crowd control centered", kb < 0.01,
 		("%.3f KB a call"):format(kb))
 	Check("aura look: the numbers hidden again on the next refresh", Hidden(d1) and Hidden(cc))
+	-- Debuff numbers turned back on (qb72e 2026-12-22: still hidden 1.5 s after, back at 6.5 s): the numbers
+	-- put back at once, as the game last had them (an aura over 60 s keeps its countdown hidden, a count the
+	-- game hid stays hidden); the icons we never hid are left alone.
+	d1.Cooldown:SetHideCountdownNumbers(false) d1.CountFrame.Count:Show()
+	d2.Cooldown:SetHideCountdownNumbers(true) d2.CountFrame.Count:Hide() -- (the game's own: over 60 s, one stack)
+	Look(plate, uf) -- (hidden by us, the game's values kept first)
+	db.plateAuraNumbers = true
+	ns.RefreshPlateAuraLooks()
+	Check("debuff numbers back on: the countdown and count back at once, as the game had them",
+		d1.Cooldown.hideNumbers == false and d1.CountFrame.Count.shown == true,
+		("%s %s"):format(tostring(d1.Cooldown.hideNumbers), tostring(d1.CountFrame.Count.shown)))
+	Check("debuff numbers back on: what the game hid stays hidden (over 60 s, no stack)",
+		d2.Cooldown.hideNumbers == true and d2.CountFrame.Count.shown == false)
+	db.plateAuraNumbers = false
 	-- Crowd control Center off: grown back, the preview's lists laid out by the game's at once.
 	plate.layoutNow.parts.crowd.center = false
 	Look(plate, uf)

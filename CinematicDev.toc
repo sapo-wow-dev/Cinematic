@@ -455,6 +455,7 @@ Dev\EmoteGuildTest.lua
 Dev\PadBuffsCardTest.lua
 Dev\CdmPadTest.lua
 Dev\AuraPlateTest.lua
+Dev\PlateDebuffNumbersTest.lua
 Dev\RankDragonTest.lua
 Dev\FavLinesTest.lua
 Dev\FavoritesTest.lua

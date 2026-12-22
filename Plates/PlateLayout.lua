@@ -1296,7 +1296,49 @@ local function Grow(kid, by)
 	end)
 end
 -- (AuraLook's lists, reused every call: on ns, this chunk is at Lua's 200-local cap.)
-ns.plateAuraWork = { debuffs = {}, crowd = {}, buffs = {}, crowdNow = {} }
+ns.plateAuraWork = { debuffs = {}, crowd = {}, buffs = {}, crowdNow = {},
+	-- The numbers Debuff numbers hides, and what the game last had them at, so turning it back on puts
+	-- them back at once, not at the icon's next SetAura (qb72e 2026-12-22: still hidden at 1.5 s, back at 6.5 s).
+	hidden = setmetatable({}, { __mode = "k" }), -- [cooldown] = its stack count text (or false): hidden by us
+	gameHide = setmetatable({}, { __mode = "k" }), -- [cooldown] = what the game last set (true: hidden, over 60 s)
+	gameCount = setmetatable({}, { __mode = "k" }), -- [count text] = whether the game last had it shown
+	hooked = setmetatable({}, { __mode = "k" }), applying = false }
+-- An icon's countdown and stack count hidden (the game's own values kept first, once per icon).
+function ns.plateAuraWork.Hide(cooldown, count)
+	local work = ns.plateAuraWork
+	if cooldown and not work.hooked[cooldown] then
+		work.hooked[cooldown] = true
+		local okH, hide = pcall(cooldown.GetHideCountdownNumbers, cooldown)
+		if okH and type(hide) == "boolean" and not (issecretvalue and issecretvalue(hide)) then work.gameHide[cooldown] = hide end
+		ns.TimedHook("Plates/PlateLayout.lua", cooldown, "SetHideCountdownNumbers", function(_, hidden)
+			if not work.applying then work.gameHide[cooldown] = hidden end
+		end)
+		if count then
+			local okS, shown = pcall(count.IsShown, count)
+			if okS and type(shown) == "boolean" and not (issecretvalue and issecretvalue(shown)) then work.gameCount[count] = shown end
+			ns.TimedHook("Plates/PlateLayout.lua", count, "Show", function() if not work.applying then work.gameCount[count] = true end end)
+			ns.TimedHook("Plates/PlateLayout.lua", count, "Hide", function() if not work.applying then work.gameCount[count] = false end end)
+		end
+	end
+	work.applying = true
+	if cooldown then pcall(cooldown.SetHideCountdownNumbers, cooldown, true) end
+	if count then pcall(count.Hide, count) end
+	work.applying = false
+	if cooldown then work.hidden[cooldown] = count or false end
+end
+-- Every icon we hid, as the game last had it (a stack count shown only if the game showed it; a countdown
+-- hidden only if the game hid it, an aura over 60 s; unknown in a fight: shown, the game's next SetAura sets it).
+function ns.plateAuraWork.Restore()
+	local work = ns.plateAuraWork
+	if next(work.hidden) == nil then return end
+	work.applying = true
+	for cooldown, count in pairs(work.hidden) do
+		work.hidden[cooldown] = nil
+		pcall(cooldown.SetHideCountdownNumbers, cooldown, work.gameHide[cooldown] == true)
+		if count and work.gameCount[count] then pcall(count.Show, count) end
+	end
+	work.applying = false
+end
 ns.plateLayoutWatch = { on = false } -- (below, with the events: Rewatch, Fresh)
 local function AuraLook(plate, unitFrame)
 	local auras = unitFrame and unitFrame.AurasFrame
@@ -1333,9 +1375,8 @@ local function AuraLook(plate, unitFrame)
 	if not numbersShown then
 		for i = 1, #debuffIcons + #crowdIcons do
 			local kid = debuffIcons[i] or crowdIcons[i - #debuffIcons]
-			if kid.Cooldown and kid.Cooldown.SetHideCountdownNumbers then pcall(kid.Cooldown.SetHideCountdownNumbers, kid.Cooldown, true) end
-			local count = kid.CountFrame and kid.CountFrame.Count
-			if count then pcall(count.Hide, count) end
+			local cooldown = kid.Cooldown
+			work.Hide(cooldown and cooldown.SetHideCountdownNumbers and cooldown or nil, kid.CountFrame and kid.CountFrame.Count)
 		end
 	end
 	-- Crowd control in the middle of the debuffs, bigger.
@@ -1437,6 +1478,7 @@ end
 -- a theme picked or the settings closed. Wanted now: the plates up hooked first.)
 function ns.RefreshPlateAuraLooks()
 	ns.plateAuraWork.numbersAgain()
+	if AuraNumbersShown() then ns.plateAuraWork.Restore() end
 	if ns.plateAuraWork.Wanted() and C_NamePlate and C_NamePlate.GetNamePlates then
 		local ok, plates = pcall(C_NamePlate.GetNamePlates)
 		for _, plate in ipairs(ok and type(plates) == "table" and plates or {}) do

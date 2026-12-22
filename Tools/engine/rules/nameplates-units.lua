@@ -1689,4 +1689,17 @@ return {
     proof = "/cine debug offscreen stealth: qa54b, Arathi Highlands, level 34 druid",
     source = "Tools/tests/logs/2026-12-07-forever-testQueue_qa54bLog-e4806551.txt",
   },
+  {
+    id = "forever.plate-aura.countdown-numbers-not-cvar",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "Cooldown", "SetHideCountdownNumbers", "GetCountdownFontString", "countdownForCooldowns", "NamePlateAuraItemMixin" },
+    when = "always",
+    rule = "A plate aura icon's countdown number is set by the game's own NamePlateAuraItemMixin:SetAura (hidden only for auras over 60 s), not by the CVar countdownForCooldowns: with it at 0 and at 1 the debuff and crowd control icons showed their seconds the same. Cinematic's Debuff numbers off (plateAuraNumbers false, Plates Style on) hides them on every refresh (SetHideCountdownNumbers(true)); turned back on, an icon already hidden gets its number again only when the game next runs SetAura for it (about 6 s in run qb72e), not at once. CineMode on changes nothing. The aura API (GetAuraDataByIndex) errors on our taint when the data is secret.",
+    works = { "fs = cooldown:GetCountdownFontString(); fs:IsShown(), fs:GetText() (readable; secret in a fight)" },
+    status = "tested",
+    tested = "2026-12-22",
+    proof = "/cine debug platenums run 1 (qd288) and run 2 (qb72e), Forever 1.60.1, Riverglades: CVar 0 and 1 both show; Debuff numbers off shows none at both CVar values; off then on again: hidden at 1.5 s, back at 6.5 s; CineMode on: still showing",
+    source = "Tools/tests/plate-debuff-numbers.md",
+  },
 }
