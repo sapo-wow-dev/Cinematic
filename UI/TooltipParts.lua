@@ -1715,7 +1715,9 @@ function ns.TestPromptPlace()
 	frame.text:ClearAllPoints()
 	frame.text:SetPoint("TOP", frame, "TOP", 0, y)
 end
-function ns.TestPrompt(msg, seconds)
+-- onClick (optional): the banner is a button; a click runs it and hides the
+-- banner (the SOLO notice: click to bring the other addons back).
+function ns.TestPrompt(msg, seconds, onClick)
 	-- (A test with on-screen steps never gets the Ctrl+C copy window over the
 	-- game: its lines are in chat and the log. The user's rule, 2026-11-19.)
 	ns.debugNoCopyWindow = true
@@ -1751,6 +1753,29 @@ function ns.TestPrompt(msg, seconds)
 			promptFrame:SetFrameStrata("TOOLTIP")
 		end
 		promptFrame.text:SetText(msg)
+		-- (One click-catcher over the panel, made on first use; shown only while
+		-- a click was asked for, so a plain banner never blocks the game.)
+		if onClick and not promptFrame.click then
+			local click = CreateFrame("Button", nil, promptFrame)
+			click:SetPoint("TOPLEFT", promptFrame.text, "TOPLEFT", -19, 15)
+			click:SetPoint("BOTTOMRIGHT", promptFrame.text, "BOTTOMRIGHT", 19, -15)
+			click:SetFrameLevel(promptFrame:GetFrameLevel() + 5)
+			local glow = click:CreateTexture(nil, "HIGHLIGHT")
+			glow:SetAllPoints()
+			glow:SetColorTexture(1, 0.82, 0, 0.18)
+			click:SetScript("OnClick", function(self)
+				local fn = self.fn
+				self.fn = nil
+				self:Hide()
+				promptFrame:Hide()
+				if fn then fn() end
+			end)
+			promptFrame.click = click
+		end
+		if promptFrame.click then
+			promptFrame.click.fn = onClick
+			promptFrame.click:SetShown(onClick ~= nil)
+		end
 		ns.TestPromptPlace()
 		promptFrame:Show()
 		if not promptFrame.placeTick then

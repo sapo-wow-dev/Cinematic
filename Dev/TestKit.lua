@@ -2337,16 +2337,16 @@ function Kit.WrapTestPrompt()
 	if Kit.testPromptWrapped or type(base) ~= "function" then return end
 	Kit.testPromptWrapped = true
 	Kit.RawTestPrompt = base -- (the banner itself: the SOLO notice at login comes before any run, so it is one; the overlay test shows it)
-	ns.TestPrompt = function(msg, seconds)
+	ns.TestPrompt = function(msg, seconds, onClick)
 		local run, box = current, ns.padTestBox
-		if run and not run.stopped and box and box.sub and box:IsShown() then
+		if run and not run.stopped and box and box.sub and box:IsShown() and not onClick then
 			ns.debugNoCopyWindow = true
 			Say(run, "  its own prompt: " .. tostring(msg))
 			box.sub:SetText(tostring(msg))
 			if box.Fit then box:Fit() end
 			return
 		end
-		return base(msg, seconds)
+		return base(msg, seconds, onClick)
 	end
 end
 

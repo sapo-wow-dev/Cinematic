@@ -526,7 +526,14 @@ do
 					msg = msg .. "\nThe next reload loads it."
 				end
 			end
-			if msg then ns.TestPrompt(msg, #problems > 0 and 30 or 12) end
+			if msg then
+				-- (A solo banner is a button: a click is /cine debug solo off, which
+				-- reloads or asks for the reload. Up longer, so there's time to click.)
+				local isSolo = type(solo) == "table"
+				if isSolo then msg = msg:gsub("%(/cine debug solo off brings the rest back%)", "(click here to bring the rest back)") end
+				ns.TestPrompt(msg, (#problems > 0 and 30) or (isSolo and 60) or 12,
+					isSolo and function() ns.SoloAddons("off") end or nil)
+			end
 		end)
 	end)
 end
