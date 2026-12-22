@@ -1210,74 +1210,8 @@ if arg[1] and not update then
 		if #ns.VisionOwnKinds(keys) ~= 1 then print("problem	Visions Style: a card type's own font doesn't show") end
 		for i, key in ipairs(keys) do visionDb[key] = kept[i] end
 	end
-	-- The Card Types tab's grid: its buttons set their setting, a bar's group shows
-	-- with a bar picked, and the gold dots put a change back.
-	do
-		local kit, made, canvas = ns.lowHealthKit, {}, nil
-		local page = setmetatable({
-			AddControl = function(control)
-				made[#made + 1] = control
-			end,
-			-- (Its canvas kept: the page's body is made on first open since
-			-- 2026-12-03, Options.lua's lazyPages, so made below as opening does.)
-			CreateScrollPage = function(...)
-				local scroll, content = kit.CreateScrollPage(...)
-				canvas = scroll
-				return scroll, content
-			end,
-			RegisterSubpage = function() end,
-			-- (Just this page: other pages' controls need the real game.)
-			Refresh = function()
-				for _, control in ipairs(made) do control:Refresh() end
-			end,
-		}, { __index = kit })
-		-- (The stand-in's sizes never match what a preview was given: it'd fit itself for ever.)
-		local fit = ns.FitStylePreview
-		ns.FitStylePreview = function() end
-		-- (And a stub for a zone's name would loop for ever: as themeshots, above.)
-		local gridZones = { "GetRealZoneText", "GetZoneText", "GetSubZoneText", "GetMinimapZoneText" }
-		for _, name in ipairs(gridZones) do rawset(_G, name, function() return "Darkshore" end) end
-		ns.CreateCardStylesPanel(page)
-		local before = #made
-		ns.MakeLazyPages("check.lua Card grid", { { canvas = canvas } })
-		if not canvas or #made == before then print("problem\tCard grid: the page's body wasn't made") end
-		local function Named(name)
-			for _, control in ipairs(made) do
-				if control.searchLabel == name and control.GetScript and control:GetScript("OnClick") then return control end
-			end
-			print("problem\tCard grid: no " .. name .. " button")
-		end
-		local function Click(control) if control then control:GetScript("OnClick")(control) end end
-		local function Field(field, want, doing)
-			local value = ns.CardStyleRaw("third", field)
-			if value ~= want then
-				print(("problem\tCard grid: %s: %s is %s, not %s"):format(doing, field, tostring(value), tostring(want)))
-			end
-		end
-		page.Refresh()
-		local left = Named("Left")
-		local wasStyle, wasPlace = ns.CardStyleRaw("third", "Style"), ns.CardStyleRaw("third", "Place")
-		if left and left:IsShown() then print("problem\tCard grid: a bar's group shows with no bar") end
-		Click(Named("Banner"))
-		Field("Style", "banner", "clicking Banner")
-		Click(Named("Top bar"))
-		Field("Place", "top", "clicking Top bar")
-		if left and left:IsShown() then print("problem\tCard grid: a bar's group shows on a banner") end
-		Click(Named("Title"))
-		if left and not left:IsShown() then print("problem\tCard grid: a bar's group doesn't show with a bar") end
-		local dots = 0
-		for _, control in ipairs(made) do
-			if control.searchSkip and control:IsShown() and control.GetScript and control:GetScript("OnClick") then
-				dots = dots + 1
-				Click(control)
-			end
-		end
-		if dots ~= 2 then print("problem\tCard grid: " .. dots .. " dots for 2 changes") end
-		Field("Style", wasStyle, "its dot")
-		Field("Place", wasPlace, "its dot")
-		ns.FitStylePreview = fit
-		for _, name in ipairs(gridZones) do rawset(_G, name, nil) end
-	end
+	-- (The Card Types tab's grid, its Banner and Top buttons and gold dots: gone with the one-screen
+	-- Card Vision, 2026-12-21. Tools/offline/cardpage.lua checks its Position picks, Banner and Top.)
 	-- A lower third card moves up clear of a chat window you can see, and only then.
 	do
 		local chatDb = ns.GetDB()

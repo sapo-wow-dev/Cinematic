@@ -127,18 +127,6 @@ local function InView(frame, tall)
 	return not tall or (t <= pt and b >= pb)
 end
 
--- The page scrolled so frame sits near the view's top (run 1, 2026-11-23:
--- the tab row was below the window's bottom, its shots never showed it).
-local function ScrollTo(frame)
-	local scroll = frame:GetParent()
-	while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
-	local content = scroll and scroll.GetScrollChild and scroll:GetScrollChild()
-	local top, frameTop = content and content:GetTop(), frame:GetTop()
-	if not (top and frameTop) then return end
-	local range = scroll:GetVerticalScrollRange() or 0
-	scroll:SetVerticalScroll(math.max(0, math.min(range, top - frameTop - 40)))
-end
-
 -- (What the spots step changes: the top bar's types' Letterbox scale, the
 -- screen center's Size. Put back at the end.)
 local SPOT_KEYS = {}
@@ -149,53 +137,16 @@ for _, style in ipairs(ALL_TYPES) do
 	SPOT_KEYS[#SPOT_KEYS + 1] = "cardLookFont_" .. style
 end
 
--- The list's rows shown, and how many; each shown row's id must pass want(id).
-local function ListRows(page, want)
-	local n, wrong = 0, {}
-	for i, row in ipairs(page.list.rows) do
-		if row:IsShown() then
-			n = n + 1
-			local id = page.items[i].id
-			if want and not want(id) then wrong[#wrong + 1] = id end
-		end
+-- The parts of the one screen clear (nothing over them) and in view.
+local function PartsClear(r, parts)
+	local panel, good, all = SettingsPanel or UIParent, 0, 0
+	for name, part in pairs(parts) do
+		all = all + 1
+		local hits = part:IsVisible() and r:Overlaps(part, panel)
+		if hits and #hits == 0 and InView(part, true) then good = good + 1
+		else r:Log(("%s: shown %s, covers %s"):format(name, tostring(part:IsVisible()), hits and table.concat(hits, ", ") or "-")) end
 	end
-	return n, wrong
-end
--- The cards using some types.
-local function CardsOf(styles)
-	local n = 0
-	for _, style in ipairs(styles) do n = n + #ns.CardStyleUsers(style) end
-	return n
-end
--- The panel's parts clear (nothing over them) and in view; logs any that aren't.
--- Whether the panel's rows go down the page in this order (each row's top below the one before), logged.
-local function PanelOrder(r, page, names)
-	local tops, last, ok = {}, nil, true
-	for _, name in ipairs(names) do
-		local part = page.parts[name]
-		local top = part and part:IsVisible() and part:GetTop()
-		tops[#tops + 1] = ("%s %s"):format(name, top and ("%.0f"):format(top) or "not shown")
-		if not top or (last and top >= last) then ok = false end
-		last = top or last
-	end
-	r:Log("panel rows, top to bottom: " .. table.concat(tops, ", "))
-	return ok
-end
-
-local function PanelClear(r, page, names)
-	local panel, clear = SettingsPanel or UIParent, 0
-	for _, name in ipairs(names) do
-		local part = page.parts[name]
-		if part and part:IsVisible() then
-			local hits = r:Overlaps(part, panel)
-			if #hits == 0 and InView(part) then clear = clear + 1
-			else r:Log(("%s: covers %s, in view %s"):format(name, #hits > 0 and table.concat(hits, ", ") or "nothing",
-				tostring(InView(part)))) end
-		else
-			r:Log(name .. " not shown")
-		end
-	end
-	return clear == #names
+	return good == all, ("%d of %d parts shown, in view, nothing over them"):format(good, all)
 end
 
 -- The notchfit step: what a card's words should be beside a notch, worked out
@@ -218,8 +169,9 @@ end
 ns.TestKit.Define({
 	name = "cardevents",
 	key = "cardEventsTest",
-	title = "Card Vision Events tab",
-	about = "the Events tab's type tiles, panel and list, the Quest progress and Error messages cards, nothing to do",
+	title = "Card Vision page",
+	about = "the one-screen page: the list, the picked card's settings, the Quest progress and Error messages cards, " ..
+		"nothing to do",
 	gamepad = false,
 	settings = { "cards", "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage",
 		"cardQuestDoneCenter", "loadVisions", "cardRestedOn", "cardPlace_rested", "cardBase_rested",
@@ -239,11 +191,414 @@ ns.TestKit.Define({
 		return "Quest progress and Error messages cards put away"
 	end,
 	context = function()
-		return ("cards %s, picked %s, spot %s"):format(tostring(ns.db.cards),
-			tostring(ns.cardEventsPage and ns.cardEventsPage.Picked()), tostring(ns.cardEventsPage and ns.cardEventsPage.Spot()))
+		return ("cards %s, picked %s, scope %s"):format(tostring(ns.db.cards),
+			tostring(ns.cardEventsPage and ns.cardEventsPage.Picked()), tostring(ns.cardEventsPage and ns.cardEventsPage.Scope()))
 	end,
 	steps = {
-		-- (Rebuilt 2026-12-11 for the mockup's page: no preview or tabs.)
+		-- (2026-12-21: one screen in place of the tabs; the tiles' steps went with them.)
+		{ key = "screen", title = "the page open: the list on the left, the picked card on the right", run = function(r)
+			r:Set("cards", true)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage: the page wasn't built") end
+			page.Pick("combatIn")
+			page.SetScope("one")
+			page.Fine(false)
+			r:Sleep(0.5)
+			r:Verdict(ns.PageOffCardWanted(PAGE) == false, "no off card over the page")
+			-- (The list by its scroll frame, not what it scrolls; the preview's own
+			-- words cover it, so only its place is checked.)
+			r:Verdict(PartsClear(r, { list = page.listScroll, one = page.one, all = page.all, look = page.look }))
+			r:Verdict(page.preview:IsVisible() and InView(page.preview, true), "the preview shown, in view")
+			local scroll = page.canvas.scroll or page.canvas
+			local range = scroll.GetVerticalScrollRange and scroll:GetVerticalScrollRange()
+			r:Verdict(range and range < 1, ("the page itself doesn't scroll (range %s)"):format(tostring(range)))
+			r:Shot("Card Vision: Entering combat", { behind = SettingsPanel })
+		end },
+		{ key = "rowclicks", title = "every card in the list clicked: it's the one shown", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			local good, bad = 0, {}
+			for _, row in ipairs(page.rows) do
+				row:Click()
+				r:Sleep(0.15)
+				if page.Picked() == row.id then good = good + 1 else bad[#bad + 1] = tostring(row.id) end
+				if row.id == "sleepBag" or row.id == "death" or row.id == "departure" then
+					r:Shot("picked " .. row.id, { behind = SettingsPanel })
+				end
+			end
+			r:Verdict(#bad == 0 and good > 20, ("%d of %d rows picked by their click%s"):format(good, #page.rows,
+				#bad > 0 and (", not: " .. table.concat(bad, ", ")) or ""))
+		end },
+		{ key = "scopes", title = "All cards of a look: the others lit, a change for them all; back to one", run = function(r)
+			r:Set("cards", true)
+			for _, key in ipairs(SPOT_KEYS) do r:Set(key, "default") end
+			r:Set(STREAK_OWN, nil)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			page.Pick("combatIn")
+			page.all:Click()
+			r:Sleep(0.4)
+			local style = ns.CardBase("combatIn")
+			r:Verdict(page.Scope() == "all", "the All cards button picks all")
+			r:Shot("All cards of the look", { behind = SettingsPanel })
+			-- (A font the list has: one it lacks left the Font box blank in the shots, run q1794.)
+			page.FieldOf("cardFont").set("friz")
+			r:Verdict(ns.GetDB()[ns.CardStyleKey("Font", style)] == "friz", "a change is the look's: " .. style)
+			page.one:Click()
+			r:Sleep(0.3)
+			r:Verdict(page.Scope() == "one", "Only this card picks one again")
+			page.Fine(true)
+			r:Sleep(0.4)
+			r:Shot("Fine-tune open", { behind = SettingsPanel })
+			local room = page.bodyScroll:GetVerticalScrollRange() or 0
+			page.bodyScroll:SetVerticalScroll(room / 2)
+			r:Sleep(0.3)
+			r:Shot("Fine-tune, its middle", { behind = SettingsPanel })
+			page.bodyScroll:SetVerticalScroll(room)
+			r:Sleep(0.3)
+			r:Shot("the card's lower end", { behind = SettingsPanel })
+			page.bodyScroll:SetVerticalScroll(0)
+			page.Fine(false)
+		end },
+		-- (Run q1794: the sound rules were made for a wider page, their move,
+		-- remove and play buttons past its edge. Every card's settings walked.)
+		{ key = "fit", title = "every card's settings, Fine-tune open: nothing past the column's edge", run = function(r)
+			r:Set("cards", true)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			local body = page.bodyScroll:GetScrollChild()
+			local found, names, looked = {}, {}, 0
+			local function Past(id, object, right, edge)
+				local text = object.GetText and object:GetText()
+				local name = ("%s %q"):format(object:GetObjectType(), tostring(text or object:GetName() or ""):sub(1, 40))
+				if not found[name] then
+					found[name] = true
+					names[#names + 1] = ("%s on %s, %d past"):format(name, id, right - edge)
+				end
+			end
+			local function Walk(id, frame, edge)
+				if not frame:IsVisible() then return end
+				local kind = frame:GetObjectType()
+				if kind == "Button" or kind == "CheckButton" or kind == "Slider" or kind == "EditBox" or kind == "DropdownButton" then
+					local right = frame:GetRight()
+					looked = looked + 1
+					if right and right > edge + 2 then Past(id, frame, right, edge) end
+				end
+				for _, region in ipairs({ frame:GetRegions() }) do
+					if region:GetObjectType() == "FontString" and region:IsVisible() and (region:GetText() or "") ~= "" then
+						local left, width = region:GetLeft(), region:GetWidth()
+						local words = region.GetUnboundedStringWidth and region:GetUnboundedStringWidth()
+						if left and width and words then
+							looked = looked + 1
+							local right = left + math.min(width, words)
+							if right > edge + 2 then Past(id, region, right, edge) end
+						end
+					end
+				end
+				for _, child in ipairs({ frame:GetChildren() }) do Walk(id, child, edge) end
+			end
+			local ids = {}
+			for _, row in ipairs(page.rows) do ids[#ids + 1] = row.id end
+			for _, id in ipairs(ids) do
+				page.Pick(id)
+				page.Fine(true)
+				r:Sleep(0.2)
+				local edge = page.bodyScroll:GetRight()
+				if edge then Walk(tostring(id), body, edge) end
+			end
+			for i = 1, #names, 4 do r:Log("past the edge: " .. table.concat(names, "; ", i, math.min(i + 3, #names))) end
+			r:Verdict(#names == 0 and looked > 500,
+				("%d parts over %d rows looked at, %d past the column's edge"):format(looked, #ids, #names))
+			page.Pick("combatIn")
+			page.Fine(false)
+			r:Sleep(0.3)
+			page.bodyScroll:SetVerticalScroll(page.bodyScroll:GetVerticalScrollRange() or 0)
+			r:Sleep(0.3)
+			r:Shot("Entering combat's sound rules", { behind = SettingsPanel })
+			page.bodyScroll:SetVerticalScroll(0)
+		end },
+		{ key = "extras", title = "the All cards and Gains rows", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			for _, id in ipairs({ "all", "gains" }) do
+				page.Pick(id)
+				r:Sleep(0.4)
+				r:Verdict(page.Picked() == id, id .. " picked")
+				r:Shot("the " .. id .. " row", { behind = SettingsPanel })
+			end
+			page.Pick("combatIn")
+		end },
+		{ key = "findrow", title = "/cine find on a card picks it", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			page.Pick("combatIn")
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			r:Sleep(0.5)
+			local said = ns.FindSetting("cardReputationOn")
+			r:Sleep(3.2) -- (the search looks till the row stays put)
+			local entry = ns.FindEntryOf("cardReputationOn")
+			local tick = entry and entry.edges and entry.edges.top
+			r:Log(("/cine find cardReputationOn: said %s, picked now %s, its switch shown %s"):format(tostring(said),
+				tostring(page.Picked()), tostring(tick and tick:IsVisible())))
+			r:Verdict(page.Picked() == "reputation" and tick and tick:IsVisible(), "/cine find picks the card")
+			r:Shot("/cine find cardReputationOn", { behind = SettingsPanel })
+		end },
+		-- (2026-12-21: the search, the filter, a group's page and the pop-up pickers.)
+		{ key = "search", title = "the list searched and filtered: by name, group and card type", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			page.Pick("combatIn")
+			local function Shown()
+				local n = 0
+				for _, row in ipairs(page.rows) do
+					if row:IsShown() and row.id ~= "all" then n = n + 1 end
+				end
+				return n
+			end
+			local every = Shown()
+			page.Find("flight")
+			r:Sleep(0.4)
+			r:Verdict(Shown() == 2, ("typing flight: %d cards in the list (flight departure and arrival)"):format(Shown()))
+			r:Verdict(page.search:IsVisible() and InView(page.search, true) and InView(page.filterButton, true),
+				"the search box and the filter button shown, in view")
+			r:Shot("search: flight", { behind = SettingsPanel })
+			page.Find("progress")
+			r:Sleep(0.3)
+			r:Verdict(Shown() >= 8, ("typing a group's name (progress): %d cards"):format(Shown()))
+			page.Find("danger")
+			r:Sleep(0.3)
+			r:Verdict(Shown() >= 4 and Shown() < every, ("typing a card type's name (danger): %d cards"):format(Shown()))
+			page.Find("zzz")
+			r:Sleep(0.3)
+			r:Verdict(Shown() == 0, "no match: no card")
+			r:Shot("search: nothing found", { behind = SettingsPanel })
+			page.Find("")
+			r:Sleep(0.3)
+			r:Verdict(Shown() == every, ("cleared: every card back (%d)"):format(every))
+			-- The filter button: a picker of the groups and the card types, a real click on a tile.
+			page.filterButton:Click()
+			r:Sleep(0.5)
+			local picker = ns.CardPickerFrame()
+			r:Verdict(picker and picker:IsShown() and ns.CardPickerOpen() ~= nil, "the filter button opens its picker")
+			r:Verdict(picker and picker:GetLeft() >= 0 and picker:GetBottom() >= 0
+				and picker:GetRight() <= UIParent:GetRight() and picker:GetTop() <= UIParent:GetTop(),
+				"the picker is on the screen")
+			r:Shot("the filter's picker", { behind = picker })
+			local clicked
+			for _, tile in ipairs(picker.tiles) do
+				if tile:IsShown() and tile.value and tile.value[1] == "group" and tile.value[2] == "Combat" then
+					tile:Click()
+					clicked = true
+					break
+				end
+			end
+			r:Sleep(0.4)
+			r:Verdict(clicked and ns.CardPickerOpen() == nil and Shown() == 8,
+				("Combat clicked: the picker closes, %d cards in the list"):format(Shown()))
+			r:Shot("filtered: Combat", { behind = SettingsPanel })
+			page.Filter(nil)
+			r:Sleep(0.3)
+			r:Verdict(Shown() == every, "filter taken off: every card")
+		end },
+		{ key = "group", title = "a group's name clicked: its page, a change for every card in it, one switch for them all", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			page.Pick("combatIn")
+			local db = ns.GetDB()
+			-- (Every setting the step writes goes back after: each saved first.)
+			page.PickGroup("Combat")
+			local ids = page.Targets()
+			for _, id in ipairs(ids) do
+				r:Set(ns.CardKey("Place", id), db[ns.CardKey("Place", id)])
+				r:Set(ns.CardKey("Style", id), db[ns.CardKey("Style", id)])
+				r:Set(ns.CardKey("Size", id), db[ns.CardKey("Size", id)])
+				r:Set(ns.CARD_BY_ID[id].on, db[ns.CARD_BY_ID[id].on])
+			end
+			page.Pick("combatIn")
+			page.heads["Combat"]:Click()
+			r:Sleep(0.5)
+			r:Verdict(page.Group() == "Combat", "a click on Combat's name opens the group")
+			r:Verdict(page.nextCard:IsVisible() and page.groupPill:IsVisible(), "its Next button and its switch shown")
+			r:Verdict(#ids == 8, ("%d cards in the group (the Sleeping bag isn't one)"):format(#ids))
+			local choosers = page.looks.card.grid.choosers
+			local position = choosers["Position"]
+			-- (Mixed only where the saved settings really differ: the spots as the cards draw them.)
+			local spots, differ = {}, false
+			for _, id in ipairs(ids) do
+				local spot = ns.CardRaw(id, "Style") == "banner" and "banner" or ns.CardRaw(id, "Place")
+				spots[#spots + 1] = spot
+				if spot ~= spots[1] then differ = true end
+			end
+			if differ then
+				r:Verdict(position.text:GetText() == ns.L["Mixed"], "Position says Mixed (the cards sit in different spots): " .. tostring(position.text:GetText()))
+			else
+				r:Log("every card of Combat is in one spot already: Mixed not checked")
+			end
+			r:Verdict(PartsClear(r, { position = position, color = choosers["Color"], animation = choosers["Animation"], look = page.look }))
+			r:Shot("Combat's page", { behind = SettingsPanel })
+			-- Next: the preview plays another card of the group.
+			local first = page.Viewed()
+			page.nextCard:Click()
+			r:Sleep(0.6)
+			r:Verdict(page.Viewed() ~= first, ("Next: the preview plays %s, not %s"):format(page.Viewed(), first))
+			r:Shot("Combat's page: Next", { behind = SettingsPanel })
+			-- Position, by a real click on a tile: every card moves.
+			position:Click()
+			r:Sleep(0.4)
+			local picker = ns.CardPickerFrame()
+			local tile
+			for _, each in ipairs(picker.tiles) do
+				if each:IsShown() and each.value == "screen" then tile = each end
+			end
+			r:Verdict(tile ~= nil, "the Position picker has the Screen center tile")
+			if tile then
+				tile:GetScript("OnEnter")(tile)
+				r:Sleep(0.6)
+				r:Verdict(next(page.Trial) ~= nil, "pointing at it: the preview shows it (nothing saved)")
+				r:Shot("Combat: pointing at Screen center", { behind = SettingsPanel })
+				tile:Click()
+			end
+			r:Sleep(0.5)
+			local all = true
+			for _, id in ipairs(ids) do
+				if db[ns.CardKey("Place", id)] ~= "screen" or db[ns.CardKey("Style", id)] == "banner" then all = false end
+			end
+			r:Verdict(all and next(page.Trial) == nil, "clicked: every card of the group is at the screen center, nothing left pointed at")
+			r:Verdict(position.text:GetText() == ns.L["Screen center"], "...and Position now says " .. tostring(position.text:GetText()))
+			-- Size on the group: the number box writes every card's.
+			page.FieldOf("cardSize").set(55)
+			local sizes = true
+			for _, id in ipairs(ids) do if db[ns.CardKey("Size", id)] ~= 55 then sizes = false end end
+			r:Verdict(sizes, "a number changed on the group is every card's")
+			-- The group's one switch.
+			page.groupPill:Click()
+			r:Sleep(0.3)
+			local off = true
+			for _, id in ipairs(ids) do if db[ns.CARD_BY_ID[id].on] then off = false end end
+			r:Verdict(off, "its switch clicked: every card in the group off")
+			r:Shot("Combat switched off", { behind = SettingsPanel })
+			page.groupPill:Click()
+			r:Sleep(0.3)
+			local on = true
+			for _, id in ipairs(ids) do if not db[ns.CARD_BY_ID[id].on] then on = false end end
+			r:Verdict(on, "clicked again: every card back on")
+			-- Fine-tune on a group, and each group opened.
+			page.Fine(true)
+			r:Sleep(0.4)
+			r:Shot("Combat: Fine-tune", { behind = SettingsPanel })
+			page.Fine(false)
+			local opened = 0
+			for _, name in ipairs({ "Bosses and rares", "Places and travel", "Your story", "Progress", "Player vs. player" }) do
+				page.heads[name]:Click()
+				r:Sleep(0.25)
+				if page.Group() == name then opened = opened + 1 end
+			end
+			r:Verdict(opened == 5, ("%d of 5 other groups opened by a click on their name"):format(opened))
+			r:Shot("Player vs. player's page", { behind = SettingsPanel })
+			page.Pick("combatIn")
+		end },
+		{ key = "pickers", title = "Position, Color, Animation, Look and Style: one value, a click for the rest, pointing shows it", run = function(r)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			local db = ns.GetDB()
+			for _, field in ipairs({ "Place", "Style", "Anim", "R", "G", "B" }) do
+				r:Set(ns.CardKey(field, "combatIn"), db[ns.CardKey(field, "combatIn")])
+			end
+			r:Set("cardBase_combatIn", db["cardBase_combatIn"])
+			page.Pick("combatIn")
+			page.SetScope("one")
+			page.Fine(true)
+			r:Sleep(0.5)
+			local choosers = page.looks.card.grid.choosers
+			local function Tile(value)
+				for _, each in ipairs(ns.CardPickerFrame().tiles) do
+					if each:IsShown() and each.value == value then return each end
+				end
+			end
+			-- Each row: its one value shown, a click opens the picker, a shot, pointing at a tile.
+			for _, label in ipairs({ "Position", "Color", "Animation", "Style" }) do
+				local button = choosers[label]
+				r:Verdict(button and button:IsVisible() and InView(button, true), label .. "'s row shown, in view")
+				if button then
+					button:Click()
+					r:Sleep(0.5)
+					local picker = ns.CardPickerFrame()
+					local spec = ns.CardPickerOpen()
+					r:Verdict(spec ~= nil and picker:IsShown(), label .. ": the click opens its picker")
+					r:Verdict(picker:GetLeft() >= 0 and picker:GetBottom() >= 0 and picker:GetRight() <= UIParent:GetRight()
+						and picker:GetTop() <= UIParent:GetTop(), label .. "'s picker is on the screen")
+					r:Shot(label .. "'s picker", { behind = picker })
+					-- Animation: its tiles play (the word changes as the animation goes).
+					if label == "Animation" then
+						local seen, tile = {}, Tile("type")
+						for _ = 1, 16 do
+							if tile then seen[tile.word:GetText() or ""] = true end
+							r:Sleep(0.1)
+						end
+						local n = 0
+						for _ in pairs(seen) do n = n + 1 end
+						r:Verdict(n >= 3, ("the Type tile types its word out (%d different texts in 1.6 s)"):format(n))
+					end
+					local tile = Tile(label == "Position" and "bottom" or label == "Animation" and "slam"
+						or label == "Style" and "subtitle" or nil)
+					-- (Run qd5b3 pointed at Red, the card's own color: the shot showed no change. Blue is tile 4.)
+					if label == "Color" then tile = ns.CardPickerFrame().tiles[4] end
+					if tile then
+						tile:GetScript("OnEnter")(tile)
+						r:Sleep(0.6)
+						r:Verdict(next(page.Trial) ~= nil, label .. ": pointing at a tile puts it on the preview")
+						if label == "Color" then
+							r:Verdict((page.Trial.B or 0) > 0.9 and (page.Trial.R or 1) < 0.5,
+								("Color: the trial is blue (r %s, b %s), not the card's red"):format(tostring(page.Trial.R), tostring(page.Trial.B)))
+						end
+						r:Shot(label .. ": pointing at one", { behind = SettingsPanel })
+						tile:GetScript("OnLeave")(tile)
+						r:Sleep(0.3)
+						r:Verdict(next(page.Trial) == nil, label .. ": pointing away puts the preview back")
+					end
+					-- Esc closes it, nothing saved.
+					picker:GetScript("OnKeyDown")(picker, "ESCAPE")
+					r:Sleep(0.2)
+					r:Verdict(ns.CardPickerOpen() == nil and next(page.Trial) == nil, label .. ": Esc closes it, nothing left shown")
+				end
+			end
+			-- A click on a tile keeps it.
+			choosers["Position"]:Click()
+			r:Sleep(0.3)
+			Tile("bottom"):Click()
+			r:Sleep(0.3)
+			r:Verdict(db[ns.CardKey("Place", "combatIn")] == "bottom", "Position: a click on Bottom bar saves it")
+			choosers["Animation"]:Click()
+			r:Sleep(0.3)
+			Tile("slam"):Click()
+			r:Sleep(0.3)
+			r:Verdict(db[ns.CardKey("Anim", "combatIn")] == "slam", "Animation: a click on Slam saves it")
+			choosers["Color"]:Click()
+			r:Sleep(0.3)
+			ns.CardPickerFrame().tiles[4]:Click()
+			r:Sleep(0.3)
+			r:Verdict(math.abs((db[ns.CardKey("B", "combatIn")] or 0) - 1) < 0.01, "Color: a click on Blue saves it")
+			r:Verdict(choosers["Color"].text:GetText() == ns.L["Blue"], "...and the row says " .. tostring(choosers["Color"].text:GetText()))
+			r:Shot("after the three picks", { behind = SettingsPanel })
+			-- Look: the card types, a click on a tile outside the picker closes it.
+			page.look:Click()
+			r:Sleep(0.5)
+			local spec = ns.CardPickerOpen()
+			r:Verdict(spec ~= nil and #spec.columns[1].items >= 20, ("Look: its picker holds the card types (%d)"):format(spec and #spec.columns[1].items or 0))
+			r:Shot("the Look picker", { behind = ns.CardPickerFrame() })
+			local before = db["cardBase_combatIn"]
+			local other
+			for _, each in ipairs(ns.CardPickerFrame().tiles) do
+				if each:IsShown() and each.value and each.value ~= "follow" and each.value ~= ns.CardBase("combatIn") then other = each break end
+			end
+			if other then other:Click() end
+			r:Sleep(0.4)
+			r:Verdict(other ~= nil and db["cardBase_combatIn"] == other.value and db["cardBase_combatIn"] ~= before,
+				"Look: a click on another card type saves it as the card's start")
+			page.Fine(false)
+			page.Pick("combatIn")
+		end },
+		--[==[ (The tabs' page's steps, gone 2026-12-21.)
 		{ key = "layout", title = "the tile groups, the panel and the list on the page", run = function(r)
 			r:Set("cards", true)
 			local page = Open(r)
@@ -635,6 +990,7 @@ ns.TestKit.Define({
 			r:Verdict(page.Picked() == base and tick and tick:IsVisible() and InView(tick, true), "/cine find picks its type and shows its row")
 			r:Shot("/cine find cardReputationOn", { behind = SettingsPanel })
 		end },
+		]==]
 		{ key = "pageoff", title = "Card Vision switched off", proven = "run 1, 2026-11-23: 1/1", run = function(r)
 			r:Set("cards", false)
 			ns.lowHealthKit.Refresh()
@@ -1872,62 +2228,8 @@ ns.TestKit.Define({
 			r:Set("cardAlign_sleepBag", "center")
 			local bag = ns.SleepBagTest ~= nil and not ns.isRetail
 
-			-- 1. The Style tab, a card picked by a "Card Vision" link's own click.
-			local function StyleTab(id)
-				local holder = ns.CardsLink(UIParent, "", id)
-				holder:SetAlpha(0)
-				for _, child in ipairs({ holder:GetChildren() }) do
-					if child:GetScript("OnClick") then child:GetScript("OnClick")(child) end
-				end
-				holder:Hide()
-				ns.OpenOptions("Card Style")
-				r:Sleep(0.8)
-				return ns.PageCanvas("Card Style").content
-			end
-			-- Which of words are in sight on the tab (its own labels).
-			local function Names(content, words)
-				local have, found = {}, {}
-				for _, region in ipairs({ content:GetRegions() }) do
-					if region.GetText and region:GetText() and region:IsVisible() then have[region:GetText()] = region end
-				end
-				for _, word in ipairs(words) do
-					if have[ns.L[word]] then found[#found + 1] = word end
-				end
-				return #found, table.concat(found, ", "), have
-			end
-			local CARD_ONLY = { "Where", "Timing and extras", "Stays", "Animation", "Size", "Small lines" }
-			local LINE = { "In the bar", "Align", "Scale", "Font", "Color", "Outline", "Shadow" }
-			if bag then
-				local content = StyleTab("sleepBag")
-				local extra, which = Names(content, CARD_ONLY)
-				local own, has, have = Names(content, LINE)
-				r:Log(("the Sleeping bag's Style tab: %s; of a card's only: %s"):format(has, extra > 0 and which or "none"))
-				r:Verdict(own == #LINE and extra == 0, "the Sleeping bag's Style tab: the settings its line follows, no others")
-				local panel = SettingsPanel or UIParent
-				local clear = true
-				for _, word in ipairs(LINE) do
-					local hits = have[ns.L[word]] and r:Overlaps(have[ns.L[word]], panel) or {}
-					if #hits > 0 then clear = false r:Log(word .. " covers " .. table.concat(hits, ", ")) end
-				end
-				r:Verdict(clear, "...none over another")
-				local left
-				for _, child in ipairs({ content:GetChildren() }) do
-					if child.searchLabel == ns.L["Left"] and child:IsVisible() then left = child end
-				end
-				if left then left:Click() end
-				r:Sleep(0.6)
-				r:Verdict(left and ns.db.cardAlign_sleepBag == "left", "its Align: Left clicked, saved as its own")
-				r:Shot("the Sleeping bag's Style tab, Left picked")
-			end
-			local content = StyleTab("combatIn")
-			local whole, all = Names(content, CARD_ONLY)
-			r:Log("Entering combat's Style tab: " .. all)
-			r:Verdict(whole == #CARD_ONLY, "Entering combat's Style tab: every card setting there")
-			r:Shot("Entering combat's Style tab")
-			ns.TestKit.CloseSettings()
-			r:Sleep(0.5)
-
-			-- 2. CineMode's top bar, a stand-in notch in its middle.
+			-- (The settings' side went with the tabs, 2026-12-21: the screen and rowclicks steps.)
+			-- CineMode's top bar, a stand-in notch in its middle.
 			local ids = { "error", "combatIn", "combatOut", "zone", "subzone", "discover", "rested", "questProgress", "battleground" }
 			for _, id in ipairs(ids) do ns.Cards.Cut(id) end
 			ns.notchFake = { left = W / 2 - 120, right = W / 2 + 120, bottom = UIParent:GetHeight() * 0.3 }
@@ -2017,6 +2319,355 @@ ns.TestKit.Define({
 			ns.notchFake, ns.notchKept = nil, nil
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
+		end },
+		-- (2026-12-21, the user: "i hate sharp corners", "the mock looks a lot better than the game": the
+		-- page's boxes rounded, the list in a panel a group, one moving pick, and a card at rest.)
+		{ key = "round", title = "no sharp corners: panels, buttons, pickers, the preview; the card rests in the preview", run = function(r)
+			r:Set("cards", true)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			page.Find("")
+			page.Filter(nil)
+			page.Pick("combatIn")
+			page.SetScope("one")
+			page.Fine(false)
+			r:Sleep(0.6)
+			local function Round(frame) return frame and frame.themeSlice ~= nil end
+			local function Named(list)
+				local bad = {}
+				for name, frame in pairs(list) do if not Round(frame) then bad[#bad + 1] = name end end
+				table.sort(bad)
+				return #bad == 0, table.concat(bad, ", ")
+			end
+			local ok, bad = Named({ filterButton = page.filterButton, test = page.test, one = page.one, all = page.all,
+				scopeBar = page.scopeBar, panelBox = page.panelBox, pickBox = page.pickBox, preview = page.preview,
+				look = page.look, position = page.looks.card.grid.choosers["Position"] })
+			r:Verdict(ok, "the page's boxes are rounded" .. (ok and "" or (": not " .. bad)))
+			local count, flat = 0, {}
+			for group, panel in pairs(page.panels) do
+				if panel:IsShown() then
+					count = count + 1
+					if not Round(panel) then flat[#flat + 1] = group end
+				end
+			end
+			r:Verdict(count == 7 and #flat == 0, ("a rounded panel for each of the 6 groups and All cards (%d%s)"):format(count,
+				#flat > 0 and (", flat: " .. table.concat(flat, ", ")) or ""))
+			local picked
+			for _, row in ipairs(page.rows) do if row.id == "combatIn" then picked = row end end
+			r:Verdict(picked and page.pickBox:IsShown() and page.pickBox.row == picked,
+				"one pick box, on the picked row")
+			local inside = true
+			for _, row in ipairs(page.rows) do
+				local panel = page.panels[row.group or "all"]
+				if row:IsShown() and not (panel and row:GetLeft() >= panel:GetLeft() and row:GetRight() <= panel:GetRight()
+					and row:GetTop() <= panel:GetTop() and row:GetBottom() >= panel:GetBottom()) then inside = false end
+			end
+			r:Verdict(inside, "every row inside its group's panel")
+			page.Find("flight")
+			r:Sleep(0.3)
+			local gone = 0
+			for _, panel in pairs(page.panels) do if panel:IsShown() then gone = gone + 1 end end
+			r:Verdict(gone == 1, ("searching: one panel left (%d)"):format(gone))
+			page.Find("")
+			-- The picker and its tiles.
+			local position = page.looks.card.grid.choosers["Position"]
+			position:Click()
+			r:Sleep(0.5)
+			local picker = ns.CardPickerFrame()
+			local tiles = 0
+			for _, tile in ipairs(picker and picker.tiles or {}) do
+				if tile:IsShown() and not Round(tile) then tiles = tiles + 1 end
+			end
+			r:Verdict(picker and picker:IsShown() and Round(picker) and tiles == 0,
+				("the picker and its tiles are rounded (%d flat)"):format(tiles))
+			r:Shot("the Position picker, rounded", { behind = SettingsPanel })
+			ns.CardPickerClose()
+			-- The card rests in the preview: after it has faded in and a long wait, its words are still there.
+			page.Pick("combatIn")
+			r:Sleep(7)
+			local function Words(frame, depth, found)
+				for _, region in ipairs({ frame:GetRegions() }) do
+					if region.GetText and region:GetText() and region:GetText() ~= "" and region:IsVisible()
+						and frame:GetEffectiveAlpha() * (region:GetAlpha() or 1) > 0.5 then found[#found + 1] = region:GetText() end
+				end
+				if depth < 6 then
+					for _, child in ipairs({ frame:GetChildren() }) do
+						if child:IsVisible() and child ~= page.nextCard and child ~= page.test then Words(child, depth + 1, found) end
+					end
+				end
+				return found
+			end
+			-- (The card's lens is moved onto a scroll clip, not left inside page.preview: start there.)
+			local canvas = page.canvas or page.preview
+			local root = ((canvas.scroll or canvas).cardLensClip) or page.preview
+			local words = Words(root, 0, {})
+			r:Log("words showing in the preview after 7 s: " .. table.concat(words, " | "))
+			r:Verdict(#words > 0, ("the card rests in the preview (%d words)"):format(#words))
+			r:Shot("the Card Vision page: rounded, the card at rest", { behind = SettingsPanel })
+			page.PickGroup("Combat")
+			r:Sleep(0.8)
+			r:Verdict(page.nextCard:IsVisible() and Round(page.nextCard), "a group's Next button rounded too")
+			r:Shot("a group's page, rounded", { behind = SettingsPanel })
+			page.Pick("combatIn")
+		end },
+		-- (2026-12-21: "fine tune is weird and overlaps", "sounds needs an update or to start collapsed",
+		-- "look at our tint page for the nice new show in".)
+		{ key = "folds", title = "Fine-tune, Show in and Sounds: cards that open, one under the other, none over another; Sounds starts shut", run = function(r)
+			r:Set("cards", true)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			page.Find("")
+			page.Filter(nil)
+			page.Pick("combatIn")
+			page.SetScope("one")
+			page.Fine(false)
+			page.ShowIn(false)
+			page.Sounds(false)
+			r:Sleep(0.8)
+			-- Upper's bottom is at or above lower's top.
+			local function Over(upper, lower)
+				local bottom, top = upper:GetBottom(), lower:GetTop()
+				return bottom ~= nil and top ~= nil and bottom >= top - 0.5
+			end
+			local function Order(label)
+				local gaps = {}
+				if not Over(page.panelBox, page.fineBox) then gaps[#gaps + 1] = "look/Fine-tune" end
+				if not Over(page.fineBox, page.shows) then gaps[#gaps + 1] = "Fine-tune/Show in" end
+				if not Over(page.shows, page.soundsBox) then gaps[#gaps + 1] = "Show in/Sounds" end
+				r:Verdict(#gaps == 0, label .. ": the look's card, Fine-tune, Show in and Sounds one under the other" ..
+					(#gaps > 0 and (", overlapping: " .. table.concat(gaps, ", ")) or ""))
+			end
+			Order("all shut")
+			local flat = {}
+			for name, frame in pairs({ fineBox = page.fineBox, shows = page.shows, soundsBox = page.soundsBox,
+				showPill = page.showPill }) do
+				if frame.themeSlice == nil then flat[#flat + 1] = name end
+			end
+			r:Verdict(#flat == 0, "the new cards are rounded" .. (#flat > 0 and (": not " .. table.concat(flat, ", ")) or ""))
+			r:Verdict(not page.sounds:IsShown(), "Sounds starts shut: its rules aren't shown")
+			r:Log("Sounds says: " .. tostring(page.soundsHead.summary:GetText()) .. "; Show in says: " ..
+				tostring(page.showPill.text:GetText()))
+			r:Verdict((page.soundsHead.summary:GetText() or "") ~= "", "Sounds' head says what's in it")
+			r:Verdict(not page.Drawers.combatIn:IsShown(), "Show in's row starts shut")
+			r:Shot("Fine-tune, Show in and Sounds, all shut", { behind = SettingsPanel })
+			-- Fine-tune open: its rows inside its card, the cards under it moved down.
+			local showsTop = page.shows:GetTop()
+			page.Fine(true)
+			r:Sleep(0.8)
+			Order("Fine-tune open")
+			r:Verdict(showsTop and page.shows:GetTop() < showsTop - 100, "Fine-tune open: Show in moved down under it")
+			r:Verdict(page.fineBox:GetHeight() > 150, ("Fine-tune's card holds its rows (%d tall)"):format(page.fineBox:GetHeight() or 0))
+			local room = page.bodyScroll:GetVerticalScrollRange() or 0
+			page.bodyScroll:SetVerticalScroll(room / 2)
+			r:Sleep(0.3)
+			r:Shot("Fine-tune open, its middle", { behind = SettingsPanel })
+			page.bodyScroll:SetVerticalScroll(room)
+			r:Sleep(0.3)
+			r:Shot("Fine-tune open, the lower end", { behind = SettingsPanel })
+			page.bodyScroll:SetVerticalScroll(0)
+			page.Fine(false)
+			-- Show in open: its row inside its card.
+			page.ShowIn(true)
+			r:Sleep(0.8)
+			Order("Show in open")
+			local drawer = page.Drawers.combatIn
+			r:Verdict(drawer:IsShown() and drawer:GetBottom() and page.shows:GetBottom() and
+				drawer:GetBottom() >= page.shows:GetBottom() - 0.5, "Show in open: its row inside its card")
+			local hits = r:Overlaps(page.showPill, page.canvas)
+			r:Verdict(#hits == 0, "the Show in pill covers nothing" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+			page.bodyScroll:SetVerticalScroll(page.bodyScroll:GetVerticalScrollRange() or 0)
+			r:Sleep(0.4)
+			r:Shot("Show in open, scrolled down to its row", { behind = SettingsPanel })
+			page.bodyScroll:SetVerticalScroll(0)
+			page.ShowIn(false)
+			-- Sounds open: its rules inside its card, each rule in a card of its own.
+			page.Sounds(true)
+			r:Sleep(1)
+			Order("Sounds open")
+			r:Verdict(page.sounds:IsShown() and page.sounds:GetBottom() and page.soundsBox:GetBottom()
+				and page.soundsBox:GetBottom() <= page.sounds:GetBottom() + 0.5, "Sounds open: its rules inside its card")
+			r:Verdict(page.sounds:GetRight() and page.soundsBox:GetRight() and page.sounds:GetRight() <= page.soundsBox:GetRight(),
+				"Sounds open: nothing past its card's right edge")
+			page.bodyScroll:SetVerticalScroll(page.bodyScroll:GetVerticalScrollRange() or 0)
+			r:Sleep(0.4)
+			r:Shot("Sounds open", { behind = SettingsPanel })
+			page.bodyScroll:SetVerticalScroll(0)
+			-- Another card: both shut again.
+			page.Pick("zone")
+			r:Sleep(0.8)
+			r:Verdict(not page.sounds:IsShown() and not page.Drawers.zone:IsShown(), "another card: Sounds and Show in start shut")
+			page.Pick("combatIn")
+		end },
+		-- (2026-12-21: "plan to visual inspect layout issues like overlap, placements", and "clicking the card
+		-- type 'All Victory cards' should filter the list on the left to those".)
+		{ key = "inspect", title = "Layout inspection in every state: no overlap, one step between rows, no holes, labels in the middle of their cards; All cards narrows the list", run = function(r)
+			local Steps = ns.TestSteps
+			r:Set("cards", true)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			page.Find("")
+			page.Filter(nil)
+			page.Fine(false)
+			page.ShowIn(false)
+			page.Sounds(false)
+			local function Click(button) button:GetScript("OnClick")(button) end
+			-- The Type card sits under the scope bar and over the settings' card, none over another (2026-12-21).
+			do
+				page.Pick("combatIn")
+				page.SetScope("one")
+				r:Sleep(0.6)
+				local scopeBar, typeBox, panel = page.scopeBar, page.typeBox, page.panelBox
+				r:Verdict(scopeBar:GetBottom() and typeBox:GetTop() and scopeBar:GetBottom() >= typeBox:GetTop() - 0.5
+					and typeBox:GetBottom() >= panel:GetTop() - 0.5, "the scope bar, the Type card and the settings' card: one under the other")
+				r:Verdict(typeBox.themeSlice ~= nil, "the Type card is rounded")
+				r:Verdict(page.look:IsShown() and page.look:GetParent() == typeBox, "the Type picker is in the Type card")
+			end
+			local function Boxes()
+				return { { "Type card", page.typeBox }, { "settings card", page.panelBox }, { "Fine-tune", page.fineBox }, { "Show in", page.shows },
+					{ "Options", page.optionsBox }, { "Sounds", page.soundsBox } }
+			end
+			-- The page as it is: what the eye would catch, as lines; none is a PASS.
+			local function Inspect(label, opts)
+				r:Sleep(0.6)
+				opts = opts or {}
+				opts.loose = { Sounds = 50 } -- (a rule's rows are not one step: only a hole counts)
+				local lines, count = Steps.Rhythm(page.canvas, opts.boxes or Boxes(), opts)
+				local clash = {}
+				-- (The preview's letters are drawn over one another by the animation: not the page.)
+				local lens = (page.canvas.scroll or page.canvas).cardLensClip
+				local function InPreview(region)
+					local p = region:GetParent()
+					while p do
+						if p == page.preview or p == lens then return true end
+						p = p:GetParent()
+					end
+				end
+				for _, line in ipairs(Steps.Collisions(page.canvas, { skip = InPreview })) do
+					if line:find("overlap", 1, true) or line:find("cut short", 1, true) then clash[#clash + 1] = line end
+				end
+				for _, line in ipairs(clash) do lines[#lines + 1] = line end
+				r:Verdict(#lines == 0, ("%s: layout clear (%d things looked at)%s"):format(label, count,
+					#lines > 0 and ("; " .. table.concat(lines, "; ")) or ""))
+			end
+			-- One card of each look, as the card and as all its type: the first of each in the list.
+			local firsts, order = {}, {}
+			for _, row in ipairs(page.rows) do
+				if row.id ~= "all" and ns.CARD_BY_ID[row.id] then
+					local style = ns.CardBase(row.id)
+					if style and not firsts[style] then firsts[style] = row.id order[#order + 1] = style end
+				end
+			end
+			r:Log("looks to inspect: " .. table.concat(order, ", "))
+			local shots = 0
+			for _, style in ipairs(order) do
+				local id = firsts[style]
+				page.Pick(id)
+				if page.Scope() == "all" then Click(page.one) end
+				Inspect(style .. " (" .. id .. ") as the card")
+				if shots == 0 then r:Shot("a card, its own settings", { behind = SettingsPanel }) end
+				Click(page.all)
+				local now = page.FilterNow()
+				r:Verdict(now ~= nil and now[1] == "look" and now[2] == style, style .. ": All cards sets the look filter")
+				local wrong, shown = {}, 0
+				for _, row in ipairs(page.rows) do
+					if row.id ~= "all" and row:IsShown() then
+						shown = shown + 1
+						if ns.CardBase(row.id) ~= style then wrong[#wrong + 1] = row.id end
+					end
+				end
+				r:Verdict(#wrong == 0 and shown >= 1, ("%s: the list shows only its %d cards%s"):format(style, shown,
+					#wrong > 0 and (", not " .. table.concat(wrong, ", ")) or ""))
+				Inspect(style .. " as all its cards")
+				if shots == 0 then r:Shot("all of a card type: the list narrowed", { behind = SettingsPanel }) end
+				shots = shots + 1
+				Click(page.one)
+				r:Verdict(page.FilterNow() == nil, style .. ": Only this card opens the list again")
+			end
+			-- The folds open, on a card and on all its type.
+			page.Pick("combatIn")
+			page.Fine(true)
+			Inspect("Fine-tune open", { stepTol = 8 })
+			r:Shot("Fine-tune open", { behind = SettingsPanel })
+			Click(page.all)
+			Inspect("Fine-tune open, all its cards", { stepTol = 8 })
+			r:Shot("Fine-tune open, all its cards", { behind = SettingsPanel })
+			Click(page.one)
+			page.Fine(false)
+			page.ShowIn(true)
+			Inspect("Show in open")
+			page.bodyScroll:SetVerticalScroll(page.bodyScroll:GetVerticalScrollRange() or 0)
+			r:Sleep(0.4)
+			r:Shot("Show in open, its row", { behind = SettingsPanel })
+			page.bodyScroll:SetVerticalScroll(0)
+			page.ShowIn(false)
+			page.Sounds(true)
+			Inspect("Sounds open")
+			page.Sounds(false)
+			page.Fine(true)
+			page.ShowIn(true)
+			page.Sounds(true)
+			Inspect("all three open", { stepTol = 8 })
+			page.Fine(false)
+			page.ShowIn(false)
+			page.Sounds(false)
+			-- The bag line, a group, a search and a filter by hand.
+			page.Pick("sleepBag")
+			Inspect("the Sleeping bag")
+			r:Shot("the Sleeping bag", { behind = SettingsPanel })
+			-- Gains' page, as the others (2026-12-21: "this new card is not like the rest").
+			page.Pick("gains")
+			r:Sleep(0.8)
+			local g1, g2, spot = page.gainsBoxes[1], page.gainsBoxes[2], page.gainsSpot
+			r:Verdict(page.gains:IsShown() and page.test:IsShown() and page.gainsStage:IsShown() and not page.preview:IsShown(),
+				"Gains: its page, its stage and the shared Test are up")
+			r:Verdict(g1.themeSlice ~= nil and g2.themeSlice ~= nil and spot.themeSlice ~= nil, "Gains: its cards are rounded")
+			r:Verdict(g1:GetBottom() and g2:GetTop() and spot:GetTop() and g1:GetBottom() >= g2:GetTop() - 0.5
+				and g2:GetBottom() >= spot:GetTop() - 0.5, "Gains: what it shows, its chat and Position, one under the other")
+			Inspect("Gains' page", { boxes = { { "Shows", g1 }, { "Chat", g2 }, { "Position", spot } } })
+			r:Shot("Gains' page", { behind = SettingsPanel })
+			-- Its switches and the quality picker write what they say; a Move ends as another card is picked.
+			do
+				local db = ns.GetDB()
+				local pill = g1.pills and g1.pills.gainsMoney
+				local was = db.gainsMoney
+				if pill then
+					Click(pill)
+					local flipped = db.gainsMoney == (not was)
+					Click(pill)
+					r:Verdict(flipped and db.gainsMoney == was, "Gains: a switch writes its setting, and back")
+				else
+					r:Fail("Gains: no Money switch")
+				end
+				local quality, oldQuality = g1.quality, db.gainsQuality
+				Click(quality)
+				local open = ns.CardPickerOpen()
+				r:Verdict(open ~= nil, "Gains: the quality row opens its picker")
+				if open then
+					open.pick(2)
+					r:Verdict(db.gainsQuality == 2, "Gains: picking a quality writes it")
+				end
+				db.gainsQuality = oldQuality
+				ns.CardPickerClose()
+				Click(spot.moveButton)
+				r:Verdict(ns.Gains.State().moving == true, "Gains: Move the card starts a move")
+				page.Pick("combatIn")
+				r:Sleep(0.4)
+				r:Verdict(not ns.Gains.State().moving, "Gains: another card picked ends the move")
+				page.Pick("gains")
+			end
+			page.Pick("combatIn")
+			page.PickGroup("Combat")
+			r:Sleep(0.8)
+			Inspect("a group's page")
+			page.Pick("combatIn")
+			page.Find("danger")
+			Inspect("a search on")
+			r:Shot("a search on", { behind = SettingsPanel })
+			page.Find("")
+			page.Filter("group", "Combat")
+			Inspect("a group filter on")
+			page.Filter(nil)
+			page.Pick("combatIn")
 		end },
 	},
 })

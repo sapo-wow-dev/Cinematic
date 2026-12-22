@@ -53,7 +53,7 @@ if noStyle then
 	-- too since 2026-12-11.)
 	for _, pair in ipairs({ { "Visions General", "Visions Style", tab = true }, { "Vitals Vision", "Vitals Style", tab = true },
 		{ "Quest Vision", "Quest Talk Style", tab = true }, { "Damage Vision", "Damage Vision Look", tab = true },
-		{ "Emote Vision", "Emote Vision Style", tab = true }, { "Card Vision", "Card Styles", tab = true } }) do
+		{ "Emote Vision", "Emote Vision Style", tab = true } }) do
 		local canvas, list = Shown(pair[1])
 		local icon = list[1]
 		if pair.tab then
@@ -130,7 +130,6 @@ local BACK = {
 	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
 	["Damage Vision Look"] = "Damage Vision", ["Emote Vision Style"] = "Emote Vision",
-	["Card Styles"] = "Card Vision",
 	["Range Hint Style"] = "Range Vision",
 }
 -- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
@@ -144,7 +143,7 @@ local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style T
 local FORWARD = {
 	["Letterbox"] = "Letterbox Style", ["Weather"] = "Weather Style",
 	["Vitals Vision"] = "Vitals Style", ["Roll Vision"] = "Roll Style", ["Quest Vision"] = "Quest Talk Style",
-	["Damage Vision"] = "Damage Vision Look", ["Emote Vision"] = "Emote Vision Style", ["Card Vision"] = "Card Styles",
+	["Damage Vision"] = "Damage Vision Look", ["Emote Vision"] = "Emote Vision Style",
 	-- (Nameplates' palette opens the first Nameplate tab, Quick since 2026-12-02: the user, "quick first in the tab".)
 	["Nameplates"] = "Nameplate Quick", ["Nameplate Names"] = "Name Style",
 	["Chat bubbles"] = "Bubble Style", ["Tooltips"] = "Tooltip Style", ["Minimap"] = "Minimap Style",

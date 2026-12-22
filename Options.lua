@@ -5421,14 +5421,6 @@ do
 				label = "Requires CineMode or Visible Nameplates" },
 			-- (CardsPage.lua's: Battle Vision's and Story Vision's moments, one page)
 			{ "Card Vision", "Interface\\Icons\\INV_Misc_Book_09", section = "Moments" },
-			-- (its Settings tab: what's for every card)
-			{ "Card General", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", label = "Settings" },
-			{ "Card Gains", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", label = "Gains" }, -- (GainsCard.lua)
-			-- (an event's own pages: not tabs on the page's, opened from its row)
-			-- (forget: not reopened by the icon, Select: its event is lost on a /reload)
-			{ "Card Settings", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", forget = true },
-			{ "Card Style", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", forget = true },
-			{ "Card Sounds", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", forget = true },
 			{ "Wind Guide", "Interface\\Icons\\Spell_Nature_Cyclone", dev = true },
 			-- (Each Vision's look: a Style tab on its page since 2026-12-11 (the Style hub's
 			-- till then, here only with Style left out), tabOf the Vision. Ids kept. All Visions:
@@ -5440,7 +5432,6 @@ do
 			{ "Quest Item Style", "Interface\\Icons\\INV_Misc_Key_03", label = "Quest Item Button", tabOf = "Quest Vision" },
 			{ "Roll Style", "Interface\\Icons\\INV_Misc_Dice_02", label = "Roll", tabOf = "Roll Vision" },
 			{ "Emote Vision Style", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", label = "Emote", tabOf = "Emote Vision" },
-			{ "Card Styles", "Interface\\Icons\\INV_Misc_Book_09", label = "Card Types", tabOf = "Card Vision" }, -- (CardsPage.lua)
 		} },
 		-- (Wheels: a band of its own here since 2026-12-05, the user, "do the ...
 		-- wheels band": its own hub under this one till then, a second line in
@@ -27155,8 +27146,11 @@ end
 -- isn't protected it's shown and the page picked directly; where it is
 -- (retail, in a fight), it opens when the fight ends.
 -- (Pages that went into others: their old names, for links and saved ones.)
-local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Card Vision", ["Cards"] = "Card Vision", ["Combat Style"] = "Card Style",
-	["Story Style"] = "Card Style", ["Community"] = "New features", -- (Community: in Help & Community, 2026-12-05)
+local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Card Vision", ["Cards"] = "Card Vision", ["Combat Style"] = "Card Vision",
+	["Story Style"] = "Card Vision", ["Community"] = "New features", -- (Community: in Help & Community, 2026-12-05)
+	-- (Card Vision's tabs and cards' pages: one screen since 2026-12-21, ns.CardsOldPage picks what they showed.)
+	["Card Styles"] = "Card Vision", ["Card General"] = "Card Vision", ["Card Gains"] = "Card Vision",
+	["Card Settings"] = "Card Vision", ["Card Style"] = "Card Vision", ["Card Sounds"] = "Card Vision",
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
 	-- General page that band's own page, ns.AddBandPages.)
@@ -27209,6 +27203,7 @@ function ns.OpenOptions(page)
 	if (page == nil or page == "") and mainCanvas and mainCanvas.hubIn and ns.ShowHubTab then
 		ns.ShowHubTab(mainCanvas.hubIn)
 	end
+	if page and ns.CardsOldPage then ns.CardsOldPage(page) end
 	page = MOVED_PAGES[page] or page
 	-- (Keybinds: a tab of the Cinematic page's Settings since 2026-12-05.)
 	if (page == "Keybinds" or page == L["Keybinds"]) and ns.ShowKeybindsTab then
@@ -29265,18 +29260,6 @@ ns.OnLanguage(function()
 	if ns.CreateCardsPanel then -- (CardsPage.lua)
 		ns.CreateCardsPanel(ns.lowHealthKit)
 		Lap("CreateCardsPanel")
-		ns.CreateCardGeneralPanel(ns.lowHealthKit)
-		Lap("CreateCardGeneralPanel")
-		ns.CreateCardGainsPanel(ns.lowHealthKit)
-		Lap("CreateCardGainsPanel")
-		ns.CreateCardStylesPanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
-		Lap("CreateCardStylesPanel")
-		ns.CreateCardSettingsPanel(ns.lowHealthKit)
-		Lap("CreateCardSettingsPanel")
-		ns.CreateCardStylePanel(ns.lowHealthKit)
-		Lap("CreateCardStylePanel")
-		ns.CreateCardSoundsPanel(ns.lowHealthKit)
-		Lap("CreateCardSoundsPanel")
 	end
 	if ns.CreateWindGuidePanel and ns.ModuleLoaded("visions") then -- (WindGuide.lua: the dev copy only, CinematicDev.toc; a Vision)
 		ns.CreateWindGuidePanel(ns.lowHealthKit)

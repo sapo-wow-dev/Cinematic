@@ -274,8 +274,8 @@ for _, icon in ipairs(ns.HubIcons("Style")) do
 end
 Check(#under == 0, "Style one short line, no band or page lines under it: " .. table.concat(under, ", "))
 local PATH_HUB = { ["Style General"] = "Style", ["Style Themes"] = "Style", ["Unit Style"] = "Interface",
-	["Tint Style"] = "Atmosphere", ["Card Styles"] = "Visions" }
-for _, page in ipairs({ "Style General", "Style Themes", "Unit Style", "Tint Style", "Card Styles" }) do
+	["Tint Style"] = "Atmosphere" }
+for _, page in ipairs({ "Style General", "Style Themes", "Unit Style", "Tint Style" }) do
 	Check(not ns.TestPageLeftOut(page), page .. ": not taken for a left-out part")
 	Open(page)
 	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas(page)

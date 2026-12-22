@@ -32,7 +32,7 @@ ns.DEFAULTS.cardTimeSounds = "dawn##8352@100;morning##730@100;midday##1@100;afte
 -- turning for Last time, your faction's bell for Under attack, the rest
 -- silent.)
 ns.CARD_SOUND_LISTS = { "zone", "subzone", "login", "attack", "duel", "death", "cleared", "discover", "newZone", "departure", "arrival",
-	"rested", "levelUp", "achievement", "explore", "almost", "step", "reputation", "collect", "profession", "quest", "questProgress", "error", "rare", "battleground", "streak",
+	"boatDock", "boatDeparture", "boatArrival","rested", "levelUp", "achievement", "explore", "almost", "step", "reputation", "collect", "profession", "quest", "questProgress", "error", "rare", "battleground", "streak",
 	"bossDown", "felled", "revived" }
 ns.DEFAULTS.cardSounds_zone = "show##"
 ns.DEFAULTS.cardSounds_subzone = "show##"
@@ -400,6 +400,25 @@ end
 function ns.PlayCardCueSound(id, edge)
 	PlayList("cardSounds_" .. tostring(id), edge or "show")
 end
+-- How many rules a card's Sounds card holds (the page's shut card says it): nil for a card with
+-- no list. The same split the page's parts make: the fights' (Entering, PvP, Leaving) and the
+-- Boss's share one saved list, the Time of day's and each other card's their own.
+function ns.CardSoundCount(id)
+	local db = ns.GetDB() or ns.DEFAULTS
+	local function Count(key, boss)
+		local n = 0
+		for _, rule in ipairs(ns.ParseCombatSounds(db[key])) do
+			if boss == nil or IsBossRule(rule) == boss then n = n + 1 end
+		end
+		return n
+	end
+	if id == "combatIn" or id == "combatPvp" or id == "combatOut" then return Count("combatSounds", false) end
+	if id == "boss" then return Count("combatSounds", true) end
+	if id == "time" then return Count("cardTimeSounds") end
+	for _, each in ipairs(ns.CARD_SOUND_LISTS) do
+		if each == id then return Count("cardSounds_" .. id) end
+	end
+end
 
 -- The page's part: the cue volume, the rules (each its condition, its
 -- sounds with their volume, a play and remove button) and a window to pick
@@ -408,13 +427,44 @@ end
 -- (a list of its own); another event's id for its own list (Zone, Last
 -- time...); else the Combat event's, the rest of the fights'. (One list
 -- saved for the fights, each tab showing its own.)
-local RULE_W, ROW_H = 520, 24
+-- (The card page's column is 390 wide: at 520 the move, remove and play
+-- buttons were cut off, run q1794.)
+local RULE_W, ROW_H = 376, 24 -- (386 left the remove button 3 past the column, run qd5b3)
 local picker -- (below)
 
+-- No sharp corners (the user, 2026-12-21): a button and a rule's card are ns.RoundBox's panel art,
+-- made once; its colors set again as it's pointed at.
+local BUTTON, BUTTON_EDGE = { 0.11, 0.11, 0.12, 0.95 }, { 0.24, 0.24, 0.26, 0.8 }
+local BUTTON_LIT, BUTTON_LIT_EDGE = { 0.24, 0.2, 0.06, 0.95 }, { 1, 0.82, 0, 0.55 }
+local RULE_CARD, RULE_CARD_EDGE = { 0.07, 0.07, 0.08, 0.95 }, { 0.24, 0.24, 0.26, 0.9 }
 local function SmallButton(parent, text, width)
-	local button = ns.PanelButton(parent)
+	if not ns.RoundBox then
+		local square = ns.PanelButton(parent)
+		square:SetSize(width or 22, 20)
+		square:SetText(text)
+		return square
+	end
+	local button = CreateFrame("Button", nil, parent)
 	button:SetSize(width or 22, 20)
+	local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	label:SetPoint("LEFT", button, "LEFT", 4, 0)
+	label:SetPoint("RIGHT", button, "RIGHT", -4, 0)
+	button.label = label
+	function button:GetFontString() return label end
+	function button:SetText(words) label:SetText(words or "") end
+	local function Paint(self)
+		if self.over and self:IsEnabled() then
+			ns.RoundBox(self, BUTTON_LIT, BUTTON_LIT_EDGE, 6)
+		else
+			ns.RoundBox(self, BUTTON, BUTTON_EDGE, 6)
+		end
+	end
+	button:HookScript("OnEnter", function(self) self.over = true Paint(self) end)
+	button:HookScript("OnLeave", function(self) self.over = false Paint(self) end)
+	button:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
+	button:SetScript("OnDisable", function(self) self:SetAlpha(0.4) end)
 	button:SetText(text)
+	Paint(button)
 	return button
 end
 
@@ -471,24 +521,7 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 		return "|cff5dcaa5" .. L["Leaving combat"] .. "|r"
 	end
 	local function Mine(rule) return time or card or IsBossRule(rule) == (boss and true or false) end
-	stack:Header(content, L["Sounds"])
-	stack:Help(content, card
-		and L["Rules that pick which sound plays when the card shows."]
-		or time and L["When the time of day changes, the rules are read top to bottom, and the first one that fits " ..
-		"the new time plays one of its sounds at random. A rule's condition uses the rule words " ..
-		"(Cities, Mounted...); with no condition it fits any time. A rule with no sounds stays silent. " ..
-		"Each sound's slider sets its volume against the others, and the cue volume sets them all (the " ..
-		"fight sounds share it)."]
-		or boss and L["Sounds for boss fights, read before the fight rules (Entering and Leaving combat). When a boss " ..
-		"is pulled or killed, or your group wipes, the first rule that fits plays one of its sounds at " ..
-		"random. Rules here have Boss fight in their condition; take it out and the rule moves to the " ..
-		"fight rules. Each sound's slider sets its volume against the others, and the cue volume sets " ..
-		"them all."]
-		or L["When a fight starts or ends, the rules are read top to bottom, and the first one that fits " ..
-		"plays one of its sounds at random. A rule's condition uses the rule words (Boss fight, Raids, " ..
-		"Mounted...); with no condition it fits any fight. Each sound's slider sets its volume against " ..
-		"the others, and the cue volume sets them all. They play on the Ambience channel, never quieter " ..
-		"than your Ambience volume, so your ambient sounds never dip."])
+	-- (No heading or help of its own: the card page's "Sounds" switch is above.)
 	local cueVolume = stack:Add(kit.Slider(content, "combatCueVolume", L["Cue volume"], 0, 100, 5, "%d%%", 100),
 		"slider")
 	kit.Tooltip(cueVolume, L["How loud the sounds are, compared to your sound effects volume. Never quieter " ..
@@ -514,20 +547,17 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 		Rebuild()
 	end
 
-	local heads, rows = {}, {}
+	local heads, rows, cards = {}, {}, {}
 	local function Head(i)
 		local head = heads[i]
 		if head then return head end
 		head = CreateFrame("Frame", nil, box)
-		head:SetSize(RULE_W, ROW_H)
-		local band = head:CreateTexture(nil, "BACKGROUND")
-		band:SetAllPoints()
-		band:SetColorTexture(1, 1, 1, 0.05)
+		head:SetSize(RULE_W - 12, ROW_H)
 		head.number = kit.Label(head, "GameFontDisable", "")
-		head.number:SetPoint("LEFT", 6, 0)
-		head.edge = SmallButton(head, "", 130)
-		head.edge:SetPoint("LEFT", 26, 0)
-		head.rule = SmallButton(head, "", 250)
+		head.number:SetPoint("LEFT", 2, 0)
+		head.edge = SmallButton(head, "", 118)
+		head.edge:SetPoint("LEFT", 22, 0)
+		head.rule = SmallButton(head, "", RULE_W - 212)
 		head.rule:SetPoint("LEFT", head.edge, "RIGHT", 6, 0)
 		head.rule:GetFontString():SetWordWrap(false)
 		head.up = SmallButton(head, "^")
@@ -552,10 +582,10 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 		local row = rows[n]
 		if row then return row end
 		row = CreateFrame("Frame", nil, box)
-		row:SetSize(RULE_W - 26, 22)
+		row:SetSize(RULE_W - 32, 22)
 		row.name = kit.Label(row, "GameFontHighlightSmall", "")
 		row.name:SetPoint("LEFT", 0, 0)
-		row.name:SetWidth(230)
+		row.name:SetWidth(RULE_W - 248)
 		row.name:SetJustifyH("LEFT")
 		row.name:SetWordWrap(false)
 		row.percent = kit.Label(row, "GameFontHighlightSmall", "")
@@ -620,6 +650,7 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 	function Rebuild()
 		for _, head in ipairs(heads) do head:Hide() head.add:Hide() end
 		for _, row in ipairs(rows) do row:Hide() row.sound = nil end
+		for _, each in ipairs(cards) do each:Hide() end
 		local y, n, shown, before = 0, 0, 0, nil
 		for i, rule in ipairs(rules) do
 			if Mine(rule) then
@@ -627,8 +658,19 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 				local above = before -- (the one this tab shows above it)
 				before = i
 				local head = Head(i)
+				-- (Each rule in a rounded card of its own: its top, then its rows inside.)
+				local cardTop = y
+				local ruleCard = cards[shown]
+				if not ruleCard and ns.RoundBox then
+					ruleCard = CreateFrame("Frame", nil, box)
+					ruleCard:SetFrameLevel(box:GetFrameLevel())
+					ruleCard:SetWidth(RULE_W)
+					ns.RoundBox(ruleCard, RULE_CARD, RULE_CARD_EDGE, 8)
+					cards[shown] = ruleCard
+				end
+				y = y + 6
 				head:ClearAllPoints()
-				head:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -y)
+				head:SetPoint("TOPLEFT", box, "TOPLEFT", 6, -y)
 				head:Show()
 				y = y + ROW_H + 2
 				head.number:SetText(shown .. ".")
@@ -705,7 +747,14 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 				head.add:SetPoint("TOPLEFT", box, "TOPLEFT", 26, -y)
 				head.add:Show()
 				head.add:SetScript("OnClick", function() picker.Open(rule, Save) end)
-				y = y + 28
+				y = y + 28 + 4
+				if ruleCard then
+					ruleCard:ClearAllPoints()
+					ruleCard:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -cardTop)
+					ruleCard:SetHeight(y - cardTop)
+					ruleCard:Show()
+				end
+				y = y + 6 -- (a gap to the next rule's card)
 			end
 		end
 		for _, row in ipairs(rows) do

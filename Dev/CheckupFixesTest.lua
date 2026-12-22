@@ -383,8 +383,11 @@ local function ResetAll(content)
 	local function Walk(frame, depth)
 		for _, child in ipairs({ frame:GetChildren() }) do
 			if child:IsShown() then
-				if child.GetText and child:GetText() == ns.L["Reset all"] and child:GetScript("OnClick") then return child end
-				local found = depth < 6 and Walk(child, depth + 1)
+				-- ("Reset (2)", by the card's Look, since 2026-12-21.)
+				local text = child.GetText and child:GetText()
+				if type(text) == "string" and text:find("^" .. ns.L["Reset (%d)"]:gsub(" ?%(.*", "") .. " %(")
+					and child:GetScript("OnClick") then return child end
+				local found = depth < 14 and Walk(child, depth + 1)
 				if found then return found end
 			end
 		end
@@ -403,8 +406,8 @@ local function OpenBag()
 		end
 	end
 	link:GetScript("OnClick")(link)
-	ns.OpenOptions("Card Style")
-	MakePages("Card Style")
+	ns.OpenOptions("Card Style") -- (the Card Vision page, the card picked "Only this card")
+	MakePages("Card Vision")
 	if ns.lowHealthKit then ns.lowHealthKit.Refresh() end
 end
 local function BagHere()
@@ -427,9 +430,9 @@ local BAG = { { "only the Font changed", "Font", FONT }, { "Align Right picked",
 -- One change, then Reset all's own click: nil, or what's wrong.
 local function BagReset(change)
 	local align, font = ns.CardKey("Align", "sleepBag"), ns.CardKey("Font", "sleepBag")
-	local content = Content("Card Style")
+	local content = Content("Card Vision")
 	local button = content and ResetAll(content)
-	if not button then return change[1] .. ": no Reset all button on the tab" end
+	if not button then return change[1] .. ": no Reset button on the page" end
 	button:GetScript("OnClick")(button, "LeftButton")
 	if ns.db[align] ~= "center" or ns.db[font] ~= "default" then
 		return ("%s: Align %s, Font %s after Reset all"):format(change[1], tostring(ns.db[align]), tostring(ns.db[font]))
@@ -673,7 +676,7 @@ ns.TestKit.Define({
 				ns.db[ns.CardKey(change[2], "sleepBag")] = change[3]
 				OpenBag()
 				r:Sleep(0.8)
-				local content = Content("Card Style")
+				local content = Content("Card Vision")
 				local button = content and ResetAll(content)
 				r:Log(("%s: Reset all %s"):format(change[1], button and (Shown(button, content) and "on the tab" or "hidden") or "missing"))
 				local wrong = BagReset(change)

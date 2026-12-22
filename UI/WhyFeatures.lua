@@ -275,7 +275,7 @@ local WHEN = {
 	["Death Vision"] = "Shows while you're dead, with the death camera",
 	["Teleport Vision"] = "Shows as you teleport or use a Hearthstone",
 	["Emote Vision"] = "Shows a card when someone emotes at you or another of its moments happens",
-	["Card Vision"] = "Each card is on the Cards tab", ["Tint"] = "Tints the world by the time of day and where you are",
+	["Card Vision"] = "Each card has its own switch on the page",["Tint"] = "Tints the world by the time of day and where you are",
 	["Tint Zones"] = "A mood color for each zone and area you're in",
 	["Tint Style"] = "One color over the whole screen, on top of the time of day and zone colors",
 	["Letterbox"] = "Black bars at the top and bottom of the screen in CineMode",
@@ -298,9 +298,6 @@ local WHEN = {
 	["Marker wheel"] = "Raid markers on a wheel", ["Ground marker wheel"] = "Ground markers on a wheel",
 	["Vision wheel"] = "Visions on a wheel",
 }
--- Pages listed as tabs of a page that aren't on its row of tabs (a card's
--- own pages, opened from its row): left out.
-local NOT_TABS = { ["Card Settings"] = true, ["Card Style"] = true, ["Card Sounds"] = true }
 -- A tab's name as its folder tab has it: its label, else its page's name
 -- without its parent's ("Emote Vision Settings": Settings).
 local function TabTitle(tab, parent)
@@ -348,15 +345,13 @@ function HubSection(hubName, label)
 			if #tabs > 0 then
 				row.parts, row.partsLabel = {}, L["%d tabs"]
 				for _, tab in ipairs(tabs) do
-					if not NOT_TABS[tab.name] then
-						local part = SwitchRow(tab, TabTitle(tab, icon.name), tab.name, nil, nil, row.status == "off")
-						if tab.on == nil and row.status ~= "off" then
-							part.status = row.status == "on" and "on" or "ready"
-							part.reasons = { R("on", L["Goes with its page"], tab.name) }
-							part.main = part.reasons[1]
-						end
-						row.parts[#row.parts + 1] = part
+					local part = SwitchRow(tab, TabTitle(tab, icon.name), tab.name, nil, nil, row.status == "off")
+					if tab.on == nil and row.status ~= "off" then
+						part.status = row.status == "on" and "on" or "ready"
+						part.reasons = { R("on", L["Goes with its page"], tab.name) }
+						part.main = part.reasons[1]
 					end
+					row.parts[#row.parts + 1] = part
 				end
 				if #row.parts == 0 then row.parts, row.partsLabel = nil, nil end
 			end

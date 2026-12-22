@@ -421,3 +421,117 @@ function Steps.Collisions(root, opts)
 	end
 	return lines, #items
 end
+
+-- Rhythm: what the eye sees in a card that Collisions can't (2026-12-21, "visual inspect layout issues like
+-- overlap, placements"): rows that don't keep one step, a hole between two rows, a lone label that sits low
+-- in its card, a thing half out of its card. items: { name, l, r, t, b } each (every visible text and control
+-- of the page); box: { l, r, t, b } the card. Rows are the items whose middles are within 6 of each other.
+-- Gives a list of lines (empty: clear). opts.stepTol (default 3): how far a step may be from the card's usual
+-- one; opts.maxGap (default 44): the biggest step between two rows; opts.centerTol (default 3).
+function Steps.RhythmOf(name, box, items, opts)
+	opts = opts or {}
+	local stepTol, maxGap, centerTol = opts.stepTol or 3, opts.maxGap or 44, opts.centerTol or 3
+	local lines, inside = {}, {}
+	local cx0, cx1 = box.l, box.r
+	for _, item in ipairs(items) do
+		local mx, my = (item.l + item.r) / 2, (item.t + item.b) / 2
+		if mx >= cx0 and mx <= cx1 and my <= box.t and my >= box.b then
+			inside[#inside + 1] = item
+			if item.t > box.t + 1 or item.b < box.b - 1 or item.l < cx0 - 1 or item.r > cx1 + 1 then
+				lines[#lines + 1] = ("%s: %s reaches outside it"):format(name, item.name)
+			end
+		end
+	end
+	if #inside == 0 then return lines end
+	table.sort(inside, function(a, b) return (a.t + a.b) > (b.t + b.b) end)
+	local rows = {}
+	for _, item in ipairs(inside) do
+		local middle = (item.t + item.b) / 2
+		local row = rows[#rows]
+		if row and math.abs(row.middle - middle) <= 6 then
+			row.n = row.n + 1
+			row.sum = row.sum + middle
+			row.middle = row.sum / row.n
+		else
+			rows[#rows + 1] = { middle = middle, sum = middle, n = 1, name = item.name }
+		end
+	end
+	if #rows == 1 and box.t - box.b < 60 then
+		local off = math.abs(rows[1].middle - (box.t + box.b) / 2)
+		if off > centerTol then
+			lines[#lines + 1] = ("%s: its one row sits %.1f off the middle of its card"):format(name, off)
+		end
+	end
+	if #rows >= 3 then
+		local steps = {}
+		for i = 2, #rows do steps[#steps + 1] = rows[i - 1].middle - rows[i].middle end
+		local sorted = { unpack(steps) }
+		table.sort(sorted)
+		local usual = sorted[math.ceil(#sorted / 2)]
+		for i, step in ipairs(steps) do
+			if math.abs(step - usual) > stepTol then
+				lines[#lines + 1] = ("%s: the step %s -> %s is %.1f, the card's usual is %.1f"):format(name, rows[i].name, rows[i + 1].name,
+					step, usual)
+			end
+		end
+	end
+	for i = 2, #rows do
+		local step = rows[i - 1].middle - rows[i].middle
+		if step > maxGap then
+			lines[#lines + 1] = ("%s: a hole of %.1f between %s and %s"):format(name, step, rows[i - 1].name, rows[i].name)
+		end
+	end
+	return lines
+end
+
+-- Rhythm over a page: every visible text and control under root, against each card in boxes ({ name, frame }).
+-- Gives the lines and how many things it looked at. Dev-time, allocates freely: once per state.
+function Steps.Rhythm(root, boxes, opts)
+	local items = {}
+	local function Rect(obj)
+		local l, r, t, b = Plain(obj:GetLeft()), Plain(obj:GetRight()), Plain(obj:GetTop()), Plain(obj:GetBottom())
+		if l and r and t and b and r > l and t > b then return l, r, t, b end
+	end
+	local function Walk(frame, depth)
+		if depth > 12 or not frame:IsShown() then return end
+		if CONTROL[frame:GetObjectType()] and frame ~= root then
+			local words = frame.GetText and frame:GetText() or ""
+			local l, r, t, b = Rect(frame)
+			if l and words ~= "" then
+				items[#items + 1] = { name = ("'%s'"):format(tostring(words):sub(1, 18)), l = l, r = r, t = t, b = b }
+			end
+			-- (A number box's rounded well is drawn bigger than the box: it must sit inside its card too.)
+			local well = frame.roundWell
+			if well and well:IsShown() then
+				local wl, wr, wt, wb = Rect(well)
+				if wl then items[#items + 1] = { name = "number box", l = wl, r = wr, t = wt, b = wb } end
+			end
+		end
+		for i = 1, select("#", frame:GetRegions()) do
+			local region = select(i, frame:GetRegions())
+			if region:GetObjectType() == "FontString" and region:IsShown() and (region:GetText() or "") ~= "" then
+				local l, r, t, b = Rect(region)
+				if l then items[#items + 1] = { name = ("'%s'"):format(region:GetText():sub(1, 18)), l = l, r = r, t = t, b = b } end
+			end
+		end
+		for i = 1, select("#", frame:GetChildren()) do Walk((select(i, frame:GetChildren())), depth + 1) end
+	end
+	Walk(root, 0)
+	local lines = {}
+	for _, each in ipairs(boxes) do
+		local frame = each[2]
+		if frame and frame:IsShown() then
+			-- (A card in opts.loose has no one step to keep: its number is the biggest step allowed.)
+			local loose = opts and opts.loose and opts.loose[each[1]]
+			local eachOpts = opts
+			if loose then
+				eachOpts = { stepTol = 1000, maxGap = loose, centerTol = opts.centerTol }
+			end
+			local l, r, t, b = Rect(frame)
+			if l then
+				for _, line in ipairs(Steps.RhythmOf(each[1], { l = l, r = r, t = t, b = b }, items, eachOpts)) do lines[#lines + 1] = line end
+			end
+		end
+	end
+	return lines, #items
+end

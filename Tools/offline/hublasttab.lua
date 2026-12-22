@@ -62,13 +62,6 @@ local function Open(name)
 end
 local function Last(icon) return ns.db.hubLastTab and ns.db.hubLastTab[icon] end
 Check(ns.ShowHubPage ~= nil, "ns.ShowHubPage is there to open pages with")
-Open("Card General")
-Check(Last("Card Vision") == "Card General", "Card Vision's Settings tab is saved (" .. tostring(Last("Card Vision")) .. ")")
-for _, name in ipairs({ "Card Settings", "Card Style", "Card Sounds" }) do
-	Open("Card General")
-	Open(name)
-	Check(Last("Card Vision") == nil, name .. " isn't saved: Events next time (" .. tostring(Last("Card Vision")) .. ")")
-end
 Open("Trigger Priority")
 Check(Last("Triggers") == "Trigger Priority", "Triggers' Priority tab is saved (" .. tostring(Last("Triggers")) .. ")")
 Open("Trigger Settings")

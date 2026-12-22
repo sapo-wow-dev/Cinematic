@@ -38,7 +38,7 @@ local SPECS = {
 		-- cue cut short.)
 		allowed = { "from @Visions/CombatSoundRules.lua" },
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
-			"Card Vision", "Card Styles", "Damage Vision Look", "Quest Talk Style", "Quest Item Style", "Roll Style",
+			"Card Vision", "Damage Vision Look", "Quest Talk Style", "Quest Item Style", "Roll Style",
 			"Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
 			-- (Range Vision and its look: players' too since v2.1.56.)
 			"Range Vision", "Range Hint Style" },
@@ -85,7 +85,7 @@ local SPECS = {
 		-- (Pages that stay while it's left out: the Visions' looks, each reached
 		-- from its Vision's palette: 2026-12-06, Tools/audits/2026-12-06-vision-looks-without-style.md.)
 		stays = {},
-		staysWithVisions = { "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look", "Emote Vision Style",
+		staysWithVisions = { "Visions Style", "Vitals Style", "Damage Vision Look", "Emote Vision Style",
 			"Quest Talk Style", "Quest Item Style" },
 		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)

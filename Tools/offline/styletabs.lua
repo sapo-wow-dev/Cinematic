@@ -47,7 +47,7 @@ local HOME = {
 	["Damage Vision Look"] = "Damage Vision",
 	["Vitals Style"] = "Vitals Vision", ["Range Hint Style"] = "Range Vision", ["Quest Talk Style"] = "Quest Vision",
 	["Quest Item Style"] = "Quest Vision", ["Roll Style"] = "Roll Vision", ["Emote Vision Style"] = "Emote Vision",
-	["Card Styles"] = "Card Vision", ["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather",
+	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather",
 }
 -- Icons with several looks: their row of looks, in order (Layout: Forever only).
 local ROWS = {
@@ -235,7 +235,7 @@ if not noStyle then
 		if not SKIP[page] then Check(opens[page] ~= nil, "Style > Pages: a card for " .. page) end
 	end
 	for open, card in pairs(opens) do
-		Check(ns.STYLE_PAGES[open] == true, "Style > Pages: " .. open .. "'s card opens a look")
+		Check(ns.STYLE_PAGES[open] == true or open == "Card Vision","Style > Pages: " .. open .. "'s card opens a look")
 		card:GetScript("OnClick")(card, "LeftButton")
 		RunTimers()
 		Check(ns.PageOnScreen(open), "Style > Pages: " .. open .. "'s card opens it")

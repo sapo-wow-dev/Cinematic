@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card Vision, drawn as the game can draw it</title>
+<meta name="claude:search" content="A clickable mock of a simpler, rounded settings page for a game addon's on-screen title cards, drawn at the game's own size with only controls the game can make. Search or filter the card list, pick a card or a group, and change position, color or animation from one button each that opens a pop-up panel.">
+<style>
+  /* Drawn to the game: the window is 909 x 722 like the game's, corners are never over 8 px (the game's rounded
+     box art), colors are the Style pages' (LOOK_C), the font stands in for Friz Quadrata. */
+  :root{--ground:#121214;--raised:#1c1c1f;--hover:#242426;--edge:#3d3d42;--text:#f0ead8;--dim:#8a8a90;--gold:#ffd100;
+        --pick:#3d3310;--pickedge:#8c7410;--green:#2f8f46;--bg:#15110c}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0b0a08;color:var(--text);font:12px/1.3 "Friz Quadrata TT","Palatino Linotype","Book Antiqua",Georgia,serif;display:flex;justify-content:center;padding:20px}
+  button,input{font:inherit;color:inherit;background:none;border:0}
+  button{cursor:pointer}
+  .win{width:909px;height:722px;background:var(--bg);border:2px solid #6b5a2c;border-radius:6px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+  .bar{height:26px;text-align:center;line-height:26px;color:var(--gold);font-size:13px;flex:none;position:relative}
+  .bar b{position:absolute;right:4px;top:3px;width:18px;height:18px;line-height:16px;border-radius:4px;background:#7a1010;border:1px solid #c9a227;color:#ffd100;font-size:12px}
+  .tabs{height:30px;flex:none;display:flex;gap:6px;padding:0 0 0 22px}
+  .tabs span{padding:6px 28px;border:1px solid #5a4d28;border-bottom:0;border-radius:6px 6px 0 0;color:var(--dim);background:#1d1810}
+  .tabs span.on{color:var(--gold);background:#2a2214}
+  .gsearch{position:absolute;right:14px;top:36px;width:352px;height:20px;border:1px solid #5a4d28;border-radius:6px;background:#0d0b08;color:var(--dim);padding:2px 10px}
+  .main{flex:1;display:flex;min-height:0;margin:0 12px 10px;border:1px solid #5a4d28;border-radius:6px;overflow:hidden;background:#12100c}
+  .tree{width:198px;padding:12px 0;border-right:1px solid #3b3220;flex:none}
+  .tree div{padding:2px 12px 2px 46px}
+  .tree .l1{padding-left:56px}.tree .l2{padding-left:64px}
+  .tree .gold{color:var(--gold)}
+  .tree .sel{background:linear-gradient(90deg,#4a3d1a,transparent);color:var(--gold)}
+  .tree .root{padding-left:14px;color:var(--gold)}
+  .tree .root i{display:inline-block;width:14px;height:14px;border-radius:3px;background:#a31515;border:1px solid #d9a441;vertical-align:-3px;margin-right:6px}
+  .page{flex:1;display:flex;flex-direction:column;min-width:0;padding:10px 10px 0}
+  .head{display:flex;align-items:center;gap:8px;padding-bottom:10px;color:var(--text)}
+  .head .crumb{color:var(--gold)}.head .here{color:var(--text)}
+  .head .tools{margin-left:auto;display:flex;gap:6px}
+  .head .tools span{height:20px;min-width:24px;border:1px solid #5a4d28;border-radius:6px;background:#241d10;text-align:center;line-height:18px;color:var(--gold);padding:0 6px}
+  .sw{width:30px;height:15px;border-radius:8px;background:#4a4336;position:relative;flex:none}
+  .sw::after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .15s}
+  .sw.on{background:var(--green)}.sw.on::after{left:17px}
+  .sw.small{width:28px;height:14px}.sw.small::after{width:10px;height:10px}.sw.small.on::after{left:16px}
+  .split{flex:1;display:flex;min-height:0;gap:10px;padding-top:4px}
+
+  .side{width:210px;display:flex;flex-direction:column;min-height:0;gap:6px;flex:none}
+  .find{display:flex;gap:6px;flex:none;padding-right:4px;align-items:center}
+  .search{flex:1;min-width:0;height:22px;background:var(--ground);border:1px solid var(--edge);border-radius:8px;padding:2px 10px}
+  .search::placeholder{color:var(--dim)}
+  .search:focus{outline:1px solid var(--gold)}
+  .funnel{width:24px;height:22px;border:1px solid var(--edge);border-radius:6px;background:var(--raised);display:flex;align-items:center;justify-content:center;flex:none;color:#e6dcc0}
+  .funnel.on{background:var(--pick);border-color:var(--pickedge);color:var(--gold)}
+  .chip{align-self:flex-start;display:flex;align-items:center;gap:6px;background:var(--pick);border:1px solid var(--pickedge);border-radius:8px;padding:1px 10px;flex:none}
+  .list{flex:1;overflow-y:auto;padding:0 6px 12px 0;scrollbar-width:thin;scrollbar-color:#4a4032 transparent}
+  .list h2{font-size:11px;font-weight:400;color:var(--dim);margin:8px 0 3px}
+  .list h2 button{display:flex;justify-content:space-between;width:100%;text-align:left;color:var(--dim);padding:2px 8px;border-radius:6px}
+  .list h2 button:hover{background:var(--hover);color:var(--gold)}
+  .list h2 button.on{color:var(--gold)}
+  .group{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:2px}
+  .empty{color:var(--dim);text-align:center;margin-top:24px}
+  .row{display:flex;align-items:center;gap:8px;width:100%;height:24px;text-align:left;padding:0 5px 0 7px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+  .row:hover{background:var(--hover)}
+  .row.sel{background:var(--pick);border-color:var(--pickedge)}
+  .row.shared{background:#2a2410}
+  .row.off span{color:#6f6656}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:2px;flex:none}
+  .row span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .detail{flex:1;overflow-y:auto;min-width:0;padding:0 6px 16px 0;scrollbar-width:thin;scrollbar-color:#4a4032 transparent}
+  .title{display:flex;align-items:center;gap:8px;margin-bottom:6px;height:24px}
+  .title h3{font-size:15px;font-weight:400;color:var(--gold);flex:1}
+  .count{color:var(--dim)}
+  .btn{height:22px;padding:0 14px;border:1px solid #5a4d28;border-radius:6px;background:#2a2214;color:var(--text)}
+  .btn:hover{background:#3a3016;color:var(--gold)}
+  .screen{position:relative;width:100%;height:154px;border-radius:8px;border:1px solid var(--edge);overflow:hidden;background:linear-gradient(#262a31,#181a1f);container-type:size}
+  .words{position:absolute;z-index:2;white-space:nowrap;text-align:center;font-family:Georgia,serif;line-height:1.05}
+  .scope-gap{height:8px}
+  .typebox{border-color:#5a4a1c}
+  .typebox .line{min-height:40px}
+  .typebox .typename{font-size:13px;color:#fff}
+  .typebox .count{margin-left:auto;font-size:11px}
+  .typebox .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .sample{position:absolute;left:8px;bottom:6px;z-index:3;font-size:11px;color:var(--dim)}
+
+  .seg{display:flex;background:var(--ground);border:1px solid var(--edge);border-radius:8px;padding:2px;gap:2px}
+  .seg button{flex:1;height:20px;border-radius:6px;white-space:nowrap}
+  .seg button:hover{background:var(--hover)}
+  .seg button.on{background:var(--pick);box-shadow:inset 0 0 0 1px var(--pickedge);color:var(--gold)}
+  .scope{margin:8px 0}
+  .box{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:0 10px;margin-bottom:8px}
+  .line{display:flex;align-items:center;gap:8px;min-height:34px;border-top:1px solid #2a2a2e;padding:3px 0}
+  .line:first-child{border-top:0}
+  .line>label{width:80px;flex:none}
+  .line .fill{flex:1;min-width:0}
+
+  /* one row, one value: a chip, a click for the choices */
+  .choose{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:6px;background:var(--ground);padding:0 8px;height:24px;max-width:190px;margin-left:auto}
+  .choose span:first-of-type{flex:1;text-align:left;white-space:nowrap}
+  .choose:hover,.choose.open{background:var(--pick);border-color:var(--pickedge)}
+  .choose .chev{color:var(--dim);font-size:10px}
+  .mini{display:block;width:32px;height:18px;border-radius:3px;background:#3a4452;position:relative;flex:none}
+  .mini::after{content:"";position:absolute;background:#d8d2c2;border-radius:1px}
+  .s-top::after{left:9px;right:9px;top:2px;height:2px}
+  .s-bottom::after{left:9px;right:9px;bottom:2px;height:2px}
+  .s-screen::after{left:8px;right:8px;top:7px;height:4px}
+  .s-third::after{left:3px;width:12px;bottom:4px;height:2px}
+  .s-banner::after{left:0;right:0;top:6px;height:5px}
+  .round{width:16px;height:16px;border-radius:4px;flex:none}
+  .step{margin-left:auto;display:flex;align-items:center;background:var(--ground);border:1px solid var(--edge);border-radius:6px;height:24px}
+  .step button{width:22px;height:22px;color:var(--dim)}
+  .step button:hover{color:var(--gold)}
+  .step input{width:54px;text-align:center}
+
+  .pop{position:fixed;z-index:9;background:#14140f;border:1px solid var(--pickedge);border-radius:8px;padding:8px;box-shadow:0 10px 24px #000c}
+  .tiles{display:grid;gap:4px}
+  .tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:6px;border:1px solid transparent;font-size:11px}
+  .tile:hover,.tile:focus-visible{background:var(--pick);outline:0}
+  .tile.on{border-color:var(--gold);color:var(--gold)}
+  .tile .mini{width:62px;height:36px}
+  .tile .mini.s-top::after{left:20px;right:20px;height:3px}.tile .mini.s-bottom::after{left:20px;right:20px;height:3px}
+  .tile .mini.s-screen::after{left:16px;right:16px;top:15px;height:6px}
+  .tile .mini.s-third::after{left:6px;width:22px;bottom:8px;height:4px}
+  .tile .mini.s-banner::after{top:13px;height:10px}
+  .demo{width:62px;height:36px;border-radius:3px;background:#101012;display:flex;align-items:center;justify-content:center;font:15px Georgia,serif;overflow:hidden;white-space:nowrap}
+  .sw-row{display:flex;gap:6px;padding:2px}
+  .tiles2{display:grid;grid-template-columns:repeat(4,78px);gap:4px}
+  .sw-row button,.tiles2 button{}
+  .col-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:6px;border:1px solid transparent;font-size:11px}
+  .col-tile:hover{background:var(--pick)}
+  .col-tile.on{border-color:var(--gold);color:var(--gold)}
+  .col-tile i{display:block;width:34px;height:22px;border-radius:4px}
+  .any{background:conic-gradient(red,#ff0,lime,cyan,blue,magenta,red)}
+  .filters{display:flex;gap:12px}
+  .filters div{min-width:140px}
+  .filters h4{font-size:11px;color:var(--dim);font-weight:400;margin:0 8px 3px}
+  .filters button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:3px 8px;border-radius:6px}
+  .filters button:hover{background:var(--pick)}
+  .filters button.on{color:var(--gold)}
+  .filters em{margin-left:auto;font-style:normal;color:var(--dim);font-size:11px}
+
+  select{background:var(--ground);color:var(--text);border:1px solid var(--edge);border-radius:6px;padding:2px 8px;height:24px;font:inherit}
+  .right{margin-left:auto}
+  .pick{background:var(--ground);border:1px solid var(--edge);border-radius:6px;padding:2px 10px;height:24px}
+  /* a folded card: its head is one row (name, what's in it, a chevron); open, its rows come under it and push the rest down */
+  .fh{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;text-align:left;cursor:pointer}
+  .fh .t{color:var(--gold)}
+  .fh .gap{flex:1}
+  .fh .chev{color:var(--dim);font-size:11px;width:12px;text-align:center}
+  .fold.open>.fh .chev{color:var(--gold)}
+  .fh:hover .t{color:#fff}
+  .dim{color:var(--dim)}
+  .sub{font-size:11px;color:var(--dim);padding:8px 0 2px;border-top:1px solid #2a2a2e}
+  .fh+.sub{border-top:0;padding-top:2px}
+  .sw.mix{background:#7a6a2a}
+  .gcols{display:grid;grid-template-columns:64px 1fr 1fr 26px;gap:8px;align-items:center;padding:4px 0 8px}
+  .gcols h4{font-size:11px;font-weight:400;color:var(--dim)}
+  .gcols h4.g{color:var(--gold)}
+  .gcols .choose{margin:0;max-width:none}
+  .gcols.off>*:not(.keep){opacity:.4;pointer-events:none}
+  .drawer{border-top:1px solid #2a2a2e;margin-top:2px;padding-top:6px}
+  .rule{background:var(--ground);border:1px solid var(--edge);border-radius:8px;padding:6px;margin:0 0 6px;display:flex;flex-direction:column;gap:6px}
+  .rrow{display:flex;align-items:center;gap:6px}
+  .rrow .n{width:16px;color:var(--dim)}
+  .rrow .grow{flex:1}
+  .sb{height:22px;padding:0 10px;border:1px solid var(--edge);border-radius:6px;background:var(--raised);white-space:nowrap}
+  .sb:hover{background:var(--pick);border-color:var(--pickedge);color:var(--gold)}
+  .sb.sq{width:24px;padding:0;text-align:center}
+  .rng{flex:1;accent-color:var(--gold);min-width:60px}
+  .foot{display:flex;gap:6px;padding:2px 0 8px}
+  .head2{padding:8px 0 2px;color:var(--gold)}
+  .check{width:16px;height:16px;accent-color:var(--gold);margin-left:auto}
+  .reset{color:#73b8ff;font-size:11px;flex:none}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar">Options<b>×</b></div>
+  <div class="tabs"><span>Game</span><span class="on">AddOns</span></div>
+  <div class="gsearch">Search</div>
+  <div class="main">
+    <nav class="tree">
+      <div class="root"><i></i>Cinematic</div><div>Interface</div><div>Camera</div><div>Atmosphere</div>
+      <div class="gold">▾ Visions</div><div class="l1">Combat</div><div class="l1">World</div><div class="l1 gold">▾ Moments</div>
+      <div class="l2">Teleport Vision</div><div class="l2">Emote Vision</div><div class="l2 sel">Card Vision</div>
+      <div class="l1">Wind Guide</div><div>Help &amp; Community</div><div>Dev</div>
+    </nav>
+    <section class="page">
+      <div class="head">
+        <span class="crumb">Cinematic › Visions ▾ › Moments ▾ ›</span><span class="here">Card Vision</span>
+        <button class="sw on" aria-label="Card Vision on or off" onclick="this.classList.toggle('on')"></button>
+        <span class="tools"><span>🔍</span><span>…</span></span>
+      </div>
+      <div class="split">
+        <div class="side">
+          <div class="find">
+            <input class="search" id="search" placeholder="Search" aria-label="Search cards">
+            <button class="funnel" id="funnel" aria-label="Filter by group or type">
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 3h12M3.5 7h7M5.5 11h3"/></svg>
+            </button>
+          </div>
+          <div id="chipbox" style="display:contents"></div>
+          <div class="list" id="list"></div>
+        </div>
+        <div class="detail" id="detail"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// Looks = today's card types (same settings underneath). Size is a percent, as in the game.
+const L=(c,spot,size,anim,hold)=>({c,spot,size,anim,hold});
+const LOOKS={
+  Danger:L("#e32138","top",62,"Fade",1.5), Respite:L("#b5ba81","top",62,"Fade",1),
+  Ticker:L("#f2e0a6","top",55,"Fade",2.5), Triumph:L("#ffd159","top",62,"Fade",2.5),
+  Milestone:L("#ffd159","screen",80,"Fade",3.5), Rare:L("#59a6ff","screen",110,"Tracking",4.5),
+  Headline:L("#ffd159","screen",175,"Slam",3.5), "Lower third":L("#f2e0a6","third",95,"Fade",3),
+  Victory:L("#ffd159","banner",110,"Fade",4), Death:L("#e32138","banner",110,"Fade",4)
+};
+const GROUPS=[
+  ["Combat",[["Entering combat","Danger","Combat"],["Entering a PvP fight","Danger","Fight!"],["Leaving combat","Respite","Respite"],["Error messages","Danger","Not ready yet"],["Under attack","Danger","Dun Algaz is under attack!"],["Kill streak","Ticker","Killing spree"],["Death","Death","YOU DIED"],["Revived","Victory","VITALITY RESTORED"]]],
+  ["Bosses and rares",[["Boss","Lower third","Edwin VanCleef"],["Boss defeated","Triumph","VICTORY ACHIEVED"],["Dungeon cleared","Milestone","The Deadmines"],["Rare spotted","Rare","Lord Malathrom"],["Rare felled","Victory","ENEMY FELLED"]]],
+  ["Places and travel",[["Zone","Lower third","Darkshore"],["Subzone","Lower third","Auberdine"],["Discovered","Milestone","Bashal'Aran"],["New zone","Headline","WESTFALL"],["Flight departure","Lower third","To Stormwind"],["Flight arrival","Lower third","Stormwind"],["Boat dock","Lower third","To Menethil"],["Boat departure","Lower third","To Menethil"],["Boat arrival","Lower third","Menethil Harbor"],["Rested","Ticker","Lion's Pride Inn"],["Sleeping bag","Ticker","Well-Rested 2/3"]]],
+  ["Your story",[["Last time","Lower third","Previously"],["Time of day","Milestone","Dusk"],["Story quest","Milestone","The Missing Diplomat"],["Quest progress","Ticker","Handful of Oats 5/8"]]],
+  ["Progress",[["Level up","Milestone","Level 24"],["Achievement","Milestone","Level 20"],["Explore progress","Ticker","7 of 25 explored"],["Almost there","Ticker","1 left: Camp Taurajo"],["Achievement step","Ticker","3 of 6"],["Reputation","Ticker","Honored"],["New mount or pet","Ticker","Mechanical Squirrel"],["Profession rank","Ticker","Journeyman Skinning"],["Gains","Ticker","Loot  ·  4 Linen Cloth"]]],
+  ["Player vs. player",[["Duel","Lower third","A duel"],["Battleground","Lower third","Warsong Gulch"]]]
+];
+const CARDS={};
+GROUPS.forEach(g=>g[1].forEach(([n,look,words])=>CARDS[n]={look,words,group:g[0],on:true,own:{},always:true,sound:"Default"}));
+
+const SPOTS=[["top","Top bar"],["bottom","Bottom bar"],["screen","Screen center"],["third","Lower third"],["banner","Banner"]];
+const COLORS=[["#f2e0a6","Parchment"],["#ffd159","Gold"],["#e32138","Red"],["#59a6ff","Blue"],["#b5ba81","Sage"],["#ffffff","White"]];
+const ANIMS=["Fade","Reveal","Tracking","Type","Slam"];
+const STYLES=["Title","Subtitle","Chapter","Banner"];
+const FONTS=["The game's","Morpheus","Friz Quadrata","Skurri","Outfit"];
+let sel="Entering combat", scope="one", more=false, showOpen=false, soundsOpen=false, query="", filter=null, trial={}, grp=null, grpIdx=0;
+const MIXED="\u0000mixed";
+const groupCards=g=>CARDS_OF(g).filter(n=>n!=="Gains");
+const CARDS_OF=g=>GROUPS.find(x=>x[0]===g)[1].map(r=>r[0]);
+
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const users=look=>Object.keys(CARDS).filter(n=>CARDS[n].look===look&&n!=="Gains");
+const val=(n,k)=>k in CARDS[n].own?CARDS[n].own[k]:LOOKS[CARDS[n].look][k];
+const pv=k=>k in trial?trial[k]:(scope==="all"?LOOKS[CARDS[sel].look][k]:val(sel,k));
+function shown(k){
+  if(scope!=="group"||k in trial) return pv(k);
+  const vals=groupCards(grp).map(n=>val(n,k));
+  return vals.every(v=>v===vals[0])?vals[0]:MIXED;
+}
+function put(k,v){
+  if(scope==="group") groupCards(grp).forEach(n=>CARDS[n].own[k]=v);
+  else if(scope==="all") LOOKS[CARDS[sel].look][k]=v;
+  else CARDS[sel].own[k]=v;
+}
+
+/* ---------- the list: search and filter ---------- */
+function matches(n){
+  const c=CARDS[n];
+  if(filter&&c[filter[0]]!==filter[1]) return false;
+  const q=query.trim().toLowerCase();
+  return !q||[n,c.group,c.look].some(s=>s.toLowerCase().includes(q));
+}
+function drawList(){
+  const list=$("list"), top=list.scrollTop; list.replaceChildren();
+  if(!query.trim()&&!filter){const g=el("div","group");g.append(row("All cards"));list.append(g)}
+  let found=0;
+  GROUPS.forEach(([name,rows])=>{
+    const keep=rows.filter(r=>matches(r[0]));
+    if(!keep.length) return;
+    found+=keep.length;
+    const h=el("h2"),on=grp===name;
+    const head=el("button",on?"on":"");head.append(el("span",null,name),el("span","chev",">"));
+    head.setAttribute("aria-label",name+" settings");
+    head.onclick=()=>pickGroup(name);
+    h.append(head);list.append(h);
+    const g=el("div","group"); keep.forEach(r=>g.append(row(r[0]))); list.append(g);
+  });
+  if(!found) list.append(el("p","empty","No cards"));
+  list.scrollTop=top;
+  const box=$("chipbox"); box.replaceChildren();
+  $("funnel").classList.toggle("on",!!filter);
+  if(filter&&filter[0]==="look"){
+    const b=el("button","chip");b.append(el("span",null,filter[1]),el("span",null,"✕"));b.setAttribute("aria-label","Remove the "+filter[1]+" filter");
+    b.onclick=()=>{filter=null;draw()};box.append(b);
+  }
+}
+function row(name){
+  const c=CARDS[name];
+  const b=el("div","row"); b.tabIndex=0; b.setAttribute("role","button");
+  const d=el("i","dot"); d.style.background=c?val(name,"c"):"var(--gold)"; b.append(d,el("span",null,name));
+  if(name===sel&&scope!=="group") b.classList.add("sel");
+  else if(c&&scope==="group"&&c.group===grp&&name!=="Gains") b.classList.add("shared");
+  else if(c&&scope==="all"&&CARDS[sel]&&c.look===CARDS[sel].look&&name!=="Gains") b.classList.add("shared");
+  if(c){
+    if(!c.on) b.classList.add("off");
+    const s=el("button","sw small"+(c.on?" on":"")); s.setAttribute("aria-label",name+" on or off");
+    s.onclick=e=>{e.stopPropagation();c.on=!c.on;draw()}; b.append(s);
+  }
+  b.onclick=()=>pickCard(name);
+  b.onkeydown=e=>{if(e.key==="Enter")pickCard(name)};
+  return b;
+}
+function pickCard(name){sel=name;scope="one";grp=null;more=false;showOpen=false;soundsOpen=false;$("detail").scrollTop=0;draw(true)}
+function pickGroup(name){grp=name;grpIdx=0;sel=groupCards(name)[0];scope="group";more=false;showOpen=false;soundsOpen=false;$("detail").scrollTop=0;draw(true)}
+$("search").oninput=e=>{query=e.target.value;drawList()};
+$("search").onkeydown=e=>{
+  if(e.key==="Enter"){const first=Object.keys(CARDS).find(matches);if(first)pickCard(first)}
+  if(e.key==="Escape"){e.target.value=query="";drawList()}
+};
+$("funnel").onclick=e=>{
+  e.stopPropagation();
+  popup($("funnel"),m=>{
+    const f=el("div","filters");
+    [["Group","group",GROUPS.map(g=>g[0])],["Type","look",Object.keys(LOOKS)]].forEach(([head,key,names])=>{
+      const col=el("div");col.append(el("h4",null,head));
+      names.forEach(n=>{
+        const on=filter&&filter[0]===key&&filter[1]===n;
+        const b=el("button",on?"on":"");
+        if(key==="look"){const d=el("i","dot");d.style.background=LOOKS[n].c;b.append(d)}
+        b.append(n,el("em",null,Object.values(CARDS).filter(c=>c[key]===n).length));
+        b.onclick=()=>{filter=on?null:[key,n];closePop();$("list").scrollTop=0;draw()};
+        col.append(b);
+      });
+      f.append(col);
+    });
+    m.append(f);
+  });
+};
+
+/* ---------- pop-ups ---------- */
+let anchor=null;
+function popup(button,fill){
+  const was=anchor; closePop(); if(was===button) return;
+  anchor=button; button.classList.add("open");
+  const m=el("div","pop");m.id="pop";m.onclick=e=>e.stopPropagation();fill(m);document.body.append(m);
+  const r=button.getBoundingClientRect();
+  const left=button.id==="funnel"?r.left:r.right-m.offsetWidth;
+  m.style.left=Math.max(8,Math.min(left,innerWidth-m.offsetWidth-8))+"px";
+  const below=r.bottom+4+m.offsetHeight<=innerHeight-8;
+  m.style.top=Math.max(8,below?r.bottom+4:r.top-4-m.offsetHeight)+"px";
+}
+function closePop(){
+  const m=$("pop");if(m)m.remove();
+  if(anchor)anchor.classList.remove("open");anchor=null;
+  if(Object.keys(trial).length){trial={};paint()}
+}
+document.addEventListener("click",closePop);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&anchor)closePop()});
+
+function tiles(m,cols,key,list,pick,wide){
+  const g=el("div","tiles");g.style.gridTemplateColumns="repeat("+cols+","+(wide||78)+"px)";
+  const current=key==="look"?(scope==="group"?(new Set(groupCards(grp).map(n=>CARDS[n].look)).size===1?CARDS[sel].look:MIXED):CARDS[sel].look):shown(key);
+  list.forEach(([v,label,pic])=>{
+    const b=el("button","tile"+(current===v?" on":""));b.append(pic,label);
+    const tryIt=()=>{trial=key==="look"?{...LOOKS[v]}:{[key]:v};paint();play()};
+    b.onpointerenter=tryIt;b.onfocus=tryIt;
+    b.onclick=()=>{trial={};pick?pick(v):put(key,v);closePop();draw(true)};
+    g.append(b);
+  });
+  g.onpointerleave=()=>{trial={};paint()};
+  m.append(g);
+}
+const mini=(spot)=>el("i","mini s-"+spot);
+function demo(anim,text){
+  const d=el("div","demo"),s=el("span",null,text);s.style.color=shown("c");d.append(s);
+  if(anim)setTimeout(()=>animate(s,anim,"",{iterations:Infinity,duration:1400}),0);
+  return d;
+}
+function animate(node,a,base,opts){
+  if(!node.animate||matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const from={Fade:{opacity:0},Reveal:{clipPath:"inset(0 50% 0 50%)"},Tracking:{letterSpacing:".5em",opacity:0},Type:{clipPath:"inset(0 100% 0 0)"},Slam:{transform:base+"scale(2.4)",opacity:0}}[a];
+  const to={opacity:1,clipPath:"inset(0 0 0 0)",letterSpacing:"normal",transform:base||"none"};
+  const frames=opts&&opts.iterations?[from,{...to,offset:.45},to]:[from,to];
+  node.animate(frames,{duration:a==="Type"?900:550,easing:"ease-out",...opts});
+}
+
+/* ---------- the detail ---------- */
+function line(label,...parts){const e=el("div","line");e.append(el("label",null,label),...parts);return e}
+function choose(label,pic,text,fill){
+  const b=el("button","choose");b.setAttribute("aria-label",label+": "+text);
+  if(pic)b.append(pic);b.append(el("span",null,text),el("span","chev","▼"));
+  b.onclick=e=>{e.stopPropagation();popup(b,fill)};
+  return line(label,b);
+}
+function seg(options,current,pick){
+  const s=el("div","seg fill");
+  options.forEach(([v,t])=>{const b=el("button",v===current?"on":"",t);b.onclick=()=>{pick(v);draw(true)};s.append(b)});
+  return s;
+}
+function number(label,key,min,max,step,unit,fallback){
+  const s=el("div","step"),i=el("input");
+  const now=()=>shown(key)??fallback;
+  i.value=now()===MIXED?"Mixed":now()+unit;i.setAttribute("aria-label",label);
+  const base=()=>now()===MIXED?(pv(key)??fallback):now();
+  const set=v=>{v=Math.min(max,Math.max(min,v));put(key,v);draw(true)};
+  i.onchange=()=>{const v=parseFloat(i.value);isNaN(v)?draw():set(v)};
+  const minus=el("button",null,"−"),plus=el("button",null,"+");
+  minus.setAttribute("aria-label",label+" down");plus.setAttribute("aria-label",label+" up");
+  minus.onclick=()=>set(base()-step);plus.onclick=()=>set(base()+step);
+  s.append(minus,i,plus);
+  return line(label,s);
+}
+function check(label,on,change){const k=el("input","check");k.type="checkbox";k.checked=on;k.setAttribute("aria-label",label);k.onchange=()=>change(k.checked);return line(label,k)}
+function select(label,options,value,change){
+  const s=el("select","right");options.forEach(x=>s.append(el("option",null,x)));s.value=value;s.setAttribute("aria-label",label);
+  s.onchange=()=>change(s.value);return line(label,s);
+}
+
+// the head of a folded card: its name, what's in it, its switch if it has one, a chevron
+function foldHead(title,summary,open,click,noChevron,switchOn,onSwitch){
+  const h=el("div","fh");h.tabIndex=noChevron?-1:0;h.setAttribute("role","button");h.setAttribute("aria-expanded",String(!!open));
+  h.append(el("span","t",title),el("span","gap"));
+  if(summary)h.append(el("span","dim",summary));
+  if(onSwitch){
+    const s=el("button","sw small"+(switchOn?" on":""));s.setAttribute("aria-label",title+" on or off");
+    s.onclick=e=>{e.stopPropagation();onSwitch(!switchOn)};h.append(s);
+  }
+  if(!noChevron)h.append(el("span","chev",open?"▼":"▶"));
+  h.onclick=click;h.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();click()}};
+  return h;
+}
+function toggle(label,value,fixed){
+  const l=line(label);const s=el("button","sw"+(value===true||fixed===true&&value?" on":"")+(value===MIXED?" mix":""));
+  s.style.marginLeft="auto";s.setAttribute("aria-label",label);
+  s.onclick=()=>{if(fixed===true){s.classList.toggle("on");return}put(label,value!==true);draw()};
+  l.append(s);return l;
+}
+function rulesOf(c,name){
+  if(!c.rules){
+    c.rules=/Entering combat|PvP/.test(name)
+      ?[{when:"Entering combat",col:"#e24b4a",fight:"Any fight",sounds:[["Sword drawn","0.7 s",100]]},
+        {when:"Leaving combat",col:"#5dcaa5",fight:"Any fight",sounds:[["Sword sheathed","0.6 s",100]]}]
+      :[{when:"As it shows",col:"#ffdb99",sounds:[["Soft bell","0.8 s",100]]}];
+  }
+  return c.rules;
+}
+function drawDetail(){
+  closePop();
+  const d=$("detail"), top=d.scrollTop; d.replaceChildren();
+  const c=CARDS[sel];
+  const t=el("div","title");
+  const test=el("button","btn","Test");test.onclick=()=>playNext(true);
+  if(scope==="group"){
+    const cards=CARDS_OF(grp).map(n=>CARDS[n]),all=cards.every(x=>x.on);
+    t.append(el("h3",null,grp));
+    const s=el("button","sw"+(all?" on":""));s.setAttribute("aria-label","All "+grp+" cards on or off");
+    s.onclick=()=>{cards.forEach(x=>x.on=!all);draw()};
+    const next=el("button","btn","Next");next.onclick=()=>playNext();
+    t.append(s,next,test);
+  }else{
+    t.append(el("h3",null,sel));
+    if(c) t.append(test);
+  }
+  d.append(t);
+
+  if(!c){
+    const box=el("div","box");
+    box.append(select("Font",FONTS,LOOKS.Danger.font||FONTS[0],v=>Object.values(LOOKS).forEach(k=>k.font=v)));
+    ["Clear of the chat","Clear of the notch","Leatrix flight times"].forEach((n,i)=>{const l=check(n,i===0,()=>{});l.firstChild.style.width="auto";box.append(l)});
+    d.append(box); return;
+  }
+
+  const screen=el("div","screen"); screen.id="screen";
+  const w=el("div","words");w.id="words";
+  screen.append(w);
+  if(scope==="group"){const s=el("span","sample",sel);s.id="sample";screen.append(s)}
+  d.append(screen);
+
+  if(sel==="Gains"){
+    const box=el("div","box");box.style.marginTop="8px";
+    ["Items","Money","Skill gains","Reputation","Experience"].forEach(n=>box.append(check(n,true,()=>{})));
+    box.append(line("Position",el("button","pick right","Move on screen")));
+    d.append(box); paint(); return;
+  }
+
+  const grouped=scope==="group";
+  // The bar first: whose settings a change goes to. Under it, Type: the card's family, a card of its own
+  // (2026-12-21, "its very important"; "below the only this card row").
+  if(!grouped){
+    const sc=seg([["one","Only this card"],["all","All "+c.look+" cards ("+users(c.look).length+")"]],scope,v=>{scope=v;filter=v==="all"?["look",c.look]:(filter&&filter[0]==="look"?null:filter)});
+    sc.classList.add("scope"); d.append(sc);
+  }else d.append(el("div","scope-gap"));
+  {
+    const tb=el("div","box typebox");
+    const cards=grouped?groupCards(grp).map(n=>CARDS[n]):[c];
+    const looks=[...new Set(cards.map(x=>x.look))],one=looks.length===1;
+    if(scope==="all"){
+      const dot=el("i","dot");dot.style.background=LOOKS[c.look].c;
+      tb.append(line("Type",dot,el("span","typename",c.look),el("span","dim count",users(c.look).length+" cards")));
+    }else{
+      const l=choose("Type",one?mini(LOOKS[looks[0]].spot):mini(null),one?looks[0]:"Mixed",m=>
+        tiles(m,5,"look",Object.keys(LOOKS).map(k=>{const pic=mini(LOOKS[k].spot);pic.style.boxShadow="inset 0 0 0 2px "+LOOKS[k].c;return [k,k,pic]}),
+          k=>cards.forEach(x=>{x.look=k;x.own={}})));
+      if(cards.some(x=>Object.keys(x.own).length)){const r=el("button","reset","Reset");r.onclick=()=>{cards.forEach(x=>x.own={});draw(true)};l.append(r)}
+      if(one)l.append(el("span","dim count",users(looks[0]).length+" cards"));
+      tb.append(l);
+    }
+    d.append(tb);
+  }
+  const box=el("div","box");
+
+  const spot=shown("spot"),mixed=spot===MIXED;
+  box.append(choose("Position",mini(mixed?null:spot),mixed?"Mixed":SPOTS.find(s=>s[0]===spot)[1],m=>
+    tiles(m,5,"spot",SPOTS.map(([v,t])=>[v,t,mini(v)]),null,72)));
+  box.append(number("Size","size",25,1000,1," %"));
+  const color=shown("c"), round=el("i","round");
+  round.style.background=color===MIXED?"#38414f":color;
+  box.append(choose("Color",round,color===MIXED?"Mixed":(COLORS.find(x=>x[0]===color)||[0,"Custom"])[1],m=>{
+    const g=el("div","tiles");g.style.gridTemplateColumns="repeat(4,78px)";
+    COLORS.forEach(([v,n])=>{const b=el("button","col-tile"+(v===color?" on":""));const sw=el("i");sw.style.background=v;b.append(sw,n);
+      b.onpointerenter=b.onfocus=()=>{trial={c:v};paint()};
+      b.onclick=()=>{trial={};put("c",v);closePop();draw(true)};g.append(b)});
+    const any=el("button","col-tile");const sw=el("i","any");any.append(sw,"More colors");
+    any.onclick=()=>{const i=el("input");i.type="color";i.value=color;i.oninput=()=>{put("c",i.value);paint()};i.onchange=()=>draw(true);i.click()};
+    g.append(any);g.onpointerleave=()=>{trial={};paint()};m.append(g);
+  }));
+  box.append(choose("Animation",null,shown("anim")===MIXED?"Mixed":shown("anim"),m=>tiles(m,5,"anim",ANIMS.map(a=>[a,a,demo(a,"Zone")]),null,72)));
+  box.append(number("Stays","hold",.5,12,.5," s"));
+
+  d.append(box);
+
+  // Fine-tune: a card of its own under the look's (not a button inside it), shut until asked for.
+  // Open, its rows are grouped under small names and the cards under it move down.
+  const fine=el("div","box fold"+(more?" open":""));
+  fine.append(foldHead("Fine-tune",null,more,()=>{more=!more;draw()}));
+  if(more){
+    const style=shown("style")??(shown("spot")==="banner"?"Banner":"Title");
+    fine.append(el("div","sub","Words"));
+    fine.append(choose("Style",null,style===MIXED?"Mixed":style,m=>tiles(m,4,"style",STYLES.map(s=>[s,s,demo(null,s==="Subtitle"?"zone":"Zone")]),null,72)));
+    fine.append(select("Font",shown("font")===MIXED?["Mixed",...FONTS]:FONTS,shown("font")===MIXED?"Mixed":(shown("font")??FONTS[0]),v=>{if(v!=="Mixed"){put("font",v);paint()}}));
+    const OUT=["None","Thin","Thick"],out=shown("outline");
+    fine.append(select("Outline",out===MIXED?["Mixed",...OUT]:OUT,out===MIXED?"Mixed":OUT[out??1],v=>{if(v!=="Mixed"){put("outline",OUT.indexOf(v));paint()}}));
+    fine.append(select("Shadow",["The game's","On","None"],shown("shadow")??"The game's",v=>put("shadow",v)));
+    ["Capitals","Word per line","Icon"].forEach(x=>fine.append(toggle(x,shown(x))));
+    fine.append(el("div","sub","Small lines"));
+    fine.append(select("Font",["Same as the words",...FONTS],shown("smallfont")??"Same as the words",v=>put("smallfont",v)));
+    fine.append(number("Size","small",50,250,5," %",100));
+    fine.append(select("Color",["Automatic","Custom"],shown("smallcolor")??"Automatic",v=>put("smallcolor",v)));
+    fine.append(el("div","sub","On the screen"));
+    fine.append(number("Edge pulse","pulse",0,100,5," %",0));
+    fine.append(number("Move across","x",-50,50,.5," %",0));
+    fine.append(number("Move up","y",-50,50,.5," %",0));
+    const sp=shown("spot");
+    if(sp==="top"||sp==="bottom"||sp==="banner"){
+      fine.append(el("div","sub","In the bar"));
+      fine.append(line("Align",seg([["left","Left"],["center","Center"],["right","Right"]],shown("align")??"center",v=>put("align",v))));
+      fine.append(select("No letterbox",["Its own bar","Same spot, no bar","Lower third","Screen center","Don't show"],shown("noletterbox")??"Its own bar",v=>put("noletterbox",v)));
+      fine.append(number("No bar size","nobar",14,1000,1,"",36));
+    }
+  }
+  d.append(fine);
+
+  if(scope==="one"){
+    // Show in: as the Tint page's: the name and one pill (Always, or Set below); a click opens the row under it
+    const where=el("div","box fold"+(showOpen?" open":""));
+    const sline=el("div","line");
+    const pill=el("button","choose"+(showOpen?" open":""));
+    pill.style.maxWidth="150px";
+    pill.append(el("span",null,c.always?"Always":"Set below"),el("span","chev","▼"));
+    pill.setAttribute("aria-label","Show in: "+(c.always?"Always":"Set below"));
+    pill.onclick=e=>{e.stopPropagation();showOpen=!showOpen;draw()};
+    const lab=el("label",null,"Show in");
+    sline.append(lab,pill);where.append(sline);
+    if(showOpen){
+      const drawer=el("div","drawer"),story=!/combat|PvP|Error|Under attack|Kill|Death|Revived/i.test(sel);
+      const g=el("div","gcols"+(c.always?" off":""));
+      g.style.gridTemplateColumns=story?"64px 1fr 1fr 26px":"64px 1fr 26px";
+      const heads=story?["Always","Combat","Location",""]:["Always","Location",""];
+      heads.forEach((h,i)=>{const e=el("h4",i===0?"g":null,h);g.append(e)});
+      const sw=el("button","sw"+(c.always?" on":" "));sw.classList.add("keep");sw.setAttribute("aria-label","Always");
+      sw.onclick=()=>{c.always=!c.always;draw()};
+      g.append(sw);
+      const chip=t=>{const b=el("button","choose");b.append(el("span",null,t),el("span","chev","▼"));return b};
+      if(story)g.append(chip("Any"));
+      g.append(chip("Anywhere"));
+      const ed=el("button","sb sq","✎");ed.setAttribute("aria-label","Edit as a rule");g.append(ed);
+      drawer.append(g);where.append(drawer);
+    }
+    d.append(where);
+
+    // Options: the card's own settings, open, in a card like the others (only some cards have any)
+    if(sel==="Boss"){
+      const op=el("div","box fold open");
+      op.append(foldHead("Options",null,true,()=>{},true));
+      ["Boss pulled","Boss targeted","Boss nearby","Dungeon under the name","Boss 2 of 3"].forEach((x,i)=>op.append(toggle(x,i<3?true:false,true)));
+      d.append(op);
+    }
+
+    // Sounds: shut to start, whatever card is picked. The head says what's in it; the switch is on it.
+    const rules=rulesOf(c,sel);
+    const sOn=c.soundOn!==false;
+    const snd=el("div","box fold"+(soundsOpen&&sOn?" open":""));
+    snd.append(foldHead("Sounds",sOn?(rules.length+(rules.length===1?" rule":" rules")):"Off",soundsOpen&&sOn,()=>{if(sOn){soundsOpen=!soundsOpen;draw()}},false,sOn,v=>{c.soundOn=v;if(!v)soundsOpen=false;draw()}));
+    if(soundsOpen&&sOn){
+      const vol=el("div","line");const r=el("input","rng");r.type="range";r.value=50;r.setAttribute("aria-label","Cue volume");
+      const pct=el("span","dim","50%");r.oninput=()=>pct.textContent=r.value+"%";
+      vol.append(el("label",null,"Cue volume"),r,pct);snd.append(vol);
+      rules.forEach((rule,i)=>{
+        const box2=el("div","rule");
+        const top2=el("div","rrow");
+        const when=el("button","sb grow",rule.when);when.style.color=rule.col;
+        top2.append(el("span","n",(i+1)+"."),when);
+        if(rule.fight)top2.append(Object.assign(el("button","sb grow",rule.fight)));
+        const up=el("button","sb sq","^");const x=el("button","sb sq","x");x.onclick=()=>{rules.splice(i,1);draw()};
+        top2.append(up,x);box2.append(top2);
+        rule.sounds.forEach((s,j)=>{
+          const row2=el("div","rrow");
+          const nm=el("span",null,s[0]);const len=el("span","dim",s[1]);
+          const rg=el("input","rng");rg.type="range";rg.value=s[2];rg.setAttribute("aria-label",s[0]+" volume");
+          const p2=el("span","dim",s[2]+"%");rg.oninput=()=>{s[2]=rg.value;p2.textContent=rg.value+"%"};
+          const play2=el("button","sb sq",">");const rm=el("button","sb sq","x");rm.onclick=()=>{rule.sounds.splice(j,1);draw()};
+          row2.append(nm,len,rg,p2,play2,rm);box2.append(row2);
+        });
+        const add=el("button","sb","Add a sound");add.style.alignSelf="flex-start";
+        add.onclick=()=>{rule.sounds.push(["Soft bell","0.8 s",100]);draw()};
+        box2.append(add);snd.append(box2);
+      });
+      const foot=el("div","foot");
+      const ar=el("button","sb","Add a rule");ar.onclick=()=>{rules.push({when:"As it shows",col:"#ffdb99",sounds:[["Soft bell","0.8 s",100]]});draw()};
+      const bd=el("button","sb","Back to the defaults");bd.onclick=()=>{delete c.rules;draw()};
+      foot.append(ar,bd);snd.append(foot);
+    }
+    d.append(snd);
+  }
+  d.scrollTop=top; paint();
+}
+
+function paint(){
+  const w=$("words");if(!w||!CARDS[sel])return;
+  const shown=pv;
+  const c=CARDS[sel], scr=$("screen");
+  const spot=sel==="Gains"?"bottom":shown("spot");
+  w.textContent=shown("Capitals")?c.words.toUpperCase():c.words;
+  const bar=spot==="top"||spot==="bottom";
+  const px=bar?scr.clientHeight*Math.min(.13,.075*shown("size")/62):Math.max(12,shown("size")*.25);
+  w.style.cssText="color:"+shown("c")+";font-size:"+px+"px;text-shadow:0 1px 3px #000";
+  const font=shown("font");
+  if(font==="Skurri")w.style.fontFamily="Impact,sans-serif";
+  if(font==="Friz Quadrata"||font==="Outfit")w.style.fontFamily="Trebuchet MS,sans-serif";
+  if(shown("Word per line")){w.style.whiteSpace="normal";w.style.wordSpacing="100vw"}
+  const centre=()=>{w.style.left="0";w.style.right="0"};
+  if(spot==="top"){centre();w.style.top="6%"}
+  if(spot==="bottom"){centre();w.style.bottom="6%";if(sel==="Gains"){w.style.textAlign="right";w.style.paddingRight="12px"}}
+  if(spot==="screen"){centre();w.style.top="50%";w.style.transform="translateY(-50%)"}
+  if(spot==="third"){w.style.left="6%";w.style.bottom="20%"}
+  if(spot==="banner"){centre();w.style.top="50%";w.style.transform="translateY(-50%)";w.style.padding="8px 0";w.style.background="linear-gradient(90deg,transparent,#000c 25%,#000c 75%,transparent)"}
+}
+function play(){
+  const w=$("words");if(!w)return;
+  animate(w,pv("anim"),w.style.transform?w.style.transform+" ":"");
+}
+// Test plays this card; in a group, Next moves the preview on to the group's next card
+function playNext(testOnly){
+  if(scope!=="group"||testOnly){play();return}
+  const n=groupCards(grp);grpIdx=(grpIdx+1)%n.length;sel=n[grpIdx];
+  paint();$("sample").textContent=sel;play();
+}
+
+function draw(replay){drawList();drawDetail();if(replay)play()}
+draw();
+</script>
+</body>
+</html>

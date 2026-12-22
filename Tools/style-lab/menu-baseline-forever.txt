@@ -1,5 +1,4 @@
-Card Style: cut: Lower third
-Card Types: cut: Lower third
+Card Vision: cut: Entering a PvP fight
 Chat > Game Messages: cut: All other system messages
 CineMode > Settings > Keybinds > Frames: cut: Action bar 1, Action bar 2 (bottom left)
 CineMode > Settings > Keybinds > Frames: cut: Action bar 4 (right), Action bar 5 (righ
@@ -36,7 +35,7 @@ Game Settings: cut: Friendly minion nameplates
 Gamepad Frames > Show: cut: Group targeting prompt (LB)
 HUD > Menus & Info: cut: Event boxes (top of the screen)
 HUD > Minimap: cut: Objective boxes (below the minimap)
-Held Game Settings: cut: 259 more
+Held Game Settings: cut: 260 more
 Held Game Settings: cut: Floating combat text on
 Held Game Settings: cut: Game's damage numbers off
 Held Game Settings: cut: Game's heal numbers off
@@ -53,7 +52,7 @@ Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars
 Links: cut: Personal resource display
-Loaded > Not running: cut: 195 more
+Loaded > Not running: cut: 198 more
 Loaded > Not running: cut: Controller Forever missing buffs
 Loaded > Not running: cut: Enemy targeted
 Loaded > Not running: cut: Its button prompt over what you can talk

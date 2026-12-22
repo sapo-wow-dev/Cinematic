@@ -893,73 +893,25 @@ ns.Gains = { Add = Add, Read = Read, ChatFilter = ChatFilter, Spot = Spot, InThe
 	end }
 
 ----------------------------------------------------------------------------
--- The Cards page's Gains tab (CardsPage.lua's CardTabs).
-function ns.CreateCardGainsPanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Card Vision"])
-	ns.CardTabs(content, title, 4)
-	local intro = kit.PageIntro(content, title, L["One small card that says what you gained, once you're done."])
-	local switch = kit.PageSwitch(content, "gainsCard", L["Enable Page"],
-		L["Turns the gains card on or off."], intro, function(value)
-			if not value then ns.Gains.Clear() end
-			Filters()
-		end)
-	local stack = kit.Stack(switch, "check")
-	stack:Header(content, L["Shows"])
-	for _, row in ipairs({
-		{ "gainsItems", L["Items"], L["Items you loot, make or are handed."] },
-		{ "gainsMoney", L["Money"], L["Money you gain."] },
-		{ "gainsSkill", L["Skill gains"], L["A skill going up."] },
-		{ "gainsRep", L["Reputation"], L["Reputation you gain."] },
-		{ "gainsXP", L["Experience"], L["Experience you gain."] },
-	}) do
-		stack:Add(kit.Check(content, row[1], row[2], row[3]), "check")
-	end
-	local options = { { value = 0, text = L["All"] }, { value = 1, text = L["Common and better"] },
-		{ value = 2, text = L["Uncommon and better"] }, { value = 3, text = L["Rare and better"] } }
-	local quality = kit.Dropdown(content, "gainsQuality", options, 200)
-	if quality then
-		local name = stack:Add(kit.Label(content, "GameFontHighlight", L["Items:"]), "label")
-		name:SetSize(150, 30)
-		name:SetJustifyV("MIDDLE")
-		quality:SetPoint("LEFT", name, "RIGHT", 4, 0)
-	end
-	stack:Add(kit.Check(content, "gainsHideChat", L["Keep these lines out of chat"],
-		L["The chat lines for what the card shows aren't printed."], function(value)
-			ns.GetDB().gainsHideChat = value
-			Filters()
-			kit.Refresh()
-		end), "check")
-	local test = ns.PanelButton(content)
-	test:SetSize(140, 22)
-	test:SetText(L["Test"])
-	test:SetScript("OnClick", Demo)
-	stack:Add(test, "label")
-	local move = ns.PanelButton(content)
-	move:SetSize(140, 22)
-	move:SetPoint("LEFT", test, "RIGHT", 8, 0)
-	move:SetScript("OnClick", function()
-		Moving(not moving)
-		move:SetText(moving and L["Done"] or L["Move the card"])
-	end)
-	move:SetText(L["Move the card"])
-	local reset = ns.PanelButton(content)
-	reset:SetSize(140, 22)
-	reset:SetPoint("LEFT", move, "RIGHT", 8, 0)
-	reset:SetText(L["Default spot"])
-	reset:SetScript("OnClick", function()
-		ns.GetDB().gainsSpot = nil
-		if moving then Moving(true) end
-	end)
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	canvas:SetScript("OnHide", function()
-		if moving then
-			Moving(false)
-			move:SetText(L["Move the card"])
-		end
-	end)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Card Gains", L["Card Vision"])
-	ns.Gains.page = canvas
+-- The Cards page's Gains row (CardsPage.lua): its switch in the list, its
+-- settings beside it.
+function ns.GainsSwitched(value)
+	if not value then ns.Gains.Clear() end
+	Filters()
+end
+
+-- (2026-12-21: the page is built by CardsPage.lua as every card's is: these are its rows' words and
+-- the one call a change of the chat switch needs.)
+ns.GAINS_ROWS = {
+	{ "gainsItems", "Items", "Items you loot, make or are handed." },
+	{ "gainsMoney", "Money", "Money you gain." },
+	{ "gainsSkill", "Skill gains", "A skill going up." },
+	{ "gainsRep", "Reputation", "Reputation you gain." },
+	{ "gainsXP", "Experience", "Experience you gain." },
+}
+ns.GAINS_QUALITY = { { 0, "All" }, { 1, "Common and better" }, { 2, "Uncommon and better" }, { 3, "Rare and better" } }
+function ns.GainsChat(value)
+	ns.GetDB().gainsHideChat = value
+	Filters()
 end
 end) -- (ns.Module "visions")

@@ -286,6 +286,29 @@ do
 	type, issecretvalue = realType, realSecret
 end
 
+-- RhythmOf: the rows of a card keep one step, no hole, a lone row in the middle (2026-12-21) ----
+do
+	local function Item(name, middle, left, right)
+		return { name = name, l = left or 10, r = right or 100, t = middle + 5, b = middle - 5 }
+	end
+	local box = { l = 0, r = 200, t = 120, b = 0 }
+	local even = { Item("a", 100), Item("b", 72), Item("c", 44), Item("d", 16) }
+	Check("RhythmOf: rows one step apart are clear", #Steps.RhythmOf("card", box, even) == 0)
+	local uneven = { Item("a", 100), Item("b", 68), Item("c", 40), Item("d", 12) }
+	local lines = Steps.RhythmOf("card", box, uneven)
+	Check("RhythmOf: one bigger step is named", #lines == 1 and lines[1]:find("a -> b", 1, true) ~= nil, lines[1] or "none")
+	local hole = { Item("a", 100), Item("b", 40) }
+	lines = Steps.RhythmOf("card", { l = 0, r = 200, t = 120, b = 0 }, hole, { maxGap = 44 })
+	Check("RhythmOf: a hole between two rows is named", #lines == 1 and lines[1]:find("a hole", 1, true) ~= nil, lines[1] or "none")
+	local low = Steps.RhythmOf("card", { l = 0, r = 200, t = 30, b = 0 }, { Item("x", 10) })
+	Check("RhythmOf: a lone label low in its card is named", #low == 1 and low[1]:find("off the middle", 1, true) ~= nil, low[1] or "none")
+	Check("RhythmOf: a lone label in the middle is clear", #Steps.RhythmOf("card", { l = 0, r = 200, t = 30, b = 0 }, { Item("x", 15) }) == 0)
+	local out = Steps.RhythmOf("card", box, { Item("w", 60, 120, 230) })
+	Check("RhythmOf: a thing past the card's edge is named", #out >= 1 and out[1]:find("reaches outside", 1, true) ~= nil, out[1] or "none")
+	Check("RhythmOf: a text and its control on one row count as one row",
+		#Steps.RhythmOf("card", box, { Item("a", 100), Item("a2", 99, 120, 190), Item("b", 72), Item("c", 44), Item("d", 16) }) == 0)
+end
+
 -- Together: the user's condition with its numbers (qfb48's pair 1.3 s apart must NOT match) ----
 do
 	local apart = { { born = 100.0 }, { born = 101.293 } }

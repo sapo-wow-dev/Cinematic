@@ -115,25 +115,25 @@ local function Run(ns, _, _, Flush)
 	local function Check(ok, text)
 		if ok then print("PASS " .. text) else Fail(text) end
 	end
-	ns.db.visionsAll, ns.db.cards = true, true
-	local bar = Open("Card Vision", "Card General")
+	ns.db.visionsAll, ns.db.damageVision = true, true
+	local bar = Open("Damage Vision")
 	local toggle = bar.switch
-	Check(toggle:IsVisible() and toggle.on, "Card Vision on: its switch on, from its Settings tab")
+	Check(toggle:IsVisible() and toggle.on, "Damage Vision on: its switch on")
 	toggle:Click()
 	Flush(panel, 0.3)
-	Check(ns.db.cards == false and toggle:IsVisible() and not toggle.on, "clicked: Card Vision off, the switch still there, off")
+	Check(ns.db.damageVision == false and toggle:IsVisible() and not toggle.on, "clicked: Damage Vision off, the switch still there, off")
 	toggle:Click()
 	Flush(panel, 0.3)
-	Check(ns.db.cards == true and toggle.on, "clicked again: back on")
-	ns.FlipPageSwitch("Card Vision")
+	Check(ns.db.damageVision == true and toggle.on, "clicked again: back on")
+	ns.FlipPageSwitch("Damage Vision")
 	ns.PaintPageSwitches()
 	Check(not toggle.on, "turned off elsewhere (a tab's right-click): the switch follows")
-	ns.FlipPageSwitch("Card Vision")
+	ns.FlipPageSwitch("Damage Vision")
 	ns.db.visionsAll = false
 	ns.PaintPageSwitches()
-	local was = ns.db.cards
+	local was = ns.db.damageVision
 	toggle:Click()
-	Check(not toggle.on and toggle.why and ns.db.cards == was, "Visions off: shown off, a click changes nothing: " .. tostring(toggle.why))
+	Check(not toggle.on and toggle.why and ns.db.damageVision == was, "Visions off: shown off, a click changes nothing: " .. tostring(toggle.why))
 	ns.db.visionsAll = true
 	ns.PaintPageSwitches()
 	Check(toggle.on and not toggle.why, "Visions on again: on")
@@ -163,7 +163,7 @@ local function Run(ns, _, _, Flush)
 	Check(raid == 1 and party == 0,
 		("Raid's own switch by its heading (%d), also carried by its tab (%s), Party's not there too (%d)"):format(raid, tostring(carried), party))
 	-- A favorite: the star by the name, the switch right of it.
-	bar = Open("Card Vision")
+	bar = Open("Damage Vision")
 	ns.SetFavorite(ns.FavoriteHere(), true)
 	bar.Paint()
 	local star = bar.box.favoriteStar

@@ -219,7 +219,10 @@ local function DotsAsSwitches(label, hub, holder)
 		-- (Not "a and false or nil": that gives nil for off.)
 		if page and page.hasSwitch then wantState = page.on and not page.held end
 		-- (Style > Pages: the looks, no icons of the hub since 2026-12-11: on unless greyed off.)
-		if hub == "Style" and ns.STYLE_PAGES[entry.open] then wantState = not ns.PageSwitchOff(entry.open) end
+		-- (Card Vision's card: its look is on the feature's page since 2026-12-21.)
+		if hub == "Style" and (ns.STYLE_PAGES[entry.open] or entry.open == "Card Vision") then
+			wantState = not ns.PageSwitchOff(entry.open)
+		end
 		Check(entry.state == wantState, ("%s: %s's dot as its switch (%s)"):format(label, entry.open, tostring(wantState)))
 	end
 end
@@ -255,6 +258,8 @@ for _, each in ipairs(HUBS) do
 			for name in pairs(ns.STYLE_PAGES) do
 				if not SKIP[name] and ns.PageMade(name) then want[#want + 1] = { name = name } end
 			end
+			-- (Card Vision's look is on the feature's page since 2026-12-21: its card opens that.)
+			if ns.PageMade("Card Vision") then want[#want + 1] = { name = "Card Vision" } end
 		end
 		Check(Names(entries) == Names(want) and #entries > 0, ("%s General: a card a page: %s"):format(hub, Names(entries)))
 		local ownCard = false
@@ -785,7 +790,7 @@ do
 	local parts = { ["Unit Style"] = true, ["Raid Style"] = true, ["Action Style"] = true, ["Personal Style"] = true,
 		["Tooltip Style"] = true, ["Nameplate Style"] = true, ["Name Style"] = true, ["Cast Bar Style"] = true,
 		["Bubble Style"] = true, ["Visions Style"] = true, ["Damage Vision Look"] = true, ["Quest Talk Style"] = true,
-		["Quest Item Style"] = true, ["Roll Style"] = true, ["Card Styles"] = true, ["Emote Vision Style"] = true,
+		["Quest Item Style"] = true, ["Roll Style"] = true, ["Card Vision"] = true, ["Emote Vision Style"] = true,
 		["Range Hint Style"] = true }
 	local wrong, ticked = {}, {}
 	for _, card in ipairs(styleCards and styleCards.cards or {}) do
@@ -800,7 +805,7 @@ do
 	-- (Every page the list under the preview had a Use General for, before
 	-- 2026-12-06: its arrow on a card here, none lost to a page that's no icon.)
 	local shared = { "Unit Style", "Raid Style", "Personal Style", "Tooltip Style", "Cast Bar Style", "Bubble Style",
-		"Visions Style", "Damage Vision Look", "Quest Talk Style", "Quest Item Style", "Roll Style", "Card Styles",
+		"Visions Style", "Damage Vision Look", "Quest Talk Style", "Quest Item Style", "Roll Style", "Card Vision",
 		"Emote Vision Style" }
 	local arrowed, lost = {}, {}
 	for _, card in ipairs(styleCards and styleCards.cards or {}) do
