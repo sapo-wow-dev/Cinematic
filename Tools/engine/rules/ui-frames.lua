@@ -3132,4 +3132,18 @@ return {
     proof = "/cine debug copyplay areamine run q0a4e (Forever 71542): shots _164214 .. _164429, 4a with the arc on the world; the plain dots still heard (3 -> 8 passes, 4 -> 82 points)",
     source = "Tools/tests/second-map.md",
   },
+  {
+    id = "forever.frames.texture-recolor-while-hidden-keeps-alpha",
+    area = "frames",
+    clients = { "forever" },
+    api = { "Texture:SetVertexColor", "Texture:GetVertexColor", "Frame:Hide" },
+    when = "a texture's color is changed while its frame is hidden, then the frame is shown",
+    rule = "A themed box's pieces recolored (ns.RoundBox) while the pill was hidden took the new red, green and blue but kept the alpha they had: a gold fill painted over a clear (alpha 0) one stayed invisible, and a clear color over gold came out black at alpha 1. Painted while shown, the same call was right. Do not use alpha 0 as the off state of a box that is recolored while it may be hidden; hide its art (ns.HideThemeSlice) and paint it only for the on state.",
+    works = { "ns.HideThemeSlice for the off segments, ns.RoundBox with alpha 1 for the on one (Paint, Visions/RollWindow.lua)" },
+    fails = { "ns.RoundBox(button, CLEAR) for off and gold for on, repainted at each open of the pill" },
+    status = "tested",
+    tested = "2026-12-21",
+    proof = "run q9a73 (rolllook move editmode): the pick read gold at alpha 0, the old pick black at alpha 1; run qdd3d with the fix: gold at alpha 1, shots right in Edit Mode and Move",
+    source = "test logs testQueue_q9a73, testQueue_qdd3d",
+  },
 }
