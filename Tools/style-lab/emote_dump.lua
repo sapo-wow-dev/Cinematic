@@ -28,6 +28,16 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	_G.GetBindingKey = function() return nil end
 	rawset(_G, "CreateFontFamily", false)
 end)
+-- (A Russian client's slash commands for the campfire's three: the card's names come from them, B134.)
+_G.EMOTE1_TOKEN, _G.EMOTE1_CMD1 = "SIT", "/сесть"
+_G.EMOTE2_TOKEN, _G.EMOTE2_CMD1 = "KNEEL", "/опуститься"
+_G.EMOTE3_TOKEN, _G.EMOTE3_CMD1 = "LAYDOWN", "/лечь"
+-- (A list makes every other emote not in it invalid: the cases' own, with the commands the card
+-- showed before there was a list.)
+for i, token in ipairs({ "YW", "BOW", "SMILE", "CONGRATULATE", "HIGHFIVE", "APPLAUD", "CURTSEY", "WELCOME",
+	"CHEER", "WAVE" }) do
+	_G["EMOTE" .. (3 + i) .. "_TOKEN"], _G["EMOTE" .. (3 + i) .. "_CMD1"] = token, "/" .. token:lower()
+end
 local db = ns.db
 db.enabled, db.visions, db.emoteVision = true, true, true
 -- (The page's own switches are not the question: its Style tab on.)
@@ -61,6 +71,8 @@ local CASES = {
 	{ id = "name", name = "100%, a name with its realm", size = 1, emotes = SHORT,
 		who = "Someone Longername-Tarren Mill" },
 	{ id = "bare", name = "100%, no portrait", size = 1, emotes = SHORT, bare = true },
+	-- (A Russian client: names from its commands, the first letter whole.)
+	{ id = "ru", name = "100%, Russian names", size = 1, emotes = { "SIT", "KNEEL", "LAYDOWN" }, line = "жжёт костёр." },
 	-- (The Well done card: a heading's moment, three emotes, a longer line.)
 	{ id = "ach", name = "100%, the Well done card", size = 1, emotes = { "CONGRATULATE", "CHEER", "APPLAUD" },
 		who = "Aelwyn", kind = "Achievement", line = "earned Explore Elwynn Forest" },

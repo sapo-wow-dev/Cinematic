@@ -42,6 +42,25 @@ function ns.NameKey(name, last)
 	if name:find("-", 1, true) then return (name:gsub("%-", " ", 1)) end
 	return name
 end
+-- A text with its first letter capitalized, whole characters: sub(1, 1) cuts a
+-- Russian letter (2 bytes) in half and shows a box (B134). ASCII, Latin-1
+-- accents, Cyrillic and Greek; any other first character stays as it is.
+function ns.UpperFirst(text)
+	local b1, b2 = text:byte(1, 2)
+	if not b1 then return text end
+	if b1 < 128 then return text:sub(1, 1):upper() .. text:sub(2) end
+	if not b2 then return text end
+	local n1, n2
+	if b1 == 0xC3 and b2 >= 0xA0 and b2 <= 0xBE and b2 ~= 0xB7 then n1, n2 = b1, b2 - 32 -- à-þ
+	elseif b1 == 0xD0 and b2 >= 0xB0 and b2 <= 0xBF then n1, n2 = 0xD0, b2 - 32 -- а-п
+	elseif b1 == 0xD1 and b2 <= 0x8F then n1, n2 = 0xD0, b2 + 32 -- р-я
+	elseif b1 == 0xD1 and b2 >= 0x90 and b2 <= 0x9F then n1, n2 = 0xD0, b2 - 16 -- ѐ-џ (incl. ё)
+	elseif b1 == 0xCE and b2 >= 0xB1 and b2 <= 0xBF then n1, n2 = 0xCE, b2 - 32 -- α-ο
+	elseif b1 == 0xCF and b2 <= 0x81 then n1, n2 = 0xCE, b2 + 32 -- π ρ
+	elseif b1 == 0xCF and b2 >= 0x83 and b2 <= 0x89 then n1, n2 = 0xCE, b2 + 32 -- σ-ω
+	else return text end
+	return string.char(n1, n2) .. text:sub(3)
+end
 -- The same for a unit: NameKey(UnitName(unit)).
 function ns.UnitNameKey(unit)
 	return ns.NameKey(UnitName(unit))

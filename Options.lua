@@ -25968,7 +25968,7 @@ function PageMakers.CreateExtrasPanel()
 			elseif label == title then
 				label = known.about or label
 			end
-			return label:sub(1, 1):upper() .. label:sub(2)
+			return ns.UpperFirst(label)
 		end
 
 		local function PlaceGroup(group)

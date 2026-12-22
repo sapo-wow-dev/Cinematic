@@ -125,7 +125,7 @@ local function EmoteName(token)
 	if token == SAME then return L["Same back"] end
 	if EMOTE_NAMES[token] then return L[EMOTE_NAMES[token]] end
 	local word = Command(token):gsub("^/", "")
-	return word:sub(1, 1):upper() .. word:sub(2)
+	return ns.UpperFirst(word)
 end
 
 -- What each emote does, from recording every one of them played at no one
