@@ -2419,7 +2419,7 @@ do
 	local function Try(func, ...)
 		if not func then return false, "no API" end
 		local ok, value = pcall(func, ...)
-		if not ok then return false, "error " .. tostring(value):gsub("^.-:%d+: ", ""):sub(1, 70) end
+		if not ok then return false, "error " .. ns.Utf8Cut((tostring(value):gsub("^.-:%d+: ", "")), 70) end
 		return true, value
 	end
 

@@ -383,6 +383,16 @@ local function Measure(case, card)
 	end
 	Say("  texts: " .. table.concat(sizes, "; "))
 	if card.art and card.art:IsShown() then problems = problems + ArtChecks(card, case) end
+	-- (Every text of the card whole UTF-8: B134, a Russian first letter cut by byte.)
+	local texts = { card.heading, card.name, card.line }
+	for _, each in ipairs(Buttons(card)) do texts[#texts + 1] = each.text end
+	for _, text in ipairs(texts) do
+		local shown = text:GetText()
+		if text:IsShown() and ns.Utf8Broken(shown) then
+			Say(("  BAD broken UTF-8 (half a letter) in %q"):format(shown:sub(1, 40)))
+			problems = problems + 1
+		end
+	end
 	problems = problems + Shape(card, case)
 	return problems
 end

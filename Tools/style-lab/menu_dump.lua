@@ -26,6 +26,7 @@
 -- right edge, so 665 x 601. Its art isn't ours: a plain stand-in.
 
 local F = dofile("Tools/style-lab/frames.lua")
+F.Utf8Watch()
 local ToJson = dofile("Tools/style-lab/json.lua")
 local client, outPath, stateArg = ...
 client, outPath = client or "forever", outPath or "Tools/style-lab/out/menu.json"
@@ -610,6 +611,26 @@ local function Look(page, path, entry)
 		Lines(canvas, 0)
 		if empty > 3 then findings[#findings + 1] = ("edge: %d more small boxes with a bad edge line"):format(empty - 3) end
 		if empty > 0 then table.sort(findings) end
+	end
+	-- (Every shown text whole UTF-8: a name cut or cased by byte leaves half a letter, a box in the game, B134.)
+	do
+		local bad = 0
+		local function Walk(frame, depth)
+			if depth > 40 or rawget(frame, "_shown") == false then return end
+			for _, region in ipairs(frame._regions or {}) do
+				local text = rawget(region, "_text")
+				if type(text) == "string" and rawget(region, "_shown") ~= false and ns.Utf8Broken(text) then
+					bad = bad + 1
+					if bad <= 3 then
+						findings[#findings + 1] = ("utf8: a text with half a letter: %q"):format(text:sub(1, 40))
+					end
+				end
+			end
+			for _, child in ipairs(frame._children or {}) do Walk(child, depth + 1) end
+		end
+		Walk(canvas, 0)
+		if bad > 3 then findings[#findings + 1] = ("utf8: %d more texts with half a letter"):format(bad - 3) end
+		for _, note in ipairs(F.Utf8Calls()) do findings[#findings + 1] = "utf8: " .. note end
 	end
 	local probe = os.getenv("MENU_PROBE")
 	if probe then

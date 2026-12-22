@@ -980,14 +980,14 @@ function ns.StartIconWatch()
 					plate.UnitFrame and Text(plate.UnitFrame.GetAlpha, plate.UnitFrame) or "-")
 				if self.last[frame] ~= state then
 					self.last[frame] = state
-					Log(tostring(frame):sub(-6) .. " " .. state)
+					Log(tostring(frame):sub(-6) .. " " .. state) -- utf8: ascii (a frame's address)
 				end
 			end
 		end
 		for frame in pairs(self.last) do
 			if not seen[frame] then
 				self.last[frame] = nil
-				Log(tostring(frame):sub(-6) .. " gone")
+				Log(tostring(frame):sub(-6) .. " gone") -- utf8: ascii (a frame's address)
 			end
 		end
 	end)

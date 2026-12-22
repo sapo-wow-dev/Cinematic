@@ -836,7 +836,7 @@ function ns.CursorSizeTest(arg)
 		listener:SetScript("OnEvent", function(_, event, ...)
 			if NOISY[event] then return end
 			ns.Log("cursor", ("focus event %.2f %s %s"):format(GetTime() - started, event,
-				table.concat({ tostringall(...) }, " "):sub(1, 120)))
+				ns.Utf8Cut(table.concat({ tostringall(...) }, " "), 120)))
 		end)
 		ns.SetOnUpdate(listener, function()
 			local t = GetTime() - started
@@ -932,7 +932,7 @@ function ns.CursorSizeTest(arg)
 		for _, path in ipairs(found) do ns.Log("cursor", "cursor file not in the picker: " .. path) end
 		ns.Print(("Cursor names: tried %d, %d in the picker, %d more found%s (all in the log; GetFileIDFromPath %s)."):format(
 			tried, #CursorSource().list(), #found,
-			#found > 0 and (": " .. table.concat(found, ", "):sub(1, 150)) or "",
+			#found > 0 and (": " .. ns.Utf8Cut(table.concat(found, ", "), 150)) or "",
 			GetFileIDFromPath and "yes" or "no"))
 	elseif arg == "back" then
 		local was = CinematicDB.debugCursorSizeWas

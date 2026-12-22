@@ -409,7 +409,7 @@ function CT.Word(id, gameOnly)
 	if node.word then
 		local word = _G[node.word]
 		if type(word) == "string" and not (issecretvalue and issecretvalue(word)) then return word end
-		return node.word:sub(1, 1) .. node.word:sub(2):lower()
+		return node.word:sub(1, 1) .. node.word:sub(2):lower() -- utf8: ascii (a token, ASCII)
 	end
 	return ""
 end

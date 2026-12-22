@@ -1536,7 +1536,7 @@ function ns.AddMyStyleTheme(fromKey, name, withEdits)
 	end
 	name = type(name) == "string" and name:gsub("|", ""):match("^%s*(.-)%s*$") or ""
 	if name == "" then name = L["My theme %d"]:format(#store.list + 1) end
-	entry.name = name:sub(1, MAX_MINE_NAME)
+	entry.name = ns.Utf8Cut(name, MAX_MINE_NAME)
 	store.list[#store.list + 1] = entry
 	MineChanged()
 	return "u:" .. entry.id
@@ -1558,7 +1558,7 @@ function ns.RenameMyStyleTheme(key, name)
 	local entry = EntryOf(key)
 	name = type(name) == "string" and name:gsub("|", ""):match("^%s*(.-)%s*$") or ""
 	if not entry or name == "" then return false end
-	entry.name = name:sub(1, MAX_MINE_NAME)
+	entry.name = ns.Utf8Cut(name, MAX_MINE_NAME)
 	MineChanged()
 	return true
 end
@@ -1568,7 +1568,7 @@ function ns.SetMyStyleThemeNote(key, text)
 	local entry = EntryOf(key)
 	if not entry then return end
 	text = type(text) == "string" and text:gsub("[%c|]", ""):match("^%s*(.-)%s*$") or ""
-	entry.note = text ~= "" and text:sub(1, MAX_MINE_NOTE) or nil
+	entry.note = text ~= "" and ns.Utf8Cut(text, MAX_MINE_NOTE) or nil
 	MineChanged()
 end
 function ns.MyStyleThemeNote(key)
@@ -1762,11 +1762,11 @@ function ns.ReadSharedStyleTheme(text)
 	local data, why = ns.UnpackShared(SHARE_PREFIX, SHARE_FORMAT, text)
 	if type(data) ~= "table" then return nil, L[SHARE_WHY[why] or SHARE_WHY.broken] end
 	local name = type(data.name) == "string" and data.name:gsub("[%c|]", ""):match("^%s*(.-)%s*$") or ""
-	local info = { name = name ~= "" and name:sub(1, MAX_MINE_NAME) or L["Shared theme"],
+	local info = { name = name ~= "" and ns.Utf8Cut(name, MAX_MINE_NAME) or L["Shared theme"],
 		base = BaseOf(type(data.base) == "string" and data.base or nil).key, colors = {}, settings = {},
-		who = type(data.who) == "string" and data.who:gsub("[%c|]", ""):sub(1, 48) or nil, skipped = 0 }
+		who = type(data.who) == "string" and ns.Utf8Cut((data.who:gsub("[%c|]", "")), 48) or nil, skipped = 0 }
 	local note = type(data.note) == "string" and data.note:gsub("[%c|]", ""):match("^%s*(.-)%s*$") or ""
-	if note ~= "" then info.note = note:sub(1, MAX_MINE_NOTE) end
+	if note ~= "" then info.note = ns.Utf8Cut(note, MAX_MINE_NOTE) end
 	for _, which in ipairs(MINE_COLORS) do
 		info.colors[which] = Rgb(type(data.colors) == "table" and data.colors[which])
 	end

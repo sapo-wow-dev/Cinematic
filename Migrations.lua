@@ -2782,7 +2782,7 @@ STEPS[#STEPS + 1] = function()
 				for i, text in ipairs(pieces) do
 					local kinds = kindsOf[text]
 					local who = #kinds > 1 and "(" .. table.concat(kinds, " or ") .. ")" or kinds[1]
-					pieces[i] = text:find("^always") and who .. text:sub(7) or who .. " and " .. text
+					pieces[i] = text:find("^always") and who .. text:sub(7) or who .. " and " .. text -- utf8: ascii (after the ASCII word always)
 				end
 				t[always .. "YourTarget"] = false
 				for _, tick in ipairs(ticks) do
@@ -3123,7 +3123,7 @@ STEPS[#STEPS + 1] = function()
 					for i, text in ipairs(pieces) do
 						local kinds = kindsOf[text]
 						local which = #kinds > 1 and "(" .. table.concat(kinds, " or ") .. ")" or kinds[1]
-						pieces[i] = text:find("^always") and which .. text:sub(7) or which .. " and " .. text
+						pieces[i] = text:find("^always") and which .. text:sub(7) or which .. " and " .. text -- utf8: ascii (after the ASCII word always)
 					end
 					t.frameRules = rules or {}
 					t.frameRules["tooltip:All"] = #pieces > 0 and table.concat(pieces, " or ") or "never"

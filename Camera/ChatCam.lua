@@ -862,7 +862,7 @@ local function Describe(object, depth)
 				and ("%.2f,%.2f %.2f,%.2f %.2f,%.2f %.2f,%.2f"):format(ulx, uly, llx, lly, urx, ury, lrx, lry) or "?")
 	elseif kind == "FontString" then
 		local okText, text = pcall(object.GetText, object)
-		extra = " text " .. (okText and (Secret(text) and "secret" or ("%q"):format(tostring(text):sub(1, 40))) or "?")
+		extra = " text " .. (okText and (Secret(text) and "secret" or ("%q"):format(ns.Utf8Cut(tostring(text), 40))) or "?")
 	end
 	return ("%s%s %s %s %s a%s at[%s]%s"):format(("  "):rep(depth), kind, Key(object),
 		okShown and (Secret(shown) and "shown?" or (shown and "shown" or "hidden")) or "?", Rect(object),
@@ -950,7 +950,7 @@ local function DebugBubbles(now)
 			local words = "?"
 			if text then
 				local okText, said = pcall(text.GetText, text)
-				words = okText and (Secret(said) and "secret" or ("%q"):format(tostring(said):sub(1, 30))) or "?"
+				words = okText and (Secret(said) and "secret" or ("%q"):format(ns.Utf8Cut(tostring(said), 30))) or "?"
 			end
 			local okChildren, children = pcall(function() return { bubble:GetChildren() } end)
 			local inner = okChildren and children[1]

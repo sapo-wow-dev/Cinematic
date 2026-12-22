@@ -252,7 +252,7 @@ function ns.NodeKind(name)
 	-- sharing a first name isn't your group or your target.)
 	if groupNames[name] then return "group" end
 	-- (Under a quest area's title, its objectives: "- 0/12 Kobold Laborer slain", tested.)
-	if name:sub(1, 2) == "- " then return "line" end
+	if name:sub(1, 2) == "- " then return "line" end -- utf8: ascii (a prefix test)
 	local done = questTitles[name]
 	if done ~= nil then return done and "turnin" or "objective" end
 	-- (The game's own map pin, the one you put on the world map, by its

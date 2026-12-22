@@ -350,7 +350,7 @@ local function HandleSlash(msg)
 			end
 			for i = math.max(1, #list - SHOWN + 1), #list do
 				local e = list[i]
-				local message = #e.message > 200 and e.message:sub(1, 200) .. "..." or e.message
+				local message = #e.message > 200 and ns.Utf8Cut(e.message, 200) .. "..." or e.message
 				print(("  |cffff4040%s|r %s%s"):format(e.at or "--:--:--", message,
 					e.count and (" |cff909090(" .. L["%dx this session"]:format(e.count) .. ")|r") or ""))
 			end

@@ -993,8 +993,8 @@ local function BoxLine(parent)
 			local step
 			if self.edited and not self.cancelled then
 				local text = self:GetText():lower()
-				local always, off = L["Always"]:lower():sub(1, 2), L["Off"]:lower():sub(1, 2)
-				local calmWord = L["Calm"]:lower():sub(1, 2)
+				local always, off = ns.Utf8Left(L["Always"]:lower(), 2), ns.Utf8Left(L["Off"]:lower(), 2)
+				local calmWord = ns.Utf8Left(L["Calm"]:lower(), 2)
 				local number = tonumber((text:match("[%d%.]+")))
 				if text:find("^%s*a") or text:find("^%s*" .. always, 1) then
 					step = ALWAYS_STEP
@@ -3377,7 +3377,7 @@ local function CreateSearch(canvas, parent, pages)
 		for i = 1, shown do
 			local entry, row = matches[offset + i], Row(i)
 			local text = entry.title or entry.text -- (a page's own name: UI/Find.lua)
-			if #text > 70 then text = text:sub(1, 67) .. "..." end
+			if #text > 70 then text = ns.Utf8Cut(text, 67) .. "..." end
 			row.entry = entry
 			row.text:SetText(not named and text or
 				("|cffffd100" .. (entry.page.name or "Cinematic") .. ":|r  " .. text))
@@ -17854,7 +17854,7 @@ do
 				if type(db.frameRules) == "table" then db.frameRules[new .. "When"] = db.frameRules[id .. "When"] end
 				db.markNames = db.markNames or {}
 				local own = ns.MarkRowOwnName(db, id)
-				db.markNames[new] = own and (L["%s (copy)"]):format(own):sub(1, 40)
+				db.markNames[new] = own and ns.Utf8Cut((L["%s (copy)"]):format(own), 40)
 					or (ns.SMART_ROW_NAMES[new] and "" or nil) -- (blank on a default row's id too)
 				local order = Order()
 				local at = #order + 1
@@ -25963,7 +25963,7 @@ function PageMakers.CreateExtrasPanel()
 		-- ("Data Bars"), else what it fades ("Its meter windows").
 		local function RowName(known, title)
 			local label = known.label
-			if label:sub(1, #title + 1) == title .. " " then
+			if label:sub(1, #title + 1) == title .. " " then -- utf8: ascii (a prefix test)
 				label = label:sub(#title + 2)
 			elseif label == title then
 				label = known.about or label

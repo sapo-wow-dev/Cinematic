@@ -67,11 +67,11 @@ end
 -- A word without its ending (nameplates, vision's): for plurals and the like.
 local function Stem(word)
 	local n = #word
-	if n > 4 and word:sub(-3) == "ies" then return word:sub(1, -4) .. "y" end
-	if n > 5 and word:sub(-3) == "ing" then return word:sub(1, -4) end
-	if n > 4 and word:sub(-2) == "es" and word:sub(-3, -3):find("[sxzh]") then return word:sub(1, -3) end
-	if n > 3 and word:sub(-1) == "s" and word:sub(-2, -2) ~= "s" then return word:sub(1, -2) end
-	if n > 4 and word:sub(-2) == "ed" then return word:sub(1, -3) end
+	if n > 4 and word:sub(-3) == "ies" then return word:sub(1, -4) .. "y" end -- utf8: ascii (after an ASCII ending)
+	if n > 5 and word:sub(-3) == "ing" then return word:sub(1, -4) end -- utf8: ascii (after an ASCII ending)
+	if n > 4 and word:sub(-2) == "es" and word:sub(-3, -3):find("[sxzh]") then return word:sub(1, -3) end -- utf8: ascii (after an ASCII ending)
+	if n > 3 and word:sub(-1) == "s" and word:sub(-2, -2) ~= "s" then return word:sub(1, -2) end -- utf8: ascii (after an ASCII ending)
+	if n > 4 and word:sub(-2) == "ed" then return word:sub(1, -3) end -- utf8: ascii (after an ASCII ending)
 	return word
 end
 
@@ -412,7 +412,7 @@ local window
 
 -- text with the typed words picked out (gold), the rest white.
 local function Marked(text, hits)
-	if #text > 90 then text = text:sub(1, 87) .. "..." end
+	if #text > 90 then text = ns.Utf8Cut(text, 87) .. "..." end
 	local out = text:gsub("[^%s%p]+", function(word)
 		local lower = word:lower()
 		-- (A word's start only when it's most of it: heal isn't picked out in
@@ -432,7 +432,7 @@ local function Snippet(text, most)
 	if type(text) ~= "string" then return nil end
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%s+", " "):match("^%s*(.-)%s*$")
 	if text == "" then return nil end
-	if #text > most then text = text:sub(1, most - 3) .. "..." end
+	if #text > most then text = ns.Utf8Cut(text, most - 3) .. "..." end
 	return text
 end
 

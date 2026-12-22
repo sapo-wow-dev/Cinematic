@@ -1113,4 +1113,66 @@ function F.Dump(root)
 	return items, rw, rh
 end
 
+-- UTF-8 watch (B134): string.sub cutting a whole multibyte text into half a letter, and upper/lower
+-- on text that is already broken, each noted with the place (file:line) that called it. Engine
+-- independent: the game's own upper() may damage a lone lead byte or may not, a cut is wrong either way.
+-- F.Utf8Watch() installs it once; F.Utf8Calls() hands over (and clears) the notes.
+local utf8Notes, utf8Seen = {}, {}
+local function Utf8Whole(text)
+	if not text:find("[\128-\255]") then return true end
+	local i, n = 1, #text
+	while i <= n do
+		local b = text:byte(i)
+		local more = b < 0x80 and 0 or (b >= 0xC2 and b <= 0xDF) and 1 or (b >= 0xE0 and b <= 0xEF) and 2
+			or (b >= 0xF0 and b <= 0xF4) and 3 or nil
+		if not more then return false end
+		for k = 1, more do
+			local c = text:byte(i + k)
+			if not c or c < 0x80 or c > 0xBF then return false end
+		end
+		i = i + more + 1
+	end
+	return true
+end
+local function Utf8Note(what)
+	local info = debug.getinfo(3, "Sl")
+	local src = info and (info.short_src or "?"):gsub("\\", "/") or "?"
+	-- (The labs' own display cuts are not the addon's.)
+	if src:find("style-lab/frames.lua", 1, true) or src:find("style-lab/menu_dump.lua", 1, true) then return end
+	local where = ("%s:%d"):format(src, info and info.currentline or 0)
+	local key = what .. where
+	if not utf8Seen[key] then
+		utf8Seen[key] = true
+		utf8Notes[#utf8Notes + 1] = ("%s at %s"):format(what, where)
+	end
+end
+function F.Utf8Watch()
+	if F.utf8Watching then return end
+	F.utf8Watching = true
+	-- luacheck: push ignore 122
+	local sub, upper, lower = string.sub, string.upper, string.lower
+	string.sub = function(text, ...)
+		local out = sub(text, ...)
+		if type(text) == "string" and type(out) == "string" and out ~= text and out:find("[\128-\255]")
+			and Utf8Whole(text) and not Utf8Whole(out) then
+			Utf8Note("string.sub cut a letter in half")
+		end
+		return out
+	end
+	string.upper = function(text)
+		if type(text) == "string" and not Utf8Whole(text) then Utf8Note("string.upper on half a letter") end
+		return upper(text)
+	end
+	string.lower = function(text)
+		if type(text) == "string" and not Utf8Whole(text) then Utf8Note("string.lower on half a letter") end
+		return lower(text)
+	end
+	-- luacheck: pop
+end
+function F.Utf8Calls()
+	local list = utf8Notes
+	utf8Notes = {}
+	return list
+end
+
 return F

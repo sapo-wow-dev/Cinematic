@@ -130,7 +130,7 @@ local function TraceMusicWrite(name, value)
 		-- (Always logged, detailed logging or not: who wrote it.)
 		if not ours and ns.musicKeep.NearZero(volume) then
 			ns.Log("music", ("music volume set to %s from outside Cinematic (no slider's value) by %s"):format(
-				tostring(value), stack:gsub("Interface/AddOns/", ""):gsub("\n", " < "):sub(1, 400)))
+				tostring(value), ns.Utf8Cut((stack:gsub("Interface/AddOns/", ""):gsub("\n", " < ")), 400)))
 		end
 	end
 	stack = stack:gsub("Interface/AddOns/", ""):gsub("\n", " < ")

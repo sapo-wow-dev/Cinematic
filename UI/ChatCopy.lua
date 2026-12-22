@@ -149,7 +149,7 @@ local function ChatLines(chatFrame)
 				-- (|| shows a code as text rather than using it)
 				line.raw = ("%s  {id %s, event %s, color %s}"):format(raw:gsub("|", "||"),
 					tostring(id), Readable(event) and event or "?",
-					r and g and b and Hex(r, g, b):sub(3) or "none")
+					r and g and b and Hex(r, g, b):sub(3) or "none") -- utf8: ascii (a hex color)
 			end
 			lines[#lines + 1] = line
 		end
@@ -568,7 +568,7 @@ local function SaveLine(index, text, r, g, b, id)
 		history[index] = lines
 	end
 	r, g, b = Number(r), Number(g), Number(b)
-	lines[#lines + 1] = { time(), HistoryText(text), r and g and b and Hex(r, g, b):sub(5) or false, Number(id) or false }
+	lines[#lines + 1] = { time(), HistoryText(text), r and g and b and Hex(r, g, b):sub(5) or false, Number(id) or false } -- utf8: ascii (a hex color)
 	if #lines > HISTORY_LINES then
 		table.remove(lines, 1)
 	end

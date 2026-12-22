@@ -128,6 +128,20 @@ return {
     source = "memory: lua-local-cap",
   },
   {
+    id = "all.lua.string-bytes-not-letters",
+    area = "lua",
+    clients = { "forever", "retail", "classic_era" },
+    api = { "string.sub", "string.upper", "string.lower", "#text", "string.format %Ns" },
+    when = "on any text from the game or a translation (names, labels, slash commands, spell names, a player's own words)",
+    rule = "Lua strings are bytes. A Russian letter is 2 bytes, a Chinese one 3: text:sub(1, 1), text:sub(1, n), #text and :upper() on a half letter leave half a letter, which the game draws as a box. Cut with ns.Utf8Cut(text, n) (whole letters, at most n bytes), first n letters with ns.Utf8Left, the first letter capital with ns.UpperFirst; ns.Utf8Broken finds a broken text. A cut that only ever sees ASCII (a key, a token, a hex id, a prefix test sub(1, #prefix) == prefix) carries `-- utf8: ascii (why)`. Tools/offline/utf8lint.py holds the count of the ones left. Unknown: whether EditBox:GetCursorPosition counts letters or bytes (UI/RuleEditor.lua cuts text by it).",
+    works = { "ns.UpperFirst, ns.Utf8Cut, ns.Utf8Left (Core.lua)", "the labs' UTF-8 watch (Tools/style-lab/frames.lua F.Utf8Watch) flags a sub that cuts a whole text in half" },
+    fails = { "word:sub(1, 1):upper() .. word:sub(2) on a Russian emote command: box instead of the first letter", "name:sub(1, 40) on a player's own theme or camera name: half a letter saved" },
+    status = "tested",
+    tested = "2026-12-22",
+    proof = "B134: a Russian player's campfire card showed the box (v2.1.69); Tools/offline/upperfirst.lua; Emote Vision lab case 'Russian names'",
+    source = "memory: B134 (Tools/postmortem-utf8-capital.md)",
+  },
+  {
     id = "offline.lua.vararg-arg-param",
     area = "lua",
     clients = { "forever", "retail", "classic_era" }, -- (the offline runs of each: not the game's Lua)

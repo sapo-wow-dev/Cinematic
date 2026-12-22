@@ -409,7 +409,7 @@ local function RebuildThemes()
 	wipe(ns.LOW_HEALTH_MY_THEMES)
 	for key, own in pairs(type(mine) == "table" and mine or {}) do
 		if type(key) == "string" and key:match("^my%d+$") and type(own) == "table" then
-			local name = type(own.name) == "string" and own.name ~= "" and own.name:sub(1, 40) or key
+			local name = type(own.name) == "string" and own.name ~= "" and ns.Utf8Cut(own.name, 40) or key
 			local theme = Built(ORIGINAL[own.from] or ns.LOW_HEALTH_THEMES[1], own,
 				{ key = key, name = name, mine = true, edited = false })
 			theme.who = nil
@@ -3728,13 +3728,13 @@ function ns.CreateVitalsStylePanel(kit)
 				end
 				for _, region in ipairs({ child:GetRegions() }) do
 					local text = region.GetText and region:GetText()
-					Consider(region, name .. " > " .. region:GetObjectType() .. (text and (" '" .. tostring(text):sub(1, 30) .. "'") or ""))
+					Consider(region, name .. " > " .. region:GetObjectType() .. (text and (" '" .. ns.Utf8Cut(tostring(text), 30) .. "'") or ""))
 				end
 			end
 		end
 		for _, region in ipairs({ content:GetRegions() }) do
 			local text = region.GetText and region:GetText()
-			Consider(region, region:GetObjectType() .. (text and (" '" .. tostring(text):sub(1, 30) .. "'") or ""))
+			Consider(region, region:GetObjectType() .. (text and (" '" .. ns.Utf8Cut(tostring(text), 30) .. "'") or ""))
 		end
 		table.sort(found, function(a, b) return a[1] > b[1] end)
 		ns.Print(("Vitals Style page: %d shown, content height %.0f; the lowest:"):format(#found, content:GetHeight()))

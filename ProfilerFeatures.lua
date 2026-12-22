@@ -363,7 +363,7 @@ function ns.ProfileRollup(summary)
 				if child.own == nil then approx = true end
 			end
 			for _, child in ipairs(section.children) do
-				local twin = child.own == nil and child.name:sub(1, 3) == "ns." and seen[child.name:sub(4)]
+				local twin = child.own == nil and child.name:sub(1, 3) == "ns." and seen[child.name:sub(4)] -- utf8: ascii (a prefix test)
 				if not twin then
 					local ms = child.own or child.ms
 					if ms > 0 then Put(child.name, ms) end

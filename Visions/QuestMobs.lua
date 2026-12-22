@@ -265,7 +265,7 @@ local function KillName(text)
 	-- (" slain", from the game's own "%s slain: %d/%d".)
 	local suffix = type(QUEST_MONSTERS_KILLED) == "string" and QUEST_MONSTERS_KILLED:match("^%%s(.-):")
 	if suffix and suffix ~= "" and name:sub(-#suffix) == suffix then
-		name = name:sub(1, -#suffix - 1)
+		name = name:sub(1, -#suffix - 1) -- utf8: ascii (after an ASCII suffix)
 	end
 	return name ~= "" and name or nil
 end

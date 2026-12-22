@@ -23,6 +23,7 @@ F.atlasText = true
 local client, outPath, only = ...
 client, outPath = client or "forever", outPath or "Tools/style-lab/out/emote.json"
 
+F.Utf8Watch()
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
 	F.Install(w)
 	_G.GetBindingKey = function() return nil end
@@ -37,6 +38,10 @@ _G.EMOTE3_TOKEN, _G.EMOTE3_CMD1 = "LAYDOWN", "/лечь"
 for i, token in ipairs({ "YW", "BOW", "SMILE", "CONGRATULATE", "HIGHFIVE", "APPLAUD", "CURTSEY", "WELCOME",
 	"CHEER", "WAVE" }) do
 	_G["EMOTE" .. (3 + i) .. "_TOKEN"], _G["EMOTE" .. (3 + i) .. "_CMD1"] = token, "/" .. token:lower()
+end
+-- (EMOTE_OLD_UPPER=1: the byte-wise capital B134 had, to see the lab's UTF-8 check catch it.)
+if os.getenv("EMOTE_OLD_UPPER") then
+	ns.UpperFirst = function(text) return text:sub(1, 1):upper() .. text:sub(2) end
 end
 local db = ns.db
 db.enabled, db.visions, db.emoteVision = true, true, true
@@ -152,6 +157,7 @@ for _, look in ipairs(LOOKS) do
 	if not only or look:find(only, 1, true) then
 		local entry = { id = look, name = NAMES[look], cases = {} }
 		for _, case in ipairs(CASES) do
+			F.Utf8Calls()
 			local ok, shown, card = ShowCase(look, case)
 			local item = { id = case.id, name = case.name, findings = {}, items = {} }
 			if not ok then
@@ -174,6 +180,7 @@ for _, look in ipairs(LOOKS) do
 				item.w, item.h = w, h
 				item.look = look
 			end
+			for _, note in ipairs(F.Utf8Calls()) do item.findings[#item.findings + 1] = "BAD utf8: " .. note end
 			total = total + #item.findings
 			entry.cases[#entry.cases + 1] = item
 			if ns.HideEmoteCard then ns.HideEmoteCard() end

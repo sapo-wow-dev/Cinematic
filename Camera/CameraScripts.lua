@@ -397,7 +397,7 @@ end
 function CleanName(text)
 	if type(text) ~= "string" then return nil end
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|", ""):gsub("%c", " "):match("^%s*(.-)%s*$")
-	if #text > 40 then text = text:sub(1, 40):gsub("[\192-\255][\128-\191]*$", "") end
+	if #text > 40 then text = ns.Utf8Cut(text, 40) end
 	return text ~= "" and text or nil
 end
 
@@ -410,7 +410,7 @@ end
 -- A description: up to 200 letters, nil for none.
 local function CleanDesc(text)
 	if type(text) ~= "string" then return nil end
-	text = text:gsub("|", ""):sub(1, 200):match("^%s*(.-)%s*$")
+	text = ns.Utf8Cut((text:gsub("|", "")), 200):match("^%s*(.-)%s*$")
 	return text ~= "" and text or nil
 end
 
@@ -1104,7 +1104,7 @@ function ns.AddCameraScript(from, name)
 		steps = { S("wait", { secs = 1 }), S("rotate", { deg = 90, secs = 8 }), S("wait", { secs = 2 }) },
 		ending = { S("putback", { secs = 3 }) },
 	}, id)
-	script.name = CleanName(name) or (from and L["%s (copy)"]:format(from.name):sub(1, 40)) or L["My camera"]
+	script.name = CleanName(name) or (from and ns.Utf8Cut(L["%s (copy)"]:format(from.name), 40)) or L["My camera"]
 	store.list[#store.list + 1] = script
 	ns.SyncScriptCameras()
 	return script

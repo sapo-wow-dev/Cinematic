@@ -693,7 +693,7 @@ function ns.CopyCameraRow(id)
 		rows[new .. "." .. field] = ns.CameraRowValue(id, field)
 	end
 	local own = rows[id .. ".name"]
-	rows[new .. ".name"] = type(own) == "string" and own:find("%S") and (L["%s (copy)"]):format(own):sub(1, 40) or nil
+	rows[new .. ".name"] = type(own) == "string" and own:find("%S") and ns.Utf8Cut((L["%s (copy)"]):format(own), 40) or nil
 	ns.CameraRowFollow(id)
 	local from = (Leader(id) and not OwnWhen(id)) and ("cam:" .. Leader(id)) or ROW_KEY[id]
 	if from == ROW_KEY[id] then

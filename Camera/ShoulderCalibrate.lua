@@ -98,7 +98,7 @@ local function BubbleSpot()
 		if ns.Reachable(bubble) then
 			local okText, says = pcall(BubbleText, bubble)
 			local okSame, same = pcall(function()
-				return type(says) == "string" and says:sub(1, 40) == line:sub(1, 40)
+				return type(says) == "string" and says:sub(1, 40) == line:sub(1, 40) -- utf8: ascii (both cut the same way, only compared)
 			end)
 			if okText and okSame and same then
 				local ok, x, y = pcall(bubble.GetCenter, bubble)

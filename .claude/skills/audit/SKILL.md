@@ -61,6 +61,11 @@ the whats-new skill first: the repo's commit rules).
   offline and Dev tests, ledgers, engine rules, other cards and memory. **Read
   each hit**; write down the ones that depend on the old behavior. Then
   `python -I .claude/skills/test/known.py <words>` for test logs and API docs.
+- Text from the game or a translation (a name, label, slash command, a player's
+  own words) that the fix cuts, measures or capitalizes: by letter, never by
+  byte (engine rule `all.lua.string-bytes-not-letters`, B134): ns.Utf8Cut,
+  ns.Utf8Left, ns.UpperFirst. `python -I Tools/offline/utf8lint.py` counts the
+  byte cuts left; a fix may not raise it, and a card for it names the helper.
 - An engine rule (Tools/engine/rules) or a ledger answer that says the fix
   can't work, or that the old behavior is what the game needs: stop and tell
   the user.

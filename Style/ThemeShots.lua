@@ -172,7 +172,7 @@ local function CutWords(frame, found, depth)
 			local over = frame.GetObjectType and frame:GetObjectType() == "Button"
 				and region:GetStringWidth() > frame:GetWidth() + 1
 			if type(words) == "string" and words ~= "" and (over or ns.Flag(region:IsTruncated())) then
-				found[words:sub(1, 40)] = true
+				found[ns.Utf8Cut(words, 40)] = true
 			end
 		end
 	end

@@ -48,7 +48,7 @@ end
 function ns.UpperFirst(text)
 	local b1, b2 = text:byte(1, 2)
 	if not b1 then return text end
-	if b1 < 128 then return text:sub(1, 1):upper() .. text:sub(2) end
+	if b1 < 128 then return text:sub(1, 1):upper() .. text:sub(2) end -- utf8: ascii (the first byte is ASCII here)
 	if not b2 then return text end
 	local n1, n2
 	if b1 == 0xC3 and b2 >= 0xA0 and b2 <= 0xBE and b2 ~= 0xB7 then n1, n2 = b1, b2 - 32 -- à-þ
@@ -59,7 +59,48 @@ function ns.UpperFirst(text)
 	elseif b1 == 0xCF and b2 <= 0x81 then n1, n2 = 0xCE, b2 + 32 -- π ρ
 	elseif b1 == 0xCF and b2 >= 0x83 and b2 <= 0x89 then n1, n2 = 0xCE, b2 + 32 -- σ-ω
 	else return text end
-	return string.char(n1, n2) .. text:sub(3)
+	return string.char(n1, n2) .. text:sub(3) -- utf8: ascii (after the first character, whole)
+end
+-- Where a text breaks UTF-8 (the byte's place), or nil when it is whole: a lone
+-- lead byte, a stray continuation byte, a cut sequence. The labs and the card
+-- checks run every shown text through it (B134). Plain English costs one find.
+function ns.Utf8Broken(text)
+	if type(text) ~= "string" or not text:find("[\128-\255]") then return nil end
+	local i, n = 1, #text
+	while i <= n do
+		local b = text:byte(i)
+		local more = b < 0x80 and 0 or (b >= 0xC2 and b <= 0xDF) and 1 or (b >= 0xE0 and b <= 0xEF) and 2
+			or (b >= 0xF0 and b <= 0xF4) and 3 or nil
+		if not more then return i end
+		for k = 1, more do
+			local c = text:byte(i + k)
+			if not c or c < 0x80 or c > 0xBF then return i end
+		end
+		i = i + more + 1
+	end
+	return nil
+end
+-- A text cut to at most n bytes, whole characters only (a Russian letter is 2
+-- bytes, a Chinese one 3: a plain sub leaves half of one, B134).
+function ns.Utf8Cut(text, n)
+	if #text <= n then return text end
+	local i = n + 1
+	while i > 1 do
+		local b = text:byte(i)
+		if b < 0x80 or b > 0xBF then break end
+		i = i - 1
+	end
+	return text:sub(1, i - 1) -- utf8: ascii (cut at a character boundary)
+end
+-- The first n characters of a text (not bytes).
+function ns.Utf8Left(text, n)
+	local i, size = 1, #text
+	while n > 0 and i <= size do
+		local b = text:byte(i)
+		i = i + (b < 0xC0 and 1 or b < 0xE0 and 2 or b < 0xF0 and 3 or 4)
+		n = n - 1
+	end
+	return text:sub(1, i - 1) -- utf8: ascii (cut at a character boundary)
 end
 -- The same for a unit: NameKey(UnitName(unit)).
 function ns.UnitNameKey(unit)
@@ -4134,7 +4175,7 @@ do
 				elseif not text then
 					key = PLATE_KEYS[name] and name
 					text = ('"%s":%s (a key binding, /run or other code run as text)'):format(
-						name:gsub("%s+", " "):sub(1, 60), at)
+						ns.Utf8Cut((name:gsub("%s+", " ")), 60), at)
 				end
 			end
 		end

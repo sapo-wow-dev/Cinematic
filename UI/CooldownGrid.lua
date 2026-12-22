@@ -2101,7 +2101,7 @@ function ns.CooldownGrid(parent, opts)
 		bulkPaste:SetShown(state.clip ~= nil and (onOthers or state.pasted ~= nil))
 		if state.clip then
 			local name = state.clip.name or ""
-			if #name > 18 then name = name:sub(1, 16) .. "..." end
+			if #name > 18 then name = ns.Utf8Cut(name, 16) .. "..." end
 			Put(bulkPaste, state.pasted and L["Pasted on %d"]:format(state.pasted) or L["Paste %s"]:format(name),
 				state.pasted and "picked" or "chip")
 		end

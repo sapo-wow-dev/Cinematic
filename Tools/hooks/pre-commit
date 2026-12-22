@@ -141,6 +141,9 @@ else
 		# stored GetText/GetAlpha with no check, more than Tools/offline/secretlint-baseline.txt
 		# holds. They only go down. Source lint, under a second.)
 		if [ -f Tools/offline/secretlint.py ]; then check secretlint "$python" -I Tools/offline/secretlint.py; fi
+		# (Text from the game or a translation cut or capitalized by byte, half a letter in Russian or Chinese,
+		# B134: more byte cuts than Tools/offline/utf8lint-baseline.txt holds. They only go down.)
+		if [ -f Tools/offline/utf8lint.py ]; then check utf8lint "$python" -I Tools/offline/utf8lint.py; fi
 		if [ -z "$load" ]; then
 			echo "pre-commit: tools only, the addon load isn't checked"
 		elif command -v lua5.1 >/dev/null 2>&1; then

@@ -1,0 +1,2 @@
+# Tools/offline/utf8lint.py: byte cuts of text the audit reviewed and left (only goes down)
+UI/RuleEditor.lua cut 3

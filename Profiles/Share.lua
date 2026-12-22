@@ -171,7 +171,7 @@ local function Clean(text, max)
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", ""):gsub("%c", " "):match("^%s*(.-)%s*$")
 	if #text > max then
 		-- (Cut at a whole letter: a UTF-8 one is several bytes.)
-		text = text:sub(1, max):gsub("[\192-\255][\128-\191]*$", "")
+		text = ns.Utf8Cut(text, max)
 	end
 	return text ~= "" and text or nil
 end
@@ -417,7 +417,7 @@ local function FreeName(name)
 	if not ns.FindProfile(name) then return name end
 	for i = 2, 99 do
 		local suffix = " " .. i
-		local try = name:sub(1, MAX_NAME - #suffix):gsub("[\192-\255][\128-\191]*$", "") .. suffix
+		local try = ns.Utf8Cut(name, MAX_NAME - #suffix) .. suffix
 		if not ns.FindProfile(try) then return try end
 	end
 	return name
@@ -736,9 +736,9 @@ function ns.ReadSharedWheel(text)
 		local slot = data.slots[i]
 		if type(slot) == "table" then
 			-- (Commands keep their lines; other control characters go.)
-			local command = type(slot.command) == "string" and slot.command:gsub("[%c]", function(c)
+			local command = type(slot.command) == "string" and ns.Utf8Cut((slot.command:gsub("[%c]", function(c)
 				return c == "\n" and c or ""
-			end):sub(1, MAX_COMMAND) or ""
+			end)), MAX_COMMAND) or ""
 			slots[#slots + 1] = { label = Clean(slot.label, MAX_WHEEL_NAME) or "", icon = CleanIcon(slot.icon),
 				command = command }
 		end

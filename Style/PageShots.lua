@@ -79,13 +79,8 @@ end
 local function Text(region)
 	local ok, words = pcall(region.GetText, region)
 	if ok and type(words) == "string" and words ~= "" then
-		-- (40 bytes, less a letter cut in two at the end: Chinese and Russian
-		-- letters take 2-3 bytes, and the log showed a broken one.)
-		return (words:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " "):sub(1, 40)
-			:gsub("[\192-\255][\128-\191]*$", function(tail)
-				local need = tail:byte() >= 240 and 4 or tail:byte() >= 224 and 3 or 2
-				return #tail == need and tail or ""
-			end))
+		-- (40 bytes, whole letters: Chinese and Russian ones take 2-3 bytes, and the log showed a broken one.)
+		return ns.Utf8Cut((words:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " ")), 40)
 	end
 end
 

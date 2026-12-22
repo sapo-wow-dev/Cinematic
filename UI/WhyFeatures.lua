@@ -303,7 +303,7 @@ local WHEN = {
 -- without its parent's ("Emote Vision Settings": Settings).
 local function TabTitle(tab, parent)
 	local name = tostring(tab.name)
-	if name:sub(1, #parent + 1) == parent .. " " and (tab.label == L[name] or #tab.label > 24) then
+	if name:sub(1, #parent + 1) == parent .. " " and (tab.label == L[name] or #tab.label > 24) then -- utf8: ascii (a prefix test)
 		return L[name:sub(#parent + 2)]
 	end
 	return tab.label

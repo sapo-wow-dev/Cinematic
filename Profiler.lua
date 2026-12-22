@@ -528,7 +528,7 @@ function ns.ProfileAdd(name, ms, kb, started)
 			-- closed parts inside it don't cover is its own, and the tick's no more.)
 			local own = 0
 			local top = kidDepth
-			if top > 0 and name:sub(1, 5) == "tick:" then
+			if top > 0 and name:sub(1, 5) == "tick:" then -- utf8: ascii (a prefix test)
 				local covered, stop = 0, started + ms + COVER_EDGE
 				for i = (closedBase[top] or 0) + 1, closedTop do
 					local s, m = closedStart[i], closedMs[i]

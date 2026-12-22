@@ -329,7 +329,7 @@ ns.PackCameraShare, ns.UnpackCameraShare = Pack, Unpack -- (for the offline chec
 local function Clean(text, max)
 	if type(text) ~= "string" then return nil end
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", ""):gsub("%c", " "):match("^%s*(.-)%s*$")
-	if #text > max then text = text:sub(1, max):gsub("[\192-\255][\128-\191]*$", "") end
+	if #text > max then text = ns.Utf8Cut(text, max) end
 	return text ~= "" and text or nil
 end
 local MAX_NAME, MAX_SOURCE = 40, 120
