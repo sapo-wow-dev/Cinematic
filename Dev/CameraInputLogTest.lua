@@ -55,7 +55,7 @@ ns.TestKit.Define({
 				r:Log("long words now: " .. tostring(ns.CameraInputWhy()))
 			end
 			r:Log("IsMouseOnCamera now: " .. tostring(ns.IsMouseOnCamera and ns.IsMouseOnCamera()))
-			r:Log(("L[Log]=%s, L[Frame log]=%s"):format(tostring(ns.L["Log"]), tostring(ns.L["Frame log"])))
+			r:Log(("L[Log]=%s"):format(tostring(ns.L["Log"])))
 			r:Verdict(ns.L["Log"] == "Log" or GetLocale() ~= "enUS", "the Log's name reads Log in English")
 			r:Log("version " .. tostring(ns.Version and ns.Version()))
 		end },
