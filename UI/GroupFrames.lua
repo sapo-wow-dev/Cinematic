@@ -278,18 +278,27 @@ function ns.GroupCard(parent, spec)
 	local function Changed()
 		if spec.changed then spec.changed() end
 	end
-	local style = Picker(card, Label, L["Party frames"], L["Raid style"], L["Classic"],
+	local style = Picker(card, Label, L["Party frames"], L["Classic"], L["Raid style"],
 		L["The game's own setting for how your party is drawn. Changing it asks first."], function(pick)
-			local want = pick == 1
+			local want = pick == 2
 			-- (Said at the click: no warning to accept for a change the game won't take.)
 			local cant = Group.CantSet()
-			if cant then return ns.Print(WhyNot(cant)) end
+			if cant then
+				-- (Also on the page, under the picks: a chat line is easy to miss.)
+				card.pickWhy = WhyNot(cant)
+				ns.Print(card.pickWhy)
+				return Changed()
+			end
+			card.pickWhy = nil
 			ns.AskGameSetting(want
 				and L["This turns the game's Use Raid-Style Party Frames on, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."]
 				or L["This turns the game's Use Raid-Style Party Frames off, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."],
 				function()
 					local ok, why = Group.SetRaidStyle(want)
-					if not ok then ns.Print(WhyNot(why)) end
+					if not ok then
+						card.pickWhy = WhyNot(why)
+						ns.Print(card.pickWhy)
+					end
 					-- (Edit Mode puts a layout on a moment later. Still not so then: it
 					-- has it saved, and takes it at the next reload.)
 					C_Timer.After(1.5, function()
@@ -332,7 +341,7 @@ function ns.GroupCard(parent, spec)
 	-- Greyed with the section's switch off (a page's controls: ns's Refresh).
 	function card:Refresh()
 		local dim = spec.off and spec.off() or false
-		style:Set(Group.RaidStyleNow() and 1 or 2, dim)
+		style:Set(Group.RaidStyleNow() and 2 or 1, dim)
 		own:Set(Own() and 2 or 1, dim)
 	end
 
@@ -367,12 +376,17 @@ function ns.GroupCard(parent, spec)
 		elseif unknown and (ns.Flag(IsInRaid()) and "raid" or "party") == spec.kind then
 			words = L["No known frames show your group"]
 		end
+		-- (A refused pick says why, in red, till the next pick or page.)
+		local refused = picks and card.pickWhy or nil
+		if refused then words = refused end
 		by:SetShown(words ~= nil)
 		if words then
+			by:SetWidth(spec.width)
 			by:SetText(words)
+			if refused then by:SetTextColor(1, 0.4, 0.4) else by:SetTextColor(1, 1, 1) end
 			by:ClearAllPoints()
 			by:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y - 2)
-			y = y - 20
+			y = y - math.max(20, math.ceil(by:GetStringHeight() or 14) + 6)
 		end
 		card.healOn = ns.HealVisionFramesOn and ns.HealVisionFramesOn() or false
 		card:SetHeight(-y)

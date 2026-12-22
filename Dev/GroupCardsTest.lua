@@ -83,7 +83,7 @@ local function Look(r, kind)
 	r:Verdict(card.ownPick:IsShown() == two, ("the settings picker is %s (wanted %s)"):format(
 		card.ownPick:IsShown() and "shown" or "hidden", tostring(two)))
 	if picks then
-		r:Verdict(card.stylePick.picked == (ns.RaidStyleParty() and 1 or 2),
+		r:Verdict(card.stylePick.picked == (ns.RaidStyleParty() and 2 or 1),
 			("its choice is %s, the game has raid-style %s"):format(tostring(card.stylePick.picked), tostring(ns.RaidStyleParty())))
 		Clear(r, card.stylePick, "the party frames picker")
 	end
@@ -218,14 +218,14 @@ ns.TestKit.Define({
 			if not card.stylePick:IsShown() then return r:Skip("an addon draws the party frames: no party frames picker") end
 			local was = ns.RaidStyleParty() and true or false
 			r:Keep("raidStyleWas", was)
-			local other = card.stylePick.buttons[was and 2 or 1]
+			local other = card.stylePick.buttons[was and 1 or 2]
 			-- (A layout of the game's own can't be changed: said at the click, no
 			-- warning to accept first.)
 			if OnPreset() then
 				Press(other)
 				r:Sleep(0.8)
 				r:Verdict(ns.PopupVisible("CINEMATIC_GAME_SETTING") == nil, "a preset layout: no warning comes up")
-				r:Verdict((ns.RaidStyleParty() and true or false) == was and card.stylePick.picked == (was and 1 or 2),
+				r:Verdict((ns.RaidStyleParty() and true or false) == was and card.stylePick.picked == (was and 2 or 1),
 					"the setting and the picker stayed as they were")
 				r:Shot("a preset layout, clicked")
 				return
@@ -240,7 +240,7 @@ ns.TestKit.Define({
 			r:Shot("the warning")
 			ns.HidePopup("CINEMATIC_GAME_SETTING")
 			r:Sleep(0.4)
-			r:Verdict((ns.RaidStyleParty() and true or false) == was and card.stylePick.picked == (was and 1 or 2),
+			r:Verdict((ns.RaidStyleParty() and true or false) == was and card.stylePick.picked == (was and 2 or 1),
 				"Cancel changed nothing and the choice stayed")
 			Press(other)
 			r:Sleep(0.6)
@@ -256,7 +256,7 @@ ns.TestKit.Define({
 			if not card then return end
 			r:Verdict((ns.RaidStyleParty() and true or false) == not was,
 				("Accept: raid-style %s, wanted %s"):format(tostring(ns.RaidStyleParty()), tostring(not was)))
-			r:Verdict(card.stylePick.picked == (was and 2 or 1), "the picker follows: " .. tostring(card.stylePick.picked))
+			r:Verdict(card.stylePick.picked == (was and 1 or 2), "the picker follows: " .. tostring(card.stylePick.picked))
 			Tabs(r)
 			Clear(r, card.stylePick, "the party frames picker")
 			r:Shot("after changing it", { behind = SettingsPanel })
