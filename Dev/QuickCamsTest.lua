@@ -337,6 +337,12 @@ ns.TestKit.Define({
 			r:Verdict(ns.QuickCamPlaying() == hud.shown[1].id, "a click on a slice plays its cam: " .. tostring(ns.QuickCamPlaying()))
 			r:Sleep(0.6)
 			r:Verdict(hud.running == true, "running: the hub is the live Stop")
+			-- (The mouse isn't ours: if it's on the wheel, the opacity isn't read.)
+			if hud.over then
+				r:Log("the mouse is on it: opacity not read while running")
+			else
+				r:Verdict(math.abs(f:GetAlpha() - 0.45) < 0.02, ("running, mouse off: still 45%%: %.2f"):format(f:GetAlpha()))
+			end
 			r:Shot("a cam running on the screen wheel")
 			ns.StopCameraScript()
 			ns.QuickHudPlace()

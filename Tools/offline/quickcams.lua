@@ -617,6 +617,11 @@ local placed = 0
 for i = 1, 8 do if hud.shown[i] then placed = placed + 1 end end
 Check("on screen: all eight cams on it", placed == 8, placed)
 local cx, cy = hud.frame:GetCenter()
+ns.db.quickHudOpacity = 45
+Check("on screen: mouse off, a cam running, it stays at 45%", hud.Goal(false) == 0.45 and hud.Goal(true) == 1)
+ns.db.quickHudOpacity = 0
+Check("on screen: opacity 0, mouse off: clear, on it: full", hud.Goal(false) == 0 and hud.Goal(true) == 1)
+ns.db.quickHudOpacity = 45
 GetCursorPosition = function() return cx, cy + 150 end -- (straight up from the middle)
 local tick = hud.frame:GetScript("OnUpdate")
 tick(hud.frame, 0.016)

@@ -926,7 +926,8 @@ end
 -- On your screen ------------------------------------------------------------------
 
 -- The wheel left on the HUD: off until Show on screen is on. It rests at your
--- opacity, goes clear while the mouse is on it or a cam runs, and a click on a
+-- opacity, goes clear only while the mouse is on it (a running cam shows by its
+-- glow and red Stop at that opacity: the player looks at the game), and a click on a
 -- slice plays that cam (greyed in a fight: a fight stops a quick cam). Move
 -- drags it and resizes it by its dot. Nothing runs while it's hidden; shown,
 -- one loop reads the cursor (a few calls a frame) and the cam state four
@@ -1026,6 +1027,9 @@ local function HudLay()
 	HudState()
 end
 
+-- The opacity it eases to: clear with the mouse on it, else the player's own.
+function HUD.Goal(inside) return inside and 1 or HudRest() end
+
 local function HudTick(f, elapsed)
 	if HUD.placing then
 		if f:GetAlpha() ~= 1 then f:SetAlpha(1) end
@@ -1044,7 +1048,7 @@ local function HudTick(f, elapsed)
 		HudState()
 	end
 	-- (Eases to where it should be, and stops asking once it is.)
-	local goal = (inside or HUD.running) and 1 or HudRest()
+	local goal = HUD.Goal(inside)
 	local alpha = f:GetAlpha()
 	if alpha ~= goal then
 		local step = elapsed * HUD_FADE
