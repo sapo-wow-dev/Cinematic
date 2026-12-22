@@ -225,6 +225,8 @@ local NOT_KNOWN = {
 	["frame:GetFontObject"] = "kept only (PlateParts.lua); the game's not recorded",
 	["frame:GetShadowOffset"] = "the game's not recorded", ["frame:GetOwner"] = "a tooltip's owner: not recorded",
 	["frame:SetTextScale"] = "a setter: nothing read", ["frame:SetShadowOffset"] = "a setter: nothing read",
+	["frame:CanChangeHitTestPoints"] = "plate clicks (PlateClicks.lua): the game's per plate answer not recorded; the stub reads as yes",
+	["frame:ClearAllHitTestPoints"] = "a setter: nothing read (plate clicks)",
 	["frame:SetRotation"] = "a setter: nothing read", ["frame:SetDrawLayer"] = "a setter: nothing read",
 	-- (The game's answer per unit, spell or moment, none recorded.)
 	GetSpellBaseCooldown = "per spell: type-checked, the game's numbers not recorded",
