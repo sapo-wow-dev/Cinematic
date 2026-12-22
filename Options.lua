@@ -20052,7 +20052,10 @@ function PageMakers.CreateMinimapPanel()
 			-- "make the ping only on certain things"); none ticked, no ping.
 			-- (Named apart from Pings above, which is someone else's ping: the
 			-- user's settings audit, 2026-11-30.)
+			-- (Its own string, so the first keeps its translations. The sweep
+			-- only runs with the minimap faded: a player's report, 2026-12-21.)
 			local PING_TIP = L["Pings the minimap where a dot shows up; your group sees it."]
+				.. " " .. L["Only while the minimap is faded."]
 			local ALL_PINGS = table.concat(ns.DOT_PING_KINDS, ",")
 			local function PingOn(dotKind)
 				return ("," .. (ns.GetDB().minimapDotPing or "") .. ","):find("," .. dotKind .. ",", 1, true) ~= nil
