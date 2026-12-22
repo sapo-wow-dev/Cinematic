@@ -300,6 +300,15 @@ local function MakeLane()
 	alpha:SetToAlpha(1)
 	alpha:SetDuration(0.25)
 	lane.fade = fade
+	-- The fade out, played over a line's last quarter second (held at 0
+	-- until Away hides it).
+	local out = lane:CreateAnimationGroup()
+	local gone = out:CreateAnimation("Alpha")
+	gone:SetFromAlpha(1)
+	gone:SetToAlpha(0)
+	gone:SetDuration(0.25)
+	out:SetToFinalAlpha(true)
+	lane.out = out
 	lane:Hide()
 	return lane
 end
@@ -342,6 +351,9 @@ end
 
 local function Away(lane)
 	lane.fade:Stop()
+	lane.out:Stop()
+	lane:SetAlpha(1)
+	lane.leaving = nil
 	lane:Hide()
 	lane.tally = nil
 	spare[#spare + 1] = lane
@@ -551,6 +563,11 @@ local function Tick()
 		for i = #up, 1, -1 do
 			local lane = up[i]
 			lane.left = lane.left - TICK
+			if lane.left <= TICK + 0.001 and not lane.leaving then
+				lane.leaving = true
+				lane.fade:Stop()
+				lane.out:Play()
+			end
 			if lane.left <= 0.001 then
 				Away(table.remove(up, i))
 				full = false

@@ -219,6 +219,39 @@ ns.TestKit.Define({
 			r:Sleep(6)
 			r:Verdict(not ns.Gains.State().shown and not ns.Gains.State().ticking, "then down, nothing ticking")
 		end },
+		{ key = "fadeout", title = "a line fades out", seconds = 14, run = function(r)
+			if not Ready(r) then return end
+			if not Steps.Cine(r, true, { keep = "cine" }) then return end
+			ns.Gains.Add({ kind = "money", amount = 214 })
+			ns.Gains.Finish()
+			r:Sleep(1.5) -- (past the fade in, mid hold)
+			local lane = ns.Gains.State().lanes[1]
+			if not lane then
+				r:Fail("no line up 1.5 s after the tally")
+				return
+			end
+			local held = lane:GetAlpha()
+			r:Log(("mid hold: alpha %s, left %s s"):format(Steps.Show(held), Steps.Show(lane.left)))
+			r:Verdict(held > 0.95, "mid hold: the line fully visible")
+			local lowest, faded, start = held, false, GetTime()
+			while lane.tally ~= nil and GetTime() - start < 9 do
+				local alpha = lane:GetAlpha()
+				if lane.left <= 0.6 then
+					r:Log(("  left %s s: alpha %s, leaving %s"):format(Steps.Show(lane.left), Steps.Show(alpha),
+						tostring(lane.leaving)))
+				end
+				lowest = math.min(lowest, alpha)
+				if alpha > 0.05 and alpha < 0.95 then faded = true end
+				r:Sleep(0.05)
+			end
+			r:Verdict(lane.tally == nil, ("the line went within 9 s (%s s up)"):format(Steps.Show(GetTime() - start + 1.5)))
+			r:Verdict(faded, "the line was seen part way faded, not just on then off")
+			r:Verdict(lowest < 0.2, "it got near invisible before it went (lowest alpha " .. Steps.Show(lowest) .. ")")
+			r:Verdict(not lane:IsShown() and lane:GetAlpha() == 1 and not lane.leaving,
+				("then hidden and ready for reuse (shown %s, alpha %s, leaving %s)"):format(tostring(lane:IsShown()),
+				Steps.Show(lane:GetAlpha()), tostring(lane.leaving)))
+			r:Verdict(not ns.Gains.State().shown and not ns.Gains.State().ticking, "then down, nothing ticking")
+		end },
 		{ key = "tally", title = "said once, when it's over", seconds = 16, run = function(r)
 			if not Ready(r) then return end
 			if not Steps.Cine(r, true, { keep = "cine" }) then return end

@@ -28,6 +28,7 @@ Lanes (2026-12-21, after run 8): each kind its own piece and color, newer tallie
 | Q | Question | Client | Status | Proof |
 | --- | --- | --- | --- | --- |
 | Q12 | With the game's real text widths, do the lanes sit side by side, none over another, all on the screen, in their colors? | forever | colors yes; q494b: three pieces shared one lane 552 wide in 516 of room, its word off the screen. Now a piece with no room waits: open | q494b |
+| Q13 | Does a line fade out over its last 0.25 s (part way faded seen, near invisible at the end), and is the lane back at full alpha when reused? | forever | YES: alpha 0.83, 0.62, 0.40, 0.18 over the last 0.25 s, then hidden at alpha 1 | q3759 |
 
 ## Reevaluation before run 10
 - Broke: the lanes plan assumed a shared lane would be short enough; with the game's widths it was wider than the room left of the bars, and the offline stand-in's widths never showed it. Its second shot also came after the lanes had gone.
@@ -55,3 +56,4 @@ bottom-center bars). Redrawn as one line with no box, left of the bars. Run 4 (q
 | 6 | 2026-12-21 | /cine debug gainscard (qcaed) | Q10, Q11: 20 pass | 2 FAILs with nothing logged about why (Gains tab by name; card under the tooltip) |
 | 7 | 2026-12-21 | /cine debug gainscard tab tooltip (qffde) | 5 pass, tab by name up at 1 s | The tooltip passed with CineMode off; the fail was with CineMode on, which this step didn't turn on. The tab miss didn't recur |
 | 8 | 2026-12-21 | /cine debug gainscard tooltip (qd756) | 3 pass with CineMode ON: the tooltip is visible there and the card gets out of its way (shot) | Why runs 6's two checks failed: neither recurred, cause unknown (CineMode alone is not it) |
+| 9 | 2026-12-22 | /cine debug gainscard fadeout (q3759) | Q13: 6 pass | None |
