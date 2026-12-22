@@ -9008,6 +9008,32 @@ STEPS[#STEPS + 1] = function()
 	if not ns.newInstall then ns.ControlsFromShoulderCam(ns.db) end
 	ns.db.controlsPageV1 = true
 end
+-- v2.1.71 ran the step above without the reset points (this one's loop was added after it shipped):
+-- a profile's reset point with the Shoulder Cam off gets the four switches saved off here too, so
+-- restoring it turns nothing on. Only the switches: the open tab was moved once, a reset point saved
+-- since then already follows the new layout. Cost: once, a few keys per reset point.
+-- (Tools/offline/controlsmove.lua.)
+function ns.ControlsResetPointsFromShoulderCam(db)
+	local KEYS = { "tabOn:Shoulder Cam/page:turning", "tabOn:Shoulder Cam/page:headsway",
+		"tabOn:Shoulder Cam/page:mouselook", "tabOn:Shoulder Cam/page:wheelzoom" }
+	for _, point in pairs(type(db.profileResetPoints) == "table" and db.profileResetPoints or {}) do
+		local store = type(point) == "table" and type(point.settings) == "table" and point.settings or point
+		if type(store) == "table" then
+			local on = store.shoulderCam
+			if on == nil then on = ns.DEFAULTS.shoulderCam end
+			if not on then
+				for _, key in ipairs(KEYS) do
+					if store[key] == nil then store[key] = false end
+				end
+			end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.controlsPageV2 then return end
+	if not ns.newInstall then ns.ControlsResetPointsFromShoulderCam(ns.db) end
+	ns.db.controlsPageV2 = true
+end
 
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.

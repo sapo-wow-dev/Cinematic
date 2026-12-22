@@ -26,6 +26,13 @@ Check(Off(db.profiles.a) and Off(db.profiles.b.settings), "profiles (flat and in
 Check(Untouched(db.profiles.on), "a profile with the Shoulder Cam on is untouched")
 Check(Off(db.profileResetPoints.a) and Off(db.profileResetPoints.b.settings), "reset points (flat and in .settings)")
 Check(Untouched(db.profileResetPoints.on), "a reset point with the Shoulder Cam on is untouched")
+-- controlsPageV2: reset points a v2.1.71 player already migrated without them
+local old = { profileResetPoints = { a = { shoulderCam = false }, b = { settings = { shoulderCam = false, ["tabOn:Shoulder Cam/page:turning"] = true } },
+	on = { shoulderCam = true } } }
+ns.ControlsResetPointsFromShoulderCam(old)
+Check(Off(old.profileResetPoints.a), "V2: a reset point with the Shoulder Cam off gets the four off")
+Check(old.profileResetPoints.b.settings["tabOn:Shoulder Cam/page:turning"] == true, "V2: a switch already saved is kept")
+Check(Untouched(old.profileResetPoints.on), "V2: a reset point with the Shoulder Cam on is untouched")
 ns.ControlsFromShoulderCam({ shoulderCam = true, profiles = "x", profileResetPoints = 5 })
 Check(true, "no profiles or reset points tables: no error")
 if fails > 0 then os.exit(1) end
