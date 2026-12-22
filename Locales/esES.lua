@@ -12215,3 +12215,15 @@ L["Boats and zeppelins get cards: a countdown at the dock, a card when you set o
 L["One line at the bottom of the screen sums up what you got once you're done: loot, money, skill, reputation and experience. On to start for new installs, with money, skill gains and reputation ticked; if you had Cinematic before, turn it on on Card Vision."] = "Una línea en la parte inferior de la pantalla resume lo que has conseguido cuando terminas: botín, dinero, habilidad, reputación y experiencia. Activada al empezar en instalaciones nuevas, con dinero, habilidad y reputación marcados; si ya tenías Cinematic, actívala en Visión de tarjetas."
 L["Quick Cams"] = "Cámaras rápidas"
 L["One-off camera moves on a key each, or all on one wheel or controller macro: Spin, Look back, Zoom out, Turnaround, Hero shot, Reveal, Side view and Portrait. Set them up on the Quick Cams page."] = "Movimientos de cámara puntuales, cada uno en una tecla, o todos en una rueda o macro del mando: Giro, Mirar atrás, Alejar, Media vuelta, Plano heroico, Revelación, Vista lateral y Retrato. Configúralos en la página Cámaras rápidas."
+
+-- Camera/MouseLook.lua
+L["Left-click what you point at"] = "Clic izquierdo en lo que señalas"
+-- Camera/CameraManager.lua
+L["Off with the Controls page's switch."] = "Desactivada con el interruptor de la página Controles."
+-- Options.lua
+L["Shows the quest areas on the minimap."] = "Muestra las áreas de misión en el minimapa."
+-- Camera/ShoulderCam.lua
+L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Activa o desactiva Al girar, Balanceo, Vista con ratón y Zoom con rueda."
+
+-- Camera/ShoulderCam.lua
+L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Cómo gira, se balancea y hace zoom la cámara, y qué hace el ratón, con o sin la cámara al hombro."

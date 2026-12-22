@@ -11996,3 +11996,21 @@ L["Wolfhide Gloves"] = "Перчатки из волчьей шкуры"
 
 -- Visions/GainsCard.lua, Visions/RollWindow.lua
 L["Drag me"] = "Перетащи меня"
+
+-- Camera/MouseLook.lua
+L["Left-click what you point at"] = "Левая кнопка — то, на что вы указываете"
+
+-- Camera/CameraManager.lua
+L["Off with the Controls page's switch."] = "Отключается переключателем на странице «Управление»."
+
+-- Camera/CameraManager.lua
+L["Quick Cams"] = "Быстрые камеры"
+
+-- Options.lua
+L["Shows the quest areas on the minimap."] = "Показывает области заданий на миникарте."
+
+-- Camera/ShoulderCam.lua
+L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Включает и отключает повороты, покачивание, обзор мышью и зум колесом."
+
+-- Camera/ShoulderCam.lua
+L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Как камера поворачивается, покачивается и приближается, и что делает мышь, с камерой из-за плеча или без неё."

@@ -11991,3 +11991,17 @@ L["Use Raid-Style Party Frames"] = "Utiliser les cadres de groupe de style raid"
 
 -- Profiles/Layouts.lua
 L["the %s profile's Hover Groups are now %s"] = "les Groupes de survol du profil %s sont maintenant %s"
+
+-- Camera/MouseLook.lua
+L["Left-click what you point at"] = "Clic gauche sur ce que vous visez"
+-- Camera/CameraManager.lua
+L["Off with the Controls page's switch."] = "Désactivé avec l'interrupteur de la page Commandes."
+-- Camera/CameraManager.lua, Camera/QuickCams.lua
+L["Quick Cams"] = "Caméras rapides"
+-- Options.lua
+L["Shows the quest areas on the minimap."] = "Affiche les zones de quête sur la minicarte."
+-- Camera/ShoulderCam.lua
+L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Active ou désactive Virages, Balancement, Vue souris et Zoom à la molette."
+
+-- Camera/ShoulderCam.lua
+L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Comment la caméra tourne, se balance et zoome, et ce que fait la souris, avec ou sans la caméra d'épaule."

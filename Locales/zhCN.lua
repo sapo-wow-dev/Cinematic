@@ -11995,3 +11995,21 @@ L["Wolfhide Gloves"] = "狼皮手套"
 
 -- Visions/GainsCard.lua, Visions/RollWindow.lua
 L["Drag me"] = "拖动我"
+
+-- Camera/MouseLook.lua
+L["Left-click what you point at"] = "左键点击你所指向的目标"
+
+-- Camera/CameraManager.lua
+L["Off with the Controls page's switch."] = "由“控制”页面的开关关闭。"
+
+-- Camera/CameraManager.lua
+L["Quick Cams"] = "快速镜头"
+
+-- Options.lua
+L["Shows the quest areas on the minimap."] = "在小地图上显示任务区域。"
+
+-- Camera/ShoulderCam.lua
+L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "开启或关闭转向、摇摆、鼠标观察和滚轮缩放。"
+
+-- Camera/ShoulderCam.lua
+L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "镜头如何转向、摇摆和缩放，以及鼠标的作用，无论是否开启肩部镜头。"

@@ -12043,3 +12043,21 @@ L["Options"] = "Opzioni"
 
 -- Visions/CardsPage.lua
 L["Only this card"] = "Solo questa scheda"
+
+-- Camera/MouseLook.lua
+L["Left-click what you point at"] = "Clic sinistro su ciò che indichi"
+
+-- Camera/CameraManager.lua
+L["Off with the Controls page's switch."] = "Disattivato dall'interruttore della pagina Controlli."
+
+-- Camera/CameraManager.lua
+L["Quick Cams"] = "Telecamere rapide"
+
+-- Options.lua
+L["Shows the quest areas on the minimap."] = "Mostra le zone delle missioni sulla minimappa."
+
+-- Camera/ShoulderCam.lua
+L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "Attiva o disattiva In curva, Oscillazione, Visuale del mouse e Zoom con la rotella."
+
+-- Camera/ShoulderCam.lua
+L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "Come la camera ruota, oscilla e zooma, e cosa fa il mouse, con o senza la Shoulder Cam."

@@ -12039,3 +12039,21 @@ L["Options"] = "옵션"
 
 -- Visions/CardsPage.lua
 L["Only this card"] = "이 카드만"
+
+-- Camera/MouseLook.lua
+L["Left-click what you point at"] = "가리킨 대상을 왼쪽 클릭"
+
+-- Camera/CameraManager.lua
+L["Off with the Controls page's switch."] = "조작 페이지의 스위치로 꺼져 있습니다."
+
+-- Camera/CameraManager.lua
+L["Quick Cams"] = "빠른 카메라"
+
+-- Options.lua
+L["Shows the quest areas on the minimap."] = "퀘스트 지역을 미니맵에 표시합니다."
+
+-- Camera/ShoulderCam.lua
+L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."] = "방향 전환, 흔들기, 마우스 시점, 휠 확대/축소를 켜거나 끕니다."
+
+-- Camera/ShoulderCam.lua
+L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."] = "카메라가 회전하고 흔들리고 확대/축소되는 방식과 마우스의 동작입니다. 어깨 카메라와 관계없이 적용됩니다."
