@@ -64,15 +64,25 @@ local test -- { start = GetTime() }
 -- the real one's (nil: not known).
 local function Progress()
 	if test then return TEST_TIME, GetTime() - test.start end
+	if not Flying() and ns.BoatLine then return ns.BoatLine() end
 	return ns.FlightDuration()
+end
+-- A boat's or zeppelin's (BoatRide.lua): its ride, or the countdown at a dock,
+-- which has its own words and shows whatever the start and end slider says.
+local function Boat()
+	if not ns.BoatLine then return nil end
+	local duration, _, said = ns.BoatLine()
+	return duration, said
 end
 
 -- Whether it may show now (asked every CHECK seconds, not every frame).
 local function Wanted()
-	if not (ns.db and ns.db.cardDepartureLine) then return false end
+	if not ns.db then return false end
 	if not (test or ns.Setting("cards")) then return false end -- (the Cards page switched off)
 	if test then return TEST_TIME - (GetTime() - test.start) > GONE_BEFORE end
-	if not (ns.lastCinematic and Flying()) then return false end
+	if not ns.lastCinematic then return false end
+	if not Flying() then return Boat() ~= nil and ns.CardAllowed("boatDeparture") and true or false end
+	if not ns.db.cardDepartureLine then return false end
 	local duration, gone = ns.FlightDuration()
 	if not duration or duration - gone <= GONE_BEFORE then return false end
 	return ns.CardAllowed("departure") and true or false
@@ -83,9 +93,15 @@ end
 local function InEdges()
 	local edge = tonumber(ns.db.cardDepartureLineEdges) or 0
 	if edge <= 0 then return true end
+	if not (test or Flying()) then
+		local _, said = Boat()
+		if said then return true end
+	end
 	local duration, gone = Progress()
 	if not duration then return true end
-	return gone < edge or duration - gone < edge
+	-- (A ship is noticed some seconds after it leaves: its start counts from then.)
+	local late = not (test or Flying()) and ns.BoatLate and ns.BoatLate() or 0
+	return gone < edge + late or duration - gone < edge
 end
 
 -- Whether the mouse is over its place (shown or not).
@@ -131,16 +147,18 @@ local function Update(_, elapsed)
 	if alpha <= 0 and not shows then
 		line:SetAlpha(0)
 		if test and GetTime() - test.start > TEST_TIME then test = nil end
-		if not (test or Flying()) then line:Hide() end
+		if not (test or Flying() or Boat()) then line:Hide() end
 		return
 	end
 	line:SetAlpha(alpha)
-	local duration, gone = Progress()
+	local duration, gone, said = Progress()
 	if duration and duration > 0 then
 		local share = math.max(0, math.min(1, gone / duration))
 		fill:SetWidth(math.max(0.01, line:GetWidth() * share))
 		local rest, clock = duration - gone, ns.db.cardDepartureClock
-		if clock == "clock" then
+		if said then
+			left:SetText(said)
+		elseif clock == "clock" then
 			left:SetText(ns.FlightClock(rest))
 		elseif clock == "none" then
 			left:SetText("")
@@ -148,7 +166,7 @@ local function Update(_, elapsed)
 			-- (Whole minutes, rounded to the nearest like the departure card's
 			-- "about 1 min" (CardMoments.lua), so the two agree at takeoff:
 			-- "1 min" from 1:00 to 1:29, "2 min" from 1:30 to 2:29.)
-			left:SetText(rest < 60 and L["under a minute"] or L["%d min"]:format(math.floor(rest / 60 + 0.5)))
+			left:SetText(rest < 60 and L["<1 min"] or L["%d min"]:format(math.floor(rest / 60 + 0.5)))
 		end
 	end
 end
@@ -158,7 +176,8 @@ ns.SetOnUpdate(line, Update)
 -- the flight camera's takeoff (CardMoments.lua's ns.OnTakeoff), and on
 -- coming into the world still in the air (a /reload on the way).
 local function Start()
-	if not (ns.db and ns.db.cardDepartureLine and (test or ns.Setting("cards"))) or line:IsShown() then return end
+	if not ns.db or line:IsShown() then return end
+	if not (test or (ns.Setting("cards") and ((ns.db.cardDepartureLine and Flying()) or Boat()))) then return end
 	Register()
 	alpha, wanted, sinceCheck = 0, false, CHECK
 	line:SetAlpha(0)
@@ -166,7 +185,9 @@ local function Start()
 end
 function ns.FlightLineStart() Start() end
 -- (The Test: a made-up flight from now, started over if one's on.)
-function ns.FlightLineTest()
+function ns.FlightLineTest(id)
+	if not ns.db then return end
+	if not ns.db[id == "boatDeparture" and "cardBoatLine" or "cardDepartureLine"] then return end
 	test = { start = GetTime() }
 	Start()
 end

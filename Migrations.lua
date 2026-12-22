@@ -7788,6 +7788,18 @@ STEPS[#STEPS + 1] = function()
 	end
 	ns.db.newZoneOnNewV1 = true
 end
+-- The Boat dock, departure and arrival cards (WoW Forever, BoatRide.lua) the
+-- same way: on for a new install and a Reset, off for a player from before
+-- (the user, 2026-12-20). Cost: once ever.
+ns.BOAT_CARDS_ON_NEW = { "cardBoatDockOn", "cardBoatDepartureOn", "cardBoatArrivalOn" }
+STEPS[#STEPS + 1] = function()
+	if ns.db.boatCardsOnNewV1 then return end
+	if not ns.newInstall then
+		if ns.DEFAULTS.cardBoatDockOn == nil then return end -- (Visions left out, or not Forever)
+		ns.CardsOnForNewOnly(ns.db, ns.BOAT_CARDS_ON_NEW)
+	end
+	ns.db.boatCardsOnNewV1 = true
+end
 -- The Gains card (Visions/GainsCard.lua) is on for a new install and a Reset,
 -- off for a player from before (the user, 2026-12-21). Cost: once ever.
 ns.GAINS_CARD_ON_NEW = { "gainsCard" }

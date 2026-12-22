@@ -997,9 +997,8 @@ end
 -- flight master's node you picked ("Booty Bay, Stranglethorn"), else (landing)
 -- where you are. How long (ns.FlightCardTime, Camera.lua): the route's time
 -- the flight camera saved; on its first flight Leatrix Plus's if its bar
--- shows one, else (Forever) from the game's path lengths, else unknown. The
--- arrival's is the flight's own, timed from takeoff (takeoffAt; nil after a /reload in the air).
-local onTaxi, destination, takeoffAt = false, nil, nil
+-- shows one, else (Forever) from the game's path lengths, else unknown.
+local onTaxi, destination = false, nil
 local DEPART_AFTER = 1 -- seconds after takeoff the departure card shows (as the swing behind you starts)
 local function PlaceParts(place)
 	local name, sub = (place or ""):match("^(.-),%s*(.+)$")
@@ -1011,23 +1010,30 @@ function ns.FlightClock(seconds)
 	seconds = math.max(0, math.floor(seconds + 0.5))
 	return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
 end
+-- A flight's or boat's time as said: rounded ("<1 min", "2 min"), to the second
+-- only with the line's Time left set to Minutes and seconds (the user,
+-- 2026-12-20: "i dont like the precise timers, at least not by default").
+function ns.TimeSaid(seconds)
+	if ns.db and ns.db.cardDepartureClock == "clock" then return ns.FlightClock(seconds) end
+	return seconds < 60 and L["<1 min"] or L["%d min"]:format(math.floor(seconds / 60 + 0.5))
+end
 local function DepartureCard(place, duration)
 	local name, sub = PlaceParts(place)
 	local how
 	if not duration then
 		how = L["First time on this route"]
 	elseif duration < 60 then
-		how = L["under a minute"]
+		how = L["<1 min"]
 	else
 		how = L["about %d min"]:format(math.floor(duration / 60 + 0.5))
 	end
 	return { meta = L["Flying to"], name = name, sub = sub ~= "" and (sub .. SEPARATOR .. how) or how }
 end
-local function ArrivalCard(place, took)
+-- (No time on it: once you've arrived you're done tracking it, the user,
+-- 2026-12-20.)
+local function ArrivalCard(place)
 	local name, sub = PlaceParts(place)
-	local meta = L["Arrived"]
-	if took then meta = meta .. SEPARATOR .. L["%s flight"]:format(ns.FlightClock(took)) end
-	return { meta = meta, name = name, sub = sub }
+	return { meta = L["Arrived"], name = name, sub = sub }
 end
 -- What the last takeoff did about its card, for /cine debug cards (Slash.lua).
 ns.departureTrace = { text = "no takeoff seen since login" }
@@ -1052,7 +1058,6 @@ end
 -- Takeoff, as the flight camera sees it (Camera.lua's ns.UpdateTaxi, whatever
 -- the camera's settings): the card once its swing behind you is done.
 function ns.OnTakeoff()
-	takeoffAt = GetTime()
 	if ns.FlightLineStart then ns.FlightLineStart() end -- (its progress line: FlightLine.lua)
 	if ns.CardOn("departure") then
 		Trace("takeoff seen, card due")
@@ -1061,14 +1066,14 @@ function ns.OnTakeoff()
 		Trace("takeoff seen, the Flight departure row is off")
 	end
 end
-local function Landed(took)
+local function Landed()
 	local place = destination
 	destination = nil
 	if not place then
 		local sub, zone = Subzone(), Zone()
 		place = sub ~= "" and sub ~= zone and (sub .. ", " .. zone) or zone
 	end
-	if place ~= "" then ns.Cards.Fire("arrival", ArrivalCard(place, took)) end
+	if place ~= "" then ns.Cards.Fire("arrival", ArrivalCard(place)) end
 end
 if TakeTaxiNode then
 	hooksecurefunc("TakeTaxiNode", function(index)
@@ -1078,7 +1083,7 @@ end
 samples.departure = function()
 	return DepartureCard("Booty Bay, Stranglethorn", ns.FlightDuration and ns.FlightDuration() or 134)
 end
-samples.arrival = function() return ArrivalCard("Booty Bay, Stranglethorn", 112) end
+samples.arrival = function() return ArrivalCard("Booty Bay, Stranglethorn") end
 
 ---------------------------------------------------------------------------
 -- Rested: coming into an inn or a city (not at login, not in a fight), the
@@ -1852,9 +1857,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 	elseif event == "PLAYER_CONTROL_GAINED" then
 		if onTaxi then
 			onTaxi = false
-			local took = takeoffAt and GetTime() - takeoffAt
-			takeoffAt = nil
-			if ns.CardOn("arrival") then C_Timer.After(0.5, function() Landed(took) end) else destination = nil end
+			if ns.CardOn("arrival") then C_Timer.After(0.5, Landed) else destination = nil end
 		end
 	elseif event == "PLAYER_UPDATE_RESTING" then
 		if ns.CardOn("rested") then RestChanged() else resting = ns.Flag(IsResting()) end

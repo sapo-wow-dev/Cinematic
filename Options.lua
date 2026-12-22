@@ -3589,11 +3589,23 @@ function PageMakers.CreatePanel()
 		L["Typing /cine in chat lists the commands that fit."])
 	slashComplete:SetPoint("TOPLEFT", glowHelper, "BOTTOMLEFT", 0, -2)
 
+	-- (Only the boat cards send anything yet, and they're Forever's: BoatRide.lua.)
+	local aboveLanguage = slashComplete
+	if ns.isForever then
+		aboveLanguage = Check(panel, "shareData", L["Share data with other Cinematic players"],
+			L["Sends your guild and party the time a boat or zeppelin you watched left, and takes theirs, for " ..
+				"the dock countdown. Nothing else is sent."], function(value)
+				ns.GetDB().shareData = value
+				if ns.BoatWake then ns.BoatWake() end
+			end)
+		aboveLanguage:SetPoint("TOPLEFT", slashComplete, "BOTTOMLEFT", 0, -2)
+	end
+
 	-- The language Cinematic's text is in: for the account, not a profile, and
 	-- set as the addon loads (Locales.lua), so a change asks to reload. Each
 	-- language is named in itself.
 	local languageLabel = Label(panel, "GameFontHighlight", L["Language"])
-	languageLabel:SetPoint("TOPLEFT", slashComplete, "BOTTOMLEFT", 4, -14)
+	languageLabel:SetPoint("TOPLEFT", aboveLanguage, "BOTTOMLEFT", 4, -14)
 	local LANGUAGES = {
 		{ value = "auto", text = L["Game language"] },
 		{ value = "enUS", text = "English" },

@@ -108,6 +108,13 @@ local EVENTS = {
 		icon = "Interface\\Icons\\Ability_Mount_Gryphon_01", parent = "zone", inFight = "show" },
 	{ id = "arrival", name = "Flight arrival", on = "cardArrivalOn", priority = 30,
 		icon = "Interface\\Icons\\Ability_Mount_Gryphon_01", parent = "zone", inFight = "show" },
+	-- (Boats and zeppelins, told by your place moving: BoatRide.lua.)
+	{ id = "boatDock", name = "Boat dock", on = "cardBoatDockOn", priority = 28,
+		icon = "Interface\\Icons\\INV_Misc_Spyglass_02", parent = "zone", has = ns.isForever, inFight = "show" },
+	{ id = "boatDeparture", name = "Boat departure", on = "cardBoatDepartureOn", priority = 42,
+		icon = "Interface\\Icons\\INV_Misc_Spyglass_02", parent = "zone", has = ns.isForever, inFight = "show" },
+	{ id = "boatArrival", name = "Boat arrival", on = "cardBoatArrivalOn", priority = 30,
+		icon = "Interface\\Icons\\INV_Misc_Spyglass_02", parent = "zone", has = ns.isForever, inFight = "show" },
 	{ id = "rested", name = "Rested", on = "cardRestedOn", priority = 25,
 		icon = "Interface\\Icons\\Spell_Nature_Sleep", inFight = "show" },
 	-- (Not a card that comes and goes: a line in the top bar while you lie in a
@@ -175,7 +182,8 @@ ns.CARD_BY_ID = BY_ID
 ns.CARD_GROUPS = {
 	{ name = "Combat", "combatIn", "combatPvp", "combatOut", "error", "attack", "streak", "death", "revived" },
 	{ name = "Bosses and rares", "boss", "bossDown", "cleared", "rare", "felled" },
-	{ name = "Places and travel", "zone", "subzone", "discover", "newZone", "departure", "arrival", "rested", "sleepBag" },
+	{ name = "Places and travel", "zone", "subzone", "discover", "newZone", "departure", "arrival",
+		"boatDock", "boatDeparture", "boatArrival", "rested", "sleepBag" },
 	{ name = "Your story", "login", "time", "quest", "questProgress" },
 	{ name = "Progress", "levelUp", "achievement", "explore", "almost", "step", "reputation", "collect", "profession" },
 	{ name = "Player vs. player", "duel", "battleground" },
@@ -331,7 +339,8 @@ ns.CARD_STYLE_BY_ID = STYLE_BY_ID
 local BASES = { combatIn = "danger", combatPvp = "follow", combatOut = "respite", error = "danger", attack = "danger", death = "death",
 	levelUp = "milestone", achievement = "milestone", cleared = "milestone", discover = "milestone",
 	newZone = "headline", quest = "milestone", battleground = "place",
-	zone = "place", subzone = "follow", departure = "follow", arrival = "follow", login = "place", boss = "place", duel = "place",
+	zone = "place", subzone = "follow", departure = "follow", arrival = "follow", boatDock = "follow", boatDeparture = "follow", boatArrival = "follow",
+	login = "place", boss = "place", duel = "place",
 	time = "milestone",
 	reputation = "ticker", collect = "ticker", explore = "ticker", almost = "ticker", step = "ticker", profession = "ticker", rested = "ticker", sleepBag = "ticker", questProgress = "ticker",
 	streak = "ticker", rare = "rare", bossDown = "triumph", felled = "victory", revived = "victory" }
@@ -1660,7 +1669,7 @@ function ns.CardTest(id)
 		if was == id then return end
 	end
 	-- (Flight departure's Test plays its progress line too, on a made-up flight: FlightLine.lua.)
-	if id == "departure" and ns.FlightLineTest then ns.FlightLineTest() end
+	if (id == "departure" or id == "boatDeparture") and ns.FlightLineTest then ns.FlightLineTest(id) end
 	if not sequence then
 		ns.Cards.Fire(id, ns.CardSample(id), true)
 		return

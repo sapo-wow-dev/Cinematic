@@ -229,6 +229,8 @@ Visions\Recap.lua
 Visions\ZoneCard.lua
 Visions\CardMoments.lua
 Visions\FlightLine.lua
+Visions\DockData.lua
+Visions\BoatRide.lua
 Visions\SleepingBag.lua
 Style\QuestTalkStyle.lua
 Style\BubbleStyle.lua
@@ -644,9 +646,12 @@ Dev\ProfilerBoxTest.lua
 Dev\EuiBarCapsTest.lua
 Dev\EuiPortraitTest.lua
 Dev\QuickCamsTest.lua
+Dev\BoatProbeTest.lua
+Dev\BoatCardsTest.lua
+Dev\FollowRowTest.lua
 Dev\GainsCardTest.lua
 Dev\GainsFlowProbeTest.lua
 Dev\LayoutGroupsTest.lua
-Dev\FollowRowTest.lua
+
 Dev\RadialProbeTest.lua
 Dev\MenuWheelPadTest.lua

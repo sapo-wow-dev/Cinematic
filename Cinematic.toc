@@ -226,6 +226,8 @@ Visions\Recap.lua
 Visions\ZoneCard.lua
 Visions\CardMoments.lua
 Visions\FlightLine.lua
+Visions\DockData.lua
+Visions\BoatRide.lua
 Visions\SleepingBag.lua
 Style\QuestTalkStyle.lua
 Style\BubbleStyle.lua

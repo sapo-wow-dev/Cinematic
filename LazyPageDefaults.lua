@@ -687,6 +687,7 @@ ns.LAZY_PAGE_SWITCHES = {
 		["selfTextSide"] = "tabOn:Self Text Style/page:1",
 		["selfTextSize"] = "tabOn:Self Text Style/page:2",
 		["selfTextSticky"] = "tabOn:Self Text Style/page:1",
+		["shareData"] = "tabOn:CineMode/settings:3",
 		["shoulderCamAllowAFK"] = "tabOn:Shoulder Cam/page:3",
 		["shoulderCamAllowChat"] = "tabOn:Shoulder Cam/page:3",
 		["shoulderCamAllowCozy"] = "tabOn:Shoulder Cam/page:3",

@@ -248,8 +248,8 @@ function ns.ExportProfile(name, longForm)
 		-- out as on, ns.LetterboxOnForImport.
 		-- 20261221: the Cameras and Visions headings on CineMode to start with: one from
 		-- before left their ticks out as on, ns.HeadersOnForImport.
-		-- 20261223: Roll Vision's Classic card the default: one from before
-		-- had the plain one.)
+		-- 20261222: the boat cards on: one from before had none, so off,
+		-- ns.CardsOnForImport.)
 		defaultsSince = 20261223,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
@@ -335,6 +335,10 @@ function ns.ReadSharedProfile(text)
 	-- (And New zone, on since 20261211: one from before left it out as off.)
 	if (tonumber(data.defaultsSince) or 0) < 20261211 and ns.CardsOnForImport and ns.NEW_ZONE_ON_NEW then
 		ns.CardsOnForImport(data.settings, ns.NEW_ZONE_ON_NEW)
+	end
+	-- (And the boat cards, on since 20261222: one from before had none.)
+	if (tonumber(data.defaultsSince) or 0) < 20261222 and ns.CardsOnForImport and ns.BOAT_CARDS_ON_NEW then
+		ns.CardsOnForImport(data.settings, ns.BOAT_CARDS_ON_NEW)
 	end
 	-- (And the Gains card, on for a new install since 20261223: one from before had none, so off.
 	-- Migrations.lua's GAINS_CARD_ON_NEW. No export of a released version has 20261223 or more.)
