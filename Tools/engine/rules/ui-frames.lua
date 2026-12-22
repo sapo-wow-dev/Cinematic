@@ -3146,4 +3146,18 @@ return {
     proof = "run q9a73 (rolllook move editmode): the pick read gold at alpha 0, the old pick black at alpha 1; run qdd3d with the fix: gold at alpha 1, shots right in Edit Mode and Move",
     source = "test logs testQueue_q9a73, testQueue_qdd3d",
   },
+  {
+    id = "forever.settings.combat-damage-tick-stack",
+    area = "cvars",
+    clients = { "forever" },
+    api = { "floatingCombatTextCombatDamage_v2", "SettingsPanel:CheckIsSettingDefaults", "debugstack" },
+    when = "the player ticks Damage under Text on Target in Options > Gameplay > Combat",
+    rule = "The tick is a SetCVar from the Settings dropdown's callback (Blizzard_SettingsDefinitions_Frame/Mainline/CombatOverrides.lua, SetCheckboxSelected), so the stack holds AddOns/Blizzard_Settings* and Core.lua's CheckHeldCVar sees a tick of the player's. The Defaults button resets through SettingsPanel:SetCurrentCategorySettingsToDefaults, which raises SettingsPanel:CheckIsSettingDefaults() (Blizzard_SettingsPanel.lua). Forever has no Settings object for floatingCombatTextCombatDamage_v2 (Settings.GetSetting gives nothing), so a test writes it with SetCVar and the real tick is the only way to prove the stack.",
+    works = { "CheckHeldCVar: a kept set's pick (onPlayerChange) turns on a tick, a Defaults write is put back" },
+    fails = { "a write through SetCVar from our own code (no Blizzard_Settings file in the stack)" },
+    status = "tested",
+    tested = "2026-12-21",
+    proof = "run q91b9 (ctkeep full, step tickreal): the user's tick left the CVar at 1, held, saved 1, Your damage turned to Game's, the change logged, nothing written back; step tickobj skipped: no setting object",
+    source = "test log testQueue_q91b9; Tools/audits/2026-12-21-combat-text-your-tick.md",
+  },
 }

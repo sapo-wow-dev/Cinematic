@@ -2048,11 +2048,27 @@ for kind, cvars in pairs(GAME_CVARS) do
 		for _, cvar in ipairs(cvars) do values[cvar] = value end
 		return values
 	end
+	-- (Your tick in the game's Settings window, Damage under Text on Target
+	-- and the like, is your choice of who draws: the row turns to The game's
+	-- (the box ticked) or None (unticked) and the value stands. Core.lua
+	-- CheckHeldCVar: a reset (the window's Defaults) or anything outside the
+	-- window is still written back. The user 2026-12-21: the tick went back
+	-- off at once.)
+	local function Turn(to)
+		return function(cvar, now)
+			local key = BY_KEY[kind]
+			if not ns.db or ns.db[key] == to then return end
+			ns.db[key] = to
+			ns.Log("cvar", ("%s: you changed it in the game's options (%s): %s is %s now"):format(cvar,
+				tostring(now), key, to == "game" and "The game's" or "None"))
+			if ns.BumpSettings then ns.BumpSettings() end
+		end
+	end
 	GAME_SETS[kind] = {
 		off = ns.CVarSet("Game's " .. kind .. " numbers off", "Combat Text Style (" .. BY_KEY[kind] .. ")",
-			{ playerWins = true, keep = true, values = Values("0") }),
+			{ playerWins = true, keep = true, onPlayerChange = Turn("game"), values = Values("0") }),
 		on = ns.CVarSet("Game's " .. kind .. " numbers on", "Combat Text Style (" .. BY_KEY[kind] .. ": the game's)",
-			{ playerWins = true, keep = true, values = Values("1") }),
+			{ playerWins = true, keep = true, onPlayerChange = Turn("none"), values = Values("1") }),
 	}
 end
 local GAME_NUMBERS = GAME_SETS.damage.off

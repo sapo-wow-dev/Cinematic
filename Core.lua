@@ -4305,6 +4305,41 @@ function ns.SetYoursInCine(cvar, value)
 	end
 end
 
+-- Whether the change being made now is the player's, from the game's own
+-- Settings window (its code, Blizzard_Settings*, in the stack), and not its
+-- Defaults button: SettingsPanel:CheckIsSettingDefaults() is true while the
+-- window resets options (Blizzard_SettingsPanel.lua), and a reset is no
+-- choice of yours. Only the kept sets ask (a pick of their page).
+local function SettingsTick()
+	local panel = _G.SettingsPanel
+	if panel and panel.CheckIsSettingDefaults then
+		local ok, defaults = pcall(panel.CheckIsSettingDefaults, panel)
+		if ok and defaults then return false end
+	end
+	return ns.Stack(2, 40, 0):gsub("\\", "/"):find("AddOns/Blizzard_Settings", 1, true) ~= nil
+end
+ns.SettingsTick = SettingsTick
+
+-- The kept sets of this setting with a pick of their page (onPlayerChange):
+-- your tick in the game's Settings window turns the pick to The game's, as
+-- for a plate pick, and the value stands. (Combat Text Style's "Game's ...
+-- numbers off/on": the page's kept sets wrote your tick back to the page's
+-- value for good, the user 2026-12-21: Damage under Text on Target.)
+local function KeptPicks(cvar, held)
+	local picks
+	for set in pairs(activeCVars[cvar] or {}) do
+		if set.keep and set.onPlayerChange then
+			picks = picks or {}
+			picks[#picks + 1] = set
+		end
+	end
+	if held.set and held.set.onPlayerChange and not held.set.keep then
+		picks = picks or {}
+		picks[#picks + 1] = held.set
+	end
+	return picks
+end
+
 local function CheckHeldCVar(name)
 	if writingCVar or type(name) ~= "string" then
 		return
@@ -4345,7 +4380,12 @@ local function CheckHeldCVar(name)
 		BackSoon()
 		return
 	end
+	local picks
 	if now ~= nil and not SameValue(now, held.value) and (held.keep or HeldKept(held.name)) then
+		picks = KeptPicks(held.name, held)
+		if picks and not SettingsTick() then picks = nil end
+	end
+	if now ~= nil and not SameValue(now, held.value) and not picks and (held.keep or HeldKept(held.name)) then
 		overridden[key] = "keep"
 		BackSoon()
 		return
@@ -4364,7 +4404,13 @@ local function CheckHeldCVar(name)
 		-- the session, as before b5bb7995 (any of them turned the pick to The game's for good). The
 		-- user, checkup 2026-12-11; fix card Tools/audits/2026-12-11-plate-holds-settings-only.md.)
 		local set = held.set
-		if set and set.onPlayerChange then
+		if picks then
+			-- (A kept set's pick: the Settings window's tick, checked above.)
+			for _, pick in ipairs(picks) do
+				local ok, err = pcall(pick.onPlayerChange, held.name, now)
+				if not ok then ns.Log("cvar", "a hold's player-change step failed: " .. tostring(err)) end
+			end
+		elseif set and set.onPlayerChange then
 			if ns.Stack(2, 40, 0):gsub("\\", "/"):find("AddOns/Blizzard_Settings", 1, true) then
 				local ok, err = pcall(set.onPlayerChange, held.name, now)
 				if not ok then ns.Log("cvar", "a hold's player-change step failed: " .. tostring(err)) end
