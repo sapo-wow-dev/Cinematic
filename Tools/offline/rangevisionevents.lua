@@ -235,8 +235,10 @@ for _, name in ipairs(LOOKS) do
 	-- collection, 2026-12-22: not garbage of ours (a line hook put it at the call into DrawTrail, no
 	-- table or string made there): the collection shrank Lua's stack and the first deep call grows it
 	-- back, once. None in the 29 after it. A look that makes garbage
-	-- does it in each draw, so the 29 show it.)
-	RL.Draw(0.002)
+	-- does it in each draw, so the 29 show it. Cleanup v2.1.72: the same 2176 bytes came once in
+	-- the 29 of rangeLookTrail:dots under load, the stack's regrowth landing on a later draw: three
+	-- warm-up draws, not one.)
+	for _ = 1, 3 do RL.Draw(0.002) end
 	local before = collectgarbage("count")
 	for _ = 1, 29 do RL.Draw(0.002) end
 	local kb = collectgarbage("count") - before
