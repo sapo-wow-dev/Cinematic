@@ -3091,7 +3091,11 @@ local function Finish(why)
 	end
 	if exitBox then exitBox:Hide() end
 	ns.ApplyCVarSet(FOLLOW_CVARS, false)
-	ns.Log("state", ("camera script %s ended (%s)"):format(run.script.name, why or "done"))
+	-- (Your camera input ending it: what counted as input, in the log's line, so a
+	-- report names the cause. Once a scene's end, no cost otherwise.)
+	local input = why == "camera" and ns.CameraInputWhy and ns.CameraInputWhy()
+	ns.Log("state", ("camera script %s ended (%s)%s"):format(run.script.name, why or "done",
+		input and (" - " .. input) or ""))
 	-- (Not the Skyriding Cam's own end with you back in the air: that's a new
 	-- flight, not one to sit out with no camera.)
 	-- (Nor its trigger come on afresh during its When it ends, run.again: but

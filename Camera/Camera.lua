@@ -1915,6 +1915,39 @@ local function IsMouseOnCamera()
 	return stick
 end
 ns.IsMouseOnCamera = IsMouseOnCamera -- (QuestTalk: the bubble while the camera moves)
+-- What counts as your camera input now, in words, for the log line of a scene
+-- your input ended (CameraScripts.lua Finish): the last input and how long ago,
+-- a press held, mouselook, and the pad's buttons and sticks. Asked once per
+-- scene end: it makes a few strings then, nothing otherwise.
+function ns.CameraInputWhy(short)
+	if short then
+		-- (The Log's words: what counts now, nothing more: its lines are narrow.)
+		local now = {}
+		if MouseButtonDown() then now[#now + 1] = L["mouse button"] end
+		if mouseCameraHeld then now[#now + 1] = L["press held"] end
+		if IsMouselooking and IsMouselooking() then
+			now[#now + 1] = (ns.MouseLookOn and ns.MouseLookOn()) and L["Mouse Look"] or L["mouselook"]
+		end
+		local _, stick, down = PadState()
+		if stick then now[#now + 1] = L["pad stick"] elseif down then now[#now + 1] = L["pad button"] end
+		return #now > 0 and table.concat(now, ", ") or tostring(ns.lastCameraInputWhat or "?")
+	end
+	local bits = { ("last input: %s, %.1f s ago"):format(tostring(ns.lastCameraInputWhat or "none"),
+		math.min(GetTime() - lastCameraInput, 9999)) }
+	if mouseCameraHeld then
+		bits[#bits + 1] = ("button press held %.1f s"):format(GetTime() - mouseCameraHeld)
+	end
+	if MouseButtonDown() then bits[#bits + 1] = "mouse button down" end
+	if IsMouselooking and IsMouselooking() then
+		bits[#bits + 1] = (ns.MouseLookOn and ns.MouseLookOn()) and "mouselook (ours)" or "mouselook"
+	end
+	local padOn, stick, down = PadState()
+	if padOn then
+		bits[#bits + 1] = ("pad on, stick %s, button %s"):format(tostring(stick), tostring(down))
+		if ns.PadDebugLine and (stick or down) then bits[#bits + 1] = ns.PadDebugLine() end
+	end
+	return table.concat(bits, "; ")
+end
 -- A button down on the camera at all, even before IsMouseOnCamera counts it
 -- (QuestCam: its turn pauses meanwhile).
 function ns.MouseCameraPressed()

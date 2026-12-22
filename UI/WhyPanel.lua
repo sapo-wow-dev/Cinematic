@@ -1747,7 +1747,7 @@ local function MakeWindow()
 	windowView = MakeView(host, function()
 		window:Hide()
 		ns.whyBackToWindow = true -- (stopped by hand, it comes back here: Why.lua)
-	end, { L["Frame log"], 100, function() ns.ShowChanges(nil, true, true) end })
+	end, { L["Log"], 100, function() ns.ShowChanges(nil, true, true) end })
 end
 
 -- For the dev copy's test run (WhyTest.lua): the window up at a tab (and a

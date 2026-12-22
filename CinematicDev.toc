@@ -327,6 +327,7 @@ Dev\MinimapCopyTest.lua
 Dev\LowManaTest.lua
 Dev\WhyTest.lua
 Dev\WhyChangesTest.lua
+Dev\CameraInputLogTest.lua
 Dev\AggroTest.lua
 Dev\PlateRingsProbe.lua
 Dev\PlateRangeTest.lua

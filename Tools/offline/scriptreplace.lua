@@ -21,6 +21,7 @@ local function Install()
 	GetCameraZoom = function() return 10 end
 	UnitAffectingCombat = function() return false end
 	IsIndoors = function() return false end
+	MoveViewLeftStart = function() end -- (hooked at load: the player's camera input)
 	-- luacheck: pop
 end
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", Install)
@@ -72,6 +73,22 @@ local playing = ns.PlayingCameraScript and ns.PlayingCameraScript()
 Check("B is the one playing", type(playing) == "table" and playing.name == "Replace B" or playing == "Replace B",
 	tostring(type(playing) == "table" and playing.name or playing))
 Check("the max back to yours", cvars.cameraDistanceMaxZoomFactor == "1.9", cvars.cameraDistanceMaxZoomFactor)
+
+-- Your camera input ending a scene: its log line names what counted (2026-12-22,
+-- a player's scenes all ended "(camera)" with the cause unseen).
+local C = { id = "replaceC", name = "Input C", steps = { ns.NewCameraScriptStep("zoom") }, ending = {}, rules = {} }
+Check("C plays", ns.PlayCameraScript(C) == true)
+Tick(1)
+local realTime = GetTime
+-- luacheck: push ignore 121
+GetTime = function() return realTime() + 10 end -- (the clock moves on: an input after the play began)
+MoveViewLeftStart()
+Tick(2)
+GetTime = realTime
+-- luacheck: pop
+Check("C ended by your input names it", Logged("camera script Input C ended (camera) - last input: "))
+Check("a scene ended another way has no cause tacked on", Logged("camera script Replace A ended (replaced)")
+	and not Logged("ended (replaced) -"))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

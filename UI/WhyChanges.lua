@@ -281,6 +281,19 @@ local function Poll(quiet)
 		Mark(L["Calm Timer restarted (%s)"]:format(L[CALM_WORD[cause] or cause]))
 	end
 	seen.calmAgo = ago
+	-- Your camera input (the user, 2026-12-22, after a player's scenes all ended "(camera)" with the
+	-- cause unseen): a line when something starts counting as you on the camera, and when it stops. One
+	-- more cheap read a frame while recording (Camera.lua's IsMouseOnCamera: a button, mouselook, the
+	-- pad read once a frame at most); the words (a short string) only as it flips. Cameras left out: none.
+	local onCamera = ns.IsMouseOnCamera and ns.IsMouseOnCamera() and true or false
+	if seen.camInput ~= onCamera then
+		local was = seen.camInput
+		seen.camInput = onCamera
+		if not quiet and was ~= nil then
+			Mark(onCamera and L["Camera input started (%s)"]:format(ns.CameraInputWhy and ns.CameraInputWhy(true) or "?")
+				or L["Camera input stopped"])
+		end
+	end
 end
 
 -- A change on the log: onto the line of the same addon and kind from the last
@@ -892,7 +905,7 @@ local function CopyText()
 	local _, heading, text = Verdict(lines)
 	local out = { ("Cinematic %s, %s"):format(ns.Version and ns.Version() or "?",
 		ns.isRetail and "retail" or ("game " .. tostring(select(4, GetBuildInfo())))),
-		w.all and "Frame log" or ("Who changes %s"):format(w.title), heading .. ": " .. text, "" }
+		w.all and "Log" or ("Who changes %s"):format(w.title), heading .. ": " .. text, "" }
 	if w.all then
 		out[#out + 1] = ("%d frames recorded%s"):format(w.nframes, w.moves and ", moves too" or "")
 	else
@@ -1047,7 +1060,7 @@ function Draw()
 	verdict:SetHeight(8 + verdict.title:GetStringHeight() + 3 + verdict.heading:GetStringHeight() + 3
 		+ verdict.text:GetStringHeight() + 8)
 
-	panel.title:SetText(w.all and L["Frame log"] or L["Who changes it"])
+	panel.title:SetText(w.all and L["Log"] or L["Who changes it"])
 	panel.modeAll.label(L["All frames"], w.all)
 	panel.modeOne.label(lastItem and L["Just %s"]:format(lastItem.title or "?") or L["One row"], not w.all)
 

@@ -830,6 +830,26 @@ do
 	target = true
 	Tick()
 	Check("events: a target", Said():find("You targeted something", 1, true), Said())
+	-- (Your camera input, 2026-12-22: a line as something starts counting as you on the camera, and one
+	-- as it stops, the cause in the first: a player's scenes all ended "(camera)" with it unseen.)
+	local oldOn, oldWhy = ns.IsMouseOnCamera, ns.CameraInputWhy
+	local camOn = false
+	ns.IsMouseOnCamera = function() return camOn end
+	ns.CameraInputWhy = function(short) return short and "pad stick" or "long" end
+	Tick() -- (settles from the stand-in's own state)
+	local before = Said()
+	Tick()
+	Check("events: camera input quiet while nothing counts", Said() == before, Said())
+	camOn = true
+	Tick()
+	Check("events: camera input starts, with its cause", Said():find("Camera input started (pad stick)", 1, true), Said())
+	Tick()
+	local _, started = Said():gsub("Camera input started", "")
+	Check("events: held, it is one line", started == 1, Said())
+	camOn = false
+	Tick()
+	Check("events: camera input stops", Said():find("Camera input stopped", 1, true), Said())
+	ns.IsMouseOnCamera, ns.CameraInputWhy = oldOn, oldWhy
 	local text = ns.WhyCopyText()
 	Check("events: in Copy log, marked", text:find("  --- Fight started ---", 1, true), text)
 	local _, head = ns.ChangeLog()

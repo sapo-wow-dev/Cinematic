@@ -169,8 +169,8 @@ ns.TestKit.Define({
 			ns.ShowWhyWindow()
 			r:Sleep(0.6)
 			local window = _G.CinematicWhyWindow
-			local button = window and FindButton(window, ns.L["Frame log"])
-			r:Verdict(button ~= nil, "the Why window has a Frame log button")
+			local button = window and FindButton(window, ns.L["Log"])
+			r:Verdict(button ~= nil, "the Why window has a Log button")
 			local hits = button and r:Overlaps(button, window) or { "no button" }
 			r:Verdict(#hits == 0, "the button covers nothing: " .. (hits[1] or "clear"))
 			r:Verdict(button and button:GetRight() <= window:GetRight() - 16, "and is inside the window")
