@@ -4270,6 +4270,12 @@ function drive.HookZoom()
 	if type(ns.CallCameraFunction) == "function" then hooksecurefunc(ns, "CallCameraFunction", drive.RouseOurZoom) end
 end
 
+-- A Controls tab's switch flipped before the Shoulder Cam or Controls page was ever built (its hooks
+-- are registered in the page's lazy body): Turning and Wheel apply at once, as the hooks do.
+-- (Once per click: no garbage.)
+function ns.ControlSwitchChanged(key)
+	if key == TURNING_TAB_KEY or key == ns.WHEEL_ZOOM_TAB_KEY then ns.ApplyShoulderCam() end
+end
 function ns.ApplyShoulderCam()
 	if not ns.db then
 		return

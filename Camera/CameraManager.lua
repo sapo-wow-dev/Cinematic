@@ -492,6 +492,9 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 		for prefix, fn in pairs(ns.tabSwitchHooks) do
 			if key:sub(1, #prefix) == prefix then fn(db[key]) end
 		end
+		-- (The hooks are made with the Shoulder Cam and Controls pages' bodies: before either was
+		-- opened, the setting applies from here. B127.)
+		if not ns.tabSwitchHooks[key] and ns.ControlSwitchChanged then ns.ControlSwitchChanged(key) end
 		if ns.RefreshOptions then ns.RefreshOptions() end
 		kit.Refresh()
 	end
