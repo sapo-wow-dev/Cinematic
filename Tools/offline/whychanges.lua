@@ -850,6 +850,33 @@ do
 	Tick()
 	Check("events: camera input stops", Said():find("Camera input stopped", 1, true), Said())
 	ns.IsMouseOnCamera, ns.CameraInputWhy = oldOn, oldWhy
+	-- (Walking and jumping, 2026-12-22.)
+	local oldMoving, oldFalling = ns.playerMoving, IsFalling
+	ns.playerMoving = false
+	local falling = false
+	IsFalling = function() return falling end -- luacheck: ignore 121
+	Tick() -- (settles)
+	local quietBefore = Said()
+	Tick()
+	Check("events: walking and jumping quiet while still", Said() == quietBefore, Said())
+	ns.playerMoving = true
+	Tick()
+	Check("events: you started moving", Said():find("You started moving", 1, true), Said())
+	ns.playerMoving = false
+	Tick()
+	Check("events: you stopped moving", Said():find("You stopped moving", 1, true), Said())
+	falling = true
+	Tick()
+	Check("events: you left the ground", Said():find("You left the ground", 1, true), Said())
+	falling = false
+	Tick()
+	Check("events: you landed", Said():find("You landed", 1, true), Said())
+	local beforeNil = Said()
+	ns.playerMoving = nil
+	Tick()
+	Tick()
+	Check("events: Cameras left out (no moving flag), no moving line", Said() == beforeNil, Said())
+	ns.playerMoving, IsFalling = oldMoving, oldFalling -- luacheck: ignore 121
 	local text = ns.WhyCopyText()
 	Check("events: in Copy log, marked", text:find("  --- Fight started ---", 1, true), text)
 	local _, head = ns.ChangeLog()

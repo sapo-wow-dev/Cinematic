@@ -47,7 +47,7 @@ ns.TestKit.Define({
 		return ("GamePadEnable %s, gamepad UI %s"):format(tostring(GetCVar("GamePadEnable")), tostring(ns.IsGamePadOn and ns.IsGamePadOn()))
 	end,
 	steps = {
-		{ key = "loaded", title = "the new code is what runs", handsOff = true, run = function(r)
+		{ key = "loaded", proven = "camerainputlog run q02e6: passed in game", title = "the new code is what runs", handsOff = true, run = function(r)
 			r:Verdict(type(ns.CameraInputWhy) == "function", "ns.CameraInputWhy exists (the new Camera.lua is loaded)")
 			r:Verdict(type(ns.IsMouseOnCamera) == "function", "ns.IsMouseOnCamera exists (Cameras loaded)")
 			if ns.CameraInputWhy then
@@ -59,7 +59,7 @@ ns.TestKit.Define({
 			r:Verdict(ns.L["Log"] == "Log" or GetLocale() ~= "enUS", "the Log's name reads Log in English")
 			r:Log("version " .. tostring(ns.Version and ns.Version()))
 		end },
-		{ key = "button", title = "the Why window's Log button", handsOff = true, run = function(r)
+		{ key = "button", proven = "camerainputlog run q02e6: passed in game", title = "the Why window's Log button", handsOff = true, run = function(r)
 			ns.ShowWhyWindow()
 			r:Sleep(0.8)
 			local window = _G.CinematicWhyWindow
@@ -77,7 +77,7 @@ ns.TestKit.Define({
 			r:Verdict(title == ns.L["Log"], "its title reads " .. tostring(title))
 			r:Shot("the Why window and the Log", { behind = { window, panel } })
 		end },
-		{ key = "input", title = "camera input lines (hold the right mouse button once)", run = function(r)
+		{ key = "input", proven = "camerainputlog run q02e6: passed in game", title = "camera input lines (hold the right mouse button once)", run = function(r)
 			local _, _, _, panel, w = ns.ChangeLog()
 			if not (w and w.all and panel and panel:IsShown()) then return r:Skip("the Log is not up (step 2 failed)") end
 			if InCombatLockdown() then return r:Skip("in a fight") end
@@ -122,6 +122,32 @@ ns.TestKit.Define({
 				"its line names what counted as input")
 			r:Shot("the Log after the hold", { behind = { panel } })
 			if ns.StopCameraScript then pcall(ns.StopCameraScript) end
+		end },
+		{ key = "walk", title = "walking and jumping lines (walk a few steps and jump once)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			ns.ShowChanges(nil, true, true) -- (the Why window's Log button's call: the Log up on every frame)
+			r:Sleep(0.8)
+			local _, _, _, panel, w = ns.ChangeLog()
+			if not (w and w.all and panel and panel:IsShown()) then return r:Fail("the Log did not open") end
+			if w.paused then return r:Skip("the Log is paused") end
+			r:WaitFor("Stand still for a moment", { handsOff = true, check = function() return not ns.playerMoving end })
+			r:Sleep(1)
+			local before = Said()
+			local moved, jumped = false, false
+			r:WaitFor("Walk a few steps, jump once, then stand still", { check = function()
+				if ns.playerMoving then moved = true end
+				if IsFalling and IsFalling() then jumped = true end
+				return moved and jumped and not ns.playerMoving and not (IsFalling and IsFalling())
+			end })
+			r:Sleep(1.2)
+			local after = Said()
+			r:Log("Log lines before: " .. before)
+			r:Log("Log lines after: " .. after)
+			r:Verdict(after:find("You started moving", 1, true) ~= nil, "the Log has You started moving")
+			r:Verdict(after:find("You stopped moving", 1, true) ~= nil, "the Log has You stopped moving")
+			r:Verdict(after:find("You left the ground", 1, true) ~= nil, "the Log has You left the ground")
+			r:Verdict(after:find("You landed", 1, true) ~= nil, "the Log has You landed")
+			r:Shot("the Log after walking and a jump", { behind = { panel } })
 		end },
 	},
 })
