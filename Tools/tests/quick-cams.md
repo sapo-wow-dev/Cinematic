@@ -1,6 +1,6 @@
 # Quick Cams: test ledger
 Goal: one-off camera moves on a key each or one wheel (dev copy only).
-Code: Dev/QuickCams.lua, Camera/CameraScripts.lua (PlayCameraScript carry, EndCameraScript). Offline: Tools/offline/quickcams.lua.
+Code: Camera/QuickCams.lua, Camera/CameraScripts.lua (PlayCameraScript carry, EndCameraScript). Offline: Tools/offline/quickcams.lua.
 
 ## Questions
 | # | Question | Client | Answer | From |

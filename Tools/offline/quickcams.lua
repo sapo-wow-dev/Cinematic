@@ -587,8 +587,8 @@ Check("picking one saves it and closes", ns.db.quickEmote_back == "WAVE" and not
 	ns.db.quickEmote_back)
 
 local player = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", Install)
-Check("the player copy has none of it", player.QuickCam == nil and player.CreateQuickCamsPage == nil
-	and player.DEFAULTS.quickCams == nil)
+Check("the player copy has it too", player.QuickCam ~= nil and player.CreateQuickCamsPage ~= nil
+	and player.DEFAULTS.quickCams == true)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

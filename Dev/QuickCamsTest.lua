@@ -1,4 +1,4 @@
--- /cine debug quickcams: Quick Cams (Dev/QuickCams.lua) in game. Stand still
+-- /cine debug quickcams: Quick Cams (Camera/QuickCams.lua) in game. Stand still
 -- out of a fight. One thing for you: drag an icon to your bar. Steps:
 --   1 moves  each cam tapped and left: it ends by itself, the zoom comes back
 --            (a shot mid-move); Portrait and Reveal never too close
@@ -108,7 +108,7 @@ ns.TestKit.Define({
 	about = "every quick camera move, the wheel, the page, and one held key",
 	needs = "Stand still out of a fight, camera zoomed about halfway, a free bar spot and a free macro slot",
 	gamepad = false,
-	files = { "Dev/QuickCams.lua", "Camera/CameraScripts.lua" },
+	files = { "Camera/QuickCams.lua", "Camera/CameraScripts.lua" },
 	settings = { "cameraModes", "quickCams", "quickBackKey", "quickSlot_spin", "quickSlot_back", "quickSlot_out",
 		"quickSlot_flyby", "quickSlot_hero", "quickSlot_reveal", "quickSlot_side", "quickSlot_portrait",
 		"quickEmote_portrait", "quickEmote_side" },
@@ -773,7 +773,7 @@ ns.TestKit.Define({
 	about = "action bar icons for the quick cams, pressed with the controller",
 	needs = "Controller in hand, standing still out of a fight, two free spots on your bar and two free macro slots",
 	gamepad = true,
-	files = { "Dev/QuickCams.lua" },
+	files = { "Camera/QuickCams.lua" },
 	settings = { "cameraModes", "quickCams", "quickSlot_spin", "quickSlot_back" },
 	putBack = function(extra)
 		if ns.StopCameraScript then ns.StopCameraScript() end

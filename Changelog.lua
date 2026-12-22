@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-21", page = "Quick Cams", title = "Quick Cams",
+		text = "One-off camera moves on a key each, or all on one wheel or controller macro: Spin, Look back, " ..
+			"Zoom out, Turnaround, Hero shot, Reveal, Side view and Portrait. Set them up on the Quick Cams page." },
 	{ date = "2026-12-21", page = "Shoulder Cam", title = "Action Zoom",
 		text = "A new Wheel Zoom style where each scroll takes the camera to the next set distance, so you can't " ..
 			"zoom all the way out by accident." },

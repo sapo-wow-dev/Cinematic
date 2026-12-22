@@ -249,7 +249,7 @@ local function PerformEmote(token)
 		pcall(DoEmote, token)
 	end
 end
--- A quick cam's emote (Dev/QuickCams.lua), at no one. Part of the shot: no
+-- A quick cam's emote (Camera/QuickCams.lua), at no one. Part of the shot: no
 -- Sit or Dance camera of its own.
 function ns.CamEmote(token)
 	if DoEmote then

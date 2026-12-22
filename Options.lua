@@ -5336,7 +5336,7 @@ do
 			{ "Camera Scripts", "Interface\\Icons\\INV_Scroll_05", label = "Scripts", section = "Cameras" }, -- (CameraScriptsPage.lua)
 			{ "My Shots", "Interface\\Icons\\INV_Misc_Spyglass_02", section = "Cameras" }, -- (ShotsPage.lua)
 			-- (In no section, so its line comes after Auto Cams'.)
-			{ "Quick Cams", "Interface\\Icons\\Ability_Whirlwind", dev = true }, -- (Dev/QuickCams.lua)
+			{ "Quick Cams", "Interface\\Icons\\Ability_Whirlwind" }, -- (Camera/QuickCams.lua)
 			-- (Camera Settings: the Dev hub's since 2026-12-09, so the Camera hub
 			-- shows what players see.)
 		} },
@@ -29555,7 +29555,7 @@ ns.OnLanguage(function()
 		ns.CreateMinimapCopyPage(ns.lowHealthKit)
 		Lap("CreateMinimapCopyPage")
 	end
-	if ns.isDev and ns.CreateQuickCamsPage then -- (QuickCams.lua: the Camera hub)
+	if ns.CreateQuickCamsPage then -- (QuickCams.lua: the Camera hub)
 		ns.CreateQuickCamsPage(ns.lowHealthKit)
 		Lap("CreateQuickCamsPage")
 	end

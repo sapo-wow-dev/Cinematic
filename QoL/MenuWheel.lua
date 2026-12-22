@@ -23,7 +23,7 @@ local L = ns.L
 
 -- Where the game's gamepad wheel puts things (place 1 east, the rest
 -- counter-clockwise), outside the module: Quick Cams' wheel reads them too
--- (Dev/QuickCams.lua).
+-- (Camera/QuickCams.lua).
 -- Each place's middle from the art's: the game's (the diagonals' 112 is its
 -- own number, not 150 at 45 degrees). Its icon sits PAD_PULL toward the
 -- middle from there, and that pull is scaled by the icon's own fit (57 over

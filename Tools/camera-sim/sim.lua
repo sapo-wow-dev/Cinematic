@@ -313,7 +313,7 @@ for _, fps in ipairs({ 30, 144 }) do
 	end
 end
 
--- Every quick cam as Dev/QuickCams.lua builds it (the copies above are not
+-- Every quick cam as Camera/QuickCams.lua builds it (the copies above are not
 -- it: Hero shot's stopped turning and then zoomed back standing still, and they
 -- passed). Each axis's moving spells are noted: sim.lua forever real
 for _, fps in ipairs({ 30, 144 }) do

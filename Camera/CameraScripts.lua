@@ -3109,7 +3109,7 @@ local function Finish(why)
 	local quick = run.script.quick and run.script
 	run = nil
 	ns.zoomWhileSteering[WHO] = nil
-	-- (Its emote ends with it: Dev/QuickCams.lua.)
+	-- (Its emote ends with it: Camera/QuickCams.lua.)
 	if quick and ns.QuickCamEnded then ns.QuickCamEnded(quick) end
 	if trigger and ns.EndCustomKeyScene then ns.EndCustomKeyScene(trigger) end
 end
@@ -3927,7 +3927,7 @@ end
 -- A script playing its steps whose Your camera input rule ends it (Stop or
 -- Put back): a quick click on the world isn't that (Camera.lua's
 -- IsMouseOnCamera). The seconds a press is held before it counts (false: at
--- once). A quick cam (Dev/QuickCams.lua) waits less, on its way back too: a
+-- once). A quick cam (Camera/QuickCams.lua) waits less, on its way back too: a
 -- short drag is you adjusting the view.
 function ns.ScriptEndsOnCamera()
 	if not run then return false end
@@ -3939,7 +3939,7 @@ end
 
 -- Plays a script now, from its page or a command. False and why if it can't.
 -- (carry: the one playing's turn and tilt handed to this one, so its Put back
--- undoes both: a quick cam over another, Dev/QuickCams.lua.)
+-- undoes both: a quick cam over another, Camera/QuickCams.lua.)
 function ns.PlayCameraScript(script, carry)
 	if not ns.db.enabled then return false, L["Cinematic is off (/cine on turns it on)"] end
 	if ns.IsSuspended() then return false, L["Cinematic is stopped for this session: /cine resume starts it again."] end

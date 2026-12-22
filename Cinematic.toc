@@ -183,6 +183,7 @@ Camera\CameraTriggerEditor.lua
 Camera\TriggersPage.lua
 Camera\ShotsPage.lua
 Camera\CameraScripts.lua
+Camera\QuickCams.lua
 Visions\QuestTalk.lua
 Visions\TalkingHeads.lua
 Camera\CameraTests.lua

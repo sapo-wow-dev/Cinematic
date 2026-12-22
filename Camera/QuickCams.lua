@@ -1,4 +1,4 @@
--- Cinematic: Quick Cams (dev copy only, CinematicDev.toc). One-off camera
+-- Cinematic: Quick Cams. One-off camera
 -- moves on a key each, or all on one wheel: Spin, Look back, Zoom out,
 -- Turnaround (id flyby), Hero shot, Reveal, Side view and
 -- Portrait. Each is a small camera script played by

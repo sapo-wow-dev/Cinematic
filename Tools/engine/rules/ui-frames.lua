@@ -1970,7 +1970,7 @@ return {
     status = "tested",
     tested = "2026-12-20",
     proof = "test queue qf578 (sticks heard: Camera Right; the user: the camera stayed still), Blizzard InputAxisBinding.lua",
-    source = "Dev/QuickCams.lua",
+    source = "Camera/QuickCams.lua",
   },
   {
     id = "forever.gamepad.override-takes-chord",
