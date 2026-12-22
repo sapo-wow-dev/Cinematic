@@ -9338,7 +9338,6 @@ L["Triumph"] = "凯旋"
 L["A picture in its own colors: red with a dark outline on a flat black band."] = "使用其专属颜色的画面：扁平黑色条带上带深色描边的红色。"
 L["Its cards on or off, and where each shows."] = "其卡片的开关，以及每张卡片的显示位置。"
 L["Its own settings over its card type: %s."] = "其自身设置覆盖其卡片类型的设置：%s。"
-L["Its usual card, in its own look (the Style tab)."] = "其通常的卡片，使用其专属外观（风格标签页）。"
 L["No card after fights shorter than this. Set to 0 for every fight."] = "短于此时长的战斗后不显示卡片。设为0则每场战斗都显示。"
 L["No new Zone or Subzone card for this long after one. Set to 0 to show one every time."] = "显示区域或子区域卡片后的这段时间内不再显示新的。设为0则每次都显示。"
 L["Puts all your changes to this card type back to the defaults."] = "把你对此卡片类型的所有更改恢复为默认值。"
@@ -11799,3 +11798,201 @@ L["Type [secs:15] after a word: true once it has held for 15 seconds."] = "在�
 L["its dungeon quest tracker windows"] = "其地下城任务追踪窗口"
 L["its dungeon run tracker"] = "其地下城进程追踪器"
 L["the dropdowns have no [secs:n]"] = "下拉列表不支持 [secs:n]"
+
+-- Camera/ShoulderCam.lua
+L["%s is zooming the camera, so Wheel Zoom stays off while it's loaded. These settings do nothing until it's off."] = "%s 正在控制镜头缩放，因此它加载期间滚轮缩放保持关闭。在其关闭之前，这些设置不起作用。"
+L["A scroll goes to the next stop, and the one after waits."] = "滚动一次移到下一档，之后的滚动需等待。"
+L["Action"] = "动作"
+L["Click to turn this stop off or on."] = "点击以开启或关闭此档位。"
+L["Drag to set how far this stop is. Click to turn it off or on."] = "拖动以设置此档位的距离。点击以开启或关闭。"
+L["Every notch of the wheel zooms a little."] = "滚轮每滚一格缩放一点。"
+L["First person"] = "第一人称"
+L["Higher zooms farther and faster when you scroll quickly. A single scroll stays fine. At Off (1 or less), the game's own."] = "数值越高，快速滚动时缩放越远越快。单次滚动保持精细。设为关闭（1 或更低）时使用游戏自带缩放。"
+L["How fast the camera gets to the next stop."] = "镜头移到下一档的速度。"
+L["How long before another scroll the same way moves on again."] = "再向同一方向滚动，需隔多久才会再次前进。"
+L["Max"] = "最大"
+L["Stops"] = "档位"
+
+-- Dev/BoatCardsTest.lua, Visions/BoatRide.lua
+L["Zeppelin to"] = "飞艇前往"
+L["Zeppelins to"] = "飞艇前往"
+
+-- Dev/CheckupFixesTest.lua, Visions/CardsPage.lua
+L["Reset (%d)"] = "重置 (%d)"
+
+-- Dev/GroupCardsTest.lua
+L["Use Raid-Style Party Frames"] = "使用团队风格的小队框体"
+
+-- Dev/GroupCardsTest.lua, Options.lua
+L["Showing now: %s"] = "当前显示：%s"
+
+-- Dev/QuestFocusTest.lua, Options.lua
+L["Include untracked quests"] = "包含未追踪的任务"
+L["Other quests in quest tracker"] = "任务追踪中的其他任务"
+L["Start collapsed"] = "默认折叠"
+
+-- Dev/RollLookTest.lua, Style/RollStyle.lua, Visions/RollWindow.lua
+L["Try it"] = "试试看"
+
+-- Options.lua
+L["A section at the bottom lists the quests you aren't tracking."] = "底部有一个分区，列出你未追踪的任务。"
+L["Names, role icons and the other things drawn on each frame."] = "每个框体上绘制的名字、职责图标和其他内容。"
+L["Only while the minimap is faded."] = "仅在小地图淡出时。"
+L["Parts: drawn by %s, set them there."] = "部件：由 %s 绘制，请在那里设置。"
+L["Raid-style party frames use the Raid rows, and have none of their own."] = "团队风格的小队框体使用团队的行设置，没有自己的行。"
+L["Searches also list quests you aren't tracking."] = "搜索也会列出你未追踪的任务。"
+L["Settings for raid-style party frames"] = "团队风格小队框体的设置"
+L["Settings for the old-style party frames"] = "旧式小队框体的设置"
+L["Share data with other Cinematic players"] = "与其他 Cinematic 玩家分享数据"
+L["The quest areas on the minimap. The game's tracking menu leaves this out."] = "小地图上的任务区域。游戏自带的追踪菜单中没有此项。"
+L["The section shows only its header until you click it."] = "该分区在点击前只显示标题。"
+L["This turns %s off: your quest areas leave the minimap. You can turn it back on here."] = "这会关闭 %s：你的任务区域将从小地图上消失。你可以在此重新开启。"
+L["This turns %s on: your quest areas show on the minimap."] = "这会开启 %s：你的任务区域将显示在小地图上。"
+L["Use the Raid rows"] = "使用团队的行设置"
+
+-- Profiles/Layouts.lua
+L["the %s profile's Hover Groups are now %s"] = "%s 配置文件的鼠标悬停分组现在为：%s"
+
+-- QoL/WheelsPage.lua
+L["Gamepad menu look"] = "手柄菜单外观"
+L["The gamepad menu's art and pages (mouse wheel)."] = "手柄菜单的图案和页面（鼠标滚轮）。"
+
+-- Style/RollStyle.lua
+L["A dark card you can change below."] = "深色卡片，可在下方修改。"
+L["All rolls"] = "所有掷骰"
+L["Always show items I need"] = "始终显示我需要的物品"
+L["Always show my roll"] = "始终显示我的掷骰"
+L["Cards at once"] = "同时显示的卡片数"
+L["Cards on"] = "卡片显示于"
+L["Hide Greed once someone needs"] = "有人选择需求后隐藏贪婪"
+L["Holds sample cards on your screen to drag into place, till you press Done."] = "在屏幕上显示示例卡片供你拖动到位，直到你点击“完成”。"
+L["Looks like part of the game's loot roll window."] = "看起来像游戏拾取掷骰窗口的一部分。"
+L["More rules for this quality."] = "此品质的更多规则。"
+L["Only items I can use"] = "仅显示我能使用的物品"
+L["Picks shown as"] = "选择显示为"
+L["Plain"] = "简洁"
+L["Players listed"] = "列出的玩家数"
+L["Plays sample rolls on your screen until you press it again."] = "在屏幕上播放示例掷骰，直到你再次点击。"
+L["Roll numbers"] = "掷骰点数"
+L["Show who passed"] = "显示谁放弃了"
+L["Step aside for other loot addons"] = "为其他拾取插件让路"
+L["Top only"] = "仅最高者"
+L["Winner color"] = "获胜者颜色"
+
+-- Support/EnhanceQoLTracker.lua
+L["EnhanceQoL's objective tracker fades with the Quest tracker row and shows just that quest."] = "EnhanceQoL 的目标追踪器随“任务追踪”行淡出，并只显示该任务。"
+
+-- Support/Pathlab.lua
+L["Only there when its arrow is set to Free. On the PathLab icon, the arrow is part of the services bar."] = "仅当其箭头设为“自由”时才有。在 PathLab 图标上，箭头属于服务栏的一部分。"
+L["its bar of services (repair, inn, trainer...) and its icon"] = "其服务栏（修理、旅店、训练师……）和图标"
+L["its box with the route text and time to goal"] = "其路线文字和到达时间的框"
+L["its free direction arrow"] = "其自由方向箭头"
+
+-- UI/GroupFrames.lua
+L["%s frames"] = "%s框体"
+L["Close Edit Mode first, then change it here."] = "请先关闭编辑模式，再在此处更改。"
+L["Edit Mode has it saved. It shows after a reload."] = "编辑模式中已保存此设置。重新加载后生效。"
+L["Heal Vision also sets these frames' opacity"] = "Heal Vision 也会设置这些框体的不透明度"
+L["No known frames show your group"] = "没有已知的框体显示你的队伍"
+L["Opens Heal Vision."] = "打开 Heal Vision。"
+L["Raid style"] = "团队风格"
+L["Shared"] = "共用"
+L["Shared: your party follows the raid's rows. Separate: your party has rows of its own."] = "共用：你的小队沿用团队的行设置。分开：你的小队有自己的行设置。"
+L["The game didn't take it."] = "游戏没有接受此更改。"
+L["The game keeps raid-style party frames on while its gamepad interface is on."] = "游戏在手柄界面开启时会保持团队风格的小队框体开启。"
+L["The game's own setting for how your party is drawn. Changing it asks first."] = "游戏自带的队伍显示方式设置。更改前会先询问。"
+L["This client has no such setting."] = "此客户端没有这个设置。"
+L["This turns the game's Use Raid-Style Party Frames off, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."] = "这会在游戏自带的编辑模式中，为你正在使用的布局关闭“使用团队风格的小队框体”。你可以在此处或编辑模式中改回来。"
+L["This turns the game's Use Raid-Style Party Frames on, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."] = "这会在游戏自带的编辑模式中，为你正在使用的布局开启“使用团队风格的小队框体”。你可以在此处或编辑模式中改回来。"
+L["Your Edit Mode layout has no such setting."] = "你的编辑模式布局没有这个设置。"
+L["Your Edit Mode layout is one of the game's own, which can't be changed. Make your own layout in Edit Mode first."] = "你的编辑模式布局是游戏自带的布局，无法更改。请先在编辑模式中创建你自己的布局。"
+
+-- UI/QuestSearch.lua
+L["Not tracked"] = "未追踪"
+L["Other quests"] = "其他任务"
+
+-- Visions/BoatRide.lua
+L["Airship to"] = "飞艇前往"
+L["Boat to"] = "船前往"
+L["Boats to"] = "船前往"
+L["Booty Bay, Stranglethorn Vale"] = "藏宝海湾，荆棘谷"
+L["Dock for"] = "码头："
+L["Heading to"] = "前往"
+L["Sailing to"] = "驶往"
+L["about"] = "约"
+L["here in %s"] = "%s后到达"
+L["leaves in %s"] = "%s后出发"
+
+-- Visions/CardMoments.lua, Visions/FlightLine.lua
+L["<1 min"] = "<1 分钟"
+
+-- Visions/CardsPage.lua
+L["%d rules"] = "%d 条规则"
+L["1 rule"] = "1 条规则"
+L["A change below is for every card of this type, lit in the list. A card keeps what it was given of its own."] = "下方的更改适用于此类型的每张卡片（在列表中高亮显示）。卡片会保留它自己单独设置的内容。"
+L["A change below is this card's alone."] = "下方的更改仅适用于这张卡片。"
+L["All %s cards (%d)"] = "所有%s卡片（%d）"
+L["All cards"] = "所有卡片"
+L["Changed for some of these cards; click to reset it for all."] = "其中部分卡片已更改；点击可为全部重置。"
+L["Count down at the dock"] = "在码头倒计时"
+L["Default spot"] = "默认位置"
+L["Drag the card where you want it."] = "将卡片拖到你想要的位置。"
+L["Fine-tune"] = "微调"
+L["How tall the words are with no letterbox up."] = "没有宽银幕黑边时文字的高度。"
+L["Item quality"] = "物品品质"
+L["Its usual card, in its own look."] = "其通常的卡片，使用其专属外观。"
+L["Keep these lines out of chat"] = "不在聊天中显示这些信息"
+L["More colors"] = "更多颜色"
+L["Move the card"] = "移动卡片"
+L["No bar size"] = "无条尺寸"
+L["No cards"] = "没有卡片"
+L["Off, the card doesn't show."] = "关闭时，卡片不显示。"
+L["Off, the card looks like its card type, whatever it was given of its own."] = "关闭时，卡片外观与其卡片类型一致，不管它自己单独设置了什么。"
+L["Off, the card plays no sound."] = "关闭时，卡片不播放声音。"
+L["One small card that says what you gained, once you're done."] = "一张小卡片，在你完成后说明你获得了什么。"
+L["Only this card"] = "仅此卡片"
+L["Opens the group: its settings change every card in it."] = "打开该分组：其设置会更改组内的每张卡片。"
+L["Options"] = "选项"
+L["Puts the settings changed here back: this card's own, or your changes to its card type."] = "恢复在此更改的设置：这张卡片自己的设置，或你对其卡片类型所做的更改。"
+L["Same spot, no bar"] = "位置不变，无条"
+L["Settings of its own"] = "专属设置"
+L["Show a line as you sail"] = "航行时显示一条线"
+L["Show only one group or card type."] = "仅显示一个分组或卡片类型。"
+L["Shows a line that fills up on the way, once you've made the crossing before."] = "显示一条随旅程逐渐填满的线，前提是你之前走过这条航线。"
+L["Shows at a dock when its boat or zeppelin arrives or leaves, once you've ridden that line."] = "当其船只或飞艇到达或出发时，在码头显示，前提是你之前乘坐过这条航线。"
+L["Small color"] = "小字颜色"
+L["Small font"] = "小字字体"
+L["Small size"] = "小字大小"
+L["The chat lines for what the card shows aren't printed."] = "不会输出与卡片内容对应的聊天信息。"
+L["The game's color picker, for any other color."] = "游戏自带的取色器，可选其他任意颜色。"
+L["The line goes where the Flight departure card's does, with its time format."] = "这条线显示在起飞卡片的位置，并使用其时间格式。"
+L["The lowest quality of the items it shows."] = "其显示物品的最低品质。"
+L["The preview plays the next card of the group."] = "预览会播放该分组的下一张卡片。"
+L["The words show where the bar would be, without a bar."] = "文字显示在条应在的位置，但不显示条。"
+L["The words' font, for every card type."] = "文字字体，适用于每种卡片类型。"
+L["To get times from other players, see General, Share data with other Cinematic players."] = "要获取其他玩家的时间，请参阅“常规”中的“与其他 Cinematic 玩家分享数据”。"
+L["Turns every card in the group on or off."] = "开启或关闭该分组中的每张卡片。"
+L["What's for every card."] = "适用于每张卡片的内容。"
+L["Where and when the card shows. Click to change."] = "卡片在何处、何时显示。点击以更改。"
+L["\"2 min\", rounded, then \"<1 min\"."] = "四舍五入显示“2 分钟”，然后是“<1 分钟”。"
+
+-- Visions/CardsPage.lua, Visions/GainsCard.lua
+L["Gains"] = "收获"
+L["Skinning"] = "剥皮"
+
+-- Visions/GainsCard.lua
+L["+%d more"] = "还有 +%d"
+L["Crafted"] = "制作"
+L["Fished"] = "钓到"
+L["Found"] = "找到"
+L["Gained"] = "获得"
+L["Gathered"] = "采集"
+L["Linen Cloth"] = "亚麻布"
+L["Loot"] = "战利品"
+L["Mined"] = "挖到"
+L["Sold"] = "出售"
+L["Trade"] = "交易"
+L["Wolfhide Gloves"] = "狼皮手套"
+
+-- Visions/GainsCard.lua, Visions/RollWindow.lua
+L["Drag me"] = "拖动我"

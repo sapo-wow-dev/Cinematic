@@ -17,10 +17,14 @@ ns.CHANGELOG_FEATURES = {
 	{ date = "2026-12-21", page = "Shoulder Cam", title = "Action Zoom",
 		text = "A new Wheel Zoom style where each scroll takes the camera to the next set distance, so you can't " ..
 			"zoom all the way out by accident." },
-	{ date = "2026-12-21", page = "Card Gains", title = "Gains card",
+	{ date = "2026-12-21", page = "Card Vision", client = "forever", title = "Boat cards",
+		text = "Boats and zeppelins get cards: a countdown at the dock, a card when you set off and one when you " ..
+			"arrive. On to start for new installs; if you had Cinematic before, turn them on on Card Vision. " ..
+			"Share data on General can send when a boat left to your guild and party, and take theirs." },
+	{ date = "2026-12-21", page = "Card Vision", title = "Gains card",
 		text = "One line at the bottom of the screen sums up what you got once you're done: loot, money, skill, " ..
 			"reputation and experience. On to start for new installs, with money, skill gains and reputation ticked; " ..
-			"if you had Cinematic before, turn it on on its Card Gains page." },
+			"if you had Cinematic before, turn it on on Card Vision." },
 	{ date = "2026-12-19", page = "Addon Support", client = "forever", title = "DungeonJournal support",
 		text = "DungeonJournal's quest trackers, run tracker and arrow now hide in CineMode, each with its own row on " ..
 			"the Addons page." },

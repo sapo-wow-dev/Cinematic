@@ -9339,7 +9339,6 @@ L["Triumph"] = "Триумф"
 L["A picture in its own colors: red with a dark outline on a flat black band."] = "Рисунок в своих цветах: красный с темным контуром на плоской черной ленте."
 L["Its cards on or off, and where each shows."] = "Его карточки вкл. или выкл. и где видна каждая."
 L["Its own settings over its card type: %s."] = "Свои настройки поверх типа карточки: %s."
-L["Its usual card, in its own look (the Style tab)."] = "Его обычная карточка в своем виде (вкладка «Стиль»)."
 L["No card after fights shorter than this. Set to 0 for every fight."] = "Без карточки после боев короче этого. 0 — после каждого боя."
 L["No new Zone or Subzone card for this long after one. Set to 0 to show one every time."] = "Нет новой карточки зоны или подзоны столько времени после предыдущей. 0 — показывать каждый раз."
 L["Puts all your changes to this card type back to the defaults."] = "Возвращает все ваши изменения этого типа карточек по умолчанию."
@@ -11800,3 +11799,201 @@ L["Type [secs:15] after a word: true once it has held for 15 seconds."] = "До�
 L["its dungeon quest tracker windows"] = "ее окна отслеживания заданий подземелий"
 L["its dungeon run tracker"] = "ее трекер прохождения подземелья"
 L["the dropdowns have no [secs:n]"] = "в выпадающих списках нет [secs:n]"
+
+-- Camera/ShoulderCam.lua
+L["%s is zooming the camera, so Wheel Zoom stays off while it's loaded. These settings do nothing until it's off."] = "%s управляет зумом камеры, поэтому «Зум колесом» остается выключенным, пока он загружен. Эти настройки ничего не делают, пока он не выключен."
+L["A scroll goes to the next stop, and the one after waits."] = "Один щелчок колеса переводит к следующей остановке, а следующий щелчок ждет."
+L["Action"] = "Действие"
+L["Click to turn this stop off or on."] = "Нажмите, чтобы включить или выключить эту остановку."
+L["Drag to set how far this stop is. Click to turn it off or on."] = "Перетащите, чтобы задать расстояние до этой остановки. Нажмите, чтобы включить или выключить ее."
+L["Every notch of the wheel zooms a little."] = "Каждый щелчок колеса немного меняет масштаб."
+L["First person"] = "От первого лица"
+L["Higher zooms farther and faster when you scroll quickly. A single scroll stays fine. At Off (1 or less), the game's own."] = "Чем выше значение, тем дальше и быстрее зум при быстрой прокрутке. Одиночный щелчок остается точным. При значении «Выкл.» (1 или меньше) работает стандартный зум игры."
+L["How fast the camera gets to the next stop."] = "Как быстро камера доходит до следующей остановки."
+L["How long before another scroll the same way moves on again."] = "Через какое время еще один щелчок в ту же сторону снова переместит камеру дальше."
+L["Max"] = "Макс."
+L["Stops"] = "Остановки"
+
+-- Dev/BoatCardsTest.lua, Visions/BoatRide.lua
+L["Zeppelin to"] = "Дирижабль в"
+L["Zeppelins to"] = "Дирижабли в"
+
+-- Dev/CheckupFixesTest.lua, Visions/CardsPage.lua
+L["Reset (%d)"] = "Сбросить (%d)"
+
+-- Dev/GroupCardsTest.lua
+L["Use Raid-Style Party Frames"] = "Использовать рамки группы в стиле рейда"
+
+-- Dev/GroupCardsTest.lua, Options.lua
+L["Showing now: %s"] = "Сейчас показано: %s"
+
+-- Dev/QuestFocusTest.lua, Options.lua
+L["Include untracked quests"] = "Включать неотслеживаемые задания"
+L["Other quests in quest tracker"] = "Другие задания в списке заданий"
+L["Start collapsed"] = "Свернуто при запуске"
+
+-- Dev/RollLookTest.lua, Style/RollStyle.lua, Visions/RollWindow.lua
+L["Try it"] = "Попробовать"
+
+-- Options.lua
+L["A section at the bottom lists the quests you aren't tracking."] = "Раздел внизу перечисляет задания, которые вы не отслеживаете."
+L["Names, role icons and the other things drawn on each frame."] = "Имена, значки ролей и другие элементы, отображаемые на каждой рамке."
+L["Only while the minimap is faded."] = "Только пока миникарта скрыта."
+L["Parts: drawn by %s, set them there."] = "Элементы: рисуются %s, настраивайте их там."
+L["Raid-style party frames use the Raid rows, and have none of their own."] = "Рамки группы в стиле рейда используют ряды рейда и не имеют своих."
+L["Searches also list quests you aren't tracking."] = "Поиск также показывает задания, которые вы не отслеживаете."
+L["Settings for raid-style party frames"] = "Настройки рамок группы в стиле рейда"
+L["Settings for the old-style party frames"] = "Настройки рамок группы в старом стиле"
+L["Share data with other Cinematic players"] = "Делиться данными с другими игроками Cinematic"
+L["The quest areas on the minimap. The game's tracking menu leaves this out."] = "Области заданий на миникарте. В меню отслеживания игры этого пункта нет."
+L["The section shows only its header until you click it."] = "Раздел показывает только заголовок, пока вы не нажмете на него."
+L["This turns %s off: your quest areas leave the minimap. You can turn it back on here."] = "Это выключит %s: области заданий исчезнут с миникарты. Вы можете снова включить это здесь."
+L["This turns %s on: your quest areas show on the minimap."] = "Это включит %s: области заданий появятся на миникарте."
+L["Use the Raid rows"] = "Использовать ряды рейда"
+
+-- Profiles/Layouts.lua
+L["the %s profile's Hover Groups are now %s"] = "группы наведения профиля %s теперь: %s"
+
+-- QoL/WheelsPage.lua
+L["Gamepad menu look"] = "Вид меню геймпада"
+L["The gamepad menu's art and pages (mouse wheel)."] = "Оформление и страницы меню геймпада (колесо мыши)."
+
+-- Style/RollStyle.lua
+L["A dark card you can change below."] = "Темная карточка, которую можно изменить ниже."
+L["All rolls"] = "Все броски"
+L["Always show items I need"] = "Всегда показывать нужные мне предметы"
+L["Always show my roll"] = "Всегда показывать мой бросок"
+L["Cards at once"] = "Карточек одновременно"
+L["Cards on"] = "Карточки для"
+L["Hide Greed once someone needs"] = "Скрывать «Не откажусь», когда кто-то выбрал «Нужно»"
+L["Holds sample cards on your screen to drag into place, till you press Done."] = "Показывает на экране образцы карточек, чтобы перетащить их на место, пока вы не нажмете «Готово»."
+L["Looks like part of the game's loot roll window."] = "Выглядит как часть окна розыгрыша добычи игры."
+L["More rules for this quality."] = "Больше правил для этого качества."
+L["Only items I can use"] = "Только предметы, которые я могу использовать"
+L["Picks shown as"] = "Выборы показаны как"
+L["Plain"] = "Простой"
+L["Players listed"] = "Игроков в списке"
+L["Plays sample rolls on your screen until you press it again."] = "Показывает на экране образцы бросков, пока вы не нажмете еще раз."
+L["Roll numbers"] = "Числа бросков"
+L["Show who passed"] = "Показывать, кто отказался"
+L["Step aside for other loot addons"] = "Уступать место другим аддонам добычи"
+L["Top only"] = "Только лучший"
+L["Winner color"] = "Цвет победителя"
+
+-- Support/EnhanceQoLTracker.lua
+L["EnhanceQoL's objective tracker fades with the Quest tracker row and shows just that quest."] = "Трекер целей EnhanceQoL гаснет вместе с рядом «Список заданий» и показывает только это задание."
+
+-- Support/Pathlab.lua
+L["Only there when its arrow is set to Free. On the PathLab icon, the arrow is part of the services bar."] = "Есть, только когда его стрелка установлена на «Свободная». На значке PathLab стрелка входит в панель служб."
+L["its bar of services (repair, inn, trainer...) and its icon"] = "его панель служб (ремонт, таверна, тренер...) и значок"
+L["its box with the route text and time to goal"] = "его окно с текстом маршрута и временем до цели"
+L["its free direction arrow"] = "его свободная стрелка направления"
+
+-- UI/GroupFrames.lua
+L["%s frames"] = "Рамки: %s"
+L["Close Edit Mode first, then change it here."] = "Сначала закройте Редактор режимов, затем измените это здесь."
+L["Edit Mode has it saved. It shows after a reload."] = "Это сохранено в Редакторе режимов. Появится после перезагрузки интерфейса."
+L["Heal Vision also sets these frames' opacity"] = "Heal Vision также задает прозрачность этих рамок"
+L["No known frames show your group"] = "Ни одна известная рамка не показывает вашу группу"
+L["Opens Heal Vision."] = "Открывает Heal Vision."
+L["Raid style"] = "Стиль рейда"
+L["Shared"] = "Общие"
+L["Shared: your party follows the raid's rows. Separate: your party has rows of its own."] = "Общие: ваша группа следует рядам рейда. Раздельно: у вашей группы свои ряды."
+L["The game didn't take it."] = "Игра не приняла это."
+L["The game keeps raid-style party frames on while its gamepad interface is on."] = "Игра оставляет рамки группы в стиле рейда включенными, пока включен интерфейс геймпада."
+L["The game's own setting for how your party is drawn. Changing it asks first."] = "Собственная настройка игры для отображения вашей группы. Перед изменением будет запрос."
+L["This client has no such setting."] = "В этом клиенте нет такой настройки."
+L["This turns the game's Use Raid-Style Party Frames off, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."] = "Это выключит параметр игры «Использовать рамки группы в стиле рейда» в Редакторе режимов для используемой вами раскладки. Вернуть его можно здесь или в Редакторе режимов."
+L["This turns the game's Use Raid-Style Party Frames on, in the game's own Edit Mode, for the layout you are using. You can change it back here or in Edit Mode."] = "Это включит параметр игры «Использовать рамки группы в стиле рейда» в Редакторе режимов для используемой вами раскладки. Вернуть его можно здесь или в Редакторе режимов."
+L["Your Edit Mode layout has no such setting."] = "В вашей раскладке Редактора режимов нет такой настройки."
+L["Your Edit Mode layout is one of the game's own, which can't be changed. Make your own layout in Edit Mode first."] = "Ваша раскладка Редактора режимов — одна из встроенных игровых, ее нельзя изменить. Сначала создайте свою раскладку в Редакторе режимов."
+
+-- UI/QuestSearch.lua
+L["Not tracked"] = "Не отслеживается"
+L["Other quests"] = "Другие задания"
+
+-- Visions/BoatRide.lua
+L["Airship to"] = "Дирижабль в"
+L["Boat to"] = "Корабль в"
+L["Boats to"] = "Корабли в"
+L["Booty Bay, Stranglethorn Vale"] = "Пиратская бухта, Тернистая долина"
+L["Dock for"] = "Причал для"
+L["Heading to"] = "Направляемся в"
+L["Sailing to"] = "Плывем в"
+L["about"] = "около"
+L["here in %s"] = "здесь через %s"
+L["leaves in %s"] = "отбывает через %s"
+
+-- Visions/CardMoments.lua, Visions/FlightLine.lua
+L["<1 min"] = "<1 мин"
+
+-- Visions/CardsPage.lua
+L["%d rules"] = "Правил: %d"
+L["1 rule"] = "1 правило"
+L["A change below is for every card of this type, lit in the list. A card keeps what it was given of its own."] = "Изменение ниже действует для каждой карточки этого типа, подсвеченной в списке. Карточка сохраняет то, что было задано для нее отдельно."
+L["A change below is this card's alone."] = "Изменение ниже действует только для этой карточки."
+L["All %s cards (%d)"] = "Все карточки «%s» (%d)"
+L["All cards"] = "Все карточки"
+L["Changed for some of these cards; click to reset it for all."] = "Изменено для некоторых из этих карточек; нажмите, чтобы сбросить для всех."
+L["Count down at the dock"] = "Обратный отсчет у причала"
+L["Default spot"] = "Место по умолчанию"
+L["Drag the card where you want it."] = "Перетащите карточку в нужное место."
+L["Fine-tune"] = "Тонкая настройка"
+L["How tall the words are with no letterbox up."] = "Высота текста, когда полосы не показаны."
+L["Item quality"] = "Качество предмета"
+L["Its usual card, in its own look."] = "Его обычная карточка в своем виде."
+L["Keep these lines out of chat"] = "Не выводить эти строки в чат"
+L["More colors"] = "Больше цветов"
+L["Move the card"] = "Переместить карточку"
+L["No bar size"] = "Без размера полосы"
+L["No cards"] = "Нет карточек"
+L["Off, the card doesn't show."] = "Выкл.: карточка не показывается."
+L["Off, the card looks like its card type, whatever it was given of its own."] = "Выкл.: карточка выглядит как ее тип карточки, независимо от того, что было задано для нее отдельно."
+L["Off, the card plays no sound."] = "Выкл.: карточка не воспроизводит звук."
+L["One small card that says what you gained, once you're done."] = "Одна небольшая карточка, которая показывает, что вы получили, когда закончите."
+L["Only this card"] = "Только эта карточка"
+L["Opens the group: its settings change every card in it."] = "Открывает группу: ее настройки меняют каждую карточку в ней."
+L["Options"] = "Параметры"
+L["Puts the settings changed here back: this card's own, or your changes to its card type."] = "Возвращает измененные здесь настройки: собственные настройки этой карточки или ваши изменения ее типа карточки."
+L["Same spot, no bar"] = "То же место, без полосы"
+L["Settings of its own"] = "Собственные настройки"
+L["Show a line as you sail"] = "Показывать линию во время плавания"
+L["Show only one group or card type."] = "Показать только одну группу или тип карточки."
+L["Shows a line that fills up on the way, once you've made the crossing before."] = "Показывает линию, которая заполняется по пути, если вы уже совершали это плавание."
+L["Shows at a dock when its boat or zeppelin arrives or leaves, once you've ridden that line."] = "Показывается у причала, когда прибывает или отправляется его корабль или дирижабль, если вы уже ездили по этой линии."
+L["Small color"] = "Цвет мелкого текста"
+L["Small font"] = "Шрифт мелкого текста"
+L["Small size"] = "Размер мелкого текста"
+L["The chat lines for what the card shows aren't printed."] = "Строки чата о том, что показывает карточка, не выводятся."
+L["The game's color picker, for any other color."] = "Палитра цветов игры, для любого другого цвета."
+L["The line goes where the Flight departure card's does, with its time format."] = "Линия располагается там же, где у карточки вылета, и использует ее формат времени."
+L["The lowest quality of the items it shows."] = "Минимальное качество показываемых предметов."
+L["The preview plays the next card of the group."] = "Предпросмотр показывает следующую карточку группы."
+L["The words show where the bar would be, without a bar."] = "Текст показывается там, где была бы полоса, но без нее."
+L["The words' font, for every card type."] = "Шрифт текста для каждого типа карточек."
+L["To get times from other players, see General, Share data with other Cinematic players."] = "Чтобы получать время от других игроков, см. «Общие», «Делиться данными с другими игроками Cinematic»."
+L["Turns every card in the group on or off."] = "Включает или выключает каждую карточку в группе."
+L["What's for every card."] = "Что относится к каждой карточке."
+L["Where and when the card shows. Click to change."] = "Где и когда показывается карточка. Нажмите, чтобы изменить."
+L["\"2 min\", rounded, then \"<1 min\"."] = "«2 мин» с округлением, затем «<1 мин»."
+
+-- Visions/CardsPage.lua, Visions/GainsCard.lua
+L["Gains"] = "Приобретения"
+L["Skinning"] = "Снятие шкур"
+
+-- Visions/GainsCard.lua
+L["+%d more"] = "Еще +%d"
+L["Crafted"] = "Создано"
+L["Fished"] = "Поймано"
+L["Found"] = "Найдено"
+L["Gained"] = "Получено"
+L["Gathered"] = "Собрано"
+L["Linen Cloth"] = "Льняная ткань"
+L["Loot"] = "Добыча"
+L["Mined"] = "Добыто"
+L["Sold"] = "Продано"
+L["Trade"] = "Обмен"
+L["Wolfhide Gloves"] = "Перчатки из волчьей шкуры"
+
+-- Visions/GainsCard.lua, Visions/RollWindow.lua
+L["Drag me"] = "Перетащи меня"
