@@ -4807,7 +4807,7 @@ do
 	-- A frame's place and size on the screen (UIParent's units), or nil: hidden, off the
 	-- screen, no size, a secret rect.
 	local function RippleRect(frame)
-		if not frame:IsVisible() then return end
+		if not ns.Flag(frame:IsVisible()) then return end
 		local ok, left, bottom, w, h = pcall(frame.GetRect, frame)
 		if not ok or type(w) ~= "number" or type(left) ~= "number" or type(bottom) ~= "number" or type(h) ~= "number" then return end
 		if issecretvalue and (issecretvalue(w) or issecretvalue(h) or issecretvalue(left) or issecretvalue(bottom)) then return end

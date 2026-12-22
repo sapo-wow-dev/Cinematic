@@ -63,10 +63,11 @@ issecretvalue = nil
 -- luacheck: pop
 
 -- Retail keeps the old blue.
-ns.isRetail = true
+local wasForever = ns.isForever
+ns.isRetail, ns.isForever = true, false
 did = Paint("party")
 Check("retail: not painted here", did == false, tostring(did))
-ns.isRetail = false
+ns.isRetail, ns.isForever = false, wasForever
 
 -- PaintName's own row: Friends "blue" now paints through it, "white" and "custom" don't.
 ns.db.plateNameFriends = "white"
