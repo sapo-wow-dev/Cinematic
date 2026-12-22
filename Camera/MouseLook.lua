@@ -15,6 +15,9 @@
 --     holds something; Mouse Look again as they go.
 --   The buttons keep their own jobs: what they do while turning can't be
 --     changed in a fight (rule forever.mouselook.override-binding-fight).
+--   Left-click what you point at (mouseLookClick, off): the left button
+--     interacts while it's on; set and put back only out of a fight
+--     (ClickApply, below).
 -- Our cameras take it as you holding the camera while it's on (Camera.lua's
 -- MouselookIsYou): with GamePadEnable on, Forever's default, they didn't, and
 -- a scene or the AFK camera turning the view would have turned you (q3ca7).
@@ -31,6 +34,7 @@ local CreateFrame = ns.TimedFile("Camera/MouseLook.lua")
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.mouseLookComeBack = true  -- back after a right click ends it
 DEFAULTS.mouseLookLetGo = true     -- the cursor back for windows, chat and ground spells
+DEFAULTS.mouseLookClick = false    -- a left click uses what you point at
 
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
@@ -104,6 +108,40 @@ local function Stop(why)
 	SetOurs(false, why)
 end
 
+-- Left-click what you point at (mouseLookClick, off; rules
+-- forever.mouselook.centered-mouseover and click-interacts): while the key has
+-- Mouse Look on, the left button does the game's "interact with mouseover"
+-- (nothing there: what you face), and the game's pointer sits above the
+-- middle of the screen (its CursorFreelookCentering, yours put back). Both
+-- change only out of a fight, so in one they stay as they were till it ends.
+-- Set with the key, not with each let-go: a let-go in a fight couldn't set
+-- them again. Not with the gamepad UI.
+local CENTER, BUTTON = "CursorFreelookCentering", "BUTTON1"
+local clickOn = false
+
+local function ClickApply()
+	local want = state.wanted and ns.db.mouseLookClick == true and not ns.GamepadUIOn()
+	if want == clickOn then
+		driver:UnregisterEvent("PLAYER_REGEN_ENABLED")
+		return
+	end
+	if InCombatLockdown() then
+		driver:RegisterEvent("PLAYER_REGEN_ENABLED")
+		return
+	end
+	clickOn = want
+	driver:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	SetMouselookOverrideBinding(BUTTON, want and "INTERACTMOUSEOVER" or nil)
+	if want then
+		ns.SaveCVar(CENTER)
+		SetCVar(CENTER, "1")
+		driver:RegisterEvent("PLAYER_LOGOUT")
+	else
+		ns.RestoreCVar(CENTER)
+		driver:UnregisterEvent("PLAYER_LOGOUT")
+	end
+end
+
 local Tick
 local function Run(on)
 	ns.SetOnUpdate(driver, on and Tick or nil)
@@ -118,6 +156,7 @@ function ns.MouseLookSet(on, quiet)
 			return false
 		end
 		state.wanted, state.lookIn = true, 0
+		ClickApply() -- (before the turning starts: the pointer's place is read then)
 		Run(true)
 		Tick(driver, 0)
 		return true
@@ -125,6 +164,7 @@ function ns.MouseLookSet(on, quiet)
 	state.wanted = false
 	Run(false)
 	Stop("the key")
+	ClickApply()
 	return true
 end
 
@@ -137,6 +177,7 @@ function Tick(_, elapsed)
 		-- (The Shoulder Cam or the tab off, Cinematic stopped: off for good,
 		-- the key's to press again.)
 		if blocked then return ns.MouseLookSet(false) end
+		ClickApply() -- (its box, or the gamepad UI, changed while on)
 		-- (On a flight path it waits: held, our flight camera would take
 		-- it for you holding the view and never play.)
 		why = (ns.OnTaxi() and "on a flight path") or LetGo()
@@ -163,8 +204,16 @@ function Tick(_, elapsed)
 end
 
 driver:SetScript("OnEvent", function(_, event, button)
-	if event == "GLOBAL_MOUSE_UP" and button == "RightButton" then state.rightUpAt = GetTime() end
+	if event == "GLOBAL_MOUSE_UP" then
+		if button == "RightButton" then state.rightUpAt = GetTime() end
+	elseif event == "PLAYER_REGEN_ENABLED" then
+		ClickApply()
+	elseif event == "PLAYER_LOGOUT" or (event == "PLAYER_LOGIN" and not clickOn) then
+		-- (Your pointer setting back: a /reload or logout with it on, or one a crash left.)
+		ns.RestoreCVar(CENTER)
+	end
 end)
+driver:RegisterEvent("PLAYER_LOGIN")
 
 -- The key (Bindings.xml): on or off.
 function Cinematic_ToggleMouseLook() -- (the key binding's global)
@@ -201,6 +250,9 @@ function ns.BuildShoulderMouseLookTab(host, kit)
 	stack:Add(kit.Check(host, "mouseLookLetGo", L["Let go for windows, chat and ground spells"],
 		L["The cursor comes back while a window, a popup or your bags are open, you type, or a spell waits for " ..
 		"its spot on the ground, and goes again after."]), "check")
+	stack:Add(kit.Check(host, "mouseLookClick", L["Left-click what you point at"],
+		L["While Mouse Look is on, a left click talks, loots, uses or attacks what the pointer is on. With nothing " ..
+		"there, it uses what you face."]), "check")
 	ns.mouseLookTab = { first = first, second = second, keyLabel = keyLabel, header = header, tip = tip } -- (the test's r:Overlaps)
 end
 end) -- (ns.Module "cameras")

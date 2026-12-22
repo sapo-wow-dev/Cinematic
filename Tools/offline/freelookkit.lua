@@ -54,11 +54,27 @@ C_Timer.NewTicker = function(every, fn)
 end
 InCombatLockdown = function() return fight end
 Screenshot = function() end
+-- (The aim steps: something under the pointer whenever the camera turns, and
+-- the hover call they probe.)
+local realExists = UnitExists
+UnitExists = function(unit)
+	if unit == "mouseover" then return looking end
+	return realExists and realExists(unit) or false
+end
+C_GamePad = C_GamePad or {}
+C_GamePad.SetAllowHoverEventsWithFreeLook = function() end
 local cine = true
 ns.IsCineModeOn = function() return cine end
 Cinematic_ToggleCineMode = function() cine = not cine end
 ns.GamepadUIOn = function() return false end
 ns.PadTestBoxHide = function() end
+-- (The pointer setting, kept: mlclick reads it on and off.)
+local pointer, Get, Set = "0", GetCVar, SetCVar
+GetCVar = function(name) if name == "CursorFreelookCentering" then return pointer end return Get(name) end
+SetCVar = function(name, value, ...)
+	if name == "CursorFreelookCentering" then pointer = tostring(value) return end
+	return Set(name, value, ...)
+end
 local rule = function() return ns.db.frameRules and ns.db.frameRules["effect:vignette"] end
 -- The frame the probe listens for clicks on.
 local click, asked, sampler, pressAt = nil, nil, nil, nil
@@ -112,6 +128,14 @@ local function Advance(seconds)
 			if hitAsk ~= asked then hitAsk, hitAt = asked, now end
 			fight = now - hitAt >= 0.6 -- (out long enough for the kit's 0.2 s look to see it)
 		end
+		-- (aimfight's waits: a fight starts when asked for, and ends.)
+		if asked and asked:find("Hit any mob once", 1, true) then fight = true end
+		if asked and asked:find("Leave the fight", 1, true) then fight = false end
+		-- (The mlclick steps' Ready button, pressed after it's asked: a check
+		-- already true as it asks waits for it to change.)
+		ns.AimAutoReady = asked ~= nil and asked:find("Then click Ready", 1, true) ~= nil
+			and ns.AimAsked == asked
+		ns.AimAsked = asked
 		for _, button in ipairs({ "Right", "Left" }) do
 			if clicks and click and asked and asked:find("the " .. button:upper() .. " mouse button", 1, true) then
 				-- (Facing the mob, the right click attacks it: a fight, clickFights.)
@@ -171,8 +195,12 @@ local function Run(name, seconds)
 end
 
 clickFights = true
-local log = Run("a right click ends it", 150)
+local log = Run("a right click ends it", 1400)
 local done = Has(log, "DONE: ")
+for _, line in ipairs({ "PASS aimhover: some way gave a mouseover unit", "PASS aimclick: left = INTERACTMOUSEOVER",
+	"PASS aimfight: the buttons' jobs taken back" }) do
+	Check("log: " .. line, Has(log, line) ~= nil)
+end
 -- (The Mouse Look tab's "nothing over it": no layout here, every frame at one
 -- spot, so its five fail; the Menu Lab, build.py --menu, checks them laid out.
 -- Here: each found and shown, the step's other fails none.)
@@ -206,19 +234,19 @@ end
 Clean("after DONE")
 
 clickFights = false
-log = Run("a right click starting no fight", 150)
+log = Run("a right click starting no fight", 1400)
 Check("no fight from the click: the key in a fight skipped, said why",
 	Has(log, "the click started no fight: the key in a fight not tried") ~= nil)
 Clean("no fight from the click")
 
 clicks = false
-log = Run("no clicks", 240)
+log = Run("no clicks", 1500)
 Check("no clicks: skipped after 20 s, still DONE", Has(log, "LeftButton: no click seen in 20 s") ~= nil
 	and Has(log, "DONE: ") ~= nil)
 Clean("no clicks")
 
 clicks, sticks = true, false
-log = Run("the turning won't stay on", 120)
+log = Run("the turning won't stay on", 1400)
 Check("a game that won't stay turning fails", Has(log, "FAIL look: stayed on") ~= nil, Has(log, "stayed on"))
 -- (The user's report, 2026-12-16: never back after a right click. The frames step must say so.)
 Check("never back after the right click: mlrightframes fails, says never",

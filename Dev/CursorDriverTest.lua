@@ -298,6 +298,236 @@ local function LookReady(r)
 	r:Sleep(0.5)
 end
 
+-- Aim and click (the user, 2026-12-22: "a gamepad mode but with the mouse":
+-- point and click and interact while Mouse Look turns the camera). The steps
+-- aimhover / aimclick / aimfight; ledger Tools/tests/mouse-aim.md.
+local AIM_EVENTS = { "UPDATE_MOUSEOVER_UNIT", "PLAYER_SOFT_INTERACT_CHANGED", "PLAYER_SOFT_ENEMY_CHANGED",
+	"PLAYER_TARGET_CHANGED", "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "MERCHANT_SHOW", "TAXIMAP_OPENED",
+	"LOOT_OPENED", "MAIL_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "UI_ERROR_MESSAGE", "PLAYER_ENTER_COMBAT",
+	"GLOBAL_MOUSE_DOWN", "PLAYER_STOPPED_LOOKING" }
+local AIM_BUTTONS = { BUTTON1 = "INTERACTMOUSEOVER", BUTTON2 = "INTERACTTARGET" }
+local aimDots, aimWatcher
+
+local function AimShow(value)
+	if issecretvalue and issecretvalue(value) then return "secret" end
+	return tostring(value)
+end
+local function AimName(unit)
+	local ok, name = pcall(UnitName, unit)
+	return ok and AimShow(name) or "error"
+end
+-- The tooltip's first line, as the game shows it for whatever is pointed at.
+local function AimTip()
+	if not (GameTooltip and GameTooltip:IsShown()) then return "no tooltip" end
+	local ok, text = pcall(function() return GameTooltipTextLeft1:GetText() end)
+	return ok and AimShow(text) or "error"
+end
+-- Two dots to aim with: white at the screen's middle, orange where the game
+-- says a centered cursor sits (CursorCenteredYPos).
+local function AimDots(on)
+	if not on then
+		if aimDots then aimDots:Hide() end
+		return
+	end
+	if not aimDots then
+		aimDots = CreateFrame("Frame", nil, UIParent)
+		aimDots:SetFrameStrata("TOOLTIP")
+		aimDots:SetAllPoints(UIParent)
+		local function Dot(r, g, b)
+			local t = aimDots:CreateTexture(nil, "OVERLAY")
+			t:SetColorTexture(r, g, b, 1)
+			t:SetSize(6, 6)
+			return t
+		end
+		aimDots.white, aimDots.orange = Dot(1, 1, 1), Dot(1, 0.5, 0)
+	end
+	local y = tonumber(GetCVar("CursorCenteredYPos")) or 0.5
+	aimDots.white:SetPoint("CENTER", aimDots, "CENTER", 0, 0)
+	aimDots.orange:SetPoint("CENTER", aimDots, "BOTTOM", 0, UIParent:GetHeight() * y)
+	aimDots:Show()
+end
+local function AimUnits()
+	return ("mouseover %s | softinteract %s | softenemy %s | target %s | tooltip %s"):format(AimName("mouseover"),
+		AimName("softinteract"), AimName("softenemy"), AimName("target"), AimTip())
+end
+-- One timed window with the camera turning (you can't click a kit button
+-- then, so it ends by itself): every event with what was pointed at, and the
+-- 0.1 s looks counted. Returns the looks with a mouseover unit, and with a tooltip.
+local function AimWindow(r, label, seconds, words)
+	r:Prompt(words, ("%d s, the pointer comes back by itself"):format(seconds), nil, nil, false)
+	r:Sleep(2)
+	local events = 0
+	aimWatcher = aimWatcher or CreateFrame("Frame")
+	for _, event in ipairs(AIM_EVENTS) do pcall(aimWatcher.RegisterEvent, aimWatcher, event) end
+	local started = GetTime()
+	aimWatcher:SetScript("OnEvent", function(_, event, a, b)
+		events = events + 1
+		if events > 60 then return end
+		local x, y = GetCursorPosition()
+		r:Log(("  %s +%.2f %s %s %s | %s | turning %s, pointer %.0f, %.0f"):format(label, GetTime() - started, event,
+			AimShow(a), AimShow(b), AimUnits(), tostring(IsMouselooking()), x, y))
+	end)
+	MouselookStart()
+	local hits, tips, looks, shot = 0, 0, 0, nil
+	local last
+	while GetTime() - started < seconds do
+		r:Sleep(0.1)
+		looks = looks + 1
+		local ok, exists = pcall(UnitExists, "mouseover")
+		if ok and (issecretvalue and issecretvalue(exists) or exists) then hits = hits + 1 end
+		if GameTooltip and GameTooltip:IsShown() then tips = tips + 1 end
+		local line = AimUnits()
+		if line ~= last then
+			last = line
+			r:Log(("  %s +%.1f %s"):format(label, GetTime() - started, line))
+		end
+		if not shot and GetTime() - started > seconds / 2 then
+			shot = true
+			r:Shot(label)
+			if not IsMouselooking() then MouselookStart() end
+		end
+	end
+	aimWatcher:UnregisterAllEvents()
+	local x, y = GetCursorPosition()
+	r:Log(("%s: %d looks, a mouseover unit in %d, a tooltip in %d, %d events, turning at the end %s, pointer %.0f, %.0f "
+		.. "of a %.0f x %.0f screen (scale %.2f)"):format(label, looks, hits, tips, events, tostring(IsMouselooking()), x, y,
+		UIParent:GetWidth() * UIParent:GetEffectiveScale(), UIParent:GetHeight() * UIParent:GetEffectiveScale(),
+		UIParent:GetEffectiveScale()))
+	MouselookStop()
+	return hits, tips
+end
+local function AimBind(r, on)
+	if InCombatLockdown() then return false end
+	local all = true
+	for button, job in pairs(AIM_BUTTONS) do
+		local ok, err = pcall(SetMouselookOverrideBinding, button, on and job or nil)
+		if not ok then all = false r:Log(("  %s: %s"):format(button, tostring(err))) end
+	end
+	return all
+end
+-- One click, asked only once the right thing is under the pointer (run q6714's
+-- fixed windows ran out in the wild with no click made). The click is waited
+-- for, then 3 s of what it did. Ends by itself each way: the pointer's hidden,
+-- so no box button can be clicked.
+local AIM_OPENS = { GOSSIP_SHOW = true, QUEST_GREETING = true, QUEST_DETAIL = true, QUEST_PROGRESS = true,
+	QUEST_COMPLETE = true, MERCHANT_SHOW = true, TAXIMAP_OPENED = true, TRAINER_SHOW = true, MAIL_SHOW = true,
+	LOOT_OPENED = true, LOOT_READY = true, PLAYER_INTERACTION_MANAGER_FRAME_SHOW = true, PLAYER_ENTER_COMBAT = true,
+	PLAYER_TARGET_CHANGED = true }
+local function AimYes(fn, ...)
+	local ok, value = pcall(fn, ...)
+	if not ok then return false end
+	if issecretvalue and issecretvalue(value) then return true end
+	return value and true or false
+end
+local AIM_READY = {
+	npc = function()
+		return AimYes(UnitExists, "mouseover") and not AimYes(UnitCanAttack, "player", "mouseover")
+			and not AimYes(UnitIsPlayer, "mouseover") and not AimYes(UnitPlayerControlled, "mouseover")
+	end,
+	object = function() return not AimYes(UnitExists, "mouseover") and GameTooltip and GameTooltip:IsShown() end,
+	soft = function() return not AimYes(UnitExists, "mouseover") and AimYes(UnitExists, "softinteract") end,
+	corpse = function() return AimYes(UnitExists, "mouseover") and AimYes(UnitIsDead, "mouseover") end,
+	swap = function()
+		return AimYes(UnitExists, "target") and AimYes(UnitCanAttack, "player", "mouseover")
+			and not AimYes(UnitIsDead, "mouseover") and not AimYes(UnitIsUnit, "mouseover", "target")
+	end,
+}
+-- What a click has to do to pass (nil: anything in AIM_OPENS).
+local AIM_WANT = {
+	npc = { GOSSIP_SHOW = true, QUEST_GREETING = true, QUEST_DETAIL = true, QUEST_PROGRESS = true, QUEST_COMPLETE = true,
+		MERCHANT_SHOW = true, TAXIMAP_OPENED = true, TRAINER_SHOW = true, PLAYER_INTERACTION_MANAGER_FRAME_SHOW = true },
+	corpse = { LOOT_OPENED = true, LOOT_READY = true },
+	swap = { PLAYER_TARGET_CHANGED = true },
+}
+-- built: through Mouse Look itself (its key, its box), not the probe's own binding.
+local function AimClick(r, key, button, find, built)
+	local mouse = button == "LEFT" and "LeftButton" or "RightButton"
+	local clicked, opened, seen, onIt = false, {}, {}, false
+	r:Prompt(find, "60 s, then this one is skipped", nil, nil, false)
+	aimWatcher = aimWatcher or CreateFrame("Frame")
+	for _, event in ipairs(AIM_EVENTS) do pcall(aimWatcher.RegisterEvent, aimWatcher, event) end
+	for event in pairs(AIM_OPENS) do pcall(aimWatcher.RegisterEvent, aimWatcher, event) end
+	aimWatcher:SetScript("OnEvent", function(_, event, a)
+		if event == "GLOBAL_MOUSE_DOWN" then
+			-- (What's pointed at as you click: q5643's swap click couldn't be judged without it.)
+			if a == mouse then
+				clicked, onIt = true, AIM_READY[key]() and true or false
+				seen[#seen + 1] = ("CLICK, on the right thing %s | %s"):format(tostring(onIt), AimUnits())
+			end
+			return
+		end
+		if clicked and (AIM_WANT[key] or AIM_OPENS)[event] then opened[#opened + 1] = event end
+		if #seen < 30 then seen[#seen + 1] = ("%s %s | %s"):format(event, AimShow(a), AimUnits()) end
+	end)
+	if built then ns.MouseLookSet(true, true) else MouselookStart() end
+	local started, ready = GetTime(), false
+	while not ready and GetTime() - started < 60 do
+		r:Sleep(0.1)
+		if not built and not IsMouselooking() and not IsMouseButtonDown("RightButton") then MouselookStart() end
+		ready = AIM_READY[key]() and true or false
+		-- (A click before it's ready isn't the one asked for.)
+		clicked = false
+	end
+	if ready then
+		r:Log(("%s ready: %s"):format(key, AimUnits()))
+		r:Prompt("NOW " .. button .. " click once", "don't move the mouse", nil, nil, false)
+		started = GetTime()
+		while not clicked and GetTime() - started < 15 do r:Sleep(0.05) end
+		if clicked then r:Sleep(3) end
+		for _, line in ipairs(seen) do r:Log("  " .. key .. " " .. line) end
+	end
+	local turning = IsMouselooking() and true or false
+	aimWatcher:UnregisterAllEvents()
+	if built then ns.MouseLookSet(false, true) else MouselookStop() end
+	r:Log(("%s: turning at the end %s"):format(key, tostring(turning)))
+	if not ready then return r:Skip(key .. ": never under the pointer in 60 s") end
+	if not clicked then return r:Skip(key .. ": no " .. button .. " click in 15 s") end
+	-- (Swap only: the other clicks' results say for themselves.)
+	if key == "swap" and not onIt then
+		return r:Skip("swap: the pointer had left the other enemy when you clicked")
+	end
+	r:Verdict(#opened > 0, ("%s: the %s click %s"):format(key, button,
+		#opened > 0 and "did " .. table.concat(opened, ", ") or "did nothing seen"))
+	r:Sub("Close any window it opened (Esc)")
+	r:Sleep(4)
+end
+local function AimClicks(r, asks)
+	if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+	r:Keep("aimCentering", tostring(GetCVar("CursorFreelookCentering")))
+	r:Keep("aimSoft", tostring(GetCVar("SoftTargetInteract")))
+	pcall(SetCVar, "CursorFreelookCentering", "1")
+	pcall(SetCVar, "SoftTargetInteract", "3")
+	r:Verdict(AimBind(r, true), "left = INTERACTMOUSEOVER, right = INTERACTTARGET while turning, out of a fight")
+	AimDots(true)
+	for _, ask in ipairs(asks) do AimClick(r, ask[1], ask[2], ask[3]) end
+	AimDots(false)
+	AimBind(r, false)
+end
+-- The built box: you get there first (the pointer's still yours, no time
+-- limit), then the click through Mouse Look itself.
+local function BuiltClick(r, key, there, find)
+	r:WaitFor(there .. " Then click Ready.", { buttons = { "Ready" },
+		check = function() return ns.AimAutoReady end }) -- (set by the offline stand-in only)
+	if InCombatLockdown() then ns.TestSteps.Need(r, "outOfFight") end
+	AimClick(r, key, "LEFT", find, true)
+end
+-- Everything the aim steps changed, back (in a fight: when it ends).
+local function AimBack(extra)
+	AimDots(false)
+	if aimWatcher then aimWatcher:UnregisterAllEvents() end
+	local function Back()
+		if _G.SetMouselookOverrideBinding then
+			for button in pairs(AIM_BUTTONS) do pcall(SetMouselookOverrideBinding, button, nil) end
+		end
+		if extra.aimCentering then pcall(SetCVar, "CursorFreelookCentering", extra.aimCentering) end
+		if extra.aimSoft then pcall(SetCVar, "SoftTargetInteract", extra.aimSoft) end
+	end
+	if not InCombatLockdown() then return Back() end
+	local waiter = CreateFrame("Frame")
+	waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+	waiter:SetScript("OnEvent", function(self) self:UnregisterAllEvents() Back() end)
+end
+
 ns.TestKit.Define({
 	name = "freelook",
 	key = "freeLookTest",
@@ -306,7 +536,7 @@ ns.TestKit.Define({
 	needs = "Out of a fight, next to a mob you can hit (a training dummy does)",
 	gamepad = false,
 	settings = { "vignette", "vignetteAlways", "vignetteStrength", "visualEffects", "screenEffectsPage", "cameraModes",
-		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookComeBack", "mouseLookLetGo" },
+		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookComeBack", "mouseLookLetGo", "mouseLookClick" },
 	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "cameraYawMoveSpeed", "cameraPitchMoveSpeed", "test_cameraOverShoulder",
 		"GamePadEnable" },
 	files = { "Dev/CursorDriverTest.lua", "Camera/MouseLook.lua", "Camera/Camera.lua", "Frames.lua", "Atmosphere/Tint.lua" },
@@ -324,6 +554,7 @@ ns.TestKit.Define({
 		if extra.afkStarted and ns.manualCam == "afk" then ns.manualCam = nil end
 		if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then pcall(ChatEdit_DeactivateChat, ChatEdit_GetActiveWindow()) end
 		StopLook()
+		AimBack(extra)
 		PutSpeedsBack()
 		pcall(ns.CallCameraFunction, "MoveViewRightStop")
 		pcall(ns.CallCameraFunction, "MoveViewLeftStop")
@@ -399,7 +630,7 @@ ns.TestKit.Define({
 		end },
 		-- (q4550 proved it with a Show in row; the row's gone (user, 2026-12-16): shown again.)
 		{ key = "mlmenu", title = "the Mouse Look tab as shown, no Show in row", seconds = 3,
-			proven = "q3ee1, 2026-12-16: the key and both boxes shown, nothing over them, no row (shot reviewed)", run = function(r)
+			run = function(r)
 			LookReady(r)
 			local ok, err = pcall(ns.OpenOptions, "Controls")
 			r:Sleep(0.6)
@@ -429,6 +660,7 @@ ns.TestKit.Define({
 			end
 			Clear(Find(host, "mouseLookComeBack"), "Stay on after a right click")
 			Clear(Find(host, "mouseLookLetGo"), "Let go for windows, chat and ground spells")
+			Clear(Find(host, "mouseLookClick"), "Left-click what you point at")
 			r:Shot("the Mouse Look tab", { behind = panel })
 			ns.TestKit.CloseSettings()
 			r:Sleep(0.3)
@@ -1055,6 +1287,76 @@ ns.TestKit.Define({
 				tostring(IsMouselooking() and ns.MouseLookOn())))
 			KeyTo(r, false)
 			StopLook()
+		end },
+		{ key = "aimhover", title = "what Mouse Look points at: two dots, four ways", seconds = 75,
+			proven = "q6714, 2026-12-22: with CursorFreelookCentering 1 the point is the orange dot; as it was, no mouseover",
+			run = function(r)
+			if ns.MouseLookWanted and ns.MouseLookWanted() then ns.MouseLookSet(false, true) end
+			r:Keep("aimCentering", tostring(GetCVar("CursorFreelookCentering")))
+			r:Log(("CursorFreelookCentering %s, CursorCenteredYPos %s, CursorStickyCentering %s, hover API %s"):format(
+				tostring(GetCVar("CursorFreelookCentering")), tostring(GetCVar("CursorCenteredYPos")),
+				tostring(GetCVar("CursorStickyCentering")), tostring(C_GamePad and C_GamePad.SetAllowHoverEventsWithFreeLook ~= nil)))
+			AimDots(true)
+			local total = 0
+			-- (The hover call has no getter: its two ways last, never before the
+			-- as-is ones, and the run's closing Reload gives the game's own back.)
+			for _, way in ipairs({ { "asis", "0" }, { "centered", "1" }, { "asis+hover", "0", true },
+				{ "centered+hover", "1", true } }) do
+				pcall(SetCVar, "CursorFreelookCentering", way[2])
+				if way[3] then r:Probe("SetAllowHoverEventsWithFreeLook(true)", C_GamePad.SetAllowHoverEventsWithFreeLook, true) end
+				for _, dot in ipairs({ "WHITE", "ORANGE" }) do
+					local hits = AimWindow(r, way[1] .. " " .. dot, 7,
+						"Turn the camera with the mouse so a mob or NPC sits on the " .. dot .. " dot. Click nothing.")
+					total = total + hits
+				end
+			end
+			AimDots(false)
+			pcall(SetCVar, "CursorFreelookCentering", "0")
+			r:Verdict(total > 0, ("some way gave a mouseover unit while turning (%d looks)"):format(total))
+		end },
+		{ key = "aimclick", title = "click to talk and use while turning (in a town)", seconds = 90,
+			proven = "qd095, 2026-12-22: a left click targeted a friendly NPC and opened a mailbox", run = function(r)
+			AimClicks(r, {
+				{ "npc", "LEFT", "Stand NEXT TO a friendly NPC. Turn the camera till they're on the ORANGE dot." },
+				{ "object", "LEFT", "Stand NEXT TO a mailbox. Turn the camera till it's on the ORANGE dot." },
+				{ "soft", "RIGHT", "Stand next to an NPC, facing them, but keep the ORANGE dot OFF them." },
+			})
+		end },
+		{ key = "mlclick", title = "the box Left-click what you point at: talk", seconds = 40,
+			proven = "q5643, 2026-12-22: the pointer centered and put back; a left click opened a vendor", run = function(r)
+			LookReady(r)
+			r:Set("mouseLookClick", true)
+			local before = tostring(GetCVar("CursorFreelookCentering"))
+			KeyTo(r, true)
+			r:Verdict(GetCVar("CursorFreelookCentering") == "1", "Mouse Look on: the pointer centered")
+			KeyTo(r, false)
+			r:Verdict(tostring(GetCVar("CursorFreelookCentering")) == before,
+				("Mouse Look off: your pointer setting back (%s)"):format(before))
+			BuiltClick(r, "npc", "Walk up to a quest giver or vendor.", "Turn the camera till the game's pointer is on them.")
+		end },
+		{ key = "mlloot", title = "the same box: loot, and switch enemies", seconds = 90, run = function(r)
+			LookReady(r)
+			r:Set("mouseLookClick", true)
+			if not r:Proven("q5643, 2026-12-22: a left click on a body opened the loot") then
+				BuiltClick(r, "corpse", "Kill a mob and stand by its body.", "Turn the camera till the pointer is on the body.")
+			end
+			BuiltClick(r, "swap", "Find two enemies in sight and target one (Tab).",
+				"Turn the camera till the pointer is on the OTHER enemy.")
+		end },
+		{ key = "aimfight", title = "the same clicks in a fight", seconds = 30,
+			proven = "q6714, 2026-12-22: left click while turning started the attack twice, nothing blocked", run = function(r)
+			local Steps = ns.TestSteps
+			if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Keep("aimCentering", tostring(GetCVar("CursorFreelookCentering")))
+			pcall(SetCVar, "CursorFreelookCentering", "1")
+			r:Probe("SetAllowHoverEventsWithFreeLook(true)", C_GamePad.SetAllowHoverEventsWithFreeLook, true)
+			AimBind(r, true)
+			if not Steps.Need(r, "fight") then AimBind(r, false) return r:Skip("no fight") end
+			AimDots(true)
+			AimWindow(r, "fight", 15, "Keep fighting. Put an enemy on a dot and LEFT click it, then another one.")
+			AimDots(false)
+			Steps.Need(r, "outOfFight")
+			r:Verdict(AimBind(r, false), "the buttons' jobs taken back after the fight")
 		end },
 	},
 })
