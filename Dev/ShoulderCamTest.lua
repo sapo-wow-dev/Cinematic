@@ -10210,12 +10210,13 @@ if ns.TestKit then
 		return root and Walk(root, 0)
 	end
 	local function Top(f) return math.floor((f:GetTop() or 0) + 0.5) end
-	local function Open(r, tab)
-		local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+	-- (controls: the Controls page's tab, Turning, Sway, Mouse or Wheel, 2026-12-22; else the Shoulder Cam's.)
+	local function Open(r, tab, controls)
+		local ok, err = pcall(ns.OpenOptions, controls and "Controls" or "Shoulder Cam")
 		r:Sleep(0.6)
-		local page = ns.shoulderCamPage
+		local page = controls and ns.controlsPage or ns.shoulderCamPage
 		if not (ok and page) then
-			r:Fail("the Shoulder Cam page didn't open: " .. Text(err or "no ns.shoulderCamPage"))
+			r:Fail("the page didn't open: " .. Text(err or "no ns.shoulderCamPage / ns.controlsPage"))
 			return nil
 		end
 		page.Pick(tab)
@@ -10493,7 +10494,7 @@ if ns.TestKit then
 				r:Shot("Shoulder Cam tab: offsets first", { behind = panel })
 			end },
 			{ key = "turning", title = "the Turning tab and each tab's switch", handsOff = true, run = function(r)
-				local page, host = Open(r, ns.shoulderCamPage and ns.shoulderCamPage.TURNING_TAB or 2)
+				local page, host = Open(r, ns.controlsPage and ns.controlsPage.TURNING_TAB or 1, true)
 				if not page then return end
 				local panel = SettingsPanel or UIParent
 				local shown, clear, misplaced = 0, 0, {}
@@ -11361,7 +11362,7 @@ if ns.TestKit then
 				r:Verdict(armed == "wheel" and wheel == true and GetBindingAction(wheelKey, true) == "CLICK CinematicZoomKeyIn:LeftButton",
 					("tab on: your wheel (%s) goes to Wheel Zoom (binds to %s)"):format(wheelKey, Text(GetBindingAction(wheelKey, true))))
 				-- The tab on screen.
-				local page, host = Open(r, ns.shoulderCamPage and ns.shoulderCamPage.WHEEL_ZOOM_TAB or 5)
+				local page, host = Open(r, ns.controlsPage and ns.controlsPage.WHEEL_ZOOM_TAB or 4, true)
 				if not page then return end
 				local panel = SettingsPanel or UIParent
 				local shown, clear, hit = 0, 0, {}
@@ -11588,7 +11589,7 @@ if ns.TestKit then
 				wheel = select(6, ns.SmoothZoomState())
 				r:Verdict(wheel == true, ("not paused: Wheel Zoom is on (%s)"):format(Text(wheel)))
 				-- Camera speed 1.2 in 0.1 steps: the slider's step and what it reads.
-				local page, host = Open(r, ns.shoulderCamPage and ns.shoulderCamPage.WHEEL_ZOOM_TAB or 5)
+				local page, host = Open(r, ns.controlsPage and ns.controlsPage.WHEEL_ZOOM_TAB or 4, true)
 				if not page then return end
 				local control = Find(host, "wheelZoomRate")
 				local step = control and control.GetValueStep and control:GetValueStep()
@@ -11635,6 +11636,130 @@ if ns.TestKit then
 				r:Set("shoulderCamAlways", true)
 				ns.db.frameRules[SHOULDER_ROW] = nil
 				ns.ApplyShoulderCam()
+			end },
+			-- (2026-12-22, the Controls page: Turning, Mouse Look and Wheel Zoom run with the
+			-- Shoulder Cam OFF, CineMode on as the player plays. Wheel: armed, a notch at 1.2 holds
+			-- the rate; how it glides is only logged (WantSmoothZoom's tilt gate: not known).
+			-- Mouse Look: not blocked. Turning: the enemy turn's CVar on with no offset written,
+			-- and given back when its tab goes off. Settings and CVars put back.)
+			{ key = "controlsalone", title = "Controls with the Shoulder Cam off: Wheel Zoom, Mouse Look and Turning still run",
+				run = function(r)
+				local TAB, TURN = ns.WHEEL_ZOOM_TAB_KEY, ns.TURNING_TAB_KEY
+				if not (TAB and TURN and ns.WantWheelZoom and ns.SmoothZoomClick and ns.SmoothZoomState and ns.WheelZoomWanted) then
+					return r:Fail("no Controls page code in this build")
+				end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r.cineAllowed = true
+				if ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
+					pcall(Cinematic_ToggleCineMode)
+					r:Sleep(0.8)
+				end
+				r:Set("shoulderCam", false)
+				r:Set("cameraControls", true)
+				r:Set("shoulderCamNoticed", true)
+				r:Set(TAB, true)
+				r:Set(TURN, true)
+				r:Set("wheelZoomStep", 1)
+				r:Set("wheelZoomGlide", 0.15)
+				r:Set("wheelZoomRate", 1.2)
+				r:Set("wheelZoomAction", false)
+				r:Set("shoulderCamTargetTurn", true)
+				r:Set("shoulderCamTalkTurn", false)
+				r:Keep("cvar:test_cameraTargetFocusEnemyEnable", GetCVar("test_cameraTargetFocusEnemyEnable"))
+				r:Keep("cvar:test_cameraOverShoulder", GetCVar("test_cameraOverShoulder"))
+				local shoulderWas = GetCVar("test_cameraOverShoulder")
+				ns.ApplyShoulderCam()
+				r:Sleep(0.6)
+				ns.ApplyShoulderCam()
+				-- Wheel.
+				local wheel = select(6, ns.SmoothZoomState())
+				r:Verdict(wheel == true, ("Shoulder Cam off: Wheel Zoom armed (%s, wanted %s)"):format(Text(wheel), Text(ns.WheelZoomWanted())))
+				local rateWas = GetCVar("cameraDistanceRateMult")
+				if rateWas ~= nil then
+					r:Keep("cvar:cameraDistanceRateMult", rateWas)
+					SetCVar("cameraDistanceRateMult", "1")
+					local z = Zoom()
+					if z < 6 then ns.CallCameraFunction("CameraZoomOut", 12 - z) r:Sleep(1.5) end
+					local from = Zoom()
+					ns.SmoothZoomClick("CameraZoomIn")
+					r:Sleep(0.1)
+					local during = tonumber(GetCVar("cameraDistanceRateMult"))
+					local samples = {}
+					for _ = 1, 8 do
+						r:Sleep(0.1)
+						samples[#samples + 1] = ("%.2f"):format(Zoom())
+					end
+					r:Sleep(0.6)
+					r:Verdict(during ~= nil and math.abs(during - 1.2) < 0.01 and tonumber(GetCVar("cameraDistanceRateMult")) == 1,
+						("Shoulder Cam off, Camera speed 1.2: rate %s during the notch, yours back after"):format(Text(during)))
+					r:Log(("glide with the Shoulder Cam off (Glide 0.15): zoom from %.2f, every 0.1 s: %s; then %.2f"):format(
+						from, table.concat(samples, " "), Zoom()))
+				end
+				-- Mouse Look.
+				local blocked = ns.MouseLookBlocked and ns.MouseLookBlocked()
+				r:Verdict(blocked == nil or blocked == false, ("Shoulder Cam off: Mouse Look not blocked (%s)"):format(Text(blocked)))
+				-- Turning.
+				local d = Debug()
+				r:Verdict(d.turnAlone == true and GetCVar("test_cameraTargetFocusEnemyEnable") == "1",
+					("Shoulder Cam off: the enemy turn runs on its own (turnAlone %s, enable %s)"):format(
+						Text(d.turnAlone), Text(GetCVar("test_cameraTargetFocusEnemyEnable"))))
+				-- (run qcbfe: the offset read 1.70 before the Shoulder Cam went off, then 0, the game's own, as it
+				-- gave it back: a test mistake; no offset written is 0 here.)
+				r:Verdict(tonumber(GetCVar("test_cameraOverShoulder")) == 0,
+					("...and no offset written (%s; %s before it went off)"):format(Text(GetCVar("test_cameraOverShoulder")), Text(shoulderWas)))
+				r:Set(TURN, false)
+				ns.ApplyShoulderCam()
+				r:Sleep(0.6)
+				r:Verdict(Debug().turnAlone ~= true, ("its tab off: the turn stops (turnAlone %s, enable %s)"):format(
+					Text(Debug().turnAlone), Text(GetCVar("test_cameraTargetFocusEnemyEnable"))))
+				r:Set(TURN, true)
+				ns.ApplyShoulderCam()
+			end },
+			-- (2026-12-22: the menu as shown. General's Quick Cams and Controls bands, a Controls row's
+			-- click opening the Controls page on its tab, and the Controls page itself: shots,
+			-- nothing over anything.)
+			{ key = "controlsmenu", title = "General's Quick Cams and Controls bands, and the Controls page, as shown", seconds = 4,
+				run = function(r)
+				if ns.TestKit.CloseSettings and SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r.cineAllowed = true
+				r:Set("cameraControls", true)
+				pcall(ns.OpenOptions, "Cameras")
+				r:Sleep(0.8)
+				local canvas = ns.settingsCanvases and ns.settingsCanvases["Cameras"]
+				local tiles = canvas and canvas.cameraTailTiles
+				if not tiles then return r:Fail("General has no cameraTailTiles") end
+				local names = {}
+				for _, tile in ipairs(tiles) do
+					if tile:IsShown() then names[#names + 1] = tile.name:GetText() end
+				end
+				r:Verdict(table.concat(names, ", ") == "Quick Cams, Turning, Head Sway, Mouse Look, Wheel Zoom",
+					("General's rows: %s"):format(table.concat(names, ", ")))
+				local panel = SettingsPanel or UIParent
+				for _, tile in ipairs(tiles) do
+					if tile:IsShown() then
+						local hits = r:Overlaps(tile, panel)
+						r:Verdict(hits and #hits == 0, ("%s: nothing over it"):format(tile.name:GetText()))
+					end
+				end
+				r:Shot("General: Quick Cams and Controls bands", { behind = SettingsPanel })
+				-- A Controls row: its click opens the Controls page on its tab (Wheel Zoom: the fourth).
+				local wheel
+				for _, tile in ipairs(tiles) do
+					if tile:IsShown() and tile.name:GetText() == "Wheel Zoom" then wheel = tile end
+				end
+				if not wheel then return r:Fail("no Wheel Zoom row") end
+				wheel:GetScript("OnClick")(wheel, "LeftButton")
+				r:Sleep(0.8)
+				local page = ns.controlsPage
+				r:Verdict(page and page.canvas:IsVisible() and page.hosts[page.WHEEL_ZOOM_TAB]:IsVisible(),
+					"its click: the Controls page on its Wheel tab")
+				r:Shot("Controls page, Wheel tab", { behind = SettingsPanel })
+				if page then
+					page.Pick(page.TURNING_TAB)
+					r:Sleep(0.5)
+					r:Shot("Controls page, Turning tab", { behind = SettingsPanel })
+				end
+				ns.TestKit.CloseSettings()
 			end },
 			-- (2026-12-18, a player: "Speed remains slow", Extra each notch only drags
 			-- one notch out. Wheel Zoom sets yards and glide time; what we don't
@@ -12476,10 +12601,10 @@ if ns.TestKit then
 				r:Keep("hold", nil)
 				ns.shoulderTestHold = nil
 				ns.ApplyShoulderCam()
-				ns.OpenOptions("Shoulder Cam")
+				ns.OpenOptions("Controls")
 				r:Sleep(0.5)
-				local page = ns.shoulderCamPage
-				if not page then return r:Fail("no Shoulder Cam page") end
+				local page = ns.controlsPage
+				if not page then return r:Fail("no Controls page") end
 				page.Pick(page.WHEEL_ZOOM_TAB)
 				r:Sleep(0.5)
 				local tab = ns.wheelZoomTab
@@ -13823,11 +13948,11 @@ do
 		r:Set("tabOn:Shoulder Cam/page:headsway", false)
 		for _, pair in ipairs(ns.HEAD_SWAY_CVARS or {}) do r:Set(pair[1], ns.DEFAULTS[pair[1]]) end
 		r:Set("headSwayStrength", 4)
-		local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+		local ok, err = pcall(ns.OpenOptions, "Controls")
 		r:Sleep(0.6)
-		local page = ns.shoulderCamPage
+		local page = ns.controlsPage
 		if not (ok and page and page.HEAD_SWAY_TAB) then
-			return r:Fail("the Shoulder Cam page or its Head Sway tab didn't open: " .. Text(err or "no tab"))
+			return r:Fail("the Controls page or its Head Sway tab didn't open: " .. Text(err or "no tab"))
 		end
 		page.Pick(page.HEAD_SWAY_TAB)
 		r:Sleep(0.4)
@@ -14191,11 +14316,11 @@ do
 		local loaded = ns.HeadSwayLoadedState and ns.HeadSwayLoadedState()
 		if loaded == "dynamiccam" then return r:Skip("DynamicCam has head sway this load: nothing to ask") end
 		if not ns.HeadSwayReloadOwed then return r:Fail("no ns.HeadSwayReloadOwed in this build") end
-		local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+		local ok, err = pcall(ns.OpenOptions, "Controls")
 		r:Sleep(0.6)
-		local page = ns.shoulderCamPage
+		local page = ns.controlsPage
 		if not (ok and page and page.HEAD_SWAY_TAB) then
-			return r:Fail("the Shoulder Cam page or its Head Sway tab didn't open: " .. Text(err or "no tab"))
+			return r:Fail("the Controls page or its Head Sway tab didn't open: " .. Text(err or "no tab"))
 		end
 		page.Pick(page.HEAD_SWAY_TAB)
 		r:Sleep(0.4)
@@ -14279,7 +14404,7 @@ do
 		ns.HidePopup(BOX)
 		r:Sleep(0.3)
 		-- Opened and closed again with nothing new: not asked twice.
-		pcall(ns.OpenOptions, "Shoulder Cam")
+		pcall(ns.OpenOptions, "Controls")
 		r:Sleep(0.6)
 		ns.TestKit.CloseSettings()
 		r:Sleep(0.6)
@@ -14553,11 +14678,11 @@ do
 					r:Verdict(ns.FeatureYieldedTo("shoulderCam") == "DynamicCam",
 						("the Shoulder Cam stands aside for %s"):format(Text(ns.FeatureYieldedTo("shoulderCam"))))
 					ns.ApplyShoulderCam()
-					local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+					local ok, err = pcall(ns.OpenOptions, "Controls")
 					r:Sleep(0.6)
-					local page = ns.shoulderCamPage
-					if not (ok and page) then return r:Fail("the Shoulder Cam page didn't open: " .. Text(err or "no page")) end
-					local tab = ns.shoulderCamPage.WHEEL_ZOOM_TAB or 5
+					local page = ns.controlsPage
+					if not (ok and page) then return r:Fail("the Controls page didn't open: " .. Text(err or "no page")) end
+					local tab = ns.controlsPage.WHEEL_ZOOM_TAB or 4
 					page.Pick(tab)
 					r:Sleep(0.6)
 					local wzt = ns.wheelZoomTab or {}

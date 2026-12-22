@@ -232,8 +232,8 @@ local canvas = ns.settingsCanvases and ns.settingsCanvases["Shoulder Cam"]
 Check(canvas ~= nil, "the Shoulder Cam page is made")
 if canvas then
 	ns.MakeLazyPages("test", { { canvas = canvas } })
-	local page = ns.shoulderCamPage
-	Check(page and page.HEAD_SWAY_TAB == 3, "Head Sway is the third tab (" .. tostring(page and page.HEAD_SWAY_TAB) .. ")")
+	local page = ns.controlsPage -- (the Controls page's tabs since 2026-12-22, built with the Shoulder Cam page's body)
+	Check(page and page.HEAD_SWAY_TAB == 2, "Head Sway is the second Controls tab (" .. tostring(page and page.HEAD_SWAY_TAB) .. ")")
 	local host = page and page.HEAD_SWAY_TAB and page.hosts[page.HEAD_SWAY_TAB]
 	local function Find(root, key)
 		local function Walk(frame, depth)
@@ -251,7 +251,7 @@ if canvas then
 	ns.MapTabContainers()
 	Check(tostring(ns.PageSwitchOf("headSwayStrength")) == "tabOn:Shoulder Cam/page:headsway",
 		"its settings under its tab's switch (" .. tostring(ns.PageSwitchOf("headSwayStrength")) .. ")")
-	Check(tostring(ns.PageSwitchOf("tabOn:Shoulder Cam/page:headsway")) == "shoulderCam",
+	Check(tostring(ns.PageSwitchOf("tabOn:Shoulder Cam/page:headsway")) == "cameraControls",
 		"...under the page's (" .. tostring(ns.PageSwitchOf("tabOn:Shoulder Cam/page:headsway")) .. ")")
 	-- A slider moved: saved, and the owed line comes up.
 	local slider = Find(host, "headSwayStrength")

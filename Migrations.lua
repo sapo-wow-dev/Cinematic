@@ -8943,6 +8943,46 @@ STEPS[#STEPS + 1] = function()
 	ns.db.smartRowOffV1 = true
 end
 
+-- Turning, Sway, Mouse and Wheel moved off the Shoulder Cam page onto a Controls page of their own,
+-- and run with the Shoulder Cam on or off (the user, 2026-12-22). Until then each was off with the
+-- Shoulder Cam: a profile with it off has its four tab switches saved off, so the update turns
+-- nothing on for them (the Shoulder Cam on: nothing changes). The tab switches keep their names.
+-- The Shoulder Cam page's saved open tab (an index: Shoulder, Turning, Sway, Mouse, Wheel, Follow
+-- HUD, Cameras, Calibrate) follows the move: one of the four moves to the Controls page's own
+-- (its place minus one), the three after them four back. Their settings and saved profile copies.
+-- Cost: once, a few keys per profile.
+-- (db: the saved settings; Tools/offline/controlsmove.lua.)
+function ns.ControlsFromShoulderCam(db)
+	local KEYS = { "tabOn:Shoulder Cam/page:turning", "tabOn:Shoulder Cam/page:headsway",
+		"tabOn:Shoulder Cam/page:mouselook", "tabOn:Shoulder Cam/page:wheelzoom" }
+	local function Follow(store)
+		if type(store) ~= "table" then return end
+		local on = store.shoulderCam
+		if on == nil then on = ns.DEFAULTS.shoulderCam end
+		if not on then
+			for _, key in ipairs(KEYS) do store[key] = false end
+		end
+		local open = type(store.sectionsOpen) == "table" and store.sectionsOpen["Shoulder Cam/page"]
+		if type(open) == "number" then
+			if open >= 2 and open <= 5 then
+				store.sectionsOpen["Controls/page"] = open - 1
+				store.sectionsOpen["Shoulder Cam/page"] = 1
+			elseif open >= 6 then
+				store.sectionsOpen["Shoulder Cam/page"] = open - 4
+			end
+		end
+	end
+	Follow(db)
+	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Follow(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.controlsPageV1 then return end
+	if not ns.newInstall then ns.ControlsFromShoulderCam(ns.db) end
+	ns.db.controlsPageV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

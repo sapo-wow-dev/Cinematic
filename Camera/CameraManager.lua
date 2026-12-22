@@ -371,7 +371,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 	-- (2026-12-18: rows under gold headings, as the Cinematic page's list: Special Cams,
 	-- Automatic cameras, then Your cams last, the user's pick, with + New camera at its end.
 	-- Headings and rows are pooled, made as needed and reused: cameras come and go.)
-	local tiles, specialTiles = {}, {}
+	local tiles, specialTiles, tailTiles = {}, {}, {}
 	local Head, groupHeads = HeadPool(grid, kit) -- (groupHeads: the group headings)
 	PanelBack(grid)
 	-- A camera's tab.
@@ -483,6 +483,18 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 
 	-- (The page's Refresh after, the grid one of its controls; a page's switch runs its own.)
 	local function FlipSpecial(tile) ns.FlipPageSwitch(tile.page) end
+	-- (A Controls tab's own switch, its right-click on the Controls page: flipped, its hooks run.)
+	local function FlipControl(tile)
+		local db, key = ns.GetDB(), tile.key
+		local value = db[key]
+		if value == nil then value = ns.DEFAULTS[key] end
+		db[key] = not value
+		for prefix, fn in pairs(ns.tabSwitchHooks) do
+			if key:sub(1, #prefix) == prefix then fn(db[key]) end
+		end
+		if ns.RefreshOptions then ns.RefreshOptions() end
+		kit.Refresh()
+	end
 	local function FlipTile(tile)
 		FlipCamera(tile.script.id)
 		kit.Refresh()
@@ -581,6 +593,65 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 		y = y + GROUP_GAP
 		Heading(L["Your cams"], L["Cameras you made or copied. Right-click a camera to copy it, or to rename, describe, change the icon of or delete one of yours."])
 		Group(mine, true)
+		-- (The rest of the Camera folder, General's only, in the left list's order: Quick Cams' band,
+		-- then Controls' (2026-12-22, the user: General lists the folder). A row is a thing with its
+		-- own switch: Quick Cams' page switch, and Controls' four tabs' switches. Cost: a few reads a
+		-- paint, the rows pooled.)
+		local tails = 0
+		if withSpecials then
+			local function TailRow(slot, page, icon, label, on, why, flip, open)
+				tails = tails + 1
+				local tile = tailTiles[tails] or Tile(grid, kit, function(self, button)
+					if button == "LeftButton" and self.open then self.open() end
+				end)
+				tailTiles[tails] = tile
+				tile.page, tile.tip, tile.open = page, "", open
+				tile.icon:SetTexture(icon)
+				tile.icon:SetDesaturated(false)
+				tile.name:SetText(label)
+				tile.count:SetText("")
+				TileSwitch(tile, on, why, flip)
+				Slot(tile, slot, y)
+				return tile
+			end
+			local quick
+			for _, page in ipairs(ns.HubCardPages and ns.HubCardPages("Camera") or {}) do
+				if page.name == "Quick Cams" and not page.dev then quick = page end
+			end
+			if quick then
+				y = y + GROUP_GAP
+				Heading(L["Quick Cams"])
+				local tile = TailRow(1, quick.name, quick.icon, quick.label, quick.hasSwitch and (quick.on and true or false) or nil,
+					quick.held and ns.HeldSwitchLine(quick.key) or nil, FlipSpecial, function() ns.OpenOptions("Quick Cams") end)
+				tile.tip = (quick.intro or ""):match("^(.-[%.%!%?])%s") or quick.intro or ""
+				y = y + Rows(1)
+			end
+			y = y + GROUP_GAP
+			Heading(L["Controls"])
+			local db = ns.GetDB()
+			local pageOff = db.cameraControls == false or ns.MasterOff("cameraControls")
+			local why = pageOff and (db.cameraControls == false and L["Off with the Controls page's switch."]
+				or ns.HeldSwitchLine("cameraControls")) or nil
+			for i, control in ipairs({
+				{ L["Turning"], ns.TURNING_TAB_KEY, 1 }, { L["Head Sway"], ns.HEAD_SWAY_TAB_KEY, 2 },
+				{ L["Mouse Look"], ns.MOUSE_LOOK_TAB_KEY, 3 }, { L["Wheel Zoom"], ns.WHEEL_ZOOM_TAB_KEY, 4 } }) do
+				local key = control[2]
+				if key then
+					local value = db[key]
+					if value == nil then value = ns.DEFAULTS[key] end
+					local tile = TailRow(i, "Controls", "Interface\\Icons\\INV_Misc_Gear_01", control[1], value ~= false and value ~= nil,
+						why, FlipControl, function()
+							ns.OpenOptions("Controls")
+							C_Timer.After(0, function()
+								if ns.controlsPage and ns.controlsPage.Pick then ns.controlsPage.Pick(control[3]) end
+							end)
+						end)
+					tile.key = key
+				end
+			end
+			y = y + Rows(4)
+		end
+		for i = tails + 1, #tailTiles do tailTiles[i]:Hide() end
 		for i = used + 1, #tiles do tiles[i]:Hide() end
 		for i = head + 1, #groupHeads do groupHeads[i]:Hide() end
 		-- (To its last row's end, no gap past it: with a gap the page ran a few pixels
@@ -812,6 +883,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 	canvas.specialTiles, canvas.cameraGrid, canvas.cameraTiles = specialTiles, grid, tiles -- (the same checks)
 	canvas.cameraCards = function() return cards or nil end -- (the cards under the cameras: the same checks)
 	canvas.cameraGroupHeads = groupHeads -- (and the group headings: Tools/offline/cameratoggles.lua)
+	canvas.cameraTailTiles = tailTiles -- (General's Quick Cams and Controls rows: Dev/ShoulderCamTest.lua)
 	canvas.cameraViewButtons = { run = run, copy = copy, rename = rename, delete = delete } -- (a camera's tab: Tools/offline/camerapagebuttons.lua)
 	kit.AddControl(grid) -- (the page's Refresh runs as it's shown too)
 	-- Off to another page (a camera tab's link to Scenes or Scripts, say):

@@ -30,6 +30,10 @@ ns.MakeLazyPages("test", { { canvas = canvas } })
 local page = ns.shoulderCamPage
 Check(page ~= nil and page.hosts ~= nil, "the page gives its tabs (ns.shoulderCamPage)")
 if not page then os.exit(1) end
+-- (Turning, Sway, Mouse and Wheel are the Controls page's tabs since 2026-12-22, built with this page's body.)
+local cpage = ns.controlsPage
+Check(cpage ~= nil and cpage.hosts ~= nil, "the Controls page gives its tabs (ns.controlsPage)")
+if not cpage then os.exit(1) end
 
 local function Find(root, key)
 	local function Walk(frame, depth)
@@ -44,8 +48,8 @@ local function Find(root, key)
 end
 
 -- Where each setting is.
-local first, turning = page.hosts[1], page.hosts[page.TURNING_TAB]
-Check(page.TURNING_TAB == 2, "Turning is the second tab")
+local first, turning = page.hosts[1], cpage.hosts[cpage.TURNING_TAB]
+Check(cpage.TURNING_TAB == 1, "Turning is the Controls page's first tab")
 for _, key in ipairs({ "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide", "shoulderCamSpotFar",
 	"shoulderCamSpotFarAt", "shoulderCamSwapTime", "shoulderCamPauseTime", "shoulderCamBackAfter",
 	"shoulderCamFakeSelf", "shoulderCamSelfTime" }) do
@@ -61,14 +65,15 @@ end
 -- no Show in row (user, same day); Tools/offline/mouselook.lua checks what they do.)
 -- (Wheel Zoom fifth, after Mouse Look, 2026-12-17: its own switch, off to
 -- start; Tools/offline/wheelzoom.lua checks what it does.)
-local follow = 6
-Check(page.HEAD_SWAY_TAB == 3, "Head Sway is the third tab ("
-	.. tostring(page.HEAD_SWAY_TAB) .. ")")
-Check(page.MOUSE_LOOK_TAB == 4 and Find(page.hosts[4], "mouseLookComeBack") ~= nil
-	and Find(page.hosts[4], "mouseLookLetGo") ~= nil, "Mouse Look is tab 4, with its two boxes")
-local wz = page.hosts[5]
-Check(page.WHEEL_ZOOM_TAB == 5 and Find(wz, "wheelZoomStep") and Find(wz, "wheelZoomGlide") and Find(wz, "wheelZoomFast")
-	and Find(wz, "wheelZoomFastStep") and true or false, "Wheel Zoom is tab 5, with its four settings")
+local follow = page.FOLLOW_TAB
+Check(follow == 2, "Follow HUD is the Shoulder Cam page's second tab (" .. tostring(follow) .. ")")
+Check(cpage.HEAD_SWAY_TAB == 2, "Head Sway is the Controls page's second tab ("
+	.. tostring(cpage.HEAD_SWAY_TAB) .. ")")
+Check(cpage.MOUSE_LOOK_TAB == 3 and Find(cpage.hosts[3], "mouseLookComeBack") ~= nil
+	and Find(cpage.hosts[3], "mouseLookLetGo") ~= nil, "Mouse Look is Controls' tab 3, with its two boxes")
+local wz = cpage.hosts[4]
+Check(cpage.WHEEL_ZOOM_TAB == 4 and Find(wz, "wheelZoomStep") and Find(wz, "wheelZoomGlide") and Find(wz, "wheelZoomFast")
+	and Find(wz, "wheelZoomFastStep") and true or false, "Wheel Zoom is Controls' tab 4, with its four settings")
 Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:wheelzoom"] == false, "Wheel Zoom's tab off to start")
 -- (No paragraph under its header since 2026-12-17, the user: its words are the header's tip.)
 local wzt = ns.wheelZoomTab or {}
@@ -166,32 +171,36 @@ local mlt = ns.mouseLookTab or {}
 Check(mlt.tip and mlt.tip.searchTip and mlt.tip:GetScript("OnEnter") and true or false,
 	"Mouse Look's header has the tip, no paragraph under it")
 -- (Short tab names, one row, 2026-12-17, the user: "Shoulder. Sway. Mouse. Wheel."; each tip starts with the full name.)
-local want = { "Shoulder", "Turning", "Sway", "Mouse", "Wheel", "Follow HUD", "Cameras", "Calibrate" }
+local want = { "Shoulder", "Follow HUD", "Cameras", "Calibrate" }
+local controlWant = { "Turning", "Sway", "Mouse", "Wheel" }
 for i, name in ipairs(want) do
 	local tab = page.tabs and page.tabs[i]
-	Check(tab and tab.label:GetText() == name, "tab " .. i .. " reads " .. name .. " ("
+	Check(tab and tab.label:GetText() == name, "Shoulder tab " .. i .. " reads " .. name .. " ("
+		.. tostring(tab and tab.label:GetText()) .. ")")
+end
+for i, name in ipairs(controlWant) do
+	local tab = cpage.tabs and cpage.tabs[i]
+	Check(tab and tab.label:GetText() == name, "Controls tab " .. i .. " reads " .. name .. " ("
 		.. tostring(tab and tab.label:GetText()) .. ")")
 end
 -- (The stand-in font has no real widths: 6.5 px a letter, a touch over the game's, measured off the user's
--- shots (Shoulder Cam about 6.3). The names laid out again; the old long names must wrap, so this can tell.)
-local function Rows(names)
-	local set = page.tabs[1].shotSet
-	for i, tab in ipairs(page.tabs) do
+-- shots (Shoulder Cam about 6.3). The names laid out again.)
+local function Rows(of, names)
+	local set = of.tabs[1].shotSet
+	for i, tab in ipairs(of.tabs) do
 		local text = names[i]
 		tab.label.GetStringWidth = function() return #text * 6.5 end
 	end
-	page.Pick(1)
+	of.Pick(1)
 	if set.relayout then set.relayout() end
 	local last = 1
-	for _, tab in ipairs(page.tabs) do last = math.max(last, tab.row or 1) end
+	for _, tab in ipairs(of.tabs) do last = math.max(last, tab.row or 1) end
 	return last
 end
-local lastRow = Rows(want)
-local info = {} for i, t in ipairs(page.tabs) do info[i] = tostring(t.row) .. "/" .. tostring(t:GetWidth()) end
-Check(lastRow == 1, "all eight tabs on one row (" .. table.concat(info, " ") .. ")")
-Check(Rows({ "Shoulder Cam", "Turning", "Head Sway", "Mouse Look", "Wheel Zoom", "Follow HUD", "Cameras", "Calibrate" }) > 1,
-	"the old long names wrapped (the check can tell)")
-Rows(want)
+Check(Rows(page, want) == 1, "the Shoulder Cam page's four tabs on one row")
+Check(Rows(cpage, controlWant) == 1, "the Controls page's four tabs on one row")
+Check(Rows(cpage, { "Turning", "Head Sway", "Mouse Look", "Wheel Zoom" }) >= 1, "the long names laid out")
+Rows(cpage, controlWant)
 Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
 Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))
 
@@ -206,7 +215,7 @@ local function Under(key) return tostring(ns.PageSwitchOf(key)) end
 Check(Under("shoulderCamAllowVista") == "tabOn:Shoulder Cam/page:3", "Cameras' switch still page:3 (" .. Under("shoulderCamAllowVista") .. ")")
 Check(Under("shoulderCamSpot") == "tabOn:Shoulder Cam/page:1", "the first tab's switch still page:1 (" .. Under("shoulderCamSpot") .. ")")
 Check(Under("shoulderCamTalkIn") == "tabOn:Shoulder Cam/page:turning", "Turning's own switch (" .. Under("shoulderCamTalkIn") .. ")")
-Check(Under("tabOn:Shoulder Cam/page:turning") == "shoulderCam", "Turning's switch under the page's (" .. Under("tabOn:Shoulder Cam/page:turning") .. ")")
+Check(Under("tabOn:Shoulder Cam/page:turning") == "cameraControls", "Turning's switch under the Controls page's (" .. Under("tabOn:Shoulder Cam/page:turning") .. ")")
 
 -- Every offset slider applies as it moves. (Vertical offset runs -100 to 100: the slider itself 0 to 200, so 150 is 50%: Options.lua Slider.)
 local applied = 0

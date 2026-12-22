@@ -207,3 +207,8 @@ NEW ON cardBoatLine | a setting inside the boat cards, which are off for existin
 NEW ON quickCams | the Quick Cams tab (Camera page): on, but it does nothing until the player sets a key, macro or wheel key; none are bound by default (the user OK, 2026-12-21)
 NEW ON shareData | Share data with other Cinematic players (General, Forever): only the boat cards send or take anything, and they are off for existing players (the user OK, 2026-12-21)
 NEW ON tabOn:Card:* | Card Vision's parts switches (Style, Settings, Sounds of each card): written true by the page on first open already; the game reads only a saved false as off, so nothing changes for a player (LazyPageDefaults.lua lists them now; the user OK, 2026-12-21)
+since v2.1.70
+NEW ON cameraControls | the Controls page's switch (Camera): on; Turning, Sway, Mouse and Wheel ran only with the Shoulder Cam, so the update below saves their tab switches off where it is off (the user OK, 2026-12-22)
+UPDATE controlsPageV1 | Turning, Sway, Mouse and Wheel moved to a Controls page and run without the Shoulder Cam; profiles with it off get the four tab switches saved off so nothing starts running, and the open tabs follow the move (the user OK, 2026-12-22)
+CHANGED tabOn:Shoulder Cam/page:mouselook: true -> false | for a profile with the Shoulder Cam off: Mouse Look did nothing there, and still does nothing after the update (controlsPageV1 above; the user OK, 2026-12-22)
+CHANGED tabOn:Shoulder Cam/page:turning: true -> false | for a profile with the Shoulder Cam off: Turning did nothing there, and still does nothing after the update (controlsPageV1 above; the user OK, 2026-12-22)

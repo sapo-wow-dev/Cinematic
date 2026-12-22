@@ -288,6 +288,7 @@ local WHEN = {
 	["My Shots"] = "Your own camera shots, for the scenes to pick", ["Skyriding Cam"] = "Plays while you skyride",
 	["Shoulder Cam"] = "An over-the-shoulder camera while you move",
 	["Quick Cams"] = "One-off camera moves on a key, a wheel or a controller macro",
+	["Controls"] = "How the camera turns, sways, looks with the mouse and zooms with the wheel",
 	-- (Quality of Life's and the Wheels'.)
 	["Quality Settings"] = "Helpers for windows, gear, chat and text on screen",
 	["Fishing"] = "Helps while you fish",

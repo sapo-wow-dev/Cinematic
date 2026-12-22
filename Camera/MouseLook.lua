@@ -5,6 +5,7 @@
 -- (MouselookStart): it stays on by itself, in fights too (rule
 -- forever.mouselook.start-stays-on, probe q3ca7). Only with the Shoulder Cam
 -- on and its tab on (no Show in row: the key says where, user 2026-12-16).
+-- (Now on the Controls page, with the Shoulder Cam on or off, 2026-12-22.)
 --   Stay on after a right click (mouseLookComeBack, on): the game ends it as
 --     a right click comes up; it starts again the next frame. Off: a right
 --     click ends Mouse Look, as the game does.
@@ -52,12 +53,13 @@ function ns.MouseLookWhy() return state.why end
 function ns.MouseLookLastChange() return state.changedAt, state.changedWhy, state.changedLooking, state.restarts,
 	state.restartAt end
 
--- Why it can't be on at all (or nil): Cinematic, the Shoulder Cam, the tab.
+-- Why it can't be on at all (or nil): Cinematic, Enable Cameras and the Controls page, the tab.
+-- (Not the Shoulder Cam since 2026-12-22, the user: Mouse Look has its own page under Controls.)
 local function Blocked()
 	local db = ns.db
 	if not db or not ns.ModuleLoaded("cameras") or ns.IsSuspended() then return "Cinematic stopped" end
-	if not ns.ShoulderCamOn() then return "the Shoulder Cam is off" end
 	if db[TAB_KEY] == false then return "its tab is off" end
+	if ns.Setting(TAB_KEY) == false or ns.Setting("cameraControls") == false then return "Cameras are off" end
 end
 ns.MouseLookBlocked = Blocked
 

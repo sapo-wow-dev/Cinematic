@@ -5349,6 +5349,9 @@ do
 			{ "My Shots", "Interface\\Icons\\INV_Misc_Spyglass_02", section = "Cameras" }, -- (ShotsPage.lua)
 			-- (In no section, so its line comes after Auto Cams'.)
 			{ "Quick Cams", "Interface\\Icons\\Ability_Whirlwind" }, -- (Camera/QuickCams.lua)
+			-- (Controls, last, 2026-12-22, the user: the camera menu as a folder. Turning, Sway, Mouse and
+			-- Wheel as its tabs; Camera/ShoulderCam.lua builds it. The icon is a stand-in till one's picked.)
+			{ "Controls", "Interface\\Icons\\INV_Misc_Gear_01" },
 			-- (Camera Settings: the Dev hub's since 2026-12-09, so the Camera hub
 			-- shows what players see.)
 		} },
@@ -20942,7 +20945,9 @@ end
 -- section (linksTab's), and the panel and tab frames (to hide the row).
 -- (On ns: this file's main chunk is near Lua's 200 locals.)
 function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTab, onPick, hidden)
-	local picked = { id = id, open = 1 }
+	-- (list.stateId: where its open tab is kept, when two pages share a switch prefix: the Controls page's
+	-- tabs keep the Shoulder Cam page's names, 2026-12-22.)
+	local picked = { id = list.stateId or id, open = 1 }
 	local Pick
 	-- (maxWidth 570: a row longer than the page, Shoulder Cam's seven tabs in French or Russian, takes
 	-- its tabs' padding in first, 2026-12-16, rather than run past the page's edge.)

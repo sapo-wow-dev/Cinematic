@@ -225,7 +225,8 @@ do
 		for _, tile in ipairs(general.cameraTiles) do
 			if tile:IsShown() and tile.script and tile.script.builtin then gmax = math.max(gmax, gat[tile] or 0) end
 		end
-		Check(table.concat(gnames, ", ") == "Special Cams, Automatic cameras, Your cams",
+		-- (Quick Cams' band and Controls' last, 2026-12-22, the user: General lists the Camera folder in its left list's order.)
+		Check(table.concat(gnames, ", ") == "Special Cams, Automatic cameras, Your cams, Quick Cams, Controls",
 			"General: headings in order: " .. table.concat(gnames, ", "))
 		Check(gmax == 222, "General: built-ins in rows 26 apart under the Special Cams, the last row at " .. gmax)
 		Check(rawget(general, "cameraCards") ~= nil and general.cameraCards() == nil, "General: no Scenes, Triggers, Scripts cards under")

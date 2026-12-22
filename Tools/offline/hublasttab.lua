@@ -134,12 +134,12 @@ do
 	if page and line then
 		local function Tab() return ns.db.sectionsOpen and ns.db.sectionsOpen["Shoulder Cam/page"] end
 		Open("Shoulder Cam")
-		page.Pick(page.TURNING_TAB)
-		Check(Tab() == page.TURNING_TAB, "Turning picked is saved (" .. tostring(Tab()) .. ")")
+		page.Pick(page.FOLLOW_TAB)
+		Check(Tab() == page.FOLLOW_TAB, "Follow HUD picked is saved (" .. tostring(Tab()) .. ")")
 		Later() -- (the line clicked: a later moment than the open)
 		line:GetScript("OnShow")(line)
-		Check(Tab() == 1, "Turning open last: its line opens the first tab (" .. tostring(Tab()) .. ")")
-		Check(page.hosts[1]:IsShown() and not page.hosts[page.TURNING_TAB]:IsShown(), "the first tab's frame shows")
+		Check(Tab() == 1, "Follow HUD open last: its line opens the first tab (" .. tostring(Tab()) .. ")")
+		Check(page.hosts[1]:IsShown() and not page.hosts[page.FOLLOW_TAB]:IsShown(), "the first tab's frame shows")
 		line:GetScript("OnHide")(line)
 	end
 end

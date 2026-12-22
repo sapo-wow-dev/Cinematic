@@ -66,6 +66,33 @@ local function ShoulderOn()
 end
 ns.ShoulderCamOn = ShoulderOn -- (MouseLook.lua: Mouse Look only with it on)
 ns.WHEEL_ZOOM_TAB_KEY = "tabOn:Shoulder Cam/page:wheelzoom" -- (the Wheel Zoom tab's switch: its on/off, Core.lua's zoom keys)
+-- Turning, Sway, Mouse and Wheel are tabs of the Controls page since 2026-12-22 (the user: the
+-- camera menu as a folder). Their tab switches keep their old names: nothing saved moved.
+local TURNING_TAB_KEY = "tabOn:Shoulder Cam/page:turning"
+ns.TURNING_TAB_KEY = TURNING_TAB_KEY
+ns.DEFAULTS.cameraControls = true -- (the Controls page's switch, under Enable Cameras)
+ns.SetPageMaster({ "cameraControls" }, "cameraModes")
+
+-- Turning runs with or without the Shoulder Cam (the user, 2026-12-22): the page
+-- switch and its tab on, not stopped, not left to another addon's camera. Only its own two
+-- Show in rows pause it (TalkHere, TurnHere), not the Shoulder Cam's (a mount, a roof).
+-- (The Shoulder Cam's one-time notice first: its focus settings are the game's experimental
+-- ones too.) Cost: a few table reads, asked a frame while a turn eases and each look.
+local function TurnAllowed()
+	local db = ns.db
+	if not db or not db.shoulderCamNoticed or ns.IsSuspended() then return false end
+	if ns.FeatureYieldedTo and ns.FeatureYieldedTo("shoulderCam") then return false end
+	return demo ~= nil or (ns.Setting(TURNING_TAB_KEY) ~= false and ns.Setting("cameraControls") ~= false)
+end
+
+-- Wheel Zoom likewise: its tab and the page on, Cinematic running, no other addon's zoom.
+-- (Armed by ApplyShoulderCam on each look: only a change does anything, Core.lua.)
+function ns.WheelZoomWanted()
+	local db = ns.db
+	if not db or ns.IsSuspended() then return false end
+	if ns.FeatureYieldedTo and ns.FeatureYieldedTo("shoulderCam") then return false end
+	return ns.Setting(ns.WHEEL_ZOOM_TAB_KEY) == true and ns.Setting("cameraControls") ~= false
+end
 
 local POLL = 0.2 -- seconds between checks for a pause (mounting, a camera starting)
 -- Resting (settled, nothing easing), the full look every REST_POLL instead:
@@ -1376,7 +1403,8 @@ local function TalkHere()
 end
 
 local function TalkOn()
-	return ShoulderOn() and ns.db.shoulderCamTalkTurn and paused ~= "show in" and TalkHere()
+	-- (Turning's own: not the Shoulder Cam's switch or its Show in pause, 2026-12-22.)
+	return TurnAllowed() and ns.db.shoulderCamTalkTurn and TalkHere()
 end
 -- (MultiQuestFix.lua: its cover over the game's Accept only while this is on.)
 function ns.ShoulderTalkOn() return TalkOn() and true or false end
@@ -1900,7 +1928,7 @@ local function SyncGameEscape()
 	if InCombatLockdown() then return end
 	-- want: "talk" (an NPC window: the glide back), or false.
 	local want, window, name, label, close = false, nil, nil, nil, nil
-	if ShoulderOn() and TalkOn() and talk.on and not (ns.QuestTalkActive and ns.QuestTalkActive()) then
+	if TalkOn() and talk.on and not (ns.QuestTalkActive and ns.QuestTalkActive()) then
 		window, name, label, close = GameTalkWindow()
 		if window ~= nil then want = "talk" end
 	end
@@ -3694,14 +3722,14 @@ local aim = {
 }
 
 local function AimOn()
-	return ShoulderOn() and ns.db.shoulderCamTargetTurn and paused ~= "show in"
+	return TurnAllowed() and ns.db.shoulderCamTargetTurn
 end
 
 -- Whether its turn to your target has the game's enemy focus settings: not by
 -- its Show in here, only on or off. Range Vision's Camera leans uses the same
 -- ones, and leaves them to it.
 function ns.ShoulderTurnsToTarget()
-	return ShoulderOn() and ns.db.shoulderCamTargetTurn and true or false
+	return TurnAllowed() and ns.db.shoulderCamTargetTurn and true or false
 end
 
 local function SetAimShare(yours, share)
@@ -4159,7 +4187,7 @@ poller:Hide()
 -- (Hidden too while it rests on its timer, drive.asleep: its own look on the
 -- timer (drive.checking) leaves it so; a wake shows it, drive.Rouse.)
 local function DriveShown()
-	local on = drive.offset or drive.follow
+	local on = drive.offset or drive.follow or drive.turn
 	if on then
 		if drive.asleep then return end
 		if not poller:IsShown() then drive.resting, drive.restLooked = false, false end
@@ -4231,6 +4259,8 @@ function ns.ApplyShoulderCam()
 	end
 	local yours = ns.db.shoulderCamYours
 	drive.tilt.k, drive.tilt.ours = 0, nil -- (no tilt written below: none for Frames follow you either)
+	-- (Turning with the Shoulder Cam off: one of its two turns ticked, its tab on, 2026-12-22.)
+	local turnAlone = not ShoulderOn() and (ns.db.shoulderCamTalkTurn or ns.db.shoulderCamTargetTurn) and TurnAllowed() and true or false
 	if ShoulderOn() and not ns.db.shoulderCamNoticed then
 		AskNotice() -- (nothing written till it's answered)
 	elseif ShoulderOn() then
@@ -4293,10 +4323,7 @@ function ns.ApplyShoulderCam()
 			-- (And the wheel's zoom spread over frames while the tilt's on: it
 			-- jumps to each notch's end at once otherwise. Core.lua.)
 			if ns.WantSmoothZoom then ns.WantSmoothZoom(height ~= 0 and (k > 0 or not paused)) end
-			-- (Wheel Zoom: its tab on. Not by the camera's pause (its Show in row, a
-			-- mount, a roof): a player's scroll and Camera speed went off on a
-			-- mount, 2026-12-22, B123. The pause is the offset's, not the wheel's.)
-			if ns.WantWheelZoom then ns.WantWheelZoom(ns.db[ns.WHEEL_ZOOM_TAB_KEY] == true) end
+			-- (Wheel Zoom: its own, asked below, on or off with the Shoulder Cam.)
 			-- (The strengths at 0 before the focus goes on, so it can't snap.)
 			if TalkOn() then
 				SetTalkShare(yours, talk.share)
@@ -4317,15 +4344,40 @@ function ns.ApplyShoulderCam()
 				SoftHold(yours, false)
 			end
 		end
-		drive.offset = true
+		drive.offset, drive.turn = true, false
 		DriveShown()
 	else
-		CloseNow("Shoulder Cam off")
+		-- (Turning on its own, 2026-12-22: its two focus settings stay ours below, and its
+		-- turns keep easing: drive.turn. The rest of ours is given back.)
+		if not turnAlone then CloseNow("Shoulder Cam off") end
 		drive.pad.Hold(false) -- (the gamepad UI's centering the game's again)
 		SyncGameEscape() -- (off: Escape the game's again)
 		if ns.WantSmoothZoom then ns.WantSmoothZoom(false) end
-		if ns.WantWheelZoom then ns.WantWheelZoom(false) end
 		drive.offset = false
+		drive.turn = turnAlone
+		if turnAlone then
+			QuietWarning()
+			yours = yours or {}
+			ns.db.shoulderCamYours = yours
+			if not (ns.shoulderTestHold or (ns.DialogueUICameraOn and ns.DialogueUICameraOn())) then
+				if TalkOn() then
+					SetTalkShare(yours, talk.share)
+					Write(yours, talk.enable, "1")
+				else
+					talk.share = 0
+					GiveBack(yours, talk.enable, talk.yawCVar, talk.pitchCVar)
+				end
+				if AimOn() then
+					if ns.RangeLeanOff then ns.RangeLeanOff() end
+					SetAimShare(yours, aim.share)
+					Write(yours, aim.enable, "1")
+				else
+					aim.share, aim.softHeld = 0, nil
+					GiveBack(yours, aim.enable, aim.yawCVar, aim.pitchCVar)
+					SoftHold(yours, false)
+				end
+			end
+		end
 		DriveShown()
 		if yours then
 			-- (The soft target and outlines are protected in fights: a SetCVar
@@ -4335,7 +4387,11 @@ function ns.ApplyShoulderCam()
 			local fight = InCombatLockdown()
 			local left = false
 			for cvar, value in pairs(yours) do
-				if Same(GetCVar(cvar), value) and not ns.PAD_LAID[cvar] then
+				if turnAlone and (cvar == talk.enable or cvar == talk.yawCVar or cvar == talk.pitchCVar
+					or cvar == aim.enable or cvar == aim.yawCVar or cvar == aim.pitchCVar
+					or aim.soft[cvar] ~= nil or aim.outline[cvar] ~= nil) then
+					-- (Turning's: it still holds them.)
+				elseif Same(GetCVar(cvar), value) and not ns.PAD_LAID[cvar] then
 					yours[cvar] = nil
 				elseif fight and (aim.soft[cvar] ~= nil or aim.outline[cvar] ~= nil) then
 					left = true
@@ -4353,11 +4409,16 @@ function ns.ApplyShoulderCam()
 					self:UnregisterAllEvents()
 					if not ShoulderOn() then ns.ApplyShoulderCam() end
 				end)
-			else
+			elseif not turnAlone then
 				ns.db.shoulderCamYours = nil
 			end
 		end
 	end
+	-- (Wheel Zoom: its own tab and the Controls page, not the Shoulder Cam's switch or its pause (its
+	-- Show in row, a mount, a roof): a player's scroll and Camera speed went off on a mount,
+	-- 2026-12-22, B123. Armed here on every look and every change, as it always was: only a change does
+	-- anything.)
+	if ns.WantWheelZoom then ns.WantWheelZoom(ns.WheelZoomWanted()) end
 	if UpdateFollow then UpdateFollow() end
 	-- (On or off: selecting yourself goes by it, its look at once. 2026-12-03.)
 	if drive.offset ~= drive.selfOn then
@@ -4463,6 +4524,20 @@ local function OffsetStep(elapsed)
 		Write(yours, OFFSET_CVAR, value)
 	end
 	drive.tilt.Step(yours)
+end
+
+-- Turning's part of an awake frame while the Shoulder Cam itself is off (drive.turn): the
+-- two turns' easing and the look every POLL, no offset written. (Cost: two small ticks a
+-- frame while a turn eases; resting between, Settled.)
+local function TurnStep(elapsed)
+	SyncGameEscape()
+	TalkTick(elapsed)
+	AimTick(elapsed)
+	waited = waited + elapsed
+	if waited >= POLL then
+		waited = 0
+		ns.ApplyShoulderCam()
+	end
 end
 
 -- The swap shoulders key: a button its key binding clicks, bound on the
@@ -5536,6 +5611,10 @@ local function Settled()
 			local side = ns.db.shoulderCamSide == "left" and -1 or 1
 			if sideNow ~= side or not seenZoom or math.abs(seenZoom - Zoom()) > 0.001 then return false end
 		end
+	end
+	if drive.offset or drive.turn then
+		-- (Turning on its own, drive.turn: the turns' part of the rest only.)
+		if drive.turn and (ns.shoulderTestHold or (ns.DialogueUICameraOn and ns.DialogueUICameraOn())) then return false end
 		-- (The talk turn: no window, no turn, nothing held, Escape the game's.)
 		-- (talk.on with the turn off stays till the next zone, TalkTick not
 		-- stepping it: nothing turns then.)
@@ -5566,6 +5645,9 @@ local function RestLook()
 	drive.checking = true
 	if drive.offset then
 		Freshen()
+		ns.ApplyShoulderCam()
+		SyncGameEscape()
+	elseif drive.turn then
 		ns.ApplyShoulderCam()
 		SyncGameEscape()
 	end
@@ -5662,10 +5744,10 @@ drive.Step = ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 		waited = waited + (drive.rousedGap or 0)
 	end
 	drive.ticking, drive.zoomNow, drive.offsetNow = true, nil, nil
-	if drive.offset then OffsetStep(elapsed) end
+	if drive.offset then OffsetStep(elapsed) elseif drive.turn then TurnStep(elapsed) end
 	if drive.follow then FollowStep(nil, elapsed) end
 	drive.ticking = false
-	if (drive.offset or drive.follow) and Settled() then
+	if (drive.offset or drive.follow or drive.turn) and Settled() then
 		drive.resting, drive.zoom = true, GetCameraZoom and GetCameraZoom() or 8
 	end
 	drive.lastAt = now
@@ -5924,7 +6006,7 @@ end
 function ns.GetShoulderCamDebug()
 	local db = ns.db
 	return {
-		setting = db and db.shoulderCam, applied = db and db.shoulderCamYours ~= nil,
+		setting = db and db.shoulderCam, applied = db and db.shoulderCamYours ~= nil, turnAlone = drive.turn,
 		shoulder = GetCVar("test_cameraOverShoulder"), centered = GetCVar("CameraKeepCharacterCentered"),
 		side = db and db.shoulderCamSide, spot = db and db.shoulderCamSpot, model = ns.ShoulderModelKey(),
 		spotFar = db and db.shoulderCamSpotFar, spotFarAt = db and db.shoulderCamSpotFarAt,
@@ -6277,8 +6359,7 @@ function ns.BuildShoulderWheelZoomTab(host, kit)
 		end
 	end
 	local function On()
-		local db = ns.GetDB()
-		return ns.PageSetting("shoulderCam") and db[ns.WHEEL_ZOOM_TAB_KEY] == true and not Aside()
+		return ns.PageSetting(ns.WHEEL_ZOOM_TAB_KEY) == true and not Aside()
 	end
 	-- (Every slider here reaches Off at its least, the user 2026-12-18. Off by
 	-- slider: Each notch the game's own 1 yard, Glide the game's own zoom, Camera
@@ -6657,6 +6738,17 @@ function ns.CreateShoulderCamPanel(kit)
 	end
 	ns.ShoulderFollowRowShown = RowShown -- (Tools/offline/selftextpage.lua)
 
+	-- The Controls page (2026-12-22, the user: the camera menu as a folder): Turning, Sway, Mouse
+	-- and Wheel, four tabs that run with the Shoulder Cam on or off. Its frames here at login; its
+	-- tabs are built with the Shoulder Cam page's (MakeBody makes both, whichever opens first).
+	local ccanvas, ccontent = kit.CreateScrollPage()
+	local ctitle = kit.Label(ccontent, "GameFontNormalLarge", L["Controls"])
+	ctitle:SetPoint("TOPLEFT", 16, -16)
+	local cswitch = kit.PageSwitch(ccontent, "cameraControls", L["Enable Page"],
+		L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."], ctitle, function()
+			ns.ApplyShoulderCam()
+		end)
+
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Its form and mount
 	-- events (the Calibrate tab's, ShoulderCalibrate.lua) only redraw that tab
@@ -6682,23 +6774,29 @@ function ns.CreateShoulderCamPanel(kit)
 	-- (Forever's Gamepad tab, 4th, went 2026-12-10 (the Shoulder Cam works
 	-- with the gamepad UI now): Calibrate keeps its switch's name, 5 there.)
 	if not ns.isRetail then tabList[#tabList].switchId = 5 end
-	table.insert(tabList, 2, { L["Turning"], L["When the camera turns toward an NPC you talk to or the enemy you target."],
-		switchId = "turning" })
+	-- (Turning, Sway, Mouse and Wheel are the Controls page's tabs since 2026-12-22, the user: the
+	-- camera menu as a folder, and they don't need the Shoulder Cam. Built below, their switches
+	-- keep the names they had: tabOn:Shoulder Cam/page:turning, headsway, mouselook, wheelzoom.)
 	-- (Head Sway after Turning, 2026-12-11, the user: its own tab. Its tip
 	-- says a reload's needed before any change: the user, the same day.)
 	-- (The tabs' names short so the row fits one line, 2026-12-17, the user: "Shoulder. Sway. Mouse. Wheel."
 	-- title: the full name, first in the tab's tip.)
-	table.insert(tabList, 3, { L["Sway"],
-		L["The camera follows your character's head, so the view bobs with your steps. Changes here apply after a reload or your next login."],
-		switchId = "headsway", title = L["Head Sway"] })
 	-- (Mouse Look after Head Sway, 2026-12-16, the user: MouseLook.lua builds it.)
-	table.insert(tabList, 4, { L["Mouse"],
-		L["A key hides the cursor and turns the camera with the mouse, with no button held."], switchId = "mouselook",
-		title = L["Mouse Look"] })
-	-- (Wheel Zoom after Mouse Look, 2026-12-17, the user: only with the Shoulder Cam on.)
-	table.insert(tabList, 5, { L["Wheel"],
-		L["How far each mouse wheel notch zooms, and how smoothly."], switchId = "wheelzoom", title = L["Wheel Zoom"] })
-	local TURNING_TAB, HEAD_SWAY_TAB, MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB, FOLLOW_TAB = 2, 3, 4, 5, 6
+	-- (Wheel Zoom after Mouse Look, 2026-12-17.)
+	local controlTabs = {
+		{ L["Turning"], L["When the camera turns toward an NPC you talk to or the enemy you target."],
+			switchId = "turning" },
+		{ L["Sway"],
+			L["The camera follows your character's head, so the view bobs with your steps. Changes here apply after a reload or your next login."],
+			switchId = "headsway", title = L["Head Sway"] },
+		{ L["Mouse"],
+			L["A key hides the cursor and turns the camera with the mouse, with no button held."], switchId = "mouselook",
+			title = L["Mouse Look"] },
+		{ L["Wheel"],
+			L["How far each mouse wheel notch zooms, and how smoothly."], switchId = "wheelzoom", title = L["Wheel Zoom"] },
+		stateId = "Controls/page", -- (its open tab kept apart from the Shoulder Cam page's)
+	}
+	local TURNING_TAB, HEAD_SWAY_TAB, MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB, FOLLOW_TAB = 1, 2, 3, 4, 2
 	local CAMERAS_TAB = FOLLOW_TAB + 1
 	local calibrateTab = #tabList
 	local tabHosts, PickTab, TabsShown, Adopt, _, _, tabFrames = ns.PageTabsBelow(content, switch, tabList, "Shoulder Cam/page", nil, nil, 1)
@@ -6707,12 +6805,20 @@ function ns.CreateShoulderCamPanel(kit)
 	-- need this top setting if the tab manages it?")
 	ns.tabSwitchHooks["shoulderCamFrames"] = function() ns.ShoulderUpdateFollow() end
 	ns.TabContainer(tabFrames[FOLLOW_TAB], tabHosts[FOLLOW_TAB], "shoulderCamFrames", "shoulderCam")
+	-- (The Controls page's four tabs, in their own row: their switches keep their old names, the
+	-- id of this call. No adopted tab, nothing placed on its content first.)
+	local controlHosts, ControlPick, ControlTabsShown, _, _, _, controlFrames =
+		ns.PageTabsBelow(ccontent, cswitch, controlTabs, "Shoulder Cam/page")
 	-- (For Dev/ShoulderCamTest.lua's shoulderpage: the tabs and the little screen.)
-	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, TURNING_TAB = TURNING_TAB, CALIBRATE_TAB = calibrateTab,
-		HEAD_SWAY_TAB = HEAD_SWAY_TAB, FOLLOW_TAB = FOLLOW_TAB, followTab = tabFrames[FOLLOW_TAB],
-		MOUSE_LOOK_TAB = MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB = WHEEL_ZOOM_TAB, tabs = tabFrames }
+	ns.shoulderCamPage = { hosts = tabHosts, Pick = PickTab, CALIBRATE_TAB = calibrateTab,
+		FOLLOW_TAB = FOLLOW_TAB, followTab = tabFrames[FOLLOW_TAB], tabs = tabFrames }
+	ns.controlsPage = { hosts = controlHosts, Pick = ControlPick, tabs = controlFrames, canvas = ccanvas,
+		TURNING_TAB = TURNING_TAB, HEAD_SWAY_TAB = HEAD_SWAY_TAB, MOUSE_LOOK_TAB = MOUSE_LOOK_TAB,
+		WHEEL_ZOOM_TAB = WHEEL_ZOOM_TAB }
 	-- (Its tab flipped: the wheel's keys follow at once.)
 	ns.tabSwitchHooks[ns.WHEEL_ZOOM_TAB_KEY] = function() ns.ApplyShoulderCam() end
+	-- (Turning's tab flipped: its turns start or give back at once, with or without the Shoulder Cam.)
+	ns.tabSwitchHooks[TURNING_TAB_KEY] = function() ns.ApplyShoulderCam() end
 	local stack = kit.Stack(switch, "check", true)
 
 	-- Show in first (the user, 2026-12-11: "can we put the show in row at the
@@ -6920,14 +7026,14 @@ function ns.CreateShoulderCamPanel(kit)
 	-- Show in rows, each one's box before the name (on at all), Combat and the
 	-- places after (where it turns). (Turn to NPCs a plain tick till
 	-- 2026-11-16: user, "turning inside can be a bit much".)
-	local turning = tabHosts[TURNING_TAB]
+	local turning = controlHosts[TURNING_TAB]
 	local turningTop = CreateFrame("Frame", nil, turning)
 	turningTop:SetSize(1, 1)
 	turningTop:SetPoint("TOPLEFT", turning, "TOPLEFT", 0, 1)
 	local tstack = kit.Stack(turningTop, "check", true)
 	local TURN_LABEL_WIDTH = 270
 	local talkHeader = tstack:Header(turning, L["NPCs you talk to"])
-	local function IfTalk() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamTalkTurn end
+	local function IfTalk() return ns.PageSetting(TURNING_TAB_KEY) and ns.GetDB().shoulderCamTalkTurn end
 	local talkRow = ns.ShowTable(turning, talkHeader, {
 		-- (Names wider than a table's usual: in Russian both rows' names were
 		-- cut and the header ran into Always, the Menu Lab, 2026-12-09.)
@@ -6989,7 +7095,7 @@ function ns.CreateShoulderCamPanel(kit)
 	local talkTime = tstack:Add(kit.Slider(turning, "shoulderCamTalkTime", L["Enemy turn takes"], 0.5, 4, 0.5,
 		L["%.1f sec"]), "slider")
 	kit.Tooltip(talkTime, L["How long the turn toward your target takes."])
-	local function IfTurn() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamTargetTurn end
+	local function IfTurn() return ns.PageSetting(TURNING_TAB_KEY) and ns.GetDB().shoulderCamTargetTurn end
 	kit.GreyUnless(talkTime, IfTurn)
 	local turnBack = tstack:Add(kit.Slider(turning, "shoulderCamTargetBack", L["Enemy turn back takes"], 0.5, 4, 0.5,
 		L["%.1f sec"]), "slider")
@@ -7036,7 +7142,7 @@ function ns.CreateShoulderCamPanel(kit)
 	-- (Cost: a change on the tab: 8 number compares and the line's, the dot's
 	-- and 8 notes' SetText/SetShown; no tables, nothing per frame.)
 	do
-		local sway = tabHosts[HEAD_SWAY_TAB]
+		local sway = controlHosts[HEAD_SWAY_TAB]
 		local swayTop = CreateFrame("Frame", nil, sway)
 		swayTop:SetSize(1, 1)
 		swayTop:SetPoint("TOPLEFT", sway, "TOPLEFT", 0, 1)
@@ -7045,7 +7151,7 @@ function ns.CreateShoulderCamPanel(kit)
 		local notes = {} -- { slider's setting, its "in use" text, its format }
 		-- The tab's name: a gold dot at its corner while a reload's owed, seen
 		-- from the page's other tabs too.
-		local tabFrame = tabFrames and tabFrames[HEAD_SWAY_TAB]
+		local tabFrame = controlFrames and controlFrames[HEAD_SWAY_TAB]
 		local dot = tabFrame and tabFrame:CreateTexture(nil, "OVERLAY")
 		if dot then
 			dot:SetSize(5, 5)
@@ -7149,7 +7255,7 @@ function ns.CreateShoulderCamPanel(kit)
 		ns.ShowHeadSwayOwed = function() ns.CheckHeadSwayReload() end -- (Dev/ShoulderCamTest.lua: the line read)
 		-- (For Tools/offline/headsway.lua and the kit's tab step.)
 		ns.headSwayTab = { line = owedLine, button = owedButton, slot = slot, headers = headers, dot = dot, notes = notes,
-			tip = tabList[HEAD_SWAY_TAB][2] }
+			tip = controlTabs[HEAD_SWAY_TAB][2] }
 	end
 
 	-- The Frames tab: built on its own frame, from its top.
@@ -7379,17 +7485,26 @@ function ns.CreateShoulderCamPanel(kit)
 	end
 
 	if ns.BuildShoulderCalibrateTab then ns.BuildShoulderCalibrateTab(tabHosts[calibrateTab], kit) end
-	if ns.BuildShoulderMouseLookTab then ns.BuildShoulderMouseLookTab(tabHosts[MOUSE_LOOK_TAB], kit) end
-	ns.BuildShoulderWheelZoomTab(tabHosts[WHEEL_ZOOM_TAB], kit)
+	if ns.BuildShoulderMouseLookTab then ns.BuildShoulderMouseLookTab(controlHosts[MOUSE_LOOK_TAB], kit) end
+	ns.BuildShoulderWheelZoomTab(controlHosts[WHEEL_ZOOM_TAB], kit)
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()
 		kit.RefreshKeybinds()
 		TabsShown()
 	end, content))
+	ccanvas:SetScript("OnShow", kit.PageShown(function()
+		kit.Refresh()
+		kit.RefreshKeybinds()
+		ControlTabsShown()
+	end, ccontent))
 	end
-	ns.LazyPageBody(canvas, "Shoulder Cam", MakeBody)
+	local MakeShoulder = ns.LazyPageBody(canvas, "Shoulder Cam", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Shoulder Cam")
+	-- (The Controls page's body is the same build: its tabs come with the Shoulder Cam page's.)
+	ns.LazyPageBody(ccanvas, "Controls", function() MakeShoulder("with the Controls page") end)
+	ccanvas:Hide()
+	kit.RegisterSubpage(ccanvas, "Controls")
 end
 end) -- (ns.Module "cameras")

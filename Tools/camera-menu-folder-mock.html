@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Camera menu as a folder (mock)</title>
+<style>
+	body { background: #0c0c0d; color: #eee; font: 14px "Friz Quadrata TT", Georgia, serif; margin: 0; padding: 20px; }
+	h2 { font-weight: normal; color: #bbb; font-size: 13px; margin: 26px 0 8px; }
+	h2:first-child { margin-top: 0; }
+	.note { color: #8a8a8a; font-size: 12px; max-width: 900px; margin: 8px 0; line-height: 1.45; }
+	.new { color: #8fd0ff; }
+	/* 1. the tree */
+	.navs { display: flex; gap: 50px; }
+	.nav { width: 210px; padding: 6px 0; }
+	.r { position: relative; height: 26px; line-height: 26px; white-space: nowrap; color: #fff; }
+	.r.d0 { padding-left: 38px; color: #ffd100; }
+	.r.d1 { padding-left: 52px; }
+	.r.d2 { padding-left: 66px; }
+	.r .ar { position: absolute; top: 9px; border: 5px solid transparent; border-top: 8px solid #ffd100; border-bottom: 0; }
+	.r.d0 .ar { left: 12px; } .r.d1 .ar { left: 26px; }
+	.r .ln { position: absolute; border-left: 1px solid #7a6320; top: 0; height: 26px; }
+	.r .hz { position: absolute; border-top: 1px solid #7a6320; top: 13px; }
+	/* 2 and 3. the window */
+	.win { display: flex; width: 1010px; background: #161616; border: 1px solid #5a4a1c; border-radius: 6px; overflow: hidden; }
+	.left { width: 230px; padding: 10px 0; border-right: 1px solid #5a4a1c; background: #121212; }
+	.n { height: 26px; line-height: 26px; color: #fff; position: relative; }
+	.n.l0 { padding-left: 40px; } .n.l1 { padding-left: 52px; } .n.l2 { padding-left: 62px; }
+	.n.gold { color: #ffd100; }
+	.n.sel { background: linear-gradient(90deg, #4a3d12, #1a1a1a); color: #ffd100; }
+	.n .ar { position: absolute; left: 22px; top: 10px; border: 5px solid transparent; border-top: 8px solid #ffd100; border-bottom: 0; }
+	.page { flex: 1; padding: 14px 24px 24px; }
+	.crumb { color: #ffd100; height: 28px; display: flex; align-items: center; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid #5a4a1c; padding-bottom: 8px; }
+	.crumb .g { color: #fff; } .crumb .s { color: #888; }
+	.q { width: 18px; height: 18px; border-radius: 9px; background: #444; text-align: center; font: 12px/18px sans-serif; color: #ddd; }
+	.tabs { display: flex; gap: 4px; border-bottom: 1px solid #5a4a1c; margin-bottom: 10px; }
+	.tab { display: flex; align-items: center; gap: 6px; border: 1px solid #5a4a1c; border-bottom: none; border-radius: 6px 6px 0 0; padding: 3px 12px; background: #1c1b17; color: #ffd100; font-size: 13px; }
+	.tab.sel { background: #2c2716; border-color: #ffd100; }
+	.tab .mini { width: 24px; height: 12px; border-radius: 6px; background: #555; position: relative; }
+	.tab .mini:after { content: ""; position: absolute; left: 1px; top: 1px; width: 10px; height: 10px; border-radius: 5px; background: #aaa; }
+	.box { border: 1px solid #6b6b6b; border-radius: 3px; padding: 6px 8px 12px; background: #1a1a1a; }
+	.band { color: #ffd100; height: 24px; line-height: 24px; margin-top: 8px; display: flex; align-items: center; gap: 10px; }
+	.band:after { content: ""; flex: 1; border-top: 1px solid #5a4a1c; }
+	.grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+	.row { display: flex; align-items: center; height: 31px; }
+	.row .ic { width: 22px; height: 22px; border: 1px solid #555; border-radius: 3px; background: #3a3a44; margin-right: 8px; }
+	.row .nm { flex: 1; }
+	.row.new .ic { background: #2b6a8a; }
+	.pill { width: 38px; height: 20px; border-radius: 10px; background: #33a24a; position: relative; margin-right: 6px; }
+	.pill:after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 8px; background: #fff; }
+	.pill.offp { background: #555; }
+	.pill.offp:after { right: auto; left: 2px; }
+	.dim { color: #c0392b; font-size: 11px; margin-right: 18px; }
+	/* controls page body */
+	.hd { color: #ffd100; margin: 6px 0 4px; }
+	.cards { display: flex; gap: 10px; margin: 4px 0 8px; }
+	.card { width: 150px; height: 44px; border: 1px solid #ffd100; border-radius: 6px; background: #2c2716; padding: 4px 8px; box-sizing: border-box; font-size: 12px; }
+	.card.o { border-color: #555; background: #1c1c1c; color: #aaa; }
+	.sl { display: flex; align-items: center; height: 28px; }
+	.sl .nm { width: 230px; }
+	.sl .bar { width: 170px; height: 6px; border-radius: 3px; background: #444; position: relative; }
+	.sl .bar i { position: absolute; top: -5px; width: 14px; height: 14px; border-radius: 7px; background: #ffd100; }
+	.sl .v { margin-left: 12px; color: #ddd; font-size: 12px; }
+	.chk { display: flex; align-items: center; height: 28px; }
+	.chk i { width: 18px; height: 18px; border: 1px solid #888; border-radius: 3px; margin-right: 8px; background: #234a2a; }
+</style>
+</head>
+<body>
+
+<h2>1. The left list (the folder)</h2>
+<div class="navs">
+	<div>
+		<div class="note">Today</div>
+		<div class="nav">
+			<div class="r d0"><i class="ar"></i>Camera</div>
+			<div class="r d1"><i class="ln" style="left:19px"></i><i class="hz" style="left:19px;width:26px"></i>Shoulder Cam</div>
+			<div class="r d1"><i class="ln" style="left:19px"></i><i class="ar"></i><i class="hz" style="left:19px;width:6px"></i>Auto Cams</div>
+			<div class="r d2"><i class="ln" style="left:19px"></i><i class="ln" style="left:33px"></i><i class="hz" style="left:33px;width:26px"></i>Scenes</div>
+			<div class="r d2"><i class="ln" style="left:19px"></i><i class="ln" style="left:33px"></i><i class="hz" style="left:33px;width:26px"></i>Triggers</div>
+			<div class="r d2"><i class="ln" style="left:19px"></i><i class="ln" style="left:33px;height:13px"></i><i class="hz" style="left:33px;width:26px"></i>Scripts</div>
+			<div class="r d1"><i class="ln" style="left:19px;height:13px"></i><i class="hz" style="left:19px;width:26px"></i>Quick Cams</div>
+		</div>
+	</div>
+	<div>
+		<div class="note">New: Controls, last. One page, its four are tabs, so no lines under it.</div>
+		<div class="nav">
+			<div class="r d0"><i class="ar"></i>Camera</div>
+			<div class="r d1"><i class="ln" style="left:19px"></i><i class="hz" style="left:19px;width:26px"></i>Shoulder Cam</div>
+			<div class="r d1"><i class="ln" style="left:19px"></i><i class="ar"></i><i class="hz" style="left:19px;width:6px"></i>Auto Cams</div>
+			<div class="r d2"><i class="ln" style="left:19px"></i><i class="ln" style="left:33px"></i><i class="hz" style="left:33px;width:26px"></i>Scenes</div>
+			<div class="r d2"><i class="ln" style="left:19px"></i><i class="ln" style="left:33px"></i><i class="hz" style="left:33px;width:26px"></i>Triggers</div>
+			<div class="r d2"><i class="ln" style="left:19px"></i><i class="ln" style="left:33px;height:13px"></i><i class="hz" style="left:33px;width:26px"></i>Scripts</div>
+			<div class="r d1"><i class="ln" style="left:19px"></i><i class="hz" style="left:19px;width:26px"></i>Quick Cams</div>
+			<div class="r d1 new"><i class="ln" style="left:19px;height:13px"></i><i class="hz" style="left:19px;width:26px"></i>Controls</div>
+		</div>
+	</div>
+</div>
+
+<h2>2. Camera > General: the listing of that folder, in the same order</h2>
+<div class="win">
+	<div class="left">
+		<div class="n l0 gold sel"><i class="ar"></i>Camera</div>
+		<div class="n l1">Shoulder Cam</div>
+		<div class="n l1">Auto Cams</div>
+		<div class="n l1">Quick Cams</div>
+		<div class="n l1 new">Controls</div>
+		<div class="n l0">Atmosphere</div>
+		<div class="n l0">Visions</div>
+	</div>
+	<div class="page">
+		<div class="crumb">Cinematic <span class="s">&gt;</span> Camera <span class="s">&gt;</span> <span class="g">General</span> <span class="q">?</span> <span class="pill" style="margin-left:4px"></span></div>
+		<div class="tabs"><span class="tab sel">General</span></div>
+		<div class="box">
+			<div class="band">Special Cams</div>
+			<div class="grid">
+				<div class="row"><span class="ic"></span><span class="nm">Shoulder Cam</span><span class="pill"></span></div>
+			</div>
+			<div class="band">Automatic cameras</div>
+			<div class="grid">
+				<div class="row"><span class="ic"></span><span class="nm">AFK camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Vista camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Fish camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Cozy camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Tele camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Flight camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">RP walk camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Auto-run camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Death camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Quest camera</span><span class="pill"></span></div>
+				<div class="row"><span class="ic"></span><span class="nm">Chat camera</span><span class="pill"></span></div>
+			</div>
+			<div class="band">Your cams</div>
+			<div class="grid">
+				<div class="row"><span class="ic"></span><span class="nm">Slow orbit</span><span class="dim">Not used</span></div>
+				<div class="row"><span class="ic" style="background:#2a8a3a"></span><span class="nm">+ New camera</span></div>
+			</div>
+			<div class="band new">Quick Cams</div>
+			<div class="grid">
+				<div class="row new"><span class="ic"></span><span class="nm">Quick Cams</span><span class="pill"></span></div>
+			</div>
+			<div class="band new">Controls</div>
+			<div class="grid">
+				<div class="row new"><span class="ic"></span><span class="nm">Turning</span><span class="pill"></span></div>
+				<div class="row new"><span class="ic"></span><span class="nm">Head Sway</span><span class="pill offp"></span></div>
+				<div class="row new"><span class="ic"></span><span class="nm">Mouse Look</span><span class="pill"></span></div>
+				<div class="row new"><span class="ic"></span><span class="nm">Wheel Zoom</span><span class="pill"></span></div>
+			</div>
+		</div>
+	</div>
+</div>
+<p class="note">Top to bottom is the left list's order: Shoulder Cam, Auto Cams (its Automatic cameras and Your cams, as today), Quick Cams, Controls. A row is a thing with its own switch. The Controls rows are the four tabs' own switches; a click on the name opens the Controls page on that tab. Shoulder Cam's own tabs aren't listed, as they aren't features. Blue = new, only to show it here; white in the game. Row icons not picked.</p>
+
+<h2>3. Camera > Controls: four tabs, bodies moved as they are</h2>
+<div class="win">
+	<div class="left">
+		<div class="n l0 gold"><i class="ar"></i>Camera</div>
+		<div class="n l1">Shoulder Cam</div>
+		<div class="n l1">Auto Cams</div>
+		<div class="n l1">Quick Cams</div>
+		<div class="n l1 sel">Controls</div>
+		<div class="n l0">Atmosphere</div>
+		<div class="n l0">Visions</div>
+	</div>
+	<div class="page">
+		<div class="crumb">Cinematic <span class="s">&gt;</span> Camera <span class="s">&gt;</span> <span class="g">Controls</span> <span class="q">?</span> <span class="pill" style="margin-left:4px"></span></div>
+		<div class="tabs"><span class="tab">Turning</span><span class="tab">Sway <span class="mini"></span></span><span class="tab">Mouse</span><span class="tab sel">Wheel</span></div>
+		<div class="hd">Wheel Zoom</div>
+		<div class="cards"><div class="card">Smooth<br><span style="color:#aaa">your notch and glide</span></div><div class="card o">Action<br><span style="color:#777">the Action card</span></div></div>
+		<div class="sl"><span class="nm">Each notch</span><span class="bar"><i style="left:22%"></i></span><span class="v">2.0 yards</span></div>
+		<div class="sl"><span class="nm">Glide</span><span class="bar"><i style="left:30%"></i></span><span class="v">0.15 sec</span></div>
+		<div class="sl"><span class="nm">Camera speed</span><span class="bar"><i style="left:24%"></i></span><span class="v">1.2x</span></div>
+		<div class="hd">Scrolling fast</div>
+		<div class="chk"><i></i>Faster when you scroll fast</div>
+		<div class="sl" style="padding-left:16px"><span class="nm" style="width:214px">Extra each notch</span><span class="bar"><i style="left:12%"></i></span><span class="v">1.0 yards</span></div>
+	</div>
+</div>
+<p class="note">Only the Wheel tab is drawn, from its real labels (Each notch, Glide, Camera speed, Faster when you scroll fast, Extra each notch; Camera speed now in 0.1 steps). Turning (NPCs you talk to, Your enemy), Sway (the reload line and its sliders) and Mouse (the key, Stay on after a right click, Let go for windows, chat and ground spells) move over unchanged. The Sway tab shows the small off switch, as on the Shoulder Cam page today. The top switch is the page's Enable Page (held by Enable Cameras). Not drawn: the real card art and tab frames. After a build, a game shot goes beside this.</p>
+</body>
+</html>

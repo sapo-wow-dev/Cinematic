@@ -350,7 +350,18 @@ _, _, _, _, _, wheel = ns.SmoothZoomState()
 Check(wheel == true, "back from the flight: still on")
 Apply(false, true, 0)
 armed, _, _, _, _, wheel = ns.SmoothZoomState()
-Check(not wheel and not armed and next(overrides) == nil, "Shoulder Cam off: the game's wheel")
+-- (2026-12-22, the user: Wheel Zoom works without the Shoulder Cam; its own tab and the Controls
+-- page's switch are what turn it off.)
+Check(wheel == true and armed == "wheel", "Shoulder Cam off, its tab on: Wheel Zoom still on")
+Apply(false, false, 0)
+armed, _, _, _, _, wheel = ns.SmoothZoomState()
+Check(not wheel and not armed and next(overrides) == nil, "its tab off: the game's wheel")
+ns.db.cameraControls = false
+Apply(false, true, 0)
+armed, _, _, _, _, wheel = ns.SmoothZoomState()
+Check(not wheel and not armed and next(overrides) == nil, "the Controls page off: the game's wheel")
+ns.db.cameraControls = nil
+Apply(false, false, 0)
 
 -- Camera speed (wheelZoomRate, 2026-12-18, B89): the game's camera rate held
 -- around your own scroll only. Default 1 writes nothing.

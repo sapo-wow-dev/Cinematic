@@ -401,11 +401,11 @@ ns.TestKit.Define({
 		{ key = "mlmenu", title = "the Mouse Look tab as shown, no Show in row", seconds = 3,
 			proven = "q3ee1, 2026-12-16: the key and both boxes shown, nothing over them, no row (shot reviewed)", run = function(r)
 			LookReady(r)
-			local ok, err = pcall(ns.OpenOptions, "Shoulder Cam")
+			local ok, err = pcall(ns.OpenOptions, "Controls")
 			r:Sleep(0.6)
-			local page = ns.shoulderCamPage
+			local page = ns.controlsPage
 			if not (ok and page and page.MOUSE_LOOK_TAB) then
-				return r:Fail("the Shoulder Cam page didn't open: " .. tostring(err or "no Mouse Look tab"))
+				return r:Fail("the Controls page didn't open: " .. tostring(err or "no Mouse Look tab"))
 			end
 			page.Pick(page.MOUSE_LOOK_TAB)
 			r:Sleep(0.4)

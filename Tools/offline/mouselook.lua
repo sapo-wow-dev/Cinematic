@@ -151,9 +151,17 @@ Check("Let go off: a popup doesn't stop it", looking and ns.MouseLookOn())
 -- What turns it off or holds it.
 Reset()
 Key()
+-- (2026-12-22, the user: Mouse Look works without the Shoulder Cam; the Controls page's switch is what
+-- turns it off with the tab on.)
 db.shoulderCam = false
 Run(0.2)
-Check("the Shoulder Cam off: Mouse Look off", not looking and not ns.MouseLookWanted() and tick == nil)
+Check("the Shoulder Cam off: Mouse Look still on", looking and ns.MouseLookWanted())
+Reset()
+Key()
+db.cameraControls = false
+Run(0.2)
+Check("the Controls page off: Mouse Look off", not looking and not ns.MouseLookWanted() and tick == nil)
+db.cameraControls = nil
 Reset()
 Key()
 db[ns.MOUSE_LOOK_TAB_KEY] = false
