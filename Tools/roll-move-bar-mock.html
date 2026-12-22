@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Roll Vision, moving the card: cleaner than the floating bar</title>
+<style>
+body{margin:0;background:#0d0d10;color:#e8e2d4;font:14px/1.4 "Segoe UI",sans-serif;padding:18px}
+h1{font-size:18px;margin:0 0 4px}
+h2{font-size:14px;margin:22px 0 2px;color:#ffd36a}
+p{margin:0 0 8px;color:#a9a49a;font-size:12.5px}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.scene{position:relative;width:560px;height:330px;overflow:hidden;border-radius:8px;
+ background:radial-gradient(ellipse at 30% 20%,#4a5a2c 0%,#2b3a1c 45%,#161d0e 100%)}
+.scene.old{height:330px}
+/* the roll window being dragged */
+.win{position:absolute;left:46px;top:62px;width:210px}
+.outline{position:absolute;inset:-8px;border:2px solid #50b5ff;border-radius:8px;pointer-events:none}
+.tag{position:absolute;left:4px;bottom:calc(100% + 2px);color:#50b5ff;font-size:11px;white-space:nowrap}
+.card{background:#14110dee;border:2px solid #7b3fb8;border-radius:7px;padding:6px;margin-bottom:7px;position:relative}
+.card.rare{border-color:#2f6fbf}
+.card .top{display:flex;gap:6px;align-items:center}
+.ico{width:30px;height:30px;border-radius:4px;background:#c8601a;border:1px solid #000;flex:none}
+.rare .ico{background:#3a4660}
+.card .t{flex:1;background:#00000066;border-radius:4px;padding:3px 6px;font-size:11px;color:#c47bff}
+.rare .t{color:#4fa3ff}
+.t small{display:block;color:#ff6a5a;font-size:10px}
+.list{background:#00000066;border-radius:4px;margin-top:5px;padding:3px 6px;font-size:10px;line-height:1.5}
+.list i{font-style:normal;display:block}
+.x{position:absolute;right:-6px;top:-6px;width:16px;height:16px;border-radius:4px;background:#a31f12;border:1px solid #e0c060;font-size:10px;text-align:center;line-height:14px;color:#ffd36a}
+
+/* 0. today */
+.oldbar{position:absolute;left:50%;transform:translateX(-50%);bottom:26px;display:flex;gap:2px;padding:5px;
+ background:#0f0d0af2;border:1px solid #66593a}
+.oldbar span{width:80px;padding:3px 0;text-align:center;font-size:11px;background:#1b1812;border:1px solid #403826;color:#d8d0bc}
+.oldbar span.on{background:#2a2518;color:#fff}
+
+/* 1. toolbar pill on the outline */
+.pill{position:absolute;left:-8px;bottom:calc(100% + 0px);transform:translateY(-1px);display:flex;align-items:center;gap:2px;
+ padding:3px;background:#14110df5;border:1px solid #50b5ff;border-radius:999px;box-shadow:0 2px 8px #000a}
+.pill b{font-weight:normal;font-size:11px;padding:3px 9px;border-radius:999px;color:#bdb6a4}
+.pill b.on{background:#ffd36a;color:#1a1408}
+.pill hr{width:1px;height:14px;border:0;background:#ffffff30;margin:0 3px}
+.pill .done{background:#2f7d3e;color:#fff;padding:3px 11px}
+
+/* 2. in the page */
+.opts{position:absolute;right:10px;top:34px;width:260px;background:#1a1712f2;border:1px solid #66593a;border-radius:8px;padding:10px}
+.opts .prev{background:#0c1a0f;border:1px solid #2e4a33;border-radius:6px;height:64px;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn{padding:4px 14px;border-radius:6px;font-size:11px;background:#2a2620;border:1px solid #4a4230;color:#e8e2d4}
+.btn.go{background:#ffd36a;color:#1a1408;border-color:#ffd36a}
+.seg{display:flex;background:#0e0c09;border:1px solid #403826;border-radius:7px;padding:2px;margin-top:9px}
+.seg b{flex:1;text-align:center;font-weight:normal;font-size:11px;padding:4px 0;border-radius:5px;color:#bdb6a4}
+.seg b.on{background:#3a3220;color:#fff}
+.lbl{font-size:10.5px;color:#a9a49a;margin-top:9px;letter-spacing:.5px}
+.tag2{position:absolute;left:0;bottom:calc(100% + 2px);display:flex;gap:6px;align-items:center;left:4px}
+.tag2 em{font-style:normal;color:#50b5ff;font-size:11px}
+.tag2 .chip{background:#2f7d3e;color:#fff;font-size:10.5px;border-radius:999px;padding:1px 9px}
+
+/* 3. tab + menu */
+.handle{position:absolute;left:-8px;bottom:calc(100% + 6px);display:flex;align-items:center;gap:6px;background:#50b5ff;color:#06121c;
+ font-size:11px;font-weight:600;padding:2px 9px 2px 10px;border-radius:7px 7px 0 0;margin-bottom:-8px}
+.menu{position:absolute;left:-8px;top:-34px;width:150px;background:#14110df8;border:1px solid #50b5ff;border-radius:8px;padding:4px;box-shadow:0 4px 14px #000b;z-index:3}
+.menu b{display:flex;align-items:center;gap:7px;font-weight:normal;font-size:11.5px;padding:4px 8px;border-radius:5px;color:#d8d0bc}
+.menu b:before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid #6b6451;flex:none}
+.menu b.on{background:#2a2518;color:#fff}
+.menu b.on:before{background:#ffd36a;border-color:#ffd36a}
+.menu hr{border:0;border-top:1px solid #ffffff22;margin:4px 2px}
+.menu b.done{justify-content:center;background:#2f7d3e;color:#fff}
+.menu b.done:before{display:none}
+.note{font-size:11.5px;color:#a9a49a;margin-top:4px;max-width:560px}
+</style></head><body>
+<h1>Moving the Roll Vision card</h1>
+<p>Today a flat bar floats at the bottom of the screen, far from the card, with five equal buttons and square corners.
+Three cleaner takes. Same four places, same Done.</p>
+
+<h2>Today</h2>
+<div class="row">
+<div class="scene"><div class="win"><div class="outline"></div><div class="tag">Drag me</div>
+<div class="card"><div class="x">×</div><div class="top"><div class="ico"></div><div class="t">Epic test item<small>2 needs</small></div></div><div class="list"><i>Thrall</i><i>Varian</i><i>Jaina</i></div></div>
+<div class="card rare"><div class="top"><div class="ico"></div><div class="t">Rare test item<small>1 need</small></div></div><div class="list"><i>Jaina</i><i>Sapo</i></div></div></div>
+<div class="oldbar"><span>Left</span><span>Below</span><span>Right</span><span class="on">Anywhere</span><span>Done</span></div></div>
+</div>
+
+<h2>A. A pill on the card's outline</h2>
+<p>The controls ride on the card, one rounded segment group, Done set apart in green. Nothing at the bottom of the screen, and it moves with the card.</p>
+<div class="scene"><div class="win"><div class="outline"></div>
+<div class="pill"><b>Left</b><b>Below</b><b>Right</b><b class="on">Anywhere</b><hr><b class="done">Done</b></div>
+<div class="card"><div class="x">×</div><div class="top"><div class="ico"></div><div class="t">Epic test item<small>2 needs</small></div></div><div class="list"><i>Thrall</i><i>Varian</i><i>Jaina</i></div></div>
+<div class="card rare"><div class="top"><div class="ico"></div><div class="t">Rare test item<small>1 need</small></div></div><div class="list"><i>Jaina</i><i>Sapo</i></div></div></div></div>
+<p class="note">Edit Mode: same pill without Done. The pill is wider than the card, so it hangs off the right (it flips to the other side near the right of the screen).</p>
+
+<h2>B. The place goes in the page, the card only says "Done"</h2>
+<p>The options page already has Try it and Stop, so the place is one segmented row there. On the screen the card keeps just its outline, with a Done chip on the tag.</p>
+<div class="scene"><div class="win"><div class="outline"></div><div class="tag2"><em>Drag me</em><span class="chip">Done</span></div>
+<div class="card"><div class="x">×</div><div class="top"><div class="ico"></div><div class="t">Epic test item<small>2 needs</small></div></div><div class="list"><i>Thrall</i><i>Varian</i><i>Jaina</i></div></div>
+<div class="card rare"><div class="top"><div class="ico"></div><div class="t">Rare test item<small>1 need</small></div></div><div class="list"><i>Jaina</i><i>Sapo</i></div></div></div>
+<div class="opts"><div class="prev"><span class="btn go">Try it</span><span class="btn">Stop</span></div>
+<div class="lbl">PLACE</div><div class="seg"><b>Left</b><b>Below</b><b>Right</b><b class="on">Anywhere</b></div></div></div>
+<p class="note">Only works with the page open. Edit Mode has no page, so it would still need a bar there. That's the catch.</p>
+
+<h2>C. A handle on the outline that opens a small menu</h2>
+<p>The "Drag me" tag becomes a handle. Click it for a short list: four places and Done. Smallest on screen, one click more.</p>
+<div class="row">
+<div class="scene"><div class="win"><div class="outline"></div><div class="handle">Drag me ▾</div>
+<div class="card"><div class="x">×</div><div class="top"><div class="ico"></div><div class="t">Epic test item<small>2 needs</small></div></div><div class="list"><i>Thrall</i><i>Varian</i><i>Jaina</i></div></div>
+<div class="card rare"><div class="top"><div class="ico"></div><div class="t">Rare test item<small>1 need</small></div></div><div class="list"><i>Jaina</i><i>Sapo</i></div></div></div></div>
+<div class="scene"><div class="win"><div class="outline"></div><div class="handle">Drag me ▴</div>
+<div class="menu" style="top:-30px;left:228px;"><b>Left</b><b>Below</b><b>Right</b><b class="on">Anywhere</b><hr><b class="done">Done</b></div>
+<div class="card"><div class="x">×</div><div class="top"><div class="ico"></div><div class="t">Epic test item<small>2 needs</small></div></div><div class="list"><i>Thrall</i><i>Varian</i><i>Jaina</i></div></div>
+<div class="card rare"><div class="top"><div class="ico"></div><div class="t">Rare test item<small>1 need</small></div></div><div class="list"><i>Jaina</i><i>Sapo</i></div></div></div></div>
+</div>
+</body></html>

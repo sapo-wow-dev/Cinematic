@@ -323,6 +323,35 @@ local function Move(r)
 	ns.CloseRollWindow()
 end
 
+-- The move pill's segments as drawn (2026-12-21: in Edit Mode the active one showed gold lines, no fill):
+-- each frame's layer and alpha, and every fill piece's shown state and color.
+local function PillProbe(r, label)
+	local bar = _G.CinematicRollsMove
+	if not bar then return r:Log(label .. ": no pill") end
+	local function Pieces(frame)
+		local slice = frame.themeSlice
+		if not slice then return "no slice" end
+		local out = {}
+		for i, piece in ipairs(slice.fill) do
+			local cr, cg, cb, ca = piece:GetVertexColor()
+			out[#out + 1] = ("%d:%s %.2f/%.2f/%.2f/%.2f a%.2f"):format(i, piece:IsShown() and "on" or "off",
+				cr or -1, cg or -1, cb or -1, ca or -1, piece:GetAlpha() or -1)
+		end
+		return table.concat(out, ", ") .. (slice.lines and " | lines " .. tostring(slice.lines[1]:IsShown()) or "")
+	end
+	local function Frame(frame)
+		return ("%s level %s alpha %.2f eff %.2f shown %s"):format(tostring(frame:GetFrameStrata()),
+			tostring(frame:GetFrameLevel()), frame:GetAlpha() or -1, frame:GetEffectiveAlpha() or -1, tostring(frame:IsShown()))
+	end
+	r:Log(("%s: pill %s; place %s"):format(label, Frame(bar), tostring(ns.Setting("rollPlace"))))
+	r:Log(("%s: pill back %s"):format(label, Pieces(bar)))
+	for _, side in ipairs(bar.sides) do
+		r:Log(("%s: %s %s; words %s,%s,%s; fill %s"):format(label, tostring(side.value), Frame(side),
+			Steps.Show((side.words:GetTextColor())), Steps.Show(select(2, side.words:GetTextColor())),
+			Steps.Show(select(3, side.words:GetTextColor())), Pieces(side)))
+	end
+end
+
 local function EditMode(r)
 	if not Ready(r, "classic") then return end
 	if not (_G.EditModeManagerFrame and ns.OnEditMode) then return r:Skip("no Edit Mode on this client") end
@@ -333,10 +362,18 @@ local function EditMode(r)
 	local bar = _G.CinematicRollsMove
 	r:Verdict(ns.RollHeld() == "move" and bar and bar:IsShown() and not bar.done:IsShown(),
 		"Edit Mode: the sample cards and the bar, no Done")
+	PillProbe(r, "editmode")
 	r:Shot("Roll Vision in Edit Mode")
 	r:WaitFor("Close Edit Mode.", { check = function() return not ns.EditModeActive() end })
 	r:Sleep(0.5)
 	r:Verdict(ns.RollHeld() == nil and not (bar and bar:IsShown()), "Edit Mode closed: gone")
+	-- (the pill in a plain Move after, to set beside Edit Mode's: Edit Mode first, as run q10e6's bad shot had it)
+	ns.RollMove()
+	r:Sleep(1)
+	PillProbe(r, "move")
+	r:Shot("The pill in plain Move, after Edit Mode")
+	ns.RollMove()
+	r:Sleep(0.5)
 end
 
 -- The preview's cards under frame: how many wear Classic, how many Plain.

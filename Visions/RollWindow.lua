@@ -2617,14 +2617,26 @@ end
 -- Edit Mode. Nothing runs while neither is on.
 do
 	local bar, outline, done
-	local SIDES = { { "left", L["Left"] }, { "down", L["Below"] }, { "right", L["Right"] },
-		{ "separate", L["Anywhere"] } }
+	local SIDES = { { "left", L["Left"], 52 }, { "down", L["Below"], 58 }, { "right", L["Right"], 52 },
+		{ "separate", L["Anywhere"], 72 } }
+
+	local GOLD, GREEN = { 1, 0.83, 0.42, 1 }, { 0.18, 0.49, 0.24, 1 }
+	local CLEAR = { 0, 0, 0, 0 }
 
 	local function Paint()
 		if not bar then return end
 		local place = ns.Setting("rollPlace")
 		for _, button in ipairs(bar.sides) do
-			if button.value == place then button:LockHighlight() else button:UnlockHighlight() end
+			local on = button.value == place
+			-- (shown or hidden, never a clear color: run q9a73, a piece painted while the pill was
+			-- hidden kept its old alpha, so the pick had gold lines and no fill, the rest a black box)
+			if on then
+				ns.RoundBox(button, GOLD, GOLD, 6)
+				button.words:SetTextColor(0.1, 0.08, 0.03)
+			else
+				ns.HideThemeSlice(button)
+				button.words:SetTextColor(0.78, 0.76, 0.68)
+			end
 		end
 	end
 
@@ -2646,47 +2658,57 @@ do
 
 	MoveBar = function(editMode)
 		if not bar then
-			bar = CreateFrame("Frame", "CinematicRollsMove", UIParent, "BackdropTemplate")
-			bar:SetFrameStrata("FULLSCREEN_DIALOG")
-			bar:SetToplevel(true)
+			-- (The controls ride on the cards' outline, one rounded pill: it moves
+			-- with them, and nothing sits at the bottom of the screen.)
+			outline = CreateFrame("Frame", nil, window)
+			outline:SetPoint("TOPLEFT", window, "TOPLEFT", -8, 8)
+			outline:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 8, -8)
+			ns.RoundBox(outline, CLEAR, { 0.31, 0.71, 1, 1 }, 8)
+			bar = CreateFrame("Frame", "CinematicRollsMove", outline)
+			bar:SetFrameLevel(outline:GetFrameLevel() + 30)
 			bar:EnableMouse(true)
-			bar:SetSize(4 * 82 + 96, 36)
-			bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 190)
-			bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
-				edgeSize = 1 })
-			bar:SetBackdropColor(0.06, 0.05, 0.04, 0.95)
-			bar:SetBackdropBorderColor(0.4, 0.35, 0.22, 1)
+			bar:SetHeight(28)
+			bar:SetPoint("BOTTOMLEFT", outline, "TOPLEFT", 0, 3)
+			ns.RoundBox(bar, { 0.08, 0.07, 0.05, 0.96 }, { 0.31, 0.71, 1, 1 }, 8)
 			bar.sides = {}
+			local x = 3
 			for i, side in ipairs(SIDES) do
-				local button = ns.PanelButton(bar)
-				button:SetSize(80, 22)
-				button:SetText(side[2])
-				button:SetPoint("LEFT", bar, "LEFT", 7 + (i - 1) * 82, 0)
+				local button = CreateFrame("Button", nil, bar)
+				button:SetSize(side[3], 22)
+				button:SetPoint("LEFT", bar, "LEFT", x, 0)
+				x = x + side[3] + 2
+				button.words = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+				button.words:SetPoint("CENTER", 0, 1)
+				button.words:SetText(side[2])
+				local glow = button:CreateTexture(nil, "HIGHLIGHT")
+				glow:SetAllPoints()
+				glow:SetColorTexture(1, 1, 1, 0.08)
 				button.value = side[1]
 				button:SetScript("OnClick", function(self) SetSide(self.value) end)
 				bar.sides[i] = button
 			end
-			done = ns.PanelButton(bar)
-			done:SetSize(76, 22)
-			done:SetText(L["Done"])
-			done:SetPoint("RIGHT", bar, "RIGHT", -7, 0)
+			bar.bodyWidth = x + 1
+			done = CreateFrame("Button", nil, bar)
+			done:SetSize(56, 22)
+			done:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+			ns.RoundBox(done, GREEN, GREEN, 6)
+			done.words = done:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			done.words:SetPoint("CENTER", 0, 1)
+			done.words:SetText(L["Done"])
+			local doneGlow = done:CreateTexture(nil, "HIGHLIGHT")
+			doneGlow:SetAllPoints()
+			doneGlow:SetColorTexture(1, 1, 1, 0.1)
 			done:SetScript("OnClick", function() Close() end)
-			bar.done, bar.outline = done, nil
+			bar.done, bar.outline = done, outline
 
-			outline = CreateFrame("Frame", nil, window, "BackdropTemplate")
-			outline:SetPoint("TOPLEFT", window, "TOPLEFT", -8, 8)
-			outline:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 8, -8)
-			outline:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
-			outline:SetBackdropBorderColor(0.31, 0.71, 1, 1)
-			local tag = outline:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-			tag:SetPoint("BOTTOMLEFT", outline, "TOPLEFT", 4, 2)
+			local tag = outline:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			tag:SetPoint("LEFT", bar, "RIGHT", 8, 0)
 			tag:SetTextColor(0.31, 0.71, 1)
 			outline.tag = tag
-			bar.outline = outline
 		end
 		-- (Edit Mode closes it itself: no Done.)
 		done:SetShown(not editMode)
-		bar:SetWidth(4 * 82 + (editMode and 12 or 96))
+		bar:SetWidth(bar.bodyWidth + (editMode and 2 or 62))
 		outline.tag:SetText(editMode and ns.EditModeName(L["Drag me"]) or L["Drag me"])
 		bar:Show()
 		outline:Show()
