@@ -28,3 +28,4 @@ non-grouped players ~ 103,95,190 (small text, outline-dimmed: blue-violet). The 
 
 Settled without more runs: the fix target is UnitSelectionColor(unit, true). Q3 (a plate name of ours near a member) is seen in run 1's far shot and
 follows from PlateParts.lua:586-592 and :675; a fix run proves it in game.
+| 3 (qdfd7) | 2026-12-22 | partycolor | THE FIX WORKS IN GAME: CineMode on, near (6 yd) our name on the party member is 169,169,255 = the game's lavender exactly; mid (23 yd) the same color dimmed (145,140,206); far (57 yd) no name of ours (the game's head names are off in CineMode, not ours to draw) | the test's own verdict read none (3 FAIL, test bug): it found our name through GetNamePlateForUnit("party1"), which gives none; lookup by the plates' units now, unverified |

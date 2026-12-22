@@ -39,9 +39,14 @@ local function Members()
 	return list
 end
 
+-- (GetNamePlateForUnit("party1") gave none with the member on screen, runs q9eb1 and qdfd7: found by
+-- the plates' own units, as a plate's unit is "nameplateN".)
 local function PlateOf(unit)
-	local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
-	return ok and plate or nil
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local shows = Steps.UnitOf(plate)
+		if shows and ns.Flag(UnitIsUnit(shows, unit)) == true then return plate end
+	end
+	return nil
 end
 
 -- the name color the game drew on a plate (none: no plate for the unit), and ours: the text of ours
@@ -56,7 +61,8 @@ local function PlateColours(plate, unit)
 	end
 	if ns.PlateNameEach then
 		ns.PlateNameEach(function(owner, text)
-			local shows = Steps.UnitOf(owner)
+			local shows = Steps.UnitOf(owner) or (owner.unit) or (owner.UnitFrame and owner.UnitFrame.unit)
+				or (owner.GetParent and owner:GetParent() and Steps.UnitOf(owner:GetParent()))
 			if shows and text.drawn and text.GetTextColor and ns.Flag(UnitIsUnit(shows, unit)) == true then
 				local ok, a, b, c = pcall(text.GetTextColor, text)
 				ours = ok and Rgb(a, b, c) or "error"
