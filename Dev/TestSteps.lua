@@ -8,6 +8,7 @@
 --   Steps.WatchParts(r, spec, label, secs, want, need, players, only)
 --                                             every part on every plate at its bar's strength
 --   Steps.FriendRows(r, plate, name)          friendly players: plate and name, name only, or neither
+--   Steps.InputScript(r, name)                a camera script only your camera input ends: stood still, 300 s, Walk ignored
 --
 -- A Need is a wait on the world that always tells what it sees: it names the
 -- requirement in the box, shows the live numbers under the words once a
@@ -114,6 +115,21 @@ end
 -- so from q0863), the unit frame's .unit is there.
 function Steps.UnitOf(plate)
 	return plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+end
+
+-- A camera script that only YOUR camera input can end: waits till you stand still
+-- (the script's Walk rule would end it as you walk), then plays a 300 s zoom with
+-- Walk ignored (a short one ran out while the user took 32 s to press: "(done)").
+-- Runs qc068 and qdc33, 2026-12-22, were wasted on both. Returns whether it played;
+-- the step ends it with ns.StopCameraScript().
+function Steps.InputScript(r, name)
+	r:WaitFor("Stand still for a moment", { handsOff = true, check = function() return not ns.playerMoving end })
+	local zoom = ns.NewCameraScriptStep("zoom")
+	zoom.to, zoom.secs = 14, 300
+	local played = ns.PlayCameraScript({ id = "stepsInputScript", name = name, steps = { zoom }, ending = {},
+		rules = { walk = "ignore" } })
+	r:Log("script played: " .. tostring(played))
+	return played and true or false
 end
 
 -- Needs ------------------------------------------------------------------------

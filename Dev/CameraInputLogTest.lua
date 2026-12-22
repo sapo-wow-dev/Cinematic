@@ -77,21 +77,14 @@ ns.TestKit.Define({
 			r:Verdict(title == ns.L["Log"], "its title reads " .. tostring(title))
 			r:Shot("the Why window and the Log", { behind = { window, panel } })
 		end },
-		{ key = "input", proven = "camerainputlog run q02e6: passed in game", title = "camera input lines (hold the right mouse button once)", run = function(r)
+		{ key = "input", title = "camera input lines (hold the right mouse button once)", run = function(r)
 			local _, _, _, panel, w = ns.ChangeLog()
 			if not (w and w.all and panel and panel:IsShown()) then return r:Skip("the Log is not up (step 2 failed)") end
 			if InCombatLockdown() then return r:Skip("in a fight") end
 			if panel.pause and w.paused then return r:Skip("the Log is paused") end
-			-- (Run qc068: you were walking as it played and its Walk rule ended it, "(walk)", before the hold:
-			-- stand still first, and Walk ignored, so only your camera input can end it.)
-			r:WaitFor("Stand still for a moment", { handsOff = true, check = function()
-				return not ns.playerMoving end })
-			-- A script to be ended by your input: a long zoom, its rule for the camera the default (stop).
-			local zoom = ns.NewCameraScriptStep("zoom")
-			zoom.to, zoom.secs = 14, 300 -- (run qdc33: 30 s ran out ("done") while you took 32 s to hold the button)
+			-- (The library's script: stood still, 300 s, Walk ignored, so only your camera input ends it.)
 			local name = "Input test"
-			local played = ns.PlayCameraScript({ id = "inputLogTest", name = name, steps = { zoom }, ending = {}, rules = { walk = "ignore" } })
-			r:Log("script played: " .. tostring(played))
+			ns.TestSteps.InputScript(r, name)
 			r:Sleep(1)
 			local before = Said()
 			local shortAt, longAt, onAt

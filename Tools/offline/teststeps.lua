@@ -113,6 +113,24 @@ do
 	cine, ns.lastCinematic = false, false
 end
 
+-- InputScript: waits for you to stand still, then a long script that ignores Walk ----
+do
+	local oldMoving, oldStep, oldPlay = ns.playerMoving, ns.NewCameraScriptStep, ns.PlayCameraScript
+	local played
+	ns.playerMoving = true
+	ns.NewCameraScriptStep = function(kind) return { kind = kind } end
+	ns.PlayCameraScript = function(script) played = { script = script, at = now } return true end
+	local r = NewRun()
+	local started = now
+	local done, res = Drive(r, function(run) return ns.TestSteps.InputScript(run, "Pretend") end,
+		{ { 1, function() ns.playerMoving = false end } })
+	Check("InputScript: done and played", done and res[1] == true and played ~= nil)
+	Check("InputScript: waited while you were walking", played and played.at - started >= 1)
+	Check("InputScript: Walk ignored, so only your input ends it", played and played.script.rules.walk == "ignore")
+	Check("InputScript: long enough not to run out first", played and played.script.steps[1].secs >= 120)
+	ns.playerMoving, ns.NewCameraScriptStep, ns.PlayCameraScript = oldMoving, oldStep, oldPlay
+end
+
 -- Needs: already met -----------------------------------------------------------
 do
 	local r = NewRun()
