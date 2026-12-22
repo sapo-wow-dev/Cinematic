@@ -1678,6 +1678,18 @@ return {
     source = "Tools/features/requests.md",
   },
   {
+    id = "forever.unit.party-selection-type",
+    area = "units",
+    clients = { "forever" },
+    api = { "UnitSelectionType", "UnitSelectionColor" },
+    when = "out of a fight, open world (Durotar), a party of two",
+    rule = "The game types a party member differently from other friendly players. UnitSelectionType(unit, true) = 6 for a party member, 5 for another friendly player (PvP off); without the extended flag both are 4. UnitSelectionColor(unit, true) = 0.667, 0.667, 1 for the party member (a pale lavender) and 0.376, 0.376, 1 for the other player; without the flag both are 0, 0, 1. The game's own head names (no plate, Cinematic off) are drawn in exactly those colors, read off a shot: 169,169,255 for the party member and 96,96,255 for others. A party member is not a recent ally (IsRecentAllyByGUID false), and UnitInParty is true. Cinematic painted every friendly player 0.4, 0.4, 1 (102,102,255), so a party member turned from the game's lavender to our blue once a plate of ours drew its name.",
+    status = "tested",
+    tested = "2026-12-22",
+    proof = "/cine debug partycolor: q9eb1 and the first run's log (Durotar, level 1 shaman, a trial-account orc in the party), screenshots WoWScrnShot_122226_073219 and _073238",
+    source = "Tools/tests/party-name-color.md",
+  },
+  {
     id = "forever.plate.stealthed-unit-none",
     area = "nameplates",
     clients = { "forever" },

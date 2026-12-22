@@ -667,11 +667,28 @@ local function PaintReaction(text, unit, row)
 	return true
 end
 
+-- A friendly player's name in the game's own color for them: UnitSelectionColor with the extended
+-- colors, as the game draws the names over their heads (Cinematic off, shots 2026-12-22, run q9eb1):
+-- 0.667, 0.667, 1 (a pale lavender) for a party member, 0.376, 0.376, 1 for another friendly player,
+-- green while PvP flagged. Rule forever.unit.party-selection-type. Not retail (not read there) and
+-- not a pet or minion (theirs is the dark 0, 0, 1 above). One GUID read and one color read, per draw.
+function ns.PaintGameFriend(text, unit) -- (on ns: this file's main chunk is at Lua's 200 locals)
+	if ns.isRetail or not UnitSelectionColor then return false end
+	local okGuid, guid = pcall(UnitGUID, unit)
+	if not (okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-")) then return false end
+	local ok, r, g, b = pcall(UnitSelectionColor, unit, true)
+	if not (ok and Known(r) and Known(g) and Known(b) and type(r) == "number") then return false end
+	text:SetTextColor(r, g, b)
+	return true
+end
+
 local function PaintName(text, unit, own, row)
 	local colour = FRIEND_COLOURS[own or ""]
 	-- (Custom: a friendly player's color of the row's own, or its name theme's.)
 	if own == "custom" then
 		text:SetTextColor(ns.NameLookColor(row, "Friends"))
+	elseif own == "blue" and ns.PaintGameFriend(text, unit) then
+		return
 	elseif colour and not (own == "blue" and Ask(UnitIsPVP, unit)) then
 		text:SetTextColor(colour[1], colour[2], colour[3])
 	elseif not Ask(UnitIsPlayer, unit) and PaintReaction(text, unit, row) then
