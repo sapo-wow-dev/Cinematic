@@ -118,6 +118,7 @@ end
 -- them again. Not with the gamepad UI.
 local CENTER, BUTTON = "CursorFreelookCentering", "BUTTON1"
 local clickOn = false
+local clickHeldSaid = false -- (the fight's note said)
 
 local function ClickApply()
 	local want = state.wanted and ns.db.mouseLookClick == true and not ns.GamepadUIOn()
@@ -127,8 +128,14 @@ local function ClickApply()
 	end
 	if InCombatLockdown() then
 		driver:RegisterEvent("PLAYER_REGEN_ENABLED")
+		-- (Turned off in a fight: the left button keeps its click till it ends, said once. B129.)
+		if clickOn and not want and not clickHeldSaid then
+			clickHeldSaid = true
+			ns.Print(L["The left-click stays on until the fight ends."])
+		end
 		return
 	end
+	clickHeldSaid = false
 	clickOn = want
 	driver:UnregisterEvent("PLAYER_REGEN_ENABLED")
 	SetMouselookOverrideBinding(BUTTON, want and "INTERACTMOUSEOVER" or nil)
@@ -210,7 +217,7 @@ driver:SetScript("OnEvent", function(_, event, button)
 		ClickApply()
 	elseif event == "PLAYER_LOGOUT" or (event == "PLAYER_LOGIN" and not clickOn) then
 		-- (Your pointer setting back: a /reload or logout with it on, or one a crash left.)
-		ns.RestoreCVar(CENTER)
+		pcall(ns.RestoreCVar, CENTER) -- (a refused SetCVar in a fight must not raise out of a logout)
 	end
 end)
 driver:RegisterEvent("PLAYER_LOGIN")
