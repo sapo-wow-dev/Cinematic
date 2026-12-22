@@ -317,6 +317,16 @@ parallel pass of 2026-12-17):
    - translations: how many keys missing / stale, per language, and that the
      translators are already running,
    - review findings, worst first, each with file:line and a proposed fix,
+   - **a Russian-client look** (the user, 2026-12-22, after B134: a Russian
+     player found half a letter on the campfire card after 5 weeks): ask for it,
+     one line, optional like the in-game runs (never a FAIL, skipped when the
+     user says so): "one look in Russian before this ships: the campfire card
+     (hover a campfire) and the Cinematic options page, a shot of each". The
+     offline check already covers the cut letters (utf8lint, the labs'' UTF-8
+     watch, `lang=ruRU` Menu Lab); this one is only the game''s own font and
+     drawing, which no offline run can show. Say when the last one was
+     (Tools/tests/ or the user''s message) and that nothing in this release
+     touched text cutting, if that''s so, so the user can skip it.
    - **checks the user put off** (2026-12-16): the "OPEN BEFORE A RELEASE"
      ledgers from the scan batch; for each, its section's lines (what to run,
      where), so the user can do them now or say to ship without; one line each
