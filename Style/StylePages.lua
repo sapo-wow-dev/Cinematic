@@ -2438,7 +2438,10 @@ UpdateSticky = function(preview, off, snap)
 	local spotTop, viewTop = spot:GetTop(), scroll:GetTop()
 	local over = (spotTop and viewTop) and spotTop - viewTop or 0
 	local scale, bx, by = PinSpot(preview, pin)
-	local can = not off and popped ~= preview and spot:IsVisible() and over > 0 and scale > 0.1
+	local can = not off and popped ~= preview and preview:IsShown() and spot:IsVisible() and over > 0 and scale > 0.1
+		-- (preview:IsShown(): a page that hides its preview itself (Range Look Style
+		-- with another look picked) leaves its spot up; held anyway, its card and
+		-- "Preview" bar showed with nothing in them, Papyrus 2026-12-19.)
 	-- (A page too short to scroll past its spot once its room is gone:
 	-- closing the room would pull the scroll back up over its spot and put it
 	-- back. Asked of the page, not of where it's scrolled to: one scrolled

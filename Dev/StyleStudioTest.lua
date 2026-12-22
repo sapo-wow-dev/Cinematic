@@ -797,9 +797,14 @@ function ns.DevPinBack(r, preview, label, range)
 		r:Verdict(math.abs(now - range) <= 1, ("%s: the page as long as before (scroll range %.2f, %.2f before)"):format(
 			label, now, range))
 	end
-	r:Verdict(pin and not pin.on and preview:GetScale() == 1 and spot and preview:GetParent() == pin.home
+	-- (Its home, or the tab frame it was adopted onto (pin.back, StylePages.lua's Lift): Name Style's
+	-- Look tab, run q4b75 2026-12-22: top 0.0 off its spot, its parent not the page.)
+	r:Verdict(pin and not pin.on and preview:GetScale() == 1 and spot
+		and (preview:GetParent() == pin.home or preview:GetParent() == pin.back)
 		and math.abs((preview:GetTop() or 0) - (spot:GetTop() or 0)) <= 1,
-		("%s: back on its page (on %s, scale %.2f)"):format(label, tostring(pin and pin.on), preview:GetScale()))
+		("%s: back on its page (on %s, scale %.2f, on its home %s, top %s off its spot's)"):format(label, tostring(pin and pin.on),
+		preview:GetScale(), tostring(pin and preview:GetParent() == pin.home),
+		(preview:GetTop() and spot and spot:GetTop()) and ("%.1f"):format(preview:GetTop() - spot:GetTop()) or "?"))
 end
 
 ns.TestKit.Define({
@@ -885,6 +890,52 @@ ns.TestKit.Define({
 					end
 				end
 			end
+		end },
+		-- (Papyrus 2026-12-19: Range Look Style with another look picked hides its
+		-- preview but not its spot; scrolled, an empty dark card and a "Preview"
+		-- bar were held. Nothing may be held for a preview that isn't shown.)
+		{ key = "stickyhidden", title = "no card held for a preview its page hides (Range Look Style, another look)",
+			handsOff = true, run = function(r)
+			r:Set("styleGeneral", true)
+			r:Set("stylePreviewOut", nil)
+			-- (The page's body is made as it first opens (lazy pages): open it before asking for its picker.)
+			r:Probe("open Range Hint Style", ns.OpenOptions, "Range Hint Style")
+			-- (Waited for, up to 3 s: run q05e3 found it nil 0.5 s after the open, run qfd4a had it.)
+			for _ = 1, 30 do
+				if ns.rangeLookPick and ns.rangeHintStylePreview then break end
+				r:Sleep(0.1)
+			end
+			r:Sleep(0.3)
+			local look = ns.RANGE_LOOK_FRAMES and next(ns.RANGE_LOOK_FRAMES)
+			if not (look and ns.rangeLookPick) then
+				return r:Fail(("Range Look Style's look picker isn't built after opening it (look %s, picker %s)")
+					:format(tostring(look), tostring(ns.rangeLookPick)))
+			end
+			for _, folded in ipairs({ false, true }) do
+				r:Set("stylePreviewFolded", folded or nil)
+				r:Probe("open Range Hint Style", ns.OpenOptions, "Range Hint Style")
+				r:Sleep(0.3)
+				local preview = ns.rangeHintStylePreview
+				local pin = preview and preview.pin
+				if not pin then return r:Fail("Range Look Style's preview has no sticky pin") end
+				ns.rangeLookPick(look)
+				r:Sleep(0.2)
+				pin.scroll:SetVerticalScroll(math.min(pin.scroll:GetVerticalScrollRange() or 0, 400))
+				ns.DevPinSettled(r)
+				-- (The precondition: the page scrolled past the hidden preview's spot, where the old
+				-- code held the card. Else a pass proves nothing.)
+				local spotTop, viewTop = preview.stackSpot:GetTop(), pin.scroll:GetTop()
+				local over = spotTop and viewTop and spotTop - viewTop or -1
+				r:Verdict(over > 0, ("%s (%s): scrolled %.0f of %.0f, the hidden preview's spot %.0f above the view's top")
+					:format(look, folded and "folded" or "unfolded", pin.scroll:GetVerticalScroll(),
+					pin.scroll:GetVerticalScrollRange() or 0, over))
+				r:Verdict(not preview:IsShown() and not pin.on and not pin.target and not pin.band:IsShown(),
+					("%s (%s): nothing held for the hidden preview (on %s, target %s, card shown %s)"):format(look,
+					folded and "folded" or "unfolded", tostring(pin.on), tostring(pin.target), tostring(pin.band:IsShown())))
+				pin.scroll:SetVerticalScroll(0)
+				ns.rangeLookPick("spell")
+			end
+			r:Set("stylePreviewFolded", nil)
 		end },
 		{ key = "pages", title = "every Style page opens, one shot each", handsOff = true, run = function(r)
 			local Studio = ns.Studio
