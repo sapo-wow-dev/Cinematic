@@ -47,9 +47,9 @@ value as well as allows us to override."
 - A box right of Long shows the seconds; type over it. Enter or clicking away saves,
   Escape puts it back, a comma counts as a point, kept to 0.1 - 5 s. A value that is
   no preset lights no tile.
-- The pause counts from the last scroll (each ignored notch starts it again), so a
-  long flick can't move two stops with a short pause. (As built: from the first notch.)
-- Core.lua: ActionNotch sets actUntil on an ignored notch too.
+- The pause counts from the notch that moved (2026-12-21; ignored notches no longer
+  start it again), so a steady scroll moves one stop per pause.
+- Core.lua: ActionNotch sets actUntil only on the notch that moves.
 - Camera/ShoulderCam.lua: BuildWheelZoomAction, one EditBox (InputBoxTemplate,
   ns.SkinEditBox) on the pause row; Short's value.
 - No migration: unreleased. Cost: nothing new per frame; one GetTime per notch.

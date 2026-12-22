@@ -12329,20 +12329,34 @@ if ns.TestKit then
 				To(12)
 				Scroll("one notch", "out", 1, 22)
 				To(5)
-				Scroll("a wild flick moves one stop", "out", 8, 12)
+				-- (The pause runs from the notch that moved, 1 s: the next scroll comes 0.3 s
+				-- after the flick's 0.3 s, well inside it.)
+				Scroll("a wild flick moves one stop", "out", 8, 12, 0.3)
 				Scroll("still in the pause", "out", 1, 12, 0.3)
-				r:Sleep(1.6) -- (the pause runs from that last scroll)
+				r:Sleep(1.2)
 				Scroll("after the pause", "out", 1, 22)
-				-- (Short, 0.3 s: notches longer than it are still one stop.)
+				-- A steady scroll, a notch every 0.4 s for 2.4 s: one stop a pause,
+				-- at 0 and 1.2 s, so two stops (the user, 2026-12-21).
+				To(5)
+				local steadyFrom = Zoom()
+				for _ = 1, 6 do
+					ns.SmoothZoomClick("CameraZoomOut")
+					r:Sleep(0.4)
+				end
+				r:Sleep(0.4)
+				r:Verdict(math.abs(Zoom() - 22) < 0.4, ("ACTION steady scroll, 6 notches 0.4 s apart | from %.2f: at %.2f, for 22.0 (two stops)"):format(
+					steadyFrom, Zoom()))
+				-- (Short, 0.3 s, from the notch that moved: two notches 0.1 s
+				-- apart are one stop.)
 				r:Set("wheelZoomPause", 0.3)
 				To(5)
 				local from = Zoom()
-				for _ = 1, 6 do
+				for _ = 1, 2 do
 					ns.SmoothZoomClick("CameraZoomOut")
-					r:Sleep(0.15)
+					r:Sleep(0.1)
 				end
 				r:Sleep(0.6)
-				r:Verdict(math.abs(Zoom() - 12) < 0.4, ("ACTION short pause, 6 notches over 0.9 s | from %.2f: at %.2f, for 12.0"):format(
+				r:Verdict(math.abs(Zoom() - 12) < 0.4, ("ACTION short pause, 2 notches 0.1 s apart | from %.2f: at %.2f, for 12.0"):format(
 					from, Zoom()))
 				Scroll("0.6 s after, short pause", "out", 1, 22)
 				r:Set("wheelZoomPause", 1)
