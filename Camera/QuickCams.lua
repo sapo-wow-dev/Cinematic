@@ -9,7 +9,7 @@
 -- Each move has a spot on the wheel, 1-8 clockwise from the top (0: removed,
 -- and then its key and macro do nothing). Each move can have an emote, played
 -- as the camera reaches its view. The page's wheel is drawn as the real one.
-local _, ns = ...
+local ADDON_NAME, ns = ...
 
 local DEFAULTS = {
 	quickCams = true,
@@ -400,8 +400,8 @@ _G["BINDING_NAME_CLICK CinematicQuickStop:LeftButton"] = "Quick cam: Stop"
 -- Rounded art of our own, for the wheel's Stop and the page (no sharp edges,
 -- and Style may be off): a disc's quarters for the corners, three flat bands
 -- between them.
-local DISC = "Interface\\AddOns\\Cinematic\\Textures\\CdmDisc"
-local BIG_DISC = "Interface\\AddOns\\Cinematic\\Textures\\ActionRoundMask"
+local DISC = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\CdmDisc"
+local BIG_DISC = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundMask"
 local GOLD, EDGE = { 1, 0.82, 0 }, { 0.36, 0.29, 0.17 }
 local FILL, PANEL, RED = { 0.07, 0.05, 0.04 }, { 0.09, 0.07, 0.05 }, { 0.3, 0.08, 0.06 }
 
@@ -472,7 +472,7 @@ local CANCEL_KEY = "PADRSTICK"
 local BACK_ART, PICK_ART = "gamepad-radial-menu-wheelbg", "gamepad-radial-menu-selected"
 local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 -- (Our soft ring, its peak 0.7 of its half-width: round the icon at this size.)
-local GLOW, GLOW_SIZE = "Interface\\AddOns\\Cinematic\\Textures\\ActionRoundProc", SIZE * 1.6
+local GLOW, GLOW_SIZE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundProc", SIZE * 1.6
 local wheel, face, label, sub, arc, heldSince, picked, armed
 local slots, shown = {}, {}
 
