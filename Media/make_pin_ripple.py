@@ -1,18 +1,20 @@
 """Rounded ring with a soft glow for the pin key's ripple (Frames.lua PinRipple):
-64x64, white, a rounded rectangle's outline 8 px in from the edge, its alpha
-falling off each side, so the game can tint it and draw it added on. The code
-slices it in nine (24 px corners), so the ring follows any frame's size with
-its corners round. Our own, made from scratch here;
-usage: make_pin_ripple.py Textures/PinRipple.tga"""
+256x256 (4 texture pixels to a screen unit, so the line is smooth, not blocky),
+white, a rounded rectangle's outline 8 units in from the edge, its alpha falling
+off each side, so the game can tint it and draw it added on. The code slices it
+in nine (24 unit corners = 96 texture pixels), so the ring follows any frame's size
+with its corners round. Our own, made from scratch here;
+usage: make_pin_ripple.py Textures/PinRing.tga"""
 import sys
 from PIL import Image
 
-N = 64
-INSET = 8      # the ring's centre line, in from the edge
-RADIUS = 14    # its corner radius
-CORE = 1.5     # half the solid line's width
-FALL = 6.0     # the glow each side of it
-OUT = sys.argv[1] if len(sys.argv) > 1 else "PinRipple.tga"
+N = 256
+SCALE = N / 64.0   # texture pixels to a unit of the old 64 px layout
+INSET = 8 * SCALE  # the ring's centre line, in from the edge
+RADIUS = 14 * SCALE  # its corner radius
+CORE = 0.75 * SCALE  # half the solid line's width (1.5 units wide)
+FALL = 2.5 * SCALE   # the glow each side of it
+OUT = sys.argv[1] if len(sys.argv) > 1 else "PinRing.tga"
 
 
 def alpha(x, y):

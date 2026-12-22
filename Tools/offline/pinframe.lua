@@ -27,7 +27,7 @@ local function Fake(name, w, h)
 	f.w, f.h = w, h
 	function f:GetWidth() return self.w end
 	function f:GetHeight() return self.h end
-	function f:GetRect() if self.w and self.w > 0 then return 10, 20, self.w, self.h end end
+	function f:GetRect() if self.w and self.w > 0 then return self.x or 10, self.y or 20, self.w, self.h end end
 	function f:GetEffectiveScale() return 1 end
 	function f:IsVisible() return not self.hidden end
 	return f
@@ -37,6 +37,7 @@ UIParent.GetHeight = function() return 1080 end
 UIParent.GetEffectiveScale = function() return 1 end
 local map, clock = Fake("PinMap", 170, 170), Fake("PinClock", 40, 14)
 local bar1, art, bar2 = Fake("PinBar1", 400, 50), Fake("PinArt", 500, 80), Fake("PinBar2", 400, 50)
+bar2.y = 100 -- (stacked above bar 1, not on it)
 local inner = Fake("PinClockText", 30, 10)
 inner:SetParent(clock)
 local stray = Fake("PinStray", 10, 10)
@@ -88,8 +89,10 @@ Check("its state shows on the Frames tab", ns.FrameKeyState("minimap") == "show"
 Check("the map and its clock are held up, the bar art not", ns.FrameForcedTarget(ns.managed[1], 0.2) == 1
 	and ns.FrameForcedTarget(ns.managed[2], 0.2) == 1 and ns.FrameForcedTarget(ns.managed[4], 0.2) == 0.2,
 	ns.FrameForcedTarget(ns.managed[1], 0.2) .. "," .. ns.FrameForcedTarget(ns.managed[2], 0.2) .. "," .. ns.FrameForcedTarget(ns.managed[4], 0.2))
+Check("pinned: gold rings, three, not the let-go ones", rings[1].release == false and #rings[1].rings == 3, tostring(rings[1].release))
 ns.PinFrameUnderMouse()
 Check("pressed again: let go", ns.db.frameForce.minimap == nil and ns.db.frameForceAt.minimap == nil)
+Check("let go plays its own rings (the let-go ones)", ns.PinRippleFrames()[1].release == true and ns.PinRippleFrames()[1]:IsShown())
 -- (Hidden by its key, pinned: shown.)
 ns.db.frameForce.mainbar = "hide"
 focus = bar1
@@ -107,6 +110,10 @@ Check("the key group holding bar 1 is pinned too", pick and Has(pick.targets, "m
 Check("and its other bar is rippled", pick and Has(Groups(pick.entries), "MultiBarBottomLeft"), pick and table.concat(Groups(pick.entries), ","))
 ns.PinFrameUnderMouse()
 Check("pressed: row and group up", ns.db.frameForce.mainbar == "show" and ns.db.frameForce[id] == "show")
+-- (A group waves: each frame starts a step after the one before.)
+local wave = ns.PinRippleFrames()
+Check("a group waves, a step apart", wave[1].startDelay == 0 and wave[2] and math.abs(wave[2].startDelay - 0.09) < 1e-6 and wave[3] and math.abs(wave[3].startDelay - 0.18) < 1e-6,
+	tostring(wave[1].startDelay) .. "," .. tostring(wave[2] and wave[2].startDelay) .. "," .. tostring(wave[3] and wave[3].startDelay))
 ns.PinFrameUnderMouse()
 Check("pressed again: both let go", ns.db.frameForce.mainbar == nil and ns.db.frameForce[id] == nil
 	and ns.db.frameForceAt.mainbar == nil and ns.db.frameForceAt[id] == nil)
@@ -116,6 +123,19 @@ pick = ns.PinPick(bar2)
 Check("the group's other bar pins the group", pick and Has(pick.targets, "bottomleft") and Has(pick.targets, id))
 ns.PinFrameUnderMouse()
 ns.PinFrameUnderMouse()
+
+-- Two frames on one spot (a bar and its art): one ring.
+art.w, art.h = 400, 50
+focus = bar1
+for _, box in ipairs(ns.PinRippleFrames()) do box:Hide() end
+ns.PinFrameUnderMouse()
+local twinCount = 0
+for _, box in ipairs(ns.PinRippleFrames()) do
+	if box:IsShown() and (box.label == "barart" or box.label == "MainActionBar") then twinCount = twinCount + 1 end
+end
+Check("a frame on a bar's own spot gets no ring of its own", twinCount == 1, twinCount)
+ns.PinFrameUnderMouse()
+art.w, art.h = 500, 80
 
 -- Nothing there.
 focus = stray

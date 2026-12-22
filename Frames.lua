@@ -4646,10 +4646,11 @@ do
 	-- The ripple frames, made as needed and reused (a few at most).
 	local RIPPLE_MAX = 12
 	local ripples = {}
-	-- (A rounded ring, nine-sliced: Textures/PinRipple.tga, Media/make_pin_ripple.py.
-	-- 64 px, 24 px corners, the ring's line 8 px in: the pieces hang 8 px over the
-	-- frame's edge, so the line sits on it.)
-	local RING = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\PinRipple"
+	-- (A rounded ring, nine-sliced: Textures/PinRing.tga, Media/make_pin_ripple.py.
+	-- 256 px for 64 units (4 pixels to a unit, so the line stays smooth), 24 unit
+	-- corners, the ring's line 8 units in: the pieces hang 8 over the frame's edge,
+	-- so the line sits on it.)
+	local RING = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\PinRing"
 	-- (Each: the texture's left, right, top, bottom, then its anchors {point, relative point, x, y}
 	-- and its width and height; an edge has two anchors and one size, stretching between the corners.)
 	local RING_PIECES = {
@@ -4662,65 +4663,149 @@ do
 		{ 0, 0.375, 0.375, 0.625, { { "TOPLEFT", "TOPLEFT", -8, -16 }, { "BOTTOMLEFT", "BOTTOMLEFT", -8, 16 } }, 24, nil },
 		{ 0.625, 1, 0.375, 0.625, { { "TOPRIGHT", "TOPRIGHT", 8, -16 }, { "BOTTOMRIGHT", "BOTTOMRIGHT", 8, 16 } }, 24, nil },
 	}
-	local function MakeRipple()
-		local f = CreateFrame("Frame", nil, UIParent)
+	-- One ripple: a box at the frame's place with three rings in it, 0, 6 and 12 px outside
+	-- its edge, each its own animation group that lights up and fades, one after another
+	-- (pinned: from the edge outward, gold; let go: from outside inward, silver-blue).
+	-- The rings keep their size, so the line stays sharp; no code runs while it plays.
+	local RING_OFFSETS = { 0, 6, 12 }
+	local GOLD, SILVER = { 0.95, 0.82, 0.48 }, { 0.62, 0.77, 0.94 }
+	local RISE, FALL, PEAK, STEP, WAVE = 0.06, 0.32, 0.9, 0.07, 0.09
+	local function MakeRing(box, offset)
+		local f = CreateFrame("Frame", nil, box)
 		f:SetFrameStrata("FULLSCREEN_DIALOG")
 		f:EnableMouse(false)
+		f:SetPoint("TOPLEFT", box, "TOPLEFT", -offset, offset)
+		f:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", offset, -offset)
+		f:SetAlpha(0)
+		f.pieces = {}
 		for _, piece in ipairs(RING_PIECES) do
 			local t = f:CreateTexture(nil, "OVERLAY")
 			t:SetTexture(RING)
 			t:SetBlendMode("ADD")
-			t:SetVertexColor(0.95, 0.82, 0.48, 1)
+			t:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
 			t:SetTexCoord(piece[1], piece[2], piece[3], piece[4])
 			for _, at in ipairs(piece[5]) do t:SetPoint(at[1], f, at[2], at[3], at[4]) end
 			if piece[6] then t:SetWidth(piece[6]) end
 			if piece[7] then t:SetHeight(piece[7]) end
+			f.pieces[#f.pieces + 1] = t
 		end
 		local group = f:CreateAnimationGroup()
-		local grow = group:CreateAnimation("Scale")
-		grow:SetOrigin("CENTER", 0, 0)
-		grow:SetDuration(0.6)
-		grow:SetSmoothing("OUT")
-		local fade = group:CreateAnimation("Alpha")
-		fade:SetDuration(0.6)
-		if fade.SetFromAlpha then fade:SetFromAlpha(0.95) fade:SetToAlpha(0) else fade:SetChange(-0.95) end
-		group:SetScript("OnFinished", function() f:SetAlpha(0) f:Hide() end)
-		f.group, f.grow, f.fade = group, grow, fade
-		f:Hide()
+		local rise = group:CreateAnimation("Alpha")
+		rise:SetOrder(1)
+		local fall = group:CreateAnimation("Alpha")
+		fall:SetOrder(2)
+		if rise.SetFromAlpha then
+			rise:SetFromAlpha(0) rise:SetToAlpha(PEAK)
+			fall:SetFromAlpha(PEAK) fall:SetToAlpha(0)
+		else
+			rise:SetChange(PEAK) fall:SetChange(-PEAK)
+		end
+		group:SetScript("OnFinished", function()
+			f:SetAlpha(0)
+			for _, ring in ipairs(box.rings) do
+				if ring.group:IsPlaying() then return end
+			end
+			box:Hide()
+		end)
+		f.group, f.rise, f.fall = group, rise, fall
 		return f
 	end
-	-- Around frame (label: for the test's log). false: not drawn (hidden, off the
-	-- screen, no size, past the cap).
-	function ns.PinRipple(frame, index, label)
-		if index > RIPPLE_MAX then return false end
-		if not frame:IsVisible() then return false end
+	local function MakeRipple()
+		local box = CreateFrame("Frame", nil, UIParent)
+		box:SetFrameStrata("FULLSCREEN_DIALOG")
+		box:EnableMouse(false)
+		box.rings = {}
+		for i, offset in ipairs(RING_OFFSETS) do box.rings[i] = MakeRing(box, offset) end
+		box:Hide()
+		return box
+	end
+	-- A frame's place and size on the screen (UIParent's units), or nil: hidden, off the
+	-- screen, no size, a secret rect.
+	local function RippleRect(frame)
+		if not frame:IsVisible() then return end
 		local ok, left, bottom, w, h = pcall(frame.GetRect, frame)
-		if not ok or type(w) ~= "number" or type(left) ~= "number" or type(bottom) ~= "number" or type(h) ~= "number" then return false end
-		if issecretvalue and (issecretvalue(w) or issecretvalue(h) or issecretvalue(left) or issecretvalue(bottom)) then return false end
-		if w < 12 or h < 12 then return false end
+		if not ok or type(w) ~= "number" or type(left) ~= "number" or type(bottom) ~= "number" or type(h) ~= "number" then return end
+		if issecretvalue and (issecretvalue(w) or issecretvalue(h) or issecretvalue(left) or issecretvalue(bottom)) then return end
+		if w < 12 or h < 12 then return end
 		local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
 		w, h, left, bottom = w * scale, h * scale, left * scale, bottom * scale
 		-- (Off the screen: a frame parked out of sight is no ripple.)
-		if left + w < 0 or bottom + h < 0 or left > UIParent:GetWidth() or bottom > UIParent:GetHeight() then return false end
-		local f = ripples[index]
-		if not f then f = MakeRipple() ripples[index] = f end
-		f.group:Stop()
-		f.label = label
-		f:ClearAllPoints()
-		f:SetSize(w, h)
-		f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom)
-		local g = math.min(1.5, math.max(1.08, 1 + 48 / math.min(w, h)))
-		if f.grow.SetScaleTo then f.grow:SetScaleFrom(1, 1) f.grow:SetScaleTo(g, g) else f.grow:SetScale(g, g) end
-		-- (ns.pinRippleSeconds: the in-game test slows it to catch it in a shot.)
-		local seconds = ns.pinRippleSeconds or 0.6
-		f.grow:SetDuration(seconds)
-		f.fade:SetDuration(seconds)
-		f:SetAlpha(1)
-		f:Show()
-		f.group:Play()
+		if left + w < 0 or bottom + h < 0 or left > UIParent:GetWidth() or bottom > UIParent:GetHeight() then return end
+		return left, bottom, w, h
+	end
+	-- Around frame (label: for the test's log; delay: seconds before it starts, for the
+	-- wave across a group; release: let go, not pinned). false: not drawn (hidden, off the
+	-- screen, no size, past the cap).
+	function ns.PinRipple(frame, index, label, delay, release)
+		if index > RIPPLE_MAX then return false end
+		local left, bottom, w, h = RippleRect(frame)
+		if not left then return false end
+		local box = ripples[index]
+		if not box then box = MakeRipple() ripples[index] = box end
+		for _, ring in ipairs(box.rings) do
+			ring.group:Stop()
+			ring:SetAlpha(0)
+		end
+		delay = delay or 0
+		box.label, box.startDelay, box.release = label, delay, release and true or false
+		box:ClearAllPoints()
+		box:SetSize(w, h)
+		box:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom)
+		local color = release and SILVER or GOLD
+		-- (ns.pinRippleSlow: the in-game test slows it to catch it in a shot.)
+		local slow = ns.pinRippleSlow or 1
+		local count = #box.rings
+		for i, ring in ipairs(box.rings) do
+			for _, piece in ipairs(ring.pieces) do piece:SetVertexColor(color[1], color[2], color[3], 1) end
+			local step = release and (count - i) or (i - 1)
+			ring.rise:SetStartDelay((delay + step * STEP) * slow)
+			ring.rise:SetDuration(RISE * slow)
+			ring.fall:SetDuration(FALL * slow)
+			ring.group:Play()
+		end
+		box:Show()
 		return true
 	end
 	function ns.PinRippleFrames() return ripples end
+	-- A ripple round each of the pick's frames, started left to right (a wave across a
+	-- group, not all at once). A frame inside another that gets one is left out: the ring
+	-- round the minimap's cluster, not one round its clock too; the parked Minimap itself
+	-- sits elsewhere. release: let go.
+	local function ByX(a, b) return a.x < b.x end
+	local function PlayRipples(pick, release)
+		local among = {}
+		for _, entry in ipairs(pick.entries) do among[entry.frame] = true end
+		local list = {}
+		for _, entry in ipairs(pick.entries) do
+			local inside, up = false, entry.frame
+			for _ = 1, 8 do
+				if IsForbidden(up) then break end
+				up = up:GetParent() -- dont-ok: region-refuses-tainted-code (not forbidden, just asked above)
+				if not up then break end
+				if among[up] then inside = true break end
+			end
+			if not inside then
+				local left, bottom, w, h = RippleRect(entry.frame)
+				-- (Two frames on the same spot, like a bar and its art: one ring, not two stacked
+				-- into a brighter one.)
+				local twin = false
+				if left then
+					for _, other in ipairs(list) do
+						if math.abs(other.left - left) < 2 and math.abs(other.bottom - bottom) < 2
+							and math.abs(other.w - w) < 2 and math.abs(other.h - h) < 2 then twin = true break end
+					end
+				end
+				if left and not twin then
+					list[#list + 1] = { frame = entry.frame, x = left + w / 2, left = left, bottom = bottom, w = w, h = h,
+						label = entry.name or entry.group }
+				end
+			end
+		end
+		table.sort(list, ByX)
+		for i, item in ipairs(list) do
+			ns.PinRipple(item.frame, i, item.label, (i - 1) * WAVE, release)
+		end
+	end
 	-- The key: keeps the group under the mouse up; again, lets it go.
 	function ns.PinFrameUnderMouse()
 		if not ns.db then return end
@@ -4745,27 +4830,12 @@ do
 			end
 		end
 		Changed()
-		local label = pick.label
 		if all then
-			ns.Print((L["%s let go"]):format(label))
-			return
+			ns.Print((L["%s let go"]):format(pick.label))
+		else
+			ns.Print((L["%s kept up, press again to let go"]):format(pick.label))
 		end
-		ns.Print((L["%s kept up, press again to let go"]):format(label))
-		-- (A frame inside another that gets one is left out: the ring round the minimap's
-		-- cluster, not one round its clock too; the parked Minimap itself sits elsewhere.)
-		local among = {}
-		for _, entry in ipairs(pick.entries) do among[entry.frame] = true end
-		local rippled = 0
-		for _, entry in ipairs(pick.entries) do
-			local inside, up = false, entry.frame
-			for _ = 1, 8 do
-				if IsForbidden(up) then break end
-				up = up:GetParent() -- dont-ok: region-refuses-tainted-code (not forbidden, just asked above)
-				if not up then break end
-				if among[up] then inside = true break end
-			end
-			if not inside and ns.PinRipple(entry.frame, rippled + 1, entry.name or entry.group) then rippled = rippled + 1 end
-		end
+		PlayRipples(pick, all)
 	end
 	function Cinematic_PinFrame() ns.PinFrameUnderMouse() end
 	-- The name the game's binding list and our "was bound to" line give a group's key.

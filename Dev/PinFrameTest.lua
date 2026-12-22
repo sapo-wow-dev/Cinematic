@@ -29,14 +29,20 @@ local function Until(r, seconds, test)
 	return test()
 end
 
--- The first ripple frame is up and playing (a shot of it needs it slowed: ns.pinRippleSeconds).
+-- A ripple is up with a ring playing (a shot of it needs it slowed: ns.pinRippleSlow, times).
+-- Logs each by name, place, which way (pinned/let go) and how many of its 3 rings play.
 local function RippleOn(r)
 	local list = ns.PinRippleFrames and ns.PinRippleFrames() or {}
 	local names = {}
 	for _, f in ipairs(list) do
-		if f:IsShown() and f.group:IsPlaying() then
+		local playing = 0
+		for _, ring in ipairs(f.rings or {}) do
+			if ring.group:IsPlaying() then playing = playing + 1 end
+		end
+		if f:IsShown() and playing > 0 then
 			local left, bottom, w, h = f:GetRect()
-			names[#names + 1] = ("%s %dx%d at %d,%d"):format(tostring(f.label), w or 0, h or 0, left or 0, bottom or 0)
+			names[#names + 1] = ("%s %dx%d at %d,%d %s, start %.2fs, %d ring(s)"):format(tostring(f.label), w or 0, h or 0,
+				left or 0, bottom or 0, f.release and "let go" or "pinned", f.startDelay or 0, playing)
 		end
 	end
 	if r then r:Log(#names .. " ripple(s) playing: " .. table.concat(names, "; ")) end
@@ -81,7 +87,7 @@ ns.TestKit.Define({
 	files = { "Frames.lua", "Bindings.xml" },
 	settings = { "frameKeysReset" },
 	putBack = function()
-		ns.pinRippleSeconds = nil
+		ns.pinRippleSlow = nil
 		Unstand()
 		if ns.pinFrameTestKeys then ClearOverrideBindings(ns.pinFrameTestKeys) end
 		Clear()
@@ -93,7 +99,7 @@ ns.TestKit.Define({
 			if not map then r:Skip("the minimap isn't a managed frame here (its page off?)") return end
 			CineOn(r)
 			Clear()
-			ns.pinRippleSeconds = 3
+			ns.pinRippleSlow = 5
 			ns.db.frameForce.minimap = "hide"
 			ns.RefreshFrameForce()
 			r:Verdict(Until(r, 8, function() return (map.alpha or 1) < 0.1 end),
@@ -102,7 +108,8 @@ ns.TestKit.Define({
 			ns.PinFrameUnderMouse()
 			r:Verdict(ns.db.frameForce.minimap == "show", "pressed: the minimap's key reads shown")
 			r:Verdict(RippleOn(r), "the ripple frame is up and playing")
-			r:Shot("ripple around the minimap (slowed to 3 s)")
+			r:Sleep(0.5)
+			r:Shot("rings round the minimap, pinned (slowed 5x, 0.5 s in)")
 			r:Verdict(Until(r, 6, function() return (map.alpha or 0) > 0.9 end),
 				("the minimap came up (alpha %.2f)"):format(map.alpha or -1))
 			if clock then
@@ -112,12 +119,16 @@ ns.TestKit.Define({
 				r:Log("no clock frame is managed here (skipped the clock check)")
 			end
 			r:Sleep(1)
-			r:Shot("the minimap kept up, the ripple gone")
+			r:Verdict(Until(r, 8, function() return not RippleOn() end), "the pin rings finished and are gone")
+			r:Shot("the minimap kept up, the rings gone")
 			ns.PinFrameUnderMouse()
 			r:Verdict(ns.db.frameForce.minimap == nil, "pressed again: let go")
+			r:Verdict(RippleOn(r), "the let-go rings are up and playing")
+			r:Sleep(0.5)
+			r:Shot("rings round the minimap, let go (silver-blue, inward; slowed 5x)")
 			Unstand()
 			Clear()
-			ns.pinRippleSeconds = nil
+			ns.pinRippleSlow = nil
 			CineOff(r)
 		end },
 		{ key = "bar", title = "action bar 1 and its art kept up, then let go", run = function(r)
@@ -127,7 +138,7 @@ ns.TestKit.Define({
 			if not bar then r:Skip("action bar 1 isn't a managed frame here") return end
 			CineOn(r)
 			Clear()
-			ns.pinRippleSeconds = 3
+			ns.pinRippleSlow = 5
 			ns.db.frameForce.mainbar = "hide"
 			ns.RefreshFrameForce()
 			r:Verdict(Until(r, 8, function() return (bar.alpha or 1) < 0.1 end),
@@ -136,15 +147,21 @@ ns.TestKit.Define({
 			ns.PinFrameUnderMouse()
 			r:Verdict(ns.db.frameForce.mainbar == "show", "pressed: action bar 1's key reads shown")
 			r:Verdict(RippleOn(r), "the ripple frame is up and playing")
-			r:Shot("ripple around action bar 1 (slowed to 3 s)")
+			r:Sleep(1)
+			r:Shot("rings round action bar 1 and the rest of its group, a wave left to right (slowed 5x, 1 s in)")
 			r:Verdict(Until(r, 6, function() return (bar.alpha or 0) > 0.9 end),
 				("action bar 1 came up (alpha %.2f)"):format(bar.alpha or -1))
 			if art then
 				r:Verdict(Until(r, 6, function() return (art.alpha or 0) > 0.9 end),
 					("its art came up with it (alpha %.2f)"):format(art.alpha or -1))
 			end
+			r:Verdict(Until(r, 12, function() return not RippleOn() end), "the pin rings finished and are gone")
 			ns.PinFrameUnderMouse()
 			r:Verdict(ns.db.frameForce.mainbar == nil, "pressed again: let go")
+			r:Verdict(RippleOn(r), "the let-go rings are up and playing")
+			r:Sleep(1)
+			r:Shot("rings round action bar 1 and its group, let go (slowed 5x, 1 s in)")
+			ns.pinRippleSlow = nil
 			Unstand()
 			Clear()
 			CineOff(r)
@@ -155,7 +172,7 @@ ns.TestKit.Define({
 			if not map then r:Skip("the minimap isn't a managed frame here") return end
 			CineOn(r)
 			Clear()
-			ns.pinRippleSeconds = 3
+			ns.pinRippleSlow = 5
 			ns.db.frameForce.minimap = "hide"
 			ns.RefreshFrameForce()
 			local owner = ns.pinFrameTestKeys or CreateFrame("Frame")
@@ -164,7 +181,7 @@ ns.TestKit.Define({
 			r:WaitFor("Put the mouse on the minimap (the map itself) and press F9 once",
 				{ check = function() return ns.db.frameForce.minimap == "show" end })
 			r:Verdict(RippleOn(r), "the ripple frame is up and playing after the real key")
-			r:Shot("ripple after the real key (slowed to 3 s)")
+			r:Shot("rings after the real key (slowed 5x)")
 			r:Verdict(ns.db.frameForce.minimap == "show", "the real key kept the minimap up")
 			r:Verdict(Until(r, 6, function() return (map.alpha or 0) > 0.9 end),
 				("and it came up (alpha %.2f)"):format(map.alpha or -1))

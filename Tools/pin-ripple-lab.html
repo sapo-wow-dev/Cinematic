@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Pin the frame: ripple lab</title>
+<style>
+  body{margin:0;height:100vh;overflow:hidden;color:#ddd;font:14px Arial,sans-serif;background:linear-gradient(160deg,#1c2a2e,#0f171a 60%,#1a1f14)}
+  body.bright{background:linear-gradient(160deg,#c9d6c2,#9fb08f 55%,#d8cfa8)}
+  .bar{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;background:#000c;padding:8px 14px;border-radius:10px;z-index:9;max-width:92vw}
+  .bar span.t{color:#fff9;font-size:12px}
+  button,select{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit}
+  button.on{background:#6b5a1e;border-color:#e8c458}
+  label{display:flex;align-items:center;gap:4px;cursor:pointer}
+  .f{position:absolute;border-radius:10px;background:#0009;border:1px solid #fff3;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff9;user-select:none;box-sizing:border-box}
+  .f.pinned{border-color:#e8c45888}
+  #mini{left:calc(100% - 250px);top:110px;width:190px;height:190px}
+  #mini i{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#4a6d45,#22331f);display:flex;align-items:center;justify-content:center;font-style:normal}
+  #quest{left:calc(100% - 290px);top:330px;width:230px;height:170px;align-items:flex-start;justify-content:flex-start;padding:12px;flex-direction:column;gap:6px;color:#e8c458}
+  #quest i{font-style:normal;color:#ccc;font-size:12px}
+  #bar1{left:calc(50% - 210px);top:calc(100% - 90px);width:420px;height:52px}
+  #artL{left:calc(50% - 300px);top:calc(100% - 100px);width:78px;height:72px}
+  #artR{left:calc(50% + 222px);top:calc(100% - 100px);width:78px;height:72px}
+  #bar2{left:calc(50% - 210px);top:calc(100% - 150px);width:420px;height:52px}
+  #bar3{left:calc(50% - 210px);top:calc(100% - 210px);width:420px;height:52px}
+  #bar2,#bar3{display:none}
+  body.grp #bar2,body.grp #bar3{display:flex}
+  canvas{position:fixed;left:0;top:0;pointer-events:none;z-index:5}
+  .hint{position:fixed;bottom:8px;left:14px;color:#fff9;font-size:12px;text-shadow:0 0 3px #000}
+  #msg{color:#e8c458;font-size:12px;min-width:150px}
+</style></head><body>
+<div class="bar">
+  <span class="t">Look:</span>
+  <button id="lnow" class="on">Now</button>
+  <button id="la">A: stepped rings</button>
+  <button id="lb">B: edge glow</button>
+  <label><input type="checkbox" id="wave"> Wave across the group</label>
+  <label><input type="checkbox" id="grp"> Bars 2-3 in a key group</label>
+  <label><input type="checkbox" id="brt"> Bright backdrop</label>
+  <span class="t">Speed:</span>
+  <select id="spd"><option value="1">Real</option><option value="2">Half</option><option value="4">Quarter</option></select>
+  <button id="rp">Replay pin</button>
+  <button id="rl">Replay let go</button>
+  <span id="msg"></span>
+</div>
+<div class="f" id="mini"><i>Minimap</i></div>
+<div class="f" id="quest"><b>Quests</b><i>Kill 8 boars (3/8)</i><i>Find the old well</i><i>Report to the captain</i></div>
+<div class="f" id="artL">Art</div>
+<div class="f" id="bar1">Action bar 1</div>
+<div class="f" id="artR">Art</div>
+<div class="f" id="bar2">Action bar 2</div>
+<div class="f" id="bar3">Action bar 3</div>
+<canvas id="cv"></canvas>
+<div class="hint">Click a frame to pin it (gold), click again to let it go (silver-blue). The rings are drawn the way the game can: one 64 px rounded ring, nine-sliced (24 px corners, stretched edges), added to the picture, no code per frame in the addon.</div>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+function fit(){cv.width=innerWidth;cv.height=innerHeight}
+fit();addEventListener('resize',fit);
+
+/* the game's ring texture: 64x64, line 8 px in, radius 14, soft glow; tinted by colour */
+function makeTex(col){
+  /* the same ring as Media/make_pin_ripple.py: 256 px for 64 units, 1.5 unit line, 2.5 unit glow */
+  const N=256,S=4,c=document.createElement('canvas');c.width=c.height=N;const t=c.getContext('2d');
+  const img=t.createImageData(N,N),rgb=document.createElement('canvas').getContext('2d');
+  rgb.fillStyle=col;rgb.fillRect(0,0,1,1);const [r,g,b]=rgb.getImageData(0,0,1,1).data;
+  const half=N/2-8*S,R=14*S,CORE=.75*S,FALL=2.5*S;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const qx=Math.abs(x+.5-N/2)-(half-R),qy=Math.abs(y+.5-N/2)-(half-R);
+    const sd=Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-R;
+    const k=Math.max(0,1-Math.max(0,Math.abs(sd)-CORE)/FALL),a=k*k*(3-2*k),i=(y*N+x)*4;
+    img.data[i]=r;img.data[i+1]=g;img.data[i+2]=b;img.data[i+3]=Math.round(255*a);
+  }
+  t.putImageData(img,0,0);
+  return c;
+}
+const TEX={gold:makeTex('#f2d27a'),cool:makeTex('#9fc4ef')};
+
+/* nine-slice, like the game's eight pieces: pieces hang 8 px over the frame edge */
+function nine(tex,x,y,w,h,s){
+  const o=8*s,c=24*s;
+  const X=x-o,Y=y-o,W=w+2*o,H=h+2*o;
+  const sx=[0,96,160,256],dx=[X,X+c,X+W-c,X+W],dy=[Y,Y+c,Y+H-c,Y+H];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    if(i==1&&j==1)continue;
+    cx.drawImage(tex,sx[i],sx[j],sx[i+1]-sx[i],sx[j+1]-sx[j],dx[i],dy[j],dx[i+1]-dx[i],dy[j+1]-dy[j]);
+  }
+}
+
+/* looks: layers per direction. alpha: [time,alpha] keys; off: px the ring sits outside the edge;
+   grow: the game's Scale animation (whole ring, corners and line included) */
+const env=(k,t)=>{if(t<=k[0][0])return k[0][1];for(let i=1;i<k.length;i++)if(t<=k[i][0]){const a=k[i-1],b=k[i];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])}return k[k.length-1][1]};
+const LOOKS={
+  now:{
+    pin:[{delay:0,off:0,tex:'gold',grow:true,alpha:[[0,.95],[.6,0]]}],
+    off:null /* nothing plays today */
+  },
+  a:{
+    pin:[0,6,12].map((o,i)=>({delay:i*.07,off:o,tex:'gold',alpha:[[0,0],[.06,.9],[.38,0]]})),
+    off:[12,6,0].map((o,i)=>({delay:i*.07,off:o,tex:'cool',alpha:[[0,0],[.06,.9],[.38,0]]}))
+  },
+  b:{
+    pin:[{delay:0,off:0,tex:'gold',alpha:[[0,0],[.08,1],[.2,.9],[.65,0]]},{delay:0,off:3,tex:'gold',alpha:[[0,0],[.08,.45],[.2,.4],[.65,0]]}],
+    off:[{delay:0,off:0,tex:'cool',alpha:[[0,0],[.05,.9],[.12,.8],[.4,0]]},{delay:0,off:3,tex:'cool',alpha:[[0,0],[.05,.4],[.12,.35],[.4,0]]}]
+  }
+};
+let look='now',mul=1;
+const rings=[];
+const msg=t=>{$('msg').textContent=t};
+
+function play(frames,dir){
+  const L=LOOKS[look][dir];
+  if(!L){msg('Now: nothing plays on let go');return}
+  msg('');
+  const now=performance.now();
+  const list=frames.map(f=>({f,r:f.getBoundingClientRect()}));
+  if($('wave').checked)list.sort((a,b)=>(a.r.left+a.r.width/2)-(b.r.left+b.r.width/2));
+  list.forEach(({r},i)=>{
+    const d0=$('wave').checked?i*.09:0;
+    L.forEach(l=>rings.push({r,l,t0:now+(d0+l.delay)*1000*mul,last:l.alpha[l.alpha.length-1][0]}));
+  });
+  if(rings.length)requestAnimationFrame(loop);
+}
+let busy=false;
+function loop(){
+  const now=performance.now();
+  cx.clearRect(0,0,cv.width,cv.height);
+  cx.globalCompositeOperation='lighter'; /* the game adds it too, so on a bright backdrop it washes out, here as there */
+  for(let i=rings.length-1;i>=0;i--){
+    const g=rings[i],u=(now-g.t0)/1000/mul;
+    if(u>g.last){rings.splice(i,1);continue}
+    if(u<0)continue;
+    const r=g.r,w=r.width+2*g.l.off,h=r.height+2*g.l.off;
+    let x=r.left-g.l.off,y=r.top-g.l.off,s=1;
+    if(g.l.grow){
+      const gg=Math.min(1.5,Math.max(1.08,1+48/Math.min(r.width,r.height)));
+      const p=Math.min(1,u/g.last);s=1+(gg-1)*(1-(1-p)*(1-p));
+      x=r.left+r.width/2-r.width*s/2;y=r.top+r.height/2-r.height*s/2;
+      cx.globalAlpha=env(g.l.alpha,u);nine(TEX[g.l.tex],x,y,r.width*s,r.height*s,s);continue;
+    }
+    cx.globalAlpha=env(g.l.alpha,u);nine(TEX[g.l.tex],x,y,w,h,1);
+  }
+  cx.globalAlpha=1;
+  if(rings.length)requestAnimationFrame(loop);else cx.clearRect(0,0,cv.width,cv.height);
+}
+
+/* what a press takes: the frame, its art, and (in a key group) its bars */
+const GROUPS={mini:['mini'],quest:['quest'],bar1:['bar1','artL','artR'],artL:['bar1','artL','artR'],artR:['bar1','artL','artR']};
+function members(id){
+  const m=GROUPS[id].slice();
+  if(['bar1','artL','artR'].includes(id)&&$('grp').checked)m.push('bar2','bar3');
+  return m.map($);
+}
+let last='mini';
+document.querySelectorAll('.f').forEach(f=>f.onclick=()=>{
+  const id=f.id==='bar2'||f.id==='bar3'?'bar1':f.id;
+  last=id;
+  const ms=members(id);
+  const pin=!ms.every(m=>m.classList.contains('pinned'));
+  ms.forEach(m=>m.classList.toggle('pinned',pin));
+  play(ms,pin?'pin':'off');
+});
+$('rp').onclick=()=>play(members(last),'pin');
+$('rl').onclick=()=>play(members(last),'off');
+const setLook=l=>{look=l;lnow.classList.toggle('on',l=='now');la.classList.toggle('on',l=='a');lb.classList.toggle('on',l=='b')};
+$('lnow').onclick=()=>setLook('now');$('la').onclick=()=>setLook('a');$('lb').onclick=()=>setLook('b');
+$('spd').onchange=e=>{mul=+e.target.value};
+$('grp').onchange=e=>document.body.classList.toggle('grp',e.target.checked);
+$('brt').onchange=e=>document.body.classList.toggle('bright',e.target.checked);
+</script></body></html>
