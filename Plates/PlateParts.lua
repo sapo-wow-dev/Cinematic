@@ -670,10 +670,10 @@ end
 -- A friendly player's name in the game's own color for them: UnitSelectionColor with the extended
 -- colors, as the game draws the names over their heads (Cinematic off, shots 2026-12-22, run q9eb1):
 -- 0.667, 0.667, 1 (a pale lavender) for a party member, 0.376, 0.376, 1 for another friendly player,
--- green while PvP flagged. Rule forever.unit.party-selection-type. Not retail (not read there) and
+-- green while PvP flagged. Rule forever.unit.party-selection-type. Forever only (not read on retail or Classic Era) and
 -- not a pet or minion (theirs is the dark 0, 0, 1 above). One GUID read and one color read, per draw.
 function ns.PaintGameFriend(text, unit) -- (on ns: this file's main chunk is at Lua's 200 locals)
-	if ns.isRetail or not UnitSelectionColor then return false end
+	if not ns.isForever or not UnitSelectionColor then return false end -- (the rule is Forever's: Classic Era's read untested, B130)
 	local okGuid, guid = pcall(UnitGUID, unit)
 	if not (okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-")) then return false end
 	local ok, r, g, b = pcall(UnitSelectionColor, unit, true)
