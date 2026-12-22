@@ -34,6 +34,8 @@ local MERGE = 18   -- minimap units: heard points this close are one dot
 local scanning = false
 local dots = {}    -- { n, w } yards, from the last whole pass
 local heard = {}   -- the same, one per heard point, of the pass running
+local probed = {}  -- every point the pass running tried: { n, w, px, py }
+local ring = {}    -- the last whole passes' points: { at =, pts = { { n, w, hit } } }, newest last
 local passes = { done = 0, cut = 0, points = 0, dots = 0, held = 0 }
 local pingState -- (a dev probe, ns.MinimapCopyPings: nodes pinged and the pulses on the copy)
 local RING_COLOR = { ore = { 0.15, 0.45, 1 }, herb = { 0.1, 1, 0.2 }, treasure = { 1, 0.65, 0 }, unknown = { 1, 1, 1 } }
@@ -295,6 +297,25 @@ local function Heard(px, py)
 	heard[#heard + 1] = { n = north + py * perUnit, w = west - px * perUnit, px = px, py = py }
 end
 
+-- Every point the sweep tried, heard or not (NodeSweep.lua's hook): the points not heard say where a dot is not.
+local function Probed(px, py)
+	local north, west = UnitPosition("player")
+	local radius = C_Minimap.GetViewRadius()
+	if not (north and radius) or (issecretvalue and (issecretvalue(north) or issecretvalue(west))) then return end
+	local perUnit = 2 * radius / Minimap:GetWidth()
+	probed[#probed + 1] = { n = north + py * perUnit, w = west - px * perUnit, px = px, py = py }
+end
+
+-- The grid's shift for this pass: none, half a step both ways, half a step across, half a step up.
+local SHIFTS = { { 0, 0 }, { 1, 1 }, { 1, 0 }, { 0, 1 } }
+local shiftAt = 0
+local function Shift()
+	local half = (ns.NodeGridStep and ns.NodeGridStep() or 16) / 2
+	local s = SHIFTS[shiftAt % #SHIFTS + 1]
+	shiftAt = shiftAt + 1
+	return s[1] * half, s[2] * half
+end
+
 -- What the sweep made of the point it just heard (NodeSweep.lua's hook, right after Heard): a plain
 -- node dot, or a known spot / quest / area / target / one your filters skip. One point can have several
 -- lines; any node line makes it a node.
@@ -336,7 +357,229 @@ local function Split(dot, radiusYd)
 	return out
 end
 
-local lastSplit = 0 -- (dots a whole pass split, for the timeline)
+-- Whether ONE dot can explain what was heard (2026-12-22, the close-nodes plan): a dot is heard within r of
+-- itself, so a spot c explains it when every heard point is within r (+ tol) of c and every point tried and NOT
+-- heard is farther than r (- tol). No such c: more than one dot is there, for sure.
+-- Offline sim (Tools/sim/minimap-pair-sim.py, grid step 16, radius 12-15): one pass tells a pair 16 apart 28-71%
+-- of the time; four passes with the grid shifted half a step each tell 12 apart 94-100% and 9 apart 53-95%, a lone
+-- dot never. Two on one spot can't be told apart.
+-- heard, quiet: lists of { x =, y = } in one unit; r, tol, cell (the search's spacing) in that unit. The spots
+-- tried: a grid around the heard points' middle (about 250 at cell 2, times the points). want: the middle of the
+-- spots that fit comes back too (ok, x, y).
+local function OneDisc(heard, quiet, r, tol, cell, want)
+	if not heard or #heard == 0 then return true end
+	cell = cell or 1
+	local mx, my = 0, 0
+	for _, p in ipairs(heard) do mx, my = mx + p.x, my + p.y end
+	mx, my = mx / #heard, my / #heard
+	local within, beyond = (r + tol) ^ 2, math.max(0, r - tol) ^ 2
+	local sx, sy, n = 0, 0, 0
+	local cx = mx - r
+	while cx <= mx + r do
+		local cy = my - r
+		while cy <= my + r do
+			local ok = true
+			for _, p in ipairs(heard) do
+				if (p.x - cx) ^ 2 + (p.y - cy) ^ 2 > within then ok = false break end
+			end
+			if ok then
+				for _, p in ipairs(quiet or {}) do
+					if (p.x - cx) ^ 2 + (p.y - cy) ^ 2 < beyond then ok = false break end
+				end
+			end
+			if ok then
+				if not want then return true end
+				sx, sy, n = sx + cx, sy + cy, n + 1
+			end
+			cy = cy + cell
+		end
+		cx = cx + cell
+	end
+	if n > 0 then return true, sx / n, sy / n end
+	return false
+end
+ns.MinimapCopyOneDisc = OneDisc
+
+local function Middle(list)
+	local x, y = 0, 0
+	for _, p in ipairs(list) do x, y = x + p.x, y + p.y end
+	return x / #list, y / #list
+end
+
+-- Where the dots are that explain what was heard: one when one fits, else the fewest discs that cover every heard
+-- point and sit clear of every quiet one (greedy: the spot covering the most points still uncovered, up to four),
+-- each then moved to the middle of the spots its own points allow. Returns { { x =, y = } ... }.
+local MOST_DOTS = 4
+local function Centers(heard, quiet, r, tol, cell)
+	local ok, cx, cy = OneDisc(heard, quiet, r, tol, cell, true)
+	if ok then return { { x = cx, y = cy } } end
+	local within, beyond = (r + tol) ^ 2, math.max(0, r - tol) ^ 2
+	local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in ipairs(heard) do
+		x0, x1, y0, y1 = math.min(x0, p.x), math.max(x1, p.x), math.min(y0, p.y), math.max(y1, p.y)
+	end
+	local near = {}
+	for _, q in ipairs(quiet or {}) do
+		if q.x > x0 - 2 * r and q.x < x1 + 2 * r and q.y > y0 - 2 * r and q.y < y1 + 2 * r then near[#near + 1] = q end
+	end
+	-- Spots clear of the quiet points, each with the heard points it covers.
+	local spots = {}
+	local sx = x0 - r
+	while sx <= x1 + r do
+		local sy = y0 - r
+		while sy <= y1 + r do
+			local clear = true
+			for _, q in ipairs(near) do
+				if (q.x - sx) ^ 2 + (q.y - sy) ^ 2 < beyond then clear = false break end
+			end
+			if clear then
+				local covers = {}
+				for i, p in ipairs(heard) do
+					if (p.x - sx) ^ 2 + (p.y - sy) ^ 2 <= within then covers[#covers + 1] = i end
+				end
+				if #covers > 0 then spots[#spots + 1] = { x = sx, y = sy, covers = covers } end
+			end
+			sy = sy + cell
+		end
+		sx = sx + cell
+	end
+	local left, owner, picked = #heard, {}, {}
+	while left > 0 and #picked < MOST_DOTS do
+		local best, bestCount = nil, 0
+		for _, spot in ipairs(spots) do
+			local count = 0
+			for _, i in ipairs(spot.covers) do if not owner[i] then count = count + 1 end end
+			if count > bestCount then best, bestCount = spot, count end
+		end
+		if not best then break end
+		picked[#picked + 1] = best
+		for _, i in ipairs(best.covers) do
+			if not owner[i] then owner[i], left = #picked, left - 1 end
+		end
+	end
+	if #picked == 0 then
+		local mx, my = Middle(heard)
+		return { { x = mx, y = my } }
+	end
+	-- Every point to its nearest pick, each pick moved to the middle of the spots its own points fit.
+	local groups = {}
+	for i, p in ipairs(heard) do
+		local at, far = 1, math.huge
+		for k, spot in ipairs(picked) do
+			local d = (p.x - spot.x) ^ 2 + (p.y - spot.y) ^ 2
+			if d < far then at, far = k, d end
+		end
+		groups[at] = groups[at] or {}
+		groups[at][#groups[at] + 1] = p
+		owner[i] = at
+	end
+	local out = {}
+	for k, spot in ipairs(picked) do
+		local group = groups[k]
+		if group then
+			local fits, fx, fy = OneDisc(group, near, r, tol, cell, true)
+			if fits then out[#out + 1] = { x = fx, y = fy } else out[#out + 1] = { x = spot.x, y = spot.y } end
+		end
+	end
+	return out
+end
+ns.MinimapCopyCenters = Centers
+
+-- The last four whole passes' points, in yards from the map's middle: every point tried, heard as a node or not.
+-- The grid moves half a step between passes (Shift), so four of them read a grid half as coarse. Dots stand
+-- still in the world, so older points still say where a dot is heard and is not.
+local RING_PASSES, RING_SECONDS = 4, 25
+local lastFit, lastFitMs = {}, 0
+local function PushRing(now)
+	local pts = {}
+	for _, p in ipairs(probed) do
+		local hit = false
+		for _, h in ipairs(heard) do
+			if h.px == p.px and h.py == p.py then hit = h.node == true break end
+		end
+		pts[#pts + 1] = { n = p.n, w = p.w, hit = hit }
+	end
+	ring[#ring + 1] = { at = now, pts = pts }
+	while #ring > RING_PASSES or (ring[1] and now - ring[1].at > RING_SECONDS) do table.remove(ring, 1) end
+end
+
+-- The dots the ring says there are, in place of the merged ones (see OneDisc): the heard points of all the passes are
+-- cut into clusters (points within two radii of each other, one after another), and a cluster that one dot can't
+-- explain becomes the fewest dots that can. A merged dot it covers is replaced; the others stay as they were.
+-- (A cluster is not read when no point of the pass just now is in it: that dot may be gone. Nor past MOST_HEARD points.)
+-- r and the rest in yards. Returns the dots and how many clusters were split.
+local MOST_HEARD, MOST_ALL = 40, 240
+local function Resolve(found, r, perUnit)
+	local all, quiet = {}, {}
+	for k, pass in ipairs(ring) do
+		for _, p in ipairs(pass.pts) do
+			if p.hit then all[#all + 1] = { x = p.n, y = p.w, now = k == #ring }
+			else quiet[#quiet + 1] = { x = p.n, y = p.w } end
+		end
+	end
+	if #all < 2 or #all > MOST_ALL then return found, 0 end
+	local link = (2 * r + 2 * perUnit) ^ 2
+	local owner, clusters = {}, {}
+	for i = 1, #all do
+		if not owner[i] then
+			local list, queue, at = {}, { i }, 1
+			clusters[#clusters + 1] = list
+			owner[i] = #clusters
+			while at <= #queue do
+				local a = all[queue[at]]
+				at = at + 1
+				list[#list + 1] = a
+				for j, b in ipairs(all) do
+					if not owner[j] and (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 <= link then
+						owner[j] = #clusters
+						queue[#queue + 1] = j
+					end
+				end
+			end
+		end
+	end
+	local replaced, extra, split = {}, {}, 0
+	for _, list in ipairs(clusters) do
+		local fresh = false
+		for _, p in ipairs(list) do if p.now then fresh = true break end end
+		if fresh and #list >= 2 and #list <= MOST_HEARD then
+			local centers = Centers(list, quiet, r, 2 * perUnit, 2 * perUnit)
+			local text = {}
+			for _, p in ipairs(list) do
+				if #text < 24 then text[#text + 1] = ("%.0f,%.0f"):format(p.x / perUnit, p.y / perUnit) end
+			end
+			lastFit[#lastFit + 1] = ("%d heard (units north,west of the map's middle: %s), %d quiet in all, %d dot(s) fit"):format(
+				#list, table.concat(text, " "), #quiet, #centers)
+			if #centers > 1 then
+				split = split + 1
+				local node, result, txt, count = nil, nil, nil, 0
+				for k, dot in ipairs(found) do
+					-- (Only the node dots: a quest dot beside them stays as it was.)
+					for _, p in ipairs(dot.node and list or {}) do
+						if (p.x - dot.n) ^ 2 + (p.y - dot.w) ^ 2 <= (r + 2 * perUnit) ^ 2 then
+							replaced[k] = true
+							node, result, txt = node or dot.node, result or dot.result, txt or dot.text
+							count = count + dot.count
+							break
+						end
+					end
+				end
+				for _, c in ipairs(centers) do
+					extra[#extra + 1] = { n = c.x, w = c.y, count = math.max(1, math.floor(count / #centers)), node = node,
+						result = result, text = txt, split = true }
+				end
+			end
+		end
+	end
+	local out = {}
+	for k, dot in ipairs(found) do
+		if not replaced[k] then out[#out + 1] = dot end
+	end
+	for _, dot in ipairs(extra) do out[#out + 1] = dot end
+	return out, split
+end
+
+local lastSplit = 0 -- (clusters a whole pass split, for the timeline)
 local function Gather()
 	local reach = MERGE * 2 * C_Minimap.GetViewRadius() / Minimap:GetWidth()
 	local found = {}
@@ -357,20 +600,27 @@ local function Gather()
 		end
 	end
 	-- (A dot's radius in yards: minimap units / units a yard.)
-	local radiusYd = (ns.NodeHearRadius and ns.NodeHearRadius() or 15) * 2 * C_Minimap.GetViewRadius() / Minimap:GetWidth()
-	local out = {}
-	lastSplit = 0
-	for _, dot in ipairs(found) do
-		local pieces = Split(dot, radiusYd)
-		if #pieces > 1 then lastSplit = lastSplit + 1 end
-		for _, piece in ipairs(pieces) do
-			piece.pts = nil
-			out[#out + 1] = piece
-		end
-	end
+	local perUnit = 2 * C_Minimap.GetViewRadius() / Minimap:GetWidth()
+	local radiusYd = (ns.NodeHearRadius and ns.NodeHearRadius() or 15) * perUnit
+	local at = debugprofilestop()
+	PushRing(GetTime())
+	wipe(lastFit)
+	local out
+	out, lastSplit = Resolve(found, radiusYd, perUnit)
+	for _, dot in ipairs(out) do dot.pts = nil end
+	lastFitMs = debugprofilestop() - at
 	return out
 end
 ns.MinimapCopySplit = Split
+-- (Offline checks: a pass's points in, the dots out, the ring kept between calls.)
+function ns.MinimapCopyGatherTest(heardList, probedList, clear)
+	if clear then wipe(ring) end
+	wipe(heard)
+	wipe(probed)
+	for _, p in ipairs(heardList) do heard[#heard + 1] = p end
+	for _, p in ipairs(probedList) do probed[#probed + 1] = p end
+	return Gather(), #ring
+end
 
 local function FadedNow()
 	return (Minimap:GetEffectiveAlpha() or 1) <= 0.01
@@ -545,6 +795,8 @@ function ns.MinimapCopyScan() -- (each frame while scanning; offline checks call
 					info[#info + 1] = ("#%d %d pts, widest %.0f"):format(i, count, wide)
 				end
 				Mark("  merged dots (points, widest gap in minimap units; merge reach " .. MERGE .. "): " .. table.concat(info, "; "))
+				Mark(("  fit: %d pass(es) in the ring, %.2f ms"):format(#ring, lastFitMs))
+				for i, line in ipairs(lastFit) do Mark(("  fit %d: %s"):format(i, line)) end
 				local shown, names = 0, {}
 				for _, child in ipairs({ Minimap:GetChildren() }) do
 					if child:IsShown() and (child:GetAlpha() or 0) > 0 then
@@ -602,6 +854,7 @@ function ns.MinimapCopyScan() -- (each frame while scanning; offline checks call
 			#dots))
 	end
 	wipe(heard)
+	wipe(probed)
 	running, startedAt = true, now
 	ns.StartCursorSweepForTest(true)
 end
@@ -646,11 +899,16 @@ function ns.MinimapCopyDots(want)
 	ns.minimapStayFullSize = want or nil -- (not parked: the game's dots show in place)
 	wipe(dots)
 	wipe(heard)
+	wipe(probed)
+	wipe(ring)
+	shiftAt = 0
 	passes = { done = 0, cut = 0, points = 0, dots = 0, held = 0 }
 	pingState = nil
 	if timeline then Mark(want and "scan turned on" or "scan turned off") end
 	running, nextAt = false, 0
 	ns.devSweepHeard = want and Heard or nil
+	ns.devSweepProbed = want and Probed or nil
+	ns.devSweepShift = want and Shift or nil
 	ns.devSweepClass = want and Classed or nil
 	if ns.EndCursorSweep then ns.EndCursorSweep("minimap copy dots") end
 	if want then ns.CursorSweepLetGo() end

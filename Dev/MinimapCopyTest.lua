@@ -919,8 +919,8 @@ ns.TestKit.Define({
 				end
 				-- (q926b/qb30c: the timeline was not printed, so a split or merge was never seen: its pass lines, and where each
 				-- dot sits, in yards north and west of you.)
-				for _, line in ipairs(ns.MinimapCopyTimelineTail(60)) do
-					if line:find("pass whole", 1, true) or line:find("merged dots", 1, true) then r:Log("    " .. line) end
+				for _, line in ipairs(ns.MinimapCopyTimelineTail(160)) do
+					if line:find("pass whole", 1, true) or line:find("merged dots", 1, true) or line:find("fit", 1, true) then r:Log("    " .. line) end
 				end
 				local _, last = ns.MinimapCopyDotState()
 				for i, dot in ipairs(last) do

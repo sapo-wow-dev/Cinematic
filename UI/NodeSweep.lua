@@ -502,7 +502,7 @@ end
 -- only that far from the middle (minimap units).
 -- (cx, cy, when given: the grid's middle instead of the minimap's, its
 -- points still only on the minimap.)
-local function Probe(step, found, stop, radius, cx, cy)
+local function Probe(step, found, stop, radius, cx, cy, phaseX, phaseY)
 	local width = Minimap:GetWidth()
 	if not width or width <= 0 then return nil, "the minimap has no place" end
 	local probes = 0
@@ -514,6 +514,7 @@ local function Probe(step, found, stop, radius, cx, cy)
 		probes = probes + 1
 		local lines, why = Listen(dx, dy)
 		if not lines then return nil, why end
+		if ns.devSweepProbed then ns.devSweepProbed(dx, dy) end -- (dev: Dev/MinimapCopy.lua, every point tried, heard or not)
 		-- (Secret lines at this point that a known spot explains: a quest
 		-- giver, town icon or group member within a dot's reach, cursor.Known.)
 		local explained = cursor.s and cursor.known and cursor.KnownNear(dx, dy) or 0
@@ -623,10 +624,13 @@ local function Probe(step, found, stop, radius, cx, cy)
 	end
 	local full = not radius and not cx
 	cx, cy = cx or 0, cy or 0
-	for gx = -reach, reach, step do
-		for gy = -reach, reach, step do
-			local dx, dy = cx + gx, cy + gy
-			if gx * gx + gy * gy <= reach * reach and dx * dx + dy * dy <= half * half then
+	-- (phaseX, phaseY: the lattice moved that far, the disc it fills not: points a step further out are in the
+	-- loop for the side it moves away from. Without them it's the same grid as ever.)
+	local phx, phy = phaseX or 0, phaseY or 0
+	for gx = -reach - step, reach, step do
+		for gy = -reach - step, reach, step do
+			local dx, dy = cx + gx + phx, cy + gy + phy
+			if (gx + phx) ^ 2 + (gy + phy) ^ 2 <= reach * reach and dx * dx + dy * dy <= half * half then
 				local done, why = Hear(dx, dy)
 				if done == nil then return nil, why end
 				if done then return found, probes end
@@ -3209,6 +3213,7 @@ function ns.CursorSweepNoted() return cursor.noted end
 function ns.MinimapSweepBusy() return cursor.s ~= nil, sweepJob ~= nil end
 -- (The disc a dot is heard over, minimap units, as learned: the minimap copy splits merged dots by it.)
 function ns.NodeHearRadius() return hearRadius or 15 end
+function ns.NodeGridStep() return cursor.STEP end
 
 -- Whether the last node found is still on the minimap: you within its view
 -- of the spot, for FOR at most. (Where you are isn't known: HOLD after it.)
@@ -3330,7 +3335,10 @@ local function CursorSweep(all)
 	-- whatever it hears, a dot answering HEARD units around, is within KEEP.
 	-- The test sweeps it all.)
 	local reach = all and s.width / 2 or (s.width / 2 * cursor.KEEP - cursor.HEARD)
-	local found, probes = Probe(STEP, {}, not all and IsNode or nil, reach)
+	-- (dev: Dev/MinimapCopy.lua moves the grid half a step some passes, so four passes read a finer one.)
+	local shiftX, shiftY
+	if ns.devSweepShift then shiftX, shiftY = ns.devSweepShift() end
+	local found, probes = Probe(STEP, {}, not all and IsNode or nil, reach, nil, nil, shiftX, shiftY)
 	-- (The test: how far from where each name was heard it still answers,
 	-- out along the four ways, a unit at a time: the size of a dot's answer.)
 	if all and not ns.devSweepHeard and type(found) == "table" then
