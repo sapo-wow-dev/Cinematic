@@ -23,10 +23,12 @@ sys.stdout.reconfigure(encoding="utf-8")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STATE = ROOT / "Tools" / "tests" / "cyrillic-measured.json"
 LANGS = ["deDE", "esES", "frFR", "itIT", "koKR", "ptBR", "ruRU", "zhCN", "zhTW"]
-STEPS = {"enUS": (8, 9)}
-for i, lang in enumerate(LANGS):
-    STEPS[lang] = (10 + 2 * i, 11 + 2 * i)
-KEEP_STEP = 6
+# Step KEYS, never numbers: the queue refuses a number (it moves when a step is
+# added before it, q87c5), and the keys are Dev/CyrillicTest.lua's own.
+STEPS = {"enUS": ("toenUS", "builtenUS")}
+for lang in LANGS:
+    STEPS[lang] = ("to" + lang, "built" + lang)
+KEEP_STEP = "keep"
 
 
 def git(*args, stdin=None):
@@ -126,7 +128,7 @@ def main():
     if args.cmd == "show":
         return
     out = subprocess.run([sys.executable, "-I", str(ROOT / "Tools" / "testqueue.py"), "add", "cyrillic",
-                          *map(str, steps), "--session", args.session, "--note", args.note],
+                          *map(str, steps), "--session", args.session, "--note", args.note, "--answers", args.note],
                          cwd=ROOT, capture_output=True, text=True)
     sys.stdout.write(out.stdout)
     sys.stderr.write(out.stderr)
