@@ -1,6 +1,6 @@
 -- Gains card check (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/gainscard.lua < /dev/null
--- The Cards page's Gains tab card (Visions/GainsCard.lua): off to start, your
+-- The Cards page's Gains tab card (Visions/GainsCard.lua): on for new installs, your
 -- own loot / skill / reputation lines read from the game's format strings,
 -- money and XP from the numbers, gains added up in a tally said once when it's
 -- over (a vein, a fight, a craft run, a mailbox, a merchant, a quest), skill
@@ -68,9 +68,19 @@ end
 local function Ticking() return G.State().ticking end
 
 local db = ns.db
-Check("off to start", ns.DEFAULTS.gainsCard == false)
+Check("on to start (a new install; an old player is pinned off, gainsCardOnNewV1)", ns.DEFAULTS.gainsCard == true)
+Check("Money, Skill gains and Reputation start on; Items and Experience off",
+	ns.DEFAULTS.gainsMoney == true and ns.DEFAULTS.gainsSkill == true and ns.DEFAULTS.gainsRep == true
+	and ns.DEFAULTS.gainsItems == false and ns.DEFAULTS.gainsXP == false)
+do -- a player from before: the step pins the card off, in the saved profile copies too
+	local old = { profiles = { Mine = { settings = {} } } }
+	ns.CardsOnForNewOnly(old, ns.GAINS_CARD_ON_NEW)
+	Check("an old player's card is pinned off", old.gainsCard == false and old.profiles.Mine.settings.gainsCard ~= true)
+end
+db.gainsCard = false
 Check("off: a loot line shows nothing", not Loot(2, "Linen Cloth") and not G.State().tally and not Ticking())
 db.cards, db.gainsCard = true, true
+db.gainsItems, db.gainsXP = true, true -- (the lanes below need every kind; they start off)
 ns.Setting = function(key) return db[key] end
 
 -- Reading.

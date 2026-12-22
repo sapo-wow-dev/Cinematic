@@ -170,6 +170,11 @@ since v2.1.69
 UPDATE errorCardNoBarKeptV1 | writes the Error messages card's old No letterbox, "none", in live settings and saved profiles, so players keep the game's red line with no letterbox (the user OK'd the plan, 2026-12-20)
 UPDATE kbLayoutKeptV1 | French game only, live and saved profiles with the Keyboard Map on and no layout picked: US is written in, so they keep the keys they see now (the user OKd it, 2026-12-20)
 NEW ON questSearchAll | Quest tracker search: Include untracked quests starts on; a search of the quest tracker (only with Search box in quest tracker on, off by default) also lists the quests you are not tracking, under a Not tracked line (the user, 2026-12-20: "on by default")
+
+UPDATE gainsCardOnNewV1 | marks the once-only step that pins the Gains card (gainsCard) off for players from before; a new install gets it on (the user, 2026-12-21)
+NEW ON gainsMoney | the Gains card's Money checkbox starts on; the card itself (gainsCard) is pinned off for players from before (gainsCardOnNewV1), so nothing shows until they turn it on (the user OKd it, 2026-12-21; Items and Experience start off)
+NEW ON gainsSkill | the Gains card's Skill gains checkbox starts on; the card itself (gainsCard) is pinned off for players from before (gainsCardOnNewV1), so nothing shows until they turn it on (the user OKd it, 2026-12-21; Items and Experience start off)
+NEW ON gainsRep | the Gains card's Reputation checkbox starts on; the card itself (gainsCard) is pinned off for players from before (gainsCardOnNewV1), so nothing shows until they turn it on (the user OKd it, 2026-12-21; Items and Experience start off)
 NEW ON rollLookOldDefault | Not a setting a player sees: written once by the rollLookKeptV1 update for existing players, so one with the Roll Vision Style page off keeps the plain card (the user, 2026-12-21)
 UPDATE rollLookKeptV1 | Roll Vision's card is Classic (rollLook "classic") for new installs and resets (the user picked it from mocks, 2026-12-21, "Build C alone"); an existing player's live settings, saved profile copies and backups get "plain", the card as it was, where no look is saved, so what they see does not change. Its Popup location default is Under ("down") with it, so "right" is written where no place is saved (the user, 2026-12-21, "Build B"). Once
 UPDATE rollGroupSwitchesV1 | Roll Vision's Party and Raid tabs lost their switches: a group that was switched off (tabOn:Roll Vision:1 or :2 false) has its four qualities set to Off and the switch put back on, in live settings, saved profiles and backups, so the same rolls show (the user, 2026-12-21, "Build it"). Once
@@ -181,9 +186,3 @@ CHANGED rollShowRaidLegendary: "all" -> "off" | rollGroupSwitchesV1 above, seen 
 CHANGED rollShowRaidRare: "all" -> "off" | rollGroupSwitchesV1 above, seen only where the Raid tab was switched off
 CHANGED tabOn:Roll Vision:1: false -> true | rollGroupSwitchesV1 above
 CHANGED tabOn:Roll Vision:2: false -> true | rollGroupSwitchesV1 above
-
-NEW ON gainsItems | the Gains card's Items checkbox starts on; the card itself (gainsCard) is off by default, so nothing shows until a player turns it on (the user OKd it, 2026-12-21)
-NEW ON gainsMoney | the Gains card's Money checkbox starts on; the card itself (gainsCard) is off by default, so nothing shows until a player turns it on (the user OKd it, 2026-12-21)
-NEW ON gainsSkill | the Gains card's Skill gains checkbox starts on; the card itself (gainsCard) is off by default, so nothing shows until a player turns it on (the user OKd it, 2026-12-21)
-NEW ON gainsRep | the Gains card's Reputation checkbox starts on; the card itself (gainsCard) is off by default, so nothing shows until a player turns it on (the user OKd it, 2026-12-21)
-NEW ON gainsXP | the Gains card's Experience checkbox starts on; the card itself (gainsCard) is off by default, so nothing shows until a player turns it on (the user OKd it, 2026-12-21)

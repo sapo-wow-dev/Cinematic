@@ -16,7 +16,8 @@ ns.CHANGELOG_FEATURES = {
 			"zoom all the way out by accident." },
 	{ date = "2026-12-21", page = "Card Gains", title = "Gains card",
 		text = "One line at the bottom of the screen sums up what you got once you're done: loot, money, skill, " ..
-			"reputation and experience. Off until you turn it on." },
+			"reputation and experience. On to start for new installs, with money, skill gains and reputation ticked; " ..
+			"if you had Cinematic before, turn it on on its Card Gains page." },
 	{ date = "2026-12-19", page = "Addon Support", client = "forever", title = "DungeonJournal support",
 		text = "DungeonJournal's quest trackers, run tracker and arrow now hide in CineMode, each with its own row on " ..
 			"the Addons page." },

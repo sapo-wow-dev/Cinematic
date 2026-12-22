@@ -7788,6 +7788,17 @@ STEPS[#STEPS + 1] = function()
 	end
 	ns.db.newZoneOnNewV1 = true
 end
+-- The Gains card (Visions/GainsCard.lua) is on for a new install and a Reset,
+-- off for a player from before (the user, 2026-12-21). Cost: once ever.
+ns.GAINS_CARD_ON_NEW = { "gainsCard" }
+STEPS[#STEPS + 1] = function()
+	if ns.db.gainsCardOnNewV1 then return end
+	if not ns.newInstall then
+		if ns.DEFAULTS.gainsCard == nil then return end -- (Visions left out: once it's back)
+		ns.CardsOnForNewOnly(ns.db, ns.GAINS_CARD_ON_NEW)
+	end
+	ns.db.gainsCardOnNewV1 = true
+end
 -- A shared profile code from before (Share.lua's defaultsSince under
 -- 20261210, or 20261211 for New zone) left those rows out while off: off
 -- where it has none (its settings are against the defaults). Cost: once per

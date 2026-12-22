@@ -1,4 +1,4 @@
--- The Gains card (the Cards page's Gains tab: gainsCard, off to start). One
+-- The Gains card (the Cards page's Gains tab: gainsCard, on for new installs). One
 -- line at the bottom, no box, in the cards' font, that says what you gained
 -- once you're done: gains add up in a tally while you're at it, and the tally
 -- is said when it's over (Tools/gains-batching-plan.md). Each kind is a piece
@@ -22,12 +22,13 @@ local _, _, C_Timer = ns.TimedFile("Visions/GainsCard.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 
-ns.DEFAULTS.gainsCard = false
-ns.DEFAULTS.gainsItems = true
+-- (On for a new install and a Reset; off for a player from before, Migrations.lua's GAINS_CARD_ON_NEW.)
+ns.DEFAULTS.gainsCard = true
+ns.DEFAULTS.gainsItems = false
 ns.DEFAULTS.gainsMoney = true
 ns.DEFAULTS.gainsSkill = true
 ns.DEFAULTS.gainsRep = true
-ns.DEFAULTS.gainsXP = true
+ns.DEFAULTS.gainsXP = false
 ns.DEFAULTS.gainsQuality = 0
 ns.DEFAULTS.gainsHideChat = false
 ns.SetPageMaster({ "gainsCard" }, "cards")
