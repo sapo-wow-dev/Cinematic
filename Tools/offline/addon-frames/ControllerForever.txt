@@ -207,3 +207,4 @@ ControllerForeverWheelNav* keys of its wheel (Wheel.lua:2630)
 ControllerForeverWin*Secure secure keys of its windows (Kit.lua:486)
 ControllerForeverGroundDropCast a 1 x 1 secure button parked off screen that Drop Circle With clicks to cast again: draws nothing (Forms.lua:3820)
 ControllerForeverSessionStats* 1 x 1 buttons parked off screen that a gamepad key clicks for its session stats (More, Less, Window, Reset, Done, bind): draw nothing (SessionStats.lua:1352, 1518)
+ControllerForeverLootFight a state-driver holder with no art or size of its own (ControllerForever_LootRoll.lua:765): nothing to fade; checked against v4.0, source read 2026-12-22

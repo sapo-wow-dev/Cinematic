@@ -144,3 +144,5 @@ EUI_MerchantListFunds the money line inside its merchant window (EllesmereUIBliz
 EUI_QuestTrackerProbeButton a test button of its developer probe, made only by the /eqt probe command (EllesmereUIQuestTracker_Probe.lua:421)
 EllesmereUI_ReloadMenuButton its Reload button inside the game menu (EllesmereUI.lua:4705)
 EllesmereUI_ShardTransferAnchor the spot the game's shard transfer toast is anchored to: draws nothing (EUI_BlizzardSkin_ShardTransfer.lua:160)
+ERFPartyRaidSelfButton inside the party container (EUI_RaidFrames_Party.lua:696; faded by unlock key 'RF_PartyFrames'), as ERFPartySelfButton; v10.2.3, source read 2026-12-22
+EllesmereUIBiomeGearButton child of Minimap (EllesmereUIForeverEssentials_BiomeGear.lua:312): fades with the minimap; v10.2.3, source read 2026-12-22

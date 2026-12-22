@@ -63,3 +63,4 @@ FlareUI_ActionBar*Grid the buttons' grid inside FlareUI_ActionBar* (fades with i
 FlareUI_MicroMenuToggle its fold arrow, a child of the game's MicroMenuContainer (fades with it) (Modules/ActionBars.lua:1010)
 FlareUI_TotemBarParked the hidden parent it puts the game's totem bar under: never shown (Modules/ActionBarsSmall.lua:211)
 FlareUI_LootRollWindow the window of its loot roll prompts, next to FlareUI_LootRolls above (a window that asks) (Modules/LootRolls.lua:1743)
+FlareUI_EditModeBox a secure button made for its Edit Mode only (Settings/Registry.lua:921), no art: nothing to fade; checked against v7.3.15, source read 2026-12-22

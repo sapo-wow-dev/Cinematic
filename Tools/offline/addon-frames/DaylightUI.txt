@@ -104,3 +104,4 @@ DaylightUILfgSearchKey a key button for its group finder search, no size or art:
 DaylightUIPadHudNext a hidden button a gamepad key clicks: never shown (DaylightUI/Pad.lua:1334)
 DaylightUIPluginParked the hidden parent it puts replaced game frames under: never shown (DaylightUI/API.lua:3146)
 DaylightUIPadBars the full-screen, mouse-off holder of its gamepad action bar copies, which stand in for the game's gamepad bars (PadBars.lua:350); not yet checked in game for how our fades treat those copies
+DaylightUIPadClicks an art-less secure click holder over UIParent (DaylightUI_ActionBars/PadClicks.lua:119): nothing to fade; checked against v3.0.4, source read 2026-12-22

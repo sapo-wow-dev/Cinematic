@@ -231,8 +231,10 @@ for _, name in ipairs(LOOKS) do
 	Run(0.05)
 	collectgarbage("collect")
 	collectgarbage("stop")
-	-- (The first draw's own is left out: it makes a thing once, 2176 bytes in the first look's first
-	-- draw after a collection, 2026-12-22, and none in the 29 after it. A look that makes garbage
+	-- (The first draw's own is left out: 2176 bytes in the first look's first draw after a
+	-- collection, 2026-12-22: not garbage of ours (a line hook put it at the call into DrawTrail, no
+	-- table or string made there): the collection shrank Lua's stack and the first deep call grows it
+	-- back, once. None in the 29 after it. A look that makes garbage
 	-- does it in each draw, so the 29 show it.)
 	RL.Draw(0.002)
 	local before = collectgarbage("count")
