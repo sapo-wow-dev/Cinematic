@@ -77,8 +77,62 @@ GameTooltip.GetTop = function() return select(2, At()) + 10 end
 GameTooltip.GetEffectiveScale = function() return UIParent:GetEffectiveScale() end
 -- (Nor words their places: the stand-in's are every frame's, so none.)
 local Create = CreateFrame
+-- (Nor does it play an alpha animation: a frame that makes a group gets one that does, from its
+-- start to its end over the duration, held at the end if the group says SetToFinalAlpha, the
+-- way the game's does. The fadeout step reads a line's alpha through its last quarter second.)
+local function Animated(frame)
+	local groups, base = {}, 1
+	frame.SetAlpha = function(_, value) base = value end
+	frame.GetAlpha = function()
+		local now, shown = GetTime(), base
+		for _, group in ipairs(groups) do
+			local anim = group.anim
+			if group.playing and anim then
+				local p = math.min(1, (now - group.t0) / math.max(anim.duration, 0.001))
+				shown = anim.from + (anim.to - anim.from) * p
+			elseif group.held and anim then
+				shown = anim.to
+			end
+		end
+		return shown
+	end
+	frame.CreateAnimationGroup = function()
+		local group = {}
+		groups[#groups + 1] = group
+		function group.CreateAnimation()
+			local anim = { from = 0, to = 1, duration = 0 }
+			function anim.SetFromAlpha(_, value) anim.from = value end
+			function anim.SetToAlpha(_, value) anim.to = value end
+			function anim.SetDuration(_, value) anim.duration = value end
+			function anim.SetOrder() end
+			group.anim = anim
+			return anim
+		end
+		function group.SetToFinalAlpha(_, value) group.final = value end
+		function group.Play()
+			group.playing, group.held, group.t0 = true, false, GetTime()
+		end
+		function group.Stop() group.playing, group.held = false, false end
+		function group.IsPlaying() return group.playing end
+		function group.SetScript() end
+		-- (Ends by itself: its alpha at its end, then held or not.)
+		local gettime = group.Play
+		function group.Play()
+			gettime()
+			local started = group.t0
+			C_Timer.After(group.anim and group.anim.duration or 0, function()
+				if group.playing and group.t0 == started then group.playing, group.held = false, group.final == true end
+			end)
+		end
+		return group
+	end
+end
 CreateFrame = function(...)
 	local made = Create(...)
+	made.CreateAnimationGroup = function(self, ...)
+		if not rawget(made, "GetAlpha") then Animated(made) end
+		return made.CreateAnimationGroup(self, ...)
+	end
 	local CreateFontString = made.CreateFontString
 	made.CreateFontString = function(self, ...)
 		local words = CreateFontString(self, ...)
@@ -108,7 +162,7 @@ for _ = 1, 200 do
 	Advance(0.5)
 	-- (Its last step waits for a loot: one, once it asks.)
 	for _, line in ipairs(CinematicDB.gainsCardTestLog or {}) do
-		if not looted and line:find("step 7 loot", 1, true) then
+		if not looted and line:find(" loot: one real loot", 1, true) then
 			looted = true
 			Advance(1)
 			wow.Fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:2589::::|h[Linen Cloth]|h|r.")

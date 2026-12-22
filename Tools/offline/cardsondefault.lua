@@ -37,8 +37,13 @@ local function Check(name, ok, detail)
 end
 
 local db = ns.db
-local KEYS = ns.CARDS_ON_NEW or {}
-Check("the rows' list is there", #KEYS >= 24, #KEYS)
+-- (The boat cards' three, 2026-12-20: the same for them, by their own step.)
+local KEYS = {}
+for _, list in ipairs({ ns.CARDS_ON_NEW or {}, ns.BOAT_CARDS_ON_NEW or {} }) do
+	for _, key in ipairs(list) do KEYS[#KEYS + 1] = key end
+end
+Check("the rows' list is there", #KEYS >= 27, #KEYS)
+Check("the boat cards' update marked done", db.boatCardsOnNewV1 == true)
 
 -- 1: every row of the Cards page on to start with, New zone too.
 local rows = 0
@@ -117,6 +122,12 @@ Check("share code from before: its own on kept", mine.cardRestedOn == true)
 local zoneCode = {}
 ns.CardsOnForImport(zoneCode, ns.NEW_ZONE_ON_NEW)
 Check("share code from before: New zone off", zoneCode.cardNewZoneOn == false, tostring(zoneCode.cardNewZoneOn))
+
+-- (The boat cards: a code from before had no rows for them.)
+local boatCode = {}
+ns.CardsOnForImport(boatCode, ns.BOAT_CARDS_ON_NEW)
+Check("share code from before: boat cards off", boatCode.cardBoatDockOn == false
+	and boatCode.cardBoatDepartureOn == false and boatCode.cardBoatArrivalOn == false)
 -- (The Gains card: on for a new install and a reset, off for a code from before 20261223.)
 local gainsCode = {}
 ns.CardsOnForImport(gainsCode, ns.GAINS_CARD_ON_NEW)
