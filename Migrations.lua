@@ -8998,6 +8998,10 @@ function ns.ControlsFromShoulderCam(db)
 	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
 		Follow(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
 	end
+	-- (The reset points too: restoring an old one with the Shoulder Cam off must not turn the four on.)
+	for _, point in pairs(type(db.profileResetPoints) == "table" and db.profileResetPoints or {}) do
+		Follow(type(point) == "table" and type(point.settings) == "table" and point.settings or point)
+	end
 end
 STEPS[#STEPS + 1] = function()
 	if ns.db.controlsPageV1 then return end
