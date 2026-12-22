@@ -326,6 +326,9 @@ PartOff(2, false)
 Reset()
 
 -- Motion: drive the live watcher with a clock.
+-- (The confirm off: this is about the fades and the motion, which start from the first
+-- out answer. The confirm's own checks: rangeblipmatrix.lua.)
+RH.SetConfirm(0)
 local frame = RH.frame
 local function Run(seconds)
 	local fn = frame:GetScript("OnUpdate")

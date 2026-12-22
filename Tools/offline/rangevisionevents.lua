@@ -106,8 +106,10 @@ Check(RH.stats.checks == checks, "another spell's range event: nothing asked")
 -- A missed event: the once-a-second ask catches it.
 local caught = RH.stats.caught
 Answer(116, false, true)
-Run(1.3)
-Check(S().why == "out of range" and RH.stats.caught == caught + 1, "a change with no event: caught within 1.25 s (caught "
+-- (1.25 s for the once-a-second ask, then the out answer's 0.25 s confirm, 2026-12-22: an in-range
+-- place told "out" is asked again before it shows.)
+Run(1.6)
+Check(S().why == "out of range" and RH.stats.caught == caught + 1, "a change with no event: caught within 1.5 s (caught "
 	.. (RH.stats.caught - caught) .. ")")
 Run(1)
 

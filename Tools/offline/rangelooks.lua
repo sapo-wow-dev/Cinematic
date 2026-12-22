@@ -190,9 +190,16 @@ do
 end
 Check(ns.DEFAULTS.rangeLookTrailShape == nil and ns.DEFAULTS.rangeLookTrail == nil, "no Trail tick or Shape left")
 
+-- (A clock that moves with Run, 2026-12-22: the harness's GetTime is a constant 0, and an
+-- in-range place told "out" is asked again 0.25 s later, RangeHint.lua's Blip.Wait, which
+-- never came. The later sections with a clock of their own set Advance to theirs.)
+local runClock = 1000
+GetTime = function() return runClock end -- luacheck: ignore 121
+local Advance = function(dt) runClock = runClock + dt end
 local function Run(seconds)
 	local t = 0
 	while t < seconds do
+		Advance(0.05)
 		local fn = RH.frame:GetScript("OnUpdate")
 		if fn then fn(RH.frame, 0.05) end
 		-- (Only while its frame is shown, as in the game: the looks rest hidden.)
@@ -801,6 +808,7 @@ ns.db.rangeLookClick = "tracer"
 ns.RangeLooksRefresh()
 local clock2 = 500
 GetTime = function() return clock2 end -- luacheck: ignore 121
+Advance = function(dt) clock2 = clock2 + dt end
 target.exists = false
 wow.Fire("PLAYER_TARGET_CHANGED")
 wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
@@ -1722,6 +1730,7 @@ Check(not RL.State().watching, "no target: nothing runs")
 -- range: the trail gone, the arrival played), Stop while it plays, done by itself.
 local clock = 0
 GetTime = function() return clock end -- luacheck: ignore 121
+Advance = function(dt) clock = clock + dt end
 local function Tick(seconds)
 	local t = 0
 	while t < seconds do

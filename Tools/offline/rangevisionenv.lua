@@ -201,6 +201,7 @@ local SPELLS = {
 local bars = { [1] = 116, [2] = 133, [3] = 2136 }
 local target = { exists = false, dead = false }
 env.target = target
+env.bars, env.SPELLS = bars, SPELLS
 local answer = {}
 env.answer = answer
 env.asked = 0

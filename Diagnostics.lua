@@ -1058,10 +1058,26 @@ end
 
 ns.ShowText = ShowText
 
+-- Sections a feature adds to /cine log: what it keeps for itself (a short ring of
+-- its last changes, not the log's lines), built only as the log is shown.
+-- build() gives text, or nil/"" for none; an error in one leaves it out.
+local logSections = {}
+function ns.AddLogSection(title, build)
+	logSections[#logSections + 1] = { title = title, build = build }
+end
+
 function ns.ShowLog()
 	local log = ns.db.log or {}
+	local extra = {}
+	for _, section in ipairs(logSections) do
+		local ok, text = pcall(section.build)
+		if ok and type(text) == "string" and text ~= "" then
+			extra[#extra + 1] = ("\n\n--- %s ---\n%s"):format(section.title, text)
+		end
+	end
 	ShowText("Cinematic log: press Ctrl+C to copy, then paste it into your bug report",
-		("%s\n\n--- log (%d lines, newest last) ---\n%s"):format(Summary(), #log, table.concat(log, "\n")))
+		("%s\n\n--- log (%d lines, newest last) ---\n%s%s"):format(Summary(), #log, table.concat(log, "\n"),
+		table.concat(extra)))
 end
 
 -- /cine debug commands (and /cine list): what one prints or logs at once also

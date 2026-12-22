@@ -1306,14 +1306,42 @@ local function Reach(spell)
 	return reaches
 end
 
+-- What Range Vision keeps for itself, in one local (this file is at Lua's 200 locals a
+-- function: a local each did not load). Its fields: the ring of the last changes
+-- /cine log lists (below CheckPlace) and the confirm step (Confirm, here).
+local Blip = { n = 0, total = 0, ring = {}, cause = "start", targetAt = 0, barsAt = 0, max = 40,
+	why = { ["out of range"] = true, ["in range"] = true, ["too close"] = true },
+	confirm = 0.25, started = 0 }
+-- A place that was in range and is told "out": not believed for Blip.confirm
+-- seconds, asked again as they end (2026-12-22, Papyrus: out of range shown for
+-- half a second while in range, then gone; one false answer, or a short run of
+-- them, was enough to show the mark). Gives whether to wait; while it does the
+-- place keeps its in-range answer. Not for a first answer (a new target, a place
+-- just turned on: nothing was in range before), nor the Test, Edit Mode, a press.
+-- Cost: only as an answer flips from in to out: one timer; none while it holds.
+function Blip.Wait(pl, now)
+	if pl.reaches ~= true then pl.sureAt = nil return false end
+	if not pl.sureAt then
+		pl.sureAt = now
+		Blip.started = Blip.started + 1 -- (Tick's "caught": a change the event missed starts a wait)
+		C_Timer.After(Blip.confirm + 0.02, HoldOver)
+	end
+	return now - pl.sureAt < Blip.confirm
+end
 local function Evaluate(whyNot, place)
+	local pl = place and places[place]
 	if GetTime() < demoUntil then return true, "test", ChosenSpell(place), false end
-	if not ns.RangeHintOn() then return false, "off", nil, nil end
-	if whyNot then return false, whyNot, nil, nil end
+	if not ns.RangeHintOn() then if pl then pl.sureAt = nil end return false, "off", nil, nil end
+	if whyNot then if pl then pl.sureAt = nil end return false, whyNot, nil, nil end
 	local spell = ChosenSpell(place)
-	if not spell then return false, "no spell", nil, nil end
+	if not spell then if pl then pl.sureAt = nil end return false, "no spell", nil, nil end
 	local reaches = Reach(spell)
-	if reaches == false then return true, "out of range", spell, reaches end
+	if reaches == false then
+		-- (Told out after being in: asked again before it shows.)
+		if pl and Blip.Wait(pl, GetTime()) then return false, "in range", spell, true end
+		return true, "out of range", spell, reaches
+	end
+	if pl then pl.sureAt = nil end
 	-- (Too close: only the spell icon, with the words that say so. Forever only.)
 	if tooClose[spell] and place == markRow and not ns.isRetail and reaches and look.rangeHintText == "farclose" then
 		return true, "too close", spell, false
@@ -1607,6 +1635,53 @@ end
 ns.RangeWhenShows = WhenShows
 ns.RANGE_ARRIVE_HOLD = ARRIVE_HOLD
 
+-- The last changes of what a place shows, kept for /cine log (2026-12-22, Papyrus:
+-- the mark said out of range for half a second while in range, "I never could get
+-- a /cine log": the range lines are only logged in detail mode). A ring of 40
+-- entries, each table made once and filled again: a change of a place's answer
+-- while it's on and either side is a range answer, so a target click or a place
+-- turned off writes nothing. What led to it: the last event heard (cause), the
+-- game's own claim in its range event (evSpell, evIn), and the seconds since the
+-- target and your bars last changed (targetAt, barsAt).
+-- Cost: one write of eight fields per change; nothing per check, nothing made.
+-- (Blip, the one local for all of it, is declared above Evaluate.)
+function Blip.Note(now, place, pl, was)
+	if not (Blip.why[pl.why] or Blip.why[was]) then return end
+	Blip.n = Blip.n % Blip.max + 1
+	Blip.total = Blip.total + 1
+	local e = Blip.ring[Blip.n]
+	if not e then e = {} Blip.ring[Blip.n] = e end
+	e.at, e.place, e.spell, e.why, e.reaches, e.show = now, place, pl.spell, pl.why, pl.reaches, pl.show
+	e.was = was
+	e.cause, e.targetAt, e.barsAt, e.evSpell, e.evIn = Blip.cause, Blip.targetAt, Blip.barsAt, Blip.evSpell, Blip.evIn
+end
+-- The ring as lines, oldest first (/cine log's Range Vision section, the tests').
+function Blip.Lines()
+	local lines = {}
+	local first = Blip.total > Blip.max and Blip.n % Blip.max + 1 or 1
+	local now = GetTime()
+	for i = 0, math.min(Blip.total, Blip.max) - 1 do
+		local e = Blip.ring[(first + i - 1) % Blip.max + 1]
+		local said = e.reaches == true and "in" or e.reaches == false and "out" or "no answer"
+		local ev = e.evSpell and (e.evSpell == e.spell) and (e.evIn == true and ", its event: in"
+			or e.evIn == false and ", its event: out") or ""
+		lines[#lines + 1] = ("%6.1fs ago  %s: %s (%s), game says %s%s, target %s, bars %s, by %s"):format(
+			now - e.at, e.place, e.why, tostring(SpellName(e.spell) or e.spell or "no spell"), said, ev,
+			e.targetAt > 0 and ("+%.1fs"):format(e.at - e.targetAt) or "-",
+			e.barsAt > 0 and ("+%.0fs"):format(e.at - e.barsAt) or "-", tostring(e.cause))
+		-- (Out after in: it was asked again and still said out.)
+		if e.why == "out of range" and e.was == "in range" then
+			lines[#lines] = lines[#lines] .. (" (out for %.2fs before it showed)"):format(Blip.confirm)
+		end
+	end
+	return lines
+end
+if ns.AddLogSection then ns.AddLogSection("Range Vision: its last changes (oldest first)", function()
+	local lines = Blip.Lines()
+	if #lines == 0 then return nil end
+	return table.concat(lines, "\n")
+end) end
+
 local PRESS_STEPS = 3
 -- One place's answer: its spell asked (once a check, Reach), its When applied.
 -- Gives whether it changed, and whether its mark (Under you's) did.
@@ -1644,8 +1719,10 @@ local function CheckPlace(place, whyNot, foe, now)
 	local changed = show ~= pl.show or spell ~= pl.spell or why ~= pl.why
 	local moved = changed or on ~= pl.on or reaches ~= pl.reaches or steps ~= pl.steps
 		or stepsMax ~= pl.stepsMax or want ~= pl.want
+	local was = pl.why
 	pl.on, pl.show, pl.want, pl.why, pl.spell, pl.reaches = on, show, want, why, spell, reaches
 	pl.steps, pl.stepsMax = steps, stepsMax
+	if changed and on then Blip.Note(now, place, pl, was) end
 	return changed, moved
 end
 
@@ -1849,14 +1926,16 @@ end
 local Watching -- (below: starts or stops the slow watch)
 local function Tick()
 	stats.ticks = stats.ticks + 1
+	Blip.cause = "watch tick"
 	if not ns.RangeHintOn() then return Wake() end
 	local now = GetTime()
 	local safety = now - safetyAt >= SAFETY_EVERY
 	if needsPoll or safety then
+		local waits = Blip.started
 		local changed, moved = Check()
 		if safety and not needsPoll then
 			safetyAt = now
-			if changed or moved then stats.caught = stats.caught + 1 end
+			if changed or moved or Blip.started ~= waits then stats.caught = stats.caught + 1 end
 		end
 		Answered(changed, moved)
 		if not Usable() then return Watching() end
@@ -2125,15 +2204,26 @@ end
 
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
 Listen(true)
-events:SetScript("OnEvent", function(_, event, id)
+events:SetScript("OnEvent", function(_, event, id, inRange)
 	if event == "SPELL_RANGE_CHECK_UPDATE" then
 		-- (Only ours: the Cooldown Manager turns its spells' checks on too.)
 		if Plain(id) and not enabled[id] then return end
 		stats.events = stats.events + 1
+		-- (For the log's last changes: what the game's event itself said.)
+		Blip.cause, Blip.evSpell = event, Plain(id) and id or nil
+		-- (Not "and ... or": a false answer would come out nil.)
+		if Plain(inRange) then Blip.evIn = inRange else Blip.evIn = nil end
 		CheckSoon()
 		return
 	end
+	Blip.cause = event
+	if event == "PLAYER_TARGET_CHANGED" then
+		Blip.targetAt, Blip.evSpell, Blip.evIn = GetTime(), nil, nil
+		-- (A new target's first answer shows at once: nothing of the last one's is waited on.)
+		for _, place in ipairs(RANGED) do places[place].reaches, places[place].sureAt = nil, nil end
+	end
 	if event == "ACTIONBAR_SLOT_CHANGED" or event == "SPELLS_CHANGED" or event == "UPDATE_MACROS" then
+		if event ~= "UPDATE_MACROS" then Blip.barsAt = GetTime() end
 		scanned = false -- (looked at again when next asked)
 		if event ~= "ACTIONBAR_SLOT_CHANGED" then macroBook = nil end
 		if event == "SPELLS_CHANGED" then
@@ -2265,6 +2355,11 @@ ns.RangeHint = {
 	end,
 	-- The state itself, read only (the looks read it each frame they draw: no copy, no garbage).
 	Live = function() return state end,
+	-- (The last changes /cine log lists, as lines, oldest first; the tests'.)
+	-- (The confirm's seconds, for the tests whose subject is something else: 0 turns it off.)
+	SetConfirm = function(seconds) Blip.confirm = seconds end,
+	BlipLines = Blip.Lines,
+	Blips = function() return Blip.total end,
 	-- (Each place's answer, read only: state.places, the looks read it each frame.)
 	Places = function() return places end,
 	ARRIVE_HOLD = ARRIVE_HOLD,
