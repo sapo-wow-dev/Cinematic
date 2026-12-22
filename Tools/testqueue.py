@@ -492,6 +492,25 @@ def solo_problem(words, steps, no_solo="", test=None, ahead=0):
             "addons are loaded then. %s, or say why not with --no-solo \"...\"." % queue_it)
 
 
+WHOLE_RERUN_WHYS = ("test-bug", "setup", "missed-state", "new-question", "confirm")
+WHOLE_RERUN_STEPS = 12
+
+
+def whole_problem(words, steps, why="", whole_why=""):
+    """Why a re-run of a long test with no steps named is refused, or "" when fine. A re-run answers a question about
+    one change; the whole test re-runs every step, and the failures of unrelated ones cost the reading and the user's
+    time (2026-12-22, q998c rangehint: all 25 default steps queued to see what one 0.25 s wait broke; 11 FAILs in
+    style-page and click steps, two skipped by the user: "we dont need to retest everything"). Run 1 (no why), a
+    next-build or user-redo run, picked steps, or --whole-why "<why every step is needed>" go through."""
+    if why not in WHOLE_RERUN_WHYS or len(steps) <= WHOLE_RERUN_STEPS or (whole_why or "").strip():
+        return ""
+    if words and "full" not in words and "steps" not in words:
+        return ""
+    return ("a re-run (%s) of %s's %d steps names none: queue just the steps the change touches, e.g. \"%s ...\" "
+            "(grep the test file for what it uses), or say why all are needed with --whole-why \"...\"." % (
+                why, "this test", len(steps), steps[0].get("key") if steps else "step"))
+
+
 def order_problem(steps, words):
     """Why a run is refused for naming steps in another order than the test file lists them, or "" when fine. The
     game runs the picked steps in the FILE's order, not the order queued: 2026-12-16, q3a98 queued "backsetup hearth
@@ -1166,6 +1185,16 @@ def _selftest(fails, sweep):
               and solo_problem(["tracker"], flare, "FlareUI is in your list already") == ""
               and solo_problem(["FlareUI"], flare + [{"key": "FlareUI"}], test="addonkit") == "",
               solo_problem(["tracker"], flare))
+        many = [{"key": "s%d" % i} for i in range(1, 21)]
+        check("whole: a re-run of a long test with no steps named is refused (2026-12-22, q998c rangehint, 25 steps for "
+              "one wait); run 1, picked steps, a short test, next-build/user-redo or a --whole-why is fine",
+              "s1 ..." in whole_problem([], many, "new-question")
+              and whole_problem(["full"], many, "test-bug") != ""
+              and whole_problem([], many, "") == "" and whole_problem([], many, "next-build") == ""
+              and whole_problem([], many, "user-redo") == "" and whole_problem(["s3", "s4"], many, "new-question") == ""
+              and whole_problem([], many[:12], "new-question") == ""
+              and whole_problem([], many, "new-question", "every step reads the new wait") == "",
+              whole_problem([], many, "new-question"))
         line = [{"id": "q1", "client": "forever"}, {"id": "q2", "client": "retail"}, {"id": "q3", "client": ""},
                 {"id": "q4", "client": "forever"}]
         check("solo: --no-solo refused with runs not run yet ahead (2026-12-10, q9584 behind an Interface Style "
@@ -1413,6 +1442,8 @@ def main():
     a.add_argument("--no-addons-check", default="",
                    help="why the addons the test declares are queued although the AddOns list has them off")
     a.add_argument("--no-solo", default="", help="why an addon test's steps are queued without its solo step")
+    a.add_argument("--whole-why", default="",
+                   help="why a re-run of a long test needs every step (else name the steps the change touches)")
     a.add_argument("--why", default="", choices=[""] + list(testhistory.WHYS),
                    help="from run 2 on: why the last run couldn't settle it")
     a.add_argument("--answers", default="", help="every run: the open questions this run closes")
@@ -1492,6 +1523,10 @@ def main():
         if (o.no_solo or "").strip():
             ahead = runs_ahead(read(QUEUE), "" if o.client == "either" else o.client, set(results()))
         why = solo_problem(o.args, info.get("steps") or [], o.no_solo, o.test, ahead)
+        if why:
+            print("testqueue: not queued, " + why)
+            return 1
+        why = whole_problem(o.args, info.get("steps") or [], o.why, o.whole_why)
         if why:
             print("testqueue: not queued, " + why)
             return 1
