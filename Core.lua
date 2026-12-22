@@ -295,11 +295,12 @@ local DEFAULTS = {
 	-- Keep open (Minimap page's Tracking dropdown): the minimap stays up the whole time this tracking
 	-- is on (Tracking.lua). (Ore, herbs, treasure on since 2026-11-07 where Reveal can't find them; on
 	-- WoW Forever the cursor sweep does again since 2026-11-10, NodeSweep.lua: None there.)
-	-- None to start with, every profile, since 2026-11-11.
+	-- None to start with, every profile, since 2026-11-11. (Humanoids on for a new install and a
+	-- Reset from 2026-12-22; a player from before keeps it off: Migrations.lua, humanoidsKeepV1.)
 	minimapKeepOre = false,      -- gathering: ore, herbs, treasure...
 	minimapKeepHerbs = false,
 	minimapKeepTreasure = false,
-	minimapKeepHumanoids = false, -- creatures (hunter, druid, warlock, paladin) and fish
+	minimapKeepHumanoids = true, -- creatures (hunter, druid, warlock, paladin) and fish
 	minimapKeepFish = false,
 	minimapKeepBeasts = false,
 	minimapKeepDemons = false,

@@ -7069,6 +7069,28 @@ STEPS[#STEPS + 1] = function()
 	ns.db.calmTimeKeepV1 = true
 end
 
+-- Keep open's Tracking: Humanoids starts ticked for a new install and a Reset from
+-- 2026-12-22 (the user; it was off). A player from before who never touched it keeps
+-- it off: their settings, saved profile copies and reset points without it get false. Once.
+-- (db: the saved settings; Tools/offline/humanoidsdefault.lua hands in pretend ones.)
+function ns.HumanoidsKeepForOld(db)
+	local function Keep(store)
+		if type(store) == "table" and rawget(store, "minimapKeepHumanoids") == nil then store.minimapKeepHumanoids = false end
+	end
+	Keep(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Keep(saved)
+			if type(saved) == "table" and type(saved.settings) == "table" then Keep(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.humanoidsKeepV1 then return end
+	if not ns.newInstall then ns.HumanoidsKeepForOld(ns.db) end
+	ns.db.humanoidsKeepV1 = true
+end
+
 -- Hide the game's breath bar starts off for a new install from 2026-12-18 (the
 -- user; it was on). A player from before who never touched it keeps it on:
 -- their settings, saved profile copies and reset points without it get true. Once.
