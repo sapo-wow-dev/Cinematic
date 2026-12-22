@@ -2144,7 +2144,7 @@ ns.OUTSIDE_CINE = OUTSIDE_CINE
 -- of Cinematic's cameras move the view while CineMode is off. A scene whose
 -- CineMode tick is on still plays, bringing CineMode on with it.
 for _, tick in ipairs(ns.HEADER_TICKS) do DEFAULTS[tick] = false end -- (Cameras' master tick and the ten Visions')
-local CAMERA_SWITCHES = { shoulderCam = true, skyrideCam = true }
+local CAMERA_SWITCHES = { shoulderCam = true, skyrideCam = true, cameraControls = true }
 local function OutsideBlocked(db, key)
 	if ns.lastCinematic then return false end
 	if CAMERA_SWITCHES[key] and db.outsideCineCameras == false then return true end

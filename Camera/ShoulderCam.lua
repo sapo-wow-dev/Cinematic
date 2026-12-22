@@ -6774,8 +6774,11 @@ function ns.CreateShoulderCamPanel(kit)
 	local ccanvas, ccontent = kit.CreateScrollPage()
 	local ctitle = kit.Label(ccontent, "GameFontNormalLarge", L["Controls"])
 	ctitle:SetPoint("TOPLEFT", 16, -16)
+	-- (The "?" by the title: the page's switch in the top line goes past it, Options.lua's MakeHeaderSwitch.)
+	local cintro = kit.PageIntro(ccontent, ctitle,
+		L["How the camera turns, sways and zooms, and what the mouse does, with or without the Shoulder Cam."])
 	local cswitch = kit.PageSwitch(ccontent, "cameraControls", L["Enable Page"],
-		L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."], ctitle, function()
+		L["Turns Turning, Sway, Mouse Look and Wheel Zoom on or off."], cintro, function()
 			ns.ApplyShoulderCam()
 		end)
 
