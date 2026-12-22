@@ -620,7 +620,7 @@ local DEFAULTS = {
 	-- Action (the tab's second card, 2026-12-21, the user: so a scroll can't go all
 	-- the way by accident): a scroll goes to the next stop, the next one waits.
 	wheelZoomAction = false,  -- the card picked (false: Smooth, the settings above)
-	wheelZoomPause = 1.5,     -- seconds before the same way moves on again
+	wheelZoomPause = 1,       -- seconds before the same way moves on again
 	wheelZoomActionSpeed = 4, -- Camera speed there: the move takes 0.6 / this seconds
 	wheelZoomBehind = 5,      -- the middle stops' distances, yards
 	wheelZoomMedium = 12,
