@@ -26551,9 +26551,9 @@ end
 
 -- (The tooltip keys under the key groups, on the Frames tab, under a heading of their own.)
 for _, each in ipairs({
-	{ action = "CINEMATIC_PINFRAME", label = L["Keep the frame under the mouse up"], heading = L["Under the mouse"],
-		section = L["Frames"], clearAll = true,
-		tip = L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go. Follows the tick above."] },
+	{ action = "CINEMATIC_PINFRAME", label = L["Keep the frame under the mouse up"], heading = L["Pin frame/group"],
+		section = L["Frames"], clearAll = true, rowFirst = true,
+		tip = L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go. Follows the tick below."] },
 	{ action = "CINEMATIC_SHOWTOOLTIPS", label = L["Show hidden tooltips"], heading = L["Tooltips"],
 		tip = L["Hold to see tooltips that are hidden."] },
 	{ action = "CINEMATIC_TOGGLETOOLTIPS", label = L["Toggle tooltip hiding"],
@@ -26971,8 +26971,9 @@ function ns.MakeKeybindsTab(host, page)
 			section.last = section.body
 			sections[number] = section
 		end
-		-- (The Frames tab: a button that hands every frame its key set back to its row.)
-		if bind.clearAll then
+		-- (The Frames tab: a button that hands every frame its key set back to its row.
+		-- Under the tab's first row when that says rowFirst: the pin key's, at the tab's top.)
+		local function ClearAllTab()
 			local body = section.body
 			-- (Ticked to start with: a frame its key showed or hid is back to its
 			-- row after a reload or logging in. Read as the settings load, Core.lua.)
@@ -26980,7 +26981,11 @@ function ns.MakeKeybindsTab(host, page)
 				L["Frames you showed or hid with their keys go back to normal after a reload."])
 			-- (This page's opening doesn't refresh the settings' controls: its own tick, as it's saved.)
 			reset:HookScript("OnShow", function(self) self:Refresh() end)
-			reset:SetPoint("TOPLEFT", body, "BOTTOMLEFT", -4, -2)
+			if bind.rowFirst and section.last ~= body then
+				reset:SetPoint("TOPLEFT", section.last, "BOTTOMLEFT", -4, -14)
+			else
+				reset:SetPoint("TOPLEFT", body, "BOTTOMLEFT", -4, -2)
+			end
 			local clear = ns.PanelButton(body)
 			clear:SetSize(200, 22)
 			clear:SetText(L["Back to their Show in rows"])
@@ -27003,6 +27008,7 @@ function ns.MakeKeybindsTab(host, page)
 			Tooltip(clear, L["Frames you've shown or hidden with their keys below go back to what their Show in row says."])
 			section.last = BuildKeyGroups(body, above)
 		end
+		if bind.clearAll and not bind.rowFirst then ClearAllTab() end
 		-- (A heading over a group of rows: the Frames tab's, by the Standard Frames page's tabs.)
 		if bind.heading and (not bind.show or bind.show()) then
 			local heading = Label(section.body, "GameFontNormal", bind.heading)
@@ -27034,6 +27040,7 @@ function ns.MakeKeybindsTab(host, page)
 			-- What the key does, behind a "?" after its slots.
 			section.last = PageIntro(body, second, bind.tip, label)
 		end
+		if bind.clearAll and bind.rowFirst then ClearAllTab() end
 	end
 
 	-- The tabs, a section each, at the tab's top; each body under them.
