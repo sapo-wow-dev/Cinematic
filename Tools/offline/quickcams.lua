@@ -331,7 +331,7 @@ InCombatLockdown = function() return false end
 
 -- The page's own state: the spots, the panel, the wheel's gap.
 local ui = ns.quickCamsUI
-Check("the page made its parts", ui ~= nil and #ui.spots == 8 and #ui.makers == 10)
+Check("the page made its parts", ui ~= nil and #ui.spots == 8 and ui.makers == nil)
 ui.draw()
 Check("all eight spots filled", ui.spots[8]:IsShown() and ui.spots[8].move.id == "portrait")
 ns.RemoveQuickCam("spin")
@@ -595,7 +595,21 @@ Check("on screen: off by default, 45% clear, 40% size", hudDefaults)
 ns.db.quickCams, ns.db.quickHud = true, false
 ns.QuickHudApply()
 Check("on screen: off, nothing made", ns.quickHud.frame == nil)
+ns.db.quickHudOpacity = 0
 ns.db.quickHud = true
+ns.QuickHudApply()
+ns.quickHud.frame:GetScript("OnUpdate")(ns.quickHud.frame, 0)
+Check("on screen: opacity 0 is allowed, the wheel still there to point at", ns.quickHud.frame:IsShown())
+ns.db.quickHudOpacity = 45
+ns.db.quickHud = false
+ui.draw()
+local rows = ui.hud
+Check("on screen: off, the page shows only the toggle", rows.pill.text:GetText() == "Hidden" and not rows.opacity:IsShown()
+	and not rows.size:IsShown() and not rows.where:IsShown() and not rows.move:IsShown())
+ns.db.quickHud = true
+ui.draw()
+Check("on screen: on, the page shows opacity, size and Move", rows.pill.text:GetText() == "Shown" and rows.opacity:IsShown()
+	and rows.size:IsShown() and rows.where:IsShown() and rows.move:IsShown())
 ns.QuickHudApply()
 local hud = ns.quickHud
 Check("on screen: on, it shows", hud.frame and hud.frame:IsShown())

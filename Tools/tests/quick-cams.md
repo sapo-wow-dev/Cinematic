@@ -148,3 +148,8 @@ q06e3 (dragback): a real drag ended Zoom out, camera stayed at 39; only the cam'
 qd145: 5 pass, 0 errors. Longest still: Spin 0.00, Hero 0.00, Look back, Turnaround, Portrait 0.37 s (the sim says 0.6 for those). Hero's ending by eye: the user's to say.
 
 qb799 (2026-12-21, quickcams stop greyed smooth): 12 pass, 0 fail, 0 errors, 4 shots looked at. Stop ends Zoom out at once and leaves it at 39; the held key let go on Stop stops Spin; only the running cam glows (gold ring, shots). Longest stop of the turn, from the game's own calls: Spin 0.00, Hero 0.00, Look back 0.36, Turnaround 0.37, Portrait 0.37 s (each after it a 0.2 s creep start). Whether that beat still reads as a pause is the user's to say.
+
+## Reevaluation before run 4 (the on-screen wheel, session Feature: Quick Cams wheel on screen)
+- Broke: nothing in the plan; runs q959a and q6be4 passed 11 of 11. The user saw the page and asked for it changed: Opacity and Size hidden while the wheel is off, Move on its own row, no Make macro buttons.
+- Unknown: how the wheel's panel draws with the rows hidden and shown (overlap, spacing, no leftover macro buttons). Nothing else: the wheel itself is unchanged and proven twice.
+- Covers: the same onscreen step, plus two page shots (hidden, shown) and the IsVisible verdicts for the rows. It can't cover the look of a different client's page (retail): the Menu Lab ran both with 0 new findings.

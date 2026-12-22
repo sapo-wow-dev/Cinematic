@@ -935,7 +935,7 @@ local HUD = { slots = {}, shown = {}, tick = 0 }
 local HUD_TICK, HUD_FADE = 0.25, 4 -- (seconds between state reads; alpha per second)
 
 local function HudScale() return math.max(0.25, math.min(1, (tonumber(Setting("quickHudSize")) or 40) / 100)) end
-local function HudRest() return math.max(0.1, math.min(1, (tonumber(Setting("quickHudOpacity")) or 45) / 100)) end
+local function HudRest() return math.max(0, math.min(1, (tonumber(Setting("quickHudOpacity")) or 45) / 100)) end
 
 -- Where it sits: the saved middle (screen units), else the left edge, mid height
 -- (the top right is the minimap and the tracker).
@@ -1489,7 +1489,7 @@ function ns.CreateQuickCamsPage(kit)
 	grabStopIcon:SetTexture(ICONS[#ICONS].icon)
 	local grabHint = kit.Label(panel, "GameFontDisableSmall", "")
 
-	local groups, makers, picks, emoteRows, keyPills, hudRows = {}, {}, {}, {}, {}, {}
+	local groups, picks, emoteRows, keyPills, hudRows = {}, {}, {}, {}, {}
 	for _, entry in ipairs(ICONS) do
 		-- (Stop's key and macro are rows of the wheel's group, made just before.)
 		local stops = entry.id == "stop"
@@ -1502,6 +1502,7 @@ function ns.CreateQuickCamsPage(kit)
 		local function Row(text, top)
 			local name = kit.Label(group, "GameFontHighlightSmall", text)
 			name:SetPoint("TOPLEFT", 0, -top - 5)
+			return name
 		end
 
 		-- The key: the menu's own binding button, unseen over a rounded one.
@@ -1558,25 +1559,17 @@ function ns.CreateQuickCamsPage(kit)
 			shownPill:SetPoint("TOPRIGHT", 0, -56)
 			hudRows.pill = shownPill
 			local function Changed() ns.QuickHudApply() end
-			hudRows.opacity = kit.Slider(group, "quickHudOpacity", "Opacity", 10, 100, 5, "%d%%", 1, Changed)
+			hudRows.opacity = kit.Slider(group, "quickHudOpacity", "Opacity", 0, 100, 5, "%d%%", 1, Changed)
 			hudRows.opacity:SetPoint("TOPLEFT", 4, -102)
 			hudRows.opacity:SetWidth(PANEL_W - 40)
 			hudRows.size = kit.Slider(group, "quickHudSize", "Size", 25, 100, 5, "%d%%", 1, Changed)
 			hudRows.size:SetPoint("TOPLEFT", 4, -144)
 			hudRows.size:SetWidth(PANEL_W - 40)
-			hudRows.move = Pill(group, 100, "Move", function() ns.QuickHudPlace() Draw() end)
-			hudRows.move:SetPoint("BOTTOMLEFT", 0, 0)
+			hudRows.where = Row("Position", 186)
+			hudRows.move = Pill(group, 120, "Move", function() ns.QuickHudPlace() Draw() end)
+			hudRows.move:SetPoint("TOPRIGHT", 0, -186)
 		end
 
-		local make = Pill(group, (stops or entry.id == "wheel") and 100 or 120, "Make macro", function()
-			local ok, why = ns.MakeQuickMacro(entry.id)
-			if not ok then ns.Print(("%s macro not made: %s"):format(entry.name, why)) end
-			Draw()
-		end)
-		make:SetPoint(stops and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, 28)
-		make.entry = entry
-		make.word = stops and "Stop macro" or entry.id == "wheel" and "Wheel macro" or "Make macro"
-		makers[#makers + 1] = make
 		if byId[entry.id] then
 			Row("Emote", top)
 			local emote = Pill(group, 120, "", function()
@@ -1746,19 +1739,14 @@ function ns.CreateQuickCamsPage(kit)
 				if choice.value == ns.Setting(pick.key) then pick.pill.text:SetText(choice.text) end
 			end
 		end
-		for _, make in ipairs(makers) do
-			local made = HasMacro(make.entry)
-			make.text:SetText(made and "Macro made" or make.word)
-			make:SetEnabled(not made)
-		end
 		body:SetAlpha(ns.Setting("quickCams") and 1 or 0.4)
 		local hudOn = ns.Setting("quickHud") and true or false
 		hudRows.pill.text:SetText(hudOn and "Shown" or "Hidden")
-		hudRows.opacity:SetAlpha(hudOn and 1 or 0.4)
-		hudRows.size:SetAlpha(hudOn and 1 or 0.4)
+		-- (Only while it's on: nothing to set for a wheel that isn't there.)
+		for _, part in ipairs({ hudRows.opacity, hudRows.size, hudRows.where, hudRows.move }) do part:SetShown(hudOn) end
 		ns.QuickHudApply()
 	end
-	ns.quickCamsUI = { face = face, mark = pageArc, hover = hoverArc, spots = spots, hub = hub,grab = grab, panel = panel, makers = makers, keys = keyPills,
+	ns.quickCamsUI = { face = face, mark = pageArc, hover = hoverArc, spots = spots, hub = hub,grab = grab, panel = panel, keys = keyPills,
 		emoteRows = emoteRows, emotes = emotePills, other = other, emoteList = emotes,
 		select = Select, draw = function() Draw() end, selected = function() return sel end, -- (Dev/QuickCamsTest.lua)
 		wheelKey = wheelKey, wheelWord = wheelWord, barIcons = barIcons, under = under,

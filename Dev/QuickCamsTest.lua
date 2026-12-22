@@ -349,6 +349,22 @@ ns.TestKit.Define({
 			r:Set("quickHud", false)
 			ns.QuickHudApply()
 			r:Verdict(not f:IsShown(), "off again: it hides")
+			-- (The page last: it covers the screen the shots above look at.)
+			ns.OpenOptions("Quick Cams")
+			r:Sleep(1)
+			local ui = ns.quickCamsUI
+			ui.select("wheel")
+			ui.draw()
+			local rows = ui.hud
+			r:Verdict(not (rows.opacity:IsVisible() or rows.size:IsVisible() or rows.move:IsVisible()), "off: the page has no opacity, size or Move")
+			r:Shot("the page, On screen hidden")
+			r:Set("quickHud", true)
+			ui.draw()
+			r:Sleep(0.3)
+			r:Verdict(rows.opacity:IsVisible() and rows.size:IsVisible() and rows.move:IsVisible(), "on: opacity, size and Move are on the page")
+			r:Shot("the page, On screen shown")
+			r:Set("quickHud", false)
+			ui.draw()
 		end },
 		{ key = "layout", title = "the wheel's icons and names", run = function(r)
 			if not ns.QuickWheel then r:Skip("Cameras isn't loaded") return end
@@ -415,13 +431,6 @@ ns.TestKit.Define({
 			local function Look(name, id)
 				ui.select(id)
 				r:Sleep(0.4)
-				local over = {}
-				for _, make in ipairs(ui.makers) do
-					if make:IsVisible() then
-						for _, hit in ipairs(r:Overlaps(make, SettingsPanel)) do over[#over + 1] = hit end
-					end
-				end
-				r:Verdict(#over == 0, name .. ": nothing under the macro button " .. table.concat(over, ", "))
 				-- (Run q8449: a scrollbar on the page opened the second time, cause unknown.)
 				local scroll = ui.panel:GetParent():GetParent():GetParent()
 				r:Log(("%s: scroll range %.0f"):format(name, scroll:GetVerticalScrollRange()))
