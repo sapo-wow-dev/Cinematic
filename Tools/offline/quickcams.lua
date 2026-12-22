@@ -586,6 +586,62 @@ Fire(ui.emotes[2], "OnClick")
 Check("picking one saves it and closes", ns.db.quickEmote_back == "WAVE" and not ui.emoteList:IsShown(),
 	ns.db.quickEmote_back)
 
+-- The wheel on your screen: off by default, then a ring at your spots; a click
+-- on a slice plays that cam; a fight greys it and a click does nothing; Move
+-- keeps where it was dragged.
+local hudDefaults = ns.DEFAULTS.quickHud == false and ns.DEFAULTS.quickHudOpacity == 45
+	and ns.DEFAULTS.quickHudSize == 40 and ns.DEFAULTS.quickHudSpot == false
+Check("on screen: off by default, 45% clear, 40% size", hudDefaults)
+ns.db.quickCams, ns.db.quickHud = true, false
+ns.QuickHudApply()
+Check("on screen: off, nothing made", ns.quickHud.frame == nil)
+ns.db.quickHud = true
+ns.QuickHudApply()
+local hud = ns.quickHud
+Check("on screen: on, it shows", hud.frame and hud.frame:IsShown())
+local placed = 0
+for i = 1, 8 do if hud.shown[i] then placed = placed + 1 end end
+Check("on screen: all eight cams on it", placed == 8, placed)
+local cx, cy = hud.frame:GetCenter()
+GetCursorPosition = function() return cx, cy + 150 end -- (straight up from the middle)
+local tick = hud.frame:GetScript("OnUpdate")
+tick(hud.frame, 0.016)
+Check("on screen: the top slice is pointed at", hud.hot == 1, hud.hot)
+GetCursorPosition = function() return cx, cy + 5 end
+tick(hud.frame, 0.016)
+Check("on screen: the middle points at nothing", hud.hot == nil and hud.over == true, tostring(hud.hot))
+GetCursorPosition = function() return cx, cy + 400 end
+tick(hud.frame, 0.016)
+Check("on screen: off the ring, not over it", hud.hot == nil and hud.over == false)
+GetCursorPosition = function() return cx, cy + 150 end
+tick(hud.frame, 0.016)
+Stop()
+hud.frame:GetScript("OnMouseUp")(hud.frame, "LeftButton")
+Check("on screen: a click on a slice plays that cam", Playing() == hud.shown[1].id, Playing())
+Stop()
+InCombatLockdown = function() return true end
+hud.frame:GetScript("OnEvent")(hud.frame)
+Check("on screen: a fight greys it", hud.fight == true)
+hud.frame:GetScript("OnMouseUp")(hud.frame, "LeftButton")
+Check("on screen: a click in a fight plays nothing", Playing() == nil, Playing())
+InCombatLockdown = function() return false end
+hud.frame:GetScript("OnEvent")(hud.frame)
+Check("on screen: the fight over, it's back", hud.fight == false)
+ns.QuickHudPlace()
+Check("on screen: Move is placing, and keeps it on", hud.placing == true and ns.db.quickHud == true)
+Check("on screen: Move saves where it is", type(ns.db.quickHudSpot) == "table")
+hud.frame:GetScript("OnMouseUp")(hud.frame, "RightButton")
+Check("on screen: right-click puts it back in the corner", type(ns.db.quickHudSpot) == "table")
+ns.QuickHudEndPlace()
+Check("on screen: Done ends placing", hud.placing == nil)
+ns.db.quickHud = false
+ns.QuickHudApply()
+Check("on screen: turned off, it hides", not hud.frame:IsShown())
+ns.db.quickHud, ns.db.quickCams = true, false
+ns.QuickHudApply()
+Check("on screen: the page off, it hides too", not hud.frame:IsShown())
+ns.db.quickHud, ns.db.quickCams = false, true
+
 local player = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", Install)
 Check("the player copy has it too", player.QuickCam ~= nil and player.CreateQuickCamsPage ~= nil
 	and player.DEFAULTS.quickCams == true)

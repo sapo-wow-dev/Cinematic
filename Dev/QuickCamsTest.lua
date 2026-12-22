@@ -111,7 +111,7 @@ ns.TestKit.Define({
 	files = { "Camera/QuickCams.lua", "Camera/CameraScripts.lua" },
 	settings = { "cameraModes", "quickCams", "quickBackKey", "quickSlot_spin", "quickSlot_back", "quickSlot_out",
 		"quickSlot_flyby", "quickSlot_hero", "quickSlot_reveal", "quickSlot_side", "quickSlot_portrait",
-		"quickEmote_portrait", "quickEmote_side" },
+		"quickEmote_portrait", "quickEmote_side", "quickHud", "quickHudOpacity", "quickHudSize", "quickHudSpot" },
 	cvars = { "cameraDistanceMaxZoomFactor", "cameraSmoothStyle", "cameraYawMoveSpeed" },
 	putBack = function(extra)
 		if extra and extra.zoomSpeed then SetCVar("cameraZoomSpeed", extra.zoomSpeed) end
@@ -303,6 +303,52 @@ ns.TestKit.Define({
 			ns.QuickWheel(true)
 			live = false
 			r:Verdict(frame ~= nil and not frame:IsShown(), "its key again closes it")
+		end },
+		{ key = "onscreen", title = "the wheel on your screen", run = function(r)
+			if not ns.QuickHudApply then r:Skip("Cameras isn't loaded") return end
+			for _, key in ipairs({ "cameraModes", "quickCams" }) do r:Set(key, true) end
+			ns.ResetQuickCams()
+			r:Set("quickHud", false)
+			ns.QuickHudApply()
+			local hud = ns.quickHud
+			r:Verdict(not (hud.frame and hud.frame:IsShown()), "off: nothing on screen")
+			r:Set("quickHudOpacity", 45)
+			r:Set("quickHudSize", 40)
+			r:Set("quickHudSpot", false)
+			r:Set("quickHud", true)
+			ns.QuickHudApply()
+			r:Sleep(1.5) -- (it eases to its opacity)
+			local f = hud.frame
+			r:Verdict(f ~= nil and f:IsShown(), "on: it shows")
+			r:Verdict(f ~= nil and math.abs(f:GetScale() - 0.4) < 0.01, ("size 40%%: scale %.2f"):format(f and f:GetScale() or 0))
+			local placed = 0
+			for i = 1, 8 do if hud.shown[i] then placed = placed + 1 end end
+			r:Verdict(placed == 8, "all eight cams on it: " .. placed)
+			if hud.over then
+				r:Log("the mouse is on it: opacity not read")
+			else
+				r:Verdict(math.abs(f:GetAlpha() - 0.45) < 0.02, ("rests at 45%%: %.2f"):format(f:GetAlpha()))
+			end
+			r:Shot("the wheel on screen, resting")
+			-- (The click, by the slice its pointer reading names: the mouse isn't ours.)
+			hud.hot = 1
+			f:GetScript("OnMouseUp")(f, "LeftButton")
+			r:Sleep(0.5)
+			r:Verdict(ns.QuickCamPlaying() == hud.shown[1].id, "a click on a slice plays its cam: " .. tostring(ns.QuickCamPlaying()))
+			r:Sleep(0.6)
+			r:Verdict(hud.running == true, "running: the hub is the live Stop")
+			r:Shot("a cam running on the screen wheel")
+			ns.StopCameraScript()
+			ns.QuickHudPlace()
+			r:Sleep(0.3)
+			r:Verdict(hud.placing == true and hud.handle:IsShown() and hud.bar:IsShown(), "Move: the dot and Done are up")
+			r:Shot("placing")
+			ns.QuickHudEndPlace()
+			r:Verdict(not hud.placing and not hud.handle:IsShown(), "Done: they go")
+			r:Verdict(type(ns.db.quickHudSpot) == "table", "where it is, kept")
+			r:Set("quickHud", false)
+			ns.QuickHudApply()
+			r:Verdict(not f:IsShown(), "off again: it hides")
 		end },
 		{ key = "layout", title = "the wheel's icons and names", run = function(r)
 			if not ns.QuickWheel then r:Skip("Cameras isn't loaded") return end

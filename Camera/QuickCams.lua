@@ -20,6 +20,9 @@ local DEFAULTS = {
 	quickRevealTime = 3, quickRevealFar = 20,
 	quickSideWay = "right", quickSideSecs = 1, quickSideKey = "both",
 	quickPortraitSecs = 1.5, quickPortraitYards = 5,
+	-- The wheel left on your screen: off, how clear it rests (%), its size (% of
+	-- the art's own), and where you put it (false: the left edge).
+	quickHud = false, quickHudOpacity = 45, quickHudSize = 40, quickHudSpot = false,
 }
 local SPOTS = 8
 local MOVES = {
@@ -735,6 +738,20 @@ local function Make()
 	tinsert(UISpecialFrames, "CinematicQuickWheelFrame")
 end
 
+-- A move's round icon with its glow and name (the wheel's, and the screen's).
+local function MakeSlot(parent)
+	local slot = CreateFrame("Frame", nil, parent)
+	slot:SetSize(SIZE, SIZE)
+	slot.icon = slot:CreateTexture(nil, "ARTWORK")
+	slot.icon:SetAllPoints()
+	slot.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	Round(slot, slot.icon)
+	slot.glow = Glow(slot)
+	slot.name = slot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	slot.name:SetSize(80, 40)
+	return slot
+end
+
 -- The moves on their spots, round the cursor.
 local function Open()
 	if not wheel then Make() end
@@ -745,15 +762,7 @@ local function Open()
 	for i = 1, SPOTS do
 		local slot = slots[i]
 		if not slot and shown[i] then
-			slot = CreateFrame("Frame", nil, face)
-			slot:SetSize(SIZE, SIZE)
-			slot.icon = slot:CreateTexture(nil, "ARTWORK")
-			slot.icon:SetAllPoints()
-			slot.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-			Round(slot, slot.icon)
-			slot.glow = Glow(slot)
-			slot.name = slot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-			slot.name:SetSize(80, 40)
+			slot = MakeSlot(face)
 			slots[i] = slot
 		end
 		if slot then slot:SetShown(shown[i] ~= nil) end
@@ -913,6 +922,293 @@ local function Pill(parent, width, text, onClick, fill)
 	button:SetScript("OnClick", onClick)
 	return button
 end
+
+-- On your screen ------------------------------------------------------------------
+
+-- The wheel left on the HUD: off until Show on screen is on. It rests at your
+-- opacity, goes clear while the mouse is on it or a cam runs, and a click on a
+-- slice plays that cam (greyed in a fight: a fight stops a quick cam). Move
+-- drags it and resizes it by its dot. Nothing runs while it's hidden; shown,
+-- one loop reads the cursor (a few calls a frame) and the cam state four
+-- times a second.
+local HUD = { slots = {}, shown = {}, tick = 0 }
+local HUD_TICK, HUD_FADE = 0.25, 4 -- (seconds between state reads; alpha per second)
+
+local function HudScale() return math.max(0.25, math.min(1, (tonumber(Setting("quickHudSize")) or 40) / 100)) end
+local function HudRest() return math.max(0.1, math.min(1, (tonumber(Setting("quickHudOpacity")) or 45) / 100)) end
+
+-- Where it sits: the saved middle (screen units), else the left edge, mid height
+-- (the top right is the minimap and the tracker).
+local function HudPlace()
+	local f, s = HUD.frame, HudScale()
+	f:SetScale(s)
+	f:ClearAllPoints()
+	local spot = Setting("quickHudSpot")
+	if type(spot) == "table" and tonumber(spot.x) and tonumber(spot.y) then
+		f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", spot.x / s, spot.y / s)
+	else
+		f:SetPoint("LEFT", UIParent, "LEFT", 30 / s, 0)
+	end
+	HUD.handle:SetSize(26 / s, 26 / s)
+end
+
+local function HudSaveSpot()
+	local f = HUD.frame
+	local cx, cy = f:GetCenter()
+	if not cx then return end
+	local s = f:GetScale()
+	ns.GetDB().quickHudSpot = { x = cx * s, y = cy * s }
+end
+
+-- Whether the cursor is on the ring, and which place it points at.
+local function HudCursor()
+	local f = HUD.frame
+	local cx, cy = f:GetCenter()
+	if not cx then return false end
+	local x, y = GetCursorPosition()
+	local scale = f:GetEffectiveScale()
+	x, y = x / scale - cx, y / scale - cy
+	local far = x * x + y * y
+	if far > HUD.radius2 then return false end
+	if far < DEAD_ZONE * DEAD_ZONE then return true end
+	local index = Toward(x, y)
+	return true, HUD.shown[index] and index or nil
+end
+
+-- The middle: the name pointed at, else Stop.
+local function HudMiddle()
+	local move = HUD.hot and HUD.shown[HUD.hot]
+	HUD.name:SetText(move and move.name or "")
+	HUD.hub:SetShown(not move)
+end
+
+-- The running cam glows and the others grey (all of them in a fight).
+local function HudState()
+	local f = HUD.frame
+	if not f or not f:IsShown() then return end
+	local fight = InCombatLockdown() and true or false
+	local playing = Playing() or (ns.FlyByTurning() and "flyby") or false
+	local running = Running() and true or false
+	if fight == HUD.fight and playing == HUD.playing and running == HUD.running then return end
+	HUD.fight, HUD.playing, HUD.running = fight, playing, running
+	for i, slot in pairs(HUD.slots) do
+		local move = HUD.shown[i]
+		local off = fight or (move ~= nil and Busy(move.id))
+		slot.icon:SetDesaturated(off)
+		slot:SetAlpha(off and 0.35 or 1)
+		slot.glow:SetShown(move ~= nil and move.id == playing)
+	end
+	Light(HUD.hub, running)
+end
+
+-- The moves on their spots.
+local function HudLay()
+	local f = HUD.frame
+	wipe(HUD.shown)
+	for spot, move in pairs(Spots()) do HUD.shown[spot] = move end
+	for i = 1, SPOTS do
+		local slot = HUD.slots[i]
+		if not slot and HUD.shown[i] then
+			slot = MakeSlot(f)
+			slot.name:Hide() -- (the middle says it)
+			HUD.slots[i] = slot
+		end
+		if slot then slot:SetShown(HUD.shown[i] ~= nil) end
+		if HUD.shown[i] then
+			slot:ClearAllPoints()
+			slot:SetPoint("CENTER", f, "CENTER", ns.PadWheel.IconAt(GamePlace(i), FIT))
+			slot.icon:SetTexture(HUD.shown[i].icon)
+		end
+	end
+	HUD.hot, HUD.fight = nil, nil
+	AimArc(HUD.arc, f, nil)
+	HudMiddle()
+	HudState()
+end
+
+local function HudTick(f, elapsed)
+	if HUD.placing then
+		if f:GetAlpha() ~= 1 then f:SetAlpha(1) end
+		return
+	end
+	local inside, place = HudCursor()
+	HUD.over = inside
+	if place ~= HUD.hot then
+		HUD.hot = place
+		AimArc(HUD.arc, f, place)
+		HudMiddle()
+	end
+	HUD.tick = HUD.tick + elapsed
+	if HUD.tick >= HUD_TICK then
+		HUD.tick = 0
+		HudState()
+	end
+	-- (Eases to where it should be, and stops asking once it is.)
+	local goal = (inside or HUD.running) and 1 or HudRest()
+	local alpha = f:GetAlpha()
+	if alpha ~= goal then
+		local step = elapsed * HUD_FADE
+		f:SetAlpha(math.abs(goal - alpha) <= step and goal or alpha + (goal > alpha and step or -step))
+	end
+end
+
+local function HudEndPlace()
+	if not HUD.placing then return end
+	HUD.placing = nil
+	local f = HUD.frame
+	f:SetFrameStrata("MEDIUM")
+	HUD.edge:Hide()
+	HUD.handle:Hide()
+	HUD.bar:Hide()
+	HUD.hub:EnableMouse(true)
+	ns.SetOnUpdate(HUD.handle, nil)
+	HudSaveSpot()
+	HudPlace()
+end
+ns.QuickHudEndPlace = HudEndPlace
+
+-- The handle drags the ring's size: where the cursor is from the middle.
+local function HudResize()
+	local f = HUD.frame
+	local cx, cy = f:GetCenter()
+	if not cx then return end
+	local x, y = GetCursorPosition()
+	local e = f:GetEffectiveScale()
+	local far = math.sqrt((x - cx * e) ^ 2 + (y - cy * e) ^ 2)
+	local percent = far / (HUD.radius2 ^ 0.5) / UIParent:GetEffectiveScale() * 100
+	percent = math.max(25, math.min(100, math.floor(percent / 5 + 0.5) * 5))
+	if percent ~= tonumber(Setting("quickHudSize")) then
+		ns.GetDB().quickHudSize = percent
+		HudPlace()
+	end
+end
+
+local function HudMake()
+	local f = CreateFrame("Frame", "CinematicQuickHud", UIParent)
+	HUD.frame = f
+	f:SetFrameStrata("MEDIUM")
+	f:SetMovable(true)
+	f:SetClampedToScreen(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	local across = WheelBack(f)
+	f:SetSize(across, across)
+	HUD.radius2 = (across / 2) ^ 2
+	f:SetAlpha(HudRest())
+	HUD.arc = MakeArc(f)
+	-- (Placing: a soft gold ring round the art, the dot, and Done.)
+	HUD.edge = f:CreateTexture(nil, "BACKGROUND", nil, -2)
+	HUD.edge:SetTexture(GLOW)
+	HUD.edge:SetSize(across / 0.7, across / 0.7)
+	HUD.edge:SetPoint("CENTER")
+	HUD.edge:SetBlendMode("ADD")
+	HUD.edge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+	HUD.edge:Hide()
+	HUD.hub = StopArt(CreateFrame("Button", nil, f))
+	HUD.hub:SetPoint("CENTER")
+	HUD.hub:SetScript("OnClick", function() if not HUD.placing then Stop() end end)
+	HUD.name = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	HUD.name:SetPoint("CENTER")
+	HUD.name:SetWidth(DEAD_ZONE * 2 - 8)
+	HUD.handle = CreateFrame("Button", nil, f)
+	HUD.handle:SetFrameLevel(f:GetFrameLevel() + 5)
+	HUD.handle:SetPoint("CENTER", f, "CENTER", across / 2 * 0.7071, -across / 2 * 0.7071)
+	local dot = HUD.handle:CreateTexture(nil, "ARTWORK")
+	dot:SetTexture(BIG_DISC)
+	dot:SetAllPoints()
+	dot:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+	HUD.handle:Hide()
+	HUD.handle:SetScript("OnMouseDown", function(self)
+		ns.SetOnUpdate(self, ns.Profiled("Quick cam hud size", HudResize), function() end)
+	end)
+	HUD.handle:SetScript("OnMouseUp", function(self)
+		ns.SetOnUpdate(self, nil)
+		HudSaveSpot()
+		if ns.quickCamsUI and ns.quickCamsUI.refresh then ns.quickCamsUI.refresh() end
+	end)
+	HUD.bar = CreateFrame("Frame", nil, UIParent)
+	HUD.bar:SetFrameStrata("FULLSCREEN_DIALOG")
+	HUD.bar:SetSize(280, 50)
+	HUD.bar:SetClampedToScreen(true)
+	HUD.bar:SetPoint("BOTTOM", f, "TOP", 0, 6)
+	local hint = HUD.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	hint:SetPoint("TOP")
+	hint:SetText("Drag to move. Drag the dot to resize.")
+	local done = Pill(HUD.bar, 70, "Done", HudEndPlace)
+	done:SetPoint("BOTTOM")
+	HUD.bar:Hide()
+
+	f:SetScript("OnDragStart", function(self) if HUD.placing then self:StartMoving() end end)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		if not HUD.placing then return end
+		HudSaveSpot()
+		HudPlace()
+	end)
+	f:SetScript("OnMouseUp", function(_, button)
+		if HUD.placing then
+			if button == "RightButton" then -- (back to the corner)
+				ns.GetDB().quickHudSpot = false
+				HudPlace()
+				HudSaveSpot()
+			end
+			return
+		end
+		local move = button == "LeftButton" and HUD.hot and HUD.shown[HUD.hot]
+		if not move or InCombatLockdown() then return end
+		Press(move, true, "tap")
+		HUD.tick = HUD_TICK -- (the glow, at the next tick)
+	end)
+	f:RegisterEvent("PLAYER_REGEN_DISABLED")
+	f:RegisterEvent("PLAYER_REGEN_ENABLED")
+	f:SetScript("OnEvent", HudState)
+	ns.SetOnUpdate(f, ns.Profiled("Quick cam hud", HudTick), function()
+		HUD.hot, HUD.over = nil, false
+		AimArc(HUD.arc, f, nil)
+	end)
+end
+
+-- Shows it as the settings say (or hides it), laid out as the wheel is now.
+function ns.QuickHudApply()
+	if not ns.db then return end
+	local want = ns.Setting("quickCams") and ns.Setting("quickHud") and next((Spots())) ~= nil
+	if not want then
+		if HUD.frame then
+			HudEndPlace()
+			HUD.frame:Hide()
+		end
+		return
+	end
+	if not HUD.frame then HudMake() end
+	HudPlace()
+	HudLay()
+	HUD.frame:Show()
+end
+
+-- Move: turns it on if it isn't, then drag it and size it.
+function ns.QuickHudPlace()
+	if not ns.db then return end
+	ns.GetDB().quickHud = true
+	ns.QuickHudApply()
+	local f = HUD.frame
+	if not f then return end
+	if type(Setting("quickHudSpot")) ~= "table" then HudSaveSpot() end
+	HUD.placing = true
+	f:SetFrameStrata("FULLSCREEN_DIALOG")
+	HUD.hot = nil
+	AimArc(HUD.arc, f, nil)
+	HudMiddle()
+	HUD.edge:Show()
+	HUD.handle:Show()
+	HUD.bar:Show()
+	HUD.hub:EnableMouse(false)
+end
+
+ns.quickHud = HUD -- (Dev/QuickCamsTest.lua)
+
+local hudBoot = CreateFrame("Frame")
+hudBoot:RegisterEvent("PLAYER_ENTERING_WORLD")
+hudBoot:SetScript("OnEvent", function() ns.QuickHudApply() end)
 
 local PANEL_W, PANEL_H, WHEEL_H, CAM = 236, 350, 350, 40
 local KEY_H = 28 -- (the wheel's key, under the wheel)
@@ -1193,7 +1489,7 @@ function ns.CreateQuickCamsPage(kit)
 	grabStopIcon:SetTexture(ICONS[#ICONS].icon)
 	local grabHint = kit.Label(panel, "GameFontDisableSmall", "")
 
-	local groups, makers, picks, emoteRows, keyPills = {}, {}, {}, {}, {}
+	local groups, makers, picks, emoteRows, keyPills, hudRows = {}, {}, {}, {}, {}, {}
 	for _, entry in ipairs(ICONS) do
 		-- (Stop's key and macro are rows of the wheel's group, made just before.)
 		local stops = entry.id == "stop"
@@ -1249,6 +1545,27 @@ function ns.CreateQuickCamsPage(kit)
 				picks[#picks + 1] = { pill = pick, key = key, choices = choices }
 				top = top + 28
 			end
+		end
+
+		-- The wheel left on your screen (its group is the wheel's: this runs once, with Stop's rows).
+		if stops then
+			kit.RecordKey(content, "quickHud")
+			Row("On screen", 56)
+			local shownPill = Pill(group, 120, "", function()
+				ns.GetDB().quickHud = not ns.Setting("quickHud")
+				Draw()
+			end)
+			shownPill:SetPoint("TOPRIGHT", 0, -56)
+			hudRows.pill = shownPill
+			local function Changed() ns.QuickHudApply() end
+			hudRows.opacity = kit.Slider(group, "quickHudOpacity", "Opacity", 10, 100, 5, "%d%%", 1, Changed)
+			hudRows.opacity:SetPoint("TOPLEFT", 4, -102)
+			hudRows.opacity:SetWidth(PANEL_W - 40)
+			hudRows.size = kit.Slider(group, "quickHudSize", "Size", 25, 100, 5, "%d%%", 1, Changed)
+			hudRows.size:SetPoint("TOPLEFT", 4, -144)
+			hudRows.size:SetWidth(PANEL_W - 40)
+			hudRows.move = Pill(group, 100, "Move", function() ns.QuickHudPlace() Draw() end)
+			hudRows.move:SetPoint("BOTTOMLEFT", 0, 0)
 		end
 
 		local make = Pill(group, (stops or entry.id == "wheel") and 100 or 120, "Make macro", function()
@@ -1435,11 +1752,17 @@ function ns.CreateQuickCamsPage(kit)
 			make:SetEnabled(not made)
 		end
 		body:SetAlpha(ns.Setting("quickCams") and 1 or 0.4)
+		local hudOn = ns.Setting("quickHud") and true or false
+		hudRows.pill.text:SetText(hudOn and "Shown" or "Hidden")
+		hudRows.opacity:SetAlpha(hudOn and 1 or 0.4)
+		hudRows.size:SetAlpha(hudOn and 1 or 0.4)
+		ns.QuickHudApply()
 	end
 	ns.quickCamsUI = { face = face, mark = pageArc, hover = hoverArc, spots = spots, hub = hub,grab = grab, panel = panel, makers = makers, keys = keyPills,
 		emoteRows = emoteRows, emotes = emotePills, other = other, emoteList = emotes,
 		select = Select, draw = function() Draw() end, selected = function() return sel end, -- (Dev/QuickCamsTest.lua)
-		wheelKey = wheelKey, wheelWord = wheelWord, barIcons = barIcons, under = under }
+		wheelKey = wheelKey, wheelWord = wheelWord, barIcons = barIcons, under = under,
+		hud = hudRows, refresh = function() kit.Refresh() end }
 
 	kit.OnReset(content, function() Draw() end)
 	canvas:SetScript("OnShow", kit.PageShown(function()
@@ -1451,6 +1774,7 @@ function ns.CreateQuickCamsPage(kit)
 		content:SetHeight(WHEEL_H + 160 + KEY_H)
 		kit.FitContentHeight(content)
 	end, content))
+	canvas:HookScript("OnHide", ns.QuickHudEndPlace) -- (Move ends with the page)
 	kit.RegisterSubpage(canvas, "Quick Cams", "Quick Cams")
 end
 end) -- (ns.Module "cameras")

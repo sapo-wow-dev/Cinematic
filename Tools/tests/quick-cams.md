@@ -20,6 +20,7 @@ Code: Camera/QuickCams.lua, Camera/CameraScripts.lua (PlayCameraScript carry, En
 | Q13 | The game's wheel art draws in our frame, highlight turned to the pick | forever | open | |
 | Q14 | An override on PADRSTICK closes the wheel | forever | YES | q4ac2 |
 | Q15 | Do the wheel's icons and names sit on the game's spots (ns.PadWheel, shared with the Menu wheel), names uncut? | forever | YES: 7 of 7 on the spots, none cut, shot right | qbf01 layout |
+| Q16 | The wheel left on screen (quickHud): shows at 45% and 40% size, a click plays a cam, a running cam shows, Move shows the dot and Done, Done keeps the spot | forever | YES: 11 of 11 pass, shots reviewed; the top-right default sat on the minimap, moved to the left edge and confirmed clear of it (q6be4 11 of 11) | q959a, q6be4 |
 
 ## Plan tree
 Q6 blocked or silent: a SecureActionButton macro instead. Q8 question-mark icon: give the fileID. Q9 wrong slot: flip y from the logged reading. Controller (2026-12-20, mock Tools/quick-cams-bar-icons-mock.html): action bar macros, not a pad button of ours.
