@@ -1329,6 +1329,13 @@ def game_results(skipped=False, required=False):
 
 
 def main():
+    # (Redirected to a file, Windows prints in cp1252 and a U+FFFD in a check's output threw at the very end,
+    # 2026-12-22: the summary line was lost. UTF-8 with replacement never throws.)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     if "--selftest" in sys.argv:
         sys.exit(1 if selftest() else 0)
     only_game = "--game" in sys.argv
