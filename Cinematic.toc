@@ -76,6 +76,7 @@ Support\RestedXP.lua
 Support\Guidelime.lua
 Support\Polestar.lua
 Support\Polestartrackerdock.lua
+Support\Pathlab.lua
 Support\ProcDoc.lua
 Support\Offhand.lua
 Support\OneMoreQuest.lua

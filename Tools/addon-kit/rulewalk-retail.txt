@@ -167,6 +167,9 @@ CELL addon:naowhTopBar none=----- always=+++++ combat=-+--- enemy=---+- friendly
 CELL addon:naowhTrinkets none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:naowhXPBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:naowhXPTicker none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:pathlabArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:pathlabPanel none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:pathlabStatus none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:plsArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:plsBag none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:plsGuide none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+

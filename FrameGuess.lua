@@ -936,7 +936,11 @@ local function ScanUnnamed()
 				owners[frame] = owner
 			end
 			local key = owner and UNNAMED .. owner
-			if key and db.extraFrames[key] and not db.ignoredFrames[key] and not ns.IsWindow(frame, nil) then
+			-- (One a supported addon's row takes (Support/) is that row's to fade, not
+			-- this group's: PathLab's services bar sat in "@Pathlab" for a player who'd
+			-- unticked it before its rows, so its own row never got it, q6b52.)
+			if key and db.extraFrames[key] and not db.ignoredFrames[key] and not ns.IsWindow(frame, nil)
+				and not Covered(frame, nil) then
 				ns.AddFoundFrame(frame, "extra:" .. key, true, true)
 				WatchFades(frame)
 			end

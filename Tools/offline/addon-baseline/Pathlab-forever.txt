@@ -1,0 +1,7 @@
+# version 2.17.0
+EnableMouse(false or a variable) in Pathlab/Pathlab.lua
+EnableMouse(false or a variable) in Pathlab/Services.lua
+frame PathlabCopySheet
+hooks C_Map:SetUserWaypoint
+hooks C_SuperTrack:SetSuperTrackedQuestID
+hooks TakeTaxiNode

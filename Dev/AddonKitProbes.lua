@@ -94,6 +94,8 @@ end
 -- by touchpoints.py --update): still the one we hooked, as at login. An addon
 -- that puts its own in its place after our hook silently drops our hook.
 local hookSnapshot
+local CAMERA_DIAG = { CameraZoomIn = true, CameraZoomOut = true, SetView = true, ResetView = true }
+local hookChangedAt = {}
 local function HookTarget(hook)
 	local target = _G[hook.target]
 	if hook.method then
@@ -164,7 +166,40 @@ login:SetScript("OnEvent", function()
 		local first = point:find("#") and Member(point, 1) or _G[point]
 		if first ~= nil then touchSnapshot[point] = first end
 	end
+	-- Who replaces the camera functions after login (2026-12-21, the baseline
+	-- stage reads them "replaced", the addon stage "same"): the first moment
+	-- each one differs from the login one, for diag.camerahooks below.
+	for _, label in ipairs({ "login+0s", "login+2s", "login+10s", "login+30s" }) do
+		local wait = tonumber(label:match("%+(%d+)s")) or 0
+		C_Timer.After(wait, function()
+			for _, hook in ipairs(ns.AddonKit.HOOKS or {}) do
+				if CAMERA_DIAG[hook.target] and not hookChangedAt[hook] and HookTarget(hook) ~= hookSnapshot[hook] then
+					hookChangedAt[hook] = label
+				end
+			end
+		end)
+	end
 end)
+
+-- Diagnosis: the four camera functions. Owned, so it is never a difference:
+-- when each first differed from its login one (before the first probe, or at
+-- which timer), and where the current one is defined if the game lets us ask.
+Probe({
+	id = "diag.camerahooks", v = 1, owned = true, touches = { "UIParent" },
+	about = "when the camera functions stopped being the login ones, and by what",
+	run = function(r)
+		for _, hook in ipairs(ns.AddonKit.HOOKS or {}) do
+			if CAMERA_DIAG[hook.target] then
+				local now = HookTarget(hook)
+				local was = hookSnapshot and hookSnapshot[hook]
+				local info = type(now) == "function" and debug and debug.getinfo and debug.getinfo(now, "S")
+				r:Set(hook.target .. ".same", now == was)
+				r:Set(hook.target .. ".firstDiffered", hookChangedAt[hook] or "not by login+30s")
+				r:Set(hook.target .. ".source", info and (tostring(info.short_src) .. ":" .. tostring(info.linedefined)) or "unknown")
+			end
+		end
+	end,
+})
 
 -- The addons' own rows: each Addon Conflicts row (theirs on, the pick) and
 -- each feature that stands aside for an addon. Owned: rows the baseline
