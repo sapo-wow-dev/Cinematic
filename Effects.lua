@@ -7003,16 +7003,7 @@ end
 -- city, 2026-11-22, Tools/perf/ledger.md.)
 ns.TooltipsHandled = Handling
 
--- Holding the Show hidden tooltips keybind shows tooltips the page would
--- hide, in combat and in CineMode alike.
-local bindHeld = false
-
--- The keybind (Bindings.xml, runOnUp): held from its press to its release.
-function Cinematic_ShowTooltips(keystate)
-	bindHeld = keystate == "down"
-end
-
--- The Toggle tooltip hiding keybind: the page's master switch.
+-- The Show or hide tooltips keybind: the page's master switch.
 function Cinematic_ToggleTooltips()
 	if not ns.db then
 		return
@@ -7048,10 +7039,6 @@ function Cinematic_ToggleVisualEffects()
 	if ns.RefreshOptions then
 		ns.RefreshOptions()
 	end
-end
-
-local function ShowKeyDown()
-	return bindHeld
 end
 
 local function InCombat()
@@ -7339,7 +7326,7 @@ end
 -- tipother). Then a world or unit frame one until the mouse has been still
 -- a while, with Hide until the mouse is still.
 local function HidesByKind(tooltip)
-	if not Handling() or not ns.lastCinematic or ShowKeyDown() then
+	if not Handling() or not ns.lastCinematic then
 		return false
 	end
 	local world = WorldOwned()
@@ -7373,7 +7360,7 @@ end
 
 local function Hides(tooltip)
 	local hide, why = HidesByKind(tooltip)
-	if hide or not (Handling() and ns.lastCinematic) or ShowKeyDown() then
+	if hide or not (Handling() and ns.lastCinematic) then
 		return hide, why
 	end
 	NoteCursor() -- (the tick's note can be a frame old)
@@ -7394,8 +7381,8 @@ end
 local checked
 
 local function CheckState()
-	return ("%s:%s:%s:%s"):format(tostring(ns.lastCinematic), tostring(InCombat()),
-		tostring(ns.activeCam ~= nil), tostring(ShowKeyDown()))
+	return ("%s:%s:%s"):format(tostring(ns.lastCinematic), tostring(InCombat()),
+		tostring(ns.activeCam ~= nil))
 end
 
 local function StillChecked(tooltip)
@@ -7413,7 +7400,7 @@ local function CheckTooltip(tooltip)
 	wipe(last.kinds)
 	for word in pairs(tooltipKinds) do last.kinds[word] = true end
 	last.name, last.hide, last.why, last.at = checked.name, hide, why, checked.at
-	last.handled, last.cinematic, last.keyDown = Handling(), ns.lastCinematic, ShowKeyDown()
+	last.handled, last.cinematic = Handling(), ns.lastCinematic
 	return hide, why
 end
 
@@ -7490,11 +7477,10 @@ local function ViewMoved(note)
 	return moved
 end
 
--- What was hidden, to show again if the Show hidden tooltips key goes down
--- while you're still on it: a unit's (in the world or on a unit frame) from
--- the mouseover, a world object's from its noted lines. Any other UI
--- element's needs hovering again with the key held (putting it back would
--- mean running the game's own code). A unit counts as left once it's no
+-- What was hidden, to show again if the mouse goes still on it: a unit's
+-- (in the world or on a unit frame) from the mouseover, a world object's
+-- from its noted lines. Any other UI element's needs hovering again
+-- (putting it back would mean running the game's own code). A unit counts as left once it's no
 -- longer the mouseover; an object once the cursor strays from there or goes
 -- over the UI, or the view moves (walking, flying, turning, the camera
 -- orbiting).
@@ -7647,12 +7633,11 @@ end
 
 -- A world or unit tooltip that's been up tooltipHideStill seconds with the
 -- mouse still (counted from whichever came later, it showing or the mouse
--- stopping), with Hide when the mouse is still. Not on the minimap, nor with
--- the key held.
+-- stopping), with Hide when the mouse is still. Not on the minimap.
 local function StillTooLong(tooltip)
 	local wait = ns.db.tooltipHideStill
 	if ns.db.tooltipStillMode ~= "hide" or not (wait and wait > 0 and checked and ns.lastCinematic)
-		or GetTime() - math.max(stillSince, checked.at) < wait or ShowKeyDown() then
+		or GetTime() - math.max(stillSince, checked.at) < wait then
 		return false
 	end
 	if checked.stillKind == nil then -- (once per tooltip: a UI one can stay up a while)
@@ -7724,7 +7709,7 @@ function ns.UpdateTooltip()
 	if hid then
 		if not ns.lastCinematic or not StillOver(hid) then
 			hid = nil
-		elseif ShowKeyDown() or (hid.still and stillSince > hid.still) or (hid.untilStill and not StillWaiting()) then
+		elseif (hid.still and stillSince > hid.still) or (hid.untilStill and not StillWaiting()) then
 			ShowAgain(hid)
 		end
 	end

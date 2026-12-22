@@ -26514,8 +26514,8 @@ for n = 1, 5 do
 		section = n == 1 and L["Scene keys"] or nil,
 		tip = L["Plays your scenes that use this key."] }
 end
--- The Frames tab: key groups (built in CreateKeybindsPanel, Frames.lua's
--- db.keyGroups) and then the tooltip keys. The rows a group can hold, by
+-- The Frames tab: the pin and tooltip keys, then key groups (built in CreateKeybindsPanel, Frames.lua's
+-- db.keyGroups). The rows a group can hold, by
 -- the Standard Frames page's tabs, for its frame picker: ns.FRAME_KEY_ROWS,
 -- the rows a Mouseover group can hold (not the Highlight rows: game
 -- settings, no frame). (Single frames had keys of their own before key
@@ -26549,14 +26549,13 @@ do
 	end
 end
 
--- (The tooltip keys under the key groups, on the Frames tab, under a heading of their own.)
+-- (The Frames tab's two single keys, under one heading: the pin key and the tooltip key.)
 for _, each in ipairs({
-	{ action = "CINEMATIC_PINFRAME", label = L["Keep the frame under the mouse up"], heading = L["Pin frame/group"],
-		section = L["Frames"], clearAll = true, rowFirst = true,
-		tip = L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go. Follows the tick below."] },
-	{ action = "CINEMATIC_SHOWTOOLTIPS", label = L["Show hidden tooltips"], heading = L["Tooltips"],
-		tip = L["Hold to see tooltips that are hidden."] },
-	{ action = "CINEMATIC_TOGGLETOOLTIPS", label = L["Toggle tooltip hiding"],
+	{ action = "CINEMATIC_PINFRAME", label = L["Pin frame/group"], heading = L["Frame and tooltip keys"],
+		section = L["Frames"],
+		tip = L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] },
+	-- (The one tooltip key; the Back to their Show in rows button and the key groups follow it.)
+	{ action = "CINEMATIC_TOGGLETOOLTIPS", label = L["Show or hide tooltips"], clearAll = true, rowFirst = true,
 		tip = L["Turns the Tooltips page on or off (its Enable Page switch)."] },
 }) do KEYBINDS[#KEYBINDS + 1] = each end
 -- Each Keybinds tab a container (2026-11-17): off ("tabOn:Keybinds:<n>"),
@@ -26601,7 +26600,9 @@ local function RefreshKeybinds()
 			or state == "show" and each.text .. " |cff60ff60(" .. L["shown"] .. ")|r" or each.text)
 	end
 	for _, button in ipairs(keybindButtons) do
-		local key = select(button.slot, GetBindingKey(button.action))
+		-- (A Hover Group's slot: its action once it has a key id, else none.)
+		local action = button.getAction and button.getAction() or button.action
+		local key = action and select(button.slot, GetBindingKey(action))
 		if button == listening then
 			button:SetText(L["Press a key"])
 		else
@@ -26632,7 +26633,8 @@ local function Bind(button, key)
 		ns.Print(L["keybinds can't be changed in combat"])
 		return
 	end
-	local action = button.action
+	local action = button.getAction and button.getAction(key ~= nil) or button.action
+	if not action then return end
 	local keys = { GetBindingKey(action) }
 	if key then
 		local previous = GetBindingAction(key)
@@ -26657,6 +26659,7 @@ local function Bind(button, key)
 	end
 	SaveBindings(GetCurrentBindingSet())
 	RefreshKeybinds()
+	if button.afterBind then button.afterBind() end -- (a Hover Group's card: its key chip reads again)
 end
 
 local function WithModifiers(key)
@@ -26742,14 +26745,14 @@ function ns.MakeKeybindsTab(host, page)
 		local KEY_W = 130
 		-- Heading, with New key group at its right; a line on what they do under it.
 		local heading = Label(body, "GameFontNormal", L["Key groups"])
-		heading:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 4, -20) -- (above: the Reset tick, 4 left)
+		heading:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20)
 		local add = ns.PanelButton(body)
 		add:SetSize(KEY_W * 2 + 6, 22)
 		add:SetText(L["New key group"])
 		add:SetPoint("LEFT", heading, "LEFT", WIDTH - 2 - 22 - 4 - (KEY_W * 2 + 6), 0)
 		Tooltip(add, L["A key group of your own: name it, set its key and pick its frames."])
-		local intro = Label(body, "GameFontDisableSmall", L["Press a group's key to hide its frames and press it again to bring them back, in or out of " ..
-			"CineMode. The list starts with your Hover Groups."])
+		local intro = Label(body, "GameFontDisableSmall", L["A key for any set of frames of your own: press it to hide them, press it again to bring them back, in or out of " ..
+			"CineMode. Hover Groups have their own key, on the Mouseover page."])
 		intro:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
 		intro:SetWidth(WIDTH)
 		intro:SetJustifyH("LEFT")
@@ -26757,6 +26760,8 @@ function ns.MakeKeybindsTab(host, page)
 		box:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -8)
 		box:SetSize(WIDTH, 30)
 		local rows = {}
+		local none = Label(box, "GameFontDisableSmall", L["No key groups yet."])
+		none:SetPoint("TOPLEFT", box, "TOPLEFT", 4, -2)
 		local LayoutGroups -- (below)
 		-- A group's frames: the picked rows' names (all of them: the card's
 		-- line cuts it short, its tooltip shows the rest).
@@ -26941,7 +26946,8 @@ function ns.MakeKeybindsTab(host, page)
 				rows[i].group = nil
 				rows[i].stateEntry.key = nil
 			end
-			box:SetHeight(math.max(1, y - GAP))
+			none:SetShown(#groups == 0)
+			box:SetHeight(#groups == 0 and 18 or math.max(1, y - GAP))
 			RefreshKeybinds()
 			if panel then Layout() end -- (the page, once its tabs are made)
 		end
@@ -26975,35 +26981,18 @@ function ns.MakeKeybindsTab(host, page)
 		-- Under the tab's first row when that says rowFirst: the pin key's, at the tab's top.)
 		local function ClearAllTab()
 			local body = section.body
-			-- (Ticked to start with: a frame its key showed or hid is back to its
-			-- row after a reload or logging in. Read as the settings load, Core.lua.)
-			local reset = Check(body, "frameKeysReset", L["Reset frame keys after a reload"],
-				L["Frames you showed or hid with their keys go back to normal after a reload."])
-			-- (This page's opening doesn't refresh the settings' controls: its own tick, as it's saved.)
-			reset:HookScript("OnShow", function(self) self:Refresh() end)
-			if bind.rowFirst and section.last ~= body then
-				reset:SetPoint("TOPLEFT", section.last, "BOTTOMLEFT", -4, -14)
-			else
-				reset:SetPoint("TOPLEFT", body, "BOTTOMLEFT", -4, -2)
-			end
+			-- (No tick for "reset frame keys after a reload": always on, Core.lua's frameKeysReset,
+			-- true to start with, a frame its key showed or hid is back to its row after a reload
+			-- or logging in. A player who had it off keeps it off, unseen.)
 			local clear = ns.PanelButton(body)
-			clear:SetSize(200, 22)
+			clear:SetSize(266, 22)
 			clear:SetText(L["Back to their Show in rows"])
-			-- (Beside the tick, over the key columns; under it, at the same
-			-- spot, when the tick's words reach the button: every translation's
-			-- did, the Menu Lab 2026-12-11. Measured once, as the page is made.)
-			clear:SetWidth(266)
+			-- (Under the last key row, over the key columns.)
 			local clearX = SECTION_WIDTH - 12 - 2 - 22 - 4 - 266 + 4
-			local resetText = reset.Text or reset.text
-			local above = reset
-			if resetText and 28 + (resetText:GetStringWidth() or 0) + 10 > clearX then
-				clear:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", clearX, 0)
-				above = CreateFrame("Frame", nil, body)
-				above:SetSize(1, 1)
-				above:SetPoint("TOPLEFT", clear, "BOTTOMLEFT", -clearX, 0)
-			else
-				clear:SetPoint("LEFT", reset, "LEFT", clearX, 0)
-			end
+			clear:SetPoint("TOPLEFT", section.last, "BOTTOMLEFT", clearX, -12)
+			local above = CreateFrame("Frame", nil, body)
+			above:SetSize(1, 1)
+			above:SetPoint("TOPLEFT", clear, "BOTTOMLEFT", -clearX, 0)
 			clear:SetScript("OnClick", function() ns.ShowAllFrameKeys() end)
 			Tooltip(clear, L["Frames you've shown or hidden with their keys below go back to what their Show in row says."])
 			section.last = BuildKeyGroups(body, above)
@@ -28850,6 +28839,7 @@ function PageMakers.CreateMouseoverPanel()
 						-- (A default group stays one, with its icon, under a new name.)
 						editable.preset = preset and preset.preset or editable.preset
 						editable.name = text
+						ns.NameHoverKeyBinding(editable) -- (its key's name in the game's list)
 						-- (Its Show in row goes with it: a group of yours is its name.)
 						ns.RenameHoverGroupRow(ns.GetDB(), oldKey, ns.HoverGroupRowKey(editable))
 						Layout()
@@ -28881,7 +28871,23 @@ function PageMakers.CreateMouseoverPanel()
 				-- Its frames as chips after the name, as many as fit, then how many
 				-- more: a cut-off name reads as a mistake. (Names measured with the
 				-- one hidden ruler; a chip is made for each one shown.)
-				local chipX, chipEnd = LEFT + 52 + NAME_WIDTH + 12, onOffX - 10
+				-- Its key as a chip before the switch (a readout: the card's own row sets it).
+				local chipX, chipEnd = LEFT + 52 + NAME_WIDTH + 12
+				do
+					local action = ns.HoverKeyAction(group)
+					local bound = action and GetBindingKey(action)
+					local text = bound and KeyText(bound) or L["no key"]
+					ruler:SetText(text)
+					local width = math.ceil(ruler:GetStringWidth()) + CHIP_PAD
+					local keyChip = Take("keyChip", MakeChip)
+					keyChip.text:SetText(text)
+					keyChip.text:SetTextColor(bound and 1 or 0.5, bound and 0.82 or 0.5, bound and 0 or 0.5)
+					keyChip.text:SetWidth(width - CHIP_PAD)
+					keyChip:SetWidth(width)
+					At(keyChip, onOffX - 10 - width, math.floor((HEAD_HEIGHT - CHIP_HEIGHT) / 2))
+					Raise(keyChip)
+					chipEnd = onOffX - 10 - width - 8
+				end
 				local names = {}
 				for _, key in ipairs(group.members) do
 					if byKey[key] or key:find("^extra:") then
@@ -28959,6 +28965,40 @@ function PageMakers.CreateMouseoverPanel()
 					show:SetPoint("TOPLEFT", content, "TOPLEFT", LEFT + 70, -(y + 2))
 					show:SetAlpha(dim)
 					show:Refresh()
+					y = y + 30
+
+					-- Its key: hide/show, as a key group's. Two slots; the group gets its
+					-- key id the first time one is set (ActionFor), so none is made till then.
+					local keyLabel = Take("keyLabel", function()
+						local tip = CreateFrame("Frame", nil, content)
+						tip:SetSize(100, 22)
+						tip:EnableMouse(true)
+						tip.text = Label(tip, "GameFontNormalSmall", L["Hide/show key"])
+						tip.text:SetPoint("LEFT")
+						Tooltip(tip, L["Press it to hide this group's frames, press it again to bring them back."])
+						return tip
+					end)
+					At(keyLabel, LEFT + 14, 0)
+					local function ActionFor(create)
+						local current = Groups()[index]
+						if current and current.keyId then return ns.HoverKeyAction(current) end
+						if not create then return nil end
+						local editable = Writable()[index]
+						ns.NewHoverKeyId(editable)
+						return ns.HoverKeyAction(editable)
+					end
+					for slot, kind in ipairs({ "keyFirst", "keySecond" }) do
+						local button = Take(kind, function()
+							local made = CreateKeybindButton(content, "", slot)
+							made:SetSize(120, 22)
+							return made
+						end)
+						button.getAction = ActionFor
+						button.afterBind = Layout
+						button.groupIndex = index -- (which card: the test's)
+						At(button, LEFT + 110 + (slot - 1) * 128, 0)
+					end
+					RefreshKeybinds()
 					y = y + 30
 
 					-- Members: label, other groups it's in, remove. (Frames this client
@@ -29101,6 +29141,7 @@ function PageMakers.CreateMouseoverPanel()
 					delete:SetAlpha(1)
 					delete:SetScript("OnClick", function()
 						SectionState.Save(GroupSection(group), nil)
+						ns.ForgetHoverKey(group) -- (its keys unbound, its rows back to theirs)
 						table.remove(Writable(), index)
 						Layout()
 					end)
@@ -29137,6 +29178,12 @@ function PageMakers.CreateMouseoverPanel()
 			Refresh()
 			Layout()
 			C_Timer.After(0, function() FitContentHeight(content) end)
+		end)
+		-- (A key set or cleared here, or in the game's own list: the cards' key chips read again.)
+		local bindingsEvent = CreateFrame("Frame")
+		bindingsEvent:RegisterEvent("UPDATE_BINDINGS")
+		bindingsEvent:SetScript("OnEvent", function()
+			if canvas:IsVisible() then Layout() end
 		end)
 		canvas:SetScript("OnHide", function()
 			results:Hide()

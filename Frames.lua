@@ -4149,7 +4149,7 @@ function ns.CopyHoverGroups()
 		end
 		local preset = ns.HoverGroupPreset(group)
 		copy[#copy + 1] = { name = group.name, members = members, triggers = triggers, parts = parts,
-			off = group.off, preset = preset and preset.preset or nil, icon = group.icon, stay = group.stay,
+			off = group.off, preset = preset and preset.preset or nil, icon = group.icon, stay = group.stay, keyId = group.keyId,
 			-- (A default group's own reach isn't copied: it follows the default.)
 			reach = not (preset and group.reach == preset.reach) and group.reach or nil }
 	end
@@ -4378,6 +4378,17 @@ do
 		return id and tonumber(id)
 	end
 	ns.KeyGroupId = GroupId
+	-- A Hover Group's key ("h3": keyId 3, set when it first gets a key on the Mouseover
+	-- page): the same press as a key group's, on the rows of that group. nil for others.
+	local function HoverKeyId(key)
+		local id = type(key) == "string" and key:match("^h(%d+)$")
+		return id and tonumber(id)
+	end
+	local function HoverKeyGroup(id)
+		for _, group in ipairs(ns.GetHoverGroups()) do
+			if group.keyId == id then return group end
+		end
+	end
 	-- Sets a row's frames and groups to state (by: a key group's name, or nil).
 	local function Apply(item, state, by)
 		ns.frameForceOn = true
@@ -4428,6 +4439,11 @@ do
 		for _, group in ipairs(ns.KeyGroups()) do
 			local key = "g" .. tostring(group.id)
 			if force[key] then pressed[#pressed + 1] = { group = group, state = force[key], at = at[key] or 0 } end
+		end
+		-- (The Hover Groups with a key: the same, by "h<keyId>".)
+		for _, group in ipairs(ns.GetHoverGroups()) do
+			local key = group.keyId and "h" .. tostring(group.keyId)
+			if key and force[key] then pressed[#pressed + 1] = { group = group, state = force[key], at = at[key] or 0 } end
 		end
 		table.sort(pressed, function(a, b) return a.at < b.at end)
 		for _, each in ipairs(pressed) do
@@ -4515,10 +4531,10 @@ do
 	end
 	-- A key group's key pressed: any of its rows up now, they all hide; all
 	-- hidden, they all show. (Pressed before: the other way from last time.)
-	local function ToggleGroup(id)
-		local group = GroupOf(id)
+	local function ToggleGroup(id, hover)
+		local group = hover and HoverKeyGroup(id) or not hover and GroupOf(id)
 		if not group or not ns.db then return end
-		local key = "g" .. tostring(id)
+		local key = (hover and "h" or "g") .. tostring(id)
 		ns.db.frameForce = ns.db.frameForce or {}
 		local state = ns.db.frameForce[key]
 		local hide
@@ -4541,6 +4557,8 @@ do
 	function ns.ToggleFrameKey(key)
 		local id = GroupId(key)
 		if id then return ToggleGroup(id) end
+		id = HoverKeyId(key)
+		if id then return ToggleGroup(id, true) end
 		local item = ItemOf(key)
 		if not item or not ns.db then return end
 		ns.db.frameForce = ns.db.frameForce or {}
@@ -4851,6 +4869,42 @@ do
 		_G["BINDING_NAME_CLICK " .. ns.FRAME_KEY_BUTTON .. ":g" .. tostring(group.id)] =
 			(L["Hide/show: %s"]):format(group.name or "")
 	end
+	-- A Hover Group's key (its card on the Mouseover page): the group's keyId and the
+	-- action the game binds. The id is made the first time a key is set, so the groups
+	-- that never get one stay as they were; one past the highest in use, so a deleted
+	-- group's key never lands on another.
+	function ns.HoverKeyAction(group)
+		return group and group.keyId and ("CLICK " .. ns.FRAME_KEY_BUTTON .. ":h" .. tostring(group.keyId)) or nil
+	end
+	function ns.NameHoverKeyBinding(group)
+		if group and group.keyId then
+			_G["BINDING_NAME_CLICK " .. ns.FRAME_KEY_BUTTON .. ":h" .. tostring(group.keyId)] =
+				(L["Hide/show: %s"]):format(group.name or "")
+		end
+	end
+	function ns.NewHoverKeyId(group)
+		local top = ns.db.hoverKeyTop or 0
+		for _, each in ipairs(ns.GetHoverGroups()) do
+			if (each.keyId or 0) > top then top = each.keyId end
+		end
+		ns.db.hoverKeyTop = top + 1
+		group.keyId = top + 1
+		ns.NameHoverKeyBinding(group)
+		return group.keyId
+	end
+	-- A Hover Group deleted: its keys unbound (out of combat), its rows back to theirs.
+	function ns.ForgetHoverKey(group)
+		if not (group and group.keyId) then return end
+		local key = "h" .. tostring(group.keyId)
+		if not InCombatLockdown() then
+			local keys = { GetBindingKey(ns.HoverKeyAction(group)) }
+			for _, each in ipairs(keys) do SetBinding(each) end
+			if #keys > 0 then SaveBindings(GetCurrentBindingSet()) end
+		end
+		if ns.db.frameForce then ns.db.frameForce[key] = nil end
+		if ns.db.frameForceAt then ns.db.frameForceAt[key] = nil end
+		Changed()
+	end
 	-- A new key group (the Frames tab's New key group): its id one past the
 	-- highest yet, so a deleted group's key never lands on another.
 	-- (atTop: first in the list, as New key group puts it, under the button.)
@@ -4874,6 +4928,10 @@ do
 		local db = ns.db
 		if db.keyGroupsSeeded then return end
 		db.keyGroupsSeeded = true
+		-- (No copy for a new install since the Hover Groups got keys of their own,
+		-- the Mouseover page. A player from before still gets it: no update changes
+		-- what they have, Tools/upgrade-check.py.)
+		if ns.newInstall then return end
 		for _, hover in ipairs(ns.GetHoverGroups()) do
 			local members = {}
 			for _, key in ipairs(hover.members or NONE) do
@@ -4911,9 +4969,104 @@ do
 		end
 		if moved then SaveBindings(GetCurrentBindingSet()) end
 	end
+	-- The copies of the Hover Groups the key groups started with (SeedKeyGroups)
+	-- fold into the Hover Groups' own keys (the Mouseover page), once, at login, out
+	-- of combat. An exact copy (same name, same frames) with no key goes; with a key,
+	-- the key moves to its Hover Group, then it goes. A copy whose Hover Group has a
+	-- key already, or one that was renamed or changed, or whose Hover Group is gone,
+	-- stays: nothing the player set is dropped.
+	local function SameFrames(group, hover)
+		local want, count = {}, 0
+		for _, key in ipairs(hover.members or NONE) do
+			if ItemOf(key) and not want[key] then want[key] = true; count = count + 1 end
+		end
+		local seen = 0
+		for _, key in ipairs(group.members or NONE) do
+			if not want[key] then return false end
+			want[key] = nil
+			seen = seen + 1
+		end
+		return seen == count
+	end
+	local function BoundKeys(action)
+		local keys = {}
+		for _, key in ipairs({ GetBindingKey(action) }) do
+			if type(key) == "string" and key ~= "" then keys[#keys + 1] = key end
+		end
+		return keys
+	end
+	function ns.FoldKeyGroups()
+		local db = ns.db
+		if not db or db.keyGroupsFolded or InCombatLockdown() then return end
+		db.keyGroupsFolded = true
+		if ns.newInstall or not db.keyGroups then return end
+		local hovers = ns.GetHoverGroups()
+		local used, moved = {}, false
+		for index = #db.keyGroups, 1, -1 do
+			local group = db.keyGroups[index]
+			local match
+			for at, hover in ipairs(hovers) do
+				if not used[at] and hover.name == group.name and SameFrames(group, hover) then
+					match = at
+					break
+				end
+			end
+			if match then
+				used[match] = true
+				local keys = BoundKeys("CLICK " .. ns.FRAME_KEY_BUTTON .. ":g" .. tostring(group.id))
+				if #keys == 0 then
+					ns.DeleteKeyGroup(index)
+				else
+					local hover = hovers[match]
+					if not (hover.keyId and #BoundKeys(ns.HoverKeyAction(hover)) > 0) then
+						if not db.hoverGroups then
+							-- (Its keyId needs the player's own list: the same groups, copied.)
+							db.hoverGroups = ns.CopyHoverGroups()
+							hovers = db.hoverGroups
+							hover = hovers[match]
+						end
+						if not hover.keyId then ns.NewHoverKeyId(hover) end
+						local into = ns.HoverKeyAction(hover)
+						for _, key in ipairs(keys) do
+							SetBinding(key)
+							SetBinding(key, into)
+						end
+						moved = true
+						ns.DeleteKeyGroup(index)
+					end
+				end
+			end
+		end
+		if moved then SaveBindings(GetCurrentBindingSet()) end
+	end
+	-- The Show hidden tooltips key (hold) is gone: the one tooltip key is Show or hide
+	-- tooltips (CINEMATIC_TOGGLETOOLTIPS). Keys on the old one move to it, once, at
+	-- login, out of combat: into the toggle's free slots (it holds two), else off.
+	-- (The old action stays in Bindings.xml as the same toggle: the game won't take a key
+	-- on an action it doesn't have, run 18 2026-12-22, so a saved one could be lost.)
+	function ns.MoveTooltipKeys()
+		local db = ns.db
+		if not db or db.tooltipKeysMoved or InCombatLockdown() then return end
+		db.tooltipKeysMoved = true
+		local old = BoundKeys("CINEMATIC_SHOWTOOLTIPS")
+		if #old == 0 then return end
+		local have = #BoundKeys("CINEMATIC_TOGGLETOOLTIPS")
+		for _, key in ipairs(old) do
+			SetBinding(key)
+			if have < 2 then
+				SetBinding(key, "CINEMATIC_TOGGLETOOLTIPS")
+				have = have + 1
+			end
+		end
+		SaveBindings(GetCurrentBindingSet())
+	end
 	local login = ns.TimedFrame("Frames.lua")
 	login:RegisterEvent("PLAYER_LOGIN")
-	login:SetScript("OnEvent", function() ns.Guard(MoveRowKeys) end)
+	login:SetScript("OnEvent", function()
+		ns.Guard(MoveRowKeys)
+		ns.Guard(ns.FoldKeyGroups)
+		ns.Guard(ns.MoveTooltipKeys)
+	end)
 	-- Deleting one: its keys unbound (out of combat), its frames back to their rows.
 	function ns.DeleteKeyGroup(index)
 		local groups = ns.db.keyGroups

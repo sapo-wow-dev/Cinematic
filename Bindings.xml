@@ -20,8 +20,8 @@
 	<Binding name="CINEMATIC_PINFRAME" category="Cinematic">
 		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_PINFRAME") then Cinematic_PinFrame() end
 	</Binding>
-	<Binding name="CINEMATIC_SHOWTOOLTIPS" category="Cinematic" runOnUp="true">
-		if not Cinematic_KeyOn or keystate == "up" or Cinematic_KeyOn("CINEMATIC_SHOWTOOLTIPS") then Cinematic_ShowTooltips(keystate) end
+	<Binding name="CINEMATIC_SHOWTOOLTIPS" category="Cinematic">
+		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_TOGGLETOOLTIPS") then Cinematic_ToggleTooltips() end
 	</Binding>
 	<Binding name="CINEMATIC_TOGGLETOOLTIPS" category="Cinematic">
 		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_TOGGLETOOLTIPS") then Cinematic_ToggleTooltips() end

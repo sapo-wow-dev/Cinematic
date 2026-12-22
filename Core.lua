@@ -134,9 +134,11 @@ local function SetBindingNames()
 	for n = 1, 5 do
 		_G["BINDING_NAME_CINEMATIC_CUSTOMTRIGGER" .. n] = (L["Scene key %d"]):format(n)
 	end
-	BINDING_NAME_CINEMATIC_PINFRAME = L["Keep the frame under the mouse up"]
-	BINDING_NAME_CINEMATIC_SHOWTOOLTIPS = L["Show hidden tooltips (hold)"]
-	BINDING_NAME_CINEMATIC_TOGGLETOOLTIPS = L["Toggle tooltip hiding"]
+	BINDING_NAME_CINEMATIC_PINFRAME = L["Pin frame/group"]
+	BINDING_NAME_CINEMATIC_TOGGLETOOLTIPS = L["Show or hide tooltips"]
+	-- (The old Show hidden tooltips (hold) key: kept only so a key set on it isn't lost; it now does what
+	-- the one tooltip key does, and Frames.lua's MoveTooltipKeys moves it there at login.)
+	BINDING_NAME_CINEMATIC_SHOWTOOLTIPS = L["Show or hide tooltips (old key)"]
 	BINDING_NAME_CINEMATIC_HIDECURSOR = L["Hide Cursor till moves"]
 	BINDING_NAME_CINEMATIC_MOUSELOOK = L["Mouse Look on and off"]
 	BINDING_NAME_CINEMATIC_RELOAD = L["Reload the UI"]
@@ -8031,6 +8033,9 @@ function ns.EnsureTables()
 	if ns.SeedKeyGroups then ns.SeedKeyGroups() end -- (a copy of the Mouseover groups, once)
 	if ns.NameKeyGroupBinding then
 		for _, group in ipairs(ns.db.keyGroups) do ns.NameKeyGroupBinding(group) end
+	end
+	if ns.NameHoverKeyBinding and ns.GetHoverGroups and (ns.db.hoverGroups or ns.HOVER_GROUPS_DEFAULT) then
+		for _, group in ipairs(ns.GetHoverGroups()) do ns.NameHoverKeyBinding(group) end -- (a Hover Group's key, Mouseover page)
 	end
 	if ns.RefreshFrameForce then ns.RefreshFrameForce() end
 	-- Advanced Frames page: an addon's group (its name, or its suite's) ->

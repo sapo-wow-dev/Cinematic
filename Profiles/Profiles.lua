@@ -40,7 +40,7 @@ local GLOBAL_KEYS = {
 	frameMethods = true, -- (Addon Conflicts: how a fought frame is held, Conflicts.lua)
 	frameMaps = true, -- (Scan frames: the frames you turned on per addon, FrameMaps.lua)
 	frameForce = true, frameKeysReset = true, frameForceAt = true, keyGroups = true, keyGroupTop = true,
-	keyGroupsSeeded = true, keyGroupsRowKeysMoved = true, frameKeysResetV1 = true, -- (Keybinds page, Frames tab: rows hidden by their key, Frames.lua)
+	keyGroupsSeeded = true, keyGroupsRowKeysMoved = true, keyGroupsFolded = true, tooltipKeysMoved = true, frameKeysResetV1 = true, -- (Keybinds page, Frames tab: rows hidden by their key, Frames.lua)
 }
 -- Lists kept as tables that belong to a profile (their defaults are in code;
 -- see EnsureTables in Core.lua). Missing from a profile: emptied, which means defaults.

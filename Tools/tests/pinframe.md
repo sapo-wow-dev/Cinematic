@@ -20,3 +20,37 @@ qa261 (rounded ring seen; a stray ring where the parked Minimap sits, rings roun
 - Unknown: does a press on bar 1 keep up exactly the user's Mouseover group (on their Forever profile and layout).
 - Covers: step 2 logs the Mouseover group of bar 1 and what the press keeps, with verdicts for nothing extra and nothing
   missing; the offline check replays the user's saved groups (the same comparison) before the run.
+
+## Reevaluation before run 10
+- Broke: runs 8-9 put the pin row on Hover Groups, then it was undone; run 8's slots read empty because nothing read
+  them, and its shot of Keybinds missed the row (below the fold). The row's own text was never read in a shot first.
+- Unknown: the Hover Group's own key (new): chip on a shut card, row on an open one, the id made only on the first key,
+  a press hiding then showing the group on the user's profile (Forever, their groups).
+- Covers: step groupkey: shot of the shut cards, shot of the open card (overlap check), a real binding (F10, put back),
+  the press and press again with the bar's alpha, then the key, the id and any copy put back. Offline groupkey.lua
+  checks the id rules, the press, delete, the copy and the seeding before the run.
+
+## Reevaluation before run 13
+- Broke: runs 10-12 took "the first visible key slot" for card 1's. A card keeps its open state, so the slot was another
+  card's (Cooldowns): its id (1) stayed on the user's group, the next run's click shut the card, and the clean-up only
+  looked at one group. Run 11's press did nothing and the log couldn't say why.
+- Unknown: why a press of the card's key (h2) left the bar up with the window shut (run 11).
+- Covers: the slot is chosen by its card (groupIndex 1), the card reopened if shut; the step clears an unused leftover id,
+  clears every id it made on any group, verdicts that F10 and the ids are back; logs the ids and frameForce around the press.
+
+## Reevaluation before run 16
+- Broke: run 15's new step fold skipped: it tried F11, which the user has on Hide cursor. I never read the user's
+  bindings before choosing a test key (run 10 had the same slip with F10).
+- Unknown: whether the fold moves a copy's key to its Hover Group with real bindings, and how Keybinds > Frames reads with
+  the copy gone.
+- Covers: the step picks the first free of four Alt-Ctrl-Shift keys (GetBindingAction empty) and skips if none; the fold
+  runs in a swapped sandbox, so the user's groups are never read; offline groupkey.lua already passes every case.
+
+## Reevaluation before run 19
+- Broke: run 18's tipkey step assumed the game takes a key on an action the XML no longer has; it doesn't
+  (SetBinding on CINEMATIC_SHOWTOOLTIPS read back empty once the binding was gone from Bindings.xml). I'd removed the
+  binding without checking that a saved key on it would survive.
+- Unknown: whether a key on the old tooltip action reads back and moves to the one tooltip key (with the action kept in
+  Bindings.xml as the same toggle).
+- Covers: the action is back in Bindings.xml as an alias; the step binds a free key to it, verifies it reads back,
+  runs the move, verifies the key is on CINEMATIC_TOGGLETOOLTIPS, puts it back. The page shot of run 18 is already seen.

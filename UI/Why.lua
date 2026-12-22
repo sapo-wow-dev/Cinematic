@@ -505,8 +505,6 @@ local function ExplainTooltip()
 		Add(out, "on", L["The Tooltips page is off, so Cinematic leaves tooltips alone"], "Tooltips")
 	elseif not last.cinematic then
 		Add(out, "on", L["CineMode was off, so tooltips show as usual"], "CineMode")
-	elseif last.keyDown then
-		Add(out, "on", L["You were holding the key that shows tooltips"], "Tooltips")
 	elseif last.why == "listed" then
 		Add(out, "block", L["On the Filtered tooltips list: never shown in CineMode"], "Tooltips")
 	elseif last.why == "until still" then

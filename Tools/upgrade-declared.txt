@@ -213,3 +213,8 @@ UPDATE controlsPageV1 | Turning, Sway, Mouse and Wheel moved to a Controls page 
 CHANGED tabOn:Shoulder Cam/page:mouselook: true -> false | for a profile with the Shoulder Cam off: Mouse Look did nothing there, and still does nothing after the update (controlsPageV1 above; the user OK, 2026-12-22)
 CHANGED tabOn:Shoulder Cam/page:turning: true -> false | for a profile with the Shoulder Cam off: Turning did nothing there, and still does nothing after the update (controlsPageV1 above; the user OK, 2026-12-22)
 UPDATE humanoidsKeepV1 | changes nothing: Humanoids tracking (Keep open) is ticked for new installs and a Reset; live settings, saved profiles, reset points and backups get the old "off" written in so they keep it (the user OK, 2026-12-22)
+since v2.1.71
+NEW ON keyGroupsFolded | marks the once-only fold of the key groups that copy a Hover Group (Frames.lua FoldKeyGroups): nothing shows or runs from it
+DROPPED keyGroups.* | the copies of the Hover Groups the key groups started with go: one with no key is removed, one with a key has its key moved to its Hover Group's own key on the Mouseover page first; a group made, renamed or changed by the player, or one whose Hover Group has a key already, stays (the user OK, 2026-12-22)
+CHANGED keyGroups.*: * -> * | the key groups left after the fold move up the list, so their numbers shift: the same groups, with their keys (the user OK, 2026-12-22)
+NEW ON tooltipKeysMoved | marks the once-only move of a key on the old Show hidden tooltips (hold) key to the one tooltip key, Show or hide tooltips (Frames.lua MoveTooltipKeys): nothing shows or runs from it (the user OK, 2026-12-22)
