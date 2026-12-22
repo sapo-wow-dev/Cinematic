@@ -4567,8 +4567,8 @@ do
 	-- The pin key (CINEMATIC_PINFRAME, Keybinds page, Frames tab): the
 	-- frame under the mouse and its group stay up, as if their keys were
 	-- pressed. The group = the row the frame is, up to the row it follows
-	-- (the clock: the minimap, with all that follows it), and the key groups
-	-- holding the row. Pressed again, they go back to their rows. Its state is
+	-- (the clock: the minimap, with all that follows it), and the Mouseover
+	-- groups holding the row (what shows when the mouse is on it). Pressed again, they go back to their rows. Its state is
 	-- the frame keys' own (db.frameForce), so it resets with them. One ripple
 	-- (an animation group: no Lua per frame) around each frame it keeps up.
 	-- Once per press: the smallest managed frame holding the mouse is found
@@ -4616,12 +4616,20 @@ do
 			if not roots[root] then roots[root] = true targets[#targets + 1] = root end
 			seen[item.key] = true
 		end
-		for _, group in ipairs(ns.KeyGroups()) do
+		-- (The Mouseover groups holding the row, the ones that show when the mouse is on it:
+		-- each member is kept up as its own row. Not the key groups: those can hold more.)
+		for _, group in ipairs(ns.PageOn("mouseover") and ns.GetHoverGroups() or NONE) do
+			local holds = false
 			for _, member in ipairs(group.members or NONE) do
-				if seen[member] or roots[member] then
-					targets[#targets + 1] = "g" .. tostring(group.id)
-					for _, each in ipairs(group.members) do rows[each] = true end
-					break
+				if seen[member] or roots[member] then holds = true break end
+			end
+			if holds and not group.off then
+				for _, member in ipairs(group.members) do
+					if ItemOf(member) then
+						local root = RootOf(member)
+						if not roots[root] then roots[root] = true targets[#targets + 1] = root end
+						rows[member] = true
+					end
 				end
 			end
 		end

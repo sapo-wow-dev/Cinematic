@@ -18,6 +18,10 @@ local ns = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function()
 	InCombatLockdown = function() return false end
 end)
 ns.db.enabled = true
+ns.db.mouseover = true -- (the Mouseover page on: its groups are what a press follows)
+-- (To start: each of these frames in a group of its own.)
+ns.db.hoverGroups = { { name = "Bar 1", members = { "mainbar" }, triggers = {} },
+	{ name = "Map", members = { "minimap", "minimapclock" }, triggers = {} } }
 ns.db.frameForce, ns.db.frameForceAt, ns.db.keyGroups = {}, {}, {}
 ns.db.rowFollow = ns.db.rowFollow or {}
 
@@ -102,27 +106,78 @@ Check("a frame hidden by its key comes up, its art with it", ns.db.frameForce.ma
 ns.PinFrameUnderMouse()
 Check("and goes back to its row", ns.db.frameForce.mainbar == nil)
 
--- Key groups holding the row.
-ns.AddKeyGroup("All bars", { "mainbar", "bottomleft" })
-local id = "g" .. tostring(ns.db.keyGroups[1].id)
+-- Mouseover groups holding the row (what shows when the mouse is on it), not key groups.
+ns.db.hoverGroups = { { name = "Bars", members = { "mainbar", "bottomleft" }, triggers = {} } }
+ns.AddKeyGroup("All of it", { "mainbar", "bottomleft", "micro", "bags", "xp" })
 pick = ns.PinPick(bar1)
-Check("the key group holding bar 1 is pinned too", pick and Has(pick.targets, "mainbar") and Has(pick.targets, id), pick and table.concat(pick.targets, ","))
+Check("the Mouseover group holding bar 1 is pinned too", pick and Has(pick.targets, "mainbar") and Has(pick.targets, "bottomleft"), pick and table.concat(pick.targets, ","))
+Check("a key group holding it adds nothing (no micro menu, bags, XP)", pick and not Has(pick.targets, "micro") and not Has(pick.targets, "bags")
+	and not Has(pick.targets, "xp"), pick and table.concat(pick.targets, ","))
 Check("and its other bar is rippled", pick and Has(Groups(pick.entries), "MultiBarBottomLeft"), pick and table.concat(Groups(pick.entries), ","))
 ns.PinFrameUnderMouse()
-Check("pressed: row and group up", ns.db.frameForce.mainbar == "show" and ns.db.frameForce[id] == "show")
+Check("pressed: the rows up", ns.db.frameForce.mainbar == "show" and ns.db.frameForce.bottomleft == "show")
 -- (A group waves: each frame starts a step after the one before.)
 local wave = ns.PinRippleFrames()
 Check("a group waves, a step apart", wave[1].startDelay == 0 and wave[2] and math.abs(wave[2].startDelay - 0.09) < 1e-6 and wave[3] and math.abs(wave[3].startDelay - 0.18) < 1e-6,
 	tostring(wave[1].startDelay) .. "," .. tostring(wave[2] and wave[2].startDelay) .. "," .. tostring(wave[3] and wave[3].startDelay))
 ns.PinFrameUnderMouse()
-Check("pressed again: both let go", ns.db.frameForce.mainbar == nil and ns.db.frameForce[id] == nil
-	and ns.db.frameForceAt.mainbar == nil and ns.db.frameForceAt[id] == nil)
+Check("pressed again: both let go", ns.db.frameForce.mainbar == nil and ns.db.frameForce.bottomleft == nil
+	and ns.db.frameForceAt.mainbar == nil and ns.db.frameForceAt.bottomleft == nil)
 -- (A press on a group's other bar: the group, and the bar's own row.)
 focus = bar2
 pick = ns.PinPick(bar2)
-Check("the group's other bar pins the group", pick and Has(pick.targets, "bottomleft") and Has(pick.targets, id))
+Check("the group's other bar pins the group", pick and Has(pick.targets, "bottomleft") and Has(pick.targets, "mainbar"))
 ns.PinFrameUnderMouse()
 ns.PinFrameUnderMouse()
+
+-- The player's own saved groups (their account's SavedVariables, if this machine has them):
+-- what a press on bar 1 keeps up is what the mouse on it shows, row for row, nothing more.
+do
+	local dir = "C:/Program Files (x86)/World of Warcraft/_forever_/WTF/Account"
+	local saved
+	local p = io.popen('dir /b "' .. dir:gsub("/", "\\") .. '" 2>nul')
+	if p then
+		for account in p:lines() do
+			local chunk = loadfile(dir .. "/" .. account .. "/SavedVariables/Cinematic.lua")
+			if chunk then
+				local env = {}
+				setfenv(chunk, env)
+				if pcall(chunk) and type(env.CinematicDB) == "table" and type(env.CinematicDB.hoverGroups) == "table" then
+					saved = env.CinematicDB
+					break
+				end
+			end
+		end
+		p:close()
+	end
+	if not saved then
+		print("SKIP the player's own saved groups (no SavedVariables here)")
+	else
+		ns.db.hoverGroups, ns.db.keyGroups = saved.hoverGroups, saved.keyGroups or {}
+		local hover
+		for _, group in ipairs(saved.hoverGroups) do
+			for _, member in ipairs(group.members or {}) do
+				if member == "mainbar" then hover = group end
+			end
+		end
+		focus = bar1
+		pick = ns.PinPick(bar1)
+		local same = hover ~= nil and pick ~= nil
+		if same then
+			for _, member in ipairs(hover.members) do
+				if not Has(pick.targets, member) then same = false end
+			end
+			for _, target in ipairs(pick.targets) do
+				if not Has(hover.members, target) then same = false end
+			end
+		end
+		Check("on the player's own groups, bar 1 pins exactly its Mouseover group", same,
+			(hover and hover.name or "no group") .. ": " .. (pick and table.concat(pick.targets, ",") or "nil"))
+		Check("and not the micro menu, bags or XP bars their key group holds", pick and not Has(pick.targets, "micro")
+			and not Has(pick.targets, "bags") and not Has(pick.targets, "xp") and not Has(pick.targets, "rep"))
+	end
+	ns.db.hoverGroups = nil
+end
 
 -- Two frames on one spot (a bar and its art): one ring.
 art.w, art.h = 400, 50

@@ -144,6 +144,34 @@ ns.TestKit.Define({
 			r:Verdict(Until(r, 8, function() return (bar.alpha or 1) < 0.1 end),
 				("action bar 1 hidden by its key first (alpha %.2f)"):format(bar.alpha or -1))
 			Stand(bar.frame)
+			-- (On YOUR groups: what a press keeps up is the Mouseover group the mouse on bar 1 shows,
+			-- and nothing a key group holds beyond it.)
+			local pick = ns.PinPick(bar.frame)
+			local hover
+			for _, group in ipairs(ns.PageOn("mouseover") and ns.GetHoverGroups() or {}) do
+				for _, member in ipairs(group.members or {}) do
+					if member == "mainbar" then hover = group end
+				end
+			end
+			local inHover = {}
+			for _, member in ipairs(hover and hover.members or {}) do inHover[member] = true end
+			local extra = {}
+			for _, target in ipairs(pick and pick.targets or {}) do
+				if not inHover[target] and target ~= "mainbar" then extra[#extra + 1] = target end
+			end
+			r:Log(("Mouseover group of bar 1: %s (%s); the press keeps up: %s"):format(hover and hover.name or "none",
+				hover and table.concat(hover.members, ",") or "", pick and table.concat(pick.targets, ",") or "nothing"))
+			r:Verdict(pick ~= nil and #extra == 0, "a press on bar 1 keeps up its Mouseover group and nothing more (extra: "
+				.. (#extra > 0 and table.concat(extra, ",") or "none") .. ")")
+			if hover then
+				local missing = {}
+				for member in pairs(inHover) do
+					local found = false
+					for _, target in ipairs(pick and pick.targets or {}) do if target == member then found = true end end
+					if not found then missing[#missing + 1] = member end
+				end
+				r:Verdict(#missing == 0, "and every row of that group is kept (missing: " .. (#missing > 0 and table.concat(missing, ",") or "none") .. ")")
+			end
 			ns.PinFrameUnderMouse()
 			r:Verdict(ns.db.frameForce.mainbar == "show", "pressed: action bar 1's key reads shown")
 			r:Verdict(RippleOn(r), "the ripple frame is up and playing")
