@@ -26551,8 +26551,10 @@ end
 
 -- (The tooltip keys under the key groups, on the Frames tab, under a heading of their own.)
 for _, each in ipairs({
-	{ action = "CINEMATIC_SHOWTOOLTIPS", label = L["Show hidden tooltips"], heading = L["Tooltips"],
+	{ action = "CINEMATIC_PINFRAME", label = L["Keep the frame under the mouse up"], heading = L["Under the mouse"],
 		section = L["Frames"], clearAll = true,
+		tip = L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go. Follows the tick above."] },
+	{ action = "CINEMATIC_SHOWTOOLTIPS", label = L["Show hidden tooltips"], heading = L["Tooltips"],
 		tip = L["Hold to see tooltips that are hidden."] },
 	{ action = "CINEMATIC_TOGGLETOOLTIPS", label = L["Toggle tooltip hiding"],
 		tip = L["Turns the Tooltips page on or off (its Enable Page switch)."] },

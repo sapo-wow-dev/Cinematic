@@ -17,6 +17,9 @@
 	<Binding name="CINEMATIC_HIDECURSOR" category="Cinematic">
 		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_HIDECURSOR") then Cinematic_HideCursor() end
 	</Binding>
+	<Binding name="CINEMATIC_PINFRAME" category="Cinematic">
+		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_PINFRAME") then Cinematic_PinFrame() end
+	</Binding>
 	<Binding name="CINEMATIC_SHOWTOOLTIPS" category="Cinematic" runOnUp="true">
 		if not Cinematic_KeyOn or keystate == "up" or Cinematic_KeyOn("CINEMATIC_SHOWTOOLTIPS") then Cinematic_ShowTooltips(keystate) end
 	</Binding>

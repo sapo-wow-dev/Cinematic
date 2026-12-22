@@ -4564,6 +4564,210 @@ do
 		Changed()
 		ns.Print(L["every frame shown or hidden by its key is back to its Show in row"])
 	end
+	-- The pin key (CINEMATIC_PINFRAME, Keybinds page, Frames tab): the
+	-- frame under the mouse and its group stay up, as if their keys were
+	-- pressed. The group = the row the frame is, up to the row it follows
+	-- (the clock: the minimap, with all that follows it), and the key groups
+	-- holding the row. Pressed again, they go back to their rows. Its state is
+	-- the frame keys' own (db.frameForce), so it resets with them. One ripple
+	-- (an animation group: no Lua per frame) around each frame it keeps up.
+	-- Once per press: the smallest managed frame holding the mouse is found
+	-- (ns.managed walk), nothing is kept between presses.
+	local function RootOf(key)
+		for _ = 1, 10 do
+			local up = ns.RowLeader(key) or ROW_FALLBACK[key]
+			if not up or up == key then return key end
+			key = up
+		end
+		return key
+	end
+	local function Area(frame)
+		local ok, w, h = pcall(function() return frame:GetWidth(), frame:GetHeight() end)
+		if not ok or type(w) ~= "number" or type(h) ~= "number" then return nil end
+		if issecretvalue and (issecretvalue(w) or issecretvalue(h)) then return nil end
+		return w * h
+	end
+	local function EntryHas(entry, item)
+		return (entry.name and Has(item.frames, entry.name)) or (entry.group and Has(item.groups, entry.group)) or false
+	end
+	-- What a press at focus keeps up: the hovered rows (the smallest managed
+	-- frame holding focus), the force keys to set (their roots, and the key
+	-- groups holding them), and the managed entries to ripple. nil: nothing.
+	function ns.PinPick(focus)
+		if not focus or not ns.managed then return nil end
+		local best, bestArea
+		for _, entry in ipairs(ns.managed) do
+			local frame = entry.frame
+			if frame and (IsInside(focus, frame) or ns.FocusOnBarButton(frame, focus)) then
+				local area = Area(frame) or math.huge
+				if not best or area < bestArea then best, bestArea = entry, area end
+			end
+		end
+		if not best then return nil end
+		local hovered = {}
+		for _, item in ipairs(ns.COMBAT_SHOW) do
+			if EntryHas(best, item) then hovered[#hovered + 1] = item end
+		end
+		if #hovered == 0 then return nil end
+		-- (The roots, then the rows that follow them: the rows to ripple.)
+		local roots, targets, rows, seen = {}, {}, {}, {}
+		for _, item in ipairs(hovered) do
+			local root = RootOf(item.key)
+			if not roots[root] then roots[root] = true targets[#targets + 1] = root end
+			seen[item.key] = true
+		end
+		for _, group in ipairs(ns.KeyGroups()) do
+			for _, member in ipairs(group.members or NONE) do
+				if seen[member] or roots[member] then
+					targets[#targets + 1] = "g" .. tostring(group.id)
+					for _, each in ipairs(group.members) do rows[each] = true end
+					break
+				end
+			end
+		end
+		for _, item in ipairs(ns.COMBAT_SHOW) do
+			if roots[RootOf(item.key)] then rows[item.key] = true end
+		end
+		local entries, hasFrame = {}, {}
+		for _, entry in ipairs(ns.managed) do
+			if entry.frame and not hasFrame[entry.frame] then
+				for _, item in ipairs(ns.COMBAT_SHOW) do
+					if rows[item.key] and EntryHas(entry, item) then
+						hasFrame[entry.frame] = true
+						entries[#entries + 1] = entry
+						break
+					end
+				end
+			end
+		end
+		local top = ItemOf(targets[1])
+		return { hovered = hovered, targets = targets, entries = entries, label = top and top.label or hovered[1].label }
+	end
+	-- The ripple frames, made as needed and reused (a few at most).
+	local RIPPLE_MAX = 12
+	local ripples = {}
+	-- (A rounded ring, nine-sliced: Textures/PinRipple.tga, Media/make_pin_ripple.py.
+	-- 64 px, 24 px corners, the ring's line 8 px in: the pieces hang 8 px over the
+	-- frame's edge, so the line sits on it.)
+	local RING = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\PinRipple"
+	-- (Each: the texture's left, right, top, bottom, then its anchors {point, relative point, x, y}
+	-- and its width and height; an edge has two anchors and one size, stretching between the corners.)
+	local RING_PIECES = {
+		{ 0, 0.375, 0, 0.375, { { "TOPLEFT", "TOPLEFT", -8, 8 } }, 24, 24 },
+		{ 0.625, 1, 0, 0.375, { { "TOPRIGHT", "TOPRIGHT", 8, 8 } }, 24, 24 },
+		{ 0, 0.375, 0.625, 1, { { "BOTTOMLEFT", "BOTTOMLEFT", -8, -8 } }, 24, 24 },
+		{ 0.625, 1, 0.625, 1, { { "BOTTOMRIGHT", "BOTTOMRIGHT", 8, -8 } }, 24, 24 },
+		{ 0.375, 0.625, 0, 0.375, { { "TOPLEFT", "TOPLEFT", 16, 8 }, { "TOPRIGHT", "TOPRIGHT", -16, 8 } }, nil, 24 },
+		{ 0.375, 0.625, 0.625, 1, { { "BOTTOMLEFT", "BOTTOMLEFT", 16, -8 }, { "BOTTOMRIGHT", "BOTTOMRIGHT", -16, -8 } }, nil, 24 },
+		{ 0, 0.375, 0.375, 0.625, { { "TOPLEFT", "TOPLEFT", -8, -16 }, { "BOTTOMLEFT", "BOTTOMLEFT", -8, 16 } }, 24, nil },
+		{ 0.625, 1, 0.375, 0.625, { { "TOPRIGHT", "TOPRIGHT", 8, -16 }, { "BOTTOMRIGHT", "BOTTOMRIGHT", 8, 16 } }, 24, nil },
+	}
+	local function MakeRipple()
+		local f = CreateFrame("Frame", nil, UIParent)
+		f:SetFrameStrata("FULLSCREEN_DIALOG")
+		f:EnableMouse(false)
+		for _, piece in ipairs(RING_PIECES) do
+			local t = f:CreateTexture(nil, "OVERLAY")
+			t:SetTexture(RING)
+			t:SetBlendMode("ADD")
+			t:SetVertexColor(0.95, 0.82, 0.48, 1)
+			t:SetTexCoord(piece[1], piece[2], piece[3], piece[4])
+			for _, at in ipairs(piece[5]) do t:SetPoint(at[1], f, at[2], at[3], at[4]) end
+			if piece[6] then t:SetWidth(piece[6]) end
+			if piece[7] then t:SetHeight(piece[7]) end
+		end
+		local group = f:CreateAnimationGroup()
+		local grow = group:CreateAnimation("Scale")
+		grow:SetOrigin("CENTER", 0, 0)
+		grow:SetDuration(0.6)
+		grow:SetSmoothing("OUT")
+		local fade = group:CreateAnimation("Alpha")
+		fade:SetDuration(0.6)
+		if fade.SetFromAlpha then fade:SetFromAlpha(0.95) fade:SetToAlpha(0) else fade:SetChange(-0.95) end
+		group:SetScript("OnFinished", function() f:SetAlpha(0) f:Hide() end)
+		f.group, f.grow, f.fade = group, grow, fade
+		f:Hide()
+		return f
+	end
+	-- Around frame (label: for the test's log). false: not drawn (hidden, off the
+	-- screen, no size, past the cap).
+	function ns.PinRipple(frame, index, label)
+		if index > RIPPLE_MAX then return false end
+		if not frame:IsVisible() then return false end
+		local ok, left, bottom, w, h = pcall(frame.GetRect, frame)
+		if not ok or type(w) ~= "number" or type(left) ~= "number" or type(bottom) ~= "number" or type(h) ~= "number" then return false end
+		if issecretvalue and (issecretvalue(w) or issecretvalue(h) or issecretvalue(left) or issecretvalue(bottom)) then return false end
+		if w < 12 or h < 12 then return false end
+		local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		w, h, left, bottom = w * scale, h * scale, left * scale, bottom * scale
+		-- (Off the screen: a frame parked out of sight is no ripple.)
+		if left + w < 0 or bottom + h < 0 or left > UIParent:GetWidth() or bottom > UIParent:GetHeight() then return false end
+		local f = ripples[index]
+		if not f then f = MakeRipple() ripples[index] = f end
+		f.group:Stop()
+		f.label = label
+		f:ClearAllPoints()
+		f:SetSize(w, h)
+		f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom)
+		local g = math.min(1.5, math.max(1.08, 1 + 48 / math.min(w, h)))
+		if f.grow.SetScaleTo then f.grow:SetScaleFrom(1, 1) f.grow:SetScaleTo(g, g) else f.grow:SetScale(g, g) end
+		-- (ns.pinRippleSeconds: the in-game test slows it to catch it in a shot.)
+		local seconds = ns.pinRippleSeconds or 0.6
+		f.grow:SetDuration(seconds)
+		f.fade:SetDuration(seconds)
+		f:SetAlpha(1)
+		f:Show()
+		f.group:Play()
+		return true
+	end
+	function ns.PinRippleFrames() return ripples end
+	-- The key: keeps the group under the mouse up; again, lets it go.
+	function ns.PinFrameUnderMouse()
+		if not ns.db then return end
+		local pick = ns.PinPick(ns.MouseFocus())
+		if not pick then
+			ns.Print(L["nothing under the mouse to keep up"])
+			return
+		end
+		ns.db.frameForce = ns.db.frameForce or {}
+		local all = true
+		for _, key in ipairs(pick.targets) do
+			if ns.db.frameForce[key] ~= "show" then all = false end
+		end
+		local at = ns.db.frameForceAt
+		for _, key in ipairs(pick.targets) do
+			if all then
+				ns.db.frameForce[key] = nil
+				if at then at[key] = nil end
+			else
+				ns.db.frameForce[key] = "show"
+				Stamp(key)
+			end
+		end
+		Changed()
+		local label = pick.label
+		if all then
+			ns.Print((L["%s let go"]):format(label))
+			return
+		end
+		ns.Print((L["%s kept up, press again to let go"]):format(label))
+		-- (A frame inside another that gets one is left out: the ring round the minimap's
+		-- cluster, not one round its clock too; the parked Minimap itself sits elsewhere.)
+		local among = {}
+		for _, entry in ipairs(pick.entries) do among[entry.frame] = true end
+		local rippled = 0
+		for _, entry in ipairs(pick.entries) do
+			local inside, up = false, entry.frame
+			for _ = 1, 8 do
+				if IsForbidden(up) then break end
+				up = up:GetParent() -- dont-ok: region-refuses-tainted-code (not forbidden, just asked above)
+				if not up then break end
+				if among[up] then inside = true break end
+			end
+			if not inside and ns.PinRipple(entry.frame, rippled + 1, entry.name or entry.group) then rippled = rippled + 1 end
+		end
+	end
+	function Cinematic_PinFrame() ns.PinFrameUnderMouse() end
 	-- The name the game's binding list and our "was bound to" line give a group's key.
 	function ns.NameKeyGroupBinding(group)
 		_G["BINDING_NAME_CLICK " .. ns.FRAME_KEY_BUTTON .. ":g" .. tostring(group.id)] =

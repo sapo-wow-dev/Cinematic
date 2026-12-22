@@ -93,6 +93,7 @@ local function SetBindingNames()
 	for n = 1, 5 do
 		_G["BINDING_NAME_CINEMATIC_CUSTOMTRIGGER" .. n] = (L["Scene key %d"]):format(n)
 	end
+	BINDING_NAME_CINEMATIC_PINFRAME = L["Keep the frame under the mouse up"]
 	BINDING_NAME_CINEMATIC_SHOWTOOLTIPS = L["Show hidden tooltips (hold)"]
 	BINDING_NAME_CINEMATIC_TOGGLETOOLTIPS = L["Toggle tooltip hiding"]
 	BINDING_NAME_CINEMATIC_HIDECURSOR = L["Hide Cursor till moves"]

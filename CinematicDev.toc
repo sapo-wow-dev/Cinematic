@@ -649,6 +649,7 @@ Dev\ProfilerBoxTest.lua
 Dev\EuiBarCapsTest.lua
 Dev\EuiPortraitTest.lua
 Dev\QuickCamsTest.lua
+Dev\PinFrameTest.lua
 Dev\BoatProbeTest.lua
 Dev\BoatCardsTest.lua
 Dev\FollowRowTest.lua
