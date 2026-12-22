@@ -183,10 +183,9 @@ Check("fight over: bags + window open", #opened == 2, table.concat(opened, ","))
 wow.Fire("PLAYER_REGEN_ENABLED")
 Check("opened once only", #opened == 2, table.concat(opened, ","))
 
--- The character window is no longer restored (B115, q4ce5 2026-12-21): opened from our
+-- The character window is not restored on Forever (B115, q4ce5 2026-12-21): opened from our
 -- code it leaves the window's status bars tainted until a /reload, and the player's own
--- character key then errors at TextStatusBar.lua:110. A state saved by an older
--- version that still names it opens nothing for it.
+-- character key then errors at TextStatusBar.lua:110. Retail and Classic Era restore it (B117).
 do
 	local calls = 0
 	_G.ToggleCharacter = function() calls = calls + 1 opened[#opened + 1] = "ToggleCharacter" end -- luacheck: ignore 121
@@ -194,8 +193,9 @@ do
 	ns.db.reloadState = { at = time(), windows = { "CharacterFrame", "FriendsFrame" } }
 	inFight = false
 	wow.Fire("PLAYER_ENTERING_WORLD", false, true)
-	Check("restore never calls ToggleCharacter (a saved CharacterFrame is skipped)", calls == 0, tostring(calls))
-	Check("restore still opens the other window", #opened == 1, table.concat(opened, ","))
+	local want = client == "retail" and 1 or 0
+	Check("restore calls ToggleCharacter only off Forever (a saved CharacterFrame)", calls == want, tostring(calls))
+	Check("restore opens the other window", #opened == want + 1, table.concat(opened, ","))
 	_G.ToggleCharacter = nil -- luacheck: ignore 121
 end
 
@@ -205,9 +205,9 @@ do
 	Check("the test hook exists", type(ns.ReloadOpenWindows) == "function" and type(ns.ReloadWindows) == "table")
 	ns.ReloadOpenWindows({ windows = { "FriendsFrame" } })
 	Check("the hook opens a window by name through the restore's code", #opened == 1, table.concat(opened, ","))
-	Check("the list has no character window", (function()
-		for _, window in ipairs(ns.ReloadWindows) do if window[1] == "CharacterFrame" then return false end end
-		return true
+	Check("the list has a character window only off Forever", (function()
+		for _, window in ipairs(ns.ReloadWindows) do if window[1] == "CharacterFrame" then return client == "retail" end end
+		return client ~= "retail"
 	end)())
 end
 

@@ -220,7 +220,7 @@ ns.TestKit.Define({
 			r:Verdict(ns.OpenSettingByKey("cardBoatDepartureOn") and true or false, "the Boat departure row is on Card Vision")
 			r:Sleep(1)
 			r:Shot("Card Vision page", { behind = SettingsPanel })
-			HideUIPanel(SettingsPanel)
+			ns.TestKit.CloseSettings()
 		end },
 		{ key = "boat", title = "ride a boat", run = function(r)
 			if not ns.BoatRide then return r:Skip("boat cards not loaded") end

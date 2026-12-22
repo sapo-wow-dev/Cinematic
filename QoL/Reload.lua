@@ -15,7 +15,7 @@ local STALE = 120 -- seconds: what was open, saved longer ago than this, isn't r
 -- Windows by frame name: the addon they're in when it isn't loaded at start,
 -- and how to open them (else ShowUIPanel).
 local WINDOWS = {
-	-- (Not the character window: opened from our code, its status bars run tainted by
+	-- (Forever: not the character window: opened from our code, its status bars run tainted by
 	-- us until the next /reload, and your own character key then errors at
 	-- TextStatusBar.lua:110 on WoW Forever. Test queue q4ce5, 2026-12-21, B115.)
 	{ "WorldMapFrame", open = function() ToggleWorldMap() end },
@@ -38,6 +38,11 @@ local WINDOWS = {
 	{ "CinematicTalentCalc", open = function() ns.ToggleTalentCalc() end },
 	{ "CinematicRolls", open = function() ns.ToggleRollWindow() end },
 }
+
+-- Retail and Classic Era have no such taint: the character window comes back there.
+if not ns.isForever then
+	table.insert(WINDOWS, 1, { "CharacterFrame", open = function() ToggleCharacter("PaperDollFrame") end }) -- dont-ok: freelook-test-character-window-taint the taint is Forever-only (B115); this runs off Forever
+end
 
 local function Shown(frame)
 	return frame and frame.IsShown and ns.Flag(frame:IsShown()) or false
