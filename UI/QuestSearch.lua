@@ -735,7 +735,7 @@ ShowOthers = function()
 					more = more + 1
 				else
 					local row = Row(section, used + 1)
-					local height = Fill(row, questID, width)
+					local height = Fill(row, questID, width, true)
 					if y + height > room and used > 0 then
 						row:Hide()
 						more = 1

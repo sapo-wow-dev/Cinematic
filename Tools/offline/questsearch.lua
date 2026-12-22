@@ -564,9 +564,9 @@ do
 		"Other quests on: the two untracked quests listed, the hidden one left out ("
 		.. tostring(others and others.total) .. ")")
 	Check(others.head.text.text == ns.L["Other quests"] .. " (2)", "the header says how many: " .. tostring(others.head.text.text))
-	-- (A row looks like the game's: its objective lines under the name, as a search list's row has them.)
-	Check(others.rows[1].lines[1] and others.rows[1].lines[1]:IsShown() and others.rows[1].dashes[1].shown ~= nil,
-		"a row has its objective lines, like the tracker's: " .. tostring(others.rows[1].lines[1] and others.rows[1].lines[1].text))
+	-- (Names only, as the section says: no objective lines under the name.)
+	Check(not (others.rows[1].lines[1] and others.rows[1].lines[1]:IsShown()),
+		"a row is its name only, no objective lines: " .. tostring(others.rows[1].lines[1] and others.rows[1].lines[1].text))
 	local clicked = #opened
 	others.rows[1]:Run("OnClick")
 	Check(#opened == clicked + 1 and opened[#opened] == 1006, "a click on a row opens that quest")
@@ -624,10 +624,10 @@ do
 	local listed = others.count
 	Check(others.shown and others.total == 40 and listed >= 10 and listed < 40 and others.more.shown
 		and others.more.text == "+" .. (40 - listed),
-		("all 40 quests untracked: %d listed with their lines, %s for the rest (%s)"):format(listed,
+		("all 40 quests untracked: %d listed by name, %s for the rest (%s)"):format(listed,
 		tostring(others.more.text), tostring(others.side)))
-	Check(others.rows[listed].lines[1]:IsShown() and not others.rows[listed + 1]:IsShown(),
-		"the last row shown has its lines; the next one is not drawn")
+	Check(others.rows[listed]:IsShown() and not others.rows[listed + 1]:IsShown(),
+		"the last row shown is up; the next one is not drawn")
 	C_QuestLog.GetQuestWatchType = function(id) if not gone[id] then return 0 end end
 	Entry(1008).isHidden = true
 	tracker.GetBottom = function() return 300 end
