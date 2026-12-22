@@ -295,6 +295,7 @@ local function PutBack()
 	sampler:Hide()
 	seen = nil
 	ns.devKeepQuestTrackingTill = nil
+	if ns.MinimapCopyTimeline then ns.MinimapCopyTimeline(false) end
 	if ns.MinimapCopyPings then ns.MinimapCopyPings(nil) end
 	if ns.MinimapCopyArea then
 		ns.MinimapCopyArea(false)
@@ -664,6 +665,269 @@ ns.TestKit.Define({
 				r:Sleep(1)
 				row:Refresh()
 				r:Verdict(not ns.MinimapCopyIsScanning() and not row:GetChecked(), "a second click: the scan is off and the box clear")
+			end },
+		-- (2026-12-22, the user: "sometimes the blobs/ore dots disappear for a few seconds", Build and queue. The
+		-- timeline (Dev/MinimapCopy.lua) says what the scan did around it: whole or cut passes, dots lost from a
+		-- list while in view, who drew the dots, the minimap's fade, each SetTracking call. Part 1 stands still
+		-- with a picture every 2 s, so a dropout is on screen with the log beside it; part 2 is play, with a
+		-- button for "it just vanished" that dumps the last 15 s.)
+		{ key = "vanish", title = "dots or blobs vanishing for seconds",
+			run = function(r)
+				Start(r)
+				local t = ns.MinimapCopyTimeline(true)
+				local _, _, copy = ns.MinimapCopyDotState()
+				r:WaitFor("Stand where ore or herb dots show on your minimap (a quest area too, if you can). Mouse on empty"
+					.. " ground, click Ready and don't move it or the character.", { buttons = { "Ready" } })
+				PointerClear(r)
+				r:Prompt("Hands off the mouse, don't move: a picture every 2 seconds for 40 seconds.", nil, nil, nil, true)
+				r:Log("  tracking at the start: " .. QuestTracking())
+				for i = 1, 20 do
+					local last = t.events[#t.events]
+					r:Log(("  shot %02d: scanning %s, last event %.1f s ago: %s"):format(i, tostring(Sweeping()),
+						last and GetTime() - last.at or -1, last and last.text or "none"))
+					r:Shot(("1%02d the copy, standing"):format(i), { behind = copy })
+					r:Sleep(1)
+				end
+				local function Sum(label)
+					r:Log(("  %s: %d whole pass(es), %d cut, %d dot(s) lost while in view, longest wait between two starts %.1f s,"
+						.. " idle now: %s; %d tracking call(s) in bursts besides the quest entry"):format(label, t.passes, t.cut,
+						t.dropped, t.worstGap, tostring(t.idle), t.burst or 0))
+				end
+				Sum("standing 40 s")
+				for _, line in ipairs(ns.MinimapCopyTimelineTail(45)) do r:Log("    " .. line) end
+				r:Verdict(t.passes >= 5, ("the scan ran whole passes standing (%d)"):format(t.passes))
+				-- Part 2: play, and say when it happens.
+				local presses = 0
+				while presses < 6 do
+					local _, answer = r:WaitFor("Now play: walk, turn, gather. When dots or a quest area VANISH for a few seconds, click"
+						.. " \"It vanished\" as soon as you can (it saves the last 15 s). Click Done when you have had enough.",
+						{ buttons = { "It vanished", "Done" } })
+					if answer ~= "It vanished" then break end
+					presses = presses + 1
+					r:Log(("  you saw it vanish (press %d), tracking: %s"):format(presses, QuestTracking()))
+					for _, line in ipairs(ns.MinimapCopyTimelineTail(15)) do r:Log("    " .. line) end
+					Picture(r, ("2%02d it vanished"):format(presses))
+				end
+				Sum("end")
+				for _, line in ipairs(ns.MinimapCopyTimelineTail(600)) do r:Log("    all: " .. line) end
+				r:Verdict(true, ("recorded: %d press(es), %d dot(s) lost while in view, %d cut pass(es)"):format(presses,
+					t.dropped, t.cut))
+			end },
+		-- (2026-12-22, the user: the blobs vanished in the vanish test too, and dots and blobs vanish at different
+		-- times. Run qc94d: every pass turns Track Quest POIs off and on, and the game re-applies its whole
+		-- tracking list at each (25 calls). Standing in a quest area, hands off: a picture each second after
+		-- three passes end, so how long the blob and the dots take to come back is on screen, with the
+		-- timeline and the stack of whoever re-applies the list.)
+		{ key = "blobflip", title = "quest area and dots after each pass",
+			run = function(r)
+				Start(r)
+				local t = ns.MinimapCopyTimeline(true)
+				local _, _, copy = ns.MinimapCopyDotState()
+				local _, answer = r:WaitFor("Stand where a tracked quest's blue area shows on your minimap, with a dot near if you"
+					.. " can. Mouse on empty ground, click Ready and don't move it or the character.",
+					{ buttons = { "Ready", "Can't get one" } })
+				if answer ~= "Ready" then return r:Skip("no quest area here") end
+				PointerClear(r)
+				r:Prompt("Hands off the mouse and don't move: pictures after each scan.", nil, nil, nil, true)
+				local function Busy() return Sweeping() end
+				for round = 1, 3 do
+					r:Verdict(r:WaitStable(Busy, 0, 30) and r:WaitStable(function() return not Busy() end, 0, 30),
+						("round %d: a pass ran and ended"):format(round))
+					local endedAt = GetTime()
+					for i = 1, 4 do
+						r:Log(("  round %d, %.1f s after the pass: scanning %s, %s, copy shows %s"):format(round, GetTime() - endedAt,
+							tostring(Busy()), QuestTracking(), tostring(copy:GetAlpha())))
+						r:Shot(("3%d%d the quest area %d s after a pass"):format(round, i, i - 1), { behind = copy })
+						r:Sleep(0.3)
+					end
+				end
+				r:Log(("  %d whole pass(es), %d cut, %d tracking call(s) in bursts besides the quest entry"):format(t.passes, t.cut,
+					t.burst or 0))
+				for _, line in ipairs(ns.MinimapCopyTimelineTail(600)) do r:Log("    all: " .. line) end
+				r:Verdict(true, "recorded: pictures after three passes")
+			end },
+		-- (2026-12-22, the user: "want me to record it and you grab stills?" The scan and the timeline on while
+		-- you record the screen and play. Two squares in the screen's top left corner say what the scan is
+		-- doing in every frame of the recording: red = a pass has the real minimap, blue = Track Quest POIs
+		-- off. The frames are read with ffmpeg against the squares and this log's timeline.)
+		{ key = "record", title = "play while you record the screen",
+			run = function(r)
+				Start(r)
+				ns.minimapCopyBeacon = true
+				local t = ns.MinimapCopyTimeline(true)
+				r:Log("  squares in the top left corner: red = a pass has the minimap, blue = Track Quest POIs off")
+				local _, answer = r:WaitFor("Start your screen recording now (the top left corner must be in it, minimap too). Then play"
+					.. " as you normally do, near dots and a quest area. Each time dots or the blue area vanish, say the time aloud or"
+					.. " note it. Click Done when you have stopped the recording.", { buttons = { "Done" } })
+				r:Log("  clicked: " .. tostring(answer) .. " at " .. date("%H:%M:%S"))
+				-- (q120a: the game's area vanished in every pass and ours did not draw; nothing said why.)
+				local a = ns.MinimapCopyAreaState()
+				local mapID = C_Map.GetBestMapForUnit("player")
+				local onMap = mapID and C_QuestLog.GetQuestsOnMap and C_QuestLog.GetQuestsOnMap(mapID) or {}
+				local ids = {}
+				for i, q in ipairs(onMap) do if i <= 12 then ids[#ids + 1] = tostring(q.questID) end end
+				r:Log(("  ours: on=%s drawing=%q why=%s draws=%s; super tracked %s, watched %s, %d quest(s) on map %s: %s"):format(
+					tostring(a and a.on), tostring(a and a.text), tostring(a and a.why), tostring(a and a.draws),
+					tostring(C_SuperTrack.GetSuperTrackedQuestID()), tostring(C_QuestLog.GetNumQuestWatches()), #onMap,
+					tostring(mapID), table.concat(ids, ",")))
+				r:Log(("  %d whole pass(es), %d cut, %d dot(s) lost while in view, longest wait between two starts %.1f s,"
+					.. " %d tracking call(s) in bursts"):format(t.passes, t.cut, t.dropped, t.worstGap, t.burst or 0))
+				for _, line in ipairs(ns.MinimapCopyTimelineTail(3600)) do r:Log("    all: " .. line) end
+				ns.minimapCopyBeacon = nil
+				-- (qfcbc and q4c0a were clicked through in 9 s with no recording and passed: now they fail unless 3 whole passes ran.)
+				r:Verdict(t.passes >= 3, ("recorded %d whole pass(es) while you played (3 needed)"):format(t.passes))
+			end },
+		-- (2026-12-22, the user: "i want to do this right". The quest area stays on the copy through every pass:
+		-- ours under the game's. Which art matches the game's own minimap area (pale rim, soft glow, no fill, the
+		-- recording of q92a5)? For each look: a shot during a pass (ours alone: the game's area is off) and two
+		-- after it (the game's fading in over ours: a double rim shows there), plus the cost.)
+		{ key = "areaalways", title = "our quest area kept on, which look matches",
+			run = function(r)
+				Start(r)
+				local t = ns.MinimapCopyTimeline(true)
+				local _, _, copy = ns.MinimapCopyDotState()
+				local _, answer = r:WaitFor("Stand inside or beside a tracked quest's blue area (it shows on your minimap). Mouse on empty"
+					.. " ground, click Ready and don't move it or the character.", { buttons = { "Ready", "Can't get one" } })
+				if answer ~= "Ready" then return r:Skip("no quest area here") end
+				PointerClear(r)
+				r:Prompt("Hands off the mouse and don't move: five looks, a few pictures each.", nil, nil, nil, true)
+				local a = ns.MinimapCopyAreaState()
+				if not r:Verdict(a and a.on, "our quest area came on with the scan (nothing asked for it)") then return end
+				r:Fields("area", { superTracked = C_SuperTrack.GetSuperTrackedQuestID, watched = C_QuestLog.GetNumQuestWatches,
+					drawing = function() return a.text end, why = function() return a.why or "placed" end,
+					draws = function() return a.draws end })
+				r:Verdict(a.ids and #a.ids > 0, "ours has a quest to draw (the super tracked one or a watched one)")
+				local function Busy() return Sweeping() end
+				for i, look in ipairs(ns.MinimapCopyAreaLooks()) do
+					ns.MinimapCopyAreaLook(i)
+					r:Verdict(r:WaitStable(Busy, 0, 30), ("look %d %q: a pass began"):format(i, look[1]))
+					r:Sleep(0.5)
+					r:Log(("  look %d %q during a pass: scanning %s, %s"):format(i, look[1], tostring(Busy()), QuestTracking()))
+					r:Shot(("4%da look %d %s: during a pass, ours alone"):format(i, i, look[1]), { behind = copy })
+					r:WaitStable(function() return not Busy() end, 0, 30)
+					r:Sleep(0.4)
+					r:Shot(("4%db look %d %s: just after, the game's fading in"):format(i, i, look[1]), { behind = copy })
+					r:Sleep(1.3)
+					r:Shot(("4%dc look %d %s: the game's area back over ours"):format(i, i, look[1]), { behind = copy })
+				end
+				r:Log(("  cost of placing ours: %.3f ms a frame on average over %d frames, worst %.2f ms; %d draw(s)"):format(
+					a.n > 0 and a.ms / a.n or 0, a.n, a.worst, a.draws or 0))
+				for _, line in ipairs(ns.MinimapCopyTimelineTail(120)) do r:Log("    " .. line) end
+				r:Verdict(t.passes >= 5, ("passes ran with our area on (%d)"):format(t.passes))
+			end },
+		-- (2026-12-22, run q6aa1: the shots of the five looks all showed the game's own area over ours, a shot
+		-- lands after the pass has ended, so no look could be judged. A screen recording can: one look per
+		-- pass, each pass's look and clock time in the log, the frames read with ffmpeg.)
+		{ key = "lookvideo", title = "five looks, one per pass, for a screen recording",
+			run = function(r)
+				Start(r)
+				local t = ns.MinimapCopyTimeline(true)
+				local _, answer = r:WaitFor("Start your screen recording (the minimap in it, close up if you can). Stand inside or beside a"
+					.. " tracked quest's blue area. Mouse on empty ground, then click Ready and don't move it or the character.",
+					{ buttons = { "Ready", "Can't get one" } })
+				if answer ~= "Ready" then return r:Skip("no quest area here") end
+				PointerClear(r)
+				r:Prompt("Hands off the mouse and don't move for about a minute: a different look on each pass.", nil, nil, nil, true)
+				local a = ns.MinimapCopyAreaState()
+				if not r:Verdict(a and a.on, "our quest area is on with the scan") then return end
+				r:Sleep(1)
+				r:Fields("area", { superTracked = C_SuperTrack.GetSuperTrackedQuestID, watched = C_QuestLog.GetNumQuestWatches,
+					drawing = function() return a.text end, why = function() return a.why or "placed" end })
+				r:Verdict(a.ids and #a.ids > 0, "ours has a quest to draw (the super tracked one or a watched one)")
+				local looks = ns.MinimapCopyAreaLooks()
+				local function Busy() return Sweeping() end
+				for _ = 1, 2 do
+					for i, look in ipairs(looks) do
+						ns.MinimapCopyAreaLook(i)
+						r:WaitStable(Busy, 0, 30)
+						r:Log(("  pass %d: look %d %q at %s"):format(t.passes + 1, i, look[1], date("%H:%M:%S")))
+						r:WaitStable(function() return not Busy() end, 0, 30)
+					end
+				end
+				ns.MinimapCopyAreaLook(1)
+				r:Prompt("Stop your screen recording now.", nil, nil, nil, true)
+				r:WaitFor("Stop the screen recording, then click Done.", { buttons = { "Done" } })
+				r:Log("  done at " .. date("%H:%M:%S"))
+				r:Verdict(true, ("ten passes with a look each (%d whole)"):format(t.passes))
+			end },
+		-- (2026-12-22, run q8571: ours had 10 quest ids and drew no area during any pass. Which id, if any, draws one?
+		-- One id alone per pass, the world map look (blue fill: the game's own outline is white-blue, no fill), the
+		-- id and clock time logged, a screen recording to read.)
+		{ key = "areaeach", title = "each quest's area alone, one per pass, for a screen recording",
+			run = function(r)
+				Start(r)
+				local t = ns.MinimapCopyTimeline(true)
+				local _, answer = r:WaitFor("Start your screen recording (the minimap in it, close up if you can). Stand inside or beside a"
+					.. " quest's outline on your minimap. Mouse on empty ground, then click Ready and don't move it or the character.",
+					{ buttons = { "Ready", "Can't get one" } })
+				if answer ~= "Ready" then return r:Skip("no quest area here") end
+				PointerClear(r)
+				r:Prompt("Hands off the mouse and don't move: each quest's area alone, one per pass.", nil, nil, nil, true)
+				local a = ns.MinimapCopyAreaState()
+				if not r:Verdict(a and a.on, "our quest area is on with the scan") then return end
+				r:Sleep(1)
+				local ids, seen = {}, {}
+				local mapID = C_Map.GetBestMapForUnit("player")
+				for _, id in ipairs(a.ids or {}) do if not seen[id] then seen[id] = true ids[#ids + 1] = id end end
+				for _, q in ipairs(mapID and C_QuestLog.GetQuestsOnMap and C_QuestLog.GetQuestsOnMap(mapID) or {}) do
+					if q.questID and not seen[q.questID] then seen[q.questID] = true ids[#ids + 1] = q.questID end
+				end
+				-- (q8571: the warrior's game outline belonged to none of the watched or on-map quests: every quest in the log too.)
+				for i = 1, C_QuestLog.GetNumQuestLogEntries() or 0 do
+					local info = C_QuestLog.GetInfo(i)
+					if info and not info.isHeader and info.questID and not seen[info.questID] and #ids < 30 then
+						seen[info.questID] = true
+						ids[#ids + 1] = info.questID
+					end
+				end
+				if not r:Verdict(#ids > 0, ("%d quest id(s) to try"):format(#ids)) then return end
+				local function Busy() return Sweeping() end
+				ns.MinimapCopyAreaLook(1)
+				for n, id in ipairs(ids) do
+					a.only = id
+					r:WaitStable(Busy, 0, 30)
+					r:Log(("  pass %d: quest %d %q alone, at %s"):format(n, id, tostring(C_QuestLog.GetTitleForQuestID(id)), date("%H:%M:%S")))
+					r:WaitStable(function() return not Busy() end, 0, 30)
+				end
+				a.only = nil
+				ns.MinimapCopyAreaLook(3)
+				r:Prompt("Stop your screen recording now.", nil, nil, nil, true)
+				r:WaitFor("Stop the screen recording, then click Done.", { buttons = { "Done" } })
+				r:Log("  done at " .. date("%H:%M:%S"))
+				r:Verdict(true, ("%d quest area(s) tried alone (%d pass(es))"):format(#ids, t.passes))
+			end },
+		-- (2026-12-22, runs qfcbc and q4c0a: no recording was made, so the real dot count was never read. A shot between
+		-- passes shows the real minimap's dots; the log says how many ours has for the same moment. No recording needed.)
+		{ key = "dotcount", title = "dots drawn against the real minimap's, by shots",
+			run = function(r)
+				Start(r)
+				local t = ns.MinimapCopyTimeline(true)
+				local _, answer = r:WaitFor("Stand where several dots show on your minimap, some touching. Mouse on empty ground, then click"
+					.. " Ready and don't move it or the character.", { buttons = { "Ready", "Can't get one" } })
+				if answer ~= "Ready" then return r:Skip("no dots here") end
+				PointerClear(r)
+				r:Prompt("Hands off the mouse and don't move: four passes, a picture after each.", nil, nil, nil, true)
+				local function Busy() return Sweeping() end
+				for n = 1, 4 do
+					r:Verdict(r:WaitStable(Busy, 0, 30), ("pass %d began"):format(n))
+					r:WaitStable(function() return not Busy() end, 0, 30)
+					r:Sleep(0.3)
+					local _, dots = ns.MinimapCopyDotState() -- (after the pass: its own list, not the one before it)
+					r:Log(("  after pass %d: ours drew %d dot(s) (%d whole pass(es))"):format(n, #dots, t.passes))
+					r:Sleep(2.7)
+					r:Shot(("5%d the real minimap between passes, pass %d: ours has %d dot(s)"):format(n, n, #dots), { behind = Minimap })
+				end
+				-- (q926b/qb30c: the timeline was not printed, so a split or merge was never seen: its pass lines, and where each
+				-- dot sits, in yards north and west of you.)
+				for _, line in ipairs(ns.MinimapCopyTimelineTail(60)) do
+					if line:find("pass whole", 1, true) or line:find("merged dots", 1, true) then r:Log("    " .. line) end
+				end
+				local _, last = ns.MinimapCopyDotState()
+				for i, dot in ipairs(last) do
+					r:Log(("    dot %d: %.1f north, %.1f west of the map's middle, from %d point(s)%s"):format(i, dot.n, dot.w, dot.count,
+						dot.split and ", one of a split pair" or ""))
+				end
+				r:Verdict(true, "four pictures of the real minimap, with ours counted in the log")
 			end },
 		{ key = "play", title = "play for a minute",
 			run = function(r)

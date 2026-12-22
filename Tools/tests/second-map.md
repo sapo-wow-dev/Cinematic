@@ -168,3 +168,51 @@ Gaps from run q0cd2: a quest ? was pinged as a node; no kinds; the game draws ON
 - Unknown: whether the game's gold dot on the copy looks like the real one; what the mouseover data and tooltip say for a plain dot and for an arrow (above / below) dot; whether playing with the scan on gets in the way (Q12, the user's own trial, not a run).
 - Covers: plain and arrow steps answer the data question, stand answers the look (shots side by side). Q12 is left to play. If the hover data shows no difference, the arrow and dimming cannot be copied from it.
 | Q15 | Faded real minimap left in place over the copy between passes: do its dots and arrows show over the copy, in the right places? | YES: between passes 5 of 5 with arrows and dimming, as the real map; during a pass ours, all bright | run qb9e2 shots _145338 / _145347 / _145350 |
+
+## Vanishing quest area and dots (the user, 2026-12-22: "sometimes the blobs/ore dots disappear for a few seconds")
+Code: Dev/MinimapCopy.lua timeline recorder (`ns.MinimapCopyTimeline`, `ns.MinimapCopyCompare`), `copyplay vanish | blobflip | record | areaalways`.
+| # | Question | Answer | From |
+|---|----------|--------|------|
+| Q28 | Does a pass's list lose dots that are still in view (a pass that heard less)? | NO: 13 whole passes, 0 lost in view, the list held | run qc94d |
+| Q29 | Who re-applies the whole tracking list (25 SetTracking calls) after our flip of entry 24? | the game: stacks end in Blizzard_Minimap/Minimap.lua:899 (SetSelected). Ours only index 24 (NodeSweep.lua:2117 start, :2039 end). The stack of the burst after each flip was not taken (only the first call of a burst), so that it follows OUR flip is read from timing | run qaf43 |
+| Q30 | Do passes cut at once by a window under the pointer still flip tracking? | YES, 12 of 25 passes in qc94d, every 4 s. Now not started with a window under the pointer (OnWindow, Dev/MinimapCopy.lua): 1 of 7 cut in qaf43 | runs qc94d, qaf43 |
+| Q31 | What does the quest area do around a pass, frame by frame? | GONE for the pass (1.3 s), then fades back soft over about 1.5 s: out about 2.8 s of every 5.3 s, 6 of 6 cycles. The dot stays (ours, without its up-arrow during the pass) | run q92a5, the user's recording 2026-12-22 06-20-00.mp4 (ffmpeg, 20 fps) |
+| Q32 | Does the dot vanish for seconds? | NOT in the recording (one dot). The user saw it at other times: open | |
+Decision (the user: option "scan less when still" is a hack): keep the scan rate; our own area on the copy stays on under the game's (way D without hiding the game's: hiding it writes the world map's blob alphas, B75).
+
+## Reevaluation before run 4 (areaalways)
+- Broke: the guess that the list drops dots (Q28), and that a pass leaves no mark in a hands-off picture a second (the recording shows the area gone and fading back).
+- Unknown: which art makes our area match the game's minimap rim (five looks); whether ours under the game's gives a double rim in the 1.5 s the game's fades in; the corners (square box outside the round copy); the first draw (redraw after 0.3 s); cost with it always on; dots lost at other times (Q32: needs a recording while walking near several dots).
+- Covers: areaalways answers the look, the double rim and the cost in one run (15 shots). Not covered: corners at the edge of a large area, fights, rotation, the gamepad, several dots.
+
+### Run qb97b (lookvideo, recording 07-48-59)
+- Ours now draws (4 watched quests, no super tracked one): an area was on screen in every frame of 32 s, no gap.
+- Looks: 1-2 blue (game's is lavender), 4 black blob (wrong art), 3 and 5 lavender like the game's. Default is now 3.
+- Still open: square corners (not seen at this size), dot dropouts (Q32, needs a recording walking by several dots), arrow on our dot during a pass.
+
+### Run q120a (record, recording 08-20-50, level 6 warrior, Elwynn)
+- 6 whole passes, 0 cut, 0 dots lost in view; every pass heard 3 node dots, 0 text-only, 0 nothing; the real minimap has no pin child frames (4: Frame, Button, Button, MinimapBackdrop).
+- Recording: in every pass the quest area is gone and the dots' small arrows are gone; our 3 dots show (same places as the real ones within a few px); the blue squares are map art and stay. Ours drew no area (not logged why; q8571 logs it).
+
+### Run q8571 (record, 08-33-53)
+- Ours had 10 quest ids (10 watched, 9 on the map 1429), draws=1, no error; the recording (passes at 0-2, 9-11, 22-26 s) still shows NO area in any pass. So the list is not the cause. Next: q99cb (areaeach, one id alone per pass).
+- Why the pass moves the map and flips tracking (NodeSweep.lua header, rule forever.minimap.questpoiframe-and-arc): the game answers only for the real mouse (build 70862); the area edge ignores alpha and drew an arc at the pointer; only tracking off stopped it. No tested way around either.
+
+### Run q99cb (areaeach, druid Riverglades, recording 08-47-11)
+- 4 ids alone, one per pass: 96015 "A Miner Problem" draws its area in the game's place and stays up through its pass; 94890, 92743, 94679 draw nothing (no area near). So ours works for a quest that has an area.
+- Next: q1b25, the warrior in Elwynn, every quest in the log (the game's outline there belonged to none of the 10 watched / on-map ids in q8571).
+
+### Run q1b25 (areaeach, warrior Elwynn, recording 08-50-11)
+- The quest log held the same 10 ids as watched/on-map (nothing new). One at a time, in the world-map look: 60 "Kobold Candles" (about 5 s), 47 "Gold Dust Exchange" and 91775 "Book Return" (about 12 s together) drew a blue-filled area at the game's outline place and it stayed through their passes; the other 7 drew nothing. Timing read from the recording is good to about 1 s.
+- q8571 drew all 10 at once in look 3 (ring) and showed nothing: look 3, or several at once? Next: lookvideo on the warrior (all 10, five looks, one per pass).
+
+### Run q73a7 (lookvideo, warrior Elwynn, all 10 watched quests at once, recording 08-55-06)
+- ALL 10 at once draw: look 1 (filled blue) and look 2 (blue glow outline, no fill) show in the pass, in the game's place; look 3 (ring) draws nothing visible; look 4 a black blob; look 5 thin outline only. So several at once is fine and q8571 failed because of look 3. CORRECTION of the qb97b note: the lavender outline then was the game's own fading in, not ours. Default is now look 2 (the game's own is the same white-blue glow, hollow).
+- The user's point, dots: the real minimap (later in the cycle) shows about 5 yellow dots, some touching; during a pass ours shows 2-3. Merge reach is 18 minimap units (MERGE, Gather): two nodes closer than that become one. The timeline now logs "merged dots (points, widest gap)" per whole pass; `record` dumps it (lookvideo does not).
+
+### Run qfcbc (record, warrior Elwynn): no recording, 9 s, 1 whole pass (9 points -> 4 dots); the merge-spread probe cannot tell one dot from two (a dot is heard over a disc up to 2 x hearRadius = 30 across, so 23 is normal). Replaced by a split: heard points more than 2 radii apart cannot be one dot (Split in Dev/MinimapCopy.lua, ns.NodeHearRadius from NodeSweep.lua), no extra reads. NodeSweep's Locate (fine grid, one point a frame, hundreds of probes) was judged too slow for a 1.3 s pass.
+
+### Run q4c0a (record, warrior): again 9-10 s, no recording. 2 whole passes, 11 points -> 5 dots (the run before: 9 -> 4); widest gap 23 in two clusters, under 2 hearing radii (30): the split did not trigger. Real dot count not read. Next q926b (dotcount: shots of the real minimap after each pass, ours counted in the log).
+
+### Runs q926b / qb30c (dotcount, warrior Elwynn)
+- 3 real dots, 3 drawn in all passes. The user confirmed (screenshot 09:46) the pair is there: two close dots at the NE of the outline plus one S. Compared with the run shot: S dot and first NE dot in place; second NE dot about 8 px further out than the real one. Timeline was not printed by the step, so whether the split fired is unknown. qfd81 prints it.

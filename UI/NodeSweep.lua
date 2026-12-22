@@ -3207,6 +3207,8 @@ function ns.CursorSweepNoted() return cursor.noted end
 -- (For /cine debug dotname's wiggle step: whether the cursor sweep has the
 -- minimap under the pointer now, and whether any sweep job is running.)
 function ns.MinimapSweepBusy() return cursor.s ~= nil, sweepJob ~= nil end
+-- (The disc a dot is heard over, minimap units, as learned: the minimap copy splits merged dots by it.)
+function ns.NodeHearRadius() return hearRadius or 15 end
 
 -- Whether the last node found is still on the minimap: you within its view
 -- of the spot, for FOR at most. (Where you are isn't known: HOLD after it.)

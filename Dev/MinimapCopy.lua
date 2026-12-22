@@ -39,6 +39,125 @@ local pingState -- (a dev probe, ns.MinimapCopyPings: nodes pinged and the pulse
 local RING_COLOR = { ore = { 0.15, 0.45, 1 }, herb = { 0.1, 1, 0.2 }, treasure = { 1, 0.65, 0 }, unknown = { 1, 1, 1 } }
 local PING_MEMORY, RING_LIFE = 60, 3 -- seconds: a node gone this long is pinged again; a pulse's life
 
+-- The timeline (the user, 2026-12-22: dots and quest areas vanish for a few seconds while the scan runs):
+-- a dev recorder, off unless a test turns it on. Every pass start/end/cut, why none starts, each dot
+-- that left a whole pass's list while still in view, who draws the dots (ours or the game's), the
+-- minimap fading in or out and each C_Minimap.SetTracking call, each with its time. Nothing here is
+-- read by the scan; one table write per event, none per frame while off.
+local timeline
+local function Mark(text)
+	local t = timeline
+	if not t then return end
+	local now = GetTime()
+	t.events[#t.events + 1] = { at = now, text = text, wall = date("%H:%M:%S") }
+	if #t.events > 3000 then table.remove(t.events, 1) end
+	ns.Log("minimapcopy", ("T+%.1f %s"):format(now - t.start, text))
+end
+
+-- Which dots of the old list a new whole pass no longer has (matched by place, as Gather merges), and
+-- which are new. Dots keep their age in passes. Returns the lost ones still well inside the view.
+function ns.MinimapCopyCompare(old, new, reach, north, west, radius)
+	local lost, inView, gained = {}, 0, 0
+	for _, dot in ipairs(old) do
+		local found
+		for _, other in ipairs(new) do
+			if (dot.n - other.n) ^ 2 + (dot.w - other.w) ^ 2 <= reach ^ 2 then
+				found = other
+				break
+			end
+		end
+		if found then
+			found.age = (dot.age or 1) + 1
+		else
+			local away = north and math.sqrt((dot.n - north) ^ 2 + (dot.w - west) ^ 2)
+			local inside = away and radius and away < radius * 0.8
+			if inside then inView = inView + 1 end
+			lost[#lost + 1] = ("%s%.0f yd, seen %d pass(es)"):format(inside and "IN VIEW " or "", away or -1, dot.age or 1)
+		end
+	end
+	for _, other in ipairs(new) do
+		if not other.age then
+			other.age = 1
+			gained = gained + 1
+		end
+	end
+	return lost, inView, gained
+end
+
+-- Two small squares in the screen's top left corner for a screen recording (the user, 2026-12-22: a
+-- recording read frame by frame beats a picture a second): the first red while a pass has the real
+-- minimap, the second blue while Track Quest POIs is off. Only while the timeline is on.
+local beacon
+local function Beacon(which, on)
+	if not beacon then return end
+	local square = beacon[which]
+	if square.on == on then return end
+	square.on = on
+	if on then
+		square:SetColorTexture(which == "pass" and 1 or 0, 0, which == "pass" and 0 or 1, 1)
+	else
+		square:SetColorTexture(0, 0, 0, 1)
+	end
+end
+
+function ns.MinimapCopyTimeline(on)
+	if on == nil then return timeline end
+	timeline = on and { start = GetTime(), events = {}, passes = 0, cut = 0, dropped = 0, worstGap = 0, startedAt = nil,
+		idle = nil, show = nil, faded = nil } or nil
+	if timeline and ns.minimapCopyBeacon then
+		if not beacon then
+			beacon = CreateFrame("Frame", nil, UIParent)
+			beacon:SetFrameStrata("TOOLTIP")
+			beacon:SetSize(24, 12)
+			beacon:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+			beacon.pass = beacon:CreateTexture(nil, "OVERLAY")
+			beacon.pass:SetSize(12, 12)
+			beacon.pass:SetPoint("LEFT")
+			beacon.tracking = beacon:CreateTexture(nil, "OVERLAY")
+			beacon.tracking:SetSize(12, 12)
+			beacon.tracking:SetPoint("RIGHT")
+		end
+		beacon.pass.on, beacon.tracking.on = nil, nil
+		Beacon("pass", false)
+		Beacon("tracking", false)
+		beacon:Show()
+	elseif beacon then
+		beacon:Hide()
+	end
+	return timeline
+end
+
+-- The last seconds of events, as lines (for a log).
+function ns.MinimapCopyTimelineTail(seconds)
+	local t, lines = timeline, {}
+	if not t then return lines end
+	local from = GetTime() - seconds
+	for _, event in ipairs(t.events) do
+		if event.at >= from then lines[#lines + 1] = ("T+%.1f [%s] %s"):format(event.at - t.start, event.wall or "?", event.text) end
+	end
+	return lines
+end
+
+if C_Minimap and C_Minimap.SetTracking then
+	pcall(hooksecurefunc, C_Minimap, "SetTracking", function(index, on)
+		if not timeline then return end
+		if index == 24 then Beacon("tracking", on == false) end
+		-- (A burst is the game re-applying its list: whose call the first of it is, once, with the stack.)
+		local now = GetTime()
+		if now - (timeline.lastTrack or -1) > 0.2 then
+			Mark(("C_Minimap.SetTracking(%s, %s) first of a burst, from: %s"):format(tostring(index), tostring(on),
+				(debugstack(2, 4, 0) or "?"):gsub("\n", " < ")))
+		elseif index ~= 24 then
+			timeline.burst = (timeline.burst or 0) + 1
+			timeline.lastTrack = now
+			return
+		else
+			Mark(("C_Minimap.SetTracking(%s, %s)"):format(tostring(index), tostring(on)))
+		end
+		timeline.lastTrack = now
+	end)
+end
+
 local function Say(text)
 	ns.Log("minimapcopy", text)
 	for i = 1, NUM_CHAT_WINDOWS or 10 do
@@ -189,6 +308,35 @@ local function Classed(px, py, isNode, text, result)
 	end
 end
 
+-- Two nodes that touch are heard as one patch, and the 18 unit merge makes them one dot (the user, 2026-12-22:
+-- the ores on screen and the dots drawn differ). A dot is heard only within hearRadius of it, so heard points
+-- more than two radii apart cannot belong to one dot: the cluster's two farthest points are the two dots' far
+-- edges, each dot sits a radius in from its own. No extra reading: the points the pass already heard. (The
+-- real feature's Locate reads a fine grid, one point a frame: seconds a cluster, not for this.)
+-- radiusYd: a dot's hearing radius in yards. Returns the dots (the same one when it is one).
+local function Split(dot, radiusYd)
+	local pts = dot.pts
+	if not pts or #pts < 2 or #pts > 24 then return { dot } end
+	local a, b, far = nil, nil, 0
+	for i = 1, #pts - 1 do
+		for j = i + 1, #pts do
+			local d = (pts[i].n - pts[j].n) ^ 2 + (pts[i].w - pts[j].w) ^ 2
+			if d > far then a, b, far = pts[i], pts[j], d end
+		end
+	end
+	far = far ^ 0.5
+	if not a or far <= 2 * radiusYd then return { dot } end
+	local un, uw = (b.n - a.n) / far, (b.w - a.w) / far
+	local out = {}
+	for k, from in ipairs({ a, b }) do
+		local sign = k == 1 and 1 or -1
+		out[k] = { n = from.n + sign * un * radiusYd, w = from.w + sign * uw * radiusYd, count = math.max(1, math.floor(dot.count / 2)),
+			node = dot.node, result = dot.result, text = dot.text, split = true }
+	end
+	return out
+end
+
+local lastSplit = 0 -- (dots a whole pass split, for the timeline)
 local function Gather()
 	local reach = MERGE * 2 * C_Minimap.GetViewRadius() / Minimap:GetWidth()
 	local found = {}
@@ -199,15 +347,30 @@ local function Gather()
 		end
 		if near then
 			near.node, near.result, near.text = near.node or point.node, near.result or point.result, near.text or point.text
-				near.count = near.count + 1
+			near.count = near.count + 1
 			near.n = near.n + (point.n - near.n) / near.count
 			near.w = near.w + (point.w - near.w) / near.count
+			near.pts[#near.pts + 1] = point
 		else
-			found[#found + 1] = { n = point.n, w = point.w, count = 1, node = point.node, result = point.result, text = point.text }
+			found[#found + 1] = { n = point.n, w = point.w, count = 1, node = point.node, result = point.result, text = point.text,
+				pts = { point } }
 		end
 	end
-	return found
+	-- (A dot's radius in yards: minimap units / units a yard.)
+	local radiusYd = (ns.NodeHearRadius and ns.NodeHearRadius() or 15) * 2 * C_Minimap.GetViewRadius() / Minimap:GetWidth()
+	local out = {}
+	lastSplit = 0
+	for _, dot in ipairs(found) do
+		local pieces = Split(dot, radiusYd)
+		if #pieces > 1 then lastSplit = lastSplit + 1 end
+		for _, piece in ipairs(pieces) do
+			piece.pts = nil
+			out[#out + 1] = piece
+		end
+	end
+	return out
 end
+ns.MinimapCopySplit = Split
 
 local function FadedNow()
 	return (Minimap:GetEffectiveAlpha() or 1) <= 0.01
@@ -303,11 +466,26 @@ end
 
 local HOLD_LOOK = 0.5 -- seconds till it's looked at again (and the quiet after you move off)
 
+-- Whether the pointer is on a window (anything but the world and the minimap's own parts), as the
+-- sweep's NotReady judges it: such a pass is cut at once.
+local function OnWindow()
+	local focus = ns.MouseFocus()
+	if not focus or focus == WorldFrame then return false end
+	for _ = 1, 8 do
+		if focus == Minimap then return false end
+		focus = focus.GetParent and focus:GetParent()
+		if not focus then return true end
+	end
+	return true
+end
+ns.MinimapCopyOnWindow = OnWindow
+
 local scanner = CreateFrame("Frame")
 scanner:Hide()
 local running, startedAt, nextAt = false, 0, 0
 function ns.MinimapCopyScan() -- (each frame while scanning; offline checks call it too)
 	local _, busy = ns.MinimapSweepBusy()
+	if timeline then Beacon("pass", busy and true or false) end
 	if busy then return end
 	local now = GetTime()
 	if running then
@@ -316,19 +494,112 @@ function ns.MinimapCopyScan() -- (each frame while scanning; offline checks call
 		if why then
 			passes.cut = passes.cut + 1
 			passes.why = tostring(why)
+			if timeline then
+				timeline.cut = timeline.cut + 1
+				Mark(("pass cut short after %.1f s: %s (the list of %d dot(s) is kept)"):format(now - startedAt, tostring(why), #dots))
+			end
 		else
+			local old = dots
 			dots = Gather()
-				PingNew(now)
+			if timeline then
+				local north, west = UnitPosition("player")
+				local radius = C_Minimap.GetViewRadius()
+				if not (north and radius) or (issecretvalue and (issecretvalue(north) or issecretvalue(west))) then
+					north, west = nil, nil
+				end
+				local reach = MERGE * 2 * radius / Minimap:GetWidth()
+				local lost, inView, gained = ns.MinimapCopyCompare(old, dots, reach, north, west, radius)
+				timeline.passes, timeline.dropped = timeline.passes + 1, timeline.dropped + inView
+				Mark(("pass whole in %.1f s: %d point(s), %d dot(s)%s (+%d, -%d)%s"):format(now - startedAt, #heard, #dots,
+					lastSplit > 0 and (" (%d merged cluster(s) split in two)"):format(lastSplit) or "", gained,
+					#lost, #lost > 0 and (": " .. table.concat(lost, "; ")) or ""))
+				-- (The probe, 2026-12-22: what KINDS the pass heard, against what the real minimap shows. The user's picture has
+				-- red rings, a gold arrow and dark nodes; are those heard? Dots with a node line, with only text, with nothing.)
+				local nodes, texts, plain, samples = 0, 0, 0, {}
+				for _, dot in ipairs(dots) do
+					if dot.node then nodes = nodes + 1
+					elseif dot.text then
+						texts = texts + 1
+						local t = dot.text
+						if #samples < 6 and type(t) == "string" and not (issecretvalue and issecretvalue(t)) then samples[#samples + 1] = t:sub(1, 30) end
+					else plain = plain + 1 end
+				end
+				-- (The user, 2026-12-22: the ores on the real minimap and the dots drawn differ: overlap? Heard points closer than
+				-- MERGE units are ONE dot (Gather). Per dot: how many points it took and the widest two of them, in minimap units
+				-- (a dot's footprint is one; a wide one is two nodes merged).)
+				local perUnit = Minimap:GetWidth() / (2 * radius)
+				local info = {}
+				for i, dot in ipairs(dots) do
+					local count, wide = 0, 0
+					for _, a in ipairs(heard) do
+						if (a.n - dot.n) ^ 2 + (a.w - dot.w) ^ 2 <= reach ^ 2 then
+							count = count + 1
+							for _, b in ipairs(heard) do
+								if (b.n - dot.n) ^ 2 + (b.w - dot.w) ^ 2 <= reach ^ 2 then
+									local d = math.sqrt((a.n - b.n) ^ 2 + (a.w - b.w) ^ 2) * perUnit
+									if d > wide then wide = d end
+								end
+							end
+						end
+					end
+					info[#info + 1] = ("#%d %d pts, widest %.0f"):format(i, count, wide)
+				end
+				Mark("  merged dots (points, widest gap in minimap units; merge reach " .. MERGE .. "): " .. table.concat(info, "; "))
+				local shown, names = 0, {}
+				for _, child in ipairs({ Minimap:GetChildren() }) do
+					if child:IsShown() and (child:GetAlpha() or 0) > 0 then
+						shown = shown + 1
+						if #names < 8 then names[#names + 1] = tostring(child:GetName() or child:GetObjectType()) end
+					end
+				end
+				Mark(("  heard by kind: %d node, %d text only, %d nothing%s; real minimap has %d visible child frame(s): %s"):format(
+					nodes, texts, plain, #samples > 0 and (" (text: " .. table.concat(samples, " | ") .. ")") or "", shown, table.concat(names, ", ")))
+			end
+			PingNew(now)
 			passes.done, passes.points, passes.dots = passes.done + 1, #heard, #dots
 			passes.seconds = now - startedAt
 		end
 		return
 	end
 	-- (Not while you're turning the camera or the map is up: the pass would only stop.)
-	if now < nextAt or not FadedNow() or IsMouselooking() or IsMouseButtonDown() then return end
+	if now < nextAt then return end
+	local faded = FadedNow()
+	if not faded or IsMouselooking() or IsMouseButtonDown() then
+		if timeline then
+			local why = not faded and "the minimap is up" or IsMouselooking() and "the camera is turning" or "a mouse button is down"
+			if timeline.idle ~= why then
+				timeline.idle = why
+				Mark("no pass: " .. why)
+			end
+		end
+		return
+	end
 	if PointingAt() then
 		nextAt, passes.held = now + HOLD_LOOK, passes.held + HOLD_LOOK
+		if timeline and timeline.idle ~= "pointing" then
+			timeline.idle = "pointing"
+			Mark("no pass: the pointer is on a unit or world object")
+		end
 		return
+	end
+	-- (2026-12-22: a pass the sweep refuses for a window under the pointer was cut after 0.0-0.7 s, and still
+	-- turned Track Quest POIs off and on, the game re-applying its whole tracking list twice, every 4 s: the
+	-- quest area blinked all the while, run qc94d. Not started then.)
+	if OnWindow() then
+		nextAt = now + HOLD_LOOK
+		if timeline and timeline.idle ~= "window" then
+			timeline.idle = "window"
+			Mark("no pass: the pointer is on a window (" .. tostring(ns.FrameName(ns.MouseFocus())) .. ")")
+		end
+		return
+	end
+	if timeline then
+		timeline.idle = nil
+		local gap = timeline.startedAt and now - timeline.startedAt
+		if gap and gap > timeline.worstGap then timeline.worstGap = gap end
+		timeline.startedAt = now
+		Mark(("pass starts, %s after the last start; the list holds %d dot(s)"):format(gap and ("%.1f s"):format(gap) or "first",
+			#dots))
 	end
 	wipe(heard)
 	running, startedAt = true, now
@@ -377,6 +648,7 @@ function ns.MinimapCopyDots(want)
 	wipe(heard)
 	passes = { done = 0, cut = 0, points = 0, dots = 0, held = 0 }
 	pingState = nil
+	if timeline then Mark(want and "scan turned on" or "scan turned off") end
 	running, nextAt = false, 0
 	ns.devSweepHeard = want and Heard or nil
 	ns.devSweepClass = want and Classed or nil
@@ -385,6 +657,9 @@ function ns.MinimapCopyDots(want)
 	Apply()
 	scanner:SetShown(want)
 	ns.MinimapCopyShow(want)
+	-- (The quest area is ours too while the copy scans, under the game's own: the game's is off for each pass
+	-- (Track Quest POIs) and fades back for about 1.5 s after, run q92a5's recording; ours never goes.)
+	if ns.MinimapCopyArea then ns.MinimapCopyArea(want) end
 	return scanning
 end
 
@@ -399,6 +674,11 @@ local function DrawDots(north, west, perYard, size)
 	local used = 0
 	-- (Ours only while a pass has the real minimap away: else the game's show.)
 	local show = not scanning or ns.MinimapSweepBusy()
+	if timeline and timeline.show ~= show then
+		timeline.show = show
+		Mark(show and ("the copy draws its own %d dot(s): a pass has the real minimap away"):format(#dots)
+			or "the copy's dots hidden: the game's own show now")
+	end
 	for _, dot in ipairs(show and dots or {}) do
 		local x, y = (west - dot.w) * perYard, (dot.n - north) * perYard
 		if x * x + y * y <= (size / 2) ^ 2 then
@@ -468,6 +748,33 @@ local function Num(v)
 	return type(v) == "number" and not (issecretvalue and issecretvalue(v)) and v or nil
 end
 
+-- Looks for our area, to be matched to the game's own minimap area (a pale lavender rim with a soft
+-- glow, no fill, seen in the user's recording 2026-12-22) so it can sit under the game's without a
+-- double rim. 1 is the world map's (blue fill, hatched ring: not the minimap's). The minimap's own
+-- art is set by the engine, not by any Lua we can read: these are the names it is known by.
+local AREA_LOOKS = {
+	{ "world map", "Interface\\WorldMap\\UI-QuestBlob-Inside", "Interface\\WorldMap\\UI-QuestBlob-Outside", 128, 192, 1 },
+	{ "world map border only", nil, "Interface\\WorldMap\\UI-QuestBlob-Outside", 0, 192, 1 },
+	{ "minimap ring", nil, "Interface\\Minimap\\UI-QuestBlob-MinimapRing", 0, 255, 1 },
+	{ "minimap outside", nil, "Interface\\Minimap\\UI-QuestBlob-Outside", 0, 255, 1 },
+	{ "minimap inside + ring", "Interface\\Minimap\\UI-QuestBlob-Inside", "Interface\\Minimap\\UI-QuestBlob-MinimapRing", 40, 255, 1 },
+}
+function ns.MinimapCopyAreaLooks() return AREA_LOOKS end
+
+function ns.MinimapCopyAreaLook(index)
+	local a = copy and copy.area
+	local look = AREA_LOOKS[index]
+	if not (a and look) then return false end
+	a.look = index
+	if look[2] then a.frame:SetFillTexture(look[2]) end
+	if look[3] then a.frame:SetBorderTexture(look[3]) end
+	a.frame:SetFillAlpha(look[4])
+	a.frame:SetBorderAlpha(look[5])
+	a.frame:SetBorderScalar(look[6])
+	a.drawnLook = false -- (drawn again)
+	return true, look[1]
+end
+
 function ns.MinimapCopyArea(on)
 	if not copy then return false, "no copy yet" end
 	local a = copy.area
@@ -489,17 +796,12 @@ function ns.MinimapCopyArea(on)
 			if not frame[method] then missing[#missing + 1] = method end
 		end
 		if #missing > 0 then return false, "no methods: " .. table.concat(missing, ", ") end
-		-- (The world map's own look: QuestBlobPinMixin:OnLoad.)
-		frame:SetFillTexture("Interface\\WorldMap\\UI-QuestBlob-Inside")
-		frame:SetBorderTexture("Interface\\WorldMap\\UI-QuestBlob-Outside")
-		frame:SetFillAlpha(128)
-		frame:SetBorderAlpha(192)
-		frame:SetBorderScalar(1.0)
 		pcall(frame.EnableMouse, frame, false)
 		a = { box = box, frame = frame, ms = 0, n = 0, worst = 0 }
 		copy.area = a
+		ns.MinimapCopyAreaLook(2) -- (runs q73a7, q99cb: 2 is the game's own white-blue glow outline, no fill; 3 (ring) draws nothing, 4 is a black blob; 1 is the same but filled)
 	end
-	a.on, a.key = true, nil
+	a.on, a.drawnLook = true, false
 	a.box:Show()
 	return true, "made"
 end
@@ -537,14 +839,42 @@ local function PlaceArea(perYard)
 	a.frame:SetSize(wpx, hpx)
 	a.frame:ClearAllPoints()
 	a.frame:SetPoint("TOPLEFT", a.box, "CENTER", -x * wpx, y * hpx)
-	local quest = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and Num(C_SuperTrack.GetSuperTrackedQuestID()) or 0
-	local key = ("%s:%s:%d"):format(tostring(mapID), tostring(quest), math.floor(wpx))
-	if key ~= a.key then
-		a.key, a.quest, a.map, a.w, a.h, a.x, a.y = key, quest, mapID, w, h, x, y
-		a.draws = (a.draws or 0) + 1
-		a.frame:SetMapID(mapID)
+	-- (Which quests: the game's minimap area was drawn with NO super tracked quest (run q8ccb), so every watched
+	-- quest too. Looked at twice a second, not every frame: a table and a string each time.)
+	local now = GetTime()
+	local wfloor = math.floor(wpx)
+	local changed = a.mapID ~= mapID or a.wfloor ~= wfloor or a.look ~= a.drawnLook
+	if changed or now >= (a.checkAt or 0) then
+		a.checkAt = now + 0.5
+		local top = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and Num(C_SuperTrack.GetSuperTrackedQuestID()) or 0
+		local ids, text = a.ids or {}, top > 0 and tostring(top) or ""
+		wipe(ids)
+		if top > 0 then ids[1] = top end
+		if C_QuestLog and C_QuestLog.GetNumQuestWatches and C_QuestLog.GetQuestIDForQuestWatchIndex then
+			for i = 1, C_QuestLog.GetNumQuestWatches() or 0 do
+				local id = Num(C_QuestLog.GetQuestIDForQuestWatchIndex(i))
+				if id and id > 0 and id ~= top then
+					ids[#ids + 1] = id
+					text = text .. "," .. id
+				end
+			end
+		end
+		if a.only then wipe(ids) ids[1], text = a.only, tostring(a.only) end -- (a test: one quest's area alone)
+		a.ids = ids
+		if changed or text ~= a.text then
+			a.text, a.mapID, a.wfloor, a.drawnLook = text, mapID, wfloor, a.look
+			a.quest, a.map, a.w, a.h = top, mapID, w, h
+			a.draws = (a.draws or 0) + 1
+			a.frame:SetMapID(mapID)
+			a.frame:DrawNone()
+			for _, id in ipairs(ids) do a.frame:DrawBlob(id, true) end
+			a.redrawAt = now + 0.3 -- (the first DrawBlob on a new frame drew nothing, run q0a4e: again after a moment)
+		end
+	end
+	if a.redrawAt and now >= a.redrawAt then
+		a.redrawAt = nil
 		a.frame:DrawNone()
-		if quest > 0 then a.frame:DrawBlob(quest, true) end
+		for _, id in ipairs(a.ids) do a.frame:DrawBlob(id, true) end
 	end
 	a.x, a.y = x, y
 	local took = debugprofilestop() - t0
@@ -681,7 +1011,12 @@ function ns.MinimapCopyUpdate()
 		copy.placedBy = copy.place and "the minimap's place" or "the corner"
 		copy:SetFrameStrata("BACKGROUND")
 		if not busy then MirrorRings() end
-		copy:SetAlpha(FadedNow() and 1 or 0)
+		local faded = FadedNow()
+		copy:SetAlpha(faded and 1 or 0)
+		if timeline and timeline.faded ~= faded then
+			timeline.faded = faded
+			Mark(faded and "the real minimap is faded (the copy shows)" or "the real minimap is NOT faded (the copy is hidden)")
+		end
 	else
 		copy:SetFrameStrata("HIGH")
 		copy:SetAlpha(1)
