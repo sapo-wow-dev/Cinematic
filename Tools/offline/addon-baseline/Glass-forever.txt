@@ -1,4 +1,4 @@
-# version 2.2.0
+# version 2.2.1
 EnableMouse(false or a variable) in Glass/Glass/Components/ExtraWindow.lua
 EnableMouse(false or a variable) in Glass/Glass/Components/MessageLine.lua
 EnableMouse(false or a variable) in Glass/Glass/Components/MoverDialog.lua

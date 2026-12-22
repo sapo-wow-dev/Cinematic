@@ -1,4 +1,4 @@
-# version 3.0.13
+# version 3.0.14
 EnableMouse(false or a variable) in ForeverDungeonJournal/Core/Journal.lua
 EnableMouse(false or a variable) in ForeverDungeonJournal/Systems/Favourites.lua
 EnableMouse(false or a variable) in ForeverDungeonJournal/Systems/GamePad.lua
@@ -80,6 +80,7 @@ frame ForeverDungeonJournalTrackerMenu
 frame ForeverDungeonJournalUnlockToast
 frame ForeverDungeonJournalWorldMapToggle
 frame LibDBIcon10_ForeverDungeonJournal
+hooks ResetInstances
 hooks RollOnLoot
 hooks TakeTaxiNode
 partial mouse handling in ForeverDungeonJournal/Core/Journal.lua

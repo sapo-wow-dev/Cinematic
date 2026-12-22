@@ -86,7 +86,7 @@ local function RunClient(client)
 	ns.OpenOptions("Card General")
 	-- (The stand-in never shows a settings page: the box is told it shows, so the
 	-- rest of the menu step is rehearsed.)
-	do local f = EnumerateFrames() while f do if (rawget(f, "settingKey") or ""):find("^cardDepartureLeatrix") then f.IsVisible = function() return true end local at = f:GetParent() while at and at ~= UIParent do at.IsVisible = function() return true end at = at:GetParent() end f.Click = function(self) self:SetChecked(not ns.db[rawget(self, "settingKey")]) self:GetScript("OnClick")(self) end end f = EnumerateFrames(f) end end
+	do local f = EnumerateFrames() while f do if tostring(rawget(f, "settingKey") or ""):find("^cardDepartureLeatrix") then f.IsVisible = function() return true end local at = f:GetParent() while at and at ~= UIParent do at.IsVisible = function() return true end at = at:GetParent() end f.Click = function(self) self:SetChecked(not ns.db[rawget(self, "settingKey")]) self:GetScript("OnClick")(self) end end f = EnumerateFrames(f) end end
 	ns.HandleSlash("debug leatrixflight")
 	Advance(8)
 	-- (What Cinematic's tick and the takeoff hook do in game.)

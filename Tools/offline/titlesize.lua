@@ -31,7 +31,7 @@ CreateFontFamily = function(_, members)
 end
 local ns = {}
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", "")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 	if line ~= "" and not line:find("^#") then
 		local chunk, loadErr = loadfile((line:gsub("\\", "/")))
 		if not chunk then print("FAIL " .. line .. " doesn't compile: " .. tostring(loadErr)) end

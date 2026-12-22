@@ -1,4 +1,4 @@
-# version 12.1.25
+# version 12.1.26
 EnableMouse(false or a variable) in Leatrix_Plus/Leatrix_Plus.lua
 frame LeaPlus
 frame LeaPlusConfigurationPanelScrollFrameTemplate
@@ -32,6 +32,7 @@ hooks FCF_SetTabPosition
 hooks FloatingChatFrame_UpdateBackgroundAnchors
 hooks GameTimeFrame_SetDate
 hooks GameTooltip_SetDefaultAnchor
+hooks InspectFrame_Show
 hooks Minimap:SetMaskTexture
 hooks MinimapCluster:SetEditModeScale
 hooks MinimapCluster:SetHeaderUnderneath

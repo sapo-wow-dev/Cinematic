@@ -1,5 +1,6 @@
-# version v2.2.2
+# version v2.2.4
 EnableMouse(false or a variable) in WhisperMessenger/UI/ConversationPane/AddonBadge.lua
+EnableMouse(false or a variable) in WhisperMessenger/UI/MessengerWindow/AppearanceSettings/PreviewCard.lua
 EnableMouse(false or a variable) in WhisperMessenger/UI/MessengerWindow/ChromeBuilder/ScreenEdgeBorder.lua
 EnableMouse(false or a variable) in WhisperMessenger/UI/MessengerWindow/ChromeBuilder/ScreenEdgeTabBand.lua
 EnableMouse(false or a variable) in WhisperMessenger/UI/ToggleIcon/PreviewReplyRow.lua
@@ -8,6 +9,5 @@ frame WhisperMessengerExportPanel
 frame WhisperMessengerMinimapIcon
 frame WhisperMessengerToggleIcon
 frame WhisperMessengerTwoFieldDialog
-frame WhisperMessengerWindow
 partial mouse handling in WhisperMessenger/UI/Shared/RelationshipMark.lua
 sets CVar profanityFilter

@@ -1,4 +1,4 @@
-# version 3.2.0
+# version 3.2.4
 EnableMouse(false or a variable) in SpellActivationOverlay/components/auracontainer.lua
 frame OptionSubValues_
 frame SAOAuraButtonTemplate
@@ -28,6 +28,8 @@ frame SpellActivationOverlayOptionsPanelSpellAlertTestButton
 frame SpellActivationOverlayOptionsPanelSpellAlertTextCountdownSlider
 frame SpellActivationOverlayOptionsPanelSpellAlertVisualCountdownSlider
 frame SpellActivationOverlayOptionsPanelSpellAlertVsGlowingButtonsDivider
+frame SpellActivationOverlayOptionsPanelSpellAlertXCenterSlider
+frame SpellActivationOverlayOptionsPanelSpellAlertYCenterSlider
 hooks ActionButton_Update
 hooks StanceBar:Update
 hooks StanceBar_UpdateState

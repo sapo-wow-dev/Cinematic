@@ -170,7 +170,7 @@ end
 debugstack = function(start, top) return GameStack(type(start) == "number" and start + 1 or 2, top) end
 local function Asked() return Get(ENEMIES) == "1" and debug.traceback():find("NamesAloneTest", 1, true) ~= nil end
 C_NamePlate.GetNamePlates = function()
-	return Asked() and { plates.nameplate1.mock, plates.nameplate2.mock, GROUP ~= "none" and plates.nameplate3.mock or nil } or {}
+	return Asked() and { plates.nameplate1.mock, plates.nameplate2.mock, GROUP ~= "none" and (cine or Get("nameplateShowFriendlyPlayers") == "1") and plates.nameplate3.mock or nil } or {}
 end
 C_NamePlate.GetNamePlateForUnit = function(unit)
 	local p = plates[unit == "target" and "nameplate1" or unit]
@@ -223,7 +223,7 @@ for _, broken in ipairs({ false, true }) do
 	cine = false
 	Advance(10)
 	local back = Get(ENEMIES) == "1" and Get("nameplateShowAll") == "0" and ns.db.handleNames == false
-	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 74)
+	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 82)
 	if not ok then fails = fails + 1 end
 	print(("%s %s (%d pass, %d fail, own back %s; %s)"):format(ok and "PASS" or "FAIL",
 		broken and "names never on their own: told" or "every verdict passes", pass, fail, tostring(back), tostring(done)))

@@ -108,6 +108,10 @@ end
 --     over the bar's edge: tallbar, offscreen).
 local BARMETA = { "achievement", "almost", "arrival", "boss", "departure", "discover", "explore", "levelUp", "login",
 	"profession", "quest", "reputation", "step", "streak" }
+if client == "forever" then -- (the boat cards, words over and under like the flight ones)
+	BARMETA[#BARMETA + 1], BARMETA[#BARMETA + 2] = "boatArrival", "boatDeparture"
+	BARMETA[#BARMETA + 1] = "boatDock"
+end
 local pins = { { "", "ok" } }
 for _, id in ipairs(BARMETA) do
 	pins[#pins + 1] = { "card=" .. id .. " place=top", "barmeta" }

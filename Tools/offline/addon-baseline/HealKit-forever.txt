@@ -1,11 +1,15 @@
-# version 1.25.0
+# version 1.28.0
 EnableMouse(false or a variable) in HealKit/BuffsTab.lua
+EnableMouse(false or a variable) in HealKit/EditMode.lua
+EnableMouse(false or a variable) in HealKit/FrameArt.lua
 EnableMouse(false or a variable) in HealKit/FrameAuras.lua
+EnableMouse(false or a variable) in HealKit/FrameCells.lua
 EnableMouse(false or a variable) in HealKit/Frames.lua
 EnableMouse(false or a variable) in HealKit/IconSpots.lua
 EnableMouse(false or a variable) in HealKit/Important.lua
 EnableMouse(false or a variable) in HealKit/LowMana.lua
 EnableMouse(false or a variable) in HealKit/Search.lua
+EnableMouse(false or a variable) in HealKit/TargetAuras.lua
 SetAlphaFromBoolean (secret alpha) in HealKit/FrameBars.lua
 SetAlphaFromBoolean (secret alpha) in HealKit/FrameCells.lua
 SetIgnoreParentAlpha(true) in HealKit/FrameCells.lua

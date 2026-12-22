@@ -32,7 +32,7 @@ local ns = setmetatable({}, { __newindex = function(t, k, v)
 	end
 end })
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", "")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 	if line ~= "" and not line:find("^#") then
 		local chunk, loadErr = loadfile((line:gsub("\\", "/")))
 		if not chunk then print("FAIL " .. line .. " doesn't compile: " .. tostring(loadErr)) end

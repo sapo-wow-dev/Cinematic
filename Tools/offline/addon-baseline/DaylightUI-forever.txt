@@ -1,4 +1,4 @@
-# version 2.8.6
+# version 3.0.4
 EnableMouse(false or a variable) in DaylightUI/Book/Fight.lua
 EnableMouse(false or a variable) in DaylightUI/Character/List.lua
 EnableMouse(false or a variable) in DaylightUI/Character/Slots.lua
@@ -20,6 +20,8 @@ EnableMouse(false or a variable) in DaylightUI_ActionBars/Bars.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/CdmEditor.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/CdmEffects.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/CdmRows.lua
+EnableMouse(false or a variable) in DaylightUI_ActionBars/PadBars.lua
+EnableMouse(false or a variable) in DaylightUI_ActionBars/PadWheel.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/Park.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/Small.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/TotemSets.lua
@@ -61,6 +63,7 @@ EnableMouse(false or a variable) in DaylightUI_Quests/Journal.lua
 EnableMouse(false or a variable) in DaylightUI_Quests/Look.lua
 EnableMouse(false or a variable) in DaylightUI_Quests/Nav.lua
 EnableMouse(false or a variable) in DaylightUI_Quests/Progress.lua
+EnableMouse(false or a variable) in DaylightUI_Quests/Rows.lua
 EnableMouse(false or a variable) in DaylightUI_Quests/Tracker.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/Kit.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/MapPins.lua
@@ -90,6 +93,7 @@ EnableMouse(false or a variable) in DaylightUI_UnitFrames/Personal.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/PowerBar.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Sample.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Socket.lua
+SetAlpha hook in DaylightUI_ActionBars/PadBars.lua
 SetAlpha hook in DaylightUI_InfoPanel/Panel.lua
 SetAlpha hook in DaylightUI_Tooltip/Rich/Rich.lua
 SetAlphaFromBoolean (secret alpha) in DaylightUI/ShellGlow.lua
@@ -187,7 +191,9 @@ frame DaylightUIMeterWindow_
 frame DaylightUIMeterWindow_*
 frame DaylightUIMoverEditor
 frame DaylightUIOptions
+frame DaylightUIPadBars
 frame DaylightUIPadBind*
+frame DaylightUIPadClicks
 frame DaylightUIPadHudNext
 frame DaylightUIPadKey*
 frame DaylightUIPadLeft
@@ -275,6 +281,7 @@ hooks SlashCmdList:NEEDROLL
 hooks StackSplitOkayButton_OnClick
 hooks StaticPopup_Show
 hooks TakeTaxiNode
+hooks TaxiNodeOnButtonEnter
 hooks TaxiRequestEarlyLanding
 hooks ToggleCharacter
 hooks UpdateMicroButtons
@@ -284,6 +291,7 @@ partial mouse handling in DaylightUI_ActionBars/BuffBars.lua
 partial mouse handling in DaylightUI_ActionBars/CdmAuras.lua
 partial mouse handling in DaylightUI_ActionBars/CdmBars.lua
 partial mouse handling in DaylightUI_ActionBars/CdmEffects.lua
+partial mouse handling in DaylightUI_ActionBars/PadBars.lua
 partial mouse handling in DaylightUI_QoL/Flight.lua
 partial mouse handling in DaylightUI_QoL/LootFeed.lua
 partial mouse handling in DaylightUI_Skins/MapPins.lua

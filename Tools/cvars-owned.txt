@@ -245,7 +245,7 @@ name | UnitNameNonCombatCreatureName | hold
 name | UnitNameNPC | hold
 name | UnitNameOwn | hold
 name | UnitNamePlayerGuild | hold
-name | useCompactPartyFrames | read
+name | useCompactPartyFrames | player the Raid-style pick on the Party frames page: the player's own, meant to stay
 name | useHDRBrightness | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
 name | useHDRPeakBrightness | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
 name | useUiScale | read
@@ -368,3 +368,6 @@ name | minimapTrackingClosestOnly | read
 name | minimapTrackingShowAll | read
 name | questPOI | read
 name | ShowQuestUnitCircles | hold
+name | nameplateMaxAlphaDistance | read
+name | nameplateMinAlphaDistance | read
+write | UI/GroupFrames.lua | return (pcall(SetCVar, CVAR, on and "1" or "0")), nil | player the Raid-style pick on the Party frames page: the player's own, meant to stay

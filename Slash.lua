@@ -1775,6 +1775,9 @@ local function HandleSlash(msg)
 	elseif cmd == "debug" and arg:find("^minimapcopy") and ns.MinimapCopyCommand then
 		-- (Dev copy: minimap tile test and live copy, MinimapCopy.lua.)
 		ns.MinimapCopyCommand(arg:match("^minimapcopy%s*(%a*)"))
+	elseif cmd == "debug" and (arg == "dotsonly" or arg:find("^dotsonly ")) and ns.DotsOnlyCommand then
+		-- (Dev copy: the dots-only minimap trial, Dev/DotsOnly.lua.)
+		ns.DotsOnlyCommand(arg:match("^dotsonly%s*(%a*)"))
 	elseif cmd == "debug" and arg:find("^nodes") then
 		ns.NodesDebug(arg:match("^nodes%s*(.*)$"))
 	elseif cmd == "facing" then

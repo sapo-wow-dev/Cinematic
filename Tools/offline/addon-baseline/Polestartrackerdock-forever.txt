@@ -1,0 +1,13 @@
+# version 1.0.9
+EnableMouse(false or a variable) in Polestartrackerdock/Flare.lua
+EnableMouse(false or a variable) in Polestartrackerdock/Guide.lua
+EnableMouse(false or a variable) in Polestartrackerdock/Integration.lua
+SetAlpha hook in Polestartrackerdock/Flare.lua
+SetAlpha hook in Polestartrackerdock/Integration.lua
+frame PolestarTrackerDockWhileHereToast
+frame PolestartrackerdockDaylightContent
+frame PolestartrackerdockDaylightTabs
+frame PolestartrackerdockFlareContent
+frame PolestartrackerdockFlareTabs
+frame PolestartrackerdockNativeAnchor
+frame PolestartrackerdockPane

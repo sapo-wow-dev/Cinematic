@@ -19,7 +19,7 @@ local ns = setmetatable({}, { __newindex = function(t, k, v)
 	end
 end })
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", "")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 	if line ~= "" and not line:find("^#") then
 		local chunk, loadErr = loadfile((line:gsub("\\", "/")))
 		if not chunk then print("FAIL " .. line .. " doesn't compile: " .. tostring(loadErr)) end
@@ -69,7 +69,7 @@ for path, name in pairs({ ["Style/UnitStyle.lua"] = { "Unit health color", "Unit
 end
 local plainCombatText = {}
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", "")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 	if line ~= "" and not line:find("^#") and Read((line:gsub("\\", "/"))):find('ns.Profiled("Combat text"', 1, true) then
 		plainCombatText[#plainCombatText + 1] = line
 	end
@@ -140,7 +140,7 @@ Check(Read("Profiler.lua"):find('counts["not timed: frames with over 1 ms"]', 1,
 	"profiler: frames with untimed time counted, the worst said")
 local allLabels = {}
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", "")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 	if line ~= "" and not line:find("^#") then
 		for label in Read((line:gsub("\\", "/"))):gmatch('ns%.Profiled%("([^"]+)"') do
 			allLabels[label] = (allLabels[label] or 0) + 1

@@ -600,6 +600,60 @@ local function RunOnePlate(r)
 	r:Log("RESULT: does " .. name .. "'s name with its title show over its head in shot 3 (or 4) as in shot 6? Read the shots")
 end
 
+-- Step 13, pages off (a player, 2026-12-20: "how do I get names to show the
+-- standard Blizzard way?", a white outlined NPC name in their shot): CineMode
+-- on throughout. Both pages on (their look), then both off: does the game's
+-- friendly NPC plate setting come back to yours, and with it off, are the
+-- names over heads the game's again? Shots answer the looks.
+local function RunPagesOff(r)
+	if InCombatLockdown() then return r:Skip("in a fight: the game won't change plate settings then") end
+	r:Keep("cineWas", CineOn())
+	SetCine(r, false)
+	local yours = GetCVar("nameplateShowFriendlyNPCs")
+	r:Log("CineMode off, before: " .. CVarLine())
+	SetupLines(r)
+	local function NPCPlates()
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			if unit and (Ask(UnitReaction, unit, "player") or 0) >= 4 and not Ask(UnitPlayerControlled, unit) then
+				return true
+			end
+		end
+		return false
+	end
+	ns.ApplyCVarSet(BASE, true)
+	r:Set("handlePlates", true)
+	r:Set("handleNames", true)
+	if ns.EnsurePlateRows then ns.EnsurePlateRows() end
+	SetCine(r, true)
+	if not AskUnlessNear(r, "Stand OUTDOORS 5 to 15 yards from a friendly NPC (a vendor or guard), in plain view,"
+		.. " NO target. It goes on by itself once its nameplate is up.", NPCPlates) then return end
+	local function State(label, say)
+		r:Prompt("Hands off: " .. say, "Recording.", CINE_SETTLE + 3, nil, true)
+		r:Sleep(CINE_SETTLE)
+		r:Log(label .. ": " .. CVarLine())
+		local drawn = Dump(r, label)
+		r:Shot(label)
+		return drawn
+	end
+	local on = State("pages on", "CineMode ON, Nameplates and Names pages ON. Stand still.")
+	r:Verdict(on > 0, ("pages on: %d NPC plates drawn (needed: at least one, the player's look)"):format(on))
+	SetCine(r, false)
+	r:Set("handlePlates", false)
+	r:Set("handleNames", false)
+	SetCine(r, true)
+	local off = State("pages off", "CineMode ON, both pages OFF. Stand still.")
+	local now = GetCVar("nameplateShowFriendlyNPCs")
+	r:Verdict(now == yours, ("pages off: the game's friendly NPC plates %s, yours before %s (needed: the same)")
+		:format(tostring(now), tostring(yours)))
+	r:Log(("pages off: %d NPC plates drawn with your own game setting %s"):format(off, tostring(now)))
+	ns.ApplyCVarSet(OFF, true)
+	local none = State("pages off, game plates off", "both pages OFF, the game's friendly NPC plates OFF. Stand still.")
+	r:Verdict(none == 0, ("pages off and game plates off: %d NPC plates drawn (needed: none; the shot shows the game's"
+		.. " own names)"):format(none))
+	ns.ApplyCVarSet(OFF, false)
+end
+
 ns.TestKit.Define({
 	name = "npctitle",
 	key = "npcTitle",
@@ -713,5 +767,7 @@ ns.TestKit.Define({
 			proven = "q54bf 2026-12-11 5/5", run = RunAuctioneer },
 		{ key = "one plate", title = "one NPC's plate hidden: does the game's own name come back", handsOff = true,
 			seconds = 26, proven = "q6c6a 2026-12-14: it doesn't, the plate or its unit frame hidden", run = RunOnePlate },
+		{ key = "pages off", title = "Nameplates and Names pages off: the game's own NPC names back", handsOff = true,
+			seconds = 20, run = RunPagesOff },
 	},
 })

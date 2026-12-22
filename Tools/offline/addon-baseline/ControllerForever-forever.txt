@@ -1,4 +1,4 @@
-# version 3.9.72
+# version 4.0
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_AKBView.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_ActionBars.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_ButtonShape.lua
@@ -27,7 +27,9 @@ EnableMouse(false or a variable) in ControllerForever/ControllerForever_Wheel.lu
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_XPRing.lua
 EnableMouse(false or a variable) in ControllerForever_Gathering/ControllerForever_GatherWorldMap.lua
 EnableMouse(false or a variable) in ControllerForever_TalkBox/ControllerForever_TalkBox.lua
+EnableMouse(false or a variable) in ControllerForever_TalkBox/ControllerForever_TalkStory.lua
 EnableMouse(false or a variable) in ControllerForever_Totems/ControllerForever_TotemBar.lua
+EnableMouse(false or a variable) in ControllerForever_WindowSkins/ControllerForever_WindowStyle.lua
 SetAlpha hook in ControllerForever/ControllerForever_Layout.lua
 SetAlpha hook in ControllerForever/ControllerForever_MinimapDocker.lua
 SetAlpha hook in ControllerForever/ControllerForever_Skins.lua
@@ -142,6 +144,7 @@ frame ControllerForeverGameTipSample
 frame ControllerForeverGamepadUIMover
 frame ControllerForeverGatherList
 frame ControllerForeverGatherPins
+frame ControllerForeverGroundDropCast
 frame ControllerForeverHeal
 frame ControllerForeverHeal*
 frame ControllerForeverHealHeader
@@ -174,6 +177,7 @@ frame ControllerForeverLayoutSwitcher
 frame ControllerForeverLeaveGroupAsk
 frame ControllerForeverLongPressClock
 frame ControllerForeverLookPick
+frame ControllerForeverLootFight
 frame ControllerForeverLootFocus
 frame ControllerForeverLootRoll
 frame ControllerForeverMailHints
@@ -247,6 +251,9 @@ frame ControllerForeverRBHoldPage
 frame ControllerForeverRTRBLate
 frame ControllerForeverReopen
 frame ControllerForeverReticle
+frame ControllerForeverSessionStats
+frame ControllerForeverSessionStats*
+frame ControllerForeverSessionStatsBind
 frame ControllerForeverSet
 frame ControllerForeverSet*
 frame ControllerForeverSetSwitcherOpen
@@ -276,6 +283,8 @@ frame ControllerForeverStickSettle
 frame ControllerForeverSwapBarSet
 frame ControllerForeverSwimJump
 frame ControllerForeverSwingMark
+frame ControllerForeverTalkBox
+frame ControllerForeverTalkBox*
 frame ControllerForeverTalkBoxChoose
 frame ControllerForeverTalkBoxClose
 frame ControllerForeverTalkBoxPage
@@ -373,8 +382,10 @@ partial mouse handling in ControllerForever/ControllerForever_ProcAlerts.lua
 partial mouse handling in ControllerForever/ControllerForever_StickCursor.lua
 partial mouse handling in ControllerForever_EnemyList/ControllerForever_EnemyAuras.lua
 partial mouse handling in ControllerForever_TalkBox/ControllerForever_TalkBox.lua
+partial mouse handling in ControllerForever_TalkBox/ControllerForever_TalkStory.lua
 partial mouse handling in ControllerForever_Totems/ControllerForever_TotemRange.lua
 sets CVar raidFramesDisplayPowerBars
+sets CVar test_cameraDynamicPitchBaseFovPad
 state driver in ControllerForever/ControllerForever_BuffRadar.lua
 state driver in ControllerForever/ControllerForever_DispelRadar.lua
 state driver in ControllerForever/ControllerForever_Flyouts.lua
@@ -396,4 +407,5 @@ state driver in ControllerForever/ControllerForever_TriggerTap.lua
 state driver in ControllerForever/ControllerForever_Wheel.lua
 state driver in ControllerForever_Bags/ControllerForever_Inv_Fight.lua
 state driver in ControllerForever_EnemyList/ControllerForever_EnemyTargets.lua
+state driver in ControllerForever_LootRoll/ControllerForever_LootRoll.lua
 state driver in ControllerForever_Totems/ControllerForever_TotemBar.lua

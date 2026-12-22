@@ -186,4 +186,24 @@ CHANGED rollShowRaidLegendary: "all" -> "off" | rollGroupSwitchesV1 above, seen 
 CHANGED rollShowRaidRare: "all" -> "off" | rollGroupSwitchesV1 above, seen only where the Raid tab was switched off
 CHANGED tabOn:Roll Vision:1: false -> true | rollGroupSwitchesV1 above
 CHANGED tabOn:Roll Vision:2: false -> true | rollGroupSwitchesV1 above
+NEW ON addonFrames.pathlabArrow | only for a player with PathLab installed: the Addons page's Default row says how a newly supported addon starts (ns.DefaultNewAddonOn), as with wmIcon above
+NEW ON calmShow.addon:pathlabArrow | PathLab's row, only with PathLab installed: its addonFrames line above
+NEW ON combatShow.addon:pathlabArrow | PathLab's row, only with PathLab installed: its addonFrames line above
+NEW ON enemyShow.addon:pathlabArrow | PathLab's row, only with PathLab installed: its addonFrames line above
+NEW ON addonFrames.pathlabPanel | only for a player with PathLab installed: the Addons page's Default row says how a newly supported addon starts (ns.DefaultNewAddonOn), as with wmIcon above
+NEW ON calmShow.addon:pathlabPanel | PathLab's row, only with PathLab installed: its addonFrames line above
+NEW ON combatShow.addon:pathlabPanel | PathLab's row, only with PathLab installed: its addonFrames line above
+NEW ON enemyShow.addon:pathlabPanel | PathLab's row, only with PathLab installed: its addonFrames line above
+NEW ON addonFrames.pathlabStatus | only for a player with PathLab installed: the Addons page's Default row says how a newly supported addon starts (ns.DefaultNewAddonOn), as with wmIcon above
+NEW ON calmShow.addon:pathlabStatus | PathLab's row, only with PathLab installed: its addonFrames line above
+NEW ON combatShow.addon:pathlabStatus | PathLab's row, only with PathLab installed: its addonFrames line above
+NEW ON enemyShow.addon:pathlabStatus | PathLab's row, only with PathLab installed: its addonFrames line above
+UPDATE boatCardsOnNewV1 | the boat dock, departure and arrival cards (Forever) are on for new installs and a Reset; existing players' live settings, saved profiles and backups get them off (the user, 2026-12-20)
+NEW ON cardAlways_boatArrival | a setting inside the boat cards, which are off for existing players (boatCardsOnNewV1 above): nothing shows until they turn a boat card on
+NEW ON cardAlways_boatDeparture | a setting inside the boat cards, which are off for existing players (boatCardsOnNewV1 above): nothing shows until they turn a boat card on
+NEW ON cardAlways_boatDock | a setting inside the boat cards, which are off for existing players (boatCardsOnNewV1 above): nothing shows until they turn a boat card on
+NEW ON cardBoatCountdown | a setting inside the boat cards, which are off for existing players (boatCardsOnNewV1 above): nothing shows until they turn a boat card on
+NEW ON cardBoatLine | a setting inside the boat cards, which are off for existing players (boatCardsOnNewV1 above): nothing shows until they turn a boat card on
+NEW ON quickCams | the Quick Cams tab (Camera page): on, but it does nothing until the player sets a key, macro or wheel key; none are bound by default (the user OK, 2026-12-21)
+NEW ON shareData | Share data with other Cinematic players (General, Forever): only the boat cards send or take anything, and they are off for existing players (the user OK, 2026-12-21)
 NEW ON tabOn:Card:* | Card Vision's parts switches (Style, Settings, Sounds of each card): written true by the page on first open already; the game reads only a saved false as off, so nothing changes for a player (LazyPageDefaults.lua lists them now; the user OK, 2026-12-21)

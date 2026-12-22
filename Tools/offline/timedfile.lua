@@ -22,7 +22,7 @@ local wow = dofile("Tools/offline/wow.lua")
 wow.Install(client)
 local ns = {}
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", "")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 	if line ~= "" and not line:find("^#") then
 		local chunk, loadErr = loadfile((line:gsub("\\", "/")))
 		if not chunk then print("FAIL " .. line .. " doesn't compile: " .. tostring(loadErr)) end
@@ -191,7 +191,7 @@ Check(ns.OrbitOnUpdate == nil or ns.timedWrappers[ns.OrbitOnUpdate],
 -- Every file that opens with ns.TimedFile names itself.
 local mismatched = {}
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", ""):gsub("\\", "/")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", ""):gsub("\\", "/")
 	if line ~= "" and not line:find("^#") then
 		local file = io.open(line)
 		local text = file and file:read("*a") or ""

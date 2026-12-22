@@ -75,7 +75,7 @@ for _, case in ipairs({ { true, true, "OURS", "CLEAN, kept again" }, { true, fal
 	{ false, true, "CLEAN", "CLEAN, kept again" } }) do
 	taints, clears = case[1], case[2]
 	cache.threatShowNumeric, owner.threatShowNumeric, cvars.threatshownumeric = nil, nil, "1"
-	ns.HandleSlash("debug bartaint 6")
+	ns.HandleSlash("debug bartaint 20") -- (threatcvar: the 20th step since a9332d67 put the window steps before it)
 	Advance(20)
 	local text = table.concat(CinematicDB.barTaintTestLog or {}, "\n")
 	local label = ("taints %s, clears %s"):format(tostring(case[1]), tostring(case[2]))

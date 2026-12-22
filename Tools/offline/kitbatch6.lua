@@ -82,7 +82,7 @@ end
 -- steps that need nothing of you, or hands-off ones.)
 local RUNS = {
 	{ "templates", 10 },
-	{ "ctkeep", 15 },
+	{ "ctkeep 1 2 3 4 6", 15 }, -- (not step 5, tickreal: it asks for a real click, since bd193fd8)
 	{ "dotnumbers", 10 },
 	{ "anytime", 10 },
 	{ "addonlist", 10 },

@@ -55,3 +55,11 @@ Run 5 (qce15, Forever, step truth, Elwynn, a Forest Spider far off): 0 pass, 1 F
 Run 6 (q211c) stopped by the user at the ask: a boar ~8 yd off, targeted, in plain view, and the step still waited: the TEST's fault (its distance check ns.UnitWithinYards("target", 20) answered false: that function asks the nearest spell's range ring, not a gauge). Check removed; the prompt alone asks for a close mob.
 
 Run 7 (q7cea, Forever, step truth on the BUILT code, a Stonetusk Boar ~8 yd off): 4 pass, 1 FAIL that was the test's fault (the boar was killed by another player after 4 setups, so the target was gone; the verdict now skips then); errors +0, blocked +0; shots reviewed. Answered, boxes ticked, out of a fight: plate on -> bar 1.00 (both name states); plate off + name on -> CineMode off: the game draws "Stonetusk Boar" over it, CineMode on: ours name 1.00, bar 0.00 (it was name 0.00 in run 5: the bug, fixed); both off -> name 0.00, bar 0.00, no name in the shot. Not known: the unticked boxes and UnitNameFocused 1 on the built code (the target was gone for those; offline cells cover them, followgametruth), friendly kinds, retail, a fight.
+
+## Friendly key report (2026-12-20)
+A player: "I cannot turn off friendly player nameplates with Shift-V again" (version, client not given).
+| Q10 | With Respect Blizzard ticked, the friendly key takes a friendly player's bar off and back, CineMode on and off? | forever | YES on a test setup: bar gone and back, CineMode on, off and on again; 8 pass, 0 errors (retail not run; box unticked not this step) | run q5fd6 step 8, log and shots |
+The follow step's friendly-key bar part was skipped in every run (no group), so this was never seen in game.
+Plan tree: all pass: not reproduced on defaults here, ask for /cine log. CineMode-on fail: the log's held / yours line says which hold kept it.
+
+Run q5fd6 (2026-12-20, Forever 71542): the player's report not reproduced here yet; asked for /cine log.

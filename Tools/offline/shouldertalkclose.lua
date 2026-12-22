@@ -13,7 +13,7 @@ local wow = dofile("Tools/offline/wow.lua")
 wow.Install(client)
 local ns = {}
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", "")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 	if line ~= "" and not line:find("^#") then
 		local chunk, loadErr = loadfile((line:gsub("\\", "/")))
 		if not chunk then print("FAIL " .. line .. " doesn't compile: " .. tostring(loadErr)) end
@@ -70,7 +70,7 @@ Check(okAll, "every window's lookup runs without an error: " .. tostring(err or 
 -- No bare global call of a moved close left in the addon's code.
 local bare = {}
 for line in io.lines("Cinematic.toc") do
-	line = line:gsub("\r", "")
+	line = line:gsub("\r", ""):gsub("%s*%[[^%]]*%]%s*$", "")
 	if line:find("%.lua$") and not line:find("^#") then
 		local f = io.open((line:gsub("\\", "/")), "r")
 		if f then

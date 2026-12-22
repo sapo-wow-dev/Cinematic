@@ -1,4 +1,4 @@
-# version v4.11.43
+# version v4.11.45
 EnableMouse(false or a variable) in RXPGuides/GuideWindow.lua
 EnableMouse(false or a variable) in RXPGuides/InventoryManager.lua
 EnableMouse(false or a variable) in RXPGuides/LevelingTracker.lua
@@ -61,6 +61,7 @@ hooks CastSpellByName
 hooks ContainerFrame_Update
 hooks NotifyInspect
 hooks PlayerTalentFrameTalent_OnEnter
+hooks QuestInfo_Display
 hooks QuestLog_SetSelection
 hooks SelectQuestLogEntry
 hooks TakeTaxiNode

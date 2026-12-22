@@ -1,4 +1,4 @@
-# version 1.60.43
+# version 1.60.47
 EnableMouse(false or a variable) in Leatrix_Plus/Leatrix_Plus.lua
 frame LeaPlus
 frame LeaPlusConfigurationPanelScrollFrameTemplate
@@ -18,6 +18,8 @@ hooks ActionButton_UpdateCooldown
 hooks ActionButton_UpdateRangeIndicator
 hooks AddonList_Update
 hooks AlertFrame:RegisterEvent
+hooks C_GossipInfo:SelectOption
+hooks C_GossipInfo:SelectOptionByIndex
 hooks C_SummonInfo:ConfirmSummon
 hooks CinematicFrame:Hide
 hooks CinematicFrame:Show
@@ -31,6 +33,7 @@ hooks FCF_OpenTemporaryWindow
 hooks FCF_SetTabPosition
 hooks FloatingChatFrame_UpdateBackgroundAnchors
 hooks GameTooltip_SetDefaultAnchor
+hooks InspectFrame_Show
 hooks MiniMapIndicatorFrame_UpdatePosition
 hooks Minimap:SetMaskTexture
 hooks MinimapCluster:SetEditModeScale

@@ -35,6 +35,8 @@
 --              what we draw with it on (levels, shots); then the game's
 --              "Target's name" option (UnitNameFocused) 0 and 1 with plates
 --              and names off. Settles what shows for plate off + name on.
+--   8 friendkey the friendly nameplate key with any friendly player in view, CineMode
+--              on and off: their bars go and come back with it
 -- Everything changed is put back at the end. Into CinematicDB.namesAloneTestLog.
 -- Dev copy only.
 local _, ns = ...
@@ -268,7 +270,7 @@ ns.TestKit.Define({
 	settings = { "handlePlates", "handleNames", "nameAlwaysYourTarget", "nameAlwaysAllNames", "frameRules",
 		"stayInCombat", "namesAlone",
 		"followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followEnemyNames", "followFriendlyNames", "followFriendlyNPCNames", "plateAlwaysYourTarget",
-		"plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers" },
+		"plateCombatEnemyNPCs", "nameCombatHostileNPCs", "plateAlwaysGroupMembers", "plateAlwaysFriends" },
 	cvars = { ENEMIES, FRIENDS, "nameplateShowAll", "UnitNameHostleNPC", "UnitNameNPC", "UnitNameFocused" },
 	files = { "Plates/FollowGame.lua", "Effects.lua", "Migrations.lua", "Options.lua" },
 	cineMode = true, -- (it turns CineMode on and off itself)
@@ -633,6 +635,70 @@ ns.TestKit.Define({
 			else
 				r:Verdict(true, "every setup read")
 			end
+		end },
+		{ key = "friendkey", title = "friendly players' plates and the friendly nameplate key (Shift-V)",
+			proven = "run q5fd6: bars gone and back with the key, CineMode on, off and on again", run = function(r)
+			-- (A player, 2026-12-20: "I cannot turn off friendly player nameplates with Shift-V again". The follow
+			-- step's friendly part needed a group and was skipped in every run: any friendly player here.)
+			for _, key in ipairs({ "handlePlates", "handleNames", "followFriendlyPlates", "followFriendlyNames",
+				"plateAlwaysFriends", "plateAlwaysGroupMembers" }) do r:Set(key, true) end
+			ns.BumpSettings()
+			if not Cine(r, false) then return end
+			SetOwn(FRIENDS, "1")
+			SetOwn("nameplateShowAll", "1")
+			if not Cine(r, true) then return end
+			-- Friendly players' plates up: how many, and the most bar and name one draws.
+			local function Friends()
+				local count, bar, name = 0, 0, 0
+				for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					local unit = ns.TestSteps.UnitOf(plate)
+					if unit and ns.Flag(UnitIsPlayer(unit)) and ns.Flag(UnitIsFriend("player", unit))
+						and not ns.Flag(UnitIsUnit(unit, "player")) then
+						local b, n = PlateParts(plate)
+						count, bar, name = count + 1, math.max(bar, b or 0), math.max(name, n or 0)
+					end
+				end
+				return count, bar, name
+			end
+			if select(2, Friends()) <= 0.8 then
+				r:WaitFor("Stand near another player of your faction, their nameplate in view. Don't target them.",
+					{ check = function() return select(2, Friends()) > 0.8 end })
+			end
+			r:Prompt("Hands off: the test presses the friendly nameplate key", nil, nil, nil, true)
+			local function State(label)
+				local count, bar, name = Friends()
+				r:Log(("  %s: CineMode %s, yours %s, the game reads %s, held %s, %d friendly plate(s), most bar %s, most name %s")
+					:format(label, tostring(ns.lastCinematic), tostring(Own(FRIENDS)), tostring(Value(FRIENDS)),
+						tostring(ns.db.savedCVars[FRIENDS]), count, Text(bar), Text(name)))
+				return bar
+			end
+			local function Press(label, on)
+				WatchWords()
+				C_Timer.After(0, KEY_CODE.FRIENDNAMEPLATES)
+				r:Sleep(1.6)
+				State(label)
+				r:Sleep(4.5) -- (a late come-back, or the friendly plates' 10 s answer)
+				local bar = State(label .. ", 6 s on")
+				local want = _G["NAMEPLATES_MESSAGE_FRIENDLY" .. (on and "_ON" or "_OFF")]
+				r:Verdict(Own(FRIENDS) == (on and "1" or "0") and want ~= nil and said.plates == want,
+					("%s: yours now %s, the message says so (last: %s)"):format(label, on and "on" or "off", tostring(said.plates)))
+				r:Verdict(on and bar > 0.8 or not on and bar < 0.05,
+					label .. (on and ": their bars show" or ": no friendly player's bar shows"))
+				r:Shot(label)
+			end
+			r:Verdict(State("before the key") > 0.8, "CineMode on, your friendly plates on: a friendly player's bar shows")
+			r:Shot("before the key")
+			Press("CineMode on, key off", false)
+			Press("CineMode on, key on", true)
+			if not Cine(r, false) then return end
+			r:Sleep(1.5)
+			State("CineMode off")
+			Press("CineMode off, key off", false)
+			if not Cine(r, true) then return end
+			r:Sleep(6)
+			r:Verdict(State("CineMode back on") < 0.05 and Own(FRIENDS) == "0",
+				"CineMode back on: still off, no friendly player's bar")
+			r:Shot("CineMode back on, friendly plates off")
 		end },
 	},
 })

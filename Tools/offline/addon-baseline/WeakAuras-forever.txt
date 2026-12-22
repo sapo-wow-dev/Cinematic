@@ -1,9 +1,10 @@
-# version 1.4.69
+# version 1.4.75
 EnableMouse(false or a variable) in ForeverAuras/AuraOverlay.lua
 EnableMouse(false or a variable) in ForeverAuras/BlizzardAuraDisplay.lua
 EnableMouse(false or a variable) in ForeverAuras/CDMAuraProgress.lua
 EnableMouse(false or a variable) in ForeverAuras/RegionTypes/Icon.lua
 EnableMouse(false or a variable) in ForeverAuras/RegionTypes/RegionPrototype.lua
+EnableMouse(false or a variable) in ForeverAuras/SecretAuraAppearance.lua
 EnableMouse(false or a variable) in ForeverAuras/SecretAuraChain.lua
 EnableMouse(false or a variable) in ForeverAuras/SecretAuraFlow.lua
 EnableMouse(false or a variable) in ForeverAuras/SecretAuraGroupClones.lua

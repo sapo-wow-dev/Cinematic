@@ -1,4 +1,4 @@
-# version v4.22.1
+# version v4.22.2
 EnableMouse(false or a variable) in ProcDoc/ProcDoc.lua
 frame ProcDocActionFrame
 frame ProcDocAlertFrame

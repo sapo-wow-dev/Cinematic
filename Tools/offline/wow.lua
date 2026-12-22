@@ -315,6 +315,8 @@ function Methods:GetText()
 	local label = self._fontString
 	if label and label ~= self then return label._text end
 	if self._text == "" and self._kind == "FontString" then return nil end
+	-- (An edit box never given a text reads "" in the game, not nil: Emote Vision's search, kitbatch2 emotefit, 2026-12-22.)
+	if self._text == nil and self._kind == "EditBox" then return "" end
 	return self._text
 end
 function Methods:SetFormattedText(fmt, ...) self._text = fmt:format(...) end
