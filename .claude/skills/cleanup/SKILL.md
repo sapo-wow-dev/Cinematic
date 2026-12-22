@@ -39,10 +39,12 @@ uncommitted files of others the checks ran with.
      fix in the release under another hash gets its own, then `ship` again;
    - commit `Tools/bugs.md` alone, `Dev: bug list, vX.Y.Z`, with the full
      hook. Don't push: it goes out with the next push.
-5. **The reach map**, in the background, last (hours, 3 runs at a time):
-   `python -I Tools/reach.py build --all --stale`. It is what lets the next
-   release's re-run skip checks a fix can't reach. Stopped part-way:
-   `build --all --missing` resumes.
+5. **The reach map**, in the background, last, only the runs with no entry:
+   `python -I Tools/reach.py build --missing --estimate` first; it says the hours
+   (the call hook makes a run 2.5x longer; `--all` was ~90 h on 2026-12-22 and
+   `build` now refuses over 3 h without `--force`). Start `build --missing` only
+   when that is about 2 h or less, else leave it and say so in the report: it
+   only shortens the next release's re-run. Never `--all` here.
 6. **Record and report**: when step 1's FAILs are all answered, write the tag
    (`vX.Y.Z`, one line) to `Tools/.cache/cleanup-tag`: the next release reads
    it. Report what failed and what was done, what was committed, and what is

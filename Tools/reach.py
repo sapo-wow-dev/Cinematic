@@ -374,15 +374,51 @@ def run_checks(items, folder, at_once=3, limit=3600, say=print, cwd=None, each=N
     return results
 
 
+HOOK_SLOWDOWN = 2.5  # (measured 2026-12-22: the 27 runs that finished took 1040 s each on average)
+UNTIMED_S = 900  # (a matrix: about 14 minutes under the hook)
+MAX_HOURS = 3.0
+
+
+def projected_hours(known, count, at_once):
+    """What a build costs: the timed runs' seconds times the hook's slowdown, the untimed ones at UNTIMED_S,
+    over the runs going at once."""
+    work = sum(known) * HOOK_SLOWDOWN + (count - len(known)) * UNTIMED_S
+    return work / max(1, at_once) / 3600.0
+
+
+def known_times(items):
+    try:
+        with open(os.path.join(ROOT, "Tools", ".cache", "prerelease-times.json"), encoding="utf-8") as f:
+            times = json.load(f)
+    except (OSError, ValueError):
+        return []
+    import prerelease
+    by_key = {prerelease.check_key(argv): name for name, argv, *_ in prerelease.lua_checks()}
+    return [times[by_key[it[0]]] for it in items if by_key.get(it[0]) in times]
+
+
+def estimate_ok(items, at_once):
+    """False (and says why) when the build would run over MAX_HOURS: --force starts it anyway."""
+    hours = projected_hours(known_times(items), len(items), at_once)
+    if hours <= MAX_HOURS:
+        return True
+    print("reach: %d runs would take about %.1f hours (over %.0f): not started. Drop --all (the fix cards' matrices "
+          "only), or pass --force." % (len(items), hours, MAX_HOURS))
+    return False
+
+
 def cmd_build(argv):
     """build [--all] [--stale | --missing] [--with-gates] [--at-once N (3, up to 16)] [--estimate] [--only text] [test.lua ...]"""
     only = audit.opt(argv, "--only", None)
+    at_once = int(audit.opt(argv, "--at-once", "3") or 3)
     everything, only_stale, estimate = "--all" in argv, "--stale" in argv, "--estimate" in argv
     paths = [a.replace("\\", "/") for a in argv if not a.startswith("--")]
     items = all_items(paths, everything)
     if only:
         items = [it for it in items if only in it[0]]
     if "--with-gates" not in argv:
+        # (switchreload.py ran 3600 s with no output under the hook, 2 of 2 runs, 2026-12-22: it stays unmapped too.)
+        items = [it for it in items if "switchreload.py" not in it[0]]
         # (The cost gates of Tools/sim/inert.py take ~700 s a run and fail under the call hook, which slows them:
         # they stay unmapped, so --since always runs them. --with-gates maps them anyway.)
         items = [it for it in items if "Tools/sim/inert.py" not in it[0]]
@@ -405,7 +441,11 @@ def cmd_build(argv):
         known = [times[by_key[it[0]]] for it in items if by_key.get(it[0]) in times]
         print("reach: %d runs to map (%d with a time from the last prerelease: %.0f s of work, %d without: matrices "
               "or never timed)" % (len(items), len(known), sum(known), len(items) - len(known)))
+        print("reach: about %.1f hours at %d at a time (the call hook makes a run %.1fx longer; a run with no time "
+              "counts %d s)" % (projected_hours(known, len(items), at_once), at_once, HOOK_SLOWDOWN, UNTIMED_S))
         return 0
+    if "--force" not in argv and not estimate_ok(items, at_once):
+        return 2
     if not items:
         print("reach: nothing to map (every run has an entry whose script and files are unchanged)")
         return 0
