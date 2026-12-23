@@ -104,6 +104,7 @@ Support\TotalRP3.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
 Support\ActionBarAuras.lua
+Support\FishFry.lua
 Support\WhisperMessenger.lua
 Frames.lua
 StatusBars.lua
@@ -559,6 +560,7 @@ Dev\ProcDocSupportTest.lua
 Dev\ActionBarAurasSupportTest.lua
 Dev\FightBuffsTest.lua
 Dev\HealKitSupportTest.lua
+Dev\FishFrySupportTest.lua
 Dev\ForeverImmersionSupportTest.lua
 Dev\TotalRP3SupportTest.lua
 Dev\WhisperMessengerSupportTest.lua

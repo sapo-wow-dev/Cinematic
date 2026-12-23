@@ -1,0 +1,24 @@
+# FishFry's named frames that Support/FishFry.lua doesn't name, each with why
+# it needs no line there (Tools/addon-check.py check 3). A new frame of its
+# that's in neither = a MISS: decide it. One per line: name or glob (*), a
+# space, why. Read against v2.1.9 (Forever), 2026-12-23.
+
+FishFryCastTimer a child of FishFryActionBar: fades with the bar's row
+FishFryCastTimerRing a child of FishFryActionBar: fades with the bar's row
+FishFryAttachedItemTooltip its own tooltip, shown on hover
+FishFryMatchedActionTooltip its own tooltip, shown on hover
+FishFryPrimaryTooltip its own tooltip, shown on hover
+FishFryBlizzardOptionsPanel its page in the game's options window
+FishFryContextualFishingKeyOwner an invisible key binding helper
+FishFryDoubleRightCastBindingFrame an invisible key binding helper
+FishFryEscapeProxy an invisible escape-key helper
+FishFryFlyoutDismissCatcher an invisible click catcher that closes its flyouts
+FishFryGuideScroll a part of its Guide window (the Guide is left alone)
+FishFryIconDevGallery its developer icon window (/fficondev)
+FishFryKeybindCapture a key capture helper in its options window
+FishFryKeybindOwner an invisible key binding helper
+FishFryNativeGearChordOwner an invisible gamepad binding helper
+FishFryOneButtonFishingKeyOwner an invisible key binding helper
+FishFryOneButtonFishingMouseOwner an invisible mouse binding helper
+FishFryKey* 1x1, alpha 0 key binding proxy buttons: nothing drawn
+FishFryReelNPCGuard an invisible secure guard button: nothing drawn

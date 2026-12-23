@@ -107,6 +107,7 @@ Support\TotalRP3.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
 Support\ActionBarAuras.lua
+Support\FishFry.lua
 Support\WhisperMessenger.lua
 Frames.lua
 StatusBars.lua

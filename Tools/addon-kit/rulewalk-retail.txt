@@ -107,6 +107,8 @@ CELL addon:euiTimeSpiral none=----- always=+++++ combat=-+--- enemy=---+- friend
 CELL addon:euiTotemBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:fecm none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:fecmAuras none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=addon:fecm+
+CELL addon:fishfryBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:fishfryLoot none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:flareBoss none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:flareLootFeed none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:flareReminders none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+

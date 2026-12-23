@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-23", page = "Addon Support", client = "forever", title = "FishFry support",
+		text = "If you use FishFry, its fishing bar and loot lines now have their own rows on the Addons page, so they fade and come back with the rest of your HUD." },
 	{ date = "2026-12-22", page = "Quick Cams", title = "Screen wheel and Pin key",
 		text = "The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. " ..
 			"The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again." },

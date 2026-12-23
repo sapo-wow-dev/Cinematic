@@ -1,0 +1,37 @@
+# version 2.1.9
+EnableMouse(false or a variable) in FishFry/UI.lua
+EnableMouse(false or a variable) in FishFry/UI/Drawers.lua
+EnableMouse(false or a variable) in FishFry/UI/HUDBuffIndicators.lua
+EnableMouse(false or a variable) in FishFry/UI/HUDBuffSoundOptions.lua
+EnableMouse(false or a variable) in FishFry/UI/HUDCircleTransition.lua
+EnableMouse(false or a variable) in FishFry/UI/HUDCookingEmbers.lua
+EnableMouse(false or a variable) in FishFry/UI/HUDIconEffects.lua
+EnableMouse(false or a variable) in FishFry/UI/HUDRadialFlyout.lua
+EnableMouse(false or a variable) in FishFry/UI/HUDVisuals.lua
+EnableMouse(false or a variable) in FishFry/UI/Sessions.lua
+EnableMouse(false or a variable) in FishFry/UI/Snapshot.lua
+EnableMouse(false or a variable) in FishFry/UI/TackleDrawers207.lua
+EnableMouse(false or a variable) in FishFry/UI/TacklePage207.lua
+frame FishFryAttachedItemTooltip
+frame FishFryBlizzardOptionsPanel
+frame FishFryCastTimer
+frame FishFryCastTimerRing
+frame FishFryContextualFishingKeyOwner
+frame FishFryDoubleRightCastBindingFrame
+frame FishFryEscapeProxy
+frame FishFryFlyoutDismissCatcher
+frame FishFryGuideScroll
+frame FishFryIconDevGallery
+frame FishFryKeybindCapture
+frame FishFryKeybindOwner
+frame FishFryLootFloaters
+frame FishFryMatchedActionTooltip
+frame FishFryMinimapButton
+frame FishFryNativeGearChordOwner
+frame FishFryOneButtonFishingKeyOwner
+frame FishFryOneButtonFishingMouseOwner
+frame FishFryPrimaryTooltip
+frame FishFryReelNPCGuard
+sets CVar autoLootDefault
+state driver in FishFry/UI/ContextualFishingKey.lua
+state driver in FishFry/UI/GamepadGearNativeChord.lua
