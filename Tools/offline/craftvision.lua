@@ -97,6 +97,33 @@ local function RunClient(client)
 	Check("gone after the fade", not State().running and not State().shown, tostring(State().running))
 	Check("the loop stops", not LoopOn())
 
+	-- the cast bar hidden while crafting (off by default)
+	Check("hide cast bar: off by default", ns.DEFAULTS.craftVisionHideCast == false and not db.craftVisionHideCast)
+	-- (A plain stand-in: the stub frames' alpha doesn't keep its value.)
+	local bar = { alpha = 1 }
+	function bar:SetAlpha(a) self.alpha = a end
+	function bar:GetAlpha() return self.alpha end
+	function bar:Hide() end
+	_G.PlayerCastingBarFrame = bar
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+	Cast("UNIT_SPELLCAST_START", 3275)
+	Step(0.5)
+	Check("off: the bar is left alone", bar.alpha == 1, tostring(bar.alpha))
+	Cast("UNIT_SPELLCAST_STOP", 3275)
+	Step(3)
+	db.craftVisionHideCast = true
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+	Cast("UNIT_SPELLCAST_START", 3275)
+	Step(0.5)
+	Check("on: the bar is hidden while it shows", bar.alpha == 0, tostring(bar.alpha))
+	bar:SetAlpha(1) -- (the game sets it back to full as a cast starts)
+	Step(0.2)
+	Check("...and again the next frame", bar.alpha == 0, tostring(bar.alpha))
+	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+	Step(3)
+	Check("the bar is back when it ends", not State().running and bar.alpha == 1, tostring(bar.alpha))
+	db.craftVisionHideCast = false
+
 	-- a cancel
 	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 9001)
 	Check("Blacksmithing's look", State().look == "blacksmithing", State().look)

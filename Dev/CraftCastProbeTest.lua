@@ -24,7 +24,7 @@ local function ThisClientsLooks()
 end
 
 -- 24 models of you facing us on a dark board (3 rows of 8), each with a label for its animation id.
-local function ModelGrid()
+local function ModelGrid(facing)
 	local grid = CreateFrame("Frame", nil, UIParent)
 	grid:SetFrameStrata("DIALOG")
 	grid:SetSize(8 * 150, 3 * 200)
@@ -38,12 +38,45 @@ local function ModelGrid()
 		m:SetSize(150, 200)
 		m:SetPoint("TOPLEFT", ((i - 1) % 8) * 150, -math.floor((i - 1) / 8) * 200)
 		pcall(m.SetUnit, m, "player")
-		pcall(m.SetFacing, m, 0)
+		pcall(m.SetFacing, m, facing or 0)
 		local label = grid:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		label:SetPoint("TOPLEFT", m, "TOPLEFT", 6, -4)
 		cells[i] = { model = m, label = label }
 	end
 	return grid, cells
+end
+
+-- Every animation id the model has, 24 to a shot, seen from behind (how a craft is seen): to match the real character's
+-- crafting pose (run 20's shots) against an id. Ids are the same as run 15's, 288 of 341 (12 shots).
+local function AnimsFromBehind(r)
+	local grid, cells = ModelGrid(math.pi)
+	r:Sleep(1)
+	local probe = cells[1].model
+	local ids = {}
+	if type(probe.HasAnimation) == "function" then
+		for id = 0, 1500 do
+			local ok, yes = pcall(probe.HasAnimation, probe, id)
+			if ok and yes then ids[#ids + 1] = id end
+		end
+	end
+	local per = 24
+	local shots = math.min(12, math.ceil(#ids / per))
+	for p = 1, shots do
+		for i, cell in ipairs(cells) do
+			local id = ids[(p - 1) * per + i]
+			if id then
+				cell.model:Show()
+				pcall(cell.model.SetAnimation, cell.model, id)
+				cell.label:SetText(tostring(id))
+			else
+				cell.model:Hide()
+				cell.label:SetText("")
+			end
+		end
+		r:Shot(("from behind %d of %d"):format(p, shots), { before = 0.9 })
+	end
+	grid:Hide()
+	r:Verdict(#ids > 0, ("%d animation ids shot from behind in %d shots"):format(#ids, shots))
 end
 
 local function Plain(v) return not (issecretvalue and issecretvalue(v)) end
@@ -187,6 +220,55 @@ ns.TestKit.Define({
 					grid:Hide()
 					r:Verdict(true, "8 ways of hiding the held items shot")
 				end },
+				-- (The user asked: what animation does the character play while it crafts? Which model calls read an
+				-- animation, what they say before and during a real craft, and shots of the character and of a model of
+				-- you beside it, to match the character's motion with the ids from runs 15 and 16.)
+				{ key = "liveanim", title = "the animation while you craft", run = function(r)
+					local box = CreateFrame("Frame", nil, UIParent)
+					box:SetFrameStrata("DIALOG")
+					box:SetSize(300, 200)
+					box:SetPoint("TOPLEFT", 40, -80)
+					local back = box:CreateTexture(nil, "BACKGROUND")
+					back:SetAllPoints()
+					back:SetColorTexture(0.05, 0.05, 0.07, 1)
+					local m = CreateFrame("DressUpModel", nil, box)
+					m:SetSize(150, 200)
+					m:SetPoint("LEFT")
+					pcall(m.SetUnit, m, "player")
+					pcall(m.SetFacing, m, 0)
+					local meta = getmetatable(m)
+					local index = meta and type(meta.__index) == "table" and meta.__index or nil
+					local names = {}
+					for k in pairs(index or {}) do
+						if type(k) == "string" and (k:find("Anim") or k:find("Sequence") or k:find("Motion")) then names[#names + 1] = k end
+					end
+					table.sort(names)
+					r:Log("model methods naming an animation: " .. (#names > 0 and table.concat(names, ", ") or "(none found)"))
+					r:Log("globals naming the player's animation: " .. tostring(_G.UnitAnimation or _G.GetPlayerAnimation or _G.C_PlayerAnimation))
+					r:Verdict(index ~= nil, "a model's method list could be read")
+					local function Read(tag)
+						for _, name in ipairs(names) do
+							if name:find("^Get") or name:find("^Is") or name:find("^Has") and name ~= "HasAnimation" then
+								local ok, a, b = pcall(m[name], m)
+								r:Log(("%s %s() -> %s %s"):format(tag, name, ok and Show(a) or "error", ok and Show(b) or ""))
+							end
+						end
+					end
+					r:Sleep(1)
+					Read("idle")
+					r:WaitFor("Craft one item (a profession window, or cook something), then wait for it to finish",
+						{ events = { "TRADE_SKILL_CRAFT_BEGIN", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" } })
+					for n = 1, 4 do
+						r:Sleep(0.8)
+						Read("craft " .. n)
+						r:Shot("while crafting " .. n, { before = 0 })
+					end
+					r:Sleep(8)
+					Read("after")
+					box:Hide()
+					r:Verdict(true, "animation reads and four shots taken while crafting")
+				end },
+				{ key = "animsback", title = "the animations, seen from behind", handsOff = true, run = AnimsFromBehind },
 				-- (Its page: opens, and each profession this client has has a tick that starts on.)
 				{ key = "page", title = "the Craft Vision page", handsOff = true, run = function(r)
 					r:Set("craftVision", true) -- (off, the page shows only "Turn on Craft Vision": its controls are what's judged)
@@ -206,6 +288,7 @@ ns.TestKit.Define({
 					end
 					r:Verdict(eyes == want, ("an eye (a demo) for each of them (%d of %d)"):format(eyes, want))
 					r:Verdict(ns.DEFAULTS.craftVisionFinish == true, "the finish ring is on by default")
+					r:Verdict(ns.DEFAULTS.craftVisionHideCast == false, "hide cast bar is off by default")
 					-- (An eye's click, as a player's: the look plays in the page's picture, the settings not faded.)
 					local first = ThisClientsLooks()[1]
 					local started = ns.ShowMe("craft_" .. first, nil, true, nil, true)
@@ -220,13 +303,20 @@ ns.TestKit.Define({
 				end },
 				{ key = "craft", title = "craft one item", run = function(r)
 				r:Set("craftVision", true)
-				-- (Craft Vision's own look while the craft runs: what it chose and drew.)
-				local shown
+				r:Set("craftVisionHideCast", true)
+				-- (Craft Vision's own look while the craft runs: what it chose and drew; the cast bar's alpha with it.)
+				local shown, hidden, runningSeen
+				local barBefore = (_G.PlayerCastingBarFrame or _G.CastingBarFrame or { GetAlpha = function() end }):GetAlpha()
 				local watch = CreateFrame("Frame")
 				watch:SetScript("OnUpdate", function()
 					local st = ns.CraftVisionState and ns.CraftVisionState()
 					if st and st.running and (not shown or st.drawn > shown.drawn) then
 						shown = { look = st.look, drawn = st.drawn }
+					end
+					local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
+					if bar and st and st.running then
+						runningSeen = true
+						if bar:GetAlpha() == 0 then hidden = true end
 					end
 				end)
 			local seen, t0 = {}, nil
@@ -244,7 +334,7 @@ ns.TestKit.Define({
 					tostring(info and info.name or nil), Show(name),
 					(Plain(startMs) and Plain(endMs) and startMs and endMs) and ("%.1f"):format((endMs - startMs) / 1000) or "-"))
 			end)
-			r:WaitFor("Craft one item (a profession window, or cook something), then wait for it to finish",
+			r:WaitFor("Craft one item from a profession window (or cook something). Not Disenchant, not gathering. Then wait for it to finish",
 				{ events = { "TRADE_SKILL_CRAFT_BEGIN", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" } })
 			-- (q6394: waiting on the first SUCCEEDED ended on an instant First Aid cast, id 3273,
 			-- before any craft; so wait for a START and then out the cast.)
@@ -262,6 +352,10 @@ ns.TestKit.Define({
 					tostring(shown and shown.look), tostring(shown and shown.drawn),
 					info and ("%s / %s"):format(tostring(info.parentProfessionID), tostring(info.professionID)) or "none"))
 				r:Verdict(shown ~= nil and shown.drawn > 0, "Craft Vision showed during the craft")
+				local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
+				r:Verdict(runningSeen and hidden == true, "the cast bar was hidden while the look showed")
+				r:Verdict(bar and bar:GetAlpha() == barBefore and not ns.CraftVisionState().running,
+					("...and its alpha is back after (%s, was %s)"):format(tostring(bar and bar:GetAlpha()), tostring(barBefore)))
 				r:Verdict(info ~= nil, "the profession is read from the recipe (GetProfessionInfoByRecipeID)")
 			local has = {}
 			for _, s in ipairs(seen) do has[s.event] = s end

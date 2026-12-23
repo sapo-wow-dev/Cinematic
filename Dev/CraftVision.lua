@@ -27,6 +27,7 @@ DEFAULTS.craftVision = false      -- at all (its page's switch; dev only for now
 DEFAULTS.craftVisionStrength = 0.8 -- how bright
 DEFAULTS.craftVisionNudge = 0     -- the spot moved down (+) or up (-), a share of the screen's height
 DEFAULTS.craftVisionFinish = true -- the ring, burst and flash when a craft is done
+DEFAULTS.craftVisionHideCast = false -- your cast bar hidden while a craft shows
 
 local ART = "Interface\\Cooldown\\"
 local RUNES = "Interface\\Artifacts\\ArtifactRunes"
@@ -358,8 +359,33 @@ local function HideAll(from, pool)
 	for i = from, #pool do pool[i]:Hide() end
 end
 
+-- Your cast bar hidden while a real craft shows (craftVisionHideCast): set each frame
+-- by Update (the game puts it back to full as a cast starts), put back by Stop.
+local CAST_BARS = { "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" }
+local barsHidden = false
+local function HideCastBars()
+	barsHidden = true
+	for i = 1, #CAST_BARS do
+		local bar = _G[CAST_BARS[i]]
+		if bar and bar.SetAlpha and bar:GetAlpha() ~= 0 then bar:SetAlpha(0) end
+	end
+end
+local function ShowCastBars()
+	barsHidden = false
+	for i = 1, #CAST_BARS do
+		local bar = _G[CAST_BARS[i]]
+		if bar and bar.SetAlpha and bar:GetAlpha() == 0 then
+			bar:SetAlpha(1)
+			-- (Idle, hidden, as the game's own fade would have: at alpha 0 it skips its finish fade and would show full.)
+			if not (bar.casting or bar.channeling or bar.reverseChanneling or bar.isInEditMode) then bar:Hide() end
+			if ns.ReapplyCastBar then ns.ReapplyCastBar(bar) end -- (unless CineMode has it faded: Cast bar row)
+		end
+	end
+end
+
 local function Stop()
 	local hero = run and run.hero
+	if barsHidden then ShowCastBars() end
 	run = nil
 	if frame then frame:Hide() end
 	HideAll(1, slots)
@@ -382,13 +408,14 @@ local function Update()
 	local s = ramp * fade * strength
 	used = 0
 	local hero = run.hero
+	if run.spell and db and db.craftVisionHideCast then HideCastBars() end
 	if hero then
 		cv, cs = hero.fx, hero.slots
 		W, H = cv:GetSize()
 	else
 		cv, cs = frame, slots
 	end
-	local U, x, y = H, W * HX, H * ((hero and hero.hy or HY) + ((db and db.craftVisionNudge) or 0))
+	local U, x, y = H * (hero and hero.scale or 1), W * HX, H * ((hero and hero.hy or HY) + ((db and db.craftVisionNudge) or 0))
 	local look = LOOKS[run.look]
 	look.draw(endT and min(t, endT + 0.001) or t, s, U, x, y, run.len)
 	if after > 0 and run.ok and not (db and db.craftVisionFinish == false) then -- (the ping: a ring, a burst and a flash, once)
@@ -530,40 +557,21 @@ function ns.CreateCraftVisionPanel(kit)
 		line:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -y)
 	end
 
-	-- The picture. fx: where the look's pieces are drawn (over the model); slots: their pool.
+	-- The picture. fx: where the look's pieces are drawn; slots: their pool.
 	local picture = Card(190, { 0.085, 0.1, 0.115 }, { 1, 1, 1, 0.07 }, 14)
 	stack:Add(picture, "label", 2)
 	if picture.SetClipsChildren then picture:SetClipsChildren(true) end
 	local glow = picture:CreateTexture(nil, "BACKGROUND", nil, 2)
 	glow:SetTexture(ns.TEXTURES .. "SoftGlow")
-	glow:SetPoint("TOPLEFT", picture, "TOPLEFT", 70, -6)
-	glow:SetPoint("BOTTOMRIGHT", picture, "BOTTOMRIGHT", -70, 20)
+	glow:SetPoint("TOPLEFT", picture, "TOPLEFT", 120, -6)
+	glow:SetPoint("BOTTOMRIGHT", picture, "BOTTOMRIGHT", -120, 6)
 	glow:SetVertexColor(0.45, 0.58, 0.66, 0.32)
-	local model = CreateFrame("DressUpModel", nil, picture) -- (a DressUpModel can drop the held items: run 18; pose 133 lifts a staff across the face)
-	model:SetSize(240, 270)
-	model:SetPoint("TOP", picture, "TOP", 0, 14)
-	local function Strip() -- (once it has loaded: set at once the weapon comes back)
-		if model.UndressSlot then
-			for _, slot in ipairs({ 16, 17, 18 }) do pcall(model.UndressSlot, model, slot) end
-		end
-	end
-	pcall(model.SetUnit, model, "player")
-	C_Timer.After(1, Strip)
-	model:HookScript("OnShow", function() C_Timer.After(1, Strip) end)
-	pcall(model.SetFacing, model, 0) -- (faces you: run 15)
+	-- (No character: no crafting pose of a model's looks right, runs 15 to 22. The look plays by itself in the middle.)
 	local fx = CreateFrame("Frame", nil, picture)
 	fx:SetAllPoints()
-	fx:SetFrameLevel(model:GetFrameLevel() + 2)
-	local POSE, posed = 133, false -- (hands together in front, standing: run 16; it holds, so no loop needed)
-	fx:SetScript("OnUpdate", function() -- (page open only: the pose follows whether a look is playing)
-		local on = ns.CraftVisionState().running and true or false
-		if on == posed then return end
-		posed = on
-		if model.SetAnimation then pcall(model.SetAnimation, model, on and POSE or 0) end
-	end)
 	local pill = fx:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	pill:SetPoint("TOPLEFT", 16, -14)
-	local hero = { fx = fx, slots = {}, hy = 0.4 } -- (hy: the hands' height in the picture, seen from the front)
+	local hero = { fx = fx, slots = {}, hy = 0.5, scale = 1.7 } -- (hy: where the look is centered, down the picture; scale: a look is made for a screen, the picture is a card)
 
 	-- The professions.
 	local ICON = { alchemy = "Trade_Alchemy", cooking = "INV_Misc_Food_15", blacksmithing = "Trade_BlackSmithing",
@@ -573,17 +581,23 @@ function ns.CreateCraftVisionPanel(kit)
 	local list = {}
 	for _, look in ipairs(ORDER) do if Has(look) then list[#list + 1] = look end end
 	Caption(L["Professions"])
-	local card = Card(#list * ROW_H + 8)
+	local COLS, COL_W = 2, (CARD_W - 8) / 2 -- (two columns, filled across: the next one is to the right)
+	local card = Card(math.ceil(#list / COLS) * ROW_H + 8)
 	stack:Add(card, "label", 2)
+	local divider = card:CreateTexture(nil, "ARTWORK")
+	divider:SetColorTexture(1, 1, 1, 0.07)
+	divider:SetWidth(1)
+	divider:SetPoint("TOP", card, "TOP", 0, -10)
+	divider:SetPoint("BOTTOM", card, "BOTTOM", 0, 10)
 	local rows = {}
 	local function PageOn() return ns.Setting("craftVision") and true or false end
 	for i, look in ipairs(list) do
 		local key, name, demo = ShowKey(look), L[NAME_OF[look]], "craft_" .. look
-		local top = 4 + (i - 1) * ROW_H
+		local col, line = (i - 1) % COLS, math.floor((i - 1) / COLS)
+		local top = 4 + line * ROW_H
 		local row = CreateFrame("Button", nil, content) -- (anywhere on the row plays it, as the welcome window's rows do)
-		row:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -top)
-		row:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, -top)
-		row:SetHeight(ROW_H)
+		row:SetPoint("TOPLEFT", card, "TOPLEFT", 4 + col * COL_W, -top)
+		row:SetSize(COL_W, ROW_H)
 		row.lit = row:CreateTexture(nil, "BACKGROUND")
 		row.lit:SetAllPoints()
 		row.lit:SetColorTexture(1, 0.82, 0, 0.1)
@@ -601,7 +615,7 @@ function ns.CreateCraftVisionPanel(kit)
 		text:SetPoint("LEFT", icon, "RIGHT", 12, 0)
 		text:SetText(name)
 		text.searchSkip = true
-		if i > 1 then Hairline(card, top, 52) end
+		if line > 0 and col == 0 then Hairline(card, top, 14) end
 
 		ns.DemoNames[demo] = { name, L["Plays this look on your screen, as a craft would."] }
 		ns.ShowMeAdd(demo, { seconds = 5.2,
@@ -664,7 +678,7 @@ function ns.CreateCraftVisionPanel(kit)
 
 	-- The look.
 	Caption(L["Look"])
-	local look = Card(3 * ROW_H + 8)
+	local look = Card(4 * ROW_H + 8)
 	stack:Add(look, "label", 2)
 	local function Row(n, label)
 		local row = CreateFrame("Frame", nil, content)
@@ -692,21 +706,25 @@ function ns.CreateCraftVisionPanel(kit)
 	SliderRow(1, L["Strength"], "craftVisionStrength", 20, 100, 5, "%d%%")
 	SliderRow(2, L["Height"], "craftVisionNudge", -20, 20, 1, "%d%%",
 		L["Moves the effect up (minus) or down, a share of the screen's height."])
-	local ringRow = Row(3, L["Finish ring"])
-	local ring = CreateFrame("Button", nil, content) -- (a ring spreads out when the craft is done)
-	ns.MakeSwitchLook(ring, 36, 18)
-	ring:SetPoint("RIGHT", ringRow, "RIGHT", -12, 0)
-	ring:SetFrameLevel(ringRow:GetFrameLevel() + 2)
-	kit.RecordKey(content, "craftVisionFinish")
-	ring.settingKey = "craftVisionFinish"
-	ring.searchLabel = L["Finish ring"]
-	function ring:Refresh() ns.PaintSwitchLook(self, ns.Setting("craftVisionFinish") and true or false, not PageOn()) end
-	ring:SetScript("OnClick", function()
-		ns.GetDB().craftVisionFinish = not ns.Setting("craftVisionFinish")
-		kit.Refresh()
-	end)
-	kit.Tooltip(ring, L["A ring spreads out when the craft is done."])
-	kit.AddControl(ring)
+	local function SwitchRow(n, label, key, tip)
+		local row = Row(n, label)
+		local sw = CreateFrame("Button", nil, content)
+		ns.MakeSwitchLook(sw, 36, 18)
+		sw:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+		sw:SetFrameLevel(row:GetFrameLevel() + 2)
+		kit.RecordKey(content, key)
+		sw.settingKey = key
+		sw.searchLabel = label
+		function sw:Refresh() ns.PaintSwitchLook(self, ns.Setting(key) and true or false, not PageOn()) end
+		sw:SetScript("OnClick", function()
+			ns.GetDB()[key] = not ns.Setting(key)
+			kit.Refresh()
+		end)
+		kit.Tooltip(sw, tip)
+		kit.AddControl(sw)
+	end
+	SwitchRow(3, L["Finish ring"], "craftVisionFinish", L["A ring spreads out when the craft is done."])
+	SwitchRow(4, L["Hide cast bar"], "craftVisionHideCast", L["Your cast bar is hidden while you craft."])
 	stack:Continue(look, "label")
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	end

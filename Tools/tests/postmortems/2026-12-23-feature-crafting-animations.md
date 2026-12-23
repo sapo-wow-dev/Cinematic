@@ -1,5 +1,5 @@
 # Post-mortem: Feature: crafting animations
-Date: 2026-12-23. Runs: 19 (budget 3), 3 wasted, 2 avoidable. Ledger: Tools/tests/craft-vision.md
+Date: 2026-12-23. Runs: 26 (budget 3), 4 wasted, 2 avoidable. Ledger: Tools/tests/craft-vision.md
 
 ## Runs (from the queue's history)
   run 1 q6394 craftcast  | why first | answers: Which event marks a craft start/end; is the spell id readable; does C_TradeSkillUI.GetRecipeInfo know it (craft vs other cast); cast length | forever DONE pass=1 fail=4 skip=0  WASTED (test-bug)
@@ -21,6 +21,21 @@ Date: 2026-12-23. Runs: 19 (budget 3), 3 wasted, 2 avoidable. Ledger: Tools/test
   run 17 q4ace craftcast page | why next-build | answers: the effect sits on the hands in the front view; the pose plays with the look | forever DONE pass=6 fail=0 skip=0
   run 18 qb115 craftcast items | why new-question | answers: can a model of you drop its held items and keep the pose | forever DONE pass=2 fail=0 skip=0
   run 19 q0df5 craftcast page | why next-build | answers: no staff in the front view; effect on the hands at 0.4; the DressUpModel loads | forever DONE pass=6 fail=0 skip=0
+  run 20 qd20d craftcast liveanim | why new-question | answers: does anything read the animation the real character plays | forever DONE pass=2 fail=0 skip=0
+  run 21 q0591 craftcast animsback | why new-question | answers: is the real craft pose one of the ids, seen from behind | forever DONE pass=1 fail=0 skip=0
+  run 22 q7b31 craftcast page | why next-build | answers: pose 78 in the picture | forever DONE pass=6 fail=0 skip=0
+  run 23 q5002 craftcast page | why next-build | answers: the look alone, no model | forever DONE pass=6 fail=0 skip=0
+  run 24 q53a9 craftcast page | why next-build | answers: the look scaled up, no icon | forever DONE pass=6 fail=0 skip=0
+  run 25 q1998 craftcast page craft | why next-build | answers: two columns fit; the cast bar hidden in a real craft | forever DONE pass=12 fail=4 skip=0  WASTED (setup: the craft step got a Disenchant cast)
+  run 26 q6ebe craftcast craft | why test-bug | answers: the cast bar hidden in a real craft and back after | forever DONE pass=9 fail=0 skip=0
+
+## What went wrong (runs 20-26)
+- Runs 20 to 24: the crafting pose hunt ended with no pose that fits. Run 20 showed nothing reads the animation, run 21 shot every id from behind and none matched the real pose, run 22 (pose 78) was a shout face. The user then dropped the model (run 23) and the look was scaled up (run 24). The model route took runs 15 to 22 (eight) and the end was known from run 16, where no id looked like a hammer swing or a stir; the real pose was never available by name.
+- Run 25 (craft step): the prompt said "a profession window, or cook something", the user cast Disenchant, and the step ended on its UNIT_SPELLCAST_START, so no craft began and four checks failed. The step's prompt didn't rule out spells that look like crafts. Run 26 was the redo.
+
+## What would have caught it before the run (runs 20-26)
+- The prompt of a real-action step names what does NOT count, as well as what does (done in run 26: "Not Disenchant, not gathering").
+- Ask early whether a character model is worth it: after run 16 showed no id was a crafting motion, a no-model picture was the cheaper test.
 
 ## What went wrong (runs 9-19)
 - Runs 10 and 14 were missed-state. Run 10 (page, the Look picker) and run 13 passed on counts and the page was then rejected by the user ("looks nothing like the mock"): the test counted ticks and eyes and shot only the top of the page, so it could not see a plain list against an approved mock. Run 14 was the rebuild.
@@ -38,6 +53,10 @@ Date: 2026-12-23. Runs: 19 (budget 3), 3 wasted, 2 avoidable. Ledger: Tools/test
 ## What would have caught it before the run (runs 1-8)
 - A grep of the test file for the new step key right after the edit (a ten-second check) before queueing.
 - The queue itself: the start line of a result says how many steps the loaded test had; the file on disk had more. That mismatch is detectable offline when the wait reads the result.
+
+## Changes made because of it (runs 20-26)
+- Dev/CraftCastProbeTest.lua `craft` step (the WaitFor prompt): "Not Disenchant, not gathering". The same step now reads the cast bar's alpha during and after, for the Hide cast bar option.
+- Dev/CraftCastProbeTest.lua `liveanim` and `animsback`: kept as probes of the model route (closed).
 
 ## Changes made because of it (runs 9-19)
 - Dev/CraftCastProbeTest.lua:121 `poses` and :138 `items`: the pose probe shoots six times in motion, and the held-items probe settled the staff. The page step (`page`) now plays an eye and shoots it, so a plain list can't pass again.

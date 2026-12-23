@@ -16,6 +16,57 @@
 | q7d61 (run 11) | newer game textures in nine looks (spirals, soft stars, ribbons, gold dust from three sheets), `looks` only | 10/10 pass, 0 errors. Pool peak 29 of 64. Shots: Alchemy, Enchanting, Tailoring, Leatherworking, First Aid read well; Engineering's squashed spiral hardly showed; the dust strip was too tall (specks up the building) |
 | qcff9 (run 12) | Engineering spiral unsquashed, dust uses the middle 40% of its strip, `looks` only | 10/10 pass, 0 errors. Engineering's spiral shows in the dial; the dust is embers round the character. Still untested: other clients, a real First Aid or Leatherworking craft, an interrupted craft, zoom |
 
+- Result (qd20d, 2/2 pass): nothing reads the animation. A model's calls naming one are CreateAnimationGroup, FreezeAnimation, GetAnimationGroups (nil), HasAnimation, PlayAnimKit, SetAnimation, SetSequence, SetSequenceTime, StopAnimKit, StopAnimating: no getter; no global either. The model beside the player stayed idle (it does not mirror). The real character (First Aid, from behind, weapon on its back) raised both arms with the hands together in front of the chest, then stood idle after.
+
+- Result (q7b31, 6/6 pass): in the front view 78 raises both fists to the chest with elbows out, but the face is wide open (a shout) and the body is squashed shorter: an emote, not a craft. The effect sits on the hands. 73 was not tried; from behind it looked alike.
+
+- Result (q5002, 6/6 pass): no model; the picture was blank at rest and the look about 60 px across in a 555 px card.
+
+- Result (q53a9, 6/6 pass): the look scaled 1.7 times, alone, no icon: inside the card, on the glow, a third of the card wide; at rest a blank glow.
+
+- Result (q1998, 12 pass, 4 fail): the page step passed: two columns fit (Leatherworking, eye, switch, divider), hide cast bar off by default. The craft step got a Disenchant cast (no CRAFT_BEGIN): setup waste.
+
+- Result (q6ebe, 9/9 pass): a real Bolt of Linen Cloth craft: Tailoring look, drew up to 26; with Hide cast bar on, the bar was at alpha 0 while the look showed and back at 1 after. 0 errors.
+
+## Reevaluation before run 26
+- Broke: the craft step of run 25 (q1998): the cast was Disenchant (no TRADE_SKILL_CRAFT_BEGIN), so Craft Vision never started and the cast bar check did not run. The page step passed 7/7: the two columns fit (Leatherworking, eyes, switches, divider), 0 errors.
+- Fix: the prompt now says not Disenchant, not gathering.
+- Unknown: does the bar go to alpha 0 during a real craft and come back.
+- Covers: step `craft` only. Not covered: the Look card below the fold, retail.
+
+## Reevaluation before run 25
+- Broke: nothing. Run 24 (q53a9, 6/6) showed the scaled look alone, fine. Since: the profession list is two columns, and a new Look row "Hide cast bar" (`craftVisionHideCast`, off by default) hides your cast bar while a real craft shows.
+- Unknown: do the two columns fit (names, eye, switch in a 276 px cell, the divider); does the bar go to alpha 0 during a real craft and come back after.
+- Covers: steps `page` (a shot of the new list; default verdict) and `craft` (one real craft, with the option on: bar alpha during and after). Not covered: the Look card below the fold (no shot of it), retail.
+
+## Reevaluation before run 24
+- Broke: nothing. Run 23 (q5002, 6/6) showed the picture with no character: blank at rest and the look about 60 px across in a 555 px card. The user chose scale up plus the profession's icon in the middle.
+- Update before q53a9 ran: the user saw the icon in a screenshot (its dark square showed behind the look) and said "no icon", so the icon is out again; q53a9 now tests the scaled look alone.
+- Unknown: does the look at 1.7 times read well in the card and stay inside it (clipped), alone.
+- Covers: step `page` of craftcast on Forever: its two shots (page, Alchemy playing). Not covered: other looks, retail.
+
+## Reevaluation before run 23
+- Broke: nothing. After run 22 (78 is a shout face, 133 a pole hold, nothing fits) the user chose to drop the character model from the picture: the look now plays alone in the middle of the picture (0.5 down) on the soft glow.
+- Unknown: does the look read well on its own in the picture, sized and centered, without a body to sit on.
+- Covers: step `page` of craftcast on Forever: its two shots (page, Alchemy playing). Not covered: other looks in the picture, retail.
+
+## Reevaluation before run 22
+- Broke: nothing in the code. The user chose to try id 78 (nearest by eye to the real craft pose, run 21) in place of 133, which reads as a pole hold.
+- Unknown: does 78 look like crafting in the front view; does it hold or loop; is the effect on the hands at 0.4 (chest-high hands may need it higher).
+- Covers: step `page` of craftcast on Forever: its two shots (page, Alchemy playing). Not covered: other professions, retail; 73 is the fallback.
+
+## Reevaluation before run 21
+- Broke: nothing. Run 20 settled that the animation can't be read, so the id must be matched by eye.
+- Unknown: which id, if any, is that raised both-arms, hands-together-at-chest pose seen from behind (pose 133 is hands at the belly).
+- Covers: step `animsback`: every id of run 15 (288 of 341), 24 to a shot, facing away like the real shots. Not covered: the 53 ids past 1144, other professions' crafting poses (only First Aid seen).
+
+- Result (q0591, 1/1 pass; 288 of 341 ids shot, the log says 341): all 12 shots opened. No id is clearly the raised both-arms, hands-together-at-chest pose: a still from behind can't separate it. Nearest by look: 73 and 78 (elbows out, hands forward at the chest), then 518/520 and 508-514 (arms slightly forward). A load error of Dev/SupportLabTest.lua (another session's untracked file, written 13:06 as the test loaded) is not ours; luacheck passes on it now.
+
+## Reevaluation before run 20
+- Broke: nothing in the build. The user saw the picture's pose look like a fishing cast: pose 133 was picked from stills by eye (no id is named in the repo), and the held staff raised across the face points to a hold-a-pole stance.
+- Unknown: does a model (or the game) say which animation your character plays; what it reads before and while crafting; what the real character does while crafting (shots to match against the ids of runs 15 and 16).
+- Covers: step `liveanim` of craftcast on Forever, with one real craft: the model's method names with Anim/Sequence/Motion in them, each read-only one called idle, four times during the craft, and after; four shots of the character crafting. Not covered: each profession (one craft, whatever the user has), retail.
+
 ## Reevaluation before run 19
 - Broke: nothing. Run 18 (qb115, 2/2) settled it: PlayerModel has no UndressSlot; a DressUpModel with UndressSlot(16) drops the staff and keeps pose 133, also when done after the pose (cells 4, 5, 6, 8; cell 7 Undress() strips all, so not that). The page's model is now a DressUpModel that strips 16/17/18 one second after SetUnit and on show; effect spot at 0.4.
 - Unknown: does the page's picture show no staff in the front view with pose 133; does the effect sit on the hands at 0.4; does the model still load in the picture as a DressUpModel.
