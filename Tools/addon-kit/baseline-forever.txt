@@ -1,4 +1,4 @@
-H format=1 client=forever build=16001 label=none addons= run=2026-12-23_14:02:42
+H format=1 client=forever build=16001 label=none addons= run=2026-12-23_18:46:26
 R addons.yields	cooldownCenter	ours	v1
 R addons.yields	cooldownDefaults	ours	v1
 R chat.linesOnly	chatIsDefault	true	v1
@@ -6,7 +6,7 @@ R chat.linesOnly	linesOnly	true	v1
 R chat.linesOnly	linesOnlyWhenOff	false	v1
 R context.state	combat	false	v2
 R context.state	group	true	v2
-R context.state	instance	true	v2
+R context.state	instance	false	v2
 R context.state	mounted	false	v2
 R context.state	pet	true	v2
 R context.state	vehicle	false	v2
@@ -2466,4 +2466,4 @@ R touch.ZoneTextString	kind	frame	v1
 R touch.ZoneTextString	parent	ZoneTextFrame	v1
 R touch.ZoneTextString	shown	true	v1
 R touch.ZoneTextString	visible	false	v1
-D 669 probes, 0 errors; saved 2026-12-23 14:04
+D 669 probes, 0 errors; saved 2026-12-23 18:47
