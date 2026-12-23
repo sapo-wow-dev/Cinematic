@@ -192,8 +192,8 @@ local function RunClient(client)
 	end
 	-- the three looks reworked 2026-12-23 (Tools/craft-vision-three-looks-mock.html): each stays in the pool at every
 	-- moment, with the finish; the leatherworking seam grows stitch by stitch; cooking is the lightest of the three
-	local function PeakOf(look, len, at)
-		ns.CraftVisionDemo(look, len, true)
+	local function PeakOf(look, len, at, q)
+		ns.CraftVisionDemo(look, len, true, nil, q)
 		local peak, atT = 0, 0
 		for i = 1, math.floor((len + 4) / 0.1) do
 			Step(0.1)
@@ -207,11 +207,38 @@ local function RunClient(client)
 	local _, lateL = PeakOf("leatherworking", 4, 2.6)
 	Check("leatherworking stays in the pool", peakL > 0 and peakL <= 64, peakL)
 	Check("...and its seam grows: more pieces late in the craft than early", lateL > earlyL, earlyL .. " -> " .. lateL)
-	local peakC, midC = PeakOf("cooking", 4, 1.5)
+	local peakC, midC = PeakOf("cooking", 4, 1.5, 1)
 	Check("cooking stays in the pool", peakC > 0 and peakC <= 64, peakC)
 	Check("...and the heat is light while it cooks (13 pieces or fewer)", midC > 0 and midC <= 13, midC)
 	local peakA = PeakOf("alchemy", 4)
 	Check("alchemy stays in the pool", peakA > 0 and peakA <= 64, peakA)
+	-- the base look by the item's quality (Tools/craft-vision-quality-base-mock.html, D): none at common, more as it rises,
+	-- and every look stays in the pool at legendary, with its finish
+	local function MidOf(look, q)
+		ns.CraftVisionDemo(look, 4, true, nil, q)
+		Step(2)
+		local n = State().drawn
+		ns.CraftVisionStop()
+		return n
+	end
+	for _, look in ipairs({ "alchemy", "cooking" }) do
+		local c1, c3, c5 = MidOf(look, 1), MidOf(look, 3), MidOf(look, 5)
+		Check(look .. ": common draws nothing extra, rare and legendary draw more", c1 < c3 and c3 < c5, c1 .. " < " .. c3 .. " < " .. c5)
+	end
+	for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do
+		if ns.CraftVisionHas(look) then
+			local pk = PeakOf(look, 4, 0, 5)
+			Check(look .. " at legendary stays in the pool", pk > 0 and pk <= 64, pk)
+		end
+	end
+	-- a demo stopped and another started: the first one's timer must not end the second
+	ns.CraftVisionDemo("alchemy", 3.5, true)
+	Step(2)
+	ns.CraftVisionStop()
+	ns.CraftVisionDemo("alchemy", 3.5, true, nil, 5)
+	Step(2)
+	Check("an earlier demo's timer does not end the next demo", State().running and not State().ended, tostring(State().ended))
+	ns.CraftVisionStop()
 	-- the finish ring: on by default; off, a good ending draws the three pieces of it fewer
 	Check("the finish ring is on to start with", ns.DEFAULTS.craftVisionFinish == true)
 	local function DrawnAtEnd(finish)
@@ -232,6 +259,7 @@ local function RunClient(client)
 	Cast("UNIT_SPELLCAST_START", 3275)
 	wow.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 7, quantity = 1 })
 	Check("the crafted item is read (icon, quality)", State().item and State().item.icon == 134400 and State().item.quality == 4)
+	Check("the recipe's quality is not known without the game's recipe call", State().q == nil)
 	wow.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 8, quantity = 1 })
 	Check("a second result changes nothing", State().item.icon == 134400)
 	Step(3.5)
@@ -239,6 +267,12 @@ local function RunClient(client)
 	Step(0.8)
 	Check("the item shows in the finish", State().iconShown == true)
 	ns.CraftVisionStop()
+	-- the quality of what the recipe makes, read at the start
+	_G.C_TradeSkillUI.GetRecipeOutputItemData = function() return { itemID = 7 } end
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+	Check("the recipe's output quality is read at the start", State().q == 4, tostring(State().q))
+	ns.CraftVisionStop()
+	_G.C_TradeSkillUI.GetRecipeOutputItemData = nil
 	-- each quality adds to the one before: more pieces at the same moment, a longer finish, all within the pool
 	local qual, drawnAt, endsBy = 4, {}, {}
 	_G.C_Item.GetItemQualityByID = function() return qual end

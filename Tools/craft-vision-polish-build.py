@@ -102,7 +102,8 @@ def main():
     out["streak"] = uri(Image.open(os.path.join(ROOT, "Textures", "CraftStreak.tga")).convert("RGBA"))
     three = ("spiral", "star", "burst", "ping", "dust", "fog0", "fog1", "streak")
     for name, pieces in (("craft-vision-polish-mock.html", None), ("craft-vision-quality-mock.html", keep),
-                         ("craft-vision-alchemy-fog-mock.html", fog), ("craft-vision-three-looks-mock.html", three)):
+                         ("craft-vision-alchemy-fog-mock.html", fog), ("craft-vision-three-looks-mock.html", three),
+                         ("craft-vision-quality-base-mock.html", ("star", "flare", "ringedge", "spiral", "fog0", "fog1"))):
         html = open(os.path.join(ROOT, "Tools", name), encoding="utf-8").read()
         data = out if pieces is None else {k: v for k, v in out.items() if k in pieces}
         html = html.replace("/*TEX*/{}", json.dumps(data))

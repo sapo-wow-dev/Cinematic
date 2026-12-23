@@ -34,6 +34,23 @@
 
 - Result (q313c, 15/15 pass, 0 errors): cooking is one warm glowing haze over the character's torso, no beams (a little strong: it reads as the body glowing as much as heat); tailoring's ribbons and stitch line now sit at the shoulders and hands.
 
+- Result (qf04d, looks, 0 errors): the base look by quality now shows mid-craft. Rare: the spiral with a few blue sparkles, hardly changed. Legendary: brighter, the green leans yellow, about eight orange motes scattered round the character; no ring. A quiet step up, as the mock. Only alchemy seen; finishing and other looks not opened.
+
+- Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
+
+## Reevaluation before run 38
+- Broke: run 37 (qf8cf) quality shots at 3 and 5 did not show the base look: CraftVisionDemo's timer from the demo before ended the next one (fixed: a demo's timer only ends its own run; offline check added, it fails on the old code).
+- Built: nothing new for the look (no ring since run 37; motes 0, 2, 4, 7, 8, tint 0 to 14%).
+- Unknown: how the base reads at rare and legendary in the game (never seen yet).
+- Covers: `looks` (the same three mid-craft shots, now mid-craft). Not covered: the `craft` step (settled: quality known at the start), retail, Classic Era.
+
+## Reevaluation before run 37
+- Broke: nothing; run 36 (q313c, 15/15) passed: cooking is one haze (a little strong), tailoring now at the shoulders and hands. The user, after Tools/craft-vision-quality-base-mock.html: "Build D" (the base look by item quality, a quiet blend), and OK'd loosening the finish-off check (exactly 3 pieces fewer became 3 or more, since the finish now draws the profession piece too).
+- Built: run.q, the quality of the recipe's output item read at CRAFT_BEGIN (C_TradeSkillUI.GetRecipeOutputItemData(spell).itemID, then C_Item.GetItemQualityByID); the base look drawn 0 to 22% stronger and 0 to 12% wider, tinted 0 to 13% toward the quality colour (Stamp mixes it), then 2 to 8 motes and a slow flare for legendary, drawn last so a full pool cuts them and never the look or its finish; they leave 0.4 s into the finish. The demo sets run.q from its sample quality.
+- Changed after the user saw D: no halo ring (it read as the finish's ring arriving early); motes 0, 2, 4, 7, 8 and the tint 0 to 14% instead.
+- Unknown: whether GetRecipeOutputItemData gives the item at CRAFT_BEGIN on Forever (the whole feature depends on it; nil = the base stays as today); how subtle D reads in the game's additive drawing.
+- Covers: `looks` (a mid-craft shot of the first look at quality 1, 3 and 5, a verdict that legendary draws more) and `craft` (the quality known at the first frame against the made item's). Not covered: retail, Classic Era.
+
 ## Reevaluation before run 36
 - Broke: nothing; run 35 (q0cae, 15/15) passed: the stitches read as thread, the dust is a faint haze. Cooking read as two light beams either side of the character. The user: fix cooking, and tailoring feels a bit high (checked in the q0cae shot: its ribbons rose to above the head and its stitch line sat at head height).
 - Built: cooking's puffs gathered over the pan (spread 0.3 to 0.17 of the screen), stretched less (squash 3.2 to 2), wider (0.15 to 0.25), rising 0.24 not 0.3. Tailoring: the ribbons start 0.05 lower and rise 0.17 (was 0.26), the stitch line 0.06 lower (at the hands), the flourish and its last stitch lower by the same. Lab: 0 new, 12 findings; offline ALL PASS on both clients.

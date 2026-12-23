@@ -97,3 +97,11 @@ game's add), a crit or multicraft (the result carries them: a later idea), quali
 
 Built 2026-12-23 (Finish() with a QT table; Cooking and the blacksmith/cooking flourishes trimmed so an epic finish keeps the pool under 60; rays use CraftFlare). Run 31 shows each quality in the game.
 Built 2026-12-23 (the three-looks mock): Alchemy fog weaker; Cooking is rising heat (CraftFog squashed tall) with no ring, sizzle or steam; Leatherworking sews a wobbly sine seam with thumps, scraps and tan dust every fourth stitch. Run 34 shows them in the game.
+
+## Quality in the base look (planned 2026-12-23, mock only)
+
+Mock: Tools/craft-vision-quality-base-mock.html (A tint and gain, B halo, C motes, D a quiet blend).
+- Same rule for all ten looks, applied in `Update` around `look.draw`: a size and strength gain, a small tint toward the quality color, then the extras (halo from rare, motes from uncommon, a slow flare for legendary). Common stays as today.
+- Quality is only known at the end today (TRADE_SKILL_ITEM_CRAFTED_RESULT). At the start it could come from the recipe's output: `C_TradeSkillUI.GetRecipeOutputItemData(spellID)` exists on Forever. Not tried in game: the first run must log what it returns at CRAFT_BEGIN (and on retail and Classic Era, which may not have it; then the base stays as today).
+- Pool: extras add up to 8 pieces; alchemy peaks at 52 of 64 and leatherworking at 53, so the offline check pins the peak for the top quality.
+- Test: extend `craftvision.lua` (peak per quality), and the `looks` step of craftcast (one shot at legendary).

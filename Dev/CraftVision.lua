@@ -94,6 +94,7 @@ local function Ease(x) return x * x * (3 - 2 * x) end
 -- Each craft differs (craftVisionVary): its seed moves the scatter (Hash), its speed, mirror and colour turn
 -- are set per frame by Update (SEEDN, flipW, hueC, hueS) and applied by Stamp.
 local SEEDN, flipW, hueC, hueS = 0, nil, nil, nil
+local tintK, tintC = nil, nil -- (a nudge toward the item's quality colour, while the base look draws)
 local function Hash(n) -- (a steady scatter: the same n, the same number in one craft)
 	local x = sin((n + SEEDN) * 127.1 + 311.7) * 43758.5453
 	return x - floor(x)
@@ -130,6 +131,7 @@ local function Stamp(kind, r, g, b, x, y, size, a, rot, squash)
 			r * (0.299 - 0.3 * c + 1.25 * sn) + g * (0.587 - 0.588 * c - 1.05 * sn) + b * (0.114 + 0.886 * c - 0.203 * sn)
 		r, g, b = Clamp(r), Clamp(g), Clamp(b)
 	end
+	if tintK then r, g, b = r + (tintC[1] - r) * tintK, g + (tintC[2] - g) * tintK, b + (tintC[3] - b) * tintK end
 	-- (The file set only when this slot's last piece was another kind.)
 	if s.kind ~= kind then
 		s.kind = kind
@@ -577,6 +579,28 @@ local function Tier(item) -- (poor and common: the first; artifact and heirloom:
 	local q = (item and item.quality) or 3
 	return QT[max(1, min(5, q))]
 end
+-- The base look by the item's quality (mock: Tools/craft-vision-quality-base-mock.html, D): a little stronger and wider,
+-- a nudge of its colour, then a few motes from uncommon and a slow flare for legendary (no ring: the user, it reads as the finish's).
+-- Common is the look as it was. The quality is the recipe's output item, read at the start (nil: none of this).
+local QB = {
+	{ gain = 1, size = 1, tint = 0, motes = 0 },
+	{ gain = 1.04, size = 1, tint = 0.05, motes = 2 },
+	{ gain = 1.09, size = 1.03, tint = 0.08, motes = 4 },
+	{ gain = 1.15, size = 1.07, tint = 0.11, motes = 7 },
+	{ gain = 1.22, size = 1.12, tint = 0.14, motes = 8, rays = true },
+}
+local function QualityStep(q) return QB[max(1, min(5, q))] end
+local function QualityExtras(q, t, s, U, x, y)
+	local B, c = QB[max(1, min(5, q))], QT[max(1, min(5, q))].col
+	for i = 1, B.motes do
+		local ph = (t * 0.16 + Hash(i + 40)) % 1
+		local ang = Hash(i + 50) * 2 * pi + t * 0.35 * (i % 2 == 0 and -1 or 1)
+		local r = U * (0.1 + 0.09 * Hash(i + 60))
+		Stamp("star", c[1], c[2], c[3], x + cos(ang) * r, y + U * 0.02 + sin(ang) * r * 0.55 - ph * U * 0.1,
+			U * (0.02 + 0.012 * Hash(i + 70)), s * 0.7 * sin(ph * pi), 0)
+	end
+	if B.rays then Stamp("flare", c[1], c[2], c[3], x, y, U * 0.62, s * 0.12, t * 0.12) end
+end
 local function Finish(look, a, s, U, x, y, item)
 	local T = Tier(item)
 	local c, l, K, len = T.col, T.light, T.K, T.len
@@ -725,9 +749,22 @@ local function Update()
 	local look = LOOKS[run.look]
 	SEEDN, hueC, hueS = run.seed or 0, run.hueC, run.hueS
 	flipW = run.flip and 2 * x or nil
-	look.draw((endT and min(t, endT + 0.001) or t) * (run.spd or 1), s, U, x, y, run.len)
+	local tt = (endT and min(t, endT + 0.001) or t) * (run.spd or 1)
+	local q = run.q
+	if q then -- (the base look by the item's quality)
+		local B = QualityStep(q)
+		tintK, tintC = B.tint > 0 and B.tint or nil, QT[max(1, min(5, q))].col
+		look.draw(tt, s * B.gain, U * B.size, x, y, run.len)
+		tintK = nil
+	else
+		look.draw(tt, s, U, x, y, run.len)
+	end
 	if after > 0 and run.ok and finishOn then -- (the finish: the item rises, once)
 		Finish(run.look, after, strength, U, x, y, run.item)
+	end
+	if q then -- (the extras last: when the pool is full they are the pieces cut, never the look or its finish)
+		local ex = after > 0 and Clamp(1 - after / 0.4) or 1 -- (and they leave as the finish begins)
+		if ex > 0 then QualityExtras(q, tt, s * ex, U, x, y) end
 	end
 	HideAll(used + 1)
 	run.drawn = used
@@ -761,6 +798,17 @@ ns.CraftVisionLookOfSpell = LookOfSpell
 -- ---- the game's events ----
 local function Plain(v) return not (issecretvalue and issecretvalue(v)) end
 
+-- The quality (1 common ... 5 legendary) of what a recipe makes, or nil when the game gives no item for it.
+local function QualityOfRecipe(spell)
+	local T, C = _G.C_TradeSkillUI, _G.C_Item
+	local info = T and T.GetRecipeOutputItemData and T.GetRecipeOutputItemData(spell)
+	local id = type(info) == "table" and info.itemID
+	if id and Plain(id) and type(id) == "number" and C and C.GetItemQualityByID then
+		local q = C.GetItemQualityByID(id)
+		if type(q) == "number" and Plain(q) then return q end
+	end
+end
+
 local function OnEvent(_, event, a, _, c)
 	if event == "PLAYER_LOGIN" then
 		db = ns.GetDB()
@@ -771,7 +819,7 @@ local function OnEvent(_, event, a, _, c)
 		local look = LookOfSpell(a)
 			if not Has(look) or not ns.Setting(ShowKey(look)) then return end -- (this profession's tick is off)
 		Begin(look, DEFAULT_LEN)
-		if run then run.spell = a end
+		if run then run.spell, run.q = a, QualityOfRecipe(a) end
 		return
 	end
 	if event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then -- (what was made: its icon and quality for the finish; the first of several)
@@ -831,9 +879,11 @@ function ns.CraftVisionDemo(lookName, len, ok, hero, quality)
 	run.spell = nil
 	run.demoEnd = true
 	run.item = { icon = "Interface\\Icons\\" .. (DEMO_ICON[lookName] or "INV_Misc_QuestionMark"), quality = quality or 4 } -- (a sample item)
+	run.q = run.item.quality
 	-- (The end comes from a timer, as a cast's would from its event.)
+	local mine = run -- (only this demo's: an earlier demo's timer must not end the next one, q8cf's quality shots)
 	C_Timer.After(ok == false and len * 0.6 or len, function()
-		if run and not run.endAt then run.endAt, run.ok = GetTime(), ok ~= false end
+		if run == mine and not run.endAt then run.endAt, run.ok = GetTime(), ok ~= false end
 	end)
 	return true
 end
@@ -1055,7 +1105,7 @@ end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
 		ok = run and run.ok, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
-		item = run and run.item, seed = run and run.seed, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
+		item = run and run.item, q = run and run.q, seed = run and run.seed, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }
 end
 

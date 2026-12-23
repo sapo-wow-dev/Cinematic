@@ -110,6 +110,16 @@ ns.TestKit.Define({
 					ns.CraftVisionStop()
 				end
 				r:Verdict(not ns.CraftVisionState().running, "every look ends")
+				-- (The base look by item quality: the same look mid-craft at common, rare and legendary.)
+				local baseLook, baseN = ThisClientsLooks()[1], {}
+				for _, q in ipairs({ 1, 3, 5 }) do
+					ns.CraftVisionDemo(baseLook, 3.5, true, nil, q)
+					r:Shot(("Craft Vision: %s mid-craft at quality %d"):format(baseLook, q), { before = 1.8 })
+					baseN[q] = ns.CraftVisionState().drawn
+					r:Sleep(0.2)
+					ns.CraftVisionStop()
+				end
+				r:Verdict(baseN[5] > baseN[1], ("the base look draws more at legendary (%d) than at common (%d)"):format(baseN[5], baseN[1]))
 				-- (The finish by item quality: the same look, one demo per quality, 0.9 s after its end.)
 				local looks = ThisClientsLooks()
 				local ladder, prev = looks[1], 0
@@ -321,7 +331,7 @@ ns.TestKit.Define({
 				r:Set("craftVision", true)
 				r:Set("craftVisionHideCast", true)
 				-- (Craft Vision's own look while the craft runs: what it chose and drew; the cast bar's alpha with it.)
-				local shown, hidden, runningSeen, itemRead, iconSeen
+				local shown, hidden, runningSeen, itemRead, iconSeen, startQ, startSeen
 				local barBefore = (_G.PlayerCastingBarFrame or _G.CastingBarFrame or { GetAlpha = function() end }):GetAlpha()
 				local watch = CreateFrame("Frame")
 				watch:SetScript("OnUpdate", function()
@@ -330,6 +340,7 @@ ns.TestKit.Define({
 						shown = { look = st.look, drawn = st.drawn }
 					end
 					if st and st.item and not itemRead then itemRead = { icon = st.item.icon, quality = st.item.quality } end
+					if st and st.running and not startSeen then startSeen, startQ = true, st.q end -- (the quality the base look had at its first frame)
 					if st and st.running and st.iconShown then iconSeen = true end
 					local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
 					if bar and st and st.running then
@@ -379,6 +390,9 @@ ns.TestKit.Define({
 				r:Verdict(itemRead ~= nil, "the crafted item was read from the result (icon " .. tostring(itemRead and itemRead.icon) ..
 					", quality " .. tostring(itemRead and itemRead.quality) .. ")")
 				r:Verdict(iconSeen == true, "the item's icon showed in the finish")
+				-- (The base look by quality needs the recipe's item at the start: GetRecipeOutputItemData.)
+				r:Verdict(startQ ~= nil, "the recipe's item quality was known at the start of the craft: " .. tostring(startQ) ..
+					" (the made item's: " .. tostring(itemRead and itemRead.quality) .. ")")
 				local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
 				r:Verdict(runningSeen and hidden == true, "the cast bar was hidden while the look showed")
 				r:Verdict(bar and bar:GetAlpha() == barBefore and not ns.CraftVisionState().running,
