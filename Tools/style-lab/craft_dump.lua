@@ -63,13 +63,13 @@ local function R(v, n) local m = 10 ^ (n or 0) return math.floor(v * m + 0.5) / 
 -- The textures (a file and its piece of the sheet) get a number each; a frame is a
 -- list of pieces: { texture, r, g, b (0-255), alpha, rotation, width, height, x, y }.
 local TEX, texIndex = {}, {}
-local function TexOf(t)
+local function TexOf(t, icon)
 	local key = ("%s|%.4f|%.4f|%.4f|%.4f"):format(tostring(t.file), t.l, t.rt, t.tp, t.bt)
 	local i = texIndex[key]
 	if not i then
 		i = #TEX + 1
 		texIndex[key] = i
-		TEX[i] = { file = t.file, l = t.l, r = t.rt, t = t.tp, b = t.bt }
+		TEX[i] = { file = t.file, l = t.l, r = t.rt, t = t.tp, b = t.bt, icon = icon or nil }
 	end
 	return i - 1
 end
@@ -85,6 +85,7 @@ local FPS = 20
 local function RunLook(look, case)
 	local hero = { fx = Canvas(case.w, case.h), slots = {}, hy = case.hy, scale = case.scale }
 	local frames, peak, off = {}, 0, 0
+	math.randomseed(look:byte(1) * 31 + #look) -- (each craft differs: the same one here every build)
 	ns.CraftVisionStop()
 	Step(0.1)
 	ns.CraftVisionDemo(look, LEN, case.ok, hero)
@@ -102,6 +103,11 @@ local function RunLook(look, case)
 			end
 		end
 		peak = math.max(peak, #hero.slots)
+		-- (The item's icon: drawn plain, over the rest.)
+		local ic = hero.fx.craftIcon
+		if ic and ic.shown and ic.a > 0.01 and type(ic.file) == "string" then
+			pieces[#pieces + 1] = { TexOf(ic, true), 255, 255, 255, R(ic.a, 2), 0, R(ic.w, 1), R(ic.h, 1), R(ic.x, 1), R(ic.y, 1) }
+		end
 		frames[#frames + 1] = pieces
 		if not ns.CraftVisionState().running then ended = step break end
 	end

@@ -475,7 +475,7 @@ def craft_lab(client, update, only=None):
         f = t["file"]
         if f in assets or f in missing:
             continue
-        im = game_art(f)
+        im = ours(f) or game_art(f)  # (ours first: Textures/Craft*.tga; else the game's, from the export)
         if im is None:
             missing.append(f)
         else:
@@ -490,7 +490,7 @@ def craft_lab(client, update, only=None):
             for frame in runc["frames"]:
                 for p in frame:
                     t = tex[p[0]]
-                    if t["file"] not in dims:
+                    if t["file"] not in dims or t.get("icon"):
                         continue
                     w0, h0 = dims[t["file"]]
                     cw, ch = max(1.0, (t["r"] - t["l"]) * w0), max(1.0, (t["b"] - t["t"]) * h0)
@@ -509,7 +509,7 @@ def craft_lab(client, update, only=None):
         return base + crop
     rows = []
     for i, t in enumerate(tex):
-        if t["file"] not in dims:
+        if t["file"] not in dims or t.get("icon"):
             continue
         w0, h0 = dims[t["file"]]
         cw, ch = round((t["r"] - t["l"]) * w0), round((t["b"] - t["t"]) * h0)
@@ -528,11 +528,12 @@ def craft_lab(client, update, only=None):
             for frame in runc["frames"]:
                 for p in frame:
                     t = tex[p[0]]
-                    if t["file"] not in dims:
+                    if t["file"] not in dims or t.get("icon"):
                         continue
                     w0, h0 = dims[t["file"]]
                     cw, ch = max(1.0, (t["r"] - t["l"]) * w0), max(1.0, (t["b"] - t["t"]) * h0)
-                    if max(p[6] / cw, p[7] / ch) > 2 and (case, p[0]) not in seen:
+                    # (CraftGlow and CraftFog are smooth gradients: blowing them up costs nothing.)
+                    if max(p[6] / cw, p[7] / ch) > 2 and (case, p[0]) not in seen and "CraftGlow" not in t["file"] and "CraftFog" not in t["file"]:
                         seen.add((case, p[0]))
                         finds.append((look["id"], case, "soft art", tname(p[0]),
                                       "drawn up to %.1fx its pixels" % top[case][p[0]][0]))

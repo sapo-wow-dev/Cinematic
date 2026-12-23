@@ -74,3 +74,26 @@ game's textures, to Tools/style-lab/out/). Four ideas, each a switch in the mock
    Earthen 8FX_Basic_Spark_Sheet.
 Open: the quality and item come from TRADE_SKILL_ITEM_CRAFTED_RESULT (untested: probe), Glues textures on retail and
 Classic Era (probe a texture by path), the offline lab (Dev/CraftVision.lua's own looks drawn with these textures).
+
+## Finish by item quality (2026-12-23, the user: more rings and effects the higher the quality)
+Mock: Tools/craft-vision-quality-mock.html (`python -I Tools/craft-vision-polish-build.py` writes it to
+Tools/style-lab/out/). Today's finish takes only its colour and size from the quality (an epic gets a second ring).
+Plan: five steps, all from the quality `TRADE_SKILL_ITEM_CRAFTED_RESULT` already gives us (C_Item.GetItemQualityByID):
+| | Common | Uncommon | Rare | Epic | Legendary |
+| rings | 1 | 2 | 2 | 3 | 4 |
+| flare | - | small | yes | yes | big |
+| turning rays | - | - | - | 1 | 2 (counter-turning) |
+| orbiting motes / twinkles | - | 4 twinkles | 8 motes | 8 motes + 5 twinkles | 10 + 6 |
+| ground ring | - | - | yes | yes | yes + wide shockwave |
+| embers (out and sideways) | - | - | - | - | 8 |
+| pulsing halo round the item | - | - | - | - | yes |
+| finish length (s) | 2.0 | 2.2 | 2.6 | 3.0 | 3.6 |
+Build: `Finish()` in Dev/CraftVision.lua gets a table per quality instead of `QCOL`/`QSIZE` + one `q >= 4` branch;
+`FINISH_LEN` becomes per quality (the stop condition reads it). No new setting (the Finish switch covers it); no new
+textures (ringedge-like `CraftRing`, `CraftFlare`, `burst`, `star`, `CraftStreak`). Nothing rises in a column.
+Cost: up to about 44 pieces at the legendary peak, only while its finish shows (pool cap 64; the look underneath has
+faded by then). Open: how the real finish reads on a bright background (the mock's screen blend is kinder than the
+game's add), a crit or multicraft (the result carries them: a later idea), quality 6+ (artifact, heirloom) = legendary.
+
+Built 2026-12-23 (Finish() with a QT table; Cooking and the blacksmith/cooking flourishes trimmed so an epic finish keeps the pool under 60; rays use CraftFlare). Run 31 shows each quality in the game.
+Built 2026-12-23 (the three-looks mock): Alchemy fog weaker; Cooking is rising heat (CraftFog squashed tall) with no ring, sizzle or steam; Leatherworking sews a wobbly sine seam with thumps, scraps and tan dust every fourth stitch. Run 34 shows them in the game.

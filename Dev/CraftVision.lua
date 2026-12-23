@@ -28,6 +28,7 @@ DEFAULTS.craftVisionStrength = 0.8 -- how bright
 DEFAULTS.craftVisionNudge = 0     -- the spot moved down (+) or up (-), a share of the screen's height
 DEFAULTS.craftVisionFinish = true -- the ring, burst and flash when a craft is done
 DEFAULTS.craftVisionHideCast = false -- your cast bar hidden while a craft shows
+DEFAULTS.craftVisionVary = true   -- each craft differs a little (speed, mirror, colour, scatter)
 
 local ART = "Interface\\Cooldown\\"
 local RUNES = "Interface\\Artifacts\\ArtifactRunes"
@@ -35,8 +36,16 @@ local RUNES = "Interface\\Artifacts\\ArtifactRunes"
 -- piece as shares of the sheet, then its height over its width.
 local SWIRL = "Interface\\Animations\\PowerSwirlAnimation" -- 512 x 512: rings, stars, two spirals
 local CASTFX = "Interface\\CastingBar\\UICastingBarFX"     -- 1024 x 512: soft gold ribbons
+-- Ours (Textures/Craft*.tga, Tools/craft-textures.py): the game's 128 px ring, star and burst were drawn up to 8
+-- times their size (the Craft Vision lab, build.py --craft): a sharp ring, a smooth glow, a flare and a spark's tail.
+local OURS = ns.TEXTURES or "Interface\\AddOns\\Cinematic\\Textures\\"
 local KINDS = {
-	star = { ART .. "star4" }, burst = { ART .. "starburst" }, ping = { ART .. "ping4" },
+	star = { ART .. "star4" }, burst = { ART .. "starburst" }, ping = { OURS .. "CraftRing" },
+	glow = { OURS .. "CraftGlow" }, flare = { OURS .. "CraftFlare" },
+	dial0 = { OURS .. "CraftDial0" }, dial1 = { OURS .. "CraftDial1" },
+	fog0 = { OURS .. "CraftFog0" }, fog1 = { OURS .. "CraftFog1" },
+	streak = { OURS .. "CraftStreak", 0, 1, 0, 1, 0.25 }, -- (the head to the right: turn it along its way)
+	stitch = { OURS .. "CraftStitch", 0, 1, 0, 1, 0.25 }, -- (a short dash of thread, the same at both ends)
 	spiral = { SWIRL, 145 / 512, 275 / 512, 140 / 512, 255 / 512, 115 / 130 },
 	soft = { SWIRL, 15 / 512, 120 / 512, 165 / 512, 270 / 512, 1 },
 	wisp = { CASTFX, 5 / 1024, 480 / 1024, 245 / 512, 485 / 512, 240 / 475 },
@@ -79,11 +88,14 @@ end
 local function ShowKey(look) return "craftVisionShow_" .. look end
 for _, look in ipairs(ORDER) do DEFAULTS[ShowKey(look)] = true end
 
-local sin, cos, floor, min, max, pi = math.sin, math.cos, math.floor, math.min, math.max, math.pi
+local sin, cos, floor, min, max, pi, atan2 = math.sin, math.cos, math.floor, math.min, math.max, math.pi, math.atan2
 local function Clamp(x) return x < 0 and 0 or x > 1 and 1 or x end
 local function Ease(x) return x * x * (3 - 2 * x) end
-local function Hash(n) -- (a steady scatter: the same n, the same number)
-	local x = sin(n * 127.1 + 311.7) * 43758.5453
+-- Each craft differs (craftVisionVary): its seed moves the scatter (Hash), its speed, mirror and colour turn
+-- are set per frame by Update (SEEDN, flipW, hueC, hueS) and applied by Stamp.
+local SEEDN, flipW, hueC, hueS = 0, nil, nil, nil
+local function Hash(n) -- (a steady scatter: the same n, the same number in one craft)
+	local x = sin((n + SEEDN) * 127.1 + 311.7) * 43758.5453
 	return x - floor(x)
 end
 
@@ -110,6 +122,14 @@ local function Stamp(kind, r, g, b, x, y, size, a, rot, squash)
 	if a <= 0.01 or size < 1 or used >= POOL then return end
 	used = used + 1
 	local s = Slot(used)
+	if flipW then x, rot = flipW - x, -(rot or 0) end -- (this craft mirrored)
+	if hueC then -- (this craft's colour turned: a rotation about grey)
+		local c, sn = hueC, hueS
+		r, g, b = r * (0.299 + 0.701 * c + 0.168 * sn) + g * (0.587 - 0.587 * c + 0.33 * sn) + b * (0.114 - 0.114 * c - 0.497 * sn),
+			r * (0.299 - 0.299 * c - 0.328 * sn) + g * (0.587 + 0.413 * c + 0.035 * sn) + b * (0.114 - 0.114 * c + 0.292 * sn),
+			r * (0.299 - 0.3 * c + 1.25 * sn) + g * (0.587 - 0.588 * c - 1.05 * sn) + b * (0.114 + 0.886 * c - 0.203 * sn)
+		r, g, b = Clamp(r), Clamp(g), Clamp(b)
+	end
 	-- (The file set only when this slot's last piece was another kind.)
 	if s.kind ~= kind then
 		s.kind = kind
@@ -132,8 +152,8 @@ local function Stamp(kind, r, g, b, x, y, size, a, rot, squash)
 	s:SetPoint("CENTER", cv, "TOPLEFT", x, -y)
 	s:Show()
 end
-local function Glow(r, g, b, x, y, radius, a) -- (a soft blob: the star's core, big and faint)
-	Stamp("star", r, g, b, x, y, radius * 2.2, a * 0.7, 0)
+local function Glow(r, g, b, x, y, radius, a) -- (a soft blob: big and faint, no shape)
+	Stamp("glow", r, g, b, x, y, radius * 2, a, 0)
 end
 
 -- ---- the looks: each draws one frame at time t (seconds), s = strength now ----
@@ -144,11 +164,16 @@ LOOKS.alchemy = { col = { 0.59, 0.94, 0.42 }, draw = function(t, s, U, x, y)
 	Glow(0.55, 0.94, 0.42, x, y, U * 0.2, 0.3 * s * (0.8 + 0.2 * sin(t * 5)))
 	Stamp("spiral", 0.59, 0.94, 0.42, x, y - U * 0.02, U * 0.2, s * 0.7, t * 1.4) -- (two spirals turning against each other)
 	Stamp("spiral", 0.78, 1, 0.67, x, y - U * 0.02, U * 0.12, s * 0.5, -t * 2.1)
-	for k = 0, 3 do
-		local ph = (t * 0.45 + k / 4) % 1
-		Stamp("ping", 0.59, 0.94, 0.42, x, y + U * 0.02, U * (0.08 + ph * 0.5), s * (1 - ph) * 1.2, 0, 0.4)
+	-- (a low carpet of fog round the feet that breathes in and out, a glow under it, both faint: Tools/craft-vision-alchemy-fog-mock.html D3, weaker still in craft-vision-three-looks-mock.html)
+	local br = 0.8 + 0.2 * sin(t * 1.3)
+	Glow(0.43, 0.86, 0.35, x, y + U * 0.16, U * 0.4, 0.25 * s * br)
+	for i = 0, 6 do
+		local ang = i / 7 * 2 * pi + t * (i % 2 == 1 and 0.12 or -0.1)
+		local rx = U * (0.12 + 0.06 * sin(t * 0.6 + i))
+		Stamp(i % 2 == 0 and "fog0" or "fog1", 0.51, 0.88, 0.41, x + cos(ang) * rx * 1.6, y + U * 0.18 + sin(ang) * rx * 0.25,
+			U * (0.5 + 0.1 * Hash(i)), s * 0.6 * br * (0.8 + 0.2 * sin(t + i)), Hash(i) * 2 * pi + t * 0.04, 0.42)
 	end
-	for i = 0, 11 do -- (bubbles: small rings rising)
+	for i = 0, 7 do -- (bubbles: small rings rising)
 		local life = 2.2
 		local ph = (t / life + Hash(i)) % 1
 		local cyc = floor(t / life + Hash(i))
@@ -158,24 +183,21 @@ LOOKS.alchemy = { col = { 0.59, 0.94, 0.42 }, draw = function(t, s, U, x, y)
 end, finish = { 0.59, 0.94, 0.42 } }
 
 LOOKS.cooking = { col = { 1, 0.67, 0.31 }, draw = function(t, s, U, x, y)
-	Glow(1, 0.59, 0.24, x, y + U * 0.02, U * 0.26, 0.7 * s * (0.85 + 0.15 * sin(t * 9)))
-	for i = 0, 9 do -- (steam: gold ribbons (the first five) and soft pale blobs drifting up)
-		local life = 3
-		local ph = (t / life + Hash(i)) % 1
-		local cyc = floor(t / life + Hash(i))
-		local sx = x + (Hash(i * 5 + cyc) - 0.5) * U * 0.1 + sin(ph * 5 + i) * U * 0.04 * ph
-		if i < 5 then
-			Stamp("wisp", 0.92, 0.92, 0.88, sx, y - ph * U * 0.38, U * (0.1 + 0.1 * ph), s * 0.35 * sin(ph * pi), sin(ph * 4 + i) * 0.1)
-		else
-			Glow(0.92, 0.92, 0.9, sx, y - ph * U * 0.38, U * (0.05 + 0.08 * ph), s * 0.45 * sin(ph * pi))
-		end
+	-- (heat rising off the fire: tall faint warm puffs lift, sway and thin out, a dim glow under, a few embers:
+	-- Tools/craft-vision-three-looks-mock.html, C1; run q1022 showed softer still too faint)
+	Glow(1, 0.51, 0.18, x, y + U * 0.06, U * 0.28, 0.35 * s * (0.85 + 0.15 * sin(t * 8)))
+	for i = 0, 7 do
+		local life = 2.2 + Hash(i) * 1.1
+		local ph = (t / life + Hash(i + 7)) % 1
+		local cyc = floor(t / life + Hash(i + 7))
+		local px = x + (Hash(i * 3 + cyc) - 0.5) * U * 0.17 + sin(ph * 7 + i * 2) * U * 0.025 * ph
+		Stamp(i % 2 == 0 and "fog0" or "fog1", 1, 0.67, 0.35, px, y + U * 0.07 - ph * U * 0.24, U * (0.15 + ph * 0.1),
+			s * 0.7 * sin(ph * pi) ^ 0.7, 0, 2)
 	end
-	for i = 0, 11 do -- (embers)
-		local life = 1.5
-		local ph = (t / life + Hash(i + 40)) % 1
-		local cyc = floor(t / life + Hash(i + 40))
-		Stamp("star", 1, 0.67, 0.27, x + (Hash(i + cyc * 7) - 0.5) * U * 0.12 + sin(ph * 6 + i) * 6, y - ph * U * 0.22,
-			U * 0.06 * (1 - ph * 0.5), s * (1 - ph) * (0.7 + 0.3 * sin(t * 20 + i)), 0)
+	for i = 0, 2 do
+		local ph = (t * 0.5 + i / 3) % 1
+		Stamp("star", 1, 0.78, 0.43, x + (Hash(i + 60) - 0.5) * U * 0.2 + sin(ph * 6 + i) * U * 0.02, y + U * 0.05 - ph * U * 0.3,
+			U * 0.014, s * 0.7 * sin(ph * pi), 0)
 	end
 end, finish = { 1, 0.67, 0.31 } }
 
@@ -186,17 +208,25 @@ LOOKS.blacksmithing = { col = { 1, 0.55, 0.24 }, draw = function(t, s, U, x, y)
 	for b = max(0, n - 1), n do
 		local age = t - b * beat
 		if age >= 0 and age <= 0.9 then
-			if age < 0.5 then
-				local q = 1 - age / 0.5
-				Stamp("dust", 1, 0.84, 0.59, x, y - U * 0.04, U * 0.32, min(1, q * s * 1.6), 0) -- (gold specks thrown up)
-				Stamp("burst", 1, 0.78, 0.47, x, y, U * (0.12 + age * 0.7), q * s, Hash(b) * 6)
-				Stamp("star", 1, 0.94, 0.82, x, y, U * 0.22 * q, q * s, 0)
+			local q = age / 0.9
+			if age < 0.25 then -- (the strike: a flash and a turning burst)
+				local f = 1 - age / 0.25
+				Stamp("burst", 1, 0.78, 0.47, x, y, U * (0.1 + age * 0.9), f * s, Hash(b) * 6)
+				Stamp("star", 1, 0.94, 0.82, x, y, U * 0.2 * f, f * s, 0)
 			end
-			for i = 0, 11 do -- (sparks flying up and falling)
-				local ang = -pi / 2 + (Hash(i + b * 31) - 0.5) * 2.6
-				local sp = U * (0.25 + 0.4 * Hash(i + b * 7))
-				Stamp("star", 1, 0.6 + Hash(i) * 0.3, 0.3, x + cos(ang) * sp * age, y + sin(ang) * sp * age + U * 0.7 * age * age,
-					U * 0.026, s * (1 - age / 0.9), 0)
+			-- the shockwave: a ring spreading round the hands, a second behind it, a flat one along the ground
+			Stamp("ping", 1, 0.7, 0.35, x, y, U * (0.06 + q * 0.5), (1 - q) * (1 - q) * s * 1.6, 0)
+			if q > 0.12 then
+				local q2 = (q - 0.12) / 0.88
+				Stamp("ping", 1, 0.85, 0.6, x, y, U * (0.05 + q2 * 0.42), (1 - q2) * s * 0.9, 0)
+			end
+			Stamp("ping", 1, 0.6, 0.28, x, y + U * 0.1, U * (0.08 + q * 0.8), (1 - q) * s * 1.4, 0, 0.3)
+			for i = 0, 9 do -- (sparks thrown outward all round, a little weight: no column)
+				local ang = Hash(i + b * 31) * 2 * pi
+				local sp = U * (0.22 + 0.3 * Hash(i + b * 7))
+				local vx, vy = cos(ang) * sp, sin(ang) * sp * 0.7
+				Stamp("streak", 1, 0.6 + Hash(i) * 0.3, 0.3, x + vx * age, y + vy * age + U * 0.15 * age * age,
+					U * 0.06, s * (1 - q), atan2(-(vy + U * 0.3 * age), vx))
 			end
 		end
 	end
@@ -245,13 +275,10 @@ LOOKS.engineering = { col = { 0.51, 0.82, 1 }, draw = function(t, s, U, x, y)
 	y = y - U * 0.03
 	local R = U * 0.13 * (0.75 + 0.25 * s)
 	Glow(0.43, 0.75, 1, x, y, U * 0.16, 0.14 * s)
-	Stamp("ping", 0.51, 0.82, 1, x, y, R * 2.6, s * 0.9, 0, 0.62)
-	Stamp("ping", 0.51, 0.82, 1, x, y, R * 1.8, s * 0.7, 0, 0.62)
-	Stamp("spiral", 0.59, 0.84, 1, x, y - U * 0.01, R * 1.3, s * 0.9, t * 0.9) -- (a spiral turning in the dial; not squashed: a turning squashed piece smears)
-	for i = 0, 15 do -- (dial ticks: small stars round the ring, turning)
-		local a = i / 16 * pi * 2 + t * 0.35
-		Stamp("star", 0.75, 0.92, 1, x + cos(a) * R * 1.3, y + sin(a) * R * 1.3 * 0.62, U * (i % 4 == 0 and 0.03 or 0.018), s * 0.8, 0)
-	end
+	-- (two dials face on, turning against each other the whole craft: a flat turning piece would smear)
+	Stamp("dial0", 0.51, 0.82, 1, x, y, R * 3, s * 0.9, t * 0.45)
+	Stamp("dial1", 0.67, 0.88, 1, x, y, R * 2.1, s * 0.85, -t * 0.7)
+	Stamp("spiral", 0.59, 0.84, 1, x, y - U * 0.01, R * 1.3, s * 0.9, t * 0.9) -- (a spiral turning inside)
 	local b = floor(t * 9) -- (weld flashes, now and then)
 	if Hash(b) > 0.55 then
 		local f = 1 - (t * 9) % 1
@@ -283,7 +310,7 @@ LOOKS.tailoring = { col = { 1, 0.78, 0.59 }, draw = function(t, s, U, x, y, len)
 	for k = 0, 3 do -- (cloth: soft ribbons drifting up, pink and teal)
 		local ph = (t * 0.16 + k / 4) % 1
 		local c = k % 2 == 1 and { 1, 0.67, 0.78 } or { 0.67, 0.88, 0.84 }
-		Stamp("wisp", c[1], c[2], c[3], x + sin(t * 0.8 + k * 2) * U * 0.02, y - U * 0.02 - ph * U * 0.26, U * 0.3,
+		Stamp("wisp", c[1], c[2], c[3], x + sin(t * 0.8 + k * 2) * U * 0.02, y + U * 0.03 - ph * U * 0.17, U * 0.3,
 			s * 0.5 * sin(ph * pi), sin(t * 1.1 + k) * 0.05)
 	end
 	local n = 36
@@ -291,7 +318,7 @@ LOOKS.tailoring = { col = { 1, 0.78, 0.59 }, draw = function(t, s, U, x, y, len)
 	local seg = floor(n * prog)
 	local function Pt(i)
 		local u = i / n
-		return x - U * 0.15 + u * U * 0.3, y - U * 0.07 + sin(u * pi * 3) * U * 0.025
+		return x - U * 0.15 + u * U * 0.3, y - U * 0.01 + sin(u * pi * 3) * U * 0.025
 	end
 	for i = 0, seg - 1, 2 do -- (the stitch line, sewn so far: small stars in a row)
 		local ax, ay = Pt(i)
@@ -302,30 +329,75 @@ LOOKS.tailoring = { col = { 1, 0.78, 0.59 }, draw = function(t, s, U, x, y, len)
 	Stamp("star", 1, 0.96, 0.78, nx, ny - lift, U * 0.09, s, t * 2) -- (the needle's glint)
 end, finish = { 1, 0.78, 0.59 } }
 
-LOOKS.leatherworking = { col = { 0.82, 0.59, 0.35 }, draw = function(t, s, U, x, y, len)
-	local beat = 0.7
-	local n = floor(t / beat)
-	Glow(0.78, 0.5, 0.24, x, y, U * 0.17, 0.2 * s)
-	local holes = min(14, floor(Clamp(t / max(1, len)) * 13) + 2)
-	for i = 0, holes - 1 do -- (the awl's holes of a saddle stitch, one more as the craft goes on)
-		local u = i / 13
-		Stamp("star", 1, 0.84, 0.59, x - U * 0.13 + u * U * 0.26, y - U * 0.06 + sin(u * 3) * U * 0.012, U * 0.04,
-			s * (0.8 + 0.2 * sin(t * 4 + i)), 0)
+-- One seam of thread, sewn left to right along a wobbly sine path, every fourth stitch a thump with scraps and dust that
+-- rolls out low (Tools/craft-vision-three-looks-mock.html: L3, wobbly seam W4 with its angles fixed, dust A).
+local SEAM_N, SEAM_AMP, SEAM_JIT = 13, 0.018, 0.014
+local function Seam(i, U, x, y) -- (stitch i, or the needle between two: its x, y and how the curve leans there)
+	local a = i / (SEAM_N - 1) * 2 * pi + Hash(77) * 2 * pi
+	local k = floor(i)
+	return x + (i / (SEAM_N - 1) - 0.5) * U * 0.5 + (Hash(k * 7 + 80) - 0.5) * SEAM_JIT * U * 0.6,
+		y + U * 0.01 + sin(a) * SEAM_AMP * U + (Hash(k * 11 + 81) - 0.5) * SEAM_JIT * U,
+		atan2(cos(a) * SEAM_AMP * 4 * pi, 1)
+end
+local function Thump(age, s, U, x, y) -- (a flat ring on the ground and a flash)
+	if age < 0 or age > 0.7 then return end
+	local q = age / 0.7
+	Stamp("ping", 0.88, 0.63, 0.35, x, y + U * 0.1, U * (0.1 + q * 0.34), min(1, (1 - q) * s * 1.6), 0, 0.35)
+	if age < 0.14 then
+		local f = 1 - age / 0.14
+		Stamp("burst", 1, 0.86, 0.63, x, y + U * 0.01, U * (0.14 * f + 0.02), s * f, 0)
 	end
-	for b = max(0, n - 1), n do -- (a punch every beat: a flash, a ring on the ground and brown dust)
-		local age = t - b * beat
-		if age >= 0 and age <= 0.7 then
-			local q = age / 0.7
-			Stamp("ping", 0.86, 0.59, 0.31, x, y + U * 0.1, U * (0.08 + q * 0.3), min(1, (1 - q) * s * 1.8), 0, 0.35)
-			Stamp("dust", 1, 0.84, 0.59, x, y + U * 0.02 - q * U * 0.08, U * 0.4, min(1, s * 1.6 * (1 - q)), 0) -- (gold dust)
-			for i = 0, 4 do
-				Glow(0.84, 0.63, 0.39, x + (i - 2) * U * 0.04 * (1 + q * 2), y + U * 0.1 - q * U * 0.06, U * (0.025 + 0.04 * q),
-					s * 0.5 * (1 - q))
-			end
-			if age < 0.15 then
-				local f = 1 - age / 0.15
-				Stamp("burst", 1, 0.86, 0.63, x, y - U * 0.02, U * 0.1 * f + 4, s * f * 0.9, 0)
-			end
+end
+local function Scraps(age, s, U, x, y, seed) -- (five bits of leather thrown up in arcs)
+	if age < 0 or age > 0.8 then return end
+	local q = age / 0.8
+	for i = 0, 4 do
+		local a = -pi / 2 + (Hash(i + seed) - 0.5) * 2
+		local v = U * (0.14 + 0.12 * Hash(i * 3 + seed)) * q * 1.2
+		Stamp("streak", 0.92, 0.73, 0.45, x + cos(a) * v, y + U * 0.02 + sin(a) * v + q * q * U * 0.16, U * 0.08, s * (1 - q) * 1.4,
+			-(a + q * 8 * (Hash(i + seed) > 0.5 and 1 or -1)))
+	end
+end
+local function Dust(age, s, U, x, y) -- (smooth tan puffs roll out low to each side, grow and thin away)
+	if age < 0 or age > 1.3 then return end
+	local q = age / 1.3
+	local al = s * (1 - q) ^ 0.9 * 1.4
+	for i = 0, 7 do
+		local k, j = i % 2 == 1 and -1 or 1, floor(i / 2)
+		Stamp(i % 2 == 0 and "fog0" or "fog1", 0.86, 0.72, 0.52, x + k * U * (0.07 + q * (0.12 + 0.05 * j)),
+			y + U * 0.085 - sin(q * pi) * U * 0.03 - j * U * 0.008, U * (0.24 + q * 0.24) * (0.85 + 0.3 * Hash(i)),
+			al * (1 - j * 0.15), Hash(i) * 2 * pi + q * k, 0.55)
+	end
+end
+LOOKS.leatherworking = { col = { 0.82, 0.59, 0.35 }, draw = function(t, s, U, x, y, len)
+	Glow(0.78, 0.5, 0.24, x, y, U * 0.2, 0.2 * s)
+	local span = max(1, len) * 0.78 -- (the seam is done a little before the craft is)
+	local prog = Clamp(t / span)
+	local shown = floor(prog * SEAM_N)
+	for i = 0, shown - 1 do -- (a stitch pops in as the needle passes)
+		local sx, sy, sl = Seam(i, U, x, y)
+		local pop = 1 + (1 - Clamp((prog * SEAM_N - i) * 2)) * 0.5
+		Stamp("stitch", 1, 0.9, 0.7, sx, sy, U * 0.09 * pop, s * 1.1, 0.75 - max(-0.3, min(0.3, sl * 0.7)) - (Hash(i + 5) - 0.5) * 0.1)
+	end
+	if prog < 1 and shown > 0 then -- (the needle's glint rides the same curve)
+		local sx, sy, sl = Seam(min(SEAM_N - 1, prog * SEAM_N), U, x, y)
+		Stamp("star", 1, 0.94, 0.78, sx + U * 0.01, sy - U * 0.012, U * 0.08, s * 0.95, t * 3)
+		Glow(1, 0.86, 0.59, sx, sy, U * 0.08, s * 0.7)
+		Stamp("streak", 1, 0.9, 0.67, sx - U * 0.03, sy + U * 0.006, U * 0.06, s * 0.6, 0.3 - sl)
+	end
+	local pt = t - span
+	if pt > 0 and pt < 0.35 then -- (the thread pulls tight: a flash along the seam)
+		local q = pt / 0.35
+		Stamp("flare", 1, 0.9, 0.67, x, y + U * 0.01, U * 0.4 * (0.6 + q * 0.4), s * (1 - q) * 0.9, 0, 0.35)
+	end
+	local per = span / SEAM_N * 4 -- (every fourth stitch: a thump, scraps and dust; the last two still settling)
+	local k = floor(t / per)
+	for b = max(0, k - 2), k do
+		if b * per < span then
+			local age = t - b * per
+			Thump(age, s * 0.9, U, x, y)
+			Scraps(age, s, U, x, y, b * 11 + 90)
+			Dust(age, s, U, x, y)
 		end
 	end
 end, finish = { 0.82, 0.59, 0.35 } }
@@ -352,6 +424,232 @@ LOOKS.firstaid = { col = { 0.92, 0.92, 0.88 }, draw = function(t, s, U, x, y)
 			U * 0.08 * sin(ph * pi), s, ph)
 	end
 end, finish = { 0.78, 1, 0.78 } }
+
+-- ---- the finish: the item rises out of the hands, a flourish of the profession's own ----
+-- (Mock: Tools/craft-vision-polish-mock.html. The item comes with TRADE_SKILL_ITEM_CRAFTED_RESULT.)
+local DEMO_ICON = { alchemy = "INV_Potion_54", cooking = "INV_Misc_Food_15", blacksmithing = "INV_Sword_04",
+	enchanting = "INV_Enchant_EssenceMagicLarge", jewelcrafting = "INV_Jewelry_Ring_03", engineering = "INV_Gizmo_01",
+	inscription = "INV_Scroll_03", tailoring = "INV_Chest_Cloth_21", leatherworking = "INV_Chest_Leather_01",
+	firstaid = "INV_Misc_Bandage_15" }
+-- (Each look's own flourish: a = seconds since the end, s = strength; x, y the hands, U the screen's height.)
+local FLOURISH = {}
+function FLOURISH.alchemy(a, s, U, x, y) -- (bubbles pop outward, the liquid ripples)
+	for i = 0, 9 do
+		local v = Clamp(a / 1.2 - Hash(i + 3) * 0.2)
+		if v > 0 and v < 1 then
+			local ang, sp = Hash(i + 1) * 2 * pi, U * (0.1 + 0.16 * Hash(i + 2))
+			Stamp("ping", 0.8, 1, 0.75, x + cos(ang) * sp * v, y - U * 0.05 + sin(ang) * sp * v * 0.75 - v * U * 0.05,
+				U * (0.014 + 0.02 * Hash(i + 4)) * (1 + v), (1 - v) * s, 0)
+		end
+	end
+	local u = Clamp(a / 1.4)
+	Stamp("ping", 0.59, 0.94, 0.42, x, y + U * 0.09, U * (0.1 + u * 0.4), (1 - u) * s, 0, 0.32)
+end
+function FLOURISH.cooking(a, s, U, x, y) -- (a puff of steam and a last sizzle)
+	for i = 0, 3 do
+		local v = Clamp(a / 1.6 - i * 0.06)
+		Stamp("wisp", 0.96, 0.94, 0.9, x + (i - 2) * U * 0.03, y - U * 0.04 - v * U * 0.12, U * (0.09 + 0.1 * v),
+			s * 0.5 * sin(v * pi), (i - 2) * 0.1)
+	end
+	for i = 0, 5 do
+		local v = Clamp(a / 0.9 - Hash(i + 5) * 0.2)
+		if v > 0 and v < 1 then
+			local ang, d = -pi / 2 + (Hash(i + 6) - 0.5) * 2, U * 0.12 * v
+			Stamp("streak", 1, 0.8, 0.47, x + cos(ang) * d, y + sin(ang) * d + v * v * U * 0.04, U * 0.07, (1 - v) * s, -ang)
+		end
+	end
+end
+function FLOURISH.blacksmithing(a, s, U, x, y) -- (a shower of sparks with weight)
+	for i = 0, 11 do
+		local v = Clamp(a / 1.5 - Hash(i + 7) * 0.12)
+		if v > 0 and v < 1 then
+			local ang, sp = -pi / 2 + (Hash(i + 8) - 0.5) * 2.4, U * (0.22 + 0.3 * Hash(i + 9))
+			local vx, vy = cos(ang) * sp, sin(ang) * sp + U * 0.54 * v
+			Stamp("streak", 1, 0.75, 0.4, x + cos(ang) * sp * v, y - U * 0.03 + sin(ang) * sp * v + U * 0.27 * v * v,
+				U * 0.075 * (1 - v * 0.4), (1 - v) * s, atan2(-vy, vx))
+		end
+	end
+	local u = Clamp(a / 1.4)
+	Stamp("burst", 1, 0.78, 0.47, x, y, U * (0.1 + u * 0.35), (1 - u) * s, u * 2)
+end
+function FLOURISH.enchanting(a, s, U, x, y) -- (the runes pull in, then a column of light)
+	for i = 0, 9 do
+		local ang, v = i / 10 * 2 * pi + a * 0.8, Clamp(a / 0.9)
+		local rr = U * 0.16 * (1 - Ease(v))
+		Stamp(i, 0.78, 0.59, 1, x + cos(ang) * rr, y - U * 0.04 + sin(ang) * rr * 0.45, U * 0.06 * (1 - v * 0.4), s * (1 - v) * 0.9, 0)
+	end
+	local col = Clamp((a - 0.5) / 0.5) * Clamp(1 - (a - 0.9) / 1.2)
+	if col > 0 then Stamp("glow", 0.75, 0.55, 1, x, y - U * 0.2, U * 0.12, col * 0.6 * s, 0, 4) end
+end
+function FLOURISH.jewelcrafting(a, s, U, x, y) -- (a glint sweeps across, facets twinkle)
+	local v = Clamp(a / 1.1)
+	Stamp("flare", 1, 0.98, 0.92, x - U * 0.12 + v * U * 0.24, y - U * 0.06, U * 0.2, sin(v * pi) * s, 0)
+	local cols = { { 1, 0.47, 0.59 }, { 0.47, 0.82, 1 }, { 0.55, 1, 0.7 }, { 1, 0.92, 0.51 } }
+	for i = 0, 7 do
+		local w = Clamp(a / 1.4 - Hash(i + 11) * 0.3)
+		if w > 0 and w < 1 then
+			local c = cols[i % 4 + 1]
+			Stamp("star", c[1], c[2], c[3], x + (Hash(i + 12) - 0.5) * U * 0.26, y - U * 0.08 + (Hash(i + 13) - 0.5) * U * 0.18,
+				U * 0.05 * sin(w * pi), s, w * 2)
+		end
+	end
+end
+function FLOURISH.engineering(a, s, U, x, y) -- (two dials click into place, a blue pulse)
+	for k = 0, 1 do -- (the two dials click round against each other and settle)
+		local v = Clamp(a / 0.8)
+		Stamp(k == 0 and "dial0" or "dial1", 0.59, 0.84, 1, x, y - U * 0.03, U * (0.34 - k * 0.12) * (1.2 - Ease(v) * 0.2), (1 - Clamp(a / 1.6)) * s,
+			floor(a * 6) * 0.26 * (k == 1 and -1 or 1))
+	end
+	for i = 0, 5 do
+		local v = Clamp(a / 0.5 - i * 0.05)
+		if v > 0 and v < 1 then
+			Stamp("star", 0.88, 0.96, 1, x + (Hash(i + 14) - 0.5) * U * 0.2, y - U * 0.05 + (Hash(i + 15) - 0.5) * U * 0.1,
+				U * 0.05 * (1 - v), s, 0)
+		end
+	end
+end
+function FLOURISH.inscription(a, s, U, x, y) -- (the glyphs spiral in and seal)
+	for i = 0, 7 do
+		local v = Clamp(a / 0.9)
+		local ang, rr = -pi / 2 + i / 8 * 2 * pi + (1 - v) * 2, U * 0.17 * (1 - Ease(v))
+		Stamp(i, 1, 0.84, 0.47, x + cos(ang) * rr, y - U * 0.04 + sin(ang) * rr * 0.6, U * 0.06, s * (1 - v * 0.8), 0)
+	end
+	local v2 = Clamp((a - 0.8) / 0.6)
+	if v2 > 0 and v2 < 1 then
+		Stamp("star", 1, 0.92, 0.67, x, y - U * 0.04, U * 0.2 * (1 - v2), s * (1 - v2), 0)
+		Stamp("dust", 1, 0.84, 0.47, x, y - U * 0.02 + v2 * U * 0.03, U * 0.14, s * 0.8 * sin(v2 * pi), 0)
+	end
+end
+function FLOURISH.tailoring(a, s, U, x, y) -- (ribbons of cloth unfurl, a last stitch glints)
+	local cols = { { 0.67, 0.88, 0.84 }, { 1, 0.67, 0.78 }, { 0.67, 0.88, 0.84 } }
+	for k = 0, 2 do
+		local v = Clamp(a / 1.6 - k * 0.12)
+		local c = cols[k + 1]
+		Stamp("wisp", c[1], c[2], c[3], x + (v - 0.5) * U * 0.12 * (k - 1), y - U * 0.01 - v * U * 0.06 + (k - 1) * U * 0.025,
+			U * (0.2 + 0.1 * v), s * 0.55 * sin(v * pi), (k - 1) * 0.25)
+	end
+	Stamp("star", 1, 0.96, 0.78, x + U * 0.1, y - U * 0.01, U * 0.06 * sin(Clamp(a / 0.8) * pi), s, a * 3)
+end
+function FLOURISH.leatherworking(a, s, U, x, y) -- (a press: a thump ring on the ground and tan dust rolling out low)
+	local u = Clamp(a / 1.4)
+	Dust(a, s, U, x, y)
+	Stamp("ping", 0.86, 0.59, 0.31, x, y + U * 0.1, U * (0.08 + u * 0.36), (1 - u) * s * 1.5, 0, 0.35)
+end
+function FLOURISH.firstaid(a, s, U, x, y) -- (a soft white pulse, small crosses rising)
+	for i = 0, 5 do
+		local v = Clamp(a / 1.8 - Hash(i + 16) * 0.15)
+		if v > 0 and v < 1 then
+			Stamp("star", 1, 0.43, 0.43, x + (Hash(i + 17) - 0.5) * U * 0.22, y - U * 0.04 - v * U * 0.18, U * 0.06, s * sin(v * pi), 0)
+		end
+	end
+	local u = Clamp(a / 1.4)
+	Glow(1, 0.96, 0.92, x, y - U * 0.04, U * (0.1 + u * 0.2), (1 - u) * 0.4 * s)
+end
+
+-- The item's icon: one texture on the canvas, drawn plain (not added), shown while the finish lasts.
+local function ItemIcon(canvas)
+	local ic = canvas.craftIcon
+	if not ic then
+		ic = canvas:CreateTexture(nil, "OVERLAY")
+		ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		-- (Round, not a square: a mask texture over the icon. A plain SetMask scrambled the icon in run 28.)
+		if canvas.CreateMaskTexture and ic.AddMaskTexture then
+			local m = canvas:CreateMaskTexture()
+			m:SetTexture(OURS .. "CraftCircle", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+			m:SetAllPoints(ic)
+			ic:AddMaskTexture(m)
+			ic.mask = m
+		end
+		canvas.craftIcon = ic
+	end
+	return ic
+end
+-- (Mock: Tools/craft-vision-quality-mock.html. Each step up adds to the one before; nothing rises in a column.)
+-- rings = { delay, spread, turn direction }; light = the second colour; len = seconds the finish lasts
+local QT = {
+	{ col = { 0.92, 0.92, 0.92 }, light = { 0.92, 0.92, 0.92 }, K = 0.8, len = 2.0, rings = { { 0, 0.55, 1 } }, flare = 0, rays = 0, motes = 0, stars = 0, ground = false, shock = false, embers = 0, halo = false },
+	{ col = { 0.47, 1, 0.5 }, light = { 0.75, 1, 0.75 }, K = 0.95, len = 2.2, rings = { { 0, 0.62, 1 }, { 0.3, 0.4, -1 } }, flare = 0.5, rays = 0, motes = 0, stars = 4, ground = false, shock = false, embers = 0, halo = false },
+	{ col = { 0.43, 0.67, 1 }, light = { 0.7, 0.85, 1 }, K = 1.1, len = 2.6, rings = { { 0, 0.72, 1 }, { 0.22, 0.55, -1 } }, flare = 1, rays = 0, motes = 8, stars = 0, ground = true, shock = false, embers = 0, halo = false },
+	{ col = { 0.8, 0.49, 1 }, light = { 0.94, 0.78, 1 }, K = 1.3, len = 3.0, rings = { { 0, 0.8, 1 }, { 0.2, 0.62, -1 }, { 0.4, 0.45, 1 } }, flare = 1, rays = 1, motes = 8, stars = 5, ground = true, shock = false, embers = 0, halo = false },
+	{ col = { 1, 0.59, 0.2 }, light = { 1, 0.86, 0.59 }, K = 1.45, len = 3.6, rings = { { 0, 0.9, 1 }, { 0.18, 0.72, -1 }, { 0.36, 0.54, 1 }, { 0.54, 0.38, -1 } }, flare = 1.3, rays = 2, motes = 10, stars = 6, ground = true, shock = true, embers = 8, halo = true },
+}
+local function Tier(item) -- (poor and common: the first; artifact and heirloom: the last)
+	local q = (item and item.quality) or 3
+	return QT[max(1, min(5, q))]
+end
+local function Finish(look, a, s, U, x, y, item)
+	local T = Tier(item)
+	local c, l, K, len = T.col, T.light, T.K, T.len
+	-- the flare at the first instant
+	local f = Clamp(1 - a / 0.8)
+	if T.flare > 0 and f > 0 then Stamp("flare", c[1], c[2], c[3], x, y - U * 0.04, U * (0.3 + 0.3 * K) * T.flare * (1.2 - f * 0.2), f * s, 0) end
+	-- the rings, each turning its own way
+	for i, r in ipairs(T.rings) do
+		local v = Clamp((a - r[1]) / 1.4)
+		if v > 0 and v < 1 then
+			local k = (i % 2 == 0) and l or c
+			Stamp("ping", k[1], k[2], k[3], x, y - U * 0.01, U * (0.1 + v * r[2] * K), (1 - v) * s * (i > 1 and 0.85 or 1), a * 0.4 * r[3])
+		end
+	end
+	if T.shock then -- (a wide thin ring along the ground and one round the hands)
+		local v = Clamp(a / 1.6)
+		Stamp("ping", c[1], c[2], c[3], x, y + U * 0.1, U * (0.2 + v * 1.3), (1 - v) * (1 - v) * s * 1.4, 0, 0.3)
+		local v2 = Clamp((a - 0.1) / 1.8)
+		Stamp("ping", l[1], l[2], l[3], x, y, U * (0.1 + v2 * 1.15), (1 - v2) * s * 0.7, 0)
+	elseif T.ground then
+		local v = Clamp(a / 1.5)
+		Stamp("ping", c[1], c[2], c[3], x, y + U * 0.1, U * (0.1 + v * 0.75 * K), (1 - v) * s * 1.2, 0, 0.3)
+	end
+	for r = 0, T.rays - 1 do -- (rays turning behind the item, the second against the first)
+		local al = Clamp(a / 0.4) * Clamp((len * 0.8 - a) / 0.9)
+		local k = r == 0 and c or l
+		Stamp("flare", k[1], k[2], k[3], x, y - U * 0.1, U * (0.42 + r * 0.14) * K, al * 0.55 * s, a * (r == 0 and 0.5 or -0.45))
+	end
+	for i = 0, T.stars - 1 do -- (twinkles round the item)
+		local v = Clamp(a / 1.6 - Hash(i + 3) * 0.3)
+		if v > 0 and v < 1 then
+			Stamp("star", l[1], l[2], l[3], x + (Hash(i + 4) - 0.5) * U * 0.34, y - U * 0.12 + (Hash(i + 5) - 0.5) * U * 0.22,
+				U * 0.045 * sin(v * pi), s, v * 2)
+		end
+	end
+	for i = 0, T.motes - 1 do -- (motes orbiting the item)
+		local ang, al = i / T.motes * 2 * pi + a * 1.1, Clamp(a / 0.5) * Clamp((len - a) / 0.7)
+		Stamp("star", c[1], c[2], c[3], x + cos(ang) * U * 0.11 * K, y - U * 0.1 + sin(ang) * U * 0.05 * K, U * 0.028, al * s * 0.9, 0)
+	end
+	for i = 0, T.embers - 1 do -- (embers drifting out all round, not in a column)
+		local v = Clamp(a / 2.2 - Hash(i + 30) * 0.5)
+		if v > 0 and v < 1 then
+			local ang, d = Hash(i + 31) * 2 * pi, U * (0.06 + 0.2 * Hash(i + 32)) * v
+			Stamp("streak", 1, 0.75, 0.4, x + cos(ang) * d, y - U * 0.08 + sin(ang) * d * 0.6 - v * U * 0.05, U * 0.05, sin(v * pi) * s, atan2(-sin(ang), cos(ang)))
+		end
+	end
+	Glow(c[1], c[2], c[3], x, y, U * 0.25, (1 - Clamp(a / len)) * 0.2 * s * K)
+	local flourish = FLOURISH[look]
+	if flourish then flourish(a, s, U, x, y) end
+	-- the item rises, with a little overshoot
+	local ic = ItemIcon(cv)
+	if item and item.icon then
+		local v = Clamp(a / 0.55)
+		local back = 1 + 1.7 * (v - 1) ^ 3 + 1.7 * (v - 1) ^ 2
+		local al = Clamp(a / 0.2) * Clamp((len - a) / 0.7)
+		local sz = U * 0.085 * K ^ 0.5 * (0.45 + 0.55 * back) -- (a 64 px icon: not much bigger than it is)
+		local iy = y - U * 0.05 - Ease(Clamp(a / 1.3)) * U * 0.11
+		Glow(c[1], c[2], c[3], x, iy, sz * 0.95, 0.45 * al * s)
+		if T.halo then -- (a halo that pulses round it)
+			local p = 0.5 + 0.5 * sin(a * 5)
+			Stamp("ping", l[1], l[2], l[3], x, iy, sz * (1.9 + 0.25 * p), al * s * (0.45 + 0.3 * p), a * 0.3)
+		end
+		Stamp("ping", c[1], c[2], c[3], x, iy, sz * 1.5, 0.5 * al * s, 0) -- (its frame: a ring of its quality)
+		ic:SetTexture(item.icon)
+		ic:SetSize(sz, sz)
+		ic:ClearAllPoints()
+		ic:SetPoint("CENTER", cv, "TOPLEFT", x, -iy) -- (at the middle: a mirrored craft leaves the item as it is)
+		ic:SetAlpha(al)
+		ic:Show()
+	else
+		ic:Hide()
+	end
+end
 
 -- ---- the loop ----
 local function HideAll(from, pool)
@@ -387,10 +685,17 @@ local function Stop()
 	local hero = run and run.hero
 	if barsHidden then ShowCastBars() end
 	run = nil
-	if frame then frame:Hide() end
+	if frame then
+		frame:Hide()
+		if frame.craftIcon then frame.craftIcon:Hide() end
+	end
 	HideAll(1, slots)
-	if hero then HideAll(1, hero.slots) end
+	if hero then
+		HideAll(1, hero.slots)
+		if hero.fx.craftIcon then hero.fx.craftIcon:Hide() end
+	end
 	used = 0
+	flipW, hueC, hueS, SEEDN = nil, nil, nil, 0
 end
 
 local function Update()
@@ -400,7 +705,8 @@ local function Update()
 	if t < 0 then return end
 	local endT = run.endAt and (run.endAt - run.start) or nil
 	local after = endT and (t - endT) or 0
-	if endT and after > (run.ok and FADE_OK or FADE_BAD) + 0.2 then Stop() return end
+	local finishOn = not (db and db.craftVisionFinish == false)
+	if endT and after > (run.ok and (finishOn and Tier(run.item).len or FADE_OK) or FADE_BAD) + 0.2 then Stop() return end
 	if not run.endAt and t > run.len + SAFETY then run.endAt, run.ok = now, false end -- (no end event came)
 	local strength = db and db.craftVisionStrength or DEFAULTS.craftVisionStrength
 	local ramp = Clamp(t / RAMP)
@@ -417,13 +723,11 @@ local function Update()
 	end
 	local U, x, y = H * (hero and hero.scale or 1), W * HX, H * ((hero and hero.hy or HY) + ((db and db.craftVisionNudge) or 0))
 	local look = LOOKS[run.look]
-	look.draw(endT and min(t, endT + 0.001) or t, s, U, x, y, run.len)
-	if after > 0 and run.ok and not (db and db.craftVisionFinish == false) then -- (the ping: a ring, a burst and a flash, once)
-		local q = Clamp(after / 1.1)
-		local c = look.finish
-		Stamp("ping", c[1], c[2], c[3], x, y, U * (0.1 + q * 0.9), (1 - q) * strength, 0, 0.5)
-		Stamp("burst", c[1], c[2], c[3], x, y, U * (0.15 + q * 0.3), (1 - q) * 0.8 * strength, q)
-		Glow(c[1], c[2], c[3], x, y, U * 0.25, (1 - q) * 0.3 * strength)
+	SEEDN, hueC, hueS = run.seed or 0, run.hueC, run.hueS
+	flipW = run.flip and 2 * x or nil
+	look.draw((endT and min(t, endT + 0.001) or t) * (run.spd or 1), s, U, x, y, run.len)
+	if after > 0 and run.ok and finishOn then -- (the finish: the item rises, once)
+		Finish(run.look, after, strength, U, x, y, run.item)
 	end
 	HideAll(used + 1)
 	run.drawn = used
@@ -434,6 +738,11 @@ local function Begin(lookName, len, hero)
 	if run then Stop() end
 	W, H = ns.CoverSize()
 	run = { look = lookName, start = GetTime(), len = len or DEFAULT_LEN, hero = hero }
+	if not (db and db.craftVisionVary == false) then -- (each craft differs: its speed, mirror, colour turn and scatter)
+		local deg = (math.random() - 0.5) * 28 * pi / 180
+		run.seed, run.spd, run.flip = math.random() * 9973, 0.88 + 0.27 * math.random(), math.random() > 0.5
+		run.hueC, run.hueS = cos(deg), sin(deg)
+	end
 	frame:Show()
 	if loop then loop() end
 end
@@ -465,6 +774,14 @@ local function OnEvent(_, event, a, _, c)
 		if run then run.spell = a end
 		return
 	end
+	if event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then -- (what was made: its icon and quality for the finish; the first of several)
+		if run and run.spell and not run.item and type(a) == "table" and Plain(a.itemID) and type(a.itemID) == "number" then
+			local C = _G.C_Item
+			local icon = C and C.GetItemIconByID and C.GetItemIconByID(a.itemID)
+			if icon then run.item = { icon = icon, quality = C.GetItemQualityByID and C.GetItemQualityByID(a.itemID) or 1 } end
+		end
+		return
+	end
 	if not run or not run.spell then return end
 	-- (The player's own cast events: unit, castGUID, spellID.)
 	local spell = c
@@ -485,6 +802,7 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("TRADE_SKILL_CRAFT_BEGIN")
+events:RegisterEvent("TRADE_SKILL_ITEM_CRAFTED_RESULT")
 for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED",
 	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
 	events:RegisterUnitEvent(e, "player")
@@ -506,12 +824,13 @@ loop = ns.FeatureLoop(frame, ns.Profiled("Craft Vision", Update), function() ret
 
 -- ---- the demo and the test's reads ----
 -- Plays a look now (ok: a good ending, else a cancel at 60%).
-function ns.CraftVisionDemo(lookName, len, ok, hero)
+function ns.CraftVisionDemo(lookName, len, ok, hero, quality)
 	if not LOOKS[lookName] then return false end
 	len = len or DEFAULT_LEN
 	Begin(lookName, len, hero)
 	run.spell = nil
 	run.demoEnd = true
+	run.item = { icon = "Interface\\Icons\\" .. (DEMO_ICON[lookName] or "INV_Misc_QuestionMark"), quality = quality or 4 } -- (a sample item)
 	-- (The end comes from a timer, as a cast's would from its event.)
 	C_Timer.After(ok == false and len * 0.6 or len, function()
 		if run and not run.endAt then run.endAt, run.ok = GetTime(), ok ~= false end
@@ -618,7 +937,7 @@ function ns.CreateCraftVisionPanel(kit)
 		if line > 0 and col == 0 then Hairline(card, top, 14) end
 
 		ns.DemoNames[demo] = { name, L["Plays this look on your screen, as a craft would."] }
-		ns.ShowMeAdd(demo, { seconds = 5.2,
+		ns.ShowMeAdd(demo, { seconds = 6.8, -- (3.5 s of craft and its 3.0 s finish, a sample epic)
 			start = function() ns.CraftVisionDemo(look, 3.5, true, hero) pill:SetText(name) end,
 			running = function() return ns.CraftVisionState().running end,
 			stop = function() ns.CraftVisionStop() pill:SetText("") end })
@@ -678,7 +997,7 @@ function ns.CreateCraftVisionPanel(kit)
 
 	-- The look.
 	Caption(L["Look"])
-	local look = Card(4 * ROW_H + 8)
+	local look = Card(5 * ROW_H + 8)
 	stack:Add(look, "label", 2)
 	local function Row(n, label)
 		local row = CreateFrame("Frame", nil, content)
@@ -723,8 +1042,9 @@ function ns.CreateCraftVisionPanel(kit)
 		kit.Tooltip(sw, tip)
 		kit.AddControl(sw)
 	end
-	SwitchRow(3, L["Finish ring"], "craftVisionFinish", L["A ring spreads out when the craft is done."])
-	SwitchRow(4, L["Hide cast bar"], "craftVisionHideCast", L["Your cast bar is hidden while you craft."])
+	SwitchRow(3, L["Finish"], "craftVisionFinish", L["The item you made rises out of your hands when the craft is done."])
+	SwitchRow(4, L["Vary each craft"], "craftVisionVary", L["Each craft plays a little different: speed, mirrored, colour."])
+	SwitchRow(5, L["Hide cast bar"], "craftVisionHideCast", L["Your cast bar is hidden while you craft."])
 	stack:Continue(look, "label")
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	end
@@ -735,6 +1055,7 @@ end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
 		ok = run and run.ok, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
+		item = run and run.item, seed = run and run.seed, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }
 end
 

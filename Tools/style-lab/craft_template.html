@@ -56,7 +56,13 @@ function tinted(ti,r,g,b){
 function drawFrame(cv,pieces,s,ox,oy){
   const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.fillStyle='#06080b';c.fillRect(0,0,cv.width,cv.height);
   c.globalCompositeOperation='lighter';c.imageSmoothingEnabled=true;
-  for(const p of pieces){const t=tinted(p[0],p[1],p[2],p[3]);if(!t)continue;
+  for(const p of pieces){
+    const X=D.textures[p[0]];
+    if(X.icon){const im=IMG[X.file];if(!im||!im.complete||!im.naturalWidth)continue; // (the item's icon: plain, not added)
+      c.save();c.globalCompositeOperation='source-over';c.globalAlpha=Math.min(1,p[4]);
+      c.beginPath();c.arc(ox+p[8]*s,oy+p[9]*s,p[6]*s/2,0,Math.PI*2);c.clip(); // (round, as the game's mask makes it)
+      c.drawImage(im,X.l*im.naturalWidth,X.t*im.naturalHeight,(X.r-X.l)*im.naturalWidth,(X.b-X.t)*im.naturalHeight,ox+p[8]*s-p[6]*s/2,oy+p[9]*s-p[7]*s/2,p[6]*s,p[7]*s);c.restore();continue}
+    const t=tinted(p[0],p[1],p[2],p[3]);if(!t)continue;
     c.save();c.globalAlpha=Math.min(1,p[4]);c.translate(ox+p[8]*s,oy+p[9]*s);if(p[5])c.rotate(-p[5]);c.drawImage(t,-p[6]*s/2,-p[7]*s/2,p[6]*s,p[7]*s);c.restore()}}
 const CASE={};D.cases.forEach(k=>CASE[k.id]=k);
 const looks=[];

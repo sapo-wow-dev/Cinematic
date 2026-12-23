@@ -93,15 +93,25 @@ def main():
              "Leatherworking": "INV_Chest_Leather_01", "First Aid": "INV_Misc_Bandage_15"}
     out["items"] = {k: uri(op("ICONS/%s.BLP" % v).resize((64, 64), Image.LANCZOS)) for k, v in icons.items()}
 
-    html = open(os.path.join(ROOT, "Tools", "craft-vision-polish-mock.html"), encoding="utf-8").read()
-    html = html.replace("/*TEX*/{}", json.dumps(out))
     scene = open(os.path.join(ROOT, "Tools", "features", "img", "crafting-scene.webp"), "rb").read()
-    html = html.replace("url(features/img/crafting-scene.webp)",
-                        "url(data:image/webp;base64,%s)" % base64.b64encode(scene).decode())
-    dest = os.path.join(ROOT, "Tools", "style-lab", "out", "craft-vision-polish-mock.html")
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    open(dest, "w", encoding="utf-8").write(html)
-    print("wrote", dest, len(html) // 1024, "KB")
+    # (the quality mock only needs a few of the pieces)
+    keep = ("star", "burst", "ringedge", "flare", "streak0", "items")
+    for i in range(2):  # (our own smooth fog puffs, from Textures/)
+        out["fog%d" % i] = uri(Image.open(os.path.join(ROOT, "Textures", "CraftFog%d.tga" % i)).convert("RGBA"))
+    fog = ("spiral", "ringedge", "puff0", "puff1", "puff2", "puff3", "fog0", "fog1")
+    out["streak"] = uri(Image.open(os.path.join(ROOT, "Textures", "CraftStreak.tga")).convert("RGBA"))
+    three = ("spiral", "star", "burst", "ping", "dust", "fog0", "fog1", "streak")
+    for name, pieces in (("craft-vision-polish-mock.html", None), ("craft-vision-quality-mock.html", keep),
+                         ("craft-vision-alchemy-fog-mock.html", fog), ("craft-vision-three-looks-mock.html", three)):
+        html = open(os.path.join(ROOT, "Tools", name), encoding="utf-8").read()
+        data = out if pieces is None else {k: v for k, v in out.items() if k in pieces}
+        html = html.replace("/*TEX*/{}", json.dumps(data))
+        html = html.replace("url(features/img/crafting-scene.webp)",
+                            "url(data:image/webp;base64,%s)" % base64.b64encode(scene).decode())
+        dest = os.path.join(ROOT, "Tools", "style-lab", "out", name)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        open(dest, "w", encoding="utf-8").write(html)
+        print("wrote", dest, len(html) // 1024, "KB")
 
 
 main()

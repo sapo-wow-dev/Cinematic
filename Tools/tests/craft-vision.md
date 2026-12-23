@@ -28,6 +28,72 @@
 
 - Result (q6ebe, 9/9 pass): a real Bolt of Linen Cloth craft: Tailoring look, drew up to 26; with Hide cast bar on, the bar was at alpha 0 while the look showed and back at 1 after. 0 errors.
 
+- Result (q1022, 15/15 pass, 0 errors): alchemy fog green and soft, weaker, reads as fog; cooking 11 pieces but only a faint warm glow and a few embers at the world size; leatherworking 33 pieces: the seam of stitches and the ring and flash show, but the stitches read as arrows or comets (the streak texture has a bright head, and the craft was mirrored so they pointed down-right) and the tan dust is barely visible.
+
+- Result (q0cae, 15/15 pass, 0 errors): leatherworking 37 pieces: the stitches now read as thread dashes along the wobbly seam, the needle glint and the thump ring show, a warm dust haze is there but faint; cooking 12 pieces: two tall golden columns off to each side of the character, reading as light beams more than heat.
+
+- Result (q313c, 15/15 pass, 0 errors): cooking is one warm glowing haze over the character's torso, no beams (a little strong: it reads as the body glowing as much as heat); tailoring's ribbons and stitch line now sit at the shoulders and hands.
+
+## Reevaluation before run 36
+- Broke: nothing; run 35 (q0cae, 15/15) passed: the stitches read as thread, the dust is a faint haze. Cooking read as two light beams either side of the character. The user: fix cooking, and tailoring feels a bit high (checked in the q0cae shot: its ribbons rose to above the head and its stitch line sat at head height).
+- Built: cooking's puffs gathered over the pan (spread 0.3 to 0.17 of the screen), stretched less (squash 3.2 to 2), wider (0.15 to 0.25), rising 0.24 not 0.3. Tailoring: the ribbons start 0.05 lower and rise 0.17 (was 0.26), the stitch line 0.06 lower (at the hands), the flourish and its last stitch lower by the same. Lab: 0 new, 12 findings; offline ALL PASS on both clients.
+- Unknown: whether cooking reads as heat over the pan and not as a beam; whether tailoring now sits at the hands.
+- Covers: `looks` (cooking, tailoring, and the finishing shots). Not covered: retail, Classic Era.
+
+## Reevaluation before run 35
+- Broke: nothing; run 34 (q1022, 15/15) passed, but the shots showed cooking too faint, the leatherworking stitches reading as comets and the dust barely visible.
+- Built: `Textures/CraftStitch` (a plain twisted dash of thread, the same at both ends) for the stitches; cooking back up (8 puffs at 0.75, glow 0.35); the dust bigger, brighter and one step warmer (8 puffs at 1.4, first offset 0.07 so they don't pile on the thump); the first try at 2.1 blew out to a white blob in the lab, so it is 1.4. Offline: leatherworking peaks 53, cooking 44 (12 pieces mid-craft), all within 64. Lab: 0 new, 12 findings.
+- Unknown: whether the dust now reads on the game's background without washing out; whether the stitches read as thread at the world size.
+- Covers: `looks` (leatherworking shot twice, cooking and alchemy once). Not covered: retail, Classic Era.
+
+## Reevaluation before run 34
+- Broke: nothing; run 33 (qd2d0, 15/15) passed, the engineering dials turn and read as dials. The user, after Tools/craft-vision-three-looks-mock.html: Alchemy's fog "weaker still", Cooking "C1 softer still", Leatherworking L3 with dust A and the wobbly seam W4 (angles limited), "Build all three".
+- Built: Alchemy's fog 1.3 to 0.6 and its glow 0.5 to 0.25 (same green). Cooking: seven tall faint warm puffs (CraftFog, squash 3.2) rising off the fire, a dim glow, three embers; the heat ring, sizzle and steam are gone (peak 11 pieces in the craft). Leatherworking: 13 stitches (CraftStreak) sewn along a sine seam with scatter, a needle glint on the curve, a flare when the thread pulls tight, a thump (ring, flash), five scraps and tan dust puffs (CraftFog) every fourth stitch; its finish uses the same dust. Lab: 0 new findings (the cooking starburst ones are gone; baselines re-saved at 12). Offline: leatherworking peaks 49, cooking 43, alchemy 52, all within 64 with the finish.
+- Unknown: how the dust reads in the game's additive drawing (faint in the mock at first); whether a mirrored craft (the per-craft flip turns the stitches the other way) still reads as thread.
+- Covers: `looks` (leatherworking now shot twice, 1.6 s and 0.5 s later, to catch a thump and its dust; cooking and alchemy once, plus the finishing shots). Not covered: retail, Classic Era.
+
+## Reevaluation before run 33
+- Broke: nothing; run 32 (q3074, 15/15) passed, the alchemy fog carpet reads as fog. The user asked what Engineering's rings were and wanted two rings turning against each other the whole time.
+- Built: `Textures/CraftDial0` and `CraftDial1` (arcs, gaps, ticks and a notch, uneven so a turn shows), face on, one turning each way for the whole Engineering craft; its finish clicks the same two dials round. The dial ticks (16 stars) are gone: the dials carry them (engineering peak 34 of 64).
+- Unknown: do the dial textures load and read as dials in the game, and does the turning read at the world size.
+- Covers: `looks` (engineering shot twice, plus its finishing shot). Not covered: retail, Classic Era.
+
+## Reevaluation before run 32
+- Broke: nothing; run 31 (qdcb1, 15/15) passed, the five qualities read apart. The user, after the fog mock: D3 (the carpet) for Alchemy instead of its rings.
+- Built: Alchemy's four rings are now a low carpet of fog (our smooth CraftFog0/1 textures) round the feet with a breathing green glow; the bubbles trimmed (12 to 8, 16 to 10 in its finish) so it stays under the pool (alchemy peak 52 of 64).
+- Unknown: how the carpet reads in the game's additive drawing (the mock's blend is kinder), and whether the fog textures load.
+- Covers: `looks` (alchemy's look and its finishing shot, plus the quality ladder, which is alchemy too). Not covered: retail, Classic Era.
+
+## Reevaluation before run 31
+- Broke: nothing; run 30 (q93a0, 10/10) passed, the blacksmith shockwave and sideways leatherworking read wide. The user: the finish should show the item's quality, more rings and effects the higher it is (mock craft-vision-quality-mock.html), "Build it".
+- Built: `Finish()` with five steps (rings 1/2/2/3/4, flare, turning rays, orbiting motes, twinkles, ground ring, shockwave, embers, pulsing halo; finish length 2.0/2.2/2.6/3.0/3.6 s). The offline check pins that each quality draws more at 0.6 s, lasts longer and stays in the pool.
+- Unknown: how the five steps read on the game's real (additive) background; pieces at legendary in the game.
+- Covers: `looks` (a shot of each quality, 0.9 s after the end, plus each look's finishing shot as an epic). Not covered: a real craft at each quality, retail, Classic Era.
+
+## Reevaluation before run 30
+- Broke: nothing; run 29 (q9c7f, 10/10): the mask texture made the icons round and clean. The user: blacksmithing and leatherworking draw a vertical column (sparks and dust going up); a shockwave for blacksmithing.
+- Fixed: blacksmithing is a shockwave (flash, two rings round the hands, a flat ground ring, sparks thrown outward all round); leatherworking's punch puffs dust out sideways along the seam with a small ring (and its finish too); nothing rises.
+- Unknown: do both read as wide, not tall, in the game.
+- Covers: `looks` (both looks' shots, blacksmithing twice, and the finishing shots).
+
+## Reevaluation before run 29
+- Broke: run 28 (qb0d2): `SetMask` with our circle file scrambled the icon into a striped square (user's screenshot). Our mistake: the one-call SetMask is not the way for a file we made; the mask texture object is.
+- Fixed: `CreateMaskTexture` + `AddMaskTexture` with CLAMPTOBLACKADDITIVE, anchored to the icon.
+- Unknown: does the icon show right and round now. Not covered: retail, Classic Era.
+- Covers: `looks` only (finishing shots).
+
+## Reevaluation before run 28
+- Broke: nothing; run 27 (qd753, 28/28) passed. The user: the item icons need to be circular.
+- Built: `Textures/CraftCircle.tga` (our mask) and `SetMask` on the icon texture; the lab clips it round.
+- Unknown: does `SetMask` take our file on Forever (the icon shows round, not blank or square). Not covered: retail, Classic Era.
+- Covers: `looks` only (the finishing shots show the icon).
+
+## Reevaluation before run 27
+- Broke: nothing. Run 26 (q6ebe, 9/9) passed. The user asked for variance, a better finish, a Cooking look and sharper art; the Craft Vision lab (build.py --craft, 02f69195) showed ping4, star4 and starburst (128 px) drawn up to 8 times their size.
+- Built (in the lab first: 18 findings in the baseline, none of them the old three; cooking pool peak 52 of 64): our own sharp ring, glow, flare and spark tail (Textures/Craft*.tga), each craft differs (seed, speed, mirror, colour turn; `craftVisionVary`), a finish where the made item rises with a flare, a quality ring and a flourish per profession (`TRADE_SKILL_ITEM_CRAFTED_RESULT`: itemID, then C_Item icon and quality), Cooking with a heat ring, sizzle and steam.
+- Unknown: do our four textures load and read right in the game (ring thin, glow smooth, flare, streak turned along its way); does the crafted-result payload give itemID (a bare table, keys unknown: the step logs them); does an icon from C_Item.GetItemIconByID show in the finish; does the finish read well in the world and the page's picture.
+- Covers: `looks` (each look's shot, plus one finishing shot), `page` (an eye plays Alchemy in the picture, a finishing shot, the new Look rows), `craft` (one real craft: the item read and its icon shown, the cast bar hidden). Not covered: retail, Classic Era, a crit or multicraft, the Look card below the fold.
+
 ## Reevaluation before run 26
 - Broke: the craft step of run 25 (q1998): the cast was Disenchant (no TRADE_SKILL_CRAFT_BEGIN), so Craft Vision never started and the cast bar check did not run. The page step passed 7/7: the two columns fit (Leatherworking, eyes, switches, divider), 0 errors.
 - Fix: the prompt now says not Disenchant, not gathering.

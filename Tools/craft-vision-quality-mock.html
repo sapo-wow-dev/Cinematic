@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision finish by item quality (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button:hover{border-color:#e8c458}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  select{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:6px;padding:3px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;padding:14px 16px}
+  .card h3{margin:0 0 6px;font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.4}
+  .tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;cursor:pointer;
+    background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .tile canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+  .tile canvas.icon{mix-blend-mode:normal}
+  .cnt{position:absolute;right:6px;top:4px;font-size:10px;color:#bbc9;text-shadow:0 1px 2px #000}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1000px}
+  .notes b{color:#e8d9a8}
+  table{border-collapse:collapse;margin:8px 16px;font-size:12px}
+  td,th{border:1px solid #2a2d35;padding:4px 8px;text-align:center;color:#aab}
+  th{color:#e8d9a8}
+</style></head><body>
+<div class="top">
+  <b>Finish by item quality</b>
+  <label>Item <select id="item"></select></label>
+  <label>Strength <input type="range" id="str" min="20" max="100" value="80"><span id="strv">80%</span></label>
+  <label>Time <input type="range" id="scrub" min="0" max="40" value="0" step="1"><span id="scrubv">play</span></label>
+  <button class="go" id="play">Play all</button>
+  <span style="color:#778">click a tile to play it again; the slider freezes every tile at one moment</span>
+</div>
+<div class="grid" id="grid"></div>
+<table id="tab"></table>
+<div class="notes">
+  <b>The idea.</b> The finish already takes its colour and size from the item's quality. This makes the quality something you can see without reading it: each step up adds a ring, then rays, then a hold. Common stays quiet on purpose.<br>
+  <b>What each step adds</b> (rings, rays and sparkles are the game's own art, tinted in the quality colour): common one ring; uncommon a faint second ring and a few sparkles; rare two rings, a flare and sparkles orbiting the item; epic three rings, turning rays behind the item and a ground ring; legendary four rings, a wide shockwave, two counter-turning rays, rising embers and a halo that pulses round the item before it fades.<br>
+  <b>Length:</b> the finish lasts longer the higher the quality (2.0 s, 2.2, 2.6, 3.0, 3.6). The look underneath still ends at the same time.<br>
+  <b>Nothing rises in a column:</b> rings spread wide, sparkles orbit, embers drift out sideways.<br>
+  <b>Not in this mock:</b> the real item icon (a sample here), the profession flourish (it still plays under these, as built today), retail and Classic Era, and a crit or multicraft (the result also tells us those: a later idea).
+</div>
+<script>
+const TEX=/*TEX*/{};
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>x*x*(3-2*x);
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const IMG={},TINT={};
+for(const k in TEX){if(k==='items')continue;const i=new Image();i.src=TEX[k];IMG[k]=i}
+for(const k in (TEX.items||{})){const i=new Image();i.src=TEX.items[k];IMG['item'+k]=i;const o=document.createElement('option');o.textContent=k;$('item').appendChild(o)}
+function tex(k,col){const im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${col})`;x.fillRect(0,0,c.width,c.height);return TINT[key]=c}
+let COUNT=0;
+function stamp(c,k,col,x,y,size,a,rot,squash,wide){const t=tex(k,col);if(!t||a<=0.01||size<=0)return;COUNT++;
+  c.save();c.globalAlpha=clamp(a);c.translate(x,y);if(rot)c.rotate(rot);if(squash)c.scale(1,squash);const w=wide?size:size,h=size*t.height/t.width;c.drawImage(t,-w/2,-h/2,w,h);c.restore()}
+function glow(c,x,y,r,col,a){if(a<=0.01)return;COUNT++;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+
+// ---- the five steps ----
+// rings: [delay s, spread (of the width), turn direction]; rays: how many turning ray bursts; mote/ember counts
+const Q=[
+ {name:'Common',    col:'235,235,235',FD:2.0,K:.8, rings:[[0,.55,1]],                                   flare:0,  rays:0,motes:0, stars:0, ground:0,shock:0,embers:0,halo:0},
+ {name:'Uncommon',  col:'120,255,130',FD:2.2,K:.95,rings:[[0,.62,1],[.3,.4,-1]],                       flare:.5, rays:0,motes:0, stars:4, ground:0,shock:0,embers:0,halo:0},
+ {name:'Rare',      col:'110,170,255',FD:2.6,K:1.1,rings:[[0,.72,1],[.22,.55,-1]],                      flare:1,  rays:0,motes:8, stars:0, ground:1,shock:0,embers:0,halo:0},
+ {name:'Epic',      col:'205,125,255',FD:3.0,K:1.3,rings:[[0,.8,1],[.2,.62,-1],[.4,.45,1]],            flare:1,  rays:1,motes:10,stars:8, ground:1,shock:0,embers:0,halo:0},
+ {name:'Legendary', col:'255,150,50', FD:3.6,K:1.45,rings:[[0,.9,1],[.18,.72,-1],[.36,.54,1],[.54,.38,-1]],flare:1.3,rays:2,motes:12,stars:8, ground:1,shock:1,embers:12,halo:1}];
+const LIGHT={'Common':'235,235,235','Uncommon':'190,255,190','Rare':'180,215,255','Epic':'240,200,255','Legendary':'255,220,150'};
+
+function finish(c,W,H,after,str,q,item){
+  const x=.5*W,y=.57*H,RC=q.col,K=q.K,FD=q.FD,u=clamp(after/FD);COUNT=0;
+  // the flare at the first instant
+  const f=clamp(1-after/.8);if(q.flare&&f>0)stamp(c,'flare',RC,x,y-H*.04,W*(.3+.3*K)*q.flare*(1.2-f*.2),f*str,0);
+  // the rings
+  q.rings.forEach(([d,spread,dir],i)=>{const v=clamp((after-d)/1.4);if(v<=0||v>=1)return;
+    stamp(c,'ringedge',i%2?LIGHT[q.name]:RC,x,y-H*.01,W*(.1+v*spread*K),(1-v)*str*(i?.85:1),after*.4*dir)});
+  // a wide shockwave (legendary): a big thin ring along the ground and one round the hands
+  if(q.shock){const v=clamp(after/1.6);stamp(c,'ringedge',RC,x,y+H*.1,W*(.2+v*1.3),(1-v)*(1-v)*str*1.4,0,.3);const v2=clamp((after-.1)/1.8);stamp(c,'ringedge',LIGHT[q.name],x,y,W*(.1+v2*1.15),(1-v2)*str*.7,0)}
+  if(q.ground){const v=clamp(after/1.5);stamp(c,'ringedge',RC,x,y+H*.1,W*(.1+v*.75*K),(1-v)*str*1.2,0,.3)}
+  // rays turning behind the item
+  for(let r=0;r<q.rays;r++){const a=clamp(after/.4)*clamp((FD*.8-after)/.9);stamp(c,'burst',r?LIGHT[q.name]:RC,x,y-H*.1,W*(.42+r*.14)*K,a*.55*str,after*(r?-.45:.5))}
+  // sparkles that twinkle round the item
+  for(let i=0;i<q.stars;i++){const v=clamp(after/1.6-hash(i+3)*.3);if(v<=0||v>=1)continue;
+    stamp(c,'star',LIGHT[q.name],x+(hash(i+4)-.5)*W*.34,y-H*.12+(hash(i+5)-.5)*H*.22,W*.045*Math.sin(v*Math.PI),str,v*2)}
+  // motes orbiting the item
+  for(let i=0;i<q.motes;i++){const a=i/q.motes*6.283+after*1.1,al=clamp(after/.5)*clamp((FD-after)/.7);
+    stamp(c,'star',RC,x+Math.cos(a)*W*.11*K,y-H*.1+Math.sin(a)*H*.05*K,W*.028,al*str*.9,0)}
+  // embers drifting out and up, all round, not in a column (legendary)
+  for(let i=0;i<q.embers;i++){const v=clamp(after/2.2-hash(i+30)*.5);if(v<=0||v>=1)continue;
+    const ang=hash(i+31)*6.283,d=W*(.06+.2*hash(i+32))*v;stamp(c,'streak0','255,190,100',x+Math.cos(ang)*d,y-H*.08+Math.sin(ang)*d*.6-v*H*.05,W*.05,Math.sin(v*Math.PI)*str,ang+1.57)}
+  glow(c,x,y,W*.25,RC,(1-u)*.2*str*K);
+  // the item: round, with a ring of its colour; a pulsing halo round it for the top step
+  const v=clamp(after/.55),back=1+1.7*Math.pow(v-1,3)+1.7*Math.pow(v-1,2),rise=ease(clamp(after/1.3))*H*.11;
+  const al=clamp(after/.2)*clamp((FD-after)/.7),iy=y-H*.05-rise,sz=W*.085*Math.sqrt(K)*(.45+.55*back);
+  glow(c,x,iy,sz*.95,RC,.45*al*str);
+  if(q.halo){const p=.5+.5*Math.sin(after*5);stamp(c,'ringedge',LIGHT[q.name],x,iy,sz*(1.9+.25*p),al*str*(.45+.3*p),after*.3)}
+  stamp(c,'ringedge',RC,x,iy,sz*1.5,.5*al*str,0);
+  return {x,iy,sz,al}
+}
+function drawIcon(c,W,H,s,item){c.save();c.globalAlpha=clamp(s.al);c.beginPath();c.arc(s.x,s.iy,s.sz/2,0,7);c.clip();const im=IMG['item'+item];if(im&&im.complete)c.drawImage(im,s.x-s.sz/2,s.iy-s.sz/2,s.sz,s.sz);c.restore()}
+
+const tiles=[],grid=$('grid');
+Q.forEach((q,i)=>{const d=document.createElement('div');d.className='card';
+  d.innerHTML=`<h3 style="color:rgb(${q.col})">${i+1}. ${q.name}</h3><div class="tile"><canvas class="fx"></canvas><canvas class="icon"></canvas><div class="cnt"></div></div><p></p>`;grid.appendChild(d);
+  const T={q,tile:d.querySelector('.tile'),fx:d.querySelector('.fx'),ic:d.querySelector('.icon'),cnt:d.querySelector('.cnt'),t0:null,peak:0};
+  d.querySelector('p').textContent=['One ring. Quiet on purpose.','A second faint ring and a few sparkles.','Two rings, a flare, sparkles orbit the item, a ring on the ground.','Three rings, rays turn behind the item, a ground ring, twinkles.','Four rings, a wide shockwave, two counter-turning rays, embers, a halo that pulses round the item.'][i];
+  T.tile.onclick=()=>{T.t0=performance.now()+200;T.peak=0};tiles.push(T)});
+function size(T){const r=T.tile.getBoundingClientRect(),dpr=devicePixelRatio||1;for(const cv of[T.fx,T.ic]){cv.width=r.width*dpr;cv.height=r.height*dpr}T.dpr=dpr;T.w=r.width}
+function draw(T,now){
+  if(!T.fx.width||T.w!==T.tile.clientWidth)size(T);
+  const str=$('str').value/100,W=T.fx.width/T.dpr,H=T.fx.height/T.dpr,sc=+$('scrub').value;
+  const a=T.fx.getContext('2d'),b=T.ic.getContext('2d');for(const c of[a,b]){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height)}
+  let after=sc>0?(sc-1)*.1:(T.t0==null?-1:(now-T.t0)/1000);
+  if(after<0||after>T.q.FD+.3){if(sc===0&&after>T.q.FD+.3)T.t0=null;return}
+  a.save();a.scale(T.dpr,T.dpr);a.globalCompositeOperation='lighter';
+  const s=finish(a,W,H,after,str,T.q);a.restore();
+  b.save();b.scale(T.dpr,T.dpr);drawIcon(b,W,H,s,$('item').value);b.restore();
+  T.peak=Math.max(T.peak,COUNT);T.cnt.textContent=T.peak+' pieces · '+T.q.FD+' s';
+}
+$('play').onclick=()=>{$('scrub').value=0;$('scrubv').textContent='play';tiles.forEach(T=>{T.t0=performance.now()+200;T.peak=0})};
+$('str').oninput=()=>$('strv').textContent=$('str').value+'%';
+$('scrub').oninput=()=>{const v=+$('scrub').value;$('scrubv').textContent=v?((v-1)*.1).toFixed(1)+' s after the end':'play'};
+$('item').onchange=$('play').onclick;
+// the table of what each step adds
+$('tab').innerHTML='<tr><th></th>'+Q.map(q=>`<th style="color:rgb(${q.col})">${q.name}</th>`).join('')+'</tr>'+
+ [['Rings',q=>q.rings.length],['Flare',q=>q.flare?'yes':'-'],['Turning rays',q=>q.rays||'-'],['Orbiting motes',q=>q.motes||'-'],['Twinkles',q=>q.stars||'-'],['Ground ring',q=>q.ground?'yes':'-'],['Shockwave',q=>q.shock?'yes':'-'],['Embers',q=>q.embers||'-'],['Pulsing halo',q=>q.halo?'yes':'-'],['Length (s)',q=>q.FD]]
+ .map(([n,f])=>`<tr><td style="text-align:left">${n}</td>`+Q.map(q=>`<td>${f(q)}</td>`).join('')+'</tr>').join('');
+(function loop(now){tiles.forEach(T=>draw(T,now));requestAnimationFrame(loop)})(performance.now());
+setTimeout(()=>$('play').click(),900);
+</script>
+</body></html>

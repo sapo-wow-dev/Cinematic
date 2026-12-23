@@ -98,16 +98,30 @@ ns.TestKit.Define({
 					ns.CraftVisionDemo(look, 3.5, true)
 					r:Shot("Craft Vision: " .. look, { before = 1.6 })
 					-- (A second shot for the looks that come in beats: a strike or a flash the first may miss.)
-					if look == "blacksmithing" or look == "engineering" then
-						r:Shot("Craft Vision: " .. look .. " again", { before = 0.2 })
+					if look == "blacksmithing" or look == "engineering" or look == "leatherworking" then -- (leatherworking: a thump every fourth stitch)
+						r:Shot("Craft Vision: " .. look .. " again", { before = look == "leatherworking" and 0.5 or 0.2 })
 					end
 					local st = ns.CraftVisionState()
 					r:Verdict(st.running and st.drawn > 0 and st.drawn <= 64,
 						("%s draws %d pieces (pool %d)"):format(look, st.drawn, st.pool))
-					r:Sleep(3)
+					-- (The finish: 1.2 s after the end at 3.5 s, the item risen with its flourish.)
+					r:Shot("Craft Vision: " .. look .. ", finishing", { before = 3.1 })
+					r:Sleep(1.5)
 					ns.CraftVisionStop()
 				end
 				r:Verdict(not ns.CraftVisionState().running, "every look ends")
+				-- (The finish by item quality: the same look, one demo per quality, 0.9 s after its end.)
+				local looks = ThisClientsLooks()
+				local ladder, prev = looks[1], 0
+				for q = 1, 5 do
+					ns.CraftVisionDemo(ladder, 1.5, true, nil, q)
+					r:Shot(("Craft Vision: finish at quality %d (%s)"):format(q, ladder), { before = 2.4 })
+					local n = ns.CraftVisionState().drawn
+					r:Verdict(n >= prev, ("quality %d draws %d pieces (at least the %d before)"):format(q, n, prev))
+					prev = n
+					r:Sleep(1.2)
+					ns.CraftVisionStop()
+				end
 			end },
 			-- (The page's picture: a model of you facing us, doing a crafting pose. Which animation ids a model of
 			-- you has and plays, and whether SetFacing(0) faces us: 24 models to a shot, each with its id on it.)
@@ -297,6 +311,8 @@ ns.TestKit.Define({
 					r:Verdict(started and ns.ShowMeRunning("craft_" .. first) and st.running and st.drawn > 0,
 						("an eye plays " .. first .. " in the picture (drawn %d)"):format(st.drawn or 0))
 					r:Shot("Craft Vision page, playing " .. first, { behind = _G.SettingsPanel or UIParent })
+					r:Sleep(2.4) -- (4.2 s in: 0.7 s into the finish, the item up)
+					r:Shot("Craft Vision page, finishing " .. first, { behind = _G.SettingsPanel or UIParent })
 					ns.StopShowMe()
 					r:Sleep(0.3)
 					r:Verdict(not ns.CraftVisionState().running, "stopping the demo ends the look")
@@ -305,7 +321,7 @@ ns.TestKit.Define({
 				r:Set("craftVision", true)
 				r:Set("craftVisionHideCast", true)
 				-- (Craft Vision's own look while the craft runs: what it chose and drew; the cast bar's alpha with it.)
-				local shown, hidden, runningSeen
+				local shown, hidden, runningSeen, itemRead, iconSeen
 				local barBefore = (_G.PlayerCastingBarFrame or _G.CastingBarFrame or { GetAlpha = function() end }):GetAlpha()
 				local watch = CreateFrame("Frame")
 				watch:SetScript("OnUpdate", function()
@@ -313,6 +329,8 @@ ns.TestKit.Define({
 					if st and st.running and (not shown or st.drawn > shown.drawn) then
 						shown = { look = st.look, drawn = st.drawn }
 					end
+					if st and st.item and not itemRead then itemRead = { icon = st.item.icon, quality = st.item.quality } end
+					if st and st.running and st.iconShown then iconSeen = true end
 					local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
 					if bar and st and st.running then
 						runningSeen = true
@@ -330,6 +348,12 @@ ns.TestKit.Define({
 				local info = Plain(id) and tonumber(id) and trade and trade.GetRecipeInfo and trade.GetRecipeInfo(tonumber(id))
 				local name, _, _, startMs, endMs = UnitCastingInfo("player")
 				seen[#seen + 1] = { event = event, id = id, recipe = info and true or false }
+				if event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" and type(unit) == "table" then -- (what the result carries)
+					local keys = {}
+					for k, v in pairs(unit) do keys[#keys + 1] = tostring(k) .. "=" .. (Plain(v) and type(v) ~= "table" and tostring(v) or type(v)) end
+					table.sort(keys)
+					r:Log("crafted result: " .. table.concat(keys, ", "))
+				end
 				r:Log(("%+.2fs %s id=%s recipe=%s cast=%s %s s"):format(GetTime() - t0, event, Show(id),
 					tostring(info and info.name or nil), Show(name),
 					(Plain(startMs) and Plain(endMs) and startMs and endMs) and ("%.1f"):format((endMs - startMs) / 1000) or "-"))
@@ -352,6 +376,9 @@ ns.TestKit.Define({
 					tostring(shown and shown.look), tostring(shown and shown.drawn),
 					info and ("%s / %s"):format(tostring(info.parentProfessionID), tostring(info.professionID)) or "none"))
 				r:Verdict(shown ~= nil and shown.drawn > 0, "Craft Vision showed during the craft")
+				r:Verdict(itemRead ~= nil, "the crafted item was read from the result (icon " .. tostring(itemRead and itemRead.icon) ..
+					", quality " .. tostring(itemRead and itemRead.quality) .. ")")
+				r:Verdict(iconSeen == true, "the item's icon showed in the finish")
 				local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
 				r:Verdict(runningSeen and hidden == true, "the cast bar was hidden while the look showed")
 				r:Verdict(bar and bar:GetAlpha() == barBefore and not ns.CraftVisionState().running,

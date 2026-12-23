@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision: cloudier alchemy, heat waves for cooking, stronger leatherworking (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  h2{margin:18px 16px 0;font-size:15px;color:#e8d9a8;letter-spacing:.06em;text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;padding:10px 16px}
+  .card h3{margin:0 0 6px;font-size:13px;font-weight:600;color:#e8d9a8}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.4}
+  .tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .tile canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+  .cnt{position:absolute;right:6px;top:4px;font-size:10px;color:#bbc9;text-shadow:0 1px 2px #000}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1000px}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+<div class="top">
+  <b>Alchemy, cooking, leatherworking</b>
+  <label>Strength <input type="range" id="str" min="20" max="100" value="80"><span id="strv">80%</span></label>
+  <label>Time <input type="range" id="scrub" min="0" max="60" value="0"><span id="scrubv">play</span></label>
+  <button class="go" id="play">Restart all</button>
+  <span style="color:#778">they loop; the slider freezes every tile at one moment</span>
+</div>
+<h2>Alchemy: your fog, weaker</h2><div class="grid" id="g1"></div>
+<h2>Cooking: C1, more subtle</h2><div class="grid" id="g2"></div>
+<h2>Leatherworking: L3, dust A, a wavy seam</h2><div class="grid" id="g3"></div>
+<div class="notes">
+  <b>Leatherworking:</b> all five tiles are L3 with dust A. The first has the straight seam; W1 to W4 sew along a sine curve with a little randomness. Every craft draws its own wave phase (the slider's play mode loops: watch the seam change each time round), and each stitch leans with the curve.<br>
+  <b>Not in this mock:</b> the in-game additive blend (kinder here) and the item finish.
+</div>
+<script>
+const TEX=/*TEX*/{};
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const IMG={},TINT={};
+for(const k in TEX){const i=new Image();i.src=TEX[k];IMG[k]=i}
+function tex(k,col){const im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${col})`;x.fillRect(0,0,c.width,c.height);return TINT[key]=c}
+(function(){const c=document.createElement('canvas');c.width=64;c.height=256;const x=c.getContext('2d');x.strokeStyle='#fff';x.lineWidth=9;x.lineCap='round';x.shadowColor='#fff';x.shadowBlur=9;x.beginPath();
+  for(let y=0;y<=256;y+=4){const px=32+13*Math.sin(y/256*Math.PI*4);y?x.lineTo(px,y):x.moveTo(px,y)}x.stroke();
+  x.globalCompositeOperation='destination-in';const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.3,'rgba(0,0,0,1)');g.addColorStop(.7,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,256);
+  const i=new Image();i.src=c.toDataURL();IMG.heat=i})();
+let COUNT=0;
+function stamp(c,k,col,x,y,size,a,rot,squash){const t=tex(k,col);if(!t||a<=.01||size<=0)return;COUNT++;c.save();c.globalAlpha=clamp(a);c.translate(x,y);if(rot)c.rotate(rot);if(squash)c.scale(1,squash);c.drawImage(t,-size/2,-size*t.height/t.width/2,size,size*t.height/t.width);c.restore()}
+function glow(c,x,y,r,col,a){if(a<=.01)return;COUNT++;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+const GREEN='150,240,106',FOG=['fog0','fog1'];
+const HX=.5,HY=.57,FY=.73;
+function upper(c,w,h,t,s,nb){const x=HX*w,y=HY*h;glow(c,x,y,w*.2,'140,240,106',.3*s*(.8+.2*Math.sin(t*5)));
+  stamp(c,'spiral',GREEN,x,y-h*.02,w*.2,s*.7,t*1.4);stamp(c,'spiral','200,255,170',x,y-h*.02,w*.12,s*.5,-t*2.1);
+  for(let i=0;i<nb;i++){const life=2.2,ph=((t/life)+hash(i))%1,cyc=Math.floor(t/life+hash(i));const bx=x+(hash(i*3+cyc)-.5)*w*.16+Math.sin(ph*9+i)*w*.02,by=y-ph*h*.34,r=w*(.006+.012*hash(i+9)),al=s*Math.sin(ph*Math.PI);
+   c.fillStyle=`rgba(150,240,110,${al*.3})`;c.strokeStyle=`rgba(220,255,200,${al*.8})`;c.lineWidth=1;c.beginPath();c.arc(bx,by,r,0,7);c.fill();c.stroke();COUNT++}}
+// the carpet of fog round the feet (today's shape): col tint, puff size, brightness
+function carpet(c,w,h,t,s,col,size,bright){const br=.8+.2*Math.sin(t*1.3);
+  for(let i=0;i<7;i++){const a=i/7*6.283+t*(i%2?.12:-.1),rx=w*(.12+.06*Math.sin(t*.6+i)),x=HX*w+Math.cos(a)*rx*1.6,y=(FY+.02)*h+Math.sin(a)*rx*.25;
+    stamp(c,FOG[i%2],col,x,y,w*(size+.1*hash(i)),s*bright*br*(.8+.2*Math.sin(t+i)),hash(i)*6.283+t*.04,.42)}return br}
+// puffs that lift off the floor, spread, and thin away
+function billows(c,w,h,t,s,n,col,size,bright){for(let i=0;i<n;i++){const life=4+hash(i)*1.5,ph=(t/life+hash(i+5))%1,cyc=Math.floor(t/life+hash(i+5));
+  const x=HX*w+(hash(i*3+cyc)-.5)*w*.34+Math.sin(ph*4+i)*w*.03,y=(FY+.0)*h-ph*h*.2;
+  stamp(c,FOG[i%2],col,x,y,w*(size+ph*.2),s*bright*Math.sin(ph*Math.PI)**.8,hash(i)*6.283+t*.05,.6)}}
+const A=[
+ {name:'Today: green carpet',note:'As built.',draw(c,w,h,t,s){upper(c,w,h,t,s,8);const br=.8+.2*Math.sin(t*1.3);glow(c,HX*w,FY*h,w*.4,'110,220,90',s*.5*br);carpet(c,w,h,t,s,'130,225,105',.5,1.3)}},
+ {name:'Weaker',note:'The same green and the same shape. Fog about a third weaker, glow under it dimmer.',draw(c,w,h,t,s){upper(c,w,h,t,s,8);const br=.8+.2*Math.sin(t*1.3);glow(c,HX*w,FY*h,w*.4,'110,220,90',s*.35*br);carpet(c,w,h,t,s,'130,225,105',.5,.85)}},
+ {name:'Weaker still',note:'About half of today.',draw(c,w,h,t,s){upper(c,w,h,t,s,8);const br=.8+.2*Math.sin(t*1.3);glow(c,HX*w,FY*h,w*.4,'110,220,90',s*.25*br);carpet(c,w,h,t,s,'130,225,105',.5,.6)}}
+];
+// heat: tall faint warm puffs that rise, sway and thin out
+function heatCols(c,w,h,t,s,n,bright){for(let i=0;i<n;i++){const life=2.2+hash(i)*1.1,ph=(t/life+hash(i+7))%1,cyc=Math.floor(t/life+hash(i+7));
+  const x0=HX*w+(hash(i*3+cyc)-.5)*w*.3,x=x0+Math.sin(ph*7+i*2)*w*.025*ph,y=(HY+.07)*h-ph*h*.3;
+  stamp(c,FOG[i%2],'255,170,90',x,y,w*(.09+ph*.08),s*bright*Math.sin(ph*Math.PI)**.7,0,3.2)}}
+// a wavy ribbon: one soft S-shaped band that drifts up, sways and thins out
+function ribbon(c,w,h,t,s,x0,seed){const f=(t*.2+hash(seed)*.9)%1,k=t*1.5+seed;
+  stamp(c,'heat','255,185,100',x0+Math.sin(k)*w*.012,(HY+.02)*h-f*h*.16,w*.1,s*1.2*Math.sin(f*Math.PI)**.7,Math.sin(k*.8)*.1)}
+const C=[
+ {name:'Today: heat ring and sizzle',note:'As built: a rayed heat ring, sizzle streaks, embers riding round it.',draw(c,w,h,t,s){const x=HX*w,y=HY*h;glow(c,x,y+h*.03,w*.26,'255,140,50',.5*s*(.85+.15*Math.sin(t*8)));
+   stamp(c,'burst','255,150,60',x,y+h*.05,w*.5,s*.45,t*.2,.5);stamp(c,'burst','255,204,120',x,y+h*.05,w*.32,s*.4,-t*.35,.5);
+   for(let i=0;i<8;i++){const a=t*.6+i/8*6.283;stamp(c,'star','255,190,90',x+Math.cos(a)*w*.2,y+h*.05+Math.sin(a)*w*.1,w*.03*(.6+.4*Math.sin(t*7+i)),s*.8,0)}
+   for(let i=0;i<9;i++){const per=.5+.5*hash(i+300),ph=(t/per+hash(i+310))%1,cyc=Math.floor(t/per+hash(i+310)),px=x+(hash(i*3+cyc+320)-.5)*w*.2,py=y+h*.07,ang=-Math.PI/2+(hash(i*7+cyc+340)-.5)*1.5,d=w*(.05+.09*hash(i*9+cyc+350))*ph;
+     stamp(c,'streak','255,200,120',px+Math.cos(ang)*d,py+Math.sin(ang)*d,w*.06,s*.9*Math.max(0,Math.sin(Math.min(1,ph*1.15)*Math.PI)),ang)}}},
+ {name:'C1 more subtle',note:'Rising heat at about half the strength of the first mock, a dimmer glow, three small embers.',draw(c,w,h,t,s){const x=HX*w,y=HY*h;
+   glow(c,x,y+h*.06,w*.28,'255,130,45',s*.3*(.85+.15*Math.sin(t*8)));heatCols(c,w,h,t,s,8,.6);
+   for(let i=0;i<3;i++){const ph=((t*.5+i/3)%1);stamp(c,'star','255,200,110',x+(hash(i+60)-.5)*w*.2+Math.sin(ph*6+i)*w*.02,y+h*.05-ph*h*.3,w*.016,s*.8*Math.sin(ph*Math.PI),0)}}},
+ {name:'C1 softer still',note:'About a third of the first mock. Only just there.',draw(c,w,h,t,s){const x=HX*w,y=HY*h;
+   glow(c,x,y+h*.06,w*.26,'255,130,45',s*.22*(.85+.15*Math.sin(t*8)));heatCols(c,w,h,t,s,7,.4);
+   for(let i=0;i<3;i++){const ph=((t*.5+i/3)%1);stamp(c,'star','255,200,110',x+(hash(i+60)-.5)*w*.2+Math.sin(ph*6+i)*w*.02,y+h*.05-ph*h*.3,w*.014,s*.7*Math.sin(ph*Math.PI),0)}}}
+];
+// leather: stitches along a seam, scraps, a thump
+const TAN='240,214,160';
+// where stitch i (0..n-1, fractional for the needle) sits on the seam: a sine path with a little jitter
+function seamAt(w,h,i,n,sh,cy){const u=i/(n-1),a=u*sh.waves*6.283+sh.ph+cy*2.1,jx=(hash(Math.floor(i)*7+sh.seed+cy*5)-.5)*sh.jit*w*.6,jy=(hash(Math.floor(i)*11+sh.seed+cy*5)-.5)*sh.jit*h;
+  const slope=Math.cos(a)*sh.amp*h*sh.waves*6.283/(w*.5);return[HX*w+(u-.5)*w*.5+jx,(HY+.01)*h+Math.sin(a)*sh.amp*h+jy,Math.atan(slope)]}
+function stitching(c,w,h,t,s,cyc,n,sh){const cy=Math.floor(t/cyc),tc=t%cyc,prog=clamp(tc/(cyc*.68)),pull=clamp((tc-cyc*.72)/(cyc*.1)),fade=1-clamp((tc-cyc*.84)/(cyc*.16));
+  const shown=Math.floor(prog*n);
+  for(let i=0;i<shown;i++){const [x,y,sl]=seamAt(w,h,i,n,sh,cy),tight=pull>0?1+.5*Math.sin(pull*Math.PI):1;
+    const age=Math.min(1,(prog*n-i)),pop=1+(1-clamp(age*2))*.5;
+    stamp(c,'streak',TAN,x,y,w*.11*pop*(pull>=1?.9:1),s*fade*(.95+.25*tight),sh.old?-.9+sl*.8+(hash(i+sh.seed)-.5)*.25:-.9+clamp(sl*.7,-.3,.3)+(hash(i+sh.seed)-.5)*.1)}
+  if(prog<1&&shown>0){const [x,y,sl]=seamAt(w,h,Math.min(n-1,prog*n),n,sh,cy);stamp(c,'star','255,240,200',x+w*.01,y-h*.012,w*.08,s*.95,t*3);glow(c,x,y,w*.08,'255,220,150',s*.7);
+    stamp(c,'streak','255,230,170',x-w*.03,y+h*.006,w*.06,s*.6,-.3+sl)}
+  if(pull>0&&pull<1)stamp(c,'burst','255,230,170',HX*w,(HY+.01)*h,w*.4*(.6+pull*.4),s*(1-pull)*.9,0,.35);
+  return{tc,fade,cyc}}
+function scraps(c,w,h,age,s,n,seed,spread){if(age<0||age>.8)return;const q=age/.8;for(let i=0;i<n;i++){const a=-Math.PI/2+(hash(i+seed)-.5)*spread,v=w*(.14+.12*hash(i*3+seed)),
+   x=HX*w+Math.cos(a)*v*q*1.2,y=(HY+.02)*h+Math.sin(a)*v*q*1.2+q*q*h*.16;
+   stamp(c,'streak','235,185,115',x,y,w*.08,s*(1-q)*1.4,a+q*8*(hash(i+seed)>.5?1:-1))}}
+// dust of our own smooth puffs: A rolls out low along the ground to each side; B is a flat ring of cloud kicked out all round
+function dust(c,w,h,age,s,mode){if(age<0||age>1.3)return;const q=age/1.3,al=s*Math.pow(1-q,.9)*1.35,col='200,170,125';
+  if(mode==='A'){for(let i=0;i<8;i++){const k=i%2?-1:1,j=Math.floor(i/2),x=HX*w+k*w*(.04+q*(.12+.05*j)),y=(HY+.085)*h-Math.sin(q*Math.PI)*h*.03-j*h*.008;
+    stamp(c,FOG[i%2],col,x,y,w*(.2+q*.22)*(.85+.3*hash(i)),al*(1-j*.15),hash(i)*6.283+q*(k>0?1:-1),.55)}}
+  else{for(let i=0;i<8;i++){const a=i/8*6.283+hash(i)*.5,r=w*(.04+q*.24),x=HX*w+Math.cos(a)*r*1.3,y=(HY+.09)*h+Math.sin(a)*r*.3;
+    stamp(c,FOG[i%2],col,x,y,w*(.18+q*.2)*(.85+.3*hash(i+9)),al,hash(i)*6.283+q,.6)}}}
+function thump(c,w,h,age,s,big){if(age<0||age>.7)return;const q=age/.7;
+  stamp(c,'ping','225,160,90',HX*w,(HY+.1)*h,w*(.1+q*.34),Math.min(1,(1-q)*s*1.6),0,.35);
+  if(age<.14){const f=1-age/.14;stamp(c,'burst','255,220,160',HX*w,(HY+.01)*h,w*(.14*f+.02),s*f,0)}
+  if(big)stamp(c,'dust','235,200,150',HX*w+0,(HY+.05)*h,w*.22,Math.min(1,s*1.2*(1-q)),0,.5)}
+function stitchThump(c,w,h,t,s,dmode,sh){const cyc=3.6,r=stitching(c,w,h,t,s,cyc,13,sh),per=cyc*.68/13;
+   if(r.tc<cyc*.68){const k=Math.floor(r.tc/(per*4)),age=r.tc-k*per*4;thump(c,w,h,age,s*.9,false);scraps(c,w,h,age,s,5,k*11,2);if(dmode)dust(c,w,h,age,s,dmode)}}
+const SH=(amp,waves,jit,seed,old)=>({amp,waves,jit,seed,old,ph:seed*1.7});
+const L=[
+ {name:'Straight (what you picked)',note:'L3 with dust A and a straight seam, for comparison.',draw(c,w,h,t,s){glow(c,HX*w,HY*h,w*.2,'200,128,60',.2*s);stitchThump(c,w,h,t,s,'A',SH(0,1,0,1))}},
+ {name:'W4 as it was',note:'The wobbly seam as you saw it: every stitch leans with the curve, plus a random tilt.',draw(c,w,h,t,s){glow(c,HX*w,HY*h,w*.2,'200,128,60',.2*s);stitchThump(c,w,h,t,s,'A',SH(.018,1,.014,5,true))}},
+ {name:'W4 fixed angles',note:'The same seam. No stitch leans more than a little from the others, and the random tilt is a third of what it was.',draw(c,w,h,t,s){glow(c,HX*w,HY*h,w*.2,'200,128,60',.2*s);stitchThump(c,w,h,t,s,'A',SH(.018,1,.014,5,false))}}
+];
+const tiles=[];
+[['g1',A],['g2',C],['g3',L]].forEach(([gid,V])=>{const grid=$(gid);V.forEach(v=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<h3>${v.name}</h3><div class="tile"><canvas></canvas><div class="cnt"></div></div><p>${v.note}</p>`;grid.appendChild(d);
+ tiles.push({v,tile:d.querySelector('.tile'),cv:d.querySelector('canvas'),cnt:d.querySelector('.cnt'),t0:performance.now(),peak:0})})});
+function size(T){const r=T.tile.getBoundingClientRect(),dpr=devicePixelRatio||1;T.cv.width=r.width*dpr;T.cv.height=r.height*dpr;T.dpr=dpr;T.w=r.width}
+function draw(T,now){if(!T.cv.width||T.w!==T.tile.clientWidth)size(T);const c=T.cv.getContext('2d'),W=T.cv.width/T.dpr,H=T.cv.height/T.dpr,sc=+$('scrub').value,str=$('str').value/100;
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,T.cv.width,T.cv.height);const t=sc?sc*.2:(now-T.t0)/1000;
+ COUNT=0;c.save();c.scale(T.dpr,T.dpr);c.globalCompositeOperation='lighter';T.v.draw(c,W,H,t,str*clamp(t/.9));c.restore();T.peak=Math.max(T.peak,COUNT);T.cnt.textContent=T.peak+' pieces'}
+$('play').onclick=()=>{$('scrub').value=0;$('scrubv').textContent='play';tiles.forEach(T=>{T.t0=performance.now();T.peak=0})};
+$('str').oninput=()=>$('strv').textContent=$('str').value+'%';
+$('scrub').oninput=()=>{const v=+$('scrub').value;$('scrubv').textContent=v?(v*.2).toFixed(1)+' s':'play'};
+(function loop(now){tiles.forEach(T=>draw(T,now));requestAnimationFrame(loop)})(performance.now());
+</script>
+</body></html>

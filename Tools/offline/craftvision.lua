@@ -93,7 +93,7 @@ local function RunClient(client)
 	Check("STOP after SUCCEEDED keeps it a good ending", State().ok == true, tostring(State().ok))
 	Step(0.5)
 	Check("the ping draws", State().running and State().drawn > 0, tostring(State().drawn))
-	Step(2)
+	Step(3) -- (the finish lasts 2.6 s)
 	Check("gone after the fade", not State().running and not State().shown, tostring(State().running))
 	Check("the loop stops", not LoopOn())
 
@@ -183,13 +183,35 @@ local function RunClient(client)
 	-- the demo, good and cancelled
 	for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do
 		Check("demo " .. look, ns.CraftVisionDemo(look, 3, true) and State().look == look)
-		Step(4.8)
+		Step(6.5)
 		local gone = not State().running
 		ns.CraftVisionStop()
 		ns.CraftVisionDemo(look, 3, false)
 		Step(3.2)
 		Check("demo " .. look .. " ends (good and cancelled)", gone and not State().running)
 	end
+	-- the three looks reworked 2026-12-23 (Tools/craft-vision-three-looks-mock.html): each stays in the pool at every
+	-- moment, with the finish; the leatherworking seam grows stitch by stitch; cooking is the lightest of the three
+	local function PeakOf(look, len, at)
+		ns.CraftVisionDemo(look, len, true)
+		local peak, atT = 0, 0
+		for i = 1, math.floor((len + 4) / 0.1) do
+			Step(0.1)
+			peak = math.max(peak, State().drawn)
+			if math.abs(i * 0.1 - (at or 0)) < 0.05 then atT = State().drawn end
+		end
+		ns.CraftVisionStop()
+		return peak, atT
+	end
+	local peakL, earlyL = PeakOf("leatherworking", 4, 0.4)
+	local _, lateL = PeakOf("leatherworking", 4, 2.6)
+	Check("leatherworking stays in the pool", peakL > 0 and peakL <= 64, peakL)
+	Check("...and its seam grows: more pieces late in the craft than early", lateL > earlyL, earlyL .. " -> " .. lateL)
+	local peakC, midC = PeakOf("cooking", 4, 1.5)
+	Check("cooking stays in the pool", peakC > 0 and peakC <= 64, peakC)
+	Check("...and the heat is light while it cooks (13 pieces or fewer)", midC > 0 and midC <= 13, midC)
+	local peakA = PeakOf("alchemy", 4)
+	Check("alchemy stays in the pool", peakA > 0 and peakA <= 64, peakA)
 	-- the finish ring: on by default; off, a good ending draws the three pieces of it fewer
 	Check("the finish ring is on to start with", ns.DEFAULTS.craftVisionFinish == true)
 	local function DrawnAtEnd(finish)
@@ -201,8 +223,60 @@ local function RunClient(client)
 		return n
 	end
 	local withRing, without = DrawnAtEnd(true), DrawnAtEnd(false)
-	Check("finish ring off: the ring, burst and flash are not drawn", withRing - without == 3, withRing .. " vs " .. without)
+	Check("finish off: the flare, ring and flourish are not drawn", withRing - without >= 3, withRing .. " vs " .. without)
 	ns.GetDB().craftVisionFinish = true
+	-- the item that was made: its icon and quality from the crafted-result event, for the finish
+	Check("each craft differs, on to start with", ns.DEFAULTS.craftVisionVary == true)
+	_G.C_Item = { GetItemIconByID = function(id) return id == 7 and 134400 or nil end, GetItemQualityByID = function() return 4 end }
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+	Cast("UNIT_SPELLCAST_START", 3275)
+	wow.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 7, quantity = 1 })
+	Check("the crafted item is read (icon, quality)", State().item and State().item.icon == 134400 and State().item.quality == 4)
+	wow.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 8, quantity = 1 })
+	Check("a second result changes nothing", State().item.icon == 134400)
+	Step(3.5)
+	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+	Step(0.8)
+	Check("the item shows in the finish", State().iconShown == true)
+	ns.CraftVisionStop()
+	-- each quality adds to the one before: more pieces at the same moment, a longer finish, all within the pool
+	local qual, drawnAt, endsBy = 4, {}, {}
+	_G.C_Item.GetItemQualityByID = function() return qual end
+	for q = 1, 5 do
+		qual = q
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+		Cast("UNIT_SPELLCAST_START", 3275)
+		wow.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 7, quantity = 1 })
+		Step(3.5)
+		Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+		Step(0.6)
+		drawnAt[q] = State().drawn
+		local t = 0.6
+		while State().running and t < 6 do Step(0.1) t = t + 0.1 end
+		endsBy[q] = t
+		ns.CraftVisionStop()
+	end
+	for q = 2, 5 do
+		Check("quality " .. q .. " draws more than " .. (q - 1) .. " at 0.6 s", drawnAt[q] > drawnAt[q - 1], drawnAt[q - 1] .. " -> " .. drawnAt[q])
+		Check("quality " .. q .. " lasts longer than " .. (q - 1), endsBy[q] > endsBy[q - 1], endsBy[q - 1] .. " -> " .. endsBy[q])
+	end
+	Check("legendary stays in the pool", drawnAt[5] <= 64, tostring(drawnAt[5]))
+	_G.C_Item.GetItemQualityByID = function() return 4 end
+	Step(3)
+	Check("...and is gone after", not State().running and State().iconShown == false)
+	-- a craft that varies: seeds differ from craft to craft, off makes them all the same
+	local seeds = {}
+	for i = 1, 4 do
+		ns.CraftVisionDemo("alchemy", 3, true)
+		seeds[i] = State().seed
+		ns.CraftVisionStop()
+	end
+	Check("each craft has its own seed", seeds[1] and seeds[1] ~= seeds[2] and seeds[2] ~= seeds[3], tostring(seeds[1]))
+	ns.GetDB().craftVisionVary = false
+	ns.CraftVisionDemo("alchemy", 3, true)
+	Check("vary off: no seed", State().seed == nil)
+	ns.CraftVisionStop()
+	ns.GetDB().craftVisionVary = true
 	-- a page's own demo, as the eye plays it
 	ns.ShowMeAdd("craft_test", { seconds = 5.2, fade = true, start = function() end, stop = function() end })
 	Check("a page's demo is added to ShowMe", ns.ShowMeAvailable("craft_test"))
