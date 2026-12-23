@@ -4113,13 +4113,55 @@ function ns.CameraScriptState()
 	}
 end
 
+-- The Macro button (the Scripts page): a macro that starts the script, and
+-- stops it when pressed while it plays (/cine script toggle <id>). The id, not
+-- the name, so renaming the script keeps the macro working. Account macros,
+-- made once (found again by name and words); another macro with that name:
+-- the id is the name instead. Gives the macro's name, or false and why.
+-- (No file-level local: this file's at the 200 locals cap.)
+function ns.CameraScriptMacro(id)
+	local script = id and ns.FindCameraScript(id)
+	if not script then return false, "no such camera" end
+	if not (_G.CreateMacro and _G.GetMacroIndexByName and _G.GetMacroInfo) then return false, "no macros on this client" end
+	local body = "/cine script toggle " .. script.id
+	for _, name in ipairs({ ns.Utf8Cut("Cam " .. script.name, 16), ns.Utf8Cut("Cam " .. script.id, 16) }) do
+		local index = tonumber(_G.GetMacroIndexByName(name)) or 0
+		if index > 0 then
+			local _, _, have = _G.GetMacroInfo(index)
+			if have == body then return name end
+		else
+			if InCombatLockdown() then return false, "not in a fight" end
+			local ok, made = pcall(_G.CreateMacro, name, "INV_Misc_Spyglass_03", body, false)
+			if not ok or not made then return false, "no free macro slot" end
+			return name
+		end
+	end
+	return false, "a macro with that name is already there"
+end
+
+-- The macro on the cursor, to drop on a bar. False and why: not picked up.
+function ns.PickupCameraScriptMacro(id)
+	if InCombatLockdown() then return false, "not in a fight" end
+	local name, why = ns.CameraScriptMacro(id)
+	if not name then return false, why end
+	if not _G.PickupMacro then return false, "no macros on this client" end
+	_G.PickupMacro(name)
+	return true
+end
+
 -- /cine script: what's running and why (or why not), and the commands.
 function ns.CameraScriptCommand(arg)
 	local cmd, rest = (arg or ""):match("^(%S*)%s*(.-)$")
-	if cmd == "play" then
+	if cmd == "play" or cmd == "toggle" then
 		local want = rest:lower()
 		for _, script in ipairs(ns.CameraScripts()) do
 			if script.name:lower() == want or script.id == want then
+				local playing = cmd == "toggle" and ns.PlayingCameraScript()
+				if playing and playing.id == script.id then
+					ns.StopCameraScript()
+					ns.Print(L["camera script stopped"])
+					return
+				end
 				local ok, why = ns.PlayCameraScript(script)
 				ns.Print(ok and L["playing camera script %s"]:format(script.name) or why)
 				return
@@ -4190,7 +4232,7 @@ function ns.CameraScriptCommand(arg)
 		else
 			ns.Print(("not running%s"):format(stoppedFor and (" (stopped for %s until it's over)"):format(stoppedFor) or ""))
 		end
-		ns.Print("/cine script list | play <name> | stop" .. (ns.isDev and " | builtins" or ""))
+		ns.Print("/cine script list | play <name> | toggle <name> | stop" .. (ns.isDev and " | builtins" or ""))
 	end
 end
 end) -- (ns.Module "cameras")

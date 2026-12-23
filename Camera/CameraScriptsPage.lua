@@ -1262,6 +1262,14 @@ function ns.CreateCameraScriptsPanel(kit)
 		if changed then page.Paint() end
 	end)
 	kit.Tooltip(page.runNow, L["Runs the camera through this script now; click again to stop."])
+	-- Macro, beside Run: the script's macro on the cursor, to drop on a bar.
+	page.macro = Button(content, L["Macro"], 60)
+	page.macro:SetPoint("LEFT", page.runNow, "RIGHT", 4, 0)
+	page.macro:SetScript("OnClick", function()
+		local ok, why = ns.PickupCameraScriptMacro(page.script and page.script.id)
+		if not ok then ns.Print(("macro not made: %s"):format(tostring(why))) end
+	end)
+	kit.Tooltip(page.macro, L["Makes a macro for this camera and picks it up: drop it on an action bar."])
 
 	-- The lists and rules, laid out by Layout.
 	page.rows, page.used = {}, 0
@@ -1826,7 +1834,7 @@ function ns.CreateCameraScriptsPanel(kit)
 	function page.Layout()
 		local script = page.script
 		local scriptShown = script ~= nil
-		for _, widget in ipairs({ page.copy, page.share, page.runNow }) do
+		for _, widget in ipairs({ page.copy, page.share, page.runNow, page.macro }) do
 			if widget then widget:SetShown(scriptShown) end
 		end
 		page.used, page.editorShown = 0, false
