@@ -240,6 +240,86 @@ local function TargetFields()
 	return list
 end
 
+-- The bags' click path (Tools/tests/bag-click-taint.md): a right-click on a bag
+-- item runs ContainerFrameItemButton_OnClick (ContainerFrame.lua:1503), which
+-- reads the windows and tables below and then C_Container.UseContainerItem. A
+-- player: "blocked from performing an action only permitted by the Blizzard UI"
+-- clicking a potion in the bag in a fight, fine from an action bar. Any field
+-- there that our code (or game code running under ours) wrote blocks it.
+local BAG_ROOTS = { "ContainerFrameCombinedBags", "ContainerFrame1", "ContainerFrame2", "ContainerFrame3",
+	"ContainerFrame4", "ContainerFrame5", "ContainerFrame6", "ContainerFrameSettingsManager", "ItemButtonUtil",
+	"MerchantFrame", "BankFrame", "StackSplitFrame", "MailFrame", "TradeFrame", "AuctionHouseFrame", "ItemUpgradeFrame" }
+local BAG_GLOBALS = { "ToggleAllBags", "OpenAllBags", "CloseAllBags", "CloseBag", "OpenBag", "ToggleBag",
+	"ContainerFrame_OnShow", "ContainerFrame_OnHide", "ContainerFrameItemButton_OnClick", "ContainerFrameItemButtonMixin",
+	"ContainerFrameMixin", "BaseContainerFrameMixin", "UpdateContainerFrameAnchors", "ContainerFrame_UpdateAll",
+	"MerchantFrame_ResetRefundItem" }
+local function BagScan()
+	if type(issecurevariable) ~= "function" then return nil end
+	local list, seen = {}, {}
+	local function Walk(t, path, depth)
+		if seen[t] or depth < 1 then return end
+		seen[t] = true
+		pcall(function()
+			for key, value in pairs(t) do
+				local name = path .. (type(key) == "string" and ("." .. key) or ("[" .. tostring(key) .. "]"))
+				if type(key) == "string" then
+					local ok, secure, who = pcall(issecurevariable, t, key)
+					if ok and not secure then list[name] = tostring(who or "?") end
+				end
+				if type(value) == "table" and not (issecretvalue and issecretvalue(value)) then
+					Walk(value, name, depth - 1)
+				end
+			end
+		end)
+	end
+	for _, name in ipairs(BAG_GLOBALS) do
+		local ok, secure, who = pcall(issecurevariable, name)
+		if ok and not secure then list["_G." .. name] = tostring(who or "?") end
+	end
+	for _, name in ipairs(BAG_ROOTS) do
+		local t = _G[name]
+		if type(t) == "table" then
+			Walk(t, name, 2)
+			-- (The item buttons the click reads, one level: bagID, containerFrame, ...)
+			if type(t.EnumerateValidItems) == "function" then
+				pcall(function()
+					for i, button in t:EnumerateValidItems() do
+						if type(button) == "table" then Walk(button, name .. ".item" .. i, 1) end
+					end
+				end)
+			end
+		end
+	end
+	return list
+end
+-- A bag click, seen by a post-hook on the game's own click function (a post-hook
+-- leaves the click untainted). q6603 (2026-12-23) woke on UNIT_SPELLCAST_SUCCEEDED,
+-- the warlock's own Corruption (spell 172), and passed without a click: only this
+-- counts as a click now, or a blocked action.
+local bagClicks = 0
+if type(_G.ContainerFrameItemButton_OnClick) == "function" then
+	hooksecurefunc("ContainerFrameItemButton_OnClick", function() bagClicks = bagClicks + 1 end)
+end
+-- Waits for the player's right-click on a bag item; returns "click" or "blocked", and the click count.
+local function WaitBagClick(r, text)
+	local _, blocked0 = ns.TestKit.Counts()
+	local clicks0 = bagClicks
+	r:WaitFor(text, { check = function()
+		local _, blocked = ns.TestKit.Counts()
+		return bagClicks > clicks0 or blocked > blocked0
+	end })
+	local _, blocked = ns.TestKit.Counts()
+	r:Log(("bag clicks seen %d, blocked actions %d (since asked)"):format(bagClicks - clicks0, blocked - blocked0))
+	return (blocked > blocked0) and "blocked" or "click", bagClicks - clicks0
+end
+local function BagsShown()
+	for _, name in ipairs({ "ContainerFrameCombinedBags", "ContainerFrame1" }) do
+		local frame = _G[name]
+		if frame and frame.IsShown and ns.Flag(frame:IsShown()) then return true end
+	end
+	return false
+end
+
 ns.TestKit.Define({
 	name = "bartaint", key = "barTaintTest", title = "Action bars: fields we tainted",
 	about = "opening the spellbook in a fight blocked every action bar call as ours: which bar or spellbook field we wrote",
@@ -658,6 +738,119 @@ ns.TestKit.Define({
 			WinRun(r, "bags", { "ContainerFrameCombinedBags", "ContainerFrame1" },
 				function() ns.ReloadOpenWindows({ bags = true }) end,
 				function() if _G.CloseAllBags then CloseAllBags() end end)
+		end },
+		-- The player's bag click blocked in a fight (B140). Suspects that run the game's
+		-- bag code under our taint: Shoulder Cam's talk close (CloseAllBags, then again
+		-- from a hook when a bag opens), the reload restore (OpenAllBags), the Menu
+		-- Wheel's Game Menu slot (CloseAllWindows). /reload first: a bag already ours
+		-- before this step aborts it. Two actions: open your bags with your own key
+		-- (the clean start), then one right-click on a usable bag item at the end.
+		{ key = "bagclick", title = "bags: what our closes and opens leave ours, then one right-click (your 2 actions)", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			if not BagScan() then return r:Skip("no issecurevariable on this client") end
+			r:Verdict(Control(r), "control: the scan sees a field we wrote as tainted")
+			r:WaitFor("Open your bags with your own key (or the bag button) and leave them open.",
+				{ check = function() return BagsShown() end })
+			r:Sleep(1)
+			local base = BagScan() or {}
+			local baseOurs = 0
+			for path, who in pairs(base) do
+				if who:find("^Cinematic") then
+					baseOurs = baseOurs + 1
+					r:Log("    already ours before the step: " .. path .. " (by " .. who .. ")")
+				end
+			end
+			-- (q?: ContainerFrame1-5.size were already ours at the start, after a session of
+			-- tests and the reload restore's OpenAllBags: not an abort, the finding. The
+			-- click is asked once at this start state, then once after our four calls.)
+			r:Log(("%d bag field(s) already ours before our calls (INFO: what an earlier open from our code left)"):format(baseOurs))
+			r:Log(("start: %d tainted field(s) (all the game's own or other addons'), 0 ours, bags shown %s, combat %s"):format(
+				(function() local n = 0 for _ in pairs(base) do n = n + 1 end return n end)(), tostring(BagsShown()), tostring(InCombatLockdown())))
+			local errsBefore = ns.DevErrorEntries and #ns.DevErrorEntries() or 0
+			local function Click(label)
+				local what, n = WaitBagClick(r, "Right-click one bag item that is safe to use (a potion or food), " .. label .. ". A window saying Cinematic was blocked is the answer too.")
+				r:Log(("the click (%s): %s, %d bag click(s) seen"):format(label, what, n))
+				r:Verdict(what == "click" and n > 0, "your right-click on a bag item (" .. label .. ") ran and was not blocked (a block here is the player's error, B140)")
+			end
+			if baseOurs > 0 then Click("A, now: ContainerFrame1-5 are already ours") end
+			local function Scenario(label, act)
+				local was = BagScan() or {}
+				local ok, err = pcall(act)
+				if not ok then r:Log(label .. ": the call raised " .. tostring(err)) end
+				r:Sleep(0.7)
+				local now = BagScan() or {}
+				local fresh = {}
+				for path, who in pairs(now) do
+					if not was[path] then fresh[path] = who end
+				end
+				Report(r, fresh, label)
+				r:Log(("%s: bags shown %s afterwards"):format(label, tostring(BagsShown())))
+			end
+			-- 1. Shoulder Cam's talk close (Camera/ShoulderCam.lua:1729).
+			Scenario("1 CloseAllBags from our code (Shoulder Cam's talk close)", function() CloseAllBags() end)
+			-- 2. The reload restore's open (QoL/Reload.lua), or the plain call when QoL is not loaded.
+			Scenario("2 the bags opened from our code (the reload restore)", function()
+				if ns.ReloadOpenWindows then
+					r:Log("2: through ns.ReloadOpenWindows({ bags = true })")
+					ns.ReloadOpenWindows({ bags = true })
+				else
+					r:Log("2: through OpenAllBags (QoL not loaded)")
+					OpenAllBags()
+				end
+			end)
+			-- 3. Shoulder Cam's hook, shutting a bag that just opened (ShoulderCam.lua:1737).
+			Scenario("3 CloseAllBags again straight after an open (Shoulder Cam's hook)", function() CloseAllBags() end)
+			-- 4. The Menu Wheel's Game Menu slot (QoL/MenuWheel.lua:616), with bags open.
+			Scenario("4 OpenAllBags, then CloseAllWindows (Menu Wheel's Game Menu slot)", function()
+				OpenAllBags()
+				CloseAllWindows()
+			end)
+			-- Leave the bags open for the click.
+			if not BagsShown() then pcall(OpenAllBags) r:Sleep(0.7) end
+			local final = BagScan() or {}
+			local ours = 0
+			for _, who in pairs(final) do if who:find("^Cinematic") then ours = ours + 1 end end
+			r:Verdict(ours == 0, ("after all four, %d bag-click field(s) written by Cinematic"):format(ours))
+			local errs = ns.DevErrorEntries and #ns.DevErrorEntries() or 0
+			r:Log(("dev errors before %d, after %d"):format(errsBefore, errs))
+			-- The click: one right-click on a bag item, bags opened and closed by our code above.
+			if baseOurs > 0 then Click("B, after our four calls too") end
+			if baseOurs == 0 then Click("after our four calls") end
+			pcall(CloseAllBags)
+		end },
+		-- q8e93 (2026-12-23): the restore's OpenAllBags left 287 item button fields ours
+		-- (containerFrame, count, isExtended, itemContextMatchResult, matchesSearch,
+		-- Items) and a right-click out of a fight was NOT blocked. The player's block
+		-- is in a fight: the same click there, bags opened as the restore opens them.
+		{ key = "bagfight", title = "bags opened as the restore does, then one right-click on a bag item IN A FIGHT (your 2 actions)", run = function(r)
+			local Steps = ns.TestSteps
+			if InCombatLockdown() then return r:Skip("already in a fight: start from out of one") end
+			if not (ns.ReloadOpenWindows and BagScan()) then return r:Abort("Quality of Life not loaded (charload first)") end
+			pcall(CloseAllBags)
+			r:Sleep(0.5)
+			local ok, err = pcall(ns.ReloadOpenWindows, { bags = true })
+			r:Log(("the bags opened by ns.ReloadOpenWindows({ bags = true }): ok %s %s"):format(tostring(ok), ok and "" or tostring(err)))
+			r:Sleep(1)
+			local ours, sample = 0, {}
+			for path, who in pairs(BagScan() or {}) do
+				if who:find("^Cinematic") then
+					ours = ours + 1
+					if #sample < 6 then sample[#sample + 1] = path end
+				end
+			end
+			r:Log(("bag fields ours now: %d (e.g. %s), bags shown %s"):format(ours, table.concat(sample, ", "), tostring(BagsShown())))
+			if not BagsShown() then return r:Abort("the bags did not open") end
+			if not Steps.Need(r, "fight", { ask = "Pull one mob. In the fight, right-click one bag item that is safe to use (a potion or food)." }) then
+				pcall(CloseAllBags)
+				return r:Skip("no fight")
+			end
+			local fought = InCombatLockdown()
+			local what, n = WaitBagClick(r, "In the fight: right-click one bag item (a potion or food). A window saying Cinematic was blocked is the answer too.")
+			r:Log(("the fight click: %s, %d bag click(s) seen, combat at the click %s (it was %s when asked)"):format(
+				what, n, tostring(InCombatLockdown()), tostring(fought)))
+			r:Verdict(what == "click" and n > 0, "a bag right-click in a fight, bags opened from our code the way the restore does, ran and was not blocked (a block here is B140)")
+			Steps.Need(r, "outOfFight", { ask = "Finish the fight" })
+			pcall(CloseAllBags)
 		end },
 		{ key = "winkey", title = "press your own character key once, after every window above (your one action)", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight") end

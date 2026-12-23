@@ -971,6 +971,25 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     source = "memory: setuivisibility-blocked",
   },
 
+  -- Safety notes ------------------------------------------------------------
+  {
+    id = "tooltip-player-unit-secret-note",
+    status = "accepted",
+    title = "safety note: Tooltip player unit, a secret value was skipped (said once a session, not an error)",
+    match = { all = { "Tooltip player unit", "a secret value was skipped" } },
+    why = {
+      call = "ns.NoteSecretSkip(\"Tooltip player unit\") in IsPlayerUnit (UI/TooltipParts.lua:382), Diagnostics.lua:666 logs it under 'safety'",
+      caller = "a tooltip on a unit whose GUID is secret (a fight on Forever), the tooltip parts' player check",
+      path = "tooltip built for a unit in a fight -> UnitIsPlayer unreadable -> UnitGUID secret -> the check answers false and says so once (q99bd, bartaint bagfight, 2026-12-23 14:01, x1: the tooltip of a bag item hovered in a fight; no Cinematic line in the dev box)",
+      rule = "a secret GUID can't be tostring'd and searched; skipping it is the designed answer, and the once-a-session line is the insurance that shows a quiet feature (Diagnostics.lua:661)",
+      pattern = "a ns.NoteSecretSkip line counted as a dev error by the kit",
+    },
+    dont = "Don't fix this line by removing the note: it is how a silent skip shows. Not an error of the feature under test.",
+    fix = "accepted 2026-12-23: a designed once-a-session note, nothing is broken; the kit lists it as NEW only because no entry named it",
+    seen = { "2026-12-23" },
+    example = [[safety x1: Tooltip player unit: a secret value was skipped (said once a session) | at nil | (no Cinematic line: ?)]],
+    source = "test queue q99bd, /cine debug bartaint bagfight, Forever, 2026-12-23 14:01",
+  },
   -- Taint -------------------------------------------------------------------
   {
     id = "bag-globals-taint",
