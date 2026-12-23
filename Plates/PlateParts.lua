@@ -2421,14 +2421,30 @@ local function QuestIconSpot(icon, plate, body, kept, shown, mark)
 		local barX, barY = Measure(icon.bar, "GetCenter")
 		local unitFrame = plate.UnitFrame
 		local text = texts[unitFrame]
-		local left, nameY
+		local left, nameY, nameFrame
 		if text and text.drawn then
 			left = Measure(text, "GetLeft")
 			nameY = select(2, Measure(text, "GetCenter"))
+			nameFrame = text
 		elseif Usable(unitFrame.name) then
 			local nameX, centreY = Measure(unitFrame.name, "GetCenter")
 			local words = Measure(unitFrame.name, "GetStringWidth")
 			left, nameY = nameX and words and nameX - words / 2, centreY
+			nameFrame = unitFrame.name
+		end
+		-- (The name is drawn at its own scale: Fixed size and the name's
+		-- counter set one other than the bar's. Its spot taken to the mark's
+		-- scale, or the mark sat far off the name (the user, 2026-12-23, a name
+		-- shown alone). Scales unreadable: as they were.)
+		if left and nameFrame and barX then
+			local nameScale = Measure(nameFrame, "GetEffectiveScale")
+			local barScale, iconScale = Measure(icon.bar, "GetEffectiveScale"), Measure(icon, "GetEffectiveScale")
+			if nameScale and barScale and iconScale and iconScale > 0 then
+				left = (left * nameScale - barX * barScale) / iconScale + barX
+				if nameY and barY then
+					nameY = (nameY * nameScale - barY * barScale) / iconScale + barY
+				end
+			end
 		end
 		-- (A name the game won't measure (a secret one on Forever): its part
 		-- of the move left out, the bar's spot kept, so the mark still slides
@@ -2441,6 +2457,15 @@ local function QuestIconSpot(icon, plate, body, kept, shown, mark)
 		else
 			icon.spotMiss = ("bar=%s nameLeft=%s nameY=%s textShown=%s"):format(tostring(barX), tostring(left),
 				tostring(nameY), tostring(text and text.drawn))
+			-- (Forever's plate regions can't be measured, our name included
+			-- (rule forever.plate.region-restricted): with just the name showing
+			-- the bar's spot is far from it, the mark up and left of the name
+			-- (the user, 2026-12-23, run qc6bf: bar centre unreadable, spot
+			-- -116, name elsewhere). Anchored to our name instead, which the
+			-- game allows: PlaceQuestIcon's third answer.)
+			if body < 0.5 and text and text.drawn then
+				return nil, nil, true
+			end
 		end
 	end
 	if mark > 0 then
@@ -2449,6 +2474,8 @@ local function QuestIconSpot(icon, plate, body, kept, shown, mark)
 	end
 	return x, y
 end
+
+ns.QuestIconSpot = QuestIconSpot -- (Tools/offline/questiconscale.lua, Dev/QuestMarkSpotTest.lua)
 
 -- Each frame while a quest mark glides: closes in on its spot (icon.x, .y)
 -- from where it's drawn (glideX, glideY), eased out: about 95% of the way in
@@ -2478,11 +2505,11 @@ end
 -- Puts a quest mark in its spot. (Where the game won't say where things
 -- are: anchored to them, so it jumps between them.)
 function PlaceQuestIcon(icon, plate, body, kept, shown, mark)
-	local x, y = QuestIconSpot(icon, plate, body, kept, shown, mark)
+	local x, y, byName = QuestIconSpot(icon, plate, body, kept, shown, mark)
 	local anchor
 	if x then
 		x, y, anchor = math.floor(x + 0.5), math.floor(y + 0.5), icon.bar
-	elseif type(icon.x) == "number" and icon.anchor == icon.bar and icon:IsShown() then
+	elseif not byName and type(icon.x) == "number" and icon.anchor == icon.bar and icon:IsShown() then
 		return -- (unreadable for a moment: kept where it was, not jumped to the fallback spots)
 	else
 		local text = kept and body < 0.5 and texts[plate.UnitFrame]
@@ -2514,6 +2541,7 @@ function PlaceQuestIcon(icon, plate, body, kept, shown, mark)
 		icon:SetPoint("CENTER", anchor, "CENTER", x, y)
 	end
 end
+ns.PlaceQuestIcon = PlaceQuestIcon -- (Dev/QuestMarkSpotTest.lua)
 end
 
 -- Whether the game's own icon shows over the unit: soft targeting's (speech
