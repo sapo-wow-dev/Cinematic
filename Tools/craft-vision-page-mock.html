@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision page: mock</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35}
+  .bar label{display:flex;gap:6px;align-items:center;color:#bbb}
+  .wrap{padding:18px 16px 30px;display:flex;justify-content:center}
+  /* the game window, as the menu draws it */
+  .win{width:860px;max-width:100%;background:#1b1b1d;border:1px solid #5a5a5a;border-radius:6px;box-shadow:0 14px 40px #000b;
+    display:grid;grid-template-columns:200px 1fr;font-family:"Friz Quadrata TT",Georgia,serif;color:#f1e6c8}
+  .tree{background:#111;border-right:1px solid #333;padding:14px 8px;font-size:13px;color:#ffd100;line-height:1.75}
+  .tree div{padding:0 6px;border-radius:3px;white-space:nowrap}
+  .tree .l1{padding-left:14px}.tree .l2{padding-left:28px}.tree .l3{padding-left:44px}
+  .tree .sel{background:#4a3c15;color:#fff0b0}
+  .tree .new{outline:1px dashed #6dd36d;outline-offset:-1px}
+  .main{padding:14px 20px 22px;min-width:0}
+  .crumb{color:#ffd100;font-size:14px;border-bottom:1px solid #6b5a2c;padding-bottom:8px;margin-bottom:12px}
+  .crumb span{color:#887a50;margin:0 8px}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid #6b5a2c;margin-bottom:14px}
+  .tab{padding:4px 14px;font-size:12px;border:1px solid #444;border-bottom:0;border-radius:4px 4px 0 0;background:#161616;color:#aaa}
+  .tab.on{background:#222;color:#fff;border-color:#8a7a3c}
+  .title{display:flex;align-items:center;gap:12px;border-bottom:1px solid #6b5a2c;padding-bottom:10px;margin-bottom:14px}
+  .title b{font-weight:normal;font-size:18px;color:#ffd100}
+  .title .dots{margin-left:auto;color:#ffd100}
+  .sw{width:38px;height:18px;border-radius:9px;background:#3a3a3a;position:relative;cursor:pointer;flex:none;border:1px solid #555}
+  .sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#ccc;transition:.15s}
+  .sw.on{background:#2f9a4a;border-color:#6ad288}.sw.on:after{left:21px;background:#fff}
+  .off-all .body{opacity:.4;pointer-events:none}
+  /* preview theater */
+  .theater{position:relative;border:1px solid #000;border-radius:6px;overflow:hidden;aspect-ratio:2.1;background:#000 url(features/img/crafting-scene.webp) center 62%/cover;margin-bottom:10px}
+  .theater canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+  .cast{position:absolute;left:50%;bottom:7%;width:30%;transform:translateX(-50%);text-align:center;font:11px Arial;color:#f1e2b0;text-shadow:0 1px 2px #000;opacity:0}
+  .cast i{display:block;height:9px;margin-top:2px;border:1px solid #9a8a5a;border-radius:2px;background:#000b;overflow:hidden}
+  .cast b{display:block;height:100%;width:0;background:linear-gradient(#f6d567,#b4811a)}
+  .cast.bad b{background:linear-gradient(#e86a5a,#8a2a20)}
+  .dot{position:absolute;width:8px;height:8px;margin:-4px;border-radius:50%;border:1px dashed #fff8;pointer-events:none;display:none}
+  .looks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;align-items:center}
+  .chip{font:12px Arial;padding:4px 11px;border-radius:12px;background:#151515;border:1px solid #4a4a4a;color:#ccc;cursor:pointer}
+  .chip.on{border-color:#ffd100;color:#ffd100;background:#2a2410}
+  .btn{font:12px Arial;padding:5px 16px;border-radius:5px;border:1px solid #8a7a3c;background:linear-gradient(#3a321a,#231d0c);color:#ffd100;cursor:pointer}
+  .btn:hover{background:#4a3f1e}
+  .sp{flex:1}
+  /* rows */
+  .row{display:flex;align-items:center;gap:14px;margin:0 0 12px;font-size:13px}
+  .row>.l{width:150px;flex:none;color:#f1e6c8}
+  .sl{flex:1;max-width:300px;accent-color:#ffd100}
+  .val{width:46px;color:#ffd100;font:12px Arial}
+  .cb{width:16px;height:16px;border-radius:3px;background:#cfcfcf;border:1px solid #777;flex:none;display:inline-grid;place-items:center;cursor:pointer}
+  .cb.on{background:#cfcfcf}
+  .cb.on:after{content:"";width:8px;height:8px;background:#ffd100;border:1px solid #6b5326;border-radius:1px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:8px 12px;margin:0 0 14px;padding:4px}
+  .grid label{display:flex;gap:8px;align-items:center;font-size:12.5px;cursor:pointer}
+  h4{margin:16px 0 10px;font-weight:normal;font-size:12px;color:#ffd100;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid #4a3f1e;padding-bottom:4px}
+  .nb{font:10px Arial;padding:1px 6px;border-radius:8px;background:#1d3d22;border:1px solid #4aa05a;color:#9be8a8;margin-left:6px;display:none}
+  .marks .nb{display:inline-block}
+  .marks .newrow{outline:1px dashed #6dd36d;outline-offset:3px;border-radius:4px}
+  .notes{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#99a;font-size:12.5px;line-height:1.6}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+<div class="bar">
+  <b>Craft Vision page: mock</b>
+  <label>Client <select id="client"><option value="forever">Forever / Classic Era</option><option value="retail">Retail</option></select></label>
+  <label><input type="checkbox" id="marks" checked> Mark what is not built yet</label>
+  <label><input type="checkbox" id="dots"> Show the hands spot</label>
+  <label>Craft length <input type="range" id="len" min="2" max="10" value="4"><span id="lenv">4 s</span></label>
+  <button class="btn" id="cancel">Play, cancel at 60%</button>
+</div>
+<div class="wrap marks" id="wrap">
+ <div class="win" id="win">
+  <div class="tree">
+    <div>+ Interface</div><div>+ Camera</div><div>+ Atmosphere</div><div>- Visions</div>
+    <div class="l1">+ Combat</div>
+    <div class="l1">- World</div>
+    <div class="l2">Quest Vision</div><div class="l2">Roll Vision</div><div class="l2">Duel Vision</div><div class="l2">Death Vision</div>
+    <div class="l2 sel new">Craft Vision</div>
+    <div class="l1">+ Moments</div>
+    <div>+ Help &amp; Community</div>
+  </div>
+  <div class="main">
+    <div class="crumb">Cinematic<span>&gt;</span>Visions</div>
+    <div class="tabs"><div class="tab on">Vision</div><div class="tab">Style</div></div>
+    <div class="title"><b>Craft Vision</b><div class="sw" id="sw"></div><span class="dots">...</span></div>
+    <div class="body">
+      <div class="theater" id="th"><canvas id="cv"></canvas><div class="dot" id="dot"></div><div class="cast" id="cast"><span id="castn">Crafting</span><i><b id="castb"></b></i></div></div>
+      <div class="looks" id="looks"></div>
+      <div class="looks"><button class="btn" id="test">Test</button><span class="sp"></span></div>
+
+      <h4>Show for</h4>
+      <div class="grid newrow" id="prof"></div>
+
+      <h4>Look</h4>
+      <div class="row"><span class="l">Strength</span><input class="sl" id="str" type="range" min="20" max="100" value="80"><span class="val" id="strv">80%</span></div>
+      <div class="row newrow"><span class="l">Height<span class="nb">new</span></span><input class="sl" id="nud" type="range" min="-20" max="20" value="0"><span class="val" id="nudv">0</span></div>
+
+      <h4>Camera</h4>
+      <div class="row newrow"><span class="cb" id="camcb"></span><span>Swing round to face you while you craft<span class="nb">new</span></span></div>
+    </div>
+  </div>
+ </div>
+</div>
+<div class="notes">
+  <b>What the page is.</b> One new page in the World band of Visions, with a Vision tab (this) and a Style tab (the look every Vision page has).
+  The switch is the page switch: off, nothing runs and everything below greys.<br>
+  <b>Built now:</b> the switch, Strength and Height (the dev copy has them only as saved values, no page yet), and the eight looks.<br>
+  <b>New in this mock</b> (dashed green): the eight Show for ticks, the looks as a picker with Test, and the camera swing, which is not built and is untested in game.<br>
+  <b>Clients.</b> Inscription and Jewelcrafting don't exist on Forever or Classic Era, so their chip and tick are hidden there, not greyed. First Aid is gone from retail, so it hides there. Ten looks in all; no client shows more than nine.<br>
+  <b>Preview.</b> It plays the real look over your own screenshot, in the game's own textures. Test plays the looks with the sliders as set; Play, cancel shows the cancelled ending.
+</div>
+<script>
+const TEX=/*TEX*/{};
+/*ENGINE*/
+const PROFS=LOOKS.map(l=>l.name);
+let cur=0,t0=null,fail=null,sw=true;
+const th=$('th'),cv=$('cv'),cast=$('cast'),castb=$('castb');
+// look picker
+const looksEl=$('looks'),prof=$('prof');
+// the user: Classic Era and Forever don't have Inscription or Jewelcrafting; retail has no First Aid
+const MISSING={forever:['Inscription','Jewelcrafting'],retail:['First Aid']};
+const ticks={};
+function build(){
+ const miss=MISSING[$('client').value],list=LOOKS.map((L,i)=>i).filter(i=>!miss.includes(LOOKS[i].name));
+ if(!list.includes(cur))cur=list[0];
+ looksEl.innerHTML='';prof.innerHTML='';
+ list.forEach(i=>{const L=LOOKS[i];
+  const b=document.createElement('span');b.className='chip'+(i==cur?' on':'');b.textContent=L.name;b.onclick=()=>{cur=i;[...looksEl.children].forEach(c=>c.classList.toggle('on',c==b));play(null)};looksEl.appendChild(b);
+  const l=document.createElement('label'),on=ticks[L.name]!==false;l.innerHTML=`<span class="cb${on?' on':''}"></span>${L.name}`;const cb=l.firstChild;
+  l.onclick=e=>{e.preventDefault();cb.classList.toggle('on');ticks[L.name]=cb.classList.contains('on')};prof.appendChild(l)});
+}
+$('client').onchange=build;build();
+$('camcb').onclick=()=>$('camcb').classList.toggle('on');
+$('sw').classList.add('on');
+$('sw').onclick=()=>{sw=!sw;$('sw').classList.toggle('on',sw);$('win').classList.toggle('off-all',!sw)};
+$('marks').onchange=()=>$('wrap').classList.toggle('marks',$('marks').checked);
+$('dots').onchange=()=>$('dot').style.display=$('dots').checked?'block':'none';
+$('str').oninput=()=>$('strv').textContent=$('str').value+'%';
+$('nud').oninput=()=>$('nudv').textContent=($('nud').value>0?'+':'')+$('nud').value;
+$('len').oninput=()=>$('lenv').textContent=$('len').value+' s';
+$('dot').style.left=HX*100+'%';
+function play(f){t0=performance.now()+250;fail=f}
+$('test').onclick=()=>play(null);
+$('cancel').onclick=()=>play(.6);
+function frame(now){
+ const r=th.getBoundingClientRect(),dpr=devicePixelRatio||1;
+ if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+ const W=r.width,H=r.height,c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
+ const nud=$('nud').value/100;$('dot').style.top=(HY+nud)*100+'%';
+ if(t0==null){cast.style.opacity=0;return}
+ const len=+$('len').value,str=$('str').value/100,t=(now-t0)/1000;if(t<0){cast.style.opacity=0;return}
+ const endT=fail!=null?fail*len:len,after=t-endT;if(after>3){t0=null;cast.style.opacity=0;return}
+ const L=LOOKS[cur],ramp=clamp(t/.9),fade=after>0?clamp(1-after/(fail!=null?.7:1.4)):1;
+ const s={a:ramp*fade*str,p:clamp(t/len),len,ended:after,ok:fail==null};
+ c.save();c.scale(dpr,dpr);c.translate(0,nud*H);c.globalCompositeOperation='lighter';
+ L.draw(c,W,H,Math.min(t,endT+.001),s);
+ if(after>0&&fail==null){const q=clamp(after/1.1);ringTex(c,L.end,HX*W,HY*H,W*(.1+q*.9),(1-q)*str,.5);stamp(c,'burst',L.end,HX*W,HY*H,W*(.15+q*.3),(1-q)*.8*str,q);glow(c,HX*W,HY*H,W*.25,`rgba(${L.end},A)`,(1-q)*.3*str)}
+ c.restore();
+ cast.style.opacity=after>1.3?0:1;cast.className='cast'+(fail!=null&&after>=0?' bad':'');
+ castb.style.width=clamp(Math.min(t,endT)/len)*100+'%';$('castn').textContent=fail!=null&&after>=0?'Interrupted':'Crafting: '+L.name;
+}
+(function loop(now){frame(now);requestAnimationFrame(loop)})(performance.now());
+setTimeout(()=>play(null),700);
+</script>
+</body></html>

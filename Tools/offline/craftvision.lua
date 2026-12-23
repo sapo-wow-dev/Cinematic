@@ -4,8 +4,10 @@
 -- then the cast's START with its length, then SUCCEEDED and STOP together):
 --   * off by default: a craft starts nothing; on, CRAFT_BEGIN starts it;
 --   * an instant cast (no CRAFT_BEGIN) and another spell's events start or end nothing;
---   * a recipe's base profession picks the look (eight looks, Leatherworking and
---     the like sharing one, an unknown one the first);
+--   * a recipe's base profession picks the look (ten looks, an unknown one the
+--     first); a client without that profession (Inscription and Jewelcrafting
+--     on Forever and Classic Era, First Aid on retail) starts nothing, and so
+--     does a profession whose Show for tick is off;
 --   * every look draws at every moment of a craft, within the texture pool;
 --   * SUCCEEDED ends it with the ping, STOP after it changes nothing, an
 --     interrupt or a failure fades it quickly; no end event: stopped anyway;
@@ -34,7 +36,7 @@ local function RunClient(client)
 	ns.CoverSize = function() return 1920, 1080 end
 	ns.noRealLayout = true
 	local spells = { [3275] = 171, [9000] = 185, [9001] = 164, [9002] = 333, [9003] = 755, [9004] = 202, [9005] = 773,
-		[9006] = 197, [9007] = 165, [9008] = 99999 }
+		[9006] = 197, [9007] = 165, [9008] = 99999, [9009] = 129 }
 	_G.C_TradeSkillUI = { GetProfessionInfoByRecipeID = function(id)
 		return spells[id] and { parentProfessionID = spells[id], professionID = spells[id] + 1000 } or nil
 	end }
@@ -115,23 +117,40 @@ local function RunClient(client)
 	-- the look by profession, and every look at every moment
 	local want = { [3275] = "alchemy", [9000] = "cooking", [9001] = "blacksmithing", [9002] = "enchanting",
 		[9003] = "jewelcrafting", [9004] = "engineering", [9005] = "inscription", [9006] = "tailoring",
-		[9007] = "tailoring", [9008] = "alchemy" }
+		[9007] = "leatherworking", [9008] = "alchemy", [9009] = "firstaid" }
 	local worst = 0
 	for id, look in pairs(want) do
 		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", id)
-		Check("recipe " .. id .. " -> " .. look, State().look == look, State().look)
-		for _ = 1, 60 do
-			Step(0.1)
-			worst = math.max(worst, State().drawn)
+		if not ns.CraftVisionHas(look) then -- (this client has no such profession)
+			Check("recipe " .. id .. " (" .. look .. "): not on " .. client .. ", starts nothing", not State().running)
+		else
+			Check("recipe " .. id .. " -> " .. look, State().look == look, State().look)
+			for _ = 1, 60 do
+				Step(0.1)
+				worst = math.max(worst, State().drawn)
+			end
+			Cast("UNIT_SPELLCAST_SUCCEEDED", id)
+			for _ = 1, 15 do
+				Step(0.1)
+				worst = math.max(worst, State().drawn)
+			end
+			ns.CraftVisionStop()
 		end
-		Cast("UNIT_SPELLCAST_SUCCEEDED", id)
-		for _ = 1, 15 do
-			Step(0.1)
-			worst = math.max(worst, State().drawn)
-		end
-		ns.CraftVisionStop()
 	end
-	Check("the most textures at once stays in the pool", worst > 0 and worst <= 64, tostring(worst))
+	-- a profession's tick off: that one starts nothing, the others still do
+		db.craftVisionShow_cooking = false
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 9000)
+		Check("Cooking's tick off: starts nothing", not State().running)
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+		Check("...Alchemy still does", State().running and State().look == "alchemy")
+		ns.CraftVisionStop()
+		db.craftVisionShow_cooking = true
+		Check("every look has a tick, on to start with",
+			ns.DEFAULTS.craftVisionShow_firstaid == true and ns.DEFAULTS.craftVisionShow_alchemy == true)
+		local have, wantHave = 0, client == "retail" and 9 or 8
+		for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do if ns.CraftVisionHas(look) then have = have + 1 end end
+		Check("this client has " .. wantHave .. " of them", have == wantHave, have)
+		Check("the most textures at once stays in the pool", worst > 0 and worst <= 64, tostring(worst))
 	Check("the pool made no more than it needs", State().pool <= 64, tostring(State().pool))
 
 	-- the demo, good and cancelled
@@ -145,7 +164,7 @@ local function RunClient(client)
 		Check("demo " .. look .. " ends (good and cancelled)", gone and not State().running)
 	end
 	Check("a made-up look is refused", ns.CraftVisionDemo("nope") == false)
-	Check("eight looks", #ns.CRAFT_VISION_LOOKS == 8, #ns.CRAFT_VISION_LOOKS)
+	Check("ten looks", #ns.CRAFT_VISION_LOOKS == 10, #ns.CRAFT_VISION_LOOKS)
 end
 
 RunClient("forever")

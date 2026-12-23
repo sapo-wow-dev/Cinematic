@@ -2152,7 +2152,7 @@ for page, keys in pairs({
 	-- as Enable Style is (the user, 2026-11-25: it was a cascade that wrote the
 	-- pages' switches, so one ticked back by hand or a profile ran with it off).
 	visionsAll = { "handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "duelPlates",
-		"deathScreen", "teleportVision", "emoteVision", "cards", "windGuide",
+		"deathScreen", "teleportVision", "emoteVision", "cards", "windGuide", "craftVision",
 		"handleRangeHint" }, -- (Range Vision, 2026-12-02: Visions/RangeHint.lua)
 	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic" }, -- (the Atmosphere hub's pages' switches)
 	-- Style > General's Enable Style: the Style hub's pages' switches.

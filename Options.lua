@@ -5439,6 +5439,7 @@ do
 			-- (CardsPage.lua's: Battle Vision's and Story Vision's moments, one page)
 			{ "Card Vision", "Interface\\Icons\\INV_Misc_Book_09", section = "Moments" },
 			{ "Wind Guide", "Interface\\Icons\\Spell_Nature_Cyclone", dev = true },
+			{ "Craft Vision", "Interface\\Icons\\Trade_Alchemy", section = "World", dev = true }, -- (CraftVision.lua; the dev copy only)
 			-- (Each Vision's look: a Style tab on its page since 2026-12-11 (the Style hub's
 			-- till then, here only with Style left out), tabOf the Vision. Ids kept. All Visions:
 			-- Style General's tab, in the Style hub above.)
@@ -5565,7 +5566,7 @@ do
 	-- (dev = true on a page above: it's only in the dev copy (CinematicDev.toc), and
 	-- its icon has a red X over it and "(dev only)" on mouseover. Every dev-only
 	-- page gets it.)
-	local WIP_PAGES = { ["Wind Guide"] = true }
+	local WIP_PAGES = { ["Wind Guide"] = true, ["Craft Vision"] = true }
 	local TILE, TILE_GAP, EDGE = 36, 6, 12
 	local BAR = 30 -- (the search box and Reset page, above the icons)
 	local byName = {} -- tile by the name its page was registered under (English or shown)
@@ -29406,6 +29407,10 @@ ns.OnLanguage(function()
 	if ns.CreateWindGuidePanel and ns.ModuleLoaded("visions") then -- (WindGuide.lua: the dev copy only, CinematicDev.toc; a Vision)
 		ns.CreateWindGuidePanel(ns.lowHealthKit)
 		Lap("CreateWindGuidePanel")
+	end
+	if ns.CreateCraftVisionPanel and ns.ModuleLoaded("visions") then -- (CraftVision.lua: the dev copy only; a Vision)
+		ns.CreateCraftVisionPanel(ns.lowHealthKit)
+		Lap("CreateCraftVisionPanel")
 	end
 	if ns.CreateDamageVisionPanel then -- (DamageVision.lua)
 		ns.CreateDamageVisionPanel(ns.lowHealthKit)

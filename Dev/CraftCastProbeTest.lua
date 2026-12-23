@@ -14,6 +14,15 @@ local EVENTS = { "TRADE_SKILL_CRAFT_BEGIN", "TRADE_SKILL_ITEM_CRAFTED_RESULT", "
 	"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED",
 	"UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_FAILED" }
 
+-- Craft Vision's looks this client has (Inscription and Jewelcrafting: not on Forever or Classic Era; First Aid: not on retail).
+local function ThisClientsLooks()
+	local list = {}
+	for _, look in ipairs(ns.CRAFT_VISION_LOOKS or {}) do
+		if ns.CraftVisionHas(look) then list[#list + 1] = look end
+	end
+	return list
+end
+
 local function Plain(v) return not (issecretvalue and issecretvalue(v)) end
 local function Show(v) if not Plain(v) then return "<secret>" end return tostring(v) end
 
@@ -26,10 +35,10 @@ ns.TestKit.Define({
 	gamepad = false,
 		settings = { "craftVision" },
 	steps = {
-		{ key = "looks", title = "Craft Vision's eight looks", handsOff = true, run = function(r)
+		{ key = "looks", title = "Craft Vision's looks (this client's)", handsOff = true, run = function(r)
 				r:Verdict(ns.CraftVisionDemo ~= nil, "Craft Vision is loaded (dev copy)")
 				if not ns.CraftVisionDemo then return end
-				for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do
+				for _, look in ipairs(ThisClientsLooks()) do
 					ns.CraftVisionDemo(look, 3.5, true)
 					r:Shot("Craft Vision: " .. look, { before = 1.6 })
 					-- (A second shot for the looks that come in beats: a strike or a flash the first may miss.)
@@ -44,7 +53,21 @@ ns.TestKit.Define({
 				end
 				r:Verdict(not ns.CraftVisionState().running, "every look ends")
 			end },
-			{ key = "craft", title = "craft one item", run = function(r)
+			-- (Its page: opens, and each profession this client has has a tick that starts on.)
+				{ key = "page", title = "the Craft Vision page", handsOff = true, run = function(r)
+					r:Set("craftVision", true) -- (off, the page shows only "Turn on Craft Vision": its controls are what's judged)
+					local ok, err = pcall(ns.OpenOptions, "Craft Vision")
+					r:Sleep(1)
+					r:Verdict(ok, "the page opened" .. (ok and "" or (": " .. tostring(err))))
+					r:Shot("Craft Vision page", { behind = _G.SettingsPanel or UIParent })
+					local want, ticks = 0, 0
+					for _, look in ipairs(ThisClientsLooks()) do
+						want = want + 1
+						if ns.DEFAULTS[ns.CraftVisionShowKey(look)] == true then ticks = ticks + 1 end
+					end
+					r:Verdict(want >= 8 and ticks == want, ("a tick for each of this client's %d professions (%d on)"):format(want, ticks))
+				end },
+				{ key = "craft", title = "craft one item", run = function(r)
 				r:Set("craftVision", true)
 				-- (Craft Vision's own look while the craft runs: what it chose and drew.)
 				local shown

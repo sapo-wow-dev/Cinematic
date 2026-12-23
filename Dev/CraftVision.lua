@@ -1,4 +1,4 @@
--- Craft Vision (dev copy only, CinematicDev.toc; no page yet): while you craft
+-- Craft Vision (dev copy only, CinematicDev.toc; its page is at the bottom): while you craft
 -- something with a profession (or cook), light and sparks come off your hands
 -- in the profession's own style, and a ping closes it when the craft is done.
 -- Asked for as "animations like hearthstone" (Tools/features/requests.md,
@@ -19,10 +19,12 @@
 local _, ns = ...
 ns.Module("visions", function() -- (with Visions loaded, Modules.lua)
 
+local L = ns.L
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.craftVision = false      -- at all (dev only for now)
+DEFAULTS.craftVision = false      -- at all (its page's switch; dev only for now)
 DEFAULTS.craftVisionStrength = 0.8 -- how bright
 DEFAULTS.craftVisionNudge = 0     -- the spot moved down (+) or up (-), a share of the screen's height
+DEFAULTS.craftVisionLook = "alchemy" -- the page's Test plays this one
 
 local ART = "Interface\\Cooldown\\"
 local RUNES = "Interface\\Artifacts\\ArtifactRunes"
@@ -43,10 +45,24 @@ local SAFETY = 4          -- seconds past its length with no end event: stopped 
 -- The base profession (skill line) a recipe belongs to -> its look.
 local LOOK_OF = { [171] = "alchemy", [185] = "cooking", [164] = "blacksmithing", [186] = "blacksmithing",
 	[333] = "enchanting", [755] = "jewelcrafting", [202] = "engineering", [773] = "inscription",
-	[197] = "tailoring", [165] = "tailoring", [129] = "tailoring" }
+	[197] = "tailoring", [165] = "leatherworking", [129] = "firstaid" }
 local ORDER = { "alchemy", "cooking", "blacksmithing", "enchanting", "jewelcrafting", "engineering", "inscription",
-	"tailoring" }
+	"tailoring", "leatherworking", "firstaid" }
 ns.CRAFT_VISION_LOOKS = ORDER
+-- The names shown (the profession's), and who has it: Classic Era and Forever have no
+-- Inscription or Jewelcrafting, retail has no First Aid (the user, 2026-12-23).
+local NAME_OF = { alchemy = "Alchemy", cooking = "Cooking", blacksmithing = "Blacksmithing", enchanting = "Enchanting",
+	jewelcrafting = "Jewelcrafting", engineering = "Engineering", inscription = "Inscription", tailoring = "Tailoring",
+	leatherworking = "Leatherworking", firstaid = "First Aid" }
+local RETAIL_ONLY = { jewelcrafting = true, inscription = true }
+local CLASSIC_ONLY = { firstaid = true }
+local function Has(look)
+	if ns.isRetail then return not CLASSIC_ONLY[look] end
+	return not RETAIL_ONLY[look]
+end
+-- (Each one's tick on the page: on to start with.)
+local function ShowKey(look) return "craftVisionShow_" .. look end
+for _, look in ipairs(ORDER) do DEFAULTS[ShowKey(look)] = true end
 
 local sin, cos, floor, min, max, pi = math.sin, math.cos, math.floor, math.min, math.max, math.pi
 local function Clamp(x) return x < 0 and 0 or x > 1 and 1 or x end
@@ -255,6 +271,54 @@ LOOKS.tailoring = { col = { 1, 0.78, 0.59 }, draw = function(t, s, U, x, y, len)
 	Stamp("star", 1, 0.96, 0.78, nx, ny - lift, U * 0.09, s, t * 2) -- (the needle's glint)
 end, finish = { 1, 0.78, 0.59 } }
 
+LOOKS.leatherworking = { col = { 0.82, 0.59, 0.35 }, draw = function(t, s, U, x, y, len)
+	local beat = 0.7
+	local n = floor(t / beat)
+	Glow(0.78, 0.5, 0.24, x, y, U * 0.17, 0.2 * s)
+	local holes = min(14, floor(Clamp(t / max(1, len)) * 13) + 2)
+	for i = 0, holes - 1 do -- (the awl's holes of a saddle stitch, one more as the craft goes on)
+		local u = i / 13
+		Stamp("star", 1, 0.84, 0.59, x - U * 0.13 + u * U * 0.26, y - U * 0.06 + sin(u * 3) * U * 0.012, U * 0.04,
+			s * (0.8 + 0.2 * sin(t * 4 + i)), 0)
+	end
+	for b = max(0, n - 1), n do -- (a punch every beat: a flash, a ring on the ground and brown dust)
+		local age = t - b * beat
+		if age >= 0 and age <= 0.7 then
+			local q = age / 0.7
+			Stamp("ping", 0.86, 0.59, 0.31, x, y + U * 0.1, U * (0.08 + q * 0.3), min(1, (1 - q) * s * 1.8), 0, 0.35)
+			for i = 0, 6 do
+				Glow(0.84, 0.63, 0.39, x + (i - 3) * U * 0.035 * (1 + q * 2), y + U * 0.1 - q * U * 0.06, U * (0.025 + 0.04 * q),
+					s * 0.6 * (1 - q))
+			end
+			if age < 0.15 then
+				local f = 1 - age / 0.15
+				Stamp("burst", 1, 0.86, 0.63, x, y - U * 0.02, U * 0.1 * f + 4, s * f * 0.9, 0)
+			end
+		end
+	end
+end, finish = { 0.82, 0.59, 0.35 } }
+
+LOOKS.firstaid = { col = { 0.92, 0.92, 0.88 }, draw = function(t, s, U, x, y)
+	Glow(1, 0.94, 0.9, x, y, U * 0.16, 0.22 * s * (0.85 + 0.15 * sin(t * 4)))
+	for k = 0, 2 do -- (bandage loops winding down round the hands)
+		local ph = (t * 0.5 + k / 3) % 1
+		Stamp("ping", 0.96, 0.94, 0.9, x, y - U * 0.1 + ph * U * 0.2, U * 0.4, s * 0.9 * sin(ph * pi), 0, 0.25)
+	end
+	for i = 0, 6 do -- (small red crosses rising: the game has no cross, so a red star)
+		local life = 2.2
+		local ph = (t / life + Hash(i + 60)) % 1
+		local cyc = floor(t / life + Hash(i + 60))
+		Stamp("star", 1, 0.43, 0.43, x + (Hash(i * 3 + cyc) - 0.5) * U * 0.34, y - ph * U * 0.3, U * 0.06, s * sin(ph * pi), 0)
+	end
+	for i = 0, 4 do -- (glints)
+		local life = 1.3
+		local ph = (t / life + Hash(i + 80)) % 1
+		local cyc = floor(t / life + Hash(i + 80))
+		Stamp("star", 1, 0.96, 0.9, x + (Hash(i * 7 + cyc) - 0.5) * U * 0.38, y - U * 0.05 + (Hash(i * 9 + cyc) - 0.5) * U * 0.25,
+			U * 0.08 * sin(ph * pi), s, ph)
+	end
+end, finish = { 0.78, 1, 0.78 } }
+
 -- ---- the loop ----
 local function HideAll(from)
 	for i = from, #slots do slots[i]:Hide() end
@@ -328,6 +392,7 @@ local function OnEvent(_, event, a, _, c)
 	if event == "TRADE_SKILL_CRAFT_BEGIN" then
 		if not ns.Setting("craftVision") or not Plain(a) or type(a) ~= "number" then return end
 		local look = LookOfSpell(a)
+			if not Has(look) or not ns.Setting(ShowKey(look)) then return end -- (this profession's tick is off)
 		Begin(look, DEFAULT_LEN)
 		if run then run.spell = a end
 		return
@@ -385,6 +450,90 @@ function ns.CraftVisionDemo(lookName, len, ok)
 	return true
 end
 function ns.CraftVisionStop() Stop() end
+ns.CraftVisionHas = Has
+ns.CraftVisionShowKey = ShowKey
+
+-- ---- its page (in the Visions hub, World; Options.lua calls it with the page helpers it shares) ----
+function ns.CreateCraftVisionPanel(kit)
+	local canvas, content = kit.CreateScrollPage()
+	local title = kit.Label(content, "GameFontNormalLarge", L["Craft Vision"])
+	title:SetPoint("TOPLEFT", 16, -16)
+	local switch = kit.PageSwitch(content, "craftVision", L["Enable Page"],
+		L["On: everything below works as ticked. Off: none of it does, and each keeps its tick for " ..
+		"when you turn this back on."], title, function() end)
+	local function MakeBody()
+	local stack = kit.Stack(switch, "check")
+	local function Button(parent, text, width, tip, onClick)
+		local button = ns.PanelButton(parent)
+		button:SetSize(width, 22)
+		button:SetText(text)
+		if tip then kit.Tooltip(button, tip) end
+		button:SetScript("OnClick", onClick)
+		return button
+	end
+	local function Choices() -- (the professions this client has)
+		local list = {}
+		for _, look in ipairs(ORDER) do
+			if Has(look) then list[#list + 1] = { value = look, text = L[NAME_OF[look]] } end
+		end
+		return list
+	end
+	local function Picked() -- (the saved look, or the first this client has)
+		local key = ns.GetDB().craftVisionLook
+		return Has(key) and LOOKS[key] and key or Choices()[1].value
+	end
+
+	-- The look: a pick, and a test (not page controls: they work with the page off).
+	local row = CreateFrame("Frame", nil, content)
+	row:SetSize(560, 26)
+	stack:Add(row, "label", 2)
+	local label = kit.Label(row, "GameFontHighlight", L["Look:"])
+	label:SetPoint("LEFT")
+	local picker = kit.Dropdown and kit.Dropdown(row, "craftVisionLook", Choices, 180)
+	if not picker then
+		picker = Button(row, "", 180, nil, function(self) -- (no dropdowns on this client: steps through them)
+			local list, now = Choices(), Picked()
+			for i, choice in ipairs(list) do
+				if choice.value == now then
+					ns.GetDB().craftVisionLook = list[i % #list + 1].value
+					break
+				end
+			end
+			self:Refresh()
+		end)
+		picker.Refresh = function(self) self:SetText(L[NAME_OF[Picked()]]) end
+		kit.AddControl(picker)
+	end
+	picker:SetPoint("LEFT", label, "RIGHT", 8, 0)
+	local test = Button(row, L["Test"], 80, L["Plays this look on your screen. Close the settings to see it."],
+		function() ns.CraftVisionDemo(Picked(), 4, true) end)
+	test:SetPoint("LEFT", picker, "RIGHT", 10, 0)
+	local stop = Button(row, L["Stop"], 80, nil, function() ns.CraftVisionStop() end)
+	stop:SetPoint("LEFT", test, "RIGHT", 8, 0)
+	stack:Continue(row, "label")
+
+	stack:Header(content, L["Show for"])
+	for _, look in ipairs(ORDER) do
+		if Has(look) then
+			local key = ShowKey(look)
+			stack:Add(kit.Check(content, key, L[NAME_OF[look]], nil, function(value)
+				ns.GetDB()[key] = value
+				kit.Refresh()
+			end), "check")
+		end
+	end
+
+	stack:Header(content, L["Look"])
+	local line = stack:Add(kit.BoxLine(content), "label")
+	line:Box(L["Strength"], "craftVisionStrength", 20, 100, 5, "%d%%", 100)
+	line:Box(L["Height"], "craftVisionNudge", -20, 20, 1, "%d%%", 100,
+		L["Moves the effect up (minus) or down, a share of the screen's height."])
+	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Craft Vision", MakeBody)
+	canvas:Hide()
+	kit.RegisterSubpage(canvas, "Craft Vision")
+end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
 		ok = run and run.ok, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
