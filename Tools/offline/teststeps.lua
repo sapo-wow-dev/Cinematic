@@ -392,6 +392,25 @@ do
 	Check("Collisions: a button and its own label are not a pair", #Steps.Collisions(root) == 0)
 end
 
+-- AB -----------------------------------------------------------------------------
+do
+	local r = NewRun()
+	ns.perfOld = nil
+	local seen = {}
+	local off, on, pct = Steps.AB(r, { flag = "scanGate", measure = function(label)
+		seen[#seen + 1] = label .. ":" .. tostring(ns.perfOld and ns.perfOld.scanGate)
+		return label == "off" and 50 or 20
+	end })
+	Check("AB: the old way is on for the off half only", seen[1] == "off:true" and seen[2] == "on:nil", table.concat(seen, " "))
+	Check("AB: ns.perfOld is put back as it was", ns.perfOld == nil)
+	Check("AB: the verdict passes and the % is right", r.verdicts[1][1] == true and off == 50 and on == 20 and pct == 60, pct)
+	Check("AB: the log names the addons both halves shared", r.logs[1] and r.logs[1]:find("addons loaded for both halves", 1, true))
+	ns.perfOld = { scanGate = false, other = true }
+	Steps.AB(r, { flag = "scanGate", measure = function() return 1 end })
+	Check("AB: an equal pair fails; a kept value and other keys survive", r.verdicts[2][1] == false and ns.perfOld.scanGate == false and ns.perfOld.other == true)
+	ns.perfOld = nil
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop
 os.exit(fails == 0 and 0 or 1)

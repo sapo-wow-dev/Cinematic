@@ -110,6 +110,43 @@ function Steps.Cine(r, want, opts)
 	return true
 end
 
+-- A before/after in ONE session: the same state, the same addons, one switch.
+-- (2026-12-23, the Dylan.diff runs: the scan fell "355 to 22 ms" across runs 8
+-- and 9, but run 8 had 14 addons loaded and run 9 two. A before/after across
+-- runs is only as good as the addon set it shares, so it is taken here.)
+-- opts: flag = the key of ns.perfOld that restores the OLD way (set while the
+-- "off" half measures, put back after), measure = function(label) -> the
+-- number to compare (ms; the test does its own recording there), what = the
+-- verdict's words, lower = true when a smaller number is better (default).
+-- Logs the loaded addons once, so a log read later shows the set both halves
+-- shared. Returns off, on, the % saved (nil when off isn't above zero).
+function Steps.LoadedAddons()
+	local loaded = {}
+	for i = 1, (C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetNumAddOns() or 0) do
+		if C_AddOns.IsAddOnLoaded(i) then loaded[#loaded + 1] = (C_AddOns.GetAddOnInfo(i)) end
+	end
+	return loaded
+end
+
+function Steps.AB(r, opts)
+	local loaded = Steps.LoadedAddons()
+	r:Log(("A/B %s: %d addons loaded for both halves: %s"):format(opts.flag, #loaded, table.concat(loaded, ", ")))
+	local hadTable, hadValue = ns.perfOld, ns.perfOld and ns.perfOld[opts.flag]
+	ns.perfOld = ns.perfOld or {}
+	ns.perfOld[opts.flag] = true
+	local off = opts.measure("off")
+	ns.perfOld[opts.flag] = hadValue
+	if not hadTable and next(ns.perfOld) == nil then ns.perfOld = nil end
+	local on = opts.measure("on")
+	local lower = opts.lower ~= false
+	local ok = off and on and off > 0 and ((lower and on < off) or (not lower and on > off)) or false
+	r:Log(("A/B %s: %.1f with the old way, %.1f with the new"):format(opts.flag, off or 0, on or 0))
+	r:Verdict(ok, opts.what or ("the new way beats the old (" .. opts.flag .. ")"))
+	local pct = off and on and off > 0 and 100 * (1 - on / off) or nil
+	if pct then r:Log(("A/B %s: %.0f%% less"):format(opts.flag, pct)) end
+	return off, on, pct
+end
+
 -- The unit a plate shows: plate.namePlateUnitToken is nil on Forever's own
 -- plates (the offline stand-in, Tools/offline/blizzthreatplateskit.lua, says
 -- so from q0863), the unit frame's .unit is there.

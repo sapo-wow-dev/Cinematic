@@ -26,6 +26,42 @@ and after of a fix. Add a step to the test for every new hot path you fix
 Ask for a profiler recording only for what a bench can't set up (a real
 fight's mix, many plates in a city, login), and say exactly what to do.
 
+## 0b. A player says "addon X makes Cinematic heavy"
+
+The Dylan.diff work (2026-12-23, EllesmereUI: Cinematic read about 4x his
+other mods) took 11 runs and 3 fixes; this is the short way. Ledger rows:
+Tools/perf/ledger.md, post-mortem: Tools/tests/postmortems/2026-12-23-dylan-diff-analysis.md.
+
+1. **Read their diff as a pointer, not a fix.** It says where they looked.
+   Measure each idea before building it; the throttle, sleep, deferred quest
+   refresh and combat restore of that diff were all small and are in "Ruled
+   out". Their numbers are theirs: only a recording with the same addon set
+   (and the player's `/cine profiler 120 deep`) is comparable.
+2. **Find what Cinematic does for that addon.** Look in Support/<Addon>.lua and
+   Frames.lua for: a list of its frames looped every frame (`ns.syncEveryFrame`,
+   `ns.SyncOwnAlphas`), alpha it polls because it hides it from us (secret or
+   unhooked), and the 5 s rescan's parts (`ns.BuildManagedListStep`: scanners,
+   `ScanTopLevelFrames`, `ScanAddonFrames`, `FindMinimapHeader`).
+3. **Time the parts before changing any** (`ns.ProfileCount("scan part us: ...")`
+   shape): a deep run says where; 60 s of one state is enough. Run 8 found the
+   rescan's four costly parts in one run. Deep inflates ~2x and wraps other
+   addons' calls: an error in a deep run (Dev/Uncovered.lua:56 x100) stops
+   Cinematic and wastes the run; read the errors block first.
+4. **Cut the cost by what changed, not by time.** Cache the list; poll a hooked
+   frame slowly (its hook follows its writes); check only the frames the addon
+   changes unannounced; walk a big tree only when its cheap key moved
+   (child count, handled bits, managedVersion) with a full walk now and then.
+   Every inventory of "what the old way covered" goes in an audit card with a
+   matrix (the audit skill).
+5. **Keep the old way behind `ns.perfOld.<flag>`** and prove the saving as one
+   A/B in one session: `Steps.AB(r, { flag, measure })` (Dev/TestSteps.lua),
+   used by `/cine debug ownsync gate`. **Never compare a before and after taken
+   in different runs**: the addon set, zone and group differ (14 addons against
+   2 turned "55%" into "94%"). The analyzer now warns when two recordings'
+   addon sets differ.
+6. What a log can't show (an unlisted frame that flickers) stays a look in game:
+   say it, and give the `perfOld` flag that restores the old way.
+
 ## 1. Gather (no game)
 
 1. `python Tools/perf/analyze.py --all` (saves each new recording to
@@ -145,6 +181,7 @@ Then the next step box: which fix(es) to do. Never edit before the OK.
 ## 6. After a re-measure
 
 Run the analyzer again: it compares against the last recording of the same
-kind. Put the measured result in the ledger next to the expected one. If a
+kind. If it says the addon sets differ, the saving is not
+proven by those two: take a Steps.AB in one session. Put the measured result in the ledger next to the expected one. If a
 fix saved much less than expected, say so and why (the arithmetic was wrong,
 or the cost moved elsewhere).

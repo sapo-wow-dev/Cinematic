@@ -150,11 +150,39 @@ def addon_rank(addons, top=5):
     if len([a for a in ours if a["average"] > 0]) > 1:
         out.append("- **Both Cinematic and CinematicDev were running**: each pays its own cost, so the figures "
                    "above count Cinematic twice. Record with one of them only.")
+    out.append("- Loaded with it (%d): %s." % (len(addons), ", ".join(sorted(a["name"] for a in addons))))
     out.append("- (The game's figures are over the whole session, not just this recording; a deep recording's "
                "wrapper cost is in them.)")
     out.append("- Top %d by session average: %s." % (min(top, len(by_avg)), ", ".join(
         "%s %.3f" % (a["name"], a["average"]) for a in by_avg[:top])))
     return out
+
+
+def addon_names(rec):
+    """The addons the game listed with a recording (names), or None when it saved none."""
+    addons = rec.get("addons")
+    if not addons:
+        return None
+    return {a["name"] for a in addons}
+
+
+def addon_set_warning(rec, prev):
+    """A line when a recording and the one it is compared with ran with different addons: a cost across them
+    mixes the change with the addon set (2026-12-23, Dylan.diff: 14 addons against 2 read as a 94% saving)."""
+    now_set, prev_set = addon_names(rec), addon_names(prev)
+    if now_set is None or prev_set is None:
+        return None
+    if now_set == prev_set:
+        return None
+    gone, new = sorted(prev_set - now_set), sorted(now_set - prev_set)
+    bits = []
+    if new:
+        bits.append("now also: " + ", ".join(new[:6]) + (" ..." if len(new) > 6 else ""))
+    if gone:
+        bits.append("no longer: " + ", ".join(gone[:6]) + (" ..." if len(gone) > 6 else ""))
+    return ("- **Different addons from that recording (%d now, %d then; %s): the change above mixes the code with "
+            "the addon set. Prove a before/after in one session (Steps.AB, /cine debug ownsync gate), not across "
+            "recordings.**" % (len(now_set), len(prev_set), "; ".join(bits)))
 
 
 def summarize_samples(samples):
@@ -1210,6 +1238,9 @@ def report(rec, res, cov_missing, top):
                 stamp(prev.get("finished")), prev_real, fps_prev, prev_real * fps_prev, prev.get("kb") or 0,
                 real - prev_real, fps_now, real * fps_now - prev_real * fps_prev,
                 (rec.get("kb") or 0) - (prev.get("kb") or 0)))
+        warn = addon_set_warning(rec, prev)
+        if warn:
+            add(warn)
     else:
         add("- No earlier recording of this kind in Tools/perf/history yet.")
     smp = rec.get("samples")

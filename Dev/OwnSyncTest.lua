@@ -212,27 +212,12 @@ ns.TestKit.Define({
 		-- the other: the old way (ns.perfOld.scanGate) then the gate, 60 s deep each.
 		{ key = "gate", title = "A/B: the rescan gate off, then on, 60 s deep each", run = function(r)
 			Steps.Cine(r, true)
-			local loaded = {}
-			for i = 1, (C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetNumAddOns() or 0) do
-				if C_AddOns.IsAddOnLoaded(i) then loaded[#loaded + 1] = (C_AddOns.GetAddOnInfo(i)) end
-			end
-			r:Log(("gate: %d addons loaded for both halves: %s"):format(#loaded, table.concat(loaded, ", ")))
-			local hadTable, hadValue = ns.perfOld, ns.perfOld and ns.perfOld.scanGate
-			ns.perfOld = ns.perfOld or {}
-			ns.perfOld.scanGate = true
-			r:Prompt("Hands off.", "Recording 60 s deep: the old rescan (the gate off).", nil, nil, true)
-			Record(r, "gate off", true)
-			local offMs = report.scanMs
-			ns.perfOld.scanGate = hadValue
-			if not hadTable and next(ns.perfOld) == nil then ns.perfOld = nil end
-			r:Prompt("Hands off.", "Recording 60 s deep: the gated rescan.", nil, nil, true)
-			Record(r, "gate on", true)
-			local onMs = report.scanMs
-			r:Log(("gate: the scan took %.1f ms a minute with the gate off, %.1f with it on"):format(offMs or 0, onMs or 0))
-			r:Verdict(offMs and onMs and offMs > 0 and onMs < offMs, "the gate takes the scan's time down in the same state")
-			if offMs and onMs and offMs > 0 then
-				r:Log(("gate: %.0f%% less"):format(100 * (1 - onMs / offMs)))
-			end
+			r:Prompt("Hands off.", "Recording 60 s deep, twice: the old rescan, then the gated one.", nil, nil, true)
+			Steps.AB(r, { flag = "scanGate", what = "the gate takes the scan's time down in the same state",
+				measure = function(label)
+					Record(r, "gate " .. label, true)
+					return report.scanMs
+				end })
 		end },
 		-- Run 6 (Q10): the per-event costs Dylan's diff pointed at, each in a deep
 		-- window of its own so its ms stands out: a CineMode switch (the test does it),
