@@ -176,6 +176,7 @@ ns.TestKit.Define({
 	settings = { "cards", "cardQuestProgressOn", "cardErrorOn", "cardBarFallback_error", "visualEffects", "letterboxPage",
 		"cardQuestDoneCenter", "loadVisions", "cardRestedOn", "cardPlace_rested", "cardBase_rested",
 		"cardAlign_rested", "cardNotchClear", "cardSleepBagOn", "cardAlign_sleepBag", "cardAlign_questProgress", "cardBase_questProgress",
+		"cardRevivedOn", "cardFelledOn", "cardOffsetY_revived", "cardOffsetY_felled",
 		"cardLookAlign_ticker", "cardBattlegroundOn", "cardPlace_battleground", "cardAlign_battleground",
 		"cardStyle_battleground", "styleGeneral", STREAK_OWN,
 		"cardBarFallback_error", "outsideCineCards", unpack(SPOT_KEYS) },
@@ -1665,6 +1666,61 @@ ns.TestKit.Define({
 				r:Shot("Headline card: " .. place, { behind = _G.CinematicCard })
 				ns.Cards.Cut("rested")
 				r:Sleep(1.2)
+			end
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		-- (2026-12-23, the user: VITALITY RESTORED starts higher, Move up 15% by Cards.lua's
+		-- DEFAULTS.cardOffsetY_revived; Felled, on the same Victory style, stays in the middle.
+		-- Each card's words' middle read off the game's own text, as it shows: the new default
+		-- puts Revived above the middle, a Move up of 0 puts it back, Felled never moves.)
+		{ key = "revivedhigher", title = "in CineMode: VITALITY RESTORED starts above the middle with the new default, at the middle with Move up 0, ENEMY FELLED in the middle", proven = "queue qd8fa, 2026-12-23 (Forever): 6/6", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set("cardRevivedOn", true)
+			r:Set("cardFelledOn", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			r:Set("cardOffsetY_felled", "default")
+			for _, id in ipairs({ "revived", "felled", "zone", "error", "questProgress" }) do ns.Cards.Cut(id) end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			local function Middle(id, card)
+				ns.Cards.Fire(id, card, true)
+				r:Sleep(1.8)
+				local cue
+				for _, slot in pairs(ns.Cards.Spots()) do
+					if slot.current and slot.current.id == id and slot.frame then cue = slot.frame.cue end
+				end
+				local top, bottom = cue and cue.text:GetTop(), cue and cue.text:GetBottom()
+				top, bottom = ns.TestSteps.Num(top), ns.TestSteps.Num(bottom)
+				local high = ns.TestSteps.Num(UIParent:GetTop())
+				local at = top and bottom and high and high > 0 and ((top + bottom) / 2) / high
+				r:Log(("%s: card up %s, middle at %s of the screen's height from the bottom"):format(id,
+					tostring(cue ~= nil), at and ("%.3f"):format(at) or "?"))
+				r:Shot("revivedhigher: " .. id, { behind = _G.CinematicCard })
+				ns.Cards.Cut(id)
+				r:Sleep(1.2)
+				return at
+			end
+			r:Set("cardOffsetY_revived", ns.DEFAULTS.cardOffsetY_revived)
+			local higher = Middle("revived", { name = (ns.SoulsWords("revived")) })
+			r:Set("cardOffsetY_revived", 0)
+			local middle = Middle("revived", { name = (ns.SoulsWords("revived")) })
+			local felled = Middle("felled", { name = (ns.SoulsWords("felled", "Mor'Ladim")) })
+			r:Verdict(higher ~= nil and middle ~= nil and felled ~= nil, "all three cards came up, their words readable")
+			if higher and middle and felled then
+				r:Verdict(higher - middle > 0.12 and higher - middle < 0.18, ("new default: %.3f above Move up 0 (wants about 0.15)"):format(higher - middle))
+				r:Verdict(math.abs(middle - felled) < 0.02, ("Move up 0 and ENEMY FELLED level (%.3f apart)"):format(math.abs(middle - felled)))
+				r:Verdict(higher > felled + 0.1, "VITALITY RESTORED over ENEMY FELLED by default")
 			end
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil

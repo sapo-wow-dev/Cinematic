@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Vitality restored: higher (mock)</title>
+<style>
+body{margin:0;padding:24px;background:#16130f;color:#d8cfb8;font:14px/1.4 Segoe UI,Arial,sans-serif}
+h1{font-size:18px;margin:0 0 4px;color:#eadfbd}p.n{margin:0 0 18px;color:#9a917c}
+.row{display:flex;gap:24px;flex-wrap:wrap}
+.col{flex:1 1 460px;max-width:620px}
+.cap{margin:0 0 6px;font-weight:600;color:#eadfbd}
+.scr{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;
+ background:linear-gradient(#3b5a7a 0%,#8fa7b4 38%,#6f7d52 39%,#3d4a2c 100%);border:1px solid #000}
+.hill{position:absolute;left:0;right:0;top:34%;height:10%;background:#4d5c3a;clip-path:polygon(0 60%,18% 20%,40% 55%,62% 10%,100% 50%,100% 100%,0 100%)}
+.me{position:absolute;left:50%;top:58%;width:5%;height:15%;transform:translateX(-50%);background:#2a2018;border-radius:40% 40% 10% 10%}
+.me:before{content:"";position:absolute;left:50%;top:-30%;width:70%;aspect-ratio:1;transform:translateX(-50%);background:#d8b48a;border-radius:50%}
+.bars{position:absolute;left:25%;right:25%;bottom:3%;height:7%;background:#0008;border:1px solid #fff3;border-radius:4px}
+.band{position:absolute;left:0;right:0;height:16%;background:linear-gradient(90deg,#0000,#000b 25%,#000b 75%,#0000)}
+.txt{position:absolute;left:0;right:0;text-align:center;font:600 2.3vw/1 Georgia,serif;white-space:nowrap;letter-spacing:.18em;color:#edc24d;text-shadow:0 0 12px #edc24d66,0 2px 2px #000}
+.guide{position:absolute;left:0;right:0;border-top:1px dashed #fff6;font-size:10px;color:#fffa;padding-left:6px}
+.ctl{margin:22px 0 0;padding:14px 16px;background:#211d16;border:1px solid #3a3326;border-radius:10px;max-width:760px}
+.ctl h2{margin:0 0 10px;font-size:14px;color:#eadfbd}
+.line{display:flex;align-items:center;gap:12px;padding:6px 0}
+.line label{width:170px}
+.line .v{width:60px;text-align:right;color:#edc24d}
+input[type=range]{flex:1}
+button{background:#2d281d;color:#d8cfb8;border:1px solid #4b4330;border-radius:8px;padding:4px 12px;cursor:pointer}
+.tabs{display:flex;gap:6px;margin:0 0 10px}.tabs span{padding:3px 10px;border-radius:8px;background:#2d281d;color:#9a917c}.tabs .on{background:#4b4330;color:#eadfbd}
+.note{color:#9a917c;font-size:12px;margin-top:8px}
+</style></head><body>
+<h1>Vitality restored: higher up</h1>
+<p class="n">Same card, same words, same look. Only where it sits. Dashed line = screen middle.</p>
+<div class="row">
+ <div class="col"><p class="cap">Now (the middle of the screen)</p>
+  <div class="scr"><div class="hill"></div><div class="me"></div><div class="bars"></div>
+   <div class="guide" style="top:50%">middle</div>
+   <div class="band" style="top:42%"></div><div class="txt" style="top:46%">VITALITY RESTORED</div></div></div>
+ <div class="col"><p class="cap">New default (<span id="pct2">15</span>% up)</p>
+  <div class="scr"><div class="hill"></div><div class="me"></div><div class="bars"></div>
+   <div class="guide" style="top:50%">middle</div>
+   <div class="band" id="b" style="top:27%"></div><div class="txt" id="t" style="top:31%">VITALITY RESTORED</div></div></div>
+</div>
+<div class="ctl">
+ <h2>Cards &gt; Events &gt; Revived &gt; Style tab (Position row as it would sit)</h2>
+ <div class="tabs"><span>Settings</span><span class="on">Style</span><span>Sounds</span><span>Show in</span></div>
+ <div class="line"><label>Move up</label><input id="s" type="range" min="-50" max="50" step="0.5" value="15"><span class="v" id="v">15.0%</span><button id="r">Default</button></div>
+ <div class="note">Felled (ENEMY FELLED) stays where it is: it shares the Victory style, Revived only gets its own starting height.</div>
+</div>
+<script>
+const s=document.getElementById('s');
+function go(){const p=+s.value;v.textContent=p.toFixed(1)+'%';pct2.textContent=p;
+ b.style.top=(42-p)+'%';t.style.top=(46-p)+'%';}
+s.oninput=go;r.onclick=()=>{s.value=15;go()};go();
+</script></body></html>
