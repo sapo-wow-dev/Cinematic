@@ -16,6 +16,16 @@
 | q7d61 (run 11) | newer game textures in nine looks (spirals, soft stars, ribbons, gold dust from three sheets), `looks` only | 10/10 pass, 0 errors. Pool peak 29 of 64. Shots: Alchemy, Enchanting, Tailoring, Leatherworking, First Aid read well; Engineering's squashed spiral hardly showed; the dust strip was too tall (specks up the building) |
 | qcff9 (run 12) | Engineering spiral unsquashed, dust uses the middle 40% of its strip, `looks` only | 10/10 pass, 0 errors. Engineering's spiral shows in the dial; the dust is embers round the character. Still untested: other clients, a real First Aid or Leatherworking craft, an interrupted craft, zoom |
 
+## Reevaluation before run 14
+- Broke: run 13 passed its counts but the page looked nothing like the mock (a plain tick list: no picture, no cards, no icons, no switches). The test only counted eyes and ticks, so it could not see that. The page is rebuilt to the mock.
+- Unknown: does the page read like the mock (picture of your character from behind, rounded Professions and Look cards, icons, switches, eyes); does an eye's click play the look inside the picture with the settings still showing; does the effect sit at the character's hands in the model; does Stop end it.
+- Covers: step `page` of craftcast on Forever: two shots (the page, and the page with Alchemy playing) answer the first three, and the verdicts count the draw and the stop. Not covered: retail, the effect against the model's hands on other races.
+
+## Reevaluation before run 13
+- Broke: nothing broke. Runs 11 and 12 settled the textures; this run is the page rebuilt (one profession list with an eye each, and a Finish ring tick), which no run has seen.
+- Unknown: does the page build in game with an eye per profession this client has and a Finish ring tick; does an eye play its look with the settings faded and the notice up; does Stop end it; does Finish ring off drop the ring (offline says 3 pieces fewer).
+- Covers: step `page` of craftcast on Forever answers the first (eyes counted by ShowMe, the tick by default) and its shot shows the layout. The eye playing and Stop need a click; offline covers the ring, so the in-game eye click is left for the user to try, not asked of this run.
+
 ## Reevaluation before run 10
 - Run 9 (q6797) 19/19: Leatherworking (awl holes growing left to right, a ring at the feet) and First Aid (white loops, red crosses, glints) read well in shots; Tailoring's real craft picked Tailoring, 26 pieces, profession 197/2948; the page opened and its 8 ticks are on by default.
 - Broke: my page step shot the page with the switch OFF, so it showed only "Craft Vision is off / Turn on Craft Vision": none of its controls was seen.

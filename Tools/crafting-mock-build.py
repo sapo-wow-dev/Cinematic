@@ -67,5 +67,22 @@ def main():
     dest2 = os.path.join(ROOT, "Tools", "style-lab", "out", "craft-vision-page-mock.html")
     open(dest2, "w", encoding="utf-8").write(page)
     print("wrote", dest2, len(page) // 1024, "KB")
+    # the Apple-take page mock: the same engine, plus the game's own profession icons
+    ICONS = {"Alchemy": "Trade_Alchemy", "Cooking": "INV_Misc_Food_15", "Blacksmithing": "Trade_BlackSmithing",
+             "Enchanting": "Trade_Engraving", "Jewelcrafting": "INV_Misc_Gem_01", "Engineering": "Trade_Engineering",
+             "Inscription": "INV_Inscription_Tradeskill01", "Tailoring": "Trade_Tailoring",
+             "Leatherworking": "Trade_LeatherWorking", "First Aid": "INV_Misc_Bandage_01"}
+    icons = {}
+    for k, f in ICONS.items():
+        p = os.path.join(B, "Icons", f + ".blp")
+        if not os.path.exists(p):
+            p = os.path.join(B, "Icons", f.upper() + ".BLP")
+        icons[k] = uri(Image.open(p).convert("RGB").resize((56, 56)))
+    menu = open(os.path.join(ROOT, "Tools", "craft-vision-menu-mock.html"), encoding="utf-8").read()
+    menu = menu.replace("/*TEX*/{}", json.dumps(out)).replace("/*ICON*/{}", json.dumps(icons)).replace("/*ENGINE*/", tpl[a:b])
+    menu = menu.replace("url(features/img/crafting-scene.webp)", "url(%s)" % scene_uri)
+    dest3 = os.path.join(ROOT, "Tools", "style-lab", "out", "craft-vision-menu-mock.html")
+    open(dest3, "w", encoding="utf-8").write(menu)
+    print("wrote", dest3, len(menu) // 1024, "KB")
 
 main()

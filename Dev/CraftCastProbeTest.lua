@@ -66,6 +66,23 @@ ns.TestKit.Define({
 						if ns.DEFAULTS[ns.CraftVisionShowKey(look)] == true then ticks = ticks + 1 end
 					end
 					r:Verdict(want >= 8 and ticks == want, ("a tick for each of this client's %d professions (%d on)"):format(want, ticks))
+					local eyes = 0
+					for _, look in ipairs(ThisClientsLooks()) do
+						if ns.ShowMeAvailable("craft_" .. look) then eyes = eyes + 1 end
+					end
+					r:Verdict(eyes == want, ("an eye (a demo) for each of them (%d of %d)"):format(eyes, want))
+					r:Verdict(ns.DEFAULTS.craftVisionFinish == true, "the finish ring is on by default")
+					-- (An eye's click, as a player's: the look plays in the page's picture, the settings not faded.)
+					local first = ThisClientsLooks()[1]
+					local started = ns.ShowMe("craft_" .. first, nil, true, nil, true)
+					r:Sleep(1.8)
+					local st = ns.CraftVisionState()
+					r:Verdict(started and ns.ShowMeRunning("craft_" .. first) and st.running and st.drawn > 0,
+						("an eye plays " .. first .. " in the picture (drawn %d)"):format(st.drawn or 0))
+					r:Shot("Craft Vision page, playing " .. first, { behind = _G.SettingsPanel or UIParent })
+					ns.StopShowMe()
+					r:Sleep(0.3)
+					r:Verdict(not ns.CraftVisionState().running, "stopping the demo ends the look")
 				end },
 				{ key = "craft", title = "craft one item", run = function(r)
 				r:Set("craftVision", true)

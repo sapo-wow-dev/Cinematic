@@ -163,6 +163,24 @@ local function RunClient(client)
 		Step(3.2)
 		Check("demo " .. look .. " ends (good and cancelled)", gone and not State().running)
 	end
+	-- the finish ring: on by default; off, a good ending draws the three pieces of it fewer
+	Check("the finish ring is on to start with", ns.DEFAULTS.craftVisionFinish == true)
+	local function DrawnAtEnd(finish)
+		ns.GetDB().craftVisionFinish = finish
+		ns.CraftVisionDemo("alchemy", 3, true)
+		Step(3.5) -- (0.5 s after its end)
+		local n = State().drawn
+		ns.CraftVisionStop()
+		return n
+	end
+	local withRing, without = DrawnAtEnd(true), DrawnAtEnd(false)
+	Check("finish ring off: the ring, burst and flash are not drawn", withRing - without == 3, withRing .. " vs " .. without)
+	ns.GetDB().craftVisionFinish = true
+	-- a page's own demo, as the eye plays it
+	ns.ShowMeAdd("craft_test", { seconds = 5.2, fade = true, start = function() end, stop = function() end })
+	Check("a page's demo is added to ShowMe", ns.ShowMeAvailable("craft_test"))
+	ns.DemoNames.craft_test = { "Test", "Line" }
+	Check("...and named in the notice", select(1, ns.DemoInfo("craft_test")) == "Test")
 	Check("a made-up look is refused", ns.CraftVisionDemo("nope") == false)
 	Check("ten looks", #ns.CRAFT_VISION_LOOKS == 10, #ns.CRAFT_VISION_LOOKS)
 end

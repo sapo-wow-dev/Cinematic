@@ -71,7 +71,10 @@ local EXTRA = {
 	mouseoverBuffs = { "Mouseover", "Mouse over the spot where your buffs sit and they come back." },
 	duel = { "Duel Vision", "In CineMode, the nameplates of players dueling near you show, every duel at once." },
 }
+ns.DemoNames = {} -- (a page's own demos, ns.ShowMeAdd: key = { name, line }, said as the page says them)
 function ns.DemoInfo(key)
+	local named = ns.DemoNames[key]
+	if named then return named[1], named[2] end
 	local own = EXTRA[key]
 	if own then return L[own[1]], L[own[2]] end
 	if ns.WelcomeDemoInfo then return ns.WelcomeDemoInfo(key) end

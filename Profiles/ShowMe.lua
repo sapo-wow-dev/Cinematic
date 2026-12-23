@@ -1145,6 +1145,11 @@ end)
 ns.ModuleLeftOut("atmosphere", function()
 	for _, key in ipairs({ "bars", "letterbox", "tint", "audio", "screenEffects" }) do DEMOS[key] = nil end
 end)
+-- A page's own demo (Craft Vision's, one a profession): def as the DEMOS' above. Made
+-- once, when the page is (made again: the new page's).
+function ns.ShowMeAdd(key, def)
+	DEMOS[key] = def
+end
 function ns.ShowMeAvailable(key)
 	return DEMOS[key] ~= nil and not (NEEDS[key] and not ns[NEEDS[key]])
 end
