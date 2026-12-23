@@ -710,12 +710,29 @@ end
 local function SyncOwnAlpha(entry)
 	local taken, secret = TakeOwnAlpha(entry)
 	if taken then
+		-- (A hooked frame whose alpha reads secret: it reads secret every pass, so every pass
+		-- counted as a change and put ours back, 3 party frames a frame with EllesmereUI,
+		-- ownsync run q7a6e 2026-12-23. Its hooks follow the game's own writes at once, so
+		-- the sync only comes back to it at the tick's pace. Fix card
+		-- Tools/audits/2026-12-23-own-alpha-secret-poll.md.)
+		if secret and entry.ownHooked then
+			local now = GetTime()
+			if now < (entry.secretPollAt or 0) then return end
+			entry.secretPollAt = now + 0.2
+		end
 		-- (An addon row's frame the addon set itself, found here and not by the
 		-- hook: counted, and followed at once once it keeps doing it,
 		-- ns.NoteAddonFight, Conflicts.lua. Not a secret one: it reads secret each
 		-- pass, not once per set. Counted here, not in TakeOwnAlpha: ApplyAlpha's
 		-- own read of the same change would count it twice.)
 		if entry.addonKey and not secret then ns.NoteAddonFight(entry, false) end
+		-- (While recording: who the sync finds changed, by the per-frame check or by
+		-- the addon's own callback, ns.syncFromFrame. Where the every-frame check
+		-- earns its cost: /cine profiler, "own sync" lines.)
+		if ns.profiling then
+			ns.ProfileCount("own sync found a change (" .. (ns.syncFromFrame and "every-frame check" or "callback")
+				.. "): " .. tostring(entry.name or entry.group))
+		end
 		ApplyAlpha(entry)
 	end
 end
@@ -902,6 +919,7 @@ local function HookOwnAlpha(entry)
 		end
 	end
 	alphaHooked[entry.frame] = entry
+	entry.ownHooked = true -- (for the sync's secret-alpha pace, SyncOwnAlpha)
 end
 -- (For Conflicts.lua's fight meter: a frame seen fighting is followed at once
 -- from then on. On ns: this file is at the 200 locals cap.)
@@ -2284,6 +2302,10 @@ function SyncAllOwnAlpha()
 				if entry.ownAlpha then list[#list + 1] = entry end
 			end
 			own.of, own.count, own.version = managed, #managed, ns.managedVersion
+		end
+		if ns.profiling then
+			ns.ProfileCount("own sync runs (" .. (ns.syncFromFrame and "every-frame check" or "callback") .. ")")
+			ns.ProfileCount("own sync: frames on its list, per run", #list)
 		end
 		for i = 1, #list do
 			local entry = list[i]

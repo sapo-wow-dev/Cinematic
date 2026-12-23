@@ -6954,7 +6954,9 @@ local function OnUpdate(_, elapsed)
 	-- Every frame (with EllesmereUI, or watching with /cine debug alpha): frames
 	-- setting their own alpha are faded again before they're drawn.
 	if (ns.syncEveryFrame or ns.alphaWatch) and ns.SyncOwnAlphas then
+		ns.syncFromFrame = true -- (for the profiler's count of who finds a change, Frames.lua)
 		Step(ns.SyncOwnAlphas)
+		ns.syncFromFrame = nil
 	end
 	local frameElapsed = elapsed -- (this frame's own, for idleTick.Step)
 	accumulated = accumulated + elapsed
