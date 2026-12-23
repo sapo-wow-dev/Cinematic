@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision lab</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:13px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button,select{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:5px 11px;font:inherit}
+  button{cursor:pointer}button:hover{border-color:#e8c458}
+  input[type=range]{width:300px}
+  h2{margin:14px 16px 4px;font-size:14px;color:#e8d9a8;font-weight:600}
+  .note{margin:2px 16px 8px;color:#99a;font-size:12px;line-height:1.5;max-width:1000px}
+  .finds{margin:0 16px 8px;font-size:12px;color:#c9b}
+  .finds b{color:#ff9e7a}
+  .look{margin:10px 16px;padding:10px;border:1px solid #2a2d35;border-radius:12px;background:#101216}
+  .look h3{margin:0 0 6px;font-size:13px;color:#e8d9a8;letter-spacing:.05em;text-transform:uppercase}
+  .look h3 span{color:#778;text-transform:none;letter-spacing:0;font-weight:400}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}
+  .cv{background:#06080b;border:1px solid #23262d;border-radius:8px;display:block}
+  .cap{font-size:11px;color:#778;margin-top:3px}
+  table{border-collapse:collapse;margin:4px 16px 16px;font-size:12px}
+  td,th{border-bottom:1px solid #23262d;padding:3px 10px;text-align:right}
+  td:first-child,th:first-child{text-align:left}
+  .soft{color:#ff9e7a}
+</style></head><body>
+<div class="top">
+  <b>Craft Vision lab</b>
+  <button id="play">Pause</button>
+  <label>Time <input type="range" id="t" min="0" max="1" value="0" step="1"><span id="tv">0.0 s</span></label>
+  <label>Speed <select id="spd"><option value="1">1x</option><option value=".5">0.5x</option><option value=".25">0.25x</option></select></label>
+  <label>World view <select id="view"><option value="1">The hands, at 1:1 pixels</option><option value="0.25">The whole screen, scaled down</option></select></label>
+  <label>Show <select id="only"></select></label>
+  <span id="built" style="color:#778"></span>
+</div>
+<div class="note" id="note"></div>
+<div id="looks"></div>
+<h2>Findings</h2>
+<div class="finds" id="finds"></div>
+<h2>Textures: how much each is blown up</h2>
+<div class="note">The crop's pixels in the game's file, against the largest size it is drawn at (a UI unit counted as one screen pixel). Over 2x is soft.</div>
+<table id="tex"></table>
+<script>
+const D=/*DATA*/null;
+const $=id=>document.getElementById(id);
+const IMG={},TINT={};
+for(const f in D.assets){const i=new Image();i.src=D.assets[f];IMG[f]=i}
+function tinted(ti,r,g,b){
+  const key=ti+'|'+r+','+g+','+b;if(TINT[key])return TINT[key];
+  const T=D.textures[ti],im=IMG[T.file];if(!im||!im.complete||!im.naturalWidth)return null;
+  const sw=Math.max(1,Math.round((T.r-T.l)*im.naturalWidth)),sh=Math.max(1,Math.round((T.b-T.t)*im.naturalHeight));
+  const c=document.createElement('canvas');c.width=sw;c.height=sh;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,sw,sh);
+  x.drawImage(im,T.l*im.naturalWidth,T.t*im.naturalHeight,sw,sh,0,0,sw,sh);
+  x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${r},${g},${b})`;x.fillRect(0,0,sw,sh);
+  return TINT[key]=c}
+function drawFrame(cv,pieces,s,ox,oy){
+  const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.fillStyle='#06080b';c.fillRect(0,0,cv.width,cv.height);
+  c.globalCompositeOperation='lighter';c.imageSmoothingEnabled=true;
+  for(const p of pieces){const t=tinted(p[0],p[1],p[2],p[3]);if(!t)continue;
+    c.save();c.globalAlpha=Math.min(1,p[4]);c.translate(ox+p[8]*s,oy+p[9]*s);if(p[5])c.rotate(-p[5]);c.drawImage(t,-p[6]*s/2,-p[7]*s/2,p[6]*s,p[7]*s);c.restore()}}
+const CASE={};D.cases.forEach(k=>CASE[k.id]=k);
+const looks=[];
+const only=$('only');only.innerHTML='<option value="">All looks</option>'+D.looks.map(l=>`<option>${l.id}</option>`).join('');
+function build(){
+  const box=$('looks');box.innerHTML='';looks.length=0;const hands=$('view').value==='1';
+  for(const L of D.looks){if(only.value&&L.id!==only.value)continue;
+    const d=document.createElement('div');d.className='look';d.innerHTML=`<h3>${L.id} <span>${L.has?'':'(not on this client)'} pool peak ${L.runs.world.peak} of ${D.pool}</span></h3><div class="row"></div>`;
+    const row=d.querySelector('.row'),cvs=[];
+    for(const id of ['world','cancel','page']){const k=CASE[id],w=document.createElement('div');
+      const cv=document.createElement('canvas');cv.className='cv';
+      let s,ox,oy;
+      if(id==='page'){cv.width=k.w;cv.height=k.h;s=1;ox=oy=0}
+      else if(hands){cv.width=440;cv.height=300;s=1;ox=220-k.w*.5;oy=150-k.h*k.hy}
+      else{s=.25;cv.width=k.w*s;cv.height=k.h*s;ox=oy=0}
+      w.appendChild(cv);const cap=document.createElement('div');cap.className='cap';cap.textContent=k.title;w.appendChild(cap);row.appendChild(w);
+      cvs.push({cv,frames:L.runs[id].frames,s,ox,oy})}
+    box.appendChild(d);looks.push({L,cvs})}
+  setT(+$('t').value)}
+let T=0,playing=true,last=performance.now();
+const maxF=Math.max(...D.looks.map(l=>l.runs.world.frames.length));
+$('t').max=maxF-1;
+function setT(v){T=v;$('t').value=Math.floor(v);$('tv').textContent=(v/D.fps).toFixed(1)+' s';
+  for(const o of looks)for(const k of o.cvs){const f=k.frames[Math.min(Math.floor(v),k.frames.length-1)]||[];drawFrame(k.cv,k.frames.length>v?f:[],k.s,k.ox,k.oy)}}
+$('t').oninput=()=>{playing=false;$('play').textContent='Play';setT(+$('t').value)};
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';if(playing&&T>=maxF-1)T=0};
+$('view').onchange=build;only.onchange=build;
+(function loop(now){const dt=(now-last)/1000;last=now;if(playing){T+=dt*D.fps*(+$('spd').value);if(T>=maxF+10)T=0;setT(T)}requestAnimationFrame(loop)})(performance.now());
+// findings and the texture table (computed by build.py)
+$('built').textContent='built '+D.built+' · '+D.client;$('note').textContent=D.note;
+$('finds').innerHTML=D.findingsText.length?D.findingsText.map(x=>'<div><b>'+x[0]+'</b> '+x[1]+'</div>').join(''):'none';
+$('tex').innerHTML='<tr><th>Texture</th><th>crop in the file</th><th>largest drawn: world</th><th>x</th><th>largest drawn: page</th><th>x</th><th>looks</th></tr>'+
+  D.texTable.map(r=>`<tr><td>${r.name}</td><td>${r.native}</td><td>${r.world}</td><td class="${r.xw>2?'soft':''}">${r.xw}</td><td>${r.page}</td><td class="${r.xp>2?'soft':''}">${r.xp}</td><td style="text-align:left">${r.looks}</td></tr>`).join('');
+setTimeout(build,400);
+</script>
+</body></html>

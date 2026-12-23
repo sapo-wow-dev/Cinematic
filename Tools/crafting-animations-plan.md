@@ -60,3 +60,17 @@ ping4 (rings, end ping, dials), Artifacts/ArtifactRunes (22 lit glyphs: Enchanti
 template Tools/crafting-professions-mock.html has no art; `python -I Tools/crafting-mock-build.py` writes the
 viewable copy to Tools/style-lab/out/ (git-ignored). No game texture for steam, bubbles, cloth: plain drawing.
 Untested: the game's real spell-effect models in a model frame.
+
+## Polish (2026-12-23, the user: more variance, a better finish, Cooking, sharper art)
+Mock: Tools/craft-vision-polish-mock.html (`python -I Tools/craft-vision-polish-build.py` writes it, with the
+game's textures, to Tools/style-lab/out/). Four ideas, each a switch in the mock:
+1. Each craft differs: a seed per craft (speed -12%..+15%, mirrored or not, colour turn up to 14 degrees, the scatter
+   falls differently: Hash(n + seed)).
+2. A finish: the crafted item's icon rises out of the hands in a frame of its quality colour, a flare and a sharp ring
+   (epic: a second ring), plus a flourish for each profession. Today's finish is one ring, burst and flash for all.
+3. Cooking: a slow rotating heat ring behind the pan, a sizzle of hot streaks, steam. Alone or together.
+4. Sharper art: today's pieces are 105-165 px crops drawn up to 300 px. Candidates (256-512 px, Glues model textures
+   from the export; to prove per client): WarWithin RingEdge01 and Flare01, PortalSwirl01, Dragonflight Smoke_Soft_01,
+   Earthen 8FX_Basic_Spark_Sheet.
+Open: the quality and item come from TRADE_SKILL_ITEM_CRAFTED_RESULT (untested: probe), Glues textures on retail and
+Classic Era (probe a texture by path), the offline lab (Dev/CraftVision.lua's own looks drawn with these textures).

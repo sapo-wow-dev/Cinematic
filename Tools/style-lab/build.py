@@ -455,6 +455,129 @@ def range_lab(client, update, only=None):
     return new
 
 
+def craft_lab(client, update, only=None):
+    """The Craft Vision lab: craft_dump.lua's looks (the addon's own Stamp calls) into
+    out/craft-lab.html with the game's own textures (read from the art export into out/
+    only), its findings checked against craft-baseline-<client>.txt. Returns the new findings."""
+    dump = os.path.join(OUT, "craft.json")
+    cmd = [sys.executable, "-I", "Tools/offline/run.py", "Tools/style-lab/craft_dump.lua", client, dump.replace("\\", "/")]
+    if only:
+        cmd.append(only)
+    run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         stdin=subprocess.DEVNULL)
+    print(run.stdout.strip())
+    if run.returncode != 0:
+        sys.exit(run.stderr or "craft_dump.lua failed")
+    data = json.load(open(dump, encoding="utf-8"))
+    # the game's textures: one PNG per file; each piece's crop in pixels
+    assets, dims, missing = {}, {}, []
+    for t in data["textures"]:
+        f = t["file"]
+        if f in assets or f in missing:
+            continue
+        im = game_art(f)
+        if im is None:
+            missing.append(f)
+        else:
+            assets[f], dims[f] = png(im), im.size
+    data["assets"] = assets
+    # how far each texture is blown up: the crop's pixels against the largest size drawn
+    tex = data["textures"]
+    top = {c["id"]: {} for c in data["cases"]}      # case -> texture -> [largest ratio, largest size]
+    used = {}                                        # texture -> looks
+    for look in data["looks"]:
+        for case, runc in look["runs"].items():
+            for frame in runc["frames"]:
+                for p in frame:
+                    t = tex[p[0]]
+                    if t["file"] not in dims:
+                        continue
+                    w0, h0 = dims[t["file"]]
+                    cw, ch = max(1.0, (t["r"] - t["l"]) * w0), max(1.0, (t["b"] - t["t"]) * h0)
+                    ratio = max(p[6] / cw, p[7] / ch)
+                    cur = top[case].get(p[0])
+                    if not cur or ratio > cur[0]:
+                        top[case][p[0]] = [ratio, max(p[6], p[7])]
+                    used.setdefault(p[0], set()).add(look["id"])
+    def tname(i):
+        t = tex[i]
+        w0, h0 = dims.get(t["file"], (0, 0))
+        base = t["file"].split("\\")[-1]
+        crop = ""
+        if (t["r"] - t["l"]) < 0.999 or (t["b"] - t["t"]) < 0.999:
+            crop = " [%d,%d]" % (round(t["l"] * w0), round(t["t"] * h0))
+        return base + crop
+    rows = []
+    for i, t in enumerate(tex):
+        if t["file"] not in dims:
+            continue
+        w0, h0 = dims[t["file"]]
+        cw, ch = round((t["r"] - t["l"]) * w0), round((t["b"] - t["t"]) * h0)
+        w, p = top["world"].get(i), top["page"].get(i)
+        rows.append({"name": tname(i), "native": "%d x %d" % (cw, ch), "world": "%d" % w[1] if w else "-",
+                     "xw": round(w[0], 1) if w else 0, "page": "%d" % p[1] if p else "-",
+                     "xp": round(p[0], 1) if p else 0, "looks": ", ".join(sorted(used.get(i, [])))})
+    data["texTable"] = rows
+    # findings: the dump's, and every piece of art drawn over 2 times its pixels in a case
+    finds = []
+    for look in data["looks"]:
+        for f in look["findings"]:
+            finds.append((look["id"], f["case"], f["kind"], "", f["detail"]))
+        seen = set()
+        for case, runc in look["runs"].items():
+            for frame in runc["frames"]:
+                for p in frame:
+                    t = tex[p[0]]
+                    if t["file"] not in dims:
+                        continue
+                    w0, h0 = dims[t["file"]]
+                    cw, ch = max(1.0, (t["r"] - t["l"]) * w0), max(1.0, (t["b"] - t["t"]) * h0)
+                    if max(p[6] / cw, p[7] / ch) > 2 and (case, p[0]) not in seen:
+                        seen.add((case, p[0]))
+                        finds.append((look["id"], case, "soft art", tname(p[0]),
+                                      "drawn up to %.1fx its pixels" % top[case][p[0]][0]))
+    # (The page's list: one line for each kind and part, its worst case and every look that has it.)
+    groups = {}
+    for a, b, c, d, e in finds:
+        g = groups.setdefault((c, d), {"looks": set(), "worst": e, "cases": set()})
+        g["looks"].add(a)
+        g["cases"].add(b)
+        if e > g["worst"] and e.startswith("drawn up to"):
+            g["worst"] = e
+    data["findingsText"] = [["%s %s:" % (c, d), "%s; %s (%s)" % (g["worst"], ", ".join(sorted(g["looks"])),
+                                                              ", ".join(sorted(g["cases"])))]
+                            for (c, d), g in sorted(groups.items())]
+    lines = sorted({("%s %s: %s %s" % (a, b, c, d)).strip() for a, b, c, d, _ in finds})
+    base_path = os.path.join(HERE, "craft-baseline-%s.txt" % client)
+    new = []
+    if update or not os.path.isfile(base_path):
+        if not only:
+            open(base_path, "w", encoding="utf-8").write("".join(x + "\n" for x in lines))
+            print("baseline saved: %d findings in %s" % (len(lines), os.path.relpath(base_path, ROOT)))
+    else:
+        base = set(open(base_path, encoding="utf-8").read().splitlines())
+        new = [x for x in lines if x not in base]
+        gone = sorted(x for x in base if x and x not in set(lines) and (not only or only in x))
+        print("%d finding lines: %d new, %d gone since the baseline" % (len(lines), len(new), len(gone)))
+        for x in new:
+            print("  NEW " + x)
+        for x in gone[:40]:
+            print("  gone " + x)
+    data["built"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    data["note"] = ("Drawn by Dev/CraftVision.lua's own code (the same Stamp calls the game makes) on a recording canvas, "
+                    "20 frames a second; textures are the game's own files from the art export (read into out/ only, "
+                    "never into the repo), tinted and added as the game does. The world is a 1920 x 1080 screen with the "
+                    "effect at its hands spot; a UI unit is counted as one pixel. Not here: the character, the scene, the "
+                    "camera, the cast bar.%s" % ((" Missing textures: " + ", ".join(missing)) if missing else ""))
+    template = open(os.path.join(HERE, "craft_template.html"), encoding="utf-8").read()
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    html = template.replace("/*DATA*/null", blob)
+    path = os.path.join(OUT, "craft-lab.html")
+    open(path, "w", encoding="utf-8").write(html)
+    print("%s, %.1f MB, %d textures files" % (path, len(html) / 1e6, len(assets)))
+    return new
+
+
 def main():
     # (Page names in Russian or Chinese: the Windows console's code page can't print them.)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -467,6 +590,14 @@ def main():
         new = range_lab(args[0] if args else "forever", "--update" in sys.argv, args[1] if len(args) > 1 else None)
         if new:
             sys.exit("Range Vision lab: %d new findings (look at them; --update if they're meant)" % len(new))
+        return
+    # (--craft: the Craft Vision lab, craft_dump.lua. A second word: only the looks
+    # whose id has it (cooking). Exit 1 on a finding the baseline doesn't have.)
+    if "--craft" in sys.argv:
+        os.makedirs(OUT, exist_ok=True)
+        new = craft_lab(args[0] if args else "forever", "--update" in sys.argv, args[1] if len(args) > 1 else None)
+        if new:
+            sys.exit("Craft Vision lab: %d new findings (look at them; --update if they're meant)" % len(new))
         return
     # (--emote: the Emote Vision lab, emote_dump.lua. A second word: only the
     # looks whose id has it. Exit 1 on a finding the baseline doesn't have.)

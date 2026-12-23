@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision polish: variance, finishes, cooking, sharper art (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button:hover{border-color:#e8c458}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;padding:14px 16px}
+  .card h3{margin:0 0 6px;font-size:13px;font-weight:600;color:#e8d9a8;letter-spacing:.05em;text-transform:uppercase}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.4}
+  .tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;cursor:pointer;
+    background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .tile canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+  .cast{position:absolute;left:50%;bottom:7%;width:44%;transform:translateX(-50%);text-align:center;font-size:11px;color:#f1e2b0;text-shadow:0 1px 2px #000}
+  .cast i{display:block;height:9px;margin-top:2px;border:1px solid #9a8a5a;border-radius:2px;background:#000b;overflow:hidden}
+  .cast b{display:block;height:100%;width:0;background:linear-gradient(#f6d567,#b4811a)}
+  .cast.bad b{background:linear-gradient(#e86a5a,#8a2a20)}
+  .dot{position:absolute;width:8px;height:8px;margin:-4px;border-radius:50%;border:1px dashed #fff8;pointer-events:none}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1000px}
+  .notes b{color:#e8d9a8}
+  .sec{margin:6px 16px 0;font-size:14px;color:#e8d9a8;font-weight:600}
+  .bench{display:flex;flex-wrap:wrap;gap:12px;padding:10px 16px 14px}
+  .pair{background:#000;border:1px solid #2a2d35;border-radius:10px;padding:8px;font-size:11px;color:#99a;text-align:center}
+  .pair canvas{display:block;background:#000;margin:0 auto 4px}
+  .pair .row{display:flex;gap:8px}
+  select{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:6px;padding:3px}
+</style></head><body>
+<div class="top">
+  <b>Craft Vision polish (game textures)</b>
+  <label>Craft length <input type="range" id="len" min="2" max="10" value="5"><span id="lenv">5 s</span></label>
+  <label>Strength <input type="range" id="str" min="20" max="100" value="80"><span id="strv">80%</span></label>
+  <label>Each craft differs <select id="var"><option value="1">On</option><option value="0">Off (as today)</option></select></label>
+  <label>Finish <select id="fin"><option value="new">New: the item rises</option><option value="today">Today: ring and burst</option></select></label>
+  <label>Item quality <select id="rar"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3" selected>Epic</option></select></label>
+  <label>Cooking <select id="cook"><option value="both">Heat ring + sizzle</option><option value="heat">Rotating heat ring</option><option value="sizzle">Sizzle</option><option value="today">Today</option></select></label>
+  <label><input type="checkbox" id="hi" checked> Sharper art</label>
+  <label><input type="checkbox" id="dots"> Show the hands spot</label>
+  <input type="checkbox" id="newart" checked style="display:none">
+  <button class="go" id="play">Play all (new crafts)</button>
+  <button id="same">Replay the same crafts</button>
+  <button id="cancel">Cancel at 60%</button>
+  <span style="color:#778">click a tile to craft it again</span>
+</div>
+<div class="grid" id="grid"></div>
+<h2 class="sec">Sharper art, at the size it is drawn</h2>
+<div class="bench" id="bench"></div>
+<div class="notes">
+  <b>What changed in this mock.</b>
+  <b>1. Each craft differs:</b> every craft gets its own seed: the effect runs 12% slower to 15% faster, may be mirrored, its colour turns up to 14 degrees, and the scatter (bubbles, sparks, glints) falls differently. Turn it off to see today's identical loop.<br>
+  <b>2. A finish worth waiting for:</b> the crafted item's icon rises out of the hands in a frame the colour of its quality (common to epic: epic is bigger and has an extra ring), with a flare, a sharper ring, and a flourish of its own for each profession. Today's finish is the same ring, burst and flash for every profession.<br>
+  <b>3. Cooking:</b> a slow rotating ring of heat behind the pan, a sizzle of hot streaks that pop and fade, and steam, alone or together.<br>
+  <b>4. Sharper art:</b> today's rings, spirals and smoke are 128 to 165 pixel crops drawn up to 300 pixels wide: soft. The sharper set is 256 to 512 pixels, from the game's own files (WarWithin main menu ring, flare and portal swirl, Dragonflight smoke, an effect spark sheet). They are files in the Glues folder, so they must be tested on each client (Forever has them: they were exported from it).<br>
+  <b>Not in this mock:</b> the item's real icon (here a sample icon per profession), the game's own drawing, the hue shift on lines drawn in plain colour (bubbles, crosses, stitches).
+</div>
+<script>
+const TEX=/*TEX*/{};
+const $=id=>document.getElementById(id);
+let SEED=0; // this craft's seed: the scatter falls differently each time (0: as today)
+const hash=n=>{const x=Math.sin((n+SEED*37.17)*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const rnd=n=>{const x=Math.sin(n*91.7+17.3)*43758.5453;return x-Math.floor(x)}; // (not seeded)
+const HI=()=>$('hi').checked;
+// a craft's variant: speed, mirrored, colour turn (degrees)
+let V={spd:1,flip:false,hue:0};
+function makeV(seed){return seed?{spd:.88+.27*rnd(seed),flip:rnd(seed+1)>.5,hue:(rnd(seed+2)-.5)*28}:{spd:1,flip:false,hue:0}}
+function turn(col){ // 'r,g,b' with its hue turned by V.hue degrees
+  if(!V.hue)return col;const [r,g,b]=col.split(',').map(Number),a=V.hue*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const m=[.299+.701*c+.168*s,.587-.587*c+.330*s,.114-.114*c-.497*s,.299-.299*c-.328*s,.587+.413*c+.035*s,.114-.114*c+.292*s,.299-.3*c+1.25*s,.587-.588*c-1.05*s,.114+.886*c-.203*s];
+  const f=v=>Math.max(0,Math.min(255,Math.round(v)));return [f(r*m[0]+g*m[1]+b*m[2]),f(r*m[3]+g*m[4]+b*m[5]),f(r*m[6]+g*m[7]+b*m[8])].join(',')}
+// sharper pieces stand in for the soft crops
+const ALIAS={ping:'ringedge',spiral:'swirl2',smokeA:'puff0',smokeB:'puff1'};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>x*x*(3-2*x);
+const HX=.5,HY=.57; // the hands
+// textures: loaded once, tinted copies cached
+const IMG={},TINT={};
+function load(k,src){const i=new Image();i.src=src;IMG[k]=i}
+for(const k of ['star','burst','ping','spiral','soft','smokeA','smokeB','wispA','wispB','wispC','dust','flare','ringedge','ringsoft','swirl2','puff0','puff1','puff2','puff3','loose0','loose1','loose2','loose3','streak0','streak1','streak2','streak3','fire','lens','halo'])if(TEX[k])load(k,TEX[k]);
+const ICON={};for(const k in (TEX.items||{}))load('item'+k,TEX.items[k]);
+const NA=()=>{const e=document.getElementById('newart');return !e||e.checked}; // the newer art on/off, to compare
+// a texture drawn at its own shape: w is the width, the height follows
+function stampW(c,k,col,x,y,w,a,rot){const t=tex(k,col);if(!t||a<=0)return;const hh=w*t.height/t.width;c.save();c.globalAlpha=clamp(a);c.translate(x,y);if(rot)c.rotate(rot);c.drawImage(t,-w/2,-hh/2,w,hh);c.restore()}
+(TEX.runes||[]).forEach((s,i)=>load('rune'+i,s));
+const NR=(TEX.runes||[]).length;
+function tex(k,col){ // col 'r,g,b'; white-ish additive art times the colour
+  if(HI()&&ALIAS[k]&&IMG[ALIAS[k]]&&IMG[ALIAS[k]].complete)k=ALIAS[k];
+  col=turn(col);
+  const im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${col})`;x.fillRect(0,0,c.width,c.height);
+  return TINT[key]=c}
+function rune(i,col){ // keep the glyph's own glow, push it toward the colour
+  const k='rune'+(i%Math.max(1,NR)),im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);
+  x.globalCompositeOperation='source-atop';x.fillStyle=`rgba(${col},.75)`;x.fillRect(0,0,c.width,c.height);return TINT[key]=c}
+function stamp(c,k,col,x,y,size,a,rot){const t=tex(k,col);if(!t||a<=0)return;c.save();c.globalAlpha=clamp(a);c.translate(x,y);if(rot)c.rotate(rot);c.drawImage(t,-size/2,-size/2,size,size);c.restore()}
+function stampRune(c,i,col,x,y,size,a,rot){const t=rune(i,col);if(!t||a<=0)return;c.save();c.globalAlpha=clamp(a);c.translate(x,y);if(rot)c.rotate(rot);c.drawImage(t,-size/2,-size/2,size,size);c.restore()}
+function glow(c,x,y,r,col,a){if(V.hue)col=col.replace(/(\d+),(\d+),(\d+),A/,(m,r1,g1,b1)=>turn(r1+','+g1+','+b1)+',A');const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col.replace('A',a));g.addColorStop(1,col.replace('A',0));c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+// flattened ring on the ground / in the air: ping4 squashed
+function ringTex(c,col,x,y,w,a,squash){const t=tex('ping',col);if(!t||a<=0)return;c.save();c.globalAlpha=clamp(a);c.translate(x,y);c.scale(1,squash||.5);c.drawImage(t,-w/2,-w/2,w,w);c.restore()}
+
+const LOOKS=[
+{name:'Alchemy',col:'150,240,106',note:'Bubbles rise, textured rings spread out of the hands',
+ draw(c,w,h,t,s){const x=HX*w,y=HY*h,col=this.col;glow(c,x,y,w*.2,'rgba(140,240,106,A)',.3*s.a*(.8+.2*Math.sin(t*5)));
+  if(NA()){stamp(c,'spiral',col,x,y-h*.02,w*.2,s.a*.7,t*1.4);stamp(c,'spiral','200,255,170',x,y-h*.02,w*.12,s.a*.5,-t*2.1)}
+  for(let k=0;k<4;k++){const ph=((t*.45+k/4)%1);ringTex(c,col,x,y+h*.02,w*(.08+ph*.5),s.a*(1-ph)*1.2,.4)}
+  for(let i=0;i<26;i++){const life=2.2,ph=((t/life)+hash(i))%1,cyc=Math.floor(t/life+hash(i));const bx=x+(hash(i*3+cyc)-.5)*w*.16+Math.sin(ph*9+i)*w*.02,by=y-ph*h*.34;
+   const r=w*(.006+.012*hash(i+9)),al=s.a*Math.sin(ph*Math.PI);c.fillStyle=`rgba(150,240,110,${al*.3})`;c.strokeStyle=`rgba(220,255,200,${al*.8})`;c.lineWidth=1;c.beginPath();c.arc(bx,by,r,0,7);c.fill();c.stroke()}},
+ end:'150,240,106'},
+{name:'Cooking',col:'255,170,80',note:'A slow ring of heat turns behind the pan, hot streaks sizzle off it, steam rises (the menu above picks)',
+ draw(c,w,h,t,s){const m=$('cook').value;if(m!=='today')return COOK(c,w,h,t,s,m);const x=HX*w,y=HY*h;glow(c,x,y+h*.02,w*.22,'rgba(255,150,60,A)',.4*s.a*(.85+.15*Math.sin(t*9)));
+  for(let i=0;i<18;i++){const life=3,ph=((t/life)+hash(i))%1,cyc=Math.floor(t/life+hash(i));const sx=x+(hash(i*5+cyc)-.5)*w*.1+Math.sin(ph*5+i)*w*.04*ph,sy=y-ph*h*.38;
+   if(NA()){if(i<9)stamp(c,i%2?'smokeA':'smokeB','235,235,225',sx,sy,w*(.07+.1*ph),s.a*.4*Math.sin(ph*Math.PI),hash(i)*6+ph);else stampW(c,['wispA','wispB','wispC'][i%3],'235,235,225',sx,sy,w*(.05+.05*ph),s.a*.3*Math.sin(ph*Math.PI),-.6+Math.sin(ph*4+i)*.5)}
+   else glow(c,sx,sy,w*(.03+.06*ph),'rgba(235,235,230,A)',s.a*.22*Math.sin(ph*Math.PI))}
+  for(let i=0;i<12;i++){const life=1.5,ph=((t/life)+hash(i+40))%1,cyc=Math.floor(t/life+hash(i+40));
+   stamp(c,'star','255,170,70',x+(hash(i+cyc*7)-.5)*w*.12+Math.sin(ph*6+i)*6,y-ph*h*.22,w*.035*(1-ph*.5),s.a*(1-ph)*(.5+.5*Math.sin(t*20+i)))}},
+ end:'255,170,80'},
+{name:'Blacksmithing',col:'255,140,60',note:'A burst on every strike, sparks fly out with star heads',
+ draw(c,w,h,t,s){const x=HX*w,y=HY*h,beat=.85,n=Math.floor(t/beat);glow(c,x,y,w*.2,'rgba(255,90,40,A)',.25*s.a);
+  for(let b=Math.max(0,n-1);b<=n;b++){const age=t-b*beat;if(age<0||age>.9)continue;
+   if(NA()&&age<.5)stampW(c,'dust','255,215,150',x,y-h*.04,w*.3,Math.min(1,(1-age/.5)*s.a*1.6),0);
+   if(age<.35){stamp(c,'burst','255,200,120',x,y,w*(.12+age*.7),(1-age/.35)*s.a,hash(b)*6);stamp(c,'star','255,240,210',x,y,w*.22*(1-age/.35),(1-age/.35)*s.a)}
+   for(let i=0;i<20;i++){const ang=-Math.PI/2+(hash(i+b*31)-.5)*2.6,sp=w*(.25+.4*hash(i+b*7)),px=x+Math.cos(ang)*sp*age,py=y+Math.sin(ang)*sp*age+w*.7*age*age;
+    const al=s.a*(1-age/.9);c.strokeStyle=`rgba(255,${150+hash(i)*90|0},60,${al})`;c.lineWidth=1.4;c.beginPath();c.moveTo(px,py);c.lineTo(px-Math.cos(ang)*6,py-Math.sin(ang)*6+3);c.stroke();stamp(c,'star','255,200,110',px,py,w*.022,al)}}},
+ end:'255,140,60'},
+{name:'Enchanting',col:'190,140,255',note:'A rune circle of real glyphs turns at your feet, motes rise',
+ draw(c,w,h,t,s){const x=HX*w,fy=(HY+.2)*h,rx=w*.2*(.6+.4*s.a),ry=rx*.32,col=this.col;
+  ringTex(c,col,x,fy,rx*2.1,s.a*.9,.32);ringTex(c,col,x,fy,rx*1.55,s.a*.6,.32);
+  const N=Math.min(10,NR||10);for(let i=0;i<N;i++){const a=i/N*6.283+t*.6;stampRune(c,i,col,x+Math.cos(a)*rx*.9,fy+Math.sin(a)*ry*.9,w*.07,s.a*(.6+.4*Math.sin(t*3+i)),0)}
+  const y=HY*h;glow(c,x,y,w*.15,'rgba(170,110,255,A)',.3*s.a);
+  if(NA()){stamp(c,'spiral',col,x,y-h*.03,w*.2,s.a*.8,t*1.1);stamp(c,'spiral','230,200,255',x,y-h*.03,w*.11,s.a*.6,-t*1.9);stamp(c,'soft','230,200,255',x,y-h*.03,w*.08*(.8+.2*Math.sin(t*4)),s.a*.8)}
+  for(let i=0;i<16;i++){const life=2.6,ph=((t/life)+hash(i))%1,a=t*2+i,rr=rx*(1-ph)*.9;stamp(c,'star','210,170,255',x+Math.cos(a)*rr,fy-ph*(fy-y+h*.1)+Math.sin(a)*rr*.3,w*.03,s.a*Math.sin(ph*Math.PI))}},
+ end:'190,140,255'},
+{name:'Jewelcrafting',col:'255,255,255',note:'Facet glints (the game star) twinkle in gem colors',
+ draw(c,w,h,t,s){const x=HX*w,y=HY*h,cols=['255,90,120','90,200,255','120,255,160','255,230,110'];glow(c,x,y,w*.14,'rgba(255,255,255,A)',.16*s.a);
+  for(let i=0;i<14;i++){const life=1.1,ph=((t/life)+hash(i))%1,cyc=Math.floor(t/life+hash(i));const gx=x+(hash(i*3+cyc)-.5)*w*.34,gy=y+(hash(i*5+cyc)-.5)*h*.24-h*.04,sz=w*.09*Math.sin(ph*Math.PI)*(.6+.8*hash(i+2));
+   stamp(c,NA()?'soft':'star',cols[(i+cyc)%4],gx,gy,NA()?sz*1.3:sz,s.a,NA()?0:ph*1.5);if(NA())stamp(c,'star','255,255,255',gx,gy,sz*.45,s.a*.8,ph*1.5)}},
+ end:'255,240,200'},
+{name:'Engineering',col:'130,210,255',note:'A blueprint dial of textured rings, weld flashes with the game star',
+ draw(c,w,h,t,s){const x=HX*w,y=(HY-.03)*h,R=w*.13*(.75+.25*s.a),col=this.col;glow(c,x,y,w*.16,'rgba(110,190,255,A)',.14*s.a);
+  ringTex(c,col,x,y,R*2.6,s.a*.9,.62);ringTex(c,col,x,y,R*1.8,s.a*.7,.62);
+  if(NA()){c.save();c.translate(x,y);c.scale(1,.62);stamp(c,'spiral','150,215,255',0,0,R*1.5,s.a*.7,t*.9);c.restore()}
+  c.save();c.translate(x,y);c.scale(1,.62);for(let k=0;k<2;k++){const r=R*(1.05-k*.45),dir=k?-1:1;c.save();c.rotate(t*.7*dir+k);c.strokeStyle=`rgba(140,210,255,${s.a*.8})`;c.lineWidth=1.4;c.setLineDash(k?[3,5]:[14,6,2,6]);c.beginPath();c.arc(0,0,r,0,7);c.stroke();c.restore()}
+  c.setLineDash([]);c.strokeStyle=`rgba(190,235,255,${s.a*.7})`;for(let i=0;i<24;i++){const a=i/24*6.283+t*.35,r0=R*1.2,r1=R*(i%6?1.27:1.38);c.beginPath();c.moveTo(Math.cos(a)*r0,Math.sin(a)*r0);c.lineTo(Math.cos(a)*r1,Math.sin(a)*r1);c.stroke()}c.restore();
+  const b=Math.floor(t*9);if(hash(b)>.55){const f=1-((t*9)%1),fx=x+(hash(b+3)-.5)*R*.9,fy=y+(hash(b+4)-.5)*R*.4;stamp(c,'star','235,248,255',fx,fy,w*.16*f+4,f*s.a,hash(b)*3);stamp(c,'burst','200,235,255',fx,fy,w*.1*(1.4-f),f*s.a*.7)}},
+ end:'130,210,255'},
+{name:'Inscription',col:'255,215,120',note:'Real glyphs light up in the air one after another',
+ draw(c,w,h,t,s){const x=HX*w,y=(HY-.1)*h,col=this.col;glow(c,x,y+h*.08,w*.16,'rgba(255,210,110,A)',.18*s.a);
+  const N=Math.max(4,Math.min(8,NR||8));for(let i=0;i<N;i++){const born=i*.55,age=t-born;if(age<0)continue;const a=-Math.PI*.95+i/(N-1)*Math.PI*.9,px=x+Math.cos(a)*w*.2,py=y+Math.sin(a)*h*.14+h*.05;
+   const pop=clamp(age/.5),flick=.75+.25*Math.sin(t*5+i);stampRune(c,i,col,px,py-pop*h*.02,w*.1*(.6+.4*ease(pop)),s.a*flick*ease(pop),0);stamp(c,'star','255,240,170',px,py-pop*h*.02,w*.07*(1-pop)+1,s.a*(1-pop))}
+  if(NA()){const ph=(t*.25)%1;stampW(c,'dust',col,x,y+h*.04-ph*h*.1,w*.1,s.a*.9*Math.sin(ph*Math.PI),0);stampW(c,'dust',col,x+w*.1,y+h*.06-((ph+.5)%1)*h*.1,w*.1,s.a*.9*Math.sin(((ph+.5)%1)*Math.PI),0);stampW(c,'dust',col,x-w*.1,y+h*.06-((ph+.3)%1)*h*.1,w*.1,s.a*.9*Math.sin(((ph+.3)%1)*Math.PI),0)}
+  else for(let i=0;i<5;i++){const life=1.8,ph=((t/life)+hash(i))%1;c.fillStyle=`rgba(255,215,120,${s.a*(1-ph)*.7})`;c.beginPath();c.arc(x+(hash(i)-.5)*w*.12,y+h*.1+ph*h*.1,2,0,7);c.fill()}},
+ end:'255,215,120'},
+{name:'Tailoring',col:'255,200,150',note:'A stitch line sews itself over soft cloth; the needle glints (game star)',
+ draw(c,w,h,t,s){const x=HX*w,y=HY*h;
+  if(NA())for(let k=0;k<4;k++){const ph=((t*.16+k/4)%1),cl=k%2?'255,170,200':'170,225,215';stampW(c,['wispB','wispA','wispC','wispB'][k],cl,x+Math.sin(t*.8+k*2)*w*.02,y-h*.02-ph*h*.26,w*.3,s.a*.5*Math.sin(ph*Math.PI),(k%2?.08:-.08)+Math.sin(t*1.1+k)*.05)}
+  else for(let k=0;k<4;k++){const ph=((t*.18+k/4)%1),by=y-h*.02-ph*h*.3;c.fillStyle=`rgba(${k%2?'255,170,200':'170,225,215'},${s.a*.16*Math.sin(ph*Math.PI)})`;c.beginPath();c.moveTo(x-w*.14,by);
+   for(let i=0;i<=20;i++){const u=i/20;c.lineTo(x-w*.14+u*w*.28,by+Math.sin(u*6+t*1.3+k)*h*.012)}for(let i=20;i>=0;i--){const u=i/20;c.lineTo(x-w*.14+u*w*.28,by+h*.035+Math.sin(u*6+t*1.3+k+1)*h*.012)}c.fill()}
+  const prog=clamp(t/Math.max(1,s.len*.85)),n=36,seg=Math.floor(n*prog);c.lineCap='round';
+  const pt=i=>{const u=i/n;return [x-w*.15+u*w*.3,y-h*.07+Math.sin(u*6.283*1.5)*h*.025]};
+  c.strokeStyle=`rgba(255,225,150,${s.a})`;c.lineWidth=2;
+  for(let i=0;i<seg;i+=2){const [ax,ay]=pt(i),[bx,by]=pt(Math.min(i+1,n));c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke()}
+  const [nx,ny]=pt(Math.min(seg+(((t*6)%1)),n));const lift=Math.sin((t*6)%1*3.14)*h*.03;stamp(c,'star','255,245,200',nx,ny-lift,w*.09,s.a,t*2);
+  c.strokeStyle=`rgba(255,245,210,${s.a*.8})`;c.beginPath();c.moveTo(nx-5,ny-lift-9);c.lineTo(nx+3,ny-lift+6);c.stroke()},
+ end:'255,200,150'},
+{name:'Leatherworking',col:'210,150,90',note:'Awl holes appear along a saddle stitch, a thump and brown dust on every punch',
+ draw(c,w,h,t,s){const x=HX*w,y=HY*h,beat=.7,n=Math.floor(t/beat);glow(c,x,y,w*.17,'rgba(200,130,60,A)',.2*s.a);
+  const holes=Math.min(14,Math.floor(clamp(s.p)*13)+2);
+  for(let i=0;i<holes;i++){const u=i/13,px=x-w*.13+u*w*.26,py=y-h*.06+Math.sin(u*3)*h*.012;stamp(c,'star','255,215,150',px,py,w*.04,s.a*(.8+.2*Math.sin(t*4+i)))}
+  if(holes>1){c.strokeStyle=`rgba(255,200,130,${s.a*.5})`;c.lineWidth=1.5;c.beginPath();for(let i=0;i<holes;i++){const u=i/13,px=x-w*.13+u*w*.26,py=y-h*.06+Math.sin(u*3)*h*.012;i?c.lineTo(px,py):c.moveTo(px,py)}c.stroke()}
+  for(let b=Math.max(0,n-1);b<=n;b++){const age=t-b*beat;if(age<0||age>.7)continue;const q=age/.7;
+   ringTex(c,'220,150,80',x,y+h*.1,w*(.08+q*.3),Math.min(1,(1-q)*s.a*1.8),.35);
+   if(NA()){for(let i=0;i<5;i++){const d=i-2;stamp(c,i%2?'smokeA':'smokeB','215,160,100',x+d*w*.04*(1+q*2),y+h*.1-q*h*.06,w*(.05+.08*q),s.a*.55*(1-q),i*1.3+q)}stampW(c,'dust','255,215,150',x,y+h*.02-q*h*.08,w*.32,Math.min(1,s.a*1.6*(1-q)),0)}
+   else for(let i=0;i<7;i++){const d=i-3;glow(c,x+d*w*.035*(1+q*2),y+h*.1-q*h*.06,w*(.025+.04*q),'rgba(215,160,100,A)',s.a*.6*(1-q))}
+   if(age<.15)stamp(c,'burst','255,220,160',x,y-h*.02,w*.1*(1-age/.15)+4,s.a*(1-age/.15)*.9)}},
+ end:'210,150,90'},
+{name:'First Aid',col:'235,235,225',note:'Bandage loops wind round, small red crosses rise, a soft warm glow',
+ draw(c,w,h,t,s){const x=HX*w,y=HY*h;glow(c,x,y,w*.16,'rgba(255,240,230,A)',.22*s.a*(.85+.15*Math.sin(t*4)));c.lineCap='round';
+  if(NA()){stamp(c,'spiral','255,245,235',x,y,w*.17,s.a*.5,t*1.2);stamp(c,'soft','255,245,235',x,y,w*.07*(.85+.15*Math.sin(t*4)),s.a*.8)}
+  for(let k=0;k<3;k++){const ph=(t*.5+k/3)%1,yy=y-h*.1+ph*h*.2;c.strokeStyle=`rgba(245,240,230,${s.a*.7*Math.sin(ph*Math.PI)})`;c.lineWidth=3;c.beginPath();c.ellipse(x,yy,w*.1,h*.025,0,0,6.283);c.stroke()}
+  for(let i=0;i<7;i++){const life=2.2,ph=((t/life)+hash(i+60))%1,cyc=Math.floor(t/life+hash(i+60)),cx=x+(hash(i*3+cyc)-.5)*w*.16,cy=y-ph*h*.3,sz=w*.014,al=s.a*Math.sin(ph*Math.PI);
+   c.fillStyle=`rgba(255,110,110,${al})`;c.fillRect(cx-sz/3,cy-sz,sz*.66,sz*2);c.fillRect(cx-sz,cy-sz/3,sz*2,sz*.66)}
+  for(let i=0;i<5;i++){const life=1.3,ph=((t/life)+hash(i+80))%1,cyc=Math.floor(t/life+hash(i+80));stamp(c,'star','255,245,230',x+(hash(i*7+cyc)-.5)*w*.18,y-h*.05+(hash(i*9+cyc)-.5)*h*.12,w*.04*Math.sin(ph*Math.PI),s.a,ph)}},
+ end:'200,255,200'}
+];
+// ---- cooking: a rotating ring of heat behind the pan, a sizzle of hot streaks, steam ----
+function COOK(c,w,h,t,s,m){
+  const x=HX*w,y=HY*h,heat=m==='heat'||m==='both',siz=m==='sizzle'||m==='both',hi=HI();
+  glow(c,x,y+h*.03,w*.24,'rgba(255,140,50,A)',.34*s.a*(.85+.15*Math.sin(t*8)));
+  if(heat){ // the pan seen from behind: a flat ring turning slowly, a second one turning back, embers riding round it
+    c.save();c.translate(x,y+h*.05);c.scale(1,.5);
+    stamp(c,hi?'ringedge':'ping','255,150,60',0,0,w*.52,s.a*.7,t*.2);
+    stamp(c,hi?'ringedge':'ping','255,205,120',0,0,w*.34,s.a*.6,-t*.35);
+    if(hi)stamp(c,'fire','255,150,60',0,0,w*.3,s.a*.35*(.8+.2*Math.sin(t*6)),t*.15);
+    c.restore();
+    for(let i=0;i<10;i++){const a=t*.6+i/10*6.283,r=w*.2;stamp(c,'star','255,190,90',x+Math.cos(a)*r,y+h*.05+Math.sin(a)*r*.5,w*.03*(.6+.4*Math.sin(t*7+i)),s.a*.8)}
+  }
+  if(siz){ // streaks pop off the pan, a spit of flame light at each
+    for(let i=0;i<18;i++){
+      const per=.5+.5*hash(i+300),ph=((t/per)+hash(i+310))%1,cyc=Math.floor(t/per+hash(i+310));
+      const px=x+(hash(i*3+cyc+320)-.5)*w*.2,py=y+h*.07+(hash(i*5+cyc+330)-.5)*h*.05;
+      const ang=-Math.PI/2+(hash(i*7+cyc+340)-.5)*1.5,dist=w*(.05+.09*hash(i*9+cyc+350))*ph;
+      const al=s.a*Math.pow(Math.sin(Math.min(1,ph*1.15)*Math.PI),.7);
+      stampW(c,'streak'+((i+cyc)%4),'255,200,120',px+Math.cos(ang)*dist,py+Math.sin(ang)*dist-ph*ph*h*.03,w*.06*(1-ph*.35),al*.9,ang);
+      if(ph<.12)stamp(c,'star','255,230,170',px,py,w*.05*(1-ph/.12),s.a*(1-ph/.12));
+    }
+  }
+  for(let i=0;i<7;i++){ // steam
+    const life=3.2,ph=((t/life)+hash(i))%1,cyc=Math.floor(t/life+hash(i));
+    const sx=x+(hash(i*5+cyc)-.5)*w*.12+Math.sin(ph*5+i)*w*.035*ph,sy=y-h*.02-ph*h*.36;
+    stamp(c,hi?'puff'+(i%4):(i%2?'smokeA':'smokeB'),'240,236,226',sx,sy,w*(.07+.12*ph),s.a*.4*Math.sin(ph*Math.PI),hash(i)*6+ph*.8);
+  }
+}
+// ---- the finish: the item rises out of the hands, a flourish of the profession's own ----
+const RARITY=[['235,235,235',.8],['120,255,130',.95],['110,170,255',1.1],['205,125,255',1.3]];
+function itemFrame(c,x,y,sz,col,a){c.strokeStyle=`rgba(${turn(col)},${a})`;c.lineWidth=2;c.beginPath();c.roundRect?c.roundRect(x-sz/2-2,y-sz/2-2,sz+4,sz+4,6):c.rect(x-sz/2-2,y-sz/2-2,sz+4,sz+4);c.stroke()}
+function flourish(c,W,H,after,x,y,L,K,str){
+  const n=L.name,u=clamp(after/1.4),sh=(i,k)=>hash(i*13+k);
+  if(n==='Alchemy'){ // bubbles pop outward, the liquid ripples
+    for(let i=0;i<16;i++){const a=sh(i,1)*6.283,sp=W*(.1+.16*sh(i,2)),v=clamp(after/1.2-sh(i,3)*.2);if(v<=0||v>=1)continue;
+      const px=x+Math.cos(a)*sp*v,py=y-H*.05+Math.sin(a)*sp*v*.75-v*H*.05,r=W*(.007+.011*sh(i,4))*(1+v);
+      c.strokeStyle=`rgba(${turn('215,255,195')},${(1-v)*.9*str})`;c.fillStyle=`rgba(${turn('150,240,110')},${(1-v)*.22*str})`;c.lineWidth=1.2;c.beginPath();c.arc(px,py,r,0,7);c.fill();c.stroke()}
+    ringTex(c,L.end,x,y+H*.09,W*(.1+u*.4),(1-u)*str,.32);
+  }else if(n==='Cooking'){ // a puff of steam and a last sizzle
+    for(let i=0;i<5;i++){const v=clamp(after/1.6-i*.06);stamp(c,HI()?'puff'+(i%4):'smokeA','245,240,230',x+(i-2)*W*.03,y-H*.04-v*H*.12,W*(.08+.12*v),str*.55*Math.sin(v*Math.PI),i*1.7)}
+    for(let i=0;i<10;i++){const v=clamp(after/.9-sh(i,1)*.2);if(v<=0||v>=1)continue;const ang=-Math.PI/2+(sh(i,2)-.5)*2,d=W*.12*v;stampW(c,'streak'+(i%4),'255,205,120',x+Math.cos(ang)*d,y+Math.sin(ang)*d+v*v*H*.04,W*.06,(1-v)*str,ang)}
+  }else if(n==='Blacksmithing'){ // a spark shower with weight
+    for(let i=0;i<24;i++){const v=clamp(after/1.5-sh(i,1)*.12);if(v<=0||v>=1)continue;const ang=-Math.PI/2+(sh(i,2)-.5)*2.4,sp=W*(.22+.3*sh(i,3));
+      const px=x+Math.cos(ang)*sp*v,py=y-H*.03+Math.sin(ang)*sp*v+W*.9*v*v*.3;stampW(c,'streak'+(i%4),'255,190,100',px,py,W*.07*(1-v*.4),(1-v)*str,Math.atan2(Math.sin(ang)*sp+W*.54*v,Math.cos(ang)*sp))}
+    stamp(c,'burst','255,200,120',x,y,W*(.1+u*.35),(1-u)*str,u*2);
+  }else if(n==='Enchanting'){ // the runes pull in, then a column of light
+    for(let i=0;i<10;i++){const a=i/10*6.283+after*.8,v=clamp(after/.9),rr=W*.16*(1-ease(v));stampRune(c,i,'200,150,255',x+Math.cos(a)*rr,y-H*.04+Math.sin(a)*rr*.45,W*.06*(1-v*.4),str*(1-v)*.9,0)}
+    const col=clamp((after-.5)/.5)*clamp(1-(after-.9)/1.2);if(col>0){const g=c.createLinearGradient(0,y-H*.5,0,y+H*.05);g.addColorStop(0,'rgba(190,140,255,0)');g.addColorStop(.7,`rgba(${turn('190,140,255')},${col*.5*str})`);g.addColorStop(1,'rgba(190,140,255,0)');c.fillStyle=g;c.fillRect(x-W*.03*K,y-H*.5,W*.06*K,H*.55)}
+  }else if(n==='Jewelcrafting'){ // a glint sweeps across, facets twinkle
+    const v=clamp(after/1.1);stampW(c,'flare','255,250,235',x-W*.12+v*W*.24,y-H*.06,W*.2,Math.sin(v*Math.PI)*str,0);
+    for(let i=0;i<8;i++){const v2=clamp(after/1.4-sh(i,1)*.3);if(v2<=0||v2>=1)continue;stamp(c,'star',['255,120,150','120,210,255','140,255,180','255,235,130'][i%4],x+(sh(i,2)-.5)*W*.26,y-H*.08+(sh(i,3)-.5)*H*.18,W*.05*Math.sin(v2*Math.PI),str,v2*2)}
+  }else if(n==='Engineering'){ // two dials click into place, a blue pulse
+    for(let k=0;k<2;k++){const v=clamp(after/.8);c.save();c.translate(x,y-H*.03);c.scale(1,.62);stamp(c,'ping','150,215,255',0,0,W*(.2+k*.12)*(1.2-ease(v)*.2),(1-clamp(after/1.6))*str,Math.floor(after*6)*.3*(k?-1:1));c.restore()}
+    for(let i=0;i<6;i++){const v=clamp(after/.5-i*.05);if(v<=0||v>=1)continue;stamp(c,'star','225,245,255',x+(sh(i,1)-.5)*W*.2,y-H*.05+(sh(i,2)-.5)*H*.1,W*.05*(1-v),str,0)}
+  }else if(n==='Inscription'){ // glyphs spiral in and seal
+    for(let i=0;i<8;i++){const v=clamp(after/.9),a=-1.57+i/8*6.283+(1-v)*2,rr=W*.17*(1-ease(v));stampRune(c,i,'255,215,120',x+Math.cos(a)*rr,y-H*.04+Math.sin(a)*rr*.6,W*.06,str*(1-v*.8),0)}
+    const v2=clamp((after-.8)/.6);if(v2>0&&v2<1){stamp(c,'star','255,235,170',x,y-H*.04,W*.2*(1-v2),str*(1-v2),0);stampW(c,'dust','255,215,120',x,y-H*.02+v2*H*.03,W*.14,str*.8*Math.sin(v2*Math.PI),0)}
+  }else if(n==='Tailoring'){ // ribbons of cloth unfurl, a last stitch glints
+    for(let k=0;k<3;k++){const v=clamp(after/1.6-k*.12);stampW(c,['wispB','wispA','wispC'][k],k%2?'255,170,200':'170,225,215',x+(v-.5)*W*.12*(k-1),y-H*.05-v*H*.08+(k-1)*H*.025,W*(.2+.1*v),str*.55*Math.sin(v*Math.PI),(k-1)*.25)}
+    stamp(c,'star','255,245,200',x+W*.1,y-H*.04,W*.06*Math.sin(clamp(after/.8)*Math.PI),str,after*3);
+  }else if(n==='Leatherworking'){ // a press: a thump ring on the ground and brown dust
+    stampW(c,'dust','255,215,150',x,y+H*.02-u*H*.05,W*.3,(1-u)*str*1.3,0);
+    ringTex(c,'220,150,80',x,y+H*.1,W*(.08+u*.36),(1-u)*str*1.5,.35);
+  }else if(n==='First Aid'){ // a soft white pulse and small crosses rising
+    for(let i=0;i<6;i++){const v=clamp(after/1.8-sh(i,1)*.15);if(v<=0||v>=1)continue;const cx=x+(sh(i,2)-.5)*W*.22,cy=y-H*.04-v*H*.18,sz=W*.014,al=Math.sin(v*Math.PI)*str;c.fillStyle=`rgba(255,110,110,${al})`;c.fillRect(cx-sz/3,cy-sz,sz*.66,sz*2);c.fillRect(cx-sz,cy-sz/3,sz*2,sz*.66)}
+    glow(c,x,y-H*.04,W*(.1+u*.2),'rgba(255,245,235,A)',(1-u)*.4*str);
+  }
+}
+function FIN(T,c,W,H,after,str){
+  const L=T.L,x=HX*W,y=HY*H;
+  if($('fin').value==='today'){ const q=clamp(after/1.1);ringTex(c,L.end,x,y,W*(.1+q*.9),(1-q)*str,.5);stamp(c,'burst',L.end,x,y,W*(.15+q*.3),(1-q)*.8*str,q);glow(c,x,y,W*.25,`rgba(${L.end},A)`,(1-q)*.3*str);return }
+  const [RC,K]=RARITY[+$('rar').value],FD=2.6,q=clamp(after/FD);
+  // a flare, then a sharp ring (a second for an epic)
+  const f=clamp(1-after/.8);if(f>0)stampW(c,HI()?'flare':'burst',RC,x,y-H*.04,W*(.3+.3*K)*(1.2-f*.2),f*str,0);
+  stamp(c,HI()?'ringedge':'ping',RC,x,y-H*.01,W*(.1+clamp(after/1.4)*.75*K),(1-clamp(after/1.4))*str,after*.4);
+  if(+$('rar').value>=3){const v=clamp((after-.25)/1.4);stamp(c,HI()?'ringedge':'ping','240,200,255',x,y-H*.01,W*(.08+v*.9),(1-v)*str*.8,-after*.5)}
+  glow(c,x,y,W*.25,`rgba(${RC},A)`,(1-q)*.22*str);
+  flourish(c,W,H,after,x,y,L,K,str);
+  // the item
+  const v=clamp(after/.55),back=1+1.7*Math.pow(v-1,3)+1.7*Math.pow(v-1,2),rise=ease(clamp(after/1.3))*H*.11;
+  const al=clamp(after/.2)*clamp((FD-after)/.7),ix=x,iy=y-H*.05-rise,sz=W*.13*Math.sqrt(K)*(.45+.55*back);
+  const im=IMG['item'+L.name];
+  glow(c,ix,iy,sz*.95,`rgba(${RC},A)`,.45*al*str);
+  c.save();c.globalCompositeOperation='source-over';c.globalAlpha=clamp(al);
+  if(im&&im.complete){c.beginPath();c.roundRect?c.roundRect(ix-sz/2,iy-sz/2,sz,sz,5):c.rect(ix-sz/2,iy-sz/2,sz,sz);c.save();c.clip();c.drawImage(im,ix-sz/2,iy-sz/2,sz,sz);c.restore();itemFrame(c,ix,iy,sz,RC,clamp(al))}
+  c.restore();
+}
+// ---- the bench: today's piece against the sharper one, at the size they are drawn ----
+const BENCH=[['Ring','ping','ringedge','255,255,255',.6],['Spiral','spiral','swirl2','150,240,110',.6],['Steam','wispA','puff0','235,235,225',.6],
+ ['Flash','burst','flare','255,230,170',.7],['Spark','star','streak1','255,200,120',.6]];
+function bench(){const box=$('bench');box.innerHTML='';
+ for(const [name,a,b,col,fit] of BENCH){const d=document.createElement('div');d.className='pair';d.innerHTML=`<div class="row"></div><div>${name}</div>`;const row=d.firstChild;
+  for(const k of [a,b]){const cv=document.createElement('canvas');cv.width=cv.height=190;const g=cv.getContext('2d');g.globalCompositeOperation='lighter';
+   const im=IMG[k];if(im&&im.complete&&im.naturalWidth){// (both drawn at the same width: today's soft one shows its pixels)
+     g.imageSmoothingEnabled=true;const dw=190*fit*1.3,dh=dw*im.naturalHeight/im.naturalWidth;g.drawImage(im,95-dw/2,95-dh/2,dw,dh);
+     g.globalCompositeOperation='source-over';g.fillStyle='#889';g.font='10px sans-serif';g.fillText((k===a?'today ':'sharper ')+im.naturalWidth+'x'+im.naturalHeight,6,184)}
+   row.appendChild(cv)}
+  box.appendChild(d)}}
+setTimeout(bench,900);setTimeout(bench,2500);
+const tiles=[],grid=$('grid');
+LOOKS.forEach((L,i)=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<h3>${i+1}. ${L.name}</h3><div class="tile"><canvas></canvas><div class="dot"></div><div class="cast"><span>Crafting: ${L.name}</span><i><b></b></i></div></div><p>${L.note}</p>`;grid.appendChild(d);
+ const T={L,tile:d.querySelector('.tile'),cv:d.querySelector('canvas'),dot:d.querySelector('.dot'),bar:d.querySelector('.cast'),fill:d.querySelector('.cast b'),t0:null,fail:null};
+ T.dot.style.left=HX*100+'%';T.dot.style.top=HY*100+'%';
+ T.tile.onclick=()=>start(T,null);tiles.push(T)});
+function size(T){const r=T.tile.getBoundingClientRect(),dpr=devicePixelRatio||1;T.cv.width=r.width*dpr;T.cv.height=r.height*dpr;T.dpr=dpr}
+function draw(T,now){
+ if(!T.cv.width||T.sz!==T.tile.clientWidth){size(T);T.sz=T.tile.clientWidth}
+ const len=+$('len').value,str=$('str').value/100,c=T.cv.getContext('2d'),w=T.cv.width,h=T.cv.height;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);
+ T.dot.style.display=$('dots').checked?'block':'none';
+ if(T.t0==null){T.bar.style.opacity=0;return}
+ const t=window.FREEZE!=null?window.FREEZE:(now-T.t0)/1000;if(t<0){T.bar.style.opacity=0;return} // (FREEZE: a still at one time, for checking)
+ const endT=T.fail!=null?T.fail*len:len,run=t<endT,after=t-endT;
+ if(after>3.2){T.t0=null;return}
+ const ramp=clamp(t/.9),fade=after>0?clamp(1-after/(T.fail!=null?.7:1.4)):1;
+ const s={a:ramp*fade*str,p:clamp(t/len),len,ended:after,ok:T.fail==null};
+ const W=T.cv.width/T.dpr,H=T.cv.height/T.dpr;
+ c.save();c.scale(T.dpr,T.dpr);c.globalCompositeOperation='lighter';
+ V=makeV(T.seed);SEED=T.seed||0;
+ c.save();if(V.flip){c.translate(W,0);c.scale(-1,1)}
+ T.L.draw(c,W,H,Math.min(t,endT+.001)*V.spd,s);
+ c.restore();
+ if(after>0&&T.fail==null)FIN(T,c,W,H,after,str);
+ V={spd:1,flip:false,hue:0};SEED=0;
+ c.restore();
+ T.bar.style.opacity=after>1.3?0:1;T.bar.className='cast'+(T.fail!=null&&after>=0?' bad':'');
+ T.fill.style.width=clamp(Math.min(t,endT)/len)*100+'%';T.bar.firstChild.textContent=T.fail!=null&&after>=0?'Interrupted':'Crafting: '+T.L.name;
+}
+let SEQ=0;
+function start(T,fail,same){T.t0=performance.now()+300;T.fail=fail;if(!same||T.seed==null)T.seed=$('var').value==='1'?++SEQ*3+1:0}
+$('play').onclick=()=>tiles.forEach(T=>start(T,null));
+$('same').onclick=()=>tiles.forEach(T=>start(T,null,true));
+$('cancel').onclick=()=>tiles.forEach(T=>start(T,.6,true));
+$('len').oninput=()=>$('lenv').textContent=$('len').value+' s';
+$('str').oninput=()=>$('strv').textContent=$('str').value+'%';
+(function loop(now){tiles.forEach(T=>draw(T,now));requestAnimationFrame(loop)})(performance.now());
+setTimeout(()=>$('play').click(),700);
+</script>
+</body></html>

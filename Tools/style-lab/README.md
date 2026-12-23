@@ -109,6 +109,31 @@ What it can't show:
 - Clicks, scrolling, drop-downs, hover and anything in a fight are the game's. Card Settings doesn't open by its own
   name (it's a tab of Card Vision, drawn there).
 
+## The Craft Vision lab
+
+Craft Vision's looks drawn offline by `Dev/CraftVision.lua` itself: its own `Stamp` calls land on a recording canvas
+(the page's `hero` canvas), 20 frames a second, and a player page draws each piece with the game's own textures,
+tinted and added as the game does. Three cases for each of the ten looks: the world (1920 x 1080, a good craft), the
+world with a cancel at 60%, and the page's picture (555 x 190, scaled 1.7 times).
+
+```bash
+python -I Tools/style-lab/build.py forever --craft            # every look
+python -I Tools/style-lab/build.py forever --craft cooking     # only the looks whose id has "cooking"
+```
+
+That writes `Tools/style-lab/out/craft-lab.html` (2.6 MB: serve it with the `style-lab` server). The textures are read
+from the art export into `out/` only (never into the repo; memory no-unlicensed-data). "The hands, at 1:1 pixels" shows
+the world at the pixels a player sees, which is where a soft texture shows.
+
+The check: **pool near full** (60 of 64 pieces), **drawn off the canvas**, **left drawn after the end**, **never ended**,
+and **soft art**: a piece drawn over 2 times the size of its crop in the file (a UI unit counted as a pixel). The table
+at the bottom lists each texture's crop, its largest drawn size and its blow-up. Baseline: `craft-baseline-<client>.txt`
+(exit 1 on a new finding; `--update` saves). The first run found `ping4`, `star4` and `starburst` (128 px) drawn up to
+8 times their size, and the dust strip up to 3.4 times; `star4` doubles as the big soft Glow, which shows as an X.
+
+Not here: the character, the scene, the camera, the cast bar, and the game's own blend (additive on black is the same
+sum). To try a different texture, change `KINDS` in `Dev/CraftVision.lua` and rebuild.
+
 ## The Range Vision lab
 
 Range Vision's looks played over time, offline: every look, and each of its art choices, run by its own preview code
