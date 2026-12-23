@@ -635,6 +635,7 @@ Dev\AddonKitTest.lua
 Dev\SupportLabCode.lua
 Dev\SupportLab.lua
 Dev\SupportLabPage.lua
+Dev\AddonsPage.lua
 Dev\SupportLabTest.lua
 Dev\LoosePartsSurvey.lua
 Dev\TooltipNoWaitTest.lua

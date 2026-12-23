@@ -100,10 +100,12 @@ local function Seg(parent, w, h, gold)
 	end
 	function seg.Paint(b, label, picked, dim)
 		b:SetLabel(label)
-		local fill = picked and (gold and GOLD or { 0.22, 0.19, 0.08, 1 }) or { 0.08, 0.075, 0.06, 1 }
-		local edge = picked and (gold and GOLD or { 0.6, 0.5, 0.12, 1 }) or { 0.33, 0.31, 0.23, 1 }
+		local fill = picked and (gold and GOLD or { 0.25, 0.21, 0.08, 1 }) or { 0.105, 0.1, 0.09, 1 }
+		local edge = picked and (gold and GOLD or { 0.42, 0.35, 0.1, 1 }) or { 0.2, 0.19, 0.16, 1 }
 		Round(b, fill, edge, h / 2)
-		if picked and gold then b.text:SetTextColor(0.14, 0.11, 0) else b.text:SetTextColor(1, 0.82, 0) end
+		if picked and gold then b.text:SetTextColor(0.14, 0.11, 0)
+		elseif picked then b.text:SetTextColor(1, 0.82, 0)
+		else b.text:SetTextColor(0.62, 0.62, 0.6) end -- (the ones not picked are quiet, as in the mock)
 		b:SetAlpha(dim and 0.4 or 1)
 		b:EnableMouse(not dim)
 	end

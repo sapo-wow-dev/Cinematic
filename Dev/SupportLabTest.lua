@@ -1,4 +1,4 @@
--- /cine debug supportlab (the kit test); the window is Options > Addons > Support Lab (Tools/addon-support-2-plan.md).
+-- /cine debug supportlab (the kit test); the Addons part: Dev/AddonsPage.lua; the window is Options > Addons > Support Lab (Tools/addon-support-2-plan.md).
 -- Hands off; reads the UI, writes to no other addon's frame (Try isn't pressed).
 --   1 rebuild  every supported addon that is loaded: Learn it, compare with our
 --              hand-written support, log the score and every gap
@@ -194,6 +194,63 @@ ns.TestKit.Define({
 				r:Log("no new addon loaded: result and ask screens not shown")
 			end
 			SL.Clear()
+		end },
+		-- The one Addons page (Dev/AddonsPage.lua): the list, then an addon of each kind that is here.
+		{ key = "manager", title = "the one Addons page: list and details", run = function(r)
+			local AP = ns.AddonsPage
+			local function Up() local p = AP.Panel() return p and p:IsVisible() end
+			AP.SetFilter("loaded", "all", "")
+			AP.Show()
+			Wait(r, Up, 10)
+			r:Verdict(Up() == true, "the Addons part is on the page")
+			r:Shot("addons page list", { behind = AP.Panel() })
+			local entries = SL.Installed()
+			local res = AP.List(entries, "loaded", "all", "")
+			r:Log("addons page: " .. #res.rows .. " loaded of " .. #entries .. " installed")
+			local pickOf = {}
+			for _, it in ipairs(AP.List(entries, "all", "all", "").rows) do
+				pickOf[it.state] = pickOf[it.state] or it.addon
+			end
+			-- (a working one's Conflicts and Links tabs, when it has them)
+			local withConflicts, withLinks
+			for _, it in ipairs(res.rows) do
+				if not withConflicts and #AP.ConflictsOf(it.addon) > 0 then withConflicts = it.addon end
+				if not withLinks and #AP.LinksOf(it.addon) > 0 then withLinks = it.addon end
+			end
+			local function Detail(addon, tab, label)
+				AP.Open(addon, tab)
+				r:Sleep(0.4)
+				r:Verdict(AP.state.view == "detail" and AP.state.addon == addon, label .. ": its page opened")
+				r:Shot("addons page " .. label .. " " .. addon .. " " .. tab, { behind = AP.Panel() })
+			end
+			for _, state in ipairs({ "ok", "look", "new", "suite", "nodata", "off" }) do
+				if pickOf[state] then Detail(pickOf[state], "Frames", state) else r:Log("addons page: no " .. state .. " addon here") end
+			end
+			if withConflicts then Detail(withConflicts, "Conflicts", "conflicts") end
+			if withLinks then Detail(withLinks, "Links", "links") end
+			AP.state.lab = true
+			if pickOf.ok then Detail(pickOf.ok, "Test", "lab") end
+			AP.state.lab = false
+			AP.Home()
+			r:Sleep(0.3)
+			r:Verdict(AP.state.view == "home", "Back goes home")
+			AP.SetFilter("off", "all", "")
+			AP.Redraw()
+			r:Sleep(0.3)
+			r:Shot("addons page list, the off ones", { behind = AP.Panel() })
+			-- the kinds this machine has none of (a stand-in list): a suite, an unread addon, a new one
+			SL.entriesOverride = { { name = "ElvUI", loaded = true }, { name = "SomeUnreadAddon", loaded = true },
+				{ name = "FreeGridBars", loaded = true }, { name = "FishFry", loaded = true }, { name = "Glass", loaded = false } }
+			AP.SetFilter("loaded", "all", "")
+			AP.Redraw()
+			r:Sleep(0.3)
+			r:Shot("addons page list, a suite and an unread one", { behind = AP.Panel() })
+			Detail("ElvUI", "Frames", "suite")
+			Detail("SomeUnreadAddon", "Frames", "nodata")
+			SL.entriesOverride = nil
+			AP.Home()
+			AP.SetFilter("loaded", "all", "")
+			AP.Redraw()
 		end },
 	},
 })

@@ -195,6 +195,53 @@ for _, client in ipairs({ "forever", "retail" }) do
 		SL.ShowView("pick")
 	end)
 	Check("pick: the screen paints with filters: " .. tostring(errPick), okPick, true)
+	-- The one Addons page (Dev/AddonsPage.lua): the list, its filters, the tabs an addon has.
+	local AP = ns.AddonsPage
+	Check("addons page: the module is there", type(AP) == "table" and type(AP.List) == "function", true)
+	res = AP.List(mix, "loaded", "all", "")
+	Check("addons page: loaded list", Names(res), "Bartender4,ElvUI,FishFry,FreeGridBars,Mystery,Polestar,Questie")
+	Check("addons page: where counts", res.counts.where.loaded .. "/" .. res.counts.where.off .. "/" .. res.counts.where.all, "7/1/8")
+	res = AP.List(mix, "loaded", "new", "")
+	Check("addons page: New chip", Names(res), "Bartender4,FreeGridBars")
+	res = AP.List(mix, "off", "all", "")
+	Check("addons page: Off holds Glass, pill Off", Names(res) .. "/" .. tostring(res.rows[1] and res.rows[1].state), "Glass/off")
+	res = AP.List(mix, "all", "all", "bart")
+	Check("addons page: search is a name filter", Names(res), "Bartender4")
+	res = AP.List(mix, "all", "all", "zzz")
+	Check("addons page: nothing matches + Clear filters", res.empty and res.empty.line .. "/" .. res.empty.link, "Nothing matches/clear")
+	res = AP.List(alloff, "loaded", "all", "")
+	Check("addons page: none loaded says so, link to the off ones", res.empty and res.empty.line .. "/" .. res.empty.link, "No other addons are loaded/off")
+	res = AP.List({}, "loaded", "all", "")
+	Check("addons page: nothing installed, no link", res.empty and res.empty.line .. "/" .. tostring(res.empty.link), "No other addons are installed/nil")
+	local st = AP.StateOf({ name = "ElvUI", loaded = true })
+	Check("addons page: no icon in the TOC is none (a letter tile instead)", (AP.IconOf("NoSuchAddonAnywhere")), nil)
+	Check("addons page: a suite", st, "suite")
+	Check("addons page: a new addon", (AP.StateOf({ name = "FreeGridBars", loaded = true })), "new")
+	Check("addons page: an unread addon", (AP.StateOf({ name = "Mystery", loaded = true })), "nodata")
+	Check("addons page: a working addon", (AP.StateOf({ name = "FishFry", loaded = true })), "ok")
+	Check("addons page: tabs, a working addon", table.concat(AP.Tabs("FishFry", "ok", false), ","), "Frames")
+	Check("addons page: tabs, the lab adds Test", table.concat(AP.Tabs("FishFry", "ok", true), ","), "Frames,Test")
+	local realConflicts, realUndecided = ns.CONFLICTS, ns.ConflictUndecided
+	ns.CONFLICTS = { { addon = "FishFry", key = "x", id = "FishFry:x", label = "X", theirs = function() return true end } }
+	ns.ConflictUndecided = function() return true end
+	Check("addons page: a conflict to pick makes it Needs a look", (AP.StateOf({ name = "FishFry", loaded = true })), "look")
+	Check("addons page: tabs, a conflict adds Conflicts", table.concat(AP.Tabs("FishFry", "look", false), ","), "Frames,Conflicts")
+	Check("addons page: tabs, an off addon has none but Frames", table.concat(AP.Tabs("FishFry", "off", true), ","), "Frames")
+	local okAP, errAP = pcall(function()
+		local host = CreateFrame("Frame", nil, UIParent)
+		local p = ns.BuildAddonsPanel(host, 600)
+		p.Refresh()
+		AP.state.view, AP.state.addon, AP.state.tab = "detail", "FishFry", "Conflicts"
+		p.Refresh()
+		AP.state.tab = "Frames"
+		p.Refresh()
+		AP.state.addon = "Glass"
+		p.Refresh()
+		AP.state.view = "home"
+		p.Refresh()
+	end)
+	Check("addons page: the page paints, home and a detail: " .. tostring(errAP), okAP, true)
+	ns.CONFLICTS, ns.ConflictUndecided = realConflicts, realUndecided
 	SL.entriesOverride = nil
 	SL.SetMode("add")
 	SL.SetFilter("loaded", "all", "")

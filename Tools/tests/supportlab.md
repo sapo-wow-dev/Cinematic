@@ -63,3 +63,21 @@
 
 ## Run 17 (qd3fe): 22 pass, 0 errors; pick shots opened
 - Widths fixed: "Add support 109", "Not rebuilt 3", "Needs a person 0" sit inside their pills. The four pick screens (list, nothing installed, none loaded, the off ones) read right.
+
+## Run 18 (q6d77): 8 pass, 0 errors; 8 shots opened
+- The new Addons part (Dev/AddonsPage.lua) opens, lists the real addons (11 loaded of 174), and opens a detail view for a working, a new and an off addon, a Conflicts tab (HealKit), a Links tab (Glass) and the Lab's Test tab.
+- Found: the Frames tab's grid rows had no column headings (two empty boxes); "0 rows" under addons supported only by notes or links; tab buttons left a gap where a tab is missing; the right-hand controls stood 32 px past the rows' edge.
+
+## Reevaluation before run 19
+- Broke: nothing in the data; the four layout defects above are fixed (headings, "Supported" in place of "0 rows", tabs placed in order, edges aligned).
+- Unknown: do the Frames rows read right with headings, and do the Always tick and the rule box change the same settings as the Loaded page? Does a suite and an unread addon page look right (this machine has neither loaded, so the step hands in a stand-in list)?
+- Covers: manager step shots: list, working, new, off, conflicts, links, lab, plus the stand-in suite and unread pages.
+
+## Run 19 (q71eb): 10 pass, 0 errors; 6 shots opened
+- Headings, "1 row" for note-only addons, tabs in order and aligned edges all read right. The stand-in suite (ElvUI) and unread pages look right.
+- Found: the Frames rows' cells are still empty (two blank boxes): the Loaded page's refresh pass paints a grid row's cells; here nothing does. Fix: row.grid:Refresh() after placing. Icons were added after this run started.
+- Run 20 also carries the look: chips quiet unless picked, Where in one rounded bar, rounded tinted pills (list and page), the same quiet chips on the Support Lab pick screen. The user's shot of the Lab pick screen: "not as stylish as the mock".
+
+## Run 20 (q6509): 10 pass, 0 errors; 7 shots opened
+- Icons show on every tile (list and page); the Frames rows draw their dot, Always tick and rule button (the grid refresh fixed it); pills are rounded and tinted; Where is one rounded bar; the suite and unread pages and the Off list read right.
+- Left: the Test tab's one sentence is removed (no sentences on the page). Not run again.

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>One Addons page mock: the list and one addon's detail</title>
+<meta name="claude:search" content="Mock of a single Addons settings page for a game addon: one list of installed addons, and a detail view with Frames, Conflicts and Links tabs, with a scenario for each case.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--gold2:#c9a227;--dim:#8d8d88;--text:#e6e4de;--panel:#1b1a18;--card:#242321;--card2:#2b2a27;--line:#33322e;--ok:#6fcf8a;--ask:#f0a93b}
+*{box-sizing:border-box}
+body{background:#0b0c0f;color:var(--text);font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:900px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar label{color:var(--dim);font-size:11px;width:84px}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #555;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:900px;margin:8px auto 14px;color:#bdbdb6;font-size:12px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.stage{max-width:900px;margin:0 auto;border-radius:10px;padding:26px 0;background:linear-gradient(180deg,#27384a 0%,#3b4f3a 62%,#2b3a28 100%)}
+.win{width:660px;margin:0 auto;background:var(--panel);border:1px solid #4a4a46;border-radius:12px;overflow:hidden}
+.crumbs{padding:14px 20px 0;color:var(--dim);font-size:11px}
+.page{padding:6px 20px 20px;min-height:560px;position:relative}
+h1{font-size:22px;font-weight:normal;margin:10px 0 0;color:#f1efe8}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.head .sp{margin-left:auto}
+.back{color:var(--gold);font-size:12px;cursor:pointer;border:1px solid #55503a;border-radius:999px;padding:4px 12px;margin-top:10px}
+.seg{display:inline-flex;background:var(--card);border-radius:10px;padding:3px;gap:2px}
+.seg span{padding:5px 14px;border-radius:8px;color:var(--dim);cursor:pointer;font-size:12px;white-space:nowrap}
+.seg span.cur{background:#3a382f;color:var(--text)}
+.seg span i{font-style:normal;color:#6c6b66;margin-left:5px;font-size:11px}
+.seg span.cur i{color:var(--gold2)}
+.seg span.zero{opacity:.35;cursor:default}
+.filters{display:flex;gap:10px;align-items:center;margin:0 0 12px}
+.search{flex:1;background:var(--card);border-radius:10px;padding:7px 12px;color:#777;font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:11px;color:var(--dim)}
+.chip i{font-style:normal;color:#6c6b66;margin-left:5px}
+.chip.cur{background:rgba(255,209,0,.12);border-color:#6b5a1e;color:var(--gold)}
+.chip.cur i{color:var(--gold2)}
+.chip.zero{opacity:.35}
+.list{display:flex;flex-direction:column;gap:6px}
+.arow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:9px 12px;border:1px solid transparent;cursor:pointer}
+.arow.off{opacity:.55}
+.arow:hover{background:var(--card2);border-color:#4a4636}
+.tile{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex:none}
+.an{flex:1;min-width:0}.an b{font-weight:normal;font-size:14px;display:block}.an small{color:var(--dim);font-size:11px}
+.pill{font-size:11px;border-radius:999px;padding:3px 10px;background:#33322e;color:var(--dim);flex:none;white-space:nowrap}
+.pill.ok{background:rgba(111,207,138,.14);color:var(--ok)}
+.pill.new{background:rgba(255,209,0,.14);color:var(--gold)}
+.pill.ask{background:rgba(240,169,59,.14);color:var(--ask)}
+.score{width:40px;text-align:right;color:var(--gold2);font-size:12px;flex:none}
+.go{color:var(--dim);font-size:16px;flex:none}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:340px;text-align:center}
+.empty .ico{width:54px;height:54px;border-radius:16px;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:24px;color:#6c6b66}
+.empty .l1{font-size:15px;color:#d9d7cf}
+.lnk{color:var(--gold);font-size:12px;border:1px solid #55503a;border-radius:999px;padding:5px 16px}
+.btn{border-radius:999px;padding:9px 30px;font-size:13px;background:var(--gold);color:#241d00;display:inline-block}
+.btn2{border-radius:999px;padding:8px 26px;font-size:12px;border:1px solid #55503a;color:var(--gold);display:inline-block}
+.foot{display:flex;justify-content:center;margin-top:16px;gap:10px}
+.hero{display:flex;align-items:center;gap:14px;margin:8px 0 14px}
+.hero .tile{width:48px;height:48px;font-size:20px;border-radius:13px}
+.hero h1{margin:0}
+.hero small{color:var(--dim);font-size:12px;display:block;margin-top:2px}
+.tabs{display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--line)}
+.tabs span{padding:7px 16px;color:var(--dim);font-size:13px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.tabs span.cur{color:var(--gold);border-color:var(--gold)}
+.tabs span i{font-style:normal;color:#6c6b66;margin-left:6px;font-size:11px}
+.grp{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:11px;margin:12px 2px 6px;letter-spacing:.04em;text-transform:uppercase}
+.fr{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:10px;padding:8px 12px;margin-bottom:5px}
+.fr.q{border:1px solid #5a4a1e}
+.tick{width:18px;height:18px;border-radius:6px;border:1px solid #666;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;color:#241d00}
+.tick.on{background:var(--gold);border-color:var(--gold)}
+.fr .fn{flex:1;min-width:0}.fr .fn b{font-weight:normal;font-size:13px}.fr .fn small{display:block;color:var(--dim);font-size:11px;margin-top:1px}
+.when{background:var(--card2);border-radius:8px;padding:4px 12px;font-size:11px;color:var(--text);flex:none}
+.when:after{content:" \25BE";color:var(--dim)}
+.yn{display:inline-flex;background:var(--card2);border-radius:9px;padding:2px;flex:none}
+.yn span{padding:3px 12px;border-radius:7px;font-size:11px;color:var(--dim)}
+.yn span.cur{background:#3a382f;color:var(--text)}
+.prog{height:8px;border-radius:99px;background:var(--card);overflow:hidden;margin:6px 0 16px}
+.prog div{height:100%;background:var(--gold)}
+.clues{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.clue{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:10px;padding:8px 12px}
+.clue em{font-style:normal;margin-left:auto;font-size:11px;color:var(--dim)}
+.dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}
+.dot.d{background:var(--ok)}.dot.r{background:var(--gold)}
+.crow{background:var(--card);border-radius:12px;padding:11px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+.crow .fn{flex:1}.crow .fn b{font-weight:normal;font-size:13px}.crow .fn small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+.pick3{display:inline-flex;background:var(--card2);border-radius:10px;padding:3px;gap:2px;flex:none}
+.pick3 span{padding:5px 13px;border-radius:8px;font-size:12px;color:var(--dim)}
+.pick3 span.cur{background:#3a382f;color:var(--text)}
+.pick3.none span{color:var(--ask)}
+.cmp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}
+.cmp div{background:var(--card);border-radius:10px;padding:8px 6px;text-align:center;font-size:11px;color:var(--dim)}
+.cmp b{display:block;font-size:18px;font-weight:normal;color:var(--text)}
+.lab{position:absolute;right:20px;top:12px}
+.dev{font-size:10px;color:#6c6b66;border:1px dashed #555;border-radius:999px;padding:2px 9px;cursor:pointer}
+.dev.on{color:var(--gold);border-color:#6b5a1e}
+.linkrow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:10px;padding:9px 12px;margin-bottom:5px}
+.linkrow span.arr{color:var(--gold2);font-size:12px}
+</style></head><body>
+
+<div class="bar" id="sh"></div>
+<div class="bar" id="sa"></div>
+<div class="note" id="note"></div>
+<div class="stage"><div class="win">
+  <div class="crumbs" id="crumbs"></div>
+  <div class="page" id="page"></div>
+</div></div>
+
+<script>
+const COL=['#7a5cc4','#3d8bc2','#c26d3d','#4aa36b','#b8527a','#6b7c93','#8a8a3e'];
+// st: ok | look | new | off | suite | nodata
+const A=(n,w,st,sub,extra)=>Object.assign({n,w,st,sub},extra||{});
+const MIX=[
+ A('FreeGridBars','loaded','new','Not added yet'),
+ A('Bartender4','loaded','new','Not added yet'),
+ A('Questie','loaded','look','1 conflict to pick',{score:null}),
+ A('HealKit','loaded','look','2 questions',{score:0}),
+ A('FishFry','loaded','ok','6 frames',{score:50}),
+ A('Polestar','loaded','ok','9 frames',{score:60}),
+ A('Guidelime','loaded','ok','4 frames',{score:0}),
+ A('ElvUI','loaded','suite','Hand-made · 41 frames'),
+ A('SomeNewAddon','loaded','nodata','Not read yet'),
+ A('Glass','off','ok','Off · 5 frames saved'),
+ A('Details','off','new','Off')
+];
+const PILL={ok:['Working','ok'],look:['Needs a look','ask'],new:['New','new'],off:['Off',''],suite:['Suite',''],nodata:['No data','']};
+
+// ---- detail data
+const FISH=[['FishFryBar','Mouse over',1],['FishFryCatch','Always',1],['FishFryLog','Fight',1],['FishFryTimer','Always',1],['FishFryMenu','Mouse over',1],['FishFryIcon','Always',1]];
+const SC=[
+ {g:'Home',id:'h1',name:'Only Cinematic',note:'<b>Nothing else is installed.</b> One line, no filters.',v:{s:'home',list:[]}},
+ {g:'Home',id:'h2',name:'None loaded',note:'<b>Installed but off.</b> The page opens on Off, so the list is not empty.',v:{s:'home',list:[MIX[9],MIX[10],A('Questie','off','ok','Off · 4 frames saved')],where:'off'}},
+ {g:'Home',id:'h3',name:'A normal mix',note:'<b>The usual case.</b> One list, one pill each. The pill says what to do: New adds, Needs a look asks, Working needs nothing.',v:{s:'home',list:MIX}},
+ {g:'Home',id:'h4',name:'Nothing matches',note:'<b>Filters hide everything.</b> One way back.',v:{s:'home',list:MIX,where:'loaded',status:'zero'}},
+ {g:'Home',id:'h5',name:'Lab on (dev)',note:'<b>Dev copy only.</b> The Lab pill shows a score per addon. Players never see it.',v:{s:'home',list:MIX,lab:true}},
+ {g:'Addon',id:'a1',name:'Working',note:'<b>A supported addon.</b> Frames tab: each frame, a tick and when it shows. Add frames is a quiet button, not gold.',v:{s:'detail',a:MIX[4],tab:'Frames',phase:'list'}},
+ {g:'Addon',id:'a2',name:'Conflict to pick',note:'<b>Conflicts tab</b> appears only when the addon has some. Unpicked rows are amber.',v:{s:'detail',a:MIX[2],tab:'Conflicts',phase:'list'}},
+ {g:'Addon',id:'a3',name:'Links',note:'<b>Links tab</b> appears only when a frame is linked to a part.',v:{s:'detail',a:MIX[4],tab:'Links',phase:'list'}},
+ {g:'Addon',id:'a4',name:'New: before',note:'<b>A new addon.</b> No tabs but Frames. One gold button does every method at once.',v:{s:'detail',a:MIX[0],tab:'Frames',phase:'before'}},
+ {g:'Addon',id:'a5',name:'New: learning',note:'<b>Learning.</b> Each clue lights as it finishes. No button to press.',v:{s:'detail',a:MIX[0],tab:'Frames',phase:'learn'}},
+ {g:'Addon',id:'a6',name:'New: result',note:'<b>Sure frames are already ticked.</b> Only the unsure ones ask a person. One gold button adds.',v:{s:'detail',a:MIX[0],tab:'Frames',phase:'result'}},
+ {g:'Addon',id:'a7',name:'Suite',note:'<b>A suite.</b> Groups that open and close. Hand-made, so no Add frames, no score.',v:{s:'detail',a:MIX[7],tab:'Frames',phase:'suite'}},
+ {g:'Addon',id:'a8',name:'Off',note:'<b>Not loaded.</b> Saved rows show, dimmed and inert.',v:{s:'detail',a:MIX[9],tab:'Frames',phase:'off'}},
+ {g:'Addon',id:'a9',name:'No data',note:'<b>Loaded, never read.</b> Nothing to learn from.',v:{s:'detail',a:MIX[8],tab:'Frames',phase:'nodata'}},
+ {g:'Addon',id:'a10',name:'Lab: test it',note:'<b>Dev copy only.</b> A Test tab: Rebuild, then how close it got.',v:{s:'detail',a:MIX[4],tab:'Test',phase:'test',lab:true}}
+];
+let cur=SC[2],v={};
+const $=id=>document.getElementById(id);
+function tile(a,i){return `<div class="tile" style="background:${COL[(i||0)%COL.length]}">${a.n[0]}</div>`}
+function pill(a){const p=PILL[a.w==='off'?'off':a.st];return `<span class="pill ${p[1]}">${p[0]}</span>`}
+
+function home(){
+  const all=v.list;
+  if(!all.length)return `<div class="head"><h1>Addons</h1></div><div class="empty"><div class="ico">&#9744;</div><div class="l1">No other addons are installed</div></div>`;
+  const where=v.where||'loaded',status=v.status||'all';
+  const inW=a=>where==='all'||a.w===where;
+  const cnt=w=>all.filter(a=>w==='all'||a.w===w).length;
+  const stCnt=s=>all.filter(a=>inW(a)&&(s==='all'||a.st===s)).length;
+  let rows=all.filter(a=>inW(a)&&(status==='all'||status==='zero'?status==='all':a.st===status));
+  if(status==='zero')rows=[];
+  const seg=(k,l,n,c)=>`<span class="${c?'cur':''} ${n?'':'zero'}">${l}<i>${n}</i></span>`;
+  const chips=[['all','Any'],['ok','Working'],['look','Needs a look'],['new','New']]
+    .map(([k,l])=>{const n=stCnt(k);return `<span class="chip ${status===k?'cur':''} ${n?'':'zero'}">${l}<i>${n}</i></span>`}).join('');
+  let body;
+  if(status==='zero')body=`<div class="empty"><div class="ico">&#8981;</div><div class="l1">Nothing matches</div><span class="lnk">Clear filters</span></div>`;
+  else body=`<div class="list">${rows.map((a,i)=>`<div class="arow ${a.w==='off'?'off':''}">${tile(a,i)}<div class="an"><b>${a.n}</b><small>${a.sub}</small></div>${v.lab&&a.score!=null?`<span class="score">${a.score}%</span>`:''}${pill(a)}<span class="go">&#8250;</span></div>`).join('')}</div>`;
+  return `<div class="head"><h1>Addons</h1><span class="sp dev ${v.lab?'on':''}">Lab</span></div>
+  <div class="filters"><div class="search">Search addons</div><div class="seg">${seg('l','Loaded',cnt('loaded'),where==='loaded')}${seg('o','Off',cnt('off'),where==='off')}${seg('a','All',cnt('all'),where==='all')}</div></div>
+  <div class="chips">${chips}</div>${body}`;
+}
+
+function framesList(rows,quiet){
+  return rows.map(f=>`<div class="fr"><span class="tick on">&#10003;</span><div class="fn"><b>${f[0]}</b></div><span class="when">${f[1]}</span></div>`).join('')+
+  (quiet?`<div class="foot"><span class="btn2">Add frames</span></div>`:'');
+}
+
+function detail(){
+  const a=v.a,ph=v.phase;
+  const hasConf=a.n==='Questie';
+  const hasLinks=a.n==='FishFry';
+  const tabs=[['Frames',null]];
+  if(ph==='list'||ph==='suite'){ if(hasConf)tabs.push(['Conflicts',a.n==='Questie'?'1':'']); if(hasLinks)tabs.push(['Links','2']); }
+  if(v.lab)tabs.push(['Test','']);
+  const hero=`<div class="hero">${tile(a,SC.indexOf(cur))}<div><h1>${a.n}</h1><small>${a.sub}</small></div><span class="sp">${pill(a)}</span></div>`;
+  const tb=tabs.length>1?`<div class="tabs">${tabs.map(t=>`<span class="${t[0]===v.tab?'cur':''}">${t[0]}${t[1]?`<i>${t[1]}</i>`:''}</span>`).join('')}</div>`:'';
+  let body='';
+  if(v.tab==='Frames'){
+    if(ph==='list')body=framesList(FISH,true);
+    if(ph==='before')body=`<div class="empty"><div class="ico">+</div><div class="l1">No frames added yet</div><span class="btn">Add frames</span></div>`;
+    if(ph==='learn')body=`<div class="l1" style="margin:4px 0">Looking at ${a.n}</div><div class="prog"><div style="width:62%"></div></div>
+      <div class="clues">${[['Code','d','12 frames'],['Names','d','9 match'],['Structure','d','done'],['Prefix','d','done'],['Screen','r','reading'],['Size','','waiting']].map(c=>`<div class="clue"><span class="dot ${c[1]}"></span>${c[0]}<em>${c[2]}</em></div>`).join('')}</div>`;
+    if(ph==='result')body=`<div class="grp">Sure · 3</div>
+      ${[['FGBBar1','Mouse over'],['FGBBar2','Mouse over'],['FGBHud','Always']].map(f=>`<div class="fr"><span class="tick on">&#10003;</span><div class="fn"><b>${f[0]}</b></div><span class="when">${f[1]}</span></div>`).join('')}
+      <div class="grp">Needs a person · 3</div>
+      ${[['FGBEditBar','Code and size say handle, name says leave'],['FGBMenu','A window, 468 x 306'],['FGBOverlay','A window, 1920 x 1200']].map(f=>`<div class="fr q"><div class="fn"><b>${f[0]}</b><small>${f[1]}</small></div><span class="yn"><span>Leave</span><span>Handle</span></span></div>`).join('')}
+      <div class="foot"><span class="btn">Add 3 frames</span></div>`;
+    if(ph==='suite')body=`<div class="grp">&#9662; Unit frames · 12</div>${framesList(FISH.slice(0,3).map(f=>['ElvUF_'+f[0].slice(4),f[1]]))}
+      <div class="grp">&#9656; Action bars · 14</div><div class="grp">&#9656; Chat · 6</div><div class="grp">&#9656; Other · 9</div>`;
+    if(ph==='off')body=`<div style="opacity:.5">${framesList(FISH.slice(0,4).map(f=>['Glass'+f[0].slice(4),f[1]]))}</div><div class="foot"><span class="pill">Off in AddOns</span></div>`;
+    if(ph==='nodata')body=`<div class="empty"><div class="ico">?</div><div class="l1">Not read yet</div></div>`;
+  }
+  if(v.tab==='Conflicts')body=`<div class="crow"><div class="fn"><b>Quest tracker</b><small>Questie has its own</small></div><span class="pick3 none"><span>Theirs</span><span>Ours</span><span>Both</span></span></div>
+    <div class="crow"><div class="fn"><b>Map pins</b><small>Questie has its own</small></div><span class="pick3"><span>Theirs</span><span class="cur">Ours</span><span>Both</span></span></div>`;
+  if(v.tab==='Links')body=`<div class="linkrow"><span class="fn" style="flex:1">FishFryBar</span><span class="arr">&rarr; Action bars</span></div><div class="linkrow"><span style="flex:1">FishFryCatch</span><span class="arr">&rarr; Loot</span></div>`;
+  if(v.tab==='Test')body=`<div class="cmp"><div><b>4</b>Same</div><div><b>1</b>Differs</div><div><b>1</b>Missed</div><div><b>0</b>Extra</div><div><b>0</b>Asked</div></div>
+    ${[['FishFryBar','Same'],['FishFryCatch','Same'],['FishFryLog','Differs'],['FishFryTimer','Same'],['FishFryMenu','Missed'],['FishFryIcon','Same']].map(f=>`<div class="fr"><div class="fn"><b>${f[0]}</b></div><span class="pill ${f[1]==='Same'?'ok':'ask'}">${f[1]}</span></div>`).join('')}
+    <div class="foot"><span class="btn">Rebuild</span></div>`;
+  return `<div class="head"><span class="back">&lsaquo; Addons</span></div>${hero}${tb}${body}`;
+}
+
+function render(){
+  $('sh').innerHTML='<label>Addons list</label>'+SC.filter(s=>s.g==='Home').map(s=>`<button class="${s===cur?'cur':''}" data-id="${s.id}">${s.name}</button>`).join('');
+  $('sa').innerHTML='<label>One addon</label>'+SC.filter(s=>s.g==='Addon').map(s=>`<button class="${s===cur?'cur':''}" data-id="${s.id}">${s.name}</button>`).join('');
+  document.querySelectorAll('.bar button').forEach(b=>b.onclick=()=>{cur=SC.find(s=>s.id===b.dataset.id);render()});
+  v=cur.v;$('note').innerHTML=cur.note;
+  $('crumbs').textContent='Cinematic > Interface > Addons'+(v.s==='detail'?' > '+v.a.n:'');
+  $('page').innerHTML=v.s==='home'?home():detail();
+}
+render();
+</script></body></html>

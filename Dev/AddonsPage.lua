@@ -1,0 +1,679 @@
+-- Cinematic: the Addons part of the Addons hub (dev copy only for now): ONE page to
+-- manage other addons. A list of every installed addon (loaded or off) with what to do
+-- about each, and one detail view per addon with Frames, Conflicts and Links tabs.
+-- It holds no settings of its own: the Frames tab's rows are the Loaded page's rows
+-- (ns.GridRow), the Conflicts tab's picks are Conflicts.lua's, the Links tab's picks are
+-- FrameLinks.lua's, and Add frames hands the addon to the Support Lab.
+-- The mock: Tools/addons-page-mock.html. The plan: Tools/addon-support-2-plan.md.
+-- Cost: nothing until the part is opened. The addon list is read once per refresh (the
+-- Support Lab's SL.Installed); rows are a pool made once; a detail view's grid rows are
+-- made the first time that addon is opened and kept.
+local _, ns = ...
+local AP = {}
+ns.AddonsPage = AP
+
+local MAXROWS = 40 -- addons listed, the rest counted (the search narrows)
+local ROW_H = 44
+local GOLD = { 1, 0.82, 0, 1 }
+local CARD = { 0.14, 0.14, 0.13, 1 }
+local TILES = { { 0.48, 0.36, 0.77 }, { 0.24, 0.55, 0.76 }, { 0.76, 0.43, 0.24 }, { 0.29, 0.64, 0.42 },
+	{ 0.72, 0.32, 0.48 }, { 0.42, 0.49, 0.58 }, { 0.54, 0.54, 0.24 } }
+local PILL = {
+	ok = { "Working", { 0.44, 0.81, 0.54 } }, look = { "Needs a look", { 0.94, 0.66, 0.23 } },
+	new = { "New", GOLD }, off = { "Off", { 0.56, 0.56, 0.54 } }, suite = { "Suite", { 0.56, 0.56, 0.54 } },
+	nodata = { "No data", { 0.56, 0.56, 0.54 } },
+}
+
+-- Data (no frames: the offline test runs these) ------------------------------------------
+
+-- The addon's rows of hand-written support (ns.ADDON_FRAMES), its notes (ns.ADDON_NOTES).
+function AP.RowsOf(addon)
+	local out = {}
+	for _, known in ipairs(ns.ADDON_FRAMES or {}) do
+		if known.addon == addon then out[#out + 1] = known end
+	end
+	return out
+end
+
+function AP.NotesOf(addon)
+	local out = {}
+	for _, note in ipairs(ns.ADDON_NOTES or {}) do
+		if note.addon == addon then out[#out + 1] = note end
+	end
+	return out
+end
+
+-- Its conflicts: features it has its own version of (Conflicts.lua).
+function AP.ConflictsOf(addon)
+	local out = {}
+	for _, row in ipairs(ns.CONFLICTS or {}) do
+		if row.addon == addon then out[#out + 1] = row end
+	end
+	return out
+end
+
+function AP.Undecided(addon)
+	local n = 0
+	for _, row in ipairs(AP.ConflictsOf(addon)) do
+		if ns.ConflictUndecided and ns.ConflictUndecided(row) then n = n + 1 end
+	end
+	return n
+end
+
+-- Its links: game frame parts its support file claims (FrameLinks.lua).
+function AP.LinksOf(addon)
+	local out = {}
+	for _, group in ipairs(ns.LINK_GROUPS or {}) do
+		for _, part in ipairs(group.parts) do
+			for _, claimant in ipairs(ns.LinkClaimants and ns.LinkClaimants(part.key) or {}) do
+				if claimant == addon then out[#out + 1] = { key = part.key, label = group.label .. ": " .. part.label } end
+			end
+		end
+	end
+	return out
+end
+
+-- One addon's pill and the line under its name.
+function AP.StateOf(entry)
+	local SL = ns.SupportLab
+	local kind = SL and SL.KindOf(entry.name) or (ns.IsSupportedAddon(entry.name) and "ok" or "nodata")
+	local rows, undecided = #AP.RowsOf(entry.name) + #AP.NotesOf(entry.name), AP.Undecided(entry.name)
+	local state, sub
+	if kind == "suite" then state, sub = "suite", "Hand-made"
+	elseif kind == "new" then state, sub = "new", "Not added yet"
+	elseif kind == "nodata" then state, sub = "nodata", "Not read yet"
+	elseif undecided > 0 then state, sub = "look", undecided == 1 and "1 conflict to pick" or (undecided .. " conflicts to pick")
+	else state, sub = "ok", rows == 0 and "Supported" or (rows == 1 and "1 row" or (rows .. " rows")) end
+	if not entry.loaded then
+		state, sub = "off", (kind == "ok" or kind == "suite") and "Off" or "Off"
+	end
+	return state, sub, kind
+end
+
+-- entries ({ name =, loaded = }), where ("loaded" | "off" | "all"), status ("all" | a state), a name
+-- search -> { rows =, counts = { where = {loaded, off, all}, status = {key = n} },
+-- empty = nil | { line =, link = "off" | "clear" } }
+function AP.List(entries, where, status, query)
+	local items = {}
+	for _, e in ipairs(entries) do
+		local state, sub, kind = AP.StateOf(e)
+		items[#items + 1] = { addon = e.name, loaded = e.loaded, state = state, sub = sub, kind = kind }
+	end
+	table.sort(items, function(a, b) return a.addon:lower() < b.addon:lower() end)
+	local out = { rows = {}, counts = { where = { loaded = 0, off = 0, all = 0 }, status = {} } }
+	local q = (query or ""):lower()
+	for _, it in ipairs(items) do
+		if q == "" or it.addon:lower():find(q, 1, true) then
+			local w = it.loaded and "loaded" or "off"
+			out.counts.where[w] = out.counts.where[w] + 1
+			out.counts.where.all = out.counts.where.all + 1
+			if where == "all" or where == w then
+				out.counts.status.all = (out.counts.status.all or 0) + 1
+				out.counts.status[it.state] = (out.counts.status[it.state] or 0) + 1
+				if status == "all" or status == it.state then out.rows[#out.rows + 1] = it end
+			end
+		end
+	end
+	if #items == 0 then
+		out.empty = { line = "No other addons are installed" }
+	elseif #out.rows == 0 then
+		if q == "" and status == "all" and where == "loaded" and out.counts.where.off > 0 then
+			out.empty = { line = "No other addons are loaded", link = "off" }
+		else
+			out.empty = { line = "Nothing matches", link = "clear" }
+		end
+	end
+	return out
+end
+
+-- Which tabs an addon's detail view has: Frames always; the others only with something on them.
+function AP.Tabs(addon, state, lab)
+	local tabs = { "Frames" }
+	if state ~= "off" then
+		local conflicts = #AP.ConflictsOf(addon)
+		if conflicts > 0 then tabs[#tabs + 1] = "Conflicts" end
+		if #AP.LinksOf(addon) > 0 then tabs[#tabs + 1] = "Links" end
+	end
+	if lab and (state == "ok" or state == "look") then tabs[#tabs + 1] = "Test" end
+	return tabs
+end
+
+-- State kept for the session --------------------------------------------------------------
+local S = { view = "home", addon = nil, tab = "Frames", where = "loaded", status = "all", q = "", lab = false,
+	chosen = false }
+AP.state = S
+
+-- Screens ---------------------------------------------------------------------------------
+local panel, home, detail
+local W = 640
+
+local function Round(frame, fill, edge, r)
+	if ns.RoundBox then
+		ns.RoundBox(frame, fill, edge or fill, r or 8)
+	else
+		local t = frame.bg or frame:CreateTexture(nil, "BACKGROUND")
+		frame.bg = t
+		t:SetAllPoints()
+		t:SetColorTexture(fill[1], fill[2], fill[3], fill[4] or 1)
+	end
+end
+
+local function Text(parent, template, text, point, x, y, justify, width)
+	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+	fs:SetPoint(point or "TOPLEFT", parent, point or "TOPLEFT", x or 0, y or 0)
+	if justify then fs:SetJustifyH(justify) end
+	if width then fs:SetWidth(width) end
+	if text then fs:SetText(text) end
+	return fs
+end
+
+local function Button(parent, label, w, h, primary, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(w, h or 26)
+	Round(b, primary and GOLD or { 0.08, 0.075, 0.06, 1 }, primary and GOLD or { 0.33, 0.31, 0.23, 1 }, (h or 26) / 2)
+	b.text = Text(b, "GameFontNormal", label, "CENTER", 0, 0, "CENTER")
+	b.text:SetTextColor(primary and 0.14 or 1, primary and 0.11 or 0.82, primary and 0 or 0)
+	b:SetScript("OnClick", onClick)
+	function b:SetLabel(t) self.text:SetText(t) end
+	-- A chip: the picked one a soft gold tint, the rest quiet. flat: a segment inside a rounded
+	-- bar (Where): the picked one a lighter fill, the rest no box at all.
+	function b:Paint(picked, dim, flat)
+		local fill, edge, text
+		if flat then
+			fill = picked and { 0.23, 0.22, 0.18, 1 } or { 0, 0, 0, 0 }
+			edge, text = fill, picked and { 0.92, 0.9, 0.85 } or { 0.6, 0.6, 0.57 }
+		else
+			fill = picked and { 0.25, 0.21, 0.08, 1 } or { 0.105, 0.1, 0.09, 1 }
+			edge = picked and { 0.42, 0.35, 0.1, 1 } or { 0.2, 0.19, 0.16, 1 }
+			text = picked and { 1, 0.82, 0 } or { 0.62, 0.62, 0.6 }
+		end
+		Round(self, fill, edge, (h or 26) / 2)
+		self.text:SetTextColor(text[1], text[2], text[3])
+		self:SetAlpha(dim and 0.4 or 1)
+		self:EnableMouse(not dim)
+	end
+	return b
+end
+
+-- The addon's own icon (its TOC's IconTexture or IconAtlas), read once a name; false: it has none.
+local icons = {}
+function AP.IconOf(name)
+	local known = icons[name]
+	if known ~= nil then return known or nil, icons[name .. "#atlas"] end
+	local get = C_AddOns and C_AddOns.GetAddOnMetadata or _G.GetAddOnMetadata
+	local texture, atlas
+	if get then
+		local ok, t = pcall(get, name, "IconTexture")
+		if ok and t and t ~= "" then texture = t end
+		if not texture then
+			local ok2, a = pcall(get, name, "IconAtlas")
+			if ok2 and a and a ~= "" then atlas = a end
+		end
+	end
+	icons[name] = (texture or atlas) or false
+	icons[name .. "#atlas"] = atlas and true or nil
+	return texture or atlas, atlas ~= nil
+end
+
+local function Tile(parent, size, name)
+	local t = CreateFrame("Frame", nil, parent)
+	t:SetSize(size, size)
+	local c = TILES[(#name % #TILES) + 1]
+	Round(t, { c[1], c[2], c[3], 1 }, { c[1], c[2], c[3], 1 }, size * 0.28)
+	t.letter = Text(t, size > 40 and "GameFontNormalLarge" or "GameFontNormal", name:sub(1, 1):upper(), "CENTER", 0, 0, "CENTER")
+	t.letter:SetTextColor(1, 1, 1)
+	t.icon = t:CreateTexture(nil, "ARTWORK")
+	t.icon:SetPoint("TOPLEFT", t, "TOPLEFT", 2, -2)
+	t.icon:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -2, 2)
+	function t:Set(n)
+		local col = TILES[(#n % #TILES) + 1]
+		Round(self, { col[1], col[2], col[3], 1 }, { col[1], col[2], col[3], 1 }, size * 0.28)
+		self.letter:SetText(n:sub(1, 1):upper())
+		-- its own icon when its TOC has one; else the letter on a colour
+		local tex, isAtlas = AP.IconOf(n)
+		local shown = false
+		if tex then
+			if isAtlas then
+				shown = pcall(self.icon.SetAtlas, self.icon, tex)
+			else
+				self.icon:SetTexture(tex)
+				self.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+				shown = true
+			end
+		end
+		self.icon:SetShown(shown)
+		self.letter:SetShown(not shown)
+	end
+	return t
+end
+
+local function PillText(fs, state)
+	local p = PILL[state] or PILL.nodata
+	fs:SetText(p[1])
+	fs:SetTextColor(p[2][1], p[2][2], p[2][3])
+end
+
+-- Home: the list ------------------------------------------------------------------------------
+local WHERE = { { "loaded", "Loaded" }, { "off", "Off" }, { "all", "All" } }
+local CHIPS = { { "all", "Any" }, { "ok", "Working" }, { "look", "Needs a look" }, { "new", "New" } }
+
+local function BuildHome(v)
+	Text(v, "GameFontNormalHuge", "Addons", "TOPLEFT", 0, -4)
+	v.lab = Button(v, "Lab", 44, 20, false, function() S.lab = not S.lab v.Refresh() end)
+	v.lab:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -8)
+	v.search = CreateFrame("EditBox", nil, v)
+	v.search:SetSize(W - 40 - 3 * 92 - 16, 24)
+	v.search:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -44)
+	v.search:SetAutoFocus(false)
+	v.search:SetFontObject("GameFontHighlight")
+	v.search:SetTextInsets(10, 10, 0, 0)
+	Round(v.search, CARD, CARD, 10)
+	v.hint = Text(v.search, "GameFontDisable", "Search addons", "LEFT", 10, 0, "LEFT")
+	v.search:SetScript("OnTextChanged", function(self)
+		S.q = self:GetText() or ""
+		v.hint:SetShown(S.q == "" and not self:HasFocus())
+		v.Refresh()
+	end)
+	v.search:SetScript("OnEditFocusGained", function() v.hint:Hide() end)
+	v.search:SetScript("OnEditFocusLost", function(self) v.hint:SetShown((self:GetText() or "") == "") end)
+	v.search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+	v.whereBox = CreateFrame("Frame", nil, v)
+	v.whereBox:SetSize(3 * 92 + 4, 30)
+	v.whereBox:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -41)
+	Round(v.whereBox, CARD, CARD, 15)
+	v.whereBtns = {}
+	for i, w in ipairs(WHERE) do
+		local b = Button(v.whereBox, w[2], 88, 24, false, function() S.where = w[1] S.status = "all" v.Refresh() end)
+		b:SetPoint("TOPRIGHT", v, "TOPRIGHT", -42 - (#WHERE - i) * 92, -44)
+		v.whereBtns[w[1]] = b
+	end
+	v.chips = {}
+	for i, c in ipairs(CHIPS) do
+		local b = Button(v, c[2], 122, 22, false, function() S.status = c[1] v.Refresh() end)
+		b:SetPoint("TOPLEFT", v, "TOPLEFT", (i - 1) * 128, -78)
+		v.chips[i] = b
+	end
+	v.rows = {}
+	for i = 1, MAXROWS do
+		local row = CreateFrame("Button", nil, v)
+		row:SetSize(W - 40, ROW_H - 4)
+		row:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -112 - (i - 1) * ROW_H)
+		Round(row, CARD, CARD, 12)
+		row.tile = Tile(row, 30, "A")
+		row.tile:SetPoint("LEFT", row, "LEFT", 8, 0)
+		row.name = Text(row, "GameFontHighlight", nil, "TOPLEFT", 48, -6, "LEFT", 300)
+		row.sub = Text(row, "GameFontDisableSmall", nil, "TOPLEFT", 48, -22, "LEFT", 300)
+		row.pillBox = CreateFrame("Frame", nil, row)
+		row.pillBox:SetHeight(20)
+		row.pillBox:SetPoint("RIGHT", row, "RIGHT", -30, 0)
+		row.pill = Text(row.pillBox, "GameFontNormalSmall", nil, "CENTER", 0, 0, "CENTER")
+		row.go = Text(row, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT")
+		row.go:SetTextColor(0.55, 0.55, 0.52)
+		row:SetScript("OnClick", function(self) if self.addon then AP.Open(self.addon) end end)
+		row:SetScript("OnEnter", function(self) if self.addon then Round(self, { 0.17, 0.165, 0.15, 1 }, { 0.29, 0.27, 0.21, 1 }, 12) end end)
+		row:SetScript("OnLeave", function(self) Round(self, CARD, CARD, 12) end)
+		row:Hide()
+		v.rows[i] = row
+	end
+	v.empty = Text(v, "GameFontHighlightLarge", nil, "TOP", 0, -190, "CENTER", W - 80)
+	v.link = Button(v, "", 190, 26, false, function(self)
+		local e = self.empty
+		if not e then return end
+		if e.link == "off" then S.where = "off"
+		elseif e.link == "clear" then S.where, S.status, S.q = "all", "all", "" v.search:SetText("") end
+		v.Refresh()
+	end)
+	v.link:SetPoint("TOP", v, "TOP", 0, -236)
+
+	function v.Refresh()
+		local entries = ns.SupportLab and ns.SupportLab.Installed() or {}
+		if not S.chosen and #entries > 0 then
+			-- (open on Off when nothing else is loaded, so the list isn't empty)
+			local loaded = 0
+			for _, e in ipairs(entries) do if e.loaded then loaded = loaded + 1 end end
+			if loaded == 0 then S.where = "off" end
+			S.chosen = true
+		end
+		local res = AP.List(entries, S.where, S.status, S.q)
+		v.lab:Paint(S.lab, false)
+		v.whereBox:SetShown(#entries > 0)
+		v.search:SetShown(#entries > 0)
+		for _, w in ipairs(WHERE) do
+			v.whereBtns[w[1]]:SetLabel(w[2] .. " " .. res.counts.where[w[1]])
+			v.whereBtns[w[1]]:Paint(S.where == w[1], res.counts.where[w[1]] == 0 and S.where ~= w[1], true)
+			v.whereBtns[w[1]]:SetShown(#entries > 0)
+		end
+		for i, c in ipairs(CHIPS) do
+			local n = res.counts.status[c[1]] or 0
+			v.chips[i]:SetLabel(c[2] .. " " .. n)
+			v.chips[i]:Paint(S.status == c[1], n == 0 and S.status ~= c[1])
+			v.chips[i]:SetShown(#entries > 0)
+		end
+		for i, row in ipairs(v.rows) do
+			local it = res.rows[i]
+			if it then
+				row.addon = it.addon
+				row.tile:Set(it.addon)
+				row.name:SetText(it.addon)
+				row.sub:SetText(it.sub)
+				PillText(row.pill, it.state)
+				row.pillBox:SetWidth(row.pill:GetStringWidth() + 22)
+				local pc = (PILL[it.state] or PILL.nodata)[2]
+				Round(row.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 10)
+				row:SetAlpha(it.state == "off" and 0.55 or 1)
+				row:Show()
+			else
+				row.addon = nil
+				row:Hide()
+			end
+		end
+		v.empty:SetText(res.empty and res.empty.line or "")
+		v.link.empty = res.empty
+		v.link:SetShown(res.empty ~= nil and res.empty.link ~= nil)
+		if res.empty and res.empty.link then v.link:SetLabel(res.empty.link == "off" and "Show the ones that are off" or "Clear filters") end
+		v.shown = res
+		return 120 + math.max(1, math.min(#res.rows, MAXROWS)) * ROW_H + 20
+	end
+end
+
+-- Detail: one addon ------------------------------------------------------------------------------
+local LABEL_W = 200
+local gridRows = {} -- known.key -> its Loaded-page row, made the first time
+
+-- The Loaded page's row for one of the addon's rows (Options.lua's MakeRow): its Always tick and its
+-- rules, the same keys, so a change here is a change there.
+local function GridRowOf(parent, known)
+	local row = gridRows[known.key]
+	if row then
+		row.label:SetParent(parent)
+		row.grid:SetParent(parent)
+		return row
+	end
+	row = {}
+	row.label = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	row.label:SetWidth(LABEL_W - 18)
+	row.label:SetJustifyH("LEFT")
+	row.label:SetWordWrap(false)
+	row.label:SetText(known.short or known.label)
+	local item = "addon:" .. known.key
+	local function Key() return item end
+	local function SetAlways(value) ns.SetAddonFramesOn(known.key, not value) end
+	local parts = ns.ListRowParts(Key, { { "Always" } }, nil, SetAlways)
+	row.grid = ns.GridRow(ns.GRID_KIT, parent, LABEL_W, { edit = true }, {
+		band = 1, dot = true,
+		dotInfo = function() return ns.AddonFightLines and ns.AddonFightLines(known.key) end,
+		always = { isOn = function() return not ns.IsAddonFramesOn(known.key) end, set = SetAlways,
+			tip = "Show " .. (known.about or known.label) .. " the whole time in CineMode." },
+		menus = parts.menus,
+		rule = { key = Key, label = function() return known.label end, grid = parts.grid, words = parts.words, apply = parts.apply },
+	})
+	gridRows[known.key] = row
+	return row
+end
+
+local TAB_ORDER = { "Frames", "Conflicts", "Links", "Test" }
+
+local function BuildDetail(v)
+	v.back = Button(v, "< Addons", 90, 24, false, function() AP.Home() end)
+	v.back:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -4)
+	v.tile = Tile(v, 48, "A")
+	v.tile:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -40)
+	v.title = Text(v, "GameFontNormalHuge", nil, "TOPLEFT", 60, -42, "LEFT", 420)
+	v.sub = Text(v, "GameFontDisable", nil, "TOPLEFT", 60, -72, "LEFT", 420)
+	v.pillBox = CreateFrame("Frame", nil, v)
+	v.pillBox:SetHeight(22)
+	v.pillBox:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -50)
+	v.pill = Text(v.pillBox, "GameFontNormal", nil, "CENTER", 0, 0, "CENTER")
+	v.tabBtns = {}
+	for _, name in ipairs(TAB_ORDER) do
+		v.tabBtns[name] = Button(v, name, 84, 24, false, function() S.tab = name v.Refresh() end)
+	end
+	v.heads = CreateFrame("Frame", nil, v)
+	v.heads:SetSize(W - 40, 20)
+	v.heads:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -142)
+	ns.GridHeadings(ns.GRID_KIT, v.heads, v.heads, LABEL_W, { edit = true })
+	v.heads:Hide()
+	v.body = CreateFrame("Frame", nil, v)
+	v.body:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -142)
+	-- (the grid's headings sit at the body's top; its rows start 28 under it)
+	v.body:SetSize(W - 40, 10)
+	v.pool = {} -- text lines and buttons of the tab bodies, hidden each refresh
+	v.used = 0
+	local function Next(kind)
+		v.used = v.used + 1
+		local item = v.pool[v.used]
+		if not item or item.kind ~= kind then
+			item = { kind = kind }
+			if kind == "text" then
+				item.fs = Text(v.body, "GameFontHighlight", nil, "TOPLEFT", 0, 0, "LEFT", W - 80)
+			elseif kind == "row" then
+				item.frame = CreateFrame("Frame", nil, v.body)
+				item.frame:SetSize(W - 40, 40)
+				Round(item.frame, CARD, CARD, 10)
+				item.name = Text(item.frame, "GameFontHighlight", nil, "LEFT", 12, 6, "LEFT", 300)
+				item.sub = Text(item.frame, "GameFontDisableSmall", nil, "LEFT", 12, -9, "LEFT", 300)
+				item.b = {}
+				for i = 1, 3 do
+					item.b[i] = Button(item.frame, "", 58, 22, false, function() end)
+					item.b[i]:SetPoint("RIGHT", item.frame, "RIGHT", -10 - (3 - i) * 62, 0)
+				end
+			elseif kind == "btn" then
+				item.btn = Button(v.body, "", 190, 28, false, function() end)
+			end
+			v.pool[v.used] = item
+		end
+		return item
+	end
+	local function Reset()
+		for _, item in ipairs(v.pool) do
+			if item.fs then item.fs:Hide() end
+			if item.frame then item.frame:Hide() end
+			if item.btn then item.btn:Hide() end
+		end
+		for _, row in pairs(gridRows) do row.label:Hide() row.grid:Hide() end
+		v.used = 0
+	end
+
+	local function Line(text, y, dim)
+		local item = Next("text")
+		item.fs:ClearAllPoints()
+		item.fs:SetPoint("TOP", v.body, "TOP", 0, -y)
+		item.fs:SetJustifyH("CENTER")
+		item.fs:SetText(text)
+		item.fs:SetFontObject(dim and "GameFontDisable" or "GameFontHighlightLarge")
+		item.fs:Show()
+	end
+	local function Action(label, y, primary, fn)
+		local item = Next("btn")
+		item.btn:ClearAllPoints()
+		item.btn:SetPoint("TOP", v.body, "TOP", 0, -y)
+		item.btn:SetLabel(label)
+		Round(item.btn, primary and GOLD or { 0.08, 0.075, 0.06, 1 }, primary and GOLD or { 0.33, 0.31, 0.23, 1 }, 14)
+		item.btn.text:SetTextColor(primary and 0.14 or 1, primary and 0.11 or 0.82, 0)
+		item.btn:SetScript("OnClick", fn)
+		item.btn:Show()
+	end
+	local function CardRow(y, name, sub)
+		local item = Next("row")
+		item.frame:ClearAllPoints()
+		item.frame:SetPoint("TOPLEFT", v.body, "TOPLEFT", 0, -y)
+		item.name:SetText(name)
+		item.sub:SetText(sub or "")
+		for i = 1, 3 do item.b[i]:Hide() end
+		item.frame:Show()
+		return item
+	end
+
+	function v.Refresh()
+		local a = S.addon
+		local entry = { name = a, loaded = ns.AddOnLoaded(a) }
+		for _, e in ipairs(ns.SupportLab and ns.SupportLab.Installed() or {}) do
+			if e.name == a then entry = e break end -- (the test's stand-in list says too)
+		end
+		local state, sub, kind = AP.StateOf(entry)
+		v.tile:Set(a)
+		v.title:SetText(a)
+		v.sub:SetText(sub)
+		PillText(v.pill, state)
+		v.pillBox:SetWidth(v.pill:GetStringWidth() + 26)
+		local pc = (PILL[state] or PILL.nodata)[2]
+		Round(v.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 11)
+		local tabs = AP.Tabs(a, state, S.lab)
+		local has = {}
+		for _, t in ipairs(tabs) do has[t] = true end
+		if not has[S.tab] then S.tab = "Frames" end
+		local x = 0
+		for _, name in ipairs(TAB_ORDER) do
+			local b = v.tabBtns[name]
+			b:SetShown(#tabs > 1 and has[name] or false)
+			if has[name] then
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", v, "TOPLEFT", x, -106)
+				x = x + 90
+			end
+			b:Paint(S.tab == name, false)
+		end
+		v.heads:Hide()
+		Reset()
+		local y = 0
+		if S.tab == "Frames" then
+			local knowns = AP.RowsOf(a)
+			if state == "off" then
+				if #knowns == 0 then Line("Nothing saved for it", 40, true) end
+				for _, known in ipairs(knowns) do
+					CardRow(y, known.short or known.label, known.about).frame:SetAlpha(0.55)
+					y = y + 46
+				end
+			elseif state == "new" then
+				Line("No frames added yet", 60)
+				Action("Add frames", 110, true, function()
+					if ns.SupportLab then ns.SupportLab.SetMode("add") ns.SupportLab.Open(a) end
+				end)
+				y = 160
+			elseif state == "nodata" then
+				Line("Not read yet", 60)
+				y = 100
+			else
+				if #knowns > 0 then v.heads:Show() y = 28 end
+				for _, known in ipairs(knowns) do
+					local row = GridRowOf(v.body, known)
+					row.label:ClearAllPoints()
+					row.label:SetPoint("TOPLEFT", v.body, "TOPLEFT", 8, -y - 5)
+					row.label:Show()
+					row.grid:ClearAllPoints()
+					row.grid:SetPoint("TOPLEFT", v.body, "TOPLEFT", LABEL_W, -y)
+					row.grid:Show()
+					if row.grid.Refresh then row.grid:Refresh() end -- (paints its cells: the Loaded page's refresh pass does this there)
+					y = y + 26
+				end
+				for _, note in ipairs(AP.NotesOf(a)) do
+					CardRow(y, note.label or note.addon, note.about).frame:SetAlpha(0.8)
+					y = y + 46
+				end
+				if kind == "ok" and ns.SupportLab then
+					Action("Add frames", y + 16, false, function() ns.SupportLab.SetMode("add") ns.SupportLab.Open(a) end)
+					y = y + 56
+				end
+			end
+		elseif S.tab == "Conflicts" then
+			for _, row in ipairs(AP.ConflictsOf(a)) do
+				local item = CardRow(y, ns.L and ns.L[row.label] or row.label, ns.ConflictTheirsOn(row) and "Its version is on" or "Its version is off")
+				local pick, picked = ns.ConflictPick(row)
+				local list = row.noBoth and { "theirs", "ours" } or { "theirs", "ours", "both" }
+				for i = 1, 3 do
+					local b = item.b[i]
+					local p = list[i + (#list - 3)]
+					if p then
+						b:SetLabel(ns.ConflictPickLabel(p, row))
+						b:Paint(picked and pick == p, false)
+						if not picked then b.text:SetTextColor(0.94, 0.66, 0.23) end
+						b:SetScript("OnClick", function() ns.SetConflictPick(row, p) v.Refresh() end)
+						b:Show()
+					end
+				end
+				y = y + 46
+			end
+		elseif S.tab == "Links" then
+			for _, link in ipairs(AP.LinksOf(a)) do
+				local item = CardRow(y, link.label, nil)
+				local using = ns.LinkResolve(link.key)
+				local opts = { { a, a }, { "Game's", "blz" } }
+				for i = 1, 3 do
+					local o = opts[i - 1]
+					local b = item.b[i]
+					if o then
+						b:SetLabel(o[1])
+						b:Paint(using == (o[2] ~= "blz" and o[2] or nil), false)
+						b:SetScript("OnClick", function() ns.SetLinkPick("parts", link.key, o[2]) v.Refresh() end)
+						b:Show()
+					end
+				end
+				y = y + 46
+			end
+		elseif S.tab == "Test" then
+			Action("Rebuild", 40, true, function()
+				if ns.SupportLab then ns.SupportLab.SetMode("test") ns.SupportLab.Open(a) end
+			end)
+			y = 80
+		end
+		v.body:SetHeight(math.max(1, y))
+		return 150 + math.max(y, 120) + 20
+	end
+end
+
+-- The part ------------------------------------------------------------------------------------------
+function ns.BuildAddonsPanel(parent, width)
+	W = width
+	panel = CreateFrame("Frame", nil, parent)
+	panel:SetSize(width, 600)
+	home = CreateFrame("Frame", nil, panel)
+	home:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -4)
+	home:SetSize(width, 560)
+	BuildHome(home)
+	detail = CreateFrame("Frame", nil, panel)
+	detail:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -4)
+	detail:SetSize(width, 560)
+	detail:Hide()
+	BuildDetail(detail)
+	function panel.Refresh()
+		home:SetShown(S.view == "home")
+		detail:SetShown(S.view == "detail")
+		local h = (S.view == "home" and home or detail).Refresh()
+		panel:SetHeight(h)
+		return h
+	end
+	return panel
+end
+
+local function Redraw()
+	if panel and panel:IsVisible() then
+		local h = panel.Refresh()
+		if panel.onResize then panel.onResize() end
+		return h
+	end
+end
+
+function AP.Open(addon, tab)
+	S.view, S.addon, S.tab = "detail", addon, tab or "Frames"
+	Redraw()
+end
+
+function AP.Home()
+	S.view = "home"
+	Redraw()
+end
+
+-- Open the settings on the part (the dev test and the slash command).
+function AP.Show(addon, tab)
+	if addon then S.view, S.addon, S.tab = "detail", addon, tab or "Frames" else S.view = "home" end
+	if ns.OpenOptions then ns.OpenOptions("Advanced Frames") end
+	C_Timer.After(0.3, function()
+		if ns.ShowHubPage then ns.ShowHubPage("Addon Manager") end
+		Redraw()
+	end)
+end
+
+function AP.SetFilter(where, status, q) S.where, S.status, S.q, S.chosen = where or "loaded", status or "all", q or "", true end
+function AP.Redraw() return Redraw() end
+
+function AP.Panel() return panel end
