@@ -6879,6 +6879,7 @@ function ns.CreateShoulderCamPanel(kit)
 	ns.tabSwitchHooks[TURNING_TAB_KEY] = function() ns.ApplyShoulderCam() end
 	-- (Follow's tab flipped: its row is read again at once.)
 	ns.tabSwitchHooks["tabOn:Shoulder Cam/page:followturns"] = function() if ns.FollowTurnsAsk then ns.FollowTurnsAsk() end end
+	ns.tabSwitchHooks["tabOn:Shoulder Cam/followtabs"] = function() if ns.FollowTurnsAsk then ns.FollowTurnsAsk() end end
 	local stack = kit.Stack(switch, "check", true)
 
 	-- Show in first (the user, 2026-12-11: "can we put the show in row at the

@@ -885,11 +885,14 @@ local function FollowTurn(label, camName, deg, opts)
 	opts = opts or {}
 	Scenario("follow " .. label, { maxTurn = 200, settle = 10, settings = function(db)
 		db.runOrbit, db.walkOrbit = false, false -- (the sway would move the view too: measured alone)
-		db.followTurnWait, db.followTurnSpeed = opts.wait or 0, opts.speed or 0
+		db.followRunSpeed, db.followWalkSpeed = opts.speed or 0, opts.speed or 0
+		db.runGlideDelay = 0.5 * 1.25 ^ (opts.wait or 0) -- (Wait is the camera's own delay, in seconds)
+		db.walkGlideDelay = 1.5 * 1.25 ^ (opts.wait or 0)
+		if opts.corners ~= nil then db.followRunCorners, db.followWalkCorners = opts.corners, opts.corners end
 		if opts.tabOff then db["tabOn:Shoulder Cam/page:followturns"] = false end
 		if opts.rule then db.followTurnAlways = false end
 	end }, function(T)
-		local W, me, cam, ns = T.W, T.me, T.cam, T.ns
+		local W, me, cam = T.W, T.me, T.cam
 		if camName == "walk" then W.Key("ToggleRun") me.walkMode = true end
 		W.AutoRun(true)
 		W.Run(14) -- (the travel camera starts, calm after the last turn)
@@ -914,9 +917,8 @@ local function FollowTurn(label, camName, deg, opts)
 			if opts.weave then W.Run(0.25) end
 		end
 		W.Run(((opts.speed or 0) < 0 or (opts.wait or 0) > 0) and 40 or 16)
-		local db = ns.db
 		local waitBy = 1.25 ^ (opts.wait or 0)
-		local base = camName == "walk" and db.walkGlideDelay or db.runGlideDelay
+		local base = (camName == "walk" and 1.5 or 0.5)
 		local expect = base * waitBy
 		-- measure from the last release
 		local startI
@@ -947,6 +949,9 @@ local function FollowTurn(label, camName, deg, opts)
 		T.notes[#T.notes + 1] = ("held %.0f deg off; glide began %.2fs after release (camera delay %.2f x%.2f = %.2f); peak %.0f deg/s; biggest frame jump %.1f deg/s; overshoot %.1f deg; settled %s; ends %.2f deg off")
 			:format(startOff, began or -1, base, waitBy, expect, peak, maxJump, -flip, settled and ("%.1fs"):format(settled) or "never", final)
 		T.Expect(began, "the view never glided back")
+		local flat = camName == "walk" and 40 or 70
+		if opts.corners == false then T.Expect(peak <= flat * 1.05, ("big-turn switch off, yet peak %.0f deg/s is over the flat %d"):format(peak, flat)) end
+		if opts.corners == true then T.Expect(peak > flat * 1.2, ("big-turn switch on, yet peak %.0f deg/s is no quicker than the flat %d"):format(peak, flat)) end
 		if began and not opts.weave then
 			T.Expect(math.abs(began - expect) < 0.45, ("glide began %.2fs after release, wanted about %.2fs"):format(began, expect))
 		end
@@ -968,6 +973,8 @@ for _, c in ipairs({ "run", "walk" }) do
 	FollowTurn(c .. " speed -5 corner", c, 90, { speed = -5 })
 	FollowTurn(c .. " speed +5 corner", c, 90, { speed = 5, jump = 20 })
 	FollowTurn(c .. " tab off", c, 90, { tabOff = true, expectOff = true })
+	FollowTurn(c .. " corners off", c, 90, { corners = false })
+	FollowTurn(c .. " corners on", c, 90, { corners = true })
 	FollowTurn(c .. " uturn 135", c, 135)
 	FollowTurn(c .. " uturn speed -5", c, 180, { speed = -5 })
 	FollowTurn(c .. " uturn speed +5", c, 180, { speed = 5 })

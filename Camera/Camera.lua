@@ -2557,9 +2557,9 @@ local TRAVEL = {
 	-- glide: how the view follows you round after a turn (seconds of laziness,
 	-- top speed, easing); auto-run catches up quicker than a stroll.
 	walk = { orbit = "walkOrbit", zoom = "walkZoom", pause = "walkInputPause",
-		swing = "walkSwingBehind", delay = "walkGlideDelay", glide = { 1.6, 40, 30 } },
+		name = "walk", swing = "walkSwingBehind", delay = "walkGlideDelay", glide = { 1.6, 40, 30 } },
 	run = { orbit = "runOrbit", zoom = "runZoom", pause = "runInputPause",
-		swing = "runSwingBehind", delay = "runGlideDelay", glide = { 1.0, 70, 60 }, sizeBoost = true },
+		name = "run", swing = "runSwingBehind", delay = "runGlideDelay", glide = { 1.0, 70, 60 } },
 }
 -- Standing still and the travel modes hand over seamlessly between each other.
 local FOOT_ORBIT = { idleOrbit = true, walkOrbit = true, runOrbit = true, cozyOrbit = true }
@@ -3926,7 +3926,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		table.remove(turnStarts, 1)
 	end
 	-- (Quicker while steering a lot: Follow Turns' tick, FollowTurns.lua, on to start.)
-	local steering = #turnStarts >= TURN_BURST_COUNT and (not ns.FollowTurnsSteer or ns.FollowTurnsSteer())
+	local steering = #turnStarts >= TURN_BURST_COUNT and (not ns.FollowTurnsSteer or ns.FollowTurnsSteer(T and T.name))
 	steeringNow = steering -- (the auto-run zoom pulls in while you steer a lot)
 
 	-- RP walk turn follow: while you turn, the camera is turned back by the
@@ -3937,7 +3937,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	yawExtra = 0
 	local testing = now < (ns.turnTestUntil or 0) -- /cine turnhold
 	-- (Follow Turns' tab and Show in row too, FollowTurns.lua: asked only while a travel camera follows.)
-	local follow = ((travel and cinematic and ns.db[T.swing] and (not ns.FollowTurnsOn or ns.FollowTurnsOn())) or testing)
+	local follow = ((travel and cinematic and ns.db[T.swing] and (not ns.FollowTurnsOn or ns.FollowTurnsOn(T.name))) or testing)
 		and not IsMouseOnCamera()
 		and not InCombatLockdown()
 		and not ns.mouseSteering -- (mouselook keeps the camera behind you)
@@ -3954,10 +3954,8 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		follow = false -- lining up behind you: camera follow already handles turns
 	end
 	local glideDelay = T and ns.db[T.delay] or ns.db.walkGlideDelay
-	-- (Follow Turns' Wait and Speed steps: 1 each at their middle, FollowTurns.lua.)
-	local waitBy, speedBy = 1, 1
-	if ns.FollowTurnsFactors then waitBy, speedBy = ns.FollowTurnsFactors() end
-	glideDelay = glideDelay * waitBy
+	-- (Follow Turns' Speed steps, a camera each: 1 at the middle, FollowTurns.lua. Its Wait is the delay itself.)
+	local speedBy = ns.FollowTurnsSpeed and ns.FollowTurnsSpeed(T and T.name) or 1
 	if steering then
 		-- Actively steering: get back behind you sooner than usual.
 		glideDelay = math.min(glideDelay, STEER_GLIDE_DELAY)
@@ -3993,7 +3991,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 			if steering then -- ...and catch up quicker
 				lazy, top, accel = lazy / STEER_GLIDE_BOOST, top * STEER_GLIDE_BOOST, accel * STEER_GLIDE_BOOST
 			end
-			if T and T.sizeBoost then
+			if T and (ns.FollowTurnsCorners and ns.FollowTurnsCorners(T.name) or (not ns.FollowTurnsCorners and T.name == "run")) then
 				-- Auto-run: the bigger the turn, the quicker it swings round with you
 				-- (a corner, not a nudge).
 				local size = math.abs(turnOffset)

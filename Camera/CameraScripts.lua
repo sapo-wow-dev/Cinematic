@@ -615,13 +615,15 @@ function MovingCamera(cam)
 	local glide = FOLLOW_OF[cam]
 	-- (Steering a lot: 12 degrees lower, auto-run's no lower than its Lowest
 	-- tilt, and 1.5 yards closer, as the cameras did before scripts.)
-	-- (Follow Turns' Wait and Speed steps and its steering tick, FollowTurns.lua: 1 each at their middle. This
+	-- (Follow Turns' Speed steps, big-turn switch and steering switch for this camera, FollowTurns.lua. This
 	-- camera's step runs only while the tab and its Show in row say so, STEP.follow: by the script's id.)
-	local waitBy, speedBy = 1, 1
-	if ns.FollowTurnsFactors then waitBy, speedBy = ns.FollowTurnsFactors() end
-	local step = S("follow", { after = Db(cam .. "GlideDelay", cam == "run" and 0.5 or 1.5) * waitBy,
-		lazy = glide.lazy / speedBy, top = glide.top * speedBy, accel = glide.accel * speedBy, corners = glide.corners,
-		steer = (not ns.FollowTurnsSteer or ns.FollowTurnsSteer()) and "yes" or "no", lower = 12, closer = 1.5,
+	local speedBy = ns.FollowTurnsSpeed and ns.FollowTurnsSpeed(cam) or 1
+	local corners = ns.FollowTurnsCorners and ns.FollowTurnsCorners(cam)
+	if corners == nil then corners = glide.corners == "yes" end
+	local step = S("follow", { after = Db(cam .. "GlideDelay", cam == "run" and 0.5 or 1.5),
+		lazy = glide.lazy / speedBy, top = glide.top * speedBy, accel = glide.accel * speedBy,
+		corners = corners and "yes" or "no",
+		steer = (not ns.FollowTurnsSteer or ns.FollowTurnsSteer(cam)) and "yes" or "no", lower = 12, closer = 1.5,
 		floor = cam == "run" and Db("runOrbitPitchFloor", 10) or 45 })
 	local follow = On(Set(step, cam .. "SwingBehind", cam .. "GlideDelay",
 		cam == "run" and "runOrbitPitchFloor" or nil), Switch(cam .. "SwingBehind"))
@@ -2728,7 +2730,7 @@ function STEP.follow(step)
 		-- its Show in row leaves the place out, FollowTurns.lua: the view turns with you, as without it.
 		-- A copy of them with your own numbers has its own id: it follows as you set it.)
 		local id = run and run.script and run.script.id
-		if (id == "walk" or id == "run") and ns.FollowTurnsOn and not ns.FollowTurnsOn() then
+		if (id == "walk" or id == "run") and ns.FollowTurnsOn and not ns.FollowTurnsOn(id) then
 			if follower.took or follower.lastFacing then StopFollow() end
 			follower.steering = false
 		else

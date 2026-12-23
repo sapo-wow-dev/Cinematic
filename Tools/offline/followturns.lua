@@ -27,8 +27,10 @@ db.profileChosen, db.offUntilPicked, db.cameraModes = true, nil, true
 local ROW, TAB = ns.FOLLOW_TURNS_ROW, ns.FOLLOW_TURNS_TAB_KEY
 
 -- Defaults: what it was before the tab (nothing changes for a player).
-Check("defaults: tab on, Wait and Speed 0, steering on, Always off", ns.DEFAULTS[TAB] == true and ns.DEFAULTS.followTurnWait == 0
-	and ns.DEFAULTS.followTurnSpeed == 0 and ns.DEFAULTS.followTurnSteer == true and ns.DEFAULTS.followTurnAlways == false)
+Check("defaults: tab on, Speed 0, steering on, corners as each camera did, Always off", ns.DEFAULTS[TAB] == true
+	and ns.DEFAULTS.followRunSpeed == 0 and ns.DEFAULTS.followWalkSpeed == 0 and ns.DEFAULTS.followRunSteer == true
+	and ns.DEFAULTS.followWalkSteer == true and ns.DEFAULTS.followRunCorners == true and ns.DEFAULTS.followWalkCorners == false
+	and ns.DEFAULTS.followTurnAlways == false)
 Check("its row starts as the two camera words", ns.RULE_DEFAULTS[ROW] == "cam_run or cam_walk", ns.RULE_DEFAULTS[ROW])
 Check("the camera words are words", ns.RULE_WORDS.cam_run ~= nil and ns.RULE_WORDS.cam_walk ~= nil)
 Check("Always is the row's own setting", ns.CINE_SHOW_SETTING[ROW] == "followTurnAlways")
@@ -36,23 +38,30 @@ Check("the toc lists the file", io.open("Cinematic.toc"):read("*a"):find("Camera
 Check("the key's binding is in Bindings.xml and named", io.open("Bindings.xml"):read("*a"):find(
 	'name="CINEMATIC_FOLLOWTURNS"', 1, true) ~= nil and BINDING_NAME_CINEMATIC_FOLLOWTURNS ~= nil, BINDING_NAME_CINEMATIC_FOLLOWTURNS)
 
--- The factors: 1 at 0, a quarter more or less a step.
-db.followTurnWait, db.followTurnSpeed = 0, 0
-local wait, speed = ns.FollowTurnsFactors()
-Check("factors: 1 and 1 at 0", wait == 1 and speed == 1, wait .. ", " .. speed)
-db.followTurnWait, db.followTurnSpeed = 2, -3
-wait, speed = ns.FollowTurnsFactors()
-Check("factors: Wait +2 is 1.25^2, Speed -3 is 1.25^-3", Near(wait, 1.5625) and Near(speed, 1 / 1.953125), wait .. ", " .. speed)
-db.followTurnWait, db.followTurnSpeed = nil, nil
-wait, speed = ns.FollowTurnsFactors()
-Check("factors: unset is 1 and 1", wait == 1 and speed == 1)
+-- Speed: 1 at 0, a quarter more or less a step, a camera each.
+db.followRunSpeed, db.followWalkSpeed = 0, 0
+Check("speed: 1 and 1 at 0", ns.FollowTurnsSpeed("run") == 1 and ns.FollowTurnsSpeed("walk") == 1)
+db.followRunSpeed, db.followWalkSpeed = 2, -3
+Check("speed: Auto-run +2 is 1.25^2, RP Walk -3 is 1.25^-3", Near(ns.FollowTurnsSpeed("run"), 1.5625)
+	and Near(ns.FollowTurnsSpeed("walk"), 1 / 1.953125), ns.FollowTurnsSpeed("run") .. ", " .. ns.FollowTurnsSpeed("walk"))
+db.followRunSpeed, db.followWalkSpeed = nil, nil
+Check("speed: unset is 1", ns.FollowTurnsSpeed("run") == 1 and ns.FollowTurnsSpeed("walk") == 1)
 
--- The steering tick.
-db.followTurnSteer = nil
-Check("steering: on unless set false", ns.FollowTurnsSteer() == true)
-db.followTurnSteer = false
-Check("steering: off when set", ns.FollowTurnsSteer() == false)
-db.followTurnSteer = nil
+-- The steering switch, a camera each.
+db.followRunSteer, db.followWalkSteer = nil, nil
+Check("steering: on unless set false", ns.FollowTurnsSteer("run") == true and ns.FollowTurnsSteer("walk") == true)
+db.followRunSteer = false
+Check("steering: off for one camera only", ns.FollowTurnsSteer("run") == false and ns.FollowTurnsSteer("walk") == true)
+db.followRunSteer = nil
+
+-- The big-turn switch: what each camera did before (Auto-run on, RP Walk off).
+db.followRunCorners, db.followWalkCorners = nil, nil
+Check("corners: Auto-run on, RP Walk off to start", ns.FollowTurnsCorners("run") == true and ns.FollowTurnsCorners("walk") == false)
+db.followWalkCorners = true
+Check("corners: RP Walk's switch turns it on", ns.FollowTurnsCorners("walk") == true)
+db.followRunCorners = false
+Check("corners: Auto-run's switch turns it off", ns.FollowTurnsCorners("run") == false)
+db.followRunCorners, db.followWalkCorners = nil, nil
 
 -- On or off: the tab, then the row (Always, or its rule).
 db.frameRules = db.frameRules or {}
@@ -95,6 +104,15 @@ Cinematic_ToggleFollowTurns()
 Check("key again: tab on, and said", db[TAB] == true and printed[#printed] and printed[#printed]:find("Follow Turns", 1, true))
 Check("key again: follows", ns.FollowTurnsOn() == true)
 
+-- Each camera's own tab switch under Glide back.
+db.followTurnAlways = true
+db["tabOn:Shoulder Cam/followtabs:walk"] = false
+ns.FollowTurnsAsk()
+Check("a camera's own switch off: it doesn't follow, the other does", ns.FollowTurnsOn("walk") == false and ns.FollowTurnsOn("run") == true)
+db["tabOn:Shoulder Cam/followtabs:walk"] = nil
+ns.FollowTurnsAsk()
+Check("...and on again", ns.FollowTurnsOn("walk") == true)
+
 -- The built-in cameras' Follow step carries the numbers.
 local function FollowStep(id)
 	local script = ns.FindCameraScript and ns.FindCameraScript(id)
@@ -117,14 +135,19 @@ if runStep and walkStep then
 		and Near(walkStep.after, 1.5) and Near(walkStep.lazy, 1.6) and Near(walkStep.top, 40),
 		("%s %s %s | %s %s %s"):format(runStep.after, runStep.lazy, runStep.top, walkStep.after, walkStep.lazy, walkStep.top))
 	Check("steering on by default in both", runStep.steer == "yes" and walkStep.steer == "yes")
-	db.followTurnWait, db.followTurnSpeed, db.followTurnSteer = 2, 2, false
+	Check("corners: Auto-run yes, RP Walk no, as before", runStep.corners == "yes" and walkStep.corners == "no")
+	db.followRunSpeed, db.followWalkSpeed, db.followRunSteer, db.followWalkSteer = 2, 2, false, false
+	db.followWalkCorners, db.followRunCorners = true, false
+	db.runGlideDelay, db.walkGlideDelay = 1, 2
 	runStep, walkStep = FollowStep("run"), FollowStep("walk")
-	Check("Wait +2: the delay is 1.25^2 longer", Near(runStep.after, 0.5 * 1.5625) and Near(walkStep.after, 1.5 * 1.5625),
+	Check("Wait is each camera's own GlideDelay, in seconds", Near(runStep.after, 1) and Near(walkStep.after, 2),
 		runStep.after .. ", " .. walkStep.after)
 	Check("Speed +2: lazier / 1.5625, top and accel * 1.5625", Near(runStep.lazy, 1 / 1.5625) and Near(runStep.top, 70 * 1.5625)
 		and Near(walkStep.top, 40 * 1.5625), runStep.lazy .. ", " .. runStep.top)
-	Check("steering tick off: the step's steer is no", runStep.steer == "no" and walkStep.steer == "no")
-	db.followTurnWait, db.followTurnSpeed, db.followTurnSteer = nil, nil, nil
+	Check("steering switch off: the step's steer is no", runStep.steer == "no" and walkStep.steer == "no")
+	Check("corners switches: Auto-run off, RP Walk on", runStep.corners == "no" and walkStep.corners == "yes")
+	db.followRunSpeed, db.followWalkSpeed, db.followRunSteer, db.followWalkSteer = nil, nil, nil, nil
+	db.followWalkCorners, db.followRunCorners, db.runGlideDelay, db.walkGlideDelay = nil, nil, nil, nil
 end
 
 -- A player's own off on the camera's script page still holds (no value moves).
