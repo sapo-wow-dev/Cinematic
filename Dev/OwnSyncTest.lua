@@ -124,6 +124,28 @@ ns.TestKit.Define({
 						tostring(ns.EntryHooked(entry))))
 				end
 			end
+			-- (Q7: how many of them are hooked, so the sync's backstop could be slowed for those too:
+			-- by group, and the ones that are not, by name.)
+			local hooked, byGroup, loose = 0, {}, {}
+			for _, entry in ipairs(ns.managed or {}) do
+				if entry.ownAlpha then
+					local isHooked = ns.EntryHooked(entry)
+					if isHooked then hooked = hooked + 1 end
+					local g = byGroup[entry.group or "?"] or { hooked = 0, loose = 0 }
+					byGroup[entry.group or "?"] = g
+					if isHooked then g.hooked = g.hooked + 1 else g.loose = g.loose + 1 end
+					if not isHooked then loose[#loose + 1] = tostring(entry.name or entry.group) .. " (" .. tostring(entry.group) .. ")" end
+				end
+			end
+			r:Log(("own-alpha frames: %d hooked, %d not hooked (the sync is their only follower)"):format(hooked, own - hooked))
+			local groups = {}
+			for g in pairs(byGroup) do groups[#groups + 1] = g end
+			table.sort(groups)
+			for _, g in ipairs(groups) do
+				r:Log(("  group %s: %d hooked, %d not"):format(g, byGroup[g].hooked, byGroup[g].loose))
+			end
+			table.sort(loose)
+			for i = 1, math.min(#loose, 60) do r:Log("  not hooked: " .. loose[i]) end
 			r:Verdict(own > 0, "frames set their own alpha: " .. own)
 			r:Verdict(ns.profiling ~= nil, "the profiler is there")
 		end },

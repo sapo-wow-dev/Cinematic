@@ -289,8 +289,18 @@ table.insert(ns.ADDON_NOTES, {
 -- game's) a frame after target changes and the like. Fade them again
 -- straight after, from its own list of visibility updates (kept last in it:
 -- its parts may add theirs later), and check every frame for the rest.
+-- The game's frames it sets the alpha of (its visibility pass), and its cooldown manager's viewers
+-- (the cooldowns group): the only ones the every-frame check has to look at. Its own frames are
+-- hooked, so their writes are followed at once; every other frame we follow (chat, other addons'
+-- frames) isn't its doing. ownsync run q354a, 2026-12-23: 85 own-alpha frames, 42 hooked.
+local EVERY_FRAME = { MicroMenuContainer = true, BagsBar = true, Minimap = true, ObjectiveTrackerFrame = true }
+function ns.EllesmereEveryFrame(entry)
+	return EVERY_FRAME[entry.name] or entry.group == "cooldowns" or false
+end
+
 ns.WhenAddonLoads("EllesmereUI", function()
 	ns.syncEveryFrame = true
+	ns.syncFilter = ns.EllesmereEveryFrame
 	ns.FollowOwnAlpha({ "MicroMenuContainer", "BagsBar", "Minimap", "ObjectiveTrackerFrame" })
 	-- (Its cooldown manager sets the game's cooldown viewers' alpha, which
 	-- can't be hooked, from a second list run after the first: joined once,

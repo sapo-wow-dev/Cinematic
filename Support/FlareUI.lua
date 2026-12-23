@@ -330,6 +330,7 @@ ns.WhenAddonLoads("FlareUI", function()
 	-- hook per frame, run per write, no garbage.
 	ns.FollowOwnAlpha({ "MinimapCluster", "Minimap" }, true)
 	ns.syncEveryFrame = true
+	ns.syncAllFrames = true -- (every own-alpha frame every frame, with EllesmereUI's subset or not)
 	-- Its raid frames (the main tanks' apart) fade with the game's, as Players.
 	ns.FadeFoundByName("raidplayers", { "FlareUI_Raid", "FlareUI_RaidTanks" })
 	ns.AddScanner(function()
