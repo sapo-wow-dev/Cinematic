@@ -626,6 +626,9 @@ GetCursorPosition = function() return cx, cy + 150 end -- (straight up from the 
 local tick = hud.frame:GetScript("OnUpdate")
 tick(hud.frame, 0.016)
 Check("on screen: the top slice is pointed at", hud.hot == 1, hud.hot)
+-- (B137 left the frame's mouse off whenever not placing: no OnMouseUp ever came, so no click played a cam.)
+Check("on screen: the frame takes the mouse while it shows, or its slices can't be clicked",
+	hud.mouseDrag == true and hud.frame:GetAlpha() > 0, tostring(hud.mouseDrag))
 GetCursorPosition = function() return cx, cy + 5 end
 tick(hud.frame, 0.016)
 Check("on screen: the middle points at nothing", hud.hot == nil and hud.over == true, tostring(hud.hot))

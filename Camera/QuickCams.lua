@@ -1038,14 +1038,16 @@ if ns.RegisterPin then
 	end)
 end
 
--- The mouse: the frame takes it only while the Move button is placing (to drag), the middle's Stop only
--- while it shows at all; at opacity 0 neither takes a click meant for what is under it. Asked only when it
--- changes. (B137.)
+-- The mouse: the frame takes it while the Move button is placing (to drag) and while it shows at all (its
+-- slices are clicked: OnMouseUp; B137 had left it off, so no click worked), the middle's Stop only while
+-- it shows at all; at opacity 0 neither takes a click meant for what is under it (it eases up as the cursor
+-- comes, so the next click lands). Asked only when it changes. (B137.)
 local function HudMouse(alpha)
 	local drag = HUD.placing and true or false
-	if HUD.mouseDrag ~= drag then
-		HUD.mouseDrag = drag
-		HUD.frame:EnableMouse(drag)
+	local take = drag or alpha > 0
+	if HUD.mouseDrag ~= take then
+		HUD.mouseDrag = take
+		HUD.frame:EnableMouse(take)
 	end
 	local stop = not drag and alpha > 0
 	if HUD.mouseStop ~= stop then
