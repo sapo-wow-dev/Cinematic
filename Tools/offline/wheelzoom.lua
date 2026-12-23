@@ -570,49 +570,49 @@ ns.db.wheelZoomStep, ns.db.wheelZoomRate = 1, 1
 
 -- Action (2026-12-21): a scroll goes to the next stop; the same way waits.
 Check(D.wheelZoomAction == false and D.wheelZoomPause == 1 and D.wheelZoomActionSpeed == 4
-	and D.wheelZoomBehind == 5 and D.wheelZoomMedium == 12 and D.wheelZoomFar == 22 and D.wheelZoomSkipFirst == false
-	and D.wheelZoomSkipMax == false, "defaults: Smooth picked, 1 s, speed 4, stops 5 / 12 / 22, all on")
+	and D.wheelZoomBehind == 5 and D.wheelZoomMedium == 10 and D.wheelZoomFar == 15 and D.wheelZoomSkipFirst == false
+	and D.wheelZoomSkipMax == false, "defaults: Smooth picked, 1 s, speed 4, stops 5 / 10 / 15, all on")
 for _, key in ipairs({ "wheelZoomPause", "wheelZoomActionSpeed", "wheelZoomBehind", "wheelZoomMedium", "wheelZoomFar",
 	"wheelZoomSkipFirst", "wheelZoomSkipBehind", "wheelZoomSkipMedium", "wheelZoomSkipFar", "wheelZoomSkipMax" }) do
 	ns.db[key] = D[key]
 end
 ns.db.wheelZoomAction = true
-cvars.cameraDistanceMaxZoomFactor = "2.6" -- (39 yards, so Far's 22 is short of the farthest)
+cvars.cameraDistanceMaxZoomFactor = "2.6" -- (39 yards, so Far's 15 is short of the farthest)
 local function Land() Frames(120, 1 / 90) return zoomNow end
 local function At(yards) return math.abs(zoomNow - yards) < 0.06 end
-Fresh(12)
+Fresh(10)
 Notch("CameraZoomOut")
 Land()
-Check(At(22), ("Medium, a scroll out: Far (%.2f)"):format(zoomNow))
+Check(At(15), ("Medium, a scroll out: Far (%.2f)"):format(zoomNow))
 -- A wild flick moves one stop; the same way waits out the pause.
 Fresh(5)
 Notch("CameraZoomOut", 8)
 Land()
-Check(At(12), ("eight notches from Behind: one stop (%.2f)"):format(zoomNow))
+Check(At(10), ("eight notches from Behind: one stop (%.2f)"):format(zoomNow))
 now = now + 0.6
 Notch("CameraZoomOut")
 Land()
-Check(At(12), ("0.6 s later: still held (%.2f)"):format(zoomNow))
+Check(At(10), ("0.6 s later: still held (%.2f)"):format(zoomNow))
 now = now + 1.1
 Notch("CameraZoomOut")
 Land()
-Check(At(22), ("1 s after the last: the next one (%.2f)"):format(zoomNow))
+Check(At(15), ("1 s after the last: the next one (%.2f)"):format(zoomNow))
 -- The other way at once, and mid-move back to the stop it left.
 Notch("CameraZoomIn")
 Land()
-Check(At(12), ("the other way at once (%.2f)"):format(zoomNow))
-Fresh(12)
+Check(At(10), ("the other way at once (%.2f)"):format(zoomNow))
+Fresh(10)
 Notch("CameraZoomOut")
 Frames(4, 1 / 90)
 Notch("CameraZoomIn")
 Land()
-Check(At(12), ("turned back mid-move: the stop it left (%.2f)"):format(zoomNow))
+Check(At(10), ("turned back mid-move: the stop it left (%.2f)"):format(zoomNow))
 -- A stop off is passed over; the ends stay put.
 ns.db.wheelZoomSkipMedium = true
 Fresh(5)
 Notch("CameraZoomOut")
 Land()
-Check(At(22), ("Medium off: Behind to Far (%.2f)"):format(zoomNow))
+Check(At(15), ("Medium off: Behind to Far (%.2f)"):format(zoomNow))
 ns.db.wheelZoomSkipMedium = false
 Fresh(5)
 Notch("CameraZoomIn")
@@ -635,18 +635,18 @@ for _ = 1, 3 do
 	now = now + 0.2
 	Land() -- (the camera has arrived by the next notch, as it does in game)
 end
-Check(At(22), ("3 notches 0.2 s apart, 0.3 s pause: two stops, not one or three (%.2f)"):format(zoomNow))
+Check(At(15), ("3 notches 0.2 s apart, 0.3 s pause: two stops, not one or three (%.2f)"):format(zoomNow))
 now = now + 0.35
 Notch("CameraZoomOut")
 Land()
-Check(zoomNow > 22.5, ("0.35 s after the stop's move: on to the farthest (%.2f)"):format(zoomNow))
+Check(zoomNow > 15.5, ("0.35 s after the stop's move: on to the farthest (%.2f)"):format(zoomNow))
 ns.db.wheelZoomPause = 0
 Fresh(5)
 Notch("CameraZoomOut")
 Land()
 Notch("CameraZoomOut")
 Land()
-Check(At(22), ("no pause: each notch a stop (%.2f)"):format(zoomNow))
+Check(At(15), ("no pause: each notch a stop (%.2f)"):format(zoomNow))
 ns.db.wheelZoomPause, ns.db.wheelZoomAction = 1, false
 -- The page's dot, dragged: asks are for the change since the last one.
 zooms, zoomNow = {}, 8

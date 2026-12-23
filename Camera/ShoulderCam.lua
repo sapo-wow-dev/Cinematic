@@ -6553,8 +6553,9 @@ end
 
 -- Action's settings: the stops on a line out from you (drag a dot to set how
 -- far, the camera going there as you drag; click one to turn it off), the
--- pause and the camera speed. Cost: while the line is on screen one
--- GetCameraZoom and a SetPoint a frame.
+-- pause and the camera speed. The stop the camera is on has a gold ring. Cost:
+-- while the line is on screen one GetCameraZoom a frame; the dots are redone
+-- only when the camera moves on or off a stop.
 local WHEEL_STOP_WORDS = { L["First person"], L["Behind"], L["Medium"], L["Far"], L["Max"] }
 function ns.BuildWheelZoomAction(part, stack, kit, On)
 	local WIDTH, LEFT, SPAN, GAP = 440, 56, 344, 50
@@ -6573,9 +6574,7 @@ function ns.BuildWheelZoomAction(part, stack, kit, On)
 	head:SetPoint("CENTER", line, "TOPLEFT", 18, -32)
 	local body = WheelDot(line, 20, 0.44, 0.71, 1)
 	body:SetPoint("CENTER", line, "TOPLEFT", 18, -46)
-	local camera = WheelBar(line, 22, 14, 0.91, 0.73, 0.14, 1, "OVERLAY")
-	camera:SetPoint("CENTER", line, "TOPLEFT", LEFT, -14)
-	local dots, held = {}, nil
+	local dots, held, lit = {}, nil, nil -- (lit: the stop the camera is on, its ring gold)
 	local function Lay()
 		local at = {}
 		for i = 1, #stops do at[i] = X(Yards(i)) end
@@ -6586,7 +6585,11 @@ function ns.BuildWheelZoomAction(part, stack, kit, On)
 			local on = db[stops[i].skip] ~= true
 			dot:ClearAllPoints()
 			dot:SetPoint("CENTER", line, "TOPLEFT", at[i], -40)
-			dot.ring:SetVertexColor(on and 0.95 or 0.35, on and 0.93 or 0.33, on and 0.9 or 0.29)
+			if i == lit then
+				dot.ring:SetVertexColor(0.91, 0.73, 0.14)
+			else
+				dot.ring:SetVertexColor(on and 0.95 or 0.35, on and 0.93 or 0.33, on and 0.9 or 0.29)
+			end
 			dot.hole:SetShown(not on)
 			dot.name:SetFontObject(on and "GameFontHighlightSmall" or "GameFontDisableSmall")
 			dot.yards:SetText(stops[i].key and L["%d yd"]:format(math.floor(Yards(i) + 0.5)) or "")
@@ -6645,8 +6648,17 @@ function ns.BuildWheelZoomAction(part, stack, kit, On)
 		dots[i] = dot
 	end
 	line:SetScript("OnUpdate", function()
-		local zoom = GetCameraZoom()
-		if type(zoom) == "number" then camera:SetPoint("CENTER", line, "TOPLEFT", X(math.min(zoom, Far())), -14) end
+		-- (The dot the camera is on turns gold; the dots are redone only when that changes.)
+		local zoom, now = GetCameraZoom(), nil
+		if type(zoom) == "number" then
+			for i = 1, #stops do
+				if math.abs(zoom - Yards(i)) < 0.5 then now = i break end
+			end
+		end
+		if now ~= lit then
+			lit = now
+			Lay()
+		end
 	end)
 	line.dots = dots
 	line.searchLabel = L["Stops"]

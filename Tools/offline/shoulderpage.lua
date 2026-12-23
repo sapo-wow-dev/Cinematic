@@ -114,7 +114,22 @@ do
 		local line = wzt.line
 		line:Refresh()
 		line:GetScript("OnUpdate")(line, 0.1)
-		local dot, x, cursor, show = line.dots[3], 100, GetCursorPosition, ns.WheelZoomShow -- luacheck: ignore 113
+		-- (The stop the camera is on has a gold ring: Behind at 5 yd, none at 7, First person at 0.)
+			local zoomNow, gold = GetCameraZoom, {} -- luacheck: ignore 113
+			for i, each in ipairs(line.dots) do
+				each.ring.SetVertexColor = function(_, r, g) gold[i] = r > 0.9 and r < 0.92 and g < 0.8 end
+			end
+			for _, case in ipairs({ { 5, 2 }, { 7, nil }, { 0, 1 } }) do
+				GetCameraZoom = function() return case[1] end -- luacheck: ignore 111 121
+				line:GetScript("OnUpdate")(line, 0.1)
+				local at
+				for i = 1, #line.dots do if gold[i] then at = i end end
+				Check(at == case[2], ("camera at %s yd: gold dot %s"):format(case[1], tostring(case[2])))
+				gold = {}
+			end
+			GetCameraZoom = zoomNow -- luacheck: ignore 111 121
+			line:GetScript("OnUpdate")(line, 0.1)
+			local dot, x, cursor, show = line.dots[3], 100, GetCursorPosition, ns.WheelZoomShow -- luacheck: ignore 113
 		local getCVar, shown = GetCVar, {} -- luacheck: ignore 113
 		GetCVar = function(name) return name == "cameraDistanceMaxZoomFactor" and "2.6" or getCVar(name) end -- luacheck: ignore 111 121
 		ns.WheelZoomShow = function(yards) shown[#shown + 1] = yards return yards end

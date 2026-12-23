@@ -249,8 +249,9 @@ function ns.ExportProfile(name, longForm)
 		-- 20261221: the Cameras and Visions headings on CineMode to start with: one from
 		-- before left their ticks out as on, ns.HeadersOnForImport.
 		-- 20261222: the boat cards on: one from before had none, so off,
-		-- ns.CardsOnForImport.)
-		defaultsSince = 20261223,
+		-- ns.CardsOnForImport. 20261224: Wheel Zoom's Medium and Far stops 10 and
+		-- 15 yd: one from before left them out as 12 and 22, ns.WheelStopsOldForImport.)
+		defaultsSince = 20261224,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -382,6 +383,10 @@ function ns.ReadSharedProfile(text)
 	end
 	if (tonumber(data.defaultsSince) or 0) < 20261221 and ns.HeadersOnForImport then
 		ns.HeadersOnForImport(data.settings)
+	end
+	-- (And Wheel Zoom's Medium and Far stops, 10 and 15 yd since 20261224: one from before left them out as 12 and 22.)
+	if (tonumber(data.defaultsSince) or 0) < 20261224 and ns.WheelStopsOldForImport then
+		ns.WheelStopsOldForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

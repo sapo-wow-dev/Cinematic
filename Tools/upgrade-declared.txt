@@ -221,3 +221,7 @@ NEW ON tooltipKeysMoved | marks the once-only move of a key on the old Show hidd
 
 since v2.1.72
 UPDATE controlsPageV2 | v2.1.71 left reset points out of the Controls move: a reset point with the Shoulder Cam off gets the four tab switches saved off (only where unset), so restoring it turns nothing on (cleanup v2.1.72; same OK as controlsPageV1)
+UPDATE wheelStopsOldV1 | changes nothing: Wheel Zoom's Medium and Far stops are 10 and 15 yd for new installs and resets, and saved profiles and backups get the old 12 and 22 written in where unset so they keep them
+CHANGED cardOffsetY_revived: "default" -> 0 | keeps what they see: VITALITY RESTORED sat in the middle; it now starts 15% higher for new installs and Resets, so saved settings and profiles get Move up 0 written in (the user OKd the plan 2026-12-23)
+UPDATE revivedHigherKeptV1 | the line above, live and saved profiles; reset points left so a Reset brings the higher spot; a Move up they'd picked stays
+TYPE cardOffsetY_revived: "default" -> 0.15 | the new start for new installs only; the update above holds everyone else at the middle

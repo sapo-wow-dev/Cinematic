@@ -8083,6 +8083,53 @@ STEPS[#STEPS + 1] = function()
 	ns.db.chatScenesOffV1 = true
 end
 
+-- Wheel Zoom's Action stops start at 5 / 10 / 15 yards since 2026-12-23 (the
+-- user), 5 / 12 / 22 before: Medium and Far. New installs and Resets only. The
+-- live settings hold theirs already (every default is written at login); a
+-- saved profile holds only what differed from its base, so one with Medium or
+-- Far unset gets the old yards written (where its base had them: Cinema's and
+-- the others' bases are the defaults). Backups and deleted profiles' too, not
+-- reset points. Only with Cameras loaded (the settings are its): left out,
+-- done once it's back; a new install's never. Once.
+-- Cost: once ever, one base worked out per saved profile.
+-- (db: the saved settings; Tools/offline/wheelstopsdefault.lua hands in pretend ones.)
+local WHEEL_STOPS_OLD = { wheelZoomMedium = 12, wheelZoomFar = 22 }
+function ns.WheelStopsOldForImport(settings, base)
+	if type(settings) ~= "table" then return end
+	for key, old in pairs(WHEEL_STOPS_OLD) do
+		if settings[key] == nil and ns.DEFAULTS[key] ~= nil and (base or WHEEL_STOPS_OLD)[key] == old then
+			settings[key] = old
+		end
+	end
+end
+function ns.WheelStopsOldForOld(db)
+	local function Pin(store, name)
+		local ok, base = pcall(ns.RawProfileBase, name, WHEEL_STOPS_OLD)
+		ns.WheelStopsOldForImport(store, ok and type(base) == "table" and base or nil)
+	end
+	Pin(db, db.liveProfile or db.profile)
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Pin(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+	end
+	local function PinBackups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then ns.WheelStopsOldForImport(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do PinBackups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then PinBackups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.wheelStopsOldV1 then return end
+	if not ns.newInstall then
+		if not ns.ModuleLoaded("cameras") then return end
+		ns.WheelStopsOldForOld(ns.db)
+	end
+	ns.db.wheelStopsOldV1 = true
+end
+
 -- Range Vision's colors and font are a theme's too: one who picked a theme
 -- before Range Vision came has none of them, so they started on the defaults
 -- and the theme read "(changed)" with nothing of yours changed (audit
@@ -8765,6 +8812,30 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.errorCardNoBarKeptV1 then return end
 	if not ns.newInstall then ns.ErrorCardNoBarOffForOld(ns.db) end
 	ns.db.errorCardNoBarKeptV1 = true
+end
+
+-- The Vitality restored card starts higher on the screen (2026-12-23, Cards.lua: Move up 15%).
+-- A player already here keeps the middle: Move up saved as 0 where it isn't set, in the saved
+-- settings and saved profiles; not their reset points, so a profile's Reset brings the new
+-- one. A new install gets the higher one. Once.
+-- Cost: once ever, a key in each copy.
+-- (db: the saved settings; Tools/offline/revivedhigher.lua hands in pretend ones.)
+function ns.RevivedHigherKeepForOld(db)
+	local function Keep(t)
+		if type(t) ~= "table" then return end
+		local value = t.cardOffsetY_revived
+		if value == nil or value == "default" then t.cardOffsetY_revived = 0 end
+	end
+	Keep(db)
+	for _, saved in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Keep(saved)
+		if type(saved) == "table" then Keep(saved.settings) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.revivedHigherKeptV1 then return end
+	if not ns.newInstall then ns.RevivedHigherKeepForOld(ns.db) end
+	ns.db.revivedHigherKeptV1 = true
 end
 
 -- Names' sizes in whole pixels (the Name Style page, 2026-12-18): saved Size and Line2Size shares
