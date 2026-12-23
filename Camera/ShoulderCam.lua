@@ -6849,6 +6849,9 @@ function ns.CreateShoulderCamPanel(kit)
 			title = L["Mouse Look"] },
 		{ L["Wheel"],
 			L["How far each mouse wheel notch zooms, and how smoothly."], switchId = "wheelzoom", title = L["Wheel Zoom"] },
+		-- (Follow after Wheel, 2026-12-23, the user: the Auto-run and RP Walk Cams' turn follow, FollowTurns.lua.)
+		{ L["Follow"], L["The camera holds still while you turn with a key, then glides back behind you."],
+			switchId = "followturns", title = L["Follow Turns"] },
 		stateId = "Controls/page", -- (its open tab kept apart from the Shoulder Cam page's)
 	}
 	local TURNING_TAB, HEAD_SWAY_TAB, MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB, FOLLOW_TAB = 1, 2, 3, 4, 2
@@ -6869,11 +6872,13 @@ function ns.CreateShoulderCamPanel(kit)
 		FOLLOW_TAB = FOLLOW_TAB, followTab = tabFrames[FOLLOW_TAB], tabs = tabFrames }
 	ns.controlsPage = { hosts = controlHosts, Pick = ControlPick, tabs = controlFrames, canvas = ccanvas,
 		TURNING_TAB = TURNING_TAB, HEAD_SWAY_TAB = HEAD_SWAY_TAB, MOUSE_LOOK_TAB = MOUSE_LOOK_TAB,
-		WHEEL_ZOOM_TAB = WHEEL_ZOOM_TAB }
+		WHEEL_ZOOM_TAB = WHEEL_ZOOM_TAB, FOLLOW_TURNS_TAB = 5 }
 	-- (Its tab flipped: the wheel's keys follow at once.)
 	ns.tabSwitchHooks[ns.WHEEL_ZOOM_TAB_KEY] = function() ns.ApplyShoulderCam() end
 	-- (Turning's tab flipped: its turns start or give back at once, with or without the Shoulder Cam.)
 	ns.tabSwitchHooks[TURNING_TAB_KEY] = function() ns.ApplyShoulderCam() end
+	-- (Follow's tab flipped: its row is read again at once.)
+	ns.tabSwitchHooks["tabOn:Shoulder Cam/page:followturns"] = function() if ns.FollowTurnsAsk then ns.FollowTurnsAsk() end end
 	local stack = kit.Stack(switch, "check", true)
 
 	-- Show in first (the user, 2026-12-11: "can we put the show in row at the
@@ -7542,6 +7547,7 @@ function ns.CreateShoulderCamPanel(kit)
 	if ns.BuildShoulderCalibrateTab then ns.BuildShoulderCalibrateTab(tabHosts[calibrateTab], kit) end
 	if ns.BuildShoulderMouseLookTab then ns.BuildShoulderMouseLookTab(controlHosts[MOUSE_LOOK_TAB], kit) end
 	ns.BuildShoulderWheelZoomTab(controlHosts[WHEEL_ZOOM_TAB], kit)
+	if ns.BuildFollowTurnsTab then ns.BuildFollowTurnsTab(controlHosts[5], kit) end
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()

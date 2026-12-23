@@ -877,6 +877,103 @@ Scenario("RP walk (auto-run while walking)", function(T)
 	W.Key("ToggleRun")
 end)
 
+-- Follow Turns: you turn with a key while auto-running / RP walking, the view is held, then glides back
+-- behind you. The stand-in game carries the view with your facing, so what the addon sent (cam.yaw) is the
+-- view's offset from behind you (negated: see UpdateTurnFollow). Measured per frame after you let the key go.
+local function WrapDeg(d) return (d + 180) % 360 - 180 end
+local function FollowTurn(label, camName, deg, opts)
+	opts = opts or {}
+	Scenario("follow " .. label, { maxTurn = 200, settle = 10, settings = function(db)
+		db.runOrbit, db.walkOrbit = false, false -- (the sway would move the view too: measured alone)
+		db.followTurnWait, db.followTurnSpeed = opts.wait or 0, opts.speed or 0
+		if opts.tabOff then db["tabOn:Shoulder Cam/page:followturns"] = false end
+		if opts.rule then db.followTurnAlways = false end
+	end }, function(T)
+		local W, me, cam, ns = T.W, T.me, T.cam, T.ns
+		if camName == "walk" then W.Key("ToggleRun") me.walkMode = true end
+		W.AutoRun(true)
+		W.Run(14) -- (the travel camera starts, calm after the last turn)
+		local samples, prev = {}, W.AfterTick
+		W.AfterTick = function()
+			prev()
+			samples[#samples + 1] = { t = W.now, off = WrapDeg(-cam.yaw), v = cam.yawRate * (tonumber(W.cvars.cameraYawMoveSpeed) or 0) }
+		end
+		local rate = opts.rate or 120 -- (a key turn, deg/s)
+		local turns = opts.weave or { deg }
+		local releaseAt
+		for _, d in ipairs(turns) do
+			local k = d > 0 and "TurnLeft" or "TurnRight"
+			W.Key(k .. "Start")
+			local frames = math.floor(math.abs(d) / rate / W.TICK + 0.5)
+			for _ = 1, frames do
+				me.facing = me.facing + (d > 0 and 1 or -1) * rate * W.TICK
+				W.Tick()
+			end
+			W.Key(k .. "Stop")
+			releaseAt = W.now
+			if opts.weave then W.Run(0.25) end
+		end
+		W.Run(((opts.speed or 0) < 0 or (opts.wait or 0) > 0) and 40 or 16)
+		local db = ns.db
+		local waitBy = 1.25 ^ (opts.wait or 0)
+		local base = camName == "walk" and db.walkGlideDelay or db.runGlideDelay
+		local expect = base * waitBy
+		-- measure from the last release
+		local startI
+		for i, s in ipairs(samples) do if s.t >= releaseAt then startI = i break end end
+		local startOff = samples[startI].off
+		if opts.expectOff then
+			local moved = 0
+			for _, s2 in ipairs(samples) do moved = math.max(moved, math.abs(s2.v)) end
+			T.Expect(moved == 0, ("ours turned the view (%.0f deg/s) though Follow Turns is off here"):format(moved))
+			T.notes[#T.notes + 1] = ("off here: ours sent no turn (peak %.0f deg/s)"):format(moved)
+			return
+		end
+		local began, peak, maxJump, flip, settled = nil, 0, 0, 0, nil
+		local sign = startOff >= 0 and 1 or -1
+		local lastV
+		for i = startI + 5, #samples do -- (the hold's own counter-turn runs out in a frame or two)
+			local s = samples[i]
+			if not began and math.abs(s.v) > 1 then began = s.t - releaseAt end
+			if began then
+				peak = math.max(peak, math.abs(s.v))
+				if lastV then maxJump = math.max(maxJump, math.abs(s.v - lastV)) end
+				flip = math.min(flip, s.off * sign)
+				if not settled and math.abs(s.off) < 1.0 then settled = s.t - releaseAt end
+			end
+			lastV = s.v
+		end
+		local final = samples[#samples].off
+		T.notes[#T.notes + 1] = ("held %.0f deg off; glide began %.2fs after release (camera delay %.2f x%.2f = %.2f); peak %.0f deg/s; biggest frame jump %.1f deg/s; overshoot %.1f deg; settled %s; ends %.2f deg off")
+			:format(startOff, began or -1, base, waitBy, expect, peak, maxJump, -flip, settled and ("%.1fs"):format(settled) or "never", final)
+		T.Expect(began, "the view never glided back")
+		if began and not opts.weave then
+			T.Expect(math.abs(began - expect) < 0.45, ("glide began %.2fs after release, wanted about %.2fs"):format(began, expect))
+		end
+		T.Expect(-flip < 1.0, ("swung past behind you by %.1f deg"):format(-flip))
+		T.Expect(maxJump < 0.2 * peak + 2, ("a jump of %.1f deg/s in one frame, peak %.0f (not eased)"):format(maxJump, peak))
+		T.Expect(settled and settled < 30, "did not settle behind you")
+		T.Expect(math.abs(final) < 1.0, ("ended %.2f deg off"):format(final))
+		T.Expect(cam.yawRate == 0, "still turning at the end")
+	end)
+end
+for _, c in ipairs({ "run", "walk" }) do
+	FollowTurn(c .. " nudge 15", c, 15)
+	FollowTurn(c .. " corner 90", c, 90)
+	FollowTurn(c .. " uturn 180", c, 180)
+	FollowTurn(c .. " right corner 90", c, -90)
+	FollowTurn(c .. " weave", c, 40, { weave = { 40, -50, 30, -20 } })
+	FollowTurn(c .. " wait -5 corner", c, 90, { wait = -5 })
+	FollowTurn(c .. " wait +5 corner", c, 90, { wait = 5 })
+	FollowTurn(c .. " speed -5 corner", c, 90, { speed = -5 })
+	FollowTurn(c .. " speed +5 corner", c, 90, { speed = 5, jump = 20 })
+	FollowTurn(c .. " tab off", c, 90, { tabOff = true, expectOff = true })
+	FollowTurn(c .. " uturn 135", c, 135)
+	FollowTurn(c .. " uturn speed -5", c, 180, { speed = -5 })
+	FollowTurn(c .. " uturn speed +5", c, 180, { speed = 5 })
+	FollowTurn(c .. " uturn slow key", c, 180, { rate = 60 })
+end
+
 Scenario("sit / stand flapping", { maxStarts = 14 }, function(T)
 	local W = T.W
 	for _ = 1, 6 do

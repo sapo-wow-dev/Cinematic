@@ -26502,6 +26502,8 @@ local KEYBINDS = {
 		tip = L["Turns the Shoulder Cam on or off (its Enable Page switch)."] },
 	{ action = "CINEMATIC_MOUSELOOK", show = function() return ns.ModuleLoaded("cameras") end, label = L["Mouse Look on and off"],
 		tip = L["Hides the cursor and turns the camera with the mouse, with no button held (Shoulder Cam, Mouse Look tab)."] },
+	{ action = "CINEMATIC_FOLLOWTURNS", show = function() return ns.ModuleLoaded("cameras") end, label = L["Follow Turns on and off"],
+		tip = L["The Auto-run Cam and the RP Walk Cam hold the view while you turn, then glide back behind you (Controls, Follow tab)."] },
 	{ action = "CINEMATIC_STOPCAM", show = function() return ns.ModuleLoaded("cameras") end, label = L["Stop the camera"],
 		tip = L["Stops whichever of Cinematic's cameras is running now, however it started."] },
 }

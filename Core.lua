@@ -141,6 +141,7 @@ local function SetBindingNames()
 	BINDING_NAME_CINEMATIC_SHOWTOOLTIPS = L["Show or hide tooltips (old key)"]
 	BINDING_NAME_CINEMATIC_HIDECURSOR = L["Hide Cursor till moves"]
 	BINDING_NAME_CINEMATIC_MOUSELOOK = L["Mouse Look on and off"]
+	BINDING_NAME_CINEMATIC_FOLLOWTURNS = L["Follow Turns on and off"]
 	BINDING_NAME_CINEMATIC_RELOAD = L["Reload the UI"]
 	BINDING_NAME_CINEMATIC_TOGGLESETTINGS = L["Toggle settings"]
 	BINDING_NAME_CINEMATIC_KEYMAP = L["Keyboard map (hold, or tap to keep it up)"]

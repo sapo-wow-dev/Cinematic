@@ -615,9 +615,15 @@ function MovingCamera(cam)
 	local glide = FOLLOW_OF[cam]
 	-- (Steering a lot: 12 degrees lower, auto-run's no lower than its Lowest
 	-- tilt, and 1.5 yards closer, as the cameras did before scripts.)
-	local follow = On(Set(S("follow", { after = Db(cam .. "GlideDelay", cam == "run" and 0.5 or 1.5), lazy = glide.lazy,
-		top = glide.top, accel = glide.accel, corners = glide.corners, lower = 12, closer = 1.5,
-		floor = cam == "run" and Db("runOrbitPitchFloor", 10) or 45 }), cam .. "SwingBehind", cam .. "GlideDelay",
+	-- (Follow Turns' Wait and Speed steps and its steering tick, FollowTurns.lua: 1 each at their middle. This
+	-- camera's step runs only while the tab and its Show in row say so, STEP.follow: by the script's id.)
+	local waitBy, speedBy = 1, 1
+	if ns.FollowTurnsFactors then waitBy, speedBy = ns.FollowTurnsFactors() end
+	local step = S("follow", { after = Db(cam .. "GlideDelay", cam == "run" and 0.5 or 1.5) * waitBy,
+		lazy = glide.lazy / speedBy, top = glide.top * speedBy, accel = glide.accel * speedBy, corners = glide.corners,
+		steer = (not ns.FollowTurnsSteer or ns.FollowTurnsSteer()) and "yes" or "no", lower = 12, closer = 1.5,
+		floor = cam == "run" and Db("runOrbitPitchFloor", 10) or 45 })
+	local follow = On(Set(step, cam .. "SwingBehind", cam .. "GlideDelay",
 		cam == "run" and "runOrbitPitchFloor" or nil), Switch(cam .. "SwingBehind"))
 	return {
 		steps = { S("together", { steps = { OpeningSways(cam .. "Orbit", SwayLoop(cam .. "Orbit", 0)), ZoomGroup(cam .. "Zoom"),
@@ -1978,6 +1984,9 @@ local FOLLOW_SMOOTH = 0.08    -- seconds of smoothing on your turn speed's jitte
 local FOLLOW_JUMP = 15        -- degrees a second: bigger changes are followed at once
 local FOLLOW_DONE = 0.5       -- degrees: close enough to behind you
 local FOLLOW_BRAKE = 0.8      -- share of the full stopping speed allowed (some slack)
+local FOLLOW_LAG = 0.08      -- seconds the camera runs on at its last speed (Camera.lua's GLIDE_LAG)
+local FOLLOW_TOP_CAP = 180   -- degrees a second, whatever Speed says
+local FOLLOW_TAIL_SECS, FOLLOW_TAIL_DEG = 3, 6 -- the last few degrees close within a few seconds
 local FOLLOW_BURST, FOLLOW_BURST_SECS = 3, 4 -- turns started within these seconds: steering
 local FOLLOW_STEER_AFTER, FOLLOW_STEER_BOOST = 0.3, 1.5 -- steering: glide after this at most, this much quicker
 local FOLLOW_SMALL, FOLLOW_PER, FOLLOW_BOOST_MAX, FOLLOW_GENTLE = 15, 50, 1.5, 0.5 -- corners (Camera.lua's TURN_SIZE_*)
@@ -2115,9 +2124,12 @@ local function FollowFrame(step, dt)
 				or 1 + math.min(FOLLOW_BOOST_MAX, (size - FOLLOW_SMALL) / FOLLOW_PER)
 			lazy, top, accel = lazy / boost, top * boost, accel * boost
 		end
+		top = math.min(top, FOLLOW_TOP_CAP)
 		local target = math.max(-top, math.min(top, -f.offset / lazy))
+		local floor = math.min(math.abs(f.offset), FOLLOW_TAIL_DEG) / FOLLOW_TAIL_SECS
+		if math.abs(target) < floor then target = f.offset > 0 and -floor or floor end
 		-- (Always room to stop: no faster than it can brake in the distance left.)
-		local brake = math.sqrt(2 * accel * math.abs(f.offset)) * FOLLOW_BRAKE
+		local brake = math.sqrt(2 * accel * math.max(0, math.abs(f.offset) - math.abs(f.glide) * FOLLOW_LAG)) * FOLLOW_BRAKE
 		target = math.max(-brake, math.min(brake, target))
 		local stepBy = accel * dt
 		f.glide = f.glide + math.max(-stepBy, math.min(stepBy, target - f.glide))
@@ -2712,7 +2724,16 @@ function STEP.follow(step)
 	if follower.carry then follower.carry = nil else StopFollow() end
 	local lower, closer = step.lower or 0, step.closer or 0
 	while true do
-		FollowFrame(step, run.dt or 0)
+		-- (The built-in Auto-run and RP Walk cameras' step: held off while Follow Turns' tab is off or
+		-- its Show in row leaves the place out, FollowTurns.lua: the view turns with you, as without it.
+		-- A copy of them with your own numbers has its own id: it follows as you set it.)
+		local id = run and run.script and run.script.id
+		if (id == "walk" or id == "run") and ns.FollowTurnsOn and not ns.FollowTurnsOn() then
+			if follower.took or follower.lastFacing then StopFollow() end
+			follower.steering = false
+		else
+			FollowFrame(step, run.dt or 0)
+		end
 		-- Steering a lot (Steering on): lower by Lower (Lowest tilt at most) and
 		-- Closer yards inside your distance, as the auto-run camera did. Set off
 		-- at once, over STEER_SECS (not waiting for the sway's next height or

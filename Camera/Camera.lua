@@ -2494,6 +2494,9 @@ local TURN_FOLLOW_MAX = 40    -- degrees per second, at most
 local TURN_FOLLOW_ACCEL = 30  -- degrees per second per second: eases the glide in and out
 local TURN_FOLLOW_DONE = 0.5  -- degrees: close enough to behind
 local GLIDE_BRAKE_MARGIN = 0.8 -- share of the full stopping speed allowed (some slack)
+local GLIDE_LAG = 0.08 -- seconds the camera runs on at its last speed (the view's speed changes only so often): braked for sooner
+local GLIDE_TOP_CAP = 180 -- degrees a second, whatever Speed says: faster reads as a whip
+local GLIDE_TAIL_SECS, GLIDE_TAIL_DEG = 3, 6 -- the last few degrees close within a few seconds, however slow the glide
 -- While gliding, the game's own camera follow is off so the two don't fight.
 local TURN_FOLLOW_CVARS = ns.CVarSet("Follow off: turn glide", "camera follow off while gliding behind you",
 	{ values = { cameraSmoothStyle = "0" } })
@@ -3922,7 +3925,8 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	while turnStarts[1] and now - turnStarts[1] > TURN_BURST_WINDOW do
 		table.remove(turnStarts, 1)
 	end
-	local steering = #turnStarts >= TURN_BURST_COUNT
+	-- (Quicker while steering a lot: Follow Turns' tick, FollowTurns.lua, on to start.)
+	local steering = #turnStarts >= TURN_BURST_COUNT and (not ns.FollowTurnsSteer or ns.FollowTurnsSteer())
 	steeringNow = steering -- (the auto-run zoom pulls in while you steer a lot)
 
 	-- RP walk turn follow: while you turn, the camera is turned back by the
@@ -3932,7 +3936,9 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	-- from your facing (degrees, left positive); yawExtra is the speed added.
 	yawExtra = 0
 	local testing = now < (ns.turnTestUntil or 0) -- /cine turnhold
-	local follow = ((travel and cinematic and ns.db[T.swing]) or testing) and not IsMouseOnCamera()
+	-- (Follow Turns' tab and Show in row too, FollowTurns.lua: asked only while a travel camera follows.)
+	local follow = ((travel and cinematic and ns.db[T.swing] and (not ns.FollowTurnsOn or ns.FollowTurnsOn())) or testing)
+		and not IsMouseOnCamera()
 		and not InCombatLockdown()
 		and not ns.mouseSteering -- (mouselook keeps the camera behind you)
 	-- Only arm once you've stopped turning for a moment: catching a turn that's
@@ -3948,6 +3954,10 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		follow = false -- lining up behind you: camera follow already handles turns
 	end
 	local glideDelay = T and ns.db[T.delay] or ns.db.walkGlideDelay
+	-- (Follow Turns' Wait and Speed steps: 1 each at their middle, FollowTurns.lua.)
+	local waitBy, speedBy = 1, 1
+	if ns.FollowTurnsFactors then waitBy, speedBy = ns.FollowTurnsFactors() end
+	glideDelay = glideDelay * waitBy
 	if steering then
 		-- Actively steering: get back behind you sooner than usual.
 		glideDelay = math.min(glideDelay, STEER_GLIDE_DELAY)
@@ -3979,6 +3989,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 			local glide = T and T.glide
 			local lazy, top, accel = glide and glide[1] or TURN_FOLLOW_TIME,
 				glide and glide[2] or TURN_FOLLOW_MAX, glide and glide[3] or TURN_FOLLOW_ACCEL
+			lazy, top, accel = lazy / speedBy, top * speedBy, accel * speedBy
 			if steering then -- ...and catch up quicker
 				lazy, top, accel = lazy / STEER_GLIDE_BOOST, top * STEER_GLIDE_BOOST, accel * STEER_GLIDE_BOOST
 			end
@@ -3995,12 +4006,15 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 				end
 				lazy, top, accel = lazy / boost, top * boost, accel * boost
 			end
+			top = math.min(top, GLIDE_TOP_CAP)
 			local target = -turnOffset / lazy
 			target = math.max(-top, math.min(top, target))
+			local floor = math.min(math.abs(turnOffset), GLIDE_TAIL_DEG) / GLIDE_TAIL_SECS
+			if math.abs(target) < floor then target = turnOffset > 0 and -floor or floor end
 			-- Always leave room to stop: no faster than it can brake from in the
 			-- distance left (a big, fast turn would otherwise slide past behind
 			-- you and swing back).
-			local brakeLimit = math.sqrt(2 * accel * math.abs(turnOffset)) * GLIDE_BRAKE_MARGIN
+			local brakeLimit = math.sqrt(2 * accel * math.max(0, math.abs(turnOffset) - math.abs(turnGlide) * GLIDE_LAG)) * GLIDE_BRAKE_MARGIN
 			target = math.max(-brakeLimit, math.min(brakeLimit, target))
 			local step = accel * elapsed
 			turnGlide = turnGlide + math.max(-step, math.min(step, target - turnGlide))

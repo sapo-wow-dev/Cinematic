@@ -639,7 +639,8 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 				{ L["Turning"], ns.TURNING_TAB_KEY, 1, "Interface\\Icons\\Ability_Hunter_Pathfinding" },
 				{ L["Head Sway"], ns.HEAD_SWAY_TAB_KEY, 2, "Interface\\Icons\\Spell_Nature_Earthquake" },
 				{ L["Mouse Look"], ns.MOUSE_LOOK_TAB_KEY, 3, "Interface\\Icons\\INV_Misc_Eye_01" },
-				{ L["Wheel Zoom"], ns.WHEEL_ZOOM_TAB_KEY, 4, "Interface\\Icons\\INV_Misc_Spyglass_01" } }) do
+				{ L["Wheel Zoom"], ns.WHEEL_ZOOM_TAB_KEY, 4, "Interface\\Icons\\INV_Misc_Spyglass_01" },
+				{ L["Follow Turns"], ns.FOLLOW_TURNS_TAB_KEY, 5, "Interface\\Icons\\Ability_Hunter_Pathfinding" } }) do
 				local key = control[2]
 				if key then
 					local value = db[key]
@@ -654,7 +655,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 					tile.key = key
 				end
 			end
-			y = y + Rows(4)
+			y = y + Rows(5)
 		end
 		for i = tails + 1, #tailTiles do tailTiles[i]:Hide() end
 		for i = used + 1, #tiles do tiles[i]:Hide() end
