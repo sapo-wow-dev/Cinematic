@@ -3,7 +3,7 @@ the interface art export (never copied into the repo): the template
 Tools/crafting-professions-mock.html has no art; this writes
 Tools/style-lab/out/crafting-professions-mock.html (out/ is git-ignored) with
 the textures and the scene screenshot embedded. Run: python -I Tools/crafting-mock-build.py"""
-import base64, io, os, sys
+import base64, io, os, struct, sys
 from PIL import Image
 B = r"C:\Program Files (x86)\World of Warcraft\_forever_\BlizzardInterfaceArt\Interface"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +28,27 @@ def main():
             if bright > .02:
                 runes.append(uri(g.resize((64, 64))))
     out["runes"] = runes
+    # more of the game's art: crops of four sheets (BLP encoding 3 = raw BGRA, which Pillow can't open)
+    def raw(rel):
+        d = open(os.path.join(B, *rel.split("/")), "rb").read()
+        w, h = struct.unpack("<II", d[12:20]); o = struct.unpack("<I", d[20:24])[0]
+        return Image.frombytes("RGBA", (w, h), d[o:o + w * h * 4], "raw", "BGRA")
+    def feather(im):  # soft round edge so a crop out of a busy sheet has no hard border
+        from PIL import ImageDraw, ImageFilter
+        m = Image.new("L", im.size, 0); ImageDraw.Draw(m).ellipse((im.width * .12, im.height * .12, im.width * .88, im.height * .88), fill=255)
+        m = m.filter(ImageFilter.GaussianBlur(im.width * .09)); im = im.copy(); im.putalpha(Image.composite(im.split()[3], Image.new("L", im.size, 0), m)); return im
+    swirl = Image.open(os.path.join(B, "Animations", "PowerSwirlAnimation.BLP")).convert("RGBA")
+    gear = raw("Professions/ProfessionsFXGearAugmentation.BLP")
+    cast = Image.open(os.path.join(B, "CastingBar", "UICastingBarFX.BLP")).convert("RGBA")
+    dust = Image.open(os.path.join(B, "Azerite", "AzeriteCenterBGParticles.BLP")).convert("RGBA")
+    out["spiral"] = uri(swirl.crop((145, 140, 275, 255)))
+    out["soft"] = uri(swirl.crop((15, 165, 120, 270)))
+    out["smokeA"] = uri(feather(gear.crop((255, 480, 420, 650))))
+    out["smokeB"] = uri(feather(gear.crop((205, 640, 385, 815))))
+    out["wispA"] = uri(cast.crop((300, 245, 480, 405)))
+    out["wispB"] = uri(cast.crop((5, 265, 480, 460)))
+    out["wispC"] = uri(cast.crop((60, 395, 225, 485)))
+    out["dust"] = uri(dust)
     scene = open(os.path.join(ROOT, "Tools", "features", "img", "crafting-scene.webp"), "rb").read()
     scene_uri = "data:image/webp;base64," + base64.b64encode(scene).decode()
     import json

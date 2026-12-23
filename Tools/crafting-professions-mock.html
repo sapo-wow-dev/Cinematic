@@ -27,6 +27,7 @@
   <label>Craft length <input type="range" id="len" min="2" max="10" value="5"><span id="lenv">5 s</span></label>
   <label>Strength <input type="range" id="str" min="20" max="100" value="80"><span id="strv">80%</span></label>
   <label><input type="checkbox" id="dots"> Show the hands spot</label>
+  <label><input type="checkbox" id="newart" checked> Newer game art (spirals, smoke, wisps, dust)</label>
   <button class="go" id="play">Play all</button>
   <button id="cancel">Play all, cancel at 60%</button>
   <span style="color:#778">click one tile to replay it</span>
@@ -34,7 +35,7 @@
 <div class="grid" id="grid"></div>
 <div class="notes">
   <b>Textures.</b> Sparkles, bursts and rings are the game's own additive textures (Cooldown star4, starburst and ping4); rune glyphs are from the artifact rune sheet. They are tinted in code and drawn additively, which is how the game draws them.
-  Steam, bubbles, cloth and the stitch line are plain drawing: the game has no texture for them.<br>
+  The newer art: spirals and soft stars (Animations PowerSwirlAnimation), smoke puffs (Professions ProfessionsFXGearAugmentation), cloth and steam wisps (CastingBar UICastingBarFX) and gold dust (Azerite AzeriteCenterBGParticles). Bubbles, crosses and the stitch line are still plain drawing.<br>
   <b>Not in this mock:</b> the game's real spell-effect models (untested). This is a 2D sketch of the idea, not the game's drawing.
 </div>
 <script>
@@ -46,7 +47,10 @@ const HX=.5,HY=.57; // the hands
 // textures: loaded once, tinted copies cached
 const IMG={},TINT={};
 function load(k,src){const i=new Image();i.src=src;IMG[k]=i}
-for(const k of ['star','burst','ping'])if(TEX[k])load(k,TEX[k]);
+for(const k of ['star','burst','ping','spiral','soft','smokeA','smokeB','wispA','wispB','wispC','dust'])if(TEX[k])load(k,TEX[k]);
+const NA=()=>{const e=document.getElementById('newart');return !e||e.checked}; // the newer art on/off, to compare
+// a texture drawn at its own shape: w is the width, the height follows
+function stampW(c,k,col,x,y,w,a,rot){const t=tex(k,col);if(!t||a<=0)return;const hh=w*t.height/t.width;c.save();c.globalAlpha=clamp(a);c.translate(x,y);if(rot)c.rotate(rot);c.drawImage(t,-w/2,-hh/2,w,hh);c.restore()}
 (TEX.runes||[]).forEach((s,i)=>load('rune'+i,s));
 const NR=(TEX.runes||[]).length;
 function tex(k,col){ // col 'r,g,b'; white-ish additive art times the colour
@@ -67,6 +71,7 @@ function ringTex(c,col,x,y,w,a,squash){const t=tex('ping',col);if(!t||a<=0)retur
 const LOOKS=[
 {name:'Alchemy',col:'150,240,106',note:'Bubbles rise, textured rings spread out of the hands',
  draw(c,w,h,t,s){const x=HX*w,y=HY*h,col=this.col;glow(c,x,y,w*.2,'rgba(140,240,106,A)',.3*s.a*(.8+.2*Math.sin(t*5)));
+  if(NA()){stamp(c,'spiral',col,x,y-h*.02,w*.2,s.a*.7,t*1.4);stamp(c,'spiral','200,255,170',x,y-h*.02,w*.12,s.a*.5,-t*2.1)}
   for(let k=0;k<4;k++){const ph=((t*.45+k/4)%1);ringTex(c,col,x,y+h*.02,w*(.08+ph*.5),s.a*(1-ph)*1.2,.4)}
   for(let i=0;i<26;i++){const life=2.2,ph=((t/life)+hash(i))%1,cyc=Math.floor(t/life+hash(i));const bx=x+(hash(i*3+cyc)-.5)*w*.16+Math.sin(ph*9+i)*w*.02,by=y-ph*h*.34;
    const r=w*(.006+.012*hash(i+9)),al=s.a*Math.sin(ph*Math.PI);c.fillStyle=`rgba(150,240,110,${al*.3})`;c.strokeStyle=`rgba(220,255,200,${al*.8})`;c.lineWidth=1;c.beginPath();c.arc(bx,by,r,0,7);c.fill();c.stroke()}},
@@ -74,13 +79,15 @@ const LOOKS=[
 {name:'Cooking',col:'255,170,80',note:'Steam wisps drift up, warm glow, ember sparkles',
  draw(c,w,h,t,s){const x=HX*w,y=HY*h;glow(c,x,y+h*.02,w*.22,'rgba(255,150,60,A)',.4*s.a*(.85+.15*Math.sin(t*9)));
   for(let i=0;i<18;i++){const life=3,ph=((t/life)+hash(i))%1,cyc=Math.floor(t/life+hash(i));const sx=x+(hash(i*5+cyc)-.5)*w*.1+Math.sin(ph*5+i)*w*.04*ph,sy=y-ph*h*.38;
-   glow(c,sx,sy,w*(.03+.06*ph),'rgba(235,235,230,A)',s.a*.22*Math.sin(ph*Math.PI))}
+   if(NA()){if(i<9)stamp(c,i%2?'smokeA':'smokeB','235,235,225',sx,sy,w*(.07+.1*ph),s.a*.4*Math.sin(ph*Math.PI),hash(i)*6+ph);else stampW(c,['wispA','wispB','wispC'][i%3],'235,235,225',sx,sy,w*(.05+.05*ph),s.a*.3*Math.sin(ph*Math.PI),-.6+Math.sin(ph*4+i)*.5)}
+   else glow(c,sx,sy,w*(.03+.06*ph),'rgba(235,235,230,A)',s.a*.22*Math.sin(ph*Math.PI))}
   for(let i=0;i<12;i++){const life=1.5,ph=((t/life)+hash(i+40))%1,cyc=Math.floor(t/life+hash(i+40));
    stamp(c,'star','255,170,70',x+(hash(i+cyc*7)-.5)*w*.12+Math.sin(ph*6+i)*6,y-ph*h*.22,w*.035*(1-ph*.5),s.a*(1-ph)*(.5+.5*Math.sin(t*20+i)))}},
  end:'255,170,80'},
 {name:'Blacksmithing',col:'255,140,60',note:'A burst on every strike, sparks fly out with star heads',
  draw(c,w,h,t,s){const x=HX*w,y=HY*h,beat=.85,n=Math.floor(t/beat);glow(c,x,y,w*.2,'rgba(255,90,40,A)',.25*s.a);
   for(let b=Math.max(0,n-1);b<=n;b++){const age=t-b*beat;if(age<0||age>.9)continue;
+   if(NA()&&age<.5)stampW(c,'dust','255,215,150',x,y-h*.04,w*.3,Math.min(1,(1-age/.5)*s.a*1.6),0);
    if(age<.35){stamp(c,'burst','255,200,120',x,y,w*(.12+age*.7),(1-age/.35)*s.a,hash(b)*6);stamp(c,'star','255,240,210',x,y,w*.22*(1-age/.35),(1-age/.35)*s.a)}
    for(let i=0;i<20;i++){const ang=-Math.PI/2+(hash(i+b*31)-.5)*2.6,sp=w*(.25+.4*hash(i+b*7)),px=x+Math.cos(ang)*sp*age,py=y+Math.sin(ang)*sp*age+w*.7*age*age;
     const al=s.a*(1-age/.9);c.strokeStyle=`rgba(255,${150+hash(i)*90|0},60,${al})`;c.lineWidth=1.4;c.beginPath();c.moveTo(px,py);c.lineTo(px-Math.cos(ang)*6,py-Math.sin(ang)*6+3);c.stroke();stamp(c,'star','255,200,110',px,py,w*.022,al)}}},
@@ -90,16 +97,18 @@ const LOOKS=[
   ringTex(c,col,x,fy,rx*2.1,s.a*.9,.32);ringTex(c,col,x,fy,rx*1.55,s.a*.6,.32);
   const N=Math.min(10,NR||10);for(let i=0;i<N;i++){const a=i/N*6.283+t*.6;stampRune(c,i,col,x+Math.cos(a)*rx*.9,fy+Math.sin(a)*ry*.9,w*.07,s.a*(.6+.4*Math.sin(t*3+i)),0)}
   const y=HY*h;glow(c,x,y,w*.15,'rgba(170,110,255,A)',.3*s.a);
+  if(NA()){stamp(c,'spiral',col,x,y-h*.03,w*.2,s.a*.8,t*1.1);stamp(c,'spiral','230,200,255',x,y-h*.03,w*.11,s.a*.6,-t*1.9);stamp(c,'soft','230,200,255',x,y-h*.03,w*.08*(.8+.2*Math.sin(t*4)),s.a*.8)}
   for(let i=0;i<16;i++){const life=2.6,ph=((t/life)+hash(i))%1,a=t*2+i,rr=rx*(1-ph)*.9;stamp(c,'star','210,170,255',x+Math.cos(a)*rr,fy-ph*(fy-y+h*.1)+Math.sin(a)*rr*.3,w*.03,s.a*Math.sin(ph*Math.PI))}},
  end:'190,140,255'},
 {name:'Jewelcrafting',col:'255,255,255',note:'Facet glints (the game star) twinkle in gem colors',
  draw(c,w,h,t,s){const x=HX*w,y=HY*h,cols=['255,90,120','90,200,255','120,255,160','255,230,110'];glow(c,x,y,w*.14,'rgba(255,255,255,A)',.16*s.a);
   for(let i=0;i<14;i++){const life=1.1,ph=((t/life)+hash(i))%1,cyc=Math.floor(t/life+hash(i));const gx=x+(hash(i*3+cyc)-.5)*w*.34,gy=y+(hash(i*5+cyc)-.5)*h*.24-h*.04,sz=w*.09*Math.sin(ph*Math.PI)*(.6+.8*hash(i+2));
-   stamp(c,'star',cols[(i+cyc)%4],gx,gy,sz,s.a,ph*1.5)}},
+   stamp(c,NA()?'soft':'star',cols[(i+cyc)%4],gx,gy,NA()?sz*1.3:sz,s.a,NA()?0:ph*1.5);if(NA())stamp(c,'star','255,255,255',gx,gy,sz*.45,s.a*.8,ph*1.5)}},
  end:'255,240,200'},
 {name:'Engineering',col:'130,210,255',note:'A blueprint dial of textured rings, weld flashes with the game star',
  draw(c,w,h,t,s){const x=HX*w,y=(HY-.03)*h,R=w*.13*(.75+.25*s.a),col=this.col;glow(c,x,y,w*.16,'rgba(110,190,255,A)',.14*s.a);
   ringTex(c,col,x,y,R*2.6,s.a*.9,.62);ringTex(c,col,x,y,R*1.8,s.a*.7,.62);
+  if(NA()){c.save();c.translate(x,y);c.scale(1,.62);stamp(c,'spiral','150,215,255',0,0,R*1.5,s.a*.7,t*.9);c.restore()}
   c.save();c.translate(x,y);c.scale(1,.62);for(let k=0;k<2;k++){const r=R*(1.05-k*.45),dir=k?-1:1;c.save();c.rotate(t*.7*dir+k);c.strokeStyle=`rgba(140,210,255,${s.a*.8})`;c.lineWidth=1.4;c.setLineDash(k?[3,5]:[14,6,2,6]);c.beginPath();c.arc(0,0,r,0,7);c.stroke();c.restore()}
   c.setLineDash([]);c.strokeStyle=`rgba(190,235,255,${s.a*.7})`;for(let i=0;i<24;i++){const a=i/24*6.283+t*.35,r0=R*1.2,r1=R*(i%6?1.27:1.38);c.beginPath();c.moveTo(Math.cos(a)*r0,Math.sin(a)*r0);c.lineTo(Math.cos(a)*r1,Math.sin(a)*r1);c.stroke()}c.restore();
   const b=Math.floor(t*9);if(hash(b)>.55){const f=1-((t*9)%1),fx=x+(hash(b+3)-.5)*R*.9,fy=y+(hash(b+4)-.5)*R*.4;stamp(c,'star','235,248,255',fx,fy,w*.16*f+4,f*s.a,hash(b)*3);stamp(c,'burst','200,235,255',fx,fy,w*.1*(1.4-f),f*s.a*.7)}},
@@ -108,11 +117,13 @@ const LOOKS=[
  draw(c,w,h,t,s){const x=HX*w,y=(HY-.1)*h,col=this.col;glow(c,x,y+h*.08,w*.16,'rgba(255,210,110,A)',.18*s.a);
   const N=Math.max(4,Math.min(8,NR||8));for(let i=0;i<N;i++){const born=i*.55,age=t-born;if(age<0)continue;const a=-Math.PI*.95+i/(N-1)*Math.PI*.9,px=x+Math.cos(a)*w*.2,py=y+Math.sin(a)*h*.14+h*.05;
    const pop=clamp(age/.5),flick=.75+.25*Math.sin(t*5+i);stampRune(c,i,col,px,py-pop*h*.02,w*.1*(.6+.4*ease(pop)),s.a*flick*ease(pop),0);stamp(c,'star','255,240,170',px,py-pop*h*.02,w*.07*(1-pop)+1,s.a*(1-pop))}
-  for(let i=0;i<5;i++){const life=1.8,ph=((t/life)+hash(i))%1;c.fillStyle=`rgba(255,215,120,${s.a*(1-ph)*.7})`;c.beginPath();c.arc(x+(hash(i)-.5)*w*.12,y+h*.1+ph*h*.1,2,0,7);c.fill()}},
+  if(NA()){const ph=(t*.25)%1;stampW(c,'dust',col,x,y+h*.04-ph*h*.1,w*.1,s.a*.9*Math.sin(ph*Math.PI),0);stampW(c,'dust',col,x+w*.1,y+h*.06-((ph+.5)%1)*h*.1,w*.1,s.a*.9*Math.sin(((ph+.5)%1)*Math.PI),0);stampW(c,'dust',col,x-w*.1,y+h*.06-((ph+.3)%1)*h*.1,w*.1,s.a*.9*Math.sin(((ph+.3)%1)*Math.PI),0)}
+  else for(let i=0;i<5;i++){const life=1.8,ph=((t/life)+hash(i))%1;c.fillStyle=`rgba(255,215,120,${s.a*(1-ph)*.7})`;c.beginPath();c.arc(x+(hash(i)-.5)*w*.12,y+h*.1+ph*h*.1,2,0,7);c.fill()}},
  end:'255,215,120'},
 {name:'Tailoring',col:'255,200,150',note:'A stitch line sews itself over soft cloth; the needle glints (game star)',
  draw(c,w,h,t,s){const x=HX*w,y=HY*h;
-  for(let k=0;k<4;k++){const ph=((t*.18+k/4)%1),by=y-h*.02-ph*h*.3;c.fillStyle=`rgba(${k%2?'255,170,200':'170,225,215'},${s.a*.16*Math.sin(ph*Math.PI)})`;c.beginPath();c.moveTo(x-w*.14,by);
+  if(NA())for(let k=0;k<4;k++){const ph=((t*.16+k/4)%1),cl=k%2?'255,170,200':'170,225,215';stampW(c,['wispB','wispA','wispC','wispB'][k],cl,x+Math.sin(t*.8+k*2)*w*.02,y-h*.02-ph*h*.26,w*.3,s.a*.5*Math.sin(ph*Math.PI),(k%2?.08:-.08)+Math.sin(t*1.1+k)*.05)}
+  else for(let k=0;k<4;k++){const ph=((t*.18+k/4)%1),by=y-h*.02-ph*h*.3;c.fillStyle=`rgba(${k%2?'255,170,200':'170,225,215'},${s.a*.16*Math.sin(ph*Math.PI)})`;c.beginPath();c.moveTo(x-w*.14,by);
    for(let i=0;i<=20;i++){const u=i/20;c.lineTo(x-w*.14+u*w*.28,by+Math.sin(u*6+t*1.3+k)*h*.012)}for(let i=20;i>=0;i--){const u=i/20;c.lineTo(x-w*.14+u*w*.28,by+h*.035+Math.sin(u*6+t*1.3+k+1)*h*.012)}c.fill()}
   const prog=clamp(t/Math.max(1,s.len*.85)),n=36,seg=Math.floor(n*prog);c.lineCap='round';
   const pt=i=>{const u=i/n;return [x-w*.15+u*w*.3,y-h*.07+Math.sin(u*6.283*1.5)*h*.025]};
@@ -128,11 +139,13 @@ const LOOKS=[
   if(holes>1){c.strokeStyle=`rgba(255,200,130,${s.a*.5})`;c.lineWidth=1.5;c.beginPath();for(let i=0;i<holes;i++){const u=i/13,px=x-w*.13+u*w*.26,py=y-h*.06+Math.sin(u*3)*h*.012;i?c.lineTo(px,py):c.moveTo(px,py)}c.stroke()}
   for(let b=Math.max(0,n-1);b<=n;b++){const age=t-b*beat;if(age<0||age>.7)continue;const q=age/.7;
    ringTex(c,'220,150,80',x,y+h*.1,w*(.08+q*.3),Math.min(1,(1-q)*s.a*1.8),.35);
-   for(let i=0;i<7;i++){const d=i-3;glow(c,x+d*w*.035*(1+q*2),y+h*.1-q*h*.06,w*(.025+.04*q),'rgba(215,160,100,A)',s.a*.6*(1-q))}
+   if(NA()){for(let i=0;i<5;i++){const d=i-2;stamp(c,i%2?'smokeA':'smokeB','215,160,100',x+d*w*.04*(1+q*2),y+h*.1-q*h*.06,w*(.05+.08*q),s.a*.55*(1-q),i*1.3+q)}stampW(c,'dust','255,215,150',x,y+h*.02-q*h*.08,w*.32,Math.min(1,s.a*1.6*(1-q)),0)}
+   else for(let i=0;i<7;i++){const d=i-3;glow(c,x+d*w*.035*(1+q*2),y+h*.1-q*h*.06,w*(.025+.04*q),'rgba(215,160,100,A)',s.a*.6*(1-q))}
    if(age<.15)stamp(c,'burst','255,220,160',x,y-h*.02,w*.1*(1-age/.15)+4,s.a*(1-age/.15)*.9)}},
  end:'210,150,90'},
 {name:'First Aid',col:'235,235,225',note:'Bandage loops wind round, small red crosses rise, a soft warm glow',
  draw(c,w,h,t,s){const x=HX*w,y=HY*h;glow(c,x,y,w*.16,'rgba(255,240,230,A)',.22*s.a*(.85+.15*Math.sin(t*4)));c.lineCap='round';
+  if(NA()){stamp(c,'spiral','255,245,235',x,y,w*.17,s.a*.5,t*1.2);stamp(c,'soft','255,245,235',x,y,w*.07*(.85+.15*Math.sin(t*4)),s.a*.8)}
   for(let k=0;k<3;k++){const ph=(t*.5+k/3)%1,yy=y-h*.1+ph*h*.2;c.strokeStyle=`rgba(245,240,230,${s.a*.7*Math.sin(ph*Math.PI)})`;c.lineWidth=3;c.beginPath();c.ellipse(x,yy,w*.1,h*.025,0,0,6.283);c.stroke()}
   for(let i=0;i<7;i++){const life=2.2,ph=((t/life)+hash(i+60))%1,cyc=Math.floor(t/life+hash(i+60)),cx=x+(hash(i*3+cyc)-.5)*w*.16,cy=y-ph*h*.3,sz=w*.014,al=s.a*Math.sin(ph*Math.PI);
    c.fillStyle=`rgba(255,110,110,${al})`;c.fillRect(cx-sz/3,cy-sz,sz*.66,sz*2);c.fillRect(cx-sz,cy-sz/3,sz*2,sz*.66)}

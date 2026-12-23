@@ -13,6 +13,8 @@
 | qf2a8 | bright glyphs only | 10/10 pass. One bright gold glyph blob left of the character; a zoom showed 3 glyphs (0-2) piled on top of each other (they were born 0.55 s apart on a narrow arc, size 0.16 of the screen), none of the later ones born yet at the shot |
 | next | Inscription: a wider arc (0.2), glyphs born every 0.35 s, size 0.12 | queued |
 | next (run 9) | Leatherworking and First Aid looks, per-client look lists, Show for ticks, Craft Vision page (Visions > World): steps `looks` (this client's looks, a shot each), `page` (opens, a shot, a tick each), `craft` (one real craft: a Linen Bandage if you have First Aid, else anything) | queued below |
+| q7d61 (run 11) | newer game textures in nine looks (spirals, soft stars, ribbons, gold dust from three sheets), `looks` only | 10/10 pass, 0 errors. Pool peak 29 of 64. Shots: Alchemy, Enchanting, Tailoring, Leatherworking, First Aid read well; Engineering's squashed spiral hardly showed; the dust strip was too tall (specks up the building) |
+| qcff9 (run 12) | Engineering spiral unsquashed, dust uses the middle 40% of its strip, `looks` only | 10/10 pass, 0 errors. Engineering's spiral shows in the dial; the dust is embers round the character. Still untested: other clients, a real First Aid or Leatherworking craft, an interrupted craft, zoom |
 
 ## Reevaluation before run 10
 - Run 9 (q6797) 19/19: Leatherworking (awl holes growing left to right, a ring at the feet) and First Aid (white loops, red crosses, glints) read well in shots; Tailoring's real craft picked Tailoring, 26 pieces, profession 197/2948; the page opened and its 8 ticks are on by default.

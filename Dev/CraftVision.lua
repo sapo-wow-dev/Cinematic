@@ -12,8 +12,10 @@
 -- fixed spot, where the hands are with the camera behind you, nudged by
 -- craftVisionNudge.
 -- Art: the game's own additive textures, drawn by file path (nothing copied):
--- Cooldown star4, starburst, ping4 and the artifact rune sheet. Steam, bubbles
--- and cloth have no art: soft stars, rings and sparks stand in.
+-- Cooldown star4, starburst, ping4, the artifact rune sheet, and pieces of three
+-- sheets (PowerSwirlAnimation spirals and soft stars, CastingBar UICastingBarFX
+-- ribbons, Azerite AzeriteCenterBGParticles gold dust; the KINDS table). Bubbles
+-- and crosses have no art: small rings and red stars stand in.
 -- Cost: nothing runs unless a craft does; then one overlay frame and a pool of
 -- at most POOL textures, restyled each frame for a few seconds (no tables).
 local _, ns = ...
@@ -28,7 +30,19 @@ DEFAULTS.craftVisionLook = "alchemy" -- the page's Test plays this one
 
 local ART = "Interface\\Cooldown\\"
 local RUNES = "Interface\\Artifacts\\ArtifactRunes"
-local KINDS = { star = ART .. "star4", burst = ART .. "starburst", ping = ART .. "ping4" }
+-- Each kind: file, then (when it is a piece of a sheet) left, right, top, bottom of the
+-- piece as shares of the sheet, then its height over its width.
+local SWIRL = "Interface\\Animations\\PowerSwirlAnimation" -- 512 x 512: rings, stars, two spirals
+local CASTFX = "Interface\\CastingBar\\UICastingBarFX"     -- 1024 x 512: soft gold ribbons
+local KINDS = {
+	star = { ART .. "star4" }, burst = { ART .. "starburst" }, ping = { ART .. "ping4" },
+	spiral = { SWIRL, 145 / 512, 275 / 512, 140 / 512, 255 / 512, 115 / 130 },
+	soft = { SWIRL, 15 / 512, 120 / 512, 165 / 512, 270 / 512, 1 },
+	wisp = { CASTFX, 5 / 1024, 480 / 1024, 245 / 512, 485 / 512, 240 / 475 },
+	dust = { "Interface\\Azerite\\AzeriteCenterBGParticles", 0, 1, 0.25, 0.65, 1.6 }, -- (gold specks: the middle of a tall strip, so a puff and not a column)
+}
+-- (A rotated piece reads the sheet round its box, so the pieces next to other art
+-- turn only a little or not at all: soft and wisp. Checked on the sheets 2026-12-23.)
 -- The bright glyphs of the rune sheet (512 x 512, cells 78, from 6, 8): row, column,
 -- the brightest first. Only these eleven: the other cells of the sheet are dim
 -- (mean brightness 3-7 against 22-53), so a glyph from them hardly showed (q0c59's
@@ -103,14 +117,15 @@ local function Stamp(kind, r, g, b, x, y, size, a, rot, squash)
 			s:SetTexture(RUNES)
 			s:SetTexCoord(l, l + 78 / 512, t, t + 78 / 512)
 		else
-			s:SetTexture(KINDS[kind])
-			s:SetTexCoord(0, 1, 0, 1)
+			local k = KINDS[kind]
+			s:SetTexture(k[1])
+			s:SetTexCoord(k[2] or 0, k[3] or 1, k[4] or 0, k[5] or 1)
 		end
 	end
 	s:SetVertexColor(r, g, b)
 	s:SetAlpha(a > 1 and 1 or a)
 	s:SetRotation(rot or 0)
-	s:SetSize(size, size * (squash or 1))
+	s:SetSize(size, size * (squash or 1) * (type(kind) == "number" and 1 or KINDS[kind][6] or 1))
 	s:ClearAllPoints()
 	s:SetPoint("CENTER", frame, "TOPLEFT", x, -y)
 	s:Show()
@@ -125,6 +140,8 @@ local LOOKS = {}
 
 LOOKS.alchemy = { col = { 0.59, 0.94, 0.42 }, draw = function(t, s, U, x, y)
 	Glow(0.55, 0.94, 0.42, x, y, U * 0.2, 0.3 * s * (0.8 + 0.2 * sin(t * 5)))
+	Stamp("spiral", 0.59, 0.94, 0.42, x, y - U * 0.02, U * 0.2, s * 0.7, t * 1.4) -- (two spirals turning against each other)
+	Stamp("spiral", 0.78, 1, 0.67, x, y - U * 0.02, U * 0.12, s * 0.5, -t * 2.1)
 	for k = 0, 3 do
 		local ph = (t * 0.45 + k / 4) % 1
 		Stamp("ping", 0.59, 0.94, 0.42, x, y + U * 0.02, U * (0.08 + ph * 0.5), s * (1 - ph) * 1.2, 0, 0.4)
@@ -140,12 +157,16 @@ end, finish = { 0.59, 0.94, 0.42 } }
 
 LOOKS.cooking = { col = { 1, 0.67, 0.31 }, draw = function(t, s, U, x, y)
 	Glow(1, 0.59, 0.24, x, y + U * 0.02, U * 0.26, 0.7 * s * (0.85 + 0.15 * sin(t * 9)))
-	for i = 0, 9 do -- (steam: soft pale blobs drifting up)
+	for i = 0, 9 do -- (steam: gold ribbons (the first five) and soft pale blobs drifting up)
 		local life = 3
 		local ph = (t / life + Hash(i)) % 1
 		local cyc = floor(t / life + Hash(i))
 		local sx = x + (Hash(i * 5 + cyc) - 0.5) * U * 0.1 + sin(ph * 5 + i) * U * 0.04 * ph
-		Glow(0.92, 0.92, 0.9, sx, y - ph * U * 0.38, U * (0.05 + 0.08 * ph), s * 0.45 * sin(ph * pi))
+		if i < 5 then
+			Stamp("wisp", 0.92, 0.92, 0.88, sx, y - ph * U * 0.38, U * (0.1 + 0.1 * ph), s * 0.35 * sin(ph * pi), sin(ph * 4 + i) * 0.1)
+		else
+			Glow(0.92, 0.92, 0.9, sx, y - ph * U * 0.38, U * (0.05 + 0.08 * ph), s * 0.45 * sin(ph * pi))
+		end
 	end
 	for i = 0, 11 do -- (embers)
 		local life = 1.5
@@ -165,6 +186,7 @@ LOOKS.blacksmithing = { col = { 1, 0.55, 0.24 }, draw = function(t, s, U, x, y)
 		if age >= 0 and age <= 0.9 then
 			if age < 0.5 then
 				local q = 1 - age / 0.5
+				Stamp("dust", 1, 0.84, 0.59, x, y - U * 0.04, U * 0.32, min(1, q * s * 1.6), 0) -- (gold specks thrown up)
 				Stamp("burst", 1, 0.78, 0.47, x, y, U * (0.12 + age * 0.7), q * s, Hash(b) * 6)
 				Stamp("star", 1, 0.94, 0.82, x, y, U * 0.22 * q, q * s, 0)
 			end
@@ -189,6 +211,9 @@ LOOKS.enchanting = { col = { 0.75, 0.55, 1 }, draw = function(t, s, U, x, y)
 			s * (0.8 + 0.2 * sin(t * 3 + i)), 0)
 	end
 	Glow(0.67, 0.43, 1, x, y, U * 0.15, 0.3 * s)
+	Stamp("spiral", 0.75, 0.55, 1, x, y - U * 0.03, U * 0.2, s * 0.8, t * 1.1) -- (spirals over the hands)
+	Stamp("spiral", 0.9, 0.78, 1, x, y - U * 0.03, U * 0.11, s * 0.6, -t * 1.9)
+	Stamp("soft", 0.9, 0.78, 1, x, y - U * 0.03, U * 0.08 * (0.8 + 0.2 * sin(t * 4)), s * 0.8, 0)
 	for i = 0, 9 do -- (motes rising from the circle)
 		local life = 2.6
 		local ph = (t / life + Hash(i)) % 1
@@ -207,8 +232,10 @@ LOOKS.jewelcrafting = { col = { 1, 1, 1 }, draw = function(t, s, U, x, y)
 		local ph = (t / life + Hash(i)) % 1
 		local cyc = floor(t / life + Hash(i))
 		local c = gems[(i + cyc) % 4 + 1]
-		Stamp("star", c[1], c[2], c[3], x + (Hash(i * 3 + cyc) - 0.5) * U * 0.34, y + (Hash(i * 5 + cyc) - 0.5) * U * 0.24 - U * 0.04,
-			U * 0.09 * sin(ph * pi) * (0.6 + 0.8 * Hash(i + 2)), s, ph * 1.5)
+		local gx, gy = x + (Hash(i * 3 + cyc) - 0.5) * U * 0.34, y + (Hash(i * 5 + cyc) - 0.5) * U * 0.24 - U * 0.04
+		local sz = U * 0.09 * sin(ph * pi) * (0.6 + 0.8 * Hash(i + 2))
+		Stamp("soft", c[1], c[2], c[3], gx, gy, sz * 1.3, s, 0) -- (a round glow, a small white star in it)
+		Stamp("star", 1, 1, 1, gx, gy, sz * 0.45, s * 0.8, ph * 1.5)
 	end
 end, finish = { 1, 0.94, 0.78 } }
 
@@ -218,6 +245,7 @@ LOOKS.engineering = { col = { 0.51, 0.82, 1 }, draw = function(t, s, U, x, y)
 	Glow(0.43, 0.75, 1, x, y, U * 0.16, 0.14 * s)
 	Stamp("ping", 0.51, 0.82, 1, x, y, R * 2.6, s * 0.9, 0, 0.62)
 	Stamp("ping", 0.51, 0.82, 1, x, y, R * 1.8, s * 0.7, 0, 0.62)
+	Stamp("spiral", 0.59, 0.84, 1, x, y - U * 0.01, R * 1.3, s * 0.9, t * 0.9) -- (a spiral turning in the dial; not squashed: a turning squashed piece smears)
 	for i = 0, 15 do -- (dial ticks: small stars round the ring, turning)
 		local a = i / 16 * pi * 2 + t * 0.35
 		Stamp("star", 0.75, 0.92, 1, x + cos(a) * R * 1.3, y + sin(a) * R * 1.3 * 0.62, U * (i % 4 == 0 and 0.03 or 0.018), s * 0.8, 0)
@@ -250,10 +278,11 @@ LOOKS.inscription = { col = { 1, 0.84, 0.47 }, draw = function(t, s, U, x, y)
 end, finish = { 1, 0.84, 0.47 } }
 
 LOOKS.tailoring = { col = { 1, 0.78, 0.59 }, draw = function(t, s, U, x, y, len)
-	for k = 0, 3 do -- (soft cloth drifting up)
-		local ph = (t * 0.18 + k / 4) % 1
+	for k = 0, 3 do -- (cloth: soft ribbons drifting up, pink and teal)
+		local ph = (t * 0.16 + k / 4) % 1
 		local c = k % 2 == 1 and { 1, 0.67, 0.78 } or { 0.67, 0.88, 0.84 }
-		Glow(c[1], c[2], c[3], x + (k - 1.5) * U * 0.06, y - U * 0.02 - ph * U * 0.3, U * 0.1, s * 0.3 * sin(ph * pi))
+		Stamp("wisp", c[1], c[2], c[3], x + sin(t * 0.8 + k * 2) * U * 0.02, y - U * 0.02 - ph * U * 0.26, U * 0.3,
+			s * 0.5 * sin(ph * pi), sin(t * 1.1 + k) * 0.05)
 	end
 	local n = 36
 	local prog = Clamp(t / max(1, len * 0.85))
@@ -286,9 +315,10 @@ LOOKS.leatherworking = { col = { 0.82, 0.59, 0.35 }, draw = function(t, s, U, x,
 		if age >= 0 and age <= 0.7 then
 			local q = age / 0.7
 			Stamp("ping", 0.86, 0.59, 0.31, x, y + U * 0.1, U * (0.08 + q * 0.3), min(1, (1 - q) * s * 1.8), 0, 0.35)
-			for i = 0, 6 do
-				Glow(0.84, 0.63, 0.39, x + (i - 3) * U * 0.035 * (1 + q * 2), y + U * 0.1 - q * U * 0.06, U * (0.025 + 0.04 * q),
-					s * 0.6 * (1 - q))
+			Stamp("dust", 1, 0.84, 0.59, x, y + U * 0.02 - q * U * 0.08, U * 0.4, min(1, s * 1.6 * (1 - q)), 0) -- (gold dust)
+			for i = 0, 4 do
+				Glow(0.84, 0.63, 0.39, x + (i - 2) * U * 0.04 * (1 + q * 2), y + U * 0.1 - q * U * 0.06, U * (0.025 + 0.04 * q),
+					s * 0.5 * (1 - q))
 			end
 			if age < 0.15 then
 				local f = 1 - age / 0.15
@@ -300,6 +330,8 @@ end, finish = { 0.82, 0.59, 0.35 } }
 
 LOOKS.firstaid = { col = { 0.92, 0.92, 0.88 }, draw = function(t, s, U, x, y)
 	Glow(1, 0.94, 0.9, x, y, U * 0.16, 0.22 * s * (0.85 + 0.15 * sin(t * 4)))
+	Stamp("spiral", 1, 0.96, 0.92, x, y, U * 0.17, s * 0.5, t * 1.2) -- (a soft spiral and a glow at its heart)
+	Stamp("soft", 1, 0.96, 0.92, x, y, U * 0.07 * (0.85 + 0.15 * sin(t * 4)), s * 0.8, 0)
 	for k = 0, 2 do -- (bandage loops winding down round the hands)
 		local ph = (t * 0.5 + k / 3) % 1
 		Stamp("ping", 0.96, 0.94, 0.9, x, y - U * 0.1 + ph * U * 0.2, U * 0.4, s * 0.9 * sin(ph * pi), 0, 0.25)
