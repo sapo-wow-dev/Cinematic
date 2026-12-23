@@ -169,7 +169,8 @@ Run(0.2)
 Check("its tab off: Mouse Look off", not looking and not ns.MouseLookWanted())
 Reset()
 
-Check("the buttons' jobs never touched with the click box off", overrides == 0, overrides)
+-- (2026-12-23, the user: a left click walked you forward with the box off.)
+Check("click box off: the left button is still given a job", overrides > 0, overrides)
 
 -- Left-click what you point at.
 local fight, pad, jobs, cvar = false, false, {}, "0"
@@ -189,6 +190,8 @@ local function Clicks()
 	return jobs.BUTTON1 == "INTERACTMOUSEOVER" and jobs["SHIFT-BUTTON1"] == "TARGETMOUSEOVER" and cvar == "1"
 end
 local function Plain() return next(jobs) == nil and cvar == "0" end
+local STILL = "CLICK CinematicMouseLookNothing:LeftButton"
+local function Still() return jobs.BUTTON1 == STILL and jobs["SHIFT-BUTTON1"] == STILL end
 local function Jobs() return tostring(jobs.BUTTON1) .. " " .. tostring(jobs["SHIFT-BUTTON1"]) .. " " .. cvar end
 Check("click box: off to start with", ns.DEFAULTS.mouseLookClick == false)
 Reset()
@@ -205,7 +208,7 @@ Check("key off: the buttons and your pointer setting back", Plain(), Jobs())
 Key()
 db.mouseLookClick = false
 Run(0.2)
-Check("its box off while on: both back", Plain() and looking)
+Check("its box off while on: the left button does nothing, your pointer back", Still() and cvar == "0" and looking, Jobs())
 db.mouseLookClick = true
 Run(0.2)
 Check("...and on again: both set", Clicks())
@@ -231,6 +234,68 @@ Check("the gamepad UI on: no click, no setting", looking and Plain())
 pad = false
 Reset()
 db.mouseLookClick = false
+Key()
+Check("box off: left and Shift + left do nothing, your pointer setting kept", Still() and cvar == "0", Jobs())
+Key()
+Check("...key off: the game's own buttons", Plain(), Jobs())
+
+-- Mark what you point at.
+local unit, same, dead, attack, reaction, object = false, false, false, true, 2, nil
+UnitExists = function(u) return u == "mouseover" and unit end
+UnitIsUnit = function() return same end
+UnitIsDead = function() return dead end
+UnitCanAttack = function() return attack end
+UnitReaction = function() return reaction end
+Enum = Enum or {}
+Enum.TooltipDataType = { Unit = 2, Corpse = 3, Object = 4 }
+Enum.TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17 }
+C_TooltipInfo = C_TooltipInfo or {}
+C_TooltipInfo.GetWorldCursor = function() return object end
+Check("mark: off to start with", ns.DEFAULTS.mouseLookMark == false)
+local function Point(set)
+	unit, same, dead, attack, reaction, object = false, false, false, true, 2, nil
+	for k, v in pairs(set) do
+		if k == "unit" then unit = v elseif k == "same" then same = v elseif k == "dead" then dead = v
+		elseif k == "attack" then attack = v elseif k == "reaction" then reaction = v else object = v end
+	end
+	wow.Fire("UPDATE_MOUSEOVER_UNIT")
+	Run(0.5)
+	return ns.MouseLookMarked()
+end
+db.mouseLookMark = true
+Check("mark: nothing shown while Mouse Look is off", Point({ unit = true }) == nil)
+Key()
+Check("mark on, click box off: the pointer centered", cvar == "1", Jobs())
+for _, case in ipairs({ { "an enemy", { unit = true }, "enemy" }, { "a neutral", { unit = true, reaction = 4 }, "neutral" },
+	{ "a friend", { unit = true, attack = false }, "friend" }, { "a body", { unit = true, dead = true }, "body" },
+	{ "your target", { unit = true, same = true } }, { "an object", { object = { type = 4, lines = {} } }, "object" },
+	{ "a quest object", { object = { type = 4, lines = { { type = 8 } } } }, "quest" },
+	{ "a unit's fading tooltip", { object = { type = 2 } } }, { "nothing", {} } }) do
+	local got = Point(case[2])
+	Check("mark: " .. case[1] .. " -> " .. tostring(case[3]), got == case[3], got)
+end
+Point({ unit = true })
+unit = false
+wow.Fire("UPDATE_MOUSEOVER_UNIT")
+Run(0.1)
+Check("mark: held a moment after you look away", ns.MouseLookMarked() == "enemy", ns.MouseLookMarked())
+Run(0.4)
+Check("mark: then gone", ns.MouseLookMarked() == nil)
+Point({ unit = true })
+popup = true
+Run(0.2)
+Check("mark: hidden while the cursor is let go", ns.MouseLookMarked() == nil)
+popup = false
+Run(0.2)
+Check("mark: back with Mouse Look", ns.MouseLookMarked() == "enemy", ns.MouseLookMarked())
+db.mouseLookMark = false
+Run(0.2)
+Check("mark: its box off: hidden, your pointer setting back", ns.MouseLookMarked() == nil and cvar == "0", cvar)
+db.mouseLookMark = true
+Run(0.2)
+Key()
+Check("mark: key off: gone, nothing runs", ns.MouseLookMarked() == nil and tick == nil and cvar == "0")
+db.mouseLookMark = false
 Check("nothing runs at the end", tick == nil and not looking)
 print(fails == 0 and "ALL PASS" or fails .. " FAILED")
 os.exit(fails == 0 and 0 or 1)

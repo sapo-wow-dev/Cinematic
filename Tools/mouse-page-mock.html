@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controls, Mouse tab (mock)</title>
+<style>
+  body { margin: 0; background: #0f0f11; color: #fff; font: 12px "Friz Quadrata TT", Georgia, serif; }
+  .page { width: 620px; margin: 0 auto; padding: 16px; background: #1c1c1e; }
+  .crumb { display: flex; align-items: center; gap: 10px; color: #ffd100; padding-bottom: 12px; border-bottom: 1px solid #4a4020; }
+  .crumb i { color: #777; font-style: normal; }
+  .crumb .here { color: #fff; }
+  .tabs { display: flex; gap: 4px; margin: 16px 0 14px; align-items: flex-end; }
+  .tab { padding: 4px 12px; border: 1px solid #3d3d42; border-radius: 6px; color: #ffd100; background: #111113; display: flex; align-items: center; gap: 14px; }
+  .tab.on { color: #fff; background: #252528; padding: 6px 12px; }
+  .box { background: #232326; border: 1px solid #3d3d42; border-radius: 8px; }
+  h3 { font-size: 11px; font-weight: normal; color: #9b9ba1; margin: 16px 0 5px 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 12px; }
+  .row + .row { border-top: 1px solid #353539; }
+  .stage { position: relative; height: 150px; overflow: hidden; background: linear-gradient(#2a333d 0 55%, #262b22 55% 100%); }
+  .pointer { position: absolute; left: 310px; top: 52px; width: 0; height: 0; }
+  .pointer svg, .mark svg { display: block; }
+  .mark { position: absolute; left: 332px; top: 50px; width: 24px; height: 24px; }
+  .name { position: absolute; left: 0; right: 0; top: 92px; text-align: center; text-shadow: 1px 1px 0 #000; }
+  .seg { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; background: #111113; border: 1px solid #3d3d42; border-radius: 9px; padding: 2px; }
+  .seg button { font: inherit; color: #bbb; background: none; border: 0; border-radius: 7px; padding: 2px 14px; cursor: pointer; }
+  .seg button.on { background: #3a3a3f; color: #fff; }
+  .sw { width: 32px; height: 16px; border-radius: 8px; border: 1px solid #56565c; background: #35353a; position: relative; cursor: pointer; flex: none; padding: 0; }
+  .sw::after { content: ""; position: absolute; top: 1px; left: 1px; width: 12px; height: 12px; border-radius: 6px; background: #c9c9ce; }
+  .sw.on { background: #3b8f4a; border-color: #6bc77a; }
+  .sw.on::after { left: 17px; background: #fff; }
+  .keys { display: flex; gap: 8px; }
+  .key { width: 130px; text-align: center; padding: 3px 0; border: 1px solid #56565c; border-radius: 6px; background: #2e2e32; }
+  .key.none { color: #808086; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="crumb">Cinematic <i>&gt;</i> Camera <i>&gt;</i> <span class="here">Controls</span> <button class="sw on" aria-label="Enable page"></button></div>
+  <div class="tabs">
+    <div class="tab">Turning</div><div class="tab">Sway</div>
+    <div class="tab on">Mouse <button class="sw on" aria-label="Mouse Look"></button></div>
+    <div class="tab">Wheel</div>
+  </div>
+
+  <div class="box stage">
+    <div class="pointer">
+      <svg width="18" height="22" viewBox="0 0 18 22"><path d="M1 1 L1 17 L5.5 13.5 L8.5 20.5 L12 19 L9 12.5 L15 12 Z" fill="#e9d9a6" stroke="#000" stroke-width="1.2"/></svg>
+    </div>
+    <div class="mark" id="mark"></div>
+    <div class="name" id="name"></div>
+    <div class="seg" id="seg">
+      <button data-k="enemy" class="on">Enemy</button><button data-k="friend">Friendly</button><button data-k="object">Object</button><button data-k="target">Your target</button>
+    </div>
+  </div>
+
+  <h3>Mouse Look</h3>
+  <div class="box">
+    <div class="row">On and off <span class="keys"><span class="key">NumPad 5</span><span class="key none">Not bound</span></span></div>
+  </div>
+
+  <h3>Pointer</h3>
+  <div class="box">
+    <div class="row" title="A left click talks, loots, uses or attacks. Shift and a click targets.">Left-click what you point at <button class="sw" aria-label="Left-click"></button></div>
+    <div class="row" title="A small mark by the pointer on anything that isn't your target.">Mark what you point at <button class="sw on" id="markSw" aria-label="Mark"></button></div>
+  </div>
+
+  <h3>Cursor</h3>
+  <div class="box">
+    <div class="row" title="Off: a right click turns Mouse Look off.">Stay on after a right click <button class="sw on" aria-label="Stay on"></button></div>
+    <div class="row" title="The cursor comes back while a window or your bags are open, you type, or a spell picks its spot.">Let go for windows, chat and ground spells <button class="sw on" aria-label="Let go"></button></div>
+  </div>
+</div>
+<script>
+const ring = c => `<svg width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#000" stroke-width="4"><circle cx="12" cy="12" r="6"/></g><g fill="none" stroke="${c}" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></g></svg>`;
+const hand = c => `<svg width="24" height="24" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="#000" stroke-width="4"/><rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="${c}" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="${c}"/></svg>`;
+const KINDS = {
+  enemy: { art: ring("#ff4a3d"), name: "Defias Prisoner", color: "#ff6055" },
+  friend: { art: ring("#4fe05a"), name: "Innkeeper Allison", color: "#6dea77" },
+  object: { art: hand("#f2f2f2"), name: "Mailbox", color: "#ffd100" },
+  target: { art: "", name: "Defias Prisoner", color: "#ff6055" },
+};
+let kind = "enemy";
+function paint() {
+  const k = KINDS[kind];
+  document.getElementById("mark").innerHTML = document.getElementById("markSw").classList.contains("on") ? k.art : "";
+  const name = document.getElementById("name");
+  name.textContent = k.name; name.style.color = k.color;
+}
+document.querySelectorAll(".sw").forEach(b => b.onclick = () => { b.classList.toggle("on"); paint(); });
+document.querySelectorAll("#seg button").forEach(b => b.onclick = () => {
+  kind = b.dataset.k;
+  document.querySelectorAll("#seg button").forEach(o => o.classList.toggle("on", o === b));
+  paint();
+});
+paint();
+</script>
+</body>
+</html>

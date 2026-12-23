@@ -81,6 +81,16 @@ local click, asked, sampler, pressAt = nil, nil, nil, nil
 local Make = CreateFrame
 CreateFrame = function(...)
 	local frame = Make(...)
+	-- (mlmenu clicks a row's switch: the stand-in's frames have no Click of their own.)
+	if (...) == "CheckButton" then
+		frame.Click = function(self)
+			self:SetChecked(not self:GetChecked())
+			for _, what in ipairs({ "OnClick", "PostClick" }) do
+				local fn = self:GetScript(what)
+				if fn then fn(self, "LeftButton") end
+			end
+		end
+	end
 	local Set = frame.SetScript
 	frame.SetScript = function(self, what, fn)
 		if what == "OnEvent" and fn and debug.getinfo(fn, "S").source:find("CursorDriverTest", 1, true) then click = fn end
@@ -202,7 +212,7 @@ for _, line in ipairs({ "PASS aimhover: some way gave a mouseover unit", "PASS a
 	Check("log: " .. line, Has(log, line) ~= nil)
 end
 -- (The Mouse Look tab's "nothing over it": no layout here, every frame at one
--- spot, so its five fail; the Menu Lab, build.py --menu, checks them laid out.
+-- spot, so its seven fail; the Menu Lab, build.py --menu, checks them laid out.
 -- Here: each found and shown, the step's other fails none.)
 local menuFails, otherFails, unseen = 0, {}, {}
 for _, line in ipairs(log or {}) do
@@ -214,7 +224,7 @@ for _, line in ipairs(log or {}) do
 		otherFails[#otherFails + 1] = what
 	end
 end
-Check("runs to DONE, no fail but the menu's laid-out checks", done ~= nil and #otherFails == 0 and menuFails <= 5,
+Check("runs to DONE, no fail but the menu's laid-out checks", done ~= nil and #otherFails == 0 and menuFails <= 7,
 	#otherFails > 0 and table.concat(otherFails, "; ") or done)
 Check("the Mouse Look tab: its key and two boxes found and shown", #unseen == 0 and Has(log, "mlmenu: the Shoulder Cam page didn't open") == nil,
 	table.concat(unseen, "; "))

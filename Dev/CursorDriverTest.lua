@@ -527,6 +527,118 @@ local function BuiltClick(r, key, there, find, button)
 	if InCombatLockdown() then ns.TestSteps.Need(r, "outOfFight") end
 	return AimClick(r, key, button or "LEFT", find, true)
 end
+-- A left button held while turning mustn't walk you (the user, 2026-12-23).
+local function HoldLeft(r, label)
+	ns.MouseLookSet(true, true)
+	r:Prompt("HOLD the LEFT mouse button for 2 seconds, then let go", "don't touch the movement keys", nil, nil, false)
+	local started, downAt, held, most, unread = GetTime(), nil, 0, 0, false
+	while GetTime() - started < 30 do
+		r:Sleep(0.05)
+		if IsMouseButtonDown("LeftButton") then
+			downAt = downAt or GetTime()
+			held = GetTime() - downAt
+			local speed = ns.TestSteps.Num(GetUnitSpeed("player"))
+			if not speed then unread = true elseif speed > most then most = speed end
+		elseif downAt then
+			break
+		end
+	end
+	ns.MouseLookSet(false, true)
+	if held < 1 then return r:Skip(label .. ": the left button wasn't held for a second in 30 s") end
+	if unread then return r:Skip(label .. ": your speed was unreadable") end
+	r:Verdict(most == 0, ("%s: left held %.1f s, your top speed %.1f (0 wanted)"):format(label, held, most))
+end
+-- What the game says is under the pointer, and what our mark made of it.
+local function Pointing()
+	local parts = { "mark " .. tostring(ns.MouseLookMarked()), AimUnits() }
+	local get = C_TooltipInfo and C_TooltipInfo.GetWorldCursor
+	local ok, data = pcall(function() return get and get() end)
+	if ok and data then
+		parts[#parts + 1] = "world cursor type " .. AimShow(data.type) .. " id " .. AimShow(data.id)
+		for i, line in ipairs(data.lines or {}) do
+			if i > 6 then break end
+			parts[#parts + 1] = ("line %s %s"):format(AimShow(line.type), AimShow(line.leftText))
+		end
+	else
+		parts[#parts + 1] = ok and "world cursor nothing" or "world cursor error"
+	end
+	return table.concat(parts, " | ")
+end
+local function Marked(...)
+	local now = ns.MouseLookMarked()
+	for i = 1, select("#", ...) do
+		if now == select(i, ...) then return true end
+	end
+	return false
+end
+-- One ask: you get there, then the pointer onto it; the mark that comes, a
+-- shot, then how soon it goes as you look away.
+local function MarkAsk(r, ask)
+	r:WaitFor(ask.there .. " Then click Ready.", { buttons = { "Ready" },
+		check = function() return ns.AimAutoReady end })
+	local events = 0
+	aimWatcher = aimWatcher or CreateFrame("Frame")
+	pcall(aimWatcher.RegisterEvent, aimWatcher, "WORLD_CURSOR_TOOLTIP_UPDATE")
+	aimWatcher:SetScript("OnEvent", function() events = events + 1 end)
+	ns.MouseLookSet(true, true)
+	r:Prompt(ask.find, "30 s, then this one is skipped", nil, nil, false)
+	local started, since = GetTime(), nil
+	while GetTime() - started < 30 do
+		r:Sleep(0.1)
+		if ask.ready() then
+			since = since or GetTime()
+			if GetTime() - since >= 0.5 then break end
+		else
+			since = nil
+		end
+	end
+	local ready = since ~= nil and ask.ready()
+	r:Log(("%s: %s | %d world cursor events, in a fight %s"):format(ask.key, Pointing(), events,
+		tostring(InCombatLockdown())))
+	if ready then
+		-- Judged on the reading just logged: by the end of the shot the pointer
+		-- or the enemy can have moved off (qfe6c).
+		local ok, mark = ask.passes(), tostring(ns.MouseLookMarked())
+		r:Shot("mark " .. ask.key)
+		if not IsMouselooking() then MouselookStart() end
+		r:Verdict(ok, ("%s: the mark is %s"):format(ask.key, mark))
+		r:Prompt("Now turn well away from it", "onto empty ground or sky", nil, nil, false)
+		local left, gone, clear = GetTime(), nil, nil
+		while GetTime() - left < 10 and not (gone and clear) do
+			r:Sleep(0.05)
+			local ok, data = pcall(function() return C_TooltipInfo.GetWorldCursor() end)
+			if ok and not data then clear = clear or GetTime() - left end
+			if not ns.MouseLookMarked() then gone = gone or GetTime() - left end
+		end
+		r:Log(("%s: looked away: the mark gone after %s s, the world cursor data after %s s"):format(ask.key,
+			gone and ("%.2f"):format(gone) or "never", clear and ("%.2f"):format(clear) or "never"))
+		if ask.key ~= "target" then r:Verdict(gone ~= nil, ask.key .. ": the mark goes as you look away") end
+	else
+		r:Skip(ask.key .. ": not seen under the pointer in 30 s")
+	end
+	aimWatcher:UnregisterAllEvents()
+	ns.MouseLookSet(false, true)
+end
+local MARK_ASKS = {
+	{ key = "enemy", proven = "qfe6c: an enemy's mark, gone on look away",
+		there = "Stand near an enemy you have NOT targeted.", find = "Put the pointer on the enemy",
+		ready = function() return Marked("enemy", "neutral") end },
+	{ key = "target", there = "Target that enemy (Tab).", find = "Put the pointer on your TARGET",
+		ready = function() return AimYes(UnitExists, "mouseover") and AimYes(UnitIsUnit, "mouseover", "target") end,
+		passes = function() return ns.MouseLookMarked() == nil end },
+	{ key = "body", proven = "qfe6c: a body's mark", there ="Kill it and stand by the body.", find = "Put the pointer on the body",
+		ready = function() return Marked("body", "object") end },
+	{ key = "fight", there = "Start a fight with two enemies, or one you haven't targeted.",
+		find = "Put the pointer on an enemy that is NOT your target",
+		ready = function() return InCombatLockdown() and ns.MouseLookMarked() ~= nil end },
+	{ key = "friend", proven = "qfe6c: a friendly NPC's mark", there ="Stand near a friendly NPC.", find = "Put the pointer on the NPC",
+		ready = function() return Marked("friend") end },
+	{ key = "object", proven = "qfe6c: a mailbox's mark", there ="Stand next to a mailbox or a herb.", find = "Put the pointer on it",
+		ready = function() return Marked("object", "quest") end },
+	{ key = "quest", there = "Stand by a quest object on the ground (none: Skip step is up top).",
+		find = "Put the pointer on it", ready = function() return Marked("quest", "object") end,
+		passes = function() return Marked("quest") end },
+}
 -- Everything the aim steps changed, back (in a fight: when it ends).
 local function AimBack(extra)
 	AimDots(false)
@@ -553,7 +665,8 @@ ns.TestKit.Define({
 	needs = "Out of a fight, next to a mob you can hit (a training dummy does)",
 	gamepad = false,
 	settings = { "vignette", "vignetteAlways", "vignetteStrength", "visualEffects", "screenEffectsPage", "cameraModes",
-		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookComeBack", "mouseLookLetGo", "mouseLookClick" },
+		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookComeBack", "mouseLookLetGo", "mouseLookClick",
+		"mouseLookMark" },
 	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "cameraYawMoveSpeed", "cameraPitchMoveSpeed", "test_cameraOverShoulder",
 		"GamePadEnable" },
 	files = { "Dev/CursorDriverTest.lua", "Camera/MouseLook.lua", "Camera/Camera.lua", "Frames.lua", "Atmosphere/Tint.lua" },
@@ -647,6 +760,7 @@ ns.TestKit.Define({
 		end },
 		-- (q4550 proved it with a Show in row; the row's gone (user, 2026-12-16): shown again.)
 		{ key = "mlmenu", title = "the Mouse Look tab as shown, no Show in row", seconds = 3,
+			proven = "qfe6c: every row shown with nothing over it, the row click, both shots",
 			run = function(r)
 			LookReady(r)
 			local ok, err = pcall(ns.OpenOptions, "Controls")
@@ -678,6 +792,19 @@ ns.TestKit.Define({
 			Clear(Find(host, "mouseLookComeBack"), "Stay on after a right click")
 			Clear(Find(host, "mouseLookLetGo"), "Let go for windows, chat and ground spells")
 			Clear(Find(host, "mouseLookClick"), "Left-click what you point at")
+			Clear(Find(host, "mouseLookMark"), "Mark what you point at")
+			Clear(tab and tab.pick, "the picture's picker")
+			-- (A click on a row's switch turns its setting; the switch drawn with it.)
+			local mark = Find(host, "mouseLookMark")
+			if mark then
+				r:Set("mouseLookMark", false)
+				mark:SetChecked(false)
+				mark:Click()
+				r:Verdict(ns.db.mouseLookMark == true and mark.face.on == true and tab.art:IsShown(),
+					"a click on the row: the setting on, its switch and the picture's mark with it")
+				r:Shot("the Mouse Look tab, mark on", { behind = panel })
+				mark:Click()
+			end
 			r:Shot("the Mouse Look tab", { behind = panel })
 			ns.TestKit.CloseSettings()
 			r:Sleep(0.3)
@@ -1370,6 +1497,25 @@ ns.TestKit.Define({
 			r:Verdict(tostring(GetCVar("CursorFreelookCentering")) == before,
 				("Mouse Look off: your pointer setting back (%s)"):format(before))
 			BuiltClick(r, "npc", "Walk up to a quest giver or vendor.", "Turn the camera till the game's pointer is on them.")
+		end },
+		{ key = "mlstill", title = "a held left click doesn't walk you, box off and on", seconds = 30,
+			proven = "qfe6c: held 1.6 s and 2.3 s, speed 0.0", run = function(r)
+			LookReady(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Set("mouseLookClick", false)
+			HoldLeft(r, "box off")
+			r:Set("mouseLookClick", true)
+			HoldLeft(r, "box on")
+		end },
+		{ key = "mlmark", title = "the mark by the pointer", seconds = 150, run = function(r)
+			LookReady(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Set("mouseLookClick", false)
+			r:Set("mouseLookMark", true)
+			for _, ask in ipairs(MARK_ASKS) do
+				ask.passes = ask.passes or function() return ns.MouseLookMarked() ~= nil end
+				if not (ask.proven and r:Proven(ask.proven)) then MarkAsk(r, ask) end
+			end
 		end },
 		{ key = "aimfight", title = "the same clicks in a fight", seconds = 30,
 			proven = "q6714, 2026-12-22: left click while turning started the attack twice, nothing blocked", run = function(r)

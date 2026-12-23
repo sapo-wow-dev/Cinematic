@@ -63,3 +63,23 @@ One Shift + left click with Willie targeted and the pointer on Passiv (11-28 yd)
 
 ## What the build can go on
 Left click = INTERACTMOUSEOVER covers both: what you point at, else the game's soft pick (the binding's fallback, Bindings_Camelot.xml:1135), so a right-click override isn't needed and right click keeps its job. To confirm in the built feature's run: talk, loot, switch target.
+
+## Built 2026-12-23 (the user: "Build all of it")
+Three things, in Camera/MouseLook.lua: the left button does nothing while Mouse Look is on with the click box off (its own job walks you: the user's report); "Mark what you point at" (mouseLookMark, off): a mark by the pointer on a unit that isn't your target, a body or an object; the Mouse tab redrawn (mock Tools/mouse-page-mock.html). Offline: Tools/offline/mouselook.lua, freelookkit.lua; Menu Lab clean.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q11 | Does a held left click walk you, box off and on? | forever | NO, both (speed 0.0): the CLICK binding holds | qfe6c mlstill |
+| Q12 | Does C_TooltipInfo.GetWorldCursor name a mailbox or herb under the centered pointer, with an event? | forever | YES, a mailbox: type 4, one line, no unit | qfe6c object, shot |
+| Q13 | Does it clear as you look away? | forever | YES, data nil; the mark goes 0.22 s after it | qfe6c log |
+| Q14 | Readable in a fight? | forever | YES: mark "enemy" on a second mob, red ring in the shot | qfe6c fight |
+| Q15 | Does a quest object's data carry quest lines? | forever | open (skipped: none there) | mlmark quest |
+
+Run 8 (session run 10): qfe6c, Forever 71619, Tanaris: 20 PASS, 2 FAIL, 1 SKIP, no errors. Both FAILs the test's: the verdict was read after the shot (~3 s later); the line logged before it and the shots show the right mark (your target: none; the fight: enemy). Fixed: judged on the logged reading. A target's mark was not judged in a PASS, so `target` and `fight` stay unproven, with `quest`.
+
+Not covered: a dungeon or PvP match (a secret answer shows no mark), retail.
+
+## Reevaluation before run 10
+- Broke: that the earlier clicks runs covered the left button: they ran with its box on, so nobody saw that with the box off (the user's saved setting) the game's own job walks you. Runs 1-9 also asked nothing about objects under the pointer.
+- Unknown: does a held left click walk you with the box off (Q11a), and on (Q11b)? Does the CLICK binding on a button of ours take? Does C_TooltipInfo.GetWorldCursor name an object under the centered pointer, with WORLD_CURSOR_TOOLTIP_UPDATE (Q12)? Does it clear on looking away (Q13)? Is it all readable in a fight (Q14)? Does a quest object carry quest lines (Q15)? Does the redrawn tab lay out clear, and does a row's click turn its switch? Where does the mark sit beside the game's pointer (the shots)?
+- Covers: mlstill: Q11a, Q11b and the binding. mlmark: enemy, target, body, fight (Q14), friend, object (Q12, Q13, each logged with the data and the event count), quest (Q15); each with a shot. mlmenu: the tab and the row click. Not covered: a dungeon or PvP match (a secret answer shows no mark, safe either way), retail.

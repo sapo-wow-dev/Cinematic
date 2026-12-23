@@ -28,6 +28,9 @@ Date: 2026-12-23. Runs: 8 (budget 3), 4 wasted. Ledger: Tools/tests/mouse-aim.md
 - The first click on the thing is the one judged, each line timed: Dev/CursorDriverTest.lua:468.
 - Engine rule saying to read the whole targeting section before giving a button a job: Tools/engine/rules/ui-frames.lua:913 (forever.mouselook.shift-click-targets).
 
+## Run 9 (session run 10), qfe6c
+- Two false FAILs: the mark was read for the verdict after the screenshot, seconds after the reading in the log. Change: judged on the logged reading (Dev/CursorDriverTest.lua, MarkAsk).
+
 ## Cause
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
 cause: test-bug
