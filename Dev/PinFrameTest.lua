@@ -9,6 +9,8 @@
 --   5 fold     an old key group copy folds into its Hover Group's key (a sandbox; a free key bound by this test, put back)
 --   6 reach   the gaps (quest tracker, chat), a custom frame under the real cursor, and the camera wheel
 --   7 key     the real key (F9 bound by this test): your mouse on the minimap, one press
+--   8 ctrlclick, 10-12 midclick button4 button5: probes of a click through a game binding (it never fires over a frame)
+--   9 clickpin  the built click pin: the Keybinds row reads it, one real Ctrl+Left click on the minimap
 -- Into CinematicDB.pinFrameTestLog. Dev copy only.
 local _, ns = ...
 
@@ -81,6 +83,49 @@ local function CineOff(r)
 	r.cineAllowed = nil
 end
 
+-- One mouse button as the pin key over the minimap: bound as an override from Lua, one real press, did the key run?
+-- (Asked 2026-12-23 after Ctrl+Left click ran it 0 times: do the middle button, 4 and 5 reach a binding over a frame?)
+local function ButtonRun(binding, label)
+	return function(r)
+		if not (ns.PinFrameUnderMouse and Minimap and Cinematic_PinFrame) then r:Skip("the pin key isn't in this copy") return end
+		if InCombatLockdown() then r:Skip("in a fight: bindings can't be set") return end
+		CineOn(r)
+		Clear()
+		ns.db.frameForce.minimap = "hide"
+		ns.RefreshFrameForce()
+		local owner = ns.pinFrameTestKeys or CreateFrame("Frame")
+		ns.pinFrameTestKeys = owner
+		SetOverrideBinding(owner, true, binding, "CINEMATIC_PINFRAME")
+		r:Verdict(GetBindingAction(binding, true) == "CINEMATIC_PINFRAME", "override binding " .. binding .. " reads '" .. tostring(GetBindingAction(binding, true)) .. "'")
+		local seen = { pins = 0, down = 0 }
+		ns.pinBtnSeen = seen
+		if not ns.pinCtrlPinHooked then
+			ns.pinCtrlPinHooked = true
+			hooksecurefunc("Cinematic_PinFrame", function() if ns.pinCtrlSeen then ns.pinCtrlSeen.pins = ns.pinCtrlSeen.pins + 1 end end)
+		end
+		ns.pinCtrlSeen = seen
+		local watch = CreateFrame("Frame")
+		watch:RegisterEvent("GLOBAL_MOUSE_DOWN")
+		watch:SetScript("OnEvent", function(_, _, button)
+			seen.down = seen.down + 1
+			seen.button = button
+			local f = GetMouseFoci and GetMouseFoci()[1]
+			seen.focus = f and (f.GetName and f:GetName() or tostring(f)) or "nothing"
+		end)
+		r:WaitFor("Put the mouse on the minimap map and press " .. label .. " once",
+			{ seconds = 120, check = function() return ns.db.frameForce.minimap == "show" or (seen.button ~= nil and seen.button ~= "LeftButton") end })
+		r:Sleep(1)
+		watch:UnregisterAllEvents()
+		ns.pinCtrlSeen = nil
+		r:Log(("after the press: mouse down %d (%s) on %s, Cinematic_PinFrame ran %d times, minimap force '%s'")
+			:format(seen.down, tostring(seen.button), tostring(seen.focus), seen.pins, tostring(ns.db.frameForce.minimap)))
+		r:Verdict(seen.pins > 0 and ns.db.frameForce.minimap == "show", label .. " fired the pin key over the minimap")
+		ClearOverrideBindings(owner)
+		Clear()
+		CineOff(r)
+	end
+end
+
 ns.TestKit.Define({
 	name = "pinframe",
 	key = "pinFrameTest",
@@ -97,6 +142,7 @@ ns.TestKit.Define({
 		if ns.pinFoldUndo then ns.pinFoldUndo() end
 		if ns.pinTipUndo then ns.pinTipUndo() end
 		ns.pinRippleSlow = nil
+		if ns.pinClickWas then ns.SetPinClick(ns.pinClickWas[1] or false, ns.pinClickWas[2]) ns.pinClickWas = nil end
 		Unstand()
 		if ns.pinFrameTestKeys then ClearOverrideBindings(ns.pinFrameTestKeys) end
 		Clear()
@@ -613,5 +659,125 @@ ns.TestKit.Define({
 			Clear()
 			CineOff(r)
 		end },
+		-- A player asked for CTRL+Left click as the pin key (Discord, 2026-12-23). The game's own Key Bindings
+		-- screen ignores BUTTON1 and BUTTON2 (BindingUtil.lua), so: does the engine take and fire the chord
+		-- when a binding is set from Lua, and does the click also reach the minimap (a ping) or the world?
+		{ key = "ctrlclick", title = "CTRL-BUTTON1 as the pin key: bound from Lua, then one real Ctrl+Left click on the minimap", run = function(r)
+			if not (ns.PinFrameUnderMouse and Minimap) then r:Skip("the pin key isn't in this copy") return end
+			if InCombatLockdown() then r:Skip("in a fight: bindings can't be set") return end
+			local map = EntryOf(Minimap)
+			if not map then r:Skip("the minimap isn't a managed frame here") return end
+			CineOn(r)
+			Clear()
+			-- (1) set with SetBinding (not saved), read back, put back
+			local before = GetBindingAction("CTRL-BUTTON1")
+			r:Log("CTRL-BUTTON1 before: '" .. tostring(before) .. "', CTRL-BUTTON2: '" .. tostring(GetBindingAction("CTRL-BUTTON2")) .. "'")
+			if before == "" or before == nil then
+				local ok = SetBinding("CTRL-BUTTON1", "CINEMATIC_PINFRAME")
+				r:Verdict(ok and GetBindingAction("CTRL-BUTTON1") == "CINEMATIC_PINFRAME",
+					"SetBinding('CTRL-BUTTON1') took it: " .. tostring(ok) .. " reads '" .. tostring(GetBindingAction("CTRL-BUTTON1")) .. "'")
+				SetBinding("CTRL-BUTTON1")
+				r:Verdict(GetBindingAction("CTRL-BUTTON1") == "", "and let go again")
+			else
+				r:Log("CTRL-BUTTON1 is taken by '" .. tostring(before) .. "' here: SetBinding read-back skipped")
+			end
+			-- (2) the real click, with an override binding (nothing saved)
+			ns.pinRippleSlow = 5
+			ns.db.frameForce.minimap = "hide"
+			ns.RefreshFrameForce()
+			local owner = ns.pinFrameTestKeys or CreateFrame("Frame")
+			ns.pinFrameTestKeys = owner
+			SetOverrideBinding(owner, true, "CTRL-BUTTON1", "CINEMATIC_PINFRAME")
+			r:Verdict(GetBindingAction("CTRL-BUTTON1", true) == "CINEMATIC_PINFRAME",
+				"override binding reads '" .. tostring(GetBindingAction("CTRL-BUTTON1", true)) .. "'")
+			local seen = { ping = 0, target = 0, down = 0, turn = 0 }
+			-- (The minimap's own click handler, a hook that stays but counts only while this step watches.)
+
+			if Minimap.OnClick and not ns.pinCtrlHooked then
+				ns.pinCtrlHooked = true
+				hooksecurefunc(Minimap, "OnClick", function() if ns.pinCtrlSeen then ns.pinCtrlSeen.ping = ns.pinCtrlSeen.ping + 1 end end)
+			end
+			ns.pinCtrlSeen = seen
+			seen.pins = 0
+			if not ns.pinCtrlPinHooked and Cinematic_PinFrame then
+				ns.pinCtrlPinHooked = true
+				hooksecurefunc("Cinematic_PinFrame", function() if ns.pinCtrlSeen then ns.pinCtrlSeen.pins = ns.pinCtrlSeen.pins + 1 end end)
+			end
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("PLAYER_TARGET_CHANGED")
+			watch:RegisterEvent("GLOBAL_MOUSE_DOWN")
+			watch:RegisterEvent("PLAYER_STARTED_TURNING")
+			watch:SetScript("OnEvent", function(_, event, button)
+				if event == "MINIMAP_PING" then seen.ping = seen.ping + 1
+				elseif event == "PLAYER_TARGET_CHANGED" then seen.target = seen.target + 1
+				elseif event == "GLOBAL_MOUSE_DOWN" then seen.down = seen.down + 1; seen.button = button; if IsControlKeyDown() then seen.ctrl = true end; local f = GetMouseFoci and GetMouseFoci()[1]; seen.focus = f and (f.GetName and f:GetName() or tostring(f)) or "nothing"
+				else seen.turn = seen.turn + 1 end
+			end)
+			r:WaitFor("Hold Ctrl and left-click the minimap map once (the map itself)",
+				{ seconds = 120, check = function() return ns.db.frameForce.minimap == "show" or seen.ctrl == true end })
+			r:Sleep(1)
+			watch:UnregisterAllEvents()
+			ns.pinCtrlSeen = nil
+
+			r:Log(("Cinematic_PinFrame ran %d times, the mouse was on %s"):format(seen.pins or -1, tostring(seen.focus)))
+			r:Log(("after the click: mouse down %d (%s), minimap OnClick %d, target changes %d, camera turns %d, minimap force '%s'")
+				:format(seen.down, tostring(seen.button), seen.ping, seen.target, seen.turn, tostring(ns.db.frameForce.minimap)))
+			r:Verdict(ns.db.frameForce.minimap == "show", "Ctrl+Left click fired the pin key (minimap kept up)")
+			r:Verdict(seen.ping == 0, "and the click did not also ping the minimap (minimap OnClick runs: " .. seen.ping .. ")")
+			r:Shot("after Ctrl+Left click (rings slowed 5x)")
+			ClearOverrideBindings(owner)
+			ns.pinRippleSlow = nil
+			Clear()
+			CineOff(r)
+		end },
+		-- The built click pin (ns.db.pinClick, Frames.lua; the Pin row's slots, Options.lua): the page as it reads with a click set,
+		-- then one real Ctrl+Left click on the minimap. Your own pin click is put back.
+		{ key = "clickpin", title = "the pin as a click: Ctrl+Left click on the minimap keeps it up, the Keybinds row shows it", run = function(r)
+			if not (ns.SetPinClick and Minimap) then r:Skip("the click pin isn't in this copy") return end
+			local map = EntryOf(Minimap)
+			if not map then r:Skip("the minimap isn't a managed frame here") return end
+			CineOn(r)
+			Clear()
+			if ns.pinClickWas == nil then ns.pinClickWas = { ns.db.pinClick, ns.db.pinClickSlot } end
+			ns.SetPinClick("CTRL-BUTTON1", 2)
+			r:Verdict(ns.db.pinClick == "CTRL-BUTTON1" and ns.db.pinClickSlot == 2, "set: the click is saved with its slot")
+			-- (The page as the player sees it.)
+			pcall(ns.OpenOptions, "Keybinds")
+			r:Sleep(1)
+			local tab
+			local frame = EnumerateFrames()
+			while frame do
+				if not tab then
+					pcall(function()
+						if frame.GetText and frame.GetScript and frame:GetScript("OnClick") and frame:GetText() == "Frames"
+							and frame:IsVisible() then tab = frame end
+					end)
+				end
+				frame = EnumerateFrames(frame)
+			end
+			if tab then pcall(tab:GetScript("OnClick"), tab) r:Sleep(1) end
+			if ns.RefreshKeybindsPage then ns.RefreshKeybindsPage() end
+			r:Shot("Keybinds > Frames: the Pin row's second slot reads the click")
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			ns.pinRippleSlow = 5
+			ns.db.frameForce.minimap = "hide"
+			ns.RefreshFrameForce()
+			r:WaitFor("Hold Ctrl and left-click the minimap map once (the map itself)",
+				{ seconds = 120, check = function() return ns.db.frameForce.minimap == "show" end })
+			r:Verdict(RippleOn(r), "the ripple is up after the click")
+			r:Shot("rings after the Ctrl+Left click (slowed 5x)")
+			r:Verdict(Until(r, 6, function() return (map.alpha or 0) > 0.9 end), ("the minimap came up (alpha %.2f)"):format(map.alpha or -1))
+			-- (The same click again lets it go: the real one, no second ask: the handler by hand with the real keys up.)
+			ns.PinFrameUnderMouse()
+			r:Verdict(ns.db.frameForce.minimap == nil, "pressed again: let go")
+			ns.pinRippleSlow = nil
+			ns.SetPinClick(ns.pinClickWas[1] or false, ns.pinClickWas[2])
+			ns.pinClickWas = nil
+			Clear()
+			CineOff(r)
+		end },
+		{ key = "midclick", title = "the middle button as the pin key, one real press on the minimap (Skip step if you have no such button)", run = ButtonRun("BUTTON3", "the middle button") },
+		{ key = "button4", title = "mouse button 4 as the pin key, one real press on the minimap (Skip step if you have no such button)", run = ButtonRun("BUTTON4", "mouse button 4") },
+		{ key = "button5", title = "mouse button 5 as the pin key, one real press on the minimap (Skip step if you have no such button)", run = ButtonRun("BUTTON5", "mouse button 5") },
 	},
 })

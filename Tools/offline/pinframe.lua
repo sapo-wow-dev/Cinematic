@@ -283,6 +283,201 @@ Check("Bindings.xml has the key", xml:find('name="CINEMATIC_PINFRAME"', 1, true)
 Check("the key has its name", type(BINDING_NAME_CINEMATIC_PINFRAME) == "string")
 Check("the key is on the Frames tab", ns.KEYBIND_TAB_OF and ns.KEYBIND_TAB_OF.CINEMATIC_PINFRAME == ns.KEYBIND_TAB_OF.frameKeys,
 	ns.KEYBIND_TAB_OF and ns.KEYBIND_TAB_OF.CINEMATIC_PINFRAME)
+
+-- The pin key as a mouse click (ns.db.pinClick, Frames.lua; the Pin row's slots, Options.lua).
+do
+	-- the chord parser: what is taken and what is not
+	local function Parse(chord)
+		local button, shift, ctrl, alt = ns.ParsePinClick(chord)
+		return button, shift, ctrl, alt
+	end
+	local b, sh, ct, al = Parse("CTRL-BUTTON1")
+	Check("Ctrl+Left parses", b == "LeftButton" and not sh and ct and not al, tostring(b))
+	Check("Middle, 4 and 5 parse with no modifier", Parse("BUTTON3") == "MiddleButton" and Parse("BUTTON4") == "Button4" and Parse("BUTTON5") == "Button5")
+	Check("Alt+Button4 and Shift+Ctrl+Middle parse", Parse("ALT-BUTTON4") == "Button4" and Parse("SHIFT-CTRL-BUTTON3") == "MiddleButton")
+	Check("a plain Left or Right is refused", Parse("BUTTON1") == nil and Parse("BUTTON2") == nil)
+	Check("a key, nothing and a wrong value are refused", Parse("F8") == nil and Parse("CTRL-F8") == nil and Parse(false) == nil and Parse(nil) == nil and Parse("CTRL-") == nil)
+
+	-- off by default; the listener on only while one is set
+	local frame = ns.pinClickFrame
+	Check("the click frame exists", frame ~= nil)
+	local registered = {}
+	local reg, unreg = frame.RegisterEvent, frame.UnregisterEvent
+	frame.RegisterEvent = function(self, event) registered[event] = true end
+	frame.UnregisterEvent = function(self, event) registered[event] = nil end
+	Check("off by default", ns.db.pinClick == false or ns.db.pinClick == nil)
+	ns.ApplyPinClick()
+	Check("off: nothing registered", next(registered) == nil)
+	ns.SetPinClick("CTRL-BUTTON1", 2)
+	Check("set: listening for the press", registered.GLOBAL_MOUSE_DOWN == true)
+	Check("saved with its slot", ns.db.pinClick == "CTRL-BUTTON1" and ns.db.pinClickSlot == 2)
+	ns.SetPinClick("BUTTON1", 1)
+	Check("a plain Left is not kept", ns.db.pinClick == false and registered.GLOBAL_MOUSE_DOWN == nil)
+	ns.SetPinClick("CTRL-BUTTON1", 2)
+
+	-- the press: exact button, exact modifiers, the tab's switch, over nothing silent
+	local fire = frame:GetScript("OnEvent")
+	Check("the frame has its handler", type(fire) == "function")
+	local held = { shift = false, ctrl = false, alt = false }
+	IsShiftKeyDown = function() return held.shift end
+	IsControlKeyDown = function() return held.ctrl end
+	IsAltKeyDown = function() return held.alt end
+	Cinematic_KeyOn = function() return true end
+	ns.MouseFocus = function() return map end
+	ns.db.frameForce, ns.db.frameForceAt = {}, {}
+	local function Press(button) fire(frame, "GLOBAL_MOUSE_DOWN", button) end
+	local function Pinned() return ns.db.frameForce.minimap == "show" end
+
+	Press("LeftButton")
+	Check("Left with no Ctrl does nothing", not Pinned())
+	held.ctrl = true
+	Press("RightButton")
+	Check("Ctrl+Right does nothing", not Pinned())
+	held.shift = true
+	Press("LeftButton")
+	Check("Ctrl+Shift+Left does nothing (exact modifiers)", not Pinned())
+	held.shift = false
+	Cinematic_KeyOn = function() return false end
+	Press("LeftButton")
+	Check("the Keybinds tab switched off: does nothing", not Pinned())
+	Cinematic_KeyOn = function() return true end
+	Press("LeftButton")
+	Check("Ctrl+Left over the minimap keeps it up", Pinned())
+	Press("LeftButton")
+	Check("again lets it go", not Pinned())
+
+	-- over nothing: silent (the key says a line)
+	local lines = {}
+	local print0 = ns.Print
+	ns.Print = function(text) lines[#lines + 1] = text end
+	ns.MouseFocus = function() return nil end
+	Press("LeftButton")
+	Check("a click over nothing says nothing", #lines == 0, lines[1])
+	ns.PinFrameUnderMouse()
+	Check("the key over nothing still says its line", #lines == 1, lines[1])
+	ns.Print = print0
+	ns.MouseFocus = function() return map end
+
+	-- Middle with no modifier
+	held.ctrl = false
+	ns.SetPinClick("BUTTON3", 1)
+	Press("MiddleButton")
+	Check("Middle works with no modifier", Pinned())
+	held.alt = true
+	Press("MiddleButton")
+	Check("Alt+Middle does not (exact modifiers)", Pinned())
+	held.alt = false
+	Press("MiddleButton")
+	ns.SetPinClick(false)
+	Check("cleared: no longer listening", registered.GLOBAL_MOUSE_DOWN == nil and ns.db.pinClick == false)
+
+	-- one count for every profile, like the keys
+	local profiles = io.open("Profiles/Profiles.lua", "rb"):read("*a")
+	Check("pinClick is account-wide, not per profile", profiles:find("pinClick = true, pinClickSlot = true", 1, true) ~= nil)
+	Check("a default for both", ns.DEFAULTS and ns.DEFAULTS.pinClick == false and ns.DEFAULTS.pinClickSlot == 2)
+	frame.RegisterEvent, frame.UnregisterEvent = reg, unreg
+	ns.db.frameForce, ns.db.frameForceAt = {}, {}
+	ns.RefreshFrameForce()
+end
+
+
+-- The Pin row's two slots (Options.lua): a click holds one slot, a key the other.
+do
+	local kit = ns.lowHealthKit
+	Check("the page helpers are there", kit and kit.CreateKeybindButton ~= nil)
+	local ACTION = "CINEMATIC_PINFRAME"
+	local order = {} -- the game's binding list: keys of the action, in the order bound
+	local gk, gba, sb, sv, gcs, gbt = GetBindingKey, GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet, GetBindingText
+	GetBindingKey = function(action) if action == ACTION then return unpack(order) end end
+	GetBindingAction = function() return "" end
+	GetBindingText = function(key) return key end
+	SetBinding = function(key, action)
+		for i = #order, 1, -1 do if order[i] == key then table.remove(order, i) end end
+		if action == ACTION then order[#order + 1] = key end
+		return true
+	end
+	SaveBindings, GetCurrentBindingSet = function() end, function() return 1 end
+	local held = { shift = false, ctrl = false, alt = false }
+	IsShiftKeyDown = function() return held.shift end
+	IsControlKeyDown = function() return held.ctrl end
+	IsAltKeyDown = function() return held.alt end
+	local parent = CreateFrame("Frame", nil, UIParent)
+	local first, second = kit.CreateKeybindButton(parent, ACTION, 1), kit.CreateKeybindButton(parent, ACTION, 2)
+	first.pinClickSlot, second.pinClickSlot = true, true
+	local plain = kit.CreateKeybindButton(parent, "SOMETHING_ELSE", 1) -- (another row: no click)
+	local texts = {}
+	for _, b in ipairs({ first, second, plain }) do
+		b.SetText = function(self, text) texts[self] = text end
+	end
+	local function Text(b) return texts[b] end
+	local function Click(b, mouse) b:GetScript("OnClick")(b, mouse) end
+	local function Key(b, key) b:GetScript("OnKeyDown")(b, key) end
+	ns.db.pinClick, ns.db.pinClickSlot = false, 2
+	kit.RefreshKeybinds()
+	Check("nothing bound: both slots say so", (Text(first) or ""):find("Not bound") and (Text(second) or ""):find("Not bound"))
+
+	-- listen on slot 2, Ctrl+Left click: kept as the click, shown in slot 2
+	Click(second, "LeftButton")
+	held.ctrl = true
+	Click(second, "LeftButton")
+	held.ctrl = false
+	Check("Ctrl+Left in slot 2 is the click", ns.db.pinClick == "CTRL-BUTTON1" and ns.db.pinClickSlot == 2, tostring(ns.db.pinClick))
+	Check("and no game binding was made for it", #order == 0)
+	Check("slot 2 reads it", Text(second) == "CTRL-BUTTON1", Text(second))
+	-- a plain Left while listening stops listening, a plain Right clears
+	Click(second, "LeftButton")
+	Click(second, "LeftButton")
+	Check("a plain Left stops listening and keeps the click", ns.db.pinClick == "CTRL-BUTTON1")
+	Click(first, "LeftButton")
+	Key(first, "F8")
+	Check("a key in slot 1 is a real binding", order[1] == "F8" and #order == 1)
+	Check("slot 1 shows the key, slot 2 the click", Text(first) == "F8" and Text(second) == "CTRL-BUTTON1", tostring(Text(first)) .. " / " .. tostring(Text(second)))
+	Check("the click is still there", ns.db.pinClick == "CTRL-BUTTON1")
+
+	-- a key typed in the click's slot lets the click go
+	Click(second, "LeftButton")
+	Key(second, "F9")
+	Check("a key in the click's slot clears the click", ns.db.pinClick == false)
+	Check("both keys are bound now", order[1] == "F8" and order[2] == "F9")
+	Check("and the listener is off", ns.db.pinClick == false)
+
+	-- Middle in slot 1 with two keys: the click takes slot 1, one key stays
+	Click(first, "LeftButton")
+	Click(first, "MiddleButton")
+	Check("Middle in slot 1 is the click", ns.db.pinClick == "BUTTON3" and ns.db.pinClickSlot == 1, tostring(ns.db.pinClick))
+	Check("one key is left beside it", #order == 1, #order)
+	Check("slot 1 shows the click, slot 2 the key left", Text(first) == "BUTTON3" and Text(second) == order[1], tostring(Text(first)) .. " / " .. tostring(Text(second)))
+	-- a key typed in the other slot replaces the key, the click stays
+	Click(second, "LeftButton")
+	Key(second, "F10")
+	Check("a key in the other slot replaces the key", #order == 1 and order[1] == "F10" and ns.db.pinClick == "BUTTON3", table.concat(order, ","))
+	-- right-click on the click's slot clears it
+	Click(first, "RightButton")
+	Check("right-click on the click's slot clears the click", ns.db.pinClick == false)
+	Check("and leaves the key", #order == 1 and order[1] == "F10")
+	-- a key typed in a click in slot 1: it goes first, the key beside it after
+	Click(first, "LeftButton")
+	Click(first, "MiddleButton")
+	Click(first, "LeftButton")
+	Key(first, "F11")
+	Check("a key in slot 1 over the click goes first, the other key after", ns.db.pinClick == false and order[1] == "F11" and order[2] == "F10", table.concat(order, ","))
+	-- Right with Ctrl while listening is a click (4 and 5 too)
+	Click(second, "LeftButton")
+	held.ctrl = true
+	Click(second, "RightButton")
+	held.ctrl = false
+	Check("Ctrl+Right while listening is the click", ns.db.pinClick == "CTRL-BUTTON2", tostring(ns.db.pinClick))
+	Click(first, "LeftButton")
+	Click(first, "Button4")
+	Check("Button 4 is the click", ns.db.pinClick == "BUTTON4" and ns.db.pinClickSlot == 1)
+	-- another row is untouched: a mouse button there is still a binding
+	Click(plain, "LeftButton")
+	Click(plain, "MiddleButton")
+	Check("another row: Middle stays a binding", ns.db.pinClick == "BUTTON4" and plain.pinClickSlot == nil)
+	ns.SetPinClick(false)
+	GetBindingKey, GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet, GetBindingText = gk, gba, sb, sv, gcs, gbt
+end
+
 ns.managed = saved
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

@@ -26605,6 +26605,12 @@ local function RefreshKeybinds()
 		-- (A Hover Group's slot: its action once it has a key id, else none.)
 		local action = button.getAction and button.getAction() or button.action
 		local key = action and select(button.slot, GetBindingKey(action))
+		-- (The Pin row: the click holds one slot, the one key the other, the first it has.)
+		local click = button.pinClickSlot and ns.db and ns.db.pinClick or nil
+		if click then
+			if button.slot == (ns.db.pinClickSlot or 2) then key = click
+			else key = action and (GetBindingKey(action)) end
+		end
 		if button == listening then
 			button:SetText(L["Press a key"])
 		else
@@ -26629,7 +26635,7 @@ end
 -- are unbound and bound again in slot order: binding just the new key would
 -- add it at the end, and a key set in slot 1 would show up in slot 2. (A
 -- slot with nothing before it takes the first free one.)
-local function Bind(button, key)
+local function BindKey(button, key, slot)
 	StopListening()
 	if InCombatLockdown() then
 		ns.Print(L["keybinds can't be changed in combat"])
@@ -26649,8 +26655,9 @@ local function Bind(button, key)
 		SetBinding(old)
 	end
 	local wanted = {}
-	for i = 1, math.max(#keys, button.slot) do
-		if i == button.slot then
+	slot = slot or button.slot
+	for i = 1, math.max(#keys, slot) do
+		if i == slot then
 			wanted[#wanted + 1] = key -- (nil when clearing: adds nothing)
 		elseif keys[i] and keys[i] ~= key then -- (the key moving here from the other slot)
 			wanted[#wanted + 1] = keys[i]
@@ -26662,6 +26669,51 @@ local function Bind(button, key)
 	SaveBindings(GetCurrentBindingSet())
 	RefreshKeybinds()
 	if button.afterBind then button.afterBind() end -- (a Hover Group's card: its key chip reads again)
+end
+
+-- The Pin frame/group row's slots also take a mouse click (2026-12-23, Tools/click-pin-plan.md): a game binding
+-- never runs over a frame, so a click chord (Middle, 4, 5, or Ctrl/Alt/Shift with Left or Right) is kept as
+-- ns.db.pinClick and Frames.lua listens for it. It holds one slot (pinClickSlot), a key the other: setting
+-- one in the click's slot lets the click go, the other slot keeps its key.
+local function Bind(button, key)
+	if not button.pinClickSlot or not ns.db or not ns.SetPinClick then return BindKey(button, key) end
+	local action = button.action
+	if key and ns.ParsePinClick(key) then
+		StopListening()
+		ns.SetPinClick(key, button.slot)
+		-- (At most one key beside it, the first; bindings can't change in a fight, the page then shows the first.)
+		local keys = { GetBindingKey(action) }
+		if keys[2] and not InCombatLockdown() then
+			SetBinding(keys[2])
+			SaveBindings(GetCurrentBindingSet())
+		end
+		RefreshKeybinds()
+		return
+	end
+	if ns.db.pinClick then
+		if button.slot == (ns.db.pinClickSlot or 2) then
+			local clickSlot = ns.db.pinClickSlot or 2
+			ns.SetPinClick(false) -- (a key or a clear in the click's slot: the click goes, the key beside it stays)
+			if not key then
+				StopListening()
+				return
+			end
+			local keys = { GetBindingKey(action) }
+			if clickSlot == 1 and keys[1] and not InCombatLockdown() then
+				-- (The new key first, the old one after, as the game lists keys in the order bound.)
+				StopListening()
+				SetBinding(keys[1])
+				SetBinding(key, action)
+				SetBinding(keys[1], action)
+				SaveBindings(GetCurrentBindingSet())
+				RefreshKeybinds()
+				return
+			end
+		elseif key or select("#", GetBindingKey(action)) > 0 then
+			return BindKey(button, key, 1) -- (the key's slot is the first, the click holds the other)
+		end
+	end
+	return BindKey(button, key)
 end
 
 local function WithModifiers(key)
@@ -26679,6 +26731,10 @@ local function CreateKeybindButton(parent, action, slot)
 	button:SetScript("OnClick", function(self, mouseButton)
 		if self == listening and MOUSE_KEYS[mouseButton] then
 			Bind(self, WithModifiers(MOUSE_KEYS[mouseButton]))
+		elseif self == listening and self.pinClickSlot and (mouseButton == "LeftButton" or mouseButton == "RightButton")
+			and (IsShiftKeyDown() or IsControlKeyDown() or IsAltKeyDown()) then
+			-- (The Pin row: Left or Right with Shift, Ctrl or Alt; a plain one still stops or clears.)
+			Bind(self, WithModifiers(mouseButton == "LeftButton" and "BUTTON1" or "BUTTON2"))
 		elseif mouseButton == "RightButton" then
 			Bind(self, nil)
 		elseif self == listening then
@@ -27028,6 +27084,7 @@ function ns.MakeKeybindsTab(host, page)
 			first:SetPoint("LEFT", label, "RIGHT", 10, 0)
 			local second = CreateKeybindButton(body, bind.action, 2)
 			second:SetPoint("LEFT", first, "RIGHT", 8, 0)
+			if bind.action == "CINEMATIC_PINFRAME" then first.pinClickSlot, second.pinClickSlot = true, true end
 			-- What the key does, behind a "?" after its slots.
 			section.last = PageIntro(body, second, bind.tip, label)
 		end

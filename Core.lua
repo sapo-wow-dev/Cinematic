@@ -457,6 +457,8 @@ local DEFAULTS = {
 	nameKeepGuild = false,
 	nameKeepAllNames = false, -- (the All names row: Always ticked, below)
 	frameKeysReset = true,    -- Keybinds page, Frames tab: frames shown/hidden by their key back to their rows after a reload
+	pinClick = false,         -- the pin key as a mouse click ("CTRL-BUTTON1", "BUTTON3"...): false = none (Frames.lua ns.SetPinClick)
+	pinClickSlot = 2,         -- which slot of the Pin frame/group row shows that click (1 or 2)
 	handleTooltips = false,   -- the Tooltips page's master switch (off: every tooltip shows as the game has it)
 	-- In CineMode, hide tooltips always / in combat (old settings, gone over
 	-- into the Tooltips row, tooltip:All: see OFF_GRID_ROWS).
@@ -8038,6 +8040,7 @@ function ns.EnsureTables()
 		for _, group in ipairs(ns.GetHoverGroups()) do ns.NameHoverKeyBinding(group) end -- (a Hover Group's key, Mouseover page)
 	end
 	if ns.RefreshFrameForce then ns.RefreshFrameForce() end
+	if ns.ApplyPinClick then ns.ApplyPinClick() end -- (the pin key as a mouse click: listens only when one is set, Frames.lua)
 	-- Advanced Frames page: an addon's group (its name, or its suite's) ->
 	-- true when closed (they start open).
 	ns.db.addonGroupsClosed = ns.db.addonGroupsClosed or {}

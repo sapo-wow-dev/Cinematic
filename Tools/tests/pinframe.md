@@ -63,3 +63,15 @@ qa261 (rounded ring seen; a stray ring where the parked Minimap sits, rings roun
 - Covers: new step `reach`: the quest tracker and chat picked on the frame and in a gap (no focus), a test frame added
   as /cine add does and put under the real cursor (faded, pinned, let go, put back), and the wheel on the screen
   (pinned to clear, let go to rest, put back). Offline checks already pass both clients.
+
+## Mouse buttons as the pin key (support case, 2026-12-23)
+Goal: can a mouse button be the pin key (Discord asked for Ctrl+Left click)? Steps ctrlclick, midclick, button4, button5.
+Run 1 qef49: SetBinding('CTRL-BUTTON1') takes and reads back; test-bug: MINIMAP_PING is no frame event on Forever.
+Run 2 q795b, run 3 qa343 (Forever 71619): a real Ctrl+Left click on the minimap (mouse on MinimapCluster) ran Cinematic_PinFrame 0 times and the minimap's OnClick 0 times.
+
+## Reevaluation before run 4
+- Broke: that the override binding would run on a real click; the press never reached it over a frame (cause not proven: the UI taking the click first is likely).
+- Unknown: do BUTTON3, BUTTON4, BUTTON5 reach the binding over a frame (the Keybinds page already lets players bind them)? Does Ctrl+Left click work over the open world (not needed: the pin key is for frames)?
+- Covers: steps midclick, button4, button5 answer the first, one press each, Skip step for a missing button. The world case is left out on purpose.
+
+Run 4 qc84a (Forever 71619): BUTTON3, BUTTON4, BUTTON5 override bindings read back; one real press each with the mouse on MinimapCluster ran Cinematic_PinFrame 0 times each (no positive control in the run: the real F9 key was proven in q16e7). Answer: no mouse button reaches the pin key over the minimap.

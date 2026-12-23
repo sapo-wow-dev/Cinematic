@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Click pin menu mock</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9a9a;--panel:#1c1b19;--line:#4a4a46;--card:#232220}
+*{box-sizing:border-box}
+body{background:#0c0d10;color:#ddd;font:14px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:1000px;margin:0 auto 14px;display:flex;gap:8px;flex-wrap:wrap}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #666;border-radius:6px;padding:7px 14px;cursor:pointer;font:inherit}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.verdict{max-width:1000px;margin:0 auto 14px;color:#d8d8d8;font-size:13px;line-height:1.5}
+.verdict b{color:var(--gold);font-weight:normal}
+.cols{max-width:1000px;margin:0 auto;display:none;gap:16px;flex-wrap:wrap}
+.cols.cur{display:flex}
+.win{flex:1 1 440px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px 18px;min-width:420px}
+.cap{color:var(--dim);font-size:11px;margin-bottom:8px}
+.cap b{color:var(--gold);font-weight:normal}
+.tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tab{padding:4px 12px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;font-size:12px;color:var(--dim)}
+.tab.cur{color:var(--gold);border-color:#6b5a1e;background:#2a2518}
+h3{color:var(--gold);font-size:13px;font-weight:normal;margin:14px 0 6px}
+.sub{color:var(--dim);font-size:12px;margin:0 0 10px}
+.keyrow{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.keyrow .lbl{width:150px}
+.key{width:120px;text-align:center;border:1px solid #666;background:#14130f;border-radius:6px;padding:4px 0;font-size:12px;color:#cfcfcf}
+.key.set{color:var(--gold)}
+.key.none{color:#777}
+.key.listen{color:#fff;border-color:var(--gold);box-shadow:0 0 0 1px #6b5a1e inset;background:#2a2518}
+.q{width:18px;height:18px;border-radius:50%;background:#3a3a36;color:var(--gold);font-size:11px;display:flex;align-items:center;justify-content:center;flex:none}
+.mark{outline:2px dashed #6fd3ff;outline-offset:3px;border-radius:6px}
+.new{display:inline-block;margin-left:6px;font-size:10px;color:#6fd3ff;border:1px solid #2f6f8a;border-radius:8px;padding:0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;display:flex;align-items:center;gap:10px;font-size:12px}
+.card .nm{color:var(--gold);width:120px}
+.hd{color:var(--dim);font-size:10px;width:120px;text-align:center}
+.dd{position:relative;width:150px;border:1px solid #666;background:#14130f;border-radius:6px;padding:4px 22px 4px 10px;font-size:12px;color:var(--gold)}
+.dd:after{content:"";position:absolute;right:9px;top:9px;border:4px solid transparent;border-top-color:#aaa}
+.menu{width:150px;margin:2px 0 0 0;border:1px solid #6b5a1e;background:#14130f;border-radius:6px;font-size:12px;overflow:hidden}
+.menu div{padding:4px 10px;color:#cfcfcf}
+.menu div.on{background:#3a3220;color:var(--gold)}
+.menu div.sep{border-top:1px solid #333;padding:0;margin:2px 0}
+.note{font-size:11px;color:#9ec7e0;margin-top:8px}
+.pro{font-size:12px;color:#bfe3bf;margin:2px 0}.con{font-size:12px;color:#e58b72;margin:2px 0}
+</style></head><body>
+
+<div class="bar" id="bar">
+<button data-t="a" class="cur">A: the two slots take a click too (recommended)</button>
+<button data-t="b">B: a third slot, Mouse click</button>
+<button data-t="c">C: a list of clicks</button>
+</div>
+<div class="verdict" id="verdict"></div>
+
+<!-- A -->
+<div class="cols cur" id="t-a">
+ <div class="win">
+  <div class="cap"><b>Keybinds &gt; Frames</b>: as it is now, then bound</div>
+  <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab cur">Frames</span></div>
+  <h3>Frame and tooltip keys</h3>
+  <div class="keyrow"><span class="lbl">Pin frame/group</span><span class="key set">F8</span><span class="key set">Ctrl + Left click</span><span class="q">?</span></div>
+  <div class="keyrow"><span class="lbl">Show or hide tooltips</span><span class="key none">Not bound</span><span class="key none">Not bound</span><span class="q">?</span></div>
+  <div class="note">(mock note) Slot 2 holds a click here. No new words on the page.</div>
+ </div>
+ <div class="win">
+  <div class="cap"><b>Keybinds &gt; Frames</b>: waiting for the click (click the slot, then Ctrl and click)</div>
+  <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab cur">Frames</span></div>
+  <h3>Frame and tooltip keys</h3>
+  <div class="keyrow mark"><span class="lbl">Pin frame/group</span><span class="key set">F8</span><span class="key listen">Press a key</span><span class="q">?</span></div>
+  <div class="keyrow"><span class="lbl">Show or hide tooltips</span><span class="key none">Not bound</span><span class="key none">Not bound</span><span class="q">?</span></div>
+  <div class="note">(mock note) Today: a key, Middle, 4 or 5. New: Ctrl, Alt or Shift with Left or Right too. A plain Left or Right click is ignored, right-click on the slot still clears it.</div>
+  <div class="note">(mock note) The "?" tip stays: "Press it with the mouse on a frame to keep it and its group up. Press again to let them go." A click does the same.</div>
+ </div>
+</div>
+
+<!-- B -->
+<div class="cols" id="t-b">
+ <div class="win">
+  <div class="cap"><b>Keybinds &gt; Frames</b>: a third slot for the click</div>
+  <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab cur">Frames</span></div>
+  <h3>Frame and tooltip keys</h3>
+  <div class="keyrow"><span class="lbl">Pin frame/group</span><span class="key set">F8</span><span class="key none">Not bound</span><span class="key set mark">Ctrl + Left click</span><span class="q">?</span></div>
+  <div class="keyrow"><span class="lbl">Show or hide tooltips</span><span class="key none">Not bound</span><span class="key none">Not bound</span><span class="q" style="margin-left:128px">?</span></div>
+  <div class="note">Only this row has three slots, the rest of the page keeps two: the row no longer lines up with the others.</div>
+ </div>
+ <div class="win">
+  <div class="cap"><b>the third slot</b>, listening</div>
+  <div class="keyrow mark"><span class="lbl">Pin frame/group</span><span class="key set">F8</span><span class="key none">Not bound</span><span class="key listen">Click…</span><span class="q">?</span></div>
+ </div>
+</div>
+
+<!-- C -->
+<div class="cols" id="t-c">
+ <div class="win">
+  <div class="cap"><b>Keybinds &gt; Frames</b>: a list under the row</div>
+  <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab cur">Frames</span></div>
+  <h3>Frame and tooltip keys</h3>
+  <div class="keyrow"><span class="lbl">Pin frame/group</span><span class="key set">F8</span><span class="key none">Not bound</span><span class="q">?</span></div>
+  <div class="keyrow mark"><span class="lbl">Pin with a click <span class="new">new</span></span><span class="dd">Ctrl + Left click</span></div>
+  <div class="menu" style="margin-left:158px">
+   <div>Off</div><div>Middle button</div><div>Button 4</div><div>Button 5</div><div class="sep"></div>
+   <div class="on">Ctrl + Left click</div><div>Alt + Left click</div><div>Shift + Middle button</div>
+  </div>
+ </div>
+ <div class="win">
+  <div class="cap"><b>Keybinds &gt; Frames</b>: closed</div>
+  <h3>Frame and tooltip keys</h3>
+  <div class="keyrow"><span class="lbl">Pin frame/group</span><span class="key set">F8</span><span class="key none">Not bound</span><span class="q">?</span></div>
+  <div class="keyrow mark"><span class="lbl">Pin with a click</span><span class="dd">Off</span></div>
+  <div class="note">A fixed list: no capture, no clash with left and right click. No custom chord (Alt + Button 4, say).</div>
+ </div>
+</div>
+
+<script>
+var V={
+a:'<b>A, recommended.</b> No new control and no new word: the Pin row\'s slot takes a click the way it takes a key. Middle, 4 and 5 already capture on that row today but never fire over a frame (probes qc84a), so this also makes them work. <span class="pro">+ one row, nothing new to learn</span> <span class="con">− Left and Right need a Ctrl, Alt or Shift, and the slot ignores a plain click (the page says nothing)</span>',
+b:'<b>B.</b> The click has its own slot. <span class="pro">+ key and click can both be set, clear which is which</span> <span class="con">− only this row has three slots, it no longer lines up; a third slot for every row would be noise</span>',
+c:'<b>C.</b> A list with ready picks. <span class="pro">+ no capture, nothing to misclick</span> <span class="con">− a second control for one key, the list hides what a click chord would be, and a custom pick (Alt + Button 4) is not possible</span>'};
+var bar=document.getElementById('bar'),vd=document.getElementById('verdict');
+function show(t){for(var b of bar.children)b.classList.toggle('cur',b.dataset.t===t);
+ for(var c of document.querySelectorAll('.cols'))c.classList.toggle('cur',c.id==='t-'+t);vd.innerHTML=V[t]}
+bar.onclick=function(e){if(e.target.dataset.t)show(e.target.dataset.t)};show('a');
+</script>
+</body></html>

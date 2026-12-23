@@ -4898,11 +4898,12 @@ do
 		end
 	end
 	-- The key: keeps the group under the mouse up; again, lets it go.
-	function ns.PinFrameUnderMouse()
+	-- (quiet: a click over the world with nothing under it says nothing; the key keeps its line.)
+	function ns.PinFrameUnderMouse(quiet)
 		if not ns.db then return end
 		local pick = ns.PinPick(ns.MouseFocus())
 		if not pick then
-			ns.Print(L["nothing under the mouse to keep up"])
+			if not quiet then ns.Print(L["nothing under the mouse to keep up"]) end
 			return
 		end
 		ns.db.frameForce = ns.db.frameForce or {}
@@ -4929,6 +4930,58 @@ do
 		PlayRipples(pick, all)
 	end
 	function Cinematic_PinFrame() ns.PinFrameUnderMouse() end
+	-- The pin key as a mouse click (2026-12-23, a player asked for Ctrl+Left click; Tools/click-pin-plan.md). A
+	-- binding never runs over a frame (probes qef49 q795b qa343 qc84a), but GLOBAL_MOUSE_DOWN does, with the
+	-- button. ns.db.pinClick is the chord ("CTRL-BUTTON1", "BUTTON3", "ALT-BUTTON4"), false for none. Listens
+	-- only while one is set: off costs nothing, on costs one compare per mouse press (no tables, no strings).
+	-- Plain Left and Right are refused (they would pin on every click).
+	-- (One local for the lot: this file is near Lua's 200 locals.)
+	local click = { watcher = CreateFrame("Frame"), names = { BUTTON1 = "LeftButton", BUTTON2 = "RightButton", BUTTON3 = "MiddleButton" } }
+	-- chord -> button name for the event, shift, ctrl, alt; nil for a chord we don't take.
+	function ns.ParsePinClick(chord)
+		if type(chord) ~= "string" then return nil end
+		local shift, ctrl, alt = false, false, false
+		local rest = chord
+		while true do
+			local mod, after = rest:match("^(%u+)%-(.+)$")
+			if mod == "SHIFT" then shift = true
+			elseif mod == "CTRL" then ctrl = true
+			elseif mod == "ALT" then alt = true
+			else break end
+			rest = after
+		end
+		local number = rest:match("^BUTTON(%d+)$")
+		number = number and tonumber(number)
+		if not number then return nil end
+		-- (Left and Right need a modifier.)
+		if number <= 2 and not (shift or ctrl or alt) then return nil end
+		return click.names[rest] or ("Button" .. number), shift, ctrl, alt
+	end
+	ns.pinClickFrame = click.watcher -- (the offline check and the in-game test read it)
+	click.watcher:SetScript("OnEvent", function(_, _, button)
+		if button ~= click.want then return end
+		-- (and true or false: a key state may come as nil or 1.)
+		if (IsShiftKeyDown() and true or false) ~= click.shift or (IsControlKeyDown() and true or false) ~= click.ctrl
+			or (IsAltKeyDown() and true or false) ~= click.alt then return end
+		-- (The Keybinds tab's own switch, as the key has: Bindings.xml asks Cinematic_KeyOn too.)
+		if Cinematic_KeyOn and not Cinematic_KeyOn("CINEMATIC_PINFRAME") then return end
+		ns.PinFrameUnderMouse(true)
+	end)
+	function ns.ApplyPinClick()
+		click.want, click.shift, click.ctrl, click.alt = ns.ParsePinClick(ns.db and ns.db.pinClick)
+		if click.want then
+			click.watcher:RegisterEvent("GLOBAL_MOUSE_DOWN")
+		else
+			click.watcher:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+		end
+	end
+	-- The Pin row's slot (Options.lua): the chord or false, and which slot (1 or 2) shows it.
+	function ns.SetPinClick(chord, slot)
+		if not ns.db then return end
+		ns.db.pinClick = (chord and ns.ParsePinClick(chord)) and chord or false
+		if slot then ns.db.pinClickSlot = slot end
+		ns.ApplyPinClick()
+	end
 	-- The name the game's binding list and our "was bound to" line give a group's key.
 	function ns.NameKeyGroupBinding(group)
 		_G["BINDING_NAME_CLICK " .. ns.FRAME_KEY_BUTTON .. ":g" .. tostring(group.id)] =

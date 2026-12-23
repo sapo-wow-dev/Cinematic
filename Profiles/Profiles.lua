@@ -39,6 +39,7 @@ local GLOBAL_KEYS = {
 	conflictPicks = true, -- (Addon Conflicts: whose version plays, AddonSupport.lua)
 	frameMethods = true, -- (Addon Conflicts: how a fought frame is held, Conflicts.lua)
 	frameMaps = true, -- (Scan frames: the frames you turned on per addon, FrameMaps.lua)
+	pinClick = true, pinClickSlot = true, -- (the pin key as a mouse click: a key binding, so the account's like the keys, Frames.lua)
 	frameForce = true, frameKeysReset = true, frameForceAt = true, keyGroups = true, keyGroupTop = true, hoverKeyTop = true, -- (hoverKeyTop: ids of Hover Group keys, one count for every profile)
 	keyGroupsSeeded = true, keyGroupsRowKeysMoved = true, keyGroupsFolded = true, tooltipKeysMoved = true, frameKeysResetV1 = true, -- (Keybinds page, Frames tab: rows hidden by their key, Frames.lua)
 }

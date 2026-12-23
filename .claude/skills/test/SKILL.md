@@ -55,6 +55,11 @@ Q2 yes -> build the bar on the curve; then need: Q5. Q2 no -> way B (...); then 
    the memory notes, the per-feature ledgers, the Dev/ test headers, the plans
    and the commit subjects. `--only rules,logs` narrows it.
 
+   **Every event name a new probe registers goes through known.py too**
+   (`known.py MINIMAP_PING`): a probe that registered MINIMAP_PING on a
+   frame errored on Forever and wasted a run (2026-12-23, qef49), though the
+   rule `forever.minimap.ping-event-closed` already said it.
+
    **Read the game's code before planning a probe** about how a Blizzard frame,
    template, mixin or slash command behaves (what it calls, which arguments,
    which parts it has, what fills it): `known.py <name> --only source`, then

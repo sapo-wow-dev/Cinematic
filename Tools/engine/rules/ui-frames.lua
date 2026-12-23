@@ -3243,4 +3243,18 @@ return {
     proof = "run q91b9 (ctkeep full, step tickreal): the user's tick left the CVar at 1, held, saved 1, Your damage turned to Game's, the change logged, nothing written back; step tickobj skipped: no setting object",
     source = "test log testQueue_q91b9; Tools/audits/2026-12-21-combat-text-your-tick.md",
   },
+  {
+    id = "forever.binding.mouse-button-over-frame",
+    area = "cursor",
+    clients = { "forever" },
+    api = { "SetBinding", "SetOverrideBinding", "GLOBAL_MOUSE_DOWN", "BUTTON1", "BUTTON3", "BUTTON4", "BUTTON5" },
+    when = "a mouse button bound to an addon's Binding (SetBinding or an override), pressed with the mouse over a mouse-enabled frame (the minimap), gamepad UI off",
+    rule = "A binding on CTRL-BUTTON1, BUTTON3, BUTTON4 or BUTTON5 is accepted and reads back, but the press over the minimap ran the binding 0 times (and the minimap's own click handler did not run for the Ctrl+Left one). GLOBAL_MOUSE_DOWN fires every time, with the button name (LeftButton, MiddleButton, Button4, Button5) and GetMouseFoci() giving the frame under the mouse, so an addon wanting a click over a frame listens to that event and checks IsShiftKeyDown/IsControlKeyDown/IsAltKeyDown itself. The game's own Key Bindings screen ignores BUTTON1 and BUTTON2 (Blizzard_SharedXML/BindingUtil.lua ignoredKeys). (Pings: see forever.minimap.ping-event-closed.)",
+    works = { "GLOBAL_MOUSE_DOWN listener with a modifier check (built as ns.db.pinClick, Frames.lua)", "SetBinding('CTRL-BUTTON1', action) read back by GetBindingAction" },
+    fails = { "a mouse-button binding running its action over a frame" },
+    status = "tested",
+    tested = "2026-12-23",
+    proof = "/cine debug pinframe ctrlclick midclick button4 button5, queues q795b qa343 qc84a (Forever 71619, Tanaris); built click pin proven in q707b",
+    source = "Tools/tests/pinframe.md, Tools/click-pin-plan.md",
+  },
 }
