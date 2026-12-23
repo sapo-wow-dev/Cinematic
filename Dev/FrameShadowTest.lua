@@ -23,7 +23,8 @@
 local _, ns = ...
 
 local WAIT = 30 -- seconds to wait for the fade
-local LISTS = { "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow" }
+-- (groupShow: the party and raid frames stay up "whenever you're grouped" by default, so the raid step has to untick it too; run qd0f1.)
+local LISTS = { "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "groupShow", "cityShow", "worldShow" }
 local ROWS = { "player", "target" }
 local ROOTS = { "PlayerFrame", "FlareUI_UF_Player", "TargetFrame", "FlareUI_UF_Target" }
 local MAXWALK, MAXLINES = 900, 24
@@ -503,6 +504,63 @@ local function UnitGradStep(r)
 	Fade(r, "unit frames, Darker gradient", true, nil, UnitGradSweep)
 end
 
+-- The party and raid frames (RaidStyle.lua), same gradients: they use the same
+-- fade layer (ns.UnitStyleSetFade), and were never faded in a shot. Needs a group.
+local RAID_ROWS = { "party", "raidplayers" }
+-- (The game's holders are never faded, their members are: Frames.lua ScanPartyFrames; run q3a2f
+-- waited 30 s for CompactPartyFrame itself and failed while its bars were gone.)
+local function RaidRoots()
+	local list = {}
+	for i = 1, 5 do
+		local name = "CompactPartyFrameMember" .. i
+		local frame = _G[name]
+		if type(frame) == "table" and frame.GetChildren and Call(frame, "IsShown") == true then
+			list[#list + 1] = { name, frame }
+		end
+	end
+	if #list == 0 then
+		local frame = _G.CompactRaidFrameContainer
+		if type(frame) == "table" and frame.GetChildren and Call(frame, "IsShown") == true then
+			list[1] = { "CompactRaidFrameContainer", frame }
+		end
+	end
+	return list
+end
+
+local function RaidSweep(r, label, roots)
+	for _, pair in ipairs(GRADIENTS) do
+		if InCombatLockdown() then return r:Skip("a fight started") end
+		r:Set("rfGradient", pair[1])
+		if ns.RefreshRaidStyle then ns.RefreshRaidStyle() end
+		r:Sleep(1.6)
+		Recheck(r, ("%s, faded, rfGradient = %s"):format(label, pair[1]), roots)
+	end
+	r:Set("rfGradient", "shade")
+	if ns.RefreshRaidStyle then ns.RefreshRaidStyle() end
+end
+
+local function RaidStep(r)
+	if InCombatLockdown() then return r:Skip("in a fight") end
+	if not IsInGroup() then
+		r:WaitFor("Join a party or raid (even with one other player), out of a fight", { check = function()
+			return IsInGroup() and "in a group" end })
+		r:Sleep(2) -- (the frames come up)
+	end
+	local switch = "rfStyle"
+	while switch do
+		r:Set(switch, true)
+		switch = ns.PageSwitchOf(switch)
+	end
+	r:Set("rfGradient", "shade")
+	KeepRows(r, RAID_ROWS)
+	if ns.RefreshRaidStyle then ns.RefreshRaidStyle() end
+	r:Sleep(1)
+	local roots = RaidRoots()
+	r:Log(("group members %d, %d raid/party root(s) shown"):format(GetNumGroupMembers(), #roots))
+	r:Require(#roots > 0, "a shown party or raid frame")
+	Fade(r, "raid frames, Darker gradient", true, roots, RaidSweep)
+end
+
 local function SkinsOn(bar)
 	local n = 0
 	if type(bar) ~= "table" or not bar.GetChildren then return n end
@@ -545,7 +603,7 @@ ns.TestKit.Define({
 	needs = "Out of a fight, near a mob or NPC to click; FlareUI off",
 	settings = { "styleTheme", "ufStyle", "showInUnits", "ufShadow", "styleShadow", "personalResources", "prdStyle",
 		"prdBorder", "prdTexture", "prdGradient", "prdPowerGradient", "prdHealthWidth", "prdPowerWidth", "prdPowerHeight",
-		"ufGradient", "ufPowerGradient" },
+		"ufGradient", "ufPowerGradient", "rfStyle", "rfGradient" },
 	cineMode = true,
 	gamepad = false,
 	context = function()
@@ -582,6 +640,7 @@ ns.TestKit.Define({
 		{ key = "asis", title = "your frames as they are", handsOff = true, run = function(r) Fade(r, "as it is", true) end },
 		{ key = "prd", title = "personal resource bars, custom border", handsOff = true, run = PrdStep },
 		{ key = "gradient", title = "unit frames, Darker gradient", handsOff = true, run = UnitGradStep },
+		{ key = "raid", title = "party or raid frames, Darker gradient", run = RaidStep },
 		{ key = "vanguard", title = "Crimson Vanguard on", handsOff = true, run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight") end
 			Vanguard(r)

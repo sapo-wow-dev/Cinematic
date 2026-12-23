@@ -13,6 +13,7 @@ Test: Dev/FrameShadowTest.lua, `/cine debug frameshadow`
 | Q5 | Same as Q3 with FlareUI off, as the game's look and as Crimson Vanguard | forever | NO: 21 pass; all 18 shots clean (frames up in the first shot of each look, nothing in the 16 after) | run 4 (q3c39) |
 | Q7 | Does the PRD's dark backdrop stay after the bars fade (bbdeb76e, 2026-12-10)? | forever | YES, SEEN: with prdGradient/prdPowerGradient = Darker (shade), a dark gradient bar stays on the screen after the bars fade (shots 122326_060655 to _060711 against _060651); every count said 0 drawn, so the cause is a layer that ignores alpha. Suspect: UnitStyle.lua Layer/Paint, a MOD-blended texture (MOD ignores alpha). Not yet proven | run 6 (q27ed) |
 | Q8 | Is it the fade layer: does gradient off remove the leftover, does gradient On (BLEND) fade away with the bars, and do the unit frames' bars with Darker leave the same bar? | forever | YES, SEEN: gradient off = clean, On (BLEND) = fades with the bars, Darker (MOD) = a dark bar stays on the PRD and on BOTH unit frames after the fade; the layer reads shown, visible, alpha 1.0 while its bar's alpha is 0 | run 7 (q5ded): shots 122326_061038/_061047 (PRD), _061057/_061106 (frames) |
+| Q10 | Do the party and raid frames, with Darker, leave a bar after they fade (the fixed layer)? | forever | NO, SEEN: in a party of 2 (CompactPartyFrame), the up shot (073206) shows the green bars and all 4 faded shots are clean: Darker (073240), off (073243), On (073246), Darker again (073249). The run's one FAIL is the test: it waits for the holder CompactPartyFrame to fade (eff 1.00 for 30 s), but the game's holder is never faded, its members are (Frames.lua ~20358) | run 12 (q3a2f); run 11 (qd0f1) had groupShow ticked |
 | Q6 | FlareUI on its Forever Style plate (the bronze plate of the report) | forever | NOT TESTED: FlareUI was on its FlareUI Style; it can only be switched in FlareUI's own window | runs 2, 3 |
 
 ## Run 5 reevaluation (the PRD step)
@@ -48,3 +49,18 @@ Test: Dev/FrameShadowTest.lua, `/cine debug frameshadow`
 ## Run 8 (q33ff): the fix
 - Q9 YES, SEEN: with Darker as a black BLEND layer, every faded shot is clean on the PRD (062456, 062506) and on both unit frames (062515, 062525), as gradient off and On were.
 - Not settled: whether Darker looks as dark up as before. The character changed between runs 7 and 8 (a warlock now, a different place), so the up shots can't be compared by number; read them by eye (PRD 062452, frames 062511).
+
+## Reevaluation before run 9
+- Broke: nothing in the test or the fix. Run 8 left raid frames unrun: they use the same fade layer (ns.UnitStyleSetFade), but were never faded in a shot.
+- Unknown: Q10, do the party and raid frames leave a bar after the fade with Darker, as off / On / Darker (the fix, Style/UnitStyle.lua Paint)? Tooltip bar and retail are not in this run (not covered here; retail needs a retail client).
+- Covers: step raid (new, RaidStep: rfGradient shade, party and raidplayers rows unticked, CineMode off then on, rectangle scan, shots, then off / On / Darker repainted). Needs a party or raid; skips if solo.
+
+## Reevaluation before run 10
+- Broke: the setup. Run 9 (q34a2) was solo, so step raid skipped: the group precondition was a --needs line the queue does not enforce, and the step skipped instead of asking.
+- Unknown: Q10 (party and raid frames with Darker), still not run.
+- Covers: step raid now waits (r:WaitFor) for a group before it starts, and is not hands-off; then as in run 9's plan.
+
+## Reevaluation before run 12
+- Broke: the setup. Run 11 (qd0f1) was in a group of 2 in Ironforge, but CineMode never faded the party frames: KeepRows only cleared combat/quiet/cam/enemy/friendly, and Frames.lua (PLACE_SHOW_DEFAULTS) ticks party and raidplayers in groupShow by default. The FAIL was the test, not the fix.
+- Unknown: Q10 still.
+- Covers: LISTS now includes groupShow, cityShow, worldShow, so the rows are unticked there too; same raid step.
