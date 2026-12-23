@@ -135,40 +135,23 @@ ns.TestKit.Define({
 			r:Verdict(_G.CinematicDB.supportLab and _G.CinematicDB.supportLab[addon] ~= nil, "the draft is saved for write.py")
 			_G.CinematicDB.supportLabLog = lines
 		end },
-		{ key = "page", title = "the part on the Addons page", run = function(r)
+		{ key = "page", title = "the Lab's screens on the Addons page", run = function(r)
+			local AP = ns.AddonsPage
 			local list = SL.RebuildList()
+			local cur, window
 			SL.SetMode("test")
-			SL.Open()
-			Wait(r, function() local _, _, p = SL.State() return p and p:IsVisible() end, 10)
-			local _, cur, window = SL.State()
-			r:Verdict(window ~= nil and window:IsVisible(), "the part is on the Addons page")
-			r:Verdict(cur == "pick", "it opens on Pick: " .. tostring(cur))
-			r:Shot("support lab pick, test mode", { behind = window })
-			-- the empty states (a stand-in addon list): none installed, and one installed but off
-			SL.entriesOverride = {}
-			SL.ShowView("pick")
-			r:Sleep(0.3)
-			r:Shot("support lab pick, nothing installed", { behind = window })
-			SL.entriesOverride = { { name = "FreeGridBars", loaded = false }, { name = "Questie", loaded = false } }
-			SL.SetMode("add")
-			SL.SetFilter("loaded", "all", "")
-			SL.ShowView("pick")
-			r:Sleep(0.3)
-			r:Shot("support lab pick, none loaded", { behind = window })
-			SL.SetFilter("off", "all", "")
-			SL.ShowView("pick")
-			r:Sleep(0.3)
-			r:Shot("support lab pick, the off ones", { behind = window })
-			SL.entriesOverride = nil
-			SL.SetFilter("loaded", "all", "")
-			SL.SetMode("test")
-			SL.ShowView("pick")
 			if list[1] then
+				-- (what the Test tab's Rebuild button on an addon's page does)
 				SL.Open(list[1])
 				Wait(r, function() local _, c = SL.State() return c == "compare" end, 30)
-				_, cur = SL.State()
+				_, cur, window = SL.State()
 				r:Verdict(cur == "compare", "a Rebuild ends on Compare: " .. tostring(cur))
-				r:Shot("support lab compare " .. list[1], { behind = window })
+				r:Verdict(window ~= nil and window:IsVisible() and AP.state.view == "lab", "its screens are on the Addons page")
+				r:Shot("lab on the page, compare " .. list[1], { behind = window })
+				SL.Back()
+				r:Sleep(0.4)
+				r:Verdict(AP.state.view == "detail" and AP.state.addon == list[1], "Back goes to the addon's page")
+				r:Shot("lab on the page, back on " .. list[1], { behind = AP.Panel() })
 			end
 			SL.SetMode("add")
 			local new
@@ -178,7 +161,7 @@ ns.TestKit.Define({
 			if new then
 				SL.Open(new)
 				Wait(r, function() local _, c = SL.State() return c == "result" end, 30)
-				_, cur = SL.State()
+				_, cur, window = SL.State()
 				r:Verdict(cur == "result", "a Learn ends on Result: " .. tostring(cur))
 				r:Shot("support lab result " .. new, { behind = window })
 				local st = SL.State()
@@ -190,6 +173,9 @@ ns.TestKit.Define({
 					r:Sleep(0.4)
 					r:Shot("support lab ask", { behind = window })
 				end
+				SL.ShowView("proof")
+				r:Sleep(0.3)
+				r:Shot("support lab proof", { behind = window })
 			else
 				r:Log("no new addon loaded: result and ask screens not shown")
 			end
@@ -238,6 +224,16 @@ ns.TestKit.Define({
 			AP.Redraw()
 			r:Sleep(0.3)
 			r:Shot("addons page list, the off ones", { behind = AP.Panel() })
+			-- the empty states (a stand-in list): none installed, and installed but none loaded
+			SL.entriesOverride = {}
+			AP.SetFilter("loaded", "all", "")
+			AP.Redraw()
+			r:Sleep(0.3)
+			r:Shot("addons page list, nothing installed", { behind = AP.Panel() })
+			SL.entriesOverride = { { name = "FreeGridBars", loaded = false }, { name = "Questie", loaded = false } }
+			AP.Redraw()
+			r:Sleep(0.3)
+			r:Shot("addons page list, none loaded", { behind = AP.Panel() })
 			-- the kinds this machine has none of (a stand-in list): a suite, an unread addon, a new one
 			SL.entriesOverride = { { name = "ElvUI", loaded = true }, { name = "SomeUnreadAddon", loaded = true },
 				{ name = "FreeGridBars", loaded = true }, { name = "FishFry", loaded = true }, { name = "Glass", loaded = false } }

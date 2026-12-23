@@ -3,7 +3,8 @@
 -- about each, and one detail view per addon with Frames, Conflicts and Links tabs.
 -- It holds no settings of its own: the Frames tab's rows are the Loaded page's rows
 -- (ns.GridRow), the Conflicts tab's picks are Conflicts.lua's, the Links tab's picks are
--- FrameLinks.lua's, and Add frames hands the addon to the Support Lab.
+-- FrameLinks.lua's, and Add frames / Test open the Support Lab's screens (Learn, Result,
+-- Ask, Compare, Proof: Dev/SupportLabPage.lua) on this same page, with Back to the addon.
 -- The mock: Tools/addons-page-mock.html. The plan: Tools/addon-support-2-plan.md.
 -- Cost: nothing until the part is opened. The addon list is read once per refresh (the
 -- Support Lab's SL.Installed); rows are a pool made once; a detail view's grid rows are
@@ -144,7 +145,7 @@ local S = { view = "home", addon = nil, tab = "Frames", where = "loaded", status
 AP.state = S
 
 -- Screens ---------------------------------------------------------------------------------
-local panel, home, detail
+local panel, home, detail, lab
 local W = 640
 
 local function Round(frame, fill, edge, r)
@@ -261,6 +262,21 @@ local function BuildHome(v)
 	Text(v, "GameFontNormalHuge", "Addons", "TOPLEFT", 0, -4)
 	v.lab = Button(v, "Lab", 44, 20, false, function() S.lab = not S.lab v.Refresh() end)
 	v.lab:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -8)
+	-- (Lab on: Rebuild all, one after another; each ends on the Compare screen's numbers)
+	v.all = Button(v, "Rebuild all", 100, 20, false, function(self)
+		local SL = ns.SupportLab
+		local list = SL.RebuildList()
+		local i = 0
+		local function Step()
+			i = i + 1
+			if i > #list then self:SetLabel("Rebuild all") v.Refresh() return end
+			self:SetLabel(("%d of %d"):format(i, #list))
+			SL.Rebuild(list[i], function() C_Timer.After(0.2, Step) end)
+		end
+		Step()
+	end)
+	v.all:SetPoint("TOPRIGHT", v, "TOPRIGHT", -90, -8)
+	v.all:Hide()
 	v.search = CreateFrame("EditBox", nil, v)
 	v.search:SetSize(W - 40 - 3 * 92 - 16, 24)
 	v.search:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -44)
@@ -336,6 +352,7 @@ local function BuildHome(v)
 		end
 		local res = AP.List(entries, S.where, S.status, S.q)
 		v.lab:Paint(S.lab, false)
+		v.all:SetShown(S.lab and ns.SupportLab ~= nil and #ns.SupportLab.RebuildList() > 0)
 		v.whereBox:SetShown(#entries > 0)
 		v.search:SetShown(#entries > 0)
 		for _, w in ipairs(WHERE) do
@@ -635,9 +652,21 @@ function ns.BuildAddonsPanel(parent, width)
 	detail:SetSize(width, 560)
 	detail:Hide()
 	BuildDetail(detail)
+	-- the Lab's screens (Learn, Result, Ask, Compare, Proof), shown when an addon is learned or rebuilt
+	if ns.BuildSupportLabPanel then
+		lab = ns.BuildSupportLabPanel(panel, width)
+		lab:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+		lab:Hide()
+	end
 	function panel.Refresh()
 		home:SetShown(S.view == "home")
 		detail:SetShown(S.view == "detail")
+		if lab then lab:SetShown(S.view == "lab") end
+		if S.view == "lab" and lab then
+			local h = lab.Refresh()
+			panel:SetHeight(h)
+			return h
+		end
 		local h = (S.view == "home" and home or detail).Refresh()
 		panel:SetHeight(h)
 		return h
@@ -661,6 +690,24 @@ end
 function AP.Home()
 	S.view = "home"
 	Redraw()
+end
+
+-- Learn (or, in Test mode, rebuild) an addon on this page: the Lab's screens take the page
+-- until Back. From anywhere: the settings open on the page first.
+function AP.Lab(addon)
+	local function Go()
+		if not (lab and panel) then return end
+		S.view, S.addon = "lab", addon
+		if ns.ShowHubPage then ns.ShowHubPage("Addon Manager") end
+		ns.SupportLab.Begin(addon)
+		Redraw()
+	end
+	if panel and panel:IsVisible() then
+		Go()
+	else
+		if ns.OpenOptions then ns.OpenOptions("Advanced Frames") end
+		C_Timer.After(0.3, Go)
+	end
 end
 
 -- Open the settings on the part (the dev test and the slash command).

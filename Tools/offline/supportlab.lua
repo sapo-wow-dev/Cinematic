@@ -130,7 +130,7 @@ for _, client in ipairs({ "forever", "retail" }) do
 		ns.BuildSupportLabPanel(UIParent, 600)
 		local st = SL.State()
 		st.draft, st.cmp, st.addon = draft, cmp, "LabAddon"
-		for _, view in ipairs({ "result", "compare", "proof", "pick" }) do SL.ShowView(view) end
+		for _, view in ipairs({ "learn", "result", "compare", "proof" }) do SL.ShowView(view) end
 		for i, c in ipairs(draft.frames) do if c.verdict == "ask" then st.askIndex = i end end
 		SL.ShowView("ask")
 	end)
@@ -189,12 +189,6 @@ for _, client in ipairs({ "forever", "retail" }) do
 	Check("pick: default mode, only supported loaded", SL.DefaultMode(allsup), "test")
 	Check("pick: default mode, nothing loaded", SL.DefaultMode(alloff), "add")
 	SL.entriesOverride = mix
-	SL.SetMode("test")
-	SL.SetFilter("all", "all", "")
-	local okPick, errPick = pcall(function()
-		SL.ShowView("pick")
-	end)
-	Check("pick: the screen paints with filters: " .. tostring(errPick), okPick, true)
 	-- The one Addons page (Dev/AddonsPage.lua): the list, its filters, the tabs an addon has.
 	local AP = ns.AddonsPage
 	Check("addons page: the module is there", type(AP) == "table" and type(AP.List) == "function", true)
@@ -239,12 +233,19 @@ for _, client in ipairs({ "forever", "retail" }) do
 		p.Refresh()
 		AP.state.view = "home"
 		p.Refresh()
+		-- the Lab's screens on the page: a result shows, Back from it goes to the addon's page
+		AP.state.view, AP.state.addon = "lab", "LabAddon"
+		local lst = SL.State()
+		lst.draft, lst.cmp, lst.addon = draft, cmp, "LabAddon"
+		SL.ShowView("result")
+		p.Refresh()
+		SL.Back()
+		Check("addons page: Back from the Lab's result goes to the addon's page", AP.state.view .. "/" .. AP.state.addon, "detail/LabAddon")
 	end)
 	Check("addons page: the page paints, home and a detail: " .. tostring(errAP), okAP, true)
 	ns.CONFLICTS, ns.ConflictUndecided = realConflicts, realUndecided
 	SL.entriesOverride = nil
 	SL.SetMode("add")
-	SL.SetFilter("loaded", "all", "")
 	ns.IsSupportedAddon, ns.SUPPORTLAB_CODE, SL.compares = realSup, realCode, realCmp
 	ns.FrameOwner = realOwner
 end

@@ -81,3 +81,16 @@
 ## Run 20 (q6509): 10 pass, 0 errors; 7 shots opened
 - Icons show on every tile (list and page); the Frames rows draw their dot, Always tick and rule button (the grid refresh fixed it); pills are rounded and tinted; Where is one rounded bar; the suite and unread pages and the Off list read right.
 - Left: the Test tab's one sentence is removed (no sentences on the page). Not run again.
+
+## Run 21 (q677e): 14 pass, 0 errors; 7 shots opened
+- The Lab's screens run on the Addons page: a Rebuild ends on Compare, Back returns to the addon's page, a Learn ends on Result, Ask shows. The Support Lab menu entry is gone; none-installed and none-loaded lists read right.
+- Left: Compare/Result/Ask still have the Lab's flat look (square rows), not the Addons page's rounded cards. The other shots (details, suite, unread) are the run-20 code, not reopened.
+
+## Reevaluation before run 22
+- Broke: nothing in the data; the Lab's Result, Compare and Proof screens changed look only (rounded cards, a name over a dim line, a tinted verdict pill at the right, Proof in a card; ROW_H 30 to 40).
+- Unknown: do ten 40 px rows plus the Try / Add support buttons still fit in the 500 px part? Do the name, the "to" text and the pill overlap at the real width?
+- Covers: the page step's shots: compare, result, ask, and a new proof shot.
+
+## Run 22 (qb6e4): 4 pass, 0 errors; 5 shots opened
+- Compare, Result and Proof read as rounded cards with a tinted pill each (Missed, Ask, Leave); six rows plus Try / Add support fit with no overlap. Ask is unchanged.
+- Left: the summary line above the rows is still plain text; "Choose" / "Leave alone" repeats what the pill says.
