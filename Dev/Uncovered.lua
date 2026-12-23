@@ -49,15 +49,24 @@ local function MadeByUs(stack)
 end
 ns.UncoveredMadeByUs = MadeByUs -- (Tools/offline/uncovered.lua)
 
+-- The parent's newest child. Every read of the parent is in here, run
+-- protected: the game's own code (HealForever making the compact party frames,
+-- 2026-12-23, qe3e8) passes a parent a tainted hook can't index at all
+-- ("attempted to index a table that cannot be accessed while tainted", x100).
+local function NewestChild(parent)
+	local count = parent:GetNumChildren()
+	if type(count) == "number" and count > 0 then
+		return (select(count, parent:GetChildren()))
+	end
+end
+
 function ns.UncoveredOnCreate(_, name, parent)
 	local stack = type(debugstack) == "function" and debugstack(2, 6, 0)
 	if not MadeByUs(stack) then return end
 	local frame = type(name) == "string" and rawget(_G, name) or nil
-	if type(frame) ~= "table" and type(parent) == "table" and parent.GetNumChildren then
-		local ok, count = pcall(parent.GetNumChildren, parent)
-		if ok and type(count) == "number" and count > 0 then
-			frame = select(count, parent:GetChildren())
-		end
+	if type(frame) ~= "table" and type(parent) == "table" then
+		local ok, child = pcall(NewestChild, parent)
+		if ok then frame = child end
 	end
 	if type(frame) == "table" then ours[frame] = true end
 end
