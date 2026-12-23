@@ -1,0 +1,147 @@
+-- Support Lab (Dev/SupportLab.lua): the clues vote, the verdicts, the compare with
+-- hand-written support, a person's answer, Try / Undo, the saved draft.
+--   python -I Tools/offline/run.py Tools/offline/supportlab.lua < /dev/null
+local load = dofile("Tools/offline/load.lua")
+local fails = 0
+local function Check(name, got, want)
+	local ok = got == want
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. " (" .. tostring(got) .. ")")
+end
+
+for _, client in ipairs({ "forever", "retail" }) do
+	local ns, wow = load(client, "CinematicDev.toc")
+	print("-- " .. client)
+	local SL = ns.SupportLab
+	Check("the engine is there", type(SL) == "table" and type(SL.Learn) == "function", true)
+
+	local realOwner = ns.FrameOwner
+	ns.FrameOwner = function(frame)
+		local name = frame:GetName()
+		if name and name:find("^LabAddon") then return "LabAddon", "made by it" end
+		return realOwner(frame)
+	end
+	wow.Fire("ADDON_LOADED", "LabAddon")
+	local function Make(name, w, h, shown)
+		local f = CreateFrame("Frame", name, UIParent)
+		f:SetSize(w, h)
+		if shown == false then f:Hide() end
+		return f
+	end
+	local bar = Make("LabAddonPlayerFrame", 200, 40)
+	Make("LabAddonOptionsWindow", 300, 300)
+	Make("LabAddonKeyProxy", 1, 1)
+	Make("LabAddonThing", 100, 30) -- one clue only: the screen's
+	Make("LabAddonHidden", 100, 30, false)
+	Make("LabAddonPlayerFrameCell1", 60, 20):SetParent(bar) -- a piece of a frame our row handles
+	local followed = Make("LabAddonFollowedByRule", 80, 30) -- followed by a name rule, not an ADDON_FRAMES row
+	local realIsFaded = ns.IsFaded
+	ns.IsFaded = function(fr) return fr == followed or (realIsFaded and realIsFaded(fr)) end
+
+	ns.SUPPORTLAB_CODE = ns.SUPPORTLAB_CODE or {}
+	ns.SUPPORTLAB_CODE.LabAddon = { names = { "LabAddonPlayerFrame", "LabAddonOptionsWindow", "LabAddonNotMadeYet" },
+		libs = {}, saved = {}, cvars = { "foo" }, family = "" }
+
+	local draft
+	SL.Learn("LabAddon", function(d) draft = d end, { sync = true, folders = { LabAddon = true } })
+	Check("a draft", type(draft), "table")
+	local by = {}
+	for _, c in ipairs(draft and draft.frames or {}) do by[c.name] = c end
+	Check("a bar with a row word and a screen presence is sure", by.LabAddonPlayerFrame and by.LabAddonPlayerFrame.verdict, "sure")
+	Check("an options window is left alone", by.LabAddonOptionsWindow and by.LabAddonOptionsWindow.verdict, "leave")
+	Check("a 1x1 helper is left alone", by.LabAddonKeyProxy and by.LabAddonKeyProxy.verdict, "leave")
+	Check("one clue alone is an ask", by.LabAddonThing and by.LabAddonThing.verdict, "ask")
+	Check("a name its code creates but isn't made yet is listed", by.LabAddonNotMadeYet ~= nil, true)
+	Check("the counts add up", draft.counts.sure + draft.counts.ask + draft.counts.leave, #draft.frames)
+	Check("verdicts come first, sure before ask before leave", draft.frames[1].verdict, "sure")
+
+	-- a person's answer counts three
+	SL.Answer(draft, "LabAddonThing", "handle", nil)
+	Check("an answer makes it sure", by.LabAddonThing.verdict, "sure")
+	SL.Answer(draft, "LabAddonPlayerFrame", "leave")
+	Check("an answer overrules the clues", by.LabAddonPlayerFrame.verdict, "leave")
+
+	-- the compare: hand-written support for it
+	table.insert(ns.ADDON_FRAMES, { key = "labbar", addon = "LabAddon", label = "Lab bar", names = { "LabAddonPlayerFrame" } })
+	table.insert(ns.ADDON_FRAMES, { key = "labthing", addon = "LabAddon", label = "Lab thing", names = { "LabAddonHidden" } })
+	table.insert(ns.ADDON_FRAMES, { key = "labnever", addon = "LabAddon", label = "Lab never", names = { "LabAddonNeverMade" } })
+	SL.Answer(draft, "LabAddonFollowedByRule", "handle", nil)
+	SL.Answer(draft, "LabAddonFollowedByRule", "handle", nil)
+	local cmp = SL.Compare(draft)
+	local kinds = {}
+	for _, l in ipairs(cmp.lines) do kinds[l.name] = l.kind end
+	Check("a piece of another of its frames is not sure", by.LabAddonPlayerFrameCell1 and by.LabAddonPlayerFrameCell1.verdict, "ask")
+	Check("(it is sure)", by.LabAddonFollowedByRule and by.LabAddonFollowedByRule.verdict, "sure")
+	Check("a frame our name rules follow is not an Extra", kinds.LabAddonFollowedByRule, nil)
+	Check("a piece of a handled frame is not an Extra", kinds.LabAddonPlayerFrameCell1, nil)
+	Check("the addon's own name is not a window word", SL.IsWindowName("GuidelimeArrow", "Guidelime"), false)
+	Check("a window word after it still is", SL.IsWindowName("GuidelimeOptionsFrame", "Guidelime"), true)
+	Check("right asks are counted", type(cmp.right), "number")
+	local suite = SL.Compare({ addon = "ElvUI", frames = {} })
+	Check("a suite is Needs a person, outside the score", suite.suite == true and suite.score == nil, true)
+	local rep, keepDraft = nil, SL.drafts.LabAddon
+	SL.Learn("LabAddon", function(d) rep = d end, { folders = { LabAddon = true }, records = { LabAddon = {
+		{ name = "LabAddonPlayerFrame", named = true, shown = true, w = 200, h = 40, followed = false, left = false },
+		{ name = "LabAddonPlayerFrameCell9", named = true, shown = true, w = 60, h = 20, followed = true } } } })
+	Check("a recorded census learns without the game", rep and #rep.frames > 0, true)
+	local repCmp = rep and SL.Compare(rep)
+	local repKinds = {}
+	for _, l in ipairs(repCmp and repCmp.lines or {}) do repKinds[l.name] = l.kind end
+	Check("a recorded frame our rules follow is not an Extra", repKinds.LabAddonPlayerFrameCell9, nil)
+	SL.drafts.LabAddon, SL.compares.LabAddon = keepDraft, cmp
+	Check("named in the code only: waits, not asked", by.LabAddonNotMadeYet and by.LabAddonNotMadeYet.verdict == "leave" and by.LabAddonNotMadeYet.later, true)
+	Check("hand row, a person said leave: Missed", kinds.LabAddonPlayerFrame, "missed")
+	Check("hand row, hidden but sized: Asked (the size clue speaks for it)", kinds.LabAddonHidden, "asked")
+	Check("draft handles it, hand has nothing: Extra", kinds.LabAddonThing, "extra")
+	Check("a hand name the census never saw: Missed, counted unseen", kinds.LabAddonNeverMade == "missed" and cmp.unseen, 1)
+	Check("a score is worked out", cmp.score ~= nil, true)
+	Check("stored for the page", SL.compares.LabAddon == cmp, true)
+
+	-- save: plain lines for write.py
+	_G.CinematicDB = _G.CinematicDB or {}
+	SL.Save(draft)
+	local saved = _G.CinematicDB.supportLab and _G.CinematicDB.supportLab.LabAddon
+	Check("the draft is saved as lines", saved and #saved.lines > 0, true)
+
+	-- Try / Undo write only through FrameMapAccept
+	local accepted = {}
+	local acc, rem = ns.FrameMapAccept, ns.FrameMapRemove
+	ns.FrameMapAccept = function(_, name) accepted[name] = true return true end
+	ns.FrameMapRemove = function(_, name) accepted[name] = nil end
+	SL.Answer(draft, "LabAddonPlayerFrame", "handle")
+	local n = SL.Try(draft)
+	Check("Try turns on the sure frames with a frame", n >= 1 and accepted.LabAddonPlayerFrame == true, true)
+	SL.Undo(draft)
+	Check("Undo takes them off", next(accepted), nil)
+	-- a frame the player already has is theirs: Try leaves it, Undo does not take it off
+	ns.db = ns.db or {}
+	ns.db.extraFrames = ns.db.extraFrames or {}
+	ns.db.extraFrames.LabAddonPlayerFrame = true
+	ns.FrameMapAccept = function(_, name) accepted[name] = true return true end
+	local n2 = SL.Try(draft)
+	Check("Try skips a frame the player already has", n2, n - 1)
+	SL.Undo(draft)
+	Check("Undo leaves a frame the player already has", accepted.LabAddonPlayerFrame, true)
+	ns.db.extraFrames.LabAddonPlayerFrame = nil
+	ns.FrameMapAccept, ns.FrameMapRemove = acc, rem
+
+	-- the window builds and every screen shows without an error
+	local ok, err = pcall(function()
+		ns.BuildSupportLabPanel(UIParent, 600)
+		local st = SL.State()
+		st.draft, st.cmp, st.addon = draft, cmp, "LabAddon"
+		for _, view in ipairs({ "result", "compare", "proof", "pick" }) do SL.ShowView(view) end
+		for i, c in ipairs(draft.frames) do if c.verdict == "ask" then st.askIndex = i end end
+		SL.ShowView("ask")
+	end)
+	Check("the part builds and every screen shows: " .. tostring(err), ok, true)
+
+	-- not loaded: no draft, one answer
+	local got, err2
+	SL.Learn("NoSuchAddon", function(d, e) got, err2 = d, e end)
+	Check("an addon that isn't loaded: no draft", got, nil)
+	Check("and says why", err2, "not loaded")
+	ns.FrameOwner = realOwner
+end
+print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
+os.exit(fails == 0 and 0 or 1)

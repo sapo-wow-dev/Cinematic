@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Support Lab mock (Addon Support 2.0)</title>
+<meta name="claude:search" content="Mock of Support Lab, a dev-only page of a game addon: one Learn button that adds support for another addon by several methods at once, a result list with confidence, a test that rebuilds existing support and scores it, and a proof stepper.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--gold2:#c9a227;--dim:#8d8d88;--text:#e6e4de;--panel:#1b1a18;--card:#242321;--card2:#2b2a27;--line:#33322e;
+ --ok:#6fcf8a;--ask:#f0a93b;--leave:#7a7a76;--bad:#e5645a}
+*{box-sizing:border-box}
+body{background:#0b0c0f;color:var(--text);font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:900px;margin:0 auto 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.bar .hint{color:#777;font-size:11px;margin-left:auto}
+.note{max-width:900px;margin:0 auto 14px;color:#bdbdb6;font-size:12px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+
+/* the game: a faux world behind the window, so the on-screen outline reads */
+.stage{max-width:900px;margin:0 auto;position:relative;border-radius:10px;overflow:hidden;
+ background:linear-gradient(180deg,#27384a 0%,#3b4f3a 62%,#2b3a28 100%);padding:34px 0;min-height:700px}
+.world{position:absolute;inset:0;pointer-events:none}
+.hudbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:260px;height:34px;border-radius:8px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12)}
+.hudloot{position:absolute;left:66%;bottom:70px;width:150px;height:44px;border-radius:8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1)}
+.peek{display:none;outline:2px dashed var(--gold);outline-offset:3px;animation:pulse 1.2s infinite}
+.peek.on{display:block}
+.peeklbl{position:absolute;font-size:11px;color:var(--gold);background:rgba(0,0,0,.65);border-radius:6px;padding:2px 7px;display:none;white-space:nowrap}
+.peeklbl.on{display:block}
+@keyframes pulse{50%{outline-color:rgba(255,209,0,.35)}}
+
+/* the settings window, 640 wide like the game's */
+.win{position:relative;width:640px;margin:0 auto;background:var(--panel);border:1px solid #4a4a46;border-radius:12px;padding:0;overflow:hidden}
+.top{display:flex;align-items:center;gap:10px;padding:14px 20px 0}
+.crumb{color:var(--dim);font-size:11px}
+.dev{margin-left:auto;font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.page{padding:6px 20px 20px;min-height:560px;position:relative}
+.view{display:none}.view.cur{display:block;animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:22px;font-weight:normal;margin:10px 0 14px;color:#f1efe8;letter-spacing:.2px}
+h1 .back{color:var(--gold2);cursor:pointer;margin-right:8px}
+h2{font-size:13px;font-weight:normal;color:var(--dim);margin:18px 0 8px;letter-spacing:.4px}
+
+/* segmented */
+.seg{display:inline-flex;background:var(--card);border-radius:10px;padding:3px;gap:2px}
+.seg span{padding:5px 16px;border-radius:8px;color:var(--dim);cursor:pointer;font-size:12px}
+.seg span.cur{background:#3a382f;color:var(--text)}
+.head{display:flex;align-items:center;gap:12px}.head .seg{margin-left:auto}
+.search{margin:0 0 12px;background:var(--card);border-radius:10px;padding:9px 14px;color:#777;font-size:12px}
+
+/* addon rows */
+.list{display:flex;flex-direction:column;gap:6px}
+.arow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:10px 12px;cursor:pointer;border:1px solid transparent}
+.arow:hover,.arow.sel{background:var(--card2);border-color:#4a4636}
+.tile{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;flex:none}
+.an{flex:1;min-width:0}.an b{font-weight:normal;font-size:14px;display:block}
+.an small{color:var(--dim);font-size:11px}
+.pill{font-size:11px;border-radius:999px;padding:3px 10px;background:#33322e;color:var(--dim);flex:none}
+.pill.ok{background:rgba(111,207,138,.14);color:var(--ok)}
+.pill.new{background:rgba(255,209,0,.14);color:var(--gold)}
+.pill.upd{background:rgba(240,169,59,.14);color:var(--ask)}
+.pill.no{background:transparent;border:1px solid var(--line)}
+.btn{border-radius:999px;padding:6px 18px;font-size:12px;flex:none;cursor:pointer;border:1px solid #55503a;background:#14130f;color:var(--gold);text-align:center}
+.btn.main{background:var(--gold);color:#241d00;border-color:var(--gold)}
+.btn.big{padding:11px 34px;font-size:14px}
+.btn.ghost{color:var(--dim);border-color:var(--line)}
+.arow .btn{visibility:hidden}.arow:hover .btn,.arow.sel .btn{visibility:visible}
+.dots{display:flex;gap:3px;flex:none}.dots i{width:7px;height:7px;border-radius:50%;background:#3d3c37}.dots i.on{background:var(--gold2)}
+.cl{font-size:10px;color:var(--dim);flex:none;display:flex;gap:4px}.cl em{font-style:normal;border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.foot{display:flex;justify-content:center;margin-top:18px}
+
+/* ring */
+.ring{--p:0;--c:var(--gold);width:var(--s,150px);height:var(--s,150px);border-radius:50%;flex:none;
+ background:conic-gradient(var(--c) calc(var(--p)*1%),#2d2c28 0);display:flex;align-items:center;justify-content:center;position:relative}
+.ring::after{content:"";position:absolute;inset:calc(var(--s,150px)*.075);background:var(--panel);border-radius:50%}
+.ring>*{position:relative;z-index:1;text-align:center}
+.ring b{font-weight:normal;font-size:calc(var(--s,150px)*.3);color:#f4f2ea;display:block;line-height:1}
+.ring small{color:var(--dim);font-size:11px}
+.ring.sm{--s:38px}.ring.sm b{font-size:12px}
+.ring.md{--s:60px}.ring.md b{font-size:17px}
+.center{display:flex;flex-direction:column;align-items:center}
+
+/* learning */
+.learn{padding-top:26px}
+.learn .nm{font-size:20px;margin:18px 0 2px}
+.learn .st{color:var(--dim);font-size:12px;height:16px}
+.clues{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:30px;width:100%}
+.clue{background:var(--card);border-radius:12px;padding:12px 6px 10px;text-align:center;opacity:.55;transition:.25s}
+.clue.run{opacity:1;box-shadow:0 0 0 1px #6b5a1e inset}
+.clue.done{opacity:1}
+.clue .g{width:30px;height:30px;border-radius:9px;margin:0 auto 6px;background:#33322e;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px}
+.clue.run .g{background:#3a3220;color:var(--gold)}
+.clue.done .g{background:rgba(111,207,138,.16);color:var(--ok)}
+.clue small{display:block;color:var(--dim);font-size:10px;height:13px;margin-top:2px}
+.clue.done small{color:var(--text)}
+
+/* result */
+.sum{display:flex;align-items:center;gap:16px;background:var(--card);border-radius:16px;padding:16px 20px;margin-bottom:14px}
+.sum .stats{display:flex;gap:10px;margin-left:auto}
+.stat{text-align:center;background:var(--card2);border-radius:12px;padding:8px 11px;min-width:62px}
+.stat b{display:block;font-weight:normal;font-size:22px}
+.stat small{font-size:10px;color:var(--dim)}
+.stat.s b{color:var(--ok)}.stat.a b{color:var(--ask)}.stat.l b{color:var(--leave)}
+.sumname{font-size:17px}.sumname small{display:block;color:var(--dim);font-size:11px;margin-top:3px}
+.group{background:var(--card);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.ghd{display:flex;align-items:center;gap:8px;padding:10px 14px;color:var(--dim);font-size:11px;letter-spacing:.4px}
+.ghd b{font-weight:normal}.ghd span{margin-left:auto}
+.frow{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--line);cursor:default}
+.frow:hover{background:#2b2a27}
+.st8{width:9px;height:9px;border-radius:50%;flex:none}
+.st8.ok{background:var(--ok)}.st8.ask{background:var(--ask);box-shadow:0 0 0 3px rgba(240,169,59,.18)}.st8.leave{background:transparent;border:1.5px solid var(--leave)}
+.fn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn small{display:block;color:var(--dim);font-size:10px}
+.to{width:150px;flex:none;background:#14130f;border-radius:8px;padding:4px 10px;font-size:12px;color:var(--text);display:flex;justify-content:space-between}
+.to.q{color:var(--ask);border:1px dashed #6b5a2e;background:transparent}
+.to.lv{color:var(--leave)}
+.to i{font-style:normal;color:var(--dim)}
+.conf{width:44px;height:4px;border-radius:2px;background:#33322e;flex:none;overflow:hidden}.conf i{display:block;height:100%;background:var(--ok)}
+.conf.a i{background:var(--ask)}
+.sticky{position:sticky;bottom:0;display:flex;gap:10px;justify-content:flex-end;align-items:center;margin:14px -20px -20px;padding:12px 20px;background:rgba(27,26,24,.96);border-top:1px solid var(--line)}
+.sticky .left{margin-right:auto;color:var(--dim);font-size:12px}
+.tabs{display:flex;gap:4px;margin:0 0 12px}
+
+/* ask card */
+.askcard{width:420px;margin:18px auto 0;background:var(--card);border-radius:18px;padding:22px 22px 18px;text-align:center;border:1px solid #4a4636}
+.askcard .fr{font-size:15px;margin:6px 0 2px}
+.askcard .sub{color:var(--dim);font-size:11px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:16px 0}
+.chip{background:var(--card2);border-radius:999px;padding:4px 11px;font-size:11px;color:var(--text)}
+.chip i{font-style:normal;color:var(--dim);margin-right:5px}
+.chip.no{color:var(--dim)}
+.answers{display:flex;flex-direction:column;gap:7px;margin-top:6px}
+.answers .btn{padding:10px}
+.pager{display:flex;justify-content:center;gap:5px;margin-top:14px}.pager i{width:6px;height:6px;border-radius:50%;background:#444}.pager i.on{background:var(--gold2)}
+
+/* compare */
+.cmp{display:grid;grid-template-columns:1fr 24px 1fr 70px;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line)}
+.cmp.hd{border:0;color:var(--dim);font-size:10px;letter-spacing:.4px}
+.mk{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px}
+.mk.same{background:rgba(111,207,138,.16);color:var(--ok)}
+.mk.miss{background:rgba(229,100,90,.16);color:var(--bad)}
+.mk.diff{background:rgba(240,169,59,.16);color:var(--ask)}
+.mk.extra{background:rgba(255,209,0,.16);color:var(--gold)}
+.mono{font-size:12px}.mono small{color:var(--dim);font-size:10px;display:block}
+.gap{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:12px;padding:10px 14px;margin-bottom:6px}
+.gap .why{color:var(--dim);font-size:11px}
+/* proof */
+.step{display:flex;gap:14px;align-items:flex-start;position:relative;padding-bottom:18px}
+.step:not(:last-child)::before{content:"";position:absolute;left:11px;top:26px;bottom:0;width:2px;background:var(--line)}
+.step .mk{flex:none}
+.step b{font-weight:normal;font-size:14px;display:block}.step small{color:var(--dim);font-size:11px}
+.step.run .mk{background:#3a3220;color:var(--gold)}
+.step.wait .mk{background:#2d2c28;color:#666}.step.wait b{color:#777}
+.verdict{display:flex;align-items:center;gap:18px;background:var(--card);border-radius:16px;padding:16px 20px;margin-bottom:20px}
+.verdict .t{font-size:17px}.verdict .t small{display:block;color:var(--dim);font-size:11px;margin-top:3px}
+</style></head><body>
+
+<div class="bar" id="bar">
+ <button data-v="pick" class="cur">1 Pick</button>
+ <button data-v="learn">2 Learning</button>
+ <button data-v="result">3 Result</button>
+ <button data-v="ask">4 Ask</button>
+ <button data-v="board">5 Test</button>
+ <button data-v="compare">6 Compare</button>
+ <button data-v="proof">7 Proof</button>
+ <span class="hint">click through; rows and buttons work</span>
+</div>
+<div class="note"><b>Support Lab</b> (dev only). Drawn at the settings window's 640 px width with the game's font and ring art. Addon names and numbers are samples, not results. The gold dashed box is what the game draws on your screen when the mouse is on a row (RowPeek).</div>
+
+<div class="stage">
+ <div class="world">
+  <div class="hudbar peek" id="pk1" style="display:block;outline:none"></div>
+  <div class="hudloot" id="pk2"></div>
+  <div class="peeklbl" id="pkl" style="left:63%;bottom:122px">FishFryLootFloaters</div>
+ </div>
+
+ <div class="win">
+  <div class="top"><span class="crumb">Addons  ›  Support Lab</span><span class="dev">Dev</span></div>
+  <div class="page">
+
+  <!-- 1 PICK -->
+  <div class="view cur" id="v-pick">
+   <div class="head"><h1>Support Lab</h1>
+    <div class="seg" id="mode"><span class="cur">Add support</span><span data-go="board">Test</span></div></div>
+   <div class="search">Search addons</div>
+   <div class="list" id="alist"></div>
+   <div class="foot"><div class="btn main big" data-go="learn" title="Learns every addon marked New, one after another">Learn all new  4</div></div>
+  </div>
+
+  <!-- 2 LEARNING -->
+  <div class="view" id="v-learn">
+   <div class="center learn">
+    <div class="ring" id="lring" style="--s:170px"><div><b id="lpct">0</b><small>%</small></div></div>
+    <div class="nm" id="lname">Dominos</div>
+    <div class="st" id="lst">Starting</div>
+    <div class="clues" id="clues"></div>
+    <div class="btn ghost" style="margin-top:26px" data-go="pick">Cancel</div>
+   </div>
+  </div>
+
+  <!-- 3 RESULT -->
+  <div class="view" id="v-result">
+   <h1><span class="back" data-go="pick">‹</span>Dominos</h1>
+   <div class="sum">
+    <div class="ring md" style="--p:78;--s:84px"><div><b style="font-size:24px">78</b><small>sure</small></div></div>
+    <div class="sumname">17 frames<small>Dominos 4.3.1  ·  Forever, Retail</small></div>
+    <div class="stats">
+     <div class="stat s" title="Added without asking: two or more clues agree and none objects"><b>11</b><small>Sure</small></div>
+     <div class="stat a" title="One tap each"><b>3</b><small>Ask</small></div>
+     <div class="stat l" title="Windows, helpers, tooltips: left alone"><b>3</b><small>Leave</small></div>
+    </div>
+   </div>
+   <div class="group">
+    <div class="ghd"><b>BARS</b><span>6</span></div>
+    <div class="frow" data-peek="1"><i class="st8 ok"></i><div class="fn">DominosFrameBar1<small>Screen · Names · Look-alike</small></div><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div><div class="to">Action bar 1<i>⌄</i></div><div class="conf"><i style="width:96%"></i></div></div>
+    <div class="frow" data-peek="1"><i class="st8 ok"></i><div class="fn">DominosFrameBar2<small>Screen · Names · Look-alike</small></div><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div><div class="to">Action bar 2<i>⌄</i></div><div class="conf"><i style="width:96%"></i></div></div>
+    <div class="frow" data-peek="1"><i class="st8 ok"></i><div class="fn">DominosFramePet<small>Code · Screen · Names</small></div><div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div><div class="to">Pet bar<i>⌄</i></div><div class="conf"><i style="width:91%"></i></div></div>
+    <div class="frow" data-peek="1"><i class="st8 ok"></i><div class="fn">DominosFrameStance<small>Screen · Names</small></div><div class="dots"><i></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div><div class="to">Stance bar<i>⌄</i></div><div class="conf"><i style="width:84%"></i></div></div>
+    <div class="frow" data-peek="1"><i class="st8 ask"></i><div class="fn">DominosFrameMenu<small>Names says Menu · Screen says Bags</small></div><div class="dots"><i></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div><div class="to q">Choose<i>⌄</i></div><div class="conf a"><i style="width:44%"></i></div></div>
+    <div class="frow" data-peek="1"><i class="st8 ask"></i><div class="fn">DominosFrameExtra<small>Only Screen spoke</small></div><div class="dots"><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="to q">Choose<i>⌄</i></div><div class="conf a"><i style="width:30%"></i></div></div>
+   </div>
+   <div class="group">
+    <div class="ghd"><b>TRAPS</b><span>2</span></div>
+    <div class="frow"><i class="st8 ok"></i><div class="fn">Fades itself (mouseover)<small>Settings · Code</small></div><div class="to">Follow its alpha</div></div>
+    <div class="frow"><i class="st8 ask"></i><div class="fn">Hover target is a 1×1 holder<small>Mouse</small></div><div class="to q">Hover by rect<i>⌄</i></div></div>
+   </div>
+   <div class="group">
+    <div class="ghd"><b>LEFT ALONE</b><span>3</span></div>
+    <div class="frow"><i class="st8 leave"></i><div class="fn">DominosConfigFrame<small>A window</small></div><div class="to lv">Leave alone</div></div>
+    <div class="frow"><i class="st8 leave"></i><div class="fn">DominosTooltip<small>A tooltip</small></div><div class="to lv">Leave alone</div></div>
+   </div>
+   <div class="sticky">
+    <div class="left" data-go="ask" style="cursor:pointer;color:var(--ask)">Answer 3 questions  ›</div>
+    <div class="btn ghost" title="Applies to this session only. Nothing is saved.">Try</div>
+    <div class="btn main big" data-go="proof">Add support</div>
+   </div>
+  </div>
+
+  <!-- 4 ASK -->
+  <div class="view" id="v-ask">
+   <h1><span class="back" data-go="result">‹</span>Question 1 of 3</h1>
+   <div class="askcard">
+    <div class="sub">On your screen now, in the gold box</div>
+    <div class="fr">DominosFrameMenu</div>
+    <div class="chips">
+     <span class="chip"><i>Names</i>Micro menu</span>
+     <span class="chip"><i>Screen</i>Bags</span>
+     <span class="chip"><i>Look-alike</i>Micro menu</span>
+     <span class="chip no"><i>Code</i>no vote</span>
+     <span class="chip no"><i>Mouse</i>no vote</span>
+    </div>
+    <div class="answers">
+     <div class="btn main" data-go="result">Micro menu</div>
+     <div class="btn" data-go="result">Bags</div>
+     <div class="btn ghost" data-go="result">Leave alone</div>
+    </div>
+    <div class="pager"><i class="on"></i><i></i><i></i></div>
+   </div>
+  </div>
+
+  <!-- 5 TEST / SCOREBOARD -->
+  <div class="view" id="v-board">
+   <div class="head"><h1>Support Lab</h1>
+    <div class="seg"><span data-go="pick">Add support</span><span class="cur">Test</span></div></div>
+   <div class="list" id="blist"></div>
+   <div class="foot"><div class="btn main big" title="Hides our hand-written support for each installed addon, learns it again, compares">Rebuild all  9</div></div>
+  </div>
+
+  <!-- 6 COMPARE -->
+  <div class="view" id="v-compare">
+   <h1><span class="back" data-go="board">‹</span>FishFry</h1>
+   <div class="sum">
+    <div class="ring md" style="--p:75;--s:84px"><div><b style="font-size:24px">75</b><small>match</small></div></div>
+    <div class="sumname">Hand vs Auto<small>Support/FishFry.lua  ·  Forever</small></div>
+    <div class="stats">
+     <div class="stat s"><b>2</b><small>Same</small></div>
+     <div class="stat" style="--x:0"><b style="color:var(--bad)">1</b><small>Missed</small></div>
+     <div class="stat a"><b>0</b><small>Differs</small></div>
+     <div class="stat"><b style="color:var(--gold)">1</b><small>Extra</small></div>
+    </div>
+   </div>
+   <div class="group">
+    <div class="cmp hd"><span>HAND-WRITTEN</span><span></span><span>AUTO</span><span></span></div>
+    <div class="cmp"><div class="mono">FishFryActionBar<small>row · fishfryBar</small></div><i class="mk same">✓</i><div class="mono">FishFryActionBar<small>row · action bar</small></div><span class="pill ok">Same</span></div>
+    <div class="cmp"><div class="mono">FishFryLootFloaters<small>row · fishfryLoot</small></div><i class="mk same">✓</i><div class="mono">FishFryLootFloaters<small>row · own row</small></div><span class="pill ok">Same</span></div>
+    <div class="cmp"><div class="mono">FishFryGuide, MinimapButton, HUD<small>leave alone</small></div><i class="mk miss">✕</i><div class="mono" style="color:var(--dim)">not found<small>Screen: never shown</small></div><span class="pill" style="color:var(--bad)">Missed</span></div>
+    <div class="cmp"><div class="mono" style="color:var(--dim)">not in the file</div><i class="mk extra">+</i><div class="mono">FishFryCastTimerRing<small>draws on screen, child of the bar</small></div><span class="pill new">Extra</span></div>
+   </div>
+   <h2>GAPS</h2>
+   <div class="gap"><i class="mk miss">✕</i><div style="flex:1">Leave-alone windows never seen<div class="why">Screen only sees what the census finds; Code names it: trust Code for windows</div></div><div class="btn">Pin</div></div>
+   <div class="gap"><i class="mk extra">+</i><div style="flex:1">Cast timer ring: ours or a person's call<div class="why">A child of the bar, so already faded. Not a bug</div></div><div class="btn ghost">Dismiss</div></div>
+   <div class="sticky"><div class="left">2 gaps</div><div class="btn main big" title="Each gap becomes a test that fails now and passes once the clue is fixed">Pin gaps as tests</div></div>
+  </div>
+
+  <!-- 7 PROOF -->
+  <div class="view" id="v-proof">
+   <h1><span class="back" data-go="result">‹</span>Dominos</h1>
+   <div class="verdict">
+    <div class="ring md" style="--p:100;--c:var(--ok);--s:84px"><div><b style="font-size:26px;color:var(--ok)">✓</b></div></div>
+    <div class="t">Passed<small>Forever  ·  Retail waiting for a Reload</small></div>
+    <div class="btn main" style="margin-left:auto">Write Support file</div>
+   </div>
+   <div class="step"><i class="mk same">✓</i><div><b>Baseline</b><small>No other addon</small></div></div>
+   <div class="step"><i class="mk same">✓</i><div><b>Addon alone</b><small>Set up by its ready recipe  ·  17 frames</small></div></div>
+   <div class="step"><i class="mk same">✓</i><div><b>Rows</b><small>Hide, stay hidden, come back: 6 of 6</small></div></div>
+   <div class="step"><i class="mk same">✓</i><div><b>Every frame covered</b><small>0 not covered</small></div></div>
+   <div class="step run"><i class="mk">…</i><div><b>Hover</b><small>Mouse on a hidden bar brings it up</small></div></div>
+   <div class="step wait"><i class="mk">·</i><div><b>Retail</b><small>Reload, then runs itself</small></div></div>
+  </div>
+
+  </div>
+ </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function show(v){ $("#pk2").classList.remove("peek","on");$("#pkl").classList.remove("on"); $$('.view').forEach(e=>e.classList.toggle('cur',e.id==='v-'+v));
+ $$('#bar button').forEach(b=>b.classList.toggle('cur',b.dataset.v===v));
+ if(v==='learn')runLearn(); else stopLearn(); }
+$$('#bar button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
+
+const ADDONS=[
+ ['FishFry','F','#3b7ea1','Supported','ok','2 rows',['F']],
+ ['Details','D','#7a5ca8','Supported','ok','1 row',['F','R']],
+ ['Bartender4','B','#a1623b','Supported','ok','6 rows',['F','R']],
+ ['Plater','P','#3ba174','Supported','ok','3 rows',['R']],
+ ['Dominos','D','#6b8a2e','New','new','not supported',['F','R']],
+ ['Bagnon','B','#8a2e5c','New','new','not supported',['F']],
+ ['OmniCC','O','#2e6b8a','New','new','not supported',['F','R']],
+ ['Masque','M','#8a6b2e','New','new','not supported',['F','R']],
+ ['Questie','Q','#a13b3b','Update','upd','new version',['F']],
+];
+$('#alist').innerHTML=ADDONS.map(a=>`<div class="arow" data-go="${a[4]==='new'?'learn':'result'}"><div class="tile" style="background:${a[2]}">${a[1]}</div>
+ <div class="an"><b>${a[0]}</b><small>${a[5]}</small></div><div class="cl">${a[6].map(c=>`<em>${c}</em>`).join('')}</div>
+ <span class="pill ${a[4]}">${a[3]}</span><div class="btn main">${a[4]==='ok'?'Relearn':'Learn'}</div></div>`).join('');
+
+const BOARD=[['FishFry','F','#3b7ea1',75],['Details','D','#7a5ca8',100],['Bartender4','B','#a1623b',88],['Plater','P','#3ba174',63],
+ ['Questie','Q','#a13b3b',71],['Glass','G','#2e8a6b',92],['DaylightUI','U','#5c5ca8',54],['EllesmereUI','E','#a8725c',41],['Immersion','I','#8a8a2e',96]];
+const GREY=[['ElvUI','E'],['Prat','P'],['WeakAuras','W']];
+$('#blist').innerHTML=BOARD.map(a=>`<div class="arow" data-go="compare"><div class="tile" style="background:${a[2]}">${a[1]}</div>
+ <div class="an"><b>${a[0]}</b><small>Forever</small></div>
+ <div class="ring sm" style="--p:${a[3]};--c:${a[3]>=85?'var(--ok)':a[3]>=60?'var(--gold)':'var(--ask)'}"><div><b>${a[3]}</b></div></div></div>`).join('')+
+ GREY.map(a=>`<div class="arow" style="opacity:.5;cursor:default"><div class="tile" style="background:#33322e;color:#777">${a[1]}</div><div class="an"><b>${a[0]}</b><small>Supported</small></div><span class="pill no">Not installed</span></div>`).join('');
+
+const CLUES=['Code','Screen','Names','Mouse','Look-alike','Settings','Conflicts','Proof'];
+const counts=['14 names','31 frames','12 rows','2 hover','Bartender4','1 fades','0','…'];
+$('#clues').innerHTML=CLUES.map((c,i)=>`<div class="clue" id="c${i}"><div class="g">${i+1}</div>${c}<small></small></div>`).join('');
+let timer;
+function stopLearn(){clearInterval(timer)}
+function runLearn(){
+ stopLearn();let i=0,p=0;
+ $$('.clue').forEach(c=>{c.className='clue';c.querySelector('small').textContent='';c.querySelector('.g').textContent=''; });
+ $$('.clue').forEach((c,k)=>c.querySelector('.g').textContent=k+1);
+ const st=['Reading its code','Reading the screen','Matching names','Watching the mouse','Comparing with 56 supported','Reading its settings','Checking clashes','Trying it'];
+ timer=setInterval(()=>{
+  p=Math.min(100,p+1.2);$('#lring').style.setProperty('--p',p);$('#lpct').textContent=Math.round(p);
+  const k=Math.min(7,Math.floor(p/12.5));
+  $$('.clue').forEach((c,j)=>{ if(j<k){c.className='clue done';c.querySelector('.g').textContent='✓';c.querySelector('small').textContent=counts[j]}
+   else if(j===k){c.className='clue run'} });
+  $('#lst').textContent=p>=100?'Done':st[k];
+  if(p>=100){stopLearn();setTimeout(()=>{if($('#v-learn').classList.contains('cur'))show('result')},700)}
+ },45);
+}
+$$('[data-peek]').forEach(r=>{r.onmouseenter=()=>{$('#pk2').classList.add('peek','on');$('#pkl').classList.add('on')};
+ r.onmouseleave=()=>{$('#pk2').classList.remove('peek','on');$('#pkl').classList.remove('on')}});
+$('#pkl').textContent='the frame under the mouse';
+</script>
+</body></html>

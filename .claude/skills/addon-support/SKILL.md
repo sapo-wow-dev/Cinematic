@@ -6,6 +6,15 @@ argument-hint: "<AddonFolderName> [what the player reported]"
 
 Adding or fixing support for another addon. Two phases: **report**, then **build only after the user says OK**. Then an in-game test that proves every frame.
 
+## Phase 0: Support Lab first (dev, 2026-12-23)
+
+Support Lab (Tools/addon-support-2-plan.md) learns an addon by several clues at once, so start there and spend your reading only on what it leaves:
+
+1. `python -I Tools/supportlab/export.py` (refreshes Dev/SupportLabCode.lua from the installed addons), then in game Options > Addons > Support Lab (Add support): the page shows Sure / Ask / Leave per frame; answer the Asks; Add support saves the draft.
+2. `python -I Tools/supportlab/write.py <Addon>` writes `Support/<Addon>.lua` and both TOC lines from the saved draft (after a /reload).
+3. Phase 1 below then covers only what the draft marks "NEEDS A PERSON" (traps, clashes, taint) and what the scan finds that Support Lab can't (section 3b, 5, 6).
+4. Test the tool itself, never trust it blind: `python -I Tools/supportlab/backtest.py` (offline score against our hand support; FAILs on a drop) and the queued `supportlab` test (`gaps.py` judges its log). A frame it got wrong that reached a player: add the gap as a case and fix the clue.
+
 ## Phase 1: report
 
 1. **Latest version first.** Support written against an old copy misses what the new one adds, and the in-game test runs on the installed copy, so it has to be the latest:

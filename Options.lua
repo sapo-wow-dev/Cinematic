@@ -5198,7 +5198,7 @@ do
 			-- Ids kept. Advanced Frames' own icons (canvas.hubTabs) listed too:
 			-- an icon not listed goes to Info.)
 			groups = { order = { "Combat", "Nameplates", "Info", "Addons" }, other = "Info",
-				["Advanced Frames"] = "Addons", ["Addon Find Frames"] = "Addons", ["Addon Scan Frames"] = "Addons", ["Addon Not Running"] = "Addons",
+				["Advanced Frames"] = "Addons", ["Addon Find Frames"] = "Addons", ["Addon Scan Frames"] = "Addons", ["Addon Support Lab"] = "Addons", ["Addon Not Running"] = "Addons",
 				["Addon Support Files"] = "Addons", ["Addon Support"] = "Addons", ["Addon Links"] = "Addons",
 				["Addon Conflicts"] = "Addons",
 				["HUD:hud"] = false, ["HUD:units"] = "Combat", ["HUD:prd"] = "Combat", ["HUD:party"] = "Combat", ["HUD:bars"] = "Combat",
@@ -21309,7 +21309,7 @@ do
 	-- (Loaded's own parts, its canvas.hubTabs: chips on the Loaded card, no
 	-- cards, as in the Addons hub before it was the Interface hub's band,
 	-- 2026-12-09. Icons there, lines in the left list.)
-	local CHIP_ONLY = { ["Addon Find Frames"] = true, ["Addon Scan Frames"] = true, ["Addon Not Running"] = true, ["Addon Support Files"] = true }
+	local CHIP_ONLY = { ["Addon Find Frames"] = true, ["Addon Scan Frames"] = true, ["Addon Support Lab"] = true, ["Addon Not Running"] = true, ["Addon Support Files"] = true }
 	function ns.HubCardPages(hubName)
 		if hubName ~= "UI Manager" then return ns.HubPageStates(hubName) end
 		local icons, label = ns.HubOverview(hubName)
@@ -25565,6 +25565,7 @@ function PageMakers.CreateExtrasPanel()
 	local tab = 1 -- (the part shown: 1 Loaded, 2 Find frames, 3 Not running, 4 Support files)
 	local supportPanel -- (the Support files part's: FrameLinks.lua)
 	local scanPanel -- (the Scan frames part's: UI/FrameScan.lua)
+	local labPanel -- (the Support Lab part's, dev copy only: Dev/SupportLabPage.lua)
 	-- (The Find frames part's parts, made further down.)
 	local smart, foundHead, noneFound
 	local foundRows, foundCount = {}, 0
@@ -25591,6 +25592,9 @@ function PageMakers.CreateExtrasPanel()
 		{ name = "Addon Support Files", icon = "Interface\\Icons\\INV_Scroll_04", label = "Support files" },
 		{ name = "Addon Scan Frames", icon = "Interface\\Icons\\INV_Misc_Spyglass_02", label = "Scan frames" },
 	}
+	if ns.BuildSupportLabPanel then -- (dev copy only)
+		PARTS[#PARTS + 1] = { name = "Addon Support Lab", icon = "Interface\\Icons\\INV_Misc_Book_09", label = "Support Lab" }
+	end
 	canvas.hubTabs = {}
 	for i, part in ipairs(PARTS) do
 		canvas.hubTabs[i] = { name = part.name, icon = part.icon, label = part.label, own = i > 1 or nil,
@@ -25622,6 +25626,10 @@ function PageMakers.CreateExtrasPanel()
 	scanPanel.onResize = function()
 		Layout()
 		FitContentHeight(content)
+	end
+	if ns.BuildSupportLabPanel then
+		labPanel = ns.BuildSupportLabPanel(box, PANEL_W - 16)
+		labPanel.onResize = scanPanel.onResize
 	end
 
 	local LABEL_WIDTH, ROW_HEIGHT, INDENT = THIRD_PARTY_LABEL_WIDTH, 24, 18
@@ -25857,6 +25865,7 @@ function PageMakers.CreateExtrasPanel()
 		for _, region in ipairs({ tools, headings, defaultRow, smart, foundHead, noneFound, missingNote, supportPanel, scanPanel }) do
 			region:Hide()
 		end
+		if labPanel then labPanel:Hide() end
 		for _, row in ipairs(foundRows) do row:Hide() end
 		for _, row in ipairs(notes) do row.frame:Hide() end
 		local function Fit()
@@ -25883,6 +25892,13 @@ function PageMakers.CreateExtrasPanel()
 		-- Scan frames: the census's list.
 		if tab == 5 then
 			Place(scanPanel, 0, scanPanel.Refresh())
+			Fit()
+			return
+		end
+
+		-- Support Lab (dev copy): Dev/SupportLabPage.lua.
+		if tab == 6 and labPanel then
+			Place(labPanel, 0, labPanel.Refresh())
 			Fit()
 			return
 		end

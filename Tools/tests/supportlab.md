@@ -1,0 +1,53 @@
+
+## Reevaluation before run 4
+- Broke: runs 1-2 assumed the census would see every hand-written frame and that two clues would agree; frames made later are invisible, the journal popup hid the shots, and asks were one code vote with nothing against.
+- Unknown: do single-code asks resolve now that Screen votes on anchored frames? Which gaps stay Missed (never made)? Does the page look right without the popup and header overlap? Is the footer clipped?
+- Covers: step rebuild answers the first two (SL/SLGAP lines), step page answers the last two (four shots). Never-made frames cannot be answered by this run; they need a lazy-frame clue next.
+
+## Reevaluation before run 5
+- Broke: run 4 showed the single-code asks stay asks; the census gives no state for them, so I couldn't tell not made, hidden or tiny.
+- Unknown: are the 12 asks hidden-but-sized frames (the new size clue now votes) or not made at all? Is the footer no longer clipped at height 500? Does the Compare note stop overlapping?
+- Covers: SLGAP lines now end with seen: shown/hidden WxH or no frame, so the rebuild step answers the first; the page shots answer the other two.
+
+## Reevaluation before run 7
+- Broke: run 6 showed the parent/sibling rule did nothing: hand support follows those frames by name rules (FadeFoundByName), not ADDON_FRAMES names, so Compare couldn't see it.
+- Unknown: does asking the live follow list (ns.IsFaded, frame and up to 8 parents) clear the ~36 HealForever/HealKit Extras without hiding real ones (GlassSocialMover, lockBtn, FishFryCastTimerRing, EllesmereUI buttons)?
+- Covers: the rebuild step's SL/SLGAP lines answer it fully.
+
+## Reevaluation before run 8
+- Broke: the "never made" frames were mostly names the Code clue never listed (made through a wrapper, a pcall or a hand-set global), not frames hidden by timing. Opening windows by slash command would not make them either.
+- Unknown: with those names now in the Code data, do FishFryActionBar, GuidelimeOngoingWindow, GuidelimeArrow and ProcDocAuraContainer turn from Missed (unseen) into Asked or Same? Does a window word wrongly make the draft leave a frame hand support handles?
+- Covers: the rebuild step's SL/SLGAP lines answer both. Polestar's guide and travel frames and HealForever's border are named only in bindings or built names: still unseen, expected.
+
+## Reevaluation before run 9 (the recording run)
+- Broke: the loop of one run per clue change. Nothing recorded the census, so no change could be tried offline.
+- Unknown: does the replay of the code that wrote the log equal the game's own score (replay.py --check)? Does the page show "Needs a person" for EllesmereUI and "(n right)" on Compare? Do SLREC lines fit the log (about 300 per addon)?
+- Covers: step rebuild writes SLREC; replay.py --check answers the first offline right after the run; the page shots answer the second.
+
+## Reevaluation before run 10
+- Broke: runs 2-8 asked one question each in the game; the replay (run 9 data) now settles clue rules offline. Run 9's replay equalled the game.
+- Unknown: do the new Sure rules (piece, inside a game window, name prefix, Mover) hold in the game, on a second recording (replay.py --check on this log)? What does FreeGridBars (unsupported) now get as Sure, and does it look right to you? Does the page show "(n not seen yet)"?
+- Covers: rebuild step: SL later= and SLREC (second recording), replay --check, --table; learn step: SLNEW for FreeGridBars; page shots: the counts line.
+
+## Run 10 (q6095): 19 pass, 0 errors
+- Replay equals the game on this second recording (11 of 11 scores). Table: Sure = 7 hand-handles, 1 hand-leaves (EllesmereUIPartyModeBindBtn, a suite; no hand decision, not a miss), 0 undecided.
+- FreeGridBars: 0 sure, 3 ask (FGBEditBar, FGBMenu, FGBOverlay: code handle + size handle vs prefix leave), 3 leave. Page shows "(1 not seen yet)". Asks are the right ones to ask; likely windows.
+- Scores unchanged (FishFry 50, Polestar 60, rest 0): the zeros are frames named in the code but not made on screen ("later"), not wrong calls.
+- All 4 shots opened: pick, compare, result, ask screens clean, nothing clipped.
+
+## Reevaluation before run 13
+- Broke: a draft only reaches disk on a /reload, so write.py could not be checked after runs 11 and 12. Run 13's own /reload before Run all writes the run-12 draft; write.py is read offline before the run finishes.
+- Unknown: does write.py FreeGridBars turn the saved draft (3 answered frames sure, 3 left alone) into a Support file in the house style? Does the writer step still pass with Try sparing the player's own frames?
+- Covers: writer step (SLWRITE before/accepted lines), then write.py --stdout on the saved file.
+
+## Run 11 (qe499) and 12 (q79e2): 24 pass each, 0 errors
+- A person's answer now settles a frame (3 answered asks became sure). Try skips frames the player already has. Run 11 read "accepted=false" after Try, run 12 "true" with before=false.
+
+## Reevaluation before run 14
+- Broke: the writer path was never run; write.py read the wrong saved file (Cinematic.lua, not CinematicDev.lua) and wrote guessed row words as `follows`. Both fixed. Run 13: 0 errors.
+- Unknown: does the written Support/FreeGridBars.lua load in game with no error, and does Rebuild (Support Lab compares our draft against it) now score FreeGridBars 3 Same?
+- Covers: rebuild step lists FreeGridBars as supported (SL line, score), load errors in the queue's error line.
+
+## Run 14 (q2a53) and 15 (q8c0a): 0 errors
+- Support/FreeGridBars.lua loads with no error. Run 15 (FreeGridBars loaded): the lab re-asks all 3 frames (Asked, score 0): an answer is not remembered across Learn, so Rebuild can't give "Same" for a written file that came from answers.
+- The 3 answers were given by the test, not judged: FGBOverlay is 1920x1200 hidden (a full-screen overlay), FGBMenu 468x306 (a menu), FGBEditBar 304x52 (an editor bar). They are probably windows. The written file is a test of the path, not good support.
