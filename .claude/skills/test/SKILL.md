@@ -148,6 +148,7 @@ or a line in the ledger saying why it doesn't apply):
   own, off by default on new installs), then **checks it is really armed and
   stops if not**: a measurement of the game's own behavior reads like ours
   (runs qd322, qbc91, qde3b, 2026-12-20).
+- **How the game fades what you wait for** (q3a2f, 2026-12-23): before a step waits for a frame to fade, read how Frames.lua fades its row. A holder (the party frames' CompactPartyFrame) is never faded, its members are, and a row can also be kept up by a place list (groupShow ticks party and raid frames by default): untick every list, wait on the members. A step that needs a group or a target WAITS for it (r:WaitFor), never skips; `add` refuses a --needs naming a group the test's own needs don't (group_problem).
 - **Other addons** that touch the same frames (Support/), the gamepad.
 - **What the user sees**: screenshots of each change, paced.
 - **Cost**: ms per frame if it runs in OnUpdate or on every plate.
