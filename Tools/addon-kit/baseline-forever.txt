@@ -1,4 +1,4 @@
-H format=1 client=forever build=16001 label=none addons= run=2026-12-23_12:46:17
+H format=1 client=forever build=16001 label=none addons= run=2026-12-23_14:02:42
 R addons.yields	cooldownCenter	ours	v1
 R addons.yields	cooldownDefaults	ours	v1
 R chat.linesOnly	chatIsDefault	true	v1
@@ -6,9 +6,9 @@ R chat.linesOnly	linesOnly	true	v1
 R chat.linesOnly	linesOnlyWhenOff	false	v1
 R context.state	combat	false	v2
 R context.state	group	true	v2
-R context.state	instance	false	v2
+R context.state	instance	true	v2
 R context.state	mounted	false	v2
-R context.state	pet	false	v2
+R context.state	pet	true	v2
 R context.state	vehicle	false	v2
 R context.state	window	false	v2
 R diag.camerahooks	CameraZoomIn.firstDiffered	not by login+30s	v1
@@ -266,8 +266,8 @@ R frame.meters	DamageMeter.alpha	1	v1
 R frame.meters	DamageMeter.exists	true	v1
 R frame.meters	DamageMeter.forbidden	false	v1
 R frame.meters	DamageMeter.parent	UIParent	v1
-R frame.meters	DamageMeter.shown	false	v1
-R frame.meters	DamageMeter.visible	false	v1
+R frame.meters	DamageMeter.shown	true	v1
+R frame.meters	DamageMeter.visible	true	v1
 R frame.micro	MicroButtonAndBagsBar.alpha	1	v1
 R frame.micro	MicroButtonAndBagsBar.exists	true	v1
 R frame.micro	MicroButtonAndBagsBar.forbidden	false	v1
@@ -293,15 +293,15 @@ R frame.pet	PetActionBar.alpha	1	v1
 R frame.pet	PetActionBar.exists	true	v1
 R frame.pet	PetActionBar.forbidden	false	v1
 R frame.pet	PetActionBar.parent	UIParent	v1
-R frame.pet	PetActionBar.shown	false	v1
-R frame.pet	PetActionBar.visible	false	v1
+R frame.pet	PetActionBar.shown	true	v1
+R frame.pet	PetActionBar.visible	true	v1
 R frame.pet	PetActionBarFrame.exists	false	v1
 R frame.petframe	PetFrame.alpha	secret	v1
 R frame.petframe	PetFrame.exists	true	v1
 R frame.petframe	PetFrame.forbidden	false	v1
-R frame.petframe	PetFrame.parent	PlayerFrame	v1
-R frame.petframe	PetFrame.shown	false	v1
-R frame.petframe	PetFrame.visible	false	v1
+R frame.petframe	PetFrame.parent	PlayerBottomManagedFrameContainer	v1
+R frame.petframe	PetFrame.shown	true	v1
+R frame.petframe	PetFrame.visible	true	v1
 R frame.player	PlayerFrame.alpha	secret	v1
 R frame.player	PlayerFrame.exists	true	v1
 R frame.player	PlayerFrame.forbidden	false	v1
@@ -350,8 +350,8 @@ R frame.stance	StanceBar.alpha	1	v1
 R frame.stance	StanceBar.exists	true	v1
 R frame.stance	StanceBar.forbidden	false	v1
 R frame.stance	StanceBar.parent	UIParent	v1
-R frame.stance	StanceBar.shown	true	v1
-R frame.stance	StanceBar.visible	true	v1
+R frame.stance	StanceBar.shown	false	v1
+R frame.stance	StanceBar.visible	false	v1
 R frame.stance	StanceBarFrame.exists	false	v1
 R frame.swing	SwingTimerMainHandFrame.alpha	0	v1
 R frame.swing	SwingTimerMainHandFrame.exists	true	v1
@@ -984,8 +984,8 @@ R touch.DamageMeter	alpha	1	v1
 R touch.DamageMeter	forbidden	false	v1
 R touch.DamageMeter	kind	frame	v1
 R touch.DamageMeter	parent	UIParent	v1
-R touch.DamageMeter	shown	false	v1
-R touch.DamageMeter	visible	false	v1
+R touch.DamageMeter	shown	true	v1
+R touch.DamageMeter	visible	true	v1
 R touch.DebuffFrame	alpha	1	v1
 R touch.DebuffFrame	forbidden	false	v1
 R touch.DebuffFrame	kind	frame	v1
@@ -1768,15 +1768,15 @@ R touch.PetActionBar	alpha	1	v1
 R touch.PetActionBar	forbidden	false	v1
 R touch.PetActionBar	kind	frame	v1
 R touch.PetActionBar	parent	UIParent	v1
-R touch.PetActionBar	shown	false	v1
-R touch.PetActionBar	visible	false	v1
+R touch.PetActionBar	shown	true	v1
+R touch.PetActionBar	visible	true	v1
 R touch.PetActionButton_	alpha	1	v1
 R touch.PetActionButton_	forbidden	false	v1
 R touch.PetActionButton_	kind	frame	v1
 R touch.PetActionButton_	members	10	v1
 R touch.PetActionButton_	parent	PetActionBarButtonContainer1	v1
-R touch.PetActionButton_	shown	false	v1
-R touch.PetActionButton_	visible	false	v1
+R touch.PetActionButton_	shown	true	v1
+R touch.PetActionButton_	visible	true	v1
 R touch.PetCastingBarFrame	alpha	1	v1
 R touch.PetCastingBarFrame	forbidden	false	v1
 R touch.PetCastingBarFrame	kind	frame	v1
@@ -1786,14 +1786,14 @@ R touch.PetCastingBarFrame	visible	false	v1
 R touch.PetFrame	alpha	secret	v1
 R touch.PetFrame	forbidden	false	v1
 R touch.PetFrame	kind	frame	v1
-R touch.PetFrame	parent	PlayerFrame	v1
-R touch.PetFrame	shown	false	v1
-R touch.PetFrame	visible	false	v1
+R touch.PetFrame	parent	PlayerBottomManagedFrameContainer	v1
+R touch.PetFrame	shown	true	v1
+R touch.PetFrame	visible	true	v1
 R touch.PetFrameHappiness	alpha	secret	v1
 R touch.PetFrameHappiness	forbidden	false	v1
 R touch.PetFrameHappiness	kind	frame	v1
 R touch.PetFrameHappiness	parent	PetFrame	v1
-R touch.PetFrameHappiness	shown	true	v1
+R touch.PetFrameHappiness	shown	false	v1
 R touch.PetFrameHappiness	visible	false	v1
 R touch.PetStableFrame	alpha	1	v1
 R touch.PetStableFrame	forbidden	false	v1
@@ -2140,15 +2140,15 @@ R touch.StanceBar	alpha	1	v1
 R touch.StanceBar	forbidden	false	v1
 R touch.StanceBar	kind	frame	v1
 R touch.StanceBar	parent	UIParent	v1
-R touch.StanceBar	shown	true	v1
-R touch.StanceBar	visible	true	v1
+R touch.StanceBar	shown	false	v1
+R touch.StanceBar	visible	false	v1
 R touch.StanceButton_	alpha	1	v1
 R touch.StanceButton_	forbidden	false	v1
 R touch.StanceButton_	kind	frame	v1
 R touch.StanceButton_	members	10	v1
 R touch.StanceButton_	parent	StanceBarButtonContainer1	v1
 R touch.StanceButton_	shown	true	v1
-R touch.StanceButton_	visible	true	v1
+R touch.StanceButton_	visible	false	v1
 R touch.StartDuel	kind	function	v1
 R touch.StartDuel	sameAsLogin	same	v1
 R touch.StaticPopupDialogs	kind	table	v1
@@ -2466,4 +2466,4 @@ R touch.ZoneTextString	kind	frame	v1
 R touch.ZoneTextString	parent	ZoneTextFrame	v1
 R touch.ZoneTextString	shown	true	v1
 R touch.ZoneTextString	visible	false	v1
-D 669 probes, 0 errors; saved 2026-12-23 12:47
+D 669 probes, 0 errors; saved 2026-12-23 14:04

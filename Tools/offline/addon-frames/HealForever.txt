@@ -1,0 +1,28 @@
+# HealForever's named frames that Support/HealForever.lua doesn't name, each
+# with why it needs no line there (Tools/addon-check.py check 3). One per
+# line: name or glob (*), a space, why. Checked against v1.0.28, 2026-12-23
+# (code read).
+
+# Holders and anchors: the anchor holds every header, which are faded one by one.
+HealForeverAnchor* movable holder of every header; faded through them, never itself (Layout.lua:760)
+HealForeverMoveHandle* drag handle, drawn only while its frames are unlocked (Layout.lua:1435)
+HealForeverPartyPets* named by tag; the healer one is on the Party frames row (Layout.lua:1275)
+HealForeverPanelHeader* inside its panel anchor, which is faded (Panels.lua:154)
+HealForeverPanel*Unit* buttons inside its panel anchor (Panels.lua:164)
+HealForeverFocusHeader inside its focus anchor, which is its row (Focus.lua:211)
+HealForeverFocusUnit inside its focus anchor (Focus.lua:205)
+HealForeverFocusClear a button inside its focus anchor (Focus.lua:193)
+HealForeverBuffWatch* buttons inside its buff anchor, which is its row (BuffWatch.lua:194)
+HealForeverLooseSlot* slots inside its loose list, which is its row (Loose.lua:182)
+HealForeverChrome* its border shell: the healer one is its row (Layout.lua:236)
+
+# Alarms: must stay seen, and OnYou's alpha comes from a secret answer (OnYou.lua).
+HealForeverAlert the threat line: an alarm, left up (Threat.lua:57)
+HealForeverOnYou "it's on you" alarm: alpha set from a secret value, left alone (OnYou.lua:115)
+
+# Windows and buttons
+HealForeverOptions its settings window (Options.lua:3071)
+HealForeverKeyCapture its key-capture overlay (Options.lua:1173)
+HealForeverMinimapButton its minimap button, on the Minimap (Minimap.lua:77)
+ForeverUIGridSize its size preview while dragging in settings (Layout.lua:481)
+ForeverUIOpenOverlay its settings opener overlay (Skin.lua:1133)

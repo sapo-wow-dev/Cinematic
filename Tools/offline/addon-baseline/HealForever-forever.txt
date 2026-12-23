@@ -1,0 +1,41 @@
+# version 1.0.28
+EnableMouse(false or a variable) in HealForever/Modules/Frames/Layout.lua
+EnableMouse(false or a variable) in HealForever/Modules/Frames/Loose.lua
+EnableMouse(false or a variable) in HealForever/Modules/Frames/Options.lua
+frame ForeverUIGridSize
+frame ForeverUIOpenOverlay
+frame HealForeverAlert
+frame HealForeverAnchor
+frame HealForeverAnchor*
+frame HealForeverBuffWatch
+frame HealForeverBuffWatch*
+frame HealForeverBuffWatchAnchor
+frame HealForeverChrome
+frame HealForeverChrome*
+frame HealForeverFlightPinTemplate
+frame HealForeverFocusAnchor
+frame HealForeverFocusClear
+frame HealForeverFocusHeader
+frame HealForeverFocusUnit
+frame HealForeverKeyCapture
+frame HealForeverLooseList
+frame HealForeverLooseSlot
+frame HealForeverLooseSlot*
+frame HealForeverMinimapButton
+frame HealForeverMoveHandle
+frame HealForeverMoveHandle*
+frame HealForeverOnYou
+frame HealForeverOptions
+frame HealForeverPanelAnchor
+frame HealForeverPanelAnchor*
+frame HealForeverPanelHeader
+frame HealForeverPanelHeader*
+frame HealForeverPartyPets
+frame HealForeverPartyPets*
+frame HealForeverTargetDebuffs
+frame HealForeverUnitButtonBaseTemplate
+frame HealForeverUnitButtonTemplate
+partial mouse handling in HealForever/Modules/Frames/Loose.lua
+state driver in HealForever/Modules/Frames/Layout.lua
+state driver in HealForever/Modules/Frames/Loose.lua
+state driver in HealForever/Modules/Frames/Simulate.lua

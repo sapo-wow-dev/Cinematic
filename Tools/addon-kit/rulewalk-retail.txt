@@ -129,6 +129,11 @@ CELL addon:healbot6 none=----- always=+++++ combat=-+--- enemy=---+- friendly=--
 CELL addon:healbot7 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:healbot8 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:healbot9 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healforeverBorder none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healforeverBuffs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healforeverDebuffs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healforeverFocus none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:healforeverLoose none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:healkitBuff none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:healkitCooldowns none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:healkitFocus none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+

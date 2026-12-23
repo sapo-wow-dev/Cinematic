@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-23", page = "Addon Support", client = "forever", title = "HealForever support",
+		text = "If you use HealForever, its party and raid frames now fade with the Party and Raid rows, and its focus group, buff buttons, loose list and more have rows on the Addons page. Heal Vision can fade them by health." },
 	{ date = "2026-12-23", page = "Addon Support", client = "forever", title = "FishFry support",
 		text = "If you use FishFry, its fishing bar and loot lines now have their own rows on the Addons page, so they fade and come back with the rest of your HUD." },
 	{ date = "2026-12-22", page = "Quick Cams", title = "Screen wheel and Pin key",

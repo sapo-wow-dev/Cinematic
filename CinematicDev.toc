@@ -97,6 +97,7 @@ Support\Prat.lua
 Support\MinimapButtonButton.lua
 Support\LeatrixPlus.lua
 Support\HealBot.lua
+Support\HealForever.lua
 Support\HealKit.lua
 Support\TitanPanel.lua
 Support\TomTom.lua
@@ -561,6 +562,7 @@ Dev\SpellActivationOverlaySupportTest.lua
 Dev\ProcDocSupportTest.lua
 Dev\ActionBarAurasSupportTest.lua
 Dev\FightBuffsTest.lua
+Dev\HealForeverSupportTest.lua
 Dev\HealKitSupportTest.lua
 Dev\FishFrySupportTest.lua
 Dev\ForeverImmersionSupportTest.lua

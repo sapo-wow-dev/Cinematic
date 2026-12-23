@@ -81,6 +81,8 @@ NOT_CHECKED = {
     # (DataBars). Seen made by the addon kit's rows stage, run q9ef0, 2026-11-25,
     # v16.02, except Honor and Azerite (retail's bars) and Pet experience (a
     # hunter's pet).)
+    # (Its saved variable, read for its settings: not a frame.)
+    "HealForever": {"HealForeverDB"},
     "ElvUI": {"ElvUF_Arena1", "ElvUF_Arena2", "ElvUF_Arena3", "ElvUF_Arena4", "ElvUF_Arena5",
               "ElvUF_Player_PowerBar", "ElvUF_Pet_PowerBar", "ElvUF_Target_PowerBar", "ElvUF_Focus_PowerBar",
               "ElvUF_Player_CastBar", "ElvUF_Pet_CastBar", "ElvUI_AzeriteBarHolder", "ElvUI_HonorBarHolder",
