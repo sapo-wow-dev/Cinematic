@@ -259,6 +259,20 @@ def pin_problem(test_needs, zone, cls, why=""):
             "its own state), or say why with --pin-why \"...\"" % (", ".join("%s %r" % b for b in bad), test_needs))
 
 
+GROUP_WORDS = re.compile(r"\b(party|raid|group)\b", re.I)
+
+
+def group_problem(test_needs, needs, why=""):
+    """Why a --needs naming a group is refused, or "" when fine. The queue can't see whether the player is grouped, so a
+    group the run needs must be in the test's own needs (its Define's needs: shown on every run) and the step must wait
+    for it (r:WaitFor), not skip. (2026-12-23, "Black bar with PRD": a --needs line asked for a party the test's code
+    never named; run 9 started solo and its raid step skipped, run 10 was skipped by hand: 2 wasted runs.)"""
+    if why.strip() or not GROUP_WORDS.search(needs or "") or GROUP_WORDS.search(test_needs or ""):
+        return ""
+    return ("--needs names a group (%r), but the test's own needs (%r) don't: add it to the test's Define needs and make "
+            "the step r:WaitFor a group instead of skipping, or say why with --pin-why \"...\"" % (needs, test_needs))
+
+
 HANDS_OFF_NEEDS = re.compile(r"\b(stand(ing)? still|in cine ?mode|cine ?mode on|out of (a )?(fight|combat)|hands off"
                              r"|anywhere|somewhere quiet|the mouse)\b|[,;.:()\s]|\b(and|then|be|keep|it|a|for|moment|while)\b", re.I)
 
@@ -1278,6 +1292,12 @@ def _selftest(fails, sweep):
               and pin_problem("a mage with Blink", "", "MAGE") == ""
               and pin_problem(turn, "Stormwind City", "mage", why="matches run q1234 there") == "",
               pin_problem(turn, "Stormwind City", "mage"))
+        check("group: a --needs naming a party the test's own needs don't is refused; declared, or with a why, is fine",
+              "names a group" in group_problem("out of a fight", "in a party or raid")
+              and group_problem("a party or raid, out of a fight", "in a party") == ""
+              and group_problem("out of a fight", "out of a fight") == ""
+              and group_problem("out of a fight", "in a party", why="the step waits") == "",
+              group_problem("out of a fight", "in a party or raid"))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = wait(tq, s2, 1, False, poll=0.01, catalog=cat,
@@ -1526,6 +1546,10 @@ def main():
         why = pin_problem(info.get("needs", ""), o.zone, o.cls, o.pin_why)
         if why:
             print("testqueue: not queued, a needless place pin: " + why)
+            return 1
+        why = group_problem(info.get("needs", ""), o.needs, o.pin_why)
+        if why:
+            print("testqueue: not queued, a group the test doesn't declare: " + why)
             return 1
         why = needs_problem(o.needs)
         if why:

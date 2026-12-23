@@ -600,7 +600,7 @@ ns.TestKit.Define({
 	key = "frameShadow",
 	title = "Frames faded: anything left drawn",
 	about = "the player and target frames (ours, the game's and FlareUI's) walked for what stays drawn after they fade",
-	needs = "Out of a fight, near a mob or NPC to click; FlareUI off",
+	needs = "Out of a fight, near a mob or NPC to click; FlareUI off; a party or raid for the raid step",
 	settings = { "styleTheme", "ufStyle", "showInUnits", "ufShadow", "styleShadow", "personalResources", "prdStyle",
 		"prdBorder", "prdTexture", "prdGradient", "prdPowerGradient", "prdHealthWidth", "prdPowerWidth", "prdPowerHeight",
 		"ufGradient", "ufPowerGradient", "rfStyle", "rfGradient" },
