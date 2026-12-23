@@ -13613,6 +13613,20 @@ end
 ns.FOLDER_TAB_HEIGHT = 20
 -- A tick flipped as a click on it would (its key's first one that can be
 -- clicked now; greyed ones left), every page refreshed after.
+-- The switch a held one is off with: the first one up its chain that's off
+-- (Style > General's Enable Style over a Style tab's), as an id /cine find
+-- opens; nil when none is (its feature off, a part left out). A click or a
+-- hover on a tab's switch only, ten steps at most. Support 2026-12-23: a
+-- player with Enable Style off found the Style tabs' switches dead and
+-- didn't know where the one over them was.
+function ns.HeldMasterKey(key)
+	local db = ns.GetDB()
+	local master, steps = key and ns.PageSwitchOf(key), 0
+	while master and db and steps < 10 do
+		if db[master] == false then return master end
+		master, steps = ns.PageSwitchOf(master), steps + 1
+	end
+end
 function ns.FlipSettingKey(key)
 	for _, control in ipairs(controls) do
 		if control.settingKey == key and control.IsEnabled and control:IsEnabled() then
@@ -13768,7 +13782,20 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 			sw.knob:SetTexture(ns.TEXTURES .. "SmallDot")
 			sw.knob:SetSize(10, 10)
 			sw:SetScript("OnClick", function() tab.Flip(tab) end)
-			sw:SetScript("OnEnter", function() local f = tab:GetScript("OnEnter") if f then f(tab) end end)
+			sw:SetScript("OnEnter", function()
+				local f = tab:GetScript("OnEnter")
+				if f then f(tab) end
+				-- (A switch held off by one above it: says which and that a click goes there. Tabs
+				-- given their switch later (ns.TabContainer) have no tip line of their own for it.)
+				local held = tab.switchKey and ns.HeldMasterKey(tab.switchKey)
+				if held and ns.HeldSwitchLine and not tab.heldTipDone then
+					if not GameTooltip:IsOwned(tab) then
+						GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
+					end
+					GameTooltip:AddLine(ns.HeldSwitchLine(tab.switchKey) .. " " .. L["Click its switch to go there."], 1, 0.4, 0.4, true)
+					GameTooltip:Show()
+				end
+			end)
 			sw:SetScript("OnLeave", function() GameTooltip:Hide() end)
 			tab.switch = sw
 		end
@@ -13879,12 +13906,15 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 			end
 		end
 		if tab.IsOff and not each.quietOff then
+			tab.heldTipDone = true -- (its own OffLine says it, the switch inside need not)
 			local function OffLine(self)
 				if not GameTooltip:IsOwned(self) then
 					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 					GameTooltip:SetText(each[1], 1, 0.82, 0)
 				end
-				if tab.IsOff() then
+				if tab.switchKey and ns.HeldMasterKey(tab.switchKey) then
+					GameTooltip:AddLine(ns.HeldSwitchLine(tab.switchKey) .. " " .. L["Click its switch to go there."], 1, 0.4, 0.4, true)
+				elseif tab.IsOff() then
 					GameTooltip:AddLine(L["Off. Right-click to turn it on."], 1, 0.4, 0.4, true)
 				else
 					GameTooltip:AddLine(L["Right-click to turn it off."], 0.6, 0.6, 0.6, true)
@@ -13903,6 +13933,12 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		tab.canFlip = (onRightClick or flip) and true or nil -- (/cine debug sweep: every tab must, user rule)
 		-- (The right-click's flip, also the switch inside the picked tab's click.)
 		function tab.Flip(self)
+			-- (Held off by a switch above it, its box greyed: a click goes to that switch.)
+			local held = self.switchKey and ns.HeldMasterKey(self.switchKey)
+			if held then
+				ns.FindSetting(held, true)
+				return
+			end
 			if self.flipKey then ns.FlipSettingKey(self.flipKey)
 			elseif onRightClick then onRightClick(i) else ns.FlipSettingKey(flip) end
 			PaintTab(self, tabs.picked == i)
