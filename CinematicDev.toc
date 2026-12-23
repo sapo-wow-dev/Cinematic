@@ -506,6 +506,7 @@ Dev\MouseWordsTest.lua
 Dev\TalkNamesTest.lua
 Dev\NpcTitleTest.lua
 Dev\ThemeArtTest.lua
+Dev\FrameShadowTest.lua
 Dev\FindTabsTest.lua
 Dev\RespectEditTest.lua
 Dev\FindResultsTest.lua

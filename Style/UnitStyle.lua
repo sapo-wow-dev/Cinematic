@@ -316,17 +316,24 @@ local function Layer(fill)
 	return layer
 end
 -- (fade on a layer: clear at the bar's color's end, fade's at the other.
--- Darker multiplies instead: white (no change) to SHADE's grey, the color
--- under it this much as bright, whatever it is. Black faded in over it came
--- out far too weak: WoW Forever's personal power bar darkened a third as much
--- as asked, and only past half way (gradtest, 2026-11-19).
+-- Darker is black fading in (1 - SHADE as opaque at most), the color
+-- under it this much as bright, whatever it is. (Black faded in over the fill's
+-- art came out far too weak, 2026-11-19: WoW Forever's personal power bar
+-- darkened a third as much as asked. It was MOD then, which ignores alpha; now
+-- a flat black BLEND layer. Check against the old look in q5ded's up shots.)
 -- SetGradient's first color: the left, or the bottom.)
 local function Paint(layer, fade)
 	local clear, full
 	if fade.shade then
-		layer:SetColorTexture(1, 1, 1, 1)
-		layer:SetBlendMode("MOD")
-		clear, full = CreateColor(1, 1, 1, 1), CreateColor(SHADE, SHADE, SHADE, 1)
+		-- (Black over the bar, clear to 1 - SHADE as opaque: the same darkening as
+		-- the old MOD layer (white to SHADE's grey, the color under it that much as
+		-- bright), but a BLEND layer follows its frame's alpha. MOD ignored it: the
+		-- bar stayed on the screen after a CineMode fade, on the player and target
+		-- frames, the raid frames and the personal resource bars (B139, q5ded,
+		-- 2026-12-23). The old note's weak black was a gradient over the fill's art.)
+		layer:SetColorTexture(0, 0, 0, 1)
+		layer:SetBlendMode("BLEND")
+		clear, full = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 1 - SHADE)
 	else
 		layer:SetBlendMode("BLEND")
 		clear, full = CreateColor(fade[1], fade[2], fade[3], 0), CreateColor(fade[1], fade[2], fade[3], 1)
