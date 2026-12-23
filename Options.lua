@@ -5440,8 +5440,8 @@ do
 				label = "Requires CineMode or Visible Nameplates" },
 			-- (CardsPage.lua's: Battle Vision's and Story Vision's moments, one page)
 			{ "Card Vision", "Interface\\Icons\\INV_Misc_Book_09", section = "Moments" },
+			{ "Craft Vision", "Interface\\Icons\\Trade_Alchemy", section = "Moments", dev = true }, -- (CraftVision.lua; the dev copy only; Moments since 2026-12-23, the user)
 			{ "Wind Guide", "Interface\\Icons\\Spell_Nature_Cyclone", dev = true },
-			{ "Craft Vision", "Interface\\Icons\\Trade_Alchemy", section = "World", dev = true }, -- (CraftVision.lua; the dev copy only)
 			-- (Each Vision's look: a Style tab on its page since 2026-12-11 (the Style hub's
 			-- till then, here only with Style left out), tabOf the Vision. Ids kept. All Visions:
 			-- Style General's tab, in the Style hub above.)

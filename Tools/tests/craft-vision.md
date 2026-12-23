@@ -38,6 +38,30 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 42
+- Broke: nothing in the run; run 41 (qd9c8, 16/16) passed and its shots show the four clear-center looks. The user: the alchemy rotating ring should rotate flat on the floor. In the shot the flattened spiral reads as a tall, wobbling ellipse: SetRotation turns the already-squashed box.
+- Built: Stamp takes a `flat` flag: the picture is turned through the texture coordinates (a square window of the crop turned by the angle) and the box is squashed after, so the alchemy spirals lie flat and spin on the floor. Only those two spirals use it. Mock: Tools/craft-vision-clear-center-mock.html, "Alchemy, the turning swirl" (before and now).
+- Unknown: whether the turned texture coordinates draw a clean flat spiral in the game (a turned window reads a little of the sheet round the crop; checked in the mock only).
+- Covers: `looks` (the alchemy mid-craft and finishing shots). Not covered: motion (a shot is one moment), retail, Classic Era.
+
+## Reevaluation before run 41
+- Broke: nothing; run 40 (qcff6) passed (the open options read right). The user saw the animations layering over the player and their crafting hands, picked Tailoring B, Alchemy A, Enchanting A, and after redrawing Leatherworking, the workshop (Tools/craft-vision-clear-center-mock.html).
+- Built: four looks with nothing over the hands. Tailoring: ribbons and stitches circle at hip height. Alchemy: the two spirals lie flat in the fog (0.2 and 0.12 of the screen, so the game art stays sharp: the lab flagged bigger as soft), bubbles from the fog's edges. Enchanting: the floor circle, a ring of 5 runes at chest height, 6 motes, no spirals. Leatherworking: a warm pool that beats like a hammer, embers at both sides, nothing sewn. The finish is unchanged. The offline leatherworking check changed (the seam grows -> light and steady, 24 pieces or fewer), the user's pick, and the user OK'd the changed check on 2026-12-23.
+- Unknown: how the four read over the real character in the game (they were only mocked on a stand-in scene).
+- Covers: `looks` (a mid-craft and a finishing shot of each look; leatherworking's second shot dropped, it had no thump any more). Not covered: retail, Classic Era.
+
+## Reevaluation before run 40
+- Broke: nothing; run 39 (q0d14, 27/27) passed: the learned list read right on Forever (raw Tailoring 197, Enchanting 333, Cooking 185), a craft's item and type were known at the start (Trade goods), the list, Show all, the open and close and the eye hidden until pointed at all passed. Its shots showed the list and General but never the open profession's options (below the fold).
+- Built: nothing new in the page; the test scrolls (Scroll hook) and takes the shots lower, with a type off and two items skipped so those lists draw.
+- Unknown: how the open options (strength, height, finish ring, Show for, Skipped items) look in the game.
+- Covers: `page` only. Not covered: retail, Classic Era, a filter in a real craft.
+
+## Reevaluation before run 39
+- Broke: nothing; run 38 (qf04d) passed (rare and legendary read as a quiet step up). The user, after Tools/craft-vision-menu-v2-mock.html: "Build it" (the page in Moments, only the professions you have learned and a Show all row, Cooking and First Aid last, no Vary row, the eye only on mouse-over, each profession's own options (strength, height, finish ring, kinds of item to show it for, single items to skip) open under the list on a click; Hide cast bar under General).
+- Built: craftVisionStrength_<look>, craftVisionNudge_<look>, craftVisionFinish_<look> (read once at Begin into run), db.craftVisionFilter[look] (types off, items skipped; decided at CRAFT_BEGIN from the recipe's output item: C_Item.GetItemInfoInstant class and subclass), Learned() (GetProfessions + GetProfessionInfo skill line, or skill lines by name), craftVisionShowAll. Skipped items are added from the last craft or a pasted link or number; shift-click is not built (it would hook a game function).
+- Unknown: does the learned list read right on Forever (GetProfessionInfo's skill line against our ids, cooking and first aid included); are the item's class and subclass known at CRAFT_BEGIN (a real craft); how the page's list, the open options and the General card lay out in the game (shots); the eyes hidden until pointed at.
+- Covers: `page` (learned count, Show all, nothing open until a click, a click opens the options, a second closes them, shots with Show all and a profession open) and `craft` (the item and its type known at the start). Not covered: retail, Classic Era, the skip list's add and remove in the game, a filter turned on in a real craft.
+
 ## Reevaluation before run 38
 - Broke: run 37 (qf8cf) quality shots at 3 and 5 did not show the base look: CraftVisionDemo's timer from the demo before ended the next one (fixed: a demo's timer only ends its own run; offline check added, it fails on the old code).
 - Built: nothing new for the look (no ring since run 37; motes 0, 2, 4, 7, 8, tint 0 to 14%).

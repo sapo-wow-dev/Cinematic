@@ -98,8 +98,8 @@ ns.TestKit.Define({
 					ns.CraftVisionDemo(look, 3.5, true)
 					r:Shot("Craft Vision: " .. look, { before = 1.6 })
 					-- (A second shot for the looks that come in beats: a strike or a flash the first may miss.)
-					if look == "blacksmithing" or look == "engineering" or look == "leatherworking" then -- (leatherworking: a thump every fourth stitch)
-						r:Shot("Craft Vision: " .. look .. " again", { before = look == "leatherworking" and 0.5 or 0.2 })
+					if look == "blacksmithing" or look == "engineering" then
+						r:Shot("Craft Vision: " .. look .. " again", { before = 0.2 })
 					end
 					local st = ns.CraftVisionState()
 					r:Verdict(st.running and st.drawn > 0 and st.drawn <= 64,
@@ -311,8 +311,57 @@ ns.TestKit.Define({
 						if ns.ShowMeAvailable("craft_" .. look) then eyes = eyes + 1 end
 					end
 					r:Verdict(eyes == want, ("an eye (a demo) for each of them (%d of %d)"):format(eyes, want))
-					r:Verdict(ns.DEFAULTS.craftVisionFinish == true, "the finish ring is on by default")
+					r:Verdict(ns.DEFAULTS[ns.CraftVisionLookKey("craftVisionFinish", ThisClientsLooks()[1])] == true, "the finish ring is on by default")
 					r:Verdict(ns.DEFAULTS.craftVisionHideCast == false, "hide cast bar is off by default")
+					-- (The list: the professions this character has learned; a last row shows the rest; nothing open until a click.)
+					local P = ns.CraftVisionPageTest
+					r:Verdict(P ~= nil, "the page's test hooks are there")
+					if P then
+						local raw = {}
+						if _G.GetProfessions and _G.GetProfessionInfo then
+							local l = { GetProfessions() }
+							for i = 1, 5 do
+								if l[i] then
+									local info = { pcall(GetProfessionInfo, l[i]) }
+									raw[#raw + 1] = ("%s:%s"):format(tostring(info[2]), tostring(info[8]))
+								end
+							end
+						end
+						local learned = ns.CraftVisionLearned()
+						local names, mine = {}, 0
+						for look in pairs(learned or {}) do names[#names + 1] = look end
+						table.sort(names)
+						for _, look in ipairs(ThisClientsLooks()) do if not learned or learned[look] then mine = mine + 1 end end
+						r:Log(("professions: raw [%s]; learned looks: %s"):format(table.concat(raw, ", "), learned and table.concat(names, ",") or "unknown"))
+						P.ShowAll(false)
+						local st = P.State()
+						r:Verdict(st.open == nil and not st.detail, "nothing is open until a profession is clicked")
+						r:Verdict(st.shown == mine, ("only the learned professions are listed (%d of %d)"):format(st.shown, want))
+						r:Verdict(st.eyes <= 1, "the eyes show only when a row is pointed at (" .. st.eyes .. " showing)")
+						P.ShowAll(true)
+						st = P.State()
+						r:Verdict(st.shown == want, ("Show all lists every profession (%d of %d)"):format(st.shown, want))
+						r:Shot("Craft Vision page, Show all", { behind = _G.SettingsPanel or UIParent })
+						local own = ThisClientsLooks()[1]
+						local was = ns.GetDB().craftVisionFilter
+						ns.GetDB().craftVisionFilter = { [own] = { types = { [ns.CRAFT_VISION_TYPES[own][1][1]] = true },
+							items = { [858] = "Lesser Healing Potion", [2996] = "Bolt of Linen Cloth" } } } -- (a type off, two items skipped: the lists drawn)
+						P.Open(own)
+						r:Sleep(0.5)
+						st = P.State()
+						r:Verdict(st.open == ThisClientsLooks()[1] and st.detail and st.height > 150, "a click opens that profession's options (" .. tostring(st.height) .. " high)")
+						P.Scroll(0.5)
+						r:Sleep(0.3)
+						r:Shot("Craft Vision page, " .. own .. " open, middle", { behind = _G.SettingsPanel or UIParent })
+						P.Scroll(1)
+						r:Sleep(0.3)
+						r:Shot("Craft Vision page, " .. own .. " open, bottom", { behind = _G.SettingsPanel or UIParent })
+						P.Scroll(0)
+						ns.GetDB().craftVisionFilter = was
+						P.Open(nil)
+						P.ShowAll(false)
+						r:Verdict(not P.State().detail, "a second click closes them")
+					end
 					-- (An eye's click, as a player's: the look plays in the page's picture, the settings not faded.)
 					local first = ThisClientsLooks()[1]
 					local started = ns.ShowMe("craft_" .. first, nil, true, nil, true)
@@ -398,6 +447,11 @@ ns.TestKit.Define({
 				r:Verdict(bar and bar:GetAlpha() == barBefore and not ns.CraftVisionState().running,
 					("...and its alpha is back after (%s, was %s)"):format(tostring(bar and bar:GetAlpha()), tostring(barBefore)))
 				r:Verdict(info ~= nil, "the profession is read from the recipe (GetProfessionInfoByRecipeID)")
+				-- (The filter's two reads at the start of a craft: the item, then its type.)
+				local lastId = look and ns.CraftVisionLastItem(look)
+				local typeKey = look and ns.CraftVisionTypeOf(look, lastId)
+				r:Log(("filter: the craft's item %s, its type %s"):format(tostring(lastId), tostring(typeKey)))
+				r:Verdict(lastId ~= nil and typeKey ~= nil, "the craft's item and its type were known at the start (" .. tostring(typeKey) .. ")")
 			local has = {}
 			for _, s in ipairs(seen) do has[s.event] = s end
 			r:Verdict(has.TRADE_SKILL_CRAFT_BEGIN ~= nil, "TRADE_SKILL_CRAFT_BEGIN fires for the craft")

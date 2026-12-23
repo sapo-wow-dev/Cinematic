@@ -105,3 +105,27 @@ Mock: Tools/craft-vision-quality-base-mock.html (A tint and gain, B halo, C mote
 - Quality is only known at the end today (TRADE_SKILL_ITEM_CRAFTED_RESULT). At the start it could come from the recipe's output: `C_TradeSkillUI.GetRecipeOutputItemData(spellID)` exists on Forever. Not tried in game: the first run must log what it returns at CRAFT_BEGIN (and on retail and Classic Era, which may not have it; then the base stays as today).
 - Pool: extras add up to 8 pieces; alchemy peaks at 52 of 64 and leatherworking at 53, so the offline check pins the peak for the top quality.
 - Test: extend `craftvision.lua` (peak per quality), and the `looks` step of craftcast (one shot at legendary).
+
+## Craft Vision page, second take (planned 2026-12-23, mock only)
+
+Mock: `Tools/craft-vision-menu-v2-mock.html` (built by `Tools/craft-vision-polish-build.py` into `Tools/style-lab/out/`).
+
+What the user asked, and what each becomes:
+- **In Moments.** `Options.lua` tile `section = "World"` -> `"Moments"`, last of that section.
+- **Cooking and First Aid last.** `ORDER` in `Dev/CraftVision.lua`: both moved to the end (tests that walk `ns.CRAFT_VISION_LOOKS` keep working; the looks test order changes).
+- **Only what you have learned, and a way to see more.** Learned list read when the page opens (not per frame): retail `GetProfessions()` + `GetProfessionInfo` (its skill line id -> `LOOK_OF`); Classic-style clients by skill line name, as `Visions/CardMoments.lua` ReadProfessions does. Last row "Show all" (no count) shows the rest dimmed, "Not learned", still settable. New key `craftVisionShowAll` (default off).
+- **Eye only on mouse-over** of a row (as the Overview menu), lit while it plays.
+- **Vary each craft:** the row goes. Behavior stays as today (always on). `craftVisionVary` stays a hidden test knob (tests turn it off for steady shots); no UI.
+- **Per profession.** Click a row: its options open under the list (strength, height, finish ring, show for, skipped items); click again: closed. Nothing open until a click. Keys `craftVisionStrength_<look>`, `craftVisionNudge_<look>`, `craftVisionFinish_<look>`; unset falls back to today's single value, so no migration (dev only, no players). Read once at `Begin` into `run`, never per frame.
+- **Filter.** Per profession: item types (a switch each, all on) and single skipped items (add the last item crafted, or shift-click an item into the box, each with an x). Decided at `TRADE_SKILL_CRAFT_BEGIN`, where the item is already read for quality: `GetRecipeOutputItemData` -> itemID -> `C_Item.GetItemInfoInstant` (class, subclass; sync, no cache wait). Recipes with no item (enchants) count as a type "Enchants". No filter set = no extra call.
+- **Hide cast bar** stays one switch for all, under General (it is the game's bar).
+
+Performance: the page work runs on open and on click only. In play: one `GetItemInfoInstant` per craft start, only when a type or item filter is set; per-profession values copied into `run` at start (no string building per frame).
+
+Unknown (one probe run, to queue after the OK): the exact item classes each profession's recipes make (type lists in the mock are examples; the real ones come from the game's class names), whether the learned list reads right on Forever and Classic Era, and that `GetItemInfoInstant` gives class/subclass at craft start.
+
+Questions for the user: (1) options open below the list (mocked, the picture stays in view) or on their own screen? (2) is the hide cast bar under General right? (3) item types only and single items, or a minimum quality too?
+
+## Clear-center looks (mock 2026-12-23)
+
+The user, after a screenshot of Tailoring over a crafting character: the looks layer over the player and their hand animation; Enchanting's spirals and Leatherworking's stitching too. Mock: `Tools/craft-vision-clear-center-mock.html` (built into `Tools/style-lab/out/`): Today, A and B for Tailoring, Alchemy, Enchanting, Leatherworking, with a dashed hands zone. Not in it: the finish, the quality extras, the additive blend. The looks sit at one fixed spot because an addon can't read where the character is; with a window open the view may shift, so a size and a left/right slider per profession may still be wanted. Not built.

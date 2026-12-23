@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision page, in Moments, one profession at a time: mock</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35}
+  .bar label{display:flex;gap:6px;align-items:center;color:#bbb}
+  .bar select{background:#1d2026;color:#ddd;border:1px solid #444;border-radius:6px;padding:3px 6px}
+  .wrap{padding:18px 16px 30px;display:flex;justify-content:center}
+  .win{width:900px;max-width:100%;background:#1b1b1d;border:1px solid #5a5a5a;border-radius:8px;box-shadow:0 14px 40px #000b;
+    display:grid;grid-template-columns:190px 1fr;font-family:"Friz Quadrata TT",Georgia,serif;color:#f1e6c8}
+  .tree{background:#111;border-right:1px solid #333;padding:14px 8px;font-size:13px;color:#ffd100;line-height:1.75;border-radius:8px 0 0 8px}
+  .tree div{padding:0 6px;border-radius:4px;white-space:nowrap}
+  .tree .l1{padding-left:14px}.tree .l2{padding-left:28px}
+  .tree .sel{background:#4a3c15;color:#fff0b0}
+  .main{padding:14px 28px 30px;min-width:0}
+  .crumb{color:#ffd100;font-size:13px;margin-bottom:10px}
+  .crumb span{color:#887a50;margin:0 8px}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid #4a3f1e;margin-bottom:22px}
+  .tab{padding:4px 14px;font-size:12px;border:1px solid #444;border-bottom:0;border-radius:6px 6px 0 0;background:#161616;color:#aaa}
+  .tab.on{background:#222;color:#fff;border-color:#8a7a3c}
+  .title{display:flex;align-items:center;gap:14px;margin:0 2px 16px}
+  .title b{font-weight:normal;font-size:26px;color:#fbf4de}
+  .title .sw{margin-left:auto}
+  .off-all .body{opacity:.38;pointer-events:none}
+  .sw{width:42px;height:24px;border-radius:12px;background:#3a3a3d;position:relative;cursor:pointer;flex:none;transition:.18s}
+  .sw:after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#e8e8e8;box-shadow:0 1px 3px #0008;transition:.18s}
+  .sw.on{background:#2f9a4a}.sw.on:after{left:20px;background:#fff}
+  .sw.sm{width:36px;height:20px}.sw.sm:after{width:16px;height:16px}.sw.sm.on:after{left:18px}
+  .theater{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:2.6;background:#000 url(features/img/crafting-scene.webp) center 62%/cover;box-shadow:0 0 0 1px #ffffff14}
+  .theater:after{content:"";position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 60px #0007;pointer-events:none}
+  .pill{position:absolute;left:12px;top:12px;font:12px Arial;padding:4px 11px;border-radius:12px;background:#000a;color:#f4ead0;opacity:0;transition:opacity .25s}
+  .spot{position:absolute;left:50%;top:57%;width:180px;height:180px;margin:-90px;border-radius:50%;opacity:0;transition:opacity .4s;
+    background:radial-gradient(circle,#fff8 0,var(--c,#7ad) 18%,transparent 66%);mix-blend-mode:screen}
+  .spot.run{opacity:.75;animation:br 1.6s ease-in-out infinite}
+  @keyframes br{50%{transform:scale(1.15) rotate(20deg)}}
+  .cap{margin:24px 0 7px 14px;font:12px Arial;color:#8f8a78;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+  .cap img{width:18px;height:18px;border-radius:5px}
+  .card{background:#252527;border-radius:12px;box-shadow:0 0 0 1px #ffffff0f;overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;font-size:15px;color:#f4ecd4;position:relative}
+  .r+.r:before{content:"";position:absolute;top:0;right:0;left:16px;border-top:1px solid #ffffff12}
+  .prof .r+.r:before{left:58px}
+  .r .ico{width:28px;height:28px;border-radius:7px;flex:none;box-shadow:0 0 0 1px #0008}
+  .r .nm{flex:1}
+  .r.dim .nm{color:#8d897a}.r.dim .ico{opacity:.45}
+  .r.run{background:#2c2a22}
+  .r.pick{cursor:pointer}.r.pick:hover{background:#2b2b2e}
+  .r.sel{background:#34301f}
+  .r .val{width:46px;text-align:right;color:#cfc08a;font:13px Arial}
+  .chev{width:9px;height:9px;border-right:2px solid #8f8a78;border-bottom:2px solid #8f8a78;transform:rotate(-45deg);transition:.18s;flex:none;margin:0 4px}
+  .r.sel .chev{transform:rotate(45deg);border-color:#ffd100}
+  .tag{font:11px Arial;color:#8f8a78;padding:1px 8px;border:1px solid #ffffff1c;border-radius:9px}
+  .sl{-webkit-appearance:none;appearance:none;width:300px;height:4px;border-radius:2px;outline:0;background:linear-gradient(90deg,#ffd100 var(--p,50%),#ffffff26 var(--p,50%))}
+  .sl::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #000a}
+  .eye{width:24px;height:24px;border:0;padding:0;background:none;cursor:pointer;border-radius:50%;flex:none}
+  .eye svg{width:24px;height:24px;display:block;transition:transform .15s}
+  .eye{opacity:0;transition:opacity .12s}
+  .r:hover .eye,.eye.run{opacity:1}
+  .eye:hover svg,.r:hover .eye svg{transform:scale(1.12)}
+  .eye .pup{transform-origin:12px 12px}
+  .r:hover .eye .pup{animation:look .9s ease-in-out 1}
+  .eye.run .pup{animation:search 1.2s ease-in-out infinite}
+  .eye.run svg{filter:drop-shadow(0 0 4px #ffd100)}
+  @keyframes look{0%{transform:translate(0,0)}25%{transform:translate(-2.4px,0)}60%{transform:translate(2.4px,.6px)}100%{transform:translate(0,0)}}
+  @keyframes search{0%{transform:translate(0,0)}25%{transform:translate(-2.6px,-.6px)}50%{transform:translate(0,1.2px)}75%{transform:translate(2.6px,-.6px)}100%{transform:translate(0,0)}}
+  .ctl{display:flex;align-items:center;gap:14px;flex:none}
+  .more{justify-content:center;color:#ffd100;cursor:pointer;font-size:14px}
+  .more:hover{background:#2b2b2e}
+  .x{width:22px;height:22px;border-radius:50%;background:#ffffff14;color:#bbb;text-align:center;line-height:21px;cursor:pointer;font:13px Arial;flex:none}
+  .x:hover{background:#7a2a20;color:#fff}
+  .btn{font:13px Arial;padding:4px 12px;border-radius:7px;border:1px solid #6d5f2c;background:#2e2812;color:#ffd100;cursor:pointer}
+  .btn:hover{background:#40371a}
+  .field{flex:1;font:13px Arial;color:#8f8a78;padding:5px 10px;border:1px dashed #ffffff2a;border-radius:7px}
+  .nb{font:10px Arial;padding:1px 7px;border-radius:8px;background:#1d3d22;border:1px solid #4aa05a;color:#9be8a8;margin-left:8px;display:none;vertical-align:middle}
+  .marks .nb{display:inline-block}
+  .marks .newrow{outline:1px dashed #6dd36d;outline-offset:3px}
+  .empty{padding:14px 16px;color:#8f8a78;font:13px Arial}
+  .notes{max-width:900px;margin:0 auto;padding:0 16px 30px;color:#99a;font-size:12.5px;line-height:1.65}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+<div class="bar">
+  <b>Craft Vision, in Moments: mock</b>
+  <label>Client <select id="client"><option value="forever">Forever / Classic Era</option><option value="retail">Retail</option></select></label>
+  <label>Learned <select id="learned"><option value="few">Alchemy, Enchanting, Cooking</option><option value="one">Alchemy only</option><option value="none">None</option><option value="all">All of them</option></select></label>
+  <label><input type="checkbox" id="marks" checked> Mark what is new</label>
+</div>
+<div class="wrap marks" id="wrap">
+ <div class="win" id="win">
+  <div class="tree">
+    <div>+ Interface</div><div>+ Camera</div><div>+ Atmosphere</div><div>- Visions</div>
+    <div class="l1">+ Combat</div>
+    <div class="l1">+ World</div>
+    <div class="l1">- Moments</div>
+    <div class="l2">Teleport Vision</div><div class="l2">Emote Vision</div><div class="l2">Card Vision</div>
+    <div class="l2 sel">Craft Vision</div>
+    <div>+ Help &amp; Community</div>
+  </div>
+  <div class="main">
+    <div class="crumb">Cinematic<span>&gt;</span>Visions<span>&gt;</span>Moments</div>
+    <div class="tabs"><div class="tab on">Vision</div><div class="tab">Style</div></div>
+    <div class="title"><b>Craft Vision</b><div class="sw on" id="sw"></div></div>
+    <div class="body">
+      <div class="theater"><div class="spot" id="spot"></div><div class="pill" id="pill"></div></div>
+
+      <div class="cap newrow" style="display:inline-flex">Professions<span class="nb">new: only what you have learned</span></div>
+      <div class="card prof" id="prof"></div>
+
+      <div id="detail"></div>
+
+      <div class="cap">General</div>
+      <div class="card">
+        <div class="r"><span class="nm">Hide cast bar</span><div class="sw" id="hide"></div></div>
+      </div>
+    </div>
+  </div>
+ </div>
+</div>
+<div class="notes">
+  <b>Where.</b> Visions &gt; Moments, last in the list. It leaves World.<br>
+  <b>Professions.</b> Only the ones you have learned. The last row, "Show all", shows the rest, dimmed, so you can set one up ahead. Cooking and First Aid are last. Click a row: its options open under the list. Click it again: they close. The eye shows only when you point at the row (as in the Overview menu), and stays lit while it plays; it plays that look in the picture. The switch turns that profession on or off.<br>
+  <b>Options for the open profession</b> (each profession keeps its own): Strength, Height, Finish ring. <b>Show for</b> lists the kinds of item that profession makes, each with a switch (all on). <b>Skipped items</b> are single items it stays quiet for: add the last one you crafted, or shift-click any item into the box.<br>
+  <b>Gone.</b> Vary each craft: it is simply how it works now. <b>Hide cast bar</b> stays one switch for all (it is the game's bar, not a profession's), so it sits under General.<br>
+  <b>Clients.</b> Inscription and Jewelcrafting are hidden on Forever and Classic Era, First Aid on retail. Hidden, not greyed.<br>
+  <b>Picture.</b> A stand-in here: the real page plays the look as it does today.
+</div>
+<script>
+const ICON=/*TEX*/{}.trade;
+const NAMES=['Alchemy','Blacksmithing','Enchanting','Jewelcrafting','Engineering','Inscription','Tailoring','Leatherworking','Cooking','First Aid'];
+const MISSING={forever:['Inscription','Jewelcrafting'],retail:['First Aid']};
+const COL={Alchemy:'#58d36a',Cooking:'#ff9a3a',Blacksmithing:'#ffb04a',Enchanting:'#c07aff',Jewelcrafting:'#ff6ab0',Engineering:'#ffd24a',Inscription:'#d9b36a',Tailoring:'#6ab4ff',Leatherworking:'#c98a4a','First Aid':'#f4f4f4'};
+const TYPES={Alchemy:['Potions','Elixirs','Flasks','Trade goods'],Cooking:['Food and drink','Other'],Blacksmithing:['Weapons','Armor','Trade goods','Other'],
+ Enchanting:['Enchants','Rods','Other'],Jewelcrafting:['Gems','Rings and necklaces','Other'],Engineering:['Gadgets','Weapons','Armor','Explosives','Other'],
+ Inscription:['Glyphs','Scrolls','Other'],Tailoring:['Armor','Bags','Cloth','Other'],Leatherworking:['Armor','Armor kits','Bags','Other'],'First Aid':['Bandages']};
+const LEARNED={few:['Alchemy','Enchanting','Cooking'],one:['Alchemy'],none:[],all:NAMES};
+const LAST={name:'Elixir of Fortitude',icon:'elixir'};
+const EYE='<svg viewBox="0 0 24 24"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d8ff7a"/><stop offset=".6" stop-color="#6fc23a"/><stop offset="1" stop-color="#2f7a1c"/></radialGradient></defs><circle cx="12" cy="12" r="11" fill="#14200f" stroke="#8fb85a" stroke-width="1.2"/><path d="M3.5 12C6 7.8 9 6.5 12 6.5S18 7.8 20.5 12C18 16.2 15 17.5 12 17.5S6 16.2 3.5 12Z" fill="#0b0f08" stroke="#a6d05e" stroke-width=".8"/><g class="pup"><circle cx="12" cy="12" r="4.4" fill="url(#g)"/><ellipse cx="12" cy="12" rx="1.1" ry="3.4" fill="#06100a"/><circle cx="10.6" cy="10.4" r="1" fill="#fff" opacity=".8"/></g></svg>';
+const $=id=>document.getElementById(id);
+const S={}; // per profession: on, str, nud, fin, off (types turned off), skip (items)
+NAMES.forEach(n=>S[n]={on:true,str:80,nud:0,fin:true,off:{},skip:n==='Alchemy'?[{name:'Flask of the Titans',icon:'flask'}]:[]});
+let showAll=false,open=null,run=null,timer=null;
+function learned(){return LEARNED[$('learned').value]}
+function listed(){const miss=MISSING[$('client').value];return NAMES.filter(n=>!miss.includes(n))}
+function play(n){stop();run=n;$('pill').textContent=n;$('pill').style.opacity=1;$('spot').style.setProperty('--c',COL[n]);$('spot').classList.add('run');
+ timer=setTimeout(stop,6500);draw()}
+function stop(){clearTimeout(timer);run=null;$('pill').style.opacity=0;$('spot').classList.remove('run');draw()}
+function sw(on,fn,cls){const d=document.createElement('div');d.className='sw'+(on?' on':'')+(cls?' '+cls:'');d.onclick=e=>{e.stopPropagation();fn()};return d}
+function row(n,dim){
+ const s=S[n],r=document.createElement('div');
+ r.className='r pick'+((dim||!s.on)?' dim':'')+(run===n?' run':'')+(open===n?' sel':'');
+ r.innerHTML=`<img class="ico" src="${ICON[n]}"><span class="nm">${n}</span>`+(dim?'<span class="tag">Not learned</span>':'');
+ const c=document.createElement('span');c.className='ctl';
+ const e=document.createElement('button');e.className='eye'+(run===n?' run':'');e.innerHTML=EYE;e.onclick=ev=>{ev.stopPropagation();run===n?stop():play(n)};
+ c.appendChild(e);c.appendChild(sw(s.on,()=>{s.on=!s.on;draw()}));
+ const ch=document.createElement('i');ch.className='chev';c.appendChild(ch);r.appendChild(c);
+ r.onclick=()=>{open=open===n?null:n;draw()};
+ return r;
+}
+function draw(){
+ const p=$('prof');p.innerHTML='';
+ const l=learned(),all=listed(),mine=all.filter(n=>l.includes(n)),rest=all.filter(n=>!l.includes(n));
+ if(!mine.length&&!showAll){const d=document.createElement('div');d.className='empty';d.textContent='No profession learned yet';p.appendChild(d)}
+ mine.forEach(n=>p.appendChild(row(n,false)));
+ if(showAll)rest.forEach(n=>p.appendChild(row(n,true)));
+ if(rest.length){const m=document.createElement('div');m.className='r more newrow';
+  m.innerHTML=showAll?'Show learned only':`Show all<span class="nb">new</span>`;
+  m.onclick=()=>{showAll=!showAll;if(!showAll&&open&&!mine.includes(open))open=null;draw()};p.appendChild(m)}
+ if(open&&!all.includes(open))open=null;
+ detail();
+}
+function slider(label,min,max,val,fmt,set){const r=document.createElement('div');r.className='r';
+ r.innerHTML=`<span class="nm" style="flex:none;width:140px">${label}</span><input class="sl" type="range" min="${min}" max="${max}" value="${val}"><span class="val"></span>`;
+ const i=r.querySelector('input'),v=r.querySelector('.val');
+ const u=()=>{i.style.setProperty('--p',(i.value-i.min)/(i.max-i.min)*100+'%');v.textContent=fmt(+i.value)};i.oninput=()=>{set(+i.value);u()};u();return r}
+function detail(){
+ const d=$('detail');d.innerHTML='';if(!open)return;const s=S[open];
+ const cap=(h,extra)=>{const c=document.createElement('div');c.className='cap'+(extra?' newrow':'');c.style.display='flex';c.innerHTML=h;return c};
+ const head=cap(`<img src="${ICON[open]}">${open}<span class="nb">new: one profession at a time</span>`,true);d.appendChild(head);
+ const a=document.createElement('div');a.className='card';
+ a.appendChild(slider('Strength',20,100,s.str,v=>v+'%',v=>s.str=v));
+ a.appendChild(slider('Height',-20,20,s.nud,v=>(v>0?'+':'')+v,v=>s.nud=v));
+ const f=document.createElement('div');f.className='r';f.innerHTML='<span class="nm">Finish ring</span>';f.appendChild(sw(s.fin,()=>{s.fin=!s.fin;detail()}));a.appendChild(f);
+ d.appendChild(a);
+ d.appendChild(cap('Show for',true));
+ const t=document.createElement('div');t.className='card newrow';
+ TYPES[open].forEach(k=>{const r=document.createElement('div');r.className='r';r.innerHTML=`<span class="nm">${k}</span>`;
+  r.appendChild(sw(!s.off[k],()=>{s.off[k]=!s.off[k];detail()}));t.appendChild(r)});
+ d.appendChild(t);
+ d.appendChild(cap('Skipped items',true));
+ const k=document.createElement('div');k.className='card newrow';
+ s.skip.forEach((it,i)=>{const r=document.createElement('div');r.className='r';r.innerHTML=`<img class="ico" src="${ICON[it.icon]}"><span class="nm">${it.name}</span>`;
+  const x=document.createElement('div');x.className='x';x.textContent='\u00d7';x.onclick=()=>{s.skip.splice(i,1);detail()};r.appendChild(x);k.appendChild(r)});
+ const has=s.skip.some(i=>i.name===LAST.name);
+ const last=document.createElement('div');last.className='r';
+ last.innerHTML=`<img class="ico" src="${ICON[LAST.icon]}"><span class="nm" style="color:#8f8a78">Last crafted: ${LAST.name}</span>`;
+ if(!has){const b=document.createElement('button');b.className='btn';b.textContent='Skip it';b.onclick=()=>{s.skip.push({...LAST});detail()};last.appendChild(b)}
+ k.appendChild(last);
+ const box=document.createElement('div');box.className='r';box.innerHTML='<span class="field">Shift-click an item here</span>';k.appendChild(box);
+ d.appendChild(k);
+}
+$('client').onchange=()=>{stop();open=null;draw()};
+$('learned').onchange=()=>{stop();open=null;showAll=false;draw()};
+$('sw').onclick=()=>{const v=!$('sw').classList.contains('on');$('sw').classList.toggle('on',v);$('win').classList.toggle('off-all',!v);if(!v)stop()};
+$('hide').onclick=()=>$('hide').classList.toggle('on');
+$('marks').onchange=()=>$('wrap').classList.toggle('marks',$('marks').checked);
+draw();
+</script>
+</body></html>

@@ -63,6 +63,32 @@ def main():
     dist = np.hypot(np.maximum(np.abs(px) - 46, 0), py)
     thread = np.clip((4.6 - dist) / 1.4, 0, 1) * (0.82 + 0.18 * np.sin(px * 0.85 + py * 1.3))
     save("CraftStitch", thread + 0.22 * np.exp(-(dist / 8) ** 2))
+    # stitch candidates (2026-12-23, the user: "make the stitches look nicer"): a thick twisted thread with a glint at each
+    # needle hole (2), a thread pulled slightly slack between two holes, lit along its top (3), and a cross stitch, an X (4)
+    x, y = grid(256, 64)
+    px, py = x * 128, y * 32
+    holes = np.exp(-(((np.abs(px) - 112) / 3.2) ** 2 + (py / 3.2) ** 2))
+    dist = np.hypot(np.maximum(np.abs(px) - 100, 0), py)
+    body = np.clip((7.4 - dist) / 1.5, 0, 1)
+    round_ = 1 - 0.45 * np.clip(py / 7.4, -1, 1) ** 2 - 0.2 * np.clip(py / 7.4, 0, 1)  # (brighter along the top)
+    twist = 0.72 + 0.28 * np.sin(px * 0.55 + py * 0.95)
+    save("CraftStitch2", body * round_ * twist + 0.9 * holes + 0.18 * np.exp(-(dist / 12) ** 2))
+    sag = 6.0 * (1 - np.clip(px / 104, -1, 1) ** 2)
+    cd = np.hypot(np.maximum(np.abs(px) - 104, 0), py - sag)
+    body = np.clip((5.8 - cd) / 1.4, 0, 1)
+    top = 0.65 + 0.35 * np.clip((sag - py) / 5.8 + 0.5, 0, 1)
+    twist = 0.8 + 0.2 * np.sin(px * 0.6 + py * 1.1)
+    save("CraftStitch3", body * top * twist + 0.9 * holes + 0.16 * np.exp(-(cd / 12) ** 2))
+    x, y = grid(128, 128)
+    px, py = x * 64, y * 64
+    cross = np.zeros_like(px)
+    for sgn in (1, -1):
+        ang = sgn * np.pi / 4.4
+        u = px * np.cos(ang) + py * np.sin(ang)
+        v = -px * np.sin(ang) + py * np.cos(ang)
+        d = np.hypot(np.maximum(np.abs(u) - 40, 0), v)
+        cross = np.maximum(cross, np.clip((4.6 - d) / 1.3, 0, 1) * (0.8 + 0.2 * np.sin(u * 0.7 + v * 1.2)))
+    save("CraftStitch4", cross + 0.5 * np.exp(-((px / 6) ** 2 + (py / 6) ** 2)) + 0.14 * np.exp(-((px / 34) ** 2 + (py / 34) ** 2)))
     # fog: two soft cloud puffs (smooth noise under a round falloff): no brush strokes, no sharp edges
     for i, seed in enumerate((7, 23)):
         rng = np.random.default_rng(seed)

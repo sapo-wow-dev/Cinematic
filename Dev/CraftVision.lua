@@ -10,7 +10,7 @@
 -- CRAFT_BEGIN starts it). The character's place on the screen can't be read
 -- from an addon (plates and anchors are restricted), so the effect sits at a
 -- fixed spot, where the hands are with the camera behind you, nudged by
--- craftVisionNudge.
+-- craftVisionNudge_<look>.
 -- Art: the game's own additive textures, drawn by file path (nothing copied):
 -- Cooldown star4, starburst, ping4, the artifact rune sheet, and pieces of three
 -- sheets (PowerSwirlAnimation spirals and soft stars, CastingBar UICastingBarFX
@@ -24,9 +24,8 @@ ns.Module("visions", function() -- (with Visions loaded, Modules.lua)
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.craftVision = false      -- at all (its page's switch; dev only for now)
-DEFAULTS.craftVisionStrength = 0.8 -- how bright
-DEFAULTS.craftVisionNudge = 0     -- the spot moved down (+) or up (-), a share of the screen's height
-DEFAULTS.craftVisionFinish = true -- the ring, burst and flash when a craft is done
+-- (Strength, Nudge and Finish are each profession's own: craftVisionStrength_<look> and so on, below.)
+DEFAULTS.craftVisionShowAll = false -- the page lists every profession, not only the ones you have learned
 DEFAULTS.craftVisionHideCast = false -- your cast bar hidden while a craft shows
 DEFAULTS.craftVisionVary = true   -- each craft differs a little (speed, mirror, colour, scatter)
 
@@ -70,8 +69,8 @@ local SAFETY = 4          -- seconds past its length with no end event: stopped 
 local LOOK_OF = { [171] = "alchemy", [185] = "cooking", [164] = "blacksmithing", [186] = "blacksmithing",
 	[333] = "enchanting", [755] = "jewelcrafting", [202] = "engineering", [773] = "inscription",
 	[197] = "tailoring", [165] = "leatherworking", [129] = "firstaid" }
-local ORDER = { "alchemy", "cooking", "blacksmithing", "enchanting", "jewelcrafting", "engineering", "inscription",
-	"tailoring", "leatherworking", "firstaid" }
+local ORDER = { "alchemy", "blacksmithing", "enchanting", "jewelcrafting", "engineering", "inscription",
+	"tailoring", "leatherworking", "cooking", "firstaid" } -- (cooking and first aid last: the user, 2026-12-23)
 ns.CRAFT_VISION_LOOKS = ORDER
 -- The names shown (the profession's), and who has it: Classic Era and Forever have no
 -- Inscription or Jewelcrafting, retail has no First Aid (the user, 2026-12-23).
@@ -86,7 +85,32 @@ local function Has(look)
 end
 -- (Each one's tick on the page: on to start with.)
 local function ShowKey(look) return "craftVisionShow_" .. look end
-for _, look in ipairs(ORDER) do DEFAULTS[ShowKey(look)] = true end
+local function LookKey(base, look) return base .. "_" .. look end -- (a profession's own: craftVisionStrength_alchemy)
+for _, look in ipairs(ORDER) do
+	DEFAULTS[ShowKey(look)] = true
+	DEFAULTS[LookKey("craftVisionStrength", look)] = 0.8 -- how bright
+	DEFAULTS[LookKey("craftVisionNudge", look)] = 0      -- the spot moved down (+) or up (-), a share of the screen's height
+	DEFAULTS[LookKey("craftVisionFinish", look)] = true  -- the ring, burst and flash when a craft is done
+end
+ns.CraftVisionLookKey = LookKey
+
+-- The kinds of item each profession makes, for the page's "Show for" switches. c, s: the item's class and
+-- subclass (Enum.ItemClass; Consumable 0: potion 1, elixir 2, flask 3, scroll 4, food and drink 5, bandage 7),
+-- none: a recipe with no item (an enchant), other: whatever the rest are. A type turned off is kept in
+-- craftVisionFilter[look].types[key]; a single item in .items[itemID] (the name, for the page).
+local TYPES = {
+	alchemy = { { "Potions", c = 0, s = 1 }, { "Elixirs", c = 0, s = 2 }, { "Flasks", c = 0, s = 3 }, { "Trade goods", c = 7 } },
+	blacksmithing = { { "Weapons", c = 2 }, { "Armor", c = 4 }, { "Trade goods", c = 7 }, { "Other", other = true } },
+	enchanting = { { "Enchants", none = true }, { "Other", other = true } },
+	jewelcrafting = { { "Gems", c = 3 }, { "Armor", c = 4 }, { "Other", other = true } },
+	engineering = { { "Weapons", c = 2 }, { "Armor", c = 4 }, { "Consumables", c = 0 }, { "Other", other = true } },
+	inscription = { { "Glyphs", c = 16 }, { "Scrolls", c = 0, s = 4 }, { "Other", other = true } },
+	tailoring = { { "Armor", c = 4 }, { "Bags", c = 1 }, { "Trade goods", c = 7 }, { "Other", other = true } },
+	leatherworking = { { "Armor", c = 4 }, { "Bags", c = 1 }, { "Other", other = true } },
+	cooking = { { "Food and drink", c = 0, s = 5 }, { "Other", other = true } },
+	firstaid = { { "Bandages", c = 0, s = 7 } },
+}
+ns.CRAFT_VISION_TYPES = TYPES
 
 local sin, cos, floor, min, max, pi, atan2 = math.sin, math.cos, math.floor, math.min, math.max, math.pi, math.atan2
 local function Clamp(x) return x < 0 and 0 or x > 1 and 1 or x end
@@ -118,8 +142,9 @@ end
 
 -- One piece: kind ("star", "burst", "ping" or a rune number), colour r, g, b
 -- (0-1), centre x, y (from the top left), size, alpha, rotation, squash
--- (height over width: a ring seen flat).
-local function Stamp(kind, r, g, b, x, y, size, a, rot, squash)
+-- (height over width: a ring seen flat). flat: the piece lies on the floor and turns there: its picture is turned
+-- first and squashed after (SetRotation turns the squashed box, so a flattened spiral wobbled as a tall ellipse).
+local function Stamp(kind, r, g, b, x, y, size, a, rot, squash, flat)
 	if a <= 0.01 or size < 1 or used >= POOL then return end
 	used = used + 1
 	local s = Slot(used)
@@ -133,9 +158,16 @@ local function Stamp(kind, r, g, b, x, y, size, a, rot, squash)
 	end
 	if tintK then r, g, b = r + (tintC[1] - r) * tintK, g + (tintC[2] - g) * tintK, b + (tintC[3] - b) * tintK end
 	-- (The file set only when this slot's last piece was another kind.)
-	if s.kind ~= kind then
+	if s.kind ~= kind or flat or s.flat then
 		s.kind = kind
-		if type(kind) == "number" then
+		s.flat = flat
+		if flat then -- (the crop's middle, a square window turned by rot: the corners go UL, LL, UR, LR)
+			local k = KINDS[kind]
+			local cx, cy, h = ((k[2] or 0) + (k[3] or 1)) / 2, ((k[4] or 0) + (k[5] or 1)) / 2, ((k[3] or 1) - (k[2] or 0)) / 2
+			local co, si = cos(rot or 0) * h, sin(rot or 0) * h
+			s:SetTexture(k[1])
+			s:SetTexCoord(cx - co + si, cy - si - co, cx - co - si, cy - si + co, cx + co + si, cy + si - co, cx + co - si, cy + si + co)
+		elseif type(kind) == "number" then
 			local cell = RUNE_CELLS[(kind - 1) % NR + 1]
 			local l, t = (6 + cell[2] * 78) / 512, (8 + cell[1] * 78) / 512
 			s:SetTexture(RUNES)
@@ -148,8 +180,8 @@ local function Stamp(kind, r, g, b, x, y, size, a, rot, squash)
 	end
 	s:SetVertexColor(r, g, b)
 	s:SetAlpha(a > 1 and 1 or a)
-	s:SetRotation(rot or 0)
-	s:SetSize(size, size * (squash or 1) * (type(kind) == "number" and 1 or KINDS[kind][6] or 1))
+	s:SetRotation(flat and 0 or rot or 0)
+	s:SetSize(size, size * (squash or 1) * (flat and 1 or type(kind) == "number" and 1 or KINDS[kind][6] or 1))
 	s:ClearAllPoints()
 	s:SetPoint("CENTER", cv, "TOPLEFT", x, -y)
 	s:Show()
@@ -163,24 +195,27 @@ end
 local LOOKS = {}
 
 LOOKS.alchemy = { col = { 0.59, 0.94, 0.42 }, draw = function(t, s, U, x, y)
-	Glow(0.55, 0.94, 0.42, x, y, U * 0.2, 0.3 * s * (0.8 + 0.2 * sin(t * 5)))
-	Stamp("spiral", 0.59, 0.94, 0.42, x, y - U * 0.02, U * 0.2, s * 0.7, t * 1.4) -- (two spirals turning against each other)
-	Stamp("spiral", 0.78, 1, 0.67, x, y - U * 0.02, U * 0.12, s * 0.5, -t * 2.1)
-	-- (a low carpet of fog round the feet that breathes in and out, a glow under it, both faint: Tools/craft-vision-alchemy-fog-mock.html D3, weaker still in craft-vision-three-looks-mock.html)
+	-- (nothing over the hands, they are crafting there: the two spirals lie flat and turn in the fog at the feet, the
+	-- bubbles rise from the fog's two edges and none through the middle: Tools/craft-vision-clear-center-mock.html, Alchemy A)
+	local fy = y + U * 0.19
 	local br = 0.8 + 0.2 * sin(t * 1.3)
-	Glow(0.43, 0.86, 0.35, x, y + U * 0.16, U * 0.4, 0.25 * s * br)
+	Glow(0.43, 0.86, 0.35, x, y + U * 0.16, U * 0.4, 0.25 * s * br) -- (a low carpet of fog round the feet that breathes, a glow under it)
 	for i = 0, 6 do
 		local ang = i / 7 * 2 * pi + t * (i % 2 == 1 and 0.12 or -0.1)
 		local rx = U * (0.12 + 0.06 * sin(t * 0.6 + i))
 		Stamp(i % 2 == 0 and "fog0" or "fog1", 0.51, 0.88, 0.41, x + cos(ang) * rx * 1.6, y + U * 0.18 + sin(ang) * rx * 0.25,
 			U * (0.5 + 0.1 * Hash(i)), s * 0.6 * br * (0.8 + 0.2 * sin(t + i)), Hash(i) * 2 * pi + t * 0.04, 0.42)
 	end
-	for i = 0, 7 do -- (bubbles: small rings rising)
+	Stamp("spiral", 0.59, 0.94, 0.42, x, fy, U * 0.2, s * 0.6, t * 1.2, 0.3, true) -- (two spirals lying flat, turning against each other)
+	Stamp("spiral", 0.78, 1, 0.67, x, fy, U * 0.12, s * 0.45, -t * 1.9, 0.3, true)
+	Glow(0.55, 0.94, 0.42, x, fy, U * 0.13, 0.25 * s * (0.8 + 0.2 * sin(t * 5)))
+	for i = 0, 7 do -- (bubbles: small rings rising from the fog's edges)
 		local life = 2.2
 		local ph = (t / life + Hash(i)) % 1
 		local cyc = floor(t / life + Hash(i))
-		local bx = x + (Hash(i * 3 + cyc) - 0.5) * U * 0.16 + sin(ph * 9 + i) * U * 0.02
-		Stamp("ping", 0.8, 1, 0.75, bx, y - ph * U * 0.34, U * (0.014 + 0.026 * Hash(i + 9)), s * sin(ph * pi), 0)
+		local side = Hash(i * 5 + cyc) > 0.5 and 1 or -1
+		local bx = x + side * (U * 0.14 + Hash(i * 3 + cyc) * U * 0.1) + sin(ph * 9 + i) * U * 0.02
+		Stamp("ping", 0.8, 1, 0.75, bx, fy - ph * U * 0.4, U * (0.014 + 0.026 * Hash(i + 9)), s * sin(ph * pi), 0)
 	end
 end, finish = { 0.59, 0.94, 0.42 } }
 
@@ -235,6 +270,8 @@ LOOKS.blacksmithing = { col = { 1, 0.55, 0.24 }, draw = function(t, s, U, x, y)
 end, finish = { 1, 0.55, 0.24 } }
 
 LOOKS.enchanting = { col = { 0.75, 0.55, 1 }, draw = function(t, s, U, x, y)
+	-- (nothing over the hands: the circle on the floor, a thin second ring of runes turning at chest height, motes
+	-- rising: Tools/craft-vision-clear-center-mock.html, Enchanting A)
 	local fy = y + U * 0.1 -- (the feet: about 0.66 of the screen down, with the camera behind you)
 	local rx = U * 0.2 * (0.6 + 0.4 * s)
 	Stamp("ping", 0.75, 0.55, 1, x, fy, rx * 2.1, s * 0.9, 0, 0.32)
@@ -244,16 +281,18 @@ LOOKS.enchanting = { col = { 0.75, 0.55, 1 }, draw = function(t, s, U, x, y)
 		Stamp(i + 1, 0.8, 0.6, 1, x + cos(a) * rx * 0.9, fy + sin(a) * rx * 0.32 * 0.9, U * 0.1,
 			s * (0.8 + 0.2 * sin(t * 3 + i)), 0)
 	end
-	Glow(0.67, 0.43, 1, x, y, U * 0.15, 0.3 * s)
-	Stamp("spiral", 0.75, 0.55, 1, x, y - U * 0.03, U * 0.2, s * 0.8, t * 1.1) -- (spirals over the hands)
-	Stamp("spiral", 0.9, 0.78, 1, x, y - U * 0.03, U * 0.11, s * 0.6, -t * 1.9)
-	Stamp("soft", 0.9, 0.78, 1, x, y - U * 0.03, U * 0.08 * (0.8 + 0.2 * sin(t * 4)), s * 0.8, 0)
-	for i = 0, 9 do -- (motes rising from the circle)
+	local cy, rr, ry = y - U * 0.02, U * 0.22, U * 0.045
+	Stamp("ping", 0.75, 0.55, 1, x, cy, rr * 2.2, s * 0.3, 0, 0.2)
+	for i = 0, 4 do -- (the ring of runes, the far side dimmer)
+		local a = -t * 0.5 + i / 5 * pi * 2
+		Stamp(i + 4, 0.92, 0.8, 1, x + cos(a) * rr, cy + sin(a) * ry, U * 0.1, s * (sin(a) < 0 and 0.45 or 1), 0)
+	end
+	for i = 0, 5 do -- (motes rising from the circle)
 		local life = 2.6
 		local ph = (t / life + Hash(i)) % 1
 		local a = t * 2 + i
-		local rr = rx * (1 - ph) * 0.9
-		Stamp("star", 0.82, 0.67, 1, x + cos(a) * rr, fy - ph * (fy - y + U * 0.1) + sin(a) * rr * 0.3, U * 0.03,
+		local rr2 = rx * (1 - ph) * 0.9
+		Stamp("star", 0.82, 0.67, 1, x + cos(a) * rr2, fy - ph * (fy - y + U * 0.1) + sin(a) * rr2 * 0.3, U * 0.03,
 			s * sin(ph * pi), 0)
 	end
 end, finish = { 0.75, 0.55, 1 } }
@@ -309,57 +348,29 @@ LOOKS.inscription = { col = { 1, 0.84, 0.47 }, draw = function(t, s, U, x, y)
 end, finish = { 1, 0.84, 0.47 } }
 
 LOOKS.tailoring = { col = { 1, 0.78, 0.59 }, draw = function(t, s, U, x, y, len)
-	for k = 0, 3 do -- (cloth: soft ribbons drifting up, pink and teal)
-		local ph = (t * 0.16 + k / 4) % 1
+	-- (nothing over the hands: the cloth circles the character at hip height and the stitches are sewn round the same
+	-- ring, dimmer on the far side: Tools/craft-vision-clear-center-mock.html, Tailoring B. The ribbons only lean a little:
+	-- a turned piece of the game's sheet reads its neighbours.)
+	local cy, rx, ry = y + U * 0.1, U * 0.25, U * 0.05
+	for k = 0, 3 do
+		local a = t * 0.45 + k * pi / 2
 		local c = k % 2 == 1 and { 1, 0.67, 0.78 } or { 0.67, 0.88, 0.84 }
-		Stamp("wisp", c[1], c[2], c[3], x + sin(t * 0.8 + k * 2) * U * 0.02, y + U * 0.03 - ph * U * 0.17, U * 0.3,
-			s * 0.5 * sin(ph * pi), sin(t * 1.1 + k) * 0.05)
+		Stamp("wisp", c[1], c[2], c[3], x + cos(a) * rx, cy + sin(a) * ry, U * 0.26, s * (sin(a) < 0 and 0.3 or 0.55), -cos(a) * 0.25)
 	end
 	local n = 36
 	local prog = Clamp(t / max(1, len * 0.85))
 	local seg = floor(n * prog)
-	local function Pt(i)
-		local u = i / n
-		return x - U * 0.15 + u * U * 0.3, y - U * 0.01 + sin(u * pi * 3) * U * 0.025
+	for i = 0, seg - 1, 2 do -- (the stitches sewn so far: small stars round the ring)
+		local a = -pi / 2 + i / n * pi * 2
+		Stamp("star", 1, 0.88, 0.59, x + cos(a) * rx, cy + sin(a) * ry, U * 0.026, s * (sin(a) < 0 and 0.45 or 1), 0)
 	end
-	for i = 0, seg - 1, 2 do -- (the stitch line, sewn so far: small stars in a row)
-		local ax, ay = Pt(i)
-		Stamp("star", 1, 0.88, 0.59, ax, ay, U * 0.028, s, 0)
-	end
-	local nx, ny = Pt(min(seg + (t * 6) % 1, n))
-	local lift = sin((t * 6) % 1 * pi) * U * 0.03
-	Stamp("star", 1, 0.96, 0.78, nx, ny - lift, U * 0.09, s, t * 2) -- (the needle's glint)
+	local a = -pi / 2 + min(seg + (t * 6) % 1, n) / n * pi * 2
+	local nx, ny = x + cos(a) * rx, cy + sin(a) * ry
+	Stamp("star", 1, 0.96, 0.78, nx, ny, U * 0.08, s, t * 2) -- (the needle's glint)
+	Glow(1, 0.86, 0.59, nx, ny, U * 0.06, s * 0.4)
 end, finish = { 1, 0.78, 0.59 } }
 
--- One seam of thread, sewn left to right along a wobbly sine path, every fourth stitch a thump with scraps and dust that
--- rolls out low (Tools/craft-vision-three-looks-mock.html: L3, wobbly seam W4 with its angles fixed, dust A).
-local SEAM_N, SEAM_AMP, SEAM_JIT = 13, 0.018, 0.014
-local function Seam(i, U, x, y) -- (stitch i, or the needle between two: its x, y and how the curve leans there)
-	local a = i / (SEAM_N - 1) * 2 * pi + Hash(77) * 2 * pi
-	local k = floor(i)
-	return x + (i / (SEAM_N - 1) - 0.5) * U * 0.5 + (Hash(k * 7 + 80) - 0.5) * SEAM_JIT * U * 0.6,
-		y + U * 0.01 + sin(a) * SEAM_AMP * U + (Hash(k * 11 + 81) - 0.5) * SEAM_JIT * U,
-		atan2(cos(a) * SEAM_AMP * 4 * pi, 1)
-end
-local function Thump(age, s, U, x, y) -- (a flat ring on the ground and a flash)
-	if age < 0 or age > 0.7 then return end
-	local q = age / 0.7
-	Stamp("ping", 0.88, 0.63, 0.35, x, y + U * 0.1, U * (0.1 + q * 0.34), min(1, (1 - q) * s * 1.6), 0, 0.35)
-	if age < 0.14 then
-		local f = 1 - age / 0.14
-		Stamp("burst", 1, 0.86, 0.63, x, y + U * 0.01, U * (0.14 * f + 0.02), s * f, 0)
-	end
-end
-local function Scraps(age, s, U, x, y, seed) -- (five bits of leather thrown up in arcs)
-	if age < 0 or age > 0.8 then return end
-	local q = age / 0.8
-	for i = 0, 4 do
-		local a = -pi / 2 + (Hash(i + seed) - 0.5) * 2
-		local v = U * (0.14 + 0.12 * Hash(i * 3 + seed)) * q * 1.2
-		Stamp("streak", 0.92, 0.73, 0.45, x + cos(a) * v, y + U * 0.02 + sin(a) * v + q * q * U * 0.16, U * 0.08, s * (1 - q) * 1.4,
-			-(a + q * 8 * (Hash(i + seed) > 0.5 and 1 or -1)))
-	end
-end
+-- Tan puffs that roll out low (the leatherworking finish uses it).
 local function Dust(age, s, U, x, y) -- (smooth tan puffs roll out low to each side, grow and thin away)
 	if age < 0 or age > 1.3 then return end
 	local q = age / 1.3
@@ -371,36 +382,20 @@ local function Dust(age, s, U, x, y) -- (smooth tan puffs roll out low to each s
 			al * (1 - j * 0.15), Hash(i) * 2 * pi + q * k, 0.55)
 	end
 end
-LOOKS.leatherworking = { col = { 0.82, 0.59, 0.35 }, draw = function(t, s, U, x, y, len)
-	Glow(0.78, 0.5, 0.24, x, y, U * 0.2, 0.2 * s)
-	local span = max(1, len) * 0.78 -- (the seam is done a little before the craft is)
-	local prog = Clamp(t / span)
-	local shown = floor(prog * SEAM_N)
-	for i = 0, shown - 1 do -- (a stitch pops in as the needle passes)
-		local sx, sy, sl = Seam(i, U, x, y)
-		local pop = 1 + (1 - Clamp((prog * SEAM_N - i) * 2)) * 0.5
-		Stamp("stitch", 1, 0.9, 0.7, sx, sy, U * 0.09 * pop, s * 1.1, 0.75 - max(-0.3, min(0.3, sl * 0.7)) - (Hash(i + 5) - 0.5) * 0.1)
-	end
-	if prog < 1 and shown > 0 then -- (the needle's glint rides the same curve)
-		local sx, sy, sl = Seam(min(SEAM_N - 1, prog * SEAM_N), U, x, y)
-		Stamp("star", 1, 0.94, 0.78, sx + U * 0.01, sy - U * 0.012, U * 0.08, s * 0.95, t * 3)
-		Glow(1, 0.86, 0.59, sx, sy, U * 0.08, s * 0.7)
-		Stamp("streak", 1, 0.9, 0.67, sx - U * 0.03, sy + U * 0.006, U * 0.06, s * 0.6, 0.3 - sl)
-	end
-	local pt = t - span
-	if pt > 0 and pt < 0.35 then -- (the thread pulls tight: a flash along the seam)
-		local q = pt / 0.35
-		Stamp("flare", 1, 0.9, 0.67, x, y + U * 0.01, U * 0.4 * (0.6 + q * 0.4), s * (1 - q) * 0.9, 0, 0.35)
-	end
-	local per = span / SEAM_N * 4 -- (every fourth stitch: a thump, scraps and dust; the last two still settling)
-	local k = floor(t / per)
-	for b = max(0, k - 2), k do
-		if b * per < span then
-			local age = t - b * per
-			Thump(age, s * 0.9, U, x, y)
-			Scraps(age, s, U, x, y, b * 11 + 90)
-			Dust(age, s, U, x, y)
-		end
+LOOKS.leatherworking = { col = { 0.82, 0.59, 0.35 }, draw = function(t, s, U, x, y)
+	-- (nothing sewn and nothing over the hands: a warm pool on the floor beats slowly like a hammer, embers rise at
+	-- the two sides: Tools/craft-vision-clear-center-mock.html, the workshop)
+	local fy = y + U * 0.2
+	Glow(0.82, 0.47, 0.2, x, fy, U * 0.34, 0.4 * s * (0.85 + 0.15 * sin(t * 1.6)))
+	local beat = (t * 1.1) % 1
+	Stamp("ping", 0.94, 0.67, 0.39, x, fy, U * (0.14 + beat * 0.36), s * (1 - beat) * 1.2, 0, 0.3)
+	for i = 0, 11 do
+		local life = 2.6
+		local ph = (t / life + Hash(i)) % 1
+		local cyc = floor(t / life + Hash(i))
+		local side = i % 2 == 1 and 1 or -1
+		Stamp("star", 1, 0.67, 0.35, x + side * U * (0.14 + 0.16 * Hash(i * 3 + cyc)) + sin(ph * 8 + i) * U * 0.015, fy - ph * U * 0.34,
+			U * (0.035 + 0.02 * Hash(i + 9)), s * sin(ph * pi) * 1.6, 0)
 	end
 end, finish = { 0.82, 0.59, 0.35 } }
 
@@ -729,10 +724,10 @@ local function Update()
 	if t < 0 then return end
 	local endT = run.endAt and (run.endAt - run.start) or nil
 	local after = endT and (t - endT) or 0
-	local finishOn = not (db and db.craftVisionFinish == false)
+	local finishOn = run.fin
 	if endT and after > (run.ok and (finishOn and Tier(run.item).len or FADE_OK) or FADE_BAD) + 0.2 then Stop() return end
 	if not run.endAt and t > run.len + SAFETY then run.endAt, run.ok = now, false end -- (no end event came)
-	local strength = db and db.craftVisionStrength or DEFAULTS.craftVisionStrength
+	local strength = run.str
 	local ramp = Clamp(t / RAMP)
 	local fade = after > 0 and Clamp(1 - after / (run.ok and FADE_OK or FADE_BAD)) or 1
 	local s = ramp * fade * strength
@@ -745,7 +740,7 @@ local function Update()
 	else
 		cv, cs = frame, slots
 	end
-	local U, x, y = H * (hero and hero.scale or 1), W * HX, H * ((hero and hero.hy or HY) + ((db and db.craftVisionNudge) or 0))
+	local U, x, y = H * (hero and hero.scale or 1), W * HX, H * ((hero and hero.hy or HY) + run.nud)
 	local look = LOOKS[run.look]
 	SEEDN, hueC, hueS = run.seed or 0, run.hueC, run.hueS
 	flipW = run.flip and 2 * x or nil
@@ -774,7 +769,9 @@ local function Begin(lookName, len, hero)
 	if not frame then return end
 	if run then Stop() end
 	W, H = ns.CoverSize()
-	run = { look = lookName, start = GetTime(), len = len or DEFAULT_LEN, hero = hero }
+	run = { look = lookName, start = GetTime(), len = len or DEFAULT_LEN, hero = hero,
+		str = ns.Setting(LookKey("craftVisionStrength", lookName)), nud = ns.Setting(LookKey("craftVisionNudge", lookName)),
+		fin = ns.Setting(LookKey("craftVisionFinish", lookName)) ~= false } -- (this profession's own, read once)
 	if not (db and db.craftVisionVary == false) then -- (each craft differs: its speed, mirror, colour turn and scatter)
 		local deg = (math.random() - 0.5) * 28 * pi / 180
 		run.seed, run.spd, run.flip = math.random() * 9973, 0.88 + 0.27 * math.random(), math.random() > 0.5
@@ -799,15 +796,85 @@ ns.CraftVisionLookOfSpell = LookOfSpell
 local function Plain(v) return not (issecretvalue and issecretvalue(v)) end
 
 -- The quality (1 common ... 5 legendary) of what a recipe makes, or nil when the game gives no item for it.
-local function QualityOfRecipe(spell)
-	local T, C = _G.C_TradeSkillUI, _G.C_Item
+local function ItemOfRecipe(spell) -- (what a recipe makes: its item id, or nil: an enchant, or the game can't say)
+	local T = _G.C_TradeSkillUI
 	local info = T and T.GetRecipeOutputItemData and T.GetRecipeOutputItemData(spell)
 	local id = type(info) == "table" and info.itemID
-	if id and Plain(id) and type(id) == "number" and C and C.GetItemQualityByID then
+	if id and Plain(id) and type(id) == "number" then return id end
+end
+local function QualityOfItem(id)
+	local C = _G.C_Item
+	if id and C and C.GetItemQualityByID then
 		local q = C.GetItemQualityByID(id)
 		if type(q) == "number" and Plain(q) then return q end
 	end
 end
+
+-- The professions this character has learned, as a set of looks (retail: its profession list, then a skill line's
+-- number; Classic: its skill lines by name). nil when the client can't tell: the page then lists all.
+local function Learned()
+	local set, told = {}, false
+	if _G.GetProfessions and _G.GetProfessionInfo then
+		told = true
+		local list = { GetProfessions() }
+		for i = 1, 5 do
+			if list[i] then
+				local ok, _, _, _, _, _, _, line = pcall(GetProfessionInfo, list[i])
+				local look = ok and Plain(line) and LOOK_OF[line]
+				if look then set[look] = true end
+			end
+		end
+	end
+	if _G.GetNumSkillLines and _G.GetSkillLineInfo then
+		told = true
+		local names = {}
+		for _, look in ipairs(ORDER) do names[NAME_OF[look]] = look end
+		for i = 1, tonumber(GetNumSkillLines()) or 0 do
+			local name, header = GetSkillLineInfo(i)
+			local look = not header and Plain(name) and names[name]
+			if look then set[look] = true end
+		end
+	end
+	return told and set or nil
+end
+ns.CraftVisionLearned = Learned
+
+-- Which type of this profession an item (or no item: nil) is, by key; nil when none of its types fits.
+local function TypeOf(look, itemID)
+	local list = TYPES[look]
+	if not list then return end
+	local class, sub
+	if itemID and _G.C_Item and C_Item.GetItemInfoInstant then
+		local _, _, _, _, _, c, s = C_Item.GetItemInfoInstant(itemID)
+		class, sub = c, s
+	end
+	for i = 1, #list do
+		local t = list[i]
+		if not itemID then
+			if t.none then return t[1] end
+		elseif t.c and t.c == class and (not t.s or t.s == sub) then
+			return t[1]
+		end
+	end
+	if itemID then
+		for i = 1, #list do if list[i].other then return list[i][1] end end
+	end
+end
+-- Does this profession's page say to stay quiet for this item (a single one skipped, or its type turned off)?
+local function Skipped(look, itemID)
+	local f = db and db.craftVisionFilter and db.craftVisionFilter[look]
+	if not f then return false end
+	if itemID and f.items and f.items[itemID] then return true end
+	if f.types and next(f.types) then
+		local key = TypeOf(look, itemID)
+		if key and f.types[key] then return true end
+	end
+	return false
+end
+ns.CraftVisionSkips = Skipped
+ns.CraftVisionTypeOf = TypeOf
+local lastItem = {} -- (look -> the item id of the last craft, skipped or not: the page's "Skip it")
+ns.CraftVisionLastItem = function(look) return lastItem[look] end
 
 local function OnEvent(_, event, a, _, c)
 	if event == "PLAYER_LOGIN" then
@@ -817,9 +884,12 @@ local function OnEvent(_, event, a, _, c)
 	if event == "TRADE_SKILL_CRAFT_BEGIN" then
 		if not ns.Setting("craftVision") or not Plain(a) or type(a) ~= "number" then return end
 		local look = LookOfSpell(a)
-			if not Has(look) or not ns.Setting(ShowKey(look)) then return end -- (this profession's tick is off)
+		if not Has(look) or not ns.Setting(ShowKey(look)) then return end -- (this profession's tick is off)
+		local item = ItemOfRecipe(a)
+		lastItem[look] = item
+		if Skipped(look, item) then return end -- (its type or the item itself is turned off on the page)
 		Begin(look, DEFAULT_LEN)
-		if run then run.spell, run.q = a, QualityOfRecipe(a) end
+		if run then run.spell, run.q = a, QualityOfItem(item) end
 		return
 	end
 	if event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then -- (what was made: its icon and quality for the finish; the first of several)
@@ -891,7 +961,10 @@ function ns.CraftVisionStop() Stop() end
 ns.CraftVisionHas = Has
 ns.CraftVisionShowKey = ShowKey
 
--- ---- its page (in the Visions hub, World; Options.lua calls it with the page helpers it shares) ----
+-- ---- its page (in the Visions hub, Moments; Options.lua calls it with the page helpers it shares) ----
+-- As Tools/craft-vision-menu-v2-mock.html draws it: the picture, the professions you have learned (a last row
+-- shows the rest), and under the list the open profession's own options: strength, height, finish ring,
+-- the kinds of item to show it for and single items to skip. Nothing is open until a row is clicked.
 function ns.CreateCraftVisionPanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Craft Vision"])
@@ -901,33 +974,32 @@ function ns.CreateCraftVisionPanel(kit)
 		"when you turn this back on."], title, function() end)
 	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
-	-- The page as its mock draws it (Tools/craft-vision-menu-mock.html): your character from
-	-- behind with the look playing over it, then two rounded cards: the professions (icon,
-	-- name, the welcome window's eye, a switch) and the look (strength, height, finish ring).
 	local CARD_W, ROW_H = 560, 36
 	local LC = ns.LOOK_C or { RAISED = { 0.11, 0.11, 0.12 }, EDGE = { 0.24, 0.24, 0.26, 0.8 } }
-	local function Card(height, fill, edge, corner)
-		local card = CreateFrame("Frame", nil, content)
+	local function Card(height, parent, fill, edge, corner)
+		local card = CreateFrame("Frame", nil, parent or content)
 		card:SetSize(CARD_W, height)
 		if ns.RoundBox then ns.RoundBox(card, fill or LC.RAISED, edge or LC.EDGE, corner or 10) end
 		return card
 	end
-	local function Caption(text)
-		local label = kit.Label(content, "GameFontNormalSmall", text)
+	local function Caption(parent, text)
+		local label = kit.Label(parent, "GameFontNormalSmall", text)
 		label:SetTextColor(0.62, 0.6, 0.52)
-		stack:Add(label, "label", 8)
 		return label
 	end
-	local function Hairline(card, y, left)
-		local line = card:CreateTexture(nil, "ARTWORK")
-		line:SetColorTexture(1, 1, 1, 0.07)
-		line:SetHeight(1)
-		line:SetPoint("TOPLEFT", card, "TOPLEFT", left or 14, -y)
-		line:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -y)
+	local function PageOn() return ns.Setting("craftVision") and true or false end
+	local function Fit() if ns.GRID_KIT and ns.GRID_KIT.FitContentHeight then ns.GRID_KIT.FitContentHeight(content) end end
+	local function FilterOf(look, make) -- (db.craftVisionFilter[look]: made when asked to)
+		local db = ns.GetDB()
+		local all = db.craftVisionFilter
+		if not all then if not make then return nil end all = {} db.craftVisionFilter = all end
+		local f = all[look]
+		if not f and make then f = { types = {}, items = {} } all[look] = f end
+		return f
 	end
 
 	-- The picture. fx: where the look's pieces are drawn; slots: their pool.
-	local picture = Card(190, { 0.085, 0.1, 0.115 }, { 1, 1, 1, 0.07 }, 14)
+	local picture = Card(190, nil, { 0.085, 0.1, 0.115 }, { 1, 1, 1, 0.07 }, 14)
 	stack:Add(picture, "label", 2)
 	if picture.SetClipsChildren then picture:SetClipsChildren(true) end
 	local glow = picture:CreateTexture(nil, "BACKGROUND", nil, 2)
@@ -949,24 +1021,20 @@ function ns.CreateCraftVisionPanel(kit)
 		firstaid = "INV_Misc_Bandage_01" }
 	local list = {}
 	for _, look in ipairs(ORDER) do if Has(look) then list[#list + 1] = look end end
-	Caption(L["Professions"])
-	local COLS, COL_W = 2, (CARD_W - 8) / 2 -- (two columns, filled across: the next one is to the right)
-	local card = Card(math.ceil(#list / COLS) * ROW_H + 8)
+	local listCap = Caption(content, L["Professions"])
+	stack:Add(listCap, "label", 8)
+	local card = Card(ROW_H + 8)
 	stack:Add(card, "label", 2)
-	local divider = card:CreateTexture(nil, "ARTWORK")
-	divider:SetColorTexture(1, 1, 1, 0.07)
-	divider:SetWidth(1)
-	divider:SetPoint("TOP", card, "TOP", 0, -10)
-	divider:SetPoint("BOTTOM", card, "BOTTOM", 0, 10)
-	local rows = {}
-	local function PageOn() return ns.Setting("craftVision") and true or false end
+	local rows, open, learned = {}, nil, nil
+	local Relayout, RefreshDetail
+
+	local function Hover(each) -- (the eye shows while the row is pointed at, or while it plays)
+		if each.eye then each.eye:SetAlpha((each.row:IsMouseOver() or each.eye.running) and 1 or 0) end
+	end
 	for i, look in ipairs(list) do
 		local key, name, demo = ShowKey(look), L[NAME_OF[look]], "craft_" .. look
-		local col, line = (i - 1) % COLS, math.floor((i - 1) / COLS)
-		local top = 4 + line * ROW_H
-		local row = CreateFrame("Button", nil, content) -- (anywhere on the row plays it, as the welcome window's rows do)
-		row:SetPoint("TOPLEFT", card, "TOPLEFT", 4 + col * COL_W, -top)
-		row:SetSize(COL_W, ROW_H)
+		local row = CreateFrame("Button", nil, card)
+		row:SetSize(CARD_W - 8, ROW_H)
 		row.lit = row:CreateTexture(nil, "BACKGROUND")
 		row.lit:SetAllPoints()
 		row.lit:SetColorTexture(1, 0.82, 0, 0.1)
@@ -975,6 +1043,10 @@ function ns.CreateCraftVisionPanel(kit)
 		row.over:SetAllPoints()
 		row.over:SetColorTexture(1, 1, 1, 0.04)
 		row.over:Hide()
+		row.open = row:CreateTexture(nil, "BACKGROUND")
+		row.open:SetAllPoints()
+		row.open:SetColorTexture(1, 0.82, 0, 0.07)
+		row.open:Hide()
 		local icon = row:CreateTexture(nil, "ARTWORK")
 		icon:SetSize(24, 24)
 		icon:SetPoint("LEFT", 10, 0)
@@ -984,36 +1056,51 @@ function ns.CreateCraftVisionPanel(kit)
 		text:SetPoint("LEFT", icon, "RIGHT", 12, 0)
 		text:SetText(name)
 		text.searchSkip = true
-		if line > 0 and col == 0 then Hairline(card, top, 14) end
+		local tag = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		tag:SetPoint("LEFT", text, "RIGHT", 10, 0)
+		tag:SetText(L["Not learned"])
+		tag.searchSkip = true
+		local chev = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		chev:SetPoint("RIGHT", -14, 0)
+		chev:SetText(">")
+		chev.searchSkip = true
+		local line = row:CreateTexture(nil, "ARTWORK")
+		line:SetColorTexture(1, 1, 1, 0.07)
+		line:SetHeight(1)
+		line:SetPoint("TOPLEFT", 54, 0)
+		line:SetPoint("TOPRIGHT", -10, 0)
 
-		ns.DemoNames[demo] = { name, L["Plays this look on your screen, as a craft would."] }
+		ns.DemoNames[demo] = { name, L["Plays this look in the picture."] }
 		ns.ShowMeAdd(demo, { seconds = 6.8, -- (3.5 s of craft and its 3.0 s finish, a sample epic)
 			start = function() ns.CraftVisionDemo(look, 3.5, true, hero) pill:SetText(name) end,
 			running = function() return ns.CraftVisionState().running end,
 			stop = function() ns.CraftVisionStop() pill:SetText("") end })
 
-		local tick = CreateFrame("Button", nil, content) -- (its switch: this profession shows when ticked)
+		local tick = CreateFrame("Button", nil, card) -- (its switch: this profession shows when ticked)
 		ns.MakeSwitchLook(tick, 36, 18)
-		tick:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+		tick:SetPoint("RIGHT", row, "RIGHT", -36, 0)
 		tick:SetFrameLevel(row:GetFrameLevel() + 2)
 		kit.RecordKey(content, key)
 		tick.settingKey = key
 		tick.searchLabel = name
 		function tick:Refresh()
-			local on, page = ns.Setting(key) and true or false, PageOn()
-			ns.PaintSwitchLook(self, on, not page)
-			text:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
-			icon:SetAlpha(on and 1 or 0.45)
+			local on = ns.Setting(key) and true or false
+			ns.PaintSwitchLook(self, on, not PageOn())
+			text:SetFontObject((on and not row.notLearned) and "GameFontHighlight" or "GameFontDisable")
+			icon:SetAlpha((on and not row.notLearned) and 1 or 0.45)
 		end
 		tick:SetScript("OnClick", function(self)
 			ns.GetDB()[key] = not ns.Setting(key)
 			kit.Refresh()
 		end)
 		kit.AddControl(tick)
+		for _, base in ipairs({ "craftVisionStrength", "craftVisionNudge", "craftVisionFinish" }) do
+			kit.RecordKey(content, LookKey(base, look))
+		end
 
 		local eye
 		if ns.MakeDemoEye and ns.ShowMeAvailable(demo) then
-			eye = ns.MakeDemoEye(content, demo, { size = 22 })
+			eye = ns.MakeDemoEye(card, demo, { size = 22 })
 			eye:SetPoint("RIGHT", tick, "LEFT", -18, 0)
 			eye:SetFrameLevel(row:GetFrameLevel() + 2)
 			eye.RowEnter = function()
@@ -1025,17 +1112,27 @@ function ns.CreateCraftVisionPanel(kit)
 				GameTooltip:Show()
 			end
 			eye.RowLeave = function() GameTooltip:Hide() end
-			row:SetScript("OnClick", function() eye:GetScript("OnClick")(eye) end)
+			eye:SetAlpha(0)
 		end
-		row:SetScript("OnEnter", function() row.over:Show() if eye then eye:LookRound() end end)
-		row:SetScript("OnLeave", function() row.over:Hide() end)
-		rows[i] = { row = row, eye = eye }
+		local each = { row = row, eye = eye, tick = tick, line = line, tag = tag, chev = chev, look = look }
+		row:SetScript("OnClick", function() -- (a click opens this profession's options, or closes them)
+			open = (open ~= look) and look or nil
+			Relayout()
+		end)
+		row:SetScript("OnEnter", function() row.over:Show() if eye then eye:LookRound() end Hover(each) end)
+		row:SetScript("OnLeave", function() row.over:Hide() Hover(each) end)
+		if eye then
+			eye:HookScript("OnEnter", function() Hover(each) end)
+			eye:HookScript("OnLeave", function() Hover(each) end)
+		end
+		rows[i] = each
 	end
 	ns.ShowMeListen(function() -- (an eye's demo starting or ending: its row lit, its eye searching)
 		for _, each in ipairs(rows) do
 			if each.eye then
 				each.eye:Update()
 				each.row.lit:SetShown(each.eye.running and true or false)
+				Hover(each)
 			end
 		end
 	end)
@@ -1045,26 +1142,81 @@ function ns.CreateCraftVisionPanel(kit)
 		end
 	end)
 
-	-- The look.
-	Caption(L["Look"])
-	local look = Card(5 * ROW_H + 8)
-	stack:Add(look, "label", 2)
-	local function Row(n, label)
-		local row = CreateFrame("Frame", nil, content)
-		row:SetPoint("TOPLEFT", look, "TOPLEFT", 4, -(4 + (n - 1) * ROW_H))
-		row:SetPoint("TOPRIGHT", look, "TOPRIGHT", -4, -(4 + (n - 1) * ROW_H))
+	-- The last row: the rest of the professions, shown or not.
+	local more = CreateFrame("Button", nil, card)
+	more:SetSize(CARD_W - 8, ROW_H)
+	more.text = more:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	more.text:SetPoint("CENTER")
+	more.text.searchSkip = true
+	more.over = more:CreateTexture(nil, "BACKGROUND")
+	more.over:SetAllPoints()
+	more.over:SetColorTexture(1, 1, 1, 0.04)
+	more.over:Hide()
+	more.line = more:CreateTexture(nil, "ARTWORK")
+	more.line:SetColorTexture(1, 1, 1, 0.07)
+	more.line:SetHeight(1)
+	more.line:SetPoint("TOPLEFT", 14, 0)
+	more.line:SetPoint("TOPRIGHT", -14, 0)
+	more:SetScript("OnEnter", function() more.over:Show() end)
+	more:SetScript("OnLeave", function() more.over:Hide() end)
+	more:SetScript("OnClick", function()
+		ns.GetDB().craftVisionShowAll = not ns.Setting("craftVisionShowAll")
+		Relayout()
+	end)
+	kit.RecordKey(content, "craftVisionShowAll")
+	local none = card:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+	none:SetPoint("TOPLEFT", 16, -14)
+	none:SetText(L["No profession learned yet"])
+	none.searchSkip = true
+
+	-- Under the list: the open profession's own options.
+	local detail = CreateFrame("Frame", nil, content)
+	detail:SetSize(CARD_W, 1)
+	detail:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -2)
+	local dHead = Caption(detail, "")
+	dHead:SetPoint("TOPLEFT", 28, -8)
+	local dIcon = detail:CreateTexture(nil, "ARTWORK")
+	dIcon:SetSize(16, 16)
+	dIcon:SetPoint("TOPLEFT", 8, -7)
+	dIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	local function DetailRow(parent, n, label)
+		local row = CreateFrame("Frame", nil, parent)
+		row:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, -(4 + (n - 1) * ROW_H))
+		row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, -(4 + (n - 1) * ROW_H))
 		row:SetHeight(ROW_H)
 		local text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 		text:SetPoint("LEFT", 12, 0)
-		text:SetText(label)
+		text:SetText(label or "")
 		text.searchSkip = true
-		if n > 1 then Hairline(look, 4 + (n - 1) * ROW_H, 14) end
-		return row
+		row.line = row:CreateTexture(nil, "ARTWORK") -- (on the row: a hidden row takes its line with it)
+		row.line:SetColorTexture(1, 1, 1, 0.07)
+		row.line:SetHeight(1)
+		row.line:SetPoint("TOPLEFT", 10, 0)
+		row.line:SetPoint("TOPRIGHT", -10, 0)
+		row.line:SetShown(n > 1)
+		return row, text
 	end
-	local function SliderRow(n, label, key, minV, maxV, step, fmt, tip)
-		local row = Row(n, label)
-		local slider = kit.Slider(content, key, "", minV, maxV, step, fmt, 100)
+	local function Switch(row, getOn, setOn)
+		local sw = CreateFrame("Button", nil, row)
+		ns.MakeSwitchLook(sw, 36, 18)
+		sw:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+		sw:SetFrameLevel(row:GetFrameLevel() + 2)
+		function sw:Refresh() ns.PaintSwitchLook(self, getOn() and true or false, not PageOn()) end
+		sw:SetScript("OnClick", function() setOn(not getOn()) kit.Refresh() end)
+		kit.AddControl(sw)
+		return sw
+	end
+	local function OwnKey(base, default) -- (the open profession's value of a setting: a slider's key, whichever it is)
+		return { get = function() return open and ns.Setting(LookKey(base, open)) or default end,
+			set = function(v) if open then ns.GetDB()[LookKey(base, open)] = v end end }
+	end
+	local look = Card(3 * ROW_H + 8, detail)
+	look:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -28)
+	local function SliderRow(n, label, base, default, minV, maxV, step, fmt, tip)
+		local row = DetailRow(look, n, label)
+		local slider = kit.Slider(content, OwnKey(base, default), "", minV, maxV, step, fmt, 100)
 		slider.valueOnly = true
+		slider:SetParent(row)
 		slider:SetWidth(250)
 		slider:SetPoint("LEFT", row, "LEFT", 150, 0)
 		slider.title:ClearAllPoints()
@@ -1072,31 +1224,249 @@ function ns.CreateCraftVisionPanel(kit)
 		slider:SetFrameLevel(row:GetFrameLevel() + 2)
 		if tip then kit.Tooltip(slider, tip) end
 	end
-	SliderRow(1, L["Strength"], "craftVisionStrength", 20, 100, 5, "%d%%")
-	SliderRow(2, L["Height"], "craftVisionNudge", -20, 20, 1, "%d%%",
+	SliderRow(1, L["Strength"], "craftVisionStrength", 0.8, 20, 100, 5, "%d%%")
+	SliderRow(2, L["Height"], "craftVisionNudge", 0, -20, 20, 1, "%d%%",
 		L["Moves the effect up (minus) or down, a share of the screen's height."])
-	local function SwitchRow(n, label, key, tip)
-		local row = Row(n, label)
-		local sw = CreateFrame("Button", nil, content)
-		ns.MakeSwitchLook(sw, 36, 18)
-		sw:SetPoint("RIGHT", row, "RIGHT", -12, 0)
-		sw:SetFrameLevel(row:GetFrameLevel() + 2)
-		kit.RecordKey(content, key)
-		sw.settingKey = key
-		sw.searchLabel = label
-		function sw:Refresh() ns.PaintSwitchLook(self, ns.Setting(key) and true or false, not PageOn()) end
-		sw:SetScript("OnClick", function()
-			ns.GetDB()[key] = not ns.Setting(key)
-			kit.Refresh()
-		end)
-		kit.Tooltip(sw, tip)
-		kit.AddControl(sw)
+	do
+		local row = DetailRow(look, 3, L["Finish ring"])
+		local sw = Switch(row, function() return open and ns.Setting(LookKey("craftVisionFinish", open)) end,
+			function(v) if open then ns.GetDB()[LookKey("craftVisionFinish", open)] = v end end)
+		kit.Tooltip(sw, L["The item you made rises out of your hands when the craft is done."])
 	end
-	SwitchRow(3, L["Finish"], "craftVisionFinish", L["The item you made rises out of your hands when the craft is done."])
-	SwitchRow(4, L["Vary each craft"], "craftVisionVary", L["Each craft plays a little different: speed, mirrored, colour."])
-	SwitchRow(5, L["Hide cast bar"], "craftVisionHideCast", L["Your cast bar is hidden while you craft."])
-	stack:Continue(look, "label")
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+
+	-- Show for: the kinds of item (a switch each, all on).
+	local typesCap = Caption(detail, L["Show for"])
+	local typeCard = Card(ROW_H + 8, detail)
+	local typeRows, MAXTYPES = {}, 5
+	for n = 1, MAXTYPES do
+		local row, text = DetailRow(typeCard, n)
+		Switch(row, function()
+			local f = open and FilterOf(open)
+			return not (f and f.types and f.types[row.key])
+		end, function(v)
+			if not open then return end
+			local f = FilterOf(open, true)
+			f.types[row.key] = (not v) or nil
+		end)
+		typeRows[n] = { row = row, text = text }
+	end
+
+	-- Skipped items: single ones, added from the last craft or a pasted link.
+	local skipCap = Caption(detail, L["Skipped items"])
+	local skipCard = Card(ROW_H + 8, detail)
+	local MAXSKIP = 8
+	local skipRows = {}
+	local function ItemName(id)
+		local f = open and FilterOf(open)
+		local saved = f and f.items and f.items[id]
+		local got = _G.C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+		return got or (type(saved) == "string" and saved) or (L["Item"] .. " " .. id)
+	end
+	local function ItemIcon2(id) return _G.C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) or 134400 end
+	for n = 1, MAXSKIP + 1 do
+		local row, text = DetailRow(skipCard, n)
+		row.icon = row:CreateTexture(nil, "ARTWORK")
+		row.icon:SetSize(24, 24)
+		row.icon:SetPoint("LEFT", 10, 0)
+		row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		text:ClearAllPoints()
+		text:SetPoint("LEFT", row.icon, "RIGHT", 10, 0)
+		row.x = CreateFrame("Button", nil, row)
+		row.x:SetSize(22, 22)
+		row.x:SetPoint("RIGHT", -12, 0)
+		row.x.text = row.x:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		row.x.text:SetPoint("CENTER")
+		row.x.text:SetText("x")
+		row.x:SetScript("OnClick", function()
+			local f = open and FilterOf(open)
+			if f and row.id then f.items[row.id] = nil end
+			RefreshDetail()
+		end)
+		row.add = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+		row.add:SetSize(80, 22)
+		row.add:SetPoint("RIGHT", -12, 0)
+		row.add:SetText(L["Skip it"])
+		row.add:SetScript("OnClick", function()
+			local id = open and ns.CraftVisionLastItem(open)
+			if id then FilterOf(open, true).items[id] = ItemName(id) end
+			RefreshDetail()
+		end)
+		skipRows[n] = { row = row, text = text }
+	end
+	local boxRow = DetailRow(skipCard, 1)
+	local box = CreateFrame("EditBox", nil, boxRow, "InputBoxTemplate")
+	box:SetSize(CARD_W - 60, 20)
+	box:SetPoint("LEFT", 18, 0)
+	box:SetAutoFocus(false)
+	box:SetFontObject("GameFontHighlightSmall")
+	box.hint = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	box.hint:SetPoint("LEFT", 2, 0)
+	box.hint:SetText(L["Paste an item link here"])
+	box.hint.searchSkip = true
+	local function HintShow() box.hint:SetShown(box:GetText() == "" and not box:HasFocus()) end
+	box:SetScript("OnEditFocusGained", HintShow)
+	box:SetScript("OnEditFocusLost", HintShow)
+	box:SetScript("OnTextChanged", HintShow)
+	box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+	box:SetScript("OnEnterPressed", function(self)
+		local id = tonumber((self:GetText():match("item:(%d+)"))) or tonumber(self:GetText():match("^%s*(%d+)%s*$"))
+		if id and open then FilterOf(open, true).items[id] = ItemName(id) end
+		self:SetText("")
+		self:ClearFocus()
+		RefreshDetail()
+	end)
+
+	-- General: one switch for all (the game's cast bar, not a profession's).
+	local general = Card(ROW_H + 8)
+	local generalCap = Caption(content, L["General"])
+	generalCap:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -18)
+	general:SetPoint("TOPLEFT", generalCap, "BOTTOMLEFT", 0, -8)
+	do
+		local row = DetailRow(general, 1, L["Hide cast bar"])
+		local sw = Switch(row, function() return ns.Setting("craftVisionHideCast") end,
+			function(v) ns.GetDB().craftVisionHideCast = v end)
+		sw.settingKey, sw.searchLabel = "craftVisionHideCast", L["Hide cast bar"]
+		kit.RecordKey(content, "craftVisionHideCast")
+		kit.Tooltip(sw, L["Your cast bar is hidden while you craft."])
+	end
+	stack:Continue(general, "label")
+
+	function RefreshDetail()
+		if not open then
+			detail:Hide()
+			detail:SetHeight(1)
+			Fit()
+			return
+		end
+		detail:Show()
+		dHead:SetText(L[NAME_OF[open]])
+		dIcon:SetTexture("Interface\\Icons\\" .. ICON[open])
+		local y = 28 + look:GetHeight() + 22
+		typesCap:ClearAllPoints()
+		typesCap:SetPoint("TOPLEFT", detail, "TOPLEFT", 14, -(y - 16))
+		local types = TYPES[open]
+		for n = 1, MAXTYPES do
+			local t, each = types[n], typeRows[n]
+			each.row:SetShown(t ~= nil)
+			if t then
+				each.row.key = t[1]
+				each.text:SetText(L[t[1]])
+			end
+		end
+		typeCard:ClearAllPoints()
+		typeCard:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -y)
+		typeCard:SetHeight(#types * ROW_H + 8)
+		y = y + typeCard:GetHeight() + 22
+		skipCap:ClearAllPoints()
+		skipCap:SetPoint("TOPLEFT", detail, "TOPLEFT", 14, -(y - 16))
+		local f = FilterOf(open)
+		local ids = {}
+		for id in pairs(f and f.items or {}) do ids[#ids + 1] = id end
+		table.sort(ids)
+		local n = 0
+		for i = 1, math.min(#ids, MAXSKIP) do
+			n = n + 1
+			local each = skipRows[n]
+			each.row.id = ids[i]
+			each.row.icon:SetTexture(ItemIcon2(ids[i]))
+			each.text:SetText(ItemName(ids[i]))
+			each.text:SetTextColor(1, 1, 1)
+			each.row.x:Show()
+			each.row.add:Hide()
+			each.row:Show()
+		end
+		local last = ns.CraftVisionLastItem(open) -- (the last craft: Skip it, unless it is skipped already)
+		n = n + 1
+		local each = skipRows[n]
+		each.row.id = nil
+		each.row.x:Hide()
+		if last then
+			each.row.icon:SetTexture(ItemIcon2(last))
+			each.text:SetText(L["Last crafted"] .. ": " .. ItemName(last))
+			each.text:SetTextColor(0.62, 0.6, 0.52)
+			each.row.add:SetShown(not (f and f.items and f.items[last]) and #ids < MAXSKIP)
+			each.row:Show()
+		else
+			each.row:Hide()
+			n = n - 1
+		end
+		for k = n + 1, MAXSKIP + 1 do skipRows[k].row:Hide() end
+		boxRow:ClearAllPoints()
+		boxRow:SetPoint("TOPLEFT", skipCard, "TOPLEFT", 4, -(4 + n * ROW_H))
+		boxRow:SetPoint("TOPRIGHT", skipCard, "TOPRIGHT", -4, -(4 + n * ROW_H))
+		boxRow.line:SetShown(n > 0)
+		skipCard:ClearAllPoints()
+		skipCard:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -y)
+		skipCard:SetHeight((n + 1) * ROW_H + 8)
+		detail:SetHeight(y + skipCard:GetHeight())
+		kit.Refresh()
+		Fit()
+	end
+
+	-- The list: this character's professions first, the rest (when asked for) after, dimmed.
+	function Relayout()
+		learned = Learned()
+		local showAll = ns.Setting("craftVisionShowAll")
+		local y, shown, hidden = 4, 0, 0
+		for pass = 1, 2 do
+			for _, each in ipairs(rows) do
+				local mine = (not learned) or learned[each.look] or false
+				if (pass == 1) == mine then
+					local show = mine or showAll
+					each.row.notLearned = not mine
+					each.row:SetShown(show)
+					each.tick:SetShown(show)
+					each.tag:SetShown(show and not mine)
+					each.line:SetShown(show and shown > 0)
+					if each.eye then each.eye:SetShown(show) end
+					if show then
+						each.row:ClearAllPoints()
+						each.row:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -y)
+						y, shown = y + ROW_H, shown + 1
+					else
+						hidden = hidden + 1
+					end
+					each.row.open:SetShown(show and open == each.look)
+					each.chev:SetText(open == each.look and "v" or ">")
+					if not show and open == each.look then open = nil end
+				end
+			end
+		end
+		none:SetShown(shown == 0)
+		if shown == 0 then y = y + ROW_H end
+		more:SetShown(learned ~= nil and (hidden > 0 or showAll))
+		if more:IsShown() then
+			more.text:SetText(showAll and L["Show learned only"] or L["Show all"])
+			more:ClearAllPoints()
+			more:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -y)
+			more.line:SetShown(shown > 0)
+			y = y + ROW_H
+		end
+		card:SetHeight(y + 4)
+		kit.Refresh()
+		RefreshDetail()
+	end
+
+	ns.CraftVisionPageTest = { -- (the kit test's reads and clicks)
+		Open = function(which) open = which Relayout() end,
+		ShowAll = function(on) ns.GetDB().craftVisionShowAll = on Relayout() end,
+		Scroll = function(share) -- (down the page: 0 the top, 1 the bottom)
+			local scroll = content:GetParent()
+			if scroll and scroll.SetVerticalScroll then scroll:SetVerticalScroll((scroll:GetVerticalScrollRange() or 0) * share) end
+		end,
+		State = function()
+			local shown, eyes, order = 0, 0, {}
+			for _, each in ipairs(rows) do
+				if each.row:IsShown() then
+					shown = shown + 1
+					order[#order + 1] = each.look
+					if each.eye and each.eye:GetAlpha() > 0 then eyes = eyes + 1 end
+				end
+			end
+			return { open = open, shown = shown, eyes = eyes, order = order, detail = detail:IsShown(), height = detail:GetHeight(),
+				more = more:IsShown() }
+		end }
+	canvas:SetScript("OnShow", kit.PageShown(function() Relayout() end, content))
 	end
 	ns.LazyPageBody(canvas, "Craft Vision", MakeBody)
 	canvas:Hide()
@@ -1105,7 +1475,7 @@ end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
 		ok = run and run.ok, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
-		item = run and run.item, q = run and run.q, seed = run and run.seed, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
+		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, fin = run and run.fin, seed = run and run.seed, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }
 end
 

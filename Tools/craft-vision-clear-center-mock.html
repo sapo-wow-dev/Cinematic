@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision: clear-center looks (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  h2{margin:18px 16px 0;font-size:15px;color:#e8d9a8;letter-spacing:.06em;text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:10px 16px;max-width:1100px}
+  .card h3{margin:0 0 6px;font-size:13px;font-weight:600;color:#e8d9a8}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.4}
+  .tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .tile canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+  .zone{position:absolute;left:50%;top:57%;width:30%;height:42%;margin:-21% 0 0 -15%;border:1px dashed #fff9;border-radius:50%;pointer-events:none;display:none}
+  .zones .zone{display:block}
+  .cnt{position:absolute;right:6px;top:4px;font-size:10px;color:#bbc9;text-shadow:0 1px 2px #000}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1000px}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+<div class="top">
+  <b>Clear-center looks</b>
+  <label>Strength <input type="range" id="str" min="20" max="100" value="80"><span id="strv">80%</span></label>
+  <label>Time <input type="range" id="scrub" min="0" max="60" value="0"><span id="scrubv">play</span></label>
+  <label><input type="checkbox" id="zones"> Show the hands zone (dashed)</label>
+  <button class="go" id="play">Restart all</button>
+  <span style="color:#778">each loops a 4 s craft; the slider freezes every tile at one moment</span>
+</div>
+<div id="rows"></div>
+<div class="notes">
+  <b>The idea.</b> Each look keeps its colors and pieces, but nothing big sits in the dashed zone (the hands and torso) while the craft runs. Pieces go to the floor, to both sides, or round the character.<br>
+  <b>Today</b> is each look as it is built. A and B are two ways to clear the center.<br>
+  <b>Not in this mock:</b> the in-game additive blend (kinder here), the finish, and the quality extras. The scene is a stand-in: where the character really stands depends on the camera and on open windows.
+</div>
+<script>
+const TEX=/*TEX*/{};
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const IMG={},TINT={},PI=Math.PI,sin=Math.sin,cos=Math.cos;
+for(const k in TEX){if(Array.isArray(TEX[k])){TEX[k].forEach((u,i)=>{const m=new Image();m.src=u;IMG[k+i]=m})}else{const i=new Image();i.src=TEX[k];IMG[k]=i}}
+function tex(k,col){const im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${col})`;x.fillRect(0,0,c.width,c.height);return TINT[key]=c}
+let COUNT=0;
+// squash flattens it; ground: flattened first, then turned (a spiral lying on the floor)
+function stamp(c,k,col,x,y,size,a,rot,squash,ground){const t=tex(k,col);if(!t||a<=.01||size<=0)return;COUNT++;c.save();c.globalAlpha=clamp(a);c.translate(x,y);
+  if(ground){c.scale(1,squash||1);if(rot)c.rotate(rot)}else{if(rot)c.rotate(rot);if(squash)c.scale(1,squash)}
+  c.drawImage(t,-size/2,-size*t.height/t.width/2,size,size*t.height/t.width);c.restore()}
+function glow(c,x,y,r,col,a){if(a<=.01)return;COUNT++;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+const HX=.5,HY=.57,FY=.73,LEN=4;
+const FOG=['fog0','fog1'];
+
+// ---------- tailoring ----------
+const PINK='255,170,200',TEAL='170,225,215';
+function ribbon(c,h,t,s,k,x,y,rise,ph,rot){stamp(c,'wispB',k%2?PINK:TEAL,x,y-ph*rise,h*.3,s*.5*sin(ph*PI),rot)}
+function tailorToday(c,w,h,t,s){const x=HX*w,y=HY*h,U=h;
+  for(let k=0;k<4;k++){const ph=(t*.16+k/4)%1;ribbon(c,h,t,s,k,x+sin(t*.8+k*2)*U*.02,y+U*.03,U*.17,ph,sin(t*1.1+k)*.05)}
+  const n=36,prog=clamp(t/(LEN*.85)),seg=Math.floor(n*prog),P=i=>{const u=i/n;return[x-U*.15+u*U*.3,y-U*.01+sin(u*PI*3)*U*.025]};
+  for(let i=0;i<seg;i+=2){const[a,b]=P(i);stamp(c,'star','255,224,150',a,b,U*.028,s,0)}
+  const[nx,ny]=P(Math.min(seg+(t*6)%1,n));stamp(c,'star','255,245,200',nx,ny-sin((t*6)%1*PI)*U*.03,U*.09,s,t*2)}
+// A: the hem. The thread is sewn along the floor in front of the feet; cloth rises in two columns, one each side.
+function tailorA(c,w,h,t,s){const x=HX*w,U=h,gy=(FY+.035)*h;
+  for(let k=0;k<4;k++){const side=k<2?-1:1,ph=(t*.16+k/4)%1;ribbon(c,h,t,s,k,x+side*U*.21+sin(t*.8+k*2)*U*.015,FY*h+U*.02,U*.2,ph,side*.5+sin(t*1.1+k)*.05)}
+  const n=36,prog=clamp(t/(LEN*.85)),seg=Math.floor(n*prog),P=i=>{const u=i/n;return[x-U*.24+u*U*.48,gy+sin(u*PI*3)*U*.01]};
+  for(let i=0;i<seg;i+=2){const[a,b]=P(i);stamp(c,'star','255,224,150',a,b,U*.028,s,0)}
+  const[nx,ny]=P(Math.min(seg+(t*6)%1,n));stamp(c,'star','255,245,200',nx,ny-sin((t*6)%1*PI)*U*.03,U*.08,s,t*2);glow(c,nx,ny,U*.07,'255,220,150',s*.4)}
+// B: the orbit. Cloth ribbons circle the character at hip height; the stitches are sewn round the same ring.
+function tailorB(c,w,h,t,s){const x=HX*w,U=h,cy=(HY+.1)*h,rx=U*.25,ry=U*.05;
+  const at=a=>[x+cos(a)*rx,cy+sin(a)*ry],tan=a=>Math.atan2(ry*cos(a),-rx*sin(a));
+  for(let k=0;k<4;k++){const a=t*.45+k*PI/2,[px,py]=at(a),back=sin(a)<0;stamp(c,'wispB',k%2?PINK:TEAL,px,py,U*.26,s*(back?.3:.55),tan(a)+PI*(sin(a)<0?0:0))}
+  const n=36,prog=clamp(t/(LEN*.85)),seg=Math.floor(n*prog);
+  for(let i=0;i<seg;i+=2){const a=-PI/2+i/n*PI*2,[px,py]=at(a);stamp(c,'star','255,224,150',px,py,U*.026,s*(sin(a)<0?.45:1),0)}
+  const a=-PI/2+Math.min(seg+(t*6)%1,n)/n*PI*2,[nx,ny]=at(a);stamp(c,'star','255,245,200',nx,ny,U*.08,s,t*2);glow(c,nx,ny,U*.06,'255,220,150',s*.4)}
+
+// ---------- alchemy ----------
+const GRN='130,225,105';
+function fogFloor(c,w,h,t,s){const x=HX*w,U=h,br=.8+.2*sin(t*1.3);glow(c,x,x*0+(HY+.16)*h,U*.4,'110,220,90',.25*s*br);
+  for(let i=0;i<7;i++){const a=i/7*2*PI+t*(i%2?.12:-.1),rx=U*(.12+.06*sin(t*.6+i));stamp(c,FOG[i%2],GRN,x+cos(a)*rx*1.6,(HY+.18)*h+sin(a)*rx*.25,U*(.5+.1*hash(i)),s*.6*br*(.8+.2*sin(t+i)),hash(i)*2*PI+t*.04,.42)}}
+function bubbles(c,w,h,t,s,pos){const U=h;for(let i=0;i<8;i++){const life=2.2,ph=(t/life+hash(i))%1,cyc=Math.floor(t/life+hash(i)),[bx,by0,rise]=pos(i,cyc);
+  stamp(c,'ping','204,255,190',bx+sin(ph*9+i)*U*.02,by0-ph*rise,U*(.014+.026*hash(i+9)),s*sin(ph*PI),0)}}
+function alchToday(c,w,h,t,s){const x=HX*w,y=HY*h,U=h;glow(c,x,y,U*.2,'140,240,106',.3*s*(.8+.2*sin(t*5)));
+  stamp(c,'spiral','150,240,106',x,y-U*.02,U*.2,s*.7,t*1.4);stamp(c,'spiral','200,255,170',x,y-U*.02,U*.12,s*.5,-t*2.1);
+  fogFloor(c,w,h,t,s);bubbles(c,w,h,t,s,(i,cyc)=>[x+(hash(i*3+cyc)-.5)*U*.16,y,U*.34])}
+// A: the swirl lies on the floor inside the fog, turning; the bubbles rise from the fog's two edges.
+function alchA(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.03)*h;
+  fogFloor(c,w,h,t,s);
+  stamp(c,'spiral','150,240,106',x,fy,U*.42,s*.6,t*1.2,.3,true);stamp(c,'spiral','200,255,170',x,fy,U*.24,s*.45,-t*1.9,.3,true);glow(c,x,fy,U*.13,'140,240,106',.25*s*(.8+.2*sin(t*5)));
+  bubbles(c,w,h,t,s,(i,cyc)=>{const side=hash(i*5+cyc)>.5?1:-1;return[x+side*(U*.14+hash(i*3+cyc)*U*.1),fy,U*.4]})}
+// B: two small swirls hover either side of the character at chest height; the fog and bubbles stay low.
+function alchB(c,w,h,t,s){const x=HX*w,y=HY*h,U=h;
+  fogFloor(c,w,h,t,s);
+  for(const side of[-1,1]){const px=x+side*U*.23,py=y-U*.04;glow(c,px,py,U*.1,'140,240,106',.28*s*(.8+.2*sin(t*5+side)));
+    stamp(c,'spiral','150,240,106',px,py,U*.15,s*.65,t*1.4*side);stamp(c,'spiral','200,255,170',px,py,U*.09,s*.45,-t*2.1*side)}
+  bubbles(c,w,h,t,s,(i,cyc)=>{const side=i%2?1:-1;return[x+side*(U*.2+(hash(i*3+cyc)-.5)*U*.06),y+U*.04,U*.3]})}
+
+// ---------- enchanting ----------
+const VIO='190,140,255',NR=(TEX.runes||[]).length||1,rn=i=>'runes'+(i%NR);
+function circle(c,w,h,t,s,rxs){const x=HX*w,U=h,fy=(HY+.1)*h,rx=U*.2*(.6+.4*s)*rxs;
+  stamp(c,'ping',VIO,x,fy,rx*2.1,s*.9,0,.32);stamp(c,'ping',VIO,x,fy,rx*1.55,s*.6,0,.32);
+  for(let i=0;i<10;i++){const a=i/10*PI*2+t*.6;stamp(c,rn(i),'204,153,255',x+cos(a)*rx*.9,fy+sin(a)*rx*.32*.9,U*.1,s*(.8+.2*sin(t*3+i)),0)}
+  return[fy,rx]}
+function motes(c,w,h,t,s,fy,rx,toward){const x=HX*w,U=h,y=HY*h;for(let i=0;i<10;i++){const life=2.6,ph=(t/life+hash(i))%1,a=t*2+i,rr=rx*(1-ph)*.9;
+  stamp(c,'star','208,170,255',x+cos(a)*rr,fy-ph*(fy-y+U*.1)+sin(a)*rr*.3,U*.03,s*sin(ph*PI),0)}}
+function enchToday(c,w,h,t,s){const x=HX*w,y=HY*h,U=h,[fy,rx]=circle(c,w,h,t,s,1);glow(c,x,y,U*.15,'170,110,255',.3*s);
+  stamp(c,'spiral',VIO,x,y-U*.03,U*.2,s*.8,t*1.1);stamp(c,'spiral','230,200,255',x,y-U*.03,U*.11,s*.6,-t*1.9);stamp(c,'soft','230,200,255',x,y-U*.03,U*.08*(.8+.2*sin(t*4)),s*.8,0);motes(c,w,h,t,s,fy,rx)}
+// A: a second ring of runes turns round the character at chest height; the floor circle stays. Nothing in the middle.
+function enchA(c,w,h,t,s){const x=HX*w,y=HY*h,U=h,[fy,rx]=circle(c,w,h,t,s,1),cy=y-U*.02,rr=U*.22,ry=U*.045;
+  stamp(c,'ping',VIO,x,cy,rr*2.2,s*.3,0,.2);
+  for(let i=0;i<8;i++){const a=-t*.5+i/8*PI*2,back=sin(a)<0;stamp(c,rn(i+3),'235,205,255',x+cos(a)*rr,cy+sin(a)*ry,U*.1,s*(back?.45:1),0)}
+  motes(c,w,h,t,s,fy,rx)}
+// B: only the circle and the rising motes while the cast runs; the spirals gather over the hands for the last fifth, as the craft ends.
+function enchB(c,w,h,t,s){const x=HX*w,y=HY*h,U=h,[fy,rx]=circle(c,w,h,t,s,1);motes(c,w,h,t,s,fy,rx);
+  const q=clamp((t-LEN*.78)/(LEN*.22));if(q>0){const a=s*q;glow(c,x,y,U*.15,'170,110,255',.3*a);stamp(c,'spiral',VIO,x,y-U*.03,U*.2*(.5+.5*q),a*.8,t*1.1);stamp(c,'spiral','230,200,255',x,y-U*.03,U*.11*(.5+.5*q),a*.6,-t*1.9)}}
+
+// ---------- leatherworking ----------
+const TAN='219,184,133';
+const SEAM_N=13;
+function seamPt(i,x,y,U,mode){ // today: a wobbly sine seam across the hands; floor: the same along the ground; arc: a horseshoe round the front of the feet
+  const k=Math.floor(i),u=i/(SEAM_N-1),j1=(hash(k*7+80)-.5)*.014*U*.6,j2=(hash(k*11+81)-.5)*.014*U,a=u*2*PI+hash(77)*2*PI;
+  if(mode==='arc'){const g=PI*(1.05-u*1.1);return[x+cos(g)*U*.27+j1,(FY+.04)*U+sin(g)*U*.06+j2*.4,Math.atan2(-U*.06*cos(g),U*.27*sin(g))]}
+  const fl=mode==='floor';return[x+(u-.5)*U*(fl?.56:.5)+j1,(fl?(FY+.045)*U:y+U*.01)+sin(a)*.018*U*(fl?.55:1)+j2*(fl?.5:1),Math.atan2(cos(a)*.018*4*PI*(fl?.4:1),1)]}
+function thump(age,s,U,x,y){if(age<0||age>.7)return;const q=age/.7;stamp(c0,'ping','224,160,89',x,y+U*.1,U*(.1+q*.34),Math.min(1,(1-q)*s*1.6),0,.35);
+  if(age<.14){const f=1-age/.14;stamp(c0,'burst','255,220,160',x,y+U*.01,U*(.14*f+.02),s*f,0)}}
+function scraps(age,s,U,x,y,seed){if(age<0||age>.8)return;const q=age/.8;for(let i=0;i<5;i++){const a=-PI/2+(hash(i+seed)-.5)*2,v=U*(.14+.12*hash(i*3+seed))*q*1.2;
+  stamp(c0,'streak','235,186,115',x+cos(a)*v,y+U*.02+sin(a)*v+q*q*U*.16,U*.08,s*(1-q)*1.4,-(a+q*8*(hash(i+seed)>.5?1:-1)))}}
+function dust(age,s,U,x,y){if(age<0||age>1.3)return;const q=age/1.3,al=s*Math.pow(1-q,.9)*1.4;for(let i=0;i<8;i++){const k=i%2?-1:1,j=Math.floor(i/2);
+  stamp(c0,i%2?'fog1':'fog0','219,184,133',x+k*U*(.07+q*(.12+.05*j)),y+U*.085-sin(q*PI)*U*.03-j*U*.008,U*(.24+q*.24)*(.85+.3*hash(i)),al*(1-j*.15),hash(i)*2*PI+q*k,.55)}}
+let c0;
+function leather(c,w,h,t,s,mode){c0=c;const x=HX*w,y=HY*h,U=h,span=LEN*.78,prog=clamp(t/span),shown=Math.floor(prog*SEAM_N);
+  const gy=mode==='today'?y:(FY+.045)*h; // where the thumps land
+  glow(c,x,mode==='today'?y:gy,U*(mode==='today'?.2:.16),'200,128,61',.2*s);
+  for(let i=0;i<shown;i++){const[sx,sy,sl]=seamPt(i,x,y,U,mode),pop=1+(1-clamp((prog*SEAM_N-i)*2))*.5;
+    stamp(c,'stitch','255,230,178',sx,sy,U*.09*pop,s*1.1,(mode==='arc'?sl+(hash(i+5)-.5)*.1:.75-Math.max(-.3,Math.min(.3,sl*.7))-(hash(i+5)-.5)*.1))}
+  if(prog<1&&shown>0){const[sx,sy,sl]=seamPt(Math.min(SEAM_N-1,prog*SEAM_N),x,y,U,mode);stamp(c,'star','255,240,200',sx+U*.01,sy-U*.012,U*.08,s*.95,t*3);glow(c,sx,sy,U*.08,'255,220,150',s*.7)}
+  const pt=t-span;if(pt>0&&pt<.35){const q=pt/.35;stamp(c,'oflare','255,230,170',x,(mode==='today'?y:gy)+U*.01,U*.4*(.6+q*.4),s*(1-q)*.9,0,.35)}
+  const per=span/SEAM_N*4,kk=Math.floor(t/per);
+  for(let b=Math.max(0,kk-2);b<=kk;b++){if(b*per<span){const age=t-b*per;
+    // each thump lands where its stitch is: today at the middle of the seam, A and B at the seam's own spot
+    let tx=x,ty=mode==='today'?y:gy-U*.01;
+    if(mode==='arc'){const[px,py]=seamPt(Math.min(SEAM_N-1,b*4+3),x,y,U,'arc');tx=px;ty=py-U*.01}
+    thump(age,s*.9,U,tx,ty);scraps(age,s,U,tx,ty,b*11+90);dust(age,s,U,tx,ty)}}}
+
+// ---------- leatherworking B, improved: stitches that read as thread, a bigger shape, a quieter floor ----------
+function seam2(i,N,o,x,U){const u=i/(N-1),k=Math.floor(i),j=(hash(k*7+80)-.5)*.01*U;let g,px,py,tg;
+  if(o.shape==='ring'){g=PI*.5+u*PI*2*.94; // from the front, round to the left... a full turn
+    px=x+cos(g)*o.R*U+j;py=(FY+.04)*U+sin(g)*o.ry*U;tg=Math.atan2(o.ry*cos(g),-o.R*sin(g));return[px,py,tg,sin(g)<0]}
+  g=PI*(1.08-u*1.16);px=x+cos(g)*o.R*U+j;py=(FY+.035)*U+sin(g)*o.ry*U;tg=Math.atan2(-o.ry*cos(g),o.R*sin(g));return[px,py,tg,false]}
+function leather2(c,w,h,t,s,o){c0=c;const x=HX*w,U=h,span=LEN*.78,prog=clamp(t/span),N=o.N,shown=Math.floor(prog*N),fx=o.fx;
+  glow(c,x,(FY+.04)*h,U*.16,'200,128,61',.16*s);
+  for(let i=0;i<shown;i++){const[sx,sy,tg,back]=seam2(i,N,o,x,U),pop=1+(1-clamp((prog*N-i)*2))*.5;
+    // cross: a dash across the seam; running: a dash along it
+    stamp(c,o.tex||'stitch','255,230,178',sx,sy,U*o.size*pop,s*(back?.55:1)*(o.a||1.5),tg+(o.cross?PI/2.6:0)+(hash(i+5)-.5)*.12,o.sq||(o.cross?.7:1))}
+  if(prog<1&&shown>0){const[sx,sy]=seam2(Math.min(N-1,prog*N),N,o,x,U);stamp(c,'star','255,240,200',sx+U*.01,sy-U*.012,U*.07,s*.95,t*3);glow(c,sx,sy,U*.07,'255,220,150',s*.6)}
+  const pt=t-span;if(pt>0&&pt<.35){const q=pt/.35;stamp(c,'oflare','255,230,170',x,(FY+.04)*h,U*.45*(.6+q*.4),s*(1-q)*.7,0,.3)}
+  const per=span/N*o.every,kk=Math.floor(t/per);
+  for(let b=Math.max(0,kk-2);b<=kk;b++){if(b*per<span){const age=t-b*per,[px,py]=seam2(Math.min(N-1,b*o.every+o.every-1),N,o,x,U);
+    thump(age,s*fx,U,px,py-U*.01);scraps2(age,s*fx,U,px,py-U*.01,b*11+90);dust2(age,s*fx,U,px,py-U*.01)}}}
+function scraps2(age,s,U,x,y,seed){if(age<0||age>.7)return;const q=age/.7;for(let i=0;i<3;i++){const a=-PI/2+(hash(i+seed)-.5)*1.6,v=U*(.08+.07*hash(i*3+seed))*q;
+  stamp(c0,'streak','235,186,115',x+cos(a)*v,y+sin(a)*v+q*q*U*.08,U*.06,s*(1-q)*1.3,-(a+q*6*(hash(i+seed)>.5?1:-1)))}}
+function dust2(age,s,U,x,y){if(age<0||age>1.1)return;const q=age/1.1,al=s*Math.pow(1-q,.9)*.9;for(let i=0;i<4;i++){const k=i%2?-1:1;
+  stamp(c0,i%2?'fog1':'fog0','219,184,133',x+k*U*(.04+q*.1),y+U*.05-sin(q*PI)*U*.02,U*(.16+q*.16)*(.85+.3*hash(i)),al,hash(i)*2*PI+q*k,.55)}}
+const LOOKSET=[
+ {name:'Tailoring',cols:[
+  {name:'Today',note:'Ribbons rise and the stitch line is sewn across the hands.',draw:tailorToday},
+  {name:'A: the hem',note:'The stitch line is sewn along the floor in front of the feet. The ribbons rise in two columns, one at each side. The center is empty.',draw:tailorA},
+  {name:'B: the orbit',note:'The ribbons circle the character at hip height, and the stitches are sewn round the same ring, dimmer on the far side.',draw:tailorB}]},
+ {name:'Alchemy',cols:[
+  {name:'Today',note:'Two spirals and bubbles over the hands, the fog on the floor.',draw:alchToday},
+  {name:'A: swirl on the floor',note:'The spirals lie flat and turn inside the fog. Bubbles rise from the fog at both sides, none through the middle.',draw:alchA},
+  {name:'B: swirls at the sides',note:'A small spiral hovers at each side at chest height. The fog and the bubbles stay low and wide.',draw:alchB}]},
+ {name:'Enchanting',cols:[
+  {name:'Today',note:'The rune circle on the floor, with the spirals and a soft core over the hands.',draw:enchToday},
+  {name:'A: a second ring',note:'No spirals. A thin ring of runes turns round the character at chest height, over the floor circle.',draw:enchA},
+  {name:'B: gather at the end',note:'Only the circle and the rising motes while the craft runs. The spirals build over the hands in the last fifth of it.',draw:enchB}]},
+ {name:'Leatherworking',cols:[
+  {name:'Today',note:'The seam, the needle and the thumps are all over the hands.',draw:(c,w,h,t,s)=>leather(c,w,h,t,s,'today')},
+  {name:'A: seam on the floor',note:'The same seam, sewn along the ground in front of the feet. The thumps, scraps and dust land there.',draw:(c,w,h,t,s)=>leather(c,w,h,t,s,'floor')},
+  {name:'B: a horseshoe',note:'The seam curves round the front of the feet, left to right. Each thump, with its scraps and dust, lands on its own stitch.',draw:(c,w,h,t,s)=>leather(c,w,h,t,s,'arc')}]}
+,
+ {name:'Leatherworking B, improved',cols:[
+  {name:'1: wider, cross stitches',note:'A bigger horseshoe. Each stitch is a short dash across the seam, with room between them. The thumps, scraps and dust are about half as big.',draw:(c,w,h,t,s)=>leather2(c,w,h,t,s,{shape:'arc',R:.34,ry:.095,N:14,size:.085,cross:true,fx:.55,every:3})},
+  {name:'2: a full ring',note:'The seam goes all the way round the feet, starting at the front. The far side is dimmer. Cross stitches, quiet floor.',draw:(c,w,h,t,s)=>leather2(c,w,h,t,s,{shape:'ring',R:.3,ry:.08,N:20,size:.075,cross:true,fx:.55,every:4})},
+  {name:'3: wider, running stitch',note:'The same horseshoe as 1, but each stitch lies along the seam, like a dashed line. Spaced so they do not run together.',draw:(c,w,h,t,s)=>leather2(c,w,h,t,s,{shape:'arc',R:.34,ry:.095,N:14,size:.1,cross:false,fx:.55,every:3})}]},
+ {name:'Leatherworking 1, nicer stitches',cols:[
+  {name:'a: twisted thread',note:'A thicker thread with a twist, lit along its top, and a small glint at each needle hole.',draw:(c,w,h,t,s)=>leather2(c,w,h,t,s,{shape:'arc',R:.34,ry:.095,N:14,size:.1,cross:true,fx:.55,every:3,tex:'stitch2',a:1.1,sq:1})},
+  {name:'b: slack thread',note:'The thread sags a little between its two holes, lit along its top.',draw:(c,w,h,t,s)=>leather2(c,w,h,t,s,{shape:'arc',R:.34,ry:.095,N:14,size:.1,cross:true,fx:.55,every:3,tex:'stitch3',a:1.1,sq:1})},
+  {name:'c: cross stitch',note:'Each stitch is a small X with a knot in the middle, the way a saddle seam looks.',draw:(c,w,h,t,s)=>leather2(c,w,h,t,s,{shape:'arc',R:.34,ry:.095,N:12,size:.075,cross:false,fx:.55,every:3,tex:'stitch4',a:1.1,sq:1})}]}
+];
+// ---------- leatherworking, fresh ideas: nothing sewn across the middle, no seam to read as a line ----------
+const AMB='255,170,90';
+// P: punch and tap. An awl taps holes into the floor leather, one after another, each with a small ripple. The holes stay.
+function leatherP(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h,span=LEN*.78,M=18,per=span/M;
+  glow(c,x,fy,U*.2,'200,128,61',.16*s);
+  const pos=b=>{const a=PI*(.04+.92*hash(b*3+1)),r=.08+.24*hash(b*5+2);return[x+cos(a+PI)*r*U*1.15,fy+sin(a)*r*U*.3]};
+  const n=Math.min(M,Math.floor(t/per)+1);
+  for(let b=0;b<n;b++){const age=t-b*per,[px,py]=pos(b);
+    stamp(c,'soft',AMB,px,py,U*.04,s*1.2,0,.6);stamp(c,'soft','255,220,160',px,py,U*.02,s*1.4,0,.6);
+    if(age<.6){const q=age/.6;stamp(c,'ping','255,214,150',px,py,U*(.05+q*.2),s*(1-q)*2,0,.33);if(age<.14)stamp(c,'star','255,240,200',px,py-U*.01,U*.1,s*(1-age/.14)*1.4,0)}}
+  const pt=t-span;if(pt>0&&pt<.35){const q=pt/.35;stamp(c,'oflare','255,230,170',x,fy,U*.45*(.6+q*.4),s*(1-q)*.6,0,.3)}}
+// S: straps. Four strips of hide drift round the character at knee height; a glint runs along each as it passes the front.
+function leatherS(c,w,h,t,s){const x=HX*w,U=h,cy=(FY-.07)*h,rx=U*.27,ry=U*.055,fy=(FY+.04)*h;
+  glow(c,x,fy,U*.18,'200,128,61',.16*s);
+  for(let k=0;k<4;k++){const a=t*.5+k*PI/2,px=x+cos(a)*rx,py=cy+sin(a)*ry,back=sin(a)<0,tg=Math.atan2(ry*cos(a),-rx*sin(a));
+    stamp(c,'streak','236,186,120',px,py,U*.34,s*(back?.5:1.5),tg,1);
+    if(!back&&sin(a)>.5)stamp(c,'star','255,236,190',px,py,U*.08,s*(sin(a)-.5)*3,t*2)}
+  for(let i=0;i<8;i++){const life=2.4,ph=(t/life+hash(i))%1,side=i%2?1:-1;stamp(c,'star',AMB,x+side*U*(.2+.12*hash(i+4))+sin(ph*7+i)*U*.015,fy-ph*U*.3,U*.022,s*sin(ph*PI),0)}}
+// R: a stitched patch. A tan disc fills in on the floor while small thread stitches go round its rim; no seam across the body.
+function leatherR(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h,span=LEN*.78,prog=clamp(t/span),N=26,shown=Math.floor(prog*N),R=.27,ry=.075;
+  stamp(c,'soft','200,140,80',x,fy,U*R*2.3*(.6+.4*prog),s*.26*prog,0,.3);stamp(c,'ping','226,176,112',x,fy,U*R*2.1,s*.35,0,.3);
+  const at=i=>{const g=PI*.5+i/N*PI*2;return[x+cos(g)*R*U,fy+sin(g)*ry*U,Math.atan2(ry*cos(g),-R*sin(g)),sin(g)<0]};
+  for(let i=0;i<shown;i++){const[px,py,tg,back]=at(i);stamp(c,'stitch3','255,230,178',px,py,U*.1,s*(back?.5:1)*1.2,tg,1)}
+  if(prog<1&&shown>0){const[nx,ny]=at(Math.min(N-1,prog*N));stamp(c,'star','255,240,200',nx,ny-U*.01,U*.07,s*.95,t*3);glow(c,nx,ny,U*.07,'255,220,150',s*.6)}
+  const pt=t-span;if(pt>0&&pt<.35){const q=pt/.35;stamp(c,'ping','255,230,170',x,fy,U*R*2.2*(.8+q*.5),s*(1-q)*.8,0,.3)}}
+// E: the workshop. A warm pool on the floor beats slowly like a hammer; embers rise at the two sides, none through the middle.
+function leatherE(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h,br=.85+.15*sin(t*1.6);
+  glow(c,x,fy,U*.34,'210,120,50',.4*s*br);
+  const beat=(t*1.1)%1;stamp(c,'ping','240,170,100',x,fy,U*(.14+beat*.36),s*(1-beat)*1.2,0,.3);
+  for(let i=0;i<12;i++){const life=2.6,ph=(t/life+hash(i))%1,side=i%2?1:-1,cyc=Math.floor(t/life+hash(i));
+    stamp(c,'star',AMB,x+side*U*(.14+.16*hash(i*3+cyc))+sin(ph*8+i)*U*.015,fy-ph*U*.34,U*(.035+.02*hash(i+9)),s*sin(ph*PI)*1.6,0)}}
+// the alchemy swirl: how the game drew it (the flattened box turned, so it wobbles as a tall ellipse) against flat on the floor
+function alchFlat(ground){return(c,w,h,t,s)=>{const x=HX*w,U=h,fy=(FY+.03)*h;fogFloor(c,w,h,t,s);
+  stamp(c,'spiral','150,240,106',x,fy,U*.2,s*.6,t*1.2,.3,ground);stamp(c,'spiral','200,255,170',x,fy,U*.12,s*.45,-t*1.9,.3,ground);glow(c,x,fy,U*.13,'140,240,106',.25*s*(.8+.2*sin(t*5)))}}
+LOOKSET.push({name:'Alchemy, the turning swirl',cols:[
+  {name:'Before: as the game drew it',note:'The flattened picture is turned, so the swirl wobbles as a tall, thin ellipse.',draw:alchFlat(false)},
+  {name:'Now: flat on the floor',note:'The picture is turned first and flattened after, so the swirl lies on the ground and spins like a record.',draw:alchFlat(true)}]});
+LOOKSET.push({name:'Leatherworking, fresh ideas',cols:[
+  {name:'P: punch and tap',note:'An awl taps holes into the floor leather in front of the character, one after another, each with a small ripple. The holes stay lit.',draw:leatherP},
+  {name:'S: straps',note:'Four strips of hide drift round the character at knee height. A glint runs along each as it passes the front.',draw:leatherS},
+  {name:'R: stitched patch',note:'A tan disc fills in on the floor while small stitches go round its rim, dimmer on the far side. Nothing crosses the body.',draw:leatherR},
+  {name:'E: the workshop',note:'A warm pool beats slowly on the floor like a hammer, with embers rising at both sides. Nothing sewn, nothing in the middle.',draw:leatherE}]});
+const rows=$('rows'),tiles=[];
+LOOKSET.forEach(L=>{const h2=document.createElement('h2');h2.textContent=L.name;rows.appendChild(h2);const g=document.createElement('div');g.className='grid';rows.appendChild(g);
+  L.cols.forEach(C=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<h3>${C.name}</h3><div class="tile"><canvas></canvas><div class="zone"></div><span class="cnt"></span></div><p>${C.note}</p>`;g.appendChild(d);
+    tiles.push({cv:d.querySelector('canvas'),cnt:d.querySelector('.cnt'),draw:C.draw})})});
+let t0=performance.now(),scrub=null;
+$('play').onclick=()=>{t0=performance.now();$('scrub').value=0;scrub=null;$('scrubv').textContent='play'};
+$('scrub').oninput=()=>{const v=+$('scrub').value;scrub=v?v/10:null;$('scrubv').textContent=v?(v/10).toFixed(1)+' s':'play'};
+$('str').oninput=()=>$('strv').textContent=$('str').value+'%';
+$('zones').onchange=()=>document.body.classList.toggle('zones',$('zones').checked);
+function frame(now){const t=scrub!=null?scrub:((now-t0)/1000)%(LEN+1.6),s=$('str').value/100;
+  tiles.forEach(T=>{const cv=T.cv,r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+    const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.save();c.scale(dpr,dpr);c.globalCompositeOperation='lighter';
+    const ramp=clamp(t/.9),fade=t>LEN?clamp(1-(t-LEN)/.9):1;COUNT=0;T.draw(c,r.width,r.height,Math.min(t,LEN),ramp*fade*s);c.restore();T.cnt.textContent=COUNT+' pieces'});
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body></html>
