@@ -1665,6 +1665,28 @@ local function IsWindow(frame, name)
 end
 ns.IsWindow = IsWindow -- (the frame guesser: FrameGuess.lua)
 
+-- The regular rescan (BuildManagedListStep, every few seconds) walks every child of UIParent
+-- twice and the minimap's children and parts, and nearly every look finds a frame it already
+-- has: 58% of the scan, one tick of up to 10 ms every 5 s (ownsync run qe33b, 2026-12-23).
+-- A walk is made only when what it reads has moved since its last one: the count of children,
+-- the frames we hold (ns.managedVersion), and the rows that decide what it adds (keys a and b
+-- below), and every twelfth round (a minute) whatever. The whole scan (ns.BuildManagedList)
+-- always walks. ns.perfOld.scanGate: every round, as before. Fix card
+-- Tools/audits/2026-12-23-rescan-gate.md. (On ns: this file is at Lua's 200-local cap.)
+ns.scanGate = { top = {}, addon = {}, minimap = {} }
+function ns.ScanWalkDue(kind, a, b)
+	if not ns.scanRound or (ns.perfOld and ns.perfOld.scanGate) then return true end
+	local gate = ns.scanGate[kind]
+	local version = ns.managedVersion or 0
+	if gate.a == a and gate.b == b and gate.version == version and (gate.skips or 0) < 11 then
+		gate.skips = (gate.skips or 0) + 1
+		if ns.profiling then ns.ProfileCount("scan walk skipped: " .. kind) end
+		return false
+	end
+	gate.a, gate.b, gate.version, gate.skips = a, b, version, 0
+	return true
+end
+
 local function ScanTopLevelFrames()
 	-- (The look over every top-level frame is only for the game's damage
 	-- meter and swing timer, found by name: neither page on, it's skipped.
@@ -1677,7 +1699,7 @@ local function ScanTopLevelFrames()
 	-- perf partsplit q18bb, 2026-12-18. ns.perfOld.scanKids: a new table, as before. Fix card
 	-- 2026-12-18-scan-top-list.md.)
 	local kids, count = seen.none, 0
-	if anyAuto then
+	if anyAuto and ns.ScanWalkDue("top", UIParent:GetNumChildren(), 1) then
 		if ns.perfOld and ns.perfOld.scanKids then
 			kids = { UIParent:GetChildren() }
 			count = #kids
@@ -1742,13 +1764,21 @@ local function ScanAddonFrames()
 	-- ns.perfOld.scanKids: a fresh table for each row, as before. Fix card 2026-12-18-scan-kids-list.md.)
 	local kids, count
 	local oldWay = ns.perfOld and ns.perfOld.scanKids
+	-- (Which addons' walks are on, as one number: a row switched, an addon loaded, moves it.)
+	local sig = 0
+	for i, known in ipairs(ns.ADDON_FRAMES) do
+		if (known.match or known.patterns) and known.loaded and ns.IsAddonFramesOn(known.key) then
+			sig = (sig * 31 + i) % 2147483647
+		end
+	end
+	local walkDue = sig ~= 0 and ns.ScanWalkDue("addon", UIParent:GetNumChildren(), sig)
 	for _, known in ipairs(ns.ADDON_FRAMES) do
 		if known.loaded and ns.IsAddonFramesOn(known.key) then
 			local group = "addon:" .. known.key
 			for _, name in ipairs(known.names or {}) do
 				AddFrame(_G[name], group)
 			end
-			if known.match or known.patterns then
+			if walkDue and (known.match or known.patterns) then
 				if oldWay then
 					kids = { UIParent:GetChildren() }
 					count = #kids
@@ -2103,9 +2133,9 @@ do
 	local coordsFound -- (the coordinates' frame once found: not looked for again while it's faded)
 	function ns.FindMinimapHeader()
 		-- (None of the minimap's parts handled, its page off: nothing to find.)
-		local any = false
-		for _, group in ipairs(HEADER_GROUPS) do
-			if GroupHandled(group) then any = true break end
+		local any, bits = false, 0
+		for i, group in ipairs(HEADER_GROUPS) do
+			if GroupHandled(group) then any = true bits = bits + 2 ^ i end
 		end
 		if not any then return end
 		local cluster = type(_G.MinimapCluster) == "table" and _G.MinimapCluster or nil
@@ -2115,6 +2145,13 @@ do
 		if leftAlone.MinimapCluster then
 			cluster = nil
 		end
+		-- (The whole look, children of the minimap and the cluster included, only when the count of
+		-- either moved or a row that decides what it adds did: see ns.ScanWalkDue.)
+		bits = bits + (leftAlone.MinimapCluster and 256 or 0) + (leftAlone.Minimap and 512 or 0)
+		local mapKids = type(Minimap) == "table" and Minimap.GetNumChildren and Minimap:GetNumChildren() or 0
+		local clusterKids = type(_G.MinimapCluster) == "table" and _G.MinimapCluster.GetNumChildren
+			and _G.MinimapCluster:GetNumChildren() or 0
+		if not ns.ScanWalkDue("minimap", mapKids * 65536 + clusterKids, bits) then return end
 		local bar = (cluster and cluster.ZoneTextButton) or (not leftAlone.MinimapCluster and _G.MinimapZoneTextButton)
 		if type(bar) == "table" then
 			AddHeaderArt(bar.StateTexture, bar)
@@ -2354,6 +2391,7 @@ local scanners = {}
 -- Safe to call repeatedly: frames already managed are skipped, and frames
 -- created after login get picked up on a later call.
 function ns.BuildManagedList()
+	ns.scanRound = nil -- (the whole scan: every walk, whatever ns.ScanWalkDue says)
 	for group, names in pairs(FRAME_GROUPS) do
 		for _, name in ipairs(names) do
 			AddFrame(_G[name], group)
@@ -2402,9 +2440,15 @@ do
 	-- microseconds, "scan part runs: <part>" how many times it ran. Names cached.)
 	local usName, runsName = {}, {}
 	function ns.BuildManagedListStep()
-		if not ns.profiling then return StepOnce() end
+		ns.scanRound = true -- (a stepped round: ns.ScanWalkDue may skip a walk)
+		if not ns.profiling then
+			local finished = StepOnce()
+			ns.scanRound = nil
+			return finished
+		end
 		local started = debugprofilestop()
 		local done = StepOnce()
+		ns.scanRound = nil
 		local ms = debugprofilestop() - started
 		if ns.ProfileCount then
 			local key = part or "?"
