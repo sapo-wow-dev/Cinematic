@@ -42,4 +42,4 @@ Date: 2026-12-23. Runs: 12 (budget 3), 6 wasted. Ledger: Tools/tests/frame-shado
 
 ## Cause
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
-cause:
+cause: test-bug
