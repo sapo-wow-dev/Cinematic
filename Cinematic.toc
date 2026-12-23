@@ -311,6 +311,7 @@ Profiles\Backups.lua
 UI\DemoEye.lua
 Profiles\Welcome.lua
 Conflicts.lua
+UI\AddonsPage.lua
 Profiles\ShowMe.lua
 Profiles\Layouts.lua
 Camera\CameraScriptsPage.lua

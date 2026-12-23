@@ -256,17 +256,20 @@ end
 -- A hub's line clicked again opens its first page (2026-12-06, the user:
 -- Addons > Loaded, then Addons clicked, and Loaded stayed). Control: the
 -- line's PostClick hook off (ns.testNoLinePage), the old bug (Loaded stays).
--- (Addons: Interface > Addons since 2026-12-09, a band's line; it opens the
--- band's page, Addons, as the hub's line opened General.)
-local addons = ns.TestLineCategory("UI Manager/Addons")
-local loadedKey = ns.TestLineOf("UI Manager", "Advanced Frames")
+-- (Interface > Addons since 2026-12-09, a band's line; since 2026-12-23 one page, the Addons
+-- page, a plain line: the same checks on Interface > Nameplates and its Names line, and
+-- the Addons line is a plain one.)
+local addons = ns.TestLineCategory("UI Manager/Nameplates")
+local loadedKey = ns.TestLineOf("UI Manager", "Nameplate Names")
 local loaded = loadedKey and ns.TestLineCategory(loadedKey)
-Check("Interface > Addons and its Loaded line", addons and loaded, loadedKey)
+Check("Interface > Nameplates and its Names line", addons and loaded, loadedKey)
+Check("Interface > Addons is one plain line", ns.TestLineCategory("UI Manager/Advanced Frames") ~= nil
+	and ns.TestLineCategory("UI Manager/Addons") == nil, ns.TestLineOf("UI Manager", "Advanced Frames"))
 local function Shown()
 	local path = ns.TestHubPath("UI Manager") or {}
 	return path[#path]
 end
-local general, loadedName = ns.L["Addons"], ns.L["Loaded"]
+local general, loadedName = ns.L["Nameplates"], ns.L["Names"]
 -- (A line under folded ones isn't drawn, so no click lands: each line over
 -- it clicked open first, top down, as a player would. Missed clicks counted.)
 local missed = 0

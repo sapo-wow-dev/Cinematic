@@ -449,17 +449,7 @@ end
 -- its code data), "nodata" (we have not read it). Cost: one pass over the addon list per refresh.
 function SL.Installed()
 	if SL.entriesOverride then return SL.entriesOverride end
-	local out = {}
-	local GetNum = C_AddOns and C_AddOns.GetNumAddOns or _G.GetNumAddOns
-	local GetInfo = C_AddOns and C_AddOns.GetAddOnInfo or _G.GetAddOnInfo
-	local okN, count = pcall(GetNum)
-	for i = 1, (okN and type(count) == "number" and count or 0) do
-		local name = GetInfo(i)
-		if type(name) == "string" and not name:find("^Cinematic") and not name:find("^Blizzard_") then
-			out[#out + 1] = { name = name, loaded = ns.AddOnLoaded(name) and true or false }
-		end
-	end
-	return out
+	return ns.AddonsPage.Installed() -- (the page's own list: it ships, this file is the dev copy's)
 end
 
 function SL.KindOf(name)

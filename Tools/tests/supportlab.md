@@ -94,3 +94,12 @@
 ## Run 22 (qb6e4): 4 pass, 0 errors; 5 shots opened
 - Compare, Result and Proof read as rounded cards with a tinted pill each (Missed, Ask, Leave); six rows plus Try / Add support fit with no overlap. Ask is unchanged.
 - Left: the summary line above the rows is still plain text; "Choose" / "Leave alone" repeats what the pill says.
+
+## Before run 23: the Addons page ships and the old pages go
+- Changed: the Addons page moved to UI/AddonsPage.lua (player TOC); Interface > Addons is one plain line (Advanced Frames, label Addons); Loaded, Find frames, Not running, Support files, Scan frames, Custom Support, Links and Conflicts have no line or card (tabOf it), opened from a "More" row under the list, "Find frames" on top, "< Addons" back on the parts of its own canvas; old names and "Addons" still open them.
+- Unknown: does each hidden part open and draw (the same panels as before, built lazily)? Does "< Addons" show on them and bring the list back? Do the three pages of their own (Custom Support, Links, Conflicts) open with no way back but the left list? Does the More row sit clear of the list and of the empty-state lines?
+- Covers: new `parts` step (verdicts + a shot of every part); the `manager` step's list shots now show the More row and the Find frames button.
+
+## Run 23 (qe9b4): 26 pass, 0 errors; 15 shots opened
+- Every old part opens by its name and draws: Find frames, Scan frames, Support files, All frames and Not running with "< Addons", Custom Support, Links and Conflicts as pages of their own. "< Addons" and the left list's one Addons line bring the list back. The More row sits clear of short lists and both empty states; Find frames is the one gold button.
+- Left: Custom Support, Links and Conflicts have no back button, only the left list. The nine detail shots (details, suite, unread) are unchanged code, not reopened.

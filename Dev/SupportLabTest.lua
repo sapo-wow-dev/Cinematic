@@ -1,4 +1,4 @@
--- /cine debug supportlab (the kit test); the Addons part: Dev/AddonsPage.lua; the window is Options > Addons > Support Lab (Tools/addon-support-2-plan.md).
+-- /cine debug supportlab (the kit test); the Addons part: UI/AddonsPage.lua; the window is Options > Addons > Support Lab (Tools/addon-support-2-plan.md).
 -- Hands off; reads the UI, writes to no other addon's frame (Try isn't pressed).
 --   1 rebuild  every supported addon that is loaded: Learn it, compare with our
 --              hand-written support, log the score and every gap
@@ -181,7 +181,39 @@ ns.TestKit.Define({
 			end
 			SL.Clear()
 		end },
-		-- The one Addons page (Dev/AddonsPage.lua): the list, then an addon of each kind that is here.
+		-- The older parts of the Addons page (2026-12-23): each opens by its name, "< Addons" comes back.
+		{ key = "parts", title = "the older parts open by name, back to the Addons page", run = function(r)
+			local AP = ns.AddonsPage
+			local function Up() local p = AP.Panel() return p and p:IsVisible() end
+			AP.SetFilter("loaded", "all", "")
+			AP.Show()
+			Wait(r, Up, 10)
+			r:Verdict(Up() == true, "the Addons page is up")
+			r:Verdict(not (AP.backButton and AP.backButton:IsVisible()), "the Addons page itself shows no back button")
+			r:Shot("addons page with its More row", { behind = AP.Panel() })
+			-- (the ones on the same canvas: a part with the "< Addons" button; the others are pages of their own)
+			for _, name in ipairs({ "Addon Find Frames", "Addon Scan Frames", "Addon Support Files", "Addon Loaded", "Addon Not Running" }) do
+				ns.ShowHubPage(name)
+				r:Sleep(0.6)
+				local back = AP.backButton
+				r:Verdict(back ~= nil and back:IsVisible(), name .. ": opens with < Addons")
+				r:Shot(name .. " part", { behind = back and back:GetParent() })
+				if back then back:Click() end
+				r:Sleep(0.4)
+				r:Verdict(Up() == true, name .. ": < Addons is back on the list")
+			end
+			for _, name in ipairs({ "Addon Support", "Addon Links", "Addon Conflicts" }) do
+				ns.ShowHubPage(name)
+				r:Sleep(0.6)
+				local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+				r:Verdict(shown ~= nil and not Up(), name .. ": opens its own page (" .. tostring(shown) .. ")")
+				r:Shot(name .. " page")
+			end
+			ns.ShowHubPage("Advanced Frames")
+			r:Sleep(0.5)
+			r:Verdict(Up() == true, "the Addons line brings the list back")
+		end },
+		-- The one Addons page (UI/AddonsPage.lua): the list, then an addon of each kind that is here.
 		{ key = "manager", title = "the one Addons page: list and details", run = function(r)
 			local AP = ns.AddonsPage
 			local function Up() local p = AP.Panel() return p and p:IsVisible() end

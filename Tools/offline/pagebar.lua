@@ -80,7 +80,9 @@ if bar then
 		else
 			flat[#flat + 1] = item
 		end
-		if item.page == "Advanced Frames" then note = item.page end
+		-- (Since 2026-12-23 Advanced Frames is the Addons page, a plain page: the note was a line
+		-- that opened it from another page's list, in no band's items.)
+		if item.page == "Advanced Frames" and item[1] ~= ns.L["Addons"] then note = item.page end
 	end
 	for _, item in ipairs(flat) do
 		pages = pages + 1

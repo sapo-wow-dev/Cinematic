@@ -5198,7 +5198,7 @@ do
 			-- Ids kept. Advanced Frames' own icons (canvas.hubTabs) listed too:
 			-- an icon not listed goes to Info.)
 			groups = { order = { "Combat", "Nameplates", "Info", "Addons" }, other = "Info",
-				["Advanced Frames"] = "Addons", ["Addon Find Frames"] = "Addons", ["Addon Scan Frames"] = "Addons", ["Addon Manager"] = "Addons", ["Addon Not Running"] = "Addons",
+				["Advanced Frames"] = "Addons", ["Addon Find Frames"] = "Addons", ["Addon Scan Frames"] = "Addons", ["Addon Loaded"] = "Addons", ["Addon Not Running"] = "Addons",
 				["Addon Support Files"] = "Addons", ["Addon Support"] = "Addons", ["Addon Links"] = "Addons",
 				["Addon Conflicts"] = "Addons",
 				["HUD:hud"] = false, ["HUD:units"] = "Combat", ["HUD:prd"] = "Combat", ["HUD:party"] = "Combat", ["HUD:bars"] = "Combat",
@@ -5318,10 +5318,12 @@ do
 			-- end, only with one of its addons loaded; Links: FrameLinks.lua, every
 			-- frame's Addon Reveal Link tab; Conflicts: Conflicts.lua, only with an
 			-- addon that has rows loaded.)
-			{ "Advanced Frames", "Interface\\Icons\\INV_Misc_Gear_01", label = "Loaded", section = "Addons" },
-			{ "Addon Support", "Interface\\Icons\\INV_Misc_Gear_02", label = "Custom Support", section = "Addons" },
-			{ "Addon Links", "Interface\\Icons\\INV_Misc_Gear_08", label = "Links", section = "Addons" },
-			{ "Addon Conflicts", "Interface\\Icons\\Ability_Warrior_Disarm", label = "Conflicts", section = "Addons" },
+			-- (One page since 2026-12-23: Addons, UI/AddonsPage.lua, its list and a page per addon.
+			-- Custom Support, Links and Conflicts are its tabOf: no line, opened from it by name.)
+			{ "Advanced Frames", "Interface\\Icons\\INV_Misc_Gear_01", label = "Addons", section = "Addons" },
+			{ "Addon Support", "Interface\\Icons\\INV_Misc_Gear_02", label = "Custom Support", section = "Addons", tabOf = "Advanced Frames" },
+			{ "Addon Links", "Interface\\Icons\\INV_Misc_Gear_08", label = "Links", section = "Addons", tabOf = "Advanced Frames" },
+			{ "Addon Conflicts", "Interface\\Icons\\Ability_Warrior_Disarm", label = "Conflicts", section = "Addons", tabOf = "Advanced Frames" },
 		} },
 		-- (master: Enable Cameras; its pages with no switch of their own show Off with it)
 		{ name = "Camera", master = "cameraModes", colors = { Cameras = { 0.35, 0.6, 0.9 }, ["Special Cams"] = { 0.55, 0.45, 0.9 } },
@@ -21309,7 +21311,7 @@ do
 	-- (Loaded's own parts, its canvas.hubTabs: chips on the Loaded card, no
 	-- cards, as in the Addons hub before it was the Interface hub's band,
 	-- 2026-12-09. Icons there, lines in the left list.)
-	local CHIP_ONLY = { ["Addon Find Frames"] = true, ["Addon Scan Frames"] = true, ["Addon Manager"] = true, ["Addon Not Running"] = true, ["Addon Support Files"] = true }
+	local CHIP_ONLY = { ["Addon Find Frames"] = true, ["Addon Scan Frames"] = true, ["Addon Loaded"] = true, ["Addon Not Running"] = true, ["Addon Support Files"] = true }
 	function ns.HubCardPages(hubName)
 		if hubName ~= "UI Manager" then return ns.HubPageStates(hubName) end
 		local icons, label = ns.HubOverview(hubName)
@@ -25565,7 +25567,7 @@ function PageMakers.CreateExtrasPanel()
 	local tab = 1 -- (the part shown: 1 Loaded, 2 Find frames, 3 Not running, 4 Support files)
 	local supportPanel -- (the Support files part's: FrameLinks.lua)
 	local scanPanel -- (the Scan frames part's: UI/FrameScan.lua)
-	local managerPanel -- (the Addons manager part's, dev copy only: Dev/AddonsPage.lua)
+	local managerPanel, backBtn -- (the Addons manager part's: UI/AddonsPage.lua; the "< Addons" button on the other parts)
 	-- (The Find frames part's parts, made further down.)
 	local smart, foundHead, noneFound
 	local foundRows, foundCount = {}, 0
@@ -25592,15 +25594,28 @@ function PageMakers.CreateExtrasPanel()
 		{ name = "Addon Support Files", icon = "Interface\\Icons\\INV_Scroll_04", label = "Support files" },
 		{ name = "Addon Scan Frames", icon = "Interface\\Icons\\INV_Misc_Spyglass_02", label = "Scan frames" },
 	}
-	local managerTab -- (the one-page Addons manager's part, dev copy only: Dev/AddonsPage.lua)
+	local managerTab -- (the one-page Addons manager's part: UI/AddonsPage.lua)
 	if ns.BuildAddonsPanel then
-		PARTS[#PARTS + 1] = { name = "Addon Manager", icon = "Interface\\Icons\\INV_Misc_Note_01", label = "Addons" }
+		PARTS[#PARTS + 1] = { name = "Advanced Frames", icon = "Interface\\Icons\\INV_Misc_Note_01", label = "Addons" }
 		managerTab = #PARTS
+		tab = managerTab
 	end
 	canvas.hubTabs = {}
-	for i, part in ipairs(PARTS) do
-		canvas.hubTabs[i] = { name = part.name, icon = part.icon, label = part.label, own = i > 1 or nil,
-			onSelect = function() ShowPart(i) end }
+	if managerTab then
+		PARTS[1].name = "Addon Loaded" -- (the old Loaded grid: "Advanced Frames" is the manager now)
+		canvas.hubTabs[1] = { name = PARTS[managerTab].name, icon = PARTS[managerTab].icon, label = "Addons",
+			onSelect = function() ShowPart(managerTab) end }
+		for i, part in ipairs(PARTS) do
+			if i ~= managerTab then
+				canvas.hubTabs[#canvas.hubTabs + 1] = { name = part.name, icon = part.icon, label = part.label,
+					own = true, tabOf = "Advanced Frames", onSelect = function() ShowPart(i) end }
+			end
+		end
+	else
+		for i, part in ipairs(PARTS) do
+			canvas.hubTabs[i] = { name = part.name, icon = part.icon, label = part.label, own = i > 1 or nil,
+				onSelect = function() ShowPart(i) end }
+		end
 	end
 	-- (A part picked from inside the page (the settings search, /cine find):
 	-- its icon picked, which shows it.)
@@ -25868,6 +25883,15 @@ function PageMakers.CreateExtrasPanel()
 			region:Hide()
 		end
 		if managerPanel then managerPanel:Hide() end
+		-- (Any part but the manager: a way back to it first.)
+		if managerPanel then
+			if not backBtn then
+				backBtn = ns.AddonsPage.BackButton(box, function() ns.ShowHubPage("Advanced Frames") end)
+				ns.AddonsPage.backButton = backBtn -- (the tests click it)
+			end
+			backBtn:Hide()
+			if tab ~= managerTab then Place(backBtn, 0, 34) end
+		end
 		for _, row in ipairs(foundRows) do row:Hide() end
 		for _, row in ipairs(notes) do row.frame:Hide() end
 		local function Fit()
@@ -25898,7 +25922,7 @@ function PageMakers.CreateExtrasPanel()
 			return
 		end
 
-		-- Addons manager (dev copy): Dev/AddonsPage.lua.
+		-- Addons manager: UI/AddonsPage.lua.
 		if managerTab and tab == managerTab and managerPanel then
 			Place(managerPanel, 0, managerPanel.Refresh())
 			Fit()
@@ -27288,7 +27312,8 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
 	-- General page that band's own page, ns.AddBandPages.)
-	["Addons"] = "UI Manager/Addons", ["Addons General"] = "UI Manager/Addons" }
+	-- (Its band one page since 2026-12-23, the Addons page: "Advanced Frames".)
+	["Addons"] = "Advanced Frames", ["Addons General"] = "Advanced Frames" }
 -- A settings page's canvas by its name (RegisterSubpage's), for the test
 -- commands that open and read pages (StyleSixTest.lua).
 function ns.SettingsPageCanvas(name) return subpages[name] or (ns.settingsCanvases and ns.settingsCanvases[name]) end

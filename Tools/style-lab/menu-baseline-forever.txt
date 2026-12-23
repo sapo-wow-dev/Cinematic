@@ -1,3 +1,11 @@
+Addons > Loaded: cut: Enemy targeted
+Addons > Not running: cut: 205 more
+Addons > Not running: cut: Controller Forever missing buffs
+Addons > Not running: cut: Enemy targeted
+Addons > Not running: cut: Its button prompt over what you can talk
+Addons > Not running: cut: Its flight progress bar (Show flight tim
+Addons > Not running: cut: Its proc alerts around the middle of the
+Addons > Not running: cut: On the personal resource display
 Card Vision: cut: Entering a PvP fight
 Chat > Game Messages: cut: All other system messages
 CineMode > Settings > Profiles: cut: A light touch. Your UI fades only when y
@@ -40,14 +48,6 @@ Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars
 Links: cut: Personal resource display
-Loaded > Not running: cut: 198 more
-Loaded > Not running: cut: Controller Forever missing buffs
-Loaded > Not running: cut: Enemy targeted
-Loaded > Not running: cut: Its button prompt over what you can talk
-Loaded > Not running: cut: Its flight progress bar (Show flight tim
-Loaded > Not running: cut: Its proc alerts around the middle of the
-Loaded > Not running: cut: On the personal resource display
-Loaded: cut: Enemy targeted
 Module Editor: cut: 16 more
 Module Editor: cut: Almost always
 Module Editor: cut: Between fights

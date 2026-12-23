@@ -445,20 +445,23 @@ do
 		bandOf[icon.name] = icon.band
 		if icon.band == "Addons" then lastBand = "Addons" elseif lastBand == "Addons" then afterInfo = false end
 	end
-	for _, name in ipairs({ "Advanced Frames", "Addon Links", "Addon Find Frames", "Addon Scan Frames", "Addon Not Running", "Addon Support Files" }) do
-		Check(bandOf[name] == "Addons", ("Interface: %s in the Addons band (%s)"):format(name, tostring(bandOf[name])))
-	end
-	for _, name in ipairs({ "Addon Support", "Addon Conflicts" }) do
-		Check(bandOf[name] == nil or bandOf[name] == "Addons",
-			("Interface: %s, where made, in the Addons band (%s)"):format(name, tostring(bandOf[name])))
+	-- (One page since 2026-12-23, the Addons page: the others are its tabOf, no icon and no line,
+	-- opened by name from it; the old names still open them.)
+	Check(bandOf["Advanced Frames"] == "Addons", ("Interface: Advanced Frames (the Addons page) in the Addons band (%s)"):format(tostring(bandOf["Advanced Frames"])))
+	for _, name in ipairs({ "Addon Links", "Addon Find Frames", "Addon Scan Frames", "Addon Not Running", "Addon Support Files",
+			"Addon Loaded", "Addon Support", "Addon Conflicts" }) do
+		Check(bandOf[name] == nil, ("Interface: %s has no icon or line of its own (%s)"):format(name, tostring(bandOf[name])))
+		ns.OpenOptions(name)
+		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+		Check(shown ~= nil and shown ~= "Standard Frames", ("Interface: %s still opens by its name (%s)"):format(name, tostring(shown)))
 	end
 	Check(afterInfo, "Interface: the Addons band is the last")
-	Check(ns.TestLineOf("UI Manager", "Advanced Frames") == "UI Manager/Addons/Advanced Frames",
-		"Interface: Loaded's line under Interface > Addons: " .. tostring(ns.TestLineOf("UI Manager", "Advanced Frames")))
+	Check(ns.TestLineOf("UI Manager", "Advanced Frames") == "UI Manager/Advanced Frames",
+		"Interface: the Addons page's plain line: " .. tostring(ns.TestLineOf("UI Manager", "Advanced Frames")))
 	for _, old in ipairs({ "Addons", "Addons General" }) do
 		ns.OpenOptions(old)
 		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
-		Check(shown == "UI Manager/Addons", ("%q opens Interface > Addons (%s)"):format(old, tostring(shown)))
+		Check(shown == "Advanced Frames", ("%q opens the Addons page (%s)"):format(old, tostring(shown)))
 	end
 end
 

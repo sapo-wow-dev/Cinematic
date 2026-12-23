@@ -1,14 +1,16 @@
--- Cinematic: the Addons part of the Addons hub (dev copy only for now): ONE page to
+-- Cinematic: the Addons page (Interface > Addons, shipped 2026-12-23): ONE page to
 -- manage other addons. A list of every installed addon (loaded or off) with what to do
 -- about each, and one detail view per addon with Frames, Conflicts and Links tabs.
 -- It holds no settings of its own: the Frames tab's rows are the Loaded page's rows
 -- (ns.GridRow), the Conflicts tab's picks are Conflicts.lua's, the Links tab's picks are
--- FrameLinks.lua's, and Add frames / Test open the Support Lab's screens (Learn, Result,
--- Ask, Compare, Proof: Dev/SupportLabPage.lua) on this same page, with Back to the addon.
+-- FrameLinks.lua's. The older parts (Find frames, Scan frames, Support files, All frames,
+-- Custom Support, Links, Conflicts) are buttons under the list: they open by name, with
+-- "< Addons" back. With the Support Lab (dev copy: Dev/SupportLabPage.lua) Add frames / Test
+-- open its screens (Learn, Result, Ask, Compare, Proof) on this same page.
 -- The mock: Tools/addons-page-mock.html. The plan: Tools/addon-support-2-plan.md.
--- Cost: nothing until the part is opened. The addon list is read once per refresh (the
--- Support Lab's SL.Installed); rows are a pool made once; a detail view's grid rows are
--- made the first time that addon is opened and kept.
+-- Cost: nothing until the part is opened. The addon list is read once per refresh
+-- (AP.Installed); rows are a pool made once; a detail view's grid rows are made the first
+-- time that addon is opened and kept.
 local _, ns = ...
 local AP = {}
 ns.AddonsPage = AP
@@ -72,6 +74,27 @@ function AP.LinksOf(addon)
 		end
 	end
 	return out
+end
+
+-- Every installed addon but Cinematic's own and the game's, loaded or off: { name =, loaded = }.
+-- (The Support Lab's SL.Installed adds a stand-in list for its tests.) One pass over the list.
+function AP.Installed()
+	local out = {}
+	local GetNum = C_AddOns and C_AddOns.GetNumAddOns or _G.GetNumAddOns
+	local GetInfo = C_AddOns and C_AddOns.GetAddOnInfo or _G.GetAddOnInfo
+	local okN, count = pcall(GetNum)
+	for i = 1, (okN and type(count) == "number" and count or 0) do
+		local name = GetInfo(i)
+		if type(name) == "string" and not name:find("^Cinematic") and not name:find("^Blizzard_") then
+			out[#out + 1] = { name = name, loaded = ns.AddOnLoaded(name) and true or false }
+		end
+	end
+	return out
+end
+
+local function EntriesNow()
+	local SL = ns.SupportLab
+	return SL and SL.Installed() or AP.Installed()
 end
 
 -- One addon's pill and the line under its name.
@@ -216,12 +239,17 @@ function AP.IconOf(name)
 	return texture or atlas, atlas ~= nil
 end
 
+-- The first whole character of a name, capitalized (a letter on the tile when its TOC has no icon).
+local function Letter(n)
+	return ns.UpperFirst(n):match("^[%z\1-\127\194-\244][\128-\191]*") or "?"
+end
+
 local function Tile(parent, size, name)
 	local t = CreateFrame("Frame", nil, parent)
 	t:SetSize(size, size)
 	local c = TILES[(#name % #TILES) + 1]
 	Round(t, { c[1], c[2], c[3], 1 }, { c[1], c[2], c[3], 1 }, size * 0.28)
-	t.letter = Text(t, size > 40 and "GameFontNormalLarge" or "GameFontNormal", name:sub(1, 1):upper(), "CENTER", 0, 0, "CENTER")
+	t.letter = Text(t, size > 40 and "GameFontNormalLarge" or "GameFontNormal", Letter(name), "CENTER", 0, 0, "CENTER")
 	t.letter:SetTextColor(1, 1, 1)
 	t.icon = t:CreateTexture(nil, "ARTWORK")
 	t.icon:SetPoint("TOPLEFT", t, "TOPLEFT", 2, -2)
@@ -229,7 +257,7 @@ local function Tile(parent, size, name)
 	function t:Set(n)
 		local col = TILES[(#n % #TILES) + 1]
 		Round(self, { col[1], col[2], col[3], 1 }, { col[1], col[2], col[3], 1 }, size * 0.28)
-		self.letter:SetText(n:sub(1, 1):upper())
+		self.letter:SetText(Letter(n))
 		-- its own icon when its TOC has one; else the letter on a colour
 		local tex, isAtlas = AP.IconOf(n)
 		local shown = false
@@ -257,11 +285,18 @@ end
 -- Home: the list ------------------------------------------------------------------------------
 local WHERE = { { "loaded", "Loaded" }, { "off", "Off" }, { "all", "All" } }
 local CHIPS = { { "all", "Any" }, { "ok", "Working" }, { "look", "Needs a look" }, { "new", "New" } }
+-- (page name, label): the older parts under "More", opened by name (Options.lua's Addons page parts).
+local MORE = { { "Addon Loaded", "All frames" }, { "Addon Scan Frames", "Scan frames" }, { "Addon Support Files", "Support files" },
+	{ "Addon Support", "Custom Support" }, { "Addon Links", "Links" }, { "Addon Conflicts", "Conflicts" } }
 
 local function BuildHome(v)
 	Text(v, "GameFontNormalHuge", "Addons", "TOPLEFT", 0, -4)
+	-- Find frames: the one gold button; the Lab's toggle (dev copy only) beside it.
+	v.find = Button(v, "Find frames", 110, 24, true, function() AP.OpenPart("Addon Find Frames") end)
+	v.find:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -6)
 	v.lab = Button(v, "Lab", 44, 20, false, function() S.lab = not S.lab v.Refresh() end)
-	v.lab:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -8)
+	v.lab:SetPoint("TOPRIGHT", v, "TOPRIGHT", -160, -8)
+	v.lab:SetShown(ns.SupportLab ~= nil)
 	-- (Lab on: Rebuild all, one after another; each ends on the Compare screen's numbers)
 	v.all = Button(v, "Rebuild all", 100, 20, false, function(self)
 		local SL = ns.SupportLab
@@ -275,7 +310,7 @@ local function BuildHome(v)
 		end
 		Step()
 	end)
-	v.all:SetPoint("TOPRIGHT", v, "TOPRIGHT", -90, -8)
+	v.all:SetPoint("TOPRIGHT", v, "TOPRIGHT", -210, -8)
 	v.all:Hide()
 	v.search = CreateFrame("EditBox", nil, v)
 	v.search:SetSize(W - 40 - 3 * 92 - 16, 24)
@@ -340,9 +375,16 @@ local function BuildHome(v)
 		v.Refresh()
 	end)
 	v.link:SetPoint("TOP", v, "TOP", 0, -236)
+	-- The older parts, under the list: each opens by its name, "< Addons" brings back.
+	v.moreHead = Text(v, "GameFontDisable", "More", "TOPLEFT", 4, 0)
+	v.more = {}
+	for i, part in ipairs(MORE) do
+		local b = Button(v, part[2], 150, 26, false, function() AP.OpenPart(part[1]) end)
+		v.more[i] = b
+	end
 
 	function v.Refresh()
-		local entries = ns.SupportLab and ns.SupportLab.Installed() or {}
+		local entries = EntriesNow()
 		if not S.chosen and #entries > 0 then
 			-- (open on Off when nothing else is loaded, so the list isn't empty)
 			local loaded = 0
@@ -389,7 +431,15 @@ local function BuildHome(v)
 		v.link:SetShown(res.empty ~= nil and res.empty.link ~= nil)
 		if res.empty and res.empty.link then v.link:SetLabel(res.empty.link == "off" and "Show the ones that are off" or "Clear filters") end
 		v.shown = res
-		return 120 + math.max(1, math.min(#res.rows, MAXROWS)) * ROW_H + 20
+		-- (an empty list: its line and link sit at -190 and -236, so the More row starts under them)
+		local listEnd = #res.rows > 0 and 112 + math.min(#res.rows, MAXROWS) * ROW_H or 280
+		v.moreHead:ClearAllPoints()
+		v.moreHead:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -(listEnd + 14))
+		for i, b in ipairs(v.more) do
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", v, "TOPLEFT", ((i - 1) % 3) * 156, -(listEnd + 34 + math.floor((i - 1) / 3) * 32))
+		end
+		return listEnd + 34 + math.ceil(#MORE / 3) * 32 + 20
 	end
 end
 
@@ -524,7 +574,7 @@ local function BuildDetail(v)
 	function v.Refresh()
 		local a = S.addon
 		local entry = { name = a, loaded = ns.AddOnLoaded(a) }
-		for _, e in ipairs(ns.SupportLab and ns.SupportLab.Installed() or {}) do
+		for _, e in ipairs(EntriesNow()) do
 			if e.name == a then entry = e break end -- (the test's stand-in list says too)
 		end
 		local state, sub, kind = AP.StateOf(entry)
@@ -692,13 +742,23 @@ function AP.Home()
 	Redraw()
 end
 
+-- An older part of the Addons page, by its name (the page's other tiles: no line in the list).
+function AP.OpenPart(name)
+	if ns.ShowHubPage then ns.ShowHubPage(name) end
+end
+
+-- A quiet "< Addons" button, for the older parts (Options.lua puts it at their top).
+function AP.BackButton(parent, onClick)
+	return Button(parent, "< Addons", 90, 24, false, onClick)
+end
+
 -- Learn (or, in Test mode, rebuild) an addon on this page: the Lab's screens take the page
 -- until Back. From anywhere: the settings open on the page first.
 function AP.Lab(addon)
 	local function Go()
 		if not (lab and panel) then return end
 		S.view, S.addon = "lab", addon
-		if ns.ShowHubPage then ns.ShowHubPage("Addon Manager") end
+		if ns.ShowHubPage then ns.ShowHubPage("Advanced Frames") end
 		ns.SupportLab.Begin(addon)
 		Redraw()
 	end
@@ -715,7 +775,7 @@ function AP.Show(addon, tab)
 	if addon then S.view, S.addon, S.tab = "detail", addon, tab or "Frames" else S.view = "home" end
 	if ns.OpenOptions then ns.OpenOptions("Advanced Frames") end
 	C_Timer.After(0.3, function()
-		if ns.ShowHubPage then ns.ShowHubPage("Addon Manager") end
+		if ns.ShowHubPage then ns.ShowHubPage("Advanced Frames") end
 		Redraw()
 	end)
 end

@@ -317,6 +317,7 @@ Profiles\Backups.lua
 UI\DemoEye.lua
 Profiles\Welcome.lua
 Conflicts.lua
+UI\AddonsPage.lua
 Profiles\ShowMe.lua
 Profiles\Layouts.lua
 Dev\ModuleEditor.lua
@@ -635,7 +636,6 @@ Dev\AddonKitTest.lua
 Dev\SupportLabCode.lua
 Dev\SupportLab.lua
 Dev\SupportLabPage.lua
-Dev\AddonsPage.lua
 Dev\SupportLabTest.lua
 Dev\LoosePartsSurvey.lua
 Dev\TooltipNoWaitTest.lua

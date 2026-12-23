@@ -1,5 +1,5 @@
 -- Cinematic: the Support Lab screens (dev copy only), inside the one Addons page
--- (Dev/AddonsPage.lua builds this panel and shows it on an addon: AP.Lab).
+-- (UI/AddonsPage.lua builds this panel and shows it on an addon: AP.Lab).
 -- The mock: Tools/addon-support-2-mock.html. Screens in a line:
 --   learning -> result -> ask, and test (the scoreboard) -> compare, proof.
 -- No sentences on it: state shows in the controls, the mouse on a row says more
@@ -94,7 +94,7 @@ local function Hover(row, on)
 end
 
 -- Screens ---------------------------------------------------------------------
--- (The pick screen is gone: the Addons page, Dev/AddonsPage.lua, lists the addons and
+-- (The pick screen is gone: the Addons page, UI/AddonsPage.lua, lists the addons and
 -- opens this part on one: SL.Open(addon).)
 
 local function BuildLearn(v)
@@ -377,7 +377,7 @@ function SL.Begin(addon)
 	return true
 end
 
--- The Addons page opens on the addon and shows this part (Dev/AddonsPage.lua: AP.Lab).
+-- The Addons page opens on the addon and shows this part (UI/AddonsPage.lua: AP.Lab).
 function SL.Open(addon)
 	if ns.AddonsPage then ns.AddonsPage.Lab(addon) end
 end

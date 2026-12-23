@@ -189,7 +189,7 @@ for _, client in ipairs({ "forever", "retail" }) do
 	Check("pick: default mode, only supported loaded", SL.DefaultMode(allsup), "test")
 	Check("pick: default mode, nothing loaded", SL.DefaultMode(alloff), "add")
 	SL.entriesOverride = mix
-	-- The one Addons page (Dev/AddonsPage.lua): the list, its filters, the tabs an addon has.
+	-- The one Addons page (UI/AddonsPage.lua): the list, its filters, the tabs an addon has.
 	local AP = ns.AddonsPage
 	Check("addons page: the module is there", type(AP) == "table" and type(AP.List) == "function", true)
 	res = AP.List(mix, "loaded", "all", "")
@@ -207,6 +207,18 @@ for _, client in ipairs({ "forever", "retail" }) do
 	Check("addons page: none loaded says so, link to the off ones", res.empty and res.empty.line .. "/" .. res.empty.link, "No other addons are loaded/off")
 	res = AP.List({}, "loaded", "all", "")
 	Check("addons page: nothing installed, no link", res.empty and res.empty.line .. "/" .. tostring(res.empty.link), "No other addons are installed/nil")
+	-- Shipped (2026-12-23): the page has no Support Lab behind it for players. Its list reads the
+	-- game's addons itself, and a supported addon is Working, any other No data.
+	do
+		local Lab, realC = ns.SupportLab, _G.C_AddOns
+		ns.SupportLab = nil
+		_G.C_AddOns = { GetNumAddOns = function() return 3 end,
+			GetAddOnInfo = function(i) return ({ "Cinematic", "Blizzard_Foo", "SomeAddon" })[i] end }
+		local list = AP.Installed()
+		Check("addons page: no Lab, the list is the game's addons minus ours and Blizzard's", #list .. "/" .. tostring(list[1] and list[1].name), "1/SomeAddon")
+		Check("addons page: no Lab, an unread addon says No data", (AP.StateOf({ name = list[1].name, loaded = true })), "nodata")
+		ns.SupportLab, _G.C_AddOns = Lab, realC
+	end
 	local st = AP.StateOf({ name = "ElvUI", loaded = true })
 	Check("addons page: no icon in the TOC is none (a letter tile instead)", (AP.IconOf("NoSuchAddonAnywhere")), nil)
 	Check("addons page: a suite", st, "suite")
