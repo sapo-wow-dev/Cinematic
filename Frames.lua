@@ -2267,8 +2267,31 @@ function ns.HeldRowMessage(name, held)
 	return ns.RowMessage(name, key)
 end
 
-local function SyncAllOwnAlpha()
-	for _, entry in ipairs(ns.managed) do
+-- (Only the entries that set their own alpha, kept as a short list: with
+-- EllesmereUI this ran every frame over every managed entry, ~all of them
+-- skipped. Made again when the managed list is another table, grew or shrank,
+-- or ns.managedVersion moved. ownAlpha is set once, in AddFrame.)
+local SyncAllOwnAlpha
+do
+local own = { list = {}, of = nil, count = -1, version = -1 }
+function SyncAllOwnAlpha()
+	local managed = ns.managed
+	if not ns.alphaWatch then
+		local list = own.list
+		if own.of ~= managed or own.count ~= #managed or own.version ~= ns.managedVersion then
+			wipe(list)
+			for _, entry in ipairs(managed) do
+				if entry.ownAlpha then list[#list + 1] = entry end
+			end
+			own.of, own.count, own.version = managed, #managed, ns.managedVersion
+		end
+		for i = 1, #list do
+			local entry = list[i]
+			if entry.ownAlpha then SyncOwnAlpha(entry) end
+		end
+		return
+	end
+	for _, entry in ipairs(managed) do
 		if entry.ownAlpha then
 			SyncOwnAlpha(entry)
 		elseif ns.alphaWatch and entry.applied then
@@ -2280,6 +2303,7 @@ local function SyncAllOwnAlpha()
 			end
 		end
 	end
+end
 end
 
 -- Every frame, not just on the update tick, when a supported addon asks
