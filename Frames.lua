@@ -20270,7 +20270,33 @@ do
 	local AURA_CVAR_ROWS = { raidbuffs = "raidFramesDisplayBuffs", raiddebuffs = "raidFramesDisplayDebuffs" }
 	local auraStandIns = {}
 	function auraStandIns.Apply(standIn)
-		ns.ApplyCVarSet(standIn.cvarSet, (standIn:GetAlpha() < 0.5 and IsInGroup()) and true or false)
+		ns.ApplyCVarSet(standIn.cvarSet, (not auraStandIns.reloading and standIn:GetAlpha() < 0.5 and IsInGroup()) and true or false)
+	end
+	-- A /reload with the settings at 0 (the row faded in a group) had the next login error in the game's
+	-- Blizzard_PrivateAurasUI (line 408 "debuffs" nil), every time: runs qdd2a, qddf7 2026-12-23, 5, 5, 5, 3 and 3,
+	-- 3, 3 errors; let go a second before the reload, none. Our let-go at PLAYER_LOGOUT (ns.LetGoForLogout) is too
+	-- late: each switch has the game rebuild its raid frames, here in the middle of the teardown. C_UI.Reload is
+	-- what the typed /reload, a macro and the add-on list all call, and it runs before the logout begins: the
+	-- switches go back to the game's own there, and stay so (auraStandIns.reloading) till the UI is gone.
+	-- Out of a fight only (a secure switch waits one out); logging out or quitting has no such reload and
+	-- keeps its let-go at PLAYER_LOGOUT. Fix card 2026-12-23-frames-raid-aura-reload.md.
+	function ns.RaidAuraReload()
+		if InCombatLockdown() then return end
+		auraStandIns.reloading = true
+		local before, was = GetCVar("raidFramesDisplayBuffs"), nil
+		for _, standIn in pairs(auraStandIns) do
+			if type(standIn) == "table" and standIn.cvarSet then
+				was = was or standIn.cvarSet.active
+				ns.ApplyCVarSet(standIn.cvarSet, false)
+			end
+		end
+		-- (Run qddf7 + the fix, 2026-12-23: 0 errors, but raidFramesDisplayBuffs read 0 at the next login, not 1:
+		-- the let-go here did not stick. What it did, so the next run can say.)
+		ns.Log("cvar", ("reload: raid aura switches let go (were on %s): raidFramesDisplayBuffs %s -> %s"):format(
+			tostring(was), tostring(before), tostring(GetCVar("raidFramesDisplayBuffs"))))
+	end
+	if C_UI and C_UI.Reload then
+		hooksecurefunc(C_UI, "Reload", ns.RaidAuraReload)
 	end
 	-- (Joining or leaving a group: switched to match at once. A fight's end
 	-- too: each switch has the game rebuild its secure raid frames, so it

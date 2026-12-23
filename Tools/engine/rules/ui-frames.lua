@@ -3284,4 +3284,18 @@ return {
     proof = "/cine debug pinframe ctrlclick midclick button4 button5, queues q795b qa343 qc84a (Forever 71619, Tanaris); built click pin proven in q707b",
     source = "Tools/tests/pinframe.md, Tools/click-pin-plan.md",
   },
+  {
+    id = "forever.privateauras.api-closed-and-reload-teardown",
+    area = "frames",
+    clients = { "forever" },
+    api = { "C_UnitAurasPrivate", "C_UnitAuras.AddPrivateAuraAnchor", "C_UnitAuras.RemovePrivateAuraAnchor", "raidFramesDisplayBuffs", "C_UI.Reload" },
+    when = "reading the game's private aura anchors, or changing raidFramesDisplayBuffs / Debuffs in the middle of a /reload or logout",
+    rule = "C_UnitAurasPrivate is nil for addon code (only Blizzard's UI sees it), so the anchors the game holds cannot be listed; C_UnitAuras.AddPrivateAuraAnchor can be hooked to count adds. A raid frame setting written back at PLAYER_LOGOUT, while the game tears down, rebuilds the raid frames and leaves private aura anchors without a parent: the next login's Blizzard_PrivateAurasUI errors (408, 617, 636, 667) on every update. The same write a moment before, at the reload call, does not.",
+    works = { "letting the switches go in a hook on C_UI.Reload (ns.RaidAuraReload, Frames.lua): 0 errors in 4 arms and the setting back at 1" },
+    fails = { "writing the setting back only at PLAYER_LOGOUT (ns.LetGoForLogout) while it is held at 0: 3 to 5 errors at the next login" },
+    status = "tested",
+    tested = "2026-12-23",
+    proof = "/cine debug privateauras cv1..cv5, queues qddf7 (3 errors in arms 1, 3, 4), q32cc and qf423 (the fix: 0 in all 4 arms, Buffs 1 at every login from a clean start; a start already saved as 0 stays 0), Forever 71619, party of 2. The cause at logout is the likely one, not shown by a direct probe. A typed /reload by the player not yet logged.",
+    source = "Tools/tests/privateauras.md, Tools/audits/2026-12-23-frames-raid-aura-reload.md",
+  },
 }

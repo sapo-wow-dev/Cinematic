@@ -142,6 +142,78 @@ Check("answer: errors while the switching never took hold (alone) -> not our swi
 	Has(CinematicDB.privateAurasTestLog, "never took hold in that pass") ~= nil)
 Check("the hold is cleared after the last step", CinematicDB.privateAurasHold == nil)
 
+-- Run 7 (lab1 to lab8): the state the session is left in. Typed /reload errors every time in a party, the kit's
+-- Reload button (the same macro /reload) never did: each arm leaves a session in one state and the next login is
+-- measured; the last step reads the seven arms.
+local function LabData(counts)
+	local lab = {}
+	local names = { "ON", "OFF", "ON hold", "ON no Visions/Cameras", "ON no Style/Atmosphere/QoL", "OFF again", "ON again" }
+	for i, c in ipairs(counts) do lab[i] = { name = names[i], leave = "x", total = c, kinds = c > 0 and "line 408 x" .. c or "none" } end
+	return { lab = lab }
+end
+local function LabRun(step, data)
+	StopRun()
+	Advance(2)
+	CinematicDB.privateAurasTestData = data
+	ns.HandleSlash("debug privateauras " .. step)
+	Advance(30)
+	return CinematicDB.privateAurasTestLog
+end
+GetNumGroupMembers = function() return 4 end
+InCombatLockdown = function() return false end
+IsInGroup = function() return true end
+CinematicDB.privateAurasHold = nil
+local labLog = LabRun("lab8", LabData({ 2, 0, 0, 0, 0, 0, 2 }))
+Check("lab8: ON errors, OFF clean, hold clean -> Frames.lua's switching", Has(labLog, "hold clean: Frames.lua's raid aura switching") ~= nil,
+	table.concat(labLog or {}, " | "):sub(-500))
+labLog = LabRun("lab8", LabData({ 2, 0, 2, 0, 2, 0, 2 }))
+Check("lab8: hold errors, gone without Visions and Cameras -> those two", Has(labLog, "one of those two parts") ~= nil)
+labLog = LabRun("lab8", LabData({ 2, 0, 2, 2, 0, 0, 2 }))
+Check("lab8: hold errors, gone without Style/Atmosphere/QoL -> those three", Has(labLog, "one of those three parts") ~= nil)
+labLog = LabRun("lab8", LabData({ 2, 0, 2, 2, 2, 0, 2 }))
+Check("lab8: both part groups error -> CineMode's own state", Has(labLog, "CineMode's own state") ~= nil)
+labLog = LabRun("lab8", LabData({ 2, 2, 2, 2, 2, 2, 2 }))
+Check("lab8: OFF errors too -> not the state left", Has(labLog, "OFF errors too") ~= nil)
+local savedEntries = {}
+for i, e in ipairs(entries) do savedEntries[i] = e end
+for i = #entries, 1, -1 do entries[i] = nil end
+labLog = LabRun("lab8", LabData({ 0, 0, 0, 0, 0, 0, 0 }))
+for i, e in ipairs(savedEntries) do entries[i] = e end
+Check("lab8: nothing errors -> not reproduced, a typed reload with CinematicDev off next", Has(labLog, "no arm errored") ~= nil)
+labLog = LabRun("lab8", { lab = { [7] = { name = "ON again", leave = "x", total = 1, kinds = "k" } } })
+Check("lab8: an arm missing -> no reading, no guess", Has(labLog, "an arm didn't run, no reading") ~= nil)
+-- A step after a reload measures the arm before it (and aborts, not guesses, with none).
+labLog = LabRun("lab2", {})
+Check("lab2 with no arm 1 numbers: aborts, says why", Has(labLog, "earlier arm's numbers are missing") ~= nil,
+	table.concat(labLog or {}, " | "):sub(-300))
+entries[#entries + 1] = { kind = "error", count = 2, message = ".../Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua:408: attempt to index field 'debuffs' (a nil value)" }
+labLog = LabRun("lab2", { lab = { { name = "ON", leave = "cine true" } } })
+Check("lab2: measures arm 1 from this login and logs ARM 1 with what it left with", Has(labLog, "ARM 1 ON: left with %[cine true%]; this login: %d+ error") ~= nil,
+	table.concat(labLog or {}, " | "):sub(-500))
+Check("lab2: the arm's numbers are kept for the answer", CinematicDB.privateAurasTestData.lab[1].total ~= nil)
+-- Run 8 (cv1 to cv5): the raid aura setting at the Reload.
+local function CvData(counts)
+	local cv = {}
+	local names = { "ON as it comes", "ON, sets let go before the Reload", "OFF, sets forced on", "ON as it comes again" }
+	for i, c in ipairs(counts) do cv[i] = { name = names[i], leave = "x", total = c, kinds = c > 0 and "line 408 x" .. c or "none" } end
+	return { cv = cv }
+end
+local savedAll = {}
+for i, e in ipairs(entries) do savedAll[i] = e end
+for i = #entries, 1, -1 do entries[i] = nil end
+Check("cv5: the setting at the Reload is it, CineMode or not", Has(LabRun("cv5", CvData({ 5, 0, 5, 5 })), "left at 0 at the Reload is it, CineMode or not") ~= nil)
+Check("cv5: clean when let go, clean when forced with CineMode off -> needs CineMode's state too",
+	Has(LabRun("cv5", CvData({ 5, 0, 0, 5 })), "needs CineMode's state with it") ~= nil)
+Check("cv5: let go and still errors -> not the setting", Has(LabRun("cv5", CvData({ 5, 5, 0, 5 })), "not the setting left at 0") ~= nil)
+Check("cv5: ON as it comes never errors -> not reproduced", Has(LabRun("cv5", CvData({ 0, 0, 0, 0 })), "not reproduced in this run") ~= nil)
+Check("cv5: an arm missing -> no reading", Has(LabRun("cv5", { cv = { [4] = { name = "x", leave = "x", total = 0, kinds = "none" } } }), "an arm didn't run") ~= nil)
+for i, e in ipairs(savedAll) do entries[i] = e end
+LabRun("cv2", { cv = { { name = "ON as it comes", leave = "cine true" } } })
+Check("cv2: measures arm 1 into its own slot, not the lab one", CinematicDB.privateAurasTestData.cv[1].total ~= nil and CinematicDB.privateAurasTestData.lab == nil)
+StopRun()
+Advance(2)
+CinematicDB.privateAurasHold = nil
+
 if fails > 0 then error(fails .. " check(s) failed") end
 print("ALL PASS")
 -- luacheck: pop
