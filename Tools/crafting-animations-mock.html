@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Crafting animations: mock v2</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif;min-height:100vh}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button:hover{border-color:#e8c458}
+  button.on{background:#6b5a1e;border-color:#e8c458}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  .row{display:flex;gap:14px;padding:14px 16px;align-items:flex-start}
+  .card{flex:1;min-width:0}
+  .card h3{margin:0 0 6px;font-size:13px;font-weight:600;color:#e8d9a8;letter-spacing:.05em;text-transform:uppercase}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a}
+  /* one scene, 16:10, everything inside scales with the card */
+  .scene{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#000;border:1px solid #2a2d35;container-type:inline-size}
+  .cam{position:absolute;inset:-12%;will-change:transform}
+  .room{position:absolute;inset:0;background:
+    radial-gradient(ellipse at 50% 64%,#5a4426 0,#34281a 34%,#16110b 78%),#16110b}
+  .shelf{position:absolute;left:6%;top:14%;width:30%;height:5%;background:#2b1e11;border-radius:3px;box-shadow:0 10px 18px #0009}
+  .shelf.r{left:auto;right:6%}
+  .lamp{position:absolute;width:9%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ffd98a 0,#ffb24a55 40%,transparent 70%)}
+  .bench{position:absolute;left:24%;top:58%;width:56%;height:11%;background:linear-gradient(#4b3722,#2e2112);border-radius:.6cqw;box-shadow:0 1.4cqw 2.4cqw #000c}
+  .bench:after{content:"";position:absolute;left:6%;right:6%;top:100%;height:26cqw;background:linear-gradient(#24190d,#100b06)}
+  .flask{position:absolute;bottom:100%;width:5%;aspect-ratio:.7;border-radius:.6cqw .6cqw 2cqw 2cqw;background:linear-gradient(var(--fl1),var(--fl2));box-shadow:0 0 2.4cqw var(--glow)}
+  .flask:before{content:"";position:absolute;left:30%;right:30%;bottom:100%;height:45%;background:#cfe;opacity:.35;border-radius:2px 2px 0 0}
+  .bubble{position:absolute;width:1cqw;aspect-ratio:1;border-radius:50%;background:var(--fl1);opacity:0}
+  /* the character, three views crossfaded along the camera orbit */
+  .who{position:absolute;left:36%;width:22%;bottom:30%;aspect-ratio:.5}
+  .who svg{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+  /* effect layers */
+  .fx{position:absolute;inset:0;pointer-events:none}
+  .ring{position:absolute;border-radius:50%;border:.35cqw solid var(--tint);box-shadow:0 0 1.6cqw var(--tint),inset 0 0 1.4cqw var(--tint);opacity:0}
+  .vg{position:absolute;inset:0;background:radial-gradient(ellipse at var(--fx) var(--fy),transparent 0,transparent 26%,#000e 100%);opacity:0}
+  .vgc{position:absolute;inset:0;background:radial-gradient(ellipse at var(--fx) var(--fy),transparent 0,transparent 30%,var(--tint) 160%);mix-blend-mode:screen;opacity:0}
+  .edge{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 6cqw 1.6cqw var(--tint),inset 0 0 1.5cqw .3cqw #fff9;border-radius:inherit}
+  .flash{position:absolute;inset:0;background:radial-gradient(circle at var(--fx) var(--fy),#fff 0,var(--tint) 30%,transparent 62%);opacity:0;mix-blend-mode:screen}
+  .letter{position:absolute;left:0;right:0;height:7%;background:#000;opacity:0}
+  /* the game's own cast bar, bottom centre */
+  .castbar{position:absolute;left:50%;bottom:4%;width:34%;transform:translateX(-50%);text-align:center;font-size:2.1cqw;color:#f1e2b0;text-shadow:0 1px 2px #000}
+  .castbar i{display:block;height:2.6cqw;margin-top:.5cqw;border:1px solid #9a8a5a;border-radius:.4cqw;background:#000b;overflow:hidden;position:relative}
+  .castbar b{display:block;height:100%;width:0;background:linear-gradient(#f6d567,#b4811a)}
+  .castbar.bad b{background:linear-gradient(#e86a5a,#8a2a20)}
+  .tag{position:absolute;left:2%;top:3%;font-size:1.9cqw;background:#000a;border:1px solid #fff3;border-radius:.8cqw;padding:.4cqw 1cqw;color:#fff9}
+  .done{position:absolute;left:50%;top:14%;transform:translate(-50%,0);font-size:3cqw;color:#fff;text-shadow:0 0 1.2cqw var(--tint);opacity:0;white-space:nowrap}
+  .scrub{width:100%;margin-top:6px}
+  .timeline{padding:0 16px 16px;display:flex;gap:12px;align-items:center}
+  .timeline input{flex:1}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1100px}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+
+<div class="top">
+  <b>Crafting animations: mock v2</b>
+  <label>Profession
+    <select id="prof"><option value="alch">Alchemy (green)</option><option value="cook">Cooking (orange)</option><option value="bs">Blacksmithing (red)</option><option value="ench">Enchanting (violet)</option></select></label>
+  <label>Craft length <input type="range" id="len" min="2" max="10" value="5" step="1"><span id="lenv">5 s</span></label>
+  <label>Strength <input type="range" id="str" min="20" max="100" value="70"><span id="strv">70%</span></label>
+  <label><input type="checkbox" id="cam" checked> Camera swings round to the hands</label>
+  <button class="go" id="play">Play</button>
+  <button id="cancel">Play and cancel at 60%</button>
+</div>
+
+<div class="row" id="row"></div>
+
+<div class="timeline"><span id="tl">0.0 s</span><input type="range" id="scrub" min="0" max="1000" value="0"><span style="color:#778">drag to freeze any moment</span></div>
+
+<div class="notes">
+  <b>A, layered concentric waves.</b> Rings leave your hands and spread; they fade in as the craft starts, speed up a little toward the end, and the last one is brighter. Success ends on one big ring and a soft flash; a cancel just lets them thin out.<br>
+  <b>B, radial focus fade.</b> The edges of the screen darken toward the hands while a faint tint holds the middle. It tightens as the cast bar fills and opens again at the end.<br>
+  <b>C, rhythmic border pulse.</b> The screen border breathes (faster as it nears the end), then a single ping at the moment it finishes. Cancel: it just fades out, no ping.<br>
+  <b>Camera (any look).</b> Behind you, then round the side, then in front, easing in on the hands, and back the moment the craft ends or you move. Off by default; its own switch, so you can have the effect without the camera.<br>
+  <b>Not shown here.</b> The game draws these as textures and animation groups (no per-frame code). Colors come from the profession. Everything is above the world and below the cast bar, and shows with the UI hidden (CineMode).
+  This page is a CSS and JavaScript sketch of the idea, not the game's drawing.
+</div>
+
+<script>
+const TINTS={alch:['#8cf06a','#9fe05a','#4c9a1f'],cook:['#ffa94a','#ffc36a','#d5701e'],bs:['#ff6a4a','#ff8a5a','#b83a1a'],ench:['#c08cff','#cfa8ff','#7a4ad0']};
+const LOOKS=[
+ {k:'a',name:'1. Layered concentric waves',note:'Rings from the hands, fading in and out'},
+ {k:'b',name:'2. Radial focus fade',note:'Edges darken toward the hands, tinted middle'},
+ {k:'c',name:'3. Rhythmic border pulse',note:'Border breathes, ping at the end'}];
+const FX=62,FY=60; // the hands, in percent of the scene
+function svgWho(view){
+ // simple stand-ins for behind / side / front views
+ const body='#7a3f3f',trim='#d8b46a',skin='#c9966a',hair='#2a1a14';
+ if(view==='back')return `<svg viewBox="0 0 100 200"><ellipse cx="50" cy="40" rx="16" ry="18" fill="${hair}"/><rect x="26" y="58" width="48" height="84" rx="16" fill="${body}"/><rect x="26" y="130" width="48" height="14" fill="${trim}"/><rect x="30" y="142" width="16" height="50" rx="5" fill="#33261c"/><rect x="54" y="142" width="16" height="50" rx="5" fill="#33261c"/></svg>`;
+ if(view==='side')return `<svg viewBox="0 0 100 200"><ellipse cx="46" cy="40" rx="16" ry="18" fill="${skin}"/><path d="M30 34 Q46 14 66 36 L66 26 Q46 4 30 24Z" fill="${hair}"/><rect x="30" y="58" width="38" height="84" rx="14" fill="${body}"/><rect x="62" y="74" width="30" height="12" rx="6" fill="${skin}"/><rect x="34" y="142" width="14" height="50" rx="5" fill="#33261c"/><rect x="52" y="142" width="14" height="50" rx="5" fill="#33261c"/></svg>`;
+ return `<svg viewBox="0 0 100 200"><ellipse cx="50" cy="40" rx="16" ry="18" fill="${skin}"/><path d="M33 34 Q50 12 67 34 Q50 24 33 34Z" fill="${hair}"/><circle cx="43" cy="40" r="2" fill="#222"/><circle cx="57" cy="40" r="2" fill="#222"/><rect x="26" y="58" width="48" height="84" rx="16" fill="${body}"/><rect x="26" y="130" width="48" height="14" fill="${trim}"/><rect x="14" y="80" width="14" height="14" rx="6" fill="${skin}"/><rect x="72" y="80" width="14" height="14" rx="6" fill="${skin}"/><rect x="30" y="142" width="16" height="50" rx="5" fill="#33261c"/><rect x="54" y="142" width="16" height="50" rx="5" fill="#33261c"/></svg>`;
+}
+const row=document.getElementById('row'),panels=[];
+for(const L of LOOKS){
+ const card=document.createElement('div');card.className='card';
+ card.innerHTML=`<h3>${L.name}</h3><div class="scene" style="--fx:${FX}%;--fy:${FY}%">
+  <div class="cam"><div class="room">
+   <div class="shelf"></div><div class="shelf r"></div>
+   <div class="lamp" style="left:8%;top:6%"></div><div class="lamp" style="right:8%;top:6%"></div>
+   <div class="who">${svgWho('back')}${svgWho('side')}${svgWho('front')}</div>
+   <div class="bench"><div class="flask" style="left:34%;--fl1:#b6f070;--fl2:#4c9a1f;--glow:#7fdc3a88"></div>
+     <div class="flask" style="left:50%;--fl1:#e8f27a;--fl2:#b0a020;--glow:#e8e04a77"></div><div class="flask" style="left:64%;--fl1:#7fe0b0;--fl2:#2a8a6a;--glow:#4ac89a77"></div></div>
+  </div></div>
+  <div class="fx"></div>
+  <div class="tag">Crafting</div><div class="done">Elixir of Greater Agility</div>
+  <div class="castbar"><span>Crafting: Elixir of Greater Agility</span><i><b></b></i></div>
+ </div><p>${L.note}</p>`;
+ row.appendChild(card);
+ const sc=card.querySelector('.scene'),fx=card.querySelector('.fx');
+ const P={k:L.k,sc,fx,cam:sc.querySelector('.cam'),bar:sc.querySelector('.castbar'),barfill:sc.querySelector('.castbar b'),done:sc.querySelector('.done'),
+   views:[...sc.querySelectorAll('.who svg')],flasks:[...sc.querySelectorAll('.flask')]};
+ fx.style.setProperty('--fx',FX+'%');fx.style.setProperty('--fy',FY+'%');
+ if(L.k==='a'){P.rings=[];for(let i=0;i<5;i++){const r=document.createElement('div');r.className='ring';r.style.left=FX+'%';r.style.top=FY+'%';fx.appendChild(r);P.rings.push(r)}}
+ if(L.k==='b'){P.vg=document.createElement('div');P.vg.className='vg';P.vgc=document.createElement('div');P.vgc.className='vgc';fx.append(P.vgc,P.vg)}
+ if(L.k==='c'){P.edge=document.createElement('div');P.edge.className='edge';fx.appendChild(P.edge)}
+ P.flash=document.createElement('div');P.flash.className='flash';fx.appendChild(P.flash);
+ panels.push(P);
+}
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>x*x*(3-2*x),lerp=(a,b,t)=>a+(b-a)*t;
+let state={t:0,len:5,fail:null,playing:false,t0:0};
+// t in seconds from craft start; ends at len (success) or at failAt (cancel)
+function render(t){
+ const len=state.len,str=$('str').value/100,tint=TINTS[$('prof').value][0];
+ const failAt=state.fail!=null?state.fail*len:null;
+ const endT=failAt!=null?failAt:len;
+ const running=t>=0&&t<endT, after=t-endT; // after>0: ended
+ const p=clamp(t/len);
+ // flasks follow the profession
+ for(const P of panels){
+  P.sc.style.setProperty('--tint',tint);
+  const [c,f1,f2]=TINTS[$('prof').value];
+  P.flasks.forEach((f,i)=>{if(i===0){f.style.setProperty('--fl1',f1);f.style.setProperty('--fl2',f2);f.style.setProperty('--glow',c+'99')}});
+  // camera orbit: back 0..0.18 -> side ..0.5 -> front ..0.8 (hold), returns after the end
+  let o=0;
+  if($('cam').checked){
+   const go=ease(clamp(t/(len*.7))); const back=after>0?1-ease(clamp(after/1.0)):1;
+   o=go*back;
+  }
+  const show=[o<.5?1-o*2:0, 1-Math.abs(o-.5)*2, o>.5?(o-.5)*2:0].map(v=>clamp(v));
+  P.views.forEach((v,i)=>v.style.opacity=show[i]);
+  const z=1+o*.5, tx=-o*(FX-50)*.55, ty=-o*(FY-52)*.9;
+  P.cam.style.transform=`translate(${tx}%,${ty}%) scale(${z}) rotate(${(o-.5)*0}deg)`;
+  P.cam.style.transformOrigin=`${FX}% ${FY}%`;
+  // cast bar
+  const bad=failAt!=null&&t>=failAt;
+  P.bar.className='castbar'+(bad?' bad':'');
+  P.bar.style.opacity=(t<0||(after>1.4))?0:1;
+  P.barfill.style.width=(clamp(Math.min(t,endT)/len)*100)+'%';
+  P.bar.firstChild.textContent=bad?'Interrupted':'Crafting: Elixir of Greater Agility';
+  // bubbles on flasks
+  P.flasks.forEach((f,i)=>{f.style.filter=running?`brightness(${1.1+.35*Math.sin(t*6+i*2)})`:'none'});
+  P.done.style.opacity=(failAt==null&&after>.25)?clamp(1-Math.max(0,after-2.6)/.8):0;
+  P.done.style.transform=`translate(-50%,${-ease(clamp(after/1.4))*14}px)`;
+  // the effects
+  if(P.k==='a'){
+   P.rings.forEach((r,i)=>{
+    const period=lerp(1.5,.85,p), ph=((t/period)+i*.21)%1;
+    let a=running?Math.sin(clamp(t/.9)*Math.PI/2)*(1-ph)*str:0;
+    let sc2=ph;
+    if(after>0&&failAt==null&&i===0){const q=clamp(after/1.1);a=(1-q)*Math.min(1,str+.3);sc2=q}
+    else if(after>0){a=0}
+    const size=lerp(3,44,ease(sc2));
+    r.style.opacity=clamp(a);r.style.width=r.style.height=size+'cqw';r.style.margin=(-size/2)+'cqw 0 0 '+(-size/2)+'cqw';
+   });
+   const fl=(failAt==null&&after>0)?clamp(1-after/.9)*.55*str:0;P.flash.style.opacity=fl;
+   P.flash.style.setProperty('--fx',FX+'%');
+  }
+  if(P.k==='b'){
+   const tight=running?ease(clamp(t/(len*.6))):(after>0?1-ease(clamp(after/1.2)):0);
+   P.vg.style.opacity=tight*str;
+   P.vg.style.background=`radial-gradient(ellipse at ${FX}% ${FY}%,transparent 0,transparent ${lerp(60,22,tight)}%,#000e 100%)`;
+   P.vgc.style.opacity=tight*str*.55;
+   P.flash.style.opacity=(failAt==null&&after>0)?clamp(1-after/.8)*.4*str:0;
+  }
+  if(P.k==='c'){
+   const rate=lerp(1.0,2.2,p);
+   const beat=.5-.5*Math.cos(t*2*Math.PI*rate);
+   let e=running?Math.sin(clamp(t/.8)*Math.PI/2)*(.25+.75*beat)*str:0;
+   P.edge.style.boxShadow=`inset 0 0 6cqw 1.6cqw ${tint},inset 0 0 1.5cqw .3cqw #fff9`;
+   if(after>0){
+     if(failAt==null){const q=clamp(after/.9);e=(1-q)*str;P.edge.style.boxShadow=`inset 0 0 ${6+10*q}cqw ${1.6+4*q}cqw ${tint},inset 0 0 3cqw 1cqw #fff`}
+     else e=Math.max(0,.35-after*.5)*str;
+   }
+   P.edge.style.opacity=clamp(e);
+   P.flash.style.opacity=0;
+  }
+ }
+ $('tl').textContent=Math.max(0,t).toFixed(1)+' s';
+ $('scrub').value=clamp((t+1)/(endT+4))*1000;
+}
+function play(fail){
+ state.len=+$('len').value;state.fail=fail;state.playing=true;state.t0=performance.now()+800;
+ if(raf)cancelAnimationFrame(raf);
+ const total=(fail!=null?fail*state.len:state.len)+4;
+ const step=now=>{const t=(now-state.t0)/1000-0; render(t); if(t<total)raf=requestAnimationFrame(step);else{state.playing=false}};
+ raf=requestAnimationFrame(step);
+}
+let raf=0;
+$('play').onclick=()=>play(null);
+$('cancel').onclick=()=>play(.6);
+$('len').oninput=()=>{$('lenv').textContent=$('len').value+' s';state.len=+$('len').value;if(!state.playing)render(state.t)};
+$('str').oninput=()=>{$('strv').textContent=$('str').value+'%';if(!state.playing)render(state.lastT||0)};
+$('prof').onchange=()=>{if(!state.playing)render(state.lastT||0)};
+$('cam').onchange=()=>{if(!state.playing)render(state.lastT||0)};
+$('scrub').oninput=()=>{
+ if(raf)cancelAnimationFrame(raf);state.playing=false;state.len=+$('len').value;
+ const endT=state.len;const t=($('scrub').value/1000)*(endT+4)-1;state.lastT=t;render(t);
+};
+render(-1);
+setTimeout(()=>play(null),400);
+</script>
+</body></html>

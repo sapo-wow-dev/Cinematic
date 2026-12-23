@@ -1,0 +1,34 @@
+# Craft Vision (Dev/CraftVision.lua, test `craftcast`)
+
+| run | what | result |
+|---|---|---|
+| q6394 | probe: craft events | wasted (test bug: waited on an instant cast) |
+| q28ab | probe: craft events | 5/5 pass: CRAFT_BEGIN, START with length, SUCCEEDED + STOP, recipe known |
+| q949f | Craft Vision built | ran the OLD test (1 of 1 step): the game was not reloaded after the build, so none of it was tested |
+| qd71c | same, after a /reload | ran the old test again (1 of 1 step): my edit of Dev/CraftCastProbeTest.lua never applied (a Python replace matched nothing and I didn't check). WASTED (test-bug, mine) |
+| q0c59 | the test edit now in the file (checked: luacheck, grep) | 17/17 pass. Shots: Alchemy, Jewelcrafting, Engineering, Tailoring good; hands spot right on a 3440x1440 screen (50% across, 57% down on the torso); Enchanting circle too low (77% vs feet at 66%); Cooking weak; Blacksmithing not seen (no strike caught, mount in the way); Inscription glyphs there but tiny and far from the hands. Real craft (Bolt of Linen Cloth): CRAFT_BEGIN, Tailoring read (parent 197), drew up to 26 |
+| next | fixes: Cooking brighter, Enchanting circle to the feet and bigger glyphs, Inscription bigger and closer, Blacksmithing strike window longer + a second shot, Engineering a second shot | queued |
+| q0a5a | the fixes, looks only | 10/10 pass. Shots: Cooking (glow, steam, embers), Blacksmithing (second shot: burst and sparks), Enchanting (circle at the feet) and Engineering (rings, ticks) read well; Inscription showed ONE glyph only: 11 of the 22 rune cells are dim (mean 3-7 against 22-53) |
+| next | Inscription (and Enchanting) draw only the 11 bright glyphs, brightest first | queued |
+| qf2a8 | bright glyphs only | 10/10 pass. One bright gold glyph blob left of the character; a zoom showed 3 glyphs (0-2) piled on top of each other (they were born 0.55 s apart on a narrow arc, size 0.16 of the screen), none of the later ones born yet at the shot |
+| next | Inscription: a wider arc (0.2), glyphs born every 0.35 s, size 0.12 | queued |
+
+## Reevaluation before run 8
+- Broke: nothing; the glyphs were right, the layout piled them up and the shot came before the arc filled.
+- Unknown: do the glyphs spread along the arc at the shot (about 4-5 lit); Engineering's weld flash; an interrupted craft; retail; zoom.
+- Covers: run 8 answers the first. The rest stay open as before.
+
+## Reevaluation before run 7
+- Broke: nothing in the plan; the rune sheet's dim cells were the Inscription cause, found by measuring the sheet.
+- Unknown: do Inscription's three-plus glyphs now all show in a shot; Engineering's weld flash (two shots caught none); an interrupted real craft; retail; zoom scaling.
+- Covers: run 7 answers the first (Inscription shot). Not covered: the weld flash (a flash at random beats; seen in the mock only), an interrupted craft (needs a real action), retail, zoom.
+
+## Reevaluation before run 6
+- Broke: nothing in the plan. Runs 4 and 5 were my test edit not applying (a silent replace); run 5 settled the pipeline and showed five looks need their sizes and places tuned.
+- Unknown: do the four fixed looks (Cooking, Enchanting, Inscription, Blacksmithing) read well in a shot; Engineering's weld flash; an interrupted real craft; retail; zoom scaling of the hands spot.
+- Covers: run 6's `looks` step answers the first two (shots, a second one for Blacksmithing and Engineering). Not covered: an interrupted real craft (a real action to cancel; left for the next test with a user step), retail, zoom. Looks only; the craft step is the same as run 5's.
+
+## Reevaluation before run 4
+- Broke: q949f loaded the test and TOC from the /reload before the build, so Dev/CraftVision.lua and the new `looks` step weren't there. The run came back 5/5 from the old step. Nothing about Craft Vision itself is settled.
+- Unknown: do the eight looks draw on screen on Forever and look right (shots); does a real craft start Craft Vision with the right look and end it; does `C_TradeSkillUI.GetProfessionInfoByRecipeID` read the profession on Forever (the look's key); how the effect sits against the real hands (the fixed spot); retail; an interrupted real craft.
+- Covers: run 4 (after a /reload) answers the first three: step `looks` (eight shots, draw counts) and step `craft` (Craft Vision's look and drawn count, the profession read). Not covered: retail, an interrupted real craft, the fixed spot against the hands (read from the shots by eye).

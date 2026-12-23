@@ -288,6 +288,7 @@ Style\Studio\Frames\Atmosphere.lua
 Visions\EmoteVision.lua
 Dev\WindGuideStyles.lua
 Dev\WindGuide.lua
+Dev\CraftVision.lua
 Visions\DamageVision.lua
 Visions\DamageReport.lua
 Atmosphere\Focus.lua
@@ -543,6 +544,7 @@ Dev\MikScrollingBattleText_ForeverSupportTest.lua
 Dev\PlatynatorSupportTest.lua
 Dev\BlizzThreatPlatesSupportTest.lua
 Dev\StepsCheckTest.lua
+Dev\CraftCastProbeTest.lua
 Dev\PlateCascadeTest.lua
 Dev\RXPGuidesSupportTest.lua
 Dev\PolestarSupportTest.lua

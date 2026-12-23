@@ -657,6 +657,39 @@ def remove(path, ids=(), session=None, catalog=None):
     return len(entries) - len(keep)
 
 
+STEPS_LINE = re.compile(r"start: /cine debug (\S+)[^,]*, [\d-]+, (\d+) of (\d+) step")
+
+
+def stale_note(lines, steps_on_disk):
+    """A line when the run's start line counts fewer steps than the test file has now: the game ran the code of an
+    older /reload (q949f and qd71c, 2026-12-23, ran a test with 1 step while the file had 2: two wasted runs). None
+    when it matches. lines: the run's copied log; steps_on_disk: {test name: step count} from scan()."""
+    for line in lines:
+        m = STEPS_LINE.search(line)
+        if m:
+            name, total = m.group(1), int(m.group(3))
+            now = steps_on_disk.get(name)
+            if now is not None and now != total:
+                return ("STALE: the run loaded %s with %d step(s) but the file has %d now: it ran the code of an older "
+                        "/reload. Not a result for the change: /reload, then Run all, and queue again (--why setup)"
+                        % (name, total, now))
+            return None
+    return None
+
+
+def run_stale(qid, client, log_key):
+    """Prints stale_note for a result's copied log."""
+    for c, path in savedlogs.saved_files():
+        if c == client:
+            lines = savedlogs.log_tables(path).get(log_key, [])
+            counts = {n: len(c.get("steps") or []) for n, c in scan().items() if c.get("steps") is not None}
+            note = stale_note(lines, counts)
+            if note:
+                print(note)
+            return 1 if note else 0
+    return 0
+
+
 def run_errors(qid, client, log_key):
     """Prints a result's errors (errorlog.py: the kit's inspected ones in its copied log, and the saved
     deverror / BLOCKED / ERROR lines since it started, matched to the known errors); returns how many kinds."""
@@ -833,6 +866,10 @@ def wait(path, qid, timeout_min, keep, poll=5.0, found=results, catalog=None, re
                 print("%s %s, saved %s: %s" % (qid, client, time.strftime("%H:%M", time.localtime(saved)), r["result"]))
                 errs += errors_of(qid, client, r["log"])
                 print("log: python -I .claude/skills/test/read_log.py %s %s" % (r["log"][:-3], client))
+                try:
+                    run_stale(qid, client, r["log"])
+                except Exception as exc:  # (a check on the wait: never stops it)
+                    print("testqueue: stale check skipped (%s)" % exc)
         left = owed(entry, got)
         if got and not left:
             history_notes(qid, got, entry)

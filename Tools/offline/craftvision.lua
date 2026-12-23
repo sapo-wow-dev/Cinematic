@@ -1,0 +1,155 @@
+-- Craft Vision (Dev/CraftVision.lua; offline, Lua 5.1 via run.py):
+--   python -I Tools/offline/run.py Tools/offline/craftvision.lua < /dev/null
+-- The craft as Forever's probe saw it (queue q28ab, 2026-12-22: CRAFT_BEGIN,
+-- then the cast's START with its length, then SUCCEEDED and STOP together):
+--   * off by default: a craft starts nothing; on, CRAFT_BEGIN starts it;
+--   * an instant cast (no CRAFT_BEGIN) and another spell's events start or end nothing;
+--   * a recipe's base profession picks the look (eight looks, Leatherworking and
+--     the like sharing one, an unknown one the first);
+--   * every look draws at every moment of a craft, within the texture pool;
+--   * SUCCEEDED ends it with the ping, STOP after it changes nothing, an
+--     interrupt or a failure fades it quickly; no end event: stopped anyway;
+--   * the update loop runs only while a craft shows;
+--   * the demo plays each look, good and cancelled.
+-- PASS or FAIL per check.
+-- luacheck: push ignore 111 112 113 121 122 212 431
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+
+local function RunClient(client)
+	print("== " .. client)
+	CinematicDB = nil
+	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+	if not ns.CraftVisionDemo then
+		Check("Craft Vision loaded", false)
+		return
+	end
+	local now = 100
+	local timers = {}
+	GetTime = function() return now end
+	C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+	ns.CoverSize = function() return 1920, 1080 end
+	ns.noRealLayout = true
+	local spells = { [3275] = 171, [9000] = 185, [9001] = 164, [9002] = 333, [9003] = 755, [9004] = 202, [9005] = 773,
+		[9006] = 197, [9007] = 165, [9008] = 99999 }
+	_G.C_TradeSkillUI = { GetProfessionInfoByRecipeID = function(id)
+		return spells[id] and { parentProfessionID = spells[id], professionID = spells[id] + 1000 } or nil
+	end }
+	local castMs = 3000
+	_G.UnitCastingInfo = function() return "Craft", nil, nil, 0, castMs end
+
+	-- (Its loop run as the game does, 0.1 s a frame, while it's on.)
+	local function LoopOn() return ns.CraftVisionState().frame:GetScript("OnUpdate") ~= nil end
+	local function Step(seconds)
+		local stop = now + seconds
+		while now < stop - 1e-6 do
+			now = now + 0.1
+			ns.SyncFeatureLoops()
+			local frame = ns.CraftVisionState().frame
+			local update = frame:GetScript("OnUpdate")
+			if update then update(frame, 0.1) end
+			local due = {}
+			for i = #timers, 1, -1 do
+				if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+			end
+			for i = #due, 1, -1 do pcall(due[i].fn) end
+		end
+	end
+	local function State() return ns.CraftVisionState() end
+	local function Cast(event, spell) wow.Fire(event, "player", "guid", spell) end
+
+	local db = ns.db
+	Check("off by default", ns.DEFAULTS.craftVision == false and db.craftVision == false, tostring(db.craftVision))
+	Check("no loop at rest", not LoopOn())
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+	Check("off: a craft starts nothing", not State().running)
+
+	db.craftVision = true
+	-- an instant cast: no CRAFT_BEGIN, nothing starts
+	Cast("UNIT_SPELLCAST_START", 3273)
+	Cast("UNIT_SPELLCAST_SUCCEEDED", 3273)
+	Check("an instant cast starts nothing", not State().running)
+
+	-- a good craft, as probed: BEGIN, START (length), SUCCEEDED + STOP at the end
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+	Check("CRAFT_BEGIN starts it", State().running and State().shown, tostring(State().running))
+	Check("Alchemy's look from the recipe's profession", State().look == "alchemy", State().look)
+	Check("the loop runs", LoopOn())
+	Cast("UNIT_SPELLCAST_START", 3275)
+	Check("the cast's length read", math.abs(State().len - 3) < 0.01, tostring(State().len))
+	Step(1.5)
+	Check("it draws mid-craft", State().drawn > 0 and State().drawn <= 64, tostring(State().drawn))
+	Cast("UNIT_SPELLCAST_SUCCEEDED", 9999)
+	Check("another spell's end is ignored", not State().ended)
+	Step(1.5)
+	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+	Check("SUCCEEDED ends it well", State().ended and State().ok == true, tostring(State().ok))
+	Cast("UNIT_SPELLCAST_STOP", 3275)
+	Check("STOP after SUCCEEDED keeps it a good ending", State().ok == true, tostring(State().ok))
+	Step(0.5)
+	Check("the ping draws", State().running and State().drawn > 0, tostring(State().drawn))
+	Step(2)
+	Check("gone after the fade", not State().running and not State().shown, tostring(State().running))
+	Check("the loop stops", not LoopOn())
+
+	-- a cancel
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 9001)
+	Check("Blacksmithing's look", State().look == "blacksmithing", State().look)
+	Cast("UNIT_SPELLCAST_START", 9001)
+	Step(1)
+	Cast("UNIT_SPELLCAST_INTERRUPTED", 9001)
+	Check("an interrupt ends it badly", State().ended and State().ok == false, tostring(State().ok))
+	Step(1.2)
+	Check("a cancel is gone fast", not State().running)
+
+	-- no end event comes
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 9002)
+	Step(3 + 4 + 0.5)
+	Check("stopped anyway with no end event", State().ended or not State().running)
+	Step(2)
+	Check("...and gone", not State().running)
+
+	-- the look by profession, and every look at every moment
+	local want = { [3275] = "alchemy", [9000] = "cooking", [9001] = "blacksmithing", [9002] = "enchanting",
+		[9003] = "jewelcrafting", [9004] = "engineering", [9005] = "inscription", [9006] = "tailoring",
+		[9007] = "tailoring", [9008] = "alchemy" }
+	local worst = 0
+	for id, look in pairs(want) do
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", id)
+		Check("recipe " .. id .. " -> " .. look, State().look == look, State().look)
+		for _ = 1, 60 do
+			Step(0.1)
+			worst = math.max(worst, State().drawn)
+		end
+		Cast("UNIT_SPELLCAST_SUCCEEDED", id)
+		for _ = 1, 15 do
+			Step(0.1)
+			worst = math.max(worst, State().drawn)
+		end
+		ns.CraftVisionStop()
+	end
+	Check("the most textures at once stays in the pool", worst > 0 and worst <= 64, tostring(worst))
+	Check("the pool made no more than it needs", State().pool <= 64, tostring(State().pool))
+
+	-- the demo, good and cancelled
+	for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do
+		Check("demo " .. look, ns.CraftVisionDemo(look, 3, true) and State().look == look)
+		Step(4.8)
+		local gone = not State().running
+		ns.CraftVisionStop()
+		ns.CraftVisionDemo(look, 3, false)
+		Step(3.2)
+		Check("demo " .. look .. " ends (good and cancelled)", gone and not State().running)
+	end
+	Check("a made-up look is refused", ns.CraftVisionDemo("nope") == false)
+	Check("eight looks", #ns.CRAFT_VISION_LOOKS == 8, #ns.CRAFT_VISION_LOOKS)
+end
+
+RunClient("forever")
+RunClient("retail")
+-- luacheck: pop
+print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
+os.exit(fails == 0 and 0 or 1)

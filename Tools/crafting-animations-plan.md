@@ -1,0 +1,62 @@
+# Crafting animations (plan, 2026-12-22)
+
+Wish (Discord, Yami): while you craft / cook / do a tradeskill, a Hearthstone-style effect: (1) wave rings
+that fade in/out and end on completion, (2) radial focus fade, (3) a border that pulses and ends on a ping.
+Also: the camera pans from behind you round to the front, zooming in on the hands.
+
+Mock: Tools/crafting-animations-mock.html (looks A/B/C + the camera push-in).
+Probe: /cine debug craftcast (q6394): craft ONE item; answers which events mark begin/end, spell id
+readable, C_TradeSkillUI.GetRecipeInfo(id) knows it (craft vs other cast), cast length.
+
+Not there yet: find_ids on craft/cooking/tradeskill/profession = none.
+Close things that exist: Camera (cozy camera, orbit, custom "spell" triggers in CustomTriggers.lua; casting
+holds the AFK timer), overlays (ns.AddOverlay: Focus, LowHealth, BreathVision draw the same kind of edge/vignette).
+
+## Build (after the probe)
+- Detect: TRADE_SKILL_CRAFT_BEGIN (spell id) + the cast's UNIT_SPELLCAST_START/STOP (end, interrupt) on the player.
+  Own casts' ids are plain (rule forever.spellcast.player-castguid-plain). If CRAFT_BEGIN is missing on a
+  client: GetRecipeInfo(spellID) on UNIT_SPELLCAST_START. Duration from UnitCastingInfo.
+- New file Atmosphere/CraftVision.lua: one frame (ns.AddOverlay), looks A/B/C by a dropdown, ends with a
+  soft ping on success, fades on cancel. Colors from the recipe's profession (green alchemy, orange cooking...).
+- Camera: a custom-trigger style event "Crafting" with the cozy camera (swing to the front, tilt to the hands),
+  default OFF, in the Camera events list (Camera.lua line ~98) so it gets the existing Test button/music rows.
+- Page: a "Crafting" tab, new page spot to be chosen with the user (candidate: Vision/Atmosphere next to Focus).
+  Off by default; no migration (new keys only).
+- Both clients if the probe says so; retail-only control hidden, not greyed.
+
+## Performance
+Runs per craft start/stop only (a handful of events), no OnUpdate while idle; animation = Texture alpha/scale
+AnimationGroups (engine-side, no Lua per frame). Allocation: one frame, created once. No per-plate work.
+
+## Tests
+Offline: Tools/offline craftvision.lua (detect, look picked, ends on stop/interrupt). In game: ONE kit test
+(extend craftcast): craft one item, shots per look, verdicts from the log.
+Size: medium.
+
+## Probe result (q28ab, Forever 71542, 2026-12-22): 5/5
+A craft (Linen Bandage, 3 s): TRADE_SKILL_CRAFT_BEGIN(spellID 3275) at +1.95 s, then UNIT_SPELLCAST_START
+(same id, UnitCastingInfo name + 3.0 s length), then SUCCEEDED + STOP at +5.01 s, then ITEM_CRAFTED_RESULT.
+spellID plain; GetRecipeInfo(id) returns the recipe, so a craft is told from other casts. An instant
+First Aid cast (id 3273) also reports a recipe: use CRAFT_BEGIN (or a cast length > 0) to start, not
+GetRecipeInfo alone. Not yet seen: an interrupted craft (STOP without SUCCEEDED) and retail.
+
+## Where the rings sit (2026-12-22, the user)
+An addon can't read the character's screen position (plates refuse it: memory plate-screen-position), so:
+assume the camera starts behind the player. Anchor = a fixed screen spot (about 50% across, 57% down in the
+user's shot), scaled by GetCameraZoom. With the crafting camera on, Cinematic sets the camera itself, so the
+spot is exact. A "Move up/down" nudge covers shoulder offset or a moved camera. Looks B and C need no
+position (screen edge, or the same spot / screen center). Untested: how well the zoom scaling tracks the
+real hands; the in-game test takes one shot per zoom level and checks the rings against the model.
+
+## Profession looks (2026-12-22, the user): Engineering and Tailoring dropped as "silly"
+Kept for now: Alchemy, Cooking, Blacksmithing, Enchanting, Jewelcrafting, Inscription (mock: Tools/crafting-professions-mock.html).
+
+(2026-12-22, the user: don't drop Engineering and Tailoring, redo them.) Redone: Engineering = blueprint dial + weld flashes; Tailoring = a stitch line sewing itself over soft cloth.
+
+## Game textures (2026-12-22, the user: redraw with textures)
+Mock redrawn with the game's own art: Cooldown/star4 (sparkles, glints, weld flash), starburst (strike bursts),
+ping4 (rings, end ping, dials), Artifacts/ArtifactRunes (22 lit glyphs: Enchanting circle, Inscription). All additive
+(ADD blend, tinted in code), read from the interface art export, never copied into the repo: the committed
+template Tools/crafting-professions-mock.html has no art; `python -I Tools/crafting-mock-build.py` writes the
+viewable copy to Tools/style-lab/out/ (git-ignored). No game texture for steam, bubbles, cloth: plain drawing.
+Untested: the game's real spell-effect models in a model frame.
