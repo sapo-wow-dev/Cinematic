@@ -862,6 +862,10 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 			for _, frame in ipairs(heads) do frame:SetShown(kept[frame] or false) end
 		end
 		onGeneral = general
+		-- (The page's header switch sits by the title, hidden off General: left shown it
+		-- lay over a camera's name, the user's shot 2026-12-23. Back with General.)
+		if content.pageSwitch then content.pageSwitch:SetShown(general) end
+		if canvas.autoSwitch then canvas.autoSwitch:SetShown(general) end -- (Auto Cams' own, made by its title)
 		if helper then helper:SetShown(general) end
 		grid:SetShown(general)
 		view:SetShown(i == CAMERA)

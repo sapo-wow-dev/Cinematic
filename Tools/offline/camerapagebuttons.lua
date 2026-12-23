@@ -62,6 +62,16 @@ canvas.PickCameraTab(2, made.id)
 Check(b.rename:IsShown() and b.delete:IsShown() and not b.copy:IsShown(),
 	"your camera: Rename and Delete shown, Copy to yours not")
 -- (Their places: the stand-in frames have no layout; the in-game shot and Menu Lab show them.)
+-- The page's header switch sits by the title, hidden off General: shown, it lay over the camera's
+-- name (the user's shot, 2026-12-23).
+local headerSwitch = canvas.autoSwitch -- (Auto Cams' own, by its title)
+Check(headerSwitch ~= nil, "the page's header switch is found")
+if headerSwitch then
+	Check(not headerSwitch:IsShown(), "a camera's tab: the header switch is hidden")
+	canvas.PickCameraTab(1)
+	Check(headerSwitch:IsShown(), "General: the header switch is back")
+	canvas.PickCameraTab(2, made.id)
+end
 
 Click(b.rename)
 Check(asked and asked.which == "CINEMATIC_CAMERA_RENAME" and asked.data == made.id, "Rename opens the rename popup with this camera's id")
