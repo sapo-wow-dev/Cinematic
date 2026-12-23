@@ -2286,21 +2286,43 @@ local function PinSpot(preview, pin)
 	local corner = math.min(1, (hubTop - viewTop - STICKY_PAD * 2 - 4 - STICKY_BAR) / h,
 		searchLeft and (searchLeft - hubLeft - STICKY_PAD * 4) / w or 0)
 	if corner >= PIN_CORNER_MIN then return corner, 0, -STICKY_PAD end
-	local s = math.min(PIN_MAX, ((scroll:GetHeight() or 0) * PIN_VIEW - STICKY_PAD - 4 - STICKY_BAR) / h,
+	-- (Over the path line, 2026-12-23, the user: "in other versions we have had
+	-- the previewer lay on top where bread crumb is": the card's top just under
+	-- the hub's top edge, the path hidden under it, its right edge left of the
+	-- first thing the path line shows (the page's switch, else its Load, search
+	-- and menu buttons). The rows still start at the card's bottom: `lift`,
+	-- how far its top is over the view's, comes off its room. Too narrow a
+	-- stretch there (a long path): under the line as before, lift 0.)
+	local lift = math.max(0, hubTop - viewTop - STICKY_PAD)
+	local stop = searchLeft
+	local bar = hub.pageBar
+	if bar then
+		for _, each in ipairs({ bar.switch, bar.load, bar.find }) do
+			local left = each and each:IsShown() and each:GetLeft()
+			if left and (not stop or left < stop) then stop = left end
+		end
+	end
+	local s = math.min(PIN_MAX,
+		((scroll:GetHeight() or 0) * PIN_VIEW + lift - STICKY_PAD - 4 - STICKY_BAR) / h,
+		((scroll:GetWidth() or 0) - STICKY_PAD * 4) / w,
+		stop and (stop - viewLeft - STICKY_PAD * 4) / w or PIN_MAX)
+	if lift > 0 and s >= PIN_CORNER_MIN then return s, viewLeft - hubLeft, -STICKY_PAD, true, lift end
+	s = math.min(PIN_MAX, ((scroll:GetHeight() or 0) * PIN_VIEW - STICKY_PAD - 4 - STICKY_BAR) / h,
 		((scroll:GetWidth() or 0) - STICKY_PAD * 4) / w)
-	return s, viewLeft - hubLeft, viewTop - hubTop, true
+	return s, viewLeft - hubLeft, viewTop - hubTop, true, 0
 end
 -- Its spot's room on the page at e (0: on its page, 1: held), for a preview
 -- height tall. Held over the page's view it closes to its card's height, not
 -- to nothing, so the settings under it come up to the card's bottom edge, not
 -- in under it; in the hub's corner, to nothing. One answer for Place and the
 -- preview's OnSizeChanged (scale, under: PinSpot's, when already read).
-local function HeldRoom(preview, pin, height, e, scale, under)
+local function HeldRoom(preview, pin, height, e, scale, under, lift)
 	if scale == nil then
-		local s, _, _, u = PinSpot(preview, pin)
-		scale, under = s, u
+		local s, _, _, u, l = PinSpot(preview, pin)
+		scale, under, lift = s, u, l
 	end
-	local keep = under and height * scale + STICKY_PAD + 4 + STICKY_BAR or 1
+	-- (lift: how far its card's top is over the page view's: that part of it takes no room on the page.)
+	local keep = under and math.max(1, height * scale + STICKY_PAD + 4 + STICKY_BAR - (lift or 0)) or 1
 	return math.max(1, height + (keep - height) * e)
 end
 -- (The tests' and /cine debug's: its scale, card spot, and under = held over the page's view.)
@@ -2402,7 +2424,7 @@ local function Place(preview, pin, e)
 	local spot, hub, band = preview.stackSpot, pin.hub, pin.band
 	local width, height = preview:GetWidth(), preview:GetHeight()
 	local sx, sy = (spot:GetLeft() or 0) - (hub:GetLeft() or 0), (spot:GetTop() or 0) - (hub:GetTop() or 0)
-	local scale, bx, by, under = PinSpot(preview, pin)
+	local scale, bx, by, under, lift = PinSpot(preview, pin)
 	local s = 1 + (scale - 1) * e
 	local px, py = bx + STICKY_PAD * 2, by - STICKY_PAD
 	local x, y = sx + (px - sx) * e, sy + (py - sy) * e
@@ -2410,7 +2432,7 @@ local function Place(preview, pin, e)
 	preview:SetScale(s)
 	preview:ClearAllPoints()
 	preview:SetPoint("TOPLEFT", hub, "TOPLEFT", x / s, y / s)
-	SetRoom(pin, spot, HeldRoom(preview, pin, height, e, scale, under))
+	SetRoom(pin, spot, HeldRoom(preview, pin, height, e, scale, under, lift))
 	PlaceBand(pin, bx, by, width * s)
 	band:SetHeight(height * s + STICKY_PAD + 4 + STICKY_BAR)
 	band:SetAlpha(e)
@@ -2451,8 +2473,25 @@ UpdateSticky = function(preview, off, snap)
 	-- scroll length stays while the preview's away: room left at its bottom
 	-- then, not the page pulled up. Every page has the floor now (below);
 	-- short is only told to /cine debug previewwatch.)
-	local short = can and not pin.target
-		and scroll:GetVerticalScrollRange() - preview:GetHeight() <= scroll:GetVerticalScroll() - over + 1
+	-- (2026-12-23: by the room that really closes (its room now less its held room), not the
+	-- preview's whole height: Layout's and Cast Bars' length 277 against the 193 tall preview
+	-- read as short and kept the floor, 134 px of blank scroll at their end, run q8b5b. Short
+	-- is when, once that room is gone, the page's longest scroll leaves its spot's top under
+	-- 8 px past the view's: the hold would let go.)
+	local short
+	if can and not pin.target then
+		local room = spot:GetHeight() - HeldRoom(preview, pin, preview:GetHeight(), 1)
+		local left = scroll:GetVerticalScrollRange() - room - (scroll:GetVerticalScroll() - over)
+		short = left <= 8
+		-- (A short page keeps only what lets it hold: its length once the room's gone, plus the
+		-- 8 px its longest scroll must carry its spot's top past the view's, 2026-12-23. Run
+		-- qe6bc: Layout's 277 less 179 room left 98 against the 104 down to its spot: it would
+		-- have let go at its end. The whole old length kept it 134 px past its settings.)
+		pin.floorRoom, pin.floorExtra = room, short and (8 - left) or 0
+		-- (The tests': what it was judged on, the last time.)
+		pin.shortWhy = ("short %s: range %.0f, room %.0f, scroll %.0f, over %.0f"):format(tostring(short),
+			scroll:GetVerticalScrollRange(), room, scroll:GetVerticalScroll(), over)
+	end
 	local hold = can and not (ns.db and ns.db.stylePreviewFolded) or false
 	if hold ~= pin.target and ns.PreviewTrace then
 		ns.PreviewTrace("sticky " .. (hold and "hold" or "release"), preview, ("over %.0f, off %s, snap %s, short %s")
@@ -2467,12 +2506,20 @@ UpdateSticky = function(preview, off, snap)
 		-- drag, the preview let go and was held again, flickering and pulling
 		-- the page back up to it (Card Types, Card Vision's Events). Its
 		-- length kept, the room under it still closes.)
+		-- (Not for settings beside the preview (spot.keepRoom): its pin changes no length, so
+		-- nothing to keep, and the speck stopped the page getting shorter again: a tall tab
+		-- then a short one, held, left the scroll running past the panel's end, 2026-12-23.)
 		local child = scroll:GetScrollChild()
-		if child then
+		-- (Dropped 2026-12-23, the user: the scroll runs to where the settings end, not past
+		-- them by the room the preview left. Kept only for a page too short to scroll once
+		-- that room is gone (`short`): there the length is what stops hold and drop looping.)
+		if child and not spot.keepRoom and short then
 			pin.floor = pin.floor or CreateFrame("Frame", nil, child)
 			pin.floor:SetSize(1, 1)
 			pin.floor:ClearAllPoints()
-			pin.floor:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -math.max(1, child:GetHeight() - 1))
+			-- (Where its length will be once the room closes, plus what holding needs: floorExtra.)
+			pin.floor:SetPoint("TOPLEFT", child, "TOPLEFT", 0,
+				-math.max(1, child:GetHeight() - (pin.floorRoom or 0) + (pin.floorExtra or 0) - 1))
 			pin.floor:Show()
 		end
 		Lift(preview, pin)

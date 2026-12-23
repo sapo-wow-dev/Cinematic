@@ -718,10 +718,10 @@ function ns.DevPinHeld(r, preview, label)
 	r:Verdict(pin.target == true and pin.on == true and pin.t == 1, ("%s: held (target %s, on %s, t %s)"):format(label,
 		tostring(pin.target), tostring(pin.on), tostring(pin.t)))
 	if not pin.on then return end
-	local scale, _, _, over = ns.StylePinSpot(preview)
+	local scale, _, _, over, lift = ns.StylePinSpot(preview)
 	r:Verdict(scale and scale >= 0.3 and math.abs(preview:GetScale() - scale) < 0.01,
 		("%s: at %.2f (0.3 or more), its scale %.2f, %s"):format(label, scale or -1, preview:GetScale(),
-		over and "over the page's view" or "in the hub's corner"))
+		over and (("over the page's view, lifted %.0f over the path line"):format(lift or 0)) or "in the hub's corner"))
 	local function Box(f)
 		local s, l, b, w, h = f:GetEffectiveScale(), f:GetRect()
 		if not (l and w) then return end
@@ -733,9 +733,26 @@ function ns.DevPinHeld(r, preview, label)
 	if not (bl and vl and pl) then return r:Fail(label .. ": no rect for the card, view or preview") end
 	r:Verdict(pin.band:IsVisible() and pin.band:GetAlpha() > 0.99, label .. ": its card shown")
 	if over then
-		r:Verdict(math.abs(bt - vt) <= 1 and bl >= vl - 1 and br <= vr + 1 and bb >= vb,
-			("%s: its card at the view's top, inside it (card %d-%d x %d-%d, view %d-%d x %d-%d)"):format(label,
-			bl, br, bb, bt, vl, vr, vb, vt))
+		-- (Lifted: its top over the path line, by the lift the spot says, 2026-12-23; else at the view's top.)
+		local _, _, _, ht = Box(pin.hub)
+		local want = vt + (lift or 0) * pin.band:GetEffectiveScale()
+		r:Verdict(math.abs(bt - want) <= 1 and bl >= vl - 1 and br <= vr + 1 and bb >= vb
+				and (not (lift and lift > 0) or (ht and bt <= ht + 1)),
+			("%s: its card %s, inside the view's sides (card %d-%d x %d-%d, view %d-%d x %d-%d, hub top %s)"):format(label,
+			(lift or 0) > 0 and "over the path line" or "at the view's top", bl, br, bb, bt, vl, vr, vb, vt, tostring(ht)))
+		-- (Not over the path line's switch, search or menu buttons.)
+		local bar = pin.hub.pageBar
+		if bar and (lift or 0) > 0 then
+			local hit = {}
+			for name, each in pairs({ switch = bar.switch, load = bar.load, find = bar.find, more = bar.more }) do
+				local l2, r2, b2, t2 = Box(each)
+				if l2 and each:IsShown() and math.min(r2, br) - math.max(l2, bl) > 1 and math.min(t2, bt) - math.max(b2, bb) > 1 then
+					hit[#hit + 1] = name
+				end
+			end
+			r:Verdict(#hit == 0, ("%s: no path line control under its card (%s)"):format(label,
+				#hit > 0 and table.concat(hit, ", ") or "none"))
+		end
 	end
 	r:Verdict(pl >= bl - 1 and pr <= br + 1 and pb >= bb - 1 and pt <= bt + 1,
 		("%s: the preview inside its card (%d-%d x %d-%d in %d-%d x %d-%d)"):format(label, pl, pr, pb, pt, bl, br, bb, bt))
@@ -765,9 +782,10 @@ function ns.DevPinHeld(r, preview, label)
 		checked, bandLevel, #above > 0 and table.concat(above, "; ") or "none"))
 	local spot = preview.stackSpot
 	if over and spot and not spot.keepRoom then
-		r:Verdict(math.abs(spot:GetHeight() - pin.band:GetHeight()) <= 1,
-			("%s: its room on the page the card's height (%.0f, card %.0f): the rows start at its bottom"):format(label,
-			spot:GetHeight(), pin.band:GetHeight()))
+		local card = pin.band:GetHeight() - (lift or 0)
+		r:Verdict(math.abs(spot:GetHeight() - card) <= 1,
+			("%s: its room on the page the card's height under the view's top (%.0f, card %.0f, lifted %.0f): the rows start at its bottom"):format(label,
+			spot:GetHeight(), card, lift or 0))
 	end
 end
 
@@ -1568,7 +1586,8 @@ ns.TestKit.Define({
 						if pin.on then
 							local _, _, _, ht = Box(preview)
 							local _, _, _, vt = Box(pin.scroll)
-							r:Verdict(ht and vt and ht <= vt + 2, ("%s: held under the path line (top %d, view top %d)"):format(name, N(ht), N(vt)))
+							-- (At the view's top or over it, on the path line: the card's top is not below the view's, 2026-12-23.)
+							r:Verdict(ht and vt and ht >= vt - 2, ("%s: held at the view's top or over the path line (top %d, view top %d)"):format(name, N(ht), N(vt)))
 						end
 						-- (Held once its spot has gone past the view's top: run q073c's Auras scrolled 61 with its
 						-- stage still wholly in view, failed by the old "range under 60" rule.)
@@ -1577,6 +1596,21 @@ ns.TestKit.Define({
 						r:Verdict(not past or pin.target == true, ("%s: the stage held once past the top (scrolled %d of %d, past %s, held %s)")
 							:format(name, math.min(range, 400), N(range), tostring(past), tostring(pin.target)))
 						if range >= 60 then r:Shot(name .. " scrolled, stage held", { behind = SettingsPanel }) end
+						-- (Scrolled to the end, the settings' card ends at the view's bottom: no empty run past it,
+						-- 2026-12-23, "scroll takes you to just where the settings container ends".)
+						do
+							local now = pin.scroll:GetVerticalScrollRange() or 0
+							pin.scroll:SetVerticalScroll(now)
+							r:Sleep(0.4)
+							local _, xb = Box(host.box)
+							local _, vb = Box(pin.scroll)
+							local gap = (xb and vb) and xb - vb or nil
+							-- (Up to 50: a page that doesn't hold ends 33 over it, run qe41c; a held short page's floor adds 8 and a little.)
+							r:Verdict(gap ~= nil and gap >= -2 and gap <= 50,
+								("%s: scrolled to the end, the settings' card ends %s px over the view's bottom (held %s, range %s, keepRoom %s, floor %s; %s)")
+									:format(name, N(gap), tostring(pin.on), N(now), tostring(preview.stackSpot and preview.stackSpot.keepRoom),
+									tostring(pin.floor and pin.floor:IsShown()), tostring(pin.shortWhy)))
+						end
 						pin.scroll:SetVerticalScroll(0)
 						r:Sleep(0.8)
 					else
