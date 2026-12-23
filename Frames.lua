@@ -2397,11 +2397,25 @@ do
 	-- named; the profile only had the scan's worst, 61 ms, 2026-11-21.)
 	-- (The part the last step ran: Dev/PerfTest.lua step 14 weighs each.)
 	function ns.BuildManagedListPart() return part end
+	-- (Profiling: the time each part takes in the game, by name, for the run 7 question
+	-- "which part of the scan is the slow one": "scan part us: <part>" is its total in
+	-- microseconds, "scan part runs: <part>" how many times it ran. Names cached.)
+	local usName, runsName = {}, {}
 	function ns.BuildManagedListStep()
 		if not ns.profiling then return StepOnce() end
 		local started = debugprofilestop()
 		local done = StepOnce()
 		local ms = debugprofilestop() - started
+		if ns.ProfileCount then
+			local key = part or "?"
+			local us = usName[key]
+			if not us then
+				us, runsName[key] = "scan part us: " .. key, "scan part runs: " .. key
+				usName[key] = us
+			end
+			ns.ProfileCount(us, math.floor(ms * 1000 + 0.5))
+			ns.ProfileCount(runsName[key])
+		end
 		if ms > 5 and ns.ProfileCount then
 			ns.ProfileCount(("scan step over 5 ms: %s (%d managed), worst %.0f ms"):format(part or "?", #ns.managed,
 				math.floor(ms / 5) * 5))

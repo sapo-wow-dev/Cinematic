@@ -12,6 +12,8 @@
 --   1 setup   EllesmereUI up, the sync every frame, how many frames on its list
 --   2 idle    60 s, hands off: standing still
 --   3 active  60 s, you change target and walk about (out of a fight)
+--   4 deep    60 s deep: the 25 biggest functions (what the rest of the tick is)
+--   5 events  deep windows: CineMode off and on by itself, then you pull one mob
 -- Reads the counts only (the ms are in /cine profiler's own recording).
 -- Into CinematicDB.ownSyncTestLog. Dev copy only.
 local _, ns = ...
@@ -26,10 +28,12 @@ local function OwnSyncCounts()
 	if not summary then return found, 0 end
 	local frames = summary.fps * summary.seconds
 	for name, perFrame in pairs(summary.counts or {}) do
-		if name:find("^own sync") then found[name] = math.floor(perFrame * frames + 0.5) end
+		if name:find("^own sync") or name:find("^scan ") then found[name] = math.floor(perFrame * frames + 0.5) end
 	end
 	return found, frames
 end
+
+local Report
 
 local function Record(r, label, deep)
 	if ns.IsProfiling() then
@@ -43,6 +47,13 @@ local function Record(r, label, deep)
 	else
 		r:WaitFor(nil, { check = Done })
 	end
+	Report(r, label, deep)
+end
+
+-- What the recording that just ended holds: the biggest sections, the own-sync
+-- counts, and (deep) the own-sync functions by name plus the 25 biggest of
+-- every ns function, so "what is the rest of the Update tick" has an answer.
+function Report(r, label, deep)
 	local counts, frames = OwnSyncCounts()
 	local summary = ns.lastProfile
 	r:Log(("%s: %.0f frames in %.1f s (%.1f fps), Cinematic measured %.3f ms a frame"):format(label, frames,
@@ -60,6 +71,22 @@ local function Record(r, label, deep)
 	for _, name in ipairs(names) do
 		r:Log(("%s: %s = %d"):format(label, name, counts[name]))
 	end
+	-- (Run 8: the rescan's parts, in the game. Each part's time in ms over the window, a run's
+	-- ms, and its share, biggest first.)
+	local parts, partTotal = {}, 0
+	for name, us in pairs(counts) do
+		local part = name:match("^scan part us: (.+)$")
+		if part then
+			parts[#parts + 1] = { name = part, ms = us / 1000, runs = counts["scan part runs: " .. part] or 0 }
+			partTotal = partTotal + us / 1000
+		end
+	end
+	table.sort(parts, function(a, b) return a.ms > b.ms end)
+	for _, p in ipairs(parts) do
+		r:Log(("%s: scan part %s: %.1f ms in all, %d runs, %.2f ms a run, %.0f%% of the scan"):format(label, p.name, p.ms, p.runs,
+			p.ms / math.max(p.runs, 1), 100 * p.ms / math.max(partTotal, 0.001)))
+	end
+	if #parts > 0 then r:Log(("%s: the scan took %.1f ms in all over %.1f s"):format(label, partTotal, summary and summary.seconds or 0)) end
 	local every = counts["own sync runs (every-frame check)"] or 0
 	local called = counts["own sync runs (callback)"] or 0
 	local foundEvery, foundCalled = 0, 0
@@ -87,6 +114,19 @@ local function Record(r, label, deep)
 				r:Log(("%s: deep: %s %.4f ms a frame, %.2f calls a frame"):format(label, row.name, row.ms, row.calls))
 			end
 		end
+		-- (Run 6, Q9: the rest of the tick. Biggest first; a child shows its parent.)
+		local all = {}
+		for _, row in ipairs(rows) do
+			all[#all + 1] = { name = row.name, ms = row.ms, calls = row.calls }
+			for _, child in ipairs(row.children or {}) do
+				all[#all + 1] = { name = row.name .. " > " .. child.name, ms = child.ms, calls = child.calls }
+			end
+		end
+		table.sort(all, function(a, b) return a.ms > b.ms end)
+		for i = 1, math.min(25, #all) do
+			r:Log(("%s: deep top %d: %s %.4f ms a frame, %.2f calls a frame, %.1f ms in all over %.1f s"):format(label, i, all[i].name,
+				all[i].ms, all[i].calls, all[i].ms * frames, summary and summary.seconds or 0))
+		end
 	end
 end
 
@@ -95,7 +135,7 @@ ns.TestKit.Define({
 	key = "ownSyncTest",
 	title = "Own-alpha sync, who finds changes",
 	about = "EllesmereUI loaded: the every-frame own-alpha check against its callbacks, two 60 s recordings",
-	needs = "WoW Forever, EllesmereUI on, in your group, out of a fight to start (the last step: change target and walk about)",
+	needs = "WoW Forever, EllesmereUI on, in your group, out of a fight to start (the active step: change target and walk about; the events step: a mob to pull)",
 	addons = { "EllesmereUI" },
 	cineMode = true,
 	files = { "Frames.lua", "Core.lua", "Support/EllesmereUI.lua" },
@@ -164,6 +204,36 @@ ns.TestKit.Define({
 			r:Prompt("Change target between a few mobs or players, and walk about, for 60 s.",
 				"Out of a fight is fine; a fight is better if you have one.", nil, nil, false)
 			Record(r, "active")
+		end },
+		-- Run 6 (Q10): the per-event costs Dylan's diff pointed at, each in a deep
+		-- window of its own so its ms stands out: a CineMode switch (the test does it),
+		-- then a pull (you pull one mob and finish it; the window opens when it asks, so
+		-- the start of the fight is in it). The report gives each window's TOTAL ms
+		-- by function (ms a frame times the frames) against its length.
+		{ key = "events", title = "Deep: a CineMode switch, then one pull", run = function(r)
+			Steps.Cine(r, true)
+			if not Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true }) then
+				return r:Skip("in a fight, can't start")
+			end
+			if ns.IsProfiling() then
+				return r:Fail("a recording is already running: stop it (Profiler page) and run this again")
+			end
+			r:Prompt("Hands off for a moment.", "Switching CineMode off and on, recorded.", nil, nil, true)
+			if not ns.StartProfile(60, true, true) then return r:Fail("the profiler would not start") end
+			r:Sleep(3)
+			Steps.Cine(r, false)
+			Steps.Cine(r, true)
+			r:Sleep(3)
+			ns.StopProfile()
+			Report(r, "switch", true)
+			-- (The pull: the window opens with the ask and closes 3 s after the fight.)
+			if not ns.StartProfile(600, true, true) then return r:Fail("the profiler would not start (pull)") end
+			local pulled = Steps.Need(r, "fight", { ask = "Pull one mob and kill it. That is all." })
+			if pulled then Steps.Need(r, "outOfFight", { ask = "Finish the fight" }) end
+			r:Sleep(3)
+			ns.StopProfile()
+			r:Verdict(pulled, "a fight happened inside the pull window")
+			Report(r, "pull", true)
 		end },
 	},
 })
