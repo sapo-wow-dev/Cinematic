@@ -141,6 +141,64 @@ for _, client in ipairs({ "forever", "retail" }) do
 	SL.Learn("NoSuchAddon", function(d, e) got, err2 = d, e end)
 	Check("an addon that isn't loaded: no draft", got, nil)
 	Check("and says why", err2, "not loaded")
+
+	-- the pick screen: every mix of loaded / off, supported / new / no data
+	local realSup, realCode, realCmp = ns.IsSupportedAddon, ns.SUPPORTLAB_CODE, SL.compares
+	local supported = { FishFry = true, Polestar = true, Questie = true, ElvUI = true }
+	ns.IsSupportedAddon = function(a) return supported[a] == true end
+	ns.SUPPORTLAB_CODE = { FreeGridBars = {}, Bartender4 = {}, FishFry = {}, Polestar = {}, Questie = {}, ElvUI = {} }
+	SL.compares = { FishFry = { score = 50 }, Polestar = { score = 60 }, ElvUI = { suite = true } }
+	local function E(...) local out = {} for i = 1, select("#", ...), 2 do out[#out + 1] = { name = select(i, ...), loaded = select(i + 1, ...) } end return out end
+	local function Names(res) local t = {} for _, r in ipairs(res.rows) do t[#t + 1] = r.addon end return table.concat(t, ",") end
+	local res = SL.Pick({}, "add", "loaded", "all", "")
+	Check("pick: nothing installed", res.empty and res.empty.line, "No other addons are installed")
+	local alloff = E("FreeGridBars", false, "Questie", false)
+	res = SL.Pick(alloff, "add", "loaded", "all", "")
+	Check("pick: installed, none loaded: the line", res.empty and res.empty.line, "No new addons are loaded")
+	Check("pick: and a link to the off ones", res.empty and res.empty.link, "off")
+	res = SL.Pick(alloff, "add", "off", "all", "")
+	Check("pick: Off shows the unloaded one, dimmed (not loaded)", Names(res) .. tostring(res.rows[1].loaded), "FreeGridBarsfalse")
+	local allnew = E("FreeGridBars", true, "Bartender4", true)
+	res = SL.Pick(allnew, "test", "loaded", "all", "")
+	Check("pick: all new, Test mode says none installed + link to Add", res.empty and res.empty.line .. "/" .. res.empty.mode, "No supported addons are installed/add")
+	local allsup = E("FishFry", true, "Polestar", true)
+	res = SL.Pick(allsup, "add", "loaded", "all", "")
+	Check("pick: all supported, Add: every addon is supported + link to Test", res.empty and res.empty.line .. "/" .. res.empty.mode, "Every addon is already supported/test")
+	local mix = E("FreeGridBars", true, "Bartender4", true, "FishFry", true, "Polestar", true, "Questie", true, "ElvUI", true, "Glass", false, "Mystery", true)
+	res = SL.Pick(mix, "add", "loaded", "all", "")
+	Check("pick: mix, Add support loaded", Names(res), "Bartender4,FreeGridBars,Mystery")
+	Check("pick: the mode counts", res.counts.add .. "/" .. res.counts.test, "4/4")
+	res = SL.Pick(mix, "add", "loaded", "nodata", "")
+	Check("pick: No data chip", Names(res), "Mystery")
+	res = SL.Pick(mix, "test", "all", "scored", "")
+	Check("pick: Scored chip", Names(res), "FishFry,Polestar")
+	res = SL.Pick(mix, "test", "all", "unscored", "")
+	Check("pick: Not rebuilt chip (Glass is off and not ours)", Names(res), "Questie")
+	res = SL.Pick(mix, "test", "all", "suite", "")
+	Check("pick: Needs a person chip", Names(res), "ElvUI")
+	res = SL.Pick(mix, "add", "all", "all", "bart")
+	Check("pick: search is a name filter", Names(res), "Bartender4")
+	res = SL.Pick(mix, "add", "all", "all", "zzz")
+	Check("pick: nothing matches + Clear filters", res.empty and res.empty.line .. "/" .. res.empty.link, "Nothing matches/clear")
+	res = SL.Pick(mix, "add", "off", "all", "")
+	Check("pick: Off in Add support holds the unread, unloaded one", Names(res), "Glass")
+	res = SL.Pick(mix, "test", "off", "all", "")
+	Check("pick: Off with nothing off in Test", res.empty and res.empty.link, "clear")
+	Check("pick: a suite has no score", SL.Pick(mix, "test", "all", "all", "elvui").rows[1].score, nil)
+	Check("pick: default mode, new addons loaded", SL.DefaultMode(mix), "add")
+	Check("pick: default mode, only supported loaded", SL.DefaultMode(allsup), "test")
+	Check("pick: default mode, nothing loaded", SL.DefaultMode(alloff), "add")
+	SL.entriesOverride = mix
+	SL.SetMode("test")
+	SL.SetFilter("all", "all", "")
+	local okPick, errPick = pcall(function()
+		SL.ShowView("pick")
+	end)
+	Check("pick: the screen paints with filters: " .. tostring(errPick), okPick, true)
+	SL.entriesOverride = nil
+	SL.SetMode("add")
+	SL.SetFilter("loaded", "all", "")
+	ns.IsSupportedAddon, ns.SUPPORTLAB_CODE, SL.compares = realSup, realCode, realCmp
 	ns.FrameOwner = realOwner
 end
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

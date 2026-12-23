@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Support Lab pick screen mock: filters and empty states</title>
+<meta name="claude:search" content="Mock of the Support Lab pick screen of a game addon: which addons are loaded, off or supported, a filter for each, and every empty state.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--gold2:#c9a227;--dim:#8d8d88;--text:#e6e4de;--panel:#1b1a18;--card:#242321;--card2:#2b2a27;--line:#33322e;--ok:#6fcf8a;--ask:#f0a93b}
+*{box-sizing:border-box}
+body{background:#0b0c0f;color:var(--text);font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:900px;margin:0 auto 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #555;border-radius:8px;padding:6px 11px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:900px;margin:0 auto 14px;color:#bdbdb6;font-size:12px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.stage{max-width:900px;margin:0 auto;border-radius:10px;padding:26px 0;background:linear-gradient(180deg,#27384a 0%,#3b4f3a 62%,#2b3a28 100%)}
+.win{width:640px;margin:0 auto;background:var(--panel);border:1px solid #4a4a46;border-radius:12px;overflow:hidden}
+.crumbs{padding:14px 20px 0;color:var(--dim);font-size:11px}
+.page{padding:6px 20px 20px;min-height:540px;position:relative}
+h1{font-size:22px;font-weight:normal;margin:10px 0 0;color:#f1efe8}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--card);border-radius:10px;padding:3px;gap:2px}
+.seg span{padding:5px 14px;border-radius:8px;color:var(--dim);cursor:pointer;font-size:12px;white-space:nowrap}
+.seg span.cur{background:#3a382f;color:var(--text)}
+.seg span i{font-style:normal;color:#6c6b66;margin-left:5px;font-size:11px}
+.seg span.cur i{color:var(--gold2)}
+.head .seg{margin-left:auto}
+.filters{display:flex;gap:10px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+.search{flex:1;min-width:150px;background:var(--card);border-radius:10px;padding:7px 12px;color:#777;font-size:12px}
+.search b{font-weight:normal;color:var(--text)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:11px;color:var(--dim);cursor:pointer;background:transparent}
+.chip i{font-style:normal;color:#6c6b66;margin-left:5px}
+.chip.cur{background:rgba(255,209,0,.12);border-color:#6b5a1e;color:var(--gold)}
+.chip.cur i{color:var(--gold2)}
+.chip.zero{opacity:.35;cursor:default}
+.list{display:flex;flex-direction:column;gap:6px}
+.arow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:9px 12px;border:1px solid transparent}
+.arow.off{opacity:.55}
+.arow:not(.off):hover{background:var(--card2);border-color:#4a4636}
+.tile{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex:none}
+.an{flex:1;min-width:0}.an b{font-weight:normal;font-size:14px;display:block}.an small{color:var(--dim);font-size:11px}
+.pill{font-size:11px;border-radius:999px;padding:3px 10px;background:#33322e;color:var(--dim);flex:none}
+.pill.ok{background:rgba(111,207,138,.14);color:var(--ok)}
+.pill.new{background:rgba(255,209,0,.14);color:var(--gold)}
+.pill.ask{background:rgba(240,169,59,.14);color:var(--ask)}
+.go{color:var(--gold);font-size:12px;width:62px;text-align:right;flex:none}
+.arow.off .go{color:var(--dim)}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:300px;text-align:center}
+.empty .ico{width:54px;height:54px;border-radius:16px;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:24px;color:#6c6b66}
+.empty .l1{font-size:15px;color:#d9d7cf}
+.empty .lnk{color:var(--gold);font-size:12px;cursor:pointer;border:1px solid #55503a;border-radius:999px;padding:5px 16px}
+.foot{display:flex;justify-content:center;margin-top:16px;min-height:38px}
+.btn{border-radius:999px;padding:9px 30px;font-size:13px;background:var(--gold);color:#241d00}
+</style></head><body>
+
+<div class="bar" id="scen"></div>
+<div class="note" id="note"></div>
+<div class="stage"><div class="win">
+  <div class="crumbs">Cinematic &gt; Interface &gt; Addons &gt; Support Lab</div>
+  <div class="page">
+    <div class="head"><h1>Support Lab</h1><div class="seg" id="mode"></div></div>
+    <div class="filters"><div class="search" id="search">Search addons</div><div class="seg" id="where"></div></div>
+    <div class="chips" id="status"></div>
+    <div id="body"></div>
+    <div class="foot" id="foot"></div>
+  </div>
+</div></div>
+
+<script>
+// One addon: name, where (loaded | off), kind (new | ok | suite | nodata), score (null = not rebuilt yet)
+const A=(n,w,k,s)=>({n,w,k,s});
+const COL={E:'#7a5cc4',F:'#3d8bc2',G:'#c26d3d',H:'#4aa36b',P:'#b8527a',Q:'#6b7c93',D:'#8a8a3e'};
+const SCEN=[
+ {id:'solo',name:'Only Cinematic',note:'<b>Nothing else is installed.</b> One line, no filters to show: they would filter nothing.',list:[]},
+ {id:'alloff',name:'Others installed, none loaded',note:'<b>Installed but off.</b> The Off filter shows them; nothing can be learned until they load.',list:[A('FreeGridBars','off','new'),A('Questie','off','ok',null),A('Polestar','off','ok',null),A('Glass','off','ok',null)]},
+ {id:'allnew',name:'Loaded, all new',note:'<b>Add support</b> has a list; <b>Test</b> says no supported addon is loaded.',list:[A('FreeGridBars','loaded','new'),A('Bartender4','loaded','new'),A('Details','loaded','new')]},
+ {id:'allsup',name:'Loaded, all supported',note:'<b>Add support</b> says every loaded addon is supported; <b>Test</b> lists them.',list:[A('FishFry','loaded','ok',50),A('Polestar','loaded','ok',60),A('Guidelime','loaded','ok',0),A('Questie','loaded','ok',null)]},
+ {id:'mixed',name:'A normal mix',note:'<b>The usual case.</b> Both modes have rows; the counts on the chips say what each filter holds.',list:[A('FreeGridBars','loaded','new'),A('Bartender4','loaded','new'),A('FishFry','loaded','ok',50),A('Polestar','loaded','ok',60),A('Guidelime','loaded','ok',0),A('Questie','loaded','ok',null),A('HealKit','loaded','ok',0),A('ElvUI','loaded','suite'),A('Glass','off','ok',null),A('Details','off','new')]},
+ {id:'nodata',name:'Loaded, no data',note:'<b>Loaded but Support Lab has not read it</b> (not in the exported code data). A row says No data; Learn is off.',list:[A('SomeNewAddon','loaded','nodata'),A('AnotherOne','loaded','nodata'),A('FishFry','loaded','ok',50)]},
+ {id:'suite',name:'A suite',note:'<b>Suites</b> (ElvUI, EllesmereUI) stay hand-written: Needs a person, no score.',list:[A('ElvUI','loaded','suite'),A('EllesmereUI','loaded','suite'),A('FishFry','loaded','ok',50)]},
+ {id:'hidden',name:'Filters hide everything',note:'<b>Nothing matches.</b> A way back, never a dead end.',list:[A('FishFry','loaded','ok',50),A('Polestar','loaded','ok',60)],preset:{where:'off',mode:'test'}},
+ {id:'big',name:'Forty addons',note:'<b>Many addons.</b> Search and the chips do the work; the list scrolls.',list:null}
+];
+const names=['Bartender4','Details','Plater','WeakAuras','Questie','OmniCC','Bagnon','TidyPlates','DBM','Masque','Mapster','Auctionator','Recount','Prat','Chatter','Titan','XPerl','Grid2','Clique','Skada'];
+SCEN[8].list=names.map((n,i)=>A(n,i%5==4?'off':'loaded',i%3==0?'ok':(i%7==0?'nodata':'new'),i%3==0?(i%2?40:null):null)).concat([A('FishFry','loaded','ok',50),A('Polestar','loaded','ok',60),A('ElvUI','loaded','suite')]);
+
+// Open on the mode that has something loaded; Add support when both do.
+function pick(s){sc=s;status='all';where=s.preset?s.preset.where:'loaded';
+  const has=f=>s.list.some(a=>a.w==='loaded'&&f(a));
+  mode=s.preset&&s.preset.mode?s.preset.mode:(has(a=>a.k==='new'||a.k==='nodata')||!has(a=>a.k==='ok'||a.k==='suite')?'add':'test')}
+let sc=SCEN[4],mode='add',where='loaded',status='all',q='';
+const $=id=>document.getElementById(id);
+function inMode(a){return mode==='add'?(a.k==='new'||a.k==='nodata'):(a.k==='ok'||a.k==='suite')}
+function render(){
+  $('scen').innerHTML=SCEN.map(s=>`<button class="${s===sc?'cur':''}" data-id="${s.id}">${s.name}</button>`).join('');
+  $('note').innerHTML=sc.note;
+  document.querySelectorAll('#scen button').forEach(b=>b.onclick=()=>{pick(SCEN.find(s=>s.id===b.dataset.id));render()});
+  const all=sc.list, modeList=all.filter(inMode);
+  const cnt=f=>modeList.filter(f).length;
+  // mode switch: counts of what each holds
+  $('mode').innerHTML=[['add','Add support',all.filter(a=>a.k==='new'||a.k==='nodata').length],['test','Test',all.filter(a=>a.k==='ok'||a.k==='suite').length]]
+    .map(([k,l,n])=>`<span class="${mode===k?'cur':''}" data-k="${k}">${l}<i>${n}</i></span>`).join('');
+  document.querySelectorAll('#mode span').forEach(s=>s.onclick=()=>{mode=s.dataset.k;status='all';render()});
+  if(!all.length){ // nothing installed: no controls, one line
+    $('mode').style.display=$('where').style.display=$('search').style.display='none';$('status').innerHTML='';
+    $('body').innerHTML=`<div class="empty"><div class="ico">◻</div><div class="l1">No other addons are installed</div></div>`;$('foot').innerHTML='';return;
+  }
+  $('mode').style.display=$('where').style.display=$('search').style.display='';
+  // where: Loaded / Off / All (counts follow the mode)
+  const W=[['loaded','Loaded',cnt(a=>a.w==='loaded')],['off','Off',cnt(a=>a.w==='off')],['all','All',modeList.length]];
+  $('where').innerHTML=W.map(([k,l,n])=>`<span class="${where===k?'cur':''}" data-k="${k}">${l}<i>${n}</i></span>`).join('');
+  document.querySelectorAll('#where span').forEach(s=>s.onclick=()=>{where=s.dataset.k;render()});
+  const inWhere=a=>where==='all'||a.w===where;
+  // status chips: only the ones this mode can have, with counts for the current Where
+  const kinds=mode==='add'?[['all','Any'],['new','New'],['nodata','No data']]:[['all','Any'],['scored','Scored'],['unscored','Not rebuilt'],['suite','Needs a person']];
+  const inKind=(a,k)=>k==='all'||(k==='scored'&&a.k==='ok'&&a.s!==null)||(k==='unscored'&&a.k==='ok'&&a.s===null)||a.k===k;
+  $('status').innerHTML=kinds.map(([k,l])=>{const n=modeList.filter(a=>inWhere(a)&&inKind(a,k)).length;
+    return `<span class="chip ${status===k?'cur':''} ${n===0&&k!=='all'?'zero':''}" data-k="${k}">${l}<i>${n}</i></span>`}).join('');
+  document.querySelectorAll('#status .chip').forEach(c=>c.onclick=()=>{if(c.classList.contains('zero'))return;status=c.dataset.k;render()});
+  const rows=modeList.filter(a=>inWhere(a)&&inKind(a,status)).sort((a,b)=>a.n.localeCompare(b.n));
+  if(!rows.length){
+    let l1,lnk='';
+    let other='';
+    if(!modeList.length){
+      if(mode==='add'){const sup=all.some(a=>a.k==='ok'||a.k==='suite');l1=sup?'Every addon is already supported':'Nothing to add';if(sup)other='Test'}
+      else{const nw=all.some(a=>a.k==='new'||a.k==='nodata');l1='No supported addons are installed';if(nw)other='add'}}
+    else if(!modeList.some(a=>a.w==='loaded')&&where==='loaded'){l1=mode==='add'?'No new addons are loaded':'No supported addons are loaded';lnk=modeList.length?'Show the ones that are off':''}
+    else{l1='Nothing matches';lnk='Clear filters'}
+    $('body').innerHTML=`<div class="empty"><div class="ico">${lnk==='Clear filters'?'⌕':'◻'}</div><div class="l1">${l1}</div>${lnk?`<div class="lnk" id="lnk">${lnk}</div>`:''}${other?`<div class="lnk" id="oth">${other==='Test'?'Open Test':'Open Add support'}</div>`:''}</div>`;
+    if(other)$('oth').onclick=()=>{mode=other;status='all';where='loaded';render()};
+    if(lnk)$('lnk').onclick=()=>{where=lnk==='Clear filters'?'all':'off';status='all';render()};
+    $('foot').innerHTML='';return;
+  }
+  $('body').innerHTML='<div class="list">'+rows.slice(0,9).map(a=>{
+    const c=COL[a.n[0]]||'#5a6478';
+    let pill,go;
+    if(a.k==='new'){pill='<span class="pill new">New</span>';go='Learn'}
+    else if(a.k==='nodata'){pill='<span class="pill">No data</span>';go=''}
+    else if(a.k==='suite'){pill='<span class="pill ask">Needs a person</span>';go='Rebuild'}
+    else{pill=a.s===null?'<span class="pill">Not rebuilt</span>':`<span class="pill ok">${a.s}%</span>`;go='Rebuild'}
+    if(a.w==='off'){pill='<span class="pill">Off</span>';go=''}
+    return `<div class="arow ${a.w==='off'?'off':''}"><div class="tile" style="background:${c}">${a.n[0]}</div><div class="an"><b>${a.n}</b></div>${pill}<div class="go">${go}</div></div>`}).join('')+'</div>'
+    +(rows.length>9?`<div style="text-align:center;color:#6c6b66;font-size:11px;margin-top:8px">${rows.length-9} more, scroll</div>`:'');
+  const loadedRows=rows.filter(a=>a.w==='loaded');
+  $('foot').innerHTML=mode==='test'&&loadedRows.some(a=>a.k==='ok')?'<div class="btn">Rebuild all</div>':'';
+}
+pick(SCEN[4]);render();
+</script>
+</body></html>

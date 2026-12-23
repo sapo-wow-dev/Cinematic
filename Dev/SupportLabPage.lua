@@ -12,7 +12,7 @@ local _, ns = ...
 local SL = ns.SupportLab
 local W, H = 640, 600
 local ROW_H = 30
-local VISIBLE = 13
+local VISIBLE = 10
 
 local GOLD = { 1, 0.82, 0, 1 }
 local CARD = { 0.14, 0.14, 0.13, 1 }
@@ -87,13 +87,93 @@ local function Paint(row, c)
 end
 
 -- Screens ---------------------------------------------------------------------
+-- A row of buttons where one is picked (the mode switch, Where, the status chips).
+-- gold: the picked one is the screen's gold button; otherwise a quiet gold outline.
+local function Seg(parent, w, h, gold)
+	local seg = { buttons = {} }
+	function seg.Add(key, onPick)
+		local b = Button(parent, key, w, false, function() onPick(key) end)
+		b:SetHeight(h)
+		seg.buttons[#seg.buttons + 1] = b
+		b.key = key
+		return b
+	end
+	function seg.Paint(b, label, picked, dim)
+		b:SetLabel(label)
+		local fill = picked and (gold and GOLD or { 0.22, 0.19, 0.08, 1 }) or { 0.08, 0.075, 0.06, 1 }
+		local edge = picked and (gold and GOLD or { 0.6, 0.5, 0.12, 1 }) or { 0.33, 0.31, 0.23, 1 }
+		Round(b, fill, edge, h / 2)
+		if picked and gold then b.text:SetTextColor(0.14, 0.11, 0) else b.text:SetTextColor(1, 0.82, 0) end
+		b:SetAlpha(dim and 0.4 or 1)
+		b:EnableMouse(not dim)
+	end
+	return seg
+end
+
+local MODES = { { "add", "Add support" }, { "test", "Test" } }
+local WHERE = { { "loaded", "Loaded" }, { "off", "Off" }, { "all", "All" } }
+local CHIPS = {
+	add = { { "all", "Any" }, { "new", "New" }, { "nodata", "No data" } },
+	test = { { "all", "Any" }, { "scored", "Scored" }, { "unscored", "Not rebuilt" }, { "suite", "Needs a person" } },
+}
+local filt = { where = "loaded", status = "all", q = "" }
+local modeChosen = false
+
 local function BuildPick(v)
 	Text(v, "GameFontNormalHuge", "Support Lab", "TOPLEFT", 0, -4)
-	v.add = Button(v, "Add support", 100, true, function() pickMode = "add" v.Refresh() end)
-	v.add:SetPoint("TOPRIGHT", v, "TOPRIGHT", -108, -4)
-	v.test = Button(v, "Test", 90, false, function() pickMode = "test" v.Refresh() end)
-	v.test:SetPoint("TOPRIGHT", v, "TOPRIGHT", -8, -4)
-	v.list = MakeList(v, -48, VISIBLE, function(row)
+	-- mode: the screen's one gold button
+	v.modeSeg = Seg(v, 128, 26, true)
+	v.modeBtns = {}
+	for i, m in ipairs(MODES) do
+		local b = v.modeSeg.Add(m[1], function(key)
+			pickMode, modeChosen = key, true
+			filt.status, filt.where = "all", "loaded"
+			state.offset = 0
+			v.Refresh()
+		end)
+		b:SetPoint("TOPRIGHT", v, "TOPRIGHT", -8 - (#MODES - i) * 134, -4)
+		v.modeBtns[m[1]] = b
+	end
+	-- search
+	v.search = CreateFrame("EditBox", nil, v)
+	v.search:SetSize(230, 24)
+	v.search:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -44)
+	v.search:SetAutoFocus(false)
+	v.search:SetFontObject("GameFontHighlight")
+	v.search:SetTextInsets(12, 8, 0, 0)
+	v.search:SetMaxLetters(40)
+	Round(v.search, { 0.14, 0.14, 0.13, 1 }, { 0.14, 0.14, 0.13, 1 }, 12)
+	v.hint = Text(v.search, "GameFontNormalSmall", "Search addons", "LEFT", 12, 0, "LEFT")
+	v.hint:SetTextColor(0.5, 0.5, 0.48)
+	v.search:SetScript("OnTextChanged", function(self)
+		filt.q = self:GetText() or ""
+		v.hint:SetShown(filt.q == "" and not self:HasFocus())
+		state.offset = 0
+		v.Refresh()
+	end)
+	v.search:SetScript("OnEditFocusGained", function() v.hint:Hide() end)
+	v.search:SetScript("OnEditFocusLost", function(self) v.hint:SetShown((self:GetText() or "") == "") end)
+	v.search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+	-- where
+	v.whereSeg = Seg(v, 86, 24, false)
+	v.whereBtns = {}
+	for i, w in ipairs(WHERE) do
+		local b = v.whereSeg.Add(w[1], function(key) filt.where = key state.offset = 0 v.Refresh() end)
+		b:SetPoint("TOPRIGHT", v, "TOPRIGHT", -8 - (#WHERE - i) * 92, -44)
+		v.whereBtns[w[1]] = b
+	end
+	-- status chips (the set follows the mode)
+	v.chipSeg = Seg(v, 122, 22, false)
+	v.chips = {}
+	for i = 1, 4 do
+		local b = v.chipSeg.Add("chip" .. i, function(key)
+			local chip = v.chips[tonumber(key:match("%d+"))]
+			if chip and chip.status then filt.status = chip.status state.offset = 0 v.Refresh() end
+		end)
+		b:SetPoint("TOPLEFT", v, "TOPLEFT", (i - 1) * 128, -78)
+		v.chips[i] = b
+	end
+	v.list = MakeList(v, -112, VISIBLE, function(row)
 		Dot(row)
 		row.name = Text(row, "GameFontHighlight", nil, "LEFT", 26, 0, "LEFT", 220)
 		row.note = Text(row, "GameFontNormalSmall", nil, "LEFT", 250, 0, "LEFT", 200)
@@ -103,9 +183,21 @@ local function BuildPick(v)
 			state.addon = self.addon
 			ShowView("learn")
 		end)
-		row:SetScript("OnEnter", function(self) self.bg:SetColorTexture(1, 1, 1, 0.1) end)
+		row:SetScript("OnEnter", function(self) if self.addon then self.bg:SetColorTexture(1, 1, 1, 0.1) end end)
 		row:SetScript("OnLeave", function(self) self.bg:SetColorTexture(1, 1, 1, 0.04) end)
 	end)
+	-- empty: one line and at most one way forward
+	v.empty = Text(v, "GameFontHighlightLarge", nil, "TOP", 0, -190, "CENTER", W - 80)
+	v.link = Button(v, "", 190, false, function(self)
+		local e = self.empty
+		if not e then return end
+		if e.link == "off" then filt.where = "off"
+		elseif e.link == "clear" then filt.where, filt.status, filt.q = "all", "all", "" v.search:SetText("")
+		elseif e.link == "mode" then pickMode, filt.where, filt.status = e.mode, "loaded", "all" end
+		state.offset = 0
+		v.Refresh()
+	end)
+	v.link:SetPoint("TOP", v, "TOP", 0, -236)
 	v:EnableMouseWheel(true)
 	v:SetScript("OnMouseWheel", function(_, d) state.offset = math.max(0, state.offset - d) v.Refresh() end)
 	v.all = Button(v, "Rebuild all", 160, true, function(self)
@@ -121,37 +213,72 @@ local function BuildPick(v)
 	end)
 	v.all:SetPoint("BOTTOM", v, "BOTTOM", 0, 4)
 	function v.Refresh()
-		v.all:SetShown(pickMode == "test")
-		-- the picked mode is the gold one
-		Round(v.add, pickMode == "add" and GOLD or { 0.08, 0.075, 0.06, 1 }, pickMode == "add" and GOLD or { 0.33, 0.31, 0.23, 1 }, 13)
-		Round(v.test, pickMode == "test" and GOLD or { 0.08, 0.075, 0.06, 1 }, pickMode == "test" and GOLD or { 0.33, 0.31, 0.23, 1 }, 13)
-		v.add.text:SetTextColor(pickMode == "add" and 0.14 or 1, pickMode == "add" and 0.11 or 0.82, pickMode == "add" and 0 or 0)
-		v.test.text:SetTextColor(pickMode == "test" and 0.14 or 1, pickMode == "test" and 0.11 or 0.82, pickMode == "test" and 0 or 0)
-		local list = {}
-		for addon in pairs(ns.SUPPORTLAB_CODE or {}) do
-			if ns.AddOnLoaded(addon) then
-				local isSup = ns.IsSupportedAddon(addon)
-				if (pickMode == "test") == isSup then list[#list + 1] = { addon = addon, sup = isSup } end
+		local entries = SL.Installed()
+		if not modeChosen then pickMode, modeChosen = SL.DefaultMode(entries), true end
+		local res = SL.Pick(entries, pickMode, filt.where, filt.status, filt.q)
+		local none = res.empty and res.empty.line == "No other addons are installed"
+		v.modeSeg.Paint(v.modeBtns.add, ("Add support  %d"):format(res.counts.add), pickMode == "add")
+		v.modeSeg.Paint(v.modeBtns.test, ("Test  %d"):format(res.counts.test), pickMode == "test")
+		for _, key in ipairs({ "add", "test" }) do v.modeBtns[key]:SetShown(not none) end
+		v.search:SetShown(not none)
+		for _, w in ipairs(WHERE) do
+			v.whereBtns[w[1]]:SetShown(not none)
+			v.whereSeg.Paint(v.whereBtns[w[1]], ("%s  %d"):format(w[2], res.counts.where[w[1]] or 0), filt.where == w[1])
+		end
+		local chips = CHIPS[pickMode]
+		for i, b in ipairs(v.chips) do
+			local c = chips[i]
+			b:SetShown(c ~= nil and not none)
+			if c then
+				local n = c[1] == "all" and #res.rows or (res.counts.status[c[1]] or 0)
+				if c[1] == "all" then n = res.counts.status.all or 0 end
+				b.status = c[1]
+				v.chipSeg.Paint(b, ("%s  %d"):format(c[2], n), filt.status == c[1], n == 0 and c[1] ~= "all" and filt.status ~= c[1])
 			end
 		end
-		table.sort(list, function(a, b) return a.addon:lower() < b.addon:lower() end)
+		local list = res.rows
 		state.offset = math.min(state.offset, math.max(0, #list - VISIBLE))
 		for i, row in ipairs(v.list.rows) do
 			local item = list[i + state.offset]
 			if item then
-				row.addon = item.addon
+				local usable = item.loaded and item.kind ~= "nodata"
+				row.addon = usable and item.addon or nil
 				row.name:SetText(item.addon)
-				local cmp = SL.compares and SL.compares[item.addon]
-				row.note:SetText(item.sup and (cmp and (cmp.suite and "Needs a person" or (cmp.score or "?") .. "%") or "Supported") or "New")
-				row.go:SetText(pickMode == "test" and "Rebuild" or "Learn")
-				Paint(row, item.sup and OK or GOLD)
+				local note
+				if not item.loaded then note = "Off"
+				elseif item.kind == "new" then note = "New"
+				elseif item.kind == "nodata" then note = "No data"
+				elseif item.kind == "suite" then note = "Needs a person"
+				else note = item.score and (item.score .. "%") or "Not rebuilt" end
+				row.note:SetText(note)
+				row.go:SetText(usable and (pickMode == "test" and "Rebuild" or "Learn") or "")
+				Paint(row, (not item.loaded or item.kind == "nodata") and LEAVE or (item.kind == "new" and GOLD or OK))
+				row:SetAlpha(item.loaded and 1 or 0.55)
 				row:Show()
 			else
 				row.addon = nil
 				row:Hide()
 			end
 		end
+		local e = res.empty
+		v.empty:SetShown(e ~= nil)
+		if e then
+			v.empty:SetText(e.line)
+			v.link.empty = e
+			local label = e.link == "off" and "Show the ones that are off" or e.link == "clear" and "Clear filters"
+				or e.link == "mode" and (e.mode == "test" and "Open Test" or "Open Add support") or nil
+			v.link:SetShown(label ~= nil)
+			if label then v.link:SetLabel(label) end
+		else
+			v.link:Hide()
+		end
+		local canAll = false
+		if pickMode == "test" then
+			for _, item in ipairs(list) do if item.loaded and item.kind == "ok" then canAll = true break end end
+		end
+		v.all:SetShown(canAll)
 		v.count = #list
+		v.res = res
 	end
 end
 
@@ -436,5 +563,6 @@ function SL.Open(addon)
 end
 
 function SL.State() return state, cur, panel end
-function SL.SetMode(mode) pickMode = mode end
+function SL.SetMode(mode) pickMode, modeChosen = mode, true end
+function SL.SetFilter(where, status, q) filt.where, filt.status, filt.q = where or "loaded", status or "all", q or "" end
 function SL.ShowView(name) if panel then ShowView(name) end end

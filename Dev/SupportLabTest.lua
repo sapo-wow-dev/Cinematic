@@ -144,6 +144,25 @@ ns.TestKit.Define({
 			r:Verdict(window ~= nil and window:IsVisible(), "the part is on the Addons page")
 			r:Verdict(cur == "pick", "it opens on Pick: " .. tostring(cur))
 			r:Shot("support lab pick, test mode", { behind = window })
+			-- the empty states (a stand-in addon list): none installed, and one installed but off
+			SL.entriesOverride = {}
+			SL.ShowView("pick")
+			r:Sleep(0.3)
+			r:Shot("support lab pick, nothing installed", { behind = window })
+			SL.entriesOverride = { { name = "FreeGridBars", loaded = false }, { name = "Questie", loaded = false } }
+			SL.SetMode("add")
+			SL.SetFilter("loaded", "all", "")
+			SL.ShowView("pick")
+			r:Sleep(0.3)
+			r:Shot("support lab pick, none loaded", { behind = window })
+			SL.SetFilter("off", "all", "")
+			SL.ShowView("pick")
+			r:Sleep(0.3)
+			r:Shot("support lab pick, the off ones", { behind = window })
+			SL.entriesOverride = nil
+			SL.SetFilter("loaded", "all", "")
+			SL.SetMode("test")
+			SL.ShowView("pick")
 			if list[1] then
 				SL.Open(list[1])
 				Wait(r, function() local _, c = SL.State() return c == "compare" end, 30)

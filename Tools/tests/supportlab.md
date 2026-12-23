@@ -51,3 +51,15 @@
 ## Run 14 (q2a53) and 15 (q8c0a): 0 errors
 - Support/FreeGridBars.lua loads with no error. Run 15 (FreeGridBars loaded): the lab re-asks all 3 frames (Asked, score 0): an answer is not remembered across Learn, so Rebuild can't give "Same" for a written file that came from answers.
 - The 3 answers were given by the test, not judged: FGBOverlay is 1920x1200 hidden (a full-screen overlay), FGBMenu 468x306 (a menu), FGBEditBar 304x52 (an editor bar). They are probably windows. The written file is a test of the path, not good support.
+
+## Reevaluation before run 16
+- Broke: nothing in the clues; this run is the pick screen only (filters, search, Off addons, empty states). Offline: 24 new checks cover every mix of loaded / off / supported / new / no data.
+- Unknown: does the new layout fit the 500-high panel (search, Where, chips, 10 rows, Rebuild all)? Do the empty states read well in the game? Does the real addon list (GetNumAddOns) give the right Off addons?
+- Covers: page step shots: pick in test mode, nothing installed, none loaded, the off ones; the existing compare/result/ask shots.
+
+## Run 16 (qe4ba): 22 pass, 0 errors; 7 shots opened
+- Layout fits (search, Where, chips, 9 rows, Rebuild all); the three empty states read right; compare, result and ask unchanged.
+- Found: "Add support 109" and "Needs a person 0" overflowed their pills (mode 100 wide, chips 104). Widened to 128 / 122 (Where 86). Run 17 checks the same shots.
+
+## Run 17 (qd3fe): 22 pass, 0 errors; pick shots opened
+- Widths fixed: "Add support 109", "Not rebuilt 3", "Needs a person 0" sit inside their pills. The four pick screens (list, nothing installed, none loaded, the off ones) read right.

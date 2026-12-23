@@ -443,6 +443,105 @@ function SL.RebuildList()
 	return list
 end
 
+-- The pick screen's list: every installed addon but Cinematic's own and the game's, loaded or off.
+-- entries = { { name =, loaded = }, ... } (SL.Installed() reads them from the game; the offline
+-- tests hand them in). kind: "suite" (stays hand-written), "ok" (we support it), "new" (we have
+-- its code data), "nodata" (we have not read it). Cost: one pass over the addon list per refresh.
+function SL.Installed()
+	if SL.entriesOverride then return SL.entriesOverride end
+	local out = {}
+	local GetNum = C_AddOns and C_AddOns.GetNumAddOns or _G.GetNumAddOns
+	local GetInfo = C_AddOns and C_AddOns.GetAddOnInfo or _G.GetAddOnInfo
+	local okN, count = pcall(GetNum)
+	for i = 1, (okN and type(count) == "number" and count or 0) do
+		local name = GetInfo(i)
+		if type(name) == "string" and not name:find("^Cinematic") and not name:find("^Blizzard_") then
+			out[#out + 1] = { name = name, loaded = ns.AddOnLoaded(name) and true or false }
+		end
+	end
+	return out
+end
+
+function SL.KindOf(name)
+	if SUITES[name] then return "suite" end
+	if ns.IsSupportedAddon(name) then return "ok" end
+	if ns.SUPPORTLAB_CODE and ns.SUPPORTLAB_CODE[name] then return "new" end
+	return "nodata"
+end
+
+local function InStatus(item, status)
+	if status == "all" then return true end
+	if status == "scored" then return item.kind == "ok" and item.score ~= nil end
+	if status == "unscored" then return item.kind == "ok" and item.score == nil end
+	return item.kind == status
+end
+
+-- entries + the picked mode ("add" | "test"), where ("loaded" | "off" | "all"), status and a name
+-- search -> { rows =, counts = { add, test, where = {loaded, off, all}, status = {key = n} },
+-- empty = nil | { line =, link = "off" | "clear" | "mode", mode = } }
+function SL.Pick(entries, mode, where, status, query)
+	local items = {}
+	for _, e in ipairs(entries) do
+		local kind = SL.KindOf(e.name)
+		local cmp = SL.compares and SL.compares[e.name]
+		items[#items + 1] = { addon = e.name, loaded = e.loaded, kind = kind,
+			score = cmp and not cmp.suite and cmp.score or nil, suite = kind == "suite" }
+	end
+	table.sort(items, function(a, b) return a.addon:lower() < b.addon:lower() end)
+	local function InMode(it, m) return (m == "add") == (it.kind == "new" or it.kind == "nodata") end
+	local out = { rows = {}, counts = { add = 0, test = 0, where = { loaded = 0, off = 0, all = 0 }, status = {} } }
+	local q = (query or ""):lower()
+	local inMode, other = 0, 0
+	for _, it in ipairs(items) do
+		if InMode(it, "add") then out.counts.add = out.counts.add + 1 else out.counts.test = out.counts.test + 1 end
+		if InMode(it, mode) then
+			inMode = inMode + 1
+			local named = q == "" or it.addon:lower():find(q, 1, true)
+			if named then
+				local w = it.loaded and "loaded" or "off"
+				out.counts.where[w] = out.counts.where[w] + 1
+				out.counts.where.all = out.counts.where.all + 1
+				if where == "all" or where == w then
+					for _, key in ipairs({ "all", "new", "nodata", "scored", "unscored", "suite" }) do
+						if InStatus(it, key) then out.counts.status[key] = (out.counts.status[key] or 0) + 1 end
+					end
+					if InStatus(it, status) then out.rows[#out.rows + 1] = it end
+				end
+			end
+		else
+			other = other + 1
+		end
+	end
+	if #items == 0 then
+		out.empty = { line = "No other addons are installed" }
+	elseif #out.rows == 0 then
+		if inMode == 0 then
+			if mode == "add" then
+				out.empty = { line = other > 0 and "Every addon is already supported" or "Nothing to add", link = other > 0 and "mode" or nil, mode = "test" }
+			else
+				out.empty = { line = "No supported addons are installed", link = other > 0 and "mode" or nil, mode = "add" }
+			end
+		elseif where == "loaded" and out.counts.where.loaded == 0 and (q == "" and status == "all") then
+			out.empty = { line = mode == "add" and "No new addons are loaded" or "No supported addons are loaded", link = "off" }
+		else
+			out.empty = { line = "Nothing matches", link = "clear" }
+		end
+	end
+	return out
+end
+
+-- The mode a first visit opens on: Add support, unless only supported addons are loaded.
+function SL.DefaultMode(entries)
+	local loadedAdd, loadedTest = false, false
+	for _, e in ipairs(entries) do
+		if e.loaded then
+			local k = SL.KindOf(e.name)
+			if k == "new" or k == "nodata" then loadedAdd = true else loadedTest = true end
+		end
+	end
+	return (loadedAdd or not loadedTest) and "add" or "test"
+end
+
 -- Our decision log for a frame, in words.
 function SL.Explain(c)
 	local lines = {}
