@@ -23,6 +23,29 @@ local function ThisClientsLooks()
 	return list
 end
 
+-- 24 models of you facing us on a dark board (3 rows of 8), each with a label for its animation id.
+local function ModelGrid()
+	local grid = CreateFrame("Frame", nil, UIParent)
+	grid:SetFrameStrata("DIALOG")
+	grid:SetSize(8 * 150, 3 * 200)
+	grid:SetPoint("CENTER")
+	local back = grid:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(0.05, 0.05, 0.07, 1)
+	local cells = {}
+	for i = 1, 24 do
+		local m = CreateFrame("PlayerModel", nil, grid)
+		m:SetSize(150, 200)
+		m:SetPoint("TOPLEFT", ((i - 1) % 8) * 150, -math.floor((i - 1) / 8) * 200)
+		pcall(m.SetUnit, m, "player")
+		pcall(m.SetFacing, m, 0)
+		local label = grid:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		label:SetPoint("TOPLEFT", m, "TOPLEFT", 6, -4)
+		cells[i] = { model = m, label = label }
+	end
+	return grid, cells
+end
+
 local function Plain(v) return not (issecretvalue and issecretvalue(v)) end
 local function Show(v) if not Plain(v) then return "<secret>" end return tostring(v) end
 
@@ -53,7 +76,118 @@ ns.TestKit.Define({
 				end
 				r:Verdict(not ns.CraftVisionState().running, "every look ends")
 			end },
-			-- (Its page: opens, and each profession this client has has a tick that starts on.)
+			-- (The page's picture: a model of you facing us, doing a crafting pose. Which animation ids a model of
+			-- you has and plays, and whether SetFacing(0) faces us: 24 models to a shot, each with its id on it.)
+			{ key = "anims", title = "the model facing us: the animations it has", handsOff = true, run = function(r)
+				local grid, cells = ModelGrid()
+				r:Sleep(1)
+				local probe = cells[1].model
+				r:Verdict(type(probe.SetAnimation) == "function", "a model has SetAnimation")
+				local has = type(probe.HasAnimation) == "function"
+				r:Verdict(has, "a model has HasAnimation (says which animation ids exist)")
+				local ids = {}
+				if has then
+					for id = 0, 1500 do
+						local ok, yes = pcall(probe.HasAnimation, probe, id)
+						if ok and yes then ids[#ids + 1] = id end
+					end
+				end
+				r:Log(("HasAnimation: %d id(s) of 0-1500"):format(#ids))
+				for from = 1, #ids, 40 do
+					r:Log("ids: " .. table.concat(ids, " ", from, math.min(#ids, from + 39)))
+				end
+				local per, maxShots = 24, 12
+				local shots = math.min(maxShots, math.ceil(#ids / per))
+				for p = 1, shots do
+					for i, cell in ipairs(cells) do
+						local id = ids[(p - 1) * per + i]
+						if id then
+							cell.model:Show()
+							pcall(cell.model.SetAnimation, cell.model, id)
+							cell.label:SetText(tostring(id))
+						else
+							cell.model:Hide()
+							cell.label:SetText("")
+						end
+					end
+					r:Shot(("animations %d of %d"):format(p, shots), { before = 0.9 })
+				end
+				if #ids > shots * per then r:Log(("%d more id(s) not shot (the cap is %d shots)"):format(#ids - shots * per, maxShots)) end
+				grid:Hide()
+				r:Verdict(#ids > 0 or not has, "some animation ids exist (" .. #ids .. ")")
+			end },
+			-- (Run q1e9d's 341 ids, 288 shot standing still: these 24 of them are the ones with the hands working
+			-- in front of the body or a directed cast, shot six times 0.6 s apart so the motion shows.)
+			{ key = "poses", title = "the candidate crafting poses, in motion", handsOff = true, run = function(r)
+				local ids = { 16, 51, 52, 56, 57, 114, 115, 118, 119, 133, 134, 138, 476, 477, 478, 482, 484, 500,
+					810, 812, 822, 826, 830, 836 }
+				local grid, cells = ModelGrid()
+				r:Sleep(1)
+				for i, cell in ipairs(cells) do
+					cell.label:SetText(tostring(ids[i]))
+					pcall(cell.model.SetAnimation, cell.model, ids[i])
+				end
+				for n = 1, 6 do
+					r:Shot(("poses %d of 6"):format(n), { before = n == 1 and 0.2 or 0.6 })
+				end
+				grid:Hide()
+				r:Verdict(true, "24 candidate poses shot six times")
+			end },
+			-- (Run 17: pose 133 raises the equipped weapon across the face. Which way takes the held items off a
+				-- model of you: 8 models, pose 133 on all, each a different way; the methods each has are logged.)
+				{ key = "items", title = "hiding the held items on the model", handsOff = true, run = function(r)
+					local grid = CreateFrame("Frame", nil, UIParent)
+					grid:SetFrameStrata("DIALOG")
+					grid:SetSize(8 * 150, 200)
+					grid:SetPoint("CENTER")
+					local back = grid:CreateTexture(nil, "BACKGROUND")
+					back:SetAllPoints()
+					back:SetColorTexture(0.05, 0.05, 0.07, 1)
+					local NAMES = { "Player", "Player +Undress slot", "DressUp", "DressUp -16", "DressUp -16 -17", "DressUp -16 -17 -18",
+						"DressUp Undress()", "DressUp -16 later" }
+					local cells = {}
+					for i = 1, 8 do
+						local kind = (i <= 2) and "PlayerModel" or "DressUpModel"
+						local ok, m = pcall(CreateFrame, kind, nil, grid)
+						if ok and m then
+							m:SetSize(150, 200)
+							m:SetPoint("TOPLEFT", (i - 1) * 150, 0)
+							pcall(m.SetUnit, m, "player")
+							pcall(m.SetFacing, m, 0)
+							cells[i] = m
+						end
+						local label = grid:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+						label:SetPoint("TOPLEFT", (i - 1) * 150 + 4, -4)
+						label:SetText(i .. " " .. NAMES[i])
+						label:SetWidth(142)
+					end
+					for _, name in ipairs({ "Undress", "UndressSlot", "TryOn", "SetItem", "GetItemTransmogInfo", "SetUseTransmogSkin" }) do
+						r:Log(("PlayerModel.%s: %s; DressUpModel.%s: %s"):format(name, tostring(cells[1] and type(cells[1][name])),
+							name, tostring(cells[3] and type(cells[3][name]))))
+					end
+					r:Verdict(cells[3] ~= nil, "a DressUpModel can be created")
+					r:Sleep(1.5)
+					local function Try(i, fn, ...)
+						local m = cells[i]
+						if not (m and type(m[fn]) == "function") then r:Log(("cell %d: no %s"):format(i, fn)) return end
+						local ok, err = pcall(m[fn], m, ...)
+						if not ok then r:Log(("cell %d: %s failed: %s"):format(i, fn, tostring(err))) end
+					end
+					Try(2, "UndressSlot", 16) Try(2, "UndressSlot", 17)
+					Try(4, "UndressSlot", 16)
+					Try(5, "UndressSlot", 16) Try(5, "UndressSlot", 17)
+					Try(6, "UndressSlot", 16) Try(6, "UndressSlot", 17) Try(6, "UndressSlot", 18)
+					Try(7, "Undress")
+					r:Sleep(0.5)
+					for i = 1, 8 do Try(i, "SetAnimation", 133) end
+					r:Shot("held items, pose 133 (first look)", { before = 0.8 })
+					Try(8, "UndressSlot", 16)
+					r:Shot("held items, pose 133 (cell 8 hid its weapon after the pose)", { before = 0.8 })
+					r:Shot("held items, pose 133 (again)", { before = 0.6 })
+					grid:Hide()
+					r:Verdict(true, "8 ways of hiding the held items shot")
+				end },
+				-- (Its page: opens, and each profession this client has has a tick that starts on.)
 				{ key = "page", title = "the Craft Vision page", handsOff = true, run = function(r)
 					r:Set("craftVision", true) -- (off, the page shows only "Turn on Craft Vision": its controls are what's judged)
 					local ok, err = pcall(ns.OpenOptions, "Craft Vision")

@@ -16,6 +16,33 @@
 | q7d61 (run 11) | newer game textures in nine looks (spirals, soft stars, ribbons, gold dust from three sheets), `looks` only | 10/10 pass, 0 errors. Pool peak 29 of 64. Shots: Alchemy, Enchanting, Tailoring, Leatherworking, First Aid read well; Engineering's squashed spiral hardly showed; the dust strip was too tall (specks up the building) |
 | qcff9 (run 12) | Engineering spiral unsquashed, dust uses the middle 40% of its strip, `looks` only | 10/10 pass, 0 errors. Engineering's spiral shows in the dial; the dust is embers round the character. Still untested: other clients, a real First Aid or Leatherworking craft, an interrupted craft, zoom |
 
+## Reevaluation before run 19
+- Broke: nothing. Run 18 (qb115, 2/2) settled it: PlayerModel has no UndressSlot; a DressUpModel with UndressSlot(16) drops the staff and keeps pose 133, also when done after the pose (cells 4, 5, 6, 8; cell 7 Undress() strips all, so not that). The page's model is now a DressUpModel that strips 16/17/18 one second after SetUnit and on show; effect spot at 0.4.
+- Unknown: does the page's picture show no staff in the front view with pose 133; does the effect sit on the hands at 0.4; does the model still load in the picture as a DressUpModel.
+- Covers: step `page` of craftcast on Forever: its two shots (page, Alchemy playing). Not covered: retail, a character with no weapon, the item coming back after a gear change.
+
+## Reevaluation before run 18
+- Broke: run 17 (q4ace) passed 6/6 but the shot shows pose 133 raising the equipped weapon up across the face and out of the picture. Effect spot moved 0.5 to 0.4 from the shot's measure (not yet seen in game).
+- Unknown: whether a model of you can drop its held items (PlayerModel or DressUpModel; UndressSlot 16/17/18, Undress), and whether that holds after the pose is set.
+- Covers: step `items`: 8 models in pose 133, each a different way, the methods each has logged, three shots. Not covered: retail; whether the picture then looks right (the build follows), the 0.4 spot.
+
+## Reevaluation before run 17
+- Broke: nothing. Run 16 found no clear crafting motion; the user picked 133 (hands together at the belly, a hold). The picture's model now faces us (SetFacing 0) and holds 133 while a look plays, then goes back to 0; the effect spot in the picture moves to 0.5 down (hy), a guess for the front view.
+- Unknown: does the effect sit on the hands in the front view; does the pose start with the look and end with it.
+- Covers: step `page` of craftcast on Forever: its shot of Alchemy playing shows the pose and the effect against the hands. Not covered: the pose going back to standing at the end (a follow-up shot if the first looks right), retail.
+
+## Reevaluation before run 16
+- Broke: run 15 (q1e9d) settled the API (SetFacing(0) faces us; SetAnimation and HasAnimation exist; 341 ids of 0-1500, 288 shot) but a still shot can't tell which id is the crafting pose: poses with the hands in front looked alike. A crafting pose is motion.
+- Unknown: of 24 shortlisted ids (hands working in front of the body, or a directed cast), which is a crafting motion (hammering, mixing, sewing) and whether it loops by itself; the 53 ids past 1144 were not shot (the list has none that looked like it matters).
+- Covers: step `poses`: the same 24 models shot six times 0.6 s apart, so each id's motion over 3.6 s can be read, and whether it loops. Not covered: retail; a per-profession pose (a follow-up if one id suits only one).
+
+- Result (q9ef5, 1/1 pass): shots 3-6 are near identical, so almost every id holds one pose after it settles (shots 1-2 were still blending). Only 119 drifts a little. 133/134 (hands together at the belly), 114/115 (hunched, hands together) and 138 (hands at the face) read as hands working in front; none is a hammer swing or a stir. No id is a clear crafting loop.
+
+## Reevaluation before run 15
+- Broke: nothing. The page is built (run 14); the user then asked for the picture's character to face us and do the crafting emote, and no run has tried either.
+- Unknown: does `SetFacing(0)` face us on Forever; does a model of you have `HasAnimation` / `SetAnimation`; which animation ids exist and play on it; which one is the crafting pose (read from shots, nothing in the repo names one).
+- Covers: step `anims` of craftcast on Forever answers all four: the verdicts the first two, the log lists every id, and up to 12 shots of 24 models (id on each, facing 0) show the third and fourth. Not covered: retail, whether a pose loops or stops after one play (read from a second look at a shot's pose, a follow-up if the pose is one-shot).
+
 ## Reevaluation before run 14
 - Broke: run 13 passed its counts but the page looked nothing like the mock (a plain tick list: no picture, no cards, no icons, no switches). The test only counted eyes and ticks, so it could not see that. The page is rebuilt to the mock.
 - Unknown: does the page read like the mock (picture of your character from behind, rounded Professions and Look cards, icons, switches, eyes); does an eye's click play the look inside the picture with the settings still showing; does the effect sit at the character's hands in the model; does Stop end it.

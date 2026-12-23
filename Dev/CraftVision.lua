@@ -388,7 +388,7 @@ local function Update()
 	else
 		cv, cs = frame, slots
 	end
-	local U, x, y = H, W * HX, H * (HY + ((db and db.craftVisionNudge) or 0))
+	local U, x, y = H, W * HX, H * ((hero and hero.hy or HY) + ((db and db.craftVisionNudge) or 0))
 	local look = LOOKS[run.look]
 	look.draw(endT and min(t, endT + 0.001) or t, s, U, x, y, run.len)
 	if after > 0 and run.ok and not (db and db.craftVisionFinish == false) then -- (the ping: a ring, a burst and a flash, once)
@@ -539,17 +539,31 @@ function ns.CreateCraftVisionPanel(kit)
 	glow:SetPoint("TOPLEFT", picture, "TOPLEFT", 70, -6)
 	glow:SetPoint("BOTTOMRIGHT", picture, "BOTTOMRIGHT", -70, 20)
 	glow:SetVertexColor(0.45, 0.58, 0.66, 0.32)
-	local model = CreateFrame("PlayerModel", nil, picture)
+	local model = CreateFrame("DressUpModel", nil, picture) -- (a DressUpModel can drop the held items: run 18; pose 133 lifts a staff across the face)
 	model:SetSize(240, 270)
 	model:SetPoint("TOP", picture, "TOP", 0, 14)
+	local function Strip() -- (once it has loaded: set at once the weapon comes back)
+		if model.UndressSlot then
+			for _, slot in ipairs({ 16, 17, 18 }) do pcall(model.UndressSlot, model, slot) end
+		end
+	end
 	pcall(model.SetUnit, model, "player")
-	pcall(model.SetFacing, model, math.pi) -- (from behind: how a craft begins)
+	C_Timer.After(1, Strip)
+	model:HookScript("OnShow", function() C_Timer.After(1, Strip) end)
+	pcall(model.SetFacing, model, 0) -- (faces you: run 15)
 	local fx = CreateFrame("Frame", nil, picture)
 	fx:SetAllPoints()
 	fx:SetFrameLevel(model:GetFrameLevel() + 2)
+	local POSE, posed = 133, false -- (hands together in front, standing: run 16; it holds, so no loop needed)
+	fx:SetScript("OnUpdate", function() -- (page open only: the pose follows whether a look is playing)
+		local on = ns.CraftVisionState().running and true or false
+		if on == posed then return end
+		posed = on
+		if model.SetAnimation then pcall(model.SetAnimation, model, on and POSE or 0) end
+	end)
 	local pill = fx:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	pill:SetPoint("TOPLEFT", 16, -14)
-	local hero = { fx = fx, slots = {} }
+	local hero = { fx = fx, slots = {}, hy = 0.4 } -- (hy: the hands' height in the picture, seen from the front)
 
 	-- The professions.
 	local ICON = { alchemy = "Trade_Alchemy", cooking = "INV_Misc_Food_15", blacksmithing = "Trade_BlackSmithing",
