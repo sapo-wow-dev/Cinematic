@@ -12664,6 +12664,43 @@ if ns.TestKit then
 				local tab = ns.wheelZoomTab
 				r:Verdict(tab.action:IsVisible() and not tab.smooth:IsVisible(), "Action picked: its settings only on the page")
 				r:Shot("Wheel tab, Action", { behind = SettingsPanel })
+				-- (The stop the camera is on has a gold ring, 2026-12-23, a player-side report: from
+				-- first person out one scroll to 5 yd it stayed white. With the page open, the camera's
+				-- reads every 0.2 s against which ring is gold, for each stop.)
+				local stopLine = tab.line
+				if not stopLine then return r:Fail("no stop line on the page") end
+				local function GoldAt()
+					local at = {}
+					for i, dot in ipairs(stopLine.dots) do
+						local cr, cg, cb = dot.ring:GetVertexColor()
+						if cr and cr > 0.85 and cg < 0.8 and cb < 0.3 then at[#at + 1] = i end
+					end
+					return #at == 0 and "none" or table.concat(at, ",")
+				end
+				ns.shoulderTestHold = true
+				r:Keep("hold", true)
+				local zoomOpen = Zoom()
+				for _, case in ipairs({ { "Behind", 5, 2 }, { "Medium", 12, 3 } }) do
+					To(case[2])
+					r:Sleep(0.3)
+					r:Verdict(GoldAt() == tostring(case[3]), ("GOLD %s | camera at %.2f: gold ring %s, for %d"):format(case[1], Zoom(), GoldAt(), case[3]))
+				end
+				To(5)
+				ns.SmoothZoomClick("CameraZoomIn") -- (to first person)
+				r:Sleep(1.4)
+				local reads = {}
+				ns.SmoothZoomClick("CameraZoomOut") -- (out of first person, to Behind)
+				for _ = 1, 8 do
+					r:Sleep(0.2)
+					reads[#reads + 1] = ("%.2f:%s"):format(Zoom(), GoldAt())
+				end
+				r:Sleep(0.5)
+				r:Verdict(GoldAt() == "2", ("GOLD out of first person | camera at %.2f, gold ring %s, for 2 | reads %s"):format(
+					Zoom(), GoldAt(), table.concat(reads, " ")))
+				r:Shot("Wheel tab, out of first person", { behind = SettingsPanel })
+				To(zoomOpen)
+				r:Keep("hold", nil)
+				ns.shoulderTestHold = nil
 				-- (The pause box: typed with a comma, as the player would leave it.)
 				local box = tab.pause and tab.pause.box
 				if not box then return r:Fail("no pause box") end

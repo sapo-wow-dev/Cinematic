@@ -114,7 +114,20 @@ do
 		local line = wzt.line
 		line:Refresh()
 		line:GetScript("OnUpdate")(line, 0.1)
-		-- (The stop the camera is on has a gold ring: Behind at 5 yd, none at 7, First person at 0.)
+		-- (Action's card: its marker hops up the four stops and back down one at a time, never past the line, 2026-12-23.)
+			local lo, hi, lastX, backs, rests = math.huge, -math.huge, nil, 0, {}
+			cards.list[2].marker.SetPoint = function(_, _, _, _, x)
+				lo, hi = math.min(lo, x), math.max(hi, x)
+				if lastX and x < lastX - 1 then backs = backs + 1 end
+				lastX = x
+				local stop = math.floor(x / 56.6 + 0.5)
+				if math.abs(x - stop * 56.6) < 0.01 and rests[#rests] ~= stop then rests[#rests + 1] = stop end
+			end
+			for _ = 1, 140 do cards:GetScript("OnUpdate")(cards, 0.1) end
+			Check(lo >= -0.01 and hi <= 3 * 56.6 + 0.01 and backs >= 1,
+				("Action card marker stays on the line and comes back (%.1f to %.1f, %d returns)"):format(lo, hi, backs))
+			Check(table.concat(rests, "", 1, 7) == "0123210", "Action card marker rests: up 0 1 2 3, back 2 1, round (" .. table.concat(rests, "") .. ")")
+			-- (The stop the camera is on has a gold ring: Behind at 5 yd, none at 7, First person at 0.)
 			local zoomNow, gold = GetCameraZoom, {} -- luacheck: ignore 113
 			for i, each in ipairs(line.dots) do
 				each.ring.SetVertexColor = function(_, r, g) gold[i] = r > 0.9 and r < 0.92 and g < 0.8 end

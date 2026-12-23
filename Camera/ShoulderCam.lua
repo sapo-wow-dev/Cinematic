@@ -6490,8 +6490,9 @@ local function WheelTile(parent, w, h, text)
 end
 
 -- The two cards, each with its camera moving on its line: Smooth gliding,
--- Action hopping from stop to stop. Cost: two SetPoints a frame while the tab
+-- Action hopping from stop to stop and back. Cost: two SetPoints a frame while the tab
 -- is on screen, nothing otherwise.
+local WHEEL_CARD_PATH = { 0, 1, 2, 3, 2, 1 } -- (the Action card's marker, stop by stop)
 function ns.BuildWheelZoomCards(host, kit, On)
 	local row = CreateFrame("Frame", nil, host)
 	row:SetSize(440, 74)
@@ -6530,10 +6531,13 @@ function ns.BuildWheelZoomCards(host, kit, On)
 		-- (Smooth: there and back. Action: a quick hop, then a rest, four stops.)
 		local glide = 1 - math.abs(t / 3 - 1)
 		list[1].marker:SetPoint("CENTER", list[1].rail, "LEFT", glide * 170, 0)
-		local beat = t / 1.5
+		local beat = t -- (a second a stop)
 		local from = math.floor(beat)
 		local part = math.min(1, (beat - from) / 0.12)
-		list[2].marker:SetPoint("CENTER", list[2].rail, "LEFT", ((from - 1 + part) % 4) * 56.6, 0)
+		-- (Up the stops and back down one at a time: 1 2 3 4 3 2, then round again.)
+		local back = WHEEL_CARD_PATH[(from - 1) % 6 + 1]
+		local stop = back + (WHEEL_CARD_PATH[from % 6 + 1] - back) * part
+		list[2].marker:SetPoint("CENTER", list[2].rail, "LEFT", stop * 56.6, 0)
 	end)
 	row.list = list
 	row.settingKey = "wheelZoomAction"
