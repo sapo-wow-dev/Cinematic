@@ -34,6 +34,7 @@ local function OwnSyncCounts()
 end
 
 local Report
+local report = {} -- (what the last Report found: scanMs)
 
 local function Record(r, label, deep)
 	if ns.IsProfiling() then
@@ -87,6 +88,7 @@ function Report(r, label, deep)
 			p.ms / math.max(p.runs, 1), 100 * p.ms / math.max(partTotal, 0.001)))
 	end
 	if #parts > 0 then r:Log(("%s: the scan took %.1f ms in all over %.1f s"):format(label, partTotal, summary and summary.seconds or 0)) end
+	report.scanMs = partTotal
 	local every = counts["own sync runs (every-frame check)"] or 0
 	local called = counts["own sync runs (callback)"] or 0
 	local foundEvery, foundCalled = 0, 0
@@ -204,6 +206,33 @@ ns.TestKit.Define({
 			r:Prompt("Change target between a few mobs or players, and walk about, for 60 s.",
 				"Out of a fight is fine; a fight is better if you have one.", nil, nil, false)
 			Record(r, "active")
+		end },
+		-- Run 11 (Q12 again, controlled): runs 9 and 10 had only EllesmereUI loaded, run 8 had 14
+		-- addons, so the gate's saving can't be read across them. Here the SAME state, one after
+		-- the other: the old way (ns.perfOld.scanGate) then the gate, 60 s deep each.
+		{ key = "gate", title = "A/B: the rescan gate off, then on, 60 s deep each", run = function(r)
+			Steps.Cine(r, true)
+			local loaded = {}
+			for i = 1, (C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetNumAddOns() or 0) do
+				if C_AddOns.IsAddOnLoaded(i) then loaded[#loaded + 1] = (C_AddOns.GetAddOnInfo(i)) end
+			end
+			r:Log(("gate: %d addons loaded for both halves: %s"):format(#loaded, table.concat(loaded, ", ")))
+			local hadTable, hadValue = ns.perfOld, ns.perfOld and ns.perfOld.scanGate
+			ns.perfOld = ns.perfOld or {}
+			ns.perfOld.scanGate = true
+			r:Prompt("Hands off.", "Recording 60 s deep: the old rescan (the gate off).", nil, nil, true)
+			Record(r, "gate off", true)
+			local offMs = report.scanMs
+			ns.perfOld.scanGate = hadValue
+			if not hadTable and next(ns.perfOld) == nil then ns.perfOld = nil end
+			r:Prompt("Hands off.", "Recording 60 s deep: the gated rescan.", nil, nil, true)
+			Record(r, "gate on", true)
+			local onMs = report.scanMs
+			r:Log(("gate: the scan took %.1f ms a minute with the gate off, %.1f with it on"):format(offMs or 0, onMs or 0))
+			r:Verdict(offMs and onMs and offMs > 0 and onMs < offMs, "the gate takes the scan's time down in the same state")
+			if offMs and onMs and offMs > 0 then
+				r:Log(("gate: %.0f%% less"):format(100 * (1 - onMs / offMs)))
+			end
 		end },
 		-- Run 6 (Q10): the per-event costs Dylan's diff pointed at, each in a deep
 		-- window of its own so its ms stands out: a CineMode switch (the test does it),

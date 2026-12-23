@@ -1684,6 +1684,7 @@ function ns.ScanWalkDue(kind, a, b)
 		return false
 	end
 	gate.a, gate.b, gate.version, gate.skips = a, b, version, 0
+	if ns.profiling then ns.ProfileCount("scan walk made: " .. kind) end
 	return true
 end
 
@@ -1772,6 +1773,7 @@ local function ScanAddonFrames()
 		end
 	end
 	local walkDue = sig ~= 0 and ns.ScanWalkDue("addon", UIParent:GetNumChildren(), sig)
+	if sig == 0 and ns.profiling then ns.ProfileCount("scan walk none: addon (no addon's walk is on)") end
 	for _, known in ipairs(ns.ADDON_FRAMES) do
 		if known.loaded and ns.IsAddonFramesOn(known.key) then
 			local group = "addon:" .. known.key
