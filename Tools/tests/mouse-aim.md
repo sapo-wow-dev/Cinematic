@@ -40,5 +40,26 @@ Built 2026-12-22 (the user: "Build it"): the box Left-click what you point at (m
 
 | 4 | 2026-12-22 | qa058, Forever: mlloot swap | A left click on a second enemy (mouseover Forest Spider, target Kobold Tunneler) started the attack and did NOT change the target | Why (range, or InteractUnit never picks a new enemy and the binding falls to the current target): not known. A live enemy clicked with no target: not tried. The game's own right click there: not tried |
 
+## Changed 2026-12-22 (the user: "Yes, try it")
+BUTTON1 while turning is now TURNORACTION (the right button's action), not INTERACTMOUSEOVER. No fallback to the soft pick any more. Talk and loot lost their proof with the change.
+
+## Reevaluation before run 7
+(Runs of the session, softmark.md's two included: six so far.)
+- Broke: that "interact with mouseover" covers attacking and switching enemies. It kept the old target (qa058).
+- Unknown: with TURNORACTION: switching to a far and a close enemy by clicking; whether Mouse Look goes on after the click (the game ends it as the button comes up); loot; talk. A click with no target is implied by a switch passing. Retail: not probed.
+- Covers: mlloot (far switch, close switch, body, each with the distance logged) and mlclick (talk). Each has a Ready button with no time limit and can be skipped.
+
+## Run 5 (session run 7): q9ca8, Forever 71619, cut off by a reload
+Far switch, TURNORACTION: several clicks. The one with the pointer on a Cow (11-28 yd, Stonetusk Boar targeted) was followed by no PLAYER_TARGET_CHANGED. The step SKIPped itself because the last click was on nothing (test-bug, fixed: the first click on the thing is judged, each line timed). Close switch, body, talk: not reached. No errors. Why the reload: not known.
+
+## Run 6 (session run 8): q435a, Forever 71619
+TURNORACTION on BUTTON1 did nothing: clicks with the pointer on a second enemy (far and close), a body and a vendor were followed by no PLAYER_TARGET_CHANGED, loot or gossip event. Mouse Look stayed on. No errors. Put back to INTERACTMOUSEOVER the same day. Why it does nothing there: not known.
+
+## Built 2026-12-23 (the user: "Add Shift + click")
+SHIFT-BUTTON1 while turning is TARGETMOUSEOVER (Bindings_Camelot.xml:1161). Step mltarget asks one Shift + left click; only if it fails, a middle click with the same action, to tell a Shift binding not taken from an action that does nothing. In a fight: not asked (overrides set beforehand worked there, q6714).
+
+## Run 7 (session run 9): qc24b, Forever 71619: PASS
+One Shift + left click with Willie targeted and the pointer on Passiv (11-28 yd) gave PLAYER_TARGET_CHANGED to Passiv; Mouse Look still turning. No errors. Out of a fight; in one, not tried with this binding. Q8's switching: answered by SHIFT-BUTTON1 = TARGETMOUSEOVER. The middle-click fallback was not needed.
+
 ## What the build can go on
 Left click = INTERACTMOUSEOVER covers both: what you point at, else the game's soft pick (the binding's fallback, Bindings_Camelot.xml:1135), so a right-click override isn't needed and right click keeps its job. To confirm in the built feature's run: talk, loot, switch target.

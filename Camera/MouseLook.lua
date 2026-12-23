@@ -16,8 +16,8 @@
 --   The buttons keep their own jobs: what they do while turning can't be
 --     changed in a fight (rule forever.mouselook.override-binding-fight).
 --   Left-click what you point at (mouseLookClick, off): the left button
---     interacts while it's on; set and put back only out of a fight
---     (ClickApply, below).
+--     interacts while it's on, and with Shift targets what you point at; set
+--     and put back only out of a fight (ClickApply, below).
 -- Our cameras take it as you holding the camera while it's on (Camera.lua's
 -- MouselookIsYou): with GamePadEnable on, Forever's default, they didn't, and
 -- a scene or the AFK camera turning the view would have turned you (q3ca7).
@@ -112,11 +112,14 @@ end
 -- forever.mouselook.centered-mouseover and click-interacts): while the key has
 -- Mouse Look on, the left button does the game's "interact with mouseover"
 -- (nothing there: what you face), and the game's pointer sits above the
--- middle of the screen (its CursorFreelookCentering, yours put back). Both
+-- middle of the screen (its CursorFreelookCentering, yours put back). Not the
+-- right click's TURNORACTION: on this button it did nothing (run q435a).
+-- Interacting never switched from a targeted enemy (qa058), so Shift + left
+-- click has its own job: target what you point at (TARGETMOUSEOVER). All
 -- change only out of a fight, so in one they stay as they were till it ends.
 -- Set with the key, not with each let-go: a let-go in a fight couldn't set
 -- them again. Not with the gamepad UI.
-local CENTER, BUTTON = "CursorFreelookCentering", "BUTTON1"
+local CENTER, BUTTON, TARGET = "CursorFreelookCentering", "BUTTON1", "SHIFT-BUTTON1"
 local clickOn = false
 local clickHeldSaid = false -- (the fight's note said)
 
@@ -139,6 +142,7 @@ local function ClickApply()
 	clickOn = want
 	driver:UnregisterEvent("PLAYER_REGEN_ENABLED")
 	SetMouselookOverrideBinding(BUTTON, want and "INTERACTMOUSEOVER" or nil)
+	SetMouselookOverrideBinding(TARGET, want and "TARGETMOUSEOVER" or nil)
 	if want then
 		ns.SaveCVar(CENTER)
 		SetCVar(CENTER, "1")
@@ -259,7 +263,7 @@ function ns.BuildShoulderMouseLookTab(host, kit)
 		"its spot on the ground, and goes again after."]), "check")
 	stack:Add(kit.Check(host, "mouseLookClick", L["Left-click what you point at"],
 		L["While Mouse Look is on, a left click talks, loots, uses or attacks what the pointer is on. With nothing " ..
-		"there, it uses what you face."]), "check")
+		"there, it uses what you face. Shift and a left click targets it."]), "check")
 	ns.mouseLookTab = { first = first, second = second, keyLabel = keyLabel, header = header, tip = tip } -- (the test's r:Overlaps)
 end
 end) -- (ns.Module "cameras")

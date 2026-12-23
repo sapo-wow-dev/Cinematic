@@ -438,11 +438,25 @@ local AIM_WANT = {
 		MERCHANT_SHOW = true, TAXIMAP_OPENED = true, TRAINER_SHOW = true, PLAYER_INTERACTION_MANAGER_FRAME_SHOW = true },
 	corpse = { LOOT_OPENED = true, LOOT_READY = true },
 	swap = { PLAYER_TARGET_CHANGED = true },
+	near = { PLAYER_TARGET_CHANGED = true },
 }
+AIM_READY.near = AIM_READY.swap
+AIM_READY.shift, AIM_WANT.shift = AIM_READY.swap, AIM_WANT.swap
+AIM_READY.middle, AIM_WANT.middle = AIM_READY.swap, AIM_WANT.swap
+-- How far the pointed-at unit is, as far as the game says (10 / 11 / 28 yd).
+local function AimFar()
+	local said = {}
+	for _, step in ipairs({ { 3, 10 }, { 2, 11 }, { 1, 28 } }) do
+		local ok, within = pcall(CheckInteractDistance, "mouseover", step[1])
+		said[#said + 1] = ("within %d yd %s"):format(step[2], ok and AimShow(within) or "error")
+	end
+	return table.concat(said, ", ")
+end
 -- built: through Mouse Look itself (its key, its box), not the probe's own binding.
 local function AimClick(r, key, button, find, built)
-	local mouse = button == "LEFT" and "LeftButton" or "RightButton"
-	local clicked, opened, seen, onIt = false, {}, {}, false
+	local shift = button:find("SHIFT", 1, true) ~= nil
+	local mouse = button:find("LEFT", 1, true) and "LeftButton" or button == "MIDDLE" and "MiddleButton" or "RightButton"
+	local clicked, opened, seen = false, {}, {}
 	r:Prompt(find, "60 s, then this one is skipped", nil, nil, false)
 	aimWatcher = aimWatcher or CreateFrame("Frame")
 	for _, event in ipairs(AIM_EVENTS) do pcall(aimWatcher.RegisterEvent, aimWatcher, event) end
@@ -451,13 +465,17 @@ local function AimClick(r, key, button, find, built)
 		if event == "GLOBAL_MOUSE_DOWN" then
 			-- (What's pointed at as you click: q5643's swap click couldn't be judged without it.)
 			if a == mouse then
-				clicked, onIt = true, AIM_READY[key]() and true or false
-				seen[#seen + 1] = ("CLICK, on the right thing %s | %s"):format(tostring(onIt), AimUnits())
+				-- (The first click on the thing is the one judged: q9ca8 had four clicks, and
+				-- the last one, on nothing, threw the step's result away.)
+				local on = AIM_READY[key]() and (not shift or AimYes(IsShiftKeyDown)) and true or false
+				clicked = clicked or on
+				seen[#seen + 1] = ("+%.2f CLICK, on the right thing %s | %s | %s"):format(GetTime(), tostring(on), AimUnits(),
+					AimFar())
 			end
 			return
 		end
 		if clicked and (AIM_WANT[key] or AIM_OPENS)[event] then opened[#opened + 1] = event end
-		if #seen < 30 then seen[#seen + 1] = ("%s %s | %s"):format(event, AimShow(a), AimUnits()) end
+		if #seen < 30 then seen[#seen + 1] = ("+%.2f %s %s | %s"):format(GetTime(), event, AimShow(a), AimUnits()) end
 	end)
 	if built then ns.MouseLookSet(true, true) else MouselookStart() end
 	local started, ready = GetTime(), false
@@ -481,15 +499,13 @@ local function AimClick(r, key, button, find, built)
 	if built then ns.MouseLookSet(false, true) else MouselookStop() end
 	r:Log(("%s: turning at the end %s"):format(key, tostring(turning)))
 	if not ready then return r:Skip(key .. ": never under the pointer in 60 s") end
-	if not clicked then return r:Skip(key .. ": no " .. button .. " click in 15 s") end
-	-- (Swap only: the other clicks' results say for themselves.)
-	if key == "swap" and not onIt then
-		return r:Skip("swap: the pointer had left the other enemy when you clicked")
-	end
+	if not clicked then return r:Skip(key .. ": no " .. button .. " click on it in 15 s") end
+	if key == "shift" then r:Verdict(turning, key .. ": Mouse Look still turning 3 s after the click") end
 	r:Verdict(#opened > 0, ("%s: the %s click %s"):format(key, button,
 		#opened > 0 and "did " .. table.concat(opened, ", ") or "did nothing seen"))
 	r:Sub("Close any window it opened (Esc)")
 	r:Sleep(4)
+	return #opened > 0
 end
 local function AimClicks(r, asks)
 	if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
@@ -505,11 +521,11 @@ local function AimClicks(r, asks)
 end
 -- The built box: you get there first (the pointer's still yours, no time
 -- limit), then the click through Mouse Look itself.
-local function BuiltClick(r, key, there, find)
+local function BuiltClick(r, key, there, find, button)
 	r:WaitFor(there .. " Then click Ready.", { buttons = { "Ready" },
 		check = function() return ns.AimAutoReady end }) -- (set by the offline stand-in only)
 	if InCombatLockdown() then ns.TestSteps.Need(r, "outOfFight") end
-	AimClick(r, key, "LEFT", find, true)
+	return AimClick(r, key, button or "LEFT", find, true)
 end
 -- Everything the aim steps changed, back (in a fight: when it ends).
 local function AimBack(extra)
@@ -518,6 +534,7 @@ local function AimBack(extra)
 	local function Back()
 		if _G.SetMouselookOverrideBinding then
 			for button in pairs(AIM_BUTTONS) do pcall(SetMouselookOverrideBinding, button, nil) end
+			pcall(SetMouselookOverrideBinding, "BUTTON3", nil) -- (mltarget's second try)
 		end
 		if extra.aimCentering then pcall(SetCVar, "CursorFreelookCentering", extra.aimCentering) end
 		if extra.aimSoft then pcall(SetCVar, "SoftTargetInteract", extra.aimSoft) end
@@ -1322,7 +1339,27 @@ ns.TestKit.Define({
 				{ "soft", "RIGHT", "Stand next to an NPC, facing them, but keep the ORANGE dot OFF them." },
 			})
 		end },
-		{ key = "mlclick", title = "the box Left-click what you point at: talk", seconds = 40,
+		{ key = "mltarget", title = "the same box: Shift + left click targets", seconds = 40,
+			proven = "qc24b, 2026-12-23: a Shift + left click switched to the other enemy", run = function(r)
+			LookReady(r)
+			r:Set("mouseLookClick", true)
+			if BuiltClick(r, "shift", "Find two enemies and target one (Tab).",
+				"Turn the camera till the pointer is on the OTHER enemy, then HOLD SHIFT.", "SHIFT + LEFT") == false then
+				-- (Told apart in the same run: the Shift binding not taken, or the game's action doing nothing.)
+				if InCombatLockdown() then ns.TestSteps.Need(r, "outOfFight") end -- (blocked in a fight)
+				r:Probe("middle button: TARGETMOUSEOVER", SetMouselookOverrideBinding, "BUTTON3", "TARGETMOUSEOVER")
+				BuiltClick(r, "middle", "One more try, with the middle button. Target one enemy (Tab).",
+					"Turn the camera till the pointer is on the OTHER enemy.", "MIDDLE")
+				r:Probe("middle button: cleared", SetMouselookOverrideBinding, "BUTTON3", nil)
+			end
+		end },
+		{ key = "mlloot", title = "the same box: loot", seconds = 40,
+			proven = "q5643, 2026-12-22: a left click on a body opened the loot", run = function(r)
+			LookReady(r)
+			r:Set("mouseLookClick", true)
+			BuiltClick(r, "corpse", "Kill a mob and stand by its body.", "Turn the camera till the pointer is on the body.")
+		end },
+		{ key = "mlclick", title = "the same box: talk", seconds = 40,
 			proven = "q5643, 2026-12-22: the pointer centered and put back; a left click opened a vendor", run = function(r)
 			LookReady(r)
 			r:Set("mouseLookClick", true)
@@ -1333,15 +1370,6 @@ ns.TestKit.Define({
 			r:Verdict(tostring(GetCVar("CursorFreelookCentering")) == before,
 				("Mouse Look off: your pointer setting back (%s)"):format(before))
 			BuiltClick(r, "npc", "Walk up to a quest giver or vendor.", "Turn the camera till the game's pointer is on them.")
-		end },
-		{ key = "mlloot", title = "the same box: loot, and switch enemies", seconds = 90, run = function(r)
-			LookReady(r)
-			r:Set("mouseLookClick", true)
-			if not r:Proven("q5643, 2026-12-22: a left click on a body opened the loot") then
-				BuiltClick(r, "corpse", "Kill a mob and stand by its body.", "Turn the camera till the pointer is on the body.")
-			end
-			BuiltClick(r, "swap", "Find two enemies in sight and target one (Tab).",
-				"Turn the camera till the pointer is on the OTHER enemy.")
 		end },
 		{ key = "aimfight", title = "the same clicks in a fight", seconds = 30,
 			proven = "q6714, 2026-12-22: left click while turning started the attack twice, nothing blocked", run = function(r)

@@ -172,12 +172,12 @@ Reset()
 Check("the buttons' jobs never touched with the click box off", overrides == 0, overrides)
 
 -- Left-click what you point at.
-local fight, pad, job, cvar = false, false, nil, "0"
+local fight, pad, jobs, cvar = false, false, {}, "0"
 InCombatLockdown = function() return fight end
 ns.GamepadUIOn = function() return pad end
 SetMouselookOverrideBinding = function(key, what)
 	overrides = overrides + 1
-	if not fight then job = what and (key .. " " .. what) or nil end
+	if not fight then jobs[key] = what end
 end
 local Get, Set = GetCVar, SetCVar
 GetCVar = function(name) if name == "CursorFreelookCentering" then return cvar end return Get(name) end
@@ -185,20 +185,23 @@ SetCVar = function(name, value, ...)
 	if name == "CursorFreelookCentering" then cvar = tostring(value) return end
 	return Set(name, value, ...)
 end
-local function Clicks() return job == "BUTTON1 INTERACTMOUSEOVER" and cvar == "1" end
-local function Plain() return job == nil and cvar == "0" end
+local function Clicks()
+	return jobs.BUTTON1 == "INTERACTMOUSEOVER" and jobs["SHIFT-BUTTON1"] == "TARGETMOUSEOVER" and cvar == "1"
+end
+local function Plain() return next(jobs) == nil and cvar == "0" end
+local function Jobs() return tostring(jobs.BUTTON1) .. " " .. tostring(jobs["SHIFT-BUTTON1"]) .. " " .. cvar end
 Check("click box: off to start with", ns.DEFAULTS.mouseLookClick == false)
 Reset()
 db.mouseLookClick = true
 Check("box on, Mouse Look off: nothing changed", Plain())
 Key()
-Check("key on: left click interacts, the pointer centered", Clicks(), tostring(job) .. " " .. cvar)
+Check("key on: left click interacts, Shift targets, the pointer centered", Clicks(), Jobs())
 popup = true
 Run(0.2)
 Check("a let-go keeps them (they couldn't be set again in a fight)", Clicks() and not looking)
 popup = false
 Key()
-Check("key off: the button and your pointer setting back", Plain(), tostring(job) .. " " .. cvar)
+Check("key off: the buttons and your pointer setting back", Plain(), Jobs())
 Key()
 db.mouseLookClick = false
 Run(0.2)
@@ -212,7 +215,7 @@ Key()
 Check("key off in a fight: nothing called (blocked there)", overrides == before and Clicks(), overrides - before)
 fight = false
 wow.Fire("PLAYER_REGEN_ENABLED")
-Check("the fight over: both back", Plain(), tostring(job) .. " " .. cvar)
+Check("the fight over: both back", Plain(), Jobs())
 fight = true
 Key()
 Check("key on in a fight: turning, no click yet", looking and Plain())
