@@ -1426,9 +1426,14 @@ local function WaitSecs(step, random)
 	return low + random() * (high - low)
 end
 
+local ZOOM_FIRST_PERSON = 0.75 -- yards: a zoom goal under this is first person
 local function ZoomGoal(step, yards, startZoom)
 	if step.of == "yours" then yards = startZoom + yards end
-	return math.max(0.5, math.min(50, yards))
+	-- (The game's nearest third-person camera is about 0.73 yards out and snaps any ask nearer
+	-- than that into first person, run q8edc 2026-12-23: 0.5 to 0.7 all landed at 0.00, 0.8 held.
+	-- So a goal under ZOOM_FIRST_PERSON means 0, all the way in, and asks nothing in between.)
+	yards = math.min(50, yards)
+	return yards < ZOOM_FIRST_PERSON and 0 or yards
 end
 -- A zoom's seconds from distance yards: its own, or (speed) shorter if its
 -- top speed gets there sooner.
