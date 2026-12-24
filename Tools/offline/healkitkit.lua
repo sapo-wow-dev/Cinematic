@@ -1,4 +1,4 @@
--- /cine debug healkit 2 3 4 5 6 8 rehearsed (offline, Lua 5.1 via
+-- /cine debug healkit 2 3 4 5 6 8 9 rehearsed (offline, Lua 5.1 via
 -- Tools/offline/run.py), through the kit with pretend time:
 --   python -I Tools/offline/run.py Tools/offline/healkitkit.lua [log] < /dev/null
 -- Dev/HealKitSupportTest.lua on a stand-in of HealKit (its holders, a cooldown
@@ -45,7 +45,8 @@ local function RunCase(label, broken)
 			"UnitExists", "MouseIsOver" }) do
 			_G[name] = function() return false end
 		end
-		UnitExists = function(unit) return unit == "player" end -- (you: the cell's unit, so Heal Vision reads its health)
+		UnitExists = function(unit) return unit == "player" or unit == "target" end -- (you: the cell's unit, so Heal Vision reads its health)
+		UnitCanAttack = function() return true end
 		InCombatLockdown = function() return fight end
 		UnitAffectingCombat = function() return fight end
 		GetMouseFoci = function() return {} end
@@ -113,7 +114,7 @@ local function RunCase(label, broken)
 	local cine = false
 	ns.IsCineModeOn = function() return cine end
 	Cinematic_ToggleCineMode = function() cine = not cine ns.lastCinematic = cine end
-	ns.HandleSlash("debug healkit 2 3 4 5 6 8")
+	ns.HandleSlash("debug healkit 2 3 4 5 6 8 9")
 	local log
 	for _ = 1, 400 / 0.05 do
 		now = now + 0.05

@@ -529,6 +529,53 @@ local function CineFade(r)
 	ns.TestSteps.Cine(r, false)
 end
 
+-- A player's "my party frame stays hidden when I pick a target" (2026-12-23,
+-- HealKit): the Party frames row at its defaults has no Tar enemy tick, so
+-- an enemy targeted out of a fight brings up the player and target frames
+-- and not HealKit's party frames; ticked, they come up (Frames.lua
+-- ENEMY_SHOW_DEFAULT, IsEnemyShowOn). One real action: the enemy target.
+local function TargetShow(r)
+	if not Ready(r) then return end
+	if InCombatLockdown() then return r:Fail("in a fight") end
+	local frame = rawget(_G, "HealKitParty")
+	if type(frame) ~= "table" then return r:Skip("HealKitParty isn't made") end
+	-- (qb153 ran in a dungeon: CineMode stood off there, HealKitParty sat at 1 in
+	-- both states and the run proved nothing.)
+	if IsInInstance() then
+		return r:Skip("you're in an instance (CineMode exits there): stand in the open world, with an enemy near")
+	end
+	for _, list in ipairs(PARTY_LISTS) do PartyRow(r, list, nil) end
+	PartyRow(r, "enemyShow", nil)
+	PartyRow(r, "friendlyShow", nil)
+	PartyRow(r, "groupShow", false) -- (a group would hold them up)
+	Force(r, "party", nil)
+	r:Keep("fakeGroup", "unset")
+	ns.fakeGroup = nil
+	r:Set("mouseover", false)
+	r:Set("handleHealVision", false)
+	r:Set("calmTime", 1)
+	ns.BumpSettings()
+	if not ns.TestSteps.Cine(r, true) then return end
+	r:Log("CineMode on: " .. tostring(ns.IsCineModeOn and ns.IsCineModeOn()))
+	if ns.IsCineModeOn and not ns.IsCineModeOn() then return r:Skip("CineMode wouldn't come on here: nothing to judge") end
+	if not ns.TestSteps.Need(r, "enemyTarget") then return r:Skip("no enemy targeted") end
+	r:Log(("in a group %s, ticks as they start: Tar enemy party %s, player %s; Tar friendly party %s"):format(
+		tostring(IsInGroup()), tostring(ns.IsEnemyShowOn("party")), tostring(ns.IsEnemyShowOn("player")),
+		tostring(ns.IsFriendlyShowOn("party"))))
+	r:Verdict(not ns.IsEnemyShowOn("party"), "the Party frames row has no Tar enemy tick to start with")
+	local ok, alpha = Settle(r, frame, 0)
+	r:Verdict(ok, "an enemy targeted, Party frames row at its defaults: HealKitParty stays faded, at " .. tostring(alpha))
+	local player = rawget(_G, "PlayerFrame")
+	r:Log("control, the player frame at " .. tostring(player and Plain(player:GetAlpha())))
+	r:Shot("an enemy targeted, the party row unticked", { before = 0.3 })
+	PartyRow(r, "enemyShow", true)
+	ns.BumpSettings()
+	ok, alpha = Settle(r, frame, 1)
+	r:Verdict(ok, "Tar enemy ticked on the Party frames row: HealKitParty comes up, at " .. tostring(alpha))
+	r:Shot("an enemy targeted, Tar enemy ticked on the party row", { before = 0.3 })
+	ns.TestSteps.Cine(r, false)
+end
+
 -- The In a party card with HealKit on and raid-style party frames (stood in:
 -- the game's answer alone is replaced): it reads "Drawn by HealKit" and sets
 -- the Party frames row HealKit follows (ns.PartyStandIn).
@@ -633,6 +680,7 @@ ns.TestKit.Define({
 		{ key = "fight", title = "the same in a fight", run = Fight },
 		{ key = "hovergroup", title = "a Hover Group with the Party frames row, the mouse on HealKit", run = HoverGroup },
 		{ key = "cine", title = "CineMode itself: solo, grouped, portraits", handsOff = true, seconds = 60, run = CineFade },
+		{ key = "target", title = "an enemy targeted: the Party frames row's Tar enemy tick", run = TargetShow },
 		{ key = "page", title = "the In a party card", handsOff = true, run = Page },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.healkitSupportSolo then return r:Log("solo wasn't set by this test") end

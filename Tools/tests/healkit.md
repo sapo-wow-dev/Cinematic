@@ -18,6 +18,8 @@ Notes on the addon: Tools/addon-kit/addons/HealKit.md
 
 Q13 (2026-12-19, a player on v2.1.67, HealKit 1.27.0, "HealKit frames no longer fading"; their log has HealKitParty and HealKitPets at 1.00 after every Calm Timer): with the Party frames row at its defaults, do they fade solo (also with 1.27's portraits), stay up grouped, and fade with Grouped unticked? Step `cine`. Offline healkitkit: yes to all.
 
+Q15 (2026-12-23, a player on HealKit: "an NPC or player targeted brings up my player frame, my party frame stays hidden"): with the Party frames row at its defaults and an enemy targeted out of a fight, does HealKitParty stay faded (no Tar enemy tick), and come up once Tar enemy is ticked on that row? Step `target` (rehearsed offline in healkitkit: yes to both). Tar friendly is the same code path (IsFriendlyShowOn) and isn't run.
+
 Left as they are by choice (the user, 2026-12-12): its ready check, resurrection and summon marks ignore their frame's alpha and stay visible.
 Not covered by these runs: a real raid, raid pets, and other players' frames. Its target, target's target, focus and tank frames were only checked by their alpha, not seen fading with someone in them.
 
@@ -49,3 +51,4 @@ Not covered by these runs: a real raid, raid pets, and other players' frames. It
 | 7 | 2026-12-18 | healkit solo hovergroup back (qec3c, Forever) | Q12: HeldMemberRow("WorldFrame") is nil, the rest as before (6 pass, 0 fail, 0 errors) | none |
 | 8 | 2026-12-19 | healkit solo cine back (qc88c, Forever, HealKit 1.27.0) | Q13: YES to all (9 pass, 0 fail, 0 errors; 3 shots opened): solo faded, grouped up, Grouped unticked faded, portraits faded | The player's own case: whether they were grouped, or their Party frames row's ticks (their log doesn't say) |
 | 9 | 2026-12-20 | healkit solo page back (q9f20, Forever) | Q14: the Party tab with HealKit and raid-style party frames (the game's answer stood in) reads In use by HealKit / Not in use, and fits (3 pass, 0 errors; shot 082023 opened). Offline partytagmatrix, 8 cells | the other stand-in addons' tags: registered, not run |
+| 10 | 2026-12-23 | healkit solo target back (qb153, Forever 71619, The Hall of Thanes, a dungeon) | nothing: CineMode stood off in the instance, HealKitParty at 1 with Tar enemy unticked and ticked | Q15: the step now skips in an instance and checks CineMode came on (test bug) |
