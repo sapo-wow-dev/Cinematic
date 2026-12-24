@@ -12042,3 +12042,113 @@ L["press held"] = "appui maintenu"
 -- Changelog.lua (Screen wheel and Pin key)
 L["Screen wheel and Pin key"] = "Roue à l'écran et touche Épingler"
 L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "La roue des Caméras rapides peut se placer sur votre écran (désactivée par défaut), avec sa propre opacité, taille et position. La nouvelle touche Épingler cadre/groupe, dans l'onglet Cadres des Raccourcis, maintient le cadre sous la souris et son groupe affichés jusqu'à un nouvel appui."
+
+-- UI/WhyFeatures.lua
+L["A craft is showing its look"] = "Une fabrication montre son apparence"
+
+-- Camera/FollowTurns.lua
+L["Follow Turns"] = "Suivre les virages"
+L["The camera holds still while you turn with a key, then glides back behind you."] = "La caméra reste immobile pendant que vous tournez avec une touche, puis glisse de nouveau derrière vous."
+L["Idle"] = "Au repos"
+L["Following"] = "Suit"
+L["Auto-run Cam in charge"] = "Caméra de course auto aux commandes"
+L["RP Walk Cam in charge"] = "Caméra de marche RP aux commandes"
+L["Another camera in charge"] = "Autre caméra aux commandes"
+L["Follows your turns everywhere no camera of ours is in charge, so the other columns don't matter."] = "Suit vos virages partout où aucune de nos caméras n'est aux commandes, les autres colonnes n'ont donc pas d'importance."
+L["Where the view follows your turns when neither the Auto-run Cam nor the RP Walk Cam has it."] = "Où la vue suit vos virages quand ni la caméra de course auto ni la caméra de marche RP ne l'a."
+L["Glide back"] = "Glisser en retour"
+L["Seconds the view holds after you stop turning before it glides back. 0 glides at once."] = "Secondes pendant lesquelles la vue tient après votre arrêt avant de glisser en retour. 0 glisse aussitôt."
+L["The most degrees per second it glides back behind you."] = "Le maximum de degrés par seconde avec lequel elle glisse derrière vous."
+L["Follow while turning"] = "Suivre en tournant"
+L["How far you turn before the view starts following, key still down. Off waits till you stop."] = "De combien vous tournez avant que la vue ne commence à suivre, touche toujours enfoncée. Désactivé attend votre arrêt."
+L["Drift back"] = "Retour en dérive"
+L["Seconds after a fight before a view it left off behind you eases back. Off leaves it."] = "Secondes après un combat avant qu'une vue laissée derrière vous ne revienne doucement. Désactivé la laisse."
+L["Quicker after a big turn"] = "Plus vite après un grand virage"
+L["The bigger the turn, the quicker it swings round with you."] = "Plus le virage est grand, plus vite elle pivote avec vous."
+L["Quicker while steering a lot"] = "Plus vite en virant beaucoup"
+L["Several turns in a row glide back sooner and quicker."] = "Plusieurs virages d'affilée glissent en retour plus tôt et plus vite."
+
+-- Visions/FrameHider.lua
+L["Profession window"] = "Fenêtre de métier"
+L["Bank"] = "Banque"
+L["Spellbook"] = "Grimoire"
+L["Quest log"] = "Journal de quêtes"
+L["Vendor"] = "Marchand"
+L["Auction house"] = "Hôtel des ventes"
+L["Group finder"] = "Recherche de groupe"
+L["Guild and communities"] = "Guilde et communautés"
+L["Dressing room"] = "Cabine d'essayage"
+L["Game windows"] = "Fenêtres du jeu"
+L["Other addons"] = "Autres addons"
+L["Click a frame to hide it. Escape to cancel."] = "Cliquez sur un cadre pour le masquer. Échap pour annuler."
+L["Search a frame to add"] = "Chercher un cadre à ajouter"
+L["Pick with mouse"] = "Choisir à la souris"
+
+-- Options.lua
+L["Click its switch to go there."] = "Cliquez sur son interrupteur pour y aller."
+L["Show the stopwatch when it opens"] = "Afficher le chronomètre à l'ouverture"
+L["Brings the stopwatch up for a few seconds when you open it with /stopwatch."] = "Affiche le chronomètre quelques secondes quand vous l'ouvrez avec /stopwatch."
+L["Keep the stopwatch up while it runs"] = "Garder le chronomètre affiché pendant qu'il tourne"
+L["Holds the stopwatch up while it counts."] = "Garde le chronomètre affiché pendant qu'il compte."
+L["What brings the hidden stopwatch up."] = "Ce qui affiche le chronomètre masqué."
+
+-- GameTimers.lua
+L["You just opened the stopwatch"] = "Vous venez d'ouvrir le chronomètre"
+L["The stopwatch is counting"] = "Le chronomètre compte"
+
+-- Frames.lua
+L["Stopwatch"] = "Chronomètre"
+L["The game's stopwatch window, opened with /stopwatch."] = "La fenêtre du chronomètre du jeu, ouverte avec /stopwatch."
+L["Countdown"] = "Compte à rebours"
+L["The big countdown numbers for a pull timer or the start of a battleground."] = "Les gros chiffres du compte à rebours d'un timer de pull ou du début d'un champ de bataille."
+
+-- Camera/QuickCams.lua
+L["Drag to move. Drag the dot to resize."] = "Faites glisser pour déplacer. Faites glisser le point pour redimensionner."
+
+-- Camera/CameraScriptsPage.lua
+L["Makes a macro for this camera and picks it up: drop it on an action bar."] = "Crée une macro pour cette caméra et la prend : déposez-la sur une barre d'action."
+
+-- Camera/MouseLook.lua
+L["On and off"] = "Activation et désactivation"
+L["Pointer"] = "Pointeur"
+L["Mark what you point at"] = "Marquer ce que vous pointez"
+L["Object"] = "Objet"
+L["Your left button is back to normal when the fight ends."] = "Votre bouton gauche redevient normal à la fin du combat."
+
+-- Visions/CraftVision.lua
+L["Craft Vision"] = "Craft Vision"
+L["Craft camera"] = "Caméra de fabrication"
+L["Not learned"] = "Non appris"
+L["Skipped items"] = "Objets ignorés"
+L["Paste an item link here"] = "Collez ici un lien d'objet"
+L["Hidden while crafting"] = "Masqué pendant la fabrication"
+L["Stay until you move"] = "Rester jusqu'à votre mouvement"
+L["The camera stays in front after a craft, until you move or jump."] = "La caméra reste devant après une fabrication, jusqu'à ce que vous bougiez ou sautiez."
+L["Each craft differs"] = "Chaque fabrication diffère"
+L["Speed, mirror, color and scatter change a little each time."] = "La vitesse, le miroir, la couleur et la dispersion changent un peu à chaque fois."
+L["Last crafted"] = "Dernier fabriqué"
+L["No profession learned yet"] = "Aucun métier appris pour l'instant"
+L["Show every profession"] = "Afficher tous les métiers"
+L["Not only the ones you have learned."] = "Pas seulement ceux que vous avez appris."
+L["The camera turns round to face you and moves in while you craft."] = "La caméra se retourne pour vous faire face et s'approche pendant que vous fabriquez."
+L["The edges of the screen darken in each profession's color while you craft."] = "Les bords de l'écran s'assombrissent de la couleur de chaque métier pendant que vous fabriquez."
+L["Moves the effect up (minus) or down, a share of the screen's height."] = "Déplace l'effet vers le haut (moins) ou le bas, en part de la hauteur de l'écran."
+L["Plays this look in the picture."] = "Joue cet aspect dans l'image."
+
+-- Support/ForeverFaces.lua
+L["Follows your unit frames"] = "Suit vos cadres d'unité"
+L["Its 3D portraits fade and come back with the unit frame they're on."] = "Ses portraits 3D s'estompent et reviennent avec le cadre d'unité sur lequel ils sont."
+
+-- Support/HealForever.lua
+L["its border around the frames"] = "sa bordure autour des cadres"
+L["its frames for your focus and the players you picked"] = "ses cadres pour votre focalisation et les joueurs que vous avez choisis"
+L["its buttons for the group buffs you cast"] = "ses boutons pour les améliorations de groupe que vous lancez"
+L["its list of players a mob is on"] = "sa liste des joueurs sur lesquels est un mob"
+L["its icons for your debuffs on your target"] = "ses icônes de vos affaiblissements sur votre cible"
+
+-- Support/FishFry.lua
+L["its fishing bar: lure, consumables, cook, campfire and gear"] = "sa barre de pêche : leurre, consommables, cuisine, feu de camp et équipement"
+L["its lines for the fish and loot you just got"] = "ses lignes pour les poissons et le butin que vous venez d'obtenir"
+
+-- Support/LegacyForever.lua
+L["its Legacy section under the quest tracker"] = "sa section Legacy sous le suivi des quêtes"

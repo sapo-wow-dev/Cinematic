@@ -12098,3 +12098,113 @@ L["press held"] = "누름 유지"
 -- Changelog.lua (Screen wheel and Pin key)
 L["Screen wheel and Pin key"] = "화면 휠과 고정 키"
 L["The Quick Cams wheel can sit on your screen (off by default), with its own opacity, size and place. The new Pin frame/group key, on the Keybinds Frames tab, keeps the frame under your mouse and its group up until you press it again."] = "빠른 카메라 휠을 화면에 둘 수 있으며(기본값은 꺼짐) 투명도, 크기, 위치를 따로 정할 수 있습니다. 새로운 프레임/그룹 고정 키(단축키의 프레임 탭)는 마우스 아래의 프레임과 그 그룹을 다시 누를 때까지 계속 보이게 합니다."
+
+-- UI/WhyFeatures.lua
+L["A craft is showing its look"] = "제작이 자기 모습을 보여 주는 중"
+
+-- Camera/FollowTurns.lua
+L["Another camera in charge"] = "다른 카메라가 맡고 있음"
+L["Auto-run Cam in charge"] = "자동 달리기 카메라가 맡고 있음"
+L["RP Walk Cam in charge"] = "RP 걷기 카메라가 맡고 있음"
+L["Drift back"] = "천천히 돌아오기"
+L["Follow Turns"] = "회전 따라가기"
+L["Follow while turning"] = "돌 때 따라가기"
+L["Following"] = "따라가기"
+L["Follows your turns everywhere no camera of ours is in charge, so the other columns don't matter."] = "우리 카메라가 맡지 않은 모든 곳에서 회전을 따라가므로 다른 열은 상관없습니다."
+L["Glide back"] = "부드럽게 돌아가기"
+L["How far you turn before the view starts following, key still down. Off waits till you stop."] = "키를 누른 채 얼마나 돌아야 시점이 따라가기 시작하는지. 끄면 멈출 때까지 기다립니다."
+L["Idle"] = "대기"
+L["Quicker after a big turn"] = "크게 돈 뒤 더 빠르게"
+L["Quicker while steering a lot"] = "많이 조종할 때 더 빠르게"
+L["Seconds after a fight before a view it left off behind you eases back. Off leaves it."] = "전투 후, 뒤쪽에 있지 않던 시점이 뒤로 돌아오기 시작할 때까지의 초. 끄면 그대로 둡니다."
+L["Seconds the view holds after you stop turning before it glides back. 0 glides at once."] = "돌기를 멈춘 뒤 시점이 부드럽게 돌아가기 전까지 머무는 초. 0이면 바로 돌아갑니다."
+L["Several turns in a row glide back sooner and quicker."] = "연속으로 여러 번 돌면 더 일찍, 더 빠르게 돌아갑니다."
+L["The bigger the turn, the quicker it swings round with you."] = "크게 돌수록 더 빠르게 함께 돕니다."
+L["The camera holds still while you turn with a key, then glides back behind you."] = "키로 도는 동안 카메라는 가만히 있다가 부드럽게 뒤로 돌아옵니다."
+L["The most degrees per second it glides back behind you."] = "뒤로 돌아올 때의 최대 초당 각도."
+L["Where the view follows your turns when neither the Auto-run Cam nor the RP Walk Cam has it."] = "자동 달리기 카메라도 RP 걷기 카메라도 맡지 않을 때 시점이 회전을 따라가는 곳."
+
+-- Visions/FrameHider.lua
+L["Auction house"] = "경매장"
+L["Bank"] = "은행"
+L["Click a frame to hide it. Escape to cancel."] = "프레임을 클릭해 숨기세요. 취소는 Esc."
+L["Dressing room"] = "미리보기"
+L["Game windows"] = "게임 창"
+L["Group finder"] = "파티 찾기"
+L["Guild and communities"] = "길드와 커뮤니티"
+L["Other addons"] = "다른 애드온"
+L["Pick with mouse"] = "마우스로 고르기"
+L["Profession window"] = "전문 기술 창"
+L["Quest log"] = "퀘스트 일지"
+L["Search a frame to add"] = "추가할 프레임 검색"
+L["Spellbook"] = "주문책"
+L["Vendor"] = "상인"
+
+-- Options.lua
+L["Brings the stopwatch up for a few seconds when you open it with /stopwatch."] = "/stopwatch로 열면 몇 초 동안 스톱워치를 띄웁니다."
+L["Click its switch to go there."] = "해당 스위치를 클릭해 이동하세요."
+L["Holds the stopwatch up while it counts."] = "스톱워치가 세는 동안 계속 띄워 둡니다."
+L["Keep the stopwatch up while it runs"] = "스톱워치가 도는 동안 띄워 두기"
+L["Show the stopwatch when it opens"] = "스톱워치가 열릴 때 표시"
+L["What brings the hidden stopwatch up."] = "숨겨진 스톱워치를 띄우는 조건."
+
+-- Frames.lua
+L["Countdown"] = "카운트다운"
+L["Stopwatch"] = "스톱워치"
+L["The big countdown numbers for a pull timer or the start of a battleground."] = "풀 타이머나 전장 시작 때 나오는 큰 카운트다운 숫자."
+L["The game's stopwatch window, opened with /stopwatch."] = "/stopwatch로 여는 게임의 스톱워치 창."
+
+-- GameTimers.lua
+L["The stopwatch is counting"] = "스톱워치가 작동 중"
+L["You just opened the stopwatch"] = "스톱워치를 막 열었음"
+
+-- Camera/QuickCams.lua
+L["Drag to move. Drag the dot to resize."] = "끌어서 옮기세요. 점을 끌면 크기가 바뀝니다."
+
+-- Camera/CameraScriptsPage.lua
+L["Makes a macro for this camera and picks it up: drop it on an action bar."] = "이 카메라용 매크로를 만들어 집어 듭니다. 행동 단축바에 놓으세요."
+
+-- Camera/MouseLook.lua
+L["Mark what you point at"] = "가리키는 대상 표시"
+L["Object"] = "사물"
+L["On and off"] = "켜기와 끄기"
+L["Pointer"] = "포인터"
+L["Your left button is back to normal when the fight ends."] = "전투가 끝나면 왼쪽 버튼이 원래대로 돌아옵니다."
+
+-- Support/ForeverFaces.lua
+L["Follows your unit frames"] = "유닛 프레임을 따라감"
+L["Its 3D portraits fade and come back with the unit frame they're on."] = "3D 초상화는 붙어 있는 유닛 프레임과 함께 흐려지고 돌아옵니다."
+
+-- Support/LegacyForever.lua
+L["its Legacy section under the quest tracker"] = "퀘스트 추적기 아래의 Legacy 구역"
+
+-- Support/HealForever.lua
+L["its border around the frames"] = "프레임 둘레의 테두리"
+L["its buttons for the group buffs you cast"] = "내가 시전하는 파티 강화 효과 버튼"
+L["its frames for your focus and the players you picked"] = "주시 대상과 고른 플레이어용 프레임"
+L["its icons for your debuffs on your target"] = "대상에게 건 약화 효과 아이콘"
+L["its list of players a mob is on"] = "몹이 노리는 플레이어 목록"
+
+-- Support/FishFry.lua
+L["its fishing bar: lure, consumables, cook, campfire and gear"] = "낚시 바: 미끼, 소모품, 요리, 모닥불, 장비"
+L["its lines for the fish and loot you just got"] = "방금 얻은 물고기와 전리품 줄"
+
+-- Visions/CraftVision.lua
+L["Craft Vision"] = "Craft Vision"
+L["Craft camera"] = "제작 카메라"
+L["Each craft differs"] = "제작마다 다름"
+L["Hidden while crafting"] = "제작 중 숨김"
+L["Last crafted"] = "마지막 제작"
+L["Moves the effect up (minus) or down, a share of the screen's height."] = "효과를 위(마이너스) 또는 아래로 옮깁니다. 화면 높이에 대한 비율입니다."
+L["No profession learned yet"] = "아직 배운 전문 기술 없음"
+L["Not learned"] = "배우지 않음"
+L["Not only the ones you have learned."] = "배운 것만이 아니라 전부."
+L["Paste an item link here"] = "여기에 아이템 링크 붙여넣기"
+L["Plays this look in the picture."] = "이 모양을 그림에서 재생합니다."
+L["Show every profession"] = "모든 전문 기술 표시"
+L["Skipped items"] = "건너뛴 아이템"
+L["Speed, mirror, color and scatter change a little each time."] = "속도, 좌우 반전, 색, 흩어짐이 매번 조금씩 달라집니다."
+L["Stay until you move"] = "움직일 때까지 유지"
+L["The camera stays in front after a craft, until you move or jump."] = "제작 후 움직이거나 점프할 때까지 카메라가 앞에 남습니다."
+L["The camera turns round to face you and moves in while you craft."] = "제작하는 동안 카메라가 돌아 당신을 마주 보며 다가옵니다."
+L["The edges of the screen darken in each profession's color while you craft."] = "제작하는 동안 화면 가장자리가 각 전문 기술의 색으로 어두워집니다."
