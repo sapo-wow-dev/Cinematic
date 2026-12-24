@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Focused Crafting: the edge, mocked</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#0c0c0e;color:#d8d4c8;font:14px/1.45 Segoe UI,system-ui,sans-serif;padding:24px 28px 60px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}h2{font-size:15px;margin:0 0 2px;color:#f0e4b8}
+.sub{color:#9a968a;margin:0 0 18px}
+.page{width:560px;border:1px solid #3a3326;border-radius:10px;background:#15130f;padding:12px 14px 14px;margin:0 0 22px}
+.cap{font-size:11px;color:#8d8778;margin:0 0 6px;letter-spacing:.03em}
+.row{display:flex;align-items:center;justify-content:space-between;border:1px solid #2c2820;border-radius:8px;padding:10px 12px;background:#1b1812;position:relative}
+.sw{width:36px;height:18px;border-radius:9px;background:#3a362c;position:relative;cursor:pointer;transition:background .2s}
+.sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:7px;background:#bdb7a5;transition:left .2s}
+.sw.on{background:#3a9a52}.sw.on i{left:20px;background:#fff}
+.tip{display:none;position:absolute;right:0;top:46px;z-index:3;width:300px;background:#0b0a08;border:1px solid #4a4231;border-radius:6px;padding:8px 10px;color:#e8e0c8;font-size:13px}
+.row:hover .tip{display:block}
+.tip b{display:block;color:#fff;margin-bottom:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+button{background:#1e1b14;border:1px solid #3a3326;color:#d8d4c8;border-radius:7px;padding:6px 11px;cursor:pointer;font:inherit}
+button.on{border-color:#e0b84a;color:#fff;background:#2c2615}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;max-width:1180px}
+.card p.d{margin:0 0 8px;color:#a39f92;font-size:13px;min-height:38px}
+canvas{width:100%;border-radius:10px;display:block;background:#000}
+.note{max-width:760px;color:#a39f92;margin-top:22px}
+</style></head><body>
+<h1>Focused Crafting</h1>
+<p class="sub">One switch, off by default. On, a real craft turns the camera round to face you and zooms in, fades the cast bar and the profession window, and darkens the screen edges. All of it goes back when the craft ends.</p>
+
+<div class="page">
+  <div class="cap">Craft Vision &gt; General</div>
+  <div class="row">
+    <span>Focused Crafting</span>
+    <div class="sw on" id="sw"><i></i></div>
+    <div class="tip"><b>Focused Crafting</b>The camera turns round to face you and moves in while you craft. Your cast bar and profession window fade out and the screen edges darken. It all comes back when the craft ends.</div>
+  </div>
+</div>
+
+<div class="bar" id="profs"></div>
+<div class="bar" id="ctl"><button id="play" class="on">Playing</button><span style="align-self:center;color:#8d8778">one loop: 1 s in, the craft, the finish, 1 s out</span></div>
+<div class="grid" id="grid"></div>
+<h1 style="margin-top:34px">One edge per profession</h1>
+<p class="sub">Same tight frame as E, but each profession gets its own color and its own motion. Each tile is that profession at work. The switch above still turns them all off.</p>
+<div class="grid" id="grid2"></div>
+<p class="note">The edge is Tint.lua's vignette (four soft textures), on the overlay layer so it shows with CineMode hiding the UI. The switch above turns it on and off in every tile. The scene is a stand-in: the camera in front, the character's hands lit by the look.</p>
+
+<script>
+const PROFS={Tailoring:[214,120,190],Alchemy:[110,200,120],Enchanting:[150,110,230],Cooking:[235,150,70],Blacksmithing:[240,110,60],Engineering:[90,160,235],Leatherworking:[200,150,90]};
+let prof="Tailoring",on=true,playing=true,T=0;
+const V=[
+ {n:"A. Soft shade",d:"Plain dark edges, the same as the Teleport edges, a third as strong. Calm, never reads as a color.",f:(k,t)=>({size:.30,a:.42*k,c:[0,0,0]})},
+ {n:"B. Profession tint",d:"Dark edges with a hint of the look's color. Warms to gold at the finish.",f:(k,t,P,fin)=>({size:.32,a:.50*k,c:mix([8,6,10],P,.30+.5*fin,[255,205,90])})},
+ {n:"C. Candle",d:"Dark and warm, a slow flicker like a lamp over the bench. Cozy, matches the camera.",f:(k,t)=>({size:.30,a:(.46+.05*Math.sin(t*5.1)*Math.sin(t*2.3))*k,c:[30,14,2]})},
+ {n:"D. Breathing",d:"Dark edges that breathe in and out slowly with the craft. Draws the eye in.",f:(k,t)=>({size:.26+.07*Math.sin(t*1.6),a:.46*k,c:[0,0,0]})},
+ {n:"E. Tight frame",d:"A narrow frame, strong at the very edge, clear everywhere else. Least dark overall.",f:(k,t)=>({size:.16,a:.62*k,c:[0,0,0]})},
+ {n:"F. None",d:"No edge: just the hiding and the camera.",f:()=>({size:0,a:0,c:[0,0,0]})}
+];
+function mix(a,P,s,gold){let c=[0,1,2].map(i=>a[i]*(1-s)+P[i]*s*.55);return c}
+const grid=document.getElementById("grid");
+V.forEach(v=>{const d=document.createElement("div");d.className="card";d.innerHTML=`<h2>${v.n}</h2><p class="d">${v.d}</p><canvas width="640" height="400"></canvas>`;grid.appendChild(d);v.c=d.querySelector("canvas")});
+const pb=document.getElementById("profs");
+Object.keys(PROFS).forEach(p=>{const b=document.createElement("button");b.textContent=p;if(p===prof)b.className="on";b.onclick=()=>{prof=p;[...pb.children].forEach(x=>x.className=x.textContent===p?"on":"")};pb.appendChild(b)});
+document.getElementById("sw").onclick=e=>{on=!on;e.currentTarget.classList.toggle("on",on)};
+document.getElementById("play").onclick=e=>{playing=!playing;e.currentTarget.textContent=playing?"Playing":"Paused";e.currentTarget.className=playing?"on":""};
+
+function scene(g,w,h,t,craftK,fin,PP){
+  // night-ish courtyard behind the character, lit by the bench
+  let bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,"#3a4658");bg.addColorStop(.55,"#4d5a68");bg.addColorStop(.56,"#4a4540");bg.addColorStop(1,"#2e2a26");
+  g.fillStyle=bg;g.fillRect(0,0,w,h);
+  g.fillStyle="rgba(255,255,255,.07)";for(let i=0;i<7;i++){g.fillRect(40+i*92,h*.2+(i%3)*14,50,h*.32)} // distant buildings
+  const P=PP||PROFS[prof];
+  // the look at the hands
+  const hx=w*.5,hy=h*.62,pulse=.6+.4*Math.sin(t*5);
+  let gl=g.createRadialGradient(hx,hy,2,hx,hy,w*.2);
+  gl.addColorStop(0,`rgba(${P[0]},${P[1]},${P[2]},${.55*craftK*pulse+.35*fin})`);gl.addColorStop(1,`rgba(${P[0]},${P[1]},${P[2]},0)`);
+  g.fillStyle=gl;g.fillRect(0,0,w,h);
+  // character facing us
+  g.fillStyle="#6a3b3b";g.beginPath();g.moveTo(hx-46,h*.92);g.lineTo(hx-30,h*.48);g.lineTo(hx+30,h*.48);g.lineTo(hx+46,h*.92);g.closePath();g.fill();
+  g.fillStyle="#d9b08c";g.beginPath();g.arc(hx,h*.40,22,0,7);g.fill();
+  g.fillStyle="#caa44a";g.beginPath();g.arc(hx,h*.375,23,3.3,6.1);g.fill();
+  g.strokeStyle="#6a3b3b";g.lineWidth=11;g.lineCap="round";g.beginPath();g.moveTo(hx-28,h*.52);g.lineTo(hx-12,hy);g.moveTo(hx+28,h*.52);g.lineTo(hx+12,hy);g.stroke();
+  // the look's ring and sparks
+  g.strokeStyle=`rgba(${P[0]},${P[1]},${P[2]},${.7*craftK})`;g.lineWidth=2;
+  g.beginPath();g.ellipse(hx,h*.9,w*.16,h*.045,0,0,7);g.stroke();
+  for(let i=0;i<14;i++){const a=t*1.4+i*.45,r=60+((i*37)%50);const x=hx+Math.cos(a)*r,y=hy+Math.sin(a*1.3)*r*.5;g.fillStyle=`rgba(255,240,200,${.5*craftK})`;g.fillRect(x,y,2.4,2.4)}
+  // the cast bar and the window, faded when Focused Crafting is on
+  const hide=on?craftK:0;
+  g.globalAlpha=1-hide*.97;
+  g.fillStyle="#1b150c";g.fillRect(w*.3,h*.9,w*.4,12);g.fillStyle="#d8a62a";g.fillRect(w*.3+1,h*.9+1,(w*.4-2)*Math.min(1,t/3.6),10);
+  g.fillStyle="rgba(24,20,14,.92)";g.fillRect(14,14,w*.30,h*.5);g.strokeStyle="#6b5a35";g.lineWidth=1.5;g.strokeRect(14,14,w*.30,h*.5);
+  g.fillStyle="#cdbb88";g.font="12px sans-serif";g.fillText("Professions",24,34);for(let i=0;i<6;i++){g.fillStyle="rgba(255,255,255,.1)";g.fillRect(24,46+i*26,w*.30-20,18)}
+  g.globalAlpha=1;
+}
+function edge(g,w,h,o){
+  if(!o||o.a<=0||o.size<=0)return;
+  const s=o.size,c=o.c.map(Math.round);
+  // four soft bands, as the vignette's pieces: clear in the middle
+  const rg=g.createRadialGradient(w/2,h/2,Math.min(w,h)*(.5-s*1.05),w/2,h/2,Math.hypot(w,h)/2);
+  rg.addColorStop(0,`rgba(${c},0)`);rg.addColorStop(.55,`rgba(${c},${o.a*.5})`);rg.addColorStop(1,`rgba(${c},${o.a})`);
+  g.fillStyle=rg;g.fillRect(0,0,w,h);
+}
+const LOOP=6.2;
+function frame(now){
+  if(playing)T=(now/1000)%LOOP;
+  const craft=T>1&&T<4.4, k0=T<1?T:(T<5.2?1:Math.max(0,1-(T-5.2)/1));
+  const k=k0*k0*(3-2*k0);
+  const craftK=T<1?T:(T<4.4?1:Math.max(0,1-(T-4.4)/.8));
+  const fin=T>4.4&&T<5.6?Math.max(0,1-Math.abs(T-4.8)/.8):0;
+  const P=PROFS[prof];
+  V.forEach(v=>{const g=v.c.getContext("2d"),w=v.c.width,h=v.c.height;
+    scene(g,w,h,T,Math.max(craftK,0),fin);
+    const e=v.f(on?k:0,T,P,fin);edge(g,w,h,e)});
+  requestAnimationFrame(frame)
+}
+
+// ---- one edge per profession: the same four soft sides, own color and motion ----
+function side(g,w,h,which,s,c,a){ // one soft band along one side
+  if(a<=0)return;const L=Math.min(w,h)*s;let x0=0,y0=0,x1=0,y1=0,rx=0,ry=0,rw=w,rh=h;
+  if(which=="t"){y1=L;rh=L}else if(which=="b"){y0=h;y1=h-L;ry=h-L;rh=L}else if(which=="l"){x1=L;rw=L}else{x0=w;x1=w-L;rx=w-L;rw=L}
+  const gr=g.createLinearGradient(x0,y0,x1,y1);gr.addColorStop(0,`rgba(${c},${a})`);gr.addColorStop(.5,`rgba(${c},${a*.35})`);gr.addColorStop(1,`rgba(${c},0)`);
+  g.fillStyle=gr;g.fillRect(rx,ry,rw,rh)
+}
+const hit=(t,p)=>Math.exp(-((t%p))*7);
+const E2=[
+ {p:"Tailoring",d:"Plum. The left and right sides trade off slowly, like thread being drawn across.",f:(k,t,fin)=>{const s=Math.sin(t*1.5);return{size:.24,c:[40,14,36],t:.55,b:.6,l:.7+.25*s,r:.7-.25*s}}},
+ {p:"Alchemy",d:"Green. The bottom edge is heaviest and breathes, like fog rolling in off the floor.",f:(k,t,fin)=>({size:.24,c:[8,34,14],t:.5,b:.85+.12*Math.sin(t*1.9),l:.6,r:.6})},
+ {p:"Enchanting",d:"Violet. A faint shimmer that drifts around the frame.",f:(k,t,fin)=>({size:.22,c:[26,12,52],t:.6+.2*Math.sin(t*3.1),b:.6+.2*Math.sin(t*3.1+1.6),l:.6+.2*Math.sin(t*3.1+3.1),r:.6+.2*Math.sin(t*3.1+4.7)})},
+ {p:"Cooking",d:"Amber. The bottom flickers like a fire under the pot, the rest stays warm and still.",f:(k,t,fin)=>({size:.24,c:[48,20,2],t:.45,b:.8+.15*Math.sin(t*7.3)*Math.sin(t*3.7),l:.55,r:.55})},
+ {p:"Blacksmithing",d:"Ember red. Every hammer strike pulses the frame in, then it eases back.",f:(k,t,fin)=>{const h=hit(t,.9);return{size:.2+.06*h,c:[56,14,4],t:.55+.4*h,b:.65+.3*h,l:.6+.35*h,r:.6+.35*h}}},
+ {p:"Engineering",d:"Steel blue. Steady, with a small stepped tick once a second, like a gear.",f:(k,t,fin)=>{const q=Math.floor(t*2)%2?1:0;return{size:.2,c:[6,18,40],t:.6+.15*q,b:.6+.15*q,l:.6,r:.6}}},
+ {p:"Leatherworking",d:"Saddle brown. Still and dusty, a slow drift from side to side.",f:(k,t,fin)=>({size:.24,c:[34,20,8],t:.5,b:.6,l:.65+.2*Math.sin(t*.9),r:.65-.2*Math.sin(t*.9)})}
+];
+const grid2=document.getElementById("grid2");
+E2.forEach(v=>{const d=document.createElement("div");d.className="card";d.innerHTML=`<h2>${v.p}</h2><p class="d">${v.d}</p><canvas width="640" height="400"></canvas>`;grid2.appendChild(d);v.c=d.querySelector("canvas")});
+function frame2(){
+  const craftK=T<1?T:(T<4.4?1:Math.max(0,1-(T-4.4)/.8));
+  const k0=T<1?T:(T<5.2?1:Math.max(0,1-(T-5.2)/1)),k=k0*k0*(3-2*k0);
+  const fin=T>4.4&&T<5.6?Math.max(0,1-Math.abs(T-4.8)/.8):0;
+  E2.forEach(v=>{const g=v.c.getContext("2d"),w=v.c.width,h=v.c.height;
+    scene(g,w,h,T,Math.max(craftK,0),fin,PROFS[v.p]);
+    if(!on)return;const o=v.f(k,T,fin),m=1-.0;
+    const c=o.c.map(Math.round),a=.85*k;
+    ["t","b","l","r"].forEach(sd=>side(g,w,h,sd,o.size*1.9,c,Math.min(1,o[sd]*a)))})
+}
+const _f=frame;frame=function(now){_f(now);frame2()};
+requestAnimationFrame(frame);
+</script></body></html>

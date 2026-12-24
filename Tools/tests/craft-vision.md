@@ -38,6 +38,36 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 50
+- Broke: nothing in run 49 (q4863, 17/17): with colors twice as bright the seven professions read as their own color (green, red, violet, blue, plum, brown, orange), but alchemy, blacksmithing and tailoring wash a large part of the screen, which is not the gentle edge the user asked for.
+- Built: colors at 0.7 of that (1.4 times the first run's), sizes back by 0.03; the motions stay the slow swells.
+- Unknown: whether this middle still tells the professions apart without a wash; whether the swells now feel gentle (for the user's eyes on the demo buttons).
+- Covers: the `edges` step answers the tint and wash question with a shot per profession; the feel of the motion is for the user to judge on the page's demo buttons, as a still shot cannot show it.
+
+## Reevaluation before run 49
+- Broke: nothing in run 48 (q4926, 17/17: every profession's edge up, darkest piece 0.65-0.84), but the shots read as a faint corner darkening, too pale to tell the professions apart on the dark blue Ironforge scene. The user then said the blacksmith edge's sudden bright change is too jarring and every edge should be gentle.
+- Built: the edge colors twice as bright and the size 0.03 larger; every motion is now a slow swell of a few percent (the blacksmith's hammer pulse, the engineering tick, the cooking flicker and the enchanting shimmer are gone).
+- Unknown: whether the brighter tints tell the professions apart without washing the screen (qb956's tint B did); whether any edge still reads as a sudden change in motion, which a shot cannot show.
+- Covers: the `edges` step answers the tint question with one shot per profession of this client; the motion question is for the user's own eyes through the page's "This one" and "All" buttons, since a still shot cannot show it.
+
+## Reevaluation before run 48
+- Broke: run 47 (qffb0): still no edge in the demo (0.00, no shot). Cause: the first Draw runs at k = 0 and hid the holder frame, and a hidden frame's OnUpdate never runs again, so the demo's own clock stopped. (A real craft is driven by Update, which is why it worked.) The offline harness cannot show this: it calls the demo's tick directly and its stub frames do not stop an OnUpdate when hidden.
+- Built: Draw only ever shows the holder; the craft's Stop hides it.
+- Unknown: whether the tints read as colors in the shots.
+- Covers: `edges` only.
+
+## Reevaluation before run 47
+- Broke: run 46 (qb8f8, 43/51): the real craft passed (the edge came in to 0.95, gone after; bar, window and swing as before), but all 8 demo edges read 0.00 and the shot shows none. Cause: the demo starts the look's own demo, whose Begin calls Stop, and my new Stop ended the edge demo with it. The offline harness never ticked the demo's frame, so its "ends by itself" check passed for the wrong reason.
+- Built: Stop only hides a craft's edge, not a running demo's (Edge.Stop). The harness now ticks the demo (ns.CraftEdgeTick), and a new check pins that the edge is still up two seconds in.
+- Unknown: whether the tints read as colors in the shots (not seen yet).
+- Covers: `edges` only (the craft step passed in run 46).
+
+## Reevaluation before run 46
+- Broke: nothing in the runs; qb956 (11/11) showed the five demo edges clearly. The user asked for one setting, Focused Crafting, with a screen edge of its own for each profession (Tools/craft-focus-mock.html, "One edge per profession").
+- Built: `craftVisionFocus` (off by default; one switch on the General card) replaces the cast bar and window ticks and the swing tick (login turns it on if either hide tick was on, then drops the old keys). A real craft with it on: the camera swing, the cast bar and window at alpha 0, and Edge.Draw each frame, a vignette per profession (own color, size and per-side darkness that moves). The dev demo now plays one profession's edge ("This one") or each in turn ("All").
+- Unknown: whether the dark tints (plum, green, violet, amber, ember, blue, brown) read as a color at all in the game, since vertex color on the vignette texture was a heavy wash before; whether the per-side motion (the hammer pulse, the fog bottom) can be seen in a shot.
+- Covers: `edges` (one shot per profession of this client), `craft` (the edge seen during a real craft, gone after, with the hiding and the swing), `page` (off by default). Not covered: motion beyond a shot, retail, Classic Era, CineMode on.
+
 ## Reevaluation before run 43
 - Broke: nothing in the run; run 42 (q4e53, 16/16) passed and its alchemy shot shows the flat spiral. The user chose path A of the swing-to-front mock: while you craft, the camera turns round to face you and zooms in.
 - Built: `craftVisionFront` (on by default; a switch on the page's General card). A real craft plays a camera script of ours (turn 180, 8 lower and in to 4.2 yd together over 1.4 s, then a slow sway; its When it ends puts it all back over 1.4 s). The looks move to a lower, bigger spot as the camera comes round (FRONT_HY 0.6, FRONT_K 1.5: ESTIMATES). Offline: craftvision.lua 12 new checks; camera-sim scenario at 30 and 144 fps (179 degrees round, back to the start).

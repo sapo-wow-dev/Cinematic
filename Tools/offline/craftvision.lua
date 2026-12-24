@@ -53,6 +53,7 @@ local function RunClient(client)
 			local frame = ns.CraftVisionState().frame
 			local update = frame:GetScript("OnUpdate")
 			if update then update(frame, 0.1) end
+			if ns.CraftEdgeTick then ns.CraftEdgeTick() end
 			local due = {}
 			for i = #timers, 1, -1 do
 				if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
@@ -97,32 +98,88 @@ local function RunClient(client)
 	Check("gone after the fade", not State().running and not State().shown, tostring(State().running))
 	Check("the loop stops", not LoopOn())
 
-	-- the cast bar hidden while crafting (off by default)
-	Check("hide cast bar: off by default", ns.DEFAULTS.craftVisionHideCast == false and not db.craftVisionHideCast)
-	-- (A plain stand-in: the stub frames' alpha doesn't keep its value.)
-	local bar = { alpha = 1 }
-	function bar:SetAlpha(a) self.alpha = a end
-	function bar:GetAlpha() return self.alpha end
-	function bar:Hide() end
-	_G.PlayerCastingBarFrame = bar
-	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
-	Cast("UNIT_SPELLCAST_START", 3275)
-	Step(0.5)
-	Check("off: the bar is left alone", bar.alpha == 1, tostring(bar.alpha))
+	-- Focused Crafting: off by default; on, the cast bar and the profession window fade and the edge comes in
+	Check("focused crafting: off by default", ns.DEFAULTS.craftVisionFocus == false and not db.craftVisionFocus)
+	-- (Plain stand-ins: the stub frames' alpha doesn't keep its value.)
+	local function Stand(name, alpha)
+		local f = { alpha = alpha, shown = true }
+		function f:SetAlpha(a) self.alpha = a end
+		function f:GetAlpha() return self.alpha end
+		function f:Hide() self.shown = false end
+		function f:IsShown() return self.shown end
+		_G[name] = f
+		return f
+	end
+	local bar, win = Stand("PlayerCastingBarFrame", 1), Stand("ProfessionsFrame", 0.8)
+	local function CraftWith(on)
+		db.craftVisionFocus = on
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+		Cast("UNIT_SPELLCAST_START", 3275)
+		Step(0.5)
+	end
+	local function End()
+		Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+		Step(3)
+	end
+	CraftWith(false)
+	Check("off: the bar and the window are left alone", bar.alpha == 1 and win.alpha == 0.8, bar.alpha .. " " .. win.alpha)
+	Check("off: no edge", not (ns.CraftEdgeState and ns.CraftEdgeState().shown))
 	Cast("UNIT_SPELLCAST_STOP", 3275)
 	Step(3)
-	db.craftVisionHideCast = true
+	CraftWith(true)
+	Check("on: the bar and the window are hidden while it shows", bar.alpha == 0 and win.alpha == 0, bar.alpha .. " " .. win.alpha)
+	Check("on: the edge is up", not ns.CreateVignette or ns.CraftEdgeState().shown)
+	bar:SetAlpha(1) -- (the game sets it back to full as a cast starts)
+	Step(0.2)
+	Check("...and the bar again the next frame", bar.alpha == 0, tostring(bar.alpha))
+	End()
+	Check("on: the bar is back, the window at the alpha it had", not State().running and bar.alpha == 1 and win.alpha == 0.8, bar.alpha .. " " .. win.alpha)
+	Check("on: the edge is gone with the craft", not ns.CraftEdgeState().shown)
+	-- crafts in a row: the second one's start must not keep the hidden 0 as the alpha to return to
+	CraftWith(true)
+	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
 	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
 	Cast("UNIT_SPELLCAST_START", 3275)
 	Step(0.5)
-	Check("on: the bar is hidden while it shows", bar.alpha == 0, tostring(bar.alpha))
-	bar:SetAlpha(1) -- (the game sets it back to full as a cast starts)
-	Step(0.2)
-	Check("...and again the next frame", bar.alpha == 0, tostring(bar.alpha))
-	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
-	Step(3)
-	Check("the bar is back when it ends", not State().running and bar.alpha == 1, tostring(bar.alpha))
-	db.craftVisionHideCast = false
+	End()
+	Check("crafts in a row: the window is back at its own alpha", win.alpha == 0.8, tostring(win.alpha))
+	win.shown = false
+	CraftWith(true)
+	Check("on: a closed window is left alone (not shown)", win.alpha == 0.8, tostring(win.alpha))
+	End()
+	win.shown = true
+	db.craftVisionFocus = false
+	-- the earlier hide and swing settings became the one switch, once
+	db.craftVisionHideCast, db.craftVisionHideWindow, db.craftVisionHide, db.craftVisionFront = true, false, nil, false
+	wow.Fire("PLAYER_LOGIN")
+	Check("old cast bar tick: Focused Crafting on, the old keys gone", db.craftVisionFocus == true and db.craftVisionHideCast == nil
+		and db.craftVisionHideWindow == nil and db.craftVisionFront == nil)
+	db.craftVisionFocus, db.craftVisionHide = false, "both"
+	wow.Fire("PLAYER_LOGIN")
+	Check("old choice both: Focused Crafting on, the old key gone", db.craftVisionFocus == true and db.craftVisionHide == nil)
+	db.craftVisionFocus = false
+	db.craftVisionFront = true -- (the swing alone was the default: it does not turn the rest on)
+	wow.Fire("PLAYER_LOGIN")
+	Check("only the old swing tick: stays off", db.craftVisionFocus == false and db.craftVisionFront == nil)
+
+	-- the screen edge demo (dev): each profession's loop plays and ends by itself
+	if ns.CreateVignette then
+		for _, v in ipairs({ "tailoring", "alchemy", "enchanting", "cooking", "blacksmithing", "engineering", "leatherworking", "inscription", "jewelcrafting", "firstaid" }) do
+			local ok, err = true, nil
+			if ns.CraftVisionHas(v) then ok, err = pcall(ns.CraftEdgeDemo, v) end -- (this client has no such profession: skipped)
+			Check("edge " .. v .. ": starts", ok, tostring(err))
+			Step(2)
+			if ns.CraftVisionHas(v) then Check("edge " .. v .. ": still up two seconds in (the look starting must not end it)", ns.CraftEdgeState().shown) end
+			Step(5)
+			Check("edge " .. v .. ": ends by itself", not ns.CraftEdgeState().shown)
+		end
+		local ok = pcall(ns.CraftEdgeDemo, "all")
+		Check("edge All: starts", ok)
+		for _ = 1, 9 do Step(5.2) end
+		Check("edge All: each one, then ends by itself", not ns.CraftEdgeState().shown)
+	else
+		Check("edge demo: needs Tint.lua's vignette (not loaded here)", true)
+	end
 
 	-- a cancel
 	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 9001)
@@ -377,10 +434,10 @@ local function RunClient(client)
 	Check("the learned ones are read (alchemy, cooking)", set and set.alchemy and set.cooking and not set.tailoring)
 	_G.GetProfessions, _G.GetProfessionInfo = nil, nil
 
-	-- the camera swings round to the front (craftVisionFront): a camera script of ours, played by hand
+	-- the camera swings round to the front (Focused Crafting): a camera script of ours, played by hand
 	db.craftVisionStrength_alchemy, db.craftVisionNudge_alchemy, db.craftVisionFinish_alchemy = 0.8, 0, true -- (the filter tests above cleared them)
 	Check("camera scripts are there", ns.NewCameraScriptStep ~= nil and ns.CleanCameraScript ~= nil)
-	Check("front: on by default", ns.DEFAULTS.craftVisionFront == true and db.craftVisionFront == true)
+	db.craftVisionFocus = true
 	local played, playing, ended, zoom, mounted = {}, nil, 0, 8, false
 	ns.SceneScriptPlaying = function() return false end
 	ns.PlayingCameraScript = function() return playing end
@@ -424,10 +481,10 @@ local function RunClient(client)
 	Check("front: put back after the last", ended == 1, tostring(ended))
 	-- when it does not play
 	played, ended = {}, 0
-	db.craftVisionFront = false
+	db.craftVisionFocus = false
 	Craft() Step(0.5) EndCraft()
 	Check("front off: no camera script", #played == 0)
-	db.craftVisionFront = true
+	db.craftVisionFocus = true
 	playing = { id = "mine" }
 	Craft() Step(0.5) EndCraft()
 	Check("another camera playing: left alone", #played == 0 and ended == 0, #played .. "/" .. ended)

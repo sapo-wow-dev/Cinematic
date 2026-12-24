@@ -89,8 +89,27 @@ ns.TestKit.Define({
 	about = "which events and ids a profession craft gives an addon (for a crafting animation)",
 	needs = "A profession recipe you can craft in a few seconds (or cooking)",
 	gamepad = false,
-		settings = { "craftVision", "craftVisionHideCast", "craftVisionFront" },
+		settings = { "craftVision", "craftVisionFocus" },
 	steps = {
+		-- (Focused Crafting's screen edge, one per profession over its own look: one shot each, and the world without one.)
+		{ key = "edges", title = "Craft Vision's screen edge, per profession", handsOff = true, run = function(r)
+				r:Verdict(ns.CraftEdgeDemo ~= nil, "the screen edge demo is loaded (dev copy)")
+				if not ns.CraftEdgeDemo then return end
+				if _G.SettingsPanel and _G.SettingsPanel:IsShown() and _G.HideUIPanel then pcall(_G.HideUIPanel, _G.SettingsPanel) end
+				r:Sleep(0.5)
+				local first = ThisClientsLooks()[1]
+				ns.CraftVisionDemo(first, 3.5, true)
+				r:Shot("Craft Vision edge: none (" .. first .. ")", { before = 2.4 })
+				r:Sleep(3)
+				for _, look in ipairs(ThisClientsLooks()) do
+					ns.CraftEdgeDemo(look)
+					r:Shot("Craft Vision edge " .. look, { before = 2.4 })
+					local st = ns.CraftEdgeState()
+					r:Verdict(st.shown and st.alpha > 0.1, ("%s's edge is up, darkest piece %.2f"):format(look, st.alpha))
+					r:Sleep(4.2)
+					r:Verdict(not ns.CraftEdgeState().shown, look .. "'s edge ended by itself")
+				end
+			end },
 		{ key = "looks", title = "Craft Vision's looks (this client's)", handsOff = true, run = function(r)
 				r:Verdict(ns.CraftVisionDemo ~= nil, "Craft Vision is loaded (dev copy)")
 				if not ns.CraftVisionDemo then return end
@@ -312,7 +331,7 @@ ns.TestKit.Define({
 					end
 					r:Verdict(eyes == want, ("an eye (a demo) for each of them (%d of %d)"):format(eyes, want))
 					r:Verdict(ns.DEFAULTS[ns.CraftVisionLookKey("craftVisionFinish", ThisClientsLooks()[1])] == true, "the finish ring is on by default")
-					r:Verdict(ns.DEFAULTS.craftVisionHideCast == false, "hide cast bar is off by default")
+					r:Verdict(ns.DEFAULTS.craftVisionFocus == false, "Focused Crafting is off by default")
 					-- (The list: the professions this character has learned; a last row shows the rest; nothing open until a click.)
 					local P = ns.CraftVisionPageTest
 					r:Verdict(P ~= nil, "the page's test hooks are there")
@@ -378,18 +397,20 @@ ns.TestKit.Define({
 				end },
 				{ key = "craft", title = "craft one item", run = function(r)
 				r:Set("craftVision", true)
-				r:Set("craftVisionHideCast", true)
-				r:Set("craftVisionFront", true)
+				r:Set("craftVisionFocus", true)
 				-- (Craft Vision's own look while the craft runs: what it chose and drew; the cast bar's alpha with it.)
 				local shown, hidden, runningSeen, itemRead, iconSeen, startQ, startSeen
 				local zoomBefore, frontSeen, minZoom = GetCameraZoom and GetCameraZoom() or 0, false, 99
 				local barBefore = (_G.PlayerCastingBarFrame or _G.CastingBarFrame or { GetAlpha = function() end }):GetAlpha()
+					local edgeSeen
+				local winHidden, winBefore, winName -- (the open profession window: hidden while the look shows, its alpha back after)
 				local watch = CreateFrame("Frame")
 				watch:SetScript("OnUpdate", function()
 					local st = ns.CraftVisionState and ns.CraftVisionState()
 					if st and st.running and (not shown or st.drawn > shown.drawn) then
 						shown = { look = st.look, drawn = st.drawn }
 					end
+					if st and st.running and ns.CraftEdgeState and ns.CraftEdgeState().shown then edgeSeen = math.max(edgeSeen or 0, ns.CraftEdgeState().alpha) end
 					if st and st.item and not itemRead then itemRead = { icon = st.item.icon, quality = st.item.quality } end
 					if st and st.running and not startSeen then startSeen, startQ = true, st.q end -- (the quality the base look had at its first frame)
 					if st and st.running and st.iconShown then iconSeen = true end
@@ -397,6 +418,17 @@ ns.TestKit.Define({
 					if cam and cam.id == "craftfront" then -- (the camera swung round to the front)
 						frontSeen = true
 						minZoom = math.min(minZoom, GetCameraZoom())
+					end
+					for _, n in ipairs({ "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" }) do
+						local w = _G[n]
+						if w and w:IsShown() then
+							winName = winName or n
+							if st and st.running then
+								if w:GetAlpha() == 0 then winHidden = true end
+							elseif not winBefore then
+								winBefore = w:GetAlpha()
+							end
+						end
 					end
 					local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
 					if bar and st and st.running then
@@ -453,7 +485,17 @@ ns.TestKit.Define({
 					" (the made item's: " .. tostring(itemRead and itemRead.quality) .. ")")
 				local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
 				r:Verdict(runningSeen and hidden == true, "the cast bar was hidden while the look showed")
+				if winName then
+					local w = _G[winName]
+					r:Verdict(winHidden == true, "the profession window (" .. winName .. ") was hidden while the look showed")
+					r:Verdict(w and w:GetAlpha() == winBefore, ("...and its alpha is back after (%s, was %s)"):format(
+						tostring(w and w:GetAlpha()), tostring(winBefore)))
+				else
+					r:Verdict(false, "no profession window was open to check (craft from its window)")
+				end
 				r:Verdict(frontSeen, "the camera script swung round to the front")
+			r:Verdict((edgeSeen or 0) > 0.1, ("the screen edge came in during the craft (darkest piece %.2f)"):format(edgeSeen or 0))
+			r:Verdict(not ns.CraftEdgeState().shown, "the screen edge is gone after the craft")
 				if zoomBefore > 5 then
 					r:Verdict(minZoom < 4.8, ("...and zoomed in to %.1f yards (from %.1f)"):format(minZoom, zoomBefore))
 				end

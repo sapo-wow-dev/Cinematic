@@ -26,8 +26,7 @@ local DEFAULTS = ns.DEFAULTS
 DEFAULTS.craftVision = false      -- at all (its page's switch; dev only for now)
 -- (Strength, Nudge and Finish are each profession's own: craftVisionStrength_<look> and so on, below.)
 DEFAULTS.craftVisionShowAll = false -- the page lists every profession, not only the ones you have learned
-DEFAULTS.craftVisionHideCast = false -- your cast bar hidden while a craft shows
-DEFAULTS.craftVisionFront = true  -- the camera swings round to face you and zooms in while you craft
+DEFAULTS.craftVisionFocus = false -- Focused Crafting: while a craft shows, the camera swings round to face you, your cast bar and profession window fade out and the screen edge comes in
 DEFAULTS.craftVisionVary = true   -- each craft differs a little (speed, mirror, colour, scatter)
 
 local ART = "Interface\\Cooldown\\"
@@ -677,19 +676,41 @@ local function HideAll(from, pool)
 	for i = from, #pool do pool[i]:Hide() end
 end
 
--- Your cast bar hidden while a real craft shows (craftVisionHideCast): set each frame
--- by Update (the game puts it back to full as a cast starts), put back by Stop.
+-- Your cast bar and/or the profession window hidden while a real craft shows
+-- (craftVisionFocus): set each frame by Update (the game puts the bar back to full as a cast
+-- starts), put back by Stop. The window goes to alpha 0, not Hide: a Hide closes the trade skill.
 local CAST_BARS = { "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" }
+local WINDOWS = { "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" }
+local winAlpha = {} -- (window name -> its alpha before we hid it)
 local barsHidden = false
-local function HideCastBars()
+local function HideWindows()
+	for i = 1, #WINDOWS do
+		local name = WINDOWS[i]
+		local w = _G[name]
+		if w and w.SetAlpha and w:IsShown() then
+			local a = w:GetAlpha()
+			if a ~= 0 then winAlpha[name] = a w:SetAlpha(0) end
+		end
+	end
+end
+local function ShowWindows()
+	for name, a in pairs(winAlpha) do
+		local w = _G[name]
+		if w and w.SetAlpha and w:GetAlpha() == 0 then w:SetAlpha(a) end
+		winAlpha[name] = nil
+	end
+end
+local function HideCastBars(bar, window)
 	barsHidden = true
-	for i = 1, #CAST_BARS do
+	if window then HideWindows() end
+	for i = 1, bar and #CAST_BARS or 0 do
 		local bar = _G[CAST_BARS[i]]
 		if bar and bar.SetAlpha and bar:GetAlpha() ~= 0 then bar:SetAlpha(0) end
 	end
 end
 local function ShowCastBars()
 	barsHidden = false
+	ShowWindows()
 	for i = 1, #CAST_BARS do
 		local bar = _G[CAST_BARS[i]]
 		if bar and bar.SetAlpha and bar:GetAlpha() == 0 then
@@ -701,7 +722,7 @@ local function ShowCastBars()
 	end
 end
 
--- ---- the camera swings round to the front (craftVisionFront) ----
+-- ---- the camera swings round to the front (craftVisionFocus) ----
 -- A camera script of our own (Camera/CameraScripts.lua) played by hand: turn 180 degrees, 8 lower and in to
 -- FRONT_ZOOM yards together over FRONT_SWING seconds, then a slow sway; its When it ends puts the turn, tilt and
 -- zoom back over 1.4 s (EndFront, as the craft's last frame goes). The looks sit at the hands as seen from behind
@@ -741,7 +762,7 @@ end
 
 -- A real craft starts it (not one already running: yours, a quest giver's, ours still putting back).
 local function StartFront()
-	if not ns.Setting("craftVisionFront") or not ns.PlayCameraScript or ns.SceneScriptPlaying() then return end
+	if not ns.Setting("craftVisionFocus") or not ns.PlayCameraScript or ns.SceneScriptPlaying() then return end
 	if ns.PlayingCameraScript() then return end
 	if (IsMounted and IsMounted()) or (UnitOnTaxi and UnitOnTaxi("player")) then return end
 	if (GetCameraZoom and GetCameraZoom() or 8) < 1 then return end -- (first person)
@@ -762,9 +783,131 @@ local function FrontShare()
 	return k * k * (3 - 2 * k)
 end
 
+-- ---- the screen edge (craftVisionFocus): one per profession, Tools/craft-focus-mock.html ----
+-- Tint.lua's vignette on the overlay layer (shown with CineMode hiding the UI). Each profession has its own color and
+-- motion: EDGES[look](k, t) returns the edge's size, its color r g b, and how dark each side is (top, bottom, left,
+-- right: 0-1). Edge.Draw runs each frame of a real craft (Update) and sets only numbers: no tables, no strings.
+-- ns.CraftEdgeDemo(look or "all") plays one loop of it (1 s in, the craft, 1 s out) with the look at the hands.
+local Edge = {}
+do
+	local LOOP = 6.2
+	-- (All gentle: slow swells of a few percent, never a flash or a tick.)
+	local EDGES = {
+		tailoring = function(_, t) local w = .15 * math.sin(t * 1.2) return .24, .224, .077, .196, .55, .6, .7 + w, .7 - w end,
+		alchemy = function(_, t) return .24, .042, .182, .077, .5, .85 + .07 * math.sin(t * 1.4), .6, .6 end,
+		enchanting = function(_, t)
+			local w = t * 1.1
+			return .22, .14, .07, .28, .6 + .08 * math.sin(w), .6 + .08 * math.sin(w + 1.6), .6 + .08 * math.sin(w + 3.1), .6 + .08 * math.sin(w + 4.7)
+		end,
+		cooking = function(_, t) return .24, .266, .112, .014, .45, .8 + .06 * math.sin(t * 2.1) * math.sin(t * 1.3), .55, .55 end,
+		blacksmithing = function(_, t) -- (a slow swell, about every 3.5 s, in step with nothing)
+			local h = .5 + .5 * math.sin(t * 1.8)
+			return .2 + .02 * h, .308, .077, .021, .6 + .1 * h, .65 + .1 * h, .65 + .1 * h, .65 + .1 * h
+		end,
+		engineering = function(_, t) local h = .06 * math.sin(t * 1.2) return .2, .035, .098, .224, .6 + h, .6 + h, .6, .6 end,
+		leatherworking = function(_, t) local w = .12 * math.sin(t * .8) return .24, .182, .112, .042, .5, .6, .65 + w, .65 - w end,
+		inscription = function(_, t) local w = .08 * math.sin(t * 1) return .22, .126, .07, .196, .55, .6, .65 + w, .65 - w end,
+		jewelcrafting = function(_, t) local w = .08 * math.sin(t * 1.2) return .22, .042, .168, .196, .6 + w, .6 - w, .6, .6 end,
+		default = function() return .2, 0, 0, 0, .7, .7, .7, .7 end,
+	}
+	local EORDER = { "tailoring", "alchemy", "enchanting", "cooking", "blacksmithing", "engineering", "leatherworking" }
+	local holder, pieces, label
+	local started, nextOf, demoLook
+
+	local function Make()
+		if holder or not ns.CreateVignette then return holder ~= nil end
+		holder = CreateFrame("Frame", nil, UIParent)
+		holder:SetAllPoints(UIParent)
+		holder:SetFrameStrata("FULLSCREEN_DIALOG")
+		ns.AddOverlay(holder) -- (shown with the UI hidden too)
+		pieces = ns.CreateVignette(holder)
+		label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+		label:SetPoint("TOP", holder, "TOP", 0, -90)
+		holder:Hide()
+		return true
+	end
+
+	-- k: how far in (0-1), t: seconds
+	function Edge.Draw(look, k, t)
+		if not Make() then return end
+		local size, r, g, b, top, bottom, left, right = (EDGES[look] or EDGES.default)(k, t)
+		top, bottom, left, right = min(1, top * k), min(1, bottom * k), min(1, left * k), min(1, right * k)
+		local most = max(max(top, bottom), max(left, right))
+		if not holder:IsShown() then holder:Show() end -- (never hidden here: the demo's own OnUpdate runs only while it shows)
+		ns.SetVignette(pieces, size, most, r, g, b)
+		pieces.top:SetVertexColor(r, g, b, top)
+		pieces.bottom:SetVertexColor(r, g, b, bottom)
+		pieces.left:SetVertexColor(r, g, b, left)
+		pieces.right:SetVertexColor(r, g, b, right)
+		pieces.topLeft:SetVertexColor(r, g, b, (top + left) / 2)
+		pieces.topRight:SetVertexColor(r, g, b, (top + right) / 2)
+		pieces.bottomLeft:SetVertexColor(r, g, b, (bottom + left) / 2)
+		pieces.bottomRight:SetVertexColor(r, g, b, (bottom + right) / 2)
+	end
+	function Edge.Stop() -- (a craft ended: the demo's own look starting calls Stop too, and must not end the demo)
+		if not started and holder and holder:IsShown() then holder:Hide() end
+	end
+	function Edge.Off()
+		if holder and holder:IsShown() then holder:Hide() end
+		if holder then holder:SetScript("OnUpdate", nil) end
+		started, nextOf = nil, nil
+	end
+
+	local function Show(lookName)
+		demoLook, started = lookName, GetTime()
+		label:SetText(L[NAME_OF[lookName] or lookName] .. (nextOf and ("   (" .. nextOf .. ")") or ""))
+		if Has(lookName) then ns.CraftVisionDemo(lookName, 3.5, true) end
+	end
+	local function NextLook(from)
+		for i = from, #EORDER do
+			if Has(EORDER[i]) then return i end
+		end
+	end
+	local function Tick()
+		if not started then return end
+		local t = GetTime() - started
+		if t >= LOOP then
+			local nxt = nextOf and NextLook(nextOf + 1)
+			if nxt then
+				nextOf = nxt
+				Show(EORDER[nxt])
+			else
+				Edge.Off()
+			end
+			return
+		end
+		local k = t < 1 and t or (t < 5.2 and 1 or Clamp(1 - (t - 5.2)))
+		Edge.Draw(demoLook, k * k * (3 - 2 * k), t)
+	end
+	ns.CraftEdgeTick = Tick -- (the offline harness has no frame clock for the demo's own frame)
+	function ns.CraftEdgeDemo(lookName) -- (lookName "all": each profession you have, one after another)
+		if not Make() then return end
+		nextOf = nil
+		if lookName == "all" then
+			nextOf = NextLook(1)
+			if not nextOf then return end
+			lookName = EORDER[nextOf]
+		end
+		holder:SetScript("OnUpdate", Tick)
+		holder:Show()
+		Show(lookName)
+	end
+	ns.CraftEdgeDemoStop = Edge.Off
+	function ns.CraftEdgeState() -- (the kit test: is the edge up, and how dark is its darkest piece)
+		local top = 0
+		if holder and holder:IsShown() and pieces then
+			for _, piece in pairs(pieces) do
+				if piece:IsShown() then top = max(top, select(4, piece:GetVertexColor()) or 0) end
+			end
+		end
+		return { shown = holder and holder:IsShown() or false, alpha = top, which = demoLook }
+	end
+end
+
 local function Stop(keepCamera)
 	local hero = run and run.hero
 	if barsHidden then ShowCastBars() end
+	Edge.Stop()
 	if not keepCamera and frontAt then EndFront() end
 	run = nil
 	if frame then
@@ -796,7 +939,11 @@ local function Update()
 	local s = ramp * fade * strength
 	used = 0
 	local hero = run.hero
-	if run.spell and db and db.craftVisionHideCast then HideCastBars() end
+	if run.spell and db and db.craftVisionFocus then
+		HideCastBars(true, true)
+		local e = strength > 0 and s / strength or 0
+		Edge.Draw(run.look, e * e * (3 - 2 * e), t) -- (in with the ramp, out with the fade)
+	end
 	if hero then
 		cv, cs = hero.fx, hero.slots
 		W, H = cv:GetSize()
@@ -944,6 +1091,12 @@ ns.CraftVisionLastItem = function(look) return lastItem[look] end
 local function OnEvent(_, event, a, _, c)
 	if event == "PLAYER_LOGIN" then
 		db = ns.GetDB()
+		if db then -- (the earlier hide and swing settings became the one switch: hiding either turned it on)
+			if db.craftVisionHideCast or db.craftVisionHideWindow or db.craftVisionHide == "cast" or db.craftVisionHide == "both" then
+				db.craftVisionFocus = true
+			end
+			db.craftVisionHideCast, db.craftVisionHideWindow, db.craftVisionHide, db.craftVisionFront = nil, nil, nil, nil
+		end
 		return
 	end
 	if event == "TRADE_SKILL_CRAFT_BEGIN" then
@@ -1387,18 +1540,29 @@ function ns.CreateCraftVisionPanel(kit)
 	generalCap:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -18)
 	general:SetPoint("TOPLEFT", generalCap, "BOTTOMLEFT", 0, -8)
 	do
-		local row = DetailRow(general, 1, L["Hide cast bar"])
-		local sw = Switch(row, function() return ns.Setting("craftVisionHideCast") end,
-			function(v) ns.GetDB().craftVisionHideCast = v end)
-		sw.settingKey, sw.searchLabel = "craftVisionHideCast", L["Hide cast bar"]
-		kit.RecordKey(content, "craftVisionHideCast")
-		kit.Tooltip(sw, L["Your cast bar is hidden while you craft."])
-		local row2 = DetailRow(general, 2, L["Face you while crafting"])
-		local sw2 = Switch(row2, function() return ns.Setting("craftVisionFront") end,
-			function(v) ns.GetDB().craftVisionFront = v end)
-		sw2.settingKey, sw2.searchLabel = "craftVisionFront", L["Face you while crafting"]
-		kit.RecordKey(content, "craftVisionFront")
-		kit.Tooltip(sw2, L["The camera swings round to face you and zooms in while you craft."])
+		local row = DetailRow(general, 1, L["Focused Crafting"])
+		local sw = Switch(row, function() return ns.Setting("craftVisionFocus") end,
+			function(v) ns.GetDB().craftVisionFocus = v end)
+		sw.settingKey, sw.searchLabel = "craftVisionFocus", L["Focused Crafting"]
+		kit.RecordKey(content, "craftVisionFocus")
+		kit.Tooltip(sw, L["The camera turns round to face you and moves in while you craft. Your cast bar and profession window fade out and the screen edges darken. It all comes back when the craft ends."])
+		-- (Dev: the profession's screen edge, to see it in the game. Not shipped text: no L[].)
+		local row2, label2 = DetailRow(general, 2, "Screen edge demo")
+		label2.searchSkip = true
+		local one = ns.PanelButton(row2)
+		one:SetSize(80, 22)
+		one:SetText("This one")
+		one:SetFrameLevel(row2:GetFrameLevel() + 2)
+		one:SetPoint("RIGHT", row2, "RIGHT", -(12 + 50 + 6), 0)
+		one:SetScript("OnClick", function() ns.CraftEdgeDemo(open or "tailoring") end)
+		one.searchSkip = true
+		local all = ns.PanelButton(row2)
+		all:SetSize(50, 22)
+		all:SetText("All")
+		all:SetFrameLevel(row2:GetFrameLevel() + 2)
+		all:SetPoint("RIGHT", row2, "RIGHT", -12, 0)
+		all:SetScript("OnClick", function() ns.CraftEdgeDemo("all") end)
+		all.searchSkip = true
 	end
 	stack:Continue(general, "label")
 
