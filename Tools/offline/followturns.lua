@@ -2,7 +2,7 @@
 -- stand-in game: a standalone feature for where no camera of ours has the view
 -- (the user, 2026-12-23). Its tab's switch and Show in row decide it
 -- (ns.FollowAnywhereOn: starts off); Wait and Speed are steps (0 = Default);
--- Quicker while steering is a tick (on), Quicker after a big turn another (off).
+-- Quicker while steering is a tick (on), Quicker after a big turn another (on).
 -- The Auto-run Cam and the RP Walk Cam follow as their own settings say, as
 -- they always did: this tab never gates them, and their numbers are fixed.
 --   python -I Tools/offline/run.py Tools/offline/followturns.lua [forever|retail] < /dev/null
@@ -27,9 +27,9 @@ db.profileChosen, db.offUntilPicked, db.cameraModes = true, nil, true
 local ROW, TAB = ns.FOLLOW_TURNS_ROW, ns.FOLLOW_TURNS_TAB_KEY
 
 -- Defaults: the tab ships off (so nothing runs for anyone), Always ticked for when it is turned on, steering tick on.
-Check("defaults: tab off, Always on, Wait 0 s, Speed 40 deg/s, corners off, steering on", ns.DEFAULTS[TAB] == false
+Check("defaults: tab off, Always on, Wait 0 s, Speed 40 deg/s, corners on, steering on", ns.DEFAULTS[TAB] == false
 	and ns.DEFAULTS.followAnyAlways == true and ns.DEFAULTS.followAnyWait == 0 and ns.DEFAULTS.followAnySpeed == 40
-	and ns.DEFAULTS.followAnyCorners == false and ns.DEFAULTS.followAnySteer == true)
+	and ns.DEFAULTS.followAnyCorners == true and ns.DEFAULTS.followAnySteer == true)
 Check("its row has no rule to start (Always only)", ns.RULE_DEFAULTS[ROW] == nil, ns.RULE_DEFAULTS[ROW])
 Check("Always is the row's own setting", ns.CINE_SHOW_SETTING[ROW] == "followAnyAlways")
 Check("the toc lists the file", io.open("Cinematic.toc"):read("*a"):find("Camera\\FollowTurns.lua", 1, true) ~= nil)
@@ -80,9 +80,9 @@ db.followAnySteer = false
 Check("any steering: the switch turns it off", ns.FollowTurnsSteer("any") == false)
 db.followAnySteer = nil
 db.followAnyCorners = nil
-Check("any corners: off to start", ns.FollowTurnsCorners("any") == false)
-db.followAnyCorners = true
-Check("any corners: the switch turns it on", ns.FollowTurnsCorners("any") == true)
+Check("any corners: on to start", ns.FollowTurnsCorners("any") == true)
+db.followAnyCorners = false
+Check("any corners: the switch turns it off", ns.FollowTurnsCorners("any") == false)
 db.followAnyCorners = nil
 
 -- On or off: the tab, then the row (Always, or its rule).

@@ -11,7 +11,7 @@
 --   view, this feature stays out.
 --   The tab (ships off, nothing runs till its switch is turned on): its switch; a picture of the view; one Show in
 --   row (Always ticked, no rule); Glide back: Wait in seconds (0 = glides at once) and Speed in
---   degrees per second, a Quicker after a big turn switch (off), Quicker while
+--   degrees per second, a Quicker after a big turn switch (on), Quicker while
 --   steering a lot (on). (A Recenter key was tried and removed 2026-12-24: after a mouse turn the
 --   angle is unknown, so it could not glide; the game's follow swing does nothing standing still.) Mock: Tools/follow-turns-apple-mock.html.
 -- Cost: ns.FollowAnywhereOn runs only while a turn key is down or the view is
@@ -31,7 +31,7 @@ DEFAULTS[TAB_KEY] = false        -- (the tab ships off: the user, 2026-12-24; it
 DEFAULTS.followAnyAlways = true  -- ...its Show in row's Always (ticked: the tab ships off, so a tab turned on follows; the user, 2026-12-24)
 DEFAULTS.followAnyWait = 0       -- ...seconds the view holds after you stop turning (0 = glides at once)
 DEFAULTS.followAnySpeed = 40     -- ...degrees per second the glide moves at most
-DEFAULTS.followAnyCorners = false -- ...quicker the bigger the turn
+DEFAULTS.followAnyCorners = true  -- ...quicker the bigger the turn (on: the user, 2026-12-24; the tab ships off, so no saved value to keep)
 DEFAULTS.followAnySteer = true   -- ...quicker while steering a lot (several turns in a row)
 
 ns.CINE_SHOW_SETTING[ns.FOLLOW_TURNS_ROW] = "followAnyAlways"
@@ -62,7 +62,7 @@ end
 function ns.FollowTurnsCorners(cam)
 	if cam == "any" then
 		local db = ns.db
-		return db and db.followAnyCorners and true or false
+		return not db or db.followAnyCorners ~= false
 	end
 	return cam ~= "walk" -- (Auto-run on, RP Walk off, as before)
 end
