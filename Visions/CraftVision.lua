@@ -1275,9 +1275,10 @@ local function AddMade(id, n, icon, quality)
 		run.item = list[1]
 	end
 end
-local function OnEvent(_, event, a, _, c)
+local function OnEvent(self, event, a, _, c)
 	if event == "PLAYER_LOGIN" then
 		db = ns.GetDB()
+		self.Sync() -- (the craft and cast events listen only while the page is on)
 		return
 	end
 	if event == "TRADE_SKILL_CRAFT_BEGIN" then
@@ -1367,13 +1368,24 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
--- (A client that has no such event: the register call errors, so pcall. Classic Era is unchecked in the game.)
-pcall(events.RegisterEvent, events, "TRADE_SKILL_CRAFT_BEGIN")
-pcall(events.RegisterEvent, events, "TRADE_SKILL_ITEM_CRAFTED_RESULT")
-pcall(events.RegisterEvent, events, "CHAT_MSG_SKILL")
-for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED",
-	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
-	events:RegisterUnitEvent(e, "player")
+-- (Off, nothing listens: every player cast would reach the handler for nothing. On at login and on the page switch,
+-- and the loop's once-a-second check below picks up any other change (a profile, an import). Not while a craft shows:
+-- its end events are still wanted.)
+events.plain = { "TRADE_SKILL_CRAFT_BEGIN", "TRADE_SKILL_ITEM_CRAFTED_RESULT", "CHAT_MSG_SKILL" }
+events.cast = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED",
+	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP" }
+events.on = false
+function events.Sync()
+	local want = db ~= nil and ns.Setting("craftVision") and true or false
+	if want == events.on or (not want and run) then return end
+	events.on = want
+	-- (A client that has no such event: the call errors, so pcall. Classic Era is unchecked in the game.)
+	for _, e in ipairs(events.plain) do
+		pcall(want and events.RegisterEvent or events.UnregisterEvent, events, e)
+	end
+	for _, e in ipairs(events.cast) do
+		if want then pcall(events.RegisterUnitEvent, events, e, "player") else pcall(events.UnregisterEvent, events, e) end
+	end
 end
 events:SetScript("OnEvent", ns.Profiled("Craft Vision events", OnEvent))
 -- What a Disenchant gave, two ways (the probes: q1c04 the window opened, q81b4 it never did, autoloot took it):
@@ -1429,7 +1441,7 @@ frame:Hide()
 slots, used = {}, 0
 cv, cs = frame, slots
 -- (Every frame only while a craft shows: nothing on the rest of the time.)
-loop = ns.FeatureLoop(frame, ns.Profiled("Craft Vision", Update), function() return run ~= nil end, nil, function() Stop(false, true) end)
+loop = ns.FeatureLoop(frame, ns.Profiled("Craft Vision", Update), function() events.Sync() return run ~= nil end, nil, function() Stop(false, true) end)
 
 -- ---- the demo and the test's reads ----
 -- Plays a look now (ok: a good ending, else a cancel at 60%).
@@ -1474,7 +1486,7 @@ function ns.CreateCraftVisionPanel(kit)
 	title:SetPoint("TOPLEFT", 16, -16)
 	local switch = kit.PageSwitch(content, "craftVision", L["Enable Page"],
 		L["On: everything below works as ticked. Off: none of it does, and each keeps its tick for " ..
-		"when you turn this back on."], title, function() end)
+		"when you turn this back on."], title, function() events.Sync() end)
 	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local CARD_W, ROW_H = 560, 36

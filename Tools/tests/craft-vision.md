@@ -42,6 +42,12 @@
 
 Run 73 (qad30): 9/9 pass, 0 errors. The camera stayed in front after a craft (zoom 4.20 held), a second craft kept the same script (no new swing, no zoom change), a standing jump was seen by the JumpOrAscendStart hook (IsFalling true, no PLAYER_STARTED_MOVING) and the script went to its ending: zoom 5.91 then 9.00 three seconds later, the window back. Shots opened: in front, and behind and out after the jump. Runs 71 and 72 were cut short by test bugs (an unseen prompt; a stale jump check).
 
+## Reevaluation before run 77
+- Broke: nothing in game. The user asked (2026-12-24, /perf) that Craft Vision does nothing while off and only answers events while on. Found: its craft, cast and skill-up events (ten) were listened to even with the page off, so every player cast reached the handler for nothing.
+- Built: the events listen only while the page switch is on (events.Sync: on the page switch, at login, and in the loop's once-a-second check; never dropped while a craft shows). Offline: craftvision.lua ALL PASS both clients (all ten listened to on, none after turning it off again).
+- Unknown: that a real craft still starts after the page is turned on in the real menu (the switch callback and the 1 s check are the only ways the events come back).
+- Covers: `craft` (the step sets the page on, then crafts; the events must be back in time).
+
 ## Reevaluation before run 76
 - Broke: the user (2026-12-24): in several crafts in a row the screen edge fades out and in after each one; it should stay up through all of them. Cause: each craft is its own run, Stop() hid the edge and the next run ramped it in from nothing.
 - Built: the edge is one thing across crafts (Edge.Run / Stop / Drive): up with the first, kept through the finish and between crafts, let go 1.5 s after the last (0.3 s after a cancelled one), 0.8 s out. Offline: a check of two crafts in a row (lowest alpha 1.00 of 1.00), held after the craft, gone after the last.

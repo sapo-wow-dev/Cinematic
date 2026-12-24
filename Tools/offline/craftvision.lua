@@ -67,10 +67,44 @@ local function RunClient(client)
 	local db = ns.db
 	Check("off by default", ns.DEFAULTS.craftVision == false and db.craftVision == false, tostring(db.craftVision))
 	Check("no loop at rest", not LoopOn())
+	-- Off: nothing listens (no craft, no cast, no skill-up event); on: all of them do, once the switch's check has run
+	-- (the page switch's callback, or the loop's once-a-second sweep: the checks below set the setting directly).
+	local function Listening(event)
+		local n = 0
+		for _, frame in ipairs(wow.frames) do
+			if frame._events[event] and frame._scripts.OnEvent then n = n + 1 end
+		end
+		return n
+	end
+	local EVENTS = { "TRADE_SKILL_CRAFT_BEGIN", "TRADE_SKILL_ITEM_CRAFTED_RESULT", "CHAT_MSG_SKILL", "UNIT_SPELLCAST_START",
+		"UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
+		"UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP" }
+	local base = {} -- (what other files listen to: its own frame is the one more)
+	for _, e in ipairs(EVENTS) do base[e] = Listening(e) end
+	local function Heard()
+		local more, none = 0, 0
+		for _, e in ipairs(EVENTS) do
+			local n = Listening(e) - base[e]
+			if n == 1 then more = more + 1 elseif n == 0 then none = none + 1 end
+		end
+		return more, none
+	end
+	local rawFire = wow.Fire
+	wow.Fire = function(...) ns.SyncFeatureLoops() return rawFire(...) end
 	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
 	Check("off: a craft starts nothing", not State().running)
 
 	db.craftVision = true
+	ns.SyncFeatureLoops()
+	-- (base was taken after login: with it off, so every event's count is the others'.)
+	local more2 = Heard()
+	Check("on: all of its events are listened to (so off listened to none)", more2 == #EVENTS, more2 .. " of " .. #EVENTS)
+	db.craftVision = false
+	ns.SyncFeatureLoops()
+	local _, gone = Heard()
+	Check("turned off again: none of them", gone == #EVENTS, gone .. " of " .. #EVENTS)
+	db.craftVision = true
+	ns.SyncFeatureLoops()
 	-- an instant cast: no CRAFT_BEGIN, nothing starts
 	Cast("UNIT_SPELLCAST_START", 3273)
 	Cast("UNIT_SPELLCAST_SUCCEEDED", 3273)
