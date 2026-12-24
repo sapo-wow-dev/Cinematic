@@ -27,6 +27,7 @@ DEFAULTS.craftVision = false      -- at all (its page's switch; dev only for now
 -- (Strength, Nudge and Finish are each profession's own: craftVisionStrength_<look> and so on, below.)
 DEFAULTS.craftVisionShowAll = false -- the page lists every profession, not only the ones you have learned
 DEFAULTS.craftVisionHideCast = false -- your cast bar hidden while a craft shows
+DEFAULTS.craftVisionFront = true  -- the camera swings round to face you and zooms in while you craft
 DEFAULTS.craftVisionVary = true   -- each craft differs a little (speed, mirror, colour, scatter)
 
 local ART = "Interface\\Cooldown\\"
@@ -700,9 +701,71 @@ local function ShowCastBars()
 	end
 end
 
-local function Stop()
+-- ---- the camera swings round to the front (craftVisionFront) ----
+-- A camera script of our own (Camera/CameraScripts.lua) played by hand: turn 180 degrees, 8 lower and in to
+-- FRONT_ZOOM yards together over FRONT_SWING seconds, then a slow sway; its When it ends puts the turn, tilt and
+-- zoom back over 1.4 s (EndFront, as the craft's last frame goes). The looks sit at the hands as seen from behind
+-- (HX, HY); from the front they sit lower and bigger: FRONT_K and FRONT_HY are by eye from one shot (qfd98, Tailoring: the ring sat about 0.07 of the screen too low and wide).
+local FRONT_ID, FRONT_SWING, FRONT_ZOOM = "craftfront", 1.4, 4.2
+local FRONT_K, FRONT_HY = 1.3, 0.54
+local frontAt = nil -- (when our camera script started: how far round it is by the clock)
+
+local function FrontScript()
+	local N = ns.NewCameraScriptStep
+	local turn = N("rotate")
+	turn.deg, turn.secs, turn.way, turn.speedUp, turn.slowDown = 180, FRONT_SWING, "left", "long", "long"
+	local lower = N("tilt")
+	lower.deg, lower.secs, lower.speedUp, lower.slowDown = 8, FRONT_SWING, "long", "long"
+	local together = N("together")
+	together.steps = { turn, lower }
+	if (GetCameraZoom and GetCameraZoom() or 0) > FRONT_ZOOM + 0.3 then -- (only in: never pulls you back out)
+		local zoom = N("zoom")
+		zoom.to, zoom.secs = FRONT_ZOOM, FRONT_SWING + 0.1
+		together.steps[3] = zoom
+	end
+	local sway = N("sway")
+	sway.arc, sway.min, sway.secs, sway.drift, sway.pause = 5, 3, 5, 0, 0
+	local loop = N("repeat")
+	loop.times, loop.steps = 0, { sway }
+	local back = N("putback")
+	back.secs = 1.4
+	return ns.CleanCameraScript({ id = FRONT_ID, name = L["Craft camera"], steps = { together, loop }, ending = { back },
+		rules = { camera = "stop", fight = "putback", walk = "putback", zoom = "ignore", ends = "putback",
+			cast = "ignore", window = "ignore", closed = "ignore", done = "hold" } }, FRONT_ID)
+end
+
+local function FrontPlaying()
+	local playing = ns.PlayingCameraScript and ns.PlayingCameraScript()
+	return playing and playing.id == FRONT_ID
+end
+
+-- A real craft starts it (not one already running: yours, a quest giver's, ours still putting back).
+local function StartFront()
+	if not ns.Setting("craftVisionFront") or not ns.PlayCameraScript or ns.SceneScriptPlaying() then return end
+	if ns.PlayingCameraScript() then return end
+	if (IsMounted and IsMounted()) or (UnitOnTaxi and UnitOnTaxi("player")) then return end
+	if (GetCameraZoom and GetCameraZoom() or 8) < 1 then return end -- (first person)
+	if ns.PlayCameraScript(FrontScript()) then frontAt = GetTime() end
+end
+
+-- Its put back, once the craft's last frame is drawn (a craft right after keeps the camera: Begin).
+local function EndFront()
+	frontAt = nil
+	if FrontPlaying() then ns.EndCameraScript() end
+end
+
+-- How far round the camera is, 0 (behind you) to 1 (in front), eased as its turn is; 0 once the script is gone.
+local function FrontShare()
+	if not frontAt then return 0 end
+	if not FrontPlaying() then frontAt = nil return 0 end
+	local k = Clamp((GetTime() - frontAt) / FRONT_SWING)
+	return k * k * (3 - 2 * k)
+end
+
+local function Stop(keepCamera)
 	local hero = run and run.hero
 	if barsHidden then ShowCastBars() end
+	if not keepCamera and frontAt then EndFront() end
 	run = nil
 	if frame then
 		frame:Hide()
@@ -740,7 +803,9 @@ local function Update()
 	else
 		cv, cs = frame, slots
 	end
-	local U, x, y = H * (hero and hero.scale or 1), W * HX, H * ((hero and hero.hy or HY) + run.nud)
+	local front = not hero and frontAt and FrontShare() or 0 -- (the camera in front: the hands lower and bigger)
+	local U = H * (hero and hero.scale or 1) * (1 + (FRONT_K - 1) * front)
+	local x, y = W * HX, H * ((hero and hero.hy or HY) + run.nud + (FRONT_HY - HY) * front)
 	local look = LOOKS[run.look]
 	SEEDN, hueC, hueS = run.seed or 0, run.hueC, run.hueS
 	flipW = run.flip and 2 * x or nil
@@ -767,7 +832,7 @@ end
 
 local function Begin(lookName, len, hero)
 	if not frame then return end
-	if run then Stop() end
+	if run then Stop(true) end
 	W, H = ns.CoverSize()
 	run = { look = lookName, start = GetTime(), len = len or DEFAULT_LEN, hero = hero,
 		str = ns.Setting(LookKey("craftVisionStrength", lookName)), nud = ns.Setting(LookKey("craftVisionNudge", lookName)),
@@ -889,7 +954,7 @@ local function OnEvent(_, event, a, _, c)
 		lastItem[look] = item
 		if Skipped(look, item) then return end -- (its type or the item itself is turned off on the page)
 		Begin(look, DEFAULT_LEN)
-		if run then run.spell, run.q = a, QualityOfItem(item) end
+		if run then run.spell, run.q = a, QualityOfItem(item) StartFront() end
 		return
 	end
 	if event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then -- (what was made: its icon and quality for the finish; the first of several)
@@ -938,7 +1003,7 @@ frame:Hide()
 slots, used = {}, 0
 cv, cs = frame, slots
 -- (Every frame only while a craft shows: nothing on the rest of the time.)
-loop = ns.FeatureLoop(frame, ns.Profiled("Craft Vision", Update), function() return run ~= nil end, nil, Stop)
+loop = ns.FeatureLoop(frame, ns.Profiled("Craft Vision", Update), function() return run ~= nil end, nil, function() Stop() end)
 
 -- ---- the demo and the test's reads ----
 -- Plays a look now (ok: a good ending, else a cancel at 60%).
@@ -1317,7 +1382,7 @@ function ns.CreateCraftVisionPanel(kit)
 	end)
 
 	-- General: one switch for all (the game's cast bar, not a profession's).
-	local general = Card(ROW_H + 8)
+	local general = Card(ROW_H * 2 + 8)
 	local generalCap = Caption(content, L["General"])
 	generalCap:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -18)
 	general:SetPoint("TOPLEFT", generalCap, "BOTTOMLEFT", 0, -8)
@@ -1328,6 +1393,12 @@ function ns.CreateCraftVisionPanel(kit)
 		sw.settingKey, sw.searchLabel = "craftVisionHideCast", L["Hide cast bar"]
 		kit.RecordKey(content, "craftVisionHideCast")
 		kit.Tooltip(sw, L["Your cast bar is hidden while you craft."])
+		local row2 = DetailRow(general, 2, L["Face you while crafting"])
+		local sw2 = Switch(row2, function() return ns.Setting("craftVisionFront") end,
+			function(v) ns.GetDB().craftVisionFront = v end)
+		sw2.settingKey, sw2.searchLabel = "craftVisionFront", L["Face you while crafting"]
+		kit.RecordKey(content, "craftVisionFront")
+		kit.Tooltip(sw2, L["The camera swings round to face you and zooms in while you craft."])
 	end
 	stack:Continue(general, "label")
 

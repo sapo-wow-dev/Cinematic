@@ -376,6 +376,84 @@ local function RunClient(client)
 	local set = ns.CraftVisionLearned()
 	Check("the learned ones are read (alchemy, cooking)", set and set.alchemy and set.cooking and not set.tailoring)
 	_G.GetProfessions, _G.GetProfessionInfo = nil, nil
+
+	-- the camera swings round to the front (craftVisionFront): a camera script of ours, played by hand
+	db.craftVisionStrength_alchemy, db.craftVisionNudge_alchemy, db.craftVisionFinish_alchemy = 0.8, 0, true -- (the filter tests above cleared them)
+	Check("camera scripts are there", ns.NewCameraScriptStep ~= nil and ns.CleanCameraScript ~= nil)
+	Check("front: on by default", ns.DEFAULTS.craftVisionFront == true and db.craftVisionFront == true)
+	local played, playing, ended, zoom, mounted = {}, nil, 0, 8, false
+	ns.SceneScriptPlaying = function() return false end
+	ns.PlayingCameraScript = function() return playing end
+	ns.PlayCameraScript = function(script) played[#played + 1] = script playing = script return true end
+	ns.EndCameraScript = function() ended = ended + 1 playing = nil end
+	_G.GetCameraZoom = function() return zoom end
+	_G.IsMounted = function() return mounted end
+	_G.UnitOnTaxi = function() return false end
+	local function Craft()
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+		Cast("UNIT_SPELLCAST_START", 3275)
+	end
+	local function EndCraft()
+		Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+		Step(4)
+	end
+	Craft()
+	Step(1)
+	local script = played[1]
+	Check("front: a craft plays the camera script", #played == 1 and script and script.id == "craftfront", tostring(#played))
+	local together = script and script.steps[1]
+	local kinds = {}
+	for _, step in ipairs(together and together.steps or {}) do kinds[step.k] = step end
+	Check("front: it turns 180, lowers and zooms in together", kinds.rotate and kinds.rotate.deg == 180 and kinds.tilt
+		and kinds.zoom and kinds.zoom.to == 4.2)
+	Check("front: it ends by putting everything back", script and script.ending[1] and script.ending[1].k == "putback")
+	Check("front: not put back while the craft shows", ended == 0, tostring(ended))
+	Check("front: it draws with the camera round", State().drawn > 0 and State().drawn <= 64, tostring(State().drawn))
+	EndCraft()
+	Check("front: put back once, when the craft's last frame is gone", ended == 1 and not State().running, tostring(ended))
+	-- a craft right after another keeps the camera where it is
+	played, ended = {}, 0
+	Craft()
+	Step(2)
+	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+	Step(0.2)
+	Craft()
+	Step(1)
+	Check("front: crafts in a row keep one swing", #played == 1 and ended == 0, #played .. "/" .. ended)
+	EndCraft()
+	Check("front: put back after the last", ended == 1, tostring(ended))
+	-- when it does not play
+	played, ended = {}, 0
+	db.craftVisionFront = false
+	Craft() Step(0.5) EndCraft()
+	Check("front off: no camera script", #played == 0)
+	db.craftVisionFront = true
+	playing = { id = "mine" }
+	Craft() Step(0.5) EndCraft()
+	Check("another camera playing: left alone", #played == 0 and ended == 0, #played .. "/" .. ended)
+	playing = nil
+	mounted = true
+	Craft() Step(0.5) EndCraft()
+	Check("mounted: no swing", #played == 0)
+	mounted = false
+	zoom = 0.5
+	Craft() Step(0.5) EndCraft()
+	Check("first person: no swing", #played == 0)
+	zoom = 3
+	Craft()
+	Step(0.5)
+	local near = played[1] and played[1].steps[1].steps
+	local hasZoom = false
+	for _, step in ipairs(near or {}) do if step.k == "zoom" then hasZoom = true end end
+	Check("already closer than 4.5 yd: it turns without zooming out", played[1] and not hasZoom)
+	EndCraft()
+	zoom = 8
+	-- the demo (the page's Test) never touches the camera
+	played = {}
+	ns.CraftVisionDemo("alchemy", 3, true)
+	Step(1)
+	Check("the demo plays no camera script", #played == 0)
+	ns.CraftVisionStop()
 end
 
 RunClient("forever")

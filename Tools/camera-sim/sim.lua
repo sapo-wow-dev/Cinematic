@@ -237,6 +237,46 @@ for _, fps in ipairs({ 30, 90, 144 }) do
 	end)
 end
 
+-- (Craft Vision's swing to the front, Dev/CraftVision.lua FrontScript: round in 1.4 sec, in to 4.2 yards, a slow
+-- sway, then its When it ends puts the turn and the zoom back over 1.4 sec. maxTurn: a quick turn is meant to be
+-- quick, as the quick cams' 220; maxZoomRate: the stand-in's frame-sized zoom steps.)
+for _, fps in ipairs({ 30, 144 }) do
+	Scenario("craft camera swings to the front and back, " .. fps .. " fps", { tick = 1 / fps, maxTurn = 260, maxZoomRate = 18 }, function(T)
+		local W, ns = T.W, T.ns
+		local function S(kind, fields)
+			local step = ns.NewCameraScriptStep(kind)
+			for key, value in pairs(fields) do step[key] = value end
+			return step
+		end
+		local start, yaw, zoom = W.now, T.cam.yaw, T.cam.zoom
+		local ok = ns.PlayCameraScript(ns.CleanCameraScript({ id = "craftfront", name = "Craft camera",
+			steps = { S("together", { steps = { S("rotate", { deg = 180, secs = 1.4, way = "left", speedUp = "long", slowDown = "long" }),
+				S("tilt", { deg = 8, secs = 1.4 }), S("zoom", { to = 4.2, secs = 1.5 }) } }),
+				S("repeat", { times = 0, steps = { S("sway", { arc = 5, min = 3, secs = 5, drift = 0, pause = 0 }) } }) },
+			ending = { S("putback", { secs = 1.4 }) },
+			rules = { camera = "stop", fight = "putback", walk = "putback", zoom = "ignore", ends = "putback",
+				cast = "ignore", window = "ignore", closed = "ignore", done = "hold" } }, "craftfront"))
+		T.Expect(ok, "the craft camera did not start")
+		while W.now - start < 4 do W.Tick() end
+		local round = math.abs(T.cam.yaw - yaw)
+		T.Expect(round > 170 and round < 190, ("%.0f degrees round after 4 sec, not about 180"):format(round))
+		if zoom > 4.7 then
+			T.Expect(math.abs(T.cam.zoom - 4.2) < 0.4, ("%.1f yards after 4 sec, not 4.2"):format(T.cam.zoom))
+		end
+		while W.now - start < 7 do W.Tick() end
+		ns.EndCameraScript()
+		local back = W.now
+		while ns.PlayingCameraScript() and W.now - back < 10 do W.Tick() end
+		T.Expect(W.now - back < 3, ("the way back took %.1f sec"):format(W.now - back))
+		local off = math.abs((T.cam.yaw - yaw + 180) % 360 - 180)
+		T.Expect(off < 4, ("%.1f degrees off where it began"):format(off))
+		if zoom > 4.7 then
+			T.Expect(math.abs(T.cam.zoom - zoom) < 0.5, ("zoom %.1f, began at %.1f"):format(T.cam.zoom, zoom))
+		end
+		T.notes[#T.notes + 1] = ("round %.0f at 4 sec, back after %.1f"):format(round, W.now - back)
+	end)
+end
+
 -- (The user, 2026-12-21: "it should always be moving". A cam's hold drifts on
 -- from its turn; only the turn back may pause it, for the game's gap.)
 for _, fps in ipairs({ 30, 144 }) do

@@ -89,7 +89,7 @@ ns.TestKit.Define({
 	about = "which events and ids a profession craft gives an addon (for a crafting animation)",
 	needs = "A profession recipe you can craft in a few seconds (or cooking)",
 	gamepad = false,
-		settings = { "craftVision" },
+		settings = { "craftVision", "craftVisionHideCast", "craftVisionFront" },
 	steps = {
 		{ key = "looks", title = "Craft Vision's looks (this client's)", handsOff = true, run = function(r)
 				r:Verdict(ns.CraftVisionDemo ~= nil, "Craft Vision is loaded (dev copy)")
@@ -379,8 +379,10 @@ ns.TestKit.Define({
 				{ key = "craft", title = "craft one item", run = function(r)
 				r:Set("craftVision", true)
 				r:Set("craftVisionHideCast", true)
+				r:Set("craftVisionFront", true)
 				-- (Craft Vision's own look while the craft runs: what it chose and drew; the cast bar's alpha with it.)
 				local shown, hidden, runningSeen, itemRead, iconSeen, startQ, startSeen
+				local zoomBefore, frontSeen, minZoom = GetCameraZoom and GetCameraZoom() or 0, false, 99
 				local barBefore = (_G.PlayerCastingBarFrame or _G.CastingBarFrame or { GetAlpha = function() end }):GetAlpha()
 				local watch = CreateFrame("Frame")
 				watch:SetScript("OnUpdate", function()
@@ -391,6 +393,11 @@ ns.TestKit.Define({
 					if st and st.item and not itemRead then itemRead = { icon = st.item.icon, quality = st.item.quality } end
 					if st and st.running and not startSeen then startSeen, startQ = true, st.q end -- (the quality the base look had at its first frame)
 					if st and st.running and st.iconShown then iconSeen = true end
+					local cam = ns.PlayingCameraScript and ns.PlayingCameraScript()
+					if cam and cam.id == "craftfront" then -- (the camera swung round to the front)
+						frontSeen = true
+						minZoom = math.min(minZoom, GetCameraZoom())
+					end
 					local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
 					if bar and st and st.running then
 						runningSeen = true
@@ -420,6 +427,8 @@ ns.TestKit.Define({
 			end)
 			r:WaitFor("Craft one item from a profession window (or cook something). Not Disenchant, not gathering. Then wait for it to finish",
 				{ events = { "TRADE_SKILL_CRAFT_BEGIN", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" } })
+			-- (The camera is round and in by now: its swing takes 1.4 s from the start of the craft.)
+			r:Shot("Craft Vision: the camera in front, mid-craft", { before = 2.2 })
 			-- (q6394: waiting on the first SUCCEEDED ended on an instant First Aid cast, id 3273,
 			-- before any craft; so wait for a START and then out the cast.)
 			r:Sleep(15)
@@ -444,6 +453,12 @@ ns.TestKit.Define({
 					" (the made item's: " .. tostring(itemRead and itemRead.quality) .. ")")
 				local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
 				r:Verdict(runningSeen and hidden == true, "the cast bar was hidden while the look showed")
+				r:Verdict(frontSeen, "the camera script swung round to the front")
+				if zoomBefore > 5 then
+					r:Verdict(minZoom < 4.8, ("...and zoomed in to %.1f yards (from %.1f)"):format(minZoom, zoomBefore))
+				end
+				r:Verdict(not (ns.PlayingCameraScript and ns.PlayingCameraScript()) and math.abs(GetCameraZoom() - zoomBefore) < 0.6,
+					("...and put back after the craft (zoom %.1f, was %.1f)"):format(GetCameraZoom(), zoomBefore))
 				r:Verdict(bar and bar:GetAlpha() == barBefore and not ns.CraftVisionState().running,
 					("...and its alpha is back after (%s, was %s)"):format(tostring(bar and bar:GetAlpha()), tostring(barBefore)))
 				r:Verdict(info ~= nil, "the profession is read from the recipe (GetProfessionInfoByRecipeID)")

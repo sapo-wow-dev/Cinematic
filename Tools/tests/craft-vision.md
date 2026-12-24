@@ -38,6 +38,12 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 43
+- Broke: nothing in the run; run 42 (q4e53, 16/16) passed and its alchemy shot shows the flat spiral. The user chose path A of the swing-to-front mock: while you craft, the camera turns round to face you and zooms in.
+- Built: `craftVisionFront` (on by default; a switch on the page's General card). A real craft plays a camera script of ours (turn 180, 8 lower and in to 4.2 yd together over 1.4 s, then a slow sway; its When it ends puts it all back over 1.4 s). The looks move to a lower, bigger spot as the camera comes round (FRONT_HY 0.6, FRONT_K 1.5: ESTIMATES). Offline: craftvision.lua 12 new checks; camera-sim scenario at 30 and 144 fps (179 degrees round, back to the start).
+- Unknown: whether the hands sit where FRONT_HY and FRONT_K put them from the front at 4.2 yd (the shot at 2.2 s of the craft shows it); whether the game's camera follows the script as the sim's stand-in does (turn, zoom and tilt back to where they began); a craft with a house or wall behind you.
+- Covers: `craft` (one real craft: the script seen, the zoom in, the zoom back, a shot with the camera in front). Not covered: retail, Classic Era, mounted or in a fight (offline only).
+
 ## Reevaluation before run 42
 - Broke: nothing in the run; run 41 (qd9c8, 16/16) passed and its shots show the four clear-center looks. The user: the alchemy rotating ring should rotate flat on the floor. In the shot the flattened spiral reads as a tall, wobbling ellipse: SetRotation turns the already-squashed box.
 - Built: Stamp takes a `flat` flag: the picture is turned through the texture coordinates (a square window of the crop turned by the angle) and the box is squashed after, so the alchemy spirals lie flat and spin on the floor. Only those two spirals use it. Mock: Tools/craft-vision-clear-center-mock.html, "Alchemy, the turning swirl" (before and now).
