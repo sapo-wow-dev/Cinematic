@@ -142,6 +142,7 @@ CELL addon:healkitTanks none=----- always=+++++ combat=-+--- enemy=---+- friendl
 CELL addon:healkitTarget none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:healkitTot none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:leatrixFlightBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:legacyTracker none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
 CELL addon:lorePin none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:lorePlayer none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:loreSlip none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
