@@ -9,15 +9,14 @@
 --   walkGlideDelay) and their rows on the Cameras page decide them, and this tab
 --   has no say there. While one of them (or any other camera of ours) has the
 --   view, this feature stays out.
---   The tab: its switch; one Show in row (starts off: Always unticked, no rule);
---   one Glide back set: Wait and Speed in steps (0 = Default), a Quicker after a
---   big turn switch (off), Quicker while steering a lot (on); a status chip on
---   top that says what is driving now. No key, no preview picture yet (the mock
---   had one: Tools/follow-turns-anywhere-mock.html).
+--   The tab (ships off): its switch; a picture of the view; one Show in row (Always
+--   unticked, no rule); Glide back: Wait in seconds (0 = glides at once) and Speed in
+--   degrees per second, a Quicker after a big turn switch (off), Quicker while
+--   steering a lot (on); the Recenter key. Mock: Tools/follow-turns-apple-mock.html.
 -- Cost: ns.FollowAnywhereOn runs only while a turn key is down or the view is
 -- still gliding (Camera.lua asks while its orbit is awake for it), the row read
 -- at most 4 times a second (rules aren't cheap); the glide is the orbit's own
--- turn follow, nothing new per frame. The chip's refresh runs only while the
+-- turn follow, nothing new per frame. The picture's refresh runs only while the
 -- tab is on screen. No tables or strings made while a turn is followed.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("Camera/FollowTurns.lua")
@@ -27,17 +26,20 @@ ns.FOLLOW_TURNS_TAB_KEY = TAB_KEY
 ns.FOLLOW_TURNS_ROW = "camera:followanywhere"
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS[TAB_KEY] = true         -- (a tab's switch is on to start: the lazy page defaults list it too)
+DEFAULTS[TAB_KEY] = false        -- (the tab ships off: the user, 2026-12-24; its switch turns it on)
 DEFAULTS.followAnyAlways = false -- ...its Show in row's Always (off, and no rule: it ships off)
-DEFAULTS.followAnyWait = 0       -- ...steps sooner (-) or later (+) than 1 second
-DEFAULTS.followAnySpeed = 0      -- ...steps slower (-) or faster (+)
+DEFAULTS.followAnyWait = 0       -- ...seconds the view holds after you stop turning (0 = glides at once)
+DEFAULTS.followAnySpeed = 40     -- ...degrees per second the glide moves at most
 DEFAULTS.followAnyCorners = false -- ...quicker the bigger the turn
 DEFAULTS.followAnySteer = true   -- ...quicker while steering a lot (several turns in a row)
 
 ns.CINE_SHOW_SETTING[ns.FOLLOW_TURNS_ROW] = "followAnyAlways"
 
-local WAIT_BASE, WAIT_FACTOR = 1.0, 1.4 -- seconds at Default, and each step's factor
-local SPEED_FACTOR = 1.25               -- each Speed step
+-- Real values (the user, 2026-12-24: "make them their actual values"): Wait in seconds, Speed in degrees per second.
+-- (Saved before that: Wait -5..5 steps, Speed -5..5 steps. A Wait under 0 reads as 0, a Speed under the least as the
+-- default, so a stale number never makes a stuck or a crawling view.)
+local WAIT_MIN, WAIT_MAX, WAIT_STEP = 0, 5, 0.1
+local SPEED_MIN, SPEED_MAX, SPEED_STEP, SPEED_DEFAULT = 10, 120, 5, 40
 
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
@@ -47,7 +49,9 @@ local L = ns.L
 function ns.FollowTurnsSpeed(cam)
 	if cam ~= "any" then return 1 end
 	local db = ns.db
-	return SPEED_FACTOR ^ (tonumber(db and db.followAnySpeed) or 0)
+	local v = tonumber(db and db.followAnySpeed) or SPEED_DEFAULT
+	if v < SPEED_MIN then v = SPEED_DEFAULT end
+	return math.min(v, SPEED_MAX) / SPEED_DEFAULT -- (the glide's own numbers are for the default: a multiple of them)
 end
 function ns.FollowTurnsSteer(cam)
 	if cam ~= "any" then return true end
@@ -64,7 +68,7 @@ end
 -- Seconds the view holds after you stop turning, Anywhere.
 function ns.FollowAnywhereWait()
 	local db = ns.db
-	return WAIT_BASE * WAIT_FACTOR ^ (tonumber(db and db.followAnyWait) or 0)
+	return math.min(math.max(tonumber(db and db.followAnyWait) or 0, WAIT_MIN), WAIT_MAX)
 end
 -- The two cameras follow as their own settings say (this tab never gated them).
 function ns.FollowTurnsOn() return true end
@@ -99,8 +103,29 @@ local function Status()
 	return ns.FollowAnywhereOn() and "follow" or "idle"
 end
 
-local function Steps(value)
-	return value == 0 and L["Default"] or ("%+d"):format(value)
+-- The game's default view (behind you, level) in saved view slot 5, blended in about a second, then your distance put
+-- back: /cine behind's way, the one that works standing still. cameraViewBlendStyle 0 makes SetView do nothing and 2 is
+-- instant, so it is 1 for the blend (your own put back after).
+ns.VIEW_BLEND_CVARS = ns.CVarSet("Recenter blend", "a smooth view change for the Recenter key",
+	{ values = { cameraViewBlendStyle = "1" } })
+local VIEW_SLOT, VIEW_SETTLE = 5, 1.6
+local viewUntil = 0
+function ns.ViewBehind()
+	if not (ResetView and SetView) then return end
+	local now = GetTime()
+	if now < viewUntil then return end -- (the last one is still blending)
+	viewUntil = now + VIEW_SETTLE
+	local zoom = GetCameraZoom and GetCameraZoom()
+	ns.ApplyCVarSet(ns.VIEW_BLEND_CVARS, true)
+	ns.CallCameraFunction("ResetView", VIEW_SLOT)
+	ns.CallCameraFunction("SetView", VIEW_SLOT)
+	C_Timer.After(VIEW_SETTLE, function()
+		local diff = zoom and GetCameraZoom and zoom - GetCameraZoom()
+		if diff and math.abs(diff) > 0.1 then
+			ns.CallCameraFunction(diff > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(diff))
+		end
+		ns.ApplyCVarSet(ns.VIEW_BLEND_CVARS, false)
+	end)
 end
 
 -- Recenter (a key, and a button on the tab): the view glides back behind you now, whoever has it
@@ -261,11 +286,11 @@ function ns.BuildFollowTurnsTab(host, kit)
 	-- Glide back: a card of Wait, Speed and the two switches, inset a step from its edge.
 	Caption(L["Glide back"])
 	local glideTop = stack:Add(Spacer(), "label")
-	local wait = stack:Add(kit.Slider(host, "followAnyWait", L["Wait"], -5, 5, 1, Steps), "slider", INSET)
-	kit.Tooltip(wait, L["How long the view holds after you stop turning before it glides back."])
+	local wait = stack:Add(kit.Slider(host, "followAnyWait", L["Wait"], WAIT_MIN, WAIT_MAX, WAIT_STEP, "%.1f s"), "slider", INSET)
+	kit.Tooltip(wait, L["Seconds the view holds after you stop turning before it glides back. 0 glides at once."])
 	kit.GreyUnless(wait, On)
-	local speed = stack:Add(kit.Slider(host, "followAnySpeed", L["Speed"], -5, 5, 1, Steps), "slider", INSET)
-	kit.Tooltip(speed, L["How quickly it glides back behind you. Each step is a quarter more or less."])
+	local speed = stack:Add(kit.Slider(host, "followAnySpeed", L["Speed"], SPEED_MIN, SPEED_MAX, SPEED_STEP, "%d\194\176/s"), "slider", INSET)
+	kit.Tooltip(speed, L["The most degrees per second it glides back behind you."])
 	kit.GreyUnless(speed, On)
 
 	-- A row: its label, the control at the right (a switch, or a key).

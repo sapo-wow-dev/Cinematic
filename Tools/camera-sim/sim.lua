@@ -928,8 +928,9 @@ local function FollowTurn(label, camName, deg, opts)
 		-- (The two cameras follow as they always did: their own delays, no numbers of the Follow tab.)
 		if camName == "any" then
 			-- Follow Turns' own (FollowTurns.lua): where no camera of ours has the view; Wait and Speed in steps.
+			db["tabOn:Shoulder Cam/page:followturns"] = true -- (ships off; the tab's switch)
 			db.followAnyAlways = not opts.expectOff
-			db.followAnyWait, db.followAnySpeed = opts.wait or 0, opts.speed or 0
+			db.followAnyWait, db.followAnySpeed = opts.wait or 0, opts.speed or 40
 			db.followAnyCorners = opts.corners == true
 			db.outsideCineCameras = true
 			db.idleOrbit, db.cozyOrbit = false, false
@@ -961,8 +962,9 @@ local function FollowTurn(label, camName, deg, opts)
 			if opts.weave then W.Run(0.25) end
 		end
 		W.Run(((opts.speed or 0) < 0 or (opts.wait or 0) > 0) and 40 or 16)
-		local waitBy = (camName == "any" and 1.4 or 1.25) ^ (opts.wait or 0)
-		local base = (camName == "walk" and 1.5 or camName == "any" and 1.0 or 0.5)
+		-- (Anywhere: Wait is its own seconds, FollowTurns.lua; the two cameras: their delay steps)
+		local waitBy = camName == "any" and 1 or 1.25 ^ (opts.wait or 0)
+		local base = (camName == "walk" and 1.5 or camName == "any" and (opts.wait or 0) or 0.5)
 		local expect = base * waitBy
 		-- measure from the last release
 		local startI
@@ -1023,10 +1025,10 @@ FollowTurn("any corner 90", "any", 90)
 FollowTurn("any uturn 180", "any", 180)
 FollowTurn("any right corner 90", "any", -90)
 FollowTurn("any weave", "any", 40, { weave = { 40, -50, 30, -20, 25 } }) -- (net 25: armed from the first key, a weave that nets 0 leaves nothing to glide)
-FollowTurn("any wait -5 corner", "any", 90, { wait = -5 })
-FollowTurn("any wait +5 corner", "any", 90, { wait = 5 })
-FollowTurn("any speed -5 corner", "any", 90, { speed = -5 })
-FollowTurn("any speed +5 corner", "any", 90, { speed = 5 })
+FollowTurn("any wait 0 s corner", "any", 90, { wait = 0 })
+FollowTurn("any wait 5 s corner", "any", 90, { wait = 5 })
+FollowTurn("any speed 13 deg/s corner", "any", 90, { speed = 13 })
+FollowTurn("any speed 120 deg/s corner", "any", 90, { speed = 120 })
 FollowTurn("any corners on", "any", 90, { corners = true })
 FollowTurn("any corners off", "any", 90, { corners = false })
 FollowTurn("any row says no", "any", 90, { expectOff = true })
@@ -1042,7 +1044,8 @@ local function FollowSeq(label, camName, events, opts)
 	Scenario("seq " .. label, { maxTurn = 260, settle = 10, tick = opts.tick, settings = function(db)
 		db.runOrbit, db.walkOrbit = false, false
 		if camName == "any" then
-			db.followAnyAlways, db.followAnyWait, db.followAnySpeed = true, opts.wait or 0, 0
+			db["tabOn:Shoulder Cam/page:followturns"] = true
+			db.followAnyAlways, db.followAnyWait, db.followAnySpeed = true, opts.wait or 0, 40
 			db.followAnyCorners = opts.corners == true
 			db.outsideCineCameras = true
 			db.idleOrbit, db.cozyOrbit = false, false
@@ -1135,9 +1138,10 @@ for _, c in ipairs({ "run", "walk", "any" }) do
 end
 FollowSeq("any 180 while walking by hand", "any", { { turn = 180 } }, { moving = true })
 -- (The Recenter key: a long Wait, +5 is over 5 seconds, skipped: the glide starts at once.)
-Scenario("seq any recenter key: lets go of the hold and starts the game's swing behind you", { maxTurn = 260, settings = function(db)
+Scenario("seq any recenter key: lets go of the hold and sets the default view behind you", { maxTurn = 260, settings = function(db)
 	db.runOrbit, db.walkOrbit, db.idleOrbit, db.cozyOrbit = false, false, false, false
-	db.followAnyAlways, db.followAnyWait, db.followAnySpeed, db.outsideCineCameras = true, 5, 0, true
+	db["tabOn:Shoulder Cam/page:followturns"] = true
+	db.followAnyAlways, db.followAnyWait, db.followAnySpeed, db.outsideCineCameras = true, 5, 40, true
 end }, function(T)
 	local W, me, ns = T.W, T.me, T.ns
 	W.Run(2)
@@ -1146,14 +1150,14 @@ end }, function(T)
 	W.Key("TurnLeftStop")
 	W.Run(0.4)
 	T.Expect(math.abs(ns.GetTurnOffset()) > 20, ("the view is held off after the turn (%.0f deg)"):format(ns.GetTurnOffset()))
-	ns.FollowRecenter() -- (the stand-in does not model the game's own follow swing: its start is what is checked)
+	ns.FollowRecenter() -- (the stand-in does not model SetView: its start is what is checked)
 	W.Run(0.3)
 	T.Expect(ns.GetTurnOffset() == 0, "our hold is let go")
-	T.Expect(ns.RECENTER_CVARS.active == true, "the game's follow swing is on")
+	T.Expect(ns.VIEW_BLEND_CVARS.active == true, "the view change behind you is on (SetView slot 5, blended)")
 	W.Run(5)
-	T.Expect(not ns.RECENTER_CVARS.active, "the swing ends and the player's follow comes back")
+	T.Expect(not ns.VIEW_BLEND_CVARS.active, "it ends and the player's own blend setting comes back")
 end)
-FollowSeq("any recenter key, Wait +5, no key (the hold)", "any", { { turn = 120 }, { run = 0.4 } }, { wait = 5, within = 30, stallMax = 7 })
+FollowSeq("any recenter key, Wait 5 s, no key (the hold)", "any", { { turn = 120 }, { run = 0.4 } }, { wait = 5, within = 30, stallMax = 7 })
 for _, c in ipairs({ "run", "walk" }) do
 	FollowSeq(c .. " 180 then auto-run stops mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { stopRun = true } }, { stallMax = 5 }) -- (its own When it ends, about 4 s, has the view first)
 end

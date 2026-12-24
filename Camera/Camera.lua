@@ -3724,13 +3724,12 @@ function ns.FollowRecenter()
 		ns.FollowerRecenter()
 		return
 	end
-	-- Whatever turned the view (a key turn we followed, the mouse, the game): the game's own follow swings it behind you,
-	-- at Speed, moving or not (it needs none of our state: the user, 2026-12-23, "still does nothing"). What we held is let go.
+	-- Whatever turned the view (a key turn we followed, the mouse, the game): the game's default view, behind you, blended
+	-- in (ns.ViewBehind, as /cine behind). The game's follow swing does nothing standing still (engine rule
+	-- forever.camera.follow-standing-noop; shots of run q4b14, 2026-12-23). What we held is let go.
 	turnOffset, turnGlide, turnRate = 0, 0, 0
 	lastTurnAt = GetTime()
-	if ns.ScriptCenterCamera and not ns.mouseSteering then
-		ns.ScriptCenterCamera(4, math.min(180, 60 * ns.FollowTurnsSpeed("any")), 30, 0.25)
-	end
+	if ns.ViewBehind and not ns.mouseSteering then ns.ViewBehind() end
 	ns.WakeOrbit()
 end
 

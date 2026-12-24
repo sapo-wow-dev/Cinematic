@@ -240,10 +240,10 @@ return {
     api = { "cameraSmoothStyle" },
     when = "standing still",
     rule = "With camera follow set to Always, a camera turned to the side stays put while you stand still; only moving (auto-walk, auto-run, flights) brings it round. The game gives an addon no read of where the camera points.",
-    fails = { "camera follow (ns.CenterCamera) to swing a standing camera behind you", "camera follow to pre-turn the view before an NPC window closes" },
+    fails = { "camera follow (ns.CenterCamera, ns.ScriptCenterCamera) to swing a standing camera behind you", "camera follow to pre-turn the view before an NPC window closes" },
     status = "tested",
     tested = "2026-11-12",
-    proof = "user test 2026-11-05 (Fish camera turn behind); /cine debug shoulder map back 2026-11-12",
+    proof = "user test 2026-11-05 (Fish camera turn behind); /cine debug shoulder map back 2026-11-12; again 2026-12-23 run q4b14 (followturns shots: ns.ScriptCenterCamera standing 7 s after a 90 degree turn, the view unchanged in 3 shots, follow 2 and yaw speed 60 read mid swing)",
     source = "memory: follow-still-noop",
   },
   {

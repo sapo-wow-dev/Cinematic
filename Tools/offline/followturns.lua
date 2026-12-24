@@ -27,8 +27,8 @@ db.profileChosen, db.offUntilPicked, db.cameraModes = true, nil, true
 local ROW, TAB = ns.FOLLOW_TURNS_ROW, ns.FOLLOW_TURNS_TAB_KEY
 
 -- Defaults: it ships off, with the steering tick on.
-Check("defaults: tab on, Always off, Wait 0, Speed 0, corners off, steering on", ns.DEFAULTS[TAB] == true
-	and ns.DEFAULTS.followAnyAlways == false and ns.DEFAULTS.followAnyWait == 0 and ns.DEFAULTS.followAnySpeed == 0
+Check("defaults: tab off, Always off, Wait 0 s, Speed 40 deg/s, corners off, steering on", ns.DEFAULTS[TAB] == false
+	and ns.DEFAULTS.followAnyAlways == false and ns.DEFAULTS.followAnyWait == 0 and ns.DEFAULTS.followAnySpeed == 40
 	and ns.DEFAULTS.followAnyCorners == false and ns.DEFAULTS.followAnySteer == true)
 Check("its row has no rule to start (it ships off)", ns.RULE_DEFAULTS[ROW] == nil, ns.RULE_DEFAULTS[ROW])
 Check("Always is the row's own setting", ns.CINE_SHOW_SETTING[ROW] == "followAnyAlways")
@@ -64,21 +64,27 @@ Check("cameras: the tab's switch off doesn't stop them", ns.FollowTurnsOn("run")
 db[TAB] = true
 db.followAnySpeed, db.followAnySteer, db.followAnyCorners = nil, nil, nil
 
--- Anywhere's numbers.
+-- Anywhere's numbers: real values (Wait in seconds, Speed in degrees per second; the glide's own numbers are for 40).
+db.followAnySpeed = 40
+Check("any speed: 1 at the default 40 deg/s", ns.FollowTurnsSpeed("any") == 1)
+db.followAnySpeed = 80
+Check("any speed: 80 deg/s is twice", Near(ns.FollowTurnsSpeed("any"), 2))
+db.followAnySpeed = 20
+Check("any speed: 20 deg/s is half", Near(ns.FollowTurnsSpeed("any"), 0.5))
+db.followAnySpeed = 500
+Check("any speed: capped at 120 deg/s", Near(ns.FollowTurnsSpeed("any"), 3))
 db.followAnySpeed = 0
-Check("any speed: 1 at 0", ns.FollowTurnsSpeed("any") == 1)
-db.followAnySpeed = 2
-Check("any speed: +2 is 1.25^2", Near(ns.FollowTurnsSpeed("any"), 1.5625))
-db.followAnySpeed = -3
-Check("any speed: -3 is 1.25^-3", Near(ns.FollowTurnsSpeed("any"), 1 / 1.953125))
+Check("any speed: a stale 0 (the old steps) reads as the default", ns.FollowTurnsSpeed("any") == 1)
 db.followAnySpeed = nil
-Check("any speed: unset is 1", ns.FollowTurnsSpeed("any") == 1)
+Check("any speed: unset is the default", ns.FollowTurnsSpeed("any") == 1)
 db.followAnyWait = nil
-Check("any wait: 1 second at Default", Near(ns.FollowAnywhereWait(), 1))
-db.followAnyWait = 2
-Check("any wait: +2 is 1.4^2", Near(ns.FollowAnywhereWait(), 1.96))
+Check("any wait: 0 seconds when unset", ns.FollowAnywhereWait() == 0)
+db.followAnyWait = 2.5
+Check("any wait: 2.5 is 2.5 seconds", Near(ns.FollowAnywhereWait(), 2.5))
 db.followAnyWait = -5
-Check("any wait: -5 is 1.4^-5", Near(ns.FollowAnywhereWait(), 1.4 ^ -5))
+Check("any wait: a stale -5 reads as 0", ns.FollowAnywhereWait() == 0)
+db.followAnyWait = 9
+Check("any wait: capped at 5 seconds", Near(ns.FollowAnywhereWait(), 5))
 db.followAnyWait = nil
 db.followAnySteer = nil
 Check("any steering: on unless set false", ns.FollowTurnsSteer("any") == true)

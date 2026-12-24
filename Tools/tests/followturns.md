@@ -41,3 +41,16 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Broke: assumed the only off-angle view is one our follow tracks (a key turn). A mouse-turned view has offset 0, so the key did nothing.
 - Unknown: whether the game's own follow swing (ns.CenterCamera, RECENTER_CVARS) runs from the key on Forever and ends; whether the key is bound and runs through RunBinding. The picture's side and the chip words still need the tab built.
 - Covers: step recenterfree (hands off): a game camera turn our follow doesn't see, then RunBinding: RECENTER_CVARS goes active, then back. It cannot see the real camera angle (no API): the user's eye settles that. The picture side stays open until the page is opened by a step.
+
+## Reevaluation before run 10
+- Broke: runs 7-9 prove the swing STARTS and ENDS (cvars), never that the view ends up behind you; the angle can't be read. The user says the key still does nothing.
+- Unknown: does the game's follow swing move the camera here at all (standing still, cameraSmoothStyle 2, yaw smooth 60)? What do the cvars read mid swing? Does the view end where it began?
+- Covers: step shots: shots before, after a 90 degree view turn, 2.5 s and 6 s after the key, with the cvars logged at each; read by eye. It cannot say why if the view doesn't move: the cvar lines say whether the follow was really on.
+
+## Run 11 (q4b14) and what it settled
+- Shots: behind (1), turned 90 (2), then 3a, 3 and 4 after the key: identical to 2. The game's follow swing does nothing standing still (engine rule forever.camera.follow-standing-noop, which I did not look up first: the lesson is known.py before a camera plan). Q: does it move the view? NO.
+- Fix: ns.ViewBehind = /cine behind's way (ResetView(5), SetView(5), blend style 1, zoom put back). Run 12 re-takes the same shots.
+
+## Run 12 (q23eb): the saved-view way works
+- Shots: 1 behind, 2 turned ~90, 3a (+1.5 s), 3 (+3.5 s), 4 (+7 s): 3a, 3 and 4 are back behind you, same as 1. Q: does the key put a standing view behind you? YES (ResetView 5 + SetView 5, blend 1, zoom restored). 0 errors, 0 blocked.
+- Test gap: the step logs shots but no verdict (DONE 0 pass): a screenshot cannot be read by the game.
