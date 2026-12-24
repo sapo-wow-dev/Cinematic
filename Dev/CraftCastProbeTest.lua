@@ -734,6 +734,70 @@ ns.TestKit.Define({
 				("the loot was read: %d kind(s) for %d slot(s) and %d loot chat line(s)"):format(kindsMax, lootSlots, lootLines))
 			r:Verdict(not ns.CraftVisionState().running, "it ended by itself")
 		end },
+		-- (The camera stays in front after a craft: two real casts (a craft or a Disenchant, one after the other), then one jump. The game says which of the jump's signs it sends.)
+		{ key = "held", title = "the camera stays in front after a craft, until you jump", run = function(r)
+			r:Set("craftVision", true)
+			r:Set("craftVisionFocus", true)
+			ns.CraftProbeJumps = ns.CraftProbeJumps or 0
+			if not ns.CraftProbeJumpHooked and _G.hooksecurefunc and _G.JumpOrAscendStart then
+				ns.CraftProbeJumpHooked = true
+				hooksecurefunc("JumpOrAscendStart", function() ns.CraftProbeJumps = ns.CraftProbeJumps + 1 end)
+			end
+			local jumps0, moved
+			local t0 = GetTime()
+			jumps0 = ns.CraftProbeJumps
+			local function Zoom() return _G.GetCameraZoom and _G.GetCameraZoom() or -1 end
+			local function Where(label)
+				local st = ns.CraftVisionState()
+				local cs = ns.CameraScriptState and ns.CameraScriptState()
+				r:Log(("%+.2fs %s: zoom %.2f running=%s held=%s front=%s | script %s phase %s t=%s | moving=%s falling=%s jumps=%d"):format(GetTime() - t0, label, Zoom(),
+					tostring(st.running), tostring(st.held), tostring(st.front), cs and cs.script and tostring(cs.script.id) or "none", cs and tostring(cs.phase) or "-",
+					cs and ("%.1f"):format(cs.t or 0) or "-", tostring(ns.playerMoving), tostring(_G.IsFalling and _G.IsFalling()), ns.CraftProbeJumps - jumps0))
+			end
+			local f = CreateFrame("Frame")
+			for _, e in ipairs({ "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED" }) do pcall(f.RegisterEvent, f, e) end
+			f:SetScript("OnEvent", function(_, event, unit)
+				if event:find("^UNIT_") and unit ~= "player" then return end
+				if event == "PLAYER_STARTED_MOVING" then moved = true end
+				Where(event)
+			end)
+			local zoom0 = Zoom()
+			Where("start")
+			r:WaitFor("Craft one thing (or Disenchant one item) and wait for it to finish. Then craft a second thing, and wait. Then jump once.", { events = { "UNIT_SPELLCAST_START" }, filter = function(_, unit) return unit == "player" end })
+			local first = ns.PlayingCameraScript and ns.PlayingCameraScript()
+			r:Verdict(first ~= nil and first.id == "craftfront", "the first craft played the front camera")
+			r:WaitFor(nil, { check = function() return ns.CraftVisionState().held end })
+			r:Sleep(2)
+			Where("first craft over")
+			local cs = ns.CameraScriptState and ns.CameraScriptState()
+			r:Verdict(ns.CraftVisionState().held and cs and cs.script and cs.script.id == "craftfront" and cs.phase == "steps", "after the craft the front camera stays (held, still playing its steps)")
+			local zoomHeld = Zoom()
+			r:Verdict(zoomHeld < zoom0 - 1 or zoomHeld < 5, ("and it is still zoomed in (%.2f, was %.2f)"):format(zoomHeld, zoom0))
+			r:Shot("Craft Vision: the camera stays in front after a craft")
+			r:WaitFor("Craft (or Disenchant) a second thing now, and wait", { events = { "UNIT_SPELLCAST_START" }, filter = function(_, unit) return unit == "player" end })
+			r:Sleep(1.5)
+			Where("second craft")
+			r:Verdict(ns.PlayingCameraScript and ns.PlayingCameraScript() == first and not ns.CraftVisionState().held and ns.CraftVisionState().running,
+				"the second craft kept the same camera (no new swing)")
+			r:Verdict(math.abs(Zoom() - zoomHeld) < 0.6, ("with no zoom in or out between them (%.2f to %.2f)"):format(zoomHeld, Zoom()))
+			r:Verdict(ns.CraftVisionState().front == 1, "and the hands drawn for the camera in front")
+			r:WaitFor(nil, { check = function() return ns.CraftVisionState().held end })
+			r:Sleep(1.5)
+			Where("second craft over")
+			r:Verdict(ns.CraftVisionState().held, "held again after the second craft")
+			jumps0, moved = ns.CraftProbeJumps, false -- (qf049/q7a53: "moved" was true from walking earlier, so the wait was stale and never ended)
+			r:WaitFor("Jump once (stay where you are)", { check = function() return ns.CraftProbeJumps > jumps0 or moved or (_G.IsFalling and _G.IsFalling()) end })
+			r:Log(("the jump: hook saw it %s, PLAYER_STARTED_MOVING %s, IsFalling %s"):format(tostring(ns.CraftProbeJumps > jumps0), tostring(moved), tostring(_G.IsFalling and _G.IsFalling())))
+			r:Sleep(0.5)
+			Where("just after the jump")
+			r:Sleep(3)
+			Where("3 s after the jump")
+			r:Shot("Craft Vision: the camera back after the jump")
+			local after = ns.CameraScriptState and ns.CameraScriptState()
+			r:Verdict(not ns.CraftVisionState().held and not (after and after.script and after.script.id == "craftfront" and after.phase == "steps"), "the jump ended the hold (it went back)")
+			r:Verdict(Zoom() > zoomHeld + 1 or Zoom() >= zoom0 - 0.5, ("and the zoom is back out (%.2f, was %.2f before the crafts)"):format(Zoom(), zoom0))
+			f:UnregisterAllEvents()
+		end },
 		-- (The recording mode, /cine debug crafts: one real craft of anything plays the first look, named; the next craft would play the second.)
 		{ key = "record", title = "recording: a craft plays the next look", run = function(r)
 			r:Verdict(ns.CraftVisionRecord ~= nil, "the recording mode is loaded (dev copy)")

@@ -833,6 +833,24 @@ local FRONT_ID, FRONT_SWING, FRONT_ZOOM = "craftfront", 1.4, 4.2
 local FRONT_K, FRONT_HY = 1.3, 0.54
 local frontAt = nil -- (when our camera script started: how far round it is by the clock)
 
+-- The slow sway while a craft shows, and the stand-in for it once the craft is over (a wait of an hour, again and again).
+local function SwayLoop()
+	local N = ns.NewCameraScriptStep
+	local sway = N("sway")
+	sway.arc, sway.min, sway.secs, sway.drift, sway.pause = 5, 3, 5, 0, 0
+	local loop = N("repeat")
+	loop.times, loop.steps = 0, { sway }
+	return loop
+end
+local function HoldLoop()
+	local N = ns.NewCameraScriptStep
+	local wait = N("wait")
+	wait.what, wait.secs = "time", 3600
+	local loop = N("repeat")
+	loop.times, loop.steps = 0, { wait }
+	return loop
+end
+
 local function FrontScript()
 	local N = ns.NewCameraScriptStep
 	local turn = N("rotate")
@@ -846,10 +864,7 @@ local function FrontScript()
 		zoom.to, zoom.secs = FRONT_ZOOM, FRONT_SWING + 0.1
 		together.steps[3] = zoom
 	end
-	local sway = N("sway")
-	sway.arc, sway.min, sway.secs, sway.drift, sway.pause = 5, 3, 5, 0, 0
-	local loop = N("repeat")
-	loop.times, loop.steps = 0, { sway }
+	local loop = SwayLoop()
 	local back = N("putback")
 	back.secs = 1.4
 	return ns.CleanCameraScript({ id = FRONT_ID, name = L["Craft camera"], steps = { together, loop }, ending = { back },
@@ -863,8 +878,14 @@ local function FrontPlaying()
 end
 
 -- A real craft starts it (not one already running: yours, a quest giver's, ours still putting back).
+local frontHeld = false -- (the craft is over and the camera stays in front, until you move or jump)
 local function StartFront()
 	if not ns.Setting("craftVisionFocus") or not ns.PlayCameraScript or ns.SceneScriptPlaying() then return end
+	if frontHeld then -- (the next craft: the sway goes on from where the camera sits, no swing in again)
+		frontHeld = false
+		if FrontPlaying() and ns.CameraScriptPlaySteps and ns.CameraScriptPlaySteps(nil, { SwayLoop() }, "craft again", 0.6) then return end
+		frontAt = nil -- (it went back meanwhile: a swing as for the first)
+	end
 	if ns.PlayingCameraScript() then return end
 	if (IsMounted and IsMounted()) or (UnitOnTaxi and UnitOnTaxi("player")) then return end
 	if (GetCameraZoom and GetCameraZoom() or 8) < 1 then return end -- (first person)
@@ -873,8 +894,27 @@ end
 
 -- Its put back, once the craft's last frame is drawn (a craft right after keeps the camera: Begin).
 local function EndFront()
-	frontAt = nil
+	frontAt, frontHeld = nil, false
 	if FrontPlaying() then ns.EndCameraScript() end
+end
+
+-- A jump puts it back as moving does (the script's own Walk rule sees the walking). Hooked once, the first time it holds.
+local jumpHooked = false
+local function HookJump()
+	if jumpHooked or not hooksecurefunc or not _G.JumpOrAscendStart then return end
+	jumpHooked = true
+	hooksecurefunc("JumpOrAscendStart", function() if frontHeld then EndFront() end end)
+end
+
+-- The craft is over: the camera stays where it is (in front, zoomed in), the sway stopped, until you move or jump.
+-- False when it can't (the swing isn't done, our script is gone): the caller puts it back.
+local function HoldFront()
+	if not frontAt or not FrontPlaying() or not ns.CameraScriptPlaySteps then return false end
+	if (GetTime() - frontAt) < FRONT_SWING then return false end
+	if not ns.CameraScriptPlaySteps(nil, { HoldLoop() }, "craft over, the camera stays", 0.6) then return false end
+	frontHeld = true
+	HookJump()
+	return true
 end
 
 -- How far round the camera is, 0 (behind you) to 1 (in front), eased as its turn is; 0 once the script is gone.
@@ -1060,12 +1100,12 @@ local function HideItems(c) -- (the finish's icons 2 and 3 and the counts)
 	if c.craftIcon3 then c.craftIcon3:Hide() end
 	if c.craftCnt then for i = 1, 3 do if c.craftCnt[i] then c.craftCnt[i]:Hide() end end end
 end
-local function Stop(keepCamera)
+local function Stop(keepCamera, release)
 	local hero = run and run.hero
 	Rec.Tag(nil)
 	if barsHidden then ShowCastBars() end
 	Edge.Stop()
-	if not keepCamera and frontAt then EndFront() end
+	if not keepCamera and frontAt and (release or not HoldFront()) then EndFront() end
 	run = nil
 	lootEv:UnregisterAllEvents()
 	if frame then
@@ -1406,7 +1446,7 @@ frame:Hide()
 slots, used = {}, 0
 cv, cs = frame, slots
 -- (Every frame only while a craft shows: nothing on the rest of the time.)
-loop = ns.FeatureLoop(frame, ns.Profiled("Craft Vision", Update), function() return run ~= nil end, nil, function() Stop() end)
+loop = ns.FeatureLoop(frame, ns.Profiled("Craft Vision", Update), function() return run ~= nil end, nil, function() Stop(false, true) end)
 
 -- ---- the demo and the test's reads ----
 -- Plays a look now (ok: a good ending, else a cancel at 60%).
@@ -1425,7 +1465,7 @@ function ns.CraftVisionDemo(lookName, len, ok, hero, quality)
 	end)
 	return true
 end
-function ns.CraftVisionStop() Stop() end
+function ns.CraftVisionStop() Stop(false, true) end
 function ns.CraftVisionDemoMore(count, kinds) -- (the test's: the demo item made `count` times, and up to 2 other kinds, as the game's results would set it)
 	if not run then return end
 	local first = run.item
@@ -1780,7 +1820,7 @@ function ns.CreateCraftVisionPanel(kit)
 	do
 		local row = DetailRow(general, 1, L["Focused Crafting"])
 		local sw = Switch(row, function() return ns.Setting("craftVisionFocus") end,
-			function(v) ns.GetDB().craftVisionFocus = v end)
+			function(v) ns.GetDB().craftVisionFocus = v if not v and frontHeld then EndFront() end end) -- (off while the camera stays in front: it goes back)
 		sw.settingKey, sw.searchLabel = "craftVisionFocus", L["Focused Crafting"]
 		kit.RecordKey(content, "craftVisionFocus")
 		kit.Tooltip(sw, L["The camera turns round to face you and moves in while you craft. Your cast bar and profession window fade out and the screen edges darken. It all comes back when the craft ends."])
@@ -1917,7 +1957,7 @@ function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
 		ok = run and run.ok, up = run and run.up, dis = run and run.dis or false, kinds = run and run.items and #run.items or 0, n1 = run and run.item and run.item.n,
 		cntShown = frame and frame.craftCnt and frame.craftCnt[1] and frame.craftCnt[1]:IsShown() or false, icon2Shown = frame and frame.craftIcon2 and frame.craftIcon2:IsShown() or false, upShown = frame and frame.craftUp and frame.craftUp:IsShown() or false, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
-		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, front = run and frontAt and FrontShare() or 0, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
+		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, front = run and frontAt and FrontShare() or 0, held = frontHeld, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }
 end
 

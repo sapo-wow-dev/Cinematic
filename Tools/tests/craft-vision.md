@@ -38,6 +38,28 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Result of runs 71-73 (`held`)
+
+Run 73 (qad30): 9/9 pass, 0 errors. The camera stayed in front after a craft (zoom 4.20 held), a second craft kept the same script (no new swing, no zoom change), a standing jump was seen by the JumpOrAscendStart hook (IsFalling true, no PLAYER_STARTED_MOVING) and the script went to its ending: zoom 5.91 then 9.00 three seconds later, the window back. Shots opened: in front, and behind and out after the jump. Runs 71 and 72 were cut short by test bugs (an unseen prompt; a stale jump check).
+
+## Reevaluation before run 73
+- Broke: run 72 (q7a53, `held`) passed 7 of 7 verdicts, then the jump wait never ended (user skipped it). The second craft kept the same camera: no new swing, zoom 3.17 before and after, front 1, held again after it; shot opened (run 71's, same camera). Test bug: the jump's check included `moved`, set true by the user's walking at the start, so it read as already true and waited for a change that never came. A jump sent no PLAYER_STARTED_MOVING line (the logger was on).
+- Built: the jump wait starts from a fresh count (hook count and moved reset right before it). No game-code change.
+- Unknown: that the jump puts it back (hook seen, held false, zoom back out); the jump hook count.
+- Covers: the `held` step alone (the crafts again: the step is one run).
+
+## Reevaluation before run 72
+- Broke: run 71 (qf049, `held`) passed 3 of 3 verdicts, then the user skipped the step: they did not see the prompt for the second craft (no cast event after the first shot). The hold itself worked (held, script still in its steps, zoom 3.19 vs 7.97, shot opened: camera in front). Test bug: the three actions were asked one at a time.
+- Built: the first prompt now names all three actions (craft, a second craft, one jump); the later waits keep their own prompts. No game-code change.
+- Unknown: the same as before for the second craft and the jump. One sign seen in run 71: a jump logged jumps=1 (the JumpOrAscendStart hook) with IsFalling true and no PLAYER_STARTED_MOVING line.
+- Covers: the `held` step alone.
+
+## Reevaluation before run 71
+- Broke: nothing found in game. The user: the camera zooms out after every craft, jarring with Enchanting (one craft, then the next). Cause read in code: the front script's When it ends is a Put back that zooms out, and it ran as each craft's last frame went.
+- Built: after a craft the camera stays in front (the sway stopped, a wait of an hour in its place) until you move (the script's Walk rule) or jump (a hook on JumpOrAscendStart); the next craft carries the sway on from there, no new swing. Offline: 9 new checks on both clients. The old check "put back once, when the craft's last frame is gone" changed to "the camera stays": the user asked for this behavior (2026-12-24).
+- Unknown: whether a standing jump calls JumpOrAscendStart or sends PLAYER_STARTED_MOVING (the step logs the hook, the event and IsFalling); whether the real script tick accepts the hold steps (CameraScriptPlaySteps with no trigger) and still ends it on a walk; the look of the camera at rest in front.
+- Covers: the new `held` step alone: two real casts then one jump.
+
 ## Result of run 70 (qf43b)
 
 4 pass, 1 fail, 0 errors. A real Disenchant: LOOT_READY had the slot (Strange Dust x2) with autoloot on, Craft Vision read it (1 kind, x2), the finish shows the icon and "x2" (shot opened). The fail was the test's own verdict: it counted the 3 "You receive item" chat lines from before the cast (the player's gloves) as loot. Fixed to count only "receive loot" lines after the cast starts; no game-code change, so no new run.

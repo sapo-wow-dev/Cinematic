@@ -606,6 +606,11 @@ local function RunClient(client)
 	ns.PlayingCameraScript = function() return playing end
 	ns.PlayCameraScript = function(script) played[#played + 1] = script playing = script return true end
 	ns.EndCameraScript = function() ended = ended + 1 playing = nil end
+	local steps, hooked = {}, {}
+	ns.CameraScriptPlaySteps = function(_, list) steps[#steps + 1] = { steps = list } return playing ~= nil end
+	_G.JumpOrAscendStart = function() end
+	local realHook = _G.hooksecurefunc
+	_G.hooksecurefunc = function(name, fn) hooked[name] = fn end
 	_G.GetCameraZoom = function() return zoom end
 	_G.IsMounted = function() return mounted end
 	_G.UnitOnTaxi = function() return false end
@@ -630,18 +635,38 @@ local function RunClient(client)
 	Check("front: not put back while the craft shows", ended == 0, tostring(ended))
 	Check("front: it draws with the camera round", State().drawn > 0 and State().drawn <= 64, tostring(State().drawn))
 	EndCraft()
-	Check("front: put back once, when the craft's last frame is gone", ended == 1 and not State().running, tostring(ended))
-	-- a craft right after another keeps the camera where it is
-	played, ended = {}, 0
-	Craft()
-	Step(2)
-	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
-	Step(0.2)
+	-- (Held: the craft ends and the camera stays in front, the sway stopped, until you move or jump. The user, 2026-12-24.)
+	Check("front: the craft ends, the camera stays (not put back)", ended == 0 and not State().running and State().held == true, tostring(ended))
+	Check("front: it holds with a wait in place of the sway", #steps == 1 and steps[1].steps[1].steps[1].k == "wait", tostring(#steps))
+	-- a craft after it: the sway carries on, no new swing, the hands still drawn for the camera in front
+	played, ended, steps = {}, 0, {}
 	Craft()
 	Step(1)
-	Check("front: crafts in a row keep one swing", #played == 1 and ended == 0, #played .. "/" .. ended)
+	Check("front: the next craft plays no new script, the sway goes on", #played == 0 and #steps == 1 and steps[1].steps[1].steps[1].k == "sway" and State().held == false,
+		#played .. "/" .. #steps)
+	Check("front: and the hands are drawn for the camera in front", State().front == 1, tostring(State().front))
 	EndCraft()
-	Check("front: put back after the last", ended == 1, tostring(ended))
+	Check("front: held again after it", ended == 0 and State().held == true, tostring(ended))
+	-- a jump puts it back (moving does too: the script's own Walk rule, played by the camera scripts)
+	Check("front: the jump is hooked", hooked.JumpOrAscendStart ~= nil)
+	if hooked.JumpOrAscendStart then hooked.JumpOrAscendStart() end
+	Check("front: a jump puts it back once", ended == 1 and State().held == false, tostring(ended))
+	-- moving on its own: the script is gone, the next craft swings in as the first did
+	played, ended, steps = {}, 0, {}
+	Craft() Step(2) EndCraft()
+	Check("front: held again (a fresh swing)", #played == 1 and State().held == true, #played .. "")
+	playing = nil -- (walked off: the script's Walk rule put it back)
+	steps = {}
+	Craft() Step(2)
+	Check("front: after walking off the next craft swings in again", #played == 2 and #steps == 0, #played .. "/" .. #steps)
+	EndCraft()
+	-- Focused Crafting turned off while held: back
+	played, ended, steps, playing = {}, 0, {}, nil
+	Craft() Step(2) EndCraft()
+	Check("front: held before the switch", State().held == true)
+	ns.CraftVisionStop()
+	Check("front: stopped from outside (a demo, the page off): put back", ended == 1 and State().held == false, tostring(ended))
+	_G.hooksecurefunc = realHook
 	-- when it does not play
 	played, ended = {}, 0
 	db.craftVisionFocus = false
