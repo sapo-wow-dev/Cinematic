@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision menu v3 (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#e8e4d8;font:14px/1.3 "Friz Quadrata TT",Georgia,serif;padding:16px}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.on{background:#3b3216;color:#ffd100;border-color:#ffd100}
+.note{color:#9a9482;font-size:12px;margin:0 0 10px;max-width:900px}
+/* the game's options window */
+.frame{zoom:.66;width:910px;height:640px;background:#1d1a14;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;font-size:13px;line-height:26px;background:#2a2418;border-bottom:1px solid #4a4230}
+.body{position:absolute;top:26px;bottom:34px;left:0;right:0;display:flex}
+.tree{width:210px;border-right:1px solid #4a4230;padding:10px 0 10px 10px;font-size:13px;color:#fff;overflow:hidden}
+.tree div{height:22px;line-height:22px;position:relative;white-space:nowrap}
+.tree .g{color:#ffd100}
+.tree .l1{padding-left:10px}.tree .l2{padding-left:22px}.tree .l3{padding-left:32px}.tree .l4{padding-left:42px}
+.tree .root{display:flex;align-items:center;gap:8px;color:#ffd100;padding-left:4px;margin-bottom:4px}
+.tree .root i{width:16px;height:16px;border:1px solid #c8a24a;border-radius:3px;background:#7a1c1c;display:inline-block}
+.tree .sel{background:linear-gradient(90deg,#00000000,#6a5a1a99 30%,#00000000);border-top:1px solid #8a7420;border-bottom:1px solid #8a7420;color:#fff}
+.tree .tri{color:#ffd100;font-size:10px;margin-right:6px}
+.main{flex:1;padding:12px 24px 12px 26px;overflow:auto;position:relative}
+.crumb{display:flex;align-items:center;gap:8px;color:#ffd100;font-size:13px;border-bottom:1px solid #6a5a2a;padding-bottom:8px;margin-bottom:12px}
+.crumb b{font-weight:normal;color:#fff}.crumb .sp{flex:1}
+.crumb .q{width:16px;height:16px;border-radius:50%;background:#4a4a4a;color:#ddd;font-size:11px;display:grid;place-items:center}
+.crumb .btn{width:34px;height:22px;border:1px solid #6a5a2a;background:#2a2418;border-radius:3px;display:grid;place-items:center;font-size:11px;color:#ffd100}
+.tog{width:34px;height:18px;border-radius:9px;background:#3a3a3a;position:relative;flex:none;display:inline-block}
+.tog.on{background:#3f9a5a}.tog:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#f4f4f4}
+.tog.on:after{left:18px}
+h1{font-size:17px;font-weight:normal;color:#ffd100;margin:0 0 12px}
+.card{background:#1a1a1c;border:1px solid #38383a;border-radius:10px;margin-bottom:12px;overflow:hidden}
+.pic{height:150px;background:radial-gradient(ellipse at center,#3a4a58 0,#1a1f25 55%,#17171a 80%);display:grid;place-items:center;color:#6e7a86;font-size:12px;position:relative}
+.pic.edge{box-shadow:inset 0 0 70px 24px #000d}
+.pic .ring{width:84px;height:84px;border:3px solid #ffd100;border-radius:50%;box-shadow:0 0 22px #ffd10088}
+.cap{color:#9a9482;font-size:11px;margin:0 0 4px 4px}
+.row{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-bottom:1px solid #2a2a2c}
+.row:last-child{border-bottom:none}
+.row .ic{width:24px;height:24px;border-radius:4px;background:#47423a;display:grid;place-items:center;font-size:11px;color:#ddd;flex:none}
+.row .n{flex:1;color:#fff}.row .n small{color:#777;font-size:11px;margin-left:8px}
+.row.dim .n{color:#8a8a8a}
+.row .arr{color:#ffd100;width:14px;text-align:center}
+.row .x{width:22px;height:22px;display:grid;place-items:center;color:#cfc9b8;font-size:13px}
+.row .sub{color:#8a8574;font-size:11px;display:block}
+.row.tall{height:46px}
+.row .in{flex:1;color:#6e6a5a;font-size:12px}
+.topr{display:flex;align-items:center;gap:20px;padding:12px 16px}
+.topr .s{flex:1;color:#fff}.topr .s span{color:#ffd100}
+.sl{height:5px;background:#3a3a3a;border-radius:3px;position:relative;margin-top:10px}
+.sl i{position:absolute;left:0;top:0;bottom:0;background:#d8a800;border-radius:3px}
+.sl u{position:absolute;top:-6px;width:9px;height:17px;border-radius:2px;background:#d8d4c8;margin-left:-4px}
+.pill{background:#101010;border:1px solid #4a4230;border-radius:6px;padding:5px 40px 5px 12px;color:#ffd100;min-width:150px}
+.lab2{font-size:11px;color:#bbb;margin-bottom:3px}
+.more{color:#ffd100;font-size:13px;margin:2px 4px 10px}
+.back{color:#ffd100;margin-bottom:8px;font-size:13px}
+.dh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.dh .ic{width:32px;height:32px;border-radius:6px;background:#47423a}
+.dh span{font-size:17px;color:#ffd100}
+.close{position:absolute;right:10px;bottom:5px;width:90px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:3px;color:#ffd100;text-align:center;font-size:12px;line-height:20px}
+.res{padding:0}
+.sec{color:#9a9482;font-size:11px;padding:6px 12px 2px}
+
+.off{opacity:.35;pointer-events:none}
+.row{cursor:default}.row.go{cursor:pointer}.row.go:hover{background:#222226}
+.tog{cursor:pointer}.arr{cursor:pointer}.x{cursor:pointer}.x:hover{color:#ffd100}
+.sl{cursor:pointer}
+.more{cursor:pointer}.back{cursor:pointer}
+.btnr{color:#ffd100;cursor:pointer;font-size:12px}
+.pic{overflow:hidden}
+.pic .scene{width:100%;height:100%;display:grid;place-items:center;transition:transform .6s;color:#8aa0b4;font-size:12px}
+.pic.cam .scene{transform:scale(1.35)}
+.pic.glow .scene:before{content:"";position:absolute;width:90px;height:90px;border-radius:50%;background:radial-gradient(#ffd10088,#0000 70%);animation:pl 1.4s infinite}
+@keyframes pl{50%{transform:scale(1.4);opacity:.5}}
+.in input{background:none;border:none;outline:none;color:#fff;font:inherit;font-size:12px;width:100%}
+.in input::placeholder{color:#6e6a5a}
+.screen{position:absolute;inset:0;background:#0d1a24;z-index:5}
+.screen .w{position:absolute;border:1px solid #4a4230;background:#1b191499;border-radius:6px;color:#8a8574;font-size:12px;padding:4px 8px;cursor:pointer}
+.screen .w:hover{border:2px solid #ffd100;background:#ffd10022;color:#ffd100}
+.screen .t{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#1b1914;border:1px solid #4a4230;border-radius:999px;padding:5px 16px;color:#cfc9b8;font-size:12px}
+</style></head><body>
+<div class="bar"><button onclick="reset()">Reset the mock</button></div>
+<p class="note">Everything works: switches, the sliders (drag), + More, the &gt; on a profession and on Hidden while crafting, x, the search (try "bag"), Pick with mouse, the page switch at the top. Click a profession name to play it in the picture.</p>
+<div id="win"></div>
+<script>
+const LEARNED=["Blacksmithing","Cooking","First Aid"],OTHER=["Alchemy","Enchanting","Engineering","Tailoring","Leatherworking"];
+const FRAMES=[["On screen now","Bags"],["On screen now","Bag bar"],["On screen now","Minimap"],["On screen now","Quest tracker"],["On screen now","Chat"],["Game windows","Bank"],["Game windows","Map"],["Game windows","Character"],["Other addons","Bagnon"]];
+const NAMES0=["Cast bar","Profession window"];
+let S;
+function reset(){S={on:true,strength:80,cam:true,stay:true,edge:true,more:false,each:true,all:false,view:null,preview:"Enchanting",playing:false,pw:{},height:{},skips:{"Cooking":["Spiced Wolf Meat"]},hidden:NAMES0.slice(),q:"",pick:false,y:0};LEARNED.concat(OTHER).forEach(n=>S.pw[n]=true);render(true)}
+const $=(id)=>document.getElementById(id);
+const tree=()=>`<div class="tree"><div class="root"><i></i>Cinematic</div><div class="l1">Interface</div><div class="l1">Camera</div><div class="l1">Atmosphere</div><div class="l1 g"><span class="tri">&#9660;</span>Visions</div><div class="l2">Combat</div><div class="l2">World</div><div class="l2 g"><span class="tri">&#9660;</span>Moments</div><div class="l3">Teleport Vision</div><div class="l3">Emote Vision</div><div class="l3">Card Vision</div><div class="l3 sel">Craft Vision</div><div class="l2">Wind Guide</div><div class="l1">Help &amp; Community</div><div class="l1">Dev</div></div>`;
+const crumb=()=>`<div class="crumb">Cinematic &gt; Visions &#9662; &gt; Moments &#9662; &gt; <b>Craft Vision</b><span class="q">?</span><span class="tog ${S.on?'on':''}" data-pg="1"></span><span class="sp"></span><span class="btn">&#9906;</span><span class="btn">...</span></div>`;
+const T=(key,dim)=>`<span class="tog ${S[key]?'on':''}" data-t="${key}"></span>`;
+const swrow=(n,key,dim)=>`<div class="row ${dim?'off':''}"><div class="n">${n}</div>${T(key)}</div>`;
+const slrow=(label,key,min,max,step,fmt,val)=>{const f=(val-min)/(max-min);return `<div class="row tall"><div class="n" style="flex:none;width:90px">${label}</div><div class="sl" style="flex:1;margin:0" data-sl="${key}" data-min="${min}" data-max="${max}" data-step="${step}"><i style="width:${f*100}%"></i><u style="left:${f*100}%"></u></div><span class="val" style="color:#ffd100;width:44px;text-align:right">${fmt(val)}</span></div>`};
+const pct=(v)=>v+"%";
+const pic=()=>`<div class="card"><div class="pic ${S.cam?'cam':''} ${S.edge?'edge':''} ${S.playing?'glow':''}"><div class="scene">${S.playing?'Playing: ':''}${S.preview}</div></div></div>`;
+const prow=(n,dim)=>`<div class="row go ${dim?'dim':''}" data-play="${n}"><div class="ic">&#9830;</div><div class="n">${n}${dim?'<small>Not learned</small>':''}</div><span class="tog ${S.pw[n]?'on':''}" data-pw="${n}"></span><span class="arr" data-open="${n}">&gt;</span></div>`;
+function page(){
+ if(S.pick) return `<div class="screen"><div class="t">Click a frame to hide it while a craft shows. Escape to cancel.</div>
+  <div class="w" data-pickf="Quest tracker" style="left:24px;top:60px;width:210px;height:260px">Quest tracker</div>
+  <div class="w" data-pickf="Minimap" style="right:24px;top:60px;width:170px;height:140px">Minimap</div>
+  <div class="w" data-pickf="Bags" style="left:290px;top:120px;width:190px;height:200px">Bags</div>
+  <div class="w" data-pickf="Chat" style="left:24px;bottom:20px;width:260px;height:80px">Chat</div></div>`;
+ if(S.view==="hid"){
+  const ql=S.q.trim().toLowerCase();
+  let res="";
+  if(ql){let last="";FRAMES.forEach(([g,n])=>{if(S.hidden.includes(n)||!n.toLowerCase().includes(ql))return;if(g!==last){res+=`<div class="sec">${g}</div>`;last=g}res+=`<div class="row"><div class="n">${n}</div><span class="arr" style="width:auto" data-add="${n}">Add</span></div>`});if(!res)res=`<div class="row"><div class="n" style="color:#777">No frame found</div></div>`}
+  return crumb()+`<div class="back" data-back="1">&lt; Craft Vision</div><h1>Hidden while crafting</h1><div class="card">`+
+   S.hidden.map(n=>`<div class="row"><div class="n">${n}</div><div class="x" data-rm="${n}">x</div></div>`).join("")+
+   `<div class="row"><div class="in"><input id="q" placeholder="Search a frame to add" value="${S.q.replace(/"/g,'&quot;')}"></div><span class="btnr" data-pickmode="1">Pick with mouse</span></div></div>`+(ql?`<div class="card">${res}</div>`:"")+
+   (S.hidden.length!==2||S.hidden[0]!==NAMES0[0]||S.hidden[1]!==NAMES0[1]?`<div class="more" data-resetlist="1" style="text-align:right">Reset</div>`:"");
+ }
+ if(S.view&&S.view.startsWith("p:")){
+  const n=S.view.slice(2),h=S.height[n]||0,sk=S.skips[n]||[];
+  return crumb()+`<div class="back" data-back="1">&lt; Craft Vision</div><div class="dh"><div class="ic"></div><span>${n}</span></div>`+pic()+`<div class="card">${slrow("Height","h",-20,20,1,pct,h)}</div><div class="cap">Skipped items</div><div class="card">`+
+   sk.map(i=>`<div class="row"><div class="ic">&#9830;</div><div class="n">${i}</div><div class="x" data-unskip="${i}">x</div></div>`).join("")+
+   `<div class="row"><div class="in"><input id="paste" placeholder="Paste an item link here"></div></div></div>`;
+ }
+ const list=LEARNED.map(n=>prow(n)).join("")+(S.all?OTHER.map(n=>prow(n,true)).join(""):"");
+ return crumb()+`<h1>Craft Vision</h1><div class="${S.on?'':'off'}">`+pic()+`<div class="cap">Professions</div><div class="card">${list}</div><div class="cap">General</div><div class="card">`+
+  slrow("Strength","s",20,100,5,pct,S.strength)+
+  `<div class="row go" data-open="hid"><div class="n">Hidden while crafting</div><span style="color:#8a8574">${S.hidden.length?S.hidden.join(", "):"None"}</span><span class="arr">&gt;</span></div></div>`+
+  `<div class="more" data-more="1">${S.more?'- More':'+ More'}</div>`+(S.more?`<div class="card">${swrow("Camera","cam")}${swrow("Stay until you move","stay",!S.cam)}${swrow("Screen edge","edge")}${swrow("Each craft differs","each")}${swrow("Show every profession","all")}</div>`:"")+`</div>`;
+}
+function render(top){
+ const m=$("main");const y=m&&!top?m.scrollTop:0;
+ $("win").innerHTML=`<div class="frame"><div class="ttl">Options</div><div class="body" style="position:absolute;top:26px;bottom:34px;left:0;right:0;display:flex">${tree()}<div class="main" id="main" style="position:relative">${page()}</div></div><div class="close">Close</div></div>`;
+ $("main").scrollTop=y;
+ const q=$("q");if(q&&S.focusQ){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
+}
+function setSl(el,val){const mn=+el.dataset.min,mx=+el.dataset.max,f=(val-mn)/(mx-mn);el.querySelector("i").style.width=f*100+"%";el.querySelector("u").style.left=f*100+"%";el.nextElementSibling.textContent=val+"%"}
+function slVal(el,x){const r=el.getBoundingClientRect(),mn=+el.dataset.min,mx=+el.dataset.max,st=+el.dataset.step;let f=Math.min(1,Math.max(0,(x-r.left)/r.width));return Math.round((mn+f*(mx-mn))/st)*st}
+function setS(el,v){if(el.dataset.sl==="s")S.strength=v;else S.height[S.view.slice(2)]=v;setSl(el,v)}
+const W=$("win");
+W.addEventListener("pointerdown",e=>{const el=e.target.closest(".sl");if(!el)return;const mv=ev=>setS(el,slVal(el,ev.clientX));setS(el,slVal(el,e.clientX));const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up);e.preventDefault()});
+W.addEventListener("click",e=>{const d=e.target.closest("[data-t],[data-pw],[data-open],[data-play],[data-more],[data-back],[data-rm],[data-add],[data-pickmode],[data-pickf],[data-unskip],[data-pg],[data-resetlist]");if(!d)return;const D=d.dataset;
+ if(D.pg){S.on=!S.on;return render()}
+ if(D.t){S[D.t]=!S[D.t];if(D.t==="cam"&&!S.cam)S.playing=S.playing;return render()}
+ if(D.pw){S.pw[D.pw]=!S.pw[D.pw];return render()}
+ if(D.open){S.view=D.open==="hid"?"hid":"p:"+D.open;S.q="";S.preview=D.open==="hid"?S.preview:D.open;return render(true)}
+ if(D.play){S.preview=D.play;S.playing=true;render();clearTimeout(S.tm);S.tm=setTimeout(()=>{S.playing=false;render()},2600);return}
+ if(D.more){S.more=!S.more;return render()}
+ if(D.back){S.view=null;S.focusQ=false;return render(true)}
+ if(D.rm){S.hidden=S.hidden.filter(n=>n!==D.rm);return render()}
+ if(D.add){S.hidden.push(D.add);S.q="";S.focusQ=false;return render()}
+ if(D.resetlist){S.hidden=NAMES0.slice();return render()}
+ if(D.pickmode){S.pick=true;return render(true)}
+ if(D.pickf){if(!S.hidden.includes(D.pickf))S.hidden.push(D.pickf);S.pick=false;return render(true)}
+ if(D.unskip){const n=S.view.slice(2);S.skips[n]=(S.skips[n]||[]).filter(i=>i!==D.unskip);return render()}});
+W.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;S.focusQ=true;render()}});
+W.addEventListener("keydown",e=>{if(e.target.id==="paste"&&e.key==="Enter"&&e.target.value.trim()){const n=S.view.slice(2);(S.skips[n]=S.skips[n]||[]).push("Item "+(e.target.value.match(/\d+/)||[e.target.value.trim()])[0]);render()}});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&S.pick){S.pick=false;render(true)}});
+reset();
+</script></body></html>

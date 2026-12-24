@@ -42,6 +42,18 @@
 
 Run 73 (qad30): 9/9 pass, 0 errors. The camera stayed in front after a craft (zoom 4.20 held), a second craft kept the same script (no new swing, no zoom change), a standing jump was seen by the JumpOrAscendStart hook (IsFalling true, no PLAYER_STARTED_MOVING) and the script went to its ending: zoom 5.91 then 9.00 three seconds later, the window back. Shots opened: in front, and behind and out after the jump. Runs 71 and 72 were cut short by test bugs (an unseen prompt; a stale jump check).
 
+## Reevaluation before run 75
+- Broke: run 74 (qa2be) passed 39 of 40, 0 errors. The one FAIL: "put back after the craft (zoom 4.2, was 7.8)". Stay until you move is on by default and holds the camera after a craft by design; the craft step never turned it off. Test setup, mine.
+- Built: the craft step sets craftVisionStay false (the held step checks the hold). No game code changed.
+- Unknown: nothing new; the page shots (General, + More, the list, a frame added) and the mid-craft shot (cast bar gone, camera in front) all read right.
+- Covers: `craft` only (page passed).
+
+## Reevaluation before run 74
+- Broke: nothing found in game. The user asked for Craft Vision's menu like Tint's and the frame hider (plans Tools/craft-vision-menu-v3-plan.md, Tools/frame-hider-plan.md). Run 73 (qad30) passed 9 of 9 on the old settings.
+- Built: Focused Crafting is split into Camera, Stay until you move and Screen edge (craftVisionCamera / Stay / Edge, all on); the cast bar and profession window it hid are the frame hider's list for "craft" (Visions/FrameHider.lua: alpha 0, put back only if still 0, a search, Pick with mouse); Strength is one slider in General (craftVisionStrength); + More folds Camera, Stay, Edge, Each craft differs, Show every profession. Offline: craftvision.lua ALL PASS both clients (the Focus checks now read the new keys; Stay off added), framehider.lua ALL PASS both clients. Menu Lab 0 new on both clients, the upgrade check keeps its 28 other-session FAILs.
+- Unknown: the page as drawn in game (General card, the list opening under Hidden while crafting, + More); that the hider hides the real cast bar and profession window in a real craft and puts them back; the search listing real frames (Bags and the rest) and Add through the box; Stay greyed while Camera is off by a real click. Pick with mouse (needs a click on a frame, not self-running) is not in this run.
+- Covers: `page` (opens, shots with More and the list open, a frame added and reset, the Stay click) and `craft` (one real craft: the look, the swing, the bar and window hidden then back).
+
 ## Reevaluation before run 73
 - Broke: run 72 (q7a53, `held`) passed 7 of 7 verdicts, then the jump wait never ended (user skipped it). The second craft kept the same camera: no new swing, zoom 3.17 before and after, front 1, held again after it; shot opened (run 71's, same camera). Test bug: the jump's check included `moved`, set true by the user's walking at the start, so it read as already true and waited for a change that never came. A jump sent no PLAYER_STARTED_MOVING line (the logger was on).
 - Built: the jump wait starts from a fresh count (hook count and moved reset right before it). No game-code change.

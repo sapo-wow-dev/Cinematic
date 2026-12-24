@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Frame hider (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15130f;color:#e8e4d8;font:14px/1.3 "Friz Quadrata TT",Georgia,serif;padding:20px}
+.bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+.bar button.on{background:#3b3216;color:#ffd100;border-color:#ffd100}
+.note{color:#9a9482;font-size:12px;margin:0 0 10px;max-width:660px}
+.panel{width:660px;background:#1b1914;border:1px solid #3a3528;border-radius:10px;padding:18px 20px 22px;min-height:440px;position:relative}
+.back{display:inline-block;background:#24211a;border:1px solid #4a4230;border-radius:8px;padding:4px 14px;color:#ffd100;font-size:13px;margin-bottom:10px}
+.hd{display:flex;gap:12px;align-items:center;margin-bottom:6px}.hd .sp{flex:1}
+.ico{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:20px;background:#2f6f8f;flex:none}
+.hd h1{font-size:22px;font-weight:normal;color:#ffd100;margin:0}
+.tabs{display:flex;gap:6px;margin:10px 0 4px}
+.tabs span{background:#24211a;border:1px solid #3a3528;border-radius:8px;padding:4px 12px;color:#cfc9b8;font-size:13px}
+.tabs span.on{background:#3b3216;color:#ffd100;border-color:#5a4c1a}
+.fh{display:flex;align-items:center;justify-content:space-between;margin:16px 0 6px 4px;color:#9a9482;font-size:12px}
+.gold{background:#ffd100;color:#1b1500;border:1px solid #ffd100;border-radius:8px;padding:3px 12px;font-size:13px;display:inline-block}
+.soft{background:#24211a;color:#ffd100;border:1px solid #4a4230;border-radius:8px;padding:3px 12px;font-size:13px;display:inline-block}
+.x{background:#24211a;color:#cfc9b8;border:1px solid #4a4230;border-radius:8px;width:24px;height:22px;display:inline-grid;place-items:center;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}
+.chip{display:inline-flex;align-items:center;gap:8px;background:#201d16;border:1px solid #3a3528;border-radius:999px;padding:5px 6px 5px 14px}
+.chip .x{width:20px;height:20px;border-radius:50%;font-size:11px}
+.chip.add{border-style:dashed;color:#ffd100;padding:5px 14px;background:transparent}
+.sw{display:flex;align-items:center;gap:10px;background:#201d16;border-radius:10px;padding:9px 12px;margin-bottom:6px}
+.sw .n{flex:1}
+.tog{width:34px;height:18px;border-radius:9px;background:#3a3528;position:relative;flex:none}
+.tog.on{background:#ffd100}.tog:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#15130f}
+.tog.on:after{left:18px}
+.card{display:flex;align-items:center;gap:8px;background:#201d16;border-radius:10px;padding:8px 12px;margin-bottom:6px;border:1px solid transparent}
+.card.hot{background:#2a2412;border-color:#5a4c1a}
+.card .n{flex:1}.card .n small{display:block;color:#8a8574;font-size:12px}
+.card .cnt{color:#8a8574;font-size:12px}
+.search{display:flex;gap:8px;margin:8px 0}
+.search .in{flex:1;background:#12100c;border:1px solid #4a4230;border-radius:8px;padding:7px 12px;color:#e8e4d8}
+.search .in i{color:#6e6a5a;font-style:normal}
+.pop{background:#1b1914;border:1px solid #5a4c1a;border-radius:12px;padding:12px;box-shadow:0 8px 24px #000a}
+.sec{color:#9a9482;font-size:12px;margin:10px 4px 4px}
+.ok{color:#7ec27e;font-size:13px}
+.scr{position:absolute;inset:0;background:#0d1a24;border-radius:10px;overflow:hidden}
+.scr .win{position:absolute;border:1px solid #4a4230;background:#1b1914cc;border-radius:6px;color:#8a8574;font-size:12px;padding:4px 8px}
+.scr .hl{position:absolute;border:2px solid #ffd100;background:#ffd10022;border-radius:8px;box-shadow:0 0 14px #ffd10088}
+.scr .tip{position:absolute;background:#1b1914;border:1px solid #ffd100;border-radius:8px;padding:5px 10px;color:#ffd100;font-size:13px}
+.scr .top{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#1b1914;border:1px solid #4a4230;border-radius:999px;padding:5px 16px;color:#cfc9b8;font-size:12px}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<p class="note" id="note"></p>
+<div class="panel" id="panel"></div>
+<script>
+const head=()=>`<div class="back">&lt; Visions</div><div class="hd"><div class="ico">C</div><div><h1>Craft Vision</h1></div><div class="sp"></div><span class="tog on"></span></div><div class="tabs"><span>Looks</span><span>Style</span><span class="on">Hidden frames</span></div>`;
+const chip=(n,x=true)=>`<span class="chip">${n}${x?'<span class="x">X</span>':''}</span>`;
+const row=(n,sub,added)=>`<div class="card"><div class="n">${n}<small>${sub}</small></div>${added?'<span class="ok">Added</span>':'<span class="soft">Add</span>'}</div>`;
+const V={
+page:{n:"1. A vision's page: a Hidden frames tab. The list starts with the Cast bar and the Profession window. X takes one off, + Add frame opens the search, Reset puts the starting list back. Nothing is hidden by this tab on its own: the vision hides them while its moment runs, and puts them back after.",
+ h:()=>head()+`<div class="fh"><span>Hidden while a craft shows</span><span class="soft">Reset</span></div><div class="chips">${chip("Cast bar")}${chip("Profession window")}<span class="chip add">+ Add frame</span></div>`},
+add:{n:"2. + Add frame opens a search. It lists the frames on screen right now first, then the game's windows, then other addons' frames by name. Pick with mouse lets you click a frame in the game instead of typing.",
+ h:()=>head()+`<div class="chips">${chip("Cast bar")}${chip("Profession window")}<span class="chip add">+ Add frame</span></div><div class="pop"><div class="search"><div class="in">bag<i>|</i></div><span class="soft">Pick with mouse</span></div>
+ <div class="sec">On screen now</div>${row("Bags","Game window",false)}${row("Bag bar","Game bar",false)}
+ <div class="sec">Game windows</div>${row("Bank","Game window",false)}
+ <div class="sec">Other addons</div>${row("Bagnon","Bagnon, BagnonFrameinventory",false)}</div>`},
+added:{n:"3. After Add: the chip appears at once and the row says Added. The same frame can be on several visions' lists; it comes back only after the last one that hid it lets go.",
+ h:()=>head()+`<div class="fh"><span>Hidden while a craft shows</span><span class="soft">Reset</span></div><div class="chips">${chip("Cast bar")}${chip("Profession window")}${chip("Bags")}<span class="chip add">+ Add frame</span></div>`},
+pick:{n:"4. Pick with mouse: the settings close, the frame under the mouse is outlined with its name, a click adds it, Escape cancels. Settings come back with the new chip.",
+ h:()=>`<div class="scr"><div class="top">Click a frame to hide it while a craft shows. Escape to cancel.</div>
+ <div class="win" style="left:30px;top:70px;width:230px;height:300px">Quest tracker</div>
+ <div class="win" style="right:30px;top:70px;width:200px;height:150px">Minimap</div>
+ <div class="hl" style="left:300px;top:120px;width:200px;height:220px"></div><div class="win" style="left:300px;top:120px;width:200px;height:220px;background:#1b191466;border-color:transparent">Bags</div>
+ <div class="tip" style="left:360px;top:350px">Bags</div></div>`},
+hub:{n:"5. The Visions hub gets one Hidden frames card list: every vision that hides frames, what it hides, one click to open its tab. Fishing's cast bar hiding (Camera) joins it later on the same list.",
+ h:()=>`<div class="back">&lt; Back</div><div class="hd"><div class="ico" style="background:#6a4a8a">V</div><div><h1>Visions</h1></div></div><div class="tabs"><span>Visions</span><span class="on">Hidden frames</span></div>
+ <div class="card hot"><div class="n">Craft Vision<small>Cast bar, Profession window</small></div><span class="cnt">2 frames</span><span class="soft">Open</span></div>
+ <div class="card"><div class="n">Fishing<small>Cast bar</small></div><span class="cnt">1 frame</span><span class="soft">Open</span></div>
+ <div class="card"><div class="n">Emote Vision<small>None</small></div><span class="cnt">0 frames</span><span class="soft">Open</span></div>
+ <div class="card"><div class="n">Range Vision<small>None</small></div><span class="cnt">0 frames</span><span class="soft">Open</span></div>`}
+};
+const bar=document.getElementById('bar'),note=document.getElementById('note'),panel=document.getElementById('panel');
+function show(k){[...bar.children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));note.textContent=V[k].n;panel.innerHTML=V[k].h();location.hash=k}
+Object.keys(V).forEach((k,i)=>{const b=document.createElement('button');b.dataset.k=k;b.textContent=(i+1)+". "+({page:"Tab",add:"Search",added:"Added",pick:"Pick",hub:"Hub"})[k];b.onclick=()=>show(k);bar.appendChild(b)});
+show(location.hash.slice(1)||'page');
+</script></body></html>

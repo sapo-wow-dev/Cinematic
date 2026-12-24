@@ -269,8 +269,12 @@ local function RunClient(client)
 	Cast("UNIT_SPELLCAST_STOP", 3275)
 	Step(3)
 
-	-- Focused Crafting: off by default; on, the cast bar and the profession window fade and the edge comes in
-	Check("focused crafting: on by default (the user, 2026-12-24)", ns.DEFAULTS.craftVisionFocus == true and db.craftVisionFocus == true)
+	-- Focused Crafting, split (2026-12-24): Camera, Stay and Edge are their own switches; the cast bar and the profession
+	-- window it hid are the frame hider's list (ns.FrameHider, "craft"), a list of the player's to change
+	Check("camera, stay and edge: on by default, no Focused Crafting key left (the user, 2026-12-24)",
+		ns.DEFAULTS.craftVisionCamera == true and ns.DEFAULTS.craftVisionStay == true and ns.DEFAULTS.craftVisionEdge == true
+		and ns.DEFAULTS.craftVisionFocus == nil and db.craftVisionCamera == true and db.craftVisionEdge == true)
+	Check("strength: one for all, 80% to start with", ns.DEFAULTS.craftVisionStrength == 0.8 and ns.DEFAULTS.craftVisionStrength_alchemy == nil)
 	-- (Plain stand-ins: the stub frames' alpha doesn't keep its value.)
 	local function Stand(name, alpha)
 		local f = { alpha = alpha, shown = true }
@@ -282,8 +286,9 @@ local function RunClient(client)
 		return f
 	end
 	local bar, win = Stand("PlayerCastingBarFrame", 1), Stand("ProfessionsFrame", 0.8)
-	local function CraftWith(on)
-		db.craftVisionFocus = on
+	local function CraftWith(camera, edge, list) -- (list: the hider's list, nil = the starting one)
+		db.craftVisionCamera, db.craftVisionEdge = camera, edge
+		db.hiderSets = list and { craft = list } or nil
 		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
 		Cast("UNIT_SPELLCAST_START", 3275)
 		Step(0.5)
@@ -292,12 +297,21 @@ local function RunClient(client)
 		Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
 		Step(3)
 	end
-	CraftWith(false)
-	Check("off: the bar and the window are left alone", bar.alpha == 1 and win.alpha == 0.8, bar.alpha .. " " .. win.alpha)
-	Check("off: no edge", not (ns.CraftEdgeState and ns.CraftEdgeState().shown))
+	CraftWith(false, false, {})
+	Check("the list empty: the bar and the window are left alone", bar.alpha == 1 and win.alpha == 0.8, bar.alpha .. " " .. win.alpha)
+	Check("edge off: no edge", not (ns.CraftEdgeState and ns.CraftEdgeState().shown))
 	Cast("UNIT_SPELLCAST_STOP", 3275)
 	Step(3)
-	CraftWith(true)
+	CraftWith(false, true, {})
+	Check("edge on alone: the edge is up", not ns.CreateVignette or ns.CraftEdgeState().shown)
+	Cast("UNIT_SPELLCAST_STOP", 3275)
+	Step(3)
+	CraftWith(false, false)
+	Check("the starting list, nothing else on: the bar and the window are hidden", bar.alpha == 0 and win.alpha == 0, bar.alpha .. " " .. win.alpha)
+	Check("...and no edge with it", not (ns.CraftEdgeState and ns.CraftEdgeState().shown))
+	Cast("UNIT_SPELLCAST_STOP", 3275)
+	Step(3)
+	CraftWith(true, true)
 	Check("on: the bar and the window are hidden while it shows", bar.alpha == 0 and win.alpha == 0, bar.alpha .. " " .. win.alpha)
 	Check("on: the edge is up", not ns.CreateVignette or ns.CraftEdgeState().shown)
 	bar:SetAlpha(1) -- (the game sets it back to full as a cast starts)
@@ -307,7 +321,7 @@ local function RunClient(client)
 	Check("on: the bar is back, the window at the alpha it had", not State().running and bar.alpha == 1 and win.alpha == 0.8, bar.alpha .. " " .. win.alpha)
 	Check("on: the edge is gone with the craft", not ns.CraftEdgeState().shown)
 	-- crafts in a row: the second one's start must not keep the hidden 0 as the alpha to return to
-	CraftWith(true)
+	CraftWith(true, true)
 	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
 	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
 	Cast("UNIT_SPELLCAST_START", 3275)
@@ -315,23 +329,19 @@ local function RunClient(client)
 	End()
 	Check("crafts in a row: the window is back at its own alpha", win.alpha == 0.8, tostring(win.alpha))
 	win.shown = false
-	CraftWith(true)
+	CraftWith(true, true)
 	Check("on: a closed window is left alone (not shown)", win.alpha == 0.8, tostring(win.alpha))
 	End()
 	win.shown = true
-	db.craftVisionFocus = false
-	-- the earlier hide and swing settings became the one switch, once
-	db.craftVisionHideCast, db.craftVisionHideWindow, db.craftVisionHide, db.craftVisionFront = true, false, nil, false
-	wow.Fire("PLAYER_LOGIN")
-	Check("old cast bar tick: Focused Crafting on, the old keys gone", db.craftVisionFocus == true and db.craftVisionHideCast == nil
-		and db.craftVisionHideWindow == nil and db.craftVisionFront == nil)
-	db.craftVisionFocus, db.craftVisionHide = false, "both"
-	wow.Fire("PLAYER_LOGIN")
-	Check("old choice both: Focused Crafting on, the old key gone", db.craftVisionFocus == true and db.craftVisionHide == nil)
-	db.craftVisionFocus = false
-	db.craftVisionFront = true -- (the swing alone was the default: it does not turn the rest on)
-	wow.Fire("PLAYER_LOGIN")
-	Check("only the old swing tick: stays off", db.craftVisionFocus == false and db.craftVisionFront == nil)
+	-- a frame the player added hides with them, and is put back
+	local other = Stand("CinematicOtherFrame", 0.6)
+	CraftWith(true, true, { "castbar", "CinematicOtherFrame" })
+	Check("a frame added to the list is hidden too, the window (not on it) is left", other.alpha == 0 and win.alpha == 0.8 and bar.alpha == 0,
+		other.alpha .. " " .. win.alpha .. " " .. bar.alpha)
+	End()
+	Check("...and comes back at its own alpha", other.alpha == 0.6 and bar.alpha == 1, other.alpha .. " " .. bar.alpha)
+	db.hiderSets = nil
+	db.craftVisionCamera, db.craftVisionEdge = false, false
 
 	-- the screen edge demo (dev): each profession's loop plays and ends by itself
 	if ns.CreateVignette then
@@ -554,16 +564,16 @@ local function RunClient(client)
 	Check("ten looks", #ns.CRAFT_VISION_LOOKS == 10, #ns.CRAFT_VISION_LOOKS)
 	local order = ns.CRAFT_VISION_LOOKS
 	Check("cooking and first aid are last", order[9] == "cooking" and order[10] == "firstaid", order[9] .. ", " .. order[10])
-	-- each profession's own strength, height and finish
-	ns.GetDB().craftVisionStrength_alchemy, ns.GetDB().craftVisionNudge_alchemy = 0.5, 0.1
+	-- strength is one for all; each profession's own height
+	ns.GetDB().craftVisionStrength, ns.GetDB().craftVisionNudge_alchemy = 0.5, 0.1
 	ns.CraftVisionDemo("alchemy", 3, true)
-	Check("alchemy reads its own strength and height", State().str == 0.5 and State().nud == 0.1,
+	Check("alchemy reads the one strength and its own height", State().str == 0.5 and State().nud == 0.1,
 		tostring(State().str) .. " " .. tostring(State().nud))
 	ns.CraftVisionStop()
 	ns.CraftVisionDemo("cooking", 3, true)
-	Check("cooking is untouched by it", State().str == 0.8 and State().nud == 0, tostring(State().str))
+	Check("cooking: the same strength, its own height (untouched)", State().str == 0.5 and State().nud == 0, tostring(State().str) .. " " .. tostring(State().nud))
 	ns.CraftVisionStop()
-	ns.GetDB().craftVisionStrength_alchemy, ns.GetDB().craftVisionNudge_alchemy = nil, nil
+	ns.GetDB().craftVisionStrength, ns.GetDB().craftVisionNudge_alchemy = 0.8, nil
 	-- the filter: a single item skipped starts nothing; the rest still start (no kinds of item any more, 2026-12-24)
 	local made, class, sub = 7, 0, 1 -- (a potion)
 	_G.C_TradeSkillUI.GetRecipeOutputItemData = function() return made and { itemID = made } or {} end
@@ -598,9 +608,9 @@ local function RunClient(client)
 	_G.GetProfessions, _G.GetProfessionInfo = nil, nil
 
 	-- the camera swings round to the front (Focused Crafting): a camera script of ours, played by hand
-	db.craftVisionStrength_alchemy, db.craftVisionNudge_alchemy = 0.8, 0 -- (the filter tests above cleared them)
+	db.craftVisionStrength, db.craftVisionNudge_alchemy = 0.8, 0 -- (the tests above changed them)
 	Check("camera scripts are there", ns.NewCameraScriptStep ~= nil and ns.CleanCameraScript ~= nil)
-	db.craftVisionFocus = true
+	db.craftVisionCamera = true
 	local played, playing, ended, zoom, mounted = {}, nil, 0, 8, false
 	ns.SceneScriptPlaying = function() return false end
 	ns.PlayingCameraScript = function() return playing end
@@ -666,13 +676,19 @@ local function RunClient(client)
 	Check("front: held before the switch", State().held == true)
 	ns.CraftVisionStop()
 	Check("front: stopped from outside (a demo, the page off): put back", ended == 1 and State().held == false, tostring(ended))
+	-- Stay until you move off: the camera goes back as the craft ends, as it did before the hold
+	db.craftVisionStay = false
+	played, ended, steps, playing = {}, 0, {}, nil
+	Craft() Step(2) EndCraft()
+	Check("stay off: the craft ends and the camera is put back, not held", ended == 1 and State().held == false and #steps == 0, ended .. "/" .. #steps)
+	db.craftVisionStay = true
 	_G.hooksecurefunc = realHook
 	-- when it does not play
 	played, ended = {}, 0
-	db.craftVisionFocus = false
+	db.craftVisionCamera = false
 	Craft() Step(0.5) EndCraft()
 	Check("front off: no camera script", #played == 0)
-	db.craftVisionFocus = true
+	db.craftVisionCamera = true
 	playing = { id = "mine" }
 	Craft() Step(0.5) EndCraft()
 	Check("another camera playing: left alone", #played == 0 and ended == 0, #played .. "/" .. ended)
@@ -701,7 +717,7 @@ local function RunClient(client)
 	ns.CraftVisionStop()
 	-- the Follow HUD's row: round where you stand over your shoulder (ns.ShoulderCraftSpot), behind you only
 	local follows, spotX, spotY = false, -90, 30
-	db.craftVisionFocus = false -- (no swing: the camera is behind you)
+	db.craftVisionCamera = false -- (no swing: the camera is behind you)
 	ns.ShoulderCraftFollows = function() return follows end
 	ns.ShoulderCraftSpot = function() return spotX, spotY end
 	Craft() Step(0.5)
@@ -720,19 +736,19 @@ local function RunClient(client)
 	Check("shoulder: the row off leaves them where they were", State().hx == baseX and State().hy == baseY)
 	EndCraft()
 	-- (in front, the swing's camera: the game's offset is the camera's sideways, so you stand on the same side: the shift stays)
-	db.craftVisionFocus, follows, played, playing = true, true, {}, nil
+	db.craftVisionCamera, follows, played, playing = true, true, {}, nil
 	Craft() Step(3)
 	Check("shoulder: with the camera in front the row still moves the hands by the spot",
 		State().hx and math.abs(State().hx - (baseX + spotX * cw / sw)) < 0.01, tostring(State().hx) .. " base " .. tostring(baseX))
 	EndCraft()
-	db.craftVisionFocus, follows = false, false
+	db.craftVisionCamera, follows = false, false
 	Craft() Step(3)
 	Check("shoulder: in front, the row off leaves them", State().hx == baseX)
 	EndCraft()
 	ns.ShoulderCraftFollows, ns.ShoulderCraftSpot = nil, nil
 	Check("shoulder: the Follow HUD's row is offered with Craft Vision loaded", ns.CraftVisionFollowsShoulder == true)
 	-- recording: every craft plays the next look at the next quality, named on the screen
-	db.craftVisionFocus = false
+	db.craftVisionCamera = false
 	local n = ns.CraftVisionRecord(true)
 	local looks = 0
 	for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do if ns.CraftVisionHas(look) then looks = looks + 1 end end

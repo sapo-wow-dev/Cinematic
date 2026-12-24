@@ -24,9 +24,13 @@ ns.Module("visions", function() -- (with Visions loaded, Modules.lua)
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.craftVision = false      -- at all (its page's switch)
--- (Strength, Nudge and Finish are each profession's own: craftVisionStrength_<look> and so on, below.)
+-- (Height is each profession's own: craftVisionNudge_<look>, below. Strength is one for all of them.)
+DEFAULTS.craftVisionStrength = 0.8 -- how bright
 DEFAULTS.craftVisionShowAll = false -- the page lists every profession, not only the ones you have learned
-DEFAULTS.craftVisionFocus = true -- (on by default, the user 2026-12-24; the page itself starts off) Focused Crafting: while a craft shows, the camera swings round to face you, your cast bar and profession window fade out and the screen edge comes in
+-- Focused Crafting, in four (the user 2026-12-24; the page itself starts off, so nothing shows until it is on):
+DEFAULTS.craftVisionCamera = true -- while a craft shows, the camera swings round to face you
+DEFAULTS.craftVisionStay = true   -- and stays there after it, until you move or jump
+DEFAULTS.craftVisionEdge = true   -- the screen edge comes in. (The cast bar and profession window it hides are the frame hider's list: Visions/FrameHider.lua)
 DEFAULTS.craftVisionVary = true   -- each craft differs a little (speed, mirror, colour, scatter)
 
 local ART = "Interface\\Cooldown\\"
@@ -85,10 +89,9 @@ local function Has(look)
 end
 -- (Each one's tick on the page: on to start with.)
 local function ShowKey(look) return "craftVisionShow_" .. look end
-local function LookKey(base, look) return base .. "_" .. look end -- (a profession's own: craftVisionStrength_alchemy)
+local function LookKey(base, look) return base .. "_" .. look end -- (a profession's own: craftVisionNudge_alchemy)
 for _, look in ipairs(ORDER) do
 	DEFAULTS[ShowKey(look)] = true
-	DEFAULTS[LookKey("craftVisionStrength", look)] = 0.8 -- how bright
 	DEFAULTS[LookKey("craftVisionNudge", look)] = 0      -- the spot moved down (+) or up (-), a share of the screen's height
 end
 ns.CraftVisionLookKey = LookKey
@@ -778,53 +781,7 @@ local function HideAll(from, pool)
 	for i = from, #pool do pool[i]:Hide() end
 end
 
--- Your cast bar and/or the profession window hidden while a real craft shows
--- (craftVisionFocus): set each frame by Update (the game puts the bar back to full as a cast
--- starts), put back by Stop. The window goes to alpha 0, not Hide: a Hide closes the trade skill.
-local CAST_BARS = { "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" }
-local WINDOWS = { "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" }
-local winAlpha = {} -- (window name -> its alpha before we hid it)
-local barsHidden = false
-local function HideWindows()
-	for i = 1, #WINDOWS do
-		local name = WINDOWS[i]
-		local w = _G[name]
-		if w and w.SetAlpha and w:IsShown() then
-			local a = w:GetAlpha()
-			if a ~= 0 then winAlpha[name] = a w:SetAlpha(0) end
-		end
-	end
-end
-local function ShowWindows()
-	for name, a in pairs(winAlpha) do
-		local w = _G[name]
-		if w and w.SetAlpha and w:GetAlpha() == 0 then w:SetAlpha(a) end
-		winAlpha[name] = nil
-	end
-end
-local function HideCastBars(bar, window)
-	barsHidden = true
-	if window then HideWindows() end
-	for i = 1, bar and #CAST_BARS or 0 do
-		local bar = _G[CAST_BARS[i]]
-		if bar and bar.SetAlpha and bar:GetAlpha() ~= 0 then bar:SetAlpha(0) end
-	end
-end
-local function ShowCastBars()
-	barsHidden = false
-	ShowWindows()
-	for i = 1, #CAST_BARS do
-		local bar = _G[CAST_BARS[i]]
-		if bar and bar.SetAlpha and bar:GetAlpha() == 0 then
-			bar:SetAlpha(1)
-			-- (Idle, hidden, as the game's own fade would have: at alpha 0 it skips its finish fade and would show full.)
-			if not (bar.casting or bar.channeling or bar.reverseChanneling or bar.isInEditMode) then bar:Hide() end
-			if ns.ReapplyCastBar then ns.ReapplyCastBar(bar) end -- (unless CineMode has it faded: Cast bar row)
-		end
-	end
-end
-
--- ---- the camera swings round to the front (craftVisionFocus) ----
+-- ---- the camera swings round to the front (craftVisionCamera) ----
 -- A camera script of our own (Camera/CameraScripts.lua) played by hand: turn 180 degrees, 8 lower and in to
 -- FRONT_ZOOM yards together over FRONT_SWING seconds, then a slow sway; its When it ends puts the turn, tilt and
 -- zoom back over 1.4 s (EndFront, as the craft's last frame goes). The looks sit at the hands as seen from behind
@@ -880,7 +837,7 @@ end
 -- A real craft starts it (not one already running: yours, a quest giver's, ours still putting back).
 local frontHeld = false -- (the craft is over and the camera stays in front, until you move or jump)
 local function StartFront()
-	if not ns.Setting("craftVisionFocus") or not ns.PlayCameraScript or ns.SceneScriptPlaying() then return end
+	if not ns.Setting("craftVisionCamera") or not ns.PlayCameraScript or ns.SceneScriptPlaying() then return end
 	if frontHeld then -- (the next craft: the sway goes on from where the camera sits, no swing in again)
 		frontHeld = false
 		if FrontPlaying() and ns.CameraScriptPlaySteps and ns.CameraScriptPlaySteps(nil, { SwayLoop() }, "craft again", 0.6) then return end
@@ -909,6 +866,7 @@ end
 -- The craft is over: the camera stays where it is (in front, zoomed in), the sway stopped, until you move or jump.
 -- False when it can't (the swing isn't done, our script is gone): the caller puts it back.
 local function HoldFront()
+	if not ns.Setting("craftVisionStay") then return false end
 	if not frontAt or not FrontPlaying() or not ns.CameraScriptPlaySteps then return false end
 	if (GetTime() - frontAt) < FRONT_SWING then return false end
 	if not ns.CameraScriptPlaySteps(nil, { HoldLoop() }, "craft over, the camera stays", 0.6) then return false end
@@ -925,7 +883,7 @@ local function FrontShare()
 	return k * k * (3 - 2 * k)
 end
 
--- ---- the screen edge (craftVisionFocus): one per profession, Tools/craft-focus-mock.html ----
+-- ---- the screen edge (craftVisionEdge): one per profession, Tools/craft-focus-mock.html ----
 -- Tint.lua's vignette on the overlay layer (shown with CineMode hiding the UI). Each profession has its own color and
 -- motion: EDGES[look](k, t) returns the edge's size, its color r g b, and how dark each side is (top, bottom, left,
 -- right: 0-1). Edge.Draw runs each frame of a real craft (Update) and sets only numbers: no tables, no strings.
@@ -1103,7 +1061,7 @@ end
 local function Stop(keepCamera, release)
 	local hero = run and run.hero
 	Rec.Tag(nil)
-	if barsHidden then ShowCastBars() end
+	ns.FrameHider.Release("craft") -- (the cast bar and window the player listed come back)
 	Edge.Stop()
 	if not keepCamera and frontAt and (release or not HoldFront()) then EndFront() end
 	run = nil
@@ -1138,10 +1096,12 @@ local function Update()
 	local s = ramp * fade * strength
 	used = 0
 	local hero = run.hero
-	if run.spell and db and db.craftVisionFocus then
-		HideCastBars(true, true)
-		local e = strength > 0 and s / strength or 0
-		Edge.Draw(run.look, e * e * (3 - 2 * e), t) -- (in with the ramp, out with the fade)
+	if run.spell and db then
+		ns.FrameHider.Hide("craft") -- (set each frame: the game puts the cast bar back to full as a cast starts)
+		if db.craftVisionEdge then
+			local e = strength > 0 and s / strength or 0
+			Edge.Draw(run.look, e * e * (3 - 2 * e), t) -- (in with the ramp, out with the fade)
+		end
 	end
 	if hero then
 		cv, cs = hero.fx, hero.slots
@@ -1190,7 +1150,7 @@ local function Begin(lookName, len, hero)
 	if run then Stop(true) end
 	W, H = ns.CoverSize()
 	run = { look = lookName, start = GetTime(), len = len or DEFAULT_LEN, hero = hero,
-		str = ns.Setting(LookKey("craftVisionStrength", lookName)), nud = ns.Setting(LookKey("craftVisionNudge", lookName)) } -- (this profession's own, read once)
+		str = ns.Setting("craftVisionStrength"), nud = ns.Setting(LookKey("craftVisionNudge", lookName)) } -- (this profession's own, read once)
 	if not (db and db.craftVisionVary == false) then -- (each craft differs: its speed, mirror, colour turn and scatter)
 		local deg = (math.random() - 0.5) * 28 * pi / 180
 		run.seed, run.spd, run.flip = math.random() * 9973, 0.88 + 0.27 * math.random(), math.random() > 0.5
@@ -1289,12 +1249,6 @@ end
 local function OnEvent(_, event, a, _, c)
 	if event == "PLAYER_LOGIN" then
 		db = ns.GetDB()
-		if db then -- (the earlier hide and swing settings became the one switch: hiding either turned it on)
-			if db.craftVisionHideCast or db.craftVisionHideWindow or db.craftVisionHide == "cast" or db.craftVisionHide == "both" then
-				db.craftVisionFocus = true
-			end
-			db.craftVisionHideCast, db.craftVisionHideWindow, db.craftVisionHide, db.craftVisionFront = nil, nil, nil, nil
-		end
 		return
 	end
 	if event == "TRADE_SKILL_CRAFT_BEGIN" then
@@ -1614,9 +1568,7 @@ function ns.CreateCraftVisionPanel(kit)
 			kit.Refresh()
 		end)
 		kit.AddControl(tick)
-		for _, base in ipairs({ "craftVisionStrength", "craftVisionNudge" }) do
-			kit.RecordKey(content, LookKey(base, look))
-		end
+		kit.RecordKey(content, LookKey("craftVisionNudge", look))
 
 		local eye
 		if ns.MakeDemoEye and ns.ShowMeAvailable(demo) then
@@ -1662,28 +1614,6 @@ function ns.CreateCraftVisionPanel(kit)
 		end
 	end)
 
-	-- The last row: the rest of the professions, shown or not.
-	local more = CreateFrame("Button", nil, card)
-	more:SetSize(CARD_W - 8, ROW_H)
-	more.text = more:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	more.text:SetPoint("CENTER")
-	more.text.searchSkip = true
-	more.over = more:CreateTexture(nil, "BACKGROUND")
-	more.over:SetAllPoints()
-	more.over:SetColorTexture(1, 1, 1, 0.04)
-	more.over:Hide()
-	more.line = more:CreateTexture(nil, "ARTWORK")
-	more.line:SetColorTexture(1, 1, 1, 0.07)
-	more.line:SetHeight(1)
-	more.line:SetPoint("TOPLEFT", 14, 0)
-	more.line:SetPoint("TOPRIGHT", -14, 0)
-	more:SetScript("OnEnter", function() more.over:Show() end)
-	more:SetScript("OnLeave", function() more.over:Hide() end)
-	more:SetScript("OnClick", function()
-		ns.GetDB().craftVisionShowAll = not ns.Setting("craftVisionShowAll")
-		Relayout()
-	end)
-	kit.RecordKey(content, "craftVisionShowAll")
 	local none = card:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 	none:SetPoint("TOPLEFT", 16, -14)
 	none:SetText(L["No profession learned yet"])
@@ -1716,13 +1646,13 @@ function ns.CreateCraftVisionPanel(kit)
 		row.line:SetShown(n > 1)
 		return row, text
 	end
-	local function Switch(row, getOn, setOn)
+	local function Switch(row, getOn, setOn, greyed) -- (greyed: a function, true while another setting holds it off)
 		local sw = CreateFrame("Button", nil, row)
 		ns.MakeSwitchLook(sw, 36, 18)
 		sw:SetPoint("RIGHT", row, "RIGHT", -12, 0)
 		sw:SetFrameLevel(row:GetFrameLevel() + 2)
-		function sw:Refresh() ns.PaintSwitchLook(self, getOn() and true or false, not PageOn()) end
-		sw:SetScript("OnClick", function() setOn(not getOn()) kit.Refresh() end)
+		function sw:Refresh() ns.PaintSwitchLook(self, getOn() and true or false, not PageOn() or (greyed and greyed()) or false) end
+		sw:SetScript("OnClick", function() if greyed and greyed() then return end setOn(not getOn()) kit.Refresh() end)
 		kit.AddControl(sw)
 		return sw
 	end
@@ -1730,11 +1660,11 @@ function ns.CreateCraftVisionPanel(kit)
 		return { get = function() return open and ns.Setting(LookKey(base, open)) or default end,
 			set = function(v) if open then ns.GetDB()[LookKey(base, open)] = v end end }
 	end
-	local look = Card(2 * ROW_H + 8, detail)
+	local look = Card(ROW_H + 8, detail)
 	look:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -28)
-	local function SliderRow(n, label, base, default, minV, maxV, step, fmt, tip)
-		local row = DetailRow(look, n, label)
-		local slider = kit.Slider(content, OwnKey(base, default), "", minV, maxV, step, fmt, 100)
+	local function SliderIn(card, n, label, setting, minV, maxV, step, fmt, tip) -- (setting: a key, or { get, set })
+		local row = DetailRow(card, n, label)
+		local slider = kit.Slider(content, setting, "", minV, maxV, step, fmt, 100)
 		slider.valueOnly = true
 		slider:SetParent(row)
 		slider:SetWidth(250)
@@ -1744,8 +1674,7 @@ function ns.CreateCraftVisionPanel(kit)
 		slider:SetFrameLevel(row:GetFrameLevel() + 2)
 		if tip then kit.Tooltip(slider, tip) end
 	end
-	SliderRow(1, L["Strength"], "craftVisionStrength", 0.8, 20, 100, 5, "%d%%")
-	SliderRow(2, L["Height"], "craftVisionNudge", 0, -20, 20, 1, "%d%%",
+	SliderIn(look, 1, L["Height"], OwnKey("craftVisionNudge", 0), -20, 20, 1, "%d%%",
 		L["Moves the effect up (minus) or down, a share of the screen's height."])
 	-- Skipped items: single ones, added from the last craft or a pasted link.
 	local skipCap = Caption(detail, L["Skipped items"])
@@ -1812,19 +1741,98 @@ function ns.CreateCraftVisionPanel(kit)
 		RefreshDetail()
 	end)
 
-	-- General: one switch for all (the game's cast bar, not a profession's).
-	local general = Card(ROW_H + 8)
+	-- General: Strength (one for all the professions) and the frames hidden while a craft shows; + More folds the rest.
+	local general = Card(2 * ROW_H + 8)
 	local generalCap = Caption(content, L["General"])
 	generalCap:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -18)
 	general:SetPoint("TOPLEFT", generalCap, "BOTTOMLEFT", 0, -8)
-	do
-		local row = DetailRow(general, 1, L["Focused Crafting"])
-		local sw = Switch(row, function() return ns.Setting("craftVisionFocus") end,
-			function(v) ns.GetDB().craftVisionFocus = v if not v and frontHeld then EndFront() end end) -- (off while the camera stays in front: it goes back)
-		sw.settingKey, sw.searchLabel = "craftVisionFocus", L["Focused Crafting"]
-		kit.RecordKey(content, "craftVisionFocus")
-		kit.Tooltip(sw, L["The camera turns round to face you and moves in while you craft. Your cast bar and profession window fade out and the screen edges darken. It all comes back when the craft ends."])
+	SliderIn(general, 1, L["Strength"], "craftVisionStrength", 20, 100, 5, "%d%%")
+	kit.RecordKey(content, "craftVisionStrength")
+	local hiderOpen, moreOpen, hbox = false, false, nil
+	local moreSwitches = {} -- (key -> its switch: the kit test clicks them)
+	local moreBtn = CreateFrame("Button", nil, content)
+	local moreCard = Card(5 * ROW_H + 8)
+	local function LayoutBottom()
+		local anchor = general
+		if hbox then
+			hbox:SetShown(hiderOpen)
+			if hiderOpen then
+				hbox:ClearAllPoints()
+				hbox:SetPoint("TOPLEFT", general, "BOTTOMLEFT", 0, -8)
+				anchor = hbox
+			end
+		end
+		moreBtn:ClearAllPoints()
+		moreBtn:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
+		moreBtn.words:SetText((moreOpen and "- " or "+ ") .. L["More"])
+		moreCard:SetShown(moreOpen)
+		if moreOpen then
+			moreCard:ClearAllPoints()
+			moreCard:SetPoint("TOPLEFT", moreBtn, "BOTTOMLEFT", 0, -4)
+		end
+		Fit()
 	end
+	do -- (Hidden while crafting: a row that opens the frame hider's list under it, as a profession's row opens its options)
+		local row = DetailRow(general, 2, L["Hidden while crafting"])
+		local value = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		value:SetPoint("RIGHT", row, "RIGHT", -36, 0)
+		value:SetWidth(320)
+		value:SetJustifyH("RIGHT")
+		value:SetWordWrap(false)
+		value.searchSkip = true
+		local chev = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		chev:SetPoint("RIGHT", -14, 0)
+		chev.searchSkip = true
+		local button = CreateFrame("Button", nil, row)
+		button:SetAllPoints()
+		local over = button:CreateTexture(nil, "HIGHLIGHT")
+		over:SetAllPoints()
+		over:SetColorTexture(1, 1, 1, 0.04)
+		local function Paint()
+			local names = {}
+			for _, key in ipairs(ns.FrameHider.ListOf("craft")) do names[#names + 1] = ns.FrameHider.LabelOf(key) end
+			value:SetText(#names > 0 and table.concat(names, ", ") or L["None"])
+			chev:SetText(hiderOpen and "v" or ">")
+		end
+		button:SetScript("OnClick", function() hiderOpen = not hiderOpen Paint() LayoutBottom() end)
+		hbox = ns.FrameHider.BuildList(content, "craft", CARD_W, function() Fit() end)
+		hbox:Hide()
+		local was = ns.FrameHider.onChange
+		ns.FrameHider.onChange = function(o) if was then was(o) end if o == "craft" then Paint() end end
+		general:HookScript("OnShow", Paint)
+		Paint()
+	end
+	moreBtn:SetSize(160, 24)
+	moreBtn.words = moreBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	moreBtn.words:SetPoint("LEFT", 2, 0)
+	moreBtn.words:SetWidth(160)
+	moreBtn.words:SetJustifyH("LEFT")
+	moreBtn.words.searchSkip = true
+	local moreGlow = moreBtn:CreateTexture(nil, "HIGHLIGHT")
+	moreGlow:SetAllPoints()
+	moreGlow:SetColorTexture(1, 1, 1, 0.05)
+	moreBtn:SetScript("OnClick", function() moreOpen = not moreOpen LayoutBottom() end)
+	local function MoreSwitch(n, key, label, tip, setOn, greyed)
+		local row = DetailRow(moreCard, n, label)
+		local sw = Switch(row, function() return ns.Setting(key) end, setOn or function(v) ns.GetDB()[key] = v end, greyed)
+		sw.settingKey, sw.searchLabel = key, label
+		moreSwitches[key] = sw
+		kit.RecordKey(content, key)
+		if tip then kit.Tooltip(sw, tip) end
+		return sw
+	end
+	local function BackAgain(key) -- (off while the camera stays in front: it goes back)
+		return function(v) ns.GetDB()[key] = v if not v and frontHeld then EndFront() end end
+	end
+	MoreSwitch(1, "craftVisionCamera", L["Camera"], L["The camera turns round to face you and moves in while you craft."],
+		BackAgain("craftVisionCamera"))
+	MoreSwitch(2, "craftVisionStay", L["Stay until you move"], L["The camera stays in front after a craft, until you move or jump."],
+		BackAgain("craftVisionStay"), function() return not ns.Setting("craftVisionCamera") end)
+	MoreSwitch(3, "craftVisionEdge", L["Screen edge"], L["The edges of the screen darken in each profession's color while you craft."])
+	MoreSwitch(4, "craftVisionVary", L["Each craft differs"], L["Speed, mirror, color and scatter change a little each time."])
+	MoreSwitch(5, "craftVisionShowAll", L["Show every profession"], L["Not only the ones you have learned."],
+		function(v) ns.GetDB().craftVisionShowAll = v Relayout() end)
+	LayoutBottom()
 	stack:Continue(general, "label")
 
 	function RefreshDetail()
@@ -1888,7 +1896,7 @@ function ns.CreateCraftVisionPanel(kit)
 	function Relayout()
 		learned = Learned()
 		local showAll = ns.Setting("craftVisionShowAll")
-		local y, shown, hidden = 4, 0, 0
+		local y, shown = 4, 0
 		for pass = 1, 2 do
 			for _, each in ipairs(rows) do
 				local mine = (not learned) or learned[each.look] or false
@@ -1904,8 +1912,6 @@ function ns.CreateCraftVisionPanel(kit)
 						each.row:ClearAllPoints()
 						each.row:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -y)
 						y, shown = y + ROW_H, shown + 1
-					else
-						hidden = hidden + 1
 					end
 					each.row.open:SetShown(show and open == each.look)
 					each.chev:SetText(open == each.look and "v" or ">")
@@ -1915,14 +1921,6 @@ function ns.CreateCraftVisionPanel(kit)
 		end
 		none:SetShown(shown == 0)
 		if shown == 0 then y = y + ROW_H end
-		more:SetShown(learned ~= nil and (hidden > 0 or showAll))
-		if more:IsShown() then
-			more.text:SetText(showAll and L["Show learned only"] or L["Show all"])
-			more:ClearAllPoints()
-			more:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -y)
-			more.line:SetShown(shown > 0)
-			y = y + ROW_H
-		end
 		card:SetHeight(y + 4)
 		kit.Refresh()
 		RefreshDetail()
@@ -1931,6 +1929,13 @@ function ns.CreateCraftVisionPanel(kit)
 	ns.CraftVisionPageTest = { -- (the kit test's reads and clicks)
 		Open = function(which) open = which Relayout() end,
 		ShowAll = function(on) ns.GetDB().craftVisionShowAll = on Relayout() end,
+		OpenMore = function(on) moreOpen = on LayoutBottom() end,
+		OpenHider = function(on) hiderOpen = on LayoutBottom() end,
+		Switch = function(key) return moreSwitches[key] end,
+		General = function()
+			return { more = moreCard:IsShown(), hider = hbox and hbox:IsShown() or false, hiderH = hbox and hbox:GetHeight() or 0,
+				moreH = moreCard:GetHeight(), strength = ns.Setting("craftVisionStrength") }
+		end,
 		Scroll = function(share) -- (down the page: 0 the top, 1 the bottom)
 			local scroll = content:GetParent()
 			if scroll and scroll.SetVerticalScroll then scroll:SetVerticalScroll((scroll:GetVerticalScrollRange() or 0) * share) end
@@ -1945,7 +1950,7 @@ function ns.CreateCraftVisionPanel(kit)
 				end
 			end
 			return { open = open, shown = shown, eyes = eyes, order = order, detail = detail:IsShown(), height = detail:GetHeight(),
-				more = more:IsShown() }
+				more = moreCard and moreCard:IsShown() or false }
 		end }
 	canvas:SetScript("OnShow", kit.PageShown(function() Relayout() end, content))
 	end

@@ -86,7 +86,7 @@ local function SpotRun(r, focus)
 	r:Verdict(ns.ShoulderCraftSpot ~= nil and ns.CraftVisionFollowsShoulder, "the row's spot is loaded (dev copy)")
 	if not ns.ShoulderCraftSpot then return end
 	r:Set("craftVision", true)
-	r:Set("craftVisionFocus", focus) -- (focus: the swing to the front; the shift stays there too, 2026-12-23)
+	r:Set("craftVisionCamera", focus) -- (focus: the swing to the front; the shift stays there too, 2026-12-23)
 	r:Set("shoulderCam", true)
 	r:Set("shoulderCamFrames", true)
 	r:Set("shoulderCamFollowCraftVision", true)
@@ -186,7 +186,7 @@ ns.TestKit.Define({
 	about = "which events and ids a profession craft gives an addon (for a crafting animation)",
 	needs = "A profession recipe you can craft in a few seconds (or cooking)",
 	gamepad = false,
-		settings = { "craftVision", "craftVisionFocus", "shoulderCam", "shoulderCamFrames", "shoulderCamFollowCraftVision", "shoulderCamAlways",
+		settings = { "craftVision", "craftVisionCamera", "craftVisionStay", "craftVisionEdge", "craftVisionStrength", "shoulderCam", "shoulderCamFrames", "shoulderCamFollowCraftVision", "shoulderCamAlways",
 		"shoulderCamNoticed", "outsideCineCameras", "frameRules" },
 	steps = {
 		-- (Focused Crafting's screen edge, one per profession over its own look: one shot each, and the world without one.)
@@ -481,7 +481,8 @@ ns.TestKit.Define({
 					end
 					r:Verdict(eyes == want, ("an eye (a demo) for each of them (%d of %d)"):format(eyes, want))
 					r:Verdict(ns.DEFAULTS[ns.CraftVisionLookKey("craftVisionFinish", ThisClientsLooks()[1])] == nil, "the finish ring has no switch (it is always on)")
-					r:Verdict(ns.DEFAULTS.craftVisionFocus == true, "Focused Crafting is on by default")
+					r:Verdict(ns.DEFAULTS.craftVisionCamera == true and ns.DEFAULTS.craftVisionStay == true and ns.DEFAULTS.craftVisionEdge == true and ns.DEFAULTS.craftVisionFocus == nil,
+						"Camera, Stay until you move and Screen edge are on by default (Focused Crafting is gone)")
 					-- (The list: the professions this character has learned; a last row shows the rest; nothing open until a click.)
 					local P = ns.CraftVisionPageTest
 					r:Verdict(P ~= nil, "the page's test hooks are there")
@@ -530,6 +531,43 @@ ns.TestKit.Define({
 						P.ShowAll(false)
 						r:Verdict(not P.State().detail, "a second click closes them")
 					end
+					-- (General: Strength and Hidden while crafting; + More folds the rest. The frame hider's list opens under its row.)
+					if P then
+						local g = P.General()
+						r:Verdict(not g.more and not g.hider, "General: + More and the hidden frames list start closed")
+						r:Verdict(g.strength == 0.8, "Strength: one for all, 80% to start with (" .. tostring(g.strength) .. ")")
+						P.OpenMore(true)
+						P.OpenHider(true)
+						r:Sleep(0.4)
+						g = P.General()
+						r:Verdict(g.more and g.hider and g.moreH > 150 and g.hiderH > 60, ("+ More and the list open (%d and %d high)"):format(g.moreH, g.hiderH))
+						P.Scroll(1)
+						r:Sleep(0.3)
+						r:Shot("Craft Vision page, General with + More and the list open", { behind = _G.SettingsPanel or UIParent })
+						local H, db = ns.FrameHider, ns.GetDB()
+						local h1 = P.General().hiderH
+						H.Add("craft", "bags")
+						r:Sleep(0.3)
+						local h2 = P.General().hiderH
+						r:Verdict(H.Has("craft", "bags") and h2 > h1, ("adding a frame lists it, the list grows (%d -> %d)"):format(h1, h2))
+						P.Scroll(1)
+						r:Sleep(0.3)
+						r:Shot("Craft Vision page, a frame added to the list", { behind = _G.SettingsPanel or UIParent })
+						H.Reset("craft")
+						r:Sleep(0.3)
+						r:Verdict(H.IsDefault("craft") and P.General().hiderH == h1, "Reset puts the starting list back")
+						-- (Stay until you move waits on Camera: a click while Camera is off changes nothing.)
+						local camWas, stayWas = db.craftVisionCamera, db.craftVisionStay
+						db.craftVisionCamera, db.craftVisionStay = false, true
+						local sw = P.Switch("craftVisionStay")
+						local click = sw and sw:GetScript("OnClick")
+						if click then click(sw) end
+						r:Verdict(click ~= nil and db.craftVisionStay == true, "Stay until you move: a click while Camera is off changes nothing")
+						db.craftVisionCamera, db.craftVisionStay = camWas, stayWas
+						P.OpenMore(false)
+						P.OpenHider(false)
+						P.Scroll(0)
+					end
 					-- (An eye's click, as a player's: the look plays in the page's picture, the settings not faded.)
 					local first = ThisClientsLooks()[1]
 					local started = ns.ShowMe("craft_" .. first, nil, true, nil, true)
@@ -546,7 +584,9 @@ ns.TestKit.Define({
 				end },
 				{ key = "craft", title = "craft one item", run = function(r)
 				r:Set("craftVision", true)
-				r:Set("craftVisionFocus", true)
+				r:Set("craftVisionCamera", true)
+				r:Set("craftVisionEdge", true)
+				r:Set("craftVisionStay", false) -- (Stay holds the camera after a craft by design: this step checks it is put back, the held step checks the hold)
 				-- (Craft Vision's own look while the craft runs: what it chose and drew; the cast bar's alpha with it.)
 				local shown, hidden, runningSeen, itemRead, iconSeen, startQ, startSeen
 				local zoomBefore, frontSeen, minZoom = GetCameraZoom and GetCameraZoom() or 0, false, 99
@@ -737,7 +777,8 @@ ns.TestKit.Define({
 		-- (The camera stays in front after a craft: two real casts (a craft or a Disenchant, one after the other), then one jump. The game says which of the jump's signs it sends.)
 		{ key = "held", title = "the camera stays in front after a craft, until you jump", run = function(r)
 			r:Set("craftVision", true)
-			r:Set("craftVisionFocus", true)
+			r:Set("craftVisionCamera", true)
+			r:Set("craftVisionStay", true)
 			ns.CraftProbeJumps = ns.CraftProbeJumps or 0
 			if not ns.CraftProbeJumpHooked and _G.hooksecurefunc and _G.JumpOrAscendStart then
 				ns.CraftProbeJumpHooked = true
