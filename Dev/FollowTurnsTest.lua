@@ -134,6 +134,52 @@ local function Live(r, cam)
 	end
 end
 
+-- Follow while turning (followAnyChase): the same, with the key HELD. chase 0 (Off) holds till release; a number
+-- starts the glide once the view is that far off, key still down (the glide is read while keys ~= "").
+local function LiveChase(r, chase)
+	local state = { keyed = false, peak = 0, glideDown = false, offAtGlide = nil, offAtRelease = nil }
+	local samples = {}
+	local function Check()
+		local now = GetTime()
+		local f = Facts()
+		local keyDown = f.keys ~= ""
+		if keyDown then
+			state.lastKeyAt, state.keyed = now, true
+			state.peak = math.max(state.peak, math.abs(f.offset))
+			if f.glide ~= 0 and not state.glideDown then state.glideDown, state.offAtGlide = true, math.abs(f.offset) end
+			state.offKeyed = f.offset
+		elseif state.keyed and not state.offAtRelease then
+			state.offAtRelease = math.abs(state.offKeyed or 0)
+		end
+		state.t0 = state.t0 or now
+		local line = ("keys=%s orbit off=%.1f glide=%.1f"):format(keyDown and f.keys or "-", f.offset, f.glide)
+		if line ~= state.last and (not state.at or now - state.at >= 0.1) then
+			state.last, state.at = line, now
+			samples[#samples + 1] = ("%.2f %s"):format(now - state.t0, line)
+		end
+		if state.keyed and not keyDown and now - state.lastKeyAt >= 2 then
+			if math.abs(f.offset) < 3 and f.glide == 0 then return "back" end
+			if now - state.lastKeyAt >= 12 then return "never came back" end
+		end
+		return nil
+	end
+	local how = r:WaitFor(("YOUR TURN (Follow while turning, %s): stand still. HOLD a turn key (A or D) for about 2 seconds, then let go."):format(
+		chase > 0 and (chase .. " degrees") or "Off"), { check = Check })
+	for i = 1, math.min(#samples, 120) do r:Log("sample " .. samples[i]) end
+	r:Log(("chase %d: %s | peak %.1f | glide with the key down %s at %s deg off | off at release %s"):format(chase, tostring(how),
+		state.peak, tostring(state.glideDown), tostring(state.offAtGlide and ("%.0f"):format(state.offAtGlide)), tostring(state.offAtRelease and ("%.0f"):format(state.offAtRelease))))
+	if not state.keyed then r:Fail("no turn key was seen") return end
+	if chase > 0 then
+		r:Verdict(state.glideDown, "the view started following with the key still down")
+		if state.offAtGlide then
+			r:Verdict(state.offAtGlide >= chase - 3 and state.offAtGlide <= chase + 30, ("it began at %.0f degrees off (wanted about %d)"):format(state.offAtGlide, chase))
+		end
+	else
+		r:Verdict(not state.glideDown, "Off: the view held till the key was let go")
+	end
+	r:Verdict(how == "back", "the view came back behind you (" .. tostring(how) .. ")")
+end
+
 -- Follow Turns' own, standing: no camera of ours has the view; the orbit's turn follow holds and glides (ns.GetTurnDebug).
 local function LiveAny(r)
 	local samples, state = {}, { keyed = false, peak = 0, glided = false }
@@ -186,7 +232,7 @@ ns.TestKit.Define({
 	title = "Follow Turns",
 	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still; the two cameras' own follow is proven",
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
-	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
+	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait", "followAnyChase", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
 	files = { "Camera/FollowTurns.lua", "Camera/Camera.lua", "Camera/CameraScripts.lua" },
 	context = function()
 		return ("followAnyAlways %s, runSwingBehind %s, walkSwingBehind %s, outsideCineCameras %s, cameraModes %s, loaded: FollowAnywhereOn %s"):format(
@@ -217,6 +263,12 @@ ns.TestKit.Define({
 		end },
 		{ key = "any", title = "Follow Turns: one real turn, standing", run = function(r)
 			LiveAny(r)
+		end },
+		{ key = "chase", title = "Follow while turning: one held turn at 45 degrees", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true) r:Set("followAnyChase", 45)
+			ns.FollowTurnsAsk()
+			LiveChase(r, 45)
 		end },
 		{ key = "run", title = "Auto-run Cam: one real turn", proven = "followturns qf2a5: held 34 deg, glided back", run = function(r)
 			Live(r, "run")

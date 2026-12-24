@@ -52,6 +52,22 @@ Check("cameras: the tab's switch off doesn't stop them", ns.FollowTurnsOn("run")
 db[TAB] = true
 db.followAnySpeed, db.followAnySteer, db.followAnyCorners = nil, nil, nil
 
+-- Follow while turning (followAnyChase): 0 is Off to start; a stale or odd number reads inside 5..180.
+Check("chase: Off (0) to start", ns.DEFAULTS.followAnyChase == 0)
+db.followAnyChase = nil
+Check("chase: unset is Off", ns.FollowTurnsChase() == 0)
+db.followAnyChase = 45
+Check("chase: 45 reads 45", ns.FollowTurnsChase() == 45)
+db.followAnyChase = 2
+Check("chase: 2 reads the least, 5", ns.FollowTurnsChase() == 5)
+db.followAnyChase = 500
+Check("chase: capped at 180", ns.FollowTurnsChase() == 180)
+db.followAnyChase = -10
+Check("chase: below 0 is Off", ns.FollowTurnsChase() == 0)
+db.followAnyChase = "x"
+Check("chase: junk is Off", ns.FollowTurnsChase() == 0)
+db.followAnyChase = nil
+
 -- Anywhere's numbers: real values (Wait in seconds, Speed in degrees per second; the glide's own numbers are for 40).
 db.followAnySpeed = 40
 Check("any speed: 1 at the default 40 deg/s", ns.FollowTurnsSpeed("any") == 1)

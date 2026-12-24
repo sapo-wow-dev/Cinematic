@@ -2487,6 +2487,7 @@ local TURN_SIZE_PER = 50
 local TURN_SIZE_BOOST_MAX = 1.5
 local TURN_SIZE_GENTLE = 0.5 -- small turns glide at down to half the normal speed
 local turnStarts, wasTurningAny = {}, false
+local turnChasing = false -- Follow while turning: the view is following with the key still down (till its glide ends)
 local TRAVEL_START_AFTER_TURN = 0.6 -- seconds of not turning before a travel camera starts
 local travelRecenter = false
 -- RP walk turn follow: when you turn, the camera keeps its direction instead
@@ -3993,10 +3994,18 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		if measured == 0 and math.abs(turnRate) < 1 then
 			turnRate = 0
 		end
-		if turning then
+		-- (Follow Turns' Follow while turning, FollowTurns.lua: once the view is that many degrees off, it
+		-- follows even with the key still down, and keeps on till the glide is done: one compare a frame.)
+		local chase = turning and travel == "any" and ns.FollowTurnsChase and ns.FollowTurnsChase() or 0
+		if chase > 0 and (turnChasing or math.abs(turnOffset) >= chase) then
+			turnChasing = true
+		else
+			chase = 0
+		end
+		if turning and chase == 0 then
 			turnGlide = 0 -- hold the view until the turn ends
 			lastTurnAt = now
-		elseif turnGlide == 0 and now - lastTurnAt < glideDelay then
+		elseif not turning and turnGlide == 0 and now - lastTurnAt < glideDelay then
 			-- Just stopped turning: hold a moment longer in case of more adjustments.
 		elseif math.abs(turnOffset) > TURN_FOLLOW_DONE or turnGlide ~= 0 then
 			-- Glide: lazily (proportional to how far off it is), capped, and with
@@ -4046,7 +4055,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		-- (-180..180) instead of piling up whole turns.
 		turnOffset = (turnOffset + 180) % 360 - 180
 		if turnRate == 0 and math.abs(turnOffset) <= TURN_FOLLOW_DONE and math.abs(turnGlide) < 2 then
-			turnOffset, turnGlide = 0, 0
+			turnOffset, turnGlide, turnChasing = 0, 0, false
 		elseif turnOffset ~= 0 or rate ~= 0 then
 			-- (Flipped: on the camera's yaw axis, "left" turns the view the same way
 			-- as turning your character right, so the offset maps on negated.)
@@ -4055,7 +4064,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	elseif turnOffset ~= 0 or turnRate ~= 0 then
 		-- Interrupted (stopped walking, steering with the mouse, combat): leave
 		-- the view where it is and hand back.
-		turnOffset, turnGlide, turnRate = 0, 0, 0
+		turnOffset, turnGlide, turnRate, turnChasing = 0, 0, 0, false
 		StopAxis(ns.yawAxis)
 	end
 	-- The game's own camera follow is off while the view is away from your

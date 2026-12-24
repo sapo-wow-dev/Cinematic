@@ -11,6 +11,7 @@ Code: Camera/FollowTurns.lua, Camera/Camera.lua (UpdateTurnFollow, OrbitQuiet, O
 | Q4 | Does the standalone hold and glide standing still, in the real game (CineMode off, Allow outside CineMode on)? | forever | YES: held 102 deg, glided back to 0 (qfc91, CineMode off, Allow outside on) | run 4 |
 | Q5 | Does the orbit wake with the key (no lost first frames), and sleep again after? | forever | YES: the first sample already -12.9 deg with the key; ended at 0.0 (qfc91) | run 4 |
 | Q6 | Does the status chip read Following / Idle / Auto-run Cam in charge in game? | forever | open: the Follow tab was not built when the step ran (lazy page); next time open the page first | run 4 |
+| Q7 | Follow while turning at 45 deg: does the view follow with the key still held, start near 45 deg off, and end behind you? | forever | YES: glide began with the key down (first sample with it 65 deg off, sampled every 0.2 s, so it began near 45), view back at 0.0 after (q8e2b) | run 13 |
 
 ## Plan tree
 Q4 yes -> done (confirm run is this run). Q4 no -> the log's gates line says which gate was shut; the orbit-awake and arming lines say if the engine part never ran.

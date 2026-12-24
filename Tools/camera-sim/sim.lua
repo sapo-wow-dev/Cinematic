@@ -1035,6 +1035,80 @@ FollowTurn("any row says no", "any", 90, { expectOff = true })
 FollowTurn("any tab off", "any", 90, { tabOff = true, expectOff = true })
 FollowTurn("any uturn slow key", "any", 180, { rate = 60 })
 
+-- Follow while turning (FollowTurns.lua, followAnyChase): the view follows with the key still down once it is
+-- `chase` degrees off, and keeps on to the end. Per frame while the key is down: the view's offset grows with
+-- your turn while it holds, and slows once it follows. Off (0), or a turn under the number, holds as always.
+local function FollowChase(label, deg, chase, opts)
+	opts = opts or {}
+	Scenario("follow chase " .. label, { maxTurn = 200, settle = 10, settings = function(db)
+		db.runOrbit, db.walkOrbit = false, false
+		db["tabOn:Shoulder Cam/page:followturns"] = true
+		db.followAnyAlways = true
+		db.followAnyWait, db.followAnySpeed = opts.wait or 0, 40
+		db.followAnyCorners = opts.corners == true
+		db.followAnyChase = chase
+		db.outsideCineCameras = true
+		db.idleOrbit, db.cozyOrbit = false, false
+	end }, function(T)
+		local W, me, cam = T.W, T.me, T.cam
+		W.Run(14)
+		local rate = opts.rate or 120
+		local offs, prev = {}, W.AfterTick
+		W.AfterTick = function() prev() offs[#offs + 1] = math.abs(WrapDeg(-cam.yaw)) end
+		local turns = opts.weave or { deg }
+		local first, last, peak = nil, nil, 0
+		for _, d in ipairs(turns) do
+			local k = d > 0 and "TurnLeft" or "TurnRight"
+			W.Key(k .. "Start")
+			local frames = math.floor(math.abs(d) / rate / W.TICK + 0.5)
+			for _ = 1, frames do
+				me.facing = me.facing + (d > 0 and 1 or -1) * rate * W.TICK
+				first = first or #offs + 1
+				W.Tick()
+			end
+			W.Key(k .. "Stop")
+			last = #offs
+			W.Run(0.25)
+		end
+		-- (the frame the view's growth falls short of your turn: it began to follow)
+		local began, beganAt
+		for i = first + 2, last do
+			if not opts.weave and offs[i] - offs[i - 1] < rate * W.TICK - 3 * W.TICK then began, beganAt = i, offs[i - 1] break end
+		end
+		local atRelease = offs[last]
+		W.Run(40)
+		local final = math.abs(WrapDeg(-cam.yaw))
+		for i = last, #offs do peak = math.max(peak, offs[i]) end
+		T.notes[#T.notes + 1] = ("chase %d: began %s at %.0f deg off; %.0f deg off at the key's release; ends %.2f off")
+			:format(chase, began and "yes" or "no", beganAt or -1, atRelease, final)
+		local netDeg = 0
+		for _, d in ipairs(turns) do netDeg = netDeg + d end
+		if chase <= 0 or (not opts.weave and math.abs(deg) < chase) then
+			T.Expect(not began, ("followed with the key down (at %.0f deg) though it should hold"):format(beganAt or -1))
+		elseif not opts.weave then
+			T.Expect(began, "never began to follow with the key down")
+			if began then
+				T.Expect(beganAt >= chase - 3 and beganAt <= chase + 30, ("began at %.0f deg off, wanted about %d"):format(beganAt, chase))
+				T.Expect(atRelease < math.abs(deg) - 2, ("%.0f deg off at the release: it did not follow"):format(atRelease))
+			end
+		end
+		T.Expect(math.abs(final) < 1.6, ("ended %.2f deg off"):format(final))
+		T.Expect(cam.yawRate == 0, "still turning at the end")
+		T.Expect(peak <= atRelease + 1.5, ("the view swung out to %.0f deg after the release (was %.0f)"):format(peak, atRelease))
+	end)
+end
+FollowChase("off 180", 180, 0)
+FollowChase("45 on 180", 180, 45)
+FollowChase("90 on 180", 180, 90)
+FollowChase("135 on 180", 180, 135)
+FollowChase("45 on 30 holds", 30, 45)
+FollowChase("15 on 90", 90, 15)
+FollowChase("45 on 180 right", -180, 45)
+FollowChase("45 on 180 slow key", 180, 45, { rate = 60 })
+FollowChase("45 on 180 corners", 180, 45, { corners = true })
+FollowChase("45 on 180 wait 5", 180, 45, { wait = 5 })
+FollowChase("45 weave", 40, 45, { weave = { 80, -20, 90, -30, 60 } })
+
 -- Follow Turns, the messy 180s (2026-12-23, "sometimes a 180 doesn't bring the camera round"): a list of events
 -- (a key turn, a wait, the mouse on the camera, auto-run off), then 30 s of hands off. Measures where the view
 -- ends (behind you is 0), how long after your last key it took, the longest stall (the view away from behind
