@@ -84,6 +84,7 @@ local walkedOff = false  -- moved (or WALK_OFF from there): going, whatever the 
 local leftIcon = false   -- the cursor has moved off it: going
 local restX, restY       -- where you stood as CAMPFIRE_REST was signaled (yards), or nil
 local restOut = false    -- CAMPFIRE_REST signaled, CAMPFIRE_LEFT not yet
+local satSignaled = false -- CAMPFIRE_SAT sent for this CAMPFIRE_REST (you got down another way)
 local blockedLogged, fadingLogged = false, false -- (logged once each, for /cine log)
 
 local function CursorPosition()
@@ -184,11 +185,17 @@ end
 -- Times you can't (or wouldn't) sit down by a fire: the button's off (and,
 -- with any = true, nothing listening for CAMPFIRE_REST either), or you're
 -- sitting, fighting, casting, mounted...
+-- Already down by the fire: sitting, lying or kneeling by our own tracking
+-- (any way you got down), or the Welcoming Campfire buff, which says so where
+-- our tracking missed it (an addon's emote, a reload while sat).
+local function Seated()
+	return (ns.IsResting and ns.IsResting()) or (ns.SeatedAtCampfire and ns.SeatedAtCampfire()) or false
+end
 local function CanSit(any)
 	if not (ButtonOn() or (any and ns.SignalWanted("CAMPFIRE_REST"))) then
 		return false
 	end
-	if (ns.IsSitting and ns.IsSitting()) or Casting() or InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) or ns.Flag(UnitIsDeadOrGhost("player"))
+	if Seated() or Casting() or InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) or ns.Flag(UnitIsDeadOrGhost("player"))
 		or ns.Flag(ns.OnTaxi()) or (IsMounted and ns.Flag(IsMounted()))
 		or (UnitInVehicle and ns.Flag(UnitInVehicle("player"))) then
 		return false
@@ -490,6 +497,13 @@ local function OnUpdate(_, elapsed)
 					tostring(ns.Flag(ns.OnTaxi())), tostring(UnitInVehicle and ns.Flag(UnitInVehicle("player")))))
 			end
 			lastSeen, dismissed, hoverSince = -math.huge, false, nil
+			-- (Down by the fire any other way, the card still up: it goes, as if
+			-- its own button had sat you. Once per CAMPFIRE_REST.)
+			if restOut and not satSignaled and Seated() then
+				satSignaled = true
+				ns.Log("campfire", "seated by the fire (not by the button): CAMPFIRE_SAT")
+				ns.Signal("CAMPFIRE_SAT")
+			end
 		elseif onFire and not ns.playerMoving and NearCenter(CursorPosition()) then
 			blockedLogged = false
 			-- (Once it's up, staying on the fire keeps it there without the wait.)
@@ -510,7 +524,7 @@ local function OnUpdate(_, elapsed)
 			-- wait, not after a click. Emote Vision's card and triggers hear it.)
 			if now - hoverSince >= HOVER and now >= restUntil and not dismissed and signaledFor ~= hoverSince then
 				signaledFor = hoverSince
-				restOut, restX, restY = true, PlayerPosition()
+				restOut, satSignaled, restX, restY = true, false, PlayerPosition()
 				ns.Signal("CAMPFIRE_REST", lastText)
 			end
 		else
