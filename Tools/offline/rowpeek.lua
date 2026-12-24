@@ -206,5 +206,23 @@ do
 	end
 end
 
+-- a row may paint itself: its hover callback is called with true on the mouse coming, false on leaving
+do
+	local log = {}
+	local row = CreateFrame("Frame", nil, UIParent)
+	row:Show()
+	ns.PeekRegisterRefs(row, function() return {} end, "hovercb", function(on) log[#log + 1] = on end)
+	local entry = ns.PeekEntryOf(row)
+	ns.PeekSet(entry)
+	Check("hover callback: true on coming", log[1], true)
+	ns.PeekSet(nil)
+	Check("hover callback: false on leaving", log[2], false)
+	ns.PeekSet(entry)
+	ns.PeekSet(entry)
+	Check("hover callback: once per coming", #log, 3)
+	ns.PeekForget(row)
+	Check("hover callback: false when the row is let go", log[4], false)
+end
+
 print(fails == 0 and "ALL PASS" or ("FAILS: " .. fails))
 os.exit(fails == 0 and 0 or 1)

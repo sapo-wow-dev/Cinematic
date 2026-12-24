@@ -20,6 +20,7 @@ local MAXROWS = 40 -- addons listed, the rest counted (the search narrows)
 local ROW_H = 44
 local GOLD = { 1, 0.82, 0, 1 }
 local CARD = { 0.14, 0.14, 0.13, 1 }
+local CARD_HOT = { 0.2, 0.18, 0.12, 1 } -- a row under the mouse (its frame is outlined on screen)
 local GROUP, GROUP_EDGE = { 0.08, 0.08, 0.085, 1 }, { 0.2, 0.2, 0.21, 0.9 } -- a grouped list's card
 local LINE = { 0.14, 0.14, 0.15, 1 } -- its hairline between rows
 local TILES = { { 0.48, 0.36, 0.77 }, { 0.24, 0.55, 0.76 }, { 0.76, 0.43, 0.24 }, { 0.29, 0.64, 0.42 },
@@ -162,7 +163,11 @@ function AP.StateOf(entry)
 	local state, sub
 	if kind == "suite" then state, sub = "suite", "Hand-made"
 	elseif kind == "new" then state, sub = "new", "Not added yet"
-	elseif kind == "nodata" then state, sub = "nodata", "Not read yet"
+	elseif kind == "nodata" then
+		-- no support of ours: frames the player added from a scan make it Working (by them), else No frames yet
+		local n = #AP.AddedOf(entry.name)
+		if n > 0 then state, sub = "ok", (n == 1 and "1 row" or (n .. " rows")) .. " · added by you"
+		else state, sub = "nodata", "No frames yet" end
 	elseif undecided > 0 then state, sub = "look", undecided == 1 and "1 conflict to pick" or (undecided .. " conflicts to pick")
 	else state, sub = "ok", rows == 0 and "Supported" or (rows == 1 and "1 row" or (rows .. " rows")) end
 	if not entry.loaded then
@@ -283,7 +288,8 @@ end
 
 -- State kept for the session --------------------------------------------------------------
 local S = { view = "home", addon = nil, tab = "Frames", where = "loaded", status = "all", q = "", lab = false,
-	chosen = false, open = {} } -- (open: the suites unfolded on the home list)
+	chosen = false, open = {}, -- (open: the suites unfolded on the home list)
+	scanned = {}, scanSeen = {}, scanPrimed = false, scanFlash = {} } -- (a scan of an addon's frames: asked, seen, arrived)
 AP.state = S
 
 -- Screens ---------------------------------------------------------------------------------
@@ -461,6 +467,7 @@ local function Busy(parent, width)
 	AlphaAnim(b.pulse, 1, 0.25, 0.6)
 	function b:Run(text)
 		self.running = true
+		self.dot:SetShown(true) -- (Rest("") hides it: the pulse shows only while it runs)
 		self.dot:Set("ok")
 		self.text:SetText(text or "")
 		self.text:SetTextColor(0.44, 0.81, 0.54)
@@ -617,73 +624,6 @@ local function BuildHome(v)
 		v.Refresh()
 	end)
 	v.link:SetPoint("TOP", v, "TOP", 0, -236)
-	-- The older parts, a dev tools list under the list: each opens by its name, "< Addons" brings back.
-	v.moreHead = Text(v, "GameFontDisable", "Dev tools", "TOPLEFT", 4, 0)
-	v.moreCard = CreateFrame("Frame", nil, v)
-	v.moreCard:SetSize(W - 40, #MORE * 32 + 4)
-	Round(v.moreCard, GROUP, GROUP_EDGE, 6)
-	-- Check all (the Lab, dev copy): every supported addon that is loaded, learned again one after another
-	-- and compared with our hand-written support; its row counts "3 of 9" beside a pulsing dot.
-	local function CheckAll()
-		local SL = ns.SupportLab
-		if not SL or v.checking then return end
-		local list = SL.RebuildList()
-		local i = 0
-		v.checking = true
-		local function Step()
-			i = i + 1
-			if i > #list then
-				v.checking = false
-				v.checkDone = true -- (its word stays till the page is left)
-				v.checkBusy:Rest("Done", "ok")
-				v.Refresh()
-				return
-			end
-			v.checkBusy:Run(("%d of %d"):format(i, #list))
-			SL.Rebuild(list[i], function() C_Timer.After(0.2, Step) end)
-		end
-		Step()
-	end
-	-- (key, label, what it does; dev: only with the Lab) the older parts, then the Lab's two. The whole
-	-- card is the dev copy's.
-	local TOOLS = {}
-	for _, part in ipairs(MORE) do
-		TOOLS[#TOOLS + 1] = { key = part[1], label = part[2], go = function() AP.OpenPart(part[1]) end }
-	end
-	TOOLS[#TOOLS + 1] = { key = "lab", label = "Lab", dev = true, go = function() S.lab = not S.lab v.Refresh() end }
-	TOOLS[#TOOLS + 1] = { key = "all", label = "Check all", dev = true, go = CheckAll }
-	v.tools = TOOLS
-	v.more = {}
-	for i, tool in ipairs(TOOLS) do
-		local b = CreateFrame("Button", nil, v.moreCard)
-		b:SetSize(W - 44, 32)
-		b.hl = b:CreateTexture(nil, "BACKGROUND")
-		b.hl:SetAllPoints()
-		b.hl:SetColorTexture(1, 1, 1, 0.06)
-		b.hl:Hide()
-		b.line = b:CreateTexture(nil, "ARTWORK")
-		b.line:SetPoint("TOPLEFT", b, "TOPLEFT", 8, 0)
-		b.line:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, 0)
-		b.line:SetHeight(1)
-		b.line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
-		Text(b, "GameFontHighlight", tool.label, "LEFT", 12, 0, "LEFT")
-		if tool.dev then
-			-- a dev row: no arrow; its word on the right (Lab: On or Off; Check all: its count)
-			b.right = Text(b, "GameFontDisable", nil, "RIGHT", -12, 0, "RIGHT")
-		else
-			Text(b, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT"):SetTextColor(0.55, 0.55, 0.52)
-		end
-		b.tool = tool
-		b:SetScript("OnClick", function() tool.go() end)
-		b:SetScript("OnEnter", function(self) self.hl:Show() end)
-		b:SetScript("OnLeave", function(self) self.hl:Hide() end)
-		v.more[i] = b
-		if tool.key == "all" then
-			v.checkBusy = Busy(b, 110)
-			v.checkBusy:SetPoint("RIGHT", b, "RIGHT", -12, 0)
-		end
-	end
-
 	function v.Refresh()
 		local entries = EntriesNow()
 		if not S.chosen and #entries > 0 then
@@ -763,13 +703,82 @@ local function BuildHome(v)
 			v.listCard:SetHeight(n * ROW_H + 4)
 			y = top + n * ROW_H + 4
 		end
-		v.moreHead:ClearAllPoints()
-		v.moreHead:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -(y + 14))
-		v.moreCard:ClearAllPoints()
-		v.moreCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(y + 32))
-		-- the rows shown: none for players (Find frames is the button up top; Links and Conflicts are
-		-- sections of an addon). The dev copy: the older parts, the Lab, and Check all (once the Lab is
-		-- on and some supported addon is loaded)
+		return y + 20
+	end
+end
+
+-- Dev tools (the dev copy only: the Dev hub's Addon Support Tools page, Dev/AddonToolsPage.lua): the older parts
+-- of the Addons page, the Lab's switch, and Check all. A part opens by its name; its "< Dev tools" button brings back.
+function AP.BuildTools(parent, width)
+	local v = CreateFrame("Frame", nil, parent)
+	v:SetSize(width, 10)
+	v.moreCard = CreateFrame("Frame", nil, v)
+	v.moreCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, 0)
+	v.moreCard:SetSize(width, #MORE * 32 + 4)
+	Round(v.moreCard, GROUP, GROUP_EDGE, 6)
+	-- Check all (the Lab, dev copy): every supported addon that is loaded, learned again one after another
+	-- and compared with our hand-written support; its row counts "3 of 9" beside a pulsing dot.
+	local function CheckAll()
+		local SL = ns.SupportLab
+		if not SL or v.checking then return end
+		local list = SL.RebuildList()
+		local i = 0
+		v.checking = true
+		local function Step()
+			i = i + 1
+			if i > #list then
+				v.checking = false
+				v.checkDone = true -- (its word stays till the page is left)
+				v.checkBusy:Rest("Done", "ok")
+				v.Refresh()
+				return
+			end
+			v.checkBusy:Run(("%d of %d"):format(i, #list))
+			SL.Rebuild(list[i], function() C_Timer.After(0.2, Step) end)
+		end
+		Step()
+	end
+	-- (key, label, what it does; dev: only with the Lab) the older parts, then the Lab's two.
+	local TOOLS = {}
+	for _, part in ipairs(MORE) do
+		TOOLS[#TOOLS + 1] = { key = part[1], label = part[2], go = function() AP.OpenPart(part[1], "Addon Support Tools") end }
+	end
+	TOOLS[#TOOLS + 1] = { key = "lab", label = "Lab", dev = true, go = function() S.lab = not S.lab v.Refresh() end }
+	TOOLS[#TOOLS + 1] = { key = "all", label = "Check all", dev = true, go = CheckAll }
+	v.tools = TOOLS
+	v.more = {}
+	for i, tool in ipairs(TOOLS) do
+		local b = CreateFrame("Button", nil, v.moreCard)
+		b:SetSize(width - 4, 32)
+		b.hl = b:CreateTexture(nil, "BACKGROUND")
+		b.hl:SetAllPoints()
+		b.hl:SetColorTexture(1, 1, 1, 0.06)
+		b.hl:Hide()
+		b.line = b:CreateTexture(nil, "ARTWORK")
+		b.line:SetPoint("TOPLEFT", b, "TOPLEFT", 8, 0)
+		b.line:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, 0)
+		b.line:SetHeight(1)
+		b.line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
+		Text(b, "GameFontHighlight", tool.label, "LEFT", 12, 0, "LEFT")
+		if tool.dev then
+			-- a dev row: no arrow; its word on the right (Lab: On or Off; Check all: its count)
+			b.right = Text(b, "GameFontDisable", nil, "RIGHT", -12, 0, "RIGHT")
+		else
+			Text(b, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT"):SetTextColor(0.55, 0.55, 0.52)
+		end
+		b.tool = tool
+		b:SetScript("OnClick", function() tool.go() end)
+		b:SetScript("OnEnter", function(self) self.hl:Show() end)
+		b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+		v.more[i] = b
+		if tool.key == "all" then
+			v.checkBusy = Busy(b, 110)
+			v.checkBusy:SetPoint("RIGHT", b, "RIGHT", -12, 0)
+		end
+	end
+
+	-- the rows shown: the older parts; the Lab's switch; Check all once the Lab is on and some supported addon is loaded
+	function v.Refresh()
 		local SL = ns.SupportLab
 		local count = 0
 		for _, b in ipairs(v.more) do
@@ -789,12 +798,13 @@ local function BuildHome(v)
 			b:SetShown(on)
 		end
 		v.toolsShown = count
-		v.moreHead:SetShown(count > 0)
 		v.moreCard:SetShown(count > 0)
 		v.moreCard:SetHeight(count * 32 + 4)
-		if count == 0 then return y + 20 end
-		return y + 32 + count * 32 + 4 + 20
+		v:SetHeight(count * 32 + 4)
+		return count * 32 + 4
 	end
+	AP.toolsView = v -- (the test reads its parts)
+	return v
 end
 
 -- Find frames: other addons' frames Cinematic doesn't fade yet --------------------------------------
@@ -837,6 +847,44 @@ function AP.FoundList()
 			label = unnamed and ("Its unnamed frames (%d)"):format(known.count or 0) or name,
 			guess = ns.RowLabel and ns.RowLabel(known.follow) or "Own row" }
 		if not added then out.toAdd = out.toAdd + 1 end
+	end
+	return out
+end
+
+-- Frames the player added to an addon we have no support for (Scan its frames): their names, in order.
+function AP.AddedOf(addon)
+	local out = {}
+	local db = ns.GetDB and ns.GetDB()
+	local maps = db and type(db.frameMaps) == "table" and db.frameMaps[addon]
+	if type(maps) == "table" and db.extraFrames then
+		for name in pairs(maps) do
+			if db.extraFrames[name] then out[#out + 1] = name end
+		end
+	end
+	table.sort(out, function(a, b) return NameKey(a) < NameKey(b) end)
+	return out
+end
+
+-- What a scan found for one addon and the player has not added: { rows = { { name, guess, follow } },
+-- skipped = how many unnamed frames it made (nothing to save them by) }.
+function AP.ScanOf(addon)
+	local out = { rows = {}, skipped = 0 }
+	local db = ns.GetDB and ns.GetDB()
+	if not (db and db.foundFrames and db.extraFrames) then return out end
+	local names = {}
+	for name, known in pairs(db.foundFrames) do
+		if known.addon == addon and not known.dismissed and not db.extraFrames[name] then
+			if ns.UNNAMED_PREFIX and name:sub(1, #ns.UNNAMED_PREFIX) == ns.UNNAMED_PREFIX then
+				out.skipped = out.skipped + 1
+			else
+				names[#names + 1] = name
+			end
+		end
+	end
+	table.sort(names, function(a, b) return NameKey(a) < NameKey(b) end)
+	for _, name in ipairs(names) do
+		local follow = db.foundFrames[name].follow
+		out.rows[#out.rows + 1] = { name = name, follow = follow, guess = ns.RowLabel and ns.RowLabel(follow) or "Own row" }
 	end
 	return out
 end
@@ -1175,6 +1223,70 @@ local function GridRowOf(parent, known)
 	return row
 end
 
+-- The same row for a frame the player added from a scan: its Always tick and the dropdowns, by the key
+-- "extra:<frame>" (the Custom frames list's: a change here is a change there).
+local extraGrid = {}
+local function ExtraRowOf(parent, name)
+	local row = extraGrid[name]
+	if row then
+		row.hit:SetParent(parent)
+		row.remove:SetParent(parent)
+		row.label:SetParent(parent)
+		row.grid:SetParent(parent)
+		return row
+	end
+	row = {}
+	-- the row's hit area (name and grid): a soft gold wash under the mouse, and the frame outlined and kept up
+	-- on screen (RowPeek.lua, as the Scan frames and Conflicts pages' rows). Made first: it sits under the row.
+	row.hit = CreateFrame("Frame", nil, parent)
+	row.hit.hl = row.hit:CreateTexture(nil, "BACKGROUND")
+	row.hit.hl:SetAllPoints()
+	row.hit.hl:SetColorTexture(1, 0.82, 0, 0.08)
+	row.hit.hl:Hide()
+	row.hit:Hide()
+	if ns.PeekRegisterRefs then
+		ns.PeekRegisterRefs(row.hit, function()
+			local frame = _G[name]
+			return frame and { { frame = frame, look = "on", keep = true } } or {}
+		end, "addons-added", function(on) row.hit.hl:SetShown(on) row.hit.hot = on end)
+	end
+	row.label = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	row.label:SetWidth(LABEL_W - 18)
+	row.label:SetJustifyH("LEFT")
+	row.label:SetWordWrap(false)
+	local item = "extra:" .. name
+	local function Key() return item end
+	local function SetKept(value) ns.SetFrameKept(name, value) end
+	local columns = { { ns.L and ns.L["Always"] or "Always" } }
+	for c = 2, #(ns.FRAME_COLUMNS or columns) do columns[c] = ns.FRAME_COLUMNS[c] end
+	local parts = ns.ListRowParts(Key, columns, nil, SetKept)
+	row.grid = ns.GridRow(ns.GRID_KIT, parent, LABEL_W, { edit = true }, {
+		band = 1, dot = true,
+		always = { isOn = function() local db = ns.GetDB() return db and db.ignoredFrames and db.ignoredFrames[name] and true or false end,
+			set = SetKept, tip = "Keeps this frame shown the whole time in CineMode." },
+		menus = parts.menus,
+		rule = { key = Key, label = function() return name end, grid = parts.grid, words = parts.words, apply = parts.apply },
+		cells = function() return "full" end,
+	})
+	-- Remove: takes the frame off this addon (its saved row and its Custom frames entry both)
+	row.remove = Button(parent, "X", 22, 20, false, function()
+		local a = S.addon
+		if a and ns.FrameMapRemove then ns.FrameMapRemove(a, name) end
+		if AP.refreshExtras then AP.refreshExtras() end
+		AP.Redraw()
+	end)
+	row.remove:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Remove")
+		GameTooltip:Show()
+	end)
+	row.remove:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	row.remove:Hide()
+	extraGrid[name] = row
+	AP.extraRows = extraGrid -- (for the test)
+	return row
+end
+
 local function BuildDetail(v)
 	-- (a module's back goes to its suite, named on the button; everything else goes to the list)
 	v.back = Button(v, "< Addons", 130, 22, false, function()
@@ -1182,6 +1294,19 @@ local function BuildDetail(v)
 		if parent then AP.Open(parent) else AP.Home() end
 	end)
 	v.back:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -4)
+	-- Scan its frames (an addon we have no support for): top right on the title line, as Find frames is on
+	-- the home. Smart Find's look, for this addon: it keeps watching a while for windows opened after.
+	v.scanBtn = Button(v, "Scan its frames", 140, 24, true, function()
+		local a = S.addon
+		if ns.SmartFindLeft and ns.SmartFindLeft() then
+			ns.StopSmartFind()
+		elseif a and ns.StartSmartFind then
+			S.scanned[a], S.scanSeen, S.scanPrimed = true, {}, false
+			ns.StartSmartFind(function() AP.Redraw() end)
+		end
+	end)
+	v.scanBtn:SetPoint("TOPRIGHT", v, "TOPRIGHT", -42, -48)
+	v.scanBtn:Hide()
 	-- a suite's module cards (three across), made as needed
 	v.cards = {}
 	local function Card(i)
@@ -1226,6 +1351,19 @@ local function BuildDetail(v)
 	v.body:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -142)
 	-- (the grid's headings sit at the body's top; its rows start 28 under it)
 	v.body:SetSize(W - 40, 10)
+	v.scanBusy = Busy(v.body, 420) -- (what a scan is doing, a line under the title while it runs)
+	v.scanBusy:Hide()
+	-- Add all: small, over the Add column (on the Found heading's line); shown while two or more wait
+	v.addAll = Button(v.body, "Add all", 62, 22, true, function()
+		local a = S.addon
+		if not a then return end
+		for _, f in ipairs(AP.ScanOf(a).rows) do
+			if ns.FrameMapAccept(a, f.name, f.follow) then S.scanFlash[f.name] = true end
+		end
+		if AP.refreshExtras then AP.refreshExtras() end
+		AP.Redraw()
+	end)
+	v.addAll:Hide()
 	v.pool = {} -- text lines and buttons of the tab bodies, hidden each refresh
 	v.used = 0
 	local function Next(kind)
@@ -1272,6 +1410,9 @@ local function BuildDetail(v)
 		end
 		for _, row in pairs(gridRows) do row.label:Hide() row.grid:Hide() end
 		for _, c in ipairs(v.cards) do c:Hide() end
+		for _, row in pairs(extraGrid) do row.label:Hide() row.grid:Hide() row.remove:Hide() row.hit:Hide() end
+		v.addAll:Hide()
+		v.scanBusy:Hide()
 		v.gridCard:Hide()
 		v.used = 0
 	end
@@ -1321,6 +1462,9 @@ local function BuildDetail(v)
 		item.name:SetText(name)
 		item.sub:SetText(sub or "")
 		for i = 1, 3 do item.b[i]:Hide() end
+		-- (a pooled card may have been a found frame's: let go of its hover, and its wash)
+		if ns.PeekForget then ns.PeekForget(item.frame) end
+		Round(item.frame, CARD, CARD, 10)
 		item.frame:Show()
 		return item
 	end
@@ -1351,6 +1495,15 @@ local function BuildDetail(v)
 		v.heads:ClearAllPoints()
 		v.heads:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
 		v.heads:Hide()
+		-- Scan its frames: only for an addon we have no support for (one that is on)
+		local scannable = kind == "nodata" and state ~= "off"
+		v.scanBtn:SetShown(scannable)
+		if scannable then
+			local running = ns.SmartFindLeft and ns.SmartFindLeft()
+			local have = #AP.AddedOf(a) + #AP.ScanOf(a).rows
+			v.scanBtn:SetLabel(running and "Stop" or ((have > 0 or S.scanned[a]) and "Scan again" or "Scan its frames"))
+			v.scanBtn:Action(not running and have == 0)
+		end
 		Reset()
 		local y = 0
 		if has.Modules then -- a suite: its modules as cards, three across (named without the suite's name)
@@ -1386,9 +1539,93 @@ local function BuildDetail(v)
 					if ns.SupportLab then ns.SupportLab.SetMode("add") ns.SupportLab.Open(a) end
 				end)
 				y = y0 + 160
-			elseif state == "nodata" then
-				Line("Not read yet", y0 + 60)
-				y = y0 + 100
+			elseif kind == "nodata" then
+				-- no support of ours: Scan its frames (top right) finds its frames, each with Add; what was
+				-- added is the same grid as a supported addon's
+				local mine, scan = AP.AddedOf(a), AP.ScanOf(a)
+				local left = ns.SmartFindLeft and ns.SmartFindLeft()
+				if #mine > 0 then
+					v.heads:Show()
+					y = y0 + 28
+					for _, name in ipairs(mine) do
+						local row = ExtraRowOf(v.body, name)
+						AP.firstGrid = AP.firstGrid or row.grid
+						row.label:SetText(name:sub(1, #a) == a and AP.ShortName(a, name) or name)
+						row.label:ClearAllPoints()
+						row.label:SetPoint("TOPLEFT", v.body, "TOPLEFT", 8, -y - 5)
+						row.label:Show()
+						row.grid:ClearAllPoints()
+						row.grid:SetPoint("TOPLEFT", v.body, "TOPLEFT", LABEL_W, -y)
+						row.grid:Show()
+						if row.grid.Refresh then row.grid:Refresh() end
+						row.remove:ClearAllPoints()
+						row.remove:SetPoint("TOPLEFT", v.body, "TOPLEFT", LABEL_W + row.grid:GetWidth() + 6, -y - 1)
+						row.remove:Show()
+						row.hit:ClearAllPoints()
+						row.hit:SetPoint("TOPLEFT", v.body, "TOPLEFT", 0, -y)
+						row.hit:SetSize(LABEL_W + row.grid:GetWidth(), 26)
+						row.hit:Show()
+						y = y + 26
+					end
+					v.gridCard:ClearAllPoints()
+					v.gridCard:SetPoint("TOPLEFT", v.body, "TOPLEFT", 0, 4 - y0)
+					v.gridCard:SetSize(math.max(W - 40, LABEL_W + (AP.firstGrid and AP.firstGrid:GetWidth() or 0) + 34), y - y0 + 8)
+					v.gridCard:Show()
+					y = y + 14
+				end
+				if left then
+					v.scanBusy:ClearAllPoints()
+					v.scanBusy:SetPoint("TOPLEFT", v.body, "TOPLEFT", 4, -(y + 2))
+					v.scanBusy:Run(("Watching · open its windows · %d found"):format(#scan.rows))
+					v.scanBusy:Show()
+					y = y + 28
+				end
+				if #scan.rows > 0 then
+					y = Head("Found", y + (#mine > 0 and 4 or 0))
+					-- Add all: over the Add column, on the heading's line
+					v.addAll:ClearAllPoints()
+					v.addAll:SetPoint("TOPLEFT", v.body, "TOPLEFT", W - 40 - 10 - 62, -(y - 22))
+					v.addAll:SetShown(#scan.rows > 1)
+					for _, f in ipairs(scan.rows) do
+						local item = CardRow(y, f.name, f.guess)
+						-- the mouse on it: the row lights, its frame is outlined where it is (blue: not added yet)
+						item.peekName = f.name
+						if not item.peekRefs then
+							item.peekRefs = function()
+								local frame = _G[item.peekName]
+								return frame and { { frame = frame, look = "off" } } or {}
+							end
+							item.peekHover = function(on)
+								item.frame.hot = on
+								Round(item.frame, on and CARD_HOT or CARD, on and CARD_HOT or CARD, 10)
+							end
+						end
+						if ns.PeekRegisterRefs then ns.PeekRegisterRefs(item.frame, item.peekRefs, "addons-found", item.peekHover) end
+						local b = item.b[3]
+						b:SetLabel("Add")
+						b:Paint(false, false)
+						b:SetScript("OnClick", function()
+							if ns.FrameMapAccept(a, f.name, f.follow) then
+								S.scanFlash[f.name] = true
+								if AP.refreshExtras then AP.refreshExtras() end
+								AP.Redraw()
+							end
+						end)
+						b:Show()
+						-- a row that comes while it watches eases in with a gold wash
+						if S.scanPrimed and not S.scanSeen[f.name] then
+							FadeIn(item.frame)
+							Flash(item.frame, GOLD)
+						end
+						S.scanSeen[f.name] = true
+						y = y + 46
+					end
+				elseif #mine == 0 and not left then
+					Line(S.scanned[a] and "Found nothing" or "No frames yet", y0 + 60)
+					y = y0 + 100
+				end
+				if scan.skipped > 0 then y = Head(("%d skipped: no name"):format(scan.skipped), y + 4) end
+				S.scanPrimed = true
 			else
 				if #knowns > 0 then v.heads:Show() y = y0 + 28 end
 				for _, known in ipairs(knowns) do
@@ -1540,6 +1777,7 @@ local function Redraw()
 end
 
 function AP.Open(addon, tab)
+	if S.addon ~= addon then S.scanSeen, S.scanPrimed = {}, false end
 	S.view, S.addon, S.tab = "detail", addon, tab or "Frames"
 	Redraw()
 end
@@ -1568,7 +1806,9 @@ function AP.RedrawFind()
 end
 
 -- An older part of the Addons page, by its name (the page's other tiles: no line in the list).
-function AP.OpenPart(name)
+-- from: the page it was opened from (the Dev hub's tools page), which the part's back button goes back to.
+function AP.OpenPart(name, from)
+	AP.partFrom = from
 	if name == "Addon Find Frames" then return AP.OpenFind() end
 	if ns.ShowHubPage then ns.ShowHubPage(name) end
 end

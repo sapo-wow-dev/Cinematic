@@ -256,10 +256,7 @@ ns.TestKit.Define({
 				r:Verdict(H.chips[1]:IsShown() == (states >= 2),
 					"the status chips show only with two states: " .. states .. " states, chips " .. tostring(H.chips[1]:IsShown()))
 				r:Verdict(H.offRow == nil, "no Off row: the Loaded / Off / All switch does it")
-				local last = H.listCard:IsShown() and H.listCard or nil
-				r:Verdict(last == nil or not H.moreCard:IsShown() or (H.moreCard:GetTop() or 0) < (last:GetBottom() or 1e9),
-					"the dev tools card sits under the list")
-				r:Verdict(H.toolsShown == (SL and 7 or 0), "the dev tools card has its rows: " .. tostring(H.toolsShown))
+				r:Verdict(H.moreCard == nil and H.moreHead == nil, "no dev tools card under the list: it is the Dev hub's page")
 			end
 			r:Log("addons page: " .. #res.rows .. " loaded of " .. #entries .. " installed")
 			local pickOf = {}
@@ -335,6 +332,96 @@ ns.TestKit.Define({
 			r:Shot("addons page list, a suite and an unread one", { behind = AP.Panel() })
 			Detail("ElvUI", "Frames", "suite")
 			Detail("SomeUnreadAddon", "Frames", "nodata")
+			-- Scan its frames (an addon with no support, a stand-in): the button at the top right, what a scan finds
+			-- with Add and Add all, then the grid of what was added. Three test frames named after it, noted as a
+			-- scan would note them (the real scan's finding is the Find frames steps').
+			do
+				local D = AP.detailView
+				r:Verdict(D.scanBtn:IsShown() and D.scanBtn.text:GetText() == "Scan its frames", "an unread addon has Scan its frames at the top")
+				local db = ns.GetDB()
+				local names = { "SomeUnreadAddonScanA", "SomeUnreadAddonScanB", "SomeUnreadAddonScanC" }
+				for _, name in ipairs(names) do
+					local f = _G[name] or CreateFrame("Frame", name, UIParent)
+					f:SetSize(40, 40)
+					if f:GetNumPoints() == 0 then f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
+					f:Show()
+					-- (byName: a real scan keeps a frame that draws nothing only if it was found by name; these draw nothing)
+					db.foundFrames[name] = { addon = "SomeUnreadAddon", byName = true }
+				end
+				AP.Redraw()
+				r:Sleep(0.4)
+				r:Verdict(#AP.ScanOf("SomeUnreadAddon").rows == 3 and D.scanBtn.text:GetText() == "Scan again", "a scan's three frames are listed, the button reads Scan again")
+				r:Shot("addons page scan found", { behind = AP.Panel() })
+				-- (Scan: Stop while it watches, then done)
+				D.scanBtn:Click()
+				r:Sleep(0.5)
+				r:Verdict(ns.SmartFindLeft() ~= nil and D.scanBtn.text:GetText() == "Stop" and D.scanBusy:IsShown(), "pressing Scan watches: the button reads Stop, a line says so")
+				r:Shot("addons page scan watching", { behind = AP.Panel() })
+				D.scanBtn:Click()
+				r:Sleep(0.4)
+				r:Verdict(ns.SmartFindLeft() == nil and not D.scanBusy:IsShown(), "Stop ends the watch")
+				local function Pooled(kind, has)
+					for _, item in ipairs(D.pool) do
+						if item.kind == kind then
+							local shown = (item.frame or item.btn):IsShown()
+							if shown and has(item) then return item end
+						end
+					end
+				end
+				local one = Pooled("row", function(item) return item.b[3]:IsShown() and item.b[3].text:GetText() == "Add" end)
+				-- the mouse on a found row (set by hand: a test can't hover a settings row): the row lights, its frame is
+				-- outlined, and nothing is kept up (it is not ours until added); the mouse leaving puts it back
+				local fe = one and ns.PeekEntryOf and ns.PeekEntryOf(one.frame)
+				if fe then
+					ns.PeekSet(fe)
+					r:Verdict(one.frame.hot == true and ns.PeekOutline(1) ~= nil and ns.peekFrames == nil, "a found row lights and outlines its frame, keeps none up")
+					ns.PeekSet(nil)
+					r:Verdict(one.frame.hot == false and ns.peekFrames == nil, "the mouse leaving puts the row back")
+				else
+					r:Verdict(false, "a found row is registered for the hover reveal")
+				end
+				local allBtn = D.addAll
+				r:Verdict(allBtn:IsShown() and allBtn.text:GetText() == "Add all" and allBtn:GetTop() > one.frame:GetTop(),
+					"Add all is a small button above the Add column")
+				if one then one.b[3]:Click() end
+				r:Sleep(0.4)
+				r:Verdict(#AP.AddedOf("SomeUnreadAddon") == 1 and (AP.StateOf({ name = "SomeUnreadAddon", loaded = true })) == "ok",
+					"Add adds one frame: the addon is Working, added by you")
+				local all = D.addAll:IsShown() and D.addAll or nil
+				r:Verdict(all ~= nil, "Add all shows while two or more wait")
+				-- the mouse on an added row: its frame is kept up (ours now), the row lights
+				local ar = AP.extraRows and AP.extraRows[names[1]]
+				local ae = ar and ns.PeekEntryOf(ar.hit)
+				if ae then
+					ns.PeekSet(ae)
+					r:Verdict(ar.hit.hot == true and ns.peekFrames ~= nil and ns.peekFrames[names[1]] == true, "an added row lights and keeps its frame up")
+					ns.PeekSet(nil)
+					r:Verdict(ar.hit.hot == false and ns.peekFrames == nil, "the mouse leaving lets it go")
+				else
+					r:Verdict(false, "an added row is registered for the hover reveal")
+				end
+				r:Shot("addons page scan one added", { behind = AP.Panel() })
+				if all then all:Click() end
+				r:Sleep(0.5)
+				r:Verdict(#AP.AddedOf("SomeUnreadAddon") == 3 and #AP.ScanOf("SomeUnreadAddon").rows == 0, "Add all adds the rest")
+				r:Shot("addons page scan all added", { behind = AP.Panel() })
+				-- Remove on one added row takes just that frame off
+				local rr = AP.extraRows and AP.extraRows[names[1]]
+				r:Verdict(rr ~= nil and rr.remove:IsShown(), "each added row has a Remove button")
+				if rr then rr.remove:Click() end
+				r:Sleep(0.4)
+				r:Verdict(#AP.AddedOf("SomeUnreadAddon") == 2 and not ns.FrameMapAccepted("SomeUnreadAddon", names[1])
+					and not (rr and rr.grid:IsShown()), "Remove takes that frame off: two rows are left")
+				r:Shot("addons page scan one removed", { behind = AP.Panel() })
+				for _, name in ipairs(names) do
+					ns.FrameMapRemove("SomeUnreadAddon", name)
+					db.foundFrames[name] = nil
+					if _G[name] then _G[name]:Hide() end
+				end
+				AP.Redraw()
+				r:Sleep(0.3)
+				r:Verdict(#AP.AddedOf("SomeUnreadAddon") == 0 and D.scanBtn.text:GetText() == "Scan again", "taken off again (the test's own frames)")
+			end
 			-- a suite with modules (a stand-in list): one row folded, its modules under it unfolded, its page
 			-- of module cards, a module's page with the suite on its back button
 			SL.entriesOverride = { { name = "ElvUI", loaded = true }, { name = "ElvUIBags", loaded = true, parent = "ElvUI" },
@@ -408,44 +495,8 @@ ns.TestKit.Define({
 			local H = AP.homeView
 			r:Verdict(H.findBtn:IsShown() and H.findBtn.text:GetText() == "Find frames", "one Find frames button on the title line")
 			r:Verdict(H.lab == nil and H.all == nil and H.offRow == nil, "no Lab, Rebuild or Off row on the home")
-			local want = SL and 7 or 0 -- the six older parts and the Lab's row, dev copy only
-			r:Verdict(H.toolsShown == want and H.moreCard:IsShown() == (want > 0),
-				"the dev tools card has " .. want .. " rows: " .. tostring(H.toolsShown))
 			r:Shot("addons home, Find frames button", { behind = AP.Panel() })
-			-- the Lab's two rows (dev copy): Lab turns Check all on; Check all counts while it runs
-			local labRow, allRow
-			for _, b in ipairs(H.more) do
-				if b.tool.key == "lab" then labRow = b elseif b.tool.key == "all" then allRow = b end
-			end
-			if labRow then
-				labRow:Click()
-				r:Sleep(0.3)
-				r:Verdict(AP.state.lab == true and labRow.right:GetText() == "On", "Lab row: On")
-				local many = #SL.RebuildList() > 0
-				r:Verdict(allRow:IsShown() == many, "Check all shows with the Lab on and a supported addon loaded: " .. tostring(many))
-				r:Shot("addons home, Lab on", { behind = AP.Panel() })
-				if many then
-					allRow:Click()
-					Wait(r, function() return H.checking == true end, 5)
-					r:Sleep(0.5)
-					r:Verdict(H.checkBusy.running and (H.checkBusy.text:GetText() or ""):find(" of ") ~= nil,
-						"Check all pulses and counts: " .. tostring(H.checkBusy.text:GetText()))
-					ScrollTo(allRow)
-					r:Sleep(0.2)
-					r:Shot("addons home, Check all running", { behind = AP.Panel() })
-					Wait(r, function() return not H.checking end, 180)
-					r:Verdict(not H.checking and not H.checkBusy.running and H.checkBusy.text:GetText() == "Done",
-						"Check all ends on Done: " .. tostring(H.checkBusy.text:GetText()))
-					ScrollTo(allRow)
-					r:Sleep(0.2)
-					r:Shot("addons home, Check all done", { behind = AP.Panel() })
-				end
-				AP.state.lab = false
-				AP.Home()
-				r:Sleep(0.2)
-			end
-			-- the view; the home is scrolled down to the Tools card, as a player's is when they click it
-			if allRow then ScrollTo(allRow) r:Sleep(0.2) end
+			-- the view
 			ScrollTo(H.findBtn)
 			H.findBtn:Click()
 			r:Sleep(0.6)
@@ -548,6 +599,61 @@ ns.TestKit.Define({
 			AP.Home()
 			r:Sleep(0.3)
 			r:Verdict(AP.state.view == "home", "< Addons goes home")
+		end },
+		-- The dev tools were a card under the Addons list; now the Dev hub's Addon Support Tools page (2026-12-24): the
+		-- older parts (each comes back to this page), the Lab's switch, Check all.
+		{ key = "tools", title = "the Dev hub's Addon Support Tools page: parts, Lab, Check all", run = function(r)
+			local AP = ns.AddonsPage
+			ns.OpenOptions("Addon Support Tools")
+			Wait(r, function() return AP.toolsView ~= nil and AP.toolsView:IsVisible() end, 10)
+			local T = AP.toolsView
+			r:Verdict(T ~= nil and T:IsVisible(), "the Addon Support Tools page is up")
+			if not T then return end
+			r:Sleep(0.3)
+			T.Refresh()
+			local want = SL and 7 or 0 -- the six older parts and the Lab's row, dev copy only
+			r:Verdict(T.toolsShown == want, "it has " .. want .. " rows: " .. tostring(T.toolsShown))
+			r:Shot("addon support tools page")
+			local labRow, allRow, partRow
+			for _, b in ipairs(T.more) do
+				if b.tool.key == "lab" then labRow = b elseif b.tool.key == "all" then allRow = b
+				elseif b.tool.key == "Addon Scan Frames" then partRow = b end
+			end
+			-- a part opened from here comes back here
+			if partRow then
+				partRow:Click()
+				r:Sleep(0.6)
+				local back = AP.backButton
+				r:Verdict(back ~= nil and back:IsVisible() and back.text:GetText() == "< Dev tools", "a part opened from here has < Dev tools")
+				r:Shot("scan frames part from the tools page", { behind = back and back:GetParent() })
+				if back then back:Click() end
+				r:Sleep(0.5)
+				r:Verdict(T:IsVisible(), "< Dev tools is back on this page")
+				r:Verdict(AP.partFrom == nil, "its way back is let go")
+			end
+			-- the Lab's two rows: Lab turns Check all on; Check all counts while it runs
+			if labRow then
+				labRow:Click()
+				r:Sleep(0.3)
+				r:Verdict(AP.state.lab == true and labRow.right:GetText() == "On", "Lab row: On")
+				local many = #SL.RebuildList() > 0
+				r:Verdict(allRow:IsShown() == many, "Check all shows with the Lab on and a supported addon loaded: " .. tostring(many))
+				r:Shot("addon support tools, Lab on")
+				if many then
+					allRow:Click()
+					Wait(r, function() return T.checking == true end, 5)
+					r:Sleep(0.5)
+					r:Verdict(T.checkBusy.running and (T.checkBusy.text:GetText() or ""):find(" of ") ~= nil,
+						"Check all pulses and counts: " .. tostring(T.checkBusy.text:GetText()))
+					r:Shot("addon support tools, Check all running")
+					Wait(r, function() return not T.checking end, 180)
+					r:Verdict(not T.checking and not T.checkBusy.running and T.checkBusy.text:GetText() == "Done",
+						"Check all ends on Done: " .. tostring(T.checkBusy.text:GetText()))
+					r:Shot("addon support tools, Check all done")
+				end
+				AP.state.lab = false
+				T.Refresh()
+			end
 		end },
 	},
 })

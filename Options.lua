@@ -5500,6 +5500,7 @@ do
 		} },
 		-- (The dev copy's own hub: none of its pages are in the release, so neither is it.)
 		{ name = "Dev", pages = {
+			{ "Addon Support Tools", "Interface\\Icons\\INV_Misc_Gear_02", dev = true }, -- (AddonToolsPage.lua: the Addons page's older parts, the Lab, Check all)
 			{ "Held Game Settings", "Interface\\Icons\\INV_Gizmo_02", dev = true }, -- (HeldSettingsPage.lua)
 			{ "Plate Switches", "Interface\\Icons\\INV_Misc_Spyglass_03", dev = true }, -- (PlateSwitchesPage.lua)
 			{ "Name Sizing", "Interface\\Icons\\INV_Misc_Spyglass_02", dev = true }, -- (NameSizingPage.lua: how names are sized, Forever)
@@ -25893,10 +25894,15 @@ function PageMakers.CreateExtrasPanel()
 		-- (Any part but the manager: a way back to it first.)
 		if managerPanel then
 			if not backBtn then
-				backBtn = ns.AddonsPage.BackButton(box, function() ns.ShowHubPage("Advanced Frames") end)
+				backBtn = ns.AddonsPage.BackButton(box, function()
+					local from = ns.AddonsPage.partFrom -- (a part opened from the Dev hub's tools page goes back there)
+					ns.AddonsPage.partFrom = nil
+					if from then ns.OpenOptions(from) else ns.ShowHubPage("Advanced Frames") end -- (the Dev hub's page: not this hub's tab)
+				end)
 				ns.AddonsPage.backButton = backBtn -- (the tests click it)
 			end
 			backBtn:Hide()
+			backBtn:SetLabel(ns.AddonsPage.partFrom and "< Dev tools" or "< Addons")
 			if tab ~= managerTab then Place(backBtn, 0, 34) end
 		end
 		for _, row in ipairs(foundRows) do row:Hide() end
@@ -29753,6 +29759,10 @@ ns.OnLanguage(function()
 		ns.CreateModuleEditor({ CreateScrollPage = CreateScrollPage, Label = Label, PageShown = PageShown,
 			RegisterSubpage = RegisterSubpage, Tooltip = Tooltip, PageIntro = PageIntro, Header = Header })
 		Lap("CreateModuleEditor")
+	end
+	if ns.isDev and ns.CreateAddonToolsPage then -- (AddonToolsPage.lua: the Dev hub)
+		ns.CreateAddonToolsPage(ns.lowHealthKit)
+		Lap("CreateAddonToolsPage")
 	end
 	if ns.isDev and ns.CreateHeldSettingsPage then -- (HeldSettingsPage.lua: the Dev hub)
 		ns.CreateHeldSettingsPage(ns.lowHealthKit)

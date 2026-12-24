@@ -273,6 +273,29 @@ for _, client in ipairs({ "forever", "retail" }) do
 		Check("suites: its modules, in name order", #AP.ModulesOf("ElvUI"), sl and 2 or 0)
 		if sl then sl.entriesOverride = realOver end
 	end
+	-- Scan its frames: what a scan found for an addon with no support, what the player added, and the state it makes
+	do
+		local realGetDB, realPrefix = ns.GetDB, ns.UNNAMED_PREFIX
+		ns.UNNAMED_PREFIX = "@@"
+		local fake = { frameMaps = {}, extraFrames = {}, foundFrames = {
+			MysteryBar = { addon = "Mystery" }, MysteryAlpha = { addon = "Mystery" }, ["@@Mystery"] = { addon = "Mystery", count = 3 },
+			OtherThing = { addon = "Other" }, MysteryGone = { addon = "Mystery", dismissed = true },
+		} }
+		ns.GetDB = function() return fake end
+		local function Names(list) local t = {} for _, r in ipairs(list) do t[#t + 1] = r.name end return table.concat(t, ",") end
+		local scan = AP.ScanOf("Mystery")
+		Check("scan: its own frames, in name order, not the dismissed or another addon's", Names(scan.rows), "MysteryAlpha,MysteryBar")
+		Check("scan: an unnamed frame is skipped and counted", scan.skipped, 1)
+		Check("scan: no frames yet is the state before any is added", select(2, AP.StateOf({ name = "Mystery", loaded = true })), "No frames yet")
+		fake.extraFrames.MysteryBar = true
+		fake.frameMaps.Mystery = { MysteryBar = true }
+		Check("scan: an added frame leaves the found list", Names(AP.ScanOf("Mystery").rows), "MysteryAlpha")
+		Check("scan: what was added", table.concat(AP.AddedOf("Mystery"), ","), "MysteryBar")
+		local state, sub = AP.StateOf({ name = "Mystery", loaded = true })
+		Check("scan: an addon with frames added is Working, said as added by you", state .. "/" .. sub, "ok/1 row · added by you")
+		Check("scan: off stays off", (AP.StateOf({ name = "Mystery", loaded = false })), "off")
+		ns.GetDB, ns.UNNAMED_PREFIX = realGetDB, realPrefix
+	end
 	-- Find frames (a view of the page): what was found, in order, and the name search's matches
 	do
 		local realDB, realLoaded, realLabel = ns.GetDB, ns.AddOnLoaded, ns.RowLabel

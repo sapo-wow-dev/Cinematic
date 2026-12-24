@@ -324,6 +324,7 @@ Profiles\Layouts.lua
 Dev\ModuleEditor.lua
 Dev\HeldSettingsPage.lua
 Dev\PlateSwitchesPage.lua
+Dev\AddonToolsPage.lua
 Dev\NameSizingPage.lua
 Dev\FakeNotch.lua
 Dev\DemoHub.lua

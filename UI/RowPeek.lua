@@ -152,7 +152,10 @@ end
 
 local function Set(entry)
 	if entry == current then return end
+	-- (a row may paint itself while the mouse is on it: entry.hover(true / false))
+	if current and current.hover then current.hover(false) end
 	current = entry
+	if entry and entry.hover then entry.hover(true) end
 	wipe(peekSet)
 	HideOutlines()
 	if not entry then
@@ -272,16 +275,17 @@ end
 -- pages): refs() gives { {frame =, look = "on" | "off" | "ghost" | "dep", word =, keep =}, ... }.
 -- A pooled row bound again just gets its new refs (and is looked at again if the
 -- mouse is on it).
-function ns.PeekRegisterRefs(row, refs, key)
+function ns.PeekRegisterRefs(row, refs, key, onHover)
 	local entry = rows[row]
 	if entry then
-		entry.refs, entry.key = refs, key
+		entry.refs, entry.key, entry.hover = refs, key, onHover
 		if current == entry then current = nil Set(entry) end
 		return
 	end
-	rows[row] = { refs = refs, left = 0, key = key }
+	rows[row] = { refs = refs, left = 0, key = key, hover = onHover }
 	Attach(row)
 end
+function ns.PeekEntryOf(row) return rows[row] end -- (the test)
 function ns.PeekForget(row)
 	local entry = rows[row]
 	if entry and current == entry then Set(nil) end

@@ -472,7 +472,7 @@ end
 
 -- Pages only the dev copy has (.pkgmeta leaves them out of releases).
 local DEV_PAGES = { ["Module Editor"] = true, ["Demo Commands"] = true, ["Wind Guide"] = true,
-	["Held Game Settings"] = true, ["Minimap Copy"] = true, ["Plate Switches"] = true }
+	["Held Game Settings"] = true, ["Minimap Copy"] = true, ["Plate Switches"] = true, ["Addon Support Tools"] = true }
 
 local function Built(r, lang)
 	if (ns.locale == "esMX" and "esES" or ns.locale) ~= lang then

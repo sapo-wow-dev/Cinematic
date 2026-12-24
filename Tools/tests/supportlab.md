@@ -253,3 +253,78 @@
 ## Run 38 (qa86a): 74 pass, 0 fail, errors +0; shots 225615, 225617 opened
 - Seen: the real list found Polestar by its shape (18 modules, one row with Open and the minus, "0 working" under it); its page shows module cards with names like "_Codex", "_deDE", all Off, then the Frames grid.
 - Changed after it (offline only): module names drop the underscore (Codex); the suite's line counts modules loaded ("1 loaded"), not working.
+
+## Reevaluation before run 39: Scan its frames on an addon with no support
+- Broke: nothing seen; the user opened QuickFoodBar (no data) and the page only said "Not read yet".
+- Changed: such an addon's page has Scan its frames at the top right (gold; Stop while it watches; Scan again), what a scan finds with Add and Add all, and what was added as the same grid as a supported addon's, Working, "added by you". Offline checks cover the found list, the state and the skipped count. The manager step uses a stand-in addon with three test frames and checks the button, Add, Add all and taking them off again.
+- Unknown: does the page lay out and read well in game: the button, the Watching line, the Found rows with Add, the Add all button, then the grid of added frames? Does the grid row work for an added frame?
+- Covers: all of it, in the manager step: shots scan found, scan watching, scan one added, scan all added.
+
+## Run 39 (qaa5f): 80 pass, 3 fail, errors +0; shots 232418, 232420, 232422 opened
+- Seen: the page lays out as mocked: gold-free soft Scan again at the top right, three found rows with Add, a gold Add all 3 under them; Stop and a "Watching" line while it runs.
+- Failed: Add, Add all shown, Add all adds the rest. The real Smart Find the step pressed dropped my three test frames from the found list (frames that draw nothing and were not found by name are let go), so nothing was left to add: the page then read "Found nothing". A test artifact, not the page.
+- Seen wrong: the pulse dot beside "Watching" was missing (Busy:Run left the dot hidden after Rest("")).
+
+## Reevaluation before run 40: test frames dropped by the scan; no pulse dot
+- Broke: the step's frames vanished once the scan ran; the Watching line had no pulse.
+- Changed: the test notes its frames as found by name (a real scan keeps those); Busy:Run shows its dot.
+- Unknown: do Add and Add all then work on the page, and what do the one-added and all-added shots look like (the grid row for an added frame)?
+- Covers: both, in the manager step: the same Add, Add all verdicts and the two added shots.
+
+## Run 40 (q9367): 82 pass, 0 fail, errors +0; shots 233117, 233119, 233122, 233124 opened
+- Seen: Watching line with its pulse dot and "3 found"; Add moves one row into the grid (ScanA, Working, "1 row · added by you") and leaves "Found" with Add all 2; Add all leaves a grid of 3 and no Found list.
+- Not there: a remove for an added row (only the pencil edit at the right of each row).
+
+## Reevaluation before run 41: Remove on an added row
+- Broke: nothing; an added row had no way off.
+- Changed: each added row gets a soft Remove at its right (FrameMapRemove); the test removes one of three.
+- Unknown: how Remove sits at the right of the grid row, and whether the page redraws to two rows.
+- Covers: the manager step's two new verdicts and the "scan one removed" shot.
+
+## Run 41 (q739e): 84 pass, 0 fail, errors +0; shots 234029 (missing file), 234032 opened
+- Seen: Remove took ScanA off (2 rows, ScanA back under Found). Remove sat past the panel's right edge, clipped: the grid fills the width.
+
+## Reevaluation before run 42: Remove clipped at the right
+- Broke: Remove at the grid's right end was cut off by the panel.
+- Changed: Remove sits at the end of the name column; the name is shorter by its width.
+- Unknown: does it fit between the name and the dot, and does a long name clip cleanly?
+- Covers: the same two verdicts and the "scan one removed" and "scan all added" shots.
+
+## Run 42 (qb976): 85 pass, 0 fail, errors +0; shots 234549, 234551 opened
+- Seen: Remove sits inside the panel at the end of the name column; the word touches the button's right edge (54 wide too tight). Removed ScanA returns under Found.
+
+## Reevaluation before run 43: Remove button a little tight
+- Broke: "Remove" fills its 54px button edge to edge.
+- Changed: 64px wide, 72px in from the name column's end.
+- Unknown: does the text now have room, and does the name still show?
+- Covers: the same two shots.
+
+## Run 43 (q4ae5): 85 pass, 0 fail, errors +0; shots 235439, 235441 opened
+- Seen: Remove has room for its word, inside the panel at the end of the name column; three rows then two after a Remove, the removed frame back under Found.
+
+## Reevaluation before run 44: an X, a small Add all, and hover on the added and found rows
+- Broke: nothing; the user asked for the X at the row's end, Add all above the Add column, and the hover reveal on these rows.
+- Changed: Remove is a 22px X right of the pencil; Add all is a small gold button on the Found heading over the Add column; found and added rows register with RowPeek (outline, and the added frame kept up) and light under the mouse (a hover callback added to RowPeek).
+- Unknown: whether the X fits inside the panel at the real scale, whether Add all lines up over Add, how a long found name sits with the row; the real mouse path is not testable (the entry is set by hand).
+- Covers: the manager step's new verdicts (found row lights and outlines; added row lights and keeps up; Add all above Add) and the added / removed shots.
+
+## Run 44 (qdeea): 90 pass, 0 fail, errors +0; shots 000543, 000548, 000550, 000552 opened
+- Seen: Add all is a small gold button on the Found line, over the Add column; the X sits right of the pencil, inside the panel; the grid, Found list and removed row read well. The hover (set by hand) lit and outlined as asserted; not seen on screen (the poll clears it).
+
+## Reevaluation before run 45: the dev tools card moves to the Dev hub's Addon Support Tools page
+- Broke: nothing; the user asked for the card off the Addons home and onto a Dev page.
+- Changed: the card is AP.BuildTools, shown on a new Dev page (Dev/AddonToolsPage.lua, Options.lua's Dev hub); the home has no card; a part opened from the page has "< Dev tools" and goes back to it (AP.partFrom). New step "tools" holds the card's old verdicts (7 rows, Lab On, Check all) plus the part's back button; the manager and find steps lose theirs.
+- Unknown: does the page build and show its 7 rows; does "< Dev tools" show and come back; how the page looks.
+- Covers: the manager step's "no card on the home" verdict, the find step's Find frames button, and the new tools step with 3 shots and the part shot.
+
+## Run 45 (q08a6): 92 pass, 1 fail, errors +0; shots 002303, 002306 opened (the rest read by verdict, opened below)
+- Seen: the Dev hub's Addon Support Tools page builds with 7 rows (six parts and Lab Off); a part opened from it reads "< Dev tools". The back click did not return: ns.ShowHubPage only switches this hub's tabs, the tools page is the Dev hub's.
+
+## Reevaluation before run 46: back to the Dev page
+- Broke: "< Dev tools is back on this page" (ShowHubPage cannot reach a Dev hub page).
+- Changed: the back button uses ns.OpenOptions(page) when a part came from the tools page.
+- Unknown: does it land on the page, with the rows.
+- Covers: the same verdict and the "addon support tools, Lab on / Check all" shots.
+
+## Run 46 (q0a04): 93 pass, 0 fail, errors +0; shots 003043, 003045, 003048, 003050, 003106 (003048, 003050, 003106 opened)
+- Seen: the Addon Support Tools page under Dev: six parts, Lab On, Check all counting "2 of 9" with its pulse dot and ending on Done; < Dev tools returns to it.
