@@ -256,6 +256,9 @@ local NOW = {
 		local rolls = _G.CinematicRolls
 		return rolls and rolls:IsVisible() and L["Its roll window is up"]
 	end,
+	["Craft Vision"] = function()
+		return ns.CraftVisionState and ns.CraftVisionState().running and L["A craft is showing its look"]
+	end,
 	["Card Vision"] = function()
 		-- (Any spot's: the main one first.)
 		local current = ns.Cards and ns.Cards.Queue()
@@ -275,6 +278,7 @@ local WHEN = {
 	["Death Vision"] = "Shows while you're dead, with the death camera",
 	["Teleport Vision"] = "Shows as you teleport or use a Hearthstone",
 	["Emote Vision"] = "Shows a card when someone emotes at you or another of its moments happens",
+	["Craft Vision"] = "Shows as you craft: each profession has its own look",
 	["Card Vision"] = "Each card has its own switch on the page",["Tint"] = "Tints the world by the time of day and where you are",
 	["Tint Zones"] = "A mood color for each zone and area you're in",
 	["Tint Style"] = "One color over the whole screen, on top of the time of day and zone colors",

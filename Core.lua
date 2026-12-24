@@ -730,7 +730,7 @@ local DEFAULTS = {
 	shoulderCamFollowLossOfControl = true, -- ...the game's loss of control alert (LossOfControlFrame)
 	shoulderCamFollowCombatText = true, -- ...the game's floating combat text about you (each message as it's placed)
 	shoulderCamFollowSelfText = true, -- ...and on WoW Forever, where the game's can't be moved: a copy of it (SelfTextStyle.lua)
-	shoulderCamFollowCraftVision = true, -- ...Craft Vision's hands and rings round you (dev only: Dev/CraftVision.lua)
+	shoulderCamFollowCraftVision = true, -- ...Craft Vision's hands and rings round you (Visions/CraftVision.lua)
 	shoulderCamFramesStrength = 1, -- ...how far (1 = the worked-out place)
 	shoulderCamFramesHeight = 0, -- ...and lifted this many UI units (all of them), over your shoulder only
 	shoulderCamFramesAcross = 0, -- ...and moved this many UI units across (all of them; + right on the right shoulder, mirrored on the left)

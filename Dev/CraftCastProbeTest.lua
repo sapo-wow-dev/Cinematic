@@ -208,6 +208,58 @@ ns.TestKit.Define({
 					r:Verdict(not ns.CraftEdgeState().shown, look .. "'s edge ended by itself")
 				end
 			end },
+		-- (The +1 of a skill-up: set on a demo, as the game's line would; it floats up with the finish. The line itself is offline.)
+		{ key = "skillup", title = "Craft Vision's +1 on a skill-up", handsOff = true, run = function(r)
+				r:Verdict(ns.CraftVisionDemoUp ~= nil, "the +1's test hook is there")
+				if not ns.CraftVisionDemoUp then return end
+				local look = ThisClientsLooks()[1]
+				for _, q in ipairs({ 1, 5 }) do
+					ns.CraftVisionDemo(look, 1.5, true, nil, q)
+					ns.CraftVisionDemoUp(1)
+					r:Sleep(1.5 + 0.2)
+					r:Verdict(ns.CraftVisionState().upShown == false, ("quality %d: the +1 waits for the finish's first half second"):format(q))
+					r:Shot(("Craft Vision: the +1 rising at quality %d (%s)"):format(q, look), { before = 0.9 })
+					local st = ns.CraftVisionState()
+					r:Verdict(st.upShown == true and st.drawn <= 64, ("quality %d: the +1 shows (%d pieces, pool %d)"):format(q, st.drawn, st.pool))
+					r:Sleep(0.4)
+					ns.CraftVisionStop()
+				end
+				ns.CraftVisionDemo(look, 1.5, true)
+				r:Sleep(2.4)
+				r:Verdict(ns.CraftVisionState().up == nil and ns.CraftVisionState().upShown == false, "the next demo has no +1 left over")
+				ns.CraftVisionStop()
+			end },
+		-- (More than one thing: a count on the item, and different items side by side; set on a demo as the game's results would. The results themselves are offline.)
+		{ key = "multi", title = "Craft Vision: more than one item", handsOff = true, run = function(r)
+				r:Verdict(ns.CraftVisionDemoMore ~= nil, "the test hook is there")
+				if not ns.CraftVisionDemoMore then return end
+				local look = ThisClientsLooks()[1]
+				for _, q in ipairs({ 1, 5 }) do
+					ns.CraftVisionDemo(look, 1.5, true, nil, q)
+					ns.CraftVisionDemoMore(3, 1)
+					r:Sleep(1.5 + 0.2)
+					r:Verdict(ns.CraftVisionState().cntShown == false, ("quality %d: the count waits for the finish's first half second"):format(q))
+					r:Shot(("Craft Vision: x3 on the item at quality %d (%s)"):format(q, look), { before = 0.9 })
+					local st = ns.CraftVisionState()
+					r:Verdict(st.cntShown == true and st.n1 == 3 and st.drawn <= 64, ("quality %d: the count shows (%d pieces, pool %d)"):format(q, st.drawn, st.pool))
+					r:Sleep(0.4)
+					ns.CraftVisionStop()
+					ns.CraftVisionDemo(look, 1.5, true, nil, q)
+					ns.CraftVisionDemoMore(1, 3)
+					ns.CraftVisionDemoUp(1)
+					r:Sleep(1.5 + 0.2)
+					r:Shot(("Craft Vision: three different items with a +1 at quality %d (%s)"):format(q, look), { before = 0.9 })
+					st = ns.CraftVisionState()
+					r:Verdict(st.kinds == 3 and st.icon2Shown == true and st.cntShown == false and st.drawn <= 64, ("quality %d: three items side by side, no count (%d pieces)"):format(q, st.drawn))
+					r:Sleep(0.4)
+					ns.CraftVisionStop()
+				end
+				ns.CraftVisionDemo(look, 1.5, true)
+				r:Sleep(2.4)
+				local st = ns.CraftVisionState()
+				r:Verdict((st.kinds or 0) == 0 and st.cntShown == false and st.icon2Shown == false, "the next demo has no count or second item left over")
+				ns.CraftVisionStop()
+			end },
 		{ key = "looks", title = "Craft Vision's looks (this client's)", handsOff = true, run = function(r)
 				r:Verdict(ns.CraftVisionDemo ~= nil, "Craft Vision is loaded (dev copy)")
 				if not ns.CraftVisionDemo then return end
@@ -429,7 +481,7 @@ ns.TestKit.Define({
 					end
 					r:Verdict(eyes == want, ("an eye (a demo) for each of them (%d of %d)"):format(eyes, want))
 					r:Verdict(ns.DEFAULTS[ns.CraftVisionLookKey("craftVisionFinish", ThisClientsLooks()[1])] == nil, "the finish ring has no switch (it is always on)")
-					r:Verdict(ns.DEFAULTS.craftVisionFocus == false, "Focused Crafting is off by default")
+					r:Verdict(ns.DEFAULTS.craftVisionFocus == true, "Focused Crafting is on by default")
 					-- (The list: the professions this character has learned; a last row shows the rest; nothing open until a click.)
 					local P = ns.CraftVisionPageTest
 					r:Verdict(P ~= nil, "the page's test hooks are there")

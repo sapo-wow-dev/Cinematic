@@ -292,7 +292,7 @@ Style\Studio\Frames\Atmosphere.lua
 Visions\EmoteVision.lua
 Dev\WindGuideStyles.lua
 Dev\WindGuide.lua
-Dev\CraftVision.lua
+Visions\CraftVision.lua
 Visions\DamageVision.lua
 Visions\DamageReport.lua
 Atmosphere\Focus.lua

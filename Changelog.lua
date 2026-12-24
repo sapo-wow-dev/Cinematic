@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-24", page = "Craft Vision", title = "Craft Vision",
+		text = "Each profession gets its own effect while you craft, and a flourish when the item is done. " ..
+			"Choose which professions show it and which items to skip." },
 	{ date = "2026-12-23", page = "Controls", title = "Follow Turns",
 		text = "The view holds while you turn with a key, then glides back behind you, standing, walking or mounted. Turn it on with Always on the Follow tab. The Auto-run and RP Walk cameras already did this." },
 	{ date = "2026-12-23", page = "Addon Support", client = "forever", title = "HealForever support",

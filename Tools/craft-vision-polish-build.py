@@ -121,7 +121,9 @@ def main():
                                                                 "stitch3", "stitch4", "runes")),
                          ("craft-vision-redo2-mock.html", ("star", "burst", "ping", "soft", "glow", "streak", "fog0", "fog1",
                                                           "stitch4", "runes")),
-                         ("craft-vision-hammer-mock.html", ("star", "burst", "ping", "glow", "fog0", "fog1", "stitch3", "stitch4", "runes"))):
+                         ("craft-vision-hammer-mock.html", ("star", "burst", "ping", "glow", "fog0", "fog1", "stitch3", "stitch4", "runes")),
+                         ("craft-vision-skillup-mock.html", ("star", "burst", "ping", "glow", "items", "trade")),
+                         ("craft-vision-multi-mock.html", ("star", "burst", "ping", "glow", "items"))):
         html = open(os.path.join(ROOT, "Tools", name), encoding="utf-8").read()
         data = out if pieces is None else {k: v for k, v in out.items() if k in pieces}
         html = html.replace("/*TEX*/{}", json.dumps(data))

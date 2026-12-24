@@ -1,4 +1,4 @@
--- Craft Vision (dev copy only, CinematicDev.toc; its page is at the bottom): while you craft
+-- Craft Vision (players' too since 2026-12-24; its page is at the bottom): while you craft
 -- something with a profession (or cook), light and sparks come off your hands
 -- in the profession's own style, and a ping closes it when the craft is done.
 -- Asked for as "animations like hearthstone" (Tools/features/requests.md,
@@ -23,10 +23,10 @@ ns.Module("visions", function() -- (with Visions loaded, Modules.lua)
 
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.craftVision = false      -- at all (its page's switch; dev only for now)
+DEFAULTS.craftVision = false      -- at all (its page's switch)
 -- (Strength, Nudge and Finish are each profession's own: craftVisionStrength_<look> and so on, below.)
 DEFAULTS.craftVisionShowAll = false -- the page lists every profession, not only the ones you have learned
-DEFAULTS.craftVisionFocus = false -- Focused Crafting: while a craft shows, the camera swings round to face you, your cast bar and profession window fade out and the screen edge comes in
+DEFAULTS.craftVisionFocus = true -- (on by default, the user 2026-12-24; the page itself starts off) Focused Crafting: while a craft shows, the camera swings round to face you, your cast bar and profession window fade out and the screen edge comes in
 DEFAULTS.craftVisionVary = true   -- each craft differs a little (speed, mirror, colour, scatter)
 
 local ART = "Interface\\Cooldown\\"
@@ -96,7 +96,7 @@ ns.CraftVisionLookKey = LookKey
 -- A single item skipped is kept in craftVisionFilter[look].items[itemID] (its name, for the page). (The page once had a "Show for"
 -- switch for each kind of item too; the user dropped it 2026-12-24: some kinds made no sense.)
 
-local sin, cos, floor, min, max, pi, atan2 = math.sin, math.cos, math.floor, math.min, math.max, math.pi, math.atan2
+local sin, cos, floor, min, max, abs, pi, atan2 = math.sin, math.cos, math.floor, math.min, math.max, math.abs, math.pi, math.atan2
 local function Clamp(x) return x < 0 and 0 or x > 1 and 1 or x end
 local function Ease(x) return x * x * (3 - 2 * x) end
 -- Each craft differs (craftVisionVary): its seed moves the scatter (Hash), its speed, mirror and colour turn
@@ -571,8 +571,9 @@ function FLOURISH.firstaid(a, s, U, x, y) -- (a soft white pulse, small crosses 
 end
 
 -- The item's icon: one texture on the canvas, drawn plain (not added), shown while the finish lasts.
-local function ItemIcon(canvas)
-	local ic = canvas.craftIcon
+local function ItemIcon(canvas, i) -- (i: 2 and 3 are the second and third kind of item, side by side)
+	local key = i and i > 1 and ("craftIcon" .. i) or "craftIcon"
+	local ic = canvas[key]
 	if not ic then
 		ic = canvas:CreateTexture(nil, "OVERLAY")
 		ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -584,9 +585,40 @@ local function ItemIcon(canvas)
 			ic:AddMaskTexture(m)
 			ic.mask = m
 		end
-		canvas.craftIcon = ic
+		canvas[key] = ic
 	end
 	return ic
+end
+-- The count on an item made more than once (mock: Tools/craft-vision-multi-mock.html, A): "x3" at its bottom-right,
+-- a moment after the item (the game's later results are read each frame). n nil hides it.
+local COUNT_WAIT = 0.55
+local function Count(i, it, a, s, x, y, sz, U, al)
+	local cn = cv.craftCnt
+	if not cn then cn = {} cv.craftCnt = cn end
+	local fs = cn[i]
+	local g = it and it.n and it.n > 1 and a - max((it.t or 0) - run.endAt, COUNT_WAIT)
+	if not g or g < 0 then
+		if fs then fs:Hide() end
+		return
+	end
+	if not fs then
+		fs = cv:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		fs:SetTextColor(1, 1, 1)
+		cn[i] = fs
+	end
+	local size = max(11, floor(U * 0.04))
+	if fs.size ~= size then
+		fs:SetFont(fs:GetFont(), size, "OUTLINE")
+		fs.size = size
+	end
+	if fs.n ~= it.n then -- (text only when it changes: no garbage per frame)
+		fs:SetText("x" .. it.n)
+		fs.n = it.n
+	end
+	fs:SetAlpha(Clamp(g / 0.1) * al * Clamp(s))
+	fs:ClearAllPoints()
+	fs:SetPoint("CENTER", cv, "TOPLEFT", x + sz * 0.42, -(y + sz * 0.4))
+	fs:Show()
 end
 -- (Mock: Tools/craft-vision-quality-mock.html. Each step up adds to the one before; nothing rises in a column.)
 -- rings = { delay, spread, turn direction }; light = the second colour; len = seconds the finish lasts
@@ -672,29 +704,72 @@ local function Finish(look, a, s, U, x, y, item)
 	Glow(c[1], c[2], c[3], x, y, U * 0.25, (1 - Clamp(a / len)) * 0.2 * s * K)
 	local flourish = FLOURISH[look]
 	if flourish then flourish(a, s, U, x, y) end
-	-- the item rises, with a little overshoot
-	local ic = ItemIcon(cv)
-	if item and item.icon then
-		local v = Clamp(a / 0.55)
-		local back = 1 + 1.7 * (v - 1) ^ 3 + 1.7 * (v - 1) ^ 2
-		local al = Clamp(a / 0.2) * Clamp((len - a) / 0.7)
-		local sz = U * 0.085 * K ^ 0.5 * (0.45 + 0.55 * back) -- (a 64 px icon: not much bigger than it is)
-		local iy = y - U * 0.05 - Ease(Clamp(a / 1.3)) * U * 0.11
-		Glow(c[1], c[2], c[3], x, iy, sz * 0.95, 0.45 * al * s)
-		if T.halo then -- (a halo that pulses round it)
-			local p = 0.5 + 0.5 * sin(a * 5)
-			Stamp("ping", l[1], l[2], l[3], x, iy, sz * (1.9 + 0.25 * p), al * s * (0.45 + 0.3 * p), a * 0.3)
+	-- the item rises, with a little overshoot; more than one kind: side by side, each a moment after the last
+	local list = run and run.items
+	local nk = list and min(#list, 3) or 1
+	for i = 1, 3 do
+		local it = i == 1 and item or (list and list[i])
+		local ic = ItemIcon(cv, i)
+		if it and it.icon and i <= nk then
+			local t0 = (i - 1) * 0.18
+			local v = Clamp((a - t0) / 0.55)
+			local back = 1 + 1.7 * (v - 1) ^ 3 + 1.7 * (v - 1) ^ 2
+			local al = Clamp((a - t0) / 0.2) * Clamp((len - a) / 0.7)
+			local full = U * 0.085 * K ^ 0.5 * (nk > 2 and 0.9 or 1) -- (a 64 px icon: not much bigger than it is)
+			local sz = full * (0.45 + 0.55 * back)
+			local ix = x + (i - (nk + 1) / 2) * full * (nk > 2 and 1.14 or 1.2)
+			local iy = y - U * 0.05 - Ease(Clamp(a / 1.3)) * U * 0.11 + abs(i - (nk + 1) / 2) * U * 0.012
+			Glow(c[1], c[2], c[3], ix, iy, sz * 0.95, (i == 1 and 0.45 or 0.3) * al * s)
+			if i == 1 then
+				if T.halo then -- (a halo that pulses round it)
+					local p = 0.5 + 0.5 * sin(a * 5)
+					Stamp("ping", l[1], l[2], l[3], ix, iy, sz * (1.9 + 0.25 * p), al * s * (0.45 + 0.3 * p), a * 0.3)
+				end
+				Stamp("ping", c[1], c[2], c[3], ix, iy, sz * 1.5, 0.5 * al * s, 0) -- (its frame: a ring of its quality)
+			end
+			ic:SetTexture(it.icon)
+			ic:SetSize(sz, sz)
+			ic:ClearAllPoints()
+			ic:SetPoint("CENTER", cv, "TOPLEFT", ix, -iy) -- (at the middle: a mirrored craft leaves the item as it is)
+			ic:SetAlpha(al)
+			ic:Show()
+			Count(i, it, a, s, ix, iy, sz, U, al)
+		else
+			ic:Hide()
+			Count(i, nil)
 		end
-		Stamp("ping", c[1], c[2], c[3], x, iy, sz * 1.5, 0.5 * al * s, 0) -- (its frame: a ring of its quality)
-		ic:SetTexture(item.icon)
-		ic:SetSize(sz, sz)
-		ic:ClearAllPoints()
-		ic:SetPoint("CENTER", cv, "TOPLEFT", x, -iy) -- (at the middle: a mirrored craft leaves the item as it is)
-		ic:SetAlpha(al)
-		ic:Show()
-	else
-		ic:Hide()
 	end
+end
+
+-- The +1 of a skill-up (mock: Tools/craft-vision-skillup-mock.html, A): a number rises beside the item and fades, one glint.
+-- run.up = the points, run.upAt = when the game's line came; it waits for the finish (or until half a second in) so the item shows first.
+local UP_DELAY, UP_LEN = 0.5, 1.5
+local function SkillUp(a, s, U, x, y)
+	local fs = cv.craftUp
+	local g = a - max(run.upAt - run.endAt, UP_DELAY)
+	if g < 0 or g > UP_LEN then
+		if fs then fs:Hide() end
+		return
+	end
+	if not fs then
+		fs = cv:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+		fs:SetTextColor(1, 0.94, 0.67)
+		cv.craftUp = fs
+	end
+	local v = g / UP_LEN
+	local size = max(12, floor(U * 0.05))
+	if fs.size ~= size then -- (the game's own font, at this screen's size)
+		fs:SetFont(fs:GetFont(), size, "OUTLINE")
+		fs.size = size
+	end
+	local px = x + U * 0.12
+	local py = y - U * 0.05 - Ease(Clamp(a / 1.3)) * U * 0.11 - U * 0.03 - Ease(v) * U * 0.13
+	Stamp("star", 1, 0.94, 0.67, px, py, U * 0.07 * sin(Clamp(g / 0.5) * pi), Clamp(s), g * 2)
+	fs:SetText("+" .. run.up)
+	fs:SetAlpha(Clamp(g / 0.15) * Clamp(1 - (v - 0.55) / 0.45) * Clamp(s))
+	fs:ClearAllPoints()
+	fs:SetPoint("CENTER", cv, "TOPLEFT", px, -py)
+	fs:Show()
 end
 
 -- ---- the loop ----
@@ -979,6 +1054,11 @@ end
 ns.CraftVisionRecord = function(on) if on then return Rec.Start() end Rec.Off() end
 ns.CraftVisionRecordState = Rec.State
 
+local function HideItems(c) -- (the finish's icons 2 and 3 and the counts)
+	if c.craftIcon2 then c.craftIcon2:Hide() end
+	if c.craftIcon3 then c.craftIcon3:Hide() end
+	if c.craftCnt then for i = 1, 3 do if c.craftCnt[i] then c.craftCnt[i]:Hide() end end end
+end
 local function Stop(keepCamera)
 	local hero = run and run.hero
 	Rec.Tag(nil)
@@ -989,11 +1069,13 @@ local function Stop(keepCamera)
 	if frame then
 		frame:Hide()
 		if frame.craftIcon then frame.craftIcon:Hide() end
+		HideItems(frame)
 	end
 	HideAll(1, slots)
 	if hero then
 		HideAll(1, hero.slots)
 		if hero.fx.craftIcon then hero.fx.craftIcon:Hide() end
+		HideItems(hero.fx)
 	end
 	used = 0
 	flipW, hueC, hueS, SEEDN = nil, nil, nil, 0
@@ -1049,6 +1131,9 @@ local function Update()
 	end
 	if after > 0 and run.ok then -- (the finish: the item rises, once)
 		Finish(run.look, after, strength, U, x, y, run.item)
+		if run.up then SkillUp(after, strength, U, x, y) end -- (the finish's own strength: s has faded by now)
+	elseif cv.craftUp then
+		cv.craftUp:Hide()
 	end
 	if q then -- (the extras last: when the pool is full they are the pieces cut, never the look or its finish)
 		local ex = after > 0 and Clamp(1 - after / 0.4) or 1 -- (and they leave as the finish begins)
@@ -1139,6 +1224,8 @@ local function Skipped(look, itemID)
 	return false
 end
 ns.CraftVisionSkips = Skipped
+local rankPattern -- (the game's "Your skill in %s has increased to %d." as a pattern, made once)
+local lastRank = {} -- (skill name -> the rank its last line said: the +1 is the new rank minus this)
 local lastItem = {} -- (look -> the item id of the last craft, skipped or not: the page's "Skip it")
 ns.CraftVisionLastItem = function(look) return lastItem[look] end
 
@@ -1175,11 +1262,45 @@ local function OnEvent(_, event, a, _, c)
 		if run then run.spell, run.q = a, QualityOfItem(item) StartFront() end
 		return
 	end
-	if event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then -- (what was made: its icon and quality for the finish; the first of several)
-		if run and run.spell and not run.item and type(a) == "table" and Plain(a.itemID) and type(a.itemID) == "number" then
-			local C = _G.C_Item
-			local icon = C and C.GetItemIconByID and C.GetItemIconByID(a.itemID)
-			if icon then run.item = { icon = icon, quality = C.GetItemQualityByID and C.GetItemQualityByID(a.itemID) or 1 } end
+	if event == "CHAT_MSG_SKILL" then -- (the line comes with the craft: the +1 floats up with the finish)
+		if type(a) ~= "string" or not Plain(a) then return end -- (secret in some fights)
+		if not rankPattern then
+			local f = _G.SKILL_RANK_UP
+			if type(f) ~= "string" then return end
+			local p = f:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
+			p = p:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+			rankPattern = "^" .. p .. "$"
+		end
+		local name, rank = a:match(rankPattern)
+		rank = tonumber(rank)
+		if not (name and rank) then return end
+		local last = lastRank[name]
+		lastRank[name] = rank
+		if run and run.spell and ns.Setting("craftVision") then
+			local d = last and rank - last or 1 -- (the first line seen: one point, what a skill-up is)
+			run.up, run.upAt = d >= 1 and d or 1, GetTime()
+		end
+		return
+	end
+	if event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then -- (what was made: icon and quality for the finish, and how many; a craft can send several)
+		if run and run.spell and not run.rec and type(a) == "table" and Plain(a.itemID) and type(a.itemID) == "number"
+			and not (Plain(a.firstCraftReward) and a.firstCraftReward) then
+			local n = Plain(a.quantity) and type(a.quantity) == "number" and a.quantity >= 1 and floor(a.quantity) or 1
+			local list = run.items
+			if not list then list = {} run.items = list end
+			local found
+			for i = 1, #list do if list[i].id == a.itemID then found = list[i] break end end
+			if found then -- (the same item again: more of it)
+				found.n = found.n + n
+			elseif #list < 3 then
+				local C = _G.C_Item
+				local icon = C and C.GetItemIconByID and C.GetItemIconByID(a.itemID)
+				if icon then
+					list[#list + 1] = { id = a.itemID, icon = icon, n = n, t = GetTime(),
+						quality = C.GetItemQualityByID and C.GetItemQualityByID(a.itemID) or 1 }
+					run.item = list[1]
+				end
+			end
 		end
 		return
 	end
@@ -1205,8 +1326,10 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("TRADE_SKILL_CRAFT_BEGIN")
-events:RegisterEvent("TRADE_SKILL_ITEM_CRAFTED_RESULT")
+-- (A client that has no such event: the register call errors, so pcall. Classic Era is unchecked in the game.)
+pcall(events.RegisterEvent, events, "TRADE_SKILL_CRAFT_BEGIN")
+pcall(events.RegisterEvent, events, "TRADE_SKILL_ITEM_CRAFTED_RESULT")
+pcall(events.RegisterEvent, events, "CHAT_MSG_SKILL")
 for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED",
 	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
 	events:RegisterUnitEvent(e, "player")
@@ -1244,6 +1367,17 @@ function ns.CraftVisionDemo(lookName, len, ok, hero, quality)
 	return true
 end
 function ns.CraftVisionStop() Stop() end
+function ns.CraftVisionDemoMore(count, kinds) -- (the test's: the demo item made `count` times, and up to 2 other kinds, as the game's results would set it)
+	if not run then return end
+	local first = run.item
+	local list = { { id = 1, icon = first.icon, quality = first.quality, n = count or 1, t = GetTime() } }
+	local more = { "INV_Misc_Food_15", "INV_Sword_04" }
+	for i = 1, min(kinds or 1, 3) - 1 do list[#list + 1] = { id = i + 1, icon = "Interface\\Icons\\" .. more[i], quality = 1, n = 1, t = GetTime() } end
+	run.items, run.item = list, list[1]
+end
+function ns.CraftVisionDemoUp(points) -- (the test's: the +1 of a skill-up on the demo showing, as the game's line would set it)
+	if run then run.up, run.upAt = points or 1, GetTime() end
+end
 ns.CraftVisionHas = Has
 ns.CraftVisionFollowsShoulder = true -- (the Follow HUD tab shows its row only with this loaded)
 ns.CraftVisionShowKey = ShowKey
@@ -1722,7 +1856,8 @@ function ns.CreateCraftVisionPanel(kit)
 end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
-		ok = run and run.ok, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
+		ok = run and run.ok, up = run and run.up, kinds = run and run.items and #run.items or 0, n1 = run and run.item and run.item.n,
+		cntShown = frame and frame.craftCnt and frame.craftCnt[1] and frame.craftCnt[1]:IsShown() or false, icon2Shown = frame and frame.craftIcon2 and frame.craftIcon2:IsShown() or false, upShown = frame and frame.craftUp and frame.craftUp:IsShown() or false, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
 		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, front = run and frontAt and FrontShare() or 0, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }
 end

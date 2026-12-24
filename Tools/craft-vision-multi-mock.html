@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision: more than one item (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  select,button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;font:inherit}
+  button{cursor:pointer}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:14px 16px;max-width:1300px}
+  .card h3{margin:0 0 6px;min-height:1.3em;font-size:13px;font-weight:600;color:#e8d9a8}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.4}
+  .tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .tile canvas{position:absolute;inset:0;width:100%;height:100%}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1100px}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+<div class="top">
+  <b>When a craft makes more than one thing</b>
+  <label>Profession <select id="prof"></select></label>
+  <label>Amount <select id="cnt"><option>2</option><option selected>3</option><option>5</option></select></label><label><input type="checkbox" id="up"> with a +1 skill-up</label><label>Time <input type="range" id="scrub" min="0" max="60" value="0"><span id="scrubv">play</span></label>
+  <button class="go" id="play">Restart all</button>
+  <span style="color:#778">each tile loops one craft and its finish; the slider freezes every tile at one moment</span>
+</div>
+<div class="grid" id="grid"></div>
+<div class="notes">
+  <b>What this is.</b> Today the finish shows one item, whatever the craft made. This shows two cases: the same item more than once (Amount), and different items from one craft (the last tile).<br>
+  <b>Where it goes.</b> The +1 skill-up sits up and to the right of the item, so a count goes at the bottom-right or to the left, away from it. Tick the box to see them together.<br>
+  <b>Timing.</b> The game can send the extra results after the craft ends (not yet checked), so each count here pops in a moment after the item, as a late result would.<br>
+  <b>Not in this mock.</b> The text is the browser's bold font; in the game it is the game's own font. Different items are other professions' icons, only as stand-ins.
+</div>
+<script>
+const TEX=/*TEX*/{};
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>x*x*(3-2*x);
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const PI=Math.PI,sin=Math.sin,cos=Math.cos;
+const IMG={},TINT={},ITEM={},TRADE={};
+for(const k in TEX){const v=TEX[k];
+  if(typeof v==='string'){const i=new Image();i.src=v;IMG[k]=i}
+  else if(k==='items'||k==='trade'){const dst=k==='items'?ITEM:TRADE;for(const n in v){const i=new Image();i.src=v[n];dst[n]=i}}}
+function tex(k,col){const im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${col})`;x.fillRect(0,0,c.width,c.height);return TINT[key]=c}
+// the game adds light (screen); text is drawn plain on top
+function stamp(c,k,col,x,y,size,a,rot,squash){const t=tex(k,col);if(!t||a<=.01||size<=0)return;c.save();c.globalCompositeOperation='lighter';c.globalAlpha=clamp(a);c.translate(x,y);
+  if(rot)c.rotate(rot);if(squash)c.scale(1,squash);c.drawImage(t,-size/2,-size*t.height/t.width/2,size,size*t.height/t.width);c.restore()}
+function glow(c,x,y,r,col,a){if(a<=.01)return;c.save();c.globalCompositeOperation='lighter';const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,2*PI);c.fill();c.restore()}
+
+const PROF={Alchemy:'150,240,107',Blacksmithing:'255,140,61',Enchanting:'199,150,255',Leatherworking:'209,120,51',Cooking:'255,171,79',Engineering:'120,200,255'};
+const GOLD='255,214,120',PALE='255,240,171';
+const HX=.5,HY=.57,CRAFT=2.2,FIN=3.6,LOOP=CRAFT+FIN;
+let prof='Alchemy';
+$('prof').innerHTML=Object.keys(PROF).map(p=>`<option>${p}</option>`).join('');
+$('prof').onchange=e=>prof=e.target.value;
+
+// the text: a soft dark edge so it reads on any floor
+function label(c,txt,x,y,px,al,col,scale){if(al<=.01)return;c.save();c.globalAlpha=clamp(al);c.translate(x,y);if(scale&&scale!==1)c.scale(scale,scale);
+  c.font=`bold ${px}px Arial,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=px*.16;c.strokeStyle='rgba(0,0,0,.85)';
+  c.strokeText(txt,0,0);c.fillStyle=`rgb(${col})`;c.fillText(txt,0,0);c.restore()}
+const back=v=>1+1.7*(v-1)**3+1.7*(v-1)**2; // a little overshoot
+
+// the craft, plain: a pool beating; then the finish: a ring, and the item(s) rising
+const OTHER={Alchemy:['Enchanting','Cooking'],Blacksmithing:['Engineering','Leatherworking'],Enchanting:['Alchemy','Cooking'],Leatherworking:['Blacksmithing','Cooking'],Cooking:['Alchemy','Leatherworking'],Engineering:['Blacksmithing','Enchanting']};
+function drawIcon(c,im,x,y,sz,al,rot){if(!im||!im.complete||al<=.01)return;c.save();c.globalAlpha=clamp(al);c.translate(x,y);if(rot)c.rotate(rot);c.beginPath();c.arc(0,0,sz/2,0,2*PI);c.clip();c.drawImage(im,-sz/2,-sz/2,sz,sz);c.restore()}
+// mode: 'one' | 'badge' | 'left' | 'stack' | 'fan'
+function base(c,w,h,t,col,mode,n){const x=HX*w,y=HY*h,U=h;
+  if(t<CRAFT){const q=(t%.9)/.9;glow(c,x,y+U*.12,U*.3,col,.2+.06*sin(t*7));stamp(c,'ping',col,x,y+U*.12,U*(.1+q*.3),(1-q)*.9,0,.3);return null}
+  const a=t-CRAFT,len=2.6,v=clamp(a/.55),al=clamp(a/.2)*clamp((len-a)/.7),sz=U*.1*(.45+.55*back(v)),iy=y-U*.05-ease(clamp(a/1.3))*U*.11;
+  const f=clamp(1-a/.8);if(f>0)stamp(c,'burst',col,x,y-U*.04,U*.3*(1.2-f*.2),f,0);
+  for(let i=0;i<2;i++){const r=clamp((a-i*.25)/1.4);if(r>0&&r<1)stamp(c,'ping',col,x,y-U*.01,U*(.1+r*.6),(1-r)*(i?.8:1),a*.4*(i?-1:1))}
+  glow(c,x,iy,sz*.95,col,.45*al);
+  stamp(c,'ping',col,x,iy,sz*1.5,.5*al,0);
+  const im=ITEM[prof];
+  if(mode==='fan'){ // different items side by side, each a moment after the last
+    const names=[prof].concat(OTHER[prof]).slice(0,n),gap=sz*1.2;
+    names.forEach((nm,i)=>{const d=clamp((a-i*.18)/.5),s2=U*.1*(.45+.55*back(d))*(n>2?.9:1),px=x+(i-(names.length-1)/2)*gap*(n>2?.95:1),py=iy+Math.abs(i-(names.length-1)/2)*U*.012;
+      glow(c,px,py,s2*.8,col,.3*al*d);drawIcon(c,ITEM[nm],px,py,s2,al*clamp(d*3),0)});
+    return {a,x,iy,sz:gap*names.length*.6,U,al,w:sz}
+  }
+  if(mode==='stack'){ // copies fanned behind the item
+    const k=Math.min(n,3);for(let i=k-1;i>0;i--){const d=clamp((a-.45-(k-1-i)*.1)/.35);drawIcon(c,im,x+(i%2?-1:1)*sz*.2*i,iy+sz*.06*i,sz*.92,al*.85*ease(d),(i%2?-1:1)*.14*i)}
+  }
+  drawIcon(c,im,x,iy,sz,al,0);
+  return {a,x,iy,sz,U,al,w:sz}
+}
+function badge(c,f,n){const a=f.a-.55;if(a<0)return;const v=clamp(a/.3),p=.55+.45*back(v);label(c,'\u00d7'+n,f.x+f.w*.42,f.iy+f.w*.4,f.U*.05,clamp(a/.1)*f.al,'255,255,255',p)}
+function leftCount(c,f,n){const a=f.a-.55;if(a<0)return;const v=clamp(a/.3),p=.55+.45*back(v);label(c,'\u00d7'+n,f.x-f.w*.95,f.iy,f.U*.065,clamp(a/.1)*f.al,'255,240,171',p)}
+function plusA(c,f){const a=f.a-.6;if(a<0)return;const v=clamp(a/1.8),al=clamp(a/.15)*clamp(1-(v-.55)/.45);
+  const x=f.x+f.U*.12+(f.sz>f.U*.14?f.sz*.25:0),y=f.iy-f.U*.03-ease(v)*f.U*.13;
+  stamp(c,'star',PALE,x,y,f.U*.07*sin(clamp(a/.5)*PI),1,a*2);
+  label(c,'+1',x,y,f.U*.065,al,'255,240,171',1)}
+
+const OPTS=[
+  {k:'A',name:'A: a count on the icon',d:'A small \u00d73 at the icon\'s bottom-right, like the count on an item in your bags. Pops in a moment after the item.',mode:'badge',fn:badge},
+  {k:'B',name:'B: a count beside it',d:'A larger \u00d73 to the left of the icon, in the same cream as the +1. Easier to read, takes more room.',mode:'left',fn:leftCount},
+  {k:'C',name:'C: copies stacked behind',d:'The item with up to two copies fanned behind it. No number, so it reads at a glance; does not say 5 from 3.',mode:'stack',fn:null},
+  {k:'D',name:'Different items: side by side',d:'Two or three different items from one craft, each a moment after the last. Uses the Amount box as how many items (3 max).',mode:'fan',fn:null,diff:true},
+  {k:'E',name:'Today: one item',d:'The finish as it is, for comparison.',mode:'one',fn:null}];
+const tiles=[];
+for(const o of OPTS){const card=document.createElement('div');card.className='card';
+  card.innerHTML=`<h3>${o.name}</h3><div class="tile"><canvas></canvas></div><p>${o.d}</p>`;$('grid').appendChild(card);tiles.push({o,cv:card.querySelector('canvas')})}
+let t0=performance.now();
+$('play').onclick=()=>{t0=performance.now();$('scrub').value=0};
+const sc=$('scrub');sc.oninput=()=>{$('scrubv').textContent=sc.value==0?'play':(sc.value/60*LOOP).toFixed(1)+' s'};
+function frame(now){const t=sc.value>0?sc.value/60*LOOP:((now-t0)/1000)%LOOP,col=PROF[prof];
+  for(const T of tiles){const cv=T.cv,r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+    if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+    const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
+    const n=+$('cnt').value,nn=T.o.diff?Math.min(n,3):n,f=base(c,cv.width,cv.height,t,col,T.o.mode,nn);if(f){if(T.o.fn)T.o.fn(c,f,nn);if($('up').checked)plusA(c,f)}}
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>

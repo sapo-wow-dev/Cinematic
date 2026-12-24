@@ -38,6 +38,36 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 67
+- Broke: nothing; this is new. A craft can make several of an item, or different items, and the finish showed one icon.
+- Built: a count ("x3", mock A) at the item's bottom-right and different items side by side (mock D), read from `TRADE_SKILL_ITEM_CRAFTED_RESULT` (quantity, first-craft rewards skipped; max 3 kinds). The 15 new offline checks pass on both clients.
+- Unknown: how the count and the extra icons read in the game, with the ring and the +1 together; whether the probe's real results carry what I read (not run: it needs a real extra).
+- Covers: the new `multi` step alone: x3 at quality 1 and 5, three items with a +1 at quality 1 and 5, four shots, pool at most 64, nothing left over.
+
+## Reevaluation before run 66
+- Broke: run 65 (q0ee6, skillup) passed 6/6, but the two shots showed the +1 dim and gray, not gold: it was drawn with the faded strength `s`, which falls during the finish.
+- Built: the +1 now uses the finish's own strength. Position and timing are as the mock (beside the item, floating up).
+- Unknown: whether it now reads gold and clear in the game.
+- Covers: the `skillup` step alone, its two shots.
+
+## Reevaluation before run 65
+- Broke: nothing known; run 64 (q2f9e, Focused Crafting on by default) is queued and not yet run. The user: "A, floats up" (the +1 of a skill-up, mock Tools/craft-vision-skillup-mock.html).
+- Built: CraftVision listens for CHAT_MSG_SKILL ("Your skill in X has increased to N"); during a real craft it sets run.up (the new rank minus the last seen, one for the first line) and the finish floats a gold +N up beside the item after half a second, with a glint (a font string on the canvas). Offline: nine new checks pass on both clients, luacheck clean.
+- Unknown: how the +1 looks in the game (font size and place); what retail sends for the line; whether the line arrives before or after the craft ends in the game.
+- Covers: the new `skillup` step alone (a +1 set on a demo at quality 1 and 5: waits half a second, shows, no leftover on the next demo; two shots).
+
+## Reevaluation before run 64
+- Broke: nothing in run 63 (qf3a9, 14/14, the page loads from Visions/CraftVision.lua). The user: "focused crafting on by default".
+- Built: DEFAULTS.craftVisionFocus is true (the page switch craftVision stays off); the offline default check and the page step's verdict now expect on; the guide says so; the upgrade declaration for the new key is added. Offline craftvision passes on both clients, Menu Lab 0 new, the upgrade check keeps its 28 other-session FAILs.
+- Unknown: whether the page shows the Focused Crafting switch on in the game with the default.
+- Covers: the `page` step alone, its default verdict and its shots.
+
+## Reevaluation before run 63
+- Broke: nothing in run 62 (q0d40, 14/14). The user: "unless we are missing something, let's get it ready to ship".
+- Built: Craft Vision moved from Dev/ to Visions/CraftVision.lua and is listed in Cinematic.toc (and CinematicDev.toc, same place); its page is no longer dev-only or WIP; the Why window has its line; the Era-safe event registration (pcall); a What's new entry, a guide section, the upgrade declarations and the ledger line. Offline craftvision passes on both clients, the player TOC loads it on both (CreateCraftVisionPanel, 10 looks), Menu Lab 0 new, check.lua 0 problems, upgrade check back to its 28 other-session FAILs.
+- Unknown: whether the game loads it from the new path and the page still opens (the dev copy's TOC points at Visions\CraftVision.lua now); Classic Era is unchecked.
+- Covers: the `page` step alone: the page opens, the tick and eye counts, one profession open with skipped items, an eye playing a look in the picture.
+
 ## Reevaluation before run 62
 - Broke: nothing in run 61 (q9604, 16/16). The user's two shots of the Craft Vision page (the First Aid and Tailoring options, the General card): "hide the finish ring option, it should always be on", "some Show for sections don't make sense: get rid of that and have a skipped items list", "remove the screen edge demo button".
 - Built: the page's options are Strength, Height and Skipped items only; the Finish ring switch, the Show for switches and the Screen edge demo buttons are gone, and the finish is always on. The offline craftvision, Menu Lab (both clients) and testkit pass; the upgrade check has the same 28 FAILs as before, none about Craft Vision.
