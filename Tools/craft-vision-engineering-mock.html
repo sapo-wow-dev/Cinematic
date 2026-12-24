@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision: Engineering without the center swirl (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  h2{margin:18px 16px 0;font-size:15px;color:#e8d9a8;letter-spacing:.06em;text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:10px 16px;max-width:900px}
+  .card h3{margin:0 0 6px;font-size:13px;font-weight:600;color:#e8d9a8}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.4}
+  .tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .tile canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+  .zone{position:absolute;left:50%;top:57%;width:30%;height:42%;margin:-21% 0 0 -15%;border:1px dashed #fff9;border-radius:50%;pointer-events:none;display:none}
+  .zones .zone{display:block}
+  .cnt{position:absolute;right:6px;top:4px;font-size:10px;color:#bbc9;text-shadow:0 1px 2px #000}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1000px}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+<div class="top">
+  <b>Engineering, clear center</b>
+  <label>Strength <input type="range" id="str" min="20" max="100" value="80"><span id="strv">80%</span></label>
+  <label>Time <input type="range" id="scrub" min="0" max="60" value="0"><span id="scrubv">play</span></label>
+  <label><input type="checkbox" id="zones"> Show the hands zone (dashed)</label>
+  <button class="go" id="play">Restart all</button>
+  <span style="color:#778">each loops a 4 s craft; the slider freezes every tile at one moment</span>
+</div>
+<div id="rows"></div>
+<div class="notes">
+  <b>The idea.</b> Today the spiral and its glow sit on the character's chest and head. The dials are thin line work and stay in all three: only the middle changes.<br>
+  <b>Today</b> is as built. <b>A</b> keeps both dials round the hands and takes out the spiral, the glow and the flashes in the middle: the sparks fly off the rim instead. <b>B</b> lays the dials flat on the floor like a turntable, sparks rising from the rim. <b>C</b> turns them into two meshing gears, one each side of the character.<br>
+  <b>Not in this mock:</b> the in-game additive blend (kinder here), the finish, and the quality extras. The scene is a stand-in: where the character really stands depends on the camera and on open windows.
+</div>
+<script>
+const TEX=/*TEX*/{};
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const IMG={},TINT={},PI=Math.PI,sin=Math.sin,cos=Math.cos;
+for(const k in TEX){if(Array.isArray(TEX[k])){TEX[k].forEach((u,i)=>{const m=new Image();m.src=u;IMG[k+i]=m})}else{const i=new Image();i.src=TEX[k];IMG[k]=i}}
+function tex(k,col){const im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${col})`;x.fillRect(0,0,c.width,c.height);return TINT[key]=c}
+let COUNT=0;
+// squash flattens it; ground: flattened first, then turned (a spiral lying on the floor)
+function stamp(c,k,col,x,y,size,a,rot,squash,ground){const t=tex(k,col);if(!t||a<=.01||size<=0)return;COUNT++;c.save();c.globalAlpha=clamp(a);c.translate(x,y);
+  if(ground){c.scale(1,squash||1);if(rot)c.rotate(rot)}else{if(rot)c.rotate(rot);if(squash)c.scale(1,squash)}
+  c.drawImage(t,-size/2,-size*t.height/t.width/2,size,size*t.height/t.width);c.restore()}
+function glow(c,x,y,r,col,a){if(a<=.01)return;COUNT++;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+const HX=.5,HY=.57,FY=.73,LEN=4;
+const FOG=['fog0','fog1'];
+
+// ---------- engineering ----------
+const D0='130,209,255',D1='171,224,255',SP='150,214,255',SPARK='235,247,255';
+function weldAt(c,t,s,U,px,py,rise){ // a flash now and then, at a point; rise: how far the spark flies up
+  const b=Math.floor(t*9);if(hash(b)<=.55)return;const f=1-(t*9)%1;
+  stamp(c,'star',SPARK,px,py-rise*(1-f),U*.16*f+4,f*s,hash(b)*3);stamp(c,'burst','199,235,255',px,py-rise*(1-f),U*.1*(1.4-f),f*s*.7,0)}
+function engToday(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.03,R=U*.13*(.75+.25*s);
+  glow(c,x,y,U*.16,'110,191,255',.14*s);
+  stamp(c,'dial0',D0,x,y,R*3,s*.9,t*.45);stamp(c,'dial1',D1,x,y,R*2.1,s*.85,-t*.7);stamp(c,'spiral',SP,x,y-U*.01,R*1.3,s*.9,t*.9);
+  const b=Math.floor(t*9);weldAt(c,t,s,U,x+(hash(b+3)-.5)*R*.9,y+(hash(b+4)-.5)*R*.4,0)}
+function engA(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.03,R=U*.13*(.75+.25*s);
+  stamp(c,'dial0',D0,x,y,R*3,s*.9,t*.45);stamp(c,'dial1',D1,x,y,R*2.1,s*.85,-t*.7);
+  const b=Math.floor(t*9),a=hash(b+3)*PI*2,rr=R*1.45; // (on the outer dial's rim, not in the middle)
+  weldAt(c,t,s,U,x+cos(a)*rr,y+sin(a)*rr,U*.05)}
+function engB(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.03)*h,R=U*.13*(.75+.25*s);
+  glow(c,x,fy,U*.3,'110,191,255',.12*s);
+  stamp(c,'dial0',D0,x,fy,R*3.6,s*.9,t*.45,.3,true);stamp(c,'dial1',D1,x,fy,R*2.5,s*.85,-t*.7,.3,true);
+  for(let i=0;i<3;i++){const life=.9,ph=(t/life+hash(i+9))%1,a=hash(Math.floor(t/life+hash(i+9))+i)*PI*2,rr=R*1.7;
+    stamp(c,'star',SPARK,x+cos(a)*rr,fy+sin(a)*rr*.3-ph*U*.16,U*.05,s*Math.sin(ph*PI),a)}
+  const b=Math.floor(t*9);if(hash(b)>.55){const a=hash(b+3)*PI*2;weldAt(c,t,s,U,x+cos(a)*R*1.7,fy+sin(a)*R*1.7*.3,U*.06)}}
+function engC(c,w,h,t,s){const x=HX*w,U=h,y=HY*h+U*.04,R=U*.12*(.75+.25*s),gx=U*.27;
+  glow(c,x-gx,y,U*.14,'110,191,255',.1*s);glow(c,x+gx,y,U*.14,'110,191,255',.1*s);
+  stamp(c,'dial0',D0,x-gx,y,R*2.2,s*.9,t*.5);stamp(c,'dial1',D1,x-gx,y,R*1.5,s*.85,-t*.75);
+  stamp(c,'dial0',D0,x+gx,y,R*2.2,s*.9,-t*.5+.3);stamp(c,'dial1',D1,x+gx,y,R*1.5,s*.85,t*.75);
+  const b=Math.floor(t*9);weldAt(c,t,s,U,x+(hash(b+3)-.5)*gx*.4,y+(hash(b+4)-.5)*R*.3,U*.03)} // (sparks where the gears meet)
+const LOOKSET=[{name:'Engineering',cols:[
+  {name:'Today',note:'Two dials and a spiral turn on the hands, with a glow and weld flashes in the middle.',draw:engToday},
+  {name:'A: dials only',note:'Both dials stay round the hands. The spiral, the glow and the flashes in the middle are gone; sparks fly off the outer rim.',draw:engA},
+  {name:'B: the turntable',note:'The dials lie flat on the floor at the feet and turn against each other. Sparks rise from the rim. Nothing at chest height.',draw:engB},
+  {name:'C: the gears',note:'Two meshing gears, one each side of the character, turning against each other. Sparks where they meet. The center is empty.',draw:engC}]}];
+const rows=$('rows'),tiles=[];
+LOOKSET.forEach(L=>{const h2=document.createElement('h2');h2.textContent=L.name;rows.appendChild(h2);const g=document.createElement('div');g.className='grid';rows.appendChild(g);
+  L.cols.forEach(C=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<h3>${C.name}</h3><div class="tile"><canvas></canvas><div class="zone"></div><span class="cnt"></span></div><p>${C.note}</p>`;g.appendChild(d);
+    tiles.push({cv:d.querySelector('canvas'),cnt:d.querySelector('.cnt'),draw:C.draw})})});
+let t0=performance.now(),scrub=null;
+$('play').onclick=()=>{t0=performance.now();$('scrub').value=0;scrub=null;$('scrubv').textContent='play'};
+$('scrub').oninput=()=>{const v=+$('scrub').value;scrub=v?v/10:null;$('scrubv').textContent=v?(v/10).toFixed(1)+' s':'play'};
+$('str').oninput=()=>$('strv').textContent=$('str').value+'%';
+$('zones').onchange=()=>document.body.classList.toggle('zones',$('zones').checked);
+function frame(now){const t=scrub!=null?scrub:((now-t0)/1000)%(LEN+1.6),s=$('str').value/100;
+  tiles.forEach(T=>{const cv=T.cv,r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+    const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.save();c.scale(dpr,dpr);c.globalCompositeOperation='lighter';
+    const ramp=clamp(t/.9),fade=t>LEN?clamp(1-(t-LEN)/.9):1;COUNT=0;T.draw(c,r.width,r.height,Math.min(t,LEN),ramp*fade*s);c.restore();T.cnt.textContent=COUNT+' pieces'});
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body></html>

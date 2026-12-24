@@ -38,6 +38,12 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 60
+- Broke: nothing in run 59 (qc992, 6/6, the rings sit on the character from the front). The user's shot of Engineering (the dials with a bright spiral on the character's chest and head) and "Build A" from the mock Tools/craft-vision-engineering-mock.html.
+- Built: Engineering without the spiral, the glow behind it and the flashes in the middle: the two dials stay, and the weld flashes now fly off the outer dial's rim. The lab finds 0 new on both clients; offline craftvision passes.
+- Unknown: how it reads over the real character in the game, with the two dials alone.
+- Covers: the `looks` step: every look's shots, Engineering twice mid-craft and at its finish, a piece-count verdict for each look (at most 64), and every look ends.
+
 ## Reevaluation before run 59
 - Broke: run 58 (q5031, 6/6 pass) again shot before the craft drew: the step's wait ended on a cast start at 22:37:16, but Craft Vision drew from a later craft (its samples began about 8 s after), so both shots show the profession window and no rings. What it did show, in the log: with the camera in front (front 1.00) the offset cvar eased from 1.85 to 0.93 and the row's spot, the live shift and the hands stayed equal to the unit (-168, then -192). A test miss (mine): the wait was on a cast event, not on Craft Vision drawing.
 - Built: the `spot` and `spotfront` steps wait for Craft Vision itself to be running (its state), not for a cast event, before anything is shot.

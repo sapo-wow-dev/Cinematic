@@ -99,7 +99,7 @@ def main():
              "Leatherworking": "Trade_LeatherWorking", "First Aid": "INV_Misc_Bandage_01", "elixir": "INV_Potion_97",
              "flask": "INV_Potion_119", "potion": "INV_Potion_54"}  # (the page's own profession icons, and sample items)
     for k, f in (("glow", "CraftGlow"), ("stitch", "CraftStitch"), ("oflare", "CraftFlare"), ("oring", "CraftRing"), ("stitch2", "CraftStitch2"), ("stitch3", "CraftStitch3"),
-                 ("stitch4", "CraftStitch4")):
+                 ("stitch4", "CraftStitch4"), ("dial0", "CraftDial0"), ("dial1", "CraftDial1")):
         out[k] = uri(Image.open(os.path.join(ROOT, "Textures", f + ".tga")).convert("RGBA"))  # (ours, as the addon draws them)
     out["trade"] = {k: uri(op("ICONS/%s.BLP" % v).resize((64, 64), Image.LANCZOS)) for k, v in trade.items()}
     scene = open(os.path.join(ROOT, "Tools", "features", "img", "crafting-scene.webp"), "rb").read()
@@ -115,7 +115,8 @@ def main():
                          ("craft-vision-quality-base-mock.html", ("star", "flare", "ringedge", "spiral", "fog0", "fog1")),
                          ("craft-vision-menu-v2-mock.html", ("trade",)),
                          ("craft-vision-clear-center-mock.html", ("spiral", "star", "ping", "burst", "wispB", "fog0", "fog1",
-                                                                   "streak", "soft", "glow", "stitch", "stitch2", "stitch3", "stitch4", "oflare", "runes"))):
+                                                                   "streak", "soft", "glow", "stitch", "stitch2", "stitch3", "stitch4", "oflare", "runes")),
+                         ("craft-vision-engineering-mock.html", ("spiral", "star", "burst", "dial0", "dial1"))):
         html = open(os.path.join(ROOT, "Tools", name), encoding="utf-8").read()
         data = out if pieces is None else {k: v for k, v in out.items() if k in pieces}
         html = html.replace("/*TEX*/{}", json.dumps(data))

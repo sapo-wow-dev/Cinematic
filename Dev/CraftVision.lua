@@ -315,17 +315,17 @@ end, finish = { 1, 0.94, 0.78 } }
 LOOKS.engineering = { col = { 0.51, 0.82, 1 }, draw = function(t, s, U, x, y)
 	y = y - U * 0.03
 	local R = U * 0.13 * (0.75 + 0.25 * s)
-	Glow(0.43, 0.75, 1, x, y, U * 0.16, 0.14 * s)
-	-- (two dials face on, turning against each other the whole craft: a flat turning piece would smear)
+	-- (two dials face on, turning against each other the whole craft: a flat turning piece would smear. Nothing
+	-- in the middle, the user 2026-12-23: the spiral and the glow sat on the character; the weld flashes fly off the rim.)
 	Stamp("dial0", 0.51, 0.82, 1, x, y, R * 3, s * 0.9, t * 0.45)
 	Stamp("dial1", 0.67, 0.88, 1, x, y, R * 2.1, s * 0.85, -t * 0.7)
-	Stamp("spiral", 0.59, 0.84, 1, x, y - U * 0.01, R * 1.3, s * 0.9, t * 0.9) -- (a spiral turning inside)
 	local b = floor(t * 9) -- (weld flashes, now and then)
 	if Hash(b) > 0.55 then
 		local f = 1 - (t * 9) % 1
-		local fx, fy = x + (Hash(b + 3) - 0.5) * R * 0.9, y + (Hash(b + 4) - 0.5) * R * 0.4
-		Stamp("star", 0.92, 0.97, 1, fx, fy, U * 0.16 * f + 4, f * s, Hash(b) * 3)
-		Stamp("burst", 0.78, 0.92, 1, fx, fy, U * 0.1 * (1.4 - f), f * s * 0.7, 0)
+		local a = Hash(b + 3) * pi * 2
+		local fx, fy = x + cos(a) * R * 1.45, y + sin(a) * R * 1.45
+		Stamp("star", 0.92, 0.97, 1, fx, fy - U * 0.05 * (1 - f), U * 0.16 * f + 4, f * s, Hash(b) * 3)
+		Stamp("burst", 0.78, 0.92, 1, fx, fy - U * 0.05 * (1 - f), U * 0.1 * (1.4 - f), f * s * 0.7, 0)
 	end
 end, finish = { 0.51, 0.82, 1 } }
 
