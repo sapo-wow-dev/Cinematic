@@ -180,46 +180,6 @@ local function LiveAny(r)
 	end
 end
 
--- Recenter: a long Wait (about 5 seconds) would hold the view; the key (its function) must glide it at once,
--- and the Follow tab's picture must put the view on the side it is on (left of behind you: the picture's left).
-local function LiveRecenter(r)
-	local st = { keyed = false }
-	local function Check()
-		local now = GetTime()
-		local f = Facts()
-		local down = f.keys ~= ""
-		if down then st.keyed, st.lastKey = true, now end
-		if st.keyed and not down and not st.pressedAt and now - st.lastKey >= 0.6 and math.abs(f.offset) > 2 then
-			st.off0, st.pressedAt = f.offset, now
-			local tab = ns.followTurnsTab
-			if tab and tab.Paint and tab.cam then
-				tab.Paint(tab.Status(), ns.GetTurnOffset())
-				local _, _, _, x = tab.cam:GetPoint()
-				st.camX = x
-			end
-			Cinematic_FollowRecenter()
-		end
-		if st.pressedAt and now - st.pressedAt >= 1.2 then
-			st.off1, st.glide = f.offset, f.glide
-			return "done"
-		end
-		if st.keyed and not st.pressedAt and now - st.lastKey >= 8 then return "no turn offset" end
-		return nil
-	end
-	r:WaitFor("YOUR TURN (Recenter): stand still. Tap a turn key (A or D) ONCE, a good half second, and let go. Then wait.",
-		{ check = Check })
-	if not st.pressedAt then r:Fail("no held view to recenter (" .. tostring(st.keyed) .. ")") return end
-	r:Log(("recenter: offset before %.1f, 1.2 s after the key %.1f (glide %.1f; the game's swing does the rest); picture's view x %s"):format(
-		st.off0, st.off1 or 0, st.glide or 0, tostring(st.camX)))
-	r:Verdict(math.abs(ns.GetTurnOffset()) < 1 and ns.VIEW_BLEND_CVARS.active == true,
-		("the key let go of our hold and started the view change behind you (our offset %.1f, blend on %s)"):format(ns.GetTurnOffset(), tostring(ns.VIEW_BLEND_CVARS.active)))
-	if st.camX then
-		r:Verdict((st.off0 > 0) == (st.camX < 0), ("the picture's blue dot is on the view's side (offset %.1f, dot x %.1f)"):format(st.off0, st.camX))
-	else
-		r:Log("the Follow tab was not built yet (its picture is read when it is)")
-	end
-end
-
 ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
@@ -257,72 +217,6 @@ ns.TestKit.Define({
 		end },
 		{ key = "any", title = "Follow Turns: one real turn, standing", run = function(r)
 			LiveAny(r)
-		end },
-		{ key = "recenter", title = "Recenter key: glides back at once", run = function(r)
-			r:Set("followAnyWait", 5)
-			r:Set("outsideCineCameras", true)
-			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
-			ns.FollowTurnsAsk()
-			LiveRecenter(r)
-		end },
-		{ key = "recenterfree", title = "Recenter key: a view we did not follow (hands off)", run = function(r)
-			-- (The user, 2026-12-23: the key did nothing. A view the mouse or the game turned has no offset of ours: the key swings it.)
-			r:Set("outsideCineCameras", true)
-			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
-			ns.FollowTurnsAsk()
-			r:Prompt("Hands off: the game turns the view itself, then the Recenter key runs", nil, 6, nil, true)
-			MoveViewLeftStart(60)
-			r:Sleep(0.6)
-			MoveViewLeftStop()
-			r:Sleep(0.3)
-			local o = ns.GetTurnOffset()
-			r:Log(("our offset after the game turned the view: %.1f (0 = ours knows nothing of it)"):format(o))
-			r:Verdict(math.abs(o) < 1, "the view was turned without our follow knowing (so the key has no offset to glide)")
-			local bound = GetBindingKey and GetBindingKey("CINEMATIC_FOLLOW_RECENTER")
-			r:Log("the key bound: " .. tostring(bound))
-			-- (RunBinding is protected: ADDON_ACTION_FORBIDDEN in run 7, q5c37. The binding's own code is proven offline: followturns.lua.)
-			Cinematic_FollowRecenter()
-			r:Sleep(0.4)
-			r:Verdict(ns.VIEW_BLEND_CVARS.active == true, "the key's call started the view change behind you (VIEW_BLEND_CVARS active)")
-			r:Sleep(2.2)
-			r:Verdict(not ns.VIEW_BLEND_CVARS.active, "the blend ended and the player's own setting came back")
-		end },
-		{ key = "shots", title = "Recenter key: shots before the turn, turned 90, and after the key (hands off)", run = function(r)
-			-- (The user, 2026-12-23: "rotate 90 degrees, screenshot, recenter, screenshot". The angle can't be read: the shots show it.)
-			r:Set("outsideCineCameras", true)
-			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
-			ns.FollowTurnsAsk()
-			r:Prompt("Hands off: stand still. Shots: as it is, the view turned 90, then after the Recenter key", nil, 8, nil, true)
-			local function Swing(tag)
-				r:Log(("%s: blend active %s, view blend %s, follow %s, our offset %.1f, moving %s"):format(tag,
-					tostring(ns.VIEW_BLEND_CVARS.active), tostring(GetCVar("cameraViewBlendStyle")), tostring(GetCVar("cameraSmoothStyle")),
-					ns.GetTurnOffset(), tostring(ns.playerMoving)))
-			end
-			Swing("start")
-			-- (Run 10, qfe26: shot 1 showed the character from the front: the start was not "behind you". Put it there first.)
-			Cinematic_FollowRecenter()
-			r:Sleep(2.5)
-			Swing("after the first key")
-			r:Shot("1 behind you (after a first Recenter)")
-			local rate = tonumber(GetCVar("cameraYawMoveSpeed")) or 180
-			MoveViewLeftStart(1)
-			r:Sleep(90 / rate)
-			MoveViewLeftStop()
-			r:Sleep(0.3)
-			r:Log(("turned the view for %.2f s at %s deg/s (about 90 degrees; our offset %.1f: ours does not see it)"):format(90 / rate, tostring(rate), ns.GetTurnOffset()))
-			r:Shot("2 the view turned about 90 degrees")
-			Cinematic_FollowRecenter()
-			r:Sleep(0.3)
-			Swing("key +0.3 s")
-			r:Sleep(0.3)
-			r:Shot("3a about 1.5 s after the key")
-			r:Sleep(0.3)
-			r:Shot("3 about 3.5 s after the key")
-			Swing("after shot 3")
-			r:Sleep(2.5)
-			r:Shot("4 after the swing (about 7 s)")
-			Swing("end")
-			r:Log("compare shots 1 and 4: the same view of you from behind means the key put it back")
 		end },
 		{ key = "run", title = "Auto-run Cam: one real turn", proven = "followturns qf2a5: held 34 deg, glided back", run = function(r)
 			Live(r, "run")

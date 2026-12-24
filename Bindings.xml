@@ -35,9 +35,6 @@
 	<Binding name="CINEMATIC_RELOAD" category="Cinematic">
 		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_RELOAD") then Cinematic_Reload() end
 	</Binding>
-	<Binding name="CINEMATIC_FOLLOW_RECENTER" category="Cinematic">
-		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_FOLLOW_RECENTER") then if Cinematic_FollowRecenter then Cinematic_FollowRecenter() end end
-	</Binding>
 	<Binding name="CINEMATIC_CAM_IDLE" header="CINEMATIC_CAMERAS" category="Cinematic">
 		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_CAM_IDLE") then Cinematic_StartCam("idle") end
 	</Binding>

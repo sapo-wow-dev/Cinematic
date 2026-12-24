@@ -1076,8 +1076,6 @@ local function FollowSeq(label, camName, events, opts)
 			elseif e.mouse then
 				grabbed = true
 				W.Press("left", 0) W.Run(e.mouse) W.Let("left")
-			elseif e.recenter then
-				T.ns.FollowRecenter()
 			elseif e.stopRun then
 				W.AutoRun(false)
 			elseif e.run then
@@ -1137,27 +1135,6 @@ for _, c in ipairs({ "run", "walk", "any" }) do
 	FollowSeq(c .. " 180, mouse grabs the view mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { mouse = 0.5 } }, { mustEnd = false })
 end
 FollowSeq("any 180 while walking by hand", "any", { { turn = 180 } }, { moving = true })
--- (The Recenter key: a long Wait, +5 is over 5 seconds, skipped: the glide starts at once.)
-Scenario("seq any recenter key: lets go of the hold and sets the default view behind you", { maxTurn = 260, settings = function(db)
-	db.runOrbit, db.walkOrbit, db.idleOrbit, db.cozyOrbit = false, false, false, false
-	db["tabOn:Shoulder Cam/page:followturns"] = true
-	db.followAnyAlways, db.followAnyWait, db.followAnySpeed, db.outsideCineCameras = true, 5, 40, true
-end }, function(T)
-	local W, me, ns = T.W, T.me, T.ns
-	W.Run(2)
-	W.Key("TurnLeftStart")
-	for _ = 1, math.floor(120 / 120 / W.TICK + 0.5) do me.facing = me.facing + 120 * W.TICK W.Tick() end
-	W.Key("TurnLeftStop")
-	W.Run(0.4)
-	T.Expect(math.abs(ns.GetTurnOffset()) > 20, ("the view is held off after the turn (%.0f deg)"):format(ns.GetTurnOffset()))
-	ns.FollowRecenter() -- (the stand-in does not model SetView: its start is what is checked)
-	W.Run(0.3)
-	T.Expect(ns.GetTurnOffset() == 0, "our hold is let go")
-	T.Expect(ns.VIEW_BLEND_CVARS.active == true, "the view change behind you is on (SetView slot 5, blended)")
-	W.Run(5)
-	T.Expect(not ns.VIEW_BLEND_CVARS.active, "it ends and the player's own blend setting comes back")
-end)
-FollowSeq("any recenter key, Wait 5 s, no key (the hold)", "any", { { turn = 120 }, { run = 0.4 } }, { wait = 5, within = 30, stallMax = 7 })
 for _, c in ipairs({ "run", "walk" }) do
 	FollowSeq(c .. " 180 then auto-run stops mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { stopRun = true } }, { stallMax = 5 }) -- (its own When it ends, about 4 s, has the view first)
 end

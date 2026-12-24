@@ -54,3 +54,6 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 ## Run 12 (q23eb): the saved-view way works
 - Shots: 1 behind, 2 turned ~90, 3a (+1.5 s), 3 (+3.5 s), 4 (+7 s): 3a, 3 and 4 are back behind you, same as 1. Q: does the key put a standing view behind you? YES (ResetView 5 + SetView 5, blend 1, zoom restored). 0 errors, 0 blocked.
 - Test gap: the step logs shots but no verdict (DONE 0 pass): a screenshot cannot be read by the game.
+
+## Recenter removed (2026-12-24)
+- The user: "remove the keybind option if we cant make it good". After a mouse turn the camera angle is unknown (no API), so only a blend (ResetView/SetView 5, run q23eb) could work, not a glide at Speed. Key, button, ns.FollowRecenter, ns.ViewBehind, the binding and the steps recenter / recenterfree / shots are gone; the engine rule forever.camera.follow-standing-noop and the post-mortem keep what the runs taught.

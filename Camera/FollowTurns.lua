@@ -12,7 +12,8 @@
 --   The tab (ships off, nothing runs till its switch is turned on): its switch; a picture of the view; one Show in
 --   row (Always ticked, no rule); Glide back: Wait in seconds (0 = glides at once) and Speed in
 --   degrees per second, a Quicker after a big turn switch (off), Quicker while
---   steering a lot (on); the Recenter key. Mock: Tools/follow-turns-apple-mock.html.
+--   steering a lot (on). (A Recenter key was tried and removed 2026-12-24: after a mouse turn the
+--   angle is unknown, so it could not glide; the game's follow swing does nothing standing still.) Mock: Tools/follow-turns-apple-mock.html.
 -- Cost: ns.FollowAnywhereOn runs only while a turn key is down or the view is
 -- still gliding (Camera.lua asks while its orbit is awake for it), the row read
 -- at most 4 times a second (rules aren't cheap); the glide is the orbit's own
@@ -103,37 +104,6 @@ local function Status()
 	return ns.FollowAnywhereOn() and "follow" or "idle"
 end
 
--- The game's default view (behind you, level) in saved view slot 5, blended in about a second, then your distance put
--- back: /cine behind's way, the one that works standing still. cameraViewBlendStyle 0 makes SetView do nothing and 2 is
--- instant, so it is 1 for the blend (your own put back after).
-ns.VIEW_BLEND_CVARS = ns.CVarSet("Recenter blend", "a smooth view change for the Recenter key",
-	{ values = { cameraViewBlendStyle = "1" } })
-local VIEW_SLOT, VIEW_SETTLE = 5, 1.6
-local viewUntil = 0
-function ns.ViewBehind()
-	if not (ResetView and SetView) then return end
-	local now = GetTime()
-	if now < viewUntil then return end -- (the last one is still blending)
-	viewUntil = now + VIEW_SETTLE
-	local zoom = GetCameraZoom and GetCameraZoom()
-	ns.ApplyCVarSet(ns.VIEW_BLEND_CVARS, true)
-	ns.CallCameraFunction("ResetView", VIEW_SLOT)
-	ns.CallCameraFunction("SetView", VIEW_SLOT)
-	C_Timer.After(VIEW_SETTLE, function()
-		local diff = zoom and GetCameraZoom and zoom - GetCameraZoom()
-		if diff and math.abs(diff) > 0.1 then
-			ns.CallCameraFunction(diff > 0 and "CameraZoomOut" or "CameraZoomIn", math.abs(diff))
-		end
-		ns.ApplyCVarSet(ns.VIEW_BLEND_CVARS, false)
-	end)
-end
-
--- Recenter (a key, and a button on the tab): the view glides back behind you now, whoever has it
--- (the orbit's own follow and a camera's script follow both skip their Wait).
-function Cinematic_FollowRecenter()
-	if ns.FollowRecenter then ns.FollowRecenter() end
-end
-
 -- Where the view is now, from behind you (degrees, left positive): the camera's script follow
 -- while Auto-run or RP Walk has it, the orbit's turn follow otherwise.
 local function PreviewOffset(state)
@@ -151,7 +121,7 @@ local GREY = { 0.56, 0.56, 0.58 }
 
 -- The tab (ShoulderCam.lua's page builds it in its tab's host), in the Apple look the user OK'd
 -- (Tools/follow-turns-apple-mock.html): a title, one picture of where the view is, then a rounded
--- card for each group: Show in, Glide back, Key. Small grey captions, no paragraph text.
+-- card for each group: Show in, Glide back. Small grey captions, no paragraph text.
 function ns.BuildFollowTurnsTab(host, kit)
 	local LOOK = ns.LOOK_C
 	local CARD_W, INSET = 470, 14
@@ -195,9 +165,9 @@ function ns.BuildFollowTurnsTab(host, kit)
 	-- The picture: you (gold, a nose at the front), the ring the view sits on, the view (blue) joined
 	-- to you by a line, and where behind you is (a grey dot). Its word at the top left says who has it.
 	local hero = CreateFrame("Frame", nil, host)
-	hero:SetSize(CARD_W, 196)
+	hero:SetSize(CARD_W, 150)
 	ns.RoundBox(hero, LOOK.RAISED, LOOK.EDGE, 10)
-	local R, CY = 52, 14
+	local R, CY = 52, 0
 	local function Part(w, h, r, g, b, a, tex)
 		local t = hero:CreateTexture(nil, "ARTWORK")
 		t:SetTexture(tex or DISC)
@@ -255,13 +225,6 @@ function ns.BuildFollowTurnsTab(host, kit)
 	hero:SetScript("OnShow", function() since = 1 end)
 	local state0 = Status()
 	Paint(state0, PreviewOffset(state0))
-	-- Recenter, under the picture: the same as its key.
-	local recenter = ns.PanelButton(hero)
-	recenter:SetSize(110, 22)
-	recenter:SetText(L["Recenter"])
-	recenter:SetPoint("BOTTOM", hero, "BOTTOM", 0, 10)
-	recenter:SetScript("OnClick", function() Cinematic_FollowRecenter() end)
-	kit.Tooltip(recenter, L["Glides the view back behind you now, without waiting."])
 	stack:Add(hero, "label")
 
 	-- Show in: the real table, in a card (its Combat and Location rules edit as everywhere).
@@ -332,24 +295,8 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local glideEnd = stack:Add(Spacer(), "label")
 	local glideCard = Card(glideTop, glideEnd)
 
-	-- Key: Recenter's, the same one the game's Key Bindings list holds.
-	Caption(L["Key"])
-	local keyTop = stack:Add(Spacer(), "label")
-	local keySlot = RowSlot()
-	local keyName = kit.Label(keySlot, "GameFontHighlight", L["Recenter"])
-	keyName:SetPoint("LEFT", keySlot, "LEFT", 0, 0)
-	local keyButton = ns.CreateKeybindButton and ns.CreateKeybindButton(keySlot, "CINEMATIC_FOLLOW_RECENTER", 1)
-	if keyButton then
-		keyButton:SetPoint("RIGHT", keySlot, "RIGHT", 0, 0)
-		keyButton:SetSize(130, 22)
-	end
-	stack:Add(keySlot, "label", INSET)
-	local keyEnd = stack:Add(Spacer(), "label")
-	local keyCard = Card(keyTop, keyEnd)
-	if ns.RefreshKeybindsPage then keySlot:SetScript("OnShow", ns.RefreshKeybindsPage) end
-
-	ns.followTurnsTab = { header = header, tip = tip, hero = hero, word = word, cam = cam, recenter = recenter, row = showRow,
-		wait = wait, speed = speed, corners = corners, steer = steer, key = keyButton, cards = { showCard, glideCard, keyCard },
+	ns.followTurnsTab = { header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
+		wait = wait, speed = speed, corners = corners, steer = steer, cards = { showCard, glideCard },
 		Status = Status, Paint = Paint } -- (the tests)
 end
 end) -- (ns.Module "cameras")

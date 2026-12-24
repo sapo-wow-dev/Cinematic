@@ -1717,8 +1717,6 @@ local follower = { drive = { moving = false }, offset = 0, glide = 0, rate = 0, 
 	lastTurnAt = -math.huge, lastAnyTurnAt = -math.huge }
 -- (For /cine debug followturns: the table itself, nothing made per call.)
 function ns.GetFollowerDebug() return follower end
--- The Recenter key, for a camera's own follow: no wait, glide back now.
-function ns.FollowerRecenter() follower.lastTurnAt = -math.huge end
 
 -- A move's start stops the other axis's move in the game (a tilt held the
 -- turn), and its stop may too: sent again then, at the speed it's going, as Camera.lua's orbit

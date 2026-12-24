@@ -26573,8 +26573,6 @@ local KEYBINDS = {
 		tip = L["Turns Range Vision on or off (its Enable Page switch)."] },
 	{ action = "CINEMATIC_VISION_CARD", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Card Vision"],
 		tip = L["Turns Card Vision on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_FOLLOW_RECENTER", show = function() return ns.ModuleLoaded("cameras") end, label = L["Recenter the camera"], section = L["Cameras"],
-		tip = L["Glides the view back behind you now, without waiting."] },
 	{ action = "CINEMATIC_CAM_IDLE", show = function() return ns.ModuleLoaded("cameras") end, label = L["AFK camera"],
 		tip = L["Starts the AFK camera now."] },
 	{ action = "CINEMATIC_CAM_COZY", show = function() return ns.ModuleLoaded("cameras") end, label = L["Cozy camera"],
@@ -26855,7 +26853,6 @@ local function CreateKeybindButton(parent, action, slot)
 	keybindButtons[#keybindButtons + 1] = button
 	return button
 end
-ns.CreateKeybindButton = CreateKeybindButton -- (Follow Turns' tab has its Recenter key too, FollowTurns.lua)
 
 -- The Keybinds tab (Cinematic > Settings, 2026-12-05; its own page before):
 -- host, the tab's frame; page, the Cinematic page's content (its height fit).

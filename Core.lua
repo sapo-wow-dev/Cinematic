@@ -122,7 +122,6 @@ local function SetBindingNames()
 	BINDING_NAME_CINEMATIC_TOGGLEEFFECTS = L["Toggle visual effects"]
 	BINDING_NAME_CINEMATIC_TOGGLELETTERBOX = L["Toggle letterbox bars"]
 	BINDING_NAME_CINEMATIC_CAMWHEEL = L["Camera wheel (hold)"]
-	BINDING_NAME_CINEMATIC_FOLLOW_RECENTER = L["Recenter the camera behind you"]
 	BINDING_NAME_CINEMATIC_CAM_IDLE = L["Start the AFK camera"]
 	BINDING_NAME_CINEMATIC_CAM_COZY = L["Start the cozy camera"]
 	BINDING_NAME_CINEMATIC_CAM_VISTA = L["Start the vista camera"]
