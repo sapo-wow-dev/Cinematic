@@ -214,3 +214,32 @@
 ## Run 34 (q0927): 68 pass, 0 fail, errors +0; shots 215739 to 215902 opened
 - Seen: home with no Off row and no Tools card, "Find frames" soft button on the title line clear of the search and switch; Dev tools card (7 rows, Lab On, Check all Done) at the foot; FlareUI page with Frames then Conflicts (Theirs / Ours rows); Glass with Frames then Links; FishFry with Frames then Test.
 - Not seen on screen: Conflicts read-only for an off addon (no off addon in the test has one); offline check only.
+
+## Reevaluation before run 35: suites with their modules nested
+- Broke: nothing seen; the user found EllesmereUI's 22 modules listed as 22 addons.
+- Changed: a module (needs a suite, named after it) is nested under its suite: one folded row with Open and a plus, modules indented under it; the suite's page has a card for each module; a module's back button names its suite. Tests: the manager step checks the stand-in suite folded, unfolded, its page, a module's page and back, and shoots the real EllesmereUI.
+- Unknown: does the real EllesmereUI list fold, unfold and read well in game, with its icons? Does the module card grid fit three across with long names?
+- Covers: both questions, in the manager step: the real folded and unfolded shots, and the suite page shot with the cards.
+
+## Run 35 (qb7e3): 75 pass, 0 fail, errors +0; shots 221736, 221742, 221809, 221817 opened
+- Seen: EllesmereUI is one row ("Suite - 21 modules") that unfolds to its modules, indented with a rail; the stand-in ElvUI folds and unfolds; the suite page shows module cards three across, short names, "Options" reads Off.
+- Open: EllesmereUI's own "Incompatible Addon Detected" popup (Glass with its Chat) covers the middle of every shot, so Open and the page's centre were never seen; module rows show the full folder name, not the short one the cards use.
+
+## Reevaluation before run 36: a foreign popup over every shot; long module names on the list
+- Broke: EllesmereUI's modal popup hid the list rows' right side and the cards; the list's module rows repeated "EllesmereUI" on every line.
+- Changed: the manager step presses that popup's Okay before its first shot; module rows drop the suite's name (as the cards do).
+- Unknown: with the popup gone, do the Open button, the minus and the module rows read well? Do module names fit?
+- Covers: all three, in the manager step: the same shots, now clear.
+
+## Run 36 (q48cc): stopped, 37 pass, 1 fail
+- A Lua error in my new verdict: the stand-in suite makes 3 cards and I read a 4th that was never made (run 35 had a real suite's 21 cards from the step before).
+
+## Reevaluation before run 37: a card that was never made
+- Broke: the suite-page verdict indexed cards[4] when only three exist.
+- Changed: the verdict treats a missing 4th card as not shown.
+- Unknown: with the popup gone, do the Open button, the fold icon and the short module names read well?
+- Covers: the unknown, in the manager step's suite shots, which the stop never reached.
+
+## Run 37 (qba59): 73 pass, 0 fail, errors +0; shots 222851, 222853, 222855, 222857 opened
+- Seen (stand-in ElvUI): one folded row with the Open button and the minus; unfolded, the modules sit indented under it with short names (Bags, Chat); the suite page has three module cards (Old reads Off) and the Frames grid under them; a module's page has "< ElvUI" on its back button.
+- Not seen: the real EllesmereUI (not loaded in this run; run 35 had it but the popup hid it, so its short names are untested on screen). Module names too long for a card are untested.

@@ -231,6 +231,17 @@ ns.TestKit.Define({
 			AP.Show()
 			Wait(r, Up, 10)
 			r:Verdict(Up() == true, "the Addons part is on the page")
+			-- (EllesmereUI's own "Incompatible Addon Detected" popup, shown at login when Glass and its Chat are
+			-- both on, sits over the page in every shot: press its Okay, as a player would)
+			for _ = 1, 4 do
+				local f, found = EnumerateFrames(), false
+				while f do
+					if f._confirmBtn and f.IsShown and f:IsShown() then f._confirmBtn:Click() found = true break end
+					f = EnumerateFrames(f)
+				end
+				if not found then break end
+				r:Sleep(0.3)
+			end
 			r:Shot("addons page list", { behind = AP.Panel() })
 			local entries = SL.Installed()
 			local res = AP.List(entries, "loaded", "all", "")
@@ -324,7 +335,60 @@ ns.TestKit.Define({
 			r:Shot("addons page list, a suite and an unread one", { behind = AP.Panel() })
 			Detail("ElvUI", "Frames", "suite")
 			Detail("SomeUnreadAddon", "Frames", "nodata")
+			-- a suite with modules (a stand-in list): one row folded, its modules under it unfolded, its page
+			-- of module cards, a module's page with the suite on its back button
+			SL.entriesOverride = { { name = "ElvUI", loaded = true }, { name = "ElvUIBags", loaded = true, parent = "ElvUI" },
+				{ name = "ElvUIChat", loaded = true, parent = "ElvUI" }, { name = "ElvUIOld", loaded = false, parent = "ElvUI" },
+				{ name = "FishFry", loaded = true } }
+			AP.state.open = {}
+			AP.SetFilter("loaded", "all", "")
+			AP.Home()
+			AP.Redraw()
+			r:Sleep(0.3)
+			local H = AP.homeView
+			r:Verdict(H.rows[1].addon == "ElvUI" and H.rows[1].suite == true and H.rows[1].openBtn:IsShown() and H.rows[2].addon == "FishFry",
+				"a suite is one folded row with an Open button")
+			r:Shot("addons page list, a suite folded", { behind = AP.Panel() })
+			H.rows[1]:Click()
+			r:Sleep(0.3)
+			r:Verdict(H.rows[2].addon == "ElvUIBags" and H.rows[2]:IsShown() and H.rows[2].rail:IsShown() and H.rows[3].addon == "ElvUIChat"
+				and H.rows[4].addon == "FishFry", "a click unfolds its loaded modules under it")
+			r:Shot("addons page list, a suite unfolded", { behind = AP.Panel() })
+			H.rows[1].openBtn:Click()
+			r:Sleep(0.4)
+			local D = AP.detailView
+			r:Verdict(AP.state.view == "detail" and AP.state.addon == "ElvUI" and D.cards[1]:IsShown() and D.cards[1].addon == "ElvUIBags"
+				and D.cards[3]:IsShown() and not (D.cards[4] and D.cards[4]:IsShown()) and D.frameHead:GetText() == "Modules",
+				"Open: the suite's page has a card for each of its 3 modules")
+			r:Shot("addons page suite page modules", { behind = AP.Panel() })
+			D.cards[1]:Click()
+			r:Sleep(0.4)
+			r:Verdict(AP.state.addon == "ElvUIBags" and D.back.text:GetText() == "< ElvUI", "a module's back button names its suite")
+			r:Shot("addons page module page", { behind = AP.Panel() })
+			D.back:Click()
+			r:Sleep(0.3)
+			r:Verdict(AP.state.addon == "ElvUI", "back goes to the suite's page")
 			SL.entriesOverride = nil
+			AP.Home()
+			AP.SetFilter("loaded", "all", "")
+			AP.Redraw()
+			-- the real one on this machine, if it has a suite loaded
+			local real
+			for _, it in ipairs(AP.List(SL.Installed(), "loaded", "all", "", {}).rows) do
+				if it.suite then real = it.addon break end
+			end
+			if real then
+				r:Sleep(0.3)
+				r:Shot("addons page list, " .. real .. " folded", { behind = AP.Panel() })
+				AP.state.open[real] = true
+				AP.Redraw()
+				r:Sleep(0.3)
+				r:Shot("addons page list, " .. real .. " unfolded", { behind = AP.Panel() })
+				Detail(real, "Frames", "real suite")
+				AP.state.open = {}
+			else
+				r:Log("addons page: no suite loaded here")
+			end
 			AP.Home()
 			AP.SetFilter("loaded", "all", "")
 			AP.Redraw()

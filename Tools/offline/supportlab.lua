@@ -233,6 +233,41 @@ for _, client in ipairs({ "forever", "retail" }) do
 	Check("addons page: a conflict to pick makes it Needs a look", (AP.StateOf({ name = "FishFry", loaded = true })), "look")
 	Check("addons page: tabs, a conflict adds Conflicts", table.concat(AP.Tabs("FishFry", "look", false), ","), "Frames,Conflicts")
 	Check("addons page: sections, an off addon keeps Conflicts (read-only), no Test", table.concat(AP.Tabs("FishFry", "off", true), ","), "Frames,Conflicts")
+	-- suites: modules nest under their suite, a suite counts once
+	do
+		local addons = _G.C_AddOns
+		if not addons then addons = {} _G.C_AddOns = addons end
+		local realDeps = addons.GetAddOnDependencies
+		addons.GetAddOnDependencies = function(name)
+			if name == "ElvUIBagsX" or name == "ElvUI_ForeverMod" then return "ElvUI", "ElvUI_Forever" end
+			if name == "Zed" then return "ElvUI" end
+			return "Ace3"
+		end
+		Check("suites: a module needs the suite and is named after it", AP.ParentOf("ElvUIBagsX"), "ElvUI")
+		Check("suites: the longest suite name wins", AP.ParentOf("ElvUI_ForeverMod"), "ElvUI_Forever")
+		Check("suites: needing a suite is not enough, the name must start with it", AP.ParentOf("Zed"), nil)
+		Check("suites: a suite is never a module", AP.ParentOf("ElvUI_Forever"), nil)
+		addons.GetAddOnDependencies = realDeps
+		local es = {
+			{ name = "ElvUI", loaded = true }, { name = "ElvUIA", loaded = true, parent = "ElvUI" },
+			{ name = "ElvUIB", loaded = false, parent = "ElvUI" }, { name = "FishFry", loaded = true },
+		}
+		local function Names(res) local t = {} for _, r in ipairs(res.rows) do t[#t + 1] = r.addon end return table.concat(t, ",") end
+		local shut = AP.List(es, "loaded", "all", "", {})
+		Check("suites: folded, one row for the suite", Names(shut), "ElvUI,FishFry")
+		Check("suites: counted once (loaded/off/all)", shut.counts.where.loaded .. "/" .. shut.counts.where.off .. "/" .. shut.counts.where.all, "2/0/2")
+		Check("suites: its line counts the modules", shut.rows[1].sub, "Suite · 2 modules · 0 working")
+		Check("suites: unfolded, its loaded modules under it", Names(AP.List(es, "loaded", "all", "", { ElvUI = true })), "ElvUI,ElvUIA,FishFry")
+		Check("suites: All unfolds with the off module too", Names(AP.List(es, "all", "all", "", { ElvUI = true })), "ElvUI,ElvUIA,ElvUIB,FishFry")
+		Check("suites: a search for a module opens its suite", Names(AP.List(es, "all", "all", "elvuib", {})), "ElvUI,ElvUIB")
+		Check("suites: that search counts the suite once", AP.List(es, "all", "all", "elvuib", {}).counts.where.all, 1)
+		local sl = ns.SupportLab
+		local realOver = sl and sl.entriesOverride
+		if sl then sl.entriesOverride = es end
+		Check("suites: its page lists Modules first", table.concat(AP.Tabs("ElvUI", "suite", false), ","), sl and "Modules,Frames" or "Frames")
+		Check("suites: its modules, in name order", #AP.ModulesOf("ElvUI"), sl and 2 or 0)
+		if sl then sl.entriesOverride = realOver end
+	end
 	-- Find frames (a view of the page): what was found, in order, and the name search's matches
 	do
 		local realDB, realLoaded, realLabel = ns.GetDB, ns.AddOnLoaded, ns.RowLabel

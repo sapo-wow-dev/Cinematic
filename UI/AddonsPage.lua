@@ -79,7 +79,30 @@ function AP.LinksOf(addon)
 	return out
 end
 
--- Every installed addon but Cinematic's own and the game's, loaded or off: { name =, loaded = }.
+-- Suites: one addon sold as several folders. A folder that depends on a suite and is named after it is
+-- one of its modules (EllesmereUIBags needs EllesmereUI); the list nests it under the suite.
+AP.SUITES = { EllesmereUI = true, ElvUI = true, DaylightUI = true, ElvUI_Forever = true }
+local parentOf = {}
+function AP.ParentOf(name)
+	local known = parentOf[name]
+	if known ~= nil then return known or nil end
+	local parent = false
+	local GetDeps = C_AddOns and C_AddOns.GetAddOnDependencies or _G.GetAddOnDependencies
+	if GetDeps and not AP.SUITES[name] then
+		local got = { pcall(GetDeps, name) }
+		for i = 2, #got do
+			local dep = got[i]
+			if type(dep) == "string" and AP.SUITES[dep] and name:sub(1, #dep) == dep and #name > #dep
+				and (not parent or #dep > #parent) then
+				parent = dep
+			end
+		end
+	end
+	parentOf[name] = parent
+	return parent or nil
+end
+
+-- Every installed addon but Cinematic's own and the game's, loaded or off: { name =, loaded =, parent = }.
 -- (The Support Lab's SL.Installed adds a stand-in list for its tests.) One pass over the list.
 function AP.Installed()
 	local out = {}
@@ -89,7 +112,7 @@ function AP.Installed()
 	for i = 1, (okN and type(count) == "number" and count or 0) do
 		local name = GetInfo(i)
 		if type(name) == "string" and not name:find("^Cinematic") and not name:find("^Blizzard_") then
-			out[#out + 1] = { name = name, loaded = ns.AddOnLoaded(name) and true or false }
+			out[#out + 1] = { name = name, loaded = ns.AddOnLoaded(name) and true or false, parent = AP.ParentOf(name) }
 		end
 	end
 	return out
@@ -120,24 +143,77 @@ end
 -- entries ({ name =, loaded = }), where ("loaded" | "off" | "all"), status ("all" | a state), a name
 -- search -> { rows =, counts = { where = {loaded, off, all}, status = {key = n} },
 -- empty = nil | { line =, link = "off" | "clear" } }
-function AP.List(entries, where, status, query)
-	local items = {}
+function AP.List(entries, where, status, query, open)
+	local items, byName = {}, {}
 	for _, e in ipairs(entries) do
 		local state, sub, kind = AP.StateOf(e)
-		items[#items + 1] = { addon = e.name, loaded = e.loaded, state = state, sub = sub, kind = kind }
+		local it = { addon = e.name, loaded = e.loaded, state = state, sub = sub, kind = kind, parent = e.parent }
+		items[#items + 1] = it
+		byName[e.name] = it
 	end
 	table.sort(items, function(a, b) return a.addon:lower() < b.addon:lower() end)
+	-- a module goes under its suite (when the suite is installed too); the rest list on their own
+	local tops = {}
+	for _, it in ipairs(items) do
+		local suite = it.parent and byName[it.parent]
+		if suite then
+			suite.modules = suite.modules or {}
+			suite.modules[#suite.modules + 1] = it
+			it.module = true
+		else
+			tops[#tops + 1] = it
+		end
+	end
 	local out = { rows = {}, counts = { where = { loaded = 0, off = 0, all = 0 }, status = {} } }
 	local q = (query or ""):lower()
-	for _, it in ipairs(items) do
-		if q == "" or it.addon:lower():find(q, 1, true) then
-			local w = it.loaded and "loaded" or "off"
-			out.counts.where[w] = out.counts.where[w] + 1
-			out.counts.where.all = out.counts.where.all + 1
-			if where == "all" or where == w then
-				out.counts.status.all = (out.counts.status.all or 0) + 1
-				out.counts.status[it.state] = (out.counts.status[it.state] or 0) + 1
-				if status == "all" or status == it.state then out.rows[#out.rows + 1] = it end
+	local function Hit(it) return q == "" or it.addon:lower():find(q, 1, true) ~= nil end
+	for _, it in ipairs(tops) do
+		local w = it.loaded and "loaded" or "off"
+		if not it.modules then
+			if Hit(it) then
+				out.counts.where[w] = out.counts.where[w] + 1
+				out.counts.where.all = out.counts.where.all + 1
+				if where == "all" or where == w then
+					out.counts.status.all = (out.counts.status.all or 0) + 1
+					out.counts.status[it.state] = (out.counts.status[it.state] or 0) + 1
+					if status == "all" or status == it.state then out.rows[#out.rows + 1] = it end
+				end
+			end
+		else
+			-- a suite counts once; its modules answer the search, the switch and the status chips
+			local any = Hit(it)
+			local pool, states = {}, {}
+			for _, m in ipairs(it.modules) do
+				if Hit(m) then
+					any = true
+					if where == "all" or where == (m.loaded and "loaded" or "off") then
+						pool[#pool + 1] = m
+						states[m.state] = true
+					end
+				end
+			end
+			if any then
+				out.counts.where[w] = out.counts.where[w] + 1
+				out.counts.where.all = out.counts.where.all + 1
+				if where == "all" or where == w then
+					out.counts.status.all = (out.counts.status.all or 0) + 1
+					for s in pairs(states) do out.counts.status[s] = (out.counts.status[s] or 0) + 1 end
+					if status == "all" or states[status] then
+						local working = 0
+						for _, m in ipairs(it.modules) do
+							if m.loaded and m.state == "ok" then working = working + 1 end
+						end
+						it.suite = true
+						it.open = (open and open[it.addon]) or q ~= "" or status ~= "all"
+						it.sub = ("Suite · %d modules · %s"):format(#it.modules, it.loaded and (working .. " working") or "off")
+						out.rows[#out.rows + 1] = it
+						if it.open then
+							for _, m in ipairs(pool) do
+								if status == "all" or m.state == status then out.rows[#out.rows + 1] = m end
+							end
+						end
+					end
+				end
 			end
 		end
 	end
@@ -155,8 +231,19 @@ end
 
 -- Which sections an addon's detail view has, top to bottom: Frames always; the others only with
 -- something on them. (Conflicts show for an addon that is off too, read-only; Links only when it is on.)
+-- Its modules, when it is a suite: the installed folders that belong to it, in name order.
+function AP.ModulesOf(addon)
+	local out = {}
+	for _, e in ipairs(EntriesNow()) do
+		if e.parent == addon then out[#out + 1] = e end
+	end
+	table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+	return out
+end
+
 function AP.Tabs(addon, state, lab)
 	local tabs = { "Frames" }
+	if #AP.ModulesOf(addon) > 0 then tabs = { "Modules", "Frames" } end
 	if #AP.ConflictsOf(addon) > 0 then tabs[#tabs + 1] = "Conflicts" end
 	if state ~= "off" and #AP.LinksOf(addon) > 0 then tabs[#tabs + 1] = "Links" end
 	if lab and (state == "ok" or state == "look") then tabs[#tabs + 1] = "Test" end
@@ -165,7 +252,7 @@ end
 
 -- State kept for the session --------------------------------------------------------------
 local S = { view = "home", addon = nil, tab = "Frames", where = "loaded", status = "all", q = "", lab = false,
-	chosen = false }
+	chosen = false, open = {} } -- (open: the suites unfolded on the home list)
 AP.state = S
 
 -- Screens ---------------------------------------------------------------------------------
@@ -451,6 +538,15 @@ local function BuildHome(v)
 			row.line:SetHeight(1)
 			row.line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
 		end
+		-- a module (under its suite): darker, a rail on the left, indented
+		row.shade = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+		row.shade:SetAllPoints()
+		row.shade:SetColorTexture(0, 0, 0, 0.18)
+		row.rail = row:CreateTexture(nil, "ARTWORK")
+		row.rail:SetPoint("TOPLEFT", row, "TOPLEFT", 19, 0)
+		row.rail:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 19, 0)
+		row.rail:SetWidth(1)
+		row.rail:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
 		row.tile = Tile(row, 28, "A")
 		row.tile:SetPoint("LEFT", row, "LEFT", 8, 0)
 		row.name = Text(row, "GameFontHighlight", nil, "TOPLEFT", 46, -6, "LEFT", 300)
@@ -460,7 +556,22 @@ local function BuildHome(v)
 		row.pill = Text(row, "GameFontNormalSmall", nil, "RIGHT", -30, 0, "RIGHT")
 		row.dot = Dot(row)
 		row.dot:SetPoint("RIGHT", row.pill, "LEFT", -6, 0)
-		row:SetScript("OnClick", function(self) if self.addon then AP.Open(self.addon) end end)
+		-- a suite: its row folds and unfolds (the plus or minus at the right); "Open" goes to its page
+		row.fold = row:CreateTexture(nil, "OVERLAY")
+		row.fold:SetSize(16, 16)
+		row.fold:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+		row.openBtn = Button(row, "Open", 56, 22, false, function() if row.addon then AP.Open(row.addon) end end)
+		row.openBtn:SetPoint("RIGHT", row, "RIGHT", -34, 0)
+		row:SetScript("OnClick", function(self)
+			if not self.addon then return end
+			if self.suite then
+				S.open[self.addon] = not S.open[self.addon] or nil
+				AP.Redraw()
+			else
+				if self.parent then S.open[self.parent] = true end
+				AP.Open(self.addon)
+			end
+		end)
 		row:SetScript("OnEnter", function(self) if self.addon then self.hl:Show() end end)
 		row:SetScript("OnLeave", function(self) self.hl:Hide() end)
 		row:Hide()
@@ -551,7 +662,7 @@ local function BuildHome(v)
 			if loaded == 0 then S.where = "off" end
 			S.chosen = true
 		end
-		local res = AP.List(entries, S.where, S.status, S.q)
+		local res = AP.List(entries, S.where, S.status, S.q, S.open)
 		v.whereBox:SetShown(#entries > 0)
 		v.search:SetShown(#entries > 0)
 		for _, w in ipairs(WHERE) do
@@ -575,9 +686,26 @@ local function BuildHome(v)
 			local it = res.rows[i]
 			if it then
 				row.addon = it.addon
+				row.suite = it.suite
+				row.parent = it.module and it.parent or nil
+				local x = it.module and 30 or 8
+				row.tile:ClearAllPoints()
+				row.tile:SetPoint("LEFT", row, "LEFT", x, 0)
+				row.name:ClearAllPoints()
+				row.name:SetPoint("TOPLEFT", row, "TOPLEFT", x + 38, -6)
+				row.sub:ClearAllPoints()
+				row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x + 38, -22)
 				row.tile:Set(it.addon)
-				row.name:SetText(it.addon)
+				row.name:SetText(it.module and it.addon:sub(#it.parent + 1) or it.addon) -- (a module without its suite's name)
 				row.sub:SetText(it.sub)
+				row.shade:SetShown(it.module == true)
+				row.rail:SetShown(it.module == true)
+				row.openBtn:SetShown(it.suite == true)
+				row.fold:SetShown(it.suite == true)
+				if it.suite then row.fold:SetTexture(it.open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up") end
+				row.go:SetShown(not it.suite)
+				row.pill:SetShown(not it.suite)
+				row.dot:SetShown(not it.suite)
 				PillText(row.pill, it.state)
 				row.dot:Set(it.state)
 				row.hl:Hide()
@@ -1017,8 +1145,32 @@ local function GridRowOf(parent, known)
 end
 
 local function BuildDetail(v)
-	v.back = Button(v, "< Addons", 90, 22, false, function() AP.Home() end)
+	-- (a module's back goes to its suite, named on the button; everything else goes to the list)
+	v.back = Button(v, "< Addons", 130, 22, false, function()
+		local parent = v.backTo
+		if parent then AP.Open(parent) else AP.Home() end
+	end)
 	v.back:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -4)
+	-- a suite's module cards (three across), made as needed
+	v.cards = {}
+	local function Card(i)
+		local c = v.cards[i]
+		if c then return c end
+		c = CreateFrame("Button", nil, v.body)
+		c:SetSize((W - 40 - 16) / 3, 44)
+		Round(c, CARD, CARD, 10)
+		c.tile = Tile(c, 26, "A")
+		c.tile:SetPoint("LEFT", c, "LEFT", 8, 0)
+		c.name = Text(c, "GameFontHighlightSmall", nil, "TOPLEFT", 42, -8, "LEFT", (W - 40 - 16) / 3 - 50)
+		c.name:SetWordWrap(false)
+		c.sub = Text(c, "GameFontDisableSmall", nil, "TOPLEFT", 42, -24, "LEFT", (W - 40 - 16) / 3 - 50)
+		c.hl = c:CreateTexture(nil, "HIGHLIGHT")
+		c.hl:SetAllPoints()
+		c.hl:SetColorTexture(1, 1, 1, 0.07)
+		c:SetScript("OnClick", function(self) if self.addon then AP.Open(self.addon) end end)
+		v.cards[i] = c
+		return c
+	end
 	v.tile = Tile(v, 48, "A")
 	v.tile:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -40)
 	v.title = Text(v, "GameFontNormalHuge", nil, "TOPLEFT", 60, -42, "LEFT", 420)
@@ -1088,6 +1240,7 @@ local function BuildDetail(v)
 			if item.btn then item.btn:Hide() end
 		end
 		for _, row in pairs(gridRows) do row.label:Hide() row.grid:Hide() end
+		for _, c in ipairs(v.cards) do c:Hide() end
 		v.gridCard:Hide()
 		v.used = 0
 	end
@@ -1148,6 +1301,8 @@ local function BuildDetail(v)
 			if e.name == a then entry = e break end -- (the test's stand-in list says too)
 		end
 		local state, sub, kind = AP.StateOf(entry)
+		v.backTo = entry.parent
+		v.back:SetLabel(v.backTo and ("< " .. v.backTo) or "< Addons")
 		v.tile:Set(a)
 		v.title:SetText(a)
 		PillText(v.pill, state)
@@ -1158,6 +1313,7 @@ local function BuildDetail(v)
 		for _, t in ipairs(tabs) do has[t] = true end
 		-- the body sits under the Frames heading, or right under the header when Frames is the only section
 		v.frameHead:SetShown(#tabs > 1)
+		v.frameHead:SetText(has.Modules and "Modules" or "Frames")
 		local top = #tabs > 1 and 132 or 114
 		v.body:ClearAllPoints()
 		v.body:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
@@ -1166,25 +1322,44 @@ local function BuildDetail(v)
 		v.heads:Hide()
 		Reset()
 		local y = 0
+		if has.Modules then -- a suite: its modules as cards, three across (named without the suite's name)
+			local mods = AP.ModulesOf(a)
+			local cw = (W - 40 - 16) / 3
+			for i, m in ipairs(mods) do
+				local c = Card(i)
+				local mstate, msub = AP.StateOf(m)
+				c:ClearAllPoints()
+				c:SetPoint("TOPLEFT", v.body, "TOPLEFT", ((i - 1) % 3) * (cw + 8), -math.floor((i - 1) / 3) * 52)
+				c.addon = m.name
+				c.tile:Set(m.name)
+				c.name:SetText(m.name:sub(#a + 1))
+				c.sub:SetText(mstate == "off" and "Off" or msub)
+				c:Show()
+			end
+			y = math.ceil(#mods / 3) * 52 + 8
+			if #AP.RowsOf(a) + #AP.NotesOf(a) > 0 then y = Head("Frames", y) end
+		end
+		local y0 = y -- (where the Frames section starts: under the modules, when there are some)
+		v.heads:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(top + y0))
 		do -- Frames
 			local knowns = AP.RowsOf(a)
 			if state == "off" then
-				if #knowns == 0 then Line("Nothing saved for it", 40, true) end
+				if #knowns == 0 then Line("Nothing saved for it", y0 + 40, true) end
 				for _, known in ipairs(knowns) do
 					CardRow(y, known.short or known.label, known.about)
 					y = y + 46
 				end
 			elseif state == "new" then
-				Line("No frames added yet", 60)
-				Action("Add frames", 110, true, function()
+				Line("No frames added yet", y0 + 60)
+				Action("Add frames", y0 + 110, true, function()
 					if ns.SupportLab then ns.SupportLab.SetMode("add") ns.SupportLab.Open(a) end
 				end)
-				y = 160
+				y = y0 + 160
 			elseif state == "nodata" then
-				Line("Not read yet", 60)
-				y = 100
+				Line("Not read yet", y0 + 60)
+				y = y0 + 100
 			else
-				if #knowns > 0 then v.heads:Show() y = 28 end
+				if #knowns > 0 then v.heads:Show() y = y0 + 28 end
 				for _, known in ipairs(knowns) do
 					local row = GridRowOf(v.body, known)
 					AP.firstGrid = AP.firstGrid or row.grid -- (a row's width: the card fits it; the test reads it)
@@ -1205,9 +1380,9 @@ local function BuildDetail(v)
 						y = y + 32
 					end
 					v.gridCard:ClearAllPoints()
-					v.gridCard:SetPoint("TOPLEFT", v.body, "TOPLEFT", 0, 4)
+					v.gridCard:SetPoint("TOPLEFT", v.body, "TOPLEFT", 0, 4 - y0)
 					-- as wide as its widest row (the label, then the cells to the edit pencil)
-					v.gridCard:SetSize(math.max(W - 40, LABEL_W + (AP.firstGrid and AP.firstGrid:GetWidth() or 0) + 6), y + 8)
+					v.gridCard:SetSize(math.max(W - 40, LABEL_W + (AP.firstGrid and AP.firstGrid:GetWidth() or 0) + 6), y - y0 + 8)
 					v.gridCard:Show()
 					y = y + 14
 				end
