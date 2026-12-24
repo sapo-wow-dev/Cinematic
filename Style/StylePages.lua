@@ -1435,7 +1435,7 @@ local SHOW_IN_TABS = {
 	-- tabs till 2026-11-17, their own icons since; Breath Bar's parked then.)
 	timers = {
 		{ "Show", "HUD:combat", "CineMode hides timers and meters: pick which show, and when." },
-		{ "Show Advanced", "Timers", "What brings the hidden stopwatch up for a while." },
+		{ "Show Advanced", "Timers", "What brings the hidden stopwatch up." },
 	},
 	-- (Out of Timers', 2026-11-17: the HUD page's section, then Options.lua's page.)
 	cdm = {

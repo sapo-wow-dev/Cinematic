@@ -41,3 +41,17 @@ All yes -> done, confirm run before the commit. Q1 no -> read how the pass treat
 | q0d78 | gametimers menu | 8 of 8: second box (only while it runs) clear, click writes and clears the row rule |
 
 Proven: rows, always, fade, reveal, running, countdown (qcf1a, qd514), menu (q0d78). Retail untested in game. Post-mortem: Tools/tests/postmortems/2026-12-24-feature-fade-blizzard-stopwatchframe.md.
+
+## Reevaluation before run 10
+- Broke: the "only while it runs" box wrote a row rule, which hid the stopwatch until it ran; the user wanted a faded stopwatch KEPT UP while it counts (2026-12-24). Replaced by the setting stopwatchKeepRunning (on) through ns.KEEP_UP.
+- Unknown: whether a faded stopwatch stays up well past the reveal window while counting, lets go on pause, and fades when the setting is off; whether the new box is clear, clickable and flips the setting.
+- Covers: step keep answers the first (up, still up 8 s later, faded on pause, faded with the setting off); step menu answers the second. Retail is not run (Forever only).
+
+## Keep-up while counting (2026-12-24, replaced the rule box)
+| Id | Command | Result |
+|----|---------|--------|
+| qd38e | gametimers keep menu | 12 pass, 1 fail: up only ~6 s after Play, the Play/Pause/Clear hooks went on at the next scan |
+| qbc6c | gametimers keep | hooks on at ADDON_LOADED/login: up after 3.29 s; fail was my 3 s guess |
+| q6ba3 | gametimers keep | 5 of 5: alpha 0 for ~3 s after Play, then fades in over 1.25 s (up 4.33 s); stays up, fades on pause and with the setting off |
+
+Known: a faded stopwatch takes ~3 to 4 s to appear after Play (cause not found; the open reveal covers the first seconds). Retail untested.

@@ -91,6 +91,23 @@ local function Run(client)
 	Check(ns.KEEP_UP.StopwatchFrame() == nil and #woke == 0, at .. "setting off: opened, nothing held, nothing woken")
 	ns.db.stopwatchReveal = true
 
+	-- Kept up while it counts: only with the setting on, only while counting.
+	now = 300
+	local playing2 = false
+	_G.Stopwatch_IsPlaying = function() return playing2 end
+	ns.db.stopwatchKeepRunning = true
+	Check(ns.KEEP_UP.StopwatchFrame() == nil, at .. "not counting: not held")
+	playing2 = true
+	local why2, page2, setting2 = ns.KEEP_UP.StopwatchFrame()
+	Check(why2 ~= nil and page2 == "Timers" and setting2 == "stopwatchKeepRunning", at .. "counting: held, with its words and setting")
+	ns.db.stopwatchKeepRunning = false
+	Check(ns.KEEP_UP.StopwatchFrame() == nil, at .. "setting off: counting, not held")
+	ns.db.stopwatchKeepRunning = true
+	playing2 = false
+	Check(ns.KEEP_UP.StopwatchFrame() == nil, at .. "stopped: let go")
+	_G.Stopwatch_IsPlaying = nil
+	Check(ns.db.stopwatchKeepRunning == true, at .. "the setting is a plain flag")
+
 	-- The hooks: put on once the window exists (the scan), Show brings the reveal, the three state
 	-- calls wake the pass for the word.
 	for _, name in ipairs({ "Stopwatch_Play", "Stopwatch_Pause", "Stopwatch_Clear" }) do

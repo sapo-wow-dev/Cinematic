@@ -61,7 +61,7 @@ ns.TestKit.Define({
 	about = "the Timers page's Stopwatch and Countdown rows: Always, fade, reveal on /stopwatch, the running rule",
 	cineMode = true,
 	files = { "GameTimers.lua", "Frames.lua" },
-	settings = { "cineShow", "frameRules", "stopwatchReveal" },
+	settings = { "cineShow", "frameRules", "stopwatchReveal", "stopwatchKeepRunning" },
 	context = function() return "game timers: nothing to set up" end,
 	putBack = function()
 		if _G.Stopwatch_Clear then _G.Stopwatch_Clear() end
@@ -151,6 +151,46 @@ ns.TestKit.Define({
 			_G.Stopwatch_Clear()
 			SetRule(r, "stopwatch", "")
 		end },
+		{ key = "keep", title = "counting while faded: kept up, then lets go", run = function(r)
+			local frame = _G.StopwatchFrame
+			if not frame then r:Skip("no stopwatch window") return end
+			SetAlways(r, "stopwatch", false)
+			SetRule(r, "stopwatch", "")
+			r:Set("stopwatchReveal", false) -- (so the reveal isn't what holds it)
+			r:Set("stopwatchKeepRunning", true)
+			_G.Stopwatch_Clear()
+			if not frame:IsShown() then frame:Show() end
+			local faded = r:WaitStable(function() return Alpha(frame) < FADED end, 1, 10)
+			r:Verdict(faded, "stopped, row faded: faded (alpha " .. ("%.2f"):format(Alpha(frame)) .. ")")
+			-- (Run qd38e: up only after ~6 s, the hooks weren't on yet. Timed on the real clock now.)
+			local t0 = GetTime()
+			_G.Stopwatch_Play()
+			local upAt, line = nil, {}
+			while GetTime() - t0 < 8 do
+				local a = Alpha(frame) or 0
+				line[#line + 1] = ("%.2f"):format(a)
+				if not upAt and a > 0.95 then upAt = GetTime() - t0 end
+				r:Sleep(0.25)
+			end
+			r:Log("keep: alpha every 0.25 s after Play: " .. table.concat(line, " "))
+			-- (Run qbc6c: up after 3.29 s with the hooks on at once, the fade-in being 1.25 s; wanted within 5.)
+			r:Verdict(upAt ~= nil and upAt <= 5, "counting: up after " .. ("%.2f"):format(upAt or -1) .. " s (run qbc6c: 3.29; wanted within 5)")
+			r:Sleep(8) -- (well past the 4 s reveal; it is off anyway)
+			r:Verdict(Alpha(frame) > 0.95, "still up 8 s later (alpha " .. ("%.2f"):format(Alpha(frame)) .. ")")
+			r:Shot("stopwatch kept up while counting, its row faded", { behind = frame })
+			_G.Stopwatch_Pause()
+			local down = r:WaitStable(function() return Alpha(frame) < FADED end, 1, 10)
+			r:Verdict(down, "paused: faded again (alpha " .. ("%.2f"):format(Alpha(frame)) .. ")")
+			-- Setting off: counting, it fades.
+			r:Set("stopwatchKeepRunning", false)
+			_G.Stopwatch_Play()
+			local still = r:WaitStable(function() return Alpha(frame) < FADED end, 1, 10)
+			r:Verdict(still, "setting off, counting: faded (alpha " .. ("%.2f"):format(Alpha(frame)) .. ")")
+			_G.Stopwatch_Pause()
+			_G.Stopwatch_Clear()
+			r:Set("stopwatchKeepRunning", true)
+			r:Set("stopwatchReveal", true)
+		end },
 		{ key = "countdown", title = "the countdown numbers' holder", run = function(r)
 			local holder = _G.TimerTracker
 			if not holder then r:Skip("no TimerTracker on this client") return end
@@ -191,22 +231,21 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			r:Verdict(ns.db.stopwatchReveal == not was, "a click on it flips the setting (" .. tostring(was) .. " to " .. tostring(ns.db.stopwatchReveal) .. ")")
 			r:Set("stopwatchReveal", true)
-			-- (The second box: the row's own rule, 2026-12-24.)
-			local runLabel = ns.L["Show the stopwatch only while it runs"]
-			local runBox = FindText(SettingsPanel, runLabel)
-			r:Verdict(runBox ~= nil and runBox:IsVisible(), "the 'only while it runs' box is on the page")
-			if runBox then
-				local hits2 = r:Overlaps(runBox, SettingsPanel)
+			-- (The second box: keep it up while it counts, 2026-12-24.)
+			local keepLabel = ns.L["Keep the stopwatch up while it runs"]
+			local keepBox = FindText(SettingsPanel, keepLabel)
+			r:Verdict(keepBox ~= nil and keepBox:IsVisible(), "the 'keep it up while it runs' box is on the page")
+			if keepBox then
+				local hits2 = r:Overlaps(keepBox, SettingsPanel)
 				r:Verdict(#hits2 == 0, "nothing under it: " .. (#hits2 == 0 and "clear" or table.concat(hits2, ", ")))
-				ns.db.frameRules = ns.db.frameRules or {}
-				ns.db.frameRules.stopwatch = ""
-				runBox:Click()
-				r:Sleep(0.5)
-				r:Verdict(ns.db.frameRules.stopwatch == "stopwatch", "its click writes the rule: " .. tostring(ns.db.frameRules.stopwatch))
+				r:Set("stopwatchKeepRunning", true)
 				r:Shot("Timers page, both boxes", { behind = SettingsPanel })
-				runBox:Click()
+				keepBox:Click()
 				r:Sleep(0.5)
-				r:Verdict(ns.db.frameRules.stopwatch == "", "a second click clears it: " .. tostring(ns.db.frameRules.stopwatch))
+				r:Verdict(ns.db.stopwatchKeepRunning == false, "its click turns it off: " .. tostring(ns.db.stopwatchKeepRunning))
+				keepBox:Click()
+				r:Sleep(0.5)
+				r:Verdict(ns.db.stopwatchKeepRunning == true, "a second click turns it on: " .. tostring(ns.db.stopwatchKeepRunning))
 			end
 			-- (Not on the Show tab's table any more: its own Show Advanced tab, 2026-12-24.)
 			pcall(ns.OpenOptionsAt, "HUD:combat")

@@ -6,10 +6,12 @@
 --    /stopwatch, or its clock); the frames scan hooks it then.
 --  * The CQL word "stopwatch" is true while it's counting (Stopwatch_IsPlaying), so the row's
 --    rule "stopwatch" shows it only while running. The frames pass reads it when a rule names it.
+--  * While it counts it stays up (the stopwatchKeepRunning setting, on to start with): the same
+--    ns.KEEP_UP hold. Play, Pause and Clear wake the pass, so it lets go as it stops.
 --  * Opening it any way (/stopwatch, its clock, a countdown typed) brings it up for REVEAL
 --    seconds, faded or not (the stopwatchReveal setting, on to start with), so you see where
 --    it is: ns.KEEP_UP, the same hold the whisper icon has.
--- Cost: three hooks and one function call, on a click or a command. A rule naming "stopwatch"
+-- Cost: three hooks, one function call on a click or a command, and two events once each. A rule naming "stopwatch"
 -- asks Stopwatch_IsPlaying once a look. Nothing per frame, nothing made.
 local _, ns = ...
 local _, hooksecurefunc = ns.TimedFile("GameTimers.lua")
@@ -35,8 +37,10 @@ function ns.StopwatchRevealLeft() return math.max(0, revealUntil - GetTime()) en
 
 -- Asked on each frames pass while it would be faded, so only reads.
 local OPENED = L["You just opened the stopwatch"]
+local COUNTING = L["The stopwatch is counting"]
 ns.KEEP_UP.StopwatchFrame = function()
 	if GetTime() < revealUntil then return OPENED, "Timers", "stopwatchReveal" end
+	if ns.db.stopwatchKeepRunning and ns.StopwatchRunning() then return COUNTING, "Timers", "stopwatchKeepRunning" end
 end
 
 -- (Made when the game loads Blizzard_TimeManager, on its first use: the frames scan looks
@@ -62,3 +66,14 @@ function ns.GameTimersFind()
 	end
 end
 ns.AddScanner(ns.GameTimersFind)
+-- (Hooked the moment the game makes the window, not at the next scan: a /stopwatch or a Play
+-- before that scan found nothing to hold up, 2026-12-24 run qd38e. Once at login too, for a
+-- window already there.)
+local watcher = CreateFrame("Frame")
+watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+watcher:RegisterEvent("ADDON_LOADED")
+watcher:SetScript("OnEvent", function(self, event, name)
+	if event == "ADDON_LOADED" and name ~= "Blizzard_TimeManager" then return end
+	ns.GameTimersFind()
+	if event == "PLAYER_ENTERING_WORLD" then self:UnregisterEvent(event) end
+end)

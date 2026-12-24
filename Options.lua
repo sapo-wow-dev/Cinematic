@@ -20677,26 +20677,16 @@ function ns.CreateTimersAdvancedPanel()
 	local tabs = ns.PageTabs(content, ns.ShowInTabs("timers"), ns.ShowInIndex("timers", "Timers"))
 	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
 
-	local subtitle = PageIntro(content, title, L["What brings the hidden stopwatch up for a while."])
+	local subtitle = PageIntro(content, title, L["What brings the hidden stopwatch up."])
 
 	local function MakeBody()
 	local reveal = Check(content, "stopwatchReveal", L["Show the stopwatch when it opens"],
 		L["Brings the stopwatch up for a few seconds when you open it with /stopwatch."])
 	reveal:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -14)
 
-	-- (The row's own rule, so the Show tab's rules and this box say the same thing.)
-	local running = Check(content, "stopwatchOnlyRunning", L["Show the stopwatch only while it runs"],
-		L["Hides the stopwatch until it starts counting."], function(value)
-		ns.db.frameRules = ns.db.frameRules or {}
-		ns.db.frameRules.stopwatch = value and "stopwatch" or ""
-		if ns.BumpSettings then ns.BumpSettings() end
-		if ns.WakeFramesPass then ns.WakeFramesPass("stopwatch rule") end
-	end)
-	running.Refresh = function(self)
-		local rules = ns.db.frameRules
-		self:SetChecked(rules and rules.stopwatch == "stopwatch")
-	end
-	running:SetPoint("TOPLEFT", reveal, "BOTTOMLEFT", 0, -6)
+	local keep = Check(content, "stopwatchKeepRunning", L["Keep the stopwatch up while it runs"],
+		L["Holds the stopwatch up while it counts."])
+	keep:SetPoint("TOPLEFT", reveal, "BOTTOMLEFT", 0, -6)
 
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	end
