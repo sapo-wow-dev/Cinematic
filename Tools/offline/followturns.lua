@@ -39,6 +39,17 @@ Check("the Recenter key: a binding, its name, its global, the orbit's and the sc
 	"CINEMATIC_FOLLOW_RECENTER", 1, true) ~= nil and type(Cinematic_FollowRecenter) == "function"
 	and BINDING_NAME_CINEMATIC_FOLLOW_RECENTER ~= nil and type(ns.FollowRecenter) == "function"
 	and type(ns.FollowerRecenter) == "function" and type(ns.GetTurnOffset) == "function")
+do -- (The binding's own code, as the game runs it on the key: it must reach the orbit's call.)
+	local xml = io.open("Bindings.xml"):read("*a")
+	local body = xml:match('<Binding name="CINEMATIC_FOLLOW_RECENTER"[^>]*>(.-)</Binding>')
+	local fn = body and loadstring(body)
+	local real, hits = ns.FollowRecenter, 0
+	ns.FollowRecenter = function() hits = hits + 1 end
+	local ok, err = pcall(fn or function() error("no body") end)
+	ns.FollowRecenter = real
+	Check("the Recenter binding's code runs and reaches ns.FollowRecenter (once)", ok and hits == 1, tostring(err) .. " hits " .. hits)
+	Check("its key's tab switch is on by default (Cinematic_KeyOn)", Cinematic_KeyOn("CINEMATIC_FOLLOW_RECENTER") == true)
+end
 Check("nothing of the first draft is left: no per-camera Follow settings", ns.DEFAULTS.followRunSpeed == nil
 	and ns.DEFAULTS.followWalkSpeed == nil and ns.DEFAULTS.followTurnAlways == nil
 	and ns.DEFAULTS["tabOn:Shoulder Cam/followtabs:run"] == nil)

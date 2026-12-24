@@ -1135,7 +1135,24 @@ for _, c in ipairs({ "run", "walk", "any" }) do
 end
 FollowSeq("any 180 while walking by hand", "any", { { turn = 180 } }, { moving = true })
 -- (The Recenter key: a long Wait, +5 is over 5 seconds, skipped: the glide starts at once.)
-FollowSeq("any recenter key at once, Wait +5", "any", { { turn = 120 }, { run = 0.4 }, { recenter = true } }, { wait = 5, within = 9 })
+Scenario("seq any recenter key: lets go of the hold and starts the game's swing behind you", { maxTurn = 260, settings = function(db)
+	db.runOrbit, db.walkOrbit, db.idleOrbit, db.cozyOrbit = false, false, false, false
+	db.followAnyAlways, db.followAnyWait, db.followAnySpeed, db.outsideCineCameras = true, 5, 0, true
+end }, function(T)
+	local W, me, ns = T.W, T.me, T.ns
+	W.Run(2)
+	W.Key("TurnLeftStart")
+	for _ = 1, math.floor(120 / 120 / W.TICK + 0.5) do me.facing = me.facing + 120 * W.TICK W.Tick() end
+	W.Key("TurnLeftStop")
+	W.Run(0.4)
+	T.Expect(math.abs(ns.GetTurnOffset()) > 20, ("the view is held off after the turn (%.0f deg)"):format(ns.GetTurnOffset()))
+	ns.FollowRecenter() -- (the stand-in does not model the game's own follow swing: its start is what is checked)
+	W.Run(0.3)
+	T.Expect(ns.GetTurnOffset() == 0, "our hold is let go")
+	T.Expect(ns.RECENTER_CVARS.active == true, "the game's follow swing is on")
+	W.Run(5)
+	T.Expect(not ns.RECENTER_CVARS.active, "the swing ends and the player's follow comes back")
+end)
 FollowSeq("any recenter key, Wait +5, no key (the hold)", "any", { { turn = 120 }, { run = 0.4 } }, { wait = 5, within = 30, stallMax = 7 })
 for _, c in ipairs({ "run", "walk" }) do
 	FollowSeq(c .. " 180 then auto-run stops mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { stopRun = true } }, { stallMax = 5 }) -- (its own When it ends, about 4 s, has the view first)

@@ -209,9 +209,10 @@ local function LiveRecenter(r)
 	r:WaitFor("YOUR TURN (Recenter): stand still. Tap a turn key (A or D) ONCE, a good half second, and let go. Then wait.",
 		{ check = Check })
 	if not st.pressedAt then r:Fail("no held view to recenter (" .. tostring(st.keyed) .. ")") return end
-	r:Log(("recenter: offset before %.1f, 1.2 s after the key %.1f (glide %.1f); picture's view x %s"):format(
+	r:Log(("recenter: offset before %.1f, 1.2 s after the key %.1f (glide %.1f; the game's swing does the rest); picture's view x %s"):format(
 		st.off0, st.off1 or 0, st.glide or 0, tostring(st.camX)))
-	r:Verdict(math.abs(st.off1 or 99) < math.abs(st.off0) - 2, "the key glided the view back at once, a long Wait notwithstanding")
+	r:Verdict(math.abs(ns.GetTurnOffset()) < 1 and ns.RECENTER_CVARS.active == true,
+		("the key let go of our hold and started the game's swing behind you (our offset %.1f, swing on %s)"):format(ns.GetTurnOffset(), tostring(ns.RECENTER_CVARS.active)))
 	if st.camX then
 		r:Verdict((st.off0 > 0) == (st.camX < 0), ("the picture's blue dot is on the view's side (offset %.1f, dot x %.1f)"):format(st.off0, st.camX))
 	else
@@ -263,6 +264,28 @@ ns.TestKit.Define({
 			r:Set("followAnyAlways", true)
 			ns.FollowTurnsAsk()
 			LiveRecenter(r)
+		end },
+		{ key = "recenterfree", title = "Recenter key: a view we did not follow (hands off)", run = function(r)
+			-- (The user, 2026-12-23: the key did nothing. A view the mouse or the game turned has no offset of ours: the key swings it.)
+			r:Set("outsideCineCameras", true)
+			r:Set("followAnyAlways", true)
+			ns.FollowTurnsAsk()
+			r:Prompt("Hands off: the game turns the view itself, then the Recenter key runs", nil, 6, nil, true)
+			MoveViewLeftStart(60)
+			r:Sleep(0.6)
+			MoveViewLeftStop()
+			r:Sleep(0.3)
+			local o = ns.GetTurnOffset()
+			r:Log(("our offset after the game turned the view: %.1f (0 = ours knows nothing of it)"):format(o))
+			r:Verdict(math.abs(o) < 1, "the view was turned without our follow knowing (so the key has no offset to glide)")
+			local bound = GetBindingKey and GetBindingKey("CINEMATIC_FOLLOW_RECENTER")
+			r:Log("the key bound: " .. tostring(bound))
+			-- (RunBinding is protected: ADDON_ACTION_FORBIDDEN in run 7, q5c37. The binding's own code is proven offline: followturns.lua.)
+			Cinematic_FollowRecenter()
+			r:Sleep(0.4)
+			r:Verdict(ns.RECENTER_CVARS.active == true, "the key's call swung the view behind you (the game's follow set to Always, RECENTER_CVARS active)")
+			r:Sleep(4.8) -- (the swing lasts 4 s: 3.5 here failed run 9 q7806, the test's timing)
+			r:Verdict(not ns.RECENTER_CVARS.active, "the swing ended and the player's follow setting came back")
 		end },
 		{ key = "run", title = "Auto-run Cam: one real turn", proven = "followturns qf2a5: held 34 deg, glided back", run = function(r)
 			Live(r, "run")

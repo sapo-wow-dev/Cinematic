@@ -32,3 +32,12 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 ## Run 5 (confirm of the 180 fixes, 2026-12-23)
 - Built: drift fix (both engines integrate the speed really sent), a cut-short script follow finished by the orbit (ns.FollowFinish), tail on a clock (done 1.5 deg, last 15 deg in 1.2 s). Offline: camera-sim 179/179 incl. 51 'seq' 180 scenarios.
 - In game this run only re-proves the standalone hold + glide (step 2) with the new tail; the camera steps stay proven (their glide code changed only in constants and the offset count).
+
+## Run 6 (q877d, 2026-12-23): the Apple-style tab and the Recenter key
+- Answered: the key (function call) glided the view at once past a +5 Wait (-94 -> -28 in 1.2 s). The picture's side: open (the tab was not built; step opens nothing).
+- The user then said the key did nothing at all. Its wiring is proven offline (the binding's own code reaches ns.FollowRecenter). Cause found: the key only glided an offset OUR follow tracked; a view the mouse or the game turned has none.
+
+## Reevaluation before run 7
+- Broke: assumed the only off-angle view is one our follow tracks (a key turn). A mouse-turned view has offset 0, so the key did nothing.
+- Unknown: whether the game's own follow swing (ns.CenterCamera, RECENTER_CVARS) runs from the key on Forever and ends; whether the key is bound and runs through RunBinding. The picture's side and the chip words still need the tab built.
+- Covers: step recenterfree (hands off): a game camera turn our follow doesn't see, then RunBinding: RECENTER_CVARS goes active, then back. It cannot see the real camera angle (no API): the user's eye settles that. The picture side stays open until the page is opened by a step.

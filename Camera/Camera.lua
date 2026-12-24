@@ -3714,9 +3714,23 @@ end
 function ns.GetTurnOffset() return turnOffset end
 -- Follow Turns' Recenter key: the hold over, glide back behind you now (the Wait skipped).
 function ns.FollowRecenter()
-	if ns.FollowerRecenter then ns.FollowerRecenter() end
-	if turnOffset == 0 and turnGlide == 0 then return end
-	lastTurnAt = -math.huge
+	local f = ns.GetFollowerDebug and ns.GetFollowerDebug()
+	local scripted = f and f.offset ~= 0 and ns.PlayingCameraScript and ns.PlayingCameraScript() ~= nil
+	ns.Log("camera", ("recenter key: orbit off %.1f glide %.1f, script follow %s off %.1f, scripted %s, mouse %s, active cam %s")
+		:format(turnOffset, turnGlide, f and "yes" or "no", f and f.offset or 0, tostring(scripted and true or false),
+		tostring(ns.mouseSteering and true or false), tostring(ns.activeCam)))
+	if scripted then
+		-- (A camera's own follow has the view: its glide, the Wait skipped.)
+		ns.FollowerRecenter()
+		return
+	end
+	-- Whatever turned the view (a key turn we followed, the mouse, the game): the game's own follow swings it behind you,
+	-- at Speed, moving or not (it needs none of our state: the user, 2026-12-23, "still does nothing"). What we held is let go.
+	turnOffset, turnGlide, turnRate = 0, 0, 0
+	lastTurnAt = GetTime()
+	if ns.ScriptCenterCamera and not ns.mouseSteering then
+		ns.ScriptCenterCamera(4, math.min(180, 60 * ns.FollowTurnsSpeed("any")), 30, 0.25)
+	end
 	ns.WakeOrbit()
 end
 
