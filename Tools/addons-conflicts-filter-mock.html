@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Addons page: a Conflicts filter, and /cine conflicts opening on it (mock)</title>
+<meta name="claude:search" content="Mock of a game addon's Addons settings page with a Conflicts filter chip, and the slash command that opens the page on it.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--gold2:#c9a227;--dim:#8d8d88;--text:#e6e4de;--panel:#1b1a18;--card:#242321;--card2:#2b2a27;--line:#33322e;--ok:#6fcf8a;--ask:#f0a93b}
+*{box-sizing:border-box}
+body{background:#0b0c0f;color:var(--text);font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:900px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #555;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:900px;margin:8px auto 14px;color:#bdbdb6;font-size:12px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.stage{max-width:900px;margin:0 auto;border-radius:10px;padding:26px 0;background:linear-gradient(180deg,#27384a 0%,#3b4f3a 62%,#2b3a28 100%)}
+.chat{width:660px;margin:0 auto 14px;background:rgba(0,0,0,.45);border-radius:8px;padding:8px 12px;font:12px Verdana,sans-serif;color:#e8e0b0;min-height:34px}
+.chat u{text-decoration:none;color:#ffd100}
+.win{width:660px;margin:0 auto;background:var(--panel);border:1px solid #4a4a46;border-radius:12px;overflow:hidden}
+.page{padding:14px 20px 22px;min-height:470px;position:relative}
+.head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+h1{font-size:22px;font-weight:normal;margin:0;color:#f1efe8;flex:1}
+.sbtn{border-radius:999px;padding:5px 16px;font-size:12px;border:1px solid #55503a;color:var(--gold)}
+.sbtn.g{background:var(--gold);color:#241d00;border-color:var(--gold)}
+.filters{display:flex;gap:10px;align-items:center;margin:0 0 10px}
+.search{flex:1;background:var(--card);border-radius:10px;padding:7px 12px;color:#777;font-size:12px}
+.seg{display:inline-flex;background:var(--card);border-radius:10px;padding:3px;gap:2px}
+.seg span{padding:5px 12px;border-radius:8px;color:var(--dim);font-size:12px;white-space:nowrap}
+.seg span.cur{background:#3a382f;color:var(--text)}
+.seg span i,.chip i{font-style:normal;color:#6c6b66;margin-left:5px;font-size:11px}
+.seg span.cur i{color:var(--gold2)}
+.chips{display:flex;gap:6px;margin:0 0 12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:11px;color:var(--dim)}
+.chip.cur{background:rgba(255,209,0,.12);border-color:#6b5a1e;color:var(--gold)}
+.chip.cur i{color:var(--gold2)}
+.chip.hot{box-shadow:0 0 0 2px rgba(255,209,0,.35)}
+.list{background:#121110;border:1px solid #33322e;border-radius:8px;padding:2px}
+.arow{display:flex;align-items:center;gap:12px;padding:8px 8px;border-top:1px solid var(--line)}
+.arow:first-child{border-top:0}
+.tile{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;flex:none}
+.an{flex:1}.an b{font-weight:normal;font-size:13px;display:block}.an small{color:var(--dim);font-size:11px}
+.pill{font-size:11px;color:var(--dim)}
+.pill.ok{color:var(--ok)}.pill.ask{color:var(--ask)}
+.dot{width:8px;height:8px;border-radius:50%;background:#555}.dot.ok{background:var(--ok)}.dot.ask{background:var(--ask)}
+.go{color:#8c8c86;width:14px}
+.empty{text-align:center;padding:90px 0 0;color:#d9d7cf;font-size:15px}
+.empty .sbtn{display:inline-block;margin-top:16px;font-size:12px}
+.tag{position:absolute;right:20px;bottom:10px;font-size:10px;color:#6c6b66}
+</style></head><body>
+<div class="bar" id="sh"></div>
+<div class="note" id="note"></div>
+<div class="stage">
+  <div class="chat" id="chat"></div>
+  <div class="win"><div class="page" id="page"></div></div>
+</div>
+<script>
+const COL=['#7a5cc4','#3d8bc2','#c26d3d','#4aa36b','#b8527a','#6b7c93','#8a8a3e'];
+// n, st (ok|ask), sub, conflicts (total)
+const ALL=[
+ ['DynamicCam','ok','2 conflicts · all picked',2],
+ ['ElvUI','ask','3 conflicts · 1 to pick',3],
+ ['FishFry','ok','6 rows',0],
+ ['HealKit','ask','2 conflicts · 2 to pick',2],
+ ['Leatrix_Plus','ok','4 conflicts · all picked',4],
+ ['Polestar','ok','9 rows',0],
+ ['RareScanner','ok','1 conflict · picked',1],
+];
+const PILL={ok:'Working',ask:'Needs a look'};
+const SC={
+ base:{title:'Normal: the Addons page, no filter',chat:'',chip:'all',note:'The page today, plus ONE new chip: <b>Conflicts</b>. It sits after Needs a look and counts addons that have any conflict row, picked or not. (Needs a look only holds the ones with a pick still to make.)'},
+ cmd:{title:'/cine conflicts',chat:'<u>/cine conflicts</u>',chip:'conflicts',hot:true,note:'<b>/cine conflicts</b> opens Interface > Addons already on the Conflicts chip, with Loaded picked and the search empty. Rows are the same rows as any other filter, so a click opens that addon\'s Conflicts section. Its sub line says how many are left to pick.'},
+ look:{title:'Needs a look still works',chat:'',chip:'ask',note:'<b>Needs a look</b> is unchanged: only addons with a pick to make. Conflicts is the wider list for when you want to change one you already picked.'},
+ none:{title:'No conflicts: command in chat',chat:'<u>/cine conflicts</u><br>Cinematic: No addon conflicts: none of your loaded addons has its own version of a Cinematic feature.',chip:null,note:'With no conflicts the command only prints this line (as today) and does not open the page. The Conflicts chip itself shows only when at least one addon has a conflict.'},
+ login:{title:'Login window (same wording fix)',chat:'',chip:null,note:'The login window\'s "You can change it any time on Addons > Conflicts" becomes "Addons, Conflicts filter". Also its Decide later row gets an <b>Open Addons</b> button that does what the command does. (Drawn in the game\'s own window, so it is a line change, not a new mock.)'}
+};
+let cur='cmd';
+function pg(k){
+ const s=SC[k];
+ let rows=ALL;
+ if(s.chip==='conflicts')rows=ALL.filter(a=>a[3]>0);
+ if(s.chip==='ask')rows=ALL.filter(a=>a[1]==='ask');
+ const nC=ALL.filter(a=>a[3]>0).length,nA=ALL.filter(a=>a[1]==='ask').length;
+ if(k==='none'){
+  return `<div class="head"><h1>Addons</h1></div><div class="empty">Chat only: the page is not opened.</div>`;
+ }
+ if(k==='login'){
+  return `<div class="head"><h1>Addons</h1></div><div class="empty">Login window: see the note above.</div>`;
+ }
+ const chip=(id,l,n)=>`<span class="chip ${s.chip===id?'cur':''} ${id==='conflicts'&&s.hot?'hot':''}">${l}<i>${n}</i></span>`;
+ return `<div class="head"><h1>Addons</h1><span class="sbtn">Find by name</span><span class="sbtn g">Scan</span></div>
+ <div class="filters"><div class="search">Search addons</div><div class="seg"><span class="cur">Loaded<i>7</i></span><span>Off<i>3</i></span><span>All<i>10</i></span></div></div>
+ <div class="chips">${chip('all','Any',7)}${chip('ok','Working',5)}${chip('ask','Needs a look',nA)}${chip('conflicts','Conflicts',nC)}${chip('new','New',0)}</div>
+ <div class="list">${rows.map((a,i)=>`<div class="arow"><div class="tile" style="background:${COL[i%7]}">${a[0][0]}</div><div class="an"><b>${a[0]}</b><small>${s.chip==='conflicts'||a[3]?a[2]:a[2]}</small></div><span class="dot ${a[1]}"></span><span class="pill ${a[1]}">${PILL[a[1]]}</span><span class="go">&gt;</span></div>`).join('')}</div>
+ <div class="tag">mock: Tools/addons-conflicts-filter-mock.html</div>`;
+}
+function draw(){
+ document.getElementById('sh').innerHTML=Object.keys(SC).map(k=>`<button class="${k===cur?'cur':''}" onclick="cur='${k}';draw()">${SC[k].title}</button>`).join('');
+ document.getElementById('note').innerHTML=SC[cur].note;
+ document.getElementById('chat').innerHTML=SC[cur].chat||'&nbsp;';
+ document.getElementById('page').innerHTML=pg(cur);
+}
+draw();
+</script></body></html>

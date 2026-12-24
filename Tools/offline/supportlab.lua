@@ -207,6 +207,22 @@ for _, client in ipairs({ "forever", "retail" }) do
 	Check("addons page: none loaded says so, link to the off ones", res.empty and res.empty.line .. "/" .. res.empty.link, "No other addons are loaded/off")
 	res = AP.List({}, "loaded", "all", "")
 	Check("addons page: nothing installed, no link", res.empty and res.empty.line .. "/" .. tostring(res.empty.link), "No other addons are installed/nil")
+	-- The Conflicts chip (and /cine conflicts, which opens the page on it): addons with any conflict row, the
+	-- line under each says how many are left to pick. No row, no addon in it.
+	do
+		local function Names2(r) local t = {} for _, x in ipairs(r.rows) do t[#t + 1] = x.addon end return table.concat(t, ",") end
+		res = AP.List(mix, "loaded", "conflicts", "")
+		Check("addons page: Conflicts chip, no conflict rows -> empty", Names2(res) .. "/" .. tostring(res.counts.status.conflicts), "/nil")
+		local row = ns.AddConflict({ addon = "Questie", key = "chiptest", group = "scenes", label = "Chip test" })
+		res = AP.List(mix, "loaded", "conflicts", "")
+		Check("addons page: Conflicts chip holds the addon with a row", Names2(res) .. "/" .. tostring(res.counts.status.conflicts), "Questie/1")
+		Check("addons page: its line says how many are left to pick", res.rows[1].sub, "1 conflict")
+		res = AP.List(mix, "loaded", "all", "")
+		Check("addons page: Any still lists everything, the line unchanged", #res.rows .. "/" .. tostring(res.counts.status.conflicts), "7/1")
+		local q; for _, x in ipairs(res.rows) do if x.addon == "Questie" then q = x end end
+		Check("addons page: another chip keeps its own line", q and q.sub, "1 row")
+		for i = #ns.CONFLICTS, 1, -1 do if ns.CONFLICTS[i] == row then table.remove(ns.CONFLICTS, i) end end
+	end
 	-- Shipped (2026-12-23): the page has no Support Lab behind it for players. Its list reads the
 	-- game's addons itself, and a supported addon is Working, any other No data.
 	do

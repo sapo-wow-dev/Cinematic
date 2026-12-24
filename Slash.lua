@@ -2218,7 +2218,7 @@ local function HandleSlash(msg)
 			ns.ShowWelcome()
 		end
 	elseif cmd == "conflicts" then
-		ns.ShowConflicts(true)
+		ns.OpenConflicts()
 	elseif cmd == "profile" or cmd == "profiles" then
 		-- (The name's matched ignoring case: msg was lowered.)
 		local name = arg ~= "" and ns.FindProfile(arg)

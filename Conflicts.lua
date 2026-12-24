@@ -1311,6 +1311,13 @@ local function CreateWindow()
 	window.count:SetPoint("BOTTOMLEFT", PAD, PAD + 40)
 	window.later = F.Button(window, L["Decide later"], nil, function() window:Hide() end)
 	window.later:SetPoint("BOTTOMLEFT", PAD - 3, PAD + 5)
+	-- the same as /cine conflicts: the Addons page on its Conflicts filter
+	window.open = F.Button(window, L["Open Addons"], "box", function()
+		window:Hide()
+		ns.OpenConflicts()
+	end)
+	window.open:SetSize(110, 30)
+	window.open:SetPoint("LEFT", window.later, "RIGHT", 8, 0)
 	window.next = F.Button(window, L["Next"], "main", function()
 		if page < math.ceil(#list / PER_PAGE) then
 			page = page + 1
@@ -1332,9 +1339,27 @@ local function CreateWindow()
 	window:SetScript("OnHide", function()
 		if Unpicked() > 0 then
 			ns.Print(L["Addon Conflicts: any you haven't picked use the other addon's version. This shows again next " ..
-				"login unless you pick on Addons > Conflicts."])
+				"login unless you pick on Addons, Conflicts filter (/cine conflicts)."])
 		end
 	end)
+end
+
+-- /cine conflicts: the Addons page on its Conflicts filter (loaded addons, no search), so a pick is
+-- changed where the addon's other settings are. Nothing to show (no loaded addon has a row): the chat line.
+function ns.OpenConflicts()
+	local any = false
+	for _, row in ipairs(ns.CONFLICTS or NONE) do
+		if ns.AddOnLoaded(row.addon) then any = true break end
+	end
+	local AP = ns.AddonsPage
+	if not (any and AP and AP.SetFilter and AP.Show) then
+		ns.Print(L["No addon conflicts: none of your loaded addons has its own version of a " ..
+			"Cinematic feature."])
+		return false
+	end
+	AP.SetFilter("loaded", "conflicts", "")
+	AP.Show()
+	return true
 end
 
 -- all: every row (/cine conflicts), not just the unpicked ones with both versions on.
@@ -1358,9 +1383,9 @@ function ns.ShowConflicts(all)
 	local who = table.concat(addons, ", ")
 	window.sub:SetText(#rows == 1
 		and L["%s has its own version of 1 thing Cinematic does. Pick whose plays. You can change it any " ..
-			"time on Addons > Conflicts."]:format(who)
+			"time on Addons, Conflicts filter."]:format(who)
 		or L["%s has its own version of %d things Cinematic does. Pick whose plays. You can " ..
-			"change it any time on Addons > Conflicts."]:format(who, #rows))
+			"change it any time on Addons, Conflicts filter."]:format(who, #rows))
 	window:Show()
 	ShowCards()
 	return true

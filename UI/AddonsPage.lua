@@ -262,17 +262,34 @@ function AP.List(entries, where, status, query)
 	end
 	local out = { rows = {}, counts = { where = { loaded = 0, off = 0, all = 0 }, status = {} } }
 	local q = (query or ""):lower()
+	-- rows of conflicts per addon: ONE pass over the rows (the Conflicts chip counts addons that have any)
+	local conf = {}
+	for _, row in ipairs(ns.CONFLICTS or {}) do conf[row.addon] = (conf[row.addon] or 0) + 1 end
+	-- the line under an addon's name while the Conflicts chip is up: how many, and how many are left to pick
+	local function ConflictSub(it)
+		-- ("to pick" as its pill: only the ones that need a decision now, both versions on; an unpicked one with
+		-- Cinematic's side off waits, and says nothing)
+		local all, unpicked = AP.ConflictOrder(it.addon)
+		local undecided = AP.Undecided(it.addon)
+		it.sub = (#all == 1 and "1 conflict" or (#all .. " conflicts"))
+			.. (undecided > 0 and (" · " .. undecided .. " to pick") or (unpicked == 0 and " · all picked" or ""))
+	end
 	local function Hit(it) return q == "" or it.addon:lower():find(q, 1, true) ~= nil end
 	for _, it in ipairs(tops) do
 		local w = it.loaded and "loaded" or "off"
 		if not it.modules then
 			if Hit(it) then
+				local nConf = conf[it.addon] or 0
 				out.counts.where[w] = out.counts.where[w] + 1
 				out.counts.where.all = out.counts.where.all + 1
 				if where == "all" or where == w then
 					out.counts.status.all = (out.counts.status.all or 0) + 1
 					out.counts.status[it.state] = (out.counts.status[it.state] or 0) + 1
-					if status == "all" or status == it.state then out.rows[#out.rows + 1] = it end
+					if nConf > 0 then out.counts.status.conflicts = (out.counts.status.conflicts or 0) + 1 end
+					if status == "all" or status == it.state or (status == "conflicts" and nConf > 0) then
+						if status == "conflicts" and it.loaded then ConflictSub(it) end
+						out.rows[#out.rows + 1] = it
+					end
 				end
 			end
 		else
@@ -300,9 +317,15 @@ function AP.List(entries, where, status, query)
 				out.counts.where[w] = out.counts.where[w] + 1
 				out.counts.where.all = out.counts.where.all + 1
 				if where == "all" or where == w then
+					local nConf = conf[it.addon] or 0
+					for _, m in ipairs(it.modules) do nConf = nConf + (conf[m.addon] or 0) end
 					out.counts.status.all = (out.counts.status.all or 0) + 1
 					out.counts.status[state] = (out.counts.status[state] or 0) + 1
-					if status == "all" or status == state then out.rows[#out.rows + 1] = it end
+					if nConf > 0 then out.counts.status.conflicts = (out.counts.status.conflicts or 0) + 1 end
+					if status == "all" or status == state or (status == "conflicts" and nConf > 0) then
+						if status == "conflicts" and it.loaded then ConflictSub(it) end
+						out.rows[#out.rows + 1] = it
+					end
 				end
 			end
 		end
@@ -580,7 +603,7 @@ end
 
 -- Home: the list ------------------------------------------------------------------------------
 local WHERE = { { "loaded", "Loaded" }, { "off", "Off" }, { "all", "All" } }
-local CHIPS = { { "all", "Any" }, { "ok", "Working" }, { "look", "Needs a look" }, { "new", "New" } }
+local CHIPS = { { "all", "Any" }, { "ok", "Working" }, { "look", "Needs a look" }, { "conflicts", "Conflicts" }, { "new", "New" } }
 -- (page name, label): the older parts under "More", opened by name (Options.lua's Addons page parts).
 local MORE = { { "Addon Loaded", "All frames" }, { "Addon Scan Frames", "Scan frames" }, { "Addon Support Files", "Support files" },
 	{ "Addon Support", "Custom Support" }, { "Addon Links", "Links" }, { "Addon Conflicts", "Conflicts" } }
@@ -636,8 +659,8 @@ local function BuildHome(v)
 	end
 	v.chips = {}
 	for i, c in ipairs(CHIPS) do
-		local b = Button(v, c[2], 122, 22, false, function() S.status = c[1] v.Refresh() end)
-		b:SetPoint("TOPLEFT", v, "TOPLEFT", (i - 1) * 128, -78)
+		local b = Button(v, c[2], 108, 22, false, function() S.status = c[1] v.Refresh() end)
+		b:SetPoint("TOPLEFT", v, "TOPLEFT", (i - 1) * 114, -78)
 		v.chips[i] = b
 	end
 	-- The list: ONE rounded card, a row a line, a hairline between (a grouped list).
@@ -719,7 +742,7 @@ local function BuildHome(v)
 			local n = res.counts.status[c[1]] or 0
 			v.chips[i]:SetLabel(c[2] .. " " .. n)
 			v.chips[i]:Paint(S.status == c[1], n == 0 and S.status ~= c[1])
-			v.chips[i]:SetShown(showChips)
+			v.chips[i]:SetShown(showChips and (c[1] ~= "conflicts" or n > 0 or S.status == "conflicts"))
 		end
 		for i, row in ipairs(v.rows) do
 			local it = res.rows[i]
@@ -2170,7 +2193,11 @@ function AP.Show(addon, tab)
 	end)
 end
 
-function AP.SetFilter(where, status, q) S.where, S.status, S.q, S.chosen = where or "loaded", status or "all", q or "", true end
+function AP.SetFilter(where, status, q)
+	S.where, S.status, S.q, S.chosen = where or "loaded", status or "all", q or "", true
+	-- (the search box shows what the filter holds)
+	if home and home.search and (home.search:GetText() or "") ~= S.q then home.search:SetText(S.q) end
+end
 function AP.Redraw() return Redraw() end
 
 function AP.Panel() return panel end

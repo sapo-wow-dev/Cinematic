@@ -223,6 +223,41 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			r:Verdict(Up() == true, "the Addons line brings the list back")
 		end },
+		-- /cine conflicts (2026-12-24): the Addons page on its Conflicts chip, Loaded, search empty.
+		{ key = "conflicts", title = "/cine conflicts opens the Addons page on the Conflicts chip", run = function(r)
+			local AP = ns.AddonsPage
+			local function Up() local p = AP.Panel() return p and p:IsVisible() end
+			local S = AP.state
+			local H -- (the home view: built when the page first opens, so read after Show)
+			local expect = AP.List(SL.Installed(), "loaded", "conflicts", "")
+			r:Log(("loaded addons with a conflict row: %d"):format(#expect.rows))
+			r:Verdict(#expect.rows > 0, "a loaded addon has a conflict row (the kit loads HealKit)")
+			-- start somewhere else: Off, a search that matches nothing
+			AP.SetFilter("off", "all", "zzqq")
+			AP.Show()
+			Wait(r, Up, 10)
+			H = AP.homeView
+			ns.HandleSlash("conflicts") -- (as typed)
+			Wait(r, function() return S.status == "conflicts" and Up() end, 10)
+			r:Sleep(0.5)
+			r:Verdict(Up() == true, "the Addons page is up")
+			r:Verdict(S.where == "loaded" and S.status == "conflicts" and S.q == "",
+				("filter: %s / %s / '%s'"):format(tostring(S.where), tostring(S.status), tostring(S.q)))
+			r:Verdict((H.search:GetText() or "") == "", "the search box is empty")
+			r:Verdict(H.chips[4]:IsShown(), "the Conflicts chip is shown")
+			local shown, names = 0, {}
+			for _, row in ipairs(H.rows) do
+				if row:IsShown() and row.addon then shown = shown + 1 names[#names + 1] = row.addon .. "=" .. (row.sub:GetText() or "") end
+			end
+			r:Log("rows: " .. table.concat(names, "; "))
+			r:Verdict(shown == #expect.rows, ("rows shown %d, addons with conflicts %d"):format(shown, #expect.rows))
+			r:Shot("addons page on the Conflicts chip", { behind = AP.Panel() })
+			-- Any brings the whole list back
+			H.chips[1]:Click()
+			r:Sleep(0.3)
+			r:Verdict(S.status == "all", "Any clears the Conflicts chip")
+			AP.SetFilter("loaded", "all", "")
+		end },
 		-- The one Addons page (UI/AddonsPage.lua): the list, then an addon of each kind that is here.
 		{ key = "manager", title = "the one Addons page: list and details", run = function(r)
 			local AP = ns.AddonsPage
@@ -250,7 +285,7 @@ ns.TestKit.Define({
 			do
 				local H = AP.homeView
 				local states = 0
-				for _, key in ipairs({ "ok", "look", "new" }) do
+				for _, key in ipairs({ "ok", "look", "conflicts", "new" }) do
 					if (res.counts.status[key] or 0) > 0 then states = states + 1 end
 				end
 				r:Verdict(H.chips[1]:IsShown() == (states >= 2),
