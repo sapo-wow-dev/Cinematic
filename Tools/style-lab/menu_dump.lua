@@ -11,7 +11,7 @@
 --
 -- state: comma list, any of lang=deDE (the menu's language; lang=long: English
 -- with every word 40% longer, for a fit check before translations), gamepad (the
--- gamepad UI on), cine (CineMode on), only=<words> (pages whose name has them),
+-- gamepad UI on), list (just the pages' names, none opened), cine (CineMode on), only=<words> (pages whose name has them; a|b: any of them),
 -- on=<key> (a saved setting turned on, a page's switch: on=cameraModes draws
 -- Camera's General with its cameras, not its "is off" card; more than one:
 -- on=a,on=b), off=<key> (one turned off, the same way: off=handlePlates,
@@ -42,12 +42,14 @@ for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	elseif key == "cine" then state.cine = true
 	elseif key == "tintnew" then state.tintnew = true
 	elseif key == "only" then state.only = value and value:lower()
+	elseif key == "list" then state.list = true
 	elseif key == "card" then state.card = value
 	elseif key == "on" and value then state.on[#state.on + 1] = value
 	elseif key == "off" and value then state.off[#state.off + 1] = value
 	end
 end
 
+-- only=a|b: pages whose words have any of them (build.py --menu-changed).
 local MAX_STATES = 30 -- (a page's looks, as pageshots: tabs in tabs can run on)
 local SETTLE = 0.6 -- (seconds of OnUpdates after a pick, as pageshots waits)
 local timers = {} -- (C_Timer's: run when the lab flushes, not on their own)
@@ -1072,6 +1074,26 @@ if state.card and ns.CardsLink then -- (a "Card Vision" link's own click picks i
 end
 if ns.ApplyMenuSkin then pcall(ns.ApplyMenuSkin, true) end
 
+-- (A page's key and name are translated for some pages, so the words also hold
+-- its English: ns.L turned round, English being its keys.)
+local English
+local function EnglishOf(text)
+	if not English then
+		English = {}
+		for en, translated in pairs(ns.L) do -- (the raw pairs: Locales.lua rawsets each translation)
+			if type(translated) == "string" then English[translated] = en end
+		end
+	end
+	return English[text] or ""
+end
+local function OnlyMatches(words)
+	if not state.only then return true end
+	for alt in state.only:gmatch("[^|]+") do
+		if words:find(alt, 1, true) then return true end
+	end
+	return false
+end
+
 local pages = ns.SettingsPages and ns.SettingsPages() or {}
 -- (An error the addon reports while a page is made or opened is a warning here: a page that failed to build
 -- drew nothing and had no finding, 2026-12-18.)
@@ -1088,8 +1110,11 @@ local started = os.clock()
 for index, page in ipairs(pages) do
 	local name = tostring(page.name or page.key or "Cinematic")
 	local label = ns.PageLabel and tostring(ns.PageLabel(page.key or "Cinematic") or name) or name
-	local words = (name .. " " .. tostring(page.key) .. " " .. label):lower()
-	if not state.only or words:find(state.only, 1, true) then
+	local words = (name .. " " .. tostring(page.key) .. " " .. label .. " " .. EnglishOf(tostring(page.key)) .. " "
+		.. EnglishOf(name) .. " " .. EnglishOf(label)):lower()
+	if state.list then
+		result.pages[#result.pages + 1] = { index = index, key = page.key or "Cinematic", name = name, label = label, states = {} }
+	elseif OnlyMatches(words) then
 		local entry = { index = index, key = page.key or "Cinematic", name = name, label = label, states = {} }
 		result.pages[#result.pages + 1] = entry
 		local ok, err = pcall(ns.OpenOptions, page.key)
@@ -1158,7 +1183,7 @@ end
 -- the window alone. Last, as its start switches the profile. Classic Era's
 -- /cine welcome demo is this window too. (Retail: no Cinematic layout row.)
 local W = ns.WelcomeForever
-if W and (not state.only or ("welcome"):find(state.only, 1, true)) then
+if W and not state.list and OnlyMatches("welcome window") then
 	local entry = { index = #pages + 1, key = "Welcome", name = "Welcome", label = "Welcome window", states = {} }
 	result.pages[#result.pages + 1] = entry
 	if panel:IsShown() then panel:Hide() end

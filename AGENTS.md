@@ -17,7 +17,9 @@ change touches (python -I, from the repo root; nothing else is needed here):
   `Tools/upgrade-check.py` (about 2 min). A FAIL: keep the player's value, or
   with the user's OK add its line to `Tools/upgrade-declared.txt`;
 - a settings page: `Tools/style-lab/build.py --menu forever` and
-  `--menu retail`, at once (about 1.5 min);
+  `--menu retail`, at once (about 1.5 min), then `--menu-changed` (the touched
+  pages in long English, German, French, Russian, Chinese and Korean, about
+  30 s): a new or longer text must fit there, as it will once translated;
 - a row or a rule word: `Tools/addon-kit/rulewalk.py` (seconds).
 
 A finding that is meant: save the baseline with the tool's `--update`, in the

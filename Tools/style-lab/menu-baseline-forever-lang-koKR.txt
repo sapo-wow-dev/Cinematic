@@ -1,0 +1,132 @@
+Camera/Cameras > 자동 카메라: utf8: a text with half a letter: "� 린 궤� �"
+Card Vision: cut: 새 탈것 또는 애완동물
+CineMode > 설정 > 프로필: cut: UI 숨기기만. 추가 기능 없음.
+CineMode > 설정 > 프로필: cut: UI가 사라졌다가 필요할 때 돌
+CineMode > 설정 > 프로필: cut: UI는 최소로, 모든 카메라와 효
+CineMode > 설정 > 프로필: cut: 가볍게. 그냥 따라가기만 할 
+CineMode > 설정 > 프로필: cut: 모두 꺼짐. 원하는 부분만 켜
+CineMode > 설정 > 프로필: cut: 어깨 너머 카메라를 곁들인 Cin
+게임 설정: cut: 8 more
+게임 설정: cut: CineMode 이름표 흐리게, 던전과 
+게임 설정: cut: Duel Vision, CineMode 이름표 흐리
+게임 설정: cut: Nameplate Style: buff and debuff padding
+게임 설정: cut: Nameplate Style: buff and debuff scale
+게임 설정: cut: Nameplate Style: plate size
+게임 설정: cut: 던전과 공격대에서 CineMode, Cine
+게임 설정: cut: 이름표 페이지: 화면 밖 이름
+게임 설정: cut: 전투 밖 CineMode, Game's pet numbers 
+게임 설정: cut: 흐려진 이름표는 클릭할 수 없
+게임패드 창 > 표시: cut: 적을 대상으로 지정
+고급 창 > Not running: cut: 203 more
+고급 창 > Not running: cut: Controller Forever missing buffs
+고급 창 > Not running: cut: On the personal resource display
+고급 창 > Not running: cut: 대화하거나 주울 수 있는 대상
+고급 창 > Not running: cut: 적을 대상으로 지정
+기본 창 > Action Bars: cut: 적을 대상으로 지정
+기본 창 > Buffs & Debuffs: cut: 적을 대상으로 지정
+기본 창 > Menus & Info: cut: 적을 대상으로 지정
+기본 창 > Personal Resources: cut: 적을 대상으로 지정
+기본 창 > Unit Frames > 유닛 프레임: cut: 적을 대상으로 지정
+대화 > 게임 메시지: cut: 그 밖의 모든 시스템 메시지
+모듈 편집기: cut: 3 more
+모듈 편집기: cut: CineMode에서
+모듈 편집기: cut: UI 자동 흐리기
+모듈 편집기: cut: WoW Forever 배치
+모듈 편집기: cut: 가장 조용하게
+모듈 편집기: cut: 레터박스와 색조
+모듈 편집기: cut: 마우스오버 그룹
+모듈 편집기: cut: 비행, 순간이동, 자리 비움
+모듈 편집기: cut: 일반과 거래도
+모듈 편집기: cut: 카메라에 음악
+발동 조건: cut: You sit by a fire from its card or fire 
+왜 보이나요?: utf8: 15 more texts with half a letter
+왜 보이나요?: utf8: a text with half a letter: "CINEMATIC̝� ˰�ʾ�ˊ� ʲ�̎� ̄�̠�"
+왜 보이나요?: utf8: a text with half a letter: "|cff9bc6ef̤�˹�ː�|r"
+왜 보이나요?: utf8: a text with half a letter: "͎�̝� ʸ�ˊ�"
+유지 중인 게임 설정: cut: 260 more
+유지 중인 게임 설정: cut: Floating combat text on
+유지 중인 게임 설정: cut: Game's damage numbers off
+유지 중인 게임 설정: cut: Game's heal numbers off
+유지 중인 게임 설정: cut: Game's low health flash off
+유지 중인 게임 설정: cut: Game's pet numbers off
+유지 중인 게임 설정: cut: doNotFlashLowHealthWarning
+유지 중인 게임 설정: cut: enableFloatingCombatText
+유지 중인 게임 설정: cut: floatingCombatTextCombatDamage
+유지 중인 게임 설정: cut: floatingCombatTextCombatDamage_v2
+유지 중인 게임 설정: cut: floatingCombatTextCombatHealing
+유지 중인 게임 설정: cut: floatingCombatTextCombatHealing_v2
+유지 중인 게임 설정: cut: floatingCombatTextPetMeleeDamage
+이름표 스위치: cut: Battlegrounds
+이름표 스위치: cut: Critters, minor mobs
+이름표 스위치: cut: Dungeons, raids
+이름표 스위치: cut: Enemy + neutral NPCs
+이름표 스위치: cut: Friendly pets, totems
+이름표 스위치: cut: Open world
+이름표 스위치: cut: Outside CineMode
+일반 > 일반: utf8: a text with half a letter: "� 린 궤� �"
+카메라 설정 > RP 걷기 카메라: past: 대화 카메라 (+232)
+카메라 설정 > RP 걷기 카메라: past: 마우스 회전 (+304)
+카메라 설정 > RP 걷기 카메라: past: 자동 달리기 카메라 (+6)
+카메라 설정 > RP 걷기 카메라: past: 죽음 카메라 (+78)
+카메라 설정 > RP 걷기 카메라: past: 퀘스트 카메라 (+160)
+카메라 설정 > 낚시 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 낚시 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 낚시 카메라: past: 자동 달리기 카메라 (+6)
+카메라 설정 > 낚시 카메라: past: 죽음 카메라 (+78)
+카메라 설정 > 낚시 카메라: past: 퀘스트 카메라 (+160)
+카메라 설정 > 대화 카메라: past: Button 28x14 in 대화 카메라 (+225)
+카메라 설정 > 대화 카메라: past: Frame 109x24 in 대화 카메라 (+232)
+카메라 설정 > 대화 카메라: past: Frame 109x44 in Frame (+232)
+카메라 설정 > 대화 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 대화 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 대화 카메라: past: 죽음 카메라 (+38)
+카메라 설정 > 대화 카메라: past: 퀘스트 카메라 (+120)
+카메라 설정 > 마우스 회전: past: Button 28x14 in 마우스 회전 (+297)
+카메라 설정 > 마우스 회전: past: Frame 109x24 in 마우스 회전 (+304)
+카메라 설정 > 마우스 회전: past: Frame 109x44 in Frame (+304)
+카메라 설정 > 마우스 회전: past: 대화 카메라 (+192)
+카메라 설정 > 마우스 회전: past: 마우스 회전 (+304)
+카메라 설정 > 마우스 회전: past: 죽음 카메라 (+38)
+카메라 설정 > 마우스 회전: past: 퀘스트 카메라 (+120)
+카메라 설정 > 비행 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 비행 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 비행 카메라: past: 자동 달리기 카메라 (+6)
+카메라 설정 > 비행 카메라: past: 죽음 카메라 (+78)
+카메라 설정 > 비행 카메라: past: 퀘스트 카메라 (+160)
+카메라 설정 > 아늑한 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 아늑한 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 아늑한 카메라: past: 자동 달리기 카메라 (+6)
+카메라 설정 > 아늑한 카메라: past: 죽음 카메라 (+78)
+카메라 설정 > 아늑한 카메라: past: 퀘스트 카메라 (+160)
+카메라 설정 > 자동 달리기 카메라: past: Frame 144x24 in 자동 달리기 카메라 (+6)
+카메라 설정 > 자동 달리기 카메라: past: Frame 144x44 in Frame (+6)
+카메라 설정 > 자동 달리기 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 자동 달리기 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 자동 달리기 카메라: past: 자동 달리기 카메라 (+6)
+카메라 설정 > 자동 달리기 카메라: past: 죽음 카메라 (+78)
+카메라 설정 > 자동 달리기 카메라: past: 퀘스트 카메라 (+160)
+카메라 설정 > 자리 비움 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 자리 비움 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 자리 비움 카메라: past: 자동 달리기 카메라 (+6)
+카메라 설정 > 자리 비움 카메라: past: 죽음 카메라 (+78)
+카메라 설정 > 자리 비움 카메라: past: 퀘스트 카메라 (+160)
+카메라 설정 > 죽음 카메라: past: Button 28x14 in 죽음 카메라 (+71)
+카메라 설정 > 죽음 카메라: past: Frame 109x24 in 죽음 카메라 (+78)
+카메라 설정 > 죽음 카메라: past: Frame 109x44 in Frame (+78)
+카메라 설정 > 죽음 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 죽음 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 죽음 카메라: past: 죽음 카메라 (+78)
+카메라 설정 > 죽음 카메라: past: 퀘스트 카메라 (+160)
+카메라 설정 > 퀘스트 카메라: past: Button 28x14 in 퀘스트 카메라 (+153)
+카메라 설정 > 퀘스트 카메라: past: Frame 119x24 in 퀘스트 카메라 (+160)
+카메라 설정 > 퀘스트 카메라: past: Frame 119x44 in Frame (+160)
+카메라 설정 > 퀘스트 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 퀘스트 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 퀘스트 카메라: past: 죽음 카메라 (+38)
+카메라 설정 > 퀘스트 카메라: past: 퀘스트 카메라 (+160)
+카메라 설정 > 풍경 카메라: past: 대화 카메라 (+232)
+카메라 설정 > 풍경 카메라: past: 마우스 회전 (+304)
+카메라 설정 > 풍경 카메라: past: 자동 달리기 카메라 (+6)
+카메라 설정 > 풍경 카메라: past: 죽음 카메라 (+78)
+카메라 설정 > 풍경 카메라: past: 퀘스트 카메라 (+160)
+툴팁: cut: tipenemy or (tipgather or tipquest or ti

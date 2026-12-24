@@ -73,8 +73,18 @@ the same way and drawn alone. For looking the menu over, and catching what a cha
 ```bash
 python Tools/style-lab/build.py forever --menu              # one state
 python Tools/style-lab/build.py forever "lang=deDE" --menu  # a state: lang=xxXX, gamepad, cine, only=<page words>
-python Tools/style-lab/build.py --menu-all                  # Forever, retail, gamepad UI, German, Russian, Chinese
+python Tools/style-lab/build.py --menu-all                  # Forever, retail, gamepad UI, every language, long English
+python Tools/style-lab/build.py --menu-changed              # only the pages this work touched, in 6 languages (~5 s each)
 ```
+
+`--menu-changed` is for a new or changed page, before it's translated or committed. It reads the work since the last
+commit (`git diff HEAD` and new files, line endings ignored), picks the pages whose key or label is in a changed Lua
+line (quoted) or whose name is in a changed file's name, and draws just those in `long` (English 40% longer, the
+stand-in for a language that isn't written yet), German, French, Russian, Chinese and Korean. A finding counts as new
+when the full state's baseline has no such line for that page (a page that's new has no lines, so all its findings
+show). It never writes a baseline: a meant finding goes in with `--menu-all --update` (or `forever "lang=xx" --menu
+--update`). A change to `menu_dump.lua`, `frames.lua` or `PageShots` runs every page. `langs=deDE,ruRU` picks the
+languages (`python Tools/style-lab/build.py --menu-changed langs=deDE`); `only=a|b` in a state is the same page filter.
 
 Each writes `out/menu-lab-<state>.html` (not committed; open it through the `style-lab` server). The left column lists
 the pages with their number of findings, a page's buttons its tab states; Window draws the window as it shows (the page

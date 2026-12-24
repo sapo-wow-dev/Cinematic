@@ -23,6 +23,8 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
+# (Findings in Russian, Chinese and Korean print as they are: the console's own code page can't.)
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(HERE, "out")
@@ -162,7 +164,13 @@ def assets_of(shots):
 MENU_STATES = [("forever", ""), ("retail", ""), ("forever", "gamepad"), ("forever", "lang=deDE"),
                ("forever", "lang=ruRU"), ("forever", "lang=zhCN"), ("forever", "lang=frFR"),
                ("forever", "lang=esES"), ("forever", "lang=itIT"), ("forever", "lang=ptBR"),
-               ("forever", "lang=long,only=welcome")]
+               ("forever", "lang=koKR"), ("forever", "lang=zhTW"), ("forever", "lang=long")]
+# (long is every page now, 2026-12-24: a new page's fit before its translations exist.)
+
+# --menu-changed: the pages the work since the last commit touches, in the
+# languages whose text differs most (long: 40% longer English; German: long
+# words; French: long phrases; Russian: Cyrillic; Chinese, Korean: full-width).
+CHANGED_LANGS = ["long", "deDE", "frFR", "ruRU", "zhCN", "koKR"]
 
 
 def menu_name(client, state):
@@ -176,10 +184,62 @@ def same_finding(line):
     return re.sub(r"(: cut: )\d+( more)$", r"\1N\2", line)
 
 
-def menu(client, state, update):
+def git_out(*args):
+    return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", stdin=subprocess.DEVNULL).stdout
+
+
+def changed_pages(client):
+    """The settings pages the work since the last commit (HEAD to the tree, and new
+    files) touches, as their keys, plus
+    "welcome" for the welcome window. A page is touched when its key or label, quoted, is in a
+    changed Lua line, or its name is in a changed file's name. A change to the lab's
+    own layout check or window (menu_dump, frames, PageShots) touches every page."""
+    files = [f for f in git_out("diff", "HEAD", "--name-only", "--ignore-cr-at-eol").splitlines() if f.endswith(".lua")]
+    new = [f for f in git_out("ls-files", "--others", "--exclude-standard").splitlines() if f.endswith(".lua")]
+    names = files + new
+    # (The addon's own files: not the tools, the dev tests or the logs.)
+    own = lambda f: not re.match(r"(Tools|Dev|Logs|\.claude)[\\/]", f)
+    text = git_out("diff", "HEAD", "-U0", "--ignore-cr-at-eol", "--", "*.lua", ":!Tools", ":!Dev", ":!Logs")
+    for f in filter(own, new):
+        try:
+            text += open(os.path.join(ROOT, f), encoding="utf-8", errors="replace").read()
+        except OSError:
+            pass
+    listing = os.path.join(OUT, "menu-list-%s.json" % client)
+    run = subprocess.run([sys.executable, "-I", "Tools/offline/run.py", "Tools/style-lab/menu_dump.lua", client,
+                          listing.replace("\\", "/"), "list"], cwd=ROOT, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    if run.returncode != 0:
+        sys.exit(run.stderr or "menu_dump.lua list failed")
+    pages = json.loads(open(listing, encoding="utf-8", errors="replace").read())["pages"]
+    everything = any(re.search(r"style-lab[\\/](menu_dump|frames)|PageShots", f) for f in names)
+    squash = lambda w: re.sub(r"[^a-z0-9]", "", w.lower())
+    stems = [squash(os.path.splitext(os.path.basename(f))[0]) for f in filter(own, names)]
+    low = text.lower()
+    hit = []
+    for page in pages:
+        words = {w for w in (page["label"], page["key"], page["name"]) if len(w) >= 5 and w != "Cinematic"}
+        if everything or any(('"%s"' % w).lower() in low or ("'%s'" % w).lower() in low for w in words) or any(
+                (len(squash(w)) >= 4 and squash(w) in stem) or (len(stem) >= 6 and stem in squash(w))
+                for w in words for stem in stems):
+            hit.append(page)
+    # (Their English keys: menu_dump.lua knows a page by its English too, in any language.)
+    keys = list(dict.fromkeys(p["key"] for p in hit))
+    if everything or re.search(r"welcome", low + " ".join(filter(own, names)).lower()):
+        keys.append("welcome")
+    return hit, keys
+
+
+def menu(client, state, update, labels=None):
     """One Menu Lab: menu_dump.lua's pages drawn into out/<name>.html, its
-    findings checked against menu-baseline-<name>.txt. Returns the new ones."""
+    findings checked against menu-baseline-<name>.txt. Returns the new ones.
+    labels (--menu-changed: page keys): the state is those pages only, checked against the
+    full state's baseline for their lines, which this never writes."""
     name = menu_name(client, state)
+    if labels:
+        state += ",only=" + "|".join(k.lower() for k in labels)
+        name += "-changed"
     dump = os.path.join(OUT, name + ".json")
     run = subprocess.run([sys.executable, "-I", "Tools/offline/run.py", "Tools/style-lab/menu_dump.lua", client,
                           dump.replace("\\", "/"), state], cwd=ROOT, capture_output=True, text=True,
@@ -206,7 +266,21 @@ def menu(client, state, update):
     lines = sorted({"%s%s: %s" % (p["label"], " > " + s["tabs"] if s.get("tabs") else "", f)
                     for p in data["pages"] for s in p["states"] for f in s["findings"]}
                    | {"%s: %s" % (p["label"], p["error"]) for p in data["pages"] if p.get("error")})
-    base_path = os.path.join(HERE, "menu-baseline-%s.txt" % name[len("menu-lab-"):])
+    base_path = os.path.join(HERE, "menu-baseline-%s.txt" % name[len("menu-lab-"):].removesuffix("-changed"))
+    if labels:
+        # (The page names in this language: the dump's own, the baseline's lines begin with them.)
+        shown = [p["label"] for p in data["pages"]]
+        mine = lambda line: any(line.startswith(l + ":") or line.startswith(l + " > ") for l in shown)
+        base = {x for x in open(base_path, encoding="utf-8").read().splitlines() if mine(x)} \
+            if os.path.isfile(base_path) else set()
+        if not os.path.isfile(base_path):
+            print("  (no baseline for %s yet: every finding counts as new)" % os.path.basename(base_path))
+        had, have = {same_finding(l) for l in base}, {same_finding(l) for l in lines}
+        new = [l for l in lines if same_finding(l) not in had]
+        print("  %d findings: %d new" % (len(lines), len(new)))
+        for line in new:
+            print("  NEW " + line)
+        return new
     if update or not os.path.isfile(base_path):
         open(base_path, "w", encoding="utf-8").write("".join(line + "\n" for line in lines))
         print("  baseline saved: %d findings in %s" % (len(lines), os.path.relpath(base_path, ROOT)))
@@ -612,6 +686,22 @@ def main():
     # state after the client (lang=deDE,gamepad,cine,only=words); --menu-all
     # runs MENU_STATES. Exit 1 on a finding the baseline doesn't have;
     # --update saves this run's as the baseline.)
+    if "--menu-changed" in sys.argv:
+        # (the pages this work touched, in CHANGED_LANGS, or langs=a,b; seconds, not --menu-all's 90.)
+        os.makedirs(OUT, exist_ok=True)
+        client = args[0] if args and not args[0].startswith("langs=") else "forever"
+        langs = next((a[6:].split(",") for a in sys.argv if a.startswith("langs=")), CHANGED_LANGS)
+        hit, labels = changed_pages(client)
+        if not labels:
+            print("Menu Lab (changed): no settings page touched since the last commit")
+            return
+        print("Menu Lab (changed): %s" % ", ".join(labels))
+        new = []
+        for lang in langs:
+            new += menu(client, "lang=" + lang, False, labels)
+        if new:
+            sys.exit("Menu Lab (changed): %d new findings (look at them; --menu-all --update if they're meant)" % len(new))
+        return
     if "--menu" in sys.argv or "--menu-all" in sys.argv:
         os.makedirs(OUT, exist_ok=True)
         update = "--update" in sys.argv

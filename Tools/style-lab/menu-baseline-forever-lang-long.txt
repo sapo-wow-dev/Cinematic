@@ -1,0 +1,579 @@
+AdvancedAdvaAdvan FramesFraFram > Loaded: cut: AlwaysAlw
+AdvancedAdvaAdvan FramesFraFram > Loaded: over: AlwaysAlw / CombatCom
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: 420 more
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: AlwaysAlw
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: Controller Forever missing buffs
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: EnemyEn targetedtarg
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: In combatcom
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: Itsitit buttonbutbutt promptproprom over
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: Itsitit flightfliflig progressprogprogr 
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: Itsitit metermemet windowswinwind
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: Itsitit procprpro alertsalealer aroundar
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: On the personal resource display
+AdvancedAdvaAdvan FramesFraFram > Not running: over: AlwaysAlw / CombatCom
+AudioAu: cut: AlwaysAlw
+AudioAu: over: AlwaysAlw / CombatCom
+AurasAu: cut: CrowdCr controlcon
+AurasAu: cut: EnemyEn playerspla
+CameraCam SettingsSett > AFKAFAF CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
+CameraCam SettingsSett > AFKAFAF CamCaCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > AFKAFAF CamCaCa: past: DeathDe CamCa (+522)
+CameraCam SettingsSett > AFKAFAF CamCaCa: past: FishFiFis CamCaCa (+80)
+CameraCam SettingsSett > AFKAFAF CamCaCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > AFKAFAF CamCaCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > AFKAFAF CamCaCa: past: RP WalkWaWal CamCaCa (+238)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: Button 28x14 in AutoAuAut-runruru CamCaCa (+409)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: DeathDe CamCa (+522)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: FishFiFis CamCaCa (+40)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: Frame 215x24 in AutoAuAut-runruru CamCaCa (+416)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: Frame 215x44 in Frame (+416)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > AutoAuAut-runruru CamCaCa: past: RP WalkWaWal CamCaCa (+198)
+CameraCam SettingsSett > ChatCh CamCa: past: AutoAuAut-runruru CamCaCa (+376)
+CameraCam SettingsSett > ChatCh CamCa: past: Button 28x14 in ChatCh CamCa (+723)
+CameraCam SettingsSett > ChatCh CamCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > ChatCh CamCa: past: DeathDe CamCa (+482)
+CameraCam SettingsSett > ChatCh CamCa: past: FishFiFis CamCaCa (+40)
+CameraCam SettingsSett > ChatCh CamCa: past: Frame 138x24 in ChatCh CamCa (+730)
+CameraCam SettingsSett > ChatCh CamCa: past: Frame 138x44 in Frame (+730)
+CameraCam SettingsSett > ChatCh CamCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > ChatCh CamCa: past: QuestQu CamCa (+589)
+CameraCam SettingsSett > ChatCh CamCa: past: RP WalkWaWal CamCaCa (+198)
+CameraCam SettingsSett > CozyCoCoz CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
+CameraCam SettingsSett > CozyCoCoz CamCaCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > CozyCoCoz CamCaCa: past: DeathDe CamCa (+522)
+CameraCam SettingsSett > CozyCoCoz CamCaCa: past: FishFiFis CamCaCa (+80)
+CameraCam SettingsSett > CozyCoCoz CamCaCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > CozyCoCoz CamCaCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > CozyCoCoz CamCaCa: past: RP WalkWaWal CamCaCa (+238)
+CameraCam SettingsSett > DeathDe CamCa: past: AutoAuAut-runruru CamCaCa (+376)
+CameraCam SettingsSett > DeathDe CamCa: past: Button 28x14 in DeathDe CamCa (+515)
+CameraCam SettingsSett > DeathDe CamCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > DeathDe CamCa: past: DeathDe CamCa (+522)
+CameraCam SettingsSett > DeathDe CamCa: past: FishFiFis CamCaCa (+40)
+CameraCam SettingsSett > DeathDe CamCa: past: Frame 143x24 in DeathDe CamCa (+522)
+CameraCam SettingsSett > DeathDe CamCa: past: Frame 143x44 in Frame (+522)
+CameraCam SettingsSett > DeathDe CamCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > DeathDe CamCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > DeathDe CamCa: past: RP WalkWaWal CamCaCa (+198)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: Button 28x14 in FishFiFis CamCaCa (+73)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: DeathDe CamCa (+522)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: FishFiFis CamCaCa (+80)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: Frame 163x24 in FishFiFis CamCaCa (+80)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: Frame 163x44 in Frame (+80)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > FishFiFis CamCaCa: past: RP WalkWaWal CamCaCa (+238)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: box: NotNo afteraf (+50 right: 75% of theth waywa)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: box: NotNo beforebef (+50 right: 25% of theth waywa)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: box: TurnedTur backba by (+104 right: 5 secse beforebef landinglan)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: past: DeathDe CamCa (+522)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: past: FishFiFis CamCaCa (+80)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > FlightFliFlig CamCaCa: past: RP WalkWaWal CamCaCa (+238)
+CameraCam SettingsSett > MouseMo TurnTu: past: AutoAuAut-runruru CamCaCa (+376)
+CameraCam SettingsSett > MouseMo TurnTu: past: Button 28x14 in MouseMo TurnTu (+836)
+CameraCam SettingsSett > MouseMo TurnTu: past: ChatCh CamCa (+690)
+CameraCam SettingsSett > MouseMo TurnTu: past: DeathDe CamCa (+482)
+CameraCam SettingsSett > MouseMo TurnTu: past: FishFiFis CamCaCa (+40)
+CameraCam SettingsSett > MouseMo TurnTu: past: Frame 150x24 in MouseMo TurnTu (+843)
+CameraCam SettingsSett > MouseMo TurnTu: past: Frame 150x44 in Frame (+843)
+CameraCam SettingsSett > MouseMo TurnTu: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > MouseMo TurnTu: past: QuestQu CamCa (+589)
+CameraCam SettingsSett > MouseMo TurnTu: past: RP WalkWaWal CamCaCa (+198)
+CameraCam SettingsSett > QuestQu CamCa: past: AutoAuAut-runruru CamCaCa (+376)
+CameraCam SettingsSett > QuestQu CamCa: past: Button 28x14 in QuestQu CamCa (+622)
+CameraCam SettingsSett > QuestQu CamCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > QuestQu CamCa: past: DeathDe CamCa (+482)
+CameraCam SettingsSett > QuestQu CamCa: past: FishFiFis CamCaCa (+40)
+CameraCam SettingsSett > QuestQu CamCa: past: Frame 144x24 in QuestQu CamCa (+629)
+CameraCam SettingsSett > QuestQu CamCa: past: Frame 144x44 in Frame (+629)
+CameraCam SettingsSett > QuestQu CamCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > QuestQu CamCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > QuestQu CamCa: past: RP WalkWaWal CamCaCa (+198)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: Button 28x14 in RP WalkWaWal CamCaCa (+231)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: DeathDe CamCa (+522)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: FishFiFis CamCaCa (+40)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: Frame 195x24 in RP WalkWaWal CamCaCa (+238)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: Frame 195x44 in Frame (+238)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > RP WalkWaWal CamCaCa: past: RP WalkWaWal CamCaCa (+238)
+CameraCam SettingsSett > VistaViVis CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
+CameraCam SettingsSett > VistaViVis CamCaCa: past: ChatCh CamCa (+730)
+CameraCam SettingsSett > VistaViVis CamCaCa: past: DeathDe CamCa (+522)
+CameraCam SettingsSett > VistaViVis CamCaCa: past: FishFiFis CamCaCa (+80)
+CameraCam SettingsSett > VistaViVis CamCaCa: past: MouseMo TurnTu (+843)
+CameraCam SettingsSett > VistaViVis CamCaCa: past: QuestQu CamCa (+629)
+CameraCam SettingsSett > VistaViVis CamCaCa: past: RP WalkWaWal CamCaCa (+238)
+CardCa VisionVis: cut: AchievementAchie stepst
+CardCa VisionVis: cut: BoatBo departuredepa
+CardCa VisionVis: cut: BossBo defeateddefe
+CardCa VisionVis: cut: DungeonDun clearedcle
+CardCa VisionVis: cut: EnteringEnte a PvPPv fightfi
+CardCa VisionVis: cut: EnteringEnte combatcom
+CardCa VisionVis: cut: ErrorEr messagesmess
+CardCa VisionVis: cut: ExploreExp progressprog
+CardCa VisionVis: cut: FlightFli departuredepa
+CardCa VisionVis: cut: LeavingLea combatcom
+CardCa VisionVis: cut: NewNe mountmo or petpe
+CardCa VisionVis: cut: ProfessionProf rankra
+CardCa VisionVis: cut: QuestQu progressprog
+CardCa VisionVis: cut: SleepingSlee bagba
+ChatCh > ConversationsConver: cut: AlwaysAlw
+ChatCh > ConversationsConver: cut: BossBoBos emotesemoemot
+ChatCh > ConversationsConver: cut: NPCNPNP speechspespee
+ChatCh > ConversationsConver: cut: RaidRaRai warningswarnwarni
+ChatCh > ConversationsConver: cut: YourYoYou questsqueques
+ChatCh > ConversationsConver: over: AlwaysAlw / CombatCom
+ChatCh > GameGa MessagesMess: cut: /whowhwh resultsresresu
+ChatCh > GameGa MessagesMess: cut: AchievementsAchieAchieve
+ChatCh > GameGa MessagesMess: cut: AllAlAl otherototh systemsyssyst message
+ChatCh > GameGa MessagesMess: cut: AlwaysAlw
+ChatCh > GameGa MessagesMess: cut: BG objectivesobjeobject
+ChatCh > GameGa MessagesMess: cut: GroupGrGro membersmemmemb
+ChatCh > GameGa MessagesMess: cut: GuildGuGui membersmemmemb
+ChatCh > GameGa MessagesMess: cut: OtherOtOth playersplaplay' craftingcrafc
+ChatCh > GameGa MessagesMess: cut: ServerSerServ messagesmessmessa
+ChatCh > GameGa MessagesMess: over: AlwaysAlw / CombatCom
+ChatCh BubblesBub > BubblesBub: cut: NothingNot changedcha herehe: allal inhe
+ChatCh BubblesBub: cut: AlwaysAlw
+ChatCh BubblesBub: over: AlwaysAlw / CombatCom
+CineModeCine > SettingsSett > CineModeCine: box: CalmCa TimerTi (+13 right: 60 secse afteraf a fightfi)
+CineModeCine > SettingsSett > CineModeCine: box: ExitEx CalmCa TimerTi whenwh healthyhea (+79 right: 6 secse afteraf youyo're healthyhea)
+CineModeCine > SettingsSett > ExitEx CineModeCine: cut: AlwaysAlw
+CineModeCine > SettingsSett > ExitEx CineModeCine: over: AlwaysAlw / CombatCom
+CineModeCine > SettingsSett > ProfilesProf: cut: A lightli touchto. YourYo UI fadesfa onl
+CineModeCine > SettingsSett > ProfilesProf: cut: As littlelit UI as possibleposs, withwi 
+CineModeCine > SettingsSett > ProfilesProf: cut: BetweenBet fightsfig, andan fightsfig br
+CineModeCine > SettingsSett > ProfilesProf: cut: CinemaCin, withwi theth cameracam overov
+CineModeCine > SettingsSett > ProfilesProf: cut: EverythingEver offof. TurnTu on onlyon t
+CineModeCine > SettingsSett > ProfilesProf: cut: FromFr youryo settingssett nowno
+CineModeCine > SettingsSett > ProfilesProf: cut: JustJu youryo UI hidinghid. No extraex f
+CineModeCine > SettingsSett > ProfilesProf: cut: YourYo UI fadesfa awayaw, andan comesco 
+CineModeCine > SettingsSett > ProfilesProf: cut: YourYo UI staysst as theth gamega hasha 
+ColorCo tintti: cut: DreamyDreDrea
+ColorCo tintti: cut: DuskDuDus gradientgradgradi
+ColorCo tintti: cut: SepiaSeSep-ishisis
+CombatCom TextTe > GeneralGen: box: YourYo petpe's damagedam (+5 right: GameGa's in groupsgro)
+CombatCom TextTe > GeneralGen: clash: NoneNo / GameGa's in groupsgro
+CombatCom TextTe > GeneralGen: cut: GameGa's in groupsgro
+ControlsCont > FollowFol: cut: AlwaysAlw
+ControlsCont > FollowFol: over: AlwaysAlw / CombatCom
+ControlsCont > TurningTur: cut: AlwaysAlw
+ControlsCont > TurningTur: over: AlwaysAlw / CombatCom
+CraftCr VisionVis: over: HiddenHid whilewh craftingcraf / CastCa barba, ProfessionProf windowwin
+CursorCur HideHi: cut: AlwaysAlw
+DamageDam VisionVis: cut: AlwaysAlw
+DamageDam VisionVis: cut: InstancesInstInstanInstance
+DamageDam VisionVis: over: AlwaysAlw / CombatCom
+DamageDam: past: Button 18x18 in TypeTy (+19)
+EmoteEm VisionVis > Add an emote, a card half full: cut: Cinematiccamerawheel  /cinematiccamerawh
+EmoteEm VisionVis > Add an emote, a full card: cut: Cinematiccamerawheel  /cinematiccamerawh
+EmoteEm VisionVis: cut: AlwaysAlw
+EmoteEm VisionVis: cut: ByeBy, WaveWa, ThankTh
+EmoteEm VisionVis: cut: CongratulateCongr, CheerCh, ApplaudApp
+EmoteEm VisionVis: cut: SameSa backba, WaveWa, SmileSm
+EmoteEm VisionVis: cut: ThankTh, KneelKn, CheerCh
+EmoteEm VisionVis: cut: WelcomeWel, WaveWa, HelloHe
+EmoteEm VisionVis: over: AlwaysAlw / CombatCom
+EmoteEm: clash: AchievementAchie scrollscr / LootLo windowwin
+EmoteEm: clash: ParchmentParc letterlet / SpeechSpe bubblebub
+EmoteEm: cut: AchievementAchie scrollscr
+EmoteEm: cut: CosmeticCosm toastto
+EmoteEm: cut: ItemIt receivedrece
+EmoteEm: cut: ParchmentParc letterlet
+EmoteEm: cut: QuestQu windowwin
+EmoteEm: cut: SpeechSpe bubblebub
+EmoteEm: over: AchievementAchie scrollscr / LootLo windowwin
+EmoteEm: over: ParchmentParc letterlet / SpeechSpe bubblebub
+GameGa SettingsSett: cut: 65 more
+GameGa SettingsSett: cut: AlwaysAlw showsh nameplatesname
+GameGa SettingsSett: cut: CineModeCine fadesfa nameplatesname
+GameGa SettingsSett: cut: CineModeCine hideshi namesna
+GameGa SettingsSett: cut: CritterCri andan companioncomp namesna
+GameGa SettingsSett: cut: EnemyEn guardianguar namesna
+GameGa SettingsSett: cut: EnemyEn minionmin namesna
+GameGa SettingsSett: cut: EnemyEn playerpla namesna
+GameGa SettingsSett: cut: FriendlyFrie guardianguar namesna
+GameGa SettingsSett: cut: FriendlyFrie minionmin namesna
+GameGa SettingsSett: cut: FriendlyFrie petpe namesna
+GameGa SettingsSett: cut: FriendlyFrie playerpla namesna
+GameGa SettingsSett: cut: FriendlyFrie totemto namesna
+GameGa SettingsSett: cut: InteractiveInter NPCNP namesna
+GameGa SettingsSett: cut: OursOu
+GameGa SettingsSett: cut: SpecialSpe NPCNP namesna
+GameGa SettingsSett: past: DropdownButton 130x26 in GameGa SettingsSett (+31)
+GamepadGam FramesFra > ShowSh: cut: AlwaysAlw
+GamepadGam FramesFra > ShowSh: cut: ButtonButButtButton hintshihinhint (topt
+GamepadGam FramesFra > ShowSh: cut: EnemyEn targetedtarg
+GamepadGam FramesFra > ShowSh: cut: ExperienceExpeExperi barbaba
+GamepadGam FramesFra > ShowSh: cut: GamepadGamGameGamepa actionactactiaction
+GamepadGam FramesFra > ShowSh: cut: GroupGrGro targetingtargtarget promptpro
+GamepadGam FramesFra > ShowSh: cut: ReputationRepuReputa barbaba
+GamepadGam FramesFra > ShowSh: cut: ReticleRetRetiReticl (centercencentcente
+GamepadGam FramesFra > ShowSh: over: AlwaysAlw / CombatCom
+GeneralGen > Pages: cut: CooldownCool ManagerMan
+GeneralGen > Pages: cut: NameplateName CastCa BarsBa
+GeneralGen > Pages: cut: PersonalPers ResourcesReso
+GeneralGen > Pages: cut: QuestQu ItemIt ButtonBut
+GeneralGen > Pages: cut: UnitUn FrameFr CastCa BarsBa
+GeneralGen > Pages: cut: YourYo CastCa BarBa
+GraphicsGrap BoostBo > CameraCam: box: MaxMa zoomzo distancedist (cameraDistanc (+83 right: 0.0  (gamega's ownow))
+GraphicsGrap BoostBo > CameraCam: box: NameplateName distancedist (nameplateMax (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > EffectsEff: box: AlwaysAlw sharpensha (ResampleAlwaysShar (+101 right: OffOf  (gamega's ownow))
+GraphicsGrap BoostBo > EffectsEff: box: BloodBl andan gorego (violenceLevel) (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > EffectsEff: box: FullFu-screenscr glowgl (ffxGlow) (+101 right: OffOf  (gamega's ownow))
+GraphicsGrap BoostBo > EffectsEff: box: GrayGr screenscr on deathde (ffxDeath) (+101 right: OffOf  (gamega's ownow))
+GraphicsGrap BoostBo > EffectsEff: box: ParticlePart densityden (particleMTDensi (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > HDRHD: box: HDRHD outputout (HDROutput) (+101 right: OffOf  (gamega's ownow))
+GraphicsGrap BoostBo > HDRHD: box: HDRHD strengthstre (HDRFactor) (+83 right: 0.0  (gamega's ownow))
+GraphicsGrap BoostBo > HDRHD: box: PeakPe brightnessbrig (HDRPeakBrightness (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > HDRHD: box: ReferenceRefe brightnessbrig (HDRBrightn (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > HDRHD: box: UseUs peakpe brightnessbrig (useHDRPeakB (+101 right: OffOf  (gamega's ownow))
+GraphicsGrap BoostBo > HDRHD: box: UseUs referencerefe brightnessbrig (useH (+101 right: OffOf  (gamega's ownow))
+GraphicsGrap BoostBo > SkySk andan waterwa: box: SkySk detaildet (skyCloudLod) (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > SkySk andan waterwa: box: VolumetricVolu fogfo (volumeFog) (+101 right: OffOf  (gamega's ownow))
+GraphicsGrap BoostBo > SkySk andan waterwa: box: WaterWa reflectionsrefle (reflectionMode (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > SkySk andan waterwa: box: WaterWa ripplesrip (rippleDetail) (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: BuildingBuil detaildet distancedist (wmo (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: CreatureCrea detaildet distancedist (ent (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: GroundGro clutterclu densityden (groundE (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: GroundGro clutterclu distancedist (groun (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: GroundGro clutterclu fadefa (groundEffec (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: HorizonHor distancedist (horizonfarclip) (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: ObjectObj detaildet distancedist (doodad (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: ObjectObj fadefa distancedist (lodObject (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: ShadowSha sharpnessshar (shadowTextureSi (+85 right: 512  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: TerrainTer detaildet distancedist (terra (+72 right: 0  (gamega's ownow))
+GraphicsGrap BoostBo > WorldWo: box: ViewVi distancedist (horizonStart, farcl (+72 right: 0  (gamega's ownow))
+HealHe VisionVis > NameplatesName: cut: AlwaysAlw
+HealHe VisionVis > NameplatesName: cut: GroupGr takesta a hithi
+HealHe VisionVis > NameplatesName: over: AlwaysAlw / CombatCom
+HealHe VisionVis > UnitUn FramesFra > DamageDam: cut: AlwaysAlw
+HealHe VisionVis > UnitUn FramesFra > DamageDam: cut: GroupGr takesta a hithi
+HealHe VisionVis > UnitUn FramesFra > DamageDam: over: AlwaysAlw / CombatCom
+HealHe VisionVis > UnitUn FramesFra > DefaultDef: cut: AlwaysAlw
+HealHe VisionVis > UnitUn FramesFra > DefaultDef: cut: GroupGr takesta a hithi
+HealHe VisionVis > UnitUn FramesFra > DefaultDef: over: AlwaysAlw / CombatCom
+HealHe VisionVis > UnitUn FramesFra > HealerHea: cut: AlwaysAlw
+HealHe VisionVis > UnitUn FramesFra > HealerHea: cut: GroupGr takesta a hithi
+HealHe VisionVis > UnitUn FramesFra > HealerHea: over: AlwaysAlw / CombatCom
+HealHe VisionVis > UnitUn FramesFra > TankTa: cut: AlwaysAlw
+HealHe VisionVis > UnitUn FramesFra > TankTa: cut: GroupGr takesta a hithi
+HealHe VisionVis > UnitUn FramesFra > TankTa: over: AlwaysAlw / CombatCom
+HeldHe GameGa SettingsSett: cut: 260 more
+HeldHe GameGa SettingsSett: cut: Floating combat text on
+HeldHe GameGa SettingsSett: cut: Game's damage numbers off
+HeldHe GameGa SettingsSett: cut: Game's heal numbers off
+HeldHe GameGa SettingsSett: cut: Game's low health flash off
+HeldHe GameGa SettingsSett: cut: Game's pet numbers off
+HeldHe GameGa SettingsSett: cut: doNotFlashLowHealthWarning
+HeldHe GameGa SettingsSett: cut: enableFloatingCombatText
+HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatDamage
+HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatDamage_v2
+HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatHealing
+HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatHealing_v2
+HeldHe GameGa SettingsSett: cut: floatingCombatTextPetMeleeDamage
+IconsIc: cut: AlwaysAlw
+IconsIc: over: AlwaysAlw / CombatCom
+LayoutLay: cut: WhereWh theth gamega hangsha it
+LetterboxLett: cut: AlwaysAlw
+LetterboxLett: cut: OutOu of combatcom
+LetterboxLett: over: AlwaysAlw / CombatCom
+LinksLi > Links: cut: BuffsBu andan debuffsdeb
+LinksLi > Links: cut: CooldownCool ManagerMan
+LinksLi > Links: cut: HealthHea andan powerpo barsba
+LinksLi > Links: cut: PersonalPers resourcereso displaydis
+LinksLi > Links: cut: TargetTar of targettar
+LinksLi > Links: past: Button 28x14 in CooldownCool ManagerMan (+94)
+LinksLi > Links: past: Button 28x14 in SwingSw TimerTi (+208)
+LinksLi > Links: past: CooldownCool ManagerMan (+101)
+LinksLi > Links: past: CooldownCool ManagerMan (+61)
+LinksLi > Links: past: Frame 151x24 in SwingSw TimerTi (+215)
+LinksLi > Links: past: Frame 151x44 in Frame (+215)
+LinksLi > Links: past: Frame 208x24 in CooldownCool ManagerMan (+101)
+LinksLi > Links: past: Frame 208x44 in Frame (+101)
+LinksLi > Links: past: SwingSw TimerTi (+215)
+LinksLi: cut: HealthHea andan powerpo barsba
+LinksLi: cut: PersonalPers resourcereso displaydis
+LinksLi: cut: TargetTar of targettar
+LinksLi: past: CooldownCool ManagerMan (+101)
+LinksLi: past: SwingSw TimerTi (+215)
+MinimapMin > RevealRev: cut: MinimapMin partspa to revealrev
+ModuleMod EditorEdi: cut: 28 more
+ModuleMod EditorEdi: cut: BetweenBet fightsfig
+ModuleMod EditorEdi: cut: ClassicCla groupgr
+ModuleMod EditorEdi: cut: FlightsFli, teleportstele andan AFKAF
+ModuleMod EditorEdi: cut: GeneralGen andan TradeTr tooto
+ModuleMod EditorEdi: cut: HoverHo GroupsGro
+ModuleMod EditorEdi: cut: In CineModeCine
+ModuleMod EditorEdi: cut: LetterboxLett andan tintti
+ModuleMod EditorEdi: cut: MusicMu on camerascam
+ModuleMod EditorEdi: cut: NPCNP speechspe
+ModuleMod EditorEdi: cut: No musicmu
+ModuleMod EditorEdi: cut: SometimesSome
+ModuleMod EditorEdi: cut: UI AutoAu FadeFa
+ModuleMod EditorEdi: cut: WoWWo ForeverFor's
+MouseoverMous: cut: ActionActActiAction barbababar 4 (rightr
+MouseoverMous: cut: BuffsBuBufBuff andananand debuffsdebdebu
+MouseoverMous: cut: ChatChChaChat windowwinwindwindow
+MouseoverMous: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous: over: no keyke / +1
+MouseoverMous: over: no keyke / +2
+NameplatesName > EnemyEn: cut: AlwaysAlw
+NameplatesName > EnemyEn: cut: EnemiesEne in ~30 yd
+NameplatesName > EnemyEn: cut: In PvPPv combatcom
+NameplatesName > EnemyEn: cut: In combatcom
+NameplatesName > EnemyEn: over: CombatCom / AlwaysAlw
+NameplatesName > FriendlyFrie NPCsNP: cut: AlwaysAlw
+NameplatesName > FriendlyFrie NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName > FriendlyFrie NPCsNP: over: AlwaysAlw / CombatCom
+NameplatesName > FriendlyFrie: cut: AlwaysAlw
+NameplatesName > FriendlyFrie: cut: BGsBG & arenasare
+NameplatesName > FriendlyFrie: cut: FriendlyFrie playerspla
+NameplatesName > FriendlyFrie: cut: GroupGr membersmem
+NameplatesName > FriendlyFrie: cut: In PvPPv combatcom
+NameplatesName > FriendlyFrie: over: AlwaysAlw / CombatCom
+NameplatesName > Names > EnemyEn: cut: AlwaysAlw
+NameplatesName > Names > EnemyEn: cut: CrittersCritCritt andanan petspepet
+NameplatesName > Names > EnemyEn: cut: EnemyEnEne playersplaplay
+NameplatesName > Names > EnemyEn: cut: HostileHosHost NPCsNPNPC
+NameplatesName > Names > EnemyEn: cut: NeutralNeuNeut NPCsNPNPC
+NameplatesName > Names > EnemyEn: over: AlwaysAlw / CombatCom
+NameplatesName > Names > EnemyEn: over: CombatCom / AlwaysAlw
+NameplatesName > Names > ExtrasExt: cut: AlwaysAlw
+NameplatesName > Names > ExtrasExt: cut: GuildGuGui namesnanam
+NameplatesName > Names > ExtrasExt: over: AlwaysAlw / CombatCom
+NameplatesName > Names > ExtrasExt: over: CombatCom / AlwaysAlw
+NameplatesName > Names > FriendlyFrie NPCsNP: cut: AlwaysAlw
+NameplatesName > Names > FriendlyFrie NPCsNP: cut: FriendlyFrieFrien NPCsNPNPC
+NameplatesName > Names > FriendlyFrie NPCsNP: cut: ServiceSerServ NPCsNPNPC
+NameplatesName > Names > FriendlyFrie NPCsNP: over: CombatCom / AlwaysAlw
+NameplatesName > Names > FriendlyFrie: cut: AlwaysAlw
+NameplatesName > Names > FriendlyFrie: cut: FriendlyFrieFrien playersplaplay
+NameplatesName > Names > FriendlyFrie: cut: GroupGrGro membersmemmemb
+NameplatesName > Names > FriendlyFrie: cut: RecentRecRece alliesallalli
+NameplatesName > Names > FriendlyFrie: over: CombatCom / AlwaysAlw
+NameplatesName > Names > TargetTar: cut: AlwaysAlw
+NameplatesName > Names > TargetTar: cut: MouseoverMous namesna
+NameplatesName > Names > TargetTar: over: CombatCom / AlwaysAlw
+NameplatesName > PartsPa: cut: AlwaysAlw
+NameplatesName > PartsPa: cut: QuestQu/widgetwid iconsic
+NameplatesName > PartsPa: over: CombatCom / AlwaysAlw
+NameplatesName > Smart: cut: AnyAn unitun pastpa 28 yd
+NameplatesName > Smart: cut: AnyAn unitun pastpa 40 yd
+NameplatesName > Smart: cut: TargetTar outou of rangera
+NameplatesName > TargetTar: cut: AlwaysAlw
+NameplatesName > TargetTar: cut: MouseoverMous nameplatesname
+NameplatesName > TargetTar: over: AlwaysAlw / CombatCom
+NamesNa > LookLo: cut: OutlineOut colorco
+PersonalPers ResourcesReso: cut: GeneralGen (TheTh gamega's)
+PersonalPers ResourcesReso: cut: NothingNot changedcha herehe: allal inhe
+PersonalPers ResourcesReso: cut: TheTh gamega's
+PlatePl SwitchesSwit: cut: Battlegrounds
+PlatePl SwitchesSwit: cut: Critters, minor mobs
+PlatePl SwitchesSwit: cut: Dungeons, raids
+PlatePl SwitchesSwit: cut: Enemy + neutral NPCs
+PlatePl SwitchesSwit: cut: Friendly pets, totems
+PlatePl SwitchesSwit: cut: Open world
+PlatePl SwitchesSwit: cut: Outside CineMode
+ProfilerProf > By featurefea: clash: PerformancePerfo modemo / ShowSh on screenscr
+ProfilerProf > PerformancePerfo modemo: clash: PerformancePerfo modemo / ShowSh on screenscr
+ProfilerProf > PerformancePerfo modemo: clash: ShowSh on screenscr / Button 28x14 in PerformancePerfo modemo
+ProfilerProf > PerformancePerfo modemo: over: PerformancePerfo modemo / ShowSh on screenscr
+ProfilerProf > PerformancePerfo modemo: over: ShoulderShou CamCa, standingstan stillst / RecordRec on theth RecordingReco tabta t
+ProfilerProf > RecordingReco: clash: PerformancePerfo modemo / ShowSh on screenscr
+RangeRa VisionVis > Alerts > Camera's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Click's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Edge's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Frame's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Frame2's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Plate's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Plate2's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Plate3's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Self's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > Sound's range popup: past: "MeleeMe" past its icon
+RangeRa VisionVis > Alerts > You's range popup: past: "MeleeMe" past its icon
+RangeRa: cut: CustomCus colorco
+RangeRa: cut: RoundRo iconic
+RangeRa: cut: TintTi theth iconic
+RequiresRequ CineModeCine or VisibleVis NameplatesName: cut: CongratulateCongr, CheerCh, ApplaudApp
+RequiresRequ CineModeCine or VisibleVis NameplatesName: cut: WaveWa, HelloHe, HugHu
+RequiresRequ CineModeCine or VisibleVis NameplatesName: cut: WaveWa, HelloHe, SaluteSal
+RollRo: cut: TheTh gamega's framefr
+RollRo: cut: TheTh itemit's qualityqua
+ScreenScr EffectsEff: cut: AlwaysAlw
+ScreenScr EffectsEff: over: AlwaysAlw / CombatCom
+ScriptsScr > ScriptScr: cut: SwaySw withinwit 45° of wherewh theth s
+ShoulderShou CamCa > ShoulderShou: cut: AlwaysAlw
+ShoulderShou CamCa > ShoulderShou: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Action Bars: cut: 3 more
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActi barbaba artarar
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 1
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 2 (bottom
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 3 (bottom
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 4 (rightr
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 5 (rightr
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 6
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 7
+StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 8
+StandardStanStand FramesFraFram > Action Bars: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Action Bars: cut: EnemyEn targetedtarg
+StandardStanStand FramesFraFram > Action Bars: cut: StanceStaStanStance barbababar
+StandardStanStand FramesFraFram > Action Bars: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Buffs & Debuffs: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Buffs & Debuffs: cut: BuffsBuBufBuff andananand debuffsdebdebu
+StandardStanStand FramesFraFram > Buffs & Debuffs: cut: EnemyEn targetedtarg
+StandardStanStand FramesFraFram > Buffs & Debuffs: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Chat: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Chat: cut: ChannelsChanChannChannel buttonbutbuttbu
+StandardStanStand FramesFraFram > Chat: cut: ChatChCha backgroundbackbackgr
+StandardStanStand FramesFraFram > Chat: cut: ChatChChaChat menumemenmenu buttonbutbut
+StandardStanStand FramesFraFram > Chat: cut: ChatChChaChat tabstatabtabs
+StandardStanStand FramesFraFram > Chat: cut: ChatChChaChat windowwinwindwindow
+StandardStanStand FramesFraFram > Chat: cut: FriendsFriFrieFriend buttonbutbuttbutton
+StandardStanStand FramesFraFram > Chat: cut: QuickQuQuiQuic JoinJoJoiJoin buttonbutbu
+StandardStanStand FramesFraFram > Chat: cut: TextTeTex to speechspespee buttonbutbutt
+StandardStanStand FramesFraFram > Chat: cut: VoiceVoVoiVoic deafendeadeafdeafen butto
+StandardStanStand FramesFraFram > Chat: cut: VoiceVoVoiVoic mutemumutmute buttonbutbu
+StandardStanStand FramesFraFram > Chat: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Cooldown Manager: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Cooldown Manager: cut: EssentialEsseEssentEssentia CooldownsCoo
+StandardStanStand FramesFraFram > Cooldown Manager: cut: TrackedTraTracTracke BarsBaBarBars
+StandardStanStand FramesFraFram > Cooldown Manager: cut: TrackedTraTracTracke BuffsBuBufBuff
+StandardStanStand FramesFraFram > Cooldown Manager: cut: UtilityUtiUtilUtilit CooldownsCoolCooldo
+StandardStanStand FramesFraFram > Cooldown Manager: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Menus & Info: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Menus & Info: cut: DamagedDamDamaDamage geargegeagear figur
+StandardStanStand FramesFraFram > Menus & Info: cut: EnemyEn targetedtarg
+StandardStanStand FramesFraFram > Menus & Info: cut: ErrorErErr messagesmessmessa
+StandardStanStand FramesFraFram > Menus & Info: cut: EventEvEveEven boxesboboxboxe (toptototo
+StandardStanStand FramesFraFram > Menus & Info: cut: ExperienceExpeExperiExperien barbababar
+StandardStanStand FramesFraFram > Menus & Info: cut: FlagFlFlaFlag carrierscarrcarricarrier
+StandardStanStand FramesFraFram > Menus & Info: cut: MicroMiMicMicr menumemenmenu
+StandardStanStand FramesFraFram > Menus & Info: cut: RaidRaRai warningswarnwarni
+StandardStanStand FramesFraFram > Menus & Info: cut: ReputationRepuReputaReputati barbababar
+StandardStanStand FramesFraFram > Menus & Info: cut: VoiceVoVoiVoic chatchchachat speakersspe
+StandardStanStand FramesFraFram > Menus & Info: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Minimap: cut: 6 more
+StandardStanStand FramesFraFram > Minimap: cut: AddonAdAddAddo buttonsbutbuttbutton
+StandardStanStand FramesFraFram > Minimap: cut: AddonAdAddAddo compartmentcompacompartco
+StandardStanStand FramesFraFram > Minimap: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Minimap: cut: CoordinatesCoordCoordinCoordinate
+StandardStanStand FramesFraFram > Minimap: cut: DayDaDaDay/nightninignigh dialdidiadial
+StandardStanStand FramesFraFram > Minimap: cut: InstancesInstInstanInstance
+StandardStanStand FramesFraFram > Minimap: cut: MinimapMinMiniMinima headerheaheadheader
+StandardStanStand FramesFraFram > Minimap: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+StandardStanStand FramesFraFram > Minimap: cut: TrackingTracTrackTrackin buttonbutbuttbu
+StandardStanStand FramesFraFram > Minimap: cut: ZoneZoZonZone namenanamname
+StandardStanStand FramesFraFram > Minimap: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Party & Raid: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Party & Raid: cut: PartyPaParPart framesfraframframes
+StandardStanStand FramesFraFram > Party & Raid: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+StandardStanStand FramesFraFram > Party & Raid: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Personal Resources: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Personal Resources: cut: CineCiCinCine ManaMaManMana BarBaBaBar
+StandardStanStand FramesFraFram > Personal Resources: cut: EnemyEn targetedtarg
+StandardStanStand FramesFraFram > Personal Resources: cut: PersonalPersPersoPersona healthheahealhe
+StandardStanStand FramesFraFram > Personal Resources: cut: PersonalPersPersoPersona resourceresores
+StandardStanStand FramesFraFram > Personal Resources: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Quest Tracker: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Quest Tracker: cut: QuestQuQueQues trackertratractracke
+StandardStanStand FramesFraFram > Quest Tracker: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Swing Timer: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Swing Timer: cut: SwingSwSwiSwin timertitimtime
+StandardStanStand FramesFraFram > Swing Timer: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Timers: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Timers: cut: BreathBreBreaBreath barbababar
+StandardStanStand FramesFraFram > Timers: cut: DamageDamDamaDamage metermemetmete (thet
+StandardStanStand FramesFraFram > Timers: cut: EncounterEncoEncounEncounte barbababar
+StandardStanStand FramesFraFram > Timers: cut: StopwatchStopStopwaStopwatc
+StandardStanStand FramesFraFram > Timers: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Unit Frames > CastCa barba: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Unit Frames > CastCa barba: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: SelfSeSel highlighthighhighli: OffOf
+StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: TargetTarTarg circlecircirc: OffOf
+StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: AlwaysAlw
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: EnemyEn targetedtarg
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: FocusFoFoc targettartarg of targettartar
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: PetPePePet framefrfrafram
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: PlayerPlaPlayPlayer framefrfrafram
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: TargetTarTargTarget of targettartargtarg
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: TotemToTotTote timerstimtimetimers
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: over: CombatCom / AlwaysAlw
+StyleSt OverridesOver > ActionAct barsba: clash: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > ActionAct barsba: over: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > NameplatesName: clash: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > NameplatesName: over: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > TargetTar: clash: 1 more
+StyleSt OverridesOver > TargetTar: clash: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > TargetTar: over: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > YouYo: clash: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > YouYo: over: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > YourYo petpe: clash: InterfaceInte pagepa / HideHi
+StyleSt OverridesOver > YourYo petpe: over: InterfaceInte pagepa / HideHi
+StyleSt ThemesThe: cut: CrimsonCri VanguardVang
+TextTe on YouYo > GeneralGen: cut: AlwaysAlw
+TextTe on YouYo > GeneralGen: over: AlwaysAlw / CombatCom
+TextTe on YouYo > GeneralGen: past: LastLa fightfi noneno yetye (+108)
+TextTe on YouYo > KindsKi: cut: AlwaysAlw
+TextTe on YouYo > KindsKi: over: AlwaysAlw / CombatCom
+TextTe on YouYo > KindsKi: past: LastLa fightfi noneno yetye (+108)
+TextTe on YouYo > LookLo: cut: AlwaysAlw
+TextTe on YouYo > LookLo: over: AlwaysAlw / CombatCom
+TextTe on YouYo > LookLo: past: LastLa fightfi noneno yetye (+108)
+TimeTi of dayda: clash: GoldenGol hourho / DuskDu
+TimeTi of dayda: cut: ClickCl theth barba to previewpre anyan 
+TimeTi of dayda: cut: ColorCo tintti
+TimeTi of dayda: cut: GoldenGol hourho
+TimeTi of dayda: cut: TimeTi of dayda
+TimeTi of dayda: cut: ZoneZo moodmo
+TimeTi of dayda: cut: whatwh youyo seese
+TooltipsTool: cut: AlwaysAlw
+TooltipsTool: cut: GeneralGen (TheTh gamega's)
+TooltipsTool: cut: NothingNot changedcha herehe: allal inhe
+TooltipsTool: cut: TheTh gamega's
+TooltipsTool: cut: tipenemy or (tipgather or tipquest or ti
+TooltipsTool: over: AlwaysAlw / CombatCom
+TriggerTri LogLo: cut: NothingNot yetye. Do somethingsome oneon
+TriggerTri SettingsSett > EndsEn: cut: As itsit cameracam's codeco sayssa, forf
+TriggerTri SettingsSett > TimingTim: cut: WaitWa beforebef startingstar
+TriggersTrig: cut: 16 more
+TriggersTrig: cut: CozyCoCoz momentsmommome
+TriggersTrig: cut: DepartingDepaDepart
+TriggersTrig: cut: LookingLooLook outouou
+TriggersTrig: cut: PriorityPrio
+TriggersTrig: cut: RestingRes withwi a campfirecamp buffbu
+TriggersTrig: cut: TheTh 20-secondsec logoutlog countdownco
+TriggersTrig: cut: YouYo castca a teleporttele or portalpor
+TriggersTrig: cut: YouYo castca youryo HearthstoneHeart
+TriggersTrig: cut: YouYo sitsi (or presspr theth sitsi keyk
+TriggersTrig: cut: YouYo sitsi by a firefi fromfr itsit car
+TriggersTrig: cut: YouYo sitsi in a chairch or on a benchbe
+VitalsVit > Blizzard: box: OpacityOpa (+11 right: RippleRip wavewa)
+VitalsVit VisionVis > BreathBre: cut: AlwaysAlw
+VitalsVit VisionVis > BreathBre: over: AlwaysAlw / CombatCom
+VitalsVit VisionVis > HealthHea: cut: AlwaysAlw
+VitalsVit VisionVis > HealthHea: over: AlwaysAlw / CombatCom
+VitalsVit VisionVis > ManaMa: cut: AlwaysAlw
+VitalsVit VisionVis > ManaMa: over: CombatCom / AlwaysAlw
+WeatherWea: cut: AlwaysAlw
+WeatherWea: over: AlwaysAlw / CombatCom
+WhyWh Is It ShowingSho?: cut: So CinematicCine isnis't hidinghid anyth
+WhyWh Is It ShowingSho?: over: So CinematicCine isnis't hidinghid anyth / TurnTu CineModeCine On
