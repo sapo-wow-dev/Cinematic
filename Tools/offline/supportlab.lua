@@ -313,9 +313,13 @@ for _, client in ipairs({ "forever", "retail" }) do
 		fake.frameMaps.Mystery = { MysteryBar = true }
 		Check("scan: an added frame leaves the found list", Names(AP.ScanOf("Mystery").rows), "MysteryAlpha")
 		Check("scan: what was added", table.concat(AP.AddedOf("Mystery"), ","), "MysteryBar")
+		-- one known by its name only (never seen on screen) is apart from the list, for the closed fold
+		fake.foundFrames.MysteryHidden = { addon = "Mystery", byName = true }
+		Check("scan: seen frames are the list, by-name-only ones are apart", Names(AP.ScanOf("Mystery").rows) .. "|" .. Names(AP.ScanOf("Mystery").named), "MysteryAlpha|MysteryHidden")
 		local state, sub = AP.StateOf({ name = "Mystery", loaded = true })
 		Check("scan: an addon with frames added is Working, said as added by you", state .. "/" .. sub, "ok/1 row · added by you")
 		Check("scan: off stays off", (AP.StateOf({ name = "Mystery", loaded = false })), "off")
+		fake.foundFrames.MysteryHidden = nil
 		ns.GetDB, ns.UNNAMED_PREFIX = realGetDB, realPrefix
 	end
 	-- Find frames (a view of the page): what was found, in order, and the name search's matches

@@ -588,8 +588,25 @@ local MORE = { { "Addon Loaded", "All frames" }, { "Addon Scan Frames", "Scan fr
 local function BuildHome(v)
 	Text(v, "GameFontNormalHuge", "Addons", "TOPLEFT", 0, -4)
 	-- Find frames: one soft button on the title line (the dev parts are a card under the list).
-	v.findBtn = Button(v, "Find frames", 110, 24, false, function() AP.OpenFind() end)
-	v.findBtn:SetPoint("TOPRIGHT", v, "TOPRIGHT", -42, -2)
+	-- Scan: the one action, as on an addon's page (reads every addon's frames, then watches a while); under it the
+	-- older by-hand tools (the name search, Hover Find) as a soft button.
+	v.scanBtn = Button(v, "Scan", 110, 24, true, function()
+		if ns.SmartFindLeft and ns.SmartFindLeft() then
+			ns.StopSmartFind()
+		elseif ns.StartSmartFind then
+			S.homeScanned = true
+			ns.StartSmartFind(function()
+				if S.view ~= "home" or not (panel and panel:IsVisible()) then
+					ns.StopSmartFind()
+					return
+				end
+				AP.Redraw()
+			end)
+		end
+	end)
+	v.scanBtn:SetPoint("TOPRIGHT", v, "TOPRIGHT", -42, -2)
+	v.findBtn = Button(v, "Find by name", 110, 24, false, function() AP.OpenFind() end)
+	v.findBtn:SetPoint("RIGHT", v.scanBtn, "LEFT", -8, 0)
 	v.search = CreateFrame("EditBox", nil, v)
 	v.search:SetSize(W - 40 - 3 * 92 - 16, 24)
 	v.search:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -44)
@@ -672,6 +689,11 @@ local function BuildHome(v)
 	v.link:SetPoint("TOP", v, "TOP", 0, -236)
 	function v.Refresh()
 		local entries = EntriesNow()
+		-- the Scan button: Scan, the seconds left with Stop while it runs, then Scan again
+		local scanLeft = ns.SmartFindLeft and ns.SmartFindLeft()
+		v.scanBtn:SetLabel(scanLeft and ("%ds · Stop"):format(scanLeft) or (S.homeScanned and "Scan again" or "Scan"))
+		v.scanBtn:Action(not scanLeft and not S.homeScanned)
+		if scanLeft then v.scanBtn:Paint(true, false) end
 		if not S.chosen and #entries > 0 then
 			-- (open on Off when nothing else is loaded, so the list isn't empty)
 			local loaded = 0
@@ -707,6 +729,11 @@ local function BuildHome(v)
 				row.tile:Set(it.addon)
 				row.name:SetText(it.addon)
 				row.sub:SetText(it.sub)
+				-- after a home scan: how many frames it found for an addon we have no support for
+				if S.homeScanned then
+					local found = #AP.ScanOf(it.addon).rows
+					if found > 0 then row.sub:SetText(it.sub .. "  ·  " .. found .. " found") end
+				end
 				PillText(row.pill, it.state)
 				row.dot:Set(it.state)
 				row.hl:Hide()
@@ -885,8 +912,7 @@ end
 function AP.AddedOf(addon)
 	local out = {}
 	local db = ns.GetDB and ns.GetDB()
-	local maps = db and type(db.frameMaps) == "table" and db.frameMaps[addon]
-	if type(maps) == "table" and db.extraFrames then
+	local maps = db and type(db.frameMaps) == "table" and db.frameMaps[addon]	if type(maps) == "table" and db.extraFrames then
 		for name in pairs(maps) do
 			if db.extraFrames[name] then out[#out + 1] = name end
 		end
@@ -898,7 +924,7 @@ end
 -- What a scan found for one addon and the player has not added: { rows = { { name, guess, follow } },
 -- skipped = how many unnamed frames it made (nothing to save them by) }.
 function AP.ScanOf(addon)
-	local out = { rows = {}, skipped = 0 }
+	local out = { rows = {}, named = {}, skipped = 0 }
 	local db = ns.GetDB and ns.GetDB()
 	if not (db and db.foundFrames and db.extraFrames) then return out end
 	local names = {}
@@ -913,8 +939,11 @@ function AP.ScanOf(addon)
 	end
 	table.sort(names, function(a, b) return NameKey(a) < NameKey(b) end)
 	for _, name in ipairs(names) do
-		local follow = db.foundFrames[name].follow
-		out.rows[#out.rows + 1] = { name = name, follow = follow, guess = ns.RowLabel and ns.RowLabel(follow) or "Own row" }
+		local known = db.foundFrames[name]
+		local follow = known.follow
+		-- (seen on screen: the list; known by its name only, never seen while it looked: the closed fold)
+		local list = known.byName and out.named or out.rows
+		list[#list + 1] = { name = name, follow = follow, guess = ns.RowLabel and ns.RowLabel(follow) or "Own row" }
 	end
 	return out
 end
@@ -1380,7 +1409,7 @@ local function BuildDetail(v)
 	v.back:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -4)
 	-- Scan its frames (an addon we have no support for): top right on the title line, as Find frames is on
 	-- the home. Smart Find's look, for this addon: it keeps watching a while for windows opened after.
-	v.scanBtn = Button(v, "Scan its frames", 140, 24, true, function()
+	v.scanBtn = Button(v, "Scan", 140, 24, true, function()
 		local a = S.addon
 		if ns.SmartFindLeft and ns.SmartFindLeft() then
 			ns.StopSmartFind()
@@ -1446,6 +1475,18 @@ local function BuildDetail(v)
 	v.body:SetSize(W - 40, 10)
 	v.scanBusy = Busy(v.body, 420) -- (what a scan is doing, a line under the title while it runs)
 	v.scanBusy:Hide()
+	-- a thin bar under that line that fills as the watch runs out
+	v.scanBar = CreateFrame("Frame", nil, v.body)
+	v.scanBar:SetSize(420, 3)
+	v.scanBar.back = v.scanBar:CreateTexture(nil, "BACKGROUND")
+	v.scanBar.back:SetAllPoints()
+	v.scanBar.back:SetColorTexture(0.15, 0.15, 0.16, 1)
+	v.scanBar.fill = v.scanBar:CreateTexture(nil, "ARTWORK")
+	v.scanBar.fill:SetPoint("TOPLEFT")
+	v.scanBar.fill:SetPoint("BOTTOMLEFT")
+	v.scanBar.fill:SetWidth(1)
+	v.scanBar.fill:SetColorTexture(1, 0.82, 0, 1)
+	v.scanBar:Hide()
 	-- Add all: small, over the Add column (on the Found heading's line); shown while two or more wait
 	v.addAll = Button(v.body, "Add all", 62, 22, true, function()
 		local a = S.addon
@@ -1538,6 +1579,7 @@ local function BuildDetail(v)
 		v.addAll:Hide()
 		v.clearAll:Hide()
 		v.scanBusy:Hide()
+		v.scanBar:Hide()
 		v.gridCard:Hide()
 		v.used = 0
 	end
@@ -1642,10 +1684,13 @@ local function BuildDetail(v)
 		local scannable = kind == "nodata" and state ~= "off"
 		v.scanBtn:SetShown(scannable)
 		if scannable then
+			-- one word, Scan; while it runs the seconds left and Stop; after, Scan again
 			local running = ns.SmartFindLeft and ns.SmartFindLeft()
-			local have = #AP.AddedOf(a) + #AP.ScanOf(a).rows
-			v.scanBtn:SetLabel(running and "Stop" or ((have > 0 or S.scanned[a]) and "Scan again" or "Scan its frames"))
+			local scanned = AP.ScanOf(a)
+			local have = #AP.AddedOf(a) + #scanned.rows + #scanned.named
+			v.scanBtn:SetLabel(running and ("%ds · Stop"):format(running) or ((have > 0 or S.scanned[a]) and "Scan again" or "Scan"))
 			v.scanBtn:Action(not running and have == 0)
+			if running then v.scanBtn:Paint(true, false) end
 		end
 		Reset()
 		local y = 0
@@ -1801,12 +1846,73 @@ local function BuildDetail(v)
 					v.gridCard:Show()
 					y = y + 14
 				end
-				if left then
+				-- one line saying what it does: before, while it runs (with a thin bar filling) and after
+				do
+					local n = #scan.rows
+					local found = n == 1 and "1 frame" or (n .. " frames")
 					v.scanBusy:ClearAllPoints()
 					v.scanBusy:SetPoint("TOPLEFT", v.body, "TOPLEFT", 4, -(y + 2))
-					v.scanBusy:Run(("Watching · open its windows · %d found"):format(#scan.rows))
+					if left and ns.SmartFindPaused and ns.SmartFindPaused() then
+						v.scanBusy:Rest("Paused in combat · it carries on when the fight ends · " .. found, "look")
+					elseif left and left >= ns.SMART_FIND_SECONDS then
+						v.scanBusy:Run("Reading every frame…")
+					elseif left then
+						v.scanBusy:Run(("Watching · open its windows, target, fight · %s"):format(found))
+					elseif S.scanned[a] then
+						v.scanBusy:Rest(n > 0 and ("Done · " .. found .. " found") or "Done · nothing new", "ok")
+					else
+						v.scanBusy:Rest(("Scan reads its frames, then watches %d seconds while you open its windows."):format(
+							ns.SMART_FIND_SECONDS or 15), "off")
+					end
 					v.scanBusy:Show()
-					y = y + 28
+					if left then
+						v.scanBar:ClearAllPoints()
+						v.scanBar:SetPoint("TOPLEFT", v.body, "TOPLEFT", 4, -(y + 21))
+						v.scanBar.fill:SetWidth(math.max(1, 420 * (1 - left / ns.SMART_FIND_SECONDS)))
+						v.scanBar:Show()
+					end
+					y = y + 30
+				end
+				-- one found frame's card: its name, the row it would follow, Add, and an X
+				local function FoundRow(f)
+					local item = CardRow(y, f.name, f.guess)
+					-- the mouse on it: the row lights, its frame is outlined where it is (blue: not added yet)
+					item.peekName = f.name
+					if not item.peekRefs then
+						item.peekRefs = function()
+							local frame = _G[item.peekName]
+							return frame and { { frame = frame, look = "off" } } or {}
+						end
+						item.peekHover = function(on)
+							item.frame.hot = on
+							Round(item.frame, on and CARD_HOT or CARD, on and CARD_HOT or CARD, 10)
+						end
+					end
+					if ns.PeekRegisterRefs then ns.PeekRegisterRefs(item.frame, item.peekRefs, "addons-found", item.peekHover) end
+					item.dismiss:SetScript("OnClick", function()
+						if AP.Dismiss(a, f.name) > 0 then AP.Redraw() end
+					end)
+					item.dismiss:Show()
+					local b = item.b[3]
+					b:ClearAllPoints()
+					b:SetPoint("RIGHT", item.frame, "RIGHT", -38, 0)
+					b:SetLabel("Add")
+					b:Paint(false, false)
+					b:SetScript("OnClick", function()
+						if ns.FrameMapAccept(a, f.name, f.follow) then
+							S.scanFlash[f.name] = true
+							if AP.refreshExtras then AP.refreshExtras() end
+							AP.Redraw()
+						end
+					end)
+					b:Show()
+					-- a row that comes while it watches eases in with a gold wash
+					if S.scanPrimed and not S.scanSeen[f.name] then
+						FadeIn(item.frame)
+						Flash(item.frame, GOLD)
+					end
+					S.scanSeen[f.name] = true
+					y = y + 46
 				end
 				if #scan.rows > 0 then
 					y = Head("Found", y + (#mine > 0 and 4 or 0))
@@ -1817,50 +1923,25 @@ local function BuildDetail(v)
 					v.clearAll:ClearAllPoints()
 					v.clearAll:SetPoint("TOPLEFT", v.body, "TOPLEFT", W - 40 - 38 - 62 - 6 - 54, -(y - 22))
 					v.clearAll:SetShown(#scan.rows > 1)
-					for _, f in ipairs(scan.rows) do
-						local item = CardRow(y, f.name, f.guess)
-						-- the mouse on it: the row lights, its frame is outlined where it is (blue: not added yet)
-						item.peekName = f.name
-						if not item.peekRefs then
-							item.peekRefs = function()
-								local frame = _G[item.peekName]
-								return frame and { { frame = frame, look = "off" } } or {}
-							end
-							item.peekHover = function(on)
-								item.frame.hot = on
-								Round(item.frame, on and CARD_HOT or CARD, on and CARD_HOT or CARD, 10)
-							end
-						end
-						if ns.PeekRegisterRefs then ns.PeekRegisterRefs(item.frame, item.peekRefs, "addons-found", item.peekHover) end
-						item.dismiss:SetScript("OnClick", function()
-							if AP.Dismiss(a, f.name) > 0 then AP.Redraw() end
-						end)
-						item.dismiss:Show()
-						local b = item.b[3]
-						b:ClearAllPoints()
-						b:SetPoint("RIGHT", item.frame, "RIGHT", -38, 0)
-						b:SetLabel("Add")
-						b:Paint(false, false)
-						b:SetScript("OnClick", function()
-							if ns.FrameMapAccept(a, f.name, f.follow) then
-								S.scanFlash[f.name] = true
-								if AP.refreshExtras then AP.refreshExtras() end
-								AP.Redraw()
-							end
-						end)
-						b:Show()
-						-- a row that comes while it watches eases in with a gold wash
-						if S.scanPrimed and not S.scanSeen[f.name] then
-							FadeIn(item.frame)
-							Flash(item.frame, GOLD)
-						end
-						S.scanSeen[f.name] = true
-						y = y + 46
-					end
-				elseif #mine == 0 and not left then
+					for _, f in ipairs(scan.rows) do FoundRow(f) end
+				elseif #mine == 0 and #scan.named == 0 and not left then
 					local away = AP.ClearedOf(a)
-					Line(away > 0 and "Nothing waiting" or S.scanned[a] and "Found nothing" or "No frames yet", y0 + 60)
-					y = y0 + 100
+					Line(away > 0 and "Nothing waiting" or S.scanned[a] and "Nothing new on screen" or "No frames yet", y0 + 60)
+					if S.scanned[a] and away == 0 then Line("Open the windows you want faded, then Scan again.", y0 + 90, true) end
+					y = y0 + 120
+				end
+				-- frames it knows by name that were never on screen while it looked: one closed fold, never in Add all
+				if #scan.named > 0 and not left then
+					S.foldNamed = S.foldNamed or {}
+					local open = S.foldNamed[a]
+					Link(("Seen by name only · %d%s"):format(#scan.named, open and " · Hide" or " >"), 4, y + 4, function()
+						S.foldNamed[a] = not S.foldNamed[a]
+						AP.Redraw()
+					end)
+					y = y + 30
+					if open then
+						for _, f in ipairs(scan.named) do FoundRow(f) end
+					end
 				end
 				-- put away by Clear or an X: one quiet way back (a scan does not list them again)
 				local away = AP.ClearedOf(a)

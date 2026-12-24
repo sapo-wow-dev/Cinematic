@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Addons page: one Scan button (mock)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9993;--text:#ece9e1;--panel:#1b1a18;--ok:#70cf8a;--ask:#f0a93b}
+*{box-sizing:border-box}
+body{background:#0b0c0f;color:var(--text);font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:900px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #555;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:900px;margin:8px auto 14px;color:#bdbdb6;font-size:12px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.stage{max-width:900px;margin:0 auto;border-radius:10px;padding:26px 0;background:linear-gradient(180deg,#27384a 0%,#3b4f3a 62%,#2b3a28 100%)}
+.win{width:620px;margin:0 auto;background:var(--panel);border:1px solid #4a4a46;border-radius:12px;overflow:hidden}
+.page{padding:16px 20px 22px;min-height:360px}
+.back{display:inline-block;color:#cfcfcf;background:#14130f;border:1px solid rgba(77,77,82,.85);border-radius:8px;padding:3px 12px;font-size:12px}
+.titleline{display:flex;align-items:center;justify-content:space-between;margin:14px 0 4px}
+.titleline h1{font-size:22px;font-weight:normal;margin:0;color:var(--gold)}
+.sub{color:var(--dim);font-size:12px;margin:0 0 12px}
+
+/* THE button: always the word Scan. Idle gold-edged; running a ring counts down; done a soft "Scan again". */
+.scan{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 16px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer;
+  background:#3d3310;color:var(--gold);border:1px solid rgba(255,209,0,.7)}
+.scan:hover{background:#4a3d12}
+.scan.soft{background:#0d0d0f;color:#d6d4cd;border-color:rgba(77,77,82,.85)}
+.scan.soft:hover{border-color:#8d8b82;color:#fff}
+.scan.run{padding:0 14px 0 6px;background:#0d0d0f;border-color:rgba(255,209,0,.7);color:var(--gold)}
+.scan.run b{font-weight:normal;min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
+.scan.run i{font-style:normal;color:#b9b6ac;font-size:12px}
+.ring{width:20px;height:20px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:3}
+.ring .t{stroke:#3a3a3e}
+.ring .p{stroke:var(--gold);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.ring.paused .p{stroke:var(--ask)}
+
+/* the one line under the title: what it's doing, in words */
+.status{display:flex;align-items:center;gap:8px;height:20px;margin:6px 0 12px;color:#bdbdb6;font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:#5a5a5e;flex:none}
+.dot.on{background:var(--ok);animation:pulse 1.2s ease-in-out infinite alternate}
+.dot.warn{background:var(--ask)}
+.dot.done{background:var(--ok)}
+@keyframes pulse{from{opacity:1}to{opacity:.25}}
+.status em{font-style:normal;color:var(--ok)}
+.status .w{color:var(--ask)}
+
+/* a slim bar under the line, so the whole scan reads at a glance */
+.prog{height:3px;border-radius:2px;background:#26262a;margin:-6px 0 14px;overflow:hidden}
+.prog>div{height:100%;background:linear-gradient(90deg,#7a6200,var(--gold));transition:width 1s linear}
+
+.grp{color:var(--dim);font-size:11px;margin:14px 2px 7px;letter-spacing:.04em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.grp .link{color:var(--gold);text-transform:none;letter-spacing:0;font-size:12px;cursor:pointer}
+.card{background:#171719;border:1px solid rgba(77,77,82,.85);border-radius:12px;overflow:hidden}
+.cr{display:flex;align-items:center;gap:12px;padding:9px 12px;min-height:46px}
+.cr+.cr{border-top:1px solid rgba(77,77,82,.5)}
+.cr.new{animation:ease .6s ease-out}
+@keyframes ease{from{background:rgba(112,207,138,.28);opacity:.2}to{background:transparent;opacity:1}}
+.fn{flex:1;min-width:0}
+.fn b{font-weight:normal;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn small{display:block;color:var(--dim);font-size:11px;margin-top:1px}
+.add{background:#0d0d0f;color:#d6d4cd;border:1px solid rgba(77,77,82,.85);border-radius:999px;padding:3px 14px;font-size:12px;cursor:pointer}
+.add:hover{border-color:#8d8b82;color:#fff}
+.add.done{color:var(--gold);border-color:rgba(255,209,0,.7);background:#3d3310}
+.fold{color:var(--dim);font-size:12px;margin:12px 4px 0;cursor:pointer}
+.fold:hover{color:#fff}
+
+.empty{border:1px dashed rgba(77,77,82,.85);border-radius:12px;padding:22px 18px;text-align:center;color:#c4c2bb;line-height:1.6}
+.empty big{display:block;font-size:15px;color:#ece9e1;margin-bottom:4px}
+.empty small{color:var(--dim)}
+.hover{display:block;margin-top:12px;color:var(--gold);font-size:12px;cursor:pointer}
+
+.homerow{display:flex;align-items:center;gap:12px;padding:9px 12px;min-height:46px}
+.tile{width:26px;height:26px;border-radius:7px;background:#2a2a2e;display:flex;align-items:center;justify-content:center;font-size:12px;color:#cfcfcf;flex:none}
+.badge{font-size:11px;color:var(--ok);border:1px solid rgba(112,207,138,.5);border-radius:999px;padding:1px 9px}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<div class="note" id="note"></div>
+<div class="stage"><div class="win"><div class="page" id="page"></div></div></div>
+<script>
+const SECS=15;                      // how long it watches after the first read
+const FOUND=[["DetailsBaseFrame","Follows Damage meter"],["DetailsRowFrame1","Its own row"],["PlaterOptionsPanel","Its own row"],["PlaterBuffFrame","Follows Buffs"],["PlaterCastBar","Its own row"],["PlaterTargetGlow","Its own row"]];
+const HIDDEN=[["PlaterProfilesFrame","Not on screen when it looked"],["PlaterHelpFrame","Not on screen when it looked"],["PlaterWizard","Not on screen when it looked"]];
+const S={mode:'idle',left:SECS,found:[],added:{},hid:false,timer:null,view:'page'};
+const R=2*Math.PI*8;
+function ring(left,pause){const f=1-left/SECS;return `<svg class="ring ${pause?'paused':''}" viewBox="0 0 20 20"><circle class="t" cx="10" cy="10" r="8"/><circle class="p" cx="10" cy="10" r="8" stroke-dasharray="${R}" stroke-dashoffset="${R*(1-f)}"/></svg>`}
+function btn(){
+ if(S.mode==='run'||S.mode==='combat')return `<button class="scan run" onclick="stop()" title="Click to stop">${ring(S.left,S.mode==='combat')}<b>${S.left}</b><i>s · Stop</i></button>`;
+ if(S.mode==='done'||S.mode==='none')return `<button class="scan soft" onclick="start()">Scan again</button>`;
+ return `<button class="scan" onclick="start()">Scan</button>`;
+}
+function status(){
+ const n=S.found.length,w=n==1?'1 frame':n+' frames';
+ if(S.mode==='idle')return `<div class="status"><span class="dot"></span>Scan reads Plater's frames, then watches for 15 seconds while you open its windows.</div>`;
+ if(S.mode==='run')return `<div class="status"><span class="dot on"></span>${S.left>SECS-1?'Reading every frame…':'Watching · open its windows, target, fight'} · <em>${w}</em></div><div class="prog"><div style="width:${100*(1-S.left/SECS)}%"></div></div>`;
+ if(S.mode==='combat')return `<div class="status"><span class="dot warn"></span><span class="w">Paused in combat · it carries on when the fight ends</span> · <em>${w}</em></div><div class="prog"><div style="width:${100*(1-S.left/SECS)}%"></div></div>`;
+ if(S.mode==='done')return `<div class="status"><span class="dot done"></span>Done · <em>${w} found</em></div>`;
+ return `<div class="status"><span class="dot"></span>Done · nothing new</div>`;
+}
+function rows(){
+ return `<div class="grp"><span>Found</span><span class="link" onclick="addAll()">Add all</span></div><div class="card">${S.found.map((f,i)=>`<div class="cr ${f.fresh?'new':''}"><div class="fn"><b>${f[0]}</b><small>${f[1]}</small></div><button class="add ${S.added[f[0]]?'done':''}" onclick="add('${f[0]}')">${S.added[f[0]]?'Added':'Add'}</button></div>`).join('')}</div>`
+ +(S.mode==='done'?`<div class="fold" onclick="S.hid=!S.hid;draw()">${S.hid?'▾':'▸'} Seen by name only · ${HIDDEN.length}</div>`+(S.hid?`<div class="card" style="margin-top:8px">${HIDDEN.map(f=>`<div class="cr"><div class="fn"><b>${f[0]}</b><small>${f[1]}</small></div><button class="add" onclick="add('${f[0]}')">${S.added[f[0]]?'Added':'Add'}</button></div>`).join('')}</div>`:''):'');
+}
+function empty(){return `<div class="empty"><big>Nothing new on screen</big>Open the windows you want faded, then Scan again.<small><br>Frames Cinematic already fades are left out.</small><span class="hover" onclick="alert('Hover Find: point at a frame and click it')">Or point at a frame yourself →</span></div>`}
+function detail(){
+ return `<span class="back">‹ Addons</span><div class="titleline"><h1>Plater</h1>${btn()}</div><p class="sub">No support of ours yet. Scan finds the frames it draws.</p>${status()}${S.found.length?rows():(S.mode==='none'?empty():'')}`;
+}
+function home(){
+ return `<div class="titleline" style="margin-top:0"><h1>Addons</h1>${btn()}</div>${status().replace(/Plater's frames/,'every addon without support').replace('Done · <em>','Done · <em>')}
+ <div class="grp"><span>Loaded</span></div><div class="card">
+ <div class="homerow"><div class="tile">P</div><div class="fn"><b>Plater</b><small>No support yet</small></div>${S.mode==='done'?'<span class="badge">6 found</span>':''}</div>
+ <div class="homerow" style="border-top:1px solid rgba(77,77,82,.5)"><div class="tile">D</div><div class="fn"><b>Details</b><small>Working</small></div></div>
+ <div class="homerow" style="border-top:1px solid rgba(77,77,82,.5)"><div class="tile">E</div><div class="fn"><b>ElvUI</b><small>Working</small></div></div></div>`;
+}
+function draw(){
+ document.getElementById('bar').innerHTML=VIEWS.map(v=>`<button class="${v[0]==cur?'cur':''}" onclick="go('${v[0]}')">${v[1]}</button>`).join('');
+ document.getElementById('note').innerHTML=NOTES[cur];
+ document.getElementById('page').innerHTML=S.view==='home'?home():detail();
+}
+function add(n){S.added[n]=!S.added[n];draw()}
+function addAll(){S.found.forEach(f=>S.added[f[0]]=true);draw()}
+function tick(){
+ if(S.mode!=='run')return;
+ S.left--;
+ const at=SECS-S.left;
+ if(at==1)push(2);if(at==4)push(1);if(at==8)push(1);if(at==12)push(2);
+ if(S.left<=0){clearInterval(S.timer);S.mode='done';S.found.forEach(f=>f.fresh=false)}
+ draw();
+}
+function push(k){for(let i=0;i<k&&S.found.length<FOUND.length;i++){const f=FOUND[S.found.length].slice();f.fresh=true;S.found.push(f)}}
+function start(){clearInterval(S.timer);S.mode='run';S.left=SECS;S.found=[];S.added={};S.hid=false;S.timer=setInterval(tick,1000);draw()}
+function stop(){clearInterval(S.timer);S.mode=S.found.length?'done':'none';draw()}
+function set(m,left,n){clearInterval(S.timer);S.mode=m;S.left=left;S.found=FOUND.slice(0,n).map(f=>f.slice());S.added={};S.hid=false;draw()}
+const VIEWS=[['idle','1 · Before'],['run','2 · Running'],['live','2b · Live (plays)'],['combat','3 · In combat'],['done','4 · Done'],['none','5 · Nothing'],['home','6 · Home']];
+const NOTES={
+ idle:"<b>Before.</b> One word on the button: <b>Scan</b>, in the same place on the Addons page and on an addon's page. The line under the title says what it will do, in one sentence. (Today the button reads Find frames, Scan its frames, Scan again or Stop, and only some addons have it.)",
+ run:"<b>Running.</b> The button turns into a ring counting down with the seconds beside it; click it to stop. A thin bar under the line fills as the time runs out, and the line says what it is doing and how many it has found so far. Rows ease in as they are caught.",
+ live:"<b>Live.</b> Press Scan: it reads every frame at once, then watches for 15 seconds. The rows arrive on their own as a real scan would catch windows you open. Press Stop to end it early.",
+ combat:"<b>In combat.</b> The scan can't read frames during a fight, so it says so and holds the clock: the ring goes amber and stands still, and it carries on when the fight ends.",
+ done:"<b>Done.</b> The button rests as <b>Scan again</b>. The line says how many. Frames it saw on screen are the list. Frames it only saw by name (never on screen while it watched) are one quiet fold, closed, and not added by Add all.",
+ none:"<b>Nothing.</b> It says so plainly and tells you the one thing to do: open the windows and scan again. The hover pick is the fallback for a frame it can't reach.",
+ home:"<b>Home.</b> The same Scan button on the Addons page scans every addon we have no support for. Each addon with a result gets a small badge on its row; its page lists them."
+};
+let cur='idle';
+function go(k){
+ cur=k;S.view=k==='home'?'home':'page';
+ if(k==='idle'){set('idle',SECS,0)}
+ if(k==='run'){set('run',9,3)}
+ if(k==='live'){start()}
+ if(k==='combat'){set('combat',9,3)}
+ if(k==='done'){set('done',0,6)}
+ if(k==='none'){set('none',0,0)}
+ if(k==='home'){set('done',0,6)}
+}
+go('idle');
+</script></body></html>

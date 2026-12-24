@@ -339,29 +339,50 @@ ns.TestKit.Define({
 			-- scan would note them (the real scan's finding is the Find frames steps').
 			do
 				local D = AP.detailView
-				r:Verdict(D.scanBtn:IsShown() and D.scanBtn.text:GetText() == "Scan its frames", "an unread addon has Scan its frames at the top")
+				r:Verdict(D.scanBtn:IsShown() and D.scanBtn.text:GetText() == "Scan","an unread addon has one Scan button at the top")
+					r:Verdict(D.scanBusy:IsShown() and (D.scanBusy.text:GetText() or ""):find("watches", 1, true) ~= nil,
+						"before a scan a line says what it does: " .. tostring(D.scanBusy.text:GetText()))
 				local db = ns.GetDB()
 				local names = { "SomeUnreadAddonScanA", "SomeUnreadAddonScanB", "SomeUnreadAddonScanC" }
 				for _, name in ipairs(names) do
 					local f = _G[name] or CreateFrame("Frame", name, UIParent)
 					f:SetSize(40, 40)
 					if f:GetNumPoints() == 0 then f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
+					-- (a shown texture: a scan keeps a frame that is seen on screen and draws)
+					if not f.mark then f.mark = f:CreateTexture(nil, "BACKGROUND") f.mark:SetAllPoints() f.mark:SetColorTexture(0, 0, 0, 0.01) end
 					f:Show()
-					-- (byName: a real scan keeps a frame that draws nothing only if it was found by name; these draw nothing)
-					db.foundFrames[name] = { addon = "SomeUnreadAddon", byName = true }
+					db.foundFrames[name] = { addon = "SomeUnreadAddon" }
 				end
+				-- (one known by its name only, never seen: it goes to the closed fold, not the list)
+				db.foundFrames["SomeUnreadAddonNeverSeen"] = { addon = "SomeUnreadAddon", byName = true }
 				AP.Redraw()
 				r:Sleep(0.4)
-				r:Verdict(#AP.ScanOf("SomeUnreadAddon").rows == 3 and D.scanBtn.text:GetText() == "Scan again", "a scan's three frames are listed, the button reads Scan again")
+				local sc = AP.ScanOf("SomeUnreadAddon")
+				r:Verdict(#sc.rows == 3 and #sc.named == 1 and D.scanBtn.text:GetText() == "Scan again",
+					"a scan's three seen frames are listed, one by name only is apart, the button reads Scan again: " .. #sc.rows .. "/" .. #sc.named)
+				local foldLink
+				for _, item in ipairs(D.pool) do
+					if item.btn and item.btn:IsShown() and item.btn.text and (item.btn.text:GetText() or ""):find("Seen by name only", 1, true) then foldLink = item.btn end
+				end
+				r:Verdict(foldLink ~= nil and (foldLink.text:GetText() or ""):find("1", 1, true) ~= nil, "a closed fold: Seen by name only · 1")
+				db.foundFrames["SomeUnreadAddonNeverSeen"] = nil
+				AP.Redraw()
 				r:Shot("addons page scan found", { behind = AP.Panel() })
 				-- (Scan: Stop while it watches, then done)
 				D.scanBtn:Click()
 				r:Sleep(0.5)
-				r:Verdict(ns.SmartFindLeft() ~= nil and D.scanBtn.text:GetText() == "Stop" and D.scanBusy:IsShown(), "pressing Scan watches: the button reads Stop, a line says so")
+				r:Verdict(ns.SmartFindLeft() ~= nil and (D.scanBtn.text:GetText() or ""):find("^%d+s · Stop$") ~= nil and D.scanBusy.running,
+					"pressing Scan watches: the button counts the seconds with Stop, the line pulses: " .. tostring(D.scanBtn.text:GetText()))
+				r:Verdict(D.scanBar:IsShown(), "a thin bar fills while it watches")
 				r:Shot("addons page scan watching", { behind = AP.Panel() })
+				r:Sleep(1.2)
+				local before = ns.SmartFindLeft()
+				r:Sleep(1.2)
+				r:Verdict(ns.SmartFindLeft() ~= nil and ns.SmartFindLeft() < before, "the seconds count down: " .. tostring(before) .. " -> " .. tostring(ns.SmartFindLeft()))
 				D.scanBtn:Click()
 				r:Sleep(0.4)
-				r:Verdict(ns.SmartFindLeft() == nil and not D.scanBusy:IsShown(), "Stop ends the watch")
+				r:Verdict(ns.SmartFindLeft() == nil and not D.scanBusy.running and not D.scanBar:IsShown()
+					and (D.scanBusy.text:GetText() or ""):find("Done", 1, true) ~= nil, "Stop ends the watch, the line says Done: " .. tostring(D.scanBusy.text:GetText()))
 				-- leaving the addon's page ends a running scan (the user: it kept on)
 				D.scanBtn:Click()
 				r:Sleep(0.3)
@@ -599,7 +620,8 @@ ns.TestKit.Define({
 			AP.Home()
 			r:Sleep(0.3)
 			local H = AP.homeView
-			r:Verdict(H.findBtn:IsShown() and H.findBtn.text:GetText() == "Find frames", "one Find frames button on the title line")
+			r:Verdict(H.findBtn:IsShown() and H.findBtn.text:GetText() == "Find by name"
+				and H.scanBtn:IsShown() and H.scanBtn.text:GetText() == "Scan", "the home's title line: Scan, and Find by name beside it")
 			r:Verdict(H.lab == nil and H.all == nil and H.offRow == nil, "no Lab, Rebuild or Off row on the home")
 			r:Shot("addons home, Find frames button", { behind = AP.Panel() })
 			-- the view

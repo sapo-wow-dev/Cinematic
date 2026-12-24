@@ -656,6 +656,12 @@ function ns.FindFoundFrames()
 	for name in pairs(db.foundFrames) do
 		local frame = _G[name]
 		local known = db.foundFrames[name]
+		-- (One the name walk listed that is on screen now has been seen: it moves from "by name only" to the
+		-- list. Asked of the listed ones only, at any depth: a handful of frames, not a walk.)
+		if known.byName and type(frame) == "table" and frame.IsVisible and not IsForbidden(frame)
+			and ns.Flag(frame:IsVisible()) and not IsBigHolder(frame) and Draws(frame, 2) then
+			known.byName = nil
+		end
 		if not db.extraFrames[name] and not known.picked and type(frame) == "table"
 			and frame.GetObjectType and not IsForbidden(frame) and (Covered(frame, name) or NamedLikeWindow(name)
 			or (not known.byName and (not Draws(frame, 2) or IsBigHolder(frame)))) then
@@ -1123,11 +1129,16 @@ end
 -- Smart Find for a while (the Find frames tab's button): a look once a
 -- second, onTick after each (and once more as it ends) for the tab's
 -- countdown and list.
-ns.SMART_FIND_SECONDS = 20
-local run -- { ticker, left, onTick } while on
+ns.SMART_FIND_SECONDS = 15
+local run -- { ticker, left, onTick, paused } while on
 
 function ns.SmartFindLeft()
 	return run and run.left or nil
+end
+
+-- Whether a fight holds the clock (frames can't be read in combat).
+function ns.SmartFindPaused()
+	return run and run.paused or false
 end
 
 function ns.StopSmartFind()
@@ -1147,8 +1158,10 @@ function ns.StartSmartFind(onTick)
 	ns.FindNamedFrames()
 	run.ticker = C_Timer.NewTicker(1, function()
 		if not run then return end
-		run.left = run.left - 1
-		if not InCombatLockdown() then
+		-- (a fight holds the clock: nothing can be read in one, so the time isn't spent)
+		run.paused = InCombatLockdown() and true or false
+		if not run.paused then
+			run.left = run.left - 1
 			ns.FindFoundFrames()
 		end
 		if run.left <= 0 then

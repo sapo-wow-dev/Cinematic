@@ -382,3 +382,13 @@
 ## Run 58 (q920f): 55 pass, 0 fail, errors +0
 - Seen (shots 141255, 141257, 141233, 141238 opened): Conflicts and Links rows are dark cards with a grey edge; each choice a pill; the picks in "conflicts open" are dark gold with a gold edge; rows still to pick have amber words; the label column keeps room; "Show 3 more · 1 still to pick" and "Show fewer" redraw cleanly.
 - Not covered: a real mouse hover outline on a live frame; DaylightUI's real page (not in this run's shots); the other shots of the run were not opened.
+
+## Reevaluation before run 59: one Scan button
+- Broke: nothing. Player report: the scan button did not show it was running (no timer), read Find frames or Scan its frames depending on the page, and found few frames. Mock: Tools/addons-scan-v2-mock.html.
+- Changed: UI/AddonsPage.lua (one Scan button on the home and an addon's page: seconds left with Stop, Scan again; a status line before, during and after; a thin bar; a closed "Seen by name only" fold; Find by name beside Scan on the home; "N found" on home rows after a scan); FrameGuess.lua (watch is 15 s, a fight holds the clock, a frame listed by name moves to the list once it is seen on screen at any depth); the manager step's scan verdicts; offline: by-name-only frames apart from the list.
+- Unknown: how the line, bar and button read at real scale; whether a real scan of an unsupported addon (open its windows) lists frames and puts the never-seen ones in the fold; whether the seconds count down and a fight pauses them.
+- Covers: the manager step's scan and find steps, shots "addons page scan found", "addons page scan watching", "addons home, Find frames button". Not covered: a real fight pausing the clock, the home scan across every addon.
+
+## Run 59 (qb583): 59 pass, 0 fail, errors +0
+- Seen (shots 143230, 143257, 143259, 143301 opened): the home title line reads "Find by name" and a gold "Scan"; an unread addon's page has one gold Scan with the line "Scan reads its frames, then watches 15 seconds while you open its windows."; after a scan "Scan again" and the three seen frames; while it watches "13s · Stop" gold, the green line "Watching · open its windows, target, fight · 3 frames" and a thin gold bar; the countdown ran 12 -> 11; Stop gave "Done · 3 frames found"; the by-name-only frame stayed out of the list (3/1) with its closed fold link.
+- Not covered: a fight pausing the clock, the fold open in a shot, the home scan across every addon, a real scan of an unsupported addon. The other 24 shots (unchanged pages) were not opened.
