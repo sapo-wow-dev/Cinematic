@@ -180,6 +180,135 @@ local function LiveChase(r, chase)
 	r:Verdict(how == "back", "the view came back behind you (" .. tostring(how) .. ")")
 end
 
+-- Drift back: you tap a turn key once with a long Wait (the view holds, off behind you); half a second after the key
+-- is let go, the test makes the state a fight leaves (ns.TurnDriftTest: the follow stops where it is, the angle kept),
+-- and the drift back must glide the view round behind you after its seconds. The log has the addon's own lines.
+local function LiveDrift(r, drift)
+	local state = { keyed = false, peak = 0, cutAt = nil, offCut = nil, glideAt = nil }
+	local samples = {}
+	local function Check()
+		local now = GetTime()
+		local f = Facts()
+		local keyDown = f.keys ~= ""
+		if keyDown then state.lastKeyAt, state.keyed = now, true end
+		state.peak = math.max(state.peak, math.abs(f.offset))
+		if state.keyed and not keyDown and not state.cutAt and now - state.lastKeyAt >= 0.5 and math.abs(f.offset) > 5 then
+			state.offCut = f.offset
+			state.cutAt = now
+			state.cut = ns.TurnDriftTest and ns.TurnDriftTest()
+		end
+		if state.cutAt and not state.glideAt and f.glide ~= 0 then state.glideAt = now - state.cutAt end
+		state.t0 = state.t0 or now
+		local line = ("keys=%s orbit off=%.1f glide=%.1f"):format(keyDown and f.keys or "-", f.offset, f.glide)
+		if line ~= state.last and (not state.at or now - state.at >= 0.1) then
+			state.last, state.at = line, now
+			samples[#samples + 1] = ("%.2f %s"):format(now - state.t0, line)
+		end
+		if state.cutAt then
+			if state.glideAt and math.abs(f.offset) < 3 and f.glide == 0 then return "back" end
+			if now - state.cutAt >= drift + 15 then return "never came back" end
+		elseif state.keyed and not keyDown and now - state.lastKeyAt >= 4 then
+			return "no offset to drift from"
+		end
+		return nil
+	end
+	local how = r:WaitFor("YOUR TURN (Drift back): stand still. Tap a turn key (A or D) ONCE, a good half second, and let go. Then do nothing.",
+		{ check = Check })
+	for i = 1, math.min(#samples, 120) do r:Log("sample " .. samples[i]) end
+	r:Log(("drift %.1f s: %s | peak %.1f | cut at %s deg off | glide began %s s after the cut"):format(drift, tostring(how), state.peak,
+		tostring(state.offCut and ("%.0f"):format(state.offCut)), tostring(state.glideAt and ("%.1f"):format(state.glideAt))))
+	if not state.keyed then r:Fail("no turn key was seen") return end
+	r:Verdict(state.cutAt ~= nil and state.cut == true, "the follow was stopped with the view off behind you (the state a fight leaves)")
+	if state.glideAt then
+		r:Verdict(math.abs(state.glideAt - drift) < 1.5, ("the drift back began %.1f s after the stop (wanted about %.1f s)"):format(state.glideAt, drift))
+	else
+		r:Verdict(false, "the drift back never began")
+	end
+	r:Verdict(how == "back", "the view came back behind you (" .. tostring(how) .. ")")
+end
+
+-- The corner (2026-12-24, a clip: running round an Ironforge pillar with the keys, the view cut about 60 degrees in
+-- one frame, then the camera sat close behind the character): every frame for the run, the character's facing, the camera
+-- zoom (a collision pulls it in), our follow's offset, glide and yaw speed, and the unit speed. Afterwards the frames where
+-- the facing, the zoom or anything of ours jumped, with the frames around them, so the log says whose jump it was.
+-- Run twice, Follow Turns on and off, the same corner: a jump in both is the game's.
+local function Wrap(d) return (d + 180) % 360 - 180 end
+local function LiveCorner(r, label)
+	r:Sleep(0.5) -- (what the step before left, a follow still ending, is not the run's)
+	local N = 3000
+	local n, t0 = 0, nil
+	local T, face, zoom, off, glide, extra, speed, dt = {}, {}, {}, {}, {}, {}, {}, {}
+	local frame = CreateFrame("Frame")
+	frame:SetScript("OnUpdate", function(_, elapsed)
+		if n >= N then return end
+		n = n + 1
+		local now = GetTime()
+		t0 = t0 or now
+		local turn = ns.GetTurnDebug and ns.GetTurnDebug() or {}
+		T[n], dt[n] = now - t0, elapsed
+		face[n] = math.deg(GetPlayerFacing() or 0)
+		zoom[n] = GetCameraZoom and GetCameraZoom() or 0
+		off[n], glide[n], extra[n] = tonumber(turn.offset) or 0, tonumber(turn.glide) or 0, tonumber(turn.extra) or 0
+		speed[n] = GetUnitSpeed("player") or 0
+	end)
+	local moved0
+	local how = r:WaitFor(("YOUR RUN (%s): in Ironforge's pillar hall, run round the pillar corners, turning with the keys (A and D), for about 14 seconds. Same corners both times."):format(label), {
+		check = function()
+			if n == 0 then return nil end
+			local now = GetTime()
+			if (speed[n] or 0) > 0 then moved0 = moved0 or now end
+			if moved0 and now - moved0 >= 14 then return "done" end
+			if now - t0 >= 70 then return "timed out" end
+			return nil
+		end })
+	frame:SetScript("OnUpdate", nil)
+	r:Log(("corner %s: %s | %d frames over %.1f s | follow tab %s, chase %s, drift %s | activeCam %s"):format(label, tostring(how), n, T[n] or 0,
+		tostring(ns.db[ns.FOLLOW_TURNS_TAB_KEY]), tostring(ns.FollowTurnsChase and ns.FollowTurnsChase()),
+		tostring(ns.FollowTurnsDrift and ns.FollowTurnsDrift()), tostring(ns.activeCam)))
+	if n < 60 then r:Fail("no frames were sampled") return end
+	local peakOff, hitches = 0, 0
+	local jumps, mostOurs, mostFace, mostZoom = {}, 0, 0, 0
+	for i = 1, n do
+		peakOff = math.max(peakOff, math.abs(off[i]))
+		if dt[i] > 0.05 then hitches = hitches + 1 end
+		if i > 1 then
+			local df = math.abs(Wrap(face[i] - face[i - 1]))
+			local dz = math.abs(zoom[i] - zoom[i - 1])
+			-- (the turn rate starting or stopping goes through zero at once, by design; only a change while it runs is a hitch)
+			local running = math.abs(extra[i]) > 1 and math.abs(extra[i - 1]) > 1 and extra[i] * extra[i - 1] > 0
+			local dOurs = math.max(math.abs(Wrap(off[i] - off[i - 1] + (face[i] - face[i - 1]))), math.abs(glide[i] - glide[i - 1]) / 4, running and math.abs(extra[i] - extra[i - 1]) / 4 or 0)
+			mostFace, mostZoom, mostOurs = math.max(mostFace, df), math.max(mostZoom, dz), math.max(mostOurs, dOurs)
+			if (df > 12 or dz > 1.5 or dOurs > 8) and #jumps < 10 then jumps[#jumps + 1] = i end
+		end
+	end
+	r:Log(("corner %s: biggest one-frame change: facing %.1f deg, zoom %.2f yd, ours %.1f | frames over 50 ms: %d | follow offset peaked at %.0f deg"):format(
+		label, mostFace, mostZoom, mostOurs, hitches, peakOff))
+	local shown = 0
+	for _, i in ipairs(jumps) do
+		r:Log(("JUMP at frame %d, %.3f s:"):format(i, T[i]))
+		for j = math.max(1, i - 3), math.min(n, i + 3) do
+			if shown < 90 then
+				shown = shown + 1
+				r:Log(("  %s%.3f dt %.0f ms | facing %.1f | zoom %.2f | follow offset %.1f glide %.1f yaw extra %.1f | speed %.1f"):format(
+					j == i and ">" or " ", T[j], dt[j] * 1000, face[j], zoom[j], off[j], glide[j], extra[j], speed[j]))
+			end
+		end
+	end
+	-- (a line a quarter second, to read the run's shape)
+	local last = -1
+	for i = 1, n do
+		if T[i] - last >= 0.25 then
+			last = T[i]
+			r:Log(("  run %.2f s | facing %.0f | zoom %.2f | offset %.1f glide %.1f | speed %.1f"):format(T[i], face[i], zoom[i], off[i], glide[i], speed[i]))
+		end
+	end
+	r:Verdict(moved0 ~= nil, "you ran (the character's speed was seen)")
+	r:Verdict(mostOurs <= 8, ("nothing of ours jumped in one frame (biggest %.1f; over 8 would be ours)"):format(mostOurs))
+	if label:find("on", 1, true) == 1 then
+		r:Verdict(peakOff > 5, ("the follow was working in the run (offset peaked at %.0f degrees)"):format(peakOff))
+	end
+end
+
 -- Follow Turns' own, standing: no camera of ours has the view; the orbit's turn follow holds and glides (ns.GetTurnDebug).
 local function LiveAny(r)
 	local samples, state = {}, { keyed = false, peak = 0, glided = false }
@@ -232,7 +361,7 @@ ns.TestKit.Define({
 	title = "Follow Turns",
 	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still; the two cameras' own follow is proven",
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
-	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait", "followAnyChase", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
+	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
 	files = { "Camera/FollowTurns.lua", "Camera/Camera.lua", "Camera/CameraScripts.lua" },
 	context = function()
 		return ("followAnyAlways %s, runSwingBehind %s, walkSwingBehind %s, outsideCineCameras %s, cameraModes %s, loaded: FollowAnywhereOn %s"):format(
@@ -269,6 +398,24 @@ ns.TestKit.Define({
 			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true) r:Set("followAnyChase", 45)
 			ns.FollowTurnsAsk()
 			LiveChase(r, 45)
+		end },
+		{ key = "cornerOn", title = "Corner run, Follow Turns on: every frame", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			ns.FollowTurnsAsk()
+			LiveCorner(r, "on, Follow Turns on")
+		end },
+		{ key = "cornerOff", title = "Corner run, Follow Turns off: every frame", run = function(r)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, false)
+			ns.FollowTurnsAsk()
+			LiveCorner(r, "off, Follow Turns off")
+		end },
+		{ key = "drift", title = "Drift back: a stopped follow glides home", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			r:Set("followAnyWait", 5) r:Set("followAnyChase", 0) r:Set("followAnyDrift", 3)
+			ns.FollowTurnsAsk()
+			LiveDrift(r, 3)
 		end },
 		{ key = "run", title = "Auto-run Cam: one real turn", proven = "followturns qf2a5: held 34 deg, glided back", run = function(r)
 			Live(r, "run")

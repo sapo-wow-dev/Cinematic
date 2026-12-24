@@ -53,9 +53,9 @@ db[TAB] = true
 db.followAnySpeed, db.followAnySteer, db.followAnyCorners = nil, nil, nil
 
 -- Follow while turning (followAnyChase): 0 is Off to start; a stale or odd number reads inside 5..180.
-Check("chase: Off (0) to start", ns.DEFAULTS.followAnyChase == 0)
+Check("chase: 30 degrees to start", ns.DEFAULTS.followAnyChase == 30)
 db.followAnyChase = nil
-Check("chase: unset is Off", ns.FollowTurnsChase() == 0)
+Check("chase: unset is the default, 30", ns.FollowTurnsChase() == 30)
 db.followAnyChase = 45
 Check("chase: 45 reads 45", ns.FollowTurnsChase() == 45)
 db.followAnyChase = 2
@@ -65,8 +65,24 @@ Check("chase: capped at 180", ns.FollowTurnsChase() == 180)
 db.followAnyChase = -10
 Check("chase: below 0 is Off", ns.FollowTurnsChase() == 0)
 db.followAnyChase = "x"
-Check("chase: junk is Off", ns.FollowTurnsChase() == 0)
+Check("chase: junk is the default, 30", ns.FollowTurnsChase() == 30)
 db.followAnyChase = nil
+
+-- Drift back (followAnyDrift): seconds after a fight, 3 to start; 0 is Off; 0..10.
+Check("drift: 3 seconds to start", ns.DEFAULTS.followAnyDrift == 3)
+db.followAnyDrift = nil
+Check("drift: unset is the default, 3", ns.FollowTurnsDrift() == 3)
+db.followAnyDrift = 0
+Check("drift: 0 is Off", ns.FollowTurnsDrift() == 0)
+db.followAnyDrift = 6.5
+Check("drift: 6.5 reads 6.5", ns.FollowTurnsDrift() == 6.5)
+db.followAnyDrift = 99
+Check("drift: capped at 10", ns.FollowTurnsDrift() == 10)
+db.followAnyDrift = -4
+Check("drift: below 0 is Off", ns.FollowTurnsDrift() == 0)
+db.followAnyDrift = "x"
+Check("drift: junk is the default, 3", ns.FollowTurnsDrift() == 3)
+db.followAnyDrift = nil
 
 -- Anywhere's numbers: real values (Wait in seconds, Speed in degrees per second; the glide's own numbers are for 40).
 db.followAnySpeed = 40

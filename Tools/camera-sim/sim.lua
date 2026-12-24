@@ -932,6 +932,7 @@ local function FollowTurn(label, camName, deg, opts)
 			db.followAnyAlways = not opts.expectOff
 			db.followAnyWait, db.followAnySpeed = opts.wait or 0, opts.speed or 40
 			db.followAnyCorners = opts.corners == true
+			db.followAnyChase = opts.chase or 0 -- (these check the Wait path; Follow while turning has its own scenarios)
 			db.outsideCineCameras = true
 			db.idleOrbit, db.cozyOrbit = false, false
 		end
@@ -1108,6 +1109,188 @@ FollowChase("45 on 180 slow key", 180, 45, { rate = 60 })
 FollowChase("45 on 180 corners", 180, 45, { corners = true })
 FollowChase("45 on 180 wait 5", 180, 45, { wait = 5 })
 FollowChase("45 weave", 40, 45, { weave = { 80, -20, 90, -30, 60 } })
+
+-- Follow while turning, the glitches (the user, 2026-12-24: "i saw the camera glitch out a few times"): per frame, the
+-- glide's own speed (what we send, less your turn: the held view sends exactly your turn back, so it is not a glitch
+-- when that flips with your key). Measures its biggest one-frame jump, how often it dips and picks up again with
+-- the key held (a pulse), a flip of its direction, and where it ends. events: { deg, gap } (gap: seconds after).
+local function FollowGlitch(label, chase, events, opts)
+	opts = opts or {}
+	Scenario("follow glitch " .. label, { maxTurn = 260, settle = 10, settings = function(db)
+		db.runOrbit, db.walkOrbit = false, false
+		db["tabOn:Shoulder Cam/page:followturns"] = true
+		db.followAnyAlways = true
+		db.followAnyWait, db.followAnySpeed = opts.wait or 0, 40
+		db.followAnyCorners = opts.corners ~= false
+		db.followAnyChase = chase
+		db.outsideCineCameras = true
+		db.idleOrbit, db.cozyOrbit = false, false
+	end }, function(T)
+		local W, me, cam = T.W, T.me, T.cam
+		W.Run(14)
+		local rate = opts.rate or 120
+		local seed, base = 12345, W.TICK
+		local function Jitter() -- (frame times 0.6 to 1.9 x the tick: a busy game's)
+			if not opts.jitter then return end
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			W.TICK = base * (0.6 + 1.3 * seed / 2147483648)
+		end
+		local gs, down, quiet, facingRate, sinceChange, lastFacing = {}, {}, {}, 0, 99, 0
+		local prev = W.AfterTick
+		W.AfterTick = function()
+			prev()
+			local v = cam.yawRate * (tonumber(W.cvars.cameraYawMoveSpeed) or 0)
+			gs[#gs + 1] = facingRate - v
+			down[#down + 1] = facingRate ~= 0
+			-- (the camera answers your key a frame late: the frames at a key change are not the glide's)
+			sinceChange = facingRate ~= lastFacing and 0 or sinceChange + 1
+			lastFacing = facingRate
+			quiet[#quiet + 1] = sinceChange >= 3
+		end
+		for _, e in ipairs(events) do
+			local d = e[1]
+			local k = d > 0 and "TurnLeft" or "TurnRight"
+			W.Key(k .. "Start")
+			facingRate = d > 0 and rate or -rate
+			local left = math.abs(d) / rate
+			while left > 0 do
+				Jitter()
+				left = left - W.TICK
+				local noise = 1
+				if opts.noisy then -- (the game's facing does not move with the frame time: a long frame turned less than its share)
+					seed = (seed * 1103515245 + 12345) % 2147483648
+					noise = 1 - 0.35 * seed / 2147483648
+				end
+				me.facing = me.facing + (d > 0 and 1 or -1) * rate * W.TICK * noise
+				W.Tick()
+			end
+			W.Key(k .. "Stop")
+			facingRate = 0
+			local wait = e[2] or 0
+			while wait > 0 do Jitter() wait = wait - W.TICK W.Tick() end
+		end
+		W.TICK = base
+		W.Run(40)
+		local maxJump, peak, dips, flips = 0, 0, 0, 0
+		local lastSign, falling, top = 0, false, 0
+		for i = 2, #gs do
+			local g = gs[i]
+			if quiet[i] and quiet[i - 1] then maxJump = math.max(maxJump, math.abs(g - gs[i - 1])) end
+			peak = math.max(peak, math.abs(g))
+			local sg = quiet[i] and math.abs(g) > 2 and (g > 0 and 1 or -1) or 0
+			if quiet[i] and sg == 0 then lastSign = 0 end -- (a new glide after a stop is not a flip)
+			if sg ~= 0 then
+				if lastSign ~= 0 and sg ~= lastSign then flips = flips + 1 end
+				lastSign = sg
+			end
+			if down[i] and quiet[i] then -- (the key down: the speed should only build or hold, then ease at the end)
+				local a, b = math.abs(gs[i - 1]), math.abs(g)
+				if (g > 0) ~= (gs[i - 1] > 0) then top, falling = 0, false end -- (it crossed behind you: a new run)
+				if b > top then top = b end
+				if b < a - 0.5 and b < top - 3 then falling = true
+				elseif falling and b > a + 0.5 then dips, falling = dips + 1, false end
+			end
+		end
+		if opts.dump then
+			local row = {}
+			for i = 1, #gs, 3 do
+				if down[i] or (gs[i] ~= 0 and i < opts.dump) then row[#row + 1] = ("%s%.0f"):format(down[i] and "*" or "", gs[i]) end
+			end
+			T.notes[#T.notes + 1] = "g/3 frames (*=key down): " .. table.concat(row, " ")
+		end
+		local final = math.abs(WrapDeg(-cam.yaw))
+		local keyPeak = 0
+		for i = 1, #gs do if down[i] and quiet[i] then keyPeak = math.max(keyPeak, math.abs(gs[i])) end end
+		if opts.keyCap then
+			T.Expect(keyPeak <= opts.keyCap, ("the glide went to %.0f deg/s with the key still down (a whirl: over %d)"):format(keyPeak, opts.keyCap))
+		end
+		T.notes[#T.notes + 1] = ("glide with the key down: peak %.0f deg/s"):format(keyPeak)
+		T.notes[#T.notes + 1] = ("glide speed: peak %.0f deg/s; biggest one-frame jump %.1f; dips with the key down %d; direction flips %d; ends %.2f off")
+			:format(peak, maxJump, dips, flips, final)
+		T.Expect(maxJump < 0.2 * math.max(peak, 20) + 2, ("a jump of %.1f deg/s in one frame, peak %.0f (not eased)"):format(maxJump, peak))
+		-- (dips are noted, not failed: a turn back shrinks the offset and the glide slows, then grows again: it follows the offset)
+		T.Expect(flips <= (opts.flips or 0), ("the glide changed direction %d times"):format(flips))
+		T.Expect(final < (opts.jitter and 2.1 or 1.6) and cam.yawRate == 0, ("ended %.2f deg off, still turning %s"):format(final, tostring(cam.yawRate ~= 0)))
+	end)
+end
+FollowGlitch("30 straight 180", 30, { { 180 } }, { keyCap = 75 })
+FollowGlitch("30 reverse 90 then -90", 30, { { 90 }, { -90 } }, { flips = 1 })
+FollowGlitch("30 reverse in the glide 120 then -45", 30, { { 120, 0.1 }, { -45 } }, { flips = 1 })
+FollowGlitch("30 reverse late 150 then -120", 30, { { 150, 0.4 }, { -120 } }, { flips = 1 })
+FollowGlitch("30 taps of 12", 30, { { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 } })
+FollowGlitch("30 one short tap", 30, { { 6 } })
+FollowGlitch("30 weave", 30, { { 70, 0.2 }, { -40, 0.2 }, { 90, 0.1 }, { -25 } }, { flips = 2, dump = 9999 })
+FollowGlitch("30 then -45 after the glide ends", 30, { { 100, 12 }, { -45 } })
+FollowGlitch("30 slow key 180", 30, { { 180 } }, { rate = 40 })
+FollowGlitch("30 slow key reverse", 30, { { 90 }, { -60 } }, { rate = 40, flips = 1 })
+FollowGlitch("30 spin 720 (a long held turn)", 30, { { 720 } }, { rate = 140, keyCap = 75 })
+FollowGlitch("30 spin 720 noisy facing", 30, { { 720 } }, { rate = 140, keyCap = 100, noisy = true, jitter = true })
+FollowGlitch("30 straight 180 noisy facing", 30, { { 180 } }, { noisy = true, jitter = true })
+FollowGlitch("30 straight 180 jittery frames", 30, { { 180 } }, { jitter = true })
+FollowGlitch("30 weave jittery frames", 30, { { 70, 0.2 }, { -40, 0.2 }, { 90, 0.1 }, { -25 } }, { jitter = true, flips = 2 })
+FollowGlitch("30 taps jittery frames", 30, { { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 } }, { jitter = true })
+
+-- Follow Turns, drift back (2026-12-24): a fight stops the follow with the view `deg` off behind you; once the fight
+-- is over and `drift` seconds have passed, standing still, the view glides back. What moved the view by an unknown
+-- angle (the mouse on the camera, a turn key since) or a Drift back of Off leaves it where it is (the log says why).
+-- during: what happens in the fight; after: what happens after it. Measured: the view's offset at the end.
+local function FollowDrift(label, deg, drift, opts)
+	opts = opts or {}
+	Scenario("follow drift " .. label, { maxTurn = 200, settle = 10, settings = function(db)
+		db.runOrbit, db.walkOrbit = false, false
+		db["tabOn:Shoulder Cam/page:followturns"] = true
+		db.followAnyAlways = true
+		db.followAnyWait, db.followAnySpeed = 5, 40 -- (waits: the fight comes before the glide begins)
+		db.followAnyChase = opts.chase or 0
+		db.followAnyDrift = drift
+		db.outsideCineCameras = true
+		db.idleOrbit, db.cozyOrbit = false, false
+	end }, function(T)
+		local W, me, cam = T.W, T.me, T.cam
+		W.Run(14)
+		local k = deg > 0 and "TurnLeft" or "TurnRight"
+		W.Key(k .. "Start")
+		for _ = 1, math.floor(math.abs(deg) / 120 / W.TICK + 0.5) do
+			me.facing = me.facing + (deg > 0 and 1 or -1) * 120 * W.TICK
+			W.Tick()
+		end
+		W.Key(k .. "Stop")
+		W.Run(0.5)
+		local held = math.abs(WrapDeg(-cam.yaw))
+		W.Fight(true)
+		W.Run(1)
+		if opts.during then opts.during(W, me) end
+		W.Run(1.5)
+		W.Fight(false)
+		local fightEnd = W.now
+		local began
+		local prev = W.AfterTick
+		W.AfterTick = function()
+			prev()
+			if not began and math.abs(cam.yawRate) > 0 then began = W.now - fightEnd end
+		end
+		if opts.after then opts.after(W, me) end
+		W.Run(30)
+		local final = math.abs(WrapDeg(-cam.yaw))
+		T.notes[#T.notes + 1] = ("held %.0f deg off; the fight ended; glide began %s after it; ends %.1f deg off")
+			:format(held, began and ("%.1f s"):format(began) or "never", final)
+		if opts.stays then
+			T.Expect(not began and final > held - 3, ("the view moved (%.1f deg off left) though it should stay"):format(final))
+		else
+			T.Expect(held > deg * 0.9 - 5, ("held %.0f deg off, wanted about %d"):format(held, math.abs(deg)))
+			T.Expect(began and math.abs(began - drift) < 1.0, ("glide began %s after the fight, wanted about %.1f s"):format(tostring(began), drift))
+			T.Expect(final < 1.6, ("ended %.2f deg off"):format(final))
+			T.Expect(cam.yawRate == 0, "still turning at the end")
+		end
+	end)
+end
+FollowDrift("60 left, 3 s", 60, 3)
+FollowDrift("60 right, 3 s", -60, 3)
+FollowDrift("90 left, 6 s", 90, 6)
+FollowDrift("60 off stays", 60, 0, { stays = true })
+FollowDrift("60 turn in the fight stays", 60, 3, { stays = true, during = function(W) W.Key("TurnRightStart") W.Run(0.2) W.Key("TurnRightStop") end })
+FollowDrift("60 mouse on the camera in the fight stays", 60, 3, { stays = true, during = function(W) W.Press("LeftButton") W.Run(0.6) W.Let("LeftButton") end })
+FollowDrift("60 key after the fight stays", 60, 3, { stays = true, after = function(W) W.Run(1) W.Key("TurnLeftStart") W.Run(0.2) W.Key("TurnLeftStop") end })
 
 -- Follow Turns, the messy 180s (2026-12-23, "sometimes a 180 doesn't bring the camera round"): a list of events
 -- (a key turn, a wait, the mouse on the camera, auto-run off), then 30 s of hands off. Measures where the view

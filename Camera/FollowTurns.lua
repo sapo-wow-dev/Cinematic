@@ -34,7 +34,9 @@ DEFAULTS.followAnySpeed = 40     -- ...degrees per second the glide moves at mos
 DEFAULTS.followAnyCorners = true  -- ...quicker the bigger the turn (on: the user, 2026-12-24; the tab ships off, so no saved value to keep)
 DEFAULTS.followAnySteer = true   -- ...quicker while steering a lot (several turns in a row)
 
-DEFAULTS.followAnyChase = 0      -- ...degrees off at which the view follows with the key still down (0 = Off: it holds till you stop)
+DEFAULTS.followAnyChase = 30     -- ...degrees off at which the view follows with the key still down (0 = Off: it holds till you stop; the user, 2026-12-24: 30. Nobody has it yet: no saved value to keep)
+
+DEFAULTS.followAnyDrift = 3      -- ...seconds after a fight before a view it left off behind you drifts back (0 = Off; the user, 2026-12-24: on. Nobody has it yet)
 
 ns.CINE_SHOW_SETTING[ns.FOLLOW_TURNS_ROW] = "followAnyAlways"
 
@@ -44,6 +46,7 @@ ns.CINE_SHOW_SETTING[ns.FOLLOW_TURNS_ROW] = "followAnyAlways"
 local WAIT_MIN, WAIT_MAX, WAIT_STEP = 0, 5, 0.1
 local SPEED_MIN, SPEED_MAX, SPEED_STEP, SPEED_DEFAULT = 10, 120, 5, 40
 local CHASE_MIN, CHASE_MAX, CHASE_STEP = 5, 180, 5 -- (Follow while turning: 0 at the left is Off)
+local DRIFT_MAX, DRIFT_STEP = 10, 0.5 -- (Drift back: 0 at the left is Off)
 
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
@@ -78,9 +81,15 @@ end
 -- (0: Off, it holds till you stop turning). Only the number: the tab's switch and row are asked by FollowAnywhereOn.
 function ns.FollowTurnsChase()
 	local db = ns.db
-	local v = tonumber(db and db.followAnyChase) or 0
+	local v = tonumber(db and db.followAnyChase) or DEFAULTS.followAnyChase
 	if v <= 0 then return 0 end
 	return math.min(math.max(v, CHASE_MIN), CHASE_MAX)
+end
+-- Seconds after a fight before the view it left off behind you drifts back (0: Off, it stays). Read once a fight.
+function ns.FollowTurnsDrift()
+	local db = ns.db
+	local v = tonumber(db and db.followAnyDrift) or DEFAULTS.followAnyDrift
+	return math.min(math.max(v, 0), DRIFT_MAX)
 end
 -- The two cameras follow as their own settings say (this tab never gated them).
 function ns.FollowTurnsOn() return true end
@@ -270,6 +279,10 @@ function ns.BuildFollowTurnsTab(host, kit)
 		function(value) return value <= 0 and L["Off"] or L["%d degrees"]:format(value) end), "slider", INSET)
 	kit.Tooltip(chase, L["How far you turn before the view starts following, key still down. Off waits till you stop."])
 	kit.GreyUnless(chase, On)
+	local drift = stack:Add(kit.Slider(host, "followAnyDrift", L["Drift back"], 0, DRIFT_MAX, DRIFT_STEP,
+		function(value) return value <= 0 and L["Off"] or ("%.1f s"):format(value) end), "slider", INSET)
+	kit.Tooltip(drift, L["Seconds after a fight before a view it left off behind you eases back. Off leaves it."])
+	kit.GreyUnless(drift, On)
 
 	-- A row: its label, the control at the right (a switch, or a key).
 	local function RowSlot()
@@ -311,7 +324,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local glideCard = Card(glideTop, glideEnd)
 
 	ns.followTurnsTab = { header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
-		wait = wait, speed = speed, chase = chase, corners = corners, steer = steer, cards = { showCard, glideCard },
+		wait = wait, speed = speed, chase = chase, drift = drift, corners = corners, steer = steer, cards = { showCard, glideCard },
 		Status = Status, Paint = Paint } -- (the tests)
 end
 end) -- (ns.Module "cameras")

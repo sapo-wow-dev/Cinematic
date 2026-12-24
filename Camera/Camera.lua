@@ -1753,6 +1753,7 @@ function ns.HookCameraInput()
 	-- clear your AFK flag for a turn on the spot).
 	local function OnTurnKey(value)
 		if value then
+			ns.turnKeyAt = GetTime() -- (Follow Turns' drift back: a turn since the fight gives it up)
 			if ns.manualCam == "afk" then
 				ns.manualCam = nil
 			end
@@ -2488,6 +2489,9 @@ local TURN_SIZE_BOOST_MAX = 1.5
 local TURN_SIZE_GENTLE = 0.5 -- small turns glide at down to half the normal speed
 local turnStarts, wasTurningAny = {}, false
 local turnChasing = false -- Follow while turning: the view is following with the key still down (till its glide ends)
+-- Drift back (Follow Turns): a fight stopped the follow with the view this many degrees off behind you (the angle is
+-- known: only our own turn moved it). Kept with its time; given up if you moved the camera, turned or moved since.
+local turnDrift = { offset = 0, at = 0 }
 local TRAVEL_START_AFTER_TURN = 0.6 -- seconds of not turning before a travel camera starts
 local travelRecenter = false
 -- RP walk turn follow: when you turn, the camera keeps its direction instead
@@ -3927,6 +3931,54 @@ local function UpdateIdleZoom(cinematic, onTaxi, travel, now, elapsed)
 	end
 end
 
+-- The turn follow stopped with the view off behind you (once per stop: the frame it happens). A fight leaves the angle
+-- known, so Follow Turns' Drift back brings it round once the fight is over; the mouse on the camera or mouselook
+-- moved it by an angle nobody knows, so that one stays where it is. Logged either way (/cine log).
+local function TurnFollowLeftOff(now, travel)
+	local combat = InCombatLockdown()
+	local mouse = IsMouseOnCamera() or ns.mouseSteering
+	local keep = combat and not mouse and travel == "any" and ns.FollowTurnsDrift and ns.FollowTurnsDrift() > 0
+	turnDrift.offset, turnDrift.at = keep and turnOffset or 0, now
+	ns.Log("state", ("turn follow stopped %.0f deg off behind you: %s%s"):format(turnOffset,
+		combat and "combat" or mouse and "mouse on the camera" or "not following here", keep and "; kept for the drift back" or ""))
+end
+-- Some seconds after the fight (ns.FollowTurnsDrift), standing still, the camera left alone: the view glides back from the
+-- angle it was left at. Any other state gives it up, saying why in the log.
+local function TurnDriftResume()
+	local d = turnDrift
+	if d.offset == 0 or InCombatLockdown() then return end -- (another fight: the next one's end asks again)
+	local off = d.offset
+	d.offset = 0
+	local why = (lastCameraInput > d.at and "you moved the camera (" .. tostring(ns.lastCameraInputWhat) .. ")")
+		or ((ns.turnKeyAt or 0) > d.at and "you turned") or (ns.playerMoving and "you are moving")
+		or (turnOffset ~= 0 and "the view is already following") or (ns.activeCam ~= nil and "a camera of ours has the view")
+		or (not (ns.FollowAnywhereOn and ns.FollowAnywhereOn()) and "Follow Turns is off here") or nil
+	if why then
+		ns.Log("state", ("drift back given up (%.0f deg off): %s"):format(off, why))
+		return
+	end
+	turnOffset, turnGlide, turnRate, turnChasing, lastTurnAt = off, 0, 0, false, -math.huge
+	ns.Log("state", ("drift back: gliding %.0f deg round behind you"):format(off))
+	ns.WakeOrbit()
+end
+-- (Dev/FollowTurnsTest.lua: the state a fight leaves, without the fight: the follow stops where it is, the angle kept,
+-- and the drift back is asked as a fight's end asks it.)
+function ns.TurnDriftTest()
+	if turnOffset == 0 then return false end
+	turnDrift.offset, turnDrift.at = turnOffset, GetTime()
+	turnOffset, turnGlide, turnRate, turnChasing = 0, 0, 0, false
+	StopAxis(ns.yawAxis)
+	C_Timer.After(ns.FollowTurnsDrift(), TurnDriftResume)
+	return true
+end
+do
+	local driftEnd = CreateFrame("Frame")
+	driftEnd:RegisterEvent("PLAYER_REGEN_ENABLED")
+	driftEnd:SetScript("OnEvent", function() -- (one compare a fight, nothing else)
+		if turnDrift.offset ~= 0 then C_Timer.After(ns.FollowTurnsDrift and ns.FollowTurnsDrift() or 0, TurnDriftResume) end
+	end)
+end
+
 -- RP walk / auto-run turn handling, called every frame from UpdateOrbit.
 -- Sets yawExtra (the speed added to the camera's yaw) for the orbit to use.
 local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, turned)
@@ -3986,7 +4038,11 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		-- frame-to-frame jitter is smoothed.
 		local measured = elapsed > 0 and turned / elapsed or 0
 		local diff = measured - turnRate
-		if math.abs(diff) > math.max(TURN_JUMP, math.abs(turnRate) * 0.15) then
+		-- (A turn that keeps its direction is smoothed however big the change: the game's facing moves unevenly from
+		-- frame to frame, a long frame turning less than its share, and followed at once that was a +-40 deg/s hitch in
+		-- the view every few frames. Starting, stopping and reversing are still followed at once.)
+		if math.abs(diff) > math.max(TURN_JUMP, math.abs(turnRate) * 0.15)
+			and (turnRate * measured <= 0 or math.abs(measured) < 1 or math.abs(turnRate) < 1) then
 			turnRate = measured
 		else
 			turnRate = turnRate + diff * math.min(1, elapsed / TURN_SMOOTH)
@@ -4014,10 +4070,14 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 			local lazy, top, accel = glide and glide[1] or TURN_FOLLOW_TIME,
 				glide and glide[2] or TURN_FOLLOW_MAX, glide and glide[3] or TURN_FOLLOW_ACCEL
 			lazy, top, accel = lazy / speedBy, top * speedBy, accel * speedBy
-			if steering then -- ...and catch up quicker
+			-- (With the key still down, Follow while turning: the plain Speed only. Quicker for a big turn or steering, on
+			-- top of a turn that is itself fast, had the view whirling round with you at 135 deg/s; the boosts come back
+			-- with the key up.)
+			local keyDown = turning and chase > 0
+			if steering and not keyDown then -- ...and catch up quicker
 				lazy, top, accel = lazy / STEER_GLIDE_BOOST, top * STEER_GLIDE_BOOST, accel * STEER_GLIDE_BOOST
 			end
-			if T and (ns.FollowTurnsCorners and ns.FollowTurnsCorners(T.name) or (not ns.FollowTurnsCorners and T.name == "run")) then
+			if not keyDown and T and (ns.FollowTurnsCorners and ns.FollowTurnsCorners(T.name) or (not ns.FollowTurnsCorners and T.name == "run")) then
 				-- Auto-run: the bigger the turn, the quicker it swings round with you
 				-- (a corner, not a nudge).
 				local size = math.abs(turnOffset)
@@ -4064,6 +4124,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	elseif turnOffset ~= 0 or turnRate ~= 0 then
 		-- Interrupted (stopped walking, steering with the mouse, combat): leave
 		-- the view where it is and hand back.
+		if turnOffset ~= 0 then TurnFollowLeftOff(now, travel) end
 		turnOffset, turnGlide, turnRate, turnChasing = 0, 0, 0, false
 		StopAxis(ns.yawAxis)
 	end
