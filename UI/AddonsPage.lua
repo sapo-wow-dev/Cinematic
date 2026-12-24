@@ -153,14 +153,12 @@ function AP.List(entries, where, status, query)
 	return out
 end
 
--- Which tabs an addon's detail view has: Frames always; the others only with something on them.
+-- Which sections an addon's detail view has, top to bottom: Frames always; the others only with
+-- something on them. (Conflicts show for an addon that is off too, read-only; Links only when it is on.)
 function AP.Tabs(addon, state, lab)
 	local tabs = { "Frames" }
-	if state ~= "off" then
-		local conflicts = #AP.ConflictsOf(addon)
-		if conflicts > 0 then tabs[#tabs + 1] = "Conflicts" end
-		if #AP.LinksOf(addon) > 0 then tabs[#tabs + 1] = "Links" end
-	end
+	if #AP.ConflictsOf(addon) > 0 then tabs[#tabs + 1] = "Conflicts" end
+	if state ~= "off" and #AP.LinksOf(addon) > 0 then tabs[#tabs + 1] = "Links" end
 	if lab and (state == "ok" or state == "look") then tabs[#tabs + 1] = "Test" end
 	return tabs
 end
@@ -397,8 +395,9 @@ local MORE = { { "Addon Loaded", "All frames" }, { "Addon Scan Frames", "Scan fr
 
 local function BuildHome(v)
 	Text(v, "GameFontNormalHuge", "Addons", "TOPLEFT", 0, -4)
-	-- (No button up here: the home is the list. Find frames is the Tools card's first row; the Lab's
-	-- two rows, dev copy only, are its last.)
+	-- Find frames: one soft button on the title line (the dev parts are a card under the list).
+	v.findBtn = Button(v, "Find frames", 110, 24, false, function() AP.OpenFind() end)
+	v.findBtn:SetPoint("TOPRIGHT", v, "TOPRIGHT", -42, -2)
 	v.search = CreateFrame("EditBox", nil, v)
 	v.search:SetSize(W - 40 - 3 * 92 - 16, 24)
 	v.search:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -44)
@@ -467,16 +466,6 @@ local function BuildHome(v)
 		row:Hide()
 		v.rows[i] = row
 	end
-	-- "Off N >": one row to the addons that aren't loaded (under the list, on the Loaded view).
-	v.offRow = CreateFrame("Button", nil, v)
-	v.offRow:SetSize(W - 40, 36)
-	Round(v.offRow, GROUP, GROUP_EDGE, 6)
-	Text(v.offRow, "GameFontHighlight", "Off", "LEFT", 12, 0, "LEFT")
-	Text(v.offRow, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT"):SetTextColor(0.55, 0.55, 0.52)
-	v.offCount = Text(v.offRow, "GameFontDisable", nil, "RIGHT", -28, 0, "RIGHT")
-	v.offRow:SetScript("OnClick", function() S.where, S.status = "off", "all" v.Refresh() end)
-	v.offRow:SetScript("OnEnter", function(self) Round(self, { 0.12, 0.12, 0.13, 1 }, { 0.3, 0.3, 0.32, 0.95 }, 6) end)
-	v.offRow:SetScript("OnLeave", function(self) Round(self, GROUP, GROUP_EDGE, 6) end)
 	v.empty = Text(v, "GameFontHighlightLarge", nil, "TOP", 0, -190, "CENTER", W - 80)
 	v.link = Button(v, "", 190, 22, false, function(self)
 		local e = self.empty
@@ -486,8 +475,8 @@ local function BuildHome(v)
 		v.Refresh()
 	end)
 	v.link:SetPoint("TOP", v, "TOP", 0, -236)
-	-- The older parts, a Tools list under the list: each opens by its name, "< Addons" brings back.
-	v.moreHead = Text(v, "GameFontDisable", "Tools", "TOPLEFT", 4, 0)
+	-- The older parts, a dev tools list under the list: each opens by its name, "< Addons" brings back.
+	v.moreHead = Text(v, "GameFontDisable", "Dev tools", "TOPLEFT", 4, 0)
 	v.moreCard = CreateFrame("Frame", nil, v)
 	v.moreCard:SetSize(W - 40, #MORE * 32 + 4)
 	Round(v.moreCard, GROUP, GROUP_EDGE, 6)
@@ -513,8 +502,9 @@ local function BuildHome(v)
 		end
 		Step()
 	end
-	-- (key, label, what it does; dev: only with the Lab) Find frames first, the older parts, then the Lab's two.
-	local TOOLS = { { key = "find", label = "Find frames", go = function() AP.OpenFind() end } }
+	-- (key, label, what it does; dev: only with the Lab) the older parts, then the Lab's two. The whole
+	-- card is the dev copy's.
+	local TOOLS = {}
 	for _, part in ipairs(MORE) do
 		TOOLS[#TOOLS + 1] = { key = part[1], label = part[2], go = function() AP.OpenPart(part[1]) end }
 	end
@@ -614,26 +604,18 @@ local function BuildHome(v)
 			v.listCard:SetHeight(n * ROW_H + 4)
 			y = top + n * ROW_H + 4
 		end
-		local offN = res.counts.where.off
-		local showOff = n > 0 and S.where == "loaded" and offN > 0
-		v.offRow:SetShown(showOff)
-		if showOff then
-			v.offCount:SetText(offN)
-			v.offRow:ClearAllPoints()
-			v.offRow:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(y + 8))
-			y = y + 8 + 36
-		end
 		v.moreHead:ClearAllPoints()
 		v.moreHead:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -(y + 14))
 		v.moreCard:ClearAllPoints()
 		v.moreCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(y + 32))
-		-- the rows shown: the players' (Find frames and the older parts), and the Lab's own with the Lab
-		-- (Check all too, once the Lab is on and some supported addon is loaded)
+		-- the rows shown: none for players (Find frames is the button up top; Links and Conflicts are
+		-- sections of an addon). The dev copy: the older parts, the Lab, and Check all (once the Lab is
+		-- on and some supported addon is loaded)
 		local SL = ns.SupportLab
 		local count = 0
 		for _, b in ipairs(v.more) do
 			local key = b.tool.key
-			local on = not b.tool.dev or (SL ~= nil and (key == "lab" or (S.lab and #SL.RebuildList() > 0)))
+			local on = SL ~= nil and (not b.tool.dev or key == "lab" or (S.lab and #SL.RebuildList() > 0))
 			if on then
 				count = count + 1
 				b:ClearAllPoints()
@@ -648,7 +630,10 @@ local function BuildHome(v)
 			b:SetShown(on)
 		end
 		v.toolsShown = count
+		v.moreHead:SetShown(count > 0)
+		v.moreCard:SetShown(count > 0)
 		v.moreCard:SetHeight(count * 32 + 4)
+		if count == 0 then return y + 20 end
 		return y + 32 + count * 32 + 4 + 20
 	end
 end
@@ -1031,8 +1016,6 @@ local function GridRowOf(parent, known)
 	return row
 end
 
-local TAB_ORDER = { "Frames", "Conflicts", "Links", "Test" }
-
 local function BuildDetail(v)
 	v.back = Button(v, "< Addons", 90, 22, false, function() AP.Home() end)
 	v.back:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -4)
@@ -1048,10 +1031,9 @@ local function BuildDetail(v)
 	v.gridCard = CreateFrame("Frame", nil, v) -- the Frames grid's rounded card (made before the grid, so it sits under it)
 	Round(v.gridCard, GROUP, GROUP_EDGE, 6)
 	v.gridCard:Hide()
-	v.tabBtns = {}
-	for _, name in ipairs(TAB_ORDER) do
-		v.tabBtns[name] = Button(v, name, 84, 22, false, function() S.tab = name v.Refresh() end)
-	end
+	-- (no tabs: the sections stack, each under its small heading; the Frames heading shows only when
+	-- another section follows)
+	v.frameHead = Text(v, "GameFontDisable", "Frames", "TOPLEFT", 4, -108)
 	v.heads = CreateFrame("Frame", nil, v)
 	v.heads:SetSize(W - 40, 20)
 	v.heads:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -142)
@@ -1137,6 +1119,17 @@ local function BuildDetail(v)
 		item.btn.hl:Hide()
 		item.btn:Show()
 	end
+	-- a section's small heading at y; returns where its rows start
+	local function Head(text, y)
+		local item = Next("text")
+		item.fs:ClearAllPoints()
+		item.fs:SetPoint("TOPLEFT", v.body, "TOPLEFT", 4, -y)
+		item.fs:SetJustifyH("LEFT")
+		item.fs:SetText(text)
+		item.fs:SetFontObject("GameFontDisable")
+		item.fs:Show()
+		return y + 20
+	end
 	local function CardRow(y, name, sub)
 		local item = Next("row")
 		item.frame:ClearAllPoints()
@@ -1163,20 +1156,9 @@ local function BuildDetail(v)
 		local tabs = AP.Tabs(a, state, S.lab)
 		local has = {}
 		for _, t in ipairs(tabs) do has[t] = true end
-		if not has[S.tab] then S.tab = "Frames" end
-		local x = 0
-		for _, name in ipairs(TAB_ORDER) do
-			local b = v.tabBtns[name]
-			b:SetShown(#tabs > 1 and has[name] or false)
-			if has[name] then
-				b:ClearAllPoints()
-				b:SetPoint("TOPLEFT", v, "TOPLEFT", x, -106)
-				x = x + 90
-			end
-			b:Paint(S.tab == name, false)
-		end
-		-- the body sits under the tabs, or right under the header when there is just the one view
-		local top = #tabs > 1 and 142 or 114
+		-- the body sits under the Frames heading, or right under the header when Frames is the only section
+		v.frameHead:SetShown(#tabs > 1)
+		local top = #tabs > 1 and 132 or 114
 		v.body:ClearAllPoints()
 		v.body:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
 		v.heads:ClearAllPoints()
@@ -1184,7 +1166,7 @@ local function BuildDetail(v)
 		v.heads:Hide()
 		Reset()
 		local y = 0
-		if S.tab == "Frames" then
+		do -- Frames
 			local knowns = AP.RowsOf(a)
 			if state == "off" then
 				if #knowns == 0 then Line("Nothing saved for it", 40, true) end
@@ -1238,7 +1220,9 @@ local function BuildDetail(v)
 					y = y + 56
 				end
 			end
-		elseif S.tab == "Conflicts" then
+		end
+		if has.Conflicts then
+			y = Head("Conflicts", y + 16)
 			for _, row in ipairs(AP.ConflictsOf(a)) do
 				local item = CardRow(y, ns.L and ns.L[row.label] or row.label, ns.ConflictTheirsOn(row) and "Its version is on" or "Its version is off")
 				local pick, picked = ns.ConflictPick(row)
@@ -1246,7 +1230,7 @@ local function BuildDetail(v)
 				for i = 1, 3 do
 					local b = item.b[i]
 					local p = list[i + (#list - 3)]
-					if p then
+					if p and state ~= "off" then
 						b:SetLabel(ns.ConflictPickLabel(p, row))
 						b:Paint(picked and pick == p, false)
 						if not picked then b.text:SetTextColor(0.94, 0.66, 0.23) end
@@ -1256,7 +1240,9 @@ local function BuildDetail(v)
 				end
 				y = y + 46
 			end
-		elseif S.tab == "Links" then
+		end
+		if has.Links then
+			y = Head("Links", y + 16)
 			for _, link in ipairs(AP.LinksOf(a)) do
 				local item = CardRow(y, link.label, nil)
 				local using = ns.LinkResolve(link.key)
@@ -1273,11 +1259,13 @@ local function BuildDetail(v)
 				end
 				y = y + 46
 			end
-		elseif S.tab == "Test" then
-			Action("Rebuild", 40, true, function()
+		end
+		if has.Test then
+			y = Head("Test", y + 16)
+			Action("Rebuild", y + 12, true, function()
 				if ns.SupportLab then ns.SupportLab.SetMode("test") ns.SupportLab.Open(a) end
 			end)
-			y = 80
+			y = y + 52
 		end
 		v.body:SetHeight(math.max(1, y))
 		return top + 8 + math.max(y, 120) + 20

@@ -244,12 +244,11 @@ ns.TestKit.Define({
 				end
 				r:Verdict(H.chips[1]:IsShown() == (states >= 2),
 					"the status chips show only with two states: " .. states .. " states, chips " .. tostring(H.chips[1]:IsShown()))
-				local wantOff = #res.rows > 0 and res.counts.where.off > 0
-				r:Verdict(H.offRow:IsShown() == wantOff, "the Off row shows when addons are off: " .. res.counts.where.off .. " off")
-				local last = H.offRow:IsShown() and H.offRow or (H.listCard:IsShown() and H.listCard or nil)
-				r:Verdict(last == nil or (H.moreCard:GetTop() or 0) < (last:GetBottom() or 1e9),
-					"the Tools card sits under the list")
-				r:Verdict(H.moreCard:IsShown() and H.toolsShown == 7 + (SL and 1 or 0), "the Tools card has its rows: " .. tostring(H.toolsShown))
+				r:Verdict(H.offRow == nil, "no Off row: the Loaded / Off / All switch does it")
+				local last = H.listCard:IsShown() and H.listCard or nil
+				r:Verdict(last == nil or not H.moreCard:IsShown() or (H.moreCard:GetTop() or 0) < (last:GetBottom() or 1e9),
+					"the dev tools card sits under the list")
+				r:Verdict(H.toolsShown == (SL and 7 or 0), "the dev tools card has its rows: " .. tostring(H.toolsShown))
 			end
 			r:Log("addons page: " .. #res.rows .. " loaded of " .. #entries .. " installed")
 			local pickOf = {}
@@ -271,8 +270,18 @@ ns.TestKit.Define({
 			for _, state in ipairs({ "ok", "look", "new", "suite", "nodata", "off" }) do
 				if pickOf[state] then Detail(pickOf[state], "Frames", state) else r:Log("addons page: no " .. state .. " addon here") end
 			end
-			if withConflicts then Detail(withConflicts, "Conflicts", "conflicts") end
-			if withLinks then Detail(withLinks, "Links", "links") end
+			-- (Conflicts and Links are sections of the page now: no tab buttons, a heading each)
+			if withConflicts then
+				Detail(withConflicts, "Frames", "conflicts")
+				local D = AP.detailView
+				r:Verdict(D.tabBtns == nil and D.frameHead:IsShown(), "no tabs: the Frames heading shows over the sections")
+				local have = false
+				for _, name in ipairs(AP.Tabs(withConflicts, (AP.StateOf({ name = withConflicts, loaded = true })), AP.state.lab)) do
+					if name == "Conflicts" then have = true end
+				end
+				r:Verdict(have, withConflicts .. ": its Conflicts section is on its page")
+			end
+			if withLinks then Detail(withLinks, "Frames", "links") end
 			-- (a working addon's rows carry Always and every dropdown column, as the old Loaded page's)
 			if pickOf.ok then
 				Detail(pickOf.ok, "Frames", "columns")
@@ -333,11 +342,12 @@ ns.TestKit.Define({
 			AP.Home()
 			r:Sleep(0.3)
 			local H = AP.homeView
-			r:Verdict(H.find == nil and H.lab == nil and H.all == nil, "no Find frames, Lab or Rebuild button up top on the home")
-			r:Verdict(H.more[1]:IsShown() and H.more[1].tool.key == "find", "Find frames is the Tools card's first row")
-			local want = 7 + (SL and 1 or 0) -- Find frames and the six older parts; the Lab's own row with the Lab
-			r:Verdict(H.toolsShown == want, "the Tools card has " .. want .. " rows: " .. tostring(H.toolsShown))
-			r:Shot("addons home, Find frames in Tools", { behind = AP.Panel() })
+			r:Verdict(H.findBtn:IsShown() and H.findBtn.text:GetText() == "Find frames", "one Find frames button on the title line")
+			r:Verdict(H.lab == nil and H.all == nil and H.offRow == nil, "no Lab, Rebuild or Off row on the home")
+			local want = SL and 7 or 0 -- the six older parts and the Lab's row, dev copy only
+			r:Verdict(H.toolsShown == want and H.moreCard:IsShown() == (want > 0),
+				"the dev tools card has " .. want .. " rows: " .. tostring(H.toolsShown))
+			r:Shot("addons home, Find frames button", { behind = AP.Panel() })
 			-- the Lab's two rows (dev copy): Lab turns Check all on; Check all counts while it runs
 			local labRow, allRow
 			for _, b in ipairs(H.more) do
@@ -372,7 +382,8 @@ ns.TestKit.Define({
 			end
 			-- the view; the home is scrolled down to the Tools card, as a player's is when they click it
 			if allRow then ScrollTo(allRow) r:Sleep(0.2) end
-			H.more[1]:Click()
+			ScrollTo(H.findBtn)
+			H.findBtn:Click()
 			r:Sleep(0.6)
 			local F = AP.findView
 			r:Verdict(AP.state.view == "find" and F:IsShown(), "Find frames opens as a view of the page")

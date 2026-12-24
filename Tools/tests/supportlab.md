@@ -204,3 +204,13 @@
 ## Run 33 (q1186): 66 pass, 0 fail, errors +0; shots 213533, 213537, 213604 opened
 - Setup held this time. Find frames opens at scroll 0 from a home scrolled to the Tools card: "< Addons" and the title show in full. A picked frame arrives on the list with Load and no Nothing found above it.
 - Still only by verdict: the gold wash (too brief for a still), the pulse as motion, hover.
+
+## Reevaluation before run 34: simpler home, Conflicts and Links as sections
+- Broke: nothing seen; the user found the Tools card too much, the Off row redundant, and wanted conflicts inside the addon's page.
+- Changed: no Off row; Find frames is a button on the title line; the older parts are a dev-only "Dev tools" card; the detail page stacks Frames, Conflicts, Links and Test as sections (no tabs, Conflicts read-only for an off addon). Tests: the parts, manager and find steps check these.
+- Unknown: does the title-line button sit clear of the search and switch? Does a stacked page with Conflicts fit and read well in game?
+- Covers: both questions, in the manager and find steps: the home shots show the button, the conflicts shot shows the sections.
+
+## Run 34 (q0927): 68 pass, 0 fail, errors +0; shots 215739 to 215902 opened
+- Seen: home with no Off row and no Tools card, "Find frames" soft button on the title line clear of the search and switch; Dev tools card (7 rows, Lab On, Check all Done) at the foot; FlareUI page with Frames then Conflicts (Theirs / Ours rows); Glass with Frames then Links; FishFry with Frames then Test.
+- Not seen on screen: Conflicts read-only for an off addon (no off addon in the test has one); offline check only.

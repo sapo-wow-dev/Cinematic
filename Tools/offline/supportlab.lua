@@ -232,7 +232,7 @@ for _, client in ipairs({ "forever", "retail" }) do
 	ns.ConflictUndecided = function() return true end
 	Check("addons page: a conflict to pick makes it Needs a look", (AP.StateOf({ name = "FishFry", loaded = true })), "look")
 	Check("addons page: tabs, a conflict adds Conflicts", table.concat(AP.Tabs("FishFry", "look", false), ","), "Frames,Conflicts")
-	Check("addons page: tabs, an off addon has none but Frames", table.concat(AP.Tabs("FishFry", "off", true), ","), "Frames")
+	Check("addons page: sections, an off addon keeps Conflicts (read-only), no Test", table.concat(AP.Tabs("FishFry", "off", true), ","), "Frames,Conflicts")
 	-- Find frames (a view of the page): what was found, in order, and the name search's matches
 	do
 		local realDB, realLoaded, realLabel = ns.GetDB, ns.AddOnLoaded, ns.RowLabel
@@ -269,9 +269,9 @@ for _, client in ipairs({ "forever", "retail" }) do
 		p.Refresh()
 		AP.state.view = "home"
 		p.Refresh()
-		AP.state.view, AP.state.addon, AP.state.tab = "detail", "FishFry", "Conflicts"
+		AP.state.view, AP.state.addon, AP.state.tab = "detail", "FishFry", "Frames"
 		p.Refresh()
-		AP.state.tab = "Frames"
+		AP.state.addon = "FishFry"
 		p.Refresh()
 		AP.state.addon = "Glass"
 		p.Refresh()
