@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Addons page: suites with modules (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15130f;color:#e8e4d8;font:14px/1.3 "Friz Quadrata TT",Georgia,serif;padding:20px}
+.bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+.bar button.on{background:#3b3216;color:#ffd100;border-color:#ffd100}
+.note{color:#9a9482;font-size:12px;margin:0 0 10px}
+.panel{width:640px;background:#1b1914;border:1px solid #3a3528;border-radius:10px;padding:18px 20px 22px;min-height:560px}
+h1{font-size:22px;font-weight:normal;color:#ffd100;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.soft{background:#24211a;color:#ffd100;border:1px solid #4a4230;border-radius:8px;padding:4px 12px;font-size:13px}
+.gold{background:#ffd100;color:#1b1500;border:1px solid #ffd100;border-radius:8px;padding:5px 14px;font-size:13px}
+.row2{display:flex;gap:8px;margin-bottom:8px}
+.search{flex:1;background:#121009;border:1px solid #3a3528;border-radius:8px;padding:6px 10px;color:#7d786a}
+.search.q{color:#e8e4d8}
+.seg{display:flex;border:1px solid #3a3528;border-radius:8px;overflow:hidden}
+.seg span{padding:6px 12px;color:#cfc9b8}
+.seg .on{background:#3b3216;color:#ffd100;border-radius:8px}
+.chips{display:flex;gap:6px;margin-bottom:10px}
+.chips span{border:1px solid #3a3528;border-radius:8px;padding:4px 12px;color:#9a9482;background:#201d16}
+.chips .on{color:#ffd100;border-color:#ffd100;background:#3b3216}
+.list{border:1px solid #3a3528;border-radius:10px;overflow:hidden;background:#17150f}
+.r{display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid #2a261d;gap:10px;cursor:pointer}
+.r:last-child{border-bottom:0}
+.r:hover{background:#201d15}
+.ico{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:15px;flex:none}
+.name{flex:1}.name small{display:block;color:#8a8574;font-size:12px}
+.st{color:#9a9482;font-size:13px;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#6fd07f}.dot.g{background:#bdbdb5}.dot.y{background:#ffd100}
+.chev{color:#cfc9b8;width:14px;text-align:center}
+.mod{padding-left:34px;background:#14120d;position:relative}
+.mod:before{content:"";position:absolute;left:24px;top:0;bottom:0;border-left:1px solid #3a3528}
+.mod .ico{width:26px;height:26px;border-radius:6px;font-size:12px}
+.suite .name b{font-weight:normal}
+.head{color:#9a9482;font-size:12px;margin:14px 0 6px 4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{background:#201d16;border:1px solid #3a3528;border-radius:10px;padding:10px;display:flex;gap:8px;align-items:center;cursor:pointer}
+.card:hover{border-color:#ffd100}
+.card .name{font-size:13px}
+.back{display:inline-block;background:#24211a;border:1px solid #4a4230;border-radius:8px;padding:4px 12px;color:#ffd100;font-size:13px;margin-bottom:10px;cursor:pointer}
+.view{display:none}.view.on{display:block}
+mark{background:none;color:#ffd100}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<p class="note" id="note"></p>
+<div class="panel" id="panel"></div>
+<script>
+const mods=[["ActionBars","5 rows","#8a4fd0"],["AuraBuffReminders","5 rows","#8a4fd0"],["Bags","1 row","#1fa7b8"],["BlizzardSkin","Supported","#d9772b"],["Chat","Supported","#2b9fd0"],["CooldownManager","1 row","#4f8a8a"],["DamageMeters","1 row","#d9772b"],["DataBars","1 row","#4f8a8a"],["...","+14 more","#555"]];
+const ico=(c,t)=>`<div class="ico" style="background:${c}">${t}</div>`;
+const modRows=(list,hl)=>list.map(m=>`<div class="r mod" onclick="go('module')">${ico(m[2],"≡")}<div class="name">${hl?m[0].replace(/(bags)/i,"<mark>$1</mark>"):m[0]}<small>${m[1]}</small></div><div class="st"><span class="dot"></span>Working</div><span class="chev">&gt;</span></div>`).join("");
+const head=(extra)=>`<h1>Addons<span class="soft">Find frames</span></h1>
+<div class="row2"><div class="search ${extra?'q':''}">${extra||"Search addons"}</div><div class="seg"><span class="on">Loaded 3</span><span>Off 153</span><span>All 156</span></div></div>
+<div class="chips"><span class="on">Any 3</span><span>Working 3</span><span>Needs a look 0</span><span>New 1</span></div>`;
+const suite=(open)=>`<div class="r suite" onclick="go('${open?'collapsed':'expanded'}')"><span class="chev">${open?"▾":"▸"}</span>${ico("#d0407f","E")}<div class="name"><b>EllesmereUI</b><small>Suite · 22 modules · 20 working</small></div><span class="soft" style="padding:2px 10px" onclick="event.stopPropagation();go('suite')">Open</span></div>`;
+const other=`<div class="r">${ico("#3a8a5a","G")}<div class="name">Glass<small>Links</small></div><div class="st"><span class="dot"></span>Working</div><span class="chev">&gt;</span></div>
+<div class="r">${ico("#8a6a2a","P")}<div class="name">Plater<small>2 rows</small></div><div class="st"><span class="dot"></span>Working</div><span class="chev">&gt;</span></div>`;
+const V={
+collapsed:{n:"Home, suite folded: one row replaces 22. The chevron or the row opens it; Open goes to the suite's own page.",h:()=>head()+`<div class="list">${suite(false)}${other}</div>`},
+expanded:{n:"Home, suite open: modules sit indented under it with a thin rail. Each module row works like any addon row.",h:()=>head()+`<div class="list">${suite(true)}${modRows(mods.slice(0,5))}${`<div class="r mod" style="color:#9a9482;cursor:default"><div class="name" style="padding-left:36px">+ 17 more modules</div></div>`}${other}</div>`},
+search:{n:"Search \"bags\": only the matching module shows; its suite opens by itself and stays in the list as the header.",h:()=>head("bags")+`<div class="list">${suite(true)}${modRows([mods[2]],true)}</div>`},
+suite:{n:"Suite page: its modules as a card grid, one tap each. Same page style as any addon page (Frames section follows).",h:()=>`<div class="back" onclick="go('collapsed')">&lt; Addons</div><h1>EllesmereUI<span class="st"><span class="dot g"></span>Suite</span></h1>
+<div class="head">Modules · 22</div><div class="grid">${mods.slice(0,8).map(m=>`<div class="card" onclick="go('module')">${ico(m[2],"≡")}<div class="name">${m[0]}<br><small style="color:#8a8574">${m[1]}</small></div></div>`).join("")}</div>
+<div class="head">Frames</div><div class="list"><div class="r"><div class="name">Hand-made support, no rows to pick</div></div></div>`},
+module:{n:"A module's page: back link names the suite, so you never lose where you came from.",h:()=>`<div class="back" onclick="go('suite')">&lt; EllesmereUI</div><h1>EllesmereUIBags<span class="st"><span class="dot"></span>Working</span></h1>
+<div class="head">Frames</div><div class="list"><div class="r"><div class="name">Bag frame<small>Follows Quality of Life</small></div><span class="soft" style="padding:2px 10px">Follow</span></div></div>`}
+};
+let cur="collapsed";
+function go(k){cur=k;draw()}
+function draw(){
+ document.getElementById("bar").innerHTML=Object.keys(V).map(k=>`<button class="${k==cur?'on':''}" onclick="go('${k}')">${k}</button>`).join("");
+ document.getElementById("note").textContent=V[cur].n;
+ document.getElementById("panel").innerHTML=V[cur].h();
+}
+draw();
+</script></body></html>

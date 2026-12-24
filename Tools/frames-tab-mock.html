@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Keybinds Frames tab, tidier mock</title>
+<meta name="claude:search" content="Mock of a tidier Keybinds Frames tab for a game addon: pin key, reset tick with its button on one row, Key groups as one-line rows, tooltip keys. Dark game-menu look.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9a9a;--panel:#1c1b19;--line:#4a4a46;--card:#232220}
+*{box-sizing:border-box}
+body{background:#0c0d10;color:#ddd;font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:760px;margin:0 auto 12px;display:flex;gap:8px;flex-wrap:wrap}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #666;border-radius:6px;padding:7px 14px;cursor:pointer;font:inherit}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:760px;margin:0 auto 14px;color:#d8d8d8;font-size:13px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.view{max-width:760px;margin:0 auto;display:none}
+.view.cur{display:block}
+.win{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px 18px}
+.cap{color:var(--dim);font-size:11px;margin-bottom:8px}.cap b{color:var(--gold);font-weight:normal}
+.tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tab{padding:4px 12px;border:1px solid var(--line);border-bottom:0;border-radius:4px 4px 0 0;font-size:12px;color:var(--dim)}
+.tab.cur{color:var(--gold);border-color:#6b5a1e;background:#2a2518}
+h3{color:var(--gold);font-size:13px;font-weight:normal;margin:0 0 6px}
+.sect{margin:0 0 14px}
+.sect+.sect{border-top:1px solid #2f2e2a;padding-top:12px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row .lbl{flex:1}
+.key{width:110px;text-align:center;border:1px solid #666;background:#14130f;border-radius:4px;padding:4px 0;font-size:12px;color:#cfcfcf;flex:none}
+.key.set{color:var(--gold)}.key.none{color:#777}
+.key.sm{width:84px}
+.q{width:18px;height:18px;border-radius:50%;background:#3a3a36;color:var(--gold);font-size:11px;display:flex;align-items:center;justify-content:center;flex:none}
+.box{width:14px;height:14px;border:1px solid #888;border-radius:2px;background:#0d0d0b;flex:none}
+.btn{border:1px solid #666;border-radius:4px;background:#14130f;color:var(--gold);font-size:12px;padding:4px 12px;text-align:center;flex:none}
+.sub{color:var(--dim);font-size:11px;margin:0 0 8px}
+.g{display:flex;align-items:center;gap:8px;background:var(--card);border-left:3px solid #6b5a1e;border-radius:4px;padding:6px 8px;margin:5px 0}
+.ic{width:28px;height:28px;border-radius:6px;background:#3a3220;border:1px solid #6b5a1e;flex:none}
+.gn{width:150px;flex:none}
+.gn i{display:block;font-style:normal;color:var(--gold);border:1px solid #55503a;border-radius:4px;padding:2px 6px;background:#14130f;font-size:12px}
+.gn small{display:block;color:var(--dim);font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.x{width:18px;height:18px;border:1px solid #888;text-align:center;font-size:10px;line-height:16px;border-radius:2px;flex:none}
+.empty{color:#777;font-size:12px;padding:8px 2px}
+.mark{outline:2px dashed #6fd3ff;outline-offset:3px;border-radius:4px}
+.old .row .lbl{flex:0 0 200px}
+</style></head><body>
+<div class="bar" id="bar">
+<button data-t="a" class="cur">1: Today</button>
+<button data-t="b">2: One section</button>
+<button data-t="c">3: No groups yet</button>
+</div>
+<div class="note" id="note"></div>
+
+<div class="view cur" id="v-a"><div class="win old">
+ <div class="cap"><b>Keybinds &gt; Frames</b> as it is now (from your screenshot)</div>
+ <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab">Visions</span><span class="tab">Cameras</span><span class="tab">Scene keys</span><span class="tab cur">Frames</span></div>
+ <h3>Pin frame/group</h3>
+ <div class="row"><span class="lbl">Keep the frame under the mouse up</span><span class="key set">F8</span><span class="key none">Not bound</span><span class="q">?</span></div>
+ <div class="row" style="margin-top:14px"><span class="box"></span><span>Reset frame keys after a reload</span></div>
+ <div class="row"><span style="flex:0 0 222px"></span><span class="btn" style="width:268px">Back to their Show in rows</span></div>
+ <div class="row" style="margin-top:14px"><h3 style="margin:0;flex:0 0 222px">Key groups</h3><span class="btn" style="width:268px">New key group</span></div>
+ <p class="sub">A key for any set of frames of your own: press it to hide them, press it again to bring them back, in or out of CineMode. Hover Groups have their own key, on the Mouseover page.</p>
+ <div class="g"><span class="ic"></span><span class="gn"><i>Action bars</i><small>Action bar 1, Action bar 2...</small></span><span class="sp"></span><span class="key none">Not bound</span><span class="key none">Not bound</span><span class="x">X</span></div>
+ <div class="row" style="margin:0 0 0 258px"><span class="btn" style="width:230px">Pick frames (10)</span></div>
+ <h3 style="margin-top:16px">Tooltips</h3>
+ <div class="row"><span class="lbl">Show hidden tooltips</span><span class="key none">Not bound</span><span class="key none">Not bound</span><span class="q">?</span></div>
+ <div class="row"><span class="lbl">Toggle tooltip hiding</span><span class="key none">Not bound</span><span class="key none">Not bound</span><span class="q">?</span></div>
+</div></div>
+
+<div class="view" id="v-b"><div class="win">
+ <div class="cap"><b>Keybinds &gt; Frames</b>: the pin key and the tooltip key in one section; the reset tick is gone (always on)</div>
+ <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab">Visions</span><span class="tab">Cameras</span><span class="tab">Scene keys</span><span class="tab cur">Frames</span></div>
+ <div class="sect mark"><h3>Frame and tooltip keys</h3>
+  <div class="row"><span class="lbl">Pin frame/group</span><span class="key set">F8</span><span class="key none">Not bound</span><span class="q">?</span></div>
+  <div class="row"><span class="lbl">Show or hide tooltips</span><span class="key none">Not bound</span><span class="key none">Not bound</span><span class="q">?</span></div>
+  <div class="row" style="margin-top:10px"><span class="lbl"></span><span class="btn">Back to their Show in rows</span></div></div>
+ <div class="sect"><div class="row" style="margin-top:0"><h3 style="margin:0;flex:1">Key groups</h3><span class="btn">New key group</span></div>
+  <p class="sub">Your own sets of frames. Hover Groups have their own key, on the Mouseover page.</p>
+  <div class="g"><span class="ic"></span><span class="gn"><i>Action bars</i><small>Action bar 1, Action bar 2, Action bar 3 ...</small></span><span class="sp"></span><span class="key none sm">Not bound</span><span class="key none sm">Not bound</span><span class="btn">Pick frames (10)</span><span class="x">X</span></div>
+  <div class="g"><span class="ic"></span><span class="gn"><i>Streaming</i><small>Player frame, Chat, Minimap</small></span><span class="sp"></span><span class="key set sm">F9</span><span class="key none sm">Not bound</span><span class="btn">Pick frames (3)</span><span class="x">X</span></div></div>
+</div></div>
+
+<div class="view" id="v-c"><div class="win">
+ <div class="cap"><b>Keybinds &gt; Frames</b> with no key groups of your own (what most players will see)</div>
+ <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab">Visions</span><span class="tab">Cameras</span><span class="tab">Scene keys</span><span class="tab cur">Frames</span></div>
+ <div class="sect"><h3>Frame and tooltip keys</h3>
+  <div class="row"><span class="lbl">Pin frame/group</span><span class="key set">F8</span><span class="key none">Not bound</span><span class="q">?</span></div>
+  <div class="row"><span class="lbl">Show or hide tooltips</span><span class="key none">Not bound</span><span class="key none">Not bound</span><span class="q">?</span></div>
+  <div class="row" style="margin-top:10px"><span class="lbl"></span><span class="btn">Back to their Show in rows</span></div></div>
+ <div class="sect"><div class="row" style="margin-top:0"><h3 style="margin:0;flex:1">Key groups</h3><span class="btn">New key group</span></div>
+  <p class="sub">Your own sets of frames. Hover Groups have their own key, on the Mouseover page.</p>
+  <div class="empty">No key groups yet.</div></div>
+</div></div>
+
+<script>
+var N={a:"<b>Today.</b> The pin key, the reset tick and its button, Key groups and two tooltip keys, each in its own place.",
+b:"<b>Tidier.</b> One section at the top for the two single keys: the pin key and one tooltip key (Show or hide tooltips). The reset tick is gone: frame keys always go back after a reload. 'Back to their Show in rows' stays under them. Key groups follow, one row each.",
+c:"<b>With no groups of your own.</b> Two keys, one button, and 'No key groups yet.'"};
+function show(t){document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('cur',v.id==='v-'+t)});
+document.querySelectorAll('#bar button').forEach(function(b){b.classList.toggle('cur',b.dataset.t===t)});
+document.getElementById('note').innerHTML=N[t]}
+document.querySelectorAll('#bar button').forEach(function(b){b.onclick=function(){show(b.dataset.t)}});
+show('b');
+</script>
+</body></html>

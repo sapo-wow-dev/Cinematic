@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Pin the frame: ripple mock</title>
+<style>
+  body{margin:0;background:linear-gradient(160deg,#1c2a2e,#0f171a 60%,#1a1f14);color:#ddd;font:14px Arial,sans-serif;height:100vh;overflow:hidden}
+  .bar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:#000a;padding:8px 12px;border-radius:10px;z-index:9}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:6px;padding:5px 10px;cursor:pointer}
+  button.on{background:#6b5a1e;border-color:#e8c458}
+  .f{position:absolute;border-radius:10px;background:#0009;border:1px solid #fff3;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff9;user-select:none}
+  .f.pinned{border-color:#e8c45899}
+  #mini{left:calc(100% - 230px);top:60px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,#3d5a3a,#22331f)}
+  #quest{left:calc(100% - 270px);top:270px;width:230px;height:190px;align-items:flex-start;justify-content:flex-start;padding:12px;box-sizing:border-box;flex-direction:column;gap:6px;color:#e8c458}
+  #quest i{font-style:normal;color:#ccc;font-size:12px}
+  #bar1{left:calc(50% - 210px);top:calc(100% - 90px);width:420px;height:52px}
+  /* the ripple: one ring, made at the press, gone at 0.6 s */
+  .rip{position:absolute;pointer-events:none;border:2px solid #f2d27a;box-shadow:0 0 10px #f2d27a99,inset 0 0 8px #f2d27a66;opacity:0}
+  .rip.a{animation:ringA .6s cubic-bezier(.15,.7,.3,1) forwards}
+  .rip.b{animation:ringB .6s ease-out forwards}
+  @keyframes ringA{0%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(var(--grow))}}
+  @keyframes ringB{0%{opacity:.9;transform:scale(1);border-width:5px}40%{opacity:.7}100%{opacity:0;transform:scale(1.04);border-width:1px}}
+  .hint{position:fixed;bottom:12px;left:14px;color:#fff8;font-size:12px}
+</style></head><body>
+<div class="bar">
+  <span>Look:</span>
+  <button id="va" class="on">A: ring spreads out</button>
+  <button id="vb">B: edge flash</button>
+  <span style="color:#fff8">Click a frame (the key press)</span>
+</div>
+<div class="f" id="mini">Minimap</div>
+<div class="f" id="quest"><b>Quests</b><i>Pin the frame under the mouse</i><i>Kill 8 boars (3/8)</i><i>Find the old well</i></div>
+<div class="f" id="bar1">Action bar</div>
+<div class="hint">Click once: pinned, one ripple. Click again: let go, no ripple (the frame just stays outlined faintly here so you can see its state; in the game it is plain).</div>
+<script>
+let look='a';
+const set=(l)=>{look=l;va.classList.toggle('on',l=='a');vb.classList.toggle('on',l=='b')};
+va.onclick=()=>set('a');vb.onclick=()=>set('b');
+document.querySelectorAll('.f').forEach(f=>f.onclick=()=>{
+  const pin=!f.classList.contains('pinned');
+  f.classList.toggle('pinned',pin);
+  if(!pin)return;
+  const r=f.getBoundingClientRect(),d=document.createElement('div');
+  d.className='rip '+look;
+  const round=getComputedStyle(f).borderRadius;
+  d.style.cssText+=`left:${r.left-2}px;top:${r.top-2}px;width:${r.width}px;height:${r.height}px;border-radius:${round};--grow:${1+24/Math.min(r.width,r.height)*2}`;
+  document.body.appendChild(d);
+  d.addEventListener('animationend',()=>d.remove()); /* gone: nothing left running */
+});
+</script></body></html>

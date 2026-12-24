@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Slim Key groups mock</title>
+<meta name="claude:search" content="Mock of the Keybinds Frames tab of a game addon after the per-group keys moved to the Mouseover page: Key groups shrinks to custom groups only, and old copies of Hover Groups are folded away.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9a9a;--panel:#1c1b19;--line:#4a4a46;--card:#232220}
+*{box-sizing:border-box}
+body{background:#0c0d10;color:#ddd;font:14px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:1000px;margin:0 auto 12px;display:flex;gap:8px;flex-wrap:wrap}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #666;border-radius:6px;padding:7px 14px;cursor:pointer;font:inherit}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:1000px;margin:0 auto 14px;color:#d8d8d8;font-size:13px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.view{max-width:1000px;margin:0 auto;display:none;gap:16px;flex-wrap:wrap}
+.view.cur{display:flex}
+.win{flex:1 1 560px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px 18px}
+.cap{color:var(--dim);font-size:11px;margin-bottom:8px}.cap b{color:var(--gold);font-weight:normal}
+.tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tab{padding:4px 12px;border:1px solid var(--line);border-bottom:0;border-radius:4px 4px 0 0;font-size:12px;color:var(--dim)}
+.tab.cur{color:var(--gold);border-color:#6b5a1e;background:#2a2518}
+h3{color:var(--gold);font-size:13px;font-weight:normal;margin:16px 0 6px}
+.sub{color:var(--dim);font-size:12px;margin:0 0 8px}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.box{width:14px;height:14px;border:1px solid #888;border-radius:2px;background:#0d0d0b;flex:none}
+.keyrow{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.keyrow .lbl{width:170px}
+.key{width:110px;text-align:center;border:1px solid #666;background:#14130f;border-radius:4px;padding:4px 0;font-size:12px;color:#cfcfcf}
+.key.set{color:var(--gold)}.key.none{color:#777}
+.btn{border:1px solid #666;border-radius:4px;background:#14130f;color:var(--gold);font-size:12px;padding:4px 12px;text-align:center;display:inline-block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:6px 0}
+.ch{display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:12px}
+.ic{width:26px;height:26px;border-radius:6px;background:#3a3220;border:1px solid #6b5a1e;flex:none}
+.nm{color:var(--gold);width:130px;flex:none;border:1px solid #55503a;border-radius:4px;padding:3px 6px;background:#14130f}
+.chips{flex:1;color:#cdbf86;font-size:11px}
+.x{width:16px;height:16px;border:1px solid #888;text-align:center;font-size:10px;line-height:14px;border-radius:2px}
+.mark{outline:2px dashed #6fd3ff;outline-offset:3px;border-radius:4px}
+.empty{color:#777;font-size:12px;padding:10px 4px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{border:1px solid #3a3935;padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--gold);font-weight:normal;background:#23211b}
+</style></head><body>
+<div class="bar" id="bar">
+<button data-t="a" class="cur">1: Your page (nothing custom)</button>
+<button data-t="b">2: A page with a custom group</button>
+<button data-t="d">3: A moved key, on its Hover Group card</button>
+<button data-t="c">4: What happens to each old group</button>
+</div>
+<div class="note" id="note"></div>
+
+<div class="view cur" id="v-a"><div class="win">
+ <div class="cap"><b>Keybinds &gt; Frames</b>: every old group was a copy of a Hover Group, so the list is empty and gone from view</div>
+ <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab">Visions</span><span class="tab">Cameras</span><span class="tab">Scene keys</span><span class="tab cur">Frames</span></div>
+ <h3>Pin frame/group</h3>
+ <div class="keyrow"><span class="lbl">Keep the frame under the mouse up</span><span class="key set">F8</span><span class="key none">Not bound</span></div>
+ <div class="chk"><span class="box"></span> Reset frame keys after a reload</div>
+ <div style="margin:8px 0 0 178px"><span class="btn">Back to their Show in rows</span></div>
+ <h3>Key groups <span class="btn mark" style="margin-left:60px">New key group</span></h3>
+ <p class="sub">A key for any set of frames of your own. Hover Groups have their own key, on the Mouseover page.</p>
+ <div class="empty">No key groups yet.</div>
+</div></div>
+
+<div class="view" id="v-b"><div class="win">
+ <div class="cap"><b>Keybinds &gt; Frames</b>: a group you made or changed stays, with its keys</div>
+ <div class="tabs"><span class="tab">General</span><span class="tab">Wheels</span><span class="tab">Visions</span><span class="tab">Cameras</span><span class="tab">Scene keys</span><span class="tab cur">Frames</span></div>
+ <h3>Pin frame/group</h3>
+ <div class="keyrow"><span class="lbl">Keep the frame under the mouse up</span><span class="key set">F8</span><span class="key none">Not bound</span></div>
+ <div class="chk"><span class="box"></span> Reset frame keys after a reload</div>
+ <div style="margin:8px 0 0 178px"><span class="btn">Back to their Show in rows</span></div>
+ <h3>Key groups <span class="btn" style="margin-left:60px">New key group</span></h3>
+ <p class="sub">A key for any set of frames of your own. Hover Groups have their own key, on the Mouseover page.</p>
+ <div class="card mark"><div class="ch"><span class="ic"></span><span class="nm">Streaming</span><span class="chips">Player frame, Chat, Minimap</span>
+  <span class="key set" style="width:80px">F9</span><span class="key none" style="width:80px">Not bound</span><span class="x">X</span><span class="btn">Pick frames (3)</span></div></div>
+</div></div>
+
+<div class="view" id="v-c"><div class="win" style="flex-basis:900px">
+ <div class="cap"><b>Once, at the first login after the update</b>, out of combat. Existing settings are kept.</div>
+ <table>
+ <tr><th>Old key group</th><th>Result</th></tr>
+ <tr><td>Exact copy of a Hover Group, no key</td><td>Removed</td></tr>
+ <tr><td>Exact copy, with a key bound</td><td>Key moves to that Hover Group's card (view 3), then the copy is removed</td></tr>
+ <tr><td>Exact copy, but the Hover Group already has its own key</td><td>Stays, so nothing you set is dropped</td></tr>
+ <tr><td>Renamed, edited or made by you</td><td>Stays, with its keys</td></tr>
+ <tr><td>Copy whose Hover Group was deleted or changed</td><td>Stays</td></tr>
+ </table>
+ <p class="sub" style="margin-top:12px">The Key groups section stays for everyone, for "New key group". A copy that was renamed but has the same frames counts as yours and stays.</p>
+</div></div>
+
+<div class="view" id="v-d"><div class="win">
+ <div class="cap"><b>Interface &gt; Info &gt; Mouseover</b>: an old "Action bars" copy had F9 bound. It now sits on the Hover Group's own card</div>
+ <div class="tabs"><span class="tab cur">Hover Groups</span><span class="tab">Tooltips</span><span class="tab">Style</span><span class="tab">Cursor</span></div>
+ <div class="card"><div class="ch"><span class="ic"></span><span class="nm">Action bars 1-3</span><span class="chips">Action bar 1 +5</span><span class="key set" style="width:50px;padding:1px 0">F9</span></div>
+ <div style="padding:2px 14px 12px 40px;border-top:1px solid #34322d;font-size:12px"><div class="keyrow"><span class="lbl" style="width:110px;color:#cdbf86">Hide/show key</span><span class="key set mark">F9</span><span class="key none">Not bound</span></div>
+ <div style="color:#9a9a9a;margin:4px 0">Action bar 1, Action bar 2, Action bar 3 ...</div></div></div>
+</div></div>
+
+<script>
+var N={a:"<b>Your page after the update</b>: all the copies fold away. Pin stays on top. Key groups is now just the 'New key group' button for sets of your own.",
+b:"<b>If you made or changed a group</b>, it stays exactly as it is. Only untouched copies of Hover Groups go.",
+c:"<b>The fold-away rules.</b> Every case keeps the player's keys and their groups; only exact duplicates go.",
+d:"<b>A moved key.</b> The same key, now on the Hover Group card. The old copy is gone from Keybinds."};
+function show(t){document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('cur',v.id==='v-'+t)});
+document.querySelectorAll('#bar button').forEach(function(b){b.classList.toggle('cur',b.dataset.t===t)});
+document.getElementById('note').innerHTML=N[t]}
+document.querySelectorAll('#bar button').forEach(function(b){b.onclick=function(){show(b.dataset.t)}});
+show('a');
+</script>
+</body></html>

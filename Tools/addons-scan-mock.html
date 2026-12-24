@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Addon page: scan its frames (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15130f;color:#e8e4d8;font:14px/1.3 "Friz Quadrata TT",Georgia,serif;padding:20px}
+.bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+.bar button.on{background:#3b3216;color:#ffd100;border-color:#ffd100}
+.note{color:#9a9482;font-size:12px;margin:0 0 10px;max-width:640px}
+.panel{width:640px;background:#1b1914;border:1px solid #3a3528;border-radius:10px;padding:18px 20px 22px;min-height:520px}
+.back{display:inline-block;background:#24211a;border:1px solid #4a4230;border-radius:8px;padding:4px 14px;color:#ffd100;font-size:13px;margin-bottom:10px}
+.hd{display:flex;gap:12px;align-items:center;margin-bottom:6px}.hd .sp{flex:1}
+.ico{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:20px;background:#6b7a99;flex:none}
+.hd h1{font-size:22px;font-weight:normal;color:#ffd100;margin:0}
+.hd small{color:#8a8574;font-size:12px;display:flex;align-items:center;gap:6px;margin-top:3px}
+.dot{width:8px;height:8px;border-radius:50%;background:#bdbdb5;display:inline-block}.dot.ok{background:#6fd07f}.dot.y{background:#ffd100}
+.head{color:#9a9482;font-size:12px;margin:16px 0 6px 4px}
+.gold{background:#ffd100;color:#1b1500;border:1px solid #ffd100;border-radius:8px;padding:6px 18px;font-size:14px;display:inline-block}
+.soft{background:#24211a;color:#ffd100;border:1px solid #4a4230;border-radius:8px;padding:4px 12px;font-size:13px;display:inline-block}
+.soft.dim{color:#7d786a;border-color:#3a3528}
+.center{text-align:center;padding:70px 0 40px}
+.center .l{font-size:18px;margin-bottom:18px}
+.list{border:1px solid #3a3528;border-radius:10px;overflow:hidden;background:#17150f}
+.r{display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid #2a261d;gap:10px}
+.r:last-child{border-bottom:0}
+.r .n{flex:1}.r .n small{display:block;color:#8a8574;font-size:12px}
+.r .row{color:#9a9482;font-size:13px;width:110px}
+.st{color:#6fd07f;font-size:13px}
+.pulse{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ffd100;animation:p 1.2s infinite;margin-right:8px}
+@keyframes p{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+.bar2{display:flex;align-items:center;justify-content:space-between;background:#201d16;border:1px solid #3a3528;border-radius:10px;padding:10px 12px;margin:10px 0}
+.bar2 .w{color:#cfc9b8}
+.fade{animation:f 2s infinite}@keyframes f{0%,100%{background:#3b3216}50%{background:transparent}}
+.foot{color:#8a8574;font-size:12px;margin:8px 4px 0}
+.grid{background:#17150f;border:1px solid #3a3528;border-radius:10px;padding:6px 10px}
+.g{display:grid;grid-template-columns:150px 30px 1fr 1fr 1fr;gap:6px;align-items:center;padding:4px 0;font-size:12px}
+.g.h{color:#9a9482}
+.dd{border:1px solid #5a2a2a;border-radius:6px;padding:2px 6px;color:#c98;background:#1c1210}
+.dd.b{border-color:#2a3a5a;color:#8ab;background:#10141c}
+.chk{width:14px;height:14px;border:1px solid #6a6350;border-radius:3px;display:inline-block}
+.view{display:none}.view.on{display:block}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<p class="note" id="note"></p>
+<div class="panel" id="panel"></div>
+<script>
+const head=(sub,dot,btn)=>`<div class="back">&lt; Addons</div><div class="hd"><div class="ico">Q</div><div><h1>QuickFoodBar</h1><small><span class="dot ${dot||''}"></span>${sub}</small></div><div class="sp"></div>${btn||""}</div>`;
+const rowR=(n,sub,row,btn)=>`<div class="r"><div class="n">${n}<small>${sub}</small></div><div class="row">${row}</div>${btn}</div>`;
+const V={
+empty:{n:"1. They open the addon. The gold Scan button is at the top right, on the title line, as Find frames is on the home.",h:()=>head("No data","",'<span class="gold">Scan its frames</span>')+`<div class="center"><div class="l">No frames yet</div></div>`},
+scan:{n:"2. They press it. The top button becomes Stop; a pulse and a count sit under the title, then the rows arrive. Only this addon's frames.",h:()=>head("Scanning","y",'<span class="soft dim">Stop</span>')+`
+<div class="bar2"><div class="w"><span class="pulse"></span>Scanning · 3 found</div></div>
+<div class="list">${rowR("QuickFoodBarFrame","Shown","Own row",'<span class="soft">Add</span>')}${rowR("QuickFoodBarButton1","Shown","Own row",'<span class="soft">Add</span>')}${rowR("QuickFoodBarMenu","Hidden","Own row",'<span class="soft">Add</span>')}</div>`},
+watch:{n:"3. Hidden windows: it keeps watching. A row asks them to open its windows; new frames slide in with the gold wash we already have.",h:()=>head("Watching","y",'<span class="soft">Stop</span>')+`
+<div class="bar2"><div class="w"><span class="pulse"></span>Watching · open its windows · 5 found</div></div>
+<div class="list">${rowR("QuickFoodBarFrame","Shown","Own row",'<span class="soft">Add</span>')}${rowR("QuickFoodBarButton1","Shown","Own row",'<span class="soft">Add</span>')}${rowR("QuickFoodBarMenu","Hidden","Own row",'<span class="soft">Add</span>')}
+<div class="r fade"><div class="n">QuickFoodBarOptionsPanel<small>Just arrived</small></div><div class="row">Own row</div><span class="soft">Add</span></div>
+<div class="r fade"><div class="n">QuickFoodBarTooltip<small>Just arrived</small></div><div class="row">Tooltips</div><span class="soft">Add</span></div></div>
+<div class="foot">2 frames skipped: no name</div>
+<div style="margin-top:14px;text-align:right"><span class="gold">Add all 5</span></div>`},
+added:{n:"4. After Add: the page turns into the normal Frames grid, Working. Added by you is said under the name. Scan again, top right, finds what was missed.",h:()=>head("Working · 4 rows · added by you","ok",'<span class="soft">Scan again</span>')+`
+<div class="head">Frames</div><div class="grid"><div class="g h"><span></span><span>Always</span><span>Combat</span><span>Target</span><span>Location</span></div>
+${["QuickFoodBarFrame","QuickFoodBarButton1","QuickFoodBarMenu","QuickFoodBarTooltip"].map(n=>`<div class="g"><span>${n.replace("QuickFoodBar","")}</span><span class="chk"></span><span class="dd">In combat</span><span class="dd b">Enemy target</span><span class="dd b">-</span></div>`).join("")}</div>
+`},
+none:{n:"Edge: the scan finds nothing (not loaded, or it makes no frames we can name). One line and a way out.",h:()=>head("No data","",'<span class="gold">Scan again</span>')+`<div class="center"><div class="l">Found nothing</div><span class="soft">Find frames</span></div>`},
+off:{n:"Edge: the addon is off. No scan possible; the page says so and nothing else.",h:()=>head("Off")+`<div class="center"><div class="l" style="color:#9a9482">Turn it on to scan</div></div>`}
+};
+let cur="empty";
+function go(k){cur=k;draw()}
+function draw(){
+ document.getElementById("bar").innerHTML=Object.keys(V).map(k=>`<button class="${k==cur?'on':''}" onclick="go('${k}')">${k}</button>`).join("");
+ document.getElementById("note").textContent=V[cur].n;
+ document.getElementById("panel").innerHTML=V[cur].h();
+}
+draw();
+</script></body></html>

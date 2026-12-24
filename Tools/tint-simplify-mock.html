@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tint split - mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1a1410;color:#ddd;font:13px/1.35 Verdana,Arial,sans-serif;padding:20px}
+h1{font-size:14px;color:#ffd100;margin:0 0 4px}
+.note{color:#999;font-size:12px;margin-bottom:14px;max-width:900px}
+.win{display:flex;gap:18px;width:1080px;
+background:#0d0b09;border:1px solid #2e261a;border-radius:16px;padding:14px 18px 22px}
+.crumb{color:#ffd100;margin-bottom:12px;display:flex;align-items:center;gap:8px}.crumb span{color:#ddd}
+.sw{display:inline-block;width:34px;height:16px;border-radius:9px;background:#3a9a3a;position:relative}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.sw.off{background:#4a4036}.sw.off:after{right:auto;left:2px}
+.side{flex:0 0 190px;border-right:1px solid #2a2219;padding-right:10px}
+.main{flex:1;min-width:0}
+.side div{padding:5px 8px;border-radius:10px;margin:1px 0;color:#ddd}
+.side .t0{color:#ffd100;font-size:14px}
+.side .t1{padding-left:18px}.side .t1.open,.side .t2.open{color:#ffd100}
+.side .t2{padding-left:30px}.side .t3{padding-left:44px;color:#bbb}
+.nv{cursor:pointer}
+.side .nv.on{background:#241c10;color:#ffd100;border:1px solid #6b5520}
+.card{background:#16120e;border:1px solid #2a2219;border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.card h3{margin:0 0 10px;font-size:13px;color:#ffd100;font-weight:normal;display:flex;justify-content:space-between;align-items:center}
+.bar{height:46px;background:linear-gradient(90deg,#000,#ddd);position:relative;margin:6px 0 10px;border-radius:12px;overflow:hidden}
+.bar b{position:absolute;top:10px;font-weight:normal;background:#000;padding:1px 7px;font-size:12px;border-radius:8px}
+.pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
+.pill{border:1px solid #2e261a;border-radius:16px;padding:3px 9px;background:#0b0907}
+.pill i{display:inline-block;width:14px;height:14px;background:#fff;border:1px solid #555;border-radius:50%;vertical-align:middle;margin-right:5px}
+.pill .y{color:#ffd100}
+.grid{display:grid;gap:8px}
+.looks{grid-template-columns:repeat(7,1fr)}
+.look{border:1px solid #2a2219;border-radius:12px;background:#0b0907;overflow:hidden;font-size:12px}
+.look div{height:30px}.look span{display:block;padding:3px 6px}
+.look.on{border:2px solid #b8962e}
+.look.plus{text-align:center;padding-top:8px;height:58px}
+.row{display:flex;align-items:center;gap:12px;margin:9px 0}
+.row label{width:190px}
+.sl{flex:0 0 280px;height:8px;background:#2a2218;position:relative;border:1px solid #2e261a;border-radius:6px}
+.sl u{position:absolute;left:0;top:0;bottom:0;background:#c9a31a;border-radius:6px}
+.sl em{position:absolute;top:-3px;width:12px;height:12px;margin-left:-6px;background:#ddd;border-radius:6px}
+.val{color:#ffd100;width:70px}
+.btn{border:1px solid #2e261a;border-radius:14px;padding:3px 12px;background:#1a1510;font-size:12px}.btn.on{border-color:#b8962e;background:#241c10}
+.phases{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ph{border:1px solid #2a2219;border-radius:12px;background:#0b0907;padding:8px;font-size:12px}.ph div{height:14px;margin-bottom:6px;border-radius:7px}
+.moods{grid-template-columns:repeat(4,1fr)}
+.mood{border:1px solid #2a2219;border-radius:14px;padding:4px 10px;background:#0b0907;font-size:12px}.mood i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:middle;border-radius:50%}
+.mood.on{border-color:#b8962e}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:inline-block;width:14px;height:14px;border:1px solid #6a5a40;border-radius:5px;vertical-align:middle;margin-right:6px}
+.chk.on{background:#ffd100}
+.hide{display:none}
+summary{cursor:pointer;color:#ffd100;list-style:none;padding:2px 0}
+summary::before{content:"▸ ";color:#888}details[open]>summary::before{content:"▾ "}
+summary::-webkit-details-marker{display:none}
+details.card{padding:10px 16px}
+</style></head><body>
+<h1>Tint split: Time of day, Zones, and a Color tint in Screen Effects</h1>
+<div class="note">Click the three pages. Each page has its own switch and they stack: Zone mood × Time of day × Color tint.</div>
+<div class="win">
+<div class="side">
+ <div class="t0">▾ Cinematic</div>
+ <div class="t1">Interface</div>
+ <div class="t1">Camera</div>
+ <div class="t1 open">▾ Atmosphere</div>
+ <div class="t2 open">▾ Visuals</div>
+ <div class="t3 nv on" data-p="time">Time of day</div>
+ <div class="t3 nv" data-p="zones">Zones</div>
+ <div class="t3">Letterbox</div>
+ <div class="t3">Weather</div>
+ <div class="t3 nv" data-p="fx">Screen Effects</div>
+ <div class="t3">Graphics Boost</div>
+ <div class="t2">Audio</div>
+ <div class="t1">Visions</div>
+ <div class="t1">Help &amp; Community</div>
+ <div class="t1">Dev</div>
+</div>
+<div class="main">
+
+<!-- TIME OF DAY -->
+<div id="p-time">
+ <div class="crumb">Cinematic &gt; Atmosphere &gt; Visuals &gt; <span>Time of day</span> <i class="sw"></i></div>
+ <div class="card">
+  <div class="bar"><b style="left:8px">Without</b><b style="right:8px;color:#ffd100">With tint</b></div>
+  <div class="pills"><span class="pill"><i></i><span class="y">Zone mood</span> No tint (Riverglades)</span> ×
+   <span class="pill"><i></i><span class="y">Time of day</span> Day (08:54)</span> ×
+   <span class="pill"><i style="background:#e8c28a"></i><span class="y">Color tint</span> Warm</span> =
+   <span class="pill"><i></i><span class="y">what you see</span></span></div>
+ </div>
+ <div class="card">
+  <h3>Time of day <span><span class="btn on">Game time</span> <span class="btn">My clock</span></span></h3>
+  <div class="bar" style="height:36px;background:linear-gradient(90deg,#aab4ea 0 25%,#ffc4c4 25% 30%,#fff 33% 72%,#ffc98f 74% 80%,#c49ae0 83% 90%,#aab4ea 92%);margin-bottom:12px"></div>
+  <div class="phases">
+   <div class="ph"><div style="background:#8c9be0"></div>Night<br>65%</div>
+   <div class="ph"><div style="background:#ffc4c4"></div>Dawn<br>100%</div>
+   <div class="ph"><div style="background:#fff"></div>Day<br>100%</div>
+   <div class="ph"><div style="background:#ffc98f"></div>Golden hour<br>100%</div>
+   <div class="ph"><div style="background:#c49ae0"></div>Dusk<br>100%</div>
+  </div>
+ </div>
+ <div class="card">
+  <div class="row" style="margin-top:0"><label>Strength</label><div class="sl"><u style="width:95%"></u><em style="left:95%"></em></div><span class="val">100%</span></div>
+  <details><summary>More</summary>
+  <div class="row"><label>Never darker than</label><div class="sl"><u style="width:4%"></u><em style="left:4%"></em></div><span class="val">Off</span></div>
+  <div class="row"><label>Drift amount</label><div class="sl"><u style="width:55%"></u><em style="left:55%"></em></div><span class="val">+/-8%</span></div>
+  <div class="row"><label>Dim the world map</label><div class="sl"><u style="width:4%"></u><em style="left:4%"></em></div><span class="val">Off</span></div>
+  <div class="row" style="margin-bottom:0"><label><span class="chk"></span>Match the tint</label></div>
+  </details>
+ </div>
+</div>
+
+<!-- ZONES -->
+<div id="p-zones" class="hide">
+ <div class="crumb">Cinematic &gt; Atmosphere &gt; Visuals &gt; <span>Zones</span> <i class="sw"></i></div>
+ <div class="card">
+  <div class="bar"><b style="left:8px">Without</b><b style="right:8px;color:#ffd100">With tint</b></div>
+  <div class="pills"><span class="pill"><i></i><span class="y">Zone mood</span> No tint (Riverglades)</span> ×
+   <span class="pill"><i></i><span class="y">Time of day</span> Day (08:54)</span> ×
+   <span class="pill"><i style="background:#e8c28a"></i><span class="y">Color tint</span> Warm</span> =
+   <span class="pill"><i></i><span class="y">what you see</span></span></div>
+ </div>
+ <div class="card">
+  <div style="display:flex;justify-content:space-between">
+   <div style="display:flex;gap:12px;align-items:center"><div style="width:52px;height:52px;background:#fff;border-radius:14px"></div>
+    <div><div style="color:#ffd100;font-size:16px">Riverglades</div><div style="color:#888">No tint</div></div></div>
+   <div class="btn" style="width:210px;align-self:center">Where you are ▾</div>
+  </div>
+  <div style="margin-top:10px"><span class="btn on">Whole zone</span> <span class="btn">Just Twilight's Shroud</span></div>
+ </div>
+ <div class="card">
+  <h3>Zone mood</h3>
+  <div class="grid moods">
+   <div class="mood"><i style="background:#cfe2ff"></i>Snow</div><div class="mood"><i style="background:#ffd9a8"></i>Desert</div><div class="mood"><i style="background:#ffe8c8"></i>Savanna</div><div class="mood"><i style="background:#cfe8c8"></i>Swamp and jungle</div>
+   <div class="mood"><i style="background:#dfe8b8"></i>Blighted</div><div class="mood"><i style="background:#ffc4a8"></i>Volcanic</div><div class="mood"><i style="background:#eef8e0"></i>Forest</div><div class="mood"><i style="background:#c8c8ee"></i>Dusky</div>
+   <div class="mood"><i style="background:#c8b0a0"></i>Forge</div><div class="mood"><i style="background:#fff0e0"></i>Warm</div><div class="mood"><i style="background:#f0c8b0"></i>Dusty red</div><div class="mood"><i style="background:#c8dcb0"></i>Sickly</div>
+   <div class="mood"><i style="background:#fff"></i>Airy</div><div class="mood"><i style="background:#cfe0ff"></i>Moonlit</div><div class="mood"><i style="background:#b8ccc8"></i>Gloomy</div><div class="mood"><i style="background:#d4c8ff"></i>Twilight</div>
+   <div class="mood"><i style="background:#9c8cf0"></i>Deep twilight</div><div class="mood"><i style="background:#ffd890"></i>Golden</div><div class="mood"><i style="background:#f0c8a8"></i>Autumn</div><div class="mood on"><i style="background:#fff"></i>Summer</div>
+   <div class="mood"><i style="background:#c8ffb0"></i>Fel</div><div class="mood"><i style="background:#a898e0"></i>Void</div>
+  </div>
+  <div style="margin-top:12px"><span class="btn">Built-in mood</span> <span class="btn">No tint here</span> <span class="btn">Any color...</span></div>
+ </div>
+ <details class="card"><summary>More</summary>
+ <div class="cols" style="margin-top:12px">
+  <div class="card"><h3>Strength here</h3><div class="row" style="margin:0"><div class="sl" style="flex:1"><u style="width:95%"></u><em style="left:95%"></em></div><span class="val">100%</span></div></div>
+  <div class="card"><h3>Look here</h3><div class="btn" style="width:100%">Same as everywhere ▾</div></div>
+ </div>
+ <div class="card">
+  <h3>At zone borders</h3>
+  <div class="row" style="margin-top:0"><label>Fade time</label><div class="sl"><u style="width:30%"></u><em style="left:30%"></em></div><span class="val">3.0 sec</span></div>
+  <div class="row"><label>Pause when flying</label><div class="sl"><u style="width:35%"></u><em style="left:35%"></em></div><span class="val">6 sec</span></div>
+  <div class="row" style="margin-bottom:0"><label>Pause on the ground</label><div class="sl"><u style="width:18%"></u><em style="left:18%"></em></div><span class="val">1.5 sec</span></div>
+ </div>
+ <div class="card"><h3>Holidays</h3><div class="row" style="margin:0"><label><span class="chk"></span>Holidays lean the mood</label></div></div>
+ <div class="card"><h3>Places you've changed</h3></div>
+ </details>
+</div>
+
+<!-- SCREEN EFFECTS -->
+<div id="p-fx" class="hide">
+ <div class="crumb">Cinematic &gt; Atmosphere &gt; Visuals &gt; <span>Screen Effects</span></div>
+ <div class="card">
+  <h3>Color tint <i class="sw" id="ctsw"></i></h3>
+  <div class="grid looks" id="cols">
+   <div class="look on" data-c="#e8c28a"><div style="background:linear-gradient(90deg,#4a3320,#e8c28a)"></div><span>Warm</span></div>
+   <div class="look" data-c="#a9d0e8"><div style="background:linear-gradient(90deg,#1b2530,#a9d0e8)"></div><span>Cool</span></div>
+   <div class="look" data-c="#5a6ac0"><div style="background:linear-gradient(90deg,#10142a,#5a6ac0)"></div><span>Night</span></div>
+   <div class="look" data-c="#b078d0"><div style="background:linear-gradient(90deg,#1c1018,#b078d0)"></div><span>Dusk</span></div>
+   <div class="look" data-c="#c9aa6a"><div style="background:linear-gradient(90deg,#2a2010,#c9aa6a)"></div><span>Sepia</span></div>
+   <div class="look" data-c="#fff0d8"><div style="background:linear-gradient(90deg,#3a2c24,#fff0d8)"></div><span>Dreamy</span></div>
+   <div class="look plus"><span>+<br>New tint</span></div>
+  </div>
+  <div class="row" style="margin-bottom:0;margin-top:14px"><label>Strength</label><div class="sl"><u style="width:60%"></u><em style="left:60%"></em></div><span class="val">60%</span></div>
+ </div>
+ <div class="card">
+  <h3>Vignette <i class="sw off"></i></h3>
+ </div>
+</div>
+
+</div></div>
+<script>
+const $$=s=>[...document.querySelectorAll(s)];
+$$('.nv').forEach(n=>n.onclick=()=>{
+ $$('.nv').forEach(x=>x.classList.toggle('on',x==n));
+ ['time','zones','fx'].forEach(k=>document.getElementById('p-'+k).classList.toggle('hide',k!=n.dataset.p));
+});
+$$('#cols .look[data-c]').forEach(l=>l.onclick=()=>{
+ $$('#cols .look').forEach(x=>x.classList.remove('on'));l.classList.add('on');
+});
+</script>
+</body></html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Scripts page: macro and key mock</title>
+<style>
+body{background:#111;color:#ddd;font:14px Arial,sans-serif;margin:20px}
+h1{font-size:16px;color:#fc0;margin:0 0 14px}
+h2{font-size:14px;color:#fff;margin:0 0 8px}
+.wrap{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.opt{width:560px}
+.page{background:#1b1b1b;border:1px solid #444;border-radius:8px;padding:14px 16px}
+.title{color:#fc0;font-size:19px;margin:0 0 12px}
+.row{display:flex;align-items:center;gap:8px;margin:0 0 10px;position:relative}
+.lab{color:#fc0;font-size:13px;width:60px}
+.box{background:#0c0c0c;border:1px solid #555;border-radius:5px;padding:4px 8px;width:200px}
+.btn{background:#2a2a2a;border:1px solid #666;border-radius:5px;padding:4px 10px;color:#eee;font-size:13px}
+.cam{min-width:170px;display:flex;justify-content:space-between}
+.new{border-color:#fc0;color:#fc0}
+.tabs{display:flex;gap:4px;margin:14px 0 0}
+.tab{padding:5px 14px;border:1px solid #555;border-bottom:none;border-radius:6px 6px 0 0;background:#222;color:#aaa}
+.tab.on{background:#2c2c2c;color:#fc0;border-color:#fc0}
+.panel{border:1px solid #555;border-radius:0 6px 6px 6px;padding:10px;background:#242424}
+.step{display:flex;gap:8px;align-items:center;padding:3px 0;color:#ccc}
+.step i{width:18px;height:18px;border-radius:4px;background:#6a5a3a;display:inline-block}
+.tip{position:absolute;top:34px;left:260px;z-index:2;background:#000;border:1px solid #fc0;border-radius:6px;padding:6px 9px;max-width:300px;font-size:12px;color:#fff;box-shadow:0 2px 8px #000}
+.ic{display:inline-block;width:34px;height:34px;border-radius:6px;background:#3a2a5a;border:1px solid #000;vertical-align:middle;margin-right:8px}
+.bar{margin-top:14px;padding:10px;border-radius:8px;background:#161616;border:1px dashed #555;display:flex;gap:6px;align-items:center;color:#888;font-size:12px}
+.slot{width:38px;height:38px;border-radius:6px;background:#222;border:1px solid #444}
+.slot.m{background:#3a2a5a;border-color:#fc0}
+.cap{color:#888;font-size:12px;margin:6px 0 0}
+</style></head><body>
+<h1>Scripts page: macro and key for your own cameras (mock, matches Camera/CameraScriptsPage.lua rows)</h1>
+<div class="wrap">
+
+ <div class="opt">
+  <h2>Option A: a Macro button (recommended first step)</h2>
+  <div class="page">
+   <div class="title">Scripts</div>
+   <div class="row"><span class="lab">Name</span><span class="box">Stargazing</span></div>
+   <div class="row">
+    <span class="btn cam"><span>Stargazing</span><span>&#9662;</span></span>
+    <span class="btn">Copy</span><span class="btn">Delete</span><span class="btn">Share</span><span class="btn">Run</span>
+    <span class="btn new">Macro</span>
+    <div class="tip">Makes a macro for this camera and picks it up: drop it on an action bar.</div>
+   </div>
+   <div class="tabs"><span class="tab on">Script</span><span class="tab">Stop rules</span></div>
+   <div class="panel">
+    <div class="step"><i></i>Zoom to 4</div>
+    <div class="step"><i></i>Tilt up 40</div>
+    <div class="step"><i></i>Wait 20 s</div>
+    <div class="step"><i></i>Put back</div>
+   </div>
+   <div class="bar">Action bar: <span class="slot"></span><span class="slot m"></span><span class="slot"></span> &larr; Stargazing icon, runs it, press again to stop</div>
+  </div>
+ </div>
+
+ <div class="opt">
+  <h2>Option B: Macro button plus a Key slot</h2>
+  <div class="page">
+   <div class="title">Scripts</div>
+   <div class="row"><span class="lab">Name</span><span class="box">Stargazing</span></div>
+   <div class="row"><span class="lab">Key</span><span class="btn cam" style="min-width:200px"><span>Script key 2</span><span>&#9662;</span></span>
+    <span style="color:#888;font-size:12px">None, 1 to 5</span></div>
+   <div class="row">
+    <span class="btn cam"><span>Stargazing</span><span>&#9662;</span></span>
+    <span class="btn">Copy</span><span class="btn">Delete</span><span class="btn">Share</span><span class="btn">Run</span>
+    <span class="btn new">Macro</span>
+   </div>
+   <div class="tabs"><span class="tab on">Script</span><span class="tab">Stop rules</span></div>
+   <div class="panel">
+    <div class="step"><i></i>Zoom to 4</div>
+    <div class="step"><i></i>Tilt up 40</div>
+    <div class="step"><i></i>Wait 20 s</div>
+    <div class="step"><i></i>Put back</div>
+   </div>
+   <div class="bar">Key Bindings &gt; Cinematic &gt; Scripts: <b style="color:#ddd">Script key 1</b> &middot; <b style="color:#fc0">Script key 2</b> (Stargazing) &middot; Script key 3...5</div>
+  </div>
+  <div class="cap">The Key row picks which of five fixed game bindings plays this camera. Two cameras on one slot: the later pick takes it.</div>
+ </div>
+
+</div>
+</body></html>

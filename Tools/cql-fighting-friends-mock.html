@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Friendly players in combat: the row and its CQL rule (mock)</title>
+<meta name="claude:search" content="Mock of a game UI addon's Nameplates grid with a new row, Friendly players in combat, its Show in rule editor in CQL, and a live scene where friendly players fight and their plates show. Two views: the row with a CQL rule (planned) and a CQL word (the other way).">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9b9684;--line:#3d3826;--ok:#6fd38a;--warn:#f0a93b;--txt:#e9e2c8;--bad:#e5645a}
+*{box-sizing:border-box}
+body{background:radial-gradient(1200px 500px at 50% -100px,#2a2412 0,#0b0c0f 70%) fixed;color:var(--txt);font:14px "Friz Quadrata TT",Georgia,"Segoe UI",serif;margin:0;padding:22px 16px 40px}
+.win{max-width:980px;margin:0 auto;background:linear-gradient(#1b1a12,#121109);border:1px solid #5a4b1c;border-radius:10px;padding:18px 20px 24px;box-shadow:0 20px 60px #000b}
+.crumb{color:var(--dim);font-size:12px}.crumb b{color:var(--gold);font-weight:normal}
+.views{display:flex;gap:6px;margin:12px 0}
+.views button{font:12px system-ui,sans-serif;background:#15140e;color:#bdb79d;border:1px solid var(--line);border-radius:14px;padding:4px 14px;cursor:pointer}
+.views button.cur{color:#1a1500;background:var(--gold);border-color:var(--gold)}
+.scene{position:relative;height:200px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(180deg,#3a5a7a 0,#6c8b9a 40%,#4c6a45 40%,#2e4a2a 75%,#22351f 100%)}
+.p{position:absolute;bottom:34px;width:70px;text-align:center;font:11px system-ui,sans-serif;cursor:pointer;user-select:none}
+.p .body{width:22px;height:46px;margin:2px auto 0;border-radius:11px 11px 4px 4px;background:#2b3a55;border:1px solid #0006}
+.p .plate{height:30px;opacity:0;transition:opacity .5s;color:#fff;text-shadow:0 1px 2px #000}
+.p .bar{height:6px;margin:2px 8px 0;background:#2a2a2a;border:1px solid #000;border-radius:2px;overflow:hidden}
+.p .bar i{display:block;height:100%;width:78%;background:#3c8be0}
+.p.fight .plate{opacity:1}.p.fight .body{box-shadow:0 0 14px 2px #ff6a3d99}
+.p.group .plate{opacity:0}
+.tip{position:absolute;left:10px;top:8px;font:12px system-ui,sans-serif;color:#fff;background:#0009;padding:3px 9px;border-radius:6px}
+.tip b{color:var(--gold);font-weight:normal}
+.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;margin-top:14px}
+@media(max-width:800px){.cols{grid-template-columns:1fr}}
+.card{background:#1f1d14;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card h4{margin:0 0 8px;color:var(--gold);font-weight:normal;font-size:13px}
+.row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:13px;border:1px solid transparent}
+.row.new{background:#2c2512;border-color:#6b5a1e}
+.row .nm{flex:1}.row .st{font:11px system-ui,sans-serif;color:var(--dim)}
+.sw{width:30px;height:16px;border-radius:8px;background:#3a3a3a;position:relative;flex:none;border:1px solid #555}
+.sw.on{background:#2e6b3e;border-color:#4a9a5e}.sw:after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#ddd}.sw.on:after{left:auto;right:2px;background:#d8f5de}
+.btn{font:11px system-ui,sans-serif;color:#bdb79d;background:#15140e;border:1px solid var(--line);border-radius:5px;padding:2px 8px}
+.ed{background:#14130c;border:1px solid #6b5a1e;border-radius:8px;padding:10px 12px}
+.ed .top{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+.cql{background:#2c2512;color:var(--gold);border:1px solid #6b5a1e;border-radius:4px;padding:0 6px;font:11px system-ui,sans-serif}
+.rule{display:block;width:100%;margin:8px 0 6px;background:#0c0b07;color:#f3ecd2;border:1px solid var(--line);border-radius:5px;padding:7px 9px;font:13px Consolas,monospace}
+.rule.bad{border-color:var(--bad)}
+.msg{font:12px system-ui,sans-serif;min-height:18px}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px;font:11px system-ui,sans-serif}
+.dot{padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--dim)}
+.dot.t{color:#10200f;background:var(--ok);border-color:var(--ok)}
+.dot.new{outline:1px dashed var(--gold)}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.presets button{font:11px system-ui,sans-serif;background:#15140e;color:#bdb79d;border:1px solid var(--line);border-radius:12px;padding:2px 10px;cursor:pointer}
+.note{font:12px system-ui,sans-serif;color:var(--dim);margin-top:10px;line-height:1.5}
+.note b{color:var(--warn);font-weight:normal}
+.hide{display:none}
+</style></head><body>
+<div class="win">
+<div class="crumb"><b>Style</b> › Nameplates › Friendly › the new row · Show in</div>
+<div class="views">
+  <button id="v1" class="cur">A: a row (planned)</button>
+  <button id="v2">B: a CQL word (why not)</button>
+</div>
+
+<div class="scene" id="scene">
+  <div class="tip" id="tip"></div>
+  <div class="p" style="left:8%" data-n="Aldric"><div class="plate">Aldric<div class="bar"><i></i></div></div><div class="body"></div></div>
+  <div class="p" style="left:26%" data-n="Mira"><div class="plate">Mira<div class="bar"><i></i></div></div><div class="body"></div></div>
+  <div class="p" style="left:44%" data-n="Tobin"><div class="plate">Tobin<div class="bar"><i></i></div></div><div class="body"></div></div>
+  <div class="p" style="left:62%" data-n="Sera"><div class="plate">Sera<div class="bar"><i></i></div></div><div class="body"></div></div>
+  <div class="p" style="left:80%" data-n="Joss"><div class="plate">Joss<div class="bar"><i></i></div></div><div class="body"></div></div>
+</div>
+<div class="note">Click a player to start or stop their fight. The place switch is the CQL rule's: change the rule below and watch who shows.</div>
+
+<div class="cols">
+  <div class="card" id="gridCard">
+    <h4>Nameplates · Friendly</h4>
+    <div class="row"><span class="nm">Friendly players</span><span class="st">hidden in CineMode</span><span class="sw"></span></div>
+    <div class="row"><span class="nm">Friendly players' minions</span><span class="st">hidden</span><span class="sw"></span></div>
+    <div class="row"><span class="nm">Group members</span><span class="st">off</span><span class="sw"></span></div>
+    <div class="row"><span class="nm">Recent allies</span><span class="st">off</span><span class="sw"></span></div>
+    <div class="row new" id="newRow"><span class="nm">Friendly players in combat</span><span class="st" id="rowSt">rule: world</span><span class="btn">Edit rule</span><span class="sw on" id="rowSw"></span></div>
+  </div>
+
+  <div class="ed">
+    <div class="top"><span class="cql" title="Cinematic Query Language">CQL</span><span>Rule: Friendly players in combat</span></div>
+    <input class="rule" id="rule" value="world" spellcheck="false">
+    <div class="msg ok" id="msg"></div>
+    <div class="dots" id="dots"></div>
+    <div class="presets" id="presets"></div>
+    <div class="note" id="edNote"></div>
+  </div>
+</div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+var view=1, place="world";
+var WORDS_A=["always","never","combat","world","city","bg","dungeon","raid","group","camera","moving","mounted","flagged"];
+var WORDS_B=WORDS_A.concat(["theircombat"]);
+var places={world:"the open world",city:"Stormwind",dungeon:"a dungeon"};
+function words(){return view==1?WORDS_A:WORDS_B}
+function facts(p,fighting){
+  return {always:1,never:0,combat:0,world:place=="world",city:place=="city",bg:0,dungeon:place=="dungeon",raid:0,group:0,camera:0,moving:0,mounted:0,flagged:0,theircombat:fighting}
+}
+function compile(t){
+  var ws=t.match(/[A-Za-z_]+/g)||[];
+  for(var i=0;i<ws.length;i++){var w=ws[i].toLowerCase();if(["and","or","not"].indexOf(w)<0&&words().indexOf(w)<0)return {err:'"'+ws[i]+'" is not a CQL word'+(w=="player"||w=="theirs"?' (see the note: this is the question rudy asked)':'')}}
+  var js=t.replace(/[A-Za-z_]+/g,function(w){var l=w.toLowerCase();return l=="and"?"&&":l=="or"?"||":l=="not"?"!":"F."+l});
+  try{var f=new Function("F","return !!("+js+")");f({});return {fn:f}}catch(e){return {err:"can't read that rule"}}
+}
+function update(){
+  var t=$("rule").value, c=compile(t);
+  $("rule").className="rule"+(c.err?" bad":"");
+  $("msg").className="msg "+(c.err?"bad":"ok");
+  $("msg").textContent=c.err||("Right now: "+(c.fn(facts(place,view==2))?"true":"false")+" ("+places[place]+")");
+  $("rowSt").textContent="rule: "+t;
+  var shown=0;
+  document.querySelectorAll(".p").forEach(function(p){
+    var fight=p.classList.contains("fight");
+    var show=!c.err&&fight&&c.fn(facts(place,fight));
+    // view A: the row only covers fighting players, so the rule is the place; view B: the rule is asked per kind
+    if(view==2&&!c.err){
+      var any=false;document.querySelectorAll(".p.fight").forEach(function(){any=true});
+      show=c.fn(facts(place,any));
+      // B shows EVERY friendly plate when any one fights: the kind has one answer
+      p.querySelector(".plate").style.opacity=show?1:0;
+      if(show)shown++;return;
+    }
+    p.querySelector(".plate").style.opacity=show?1:0;
+    if(show)shown++;
+  });
+  $("tip").innerHTML=view==1?"Place: <b>"+places[place]+"</b> · plates up: <b>"+shown+"</b>":"Place: <b>"+places[place]+"</b> · plates up: <b>"+shown+"</b> (a kind has one answer)";
+  var d="";words().forEach(function(w){
+    var on=facts(place,view==2&&document.querySelector(".p.fight"))[w];
+    d+='<span class="dot'+(on?" t":"")+(w=="theircombat"?" new":"")+'">'+w+'</span>';
+  });
+  $("dots").innerHTML=d;
+}
+function presets(){
+  var l=view==1?[["world","world"],["not city","not city"],["world and not mounted","world and not mounted"],["always","always"]]
+              :[["theircombat and world","theircombat and world"],["theircombat","theircombat"]];
+  $("presets").innerHTML=l.map(function(x){return '<button data-r="'+x[0]+'">'+x[1]+'</button>'}).join("");
+  document.querySelectorAll("#presets button").forEach(function(b){b.onclick=function(){$("rule").value=b.dataset.r;update()}});
+}
+function setView(v){
+  view=v;$("v1").className=v==1?"cur":"";$("v2").className=v==2?"cur":"";
+  $("newRow").querySelector(".nm").textContent=v==1?"Friendly players in combat":"Friendly players";
+  $("rule").value=v==1?"world":"theircombat and world";
+  $("edNote").innerHTML=v==1
+    ?"<b>A:</b> the row itself covers only friendly players who are fighting (their own <i>UnitAffectingCombat</i>), one call each. The CQL rule says <i>where</i> the row is on, the same as any Show in. <i>combat</i> would still mean your own fight."
+    :"<b>B:</b> <i>theircombat</i> would be one yes/no for the whole kind, because a plate kind has one answer a frame. One fighting player makes every friendly player's plate show. A per-plate word needs the per-plate pass A already has.";
+  presets();update();
+}
+document.querySelectorAll(".p").forEach(function(p){p.onclick=function(){p.classList.toggle("fight");update()}});
+$("rule").oninput=update;$("v1").onclick=function(){setView(1)};$("v2").onclick=function(){setView(2)};
+$("scene").addEventListener("dblclick",function(){place=place=="world"?"city":place=="city"?"dungeon":"world";update()});
+document.querySelector(".p[data-n=Mira]").classList.add("fight");
+var sel=document.createElement("div");sel.className="views";sel.innerHTML='<span style="color:#9b9684;font:12px system-ui;align-self:center">Place:</span><button data-p="world" class="cur">open world</button><button data-p="city">city</button><button data-p="dungeon">dungeon</button>';
+$("scene").parentNode.insertBefore(sel,$("scene"));
+sel.querySelectorAll("button").forEach(function(b){b.onclick=function(){place=b.dataset.p;sel.querySelectorAll("button").forEach(function(x){x.className=""});b.className="cur";update()}});
+setView(1);
+</script>
+</body></html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Follow Turns tab mock (simple)</title>
+<meta name="claude:search" content="Simple mock of a Follow Turns tab on a game addon's Camera Controls page: one switch, a live top-down preview and one Slower to Faster slider.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9a9a;--panel:#1c1b19;--line:#4a4a46}
+*{box-sizing:border-box}
+body{background:#0c0d10;color:#ddd;font:14px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.win{max-width:640px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px 22px}
+.crumb{color:var(--dim);font-size:12px;display:flex;align-items:center;gap:8px}
+.crumb b{color:var(--gold);font-weight:normal}
+.sw{width:34px;height:16px;border-radius:9px;background:#444;position:relative;display:inline-block;cursor:pointer;flex:none}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#bbb;transition:.15s}
+.sw.on{background:#6b5a1e}.sw.on:after{left:20px;background:var(--gold)}
+.pills{display:flex;gap:6px;margin:12px 0 16px}
+.pills.sub{margin:6px 0 10px}.pill{cursor:pointer;padding:4px 14px;border-radius:14px;border:1px solid var(--line);color:var(--dim);font-size:12px}
+.pill.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+h2{color:var(--gold);font-weight:normal;font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+canvas{width:100%;height:220px;border-radius:10px;background:linear-gradient(#27382f,#16211b 60%,#0e1511);display:block;border:1px solid var(--line)}
+.keys{display:flex;gap:8px;align-items:center;justify-content:center;margin:10px 0 4px}
+.btn{border:1px solid #666;border-radius:8px;background:#14130f;color:#cfcfcf;font-size:12px;padding:5px 14px;cursor:pointer;user-select:none}
+.btn:hover,.btn.hold{border-color:var(--gold);color:var(--gold)}
+.row{display:flex;align-items:center;gap:14px;margin-top:18px;font-size:13px}
+.row input{flex:1;accent-color:#c9a227}
+.row span{color:var(--dim);font-size:12px;width:50px}
+.row span:last-child{text-align:right}
+.row span.sw{width:34px;height:16px}
+.grey{opacity:.4;pointer-events:none}
+.grp{border:1px solid var(--line);border-radius:10px;margin-top:14px;overflow:hidden}
+.grp .row{margin:0;padding:10px 14px;border-top:1px solid #34322d}
+.grp .row:first-child{border-top:0}
+.grp .row label{width:150px;flex:none}
+.grp .row .lab2{flex:1}
+.gt{color:var(--dim);font-size:11px;margin:16px 0 -8px 4px;text-transform:uppercase;letter-spacing:.05em}
+.tk{display:inline-block;width:14px;height:14px;border:1px solid #777;border-radius:3px;background:#0d0d0d;position:relative;cursor:pointer;flex:none}
+.tk.on:after{content:"";position:absolute;inset:3px;border-radius:1px;background:var(--gold)}
+.lbl{font-size:12px;color:#d8d8d8;margin-left:-6px;margin-right:6px}
+.dd{border:1px solid #666;border-radius:6px;background:#14130f;padding:3px 10px;font-size:12px;min-width:90px;display:inline-flex;justify-content:space-between;gap:8px;color:#d8d8d8;width:auto!important}
+.dd b{font-weight:normal;color:var(--dim)}
+.row .btn{width:auto;white-space:nowrap;text-align:center}
+.row .cql,.row .cql span,.row .cqltag{width:auto;text-align:left;font-size:12px}
+.cql{display:inline-flex;white-space:nowrap;align-items:center;gap:8px;border:1px solid #6b5a1e;border-radius:6px;background:#14130f;padding:3px 10px;font-size:12px}
+.cqltag{color:var(--gold);font-size:10px;border:1px solid #6b5a1e;border-radius:3px;padding:0 4px}
+#bind.wait{border-color:var(--gold);color:var(--gold)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1a1916;border:1px solid #6b5a1e;color:var(--gold);padding:6px 16px;border-radius:14px;font-size:12px;opacity:0;transition:.25s;pointer-events:none}
+.toast.show{opacity:1}
+.row .val{width:64px;text-align:right;color:var(--dim);font-size:12px}
+.foot{margin-top:16px;font-size:11px;color:var(--dim)}
+</style></head><body>
+<div class="win">
+ <div class="crumb"><b>Cinematic</b> &gt; Camera &gt; Controls <span class="sw on"></span></div>
+ <div class="pills"><span class="pill">Turning</span><span class="pill">Sway</span><span class="pill">Mouse</span><span class="pill">Wheel</span><span class="pill cur">Follow</span></div>
+
+ <h2>Follow Turns <span class="sw on" id="master" title="The camera holds still while you turn, then glides back behind you."></span></h2>
+ <canvas id="cv" width="600" height="220"></canvas>
+ <div class="keys"><span class="btn" id="kl">◀ Turn</span><span class="btn" id="kr">Turn ▶</span></div>
+
+ <div id="body">
+  <div class="gt">Show in</div>
+  <div class="grp">
+   <div class="row"><i class="tk on" data-w="always"></i><span class="lbl">Always</span>
+    <span class="cql"><span class="cqltag" title="Cinematic Query Language">CQL</span><span><span style="color:#fff">Auto-run Cam</span> <span style="color:#bbb">or</span> <span style="color:#fff">RP Walk Cam</span></span></span>
+    <span class="btn" style="margin-left:auto">Edit</span></div>
+  </div>
+  <div class="gt">Glide back</div>
+  <div class="pills sub"><span class="pill cur" id="t-run">Auto-run</span><span class="pill" id="t-walk">RP Walk</span></div>
+  <div class="grp">
+   <div class="row"><label>Wait</label><input type="range" id="delay" min="0" max="3" step="0.1" value="0.5"><span class="val" id="delayv"></span></div>
+   <div class="row"><label>Speed</label><span>Slower</span><input type="range" id="speed" min="-5" max="5" step="1" value="0"><span>Faster</span></div>
+   <div class="row"><span class="lab2">Quicker after a big turn</span><span class="sw on" id="corners"></span></div>
+   <div class="row"><span class="lab2">Quicker while steering a lot</span><span class="sw on" id="steer"></span></div>
+  </div>
+  <div class="gt">Key</div>
+  <div class="grp">
+   <div class="row"><span class="lab2">Toggle Follow Turns</span><span class="btn" id="bind">Not bound</span><span class="btn" id="unbind" style="display:none">Clear</span></div>
+  </div>
+ </div>
+
+ <div class="foot">Mock. One Show in row (CQL), Glide back per camera (Auto-run fast, RP Walk slow; click the pills, the picture follows the one shown), one key. Click Not bound, press a key, then press it again to toggle the page. Hover the switch for its tip.</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const cv=document.getElementById("cv"),g=cv.getContext("2d"),el=id=>document.getElementById(id);
+const TAB={run:{delay:0.5,speed:0,corners:true,steer:true},walk:{delay:1.5,speed:-2,corners:false,steer:true}};let cur="run";
+function show(t){cur=t;["run","walk"].forEach(k=>el("t-"+k).classList.toggle("cur",k===t));const T=TAB[t];
+ el("delay").value=T.delay;el("speed").value=T.speed;["corners","steer"].forEach(k=>el(k).classList.toggle("on",T[k]))}
+el("t-run").onclick=()=>show("run");el("t-walk").onclick=()=>show("walk");
+el("delay").oninput=()=>TAB[cur].delay=+el("delay").value;el("speed").oninput=()=>TAB[cur].speed=+el("speed").value;
+let on=true,face=-90,cam=-90,turning=0,lastTurn=-9,spd=0;const t0=performance.now(),now=()=>(performance.now()-t0)/1000;
+["corners","steer"].forEach(k=>el(k).onclick=()=>{TAB[cur][k]=!TAB[cur][k];el(k).classList.toggle("on",TAB[cur][k])});
+document.querySelectorAll("[data-w]").forEach(c=>c.onclick=()=>c.classList.toggle("on"));
+const flip=()=>{on=!on;el("master").classList.toggle("on",on);el("body").classList.toggle("grey",!on)};
+el("master").onclick=flip;
+let bound=null,waiting=false;
+const say=t=>{const e=el("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1200)};
+el("bind").onclick=()=>{waiting=true;el("bind").textContent="Press a key...";el("bind").classList.add("wait")};
+el("unbind").onclick=()=>{bound=null;el("bind").textContent="Not bound";el("unbind").style.display="none"};
+addEventListener("keydown",e=>{if(waiting){e.preventDefault();waiting=false;bound=e.code;el("bind").classList.remove("wait");el("bind").textContent=e.key.length===1?e.key.toUpperCase():e.key;el("unbind").style.display="";return}
+ if(bound&&e.code===bound){flip();say("Follow Turns "+(on?"on":"off"))}});
+const key=(id,d)=>{const b=el(id),dn=()=>{turning=d;b.classList.add("hold")},up=()=>{turning=0;b.classList.remove("hold");lastTurn=now()};
+ b.onmousedown=dn;b.onmouseup=up;b.onmouseleave=()=>{if(turning===d)up()}};key("kl",-1);key("kr",1);
+let last=now();
+function step(){const t=now(),dt=Math.min(.05,t-last);last=t;
+ const k=Math.pow(1.25,+el("speed").value),delay=+el("delay").value,soft=1.1/k,top=60*k;
+ el("delayv").textContent=delay.toFixed(1)+" sec";
+ const big=TAB[cur].corners&&Math.abs(((face-cam+540)%360)-180)>15?1.6:1;
+ if(turning){face+=turning*120*dt;lastTurn=t;if(!on)cam=face}
+ else if(on&&t-lastTurn>=delay){let off=((face-cam+540)%360)-180;
+  const want=Math.min(top*big,Math.abs(off)/soft*big)*Math.sign(off);spd+=(want-spd)*Math.min(1,dt*6);cam+=spd*dt;if(Math.abs(off)<.5){cam=face;spd=0}}
+ else if(!on)cam=face;
+ draw();requestAnimationFrame(step)}
+function draw(){const W=cv.width,H=cv.height,cx=W/2,cy=H/2,R=70;g.clearRect(0,0,W,H);
+ const rad=a=>a*Math.PI/180,pt=(a,r)=>[cx+Math.cos(rad(a))*r,cy+Math.sin(rad(a))*r];
+ g.strokeStyle="rgba(255,255,255,.08)";g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();
+ const [bx,by]=pt(face+180,R);g.fillStyle="#555";g.beginPath();g.arc(bx,by,4,0,7);g.fill();
+ const [px,py]=pt(cam+180,R);g.strokeStyle="#6fd3ff";g.lineWidth=2;g.beginPath();g.moveTo(px,py);g.lineTo(cx,cy);g.stroke();
+ g.fillStyle="#6fd3ff";g.beginPath();g.arc(px,py,8,0,7);g.fill();
+ g.save();g.translate(cx,cy);g.rotate(rad(face));g.fillStyle="#ffd100";g.beginPath();g.moveTo(18,0);g.lineTo(-12,-12);g.lineTo(-12,12);g.closePath();g.fill();g.restore()}
+requestAnimationFrame(step);
+</script></body></html>

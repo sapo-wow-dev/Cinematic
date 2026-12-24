@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Auto Cams page mock</title>
+<style>
+body{background:#111;color:#ddd;font:14px Arial,sans-serif;margin:20px}
+h1{font-size:16px;color:#fc0;margin:0 0 4px}
+.note{color:#999;margin-bottom:16px;max-width:900px}
+.wrap{display:flex;gap:24px;flex-wrap:wrap}
+.opt{width:520px}
+.opt>h2{font-size:14px;color:#fff;margin:0 0 8px}
+.pair{display:flex;flex-direction:column;gap:14px}
+.page{background:#1b1b1b;border:1px solid #444;padding:14px 16px}
+.tag{color:#888;font-size:11px;margin:0 0 4px}
+.title{color:#fc0;font-size:19px;margin:0 0 12px}
+.head{color:#fc0;display:flex;align-items:center;gap:8px;margin:14px 0 8px}
+.head:after{content:"";flex:1;height:1px;background:rgba(255,210,0,.25)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
+.row{display:flex;align-items:center;gap:8px;height:24px}
+.ic{width:22px;height:22px;background:#6a5a3a;border:1px solid #000;flex:none}
+.nm{flex:1}
+.sw{width:38px;height:18px;border-radius:9px;background:#2d8a4a;position:relative;flex:none}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#eee}
+.nu{color:#e0654a;font-size:12px}
+.new{color:#fff}
+.box{border:1px solid #555;padding:6px 8px;margin-top:2px}
+.empty{color:#888;font-style:italic}
+.new-tag{background:#fc0;color:#000;font-size:10px;padding:1px 5px;margin-left:6px}
+</style></head><body>
+<h1>Auto Cams page: the cameras plus Scenes, Triggers, Scripts</h1>
+<div class="note">Left in each option: the new <b>Auto Cams</b> page (same in both). Right: what <b>Camera &gt; General</b> shows. Pick the General that you want.</div>
+
+<div class="wrap">
+ <div class="opt">
+  <h2>New Auto Cams page (both options)</h2>
+  <div class="page">
+   <div class="title">Auto Cams</div>
+   <div class="head">Automatic cameras</div>
+   <div class="grid">
+    <div class="row"><span class="ic"></span><span class="nm">AFK camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Vista camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Fish camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Cozy camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Tele camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Flight camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">RP walk camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Auto-run camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Death camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Quest camera</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Chat camera</span><span class="sw"></span></div>
+   </div>
+   <div class="head">Your cams</div>
+   <div class="grid">
+    <div class="row"><span class="ic"></span><span class="nm">Slow orbit</span><span class="nu">Not used</span></div>
+    <div class="row"><span class="ic" style="background:#3a9a3a"></span><span class="new">+ New camera</span></div>
+   </div>
+   <div class="head">Scenes, triggers and scripts <span class="new-tag">moved here</span></div>
+   <div class="box">
+    <div class="row"><span class="ic"></span><span class="nm">Scenes</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Triggers</span><span class="sw"></span></div>
+    <div class="row"><span class="ic"></span><span class="nm">Scripts</span><span class="sw"></span></div>
+   </div>
+  </div>
+ </div>
+
+ <div class="pair">
+  <div class="opt">
+   <h2>Option A: General = Special Cams only (recommended)</h2>
+   <div class="page">
+    <div class="title">General</div>
+    <div class="head">Special Cams</div>
+    <div class="grid">
+     <div class="row"><span class="ic" style="background:#3a6a9a"></span><span class="nm">Skyriding Cam</span><span class="sw"></span></div>
+     <div class="row"><span class="ic" style="background:#3a6a9a"></span><span class="nm">Shoulder Cam</span><span class="sw"></span></div>
+    </div>
+   </div>
+  </div>
+  <div class="opt">
+   <h2>Option B: General as today (cameras shown on both pages)</h2>
+   <div class="page">
+    <div class="title">General</div>
+    <div class="head">Special Cams</div>
+    <div class="grid">
+     <div class="row"><span class="ic" style="background:#3a6a9a"></span><span class="nm">Skyriding Cam</span><span class="sw"></span></div>
+     <div class="row"><span class="ic" style="background:#3a6a9a"></span><span class="nm">Shoulder Cam</span><span class="sw"></span></div>
+    </div>
+    <div class="head">Automatic cameras</div>
+    <div class="empty">same 11 rows as Auto Cams</div>
+    <div class="head">Your cams</div>
+    <div class="empty">Slow orbit, + New camera</div>
+   </div>
+  </div>
+ </div>
+</div>
+</body></html>

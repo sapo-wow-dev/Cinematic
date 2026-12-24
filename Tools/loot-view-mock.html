@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Gains cards, look C</title>
+<style>
+body{margin:0;background:#0d0d10;color:#e8e2d4;font:14px/1.4 "Segoe UI",sans-serif;padding:18px}
+h1{font-size:18px;margin:0 0 14px}
+h2{font-size:14px;margin:16px 0 2px;color:#ffd36a}
+p{margin:0 0 6px;color:#a9a49a;font-size:12.5px}
+.scene{position:relative;width:900px;max-width:100%;aspect-ratio:16/8;overflow:hidden;border-radius:6px;
+ background:linear-gradient(#33465c 0%,#8a7a68 50%,#3d4a2c 51%,#1d2416 100%)}
+.scene:before{content:"";position:absolute;left:0;right:0;bottom:49%;height:22%;background:#2b3140;
+ clip-path:polygon(0 100%,0 60%,14% 20%,26% 70%,41% 5%,58% 75%,72% 30%,86% 65%,100% 35%,100% 100%)}
+.hero{position:absolute;left:48%;bottom:30%;width:4%;height:24%;background:#14110f;border-radius:45% 45% 8px 8px}
+.lb{position:absolute;left:0;right:0;bottom:0;height:12%;background:#000}
+.cards{position:absolute;display:flex;gap:6px;bottom:2.2%}
+.c{background:#000b;border:1px solid #ffffff1f;border-radius:4px;padding:3px 10px;text-align:center;min-width:52px;white-space:nowrap}
+.c b{display:block;font:15px Georgia,serif;font-weight:normal}
+.c small{display:block;font-size:9px;letter-spacing:2px;color:#98938a;text-transform:uppercase}
+.gold{color:#ffd36a}.rep{color:#7fc4ff}.skill{color:#b9a2ff}.green{color:#1eff00}.white{color:#fff}
+.drop{position:absolute;bottom:14.5%;border-color:#1eff0088}
+.ui{position:absolute;bottom:0;background:#2a2620;border:1px solid #6b5f48;color:#8d826a;font-size:10px;display:flex;align-items:center;justify-content:center}
+</style></head><body>
+<h1>Gains as small cards along the bottom</h1>
+
+<h2>1. CineMode, action bars hidden</h2>
+<p>The middle is free, so the cards sit there, in the bottom letterbox bar.</p>
+<div class="scene"><div class="hero"></div><div class="lb"></div>
+<div class="cards" style="left:50%;transform:translateX(-50%)">
+<div class="c gold"><small>Money</small><b>1g 12s</b></div>
+<div class="c white"><small>Items</small><b>23</b></div>
+<div class="c rep"><small>Stormwind</small><b>+450</b></div>
+<div class="c skill"><small>Skinning</small><b>+11</b></div>
+</div></div>
+
+<h2>2. Default action bars showing</h2>
+<p>The cards move to the right of the bars, above the menu and bags, clear of chat on the left.</p>
+<div class="scene"><div class="hero"></div>
+<div class="ui" style="left:1%;bottom:4%;width:24%;height:22%">chat</div>
+<div class="ui" style="left:30%;width:40%;height:16%">action bars</div>
+<div class="ui" style="right:1%;width:22%;height:9%">menu and bags</div>
+<div class="cards" style="right:1%;bottom:11%;display:grid;grid-template-columns:auto auto">
+<div class="c gold"><small>Money</small><b>1g 12s</b></div>
+<div class="c white"><small>Items</small><b>23</b></div>
+<div class="c rep"><small>Stormwind</small><b>+450</b></div>
+<div class="c skill"><small>Skinning</small><b>+11</b></div>
+</div></div>
+
+<h2>3. When something drops</h2>
+<p>A card for the item pops up over the Items card for a few seconds, then folds into the count.</p>
+<div class="scene"><div class="hero"></div><div class="lb"></div>
+<div class="c drop green" style="left:41%"><small>Found</small><b>Wolfhide Gloves</b></div>
+<div class="cards" style="left:50%;transform:translateX(-50%)">
+<div class="c gold"><small>Money</small><b>1g 12s</b></div>
+<div class="c white"><small>Items</small><b>24</b></div>
+<div class="c rep"><small>Stormwind</small><b>+450</b></div>
+<div class="c skill"><small>Skinning</small><b>+11</b></div>
+</div></div>
+</body></html>

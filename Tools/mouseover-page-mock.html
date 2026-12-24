@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Mouseover page mock</title>
+<meta name="claude:search" content="Interactive mock of a redesigned Mouseover settings page for a game UI addon: a live preview scene where hovering a frame shows which frames come up, group cards with On/Off switches and expandable details, and a strip for frames in no group. Dark game-menu look. Also called a settings page mockup or UI redesign comparison.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9a9a;--panel:#1c1b19;--line:#4a4a46;--card:#232220;--red:#c0553a}
+*{box-sizing:border-box}
+body{background:#0c0d10;color:#ddd;font:14px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.win{max-width:860px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px 20px}
+.crumb{color:var(--dim);font-size:12px;display:flex;align-items:center;gap:8px}
+.crumb b{color:var(--gold);font-weight:normal}
+.sw{width:34px;height:16px;border-radius:9px;background:#444;position:relative;display:inline-block;cursor:pointer;flex:none}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#bbb;transition:.15s}
+.sw.on{background:#6b5a1e}.sw.on:after{left:20px;background:var(--gold)}
+.pills{display:flex;gap:6px;margin:12px 0 14px}
+.pill{padding:4px 14px;border-radius:14px;border:1px solid var(--line);color:var(--dim);font-size:12px}
+.pill.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+/* stage */
+.stage{border:1px solid var(--line);border-radius:10px;background:#101312;padding:10px;position:relative}
+.stagehd{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:12px;margin-bottom:8px}
+.stagehd b{color:var(--gold);font-weight:normal}
+.scene{position:relative;height:250px;border-radius:8px;overflow:hidden;background:linear-gradient(#27382f,#16211b 60%,#0e1511)}
+.fr{position:absolute;border:1px solid #8a7a3a;background:rgba(40,36,24,.85);border-radius:4px;color:#e6d9a3;font-size:11px;display:flex;align-items:center;justify-content:center;text-align:center;opacity:.14;transition:opacity .25s,outline-color .15s;cursor:default}
+.fr.up{opacity:1}
+.fr.lit{outline:2px solid var(--gold);outline-offset:1px;opacity:1}
+.fr.mouse{outline:2px solid #6fd3ff;outline-offset:1px}
+.fr.blocked{outline:2px dashed var(--red);outline-offset:1px;opacity:.5}
+.cursor{position:absolute;pointer-events:none;font-size:16px;transition:left .12s,top .12s;z-index:5;left:6px;top:6px;display:none}
+.say{margin-top:8px;min-height:38px;font-size:13px;line-height:1.4;color:#d8d8d8}
+.say em{color:var(--gold);font-style:normal}.say .no{color:#e58b72}
+.legend{display:flex;gap:14px;font-size:11px;color:var(--dim);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+/* sections */
+h3{color:var(--gold);font-size:13px;font-weight:normal;margin:20px 0 8px;display:flex;align-items:center;gap:10px}
+h3 small{color:var(--dim);font-size:11px}
+.hold{display:flex;align-items:center;gap:12px;color:#d8d8d8;font-size:13px}
+.hold input{flex:1;max-width:260px;accent-color:#c9a227}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:6px;overflow:hidden}
+.grp.off{opacity:.62}
+.grp.hl{border-color:var(--gold)}
+.gh{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer}
+.ic{width:26px;height:26px;border-radius:6px;background:#3a3220;border:1px solid #6b5a1e;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:12px;flex:none}
+.grp.off .ic{filter:grayscale(1)}
+.nm{color:var(--gold);width:130px;flex:none}
+.chips{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.chip{font-size:11px;border:1px solid #55503a;border-radius:10px;padding:1px 8px;color:#cdbf86;background:#2a2820}
+.when{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:10px;padding:2px 9px;flex:none}
+.state{font-size:11px;width:30px;text-align:right;color:var(--dim);flex:none}
+.arrow{color:var(--dim);width:12px;flex:none;transition:.15s}
+.grp.open .arrow{transform:rotate(90deg)}
+.gd{display:none;padding:2px 12px 12px 46px;border-top:1px solid #34322d;font-size:12px;color:#cfcfcf}
+.grp.open .gd{display:block}
+.note{color:#e58b72;font-size:12px;margin:8px 0 0 0}
+.rowd{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.btn{border:1px solid #666;border-radius:4px;background:#14130f;color:#cfcfcf;font-size:11px;padding:2px 10px;cursor:pointer}
+.btn.danger{color:#e58b72;border-color:#6b3a2e}
+.own{background:var(--card);border:1px dashed #55503a;border-radius:8px;padding:10px;font-size:12px;color:var(--dim)}
+.own .chips{margin-top:6px}
+.add{margin-top:8px}
+.showin{margin-top:10px;overflow-x:auto}.sih{color:var(--gold);font-size:12px;margin-bottom:4px}.sih small{color:var(--dim);margin-left:8px}
+.showin table{border-collapse:collapse;font-size:11px}.showin th{color:var(--dim);font-weight:normal;padding:2px 8px;text-align:center;max-width:70px}
+.showin td{padding:3px 8px;text-align:center;border-top:1px solid #34322d;color:#cfcfcf}.showin td:first-child{text-align:left;color:var(--gold)}
+.srow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #34322d}
+.nm2{color:var(--gold);width:110px;flex:none;font-size:12px}
+.lbl{font-size:12px;margin-left:-4px}
+.dd2{border:1px solid #666;border-radius:4px;background:#14130f;padding:3px 8px;font-size:11px;min-width:110px;display:inline-flex;justify-content:space-between;gap:8px;cursor:pointer;color:#d8d8d8}
+.dd2 b{font-weight:normal;color:var(--dim)}
+.ed{min-width:64px;text-align:center}
+.cql{display:inline-flex;align-items:center;gap:8px;border:1px solid #6b5a1e;border-radius:4px;background:#14130f;padding:3px 8px;font-size:12px;flex:1;min-width:200px}
+.cqltag{color:var(--gold);font-size:10px;border:1px solid #6b5a1e;border-radius:3px;padding:0 4px}
+.live{width:9px;height:9px;border-radius:50%;background:#444;display:inline-block;flex:none}.live.on{background:#5fd35f}
+.pop{position:absolute;background:#1a1916;border:1px solid #6b6a60;border-radius:4px;padding:4px;z-index:20;font-size:12px;min-width:150px}
+.pop div{padding:4px 8px;cursor:pointer;display:flex;align-items:center;gap:8px}.pop div:hover{background:#2e2b22}
+.tk{display:inline-block;width:14px;height:14px;border:1px solid #777;background:#0d0d0d;position:relative;cursor:pointer}
+.tk.on:after{content:"";position:absolute;inset:3px;background:var(--gold)}
+</style></head><body>
+<div class="win">
+ <div class="crumb"><b>Cinematic</b> &gt; Interface &gt; Info &gt; Mouseover <span class="sw on" id="master" title="Turns this page on or off, all its tabs"></span></div>
+ <div class="pills"><span class="pill cur">Hover Groups</span><span class="pill">Tooltips</span><span class="pill">Style</span><span class="pill">Cursor</span></div>
+
+ <div class="stage">
+  <div class="stagehd"><span><b>Try it:</b> point at a frame, or at a group below</span><span id="pageNote"></span></div>
+  <div class="scene" id="scene"><span class="cursor" id="cur">🖱</span></div>
+  <div class="say" id="say"></div>
+  <div class="legend">
+   <span><i style="background:#6fd3ff"></i>under the mouse</span>
+   <span><i style="background:var(--gold)"></i>comes up with it</span>
+   <span><i style="background:transparent;border:1px dashed var(--red)"></i>group Off: the mouse brings nothing</span>
+   <span><i style="background:#3a3a3a"></i>faded</span>
+  </div>
+ </div>
+
+ <h3>Groups <small>Frames in a group come up together when you point at any of them.</small></h3>
+ <div id="groups"></div>
+ <div class="add"><span class="btn">New group</span></div>
+
+ <h3>On their own <small>In no group: each comes up only when you point at it.</small></h3>
+ <div class="own" id="own"></div>
+
+ <h3>Stays after mouseover <small>The default for every group. A group can set its own.</small></h3>
+ <div class="hold"><input type="range" min="0" max="10" value="3" id="hold"><span id="holdv">3 sec</span></div>
+</div>
+
+<script>
+const FR={
+ bars:{n:"Action bars",x:20,y:196,w:300,h:40},side:{n:"Side bars",x:556,y:60,w:36,h:120},
+ player:{n:"Player",x:14,y:12,w:96,h:40},target:{n:"Target",x:120,y:12,w:96,h:40},
+ mini:{n:"Minimap",x:470,y:12,w:70,h:70},buffs:{n:"Buffs",x:300,y:12,w:150,h:26},
+ quests:{n:"Quest tracker",x:370,y:92,w:130,h:84},chat:{n:"Chat",x:14,y:92,w:170,h:92},
+ cds:{n:"Cooldowns",x:230,y:92,w:110,h:34},raid:{n:"Raid frames",x:20,y:60,w:0,h:0}
+};
+delete FR.raid;
+let groups=[
+ {id:"a",name:"Action bars",ic:"A",members:["bars","side"],always:true,set:new Set(),cql:false,off:false},
+ {id:"p",name:"Player",ic:"P",members:["player"],always:true,set:new Set(),cql:false,off:false},
+ {id:"m",name:"Minimap",ic:"M",members:["mini","buffs"],always:true,set:new Set(),cql:false,off:false},
+ {id:"q",name:"Quest tracker",ic:"Q",members:["quests"],always:true,set:new Set(),cql:false,off:true},
+ {id:"c",name:"Chat",ic:"C",members:["chat"],always:true,set:new Set(),cql:false,off:false}
+];
+const FIGHTS=[["combat","In combat"],["enemy","Tar enemy"],["friendly","Tar friendly"]];
+const PLACES=[["bg","BGs & arenas"],["world","Open world"],["city","Cities"],["group","Grouped"],["inst","Instances"]];
+const WORDS={combat:"in combat",enemy:"target is enemy",friendly:"target is friendly",bg:"bgs",world:"open world",city:"cities",group:"grouped",inst:"instances"};
+const CQLCOL={and:"#fff",or:"#fff",not:"#fff"};
+function ruleOf(g){const w=[...FIGHTS,...PLACES].filter(x=>g.set.has(x[0])).map(x=>WORDS[x[0]]);if(g.always)return w.length?"always or "+w.join(" or "):"always";return w.length?w.join(" or "):"never"}
+function colored(t){return t.replace(/\b(always|never)\b/g,'<span style="color:#ffd100">$1</span>').replace(/\b(or|and|not)\b/g,'<span style="color:#bbb">$1</span>').replace(/(in combat|target is enemy|target is friendly)/g,'<span style="color:#f08a6a">$1</span>').replace(/(bgs|open world|cities|grouped|instances)/g,'<span style="color:#7fc7ff">$1</span>')}
+function sum(g,list,none){const n=list.filter(x=>g.set.has(x[0])).map(x=>x[1]);return n.length?n.join(", "):none}
+function showRow(g){
+ const live=g.always||[...g.set].length>0;
+ const body=g.cql?`<span class="cql"><span class="cqltag" title="Cinematic Query Language">CQL</span><span class="rt" data-rt>${colored(g.rule||ruleOf(g))}</span></span>`
+  :`<i class="tk ${g.always?"on":""}" data-always title="Always"></i><span class="lbl">Always</span>
+    <span class="dd2" data-menu="f">${sum(g,FIGHTS,"Fights")}<b>▾</b></span><span class="dd2" data-menu="p">${sum(g,PLACES,"Places")}<b>▾</b></span>`;
+ return `<div class="srow"><span class="nm2">${g.name}</span>${body}<span class="btn ed" data-edit title="${g.cql?"Puts the rule's words back in the dropdowns.":"Opens the rule editor for more options than the dropdowns have."}">${g.cql?"Dropdowns":"Edit"}</span><span class="live ${live?"on":""}" title="What it gives where you are now"></span></div>`}
+function wireShow(d,g){
+ const a=d.querySelector("[data-always]");if(a)a.onclick=e=>{e.stopPropagation();g.always=!g.always;render();open[g.id]=1;render()};
+ d.querySelectorAll("[data-menu]").forEach(m=>m.onclick=e=>{e.stopPropagation();pop(m,m.dataset.menu==="f"?FIGHTS:PLACES,g)});
+ const ed=d.querySelector("[data-edit]");if(ed)ed.onclick=e=>{e.stopPropagation();g.cql=!g.cql;g.rule=g.cql?ruleOf(g):null;render()};
+}
+function pop(anchor,list,g){
+ document.querySelectorAll(".pop").forEach(x=>x.remove());
+ const p=document.createElement("div");p.className="pop";const r=anchor.getBoundingClientRect();
+ p.style.left=r.left+scrollX+"px";p.style.top=r.bottom+scrollY+2+"px";
+ list.forEach(([k,l])=>{const i=document.createElement("div");i.innerHTML=`<i class="tk ${g.set.has(k)?"on":""}"></i> ${l}`;
+  i.onclick=e=>{e.stopPropagation();g.set.has(k)?g.set.delete(k):g.set.add(k);p.remove();render()};p.appendChild(i)});
+ document.body.appendChild(p);setTimeout(()=>document.addEventListener("click",()=>p.remove(),{once:true}),0)}
+let pageOn=true,mouse=null,hlGroup=null,open={};
+const scene=document.getElementById("scene"),say=document.getElementById("say");
+for(const k in FR){const f=FR[k],d=document.createElement("div");d.className="fr";d.id="f-"+k;
+ Object.assign(d.style,{left:f.x+"px",top:f.y+"px",width:f.w+"px",height:f.h+"px"});d.textContent=f.n;
+ d.onmouseenter=()=>{mouse=k;draw()};d.onmouseleave=()=>{mouse=null;draw()};scene.appendChild(d)}
+const gOf=k=>groups.filter(g=>g.members.includes(k));
+function up(){ // what the mouse brings up, by the new rule
+ const s=new Set(),res={blocked:false,why:""};
+ if(!pageOn||!mouse)return{s,res};
+ const gs=gOf(mouse);
+ if(gs.length===0){s.add(mouse);res.why="alone";return{s,res}}
+ const on=gs.filter(g=>!g.off);
+ if(on.length===0){res.blocked=true;res.why="off";return{s,res}}
+ on.forEach(g=>g.members.forEach(m=>s.add(m)));res.why="group";res.groups=on;return{s,res};
+}
+function draw(){
+ const {s,res}=up();
+ for(const k in FR){const e=document.getElementById("f-"+k);
+  const inHl=hlGroup&&groups.find(g=>g.id===hlGroup).members.includes(k);
+  e.className="fr"+(s.has(k)?" up":"")+(k===mouse?" mouse":"")+(inHl?" lit":"")+(res.blocked&&k===mouse?" blocked":"")}
+ if(!pageOn)say.innerHTML='<span class="no">Mouseover is off.</span> Pointing at anything brings nothing up. Every frame follows its own Show in row.';
+ else if(!mouse&&!hlGroup)say.innerHTML='Point at a frame to see what comes up with it.';
+ else if(!mouse&&hlGroup){const g=groups.find(x=>x.id===hlGroup);say.innerHTML=g.off?`<em>${g.name}</em> is Off: pointing at its frames brings nothing up.`:`<em>${g.name}</em>: pointing at any of these brings all of them up.`}
+ else if(res.why==="alone")say.innerHTML=`<em>${FR[mouse].n}</em> is in no group, so it comes up on its own.`;
+ else if(res.why==="off")say.innerHTML=`<em>${FR[mouse].n}</em> is only in groups that are Off (${gOf(mouse).map(g=>g.name).join(", ")}). <span class="no">The mouse brings nothing up.</span> Turn the group on to get it back.`;
+ else say.innerHTML=`Pointing at <em>${FR[mouse].n}</em> brings up ${[...s].map(k=>FR[k].n).join(", ")} (group ${res.groups.map(g=>g.name).join(", ")}).`;
+ document.getElementById("pageNote").textContent=pageOn?"":"Page off";
+ document.getElementById("master").className="sw"+(pageOn?" on":"");
+}
+function render(){
+ const el=document.getElementById("groups");el.innerHTML="";
+ groups.forEach(g=>{
+  const d=document.createElement("div");d.className="grp"+(g.off?" off":"")+(open[g.id]?" open":"")+(hlGroup===g.id?" hl":"");
+  d.innerHTML=`<div class="gh"><span class="arrow">▶</span><span class="ic">${g.ic}</span><span class="nm">${g.name}</span>
+   <span class="chips">${g.members.map(m=>`<span class="chip">${FR[m].n}</span>`).join("")}</span>
+   <span class="sw ${g.off?"":"on"}" data-sw></span><span class="state">${g.off?"Off":"On"}</span></div>
+   <div class="gd">${g.off?`<div class="note">Off: pointing at ${g.members.map(m=>FR[m].n).join(" or ")} brings nothing up. Frames in other groups that are On still work.</div>`:""}
+   <div class="showin"><div class="sih">Show in <small>where this group works</small></div>${showRow(g)}</div>
+   <div class="rowd">Stays after mouseover <input type="range" min="0" max="10" value="3" style="accent-color:#c9a227"> <span>Default (3 sec)</span></div>
+   <div class="rowd">Also comes up for <span class="chip">Chat message</span><span class="chip">New buff</span><span class="chip">Quest update</span></div>
+   <div class="rowd"><span class="btn">Edit frames</span><span class="btn danger">Delete group</span><span style="color:#9a9a9a">Its frames then come up on their own.</span></div></div>`;
+  wireShow(d,g);
+  d.querySelector(".gh").onclick=e=>{if(e.target.dataset.sw!==undefined){g.off=!g.off;render();draw();return}open[g.id]=!open[g.id];render()};
+  d.onmouseenter=()=>{hlGroup=g.id;d.classList.add("hl");draw()};d.onmouseleave=()=>{hlGroup=null;d.classList.remove("hl");draw()};
+  el.appendChild(d)});
+ const own=Object.keys(FR).filter(k=>gOf(k).length===0);
+ document.getElementById("own").innerHTML=own.length?`Pointing at one of these brings up only itself.<div class="chips">${own.map(k=>`<span class="chip">${FR[k].n}</span>`).join("")}</div>`:"Every frame is in a group.";
+}
+document.getElementById("master").onclick=()=>{pageOn=!pageOn;draw()};
+document.getElementById("hold").oninput=e=>document.getElementById("holdv").textContent=e.target.value+" sec";
+render();draw();
+</script></body></html>

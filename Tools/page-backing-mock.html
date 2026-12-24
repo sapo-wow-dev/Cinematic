@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Page backing mock</title>
+<style>
+body{margin:0;background:#111;color:#ddd;font:13px Arial,sans-serif;padding:16px}
+h2{color:#ffd100;font-size:15px;margin:0 0 4px}
+p.n{margin:0 0 10px;color:#999;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(420px,1fr));gap:18px}
+.opt{border:1px solid #333;padding:8px;background:#1b1b1b}
+/* stand-in for the busy world behind the window */
+.win{position:relative;height:300px;overflow:hidden;
+ background:
+  repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 46px),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.35) 0 2px,transparent 2px 70px),
+  radial-gradient(circle at 30% 40%,#8a7a5a,#4a3f2c 70%);
+}
+.win::before{content:"";position:absolute;inset:0;background:rgba(10,8,6,.55)} /* the game's 80% window */
+.page{position:absolute;inset:14px}
+.bc{color:#ffd100;font-size:12px;border-bottom:1px solid #6a5a2a;padding-bottom:6px;margin-bottom:8px}
+.title{color:#ffd100;font-size:17px;margin:2px 0 10px}
+.rows{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;padding:10px}
+.r{display:flex;justify-content:space-between;align-items:center;color:#ffd100;font-size:13px}
+.r i{display:inline-block;width:14px;height:14px;background:#7a5a2a;margin-right:6px;vertical-align:middle}
+.t{width:36px;height:16px;border-radius:9px;background:#2fa24a;position:relative}
+.t.off{background:#2a2a2e}
+.t::after{content:"";position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#e8e8e8}
+.t.off::after{right:auto;left:2px;background:#777}
+/* variants */
+.a .rows{background:rgba(0,0,0,0)}
+.b .rows{background:rgba(31,31,33,.9);border:1px solid #6b6b6b}
+.c .rows{background:rgba(31,31,33,.7);border:1px solid #6b6b6b}
+.d .rows{background:rgba(31,31,33,.5);border:1px solid #6b6b6b}
+.e .rows{background:rgba(31,31,33,.9);border:1px solid #6b6b6b;border-radius:6px}
+.f .rows{background:rgba(31,31,33,.9);border:1px solid rgba(255,209,0,.35);border-radius:6px}
+</style></head><body>
+<div class="grid">
+<script>
+const V=[
+ ['a','Now','No panel.'],
+ ['b','B: exactly the Unit frames panel','Same fill (0.12, 0.12, 0.13 at 90%) and gray edge, square corners. Matches your second screenshot.'],
+ ['c','C: same color, 70%','A little more of the world shows.'],
+ ['d','D: same color, 50%','Most see-through that still helps.'],
+ ['e','E: same, rounded corners','Matches the Style pages\' rounded look.'],
+ ['f','F: same, rounded, gold edge','Soft gold edge like the picked tab.']
+];
+const rows=[['Unit Frames',1],['Personal Resources',1],['Party & Raid',1],['Action Bars',1],['Gamepad Frames',1],['Buffs & Debuffs',1],['Cooldown Manager',1],['Swing Timer',1],['Combat Text',0]];
+for(const [k,t,n] of V){
+ document.write(`<div class="opt ${k}"><h2>${t}</h2><p class="n">${n}</p><div class="win"><div class="page"><div class="bc">Cinematic &gt; Interface &gt; Combat</div><div class="title">Combat</div><div class="rows">`+
+ rows.map(r=>`<div class="r"><span><i></i>${r[0]}</span><span class="t ${r[1]?'':'off'}"></span></div>`).join('')+`</div></div></div></div>`);
+}
+</script>
+</div></body></html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Follow Turns anywhere: menu mock</title>
+<meta name="claude:search" content="Mock of a Follow Turns page for a game addon's Camera Controls: a live theater preview, a segmented Auto-run, RP Walk and Anywhere picker, and a Show in row for each.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#8f8f8a;--ink:#e9e7e1;--panel:#1b1a18;--card:#232220;--card2:#2a2927;--line:#3a3935;--hair:#34332f;--blue:#6fb4e8;--red:#e07b6e;--green:#5fcf6a}
+*{box-sizing:border-box}
+body{background:#0c0d10;color:var(--ink);font:14px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.win{width:640px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px 20px}
+.crumb{color:var(--dim);font-size:12px;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.crumb b{color:var(--gold);font-weight:normal}
+.sw{width:36px;height:18px;border-radius:9px;background:#45443f;position:relative;display:inline-block;cursor:pointer;flex:none;transition:.15s}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#cfcfca;transition:.15s}
+.sw.on{background:#3f8f4b}.sw.on:after{left:20px;background:#fff}
+.seg{display:flex;background:#141311;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg>span{flex:1;text-align:center;padding:6px 10px;border-radius:8px;color:var(--dim);font-size:13px;cursor:pointer;position:relative;user-select:none}
+.seg>span.cur{background:#37352f;color:var(--gold);box-shadow:0 1px 0 rgba(255,255,255,.05) inset}
+.seg>span i{display:none;position:absolute;right:9px;top:50%;margin-top:-3px;width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.seg>span.live i{display:block}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.top h2{margin:0;font-weight:normal;font-size:19px;color:#fff}
+.stage{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(#263a30,#16221b 62%,#0e1511)}
+canvas{display:block;width:100%;height:170px}
+.chip{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:7px;font-size:12px;color:#e8e8e3;background:rgba(10,12,10,.55);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:3px 10px 3px 8px;backdrop-filter:blur(4px)}
+.chip i{width:7px;height:7px;border-radius:50%;background:#666}.chip.live i{background:var(--green);box-shadow:0 0 6px var(--green)}
+.keys{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.btn{border:1px solid #6a6962;border-radius:8px;background:rgba(20,19,15,.8);color:#d4d3cd;font-size:12px;padding:4px 12px;cursor:pointer;user-select:none}
+.btn:hover,.btn.hold{border-color:var(--gold);color:var(--gold)}
+.try{position:absolute;left:10px;bottom:10px;width:250px;background:rgba(10,12,10,.55)}
+.try>span{padding:3px 6px;font-size:12px}
+.gap{height:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cap{color:var(--dim);font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 6px 6px}
+.srow{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--hair);min-height:42px}
+.srow:first-child{border-top:0}#showrow{gap:8px;padding:9px 10px}
+.srow .nm{width:78px;color:var(--ink);font-size:13px}
+.srow .nm.wide{width:auto;flex:1}
+.dot{width:7px;height:7px;border-radius:50%;background:#555;flex:none}.dot.on{background:var(--green)}
+.col{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.colh{font-size:10px;letter-spacing:.04em}
+.tk{display:inline-block;width:16px;height:16px;border:1px solid #84837b;border-radius:5px;background:#0d0d0c;position:relative;cursor:pointer}
+.tk.on:after{content:"";position:absolute;inset:3px;border-radius:2px;background:var(--gold)}
+.dd{border:1px solid #5b5a54;border-radius:7px;background:#141311;padding:3px 9px;font-size:12px;width:72px;display:flex;justify-content:space-between;color:#cfcfca}
+.dd.red{border-color:#6a3f39;color:var(--red)}.dd.blue{border-color:#36566f;color:var(--blue)}
+.off .dd{opacity:.45}
+.pen{border:1px solid #6a6962;border-radius:7px;width:26px;height:24px;display:grid;place-items:center;color:#cfcfca;cursor:pointer;margin-left:auto}
+.sl{display:flex;align-items:center;gap:12px;flex:1}
+.sl input{flex:1;accent-color:#d9b023}
+.sl .end{color:var(--dim);font-size:11px;width:44px}.sl .end.r{text-align:right}
+.val{color:var(--gold);font-size:12px;min-width:62px;text-align:right}
+.grey{opacity:.4;pointer-events:none}
+.pane{display:none}.pane.cur{display:block}
+.cql{display:inline-flex;align-items:center;gap:8px;border:1px solid #6b5a1e;border-radius:7px;background:#141311;padding:3px 10px;font-size:12px;color:#bbb;white-space:nowrap}.cql b{font-weight:normal;color:#fff}.cqltag{color:var(--gold);font-size:10px;border:1px solid #6b5a1e;border-radius:4px;padding:0 4px}.ruled .cql{opacity:.35}.chip.cam i{background:var(--gold)}.tip{margin:14px 6px 0;color:var(--dim);font-size:11px}
+</style></head><body>
+<div class="win">
+ <div class="crumb"><b>Cinematic</b> &gt; Camera &gt; Controls</div>
+ <div class="seg" style="margin-bottom:14px"><span>Turning</span><span>Sway</span><span>Mouse</span><span>Wheel</span><span class="cur">Follow</span></div>
+
+ <div class="top"><h2>Follow Turns</h2><span class="sw on" id="master" title="The camera holds still while you turn with a key, then glides back behind you."></span></div>
+
+ <div class="stage">
+  <canvas id="cv" width="1200" height="340"></canvas>
+  <div class="chip" id="chip"><i></i><span id="chipt">Idle</span></div>
+  <div class="seg try" id="try"><span class="cur" data-m="foot">On foot</span><span data-m="run">Auto-run</span><span data-m="walk">RP Walk</span></div>
+  <div class="keys"><span class="btn" id="kl">◀ Turn</span><span class="btn" id="kr">Turn ▶</span></div>
+ </div>
+
+ <div id="body">
+  <div class="cap">Show in</div>
+  <div class="card" id="showcard">
+   <div class="srow" id="showrow">
+    <i class="dot on" id="sdot"></i><span class="nm" style="width:auto;white-space:nowrap">Follow Turns</span>
+        <div class="col" style="margin-left:auto"><span class="colh" style="color:var(--gold)">Always</span><i class="tk" id="always"></i></div>
+    <div class="col"><span class="colh" style="color:var(--red)">Combat</span><span class="dd red"><span>-</span><b>▾</b></span></div>
+    <div class="col"><span class="colh" style="color:var(--blue)">Location</span><span class="dd blue"><span>-</span><b>▾</b></span></div>
+    <span class="pen" title="Edit the rule">✎</span>
+   </div>
+  </div>
+
+  <div class="cap">Glide back</div>
+  <div class="card" id="glide">
+   <div class="srow"><span class="nm">Wait</span><div class="sl"><span class="end">Sooner</span><input type="range" id="delay" min="-5" max="5" step="1"><span class="end r">Later</span></div><span class="val" id="delayv"></span></div>
+   <div class="srow"><span class="nm">Speed</span><div class="sl"><span class="end">Slower</span><input type="range" id="speed" min="-5" max="5" step="1"><span class="end r">Faster</span></div><span class="val" id="speedv"></span></div>
+   <div class="srow"><span class="nm wide">Quicker after a big turn</span><span class="sw" id="corners"></span></div>
+   <div class="srow"><span class="nm wide">Quicker while steering a lot</span><span class="sw" id="steer"></span></div>
+  </div>
+ </div>
+</div>
+<script>
+const el=id=>document.getElementById(id),cv=el("cv"),g=cv.getContext("2d");
+const S={always:false,delay:0,speed:0,corners:false,steer:true};
+let mode="foot",on=true;
+// Follows when the master is on and the Show in row says yes: Always, or its rule (Auto-run Cam or RP Walk Cam).
+const follows=()=>on&&S.always&&mode==="foot"; // (the two cameras follow their own turns: this is for every other moment)
+function paint(){
+ el("always").classList.toggle("on",S.always);el("showrow").classList.toggle("off",S.always);
+ el("sdot").classList.toggle("on",on&&S.always);
+ el("delay").value=S.delay;el("speed").value=S.speed;["corners","steer"].forEach(k=>el(k).classList.toggle("on",S[k]));
+ const f=follows();el("chip").classList.toggle("live",f);
+ el("chipt").textContent=!on?"Off":mode==="run"?"Auto-run Cam in charge":mode==="walk"?"RP Walk Cam in charge":f?"Following":"Idle";
+ el("chip").classList.toggle("cam",on&&mode!=="foot");
+ el("body").classList.toggle("grey",!on)}
+document.querySelectorAll("#try span").forEach(s=>s.onclick=()=>{mode=s.dataset.m;document.querySelectorAll("#try span").forEach(x=>x.classList.toggle("cur",x===s));paint()});
+el("always").onclick=()=>{S.always=!S.always;paint()};
+el("delay").oninput=()=>{S.delay=+el("delay").value};el("speed").oninput=()=>{S.speed=+el("speed").value};
+["corners","steer"].forEach(k=>el(k).onclick=()=>{S[k]=!S[k];paint()});
+let face=-90,cam=-90,turning=0,lastTurn=-9,spd=0;const t0=performance.now(),now=()=>(performance.now()-t0)/1000;
+const key=(id,d)=>{const b=el(id),dn=()=>{turning=d;b.classList.add("hold")},up=()=>{turning=0;b.classList.remove("hold");lastTurn=now()};b.onmousedown=dn;b.onmouseup=up;b.onmouseleave=()=>{if(turning===d)up()}};key("kl",-1);key("kr",1);
+let last=now();
+function step(){const t=now(),dt=Math.min(.05,t-last);last=t;
+ const f=follows(),wait=Math.max(0,1*Math.pow(1.4,S.delay));
+ if(turning){face+=turning*120*dt;lastTurn=t;if(!f)cam=face}
+ else if(f){const k=Math.pow(1.25,S.speed),soft=1.1/k,top=60*k;
+  if(t-lastTurn>=wait){let off=((face-cam+540)%360)-180;const big=S.corners&&Math.abs(off)>15?1.6:1;
+   const want=Math.min(top*big,Math.abs(off)/soft*big)*Math.sign(off);spd+=(want-spd)*Math.min(1,dt*6);cam+=spd*dt;if(Math.abs(off)<.5){cam=face;spd=0}}}
+ else cam=face;
+ const d=S.delay;el("delayv").textContent=d===0?"Default":(d>0?"+":"")+d;
+ const s=S.speed;el("speedv").textContent=s===0?"Default":(s>0?"+":"")+s;
+ draw();requestAnimationFrame(step)}
+el("master").onclick=()=>{on=!on;el("master").classList.toggle("on",on);paint()};
+function draw(){const W=cv.width,H=cv.height,cx=W/2,cy=H/2+6,R=96;g.clearRect(0,0,W,H);
+ const rad=a=>a*Math.PI/180,pt=(a,r)=>[cx+Math.cos(rad(a))*r,cy+Math.sin(rad(a))*r];
+ g.strokeStyle="rgba(255,255,255,.09)";g.lineWidth=2;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();
+ const [bx,by]=pt(face+180,R);g.fillStyle="#5d6a62";g.beginPath();g.arc(bx,by,6,0,7);g.fill();
+ const [px,py]=pt(cam+180,R);g.strokeStyle="#6fd3ff";g.lineWidth=3;g.beginPath();g.moveTo(px,py);g.lineTo(cx,cy);g.stroke();
+ g.fillStyle="#6fd3ff";g.beginPath();g.arc(px,py,11,0,7);g.fill();
+ g.save();g.translate(cx,cy);g.rotate(rad(face));g.fillStyle="#ffd100";g.beginPath();g.moveTo(24,0);g.lineTo(-16,-16);g.lineTo(-16,16);g.closePath();g.fill();g.restore()}
+paint();requestAnimationFrame(step);
+</script></body></html>

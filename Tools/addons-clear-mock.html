@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Addon page: clear found rows (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15130f;color:#e8e4d8;font:14px/1.3 "Friz Quadrata TT",Georgia,serif;padding:20px}
+.bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+.bar button.on{background:#3b3216;color:#ffd100;border-color:#ffd100}
+.note{color:#9a9482;font-size:12px;margin:0 0 10px;max-width:640px}
+.panel{width:640px;background:#1b1914;border:1px solid #3a3528;border-radius:10px;padding:18px 20px 22px;min-height:420px}
+.back{display:inline-block;background:#24211a;border:1px solid #4a4230;border-radius:8px;padding:4px 14px;color:#ffd100;font-size:13px;margin-bottom:10px}
+.hd{display:flex;gap:12px;align-items:center;margin-bottom:6px}.hd .sp{flex:1}
+.ico{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:20px;background:#b03030;flex:none}
+.hd h1{font-size:22px;font-weight:normal;color:#ffd100;margin:0}
+.hd small{color:#8a8574;font-size:12px;display:flex;align-items:center;gap:6px;margin-top:3px}
+.dot{width:8px;height:8px;border-radius:50%;background:#bdbdb5;display:inline-block}
+.fh{display:flex;align-items:center;justify-content:space-between;margin:16px 0 6px 4px;color:#9a9482;font-size:12px}
+.fh .btns{display:flex;gap:6px}
+.gold{background:#ffd100;color:#1b1500;border:1px solid #ffd100;border-radius:8px;padding:3px 12px;font-size:13px}
+.soft{background:#24211a;color:#ffd100;border:1px solid #4a4230;border-radius:8px;padding:3px 12px;font-size:13px;display:inline-block}
+.x{background:#24211a;color:#cfc9b8;border:1px solid #4a4230;border-radius:8px;width:24px;height:22px;display:inline-grid;place-items:center;font-size:13px}
+.card{display:flex;align-items:center;gap:8px;background:#201d16;border-radius:10px;padding:8px 12px;margin-bottom:6px;border:1px solid transparent}
+.card.hot{background:#2a2412;border-color:#5a4c1a}
+.card .n{flex:1}.card .n small{display:block;color:#8a8574;font-size:12px}
+.center{text-align:center;padding:70px 0 30px}.center .l{font-size:18px;margin-bottom:14px}
+.link{color:#8a8574;font-size:12px;text-decoration:underline;margin-top:10px;display:inline-block}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<p class="note" id="note"></p>
+<div class="panel" id="panel"></div>
+<script>
+const head=(sub)=>`<div class="back">&lt; Addons</div><div class="hd"><div class="ico">G</div><div><h1>GatherMate2</h1><small><span class="dot"></span>No data</small></div><div class="sp"></div><span class="soft" style="padding:5px 18px">Scan again</span></div>`;
+const row=(n,hot,x)=>`<div class="card ${hot?'hot':''}"><div class="n">${n}<small>Own row</small></div><span class="soft">Add</span>${x===false?'':'<span class="x">X</span>'}</div>`;
+const names=[1,2,3,4].map(i=>"AceGUI30DropDownItem"+i);
+const V={
+found:{n:"1. The Found list. Clear sits beside Add all on the heading; each row has an X at its end, as the added rows do. Add all stays the one gold button.",
+ h:()=>head()+`<div class="fh"><span>Found</span><span class="btns"><span class="soft">Clear</span><span class="gold">Add all</span></span></div>`+names.map(n=>row(n)).join("")},
+hover:{n:"2. Mouse on a row: it lights and its frame is outlined on screen (as now). The X dismisses just that one.",
+ h:()=>head()+`<div class="fh"><span>Found</span><span class="btns"><span class="soft">Clear</span><span class="gold">Add all</span></span></div>`+row(names[0])+row(names[1],true)+row(names[2])+row(names[3])},
+one:{n:"3. After an X on one row: it goes, the rest stay; the heading keeps both buttons while two or more wait.",
+ h:()=>head()+`<div class="fh"><span>Found</span><span class="btns"><span class="soft">Clear</span><span class="gold">Add all</span></span></div>`+[names[0],names[2],names[3]].map(n=>row(n)).join("")},
+cleared:{n:"4. After Clear: nothing waits. Scan again will not bring those back. A quiet link takes them back if it was a mistake.",
+ h:()=>head()+`<div class="center"><div class="l">Nothing waiting</div><span class="link">Show 4 cleared</span></div>`}
+};
+let cur="found";
+function go(k){cur=k;draw()}
+function draw(){
+ document.getElementById("bar").innerHTML=Object.keys(V).map(k=>`<button class="${k==cur?'on':''}" onclick="go('${k}')">${k}</button>`).join("");
+ document.getElementById("note").textContent=V[cur].n;
+ document.getElementById("panel").innerHTML=V[cur].h();
+}
+draw();
+</script></body></html>
