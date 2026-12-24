@@ -1042,7 +1042,7 @@ local function FollowSeq(label, camName, events, opts)
 	Scenario("seq " .. label, { maxTurn = 260, settle = 10, tick = opts.tick, settings = function(db)
 		db.runOrbit, db.walkOrbit = false, false
 		if camName == "any" then
-			db.followAnyAlways, db.followAnyWait, db.followAnySpeed = true, 0, 0
+			db.followAnyAlways, db.followAnyWait, db.followAnySpeed = true, opts.wait or 0, 0
 			db.followAnyCorners = opts.corners == true
 			db.outsideCineCameras = true
 			db.idleOrbit, db.cozyOrbit = false, false
@@ -1073,6 +1073,8 @@ local function FollowSeq(label, camName, events, opts)
 			elseif e.mouse then
 				grabbed = true
 				W.Press("left", 0) W.Run(e.mouse) W.Let("left")
+			elseif e.recenter then
+				T.ns.FollowRecenter()
 			elseif e.stopRun then
 				W.AutoRun(false)
 			elseif e.run then
@@ -1132,6 +1134,9 @@ for _, c in ipairs({ "run", "walk", "any" }) do
 	FollowSeq(c .. " 180, mouse grabs the view mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { mouse = 0.5 } }, { mustEnd = false })
 end
 FollowSeq("any 180 while walking by hand", "any", { { turn = 180 } }, { moving = true })
+-- (The Recenter key: a long Wait, +5 is over 5 seconds, skipped: the glide starts at once.)
+FollowSeq("any recenter key at once, Wait +5", "any", { { turn = 120 }, { run = 0.4 }, { recenter = true } }, { wait = 5, within = 9 })
+FollowSeq("any recenter key, Wait +5, no key (the hold)", "any", { { turn = 120 }, { run = 0.4 } }, { wait = 5, within = 30, stallMax = 7 })
 for _, c in ipairs({ "run", "walk" }) do
 	FollowSeq(c .. " 180 then auto-run stops mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { stopRun = true } }, { stallMax = 5 }) -- (its own When it ends, about 4 s, has the view first)
 end

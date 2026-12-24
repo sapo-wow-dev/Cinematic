@@ -3710,6 +3710,16 @@ local function EndIdleZoom(restore)
 	end
 end
 
+-- Follow Turns' preview: how far the view is from behind you (degrees, left positive).
+function ns.GetTurnOffset() return turnOffset end
+-- Follow Turns' Recenter key: the hold over, glide back behind you now (the Wait skipped).
+function ns.FollowRecenter()
+	if ns.FollowerRecenter then ns.FollowerRecenter() end
+	if turnOffset == 0 and turnGlide == 0 then return end
+	lastTurnAt = -math.huge
+	ns.WakeOrbit()
+end
+
 -- For /cine debug turn.
 function ns.GetTurnDebug()
 	return {

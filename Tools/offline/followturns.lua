@@ -35,6 +35,10 @@ Check("Always is the row's own setting", ns.CINE_SHOW_SETTING[ROW] == "followAny
 Check("the toc lists the file", io.open("Cinematic.toc"):read("*a"):find("Camera\\FollowTurns.lua", 1, true) ~= nil)
 Check("no key: no binding, no toggle function, no name", io.open("Bindings.xml"):read("*a"):find(
 	"CINEMATIC_FOLLOWTURNS", 1, true) == nil and rawget(_G, "Cinematic_ToggleFollowTurns") == nil and rawget(_G, "BINDING_NAME_CINEMATIC_FOLLOWTURNS") == nil)
+Check("the Recenter key: a binding, its name, its global, the orbit's and the script follow's calls", io.open("Bindings.xml"):read("*a"):find(
+	"CINEMATIC_FOLLOW_RECENTER", 1, true) ~= nil and type(Cinematic_FollowRecenter) == "function"
+	and BINDING_NAME_CINEMATIC_FOLLOW_RECENTER ~= nil and type(ns.FollowRecenter) == "function"
+	and type(ns.FollowerRecenter) == "function" and type(ns.GetTurnOffset) == "function")
 Check("nothing of the first draft is left: no per-camera Follow settings", ns.DEFAULTS.followRunSpeed == nil
 	and ns.DEFAULTS.followWalkSpeed == nil and ns.DEFAULTS.followTurnAlways == nil
 	and ns.DEFAULTS["tabOn:Shoulder Cam/followtabs:run"] == nil)

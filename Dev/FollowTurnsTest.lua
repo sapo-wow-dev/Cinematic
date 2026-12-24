@@ -180,13 +180,52 @@ local function LiveAny(r)
 	end
 end
 
+-- Recenter: a long Wait (about 5 seconds) would hold the view; the key (its function) must glide it at once,
+-- and the Follow tab's picture must put the view on the side it is on (left of behind you: the picture's left).
+local function LiveRecenter(r)
+	local st = { keyed = false }
+	local function Check()
+		local now = GetTime()
+		local f = Facts()
+		local down = f.keys ~= ""
+		if down then st.keyed, st.lastKey = true, now end
+		if st.keyed and not down and not st.pressedAt and now - st.lastKey >= 0.6 and math.abs(f.offset) > 2 then
+			st.off0, st.pressedAt = f.offset, now
+			local tab = ns.followTurnsTab
+			if tab and tab.Paint and tab.cam then
+				tab.Paint(tab.Status(), ns.GetTurnOffset())
+				local _, _, _, x = tab.cam:GetPoint()
+				st.camX = x
+			end
+			Cinematic_FollowRecenter()
+		end
+		if st.pressedAt and now - st.pressedAt >= 1.2 then
+			st.off1, st.glide = f.offset, f.glide
+			return "done"
+		end
+		if st.keyed and not st.pressedAt and now - st.lastKey >= 8 then return "no turn offset" end
+		return nil
+	end
+	r:WaitFor("YOUR TURN (Recenter): stand still. Tap a turn key (A or D) ONCE, a good half second, and let go. Then wait.",
+		{ check = Check })
+	if not st.pressedAt then r:Fail("no held view to recenter (" .. tostring(st.keyed) .. ")") return end
+	r:Log(("recenter: offset before %.1f, 1.2 s after the key %.1f (glide %.1f); picture's view x %s"):format(
+		st.off0, st.off1 or 0, st.glide or 0, tostring(st.camX)))
+	r:Verdict(math.abs(st.off1 or 99) < math.abs(st.off0) - 2, "the key glided the view back at once, a long Wait notwithstanding")
+	if st.camX then
+		r:Verdict((st.off0 > 0) == (st.camX < 0), ("the picture's blue dot is on the view's side (offset %.1f, dot x %.1f)"):format(st.off0, st.camX))
+	else
+		r:Log("the Follow tab was not built yet (its picture is read when it is)")
+	end
+end
+
 ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
 	title = "Follow Turns",
 	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still; the two cameras' own follow is proven",
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
-	settings = { "outsideCineCameras", "followAnyAlways" },
+	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait" },
 	files = { "Camera/FollowTurns.lua", "Camera/Camera.lua", "Camera/CameraScripts.lua" },
 	context = function()
 		return ("followAnyAlways %s, runSwingBehind %s, walkSwingBehind %s, outsideCineCameras %s, cameraModes %s, loaded: FollowAnywhereOn %s"):format(
@@ -217,6 +256,13 @@ ns.TestKit.Define({
 		end },
 		{ key = "any", title = "Follow Turns: one real turn, standing", run = function(r)
 			LiveAny(r)
+		end },
+		{ key = "recenter", title = "Recenter key: glides back at once", run = function(r)
+			r:Set("followAnyWait", 5)
+			r:Set("outsideCineCameras", true)
+			r:Set("followAnyAlways", true)
+			ns.FollowTurnsAsk()
+			LiveRecenter(r)
 		end },
 		{ key = "run", title = "Auto-run Cam: one real turn", proven = "followturns qf2a5: held 34 deg, glided back", run = function(r)
 			Live(r, "run")

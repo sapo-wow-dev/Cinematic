@@ -103,50 +103,144 @@ local function Steps(value)
 	return value == 0 and L["Default"] or ("%+d"):format(value)
 end
 
--- The tab (ShoulderCam.lua's page builds it in its tab's host): the status chip,
--- the Show in row, then Wait, Speed and two switches.
+-- Recenter (a key, and a button on the tab): the view glides back behind you now, whoever has it
+-- (the orbit's own follow and a camera's script follow both skip their Wait).
+function Cinematic_FollowRecenter()
+	if ns.FollowRecenter then ns.FollowRecenter() end
+end
+
+-- Where the view is now, from behind you (degrees, left positive): the camera's script follow
+-- while Auto-run or RP Walk has it, the orbit's turn follow otherwise.
+local function PreviewOffset(state)
+	if state == "off" or state == "idle" then return 0 end
+	if state == "run" or state == "walk" then
+		local f = ns.GetFollowerDebug and ns.GetFollowerDebug()
+		return f and f.offset or 0
+	end
+	return ns.GetTurnOffset and ns.GetTurnOffset() or 0
+end
+
+local DISC = ns.HELP_DISC
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local GREY = { 0.56, 0.56, 0.58 }
+
+-- The tab (ShoulderCam.lua's page builds it in its tab's host), in the Apple look the user OK'd
+-- (Tools/follow-turns-apple-mock.html): a title, one picture of where the view is, then a rounded
+-- card for each group: Show in, Glide back, Key. Small grey captions, no paragraph text.
 function ns.BuildFollowTurnsTab(host, kit)
+	local LOOK = ns.LOOK_C
+	local CARD_W, INSET = 470, 14
 	local top = CreateFrame("Frame", nil, host)
 	top:SetSize(1, 1)
 	top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 1)
 	local stack = kit.Stack(top, "check", true)
-	-- (No paragraph under it: its words are the header's tip, as Wheel Zoom's.)
+	-- (No paragraph under it: its words are the title's tip, as Wheel Zoom's.)
 	local header = stack:Header(host, L["Follow Turns"])
+	header:SetFontObject("GameFontNormalLarge")
+	header:SetTextColor(1, 1, 1)
 	local tip = CreateFrame("Frame", nil, host)
 	tip:SetAllPoints(header)
 	tip:EnableMouse(true)
 	kit.Tooltip(tip, L["The camera holds still while you turn with a key, then glides back behind you."])
 	local function On() return ns.PageSetting(TAB_KEY) and true or false end
 
-	-- The chip: green while it follows, the cameras' gold when one of them has the view.
-	local chip = CreateFrame("Frame", nil, host)
-	chip:SetSize(440, 30)
-	local word = kit.Label(chip, "GameFontHighlight", "")
-	word:SetPoint("LEFT", chip, "LEFT", 14, 0)
-	local LOOK = ns.LOOK_C
+	-- A small grey caption over a card (made by stack:Header: the page's search and layout know it).
+	local function Caption(text)
+		local cap = stack:Header(host, text)
+		cap:SetFontObject("GameFontNormalSmall")
+		cap:SetTextColor(GREY[1], GREY[2], GREY[3])
+		return cap
+	end
+	-- A rounded card behind what the stack lays between two spacers.
+	local function Spacer()
+		local gap = CreateFrame("Frame", nil, host)
+		gap:SetSize(1, 6)
+		return gap
+	end
+	local function Card(first, last)
+		local card = CreateFrame("Frame", nil, host)
+		card:SetFrameLevel(host:GetFrameLevel())
+		card:SetPoint("TOPLEFT", first, "TOPLEFT", 0, 0)
+		card:SetPoint("BOTTOMLEFT", last, "BOTTOMLEFT", 0, 0)
+		card:SetWidth(CARD_W)
+		ns.RoundBox(card, LOOK.RAISED, LOOK.EDGE, 10)
+		return card
+	end
+
+	-- The picture: you (gold, a nose at the front), the ring the view sits on, the view (blue) joined
+	-- to you by a line, and where behind you is (a grey dot). Its word at the top left says who has it.
+	local hero = CreateFrame("Frame", nil, host)
+	hero:SetSize(CARD_W, 196)
+	ns.RoundBox(hero, LOOK.RAISED, LOOK.EDGE, 10)
+	local R, CY = 52, 14
+	local function Part(w, h, r, g, b, a, tex)
+		local t = hero:CreateTexture(nil, "ARTWORK")
+		t:SetTexture(tex or DISC)
+		t:SetSize(w, h)
+		t:SetVertexColor(r, g, b, a or 1)
+		return t
+	end
+	local ring = Part(R * 2 + 4, R * 2 + 4, 1, 1, 1, 0.07)
+	ring:SetPoint("CENTER", hero, "CENTER", 0, CY)
+	local behind = Part(8, 8, 0.42, 0.42, 0.44)
+	behind:SetPoint("CENTER", hero, "CENTER", 0, CY - R)
+	local line = Part(3, R, 0.44, 0.83, 1, 0.9, WHITE)
+	local cam = Part(18, 18, 0.44, 0.83, 1)
+	local you = Part(16, 16, 1, 0.82, 0)
+	you:SetPoint("CENTER", hero, "CENTER", 0, CY)
+	local nose = Part(7, 7, 1, 0.82, 0)
+	nose:SetPoint("CENTER", hero, "CENTER", 0, CY + 12)
+	local dot = Part(9, 9, GREY[1], GREY[2], GREY[3])
+	dot:SetPoint("TOPLEFT", hero, "TOPLEFT", 16, -16)
+	local word = kit.Label(hero, "GameFontHighlightSmall", "")
+	word:SetPoint("LEFT", dot, "RIGHT", 6, 0)
+
 	local WORDS = { off = L["Off"], idle = L["Idle"], follow = L["Following"], run = L["Auto-run Cam in charge"],
 		walk = L["RP Walk Cam in charge"], other = L["Another camera in charge"] }
-	local EDGE = { follow = { 0.37, 0.81, 0.42, 0.85 }, run = { 1, 0.82, 0, 0.6 }, walk = { 1, 0.82, 0, 0.6 },
-		other = { 1, 0.82, 0, 0.6 } }
-	local shown, since = nil, 0
-	local function Paint(state)
-		if state == shown then return end
-		shown = state
-		word:SetText(WORDS[state] or "")
-		ns.RoundBox(chip, LOOK.RAISED, EDGE[state] or LOOK.EDGE, 8)
+	local DOT = { off = GREY, idle = GREY, follow = { 0.2, 0.78, 0.35 }, run = { 1, 0.82, 0 }, walk = { 1, 0.82, 0 },
+		other = { 1, 0.82, 0 } }
+	local shown, shownOff = nil, nil
+	local function Paint(state, off)
+		if state ~= shown then
+			shown = state
+			word:SetText(WORDS[state] or "")
+			local c = DOT[state] or GREY
+			dot:SetVertexColor(c[1], c[2], c[3], 1)
+		end
+		off = math.floor(off * 2 + 0.5) / 2 -- (half degrees: nothing moves for less)
+		if off == shownOff then return end
+		shownOff = off
+		local rad = math.rad(off)
+		local x, y = -R * math.sin(rad), CY - R * math.cos(rad)
+		cam:ClearAllPoints()
+		cam:SetPoint("CENTER", hero, "CENTER", x, y)
+		line:ClearAllPoints()
+		line:SetPoint("CENTER", hero, "CENTER", x / 2, (y + CY) / 2)
+		if line.SetRotation then line:SetRotation(math.pi - rad) end
 	end
-	-- (Only while the tab is on screen: a hidden frame's OnUpdate doesn't run.)
-	chip:SetScript("OnUpdate", function(_, elapsed)
+	-- (Only while the tab is on screen: a hidden frame's OnUpdate doesn't run. Ten a second.)
+	local since = 0
+	hero:SetScript("OnUpdate", function(_, elapsed)
 		since = since + elapsed
-		if since < 0.25 then return end
+		if since < 0.1 then return end
 		since = 0
-		Paint(Status())
+		local state = Status()
+		Paint(state, PreviewOffset(state))
 	end)
-	chip:SetScript("OnShow", function() since = 1 end)
-	Paint(Status())
-	stack:Add(chip, "label")
+	hero:SetScript("OnShow", function() since = 1 end)
+	local state0 = Status()
+	Paint(state0, PreviewOffset(state0))
+	-- Recenter, under the picture: the same as its key.
+	local recenter = ns.PanelButton(hero)
+	recenter:SetSize(110, 22)
+	recenter:SetText(L["Recenter"])
+	recenter:SetPoint("BOTTOM", hero, "BOTTOM", 0, 10)
+	recenter:SetScript("OnClick", function() Cinematic_FollowRecenter() end)
+	kit.Tooltip(recenter, L["Glides the view back behind you now, without waiting."])
+	stack:Add(hero, "label")
 
-	local showHeader = stack:Header(host, L["Show in"])
+	-- Show in: the real table, in a card (its Combat and Location rules edit as everywhere).
+	local showHeader = Caption(L["Show in"])
 	local showRow = ns.ShowTable(host, showHeader, {
 		opts = { anyFight = true }, underHeader = true, layout = ns.GRID_PLACE_COMBAT_EDIT_LAYOUT,
 		{ key = ns.FOLLOW_TURNS_ROW, label = L["Follow Turns"], alwaysKey = "followAnyAlways",
@@ -157,24 +251,36 @@ function ns.BuildFollowTurnsTab(host, kit)
 			tip = L["Where the view follows your turns when neither the Auto-run Cam nor the RP Walk Cam has it."] },
 	}, "Shoulder Cam")
 	stack:Continue(showRow, "label")
+	local showCard = CreateFrame("Frame", nil, host)
+	showCard:SetFrameLevel(host:GetFrameLevel())
+	showCard:SetPoint("TOPLEFT", showHeader, "BOTTOMLEFT", -6, -4)
+	showCard:SetPoint("BOTTOMLEFT", showRow, "BOTTOMLEFT", -6, -8)
+	showCard:SetWidth(CARD_W + 6)
+	ns.RoundBox(showCard, LOOK.RAISED, LOOK.EDGE, 10)
 
-	stack:Header(host, L["Glide back"])
-	local wait = stack:Add(kit.Slider(host, "followAnyWait", L["Wait"], -5, 5, 1, Steps), "slider")
+	-- Glide back: a card of Wait, Speed and the two switches, inset a step from its edge.
+	Caption(L["Glide back"])
+	local glideTop = stack:Add(Spacer(), "label")
+	local wait = stack:Add(kit.Slider(host, "followAnyWait", L["Wait"], -5, 5, 1, Steps), "slider", INSET)
 	kit.Tooltip(wait, L["How long the view holds after you stop turning before it glides back."])
 	kit.GreyUnless(wait, On)
-	local speed = stack:Add(kit.Slider(host, "followAnySpeed", L["Speed"], -5, 5, 1, Steps), "slider")
+	local speed = stack:Add(kit.Slider(host, "followAnySpeed", L["Speed"], -5, 5, 1, Steps), "slider", INSET)
 	kit.Tooltip(speed, L["How quickly it glides back behind you. Each step is a quarter more or less."])
 	kit.GreyUnless(speed, On)
 
-	-- A switch row: its label, the addon's switch at the right.
-	local function SwitchRow(key, label, tipText)
+	-- A row: its label, the control at the right (a switch, or a key).
+	local function RowSlot()
 		local slot = CreateFrame("Frame", nil, host)
-		slot:SetSize(440, 24)
+		slot:SetSize(CARD_W - INSET * 2, 24)
+		return slot
+	end
+	local function SwitchRow(key, label, tipText)
+		local slot = RowSlot()
 		local name = kit.Label(slot, "GameFontHighlight", label)
 		name:SetPoint("LEFT", slot, "LEFT", 0, 0)
 		local sw = CreateFrame("Button", nil, slot)
 		ns.MakeSwitchLook(sw, 36, 18)
-		sw:SetPoint("RIGHT", slot, "RIGHT", -8, 0)
+		sw:SetPoint("RIGHT", slot, "RIGHT", 0, 0)
 		kit.RecordKey(host, key)
 		sw.settingKey, sw.searchLabel = key, label
 		local function Value()
@@ -191,15 +297,34 @@ function ns.BuildFollowTurnsTab(host, kit)
 		end)
 		kit.Tooltip(sw, tipText)
 		kit.AddControl(sw)
-		stack:Add(slot, "label")
+		stack:Add(slot, "label", INSET)
 		return { slot = slot, label = name, switch = sw }
 	end
 	local corners = SwitchRow("followAnyCorners", L["Quicker after a big turn"],
 		L["The bigger the turn, the quicker it swings round with you."])
 	local steer = SwitchRow("followAnySteer", L["Quicker while steering a lot"],
 		L["Several turns in a row glide back sooner and quicker."])
+	local glideEnd = stack:Add(Spacer(), "label")
+	local glideCard = Card(glideTop, glideEnd)
 
-	ns.followTurnsTab = { header = header, tip = tip, chip = chip, row = showRow, wait = wait, speed = speed,
-		corners = corners, steer = steer, Status = Status } -- (the tests)
+	-- Key: Recenter's, the same one the game's Key Bindings list holds.
+	Caption(L["Key"])
+	local keyTop = stack:Add(Spacer(), "label")
+	local keySlot = RowSlot()
+	local keyName = kit.Label(keySlot, "GameFontHighlight", L["Recenter"])
+	keyName:SetPoint("LEFT", keySlot, "LEFT", 0, 0)
+	local keyButton = ns.CreateKeybindButton and ns.CreateKeybindButton(keySlot, "CINEMATIC_FOLLOW_RECENTER", 1)
+	if keyButton then
+		keyButton:SetPoint("RIGHT", keySlot, "RIGHT", 0, 0)
+		keyButton:SetSize(130, 22)
+	end
+	stack:Add(keySlot, "label", INSET)
+	local keyEnd = stack:Add(Spacer(), "label")
+	local keyCard = Card(keyTop, keyEnd)
+	if ns.RefreshKeybindsPage then keySlot:SetScript("OnShow", ns.RefreshKeybindsPage) end
+
+	ns.followTurnsTab = { header = header, tip = tip, hero = hero, word = word, cam = cam, recenter = recenter, row = showRow,
+		wait = wait, speed = speed, corners = corners, steer = steer, key = keyButton, cards = { showCard, glideCard, keyCard },
+		Status = Status, Paint = Paint } -- (the tests)
 end
 end) -- (ns.Module "cameras")
