@@ -112,3 +112,23 @@
 ## Run 24 (qc105): 26 pass, 0 errors; 22 shots opened
 - The soft buttons draw crisp at corner 5: Find frames (gold), Lab, the Where bar (picked segment gold-edged, centered in its box), the chips (a zero one dimmed), the More row, the tabs and "< Addons". Short lists and both empty states still clear the More row.
 - Left: hover (no mouse in the run) was not seen; the row status labels are still tinted boxes, not plain text.
+
+## Reevaluation before run 25: the Addons page looked faded
+- Broke: a user shot of the Off list: every off row drew at 55%, zero chips at 40%, grey text and the "Off" pill low in contrast, the search box showed as an empty bar (no edge, hint not seen). Run 24 shots missed it: it was judged on corners, not on weight.
+- Changed: off rows full strength; zero chips 70%; inactive text and Off/Suite/No data labels lighter; search box gets the button fill and edge, a lighter hint.
+- Unknown: does the "Search addons" hint show on the Off list? Do the off rows read as clickable next to the loaded ones?
+- Covers: the `manager` shots (list on Off, All), with the search box and chips open on purpose this time.
+
+## Run 25 (q4f18): 10 pass, 0 errors; 13 shots opened
+- The Off list reads at full strength: white names, full-size icons, lighter "Off" labels. The Search addons box shows its hint, a grey edge and the button fill. Zero chips (Working 0, Needs a look 0, New 0) are readable at 70%. Suite and No data labels lighter; the rest of the page unchanged.
+- Left: hover still not seen; status labels are still small tinted boxes.
+
+## Reevaluation before run 26: the gold button looked harsh
+- Broke: a user crop of Find frames: solid yellow fill with dark words, the only solid fill on the page, rough corners on the bright edge, muddy words.
+- Changed: the primary button is the picked look (dark gold fill, full gold edge, gold words); hover a lighter dark gold. Find frames, Rebuild, Add frames, Load all use it.
+- Unknown: does it still read as the one main action? Do the corners and words draw clean?
+- Covers: the `manager` shots (home, FishFry Test tab, FreeGridBars empty detail).
+
+## Run 26 (q207c): 12 pass, 0 errors; 16 shots opened (the home list shot did not save)
+- The primary button is the picked look: dark gold fill, full gold edge, gold words (Find frames, Add frames, Rebuild). It reads as the main action without a solid fill. The grid rows now show Always, Combat, Target and Location dropdowns and the Edit pencil (FishFry, ElvUI); new verdict "the grid rows have every column: 9 of 9".
+- Left: the primary now looks close to a picked chip; hover not seen; status labels still tinted boxes. The home list shot (193159) was missing on disk.

@@ -23,8 +23,8 @@ local TILES = { { 0.48, 0.36, 0.77 }, { 0.24, 0.55, 0.76 }, { 0.76, 0.43, 0.24 }
 	{ 0.72, 0.32, 0.48 }, { 0.42, 0.49, 0.58 }, { 0.54, 0.54, 0.24 } }
 local PILL = {
 	ok = { "Working", { 0.44, 0.81, 0.54 } }, look = { "Needs a look", { 0.94, 0.66, 0.23 } },
-	new = { "New", GOLD }, off = { "Off", { 0.56, 0.56, 0.54 } }, suite = { "Suite", { 0.56, 0.56, 0.54 } },
-	nodata = { "No data", { 0.56, 0.56, 0.54 } },
+	new = { "New", GOLD }, off = { "Off", { 0.74, 0.74, 0.72 } }, suite = { "Suite", { 0.74, 0.74, 0.72 } },
+	nodata = { "No data", { 0.74, 0.74, 0.72 } },
 }
 
 -- Data (no frames: the offline test runs these) ------------------------------------------
@@ -205,17 +205,18 @@ local function Button(parent, label, w, h, primary, onClick)
 		local fill, edge, text
 		local over = self.hover and self.enabled ~= false
 		if self.primary then
-			fill, edge, text = GOLD, GOLD, { 0.14, 0.11, 0 }
-			if over then fill = { 1, 0.9, 0.3, 1 } end
+			-- the one main action: the picked look (dark gold fill) with a full gold edge and gold words
+			fill, edge, text = { 0.24, 0.2, 0.06, 1 }, GOLD, { 1, 0.86, 0.2 }
+			if over then fill = { 0.32, 0.26, 0.08, 1 } end
 		elseif self.flat then
 			-- a segment inside a rounded bar (Where): the picked one gold-edged, the rest no box
 			fill = self.picked and { 0.24, 0.2, 0.06, 1 } or over and { 0.16, 0.16, 0.17, 1 } or { 0, 0, 0, 0 }
 			edge = self.picked and { 1, 0.82, 0, 0.55 } or fill
-			text = self.picked and { 1, 0.82, 0 } or { 0.62, 0.62, 0.64 }
+			text = self.picked and { 1, 0.82, 0 } or { 0.78, 0.78, 0.8 }
 		else
 			fill = self.picked and { 0.24, 0.2, 0.06, 1 } or over and { 0.16, 0.16, 0.17, 1 } or { 0.1, 0.1, 0.11, 1 }
 			edge = self.picked and { 1, 0.82, 0, 0.7 } or over and { 0.5, 0.5, 0.53, 0.95 } or { 0.3, 0.3, 0.32, 0.85 }
-			text = (self.picked or not self.quiet) and { 1, 0.82, 0 } or { 0.66, 0.66, 0.66 }
+			text = (self.picked or not self.quiet) and { 1, 0.82, 0 } or { 0.8, 0.8, 0.82 }
 		end
 		Round(self, fill, edge, 5)
 		self.text:SetTextColor(text[1], text[2], text[3])
@@ -228,7 +229,7 @@ local function Button(parent, label, w, h, primary, onClick)
 		self.picked, self.flat, self.quiet = picked and true or false, flat, true
 		self.enabled = not dim
 		Draw(self)
-		self:SetAlpha(dim and 0.4 or 1)
+		self:SetAlpha(dim and 0.7 or 1)
 		self:EnableMouse(not dim)
 	end
 	-- A plain action (gold words; primary: the gold one), the pooled ones set again each refresh.
@@ -339,8 +340,9 @@ local function BuildHome(v)
 	v.search:SetAutoFocus(false)
 	v.search:SetFontObject("GameFontHighlight")
 	v.search:SetTextInsets(10, 10, 0, 0)
-	Round(v.search, CARD, CARD, 10)
-	v.hint = Text(v.search, "GameFontDisable", "Search addons", "LEFT", 10, 0, "LEFT")
+	Round(v.search, { 0.1, 0.1, 0.11, 1 }, { 0.3, 0.3, 0.32, 0.85 }, 5)
+	v.hint = Text(v.search, "GameFontHighlight", "Search addons", "LEFT", 10, 0, "LEFT")
+	v.hint:SetTextColor(0.62, 0.62, 0.64)
 	v.search:SetScript("OnTextChanged", function(self)
 		S.q = self:GetText() or ""
 		v.hint:SetShown(S.q == "" and not self:HasFocus())
@@ -440,7 +442,7 @@ local function BuildHome(v)
 				row.pillBox:SetWidth(row.pill:GetStringWidth() + 22)
 				local pc = (PILL[it.state] or PILL.nodata)[2]
 				Round(row.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 5)
-				row:SetAlpha(it.state == "off" and 0.55 or 1)
+				row:SetAlpha(1)
 				row:Show()
 			else
 				row.addon = nil
@@ -486,7 +488,11 @@ local function GridRowOf(parent, known)
 	local item = "addon:" .. known.key
 	local function Key() return item end
 	local function SetAlways(value) ns.SetAddonFramesOn(known.key, not value) end
-	local parts = ns.ListRowParts(Key, { { "Always" } }, nil, SetAlways)
+	-- the old Loaded page's columns: Always, then the Standard Frames page's dropdowns
+	local columns = { { ns.L and ns.L["Always"] or "Always" } }
+	for c = 2, #(ns.FRAME_COLUMNS or columns) do columns[c] = ns.FRAME_COLUMNS[c] end
+	AP.gridColumns = #columns -- (the test reads it: the rows carry every dropdown column)
+	local parts = ns.ListRowParts(Key, columns, nil, SetAlways)
 	row.grid = ns.GridRow(ns.GRID_KIT, parent, LABEL_W, { edit = true }, {
 		band = 1, dot = true,
 		dotInfo = function() return ns.AddonFightLines and ns.AddonFightLines(known.key) end,

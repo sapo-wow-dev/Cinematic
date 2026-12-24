@@ -246,6 +246,12 @@ ns.TestKit.Define({
 			end
 			if withConflicts then Detail(withConflicts, "Conflicts", "conflicts") end
 			if withLinks then Detail(withLinks, "Links", "links") end
+			-- (a working addon's rows carry Always and every dropdown column, as the old Loaded page's)
+			if pickOf.ok then
+				Detail(pickOf.ok, "Frames", "columns")
+				r:Verdict((AP.gridColumns or 0) == #ns.FRAME_COLUMNS and #ns.FRAME_COLUMNS > 1,
+					"the grid rows have every column: " .. tostring(AP.gridColumns) .. " of " .. #ns.FRAME_COLUMNS)
+			end
 			AP.state.lab = true
 			if pickOf.ok then Detail(pickOf.ok, "Test", "lab") end
 			AP.state.lab = false
