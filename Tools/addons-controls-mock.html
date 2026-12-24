@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Addons page: better picker controls (mock)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#9a9993;--text:#ece9e1;--panel:#1b1a18;--ask:#f0a93b}
+*{box-sizing:border-box}
+body{background:#0b0c0f;color:var(--text);font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:900px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #555;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:900px;margin:8px auto 14px;color:#bdbdb6;font-size:12px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.stage{max-width:900px;margin:0 auto;border-radius:10px;padding:26px 0;background:linear-gradient(180deg,#27384a 0%,#3b4f3a 62%,#2b3a28 100%)}
+.win{width:600px;margin:0 auto;background:var(--panel);border:1px solid #4a4a46;border-radius:12px;overflow:hidden}
+.page{padding:16px 20px 22px}
+.grp{color:var(--dim);font-size:11px;margin:14px 2px 7px;letter-spacing:.04em;text-transform:uppercase}
+.grp b{font-weight:normal;color:var(--gold);text-transform:none;letter-spacing:0;margin-left:6px}
+/* the lighter card with a faint edge (the contrast fix) */
+/* colours borrowed from the Tint page (Style/TintStyle.lua:117): dark fill, clear grey edge */
+.card{background:#171719;border:1px solid rgba(77,77,82,.85);border-radius:12px;overflow:hidden}
+.cr{display:flex;align-items:center;gap:12px;padding:9px 12px;min-height:48px}
+.cr+.cr{border-top:1px solid rgba(77,77,82,.5)}
+.fn{flex:1;min-width:0}
+.fn b{font-weight:normal;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn small{display:block;color:var(--dim);font-size:11px;margin-top:1px}
+.fn small em{font-style:normal;color:var(--ask)}
+.pick{display:inline-flex;flex:none;align-items:center}
+.pick span{white-space:nowrap;cursor:pointer;font-size:12px}
+
+/* A: segmented, light track, solid gold chip with dark text */
+.A{background:#0d0d0f;border:1px solid rgba(77,77,82,.85);border-radius:999px;padding:2px;gap:2px}
+.A span{padding:4px 13px;border-radius:999px;color:#c9c7c0}
+.A span:hover{background:#26262a;color:#fff}
+.A span.cur{background:#3d3310;color:var(--gold);box-shadow:inset 0 0 0 1px rgba(255,209,0,.7)}
+.A.ask{border-color:var(--ask)}
+.A.ask span{color:#f6c577}
+
+/* B: no track, three quiet pills; the pick is a gold-outlined pill */
+.B{gap:6px}
+.B span{padding:4px 12px;border-radius:999px;border:1px solid rgba(77,77,82,.85);color:#c9c7c0;background:#0d0d0f}
+.B span:hover{border-color:#8d8b82;color:#fff}
+.B span.cur{border-color:rgba(255,209,0,.7);color:var(--gold);background:#3d3310}
+.B.ask span{border-color:#8a6a2c;color:#f6c577}
+
+/* C: radio dots, like a settings list: nothing boxed */
+.C{gap:16px}
+.C span{display:inline-flex;align-items:center;gap:6px;color:#c4c2bb}
+.C span:before{content:"";width:13px;height:13px;border-radius:50%;border:1.5px solid #86847b;background:#0d0d0f}
+.C span:hover{color:#fff}
+.C span.cur{color:var(--gold)}
+.C span.cur:before{border-color:var(--gold);background:radial-gradient(circle,var(--gold) 0 3.5px,#0d0d0f 4.5px)}
+.C.ask span:before{border-color:var(--ask)}
+
+/* D: one split button: joined cells with hairlines, the pick filled gold */
+.D{border:1px solid rgba(77,77,82,.85);border-radius:8px;overflow:hidden;background:#0d0d0f}
+.D span{padding:5px 14px;color:#c9c7c0}
+.D span+span{border-left:1px solid rgba(77,77,82,.6)}
+.D span:hover{background:#26262a;color:#fff}
+.D span.cur{background:#3d3310;color:var(--gold);box-shadow:inset 0 0 0 1px rgba(255,209,0,.7)}
+.D.ask{border-color:var(--ask)}
+.D.ask span{color:#f6c577}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<div class="note" id="note"></div>
+<div class="stage"><div class="win"><div class="page" id="page"></div></div></div>
+<script>
+const ROWS=[["Damage number font","Tooltip",-1,["Theirs","Ours"]],["Minimap look","InfoPanel",1,["Theirs","Ours"]],["Zone card","",0,["Theirs","Ours","Both"]]];
+const LINKS=[["Chat window: Window","Chat",0,["DaylightUI","Game's"]]];
+function pick(cls,r){return `<div class="pick ${cls} ${r[2]<0?'ask':''}">${r[3].map((n,i)=>`<span class="${r[2]==i?'cur':''}" onclick="var p=this.parentNode;p.classList.remove('ask');[...p.children].forEach(c=>c.classList.remove('cur'));this.classList.add('cur')">${n}</span>`).join('')}</div>`}
+function card(cls,rows){return `<div class="card">${rows.map(r=>`<div class="cr"><div class="fn"><b>${r[0]}</b><small>${r[1]?r[1]+' · ':''}${r[2]<0?'<em>Pick one</em>':'Set'}</small></div>${pick(cls,r)}</div>`).join('')}</div>`}
+function one(cls,title){return `<div class="grp">${title}</div>${card(cls,ROWS.concat(LINKS))}`}
+const V={
+ A:{n:"<b>A · Segmented, lighter.</b> Today's idea, made visible: a light grey track with a clear edge, and the pick is a solid gold chip with dark text, so it reads from across the room. Others are soft white. Unpicked: the track edge and words go amber. Closest to what the game can draw (rounded frames, flat fills).",h:()=>one('A','A · Segmented')},
+ B:{n:"<b>B · Pills.</b> No shared track: each choice is its own rounded pill, the pick outlined in gold. Calmer than A, and a pill never looks like a button you must press to continue.",h:()=>one('B','B · Pills')},
+ C:{n:"<b>C · Radio dots.</b> Nothing boxed. A dot per choice, the pick filled gold. The most Apple-settings look and the quietest page; the dots are small, so the whole word is the click target.",h:()=>one('C','C · Dots')},
+ D:{n:"<b>D · Joined cells.</b> One rounded bar split by hairlines, the pick filled gold. Tighter than A and shows the choices belong together without a track gap.",h:()=>one('D','D · Joined cells')},
+ all:{n:"<b>All four, same rows.</b> Row 1 is still to pick (amber), row 2 and 3 are picked, the last row is a 3-choice. Colours are the Tint page's: dark card, clear grey edge, darker track, dark-gold pick with a gold edge. Click a choice to pick it.",h:()=>['A','B','C','D'].map(k=>one(k,k)).join('')}
+};
+let cur='all';
+function go(k){cur=k;draw()}
+function draw(){
+ document.getElementById('bar').innerHTML=Object.keys(V).map(k=>`<button class="${k==cur?'cur':''}" onclick="go('${k}')">${k}</button>`).join('');
+ document.getElementById('note').innerHTML=V[cur].n;
+ document.getElementById('page').innerHTML=V[cur].h();
+}
+draw();
+</script></body></html>

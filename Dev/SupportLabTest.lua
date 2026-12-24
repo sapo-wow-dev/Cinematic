@@ -282,7 +282,9 @@ ns.TestKit.Define({
 			if withConflicts then
 				Detail(withConflicts, "Frames", "conflicts")
 				local D = AP.detailView
-				r:Verdict(D.tabBtns == nil and D.frameHead:IsShown(), "no tabs: the Frames heading shows over the sections")
+				-- (a suite has no Frames heading line over the sections: its sections carry their own headings)
+				local isSuite = #AP.ModulesOf(withConflicts) > 0
+				r:Verdict(D.tabBtns == nil and D.frameHead:IsShown() == not isSuite, "no tabs: the Frames heading shows over the sections (not a suite's)")
 				local have = false
 				for _, name in ipairs(AP.Tabs(withConflicts, (AP.StateOf({ name = withConflicts, loaded = true })), AP.state.lab)) do
 					if name == "Conflicts" then have = true end
@@ -469,20 +471,15 @@ ns.TestKit.Define({
 			AP.Redraw()
 			r:Sleep(0.3)
 			local H = AP.homeView
-			r:Verdict(H.rows[1].addon == "ElvUI" and H.rows[1].suite == true and H.rows[1].openBtn:IsShown() and H.rows[2].addon == "FishFry",
-				"a suite is one folded row with an Open button")
-			r:Shot("addons page list, a suite folded", { behind = AP.Panel() })
+			r:Verdict(H.rows[1].addon == "ElvUI" and H.rows[1].suite == true and H.rows[2].addon == "FishFry" and not H.rows[3]:IsShown(),
+				"a suite is one row: its modules are not listed under it")
+			r:Shot("addons page list, a suite is one row", { behind = AP.Panel() })
 			H.rows[1]:Click()
-			r:Sleep(0.3)
-			r:Verdict(H.rows[2].addon == "ElvUIBags" and H.rows[2]:IsShown() and H.rows[2].rail:IsShown() and H.rows[3].addon == "ElvUIChat"
-				and H.rows[4].addon == "FishFry", "a click unfolds its loaded modules under it")
-			r:Shot("addons page list, a suite unfolded", { behind = AP.Panel() })
-			H.rows[1].openBtn:Click()
 			r:Sleep(0.4)
 			local D = AP.detailView
 			r:Verdict(AP.state.view == "detail" and AP.state.addon == "ElvUI" and D.cards[1]:IsShown() and D.cards[1].addon == "ElvUIBags"
-				and D.cards[3]:IsShown() and not (D.cards[4] and D.cards[4]:IsShown()) and D.frameHead:GetText() == "Modules",
-				"Open: the suite's page has a card for each of its 3 modules")
+				and D.cards[3]:IsShown() and not (D.cards[4] and D.cards[4]:IsShown()) and not D.frameHead:IsShown(),
+				"a click opens the suite's page, a card for each of its 3 modules at the bottom")
 			r:Shot("addons page suite page modules", { behind = AP.Panel() })
 			D.cards[1]:Click()
 			r:Sleep(0.4)
@@ -491,6 +488,84 @@ ns.TestKit.Define({
 			D.back:Click()
 			r:Sleep(0.3)
 			r:Verdict(AP.state.addon == "ElvUI", "back goes to the suite's page")
+			-- Conflicts folded to 3 (the ones still to pick first), the picker sized to its words, a frame row's hover
+			do
+				local realConflicts, realPick = ns.CONFLICTS, ns.ConflictPick
+				local done = { C2 = true, C5 = true }
+				ns.CONFLICTS = {}
+				for i = 1, 6 do
+					ns.CONFLICTS[i] = { addon = "ElvUI", key = "C" .. i, id = "ElvUI:C" .. i, label = "Conflict " .. i,
+						theirs = function() return true end }
+				end
+				ns.ConflictPick = function(row) return "ours", done[row.key] or false end
+				AP.state.open = {}
+				AP.Redraw()
+				r:Sleep(0.4)
+				local function Rows() -- (the shown choice rows, in draw order)
+					local out = {}
+					for _, item in ipairs(D.pool) do
+						if item.kind == "row" and item.frame:IsShown() and item.track:IsShown() then out[#out + 1] = item end
+					end
+					return out
+				end
+				local function Footer()
+					for _, item in ipairs(D.pool) do
+						if item.kind == "link" and item.btn:IsShown() then
+							local t = item.btn.text:GetText() or ""
+							if t:find("^Show ") then return item, t end
+						end
+					end
+				end
+				local rows = Rows()
+				local foot, text = Footer()
+				r:Verdict(#rows == 3 and text == "Show 3 more · 1 still to pick", "6 conflicts fold to 3 rows, footer: " .. tostring(text))
+				r:Verdict(#rows == 3 and rows[1].name:GetText() == "Conflict 1" and rows[2].name:GetText() == "Conflict 3"
+					and rows[3].name:GetText() == "Conflict 4", "the ones still to pick come first")
+				local fits = true
+				for _, item in ipairs(rows) do
+					local sum = 0
+					for i = 1, 3 do
+						local b = item.b[i]
+						if b:IsShown() then
+							sum = sum + b:GetWidth()
+							if not b.tip and b.text:GetStringWidth() > b:GetWidth() - 8 then fits = false end
+						end
+					end
+					if item.track:GetWidth() < sum then fits = false end
+					if item.name:GetWidth() + item.track:GetWidth() > 640 - 40 then fits = false end
+				end
+				r:Verdict(fits, "each choice fits its words, the track holds them, the name leaves room")
+				r:Shot("addons page conflicts folded", { behind = AP.Panel() })
+				if foot then foot.btn:Click() end
+				r:Sleep(0.4)
+				local foot2, text2 = Footer()
+				r:Verdict(#Rows() == 6 and text2 == "Show fewer", "the footer unfolds all 6: " .. tostring(text2))
+				r:Shot("addons page conflicts open", { behind = AP.Panel() })
+				if foot2 then foot2.btn:Click() end
+				r:Sleep(0.4)
+				r:Verdict(#Rows() == 3, "Show fewer folds it back to 3")
+				ns.CONFLICTS, ns.ConflictPick = realConflicts, realPick
+				-- a frame row's hover: its frames are the ones Frames.lua found for it (a stand-in entry here), lit on enter
+				local groups = AP.RowGroups("ElvUI")
+				local known = groups[1] and groups[1].rows[1]
+				local row = known and AP.gridRows[known.key]
+				local peek = row and ns.PeekEntryOf and ns.PeekEntryOf(row.hit)
+				if peek then
+					local fake = CreateFrame("Frame", "SupportLabHoverFake", UIParent)
+					ns.managed[#ns.managed + 1] = { frame = fake, group = "addon:" .. known.key, addonKey = known.key, alpha = 1 }
+					local refs = peek.refs()
+					ns.managed[#ns.managed] = nil
+					r:Verdict(row.hit:IsShown() and #refs == 1 and refs[1].frame == fake and refs[1].keep == true,
+						"a frame row's hover finds its frame (" .. known.key .. ")")
+					peek.hover(true)
+					r:Verdict(row.hit.hl:IsShown(), "the mouse on a frame row lights it")
+					peek.hover(false)
+					r:Verdict(not row.hit.hl:IsShown(), "and the light goes with the mouse")
+				else
+					r:Verdict(false, "a frame row has a hover (no row or no peek entry for ElvUI)")
+				end
+				AP.Redraw()
+			end
 			SL.entriesOverride = nil
 			AP.Home()
 			AP.SetFilter("loaded", "all", "")
@@ -502,13 +577,8 @@ ns.TestKit.Define({
 			end
 			if real then
 				r:Sleep(0.3)
-				r:Shot("addons page list, " .. real .. " folded", { behind = AP.Panel() })
-				AP.state.open[real] = true
-				AP.Redraw()
-				r:Sleep(0.3)
-				r:Shot("addons page list, " .. real .. " unfolded", { behind = AP.Panel() })
+				r:Shot("addons page list, " .. real .. " one row", { behind = AP.Panel() })
 				Detail(real, "Frames", "real suite")
-				AP.state.open = {}
 			else
 				r:Log("addons page: no suite loaded here")
 			end

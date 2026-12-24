@@ -80,6 +80,66 @@ function AP.LinksOf(addon)
 	return out
 end
 
+-- A suite and its modules are one addon to a player: its page gathers what each module has. The parts of
+-- an addon, in order: itself, then its modules (name order, tag = the module's short name). A plain addon
+-- is just itself, so these give the same answers as RowsOf, ConflictsOf and LinksOf for it.
+function AP.PartsOf(addon)
+	local out = { { name = addon } }
+	for _, m in ipairs(AP.ModulesOf(addon)) do
+		out[#out + 1] = { name = m.name, tag = AP.ShortName(addon, m.name) }
+	end
+	return out
+end
+
+-- { { tag =, name =, rows = {known...} } } for the parts that have rows
+function AP.RowGroups(addon)
+	local out = {}
+	for _, part in ipairs(AP.PartsOf(addon)) do
+		local rows = AP.RowsOf(part.name)
+		if #rows > 0 then out[#out + 1] = { tag = part.tag, name = part.name, rows = rows } end
+	end
+	return out
+end
+
+function AP.NotesAll(addon)
+	local out = {}
+	for _, part in ipairs(AP.PartsOf(addon)) do
+		for _, note in ipairs(AP.NotesOf(part.name)) do out[#out + 1] = note end
+	end
+	return out
+end
+
+-- { { row =, tag = } } / { { link =, tag = } }
+function AP.ConflictsAll(addon)
+	local out = {}
+	for _, part in ipairs(AP.PartsOf(addon)) do
+		for _, row in ipairs(AP.ConflictsOf(part.name)) do out[#out + 1] = { row = row, tag = part.tag } end
+	end
+	return out
+end
+
+-- Its conflicts with the ones still to pick first (the rest in the addon's own order), each marked .todo;
+-- and how many are still to pick.
+function AP.ConflictOrder(addon)
+	local todo, done = {}, {}
+	for _, each in ipairs(AP.ConflictsAll(addon)) do
+		each.todo = not select(2, ns.ConflictPick(each.row))
+		local list = each.todo and todo or done
+		list[#list + 1] = each
+	end
+	local n = #todo
+	for _, each in ipairs(done) do todo[#todo + 1] = each end
+	return todo, n
+end
+
+function AP.LinksAll(addon)
+	local out = {}
+	for _, part in ipairs(AP.PartsOf(addon)) do
+		for _, link in ipairs(AP.LinksOf(part.name)) do out[#out + 1] = { link = link, tag = part.tag } end
+	end
+	return out
+end
+
 -- Suites: one addon sold as several folders. A folder that depends on another installed folder and is
 -- named after it is that folder's module (EllesmereUIBags needs EllesmereUI); the list nests it under it.
 -- A folder is a suite when two or more are its modules (the known names below need one), and a suite is
@@ -179,7 +239,7 @@ end
 -- entries ({ name =, loaded = }), where ("loaded" | "off" | "all"), status ("all" | a state), a name
 -- search -> { rows =, counts = { where = {loaded, off, all}, status = {key = n} },
 -- empty = nil | { line =, link = "off" | "clear" } }
-function AP.List(entries, where, status, query, open)
+function AP.List(entries, where, status, query)
 	local items, byName = {}, {}
 	for _, e in ipairs(entries) do
 		local state, sub, kind = AP.StateOf(e)
@@ -217,38 +277,32 @@ function AP.List(entries, where, status, query, open)
 			end
 		else
 			-- a suite counts once; its modules answer the search, the switch and the status chips
-			local any = Hit(it)
-			local pool, states = {}, {}
+			-- one row, like any addon: its modules only answer the search; its pill is the worst of its
+			-- loaded modules' (a conflict to pick, then New, else Working), or Off when the suite is
+			local any, match = Hit(it), nil
+			local on, state = 0, "ok"
+			local rank = { look = 3, new = 2 }
+			if AP.Undecided(it.addon) > 0 then state = "look" end
 			for _, m in ipairs(it.modules) do
-				if Hit(m) then
-					any = true
-					if where == "all" or where == (m.loaded and "loaded" or "off") then
-						pool[#pool + 1] = m
-						states[m.state] = true
-					end
+				if Hit(m) and not match and q ~= "" then match = AP.ShortName(it.addon, m.addon) end
+				if m.loaded then
+					on = on + 1
+					if (rank[m.state] or 0) > (rank[state] or 0) then state = m.state end
 				end
 			end
+			if match then any = true end
 			if any then
+				if not it.loaded then state = "off" end
+				it.state = state
+				it.suite = true
+				it.sub = (q ~= "" and not Hit(it) and match) and ("Suite · matches " .. match)
+					or ("Suite · %d modules · %s"):format(#it.modules, it.loaded and (on .. " loaded") or "off")
 				out.counts.where[w] = out.counts.where[w] + 1
 				out.counts.where.all = out.counts.where.all + 1
 				if where == "all" or where == w then
 					out.counts.status.all = (out.counts.status.all or 0) + 1
-					for s in pairs(states) do out.counts.status[s] = (out.counts.status[s] or 0) + 1 end
-					if status == "all" or states[status] then
-						local on = 0
-						for _, m in ipairs(it.modules) do
-							if m.loaded then on = on + 1 end
-						end
-						it.suite = true
-						it.open = (open and open[it.addon]) or q ~= "" or status ~= "all"
-						it.sub = ("Suite · %d modules · %s"):format(#it.modules, it.loaded and (on .. " loaded") or "off")
-						out.rows[#out.rows + 1] = it
-						if it.open then
-							for _, m in ipairs(pool) do
-								if status == "all" or m.state == status then out.rows[#out.rows + 1] = m end
-							end
-						end
-					end
+					out.counts.status[state] = (out.counts.status[state] or 0) + 1
+					if status == "all" or status == state then out.rows[#out.rows + 1] = it end
 				end
 			end
 		end
@@ -279,7 +333,15 @@ end
 
 function AP.Tabs(addon, state, lab)
 	local tabs = { "Frames" }
-	if #AP.ModulesOf(addon) > 0 then tabs = { "Modules", "Frames" } end
+	if #AP.ModulesOf(addon) > 0 then
+		-- a suite: what needs a decision first, then every frame of every module, the modules last
+		tabs = {}
+		if #AP.ConflictsAll(addon) > 0 then tabs[#tabs + 1] = "Conflicts" end
+		if state ~= "off" and #AP.LinksAll(addon) > 0 then tabs[#tabs + 1] = "Links" end
+		if #AP.RowGroups(addon) + #AP.NotesAll(addon) > 0 then tabs[#tabs + 1] = "Frames" end
+		tabs[#tabs + 1] = "Modules"
+		return tabs
+	end
 	if #AP.ConflictsOf(addon) > 0 then tabs[#tabs + 1] = "Conflicts" end
 	if state ~= "off" and #AP.LinksOf(addon) > 0 then tabs[#tabs + 1] = "Links" end
 	if lab and (state == "ok" or state == "look") then tabs[#tabs + 1] = "Test" end
@@ -333,17 +395,22 @@ local function Button(parent, label, w, h, primary, onClick)
 			-- the one main action: the picked look (dark gold fill) with a full gold edge and gold words
 			fill, edge, text = { 0.24, 0.2, 0.06, 1 }, GOLD, { 1, 0.86, 0.2 }
 			if over then fill = { 0.32, 0.26, 0.08, 1 } end
+		elseif self.flat == "pill" then
+			-- a choice row's pill (as the Tint page's cards): dark with a grey edge; the picked one dark gold with a gold edge
+			fill = self.picked and { 0.24, 0.2, 0.06, 1 } or over and { 0.14, 0.14, 0.15, 1 } or { 0.05, 0.05, 0.06, 1 }
+			edge = self.picked and { 1, 0.82, 0, 0.7 } or self.ask and { 0.55, 0.42, 0.17, 0.9 } or over and { 0.5, 0.5, 0.53, 0.95 } or { 0.3, 0.3, 0.32, 0.85 }
+			text = self.picked and { 1, 0.82, 0 } or self.ask and { 0.96, 0.77, 0.47 } or { 0.8, 0.8, 0.82 }
 		elseif self.flat then
 			-- a segment inside a rounded bar (Where): the picked one gold-edged, the rest no box
 			fill = self.picked and { 0.24, 0.2, 0.06, 1 } or over and { 0.16, 0.16, 0.17, 1 } or { 0, 0, 0, 0 }
 			edge = self.picked and { 1, 0.82, 0, 0.55 } or fill
-			text = self.picked and { 1, 0.82, 0 } or { 0.78, 0.78, 0.8 }
+			text = self.picked and { 1, 0.82, 0 } or self.ask and { 0.94, 0.66, 0.23 } or { 0.78, 0.78, 0.8 }
 		else
 			fill = self.picked and { 0.24, 0.2, 0.06, 1 } or over and { 0.16, 0.16, 0.17, 1 } or { 0.1, 0.1, 0.11, 1 }
 			edge = self.picked and { 1, 0.82, 0, 0.7 } or over and { 0.5, 0.5, 0.53, 0.95 } or { 0.3, 0.3, 0.32, 0.85 }
 			text = (self.picked or not self.quiet) and { 1, 0.82, 0 } or { 0.8, 0.8, 0.82 }
 		end
-		Round(self, fill, edge, 5)
+		Round(self, fill, edge, self.flat == "pill" and 10 or 5)
 		self.text:SetTextColor(text[1], text[2], text[3])
 	end
 	b:HookScript("OnEnter", function(self) self.hover = true Draw(self) end)
@@ -359,7 +426,7 @@ local function Button(parent, label, w, h, primary, onClick)
 	end
 	-- A plain action (gold words; primary: the gold one), the pooled ones set again each refresh.
 	function b:Action(isPrimary)
-		self.primary, self.quiet, self.picked, self.flat = isPrimary and true or false, false, false, nil
+		self.primary, self.quiet, self.picked, self.flat, self.ask = isPrimary and true or false, false, false, nil, nil
 		Draw(self)
 	end
 	Draw(b)
@@ -576,15 +643,6 @@ local function BuildHome(v)
 			row.line:SetHeight(1)
 			row.line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
 		end
-		-- a module (under its suite): darker, a rail on the left, indented
-		row.shade = row:CreateTexture(nil, "BACKGROUND", nil, -1)
-		row.shade:SetAllPoints()
-		row.shade:SetColorTexture(0, 0, 0, 0.18)
-		row.rail = row:CreateTexture(nil, "ARTWORK")
-		row.rail:SetPoint("TOPLEFT", row, "TOPLEFT", 19, 0)
-		row.rail:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 19, 0)
-		row.rail:SetWidth(1)
-		row.rail:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
 		row.tile = Tile(row, 28, "A")
 		row.tile:SetPoint("LEFT", row, "LEFT", 8, 0)
 		row.name = Text(row, "GameFontHighlight", nil, "TOPLEFT", 46, -6, "LEFT", 300)
@@ -594,21 +652,9 @@ local function BuildHome(v)
 		row.pill = Text(row, "GameFontNormalSmall", nil, "RIGHT", -30, 0, "RIGHT")
 		row.dot = Dot(row)
 		row.dot:SetPoint("RIGHT", row.pill, "LEFT", -6, 0)
-		-- a suite: its row folds and unfolds (the plus or minus at the right); "Open" goes to its page
-		row.fold = row:CreateTexture(nil, "OVERLAY")
-		row.fold:SetSize(16, 16)
-		row.fold:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-		row.openBtn = Button(row, "Open", 56, 22, false, function() if row.addon then AP.Open(row.addon) end end)
-		row.openBtn:SetPoint("RIGHT", row, "RIGHT", -34, 0)
+		-- a suite is a row like any other: a click opens its page (its modules are there, at the bottom)
 		row:SetScript("OnClick", function(self)
-			if not self.addon then return end
-			if self.suite then
-				S.open[self.addon] = not S.open[self.addon] or nil
-				AP.Redraw()
-			else
-				if self.parent then S.open[self.parent] = true end
-				AP.Open(self.addon)
-			end
+			if self.addon then AP.Open(self.addon) end
 		end)
 		row:SetScript("OnEnter", function(self) if self.addon then self.hl:Show() end end)
 		row:SetScript("OnLeave", function(self) self.hl:Hide() end)
@@ -633,7 +679,7 @@ local function BuildHome(v)
 			if loaded == 0 then S.where = "off" end
 			S.chosen = true
 		end
-		local res = AP.List(entries, S.where, S.status, S.q, S.open)
+		local res = AP.List(entries, S.where, S.status, S.q)
 		v.whereBox:SetShown(#entries > 0)
 		v.search:SetShown(#entries > 0)
 		for _, w in ipairs(WHERE) do
@@ -658,25 +704,9 @@ local function BuildHome(v)
 			if it then
 				row.addon = it.addon
 				row.suite = it.suite
-				row.parent = it.module and it.parent or nil
-				local x = it.module and 30 or 8
-				row.tile:ClearAllPoints()
-				row.tile:SetPoint("LEFT", row, "LEFT", x, 0)
-				row.name:ClearAllPoints()
-				row.name:SetPoint("TOPLEFT", row, "TOPLEFT", x + 38, -6)
-				row.sub:ClearAllPoints()
-				row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x + 38, -22)
 				row.tile:Set(it.addon)
-				row.name:SetText(it.module and AP.ShortName(it.parent, it.addon) or it.addon)
+				row.name:SetText(it.addon)
 				row.sub:SetText(it.sub)
-				row.shade:SetShown(it.module == true)
-				row.rail:SetShown(it.module == true)
-				row.openBtn:SetShown(it.suite == true)
-				row.fold:SetShown(it.suite == true)
-				if it.suite then row.fold:SetTexture(it.open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up") end
-				row.go:SetShown(not it.suite)
-				row.pill:SetShown(not it.suite)
-				row.dot:SetShown(not it.suite)
 				PillText(row.pill, it.state)
 				row.dot:Set(it.state)
 				row.hl:Hide()
@@ -1219,17 +1249,39 @@ end
 -- Detail: one addon ------------------------------------------------------------------------------
 local LABEL_W = 200
 local gridRows = {} -- known.key -> its Loaded-page row, made the first time
+AP.gridRows = gridRows -- (for the test)
 
 -- The Loaded page's row for one of the addon's rows (Options.lua's MakeRow): its Always tick and its
 -- rules, the same keys, so a change here is a change there.
 local function GridRowOf(parent, known)
 	local row = gridRows[known.key]
 	if row then
+		row.hit:SetParent(parent)
 		row.label:SetParent(parent)
 		row.grid:SetParent(parent)
 		return row
 	end
 	row = {}
+	-- the row's hit area (name and grid): a soft gold wash under the mouse, and its frames outlined and kept up
+	-- on screen (RowPeek.lua, as the added frames' rows). The frames are the ones Frames.lua found for this
+	-- row, asked when the mouse comes (ns.managed), never while it is elsewhere. Made first: it sits under the row.
+	row.hit = CreateFrame("Frame", nil, parent)
+	row.hit.hl = row.hit:CreateTexture(nil, "BACKGROUND")
+	row.hit.hl:SetAllPoints()
+	row.hit.hl:SetColorTexture(1, 0.82, 0, 0.09)
+	row.hit.hl:Hide()
+	row.hit:Hide()
+	if ns.PeekRegisterRefs then
+		ns.PeekRegisterRefs(row.hit, function()
+			local refs = {}
+			for _, entry in ipairs(ns.managed or {}) do
+				if entry.addonKey == known.key and entry.frame then
+					refs[#refs + 1] = { frame = entry.frame, look = "on", keep = true }
+				end
+			end
+			return refs
+		end, "addons-row", function(on) row.hit.hl:SetShown(on) row.hit.hot = on end)
+	end
 	row.label = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	row.label:SetWidth(LABEL_W - 18)
 	row.label:SetJustifyH("LEFT")
@@ -1425,10 +1477,26 @@ local function BuildDetail(v)
 				Round(item.frame, CARD, CARD, 10)
 				item.name = Text(item.frame, "GameFontHighlight", nil, "LEFT", 12, 6, "LEFT", 300)
 				item.sub = Text(item.frame, "GameFontDisableSmall", nil, "LEFT", 12, -9, "LEFT", 300)
+				item.name:SetWordWrap(false) -- (too long: ends in ..., never under the buttons)
+				item.sub:SetWordWrap(false)
+				-- the picker's span: an unseen frame as wide as a choice row's pills (Segments sizes it)
+				item.track = CreateFrame("Frame", nil, item.frame)
+				item.track:SetHeight(28)
+				item.track:Hide()
 				item.b = {}
 				for i = 1, 3 do
 					item.b[i] = Button(item.frame, "", 58, 22, false, function() end)
 					item.b[i]:SetPoint("RIGHT", item.frame, "RIGHT", -10 - (3 - i) * 62, 0)
+					item.b[i]:SetFrameLevel(item.track:GetFrameLevel() + 1)
+					-- (a long name is cut to fit: its whole name is the tooltip)
+					item.b[i]:HookScript("OnEnter", function(self)
+						if self.tip then
+							GameTooltip:SetOwner(self, "ANCHOR_TOP")
+							GameTooltip:SetText(self.tip)
+							GameTooltip:Show()
+						end
+					end)
+					item.b[i]:HookScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
 				end
 				-- a found row's X (puts it away), at the row's end; its Add moves in to make room
 				item.dismiss = Button(item.frame, "X", 22, 22, false, function() end)
@@ -1464,7 +1532,7 @@ local function BuildDetail(v)
 			if item.frame then item.frame:Hide() end
 			if item.btn then item.btn:Hide() end
 		end
-		for _, row in pairs(gridRows) do row.label:Hide() row.grid:Hide() end
+		for _, row in pairs(gridRows) do row.label:Hide() row.grid:Hide() row.hit:Hide() end
 		for _, c in ipairs(v.cards) do c:Hide() end
 		for _, row in pairs(extraGrid) do row.label:Hide() row.grid:Hide() row.remove:Hide() row.hit:Hide() end
 		v.addAll:Hide()
@@ -1492,10 +1560,16 @@ local function BuildDetail(v)
 		item.btn:SetScript("OnClick", fn)
 		item.btn:Show()
 	end
-	local function Link(label, x, y, fn)
+	local function Link(label, x, y, fn, center)
 		local item = Next("link")
 		item.btn:ClearAllPoints()
 		item.btn:SetPoint("TOPLEFT", v.body, "TOPLEFT", x, -y)
+		item.btn.text:ClearAllPoints()
+		if center then
+			item.btn.text:SetPoint("CENTER", item.btn, "CENTER", 0, 0)
+		else
+			item.btn.text:SetPoint("LEFT", item.btn, "LEFT", 8, 0)
+		end
 		item.btn.text:SetText(label)
 		item.btn:SetScript("OnClick", fn)
 		item.btn.hl:Hide()
@@ -1512,19 +1586,27 @@ local function BuildDetail(v)
 		item.fs:Show()
 		return y + 20
 	end
-	local function CardRow(y, name, sub)
+	-- choice: a Conflicts or Links row, drawn as the Tint page's cards (dark fill, a clear grey edge)
+	local function CardRow(y, name, sub, choice)
 		local item = Next("row")
 		item.frame:ClearAllPoints()
 		item.frame:SetPoint("TOPLEFT", v.body, "TOPLEFT", 0, -y)
 		item.name:SetText(name)
 		item.sub:SetText(sub or "")
-		for i = 1, 3 do item.b[i]:Hide() end
+		for i = 1, 3 do item.b[i]:Hide() item.b[i]:SetWidth(58) item.b[i].tip = nil end
+		item.track:Hide()
+		item.name:SetWidth(300)
+		item.sub:SetWidth(300)
 		item.dismiss:Hide()
 		item.b[3]:ClearAllPoints()
 		item.b[3]:SetPoint("RIGHT", item.frame, "RIGHT", -10, 0)
 		-- (a pooled card may have been a found frame's: let go of its hover, and its wash)
 		if ns.PeekForget then ns.PeekForget(item.frame) end
-		Round(item.frame, CARD, CARD, 10)
+		if choice then
+			Round(item.frame, { 0.09, 0.09, 0.1, 1 }, { 0.3, 0.3, 0.32, 0.85 }, 10)
+		else
+			Round(item.frame, CARD, CARD, 10)
+		end
 		item.frame:Show()
 		return item
 	end
@@ -1547,9 +1629,10 @@ local function BuildDetail(v)
 		local has = {}
 		for _, t in ipairs(tabs) do has[t] = true end
 		-- the body sits under the Frames heading, or right under the header when Frames is the only section
-		v.frameHead:SetShown(#tabs > 1)
-		v.frameHead:SetText(has.Modules and "Modules" or "Frames")
-		local top = #tabs > 1 and 132 or 114
+		-- (a suite draws its own headings: Conflicts, Links, Frames, Modules, in that order)
+		v.frameHead:SetShown(#tabs > 1 and not has.Modules)
+		v.frameHead:SetText("Frames")
+		local top = (#tabs > 1 and not has.Modules) and 132 or 114
 		v.body:ClearAllPoints()
 		v.body:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
 		v.heads:ClearAllPoints()
@@ -1566,27 +1649,111 @@ local function BuildDetail(v)
 		end
 		Reset()
 		local y = 0
-		if has.Modules then -- a suite: its modules as cards, three across (named without the suite's name)
-			local mods = AP.ModulesOf(a)
-			local cw = (W - 40 - 16) / 3
-			for i, m in ipairs(mods) do
-				local c = Card(i)
-				local mstate, msub = AP.StateOf(m)
-				c:ClearAllPoints()
-				c:SetPoint("TOPLEFT", v.body, "TOPLEFT", ((i - 1) % 3) * (cw + 8), -math.floor((i - 1) / 3) * 52)
-				c.addon = m.name
-				c.tile:Set(m.name)
-				c.name:SetText(AP.ShortName(a, m.name))
-				c.sub:SetText(mstate == "off" and "Off" or msub)
-				c:Show()
+		-- Conflicts and Links: for a suite they come first (and gather its modules'), else after the frames
+		local function Gap() return (has.Modules and y == 0) and 0 or 16 end -- (nothing above a suite's first section)
+		-- A choice row's picker: a rounded pill per choice, each sized to its words (a long name is cut at
+		-- 130 px and its whole name is the tooltip), the picked one dark gold with a gold edge, the others
+		-- dark with a grey edge; amber words while none is picked. The label column gets what is left of the card.
+		local function Segments(item, choices)
+			local x, total = -10, 0
+			for i = #choices, 1, -1 do
+				local c, b = choices[i], item.b[i]
+				b:SetLabel(c.label)
+				local tw = b.text:GetStringWidth()
+				local w = math.min(130, math.floor(tw) + 24)
+				b.tip = tw + 24 > 130 and c.label or nil
+				b:SetWidth(w)
+				b:ClearAllPoints()
+				b:SetPoint("RIGHT", item.frame, "RIGHT", x, 0)
+				b.ask = c.ask
+				b:Paint(c.picked, false, "pill")
+				b:SetScript("OnClick", c.fn)
+				b:Show()
+				x = x - w - 6
+				total = total + w + 6
 			end
-			y = math.ceil(#mods / 3) * 52 + 8
-			if #AP.RowsOf(a) + #AP.NotesOf(a) > 0 then y = Head("Frames", y) end
+			item.track:ClearAllPoints()
+			item.track:SetPoint("RIGHT", item.frame, "RIGHT", -8, 0)
+			item.track:SetWidth(total + 2)
+			item.track:Show()
+			item.name:SetWidth(W - 40 - 24 - total - 14)
+			item.sub:SetWidth(W - 40 - 24 - total - 14)
 		end
-		local y0 = y -- (where the Frames section starts: under the modules, when there are some)
+		-- a section's first rows (3), a footer to unfold the rest: "Show 8 more · 3 still to pick"
+		local FOLD = 3
+		local function FoldFooter(key, total, undecided, shownUndecided)
+			if total <= FOLD then return end
+			local k = key .. "#" .. a
+			local label
+			if S.open[k] then
+				label = "Show fewer"
+			else
+				local left = undecided - shownUndecided
+				label = ("Show %d more"):format(total - FOLD) .. (left > 0 and (" · %d still to pick"):format(left) or "")
+			end
+			Link(label, 0, y + 2, function() S.open[k] = not S.open[k] or nil v.Refresh() end, true)
+			y = y + 32
+		end
+		local function DoConflicts()
+			if not has.Conflicts then return end
+			-- the ones still to pick first (the rest keep the addon's own order)
+			local all, undecided = AP.ConflictOrder(a)
+			local head = ("Conflicts · %d"):format(#all) .. (undecided > 0 and (" · %d to pick"):format(undecided) or "")
+			y = Head(head, y + Gap())
+			local open = S.open["Conflicts#" .. a]
+			local shown, shownUndecided = open and #all or math.min(#all, FOLD), 0
+			for n = 1, shown do
+				local each = all[n]
+				local row = each.row
+				if each.todo then shownUndecided = shownUndecided + 1 end
+				local sub = ns.ConflictTheirsOn(row) and "Its version is on" or "Its version is off"
+				local item = CardRow(y, ns.L and ns.L[row.label] or row.label, each.tag and (each.tag .. " · " .. sub) or sub, true)
+				local pick = ns.ConflictPick(row)
+				if state ~= "off" then
+					local choices = {}
+					for _, p in ipairs(row.noBoth and { "theirs", "ours" } or { "theirs", "ours", "both" }) do
+						choices[#choices + 1] = { label = ns.ConflictPickLabel(p, row), picked = not each.todo and pick == p, ask = each.todo,
+							fn = function() ns.SetConflictPick(row, p) v.Refresh() end }
+					end
+					Segments(item, choices)
+				end
+				y = y + 46
+			end
+			FoldFooter("Conflicts", #all, undecided, shownUndecided)
+		end
+		local function DoLinks()
+			if not has.Links then return end
+			local all = AP.LinksAll(a)
+			y = Head(("Links · %d"):format(#all), y + Gap())
+			local open = S.open["Links#" .. a]
+			for n = 1, open and #all or math.min(#all, FOLD) do
+				local each = all[n]
+				local link = each.link
+				local item = CardRow(y, link.label, each.tag, true)
+				local using = ns.LinkResolve(link.key)
+				local choices = {}
+				for _, o in ipairs({ { a, a }, { "Game's", "blz" } }) do
+					choices[#choices + 1] = { label = o[1], picked = using == (o[2] ~= "blz" and o[2] or nil),
+						fn = function() ns.SetLinkPick("parts", link.key, o[2]) v.Refresh() end }
+				end
+				Segments(item, choices)
+				y = y + 46
+			end
+			FoldFooter("Links", #all, 0, 0)
+		end
+		if has.Modules then
+			DoConflicts()
+			DoLinks()
+			if has.Frames then y = Head("Frames", y + Gap()) end
+		end
+		local y0 = y -- (where the Frames section starts)
 		v.heads:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(top + y0))
 		do -- Frames
-			local knowns = AP.RowsOf(a)
+			local groups = AP.RowGroups(a)
+			local knowns = {}
+			for _, g in ipairs(groups) do
+				for _, known in ipairs(g.rows) do knowns[#knowns + 1] = known end
+			end
 			if state == "off" then
 				if #knowns == 0 then Line("Nothing saved for it", y0 + 40, true) end
 				for _, known in ipairs(knowns) do
@@ -1708,18 +1875,31 @@ local function BuildDetail(v)
 				S.scanPrimed = true
 			else
 				if #knowns > 0 then v.heads:Show() y = y0 + 28 end
-				for n, known in ipairs(knowns) do
-					local row = GridRowOf(v.body, known)
-					AP.firstGrid = AP.firstGrid or row.grid -- (a row's width: the card fits it; the test reads it)
-					if row.grid.SetBand then row.grid:SetBand(n) end -- (every other row lighter, as the Frames pages)
-					row.label:ClearAllPoints()
-					row.label:SetPoint("TOPLEFT", v.body, "TOPLEFT", 8, -y - 5)
-					row.label:Show()
-					row.grid:ClearAllPoints()
-					row.grid:SetPoint("TOPLEFT", v.body, "TOPLEFT", LABEL_W, -y)
-					row.grid:Show()
-					if row.grid.Refresh then row.grid:Refresh() end -- (paints its cells: the Loaded page's refresh pass does this there)
-					y = y + 26
+				local n = 0
+				for _, g in ipairs(groups) do
+					-- a suite's rows sit under their module's name (a click opens that module's page)
+					if g.tag then
+						Link(g.tag .. " >", 4, y, function() AP.Open(g.name) end)
+						y = y + 26
+					end
+					for _, known in ipairs(g.rows) do
+						n = n + 1
+						local row = GridRowOf(v.body, known)
+						AP.firstGrid = AP.firstGrid or row.grid -- (a row's width: the card fits it; the test reads it)
+						if row.grid.SetBand then row.grid:SetBand(n) end -- (every other row lighter, as the Frames pages)
+						row.label:ClearAllPoints()
+						row.label:SetPoint("TOPLEFT", v.body, "TOPLEFT", 8, -y - 5)
+						row.label:Show()
+						row.grid:ClearAllPoints()
+						row.grid:SetPoint("TOPLEFT", v.body, "TOPLEFT", LABEL_W, -y)
+						row.grid:Show()
+						if row.grid.Refresh then row.grid:Refresh() end -- (paints its cells: the Loaded page's refresh pass does this there)
+						row.hit:ClearAllPoints()
+						row.hit:SetPoint("TOPLEFT", v.body, "TOPLEFT", 0, -y)
+						row.hit:SetSize(LABEL_W + row.grid:GetWidth(), 26)
+						row.hit:Show()
+						y = y + 26
+					end
 				end
 				-- the grid's card: its headings, its rows, and (the dev copy) "+ Add frames" as its last row
 				local addRow = kind == "ok" and ns.SupportLab ~= nil
@@ -1735,7 +1915,7 @@ local function BuildDetail(v)
 					v.gridCard:Show()
 					y = y + 14
 				end
-				for _, note in ipairs(AP.NotesOf(a)) do
+				for _, note in ipairs(AP.NotesAll(a)) do
 					CardRow(y, note.label or note.addon, note.about)
 					y = y + 46
 				end
@@ -1745,44 +1925,26 @@ local function BuildDetail(v)
 				end
 			end
 		end
-		if has.Conflicts then
-			y = Head("Conflicts", y + 16)
-			for _, row in ipairs(AP.ConflictsOf(a)) do
-				local item = CardRow(y, ns.L and ns.L[row.label] or row.label, ns.ConflictTheirsOn(row) and "Its version is on" or "Its version is off")
-				local pick, picked = ns.ConflictPick(row)
-				local list = row.noBoth and { "theirs", "ours" } or { "theirs", "ours", "both" }
-				for i = 1, 3 do
-					local b = item.b[i]
-					local p = list[i + (#list - 3)]
-					if p and state ~= "off" then
-						b:SetLabel(ns.ConflictPickLabel(p, row))
-						b:Paint(picked and pick == p, false)
-						if not picked then b.text:SetTextColor(0.94, 0.66, 0.23) end
-						b:SetScript("OnClick", function() ns.SetConflictPick(row, p) v.Refresh() end)
-						b:Show()
-					end
-				end
-				y = y + 46
-			end
+		if not has.Modules then
+			DoConflicts()
+			DoLinks()
 		end
-		if has.Links then
-			y = Head("Links", y + 16)
-			for _, link in ipairs(AP.LinksOf(a)) do
-				local item = CardRow(y, link.label, nil)
-				local using = ns.LinkResolve(link.key)
-				local opts = { { a, a }, { "Game's", "blz" } }
-				for i = 1, 3 do
-					local o = opts[i - 1]
-					local b = item.b[i]
-					if o then
-						b:SetLabel(o[1])
-						b:Paint(using == (o[2] ~= "blz" and o[2] or nil), false)
-						b:SetScript("OnClick", function() ns.SetLinkPick("parts", link.key, o[2]) v.Refresh() end)
-						b:Show()
-					end
-				end
-				y = y + 46
+		if has.Modules then -- a suite's modules last: cards three across (named without the suite's name)
+			local mods = AP.ModulesOf(a)
+			local cw = (W - 40 - 16) / 3
+			y = Head(("Modules · %d"):format(#mods), y + Gap())
+			for i, m in ipairs(mods) do
+				local c = Card(i)
+				local mstate, msub = AP.StateOf(m)
+				c:ClearAllPoints()
+				c:SetPoint("TOPLEFT", v.body, "TOPLEFT", ((i - 1) % 3) * (cw + 8), -y - math.floor((i - 1) / 3) * 52)
+				c.addon = m.name
+				c.tile:Set(m.name)
+				c.name:SetText(AP.ShortName(a, m.name))
+				c.sub:SetText(mstate == "off" and "Off" or msub)
+				c:Show()
 			end
+			y = y + math.ceil(#mods / 3) * 52 + 8
 		end
 		if has.Test then
 			y = Head("Test", y + 16)

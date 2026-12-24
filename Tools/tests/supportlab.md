@@ -348,3 +348,37 @@
 
 ## Run 48 (qf20b): 101 pass, 0 fail, errors +0; shots 105437, 105439, 105441 opened
 - Seen: found rows have Add then an X at the end; Clear and Add all sit on the Found line over the Add column; "Nothing waiting" with "Show 3 cleared" after Clear; the alternating shades read 0.05, 0.02, 0.05; going Home ends a running scan.
+
+## Reevaluation before run 55: a suite is one addon
+- Broke: nothing. The Addons page changed: a suite is one row on the home list (no fold, no module rows), its page now reads Conflicts, Links, Frames (all modules, under module headings), Modules last.
+- Changed: UI/AddonsPage.lua (List, home rows, detail order, gathering across modules); the manager step's suite verdicts (one row, a click opens the page, cards at the bottom).
+- Unknown: does the detail page draw without errors and without overlap with a real suite (Conflicts and Links with module tags, grouped frame rows, cards under them), and does a module's page keep "< Suite" on back.
+- Covers: the manager step only; shots of the home row, the stand-in suite page, a module page, and the real suite page.
+
+## Run 55 (q37ad): 47 pass, 0 fail, errors +0
+- A suite is one home row; its click opens its page; the stand-in suite page (frames, then "Modules · 3" cards last), a module page ("< ElvUI") and the real Polestar page (10 rows, Modules · 18 at the bottom) all drew with no overlap. Shots 132258, 132300, 132302, 132304, 132306 opened.
+- Not covered: Conflicts and Links with module tags, and module headings in the frames grid (no suite here has module rows, conflicts or links). Offline only.
+
+## Reevaluation before run 56: conflicts fold, the picker, frame row hover
+- Broke: nothing. Player report: the choice buttons did not fit long addon names, long Conflicts lists run on, the buttons' look, and frame rows did not light or reveal their frame.
+- Changed: UI/AddonsPage.lua (a choice sizes to its words on a rounded track; Conflicts and Links fold to 3 with a footer; the ones still to pick sort first; frame rows get a hit area with a wash and a peek of their frames from ns.managed); manager step verdicts (fold, order, fit, unfold, fold back, hover refs and wash); offline: AP.ConflictOrder.
+- Unknown: how the track and chips look at real scale; whether the label column leaves room; whether Show more / Show fewer redraw cleanly.
+- Covers: the manager step only; shots "conflicts folded" and "conflicts open". Not covered: a real mouse hover outline on a live frame (verdicts read the peek refs and the wash by calling them), real Conflicts/Links with module tags.
+
+## Run 56 (q4fe3): 55 pass, 1 fail, errors +0
+- Fail was the test's own read: with DaylightUI loaded, the "conflicts" detail pick is a suite, and a suite shows no Frames heading line by design. Verdict now expects that (not re-run yet).
+- Seen (shots 134027, 134029, 133943, 133945, 134034, 134032 opened): 6 conflicts fold to 3 with "Show 3 more · 1 still to pick", unfold to rows with the gold-chip picks and "Show fewer"; the real DaylightUI page reads "Conflicts · 16 · 15 to pick", "Links · 1" with the DaylightUI / Game's picker fitting its words. A game popup (Cinematic's "Other addons" chat prompt, DaylightUI vs Glass) sits over the top of every shot and hides the first rows; it is not the page.
+- Not covered: a real mouse hover outline on a live frame (the verdicts call the peek's refs and wash), long link names (none here), the popup hiding the rows in shots.
+
+## Run 57 (qec6f): the re-run of run 56 (q42cf was cut off by a /reload)
+- The no-tabs verdict now expects no Frames heading for a suite; result in the line above this was read from the log (see the run's DONE line).
+
+## Reevaluation before run 58: pills in the Conflicts and Links rows
+- Broke: nothing. Player report: the grey row backgrounds were hard to see; asked for better controls, chose pills (mock Tools/addons-controls-mock.html) with the Tint page's colours.
+- Changed: UI/AddonsPage.lua (a pill per choice, dark with a grey edge, the pick dark gold with a gold edge, amber edge while unpicked; the track is an unseen span; Conflicts and Links cards take the Tint fill and edge). The test verdicts are unchanged (they read the span's width).
+- Unknown: how the pills and the darker cards read at real scale on the game scene; whether the wider gaps still leave room for the label column and DaylightUI / Game's.
+- Covers: the manager step's fold, fit and unfold verdicts and the shots "conflicts folded" and "conflicts open", plus the real DaylightUI page. Not covered: a real mouse hover outline on a live frame.
+
+## Run 58 (q920f): 55 pass, 0 fail, errors +0
+- Seen (shots 141255, 141257, 141233, 141238 opened): Conflicts and Links rows are dark cards with a grey edge; each choice a pill; the picks in "conflicts open" are dark gold with a gold edge; rows still to pick have amber words; the label column keeps room; "Show 3 more · 1 still to pick" and "Show fewer" redraw cleanly.
+- Not covered: a real mouse hover outline on a live frame; DaylightUI's real page (not in this run's shots); the other shots of the run were not opened.

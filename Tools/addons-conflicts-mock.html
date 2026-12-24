@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Addons page: conflicts, links, frame hover (mock)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--gold2:#c9a227;--dim:#8d8d88;--text:#e6e4de;--panel:#1b1a18;--card:#242321;--card2:#2b2a27;--line:#33322e;--ok:#6fcf8a;--ask:#f0a93b}
+*{box-sizing:border-box}
+body{background:#0b0c0f;color:var(--text);font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:900px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #555;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:900px;margin:8px auto 14px;color:#bdbdb6;font-size:12px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.stage{max-width:900px;margin:0 auto;border-radius:10px;padding:26px 0;background:linear-gradient(180deg,#27384a 0%,#3b4f3a 62%,#2b3a28 100%);position:relative}
+.win{width:600px;margin:0 auto;background:var(--panel);border:1px solid #4a4a46;border-radius:12px;overflow:hidden}
+.page{padding:16px 20px 22px;min-height:420px}
+h1{font-size:20px;font-weight:normal;margin:0;color:#f1efe8}
+.hero{display:flex;align-items:center;gap:12px;margin:2px 0 14px}
+.tile{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;background:#d0407f}
+.hero small{color:var(--dim);font-size:12px;display:block;margin-top:2px}
+.grp{display:flex;align-items:baseline;gap:8px;color:var(--dim);font-size:11px;margin:16px 2px 7px;letter-spacing:.04em;text-transform:uppercase}
+.grp i{font-style:normal;color:#6c6b66;text-transform:none;letter-spacing:0}
+.grp i b{font-weight:normal;color:var(--ask)}
+/* one card, rows divided by a hairline: nothing wider than the window */
+.card{background:var(--card);border-radius:12px;overflow:hidden}
+.cr{display:flex;align-items:center;gap:12px;padding:9px 12px;min-height:46px}
+.cr+.cr{border-top:1px solid var(--line)}
+.cr .fn{flex:1;min-width:0}
+.cr .fn b{font-weight:normal;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr .fn small{display:block;color:var(--dim);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr .fn small em{font-style:normal;color:var(--ask)}
+/* the new picker: one rounded track, the choice a gold chip inside it, it sizes to its words */
+.seg{display:inline-flex;flex:none;background:#151412;border:1px solid #3a3934;border-radius:999px;padding:2px;gap:1px}
+.seg span{padding:4px 12px;border-radius:999px;font-size:12px;color:#a9a8a2;white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.seg span:hover{color:var(--text);background:#23221f}
+.seg span.cur{background:#4a3f16;color:var(--gold);box-shadow:inset 0 0 0 1px rgba(255,209,0,.45)}
+.seg.ask span{color:var(--ask)}
+.seg.ask span:hover{background:#2e2a1e}
+.more{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px;border-top:1px solid var(--line);color:var(--gold);font-size:12px;cursor:pointer}
+.more:hover{background:rgba(255,255,255,.05)}
+.more i{font-style:normal;color:var(--dim)}
+/* frames */
+.fr{display:flex;align-items:center;gap:12px;padding:0 12px;height:34px;border-radius:8px;position:relative}
+.fr:nth-child(odd){background:rgba(255,255,255,.025)}
+.fr b{font-weight:normal;flex:0 0 190px}
+.fr small{color:var(--dim);font-size:11px;flex:1}
+.when{background:var(--card2);border-radius:8px;padding:4px 12px;font-size:11px}
+.when:after{content:" \25BE";color:var(--dim)}
+.fr.hot{background:rgba(255,209,0,.09);box-shadow:inset 3px 0 0 var(--gold)}
+.fr.hot b{color:#fff3c4}
+.frames{background:var(--card);border-radius:12px;padding:6px}
+/* the screen behind the window: the hovered frame is outlined where it is */
+.world{position:absolute;inset:0;pointer-events:none}
+.outl{position:absolute;border:2px solid var(--gold);border-radius:6px;background:rgba(255,209,0,.12);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 18px rgba(255,209,0,.35);display:none;color:var(--gold);font-size:11px;padding:2px 6px}
+.outl.on{display:block}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cmp h4{margin:0 0 6px;color:var(--dim);font-weight:normal;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.old{display:flex;gap:4px;align-items:center;background:var(--card);border-radius:10px;padding:8px 10px}
+.old span{border:1px solid #4d4d50;background:#1b1b1c;border-radius:5px;padding:3px 10px;color:#f0a93b;font-size:12px}
+.old span.cur{border-color:#b89a1f;background:#3d3310;color:var(--gold)}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<div class="note" id="note"></div>
+<div class="stage" id="stage"><div class="world" id="world"></div><div class="win"><div class="page" id="page"></div></div></div>
+<script>
+const CONF=[["Damage number font","Tooltip",0],["Minimap look","InfoPanel",0],["AFK scene","",0],["Campfire scene","",0],["Zone card","",0],["Level-up card","",1],["Reputation card","",1],["Object glow and icons","",2],["Flight arrival card","",1],["Loot roll window","",1],["Tooltip look","Tooltip",1]];
+const NAMES=["Theirs","Ours","Both"];
+const seg=(pick,two)=>{const l=two?[0,1]:[0,1,2];return `<div class="seg ${pick<0?'ask':''}">${l.map(i=>`<span class="${pick==i?'cur':''}" onclick="this.parentNode.classList.remove('ask');[...this.parentNode.children].forEach(c=>c.classList.remove('cur'));this.classList.add('cur')">${NAMES[i]}</span>`).join('')}</div>`};
+const crow=(c,undec)=>`<div class="cr"><div class="fn"><b>${c[0]}</b><small>${c[1]?c[1]+' · ':''}${undec?'<em>Pick one</em>':'Its version is on'}</small></div>${seg(undec?-1:c[2],c[0]=="Object glow and icons"||c[0]=="Damage number font"||c[0]=="Minimap look"||c[0]=="Tooltip look")}</div>`;
+let open=false;
+function conflicts(){
+ const need=CONF.filter(c=>c[2]==0).length;
+ const list=open?CONF:CONF.slice(0,3);
+ return `<div class="grp">Conflicts <i>${CONF.length} · <b>${need} to pick</b></i></div><div class="card">${list.map((c,i)=>crow(c,c[2]==0)).join('')}<div class="more" onclick="open=!open;draw()">${open?'Show fewer ▴':`Show ${CONF.length-3} more <i>· ${need-3>0?need-3+' still to pick':'all picked'}</i> ▾`}</div></div>`;
+}
+const hero=n=>`<div class="hero"><div class="tile">${n[0]}</div><div><h1>${n}</h1><small>Suite · 14 modules · hand-made support</small></div></div>`;
+const links=`<div class="grp">Links <i>2</i></div><div class="card"><div class="cr"><div class="fn"><b>Chat window: Window</b><small>Chat</small></div>${seg(0,true).replace('Theirs','DaylightUI').replace('Ours',"Game's")}</div><div class="cr"><div class="fn"><b>Chat window: Edit box and tabs</b><small>Chat</small></div>${seg(1,true).replace('Theirs','DaylightUI').replace('Ours',"Game's")}</div></div>`;
+const FR=[["Main bar","Follows Action bars",150,300,300,40],["Stance bar","Follows Action bars",150,350,300,26],["Buff bar","Follows Buffs and debuffs",430,30,150,60],["Left panel","Follows Minimap",20,330,160,60],["Right panel","Follows Minimap",440,330,160,60],["Player frame","Follows Unit frames",20,40,150,56]];
+function frames(){return `<div class="grp">Frames <i>6 rows · move the mouse over one</i></div><div class="frames" id="fr">${FR.map((f,i)=>`<div class="fr" data-i="${i}" onmouseenter="hot(${i})" onmouseleave="hot(-1)"><b>${f[0]}</b><small>${f[1]}</small><span class="when">Mouse over</span></div>`).join('')}</div>`}
+function hot(i){
+ document.querySelectorAll('.fr').forEach(e=>e.classList.toggle('hot',+e.dataset.i===i));
+ const w=document.getElementById('world');w.innerHTML=i<0?'':`<div class="outl on" style="left:${FR[i][2]}px;top:${FR[i][3]}px;width:${FR[i][4]}px;height:${FR[i][5]}px">${FR[i][0]}</div>`;
+}
+const V={
+ conflicts:{n:"<b>Conflicts, folded.</b> One card, rows split by a hairline, so nothing is wider than the window. Only the first 3 show; the footer says how many more and how many of those still need a pick. Undecided ones sort to the top, so the 3 you see are the ones that need you. Tap a choice to pick it (the amber words become a gold chip).",h:()=>hero("DaylightUI")+conflicts()+links+frames()},
+ open:{n:"<b>Conflicts, open.</b> Same card, all rows, the footer reads Show fewer. The page grows; the window scrolls as it does today.",h:()=>{open=true;return hero("DaylightUI")+conflicts()+links}},
+ links:{n:"<b>Fit.</b> A choice sizes to its words, so a long addon name (DaylightUI, EllesmereUI) is never clipped. Above 130 px it ends with … and the full name is the tooltip. The label column takes what is left and ends with … too.",h:()=>hero("EllesmereUI")+`<div class="grp">Links <i>1</i></div><div class="card"><div class="cr"><div class="fn"><b>Chat window: Window</b><small>Chat</small></div>${seg(0,true).replace('Theirs','EllesmereUI').replace('Ours',"Game's")}</div><div class="cr"><div class="fn"><b>A link with a very long name that cannot all fit in the window</b><small>Chat</small></div>${seg(1,true).replace('Theirs','SomeVeryLongAddonName').replace('Ours',"Game's")}</div></div>`},
+ look:{n:"<b>The look, before and after.</b> Left: today, separate boxed buttons, gold words on every one, so nothing says which is picked until you read the edge. Right: one rounded track; the pick is a gold chip, the others are quiet grey; when nothing is picked yet the words are amber.",h:()=>`${hero("DaylightUI")}<div class="cmp"><div><h4>Today</h4><div class="old"><span>Theirs</span><span class="cur">Ours</span><span>Both</span></div><div style="height:8px"></div><div class="old"><span>Theirs</span><span>Ours</span></div></div><div><h4>New</h4><div class="card" style="padding:8px 10px;background:var(--card)">${seg(1)}<div style="height:8px"></div>${seg(-1,true)}</div></div></div>`},
+ hover:{n:"<b>Frame rows.</b> The mouse on a row lights it (a soft gold wash and a gold bar at its left) and outlines its frame where it is on the screen behind the window, kept up while you hover, as the Scan results and Conflicts rows already do. Move the mouse over the rows.",h:()=>hero("DaylightUI")+frames()}
+};
+let cur='conflicts';
+function go(k){cur=k;open=false;document.getElementById('world').innerHTML='';draw()}
+function draw(){
+ document.getElementById('bar').innerHTML=Object.keys(V).map(k=>`<button class="${k==cur?'cur':''}" onclick="go('${k}')">${k}</button>`).join('');
+ document.getElementById('note').innerHTML=V[cur].n;
+ document.getElementById('page').innerHTML=V[cur].h();
+}
+draw();
+</script></body></html>

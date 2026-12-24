@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Addons page: a suite is one addon (mock)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--gold2:#c9a227;--dim:#8d8d88;--text:#e6e4de;--panel:#1b1a18;--card:#242321;--card2:#2b2a27;--line:#33322e;--ok:#6fcf8a;--ask:#f0a93b}
+*{box-sizing:border-box}
+body{background:#0b0c0f;color:var(--text);font:13px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+.bar{max-width:900px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap}
+.bar button{background:#14130f;color:#cfcfcf;border:1px solid #555;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.cur{background:#3a3220;color:var(--gold);border-color:#6b5a1e}
+.note{max-width:900px;margin:8px auto 14px;color:#bdbdb6;font-size:12px;line-height:1.5}
+.note b{color:var(--gold);font-weight:normal}
+.stage{max-width:900px;margin:0 auto;border-radius:10px;padding:26px 0;background:linear-gradient(180deg,#27384a 0%,#3b4f3a 62%,#2b3a28 100%)}
+.win{width:660px;margin:0 auto;background:var(--panel);border:1px solid #4a4a46;border-radius:12px;overflow:hidden}
+.page{padding:16px 20px 24px;min-height:520px}
+h1{font-size:22px;font-weight:normal;margin:0;color:#f1efe8}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.head .sp{margin-left:auto}
+.soft{background:var(--card);color:var(--gold);border:1px solid #55503a;border-radius:999px;padding:4px 14px;font-size:12px;cursor:pointer}
+.back{display:inline-block;color:var(--gold);font-size:12px;cursor:pointer;border:1px solid #55503a;border-radius:999px;padding:4px 12px;margin-bottom:10px}
+.seg{display:inline-flex;background:var(--card);border-radius:10px;padding:3px;gap:2px}
+.seg span{padding:5px 14px;border-radius:8px;color:var(--dim);font-size:12px}
+.seg span.cur{background:#3a382f;color:var(--text)}
+.filters{display:flex;gap:10px;align-items:center;margin:0 0 10px}
+.search{flex:1;background:var(--card);border-radius:10px;padding:7px 12px;color:#777;font-size:12px}
+.search.q{color:var(--text)}
+.chips{display:flex;gap:6px;margin:0 0 12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:11px;color:var(--dim)}
+.chip.cur{background:rgba(255,209,0,.12);border-color:#6b5a1e;color:var(--gold)}
+.list{display:flex;flex-direction:column;gap:6px}
+.arow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:9px 12px;border:1px solid transparent;cursor:pointer}
+.arow:hover,.card:hover,.mod:hover{background:var(--card2);border-color:#4a4636}
+.tile{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex:none}
+.an{flex:1;min-width:0}.an b{font-weight:normal;font-size:14px;display:block}.an small{color:var(--dim);font-size:11px}
+.an small mark{background:none;color:var(--gold)}
+.pill{font-size:11px;border-radius:999px;padding:3px 10px;background:#33322e;color:var(--dim);white-space:nowrap}
+.pill.ok{background:rgba(111,207,138,.14);color:var(--ok)}
+.pill.new{background:rgba(255,209,0,.14);color:var(--gold)}
+.pill.ask{background:rgba(240,169,59,.14);color:var(--ask)}
+.go{color:var(--dim);font-size:16px}
+.hero{display:flex;align-items:center;gap:14px;margin:4px 0 16px}
+.hero .tile{width:48px;height:48px;font-size:20px;border-radius:13px}
+.hero small{color:var(--dim);font-size:12px;display:block;margin-top:2px}
+.grp{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:11px;margin:18px 2px 7px;letter-spacing:.04em;text-transform:uppercase}
+.grp i{font-style:normal;color:#6c6b66}
+.grp.mh{margin:12px 2px 5px;text-transform:none;letter-spacing:0;font-size:12px;color:#bdbdb6;cursor:pointer}
+.grp.mh:hover{color:var(--gold)}
+.grp.mh u{margin-left:auto;text-decoration:none;color:var(--dim);font-size:11px}
+.crow{background:var(--card);border-radius:12px;padding:10px 14px;margin-bottom:6px;display:flex;align-items:center;gap:12px}
+.crow .fn{flex:1}.crow .fn b{font-weight:normal;font-size:13px}.crow .fn small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+.crow .tag{font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px}
+.pick3{display:inline-flex;background:var(--card2);border-radius:10px;padding:3px;gap:2px}
+.pick3 span{padding:5px 13px;border-radius:8px;font-size:12px;color:var(--dim)}
+.pick3 span.cur{background:#3a382f;color:var(--text)}
+.pick3.none span{color:var(--ask)}
+.fr{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:10px;padding:8px 12px;margin-bottom:5px}
+.fr .fn{flex:1}.fr .fn b{font-weight:normal;font-size:13px}.fr .fn small{display:block;color:var(--dim);font-size:11px;margin-top:1px}
+.when{background:var(--card2);border-radius:8px;padding:4px 12px;font-size:11px}
+.when:after{content:" \25BE";color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mod{background:var(--card);border-radius:10px;padding:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;cursor:pointer}
+.mod .tile{width:28px;height:28px;font-size:12px;border-radius:7px}
+.mod small{display:block;color:var(--dim);font-size:11px}
+.pin{border:1px dashed #6b5a1e;border-radius:10px;padding:10px 12px;margin:12px 0;color:var(--gold2);font-size:12px}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<div class="note" id="note"></div>
+<div class="stage"><div class="win"><div class="page" id="page"></div></div></div>
+<script>
+const C=['#d0407f','#8a4fd0','#1fa7b8','#d9772b','#2b9fd0','#4f8a8a','#3a8a5a','#b8527a'];
+const MODS=[["ActionBars","Supported",0],["AuctionHouse","No frames yet",1],["Bags","Not added yet",2],["Buffs","1 row",3],["Chat","Supported",4],["InfoPanel","4 rows",5],["Languages","Off",6],["Nameplates","Supported",7],["Procs","1 row",0],["QoL","4 rows",1],["Quests","3 rows",2],["Skins","Supported",3],["Tooltip","Supported",4],["UnitFrames","2 rows",5]];
+const t=(n,i,s)=>`<div class="tile" style="background:${C[i%8]}${s?'':''}">${n[0]}</div>`;
+const row=(n,i,sub,pill,pc,go)=>`<div class="arow" onclick="go('${go}')">${t(n,i)}<div class="an"><b>${n}</b><small>${sub}</small></div>${pill?`<span class="pill ${pc}">${pill}</span>`:''}<span class="go">&gt;</span></div>`;
+const topbar=(q)=>`<div class="head"><h1>Addons</h1><span class="sp soft">Find frames</span></div>
+<div class="filters"><div class="search ${q?'q':''}">${q||'Search addons'}</div><div class="seg"><span class="cur">Loaded 5</span><span>Off 83</span><span>All 88</span></div></div>
+<div class="chips"><span class="chip cur">Any 5</span><span class="chip">Working 4</span><span class="chip">Needs a look 1</span><span class="chip">New 2</span></div>`;
+const conf=(l,s,tag,pick)=>`<div class="crow"><div class="fn"><b>${l}</b><span class="tag">${tag}</span><small>${s}</small></div><div class="pick3 ${pick?'':'none'}"><span class="${pick=='t'?'cur':''}">Theirs</span><span class="${pick=='o'?'cur':''}">Ours</span><span class="${pick=='b'?'cur':''}">Both</span></div></div>`;
+const frs=(l,s)=>`<div class="fr"><div class="fn"><b>${l}</b><small>${s}</small></div><span class="when">Mouse over</span></div>`;
+const mods=()=>`<div class="grp">Modules <i>14, tap one to see just its frames</i></div><div class="grid">${MODS.map(m=>`<div class="mod" onclick="go('module')">${t(m[0],m[2])}<div>${m[0]}<small>${m[1]}</small></div></div>`).join('')}</div>`;
+const V={
+home:{n:"<b>Home.</b> A suite is one row, like any addon: no fold, no Open button, no module rows under it. One tap opens it. Its pill is the worst of its modules (a conflict to pick shows Needs a look).",h:()=>topbar()+`<div class="list">${row("DaylightUI",0,"Suite · 14 modules · 13 loaded","Needs a look","ask","suite")}${row("HealKit",3,"7 rows","Working","ok","x")}${row("Questie",1,"1 row","Working","ok","x")}${row("QuestieDB",3,"Not added yet","New","new","x")}${row("SpellActivationOverlay",5,"1 row","Working","ok","x")}</div>`},
+search:{n:"<b>Search \"bags\".</b> The suite row stays one row; its second line names the module that matched. Tapping it opens the suite (or straight to that module is an option, see plan).",h:()=>topbar("bags")+`<div class="list"><div class="arow" onclick="go('suite')">${t("DaylightUI",0)}<div class="an"><b>DaylightUI</b><small>Suite · matches <mark>Bags</mark></small></div><span class="pill ask">Needs a look</span><span class="go">&gt;</span></div></div>`},
+suite:{n:"<b>The suite page, top to bottom:</b> what needs a decision first (Conflicts, Links), then every frame of every module in one list under small module headings, then the modules at the bottom as a way to narrow it down.",h:()=>`<div class="back" onclick="go('home')">&lt; Addons</div>
+<div class="hero">${t("DaylightUI",0)}<div><h1>DaylightUI</h1><small>Suite · 14 modules · hand-made support</small></div></div>
+<div class="grp">Conflicts <i>2 from its modules</i></div>
+${conf("Damage number font","Its version is on","Tooltip",'')}${conf("Minimap look","Its version is on","InfoPanel",'')}
+<div class="grp">Links <i>1</i></div>
+<div class="crow"><div class="fn"><b>Chat parts</b><span class="tag">Chat</span></div><div class="pick3"><span class="cur">DaylightUI</span><span>Game's</span></div></div>
+<div class="grp">Frames <i>all 14 modules · 22 rows</i></div>
+<div class="grp mh" onclick="go('module')">ActionBars<u>Open ›</u></div>${frs("Main bar","Follows Action bars")}${frs("Stance bar","Follows Action bars")}
+<div class="grp mh" onclick="go('module')">Buffs<u>Open ›</u></div>${frs("Buff bar","Follows Buffs and debuffs")}
+<div class="grp mh" onclick="go('module')">InfoPanel<u>Open ›</u></div>${frs("Left panel","Follows Minimap")}${frs("Right panel","Follows Minimap")}
+<div class="pin">… and 10 more modules with rows, same shape</div>
+${mods()}`},
+module:{n:"<b>A module's page</b> (tapped from the grid or a heading): the same page any addon gets, only its own frames, conflicts and links. The back button names the suite.",h:()=>`<div class="back" onclick="go('suite')">&lt; DaylightUI</div>
+<div class="hero">${t("Buffs",3)}<div><h1>Buffs</h1><small>DaylightUI module · Working</small></div></div>
+<div class="grp">Frames <i>1</i></div>${frs("Buff bar","Follows Buffs and debuffs")}`},
+nomod:{n:"<b>A suite with nothing to decide</b> (no conflicts, no links): the page opens straight on Frames, modules at the bottom. Nothing empty is drawn.",h:()=>`<div class="back" onclick="go('home')">&lt; Addons</div>
+<div class="hero">${t("EllesmereUI",1)}<div><h1>EllesmereUI</h1><small>Suite · 22 modules · hand-made support</small></div></div>
+<div class="grp">Frames <i>all 22 modules</i></div>
+<div class="grp mh">ActionBars<u>Open ›</u></div>${frs("Action bars","Follows Action bars")}
+<div class="grp mh">Bags<u>Open ›</u></div>${frs("Bag frame","Follows Quality of Life")}
+<div class="pin">… other modules</div>${mods()}`}
+};
+let cur='home';
+function go(k){if(!V[k])return;cur=k;draw()}
+function draw(){
+ $bar.innerHTML=Object.keys(V).map(k=>`<button class="${k==cur?'cur':''}" onclick="go('${k}')">${k}</button>`).join('');
+ $note.innerHTML=V[cur].n;$page.innerHTML=V[cur].h();
+}
+const $bar=document.getElementById('bar'),$note=document.getElementById('note'),$page=document.getElementById('page');
+draw();
+</script></body></html>

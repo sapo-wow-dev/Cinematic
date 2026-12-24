@@ -233,6 +233,22 @@ for _, client in ipairs({ "forever", "retail" }) do
 	Check("addons page: a conflict to pick makes it Needs a look", (AP.StateOf({ name = "FishFry", loaded = true })), "look")
 	Check("addons page: tabs, a conflict adds Conflicts", table.concat(AP.Tabs("FishFry", "look", false), ","), "Frames,Conflicts")
 	Check("addons page: sections, an off addon keeps Conflicts (read-only), no Test", table.concat(AP.Tabs("FishFry", "off", true), ","), "Frames,Conflicts")
+	-- conflicts: the ones still to pick come first, the rest keep their order (the page folds after 3)
+	do
+		local realPick = ns.ConflictPick
+		ns.CONFLICTS = {}
+		local done = { B = true, D = true }
+		for _, k in ipairs({ "A", "B", "C", "D", "E" }) do
+			ns.CONFLICTS[#ns.CONFLICTS + 1] = { addon = "FishFry", key = k, id = "FishFry:" .. k, label = k, theirs = function() return true end }
+		end
+		ns.ConflictPick = function(row) return "ours", done[row.key] or false end
+		local order, n = AP.ConflictOrder("FishFry")
+		local keys = {}
+		for _, each in ipairs(order) do keys[#keys + 1] = each.row.key end
+		Check("addons page: conflicts, the ones to pick first, the rest in order", table.concat(keys, ","), "A,C,E,B,D")
+		Check("addons page: conflicts, how many are still to pick", n, 3)
+		ns.ConflictPick = realPick
+	end
 	-- suites: modules nest under their suite, a suite counts once
 	do
 		local deps = {
@@ -258,19 +274,25 @@ for _, client in ipairs({ "forever", "retail" }) do
 			{ name = "ElvUIB", loaded = false, parent = "ElvUI" }, { name = "FishFry", loaded = true },
 		}
 		local function Names(res) local t = {} for _, r in ipairs(res.rows) do t[#t + 1] = r.addon end return table.concat(t, ",") end
-		local shut = AP.List(es, "loaded", "all", "", {})
-		Check("suites: folded, one row for the suite", Names(shut), "ElvUI,FishFry")
+		local shut = AP.List(es, "loaded", "all", "")
+		Check("suites: one row for the suite, its modules never listed", Names(shut), "ElvUI,FishFry")
 		Check("suites: counted once (loaded/off/all)", shut.counts.where.loaded .. "/" .. shut.counts.where.off .. "/" .. shut.counts.where.all, "2/0/2")
 		Check("suites: its line counts the modules", shut.rows[1].sub, "Suite · 2 modules · 1 loaded")
-		Check("suites: unfolded, its loaded modules under it", Names(AP.List(es, "loaded", "all", "", { ElvUI = true })), "ElvUI,ElvUIA,FishFry")
-		Check("suites: All unfolds with the off module too", Names(AP.List(es, "all", "all", "", { ElvUI = true })), "ElvUI,ElvUIA,ElvUIB,FishFry")
-		Check("suites: a search for a module opens its suite", Names(AP.List(es, "all", "all", "elvuib", {})), "ElvUI,ElvUIB")
-		Check("suites: that search counts the suite once", AP.List(es, "all", "all", "elvuib", {}).counts.where.all, 1)
+		Check("suites: its pill is the modules' (nothing to pick: Working)", shut.rows[1].state, "ok")
+		Check("suites: All lists it once, the off module too", Names(AP.List(es, "all", "all", "")), "ElvUI,FishFry")
+		local found = AP.List(es, "all", "all", "elvuib")
+		Check("suites: a search for a module finds the suite row", Names(found), "ElvUI")
+		Check("suites: that row says which module matched", found.rows[1].sub, "Suite · matches B")
+		Check("suites: that search counts the suite once", found.counts.where.all, 1)
 		local sl = ns.SupportLab
 		local realOver = sl and sl.entriesOverride
 		if sl then sl.entriesOverride = es end
-		Check("suites: its page lists Modules first", table.concat(AP.Tabs("ElvUI", "suite", false), ","), sl and "Modules,Frames" or "Frames")
+		local tabs = AP.Tabs("ElvUI", "suite", false)
+		Check("suites: its page ends on Modules, no Modules heading first", sl and tabs[#tabs] or "Modules", "Modules")
+		Check("suites: its page has no Test section", table.concat(AP.Tabs("ElvUI", "suite", true), ","):find("Test") == nil, true)
 		Check("suites: its modules, in name order", #AP.ModulesOf("ElvUI"), sl and 2 or 0)
+		Check("suites: its parts are itself then its modules", #AP.PartsOf("ElvUI"), sl and 3 or 1)
+		Check("suites: a plain addon is only its own part", #AP.PartsOf("FishFry"), 1)
 		if sl then sl.entriesOverride = realOver end
 	end
 	-- Scan its frames: what a scan found for an addon with no support, what the player added, and the state it makes
