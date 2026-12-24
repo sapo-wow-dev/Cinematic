@@ -360,6 +360,15 @@ ns.TestKit.Define({
 				D.scanBtn:Click()
 				r:Sleep(0.4)
 				r:Verdict(ns.SmartFindLeft() == nil and not D.scanBusy:IsShown(), "Stop ends the watch")
+				-- leaving the addon's page ends a running scan (the user: it kept on)
+				D.scanBtn:Click()
+				r:Sleep(0.3)
+				local running = ns.SmartFindLeft() ~= nil
+				AP.Home()
+				r:Sleep(1.6)
+				r:Verdict(running and ns.SmartFindLeft() == nil, "going Home ends a running scan")
+				AP.Open("SomeUnreadAddon")
+				r:Sleep(0.4)
 				local function Pooled(kind, has)
 					for _, item in ipairs(D.pool) do
 						if item.kind == kind then
@@ -368,6 +377,26 @@ ns.TestKit.Define({
 						end
 					end
 				end
+				-- an X puts one found row away, Clear the rest; Show cleared brings them back
+				local first = Pooled("row", function(item) return item.dismiss:IsShown() end)
+				r:Verdict(first ~= nil and D.clearAll:IsShown() and D.clearAll.text:GetText() == "Clear"
+					and D.clearAll:GetLeft() < D.addAll:GetLeft(), "a found row has an X, and Clear sits left of Add all")
+				r:Shot("addons page scan found with X and Clear", { behind = AP.Panel() })
+				if first then first.dismiss:Click() end
+				r:Sleep(0.4)
+				r:Verdict(#AP.ScanOf("SomeUnreadAddon").rows == 2 and AP.ClearedOf("SomeUnreadAddon") == 1, "an X puts that row away: two wait, one is cleared")
+				D.clearAll:Click()
+				r:Sleep(0.4)
+				r:Verdict(#AP.ScanOf("SomeUnreadAddon").rows == 0 and AP.ClearedOf("SomeUnreadAddon") == 3 and not D.clearAll:IsShown(),
+					"Clear puts the rest away: none wait, three are cleared")
+				ns.FindFoundFrames()
+				r:Verdict(#AP.ScanOf("SomeUnreadAddon").rows == 0, "a scan does not list the cleared ones again")
+				local back = Pooled("link", function(item) return (item.btn.text:GetText() or ""):find("^Show 3 cleared") ~= nil end)
+				r:Shot("addons page scan cleared", { behind = AP.Panel() })
+				if back then back.btn:Click() end
+				r:Sleep(0.4)
+				r:Verdict(back ~= nil and #AP.ScanOf("SomeUnreadAddon").rows == 3 and AP.ClearedOf("SomeUnreadAddon") == 0,
+					"Show cleared brings the three back")
 				local one = Pooled("row", function(item) return item.b[3]:IsShown() and item.b[3].text:GetText() == "Add" end)
 				-- the mouse on a found row (set by hand: a test can't hover a settings row): the row lights, its frame is
 				-- outlined, and nothing is kept up (it is not ours until added); the mouse leaving puts it back
@@ -404,6 +433,13 @@ ns.TestKit.Define({
 				if all then all:Click() end
 				r:Sleep(0.5)
 				r:Verdict(#AP.AddedOf("SomeUnreadAddon") == 3 and #AP.ScanOf("SomeUnreadAddon").rows == 0, "Add all adds the rest")
+				-- the added rows alternate light and dark, as the Frames pages' grids
+				local added, shade = AP.AddedOf("SomeUnreadAddon"), {}
+				for i, nm in ipairs(added) do
+					shade[i] = AP.extraRows[nm] and AP.extraRows[nm].grid.bandAlpha or -1
+				end
+				r:Verdict(#shade == 3 and shade[1] > 0 and shade[1] ~= shade[2] and shade[1] == shade[3],
+					"added rows alternate light and dark (" .. table.concat(shade, ", ") .. ")")
 				r:Shot("addons page scan all added", { behind = AP.Panel() })
 				-- Remove on one added row takes just that frame off
 				local rr = AP.extraRows and AP.extraRows[names[1]]

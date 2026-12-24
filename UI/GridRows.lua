@@ -484,7 +484,10 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		local band = row:CreateTexture(nil, "BACKGROUND", nil, -8)
 		band:SetPoint("TOPLEFT", row, "TOPLEFT", -labelWidth, 1)
 		band:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, -1)
-		function row:SetBand(n) band:SetColorTexture(1, 1, 1, n % 2 == 1 and 0.05 or 0.02) end
+		function row:SetBand(n)
+			self.bandAlpha = n % 2 == 1 and 0.05 or 0.02 -- (the Addons page's test reads it)
+			band:SetColorTexture(1, 1, 1, self.bandAlpha)
+		end
 		row:SetBand(spec.band)
 	end
 	local live

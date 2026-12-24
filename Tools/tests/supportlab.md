@@ -328,3 +328,23 @@
 
 ## Run 46 (q0a04): 93 pass, 0 fail, errors +0; shots 003043, 003045, 003048, 003050, 003106 (003048, 003050, 003106 opened)
 - Seen: the Addon Support Tools page under Dev: six parts, Lab On, Check all counting "2 of 9" with its pulse dot and ending on Done; < Dev tools returns to it.
+
+## Reevaluation before run 47: the added rows' alternating bands
+- Broke: the user saw every row of the added grid in the same shade (band number fixed at 1).
+- Changed: the Addons page sets each grid row's band to its place (SetBand); GridRows exposes the shade as grid.bandTexture.
+- Unknown: whether the shades alternate on screen at the real scale.
+- Also changed (user: leaving the page kept the scan on): each scan tick ends the scan when the view is not this addon's page or the settings are down.
+- Covers: the manager step's new verdicts "added rows alternate light and dark" (alpha of rows 1, 2, 3) and "going Home ends a running scan", and the "all added" shot.
+
+## Run 47 (qf356): 94 pass, 1 fail, errors +0
+- Seen: the fail was the test's read ("added rows alternate", 1, 1, 1): GetVertexColor gives 1 for a colour texture. Not the fix.
+
+## Reevaluation before run 48: read the band shade from SetBand, and the scan ends on leaving
+- Broke: "added rows alternate light and dark (1, 1, 1)", the test's read of the texture.
+- Changed: SetBand stores grid.bandAlpha, the test reads it; a scan tick ends the scan when the page is not the addon's (new verdict "going Home ends a running scan").
+- Unknown: whether the shades differ on screen; whether the scan ends within 1.6 s of Home.
+- Covers: those two verdicts and the all-added shot.
+- Added before run 48 ran (it was still waiting, so it covers this too): found rows get an X, a soft Clear sits beside Add all, "Show N cleared" brings them back (dismissed stays on file, so a scan does not list them again). Verdicts: X and Clear placement, X puts one away, Clear puts the rest, a scan does not relist, Show cleared restores; shots "found with X and Clear" and "cleared". Unknown: how the X sits beside Add at the real scale.
+
+## Run 48 (qf20b): 101 pass, 0 fail, errors +0; shots 105437, 105439, 105441 opened
+- Seen: found rows have Add then an X at the end; Clear and Add all sit on the Found line over the Add column; "Nothing waiting" with "Show 3 cleared" after Clear; the alternating shades read 0.05, 0.02, 0.05; going Home ends a running scan.

@@ -889,6 +889,38 @@ function AP.ScanOf(addon)
 	return out
 end
 
+-- Found rows put away: dismissed (kept on file, so a scan does not list them again) and brought back.
+-- name: one frame; nil: every row waiting for the addon.
+function AP.Dismiss(addon, name)
+	local db = ns.GetDB and ns.GetDB()
+	if not (db and db.foundFrames) then return 0 end
+	local n = 0
+	for _, f in ipairs(AP.ScanOf(addon).rows) do
+		local known = db.foundFrames[f.name]
+		if known and (name == nil or name == f.name) then known.dismissed = true n = n + 1 end
+	end
+	return n
+end
+
+local function ClearedNames(addon)
+	local out, db = {}, ns.GetDB and ns.GetDB()
+	if not (db and db.foundFrames and db.extraFrames) then return out end
+	for name, known in pairs(db.foundFrames) do
+		if known.addon == addon and known.dismissed and not db.extraFrames[name]
+			and not (ns.UNNAMED_PREFIX and name:sub(1, #ns.UNNAMED_PREFIX) == ns.UNNAMED_PREFIX) then
+			out[#out + 1] = name
+		end
+	end
+	return out
+end
+
+function AP.ClearedOf(addon) return #ClearedNames(addon) end
+
+function AP.Restore(addon)
+	local db = ns.GetDB()
+	for _, name in ipairs(ClearedNames(addon)) do db.foundFrames[name].dismissed = nil end
+end
+
 -- The frames whose name (or addon) holds what is typed, not on the list yet: names starting with it first,
 -- then the shortest (an addon's main window before its parts). frames: ns.FindAddableFrames().
 function AP.FindMatches(frames, query)
@@ -1302,7 +1334,16 @@ local function BuildDetail(v)
 			ns.StopSmartFind()
 		elseif a and ns.StartSmartFind then
 			S.scanned[a], S.scanSeen, S.scanPrimed = true, {}, false
-			ns.StartSmartFind(function() AP.Redraw() end)
+			S.scanFor = a
+			-- each tick: still on this addon's page, with the settings up? else the scan ends (not OnHide:
+			-- Layout hides and shows the part on every redraw, so a tick looks at where the page is)
+			ns.StartSmartFind(function()
+				if S.view ~= "detail" or S.addon ~= S.scanFor or not (panel and panel:IsVisible()) then
+					ns.StopSmartFind()
+					return
+				end
+				AP.Redraw()
+			end)
 		end
 	end)
 	v.scanBtn:SetPoint("TOPRIGHT", v, "TOPRIGHT", -42, -48)
@@ -1364,6 +1405,11 @@ local function BuildDetail(v)
 		AP.Redraw()
 	end)
 	v.addAll:Hide()
+	-- Clear: beside Add all, puts every waiting row away (a scan does not bring them back; "Show cleared" does)
+	v.clearAll = Button(v.body, "Clear", 54, 22, false, function()
+		if S.addon and AP.Dismiss(S.addon) > 0 then AP.Redraw() end
+	end)
+	v.clearAll:Hide()
 	v.pool = {} -- text lines and buttons of the tab bodies, hidden each refresh
 	v.used = 0
 	local function Next(kind)
@@ -1384,6 +1430,16 @@ local function BuildDetail(v)
 					item.b[i] = Button(item.frame, "", 58, 22, false, function() end)
 					item.b[i]:SetPoint("RIGHT", item.frame, "RIGHT", -10 - (3 - i) * 62, 0)
 				end
+				-- a found row's X (puts it away), at the row's end; its Add moves in to make room
+				item.dismiss = Button(item.frame, "X", 22, 22, false, function() end)
+				item.dismiss:SetPoint("RIGHT", item.frame, "RIGHT", -10, 0)
+				item.dismiss:HookScript("OnEnter", function(self)
+					GameTooltip:SetOwner(self, "ANCHOR_TOP")
+					GameTooltip:SetText("Clear")
+					GameTooltip:Show()
+				end)
+				item.dismiss:HookScript("OnLeave", function() GameTooltip:Hide() end)
+				item.dismiss:Hide()
 			elseif kind == "btn" then
 				item.btn = Button(v.body, "", 190, 28, false, function() end)
 			elseif kind == "link" then
@@ -1412,6 +1468,7 @@ local function BuildDetail(v)
 		for _, c in ipairs(v.cards) do c:Hide() end
 		for _, row in pairs(extraGrid) do row.label:Hide() row.grid:Hide() row.remove:Hide() row.hit:Hide() end
 		v.addAll:Hide()
+		v.clearAll:Hide()
 		v.scanBusy:Hide()
 		v.gridCard:Hide()
 		v.used = 0
@@ -1462,6 +1519,9 @@ local function BuildDetail(v)
 		item.name:SetText(name)
 		item.sub:SetText(sub or "")
 		for i = 1, 3 do item.b[i]:Hide() end
+		item.dismiss:Hide()
+		item.b[3]:ClearAllPoints()
+		item.b[3]:SetPoint("RIGHT", item.frame, "RIGHT", -10, 0)
 		-- (a pooled card may have been a found frame's: let go of its hover, and its wash)
 		if ns.PeekForget then ns.PeekForget(item.frame) end
 		Round(item.frame, CARD, CARD, 10)
@@ -1547,9 +1607,10 @@ local function BuildDetail(v)
 				if #mine > 0 then
 					v.heads:Show()
 					y = y0 + 28
-					for _, name in ipairs(mine) do
+					for n, name in ipairs(mine) do
 						local row = ExtraRowOf(v.body, name)
 						AP.firstGrid = AP.firstGrid or row.grid
+						if row.grid.SetBand then row.grid:SetBand(n) end -- (every other row lighter, as the Frames pages)
 						row.label:SetText(name:sub(1, #a) == a and AP.ShortName(a, name) or name)
 						row.label:ClearAllPoints()
 						row.label:SetPoint("TOPLEFT", v.body, "TOPLEFT", 8, -y - 5)
@@ -1584,8 +1645,11 @@ local function BuildDetail(v)
 					y = Head("Found", y + (#mine > 0 and 4 or 0))
 					-- Add all: over the Add column, on the heading's line
 					v.addAll:ClearAllPoints()
-					v.addAll:SetPoint("TOPLEFT", v.body, "TOPLEFT", W - 40 - 10 - 62, -(y - 22))
+					v.addAll:SetPoint("TOPLEFT", v.body, "TOPLEFT", W - 40 - 38 - 62, -(y - 22))
 					v.addAll:SetShown(#scan.rows > 1)
+					v.clearAll:ClearAllPoints()
+					v.clearAll:SetPoint("TOPLEFT", v.body, "TOPLEFT", W - 40 - 38 - 62 - 6 - 54, -(y - 22))
+					v.clearAll:SetShown(#scan.rows > 1)
 					for _, f in ipairs(scan.rows) do
 						local item = CardRow(y, f.name, f.guess)
 						-- the mouse on it: the row lights, its frame is outlined where it is (blue: not added yet)
@@ -1601,7 +1665,13 @@ local function BuildDetail(v)
 							end
 						end
 						if ns.PeekRegisterRefs then ns.PeekRegisterRefs(item.frame, item.peekRefs, "addons-found", item.peekHover) end
+						item.dismiss:SetScript("OnClick", function()
+							if AP.Dismiss(a, f.name) > 0 then AP.Redraw() end
+						end)
+						item.dismiss:Show()
 						local b = item.b[3]
+						b:ClearAllPoints()
+						b:SetPoint("RIGHT", item.frame, "RIGHT", -38, 0)
 						b:SetLabel("Add")
 						b:Paint(false, false)
 						b:SetScript("OnClick", function()
@@ -1621,16 +1691,27 @@ local function BuildDetail(v)
 						y = y + 46
 					end
 				elseif #mine == 0 and not left then
-					Line(S.scanned[a] and "Found nothing" or "No frames yet", y0 + 60)
+					local away = AP.ClearedOf(a)
+					Line(away > 0 and "Nothing waiting" or S.scanned[a] and "Found nothing" or "No frames yet", y0 + 60)
 					y = y0 + 100
+				end
+				-- put away by Clear or an X: one quiet way back (a scan does not list them again)
+				local away = AP.ClearedOf(a)
+				if away > 0 and not left then
+					Link(("Show %d cleared"):format(away), 4, y + 4, function()
+						AP.Restore(a)
+						AP.Redraw()
+					end)
+					y = y + 36
 				end
 				if scan.skipped > 0 then y = Head(("%d skipped: no name"):format(scan.skipped), y + 4) end
 				S.scanPrimed = true
 			else
 				if #knowns > 0 then v.heads:Show() y = y0 + 28 end
-				for _, known in ipairs(knowns) do
+				for n, known in ipairs(knowns) do
 					local row = GridRowOf(v.body, known)
 					AP.firstGrid = AP.firstGrid or row.grid -- (a row's width: the card fits it; the test reads it)
+					if row.grid.SetBand then row.grid:SetBand(n) end -- (every other row lighter, as the Frames pages)
 					row.label:ClearAllPoints()
 					row.label:SetPoint("TOPLEFT", v.body, "TOPLEFT", 8, -y - 5)
 					row.label:Show()
