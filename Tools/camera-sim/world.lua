@@ -214,6 +214,30 @@ return function(client, opts)
 	function W.MoveCamera(dt)
 		cam.yaw = cam.yaw + cam.yawRate * (tonumber(cvars.cameraYawMoveSpeed) or 0) * dt + cam.yourYawRate * dt
 		cam.pitch = cam.pitch + cam.pitchRate * (tonumber(cvars.cameraPitchMoveSpeed) or 0) * dt + cam.yourPitchRate * dt
+		-- The game's own camera follow (opt-in: W.gameFollow, the scenarios that test Follow while moving). Run q0b95,
+		-- Forever: with cameraSmoothStyle on (Always, or the two When moving styles) the view swings round behind you
+		-- while you MOVE, forward, backward or strafing; standing still it does nothing; with it off it stays. Taken
+		-- here as a steady cameraYawSmoothSpeed degrees a second the short way (the real speed was not measured), not
+		-- while a mouse button holds the camera.
+		-- W.followTail (seconds, default 0: not measured): after the follow's style is put back the swing carries on, slowing
+		-- to nothing over that long, from the speed it had.
+		if W.gameFollow and not W.Holding() then
+			local style = cvars.cameraSmoothStyle
+			local speed
+			if me.moving and (style == "1" or style == "2" or style == "4") then
+				speed = tonumber(cvars.cameraYawSmoothSpeed) or 0
+				W.tailLeft, W.tailSpeed = W.followTail or 0, speed
+			elseif (W.tailLeft or 0) > 0 then
+				speed = W.tailSpeed * W.tailLeft / W.followTail
+				W.tailLeft = W.tailLeft - dt
+			end
+			if speed then
+				local d = (cam.yaw + 180) % 360 - 180
+				local step = math.min(math.abs(d), speed * dt)
+				cam.yaw = cam.yaw - (d > 0 and step or -step)
+				W.followSwung = (W.followSwung or 0) + step
+			end
+		end
 		cam.pitch = math.max(-88, math.min(88, cam.pitch))
 		cam.goal = math.max(1, math.min(MAXZOOM, cam.goal))
 		local step = (tonumber(cvars.cameraZoomSpeed) or 0) * dt

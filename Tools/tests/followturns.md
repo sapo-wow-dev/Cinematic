@@ -58,5 +58,12 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Shots: 1 behind, 2 turned ~90, 3a (+1.5 s), 3 (+3.5 s), 4 (+7 s): 3a, 3 and 4 are back behind you, same as 1. Q: does the key put a standing view behind you? YES (ResetView 5 + SetView 5, blend 1, zoom restored). 0 errors, 0 blocked.
 - Test gap: the step logs shots but no verdict (DONE 0 pass): a screenshot cannot be read by the game.
 
+## Q10: the game's follow while moving (probe, 2026-12-24)
+- Step moveFollow. The user: after a camera turn nothing brings the view behind you; would moving do it, forward, back, strafes?
+- View read off a stationary NPC's plate (screen x, bearing minus facing), kept per segment. Per segment: view behind (ResetView/SetView 5), our own ~90 degree turn standing, Recenter's CVars (style 2, slow yaw) on, hold the key 4 s. Controls: standing with it on, forward with it off.
+- Asks: does it swing for each direction, how fast, which way round, where does it end. Rows every 0.25 s are for offline analysis; verdicts say only that a plate was read and you moved.
+
+- Answer (q0b95, run 8, Ironforge, Forever): with the game's follow on (style 2, yaw 45, held with ns.ScriptCenterCamera) the view swung round behind you after 4 s of moving forward, backward, strafing left and strafing right: all four "Yes, behind". Forward with it off: "No, stayed". Standing still with it on: no move (q7463 shots, same view after 4 s). Not measured: how fast, which way round. Runs 5-7 wasted: plate reading needs UnitPosition (group only), the follow's CVars were let go at once by the flight code (UpdateTaxi, now held with ScriptCenterCamera), shots in a crowd could not show it, one question asked with nothing to press.
+
 ## Recenter removed (2026-12-24)
 - The user: "remove the keybind option if we cant make it good". After a mouse turn the camera angle is unknown (no API), so only a blend (ResetView/SetView 5, run q23eb) could work, not a glide at Speed. Key, button, ns.FollowRecenter, ns.ViewBehind, the binding and the steps recenter / recenterfree / shots are gone; the engine rule forever.camera.follow-standing-noop and the post-mortem keep what the runs taught.

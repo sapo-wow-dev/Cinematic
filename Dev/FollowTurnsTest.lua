@@ -310,6 +310,174 @@ local function LiveCorner(r, label)
 end
 
 -- Follow Turns' own, standing: no camera of ours has the view; the orbit's turn follow holds and glides (ns.GetTurnDebug).
+-- The game's own follow while you MOVE (2026-12-24, the user: after a camera turn nothing brings the view round behind you;
+-- would moving do it, per direction?). The game won't say where its camera points, so the view's angle is read off a
+-- shots: one standing after our turn, one the moment you let go (the character's back to the camera = behind). Per
+-- direction: the view snapped behind (SetView 5), turned about 90 degrees by our own camera turn, then the game's follow (Recenter's CVars: style 2, slow
+-- yaw) on while you hold the key for about 4 seconds; the controls: standing still with it on, and moving with it off.
+-- The log rows (every quarter second) are for offline analysis; the verdicts only say the probe saw what it needed.
+local function KeyOf(action, fallback)
+	local key = GetBindingKey(action)
+	return key or fallback
+end
+-- Follow while moving, the real feature (built 2026-12-24 on run q0b95's finding): Respect Blizzard setting on, your Camera
+-- Following Style on Never, the tab on. Twice: the view turned by our own camera turn, then by YOUR mouse drag; each
+-- time you walk forward 4 s. Read: the game's follow went on while you moved (style 2 seen, its log line) and your style came
+-- back when you stopped, your answer about the view, and a turn key tapped while walking stops it.
+local function LiveMoveReal(r)
+	local style0 = GetCVar("cameraSmoothStyle")
+	r:Log(("tab %s, Follow while moving %s, Respect %s, your Camera Following Style %s, state %s"):format(
+		tostring(ns.db[ns.FOLLOW_TURNS_TAB_KEY]), tostring(ns.db.followMoveOn), tostring(ns.db.followMoveRespect), tostring(style0),
+		tostring(ns.FollowMovingState and ns.FollowMovingState())))
+	if ns.FollowMovingState() ~= "works" then
+		r:Fail("Follow while moving is not allowed here (state " .. tostring(ns.FollowMovingState()) .. "): set Camera Following Style to Never adjust camera")
+		return
+	end
+	local fwd = GetBindingKey("MOVEFORWARD") or "W"
+	local seen2
+	local frame = CreateFrame("Frame")
+	frame:SetScript("OnUpdate", function()
+		if GetCVar("cameraSmoothStyle") == "2" then seen2 = true end
+	end)
+	local function Walk(label, prompt, action)
+		seen2 = false
+		r:Sleep(0.5)
+		action()
+		local moved0
+		r:WaitFor(prompt, { check = function()
+			local now = GetTime()
+			if (GetUnitSpeed("player") or 0) > 0 then moved0 = moved0 or now end
+			if moved0 and now - moved0 >= 4 then return "done" end
+			return nil
+		end })
+		-- (run q4666: this step ended 4 s into the walk, before you let go, so "swung after I stopped" could not be told apart from
+		-- the walk. Now: wait for the stop, then every 0.25 s for 3.5 s the state, a shot just after and one 4 s later.)
+		-- (run q441b: not a WaitFor, it treats a check already true as "waiting for it to change", and you had let go.)
+		local waitStart = GetTime()
+		while (GetUnitSpeed("player") or 0) > 0 and GetTime() - waitStart < 10 do r:Sleep(0.1) end
+		local trace, t0 = {}, GetTime()
+		r:Sleep(0.3)
+		local styleWhileStopped = GetCVar("cameraSmoothStyle")
+		r:Shot(label .. " just after you stopped")
+		for _ = 1, 14 do
+			trace[#trace + 1] = ("%.2f s: style %s, our swing %s, moving %s"):format(GetTime() - t0, tostring(GetCVar("cameraSmoothStyle")),
+				tostring(ns.moveFollowSwinging), tostring(ns.playerMoving))
+			r:Sleep(0.25)
+		end
+		r:Shot(label .. " 4 s after you stopped")
+		r:Log(label .. " after the stop: " .. table.concat(trace, " | "))
+		local _, said = r:WaitFor("Did the view swing round behind your character while you walked?",
+			{ buttons = { "Yes, behind", "Partly", "No, stayed" } })
+		local _, kept = r:WaitFor("After you let go of the key, did the view keep turning?",
+			{ buttons = { "No, it stopped", "Yes, it kept turning" } })
+		r:Log(label .. ": after you stopped, the view kept turning: " .. tostring(kept))
+		r:Verdict(kept == "No, it stopped", label .. ": the view stopped turning when you stopped (you said " .. tostring(kept) .. ")")
+		r:Log(("%s: the game's follow seen on while moving: %s; your style after you stopped: %s (was %s); you said: %s"):format(
+			label, tostring(seen2), tostring(styleWhileStopped), tostring(style0), tostring(said)))
+		r:Verdict(seen2, label .. ": the game's follow was switched on while you moved")
+		r:Verdict(styleWhileStopped == style0, label .. ": your Camera Following Style was put back when you stopped")
+		r:Verdict(said == "Yes, behind", label .. ": the view swung behind you (you said " .. tostring(said) .. ")")
+	end
+	Walk("our turn", ("YOUR MOVE (1 of 2): the view was just turned about 90 degrees. Hold %s for 4 seconds, then let go."):format(fwd), function()
+		pcall(ns.CallCameraFunction, "ResetView", 5)
+		pcall(ns.CallCameraFunction, "SetView", 5)
+		r:Sleep(2.5)
+		local rate = tonumber(GetCVar("cameraYawMoveSpeed")) or 180
+		pcall(ns.CallCameraFunction, "MoveViewLeftStart", 1)
+		r:Sleep(90 / rate)
+		pcall(ns.CallCameraFunction, "MoveViewLeftStop")
+		r:Sleep(0.4)
+	end)
+	Walk("your mouse", ("YOUR MOVE (2 of 2): drag the camera round with the mouse (left button) to look at the side of your character, let go, then hold %s for 4 seconds and let go."):format(fwd), function() end)
+	frame:SetScript("OnUpdate", nil)
+	ns.MoveFollowStop("test over")
+end
+local function LiveMoveFollow(r)
+	-- (run q8260: UnitPosition reads nobody but you and your group, so no plate could be read, and the follow's CVars were
+	-- let go within a second by the flight code: held now with ns.ScriptCenterCamera, which moving doesn't cancel. The view
+	-- is read from shots now: the character's back to the camera = behind.)
+	local rows, seg = {}, nil
+	local frame = CreateFrame("Frame")
+	local at = 0
+	frame:SetScript("OnUpdate", function()
+		if not seg then return end
+		local now = GetTime()
+		local speed = GetUnitSpeed("player") or 0
+		seg.maxSpeed = math.max(seg.maxSpeed or 0, speed)
+		if now - at < 0.25 then return end
+		at = now
+		rows[#rows + 1] = ("%-9s %5.2f s | facing %.0f | speed %.1f | follow style %s yaw smooth %s"):format(seg.name, now - seg.t0,
+			math.deg(GetPlayerFacing() or 0), speed, tostring(GetCVar("cameraSmoothStyle")), tostring(GetCVar("cameraYawSmoothSpeed")))
+	end)
+	local function Settle(secs) r:Sleep(secs) end
+	local function Segment(name, prompt, followOn)
+		-- snap behind, then our own turn of about 90 degrees, standing
+		pcall(ns.CallCameraFunction, "ResetView", 5) -- (the Recenter key's way, run q23eb: saved view 5 is behind you)
+		pcall(ns.CallCameraFunction, "SetView", 5)
+		Settle(2.5)
+		r:Shot(name .. " 0 behind you (saved view 5)")
+		-- (the way the old Recenter test turned it, run q23eb: speed 1 for 90 / the yaw speed seconds. Run qb273's half-speed
+		-- second left the view behind: its "turned" shots looked the same as the behind ones.)
+		local rate = tonumber(GetCVar("cameraYawMoveSpeed")) or 180
+		pcall(ns.CallCameraFunction, "MoveViewLeftStart", 1)
+		Settle(90 / rate)
+		pcall(ns.CallCameraFunction, "MoveViewLeftStop")
+		Settle(0.3)
+		r:Log(("%s: turned the view for %.2f s at %s deg/s (about 90 degrees)"):format(name, 90 / rate, tostring(rate)))
+		r:Shot(name .. " 1 turned about 90 degrees, standing")
+		Settle(1.2)
+		local result = { name = name }
+		seg = { name = name, t0 = GetTime() }
+		if followOn then ns.ScriptCenterCamera(40, 45, 30, 0) end -- (the game's follow on, held through your moving)
+		if prompt then
+			local moved0
+			local how = r:WaitFor(prompt, { check = function()
+				local now = GetTime()
+				if (GetUnitSpeed("player") or 0) > 0 then moved0 = moved0 or now end
+				if moved0 and now - moved0 >= 4 then return "done" end
+				if now - seg.t0 >= 40 then return "timed out" end
+				return nil
+			end })
+			result.how = how
+		else
+			Settle(4)
+			result.how = "stood"
+		end
+		result.maxSpeed = seg.maxSpeed or 0
+		Settle(0.3)
+		r:Shot(name .. " 2 the moment you let go")
+		-- (run q7463: the shots in a crowd could not say; the player's own eyes can)
+		-- (run qce25: the standing segment's question came with no key to press and was missed: asked after moves only)
+		if prompt then
+			local _, said = r:WaitFor("Did the view swing round behind your character while you moved?",
+				{ buttons = { "Yes, behind", "Partly", "No, stayed" } }) -- (the wait returns "button", then the label: q0b95)
+			result.said = tostring(said)
+		else
+			result.said = "(not asked: you stood)"
+		end
+		if followOn then ns.StopCenterCamera() end
+		seg = nil
+		Settle(1.2)
+		return result
+	end
+	local fwd, back = KeyOf("MOVEFORWARD", "W"), KeyOf("MOVEBACKWARD", "S")
+	local sl, sr = KeyOf("STRAFELEFT", "Q"), KeyOf("STRAFERIGHT", "E")
+	local results = {
+		Segment("still", nil, true),
+		Segment("forward", ("YOUR MOVE (1 of 5, forward): hold %s for 4 seconds, then let go."):format(fwd), true),
+		Segment("backward", ("YOUR MOVE (2 of 5, backward): hold %s for 4 seconds, then let go."):format(back), true),
+		Segment("strafeL", ("YOUR MOVE (3 of 5, strafe left): hold %s for 4 seconds, then let go."):format(sl), true),
+		Segment("strafeR", ("YOUR MOVE (4 of 5, strafe right): hold %s for 4 seconds, then let go."):format(sr), true),
+		Segment("fwdOff", ("YOUR MOVE (5 of 5, forward, the game's follow off): hold %s for 4 seconds, then let go."):format(fwd), false),
+	}
+	frame:SetScript("OnUpdate", nil)
+	for _, row in ipairs(rows) do r:Log("row " .. row) end
+	for _, s in ipairs(results) do
+		r:Log(("segment %s: %s | top speed %.1f | you said the view: %s"):format(s.name, tostring(s.how), s.maxSpeed, tostring(s.said)))
+		if s.name ~= "still" then r:Verdict(s.maxSpeed > 0, s.name .. ": you moved (the character's speed was seen)") end
+	end
+end
+
 local function LiveAny(r)
 	local samples, state = {}, { keyed = false, peak = 0, glided = false }
 	local function Check()
@@ -416,6 +584,21 @@ ns.TestKit.Define({
 			r:Set("followAnyWait", 5) r:Set("followAnyChase", 0) r:Set("followAnyDrift", 3)
 			ns.FollowTurnsAsk()
 			LiveDrift(r, 3)
+		end },
+		{ key = "moveReal", title = "Follow while moving: the real feature, a turned view then a mouse-dragged one", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			r:Set("followMoveOn", true) r:Set("followMoveRespect", true)
+			ns.FollowTurnsAsk()
+			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
+			LiveMoveReal(r)
+		end },
+		{ key = "moveFollow", title = "The game's follow while moving: forward, back, both strafes", run = function(r)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, false) -- (ours stays out: only the game's follow is measured)
+			ns.FollowTurnsAsk()
+			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
+			LiveMoveFollow(r)
+			ns.StopCenterCamera()
 		end },
 		{ key = "movingMenu", title = "Moving rows and the message on the tab, by the game's Camera Following Style", run = function(r)
 			-- (The user, 2026-12-24: Follow while moving needs Never adjust camera, the player's or ours with

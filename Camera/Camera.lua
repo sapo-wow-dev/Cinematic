@@ -3979,6 +3979,88 @@ do
 	end)
 end
 
+-- Follow while moving (2026-12-24, the user: after a camera turn nothing brings the view back behind you). The game's own
+-- camera follow swings the view round while you MOVE and does nothing standing still (run q0b95, Forever: from a view turned
+-- 90 degrees, forward, backward, strafe left and strafe right all swung it behind you; with it off the view stayed). So
+-- while you move, and nothing else has the view, the game's follow goes on (ns.RECENTER_CVARS, held by
+-- ns.ScriptCenterCamera, moving doesn't cancel it) and goes back to yours when you stop. A turn key does not cut it (it
+-- carries the view behind your new facing; Follow Turns' own camera waits, ns.MoveFollowQuiet). It stays out while: our own
+-- follow is holding or gliding (Follow Turns does that itself), a fight, the mouse on the camera, a camera of
+-- ours or a flight has the view, Follow Turns is off here, Follow while moving is off, or your Camera Following Style isn't
+-- Never adjust camera with Respect Blizzard setting on (ns.FollowMovingState says).
+-- Cost: PLAYER_STARTED_MOVING / STOPPED_MOVING (once a walk) and, only while moving with the tab on, a check four times a
+-- second; one ticker made per walk.
+do -- (a block: the file is at the game's 200 local variables, run: "function at line 5 has more than 200 local variables")
+local moveFollow = { swinging = false, ticker = nil, quietUntil = 0 }
+-- Follow Turns' camera and the game's swing never run together (2026-12-24, sim "swingturn", 240 scenes: a turn key at
+-- every second of the swing and its tail, a tap or a hold, both ways). A turn key does NOT cut the swing (the game's follow
+-- carries the view behind your new facing itself) and ours stays out while it runs, and for a moment after it ends (the
+-- game's swing is not known to stop at once). Compared: cutting the swing at the key and ours taking over: the view went
+-- the wrong way in 33 of 48 scenes (up to 85 deg, 164 deg/s); cut at the key and waiting out the tail: 13 of 48; no swing
+-- for 3 s after a key: 33 of 48; this way: none, nothing faster than the swing's own 45 deg/s.
+local MOVE_FOLLOW_WAIT = 0.6 -- seconds ours waits after the swing ends
+-- Follow Turns' camera stays out: the game's swing is running or only just ended.
+function ns.MoveFollowQuiet(now)
+	return moveFollow.swinging or now < moveFollow.quietUntil
+end
+-- The swing off, the check still running (it starts the swing again when whatever stopped it is over).
+function ns.MoveFollowSwingOff(why)
+	local m = moveFollow
+	if m.swinging then
+		m.swinging = false
+		m.quietUntil = GetTime() + MOVE_FOLLOW_WAIT
+		ns.moveFollowSwinging = false
+		ns.StopCenterCamera()
+		ns.Log("state", "follow while moving: off (" .. tostring(why) .. ")")
+	end
+end
+-- Both off (you stopped, a fight).
+function ns.MoveFollowStop(why)
+	if moveFollow.ticker then moveFollow.ticker:Cancel() moveFollow.ticker = nil end
+	ns.MoveFollowSwingOff(why)
+end
+local function MoveFollowTick()
+	local m = moveFollow
+	if not ns.playerMoving then ns.MoveFollowStop("you stopped") return end
+	local busy = InCombatLockdown() or ns.activeCam ~= nil or IsMouseOnCamera() or ns.OnTaxi()
+		or turnOffset ~= 0 or turnGlide ~= 0
+	if busy then
+		if m.swinging then
+			ns.MoveFollowSwingOff(InCombatLockdown() and "a fight" or ns.activeCam ~= nil and "a camera of ours has the view"
+				or turnOffset ~= 0 and "Follow Turns has the view" or "the mouse is on the camera")
+		end
+		return
+	end
+	if m.swinging then return end
+	-- (Not while another swing of ours holds the game's follow: a flight's, a script's.)
+	if ns.RECENTER_CVARS.active or ns.FLIGHT_CVARS.active then return end
+	if ns.FollowMovingState and ns.FollowMovingState() == "works" and ns.FollowAnywhereOn and ns.FollowAnywhereOn() then
+		m.swinging = true
+		ns.moveFollowSwinging = true
+		turnDrift.offset = 0 -- (a view a fight left off: the game's swing brings it round now)
+		ns.ScriptCenterCamera(600, 45, 30, 0)
+		ns.Log("state", ("follow while moving: on (your Camera Following Style %s)"):format(tostring(GetCVar("cameraSmoothStyle"))))
+	end
+end
+do
+	local moveEvents = CreateFrame("Frame")
+	moveEvents:RegisterEvent("PLAYER_STARTED_MOVING")
+	moveEvents:RegisterEvent("PLAYER_STOPPED_MOVING")
+	moveEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
+	moveEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
+	moveEvents:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_STARTED_MOVING" or (event == "PLAYER_REGEN_ENABLED" and ns.playerMoving) then
+			-- (Nothing at all unless the tab is on and its switches let it work: one read per walk.)
+			if not moveFollow.ticker and ns.FollowMovingState and ns.FollowMovingState() == "works" then
+				moveFollow.ticker = C_Timer.NewTicker(0.25, MoveFollowTick)
+			end
+		elseif moveFollow.ticker or moveFollow.swinging then
+			ns.MoveFollowStop(event == "PLAYER_REGEN_DISABLED" and "a fight" or "you stopped")
+		end
+	end)
+end
+end -- (the block of Follow while moving)
+
 -- RP walk / auto-run turn handling, called every frame from UpdateOrbit.
 -- Sets yawExtra (the speed added to the camera's yaw) for the orbit to use.
 local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, turned)
@@ -4010,6 +4092,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		and not IsMouseOnCamera()
 		and not InCombatLockdown()
 		and not ns.mouseSteering -- (mouselook keeps the camera behind you)
+		and not (ns.MoveFollowQuiet and ns.MoveFollowQuiet(now)) -- (the game's swing is turning the view)
 	-- Only arm once you've stopped turning for a moment: catching a turn that's
 	-- already under way (auto-run started mid-turn, say) would stop the camera
 	-- dead mid-swing. That turn just carries on as normal.
