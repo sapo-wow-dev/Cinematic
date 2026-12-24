@@ -244,7 +244,12 @@ ns.TestKit.Define({
 			r:Verdict(S.where == "loaded" and S.status == "conflicts" and S.q == "",
 				("filter: %s / %s / '%s'"):format(tostring(S.where), tostring(S.status), tostring(S.q)))
 			r:Verdict((H.search:GetText() or "") == "", "the search box is empty")
-			r:Verdict(H.chips[4]:IsShown(), "the Conflicts chip is shown")
+			local chip = H.chips[#H.chips]
+			r:Verdict(chip:IsShown(), "the Conflicts chip is shown, last")
+			-- the chip row spans the list: first chip on the search box's left edge, last on the list card's right edge
+			local first = H.chips[1]
+			local dl, dr = math.abs(first:GetLeft() - H.search:GetLeft()), math.abs(chip:GetRight() - H.listCard:GetRight())
+			r:Verdict(dl < 1.5 and dr < 1.5, ("chip row edges: left off by %.1f, right off by %.1f"):format(dl, dr))
 			local shown, names = 0, {}
 			for _, row in ipairs(H.rows) do
 				if row:IsShown() and row.addon then shown = shown + 1 names[#names + 1] = row.addon .. "=" .. (row.sub:GetText() or "") end

@@ -603,7 +603,7 @@ end
 
 -- Home: the list ------------------------------------------------------------------------------
 local WHERE = { { "loaded", "Loaded" }, { "off", "Off" }, { "all", "All" } }
-local CHIPS = { { "all", "Any" }, { "ok", "Working" }, { "look", "Needs a look" }, { "conflicts", "Conflicts" }, { "new", "New" } }
+local CHIPS = { { "all", "Any" }, { "ok", "Working" }, { "look", "Needs a look" }, { "new", "New" }, { "conflicts", "Conflicts" } }
 -- (page name, label): the older parts under "More", opened by name (Options.lua's Addons page parts).
 local MORE = { { "Addon Loaded", "All frames" }, { "Addon Scan Frames", "Scan frames" }, { "Addon Support Files", "Support files" },
 	{ "Addon Support", "Custom Support" }, { "Addon Links", "Links" }, { "Addon Conflicts", "Conflicts" } }
@@ -659,8 +659,10 @@ local function BuildHome(v)
 	end
 	v.chips = {}
 	for i, c in ipairs(CHIPS) do
-		local b = Button(v, c[2], 108, 22, false, function() S.status = c[1] v.Refresh() end)
-		b:SetPoint("TOPLEFT", v, "TOPLEFT", (i - 1) * 114, -78)
+		-- (the five chips span the list card exactly: 6 px between, 8 more before Conflicts, the topic after the statuses)
+		local w = (W - 40 - 4 * 6 - 8) / #CHIPS
+		local b = Button(v, c[2], w, 22, false, function() S.status = c[1] v.Refresh() end)
+		b:SetPoint("TOPLEFT", v, "TOPLEFT", (i - 1) * (w + 6) + (c[1] == "conflicts" and 8 or 0), -78)
 		v.chips[i] = b
 	end
 	-- The list: ONE rounded card, a row a line, a hairline between (a grouped list).
