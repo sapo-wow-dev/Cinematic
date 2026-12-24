@@ -69,7 +69,7 @@ local RULE_TIPS = {
 	closed = "Played for a quest giver: you accepted, handed in or picked the next quest, and their window closed. Pause: it stops where it is (a zoom in under way too) and holds that many seconds before going on; its trigger ending meanwhile (the conversation's over 3 seconds after the last window) waits for it, so the zoom back out comes after the pause. The next quest's window opening carries on at once. Leaving (Escape, Goodbye) isn't this: that ends the trigger.",
 	done = "Every step has played, for a trigger. Hold keeps the camera where it got to until the trigger is over, then runs When it ends. When you play it by hand with Run there's no trigger, so When it ends runs right away.",
 }
-local ACTION_NAMES = { stop = "Stop, leave it there", putback = "Run When it ends", pause = "Pause, then carry on",
+local ACTION_NAMES = { stop = "Stop, zoom goes back", putback = "Run When it ends", pause = "Pause, then carry on",
 	restart = "Start again", ignore = "Carry on", hold = "Hold till its trigger ends" }
 local HINTS = {
 	rotate = "Turns the view. Picked once uses the same direction for every such turn in the script. Slow down None ends at full speed, so a turn the same way right after carries straight on. Speed match is the seconds it takes to go from that speed to its own.",

@@ -10,6 +10,7 @@
 --   2 far     a zoom from 15 yd to 0 lands once, no bounce
 --   3 out     out of first person: a zoom step from 0 to 6 yd lands on 6
 --   4 putback a script that zooms to 0 and ends with Put back: the zoom returns to its start
+--   5 stopback a script zooms out to 20 yd; you hit a mob once; the fight Stops it and the zoom goes back (2 s)
 -- Into CinematicDB.zoomFloorTestLog. Dev copy only.
 local _, ns = ...
 
@@ -96,7 +97,7 @@ ns.TestKit.Define({
 	about = "a camera script's Zoom step to 2, 0.5, 0.2 and 0 yards, first person, and back out",
 	needs = "Stand still out of a fight with the camera out a few yards",
 	gamepad = false,
-	files = { "Camera/CameraScripts.lua" },
+	files = { "Camera/CameraScripts.lua", "Camera/QuestCam.lua" },
 	cvars = { "cameraZoomSpeed", "cameraDistanceMaxZoomFactor" },
 	putBack = function()
 		if ns.StopCameraScript then ns.StopCameraScript() end
@@ -181,6 +182,36 @@ ns.TestKit.Define({
 			local t = Trip(r, 0, 3, 3, true)
 			r:Verdict(t.played and t.ended and math.abs(t.after - t.from) < 0.3,
 				("to 0 and Put back: began %.2f, held %.2f, back at %.2f"):format(t.from, t.held, t.after))
+		end },
+		-- A script (the auto-run camera's rules: a fight Stops it) zooms out to 20 yd; you start a fight
+		-- (the one real action: hit any mob); its Stop puts the zoom back at once, over about 2 s.
+		{ key = "stopback", title = "a fight Stops a script: the zoom goes back", run = function(r)
+			if not ns.PlayCameraScript then r:Skip("Cameras isn't loaded") return end
+			if InCombatLockdown() then r:Skip("in a fight") return end
+			Place(r, 6)
+			local from = Zoom()
+			local ok, why = ns.PlayCameraScript({ id = "zoomfloor_stopback", name = "Stop back",
+				steps = { Step("zoom", { of = "yards", to = 20, secs = 3 }), Step("wait", { what = "time", secs = 170 }) },
+				ending = { Step("putback", { secs = 2, zoom = "yes" }) },
+				-- (camera Pause, never Stop (Ignore isn't allowed for it, the rule falls back to Stop): turning to the mob is camera input and Stopped it before the fight, q2d24, q4561)
+				rules = { camera = "pause", cameraSecs = 1, fight = "stop", walk = "ignore", zoom = "ignore", ends = "stop" } })
+			if not ok then r:Verdict(false, "the script didn't play: " .. tostring(why)) return end
+			r:Sleep(4)
+			local out = Zoom()
+			r:Log(("stopback: began %.2f, zoomed out to %.2f"):format(from, out))
+			if not ns.TestSteps.Need(r, "fight", { ask = "Hit any mob once. Do not scroll. The camera is zoomed out; the fight should bring it back in." }) then
+				r:Skip("no fight") return
+			end
+			local startedAt, endedAt = GetTime(), nil
+			while GetTime() - startedAt < 4 do
+				if not endedAt and not ns.PlayingCameraScript() then endedAt = GetTime() - startedAt end
+				r:Sleep(0.25)
+			end
+			local after = Zoom()
+			r:Log(("stopback: script ended after %s s, zoom 4 s after the fight %.2f (began %.2f)"):format(
+				endedAt and ("%.2f"):format(endedAt) or "never", after, from))
+			r:Verdict(out > from + 5 and endedAt ~= nil and math.abs(after - from) < 0.6,
+				("out to %.2f, a fight stopped it, 4 s later %.2f (began %.2f)"):format(out, after, from))
 		end },
 	},
 })

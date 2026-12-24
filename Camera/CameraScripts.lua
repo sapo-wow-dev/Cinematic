@@ -3126,6 +3126,17 @@ local function Finish(why)
 		local speed = chat and Db("chatCamZoomOutSpeed", 0.5) or Db("questCamZoomOutSpeed", 0.5)
 		if speed > 0 then ns.QuestCamHoldZoomOut(run.startZoom, math.max(0.25, speed)) end
 	end
+	-- (Any other script's Stop by your camera, a fight or your walking: the zoom goes
+	-- back to where it began at once, about 2 s, unless you scrolled since it
+	-- started: then it's yours. Quest and Chat scenes keep the held one above: they
+	-- sit close while you talk. The user, 2026-12-24: it was left out far
+	-- in a fight on the auto-run camera. Once per Stop, no per-frame cost.)
+	if not yours and (why == "camera" or why == "fight" or why == "walk") and ns.QuestCamHoldZoomOut
+		and not (run.trigger == "Quest" or run.trigger == "QuestGossip" or run.trigger == "Chat" or run.trigger == "ChatNearby")
+		and zoomer.GoesBack(run.script.ending) and not ns.PlayerZoomedSince(run.startedAt) then
+		local away = math.abs(Zoom() - run.startZoom)
+		if away > 0.5 then ns.QuestCamHoldZoomOut(run.startZoom, math.max(0.25, away / 2), true) end
+	end
 	if run.raisedMax and ns.LowerZoomMax then
 		if Zoom() > run.startZoom + 0.5 then maxHeldTo = run.startZoom else ns.LowerZoomMax() end
 	end

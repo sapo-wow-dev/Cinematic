@@ -1811,12 +1811,14 @@ function ns.QuestCamStopZoom(ease, why)
 end
 -- The Chat Cam let go as you moved: its zoom back out to `distance`, held
 -- till you've walked off from here (at `speed` yards a second), as this one's.
-function ns.QuestCamHoldZoomOut(distance, speed)
+-- (now: not held, the zoom goes at once, as a window closing does; a camera
+-- script's Stop, 2026-12-24. Your scroll before it starts still drops it.)
+function ns.QuestCamHoldZoomOut(distance, speed, now)
 	local x, y = PlayerPosition()
-	zoomer.pending = { to = distance, x = x, y = y, since = GetTime(), walked = 0, speed = speed }
+	zoomer.pending = { to = distance, x = x, y = y, since = GetTime(), walked = 0, speed = speed, now = now or nil }
 	ns.QuestCamWake()
-	ZoomLog(("chat cam's zoom back out to %.1f yards held till you walk off (at %.1f now)"):format(
-		distance, GetCameraZoom()))
+	ZoomLog(("zoom back out to %.1f yards %s (at %.1f now)"):format(
+		distance, now and "at once" or "held till you walk off", GetCameraZoom()))
 end
 
 -- A zoom back out still held till you walk off, taken over by the quest

@@ -394,6 +394,7 @@ OFFLINE_TESTS = [
     ("tabs off before their page is opened; Graphics+ tabs, forever", "Tools/offline/lazytabs.lua", "forever"),
     ("tabs off before their page is opened; Graphics+ tabs, retail", "Tools/offline/lazytabs.lua", "retail"),
     ("camera script played over another finishes it first", "Tools/offline/scriptreplace.lua"),
+    ("a camera script's Stop puts the zoom back unless you scrolled", "Tools/offline/scriptstopzoom.lua"),
     ("minimap let go in a fight while parked full size", "Tools/offline/minimapfightpark.lua"),
     ("unit frame parts let go with their frame; a failed loop back with its feature", "Tools/offline/heldpartsletgo.lua"),
     ("PRD power fill: the game's newest put back after a form change, forever", "Tools/offline/prdformfill.lua", "forever"),
