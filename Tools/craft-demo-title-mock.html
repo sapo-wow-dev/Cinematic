@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision demo: title card (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button:hover{border-color:#e8c458}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  .wrap{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:18px}
+  h3{margin:0 0 6px;font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#e8d9a8}
+  p.s{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.45}
+  /* a 16:9 stand-in for the screen, the crafting scene behind */
+  .scr{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;
+    background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .scr:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 140px 40px rgba(0,0,0,.55);pointer-events:none}
+  /* the game's text: Friz Quadrata with an outline; a serif stands in for it here */
+  .t{position:absolute;left:50%;transform:translateX(-50%);text-align:center;font-family:"Friz Quadrata TT",Georgia,serif;
+    color:#ffd100;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 2px 6px #000;white-space:nowrap;
+    opacity:0;transition:opacity .6s}
+  .on .t,.on .cap{opacity:1}
+  .ico{display:inline-block;border-radius:10px;border:2px solid #000;background:linear-gradient(145deg,#6b4a1c,#2c1d0a);
+    box-shadow:0 0 0 1px #c9a24a inset;vertical-align:middle;text-shadow:none;color:#e8c458;font:700 22px Georgia,serif;text-align:center}
+  .cap{position:absolute;left:50%;transform:translateX(-50%);font-family:"Friz Quadrata TT",Georgia,serif;color:#fff;opacity:0;transition:opacity .6s .5s;
+    text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000;white-space:nowrap}
+  .fine{font-size:12px;color:#d8d0b8;letter-spacing:.18em;text-transform:uppercase}
+  .rule{height:1px;background:linear-gradient(90deg,transparent,#c9a24a,transparent);margin:6px auto}
+  /* A: icon beside the name */
+  #a .t{top:7%;display:flex;align-items:center;gap:14px;font-size:34px}
+  #a .ico{width:54px;height:54px;line-height:50px}
+  #a .cap{top:17%;font-size:17px;color:#9fe08a}
+  /* B: stacked, with a rule and the fine line under */
+  #b .t{top:6%;font-size:40px;letter-spacing:.04em}
+  #b .rule{width:260px}
+  #b .t .fine{display:block}
+  #b .cap{top:19%;font-size:17px;color:#9fe08a}
+  /* C: lower third, bottom left, small */
+  #c .t{top:auto;bottom:9%;left:5%;transform:none;text-align:left;display:flex;align-items:center;gap:12px;font-size:28px}
+  #c .ico{width:46px;height:46px;line-height:42px;font-size:19px}
+  #c .t div.col{display:flex;flex-direction:column;align-items:flex-start}
+  #c .cap{bottom:5%;left:5%;transform:none;font-size:16px;color:#9fe08a}
+  /* the finish, as built today, stand-in */
+  .ring{position:absolute;left:50%;top:62%;width:36%;height:18%;transform:translate(-50%,-50%);border:2px solid rgba(255,230,160,.8);border-radius:50%;box-shadow:0 0 22px rgba(255,220,120,.5)}
+  .ring.r2{width:52%;height:26%;opacity:.4}
+  .items{position:absolute;left:50%;top:44%;transform:translateX(-50%);display:flex;gap:10px;opacity:0}
+  .on .items{opacity:1;transition:opacity .6s 1s}
+  .it{width:46px;height:46px;border-radius:8px;border:2px solid #a335ee;background:#2b1840;position:relative}
+  .it i{position:absolute;right:2px;bottom:0;font:700 14px Georgia,serif;font-style:normal;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+  .up{position:absolute;left:50%;top:38%;transform:translateX(-50%);font:700 22px Georgia,serif;color:#ffd100;text-shadow:0 0 4px #000,0 0 4px #000;opacity:0}
+  .on .up{opacity:1;transition:opacity .6s 1.2s}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1000px}
+  .notes b{color:#e8d9a8}
+  .seq{margin:0 16px 4px;display:flex;gap:8px;flex-wrap:wrap}
+  .seq span{border:1px solid #2a2d35;border-radius:8px;padding:4px 9px;font-size:12px;color:#bbc}
+</style></head><body>
+<div class="top">
+  <b>Craft Vision demo: the title card</b>
+  <button class="go" id="play">Play all</button>
+  <span style="color:#778">click a screen to play it again. Letters stand in for the game's icons; a serif stands in for its font.</span>
+</div>
+<div class="wrap">
+  <div><h3>A: icon beside the name</h3>
+    <div class="scr" id="a"><div class="ring"></div><div class="ring r2"></div>
+      <div class="t"><span class="ico">I</span><span>Inscription</span></div>
+      <div class="cap">Skill up +1</div><div class="up">+1</div></div>
+    <p class="s">One line at the top: the profession's own icon and its name, large, in the game's gold. A small caption under it names the beat. Closest to the page's profession list.</p></div>
+  <div><h3>B: name, rule, "Craft Vision"</h3>
+    <div class="scr" id="b"><div class="ring"></div><div class="ring r2"></div>
+      <div class="t">Jewelcrafting<div class="rule"></div><span class="fine">Craft Vision</span></div>
+      <div class="cap">x3</div>
+      <div class="items"><div class="it"><i>3</i></div></div></div>
+    <p class="s">The name alone, centered, with a thin gold rule and the feature's name in small spaced capitals. Reads like a title in a video. No icon.</p></div>
+  <div><h3>C: lower third, bottom left</h3>
+    <div class="scr" id="c"><div class="ring"></div><div class="ring r2"></div>
+      <div class="t"><span class="ico">A</span><div class="col"><span>Alchemy</span><span class="fine">Craft Vision</span></div></div>
+      <div class="cap">3 items</div>
+      <div class="items"><div class="it"></div><div class="it" style="border-color:#0070dd;background:#10253d"></div><div class="it" style="border-color:#1eff00;background:#123016"></div></div></div>
+    <p class="s">Out of the way, bottom left, like a broadcast caption. The craft in the middle stays clear. Smaller, so it reads less in a thumbnail.</p></div>
+</div>
+<div class="notes">
+  <b>The show:</b>
+</div>
+<div class="seq">
+  <span>Alchemy</span><span>Blacksmithing</span><span>Enchanting</span><span>Jewelcrafting</span><span>Engineering</span><span>Inscription</span>
+  <span>Tailoring</span><span>Leatherworking</span><span>Cooking</span><span>First Aid</span>
+</div>
+<div class="notes">
+  Each look plays about 5 s, the card fading in with it and out at the finish. The three finishes are spread over the list: <b>Skill up +1</b> (the +1 floats up), <b>x3</b> (one item made three times) and <b>3 items</b> (three different items side by side). The caption sits under the title for the beat's length.<br>
+  <b>Not in this mock:</b> the real icons and font (stand-ins), the look under it (the ring here is a placeholder; the real looks are the game's), and the real item icons.
+</div>
+<script>
+  const screens=[...document.querySelectorAll('.scr')];
+  function play(el){el.classList.remove('on');void el.offsetWidth;setTimeout(()=>el.classList.add('on'),30);}
+  screens.forEach(s=>s.addEventListener('click',()=>play(s)));
+  document.getElementById('play').onclick=()=>screens.forEach((s,i)=>setTimeout(()=>play(s),i*250));
+  document.getElementById('play').click();
+</script>
+</body></html>

@@ -507,8 +507,17 @@ local function HandleSlash(msg)
 		ns.SpecDebug()
 	elseif cmd == "debug" and arg == "rolls" and ns.RollDebug then
 		ns.RollDebug()
-	elseif cmd == "debug" and arg == "crafts" and ns.CraftVisionRecord then
-		-- (Dev: a video of every Craft Vision look. Armed; then each craft, linen bandages, plays the next, named on the screen.)
+	elseif cmd == "debug" and arg == "crafts" and ns.CraftVisionShow then
+		-- (Dev: a video of every Craft Vision look, by itself, no crafting: each profession's look with a title card, and a
+		-- skill-up, three of one item and three different items spread over them. Again to stop.)
+		if ns.CraftVisionShowState().on then
+			ns.CraftVisionShow(false)
+			ns.Print("crafts show off")
+		else
+			ns.Print(("crafts show: %d professions, one after another (again to stop)"):format(ns.CraftVisionShow(true)))
+		end
+	elseif cmd == "debug" and arg == "craftsreal" and ns.CraftVisionRecord then
+		-- (Dev: the same looks on real crafts. Armed; then each craft, linen bandages, plays the next, named on the screen.)
 		if ns.CraftVisionRecordState().on then
 			ns.CraftVisionRecord(false)
 			ns.Print("crafts demo off")

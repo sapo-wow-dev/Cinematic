@@ -229,6 +229,35 @@ ns.TestKit.Define({
 				r:Verdict(ns.CraftVisionState().up == nil and ns.CraftVisionState().upShown == false, "the next demo has no +1 left over")
 				ns.CraftVisionStop()
 			end },
+		-- (The demo command, /cine debug crafts: every profession by itself with a title card. One shot each of a plain beat and of
+		-- Jewelcrafting's x3, Inscription's three items and Blacksmithing's skill-up, taken once that card has its caption.)
+		{ key = "show", title = "Craft Vision: the demo show and its title cards", handsOff = true, run = function(r)
+				r:Verdict(ns.CraftVisionShow ~= nil, "the demo show is loaded")
+				if not ns.CraftVisionShow then return end
+				if _G.SettingsPanel and _G.SettingsPanel:IsShown() and _G.HideUIPanel then pcall(_G.HideUIPanel, _G.SettingsPanel) end
+				r:Sleep(0.5)
+				local n = ns.CraftVisionShow(true)
+				r:Verdict(n == 10, "ten beats, one for each profession (" .. tostring(n) .. ")")
+				local function Wait(name, caption)
+					for _ = 1, 80 do
+						local sh = ns.CraftVisionShowState()
+						if sh.card == name and sh.alpha > 0.95 and ((caption == nil and (sh.cap or "") == "") or (sh.cap == caption and sh.capAlpha > 0.95)) then return sh end -- (the caption comes with the finish)
+						r:Sleep(0.25)
+					end
+				end
+				local plain = Wait("Alchemy")
+				r:Verdict(plain ~= nil, "Alchemy's title card is up, no caption")
+				r:Shot("Craft Vision show: the title card (Alchemy)", { before = 0.3 })
+				for _, beat in ipairs({ { "Blacksmithing", "Skill up +1" }, { "Jewelcrafting", "x3" }, { "Inscription", "3 items" } }) do
+					local sh = Wait(beat[1], beat[2])
+					r:Verdict(sh ~= nil, beat[1] .. "'s title card is up with " .. beat[2])
+					r:Sleep(0.9) -- (the +1 rises and the count and items are in by about a second into the finish)
+					r:Shot("Craft Vision show: " .. beat[1] .. ", " .. beat[2], { before = 0.1 })
+				end
+				ns.CraftVisionShow(false)
+				r:Sleep(0.3)
+				r:Verdict(not ns.CraftVisionShowState().on and ns.CraftVisionShowState().card == nil, "stopped by hand, the card is gone")
+			end },
 		-- (More than one thing: a count on the item, and different items side by side; set on a demo as the game's results would. The results themselves are offline.)
 		{ key = "multi", title = "Craft Vision: more than one item", handsOff = true, run = function(r)
 				r:Verdict(ns.CraftVisionDemoMore ~= nil, "the test hook is there")
@@ -839,15 +868,15 @@ ns.TestKit.Define({
 			r:Verdict(Zoom() > zoomHeld + 1 or Zoom() >= zoom0 - 0.5, ("and the zoom is back out (%.2f, was %.2f before the crafts)"):format(Zoom(), zoom0))
 			f:UnregisterAllEvents()
 		end },
-		-- (The recording mode, /cine debug crafts: one real craft of anything plays the first look, named; the next craft would play the second.)
+		-- (The recording mode, /cine debug craftsreal: one real craft of anything plays the first look, named; the next craft would play the second.)
 		{ key = "record", title = "recording: a craft plays the next look", run = function(r)
 			r:Verdict(ns.CraftVisionRecord ~= nil, "the recording mode is loaded (dev copy)")
 			if not ns.CraftVisionRecord then return end
 			r:Set("craftVision", true)
-			ns.HandleSlash("debug crafts") -- (the command a video is started with)
+			ns.HandleSlash("debug craftsreal") -- (the real-craft recording a video of real crafts is started with)
 			local n = ns.CraftVisionRecordState().n
 			local first = ThisClientsLooks()[1]
-			r:Verdict(n == #ThisClientsLooks() and ns.CraftVisionRecordState().on, "/cine debug crafts arms one step per look: " .. tostring(n))
+			r:Verdict(n == #ThisClientsLooks() and ns.CraftVisionRecordState().on, "/cine debug craftsreal arms one step per look: " .. tostring(n))
 			local seenLook, seenQ, seenText
 			local watch = CreateFrame("Frame")
 			watch:SetScript("OnUpdate", function()

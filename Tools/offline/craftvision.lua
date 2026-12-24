@@ -838,6 +838,54 @@ local function RunClient(client)
 	Craft() Step(0.5)
 	Check("record: switched off, it plays its own look", State().look == "alchemy" and not ns.CraftVisionRecordState().on)
 	EndCraft()
+
+	-- The show (/cine debug crafts): every profession by itself, a title card on each, no crafting. The two retail-only
+	-- looks play on any client; a skill-up, three of one item and three different items are spread over the list.
+	ns.CraftVisionStop()
+	Step(1)
+	local NAMES = { firstaid = "First Aid" }
+	local EXTRAS = { blacksmithing = "up", jewelcrafting = "x3", inscription = "items", tailoring = "up",
+		leatherworking = "x3", cooking = "items", firstaid = "up" }
+	local beatsN = ns.CraftVisionShow(true)
+	Check("show: a beat for each of the ten professions, on every client", beatsN == #ns.CRAFT_VISION_LOOKS and beatsN == 10, beatsN)
+	local seen, guard = {}, 0
+	while ns.CraftVisionShowState().on and guard < 2000 do
+		guard = guard + 1
+		Step(0.1)
+		local sh, st = ns.CraftVisionShowState(), State()
+		if sh.at and st.running then
+			local e = seen[sh.at]
+			if not e then e = { look = st.look, alpha = 0 } seen[sh.at] = e end
+			if sh.card then
+				e.card = sh.card
+				e.alpha = math.max(e.alpha, sh.alpha)
+				if sh.cap and sh.cap ~= "" then e.cap = sh.cap end
+			end
+			e.up, e.cnt, e.icon2 = e.up or st.upShown, e.cnt or st.cntShown, e.icon2 or st.icon2Shown
+		end
+	end
+	local inOrder, cards, extras = true, true, true
+	for i, look in ipairs(ns.CRAFT_VISION_LOOKS) do
+		local e = seen[i]
+		local name = NAMES[look] or (look:gsub("^%l", string.upper))
+		if not (e and e.look == look) then inOrder = false end
+		if not (e and e.card == name and e.alpha > 0.95) then cards = false end
+		local want = EXTRAS[look]
+		if want == "up" and not (e and e.up and e.cap == "Skill up +1") then extras = false end
+		if want == "x3" and not (e and e.cnt and e.cap == "x3") then extras = false end
+		if want == "items" and not (e and e.icon2 and e.cap == "3 items") then extras = false end
+		if not want and e and (e.up or e.cnt or e.icon2 or e.cap) then extras = false end
+	end
+	Check("show: every look in the page's order, Inscription and Jewelcrafting too", inOrder and #seen == 10, #seen)
+	Check("show: a title card with the profession's name, fully in", cards)
+	Check("show: the skill-up, the x3 and the three items each show with their caption, the others plain", extras)
+	Check("show: it ends by itself, the card and the craft gone", not ns.CraftVisionShowState().on and not State().running
+		and ns.CraftVisionShowState().card == nil, tostring(ns.CraftVisionShowState().card))
+	ns.CraftVisionShow(true)
+	Step(1)
+	ns.CraftVisionShow(false)
+	Check("show: stopped by hand, nothing left playing", not ns.CraftVisionShowState().on and not State().running
+		and ns.CraftVisionShowState().card == nil)
 end
 
 RunClient("forever")

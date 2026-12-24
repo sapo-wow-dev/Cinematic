@@ -42,6 +42,18 @@
 
 Run 73 (qad30): 9/9 pass, 0 errors. The camera stayed in front after a craft (zoom 4.20 held), a second craft kept the same script (no new swing, no zoom change), a standing jump was seen by the JumpOrAscendStart hook (IsFalling true, no PLAYER_STARTED_MOVING) and the script went to its ending: zoom 5.91 then 9.00 three seconds later, the window back. Shots opened: in front, and behind and out after the jump. Runs 71 and 72 were cut short by test bugs (an unseen prompt; a stale jump check).
 
+## Reevaluation before run 79
+- Broke: run 78 (q1b58) passed 7 of 7, 0 errors, and its four shots showed the title card right (icon in a round box, name in gold, top centre; the camera in front; Inscription's runes, Jewelcrafting's sparkles). But three of the shots were taken before the finish: no "Skill up +1", no x3, no item row. The step's wait took the caption's text being set as its being up; the caption fades in with the finish. Test bug, mine.
+- Built: the show's state also gives the caption's alpha; the step waits for it, then a second more, so the +1, the count and the three items are in.
+- Unknown: the three finishes as drawn under the card (the +1 rising, x3, three items) on the real screen.
+- Covers: `show` again, the same four shots.
+
+## Reevaluation before run 78
+- Broke: nothing in game (run 77 passed 20 of 20). The user (2026-12-24) asked for the demo command to show off Inscription and Jewelcrafting, a nicer profession text, and the skill-up, several items and x3, to post on Discord. Mock: Tools/craft-demo-title-mock.html, A (icon beside the name).
+- Built: `/cine debug crafts` is a self-playing show (no crafting): ten beats in the page's order, any client; a title card (the profession's icon in a round box, its name large in gold, a caption under it for the beat); Blacksmithing, Tailoring and First Aid carry a skill-up, Jewelcrafting and Leatherworking x3, Inscription and Cooking three items. The old real-craft recording is `/cine debug craftsreal`. Offline: craftvision.lua ALL PASS both clients (six show checks).
+- Unknown: how the card looks on the real screen (size, the round icon box, the caption's place and colour, the fade); that the camera in front and the edge play under each beat as in a real craft; Inscription and Jewelcrafting's looks and finishes on Forever.
+- Covers: new step `show` (a shot of Alchemy's card, then Blacksmithing's skill-up, Jewelcrafting's x3, Inscription's three items). Not covered: retail, the whole ten-beat run by eye (the user records it).
+
 ## Reevaluation before run 77
 - Broke: nothing in game. The user asked (2026-12-24, /perf) that Craft Vision does nothing while off and only answers events while on. Found: its craft, cast and skill-up events (ten) were listened to even with the page off, so every player cast reached the handler for nothing.
 - Built: the events listen only while the page switch is on (events.Sync: on the page switch, at login, and in the loop's once-a-second check; never dropped while a craft shows). Offline: craftvision.lua ALL PASS both clients (all ten listened to on, none after turning it off again).
