@@ -361,7 +361,7 @@ ns.TestKit.Define({
 	title = "Follow Turns",
 	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still; the two cameras' own follow is proven",
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
-	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
+	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
 	files = { "Camera/FollowTurns.lua", "Camera/Camera.lua", "Camera/CameraScripts.lua" },
 	context = function()
 		return ("followAnyAlways %s, runSwingBehind %s, walkSwingBehind %s, outsideCineCameras %s, cameraModes %s, loaded: FollowAnywhereOn %s"):format(
@@ -416,6 +416,41 @@ ns.TestKit.Define({
 			r:Set("followAnyWait", 5) r:Set("followAnyChase", 0) r:Set("followAnyDrift", 3)
 			ns.FollowTurnsAsk()
 			LiveDrift(r, 3)
+		end },
+		{ key = "movingMenu", title = "Moving rows and the message on the tab, by the game's Camera Following Style", run = function(r)
+			-- (The user, 2026-12-24: Follow while moving needs Never adjust camera, the player's or ours with
+			-- Respect Blizzard setting off; the tab says so at its top when it can't work. Shots of each state.)
+			-- (The kit runs with CineMode off: the tab reads "off" then, as the gates step knows, so the Allow
+			-- outside CineMode tick is set as there; qdbba read "off" in every state without it.)
+			r:Set("outsideCineCameras", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true)
+			r:Set("followMoveOn", true)
+			ns.FollowTurnsAsk()
+			local was = GetCVar("cameraSmoothStyle")
+			for _, c in ipairs({
+				{ "0", true, false, "Never adjust camera, Respect on: no message" },
+				{ "4", true, true, "Only when moving, Respect on: message" },
+				{ "4", false, false, "Only when moving, Respect off: no message" },
+				{ "2", true, true, "Always adjust camera, Respect on: message" },
+			}) do
+				SetCVar("cameraSmoothStyle", c[1])
+				r:Set("followMoveRespect", c[2])
+				ns.OpenSettingByKey("followMoveRespect")
+				r:Sleep(0.6)
+				local tab = ns.followTurnsTab
+				if not tab then SetCVar("cameraSmoothStyle", was) r:Fail("the Follow Turns tab was not built") return end
+				tab.warn.Refresh() tab.style.Refresh() tab.respect.switch:Refresh() tab.follow.switch:Refresh()
+				r:Verdict(tab.warnBox:IsShown() == c[3], c[4] .. " (message " .. (tab.warnBox:IsShown() and "shown" or "hidden") .. ")")
+				r:Verdict(ns.FollowMovingState() == (c[3] and "blocked" or "works"), "state reads " .. tostring(ns.FollowMovingState()))
+				r:Log(("value row says %s; Respect switch on=%s, Follow switch on=%s"):format(tostring(tab.styleValue:GetText()),
+					tostring(tab.respect.switch.on), tostring(tab.follow.switch.on)))
+				r:Shot(c[4], { before = 0.4 })
+				-- (The first shot scrolls to the Respect row, the Moving card below the fold: its own shot, scrolled to its switch.)
+				ns.OpenSettingByKey("followMoveOn")
+				r:Sleep(0.6)
+				r:Shot(c[4] .. " (Moving card)", { before = 0.4 })
+			end
+			SetCVar("cameraSmoothStyle", was)
 		end },
 		{ key = "run", title = "Auto-run Cam: one real turn", proven = "followturns qf2a5: held 34 deg, glided back", run = function(r)
 			Live(r, "run")

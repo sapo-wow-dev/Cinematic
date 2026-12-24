@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Follow Turns, moving rows mock</title>
+<meta name="claude:search" content="Mock of the Follow Turns tab of a game addon with a new Moving card: a Follow while moving switch, a Respect Blizzard setting switch and the game's Camera Following Style shown, in every state.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--gold:#ffd100;--dim:#8e8e93;--card:#211f1b;--hair:#34312b;--ink:#f2f2f2;--green:#40e040;--yellow:#ffd100;--red:#ff6040}
+*{box-sizing:border-box}
+body{background:#0b0b0d;color:var(--ink);font:14px "Friz Quadrata TT",Verdana,sans-serif;margin:0;padding:18px}
+h2{font-size:13px;font-weight:normal;color:var(--dim);letter-spacing:.04em;text-transform:uppercase;margin:26px auto 10px;max-width:1120px}
+.pick{max-width:520px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:6px}
+.pick button{font:inherit;font-size:12px;color:#d8d8d8;background:#2e2b25;border:0;border-radius:10px;padding:6px 11px;cursor:pointer}
+.pick button.cur{background:#3a3220;color:var(--gold)}
+.win{width:520px;margin:0 auto;background:#16140f;border:1px solid #3a342a;border-radius:14px;padding:20px 22px 26px}
+.crumb{color:var(--dim);font-size:12px}.crumb b{color:var(--gold);font-weight:normal}
+.seg{display:flex;background:#0f0e0b;border-radius:10px;padding:3px;margin:14px 0 18px;gap:2px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:8px;font-size:12px;color:var(--dim)}
+.seg .cur{background:#3a352b;color:#fff}
+.title{display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px}
+.title h1{font-size:22px;font-weight:normal;margin:0}
+.sw{width:36px;height:18px;border-radius:9px;background:#47443d;position:relative;flex:none;cursor:pointer;transition:.15s}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s}
+.sw.on{background:#34c759}.sw.on:after{left:20px}
+.title .sw{width:40px;height:22px;border-radius:11px}.title .sw:after{width:18px;height:18px}.title .sw.on:after{left:20px}
+.hero{background:var(--card);border-radius:14px;height:96px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px}
+.cap{color:var(--dim);font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin:20px 0 7px 14px}
+.card{background:var(--card);border-radius:14px}
+.r{display:flex;align-items:center;justify-content:space-between;min-height:40px;padding:0 14px;font-size:14px;position:relative}
+.r+.r:before{content:"";position:absolute;top:0;left:14px;right:0;border-top:1px solid var(--hair)}
+.r .v{color:var(--dim);font-size:13px}
+.chipb{border-radius:12px;background:#3a3220;padding:3px 11px;font-size:12px;color:var(--gold)}
+.sl{display:flex;align-items:center;gap:12px}
+.track{width:170px;height:4px;border-radius:2px;background:#3b3831;position:relative}
+.track b{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--gold)}
+.track u{position:absolute;top:-6px;width:16px;height:16px;border-radius:50%;background:#fff;margin-left:-8px}
+.sl .v{width:78px;text-align:right;white-space:nowrap}
+.warn{display:flex;gap:10px;align-items:flex-start;background:#2a1713;border:1px solid #7a3326;border-radius:14px 14px 0 0;padding:10px 14px;font-size:13px;color:#ffb4a3;line-height:1.4}
+.warn i{font-style:normal;flex:none;width:18px;height:18px;border-radius:50%;background:#ff6040;color:#16140f;text-align:center;font-size:12px;line-height:18px;font-weight:bold;margin-top:1px}
+.topcard{margin-bottom:14px}.topcard .warn+.r:before{display:none}
+.grey{opacity:.4}.grey .sw{cursor:not-allowed}
+.gv{font-size:13px}.gv.g{color:var(--green)}.gv.y{color:var(--yellow)}.gv.r{color:var(--red)}
+/* tooltip */
+[data-tip]:hover:after{content:attr(data-tip);position:absolute;left:14px;top:100%;margin-top:2px;z-index:9;background:#000d;border:1px solid #6a5a30;border-radius:6px;padding:6px 9px;font-size:12px;color:#fff;max-width:380px;opacity:1;white-space:normal}
+.grey[data-tip]:hover:after{opacity:2.5}
+.grid{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.cell{background:#16140f;border:1px solid #3a342a;border-radius:14px;padding:6px 14px 16px}
+.cell .lab{color:var(--gold);font-size:13px;margin:10px 0 0 4px}
+.cell .sub{color:var(--dim);font-size:11px;margin:2px 0 0 4px}
+.foot{max-width:1120px;margin:20px auto 0;font-size:12px;color:var(--dim);line-height:1.6}
+.foot b{color:#d8d8d8;font-weight:normal}
+</style></head>
+<body>
+
+<div class="pick" id="pick"></div>
+
+<div class="win">
+ <div class="crumb"><b>Cinematic</b> &gt; Camera &gt; Shoulder Cam</div>
+ <div class="seg"><span>Shoulder</span><span>Sway</span><span>Mouse</span><span class="cur">Follow Turns</span></div>
+ <div class="title"><h1>Follow Turns</h1><span class="sw on" id="master"></span></div>
+ <div id="top"></div>
+ <div class="hero">live picture (unchanged)</div>
+
+ <div class="cap">Show in</div>
+ <div class="card"><div class="r"><span>Follow Turns</span><span class="chipb">Always</span></div></div>
+
+ <div class="cap">Glide back</div>
+ <div class="card" id="glide">
+  <div class="r"><span>Wait</span><span class="sl"><span class="track"><b style="width:8%"></b><u style="left:8%"></u></span><span class="v">0.4 s</span></span></div>
+  <div class="r"><span>Speed</span><span class="sl"><span class="track"><b style="width:50%"></b><u style="left:50%"></u></span><span class="v">60&deg;/s</span></span></div>
+  <div class="r"><span>Follow while turning</span><span class="sl"><span class="track"><b style="width:30%"></b><u style="left:30%"></u></span><span class="v">30 degrees</span></span></div>
+  <div class="r"><span>Drift back</span><span class="sl"><span class="track"><b style="width:20%"></b><u style="left:20%"></u></span><span class="v">3.0 s</span></span></div>
+  <div class="r"><span>Quicker after a big turn</span><span class="sw on"></span></div>
+  <div class="r"><span>Quicker while steering a lot</span><span class="sw on"></span></div>
+ </div>
+
+ <div class="cap">Moving</div>
+ <div class="card" id="moving"></div>
+</div>
+
+<h2>The Moving card in every state</h2>
+<div class="grid" id="grid"></div>
+
+<div class="foot" id="foot">
+ <b>Rows.</b> Follow while moving (switch, default on) &middot; Camera Following Style (the game's setting, read only; green = it works, yellow = off, red = can't work until you set Never adjust camera or turn Respect off) &middot; Respect Blizzard setting (switch, default on, like the nameplates' box).<br>
+ <b>Greyed, never hidden:</b> another setting (the tab's switch, the box, the player's game setting) can turn each one back on. Hover a greyed row for why.<br>
+ <b>Drawn from what the game has:</b> rounded boxes, the tab's own switches, plain text in the game's colours. The nameplates' own Respect box is a check box with its state said beside it; here the tab's switch rows are used, and the game's value sits in a row of its own.
+</div>
+
+<script>
+const el=id=>document.getElementById(id);
+const STYLES=[
+ {id:"never",name:"Never adjust camera"},
+ {id:"horiz",name:"Only horizontal when moving"},
+ {id:"moving",name:"Only when moving"},
+ {id:"always",name:"Always adjust camera"}];
+const TIPS={
+ follow:"The game's own camera follow swings the view behind you while you move.",
+ respect:"Keeps your Camera Following Style as it is. Off lets CineMode set it to Never adjust camera.",
+ style:"Your Camera Following Style in the game's options. Follow while moving needs Never adjust camera.",
+ greyRespect:"Needs Never adjust camera: set it in the game's options or turn off Respect Blizzard setting.",
+ greyOnly:"Only matters when your Camera Following Style isn't Never adjust camera.",
+ greyTab:"Follow Turns is off."};
+/* who follows while moving, from the game's style, the Respect switch and ours */
+function resolve(s){
+ const o={tab:s.tab,sOn:s.follow,rOn:s.respect};
+ let followGrey=null,respectGrey=null,tone,who;
+ if(!s.tab){followGrey=respectGrey=TIPS.greyTab}
+ /* the feature needs Never adjust camera: the player's, or ours held in CineMode when Respect is off */
+ if(s.style==="never"){tone="g";who="ours";
+  if(!respectGrey)respectGrey=TIPS.greyOnly}
+ else if(s.respect){tone="r";who="none";if(!followGrey)followGrey=TIPS.greyRespect}
+ else{tone="g";who="ours"}
+ if(s.tab&&!s.follow&&who==="ours")tone="y";
+ if(!s.tab)tone="y";
+ o.followGrey=followGrey;o.respectGrey=respectGrey;o.tone=tone;o.who=who;return o}
+function sw(on,grey,tip,label){
+ return `<div class="r ${grey?"grey":""}" data-tip="${grey||tip}"><span>${label}</span><span class="sw ${on?"on":""}"></span></div>`}
+function card(s){
+ const o=resolve(s),st=STYLES.find(x=>x.id===s.style);
+ return sw(s.follow,o.followGrey,TIPS.follow,"Follow while moving")+
+ `<div class="r" data-tip="${TIPS.style}"><span>Camera Following Style</span><span class="gv ${o.tone}">${st.name}</span></div>`}
+/* the top of the tab: the message when it can't work, then the Respect switch */
+function topBlock(s){
+ const o=resolve(s),warn=s.tab&&o.who==="none";
+ return `<div class="card topcard">`+(warn?`<div class="warn"><i>!</i><span>Follow while moving can't work. Set Camera Following Style to Never adjust camera in the game's options, or turn off Respect Blizzard setting.</span></div>`:"")+
+ sw(s.respect,o.respectGrey,TIPS.respect,"Respect Blizzard setting")+`</div>`}
+const CASES=[
+ {t:"Never adjust camera",d:"we follow while you move",s:{tab:1,follow:1,respect:1,style:"never"}},
+ {t:"Never adjust camera, Follow while moving off",d:"switched off by you",s:{tab:1,follow:0,respect:1,style:"never"}},
+ {t:"Only horizontal when moving, Respect on",d:"can't work: your setting stays",s:{tab:1,follow:1,respect:1,style:"horiz"}},
+ {t:"Only when moving, Respect off",d:"works: CineMode holds Never, yours back after",s:{tab:1,follow:1,respect:0,style:"moving"}},
+ {t:"Always adjust camera, Respect on",d:"can't work: your setting stays",s:{tab:1,follow:1,respect:1,style:"always"}},
+ {t:"Follow Turns off",d:"the tab's switch is off",s:{tab:0,follow:1,respect:1,style:"never"}}];
+let cur=0;
+function render(){
+ const s=CASES[cur].s;
+ el("master").classList.toggle("on",!!s.tab);
+ el("glide").style.opacity=s.tab?1:.4;
+ el("moving").innerHTML=card(s);
+ el("top").innerHTML=topBlock(s);
+ [...el("pick").children].forEach((b,i)=>b.classList.toggle("cur",i===cur))}
+CASES.forEach((c,i)=>{const b=document.createElement("button");b.textContent=c.t;b.onclick=()=>{cur=i;render()};el("pick").appendChild(b)});
+el("grid").innerHTML=CASES.map(c=>`<div class="cell"><div class="lab">${c.t}</div><div class="sub">${c.d}</div><div style="margin-top:12px">${topBlock(c.s)}</div><div class="cap" style="margin-left:4px">Moving</div><div class="card">${card(c.s)}</div></div>`).join("");
+/* click a switch in the big page to try states */
+el("moving").onclick=e=>{const r=e.target.closest(".r");if(!r||r.classList.contains("grey"))return;
+ const rows=[...el("moving").children],i=rows.indexOf(r),s=CASES[cur].s;
+ if(i===0)s.follow=s.follow?0:1;
+ if(i===1){const k=STYLES.findIndex(x=>x.id===s.style);s.style=STYLES[(k+1)%4].id}
+ render()};
+el("top").onclick=e=>{const r=e.target.closest(".r");if(!r||r.classList.contains("grey"))return;
+ const s=CASES[cur].s;s.respect=s.respect?0:1;render()};
+el("master").onclick=()=>{const s=CASES[cur].s;s.tab=s.tab?0:1;render()};
+render();
+</script>
+</body></html>

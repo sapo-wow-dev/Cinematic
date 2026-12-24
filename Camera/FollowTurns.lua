@@ -38,6 +38,9 @@ DEFAULTS.followAnyChase = 30     -- ...degrees off at which the view follows wit
 
 DEFAULTS.followAnyDrift = 3      -- ...seconds after a fight before a view it left off behind you drifts back (0 = Off; the user, 2026-12-24: on. Nobody has it yet)
 
+DEFAULTS.followMoveOn = true      -- ...Follow while moving (the game's own follow swings the view behind you while you move; needs Camera Following Style on Never adjust camera. Nobody has it yet)
+DEFAULTS.followMoveRespect = true -- ...Respect Blizzard setting (the user, 2026-12-24: on): your Camera Following Style stays; off lets CineMode hold Never adjust camera
+
 ns.CINE_SHOW_SETTING[ns.FOLLOW_TURNS_ROW] = "followAnyAlways"
 
 -- Real values (the user, 2026-12-24: "make them their actual values"): Wait in seconds, Speed in degrees per second.
@@ -113,6 +116,23 @@ end
 -- (Its row's Always or rule changed on the page: read again at once.)
 function ns.FollowTurnsAsk() read.at = -1 end
 
+-- Follow while moving, from the tab, its switches and the game's Camera Following Style (the user,
+-- 2026-12-24: it can't work unless that is Never adjust camera: the player's, or ours held in CineMode
+-- when Respect Blizzard setting is off). "off" the tab is off; "idle" Follow while moving is off;
+-- "blocked" another style with Respect on (nothing runs: the message on the tab says so); "works" it may run.
+-- One CVar read; asked on a change of the page or a movement start, never per frame.
+-- page: the tab's own reading (the window opens out of CineMode: as its greying, not asking Allow outside CineMode).
+function ns.FollowMovingState(page)
+	local db = ns.db
+	local Ask = page and ns.PageSetting or ns.Setting
+	if not db or db[TAB_KEY] == false or Ask(TAB_KEY) == false or Ask("cameraControls") == false then
+		return "off"
+	end
+	if db.followMoveOn == false then return "idle" end
+	if db.followMoveRespect ~= false and GetCVar("cameraSmoothStyle") ~= "0" then return "blocked" end
+	return "works"
+end
+
 -- What the chip says: who is driving the view now (a word, nil for Off).
 local function Status()
 	local db = ns.db
@@ -181,6 +201,86 @@ function ns.BuildFollowTurnsTab(host, kit)
 		ns.RoundBox(card, LOOK.RAISED, LOOK.EDGE, 10)
 		return card
 	end
+
+	-- A row: its label, the control at the right (a switch, or a key).
+	local function RowSlot()
+		local slot = CreateFrame("Frame", nil, host)
+		slot:SetSize(CARD_W - INSET * 2, 24)
+		return slot
+	end
+	-- (blocked: a function, true while another setting greys this switch too.)
+	local function SwitchRow(key, label, tipText, blocked)
+		local slot = RowSlot()
+		local name = kit.Label(slot, "GameFontHighlight", label)
+		name:SetPoint("LEFT", slot, "LEFT", 0, 0)
+		local sw = CreateFrame("Button", nil, slot)
+		ns.MakeSwitchLook(sw, 36, 18)
+		sw:SetPoint("RIGHT", slot, "RIGHT", 0, 0)
+		kit.RecordKey(host, key)
+		sw.settingKey, sw.searchLabel = key, label
+		local function Value()
+			local db = ns.GetDB()
+			if db[key] == nil then return ns.DEFAULTS[key] and true or false end
+			return db[key] and true or false
+		end
+		local function Dim() return not On() or (blocked and blocked() or false) end
+		function sw:Refresh()
+			ns.PaintSwitchLook(self, Value(), Dim())
+			name:SetAlpha(Dim() and 0.45 or 1)
+		end
+		sw:SetScript("OnClick", function()
+			if Dim() then return end
+			ns.GetDB()[key] = not Value()
+			if ns.BumpSettings then ns.BumpSettings() end
+			kit.Refresh()
+		end)
+		kit.Tooltip(sw, tipText)
+		kit.AddControl(sw)
+		stack:Add(slot, "label", INSET)
+		return { slot = slot, label = name, switch = sw }
+	end
+
+	-- Follow while moving needs the game's Camera Following Style on Never adjust camera (or Respect
+	-- Blizzard setting off, which lets CineMode hold that): the message over the tab says so when it can't.
+	-- The top card: that message (only when it can't work) and the Respect switch.
+	local warnSlot = CreateFrame("Frame", nil, host)
+	warnSlot:SetSize(CARD_W, 6)
+	local warnBox = CreateFrame("Frame", nil, warnSlot)
+	warnBox:SetPoint("TOPLEFT", warnSlot, "TOPLEFT", 8, -6)
+	warnBox:SetWidth(CARD_W - 16)
+	ns.RoundBox(warnBox, { 0.17, 0.09, 0.075 }, { 0.48, 0.2, 0.15, 0.9 }, 8)
+	local warnText = kit.Label(warnBox, "GameFontHighlightSmall", L["Follow while moving can't work. Set Camera Following Style to Never adjust camera in the game's options, or turn off Respect Blizzard setting."])
+	warnText:SetTextColor(1, 0.71, 0.64)
+	warnText:SetPoint("TOPLEFT", warnBox, "TOPLEFT", 10, -8)
+	warnText:SetWidth(CARD_W - 36)
+	warnText:SetJustifyH("LEFT")
+	warnText.searchSkip = true
+	warnBox:Hide()
+	local warnShown, warnHeight = false, 0
+	warnSlot.Refresh = function()
+		local show = ns.FollowMovingState(true) == "blocked"
+		if show then
+			local h = math.ceil(warnText:GetStringHeight()) + 16
+			if h ~= warnHeight then
+				warnHeight = h
+				warnBox:SetHeight(h)
+			end
+		end
+		if show ~= warnShown then
+			warnShown = show
+			warnBox:SetShown(show)
+			warnSlot:SetHeight(show and (warnHeight + 12) or 6)
+		elseif show then
+			warnSlot:SetHeight(warnHeight + 12)
+		end
+	end
+	kit.AddControl(warnSlot)
+	stack:Add(warnSlot, "label")
+	local respect = SwitchRow("followMoveRespect", L["Respect Blizzard setting"],
+		L["Keeps your Camera Following Style as it is. Off lets CineMode set it to Never adjust camera."],
+		function() return GetCVar("cameraSmoothStyle") == "0" end)
+	local topEnd = stack:Add(Spacer(), "label")
+	local topCard = Card(warnSlot, topEnd)
 
 	-- The picture: you (gold, a nose at the front), the ring the view sits on, the view (blue) joined
 	-- to you by a line, and where behind you is (a grey dot). Its word at the top left says who has it.
@@ -284,38 +384,6 @@ function ns.BuildFollowTurnsTab(host, kit)
 	kit.Tooltip(drift, L["Seconds after a fight before a view it left off behind you eases back. Off leaves it."])
 	kit.GreyUnless(drift, On)
 
-	-- A row: its label, the control at the right (a switch, or a key).
-	local function RowSlot()
-		local slot = CreateFrame("Frame", nil, host)
-		slot:SetSize(CARD_W - INSET * 2, 24)
-		return slot
-	end
-	local function SwitchRow(key, label, tipText)
-		local slot = RowSlot()
-		local name = kit.Label(slot, "GameFontHighlight", label)
-		name:SetPoint("LEFT", slot, "LEFT", 0, 0)
-		local sw = CreateFrame("Button", nil, slot)
-		ns.MakeSwitchLook(sw, 36, 18)
-		sw:SetPoint("RIGHT", slot, "RIGHT", 0, 0)
-		kit.RecordKey(host, key)
-		sw.settingKey, sw.searchLabel = key, label
-		local function Value()
-			local db = ns.GetDB()
-			if db[key] == nil then return ns.DEFAULTS[key] and true or false end
-			return db[key] and true or false
-		end
-		function sw:Refresh() ns.PaintSwitchLook(self, Value(), not On()) end
-		sw:SetScript("OnClick", function()
-			if not On() then return end
-			ns.GetDB()[key] = not Value()
-			if ns.BumpSettings then ns.BumpSettings() end
-			kit.Refresh()
-		end)
-		kit.Tooltip(sw, tipText)
-		kit.AddControl(sw)
-		stack:Add(slot, "label", INSET)
-		return { slot = slot, label = name, switch = sw }
-	end
 	local corners = SwitchRow("followAnyCorners", L["Quicker after a big turn"],
 		L["The bigger the turn, the quicker it swings round with you."])
 	local steer = SwitchRow("followAnySteer", L["Quicker while steering a lot"],
@@ -323,7 +391,40 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local glideEnd = stack:Add(Spacer(), "label")
 	local glideCard = Card(glideTop, glideEnd)
 
-	ns.followTurnsTab = { header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
+	-- Moving: Follow while moving, and the game's Camera Following Style as it is now (read only; green
+	-- where it works, yellow while this switch is off, red where it can't).
+	Caption(L["Moving"])
+	local movingTop = stack:Add(Spacer(), "label")
+	local follow = SwitchRow("followMoveOn", L["Follow while moving"],
+		L["The game's own camera follow swings the view behind you while you move."],
+		function() return ns.FollowMovingState(true) == "blocked" end)
+	local styleSlot = RowSlot()
+	local styleName = kit.Label(styleSlot, "GameFontHighlight", L["Camera Following Style"])
+	styleName:SetPoint("LEFT", styleSlot, "LEFT", 0, 0)
+	local styleValue = kit.Label(styleSlot, "GameFontHighlight", "")
+	styleValue:SetPoint("RIGHT", styleSlot, "RIGHT", 0, 0)
+	styleValue.searchSkip = true
+	local styleTip = CreateFrame("Frame", nil, styleSlot)
+	styleTip:SetAllPoints()
+	styleTip:EnableMouse(true)
+	kit.Tooltip(styleTip, L["Your Camera Following Style in the game's options. Follow while moving needs Never adjust camera."])
+	local STYLE_WORDS = { ["0"] = _G.CAMERA_NEVER or "Never adjust camera", ["1"] = _G.CAMERA_SMART or "Only horizontal when moving",
+		["2"] = _G.CAMERA_ALWAYS or "Always adjust camera", ["4"] = _G.CAMERA_SMARTER or "Only when moving" }
+	local TONES = { works = { 0.25, 0.88, 0.25 }, blocked = { 1, 0.38, 0.25 }, idle = { 1, 0.82, 0 }, off = { 1, 0.82, 0 } }
+	styleSlot.Refresh = function()
+		local state = ns.FollowMovingState(true)
+		local tone = TONES[state]
+		styleValue:SetText(STYLE_WORDS[tostring(GetCVar("cameraSmoothStyle"))] or L["Custom"])
+		styleValue:SetTextColor(tone[1], tone[2], tone[3])
+		styleName:SetAlpha(On() and 1 or 0.45)
+	end
+	kit.AddControl(styleSlot)
+	stack:Add(styleSlot, "label", INSET)
+	local movingEnd = stack:Add(Spacer(), "label")
+	local movingCard = Card(movingTop, movingEnd)
+
+	ns.followTurnsTab = { respect = respect, follow = follow, warn = warnSlot, warnBox = warnBox, style = styleSlot,
+		styleValue = styleValue, topCard = topCard, movingCard = movingCard, header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
 		wait = wait, speed = speed, chase = chase, drift = drift, corners = corners, steer = steer, cards = { showCard, glideCard },
 		Status = Status, Paint = Paint } -- (the tests)
 end

@@ -187,6 +187,39 @@ end
 Check("the old gates are untouched: runSwingBehind and walkSwingBehind still default on",
 	ns.DEFAULTS.runSwingBehind == true and ns.DEFAULTS.walkSwingBehind == true)
 
+-- Follow while moving (the user, 2026-12-24): needs the game's Camera Following Style on Never adjust
+-- camera, or Respect Blizzard setting off (CineMode holds it). Both switches default on.
+Check("Follow while moving and Respect default on", ns.DEFAULTS.followMoveOn == true and ns.DEFAULTS.followMoveRespect == true)
+do
+	local style, real = "0", GetCVar
+	GetCVar = function(name) if name == "cameraSmoothStyle" then return style end return real(name) end
+	db[TAB] = false
+	Check("moving: the tab off is off", ns.FollowMovingState() == "off")
+	db[TAB] = true
+	for _, c in ipairs({
+		{ "0", true, true, "works" }, { "0", false, true, "works" }, { "1", true, true, "blocked" },
+		{ "4", true, true, "blocked" }, { "2", true, true, "blocked" }, { "1", false, true, "works" },
+		{ "4", false, true, "works" }, { "2", false, true, "works" }, { "0", true, false, "idle" },
+		{ "1", true, false, "idle" },
+	}) do
+		style, db.followMoveRespect, db.followMoveOn = c[1], c[2], c[3]
+		local got = ns.FollowMovingState()
+		Check(("moving: style %s, Respect %s, Follow while moving %s: %s"):format(c[1], tostring(c[2]), tostring(c[3]), c[4]),
+			got == c[4], got)
+	end
+	local tab = ns.followTurnsTab
+	if tab then
+		style, db.followMoveRespect, db.followMoveOn = "1", true, true
+		tab.warn.Refresh()
+		Check("the message shows when it can't work", tab.warnBox:IsShown() and tab.warn:GetHeight() > 6)
+		style = "0"
+		tab.warn.Refresh()
+		Check("the message hides when Never adjust camera is on", not tab.warnBox:IsShown() and tab.warn:GetHeight() == 6)
+	end
+	GetCVar = real
+	db[TAB], db.followMoveRespect, db.followMoveOn = nil, nil, nil
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
 -- luacheck: pop
