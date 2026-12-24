@@ -42,6 +42,12 @@
 
 Run 73 (qad30): 9/9 pass, 0 errors. The camera stayed in front after a craft (zoom 4.20 held), a second craft kept the same script (no new swing, no zoom change), a standing jump was seen by the JumpOrAscendStart hook (IsFalling true, no PLAYER_STARTED_MOVING) and the script went to its ending: zoom 5.91 then 9.00 three seconds later, the window back. Shots opened: in front, and behind and out after the jump. Runs 71 and 72 were cut short by test bugs (an unseen prompt; a stale jump check).
 
+## Reevaluation before run 76
+- Broke: the user (2026-12-24): in several crafts in a row the screen edge fades out and in after each one; it should stay up through all of them. Cause: each craft is its own run, Stop() hid the edge and the next run ramped it in from nothing.
+- Built: the edge is one thing across crafts (Edge.Run / Stop / Drive): up with the first, kept through the finish and between crafts, let go 1.5 s after the last (0.3 s after a cancelled one), 0.8 s out. Offline: a check of two crafts in a row (lowest alpha 1.00 of 1.00), held after the craft, gone after the last.
+- Unknown: the real gap between two queued crafts in game (the 1.5 s hold is a guess from the finish length); the swell timing across crafts. The run is a single craft: it can only show the edge still comes in and is gone after it.
+- Covers: `craft` (one craft; the edge gone 14 s after it). Two crafts in a row are offline only.
+
 ## Reevaluation before run 75
 - Broke: run 74 (qa2be) passed 39 of 40, 0 errors. The one FAIL: "put back after the craft (zoom 4.2, was 7.8)". Stay until you move is on by default and holds the camera after a craft by design; the craft step never turned it off. Test setup, mine.
 - Built: the craft step sets craftVisionStay false (the held step checks the hold). No game code changed.

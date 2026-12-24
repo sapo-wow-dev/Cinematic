@@ -913,6 +913,10 @@ do
 	local EORDER = { "tailoring", "alchemy", "enchanting", "cooking", "blacksmithing", "engineering", "leatherworking" }
 	local holder, pieces, label
 	local started, nextOf, demoLook
+	-- (A real craft's edge is one thing across crafts in a row: it comes in with the first, stays up between them, and lets go
+	-- a moment after the last. lvl: how far in; edgeT0: the clock its swells run on; releaseAt: when the last craft ended.)
+	local live, lvl, lvlAt, edgeT0, edgeLook, releaseAt, grace = false, 0, 0, 0, nil, nil, 0
+	local EDGE_OUT, EDGE_GRACE, EDGE_GRACE_BAD = 0.8, 1.5, 0.3 -- (seconds out; the wait for the next craft after a good one and a cancelled one)
 
 	local function Make()
 		if holder or not ns.CreateVignette then return holder ~= nil end
@@ -944,10 +948,35 @@ do
 		pieces.bottomLeft:SetVertexColor(r, g, b, (bottom + left) / 2)
 		pieces.bottomRight:SetVertexColor(r, g, b, (bottom + right) / 2)
 	end
-	function Edge.Stop() -- (a craft ended: the demo's own look starting calls Stop too, and must not end the demo)
-		if not started and holder and holder:IsShown() then holder:Hide() end
+	local function Ease(now, up)
+		local dt = now - lvlAt
+		lvlAt = now
+		if dt < 0 then dt = 0 end
+		if up then lvl = min(1, lvl + dt / RAMP) else lvl = max(0, lvl - dt / EDGE_OUT) end
+		Edge.Draw(edgeLook, lvl * lvl * (3 - 2 * lvl), now - edgeT0)
+	end
+	local function Drive() -- (the holder's frame once no craft is running: holds the edge for the next craft, then lets it go)
+		if started then return end -- (the demo has the holder)
+		local now = GetTime()
+		local up = releaseAt ~= nil and (now - releaseAt) < grace
+		if not up and lvl <= 0 then Edge.Off() return end
+		Ease(now, up)
+	end
+	function Edge.Run(look, up) -- (each frame of a real craft, up while it runs or finishes well: no ramp again if a craft's edge is still up)
+		if started or not Make() then return end
+		local now = GetTime()
+		if not live then live, lvl, lvlAt, edgeT0 = true, 0, now, now end
+		if releaseAt then releaseAt = nil holder:SetScript("OnUpdate", nil) end
+		edgeLook = look
+		Ease(now, up)
+	end
+	function Edge.Stop(ok) -- (a craft ended: the demo's own look starting calls Stop too, and must not end the demo)
+		if started or not live or releaseAt then return end
+		releaseAt, grace = GetTime(), ok and EDGE_GRACE or EDGE_GRACE_BAD
+		holder:SetScript("OnUpdate", Drive)
 	end
 	function Edge.Off()
+		live, lvl, releaseAt = false, 0, nil
 		if holder and holder:IsShown() then holder:Hide() end
 		if holder then holder:SetScript("OnUpdate", nil) end
 		started, nextOf = nil, nil
@@ -979,7 +1008,7 @@ do
 		local k = t < 1 and t or (t < 5.2 and 1 or Clamp(1 - (t - 5.2)))
 		Edge.Draw(demoLook, k * k * (3 - 2 * k), t)
 	end
-	ns.CraftEdgeTick = Tick -- (the offline harness has no frame clock for the demo's own frame)
+	ns.CraftEdgeTick = function() Tick() if releaseAt then Drive() end end -- (the offline harness has no frame clock for the holder's own frame)
 	function ns.CraftEdgeDemo(lookName) -- (lookName "all": each profession you have, one after another)
 		if not Make() then return end
 		nextOf = nil
@@ -1060,9 +1089,10 @@ local function HideItems(c) -- (the finish's icons 2 and 3 and the counts)
 end
 local function Stop(keepCamera, release)
 	local hero = run and run.hero
+	local good = not run or run.ok ~= false -- (a craft cut short lets its edge go sooner)
 	Rec.Tag(nil)
 	ns.FrameHider.Release("craft") -- (the cast bar and window the player listed come back)
-	Edge.Stop()
+	Edge.Stop(good)
 	if not keepCamera and frontAt and (release or not HoldFront()) then EndFront() end
 	run = nil
 	lootEv:UnregisterAllEvents()
@@ -1099,8 +1129,7 @@ local function Update()
 	if run.spell and db then
 		ns.FrameHider.Hide("craft") -- (set each frame: the game puts the cast bar back to full as a cast starts)
 		if db.craftVisionEdge then
-			local e = strength > 0 and s / strength or 0
-			Edge.Draw(run.look, e * e * (3 - 2 * e), t) -- (in with the ramp, out with the fade)
+			Edge.Run(run.look, strength > 0 and (not run.endAt or run.ok)) -- (in with the first craft, up through the finish and the next craft)
 		end
 	end
 	if hero then

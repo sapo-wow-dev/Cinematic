@@ -319,7 +319,33 @@ local function RunClient(client)
 	Check("...and the bar again the next frame", bar.alpha == 0, tostring(bar.alpha))
 	End()
 	Check("on: the bar is back, the window at the alpha it had", not State().running and bar.alpha == 1 and win.alpha == 0.8, bar.alpha .. " " .. win.alpha)
-	Check("on: the edge is gone with the craft", not ns.CraftEdgeState().shown)
+	Check("on: the edge is held a moment after the craft, for the next one", not ns.CreateVignette or ns.CraftEdgeState().shown)
+	Step(4)
+	Check("on: ...and gone a few seconds after the last craft", not ns.CraftEdgeState().shown)
+	-- crafts in a row: the edge stays up between them (it does not fade out and in again; the user, 2026-12-24)
+	if ns.CreateVignette then
+		CraftWith(true, true)
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+		Cast("UNIT_SPELLCAST_START", 3275)
+		Step(2.5)
+		local first = ns.CraftEdgeState().alpha
+		Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+		Step(1)
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+		Cast("UNIT_SPELLCAST_START", 3275)
+		local low, always = 1, true
+		for _ = 1, 25 do
+			Step(0.1)
+			local e = ns.CraftEdgeState()
+			if not e.shown then always = false end
+			low = math.min(low, e.alpha)
+		end
+		Check("crafts in a row: the edge is up all through, never shown again from nothing", always and first > 0.3 and low > first * 0.9,
+			("first %.2f, lowest while the next began %.2f"):format(first, low))
+		Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+		Step(6)
+		Check("crafts in a row: ...and gone after the last", not ns.CraftEdgeState().shown)
+	end
 	-- crafts in a row: the second one's start must not keep the hidden 0 as the alpha to return to
 	CraftWith(true, true)
 	Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
