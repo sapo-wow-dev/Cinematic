@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Addons page: buttons, now vs house style</title>
+<style>
+body{margin:0;background:#16161a;color:#ddd;font:13px "Friz Quadrata TT",Georgia,serif;padding:24px}
+h2{font-weight:normal;color:#ffd100;margin:0 0 6px;font-size:15px}
+.cap{color:#8a8a90;margin:0 0 14px;font-size:12px}
+.wrap{display:flex;gap:28px;flex-wrap:wrap}
+.panel{background:#0f0f12;border:1px solid #3a3a40;border-radius:8px;padding:16px;width:560px;box-sizing:border-box}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.top .t{font-size:20px;color:#ffd100;flex:1}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.search{flex:1;height:24px;background:#0a0a0c;border:1px solid #2a2a2e;border-radius:5px;color:#666;padding:0 8px;line-height:24px;font-size:12px}
+.b{display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 12px;font-size:12px;box-sizing:border-box;color:#ffd100;background:#1a1a1c;border:1px solid rgba(77,77,82,.85)}
+/* now: full pills */
+.now .b{height:26px;border-radius:13px}
+.now .on{background:#403514;border-color:#6b5a1a;color:#ffd100}
+.now .seg{display:inline-flex;background:#1a1a1c;border:1px solid #33332e;border-radius:13px;padding:2px;gap:0}
+.now .seg .b{border:0;background:none;color:#999;height:22px;border-radius:11px}
+.now .seg .on{background:#3b3830;color:#eee}
+.now .gold{background:#ffd100;border-color:#ffd100;color:#241c00}
+.now .chip{background:#1b1a17;border-color:#333;color:#9e9e99}
+/* house: soft buttons, corner 5 */
+.soft .b{border-radius:5px}
+.soft .b:hover{background:#292a2b;border-color:rgba(128,128,135,.95)}
+.soft .on{background:#3d330f;border-color:rgba(255,209,0,.7)}
+.soft .gold{background:#ffd100;border-color:#ffd100;color:#241c00;font-weight:bold}
+.soft .quiet{color:#a8a8a8}
+.soft .seg{display:inline-flex;background:#101012;border:1px solid rgba(60,60,64,.85);border-radius:6px;padding:2px;gap:2px}
+.soft .seg .b{border:0;background:none;color:#9a9a9e;height:20px;border-radius:4px}
+.soft .seg .on{background:#3d330f;color:#ffd100;box-shadow:inset 0 0 0 1px rgba(255,209,0,.55)}
+.soft .seg .dim{opacity:.4}
+.rowi{display:flex;align-items:center;gap:10px;background:#141416;border:1px solid #232326;border-radius:6px;height:40px;padding:0 10px;margin-bottom:5px}
+.tile{width:26px;height:26px;border-radius:6px;background:#7a3b5c;color:#fff;text-align:center;line-height:26px}
+.nm{flex:1;color:#aaa}.nm small{display:block;color:#666;font-size:10px;margin-top:-2px}
+.more{margin-top:10px;color:#8a8a90;font-size:11px;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid .b{width:100%}
+.off{color:#777}
+</style></head><body>
+<div class="wrap">
+
+<div>
+<h2>Now</h2><p class="cap">Full pills (corner 12-13 px). The game's rounded-box art is cut for small corners, so big ones look blocky and soft.</p>
+<div class="panel now">
+ <div class="top"><span class="t">Addons</span><span class="b">Lab</span><span class="b gold">Find frames</span></div>
+ <div class="row"><div class="search">Search addons</div><span class="seg"><span class="b">Loaded 0</span><span class="b on">Off 175</span><span class="b">All 175</span></span></div>
+ <div class="row"><span class="b on">Any 175</span><span class="b chip">Working 0</span><span class="b chip">Needs a look 0</span><span class="b chip">New 0</span></div>
+ <div class="rowi"><span class="tile">!</span><span class="nm">!BugGrabber<small>Off</small></span><span class="b chip off">Off</span><span class="off">&gt;</span></div>
+ <div class="more">More</div>
+ <div class="grid"><span class="b">All frames</span><span class="b">Scan frames</span><span class="b">Support files</span></div>
+</div></div>
+
+<div>
+<h2>Proposed: the house soft button</h2><p class="cap">Same as the Tint, Letterbox and Style pages: 22 px tall, corner 5, one-pixel edge, gold words. Gold fill only for the one main action.</p>
+<div class="panel soft">
+ <div class="top"><span class="t">Addons</span><span class="b">Lab</span><span class="b gold">Find frames</span></div>
+ <div class="row"><div class="search">Search addons</div><span class="seg"><span class="b dim">Loaded 0</span><span class="b on">Off 175</span><span class="b">All 175</span></span></div>
+ <div class="row"><span class="b on">Any 175</span><span class="b quiet dim">Working 0</span><span class="b quiet dim">Needs a look 0</span><span class="b quiet dim">New 0</span></div>
+ <div class="rowi"><span class="tile">!</span><span class="nm">!BugGrabber<small>Off</small></span><span class="b quiet" style="height:20px;min-width:44px;color:#777">Off</span><span class="off">&gt;</span></div>
+ <div class="more">More</div>
+ <div class="grid"><span class="b">All frames</span><span class="b">Scan frames</span><span class="b">Support files</span></div>
+</div></div>
+</div>
+<p class="cap" style="margin-top:18px">Changes: corners 13 to 5 (one rounded-box size, drawn crisp); chips and the Where bar share one soft button; the picked one is the gold-edged soft fill the other pages use; a count of 0 is dimmed, not boxed; row status is a quiet label, not a button.</p>
+</body></html>

@@ -192,30 +192,51 @@ local function Text(parent, template, text, point, x, y, justify, width)
 end
 
 local function Button(parent, label, w, h, primary, onClick)
+	-- The house soft button (as the Tint and Style pages': Style/TintStyle.lua SOFT): corner 5, a
+	-- one-pixel edge, gold words, a lighter fill under the mouse. Gold fill: the one main action.
 	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(w, h or 26)
-	Round(b, primary and GOLD or { 0.08, 0.075, 0.06, 1 }, primary and GOLD or { 0.33, 0.31, 0.23, 1 }, (h or 26) / 2)
+	b:SetSize(w, h or 22)
+	b.primary = primary
 	b.text = Text(b, "GameFontNormal", label, "CENTER", 0, 0, "CENTER")
-	b.text:SetTextColor(primary and 0.14 or 1, primary and 0.11 or 0.82, primary and 0 or 0)
 	b:SetScript("OnClick", onClick)
 	function b:SetLabel(t) self.text:SetText(t) end
-	-- A chip: the picked one a soft gold tint, the rest quiet. flat: a segment inside a rounded
-	-- bar (Where): the picked one a lighter fill, the rest no box at all.
-	function b:Paint(picked, dim, flat)
+	-- Drawn when its state changes (a click, the mouse in or out), never per frame.
+	local function Draw(self)
 		local fill, edge, text
-		if flat then
-			fill = picked and { 0.23, 0.22, 0.18, 1 } or { 0, 0, 0, 0 }
-			edge, text = fill, picked and { 0.92, 0.9, 0.85 } or { 0.6, 0.6, 0.57 }
+		local over = self.hover and self.enabled ~= false
+		if self.primary then
+			fill, edge, text = GOLD, GOLD, { 0.14, 0.11, 0 }
+			if over then fill = { 1, 0.9, 0.3, 1 } end
+		elseif self.flat then
+			-- a segment inside a rounded bar (Where): the picked one gold-edged, the rest no box
+			fill = self.picked and { 0.24, 0.2, 0.06, 1 } or over and { 0.16, 0.16, 0.17, 1 } or { 0, 0, 0, 0 }
+			edge = self.picked and { 1, 0.82, 0, 0.55 } or fill
+			text = self.picked and { 1, 0.82, 0 } or { 0.62, 0.62, 0.64 }
 		else
-			fill = picked and { 0.25, 0.21, 0.08, 1 } or { 0.105, 0.1, 0.09, 1 }
-			edge = picked and { 0.42, 0.35, 0.1, 1 } or { 0.2, 0.19, 0.16, 1 }
-			text = picked and { 1, 0.82, 0 } or { 0.62, 0.62, 0.6 }
+			fill = self.picked and { 0.24, 0.2, 0.06, 1 } or over and { 0.16, 0.16, 0.17, 1 } or { 0.1, 0.1, 0.11, 1 }
+			edge = self.picked and { 1, 0.82, 0, 0.7 } or over and { 0.5, 0.5, 0.53, 0.95 } or { 0.3, 0.3, 0.32, 0.85 }
+			text = (self.picked or not self.quiet) and { 1, 0.82, 0 } or { 0.66, 0.66, 0.66 }
 		end
-		Round(self, fill, edge, (h or 26) / 2)
+		Round(self, fill, edge, 5)
 		self.text:SetTextColor(text[1], text[2], text[3])
+	end
+	b:HookScript("OnEnter", function(self) self.hover = true Draw(self) end)
+	b:HookScript("OnLeave", function(self) self.hover = false Draw(self) end)
+	-- A chip: the picked one a gold-edged soft fill, the rest quiet; a zero one dimmed.
+	-- flat: a segment inside a rounded bar (Where).
+	function b:Paint(picked, dim, flat)
+		self.picked, self.flat, self.quiet = picked and true or false, flat, true
+		self.enabled = not dim
+		Draw(self)
 		self:SetAlpha(dim and 0.4 or 1)
 		self:EnableMouse(not dim)
 	end
+	-- A plain action (gold words; primary: the gold one), the pooled ones set again each refresh.
+	function b:Action(isPrimary)
+		self.primary, self.quiet, self.picked, self.flat = isPrimary and true or false, false, false, nil
+		Draw(self)
+	end
+	Draw(b)
 	return b
 end
 
@@ -292,13 +313,13 @@ local MORE = { { "Addon Loaded", "All frames" }, { "Addon Scan Frames", "Scan fr
 local function BuildHome(v)
 	Text(v, "GameFontNormalHuge", "Addons", "TOPLEFT", 0, -4)
 	-- Find frames: the one gold button; the Lab's toggle (dev copy only) beside it.
-	v.find = Button(v, "Find frames", 110, 24, true, function() AP.OpenPart("Addon Find Frames") end)
+	v.find = Button(v, "Find frames", 110, 22, true, function() AP.OpenPart("Addon Find Frames") end)
 	v.find:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -6)
-	v.lab = Button(v, "Lab", 44, 20, false, function() S.lab = not S.lab v.Refresh() end)
+	v.lab = Button(v, "Lab", 44, 22, false, function() S.lab = not S.lab v.Refresh() end)
 	v.lab:SetPoint("TOPRIGHT", v, "TOPRIGHT", -160, -8)
 	v.lab:SetShown(ns.SupportLab ~= nil)
 	-- (Lab on: Rebuild all, one after another; each ends on the Compare screen's numbers)
-	v.all = Button(v, "Rebuild all", 100, 20, false, function(self)
+	v.all = Button(v, "Rebuild all", 100, 22, false, function(self)
 		local SL = ns.SupportLab
 		local list = SL.RebuildList()
 		local i = 0
@@ -329,12 +350,12 @@ local function BuildHome(v)
 	v.search:SetScript("OnEditFocusLost", function(self) v.hint:SetShown((self:GetText() or "") == "") end)
 	v.search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
 	v.whereBox = CreateFrame("Frame", nil, v)
-	v.whereBox:SetSize(3 * 92 + 4, 30)
+	v.whereBox:SetSize(3 * 92 + 4, 28)
 	v.whereBox:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -41)
-	Round(v.whereBox, CARD, CARD, 15)
+	Round(v.whereBox, { 0.065, 0.065, 0.07, 1 }, { 0.24, 0.24, 0.26, 0.85 }, 6)
 	v.whereBtns = {}
 	for i, w in ipairs(WHERE) do
-		local b = Button(v.whereBox, w[2], 88, 24, false, function() S.where = w[1] S.status = "all" v.Refresh() end)
+		local b = Button(v.whereBox, w[2], 88, 22, false, function() S.where = w[1] S.status = "all" v.Refresh() end)
 		b:SetPoint("TOPRIGHT", v, "TOPRIGHT", -42 - (#WHERE - i) * 92, -44)
 		v.whereBtns[w[1]] = b
 	end
@@ -367,7 +388,7 @@ local function BuildHome(v)
 		v.rows[i] = row
 	end
 	v.empty = Text(v, "GameFontHighlightLarge", nil, "TOP", 0, -190, "CENTER", W - 80)
-	v.link = Button(v, "", 190, 26, false, function(self)
+	v.link = Button(v, "", 190, 22, false, function(self)
 		local e = self.empty
 		if not e then return end
 		if e.link == "off" then S.where = "off"
@@ -379,7 +400,7 @@ local function BuildHome(v)
 	v.moreHead = Text(v, "GameFontDisable", "More", "TOPLEFT", 4, 0)
 	v.more = {}
 	for i, part in ipairs(MORE) do
-		local b = Button(v, part[2], 150, 26, false, function() AP.OpenPart(part[1]) end)
+		local b = Button(v, part[2], 150, 22, false, function() AP.OpenPart(part[1]) end)
 		v.more[i] = b
 	end
 
@@ -418,7 +439,7 @@ local function BuildHome(v)
 				PillText(row.pill, it.state)
 				row.pillBox:SetWidth(row.pill:GetStringWidth() + 22)
 				local pc = (PILL[it.state] or PILL.nodata)[2]
-				Round(row.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 10)
+				Round(row.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 5)
 				row:SetAlpha(it.state == "off" and 0.55 or 1)
 				row:Show()
 			else
@@ -481,7 +502,7 @@ end
 local TAB_ORDER = { "Frames", "Conflicts", "Links", "Test" }
 
 local function BuildDetail(v)
-	v.back = Button(v, "< Addons", 90, 24, false, function() AP.Home() end)
+	v.back = Button(v, "< Addons", 90, 22, false, function() AP.Home() end)
 	v.back:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -4)
 	v.tile = Tile(v, 48, "A")
 	v.tile:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -40)
@@ -493,7 +514,7 @@ local function BuildDetail(v)
 	v.pill = Text(v.pillBox, "GameFontNormal", nil, "CENTER", 0, 0, "CENTER")
 	v.tabBtns = {}
 	for _, name in ipairs(TAB_ORDER) do
-		v.tabBtns[name] = Button(v, name, 84, 24, false, function() S.tab = name v.Refresh() end)
+		v.tabBtns[name] = Button(v, name, 84, 22, false, function() S.tab = name v.Refresh() end)
 	end
 	v.heads = CreateFrame("Frame", nil, v)
 	v.heads:SetSize(W - 40, 20)
@@ -555,8 +576,7 @@ local function BuildDetail(v)
 		item.btn:ClearAllPoints()
 		item.btn:SetPoint("TOP", v.body, "TOP", 0, -y)
 		item.btn:SetLabel(label)
-		Round(item.btn, primary and GOLD or { 0.08, 0.075, 0.06, 1 }, primary and GOLD or { 0.33, 0.31, 0.23, 1 }, 14)
-		item.btn.text:SetTextColor(primary and 0.14 or 1, primary and 0.11 or 0.82, 0)
+		item.btn:Action(primary)
 		item.btn:SetScript("OnClick", fn)
 		item.btn:Show()
 	end
@@ -584,7 +604,7 @@ local function BuildDetail(v)
 		PillText(v.pill, state)
 		v.pillBox:SetWidth(v.pill:GetStringWidth() + 26)
 		local pc = (PILL[state] or PILL.nodata)[2]
-		Round(v.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 11)
+		Round(v.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 5)
 		local tabs = AP.Tabs(a, state, S.lab)
 		local has = {}
 		for _, t in ipairs(tabs) do has[t] = true end
@@ -749,7 +769,7 @@ end
 
 -- A quiet "< Addons" button, for the older parts (Options.lua puts it at their top).
 function AP.BackButton(parent, onClick)
-	return Button(parent, "< Addons", 90, 24, false, onClick)
+	return Button(parent, "< Addons", 90, 22, false, onClick)
 end
 
 -- Learn (or, in Test mode, rebuild) an addon on this page: the Lab's screens take the page

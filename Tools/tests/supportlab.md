@@ -103,3 +103,12 @@
 ## Run 23 (qe9b4): 26 pass, 0 errors; 15 shots opened
 - Every old part opens by its name and draws: Find frames, Scan frames, Support files, All frames and Not running with "< Addons", Custom Support, Links and Conflicts as pages of their own. "< Addons" and the left list's one Addons line bring the list back. The More row sits clear of short lists and both empty states; Find frames is the one gold button.
 - Left: Custom Support, Links and Conflicts have no back button, only the left list. The nine detail shots (details, suite, unread) are unchanged code, not reopened.
+
+## Before run 24: the Addons page's buttons use the house soft button
+- Changed: UI/AddonsPage.lua Button: 22 px, corner 5, grey edge, gold words, hover fill, picked = gold edge; Where bar corner 6; status labels corner 5; a zero chip dimmed. Menu Lab: 0 new findings.
+- Unknown: do the corners draw crisp in game? Does the Where bar's 22 px segments sit centered in its 28 px box? Do hover and picked read?
+- Covers: the `manager` and `parts` shots (list, More row, detail tabs).
+
+## Run 24 (qc105): 26 pass, 0 errors; 22 shots opened
+- The soft buttons draw crisp at corner 5: Find frames (gold), Lab, the Where bar (picked segment gold-edged, centered in its box), the chips (a zero one dimmed), the More row, the tabs and "< Addons". Short lists and both empty states still clear the More row.
+- Left: hover (no mouse in the run) was not seen; the row status labels are still tinted boxes, not plain text.
