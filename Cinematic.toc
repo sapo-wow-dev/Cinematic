@@ -109,9 +109,11 @@ Support\TotalRP3.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
 Support\ActionBarAuras.lua
+Support\ForeverFaces.lua
 Support\FishFry.lua
 Support\WhisperMessenger.lua
 Frames.lua
+PortraitModels.lua
 StatusBars.lua
 GameTimers.lua
 RuleAxes.lua

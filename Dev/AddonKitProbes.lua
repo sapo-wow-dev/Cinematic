@@ -227,6 +227,18 @@ Probe({
 	end,
 })
 
+-- 3D portraits in the game's unit frames (PortraitModels.lua): a model we don't follow
+-- stays up round a faded frame (EllesmereUI 2026-12-19, Forever 3D Portraits 2026-12-24).
+-- Not owned: the baseline has none, so any left unfollowed is a difference.
+Probe({
+	id = "portraits.models", v = 1, touches = { "PlayerFrame", "TargetFrame", "PetFrame", "FocusFrame" },
+	about = "3D portraits in the unit frames: how many are not followed by their frame's fade",
+	run = function(r)
+		local total, followed = ns.CountPortraitModels()
+		r:Set("unfollowed", total - followed)
+	end,
+})
+
 -- (Made once everything has loaded: rows, parts and hooks are all known then.)
 function ns.AddonKit.MakeGenerated()
 	if ns.AddonKit.generatedMade then return end

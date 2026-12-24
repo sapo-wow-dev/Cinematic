@@ -335,29 +335,9 @@ end)
 local FollowPortraits
 do
 	local FRAMES = { "Player", "Pet", "Target", "TargetTarget", "Focus", "FocusTarget" }
-	local theirs, followed, busy = {}, {}, false -- (model -> what EllesmereUI last wrote; it can be secret)
-
-	local function Secret(value) return issecretvalue and issecretvalue(value) end
-
-	local function Apply(frame, model)
-		local ours, was = frame:GetAlpha(), theirs[model]
-		local alpha
-		if not Secret(was) and was == 0 then
-			alpha = 0
-		elseif Secret(ours) then
-			alpha = ours
-		elseif Secret(was) then
-			-- (Fully up: theirs again, not our last part-way one.)
-			if ours >= 1 then alpha = was else alpha = ours end
-		elseif frame._visWrap then
-			alpha = was * ours
-		else
-			alpha = math.min(was, ours)
-		end
-		busy = true
-		model:SetAlpha(alpha)
-		busy = false
-	end
+	-- (The following itself is PortraitModels.lua's ns.FollowModelAlpha, shared with
+	-- the other addons' 3D portraits; here the wrapper's product rule.)
+	local function Wrapped(frame) return frame._visWrap end
 
 	-- The frame's model, followed from the first time it's there (made when the
 	-- portrait is first set to 3D).
@@ -365,16 +345,7 @@ do
 		local portrait = frame.Portrait
 		local backdrop = portrait and portrait.backdrop
 		local model = backdrop and backdrop._3d
-		if not model or followed[model] then return model end
-		followed[model] = true
-		theirs[model] = model:GetAlpha()
-		-- (Kept as it comes: Apply reads it only through Secret().)
-		ns.TimedHook("Support/EllesmereUI.lua", model, "SetAlpha", function(_, alpha)
-			if busy then return end
-			theirs[model] = alpha
-			Apply(frame, model)
-		end)
-		Apply(frame, model)
+		if model then ns.FollowModelAlpha(frame, model, Wrapped) end
 		return model
 	end
 
@@ -386,9 +357,9 @@ do
 				if frame then
 					if not hooked[frame] then
 						hooked[frame] = true
+						-- (Only to find a model made later: following it is the helper's.)
 						ns.TimedHook("Support/EllesmereUI.lua", frame, "SetAlpha", function()
-							local model = Follow(frame)
-							if model then Apply(frame, model) end
+							Follow(frame)
 						end)
 					end
 					Follow(frame)
