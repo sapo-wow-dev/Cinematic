@@ -904,8 +904,57 @@ do
 	end
 end
 
+-- ---- the recording mode (dev): a real craft plays the next look at the next quality, named on the screen ----
+-- (So a video of every look can be made by crafting anything, linen bandages: each finished craft moves on.)
+local Rec = {}
+do
+	local QNAME = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+	local steps, at, tagFrame
+	function Rec.Tag(text)
+		Rec.text = text
+		if not text then
+			if tagFrame then tagFrame:Hide() end
+			return
+		end
+		if not tagFrame then
+			tagFrame = CreateFrame("Frame", nil, UIParent)
+			tagFrame:SetAllPoints(UIParent)
+			tagFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+			ns.AddOverlay(tagFrame) -- (shown with the UI hidden too)
+			tagFrame.text = tagFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+			tagFrame.text:SetPoint("TOP", tagFrame, "TOP", 0, -50)
+		end
+		tagFrame.text:SetText(text)
+		tagFrame:Show()
+	end
+	function Rec.Start() -- every look this client has, the page's order, five qualities each
+		steps, at = {}, 1
+		for _, look in ipairs(ORDER) do
+			if Has(look) then
+				for q = 1, 5 do steps[#steps + 1] = { look, q } end
+			end
+		end
+		return #steps
+	end
+	function Rec.Off() steps, at = nil, nil Rec.Tag(nil) end
+	function Rec.Current() -- the look, the quality and the words on the screen; nil when not recording
+		local st = steps and steps[at]
+		if not st then return end
+		return st[1], st[2], NAME_OF[st[1]] .. "  |  " .. QNAME[st[2]] .. "  |  " .. at .. " of " .. #steps
+	end
+	function Rec.Done() -- a craft finished (a cancelled one repeats its step)
+		if not steps then return end
+		at = at + 1
+		if at > #steps then steps, at = nil, nil end -- (the last one keeps its words until its craft ends)
+	end
+	function Rec.State() return { on = steps ~= nil, at = at, n = steps and #steps or 0, text = Rec.text } end
+end
+ns.CraftVisionRecord = function(on) if on then return Rec.Start() end Rec.Off() end
+ns.CraftVisionRecordState = Rec.State
+
 local function Stop(keepCamera)
 	local hero = run and run.hero
+	Rec.Tag(nil)
 	if barsHidden then ShowCastBars() end
 	Edge.Stop()
 	if not keepCamera and frontAt then EndFront() end
@@ -1101,6 +1150,17 @@ local function OnEvent(_, event, a, _, c)
 	end
 	if event == "TRADE_SKILL_CRAFT_BEGIN" then
 		if not ns.Setting("craftVision") or not Plain(a) or type(a) ~= "number" then return end
+		local rl, rq, rtext = Rec.Current()
+		if rl then -- (recording: this craft plays the next look at the next quality, whatever it makes)
+			Begin(rl, DEFAULT_LEN)
+			if run then
+				run.spell, run.q, run.rec = a, rq, true
+				run.item = { icon = "Interface\\Icons\\" .. (DEMO_ICON[rl] or "INV_Misc_QuestionMark"), quality = rq }
+				Rec.Tag(rtext)
+				StartFront()
+			end
+			return
+		end
 		local look = LookOfSpell(a)
 		if not Has(look) or not ns.Setting(ShowKey(look)) then return end -- (this profession's tick is off)
 		local item = ItemOfRecipe(a)
@@ -1128,7 +1188,10 @@ local function OnEvent(_, event, a, _, c)
 			run.len = (endMs - startMs) / 1000
 		end
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-		if not run.endAt then run.endAt, run.ok = GetTime(), true end
+		if not run.endAt then
+			run.endAt, run.ok = GetTime(), true
+			if run.rec then Rec.Done() end
+		end
 	elseif event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_STOP"
 		or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
 		if not run.endAt then run.endAt, run.ok = GetTime(), false end -- (STOP follows SUCCEEDED: only a cancel gets here first)
@@ -1535,7 +1598,7 @@ function ns.CreateCraftVisionPanel(kit)
 	end)
 
 	-- General: one switch for all (the game's cast bar, not a profession's).
-	local general = Card(ROW_H * 2 + 8)
+	local general = Card(ROW_H * 3 + 8)
 	local generalCap = Caption(content, L["General"])
 	generalCap:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -18)
 	general:SetPoint("TOPLEFT", generalCap, "BOTTOMLEFT", 0, -8)
@@ -1563,6 +1626,17 @@ function ns.CreateCraftVisionPanel(kit)
 		all:SetPoint("RIGHT", row2, "RIGHT", -12, 0)
 		all:SetScript("OnClick", function() ns.CraftEdgeDemo("all") end)
 		all.searchSkip = true
+		-- (Dev: record a video of every look. Crafting anything plays the next one.)
+		local row3, label3 = DetailRow(general, 3, "Record every look")
+		label3.searchSkip = true
+		local rec = ns.PanelButton(row3)
+		rec:SetSize(136, 22)
+		rec:SetFrameLevel(row3:GetFrameLevel() + 2)
+		rec:SetPoint("RIGHT", row3, "RIGHT", -12, 0)
+		rec.searchSkip = true
+		local function RecText() rec:SetText(ns.CraftVisionRecordState().on and "Stop recording" or "Start recording") end
+		rec:SetScript("OnClick", function() ns.CraftVisionRecord(not ns.CraftVisionRecordState().on) RecText() end)
+		RecText()
 	end
 	stack:Continue(general, "label")
 

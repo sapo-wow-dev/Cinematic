@@ -511,6 +511,41 @@ local function RunClient(client)
 	Step(1)
 	Check("the demo plays no camera script", #played == 0)
 	ns.CraftVisionStop()
+	-- recording: every craft plays the next look at the next quality, named on the screen
+	db.craftVisionFocus = false
+	local n = ns.CraftVisionRecord(true)
+	local looks = 0
+	for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do if ns.CraftVisionHas(look) then looks = looks + 1 end end
+	Check("record: five qualities for each look this client has", n == looks * 5 and ns.CraftVisionRecordState().on, n .. "/" .. looks)
+	Craft() Step(0.5)
+	Check("record: the first craft plays the first look at Common, named",
+		State().look == ns.CRAFT_VISION_LOOKS[1] and State().q == 1 and State().item and State().item.quality == 1
+		and (ns.CraftVisionRecordState().text or ""):find("Common") and ns.CraftVisionRecordState().text:find("1 of " .. n, 1, true),
+		tostring(State().look) .. " " .. tostring(ns.CraftVisionRecordState().text))
+	Cast("UNIT_SPELLCAST_STOP", 3275) -- (a cancel: the step repeats)
+	Step(3)
+	Craft() Step(0.5)
+	Check("record: a cancelled craft repeats its step", State().q == 1 and ns.CraftVisionRecordState().at == 1,
+		tostring(State().q) .. "/" .. tostring(ns.CraftVisionRecordState().at))
+	EndCraft()
+	Craft() Step(0.5)
+	Check("record: a finished craft moves to the next quality", State().q == 2 and ns.CraftVisionRecordState().at == 2, tostring(State().q))
+	EndCraft()
+	for _ = 1, 3 do Craft() Step(0.3) EndCraft() end
+	Craft() Step(0.5)
+	Check("record: after five qualities the next look", State().look == ns.CRAFT_VISION_LOOKS[2] and State().q == 1, tostring(State().look))
+	EndCraft()
+	Check("record: the words go when the craft ends", ns.CraftVisionRecordState().text == nil)
+	for _ = 1, n - 6 do Craft() Step(0.1) EndCraft() end
+	Check("record: stops by itself after the last", not ns.CraftVisionRecordState().on, tostring(ns.CraftVisionRecordState().at))
+	Craft() Step(0.5)
+	Check("record: off, a real craft plays its own look", State().look == "alchemy", tostring(State().look))
+	EndCraft()
+	ns.CraftVisionRecord(true)
+	ns.CraftVisionRecord(false)
+	Craft() Step(0.5)
+	Check("record: switched off, it plays its own look", State().look == "alchemy" and not ns.CraftVisionRecordState().on)
+	EndCraft()
 end
 
 RunClient("forever")

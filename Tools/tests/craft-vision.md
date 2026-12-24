@@ -38,6 +38,12 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 51
+- Broke: nothing in run 50 (q12fc, 17/17): the eight edge shots were gentle and told the professions apart. The user then asked for a way to record a video of every look at every quality, by crafting linen bandages.
+- Built: a recording mode (page row "Record every look", `ns.CraftVisionRecord`): each real craft plays the next look at the next quality, Common to Legendary, with its name, quality and step on the screen; a cancelled craft repeats its step.
+- Unknown: whether the real craft event path takes the recorded look and quality in game (offline it does on both clients); whether the name reads well on a video.
+- Covers: the new `record` step crafts one item with recording on and checks the first look, the first quality, the words on the screen and the move to step two, with a shot of the name.
+
 ## Reevaluation before run 50
 - Broke: nothing in run 49 (q4863, 17/17): with colors twice as bright the seven professions read as their own color (green, red, violet, blue, plum, brown, orange), but alchemy, blacksmithing and tailoring wash a large part of the screen, which is not the gentle edge the user asked for.
 - Built: colors at 0.7 of that (1.4 times the first run's), sizes back by 0.03; the motions stay the slow swells.

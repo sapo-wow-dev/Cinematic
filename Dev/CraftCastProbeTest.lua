@@ -518,5 +518,31 @@ ns.TestKit.Define({
 			r:Verdict(start and start.recipe or false, "C_TradeSkillUI.GetRecipeInfo knows that id (a craft can be told from other casts)")
 			r:Verdict(has.UNIT_SPELLCAST_SUCCEEDED ~= nil or has.UNIT_SPELLCAST_STOP ~= nil, "an end event fires")
 		end },
+		-- (The recording mode: one real craft of anything plays the first step, named; the next craft would play the second.)
+		{ key = "record", title = "recording: a craft plays the next look", run = function(r)
+			r:Verdict(ns.CraftVisionRecord ~= nil, "the recording mode is loaded (dev copy)")
+			if not ns.CraftVisionRecord then return end
+			r:Set("craftVision", true)
+			local n = ns.CraftVisionRecord(true)
+			local first = ThisClientsLooks()[1]
+			r:Verdict(n > 0 and ns.CraftVisionRecordState().on, "recording starts with " .. tostring(n) .. " steps")
+			local seenLook, seenQ, seenText
+			local watch = CreateFrame("Frame")
+			watch:SetScript("OnUpdate", function()
+				local st = ns.CraftVisionState()
+				if st.running and not seenLook then seenLook, seenQ, seenText = st.look, st.q, ns.CraftVisionRecordState().text end
+			end)
+			r:WaitFor("Craft one item (linen bandages is fine). Then wait for it to finish",
+				{ events = { "TRADE_SKILL_CRAFT_BEGIN", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" } })
+			r:Shot("Craft Vision recording: the name on the screen", { before = 1.5 })
+			r:Sleep(12)
+			watch:SetScript("OnUpdate", nil)
+			local st = ns.CraftVisionRecordState()
+			ns.CraftVisionRecord(false)
+			r:Verdict(seenLook == first and seenQ == 1, ("the craft played the first look at Common (%s, quality %s)"):format(tostring(seenLook), tostring(seenQ)))
+			r:Verdict(seenText and seenText:find("1 of " .. n, 1, true) and true or false, "its name was on the screen: " .. tostring(seenText))
+			r:Verdict(st.at == 2, "the finished craft moved on to step " .. tostring(st.at))
+			r:Verdict(not ns.CraftVisionRecordState().on and not ns.CraftVisionState().running, "stopping ends the recording")
+		end },
 	},
 })
