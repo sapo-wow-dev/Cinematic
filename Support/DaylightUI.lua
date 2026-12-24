@@ -278,6 +278,21 @@ end)
 -- (Its container's alpha is set only outside fights by its own code: tested
 -- in a fight before calling it done.)
 ns.WhenAddonLoads("DaylightUI_Buffs", function()
+	-- The game's buff and debuff frames: its bars stand in and it parks them
+	-- hidden (Buffs "Show the game's buff frames" off, the default). Cinematic's
+	-- Buffs row and its just-the-new-buffs copies must not bring them up beside
+	-- its bars. Left alone once seen parked; with its option on, both are meant.
+	local stockLeft = false
+	ns.AddScanner(function()
+		if stockLeft then return end
+		local dui = rawget(_G, "DaylightUI")
+		local mod = type(dui) == "table" and dui.GetModule and dui:GetModule("Buffs")
+		local settings = type(mod) == "table" and mod.enabled and type(mod.db) == "table" and mod.db.settings
+		if type(settings) == "table" and settings.hideBlizzardFrames ~= false then
+			stockLeft = true
+			ns.LeaveAlone({ "BuffFrame", "DebuffFrame" })
+		end
+	end)
 	ns.FadeWithRow("buffs", "buffs", { "DaylightUIBuffsPopout", "DaylightUIDebuffsPrivate" }, true, true)
 	ns.AddScanner(function()
 		local popout = _G.DaylightUIBuffsPopout

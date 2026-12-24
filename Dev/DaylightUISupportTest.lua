@@ -577,7 +577,8 @@ ns.TestKit.Define({
 	gamepad = false,
 	cineMode = true,
 	settings = { "alwaysShowMinimap", "combatShow", "cineShow", "enemyShow", "friendlyShow", "worldShow", "frameRules",
-		"rowFollow", "frameForce", "stayInCombat", "exitByRow", "handleFrames", "handleMinimap", "minimapIndoors" },
+		"rowFollow", "frameForce", "stayInCombat", "exitByRow", "handleFrames", "handleMinimap", "minimapIndoors",
+		"buffPeekOnlyNew", "buffPeekCollapse" },
 	context = function()
 		local parts = {}
 		for _, key in ipairs(CDM_ROWS) do
@@ -751,6 +752,51 @@ ns.TestKit.Define({
 			r:Shot("cooldowns in a fight, In combat ticked")
 			if InCombatLockdown() then r:WaitFor("End the fight. It goes on by itself.", {
 				events = { "PLAYER_REGEN_ENABLED" } }) end
+		end },
+		{ key = "buffs", title = "the game's buff frames stay hidden beside its bars", seconds = 25,
+			run = function(r)
+			-- (2026-12-24: the game's buff frame showed beside DaylightUI's bar.
+			-- With its "Show the game's buff frames" off, Support/DaylightUI.lua
+			-- leaves BuffFrame and DebuffFrame alone.)
+			local mod = Module("Buffs")
+			if not mod then return r:Skip("DaylightUI's buffs part isn't up") end
+			if Get(mod.db, "settings.hideBlizzardFrames") == false then
+				return r:Skip("its Show the game's buff frames is on: both are meant")
+			end
+			r:Set("handleFrames", true)
+			r:Set("frameForce", {})
+			r:Set("buffPeekOnlyNew", true)
+			r:Set("buffPeekCollapse", true)
+			if not CineOn(r) then return end
+			ns.db.frameForce.buffs = "show"
+			ns.RefreshFrameForce()
+			ns.BumpSettings()
+			r:Sleep(3)
+			local function Report(what)
+				local out = {}
+				for _, name in ipairs({ "BuffFrame", "DebuffFrame" }) do
+					local frame = _G[name]
+					out[#out + 1] = ("%s on screen %s, %s, left alone %s"):format(name, Two(OnScreen(frame)),
+						frame and Ours(frame) or "none", tostring(ns.IsLeftAlone(name)))
+				end
+				local holder = ns.buffMirrorHolder
+				r:Log(("%s: %s | copies %s | its bar %s"):format(what, table.concat(out, "; "),
+					holder and tostring(ns.Flag(holder:IsShown())) or "none", Two(OnScreen(rawget(_G, "DaylightUIBuffs")))))
+			end
+			Report("buffs row forced to show")
+			r:Shot("DaylightUI buffs, row forced to show")
+			for _, name in ipairs({ "BuffFrame", "DebuffFrame" }) do
+				r:Verdict(not OnScreen(_G[name]) and not ns.IsFaded(_G[name]),
+					name .. ": hidden, and not held by us")
+			end
+			local holder = ns.buffMirrorHolder
+			r:Verdict(not (holder and ns.Flag(holder:IsShown())), "no copy of the game's buffs on screen")
+			ns.db.frameForce.buffs = "hide"
+			ns.RefreshFrameForce()
+			r:Sleep(1.5)
+			Report("buffs row forced to hide")
+			ns.db.frameForce.buffs = nil
+			ns.RefreshFrameForce()
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.dlShowSolo then return r:Log("solo wasn't set by this test") end
