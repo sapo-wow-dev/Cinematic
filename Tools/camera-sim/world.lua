@@ -214,28 +214,43 @@ return function(client, opts)
 	function W.MoveCamera(dt)
 		cam.yaw = cam.yaw + cam.yawRate * (tonumber(cvars.cameraYawMoveSpeed) or 0) * dt + cam.yourYawRate * dt
 		cam.pitch = cam.pitch + cam.pitchRate * (tonumber(cvars.cameraPitchMoveSpeed) or 0) * dt + cam.yourPitchRate * dt
-		-- The game's own camera follow (opt-in: W.gameFollow, the scenarios that test Follow while moving). Run q0b95,
-		-- Forever: with cameraSmoothStyle on (Always, or the two When moving styles) the view swings round behind you
-		-- while you MOVE, forward, backward or strafing; standing still it does nothing; with it off it stays. Taken
-		-- here as a steady cameraYawSmoothSpeed degrees a second the short way (the real speed was not measured), not
-		-- while a mouse button holds the camera.
-		-- W.followTail (seconds, default 0: not measured): after the follow's style is put back the swing carries on, slowing
+		-- The game's own camera follow (opt-in: W.gameFollow, the scenarios that test Follow while moving). Filmed on
+		-- Forever, runs qab26 and q9f10: the swing is decided as you START moving, by the cameraSmoothStyle set BEFORE that
+		-- step (1: behind you by 0.8 s at 180); a style switched on 0.25 s into the walk does nothing till the stop, where
+		-- only style 2 swings. Standing still nothing moves. Taken here as a steady cameraYawSmoothSpeed degrees a second the
+		-- short way, not while a mouse button holds the camera; a stop ends style 1's swing (not known).
+		-- W.followTail (seconds, default 0: not known for style 1): after the style is put back the swing carries on, slowing
 		-- to nothing over that long, from the speed it had.
-		if W.gameFollow and not W.Holding() then
-			local style = cvars.cameraSmoothStyle
+		-- W.dragSwings (default no: not known): a drag let go in mid walk is swung back too.
+		-- W.overlap: frames where the game's swing and a turn of ours moved the view together.
+		if W.gameFollow then
+			local style, before = cvars.cameraSmoothStyle, W.styleBefore or "0"
+			if me.moving and not W.wasMoving then
+				W.swinging = before ~= "0"
+			elseif W.wasMoving and not me.moving then
+				W.swinging = before == "2"
+			elseif W.dragSwings and me.moving and W.wasHolding and not W.Holding() then
+				W.swinging = style ~= "0"
+			end
+			W.wasMoving, W.wasHolding, W.styleBefore = me.moving, W.Holding(), style
 			local speed
-			if me.moving and (style == "1" or style == "2" or style == "4") then
-				speed = tonumber(cvars.cameraYawSmoothSpeed) or 0
-				W.tailLeft, W.tailSpeed = W.followTail or 0, speed
-			elseif (W.tailLeft or 0) > 0 then
-				speed = W.tailSpeed * W.tailLeft / W.followTail
-				W.tailLeft = W.tailLeft - dt
+			if not W.Holding() then
+				if W.swinging and style ~= "0" then
+					speed = tonumber(cvars.cameraYawSmoothSpeed) or 0
+					W.tailLeft, W.tailSpeed = W.followTail or 0, speed
+				elseif (W.tailLeft or 0) > 0 then
+					W.swinging = false
+					speed = W.tailSpeed * W.tailLeft / W.followTail
+					W.tailLeft = W.tailLeft - dt
+				end
 			end
 			if speed then
 				local d = (cam.yaw + 180) % 360 - 180
 				local step = math.min(math.abs(d), speed * dt)
 				cam.yaw = cam.yaw - (d > 0 and step or -step)
 				W.followSwung = (W.followSwung or 0) + step
+				if math.abs(d) <= step then W.swinging, W.tailLeft = false, 0 end
+				if step > 0 and cam.yawRate ~= 0 then W.overlap = (W.overlap or 0) + 1 end
 			end
 		end
 		cam.pitch = math.max(-88, math.min(88, cam.pitch))

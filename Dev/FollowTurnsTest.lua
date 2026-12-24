@@ -320,77 +320,279 @@ local function KeyOf(action, fallback)
 	local key = GetBindingKey(action)
 	return key or fallback
 end
--- Follow while moving, the real feature (built 2026-12-24 on run q0b95's finding): Respect Blizzard setting on, your Camera
--- Following Style on Never, the tab on. Twice: the view turned by our own camera turn, then by YOUR mouse drag; each
--- time you walk forward 4 s. Read: the game's follow went on while you moved (style 2 seen, its log line) and your style came
--- back when you stopped, your answer about the view, and a turn key tapped while walking stops it.
+-- What starts the game's own camera follow, and how long it carries on (Tools/follow-camera-plan.md, step 1). Our feature is
+-- OFF: the step switches Camera Following Style itself, at exact moments, and a film (Tools/viewturn) shows how the view turns.
+-- Run qab26, read off its film: style 1 swung while walking, style 2 only at the stop, but there the style went off at the
+-- stop too. Verdicts here: you walked long enough, the style went on and off as asked, and nothing else changed it.
+local film = {} -- (the step's frames, so a Stop clears them as well)
+local function FilmStop()
+	if film.tick then film.tick:SetScript("OnUpdate", nil) end
+	if film.flash then film.flash:Hide() end
+	film.tick, film.flash = nil, nil
+end
+local FILM_CVARS = { "cameraSmoothStyle", "cameraYawSmoothSpeed", "cameraPitchSmoothSpeed" }
+local function Facing()
+	local ok, facing = pcall(GetPlayerFacing)
+	return ok and type(facing) == "number" and not (issecretvalue and issecretvalue(facing)) and math.deg(facing) or nil
+end
 local function LiveMoveReal(r)
-	local style0 = GetCVar("cameraSmoothStyle")
-	r:Log(("tab %s, Follow while moving %s, Respect %s, your Camera Following Style %s, state %s"):format(
-		tostring(ns.db[ns.FOLLOW_TURNS_TAB_KEY]), tostring(ns.db.followMoveOn), tostring(ns.db.followMoveRespect), tostring(style0),
-		tostring(ns.FollowMovingState and ns.FollowMovingState())))
-	if ns.FollowMovingState() ~= "works" then
-		r:Fail("Follow while moving is not allowed here (state " .. tostring(ns.FollowMovingState()) .. "): set Camera Following Style to Never adjust camera")
-		return
+	for _, cvar in ipairs(FILM_CVARS) do
+		local was = GetCVar(cvar)
+		r:Keep("cvar:" .. cvar, was)
+		r:Log(("yours: %s %s"):format(cvar, tostring(was)))
 	end
+	SetCVar("cameraSmoothStyle", "0")
+	SetCVar("cameraPitchSmoothSpeed", "30")
 	local fwd = GetBindingKey("MOVEFORWARD") or "W"
-	local seen2
-	local frame = CreateFrame("Frame")
-	frame:SetScript("OnUpdate", function()
-		if GetCVar("cameraSmoothStyle") == "2" then seen2 = true end
-	end)
-	local function Walk(label, prompt, action)
-		seen2 = false
-		r:Sleep(0.5)
-		action()
-		local moved0
-		r:WaitFor(prompt, { check = function()
-			local now = GetTime()
-			if (GetUnitSpeed("player") or 0) > 0 then moved0 = moved0 or now end
-			if moved0 and now - moved0 >= 4 then return "done" end
-			return nil
-		end })
-		-- (run q4666: this step ended 4 s into the walk, before you let go, so "swung after I stopped" could not be told apart from
-		-- the walk. Now: wait for the stop, then every 0.25 s for 3.5 s the state, a shot just after and one 4 s later.)
-		-- (run q441b: not a WaitFor, it treats a check already true as "waiting for it to change", and you had let go.)
-		local waitStart = GetTime()
-		while (GetUnitSpeed("player") or 0) > 0 and GetTime() - waitStart < 10 do r:Sleep(0.1) end
-		local trace, t0 = {}, GetTime()
-		r:Sleep(0.3)
-		local styleWhileStopped = GetCVar("cameraSmoothStyle")
-		r:Shot(label .. " just after you stopped")
-		for _ = 1, 14 do
-			trace[#trace + 1] = ("%.2f s: style %s, our swing %s, moving %s"):format(GetTime() - t0, tostring(GetCVar("cameraSmoothStyle")),
-				tostring(ns.moveFollowSwinging), tostring(ns.playerMoving))
-			r:Sleep(0.25)
-		end
-		r:Shot(label .. " 4 s after you stopped")
-		r:Log(label .. " after the stop: " .. table.concat(trace, " | "))
-		local _, said = r:WaitFor("Did the view swing round behind your character while you walked?",
-			{ buttons = { "Yes, behind", "Partly", "No, stayed" } })
-		local _, kept = r:WaitFor("After you let go of the key, did the view keep turning?",
-			{ buttons = { "No, it stopped", "Yes, it kept turning" } })
-		r:Log(label .. ": after you stopped, the view kept turning: " .. tostring(kept))
-		r:Verdict(kept == "No, it stopped", label .. ": the view stopped turning when you stopped (you said " .. tostring(kept) .. ")")
-		r:Log(("%s: the game's follow seen on while moving: %s; your style after you stopped: %s (was %s); you said: %s"):format(
-			label, tostring(seen2), tostring(styleWhileStopped), tostring(style0), tostring(said)))
-		r:Verdict(seen2, label .. ": the game's follow was switched on while you moved")
-		r:Verdict(styleWhileStopped == style0, label .. ": your Camera Following Style was put back when you stopped")
-		r:Verdict(said == "Yes, behind", label .. ": the view swung behind you (you said " .. tostring(said) .. ")")
+	-- THE VIEW'S TURN, MEASURED FROM A SCREEN CAPTURE (2026-12-24, after q0569, qba44, qcb4f and q1e69). The camera angle can't be
+	-- read (API, Blizzard's source, the console: none), the plates refuse to be measured (rule forever.plates.getcenter, seen again
+	-- in q1e69), and the user's answer to "when did it swing" described where the view ENDED. So Tools/viewturn/record.py films
+	-- the game window (ffmpeg gfxcapture) while this step runs, and Tools/viewturn/sheet.py lays its frames out to be read by eye
+	-- (analyze.py's shift estimate failed on qab26). This step only (1) puts the view in a known state, (2) flashes the screen white at logged
+	-- GetTime() moments so the film lines up with the log (a "CAPTURE flash" line each), (3) logs one exact "CAPTURE trial" line
+	-- per walk: when the turn ran, when you started and stopped, when the game's follow was seen on and off.
+	local st, armed = {}, false
+	local function Due(at, now)
+		if at == "before" then return true end
+		local from = st[at[1]]
+		return from and now - from >= at[2]
 	end
-	Walk("our turn", ("YOUR MOVE (1 of 2): the view was just turned about 90 degrees. Hold %s for 4 seconds, then let go."):format(fwd), function()
+	local tick = CreateFrame("Frame")
+	film.tick = tick
+	tick:SetScript("OnUpdate", function()
+		if not armed then return end
+		local now = GetTime()
+		local spd = GetUnitSpeed("player") or 0
+		if not st.move and spd > 0 then st.move, st.face0 = now, Facing() end
+		if st.move and not st.stop and spd == 0 then st.stop, st.face1 = now, Facing() end
+		if st.move and not st.stop and (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) then st.mouse = true end
+		-- (What the frame before left: anything of ours or the game's writing the style too would spoil the walk.)
+		local want, reads = st.on and not st.off and st.style or "0", GetCVar("cameraSmoothStyle")
+		if reads ~= want and not st.wrong then st.wrong = tostring(reads) end
+		if not st.on and Due(st.on0, now) then
+			SetCVar("cameraSmoothStyle", st.style)
+			st.on = now
+		elseif st.on and not st.off and Due(st.off0, now) then
+			SetCVar("cameraSmoothStyle", "0")
+			st.off = now
+		end
+	end)
+	local flash = CreateFrame("Frame", nil, UIParent)
+	film.flash = flash
+	flash:SetAllPoints(UIParent)
+	flash:SetFrameStrata("TOOLTIP")
+	local flashTex = flash:CreateTexture(nil, "OVERLAY")
+	flashTex:SetAllPoints()
+	flashTex:SetColorTexture(1, 1, 1, 1)
+	flash:Hide()
+	local flashN = 0
+	local function Flash(why)
+		flashN = flashN + 1
+		flash:Show()
+		r:Log(("CAPTURE flash %d gt=%.3f %s"):format(flashN, GetTime(), why or ""))
+		r:Sleep(0.35)
+		flash:Hide()
+		r:Sleep(0.4)
+	end
+	local function T(x) return x and ("%.3f"):format(x) or "nil" end
+	-- One walk: put the view behind (SetView 5), turn it by `angle` degrees with our own MoveViewLeft (a known turn, the film's
+	-- yardstick) or let YOU drag it (mode "mouse"), then you hold forward HOLD seconds while `tick` switches the style. A walk
+	-- let go too soon is done once more.
+	local HOLD = 5
+	local function Trial(n, total, t, again)
+		local id, style, speed, angle, mode = t[1], t[2], t[3], t[4], t[5]
+		SetCVar("cameraYawSmoothSpeed", tostring(speed))
+		local rate = tonumber(GetCVar("cameraYawMoveSpeed")) or 180
 		pcall(ns.CallCameraFunction, "ResetView", 5)
 		pcall(ns.CallCameraFunction, "SetView", 5)
 		r:Sleep(2.5)
-		local rate = tonumber(GetCVar("cameraYawMoveSpeed")) or 180
-		pcall(ns.CallCameraFunction, "MoveViewLeftStart", 1)
-		r:Sleep(90 / rate)
-		pcall(ns.CallCameraFunction, "MoveViewLeftStop")
+		Flash(id)
+		local turn0, turn1
+		if mode ~= "mouse" then
+			turn0 = GetTime()
+			pcall(ns.CallCameraFunction, "MoveViewLeftStart", 1)
+			r:Sleep(angle / rate)
+			pcall(ns.CallCameraFunction, "MoveViewLeftStop")
+			turn1 = GetTime()
+			r:Sleep(0.8)
+		end
+		st, armed = { on0 = t.on, off0 = t.off, style = tostring(style) }, true
+		-- (The box stays up through the walk: run qab26's went as you moved, and every walk was let go after about 2.3 s.)
+		local prompt = (mode == "mouse"
+			and "YOUR MOVE (%d of %d): drag the camera with the left mouse button to see your character's side, let go of the mouse, then HOLD %s until the box says LET GO."
+			or "YOUR MOVE (%d of %d): hands off the mouse. HOLD %s until the box says LET GO."):format(n, total, fwd)
+		r:WaitFor(prompt, { check = function()
+			if st.stop then return "let go" end
+			return st.move and GetTime() - st.move >= HOLD and "held" or nil
+		end })
+		if not st.stop then
+			r:WaitFor("LET GO of " .. fwd .. " now.", { check = function() return st.stop and "let go" end })
+		end
+		r:Sleep(5) -- the tail: what the view does after the stop
+		armed = false
+		local held = st.stop - st.move
+		SetCVar("cameraSmoothStyle", "0")
+		if held < HOLD - 0.5 then
+			r:Log(("%s: too short, %.1f s"):format(id, held))
+			if not again then return Trial(n, total, t, true) end
+		end
+		r:Log(("CAPTURE trial id=%s style=%s speed=%s angle=%s mode=%s rate=%s turn0=%s turn1=%s move=%s on=%s off=%s stop=%s"):format(
+			id, style, speed, tostring(angle), mode, tostring(rate), T(turn0), T(turn1), T(st.move), T(st.on), T(st.off), T(st.stop)))
+		r:Log(("  %s: mouse button on the camera while walking %s, facing %.0f at the start, %.0f at the stop"):format(
+			id, tostring(st.mouse or false), st.face0 or -1, st.face1 or -1))
+		r:Verdict(held >= HOLD - 0.5, ("%s: you walked %.1f s"):format(id, held))
+		r:Verdict(st.on ~= nil and st.off ~= nil, id .. ": the style went on and off when it should")
+		r:Verdict(not st.wrong, id .. ": nothing else changed the style" .. (st.wrong and (" (it read " .. st.wrong .. ")") or ""))
+	end
+	-- on / off: { from, seconds }, from "move" (your first step) or "stop"; on = "before" is before you walk.
+	local QUARTER, AT_STOP = { "move", 0.25 }, { "stop", 0 }
+	local trials = {
+		{ "s1 v180 first", 1, 180, 90, "turned", on = QUARTER, off = AT_STOP }, -- (does qab26's swing while walking repeat?)
+		{ "s2 pulse", 2, 180, 90, "turned", on = { "move", 0.3 }, off = { "move", 0.35 } }, -- (is letting go the trigger?)
+		{ "s1 v180 second", 1, 180, 90, "turned", on = QUARTER, off = AT_STOP },
+		{ "s1 on before", 1, 180, 90, "turned", on = "before", off = AT_STOP }, -- (does the delay count from the style or the step?)
+		{ "s2 kept after stop", 2, 180, 90, "turned", on = QUARTER, off = { "stop", 2.5 } }, -- (is the stop the trigger?)
+		{ "s1 v90", 1, 90, 90, "turned", on = QUARTER, off = AT_STOP }, -- (does speed change the delay?)
+		{ "s1 cut mid swing", 1, 180, 90, "turned", on = QUARTER, off = { "move", 1.9 } }, -- (how long is the tail?)
+		{ "s1 mouse", 1, 180, 0, "mouse", on = QUARTER, off = AT_STOP },
+	}
+	Flash("start")
+	for n, t in ipairs(trials) do Trial(n, #trials, t) end
+	Flash("end")
+	FilmStop()
+	r:Log("CAPTURE done: python -I Tools/viewturn/sheet.py <film> <log> <out.png> (the film is Tools/viewturn/last.mkv)")
+end
+-- The swing's speed for the next walks (ours held: let go and taken again, so the setting is written).
+-- v nil: the shipped speed back.
+local shippedSpeed
+local function MoveSpeed(v)
+	local set = ns.MOVE_FOLLOW_CVARS
+	shippedSpeed = shippedSpeed or set and set.values.cameraYawSmoothSpeed
+	v = v or shippedSpeed
+	if not set or set.values.cameraYawSmoothSpeed == v then return end
+	local was = set.active
+	if was then ns.ApplyCVarSet(set, false) end
+	set.values.cameraYawSmoothSpeed = v
+	if was then ns.ApplyCVarSet(set, true) end
+end
+-- Follow while moving itself, filmed (run 19, after q9f10 settled that the style must be on BEFORE the first step). The real
+-- feature, nothing switched by the step but the swing's speed: you drag the view, then walk. The verdicts say it was ready as
+-- you set off, that Follow Turns' own glide and the game's swing never ran together, and that a turn once it has settled is
+-- Follow Turns'. Whether the view came round, and which speed looks better, is read off the film (sheet.py). Two flashes only.
+local function LiveMoveShip(r)
+	local HOLD = 4
+	local fwd = GetBindingKey("MOVEFORWARD") or "W"
+	local left = GetBindingKey("TURNLEFT") or "A"
+	r:Log(("yours: cameraSmoothStyle %s; ready now: %s"):format(ns.YourFollowStyle(), tostring(ns.MOVE_FOLLOW_CVARS.active)))
+	local flash = CreateFrame("Frame", nil, UIParent)
+	film.flash = flash
+	flash:SetAllPoints(UIParent)
+	flash:SetFrameStrata("TOOLTIP")
+	local flashTex = flash:CreateTexture(nil, "OVERLAY")
+	flashTex:SetAllPoints()
+	flashTex:SetColorTexture(1, 1, 1, 1)
+	flash:Hide()
+	local flashN = 0
+	local function Flash(why)
+		flashN = flashN + 1
+		flash:Show()
+		r:Log(("CAPTURE flash %d gt=%.3f %s"):format(flashN, GetTime(), why))
+		r:Sleep(0.35)
+		flash:Hide()
 		r:Sleep(0.4)
+	end
+	-- Every frame: your drag, your steps, the style as you set off, and who moves the view.
+	local st, styleBefore = {}, nil
+	local tick = CreateFrame("Frame")
+	film.tick = tick
+	tick:SetScript("OnUpdate", function()
+		local now, spd = GetTime(), GetUnitSpeed("player") or 0
+		local down = IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")
+		local style = GetCVar("cameraSmoothStyle")
+		if down then
+			st.downAt = st.downAt or now
+			if now - st.downAt > 0.25 then st.dragging = true end
+		else
+			if st.dragging then
+				st.dragEnd = now
+				if st.move and not st.stop then st.midDrag = now end
+			end
+			st.downAt, st.dragging = nil, nil
+		end
+		if not st.move and spd > 0 and (st.dragEnd or not st.needDrag) then
+			st.move, st.styleAtStep, st.camAtStep = now, styleBefore, tostring(ns.activeCam)
+		end
+		if st.move and not st.stop and spd == 0 then st.stop = now end
+		styleBefore = style
+		local turn = ns.GetTurnDebug()
+		if st.move then
+			st.peak = math.max(st.peak or 0, math.abs(turn.offset))
+			if turn.keys ~= "" then st.keyed = true end
+			if turn.glide ~= 0 or turn.extra ~= 0 then
+				st.ours = true
+				if turn.smoothStyle ~= "0" then st.both = (st.both or 0) + 1 end
+			end
+			st.endOffset = turn.offset
+		end
 	end)
-	Walk("your mouse", ("YOUR MOVE (2 of 2): drag the camera round with the mouse (left button) to look at the side of your character, let go, then hold %s for 4 seconds and let go."):format(fwd), function() end)
-	frame:SetScript("OnUpdate", nil)
-	ns.MoveFollowStop("test over")
+	local function Num(x) return x and ("%.3f"):format(x) or "nil" end
+	local function Line(id, speed, from, to)
+		r:Log(("CAPTURE trial id=%s style=1 speed=%s angle=0 mode=mouse rate=0 turn0=nil turn1=nil move=%s on=%s off=%s stop=%s"):format(
+			id, speed, Num(from), Num(from), Num(to), Num(to)))
+	end
+	-- One walk: `ask` says what to do; done() is the moment the box may say LET GO.
+	local function Walk(id, speed, ask, needDrag, done)
+		MoveSpeed(speed)
+		r:Sleep(1)
+		st = { needDrag = needDrag }
+		r:WaitFor(ask, { check = function()
+			if st.stop then return "let go" end
+			return st.move and done() and "held" or nil
+		end })
+		if not st.stop then
+			r:WaitFor("LET GO of " .. fwd .. " now.", { check = function() return st.stop and "let go" end })
+		end
+		r:Sleep(2)
+		-- (A glide of ours still on its way is let finish: qb2bc read 16.8 deg off in the middle of one.)
+		for _ = 1, 40 do
+			if ns.GetTurnDebug().offset == 0 then break end
+			r:Sleep(0.2)
+		end
+		r:Log(("%s: walked %.1f s, style as you set off %s, camera of ours %s, our follow peaked at %.0f deg and ended at %.1f, glide seen %s"):format(
+			id, st.stop - st.move, tostring(st.styleAtStep), tostring(st.camAtStep), st.peak or 0, st.endOffset or 0, tostring(st.ours or false)))
+		r:Verdict(st.styleAtStep == "1", id .. ": the game's follow was ready before your first step")
+		r:Verdict(not st.both, ("%s: the game's swing and ours never ran together (%d frames)"):format(id, st.both or 0))
+		return st
+	end
+	local function Held() return GetTime() - st.move >= HOLD end
+	local DRAG = "YOUR MOVE (%d of 6): stand still, drag the camera with the left mouse button to see your character's side, let go of the mouse, then HOLD %s until the box says LET GO."
+	Flash("start")
+	for n, speed in ipairs({ "180", "120", "180" }) do
+		local id = ("drag then walk %d at %s"):format(n, speed)
+		local s = Walk(id, speed, DRAG:format(n, fwd), true, Held)
+		Line(id, speed, s.move, s.stop)
+		r:Verdict(s.stop - s.move >= HOLD - 0.5, ("%s: you walked %.1f s"):format(id, s.stop - s.move))
+	end
+	local s = Walk("drag in mid walk", "180", ("YOUR MOVE (4 of 6): HOLD %s. While walking, drag the camera with the left mouse button to see your character's side, let go of the mouse, keep holding %s until the box says LET GO."):format(fwd, fwd),
+		false, function() return st.midDrag and GetTime() - st.midDrag >= HOLD end)
+	r:Verdict(s.midDrag ~= nil, "drag in mid walk: you dragged while walking")
+	Line("drag in mid walk", "180", s.midDrag or s.move, s.stop)
+	-- (Does the next walk bring round what a drag in mid walk left? And it settles the view, so the turn after is ours.)
+	s = Walk("next walk", "180", ("YOUR MOVE (5 of 6): hands off the mouse. HOLD %s until the box says LET GO."):format(fwd), false, Held)
+	Line("next walk", "180", s.move, s.stop)
+	s = Walk("turn once settled", "180", ("YOUR MOVE (6 of 6): hands off the mouse. HOLD %s, and while you walk press %s for half a second. Keep holding %s until the box says LET GO."):format(fwd, left, fwd),
+		false, function()
+			if ns.GetTurnDebug().keys ~= "" then st.keyUp = nil elseif st.keyed then st.keyUp = st.keyUp or GetTime() end
+			return st.keyUp and GetTime() - st.keyUp >= HOLD + 2
+		end)
+	Line("turn once settled", "180", s.move, s.stop)
+	r:Verdict(s.keyed == true, "turn once settled: a turn key was seen while walking")
+	r:Verdict((s.peak or 0) > 5 and s.ours == true, ("turn once settled: Follow Turns held the view and glided (peak %.0f deg)"):format(s.peak or 0))
+	r:Verdict(math.abs(s.endOffset or 99) < 3, ("turn once settled: ended behind you (%.1f deg off)"):format(s.endOffset or 99))
+	Flash("end")
+	FilmStop()
+	MoveSpeed()
+	r:Log("CAPTURE done: python -I Tools/viewturn/sheet.py Tools/viewturn/last.mkv <log> <out.png>")
 end
 local function LiveMoveFollow(r)
 	-- (run q8260: UnitPosition reads nobody but you and your group, so no plate could be read, and the follow's CVars were
@@ -530,6 +732,19 @@ ns.TestKit.Define({
 	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still; the two cameras' own follow is proven",
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
 	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
+	putBack = function(extra)
+		FilmStop()
+		MoveSpeed()
+		local n = 0
+		for _, cvar in ipairs(FILM_CVARS) do
+			local was = extra["cvar:" .. cvar]
+			if was and was ~= "<nil>" then
+				SetCVar(cvar, was)
+				n = n + 1
+			end
+		end
+		return n .. " camera setting(s) of yours put back"
+	end,
 	files = { "Camera/FollowTurns.lua", "Camera/Camera.lua", "Camera/CameraScripts.lua" },
 	context = function()
 		return ("followAnyAlways %s, runSwingBehind %s, walkSwingBehind %s, outsideCineCameras %s, cameraModes %s, loaded: FollowAnywhereOn %s"):format(
@@ -585,13 +800,24 @@ ns.TestKit.Define({
 			ns.FollowTurnsAsk()
 			LiveDrift(r, 3)
 		end },
-		{ key = "moveReal", title = "Follow while moving: the real feature, a turned view then a mouse-dragged one", run = function(r)
-			r:Set("outsideCineCameras", true)
-			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
-			r:Set("followMoveOn", true) r:Set("followMoveRespect", true)
+		{ key = "moveReal", title = "The game's follow, 8 walks filmed: what starts its swing", run = function(r)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, false) -- (ours stays out: only the game's follow is filmed)
 			ns.FollowTurnsAsk()
 			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
 			LiveMoveReal(r)
+		end },
+		{ key = "moveShip", title = "Follow while moving itself, 6 short walks filmed", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			r:Set("followAnyWait", 0) r:Set("followAnyChase", 0)
+			r:Set("followMoveOn", true) r:Set("followMoveRespect", false)
+			ns.FollowTurnsAsk()
+			r:Sleep(1.5)
+			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
+			if not ns.MOVE_FOLLOW_CVARS or not ns.MOVE_FOLLOW_CVARS.active then
+				r:Fail("Follow while moving is not ready: " .. tostring(ns.FollowMovingState())) return
+			end
+			LiveMoveShip(r)
 		end },
 		{ key = "moveFollow", title = "The game's follow while moving: forward, back, both strafes", run = function(r)
 			r:Set(ns.FOLLOW_TURNS_TAB_KEY, false) -- (ours stays out: only the game's follow is measured)

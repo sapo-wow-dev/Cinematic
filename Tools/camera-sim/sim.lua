@@ -1303,16 +1303,18 @@ local function FollowMove(label, opts)
 		db["tabOn:Shoulder Cam/page:followturns"] = opts.tab ~= false
 		db.followAnyAlways = true
 		db.followAnyWait, db.followAnySpeed, db.followAnyChase, db.followAnyDrift = 0, 40, 0, 3
-		db.followMoveOn = opts.moveOn ~= false
+		db.followMoveOn = false -- (on below, once your style is set: held, the scene's own write would wipe it)
 		db.followMoveRespect = opts.respect ~= false
 		db.outsideCineCameras = true
 		db.idleOrbit, db.cozyOrbit = false, false
 	end }, function(T)
 		local W, me, cam = T.W, T.me, T.cam
 		local style = opts.style or "0"
-		W.gameFollow = true
+		W.gameFollow, W.dragSwings = true, opts.dragSwings
 		W.cvars.cameraSmoothStyle = style
+		T.ns.db.followMoveOn = opts.moveOn ~= false
 		W.Run(14)
+		if opts.works then T.Expect(W.cvars.cameraSmoothStyle == "1", "not ready while standing: style " .. W.cvars.cameraSmoothStyle) end
 		W.Press("left", 180) W.Run(0.5) W.Let("left") W.Run(0.5) -- (the view dragged about 90 off: ours does not see it)
 		local off0 = math.abs(WrapDeg(cam.yaw))
 		W.Run(2)
@@ -1322,15 +1324,24 @@ local function FollowMove(label, opts)
 		local prev = W.AfterTick
 		W.AfterTick = function()
 			prev()
-			if W.cvars.cameraSmoothStyle == "2" and style ~= "2" then swung = true end
+			if W.cvars.cameraSmoothStyle == "1" and style ~= "1" then swung = true end
 		end
 		W.Move(true)
+		if not opts.during and opts.works then
+			W.Run(1.2) -- (90 off at 90 a second)
+			T.Expect(math.abs(WrapDeg(cam.yaw)) < 2, ("still %.0f deg off after 1.2 s of walking"):format(math.abs(WrapDeg(cam.yaw))))
+		end
 		if opts.during then atKey = opts.during(W, me, T) end
 		W.Run(opts.run or 8)
 		local final = math.abs(WrapDeg(cam.yaw))
 		local wrote = (W.cvarWrites.cameraSmoothStyle or 0) - writes0
 		W.Move(false)
 		W.Run(1)
+		T.Expect((W.overlap or 0) == 0, ("the game's swing and a turn of ours ran together for %d frames"):format(W.overlap or 0))
+		if opts.works then -- (off: yours comes back)
+			T.ns.db["tabOn:Shoulder Cam/page:followturns"] = false
+			T.ns.MoveFollowCheck()
+		end
 		T.notes[#T.notes + 1] = ("dragged %.0f deg off; after walking %.1f deg off; our follow %s; %d writes of the game's follow; style at the end %s")
 			:format(off0, final, swung and "was on" or "never on", wrote, tostring(W.cvars.cameraSmoothStyle))
 		if opts.works then
@@ -1339,7 +1350,7 @@ local function FollowMove(label, opts)
 			T.Expect(final < 2, ("walked %.1f deg off behind you at the end"):format(final))
 			T.Expect(W.cvars.cameraSmoothStyle == style, ("your Camera Following Style not put back: %s, was %s"):format(
 				tostring(W.cvars.cameraSmoothStyle), style))
-		else
+		elseif not opts.own then -- (own: the scene judges itself)
 			T.Expect(not swung, "the game's follow was switched on, it should stay out")
 			T.Expect(wrote == 0 and W.cvars.cameraSmoothStyle == style, ("wrote the game's follow %d times / ends at %s"):format(
 				wrote, tostring(W.cvars.cameraSmoothStyle)))
@@ -1365,29 +1376,107 @@ FollowMove("a turn key keeps it", { works = true, run = 10, during = function(W,
 	W.Key("TurnLeftStop")
 	return styleDuring, ours
 end, after = function(T, atKey)
-	T.Expect(atKey == "2", ("the game's follow was cut (style %s) by a turn key"):format(tostring(atKey)))
+	T.Expect(atKey == "1", ("the game's follow was cut (style %s) by a turn key"):format(tostring(atKey)))
 end })
+-- (Cut in mid swing by a fight: the rest comes with the next walk.)
+local function StopAndGo(W)
+	W.Run(1)
+	W.Move(false) W.Run(1) W.Move(true)
+end
 FollowMove("a fight stops it", { works = true, run = 12, during = function(W)
-	W.Run(0.6)
+	W.Run(0.2)
 	W.Fight(true)
 	W.Run(0.4)
 	local styleDuring = W.cvars.cameraSmoothStyle
 	W.Run(0.4)
 	W.Fight(false)
+	StopAndGo(W)
 	return styleDuring
 end, after = function(T, atFight)
 	T.Expect(atFight == "0", ("the game's follow was still on (style %s) in a fight"):format(tostring(atFight)))
 end })
-FollowMove("the mouse on the camera stops it", { works = true, run = 12, during = function(W)
-	W.Run(0.6)
-	W.Press("left", 0)
-	W.Run(0.6)
-	local styleDuring = W.cvars.cameraSmoothStyle
-	W.Let("left")
-	return styleDuring
-end, after = function(T, atMouse)
-	T.Expect(atMouse == "0", ("the game's follow was still on (style %s) with the mouse on the camera"):format(tostring(atMouse)))
+-- The view dragged in mid walk: whether the game swings it back as you let go isn't known, so both. The style is left alone
+-- (the game waits for your mouse itself), nothing of ours moves, and the next walk brings it round at the latest.
+for _, swings in ipairs({ true, false }) do
+	FollowMove("dragged in mid walk, the game " .. (swings and "swings it back" or "waits for the next walk"),
+		{ works = true, run = 6, dragSwings = swings, during = function(W, _, T)
+			W.Run(3)
+			W.Press("left", 120) W.Run(0.5) W.Let("left")
+			W.Run(0.3)
+			W.Key("TurnLeftStart") W.Run(0.2) W.Key("TurnLeftStop") -- (a turn key right after: ours stays out)
+			T.Expect(T.cam.yawRate == 0, "ours turned the view right after a drag")
+			W.Run(2)
+			if not swings then StopAndGo(W) end
+		end })
+end
+FollowMove("stopped halfway, then on", { works = true, during = function(W)
+	W.Run(0.25)
+	StopAndGo(W)
 end })
+FollowMove("a fight in between: yours is back in it", { works = true, during = function(W, _, T)
+	W.Move(false) W.Run(1)
+	W.Fight(true) W.Run(1)
+	T.Expect(W.cvars.cameraSmoothStyle == "0", "style " .. W.cvars.cameraSmoothStyle .. " in a fight")
+	W.Fight(false) W.Run(1)
+	T.Expect(W.cvars.cameraSmoothStyle == "1", "not ready again after the fight")
+	W.Move(true)
+end })
+-- Settled behind you, then a turn key while walking: Follow Turns' own hold and glide, with the game's follow off meanwhile.
+FollowMove("a turn once it has settled is ours", { works = true, run = 10, during = function(W, me, T)
+	W.Run(3) W.Move(false) W.Run(1) W.Move(true) W.Run(1)
+	W.Key("TurnLeftStart")
+	for _ = 1, math.floor(0.5 / W.TICK + 0.5) do me.facing = me.facing + 120 * W.TICK W.Tick() end
+	W.Key("TurnLeftStop")
+	return { W.cvars.cameraSmoothStyle, math.abs(WrapDeg(T.cam.yaw)) }
+end, after = function(T, at)
+	T.Expect(at[1] == "0" and at[2] > 30, ("ours did not hold the view in the turn (style %s, %.0f deg off)"):format(at[1], at[2]))
+	end })
+-- Run qb2bc, walk 3: a turn key tapped between the drag and the first step (ours holds and glides that turn, not the drag).
+for _, wait in ipairs({ 0, 0.3, 1.5 }) do
+	FollowMove(("a turn key tapped %.1f s before the first step"):format(wait), { works = true, during = function(W, me, T)
+		W.Move(false) W.Run(2)
+		W.Press("left", 180) W.Run(0.5) W.Let("left") W.Run(0.8)
+		W.Key("TurnLeftStart")
+		for _ = 1, math.floor(0.2 / W.TICK + 0.5) do me.facing = me.facing + 120 * W.TICK W.Tick() end
+		W.Key("TurnLeftStop")
+		W.Run(wait)
+		W.Move(true) W.Run(2.3) -- (up to 180 off at 90 a second)
+		return math.abs(WrapDeg(T.cam.yaw))
+	end, after = function(T, off)
+		T.Expect(off < 2, ("still %.0f deg off 2.3 s into the walk"):format(off))
+	end })
+end
+-- No camera picked at all: the camera decisions sleep, Follow while moving still gets ready.
+FollowMove("no camera picked", { works = true, during = function(W, _, T)
+	local ns = T.ns
+	W.Move(false)
+	ns.db.followMoveOn = false
+	W.Run(1)
+	T.Expect(W.cvars.cameraSmoothStyle == "0", "yours not back with the switch off")
+	ns.TriggerAnyRow = function() return false end
+	ns.db.shoulderCam, ns.db.loginZoom, ns.db.skyrideCam = false, false, false
+	if ns.BumpSettings then ns.BumpSettings() end
+	ns.AnyCameraWantedAgain()
+	W.Run(3)
+	T.Expect(not ns.DirectorLive(), "the camera decisions did not sleep: this scene proves nothing")
+	ns.db.followMoveOn = true
+	W.Run(1.5)
+	T.Expect(W.cvars.cameraSmoothStyle == "1", "not ready with no camera picked")
+	W.Press("left", 120) W.Run(0.5) W.Let("left") W.Run(1)
+	W.Move(true)
+end })
+-- Enable Cameras off: the whole tab is off with it, so yours comes back.
+FollowMove("Enable Cameras off gives yours back", { moveOn = false, during = function(W, _, T)
+	local ns = T.ns
+	W.Move(false)
+	ns.db.followMoveOn = true
+	W.Run(1.5)
+	T.Expect(W.cvars.cameraSmoothStyle == "1", "not ready before")
+	ns.db.cameraModes = false
+	if ns.BumpSettings then ns.BumpSettings() end
+	W.Run(1.5)
+	T.Expect(W.cvars.cameraSmoothStyle == "0", "yours not back with Enable Cameras off")
+end, own = true })
 
 -- A turn key while the game's own swing is bringing the view round (2026-12-24: "what if we turn while the game's zoom
 -- back behind you is still turning"). The view is dragged about 90 off with the mouse (ours does not know the angle), you
@@ -1405,13 +1494,14 @@ local function SwingTurn(tail, keyAt, left, holdFor)
 		db["tabOn:Shoulder Cam/page:followturns"] = true
 		db.followAnyAlways = true
 		db.followAnyWait, db.followAnySpeed, db.followAnyChase, db.followAnyDrift = 0, 40, 30, 3
-		db.followMoveOn, db.followMoveRespect = true, true
+		db.followMoveOn, db.followMoveRespect = false, true -- (on below, once your style is set)
 		db.outsideCineCameras = true
 		db.idleOrbit, db.cozyOrbit = false, false
 	end }, function(T)
 		local W, me, cam = T.W, T.me, T.cam
 		W.gameFollow, W.followTail = true, tail
 		W.cvars.cameraSmoothStyle = "0"
+		T.ns.db.followMoveOn = true
 		W.Run(14)
 		W.Press("left", 180) W.Run(0.5) W.Let("left") W.Run(2.5)
 		local off0 = math.abs(WrapDeg(cam.yaw))
@@ -1442,12 +1532,13 @@ local function SwingTurn(tail, keyAt, left, holdFor)
 		T.notes[#T.notes + 1] = ("dragged %.0f off; after the key the view moved away from behind %.1f deg; fastest %.0f deg/s; ends %.1f off")
 			:format(off0, grow, peak, final)
 		T.Expect(off0 > 80, ("the drag left %.0f deg, wanted about 90"):format(off0))
+		T.Expect((W.overlap or 0) == 0, ("the game's swing and a turn of ours ran together for %d frames"):format(W.overlap or 0))
 		T.Expect(grow <= 1, ("the view moved away from behind you by %.1f deg after the key was up (wrong way)"):format(grow))
 		T.Expect(final < 2.5, ("ended %.1f deg off behind you"):format(final))
 	end)
 end
 for _, tail in ipairs({ 0, 0.4, 1 }) do
-	for _, keyAt in ipairs({ 0.3, 1, 1.8, 2.4 }) do
+	for _, keyAt in ipairs({ 0.1, 0.5, 1, 2.4, 3 }) do -- (the swing is over by 1 s at 90, ours back in at 2.5 s)
 		for _, left in ipairs({ true, false }) do
 			for _, holdFor in ipairs({ 0.2, 1.5 }) do SwingTurn(tail, keyAt, left, holdFor) end
 		end

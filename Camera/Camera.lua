@@ -3980,84 +3980,105 @@ do
 end
 
 -- Follow while moving (2026-12-24, the user: after a camera turn nothing brings the view back behind you). The game's own
--- camera follow swings the view round while you MOVE and does nothing standing still (run q0b95, Forever: from a view turned
--- 90 degrees, forward, backward, strafe left and strafe right all swung it behind you; with it off the view stayed). So
--- while you move, and nothing else has the view, the game's follow goes on (ns.RECENTER_CVARS, held by
--- ns.ScriptCenterCamera, moving doesn't cancel it) and goes back to yours when you stop. A turn key does not cut it (it
--- carries the view behind your new facing; Follow Turns' own camera waits, ns.MoveFollowQuiet). It stays out while: our own
--- follow is holding or gliding (Follow Turns does that itself), a fight, the mouse on the camera, a camera of
--- ours or a flight has the view, Follow Turns is off here, Follow while moving is off, or your Camera Following Style isn't
--- Never adjust camera with Respect Blizzard setting on (ns.FollowMovingState says).
--- Cost: PLAYER_STARTED_MOVING / STOPPED_MOVING (once a walk) and, only while moving with the tab on, a check four times a
--- second; one ticker made per walk.
+-- camera follow swings the view behind you, but it is decided AS YOU START MOVING, by the style set before that step (filmed,
+-- runs qab26 and q9f10, rule forever.camera.follow-decided-at-start: Only horizontal when moving set while standing had the
+-- view behind you by 0.8 s; set 0.25 s into the walk it did nothing). So the style is held READY while nothing of ours has
+-- the view, standing (where it does nothing) and moving. It is let go in a fight, on a flight, while a camera of ours has
+-- the view, with the game's options open (they show yours), with Follow Turns or Follow while moving off, or with your Camera
+-- Following Style not on Never adjust camera and Respect Blizzard setting on (ns.FollowMovingState says).
+-- One mover at a time: our own turn glide holds the game's follow off over this (TURN_FOLLOW_CVARS, the same setting: the
+-- last set applied wins, and letting it go brings this one back), and it stays out for as long as a swing can take
+-- (ns.MoveFollowQuiet). Only a view we don't know the angle of needs that: one you moved, or a camera of ours or a stopped
+-- glide left. The game's swing carries the view behind your new facing itself, so a turn key in it is left to it (sim
+-- "swingturn": cutting it there sent the view the wrong way in 33 of 48 scenes).
+-- Cost: nothing by the frame. A few compares per walk's start and stop and per camera decision (about 10 a second at
+-- most), two settings written as it starts or stops being ready.
 do -- (a block: the file is at the game's 200 local variables, run: "function at line 5 has more than 200 local variables")
-local moveFollow = { swinging = false, ticker = nil, quietUntil = 0 }
--- Follow Turns' camera and the game's swing never run together (2026-12-24, sim "swingturn", 240 scenes: a turn key at
--- every second of the swing and its tail, a tap or a hold, both ways). A turn key does NOT cut the swing (the game's follow
--- carries the view behind your new facing itself) and ours stays out while it runs, and for a moment after it ends (the
--- game's swing is not known to stop at once). Compared: cutting the swing at the key and ours taking over: the view went
--- the wrong way in 33 of 48 scenes (up to 85 deg, 164 deg/s); cut at the key and waiting out the tail: 13 of 48; no swing
--- for 3 s after a key: 33 of 48; this way: none, nothing faster than the swing's own 45 deg/s.
-local MOVE_FOLLOW_WAIT = 0.6 -- seconds ours waits after the swing ends
--- Follow Turns' camera stays out: the game's swing is running or only just ended.
+local READY = ns.CVarSet("Follow while moving", "the game's camera follow ready, to swing the view behind you as you start moving",
+	-- (90 degrees a second, the user, 2026-12-24: 180 brought a dragged view round in 0.4 s, a snap.)
+	{ values = { cameraSmoothStyle = "1", cameraYawSmoothSpeed = "90" } })
+ns.MOVE_FOLLOW_CVARS = READY
+local SWING_EXTRA = 0.5 -- seconds past a half turn at the swing's speed: its start and its easing
+-- known: the view is behind you (or off by what our glide counts); swingEnds: when a swing running now is over at the latest.
+local m = { known = false, startedAt = 0, swingEnds = nil, quietUntil = 0, checkedAt = 0, optionsOpen = false }
+local function SwingTime()
+	return 180 / (tonumber(READY.values.cameraYawSmoothSpeed) or 90) + SWING_EXTRA
+end
+-- Follow Turns' camera stays out: the game's swing may be turning the view.
 function ns.MoveFollowQuiet(now)
-	return moveFollow.swinging or now < moveFollow.quietUntil
+	return now < m.quietUntil
 end
--- The swing off, the check still running (it starts the swing again when whatever stopped it is over).
-function ns.MoveFollowSwingOff(why)
-	local m = moveFollow
-	if m.swinging then
-		m.swinging = false
-		m.quietUntil = GetTime() + MOVE_FOLLOW_WAIT
-		ns.moveFollowSwinging = false
-		ns.StopCenterCamera()
-		ns.Log("state", "follow while moving: off (" .. tostring(why) .. ")")
-	end
+-- Standing with a view we don't know the angle of: a turn of ours leaves the game's follow ready (standing it does nothing),
+-- for your first step to swing the view all the way (run qb2bc, walk 3: a turn key tapped between a drag and the first step
+-- had it off at that step, and only the tap was brought back).
+function ns.MoveFollowKeepsReady()
+	return READY.active and not ns.playerMoving and (not m.known or lastCameraInput > m.startedAt)
 end
--- Both off (you stopped, a fight).
-function ns.MoveFollowStop(why)
-	if moveFollow.ticker then moveFollow.ticker:Cancel() moveFollow.ticker = nil end
-	ns.MoveFollowSwingOff(why)
+-- Our own glide stopped partway: the view is off by an angle nobody counts any more.
+function ns.MoveFollowUnknown()
+	m.known = false
 end
-local function MoveFollowTick()
-	local m = moveFollow
-	if not ns.playerMoving then ns.MoveFollowStop("you stopped") return end
-	local busy = InCombatLockdown() or ns.activeCam ~= nil or IsMouseOnCamera() or ns.OnTaxi()
-		or turnOffset ~= 0 or turnGlide ~= 0
-	if busy then
-		if m.swinging then
-			ns.MoveFollowSwingOff(InCombatLockdown() and "a fight" or ns.activeCam ~= nil and "a camera of ours has the view"
-				or turnOffset ~= 0 and "Follow Turns has the view" or "the mouse is on the camera")
+-- Ready or let go, as things are now.
+function ns.MoveFollowCheck(slow)
+	-- (slow: Core's tick, only for when the camera decisions sleep; twice a second is enough.)
+	local now = GetTime()
+	if slow and now - m.checkedAt < 0.5 then return end
+	m.checkedAt = now
+	if ns.activeCam ~= nil then m.known = false end
+	local on = ns.FollowMovingState ~= nil and ns.FollowMovingState() == "works" and ns.activeCam == nil and not m.optionsOpen
+		and not InCombatLockdown() and not ns.OnTaxi() and ns.FollowAnywhereOn()
+	if on ~= (READY.active or false) then
+		if not on then m.swingEnds, m.known = nil, false end
+		ns.ApplyCVarSet(READY, on)
+		-- (A glide of ours running holds it off: this one comes back as that ends.)
+		if on and TURN_FOLLOW_CVARS.active then
+			ns.ApplyCVarSet(TURN_FOLLOW_CVARS, false)
+			ns.ApplyCVarSet(TURN_FOLLOW_CVARS, true)
 		end
-		return
+		ns.Log("state", "follow while moving: " .. (on and "ready" or "let go"))
 	end
-	if m.swinging then return end
-	-- (Not while another swing of ours holds the game's follow: a flight's, a script's.)
-	if ns.RECENTER_CVARS.active or ns.FLIGHT_CVARS.active then return end
-	if ns.FollowMovingState and ns.FollowMovingState() == "works" and ns.FollowAnywhereOn and ns.FollowAnywhereOn() then
-		m.swinging = true
-		ns.moveFollowSwinging = true
-		turnDrift.offset = 0 -- (a view a fight left off: the game's swing brings it round now)
-		ns.ScriptCenterCamera(600, 45, 30, 0)
-		ns.Log("state", ("follow while moving: on (your Camera Following Style %s)"):format(tostring(GetCVar("cameraSmoothStyle"))))
+	-- (You moved the view in mid walk: the game may swing it back once you let go. Not known, so ours waits, and the view
+	-- counts as unknown till the next walk's swing.)
+	if READY.active and ns.playerMoving and lastCameraInput > m.startedAt then
+		m.known, m.swingEnds = false, nil
+		m.quietUntil = math.max(m.quietUntil, lastCameraInput + SwingTime())
 	end
 end
-do
-	local moveEvents = CreateFrame("Frame")
-	moveEvents:RegisterEvent("PLAYER_STARTED_MOVING")
-	moveEvents:RegisterEvent("PLAYER_STOPPED_MOVING")
-	moveEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
-	moveEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
-	moveEvents:SetScript("OnEvent", function(_, event)
-		if event == "PLAYER_STARTED_MOVING" or (event == "PLAYER_REGEN_ENABLED" and ns.playerMoving) then
-			-- (Nothing at all unless the tab is on and its switches let it work: one read per walk.)
-			if not moveFollow.ticker and ns.FollowMovingState and ns.FollowMovingState() == "works" then
-				moveFollow.ticker = C_Timer.NewTicker(0.25, MoveFollowTick)
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_STARTED_MOVING")
+events:RegisterEvent("PLAYER_STOPPED_MOVING")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:SetScript("OnEvent", function(_, event)
+	local now = GetTime()
+	if event == "PLAYER_STARTED_MOVING" then
+		if lastCameraInput > m.startedAt then m.known = false end -- (moved since the last walk began)
+		m.startedAt, m.swingEnds = now, nil
+		if READY.active and not m.known then
+			if turnOffset ~= 0 or turnGlide ~= 0 then -- (ours hands its turn over: the swing brings all of it round)
+				turnOffset, turnGlide, turnChasing = 0, 0, false
+				StopAxis(ns.yawAxis)
 			end
-		elseif moveFollow.ticker or moveFollow.swinging then
-			ns.MoveFollowStop(event == "PLAYER_REGEN_DISABLED" and "a fight" or "you stopped")
+			m.swingEnds = now + SwingTime()
+			m.quietUntil = m.swingEnds
+			turnDrift.offset = 0 -- (a view a fight left off: the game's swing brings it round now)
 		end
-	end)
+	elseif event == "PLAYER_STOPPED_MOVING" then
+		if m.swingEnds and now >= m.swingEnds and lastCameraInput <= m.startedAt then m.known = true end
+		m.swingEnds = nil
+	end
+	ns.MoveFollowCheck()
+end)
+-- (The game's options show your own style, not ours: let go while they're open.)
+local registry = _G.EventRegistry
+if registry and registry.RegisterCallback then
+	registry:RegisterCallback("Settings.CategoryChanged", function()
+		if not m.optionsOpen then m.optionsOpen = true ns.MoveFollowCheck() end
+	end, "CinematicMoveFollow")
+	registry:RegisterCallback("SettingsPanel.OnHide", function()
+		m.optionsOpen = false
+		ns.MoveFollowCheck()
+	end, "CinematicMoveFollow")
 end
 end -- (the block of Follow while moving)
 
@@ -4207,7 +4228,10 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	elseif turnOffset ~= 0 or turnRate ~= 0 then
 		-- Interrupted (stopped walking, steering with the mouse, combat): leave
 		-- the view where it is and hand back.
-		if turnOffset ~= 0 then TurnFollowLeftOff(now, travel) end
+		if turnOffset ~= 0 then
+			TurnFollowLeftOff(now, travel)
+			ns.MoveFollowUnknown()
+		end
 		turnOffset, turnGlide, turnRate, turnChasing = 0, 0, 0, false
 		StopAxis(ns.yawAxis)
 	end
@@ -4217,7 +4241,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		-- A line-up glide has taken over camera follow (and will put yours back).
 		TURN_FOLLOW_CVARS.active = false
 	else
-		ns.ApplyCVarSet(TURN_FOLLOW_CVARS, turnOffset ~= 0)
+		ns.ApplyCVarSet(TURN_FOLLOW_CVARS, turnOffset ~= 0 and not ns.MoveFollowKeepsReady())
 	end
 end
 
@@ -4486,6 +4510,7 @@ function ns.DecideScene(cinematic, now, onTaxi, active)
 		or (ns.PlayingCameraKey and ns.PlayingCameraKey(true)) or nil -- (in or out of cinematic mode; one of ours as its script)
 	-- (logged always; printed with /cine debug modes)
 	ns.ReportCameraMode(ns.activeCam)
+	ns.MoveFollowCheck() -- (Follow while moving: the game's follow ready, or let go to the camera that has the view)
 	scene.onTaxi, scene.active, scene.dead, scene.deathCam = onTaxi, active, dead, deathCam
 	scene.travel, scene.T, scene.vista, scene.fish = travel, T, vista, fish
 	scene.cozy, scene.tele, scene.idle, scene.cam = cozy, tele, idle, ns.activeCam
@@ -6065,6 +6090,7 @@ end
 function ns.UpdateTaxi()
 	local onTaxi = ns.OnTaxi()
 	local now = GetTime()
+	ns.MoveFollowCheck(true) -- (Follow while moving's own switches changed: the camera decisions sleep with no camera picked)
 	if onTaxi and not ns.wasOnTaxi then
 		ns.orbit.angle, ns.orbit.pitch = 0, 0 -- assume the camera starts behind the character
 		ns.orbit.settling, ns.orbit.zoomSettled = false, false

@@ -120,8 +120,13 @@ function ns.FollowTurnsAsk() read.at = -1 end
 -- 2026-12-24: it can't work unless that is Never adjust camera: the player's, or ours held in CineMode
 -- when Respect Blizzard setting is off). "off" the tab is off; "idle" Follow while moving is off;
 -- "blocked" another style with Respect on (nothing runs: the message on the tab says so); "works" it may run.
--- One CVar read; asked on a change of the page or a movement start, never per frame.
+-- One read of the setting; asked about 10 times a second at most (Camera.lua's MoveFollowCheck), with the tab off one compare.
 -- page: the tab's own reading (the window opens out of CineMode: as its greying, not asking Allow outside CineMode).
+-- Your own Camera Following Style, also while one of ours is held over it (this feature's, a glide's, a flight's).
+function ns.YourFollowStyle()
+	local saved = ns.db and ns.db.savedCVars
+	return tostring(saved and saved.cameraSmoothStyle or GetCVar("cameraSmoothStyle"))
+end
 function ns.FollowMovingState(page)
 	local db = ns.db
 	local Ask = page and ns.PageSetting or ns.Setting
@@ -129,7 +134,7 @@ function ns.FollowMovingState(page)
 		return "off"
 	end
 	if db.followMoveOn == false then return "idle" end
-	if db.followMoveRespect ~= false and GetCVar("cameraSmoothStyle") ~= "0" then return "blocked" end
+	if db.followMoveRespect ~= false and ns.YourFollowStyle() ~= "0" then return "blocked" end
 	return "works"
 end
 
@@ -278,7 +283,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	stack:Add(warnSlot, "label")
 	local respect = SwitchRow("followMoveRespect", L["Respect Blizzard setting"],
 		L["Keeps your Camera Following Style as it is. Off lets CineMode set it to Never adjust camera."],
-		function() return GetCVar("cameraSmoothStyle") == "0" end)
+		function() return ns.YourFollowStyle() == "0" end)
 	local topEnd = stack:Add(Spacer(), "label")
 	local topCard = Card(warnSlot, topEnd)
 
@@ -414,7 +419,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	styleSlot.Refresh = function()
 		local state = ns.FollowMovingState(true)
 		local tone = TONES[state]
-		styleValue:SetText(STYLE_WORDS[tostring(GetCVar("cameraSmoothStyle"))] or L["Custom"])
+		styleValue:SetText(STYLE_WORDS[ns.YourFollowStyle()] or L["Custom"])
 		styleValue:SetTextColor(tone[1], tone[2], tone[3])
 		styleName:SetAlpha(On() and 1 or 0.45)
 	end
