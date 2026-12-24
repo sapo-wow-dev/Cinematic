@@ -876,22 +876,22 @@ ns.TestKit.Define({
 			ns.HandleSlash("debug craftsreal") -- (the real-craft recording a video of real crafts is started with)
 			local n = ns.CraftVisionRecordState().n
 			local first = ThisClientsLooks()[1]
-			r:Verdict(n == #ThisClientsLooks() and ns.CraftVisionRecordState().on, "/cine debug craftsreal arms one step per look: " .. tostring(n))
-			local seenLook, seenQ, seenText
+			r:Verdict(n == 10 and ns.CraftVisionRecordState().on, "/cine debug craftsreal arms one step per profession, the retail-only two too: " .. tostring(n))
+			local seenLook, seenQ, seenCard
 			local watch = CreateFrame("Frame")
 			watch:SetScript("OnUpdate", function()
 				local st = ns.CraftVisionState()
-				if st.running and not seenLook then seenLook, seenQ, seenText = st.look, st.q, ns.CraftVisionRecordState().text end
+				if st.running and not seenLook then seenLook, seenQ, seenCard = st.look, st.q, ns.CraftVisionRecordState().card end
 			end)
 			r:WaitFor("Craft one item (linen bandages is fine). Then wait for it to finish",
 				{ events = { "TRADE_SKILL_CRAFT_BEGIN", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" } })
-			r:Shot("Craft Vision recording: the name on the screen", { before = 1.5 })
+			r:Shot("Craft Vision recording: the title card on the screen", { before = 1.5 })
 			r:Sleep(12)
 			watch:SetScript("OnUpdate", nil)
 			local st = ns.CraftVisionRecordState()
 			ns.CraftVisionRecord(false)
 			r:Verdict(seenLook == first and seenQ == 4, ("the craft played the first look at Epic (%s, quality %s)"):format(tostring(seenLook), tostring(seenQ)))
-			r:Verdict(seenText and seenText:find("1 of " .. n, 1, true) and true or false, "its name was on the screen: " .. tostring(seenText))
+			r:Verdict(seenCard == "Alchemy", "its title card was on the screen: " .. tostring(seenCard))
 			r:Verdict(st.at == 2, "the finished craft moved on to step " .. tostring(st.at))
 			r:Verdict(not ns.CraftVisionRecordState().on and not ns.CraftVisionState().running, "stopping ends the recording")
 		end },

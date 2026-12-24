@@ -1033,52 +1033,12 @@ do
 	end
 end
 
--- ---- the recording mode (dev): a real craft plays the next look, named on the screen ----
--- (/cine debug craftsreal; then a video of every look is made by crafting anything, linen bandages: each finished craft moves on.
--- One of each profession, all at the same quality.)
+-- ---- the show and the recording (dev): every profession's look, a title card on each ----
+-- (/cine debug crafts plays them by itself. /cine debug craftsreal is the same show, a real craft for each: craft anything,
+-- linen bandages, and each finished craft moves on to the next profession.)
 local Rec = {}
 do
-		local QNAME = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
-	local SHOWN_Q = 4 -- (Epic: the richest ring)
-	local steps, at, tagFrame
-	function Rec.Tag(text)
-		Rec.text = text
-		if not text then
-			if tagFrame then tagFrame:Hide() end
-			return
-		end
-		if not tagFrame then
-			tagFrame = CreateFrame("Frame", nil, UIParent)
-			tagFrame:SetAllPoints(UIParent)
-			tagFrame:SetFrameStrata("FULLSCREEN_DIALOG")
-			ns.AddOverlay(tagFrame) -- (shown with the UI hidden too)
-			tagFrame.text = tagFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-			tagFrame.text:SetPoint("TOP", tagFrame, "TOP", 0, -50)
-		end
-		tagFrame.text:SetText(text)
-		tagFrame:Show()
-	end
-		function Rec.Start() -- every look this client has, once, the page's order
-		steps, at = {}, 1
-		for _, look in ipairs(ORDER) do
-			if Has(look) then steps[#steps + 1] = { look, SHOWN_Q } end
-		end
-		return #steps
-	end
-	function Rec.Off() steps, at = nil, nil Rec.Tag(nil) end
-	function Rec.Current() -- the look, the quality and the words on the screen; nil when not recording
-		local st = steps and steps[at]
-		if not st then return end
-		return st[1], st[2], NAME_OF[st[1]] .. "  |  " .. QNAME[st[2]] .. "  |  " .. at .. " of " .. #steps
-	end
-	function Rec.Done() -- a craft finished (a cancelled one repeats its step)
-		if not steps then return end
-		at = at + 1
-		if at > #steps then steps, at = nil, nil end -- (the last one keeps its words until its craft ends)
-	end
-	function Rec.State() return { on = steps ~= nil, at = at, n = steps and #steps or 0, text = Rec.text } end
-
-	-- ---- the show (dev): /cine debug crafts plays every profession by itself, a title card on each ----
+	-- ---- the beats ----
 	-- (Mock: Tools/craft-demo-title-mock.html, A: the profession's icon beside its name, a caption under it for the beat.
 	-- No crafting needed: each beat is the page's demo, with the camera and edge of a real craft. The retail-only
 	-- professions play on any client. A skill-up, three of one item and three different items are spread over the list.)
@@ -1090,7 +1050,7 @@ do
 	local EXTRA = { blacksmithing = "up", jewelcrafting = "x3", inscription = "items", tailoring = "up",
 		leatherworking = "x3", cooking = "items", firstaid = "up" }
 	local CAPTION = { up = "Skill up +1", x3 = "x3", items = "3 items" }
-	local card, beats, beatAt
+	local card, beats, beatAt, waiting -- (waiting: each beat starts with a real craft)
 	local function MakeCard()
 		local c = CreateFrame("Frame", nil, UIParent)
 		c:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -1136,11 +1096,22 @@ do
 	function Rec.CardAlpha(t, after)
 		if not card then return end
 		local a = Clamp(t / 0.5)
-		if after > 0 then a = a * Clamp((Tier(run.item).len + 0.1 - after) / 0.6) end
+		if after > 0 then a = a * Clamp(((run.ok and Tier(run.item).len or FADE_BAD) + 0.1 - after) / 0.6) end
 		card:SetAlpha(a)
 		card.cap:SetAlpha(after > 0 and Clamp(after / 0.3) or 0)
 	end
 	function Rec.CardOff() if card then card:Hide() end end
+	local function MakeBeats()
+		beats, beatAt = {}, 1
+		for _, look in ipairs(ORDER) do beats[#beats + 1] = { look = look, extra = EXTRA[look] } end
+		return #beats
+	end
+	function Rec.Present(look, b) -- (a beat's finish extras on the run showing, and its title card)
+		if b.extra == "up" then ns.CraftVisionDemoUp(1)
+		elseif b.extra == "x3" then ns.CraftVisionDemoMore(3, 1)
+		elseif b.extra == "items" then ns.CraftVisionDemoMore(1, 3) end
+		Rec.CardSet(look, CAPTION[b.extra])
+	end
 	local Beat
 	local function Wait() -- (until the beat's craft is over, then a pause, then the next)
 		C_Timer.After(0.25, function()
@@ -1159,33 +1130,43 @@ do
 		end
 		run.spell, run.title = -1, true -- (a craft's edge and hidden frames; no real cast event is that spell)
 		StartFront() -- (the camera in front, as a craft's)
-		if b.extra == "up" then ns.CraftVisionDemoUp(1)
-		elseif b.extra == "x3" then ns.CraftVisionDemoMore(3, 1)
-		elseif b.extra == "items" then ns.CraftVisionDemoMore(1, 3) end
-		Rec.CardSet(b.look, CAPTION[b.extra])
+		Rec.Present(b.look, b)
 		Wait()
 	end
 	function Rec.ShowRun(on) -- the number of beats
 		if not on then
-			beats, beatAt = nil, nil
+			beats, beatAt, waiting = nil, nil, nil
 			Rec.CardOff()
 			if ns.CraftVisionStop then ns.CraftVisionStop() end
 			return 0
 		end
 		if beats then return #beats end
-		beats, beatAt = {}, 1
-		for _, look in ipairs(ORDER) do beats[#beats + 1] = { look = look, extra = EXTRA[look] } end
+		local n = MakeBeats()
 		Beat()
-		return #beats
+		return n
 	end
-	function Rec.ShowState()
-		return { on = beats ~= nil, at = beatAt, n = beats and #beats or 0, card = card and card:IsShown() and card.name:GetText() or nil,
-			cap = card and card.cap:GetText() or nil, alpha = card and card:GetAlpha() or 0, capAlpha = card and card.cap:GetAlpha() or 0 }
+	-- The same beats, a real craft each (craft anything: linen bandages): the craft plays the next profession's look and its
+	-- extras, a finished one moves on, a cancelled one repeats; the last ends it. Every profession plays on any client.
+	function Rec.Start() waiting = true return MakeBeats() end
+	function Rec.Off() beats, beatAt, waiting = nil, nil, nil Rec.CardOff() end
+	function Rec.Current() -- the look, the quality and the beat; nil when not waiting for a craft
+		local b = waiting and beats and beats[beatAt]
+		if b then return b.look, SHOW_Q, b end
+	end
+	function Rec.Done() -- a craft finished
+		if not (waiting and beats) then return end
+		beatAt = beatAt + 1
+		if beatAt > #beats then beats, beatAt, waiting = nil, nil, nil end -- (the last one keeps its card until its craft ends)
+	end
+	function Rec.State()
+		return { on = beats ~= nil, waiting = waiting == true, at = beatAt, n = beats and #beats or 0,
+			card = card and card:IsShown() and card.name:GetText() or nil, cap = card and card.cap:GetText() or nil,
+			alpha = card and card:GetAlpha() or 0, capAlpha = card and card.cap:GetAlpha() or 0 }
 	end
 end
 ns.CraftVisionRecord = function(on) if on then return Rec.Start() end Rec.Off() end
 ns.CraftVisionRecordState = Rec.State
-ns.CraftVisionShow, ns.CraftVisionShowState = Rec.ShowRun, Rec.ShowState
+ns.CraftVisionShow, ns.CraftVisionShowState = Rec.ShowRun, Rec.State
 
 local lootEv = CreateFrame("Frame") -- (the loot events, only while a Disenchant plays: its handler is further down)
 local function HideItems(c) -- (the finish's icons 2 and 3 and the counts)
@@ -1196,7 +1177,6 @@ end
 local function Stop(keepCamera, release)
 	local hero = run and run.hero
 	local good = not run or run.ok ~= false -- (a craft cut short lets its edge go sooner)
-	Rec.Tag(nil)
 	Rec.CardOff()
 	ns.FrameHider.Release("craft") -- (the cast bar and window the player listed come back)
 	Edge.Stop(good)
@@ -1391,13 +1371,14 @@ local function OnEvent(self, event, a, _, c)
 	end
 	if event == "TRADE_SKILL_CRAFT_BEGIN" then
 		if not ns.Setting("craftVision") or not Plain(a) or type(a) ~= "number" then return end
-		local rl, rq, rtext = Rec.Current()
+		local rl, rq, rb = Rec.Current()
 		if rl then -- (recording: this craft plays the next look at the next quality, whatever it makes)
 			Begin(rl, DEFAULT_LEN)
 			if run then
 				run.spell, run.q, run.rec = a, rq, true
 				run.item = { icon = "Interface\\Icons\\" .. (DEMO_ICON[rl] or "INV_Misc_QuestionMark"), quality = rq }
-				Rec.Tag(rtext)
+				run.title = true
+				Rec.Present(rl, rb)
 				StartFront()
 			end
 			return

@@ -810,14 +810,12 @@ local function RunClient(client)
 	-- recording: every craft plays the next look at the next quality, named on the screen
 	db.craftVisionCamera = false
 	local n = ns.CraftVisionRecord(true)
-	local looks = 0
-	for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do if ns.CraftVisionHas(look) then looks = looks + 1 end end
-	Check("record: one step for each look this client has", n == looks and ns.CraftVisionRecordState().on, n .. "/" .. looks)
+	Check("record: one step for each profession, the retail-only two too, on every client", n == 10 and ns.CraftVisionRecordState().on and ns.CraftVisionRecordState().waiting, n)
 	Craft() Step(0.5)
-	Check("record: the first craft plays the first look at Epic, named",
+	Check("record: the first craft plays the first look at Epic, its title card up",
 		State().look == ns.CRAFT_VISION_LOOKS[1] and State().q == 4 and State().item and State().item.quality == 4
-		and (ns.CraftVisionRecordState().text or ""):find("Epic") and ns.CraftVisionRecordState().text:find("1 of " .. n, 1, true),
-		tostring(State().look) .. " " .. tostring(ns.CraftVisionRecordState().text))
+		and ns.CraftVisionRecordState().card == "Alchemy",
+		tostring(State().look) .. " " .. tostring(ns.CraftVisionRecordState().card))
 	Cast("UNIT_SPELLCAST_STOP", 3275) -- (a cancel: the step repeats)
 	Step(3)
 	Craft() Step(0.5)
@@ -826,9 +824,17 @@ local function RunClient(client)
 	EndCraft()
 	Craft() Step(0.5)
 	Check("record: a finished craft moves to the next look", State().look == ns.CRAFT_VISION_LOOKS[2] and ns.CraftVisionRecordState().at == 2, tostring(State().look))
+	Check("record: Blacksmithing's beat has the skill-up and its caption", State().up == 1 and ns.CraftVisionRecordState().cap == "Skill up +1",
+		tostring(State().up) .. " " .. tostring(ns.CraftVisionRecordState().cap))
 	EndCraft()
-	Check("record: the words go when the craft ends", ns.CraftVisionRecordState().text == nil)
-	for _ = 1, n - 2 do Craft() Step(0.1) EndCraft() end
+	Check("record: the title card goes when the craft ends", ns.CraftVisionRecordState().card == nil)
+	Craft() Step(0.1) EndCraft() -- (Enchanting, plain)
+	Craft() Step(0.5)
+	Check("record: a real craft carries its beat's extras and caption (x3 on Jewelcrafting)",
+		State().look == "jewelcrafting" and ns.CraftVisionRecordState().cap == "x3" and State().n1 == 3,
+		tostring(State().look) .. " " .. tostring(ns.CraftVisionRecordState().cap) .. " " .. tostring(State().n1))
+	EndCraft()
+	for _ = 1, n - 4 do Craft() Step(0.1) EndCraft() end
 	Check("record: stops by itself after the last", not ns.CraftVisionRecordState().on, tostring(ns.CraftVisionRecordState().at))
 	Craft() Step(0.5)
 	Check("record: off, a real craft plays its own look", State().look == "alchemy", tostring(State().look))

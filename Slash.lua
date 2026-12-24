@@ -517,13 +517,13 @@ local function HandleSlash(msg)
 			ns.Print(("crafts show: %d professions, one after another (again to stop)"):format(ns.CraftVisionShow(true)))
 		end
 	elseif cmd == "debug" and arg == "craftsreal" and ns.CraftVisionRecord then
-		-- (Dev: the same looks on real crafts. Armed; then each craft, linen bandages, plays the next, named on the screen.)
+		-- (Dev: the same show, a real craft for each: craft anything, linen bandages, and each finished craft plays the next profession, with its title card.)
 		if ns.CraftVisionRecordState().on then
 			ns.CraftVisionRecord(false)
 			ns.Print("crafts demo off")
 		else
 			ns.db.craftVision = true
-			ns.Print(("crafts demo armed: %d looks, one per craft (again to stop)"):format(ns.CraftVisionRecord(true)))
+			ns.Print(("crafts show armed: %d professions, one per craft (again to stop)"):format(ns.CraftVisionRecord(true)))
 		end
 	elseif cmd == "debug" and arg == "fishing" and ns.FishingReelDebug then
 		ns.FishingReelDebug()

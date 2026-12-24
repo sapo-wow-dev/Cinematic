@@ -42,6 +42,12 @@
 
 Run 73 (qad30): 9/9 pass, 0 errors. The camera stayed in front after a craft (zoom 4.20 held), a second craft kept the same script (no new swing, no zoom change), a standing jump was seen by the JumpOrAscendStart hook (IsFalling true, no PLAYER_STARTED_MOVING) and the script went to its ending: zoom 5.91 then 9.00 three seconds later, the window back. Shots opened: in front, and behind and out after the jump. Runs 71 and 72 were cut short by test bugs (an unseen prompt; a stale jump check).
 
+## Reevaluation before run 80
+- Broke: nothing in game (run 79, `show`, 7 of 7, its shots right). The user (2026-12-24): `/cine debug craftsreal` should be the same show as `/cine debug crafts`, but each beat waits for a real craft.
+- Built: the recording uses the show's beats: all ten professions on any client (Inscription and Jewelcrafting too), the title card instead of the plain line, and each beat's skill-up, x3 or three items on the real craft. A finished craft moves on, a cancelled one repeats, the last ends it. The old plain text and its "Epic | 1 of n" words are gone. Offline: craftvision.lua ALL PASS both clients.
+- Unknown: a real craft (linen bandages) playing Alchemy's look with its title card, the card fading with the real finish, and its moving on to Blacksmithing.
+- Covers: `record` (one real craft: the first look, the card, the move to step 2). Not covered: the extras on a real craft (offline only), a cancelled craft in game.
+
 ## Reevaluation before run 79
 - Broke: run 78 (q1b58) passed 7 of 7, 0 errors, and its four shots showed the title card right (icon in a round box, name in gold, top centre; the camera in front; Inscription's runes, Jewelcrafting's sparkles). But three of the shots were taken before the finish: no "Skill up +1", no x3, no item row. The step's wait took the caption's text being set as its being up; the caption fades in with the finish. Test bug, mine.
 - Built: the show's state also gives the caption's alpha; the step waits for it, then a second more, so the +1, the count and the three items are in.
