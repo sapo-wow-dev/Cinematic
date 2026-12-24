@@ -38,6 +38,12 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 62
+- Broke: nothing in run 61 (q9604, 16/16). The user's two shots of the Craft Vision page (the First Aid and Tailoring options, the General card): "hide the finish ring option, it should always be on", "some Show for sections don't make sense: get rid of that and have a skipped items list", "remove the screen edge demo button".
+- Built: the page's options are Strength, Height and Skipped items only; the Finish ring switch, the Show for switches and the Screen edge demo buttons are gone, and the finish is always on. The offline craftvision, Menu Lab (both clients) and testkit pass; the upgrade check has the same 28 FAILs as before, none about Craft Vision.
+- Unknown: how the page lays out in the game now (the open profession's card is two rows shorter, the General card one row).
+- Covers: the `page` step: the page opens, a shot of the whole list, a profession opened with two skipped items (middle and bottom shots), the tick and eye counts, and that the finish ring has no switch.
+
 ## Reevaluation before run 61
 - Broke: nothing in run 60 (q9d1d, 16/16). The user picked from Tools/craft-vision-redo2-mock.html and Tools/craft-vision-hammer-mock.html: Leatherworking's hammer with the embers blown outward by each beat, Inscription C (the arc, then every glyph drops and becomes a seal), Jewelcrafting A (glints with an empty oval round the character).
 - Built: those three looks. Offline craftvision passes on both clients (the hammer's limit is now 40 pieces, was 24); the lab finds 0 new on both clients (the seal was cut from 3.6x its pixels to under 2x, jewelcrafting to 12 glints, so its pool is no longer near full).

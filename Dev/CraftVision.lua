@@ -90,27 +90,11 @@ for _, look in ipairs(ORDER) do
 	DEFAULTS[ShowKey(look)] = true
 	DEFAULTS[LookKey("craftVisionStrength", look)] = 0.8 -- how bright
 	DEFAULTS[LookKey("craftVisionNudge", look)] = 0      -- the spot moved down (+) or up (-), a share of the screen's height
-	DEFAULTS[LookKey("craftVisionFinish", look)] = true  -- the ring, burst and flash when a craft is done
 end
 ns.CraftVisionLookKey = LookKey
 
--- The kinds of item each profession makes, for the page's "Show for" switches. c, s: the item's class and
--- subclass (Enum.ItemClass; Consumable 0: potion 1, elixir 2, flask 3, scroll 4, food and drink 5, bandage 7),
--- none: a recipe with no item (an enchant), other: whatever the rest are. A type turned off is kept in
--- craftVisionFilter[look].types[key]; a single item in .items[itemID] (the name, for the page).
-local TYPES = {
-	alchemy = { { "Potions", c = 0, s = 1 }, { "Elixirs", c = 0, s = 2 }, { "Flasks", c = 0, s = 3 }, { "Trade goods", c = 7 } },
-	blacksmithing = { { "Weapons", c = 2 }, { "Armor", c = 4 }, { "Trade goods", c = 7 }, { "Other", other = true } },
-	enchanting = { { "Enchants", none = true }, { "Other", other = true } },
-	jewelcrafting = { { "Gems", c = 3 }, { "Armor", c = 4 }, { "Other", other = true } },
-	engineering = { { "Weapons", c = 2 }, { "Armor", c = 4 }, { "Consumables", c = 0 }, { "Other", other = true } },
-	inscription = { { "Glyphs", c = 16 }, { "Scrolls", c = 0, s = 4 }, { "Other", other = true } },
-	tailoring = { { "Armor", c = 4 }, { "Bags", c = 1 }, { "Trade goods", c = 7 }, { "Other", other = true } },
-	leatherworking = { { "Armor", c = 4 }, { "Bags", c = 1 }, { "Other", other = true } },
-	cooking = { { "Food and drink", c = 0, s = 5 }, { "Other", other = true } },
-	firstaid = { { "Bandages", c = 0, s = 7 } },
-}
-ns.CRAFT_VISION_TYPES = TYPES
+-- A single item skipped is kept in craftVisionFilter[look].items[itemID] (its name, for the page). (The page once had a "Show for"
+-- switch for each kind of item too; the user dropped it 2026-12-24: some kinds made no sense.)
 
 local sin, cos, floor, min, max, pi, atan2 = math.sin, math.cos, math.floor, math.min, math.max, math.pi, math.atan2
 local function Clamp(x) return x < 0 and 0 or x > 1 and 1 or x end
@@ -1022,8 +1006,7 @@ local function Update()
 	if t < 0 then return end
 	local endT = run.endAt and (run.endAt - run.start) or nil
 	local after = endT and (t - endT) or 0
-	local finishOn = run.fin
-	if endT and after > (run.ok and (finishOn and Tier(run.item).len or FADE_OK) or FADE_BAD) + 0.2 then Stop() return end
+	if endT and after > (run.ok and Tier(run.item).len or FADE_BAD) + 0.2 then Stop() return end
 	if not run.endAt and t > run.len + SAFETY then run.endAt, run.ok = now, false end -- (no end event came)
 	local strength = run.str
 	local ramp = Clamp(t / RAMP)
@@ -1064,7 +1047,7 @@ local function Update()
 	else
 		look.draw(tt, s, U, x, y, run.len)
 	end
-	if after > 0 and run.ok and finishOn then -- (the finish: the item rises, once)
+	if after > 0 and run.ok then -- (the finish: the item rises, once)
 		Finish(run.look, after, strength, U, x, y, run.item)
 	end
 	if q then -- (the extras last: when the pool is full they are the pieces cut, never the look or its finish)
@@ -1080,8 +1063,7 @@ local function Begin(lookName, len, hero)
 	if run then Stop(true) end
 	W, H = ns.CoverSize()
 	run = { look = lookName, start = GetTime(), len = len or DEFAULT_LEN, hero = hero,
-		str = ns.Setting(LookKey("craftVisionStrength", lookName)), nud = ns.Setting(LookKey("craftVisionNudge", lookName)),
-		fin = ns.Setting(LookKey("craftVisionFinish", lookName)) ~= false } -- (this profession's own, read once)
+		str = ns.Setting(LookKey("craftVisionStrength", lookName)), nud = ns.Setting(LookKey("craftVisionNudge", lookName)) } -- (this profession's own, read once)
 	if not (db and db.craftVisionVary == false) then -- (each craft differs: its speed, mirror, colour turn and scatter)
 		local deg = (math.random() - 0.5) * 28 * pi / 180
 		run.seed, run.spd, run.flip = math.random() * 9973, 0.88 + 0.27 * math.random(), math.random() > 0.5
@@ -1149,40 +1131,14 @@ local function Learned()
 end
 ns.CraftVisionLearned = Learned
 
--- Which type of this profession an item (or no item: nil) is, by key; nil when none of its types fits.
-local function TypeOf(look, itemID)
-	local list = TYPES[look]
-	if not list then return end
-	local class, sub
-	if itemID and _G.C_Item and C_Item.GetItemInfoInstant then
-		local _, _, _, _, _, c, s = C_Item.GetItemInfoInstant(itemID)
-		class, sub = c, s
-	end
-	for i = 1, #list do
-		local t = list[i]
-		if not itemID then
-			if t.none then return t[1] end
-		elseif t.c and t.c == class and (not t.s or t.s == sub) then
-			return t[1]
-		end
-	end
-	if itemID then
-		for i = 1, #list do if list[i].other then return list[i][1] end end
-	end
-end
--- Does this profession's page say to stay quiet for this item (a single one skipped, or its type turned off)?
+-- Does this profession's page say to stay quiet for this item (a single one skipped)?
 local function Skipped(look, itemID)
 	local f = db and db.craftVisionFilter and db.craftVisionFilter[look]
 	if not f then return false end
 	if itemID and f.items and f.items[itemID] then return true end
-	if f.types and next(f.types) then
-		local key = TypeOf(look, itemID)
-		if key and f.types[key] then return true end
-	end
 	return false
 end
 ns.CraftVisionSkips = Skipped
-ns.CraftVisionTypeOf = TypeOf
 local lastItem = {} -- (look -> the item id of the last craft, skipped or not: the page's "Skip it")
 ns.CraftVisionLastItem = function(look) return lastItem[look] end
 
@@ -1325,7 +1281,7 @@ function ns.CreateCraftVisionPanel(kit)
 		local all = db.craftVisionFilter
 		if not all then if not make then return nil end all = {} db.craftVisionFilter = all end
 		local f = all[look]
-		if not f and make then f = { types = {}, items = {} } all[look] = f end
+		if not f and make then f = { items = {} } all[look] = f end
 		return f
 	end
 
@@ -1425,7 +1381,7 @@ function ns.CreateCraftVisionPanel(kit)
 			kit.Refresh()
 		end)
 		kit.AddControl(tick)
-		for _, base in ipairs({ "craftVisionStrength", "craftVisionNudge", "craftVisionFinish" }) do
+		for _, base in ipairs({ "craftVisionStrength", "craftVisionNudge" }) do
 			kit.RecordKey(content, LookKey(base, look))
 		end
 
@@ -1541,7 +1497,7 @@ function ns.CreateCraftVisionPanel(kit)
 		return { get = function() return open and ns.Setting(LookKey(base, open)) or default end,
 			set = function(v) if open then ns.GetDB()[LookKey(base, open)] = v end end }
 	end
-	local look = Card(3 * ROW_H + 8, detail)
+	local look = Card(2 * ROW_H + 8, detail)
 	look:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -28)
 	local function SliderRow(n, label, base, default, minV, maxV, step, fmt, tip)
 		local row = DetailRow(look, n, label)
@@ -1558,30 +1514,6 @@ function ns.CreateCraftVisionPanel(kit)
 	SliderRow(1, L["Strength"], "craftVisionStrength", 0.8, 20, 100, 5, "%d%%")
 	SliderRow(2, L["Height"], "craftVisionNudge", 0, -20, 20, 1, "%d%%",
 		L["Moves the effect up (minus) or down, a share of the screen's height."])
-	do
-		local row = DetailRow(look, 3, L["Finish ring"])
-		local sw = Switch(row, function() return open and ns.Setting(LookKey("craftVisionFinish", open)) end,
-			function(v) if open then ns.GetDB()[LookKey("craftVisionFinish", open)] = v end end)
-		kit.Tooltip(sw, L["The item you made rises out of your hands when the craft is done."])
-	end
-
-	-- Show for: the kinds of item (a switch each, all on).
-	local typesCap = Caption(detail, L["Show for"])
-	local typeCard = Card(ROW_H + 8, detail)
-	local typeRows, MAXTYPES = {}, 5
-	for n = 1, MAXTYPES do
-		local row, text = DetailRow(typeCard, n)
-		Switch(row, function()
-			local f = open and FilterOf(open)
-			return not (f and f.types and f.types[row.key])
-		end, function(v)
-			if not open then return end
-			local f = FilterOf(open, true)
-			f.types[row.key] = (not v) or nil
-		end)
-		typeRows[n] = { row = row, text = text }
-	end
-
 	-- Skipped items: single ones, added from the last craft or a pasted link.
 	local skipCap = Caption(detail, L["Skipped items"])
 	local skipCard = Card(ROW_H + 8, detail)
@@ -1648,7 +1580,7 @@ function ns.CreateCraftVisionPanel(kit)
 	end)
 
 	-- General: one switch for all (the game's cast bar, not a profession's).
-	local general = Card(ROW_H * 2 + 8)
+	local general = Card(ROW_H + 8)
 	local generalCap = Caption(content, L["General"])
 	generalCap:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -18)
 	general:SetPoint("TOPLEFT", generalCap, "BOTTOMLEFT", 0, -8)
@@ -1659,23 +1591,6 @@ function ns.CreateCraftVisionPanel(kit)
 		sw.settingKey, sw.searchLabel = "craftVisionFocus", L["Focused Crafting"]
 		kit.RecordKey(content, "craftVisionFocus")
 		kit.Tooltip(sw, L["The camera turns round to face you and moves in while you craft. Your cast bar and profession window fade out and the screen edges darken. It all comes back when the craft ends."])
-		-- (Dev: the profession's screen edge, to see it in the game. Not shipped text: no L[].)
-		local row2, label2 = DetailRow(general, 2, "Screen edge demo")
-		label2.searchSkip = true
-		local one = ns.PanelButton(row2)
-		one:SetSize(80, 22)
-		one:SetText("This one")
-		one:SetFrameLevel(row2:GetFrameLevel() + 2)
-		one:SetPoint("RIGHT", row2, "RIGHT", -(12 + 50 + 6), 0)
-		one:SetScript("OnClick", function() ns.CraftEdgeDemo(open or "tailoring") end)
-		one.searchSkip = true
-		local all = ns.PanelButton(row2)
-		all:SetSize(50, 22)
-		all:SetText("All")
-		all:SetFrameLevel(row2:GetFrameLevel() + 2)
-		all:SetPoint("RIGHT", row2, "RIGHT", -12, 0)
-		all:SetScript("OnClick", function() ns.CraftEdgeDemo("all") end)
-		all.searchSkip = true
 	end
 	stack:Continue(general, "label")
 
@@ -1690,21 +1605,6 @@ function ns.CreateCraftVisionPanel(kit)
 		dHead:SetText(L[NAME_OF[open]])
 		dIcon:SetTexture("Interface\\Icons\\" .. ICON[open])
 		local y = 28 + look:GetHeight() + 22
-		typesCap:ClearAllPoints()
-		typesCap:SetPoint("TOPLEFT", detail, "TOPLEFT", 14, -(y - 16))
-		local types = TYPES[open]
-		for n = 1, MAXTYPES do
-			local t, each = types[n], typeRows[n]
-			each.row:SetShown(t ~= nil)
-			if t then
-				each.row.key = t[1]
-				each.text:SetText(L[t[1]])
-			end
-		end
-		typeCard:ClearAllPoints()
-		typeCard:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -y)
-		typeCard:SetHeight(#types * ROW_H + 8)
-		y = y + typeCard:GetHeight() + 22
 		skipCap:ClearAllPoints()
 		skipCap:SetPoint("TOPLEFT", detail, "TOPLEFT", 14, -(y - 16))
 		local f = FilterOf(open)
@@ -1823,7 +1723,7 @@ end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
 		ok = run and run.ok, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
-		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, fin = run and run.fin, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, front = run and frontAt and FrontShare() or 0, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
+		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, front = run and frontAt and FrontShare() or 0, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }
 end
 

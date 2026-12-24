@@ -303,19 +303,18 @@ local function RunClient(client)
 	Step(2)
 	Check("an earlier demo's timer does not end the next demo", State().running and not State().ended, tostring(State().ended))
 	ns.CraftVisionStop()
-	-- the finish ring: on by default; off, a good ending draws the three pieces of it fewer
-	Check("the finish ring is on to start with", ns.DEFAULTS.craftVisionFinish_alchemy == true)
-	local function DrawnAtEnd(finish)
-		ns.GetDB().craftVisionFinish_alchemy = finish
-		ns.CraftVisionDemo("alchemy", 3, true)
+	-- the finish ring has no switch (the user, 2026-12-24: it is always on): a good ending draws the three pieces of it more
+	-- than a cancelled one
+	Check("the finish ring has no setting", ns.DEFAULTS.craftVisionFinish_alchemy == nil)
+	local function DrawnAtEnd(good)
+		ns.CraftVisionDemo("alchemy", 3, good)
 		Step(3.5) -- (0.5 s after its end)
 		local n = State().drawn
 		ns.CraftVisionStop()
 		return n
 	end
 	local withRing, without = DrawnAtEnd(true), DrawnAtEnd(false)
-	Check("finish off: the flare, ring and flourish are not drawn", withRing - without >= 3, withRing .. " vs " .. without)
-	ns.GetDB().craftVisionFinish_alchemy = true
+	Check("a good ending always draws the flare, ring and flourish", withRing - without >= 3, withRing .. " vs " .. without)
 	-- the item that was made: its icon and quality from the crafted-result event, for the finish
 	Check("each craft differs, on to start with", ns.DEFAULTS.craftVisionVary == true)
 	_G.C_Item = { GetItemIconByID = function(id) return id == 7 and 134400 or nil end, GetItemQualityByID = function() return 4 end }
@@ -386,16 +385,15 @@ local function RunClient(client)
 	Check("cooking and first aid are last", order[9] == "cooking" and order[10] == "firstaid", order[9] .. ", " .. order[10])
 	-- each profession's own strength, height and finish
 	ns.GetDB().craftVisionStrength_alchemy, ns.GetDB().craftVisionNudge_alchemy = 0.5, 0.1
-	ns.GetDB().craftVisionFinish_alchemy = false
 	ns.CraftVisionDemo("alchemy", 3, true)
-	Check("alchemy reads its own strength, height and finish", State().str == 0.5 and State().nud == 0.1 and State().fin == false,
-		tostring(State().str) .. " " .. tostring(State().nud) .. " " .. tostring(State().fin))
+	Check("alchemy reads its own strength and height", State().str == 0.5 and State().nud == 0.1,
+		tostring(State().str) .. " " .. tostring(State().nud))
 	ns.CraftVisionStop()
 	ns.CraftVisionDemo("cooking", 3, true)
-	Check("cooking is untouched by it", State().str == 0.8 and State().nud == 0 and State().fin == true, tostring(State().str))
+	Check("cooking is untouched by it", State().str == 0.8 and State().nud == 0, tostring(State().str))
 	ns.CraftVisionStop()
-	ns.GetDB().craftVisionStrength_alchemy, ns.GetDB().craftVisionNudge_alchemy, ns.GetDB().craftVisionFinish_alchemy = nil, nil, nil
-	-- the filter: a type turned off or a single item skipped starts nothing; the rest still start
+	ns.GetDB().craftVisionStrength_alchemy, ns.GetDB().craftVisionNudge_alchemy = nil, nil
+	-- the filter: a single item skipped starts nothing; the rest still start (no kinds of item any more, 2026-12-24)
 	local made, class, sub = 7, 0, 1 -- (a potion)
 	_G.C_TradeSkillUI.GetRecipeOutputItemData = function() return made and { itemID = made } or {} end
 	_G.C_Item.GetItemInfoInstant = function(id) return id, "x", "y", "", 1, class, sub end
@@ -407,26 +405,14 @@ local function RunClient(client)
 	end
 	ns.GetDB().craftVision = true
 	Check("no filter: a potion starts", Starts(3275))
-	ns.GetDB().craftVisionFilter = { alchemy = { types = { Potions = true }, items = {} } }
-	Check("potions off: a potion starts nothing", not Starts(3275))
-	sub = 2
-	Check("potions off: an elixir still starts", Starts(3275))
-	sub = 1
-	ns.GetDB().craftVisionFilter = { alchemy = { types = {}, items = { [7] = "Test" } } }
+	ns.GetDB().craftVisionFilter = { alchemy = { items = { [7] = "Test" } } }
 	Check("that item skipped: it starts nothing", not Starts(3275))
 	made = 8
 	Check("...another item still starts", Starts(3275))
 	Check("the last item crafted is remembered", ns.CraftVisionLastItem("alchemy") == 8)
 	made = nil
-	ns.GetDB().craftVisionFilter = { enchanting = { types = { Enchants = true }, items = {} } }
-	Check("enchants off: a recipe with no item starts nothing", not Starts(9002))
-	ns.GetDB().craftVisionFilter = { alchemy = { types = { Potions = true }, items = {} } }
-	Check("...and alchemy's recipe with no item still starts", Starts(3275))
-	made, class, sub = 9, 9, 0 -- (a recipe item: no listed type of blacksmithing)
-	ns.GetDB().craftVisionFilter = { blacksmithing = { types = { Other = true }, items = {} } }
-	Check("other off: an item of no listed type starts nothing", not Starts(9001))
-	class = 2
-	Check("...a weapon still starts", Starts(9001))
+	ns.GetDB().craftVisionFilter = { alchemy = { items = { [7] = "Test" } } }
+	Check("...and a recipe with no item still starts", Starts(3275))
 	ns.GetDB().craftVisionFilter = nil
 	_G.C_TradeSkillUI.GetRecipeOutputItemData = nil
 	-- the professions learned
@@ -441,7 +427,7 @@ local function RunClient(client)
 	_G.GetProfessions, _G.GetProfessionInfo = nil, nil
 
 	-- the camera swings round to the front (Focused Crafting): a camera script of ours, played by hand
-	db.craftVisionStrength_alchemy, db.craftVisionNudge_alchemy, db.craftVisionFinish_alchemy = 0.8, 0, true -- (the filter tests above cleared them)
+	db.craftVisionStrength_alchemy, db.craftVisionNudge_alchemy = 0.8, 0 -- (the filter tests above cleared them)
 	Check("camera scripts are there", ns.NewCameraScriptStep ~= nil and ns.CleanCameraScript ~= nil)
 	db.craftVisionFocus = true
 	local played, playing, ended, zoom, mounted = {}, nil, 0, 8, false

@@ -428,7 +428,7 @@ ns.TestKit.Define({
 						if ns.ShowMeAvailable("craft_" .. look) then eyes = eyes + 1 end
 					end
 					r:Verdict(eyes == want, ("an eye (a demo) for each of them (%d of %d)"):format(eyes, want))
-					r:Verdict(ns.DEFAULTS[ns.CraftVisionLookKey("craftVisionFinish", ThisClientsLooks()[1])] == true, "the finish ring is on by default")
+					r:Verdict(ns.DEFAULTS[ns.CraftVisionLookKey("craftVisionFinish", ThisClientsLooks()[1])] == nil, "the finish ring has no switch (it is always on)")
 					r:Verdict(ns.DEFAULTS.craftVisionFocus == false, "Focused Crafting is off by default")
 					-- (The list: the professions this character has learned; a last row shows the rest; nothing open until a click.)
 					local P = ns.CraftVisionPageTest
@@ -461,8 +461,7 @@ ns.TestKit.Define({
 						r:Shot("Craft Vision page, Show all", { behind = _G.SettingsPanel or UIParent })
 						local own = ThisClientsLooks()[1]
 						local was = ns.GetDB().craftVisionFilter
-						ns.GetDB().craftVisionFilter = { [own] = { types = { [ns.CRAFT_VISION_TYPES[own][1][1]] = true },
-							items = { [858] = "Lesser Healing Potion", [2996] = "Bolt of Linen Cloth" } } } -- (a type off, two items skipped: the lists drawn)
+						ns.GetDB().craftVisionFilter = { [own] = { items = { [858] = "Lesser Healing Potion", [2996] = "Bolt of Linen Cloth" } } } -- (two items skipped: the list drawn)
 						P.Open(own)
 						r:Sleep(0.5)
 						st = P.State()
@@ -602,11 +601,10 @@ ns.TestKit.Define({
 				r:Verdict(bar and bar:GetAlpha() == barBefore and not ns.CraftVisionState().running,
 					("...and its alpha is back after (%s, was %s)"):format(tostring(bar and bar:GetAlpha()), tostring(barBefore)))
 				r:Verdict(info ~= nil, "the profession is read from the recipe (GetProfessionInfoByRecipeID)")
-				-- (The filter's two reads at the start of a craft: the item, then its type.)
+				-- (The filter's read at the start of a craft: the item.)
 				local lastId = look and ns.CraftVisionLastItem(look)
-				local typeKey = look and ns.CraftVisionTypeOf(look, lastId)
-				r:Log(("filter: the craft's item %s, its type %s"):format(tostring(lastId), tostring(typeKey)))
-				r:Verdict(lastId ~= nil and typeKey ~= nil, "the craft's item and its type were known at the start (" .. tostring(typeKey) .. ")")
+				r:Log(("filter: the craft's item %s"):format(tostring(lastId)))
+				r:Verdict(lastId ~= nil, "the craft's item was known at the start (" .. tostring(lastId) .. ")")
 			local has = {}
 			for _, s in ipairs(seen) do has[s.event] = s end
 			r:Verdict(has.TRADE_SKILL_CRAFT_BEGIN ~= nil, "TRADE_SKILL_CRAFT_BEGIN fires for the craft")
