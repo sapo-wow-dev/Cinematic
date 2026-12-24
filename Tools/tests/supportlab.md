@@ -243,3 +243,13 @@
 ## Run 37 (qba59): 73 pass, 0 fail, errors +0; shots 222851, 222853, 222855, 222857 opened
 - Seen (stand-in ElvUI): one folded row with the Open button and the minus; unfolded, the modules sit indented under it with short names (Bags, Chat); the suite page has three module cards (Old reads Off) and the Frames grid under them; a module's page has "< ElvUI" on its back button.
 - Not seen: the real EllesmereUI (not loaded in this run; run 35 had it but the popup hid it, so its short names are untested on screen). Module names too long for a card are untested.
+
+## Reevaluation before run 38: suites found by their shape
+- Broke: the user's list showed ControllerForever's 14 folders flat; the suite names were a hand-kept list of four.
+- Changed: a folder is a suite when 2 or more installed folders depend on it and are named after it (a known name needs 1); a suite is never a module. A scan of the AddOns folder groups ControllerForever 14, DaylightUI 14, EllesmereUI 22, EnhanceQoL 19, ForeverAuras 4, Polestar 18, ElvUI 1.
+- Unknown: does the real Installed read the dependencies in game and group them, and which suite does the manager step pick for its real-suite shots?
+- Covers: both, in the manager step: its real-suite shots show whichever suite it finds first, folded, unfolded and its page.
+
+## Run 38 (qa86a): 74 pass, 0 fail, errors +0; shots 225615, 225617 opened
+- Seen: the real list found Polestar by its shape (18 modules, one row with Open and the minus, "0 working" under it); its page shows module cards with names like "_Codex", "_deDE", all Off, then the Frames grid.
+- Changed after it (offline only): module names drop the underscore (Codex); the suite's line counts modules loaded ("1 loaded"), not working.

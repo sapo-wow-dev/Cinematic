@@ -79,27 +79,43 @@ function AP.LinksOf(addon)
 	return out
 end
 
--- Suites: one addon sold as several folders. A folder that depends on a suite and is named after it is
--- one of its modules (EllesmereUIBags needs EllesmereUI); the list nests it under the suite.
+-- Suites: one addon sold as several folders. A folder that depends on another installed folder and is
+-- named after it is that folder's module (EllesmereUIBags needs EllesmereUI); the list nests it under it.
+-- A folder is a suite when two or more are its modules (the known names below need one), and a suite is
+-- never itself a module: one level.
 AP.SUITES = { EllesmereUI = true, ElvUI = true, DaylightUI = true, ElvUI_Forever = true }
-local parentOf = {}
-function AP.ParentOf(name)
-	local known = parentOf[name]
-	if known ~= nil then return known or nil end
-	local parent = false
-	local GetDeps = C_AddOns and C_AddOns.GetAddOnDependencies or _G.GetAddOnDependencies
-	if GetDeps and not AP.SUITES[name] then
-		local got = { pcall(GetDeps, name) }
-		for i = 2, #got do
-			local dep = got[i]
-			if type(dep) == "string" and AP.SUITES[dep] and name:sub(1, #dep) == dep and #name > #dep
-				and (not parent or #dep > #parent) then
-				parent = dep
-			end
+
+-- names = the installed folders; depsOf(name) = the folders its TOC needs -> { [module] = suite }
+function AP.FindSuites(names, depsOf)
+	local have, count, upOf = {}, {}, {}
+	for _, n in ipairs(names) do have[n] = true end
+	for _, name in ipairs(names) do
+		local best
+		for _, dep in ipairs(depsOf(name)) do
+			if have[dep] and #name > #dep and name:sub(1, #dep) == dep and (not best or #dep > #best) then best = dep end
+		end
+		if best then
+			upOf[name] = best
+			count[best] = (count[best] or 0) + 1
 		end
 	end
-	parentOf[name] = parent
-	return parent or nil
+	local function IsSuite(n) return (count[n] or 0) >= 2 or (AP.SUITES[n] and (count[n] or 0) >= 1) or false end
+	local out = {}
+	for name, dep in pairs(upOf) do
+		if IsSuite(dep) and not IsSuite(name) then out[name] = dep end
+	end
+	return out
+end
+
+-- A module's name without its suite's (and the _ or - between): Polestar_Codex -> Codex.
+function AP.ShortName(suite, name)
+	local short = name:sub(#suite + 1):gsub("^[_%-%. ]+", "")
+	return short ~= "" and short or name
+end
+
+local parents -- { [module] = suite }, read once: the installed list does not change in a session
+function AP.ParentOf(name)
+	return parents and parents[name] or nil
 end
 
 -- Every installed addon but Cinematic's own and the game's, loaded or off: { name =, loaded =, parent = }.
@@ -112,9 +128,24 @@ function AP.Installed()
 	for i = 1, (okN and type(count) == "number" and count or 0) do
 		local name = GetInfo(i)
 		if type(name) == "string" and not name:find("^Cinematic") and not name:find("^Blizzard_") then
-			out[#out + 1] = { name = name, loaded = ns.AddOnLoaded(name) and true or false, parent = AP.ParentOf(name) }
+			out[#out + 1] = { name = name, loaded = ns.AddOnLoaded(name) and true or false }
 		end
 	end
+	if not parents and #out > 0 then
+		local GetDeps = C_AddOns and C_AddOns.GetAddOnDependencies or _G.GetAddOnDependencies
+		local names = {}
+		for i, e in ipairs(out) do names[i] = e.name end
+		parents = AP.FindSuites(names, function(name)
+			if not GetDeps then return {} end
+			local got = { pcall(GetDeps, name) }
+			local deps = {}
+			for j = 2, #got do
+				if type(got[j]) == "string" then deps[#deps + 1] = got[j] end
+			end
+			return deps
+		end)
+	end
+	for _, e in ipairs(out) do e.parent = parents and parents[e.name] or nil end
 	return out
 end
 
@@ -199,13 +230,13 @@ function AP.List(entries, where, status, query, open)
 					out.counts.status.all = (out.counts.status.all or 0) + 1
 					for s in pairs(states) do out.counts.status[s] = (out.counts.status[s] or 0) + 1 end
 					if status == "all" or states[status] then
-						local working = 0
+						local on = 0
 						for _, m in ipairs(it.modules) do
-							if m.loaded and m.state == "ok" then working = working + 1 end
+							if m.loaded then on = on + 1 end
 						end
 						it.suite = true
 						it.open = (open and open[it.addon]) or q ~= "" or status ~= "all"
-						it.sub = ("Suite · %d modules · %s"):format(#it.modules, it.loaded and (working .. " working") or "off")
+						it.sub = ("Suite · %d modules · %s"):format(#it.modules, it.loaded and (on .. " loaded") or "off")
 						out.rows[#out.rows + 1] = it
 						if it.open then
 							for _, m in ipairs(pool) do
@@ -696,7 +727,7 @@ local function BuildHome(v)
 				row.sub:ClearAllPoints()
 				row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x + 38, -22)
 				row.tile:Set(it.addon)
-				row.name:SetText(it.module and it.addon:sub(#it.parent + 1) or it.addon) -- (a module without its suite's name)
+				row.name:SetText(it.module and AP.ShortName(it.parent, it.addon) or it.addon)
 				row.sub:SetText(it.sub)
 				row.shade:SetShown(it.module == true)
 				row.rail:SetShown(it.module == true)
@@ -1332,7 +1363,7 @@ local function BuildDetail(v)
 				c:SetPoint("TOPLEFT", v.body, "TOPLEFT", ((i - 1) % 3) * (cw + 8), -math.floor((i - 1) / 3) * 52)
 				c.addon = m.name
 				c.tile:Set(m.name)
-				c.name:SetText(m.name:sub(#a + 1))
+				c.name:SetText(AP.ShortName(a, m.name))
 				c.sub:SetText(mstate == "off" and "Off" or msub)
 				c:Show()
 			end
