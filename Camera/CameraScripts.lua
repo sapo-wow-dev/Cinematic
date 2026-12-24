@@ -1715,6 +1715,8 @@ end
 -- MoveView amount sent, at).
 local follower = { drive = { moving = false }, offset = 0, glide = 0, rate = 0, starts = {},
 	lastTurnAt = -math.huge, lastAnyTurnAt = -math.huge }
+-- (For /cine debug followturns: the table itself, nothing made per call.)
+function ns.GetFollowerDebug() return follower end
 
 -- A move's start stops the other axis's move in the game (a tilt held the
 -- turn), and its stop may too: sent again then, at the speed it's going, as Camera.lua's orbit
@@ -1989,11 +1991,11 @@ local FOLLOW_TURN_RATE = 20   -- degrees a second: turning faster than this is a
 local FOLLOW_ARM = 0.6        -- seconds of not turning before it takes a turn (not one already under way)
 local FOLLOW_SMOOTH = 0.08    -- seconds of smoothing on your turn speed's jitter
 local FOLLOW_JUMP = 15        -- degrees a second: bigger changes are followed at once
-local FOLLOW_DONE = 0.5       -- degrees: close enough to behind you
+local FOLLOW_DONE = 1.5       -- degrees: close enough to behind you
 local FOLLOW_BRAKE = 0.8      -- share of the full stopping speed allowed (some slack)
 local FOLLOW_LAG = 0.08      -- seconds the camera runs on at its last speed (Camera.lua's GLIDE_LAG)
 local FOLLOW_TOP_CAP = 180   -- degrees a second, whatever Speed says
-local FOLLOW_TAIL_SECS, FOLLOW_TAIL_DEG = 3, 6 -- the last few degrees close within a few seconds
+local FOLLOW_TAIL_SECS, FOLLOW_TAIL_DEG = 1.2, 15 -- the last 15 degrees close on a clock (1.2 s to a third)
 local FOLLOW_BURST, FOLLOW_BURST_SECS = 3, 4 -- turns started within these seconds: steering
 local FOLLOW_STEER_AFTER, FOLLOW_STEER_BOOST = 0.3, 1.5 -- steering: glide after this at most, this much quicker
 local FOLLOW_SMALL, FOLLOW_PER, FOLLOW_BOOST_MAX, FOLLOW_GENTLE = 15, 50, 1.5, 0.5 -- corners (Camera.lua's TURN_SIZE_*)
@@ -2027,7 +2029,7 @@ local function DriveFollow(cmd)
 		if change <= drive.speed * 0.02 or (now - drive.at < 0.05 and change <= drive.speed * 0.3) then return end
 	end
 	if Send((left and m.grow or m.shrink) .. "Start", speed) then
-		drive.moving, drive.left, drive.speed, drive.at = true, left, speed, now
+		drive.moving, drive.left, drive.speed, drive.at, drive.base = true, left, speed, now, base
 		Resend(m)
 	else
 		drive.moving = false
@@ -2055,7 +2057,7 @@ end
 -- where they were; else they're stopped or put off by the caller).
 local function ReleaseFollow(resume)
 	StopFollowDrive()
-	follower.offset, follower.glide, follower.rate = 0, 0, 0
+	follower.offset, follower.glide, follower.rate, follower.err = 0, 0, 0, 0
 	if resume then
 		GiveYaw()
 	else
@@ -2064,9 +2066,13 @@ local function ReleaseFollow(resume)
 end
 -- Stopped, paused or ended: let go, and start afresh next time (a stale
 -- facing would read as a big turn).
-local function StopFollow()
+-- (finish: the camera ended, not you taking it: the view still off behind you is brought round by the orbit's turn
+-- follow, Camera.lua's FollowFinish, instead of being left facing away.)
+local function StopFollow(finish)
+	local off = follower.offset
 	ReleaseFollow(false)
 	follower.lastFacing, follower.armed, follower.carry = nil, false, nil
+	if finish and off ~= 0 and ns.FollowFinish then ns.FollowFinish(off) end
 end
 
 local function FollowFrame(step, dt)
@@ -2144,7 +2150,8 @@ local function FollowFrame(step, dt)
 	-- The view's offset from your facing: the counter-turn plus the glide,
 	-- the short way round (a full spin leaves it where it was).
 	local rate = -f.rate + f.glide
-	local offset = ((f.offset + rate * dt) + 180) % 360 - 180
+	-- (Plus what the game turned over what was asked last frame, f.err: DriveFollow skips small changes.)
+	local offset = ((f.offset + (rate + (f.err or 0)) * dt) + 180) % 360 - 180
 	local most = step.most or 0
 	if most > 0 and math.abs(offset) > most and dt > 0 then
 		offset = math.max(-most, math.min(most, offset))
@@ -2158,7 +2165,10 @@ local function FollowFrame(step, dt)
 	TakeYaw()
 	-- (Flipped: the camera's "left" turns the view as turning you right does.)
 	DriveFollow(-rate)
-	if follower.drive.moving then movers.yaw.amount = movers.yaw.amount - rate * dt end
+	local drive = follower.drive
+	-- (What the game is really turning at, as a view offset rate: the camera's "left" is the offset going down.)
+	f.err = (drive.moving and (drive.left and -1 or 1) * drive.speed * (drive.base or 1) or 0) - rate
+	if drive.moving then movers.yaw.amount = movers.yaw.amount - rate * dt end
 end
 
 -- The zoom: steered along its eased path (as the quest cam's: the game
@@ -2424,7 +2434,7 @@ end
 
 -- Every move stopped where it is (nothing kept to carry on with).
 local function StopAll()
-	StopFollow()
+	StopFollow(true)
 	if run and run.swinging then -- (a Swing behind you cut short)
 		run.swinging = nil
 		if ns.StopCenterCamera then ns.StopCenterCamera() end
@@ -2676,7 +2686,7 @@ local function Brake(m)
 	end
 end
 local function BrakeAll()
-	StopFollow()
+	StopFollow(true)
 	for _, m in pairs(movers) do Brake(m) end
 	StopZoom()
 	zoomer.suspended = nil
@@ -4032,7 +4042,7 @@ function ns.CameraScriptPlaySteps(trigger, steps, why, blend)
 	local clean = ns.CleanCameraScript({ steps = steps }, "moment").steps
 	-- (A Follow your turns in them carries on the one going: no starting over.)
 	local keepFollow = HasKind(clean, "follow")
-	if not keepFollow then StopFollow() end
+	if not keepFollow then StopFollow(true) end
 	if blend and blend > 0 then
 		for _, m in pairs(movers) do
 			m.suspended = nil

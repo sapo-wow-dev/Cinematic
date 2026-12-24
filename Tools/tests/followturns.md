@@ -1,0 +1,34 @@
+# Follow Turns: test ledger
+Goal: Follow Turns, a standalone feature (Controls > Follow): the view holds while you turn with a key, then glides back behind you, where no camera of ours has the view (standing, on foot, mounted, towns). The Auto-run Cam and the RP Walk Cam keep their own.
+Code: Camera/FollowTurns.lua, Camera/Camera.lua (UpdateTurnFollow, OrbitQuiet, OnTurnKey), Camera/CameraScripts.lua (follower), Dev/FollowTurnsTest.lua
+
+## Questions
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q1 | Does the Auto-run Cam hold and glide on a key turn? | forever | YES: held 34 deg, glided back (qf2a5) | run 3 |
+| Q2 | Does the RP Walk Cam hold and glide on a key turn? | forever | YES: held 92 deg, glided back (qf2a5) | run 3 |
+| Q3 | Why did "nothing happen" for the user? | forever | Because the user turned on foot: the feature only ran under the two cameras. Built the standalone. | run 3 + the user, 2026-12-23 |
+| Q4 | Does the standalone hold and glide standing still, in the real game (CineMode off, Allow outside CineMode on)? | forever | YES: held 102 deg, glided back to 0 (qfc91, CineMode off, Allow outside on) | run 4 |
+| Q5 | Does the orbit wake with the key (no lost first frames), and sleep again after? | forever | YES: the first sample already -12.9 deg with the key; ended at 0.0 (qfc91) | run 4 |
+| Q6 | Does the status chip read Following / Idle / Auto-run Cam in charge in game? | forever | open: the Follow tab was not built when the step ran (lazy page); next time open the page first | run 4 |
+
+## Plan tree
+Q4 yes -> done (confirm run is this run). Q4 no -> the log's gates line says which gate was shut; the orbit-awake and arming lines say if the engine part never ran.
+Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, corners, steering, weave, rows off, tab off.
+
+## Runs
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 1 q6a70 | 2026-12-23 | followturns | nothing (test read the wrong state, gate misread) | all |
+| 2 q707d | 2026-12-23 | followturns | cancelled before it ran | all |
+| 3 qf2a5 | 2026-12-23 | followturns | Q1, Q2 | Q4: the feature did not exist yet |
+| 4 qfc91 | 2026-12-23 | followturns | Q4, Q5 | Q6: the tab was not built (open it in the step) |
+
+## Reevaluation before run 4
+- Broke: the plan assumed the two cameras' glide was broken ("nothing happens"). Run 3 showed both work. The real gap was the missing feature.
+- Unknown: Q4 (real game, CineMode off + Allow outside), Q5 (wake on the key, sleep after), Q6 (the chip). Nothing else: the engine is proven offline and the cameras in game.
+- Covers: step 1 reads every gate and the chip; step 2 is one real turn standing, sampled every frame, which answers Q4 and Q5. Steps 3 and 4 (the cameras) are marked proven and left out.
+
+## Run 5 (confirm of the 180 fixes, 2026-12-23)
+- Built: drift fix (both engines integrate the speed really sent), a cut-short script follow finished by the orbit (ns.FollowFinish), tail on a clock (done 1.5 deg, last 15 deg in 1.2 s). Offline: camera-sim 179/179 incl. 51 'seq' 180 scenarios.
+- In game this run only re-proves the standalone hold + glide (step 2) with the new tail; the camera steps stay proven (their glide code changed only in constants and the offset count).

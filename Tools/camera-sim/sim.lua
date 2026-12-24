@@ -925,16 +925,20 @@ local function FollowTurn(label, camName, deg, opts)
 	opts = opts or {}
 	Scenario("follow " .. label, { maxTurn = 200, settle = 10, settings = function(db)
 		db.runOrbit, db.walkOrbit = false, false -- (the sway would move the view too: measured alone)
-		db.followRunSpeed, db.followWalkSpeed = opts.speed or 0, opts.speed or 0
-		db.runGlideDelay = 0.5 * 1.25 ^ (opts.wait or 0) -- (Wait is the camera's own delay, in seconds)
-		db.walkGlideDelay = 1.5 * 1.25 ^ (opts.wait or 0)
-		if opts.corners ~= nil then db.followRunCorners, db.followWalkCorners = opts.corners, opts.corners end
+		-- (The two cameras follow as they always did: their own delays, no numbers of the Follow tab.)
+		if camName == "any" then
+			-- Follow Turns' own (FollowTurns.lua): where no camera of ours has the view; Wait and Speed in steps.
+			db.followAnyAlways = not opts.expectOff
+			db.followAnyWait, db.followAnySpeed = opts.wait or 0, opts.speed or 0
+			db.followAnyCorners = opts.corners == true
+			db.outsideCineCameras = true
+			db.idleOrbit, db.cozyOrbit = false, false
+		end
 		if opts.tabOff then db["tabOn:Shoulder Cam/page:followturns"] = false end
-		if opts.rule then db.followTurnAlways = false end
 	end }, function(T)
 		local W, me, cam = T.W, T.me, T.cam
 		if camName == "walk" then W.Key("ToggleRun") me.walkMode = true end
-		W.AutoRun(true)
+		if camName ~= "any" then W.AutoRun(true) end -- ("any": standing, no camera of ours has the view)
 		W.Run(14) -- (the travel camera starts, calm after the last turn)
 		local samples, prev = {}, W.AfterTick
 		W.AfterTick = function()
@@ -957,8 +961,8 @@ local function FollowTurn(label, camName, deg, opts)
 			if opts.weave then W.Run(0.25) end
 		end
 		W.Run(((opts.speed or 0) < 0 or (opts.wait or 0) > 0) and 40 or 16)
-		local waitBy = 1.25 ^ (opts.wait or 0)
-		local base = (camName == "walk" and 1.5 or 0.5)
+		local waitBy = (camName == "any" and 1.4 or 1.25) ^ (opts.wait or 0)
+		local base = (camName == "walk" and 1.5 or camName == "any" and 1.0 or 0.5)
 		local expect = base * waitBy
 		-- measure from the last release
 		local startI
@@ -981,7 +985,7 @@ local function FollowTurn(label, camName, deg, opts)
 				peak = math.max(peak, math.abs(s.v))
 				if lastV then maxJump = math.max(maxJump, math.abs(s.v - lastV)) end
 				flip = math.min(flip, s.off * sign)
-				if not settled and math.abs(s.off) < 1.0 then settled = s.t - releaseAt end
+				if not settled and math.abs(s.off) < 2.0 then settled = s.t - releaseAt end
 			end
 			lastV = s.v
 		end
@@ -989,7 +993,7 @@ local function FollowTurn(label, camName, deg, opts)
 		T.notes[#T.notes + 1] = ("held %.0f deg off; glide began %.2fs after release (camera delay %.2f x%.2f = %.2f); peak %.0f deg/s; biggest frame jump %.1f deg/s; overshoot %.1f deg; settled %s; ends %.2f deg off")
 			:format(startOff, began or -1, base, waitBy, expect, peak, maxJump, -flip, settled and ("%.1fs"):format(settled) or "never", final)
 		T.Expect(began, "the view never glided back")
-		local flat = camName == "walk" and 40 or 70
+		local flat = camName == "walk" and 40 or camName == "any" and 55 or 70
 		if opts.corners == false then T.Expect(peak <= flat * 1.05, ("big-turn switch off, yet peak %.0f deg/s is over the flat %d"):format(peak, flat)) end
 		if opts.corners == true then T.Expect(peak > flat * 1.2, ("big-turn switch on, yet peak %.0f deg/s is no quicker than the flat %d"):format(peak, flat)) end
 		if began and not opts.weave then
@@ -998,27 +1002,138 @@ local function FollowTurn(label, camName, deg, opts)
 		T.Expect(-flip < 1.0, ("swung past behind you by %.1f deg"):format(-flip))
 		T.Expect(maxJump < 0.2 * peak + 2, ("a jump of %.1f deg/s in one frame, peak %.0f (not eased)"):format(maxJump, peak))
 		T.Expect(settled and settled < 30, "did not settle behind you")
-		T.Expect(math.abs(final) < 1.0, ("ended %.2f deg off"):format(final))
+		T.Expect(math.abs(final) < 1.6, ("ended %.2f deg off"):format(final))
 		T.Expect(cam.yawRate == 0, "still turning at the end")
 	end)
 end
+-- The two cameras, as they always followed (their own numbers; nothing of the Follow tab reaches them).
 for _, c in ipairs({ "run", "walk" }) do
 	FollowTurn(c .. " nudge 15", c, 15)
 	FollowTurn(c .. " corner 90", c, 90)
 	FollowTurn(c .. " uturn 180", c, 180)
 	FollowTurn(c .. " right corner 90", c, -90)
 	FollowTurn(c .. " weave", c, 40, { weave = { 40, -50, 30, -20 } })
-	FollowTurn(c .. " wait -5 corner", c, 90, { wait = -5 })
-	FollowTurn(c .. " wait +5 corner", c, 90, { wait = 5 })
-	FollowTurn(c .. " speed -5 corner", c, 90, { speed = -5 })
-	FollowTurn(c .. " speed +5 corner", c, 90, { speed = 5, jump = 20 })
-	FollowTurn(c .. " tab off", c, 90, { tabOff = true, expectOff = true })
-	FollowTurn(c .. " corners off", c, 90, { corners = false })
-	FollowTurn(c .. " corners on", c, 90, { corners = true })
+	FollowTurn(c .. " tab off still follows", c, 90, { tabOff = true })
 	FollowTurn(c .. " uturn 135", c, 135)
-	FollowTurn(c .. " uturn speed -5", c, 180, { speed = -5 })
-	FollowTurn(c .. " uturn speed +5", c, 180, { speed = 5 })
 	FollowTurn(c .. " uturn slow key", c, 180, { rate = 60 })
+end
+-- Follow Turns' own, standing (no camera of ours): the same glide through the orbit's turn follow.
+FollowTurn("any nudge 15", "any", 15)
+FollowTurn("any corner 90", "any", 90)
+FollowTurn("any uturn 180", "any", 180)
+FollowTurn("any right corner 90", "any", -90)
+FollowTurn("any weave", "any", 40, { weave = { 40, -50, 30, -20, 25 } }) -- (net 25: armed from the first key, a weave that nets 0 leaves nothing to glide)
+FollowTurn("any wait -5 corner", "any", 90, { wait = -5 })
+FollowTurn("any wait +5 corner", "any", 90, { wait = 5 })
+FollowTurn("any speed -5 corner", "any", 90, { speed = -5 })
+FollowTurn("any speed +5 corner", "any", 90, { speed = 5 })
+FollowTurn("any corners on", "any", 90, { corners = true })
+FollowTurn("any corners off", "any", 90, { corners = false })
+FollowTurn("any row says no", "any", 90, { expectOff = true })
+FollowTurn("any tab off", "any", 90, { tabOff = true, expectOff = true })
+FollowTurn("any uturn slow key", "any", 180, { rate = 60 })
+
+-- Follow Turns, the messy 180s (2026-12-23, "sometimes a 180 doesn't bring the camera round"): a list of events
+-- (a key turn, a wait, the mouse on the camera, auto-run off), then 30 s of hands off. Measures where the view
+-- ends (behind you is 0), how long after your last key it took, the longest stall (the view away from behind
+-- you and not moving, after the glide began), and any overshoot. mustEnd = false: the scene itself ends the follow.
+local function FollowSeq(label, camName, events, opts)
+	opts = opts or {}
+	Scenario("seq " .. label, { maxTurn = 260, settle = 10, tick = opts.tick, settings = function(db)
+		db.runOrbit, db.walkOrbit = false, false
+		if camName == "any" then
+			db.followAnyAlways, db.followAnyWait, db.followAnySpeed = true, 0, 0
+			db.followAnyCorners = opts.corners == true
+			db.outsideCineCameras = true
+			db.idleOrbit, db.cozyOrbit = false, false
+		end
+	end }, function(T)
+		local W, me, cam = T.W, T.me, T.cam
+		if camName == "walk" then W.Key("ToggleRun") me.walkMode = true end
+		if camName ~= "any" then W.AutoRun(true) end
+		if camName == "any" and opts.moving then W.Move(true) end
+		W.Run(14)
+		local samples, prev = {}, W.AfterTick
+		W.AfterTick = function()
+			prev()
+			samples[#samples + 1] = { t = W.now, off = WrapDeg(-cam.yaw), v = cam.yawRate * (tonumber(W.cvars.cameraYawMoveSpeed) or 0) }
+		end
+		local lastRelease, grabbed = W.now, false
+		for _, e in ipairs(events) do
+			if e.turn then
+				local rate = e.rate or 120
+				local k = e.turn > 0 and "TurnLeft" or "TurnRight"
+				W.Key(k .. "Start")
+				for _ = 1, math.floor(math.abs(e.turn) / rate / W.TICK + 0.5) do
+					me.facing = me.facing + (e.turn > 0 and 1 or -1) * rate * W.TICK
+					W.Tick()
+				end
+				W.Key(k .. "Stop")
+				lastRelease = W.now
+			elseif e.mouse then
+				grabbed = true
+				W.Press("left", 0) W.Run(e.mouse) W.Let("left")
+			elseif e.stopRun then
+				W.AutoRun(false)
+			elseif e.run then
+				W.Run(e.run)
+			end
+		end
+		W.Run(30)
+		local startI
+		for i, s in ipairs(samples) do if s.t >= lastRelease then startI = i break end end
+		local first = samples[startI]
+		local peakOff, settled, stall, stallStart, wasMoving = 0, nil, 0, nil, false
+		for i = startI, #samples do
+			local s = samples[i]
+			peakOff = math.max(peakOff, math.abs(s.off))
+			if not settled and i > startI + 10 and math.abs(s.off) < 2.0 then settled = s.t - lastRelease end
+			if math.abs(s.v) > 1 then wasMoving = true end
+			if wasMoving and math.abs(s.off) > 5 and math.abs(s.v) < 1 then
+				stallStart = stallStart or s.t
+				stall = math.max(stall, s.t - stallStart)
+			else
+				stallStart = nil
+			end
+		end
+		local final = samples[#samples].off
+		-- (How long after your last key until the view is within half, a quarter, a tenth and a few degrees of behind you.)
+		local marks, reach = { 0.5, 0.25, 0.1 }, {}
+		for _, share in ipairs(marks) do
+			for i = startI, #samples do
+				if math.abs(samples[i].off) <= math.abs(first.off) * share then reach[#reach + 1] = ("%.1fs"):format(samples[i].t - lastRelease) break end
+			end
+		end
+		T.notes[#T.notes + 1] = ("at your last key the view was %.0f deg off; half way %s, a quarter %s, a tenth %s; settled %s; ends %.1f deg off; longest stall %.1fs")
+			:format(first.off, reach[1] or "-", reach[2] or "-", reach[3] or "-", settled and ("%.1fs"):format(settled) or "never", final, stall)
+		if opts.mustEnd ~= false and not grabbed then
+			T.Expect(math.abs(final) < 1.6, ("the view ended %.1f deg off behind you"):format(final))
+			T.Expect(not settled or settled < (opts.within or 14), ("took %.1fs to come round"):format(settled or 0))
+			T.Expect(stall < (opts.stallMax or 1.5), ("stalled %.1fs, off by more than 5 deg and not moving"):format(stall))
+		end
+	end)
+end
+for _, c in ipairs({ "run", "walk", "any" }) do
+	FollowSeq(c .. " 180 two taps, 0.3 s apart", c, { { turn = 90 }, { run = 0.3 }, { turn = 90 } })
+	FollowSeq(c .. " 180 two taps, 0.9 s apart", c, { { turn = 90 }, { run = 0.9 }, { turn = 90 } })
+	FollowSeq(c .. " 180 two taps, 1.8 s apart", c, { { turn = 90 }, { run = 1.8 }, { turn = 90 } })
+	FollowSeq(c .. " 180 then 180 back at once", c, { { turn = 180 }, { run = 0.2 }, { turn = -180 } })
+	FollowSeq(c .. " 180 then 180 back mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { turn = -180 } })
+	FollowSeq(c .. " 180 then 90 more mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { turn = 90 } })
+	FollowSeq(c .. " 180 fast key 240/s", c, { { turn = 180, rate = 240 } })
+	FollowSeq(c .. " 180 at 30 fps", c, { { turn = 180 } }, { tick = 1 / 30 })
+	FollowSeq(c .. " 180 at 15 fps", c, { { turn = 180 } }, { tick = 1 / 15 })
+	FollowSeq(c .. " 200 turn", c, { { turn = 200 } })
+	FollowSeq(c .. " 270 turn", c, { { turn = 270 } })
+	FollowSeq(c .. " 360 spin", c, { { turn = 360 } })
+	FollowSeq(c .. " 180 right", c, { { turn = -180 } })
+	FollowSeq(c .. " 180 in 3 taps", c, { { turn = 60 }, { run = 0.4 }, { turn = 60 }, { run = 0.4 }, { turn = 60 } })
+	FollowSeq(c .. " left 120 then right 300", c, { { turn = 120 }, { run = 0.5 }, { turn = -300 } })
+	FollowSeq(c .. " 180, mouse grabs the view mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { mouse = 0.5 } }, { mustEnd = false })
+end
+FollowSeq("any 180 while walking by hand", "any", { { turn = 180 } }, { moving = true })
+for _, c in ipairs({ "run", "walk" }) do
+	FollowSeq(c .. " 180 then auto-run stops mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { stopRun = true } }, { stallMax = 5 }) -- (its own When it ends, about 4 s, has the view first)
 end
 
 Scenario("sit / stand flapping", { maxStarts = 14 }, function(T)

@@ -1757,6 +1757,8 @@ function ns.HookCameraInput()
 				ns.manualCam = nil
 			end
 			ns.StopAFKEvent()
+			-- (Follow Turns' own: the orbit up with the key, so the turn is held from its first frame.)
+			if ns.FollowAnywhereOn and ns.FollowAnywhereOn() then ns.WakeOrbit() end
 		end
 	end
 	for name, value in pairs({ TurnLeftStart = true, TurnLeftStop = false }) do
@@ -2010,7 +2012,8 @@ local function MoveAxis(axis, degreesPerSecond, positive)
 	-- back, the speed is worked out from yours: worked out from the fly-by's,
 	-- it would jump as yours came back.)
 	local held = axis == ns.yawAxis and ns.flyByHoldsYawSpeed and ns.YourSpeed(axis.speedCVar)
-	local speed = degreesPerSecond / (held or tonumber(GetCVar(axis.speedCVar)) or axis.defaultSpeed)
+	local base = held or tonumber(GetCVar(axis.speedCVar)) or axis.defaultSpeed
+	local speed = degreesPerSecond / base
 	-- Every MoveView*Start call restarts the camera move, which hitches if done
 	-- every frame. Skip imperceptible changes, and while already moving the same
 	-- way, change speed at most every ORBIT_RESTART_INTERVAL. (Early in a move
@@ -2027,7 +2030,7 @@ local function MoveAxis(axis, degreesPerSecond, positive)
 			return
 		end
 	end
-	axis.positive, axis.moving, axis.speed, axis.lastStart = positive, true, speed, now
+	axis.positive, axis.moving, axis.speed, axis.lastStart, axis.base = positive, true, speed, now, base
 	CallCameraFunction(positive and axis.positiveStart or axis.negativeStart, speed)
 end
 
@@ -2492,11 +2495,11 @@ local travelRecenter = false
 local TURN_FOLLOW_TIME = 1.6  -- seconds: how lazily it follows (bigger is gentler)
 local TURN_FOLLOW_MAX = 40    -- degrees per second, at most
 local TURN_FOLLOW_ACCEL = 30  -- degrees per second per second: eases the glide in and out
-local TURN_FOLLOW_DONE = 0.5  -- degrees: close enough to behind
+local TURN_FOLLOW_DONE = 1.5  -- degrees: close enough to behind (a 180 once crept the last half degree for seconds)
 local GLIDE_BRAKE_MARGIN = 0.8 -- share of the full stopping speed allowed (some slack)
 local GLIDE_LAG = 0.08 -- seconds the camera runs on at its last speed (the view's speed changes only so often): braked for sooner
 local GLIDE_TOP_CAP = 180 -- degrees a second, whatever Speed says: faster reads as a whip
-local GLIDE_TAIL_SECS, GLIDE_TAIL_DEG = 3, 6 -- the last few degrees close within a few seconds, however slow the glide
+local GLIDE_TAIL_SECS, GLIDE_TAIL_DEG = 1.2, 15 -- the last 15 degrees close on a clock (1.2 s to a third), however slow the glide
 -- While gliding, the game's own camera follow is off so the two don't fight.
 local TURN_FOLLOW_CVARS = ns.CVarSet("Follow off: turn glide", "camera follow off while gliding behind you",
 	{ values = { cameraSmoothStyle = "0" } })
@@ -2510,9 +2513,14 @@ local lastTurnAt = -math.huge
 -- The camera's yaw: the orbit's own speed (signed, left positive) plus any
 -- turn-follow speed.
 local function DriveYaw(speed)
-	if ns.mouseSteering then StopAxis(ns.yawAxis) return end -- (turning it would turn you)
+	if ns.mouseSteering then StopAxis(ns.yawAxis) ns.orbit.yawDrift = 0 return end -- (turning it would turn you)
 	local total = speed + yawExtra
 	MoveAxis(ns.yawAxis, math.abs(total), total > 0)
+	-- What the game is really turning at, less what was asked (MoveAxis skips small changes): the turn follow
+	-- takes it off its own count next frame, so its idea of where the view is can't drift (1-2 degrees a 180).
+	local axis = ns.yawAxis
+	local actual = axis.moving and axis.speed * (axis.base or 1) * (axis.positive and 1 or -1) or 0
+	ns.orbit.yawDrift = actual - total
 end
 -- Each camera has a fixed style (no mode choice): steady sweeps standing
 -- still, swings behind you on flights and while RP walking.
@@ -2560,6 +2568,9 @@ local TRAVEL = {
 		name = "walk", swing = "walkSwingBehind", delay = "walkGlideDelay", glide = { 1.6, 40, 30 } },
 	run = { orbit = "runOrbit", zoom = "runZoom", pause = "runInputPause",
 		name = "run", swing = "runSwingBehind", delay = "runGlideDelay", glide = { 1.0, 70, 60 } },
+	-- Follow Turns' own (FollowTurns.lua), where no camera of ours has the view: only for the turn
+	-- follow, never a scene's camera. Its Wait is ns.FollowAnywhereWait.
+	any = { name = "any", glide = { 1.3, 55, 45 } },
 }
 -- Standing still and the travel modes hand over seamlessly between each other.
 local FOOT_ORBIT = { idleOrbit = true, walkOrbit = true, runOrbit = true, cozyOrbit = true }
@@ -3937,7 +3948,10 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	yawExtra = 0
 	local testing = now < (ns.turnTestUntil or 0) -- /cine turnhold
 	-- (Follow Turns' tab and Show in row too, FollowTurns.lua: asked only while a travel camera follows.)
-	local follow = ((travel and cinematic and ns.db[T.swing] and (not ns.FollowTurnsOn or ns.FollowTurnsOn(T.name))) or testing)
+	-- (Follow Turns' own, travel "any": its tab's switch and Show in row, FollowTurns.lua, asked only now, while
+	-- a turn is followed. The two cameras follow as their own settings say.)
+	local follow = ((travel and cinematic and (travel == "any" and (ns.orbit.finishing or ns.FollowAnywhereOn and ns.FollowAnywhereOn())
+		or travel ~= "any" and ns.db[T.swing])) or testing)
 		and not IsMouseOnCamera()
 		and not InCombatLockdown()
 		and not ns.mouseSteering -- (mouselook keeps the camera behind you)
@@ -3946,14 +3960,15 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	-- dead mid-swing. That turn just carries on as normal.
 	if not follow then
 		followArmed = false
-	elseif not followArmed and (testing or now - lastAnyTurnAt >= TRAVEL_START_AFTER_TURN) then
+	elseif not followArmed and (testing or travel == "any" or now - lastAnyTurnAt >= TRAVEL_START_AFTER_TURN) then
+		-- (Follow Turns' own starts with the key: nothing was running to be caught mid-swing.)
 		followArmed = true
 	end
 	follow = follow and followArmed
 	if travelRecenter and now < recenterUntil then
 		follow = false -- lining up behind you: camera follow already handles turns
 	end
-	local glideDelay = T and ns.db[T.delay] or ns.db.walkGlideDelay
+	local glideDelay = (travel == "any" and (ns.orbit.finishing and 0 or ns.FollowAnywhereWait())) or (T and ns.db[T.delay]) or ns.db.walkGlideDelay
 	-- (Follow Turns' Speed steps, a camera each: 1 at the middle, FollowTurns.lua. Its Wait is the delay itself.)
 	local speedBy = ns.FollowTurnsSpeed and ns.FollowTurnsSpeed(T and T.name) or 1
 	if steering then
@@ -4020,7 +4035,10 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		-- The view's offset from your facing is exactly what's been sent to the
 		-- camera: the counter-turn (holding it against your turn) plus the glide.
 		local rate = -turnRate + turnGlide
-		turnOffset = turnOffset + rate * elapsed
+		-- (Less what the game was off its asked speed by last frame: with no sway, the turn is all the yaw.)
+		local o = ns.orbit
+		local drift = o.level <= 0 and o.yawDrift or 0
+		turnOffset = turnOffset + (rate - drift) * elapsed
 		-- Work from where you actually ended up facing: a full spin leaves the
 		-- view where it started, so the offset wraps to the short way round
 		-- (-180..180) instead of piling up whole turns.
@@ -4328,10 +4346,25 @@ ns.DecideScene = ns.Profiled("ns.DecideScene", ns.DecideScene)
 -- (A camera moving the view with code of its own, not the orbit's: one playing
 -- as its script, the quest camera, Chat Cam.)
 local OWN_CODE_CAMS = { quest = true, chatcam = true }
+-- A camera script's turn follow was cut short (its camera ended: auto-run stopped) with the view off behind you:
+-- the orbit finishes the turn, once nothing of ours has the view (its script's own ending done; 8 seconds to; UpdateOrbit takes it).
+function ns.FollowFinish(offset)
+	if math.abs(offset) < 3 then return end
+	local o = ns.orbit
+	o.finishPending, o.finishAt = offset, GetTime()
+	ns.WakeOrbit()
+end
 function ns.OrbitQuiet(s)
+	if ns.orbit.finishPending or ns.orbit.finishing then return false end
 	local cam = s.cam
 	if cam ~= nil and not OWN_CODE_CAMS[cam] and not (ns.PlayingCameraScript() ~= nil and ns.PlayingCameraKey
 		and ns.PlayingCameraKey(true) == cam) then
+		return false
+	end
+	-- (Follow Turns' own: a turn key down, or the view still gliding, with its row saying yes: the orbit's turn follow
+	-- does it, FollowTurns.lua. Asked only then.)
+	if (turnKeys.left or turnKeys.right or turnOffset ~= 0 or turnGlide ~= 0) and ns.FollowAnywhereOn
+		and ns.FollowAnywhereOn() then
 		return false
 	end
 	return not s.dead and not s.onTaxi and not ns.DEATH_CVARS.active
@@ -4437,10 +4470,29 @@ function ns.UpdateOrbit(cinematic, elapsed)
 	-- The cozy camera while walking (weapon drawn, walking or auto-walking)
 	-- follows turns the way auto-run does.
 	local followTravel, followT = travel, T
+	local orb = ns.orbit
+	if orb.finishPending then
+		-- (A script's cut-short follow: taken up once nothing has the view; given up after a while, or if you turn.)
+		if now - orb.finishAt > 8 or turnKeys.left or turnKeys.right or ns.mouseSteering then
+			orb.finishPending = nil
+		elseif (s.cam == nil or (s.cam == "run" or s.cam == "walk") and ns.PlayingCameraScript() == nil)
+			and not travel and not cozy and not ns.travelHeld then
+			-- (The travel camera's name lingers a few seconds after you stop; its script is what has the view.)
+			turnOffset, turnGlide, turnRate, lastTurnAt = orb.finishPending, 0, 0, -math.huge
+			orb.finishPending, orb.finishing = nil, true
+		end
+	end
 	if not travel and cozy and ns.playerMoving then
 		followTravel, followT = "run", TRAVEL.run
+	elseif not travel and not cozy and not ns.travelHeld
+		and ((orb.finishing and turnOffset ~= 0) or s.cam == nil and ns.FollowAnywhereOn
+			and (turnKeys.left or turnKeys.right or turnOffset ~= 0 or turnGlide ~= 0)) then
+		-- (Follow Turns' own: no camera of ours has the view, a turn key is down or the view still gliding.)
+		followTravel, followT = "any", TRAVEL.any
 	end
-	UpdateTurnFollow(now, elapsed, followTravel, followT, cinematic and not ns.travelHeld, turning, turned)
+	UpdateTurnFollow(now, elapsed, followTravel, followT,
+		(cinematic or (followTravel == "any" and (orb.finishing or ns.db.outsideCineCameras ~= false))) and not ns.travelHeld, turning, turned)
+	if orb.finishing and turnOffset == 0 then orb.finishing = nil end -- (done, or given up on)
 	-- Started steering a lot while auto-running: lower the camera promptly
 	-- (don't wait out a pause between sway moves).
 	if steeringNow and not steerLowered and (orbitPrefix == "runOrbit" or orbitPrefix == "walkOrbit")

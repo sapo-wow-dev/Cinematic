@@ -225,9 +225,5 @@ UPDATE wheelStopsOldV1 | changes nothing: Wheel Zoom's Medium and Far stops are 
 CHANGED cardOffsetY_revived: "default" -> 0 | keeps what they see: VITALITY RESTORED sat in the middle; it now starts 15% higher for new installs and Resets, so saved settings and profiles get Move up 0 written in (the user OKd the plan 2026-12-23)
 UPDATE revivedHigherKeptV1 | the line above, live and saved profiles; reset points left so a Reset brings the higher spot; a Move up they'd picked stays
 TYPE cardOffsetY_revived: "default" -> 0.15 | the new start for new installs only; the update above holds everyone else at the middle
-NEW ON tabOn:Shoulder Cam/page:followturns | the Controls page's new Follow tab (Follow Turns): its switch is on, as the Auto-run and RP Walk cameras always followed your turns; the cameras' own runSwingBehind / walkSwingBehind still gate it, so a player's own off there stays off (the user OK, 2026-12-23)
-NEW ON followRunSteer | Follow Turns' Quicker while steering a lot, Auto-run: on, as the camera always glided back quicker while you steer a lot (the user OK, 2026-12-23)
-NEW ON followWalkSteer | Follow Turns' Quicker while steering a lot, RP Walk: on, as the camera always did (the user OK, 2026-12-23)
-NEW ON followRunCorners | Follow Turns' Quicker after a big turn, Auto-run: on, as the camera always swung round quicker on a big turn (the user OK, 2026-12-23)
-NEW ON tabOn:Shoulder Cam/followtabs:run | Follow Turns' Auto-run tab switch: on, as the camera followed your turns before (the user OK, 2026-12-23)
-NEW ON tabOn:Shoulder Cam/followtabs:walk | Follow Turns' RP Walk tab switch: on, as the camera followed your turns before (the user OK, 2026-12-23)
+NEW ON tabOn:Shoulder Cam/page:followturns | the Controls page's new Follow tab (Follow Turns, for where no camera of ours has the view): its switch is on, but the feature ships off (its Show in row has Always unticked and no rule), so nothing changes for a player until they tick it; the Auto-run and RP Walk cameras follow as their own settings say, as before (the user, 2026-12-23: standalone feature)
+NEW ON followAnySteer | Follow Turns' Quicker while steering a lot: on, inside a feature that ships off (nothing runs until its Show in row is ticked), so it changes nothing for a player (the user, 2026-12-23: standalone feature)
