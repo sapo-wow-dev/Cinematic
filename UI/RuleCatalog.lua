@@ -223,7 +223,8 @@ function ns.RuleCatalog()
 				{ "swimming", "Swimming", nil, "swim" }, { "underwater", "Under water", nil, "submerged" },
 				{ "flying", "Flying", nil, "fly" }, { "gliding", "Gliding", nil, "skyriding", client = Retail },
 				{ "fast", "Moving fast", "Faster than a 60% mount.", "speed" }, { "falling", "Falling", nil, "jump" },
-				{ "taxi", "On a flight path", nil, "flight taxi" } }) } } },
+				{ "taxi", "On a flight path", nil, "flight taxi" },
+				{ "stopwatch", "Stopwatch running", "The game's stopwatch counting.", "timer clock" } }) } } },
 		{ key = "world", name = L["World"], sub = L["The weather and the time of day."], color = { 0.55, 0.9, 0.7 },
 			sections = {
 				{ name = L["Weather"], words = Words({

@@ -152,6 +152,8 @@ or a line in the ledger saying why it doesn't apply):
   stops if not**: a measurement of the game's own behavior reads like ours
   (runs qd322, qbc91, qde3b, 2026-12-20).
 - **How the game fades what you wait for** (q3a2f, 2026-12-23): before a step waits for a frame to fade, read how Frames.lua fades its row. A holder (the party frames' CompactPartyFrame) is never faded, its members are, and a row can also be kept up by a place list (groupShow ticks party and raid frames by default): untick every list, wait on the members. A step that needs a group or a target WAITS for it (r:WaitFor), never skips; `add` refuses a --needs naming a group the test's own needs don't (group_problem).
+- **A new frame row needs its frame on the managed list** (q6ea6, 2026-12-24, Stopwatch and Countdown): a Frames.lua row only fades frames already added by `FRAME_GROUPS` or a scanner (`ns.AddFoundFrame`); its `frames` names are only matched. The offline check asserts the add (`Tools/offline/gametimers.lua`), then the fade steps in game.
+- **A timing window comes from a measured timeline, never a guess** (qcf1a, 2026-12-24: three guessed windows, three runs): the first run logs the alpha over time on `GetTime()` (a `r:Shot` in the loop holds it 1 to 2 s), the verdict windows come from that.
 - **Which engine a camera runs on** (Follow Turns, 2026-12-23, qf2a5 wasted run 1): the built-in Auto-run and RP Walk
   cameras play AS SCRIPTS (`ns.CameraOffWhy` says "plays run"), so the script's own state is the live one
   (`ns.GetFollowerDebug`), not the orbit's (`ns.GetTurnDebug`, always 0 then), and `IsCameraOffHere` true is not "off".

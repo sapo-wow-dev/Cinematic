@@ -5255,6 +5255,9 @@ do
 			-- (Its QoL tab: the tracker's extras, 2026-12-19.)
 			{ "Quest QoL", "Interface\\Icons\\INV_Misc_Note_01", label = "Quest Tracker", section = "Map & Quests",
 				tabOf = "HUD:quests" },
+			-- (The Timers icon's Show Advanced tab: the stopwatch's reveal, 2026-12-24.)
+			{ "Timers", "Interface\\Icons\\INV_Misc_PocketWatch_01", label = "Timers", section = "Timers",
+				tabOf = "HUD:combat" },
 			-- (Buffs & Debuffs: one icon, its Show in the HUD's, Reveal and links this page's, 2026-11-16.)
 			{ "Buffs/debuffs", "Interface\\Icons\\Spell_Holy_WordFortitude", label = "Buffs/Debuffs", section = "Buffs & Debuffs",
 				tabOf = "HUD:buffs" },
@@ -20665,6 +20668,43 @@ function PageMakers.CreateQuestTrackerPanel()
 	RegisterSubpage(canvas, L["Quest tracker"], L["Quest Tracker"])
 end
 
+-- Sub-page: the Timers icon's Show Advanced tab: what brings the faded stopwatch
+-- up for a while (GameTimers.lua), 2026-12-24.
+function ns.CreateTimersAdvancedPanel()
+	local canvas, content = CreateScrollPage()
+
+	local title = Label(content, "GameFontNormalLarge", L["Show Advanced"])
+	local tabs = ns.PageTabs(content, ns.ShowInTabs("timers"), ns.ShowInIndex("timers", "Timers"))
+	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
+
+	local subtitle = PageIntro(content, title, L["What brings the hidden stopwatch up for a while."])
+
+	local function MakeBody()
+	local reveal = Check(content, "stopwatchReveal", L["Show the stopwatch when it opens"],
+		L["Brings the stopwatch up for a few seconds when you open it with /stopwatch."])
+	reveal:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -14)
+
+	-- (The row's own rule, so the Show tab's rules and this box say the same thing.)
+	local running = Check(content, "stopwatchOnlyRunning", L["Show the stopwatch only while it runs"],
+		L["Hides the stopwatch until it starts counting."], function(value)
+		ns.db.frameRules = ns.db.frameRules or {}
+		ns.db.frameRules.stopwatch = value and "stopwatch" or ""
+		if ns.BumpSettings then ns.BumpSettings() end
+		if ns.WakeFramesPass then ns.WakeFramesPass("stopwatch rule") end
+	end)
+	running.Refresh = function(self)
+		local rules = ns.db.frameRules
+		self:SetChecked(rules and rules.stopwatch == "stopwatch")
+	end
+	running:SetPoint("TOPLEFT", reveal, "BOTTOMLEFT", 0, -6)
+
+	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end
+	lazyPages.Add(canvas, "Timers", MakeBody)
+	canvas:Hide()
+	RegisterSubpage(canvas, "Timers", L["Timers"])
+end
+
 -- Sub-page: the Quest Tracker icon's QoL tab, extras that aren't about when
 -- the tracker shows (the user, 2026-12-19). Its search: UI/QuestSearch.lua.
 function ns.CreateQuestQoLPanel()
@@ -29455,6 +29495,7 @@ ns.OnLanguage(function()
 	Lap("CreateMinimapPanel")
 	PageMakers.CreateQuestTrackerPanel()
 	if ns.OptionAvailable({ frames = { "QuestScrollFrame" } }) then ns.CreateQuestQoLPanel() end
+	ns.CreateTimersAdvancedPanel()
 	Lap("CreateQuestTrackerPanel")
 	ns.CreateInfoBarsPanel()
 	Lap("CreateInfoBarsPanel")

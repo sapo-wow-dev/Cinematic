@@ -246,6 +246,7 @@ CELL cooldowns none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL cooldownsbars none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=cooldowns+
 CELL cooldownsbuffs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=cooldowns+
 CELL cooldownsutility none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=cooldowns+
+CELL countdown none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL durability none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL encounter none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL extra none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
@@ -308,6 +309,7 @@ CELL rspartyroles none=----- always=+++++ combat=-+--- enemy=---+- friendly=----
 CELL rspartythreat none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=raidthreat+
 CELL rspartytitles none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=raidtitles+
 CELL stance none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL stopwatch none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL swing none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL target none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL topcenter none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+

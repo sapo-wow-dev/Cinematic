@@ -113,6 +113,7 @@ Support\FishFry.lua
 Support\WhisperMessenger.lua
 Frames.lua
 StatusBars.lua
+GameTimers.lua
 RuleAxes.lua
 UI\FightBuffs.lua
 UI\QuestStandIn.lua

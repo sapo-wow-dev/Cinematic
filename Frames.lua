@@ -3493,6 +3493,15 @@ ns.COMBAT_SHOW = {
 	{ key = "mirror", label = L["Breath bar"], default = false,
 		frames = { "MirrorTimerContainer", "MirrorTimer1", "MirrorTimer2", "MirrorTimer3" },
 		tip = L["The breath bar underwater and similar bars like fatigue."] },
+	-- The game's stopwatch window (/stopwatch) and its big pull-timer and battleground-start numbers
+	-- (2026-12-24, Discord "Hide/Fade Blizzard StopwatchFrame"). Always ticked to start with
+	-- (CINE_SHOW_DEFAULT), so nothing changes for anyone until they untick it. The stopwatch's
+	-- window is made when the game loads Blizzard_TimeManager (a later scan picks it up). The
+	-- numbers' holder fills the screen: no hover row (the mouse anywhere would count).
+	{ key = "stopwatch", label = L["Stopwatch"], default = false, frames = { "StopwatchFrame" },
+		tip = L["The game's stopwatch window, opened with /stopwatch."] },
+	{ key = "countdown", label = L["Countdown"], default = false, frames = { "TimerTracker" }, noHoverRow = true,
+		tip = L["The big countdown numbers for a pull timer or the start of a battleground."] },
 	-- Always ticked to start with (CINE_SHOW_DEFAULT): a boss's or quest's bar to watch.
 	{ key = "encounter", label = L["Encounter bar"], default = false, frames = FRAME_GROUPS.encounter,
 		tip = L["The extra bar some bosses, quests and vehicles bring up, such as a boss's own power."] },
@@ -3696,7 +3705,7 @@ local ROW_SECTIONS = {
 	swing = "swingtimer", castbar = "playercast", -- (your cast bar: Unit Frames' Show in)
 	meters = "combat", cooldowns = "cdm",
 	cooldownsutility = "cdm", cooldownsbuffs = "cdm", cooldownsbars = "cdm", encounter = "combat",
-	mirror = "combat",
+	mirror = "combat", stopwatch = "combat", countdown = "combat",
 	mainbar = "bars", art = "bars", bottomleft = "bars", bottomright = "bars",
 	pet = "bars", stance = "bars", totems = "bars", extra = "bars",
 	right1 = "bars", right2 = "bars", bar6 = "bars", bar7 = "bars", bar8 = "bars",
@@ -5451,7 +5460,7 @@ local CINE_SHOW_DEFAULT = {
 	raidroles = true, raidnames = true, raidpetnames = true, raidtitles = true, raidbuffs = true,
 	raiddebuffs = true, raidthreat = true, raidtarget = true, raidready = true, extra = true, voice = true,
 	encounter = true, targetcircle = true, selfhighlight = true, focustot = true, mirror = true,
-	errors = true, raidwarning = true,
+	errors = true, raidwarning = true, stopwatch = true, countdown = true,
 }
 function ns.IsCineShowOn(key, turns)
 	if not turns or turns < ns.FOLLOW_TURNS then key = ns.FollowKey(key) end -- (turns: ns.IsCombatShowOn's)
@@ -5666,6 +5675,8 @@ ns.RULE_WORDS = {
 	moving = "moving", autorun = "autorun", autorunning = "autorun", rpwalk = "rpwalk", walking = "rpwalk",
 	afk = "afk", away = "afk", -- (flagged AFK, where cam_idle waits for the AFK camera)
 	swimming = "swimming", swim = "swimming", flying = "flying", fly = "flying", outdoors = "outdoors", outside = "outdoors",
+	-- (The game's stopwatch counting: GameTimers.lua.)
+	stopwatch = "stopwatch", stopwatchrunning = "stopwatch",
 	resting = "resting", stealthed = "stealthed", stealth = "stealthed", -- (the game's own: IsResting...)
 	-- (Sitting or lying down, by an emote, the sit key or a seat, as Camera.lua
 	-- follows it; gliding, retail's skyriding in the air; interacting, at an
@@ -7920,6 +7931,7 @@ do
 		-- (afk: by event, ns.AddEventFact.)
 		facts.swimming = Want("swimming") and IsSwimming and ns.Flag(IsSwimming()) and true or false
 		facts.flying = Want("flying") and IsFlying and ns.Flag(IsFlying()) and true or false
+		facts.stopwatch = Want("stopwatch") and ns.StopwatchRunning ~= nil and ns.StopwatchRunning() or false
 		facts.outdoors = Want("outdoors") and IsOutdoors and ns.Flag(IsOutdoors()) and true or false
 		-- (resting: by event, ns.AddEventFact.)
 		-- (stealthed: by event, ns.AddEventFact.)
