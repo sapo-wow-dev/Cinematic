@@ -132,6 +132,27 @@ local function RunClient(client)
 	Check("gone after the fade", not State().running and not State().shown, tostring(State().running))
 	Check("the loop stops", not LoopOn())
 
+	-- a next craft that starts at once (Create All) must not cut the rings of the one before: they play on over it
+	ns.GetDB().craftVisionVary = false
+	local function NextAt(gap) -- (a craft, its end, `gap` seconds, the next craft, half a second into it: what is drawn)
+		ns.CraftVisionDemo("alchemy", 1.5, true, nil, 4) -- (a craft that ends well on its own after 1.5 s)
+		ns.CraftVisionDemoMore(3, 1) -- (the item made three times, as the game's result would say)
+		Step(1.5 + gap)
+		wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+		Cast("UNIT_SPELLCAST_START", 3275)
+		Step(0.5)
+		local n, icon = State().drawn, State().iconShown
+		Cast("UNIT_SPELLCAST_SUCCEEDED", 3275)
+		Step(6)
+		return n, icon
+	end
+	local cut, cutIcon = NextAt(0.3)
+	local late, lateIcon = NextAt(3.8)
+	Check("rings of a craft cut off by the next play on over it", cut > late, cut .. " vs " .. late)
+	Check("and so does its item (made x3)", cutIcon == true and lateIcon == false, tostring(cutIcon) .. " / " .. tostring(lateIcon))
+	Check("and are gone once their time is up", late > 0 and not State().running, tostring(late))
+	ns.GetDB().craftVisionVary = true
+
 	-- the +1 of a skill-up: the game's line during a craft, the number floats up with the finish
 	_G.SKILL_RANK_UP = "Your skill in %s has increased to %d."
 	wow.Fire("CHAT_MSG_SKILL", "Your skill in Alchemy has increased to 300.")

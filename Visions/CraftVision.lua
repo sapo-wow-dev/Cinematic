@@ -658,9 +658,8 @@ local function QualityExtras(q, t, s, U, x, y)
 	end
 	if B.rays then Stamp("flare", c[1], c[2], c[3], x, y, U * 0.62, s * 0.12, t * 0.12) end
 end
-local function Finish(look, a, s, U, x, y, item)
-	local T = Tier(item)
-	local c, l, K, len = T.col, T.light, T.K, T.len
+local function FinishRings(T, a, s, U, x, y)
+	local c, l, K = T.col, T.light, T.K
 	-- the flare at the first instant
 	local f = Clamp(1 - a / 0.8)
 	if T.flare > 0 and f > 0 then Stamp("flare", c[1], c[2], c[3], x, y - U * 0.04, U * (0.3 + 0.3 * K) * T.flare * (1.2 - f * 0.2), f * s, 0) end
@@ -681,6 +680,11 @@ local function Finish(look, a, s, U, x, y, item)
 		local v = Clamp(a / 1.5)
 		Stamp("ping", c[1], c[2], c[3], x, y + U * 0.1, U * (0.1 + v * 0.75 * K), (1 - v) * s * 1.2, 0, 0.3)
 	end
+end
+local function Finish(look, a, s, U, x, y, item)
+	local T = Tier(item)
+	local c, l, K, len = T.col, T.light, T.K, T.len
+	FinishRings(T, a, s, U, x, y)
 	for r = 0, T.rays - 1 do -- (rays turning behind the item, the second against the first)
 		local al = Clamp(a / 0.4) * Clamp((len * 0.8 - a) / 0.9)
 		local k = r == 0 and c or l
@@ -1174,8 +1178,10 @@ local function HideItems(c) -- (the finish's icons 2 and 3 and the counts)
 	if c.craftIcon3 then c.craftIcon3:Hide() end
 	if c.craftCnt then for i = 1, 3 do if c.craftCnt[i] then c.craftCnt[i]:Hide() end end end
 end
+local carry -- (a craft cut off in its finish by the next one: its run, so its whole finish (rings, item, x3, +1) plays on over it)
 local function Stop(keepCamera, release)
 	local hero = run and run.hero
+	if not keepCamera then carry = nil end
 	local good = not run or run.ok ~= false -- (a craft cut short lets its edge go sooner)
 	Rec.CardOff()
 	ns.FrameHider.Release("craft") -- (the cast bar and window the player listed come back)
@@ -1257,6 +1263,23 @@ local function Update()
 		local ex = after > 0 and Clamp(1 - after / 0.4) or 1 -- (and they leave as the finish begins)
 		if ex > 0 then QualityExtras(q, tt, s * ex, U, x, y) end
 	end
+	if carry then
+		local a = now - carry.endAt
+		if a < Tier(carry.item).len and not (run.endAt and run.ok) then
+			local cur = run
+			run = carry -- (the finish reads its own run: items, counts, +1)
+			Finish(carry.look, a, strength, U, x, y, carry.item)
+			if carry.up then SkillUp(a, strength, U, x, y) end
+			run = cur
+		else
+			if not (run.endAt and run.ok) then -- (this craft's own finish has drawn its items already)
+				if cv.craftIcon then cv.craftIcon:Hide() end
+				HideItems(cv)
+				if cv.craftUp then cv.craftUp:Hide() end
+			end
+			carry = nil
+		end
+	end
 	if run.title then Rec.CardAlpha(t, after) end -- (the show's title card)
 	HideAll(used + 1)
 	run.drawn = used
@@ -1264,7 +1287,10 @@ end
 
 local function Begin(lookName, len, hero)
 	if not frame then return end
-	if run then Stop(true) end
+	if run then
+		carry = run.ok and run.endAt and GetTime() - run.endAt < Tier(run.item).len and run or nil
+		Stop(true)
+	end
 	W, H = ns.CoverSize()
 	run = { look = lookName, start = GetTime(), len = len or DEFAULT_LEN, hero = hero,
 		str = ns.Setting("craftVisionStrength"), nud = ns.Setting(LookKey("craftVisionNudge", lookName)) } -- (this profession's own, read once)
