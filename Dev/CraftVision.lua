@@ -1002,6 +1002,12 @@ local function Update()
 	local front = not hero and frontAt and FrontShare() or 0 -- (the camera in front: the hands lower and bigger)
 	local U = H * (hero and hero.scale or 1) * (1 + (FRONT_K - 1) * front)
 	local x, y = W * HX, H * ((hero and hero.hy or HY) + run.nud + (FRONT_HY - HY) * front)
+	if not hero and ns.ShoulderCraftFollows and ns.ShoulderCraftFollows() then -- (over your shoulder, the Follow HUD's row: round where you stand, behind you only)
+		local sx, sy = ns.ShoulderCraftSpot()
+		local behind = 1 - front
+		x, y = x + sx * behind * W / UIParent:GetWidth(), y + sy * behind * H / UIParent:GetHeight()
+	end
+	run.hx, run.hy = x, y -- (where the hands are drawn: the tests read it)
 	local look = LOOKS[run.look]
 	SEEDN, hueC, hueS = run.seed or 0, run.hueC, run.hueS
 	flipW = run.flip and 2 * x or nil
@@ -1240,6 +1246,7 @@ function ns.CraftVisionDemo(lookName, len, ok, hero, quality)
 end
 function ns.CraftVisionStop() Stop() end
 ns.CraftVisionHas = Has
+ns.CraftVisionFollowsShoulder = true -- (the Follow HUD tab shows its row only with this loaded)
 ns.CraftVisionShowKey = ShowKey
 
 -- ---- its page (in the Visions hub, Moments; Options.lua calls it with the page helpers it shares) ----
@@ -1784,7 +1791,7 @@ end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
 		ok = run and run.ok, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
-		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, fin = run and run.fin, seed = run and run.seed, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
+		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, fin = run and run.fin, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }
 end
 

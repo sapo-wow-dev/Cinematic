@@ -38,6 +38,30 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 55
+- Broke: run 54 (q8116, 1 pass / 2 fail): with `shoulderCamAlways` set the offset was still 0.000000 and the row off. Always counts only while the Shoulder Cam's row has no rule, and nothing is written till its notice is answered; the step did neither (RangeHintTest's follow step does both, and waits for a real slide).
+- Built: the step now lifts the row's rule for its run, answers the notice, sets outsideCineCameras, and waits up to 8 s for the body's slide to exceed 5 units before asking for the craft.
+- Unknown: whether the spot lands on the hands over the shoulder in the game; how far it is off if not.
+- Covers: the same `spot` step, with the slide and the row logged before the craft, the shots early and mid-craft, and a verdict that the hands moved off the usual place.
+
+## Reevaluation before run 54
+- Broke: run 53 (q6ec1, 1 pass / 2 fail): the offset was -0.17 and the row followed when read 3 s after the demo began, but the craft came 12 s later and the Shoulder Cam demo lasts about 5 s (it swaps sides at 2.2 s and eases out at 5.2 s), so during the craft the spot was 0.
+- Built: the step holds the Shoulder Cam on with `shoulderCamAlways`, as the follow steps in RangeHintTest do, instead of its demo.
+- Unknown: whether the spot lands on the hands over the shoulder in the game; how far it is off if not.
+- Covers: the same `spot` step: the offset and the row logged before the craft, the shots early and mid-craft, and a verdict that the hands moved off the usual place.
+
+## Reevaluation before run 53
+- Broke: run 52 (q6a0b, 2 pass / 2 fail): the red and blue marks sat on the same spot and the character was centered in the first shot; the row never read as following. The offset cvar was 0 at the start in Ironforge, so the Shoulder Cam was paused by its own Show in row, a state the step did not set up. The second shot showed the front swing working (the camera in front, the swing turns the offset off).
+- Built: the step now holds the Shoulder Cam on with its demo, wherever you are, turns Focused Crafting off (the swing is its own camera), logs the offset and the row, and stops the demo after.
+- Unknown: whether the spot lands on the hands over the shoulder in the game; how far it is off if not.
+- Covers: the same `spot` step, with the offset and the row logged before the craft, the shots early and mid-craft, and a verdict that the hands moved off the usual place.
+
+## Reevaluation before run 52
+- Broke: nothing in run 51 (q37d9, 6/6): a real craft played the first recorded look at Common with its name on screen and moved to step 2. The user then asked whether the animations account for the shoulder cam offset; they did not (a fixed spot at 50% across, 57% down).
+- Built: a Craft Vision row on the Follow HUD tab (tick, Up/down, Left/right) that moves the hands round where you stand (`ns.ShoulderCraftSpot`), behind you only; the front swing keeps the usual place.
+- Unknown: where the player sits on screen from the front with the offset on, and whether the computed spot lands on the hands behind you in the game (offline it moves by the spot).
+- Covers: the new `spot` step crafts one item with the row on and the Focused Crafting swing, with a blue mark at the usual place and a red one where it draws, a shot behind you and one from the front, and verdicts on the shift and the return to the middle.
+
 ## Reevaluation before run 51
 - Broke: nothing in run 50 (q12fc, 17/17): the eight edge shots were gentle and told the professions apart. The user then asked for a way to record a video of every look at every quality, by crafting linen bandages.
 - Built: a recording mode (page row "Record every look", `ns.CraftVisionRecord`): each real craft plays the next look at the next quality, Common to Legendary, with its name, quality and step on the screen; a cancelled craft repeats its step.

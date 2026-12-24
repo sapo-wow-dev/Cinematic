@@ -371,6 +371,38 @@ if client == "forever" then Matrix.Run({
 	},
 }) end
 
+-- Craft Vision's row (2026-12-23, dev only): the same spot for its hands and rings, no frame
+-- (ns.ShoulderCraftSpot), with the same settings as Text on You above.
+Matrix.Run({
+	name = "craft-spot",
+	fixed = { client = client },
+	dims = { { "side", { "right", "left" } }, { "row", { "on", "off" } }, { "cam", { "over", "behind" } } },
+	cell = function(c)
+		local db = ns.db
+		db.shoulderCam, db.shoulderCamFrames, db.shoulderCamSide = true, true, c.side
+		db.shoulderCamFollowCraftVision = c.row == "on"
+		db.shoulderCamFollowCraftVisionAcross, db.shoulderCamFollowCraftVisionHeight = 50, 30
+		db.shoulderCamFramesAcross, db.shoulderCamFramesHeight = 20, 10
+		cvars.test_cameraOverShoulder = c.cam == "behind" and "0" or c.side == "left" and "-1.5" or "1.5"
+		local self = { Hide = function() end }
+		for _ = 1, 300 do
+			clock = clock + 1 / 60
+			follow(self, 1 / 60)
+		end
+		local x, y = ns.ShoulderCraftSpot()
+		local follows = ns.ShoulderCraftFollows()
+		db.shoulderCamFollowCraftVision, db.shoulderCamFollowCraftVisionAcross, db.shoulderCamFollowCraftVisionHeight = false, 0, 0
+		db.shoulderCamFramesAcross, db.shoulderCamFramesHeight, db.shoulderCamSide = 0, 0, "right"
+		return follows and ("%.0f up %.0f"):format(x + 0, y) or "stays"
+	end,
+	pins = {
+		{ "row=off", "stays" },
+		{ "side=right row=on cam=over", "-110 up 40" },
+		{ "side=left row=on cam=over", "110 up 40" },
+		{ "row=on cam=behind", "0 up 0" },
+	},
+})
+
 -- Each frame's own place (2026-12-11, mock A): its Up/down (<key>Height) and
 -- Left/right (<key>Across) move only that frame. Left/right is + right on the right
 -- shoulder and mirrored on the left. A frame hung on another of ours (Forever's cast

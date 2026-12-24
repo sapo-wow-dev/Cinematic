@@ -511,6 +511,28 @@ local function RunClient(client)
 	Step(1)
 	Check("the demo plays no camera script", #played == 0)
 	ns.CraftVisionStop()
+	-- the Follow HUD's row: round where you stand over your shoulder (ns.ShoulderCraftSpot), behind you only
+	local follows, spotX, spotY = false, -90, 30
+	db.craftVisionFocus = false -- (no swing: the camera is behind you)
+	ns.ShoulderCraftFollows = function() return follows end
+	ns.ShoulderCraftSpot = function() return spotX, spotY end
+	Craft() Step(0.5)
+	local baseX, baseY = State().hx, State().hy
+	EndCraft()
+	follows = true
+	Craft() Step(0.5)
+	local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+	local cw, ch = ns.CoverSize()
+	Check("shoulder: the row on moves the hands by the spot, in the cover's units",
+		State().hx and math.abs(State().hx - (baseX + spotX * cw / sw)) < 0.01 and math.abs(State().hy - (baseY + spotY * ch / sh)) < 0.01,
+		("%s,%s base %s,%s cover %sx%s ui %sx%s"):format(tostring(State().hx), tostring(State().hy), tostring(baseX), tostring(baseY), cw, ch, sw, sh))
+	EndCraft()
+	follows = false
+	Craft() Step(0.5)
+	Check("shoulder: the row off leaves them where they were", State().hx == baseX and State().hy == baseY)
+	EndCraft()
+	ns.ShoulderCraftFollows, ns.ShoulderCraftSpot = nil, nil
+	Check("shoulder: the Follow HUD's row is offered with Craft Vision loaded", ns.CraftVisionFollowsShoulder == true)
 	-- recording: every craft plays the next look at the next quality, named on the screen
 	db.craftVisionFocus = false
 	local n = ns.CraftVisionRecord(true)

@@ -4668,6 +4668,9 @@ local FOLLOW_GROUPS = {
 	-- place: free says no then. The user, 2026-12-13: without the Style page.)
 	{ key = "shoulderCamFollowSelfText", frames = {},
 		free = function() return not (ns.SelfTextPageDraws and ns.SelfTextPageDraws()) end },
+	-- (Craft Vision's hands and rings, Dev/CraftVision.lua, the user 2026-12-23: no frame; it draws round
+	-- where you stand and asks ns.ShoulderCraftSpot, as Text on You does.)
+	{ key = "shoulderCamFollowCraftVision", frames = {} },
 }
 local FOLLOW_EASE = 12     -- how quickly the frames catch up (per second; the game eases over in ~0.3 s)
 local FOLLOW_MAX = 0.3     -- never more than this share of the screen's width
@@ -5591,6 +5594,18 @@ function ns.ShoulderTextSpot()
 	if not db or EditModeOpen() then return 0, 0 end
 	local across = (db.shoulderCamFramesAcross or 0) + (db.shoulderCamFollowSelfTextAcross or 0)
 	local up = (db.shoulderCamFramesHeight or 0) + (db.shoulderCamFollowSelfTextHeight or 0) + followLift.tilt
+	return followRest.free + across * followLift.mirror * followLift.share, up * followLift.share
+end
+-- The same for Craft Vision's row (Dev/CraftVision.lua, while a craft shows: per frame, a few numbers, no garbage).
+function ns.ShoulderCraftFollows()
+	local db = ns.db
+	return db and db.shoulderCamFollowCraftVision and db.shoulderCamFrames and ShoulderOn() or false
+end
+function ns.ShoulderCraftSpot()
+	local db = ns.db
+	if not db or EditModeOpen() then return 0, 0 end
+	local across = (db.shoulderCamFramesAcross or 0) + (db.shoulderCamFollowCraftVisionAcross or 0)
+	local up = (db.shoulderCamFramesHeight or 0) + (db.shoulderCamFollowCraftVisionHeight or 0) + followLift.tilt
 	return followRest.free + across * followLift.mirror * followLift.share, up * followLift.share
 end
 -- (drive.textFollowed: as the copy was last told. A field: the file's at the 200 locals.)
@@ -6783,6 +6798,7 @@ function ns.CreateShoulderCamPanel(kit)
 		if key == "shoulderCamFollowRangeHint" then -- (Range Vision: a Vision, only with Visions loaded)
 			return not ns.ModuleLoaded or ns.ModuleLoaded("visions") and true or false
 		end
+		if key == "shoulderCamFollowCraftVision" then return ns.CraftVisionFollowsShoulder == true end -- (dev: Craft Vision loaded)
 		if key == "shoulderCamFollowSelfText" then -- (the copy that can move: Style's code, Forever's)
 			return not ns.isRetail and (not ns.ModuleLoaded or ns.ModuleLoaded("style")) and true or false
 		end
@@ -7343,6 +7359,7 @@ function ns.CreateShoulderCamPanel(kit)
 		shoulderCamFollowLossOfControl = L["Loss of control"],
 		shoulderCamFollowCombatText = L["Floating combat text"],
 		shoulderCamFollowSelfText = L["Text on You"],
+		shoulderCamFollowCraftVision = L["Craft Vision"],
 	}
 	local tips = {
 		shoulderCamFollowSelfText = L["The game's combat text about you slides with you, looking the same."],
