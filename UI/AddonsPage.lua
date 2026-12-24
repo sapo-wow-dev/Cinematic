@@ -19,6 +19,8 @@ local MAXROWS = 40 -- addons listed, the rest counted (the search narrows)
 local ROW_H = 44
 local GOLD = { 1, 0.82, 0, 1 }
 local CARD = { 0.14, 0.14, 0.13, 1 }
+local GROUP, GROUP_EDGE = { 0.08, 0.08, 0.085, 1 }, { 0.2, 0.2, 0.21, 0.9 } -- a grouped list's card
+local LINE = { 0.14, 0.14, 0.15, 1 } -- its hairline between rows
 local TILES = { { 0.48, 0.36, 0.77 }, { 0.24, 0.55, 0.76 }, { 0.76, 0.43, 0.24 }, { 0.29, 0.64, 0.42 },
 	{ 0.72, 0.32, 0.48 }, { 0.42, 0.49, 0.58 }, { 0.54, 0.54, 0.24 } }
 local PILL = {
@@ -193,7 +195,7 @@ end
 
 local function Button(parent, label, w, h, primary, onClick)
 	-- The house soft button (as the Tint and Style pages': Style/TintStyle.lua SOFT): corner 5, a
-	-- one-pixel edge, gold words, a lighter fill under the mouse. Gold fill: the one main action.
+	-- one-pixel edge, gold words, a lighter fill under the mouse. Dark gold fill, gold edge: the one main action.
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(w, h or 22)
 	b.primary = primary
@@ -298,6 +300,17 @@ local function Tile(parent, size, name)
 	return t
 end
 
+-- A small round dot, coloured by a state (a row's status: the dot and a word).
+local function Dot(parent)
+	local d = CreateFrame("Frame", nil, parent)
+	d:SetSize(8, 8)
+	function d:Set(state)
+		local c = (PILL[state] or PILL.nodata)[2]
+		Round(self, { c[1], c[2], c[3], 1 }, { c[1], c[2], c[3], 1 }, 4)
+	end
+	return d
+end
+
 local function PillText(fs, state)
 	local p = PILL[state] or PILL.nodata
 	fs:SetText(p[1])
@@ -367,28 +380,51 @@ local function BuildHome(v)
 		b:SetPoint("TOPLEFT", v, "TOPLEFT", (i - 1) * 128, -78)
 		v.chips[i] = b
 	end
+	-- The list: ONE rounded card, a row a line, a hairline between (a grouped list).
+	v.listCard = CreateFrame("Frame", nil, v)
+	v.listCard:SetWidth(W - 40)
+	Round(v.listCard, GROUP, GROUP_EDGE, 6)
 	v.rows = {}
 	for i = 1, MAXROWS do
-		local row = CreateFrame("Button", nil, v)
-		row:SetSize(W - 40, ROW_H - 4)
-		row:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -112 - (i - 1) * ROW_H)
-		Round(row, CARD, CARD, 12)
-		row.tile = Tile(row, 30, "A")
+		local row = CreateFrame("Button", nil, v.listCard)
+		row:SetSize(W - 44, ROW_H)
+		row:SetPoint("TOPLEFT", v.listCard, "TOPLEFT", 2, -2 - (i - 1) * ROW_H)
+		row.hl = row:CreateTexture(nil, "BACKGROUND")
+		row.hl:SetAllPoints()
+		row.hl:SetColorTexture(1, 1, 1, 0.06)
+		row.hl:Hide()
+		if i > 1 then
+			row.line = row:CreateTexture(nil, "ARTWORK")
+			row.line:SetPoint("TOPLEFT", row, "TOPLEFT", 8, 0)
+			row.line:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, 0)
+			row.line:SetHeight(1)
+			row.line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
+		end
+		row.tile = Tile(row, 28, "A")
 		row.tile:SetPoint("LEFT", row, "LEFT", 8, 0)
-		row.name = Text(row, "GameFontHighlight", nil, "TOPLEFT", 48, -6, "LEFT", 300)
-		row.sub = Text(row, "GameFontDisableSmall", nil, "TOPLEFT", 48, -22, "LEFT", 300)
-		row.pillBox = CreateFrame("Frame", nil, row)
-		row.pillBox:SetHeight(20)
-		row.pillBox:SetPoint("RIGHT", row, "RIGHT", -30, 0)
-		row.pill = Text(row.pillBox, "GameFontNormalSmall", nil, "CENTER", 0, 0, "CENTER")
+		row.name = Text(row, "GameFontHighlight", nil, "TOPLEFT", 46, -6, "LEFT", 300)
+		row.sub = Text(row, "GameFontDisableSmall", nil, "TOPLEFT", 46, -22, "LEFT", 300)
 		row.go = Text(row, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT")
 		row.go:SetTextColor(0.55, 0.55, 0.52)
+		row.pill = Text(row, "GameFontNormalSmall", nil, "RIGHT", -30, 0, "RIGHT")
+		row.dot = Dot(row)
+		row.dot:SetPoint("RIGHT", row.pill, "LEFT", -6, 0)
 		row:SetScript("OnClick", function(self) if self.addon then AP.Open(self.addon) end end)
-		row:SetScript("OnEnter", function(self) if self.addon then Round(self, { 0.17, 0.165, 0.15, 1 }, { 0.29, 0.27, 0.21, 1 }, 12) end end)
-		row:SetScript("OnLeave", function(self) Round(self, CARD, CARD, 12) end)
+		row:SetScript("OnEnter", function(self) if self.addon then self.hl:Show() end end)
+		row:SetScript("OnLeave", function(self) self.hl:Hide() end)
 		row:Hide()
 		v.rows[i] = row
 	end
+	-- "Off N >": one row to the addons that aren't loaded (under the list, on the Loaded view).
+	v.offRow = CreateFrame("Button", nil, v)
+	v.offRow:SetSize(W - 40, 36)
+	Round(v.offRow, GROUP, GROUP_EDGE, 6)
+	Text(v.offRow, "GameFontHighlight", "Off", "LEFT", 12, 0, "LEFT")
+	Text(v.offRow, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT"):SetTextColor(0.55, 0.55, 0.52)
+	v.offCount = Text(v.offRow, "GameFontDisable", nil, "RIGHT", -28, 0, "RIGHT")
+	v.offRow:SetScript("OnClick", function() S.where, S.status = "off", "all" v.Refresh() end)
+	v.offRow:SetScript("OnEnter", function(self) Round(self, { 0.12, 0.12, 0.13, 1 }, { 0.3, 0.3, 0.32, 0.95 }, 6) end)
+	v.offRow:SetScript("OnLeave", function(self) Round(self, GROUP, GROUP_EDGE, 6) end)
 	v.empty = Text(v, "GameFontHighlightLarge", nil, "TOP", 0, -190, "CENTER", W - 80)
 	v.link = Button(v, "", 190, 22, false, function(self)
 		local e = self.empty
@@ -398,11 +434,32 @@ local function BuildHome(v)
 		v.Refresh()
 	end)
 	v.link:SetPoint("TOP", v, "TOP", 0, -236)
-	-- The older parts, under the list: each opens by its name, "< Addons" brings back.
-	v.moreHead = Text(v, "GameFontDisable", "More", "TOPLEFT", 4, 0)
+	-- The older parts, a Tools list under the list: each opens by its name, "< Addons" brings back.
+	v.moreHead = Text(v, "GameFontDisable", "Tools", "TOPLEFT", 4, 0)
+	v.moreCard = CreateFrame("Frame", nil, v)
+	v.moreCard:SetSize(W - 40, #MORE * 32 + 4)
+	Round(v.moreCard, GROUP, GROUP_EDGE, 6)
 	v.more = {}
 	for i, part in ipairs(MORE) do
-		local b = Button(v, part[2], 150, 22, false, function() AP.OpenPart(part[1]) end)
+		local b = CreateFrame("Button", nil, v.moreCard)
+		b:SetSize(W - 44, 32)
+		b:SetPoint("TOPLEFT", v.moreCard, "TOPLEFT", 2, -2 - (i - 1) * 32)
+		b.hl = b:CreateTexture(nil, "BACKGROUND")
+		b.hl:SetAllPoints()
+		b.hl:SetColorTexture(1, 1, 1, 0.06)
+		b.hl:Hide()
+		if i > 1 then
+			local line = b:CreateTexture(nil, "ARTWORK")
+			line:SetPoint("TOPLEFT", b, "TOPLEFT", 8, 0)
+			line:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, 0)
+			line:SetHeight(1)
+			line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
+		end
+		Text(b, "GameFontHighlight", part[2], "LEFT", 12, 0, "LEFT")
+		Text(b, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT"):SetTextColor(0.55, 0.55, 0.52)
+		b:SetScript("OnClick", function() AP.OpenPart(part[1]) end)
+		b:SetScript("OnEnter", function(self) self.hl:Show() end)
+		b:SetScript("OnLeave", function(self) self.hl:Hide() end)
 		v.more[i] = b
 	end
 
@@ -425,11 +482,17 @@ local function BuildHome(v)
 			v.whereBtns[w[1]]:Paint(S.where == w[1], res.counts.where[w[1]] == 0 and S.where ~= w[1], true)
 			v.whereBtns[w[1]]:SetShown(#entries > 0)
 		end
+		-- the status chips only when they sort something: two or more states hold addons (or one is picked)
+		local states = 0
+		for i = 2, #CHIPS do
+			if (res.counts.status[CHIPS[i][1]] or 0) > 0 then states = states + 1 end
+		end
+		local showChips = #entries > 0 and (states >= 2 or S.status ~= "all")
 		for i, c in ipairs(CHIPS) do
 			local n = res.counts.status[c[1]] or 0
 			v.chips[i]:SetLabel(c[2] .. " " .. n)
 			v.chips[i]:Paint(S.status == c[1], n == 0 and S.status ~= c[1])
-			v.chips[i]:SetShown(#entries > 0)
+			v.chips[i]:SetShown(showChips)
 		end
 		for i, row in ipairs(v.rows) do
 			local it = res.rows[i]
@@ -439,10 +502,8 @@ local function BuildHome(v)
 				row.name:SetText(it.addon)
 				row.sub:SetText(it.sub)
 				PillText(row.pill, it.state)
-				row.pillBox:SetWidth(row.pill:GetStringWidth() + 22)
-				local pc = (PILL[it.state] or PILL.nodata)[2]
-				Round(row.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 5)
-				row:SetAlpha(1)
+				row.dot:Set(it.state)
+				row.hl:Hide()
 				row:Show()
 			else
 				row.addon = nil
@@ -454,15 +515,32 @@ local function BuildHome(v)
 		v.link:SetShown(res.empty ~= nil and res.empty.link ~= nil)
 		if res.empty and res.empty.link then v.link:SetLabel(res.empty.link == "off" and "Show the ones that are off" or "Clear filters") end
 		v.shown = res
-		-- (an empty list: its line and link sit at -190 and -236, so the More row starts under them)
-		local listEnd = #res.rows > 0 and 112 + math.min(#res.rows, MAXROWS) * ROW_H or 280
-		v.moreHead:ClearAllPoints()
-		v.moreHead:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -(listEnd + 14))
-		for i, b in ipairs(v.more) do
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", v, "TOPLEFT", ((i - 1) % 3) * 156, -(listEnd + 34 + math.floor((i - 1) / 3) * 32))
+		-- the list card under the chips (or under the search when they're away); an empty list's line and
+		-- link sit at -190 and -236, so what follows starts under them
+		local top = showChips and 112 or 84
+		local n = math.min(#res.rows, MAXROWS)
+		local y = 280
+		v.listCard:SetShown(n > 0)
+		if n > 0 then
+			v.listCard:ClearAllPoints()
+			v.listCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
+			v.listCard:SetHeight(n * ROW_H + 4)
+			y = top + n * ROW_H + 4
 		end
-		return listEnd + 34 + math.ceil(#MORE / 3) * 32 + 20
+		local offN = res.counts.where.off
+		local showOff = n > 0 and S.where == "loaded" and offN > 0
+		v.offRow:SetShown(showOff)
+		if showOff then
+			v.offCount:SetText(offN)
+			v.offRow:ClearAllPoints()
+			v.offRow:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(y + 8))
+			y = y + 8 + 36
+		end
+		v.moreHead:ClearAllPoints()
+		v.moreHead:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -(y + 14))
+		v.moreCard:ClearAllPoints()
+		v.moreCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(y + 32))
+		return y + 32 + #MORE * 32 + 4 + 20
 	end
 end
 
@@ -513,11 +591,15 @@ local function BuildDetail(v)
 	v.tile = Tile(v, 48, "A")
 	v.tile:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -40)
 	v.title = Text(v, "GameFontNormalHuge", nil, "TOPLEFT", 60, -42, "LEFT", 420)
-	v.sub = Text(v, "GameFontDisable", nil, "TOPLEFT", 60, -72, "LEFT", 420)
-	v.pillBox = CreateFrame("Frame", nil, v)
-	v.pillBox:SetHeight(22)
-	v.pillBox:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -50)
-	v.pill = Text(v.pillBox, "GameFontNormal", nil, "CENTER", 0, 0, "CENTER")
+	-- under the name: a dot and the state's word, then the line ("2 rows")
+	v.dot = Dot(v)
+	v.dot:SetPoint("TOPLEFT", v, "TOPLEFT", 61, -76)
+	v.pill = Text(v, "GameFontNormalSmall", nil, "TOPLEFT", 76, -73, "LEFT")
+	v.sub = Text(v, "GameFontDisableSmall", nil, "LEFT", 0, 0, "LEFT", 300)
+	v.sub:SetPoint("LEFT", v.pill, "RIGHT", 10, 0)
+	v.gridCard = CreateFrame("Frame", nil, v) -- the Frames grid's rounded card (made before the grid, so it sits under it)
+	Round(v.gridCard, GROUP, GROUP_EDGE, 6)
+	v.gridCard:Hide()
 	v.tabBtns = {}
 	for _, name in ipairs(TAB_ORDER) do
 		v.tabBtns[name] = Button(v, name, 84, 22, false, function() S.tab = name v.Refresh() end)
@@ -553,6 +635,17 @@ local function BuildDetail(v)
 				end
 			elseif kind == "btn" then
 				item.btn = Button(v.body, "", 190, 28, false, function() end)
+			elseif kind == "link" then
+				-- a row at the foot of a card: gold words, no box, a lighter wash under the mouse
+				item.btn = CreateFrame("Button", nil, v.body)
+				item.btn:SetSize(W - 48, 28)
+				item.btn.hl = item.btn:CreateTexture(nil, "BACKGROUND")
+				item.btn.hl:SetAllPoints()
+				item.btn.hl:SetColorTexture(1, 1, 1, 0.06)
+				item.btn.hl:Hide()
+				item.btn.text = Text(item.btn, "GameFontNormal", nil, "LEFT", 8, 0, "LEFT")
+				item.btn:SetScript("OnEnter", function(self) self.hl:Show() end)
+				item.btn:SetScript("OnLeave", function(self) self.hl:Hide() end)
 			end
 			v.pool[v.used] = item
 		end
@@ -565,6 +658,7 @@ local function BuildDetail(v)
 			if item.btn then item.btn:Hide() end
 		end
 		for _, row in pairs(gridRows) do row.label:Hide() row.grid:Hide() end
+		v.gridCard:Hide()
 		v.used = 0
 	end
 
@@ -584,6 +678,15 @@ local function BuildDetail(v)
 		item.btn:SetLabel(label)
 		item.btn:Action(primary)
 		item.btn:SetScript("OnClick", fn)
+		item.btn:Show()
+	end
+	local function Link(label, x, y, fn)
+		local item = Next("link")
+		item.btn:ClearAllPoints()
+		item.btn:SetPoint("TOPLEFT", v.body, "TOPLEFT", x, -y)
+		item.btn.text:SetText(label)
+		item.btn:SetScript("OnClick", fn)
+		item.btn.hl:Hide()
 		item.btn:Show()
 	end
 	local function CardRow(y, name, sub)
@@ -606,11 +709,9 @@ local function BuildDetail(v)
 		local state, sub, kind = AP.StateOf(entry)
 		v.tile:Set(a)
 		v.title:SetText(a)
-		v.sub:SetText(sub)
 		PillText(v.pill, state)
-		v.pillBox:SetWidth(v.pill:GetStringWidth() + 26)
-		local pc = (PILL[state] or PILL.nodata)[2]
-		Round(v.pillBox, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, { pc[1] * 0.2 + 0.1, pc[2] * 0.2 + 0.1, pc[3] * 0.2 + 0.1, 1 }, 5)
+		v.sub:SetText(sub == (PILL[state] or PILL.nodata)[1] and "" or sub) -- (not the same word twice)
+		v.dot:Set(state)
 		local tabs = AP.Tabs(a, state, S.lab)
 		local has = {}
 		for _, t in ipairs(tabs) do has[t] = true end
@@ -626,6 +727,12 @@ local function BuildDetail(v)
 			end
 			b:Paint(S.tab == name, false)
 		end
+		-- the body sits under the tabs, or right under the header when there is just the one view
+		local top = #tabs > 1 and 142 or 114
+		v.body:ClearAllPoints()
+		v.body:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
+		v.heads:ClearAllPoints()
+		v.heads:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
 		v.heads:Hide()
 		Reset()
 		local y = 0
@@ -634,7 +741,7 @@ local function BuildDetail(v)
 			if state == "off" then
 				if #knowns == 0 then Line("Nothing saved for it", 40, true) end
 				for _, known in ipairs(knowns) do
-					CardRow(y, known.short or known.label, known.about).frame:SetAlpha(0.55)
+					CardRow(y, known.short or known.label, known.about)
 					y = y + 46
 				end
 			elseif state == "new" then
@@ -650,6 +757,7 @@ local function BuildDetail(v)
 				if #knowns > 0 then v.heads:Show() y = 28 end
 				for _, known in ipairs(knowns) do
 					local row = GridRowOf(v.body, known)
+					AP.firstGrid = AP.firstGrid or row.grid -- (a row's width: the card fits it; the test reads it)
 					row.label:ClearAllPoints()
 					row.label:SetPoint("TOPLEFT", v.body, "TOPLEFT", 8, -y - 5)
 					row.label:Show()
@@ -659,11 +767,25 @@ local function BuildDetail(v)
 					if row.grid.Refresh then row.grid:Refresh() end -- (paints its cells: the Loaded page's refresh pass does this there)
 					y = y + 26
 				end
+				-- the grid's card: its headings, its rows, and (the dev copy) "+ Add frames" as its last row
+				local addRow = kind == "ok" and ns.SupportLab ~= nil
+				if #knowns > 0 then
+					if addRow then
+						Link("+ Add frames", 4, y + 2, function() ns.SupportLab.SetMode("add") ns.SupportLab.Open(a) end)
+						y = y + 32
+					end
+					v.gridCard:ClearAllPoints()
+					v.gridCard:SetPoint("TOPLEFT", v.body, "TOPLEFT", 0, 4)
+					-- as wide as its widest row (the label, then the cells to the edit pencil)
+					v.gridCard:SetSize(math.max(W - 40, LABEL_W + (AP.firstGrid and AP.firstGrid:GetWidth() or 0) + 6), y + 8)
+					v.gridCard:Show()
+					y = y + 14
+				end
 				for _, note in ipairs(AP.NotesOf(a)) do
-					CardRow(y, note.label or note.addon, note.about).frame:SetAlpha(0.8)
+					CardRow(y, note.label or note.addon, note.about)
 					y = y + 46
 				end
-				if kind == "ok" and ns.SupportLab then
+				if addRow and #knowns == 0 then
 					Action("Add frames", y + 16, false, function() ns.SupportLab.SetMode("add") ns.SupportLab.Open(a) end)
 					y = y + 56
 				end
@@ -710,7 +832,7 @@ local function BuildDetail(v)
 			y = 80
 		end
 		v.body:SetHeight(math.max(1, y))
-		return 150 + math.max(y, 120) + 20
+		return top + 8 + math.max(y, 120) + 20
 	end
 end
 
@@ -723,11 +845,13 @@ function ns.BuildAddonsPanel(parent, width)
 	home:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -4)
 	home:SetSize(width, 560)
 	BuildHome(home)
+	AP.homeView = home -- (the test reads its parts)
 	detail = CreateFrame("Frame", nil, panel)
 	detail:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -4)
 	detail:SetSize(width, 560)
 	detail:Hide()
 	BuildDetail(detail)
+	AP.detailView = detail
 	-- the Lab's screens (Learn, Result, Ask, Compare, Proof), shown when an addon is learned or rebuilt
 	if ns.BuildSupportLabPanel then
 		lab = ns.BuildSupportLabPanel(panel, width)

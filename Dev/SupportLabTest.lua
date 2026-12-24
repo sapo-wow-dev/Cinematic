@@ -224,6 +224,23 @@ ns.TestKit.Define({
 			r:Shot("addons page list", { behind = AP.Panel() })
 			local entries = SL.Installed()
 			local res = AP.List(entries, "loaded", "all", "")
+			-- (the grouped list: the list card, an Off row to the rest, the Tools card under; the status chips
+			-- only when two or more states hold addons)
+			do
+				local H = AP.homeView
+				local states = 0
+				for _, key in ipairs({ "ok", "look", "new" }) do
+					if (res.counts.status[key] or 0) > 0 then states = states + 1 end
+				end
+				r:Verdict(H.chips[1]:IsShown() == (states >= 2),
+					"the status chips show only with two states: " .. states .. " states, chips " .. tostring(H.chips[1]:IsShown()))
+				local wantOff = #res.rows > 0 and res.counts.where.off > 0
+				r:Verdict(H.offRow:IsShown() == wantOff, "the Off row shows when addons are off: " .. res.counts.where.off .. " off")
+				local last = H.offRow:IsShown() and H.offRow or (H.listCard:IsShown() and H.listCard or nil)
+				r:Verdict(last == nil or (H.moreCard:GetTop() or 0) < (last:GetBottom() or 1e9),
+					"the Tools card sits under the list")
+				r:Verdict(H.moreCard:IsShown() and #H.more == 6, "the Tools card has its six rows")
+			end
 			r:Log("addons page: " .. #res.rows .. " loaded of " .. #entries .. " installed")
 			local pickOf = {}
 			for _, it in ipairs(AP.List(entries, "all", "all", "").rows) do
@@ -251,6 +268,13 @@ ns.TestKit.Define({
 				Detail(pickOf.ok, "Frames", "columns")
 				r:Verdict((AP.gridColumns or 0) == #ns.FRAME_COLUMNS and #ns.FRAME_COLUMNS > 1,
 					"the grid rows have every column: " .. tostring(AP.gridColumns) .. " of " .. #ns.FRAME_COLUMNS)
+				local D = AP.detailView
+				r:Verdict(D.gridCard:IsShown() == (#AP.RowsOf(pickOf.ok) > 0), "the grid sits in its card")
+				r:Sleep(0.2)
+				local gr, cr = AP.firstGrid and AP.firstGrid:GetRight(), D.gridCard:GetRight()
+				r:Verdict(gr ~= nil and cr ~= nil and cr >= gr,
+					"the card is as wide as the grid: card " .. tostring(cr) .. ", grid " .. tostring(gr))
+				r:Verdict(D.dot:IsShown() and D.pill:GetText() == "Working", "the state is a dot and a word under the name")
 			end
 			AP.state.lab = true
 			if pickOf.ok then Detail(pickOf.ok, "Test", "lab") end

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Addons page: style audit, now vs proposed</title>
+<style>
+body{margin:0;background:#16161a;color:#ddd;font:13px "Friz Quadrata TT",Georgia,serif;padding:24px}
+h2{font-weight:normal;color:#ffd100;margin:0 0 4px;font-size:15px}
+.cap{color:#8a8a90;margin:0 0 12px;font-size:12px}
+.wrap{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:30px}
+.panel{background:#0f0f12;border:1px solid #3a3a40;border-radius:8px;padding:16px;width:520px;min-height:430px;box-sizing:border-box}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.top .t{font-size:20px;color:#ffd100;flex:1}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.search{flex:1;height:24px;background:#1a1a1c;border:1px solid rgba(77,77,82,.85);border-radius:5px;color:#9a9a9e;padding:0 8px;line-height:22px;font-size:12px;box-sizing:border-box}
+.b{display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 12px;font-size:12px;box-sizing:border-box;color:#ffd100;background:#1a1a1c;border:1px solid rgba(77,77,82,.85);border-radius:5px}
+.main{background:#3d330f;border-color:#ffd100;color:#ffd100}
+.on{background:#3d330f;border-color:rgba(255,209,0,.7)}
+.seg{display:inline-flex;background:#101012;border:1px solid rgba(60,60,64,.85);border-radius:6px;padding:2px;gap:2px}
+.seg .b{border:0;background:none;color:#c8c8cc;height:20px;border-radius:4px}
+.seg .on{background:#3d330f;color:#ffd100;box-shadow:inset 0 0 0 1px rgba(255,209,0,.55)}
+.chip{color:#c8c8cc}.dim{opacity:.7}
+.rowi{display:flex;align-items:center;gap:10px;background:#16201a;border:1px solid #232326;border-radius:6px;height:40px;padding:0 10px;margin-bottom:5px}
+.tile{width:26px;height:26px;border-radius:6px;background:#2a2060;border:1px solid #7a5ce0;color:#fff;text-align:center;line-height:24px;font-size:12px}
+.nm{flex:1;color:#eee}.nm small{display:block;color:#8a8a90;font-size:10px;margin-top:-2px}
+.pill{background:#1f3a2a;color:#7fd99a;border-radius:4px;padding:2px 12px;font-size:12px}
+.chev{color:#8a8a90}
+.more{margin:10px 0 6px;color:#8a8a90;font-size:11px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid3 .b{width:100%;color:#ffd100}
+/* proposed */
+.sec{color:#8a8a90;font-size:11px;margin:12px 0 5px 4px;letter-spacing:.3px}
+.card{background:#141416;border:1px solid #2a2a2e;border-radius:6px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border-top:1px solid #232326;color:#e6e6e6}
+.li:first-child{border-top:0}
+.li .nm2{flex:1}
+.li small{color:#8a8a90;font-size:10px;margin-left:6px}
+.st{display:flex;align-items:center;gap:6px;color:#9fd8b0;font-size:12px}
+.st i{width:7px;height:7px;border-radius:50%;background:#4cc577;display:inline-block}
+.li.sm{height:32px}
+.li .ic{width:16px;height:16px;border-radius:4px;border:1px solid #4d4d52;background:#1a1a1c}
+.cols{display:grid;grid-template-columns:150px 50px 1fr 1fr 1fr 28px;gap:6px;padding:8px 12px 2px;font-size:11px;text-align:center}
+.gr{display:grid;grid-template-columns:150px 50px 1fr 1fr 1fr 28px;gap:6px;align-items:center;padding:6px 12px;border-top:1px solid #232326}
+.gr .n{color:#e6e6e6;text-align:left}
+.chk{width:14px;height:14px;border:1px solid #6a6a70;border-radius:3px;margin:auto;background:#0a0a0c}
+.dd{height:20px;border:1px solid rgba(77,77,82,.85);border-radius:4px;background:#1a1a1c;font-size:11px;line-height:18px;padding:0 6px;text-align:left;white-space:nowrap;overflow:hidden}
+.pen{height:20px;border:1px solid rgba(77,77,82,.85);border-radius:4px;background:#1a1a1c;text-align:center;line-height:18px;color:#bbb;font-size:11px}
+.add{color:#ffd100;padding:9px 12px;border-top:1px solid #232326}
+.hd{display:flex;gap:12px;align-items:center;margin:12px 0 14px}
+.hd .nm3{font-size:20px;color:#ffd100;line-height:1.1}
+.hd .sub{color:#8a8a90;font-size:12px;display:flex;gap:10px;align-items:center;margin-top:3px}
+.ico{width:44px;height:44px;border-radius:9px;background:#2a2060;border:1px solid #7a5ce0}
+ol{color:#c8c8cc;font-size:13px;line-height:1.55;max-width:1100px}
+ol b{color:#ffd100;font-weight:normal}
+</style></head><body>
+
+<h2>Home</h2><p class="cap">Left: the game now. Right: proposed.</p>
+<div class="wrap">
+
+<div class="panel">
+ <div class="top"><span class="t">Addons</span><span class="b">Lab</span><span class="b main">Find frames</span></div>
+ <div class="row"><div class="search">Search addons</div><span class="seg"><span class="b on">Loaded 1</span><span class="b">Off 174</span><span class="b">All 175</span></span></div>
+ <div class="row"><span class="b on">Any 1</span><span class="b chip">Working 1</span><span class="b chip dim">Needs a look 0</span><span class="b chip dim">New 0</span></div>
+ <div class="rowi"><span class="tile">F</span><span class="nm">FishFry<small>2 rows</small></span><span class="pill">Working</span><span class="chev">&gt;</span></div>
+ <div class="more">More</div>
+ <div class="grid3"><span class="b">All frames</span><span class="b">Scan frames</span><span class="b">Support files</span><span class="b">Custom Support</span><span class="b">Links</span><span class="b">Conflicts</span></div>
+</div>
+
+<div class="panel">
+ <div class="top"><span class="t">Addons</span><span class="b main">Find frames</span></div>
+ <div class="row"><div class="search">Search addons</div><span class="seg"><span class="b on">Loaded 1</span><span class="b">Off 174</span><span class="b">All 175</span></span></div>
+ <div class="sec">Working</div>
+ <div class="card">
+  <div class="li"><span class="tile">F</span><span class="nm2">FishFry<small>2 rows</small></span><span class="st"><i></i>Working</span><span class="chev">&gt;</span></div>
+ </div>
+ <div class="card" style="margin-top:8px">
+  <div class="li"><span class="nm2">Off</span><span class="chev">174 &nbsp;&gt;</span></div>
+ </div>
+ <div class="sec">Tools</div>
+ <div class="card">
+  <div class="li sm"><span class="ic"></span><span class="nm2">All frames</span><span class="chev">&gt;</span></div>
+  <div class="li sm"><span class="ic"></span><span class="nm2">Scan frames</span><span class="chev">&gt;</span></div>
+  <div class="li sm"><span class="ic"></span><span class="nm2">Support files</span><span class="chev">&gt;</span></div>
+  <div class="li sm"><span class="ic"></span><span class="nm2">Custom Support</span><span class="chev">&gt;</span></div>
+  <div class="li sm"><span class="ic"></span><span class="nm2">Links</span><span class="chev">&gt;</span></div>
+  <div class="li sm"><span class="ic"></span><span class="nm2">Conflicts</span><span class="chev">&gt;</span></div>
+ </div>
+</div>
+</div>
+
+<h2>Detail</h2><p class="cap">Left: now. Right: proposed.</p>
+<div class="wrap">
+
+<div class="panel">
+ <div class="b" style="width:90px;margin-bottom:10px">&lt; Addons</div>
+ <div style="display:flex;align-items:center;gap:12px">
+  <span class="ico"></span><div style="flex:1"><div style="font-size:20px;color:#ffd100">FishFry</div><div style="color:#8a8a90;font-size:12px">2 rows</div></div>
+  <span class="pill" style="margin-right:60px">Working</span>
+ </div>
+ <div style="height:44px"></div>
+ <div class="cols" style="padding-left:150px"><span style="color:#ffd100;width:50px">Always</span><span style="color:#e06a5a">Combat</span><span style="color:#e0a040">Target</span><span style="color:#6aa0e0">Location</span></div>
+ <div class="gr" style="border:0"><span class="n">FishFry action bar</span><span class="chk"></span><span class="dd" style="color:#e06a5a">In combat</span><span class="dd" style="color:#e0a040">Enemy targe...</span><span class="dd" style="color:#6aa0e0">-</span><span class="pen">/</span></div>
+ <div class="gr" style="border:0"><span class="n">FishFry loot lines</span><span class="chk"></span><span class="dd" style="color:#e06a5a">In combat</span><span class="dd" style="color:#e0a040">Enemy targe...</span><span class="dd" style="color:#6aa0e0">-</span><span class="pen">/</span></div>
+ <div style="text-align:center;margin-top:16px"><span class="b" style="width:190px">Add frames</span></div>
+</div>
+
+<div class="panel">
+ <div class="b" style="width:90px">&lt; Addons</div>
+ <div class="hd">
+  <span class="ico"></span>
+  <div><div class="nm3">FishFry</div><div class="sub"><span class="st"><i></i>Working</span><span>2 rows</span></div></div>
+ </div>
+ <div class="card">
+  <div class="cols" style="grid-template-columns:150px 50px 1fr 1fr 1fr 28px;padding-bottom:4px"><span></span><span style="color:#ffd100">Always</span><span style="color:#e06a5a">Combat</span><span style="color:#e0a040">Target</span><span style="color:#6aa0e0">Location</span><span></span></div>
+  <div class="gr"><span class="n">FishFry action bar</span><span class="chk"></span><span class="dd" style="color:#e06a5a">In combat</span><span class="dd" style="color:#e0a040">Enemy target</span><span class="dd" style="color:#6aa0e0">Anywhere</span><span class="pen">/</span></div>
+  <div class="gr"><span class="n">FishFry loot lines</span><span class="chk"></span><span class="dd" style="color:#e06a5a">In combat</span><span class="dd" style="color:#e0a040">Enemy target</span><span class="dd" style="color:#6aa0e0">Anywhere</span><span class="pen">/</span></div>
+  <div class="add">+ Add frames</div>
+ </div>
+</div>
+</div>
+
+<ol>
+<li><b>Home: four bands of controls above one row.</b> Title, search and Where, status chips, then the list. The status chips are two of four at zero. Show them only when two or more states have something in them.</li>
+<li><b>Home: the list is its own boxes, the tools are loose buttons.</b> Put rows in one grouped card with hairlines, and the six "More" buttons become a Tools list with chevrons, the same row as the addons.</li>
+<li><b>Home: nothing leads to the 174 Off addons.</b> A single "Off 174 &gt;" row sends you there. Today that needs the Where bar.</li>
+<li><b>Status is a green box on a green-tinted row.</b> A dot and a word is enough, and the row stays one colour.</li>
+<li><b>Detail: the status pill floats mid-height at the far right.</b> It moves under the name, next to the row count. The 44 px gap before the grid goes.</li>
+<li><b>Detail: the grid sits on bare background.</b> It goes in the same rounded card as the home list. Always, Combat, Target and Location stay their colours.</li>
+<li><b>Detail: "Add frames" floats centred.</b> It becomes the last row of the card, in gold words, not a second button.</li>
+<li><b>Detail: the dot before each checkbox is gone.</b> I haven't checked what it marks; confirm before dropping it.</li>
+</ol>
+</body></html>

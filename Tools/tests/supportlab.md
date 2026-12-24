@@ -132,3 +132,23 @@
 ## Run 26 (q207c): 12 pass, 0 errors; 16 shots opened (the home list shot did not save)
 - The primary button is the picked look: dark gold fill, full gold edge, gold words (Find frames, Add frames, Rebuild). It reads as the main action without a solid fill. The grid rows now show Always, Combat, Target and Location dropdowns and the Edit pencil (FishFry, ElvUI); new verdict "the grid rows have every column: 9 of 9".
 - Left: the primary now looks close to a picked chip; hover not seen; status labels still tinted boxes. The home list shot (193159) was missing on disk.
+
+## Reevaluation before run 27: the style audit (grouped list, dots, card grid)
+- Broke: a user shot (home with one addon, a FishFry detail) read as unfinished: four bands of controls over one row, loose "More" buttons, a status pill floating mid-height, a bare grid with a floating button. The mock: Tools/addons-style-mock.html.
+- Changed: home is one grouped card (hairlines, a dot and a word), status chips only with two or more states, an "Off N" row, a Tools card of rows. Detail: dot and word under the name, the grid in a rounded card, "+ Add frames" its last row (dev copy), off rows no longer faded.
+- Unknown: do the card edges and hairlines draw crisp? Does the grid fit its card? Do the Tools rows clear the list on short and empty lists?
+- Covers: the `manager` shots (home loaded, off, empty, details) with new verdicts for chips, the Off row, Tools and the card.
+
+## Run 27 (q9fe4): 18 pass, 0 errors; 14 shots opened
+- Home: one grouped card, a dot and a word, chips only with two states (shown with Working 9 / New 2; gone on the Off list), the Tools card under (clear on the empty and none-loaded lists), the Off 1 row on the stand-in list. Detail: dot and word under the name, "+ Add frames" last in the card, tabs unchanged.
+- Left: the grid's edit pencil sits past the card's right edge (FishFry, ElvUI); the card was 530 wide, the grid is wider.
+
+## Reevaluation before run 28: the grid overflowed its card
+- Broke: run 27 shots: the pencil column drew outside the rounded card.
+- Changed: the card is as wide as the grid (label plus the grid's width); a verdict compares their right edges.
+- Unknown: is the pencil inside the card now?
+- Covers: the `manager` detail shots (FishFry, ElvUI).
+
+## Run 28 (q801c): 19 pass, 0 errors; 14 shots opened
+- The grid card is as wide as the grid: the edit pencil sits inside the rounded card on FishFry and ElvUI (card right edge 1013, grid 1007). New verdict passes. Home, Off list, empty states, details and tabs unchanged from run 27.
+- Left: hover not seen (no mouse in the run).
