@@ -25567,7 +25567,7 @@ function PageMakers.CreateExtrasPanel()
 	local tab = 1 -- (the part shown: 1 Loaded, 2 Find frames, 3 Not running, 4 Support files)
 	local supportPanel -- (the Support files part's: FrameLinks.lua)
 	local scanPanel -- (the Scan frames part's: UI/FrameScan.lua)
-	local managerPanel, backBtn -- (the Addons manager part's: UI/AddonsPage.lua; the "< Addons" button on the other parts)
+	local managerPanel, backBtn, managerTab -- (the Addons manager part's: UI/AddonsPage.lua, and its place in PARTS; the "< Addons" button on the other parts)
 	-- (The Find frames part's parts, made further down.)
 	local smart, foundHead, noneFound
 	local foundRows, foundCount = {}, 0
@@ -25578,6 +25578,11 @@ function PageMakers.CreateExtrasPanel()
 	local MakeExtras -- (the page's body, made the first time it's needed: below)
 	local function ShowPart(i)
 		if not MakeExtras("a part picked") then return end -- (its build stopped partway)
+		-- (Find frames is a view of the Addons page now, UI/AddonsPage.lua: its name, a search, /cine find come here)
+		if i == 2 and managerPanel and ns.AddonsPage.EnterFind then
+			ns.AddonsPage.EnterFind()
+			i = managerTab
+		end
 		tab = i
 		if i == 2 then
 			ns.FindFoundFrames()
@@ -25594,7 +25599,7 @@ function PageMakers.CreateExtrasPanel()
 		{ name = "Addon Support Files", icon = "Interface\\Icons\\INV_Scroll_04", label = "Support files" },
 		{ name = "Addon Scan Frames", icon = "Interface\\Icons\\INV_Misc_Spyglass_02", label = "Scan frames" },
 	}
-	local managerTab -- (the one-page Addons manager's part: UI/AddonsPage.lua)
+	-- (managerTab, declared above ShowPart: the one-page Addons manager's part, UI/AddonsPage.lua)
 	if ns.BuildAddonsPanel then
 		PARTS[#PARTS + 1] = { name = "Advanced Frames", icon = "Interface\\Icons\\INV_Misc_Note_01", label = "Addons" }
 		managerTab = #PARTS
@@ -25647,6 +25652,8 @@ function PageMakers.CreateExtrasPanel()
 	if managerTab then
 		managerPanel = ns.BuildAddonsPanel(box, PANEL_W - 16)
 		managerPanel.onResize = scanPanel.onResize
+		-- (Load on the Find frames view: the Loaded page's custom rows read again)
+		ns.AddonsPage.refreshExtras = function() RefreshExtras() end
 	end
 
 	local LABEL_WIDTH, ROW_HEIGHT, INDENT = THIRD_PARTY_LABEL_WIDTH, 24, 18

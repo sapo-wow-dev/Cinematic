@@ -233,9 +233,41 @@ for _, client in ipairs({ "forever", "retail" }) do
 	Check("addons page: a conflict to pick makes it Needs a look", (AP.StateOf({ name = "FishFry", loaded = true })), "look")
 	Check("addons page: tabs, a conflict adds Conflicts", table.concat(AP.Tabs("FishFry", "look", false), ","), "Frames,Conflicts")
 	Check("addons page: tabs, an off addon has none but Frames", table.concat(AP.Tabs("FishFry", "off", true), ","), "Frames")
+	-- Find frames (a view of the page): what was found, in order, and the name search's matches
+	do
+		local realDB, realLoaded, realLabel = ns.GetDB, ns.AddOnLoaded, ns.RowLabel
+		local db = { foundFrames = { Raid10 = { addon = "FishFry" }, Raid2 = { addon = "FishFry", follow = "x" },
+			Gone = { addon = "Mystery", dismissed = true }, Off = { addon = "Nope" } }, extraFrames = { Raid2 = true } }
+		ns.GetDB = function() return db end
+		ns.AddOnLoaded = function(a) return a ~= "Nope" end
+		ns.RowLabel = function(k) return k and "Row" or nil end
+		local found = AP.FoundList()
+		local names, flags, guesses = {}, {}, {}
+		for i, row in ipairs(found.rows) do
+			names[i], flags[i], guesses[i] = row.name, tostring(row.added), row.guess
+		end
+		Check("find frames: numbers in order, dismissed and not-loaded left out", table.concat(names, ","), "Raid2,Raid10")
+		Check("find frames: loaded ones marked, the rest to load", table.concat(flags, ",") .. "/" .. found.toAdd, "true,false/1")
+		Check("find frames: the guess is its row, else Own row", table.concat(guesses, ","), "Row,Own row")
+		local frames = { { name = "MyFishFry", lower = "myfishfry" }, { name = "FishFryBar", lower = "fishfrybar", source = "FishFry" },
+			{ name = "Raid2Bar", lower = "raid2bar" }, { name = "Raid2", lower = "raid2" } }
+		local function Matches(q)
+			local out = {}
+			for i, e in ipairs(AP.FindMatches(frames, q)) do out[i] = e.name end
+			return table.concat(out, ",")
+		end
+		Check("find frames: names starting with it first, then the shortest", Matches("fish"), "FishFryBar,MyFishFry")
+		Check("find frames: a frame already on the list is not offered", Matches("raid"), "Raid2Bar")
+		Check("find frames: a blank search matches nothing", Matches("  "), "")
+		ns.GetDB, ns.AddOnLoaded, ns.RowLabel = realDB, realLoaded, realLabel
+	end
 	local okAP, errAP = pcall(function()
 		local host = CreateFrame("Frame", nil, UIParent)
 		local p = ns.BuildAddonsPanel(host, 600)
+		p.Refresh()
+		AP.state.view = "find"
+		p.Refresh()
+		AP.state.view = "home"
 		p.Refresh()
 		AP.state.view, AP.state.addon, AP.state.tab = "detail", "FishFry", "Conflicts"
 		p.Refresh()

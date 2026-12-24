@@ -19,6 +19,15 @@ local function Wait(r, check, seconds)
 	return check()
 end
 
+-- Scrolls the page's scroll frame so control shows (the Tools card sits below the fold).
+local function ScrollTo(control)
+	local scroll = control:GetParent()
+	while scroll and scroll.GetObjectType and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
+	if not (scroll and scroll.SetVerticalScroll and control:GetTop() and scroll:GetTop()) then return end
+	local want = scroll:GetVerticalScroll() + (scroll:GetTop() - control:GetTop()) - 200
+	scroll:SetVerticalScroll(math.max(0, math.min(want, scroll:GetVerticalScrollRange() or want)))
+end
+
 local lines
 local function Note(r, text)
 	lines[#lines + 1] = text
@@ -192,7 +201,8 @@ ns.TestKit.Define({
 			r:Verdict(not (AP.backButton and AP.backButton:IsVisible()), "the Addons page itself shows no back button")
 			r:Shot("addons page with its More row", { behind = AP.Panel() })
 			-- (the ones on the same canvas: a part with the "< Addons" button; the others are pages of their own)
-			for _, name in ipairs({ "Addon Find Frames", "Addon Scan Frames", "Addon Support Files", "Addon Loaded", "Addon Not Running" }) do
+			-- (Find frames is a view of the page now: the "find" step)
+			for _, name in ipairs({ "Addon Scan Frames", "Addon Support Files", "Addon Loaded", "Addon Not Running" }) do
 				ns.ShowHubPage(name)
 				r:Sleep(0.6)
 				local back = AP.backButton
@@ -239,7 +249,7 @@ ns.TestKit.Define({
 				local last = H.offRow:IsShown() and H.offRow or (H.listCard:IsShown() and H.listCard or nil)
 				r:Verdict(last == nil or (H.moreCard:GetTop() or 0) < (last:GetBottom() or 1e9),
 					"the Tools card sits under the list")
-				r:Verdict(H.moreCard:IsShown() and #H.more == 6, "the Tools card has its six rows")
+				r:Verdict(H.moreCard:IsShown() and H.toolsShown == 7 + (SL and 1 or 0), "the Tools card has its rows: " .. tostring(H.toolsShown))
 			end
 			r:Log("addons page: " .. #res.rows .. " loaded of " .. #entries .. " installed")
 			local pickOf = {}
@@ -309,6 +319,160 @@ ns.TestKit.Define({
 			AP.Home()
 			AP.SetFilter("loaded", "all", "")
 			AP.Redraw()
+		end },
+		-- Find frames as a view of the Addons page (2026-12-23): the home has no button for it, its
+		-- row is the Tools card's first; Smart Find and Hover Find show what runs; the name search
+		-- offers a throwaway frame, it eases in on the list, Load turns it green (then it is put back).
+		{ key = "find", title = "Find frames: its row, Smart Find, Hover Find, the search, Load", run = function(r)
+			local AP = ns.AddonsPage
+			local function Up() local p = AP.Panel() return p and p:IsVisible() end
+			AP.SetFilter("loaded", "all", "")
+			AP.Show()
+			Wait(r, Up, 10)
+			r:Verdict(Up() == true, "the Addons part is on the page")
+			AP.Home()
+			r:Sleep(0.3)
+			local H = AP.homeView
+			r:Verdict(H.find == nil and H.lab == nil and H.all == nil, "no Find frames, Lab or Rebuild button up top on the home")
+			r:Verdict(H.more[1]:IsShown() and H.more[1].tool.key == "find", "Find frames is the Tools card's first row")
+			local want = 7 + (SL and 1 or 0) -- Find frames and the six older parts; the Lab's own row with the Lab
+			r:Verdict(H.toolsShown == want, "the Tools card has " .. want .. " rows: " .. tostring(H.toolsShown))
+			r:Shot("addons home, Find frames in Tools", { behind = AP.Panel() })
+			-- the Lab's two rows (dev copy): Lab turns Check all on; Check all counts while it runs
+			local labRow, allRow
+			for _, b in ipairs(H.more) do
+				if b.tool.key == "lab" then labRow = b elseif b.tool.key == "all" then allRow = b end
+			end
+			if labRow then
+				labRow:Click()
+				r:Sleep(0.3)
+				r:Verdict(AP.state.lab == true and labRow.right:GetText() == "On", "Lab row: On")
+				local many = #SL.RebuildList() > 0
+				r:Verdict(allRow:IsShown() == many, "Check all shows with the Lab on and a supported addon loaded: " .. tostring(many))
+				r:Shot("addons home, Lab on", { behind = AP.Panel() })
+				if many then
+					allRow:Click()
+					Wait(r, function() return H.checking == true end, 5)
+					r:Sleep(0.5)
+					r:Verdict(H.checkBusy.running and (H.checkBusy.text:GetText() or ""):find(" of ") ~= nil,
+						"Check all pulses and counts: " .. tostring(H.checkBusy.text:GetText()))
+					ScrollTo(allRow)
+					r:Sleep(0.2)
+					r:Shot("addons home, Check all running", { behind = AP.Panel() })
+					Wait(r, function() return not H.checking end, 180)
+					r:Verdict(not H.checking and not H.checkBusy.running and H.checkBusy.text:GetText() == "Done",
+						"Check all ends on Done: " .. tostring(H.checkBusy.text:GetText()))
+					ScrollTo(allRow)
+					r:Sleep(0.2)
+					r:Shot("addons home, Check all done", { behind = AP.Panel() })
+				end
+				AP.state.lab = false
+				AP.Home()
+				r:Sleep(0.2)
+			end
+			-- the view; the home is scrolled down to the Tools card, as a player's is when they click it
+			if allRow then ScrollTo(allRow) r:Sleep(0.2) end
+			H.more[1]:Click()
+			r:Sleep(0.6)
+			local F = AP.findView
+			r:Verdict(AP.state.view == "find" and F:IsShown(), "Find frames opens as a view of the page")
+			r:Verdict(F.back:IsShown(), "it has < Addons")
+			local sc = F:GetParent()
+			while sc and sc.GetObjectType and sc:GetObjectType() ~= "ScrollFrame" do sc = sc:GetParent() end
+			r:Verdict(sc ~= nil and sc:GetVerticalScroll() == 0, "it opens at the top, not at the home's scroll: " .. tostring(sc and sc:GetVerticalScroll()))
+			r:Verdict(not F.busy.running and not ns.SmartFindLeft() and not ns.IsAddModeOn(), "nothing runs to begin with")
+			r:Shot("find frames, idle", { behind = AP.Panel() })
+			-- Smart Find: the button says Stop and counts down, the line pulses and counts what it found
+			F.smart:Click()
+			r:Sleep(1.8)
+			r:Verdict(ns.SmartFindLeft() ~= nil, "Smart Find runs")
+			r:Verdict(F.busy.running and (F.busy.text:GetText() or ""):find("Smart Find") ~= nil,
+				"the line says Smart Find and pulses: " .. tostring(F.busy.text:GetText()))
+			r:Verdict((F.smart.text:GetText() or ""):find("^Stop") ~= nil, "the button says Stop: " .. tostring(F.smart.text:GetText()))
+			r:Shot("find frames, Smart Find running", { behind = AP.Panel() })
+			Wait(r, function() return ns.SmartFindLeft() == nil end, 40)
+			r:Sleep(0.4)
+			r:Verdict(not F.busy.running, "Smart Find ends: the line stops pulsing")
+			r:Sleep(1.2)
+			local washed = 0
+			for _, row in ipairs(F.rows) do
+				if row:IsShown() and row.flash and row.flash:IsShown() then washed = washed + 1 end
+			end
+			r:Verdict(washed == 0, "a redraw washes no row that was already there: " .. washed)
+			local list = AP.FoundList()
+			local shown, loadOk = 0, true
+			for i, row in ipairs(F.rows) do
+				if row:IsShown() then
+					shown = shown + 1
+					local it = list.rows[i]
+					if not it or row.load:IsShown() == (it.added or it.picked or false) or row.loaded:IsShown() ~= (it.added or false) then loadOk = false end
+				end
+			end
+			r:Log(("find frames: %d found, %d to load"):format(#list.rows, list.toAdd))
+			r:Verdict(shown == math.min(#list.rows, 60), "every found frame has a row: " .. shown .. " of " .. #list.rows)
+			r:Verdict(loadOk, "a row has Load until it is loaded, then the word Loaded")
+			r:Verdict(F.loadAll:IsShown() == (list.toAdd > 0), "Load all shows while some wait: " .. list.toAdd)
+			r:Shot("find frames, after Smart Find", { behind = AP.Panel() })
+			-- Hover Find on, then off
+			F.hover:Click()
+			r:Sleep(1.4)
+			r:Verdict(ns.IsAddModeOn() and F.busy.running and (F.busy.text:GetText() or ""):find("Hover Find") ~= nil,
+				"Hover Find runs, the line says so: " .. tostring(F.busy.text:GetText()))
+			r:Verdict(F.hover.text:GetText() == "Stop", "its button says Stop")
+			r:Shot("find frames, Hover Find running", { behind = AP.Panel() })
+			F.hover:Click()
+			r:Sleep(0.5)
+			r:Verdict(not ns.IsAddModeOn() and not F.busy.running, "Hover Find off: the line is still")
+			-- the name search: a real frame another addon made that is not on the list yet (the game's offer);
+			-- it is offered, eases in on the list; Load runs with Cinematic's own Adopt stubbed, so no other
+			-- addon's frame is touched; then the list is put back as it was
+			local name
+			for _, e in ipairs(ns.FindAddableFrames()) do
+				if not ns.db.foundFrames[e.name] and not ns.db.extraFrames[e.name] then name = e.name break end
+			end
+			r:Verdict(name ~= nil, "there is a frame the search can offer: " .. tostring(name))
+			F.search:SetText(name or "NoFrameAtAll")
+			r:Sleep(0.5)
+			r:Verdict(F.matchCard:IsShown(), "typing shows the matches card")
+			local offered = name ~= nil and F.matchRows[1]:IsShown() and F.matchRows[1].entry and F.matchRows[1].entry.name == name
+			r:Verdict(offered == true, "the search offers it")
+			r:Shot("find frames, the search", { behind = AP.Panel() })
+			if offered then
+				F.matchRows[1]:Click()
+				r:Sleep(0.15)
+				local row
+				for _, candidate in ipairs(F.rows) do
+					if candidate:IsShown() and candidate.frameName == name then row = candidate end
+				end
+				r:Verdict(row ~= nil and row.load:IsShown(), "a picked frame is on the list with Load")
+				r:Verdict(row ~= nil and row.flash ~= nil and row.flash:IsShown(), "it arrives with a gold wash")
+				r:Shot("find frames, a frame arrives", { behind = AP.Panel() })
+				if row then
+					local realAdopt = ns.AdoptFoundFrame
+					ns.AdoptFoundFrame = function(n) ns.db.extraFrames[n] = true end
+					row.load:Click()
+					ns.AdoptFoundFrame = realAdopt
+					r:Sleep(0.15)
+					r:Verdict(ns.db.extraFrames[name] == true and row.loaded:IsShown() and not row.load:IsShown(),
+						"Load adds it and the row says Loaded")
+					r:Verdict(not F.matchCard:IsShown(), "a typed frame already on the list shows no Nothing found")
+					r:Shot("find frames, loaded", { behind = AP.Panel() })
+				end
+				-- put back
+				ns.db.extraFrames[name] = nil
+				ns.db.foundFrames[name] = nil
+			end
+			F.search:SetText("")
+			r:Sleep(0.3)
+			r:Verdict(not F.matchCard:IsShown(), "clearing the search puts the matches away")
+			-- the old name still lands here
+			AP.Home()
+			ns.ShowHubPage("Addon Find Frames")
+			r:Sleep(0.6)
+			r:Verdict(AP.state.view == "find" and F:IsShown(), "the old Find frames name opens this view")
+			AP.Home()
+			r:Sleep(0.3)
+			r:Verdict(AP.state.view == "home", "< Addons goes home")
 		end },
 	},
 })

@@ -152,3 +152,55 @@
 ## Run 28 (q801c): 19 pass, 0 errors; 14 shots opened
 - The grid card is as wide as the grid: the edit pencil sits inside the rounded card on FishFry and ElvUI (card right edge 1013, grid 1007). New verdict passes. Home, Off list, empty states, details and tabs unchanged from run 27.
 - Left: hover not seen (no mouse in the run).
+
+## Reevaluation before run 29: Lab confusing, Find frames page off-style, nothing showed work
+- Broke: a user's two shots (home with a gold Find frames and a Lab button; the Find frames page in the old square style) and words: "Lab is confusing, what does Rebuild do, Find frames does what?", "the page style doesn't match", "people need some animation or indicator for things happening".
+- Changed: no buttons up the home; Find frames is the Tools card's first row, the Lab's two rows (Lab, Check all) are its last (dev copy). Find frames is a view of the Addons page: back button, search, Hover Find, Smart Find, one grouped card of what was found with Load, gold Load all. One pulsing dot and a line for what runs; a new row eases in with a gold wash; Load washes it green. Options.lua's part switch sends the old Find frames name here.
+- Unknown: do the pulse and the washes show in a shot? Is the throwaway frame offered by the search? Does Load put it on the Loaded page's list? Do the Tools rows clear the Off row and the empty states?
+- Covers: new step `find` (its row, Smart Find, Hover Find, the search, Load); `manager` Tools-row count; `parts` without Find frames.
+
+## Run 29 (q03cc): 57 pass, 2 fail, 0 errors; 28 shots opened (3 offsets not on disk: details of FreeGridBars, !BugGrabber, and the Loaded part)
+- Find frames is a view of the page: back button, search, Hover Find, Smart Find, a grouped card with a dot, the frame, its addon and row, and Load or Loaded; gold "Load all 5" is the only gold. The line under the controls pulses while Smart Find runs ("Smart Find · 17s left · 8 found") and Hover Find ("Hover Find · 0 picked"); the buttons read Stop 17s and Stop, lit. Home has no buttons up top; Tools has Find frames first (short and empty lists clear it).
+- Failed 1: "Check all ends": its "Done" word was cleared by the redraw that ends it.
+- Failed 2: the search did not offer the throwaway frame (Cinematic's own frame is not addable): "Nothing found" showed, the card and its row drew right.
+- Seen in the Smart Find shot: every row washed gold at once. Cause: Options.lua's Layout hides and shows the part on each redraw, so the view's OnHide/OnShow wiped the "already seen" list each time.
+
+## Reevaluation before run 30: the wash flapped, Done cleared, the search needs a real frame
+- Broke: the three above.
+- Changed: "seen" and the Hover Find hook are set when the view is entered (AP.EnterFind), not on show/hide; Done stays; the search test takes a real addable frame of another addon, notes it, and runs Load with Cinematic's Adopt stubbed, then puts the list back; a new verdict: a redraw washes no row already there.
+- Unknown: does the wash show only on a new row? Does the search offer a real frame?
+- Covers: `manager` and `find`.
+
+## Run 30: 50 pass, 0 fail, errors +0 (manager and find steps)
+- Fixed and seen: no gold wash on a redraw (verdict, and the Smart Find shot shows plain rows); Check all ends on "Done"; the search offers a real frame (AceAddon30Frame, Glass) and Load turns its row to Loaded.
+- Shots opened: 205741, 205810, 205807, 205724, 205735, 205801, 205804. 205808 ("a frame arrives") was not saved, so the gold wash is checked by verdict only.
+- Open: the Check all shots (205724, 205735) show only the top of the home, the Tools card is below the fold; after Load, the matches card reads "Nothing found" while the typed frame sits on the list as Loaded.
+
+## Reevaluation before run 31: Nothing found beside a frame already listed; Check all shots miss the Tools card
+- Broke: after Load the matches card said "Nothing found" while the typed frame was on the list; the Check all shots showed only the list top.
+- Changed: no "Nothing found" when the typed name is on the list (new verdict); the two Check all shots scroll the page to the Tools card first.
+- Unknown: does the pulse and "Done" show on screen?
+- Covers: both questions, in the find step: its new verdict answers Nothing found, and the two scrolled Check all shots answer the pulse and Done.
+
+## Run 31 (q7426): 65 pass, 0 fail, errors +0; shots 211506, 211520, 211553, 211555 opened
+- Seen: Check all shows "3 of 9" with the Tools card in view, then a green dot and "Done". After Load the matches card is gone, the row says Loaded, "Load all" drops 6 to 5.
+- Open: the Find frames view opens at the home's scroll offset ("< Addons" cut at the top in 211553/211555), so a player who scrolled to Tools lands mid-page. The gold wash on an arriving row is too brief for a still (211553 shows a plain row); verdict only.
+
+## Reevaluation before run 32: the Find frames view opens at the home's scroll offset
+- Broke: a view change kept the old scroll, so Find frames from the Tools card opened cut off at the top.
+- Changed: panel.Refresh scrolls the page's scroll frame to 0 when the view changes; the find step scrolls the home to the Tools card before the click and has a verdict that the view opens at scroll 0.
+- Unknown: does the page's own relayout put the old offset back after the reset?
+- Covers: the unknown, in the find step: its new verdict reads the scroll after the click, and the Find frames shots show the top.
+
+## Run 32 (q2795): did not run: setup not met
+- All 11 addons "enabled and saved, still not loaded after the reload"; the log shows only CinematicDev loaded. No step ran, so the scroll question is still open.
+
+## Reevaluation before run 33: run 32 stopped at setup
+- Broke: setup, not the page; the addons the test enables were not loaded after its reload.
+- Changed: nothing in the code or the test; the same run again.
+- Unknown: does the setup hold this time, and does Find frames open at the top after a click from a scrolled home?
+- Covers: both, in the same three steps; the scroll verdict in find answers the second.
+
+## Run 33 (q1186): 66 pass, 0 fail, errors +0; shots 213533, 213537, 213604 opened
+- Setup held this time. Find frames opens at scroll 0 from a home scrolled to the Tools card: "< Addons" and the title show in full. A picked frame arrives on the list with Load and no Nothing found above it.
+- Still only by verdict: the gold wash (too brief for a still), the pulse as motion, hover.

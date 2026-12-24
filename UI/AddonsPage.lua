@@ -3,8 +3,9 @@
 -- about each, and one detail view per addon with Frames, Conflicts and Links tabs.
 -- It holds no settings of its own: the Frames tab's rows are the Loaded page's rows
 -- (ns.GridRow), the Conflicts tab's picks are Conflicts.lua's, the Links tab's picks are
--- FrameLinks.lua's. The older parts (Find frames, Scan frames, Support files, All frames,
--- Custom Support, Links, Conflicts) are buttons under the list: they open by name, with
+-- FrameLinks.lua's. Find frames is a third view of this page (Smart Find, Hover Find, a name search and
+-- what they found, with Load); the older parts (Scan frames, Support files, All frames,
+-- Custom Support, Links, Conflicts) are rows of the Tools card under the list: they open by name, with
 -- "< Addons" back. With the Support Lab (dev copy: Dev/SupportLabPage.lua) Add frames / Test
 -- open its screens (Learn, Result, Ask, Compare, Proof) on this same page.
 -- The mock: Tools/addons-page-mock.html. The plan: Tools/addon-support-2-plan.md.
@@ -170,7 +171,7 @@ local S = { view = "home", addon = nil, tab = "Frames", where = "loaded", status
 AP.state = S
 
 -- Screens ---------------------------------------------------------------------------------
-local panel, home, detail, lab
+local panel, home, detail, find, lab
 local W = 640
 
 local function Round(frame, fill, edge, r)
@@ -317,6 +318,76 @@ local function PillText(fs, state)
 	fs:SetTextColor(p[2][1], p[2][2], p[2][3])
 end
 
+-- An alpha fade for an animation group (the engine runs it: no OnUpdate, nothing when it ends).
+local function AlphaAnim(group, from, to, seconds)
+	local a = group:CreateAnimation("Alpha")
+	if a.SetFromAlpha then
+		a:SetFromAlpha(from)
+		a:SetToAlpha(to)
+	else
+		a:SetChange(to - from)
+	end
+	a:SetDuration(seconds)
+	return a
+end
+
+-- What is going on now: a dot that pulses while something runs (:Run), still when it doesn't
+-- (:Rest), and one line of words beside it ("Smart Find · 12s left · 3 found").
+local function Busy(parent, width)
+	local b = CreateFrame("Frame", nil, parent)
+	width = width or 300
+	b:SetSize(width, 16)
+	b.dot = Dot(b)
+	b.dot:SetPoint("LEFT", b, "LEFT", 0, 0)
+	b.text = Text(b, "GameFontNormalSmall", nil, "LEFT", 14, 0, "LEFT", width - 14)
+	b.pulse = b.dot:CreateAnimationGroup()
+	b.pulse:SetLooping("BOUNCE")
+	AlphaAnim(b.pulse, 1, 0.25, 0.6)
+	function b:Run(text)
+		self.running = true
+		self.dot:Set("ok")
+		self.text:SetText(text or "")
+		self.text:SetTextColor(0.44, 0.81, 0.54)
+		self.pulse:Play() -- (Playing a group that is playing is a no-op)
+	end
+	function b:Rest(text, state)
+		self.running = false
+		self.pulse:Stop()
+		self.dot:SetAlpha(1)
+		self.dot:Set(state or "off")
+		self.dot:SetShown(text ~= nil and text ~= "")
+		self.text:SetText(text or "")
+		self.text:SetTextColor(0.74, 0.74, 0.72)
+	end
+	b:Rest("")
+	return b
+end
+
+-- A wash over a row that fades out by itself: a row that just came, or just changed.
+local function Flash(row, color)
+	if not row.flash then
+		row.flash = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+		row.flash:SetAllPoints()
+		row.flashAnim = row.flash:CreateAnimationGroup() -- (the wash fades, not the row)
+		AlphaAnim(row.flashAnim, 1, 0, 0.9)
+		row.flashAnim:SetScript("OnFinished", function() row.flash:Hide() end)
+	end
+	row.flash:SetColorTexture(color[1], color[2], color[3], 0.28)
+	row.flash:Show()
+	row.flashAnim:Stop()
+	row.flashAnim:Play()
+end
+
+-- A row that eases in (its first showing).
+local function FadeIn(row)
+	if not row.fade then
+		row.fade = row:CreateAnimationGroup()
+		AlphaAnim(row.fade, 0, 1, 0.25)
+	end
+	row.fade:Stop()
+	row.fade:Play()
+end
+
 -- Home: the list ------------------------------------------------------------------------------
 local WHERE = { { "loaded", "Loaded" }, { "off", "Off" }, { "all", "All" } }
 local CHIPS = { { "all", "Any" }, { "ok", "Working" }, { "look", "Needs a look" }, { "new", "New" } }
@@ -326,27 +397,8 @@ local MORE = { { "Addon Loaded", "All frames" }, { "Addon Scan Frames", "Scan fr
 
 local function BuildHome(v)
 	Text(v, "GameFontNormalHuge", "Addons", "TOPLEFT", 0, -4)
-	-- Find frames: the one gold button; the Lab's toggle (dev copy only) beside it.
-	v.find = Button(v, "Find frames", 110, 22, true, function() AP.OpenPart("Addon Find Frames") end)
-	v.find:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -6)
-	v.lab = Button(v, "Lab", 44, 22, false, function() S.lab = not S.lab v.Refresh() end)
-	v.lab:SetPoint("TOPRIGHT", v, "TOPRIGHT", -160, -8)
-	v.lab:SetShown(ns.SupportLab ~= nil)
-	-- (Lab on: Rebuild all, one after another; each ends on the Compare screen's numbers)
-	v.all = Button(v, "Rebuild all", 100, 22, false, function(self)
-		local SL = ns.SupportLab
-		local list = SL.RebuildList()
-		local i = 0
-		local function Step()
-			i = i + 1
-			if i > #list then self:SetLabel("Rebuild all") v.Refresh() return end
-			self:SetLabel(("%d of %d"):format(i, #list))
-			SL.Rebuild(list[i], function() C_Timer.After(0.2, Step) end)
-		end
-		Step()
-	end)
-	v.all:SetPoint("TOPRIGHT", v, "TOPRIGHT", -210, -8)
-	v.all:Hide()
+	-- (No button up here: the home is the list. Find frames is the Tools card's first row; the Lab's
+	-- two rows, dev copy only, are its last.)
 	v.search = CreateFrame("EditBox", nil, v)
 	v.search:SetSize(W - 40 - 3 * 92 - 16, 24)
 	v.search:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -44)
@@ -439,28 +491,65 @@ local function BuildHome(v)
 	v.moreCard = CreateFrame("Frame", nil, v)
 	v.moreCard:SetSize(W - 40, #MORE * 32 + 4)
 	Round(v.moreCard, GROUP, GROUP_EDGE, 6)
+	-- Check all (the Lab, dev copy): every supported addon that is loaded, learned again one after another
+	-- and compared with our hand-written support; its row counts "3 of 9" beside a pulsing dot.
+	local function CheckAll()
+		local SL = ns.SupportLab
+		if not SL or v.checking then return end
+		local list = SL.RebuildList()
+		local i = 0
+		v.checking = true
+		local function Step()
+			i = i + 1
+			if i > #list then
+				v.checking = false
+				v.checkDone = true -- (its word stays till the page is left)
+				v.checkBusy:Rest("Done", "ok")
+				v.Refresh()
+				return
+			end
+			v.checkBusy:Run(("%d of %d"):format(i, #list))
+			SL.Rebuild(list[i], function() C_Timer.After(0.2, Step) end)
+		end
+		Step()
+	end
+	-- (key, label, what it does; dev: only with the Lab) Find frames first, the older parts, then the Lab's two.
+	local TOOLS = { { key = "find", label = "Find frames", go = function() AP.OpenFind() end } }
+	for _, part in ipairs(MORE) do
+		TOOLS[#TOOLS + 1] = { key = part[1], label = part[2], go = function() AP.OpenPart(part[1]) end }
+	end
+	TOOLS[#TOOLS + 1] = { key = "lab", label = "Lab", dev = true, go = function() S.lab = not S.lab v.Refresh() end }
+	TOOLS[#TOOLS + 1] = { key = "all", label = "Check all", dev = true, go = CheckAll }
+	v.tools = TOOLS
 	v.more = {}
-	for i, part in ipairs(MORE) do
+	for i, tool in ipairs(TOOLS) do
 		local b = CreateFrame("Button", nil, v.moreCard)
 		b:SetSize(W - 44, 32)
-		b:SetPoint("TOPLEFT", v.moreCard, "TOPLEFT", 2, -2 - (i - 1) * 32)
 		b.hl = b:CreateTexture(nil, "BACKGROUND")
 		b.hl:SetAllPoints()
 		b.hl:SetColorTexture(1, 1, 1, 0.06)
 		b.hl:Hide()
-		if i > 1 then
-			local line = b:CreateTexture(nil, "ARTWORK")
-			line:SetPoint("TOPLEFT", b, "TOPLEFT", 8, 0)
-			line:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, 0)
-			line:SetHeight(1)
-			line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
+		b.line = b:CreateTexture(nil, "ARTWORK")
+		b.line:SetPoint("TOPLEFT", b, "TOPLEFT", 8, 0)
+		b.line:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, 0)
+		b.line:SetHeight(1)
+		b.line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
+		Text(b, "GameFontHighlight", tool.label, "LEFT", 12, 0, "LEFT")
+		if tool.dev then
+			-- a dev row: no arrow; its word on the right (Lab: On or Off; Check all: its count)
+			b.right = Text(b, "GameFontDisable", nil, "RIGHT", -12, 0, "RIGHT")
+		else
+			Text(b, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT"):SetTextColor(0.55, 0.55, 0.52)
 		end
-		Text(b, "GameFontHighlight", part[2], "LEFT", 12, 0, "LEFT")
-		Text(b, "GameFontNormal", ">", "RIGHT", -10, 0, "RIGHT"):SetTextColor(0.55, 0.55, 0.52)
-		b:SetScript("OnClick", function() AP.OpenPart(part[1]) end)
+		b.tool = tool
+		b:SetScript("OnClick", function() tool.go() end)
 		b:SetScript("OnEnter", function(self) self.hl:Show() end)
 		b:SetScript("OnLeave", function(self) self.hl:Hide() end)
 		v.more[i] = b
+		if tool.key == "all" then
+			v.checkBusy = Busy(b, 110)
+			v.checkBusy:SetPoint("RIGHT", b, "RIGHT", -12, 0)
+		end
 	end
 
 	function v.Refresh()
@@ -473,8 +562,6 @@ local function BuildHome(v)
 			S.chosen = true
 		end
 		local res = AP.List(entries, S.where, S.status, S.q)
-		v.lab:Paint(S.lab, false)
-		v.all:SetShown(S.lab and ns.SupportLab ~= nil and #ns.SupportLab.RebuildList() > 0)
 		v.whereBox:SetShown(#entries > 0)
 		v.search:SetShown(#entries > 0)
 		for _, w in ipairs(WHERE) do
@@ -540,7 +627,368 @@ local function BuildHome(v)
 		v.moreHead:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -(y + 14))
 		v.moreCard:ClearAllPoints()
 		v.moreCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(y + 32))
-		return y + 32 + #MORE * 32 + 4 + 20
+		-- the rows shown: the players' (Find frames and the older parts), and the Lab's own with the Lab
+		-- (Check all too, once the Lab is on and some supported addon is loaded)
+		local SL = ns.SupportLab
+		local count = 0
+		for _, b in ipairs(v.more) do
+			local key = b.tool.key
+			local on = not b.tool.dev or (SL ~= nil and (key == "lab" or (S.lab and #SL.RebuildList() > 0)))
+			if on then
+				count = count + 1
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", v.moreCard, "TOPLEFT", 2, -2 - (count - 1) * 32)
+				b.line:SetShown(count > 1)
+				if key == "lab" then b.right:SetText(S.lab and "On" or "Off") end
+				if key == "all" then
+					b.right:SetText("")
+					if not v.checking and not v.checkDone then v.checkBusy:Rest("") end
+				end
+			end
+			b:SetShown(on)
+		end
+		v.toolsShown = count
+		v.moreCard:SetHeight(count * 32 + 4)
+		return y + 32 + count * 32 + 4 + 20
+	end
+end
+
+-- Find frames: other addons' frames Cinematic doesn't fade yet --------------------------------------
+-- (Smart Find, Hover Find and the name search are the game's own old ones, FrameGuess.lua and
+-- Frames.lua; this view only shows what they found, with Load.)
+local FIND_ROW, FIND_MAX, FIND_MATCHES, MATCH_ROW = 44, 60, 8, 28
+
+-- Numbers in order, case ignored: Raid2 before Raid10.
+local function NameKey(name)
+	return (name:lower():gsub("%d+", function(digits)
+		return #digits < 10 and ("0"):rep(10 - #digits) .. digits or digits
+	end))
+end
+
+-- What was found, for the list: { rows = { { name, label, addon, guess, added, picked } }, toAdd = n }.
+-- Hover Find's picks so far come first (they join the list when it stops); the rest by name.
+function AP.FoundList()
+	local out = { rows = {}, toAdd = 0 }
+	local db = ns.GetDB and ns.GetDB()
+	if not (db and db.foundFrames and db.extraFrames) then return out end
+	if ns.addModeToList and ns.GetPickedFrames then
+		for _, name in ipairs(ns.GetPickedFrames()) do
+			if not db.foundFrames[name] then
+				out.rows[#out.rows + 1] = { name = name, label = name, addon = ns.FrameAddon(name) or "?", guess = "Picked",
+					picked = true }
+			end
+		end
+	end
+	local names = {}
+	for name, known in pairs(db.foundFrames) do
+		-- (one whose addon isn't loaded now stays off: its row is with the addon when it's back)
+		if not known.dismissed and (not known.addon or ns.AddOnLoaded(known.addon)) then names[#names + 1] = name end
+	end
+	table.sort(names, function(a, b) return NameKey(a) < NameKey(b) end)
+	for _, name in ipairs(names) do
+		local known = db.foundFrames[name]
+		local unnamed = ns.UNNAMED_PREFIX and name:sub(1, #ns.UNNAMED_PREFIX) == ns.UNNAMED_PREFIX
+		local added = db.extraFrames[name] and true or false
+		out.rows[#out.rows + 1] = { name = name, addon = known.addon or "?", added = added,
+			label = unnamed and ("Its unnamed frames (%d)"):format(known.count or 0) or name,
+			guess = ns.RowLabel and ns.RowLabel(known.follow) or "Own row" }
+		if not added then out.toAdd = out.toAdd + 1 end
+	end
+	return out
+end
+
+-- The frames whose name (or addon) holds what is typed, not on the list yet: names starting with it first,
+-- then the shortest (an addon's main window before its parts). frames: ns.FindAddableFrames().
+function AP.FindMatches(frames, query)
+	local q = (query or ""):match("^%s*(.-)%s*$"):lower()
+	local out = {}
+	if q == "" or not frames then return out end
+	local listed = ns.GetDB().foundFrames
+	for _, entry in ipairs(frames) do
+		local known = listed[entry.name]
+		if entry.lower:find(q, 1, true) and not (known and not known.dismissed) then out[#out + 1] = entry end
+	end
+	table.sort(out, function(a, b)
+		local aStarts, bStarts = a.lower:sub(1, #q) == q, b.lower:sub(1, #q) == q
+		if aStarts ~= bStarts then return aStarts end
+		if #a.name ~= #b.name then return #a.name < #b.name end
+		return a.name < b.name
+	end)
+	return out
+end
+
+local GREEN = PILL.ok[2]
+
+local function BuildFind(v)
+	v.back = Button(v, "< Addons", 90, 22, false, function() AP.Home() end)
+	v.back:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -4)
+	v.title = Text(v, "GameFontNormalHuge", "Find frames", "TOPLEFT", 0, -40, "LEFT", 300)
+	-- the one main action here: Load every frame on the list (only while some wait)
+	v.loadAll = Button(v, "Load all", 100, 24, true, function()
+		local db = ns.GetDB()
+		local names = {}
+		for name, known in pairs(db.foundFrames) do
+			if not known.dismissed and (not known.addon or ns.AddOnLoaded(known.addon)) and not db.extraFrames[name] then
+				names[#names + 1] = name
+			end
+		end
+		v.flash = v.flash or {}
+		for _, name in ipairs(names) do
+			ns.AdoptFoundFrame(name)
+			v.flash[name] = true
+		end
+		if AP.refreshExtras then AP.refreshExtras() end
+		AP.RedrawFind()
+	end)
+	v.loadAll:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -44)
+	-- the search (by frame or addon name), then Hover Find and Smart Find
+	v.search = CreateFrame("EditBox", nil, v)
+	v.search:SetSize(W - 40 - 2 * 100 - 16, 24)
+	v.search:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -78)
+	v.search:SetAutoFocus(false)
+	v.search:SetFontObject("GameFontHighlight")
+	v.search:SetTextInsets(10, 10, 0, 0)
+	Round(v.search, { 0.1, 0.1, 0.11, 1 }, { 0.3, 0.3, 0.32, 0.85 }, 5)
+	v.hint = Text(v.search, "GameFontHighlight", "Frame or addon name", "LEFT", 10, 0, "LEFT")
+	v.hint:SetTextColor(0.62, 0.62, 0.64)
+	v.search:SetScript("OnTextChanged", function(self)
+		v.query = self:GetText() or ""
+		v.hint:SetShown(v.query == "" and not self:HasFocus())
+		AP.RedrawFind()
+	end)
+	v.search:SetScript("OnEditFocusGained", function()
+		v.hint:Hide()
+		v.frames = nil -- (a fresh look at the frames each time you start searching: addons make them as they go)
+	end)
+	v.search:SetScript("OnEditFocusLost", function(self) v.hint:SetShown((self:GetText() or "") == "") end)
+	v.search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+	v.smart = Button(v, "Smart Find", 96, 24, false, function()
+		if ns.SmartFindLeft() then
+			ns.StopSmartFind()
+		else
+			ns.StartSmartFind(AP.RedrawFind)
+		end
+	end)
+	v.smart:SetPoint("TOPRIGHT", v, "TOPRIGHT", -40, -78)
+	v.hover = Button(v, "Hover Find", 96, 24, false, function() ns.ToggleAddMode(true) AP.RedrawFind() end)
+	v.hover:SetPoint("RIGHT", v.smart, "LEFT", -8, 0)
+	-- what is going on, in one line
+	v.busy = Busy(v, 420)
+	v.busy:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -114)
+	-- the name search's matches: a card over the list while something is typed
+	v.matchCard = CreateFrame("Frame", nil, v)
+	v.matchCard:SetWidth(W - 40)
+	Round(v.matchCard, GROUP, GROUP_EDGE, 6)
+	v.matchRows = {}
+	for i = 1, FIND_MATCHES + 1 do
+		local row = CreateFrame("Button", nil, v.matchCard)
+		row:SetSize(W - 44, MATCH_ROW)
+		row:SetPoint("TOPLEFT", v.matchCard, "TOPLEFT", 2, -2 - (i - 1) * MATCH_ROW)
+		row.hl = row:CreateTexture(nil, "BACKGROUND")
+		row.hl:SetAllPoints()
+		row.hl:SetColorTexture(1, 1, 1, 0.06)
+		row.hl:Hide()
+		row.name = Text(row, "GameFontHighlight", nil, "LEFT", 12, 0, "LEFT", 300)
+		row.source = Text(row, "GameFontDisableSmall", nil, "RIGHT", -12, 0, "RIGHT", 180)
+		row:SetScript("OnEnter", function(self)
+			self.hl:Show()
+			if self.entry and ns.MarkFrame then ns.MarkFrame(self.entry.name) end -- (marked on screen while the mouse is on it)
+		end)
+		row:SetScript("OnLeave", function(self)
+			self.hl:Hide()
+			if ns.MarkFrame then ns.MarkFrame(nil) end
+		end)
+		row:SetScript("OnClick", function(self)
+			if not self.entry then return end
+			if ns.MarkFrame then ns.MarkFrame(nil) end
+			ns.NoteFoundFrame(self.entry.name) -- (on the list below, to Load: it eases in there)
+			AP.RedrawFind()
+		end)
+		row:Hide()
+		v.matchRows[i] = row
+	end
+	-- the list: one rounded card, a row a line (as the home's)
+	v.listCard = CreateFrame("Frame", nil, v)
+	v.listCard:SetWidth(W - 40)
+	Round(v.listCard, GROUP, GROUP_EDGE, 6)
+	v.rows = {}
+	for i = 1, FIND_MAX do
+		local row = CreateFrame("Frame", nil, v.listCard)
+		row:SetSize(W - 44, FIND_ROW)
+		row:SetPoint("TOPLEFT", v.listCard, "TOPLEFT", 2, -2 - (i - 1) * FIND_ROW)
+		if i > 1 then
+			row.line = row:CreateTexture(nil, "ARTWORK")
+			row.line:SetPoint("TOPLEFT", row, "TOPLEFT", 8, 0)
+			row.line:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, 0)
+			row.line:SetHeight(1)
+			row.line:SetColorTexture(LINE[1], LINE[2], LINE[3], 1)
+		end
+		row.dot = Dot(row)
+		row.dot:SetPoint("LEFT", row, "LEFT", 12, 0)
+		-- the frame, and under it its addon and the row it would follow (as the home's name and line)
+		row.name = Text(row, "GameFontHighlight", nil, "TOPLEFT", 28, -6, "LEFT", 420)
+		row.name:SetWordWrap(false)
+		row.sub = Text(row, "GameFontDisableSmall", nil, "TOPLEFT", 28, -23, "LEFT", 420)
+		row.sub:SetWordWrap(false)
+		-- (its full words in a tip while cut short; the Load button is past them)
+		if ns.LabelHover then
+			ns.LabelHover(row, row.name)
+			ns.LabelHover(row, row.sub)
+		end
+		row.load = Button(row, "Load", 60, 22, false, function(self)
+			ns.AdoptFoundFrame(row.frameName)
+			v.flash = v.flash or {}
+			v.flash[row.frameName] = true
+			if AP.refreshExtras then AP.refreshExtras() end
+			AP.RedrawFind()
+		end)
+		row.load:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+		row.loaded = Text(row, "GameFontNormalSmall", "Loaded", "RIGHT", -14, 0, "RIGHT")
+		row.loaded:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+		row:Hide()
+		v.rows[i] = row
+	end
+	v.empty = Text(v, "GameFontHighlightLarge", "Nothing found yet", "TOP", 0, -200, "CENTER", W - 80)
+	v.empty:SetTextColor(0.62, 0.62, 0.64)
+	v.seen = {}
+
+	-- Coming into the view (AP.EnterFind): what is on the list is not "new", the frames are looked at afresh,
+	-- and a Hover Find turned on or off elsewhere (/cine add mode) redraws it too (hooked once, after the old
+	-- Find frames part set its own).
+	-- (Not OnShow / OnHide: Options.lua's Layout hides and shows the whole part on every redraw.)
+	function v.Enter()
+		v.primed = false
+		v.frames = nil
+		wipe(v.seen)
+		if ns.MarkFrame then ns.MarkFrame(nil) end
+		if not v.hooked then
+			v.hooked = true
+			local prev = ns.OnAddModeChanged
+			ns.OnAddModeChanged = function()
+				if prev then prev() end
+				AP.RedrawFind()
+			end
+		end
+	end
+
+	function v.Refresh()
+		local list = AP.FoundList()
+		local smartLeft = ns.SmartFindLeft and ns.SmartFindLeft()
+		local hovering = ns.IsAddModeOn and ns.IsAddModeOn() and ns.addModeToList
+		-- the buttons say what they do now (Stop while they run), lit while they do
+		v.smart:SetLabel(smartLeft and ("Stop " .. smartLeft .. "s") or "Smart Find")
+		v.smart:Paint(smartLeft ~= nil, false)
+		v.hover:SetLabel(hovering and "Stop" or "Hover Find")
+		v.hover:Paint(hovering and true or false, false)
+		v.loadAll:SetShown(list.toAdd > 0)
+		v.loadAll:SetLabel(list.toAdd > 1 and ("Load all " .. list.toAdd) or "Load all")
+		-- (Hover Find's picks count up while it is on: a look once a second, only then)
+		if hovering and not v.tick then
+			v.tick = C_Timer.NewTicker(1, function()
+				if v:IsVisible() and ns.IsAddModeOn() then
+					AP.RedrawFind()
+				else
+					v.tick:Cancel()
+					v.tick = nil
+				end
+			end)
+		end
+		-- one line: what runs (the count so far), else what is on the list
+		local n = #list.rows
+		local found = n == 1 and "1 found" or (n .. " found")
+		if smartLeft then
+			v.busy:Run(("Smart Find · %ds left · %s"):format(smartLeft, found))
+		elseif hovering then
+			local picked = ns.GetPickedFrames and #ns.GetPickedFrames() or 0
+			v.busy:Run(("Hover Find · %d picked"):format(picked))
+		elseif n > 0 then
+			v.busy:Rest(found, list.toAdd > 0 and "new" or "ok")
+		else
+			v.busy:Rest("")
+		end
+		-- the name search's matches
+		local y = 150
+		if (v.query or "") ~= "" and ns.FindAddableFrames then
+			v.frames = v.frames or ns.FindAddableFrames()
+			v.matches = AP.FindMatches(v.frames, v.query)
+		else
+			v.matches = {}
+		end
+		local m = #v.matches
+		local lines = math.min(m, FIND_MATCHES)
+		-- a name already on the list below needs no "Nothing found" above it
+		local onList = false
+		if m == 0 and (v.query or "") ~= "" then
+			local q = v.query:lower()
+			for _, e in ipairs(list.rows) do
+				if e.name:lower():find(q, 1, true) then onList = true break end
+			end
+		end
+		if (v.query or "") ~= "" and not onList then lines = lines + ((m == 0 or m > FIND_MATCHES) and 1 or 0) end
+		for i, row in ipairs(v.matchRows) do
+			local entry = v.matches[i]
+			if i <= math.min(m, FIND_MATCHES) then
+				row.entry = entry
+				row.name:SetText(entry.name)
+				row.name:SetTextColor(1, 0.82, 0)
+				row.source:SetText(entry.source or "")
+				row:Show()
+			elseif i == lines and lines > math.min(m, FIND_MATCHES) then
+				row.entry = nil
+				row.name:SetText(m == 0 and "Nothing found" or ((m - FIND_MATCHES) .. " more: type more"))
+				row.name:SetTextColor(0.62, 0.62, 0.64)
+				row.source:SetText("")
+				row:Show()
+			else
+				row.entry = nil
+				row:Hide()
+			end
+		end
+		v.matchCard:SetShown(lines > 0)
+		if lines > 0 then
+			v.matchCard:ClearAllPoints()
+			v.matchCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -y)
+			v.matchCard:SetHeight(lines * MATCH_ROW + 4)
+			y = y + lines * MATCH_ROW + 4 + 12
+		end
+		-- the found list
+		local shown = math.min(n, FIND_MAX)
+		for i, row in ipairs(v.rows) do
+			local it = list.rows[i]
+			if it and i <= shown then
+				row.frameName = it.name
+				row.name:SetText(it.label)
+				row.sub:SetText(it.addon .. "  ·  " .. it.guess)
+				row.dot:Set(it.added and "ok" or "new")
+				row.load:SetShown(not it.added and not it.picked)
+				row.loaded:SetShown(it.added)
+				row:Show()
+				-- a row that comes while you watch eases in with a gold wash; one just loaded washes green
+				if v.primed and not v.seen[it.name] then
+					FadeIn(row)
+					Flash(row, GOLD)
+				end
+				v.seen[it.name] = true
+				if v.flash and v.flash[it.name] then
+					Flash(row, GREEN)
+					v.flash[it.name] = nil
+				end
+			else
+				row.frameName = nil
+				row:Hide()
+			end
+		end
+		v.primed = true
+		v.list = list
+		v.listCard:SetShown(shown > 0)
+		v.empty:SetShown(n == 0 and lines == 0)
+		if shown > 0 then
+			v.listCard:ClearAllPoints()
+			v.listCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -y)
+			v.listCard:SetHeight(shown * FIND_ROW + 4)
+			y = y + shown * FIND_ROW + 4
+		end
+		return math.max(y + 20, 300)
 	end
 end
 
@@ -852,22 +1300,37 @@ function ns.BuildAddonsPanel(parent, width)
 	detail:Hide()
 	BuildDetail(detail)
 	AP.detailView = detail
+	find = CreateFrame("Frame", nil, panel)
+	find:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -4)
+	find:SetSize(width, 560)
+	find:Hide()
+	BuildFind(find)
+	AP.findView = find
 	-- the Lab's screens (Learn, Result, Ask, Compare, Proof), shown when an addon is learned or rebuilt
 	if ns.BuildSupportLabPanel then
 		lab = ns.BuildSupportLabPanel(panel, width)
 		lab:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 		lab:Hide()
 	end
+	local shownView
 	function panel.Refresh()
+		if shownView ~= S.view then
+			-- a new view opens at its top, not at the offset the last one was scrolled to
+			shownView = S.view
+			local scroll = panel:GetParent()
+			while scroll and scroll.GetObjectType and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
+			if scroll and scroll.SetVerticalScroll then scroll:SetVerticalScroll(0) end
+		end
 		home:SetShown(S.view == "home")
 		detail:SetShown(S.view == "detail")
+		find:SetShown(S.view == "find")
 		if lab then lab:SetShown(S.view == "lab") end
 		if S.view == "lab" and lab then
 			local h = lab.Refresh()
 			panel:SetHeight(h)
 			return h
 		end
-		local h = (S.view == "home" and home or detail).Refresh()
+		local h = (S.view == "home" and home or S.view == "find" and find or detail).Refresh()
 		panel:SetHeight(h)
 		return h
 	end
@@ -892,8 +1355,27 @@ function AP.Home()
 	Redraw()
 end
 
+-- Find frames: a view of this page (the old Find frames part is gone: its name, a search or /cine find, comes here).
+-- EnterFind only sets the view, for Options.lua's part switch to draw; OpenFind draws it too.
+function AP.EnterFind()
+	if S.view ~= "find" and find then find.Enter() end
+	S.view = "find"
+	if ns.FindFoundFrames then ns.FindFoundFrames() end -- (a look at what is on screen, as opening the old part did)
+end
+
+function AP.OpenFind()
+	AP.EnterFind()
+	Redraw()
+end
+
+-- Redraw the Find frames view if it is the one up (Smart Find's ticks, a Hover Find turned on or off).
+function AP.RedrawFind()
+	if S.view == "find" then return Redraw() end
+end
+
 -- An older part of the Addons page, by its name (the page's other tiles: no line in the list).
 function AP.OpenPart(name)
+	if name == "Addon Find Frames" then return AP.OpenFind() end
 	if ns.ShowHubPage then ns.ShowHubPage(name) end
 end
 

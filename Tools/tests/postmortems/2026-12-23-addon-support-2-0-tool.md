@@ -1,5 +1,5 @@
 # Post-mortem: Addon support 2.0 tool
-Date: 2026-12-23. Runs: 15 (budget 3), 8 wasted before the replay, 3 more avoidable after. Ledger: Tools/tests/supportlab.md
+Date: 2026-12-23. Runs: 33 (budget 3), 8 wasted before the replay, 3 more avoidable after; runs 16 to 33 (the Addons page) below. Ledger: Tools/tests/supportlab.md
 
 ## Runs (from the queue's history)
   run 1 q5cc2 supportlab  | why first | answers: What does Learn score on each loaded supported addon with the Screen clue added (offline Code+Names was 67%)? Which gaps are Missed/Differs and which clue should have seen them? Does the window open, and do result/compare/ask show with the frame outline? How many ms is a Learn? | forever DONE pass=8 fail=0 skip=0  WASTED (setup)
@@ -57,6 +57,28 @@ Runs 10 to 15 (the writer path):
   needed addons include FreeGridBars; the writer step logs before-state (SLWRITE).
 - Before a writer-path run: read what the dev build saves and where (CinematicDev.lua), and log the before-state of anything Try changes.
 - Rule for this feature's tests: a change to a clue is tried on the replay first; a game run is for the page and for addons not yet recorded.
+
+## Runs 16 to 33 (the Addons page: list, detail, restyle, Find frames view)
+Wasted per the queue: 16 (clipped pills), 24 and 25 (user redo of looks), 29 (two test errors), 32 (setup stopped). Avoidable
+though each passed: 31 and 33 (a shot below the fold; a scroll offset kept across a view change).
+- run 16/17: pills clipped; fit was judged by eye in the game, not by a size check on the text against its box.
+- run 24 to 28: look changes (corners, hairlines, primary button, pencil column) each needed the user's eye; the Style Lab
+  mock was not compared with the built page first (the "compare built page with mock" rule).
+- run 29: "Done" was cleared by the redraw that ended Check all; the search test used a frame Cinematic itself owns, which the search
+  never offers. Also the wash flapped: Options.lua's Layout hides and shows the part on each redraw, so OnShow/OnHide on a child
+  fires every redraw. That is in the code and was knowable before the run; Menu Lab had already caught a related slip (managerTab
+  read before its local was declared).
+- run 31: the Check all shots showed only the top of the home; the Tools card sat below the fold. A shot of a thing must scroll to it.
+- run 32: stopped at setup, none of the 11 addons loaded after the test's reload. Cause not found; run 33 with no change passed.
+- run 33: the scroll offset check passed; the bug (a view opened at the previous view's scroll) came from the test scrolling for a shot.
+
+## Changes made because of it (runs 16 to 33)
+- Dev/SupportLabTest.lua:13 `ScrollTo(control)`: the shots of Check all scroll to the Tools card first, and the find step clicks
+  Find frames from a scrolled home; its verdict "it opens at the top" reads the scroll frame.
+- UI/AddonsPage.lua `panel.Refresh`: a new view scrolls the page to 0. "a redraw washes no row that was already there" and "a typed
+  frame already on the list shows no Nothing found" are verdicts in the find step.
+- Rule: never put state on a child's OnShow/OnHide on this page (Options.lua's Layout shows and hides it each redraw); set it in
+  an Enter call. A test that screenshots a control scrolls to it first, and a view test starts from a scrolled page.
 
 ## Cause
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
