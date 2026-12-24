@@ -68,9 +68,6 @@
 	<Binding name="CINEMATIC_MOUSELOOK" category="Cinematic">
 		if Cinematic_ToggleMouseLook and (not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_MOUSELOOK")) then Cinematic_ToggleMouseLook() end
 	</Binding>
-	<Binding name="CINEMATIC_FOLLOWTURNS" category="Cinematic">
-		if Cinematic_ToggleFollowTurns and (not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_FOLLOWTURNS")) then Cinematic_ToggleFollowTurns() end
-	</Binding>
 	<Binding name="CLICK CinematicShoulderSwapButton:LeftButton" category="Cinematic">
 	</Binding>
 	<Binding name="CINEMATIC_CUSTOMTRIGGER1" category="Cinematic">

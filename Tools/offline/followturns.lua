@@ -3,8 +3,8 @@
 -- and RP Walk cameras follow your turns (ns.FollowTurnsOn); Wait and Speed
 -- scale the glide around each camera's own numbers (0 changes nothing);
 -- Quicker while steering is a tick (on); the built-in cameras' Follow step
--- carries them; the key flips the tab's switch; the row starts as the two
--- camera words; the binding is named and in Bindings.xml.
+-- carries them; the row starts as the two
+-- camera words; there is no key.
 --   python -I Tools/offline/run.py Tools/offline/followturns.lua [forever|retail] < /dev/null
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local client = arg and arg[1] or "forever"
@@ -35,8 +35,8 @@ Check("its row starts as the two camera words", ns.RULE_DEFAULTS[ROW] == "cam_ru
 Check("the camera words are words", ns.RULE_WORDS.cam_run ~= nil and ns.RULE_WORDS.cam_walk ~= nil)
 Check("Always is the row's own setting", ns.CINE_SHOW_SETTING[ROW] == "followTurnAlways")
 Check("the toc lists the file", io.open("Cinematic.toc"):read("*a"):find("Camera\\FollowTurns.lua", 1, true) ~= nil)
-Check("the key's binding is in Bindings.xml and named", io.open("Bindings.xml"):read("*a"):find(
-	'name="CINEMATIC_FOLLOWTURNS"', 1, true) ~= nil and BINDING_NAME_CINEMATIC_FOLLOWTURNS ~= nil, BINDING_NAME_CINEMATIC_FOLLOWTURNS)
+Check("no key: no binding, no toggle function, no name", io.open("Bindings.xml"):read("*a"):find(
+	"CINEMATIC_FOLLOWTURNS", 1, true) == nil and rawget(_G, "Cinematic_ToggleFollowTurns") == nil and rawget(_G, "BINDING_NAME_CINEMATIC_FOLLOWTURNS") == nil)
 
 -- Speed: 1 at 0, a quarter more or less a step, a camera each.
 db.followRunSpeed, db.followWalkSpeed = 0, 0
@@ -95,14 +95,8 @@ db.followTurnAlways = true
 ns.FollowTurnsAsk()
 now = now + 0.6
 
--- The key flips the tab's switch and says so.
 db[TAB] = true
-Cinematic_ToggleFollowTurns()
-Check("key: tab off, and said", db[TAB] == false and printed[#printed] and printed[#printed]:find("Follow Turns", 1, true), printed[#printed])
-Check("key: off, no follow", ns.FollowTurnsOn() == false)
-Cinematic_ToggleFollowTurns()
-Check("key again: tab on, and said", db[TAB] == true and printed[#printed] and printed[#printed]:find("Follow Turns", 1, true))
-Check("key again: follows", ns.FollowTurnsOn() == true)
+ns.FollowTurnsAsk()
 
 -- Each camera's own tab switch under Glide back.
 db.followTurnAlways = true

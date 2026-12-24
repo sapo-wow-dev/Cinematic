@@ -16,7 +16,7 @@
 --     step 1.25 times the last); Quicker after a big turn (followRunCorners on,
 --     followWalkCorners off: what each camera did before); Quicker while steering a
 --     lot (followRunSteer / followWalkSteer, on).
---   A key (CINEMATIC_FOLLOWTURNS, not bound to start with): the tab's switch.
+--   No key (the user, 2026-12-23: "doesn't make sense"): the tab's switch is the control.
 -- No preview picture of the glide yet (the mock had one).
 -- Cost: ns.FollowTurnsOn runs only while a travel camera follows a turn: the
 -- Show in row asked at most 4 times a second, as Turn to NPCs' (rules aren't
@@ -88,19 +88,8 @@ end
 -- (Its row's Always or rule changed on the page: read again at once.)
 function ns.FollowTurnsAsk() read.at = -1 end
 
--- The key (Bindings.xml): the tab's switch, on or off.
-function Cinematic_ToggleFollowTurns() -- luacheck: ignore 111 (the key binding's global)
-	local db = ns.db
-	if not db then return end
-	db[TAB_KEY] = db[TAB_KEY] == false
-	read.at = -1
-	if ns.BumpSettings then ns.BumpSettings() end
-	ns.Print((db[TAB_KEY] and L["%s on"] or L["%s off"]):format(L["Follow Turns"]))
-	if ns.RefreshOptions then ns.RefreshOptions() end
-end
-
 -- The tab (ShoulderCam.lua's page builds it in its tab's host): the Show in
--- row, a Wait, Speed and two switches for each camera, the key.
+-- row, a Wait, Speed and two switches for each camera.
 local function Steps(value)
 	return value == 0 and L["Default"] or ("%+d"):format(value)
 end
@@ -130,7 +119,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	stack:Continue(showRow, "label")
 
 	local glideHeader = stack:Header(host, L["Glide back"])
-	-- (Two folder tabs under it, one camera each; the Key rows below wait for their box: a spacer as tall.)
+	-- (Two folder tabs under it, one camera each; what follows waits for their box: a spacer as tall.)
 	local BOX_HEIGHT = 150
 	local spacer = CreateFrame("Frame", nil, host)
 	spacer:SetSize(440, ns.FOLDER_TAB_HEIGHT + 14 + BOX_HEIGHT + 8)
@@ -190,17 +179,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	CameraTab(hosts[1], "run", "Run", "runGlideDelay")
 	CameraTab(hosts[2], "walk", "Walk", "walkGlideDelay")
 
-	stack:Header(host, L["Key"])
-	local slot = CreateFrame("Frame", nil, host)
-	slot:SetSize(440, 24)
-	local keyLabel = kit.Label(slot, "GameFontHighlight", L["On and off"])
-	keyLabel:SetPoint("LEFT", slot, "LEFT", 0, 0)
-	local second = kit.CreateKeybindButton(host, "CINEMATIC_FOLLOWTURNS", 2)
-	second:SetPoint("RIGHT", slot, "RIGHT", 0, 0)
-	local first = kit.CreateKeybindButton(host, "CINEMATIC_FOLLOWTURNS", 1)
-	first:SetPoint("RIGHT", second, "LEFT", -8, 0)
-	stack:Add(slot, "label")
-	ns.followTurnsTab = { header = header, tip = tip, run = controls.run, walk = controls.walk, first = first,
-		second = second, keyLabel = keyLabel, row = showRow, hosts = hosts } -- (the tests)
+	ns.followTurnsTab = { header = header, tip = tip, run = controls.run, walk = controls.walk,
+		row = showRow, hosts = hosts } -- (the tests)
 end
 end) -- (ns.Module "cameras")
