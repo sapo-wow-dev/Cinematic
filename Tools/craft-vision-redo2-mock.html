@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision: round two (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  h2{margin:18px 16px 0;font-size:15px;color:#e8d9a8;letter-spacing:.06em;text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:10px 16px;max-width:1100px}
+  .card h3{margin:0 0 6px;font-size:13px;font-weight:600;color:#e8d9a8}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.4}
+  .tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .tile canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+  .zone{position:absolute;left:50%;top:57%;width:30%;height:42%;margin:-21% 0 0 -15%;border:1px dashed #fff9;border-radius:50%;pointer-events:none;display:none}
+  .zones .zone{display:block}
+  .cnt{position:absolute;right:6px;top:4px;font-size:10px;color:#bbc9;text-shadow:0 1px 2px #000}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1000px}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+<div class="top">
+  <b>Round two: Leatherworking with dust, Inscription arc and seal, Jewelcrafting clear middle</b>
+  <label>Strength <input type="range" id="str" min="20" max="100" value="80"><span id="strv">80%</span></label>
+  <label>Time <input type="range" id="scrub" min="0" max="60" value="0"><span id="scrubv">play</span></label>
+  <label><input type="checkbox" id="zones"> Show the hands zone (dashed)</label>
+  <button class="go" id="play">Restart all</button>
+  <span style="color:#778">each loops a 4 s craft; the slider freezes every tile at one moment</span>
+</div>
+<div id="rows"></div>
+<div class="notes"><b>Round two.</b> Leatherworking: dust added to the floor looks. Inscription: the arc and the seal together. Jewelcrafting: the glints, with an empty oval round the character.<br><b>Not in this mock:</b> the in-game additive blend (kinder here), the finish and the quality extras. The scene is a stand-in; where the character really stands depends on the camera and on open windows.</div>
+<script>
+const TEX=/*TEX*/{};
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>x*x*(3-2*x);
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const IMG={},TINT={},PI=Math.PI,sin=Math.sin,cos=Math.cos;
+for(const k in TEX){if(Array.isArray(TEX[k])){TEX[k].forEach((u,i)=>{const m=new Image();m.src=u;IMG[k+i]=m})}else{const i=new Image();i.src=TEX[k];IMG[k]=i}}
+function tex(k,col){const im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${col})`;x.fillRect(0,0,c.width,c.height);return TINT[key]=c}
+let COUNT=0;
+// squash flattens it; ground: flattened first, then turned (a piece lying on the floor)
+function stamp(c,k,col,x,y,size,a,rot,squash,ground){const t=tex(k,col);if(!t||a<=.01||size<=0)return;COUNT++;c.save();c.globalAlpha=clamp(a);c.translate(x,y);
+  if(ground){c.scale(1,squash||1);if(rot)c.rotate(rot)}else{if(rot)c.rotate(rot);if(squash)c.scale(1,squash)}
+  c.drawImage(t,-size/2,-size*t.height/t.width/2,size,size*t.height/t.width);c.restore()}
+function glow(c,x,y,r,col,a){if(a<=.01)return;COUNT++;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+const HX=.5,HY=.57,FY=.73,LEN=4;
+const NR=(TEX.runes||[]).length||1,rn=i=>'runes'+(((i%NR)+NR)%NR);
+
+// ---------- shared pieces ----------
+const TAN='209,120,51',TAN2='240,171,99',CREAM='255,235,200',GOLD='255,214,120',PALE='255,240,171';
+// smooth tan puffs roll out low to each side, grow and thin away (the game's own Dust, a scale and a life added)
+function dust(c,age,s,U,x,y,sc,life){life=life||1.3;sc=sc||1;if(age<0||age>life)return;const q=age/life,al=s*Math.pow(1-q,.9)*.75;
+  for(let i=0;i<(sc<.5?4:8);i++){const k=i%2?-1:1,j=Math.floor(i/2);
+    stamp(c,i%2?'fog1':'fog0','219,184,133',x+k*U*sc*(.07+q*(.12+.05*j)),y-Math.sin(q*PI)*U*.03*sc-j*U*.008*sc,U*sc*(.24+q*.24)*(.85+.3*hash(i)),al*(1-j*.15),hash(i)*2*PI+q*k,.55)}}
+function seal(c,x,fy,U,s,q,k,big){ // a glyph presses down like a wax seal, a ring spreads
+  const drop=ease(clamp(q/.22)),size=U*(big||.26)*(1.5-.5*drop),al=(q<.22?drop:clamp(1-(q-.45)/.55))*s*1.1;
+  stamp(c,rn(k*3+1),GOLD,x,fy,size,al,0,.55);stamp(c,'soft',GOLD,x,fy,size*1.3,al*.35,0,.55);
+  if(q>.2&&q<.8){const f=(q-.2)/.6;stamp(c,'ping',PALE,x,fy,U*(.2+f*.3),s*(1-f)*1.3,0,.3);if(f<.25)stamp(c,'burst',PALE,x,fy,U*.18*(1-f*4),s*(1-f*4),0,.5)}}
+
+// ---------- leatherworking, with dust ----------
+// 1: the hammer. A warm pool beats on the floor; each beat raises a puff of dust that rolls out low to both sides.
+function leather1(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h,P=.95,k=Math.floor(t/P),q=(t%P)/P;
+  glow(c,x,fy,U*.3,TAN,.16*s*(.85+.15*Math.sin(t*1.6)));
+  stamp(c,'ping',TAN2,x,fy,U*(.12+q*.3),s*(1-q)*1.2,0,.3);
+  for(let n=0;n<2;n++){const kk=k-n,age=t-kk*P;if(kk>=0)dust(c,age,s,U,x,fy-U*.02,1,1.3)}}
+// 2: tooling. Crossed marks punched round the feet, each impact kicks up a small puff of its own.
+function leather2(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h,R=U*.3,ry=U*.08,N=12,per=LEN*.8/N;
+  glow(c,x,fy,U*.3,TAN,.14*s);
+  for(let i=0;i<N;i++){const age=t-i*per;if(age<0)continue;const a=PI/2+i/N*PI*2,px=x+cos(a)*R,py=fy+sin(a)*ry,back=sin(a)<0,pop=clamp(age/.18);
+    glow(c,px,py,U*.05,TAN,.3*s*pop*(back?.6:1));stamp(c,'stitch4','255,214,150',px,py,U*.075*1.25*(1.5-.5*ease(pop)),s*(back?.6:1)*1.5*pop,(hash(i)-.5)*.5,1);
+    if(age<.4)stamp(c,'ping',TAN2,px,py,U*(.05+age/.4*.18),s*(1-age/.4)*1.3,0,.35);
+    dust(c,age-.05,s*.9,U,px,py,.32,.9)}}
+// 3: the cut. The knife sweeps across the floor and the dust is kicked up along its path, then drifts and settles.
+function leather3(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.05)*h,P=1.8,k=Math.floor(t/P),q=(t%P)/P,dir=k%2?-1:1,sw=clamp(q/.3);
+  glow(c,x,fy,U*.3,TAN,.12*s);
+  const px=x+dir*(-.3+.6*ease(sw))*U;
+  if(q<.3)stamp(c,'streak',CREAM,px-dir*U*.14,fy,U*.55,s*1.8,dir>0?0:PI);
+  for(let i=0;i<5;i++){const at=(i+.5)/5*.3,age=q-at;if(age<0||sw<=0)continue;const ex=x+dir*(-.3+.6*ease(clamp(at/.3)))*U,a=age*P;
+    dust(c,a,s*.8,U,ex,fy-U*.02,.3,1.1)}
+  if(q<.7){const f=q/.7;for(let i=0;i<4;i++){const vy=U*(.05+.06*hash(i+k*5))*f;stamp(c,'star','235,190,130',px+dir*U*.04*i*f,fy-vy+f*f*U*.06,U*.03,s*(1-f)*1.3,hash(i)*3)}}}
+
+// ---------- inscription, the arc with the seal ----------
+function arc(c,t,s,U,x,y,rad,ryy,n){for(let i=0;i<n;i++){const age=t-i*.35;if(age<0)continue;const a=-PI*.95+i/(n-1)*PI*.9,px=x+cos(a)*rad,py0=y+sin(a)*ryy,pop=clamp(age/.5),flick=.75+.25*sin(t*5+i),py=py0-pop*U*.02;
+  stamp(c,rn(i+2),GOLD,px,py,U*.12*(.6+.4*ease(pop)),s*flick*ease(pop),0);stamp(c,'star',PALE,px,py,U*.07*(1-pop)+1,s*(1-pop),0)}}
+// A: the arc as it is now (without its glow) and a seal pressing on the floor every second and a bit.
+function insc1(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.1,fy=(FY+.05)*h,P=1.3;
+  glow(c,x,fy,U*.28,'255,209,110',.12*s);
+  arc(c,t,s,U,x,y+U*.08,U*.2,U*.1,8);
+  seal(c,x,fy,U,s,(t%P)/P,Math.floor(t/P))}
+// B: the same, but the arc stands wider and higher round the head and shoulders, so it clears the character.
+function insc2(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.1,fy=(FY+.05)*h,P=1.3;
+  glow(c,x,fy,U*.28,'255,209,110',.12*s);
+  arc(c,t,s,U,x,y-U*.02,U*.3,U*.15,8);
+  seal(c,x,fy,U,s,(t%P)/P,Math.floor(t/P))}
+// C: the arc fills one glyph at a time, then every glyph drops to the floor and becomes one seal. Then it starts again.
+function insc3(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.1+U*.08,fy=(FY+.05)*h,P=3.4,tt=t%P,k=Math.floor(t/P);
+  glow(c,x,fy,U*.28,'255,209,110',.12*s);
+  const fall=clamp((tt-2.2)/.5);
+  for(let i=0;i<8;i++){const age=tt-i*.26;if(age<0)continue;const a=-PI*.95+i/7*PI*.9,ax=x+cos(a)*U*.2,ay=y+sin(a)*U*.1,pop=clamp(age/.5),flick=.75+.25*sin(t*5+i);
+    const e=ease(fall),px=ax+(x-ax)*e,py=ay+(fy-ay)*e,al=s*flick*ease(pop)*(1-fall);
+    stamp(c,rn(i+2),GOLD,px,py,U*.12*(.6+.4*ease(pop))*(1-.4*e),al,0);if(age<.5)stamp(c,'star',PALE,px,py,U*.07*(1-pop)+1,s*(1-pop),0)}
+  if(tt>2.65)seal(c,x,fy,U,s,(tt-2.65)/(P-2.65),k)}
+
+// ---------- jewelcrafting, glints with nothing over the middle ----------
+const GEMS=['255,89,120','89,199,255','120,255,160','255,230,110'];
+// A glint is placed at its slot's random spot, pushed out of the keep-clear ellipse round the character.
+function glints(c,t,s,U,x,y,n,o){for(let i=0;i<n;i++){const life=o.life,ph=(t/life+hash(i))%1,cyc=Math.floor(t/life+hash(i)),g=GEMS[(i+cyc)%4];
+  let dx=(hash(i*3+cyc)-.5)*o.w,dy=(hash(i*5+cyc)-.5)*o.h;
+  const e=Math.hypot(dx/o.kx,dy/o.ky);if(e<1){const f=1/Math.max(e,.05);dx*=f;dy*=f}
+  const gx=x+dx,gy=y+dy,sz=U*o.size*sin(ph*PI)*(.6+.8*hash(i+2));
+  stamp(c,'soft',g,gx,gy,sz*1.3,s,0);stamp(c,'star','255,255,255',gx,gy,sz*.45,s*.8,ph*1.5)}}
+// A: the same glints over a wider spread, none inside an oval round the character; they are pushed out to its edge.
+function jew1(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.02;glints(c,t,s,U,x,y,14,{life:1.1,w:U*.7,h:U*.5,kx:U*.13,ky:U*.2,size:.09})}
+// B: fewer, bigger, slower glints with a bigger halo, still none in the middle.
+function jew2(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.02;glints(c,t,s,U,x,y,8,{life:1.6,w:U*.7,h:U*.5,kx:U*.14,ky:U*.21,size:.14})}
+// C: A with a soft gem-colored glow low at the feet that turns slowly, so there is some light to catch the glints.
+function jew3(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.02,fy=(FY+.04)*h;
+  for(let i=0;i<4;i++){const a=t*.5+i*PI/2;glow(c,x+cos(a)*U*.18,fy+sin(a)*U*.04,U*.1,GEMS[i],.2*s)}
+  glints(c,t,s,U,x,y,12,{life:1.1,w:U*.7,h:U*.5,kx:U*.13,ky:U*.2,size:.09})}
+
+const LOOKSET=[{name:'Leatherworking, with dust',cols:[
+  {name:'1: the hammer',note:'A warm pool beats on the floor. Each beat raises a puff of tan dust that rolls out low to both sides and settles.',draw:leather1},
+  {name:'2: tooling',note:'Crossed marks are punched round the feet one at a time. Each impact kicks up a small puff of its own.',draw:leather2},
+  {name:'3: the cut',note:'A knife stroke sweeps across the floor in front of the feet and the dust is kicked up all along its path, then settles.',draw:leather3}]},
+ {name:'Inscription, the arc with the seal',cols:[
+  {name:'A: arc, then seal',note:'The arc of glyphs round the hands (no glow behind it) and a seal pressing on the floor again and again.',draw:insc1},
+  {name:'B: a wider arc',note:'The same, but the arc stands wider and higher round the head and shoulders so the character is clear. Seal on the floor.',draw:insc2},
+  {name:'C: the arc becomes the seal',note:'The glyphs light one at a time, then every glyph drops to the floor and becomes one seal. Then it starts again.',draw:insc3}]},
+ {name:'Jewelcrafting, nothing over the middle',cols:[
+  {name:'A: glints, clear middle',note:'The same twinkles over a wider area, none inside an oval round the character: they are pushed out to its edge.',draw:jew1},
+  {name:'B: fewer, bigger',note:'Eight bigger, slower glints with larger halos, still none in the middle.',draw:jew2},
+  {name:'C: with a glow at the feet',note:'Option A plus four gem-colored lights turning slowly at the feet.',draw:jew3}]}];
+const rows=$('rows'),tiles=[];
+LOOKSET.forEach(L=>{const h2=document.createElement('h2');h2.textContent=L.name;rows.appendChild(h2);const g=document.createElement('div');g.className='grid';rows.appendChild(g);
+  L.cols.forEach(C=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<h3>${C.name}</h3><div class="tile"><canvas></canvas><div class="zone"></div><span class="cnt"></span></div><p>${C.note}</p>`;g.appendChild(d);
+    tiles.push({cv:d.querySelector('canvas'),cnt:d.querySelector('.cnt'),draw:C.draw})})});
+let t0=performance.now(),scrub=null;
+$('play').onclick=()=>{t0=performance.now();$('scrub').value=0;scrub=null;$('scrubv').textContent='play'};
+$('scrub').oninput=()=>{const v=+$('scrub').value;scrub=v?v/10:null;$('scrubv').textContent=v?(v/10).toFixed(1)+' s':'play'};
+$('str').oninput=()=>$('strv').textContent=$('str').value+'%';
+$('zones').onchange=()=>document.body.classList.toggle('zones',$('zones').checked);
+function frame(now){const t=scrub!=null?scrub:((now-t0)/1000)%(LEN+1.6),s=$('str').value/100;
+  tiles.forEach(T=>{const cv=T.cv,r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+    const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.save();c.scale(dpr,dpr);c.globalCompositeOperation='lighter';
+    const ramp=clamp(t/.9),fade=t>LEN?clamp(1-(t-LEN)/.9):1;COUNT=0;T.draw(c,r.width,r.height,Math.min(t,LEN),ramp*fade*s);c.restore();T.cnt.textContent=COUNT+' pieces'});
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body></html>

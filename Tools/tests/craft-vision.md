@@ -38,6 +38,12 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 61
+- Broke: nothing in run 60 (q9d1d, 16/16). The user picked from Tools/craft-vision-redo2-mock.html and Tools/craft-vision-hammer-mock.html: Leatherworking's hammer with the embers blown outward by each beat, Inscription C (the arc, then every glyph drops and becomes a seal), Jewelcrafting A (glints with an empty oval round the character).
+- Built: those three looks. Offline craftvision passes on both clients (the hammer's limit is now 40 pieces, was 24); the lab finds 0 new on both clients (the seal was cut from 3.6x its pixels to under 2x, jewelcrafting to 12 glints, so its pool is no longer near full).
+- Unknown: how the hammer reads over the real character: the dust, and whether the embers visibly blow outward. Inscription and Jewelcrafting are retail only, so Forever cannot show them; they are checked offline and in the lab only.
+- Covers: the `looks` step: Leatherworking now has two mid-craft shots (the second 0.2 s after the first, to catch a beat), the finish shot, a piece-count verdict (at most 64) and every look ends.
+
 ## Reevaluation before run 60
 - Broke: nothing in run 59 (qc992, 6/6, the rings sit on the character from the front). The user's shot of Engineering (the dials with a bright spiral on the character's chest and head) and "Build A" from the mock Tools/craft-vision-engineering-mock.html.
 - Built: Engineering without the spiral, the glow behind it and the flashes in the middle: the two dials stay, and the weld flashes now fly off the outer dial's rim. The lab finds 0 new on both clients; offline craftvision passes.

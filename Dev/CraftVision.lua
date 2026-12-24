@@ -298,14 +298,19 @@ LOOKS.enchanting = { col = { 0.75, 0.55, 1 }, draw = function(t, s, U, x, y)
 end, finish = { 0.75, 0.55, 1 } }
 
 LOOKS.jewelcrafting = { col = { 1, 1, 1 }, draw = function(t, s, U, x, y)
-	Glow(1, 1, 1, x, y, U * 0.14, 0.16 * s)
+	-- (facet glints twinkling in gem colours over a wide spread, none inside an oval round the character: each is pushed out
+	-- to the oval's edge. Nothing in the middle, the user 2026-12-23: Tools/craft-vision-redo2-mock.html, Jewelcrafting A)
 	local gems = { { 1, 0.35, 0.47 }, { 0.35, 0.78, 1 }, { 0.47, 1, 0.63 }, { 1, 0.9, 0.43 } }
-	for i = 0, 11 do -- (facet glints twinkling in gem colours)
+	y = y - U * 0.02
+	for i = 0, 11 do
 		local life = 1.1
 		local ph = (t / life + Hash(i)) % 1
 		local cyc = floor(t / life + Hash(i))
 		local c = gems[(i + cyc) % 4 + 1]
-		local gx, gy = x + (Hash(i * 3 + cyc) - 0.5) * U * 0.34, y + (Hash(i * 5 + cyc) - 0.5) * U * 0.24 - U * 0.04
+		local dx, dy = (Hash(i * 3 + cyc) - 0.5) * U * 0.7, (Hash(i * 5 + cyc) - 0.5) * U * 0.5
+		local e = ((dx / (U * 0.13)) ^ 2 + (dy / (U * 0.2)) ^ 2) ^ 0.5
+		if e < 1 then e = 1 / max(e, 0.05); dx, dy = dx * e, dy * e end
+		local gx, gy = x + dx, y + dy
 		local sz = U * 0.09 * sin(ph * pi) * (0.6 + 0.8 * Hash(i + 2))
 		Stamp("soft", c[1], c[2], c[3], gx, gy, sz * 1.3, s, 0) -- (a round glow, a small white star in it)
 		Stamp("star", 1, 1, 1, gx, gy, sz * 0.45, s * 0.8, ph * 1.5)
@@ -329,20 +334,40 @@ LOOKS.engineering = { col = { 0.51, 0.82, 1 }, draw = function(t, s, U, x, y)
 	end
 end, finish = { 0.51, 0.82, 1 } }
 
-LOOKS.inscription = { col = { 1, 0.84, 0.47 }, draw = function(t, s, U, x, y)
-	y = y - U * 0.1
-	Glow(1, 0.82, 0.43, x, y + U * 0.08, U * 0.16, 0.18 * s)
-	for i = 0, 7 do -- (glyphs lighting one after another in an arc)
-		local age = t - i * 0.35 -- (one every 0.35 s: the arc is whole in 2.5 s)
+LOOKS.inscription = { col = { 1, 0.84, 0.47 }, draw = function(t, s, U, x, y, len)
+	-- (the glyphs light one at a time in an arc round the hands, then every glyph drops to the floor and becomes one seal that
+	-- presses down with a ring; then it starts again. The loop fits the craft: at most 3.4 s, shorter for a short craft.
+	-- Tools/craft-vision-redo2-mock.html, Inscription C)
+	local P = min(3.4, max(2, (len or DEFAULT_LEN) * 0.9))
+	local k = floor(t / P)
+	local u = (t % P) / P * 3.4 -- (the mock's time: its numbers below)
+	local ay, fy = y - U * 0.02, y + U * 0.2
+	Glow(1, 0.82, 0.43, x, fy, U * 0.28, 0.12 * s)
+	local fall = Clamp((u - 2.2) / 0.5)
+	local e = Ease(fall)
+	for i = 0, 7 do
+		local age = u - i * 0.26
 		if age >= 0 then
 			local a = -pi * 0.95 + i / 7 * pi * 0.9
-			-- (an arc closer in than the mock's: round the hands, not above the head)
-			local px, py = x + cos(a) * U * 0.2, y + sin(a) * U * 0.1 + U * 0.08
+			local ax, ayy = x + cos(a) * U * 0.2, ay + sin(a) * U * 0.1
 			local pop = Clamp(age / 0.5)
-			local flick = 0.75 + 0.25 * sin(t * 5 + i)
-			py = py - pop * U * 0.02
-			Stamp(i + 2, 1, 0.84, 0.47, px, py, U * 0.12 * (0.6 + 0.4 * Ease(pop)), s * flick * Ease(pop), 0)
-			Stamp("star", 1, 0.94, 0.67, px, py, U * 0.07 * (1 - pop) + 1, s * (1 - pop), 0)
+			local px, py = ax + (x - ax) * e, ayy + (fy - ayy) * e
+			local al = s * (0.75 + 0.25 * sin(t * 5 + i)) * Ease(pop) * (1 - fall)
+			Stamp(i + 2, 1, 0.84, 0.47, px, py, U * 0.12 * (0.6 + 0.4 * Ease(pop)) * (1 - 0.4 * e), al, 0)
+			if age < 0.5 then Stamp("star", 1, 0.94, 0.67, px, py, U * 0.07 * (1 - pop) + 1, s * (1 - pop), 0) end
+		end
+	end
+	if u > 2.65 then -- (the seal)
+		local q = (u - 2.65) / 0.75
+		local drop = Ease(Clamp(q / 0.22))
+		local size = U * 0.11 * (1.3 - 0.3 * drop) -- (a rune cell is 78 px: bigger than this reads soft, the lab)
+		local al = (q < 0.22 and drop or Clamp(1 - (q - 0.45) / 0.55)) * s * 1.1
+		Glow(1, 0.82, 0.43, x, fy, U * 0.17, al * 0.45)
+		Stamp(k * 3 + 2, 1, 0.84, 0.47, x, fy, size, al, 0, 0.55)
+		if q > 0.2 and q < 0.8 then
+			local f = (q - 0.2) / 0.6
+			Stamp("ping", 1, 0.94, 0.67, x, fy, U * (0.16 + f * 0.34), s * (1 - f) * 1.3, 0, 0.3)
+			if f < 0.25 then Stamp("burst", 1, 0.94, 0.67, x, fy, U * 0.14 * (1 - f * 4), s * (1 - f * 4), 0, 0.5) end
 		end
 	end
 end, finish = { 1, 0.84, 0.47 } }
@@ -370,32 +395,50 @@ LOOKS.tailoring = { col = { 1, 0.78, 0.59 }, draw = function(t, s, U, x, y, len)
 	Glow(1, 0.86, 0.59, nx, ny, U * 0.06, s * 0.4)
 end, finish = { 1, 0.78, 0.59 } }
 
--- Tan puffs that roll out low (the leatherworking finish uses it).
-local function Dust(age, s, U, x, y) -- (smooth tan puffs roll out low to each side, grow and thin away)
-	if age < 0 or age > 1.3 then return end
-	local q = age / 1.3
-	local al = s * (1 - q) ^ 0.9 * 1.4
+-- Tan puffs that roll out low (the leatherworking finish and its hammer use it). sc: its size, life: its seconds, gain: its brightness.
+local function Dust(age, s, U, x, y, sc, life, gain) -- (smooth tan puffs roll out low to each side, grow and thin away)
+	sc, life, gain = sc or 1, life or 1.3, gain or 1.4
+	if age < 0 or age > life then return end
+	local q = age / life
+	local al = s * (1 - q) ^ 0.9 * gain
 	for i = 0, 7 do
 		local k, j = i % 2 == 1 and -1 or 1, floor(i / 2)
-		Stamp(i % 2 == 0 and "fog0" or "fog1", 0.86, 0.72, 0.52, x + k * U * (0.07 + q * (0.12 + 0.05 * j)),
-			y + U * 0.085 - sin(q * pi) * U * 0.03 - j * U * 0.008, U * (0.24 + q * 0.24) * (0.85 + 0.3 * Hash(i)),
+		Stamp(i % 2 == 0 and "fog0" or "fog1", 0.86, 0.72, 0.52, x + k * U * sc * (0.07 + q * (0.12 + 0.05 * j)),
+			y + U * 0.085 - sin(q * pi) * U * 0.03 * sc - j * U * 0.008 * sc, U * sc * (0.24 + q * 0.24) * (0.85 + 0.3 * Hash(i)),
 			al * (1 - j * 0.15), Hash(i) * 2 * pi + q * k, 0.55)
 	end
 end
+-- (a hammer beat's push on the embers: eased in over its first 0.3 s, and an ember has been pushed by every beat since it rose)
+local function Pushed(b) local f = b % 1 / 0.3; return floor(b) + Ease(f > 1 and 1 or f) end
 LOOKS.leatherworking = { col = { 0.82, 0.59, 0.35 }, draw = function(t, s, U, x, y)
-	-- (nothing sewn and nothing over the hands: a warm pool on the floor beats slowly like a hammer, embers rise at
-	-- the two sides: Tools/craft-vision-clear-center-mock.html, the workshop)
+	-- (nothing sewn and nothing over the hands: a warm pool on the floor beats like a hammer and each beat rolls a puff of dust
+	-- out low; the embers that rise at the two sides are blown outward by every beat, and a few sparks fly at it:
+	-- Tools/craft-vision-hammer-mock.html, A)
 	local fy = y + U * 0.2
-	Glow(0.82, 0.47, 0.2, x, fy, U * 0.34, 0.4 * s * (0.85 + 0.15 * sin(t * 1.6)))
-	local beat = (t * 1.1) % 1
-	Stamp("ping", 0.94, 0.67, 0.39, x, fy, U * (0.14 + beat * 0.36), s * (1 - beat) * 1.2, 0, 0.3)
-	for i = 0, 11 do
-		local life = 2.6
+	local P = 0.95
+	local B = t / P
+	local k, q = floor(B), B % 1
+	Glow(0.82, 0.47, 0.2, x, fy, U * 0.3, 0.16 * s * (0.85 + 0.15 * sin(t * 1.6)))
+	Stamp("ping", 0.94, 0.67, 0.39, x, fy, U * (0.12 + q * 0.3), s * (1 - q) * 1.2, 0, 0.3)
+	for n = 0, 1 do
+		if k - n >= 0 then Dust(t - (k - n) * P, s, U, x, fy - U * 0.105, 1, 1.3, 0.75) end
+	end
+	local life = 2.6
+	for i = 0, 7 do
 		local ph = (t / life + Hash(i)) % 1
 		local cyc = floor(t / life + Hash(i))
 		local side = i % 2 == 1 and 1 or -1
-		Stamp("star", 1, 0.67, 0.35, x + side * U * (0.14 + 0.16 * Hash(i * 3 + cyc)) + sin(ph * 8 + i) * U * 0.015, fy - ph * U * 0.34,
-			U * (0.035 + 0.02 * Hash(i + 9)), s * sin(ph * pi) * 1.6, 0)
+		local push = Pushed(B) - Pushed(B - ph * life / P)
+		Stamp("star", 1, 0.67, 0.35, x + side * (U * (0.14 + 0.16 * Hash(i * 3 + cyc)) + push * U * 0.07) + sin(ph * 8 + i) * U * 0.015,
+			fy - ph * U * 0.34, U * (0.04 + 0.025 * Hash(i + 9)), s * sin(ph * pi) * 1.8, 0)
+	end
+	if q < 0.3 then -- (sparks thrown out at the beat)
+		local f = q / 0.3
+		for i = 0, 3 do
+			local a = -pi / 2 + (Hash(i + k * 4) - 0.5) * 2.2
+			local d = U * 0.1 * f * (1 + i * 0.3)
+			Stamp("star", 1, 0.84, 0.59, x + cos(a) * d, fy + sin(a) * d, U * 0.03, s * (1 - f) * 1.5, a)
+		end
 	end
 end, finish = { 0.82, 0.59, 0.35 } }
 

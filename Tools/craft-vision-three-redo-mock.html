@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Craft Vision: Leatherworking redo, Inscription and Jewelcrafting (mock)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0b0e;color:#ddd;font:14px Arial,sans-serif}
+  .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#14161b;border-bottom:1px solid #2a2d35;position:sticky;top:0;z-index:20}
+  .top label{display:flex;gap:6px;align-items:center;color:#bbb}
+  button{background:#2a2f33;color:#eee;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+  button.go{background:#3d6b1e;border-color:#8cf06a}
+  h2{margin:18px 16px 0;font-size:15px;color:#e8d9a8;letter-spacing:.06em;text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:10px 16px;max-width:1500px}
+  .card h3{margin:0 0 6px;font-size:13px;font-weight:600;color:#e8d9a8}
+  .card p{margin:6px 0 0;font-size:12px;color:#99a;line-height:1.4}
+  .tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #2a2d35;background:#000 url(features/img/crafting-scene.webp) center 62%/cover}
+  .tile canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+  .zone{position:absolute;left:50%;top:57%;width:30%;height:42%;margin:-21% 0 0 -15%;border:1px dashed #fff9;border-radius:50%;pointer-events:none;display:none}
+  .zones .zone{display:block}
+  .cnt{position:absolute;right:6px;top:4px;font-size:10px;color:#bbc9;text-shadow:0 1px 2px #000}
+  .notes{padding:4px 16px 24px;color:#99a;font-size:12.5px;line-height:1.55;max-width:1000px}
+  .notes b{color:#e8d9a8}
+</style></head><body>
+<div class="top">
+  <b>Leatherworking, Inscription, Jewelcrafting</b>
+  <label>Strength <input type="range" id="str" min="20" max="100" value="80"><span id="strv">80%</span></label>
+  <label>Time <input type="range" id="scrub" min="0" max="60" value="0"><span id="scrubv">play</span></label>
+  <label><input type="checkbox" id="zones"> Show the hands zone (dashed)</label>
+  <button class="go" id="play">Restart all</button>
+  <span style="color:#778">each loops a 4 s craft; the slider freezes every tile at one moment</span>
+</div>
+<div id="rows"></div>
+<div class="notes">
+  <b>The idea.</b> Leatherworking is redone from scratch: the sewn seam, the stitched patch and the workshop pool were all tried, so these three are other leatherwork (tooling, cutting, lacing). Inscription's glow and Jewelcrafting's glints sit on the character today, so their options keep the middle clear, as Engineering now does.<br>
+  <b>Not in this mock:</b> the in-game additive blend (kinder here), the finish, and the quality extras. The scene is a stand-in: where the character really stands depends on the camera and on open windows. The lacing's front pass is drawn dim so it doesn't cover the character, which also makes it a little less readable.
+</div>
+<script>
+const TEX=/*TEX*/{};
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>x*x*(3-2*x);
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const IMG={},TINT={},PI=Math.PI,sin=Math.sin,cos=Math.cos;
+for(const k in TEX){if(Array.isArray(TEX[k])){TEX[k].forEach((u,i)=>{const m=new Image();m.src=u;IMG[k+i]=m})}else{const i=new Image();i.src=TEX[k];IMG[k]=i}}
+function tex(k,col){const im=IMG[k];if(!im||!im.complete||!im.naturalWidth)return null;const key=k+col;if(TINT[key])return TINT[key];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);x.globalCompositeOperation='multiply';x.fillStyle=`rgb(${col})`;x.fillRect(0,0,c.width,c.height);return TINT[key]=c}
+let COUNT=0;
+// squash flattens it; ground: flattened first, then turned (a piece lying on the floor)
+function stamp(c,k,col,x,y,size,a,rot,squash,ground){const t=tex(k,col);if(!t||a<=.01||size<=0)return;COUNT++;c.save();c.globalAlpha=clamp(a);c.translate(x,y);
+  if(ground){c.scale(1,squash||1);if(rot)c.rotate(rot)}else{if(rot)c.rotate(rot);if(squash)c.scale(1,squash)}
+  c.drawImage(t,-size/2,-size*t.height/t.width/2,size,size*t.height/t.width);c.restore()}
+function glow(c,x,y,r,col,a){if(a<=.01)return;COUNT++;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+const HX=.5,HY=.57,FY=.73,LEN=4;
+const NR=(TEX.runes||[]).length||1,rn=i=>'runes'+(((i%NR)+NR)%NR);
+const GEMS=['255,89,120','89,199,255','120,255,160','255,230,110'];
+
+// ---------- leatherworking ----------
+const TAN='209,120,51',TAN2='240,171,99',CREAM='255,235,200';
+function leatherToday(c,w,h,t,s){const x=HX*w,U=h,fy=(HY+.2)*h;
+  glow(c,x,fy,U*.34,TAN,.4*s*(.85+.15*sin(t*1.6)));
+  const beat=(t*1.1)%1;stamp(c,'ping',TAN2,x,fy,U*(.14+beat*.36),s*(1-beat)*1.2,0,.3);
+  for(let i=0;i<12;i++){const life=2.6,ph=(t/life+hash(i))%1,cyc=Math.floor(t/life+hash(i)),side=i%2?1:-1;
+    stamp(c,'star','255,171,89',x+side*U*(.14+.16*hash(i*3+cyc))+sin(ph*8+i)*U*.015,fy-ph*U*.34,U*(.035+.02*hash(i+9)),s*sin(ph*PI)*1.6,0)}}
+// A: tooling. Small crossed marks are punched into the floor round the feet one after another, each with a thump.
+function leatherA(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h,R=U*.3,ry=U*.08,N=12,per=LEN*.8/N;
+  glow(c,x,fy,U*.3,TAN,.16*s);
+  for(let i=0;i<N;i++){const age=t-i*per;if(age<0)continue;const a=Math.PI/2+i/N*PI*2,px=x+cos(a)*R,py=fy+sin(a)*ry,back=sin(a)<0;
+    const pop=clamp(age/.18),size=U*.075*(1.5-.5*ease(pop));
+    glow(c,px,py,U*.05,TAN,.35*s*pop*(back?.6:1));stamp(c,'stitch4','255,214,150',px,py,size*1.25,s*(back?.6:1)*1.5*pop,(hash(i)-.5)*.5,1);
+    if(age<.5){const q=age/.5;stamp(c,'ping',TAN2,px,py,U*(.05+q*.2),s*(1-q)*1.3,0,.35);stamp(c,'burst',TAN2,px,py,U*.06*(1-q),s*(1-q),0)}}}
+// B: the cut. A knife stroke sweeps across the floor in front of the feet, scraps fly off, a pale cut line stays a moment.
+function leatherB(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.05)*h,P=1.6;
+  glow(c,x,fy,U*.3,TAN,.14*s);
+  const k=Math.floor(t/P),q=(t%P)/P,sw=clamp(q/.34),px=x+(-.3+.6*ease(sw))*U,dir=k%2?-1:1,X=dir>0?px:x*2-px;
+  const x0=dir>0?x-.3*U:x+.3*U,cut=Math.abs(X-x0);
+  if(q<.34)stamp(c,'streak',CREAM,X-dir*U*.14,fy,U*.55,s*1.8,dir>0?0:PI);
+  const line=clamp(sw)*clamp(1-(q-.34)/.6);
+  if(line>0){const mid=(x0+X)/2;stamp(c,'streak','255,200,130',mid,fy,Math.max(cut,1)*1.15,s*1.6*line,dir>0?0:PI,.8)}
+  if(q<.7){const f=q/.7;for(let i=0;i<5;i++){const sx=X-dir*U*.03*i,vy=U*(.05+.06*hash(i+k*5))*f,vx=dir*U*(.04+.05*hash(i*3+k))*f;
+    stamp(c,'star','235,190,130',sx+vx,fy-vy+f*f*U*.06,U*.03,s*(1-f)*1.3,hash(i)*3)}}
+  if(q>.26&&q<.9){const f=(q-.26)/.64;stamp(c,'fog0','219,184,133',(x0+X)/2,fy,U*(.2+f*.15),s*(1-f)*.7,0,.4)}}
+// C: the lacing. A thread laces up round the character in a loose spiral, dashes of thread; the front pass is dim.
+function leatherC(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h,top=(HY+.04)*h,R=U*.23,ry=U*.06,N=22,prog=clamp(t/(LEN*.8)),shown=Math.floor(prog*N);
+  glow(c,x,fy,U*.28,TAN,.15*s);
+  for(let i=0;i<shown;i++){const a=i*.78+PI,u=i/(N-1),px=x+cos(a)*R,py=fy+sin(a)*ry-(fy-top)*u,front=sin(a)>0;
+    const tg=Math.atan2(cos(a)*(R*.78),-sin(a)*(ry*.78))*0+(front?.5:-.5)*cos(a);
+    stamp(c,'stitch3','255,225,170',px,py,U*.13,s*(front?.35:1)*1.7,-sin(a)*.5+.6*(front?1:-1)*.2,1)}
+  if(shown<N){const i=shown+(t*8)%1,a=i*.78+PI,u=i/(N-1),px=x+cos(a)*R,py=fy+sin(a)*ry-(fy-top)*u;stamp(c,'star','255,240,200',px,py,U*.05,s,t*3);glow(c,px,py,U*.04,'255,220,160',s*.4)}}
+
+// ---------- inscription ----------
+const GOLD='255,214,120',PALE='255,240,171';
+function inscToday(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.1;
+  glow(c,x,y+U*.08,U*.16,'255,209,110',.18*s);
+  for(let i=0;i<8;i++){const age=t-i*.35;if(age<0)continue;const a=-PI*.95+i/7*PI*.9,px=x+cos(a)*U*.2,py0=y+sin(a)*U*.1+U*.08,pop=clamp(age/.5),flick=.75+.25*sin(t*5+i),py=py0-pop*U*.02;
+    stamp(c,rn(i+2),GOLD,px,py,U*.12*(.6+.4*ease(pop)),s*flick*ease(pop),0);stamp(c,'star',PALE,px,py,U*.07*(1-pop)+1,s*(1-pop),0)}}
+// A: a line of script. Glyphs are written left to right along the floor in front of the feet, a pen spark leading.
+function inscA(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.05)*h,N=9,per=LEN*.8/N,span=U*.62;
+  glow(c,x,fy,U*.3,'255,209,110',.12*s);
+  for(let i=0;i<N;i++){const age=t-i*per;if(age<0)continue;const px=x-span/2+i/(N-1)*span,pop=clamp(age/.3),fl=.8+.2*sin(t*4+i);
+    stamp(c,rn(i+3),GOLD,px,fy,U*.075*(.7+.3*ease(pop)),s*fl*ease(pop),0,.6);
+    if(age<.4){const q=age/.4;stamp(c,'burst',PALE,px,fy,U*.07*(1-q),s*(1-q),0)}}
+  const lead=Math.min(N-1,t/per),lx=x-span/2+clamp(lead/(N-1))*span;if(t<LEN*.8+per){stamp(c,'star',PALE,lx,fy,U*.05,s,t*3);glow(c,lx,fy,U*.04,'255,225,150',s*.5)}}
+// B: rising script. Glyphs drift up off the floor on both sides and thin away, like ink lifting off a page.
+function inscB(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h;
+  glow(c,x,fy,U*.28,'255,209,110',.13*s);
+  for(let i=0;i<12;i++){const life=2.8,ph=(t/life+hash(i))%1,cyc=Math.floor(t/life+hash(i)),side=i%2?1:-1,
+    px=x+side*U*(.2+.1*hash(i*3+cyc))+sin(ph*5+i)*U*.012,py=fy-ph*U*.38;
+    stamp(c,rn(i+cyc),GOLD,px,py,U*(.06+.03*hash(i+7)),s*sin(ph*PI)*1.1,sin(ph*4+i)*.15);
+    if(ph<.15)stamp(c,'star',PALE,px,py,U*.05*(1-ph/.15),s*(1-ph/.15),0)}}
+// C: the seal. One big glyph presses down onto the floor in front of the feet like a wax seal, then fades; the next lands.
+function inscC(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.05)*h,P=1.15,k=Math.floor(t/P),q=(t%P)/P;
+  glow(c,x,fy,U*.3,'255,209,110',.12*s*(.7+.3*(1-q)));
+  const drop=ease(clamp(q/.22)),size=U*.26*(1.5-.5*drop),al=(q<.22?drop:clamp(1-(q-.45)/.55))*s*1.1;
+  stamp(c,rn(k*3+1),GOLD,x,fy,size,al,0,.55);stamp(c,'soft',GOLD,x,fy,size*1.3,al*.35,0,.55);
+  if(q>.2&&q<.8){const f=(q-.2)/.6;stamp(c,'ping',PALE,x,fy,U*(.2+f*.3),s*(1-f)*1.3,0,.3);if(f<.25)stamp(c,'burst',PALE,x,fy,U*.18*(1-f*4),s*(1-f*4),0,.5)}}
+
+// ---------- jewelcrafting ----------
+function jewToday(c,w,h,t,s){const x=HX*w,U=h,y=HY*h;
+  glow(c,x,y,U*.14,'255,255,255',.16*s);
+  for(let i=0;i<12;i++){const life=1.1,ph=(t/life+hash(i))%1,cyc=Math.floor(t/life+hash(i)),g=GEMS[(i+cyc)%4],
+    gx=x+(hash(i*3+cyc)-.5)*U*.34,gy=y+(hash(i*5+cyc)-.5)*U*.24-U*.04,sz=U*.09*sin(ph*PI)*(.6+.8*hash(i+2));
+    stamp(c,'soft',g,gx,gy,sz*1.3,s,0);stamp(c,'star','255,255,255',gx,gy,sz*.45,s*.8,ph*1.5)}}
+// A: facets on the rim. The same glints, but only on a ring round the character: nothing twinkles on the body.
+function jewA(c,w,h,t,s){const x=HX*w,U=h,y=HY*h-U*.02;
+  for(let i=0;i<14;i++){const life=1.1,ph=(t/life+hash(i))%1,cyc=Math.floor(t/life+hash(i)),g=GEMS[(i+cyc)%4],a=hash(i*3+cyc)*PI*2,rr=U*(.2+.04*hash(i*5+cyc)),
+    gx=x+cos(a)*rr,gy=y+sin(a)*rr*1.15,sz=U*.1*sin(ph*PI)*(.6+.8*hash(i+2));
+    stamp(c,'soft',g,gx,gy,sz*1.3,s,0);stamp(c,'star','255,255,255',gx,gy,sz*.5,s*.85,ph*1.5)}}
+// B: the lapidary wheel. A ring of gem lights turns on the floor at the feet, a flat star turning inside it.
+function jewB(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h,R=U*.27,ry=.3;
+  glow(c,x,fy,U*.3,'255,240,220',.12*s);
+  stamp(c,'ping','255,245,230',x,fy,R*2.1,s*.7,0,ry);
+  stamp(c,'star','255,250,240',x,fy,R*1.5,s*.45,t*.7,ry,true);
+  for(let i=0;i<8;i++){const a=t*.8+i/8*PI*2,px=x+cos(a)*R,py=fy+sin(a)*R*ry,fr=sin(a)>0,g=GEMS[i%4];
+    stamp(c,'soft',g,px,py,U*.1*(fr?1:.75),s*(fr?1:.6),0);stamp(c,'star','255,255,255',px,py,U*.04*(fr?1:.7),s*(fr?.9:.5),a)}}
+// C: gem dust. Small coloured sparks fall down both sides and land at the feet with a tiny ring.
+function jewC(c,w,h,t,s){const x=HX*w,U=h,fy=(FY+.04)*h;
+  glow(c,x,fy,U*.28,'255,240,220',.1*s);
+  for(let i=0;i<14;i++){const life=1.6,ph=(t/life+hash(i))%1,cyc=Math.floor(t/life+hash(i)),side=i%2?1:-1,g=GEMS[(i+cyc)%4],
+    gx=x+side*U*(.17+.14*hash(i*3+cyc))+sin(ph*7+i)*U*.01,top=fy-U*.36*(.7+.3*hash(i+4)),gy=top+ph*ph*(fy-top);
+    if(ph<.88){stamp(c,'soft',g,gx,gy,U*.06,s,0);stamp(c,'star','255,255,255',gx,gy,U*.03,s*.8,ph*4)}
+    else{const f=(ph-.88)/.12;stamp(c,'ping',g,gx,fy,U*(.03+f*.07),s*(1-f)*1.2,0,.35)}}}
+
+const LOOKSET=[{name:'Leatherworking',cols:[
+  {name:'Today: the workshop',note:'A warm pool on the floor beats like a hammer, embers rise at the two sides.',draw:leatherToday},
+  {name:'A: tooling',note:'Small crossed marks are punched into the floor round the feet one after another, each with a thump ring. The far side is dimmer.',draw:leatherA},
+  {name:'B: the cut',note:'A knife stroke sweeps across the floor in front of the feet, left then right then left. Scraps fly off and a pale cut line stays a moment.',draw:leatherB},
+  {name:'C: the lacing',note:'A thread laces up round the character in a loose spiral, one dash at a time, a needle glint at its tip. The front pass is dim.',draw:leatherC}]},
+ {name:'Inscription',cols:[
+  {name:'Today: the arc',note:'Eight glyphs light one after another in an arc round the hands, with a glow behind.',draw:inscToday},
+  {name:'A: a line of script',note:'Glyphs are written left to right along the floor in front of the feet, a pen spark leading. Nothing at chest height.',draw:inscA},
+  {name:'B: rising script',note:'Glyphs drift up off the floor on both sides and thin away, like ink lifting off a page.',draw:inscB},
+  {name:'C: the seal',note:'One big glyph presses down onto the floor like a wax seal, a ring spreads, then the next glyph lands.',draw:inscC}]},
+ {name:'Jewelcrafting',cols:[
+  {name:'Today: glints',note:'A white glow and gem-colored glints twinkle over the hands and body.',draw:jewToday},
+  {name:'A: facets on the rim',note:'The same glints, but only on a ring round the character. Nothing twinkles on the body.',draw:jewA},
+  {name:'B: the lapidary wheel',note:'A ring of eight gem lights turns on the floor at the feet, a flat star turning inside it.',draw:jewB},
+  {name:'C: gem dust',note:'Small colored sparks fall down both sides and land at the feet, each with a tiny ring.',draw:jewC}]}];
+const rows=$('rows'),tiles=[];
+LOOKSET.forEach(L=>{const h2=document.createElement('h2');h2.textContent=L.name;rows.appendChild(h2);const g=document.createElement('div');g.className='grid';rows.appendChild(g);
+  L.cols.forEach(C=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<h3>${C.name}</h3><div class="tile"><canvas></canvas><div class="zone"></div><span class="cnt"></span></div><p>${C.note}</p>`;g.appendChild(d);
+    tiles.push({cv:d.querySelector('canvas'),cnt:d.querySelector('.cnt'),draw:C.draw})})});
+let t0=performance.now(),scrub=null;
+$('play').onclick=()=>{t0=performance.now();$('scrub').value=0;scrub=null;$('scrubv').textContent='play'};
+$('scrub').oninput=()=>{const v=+$('scrub').value;scrub=v?v/10:null;$('scrubv').textContent=v?(v/10).toFixed(1)+' s':'play'};
+$('str').oninput=()=>$('strv').textContent=$('str').value+'%';
+$('zones').onchange=()=>document.body.classList.toggle('zones',$('zones').checked);
+function frame(now){const t=scrub!=null?scrub:((now-t0)/1000)%(LEN+1.6),s=$('str').value/100;
+  tiles.forEach(T=>{const cv=T.cv,r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+    const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.save();c.scale(dpr,dpr);c.globalCompositeOperation='lighter';
+    const ramp=clamp(t/.9),fade=t>LEN?clamp(1-(t-LEN)/.9):1;COUNT=0;T.draw(c,r.width,r.height,Math.min(t,LEN),ramp*fade*s);c.restore();T.cnt.textContent=COUNT+' pieces'});
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body></html>

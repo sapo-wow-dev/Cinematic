@@ -215,7 +215,7 @@ ns.TestKit.Define({
 					ns.CraftVisionDemo(look, 3.5, true)
 					r:Shot("Craft Vision: " .. look, { before = 1.6 })
 					-- (A second shot for the looks that come in beats: a strike or a flash the first may miss.)
-					if look == "blacksmithing" or look == "engineering" then
+					if look == "blacksmithing" or look == "engineering" or look == "leatherworking" then
 						r:Shot("Craft Vision: " .. look .. " again", { before = 0.2 })
 					end
 					local st = ns.CraftVisionState()
