@@ -673,7 +673,9 @@ local function CampCame(what)
 end
 local function CampWatch()
 	if not camp.byFire then return end
-	local resting = ns.IsResting and ns.IsResting() and true or false
+	-- (Or the Welcoming Campfire buff is on you: an emote done sitting, an addon's
+	-- /thank, made IsResting false while you sat, and the bar started over, B105.)
+	local resting = (ns.IsResting and ns.IsResting() or ns.SeatedAtCampfire and ns.SeatedAtCampfire()) and true or false
 	if camp.waitUp then
 		if not resting then camp.waitUp = nil end
 		return

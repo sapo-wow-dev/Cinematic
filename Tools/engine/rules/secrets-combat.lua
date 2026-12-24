@@ -643,7 +643,7 @@ return {
     clients = { "forever" },
     api = { "C_UnitAuras.GetPlayerAuraBySpellID", "GetXPExhaustion", "UNIT_AURA" },
     when = "seated by a Welcoming Campfire (level 1)",
-    rule = "Welcoming Campfire (1289723, 60 s) is on within 1 s of sitting. At 60 s seated with no rested XP comes a debuff, Boosted Rest (1229451, 3600 s), and rested XP goes from nil to 20. Camp Benefits (1229741, 3600 s) came with it in one sit and NOT in another (why is not known). Once you have Camp Benefits it renews every 60 s you stay seated (end +60.0 s, same auraInstanceID); Boosted Rest is not renewed. Where Boosted Rest came alone, nothing more came: not in 140 s seated after it, nor in a second 75 s sit.",
+    rule = "Welcoming Campfire (1229739 in run q1e40, 2026-12-24; 1289723 in run qa4a7, 2026-12-20; 60 s) is on within 1-4 s of sitting, counts down from 60 (not renewed inside the minute), stays through an emote done sitting (/thank) and is gone within 0.3 s of standing: a true seated-at-the-fire read (QoL/Campfire.lua ns.SeatedAtCampfire). At 60 s seated with no rested XP comes a debuff, Boosted Rest (1229451, 3600 s), and rested XP goes from nil to 20. Camp Benefits (1229741, 3600 s) came with it in one sit and NOT in another (why is not known). Once you have Camp Benefits it renews every 60 s you stay seated (end +60.0 s, same auraInstanceID); Boosted Rest is not renewed. Where Boosted Rest came alone, nothing more came: not in 140 s seated after it, nor in a second 75 s sit.",
     status = "tested",
     tested = "2026-12-20",
     proof = "/cine debug campdebuff run qa4a7 (both came), /cine debug campbar runs q0e34 (Boosted Rest only) and q304e (renewals)",

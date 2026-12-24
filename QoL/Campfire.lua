@@ -728,6 +728,22 @@ end)
 -- moving, or two minutes on. Once a sit: a renewal while you stay sat
 -- signals nothing (B105, 2026-12-20).
 local CAMP_BENEFITS = 1229741 -- Camp Benefits' spell ID
+-- The Welcoming Campfire buff (60 s): on you only while you sit at the fire, off
+-- within a moment of standing, and through any emote done sitting (run q1e40,
+-- 2026-12-24). It says "still seated" where our own emote tracking can't: an
+-- addon's /thank made IsResting false while you sat, and the card closed and
+-- reopened with each renewal (B105, back on v2.1.72).
+-- It runs out when Camp Benefits arrives (60 s on, off about 5 s, then on again,
+-- run qbe96): that gap is where an addon's /thank lands (1 s after the gain). So
+-- a buff that ran out on time counts as seated for FIRE_GRACE s; one taken off
+-- with time left (you stood, gone within 0.3 s) doesn't.
+local WELCOMING = 1229739
+local FIRE_GRACE = 8 -- seconds a buff that ran out on time still counts
+local atFire = false -- the buff is on you now (read with each UNIT_AURA of yours)
+local fireEnds -- when the buff ends, as last read
+function ns.SeatedAtCampfire()
+	return atFire or (fireEnds ~= nil and GetTime() < fireEnds + FIRE_GRACE)
+end
 local RENEWED = 5 -- seconds its end must move later by to count as renewed
 local campBenefitsName -- (by name where the game can't look up an aura by ID)
 
@@ -759,6 +775,14 @@ local function Number(value)
 	if type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
 		return value
 	end
+end
+
+local function WelcomingOn()
+	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return false end
+	local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, WELCOMING)
+	if not (ok and type(aura) == "table") then return false end
+	local okEnd, ends = pcall(function() return aura.expirationTime end)
+	return true, okEnd and Number(ends) or nil
 end
 
 -- Whether you have Camp Benefits, and when it ends (nil if the game won't say).
@@ -798,7 +822,7 @@ end
 local function WatchStandUp()
 	if ns.playerMoving then
 		StopCampWatch("moving")
-	elseif not (ns.IsResting and ns.IsResting()) then
+	elseif not (ns.IsResting and ns.IsResting()) and not ns.SeatedAtCampfire() then
 		StopCampWatch("stood up")
 	elseif GetTime() - campWatch.at > 120 then
 		CampDone("two minutes on")
@@ -813,6 +837,14 @@ campWatcher:SetScript("OnEvent", ns.Profiled("UNIT_AURA (camp benefits)", functi
 	if not ns.HasCampBenefits() then
 		return
 	end
+	local fireOn, fireEnd = WelcomingOn()
+	if fireOn then
+		atFire, fireEnds = true, fireEnd
+	elseif atFire then
+		-- (Gone: ran out on time keeps its end for the grace, taken off early doesn't.)
+		atFire = false
+		if not (fireEnds and GetTime() >= fireEnds - 1.5) then fireEnds = nil end
+	end
 	local has, ends = CampBenefits()
 	local gained = event == "UNIT_AURA" and has and (had == false
 		or (had and ends and hadEnds and ends > hadEnds + RENEWED))
@@ -823,7 +855,7 @@ campWatcher:SetScript("OnEvent", ns.Profiled("UNIT_AURA (camp benefits)", functi
 	had, hadEnds = has, ends
 	-- (Only while you still sit, kneel or lie by the fire, not moved since: the
 	-- aura showing up late after logging in or a loading screen isn't arriving.)
-	local resting = ns.IsResting and ns.IsResting()
+	local resting = (ns.IsResting and ns.IsResting()) or ns.SeatedAtCampfire()
 	if gained and not resting then
 		ns.Log("campfire", "Camp Benefits gained but not resting (sat, knelt or lay, not moved since): no card")
 	end

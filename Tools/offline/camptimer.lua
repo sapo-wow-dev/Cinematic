@@ -9,6 +9,8 @@ local now = 1000
 local tickers = {}
 local benefitsEnd -- Camp Benefits' end on you (nil: not on you)
 local boosted     -- Boosted Rest on you
+local welcome     -- the Welcoming Campfire buff on you (1229739: while seated at the fire)
+local welcomeEnds -- its end (60 s from when it came)
 -- (The ticker's own function: since 2a418e08 a file's tickers come wrapped by
 -- the profiler's timer (Modules.lua's ns.TimedFile), which keeps it as fn.)
 local function Unwrapped(fn)
@@ -32,6 +34,7 @@ local function Install()
 	C_UnitAuras = { GetPlayerAuraBySpellID = function(id)
 		if id == 1229741 and benefitsEnd then return { expirationTime = benefitsEnd } end
 		if id == 1229451 and boosted then return { expirationTime = now + 3600 } end
+		if id == 1229739 and welcome then return { expirationTime = welcomeEnds } end
 	end }
 	-- (Only SleepingBag.lua's and Campfire.lua's half-second watches are run.)
 	C_Timer.NewTicker = function(_, fn)
@@ -199,6 +202,39 @@ appeared = 0
 Sit()
 Run(10)
 Check(appeared == 1, ("Boosted Rest gone, sat again: bar %d"):format(appeared))
+
+-- 9: an emote done sitting (an addon's /thank, B105 back on v2.1.72): the game
+-- keeps you seated, the Welcoming Campfire buff stays, our emote tracking says
+-- you're up. Camp Benefits' card must not close and reopen, nor the bar start
+-- over. Then really standing (the buff gone) closes it.
+local dones = 0
+ns.Listen("CAMP_BENEFITS_DONE", function() dones = dones + 1 end)
+Stand()
+ns.playerMoving = false
+ns.Signal("CAMPFIRE_REST", "Campfire")
+appeared, signals, dones = 0, 0, 0
+welcome, welcomeEnds = true, now + 60
+wow.Fire("UNIT_AURA", "player")
+Sit()
+Run(59)
+-- (The minute: the buff runs out as Camp Benefits arrives, and is back 5 s later, run qbe96.)
+welcome = false
+Arrive()
+Run(2)
+resting = false -- (the /thank, 1-2 s after the gain, in the buff's gap: OnEmote cleared the sit)
+Run(3)
+welcome, welcomeEnds = true, now + 60 -- (back, 5 s on)
+wow.Fire("UNIT_AURA", "player")
+Run(5)
+Check(dones == 0, ("a /thank in the buff's gap at the minute, seated: the card stays, DONE %d time(s)"):format(dones))
+Arrive() -- (the next renewal, still "not resting")
+Run(5)
+Check(signals == 1, ("...and the renewal doesn't bring the card back: CAMP_BENEFITS %d time(s)"):format(signals))
+Check(appeared == 1, ("...nor the bar: it came %d time(s)"):format(appeared))
+welcome = false -- (really standing: the buff goes)
+wow.Fire("UNIT_AURA", "player")
+Run(2)
+Check(dones == 1, ("really standing, the buff gone: the card goes, DONE %d time(s)"):format(dones))
 
 Check(otherWords == nil, ("never the sleeping bag's words on the fire's line: %s"):format(tostring(otherWords)))
 

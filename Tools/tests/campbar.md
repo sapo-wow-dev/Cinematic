@@ -8,6 +8,9 @@ Code: QoL/Campfire.lua, Visions/SleepingBag.lua, Visions/Cards.lua; test Dev/Cam
 | Q1 | Seated by a Welcoming Campfire, does Camp Benefits' end move later again and again? How often? | forever | open | run 1 step 3 |
 | Q2 | How many times does the bar fade in while seated, and what is true at each (wanted, put away for a card, resting, cards up)? | forever | open | run 1 step 3 |
 | Q3 | Offline: a renewal every 10 s reopens the bar each time | - | yes | camptimer probe 2026-12-20 |
+| Q5 | B105 back on v2.1.72: seated the player's way (sit key or /sit, mouse turning), does ns.IsResting flip false within 3 s of Camp Benefits arriving, and which call or facing change clears it? | forever | NOT reproduced on the dev character (run 6): 0 flips in 190 s; cause on the player's side still unknown | player log 2026-12-24; run 6 (q23cf) |
+| Q6 | An addon's auto /thank 3 s after Camp Benefits comes (the player's idea): does Camera.lua's OnEmote then make IsResting false while seated, and does the card (does the game keep you seated: not asked, it needs a 60 s renewal; run is ~85 s) close and reopen (CAMP_BENEFITS_DONE then CAMP_BENEFITS again)? | forever | YES (run 7): DoEmote THANK 3 s after the gain -> IsResting false 0.2 s later, CAMP_BENEFITS_DONE 0.4 s after that. Whether the game keeps the character seated: not known | player idea 2026-12-24; run 7 (q9c7a) |
+| Q7 | The user stayed seated after a /thank and kept the Welcoming Campfire buff (screenshot, 58 s left). Does that buff (1289723) stay near 60 s while seated, also after a /thank, and run down once you stand? Then it can say 'still seated' within seconds | forever | ANSWERED (run q1e40): the buff is spell 1229739 (not 1289723). It is NOT renewed within a minute: it counts down from 60 (instance 71), through a /thank, and is gone within 0.3 s of standing (jump). So it is on only while seated at the fire, and the game keeps you seated after /thank | user 2026-12-24; run q1e40 |
 
 ## Plan tree
 - Renewals move the end and the bar reopens with each: fire CAMP_BENEFITS once per sit (Campfire.lua).
@@ -70,3 +73,28 @@ Code: QoL/Campfire.lua, Visions/SleepingBag.lua, Visions/Cards.lua; test Dev/Cam
 - The user's report, not yet probed: Camp Benefits is only given with no rested XP. If so, the timer
   fills, waits at 98% and goes at 90 s for anyone with rested XP, a buff that never comes.
 - Q4 (open): is that true, and does GetXPExhaustion() say it?
+
+## Run 6 (q23cf, campbar setup probe-sit probe-watch, 2026-12-24): 4 pass, no errors of ours
+- Sat with the sit key or /sit, turned the camera, CineMode on. Camp Benefits came at +62.9 s, renewed at +127.9 s (+65 s).
+- IsResting never flipped (0 flips in 190 s); no emote, jump or sit-key call logged. CAMP_BENEFITS once; DONE once at +182.9 s (the two-minute cap, not a stand-up).
+- So the player's 2-3 s DONE 'stood up' is not made by sitting this way here. Still open: what differs in their game (another addon's emote call, facing change, how they sit). Next: a one-line log at CAMP_BENEFITS_DONE in the player copy (last emote, facing, moving), needs the user's OK.
+
+## Run 7 (q9c7a, campbar setup probe-sit thank-watch, 2026-12-24): 3 pass
+- Camp Benefits already on (3594 s left): the renewal at +71.5 s moved its end +81 s and fired CAMP_BENEFITS.
+- /thank (DoEmote THANK, none) at +74.7 s: OnEmote cleared emoteEvent, IsResting false at +74.9 s, DONE at +75.1 s. Same 2-3 s shape as the player's log (B105).
+- Not answered: does the game keep you seated after /thank (needs a 60 s renewal, or eyes on the character). Fix idea: don't clear the sit on an emote that doesn't stand you; needs that answer.
+
+## Run q1e40 (campbar setup probe-sit campaura, 2026-12-24)
+- Welcoming Campfire buff = 1229739 (dur 60). Seated: 59.7 -> 39.9 s over 20 s, same instance, through the /thank (IsResting false from 16.9 s). Jump: instance gone at once.
+- So the buff is a true 'seated at the fire' read, and the game does NOT stand you on /thank. The test's verdict 'near 60 (renewed)' was a wrong assumption of mine (it is not refreshed inside a minute).
+- Open: is it present across the minute boundary (when Camp Benefits arrives and it cycles)? Dec run q304e saw it on after 300 s seated, so it comes back; the gap, if any, is unmeasured.
+
+## Reevaluation before run 7
+- Broke: I took the December spell ID (1289723) for the Welcoming Campfire buff and the buff as renewed inside a minute: it is 1229739 today and counts down from 60 (runs qbd59, qa135 read 'off' for that reason; q7d01's dump found it; q1e40 measured it). Also a stand check on IsResting after the /thank had made it false.
+- Unknown: is the buff on at the moment Camp Benefits arrives (the minute boundary), and does the built fix keep the card up through a /thank with no second CAMP_BENEFITS.
+- Covers: one thank-watch run (sit, /thank 3 s after the gain, 20 s on), now with verdicts for DONE 0 and CAMP_BENEFITS at most 1 and a log of the buff turning on/off. Offline camptimer case 9 pins the logic and fails without the buff read.
+
+## Run qbf96 (campbar setup probe-sit thank-watch, 2026-12-24): 5 pass, the fix holds
+- Welcoming Campfire buff: on 4 s after sitting, off at the minute as Camp Benefits arrives (SeatedAtCampfire still true: the 8 s grace), back 4.9 s later.
+- /thank 3 s after the gain: IsResting false (the bug), CAMP_BENEFITS_DONE 0, CAMP_BENEFITS 1. Run qbe96 (buff read without the grace) had failed with DONE 1.
+- Offline camptimer case 9 pins it (gap at the minute, early stand closes at once).
