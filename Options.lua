@@ -25636,6 +25636,9 @@ function PageMakers.CreateExtrasPanel()
 		managerTab = #PARTS
 		tab = managerTab
 	end
+	-- (The manager is the page: its tile is the page's own name, first. The other parts are
+	-- tabOf it, no line in the left list and no card: the manager's buttons open them by name,
+	-- and the old names still open them: favorites, the last page, /cine find, What's new.)
 	canvas.hubTabs = {}
 	if managerTab then
 		PARTS[1].name = "Addon Loaded" -- (the old Loaded grid: "Advanced Frames" is the manager now)
@@ -29371,8 +29374,8 @@ function PageMakers.CreateMouseoverPanel()
 			bindingsLater = true
 			C_Timer.After(0, function()
 				bindingsLater = nil
-			if canvas:IsVisible() then Layout() end
-		end)
+				if canvas:IsVisible() then Layout() end
+			end)
 		end)
 		canvas:SetScript("OnHide", function()
 			results:Hide()
