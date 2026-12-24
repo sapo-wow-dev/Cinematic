@@ -175,6 +175,100 @@ local function RunClient(client)
 	Step(3)
 	Check("a cancelled craft with items ends clean", not State().running)
 
+	-- a Disenchant: no CRAFT_BEGIN; it starts on its cast, and reads the loot window (the probe q1c04)
+	local slots = {}
+	_G.LOOT_SLOT_ITEM = 1
+	_G.GetNumLootItems = function() return #slots end
+	_G.GetLootSlotType = function(i) return slots[i].kind or 1 end
+	_G.GetLootSlotInfo = function(i) local sl = slots[i] return sl.tex, sl.name, sl.qty, 0, sl.quality end
+	local function DisStart() Cast("UNIT_SPELLCAST_START", 13262) end
+	local function DisEnd() Cast("UNIT_SPELLCAST_SUCCEEDED", 13262) Cast("UNIT_SPELLCAST_STOP", 13262) end
+	local function Loot(list) slots = list wow.Fire("LOOT_OPENED") end
+	Cast("UNIT_SPELLCAST_START", 12345)
+	Check("another spell's cast starts nothing", not State().running)
+	DisStart()
+	Check("a Disenchant cast starts the Enchanting look", State().running and State().dis == true and State().look == "enchanting", tostring(State().look))
+	Step(1)
+	Check("it draws mid-cast", State().drawn > 0 and State().drawn <= 64, tostring(State().drawn))
+	DisEnd()
+	Check("its end is read as a good ending", State().ok == true and State().ended)
+	Step(0.3)
+	Loot({ { tex = 132859, name = "Vision Dust", qty = 3, quality = 1 }, { tex = 132860, name = "Soul Dust", qty = 1, quality = 2 }, { tex = 1, name = "Gold", qty = 5, kind = 2 } })
+	Check("the loot is read: two kinds (the coin slot is not one)", State().kinds == 2, tostring(State().kinds))
+	Check("...the first one's stack of 3", State().n1 == 3, tostring(State().n1))
+	Step(0.5)
+	Check("the count and the second icon show", State().cntShown == true and State().icon2Shown == true)
+	Check("pieces stay within the pool", State().pool <= 64)
+	Step(4)
+	Check("it is gone after the finish", not State().running)
+	DisStart()
+	Check("the next Disenchant starts with no items left over", (State().kinds or 0) == 0)
+	DisEnd()
+	Step(3)
+	Loot({ { tex = 1, name = "Late", qty = 1, quality = 1 } })
+	Check("loot after the run is over does nothing", not State().running)
+	DisStart()
+	DisEnd()
+	Step(3.5)
+	slots = { { tex = 5, name = "Too late", qty = 1, quality = 1 } }
+	wow.Fire("LOOT_OPENED")
+	Check("loot long after the cast is not counted", (State().kinds or 0) == 0)
+	DisStart()
+	Cast("UNIT_SPELLCAST_STOP", 13262)
+	Step(3)
+	Check("a cancelled Disenchant ends clean", not State().running and not LoopOn())
+	DisStart()
+	DisEnd()
+	Step(0.2)
+	Loot({ { tex = 7, name = "Dust", qty = "x", quality = 1 } })
+	Check("a quantity that is not a number reads as 1", State().n1 == 1, tostring(State().n1))
+	Step(4)
+	db.craftVisionShow_enchanting = false
+	DisStart()
+	Check("with the Enchanting tick off: nothing starts", not State().running)
+	db.craftVisionShow_enchanting = true
+	db.craftVision = false
+	DisStart()
+	Check("with the page off: nothing starts", not State().running)
+	db.craftVision = true
+	wow.Fire("TRADE_SKILL_CRAFT_BEGIN", 3275)
+	Cast("UNIT_SPELLCAST_START", 3275)
+	wow.Fire("LOOT_OPENED")
+	Check("a loot window during an ordinary craft is not read", (State().kinds or 0) == 0)
+	-- (q81b4: the window never opened, autoloot took it: LOOT_READY with no slots, then the chat line)
+	_G.LOOT_ITEM_SELF, _G.LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %s.", "You receive loot: %sx%d."
+	local function Line(id, n) return "You receive loot: |cnIQ2:|Hitem:" .. id .. "::::::::16:1490:::::::::|h[Dust]|h|r" .. (n and ("x" .. n) or "") .. "." end
+	Cast("UNIT_SPELLCAST_STOP", 3275)
+	Step(3)
+	DisStart()
+	DisEnd()
+	Step(0.1)
+	slots = {}
+	wow.Fire("LOOT_READY")
+	Check("a ready window with no slots reads nothing", (State().kinds or 0) == 0)
+	wow.Fire("CHAT_MSG_LOOT", Line(11174))
+	Check("the chat line gives the item", State().kinds == 1 and State().n1 == 1, tostring(State().kinds))
+	wow.Fire("CHAT_MSG_LOOT", Line(11174, 2))
+	Check("the same item with x2 adds to it", State().n1 == 3, tostring(State().n1))
+	wow.Fire("CHAT_MSG_LOOT", Line(11137, 4))
+	Check("another item is a second kind", State().kinds == 2, tostring(State().kinds))
+	wow.Fire("CHAT_MSG_LOOT", "Someone else receives loot: " .. Line(5))
+	Check("another player's line is not ours", State().kinds == 2, tostring(State().kinds))
+	wow.Fire("CHAT_MSG_LOOT", 12345)
+	wow.Fire("CHAT_MSG_LOOT", "You receive loot: [no link].")
+	Check("a line that is not text, or has no item, is ignored", State().kinds == 2)
+	Step(4)
+	DisStart()
+	DisEnd()
+	Step(0.1)
+	slots = { { tex = 9, name = "Dust", qty = 1, quality = 2 } }
+	wow.Fire("LOOT_READY")
+	wow.Fire("CHAT_MSG_LOOT", Line(11174))
+	Check("slots read, then the same loot's chat line: not counted twice", State().kinds == 1 and State().n1 == 1, tostring(State().n1))
+	Step(4)
+	Cast("UNIT_SPELLCAST_STOP", 3275)
+	Step(3)
+
 	-- Focused Crafting: off by default; on, the cast bar and the profession window fade and the edge comes in
 	Check("focused crafting: on by default (the user, 2026-12-24)", ns.DEFAULTS.craftVisionFocus == true and db.craftVisionFocus == true)
 	-- (Plain stand-ins: the stub frames' alpha doesn't keep its value.)

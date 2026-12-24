@@ -1054,6 +1054,7 @@ end
 ns.CraftVisionRecord = function(on) if on then return Rec.Start() end Rec.Off() end
 ns.CraftVisionRecordState = Rec.State
 
+local lootEv = CreateFrame("Frame") -- (the loot events, only while a Disenchant plays: its handler is further down)
 local function HideItems(c) -- (the finish's icons 2 and 3 and the counts)
 	if c.craftIcon2 then c.craftIcon2:Hide() end
 	if c.craftIcon3 then c.craftIcon3:Hide() end
@@ -1066,6 +1067,7 @@ local function Stop(keepCamera)
 	Edge.Stop()
 	if not keepCamera and frontAt then EndFront() end
 	run = nil
+	lootEv:UnregisterAllEvents()
 	if frame then
 		frame:Hide()
 		if frame.craftIcon then frame.craftIcon:Hide() end
@@ -1158,6 +1160,9 @@ local function Begin(lookName, len, hero)
 	if loop then loop() end
 end
 
+-- Casts that are not a recipe but make things (the probe q1c04: no CRAFT_BEGIN, no crafted result; the cast, then the loot window).
+local NONRECIPE = { [13262] = "enchanting" } -- (Disenchant)
+local LOOT_WINDOW = 2.5 -- (seconds after the cast's end that its loot still counts)
 -- The look for a recipe's spell: its base profession's, else Alchemy's.
 local function LookOfSpell(spellID)
 	local trade = _G.C_TradeSkillUI
@@ -1229,6 +1234,18 @@ local lastRank = {} -- (skill name -> the rank its last line said: the +1 is the
 local lastItem = {} -- (look -> the item id of the last craft, skipped or not: the page's "Skip it")
 ns.CraftVisionLastItem = function(look) return lastItem[look] end
 
+-- An item made: more of one already in the finish's list, or a new kind (three at most). icon nil: nothing added.
+local function AddMade(id, n, icon, quality)
+	local list = run.items
+	if not list then list = {} run.items = list end
+	for i = 1, #list do
+		if list[i].id == id then list[i].n = list[i].n + n return end
+	end
+	if icon and #list < 3 then
+		list[#list + 1] = { id = id, icon = icon, n = n, t = GetTime(), quality = quality }
+		run.item = list[1]
+	end
+end
 local function OnEvent(_, event, a, _, c)
 	if event == "PLAYER_LOGIN" then
 		db = ns.GetDB()
@@ -1286,23 +1303,24 @@ local function OnEvent(_, event, a, _, c)
 		if run and run.spell and not run.rec and type(a) == "table" and Plain(a.itemID) and type(a.itemID) == "number"
 			and not (Plain(a.firstCraftReward) and a.firstCraftReward) then
 			local n = Plain(a.quantity) and type(a.quantity) == "number" and a.quantity >= 1 and floor(a.quantity) or 1
-			local list = run.items
-			if not list then list = {} run.items = list end
-			local found
-			for i = 1, #list do if list[i].id == a.itemID then found = list[i] break end end
-			if found then -- (the same item again: more of it)
-				found.n = found.n + n
-			elseif #list < 3 then
-				local C = _G.C_Item
-				local icon = C and C.GetItemIconByID and C.GetItemIconByID(a.itemID)
-				if icon then
-					list[#list + 1] = { id = a.itemID, icon = icon, n = n, t = GetTime(),
-						quality = C.GetItemQualityByID and C.GetItemQualityByID(a.itemID) or 1 }
-					run.item = list[1]
-				end
-			end
+			local C = _G.C_Item
+			AddMade(a.itemID, n, C and C.GetItemIconByID and C.GetItemIconByID(a.itemID),
+				C and C.GetItemQualityByID and C.GetItemQualityByID(a.itemID) or 1)
 		end
 		return
+	end
+	if event == "UNIT_SPELLCAST_START" and not run and Plain(c) and NONRECIPE[c] and ns.Setting("craftVision") then
+		local look = NONRECIPE[c] -- (a Disenchant: it starts on the cast, and reads its loot at the end)
+		if Has(look) and ns.Setting(ShowKey(look)) then
+			Begin(look, DEFAULT_LEN)
+			if run then
+				run.spell, run.dis = c, true
+				lootEv:RegisterEvent("LOOT_READY")
+				lootEv:RegisterEvent("LOOT_OPENED")
+				lootEv:RegisterEvent("CHAT_MSG_LOOT")
+				StartFront()
+			end
+		end
 	end
 	if not run or not run.spell then return end
 	-- (The player's own cast events: unit, castGUID, spellID.)
@@ -1335,6 +1353,47 @@ for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UN
 	events:RegisterUnitEvent(e, "player")
 end
 events:SetScript("OnEvent", ns.Profiled("Craft Vision events", OnEvent))
+-- What a Disenchant gave, two ways (the probes: q1c04 the window opened, q81b4 it never did, autoloot took it):
+-- the loot window's slots, read as it is ready or opens (only readable then); else the chat line "You receive loot: [item]x3."
+local lootPattern, lootPattern2 -- (the game's own lines as patterns, made once)
+local function LootLine(text)
+	if not lootPattern then
+		local function Pat(f)
+			if type(f) ~= "string" then return "^$" end
+			f = f:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
+			return "^" .. f:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)") .. "$"
+		end
+		lootPattern, lootPattern2 = Pat(_G.LOOT_ITEM_SELF_MULTIPLE), Pat(_G.LOOT_ITEM_SELF)
+	end
+	local link, qty = text:match(lootPattern)
+	if not link then link, qty = text:match(lootPattern2) end
+	local id = link and tonumber(link:match("|Hitem:(%d+)"))
+	return id, tonumber(qty) or 1
+end
+lootEv:SetScript("OnEvent", function(_, event, text)
+	if not (run and run.dis) or (run.endAt and GetTime() - run.endAt > LOOT_WINDOW) then return end
+	if event == "CHAT_MSG_LOOT" then
+		if run.lootRead or type(text) ~= "string" or not Plain(text) then return end -- (the window's slots said it already)
+		local id, n = LootLine(text)
+		local C = _G.C_Item
+		if id and C and C.GetItemIconByID then AddMade(id, n, C.GetItemIconByID(id), C.GetItemQualityByID and C.GetItemQualityByID(id) or 1) end
+		return
+	end
+	local count = _G.GetNumLootItems and _G.GetNumLootItems()
+	if not (Plain(count) and type(count) == "number" and count > 0) then return end
+	local info, kind = _G.GetLootSlotInfo, _G.GetLootSlotType
+	if not info or run.lootRead then return end
+	run.lootRead = true -- (the first window with slots: one read per Disenchant)
+	for i = 1, min(count, 6) do
+		if not (kind and _G.LOOT_SLOT_ITEM) or kind(i) == _G.LOOT_SLOT_ITEM then -- (not coin, not currency)
+			local tex, name, qty, _, quality = info(i)
+			if tex and Plain(tex) and Plain(name) and Plain(qty) then
+				local q = Plain(quality) and type(quality) == "number" and quality or 1 -- (the game's 0 poor, 1 common, 2 uncommon...: as the craft path reads it)
+				AddMade(type(name) == "string" and name or tex, type(qty) == "number" and qty >= 1 and floor(qty) or 1, tex, q)
+			end
+		end
+	end
+end)
 
 -- The overlay: one frame over the world, under the UI (shown with the UI hidden too).
 frame = CreateFrame("Frame", nil, UIParent)
@@ -1856,7 +1915,7 @@ function ns.CreateCraftVisionPanel(kit)
 end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
-		ok = run and run.ok, up = run and run.up, kinds = run and run.items and #run.items or 0, n1 = run and run.item and run.item.n,
+		ok = run and run.ok, up = run and run.up, dis = run and run.dis or false, kinds = run and run.items and #run.items or 0, n1 = run and run.item and run.item.n,
 		cntShown = frame and frame.craftCnt and frame.craftCnt[1] and frame.craftCnt[1]:IsShown() or false, icon2Shown = frame and frame.craftIcon2 and frame.craftIcon2:IsShown() or false, upShown = frame and frame.craftUp and frame.craftUp:IsShown() or false, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
 		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, front = run and frontAt and FrontShare() or 0, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }

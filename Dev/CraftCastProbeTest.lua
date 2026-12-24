@@ -666,6 +666,74 @@ ns.TestKit.Define({
 			r:Verdict(start and start.recipe or false, "C_TradeSkillUI.GetRecipeInfo knows that id (a craft can be told from other casts)")
 			r:Verdict(has.UNIT_SPELLCAST_SUCCEEDED ~= nil or has.UNIT_SPELLCAST_STOP ~= nil, "an end event fires")
 		end },
+		-- (A Disenchant, as a probe: does it send CRAFT_BEGIN or an ITEM_CRAFTED_RESULT, or only loot? What does each carry, and when? The findings are in the log lines; the verdicts only say it was captured.)
+		{ key = "disenchant", title = "disenchant one item: which events, what they carry", run = function(r)
+			r:Set("craftVision", true)
+			local known = _G.IsPlayerSpell and _G.IsPlayerSpell(13262) or (_G.IsSpellKnown and _G.IsSpellKnown(13262))
+			r:Log("Disenchant (13262) known: " .. tostring(known))
+			local DE = { "TRADE_SKILL_CRAFT_BEGIN", "TRADE_SKILL_ITEM_CRAFTED_RESULT", "TRADE_SKILL_CRAFT_RESULT", "TRADE_SKILL_CURRENCY_REWARD_RESULT",
+				"UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED",
+				"UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_FAILED",
+				"LOOT_READY", "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT", "ITEM_PUSH" }
+			local seen, counts, t0 = {}, {}, nil
+			local startedSeen, kindsMax, lootSlots, iconSeen2, castOn, lootLines = false, 0, 0, false, false, 0
+			local f = CreateFrame("Frame")
+			for _, e in ipairs(DE) do pcall(f.RegisterEvent, f, e) end
+			f:SetScript("OnEvent", function(_, event, a, b, c, d)
+				if event:find("^UNIT_") and a ~= "player" then return end
+				if event == "UNIT_SPELLCAST_START" and c == 13262 then castOn = true end
+				t0 = t0 or GetTime()
+				counts[event] = (counts[event] or 0) + 1
+				local st = ns.CraftVisionState and ns.CraftVisionState()
+				if st and st.running and st.dis then startedSeen = true end
+				if st and (st.kinds or 0) > kindsMax then kindsMax = st.kinds end
+				if st and st.icon2Shown then iconSeen2 = true end
+				local line = ("%+.2fs %s"):format(GetTime() - t0, event)
+				if event:find("^UNIT_") then
+					local sid = event == "UNIT_SPELLCAST_SENT" and d or c -- (SENT: unit, target, castGUID, spellID; the rest: unit, castGUID, spellID)
+					local nm = Plain(sid) and type(sid) == "number" and _G.C_Spell and _G.C_Spell.GetSpellName and _G.C_Spell.GetSpellName(sid)
+					line = line .. (" spell=%s (%s)"):format(Show(sid), tostring(nm))
+					if event == "UNIT_SPELLCAST_SENT" then line = line .. " target=" .. Show(b) end
+				elseif event == "CHAT_MSG_LOOT" then
+					line = line .. " text=" .. Show(a)
+					if castOn and Plain(a) and type(a) == "string" and a:find("receive loot", 1, true) then lootLines = lootLines + 1 end -- (only loot lines after the cast: qf43b counted the player's own item lines from before it)
+				elseif event == "ITEM_PUSH" then
+					line = line .. (" bag=%s icon=%s"):format(Show(a), Show(b))
+				elseif (event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" or event == "TRADE_SKILL_CURRENCY_REWARD_RESULT") and type(a) == "table" then
+					local keys = {}
+					for k, v in pairs(a) do keys[#keys + 1] = tostring(k) .. "=" .. (Plain(v) and type(v) ~= "table" and tostring(v) or type(v)) end
+					table.sort(keys)
+					line = line .. " {" .. table.concat(keys, ", ") .. "}"
+				elseif (event == "LOOT_OPENED" or event == "LOOT_READY") and _G.GetNumLootItems then
+					local n = _G.GetNumLootItems()
+					if Plain(n) and type(n) == "number" and n > lootSlots then lootSlots = n end
+					line = line .. " slots=" .. Show(n)
+					for i = 1, (Plain(n) and type(n) == "number") and math.min(n, 6) or 0 do
+						local _, name, qty = _G.GetLootSlotInfo(i)
+						line = line .. (" [%d: %s x%s]"):format(i, Show(name), Show(qty))
+					end
+				end
+				line = line .. (" | Craft Vision running=%s look=%s items=%s n1=%s"):format(tostring(st and st.running), tostring(st and st.look),
+					tostring(st and st.kinds), tostring(st and st.n1))
+				seen[#seen + 1] = event
+				r:Log(line)
+			end)
+			r:WaitFor("Disenchant one item (Enchanting > Disenchant, then click an item), and wait until it is done and looted",
+				{ events = { "UNIT_SPELLCAST_START" }, filter = function(_, unit, _, spell) return unit == "player" and spell == 13262 end }) -- (only the Disenchant: q81b4's wait ended on another cast, and its shot came a second early)
+			r:Shot("Craft Vision: a Disenchant finishing", { before = 3.9 })
+			r:Sleep(10)
+			f:UnregisterAllEvents()
+			local parts = {}
+			for _, e in ipairs(DE) do if counts[e] then parts[#parts + 1] = e .. " x" .. counts[e] end end
+			r:Log("events seen: " .. (#parts > 0 and table.concat(parts, ", ") or "none"))
+			r:Verdict(counts.UNIT_SPELLCAST_START ~= nil or counts.UNIT_SPELLCAST_CHANNEL_START ~= nil, "a cast started (the events are in the log)")
+			r:Verdict(counts.UNIT_SPELLCAST_SUCCEEDED ~= nil or counts.UNIT_SPELLCAST_STOP ~= nil, "the cast ended (the events are in the log)")
+			r:Log(("second icon shown: %s (it should be only with 2 or more kinds of loot)"):format(tostring(iconSeen2)))
+			r:Verdict(startedSeen, "Craft Vision started on the Disenchant cast")
+			r:Verdict(kindsMax >= 1 and kindsMax == math.min(math.max(lootSlots, lootLines), 3),
+				("the loot was read: %d kind(s) for %d slot(s) and %d loot chat line(s)"):format(kindsMax, lootSlots, lootLines))
+			r:Verdict(not ns.CraftVisionState().running, "it ended by itself")
+		end },
 		-- (The recording mode, /cine debug crafts: one real craft of anything plays the first look, named; the next craft would play the second.)
 		{ key = "record", title = "recording: a craft plays the next look", run = function(r)
 			r:Verdict(ns.CraftVisionRecord ~= nil, "the recording mode is loaded (dev copy)")

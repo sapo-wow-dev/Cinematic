@@ -38,6 +38,29 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Result of run 70 (qf43b)
+
+4 pass, 1 fail, 0 errors. A real Disenchant: LOOT_READY had the slot (Strange Dust x2) with autoloot on, Craft Vision read it (1 kind, x2), the finish shows the icon and "x2" (shot opened). The fail was the test's own verdict: it counted the 3 "You receive item" chat lines from before the cast (the player's gloves) as loot. Fixed to count only "receive loot" lines after the cast starts; no game-code change, so no new run.
+
+## Reevaluation before run 70
+- Broke: run 69 (q81b4, `disenchant`) passed 4 of 5; the loot verdict failed (0 kinds). Craft Vision started on the cast and ended fine. But LOOT_OPENED never fired this time (LOOT_READY, then LOOT_CLOSED; autoloot took it, the chat line "Lesser Nether Essence" came 0.19 s after the cast ended). Run 68's window did open (Vision Dust).
+- Built: the loot is read from the slots at LOOT_READY or LOOT_OPENED when it has any, else from the chat line (itemID from the link, "x3" for a stack); one way per Disenchant, never both. 11 more offline checks, both clients.
+- Unknown: whether LOOT_READY has slots when autoloot is on (the probe now logs the slot count at READY too).
+- Also fixed (test bug in run 69): the step's wait ended on another cast of yours 0.1 s in, so its shot came a second before the Disenchant and showed nothing. It now waits for spell 13262 only (a filter).
+- Covers: the `disenchant` step alone.
+
+## Reevaluation before run 69
+- Broke: nothing. Run 68 (q1c04) answered the question: a Disenchant sends no CRAFT_BEGIN and no crafted result; the cast (spell 13262, 3 s), then LOOT_OPENED 0.27 s after its end (Vision Dust x1).
+- Built: Craft Vision starts on the Disenchant cast (the Enchanting look, its tick and the page switch) and reads the loot window's slots into the finish's items. 16 new offline checks pass on both clients.
+- Unknown: whether the look, the finish and the loot items read well in the game on a real Disenchant; a Disenchant with several materials or a stack (the probe saw one dust); retail.
+- Covers: the `disenchant` step alone, now with three real verdicts (it started, the loot was read as the slots, it ended) and one shot of the finish.
+
+## Reevaluation before run 68
+- Broke: nothing; this is a question. The user asked if Craft Vision works for Disenchant (a good source of several items). Run 25 (q1998) showed a Disenchant cast sends no `TRADE_SKILL_CRAFT_BEGIN`, so it never starts.
+- Built: a probe step `disenchant`: it logs every cast, trade skill and loot event for one real Disenchant, with the fields of each result and the time of each. No Craft Vision change.
+- Unknown: whether a Disenchant sends `TRADE_SKILL_ITEM_CRAFTED_RESULT` or only loot; what its cast events carry (the spell id); when each arrives.
+- Covers: the `disenchant` step alone. Its two verdicts only say it was captured; the findings are in the log lines.
+
 ## Reevaluation before run 67
 - Broke: nothing; this is new. A craft can make several of an item, or different items, and the finish showed one icon.
 - Built: a count ("x3", mock A) at the item's bottom-right and different items side by side (mock D), read from `TRADE_SKILL_ITEM_CRAFTED_RESULT` (quantity, first-craft rewards skipped; max 3 kinds). The 15 new offline checks pass on both clients.
