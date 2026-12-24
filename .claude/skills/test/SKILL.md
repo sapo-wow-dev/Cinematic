@@ -515,6 +515,13 @@ lists them with their whys and which were wasted).
   next time (a preflight, a setup step, an `add` check).
 - A run wasted by the test (a false FAIL, a step that couldn't happen) counts
   too: that's what step 3 of check log is for.
+- A step that needs the Shoulder Cam over your shoulder (a slide, an offset): copy the setup of
+  `Dev/RangeHintTest.lua`'s follow step, never write it from memory: `shoulderCamAlways`, lift the
+  `shoulder:cam` rule in `frameRules`, `shoulderCamNoticed`, `outsideCineCameras`, then wait until
+  `ns.ShoulderYouShift()` is over 5. Its 5 s demo and Always alone both read 0 (runs 52-54, craftcast spot).
+- A look or tint tuned from a mock's CSS strengths: the game's texture reads a fraction of it, so the
+  first game run is a calibration. Shoot two or three strengths in that one run, not one per round
+  (runs 44-50, the screen edges: five runs for one tint).
 
 ## 7. Done
 
