@@ -501,6 +501,7 @@ Dev\OffscreenIconTest.lua
 Dev\OffscreenHoldTest.lua
 Dev\DungeonPlatesTest.lua
 Dev\NpcNamesTest.lua
+Dev\NameColorPulseTest.lua
 Dev\FollowTurnsTest.lua
 Dev\NameScaleTest.lua
 Dev\NameStylePageTest.lua
