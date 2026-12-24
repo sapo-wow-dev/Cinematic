@@ -227,7 +227,7 @@ UPDATE revivedHigherKeptV1 | the line above, live and saved profiles; reset poin
 TYPE cardOffsetY_revived: "default" -> 0.15 | the new start for new installs only; the update above holds everyone else at the middle
 NEW ON followAnyAlways | Follow Turns' Show in Always: ticked, inside a tab that ships off (nothing runs until its tab switch is turned on), so it changes nothing for a player (the user, 2026-12-24)
 NEW ON followAnyCorners | Follow Turns' Quicker after a big turn: on, inside a feature that ships off (nothing runs until its tab switch is turned on), so it changes nothing for a player (the user, 2026-12-24)
-NEW ON followAnySteer |Follow Turns' Quicker while steering a lot: on, inside a feature that ships off (nothing runs until its Show in row is ticked), so it changes nothing for a player (the user, 2026-12-23: standalone feature)
+NEW ON followAnySteer | Follow Turns' Quicker while steering a lot: on, inside a feature that ships off (nothing runs until its Show in row is ticked), so it changes nothing for a player (the user, 2026-12-23: standalone feature)
 NEW ON shoulderCamFollowCraftVision | the Follow HUD tab's Craft Vision row: on, and it only does anything while Craft Vision shows, which is off by default (the user, 2026-12-23: "Declare it"; Craft Vision is in the player copy since 2026-12-24)
 NEW ON craftVisionShow_alchemy | Craft Vision's tick for this profession: on, inside a feature that ships off (its page switch craftVision is off), so nothing shows for a player until they turn the page on (the user, 2026-12-24: "Declare them")
 NEW ON craftVisionShow_blacksmithing | Craft Vision's tick for this profession: on, inside a feature that ships off (its page switch craftVision is off), so nothing shows for a player until they turn the page on (the user, 2026-12-24: "Declare them")
@@ -245,3 +245,31 @@ NEW ON craftVisionStay | Craft Vision's Stay until you move: on, inside a featur
 NEW ON craftVisionEdge | Craft Vision's Screen edge: on, inside a feature that ships off (its page switch craftVision is off), so no edge shows until a player turns the page on (the user, 2026-12-24)
 NEW ON stopwatchReveal | /stopwatch (opening the stopwatch any way) brings it up for 4 s, faded or not: on, but it only matters once a player fades the new Stopwatch row, which ships ticked Always (the user, 2026-12-24: "Yes")
 NEW ON stopwatchKeepRunning | a faded stopwatch stays up while it counts: on, but it only matters once a player fades the new Stopwatch row, which ships ticked Always (the row changes nothing for anyone until they untick it) (the user, 2026-12-24: "On")
+NEW ON addonFrames.healforeverBorder | only for a player with HealForever installed who unticked Always on the Addons page's Default row: its new rows fade as they asked of newly supported addons (ns.DefaultNewAddons); everyone else's stay up (the user, 2026-12-24)
+NEW ON addonFrames.healforeverBuffs | as addonFrames.healforeverBorder above
+NEW ON addonFrames.healforeverDebuffs | as addonFrames.healforeverBorder above
+NEW ON addonFrames.healforeverFocus | as addonFrames.healforeverBorder above
+NEW ON addonFrames.healforeverLoose | as addonFrames.healforeverBorder above
+NEW ON addonFrames.fishfryBar | only for a player with FishFry installed who unticked Always on the Addons page's Default row: its new rows fade as they asked of newly supported addons (ns.DefaultNewAddons); everyone else's stay up (the user, 2026-12-24)
+NEW ON addonFrames.fishfryLoot | as addonFrames.fishfryBar above
+NEW ON calmShow.addon:healforeverBorder | as addonFrames.healforeverBorder above
+NEW ON calmShow.addon:healforeverBuffs | as addonFrames.healforeverBuffs above
+NEW ON calmShow.addon:healforeverDebuffs | as addonFrames.healforeverDebuffs above
+NEW ON calmShow.addon:healforeverFocus | as addonFrames.healforeverFocus above
+NEW ON calmShow.addon:healforeverLoose | as addonFrames.healforeverLoose above
+NEW ON calmShow.addon:fishfryBar | as addonFrames.fishfryBar above
+NEW ON calmShow.addon:fishfryLoot | as addonFrames.fishfryLoot above
+NEW ON combatShow.addon:healforeverBorder | as addonFrames.healforeverBorder above
+NEW ON combatShow.addon:healforeverBuffs | as addonFrames.healforeverBuffs above
+NEW ON combatShow.addon:healforeverDebuffs | as addonFrames.healforeverDebuffs above
+NEW ON combatShow.addon:healforeverFocus | as addonFrames.healforeverFocus above
+NEW ON combatShow.addon:healforeverLoose | as addonFrames.healforeverLoose above
+NEW ON combatShow.addon:fishfryBar | as addonFrames.fishfryBar above
+NEW ON combatShow.addon:fishfryLoot | as addonFrames.fishfryLoot above
+NEW ON enemyShow.addon:healforeverBorder | as addonFrames.healforeverBorder above
+NEW ON enemyShow.addon:healforeverBuffs | as addonFrames.healforeverBuffs above
+NEW ON enemyShow.addon:healforeverDebuffs | as addonFrames.healforeverDebuffs above
+NEW ON enemyShow.addon:healforeverFocus | as addonFrames.healforeverFocus above
+NEW ON enemyShow.addon:healforeverLoose | as addonFrames.healforeverLoose above
+NEW ON enemyShow.addon:fishfryBar | as addonFrames.fishfryBar above
+NEW ON enemyShow.addon:fishfryLoot | as addonFrames.fishfryLoot above

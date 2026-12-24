@@ -7562,7 +7562,7 @@ function ns.CreateShoulderCamPanel(kit)
 	end
 
 	if ns.BuildShoulderCalibrateTab then ns.BuildShoulderCalibrateTab(tabHosts[calibrateTab], kit) end
-	if ns.BuildShoulderMouseLookTab then ns.BuildShoulderMouseLookTab(controlHosts[MOUSE_LOOK_TAB], kit) end
+	if ns.BuildShoulderMouseLookTab and ns.LOOK_C then ns.BuildShoulderMouseLookTab(controlHosts[MOUSE_LOOK_TAB], kit) end
 	ns.BuildShoulderWheelZoomTab(controlHosts[WHEEL_ZOOM_TAB], kit)
 	if ns.BuildFollowTurnsTab then ns.BuildFollowTurnsTab(controlHosts[5], kit) end
 

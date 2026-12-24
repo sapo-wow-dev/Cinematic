@@ -21,6 +21,7 @@ name | cameraSavedDistance | read
 name | cameraSavedPitch | read
 name | cameraSavedVehicleDistance | read
 name | cameraSmoothStyle | hold
+name | CursorCenteredYPos | read
 name | cameraYawMoveSpeed | own cvarputbackmatrix.lua:speeds
 name | cameraYawSmoothSpeed | hold
 name | cameraZoomSpeed | own cvarputbackmatrix.lua:speeds

@@ -18,7 +18,7 @@
 -- and crosses have no art: small rings and red stars stand in.
 -- Cost: nothing runs unless a craft does; then one overlay frame and a pool of
 -- at most POOL textures, restyled each frame for a few seconds (no tables).
-local _, ns = ...
+local ADDON_NAME, ns = ...
 ns.Module("visions", function() -- (with Visions loaded, Modules.lua)
 
 local L = ns.L
@@ -41,7 +41,7 @@ local SWIRL = "Interface\\Animations\\PowerSwirlAnimation" -- 512 x 512: rings, 
 local CASTFX = "Interface\\CastingBar\\UICastingBarFX"     -- 1024 x 512: soft gold ribbons
 -- Ours (Textures/Craft*.tga, Tools/craft-textures.py): the game's 128 px ring, star and burst were drawn up to 8
 -- times their size (the Craft Vision lab, build.py --craft): a sharp ring, a smooth glow, a flare and a spark's tail.
-local OURS = ns.TEXTURES or "Interface\\AddOns\\Cinematic\\Textures\\"
+local OURS = ns.TEXTURES or ("Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\")
 local KINDS = {
 	star = { ART .. "star4" }, burst = { ART .. "starburst" }, ping = { OURS .. "CraftRing" },
 	glow = { OURS .. "CraftGlow" }, flare = { OURS .. "CraftFlare" },
@@ -1599,6 +1599,10 @@ function ns.CreateCraftVisionPanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Craft Vision"])
 	title:SetPoint("TOPLEFT", 16, -16)
+	local spot = CreateFrame("Frame", nil, content)
+	spot:SetSize(1, 18)
+	spot:SetPoint("LEFT", title, "RIGHT", 1, 0)
+	content.pageHelp, content.pageTitle = spot, title
 	local switch = kit.PageSwitch(content, "craftVision", L["Enable Page"],
 		L["On: everything below works as ticked. Off: none of it does, and each keeps its tick for " ..
 		"when you turn this back on."], title, function() events.Sync() end)
