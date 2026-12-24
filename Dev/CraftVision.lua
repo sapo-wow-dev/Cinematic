@@ -904,11 +904,13 @@ do
 	end
 end
 
--- ---- the recording mode (dev): a real craft plays the next look at the next quality, named on the screen ----
--- (So a video of every look can be made by crafting anything, linen bandages: each finished craft moves on.)
+-- ---- the recording mode (dev): a real craft plays the next look, named on the screen ----
+-- (/cine debug crafts; then a video of every look is made by crafting anything, linen bandages: each finished craft moves on.
+-- One of each profession, all at the same quality.)
 local Rec = {}
 do
-	local QNAME = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+		local QNAME = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+	local SHOWN_Q = 4 -- (Epic: the richest ring)
 	local steps, at, tagFrame
 	function Rec.Tag(text)
 		Rec.text = text
@@ -927,12 +929,10 @@ do
 		tagFrame.text:SetText(text)
 		tagFrame:Show()
 	end
-	function Rec.Start() -- every look this client has, the page's order, five qualities each
+		function Rec.Start() -- every look this client has, once, the page's order
 		steps, at = {}, 1
 		for _, look in ipairs(ORDER) do
-			if Has(look) then
-				for q = 1, 5 do steps[#steps + 1] = { look, q } end
-			end
+			if Has(look) then steps[#steps + 1] = { look, SHOWN_Q } end
 		end
 		return #steps
 	end
@@ -1002,10 +1002,10 @@ local function Update()
 	local front = not hero and frontAt and FrontShare() or 0 -- (the camera in front: the hands lower and bigger)
 	local U = H * (hero and hero.scale or 1) * (1 + (FRONT_K - 1) * front)
 	local x, y = W * HX, H * ((hero and hero.hy or HY) + run.nud + (FRONT_HY - HY) * front)
-	if not hero and ns.ShoulderCraftFollows and ns.ShoulderCraftFollows() then -- (over your shoulder, the Follow HUD's row: round where you stand, behind you only)
+	if not hero and ns.ShoulderCraftFollows and ns.ShoulderCraftFollows() then -- (over your shoulder, the Follow HUD's row: round where you stand, in front too:
+		-- the game's offset is the camera's sideways, so you stand on the same side from the front; the user's shot, 2026-12-23)
 		local sx, sy = ns.ShoulderCraftSpot()
-		local behind = 1 - front
-		x, y = x + sx * behind * W / UIParent:GetWidth(), y + sy * behind * H / UIParent:GetHeight()
+		x, y = x + sx * W / UIParent:GetWidth(), y + sy * H / UIParent:GetHeight()
 	end
 	run.hx, run.hy = x, y -- (where the hands are drawn: the tests read it)
 	local look = LOOKS[run.look]
@@ -1605,7 +1605,7 @@ function ns.CreateCraftVisionPanel(kit)
 	end)
 
 	-- General: one switch for all (the game's cast bar, not a profession's).
-	local general = Card(ROW_H * 3 + 8)
+	local general = Card(ROW_H * 2 + 8)
 	local generalCap = Caption(content, L["General"])
 	generalCap:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -18)
 	general:SetPoint("TOPLEFT", generalCap, "BOTTOMLEFT", 0, -8)
@@ -1633,17 +1633,6 @@ function ns.CreateCraftVisionPanel(kit)
 		all:SetPoint("RIGHT", row2, "RIGHT", -12, 0)
 		all:SetScript("OnClick", function() ns.CraftEdgeDemo("all") end)
 		all.searchSkip = true
-		-- (Dev: record a video of every look. Crafting anything plays the next one.)
-		local row3, label3 = DetailRow(general, 3, "Record every look")
-		label3.searchSkip = true
-		local rec = ns.PanelButton(row3)
-		rec:SetSize(136, 22)
-		rec:SetFrameLevel(row3:GetFrameLevel() + 2)
-		rec:SetPoint("RIGHT", row3, "RIGHT", -12, 0)
-		rec.searchSkip = true
-		local function RecText() rec:SetText(ns.CraftVisionRecordState().on and "Stop recording" or "Start recording") end
-		rec:SetScript("OnClick", function() ns.CraftVisionRecord(not ns.CraftVisionRecordState().on) RecText() end)
-		RecText()
 	end
 	stack:Continue(general, "label")
 
@@ -1791,7 +1780,7 @@ end
 function ns.CraftVisionState()
 	return { running = run ~= nil, look = run and run.look, drawn = run and run.drawn or 0, shown = frame:IsShown(),
 		ok = run and run.ok, ended = run and run.endAt ~= nil or false, pool = #slots, len = run and run.len,
-		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, fin = run and run.fin, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
+		item = run and run.item, q = run and run.q, str = run and run.str, nud = run and run.nud, fin = run and run.fin, seed = run and run.seed, hx = run and run.hx, hy = run and run.hy, front = run and frontAt and FrontShare() or 0, iconShown = frame.craftIcon and frame.craftIcon:IsShown() or false,
 		frame = frame }
 end
 

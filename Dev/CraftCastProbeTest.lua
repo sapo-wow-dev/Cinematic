@@ -82,6 +82,103 @@ end
 local function Plain(v) return not (issecretvalue and issecretvalue(v)) end
 local function Show(v) if not Plain(v) then return "<secret>" end return tostring(v) end
 
+local function SpotRun(r, focus)
+	r:Verdict(ns.ShoulderCraftSpot ~= nil and ns.CraftVisionFollowsShoulder, "the row's spot is loaded (dev copy)")
+	if not ns.ShoulderCraftSpot then return end
+	r:Set("craftVision", true)
+	r:Set("craftVisionFocus", focus) -- (focus: the swing to the front; the shift stays there too, 2026-12-23)
+	r:Set("shoulderCam", true)
+	r:Set("shoulderCamFrames", true)
+	r:Set("shoulderCamFollowCraftVision", true)
+	-- (q6a0b: in Ironforge the Shoulder Cam's own Show in row paused it, the offset 0; its 5 s demo was over before the craft, q6ec1.
+	-- Always holds it on wherever you stand, as RangeHintTest's follow step does.)
+	r:Set("shoulderCamAlways", true)
+	-- (As RangeHintTest's follow step: Always counts only while the row has no rule, and nothing is written till its
+	-- notice is answered; q8116: the offset stayed 0 and the row off without these.)
+	if type(ns.db.frameRules) == "table" and ns.db.frameRules["shoulder:cam"] then
+		local rules = {}
+		for k, v in pairs(ns.db.frameRules) do rules[k] = v end
+		r:Log("Shoulder Cam's row rule lifted for the step: " .. tostring(rules["shoulder:cam"]))
+		rules["shoulder:cam"] = nil
+		r:Set("frameRules", rules)
+	end
+	r:Set("shoulderCamNoticed", true)
+	r:Set("outsideCineCameras", true)
+	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+	local giveUp = GetTime() + 8
+	r:WaitFor(nil, { handsOff = true, check = function()
+		return (math.abs(ns.ShoulderYouShift and ns.ShoulderYouShift() or 0) > 5 or GetTime() > giveUp) or nil
+	end })
+	r:Sleep(1.5)
+	r:Log(("the offset now: %s, the row follows: %s"):format(tostring(GetCVar("test_cameraOverShoulder")), tostring(ns.ShoulderCraftFollows())))
+	local function Mark(red)
+		local f = CreateFrame("Frame", nil, UIParent)
+		f:SetSize(12, 12)
+		f:SetFrameStrata("TOOLTIP")
+		f.tex = f:CreateTexture(nil, "OVERLAY")
+		f.tex:SetAllPoints()
+		f.tex:SetColorTexture(red and 1 or 0.2, red and 0.1 or 0.4, red and 0.1 or 1, 1)
+		f:Hide()
+		return f
+	end
+	local red, blue = Mark(true), Mark(false)
+	local first, last, followed, spotSeen, held, began, frontMax
+	local samples, nextAt = {}, 0
+	local watch = CreateFrame("Frame")
+	watch:SetScript("OnUpdate", function()
+		local st = ns.CraftVisionState()
+		if not (st.running and st.hx) then red:Hide() blue:Hide() return end
+		local cw, ch = ns.CoverSize()
+		local k, l = UIParent:GetWidth() / cw, UIParent:GetHeight() / ch
+		red:ClearAllPoints()
+		red:SetPoint("CENTER", UIParent, "BOTTOMLEFT", st.hx * k, st.hy * l)
+		red:Show()
+		blue:ClearAllPoints()
+		blue:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cw * 0.5 * k, ch * 0.57 * l)
+		blue:Show()
+		followed = followed or ns.ShoulderCraftFollows()
+		if not spotSeen then spotSeen = select(1, ns.ShoulderCraftSpot()) end
+		first = first or { x = st.hx - cw * 0.5, y = st.hy - ch * 0.57 }
+		last = { x = st.hx - cw * 0.5, y = st.hy - ch * 0.57 }
+		began = began or GetTime()
+		local t = GetTime() - began
+		frontMax = math.max(frontMax or 0, st.front or 0)
+		if focus and t >= nextAt and #samples < 14 then -- (every half second through the swing and the hold)
+			nextAt = nextAt + 0.5
+			local spot = ns.ShoulderCraftSpot()
+			samples[#samples + 1] = ("%.1fs front %.2f cvar %s you %+.0f spot %+.0f hands %+.0f"):format(t, st.front or 0, tostring(GetCVar("test_cameraOverShoulder")),
+				ns.ShoulderYouShift and ns.ShoulderYouShift() or 0, spot, last.x)
+		end
+		if focus and (st.front or 0) >= 0.95 and not held then held = { x = last.x, spot = (ns.ShoulderCraftSpot()) * cw / UIParent:GetWidth() } end
+	end)
+	-- (q5031: a cast start came at once but Craft Vision drew only from a later craft, so the step waits for Craft Vision itself.)
+	r:WaitFor("Craft one item (linen bandages is fine). Then wait for it to finish",
+		{ check = function() return ns.CraftVisionState().running or nil end })
+	if focus then -- (q7eac: the shots came with the camera behind; wait for the swing to reach the front)
+		local giveUpFront = GetTime() + 6
+		r:WaitFor(nil, { handsOff = true, check = function() return ((frontMax or 0) >= 0.95 or GetTime() > giveUpFront) or nil end })
+		r:Shot("over your shoulder, camera in front (blue: the usual place, red: where it draws)", { before = 0.3 })
+		r:Shot("over your shoulder, camera in front: a moment later", { before = 0.8 })
+	else
+		r:Shot("over your shoulder: early in the craft (blue: the usual place, red: where it draws)", { before = 0.25 })
+		r:Shot("over your shoulder: mid-craft", { before = 1.5 })
+	end
+	r:Sleep(12)
+	watch:SetScript("OnUpdate", nil)
+	red:Hide()
+	blue:Hide()
+	r:Log(("the spot: %+.0f across, %+.0f up (cover units) at the start, %+.0f, %+.0f at the end; the row's own spot %s"):format(
+		first and first.x or 0, first and first.y or 0, last and last.x or 0, last and last.y or 0, tostring(spotSeen)))
+	if focus then for _, line in ipairs(samples) do r:Log("front: " .. line) end end
+	r:Verdict(followed == true, "the row was on while the craft showed")
+	if focus then
+		r:Verdict((frontMax or 0) >= 0.95, "the camera reached the front during the craft: " .. ("%.2f"):format(frontMax or 0))
+		r:Verdict(held and math.abs(held.x) > 1 or false, "with the camera in front the hands are off the usual place: " .. (held and ("%+.0f"):format(held.x) or "never held"))
+		r:Verdict(held and math.abs(held.x - held.spot) < 2 or false, "and they sit at the row's spot in front: " .. (held and ("%+.0f vs %+.0f"):format(held.x, held.spot) or "-"))
+	end
+	r:Verdict(first and (math.abs(first.x) > 1 or math.abs(first.y) > 1) or false, "over your shoulder the hands moved off the usual place")
+end
+
 ns.TestKit.Define({
 	name = "craftcast",
 	key = "craftCastTest",
@@ -519,14 +616,15 @@ ns.TestKit.Define({
 			r:Verdict(start and start.recipe or false, "C_TradeSkillUI.GetRecipeInfo knows that id (a craft can be told from other casts)")
 			r:Verdict(has.UNIT_SPELLCAST_SUCCEEDED ~= nil or has.UNIT_SPELLCAST_STOP ~= nil, "an end event fires")
 		end },
-		-- (The recording mode: one real craft of anything plays the first step, named; the next craft would play the second.)
+		-- (The recording mode, /cine debug crafts: one real craft of anything plays the first look, named; the next craft would play the second.)
 		{ key = "record", title = "recording: a craft plays the next look", run = function(r)
 			r:Verdict(ns.CraftVisionRecord ~= nil, "the recording mode is loaded (dev copy)")
 			if not ns.CraftVisionRecord then return end
 			r:Set("craftVision", true)
-			local n = ns.CraftVisionRecord(true)
+			ns.HandleSlash("debug crafts") -- (the command a video is started with)
+			local n = ns.CraftVisionRecordState().n
 			local first = ThisClientsLooks()[1]
-			r:Verdict(n > 0 and ns.CraftVisionRecordState().on, "recording starts with " .. tostring(n) .. " steps")
+			r:Verdict(n == #ThisClientsLooks() and ns.CraftVisionRecordState().on, "/cine debug crafts arms one step per look: " .. tostring(n))
 			local seenLook, seenQ, seenText
 			local watch = CreateFrame("Frame")
 			watch:SetScript("OnUpdate", function()
@@ -540,83 +638,15 @@ ns.TestKit.Define({
 			watch:SetScript("OnUpdate", nil)
 			local st = ns.CraftVisionRecordState()
 			ns.CraftVisionRecord(false)
-			r:Verdict(seenLook == first and seenQ == 1, ("the craft played the first look at Common (%s, quality %s)"):format(tostring(seenLook), tostring(seenQ)))
+			r:Verdict(seenLook == first and seenQ == 4, ("the craft played the first look at Epic (%s, quality %s)"):format(tostring(seenLook), tostring(seenQ)))
 			r:Verdict(seenText and seenText:find("1 of " .. n, 1, true) and true or false, "its name was on the screen: " .. tostring(seenText))
 			r:Verdict(st.at == 2, "the finished craft moved on to step " .. tostring(st.at))
 			r:Verdict(not ns.CraftVisionRecordState().on and not ns.CraftVisionState().running, "stopping ends the recording")
 		end },
 		-- (The Follow HUD's Craft Vision row: the hands drawn round where you stand over your shoulder. A blue mark at the usual
 		-- place, a red one where Craft Vision draws now; shots behind you and from the front, to see how it sits on the player.)
-		{ key = "spot", title = "Craft Vision over your shoulder (the Follow HUD row)", run = function(r)
-			r:Verdict(ns.ShoulderCraftSpot ~= nil and ns.CraftVisionFollowsShoulder, "the row's spot is loaded (dev copy)")
-			if not ns.ShoulderCraftSpot then return end
-			r:Set("craftVision", true)
-			r:Set("craftVisionFocus", false) -- (the swing to the front turns the offset off: behind you is what the row is for)
-			r:Set("shoulderCam", true)
-			r:Set("shoulderCamFrames", true)
-			r:Set("shoulderCamFollowCraftVision", true)
-			-- (q6a0b: in Ironforge the Shoulder Cam's own Show in row paused it, the offset 0; its 5 s demo was over before the craft, q6ec1.
-			-- Always holds it on wherever you stand, as RangeHintTest's follow step does.)
-			r:Set("shoulderCamAlways", true)
-			-- (As RangeHintTest's follow step: Always counts only while the row has no rule, and nothing is written till its
-			-- notice is answered; q8116: the offset stayed 0 and the row off without these.)
-			if type(ns.db.frameRules) == "table" and ns.db.frameRules["shoulder:cam"] then
-				local rules = {}
-				for k, v in pairs(ns.db.frameRules) do rules[k] = v end
-				r:Log("Shoulder Cam's row rule lifted for the step: " .. tostring(rules["shoulder:cam"]))
-				rules["shoulder:cam"] = nil
-				r:Set("frameRules", rules)
-			end
-			r:Set("shoulderCamNoticed", true)
-			r:Set("outsideCineCameras", true)
-			if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
-			local giveUp = GetTime() + 8
-			r:WaitFor(nil, { handsOff = true, check = function()
-				return (math.abs(ns.ShoulderYouShift and ns.ShoulderYouShift() or 0) > 5 or GetTime() > giveUp) or nil
-			end })
-			r:Sleep(1.5)
-			r:Log(("the offset now: %s, the row follows: %s"):format(tostring(GetCVar("test_cameraOverShoulder")), tostring(ns.ShoulderCraftFollows())))
-			local function Mark(red)
-				local f = CreateFrame("Frame", nil, UIParent)
-				f:SetSize(12, 12)
-				f:SetFrameStrata("TOOLTIP")
-				f.tex = f:CreateTexture(nil, "OVERLAY")
-				f.tex:SetAllPoints()
-				f.tex:SetColorTexture(red and 1 or 0.2, red and 0.1 or 0.4, red and 0.1 or 1, 1)
-				f:Hide()
-				return f
-			end
-			local red, blue = Mark(true), Mark(false)
-			local first, last, followed, spotSeen
-			local watch = CreateFrame("Frame")
-			watch:SetScript("OnUpdate", function()
-				local st = ns.CraftVisionState()
-				if not (st.running and st.hx) then red:Hide() blue:Hide() return end
-				local cw, ch = ns.CoverSize()
-				local k, l = UIParent:GetWidth() / cw, UIParent:GetHeight() / ch
-				red:ClearAllPoints()
-				red:SetPoint("CENTER", UIParent, "BOTTOMLEFT", st.hx * k, st.hy * l)
-				red:Show()
-				blue:ClearAllPoints()
-				blue:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cw * 0.5 * k, ch * 0.57 * l)
-				blue:Show()
-				followed = followed or ns.ShoulderCraftFollows()
-				if not spotSeen then spotSeen = select(1, ns.ShoulderCraftSpot()) end
-				first = first or { x = st.hx - cw * 0.5, y = st.hy - ch * 0.57 }
-				last = { x = st.hx - cw * 0.5, y = st.hy - ch * 0.57 }
-			end)
-			r:WaitFor("Craft one item (linen bandages is fine). Then wait for it to finish",
-				{ events = { "TRADE_SKILL_CRAFT_BEGIN", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" } })
-			r:Shot("over your shoulder: early in the craft (blue: the usual place, red: where it draws)", { before = 0.25 })
-			r:Shot("over your shoulder: mid-craft", { before = 1.5 })
-			r:Sleep(12)
-			watch:SetScript("OnUpdate", nil)
-			red:Hide()
-			blue:Hide()
-			r:Log(("the spot: %+.0f across, %+.0f up (cover units) at the start, %+.0f, %+.0f at the end; the row's own spot %s"):format(
-				first and first.x or 0, first and first.y or 0, last and last.x or 0, last and last.y or 0, tostring(spotSeen)))
-			r:Verdict(followed == true, "the row was on while the craft showed")
-			r:Verdict(first and (math.abs(first.x) > 1 or math.abs(first.y) > 1) or false, "over your shoulder the hands moved off the usual place")
-		end },
+		{ key = "spot", title = "Craft Vision over your shoulder (the Follow HUD row)", run = function(r) SpotRun(r, false) end },
+		-- (The same with the swing to the front: the offset is the camera's sideways, so you stand on the same side from the front.)
+		{ key = "spotfront", title = "Craft Vision over your shoulder, camera in front", run = function(r) SpotRun(r, true) end },
 	},
 })

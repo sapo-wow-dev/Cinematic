@@ -507,6 +507,15 @@ local function HandleSlash(msg)
 		ns.SpecDebug()
 	elseif cmd == "debug" and arg == "rolls" and ns.RollDebug then
 		ns.RollDebug()
+	elseif cmd == "debug" and arg == "crafts" and ns.CraftVisionRecord then
+		-- (Dev: a video of every Craft Vision look. Armed; then each craft, linen bandages, plays the next, named on the screen.)
+		if ns.CraftVisionRecordState().on then
+			ns.CraftVisionRecord(false)
+			ns.Print("crafts demo off")
+		else
+			ns.db.craftVision = true
+			ns.Print(("crafts demo armed: %d looks, one per craft (again to stop)"):format(ns.CraftVisionRecord(true)))
+		end
 	elseif cmd == "debug" and arg == "fishing" and ns.FishingReelDebug then
 		ns.FishingReelDebug()
 	elseif cmd == "debug" and arg == "flybys" then

@@ -38,6 +38,30 @@
 
 - Result (qf8cf, 28/28 pass, 0 errors): a real Bolt of Linen Cloth craft had its item quality at the first frame (1, the made item's 1), so GetRecipeOutputItemData works at CRAFT_BEGIN on Forever (only a common item tried). But the quality shots at 3 and 5 showed the FINISH, not the base: an earlier demo's timer ended the next demo early (bug in CraftVisionDemo, mine, pre-existing, hidden before because each look ended with a 1.5 s sleep). Common mid-craft was fine: no extras.
 
+## Reevaluation before run 59
+- Broke: run 58 (q5031, 6/6 pass) again shot before the craft drew: the step's wait ended on a cast start at 22:37:16, but Craft Vision drew from a later craft (its samples began about 8 s after), so both shots show the profession window and no rings. What it did show, in the log: with the camera in front (front 1.00) the offset cvar eased from 1.85 to 0.93 and the row's spot, the live shift and the hands stayed equal to the unit (-168, then -192). A test miss (mine): the wait was on a cast event, not on Craft Vision drawing.
+- Built: the `spot` and `spotfront` steps wait for Craft Vision itself to be running (its state), not for a cast event, before anything is shot.
+- Unknown: whether the spot sits on the character with the camera in front, which only the shots show.
+- Covers: the `spotfront` step alone: the wait for Craft Vision to draw, the front share reaching 0.95, two shots at the front hold with the red mark at the drawn hands, and the verdicts that the front was reached and the hands sit at the row's spot.
+
+## Reevaluation before run 58
+- Broke: run 57 (q7eac, 8/8 pass) did not show the front view. Its mid-craft shot has the camera behind the character, the early shot came before the craft drew, and the "held" verdict was met at the shoulder spot whatever the camera did. What it did show: the offset cvar stayed 1.85 until about 4 s, and the row's spot, the live shift and the hands were equal to the unit throughout (-167; -192 once the camera put back). A test miss (mine): no check that the swing reached the front.
+- Built: Craft Vision's state now reports `front` (how far round the camera is); `spotfront` logs it per sample, waits for it to reach 0.95 (6 s limit) before its two shots, takes the held place only then, and has a verdict that the camera reached the front.
+- Unknown: whether the spot sits on the character with the camera in front; whether the swing runs with the Shoulder Cam on in the test's setup.
+- Covers: the `spotfront` step alone: the front share, the offset and the spot logged through the craft, two shots at the front hold with the red mark at the drawn hands, and verdicts that the front was reached and the hands sit at the row's spot there.
+
+## Reevaluation before run 57
+- Broke: nothing in run 56 (q0c51, 6/6). The user's shot of a real craft: the character stands left of center with the camera in front (the Focused Crafting swing) and the rings sit on the middle of the screen, off the character. Craft Vision zeroed the shoulder shift in front (`1 - front`); the step that passed (qb72f) had Focus off, so the front view was never run with the row on.
+- Built: the shift now applies in front too (the game's offset is the camera's sideways: same side from the front, from the code, not yet measured). New step `spotfront`: the `spot` step with Focus on, a log every 0.5 s through the swing (offset cvar, ShoulderYouShift, the row's spot, hands), shots at 0.6 s and 2 s, verdicts that the held hands sit off the usual place at the row's spot.
+- Unknown: whether the offset stays on during the swing or eases out; whether the spot sits on the character from the front (the scale at 4.2 yards).
+- Covers: the `spotfront` step: the offset and the spot logged through the swing and the front hold, two shots with the red mark at the drawn hands against the blue usual place, and verdicts on the hands' place at the hold.
+
+## Reevaluation before run 56
+- Broke: nothing; run 55 (qb72f) passed. The user asked for the recording mode as a command, not a page button, and one demo per profession instead of five qualities.
+- Built: `/cine debug crafts` arms it (again to stop); one step per look, all at Epic; the page's dev row is gone. The `record` step now starts it through the real command.
+- Unknown: whether the command is heard in game with the arming line shown; how the Epic label reads on screen.
+- Covers: the `record` step: the command arms one step for each look, a real craft plays the first look at Epic with its words on the screen, then the step moves on and stopping ends it.
+
 ## Reevaluation before run 55
 - Broke: run 54 (q8116, 1 pass / 2 fail): with `shoulderCamAlways` set the offset was still 0.000000 and the row off. Always counts only while the Shoulder Cam's row has no rule, and nothing is written till its notice is answered; the step did neither (RangeHintTest's follow step does both, and waits for a real slide).
 - Built: the step now lifts the row's rule for its run, answers the notice, sets outsideCineCameras, and waits up to 8 s for the body's slide to exceed 5 units before asking for the craft.

@@ -531,6 +531,16 @@ local function RunClient(client)
 	Craft() Step(0.5)
 	Check("shoulder: the row off leaves them where they were", State().hx == baseX and State().hy == baseY)
 	EndCraft()
+	-- (in front, the swing's camera: the game's offset is the camera's sideways, so you stand on the same side: the shift stays)
+	db.craftVisionFocus, follows, played, playing = true, true, {}, nil
+	Craft() Step(3)
+	Check("shoulder: with the camera in front the row still moves the hands by the spot",
+		State().hx and math.abs(State().hx - (baseX + spotX * cw / sw)) < 0.01, tostring(State().hx) .. " base " .. tostring(baseX))
+	EndCraft()
+	db.craftVisionFocus, follows = false, false
+	Craft() Step(3)
+	Check("shoulder: in front, the row off leaves them", State().hx == baseX)
+	EndCraft()
 	ns.ShoulderCraftFollows, ns.ShoulderCraftSpot = nil, nil
 	Check("shoulder: the Follow HUD's row is offered with Craft Vision loaded", ns.CraftVisionFollowsShoulder == true)
 	-- recording: every craft plays the next look at the next quality, named on the screen
@@ -538,27 +548,23 @@ local function RunClient(client)
 	local n = ns.CraftVisionRecord(true)
 	local looks = 0
 	for _, look in ipairs(ns.CRAFT_VISION_LOOKS) do if ns.CraftVisionHas(look) then looks = looks + 1 end end
-	Check("record: five qualities for each look this client has", n == looks * 5 and ns.CraftVisionRecordState().on, n .. "/" .. looks)
+	Check("record: one step for each look this client has", n == looks and ns.CraftVisionRecordState().on, n .. "/" .. looks)
 	Craft() Step(0.5)
-	Check("record: the first craft plays the first look at Common, named",
-		State().look == ns.CRAFT_VISION_LOOKS[1] and State().q == 1 and State().item and State().item.quality == 1
-		and (ns.CraftVisionRecordState().text or ""):find("Common") and ns.CraftVisionRecordState().text:find("1 of " .. n, 1, true),
+	Check("record: the first craft plays the first look at Epic, named",
+		State().look == ns.CRAFT_VISION_LOOKS[1] and State().q == 4 and State().item and State().item.quality == 4
+		and (ns.CraftVisionRecordState().text or ""):find("Epic") and ns.CraftVisionRecordState().text:find("1 of " .. n, 1, true),
 		tostring(State().look) .. " " .. tostring(ns.CraftVisionRecordState().text))
 	Cast("UNIT_SPELLCAST_STOP", 3275) -- (a cancel: the step repeats)
 	Step(3)
 	Craft() Step(0.5)
-	Check("record: a cancelled craft repeats its step", State().q == 1 and ns.CraftVisionRecordState().at == 1,
+	Check("record: a cancelled craft repeats its step", State().q == 4 and ns.CraftVisionRecordState().at == 1,
 		tostring(State().q) .. "/" .. tostring(ns.CraftVisionRecordState().at))
 	EndCraft()
 	Craft() Step(0.5)
-	Check("record: a finished craft moves to the next quality", State().q == 2 and ns.CraftVisionRecordState().at == 2, tostring(State().q))
-	EndCraft()
-	for _ = 1, 3 do Craft() Step(0.3) EndCraft() end
-	Craft() Step(0.5)
-	Check("record: after five qualities the next look", State().look == ns.CRAFT_VISION_LOOKS[2] and State().q == 1, tostring(State().look))
+	Check("record: a finished craft moves to the next look", State().look == ns.CRAFT_VISION_LOOKS[2] and ns.CraftVisionRecordState().at == 2, tostring(State().look))
 	EndCraft()
 	Check("record: the words go when the craft ends", ns.CraftVisionRecordState().text == nil)
-	for _ = 1, n - 6 do Craft() Step(0.1) EndCraft() end
+	for _ = 1, n - 2 do Craft() Step(0.1) EndCraft() end
 	Check("record: stops by itself after the last", not ns.CraftVisionRecordState().on, tostring(ns.CraftVisionRecordState().at))
 	Craft() Step(0.5)
 	Check("record: off, a real craft plays its own look", State().look == "alchemy", tostring(State().look))
