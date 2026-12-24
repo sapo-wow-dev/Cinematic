@@ -1120,7 +1120,7 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     },
     dont = "In any CHAT_MSG listener, ask issecretvalue(text) before comparing, find, lower or joining it; type() is no guard.",
     fix = "2026-12-16: DrunkLevel returns nil for a secret line and the recent-lines log writes (secret); the listener now registers only while the test runs (each step on, last step and putBack off), so it no longer reads every system line of every session. ShoulderCamTest's two CHAT_MSG_SAY watchers ask issecretvalue(guid) before guid == me. Tools/offline/drunksecretchat.lua",
-    seen = { "2026-12-16" },
+    seen = { "2026-12-16", "2026-12-23" },
     example = [[Interface/AddOns/CinematicDev/Dev/DrunkCamTest.lua:253: attempt to compare local 'msg' (a secret string value, while execution tainted by 'CinematicDev')
 [CinematicDev/Dev/DrunkCamTest.lua]:253: in function <CinematicDev/Dev/DrunkCamTest.lua:249>
 [CinematicDev/Dev/DrunkCamTest.lua]:272: in function <CinematicDev/Dev/DrunkCamTest.lua:269>]],
@@ -1895,7 +1895,7 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
     },
     dont = "Ask issecretvalue of any text read from a game frame before matching, indexing or joining it.",
     fix = "2026-12-16: the hook skips a secret text. Tools/offline/typedemotesecret.lua 4 (fails on the old code)",
-    seen = { "2026-12-16" },
+    seen = { "2026-12-16", "2026-12-23" },
     example = [[ERROR: Interface/AddOns/Cinematic/Camera/Camera.lua:1658: attempt to index a secret string value (execution tainted by 'Cinematic')]],
     source = "a player log, v2.1.59, Forever, 2026-12-16 10:09:45 (bug B72)",
   },
