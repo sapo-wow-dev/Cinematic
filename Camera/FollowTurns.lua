@@ -9,8 +9,8 @@
 --   walkGlideDelay) and their rows on the Cameras page decide them, and this tab
 --   has no say there. While one of them (or any other camera of ours) has the
 --   view, this feature stays out.
---   The tab (ships off): its switch; a picture of the view; one Show in row (Always
---   unticked, no rule); Glide back: Wait in seconds (0 = glides at once) and Speed in
+--   The tab (ships off, nothing runs till its switch is turned on): its switch; a picture of the view; one Show in
+--   row (Always ticked, no rule); Glide back: Wait in seconds (0 = glides at once) and Speed in
 --   degrees per second, a Quicker after a big turn switch (off), Quicker while
 --   steering a lot (on); the Recenter key. Mock: Tools/follow-turns-apple-mock.html.
 -- Cost: ns.FollowAnywhereOn runs only while a turn key is down or the view is
@@ -27,7 +27,7 @@ ns.FOLLOW_TURNS_ROW = "camera:followanywhere"
 
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS[TAB_KEY] = false        -- (the tab ships off: the user, 2026-12-24; its switch turns it on)
-DEFAULTS.followAnyAlways = false -- ...its Show in row's Always (off, and no rule: it ships off)
+DEFAULTS.followAnyAlways = true  -- ...its Show in row's Always (ticked: the tab ships off, so a tab turned on follows; the user, 2026-12-24)
 DEFAULTS.followAnyWait = 0       -- ...seconds the view holds after you stop turning (0 = glides at once)
 DEFAULTS.followAnySpeed = 40     -- ...degrees per second the glide moves at most
 DEFAULTS.followAnyCorners = false -- ...quicker the bigger the turn

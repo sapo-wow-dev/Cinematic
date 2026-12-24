@@ -26,11 +26,11 @@ local db = ns.db
 db.profileChosen, db.offUntilPicked, db.cameraModes = true, nil, true
 local ROW, TAB = ns.FOLLOW_TURNS_ROW, ns.FOLLOW_TURNS_TAB_KEY
 
--- Defaults: it ships off, with the steering tick on.
-Check("defaults: tab off, Always off, Wait 0 s, Speed 40 deg/s, corners off, steering on", ns.DEFAULTS[TAB] == false
-	and ns.DEFAULTS.followAnyAlways == false and ns.DEFAULTS.followAnyWait == 0 and ns.DEFAULTS.followAnySpeed == 40
+-- Defaults: the tab ships off (so nothing runs for anyone), Always ticked for when it is turned on, steering tick on.
+Check("defaults: tab off, Always on, Wait 0 s, Speed 40 deg/s, corners off, steering on", ns.DEFAULTS[TAB] == false
+	and ns.DEFAULTS.followAnyAlways == true and ns.DEFAULTS.followAnyWait == 0 and ns.DEFAULTS.followAnySpeed == 40
 	and ns.DEFAULTS.followAnyCorners == false and ns.DEFAULTS.followAnySteer == true)
-Check("its row has no rule to start (it ships off)", ns.RULE_DEFAULTS[ROW] == nil, ns.RULE_DEFAULTS[ROW])
+Check("its row has no rule to start (Always only)", ns.RULE_DEFAULTS[ROW] == nil, ns.RULE_DEFAULTS[ROW])
 Check("Always is the row's own setting", ns.CINE_SHOW_SETTING[ROW] == "followAnyAlways")
 Check("the toc lists the file", io.open("Cinematic.toc"):read("*a"):find("Camera\\FollowTurns.lua", 1, true) ~= nil)
 Check("no key: no binding, no toggle function, no name", io.open("Bindings.xml"):read("*a"):find(

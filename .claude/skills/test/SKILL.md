@@ -55,6 +55,9 @@ Q2 yes -> build the bar on the curve; then need: Q5. Q2 no -> way B (...); then 
    the memory notes, the per-feature ledgers, the Dev/ test headers, the plans
    and the commit subjects. `--only rules,logs` narrows it.
 
+   **So does every game call a camera plan stands on** (`known.py ResetView SetView CenterCamera`): the Follow Turns Recenter key was
+   built on the game's follow swing, which `forever.camera.follow-standing-noop` already said does nothing standing still;
+   it cost runs 6 to 12 (2026-12-23, Tools/tests/postmortems/2026-12-24-follow-turns-troubleshooting.md).
    **Every event name a new probe registers goes through known.py too**
    (`known.py MINIMAP_PING`): a probe that registered MINIMAP_PING on a
    frame errored on Forever and wasted a run (2026-12-23, qef49), though the
