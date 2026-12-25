@@ -9377,6 +9377,38 @@ STEPS[#STEPS + 1] = function()
 	ns.db.serviceKindsOldV1 = true
 end
 
+-- Far names two thirds of the near size on both clients (the user, 2026-12-25: "Both clients, far names
+-- at two thirds"). Saves hold the old start, 0.8, whether picked or not, so everyone on it moves along;
+-- 0.9, 0.65 and 1 were only ever picked, and stay. On retail it was saved but never used. The live
+-- settings, saved profiles, reset points and backups; a shared code that names 0.8 is a pick.
+-- Cost: once ever, one key per saved copy.
+-- (db: the saved settings; Tools/offline/farnamesmove.lua hands in pretend ones.)
+function ns.FarNamesMove(db)
+	local function Move(settings)
+		if type(settings) == "table" and settings.plateNameFarStep == 0.8 then settings.plateNameFarStep = 0.67 end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do
+			Move(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Move(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.farNamesTwoThirdsV1 then return end
+	if not ns.newInstall then ns.FarNamesMove(ns.db) end
+	ns.db.farNamesTwoThirdsV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

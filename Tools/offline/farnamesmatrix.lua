@@ -78,11 +78,13 @@ Matrix.Run({
 	-- (Since 2026-11-23: the game's plates held ONE size in CineMode (its
 	-- step went by the camera, so zooming moved it); Far names is our own step
 	-- from you now, PlateParts. Yours everywhere else.)
+	-- (Since 2026-12-25 2% smaller at the far end, evenly from the camera on: how each name's distance is
+	-- read. Retail too, yours being at one size there: a far size on both clients, the user's OK.)
 	pins = {
 		{ "", "min=1 max=1 maxDist=10 minDist=10 held=false" },
-		{ "client=forever cine=on style=on plates=on place=outside fight=no", "min=1 max=1 maxDist=10 minDist=10 held=true" },
+		{ "cine=on style=on plates=on place=outside fight=no", "min=0.98 max=1 maxDist=0 minDist=0 held=true" },
 		-- (The Nameplates page off too since 2026-12-12: names show on their own
 		-- there, ns.NamesAlone; fix card Tools/audits/2026-12-12-names-without-nameplates.md.)
-		{ "client=forever cine=on style=on plates=off place=outside fight=no", "min=1 max=1 maxDist=10 minDist=10 held=true" },
+		{ "cine=on style=on plates=off place=outside fight=no", "min=0.98 max=1 maxDist=0 minDist=0 held=true" },
 	},
 })

@@ -677,13 +677,15 @@ STEPS_LINE = re.compile(r"start: /cine debug (\S+)[^,]*, [\d-]+, (\d+) of (\d+) 
 def stale_note(lines, steps_on_disk):
     """A line when the run's start line counts fewer steps than the test file has now: the game ran the code of an
     older /reload (q949f and qd71c, 2026-12-23, ran a test with 1 step while the file had 2: two wasted runs). None
-    when it matches. lines: the run's copied log; steps_on_disk: {test name: step count} from scan()."""
+    when it matches. lines: the run's copied log; steps_on_disk: {test name: step count, or (fewest, most)
+    where some clients leave steps out: qab18's retail-only step read as STALE on Forever} from scan()."""
     for line in lines:
         m = STEPS_LINE.search(line)
         if m:
             name, total = m.group(1), int(m.group(3))
             now = steps_on_disk.get(name)
-            if now is not None and now != total:
+            low, now = now if isinstance(now, tuple) else (now, now)
+            if now is not None and not low <= total <= now:
                 return ("STALE: the run loaded %s with %d step(s) but the file has %d now: it ran the code of an older "
                         "/reload. Not a result for the change: /reload, then Run all, and queue again (--why setup)"
                         % (name, total, now))
@@ -696,7 +698,8 @@ def run_stale(qid, client, log_key):
     for c, path in savedlogs.saved_files():
         if c == client:
             lines = savedlogs.log_tables(path).get(log_key, [])
-            counts = {n: len(c.get("steps") or []) for n, c in scan().items() if c.get("steps") is not None}
+            counts = {n: (sum(not s.get("maybe") for s in c["steps"]), len(c["steps"])) for n, c in scan().items()
+                      if c.get("steps") is not None}
             note = stale_note(lines, counts)
             if note:
                 print(note)

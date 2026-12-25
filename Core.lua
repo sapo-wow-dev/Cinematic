@@ -1629,7 +1629,7 @@ DEFAULTS.plateNameFriends = "inherit" -- friendly players: "blue" (as over heads
 DEFAULTS.plateNameOutline = "inherit" -- 0 none, 1 thin, 2 thick
 DEFAULTS.plateNameSize = "inherit" -- times the game's (retail)
 DEFAULTS.plateNameAlpha = "inherit"
-DEFAULTS.plateNameY = 0 -- up from where the game puts it (retail)
+DEFAULTS.plateNameY = 0 -- up from the plate's bottom edge, where the game's own names stand (retail)
 DEFAULTS.plateNameFixedSize = true -- one size at any distance (retail: Forever's plates don't scale)
 DEFAULTS.plateNameHideDelay = 1.5 -- seconds a plate stays dimmed (out of sight) before its name hides
 DEFAULTS.plateNameFadeTime = 0.4 -- seconds a name takes to fade out or in as its unit leaves or comes into sight
@@ -1652,10 +1652,11 @@ DEFAULTS.plateNameSizeBy = "fixed"
 -- that migration and for old saves. Before: "flat": every name that many letter pixels high at any zoom or distance, times its row's
 -- Size, inside Min and Max size; Fixed's Raise. 2026-12-17, the user's ask. Read only with Flat.)
 DEFAULTS.plateNameFlatPx = 16
--- Forever: Far names smaller's one step past ~40 yards from the camera
--- (Effects.lua FAR_NAME_CVARS' nameplateMinScale): 1 = no step; 0.9, 0.8
--- (since 2026-11-23, fix card 2026-11-23-far-names-step) or 0.65 (before).
-DEFAULTS.plateNameFarStep = 0.8
+-- Far names' size, of the near one, past ~18 yards from the camera (1: the same;
+-- PlateParts' plateSightNear.out). Two thirds, on retail too, since 2026-12-25
+-- (before: 0.8, WoW Forever only, past 28 yards from you; Migrations.lua's
+-- farNamesTwoThirdsV1 takes those who had it along).
+DEFAULTS.plateNameFarStep = 0.67
 DEFAULTS.plateNameShadow = "inherit" -- (the game's: off, it barely shows)
 DEFAULTS.plateNameShadowX = 1
 DEFAULTS.plateNameShadowY = -1

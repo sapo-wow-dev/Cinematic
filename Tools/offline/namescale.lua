@@ -399,6 +399,7 @@ if Update and ns.plateSightNear and ns.plateSightNear.Decide then
 	ns.db.plateNameSizeBy = "zoom"
 	-- /cine why's lines on a name: its size, what Size by did, and the floor.
 	if ns.PlateNameWhyLines then
+		ns.db.plateNameFarStep = 0.65 -- (at 1 there is no far size to name)
 		local lines = ns.PlateNameWhyLines(outText)
 		local joined = table.concat(lines, " | ")
 		Check(#lines >= 3 and joined:find("Size by Zoom", 1, true) and joined:find("smallest a name goes", 1, true)
@@ -417,7 +418,7 @@ if Update and ns.plateSightNear and ns.plateSightNear.Decide then
 end
 
 -- Plates one size (since 2026-11-23): while wanted, the game's plates held at
--- min = max = 1 whatever Far names says (our step is our own); yours back
+-- one size (2% off at the far end, 2026-12-25) whatever Far names says (our step is our own); yours back
 -- when let go; the old set's leftover distances 41 / 5 put back to the
 -- game's defaults once.
 do
@@ -438,16 +439,18 @@ do
 	ns.db.farNamesLeftoversV1, ns.db.farNamesLeftoversV2 = true, nil
 	ns.db.savedCVars = { nameplateMaxScaleDistance = "41" }
 	ns.plates.FarStepChanged()
-	Check(cvars.nameplateMaxScaleDistance == "10" and cvars.nameplateMinScaleDistance == "10" and ns.db.farNamesLeftoversV2
+	-- (Saved as yours: the set holds both distances itself since 2026-12-25.)
+	Check(ns.db.savedCVars.nameplateMinScaleDistance == "10" and ns.db.farNamesLeftoversV2
 		and ns.db.savedCVars.nameplateMaxScaleDistance == "10",
-		("the old set's leftovers 41 / 5 put back to the game's 10 / 10 (%s / %s, saved %s), V1 run or not"):format(
-		cvars.nameplateMaxScaleDistance, cvars.nameplateMinScaleDistance, tostring(ns.db.savedCVars.nameplateMaxScaleDistance)))
-	Check(cvars.nameplateMinScale == "1" and cvars.nameplateMaxScale == "1" and far.active,
+		("the old set's leftovers 41 / 5 put back to the game's 10 / 10 (saved %s / %s), V1 run or not"):format(
+		tostring(ns.db.savedCVars.nameplateMaxScaleDistance), tostring(ns.db.savedCVars.nameplateMinScaleDistance)))
+	Check(cvars.nameplateMinScale == "0.98" and cvars.nameplateMaxScale == "1" and cvars.nameplateMaxScaleDistance == "0"
+		and cvars.nameplateMinScaleDistance == "0" and far.active,
 		"wanted: plates held one size (min " .. cvars.nameplateMinScale .. ", max " .. cvars.nameplateMaxScale .. ")")
 	for _, step in ipairs({ 1, 0.9, 0.65 }) do
 		ns.db.plateNameFarStep = step
 		ns.plates.FarStepChanged()
-		Check(cvars.nameplateMinScale == "1" and far.active, ("Far names %s: plates still one size (%s)"):format(step,
+		Check(cvars.nameplateMinScale == "0.98" and far.active,("Far names %s: plates still one size (%s)"):format(step,
 			cvars.nameplateMinScale))
 	end
 	wanted = false
@@ -459,7 +462,7 @@ do
 	ns.plates.FarStepChanged()
 	Check(cvars.nameplateMaxScaleDistance == "41", "the leftovers cleanup runs once only (a later 41 is yours)")
 	ns.db.plateNameFarStep = 0.3
-	Check(ns.plates.FarStep() == 0.8, "a value out of range reads as 0.8")
+	Check(ns.plates.FarStep() == 0.67, "a value out of range reads as 0.67")
 	ns.db.plateNameFarStep, ns.db.farNamesLeftoversV1, ns.db.farNamesLeftoversV2 = nil, nil, nil
 	ns.plates.FarWanted = oldWanted
 	GetCVar, SetCVar, C_CVar, GetCVarDefault = oldGet, oldSet, oldCSet, oldDefault

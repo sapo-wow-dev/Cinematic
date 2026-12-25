@@ -554,9 +554,6 @@ local texts = {}
 -- a plate's removal finds it here, not by a walk of every text. (Its claim
 -- checked there: text.plate still that plate.)
 ns.plateTextOf = setmetatable({}, { __mode = "k" })
--- [unit frame] = a copy of our text in its last band's look, fading out
--- while the text fades in at the new one (see swaps).
-local ghosts = {}
 
 -- Marked plates' colors (the Target Indicator page's Also color column: see
 -- TintTarget, below), [unit frame] = how far it's in (level, the rows'),
@@ -905,7 +902,6 @@ end
 -- measured at UI scale REF_SCALE, kept the same on screen at any other (the
 -- game's names don't follow the UI scale, plates do: run 3). Not on retail,
 -- whose plates scale with distance themselves.
--- (swaps and the ghosts are left from the old bands, unused: no swap starts.)
 local FAR_USED = not ns.isRetail
 local FAR_CHECK, FAR_SWAP = 0.25, 0.6 -- seconds
 -- (8, the user 2026-11-23: at 16, the game's own size there, names felt "a
@@ -924,7 +920,7 @@ local bandOf = {} -- (unused: left from the old bands, no band is set)
 -- 0.76, 10-30% smaller than v2.1.27's at those zooms: the user, "the default
 -- too small".)
 ns.PLATE_NAME_REACH = { PAD = 3.4, SIZE_CLOSE = 8, REF_SCALE = 0.64, PIXEL_HOLD = 0.35, FIXED_ZOOM = 4, FLOOR = 0.5, SIZE_HOLD = 0.3 }
-local swaps = {} -- [plate] = { started = time, to = band }
+local swaps = {} -- [plate] = when its name began fading out to come back at its other size (near.Turn)
 local zoom = 0 -- the camera's distance from you, this frame
 
 -- Out of sight, gone: the game's names over heads hide behind walls, a
@@ -967,18 +963,79 @@ local SIGHT_CLEAR = 0.2 -- seconds (the fade itself: the page's Fade time)
 -- titles showing through a whole building were worse (the user, 2026-11-23).
 -- far: [plate] = true while faded that way (for /cine debug npcnames).
 ns.plateSightNear = { is = {}, at = {}, left = {}, back = {}, service = {}, far = {}, RETURN = 1.5, pruneAt = 0 }
--- Far names (the Name Style page, 2026-11-23: the user's "from your
--- character"): past 28 yards from YOU (the same check as near) a name is a
--- step smaller, ns.plates.FarStep (1: no step). Not the game's plate step,
--- which goes by the camera, so zooming moved it (/cine debug zoomstep).
--- out: [plate] = true past 28 yards, false within (nil: not known yet: taken
--- at once); outAt: [plate] = since when a change has been seen, applied after
--- OUT_HOLD (a unit walking on the line doesn't flip). Out of fights only:
--- in a fight the check can't be read and a name keeps its size.
-ns.plateSightNear.out, ns.plateSightNear.outAt, ns.plateSightNear.OUT_HOLD = {}, {}, 1
+-- Far names (the Name Style page): past FAR_AT yards from the CAMERA a name is
+-- a step smaller, ns.plates.FarStep (1: no step), about where the game's own
+-- names, which shrink with that distance, get that small (retail run q5dc4,
+-- 2026-12-25; the user: "a system more like the default game"). It fades out at
+-- one size and in at the other, never sized in view (near.Turn). Till then a
+-- step at 28 yards from YOU, in view, WoW Forever only.
+-- The distance is read off the plate's own scale (near.FarLines, near.Far).
+-- out: [plate] = true far, false near (nil: not known yet: taken at once);
+-- outAt: [plate] = since when a change has been seen, applied after OUT_HOLD (a
+-- unit walking on the line doesn't flip); turn: [plate] = the out it takes once
+-- its name has faded out. Out of fights only: in a fight a name keeps its size.
+-- (OUT_HOLD 1 till 2026-12-25: at a run that came 7 yards late; FAR_SLACK keeps it still now.)
+ns.plateSightNear.out, ns.plateSightNear.outAt, ns.plateSightNear.OUT_HOLD = {}, {}, ns.isClassicEra and 1 or 0.5
+ns.plateSightNear.turn = {}
+-- (A new plate grows to its scale on retail, and passes far's on the way: a chest 12
+-- yards off came up small, then faded to its size, q1ddc 2026-12-25. So a first reading
+-- counts once two of them, SETTLE seconds apart, agree. seen: [plate] = the scale last
+-- read; since: when first asked, its name kept hidden till then, SETTLE_MAX at most.
+-- leftOut: [unit id] = out, for a plate back within RETURN.)
+ns.plateSightNear.seen, ns.plateSightNear.since, ns.plateSightNear.leftOut = {}, {}, {}
+ns.plateSightNear.SETTLE, ns.plateSightNear.SETTLE_MAX = 0.05, 0.8
+ns.plateSightNear.FAR_AT, ns.plateSightNear.FAR_SLACK = 18, 2 -- yards, and as far either side to change it
+-- The plate scales (the UI's taken out) FAR_AT is at, out and back, from the
+-- game's settings now: a plate's scale falls evenly from MaxScale, MaxScaleDistance
+-- yards from the camera, to MinScale, MinScaleDistance short of the farthest
+-- (rules forever / retail.plate.scale-gives-camera-distance). Yours and another
+-- addon's are read the same way. None (nil): plates held at one size, no distance.
+-- Farthest: ~46 yards on Forever; retail nameplateMaxDistance and ~3 (62-64 at 60).
+-- Cost: five settings read every FAR_CHECK, for all plates together.
+function ns.plateSightNear.FarLines()
+	local near = ns.plateSightNear
+	near.farOut, near.farBack = nil, nil
+	if not ns.PLATE_NAME_ON_EDGE then return end -- (Classic Era: by the 28 yard check, as before)
+	local low, high = tonumber(GetCVar("nameplateMinScale")), tonumber(GetCVar("nameplateMaxScale"))
+	near.oneSize = low and high and low >= 0.97 and high <= 1.001 or false
+	if not (low and high) or high - low < 0.01 then return end
+	local from = tonumber(GetCVar("nameplateMaxScaleDistance")) or 0
+	local to = (ns.isRetail and (tonumber(GetCVar("nameplateMaxDistance")) or 60) + 3 or 46)
+		- (tonumber(GetCVar("nameplateMinScaleDistance")) or 0)
+	-- (All of the slack inside the part that falls, or the line can't be told.)
+	if from > near.FAR_AT - near.FAR_SLACK or to < near.FAR_AT + near.FAR_SLACK then return end
+	local per = (high - low) / (to - from)
+	near.farLow, near.farHigh = low - 0.002, high + 0.002
+	near.farOut = high - per * (near.FAR_AT + near.FAR_SLACK - from)
+	near.farBack = high - per * (near.FAR_AT - near.FAR_SLACK - from)
+	near.settle = per * 4 -- (4 yards: more than a camera or a run moves in SETTLE)
+end
+-- Whether a plate is far now: true, false, or nil when it can't be told (your
+-- target's plate, which the game never shrinks; one still scaling in). was: its
+-- answer so far, kept between the two lines. One scale read, no garbage.
+function ns.plateSightNear.Far(plate, was, ui)
+	local near = ns.plateSightNear
+	if not near.farOut then return nil end
+	local ok, scale = pcall(plate.GetScale, plate)
+	if not (ok and Known(scale) and type(scale) == "number" and Known(ui) and ui > 0) then return nil end
+	scale = scale / ui
+	if scale < near.farLow or scale > near.farHigh then
+		near.seen[plate] = nil
+		return nil
+	end
+	if was == nil then
+		local before = near.seen[plate]
+		near.seen[plate] = scale
+		if not before or math.abs(scale - before) > near.settle then return nil end
+	end
+	if scale < near.farOut then return true end
+	if scale > near.farBack then return false end
+	if was == nil then return scale < (near.farOut + near.farBack) / 2 end
+	return was
+end
 ns.plateSightNear.FADES = { "nameplateMinAlpha", "nameplateMaxAlpha", "nameplateNotSelectedAlpha",
 	"nameplateSelectedAlpha" }
--- A reading (out: past 28 yards) for a plate at now: the first taken at
+-- A reading (out: far) for a plate at now: the first taken at
 -- once, a change once it has held OUT_HOLD. True when a known one changed
 -- (its name to size again). (Tools/offline/namescale.lua.)
 function ns.plateSightNear.Decide(plate, out, now)
@@ -1065,25 +1122,13 @@ end
 
 ns.PlateNameSizeAt = Look -- (for /cine debug namescale, NameScaleTest.lua)
 
--- How far a plate's name is through swapping to its new look: 0 to 1 (1:
--- none under way).
-local function SwapFade(plate)
-	local swap = swaps[plate]
-	if not swap then
-		return 1
-	end
-	return math.min(1, (GetTime() - swap.started) / FAR_SWAP)
-end
-
--- How much shows of the new look (in) and the old (out) that far through:
--- the old fading out over the first half, the new in over the second, with
--- only a sliver of overlap (two sizes over each other read as a double image).
-local SWAP_OVERLAP = 0.1
-local function SwapShares(t)
-	local half = (1 + SWAP_OVERLAP) / 2
-	local out = math.max(0, 1 - t / half)
-	local into = math.min(1, math.max(0, (t - (1 - half)) / half))
-	return into, out
+-- How much of a plate's name shows while it goes to its other size: out over
+-- the first half of FAR_SWAP, in over the second (1: not on its way). Never quite
+-- 0, so the name stays ours: nothing of the game's comes up for that frame.
+local function SwapShare(plate)
+	local started = swaps[plate]
+	if not started then return 1 end
+	return math.min(1, math.max(0.01, math.abs(1 - 2 * (GetTime() - started) / FAR_SWAP)))
 end
 
 local function UnitOf(plate)
@@ -1249,19 +1294,20 @@ local function DressShown(text, alpha, lineAlpha)
 	end
 end
 
--- Our name in its place, y up. WoW Forever: from the plate's bottom edge, the
--- point the game holds a plate over its unit's head by and its own names stand
--- on, whatever the plate's size and style (rule forever.plate.pinned-by-bottom).
+-- Our name in its place, y up. WoW Forever and retail: from the plate's bottom edge,
+-- the point the game holds a plate over its unit's head by and its own names stand
+-- on, whatever the plate's size and style (rules forever / retail.plate.pinned-by-bottom).
 -- Till 2026-12-25 it hung a fixed drop under the game's plate name, right for
 -- Large Thin plates only: on the unit's face at the game's own Small. (The unit
 -- frame is all of its plate, and the text's own parent, so it's never another
 -- plate's.) text.rise: a title or guild under it (PlateGuild.lua), which has
 -- the edge then; a number, not an anchor to that line, so the two can't hang on
--- each other. Elsewhere: from the game's name, as it was.
+-- each other. Classic Era: from the game's name, as it was.
 -- Cost: one anchor set, only as the name is sized anew or its rise changes.
+ns.PLATE_NAME_ON_EDGE = ns.isForever or ns.isRetail or false
 function ns.PlacePlateName(text, name, y)
 	text:ClearAllPoints()
-	if ns.isForever then
+	if ns.PLATE_NAME_ON_EDGE then
 		text:SetPoint("BOTTOM", text:GetParent(), "BOTTOM", 0, y + (text.rise or 0))
 	else
 		text:SetPoint("BOTTOM", name, "BOTTOM", 0, y)
@@ -1277,7 +1323,6 @@ end
 
 -- Returns true when its font was set anew (its size can have changed).
 local function DrawName(text, name, unit)
-	-- (Only the main text gets a fill, not a swap's ghost copy.)
 	local filled = Fill.On() and texts[text:GetParent()] == text
 	-- (The name's row on Name Style: your target's, a group member's...)
 	local row = ns.NameRowOf(text:GetParent(), unit)
@@ -1486,7 +1531,8 @@ function ns.plateNameCounter.Wanted(text)
 	local parent = text:GetParent()
 	local okPlate, plateScale = pcall(parent.GetEffectiveScale, parent)
 	local ui = UIParent:GetEffectiveScale()
-	return okPlate and Known(plateScale) and Known(ui) and ui > 0 and plateScale >= ui * 0.999 or false
+	-- (0.97: a far plate is up to 2% smaller, how its distance is read. Effects.lua's FAR_NAME_CVARS.)
+	return okPlate and Known(plateScale) and Known(ui) and ui > 0 and plateScale >= ui * 0.97 or false
 end
 -- Sets it on the text, its health fill's copy and its title line. True when
 -- it changed.
@@ -1582,7 +1628,7 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 	local size, y = Look(nil, smooth, what, trace)
 	if ns.plateNameSizeTest then size = ns.plateNameSizeTest(text, smooth) or size end
 	if trace then trace.sizeLook = size end
-	-- (Far names: past 28 yards from you, a step smaller. See plateSightNear.out.)
+	-- (Far names: far from the camera, a step smaller. See plateSightNear.out.)
 	local out = what and what.out
 	if out == nil then out = text.plate and ns.plateSightNear.out[text.plate] end
 	-- Exact pixels (Size by "flat", 2026-12-18): the letters are the row's Size in pixels (its rowMul x 20),
@@ -1590,19 +1636,21 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 	-- the page). Not before the first pixel measure: Fixed's size till then (the first frames of a plate).
 	local per0 = text.pxPer
 	local flat = FAR_USED and (what and what.sizeBy or Style("plateNameSizeBy")) == "flat" and per0 and per0 > 0
-	local step = not flat and out and (what and what.farStep or ns.plates and ns.plates.FarStep and ns.plates.FarStep())
+	-- (Retail with Grow with nameplates on: the plates shrink them already.)
+	local stepped = FAR_USED or Style("plateNameFixedSize")
+	local step = stepped and not flat and out and (what and what.farStep or ns.plates and ns.plates.FarStep and ns.plates.FarStep())
 	if trace then trace.flat = flat and true or false end
 	if flat then
 		local px = ns.NAME_PX_BASE or 20 -- (the row's Size is its pixels over this: rowMul)
 		size = px * (text.rowMul or 1) / per0
 		if trace then trace.flatPx = size * per0 end
 	end
-	if FAR_USED and step then
+	if step then
 		-- (Not under the floor Look holds: the step on a name near it made 0.4
 		-- and 0.33, the user, 2026-12-15, names too small.)
 		size = math.max(size * step, ns.PLATE_NAME_REACH.FLOOR)
 	end
-	if trace then trace.farOut, trace.farStep, trace.sizeFar = out and FAR_USED and not flat or false, step, size end
+	if trace then trace.farOut, trace.farStep, trace.sizeFar = out and stepped and not flat or false, step, size end
 	-- On screen too (the user, 2026-12-15, a player's names "really tiny" until
 	-- targeted: an untargeted plate the game scales down, our name on it): the
 	-- size times how much smaller than the UI's scale the name is drawn at
@@ -1728,7 +1776,7 @@ function ns.NameSizeLine(measure)
 	local now = ns.NameSizeNow(measure)
 	if not now then return L["Names show their size here once a nameplate is on screen."] end
 	if now.exact then return L["Names are %d px high at any zoom or distance."]:format(now.exact) end
-	local line = now.far ~= now.near and L["Names are %d px high near, %d px past 28 yd."]:format(now.near, now.far)
+	local line = now.far ~= now.near and L["Names are %d px high near, %d px far away."]:format(now.near, now.far)
 		or L["Names are %d px high."]:format(now.near)
 	if now.held == "max" then
 		line = line .. " " .. L["Max size holds them (they would be %d px)."]:format(now.raw)
@@ -1758,8 +1806,15 @@ function ns.PlateNameWhyLines(text)
 		and not (text.minPx and text.minPx >= text.maxPx) then
 		out[#out + 1] = L["Held at %d pixels: your Max size"]:format(text.maxPx)
 	end
+	-- (Its Far names step: where it applies at all.)
+	if text.plate and ns.plateSightNear.out[text.plate] and ns.plates and ns.plates.FarStep and ns.plates.FarStep() < 1
+		and (not FAR_USED and Style("plateNameFixedSize") or FAR_USED and Style("plateNameSizeBy") ~= "flat") then
+		out[#out + 1] = L["Far names: far from the camera, %d%% of its near size"]:format(ns.plates.FarStep() * 100 + 0.5)
+	end
 	if not FAR_USED then
-		out[#out + 1] = L["The game's own nameplates set its size (not WoW Forever)"]
+		if not Style("plateNameFixedSize") then
+			out[#out + 1] = L["The game's own nameplates set its size (not WoW Forever)"]
+		end
 		return out
 	end
 	if Style("plateNameSizeBy") == "flat" then
@@ -1773,9 +1828,6 @@ function ns.PlateNameWhyLines(text)
 	if Known(ui) and ui > 0 then
 		out[#out + 1] = L["Your UI scale is %.2f: names are %.2f times the size at 0.64"]:format(ui,
 			ns.PLATE_NAME_REACH.REF_SCALE / ui)
-	end
-	if text.plate and ns.plateSightNear.out[text.plate] and ns.plates and ns.plates.FarStep then
-		out[#out + 1] = L["Far names: more than 28 yards from you, %.2f of near"]:format(ns.plates.FarStep())
 	end
 	if text.rowMul and math.abs(text.rowMul - 1) > 0.01 then
 		out[#out + 1] = L["Its row's Size and Look size make it %.2f times"]:format(text.rowMul)
@@ -1794,7 +1846,19 @@ function ns.PlateNamePxPer(text)
 	local base = text.pxBase
 	if not base then return end
 	local _, screenHigh = GetPhysicalScreenSize()
-	local ok, effective = pcall(text.GetEffectiveScale, text)
+	local ok, effective
+	if ns.isRetail and Style("plateNameFixedSize") then
+		-- (One size: DrawName puts it at the UI's scale right after this. Measured on a plate still growing in it
+		-- read half as high, and Min size drew a far name bigger for its first frame: q74fa, 2026-12-25.)
+		ok, effective = true, UIParent:GetEffectiveScale()
+	elseif FAR_USED and (text.counterIgnore or ns.plateSightNear.oneSize) then
+		-- (Forever: a name ignoring its plate's scale draws at the UI's (ns.plateNameCounter), and so does one not
+		-- ignoring yet where plates are held within 3% of it (oneSize). Read off the text, some measures were 0.64 of
+		-- what was drawn, likely taken as the plate grew in, and stayed, so Min size held far names at 82%: q5aee.)
+		ok, effective = true, UIParent:GetEffectiveScale()
+	else
+		ok, effective = pcall(text.GetEffectiveScale, text)
+	end
 	local pxPer = ok and Known(effective) and screenHigh and base * effective * screenHigh / 768 or nil
 	if pxPer and pxPer < 2 then pxPer = nil end
 	-- (How the name is drawn against the UI's scale, for UpdateLook's floor on
@@ -1829,14 +1893,33 @@ function ns.PlateNamePxPer(text)
 end
 function ns.PlateNameZoom(yards) zoom = yards end -- (the same: the camera's zoom, which farWatch reads in game)
 
--- Shows or hides our text for a plate, at alpha (nil: hidden), and while
--- its band swaps, its copy in the old look fading out under it.
+-- A plate now near or far (to), its name fading out at the size it has and in at
+-- the other (the frame loop below, swaps): never sized in view, as growing letters
+-- look like a worm (the user, 2026-12-25). At once where nothing would be seen of
+-- it: no name of ours up, one still hidden or only just up (first: the plate's first
+-- frame), or the same size either way (Far names at 100%, Exact pixels, held by Min
+-- size). One size worked out per change.
+function ns.plateSightNear.Turn(plate, to, now, first)
+	local near = ns.plateSightNear
+	local text = plate.UnitFrame and texts[plate.UnitFrame]
+	near.out[plate], near.turn[plate], swaps[plate] = to, nil, nil
+	if not (text and text.drawn and text.size and Usable(plate.UnitFrame.name)) then return end
+	if ns.PlateNameSolve(text, FAR_USED and not ns.plateNameSteps) == text.size then return end
+	if first or sight[plate] == 0 or (bodyShare[plate] or 1) >= 0.5 then
+		ns.PlateNameUpdateLook(text)
+		if text.dirty then ns.platePartsDrawLines(text, plate.UnitFrame.name, UnitOf(plate)) end
+		return
+	end
+	near.out[plate], near.turn[plate], swaps[plate] = not to, to, now
+end
+
+-- Shows or hides our text for a plate, at alpha (nil: hidden).
 -- (lineAlpha: how far its second line shows, for a glow or band round the
 -- line alone: DressShown.)
--- Our text on a unit frame hidden, with its swap copy, health fill, glow
+-- Our text on a unit frame hidden, with its health fill, glow
 -- and band. (On ns: this file is near Lua's limit of 200 locals.)
 function ns.HidePlateOwnName(unitFrame)
-	local text, ghost = texts[unitFrame], ghosts[unitFrame]
+	local text = texts[unitFrame]
 	if text then
 		-- (Parked, not hidden: shown at alpha 0, so appearing later is an alpha
 		-- change and the game has no first frame after a Show to draw at the
@@ -1850,13 +1933,10 @@ function ns.HidePlateOwnName(unitFrame)
 			Fill.texts[text].bar:Hide()
 		end
 	end
-	if ghost then
-		ghost:Hide()
-	end
 end
 local function OwnName(plate, alpha, lineAlpha)
 	local unitFrame = plate.UnitFrame
-	local text, ghost = texts[unitFrame], ghosts[unitFrame]
+	local text = texts[unitFrame]
 	local name = unitFrame.name
 	local unit = UnitOf(plate)
 	-- (The names test's trail of what each plate's name went through: nil
@@ -1898,8 +1978,6 @@ local function OwnName(plate, alpha, lineAlpha)
 	-- scale is another by now. The user's video 2026-12-15: a name drawn 1.5x for
 	-- its first frame back. Once per reveal.)
 	if not text.drawn and text.pxPer then text.pxPer, text.px, text.scaleRatio, text.pxAt = nil, nil, nil, nil end
-	local share = SwapFade(plate)
-	local into, out = SwapShares(share)
 	text.plate = plate -- (its plate: UpdateLook's far step, plateSightNear.out)
 	-- (Whose text claims it, for the plate's removal. Another text claiming it
 	-- still (its unit frame moved plates with no removal between): that removal
@@ -1918,44 +1996,15 @@ local function OwnName(plate, alpha, lineAlpha)
 		UpdateLook(text)
 		if text.dirty then DrawName(text, name, unit) end
 	end
-	local shownAlpha, shownLine = alpha * into, lineAlpha and lineAlpha * into
 	-- (No hold: a parked text has no first frame after a Show, drawn by an alpha change, q17cc.
 	-- A text made this very call is drawn at once. The holds were deleted 2026-12-16.)
-	text:SetAlpha(shownAlpha)
+	text:SetAlpha(alpha)
 	text.drawn = true
 	if not text:IsShown() then text:Show() end
-	DressShown(text, shownAlpha, shownLine)
+	DressShown(text, alpha, lineAlpha)
 	local fill = Fill.texts[text]
 	if fill and fill.bar:IsShown() then
-		fill.bar:SetAlpha(shownAlpha) -- (the colored copy fades with the text)
-	end
-	local swap = swaps[plate]
-	if swap and share < 1 then
-		if not ghost then
-			ghost = unitFrame:CreateFontString(nil, "OVERLAY")
-			ghost.dirty = true
-			ghosts[unitFrame] = ghost
-		end
-		UpdateLook(ghost)
-		DrawName(ghost, name, unit)
-		ghost:SetAlpha(alpha * out)
-		ghost:Show()
-		-- (Both slide from the old height to the new together, so they sit on
-		-- one line and only the size blends: a place moves smoothly, a size
-		-- doesn't.)
-		local y = ghost.y + (text.y - ghost.y) * share
-		for _, each in ipairs({ text, ghost }) do
-			ns.PlacePlateName(each, name, y)
-		end
-		text.slid = true
-	else
-		if ghost then
-			ghost:Hide()
-		end
-		if text.slid then
-			text.slid = nil
-			ns.PlacePlateName(text, name, text.y)
-		end
+		fill.bar:SetAlpha(alpha) -- (the colored copy fades with the text)
 	end
 end
 
@@ -1993,7 +2042,8 @@ local function ApplyPlate(plate, personal)
 	local crossfading = kept ~= nil and body < 1
 	local nameOnly = crossfading and body < 0.5
 	local nameFade = crossfading and (nameOnly and 1 - 2 * body or 2 * body - 1) or 1
-	local nameAlpha = nameOnly and kept * nameFade * (sight[plate] or 1) or 0
+	-- (Its way to its other size too: the title, icons and glow under it go with it.)
+	local nameAlpha = nameOnly and kept * nameFade * (sight[plate] or 1) * SwapShare(plate) or 0
 	-- (The name's own text, less of it for a title shown alone. Ours stays
 	-- shown at nothing then, for the title line to sit where it is.)
 	local textAlpha = nameAlpha * (textShare[plate] or 1)
@@ -2089,8 +2139,7 @@ local function ApplyPlate(plate, personal)
 	if ns.PlateLayoutLevelHidden then ns.PlateLayoutLevelHidden(plate, plate ~= personal and levelBox < 0.05) end
 	-- (And the guild line under a name shown alone: PlateGuild.lua. It sits
 	-- under our text, so it fades in with its new look.)
-	ns.SetPlateGuild(plate, plate ~= personal and nameAlpha * (ours and (SwapShares(SwapFade(plate))) or 1) or 0,
-		nameOnly and textShare[plate] or nil)
+	ns.SetPlateGuild(plate, plate ~= personal and nameAlpha or 0, nameOnly and textShare[plate] or nil)
 	if nameOnly or crossfading or questieIcons[plate] or (ns.eqolMarks and ns.eqolMarks[plate]) then
 		RefreshQuestIcon(plate)
 	end
@@ -2152,9 +2201,6 @@ function ns.RefreshPlateNameStyle()
 	HoldClassNames()
 	for _, text in pairs(texts) do
 		text.dirty = true
-	end
-	for _, ghost in pairs(ghosts) do
-		ghost.dirty = true
 	end
 	ApplyAll()
 end
@@ -5081,8 +5127,9 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 			if GetTime() - near.left[guid] <= near.RETURN then
 				sight[plate] = nil
 				near.back[plate] = true
+				near.out[plate] = near.leftOut[guid]
 			end
-			near.left[guid] = nil
+			near.left[guid], near.leftOut[guid] = nil, nil
 		end
 		if ns.AddonUp("Questie") then
 			ns.FindQuestieIconSoon(plate)
@@ -5099,12 +5146,12 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		local near, now = ns.plateSightNear, GetTime()
 		if nameShare[plate] and (sight[plate] or 1) > 0.5 then
 			local okGuid, guid = pcall(UnitGUID, unit)
-			if okGuid and type(guid) == "string" and Known(guid) then near.left[guid] = now end
+			if okGuid and type(guid) == "string" and Known(guid) then near.left[guid], near.leftOut[guid] = now, near.out[plate] end
 		end
 		if now >= near.pruneAt then
 			near.pruneAt = now + 10
 			for guid, at in pairs(near.left) do
-				if now - at > near.RETURN then near.left[guid] = nil end
+				if now - at > near.RETURN then near.left[guid], near.leftOut[guid] = nil, nil end
 			end
 		end
 		plateClass[plate], plateRole[plate] = nil, nil
@@ -5115,7 +5162,8 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		sight[plate], dimSince[plate], clearSince[plate] = nil, nil, nil
 		ns.plateSightNear.is[plate], ns.plateSightNear.at[plate] = nil, nil
 		ns.plateSightNear.service[plate], ns.plateSightNear.far[plate] = nil, nil
-		ns.plateSightNear.out[plate], ns.plateSightNear.outAt[plate] = nil, nil
+		ns.plateSightNear.out[plate], ns.plateSightNear.outAt[plate], ns.plateSightNear.turn[plate] = nil, nil, nil
+		ns.plateSightNear.seen[plate], ns.plateSightNear.since[plate] = nil, nil
 		-- The unit frame it had, let go of. On WoW Forever a plate's unit frame
 		-- comes from a pool: the game gives it back before this runs
 		-- (plate.UnitFrame nil here, Blizzard_NamePlateBase's ReleaseUnitFrame)
@@ -5263,25 +5311,40 @@ ns.SetOnUpdate(farWatch, ns.PerfPaced(ns.Profiled("Plate names", function(self, 
 			if value and value >= 0 and value < low then low = value end
 		end
 		near.wall, near.wallAt = low - 0.05, now + FAR_CHECK
+		-- (Far names' lines, and whose plate is your target's: it tells no distance.)
+		near.FarLines()
+		near.targetPlate = near.farOut and C_NamePlate.GetNamePlateForUnit("target") or nil
 	end
+	local ui = near.farOut and UIParent:GetEffectiveScale()
 	for plate in pairs(nameShare) do
 		local level = sight[plate] or 1
 		local okAlpha, alpha = pcall(plate.GetAlpha, plate)
 		-- (Within 28 yards, asked every FAR_CHECK: see plateSightNear.)
 		if (near.at[plate] or 0) <= now then
-			local unit, close = UnitOf(plate), false
+			local unit, close, first = UnitOf(plate), false, near.at[plate] == nil
 			if unit and not fighting then
 				local okNear, answer = pcall(CheckInteractDistance, unit, 4)
 				close = okNear and Known(answer) and answer == true or false
 			end
 			near.is[plate], near.at[plate] = close, now + FAR_CHECK
-			-- Far names' step (from you, out of fights): a change held OUT_HOLD
-			-- first, the first reading at once. Its name sized again.
-			if unit and not fighting and near.Decide(plate, not close, now) then
-				local text = plate.UnitFrame and texts[plate.UnitFrame]
-				if text and text.drawn and Usable(plate.UnitFrame.name) then
-					UpdateLook(text)
-					if text.dirty then ns.platePartsDrawLines(text, plate.UnitFrame.name, unit) end
+			-- Far names' step (from the camera, out of fights): a change held OUT_HOLD
+			-- first, the first reading at once. None while it's on its way already.
+			if unit and not fighting and not swaps[plate] then
+				local was, far = near.out[plate], nil
+				if not ns.PLATE_NAME_ON_EDGE then
+					far = not close -- (Classic Era: 28 yards from you, as before)
+				elseif plate ~= near.targetPlate then
+					far = near.Far(plate, was, ui)
+				end
+				if far == nil then
+					near.outAt[plate] = nil
+					-- (Not told yet, a plate still coming up: asked again before its name shows.)
+					if was == nil and near.farOut and plate ~= near.targetPlate then
+						near.since[plate] = near.since[plate] or now
+						near.at[plate] = now + near.SETTLE
+					end
+				elseif near.Decide(plate, far, now) or was == nil then
+					near.Turn(plate, far, now, first)
 				end
 			end
 		end
@@ -5303,6 +5366,9 @@ ns.SetOnUpdate(farWatch, ns.PerfPaced(ns.Profiled("Plate names", function(self, 
 		local since = dimSince[plate]
 		local low = floor or 0
 		local target = (since and (level < 1 or now - since >= Style("plateNameHideDelay"))) and low or 1
+		-- (Near or far not told yet: a new name stays hidden, so it is never sized in view.)
+		if level == 0 and near.since[plate] and near.out[plate] == nil and near.farOut and not fighting
+			and plate ~= near.targetPlate and now - near.since[plate] < near.SETTLE_MAX then target = 0 end
 		if level ~= target then
 			level = ns.Approach(level, target, elapsed, Style("plateNameFadeTime"))
 			sight[plate] = level < 1 and level or nil
@@ -5311,9 +5377,13 @@ ns.SetOnUpdate(farWatch, ns.PerfPaced(ns.Profiled("Plate names", function(self, 
 			if ns.PlateClicks then ns.PlateClicks.Sight(plate) end
 		end
 	end
-	for plate, swap in pairs(swaps) do
+	-- (Names on their way to their other size: near.Turn. Sized at the half way, unseen.)
+	for plate, started in pairs(swaps) do
 		personal = personal or PersonalPlate()
-		if now - swap.started >= FAR_SWAP then
+		if near.turn[plate] ~= nil and now - started >= FAR_SWAP / 2 then
+			near.out[plate], near.turn[plate] = near.turn[plate], nil
+		end
+		if now - started >= FAR_SWAP then
 			swaps[plate] = nil
 		end
 		ApplyPlate(plate, personal)
@@ -5339,13 +5409,13 @@ function ns.WatchFarNames()
 end
 
 -- For the names test's stray names (Dev/NpcNamesTest.lua): what of ours is
--- drawn on a plate's name (our text, its swap copy, its health fill), and
+-- drawn on a plate's name (our text, its health fill), and
 -- whether the plate is showing its name alone as ApplyPlate works it out
 -- (anything of ours drawn on a plate that isn't: a stray). nil: none of ours.
 function ns.PlateNameOurs(plate)
 	local unitFrame = plate and plate.UnitFrame
 	if not unitFrame then return nil end
-	local text, ghost = texts[unitFrame], ghosts[unitFrame]
+	local text = texts[unitFrame]
 	local fill = text and Fill.texts[text]
 	local function On(region)
 		if not region or region.drawn == false then return false end -- (a parked text: shown at alpha 0, not drawn)
@@ -5353,16 +5423,16 @@ function ns.PlateNameOurs(plate)
 		local okAlpha, alpha = pcall(region.GetAlpha, region)
 		return okShown and shown == true and okAlpha and Known(alpha) and alpha > 0.05 or false
 	end
-	local drawn = { text = On(text), ghost = On(ghost), fill = fill and On(fill.bar) and On(fill.lit) or false }
-	if not (drawn.text or drawn.ghost or drawn.fill) then return nil end
+	local drawn = { text = On(text), fill = fill and On(fill.bar) and On(fill.lit) or false }
+	if not (drawn.text or drawn.fill) then return nil end
 	local body = bodyShare[plate] or 1
 	local nameOnly = nameShare[plate] ~= nil and body < 0.5
 	local okWords, words = pcall(text and text.GetText or function() end, text)
 	return {
 		nameOnly = nameOnly,
-		line = ("ours drawn: text %s ghost %s fill %s, words %s, text alpha %s, y %s; name only %s (body %s name %s text %s"
+		line = ("ours drawn: text %s fill %s, words %s, text alpha %s, y %s; name only %s (body %s name %s text %s"
 			.. " sight %s swap %s), asleep %s, reachable %s, plate visible %s alpha %s"):format(
-			tostring(drawn.text), tostring(drawn.ghost), tostring(drawn.fill),
+			tostring(drawn.text), tostring(drawn.fill),
 			okWords and Known(words) and tostring(words) or "secret", text and ("%.2f"):format(text:GetAlpha()) or "-",
 			tostring(text and text.y), tostring(nameOnly), tostring(bodyShare[plate]), tostring(nameShare[plate]),
 			tostring(textShare[plate]), tostring(sight[plate]), tostring(swaps[plate] ~= nil),
@@ -5545,7 +5615,7 @@ function ns.ToggleNamesDebug()
 					okName and Known(who) and tostring(who) or unit, ns.DescribePlateNameKept(unit, plate),
 					tostring(nameShare[plate]), tostring(bodyShare[plate]),
 					okAlpha and Known(alpha) and ("%.2f"):format(alpha) or "?", tostring(sight[plate]),
-					tostring(bandOf[plate]), tostring(swaps[plate] and swaps[plate].to),
+					tostring(bandOf[plate]), tostring(ns.plateSightNear.turn[plate]),
 					text and (text.drawn and ("%.2f"):format(text:GetAlpha()) or "hidden") or "none")
 				if namesLast[unit] ~= line then
 					namesLast[unit] = line

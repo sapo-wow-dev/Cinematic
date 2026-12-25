@@ -1,9 +1,9 @@
 -- Where our name and the title under it stand (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/nameplacematrix.lua forever|retail < /dev/null
--- A player, 2026-12-25: names on the NPC's face. WoW Forever: the lowest line on the plate's bottom edge
--- (rule forever.plate.pinned-by-bottom), the name over it; never hung on the game's plate name, whose place
--- goes by plate size and style. Your own Close / Far raise kept as how far you moved it. The name and the line
--- never anchored to each other both ways. Retail: from the game's name, the title under ours, as before.
+-- A player, 2026-12-25: names on the NPC's face; on retail far over it. Both: the lowest line on the plate's
+-- bottom edge (rules forever / retail.plate.pinned-by-bottom), the name over it; never hung on the game's plate
+-- name, whose place goes by plate size and style. Your own Close / Far raise (retail: Raise) kept as how far you
+-- moved it. The name and the line never anchored to each other both ways.
 -- luacheck: push ignore 111 112 113 121 122 432
 local client = arg and arg[1] or "forever"
 package.path = "Tools/offline/?.lua;" .. package.path
@@ -88,11 +88,7 @@ local function Where(text)
 		or "another's", at.toPoint, tostring(at.y)) or "nowhere"
 end
 
-if client == "retail" then
-	local name, line = Lay()
-	Check(name and name.At().to == frame.name, "retail: the name from the game's name: " .. Where(name))
-	Check(line and line.At().to == name and line.At().point == "TOP", "retail: the title hangs under it")
-else
+do
 	guild = nil
 	ns.plateGuildLevel = 0
 	ns.RefreshPlateGuilds()
@@ -117,14 +113,16 @@ else
 	ns.RefreshPlateGuilds()
 	Check(name.At().y == 0, "faded out: the name on the edge again: " .. Where(name))
 	-- Yours kept: moved by as much as you moved it, at any plate size.
+	-- (Retail: Raise, the same at any UI scale setting.)
+	if client == "retail" then ns.db.plateNameY = 12 end
 	ns.db.plateNameCloseY, ns.db.plateNameFarY = ns.DEFAULTS.plateNameCloseY + 12, ns.DEFAULTS.plateNameFarY + 12
 	name = Lay()
-	local ui = UIParent:GetEffectiveScale()
+	local ui = client == "retail" and 0.64 or UIParent:GetEffectiveScale()
 	Check(math.abs(name.At().y - 12 * 0.64 / ui) <= 0.51, "your own height, 12 up from the usual: " .. Where(name))
 	ns.plateGuildLevel = 1
 	name, line = Lay()
 	Check(line and math.abs(line.At().y - 12 * 0.64 / ui) <= 0.51 and name.At().y > line.At().y, "and the line with it: " .. Where(line))
-	ns.db.plateNameCloseY, ns.db.plateNameFarY = ns.DEFAULTS.plateNameCloseY, ns.DEFAULTS.plateNameFarY
+	ns.db.plateNameCloseY, ns.db.plateNameFarY, ns.db.plateNameY = ns.DEFAULTS.plateNameCloseY, ns.DEFAULTS.plateNameFarY, 0
 	-- Nothing hangs on the game's own plate name.
 	name, line = Lay()
 	Check(name.At().to ~= frame.name and line.At().to ~= frame.name and line.At().to ~= name and name.At().to ~= line,

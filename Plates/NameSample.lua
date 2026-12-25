@@ -202,11 +202,11 @@ function ns.WithNameTheme(key, fn, ...)
 end
 
 -- The size a name of px is drawn at (a whole pixel), by where the camera is and how far the unit: the plates' own
--- working out (PlateParts' Solve), measured so that One size gives px. zoom 0 to 28; far: past 28 yards.
+-- working out (PlateParts' Solve), measured so that One size gives px. zoom 0 to 28; far: Far names' size.
 local measure, what = {}, {}
 function ns.NameSizeAt(px, zoom, far)
 	local db = ns.db
-	if ns.isRetail or not ns.PlateNameSolve or db.plateNameSizeBy == "flat" then return px end
+	if not ns.PlateNameSolve or not ns.isRetail and db.plateNameSizeBy == "flat" then return px end
 	measure.rowMul, measure.scaleRatio, measure.px, measure.pxPer, measure.minPx, measure.maxPx = 1, 1, nil, nil, nil, nil
 	what.sizeBy, what.zoom, what.out = "fixed", nil, false
 	local usual = ns.PlateNameSolve(measure, true, nil, what)

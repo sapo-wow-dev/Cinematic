@@ -726,8 +726,8 @@ function ns.PlateLine2Box(unitFrame)
 	if line.iconFront ~= nil then height = line.iconPx or height end
 	-- (Its name hidden, a title shown alone: the glow and band round the line
 	-- alone, What shows. As the line's own nameShown.)
-	-- (inPlace: WoW Forever, an icon of the front kind alone, standing where its hidden name does.)
-	return { side = line.iconFront and FRONT_GAP * scale or nil, inPlace = ns.isForever and line.iconFront == false, width = width * scale, height = height * scale, nameHidden = (textShares[plate] or 1) < 0.5 }
+	-- (inPlace: names on the plate's edge, an icon of the front kind alone, standing where its hidden name does.)
+	return { side = line.iconFront and FRONT_GAP * scale or nil, inPlace = ns.PLATE_NAME_ON_EDGE and line.iconFront == false, width = width * scale, height = height * scale, nameHidden = (textShares[plate] or 1) < 0.5 }
 end
 
 -- The plate's second line (title or guild) while it shows, for the dev
@@ -846,10 +846,10 @@ local function Refresh(plate)
 	-- Always under the name, even while the name's text is faded out (Titles
 	-- only): it stays put as the name comes up (your target), rather than
 	-- moving up into the name's place and back down a line.
-	-- (stack: WoW Forever, our own name. The line stands on the plate's bottom
-	-- edge and the name on it, as the game's names do: placed below, once its
-	-- size is known. PlateParts' ns.PlacePlateName.)
-	local stack = ns.isForever and name ~= unitFrame.name
+	-- (stack: WoW Forever and retail, our own name. The line stands on the plate's
+	-- bottom edge and the name on it, as the game's names do: placed below, once
+	-- its size is known. PlateParts' ns.PlacePlateName.)
+	local stack = ns.PLATE_NAME_ON_EDGE and name ~= unitFrame.name
 	-- (An icon in front of the name hangs off the name's left, the name where it always is. Alone, its name
 	-- faded out, it's where a title would be: as the name comes up it goes out there and comes in at the
 	-- name's side, never sliding between. Held to the name's edge: its width is never asked.)

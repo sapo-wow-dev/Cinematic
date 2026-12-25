@@ -10,6 +10,8 @@
 --   2 plates  every plate but your target's the same scale, and our NPC
 --             names past 28 yards Far names' step of the near ones;
 --             screenshot, friendly names kept up for it
+-- (Since 2026-12-25 the far size goes by the CAMERA's distance, ~18 yards, on both
+-- clients: its own test is /cine debug nameprobe sizes; this one checks the set.)
 -- (Was the game's step till 2026-11-23: its old checks would now FAIL by
 -- design; the user's OK in Tools/audits/2026-11-23-far-names-step.md.)
 -- Into CinematicDB.farNamesTestLog. Dev copy only.
@@ -99,8 +101,8 @@ ns.TestKit.Define({
 			r:Log(("set: %s, active %s, min scale %s, max %s, distances %s / %s"):format(tostring(set and set.label),
 				tostring(set and set.active), tostring(minNow), tostring(maxNow), tostring(GetCVar("nameplateMaxScaleDistance")),
 				tostring(GetCVar("nameplateMinScaleDistance"))))
-			r:Verdict(set ~= nil and set.active and tonumber(minNow) == 1 and tonumber(maxNow) == 1,
-				"the game's plates held one size (min = max = 1: no camera step)")
+			r:Verdict(set ~= nil and set.active and tonumber(minNow) == tonumber(set.values.nameplateMinScale) and tonumber(maxNow) == 1,
+				"the game's plates held one size (but for the 2% that tells the distance)")
 		end },
 		{ key = "plates", title = "our far names one step smaller", run = function(r)
 			local list = Plates()
@@ -119,7 +121,7 @@ ns.TestKit.Define({
 			local kinds = {}
 			for key in pairs(scales) do kinds[#kinds + 1] = key end
 			table.sort(kinds)
-			r:Verdict(#kinds == 1, ("the game's plates (not your target's): %d scale(s) (%s)"):format(#kinds,
+			r:Verdict(#kinds > 0 and tonumber(kinds[1]) >= tonumber(kinds[#kinds]) * 0.97, ("the game's plates (not your target's): %d scale(s) (%s)"):format(#kinds,
 				table.concat(kinds, ", ")))
 			-- (Near: the size most near NPCs have.)
 			local counts, near = {}, nil

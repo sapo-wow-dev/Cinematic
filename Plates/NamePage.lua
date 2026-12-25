@@ -401,19 +401,20 @@ function ROWS.band()
 end
 local SIZES = { { "zoom", "Follow zoom" }, { "fixed", "One size" }, { "flat", "Exact pixels" } }
 function ROWS.size()
+	-- (Far names: their size, of the near ones.)
 	if not FOREVER then
-		return { Sw(nil, "Same size", true, false, { key = "plateNameFixedSize" }), Slide(nil, "Raise", -30, 30, 1, { key = "plateNameY" }),
-			Nav("sizeMore", "More") }
+		return { Percent(nil, "Far names", 50, 100, 1, { key = "plateNameFarStep", off = function() return DB().plateNameFixedSize == false end }),
+			Slide(nil, "Raise", -30, 30, 1, { key = "plateNameY" }), Nav("sizeMore", "More") }
 	end
 	return { Seg(nil, "Names are", SIZES, { key = "plateNameSizeBy" }),
-		Sel(nil, "Far names", { { 1, "Same size" }, { 0.9, "A bit smaller" }, { 0.8, "Smaller" }, { 0.65, "Much smaller" } },
-			{ key = "plateNameFarStep", off = Flat }),
+		Percent(nil, "Far names", 50, 100, 1, { key = "plateNameFarStep", off = Flat }),
 		Slide("MinPx", "Never smaller than", 6, 30, 1, { off = Flat }), Slide("MaxPx", "Never bigger than", 12, 80, 1, { off = Flat }),
 		Nav("sizeMore", "More") }
 end
 function ROWS.sizeMore()
 	local rows = FOREVER and { Slide(nil, "Close raise", -60, 60, 1, { key = "plateNameCloseY" }),
-		Slide(nil, "Far raise", -60, 10, 1, { key = "plateNameFarY" }) } or {}
+		Slide(nil, "Far raise", -60, 10, 1, { key = "plateNameFarY" }) }
+		or { Sw(nil, "Grow with nameplates", false, true, { key = "plateNameFixedSize" }) }
 	rows[#rows + 1] = Slide(nil, "Hide delay", 0, 10, 0.1, { key = "plateNameHideDelay", unit = "s" })
 	rows[#rows + 1] = Slide(nil, "Fade time", 0, 5, 0.1, { key = "plateNameFadeTime", unit = "s" })
 	return rows
@@ -611,10 +612,13 @@ local function Lay(host, lines, width, height, top)
 	HideFrom(host, n + 1)
 	return fit
 end
--- The three distances (Size and distance, WoW Forever): zoomed in, out, and past 28 yards.
-local FAR = { { "Zoomed in", 0 }, { "Zoomed out", 15 }, { "Past 28 yards", 15, true } }
+-- The distances (Size and distance): near and far; with Follow zoom, zoomed in and out, and far.
+local FAR = { { "Near", 4 }, { "Far", 15, true } }
+local FAR_ZOOM = { { "Zoomed in", 0 }, { "Zoomed out", 15 }, { "Far", 15, true } }
 local function LayFar(host)
 	local db, fit = DB(), 1
+	local FAR = FOREVER and db.plateNameSizeBy == "zoom" and FAR_ZOOM or FAR
+	local part = WIDTH / #FAR
 	local px = tonumber(Value(P.who, "SizePx")) or ns.NAME_PX_BASE
 	for try = 1, 2 do
 		local wide = 0
@@ -623,21 +627,22 @@ local function LayFar(host)
 			unit.px = ns.NameSizeAt(px, at[2], at[3])
 			wide = math.max(wide, (Size(unit, P.who, { px = unit.px, fit = fit })))
 		end
-		if try == 1 and wide > WIDTH / 3 - 16 then fit = (WIDTH / 3 - 16) / wide else break end
+		if try == 1 and wide > part - 16 then fit = (part - 16) / wide else break end
 	end
 	for i, at in ipairs(FAR) do
 		local unit = host.units[i]
 		-- (Its raise, half as far as in the world: the stage is low.)
 		local up = i == 1 and (db.plateNameCloseY or 0) - ns.DEFAULTS.plateNameCloseY or (db.plateNameFarY or 0) - ns.DEFAULTS.plateNameFarY
+		if not FOREVER then up = db.plateNameY or 0 end
 		up = math.max(-22, math.min(22, up / 2))
-		Place(unit, WIDTH * (2 * i - 1) / 6, 74 - unit.h / 2 - up)
+		Place(unit, part * (i - 0.5), 74 - unit.h / 2 - up)
 		unit.under:Hide()
 		unit.tag:SetText(L[at[1]] .. ", " .. unit.px .. " px")
 		unit.tag:ClearAllPoints()
-		unit.tag:SetPoint("TOP", host, "TOPLEFT", WIDTH * (2 * i - 1) / 6, -26)
+		unit.tag:SetPoint("TOP", host, "TOPLEFT", part * (i - 0.5), -26)
 		unit.tag:Show()
 	end
-	HideFrom(host, 4)
+	HideFrom(host, #FAR + 1)
 	return fit
 end
 local function DrawStage()
@@ -649,7 +654,7 @@ local function DrawStage()
 	if crowd then
 		fit = ns.WithNameTheme(P.overTheme, Lay, stage, { Copy(CROWD[1]), Copy(CROWD[2]) }, WIDTH,
 			STAGE - 22 - (P.noted and 28 or 0), P.noted and 30 or 0)
-	elseif FOREVER and (view.t == "size" or view.t == "sizeMore") then
+	elseif view.t == "size" or view.t == "sizeMore" then
 		fit = LayFar(stage)
 	else
 		local unit = Unit(stage, 1)
@@ -984,7 +989,7 @@ local function Record(kit, content)
 	for _, key in ipairs({ "nameTheme", "nameThemeKept", "nameServiceTextOwn", "nameServiceIcons", "nameServiceIconScale",
 		"nameServiceBrackets", "nameServiceBracketsWithName", "plateNameShadowX", "plateNameShadowY", "plateNameHideDelay",
 		"plateNameFadeTime", unpack(FOREVER and { "plateNameSizeBy", "plateNameFarStep", "plateNameCloseY", "plateNameFarY",
-			"plateNameCloseSize", "plateNameFarSize" } or { "plateNameY", "plateNameFixedSize" }) }) do kit.RecordKey(content, key) end
+			"plateNameCloseSize", "plateNameFarSize" } or { "plateNameY", "plateNameFixedSize", "plateNameFarStep" }) }) do kit.RecordKey(content, key) end
 	-- (Names turned on by the Cinematic theme go with it: back as they were, unless Show was changed since.)
 	kit.OnReset(content, function()
 		local db = DB()

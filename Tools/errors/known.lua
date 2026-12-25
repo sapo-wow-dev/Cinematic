@@ -1955,6 +1955,24 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
     example = [[Unable to create frame type: Minimap]],
     source = "test queue q1f2c, Forever 71542, 2026-12-21 13:01",
   },
+  {
+    id = "toc-file-not-written-yet",
+    status = "fixed",
+    title = "CinematicDev.toc lists a file the game could not load (Style/PersonalPage.lua, a page being built)",
+    match = { all = { "Error loading", "Style/PersonalPage.lua" } },
+    why = {
+      call = "the game's own .toc loader, no Lua line and no syntax error in Logs/FrameXML.log",
+      caller = "ours: the .toc line was in before the file could be read. Most likely the file was not written yet (a session building the page), not shown directly",
+      path = "one /reload at 13:05 while the page was being built; the file on disk at 13:08 compiles",
+      rule = "a .toc line whose file is missing gives 'Error loading <file>' alone; a syntax error also names the line",
+      pattern = "a new file's .toc line written before the file",
+    },
+    dont = "Don't take the .toc line out: the page's session needs it.",
+    fix = "2026-12-25: nothing to change, the file is there now. Write a new file first, its .toc line after",
+    seen = { "2026-12-25" },
+    example = [[Interface/AddOns/CinematicDev/CinematicDev.toc:299 Error loading Interface/AddOns/CinematicDev/Style/PersonalPage.lua]],
+    source = "test queue q5aee, Forever 71619, 2026-12-25 13:05",
+  },
   -- Game code ------------------------------------------------------------
   {
     id = "privateaurasui-container-not-initialized",

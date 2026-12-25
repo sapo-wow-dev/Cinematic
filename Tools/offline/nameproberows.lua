@@ -75,6 +75,17 @@ cine = true
 Check("the author's rows, as q0188 ran: NPC, service NPC, player", Pass(), "- name -")
 for key, value in pairs(ns.nameProbeRows) do ns.db[key] = value end
 Check("the test's rows", Pass(), "name name name")
+-- (Titles alone: the rows above keep the names' words up, as in run 3; the titles step's own let them go.)
+local function Words()
+	local level, words = ns.PlateNameLevel("nameplate2", plates.nameplate2)
+	return ("up %.1f words %.1f"):format(level, words)
+end
+ns.db.nameServiceShow = "title"
+Pass()
+Check("run 3's rows, Titles only: the baker's words", Words(), "up 1.0 words 1.0")
+for key, value in pairs(ns.nameProbeTitleRows) do ns.db[key] = value end
+Check("the titles step's rows: the baker alone", Pass(), "- name name")
+Check("the titles step's rows: the baker's words", Words(), "up 1.0 words 0.0")
 Check("guilds up", tostring(ns.plateGuildLevel), "1")
 if failed > 0 then os.exit(1) end
 -- luacheck: pop

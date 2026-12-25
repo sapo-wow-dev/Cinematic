@@ -5787,32 +5787,44 @@ end
 -- forever.plate.no-distance-scale; its default nameplateMinScale 0.8 shrinks
 -- them gradually), so zooming alone resized our names on them (/cine debug
 -- zoomstep run 1: you moved 0.00 yd, 0.64 -> 0.42 between zoom 4 and 5).
--- Held at one size (min = max = 1) with every plate on, our names styled;
--- kept through fights (plate settings can't change in one). Far names is our
--- own step past 28 yards from YOU (PlateParts' plateSightNear.out). Till
--- 2026-11-23 this set was the game's one step at ~40 yards from the camera
--- (min 0.65 / 0.8, distances 41 and 5): fix card
--- Tools/audits/2026-11-23-far-names-step.md. /cine debug farnames, zoomstep.
-ns.plates.FAR_NAME_CVARS = ns.CVarSet("Plates one size", "Forever names over heads: the game's plates one size at "
-	.. "any camera distance (our own Far names step goes by your distance)", { secure = true, playerWins = true,
-	values = { nameplateMinScale = "1", nameplateMaxScale = "1" } })
--- The Name Style page's Far names: the step's size (1: no step). 0.8 when
--- unset or not a number from 0.5 to 1.
+-- Held at (nearly) one size with every plate on, our names styled; kept through
+-- fights (plate settings can't change in one). Nearly: 2% smaller at the far
+-- end, evenly from the camera on, too little to see (our names undo it) and all
+-- it takes to tell each unit's distance from the camera, which Far names, our
+-- own step, goes by (PlateParts' plateSightNear.FarLines; rules forever /
+-- retail.plate.scale-gives-camera-distance). Classic Era: min = max = 1, its
+-- step by 28 yards from you, as it was. Till 2026-11-23 this set was the game's
+-- one step at ~40 yards from the camera: fix card
+-- Tools/audits/2026-11-23-far-names-step.md. /cine debug farnames, nameprobe sizes.
+ns.plates.FAR_NAME_CVARS = ns.CVarSet("Plates one size", "Names over heads: the game's plates one size at "
+	.. "any camera distance, but for the 2% our Far names tell the distance by", { secure = true, playerWins = true,
+	values = ns.isClassicEra and { nameplateMinScale = "1", nameplateMaxScale = "1" }
+		or { nameplateMinScale = "0.98", nameplateMaxScale = "1", nameplateMinScaleDistance = "0", nameplateMaxScaleDistance = "0" } })
+-- The Name Style page's Far names: the far size, of the near one (1: the same).
+-- Two thirds when unset or not a number from 0.5 to 1.
 function ns.plates.FarStep()
 	local step = tonumber(ns.db and ns.db.plateNameFarStep)
-	if not step or step < 0.5 or step > 1 then return 0.8 end
+	if not step or step < 0.5 or step > 1 then return 0.67 end
 	return step
 end
 -- Whether plates are held one size now: every plate on (CineMode), names
--- styled, Forever (the name jump test's walk without it aside). "Names
+-- styled (the name jump test's walk without it aside). "Names
 -- styled" as PlateParts styles them: Name Style on, its default when unset,
 -- and the Names icon's switch over it (Core.lua's ns.NameStyleOn). Not Enable
 -- Style or Load Style since 2026-12-06: Name Style is its own feature (fix
 -- cards Tools/audits/2026-11-23-far-names-style-gate.md, then
 -- 2026-12-06-name-style-own-feature.md).
 function ns.plates.FarWanted()
-	if ns.farNamesTestOff or not platesForced or ns.isRetail then return false end
-	return ns.NameStyleOn()
+	if ns.farNamesTestOff or not platesForced or not ns.NameStyleOn() then return false end
+	if not ns.isRetail then return true end
+	-- (Retail: only where the names need it, a far size of their own on names kept one
+	-- size, and your plates tell no distance themselves. Yours that shrink with distance do,
+	-- so enemies' bars keep the look you have: PlateParts' FarLines reads any settings.)
+	if ns.plates.FarStep() >= 1 or not ns.Setting("plateNameFixedSize") then return false end
+	local saved = ns.db.savedCVars or {}
+	local low = tonumber(saved.nameplateMinScale or GetCVar("nameplateMinScale")) or 1
+	local high = tonumber(saved.nameplateMaxScale or GetCVar("nameplateMaxScale")) or 1
+	return high - low < 0.01
 end
 -- The old set's leftovers (once): the game kept its distances 41 and 5 with
 -- no saved value of yours to put back (zoomstep and farnames runs,

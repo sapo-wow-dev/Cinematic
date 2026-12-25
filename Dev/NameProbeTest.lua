@@ -22,6 +22,10 @@
 --                plate's bottom edge; zoom 3 and 15, titles alone, icons, your target
 --   9 players    (the user, 2026-12-25: a city gives a lot of data) the same with
 --                friendly players' names and guilds on; skipped with none near
+--   titles       service NPCs' titles alone (Show: Titles only)
+--   retail       (retail only; the user, 2026-12-25: names too high and big far
+--                off there) pin, reference, distance and our names of today, NPCs
+--                and players, in one: what a retail placement and size would need
 -- Addons can't read where a plate is, so 3 and 4 are read off the
 -- screenshots; 5's cells are logged as fontstep's are ("cell" lines).
 -- Settings held by sets of ours (ns.CVarSet), let go at the end, on Stop or at
@@ -143,6 +147,11 @@ local function MarkOf(plate)
 		line:SetColorTexture(spec[2], spec[3], spec[4], 1)
 		mark.lines[i] = line
 	end
+	-- (White: the unit frame's own bottom, which our names would hang on. Retail's step only.)
+	mark.frame = mark:CreateTexture(nil, "OVERLAY")
+	mark.frame:SetSize(30, 2)
+	mark.frame:SetColorTexture(1, 1, 1, 1)
+	mark.frame:Hide()
 	mark.today = mark:CreateTexture(nil, "OVERLAY")
 	mark.today:SetSize(40, 2)
 	mark.today:SetColorTexture(1, 0, 1, 1)
@@ -152,14 +161,15 @@ local function MarkOf(plate)
 	return mark
 end
 
--- show: "marks", "text" or nil (all hidden, the game's plates back).
-local function Dress(r, show)
+-- show: "marks", "text" or nil (all hidden, the game's plates back). only: these plates (nil: friendly NPCs').
+-- px: how high our text is, in pixels.
+local function Dress(r, show, only, px)
 	for plate, mark in pairs(marks) do
 		mark:Hide()
 		if plate.UnitFrame then pcall(plate.UnitFrame.SetAlpha, plate.UnitFrame, 1) end
 	end
 	if not show then return 0 end
-	local list, failed = NPCPlates(), nil
+	local list, failed = only or NPCPlates(), nil
 	for _, each in ipairs(list) do
 		local ok, err = pcall(function()
 			local mark, frame = MarkOf(each.plate), each.plate.UnitFrame
@@ -171,11 +181,17 @@ local function Dress(r, show)
 			if isMarks and frame and frame.name then
 				-- (PlateParts' Look at its Fixed zoom: 43 down at UI scale 0.64.)
 				mark.today:ClearAllPoints()
-				mark.today:SetPoint("CENTER", frame.name, "BOTTOM", 0, -43 * 0.64 / UIParent:GetEffectiveScale())
+				mark.today:SetPoint("CENTER", frame.name, "BOTTOM", 0,
+					ns.isRetail and 0 or -43 * 0.64 / UIParent:GetEffectiveScale()) -- (retail: right on it)
+			end
+			mark.frame:SetShown(isMarks and ns.isRetail and frame ~= nil)
+			if isMarks and ns.isRetail and frame then
+				mark.frame:ClearAllPoints()
+				mark.frame:SetPoint("CENTER", frame, "BOTTOM", 0, 0)
 			end
 			if not isMarks then
 				-- (20 pixels high, as our names at UI scale 0.64 on 1440p.)
-				local size = 20 / PxPerUnit(UIParent:GetEffectiveScale())
+				local size = (px or 20) / PxPerUnit(UIParent:GetEffectiveScale())
 				local title = TitleOf(each)
 				for _, text in ipairs({ mark.name, mark.title }) do
 					text:SetFont(PLATE_FONT, size, "OUTLINE")
@@ -651,18 +667,100 @@ local function BuiltLooks(r)
 	ZoomTo(r, 3)
 	Look("size 1, zoom 3", false)
 	ZoomTo(r, 5)
-	r:Set("nameServiceShow", "title")
-	Refreshed(r)
-	Edges(true)
-	r:Shot("built titles alone")
-	Edges(false)
-	r:Set("nameServiceShow", "name")
 	r:Set("nameServiceIcons", true)
 	Refreshed(r)
 	Look("icons", true)
 	r:Set("nameServiceIcons", false)
 	r:Verdict(seen == 7, ("our names drawn in %d of 7 looks"):format(seen))
 	r:Verdict(titles > 0 and bad == 0, ("%d names over a title or icon, %d wrongly placed"):format(titles, bad))
+	ns.ApplyCVarSet(BUILT[2][2], false)
+end
+
+-- Titles alone (Show: Titles only, what a new player has). A name's words go only while no other row keeps them
+-- up (Effects' PlateAlphasOnce), so the NPC and mouseover rows are off here, All names (the gate) on: run 3's shot
+-- of it had them all on, and could never have shown it. Tools/offline/nameproberows.lua proves both.
+ns.nameProbeTitleRows = { nameServiceShow = "title", nameServiceClassOnly = false, nameServiceQuest = false,
+	nameServiceBrackets = true, nameServiceTextOwn = false }
+for key in pairs(ns.DEFAULTS) do
+	if type(key) == "string" and (key:find("^name%a+FriendlyNPCs$") or key:find("^name%a+NeutralNPCs$")
+		or key:find("^name%a+YourMouseover$")) and ns.DEFAULTS[key] ~= nil and type(ns.DEFAULTS[key]) == "boolean" then
+		ns.nameProbeTitleRows[key] = false
+	end
+end
+for _, kind in ipairs(ns.SERVICE_KINDS) do
+	if not kind.noTitle and kind.key ~= "Other" then ns.nameProbeTitleRows["nameService" .. kind.key] = true end
+end
+
+-- Service NPCs near: friendly, with a title of a kind that's on.
+local function ServicePlates()
+	local found = {}
+	for _, each in ipairs(NPCPlates()) do
+		if TitleOf(each) and Ask(ns.PlateServiceMatch, each.plate, each.unit) == true then found[#found + 1] = each end
+	end
+	return found
+end
+Steps.DefineNeed("nameProbeService", {
+	ask = "Stand where you can see a vendor, innkeeper or trainer, with no target. It goes on by itself.",
+	read = function(_, info)
+		info.near, info.target = #ServicePlates(), UnitExists("target") and true or false
+		return info.near > 0 and not info.target
+	end,
+	line = function(info)
+		return ("service NPCs near: %s%s"):format(tostring(info.near), info.target and "; clear your target (Escape)" or "")
+	end,
+})
+
+-- Each service NPC near: its title up on the plate's edge, its name's words gone (kept over it, unseen).
+local function TitlesAlone(label, r)
+	local alone, wrong = 0, 0
+	for _, each in ipairs(ServicePlates()) do
+		local text, line = ns.PlateNameText(each.plate), ns.PlateLine2Text(each.plate)
+		local ok, level, words = pcall(ns.PlateNameLevel, each.unit, each.plate)
+		level, words = ok and Steps.Num(level) or nil, ok and Steps.Num(words) or nil
+		if text and line and level and words then
+			local good = level > 0.9 and words < 0.05 and text.y == 0 and (text.rise or 0) > 0
+			if good then alone = alone + 1 else wrong = wrong + 1 end
+			if r then
+				r:Log(("  %s %s %s: up %.2f, its name's words %.2f, name height %s, lifted %s, icon %s%s"):format(label, each.name,
+					tostring(TitleOf(each)), level, words, tostring(text.y), tostring(text.rise), tostring(line.iconFront ~= nil),
+					good and "" or " WRONG"))
+			end
+		elseif r then
+			r:Log(("  %s %s: not drawn (our name %s, its line %s)"):format(label, each.name, text and "up" or "no", line and "up" or "no"))
+		end
+	end
+	return alone, wrong
+end
+
+local function TitleLooks(r)
+	if not Ready(r) then return end
+	for key, value in pairs(ns.nameProbeTitleRows) do r:Set(key, value) end
+	Refreshed(r)
+	if not Steps.Need(r, "nameProbeService") then return r:Skip("no service NPC near") end
+	r:Prompt("Hands off, stand still: service NPCs' titles alone. About 20 seconds.", nil, 20, nil, true)
+	ns.ApplyCVarSet(BUILT[2][2], true) -- (the game's own plate size: what a new player has)
+	ZoomTo(r, 5)
+	local till = GetTime() + 12
+	while TitlesAlone("") == 0 and GetTime() < till do r:Sleep(0.5) end
+	local looks, bad = 0, 0
+	local function Look(label, edges)
+		local alone, wrong = TitlesAlone(label, r)
+		if alone > 0 then looks = looks + 1 end
+		bad = bad + wrong
+		Edges(edges)
+		r:Shot(label)
+		Edges(false)
+	end
+	Look("titles alone, zoom 5", false)
+	Look("titles alone, zoom 5, the plate's edge marked", true)
+	ZoomTo(r, 15)
+	Look("titles alone, zoom 15", false)
+	ZoomTo(r, 5)
+	r:Set("nameServiceIcons", true)
+	Refreshed(r)
+	Look("icons alone, zoom 5", false)
+	r:Verdict(looks == 4, ("a title or icon alone in %d of 4 looks"):format(looks))
+	r:Verdict(bad == 0, ("%d with their name's words up or off the plate's edge"):format(bad))
 	ns.ApplyCVarSet(BUILT[2][2], false)
 end
 
@@ -704,6 +802,307 @@ local function AllOff(r)
 	Edges(false)
 	for i = #SETS, 1, -1 do ns.ApplyCVarSet(SETS[i], false) end
 	if ns.IsCineModeOn() then Steps.Cine(r, false) end
+end
+
+-- Retail, in one go: friendly NPCs and players near, at whatever distances they stand.
+local RETAIL = Set("retail, players too", { nameplateShowFriends = "1", nameplateShowFriendlyPlayers = "1",
+	nameplateShowOnlyNameForFriendlyPlayerUnits = "0", UnitNameFriendlyPlayerName = "1", UnitNamePlayerGuild = "0" })
+local RETAIL_OFF = Set("retail, friendly plates off", { nameplateShowFriends = "0", nameplateShowFriendlyPlayers = "0",
+	nameplateShowFriendlyNPCs = "0" })
+SETS[#SETS + 1], SETS[#SETS + 2] = RETAIL, RETAIL_OFF
+local function Everyone()
+	local list = NPCPlates()
+	for _, each in ipairs(PlayerPlates()) do list[#list + 1] = each end
+	return list
+end
+Steps.DefineNeed("nameProbeRetail", {
+	ask = "Stand where you see the innkeeper across the room, with no target. It goes on by itself.",
+	read = function(_, info)
+		info.npcs, info.all, info.titled = #NPCPlates(), #Everyone(), 0
+		for _, each in ipairs(NPCPlates()) do if TitleOf(each) then info.titled = info.titled + 1 end end
+		info.target = UnitExists("target") and true or false
+		return info.titled > 0 and not info.target
+	end,
+	line = function(info)
+		return ("friendly NPCs %s, with a title %s (need 1), with players %s%s"):format(tostring(info.npcs),
+			tostring(info.titled), tostring(info.all), info.target and "; clear your target (Escape)" or "")
+	end,
+})
+-- What each unit near says of its distance: the plate's scale spread over the range (0 at the camera, 1 at its end), and
+-- the reads from you. Nothing here can be judged by the test alone: the log and the shots answer.
+local function RetailReads(r, zoom, seen)
+	for _, each in ipairs(Everyone()) do
+		local scale = Steps.Num(Ask(each.plate.GetScale, each.plate))
+		local far = scale and (1 - scale / UIParent:GetEffectiveScale()) / 0.5
+		local interact = {}
+		for i = 1, 5 do interact[i] = Steps.Show(Ask(CheckInteractDistance, each.unit, i)) end
+		r:Log(("  zoom %d, %s: scale %s, so %s of the range; interact 1-5 %s; squared %s; alpha %s"):format(zoom, each.name,
+			Num(scale, 4), Num(far, 3), table.concat(interact, " "), Num(Ask(UnitDistanceSquared, each.unit), 1),
+			Num(Ask(each.plate.GetAlpha, each.plate))))
+		if far then
+			seen[each.unit] = seen[each.unit] or {}
+			seen[each.unit][zoom] = far
+		end
+		if interact[4] == "true" then seen.inside = (seen.inside or 0) + 1 end
+		if interact[4] == "false" then seen.outside = (seen.outside or 0) + 1 end
+	end
+end
+local RETAIL_ZOOMS = { { 3, 20 }, { 8, 14 }, { 15, 10 } } -- (zoom, our text's height in pixels)
+local function RetailLooks(r)
+	if not Start(r) then return end
+	ns.ApplyCVarSet(RETAIL, true)
+	r:Sleep(1.5)
+	if not Steps.Need(r, "nameProbeRetail") then return r:Skip("no NPC with a title near") end
+	r:Prompt("Hands off, stand still: marks, our names and the game's. A bit over a minute.", nil, 75, nil, true)
+	for _, name in ipairs({ "nameplateSize", "nameplateStyle", "nameplateMinScale", "nameplateMaxScale", "nameplateMinScaleDistance",
+		"nameplateMaxScaleDistance", "nameplateMaxDistance", "nameplateSelectedScale", "nameplateOtherAtBase",
+		"nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs", "UnitNameNPC", "UnitNameFriendlyPlayerName" }) do
+		r:Log(("setting %s = %s (default %s)"):format(name, tostring(Ask(GetCVar, name)), tostring(Ask(GetCVarDefault, name))))
+	end
+	-- Where a plate is pinned: the same view, its size and style changed.
+	ZoomTo(r, 5)
+	local pins = 0
+	for i = 1, 4 do
+		local look = LOOKS[i]
+		if look[2] then ns.ApplyCVarSet(look[2], true) end
+		r:Sleep(1)
+		local ok, _, height = pcall(C_NamePlate.GetNamePlateSize)
+		local count = Dress(r, "marks", Everyone())
+		if count > 0 then pins = pins + 1 end
+		r:Log(("%s: plate height %s, size %s style %s, %d marked"):format(look[1], ok and Num(height, 1) or "error",
+			tostring(GetCVar("nameplateSize")), tostring(GetCVar("nameplateStyle")), count))
+		r:Shot("retail pin, " .. look[1])
+		Dress(r, nil)
+		if look[2] then ns.ApplyCVarSet(look[2], false) end
+	end
+	-- One view, three zooms: the marks, ours on the plate's edge, the game's own.
+	local shot = 0
+	for _, each in ipairs(RETAIL_ZOOMS) do
+		local zoom, px = each[1], each[2]
+		ZoomTo(r, zoom)
+		local marked = Dress(r, "marks", Everyone())
+		r:Shot(("retail zoom %d, marks"):format(zoom))
+		local texts = Dress(r, "text", Everyone(), px)
+		r:Shot(("retail zoom %d, ours on the edge, %d px"):format(zoom, px))
+		Dress(r, nil)
+		ns.ApplyCVarSet(RETAIL_OFF, true)
+		r:Sleep(1.5)
+		local left = #Everyone()
+		r:Shot(("retail zoom %d, the game's names"):format(zoom))
+		ns.ApplyCVarSet(RETAIL_OFF, false)
+		r:Sleep(1.5)
+		r:Log(("zoom %d (read %s): %d marked, %d with our text at %d px, %d plates left for the game's names"):format(zoom,
+			Num(Ask(GetCameraZoom)), marked, texts, px, left))
+		if marked > 0 and texts > 0 and left == 0 then shot = shot + 1 end
+	end
+	-- Near from far.
+	local seen = {}
+	ns.ApplyCVarSet(HALF, true)
+	r:Sleep(1)
+	for _, zoom in ipairs({ 3, 8, 15 }) do
+		ZoomTo(r, zoom)
+		r:Sleep(0.5)
+		RetailReads(r, zoom, seen)
+	end
+	ns.ApplyCVarSet(HALF, false)
+	local units, follows = 0, 0
+	for _, reads in pairs(seen) do
+		if type(reads) == "table" and reads[3] and reads[15] then
+			units = units + 1
+			if reads[15] > reads[3] + 0.02 then follows = follows + 1 end
+		end
+	end
+	r:Log(("ANSWER distance: a plate's scale grew with the camera's distance on %d of %d; within 28 yd answered yes %d, no %d"):format(
+		follows, units, seen.inside or 0, seen.outside or 0))
+	-- Our names as they are today, CineMode on, for the same three views.
+	local ours = 0
+	if Ready(r, true) then
+		for _, each in ipairs(RETAIL_ZOOMS) do
+			ZoomTo(r, each[1])
+			local drawn = 0
+			for _, one in ipairs(Everyone()) do
+				local text = ns.PlateNameText(one.plate)
+				if text then
+					drawn = drawn + 1
+					r:Log(("  ours, zoom %d, %s: %s px, height %s"):format(each[1], one.name, tostring(text.px), tostring(text.y)))
+				end
+			end
+			if drawn > 0 then ours = ours + 1 end
+			r:Shot(("retail zoom %d, our names today"):format(each[1]))
+		end
+	end
+	r:Verdict(pins == 4, ("marks drawn in %d of 4 plate looks"):format(pins))
+	r:Verdict(shot == 3, ("%d of 3 zooms shot as marks, ours on the edge and the game's names"):format(shot))
+	r:Verdict(ours == 3, ("our names of today shot at %d of 3 zooms"):format(ours))
+	r:Verdict(units > 0, ("a plate's scale read on %d units (what it says: the ANSWER line)"):format(units))
+end
+
+-- The two sizes, on both clients: near and far by the camera's distance (PlateParts' plateSightNear.Far). The zoom does
+-- the walking: an NPC 5 to 15 yards off is near zoomed in and far zoomed out.
+local function YardsOf(plate)
+	local scale, ui = Steps.Num(Ask(plate.GetScale, plate)), UIParent:GetEffectiveScale()
+	local low, high = tonumber(GetCVar("nameplateMinScale")), tonumber(GetCVar("nameplateMaxScale"))
+	if not (scale and low and high and high > low) then return nil end
+	local from = tonumber(GetCVar("nameplateMaxScaleDistance")) or 0
+	local to = (ns.isRetail and (tonumber(GetCVar("nameplateMaxDistance")) or 60) + 3 or 46)
+		- (tonumber(GetCVar("nameplateMinScaleDistance")) or 0)
+	return from + (high - scale / ui) / (high - low) * (to - from)
+end
+Steps.DefineNeed("nameProbeSizes", {
+	ask = "Out of the dungeon, face any friendly NPC a few steps away, with no target. It goes on by itself.",
+	-- (Asked zoomed in, so a plate's distance is nearly yours: qab18 took the zoom off a far camera's distance and
+	-- turned away four NPCs for a minute, its line not saying why.)
+	read = function(_, info)
+		info.target, info.inside, info.all, info.said = UnitExists("target") and true or false, 0, 0, nil
+		info.place = ns.PlateSuffix() == "Instances"
+		local nearest
+		for _, each in ipairs(NPCPlates()) do
+			local yards, name = YardsOf(each.plate), ns.PlateNameText(each.plate) ~= nil
+			info.all = info.all + 1
+			if yards and yards < 15.5 and name then info.inside = info.inside + 1 end
+			if not nearest or (yards or 99) < nearest then
+				nearest = yards or 99
+				info.said = ("nearest %s: %s yards, our name %s"):format(each.name, Num(yards, 1), name and "up" or "NOT UP")
+			end
+		end
+		return info.inside > 0 and not info.target and not info.place
+	end,
+	line = function(info)
+		return ("friendly NPCs %s, near enough %s (need 1 within 15 yards)%s%s%s"):format(tostring(info.all), tostring(info.inside),
+			info.said and "; " .. info.said or "", info.place and "; leave the dungeon" or "",
+			info.target and "; clear your target (Escape)" or "")
+	end,
+})
+-- Each name now: its distance from the camera, near or far, its size. wrong: past the slack on one side and sized for the other.
+local function SizesNow(r, label, seen)
+	local near, drawn, wrong, off = ns.plateSightNear, 0, 0, 0
+	for _, each in ipairs(Everyone()) do
+		local text, line = ns.PlateNameText(each.plate), ns.PlateLine2Text(each.plate)
+		local yards = YardsOf(each.plate)
+		if text and yards then
+			drawn = drawn + 1
+			local far = near.out[each.plate]
+			local bad = far == nil or far and yards < near.FAR_AT - near.FAR_SLACK - 0.5
+				or not far and yards > near.FAR_AT + near.FAR_SLACK + 0.5
+			local placed = text.y == 0 and (line ~= nil and line.iconFront == nil) == ((text.rise or 0) > 0)
+			if bad then wrong = wrong + 1 end
+			if not placed then off = off + 1 end
+			seen[each.unit] = seen[each.unit] or {}
+			seen[each.unit][far and "far" or "near"] = text.size
+			r:Log(("  %s, %s: %.1f yards from the camera, %s, size %s (%s px), lifted %s%s%s"):format(label, each.name, yards,
+				tostring(far == nil and "not told" or far and "far" or "near"), Num(text.size, 3), tostring(text.px),
+				tostring(text.rise), bad and " WRONG SIZE" or "", placed and "" or " WRONG PLACE"))
+		end
+	end
+	return drawn, wrong, off
+end
+-- Every frame for so long: each change of size, how much of the name showed as it came, and when.
+local function WatchSizes(r, label, seconds)
+	local began, last, changes, seenChange, flips = GetTime(), {}, 0, 0, 0
+	repeat
+		for _, each in ipairs(Everyone()) do
+			local text = ns.PlateNameText(each.plate)
+			local size, alpha = text and text.size, text and Steps.Num(Ask(text.GetAlpha, text))
+			local was = last[each.unit]
+			if size and alpha then
+				-- (A name that came up at the wrong size: told far while its plate was growing in, the chest of q1ddc. fits: its
+				-- size was once right for its distance; a new plate's distance is told from 0.3 s on.)
+				local at = GetTime()
+				if not was or was.plate ~= each.plate then was = { bornAt = at, fits = at == began } end -- (standing already: not judged)
+				if was.plate and was.size ~= size and not was.fits then
+					flips = flips + 1
+					r:Log(("  %s, %s: came up at the wrong size, right %.2f s later"):format(label, each.name, at - was.bornAt))
+				end
+				local yards, far = YardsOf(each.plate), ns.plateSightNear.out[each.plate]
+				if was.size and was.size ~= size then was.fits = false end
+				if yards and at - was.bornAt > 0.3 and (far and yards > 16 or far == false and yards < 20) then was.fits = true end
+				if was.plate == each.plate and was.size ~= size then
+					changes = changes + 1
+					-- (Its first frame at the new size: 0.35 is as far in as one slow frame takes it.)
+					if alpha > 0.35 then seenChange = seenChange + 1 end
+					r:Log(("  %s, %s: %.3f -> %.3f at %.2f s, %.2f of it showing (%.2f the frame before), %s yards"):format(label, each.name,
+						was.size, size, GetTime() - began, alpha, was.alpha, Num(YardsOf(each.plate), 1)))
+				end
+				was.plate, was.size, was.alpha = each.plate, size, alpha
+				last[each.unit] = was
+			else
+				last[each.unit] = nil
+			end
+		end
+		r:Sleep(0)
+	until GetTime() - began >= seconds
+	return changes, seenChange, flips
+end
+local function SizeLooks(r)
+	if not Ready(r, true) then return end
+	r:Set("plateNameFarStep", ns.DEFAULTS.plateNameFarStep)
+	r:Set("plateNameSizeBy", "fixed")
+	r:Set("plateNameFixedSize", true)
+	r:Set("plateNameY", 0)
+	Refreshed(r)
+	local set = ns.plates.FAR_NAME_CVARS
+	r:Log(("held %s; min %s max %s, distances %s / %s, far at %s, back at %s"):format(tostring(set.active), tostring(GetCVar("nameplateMinScale")),
+		tostring(GetCVar("nameplateMaxScale")), tostring(GetCVar("nameplateMinScaleDistance")), tostring(GetCVar("nameplateMaxScaleDistance")),
+		Num(ns.plateSightNear.farOut, 4), Num(ns.plateSightNear.farBack, 4)))
+	ZoomTo(r, 2)
+	if not Steps.Need(r, "nameProbeSizes") then return r:Skip("nobody near") end
+	r:Prompt("Hands off, stand still: names near and far as the camera moves. About 45 seconds.", nil, 45, nil, true)
+	local seen, drawn, wrong, off = {}, 0, 0, 0
+	local function Look(label, edges)
+		local up, bad, lost = SizesNow(r, label, seen)
+		if up > 0 then drawn = drawn + 1 end
+		wrong, off = wrong + bad, off + lost
+		Edges(edges, Everyone())
+		r:Shot(label)
+		Edges(false)
+	end
+	for _, zoom in ipairs({ 3, 8, 20 }) do -- (20, or as far as yours goes: an NPC close by is far then too)
+		ZoomTo(r, zoom)
+		r:Sleep(1.5) -- (a change held half a second, then faded)
+		Look("sizes, zoom " .. zoom, false)
+	end
+	Look("sizes, zoom 20, the plates' edges marked", true)
+	-- The camera in and out: each name changes once, unseen.
+	local changes, visible, flips = 0, 0, 0
+	for _, zoom in ipairs({ 2, 20 }) do
+		local game = ns.GAME_ZOOM or {};
+		(game.CameraZoomIn or CameraZoomIn)(50);
+		(game.CameraZoomOut or CameraZoomOut)(zoom)
+		local some, shown, anew = WatchSizes(r, "to zoom " .. zoom, 3.5)
+		changes, visible, flips = changes + some, visible + shown, flips + anew
+	end
+	local both, ratios, off67 = 0, {}, 0
+	for _, sizes in pairs(seen) do
+		if sizes.near and sizes.far then
+			both = both + 1
+			ratios[#ratios + 1] = ("%.2f"):format(sizes.far / sizes.near)
+			-- (Whole pixels: a few hundredths either way. q5aee passed with 0.82, a wrong measure held by Min size.)
+			if math.abs(sizes.far / sizes.near - ns.DEFAULTS.plateNameFarStep) > 0.06 then off67 = off67 + 1 end
+		end
+	end
+	r:Log("ANSWER far size of near, each name seen at both: " .. table.concat(ratios, " "))
+	-- An icon alone, where a service NPC is near (q3937's walked off before its shot).
+	-- (Only one near enough: past 28 yards a dimmed one's title is hidden, Service NPCs' own setting. q1ddc judged three
+	-- ~50 yards off and failed.)
+	ZoomTo(r, 2)
+	local by = 0
+	for _, each in ipairs(ServicePlates()) do if (YardsOf(each.plate) or 99) < 25 then by = by + 1 end end
+	r:Log(("service NPCs within 25 yards, for an icon alone: %d"):format(by))
+	if by > 0 then
+		for key, value in pairs(ns.nameProbeTitleRows) do r:Set(key, value) end
+		r:Set("nameServiceIcons", true)
+		Refreshed(r)
+		ZoomTo(r, 5)
+		local alone, bad = TitlesAlone("icons alone, zoom 5", r)
+		r:Shot("icons alone, zoom 5")
+		r:Verdict(alone > 0 and bad == 0, ("%d icons alone, %d wrongly placed"):format(alone, bad))
+	end
+	r:Verdict(drawn == 4, ("our names up in %d of 4 looks"):format(drawn))
+	r:Verdict(wrong == 0, ("%d names at the wrong size for their distance"):format(wrong))
+	r:Verdict(off == 0, ("%d names off the plate's edge"):format(off))
+	r:Verdict(both > 0 and off67 == 0, ("%d names seen near and far, %d of them not at two thirds"):format(both, off67))
+	r:Verdict(flips == 0, ("%d names came up at the wrong size"):format(flips))
+	r:Verdict(changes > 0 and visible == 0, ("%d changes of size as the camera moved, %d of them in view"):format(changes, visible))
 end
 
 ns.TestKit.Define({
@@ -784,7 +1183,8 @@ ns.TestKit.Define({
 			for _, line in ipairs(lines) do r:Log(line) end
 			r:Verdict(#lines > 0, ("%d name and plate settings listed"):format(#lines))
 		end },
-		{ key = "built", title = "our new names on NPCs (click one, then hands off)", seconds = 60, run = function(r)
+		{ key = "built", title = "our new names on NPCs (click one, then hands off)",
+			proven = "q0cea 2026-12-25: 21 names in 7 looks, none wrong; titles alone is its own step", seconds = 60, run = function(r)
 			BuiltLooks(r)
 			AllOff(r)
 		end },
@@ -793,5 +1193,20 @@ ns.TestKit.Define({
 			PlayerLooks(r)
 			AllOff(r)
 		end },
+		{ key = "titles", title = "service NPCs' titles alone, near and far",
+			proven = "q3937 2026-12-25: titles clear of the head at zoom 5 and 15; an icon alone is in sizes", seconds = 25, run = function(r)
+			TitleLooks(r)
+			AllOff(r)
+		end },
+		{ key = "sizes", title = "names near and far, on the plate's edge", seconds = 45, run = function(r)
+			SizeLooks(r)
+			AllOff(r)
+		end },
+		ns.isRetail and { key = "retail", title = "retail: where plates are pinned, the game's names, near from far",
+			proven = "q5dc4 2026-12-25: pinned by the bottom, the game's names on it; the scale gives the camera's distance",
+			seconds = 75, run = function(r)
+			RetailLooks(r)
+			AllOff(r)
+		end } or nil,
 	},
 })

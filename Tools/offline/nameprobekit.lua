@@ -3,7 +3,9 @@
 -- plates that don't scale, the distance verdicts FAIL (they can't pass by accident).
 --   python -I Tools/offline/run.py Tools/offline/nameprobekit.lua < /dev/null
 -- luacheck: push ignore 111 112 113 121 122
-local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
+-- (retail as the argument: only the retail step, which Forever hasn't.)
+local CLIENT = arg and arg[1] == "retail" and "retail" or "forever"
+local ns = dofile("Tools/offline/load.lua")(CLIENT, "CinematicDev.toc")
 local fails, now = 0, 100
 local function Check(ok, text)
 	if not ok then fails = fails + 1 end
@@ -61,7 +63,7 @@ for i, npc in ipairs(NPCS) do
 	plate.UnitFrame.name = plate.UnitFrame:CreateFontString()
 	plate.GetScale = function()
 		-- (The UI scale is in a plate's own scale, and it stops shrinking at ~46 yards: q9aa7.)
-		local far = math.min(1, (zoom + npc[2]) / 46)
+		local far = math.min(1, (zoom + npc[2]) / (CLIENT == "retail" and tonumber(Get("nameplateMaxDistance")) + 3 or 46))
 		return UIParent:GetEffectiveScale() * (scales and 1 - (1 - tonumber(Get("nameplateMinScale"))) * far or 1)
 	end
 	plate.GetEffectiveScale = function(self) return self:GetScale() end
@@ -99,18 +101,40 @@ for i, npc in ipairs(NPCS) do
 	ours[plates[i]] = { y = 0, px = 20, drawn = true }
 	under[plates[i]] = (npc[3] or npc[4]) and {} or nil
 end
+-- (Their two sizes as the camera moves: near and far at 18 yards, sized while faded out. inView: one that isn't;
+-- oneSize: never far.)
+local inView, oneSize = false, false
+local lateAt, wrongTill -- (a name out of view, then up far while near till wrongTill)
+local function Sizes()
+	for i, npc in ipairs(NPCS) do
+		local text, far = ours[plates[i]], not oneSize and zoom + npc[2] > 18
+		if i == 1 and wrongTill and now < wrongTill then far = true end
+		text.alpha = text.far ~= nil and text.far ~= far and not inView and 0.05 or 1
+		text.far, text.size = far, far and 0.67 or 1
+		text.GetAlpha = text.GetAlpha or function(self) return self.alpha end
+		ns.plateSightNear.out[plates[i]] = far
+	end
+end
+Sizes()
 ns.PlateNameText = function(plate)
 	local text = cine and not hidden and ours[plate] or nil
+	if lateAt and plate == plates[1] and now < lateAt then text = nil end
 	if text then text.rise = under[plate] and not sunk and 21 or 0 end
 	return text
 end
 ns.PlateLine2Text = function(plate) return cine and under[plate] or nil end
+-- (A vendor's name's words: gone under Titles only, unless the test left an NPC row on, as the game's plate pass does.)
+ns.PlateServiceMatch = function(_, unit) return byUnit[unit] ~= nil and byUnit[unit][3] ~= nil end
+ns.PlateNameLevel = function()
+	return cine and not hidden and 1 or 0, ns.db.nameServiceShow == "title" and not ns.db.nameAlwaysFriendlyNPCs and 0 or 1
+end
 ns.PlateNameEach = function(f) for plate, text in pairs(ours) do f(plate, text) end end
 ns.RefreshAllPlates = function() end
 C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "target" and target and plates[1] or nil end
 Cinematic_ToggleCineMode = function()
 	cine = not cine
 	ns.lastCinematic = cine
+	ns.ApplyCVarSet(ns.plates.FAR_NAME_CVARS, cine)
 	cvars.nameplateshowfriendlynpcs = cine and "1" or START.nameplateshowfriendlynpcs
 end
 
@@ -127,6 +151,7 @@ local function Step(seconds)
 	local till = now + seconds
 	while now < till and ns.TestKit.Running() do
 		now = now + 0.05
+		Sizes()
 		local due = timers
 		timers = {}
 		for _, t in ipairs(due) do
@@ -140,6 +165,7 @@ local function Step(seconds)
 		if box:find("click Ready", 1, true) then Press("Ready") box = "" end
 		if box:find("looks smoother", 1, true) then Press("B") box = "" end
 		if box:find("with a title (a vendor", 1, true) then target = true box = "" end
+		if box:find("with no target. It goes", 1, true) then target = false box = "" end -- (Escape)
 	end
 end
 local function Lines(pattern)
@@ -155,6 +181,66 @@ local function Back(when)
 end
 
 UIParent.GetEffectiveScale = function() return 0.64 end
+-- The near and far step, on both clients: clean, and each thing that could be wrong fails.
+do
+	local function Sizing(what, fail)
+		shots = 0
+		ns.HandleSlash("debug nameprobe sizes")
+		Step(200)
+		local bad = Lines("verdict FAIL")
+		Check(#Lines("DONE: ") == 1 and #bad == fail, ("sizes, %s: %d FAIL (%d)"):format(what, fail, #bad))
+		if #bad ~= fail then for _, line in ipairs(CinematicDB.nameProbeTestLog) do print("    " .. line) end end
+		Back("sizes, " .. what)
+	end
+	Sizing("as built", 0)
+	Check(shots == 5, "sizes: 5 screenshots (" .. shots .. ")")
+	for _, line in ipairs(Lines("verdict")) do print("  " .. line) end
+	inView = true
+	Sizing("a name sized in view", 1)
+	-- (One comes up as the camera is near, small first: q1ddc's chest.)
+	local In = ns.GAME_ZOOM.CameraZoomIn
+	local outs = 0
+	ns.GAME_ZOOM.CameraZoomIn = function(by)
+		outs = outs + 1
+		if outs == 5 then lateAt, wrongTill = now + 1, now + 2 end
+		In(by)
+	end
+	inView = false
+	Sizing("a name up at the wrong size", 1)
+	ns.GAME_ZOOM.CameraZoomIn, lateAt, wrongTill = In, nil, nil
+	inView, oneSize = false, true
+	Sizing("never a far one", 3)
+	oneSize, sunk = false, true
+	Sizing("on their titles", 2)
+	sunk, shots = false, 0
+end
+if CLIENT == "retail" then
+	ns.HandleSlash("debug nameprobe retail")
+	Step(200)
+	for _, line in ipairs(Lines("verdict")) do print("  " .. line) end
+	for _, line in ipairs(Lines("ANSWER")) do print("  " .. line) end
+	Check(#Lines("verdict PASS") == 4 and #Lines("verdict FAIL") == 0 and #Lines("DONE: ") == 1, "retail: the step ends clean")
+	Check(shots == 16, "retail: 16 screenshots: 4 looks, 3 zooms x 3, 3 of ours today (" .. shots .. ")")
+	Check(#Lines("dressing a plate failed") == 0, "retail: every plate dressed")
+	Check(#Lines("grew with the camera's distance on 7 of 7") == 1, "retail: a scale that follows distance is told")
+	Back("retail, after the run")
+	scales = false
+	ns.HandleSlash("debug nameprobe retail")
+	Step(200)
+	Check(#Lines("grew with the camera's distance on 0 of 7") == 1, "retail: a scale that doesn't is told too")
+	Back("retail, after the second run")
+	hidden = true
+	ns.HandleSlash("debug nameprobe retail")
+	Step(200)
+	Check(#Lines("verdict FAIL") == 1 and #Lines("DONE: ") == 1, "retail: none of our names up: FAIL, and it still ends")
+	ns.HandleSlash("debug nameprobe retail")
+	Step(20)
+	ns.HandleSlash("debug nameprobe")
+	Back("retail, after a Stop")
+	if fails > 0 then os.exit(1) end
+	return
+end
+Check(#Lines("retail") == 0, "Forever: no retail step")
 ns.HandleSlash("debug nameprobe full")
 Step(400)
 local done = Lines("DONE: ")[1]
@@ -163,7 +249,7 @@ Check(done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 0 ski
 for _, pattern in ipairs({ "verdict FAIL", "dressing a plate failed", "can't be made" }) do
 	for _, line in ipairs(Lines(pattern)) do Check(false, line) end
 end
-Check(shots == 29, "29 screenshots: 6 looks, 3 zooms x 3, the grid, 8 of the built names, 5 of players' (" .. shots .. ")")
+Check(shots == 37, "37 screenshots: 6 looks, 3 zooms x 3, the grid, 7 of the built names, 5 of players', 4 of titles, 5 of sizes (" .. shots .. ")")
 Check(#Lines("  cell ") == 55, "55 cells logged for the measure (" .. #Lines("  cell ") .. ")")
 Check(#Lines("glide 3 to 15") == 1 and #Lines("ANSWER feel: B") == 1, "the glide and your answer are logged")
 Back("after the run")
@@ -175,11 +261,12 @@ Step(200)
 Check(#Lines("verdict FAIL") >= 1, "no scaling: the distance step fails (" .. #Lines("verdict FAIL") .. ")")
 Back("after the failed step")
 
--- A plain run: only the place and the built names; a name not lifted over its title fails.
+-- The titles alone; a name not lifted over its title fails.
 target, shots = false, 0
-ns.HandleSlash("debug nameprobe")
+ns.HandleSlash("debug nameprobe titles")
 Step(200)
-Check(shots == 8 and #Lines("DONE: ") == 1 and #Lines("verdict FAIL") == 0, "a plain run: the built names, clean (" .. shots .. " shots)")
+Check(shots == 4 and #Lines("DONE: ") == 1 and #Lines("verdict FAIL") == 0 and #Lines("verdict PASS") == 2 and #Lines("nameProbeService: already") == 1,
+	"a plain run: titles alone, clean, nothing asked by a vendor (" .. shots .. " shots)")
 Back("after a plain run")
 sunk, target = true, false
 ns.HandleSlash("debug nameprobe built")
@@ -188,6 +275,16 @@ Check(#Lines("verdict FAIL") == 2, "names left on their titles: FAIL (" .. #Line
 ns.HandleSlash("debug nameprobe players")
 Step(200)
 Check(#Lines("verdict FAIL") == 1, "names left on their guilds: FAIL (" .. #Lines("verdict FAIL") .. ")")
+target = false
+ns.HandleSlash("debug nameprobe titles")
+Step(200)
+Check(#Lines("verdict FAIL") == 2, "titles off the plate's edge: FAIL (" .. #Lines("verdict FAIL") .. ")")
+sunk = false
+ns.nameProbeTitleRows.nameAlwaysFriendlyNPCs = true
+ns.HandleSlash("debug nameprobe titles")
+Step(200)
+Check(#Lines("verdict FAIL") == 2, "the names' words left up: FAIL (" .. #Lines("verdict FAIL") .. ")")
+ns.nameProbeTitleRows.nameAlwaysFriendlyNPCs = false
 Back("after the players step")
 sunk = false
 
