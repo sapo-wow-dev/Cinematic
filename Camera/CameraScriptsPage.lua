@@ -38,7 +38,7 @@ local KIND_NAMES = { rotate = "Rotate", tilt = "Tilt", zoom = "Zoom",
 	wait = "Wait", together = "Together", ["repeat"] = "Repeat", emote = "Emote",
 	putback = "Undo its turns", sway = "Sway", spin = "Spin",
 	aim = "Aim at", play = "Play script", endMusic = "End music",
-	follow = "Follow your turns", behind = "Swing behind you", keepup = "Keep up with who's talking" }
+	follow = "Follow Turns", behind = "Swing behind you", keepup = "Keep up with who's talking" }
 -- The add buttons' groups (CameraScripts.lua's ns.CAMERA_SCRIPT_ADD_GROUPS).
 local ADD_GROUP_NAMES = { move = "Move the camera", wait = "Wait", group = "Group steps", other = "Other" }
 -- (A field's name: by its kind first, where the same key means something else there.)
@@ -80,7 +80,7 @@ local HINTS = {
 	["repeat"] = "Runs the steps inside it again. 0 times means until the camera ends (the preview shows three).",
 	emote = "Your character does this emote (a word, like wave or cheer).",
 	putback = "Undoes every turn, tilt and zoom this scene made, all at once, by adding up its own turns (the game never says which way the camera points). If you move the camera yourself, it starts counting again from there. With Zoom too off, the zoom stays, so a Zoom next to it in a Together can bring it back at its own speed.",
-	keepup = "Runs until the camera ends or until the Wait it's in, so put it in a Together next to the rest. When the NPC an Aim at (Who's talking) swung to walks more than Framing degrees from the middle (or from where the swing left them) while their bubble shows, the camera follows with a steady turn their way, at most Top speed (degrees a second), easing to a stop once they're back. Turn at most is the limit in degrees from where the camera started. The script's other turns wait meanwhile. Don't put it next to a Follow your turns.",
+	keepup = "Runs until the camera ends or until the Wait it's in, so put it in a Together next to the rest. When the NPC an Aim at (Who's talking) swung to walks more than Framing degrees from the middle (or from where the swing left them) while their bubble shows, the camera follows with a steady turn their way, at most Top speed (degrees a second), easing to a stop once they're back. Turn at most is the limit in degrees from where the camera started. The script's other turns wait meanwhile. Don't put it next to a Follow Turns.",
 	behind = "Swings the view around behind you over this many seconds, turning at most Turn speed (degrees a second); the height stays. It only works while you're moving (a flight, walking or running), since the game doesn't turn the camera while you stand still. Where it ends counts as where the scene started, for Undo its turns and Sway.",
 	sway = "A random spot within Arc of where the camera was as this sway first ran, At least that far on; then it creeps on at Drift degrees a second through Pause, easing off before the edge. Middle: favor spots near the middle. Camp Tent Keep clear: with a Camp Tent seen nearby (your cursor was on it), each sway ends well away from it and never turns past it, and one first seen mid-turn with the tent ahead slows it to a stop (the camera goes through tents).",
 	spin = "Spins round and round from Start speed, speeding up by Speed-up each second to Top speed (degrees a second). 0 seconds means until the camera ends. Speed match is the seconds it takes to go from the previous turn's speed to its own.",
@@ -176,7 +176,7 @@ local function StepText(step)
 	elseif k == "endMusic" then
 		return L["End the music over %s s"]:format(Num(step.secs))
 	elseif k == "follow" then
-		return L["Follow your turns, catching up %s s after"]:format(Num(step.after))
+		return L["Follow Turns, catching up %s s after"]:format(Num(step.after))
 	elseif k == "keepup" then
 		return L["Keep up with who's talking, %s°/s at most"]:format(Num(step.speed))
 	elseif k == "behind" then

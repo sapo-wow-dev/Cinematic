@@ -1,4 +1,4 @@
--- Follow Turns (the Controls page's Follow tab; the user, 2026-12-23: "add this
+-- Follow Turns (the Controls page's Follow Turns tab; the user, 2026-12-23: "add this
 -- as a standalone feature", "the Follow tab is just one tab"): your view holds
 -- while you turn with a key, then glides round behind your new facing, WHERE NO
 -- CAMERA OF OURS IS IN CHARGE: standing, walking by hand, mounted, in a town.
@@ -254,17 +254,17 @@ function ns.BuildFollowTurnsTab(host, kit)
 
 	-- Follow while moving needs the game's Camera Following Style on Never adjust camera (or Respect
 	-- Blizzard setting off, which lets CineMode hold that): the message over the tab says so when it can't.
-	-- The top card: that message (only when it can't work) and the Respect switch.
+	-- (The Respect switch was in a card with it till 2026-12-24, the user: moved down to Moving, all it matters for.)
 	local warnSlot = CreateFrame("Frame", nil, host)
 	warnSlot:SetSize(CARD_W, 6)
 	local warnBox = CreateFrame("Frame", nil, warnSlot)
-	warnBox:SetPoint("TOPLEFT", warnSlot, "TOPLEFT", 8, -6)
-	warnBox:SetWidth(CARD_W - 16)
+	warnBox:SetPoint("TOPLEFT", warnSlot, "TOPLEFT", 0, -6)
+	warnBox:SetWidth(CARD_W)
 	RoundBox(warnBox, { 0.17, 0.09, 0.075 }, { 0.48, 0.2, 0.15, 0.9 }, 8)
 	local warnText = kit.Label(warnBox, "GameFontHighlightSmall", L["Follow while moving can't work. Set Camera Following Style to Never adjust camera in the game's options, or turn off Respect Blizzard setting."])
 	warnText:SetTextColor(1, 0.71, 0.64)
 	warnText:SetPoint("TOPLEFT", warnBox, "TOPLEFT", 10, -8)
-	warnText:SetWidth(CARD_W - 36)
+	warnText:SetWidth(CARD_W - 20)
 	warnText:SetJustifyH("LEFT")
 	warnText.searchSkip = true
 	warnBox:Hide()
@@ -288,11 +288,6 @@ function ns.BuildFollowTurnsTab(host, kit)
 	end
 	kit.AddControl(warnSlot)
 	stack:Add(warnSlot, "label")
-	local respect = SwitchRow("followMoveRespect", L["Respect Blizzard setting"],
-		L["Keeps your Camera Following Style as it is. Off lets Cinematic change it while Follow while moving is on."],
-		function() return ns.YourFollowStyle() == "0" end)
-	local topEnd = stack:Add(Spacer(), "label")
-	local topCard = Card(warnSlot, topEnd)
 
 	-- The picture: you (gold, a nose at the front), the ring the view sits on, the view (blue) joined
 	-- to you by a line, and where behind you is (a grey dot). Its word at the top left says who has it.
@@ -432,11 +427,14 @@ function ns.BuildFollowTurnsTab(host, kit)
 	end
 	kit.AddControl(styleSlot)
 	stack:Add(styleSlot, "label", INSET)
+	local respect = SwitchRow("followMoveRespect", L["Respect Blizzard setting"],
+		L["Keeps your Camera Following Style as it is. Off lets Cinematic change it while Follow while moving is on."],
+		function() return ns.YourFollowStyle() == "0" end)
 	local movingEnd = stack:Add(Spacer(), "label")
 	local movingCard = Card(movingTop, movingEnd)
 
 	ns.followTurnsTab = { respect = respect, follow = follow, warn = warnSlot, warnBox = warnBox, style = styleSlot,
-		styleValue = styleValue, topCard = topCard, movingCard = movingCard, header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
+		styleValue = styleValue, movingCard = movingCard, header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
 		wait = wait, speed = speed, chase = chase, drift = drift, corners = corners, steer = steer, cards = { showCard, glideCard },
 		Status = Status, Paint = Paint } -- (the tests)
 end

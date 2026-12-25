@@ -184,8 +184,8 @@ ColorCo tintti: cut: SepiaSeSep-ishisis
 CombatCom TextTe > GeneralGen: box: YourYo petpe's damagedam (+5 right: GameGa's in groupsgro)
 CombatCom TextTe > GeneralGen: clash: NoneNo / GameGa's in groupsgro
 CombatCom TextTe > GeneralGen: cut: GameGa's in groupsgro
-ControlsCont > FollowFol: cut: AlwaysAlw
-ControlsCont > FollowFol: over: AlwaysAlw / CombatCom
+ControlsCont > FollowFol TurnsTu: cut: AlwaysAlw
+ControlsCont > FollowFol TurnsTu: over: AlwaysAlw / CombatCom
 ControlsCont > TurningTur: cut: AlwaysAlw
 ControlsCont > TurningTur: over: AlwaysAlw / CombatCom
 CraftCr VisionVis: cut: CastCaCas barbaba, ProfessionProfProfes 

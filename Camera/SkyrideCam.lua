@@ -622,13 +622,13 @@ function ns.CreateSkyrideCamPanel(kit)
 	Tick("skyrideTurn", L["Swing into the turn"], L["The camera swings toward your turn when you turn hard with the keys."], "skyrideFollow")
 	Slider("skyrideTurnDeg", L["By"], 5, 60, 5, DEGREES, nil, "skyrideTurn", "skyrideFollow")
 	Slider("skyrideTurnTime", L["Over"], 1, 5, 0.5, SECS, nil, "skyrideTurn", "skyrideFollow")
-	Tick("skyrideFollow", L["Follow your turns"],
+	Tick("skyrideFollow", L["Follow Turns"], -- (the Controls page's name for it, the user, 2026-12-24)
 		L["The camera holds its direction as you turn, then glides back behind you."])
 	Slider("skyrideFollowAfter", L["Glide back after"], 0, 3, 0.25, L["%.2f sec"],
 		L["How long after you stop turning the camera starts gliding back behind you."], "skyrideFollow")
 	Slider("skyrideFollowMost", L["Fall behind at most"], 10, 120, 5, DEGREES,
 		L["The furthest you can turn away before the camera turns with you."], "skyrideFollow")
-	section.flip = "skyrideFollow" -- (not Swing into the turn: Follow your turns stands in for it)
+	section.flip = "skyrideFollow" -- (not Swing into the turn: Follow Turns stands in for it)
 
 	Section("land", L["Landing"])
 	Tick("skyrideCamZoomBack", L["Zoom back to your distance"], L["Landing brings the camera back to the distance you took off at."])

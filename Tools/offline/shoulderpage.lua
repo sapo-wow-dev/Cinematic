@@ -13,6 +13,12 @@ local ns = dofile("Tools/offline/load.lua")(client, nil, function(wow)
 	wow.Methods.SetWidth = function(self, w) self._w = w end
 	wow.Methods.SetSize = function(self, w) self._w = w end
 	wow.Methods.GetWidth = function(self) return self._w or 100 end
+	-- (What each frame was last put on: the Follow Turns tab's row order, below.)
+	local put = wow.Methods.SetPoint
+	wow.Methods.SetPoint = function(self, point, on, ...)
+		self._on = on
+		if put then return put(self, point, on, ...) end
+	end
 end)
 C_EditMode = C_EditMode or {}
 C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
@@ -201,7 +207,7 @@ Check(mlt.tip and mlt.tip.searchTip and mlt.tip:GetScript("OnEnter") and true or
 -- (Short tab names, one row, 2026-12-17, the user: "Shoulder. Sway. Mouse. Wheel."; each tip starts with the full name.)
 local want = { "Shoulder", "Follow HUD", "Cameras", "Calibrate" }
 -- (Follow, 2026-12-24: Camera/FollowTurns.lua's tab.)
-local controlWant = { "Turning", "Sway", "Mouse", "Wheel", "Follow" }
+local controlWant = { "Turning", "Sway", "Mouse", "Wheel", "Follow Turns" }
 for i, name in ipairs(want) do
 	local tab = page.tabs and page.tabs[i]
 	Check(tab and tab.label:GetText() == name, "Shoulder tab " .. i .. " reads " .. name .. " ("
@@ -230,6 +236,13 @@ Check(Rows(page, want) == 1, "the Shoulder Cam page's four tabs on one row")
 Check(Rows(cpage, controlWant) == 1, "the Controls page's five tabs on one row")
 Check(Rows(cpage, { "Turning", "Head Sway", "Mouse Look", "Wheel Zoom", "Follow Turns" }) >= 1, "the long names laid out")
 Rows(cpage, controlWant)
+-- (Respect Blizzard setting last in the Moving card, 2026-12-24, the user: it only matters for Follow while moving.)
+do
+	local tab = ns.followTurnsTab
+	Check(tab.style ~= nil and tab.respect.slot._on == tab.style,
+		"Follow Turns: Respect Blizzard setting sits under Camera Following Style")
+	Check(tab.follow.slot ~= nil and tab.style._on == tab.follow.slot, "Follow Turns: Camera Following Style sits under Follow while moving")
+end
 Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
 Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))
 

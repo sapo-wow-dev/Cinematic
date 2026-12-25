@@ -6866,8 +6866,9 @@ function ns.CreateShoulderCamPanel(kit)
 		{ L["Wheel"],
 			L["How far each mouse wheel notch zooms, and how smoothly."], switchId = "wheelzoom", title = L["Wheel Zoom"] },
 		-- (Follow after Wheel, 2026-12-23, the user: the Auto-run and RP Walk Cams' turn follow, FollowTurns.lua.)
-		{ L["Follow"], L["The camera holds still while you turn with a key, then glides back behind you."],
-			switchId = "followturns", title = L["Follow Turns"] },
+		-- (Follow Turns in full, 2026-12-24, the user: "Follow" alone didn't say follow what.)
+		{ L["Follow Turns"], L["The camera holds still while you turn with a key, then glides back behind you."],
+			switchId = "followturns" },
 		stateId = "Controls/page", -- (its open tab kept apart from the Shoulder Cam page's)
 	}
 	local TURNING_TAB, HEAD_SWAY_TAB, MOUSE_LOOK_TAB, WHEEL_ZOOM_TAB, FOLLOW_TAB = 1, 2, 3, 4, 2
