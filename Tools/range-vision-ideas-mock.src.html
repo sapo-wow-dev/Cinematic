@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Range Vision look ideas</title>
+<meta name="claude:search" content="Eight new looks for Range Vision in a World of Warcraft addon, each shown moving as an enemy comes into range.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:14px/1.3 "Friz Quadrata TT",Georgia,serif;padding:16px}
+main{max-width:1120px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:20px;font-weight:400;color:#ffd100;margin:0 auto 0 0}
+.pills{display:flex;gap:6px}
+button{font:inherit;color:#cfc9b8;background:#24211a;border:1px solid #3a3528;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.on{color:#ffd100;border-color:#ffd100}button:focus-visible{outline:2px solid #ffd100}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:#1a1a1b;border:1px solid #2c2c2f;border-radius:10px;overflow:hidden}
+canvas{display:block;width:100%;aspect-ratio:26/17}
+.t{padding:10px 12px 12px}.t b{font-weight:400;font-size:16px;display:block}.t span{color:#a0a0a6;font-size:13px}
+</style></head><body><main>
+<header><h1>Range Vision look ideas</h1><div class="pills"><button data-m="play">Play</button><button data-m="out">Out of range</button><button data-m="in">In range</button></div></header>
+<div class="grid" id="grid"></div></main>
+<script>
+const ART=/*ART*/{};
+const CARDS=[["lock","Lock on","Nameplate. Our brackets"],["proc","Ready glow","Spell icon. Action bar glow"],["circle","Spell circle","Under you. Ground aiming circle"],["beam","Beam","Click. Energy stream"],
+["claws","Claws","Nameplate, attack goes off. Druid combo points"],["ring","Rune ring","Target frame. Keystone ring"],["gold","Golden corners","Nameplate. Timerunning frame"],["cone","Cone","Under you, for cone spells. Ground cone"]];
+const TAU=Math.PI*2,W=260,H=170,GOLD=[255,209,0],BLUE=[92,190,255],clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,k)=>a+(b-a)*k,out3=k=>1-(1-k)**3;
+/* a small overshoot, then it settles */
+const settle=k=>k>=1?1:1-Math.exp(-6*k)*Math.cos(9*k);
+let mode=matchMedia("(prefers-reduced-motion:reduce)").matches?"in":"play",t=0,last=0,since=0,near=false,k=0,g;
+const img={},tints=new Map;
+document.getElementById("grid").innerHTML=CARDS.map(([id,n,w])=>`<div class="card"><canvas id="${id}" width="${W*2}" height="${H*2}" role="img" aria-label="${n}"></canvas><div class="t"><b>${n}</b><span>${w}</span></div></div>`).join("");
+const pills=()=>document.querySelectorAll("[data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===mode));
+document.addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(b){mode=b.dataset.m;pills()}});pills();
+function tint(n,c){const key=n+c;if(tints.has(key))return tints.get(key);const i=img[n],o=document.createElement("canvas");o.width=i.width;o.height=i.height;const x=o.getContext("2d");x.drawImage(i,0,0);x.globalCompositeOperation="multiply";x.fillStyle=`rgb(${c})`;x.fillRect(0,0,o.width,o.height);x.globalCompositeOperation="destination-in";x.drawImage(i,0,0);tints.set(key,o);return o}
+function put(i,x,y,w,h,a=1,rot=0,fx=1,fy=1,add){if(a<=0)return;g.save();if(add)g.globalCompositeOperation="lighter";g.globalAlpha*=clamp(a);g.translate(x,y);g.scale(fx,fy);if(rot)g.rotate(rot);g.drawImage(i,-w/2,-h/2,w,h);g.restore()}
+/* one frame of a sheet of cols x rows */
+function cell(i,cols,rows,n,x,y,w,h,a=1,fx=1,fy=1,add=true){if(a<=0)return;const cw=i.width/cols,ch=i.height/rows;g.save();if(add)g.globalCompositeOperation="lighter";g.globalAlpha*=clamp(a);g.translate(x,y);g.scale(fx,fy);g.drawImage(i,(n%cols)*cw,Math.floor(n/cols)*ch,cw,ch,-w/2,-h/2,w,h);g.restore()}
+function round(n,x,y,r,c){g.save();g.beginPath();g.arc(x,y,r,0,TAU);g.clip();g.drawImage(img[n],x-r,y-r,r*2,r*2);g.restore();g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.arc(x,y,r,0,TAU);g.stroke()}
+function icon(n,x,y,z,red){g.save();g.beginPath();g.roundRect(x-z/2,y-z/2,z,z,z/7);g.clip();g.drawImage(img[n],x-z/2,y-z/2,z,z);if(red>0){g.globalAlpha=red;g.drawImage(tint(n,[255,70,60]),x-z/2,y-z/2,z,z)}g.restore()}
+function plate(x,y){g.fillStyle="#000c";g.fillRect(x-51,y-6,102,12);g.fillStyle="#c93434";g.fillRect(x-50,y-5,100,10);g.font='13px "Friz Quadrata TT",Georgia,serif';g.textAlign="center";g.fillStyle="#fff";g.fillText("Bear",x,y-11)}
+const mob=y=>{round("bear",130,y,24,"#d83a3a")};
+const DRAW={
+ lock(){mob(118);plate(130,66);const q=near?settle(since/.7):1-out3(clamp(since/.35)),w=mix(84,58,q),h=mix(36,19,q),c=near&&since>.12?BLUE:GOLD,hit=near?clamp(1-Math.abs(since-.22)/.22):0;
+  for(const a of[-1,1])for(const b of[-1,1]){put(tint("corner",c),130+a*w,64+b*h,30,30,near?1:.55+.25*Math.sin(t*3),0,-a,-b);put(img.rim,130+a*w,64+b*h,30,30,.6,0,-a,-b)}
+  if(hit>0){g.fillStyle=`rgba(255,255,255,${hit*.45})`;g.fillRect(80,61,100,10)}},
+ proc(){icon("bolt",130,82,54,1-k);if(near){const f=since/.7;if(f<1)cell(img.burst,5,6,Math.floor(f*30),130,82,150,150);else cell(img.loop,5,6,Math.floor(t*30)%30,130,82,76,76,clamp((f-1)*5))}},
+ circle(){round("me",130,66,24,"#5a94ff");const s=near?.72+.28*settle(clamp(since/.6)):1,c=near?BLUE:GOLD;put(tint("circle",c),130,122,190*s,190*s,near?.95:.4+.12*Math.sin(t*2.5),t*(near?.5:.15),1,.34)},
+ beam(){round("bear",218,58,20,"#d83a3a");round("me",42,112,22,"#5a94ff");const u=t%1.8,c=near?BLUE:GOLD,to=out3(clamp(u/.22)),a=u<1?1:clamp(1-(u-1)/.35),reach=near?1:.55,ax=62,ay=105,dx=136,dy=-41,len=Math.hypot(dx,dy)*reach*to;
+  if(len>2&&a>0){g.save();g.translate(ax,ay);g.rotate(Math.atan2(dy,dx));g.beginPath();g.rect(0,-22,len,44);g.clip();g.globalCompositeOperation="lighter";g.globalAlpha=a*(near?1:.7);const b=tint("beam",c),L=170,off=-(t*190%L);g.save();g.rotate(-Math.PI/2);for(let n=-1;n<4;n++)g.drawImage(b,-13,-off-L+n*L-L,26,L);g.restore();g.restore();
+   const x=ax+dx*reach*to,y=ay+dy*reach*to,r=(near?26:12)*a;const q=g.createRadialGradient(x,y,0,x,y,r+1);q.addColorStop(0,`rgba(255,255,255,${a})`);q.addColorStop(.3,`rgba(${c},${.7*a})`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2)}},
+ claws(){mob(118);plate(130,42);icon("sword",28,142,26,1-k);if(near){const u=(since%1.7)/.75;if(u<1)cell(img.claws,8,3,Math.min(18,Math.floor(u*19)),130,112,78,96,1,1,1,false)}},
+ ring(){g.fillStyle="#000a";g.beginPath();g.roundRect(100,66,118,34,5);g.fill();g.fillStyle="#2f9e3c";g.fillRect(118,82,94,10);g.font='13px "Friz Quadrata TT",Georgia,serif';g.textAlign="center";g.fillStyle="#fff";g.fillText("Bear",166,78);round("bear",84,84,31,"#b08d3e");
+  const s=mix(98,84,near?settle(clamp(since/.6)):1-out3(clamp(since/.4)));put(tint("ring",near?BLUE:GOLD),84,84,s,s,near?1:.55,near?t*1.1:t*.3)},
+ gold(){mob(118);plate(130,66);const n=near?Math.min(62,Math.floor(since*40)):62;const c=near?[150,215,255]:[255,205,90];for(const a of[-1,1])for(const b of[-1,1])cell(tint("corners",c),9,7,near&&since<1.55?n:Math.floor(t*26)%63,130+a*46,66+b*21,44,52,near?1:.6,-a,-b)},
+ cone(){const up=near?settle(clamp(since/.6)):1,c=near?BLUE:GOLD;put(tint("cone",c),130,92,190*up,190*up,near?1:.42+.12*Math.sin(t*2.5),0,1,.66);round("bear",130,42,17,"#d83a3a");round("me",130,140,20,"#5a94ff");icon("nova",28,142,26,1-k)}};
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;since+=dt;const want=mode==="play"?t%5.6>2:mode==="in";if(want!==near){near=want;since=0}k+=((near?1:0)-k)*Math.min(1,dt*9);
+ for(const[id]of CARDS){g=document.getElementById(id).getContext("2d");g.setTransform(2,0,0,2,0,0);g.fillStyle="#161a1d";g.fillRect(0,0,W,H);const q=g.createRadialGradient(130,85,0,130,85,130);q.addColorStop(0,"#34444f");q.addColorStop(1,"#34444f00");g.fillStyle=q;g.fillRect(0,0,W,H);DRAW[id]()}requestAnimationFrame(frame)}
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>requestAnimationFrame(n=>{last=n;frame(n)}));
+</script></body></html>

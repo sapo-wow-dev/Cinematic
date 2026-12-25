@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Range Vision menu mock</title>
+<meta name="claude:search" content="A working mock of the Range Vision settings page in a World of Warcraft addon. Drag the enemy in the picture to change its distance, switch the places an indicator shows on and off, and open a place to pick its look and spells.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:14px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+button{font:inherit;color:inherit}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;color:#8a8a90;font-size:12px}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;cursor:pointer}
+.bar button.on{color:#ffd100;border-color:#ffd100}.bar span{margin:0 2px 0 10px}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px;font-size:13px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0;font-size:13px}
+.tree div{height:22px;line-height:22px;color:#ffd100;white-space:nowrap}
+.tree .w{color:#fff}.l0{padding-left:14px}.l1{padding-left:26px}.l2{padding-left:38px}.l3{padding-left:52px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000);color:#fff}
+.main{position:absolute;left:236px;top:44px;width:665px;bottom:46px;overflow-y:auto;overflow-x:hidden;padding:0 0 4px 8px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 12px 0;font-size:13px}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}
+.q{width:16px;height:16px;border-radius:50%;background:#444;color:#ddd;font-size:11px;display:grid;place-items:center}
+.sw{width:36px;height:18px;border-radius:9px;background:#4a4a50;border:1px solid #6c6c73;position:relative;flex:none;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#c4c4c8}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.pic{width:560px;height:192px;border-radius:14px;overflow:hidden;position:relative;background:#161a1d;border:1px solid #ffffff12;margin-bottom:10px;cursor:ew-resize;touch-action:none}
+.pic canvas{display:block}
+.eye{position:absolute;right:12px;top:10px;width:30px;height:26px;border:0;background:none;cursor:pointer;padding:0}
+.eye svg{width:26px;height:22px}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px;margin-bottom:10px}
+.cap{color:#9e9985;font-size:12px;margin:2px 0 5px 4px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px;position:relative;gap:12px;width:100%;border:0;background:none;text-align:left}
+.card>.row+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.n{white-space:nowrap}.sp{flex:1}.v{color:#c9c9cd;white-space:nowrap}.v small{color:#8a8a90;font-size:12px;margin-left:6px}
+.go{cursor:pointer;border-radius:7px}.go:hover{background:#ffffff0c}
+.ch{color:#ffd100;width:10px;text-align:center;flex:none}
+.ic{width:24px;height:24px;border-radius:5px;flex:none;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(4,40px);column-gap:9px;position:relative}
+.two:before{content:"";position:absolute;left:50%;top:8px;bottom:8px;width:1px;background:#ffffff14}
+.two .row:nth-child(5):before{display:none}.two .row{height:40px;padding:0 10px}.two .n{color:#8f8f95}.two .lit .n{color:#fff}
+.two canvas{border-radius:6px;background:#161a1d;flex:none}.two .row:not(.lit) canvas{opacity:.4}
+.more{color:#ffd100;background:none;border:0;padding:4px 4px 8px;cursor:pointer;display:block}
+#top{position:sticky;top:0;z-index:2;background:#1a1a1b;padding-bottom:1px}
+.head{display:flex;align-items:center;gap:10px;width:560px;margin-bottom:10px;height:26px}
+.back{border:0;background:none;color:#ffd100;cursor:pointer;padding:0 6px 0 2px;font-size:22px;line-height:20px}
+.head h1{font-size:18px;font-weight:400;color:#ffd100;margin:0}
+.chips{display:flex;gap:6px;width:560px;margin-bottom:10px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:7px;height:32px;padding:0 11px 0 4px;border-radius:9px;background:#1c1c1f;border:1px solid #3d3d42;cursor:pointer;color:#bbb}
+.chip:not(.on):not(.add){padding:0 4px}.chip.on{border-color:#ffd100;color:#ffd100;background:#201d12}.chip.add{padding:0 12px;color:#ffd100}
+.chip u{text-decoration:none;color:#8a8a90;margin-left:3px;padding:0 2px}.chip u:hover{color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:560px;margin-bottom:10px}
+.tile{background:#161a1d;border:1px solid #3d3d42;border-radius:10px;padding:0 0 6px;color:#ccc;font-size:13px;cursor:pointer;overflow:hidden;position:relative}
+.tile canvas{display:block;width:100%}.tile:hover{border-color:#77777c}.tile.on{border-color:#ffd100;color:#ffd100;background:#201d12}
+.tile:disabled{cursor:default;border-color:#2c2c30;color:#77777c}.tile:disabled canvas{opacity:.3}.tile .ic{position:absolute;right:6px;top:6px;width:18px;height:18px}
+.sl b{position:absolute;top:50%;width:2px;height:6px;margin:-3px 0 0 -1px;background:#fff5;border-radius:1px}.sl{width:236px;height:18px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:7px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:2px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.val{color:#ffd100;width:58px;text-align:right}
+select{background:#101011;border:1px solid #4a4230;border-radius:6px;color:#fff;font:inherit;padding:3px 8px;width:306px}
+.pills{display:flex;gap:5px}.pills button{border:1px solid #3d3d42;background:#101011;border-radius:7px;padding:3px 11px;color:#999;cursor:pointer}.pills .on{color:#ffd100;border-color:#8a7420;background:#201d12}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #0000;outline:1px solid #555;cursor:pointer;padding:0;margin:0 0 0 3px;vertical-align:middle}.dot.on{outline:2px solid #ffd100}
+input.dot{appearance:none;overflow:hidden;background:conic-gradient(#f44,#fd0,#4c4,#4bf,#a5f,#f44)}input.dot::-webkit-color-swatch{opacity:0}input.dot::-moz-color-swatch{opacity:0}
+.off{opacity:.4}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible,select:focus-visible{outline:2px solid #ffd100}
+@media(max-width:940px){.win{zoom:.74}}
+</style></head><body>
+<div class="bar">Start as<button data-p="new">New player</button><button data-p="mage">Mage with many ranges</button><span>Talents</span><button data-tal="Frost">Frost</button><button data-tal="Fire">Fire</button><button data-tal="Arcane">Arcane</button></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="l0">Cinematic</div><div class="l1 w">Interface</div><div class="l1 w">Camera</div><div class="l1 w">Atmosphere</div><div class="l1">Visions</div><div class="l2">Combat</div><div class="l3 w">Heal Vision</div><div class="l3 w">Damage Vision</div><div class="l3 w">Vitals Vision</div><div class="l3 sel">Range Vision</div><div class="l2 w">World</div><div class="l2 w">Moments</div><div class="l2 w">Wind Guide</div><div class="l1 w">Help &amp; Community</div></div>
+<div class="main" id="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> Combat <i>&gt;</i> <b>Range Vision</b><span class="q">?</span><button class="sw" id="page" aria-label="Enable Page"></button></div>
+<div id="top"><div class="pic" id="pic"><canvas id="cv"></canvas><button class="eye" id="eye" aria-label="Pause or play"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle id="pupil" cx="13" cy="11" r="4" fill="#ffd100"/></svg></button></div>
+<div id="head"></div></div>
+<div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const ART=/*ART*/{};
+const $=i=>document.getElementById(i),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),TAU=Math.PI*2;
+/* what a mage has on the bars: name, yards, school, cooldown */
+const SP={Fireball:["Fireball",35,"Fire",0],Frostbolt:["Frostbolt",30,"Frost",0],ArcaneBlast:["Arcane Blast",30,"Arcane",0],FireBlast:["Fire Blast",20,"Fire",8],FrostNova:["Frost Nova",10,"Frost",25,"around you"],ConeOfCold:["Cone of Cold",10,"Frost",10,"in front of you"],Melee:["Melee",5,"",0]};
+/* the distances the game can check: a set range is always one of them */
+const STEPS=[5,8,10,15,20,25,30,35,40,45],snap=v=>STEPS.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
+const PLACES={You:["Under you",["icon","distance","chevrons","dots","reticle","ripple","march","halo"]],Plate:["Nameplate",["icon","distance","brackets","arrows","beacon"]],Frame:["Target frame",["icon","distance","fade","pring"]],Edge:["Screen edge",["vignette","letterbox"]],Camera:["Camera",["breathe","lean"]],Click:["Click",["cring","tracer","bolt","lightning"]],Self:["Self highlight",["circle","outline","sicon"]],Sound:["Sound",["sound"]]};
+const LOOK={icon:"Spell icon",distance:"Distance",chevrons:"Chevrons",dots:"Dots",reticle:"Reticle",ripple:"Ripple",march:"March",halo:"Halo",brackets:"Brackets",arrows:"Arrows",beacon:"Beacon",fade:"Faded portrait",pring:"Portrait ring",vignette:"Vignette",letterbox:"Letterbox",breathe:"Breathes",lean:"Leans",cring:"Ring",tracer:"Tracer",bolt:"Bolt",lightning:"Lightning",circle:"Circle",outline:"Outline",sicon:"Icon",sound:"Sound"};
+const WHEN={always:"Always",out:"Out of range",in:"In range",arrive:"Coming into range",leave:"Going out of range",pressout:"An attack is too far",pressin:"An attack goes off"},CWHEN={any:"Every click",out:"Out of range",in:"In range"};
+const COLORS={Gold:[255,209,0],White:[240,240,240],Red:[255,70,50],Blue:[92,184,255],Mage:[63,199,235],Black:[0,0,0]};
+/* a look with colors of its own to start with: out, in. LEAVES: in range it arrives, then goes. STAYS_OUT: no Always */
+const OWN={pring:["Blue","White"],vignette:["Black",0],letterbox:["Black",0]},LEAVES=["chevrons","dots","march","ripple","vignette","letterbox"],NO_ALWAYS=["fade","breathe","lean","circle","outline","sicon","sound"],NO_COLOR=["icon",...NO_ALWAYS];
+const rgbOf=c=>COLORS[c]||[1,3,5].map(n=>parseInt(c.slice(n,n+2),16)),both=i=>i.when==="always"||i.when==="any",isIn=i=>["in","arrive","pressin"].includes(i.when);
+const base=(i,n)=>OWN[i.look]&&OWN[i.look][n]||(n?S.colorIn:S.color),nameOf=(i,n)=>(n?i.cin:i.cout)||base(i,n),colOf=(i,inR)=>rgbOf(nameOf(i,(both(i)?inR:isIn(i))?1:0));
+const SOUNDS=["None","Soft bell","Click","Chime"];
+const it=(look,spell,more)=>({look,spell:spell||"page",when:"out",size:100,keep:1.5,red:true,cd:true,art:"Ring",cout:0,cin:0,k:0,held:0,was:null,...more});
+const FIRST={You:"chevrons",Plate:"brackets",Frame:"pring",Edge:"vignette",Camera:"breathe",Click:"tracer",Self:"circle",Sound:"sound"};
+let S,view="home",sel=0,more=false,playing=!matchMedia("(prefers-reduced-motion:reduce)").matches,d=38,phase=0,T=0,last=0,hold=null;
+function preset(p){S={p,on:true,spell:"auto",tal:S?S.tal:"Frost",yds:{},color:"Gold",colorIn:"Blue",show:{Always:1},places:{}};
+ for(const k in PLACES)S.places[k]={on:k==="You",show:{Always:1},into:"Soft bell",out:"Click",items:[it(FIRST[k],null,k==="Click"?{when:"any"}:{})]};
+ if(p==="mage"){S.places.Plate={...S.places.Plate,on:true,items:[it("icon","FireBlast",{when:"always"}),it("icon","Frostbolt",{when:"always"}),it("icon","Fireball",{when:"always"}),it("brackets","ArcaneBlast")]};S.places.Frame.on=true}}
+const autoSpell=()=>({Frost:"Frostbolt",Fire:"Fireball",Arcane:"ArcaneBlast"})[S.tal],pageSpell=()=>S.spell==="auto"?autoSpell():S.spell,spellOf=i=>i.spell==="page"?pageSpell():i.spell,yd=s=>S.yds[s]||SP[s][1],setYd=(s,v)=>{v=snap(v);if(v===SP[s][1])delete S.yds[s];else S.yds[s]=v};
+/* controls */
+const sw=(on,a,l)=>`<button class="sw ${on?"on":""}" ${a} role="switch" aria-checked="${!!on}" aria-label="${l}"></button>`;
+const img1=s=>`<img class="ic" src="${ART[s]}" alt="">`;
+const pick=(l,k,list,now)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span><select data-i="${k}" aria-label="${l}">${list.map(([v,t])=>`<option value="${v}" ${v===now?"selected":""}>${t}</option>`).join("")}</select></div>`;
+const slide=(l,k,a,b,st,now,u)=>{const p=(now-a)/(b-a)*100;return `<div class="row"><span class="n">${l}</span><span class="sp"></span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${now}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${now}${u}</span></div>`};
+const range=s=>{const v=yd(s),p=(v-5)/40*100;return `<div class="row"><span class="n">Range</span><span class="sp"></span>${S.yds[s]?`<span class="pills"><button data-auto="${s}">Auto</button></span>`:""}<div class="sl" tabindex="0" role="slider" aria-label="Range" aria-valuemin="5" aria-valuemax="45" aria-valuenow="${v}" data-r="${s}">${STEPS.map(t=>`<b style="left:${(t-5)/40*100}%"></b>`).join("")}<i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${v} yd</span></div>`};
+const line=(l,k,on)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span>${sw(on,`data-t="${k}"`,l)}</div>`;
+const showIn=o=>`<div class="row"><span class="n">Show in</span><span class="sp"></span><span class="pills">${["Always","Combat","Target","Location"].map(n=>`<button class="${o[n]?"on":""}" data-show="${n}">${n}</button>`).join("")}</span></div>`;
+const dots=(l,k,now)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span><span>${Object.keys(COLORS).map(c=>`<button class="dot ${c===now?"on":""}" style="background:rgb(${COLORS[c]})" data-col="${c}" data-k="${k}" aria-label="${l}: ${c}"></button>`).join("")}<input type="color" class="dot ${COLORS[now]?"":"on"}" data-ck="${k}" value="#${rgbOf(now).map(v=>v.toString(16).padStart(2,"0")).join("")}" aria-label="${l}: any color"></span></div>`;
+const moreBtn=()=>`<button class="more" data-m="1">${more?"\u2212":"+"} More</button>`;
+function draw(){
+ document.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("on",b.dataset.p===S.p));document.querySelectorAll("[data-tal]").forEach(b=>b.classList.toggle("on",b.dataset.tal===S.tal));
+ $("page").classList.toggle("on",S.on);$("body").className=$("pic").parentNode&&S.on?"":"off";size($("cv"),558,190);
+ let h="",b="";
+ if(view==="home"){const s=pageSpell();
+  b=`<div class="card"><button class="row go" data-go="spell"><span class="n">Spell</span><span class="sp"></span>${img1(s)}<span class="v">${S.spell==="auto"?"Auto: ":""}${SP[s][0]}<small>${yd(s)} yd</small></span><span class="ch">\u203a</span></button></div>
+  <div class="cap">Where it shows</div><div class="card two">${Object.keys(PLACES).map(k=>{const p=S.places[k];return `<div class="row go ${p.on?"lit":""}" data-go="${k}"><canvas data-c="${k}" data-l="${p.items[0].look}"></canvas><span class="n">${PLACES[k][0]}</span><span class="sp"></span>${sw(p.on,`data-on="${k}"`,PLACES[k][0])}<button class="ch" style="background:none;border:0;padding:0" data-go="${k}" aria-label="Open ${PLACES[k][0]}">\u203a</button></div>`}).join("")}</div>
+  ${moreBtn()}${more?`<div class="card">${showIn(S.show)}${dots("Out of range color","color",S.color)}${dots("In range color","colorIn",S.colorIn)}</div>`:""}`}
+ else if(view==="spell"){h=head("Spell");
+  b=`<div class="card">${range(pageSpell())}</div><div class="card">${["auto",...Object.keys(SP)].map(k=>{const s=k==="auto"?autoSpell():k,on=S.spell===k;return `<button class="row go" data-spell="${k}">${img1(s)}<span class="n" style="${on?"color:#ffd100":""}">${k==="auto"?"Auto":SP[s][0]}</span><span class="v"><small>${k==="auto"?SP[s][0]+", from your talents":SP[s][4]||""}</small></span><span class="sp"></span><span class="v"><small>${yd(s)} yd</small></span><span class="ch">${on?"\u2713":""}</span></button>`}).join("")}</div>`}
+ else{const p=S.places[view],[name,looks]=PLACES[view];sel=Math.min(sel,p.items.length-1);const i=p.items[sel],s=spellOf(i);h=head(name,sw(p.on,`data-on="${view}"`,name));
+  const free=looks.filter(l=>l==="icon"||!p.items.some(x=>x.look===l)),can=view!=="Self"&&view!=="Sound"&&free.length&&p.items.length<6;
+  if(view!=="Self"&&view!=="Sound")b+=`<div class="chips">${p.items.map((x,n)=>`<button class="chip ${n===sel?"on":""}" data-chip="${n}" aria-label="${SP[spellOf(x)][0]}, ${LOOK[x.look]}" title="${SP[spellOf(x)][0]}, ${LOOK[x.look]}">${img1(spellOf(x))}${n===sel?SP[spellOf(x)][0]:""}${n===sel&&p.items.length>1?`<u data-x="${n}" role="button" aria-label="Remove">\u00d7</u>`:""}</button>`).join("")}${can?`<button class="chip add" data-add="1" aria-label="Add a range">+</button>`:""}</div>`;
+  if(view!=="Sound")b+=`<div class="tiles" style="grid-template-columns:repeat(${looks.length===5?5:4},1fr)">${looks.map(l=>{const other=l!=="icon"&&p.items.find((x,n)=>n!==sel&&x.look===l);return `<button class="tile ${l===i.look?"on":""}" data-look="${l}" ${other?"disabled":""}><canvas data-c="${view}" data-l="${l}" data-w="1"></canvas>${LOOK[l]}${other?img1(spellOf(other)):""}</button>`}).join("")}</div>`;
+  const spells=[["page",`Same as the page (${SP[pageSpell()][0]})`],...Object.keys(SP).map(k=>[k,`${SP[k][0]}, ${yd(k)} yd`])],W=view==="Click"?CWHEN:WHEN;
+  b+=`<div class="card">${pick("Spell","spell",spells,i.spell)}${range(s)}`;
+  if(view==="Sound")b+=pick("Coming in","into",SOUNDS.map(x=>[x,x]),p.into)+pick("Going out","sout",SOUNDS.map(x=>[x,x]),p.out);
+  else b+=pick("When","when",Object.entries(W).filter(([k])=>k!=="always"||!NO_ALWAYS.includes(i.look)),i.when);
+  if(!NO_COLOR.includes(i.look))b+=both(i)?dots("Out of range color","cout",nameOf(i,0))+dots("In range color","cin",nameOf(i,1)):isIn(i)?dots("Color","cin",nameOf(i,1)):dots("Color","cout",nameOf(i,0));
+  if(i.look==="icon")b+=line("Red out of range","red",i.red)+line("Cooldown","cd",i.cd);
+  if(i.look==="beacon")b+=pick("Art","art",["Ring","Arrow","Chevrons"].map(x=>[x,x]),i.art);
+  b+=`</div>${moreBtn()}`;
+  if(more)b+=`<div class="card">${showIn(p.show)}${view==="Sound"||view==="Self"?"":slide("Size","size",50,200,10,i.size,"%")}${view==="Click"||view==="Sound"?"":slide("Show for at least","keep",0,5,.5,i.keep," sec")}</div>`}
+ $("head").innerHTML=h;$("body").innerHTML=b;
+ document.querySelectorAll("#body canvas").forEach(c=>c.dataset.w?size(c,view==="Plate"?104:132,48):size(c,28,28))}
+const head=(t,x)=>`<div class="head"><button class="back" data-go="home" aria-label="Back">\u2039</button><h1>${t}</h1>${x||""}</div>`;
+function size(c,w,h){c.width=w*2;c.height=h*2;c.style.width=w+"px";c.style.height=h+"px"}
+function go(v){view=v;sel=0;more=false;$("main").scrollTop=0;draw()}
+const setCol=(k,c)=>{if(k==="color"||k==="colorIn")S[k]=c;else cur()[k]=c===base(cur(),k==="cin"?1:0)?0:c;draw()};
+const cur=()=>S.places[view].items[sel];
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-p]")){preset(b.dataset.p);return go(view)}if(b=c("[data-tal]")){S.tal=b.dataset.tal;return draw()}
+ if(c("#page")){S.on=!S.on;return draw()}if(c("#eye")){playing=!playing;return}
+ if(b=c("[data-on]")){const p=S.places[b.dataset.on];p.on=!p.on;return draw()}
+ if(b=c("[data-spell]")){S.spell=b.dataset.spell;return go("home")}
+ if(b=c("[data-x]")){S.places[view].items.splice(+b.dataset.x,1);sel=0;return draw()}
+ if(b=c("[data-chip]")){sel=+b.dataset.chip;return draw()}
+ if(c("[data-add]")){const p=S.places[view],l=PLACES[view][1].find(l=>l==="icon"||!p.items.some(x=>x.look===l)),s=Object.keys(SP).find(k=>k!=="Melee"&&!p.items.some(x=>spellOf(x)===k))||"Melee";p.items.push(it(l,s,view==="Click"?{when:"any"}:l==="icon"?{when:"always"}:{}));sel=p.items.length-1;return draw()}
+ if(b=c("[data-look]")){const i=cur();if(i.look!==b.dataset.look)i.cout=i.cin=0;i.look=b.dataset.look;if(i.when==="always"&&NO_ALWAYS.includes(i.look))i.when="out";S.places[view].on=true;return draw()}
+ if(b=c("[data-auto]")){delete S.yds[b.dataset.auto];return draw()}
+ if(b=c("[data-t]")){const i=cur();i[b.dataset.t]=!i[b.dataset.t];return draw()}
+ if(b=c("[data-show]")){const o=view==="home"?S.show:S.places[view].show;o[b.dataset.show]=!o[b.dataset.show];return draw()}
+ if(b=c("[data-col]"))return setCol(b.dataset.k,b.dataset.col)
+ if(c("[data-m]")){more=!more;return draw()}
+ if(b=c("[data-go]"))go(b.dataset.go)});
+document.addEventListener("change",e=>{if(e.target.dataset.ck)return setCol(e.target.dataset.ck,e.target.value);const k=e.target.dataset.i;if(!k)return;if(k==="into")S.places.Sound.into=e.target.value;else if(k==="sout")S.places.Sound.out=e.target.value;else cur()[k]=e.target.value;draw()});
+const setS=(o,v)=>{cur()[o.s]=clamp(Math.round(v/o.st)*o.st,+o.a,+o.b);draw()};let drag=null;
+let spots=[];const X0=74,PX=9.2,xOf=y=>X0+y*PX;
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){const r=s.getBoundingClientRect(),o={...s.dataset};drag=o.r?x=>{setYd(o.r,5+40*clamp((x-r.left)/r.width));draw()}:x=>setS(o,+o.a+(o.b-o.a)*(x-r.left)/r.width);drag(e.clientX);return e.preventDefault()}
+ if(e.target.id==="cv"){const r=$("cv").getBoundingClientRect();const q=558/r.width,mx=(e.clientX-r.left)*q,my=(e.clientY-r.top)*q,on=spots.find(p=>Math.abs(p.x-mx)<13&&Math.abs(p.y-my)<12);if(on){drag=x=>{setYd(on.s,((x-r.left)*q-X0)/PX);draw()};return}
+ playing=false;drag=x=>d=clamp(((x-r.left)*q-X0)/PX,6,46);drag(e.clientX)}});
+document.addEventListener("pointermove",e=>drag&&drag(e.clientX));document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),q=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&q&&s.dataset.r){const k=s.dataset.r,n=STEPS.indexOf(snap(yd(k)));setYd(k,STEPS[clamp(n+q,0,STEPS.length-1)]);draw();document.querySelector("[data-r]").focus();e.preventDefault()}else if(s&&q){const o={...s.dataset};setS(o,cur()[o.s]+q*o.st);document.querySelector(`[data-s="${o.s}"]`).focus();e.preventDefault()}});
+/* drawing: our own art, tinted as the game tints it */
+const img={},tints=new Map;let g;
+function tint(n,c){const k=n+c;if(tints.has(k))return tints.get(k);const i=img[n],o=document.createElement("canvas");o.width=i.width;o.height=i.height;const x=o.getContext("2d");x.drawImage(i,0,0);x.globalCompositeOperation="multiply";x.fillStyle=`rgb(${c})`;x.fillRect(0,0,o.width,o.height);x.globalCompositeOperation="destination-in";x.drawImage(i,0,0);tints.set(k,o);return o}
+function put(t,x,y,w,h=w,a=1,rot=0,fx=1,fy=1){if(a<=0)return;g.save();g.globalAlpha*=a;g.translate(x,y);if(rot)g.rotate(rot);g.scale(fx,fy);g.drawImage(typeof t==="string"?img[t]:t,-w/2,-h/2,w,h);g.restore()}
+const pair=(n,c,x,y,w,a=1,rot=0,fx,fy)=>{put(tint(n+"_core",c),x,y,w,w,a,rot,fx,fy);if(img[n+"_rim"])put(n+"_rim",x,y,w,w,a,rot,fx,fy)};
+function txt(s,x,y,z,c="#fff",al="center"){g.font=`${z}px "Friz Quadrata TT",Georgia,serif`;g.textAlign=al;g.textBaseline="middle";g.fillStyle="#000";g.fillText(s,x+1,y+1);g.fillStyle=c;g.fillText(s,x,y)}
+function round(n,x,y,r,ring,gray){g.save();g.beginPath();g.arc(x,y,r,0,TAU);g.clip();if(gray)g.filter=`grayscale(${gray}) brightness(${1-.45*gray})`;g.drawImage(img[n],x-r,y-r,r*2,r*2);g.restore();g.strokeStyle=ring;g.lineWidth=2;g.beginPath();g.arc(x,y,r,0,TAU);g.stroke()}
+/* a bracket between two of the distances the game can check, never a number it doesn't give */
+const span=y=>{const n=STEPS.findIndex(t=>y<=t);return n<0?"over 45 yd":n?STEPS[n-1]+"\u2013"+STEPS[n]+" yd":"under 5 yd"};
+/* the look at a spot: k how far it's up, n steps out (1 to 3), q its item */
+function icon(q,x,y,z,k){const s=spellOf(q),out=d>yd(s);g.save();g.globalAlpha*=k;g.beginPath();g.roundRect(x-z/2,y-z/2,z,z,z/7);g.clip();g.drawImage(out&&q.red?tint(s,[255,70,60]):img[s],x-z/2,y-z/2,z,z);const cd=SP[s][3];
+ if(cd&&q.cd){const left=cd-T%(cd+4);if(left>0){g.fillStyle="#000a";g.beginPath();g.moveTo(x,y);g.arc(x,y,z,-Math.PI/2+TAU*(1-left/cd),TAU*.75);g.fill();txt(Math.ceil(left),x,y+1,z*.5)}}g.restore();g.strokeStyle=`rgba(0,0,0,${.8*k})`;g.lineWidth=1;g.beginPath();g.roundRect(x-z/2,y-z/2,z,z,z/7);g.stroke()}
+const DR={
+ distance(x,y,k,n,q,c){g.save();g.globalAlpha*=k;txt(span(d),x,y,13*q.size/100,`rgb(${c})`);g.restore()},
+ chevrons(x,y,k,n,q,c){for(let i=0;i<n;i++)pair("chevron_normal",c,x,y+8-i*9*q.size/100,30*q.size/100,k*(.55+.45*Math.sin(T*4-i)),0,1,-1)},
+ dots(x,y,k,n,q,c){for(let i=0;i<n;i++)put(tint("dot_normal_core",c),x,y+9-i*9*q.size/100,22*q.size/100,undefined,k*(.6+.4*Math.sin(T*4-i)))},
+ reticle(x,y,k,n,q,c){const z=q.size/100;for(const s of[-1,1])put(tint("reticlehook_normal_core",c),x-s*23*z,y-7,48*z,12*z,k,0,s);put(tint("reticledot_normal_core",c),x,y-10,13*z,undefined,k);["reticlerow2_normal_core","reticlerow3_normal_core"].slice(0,Math.max(1,n-1)).forEach((t,i)=>put(tint(t,c),x,y+3+i*9*z,150*z,19*z,k))},
+ ripple(x,y,k,n,q,c){for(let i=0;i<3;i++){const p=(T*.5+i/3)%1;put(tint("wave_normal_core",c),x,y,(30+75*p)*q.size/100,(9+21*p)*q.size/100,k*(1-p))}},
+ march(x,y,k,n,q,c){for(let i=0;i<n;i++)pair("arrow_normal",c,x,y+10-i*12*q.size/100,24*q.size/100,k*(.35+.65*Math.max(0,Math.sin(T*4-i*1.1))))},
+ halo(x,y,k,n,q,c){const w=(60+n*8+4*Math.sin(T*4))*q.size/100;put(tint("ring_normal_core",c),x,y,w,w*.36,k)},
+ brackets(x,y,k,n,q,c){const w=48+n*5,h=10+n*4,z=15*q.size/100;for(const a of[-1,1])for(const b of[-1,1])pair("corner_normal",c,x+a*w,y+b*h,z*1.3,k,0,-a,-b)},
+ arrows(x,y,k,n,q,c){const w=54+n*5+2*Math.sin(T*6);for(const a of[-1,1])pair("arrow_normal",c,x+a*w,y,24*q.size/100,k,-a*Math.PI/2)},
+ beacon(x,y,k,n,q,c){const z=30*q.size/100;if(q.art==="Ring")put(tint("portraitdash_normal_core",c),x,y,z,z,k,T);else pair(q.art==="Arrow"?"arrow_normal":"double_normal",c,x,y+3*Math.sin(T*4),z*1.1,k,q.art==="Arrow"?Math.PI:0)},
+ pring(x,y,k,n,q,c){put(tint("portraitring_normal_core",c),x,y,60,60,k*.35);g.save();g.beginPath();g.moveTo(x,y);g.arc(x,y,40,T*3,T*3+2.4);g.clip();put(tint("portraitring_normal_core",c),x,y,60,60,k);g.restore()},
+ circle(x,y,k){put(tint("wave_normal_core",[140,217,255]),x,y,96,28,k)},
+ sicon(x,y,k){pair("chevron_normal",[140,217,255],x,y,24,k)}};
+function flash(l,ax,ay,bx,by,t,c,z){if(l==="cring"){if(t<.5)put(tint("ring_normal_core",c),ax,ay,(16+60*t)*z,undefined,1-t*2);return}
+ const p=clamp(t/.45),e=clamp((t-.16)/.45),pt=q=>[ax+(bx-ax)*q,ay+(by-ay)*q];if(t>1)return;g.save();g.lineCap="round";
+ if(l==="lightning"){const a=t<.45?1:clamp(1-(t-.45)/.4);g.globalAlpha=a;for(const[w,s]of[[6*z,`rgba(${c},.35)`],[2*z,"#fff"]]){g.strokeStyle=s;g.lineWidth=w;g.beginPath();for(let i=0;i<=8*p;i++){const[x,y]=pt(i/8),j=i&&i<8?[0,7,-9,5,-4,9,-7,4][i]:0;i?g.lineTo(x,y+j):g.moveTo(x,y+j)}g.stroke()}}
+ else if(p>e){const A=pt(e),B=pt(p);for(const[w,s]of[[9*z,`rgba(${c},.3)`],[3*z,`rgb(${c})`]]){g.strokeStyle=s;g.lineWidth=w;g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke()}put(tint("lineglow",c),...B,(l==="bolt"?64:36)*z)}
+ g.restore();if(p>=1)put(tint("wave_normal_core",c),bx,by,(40+80*(t-.45))*z,(12+22*(t-.45))*z,clamp(1-(t-.45)/.5))}
+const back=(w,h)=>{g.fillStyle="#161a1d";g.fillRect(0,0,w,h);const q=g.createRadialGradient(w/2,h*.5,0,w/2,h*.5,w*.45);q.addColorStop(0,"#34444f");q.addColorStop(1,"#34444f00");g.fillStyle=q;g.fillRect(0,0,w,h)};
+function edge(l,k,n,w,h,c){if(l==="vignette"){const q=g.createRadialGradient(w/2,h/2,h*.35,w/2,h/2,w*.56);q.addColorStop(0,`rgba(${c},0)`);q.addColorStop(1,`rgba(${c},${(.35+.2*n)*(c.some(v=>v)?.45:1)})`);g.save();g.globalAlpha=k;g.fillStyle=q;g.fillRect(0,0,w,h);g.restore()}else{const b=h*.06*n*k;g.fillStyle=`rgb(${c})`;g.fillRect(0,0,w,b);g.fillRect(0,h-b,w,b)}}
+/* when each one is up, as the addon decides it */
+let pressAt=0,clickAt=0,soundAt=-9;
+function think(dt){T+=dt;if(playing){phase=(phase+dt/13)%1;const p=phase<.4?phase/.4:phase<.55?1:phase<.9?1-(phase-.55)/.35:0;d=42-(42-7)*p*p*(3-2*p)}
+ const press=T-pressAt>2.2;if(press)pressAt=T;if(T-clickAt>2.6)clickAt=T;
+ for(const pk in S.places){const p=S.places[pk];for(const i of p.items){const inR=d<=yd(spellOf(i)),was=i.was;i.was=inR;if(was!==inR)i.at=was===null?-9:T;const goes=LEAVES.includes(i.look);let up=i.when==="always"&&(!goes||!inR||T-i.at<.7)||i.when==="out"&&!inR||i.when==="in"&&inR;
+  if(was!==null&&was!==inR){if(i.when==="arrive"&&inR||i.when==="leave"&&!inR)i.held=T+Math.max(1,i.keep);if(pk==="Sound"&&p.on&&S.on&&(inR?p.into:p.out)!=="None")soundAt=T}
+  if(press&&(i.when==="pressout"&&!inR||i.when==="pressin"&&inR))i.held=T+Math.max(1,i.keep);if(T<i.held)up=true;
+  i.up=up&&p.on&&S.on;i.k+=((i.up?1:0)-i.k)*Math.min(1,dt*9);const o=d-yd(spellOf(i));i.n=o>0?clamp(Math.ceil(o/4),1,3):i.when==="out"||i.when==="always"?1:2;i.c=colOf(i,inR);i.lift=i.when==="always"&&inR&&["chevrons","dots","march"].includes(i.look)?34*Math.min(1,T-i.at)**2:0}}}
+const kOf=(pk,l)=>S.places[pk].items.filter(i=>i.look===l).reduce((a,i)=>Math.max(a,i.k),0);
+function scene(){const w=558,h=190,c=rgbOf(S.color),P=S.places,cy=100,fy=136,ty=172,ex=xOf(d),by=70;g=$("cv").getContext("2d");g.setTransform(2,0,0,2,0,0);back(w,h);
+ g.save();const br=kOf("Camera","breathe"),le=kOf("Camera","lean");g.translate(w/2,h/2);g.scale(1-.1*br,1-.1*br);g.transform(1,le*.05,0,1,0,0);g.translate(-w/2-le*10,-h/2);
+ /* the ground: you at one end, each spell where its range ends */
+ g.strokeStyle="#ffffff2e";g.lineWidth=2;g.beginPath();g.moveTo(X0,ty);g.lineTo(xOf(46),ty);g.stroke();const used=new Set;for(const k in P)if(P[k].on)P[k].items.forEach(i=>used.add(spellOf(i)));if(!used.size||view==="spell")used.add(pageSpell());
+ const reach=Math.max(...[...used].map(yd));g.strokeStyle="#ffd10066";g.beginPath();g.moveTo(X0,ty);g.lineTo(xOf(Math.min(d,reach)),ty);g.stroke();
+ spots=[];const at={};[...used].forEach(s=>{const y=yd(s),n=at[y]=(at[y]||0)+1,x=xOf(y),z=19,ty=172-(n-1)*22;spots.push({s,x,y:ty});g.save();if(d>y)g.filter="grayscale(1) brightness(.6)";g.beginPath();g.roundRect(x-z/2,ty-z/2,z,z,4);g.clip();g.drawImage(img[s],x-z/2,ty-z/2,z,z);g.restore();g.strokeStyle=d<=y?"#ffd100":"#555";g.lineWidth=1.5;g.beginPath();g.roundRect(x-z/2,ty-z/2,z,z,4);g.stroke()});
+ g.strokeStyle="#ffffff55";g.setLineDash([2,4]);g.lineWidth=1;g.beginPath();g.moveTo(ex,cy+20);g.lineTo(ex,ty-11);g.stroke();g.setLineDash([]);
+ /* you */
+ const cir=kOf("Self","circle");DR.circle(X0,fy-6,cir);round("me",X0,cy,20,"#5a94ff");const ol=kOf("Self","outline");if(ol>0){g.strokeStyle=`rgba(140,217,255,${ol})`;g.lineWidth=3;g.beginPath();g.arc(X0,cy,23,0,TAU);g.stroke()}DR.sicon(X0,cy-31,kOf("Self","sicon"));
+ const rowOf=(p,x,y,z)=>{const l=p.items.filter(i=>i.look==="icon"&&i.k>.02);l.forEach((i,n)=>icon(i,x+(n-(l.length-1)/2)*(z+3)*1,y,z*i.size/100,i.k));return l.length};
+ rowOf(P.You,X0,fy+6,26);P.You.items.forEach(i=>i.look!=="icon"&&i.k>.02&&DR[i.look](X0,fy+4-i.lift,i.k,i.n,i,i.c));
+ if(T-soundAt<1)for(let i=0;i<3;i++){g.strokeStyle=`rgba(${c},${clamp(1-(T-soundAt)*1.1)})`;g.lineWidth=2;g.beginPath();g.arc(X0+22,cy,8+i*7,-.6,.6);g.stroke()}
+ /* the enemy and its nameplate */
+ round("bear",ex,cy+2,18,"#d83a3a");g.fillStyle="#000c";g.fillRect(ex-41,by-4,82,9);g.fillStyle="#c93434";g.fillRect(ex-40,by-3,80,7);txt("Bear",ex,by-12,11);
+ const ni=rowOf(P.Plate,ex,by-32,22);P.Plate.items.forEach(i=>{if(i.look==="icon"||i.k<.02)return;const y=i.look==="beacon"?by-33-(ni?26:0):i.look==="distance"?by-(ni?52:27):by;DR[i.look](ex,y,i.k,i.n,i,i.c)});
+ g.restore();
+ /* the target frame, as the game puts it: top left */
+ const F=P.Frame,fk=kOf("Frame","fade");g.fillStyle="#000a";g.beginPath();g.roundRect(48,14,96,25,4);g.fill();g.fillStyle="#2f9e3c";g.fillRect(56,27,84,7);txt("Bear",98,20,10);round("bear",34,28,19,"#b08d3e",fk);const pr=F.items.find(i=>i.look==="pring");if(pr)DR.pring(34,28,pr.k,1,pr,pr.c);const fi=F.items.filter(i=>i.look==="icon"&&i.k>.02);fi.forEach((i,n)=>icon(i,158+n*23,27,20*i.size/100,i.k));const fd=F.items.find(i=>i.look==="distance");if(fd)DR.distance(190+fi.length*23,28,fd.k,1,fd,fd.c);
+ P.Edge.items.forEach(i=>i.k>.02&&edge(i.look,i.k,i.n,w,h,i.c));
+ if(P.Click.on&&S.on)P.Click.items.forEach(i=>{const r=d<=yd(spellOf(i));if(i.when==="any"||(i.when==="in")===r)flash(i.look,ex,by,X0,fy,T-clickAt,colOf(i,r),i.size/100)})}
+/* one look by itself, in a tile or a row's small picture */
+function tile(cv,pk,l,wide){g=cv.getContext("2d");const w=cv.width/2,h=cv.height/2,x=w/2,y=h/2;g.setTransform(2,0,0,2,0,0);back(w,h);g.save();const src=S.places[pk].items[view==="home"||view==="spell"?0:sel],q=it(l,view==="home"||view==="spell"?null:src.spell,{when:src.when,...(src.look===l?{cout:src.cout,cin:src.cin}:{})}),c=l==="sound"?rgbOf(S.color):colOf(q,false);q.cd=false;q.red=false;if(wide&&w<120){g.translate(x,y);g.scale(.78,.78);g.translate(-x,-y)}if(!wide){g.translate(x,y);const z={distance:.4,icon:.8,reticle:.3,ripple:.3,halo:.36,brackets:.24,arrows:.22,pring:.42,circle:.3,outline:.62,fade:.62,beacon:.8,tracer:.3,bolt:.3,lightning:.3}[l]||.62;g.scale(z,z);g.translate(-x,-y)}
+ const barY=()=>{g.fillStyle="#c93434";g.fillRect(x-40,y-3,80,7)};
+ if(l==="icon")icon(q,x,y,28,1);else if(l==="brackets"||l==="arrows"){barY();DR[l](x,y,1,1,q,c)}else if(l==="beacon"&&wide){g.fillStyle="#c93434";g.fillRect(x-30,h-10,60,5);DR.beacon(x,y-5,1,1,q,c)}
+ else if(l==="fade"||l==="pring"){round("bear",x,y,18,"#b08d3e",l==="fade"?1:0);if(l==="pring")DR.pring(x,y,1,1,q,c)}
+ else if(l==="outline"){round("me",x,y,16,"#8cd9ff")}else if(l==="vignette"||l==="letterbox")edge(l,1,2.6,w,h,c);
+ else if(l==="breathe"||l==="lean"){g.translate(x,y);const m=.5+.5*Math.sin(T*1.6);if(l==="breathe")g.scale(1-.3*m,1-.3*m);else g.rotate(.22*m);g.strokeStyle="#ffd100";g.lineWidth=1.5;const a=wide?30:15;g.strokeRect(-a,-a*.55,a*2,a*1.1);round("me",0,0,wide?9:7,"#5a94ff")}
+ else if(PLACES.Click[1].includes(l)){if(l==="cring")flash(l,x,y,0,0,T%1.4,c,1);else{const s=wide?1:1.3;flash(l,x+48*s,y-12*s,x-44*s,y+10*s,T%1.6,c,.8)}}
+ else if(l==="sound"){g.strokeStyle=`rgb(${c})`;g.lineWidth=3;for(let i=0;i<3;i++){g.beginPath();g.arc(x-10,y,5+i*7,-.7,.7);g.stroke()}}
+ else DR[l](x,y,1,l==="distance"?1:3,q,c);g.restore()}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;think(dt);$("pupil").setAttribute("cx",playing?13+3*Math.sin(now/300):13);scene();document.querySelectorAll("#body canvas").forEach(c=>tile(c,c.dataset.c,c.dataset.l,c.dataset.w));requestAnimationFrame(frame)}
+const hash=location.hash.slice(1).split("-");preset(hash[0]==="mage"?"mage":"new");if(hash[1]&&(PLACES[hash[1]]||hash[1]==="spell"))view=hash[1];
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>{draw();requestAnimationFrame(t=>{last=t;frame(t)})});
+</script></body></html>

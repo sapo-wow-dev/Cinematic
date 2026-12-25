@@ -672,6 +672,7 @@ Dev\ManaVisionTest.lua
 Dev\VitalsFlashTest.lua
 Dev\VitalsRedrawTest.lua
 Dev\RangeHintTest.lua
+Dev\RangeItemsTest.lua
 Dev\StyleStudioTest.lua
 Dev\LootSpotTest.lua
 Dev\RollSpotTest.lua
