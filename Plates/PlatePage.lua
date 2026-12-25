@@ -216,7 +216,7 @@ end
 -- The parts ----------------------------------------------------------------------------------------
 P.LEFT = { "health", "name", "level", "cast", "castText", "castIcon", "castShield" }
 P.RIGHT = { "debuffs", "buffs", "crowd", "marker", "elite", "classIcon", "softTarget" }
-local LABEL = { plate = "Size and spacing", colors = "Health bar colors", castColors = "Cast bar colors",
+local LABEL = { plate = "Size and spacing", colors = "Health bar colors", castColors = "Cast bar colors", castGlow = "Glow",
 	healthText = "Health text", simple = "Simplified plates", aurasOn = "Shows on" }
 for _, part in ipairs(ns.PLATE_LAYOUT_PARTS or {}) do LABEL[part.key] = part.label end
 for key, label in pairs({ health = "Health bar", name = "Name", cast = "Cast bar", castText = "Spell name",
@@ -358,11 +358,29 @@ local function Kind(kind, label, opts)
 	for k, v in pairs(opts or {}) do row[k] = v end
 	return row
 end
+-- (My own border's two rows, there only while it's picked. stem: "look:LookBorder" or "cast:plateCastBorder". Each
+-- kind can have its own. B161.)
+local function BorderSize(stem)
+	return { t = "slide", l = "Border size", id = stem .. "Size", min = 1, max = 10, step = 1, unit = "px",
+		has = function() return Now(P.scope, stem) == "custom" end }
+end
+local function BorderColor(stem)
+	local ids = { stem .. "R", stem .. "G", stem .. "B" }
+	return { t = "col", l = "Border color", id = ids[1], ids = ids,
+		has = function() return Now(P.scope, stem) == "custom" end,
+		now = function() return { Now(P.scope, ids[1]), Now(P.scope, ids[2]), Now(P.scope, ids[3]) } end,
+		writes = function(value)
+			local list = {}
+			for i, id in ipairs(ids) do list[i] = { At(P.scope, id), value[i] } end
+			return list
+		end }
+end
 -- (Cast colors: only a fill of ours takes them, so picking one with the game's fill gives it a plain one.)
 local PLAIN = "Interface\\TargetingFrame\\UI-StatusBar"
 local function Cast(base, label, state)
 	local id = "cast:" .. base
-	local row = { t = "col", l = label, id = id .. "R", all = true, state = state, lead = { "game" } }
+	local row = { t = "col", l = label, id = id .. "R", ids = { id .. "R", id .. "G", id .. "B" }, all = true, state = state,
+		lead = { "game" } }
 	local function Fill() return Now("all", "cast:plateCastFill") end
 	function row.now()
 		if not (ns.CastFillOurs and ns.CastFillOurs(Fill())) then return "game" end
@@ -405,7 +423,7 @@ local ROWS = {
 		Nav("colors", "Colors") }, {
 		Sel("plateTheme", "Bar style", OptionsOf("plates", "plateTheme"), { all = true }),
 		Sel("look:LookTexture", "Texture", function() return ns.StyleTextureChoices(L["Default"], "LookTexture") end, { first = BarStyle }),
-		Sel("look:LookBorder", "Border", BORDERS, { first = BarStyle }),
+		Sel("look:LookBorder", "Border", BORDERS, { first = BarStyle }), BorderSize("look:LookBorder"), BorderColor("look:LookBorder"),
 		Nav("healthText", "Health text", { all = true, has = GameHas("plateGameInfoPercent") }),
 		Place("health") } },
 	healthText = { { Tick("plateGameInfoPercent", "Percent"), Tick("plateGameInfoValue", "Value"),
@@ -439,8 +457,11 @@ local ROWS = {
 		Sw("cast:plateCastTimer", "Seconds left"), Sw("cast:plateCastTarget", "Who it's cast at"),
 		Nav("castColors", "Colors") }, {
 		Sel("cast:plateCastFill", "Texture", function() return ns.StyleTextureChoices(nil, "plateCastFill") end),
-		Sel("cast:plateCastBorder", "Border", BORDERS, { first = General }),
-		Sw("cast:plateCastSpark", "Spark"), Sw("cast:plateCastImportant", "Important mark"), Place("cast") } },
+		Sel("cast:plateCastBorder", "Border", BORDERS, { first = General }), BorderSize("cast:plateCastBorder"),
+		BorderColor("cast:plateCastBorder"),
+		Sw("cast:plateCastSpark", "Spark"), Sw("cast:plateCastImportant", "Important mark"),
+		Nav("castGlow", "Glow", { all = true, has = GameHas("plateGameCastImportant") }), Place("cast") } },
+	castGlow = { { Tick("plateGameCastImportant", "Important glow"), Tick("plateGameCastAtYou", "Glow at you") } },
 	castColors = { { Cast("plateCast", "Casting", "casting"), Cast("plateCastChannel", "Channeling", "channel"),
 		Cast("plateCastLocked", "Can't interrupt", "locked"), Cast("plateCastStop", "Interrupted", "interrupted") } },
 	castText = { { Slide("cast:plateCastTextSize", "Size", 50, 300, 5),
@@ -501,8 +522,8 @@ for _, pages in pairs(ROWS) do
 end
 for _, id in pairs(CAST_PART) do P.under1.plateCastStyle[id] = true end
 -- The page a page is in (Back), and pages with one setting for every plate (no kind picker, no switch).
-local UP = { colors = "health", healthText = "health", castColors = "cast", debuffsOn = "debuffs", buffsOn = "buffs",
-	crowdOn = "crowd", simple = "plate" }
+local UP = { colors = "health", healthText = "health", castColors = "cast", castGlow = "cast",
+	debuffsOn = "debuffs", buffsOn = "buffs", crowdOn = "crowd", simple = "plate" }
 local FIXED = { plate = true }
 for key in pairs(UP) do FIXED[key] = true end
 LABEL.debuffsOn, LABEL.buffsOn, LABEL.crowdOn = "Debuffs", "Buffs", "Crowd control"
@@ -847,6 +868,7 @@ local function RowOwn(row, scope)
 		end
 		return false
 	end
+	for _, id in ipairs(row.ids or {}) do if At(scope, id).own() then return true end end
 	return row.id and At(scope, row.id).own() or false
 end
 -- (A kind's row back to All plates'.)
@@ -865,7 +887,7 @@ local function Follow(row, scope)
 			if type(w[1]) == "table" and w[1].own and w[1].own() then Add(w[1].id) end
 		end
 	else
-		Add(row.id)
+		for _, id in ipairs(row.ids or { row.id }) do Add(id) end
 	end
 	Write(L[row.l] .. " > " .. L["All plates"], writes)
 end
@@ -1312,7 +1334,7 @@ function P.Back()
 	local view = P.view
 	if view.place then return P.OpenPart(view.part, view.more, view.via) end
 	if view.t == "part" and view.more then return P.OpenPart(view.part, nil, view.via) end
-	if view.t == "part" and UP[view.part] then return P.OpenPart(UP[view.part], view.part == "simple" or nil, view.via) end
+	if view.t == "part" and UP[view.part] then return P.OpenPart(UP[view.part], (view.part == "simple" or view.part == "castGlow") or nil, view.via) end
 	if view.t == "part" and view.via == "parts" then return Go({ t = "parts" }) end
 	P.Home()
 end
@@ -1641,6 +1663,7 @@ function P.Record()
 			for _, row in ipairs(list) do
 				local field = row.id and At("all", row.id)
 				if field and field.saved then kit.RecordKey(content, field.saved) end
+				for _, id in ipairs(row.ids or {}) do kit.RecordKey(content, At("all", id).saved) end
 				if row.t == "col" and row.id:find("^plateKind") then
 					for _, part in ipairs({ "R", "G", "B" }) do kit.RecordKey(content, row.id .. part) end
 				end

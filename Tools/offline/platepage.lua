@@ -255,6 +255,28 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		local far, target = order:find(",allPast30y,", 1, true), order:find(",target,", 1, true)
 		Check(far and target and target < far, "Far away's row sits under the target's", db.markOrder)
 	elseif what ~= "views" and what ~= "kit" and what ~= "cost" then
+		-- (My own border: its size and color there only while it's picked, for All plates or this kind. B161.)
+		for part, stem in pairs({ health = "look:LookBorder", cast = "cast:plateCastBorder" }) do
+			P.OpenPart(part, true)
+			P.scope = what
+			local function Rows()
+				P.Draw()
+				local n = 0
+				for _, frame in ipairs(Shown().box.rows) do
+					if frame:IsShown() and (frame.row.l == "Border size" or frame.row.l == "Border color") then n = n + 1 end
+				end
+				return n
+			end
+			local field = P.At(what, stem)
+			local was = field.get()
+			field.set("thin")
+			Check(Rows() == 0, what .. " " .. part .. ": a thin border has no size or color row")
+			field.set("custom")
+			Check(Rows() == 2, what .. " " .. part .. ": My own has its size and color", tostring(Rows()))
+			UseRows(what .. " " .. part .. ".more, My own border")
+			field.set(was)
+			P.Home()
+		end
 		for part, pages in pairs(P.ROWS) do
 			for page = 1, #pages do
 				P.Home()
@@ -306,6 +328,14 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					if each.key == part then View(part .. " position", { t = "part", part = part, place = true }) end
 				end
 			end
+		end
+		-- (The two longest: with My own border's rows.)
+		for part, stem in pairs({ health = "look:LookBorder", cast = "cast:plateCastBorder" }) do
+			local field = P.At("all", stem)
+			local was = field.get()
+			field.set("custom")
+			View(part .. ".more, My own border", { t = "part", part = part, more = true })
+			field.set(was)
 		end
 		for _, line in ipairs({ "target", "mouseover", "focus", "aggro", "far", "tapped", "own" }) do
 			View("smart " .. line, { t = "smart", line = line })
