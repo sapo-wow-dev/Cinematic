@@ -13,12 +13,12 @@ Code: Visions/HealVisionFrames.lua, Visions/HealVisionPage.lua, Core.lua, UI/Why
 | Q5 | Does SetAlphaFromBoolean take a secret boolean AND a secret alpha at once (way C)? | forever | YES, in a fight (way C hid the 90 and 100% cells during the cast) | run 1 shot 152147 |
 | Q6 | Does UNIT_HEAL_PREDICTION come for your own cast? | forever | YES, 2 for one cast | run 1 |
 | Q7 | Cost of each way, and garbage | forever | curve 2.1 us, way A 1.6, way B 3.6; no garbage | run 1 |
-| Q8 | Can the glow be made on a member's frame, in a fight too, nothing blocked, and does it follow the health? | both | retail: made and lit YES, a change behind at times (unpredicted health, fixed); forever open | runs 7, 8; run 9 |
+| Q8 | Can the glow be made on a member's frame, in a fight too, nothing blocked, and does it follow the health? | both | YES (read predicted: unpredicted was a change behind at times) | run 10 qad37 |
 | Q10 | Can the glow be told from the game's own? | forever | A red outline can't: the threat outline (aggroHighlight) is the same shape, orange-red, on you in the same shot | run 1 shot 152147 |
 | Q9 | You always shown: UnitIsUnit(unit, "player") readable | both | YES, used by InRange today | code |
 
 | Q11 | Does the built page look and work as the mock: every view in sight, nothing covered, its own controls, the picture held while scrolling? | both | YES | run 4 q5fc4, run 6 qd0a0 |
-| Q12 | EvaluateColorValueFromBoolean with a secret boolean and a secret number in a fight, its answer taken by SetAlpha? | both | retail YES; forever open | run 8; run 9 |
+| Q12 | EvaluateColorValueFromBoolean with a secret boolean and a secret number in a fight, its answer taken by SetAlpha? | both | retail YES; forever: not seen with a heal coming | run 8 |
 
 ## Plan tree
 - Q3 yes: one word changed in Update (`false` to the setting), fades smoothly. Q3 no, Q4 + Q5 yes: way C, a member past
@@ -37,7 +37,8 @@ Code: Visions/HealVisionFrames.lua, Visions/HealVisionPage.lua, Core.lua, UI/Why
 | 7 | 2026-12-25 | healglow glow heal members (q7cae, retail, shaman 90, Windrunner Spire) | 15 pass, 0 errors. Q2, Q12 YES; You always shown YES; Q8 part: the tank lit in shot 170118 (pixels = our wash), NOT lit in 170106 at about 87% under a 95% line | Q4: at full health at every cast, so no heal mattered; Q8's dark shot: late, or missed? Run 8, step track |
 | 8 | 2026-12-25 | healglow track (qb5de, retail, Windrunner Spire) | Q4 YES: at about 89% with a small heal coming past 90%, hidden (170920, 170921); at 86% with one that falls short, shown (170922, 170923). Q8: no unit hidden in 173 health events, but the glow was lit over a full bar in 170917 | Cause (inferred): we read unpredicted health, the game's bar reads predicted. Fixed: usePredicted true. Run 9 confirms, both clients |
 | 9 | 2026-12-25 | healglow track (q1d84, both) | retail: 12 shots, everyone above 90%, no glow in any, a full bar never lit | The other half (lit at once on a hit): nobody fell under 90%. Forever: skipped, a druid alone; the step should have waited. Run 10: line at 97%, waits for a group |
-| 10 | 2026-12-25 | healglow track (qad37, retail; forever waiting) | Q8 retail YES: line 97%, 12 shots, every member under it lit (three members), no full bar lit; shot 172901: you at about 94% with a heal coming, hidden and lit, as meant | Forever in a group |
+| 10 | 2026-12-25 | healglow track (qad37, retail) | Q8 retail YES: line 97%, 12 shots, every member under it lit (three members), no full bar lit; shot 172901: you at about 94% with a heal coming, hidden and lit, as meant | Forever, next line |
+| 10 | 2026-12-25 | healglow track (qad37, forever, druid 43, Stormwind Stockade, a group of 2) | Q8 forever YES: 12 shots against the health number: dark at 3258/3355 (97.1%), lit at 3226 (96.2%) and in all 6 shots from there | No heal came, so Q4 on Forever rests on run 1 (your own heal) and offline |
 - Run 2 (built 2026-12-25): the feature itself. Q2: off tile lit again -> its curve line says what the curve answers: a wrong
   answer means one more point on the curve, a right one means the drawing (pulse), and the fourth tile (no pulse) tells.
   Q12 no -> SetAlphaFromBoolean on the frame, as run 1 proved.
