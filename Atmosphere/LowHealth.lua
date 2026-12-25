@@ -10,14 +10,17 @@
 local ADDON_NAME, ns = ...
 local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Atmosphere/LowHealth.lua")
 -- (Its tabs' switches, each under the Vision's (the Style tab's and the
--- Vision tab's Health), whichever parts load: the switch tree's shape the
+-- Vision page's Health), whichever parts load: the switch tree's shape the
 -- same. Data only. Audit 2026-11-25)
 ns.VITALS_TABS = { general = "tabOn:Vitals:general", blizzard = "tabOn:Vitals:blizzard",
 	cinematic = "tabOn:Vitals:cinematic", swirl = "tabOn:Vitals:swirl", effect = "tabOn:Vitals:effect",
-	mana = "tabOn:Vitals:mana" } -- (Mana: low mana's look, ManaVision.lua; under the Vision tab's Mana tab)
+	mana = "tabOn:Vitals:mana" } -- (Mana: low mana's look, ManaVision.lua; under the Vision page's Mana)
 ns.VITALS_HEALTH_TAB = "tabOn:VitalsVision:health"
 for _, key in pairs(ns.VITALS_TABS) do ns.SetPageMaster({ key }, "lowHealth") end
 ns.SetPageMaster({ ns.VITALS_HEALTH_TAB }, "lowHealth")
+ns.SetPageMaster({ "lowHealthEdges", "lowHealthStart", "lowHealthFull", "lowHealthRamp", "lowHealthCalm",
+	"lowHealthFollow", "lowHealthLiftSpeed", "lowHealthFollowGame", "lowHealthFlashHit", "lowHealthFlashAdded" },
+	ns.VITALS_HEALTH_TAB)
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 
@@ -217,7 +220,7 @@ local themed = {}
 for _, key in pairs(ns.VITALS_TABS) do
 	DEFAULTS[key] = true
 end
--- The Vision tab's tabs (2026-11-23): Health, the edges here, and Mana
+-- The Vision page's switches (tabs from 2026-11-23, rows since 2026-12-24): Health, the edges here, and Mana
 -- (ManaVision.lua's, off to start). Health off: no edges.
 DEFAULTS[ns.VITALS_HEALTH_TAB] = true
 ns.VITALS_TAB_OFF = { lowHealthGameAlpha = "blizzard", lowHealthBloodAlpha = "cinematic", lowHealthPortalAlpha = "cinematic",
@@ -256,20 +259,29 @@ end
 -- page's controls show what's used: each still at its default (or as the
 -- last theme set it) takes the theme's; one the player changed stays theirs.
 -- (lowHealthFromTheme: the theme last put on, and what it set.)
-local function SyncThemeLook(wanted, again)
+local function SyncThemeLook(wanted, again, reset)
 	if not (db and wanted) then return end
 	local from = db.lowHealthFromTheme
 	if not from then
 		from = {}
 		db.lowHealthFromTheme = from
 	end
-	if from.theme == wanted.key and not again then return end
+	-- (The themes redrawn since it was put on: the new defaults for the old,
+	-- once; a setting the player had put back at the plain default stays there.)
+	local redrawn = from.theme and from.v ~= ns.LOW_HEALTH_VERSION
+	if from.theme == wanted.key and not again and not redrawn then return end
+	local theirs = redrawn and not reset and {}
 	for key, value in pairs(from.values or {}) do
-		if db[key] == value then db[key] = DEFAULTS[key] end -- (untouched: back)
+		if db[key] == value then
+			db[key] = DEFAULTS[key] -- (untouched: back)
+		elseif theirs then
+			theirs[key] = true
+		end
 	end
+	from.v = ns.LOW_HEALTH_VERSION
 	local values = {}
 	for key, value in pairs(wanted.look or {}) do
-		if not NOT_THEMES[key] and db[key] == DEFAULTS[key] then
+		if not NOT_THEMES[key] and db[key] == DEFAULTS[key] and not (theirs and theirs[key]) then
 			db[key] = value
 			values[key] = value
 		elseif db[key] == value then
@@ -287,9 +299,12 @@ end
 -- into ns.LOW_HEALTH_THEME(S) when they change, or a profile brings others.
 local THEME_FIELDS = { "edge", "body", "glow", "glowAlpha", "shadow", "flash", "pulse", "bpm", "sparks", "swirl",
 	"effect" }
--- (The edges offered: the soft ones, no drawn shapes.)
-local EDGES = { "Smoke", "Glow", "Soak", "Rime", "Fur" }
-local SPARK_TEXTURES = { Mote = true, Star = true, Bolt = true, Gas = true }
+-- (The edges offered, by the name shown for each: the soft ones, no drawn
+-- shapes. OLD_EDGES: from before the redraw (2026-12-24) and an old theme's
+-- Frost, drawn for a player's theme that has one, so it looks as they made it.)
+local EDGES = { { "Shroud", "Smoke" }, { "Halo", "Glow" }, { "Seep", "Soak" }, { "Hoar", "Rime" }, { "Pelt", "Fur" } }
+local OLD_EDGES = { Smoke = true, Glow = true, Soak = true, Rime = true, Fur = true, Frost = true }
+local SPARK_TEXTURES = { Mote = true, Star = true, Bolt = true, Bolt2 = true, Gas = true }
 local SPARK_KINDS = { rise = true, twinkle = true, flicker = true, drift = true, spiral = true, orbit = true }
 local SPARK_AT = { top = true, bottom = true, sides = true }
 local SWIRL_BLEND = { Swirl = "ADD", Vortex = "BLEND", Ring = "ADD" } -- (the swirls' textures: arms and ring as light, clouds as paint)
@@ -314,6 +329,7 @@ local function FieldsOf(theme)
 		if not info.haze then sparks[#sparks + 1] = Copy(info) end
 	end
 	fields.sparks = sparks
+	fields.v = theme.v
 	return fields
 end
 
@@ -342,9 +358,10 @@ local function Cleaned(fields)
 	local clean = {}
 	local edge = fields.edge
 	for _, name in ipairs(EDGES) do
-		if edge == name then clean.edge = edge end
+		if edge == name[1] then clean.edge = edge end
 	end
-	if edge == "Frost" then clean.edge = edge end -- (an old theme's, kept)
+	if OLD_EDGES[edge] then clean.edge = edge end
+	clean.v = Number(fields.v, 1, ns.LOW_HEALTH_VERSION) -- (none: from before the redraw)
 	clean.body, clean.glow = Color(fields.body), Color(fields.glow)
 	clean.shadow, clean.flash = Color(fields.shadow) or { 0, 0, 0 }, Color(fields.flash) or { 1, 0, 0 }
 	clean.glowAlpha = Number(fields.glowAlpha, 0, 1)
@@ -386,6 +403,8 @@ local function Built(over, fields, extra)
 	for k, v in pairs(over) do theme[k] = v end
 	local clean = Cleaned(fields)
 	for _, name in ipairs(THEME_FIELDS) do theme[name] = clean[name] end
+	theme.v = clean.v
+	if not clean.v then theme.look = over.oldLook end -- (made on the old theme: its defaults too)
 	for k, v in pairs(extra) do theme[k] = v end
 	ns.LowHealthHaze(theme)
 	return theme
@@ -399,6 +418,12 @@ local function RebuildThemes()
 	for i, theme in ipairs(ns.LOW_HEALTH_THEMES) do
 		local original = ORIGINAL[theme.key]
 		local own = type(edits) == "table" and edits[theme.key]
+		-- (Feral wore Claws until the redraw: a version of Claws made then is Feral's
+		-- too, till they put Feral's back as it comes (false).)
+		if own == nil and theme.key == "prowl" and type(edits) == "table" and type(edits.claws) == "table"
+			and not edits.claws.v then
+			own = edits.claws
+		end
 		local built = type(own) == "table" and Built(original, own, { edited = true }) or original
 		ns.LOW_HEALTH_THEMES[i] = built
 		ns.LOW_HEALTH_THEME[theme.key] = built
@@ -799,15 +824,17 @@ end
 
 function ns.ResetVitalsTheme(key)
 	db.lowHealthThemeEdits[key] = nil
+	if key == "prowl" then db.lowHealthThemeEdits[key] = false end -- (not Claws' again: RebuildThemes)
 	RebuildThemes()
 end
 
 -- After settings are put back wholesale (a page's Reset, a profile loaded or
 -- reset): those back at their defaults take the shown theme's own again.
 -- (SyncThemeLook alone skips a theme already put on, so they stayed plain.)
-function ns.ResyncVitalsLook()
+-- reset: they asked for the defaults, so none at one is a choice of theirs.
+function ns.ResyncVitalsLook(reset)
 	db = db or ns.GetDB()
-	if db then SyncThemeLook(WantedTheme(), true) end
+	if db then SyncThemeLook(WantedTheme(), true, reset) end
 end
 
 -- A drawer's textures, in parent (the screen's overlay, or the preview).
@@ -2662,7 +2689,7 @@ end
 
 -- The Style hub's Vitals Vision page: the theme, our art and Blizzard's, the
 -- shadow and the effects, a preview at the top with the edges closing in.
--- When it shows: the Vision tab (the Vitals Vision page). Both in the Visions
+-- When it shows: the Vitals Vision page. Both in the Visions
 -- hub under one icon, a folder tab each (VitalsTabs).
 local function VitalsTabs(content, title, picked)
 	ns.VisionTabs(content, title, "Vitals Vision", "Vitals Style", picked,
@@ -2749,6 +2776,144 @@ function ns.VitalsTabbed(kit, content, stack, width)
 		tabbed.Layout()
 	end
 	return tabbed
+end
+
+-- The theme and sound pickers' names and menus, both Vitals pages' (Vitals Vision's Theme row, the Style
+-- page's first rows). Changed: the page's own, after a pick. Called once a page, as its body is made.
+function ns.VitalsPickers(kit, Changed)
+	local pick = {}
+	local EDITED = " |cff999999(" .. L["edited"] .. ")|r"
+	local function ThemeName(key)
+		ns.VitalsThemesCurrent()
+		local info = ns.LOW_HEALTH_THEME[key]
+		return info and L[info.name] .. (info.edited and EDITED or "") or key
+	end
+	local function AutoText()
+		return L["Auto"] .. ": " .. ThemeName(ns.LowHealthAutoTheme())
+	end
+	local function Choices() -- (flat: the button that steps through them)
+		local list = { { value = "auto", text = AutoText() } }
+		for _, info in ipairs(ns.LOW_HEALTH_THEMES) do
+			list[#list + 1] = { value = info.key, text = ThemeName(info.key) }
+		end
+		for _, info in ipairs(ns.LOW_HEALTH_MY_THEMES) do
+			list[#list + 1] = { value = info.key, text = info.name }
+		end
+		return list
+	end
+	-- A class in the menus: its name in its color, marked if only retail has it.
+	local RETAIL = " |cff999999(" .. L["retail"] .. ")|r"
+	local function ThemeClassName(class)
+		local name = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class[1]] or L[class[2]]
+		local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class[1]]
+		if color then
+			name = ("|cff%02x%02x%02x%s|r"):format(color.r * 255, color.g * 255, color.b * 255, name)
+		end
+		return name .. (class.retail and RETAIL or "")
+	end
+	-- A theme a friend shared, pasted in: what it is shown before it's added.
+	local function ImportTheme()
+		ns.ShowShareImport(L["Import a Vitals theme"], {
+			read = ns.ReadSharedVitalsTheme,
+			describe = function(info)
+				local function Safe(text) return (tostring(text or ""):gsub("|", "||")) end
+				local lines = { ("|cffffd100%s|r %s"):format(L["Theme:"], Safe(info.name)),
+					L["Started as: %s"]:format(L[info.from.name]) }
+				if info.who then lines[3] = L["Shared by: %s"]:format(Safe(info.who)) end
+				return table.concat(lines, "\n")
+			end,
+			add = function(info)
+				if not ns.GetDB() then return nil end
+				ns.AddVitalsTheme(info)
+				Changed()
+				kit.Refresh()
+				return true
+			end,
+		})
+	end
+	function pick.Theme(picker)
+		if not picker.SetupMenu then return end
+		-- By class: Auto, then a submenu for each class (in its colour), each
+		-- spec in it with its theme. (Replaces the flat list the helper made.)
+		local function PickTheme(key)
+			ns.GetDB().lowHealthTheme = key
+			SyncThemeLook(WantedTheme()) -- (its defaults on the page before it shows)
+			Changed()
+			kit.Refresh()
+		end
+		local function Picked(key)
+			local d = ns.GetDB()
+			return d ~= nil and d.lowHealthTheme == key
+		end
+		picker:SetupMenu(function(_, root)
+			root:CreateRadio(AutoText(), function() return Picked("auto") end, function() PickTheme("auto") end)
+			ns.MenuDivider(root)
+			for _, class in ipairs(ns.LOW_HEALTH_MENU) do
+				local menu = root:CreateButton(ThemeClassName(class))
+				for _, spec in ipairs(class[3]) do
+					local key = spec[2]
+					menu:CreateRadio(L[spec[1]] .. ": " .. ThemeName(key) .. (spec.retail and RETAIL or ""),
+						function() return Picked(key) end, function() PickTheme(key) end)
+				end
+			end
+			-- Those no class has (swirls, portals...).
+			local more = root:CreateButton(L["More themes"])
+			for _, key in ipairs(ns.LOW_HEALTH_MORE) do
+				more:CreateRadio(ThemeName(key), function() return Picked(key) end, function() PickTheme(key) end)
+			end
+			-- Theirs, then a new one from the theme shown.
+			ns.MenuDivider(root)
+			if #ns.LOW_HEALTH_MY_THEMES > 0 then
+				local menu = root:CreateButton(L["Your themes"])
+				for _, info in ipairs(ns.LOW_HEALTH_MY_THEMES) do
+					local key = info.key
+					menu:CreateRadio(info.name, function() return Picked(key) end, function() PickTheme(key) end)
+				end
+			end
+			root:CreateButton("|cff9fd0ff+ " .. L["Create theme"] .. "|r", function()
+				PickTheme(ns.CreateVitalsTheme())
+			end)
+			-- (Copy: of the theme shown; none to copy with a Game art one.)
+			if ns.VitalsEditedTheme() then
+				root:CreateButton("|cff9fd0ff+ " .. L["Copy theme"] .. "|r", function()
+					PickTheme(ns.CreateVitalsTheme(true))
+				end)
+			end
+			root:CreateButton("|cff9fd0ff" .. L["Import theme"] .. "|r", ImportTheme)
+		end)
+	end
+	function pick.Sound(picker)
+		if not picker.SetupMenu then return end
+		local function PickSound(value)
+			ns.GetDB().lowHealthSound = value
+			ns.PlayVitalsSound(value)
+			Changed()
+			kit.Refresh() -- (the volume box greys with Off)
+		end
+		local function Radio(menu, text, value)
+			menu:CreateRadio(text, function()
+				local d = ns.GetDB()
+				return d ~= nil and d.lowHealthSound == value
+			end, function() PickSound(value) end)
+		end
+		picker:SetupMenu(function(_, root)
+			local choices = ns.VitalsSoundChoices()
+			Radio(root, choices[1].text, "auto")
+			Radio(root, choices[2].text, "off")
+			ns.MenuDivider(root)
+			for _, class in ipairs(ns.LOW_HEALTH_MENU) do
+				local menu = root:CreateButton(ThemeClassName(class))
+				Radio(menu, L[class.soundName], class.sound)
+				for _, spec in ipairs(class[3]) do
+					if spec.sound then
+						Radio(menu, L[spec[1]] .. ": " .. L[spec.soundName], spec.sound)
+					end
+				end
+			end
+		end)
+	end
+	pick.Choices, pick.ThemeName, pick.AutoText, pick.Import = Choices, ThemeName, AutoText, ImportTheme
+	return pick
 end
 
 function ns.CreateVitalsStylePanel(kit)
@@ -2913,110 +3078,13 @@ function ns.CreateVitalsStylePanel(kit)
 	-- The theme: Auto (and what it picks for you), or any of them, by class
 	-- and spec. (Game art's themes: no longer offered, Blizzard art being a
 	-- layer of its own; one already picked still works.)
-	local EDITED = " |cff999999(" .. L["edited"] .. ")|r"
-	local function ThemeName(key)
-		ns.VitalsThemesCurrent()
-		local info = ns.LOW_HEALTH_THEME[key]
-		return info and L[info.name] .. (info.edited and EDITED or "") or key
-	end
-	local function AutoText()
-		return L["Auto"] .. ": " .. ThemeName(ns.LowHealthAutoTheme())
-	end
-	local function Choices() -- (flat: the button that steps through them)
-		local list = { { value = "auto", text = AutoText() } }
-		for _, info in ipairs(ns.LOW_HEALTH_THEMES) do
-			list[#list + 1] = { value = info.key, text = ThemeName(info.key) }
-		end
-		for _, info in ipairs(ns.LOW_HEALTH_MY_THEMES) do
-			list[#list + 1] = { value = info.key, text = info.name }
-		end
-		return list
-	end
-	-- A class in the menus: its name in its color, marked if only retail has it.
-	local RETAIL = " |cff999999(" .. L["retail"] .. ")|r"
-	local function ThemeClassName(class)
-		local name = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class[1]] or L[class[2]]
-		local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class[1]]
-		if color then
-			name = ("|cff%02x%02x%02x%s|r"):format(color.r * 255, color.g * 255, color.b * 255, name)
-		end
-		return name .. (class.retail and RETAIL or "")
-	end
-	local themePicker, themeName = Pick("lowHealthTheme", L["Theme:"], Choices,
+	local pickers = ns.VitalsPickers(kit, Changed)
+	local themePicker, themeName = Pick("lowHealthTheme", L["Theme:"], pickers.Choices,
 		L["The look of the edges; Auto picks one for your class and spec."])
 	-- (Just after its name, not in line with the rows' choices below.)
 	themePicker:ClearAllPoints()
 	themePicker:SetPoint("LEFT", themeName, "LEFT", themeName:GetStringWidth() + 10, 0)
-	-- A theme a friend shared, pasted in: what it is shown before it's added.
-	local function ImportTheme()
-		ns.ShowShareImport(L["Import a Vitals theme"], {
-			read = ns.ReadSharedVitalsTheme,
-			describe = function(info)
-				local function Safe(text) return (tostring(text or ""):gsub("|", "||")) end
-				local lines = { ("|cffffd100%s|r %s"):format(L["Theme:"], Safe(info.name)),
-					L["Started as: %s"]:format(L[info.from.name]) }
-				if info.who then lines[3] = L["Shared by: %s"]:format(Safe(info.who)) end
-				return table.concat(lines, "\n")
-			end,
-			add = function(info)
-				if not ns.GetDB() then return nil end
-				ns.AddVitalsTheme(info)
-				Changed()
-				kit.Refresh()
-				return true
-			end,
-		})
-	end
-	if themePicker.SetupMenu then
-		-- By class: Auto, then a submenu for each class (in its colour), each
-		-- spec in it with its theme. (Replaces the flat list the helper made.)
-		local function PickTheme(key)
-			ns.GetDB().lowHealthTheme = key
-			SyncThemeLook(WantedTheme()) -- (its defaults on the page before it shows)
-			Changed()
-			kit.Refresh()
-		end
-		local function Picked(key)
-			local d = ns.GetDB()
-			return d ~= nil and d.lowHealthTheme == key
-		end
-		themePicker:SetupMenu(function(_, root)
-			root:CreateRadio(AutoText(), function() return Picked("auto") end, function() PickTheme("auto") end)
-			ns.MenuDivider(root)
-			for _, class in ipairs(ns.LOW_HEALTH_MENU) do
-				local menu = root:CreateButton(ThemeClassName(class))
-				for _, spec in ipairs(class[3]) do
-					local key = spec[2]
-					menu:CreateRadio(L[spec[1]] .. ": " .. ThemeName(key) .. (spec.retail and RETAIL or ""),
-						function() return Picked(key) end, function() PickTheme(key) end)
-				end
-			end
-			-- Those no class has (swirls, portals...).
-			local more = root:CreateButton(L["More themes"])
-			for _, key in ipairs(ns.LOW_HEALTH_MORE) do
-				more:CreateRadio(ThemeName(key), function() return Picked(key) end, function() PickTheme(key) end)
-			end
-			-- Theirs, then a new one from the theme shown.
-			ns.MenuDivider(root)
-			if #ns.LOW_HEALTH_MY_THEMES > 0 then
-				local menu = root:CreateButton(L["Your themes"])
-				for _, info in ipairs(ns.LOW_HEALTH_MY_THEMES) do
-					local key = info.key
-					menu:CreateRadio(info.name, function() return Picked(key) end, function() PickTheme(key) end)
-				end
-			end
-			root:CreateButton("|cff9fd0ff+ " .. L["Create theme"] .. "|r", function()
-				PickTheme(ns.CreateVitalsTheme())
-			end)
-			-- (Copy: of the theme shown; none to copy with a Game art one.)
-			if ns.VitalsEditedTheme() then
-				root:CreateButton("|cff9fd0ff+ " .. L["Copy theme"] .. "|r", function()
-					PickTheme(ns.CreateVitalsTheme(true))
-				end)
-			end
-			root:CreateButton("|cff9fd0ff" .. L["Import theme"] .. "|r", ImportTheme)
-		end)
-	end
+	pickers.Theme(themePicker)
 
 	-- Beside the theme: Rename and Delete for one of theirs, Reset theme for
 	-- their version of ours (each only when it's that); Create theme where
@@ -3096,7 +3164,7 @@ function ns.CreateVitalsStylePanel(kit)
 	end
 	if not themePicker.SetupMenu then
 		local import = ThemeButton(L["Import theme"], L["Adds a theme a friend shared with Share theme."], share,
-			function() return true end, ImportTheme)
+			function() return true end, pickers.Import)
 		-- (Shown with no theme to edit too: a Game art one picked.)
 		import.Refresh = function(self)
 			self:SetShown(ns.GetDB() ~= nil)
@@ -3128,35 +3196,7 @@ function ns.CreateVitalsStylePanel(kit)
 	soundLoudness:Box(L["Ambient volume"], "lowHealthSoundVolume", 100, 200, 5, "%d", 100,
 		L["How loud the sound plays compared to your ambient volume. 100 is your ambient volume, more is louder."],
 		function(d) return On(d) and d.lowHealthSound ~= "off" end, "%")
-	if soundPicker.SetupMenu then
-		local function PickSound(value)
-			ns.GetDB().lowHealthSound = value
-			ns.PlayVitalsSound(value)
-			Changed()
-			kit.Refresh() -- (the volume box greys with Off)
-		end
-		local function Radio(menu, text, value)
-			menu:CreateRadio(text, function()
-				local d = ns.GetDB()
-				return d ~= nil and d.lowHealthSound == value
-			end, function() PickSound(value) end)
-		end
-		soundPicker:SetupMenu(function(_, root)
-			local choices = ns.VitalsSoundChoices()
-			Radio(root, choices[1].text, "auto")
-			Radio(root, choices[2].text, "off")
-			ns.MenuDivider(root)
-			for _, class in ipairs(ns.LOW_HEALTH_MENU) do
-				local menu = root:CreateButton(ThemeClassName(class))
-				Radio(menu, L[class.soundName], class.sound)
-				for _, spec in ipairs(class[3]) do
-					if spec.sound then
-						Radio(menu, L[spec[1]] .. ": " .. L[spec.soundName], spec.sound)
-					end
-				end
-			end
-		end)
-	end
+	pickers.Sound(soundPicker)
 
 	-- The theme's own settings (the theme shown, Auto's pick with Auto): fields
 	-- of it, not settings (ns.SetVitalsThemeField). Not with a Game art theme.
@@ -3284,8 +3324,9 @@ function ns.CreateVitalsStylePanel(kit)
 	stack:Header(content, L["Cinematic art assets"])
 	Pick(Field("edge", "none"), L["Edge:"], function()
 		local list = {}
-		for _, name in ipairs(EDGES) do list[#list + 1] = { value = name, text = L[name] } end
-		if ThemeValue("edge") == "Frost" then list[#list + 1] = { value = "Frost", text = L["Frost"] } end
+		for _, name in ipairs(EDGES) do list[#list + 1] = { value = name[1], text = L[name[2]] } end
+		local old = ThemeValue("edge") -- (a theme of theirs from before the redraw)
+		if OLD_EDGES[old] then list[#list + 1] = { value = old, text = L["%s (old)"]:format(L[old]) } end
 		list[#list + 1] = { value = "none", text = L["None"] }
 		return list
 	end, L["The theme's art that spreads in from the edges."], Themed, 200)
@@ -3316,18 +3357,21 @@ function ns.CreateVitalsStylePanel(kit)
 		motes = { tex = "Mote", kind = "rise", size = { 0.015, 0.03 }, life = { 2, 3.5 }, speed = 0.05, rate = 30,
 			hit = { 2, 4 } },
 		stars = { tex = "Star", kind = "twinkle", size = { 0.02, 0.04 }, life = { 1, 2 }, rate = 25, hit = { 2, 3 } },
-		lightning = { tex = "Bolt", kind = "flicker", at = "top", size = { 0.15, 0.25 }, life = { 0.3, 0.5 },
+		lightning = { tex = "Bolt2", kind = "flicker", at = "top", size = { 0.22, 0.38 }, life = { 0.3, 0.5 },
 			rate = 4, hit = { 1, 1 } },
 		gas = { tex = "Gas", kind = "drift", flat = true, size = { 0.35, 0.6 }, life = { 3, 5 }, rate = 45,
 			hit = { 3, 4 } },
 		spiral = { tex = "Mote", kind = "spiral", size = { 0.015, 0.03 }, life = { 3, 5 }, rate = 30, hit = { 3, 5 } },
 		orbit = { tex = "Star", kind = "orbit", size = { 0.02, 0.04 }, life = { 2, 4 }, rate = 20, hit = { 2, 3 } },
 	}
-	local KIND_OF = { Mote = "motes", Star = "stars", Bolt = "lightning", Gas = "gas" }
+	local KIND_OF = { Mote = "motes", Star = "stars", Bolt = "lightning", Bolt2 = "lightning", Gas = "gas" }
 	-- (The menu's choice a spark is: spiraling and orbiting by their motion, the rest by their texture.)
 	local function KindOf(info)
 		return (info.kind == "spiral" or info.kind == "orbit") and info.kind or KIND_OF[info.tex]
 	end
+	-- (Its normal size: the old bolt's own, for a theme from before the redraw.)
+	local OLD_BOLT = { 0.15, 0.25 }
+	local function BaseSize(info) return info.tex == "Bolt" and OLD_BOLT or SPARK_KINDS[KindOf(info)].size end
 	local function Sparks() return ThemeValue("sparks") or {} end
 	local function SetSpark(i, change)
 		local sparks = {}
@@ -3409,11 +3453,10 @@ function ns.CreateVitalsStylePanel(kit)
 			function(info, v) info.rate = v end), 0, 120, 5, "%d", 1,
 			L["How many appear per minute at full strength. A big hit adds a few more."], Used(i))
 		boxes:Box(L["Size"], SparkField(i, function(info)
-			local base = SPARK_KINDS[KindOf(info)]
-			return info.size[2] / base.size[2]
+			return info.size[2] / BaseSize(info)[2]
 		end, function(info, v)
-			local base = SPARK_KINDS[KindOf(info)]
-			info.size = { base.size[1] * v, base.size[2] * v }
+			local base = BaseSize(info)
+			info.size = { base[1] * v, base[2] * v }
 		end), 20, 300, 10, "%d", 100, L["How big they are compared to normal."], Used(i), "%")
 		local from = Choose(SparkField(i, function(info) return info.at or "any" end, function(info, v)
 			info.at = v ~= "any" and v or nil
@@ -3697,12 +3740,12 @@ function ns.CreateVitalsStylePanel(kit)
 		if manaTab then
 			order[#order + 1] = manaTab
 			list[#list + 1] = { L["Mana"], L["How the screen looks as your mana runs out."] }
-			keys[#keys + 1], masters[#masters + 1] = T.mana, ns.VITALS_MANA_TAB -- (off with the Vision tab's Mana)
+			keys[#keys + 1], masters[#masters + 1] = T.mana, ns.VITALS_MANA_TAB -- (off with the Vision page's Mana)
 		end
 		if breathTab then
 			order[#order + 1] = breathTab
 			list[#list + 1] = { L["Breath"], L["How the screen looks as your breath runs out under water."] }
-			keys[#keys + 1], masters[#masters + 1] = T.breath, ns.VITALS_BREATH_TAB -- (off with the Vision tab's Breath)
+			keys[#keys + 1], masters[#masters + 1] = T.breath, ns.VITALS_BREATH_TAB -- (off with the Vision page's Breath)
 		end
 		tabbed.Tabs(order, list, keys, masters)
 	end
@@ -3756,506 +3799,642 @@ function ns.CreateVitalsStylePanel(kit)
 	kit.RegisterSubpage(canvas, "Vitals Style", L["Vitals Vision"])
 end
 
--- The Vitals Vision page's preview (HealVisionFrames.lua's ns.MakeVisionPreview;
--- the user, 2026-12-11: a live "what it does" preview on each Vision's main
--- tabs): a small screen whose edges close in as a made-up health, mana or
--- breath runs down, by the real code. Health: LevelAt (Starts, Full, Ramp up),
--- times Strength out of combat out of a fight, closing in over Close in over
--- and lifting at Lift speed as Update does, a flash on a big hit or hits
--- adding up as Update finds them, drawn by the Style page's drawer
--- (NewDrawer, Sparking, Beat, Apply). Mana and Breath: their own files'
--- drawers and Paint (and Breath's Draw), ns.ManaVisionParts and
--- ns.BreathVisionParts. Its tab picks the mode: p:SetMode("health", "mana" or
--- "breath"). Not asked: the page and tab switches, the Show in rows, the
--- character having mana (it shows what they'd do).
--- Cost: Paint each tick (10 a second while the page shows): Health's theme
--- check and Apply (the Style preview's, there every frame), Mana's cached
--- paint and one SetAlpha, Breath's edges and water step. Nothing made per
--- tick: the status words kept once made, one per value.
--- (On ns, its locals its own: this file's main chunk is near Lua's 200.)
-function ns.MakeVitalsVisionPreview(parent)
-	if not ns.MakeVisionPreview then return nil end
-	local SCREEN_W, SCREEN_H = 300, 169
-	local KEYS = { "lowHealthEdges", "lowHealthStart", "lowHealthFull", "lowHealthRamp", "lowHealthCalm",
-		"lowHealthFollow", "lowHealthLiftSpeed", "lowHealthFlashHit", "lowHealthFlashAdded", "lowHealthFollowGame",
-		"lowManaVisionStart", "lowManaVisionFull", "lowManaVisionCalm",
-		"lowBreathStart", "lowBreathFull", "lowBreathCalm", "lowBreathPulse", "lowBreathHideBar" }
-	-- The made-up scenes, a loop each: { seconds, share and in a fight at t }.
-	-- Health: big hits (12% each) to 40%, small ones (3%) to 16%, the fight
-	-- over, eating back up. Mana: casting it dry in a fight, then drinking.
-	-- Breath: under water out of a fight, then coming up for air.
-	local LOOP = { health = 18, mana = 17, breath = 16.5 }
-	local function HealthAt(t)
-		if t < 1 then return 1, true end
-		if t < 5 then return 1 - 0.12 * math.min(5, math.floor((t - 1) / 0.8) + 1), true end
-		if t < 11 then return 0.4 - 0.03 * math.min(8, math.floor((t - 5) / 0.5) + 1), true end
-		if t < 13 then return 0.16, false end
-		if t < 17 then return math.min(1, 0.16 + 0.21 * (t - 13)), false end
-		return 1, false
-	end
-	local function ManaAt(t)
-		if t < 8 then return 0.6 * (1 - t / 8), true end
-		if t < 10 then return 0, true end
-		if t < 16 then return (t - 10) / 6, false end
-		return 1, false
-	end
-	-- (Breath: draining over 12 s, as the page's test; then up, refilling.)
-	local function BreathAt(t)
-		if t < 12 then return 1 - t / 12, true end
-		if t < 13.5 then return 0, true end
-		if t < 16 then return (t - 13.5) / 2.5, false end
-		return 1, false
-	end
-	local SCENES = { health = HealthAt, mana = ManaAt, breath = BreathAt }
-	local sim = { t = 0, share = 1, fight = true, draining = true, pending = 0, last = 1, adding = 0, lift = 0,
-		flashes = 0, level = 0 }
-	local p, screen, health, mana, breath, bar, barBox, barText, screenEdges, barEdges
-	local words = {} -- (status words, kept: one per mode and state, six at most)
-	local function Pct(v) return math.floor((v or 0) * 100 + 0.5) end
-
-	local function Explain(self, hover)
-		local mode = self.mode or "health"
-		if mode == "mana" then
-			local start, full = Pct(self:Num("lowManaVisionStart", 0.3)), Pct(self:Num("lowManaVisionFull", 0.05))
-			if hover == "mstart" then
-				return L["The screen starts to drain below %d%% mana and is fully drained at %d%%, easing in between."]
-					:format(start, full)
-			elseif hover == "mcalm" then
-				return L["Out of a fight it's %d%% as strong. Here that's while you drink, after the fight."]
-					:format(Pct(self:Num("lowManaVisionCalm", 0.6)))
-			end
-			return L["As your mana runs out, the screen drains and dark edges close in: from %d%% mana, all the way at %d%%. Point at a setting to see what it does."]
-				:format(start, full)
-		elseif mode == "breath" then
-			local start, full = Pct(self:Num("lowBreathStart", 0.7)), Pct(self:Num("lowBreathFull", 0.1))
-			if hover == "bstart" then
-				return L["The edges start closing in below %d%% breath (a thin rim at first) and are all the way in at %d%%."]
-					:format(start, full)
-			elseif hover == "bcalm" then
-				return L["Out of a fight it's %d%% as strong. Here you're swimming, out of a fight."]
-					:format(Pct(self:Num("lowBreathCalm", 1)))
-			elseif hover == "bpulse" then
-				if not self:On("lowBreathPulse") then return L["Pulse near the end is off: no beat in your last seconds."] end
-				return L["In your last %d%% of breath the edges surge in on a quickening beat and the screen darkens."]
-					:format(Pct(ns.BreathVisionParts and ns.BreathVisionParts.URGENT or 0.2))
-			elseif hover == "bbar" then
-				if self:On("lowBreathHideBar") then return L["The game's breath bar is hidden while you're under water (here, the bar under the screen)."] end
-				return L["The game's breath bar stays while you're under water."]
-			end
-			return L["Under water, as your breath runs out, dark water closes in from the edges: from %d%% breath, all the way at %d%%. Point at a setting to see what it does."]
-				:format(start, full)
-		end
-		if not db then return "" end
-		local start, full = Thresholds()
-		if not self:On("lowHealthEdges") then
-			return L["Screen edges is off: the edges don't close in."]
-		end
-		if hover == "edges" then
-			return L["The edges start closing in below %d%% health and are all the way in at %d%%."]:format(Pct(start), Pct(full))
-		elseif hover == "calm" then
-			-- (Halfway from Starts to Full: how far in, by the real ramp.)
-			return L["Out of a fight they're %d%% as strong (here once the fight ends, at 16%% health). Ramp up %d%%: halfway down they're %d%% of the way in."]
-				:format(Pct(self:Num("lowHealthCalm", 0.6)), Pct(self:Num("lowHealthRamp", 0.5)), Pct(LevelAt((start + full) / 2)))
-		elseif hover == "speed" then
-			return L["They close in over %.2f s after a drop, and lift at up to %d%% a second as you're healed (here as you eat back up)."]
-				:format(self:Num("lowHealthFollow", 0.1), Pct(self:Num("lowHealthLiftSpeed", 0.4)))
-		elseif hover == "flash" then
-			local look = Look()
-			if not ThemeLook(look, WantedTheme(look)).lowHealthFlash then
-				return L["Flash on big hits is off (Style tab): hits don't flash."]
-			end
-			return L["A hit taking %d%% of your health at once flashes the edges, or smaller ones adding up to %d%%. Here the first hits take 12%% each, then 3%% each."]
-				:format(Pct(self:Num("lowHealthFlashHit", 0.08)), Pct(self:Num("lowHealthFlashAdded", 0.2)))
-		elseif hover == "game" then
-			if GameSaysNoFlash() then
-				return L["The game's Do Not Flash Screen at Low Health is ticked, so the edges don't show while this is ticked."]
-			end
-			return L["If you tick the game's Do Not Flash Screen at Low Health, the edges don't show while this is ticked."]
-		end
-		return L["As your health drops, the edges close in: from %d%% health, all the way in at %d%%. A big hit flashes them. Point at a setting to see what it does."]
-			:format(Pct(start), Pct(full))
-	end
-
-	-- The scene at its time (sim.t): the share and fight, the bar and status.
-	local function Scene(self)
-		local mode = self.mode or "health"
-		local at = SCENES[mode]
-		local share, fight = at(sim.t)
-		sim.draining = mode ~= "breath" or sim.t < 13.5
-		sim.share, sim.fight = share, fight
-		local pct = Pct(share)
-		-- (The status: the mode and its state, six at most, made once each.
-		-- The bar's number formatted by the game (SetFormattedText): no Lua
-		-- string made a tick, run qb077's 65 bytes a tick.)
-		local key = (mode == "health" and 0 or mode == "mana" and 2 or 4)
-			+ ((mode == "breath" and sim.draining or mode ~= "breath" and fight) and 1 or 0)
-		local name = mode == "health" and L["Health"] or mode == "mana" and L["Mana"] or L["Breath"]
-		local state = mode == "breath" and (sim.draining and L["Under water"] or L["Coming up for air"])
-			or (fight and L["In a fight"] or L["Out of a fight"])
-		local said = words[key]
-		if not said then
-			said = ("%s  ·  %s"):format(name, state)
-			words[key] = said
-		end
-		if sim.barPct ~= pct or sim.barSaid ~= said then
-			sim.barPct, sim.barSaid = pct, said
-			bar:SetValue(share)
-			barText:SetFormattedText("%s %d%%  ·  %s", name, pct, state)
-		end
-		self:SetStatus(said)
-	end
-
-	-- (The look drawn here: the theme's own, its sparks left out. Its sparks
-	-- (AnimateSparks, 14 textures moved each frame) were most of run qb077's
-	-- 0.248 ms a tick; at 10 a second they only jumped about. One table,
-	-- pointed at the look each tick: nothing made.)
-	local sparkless = {}
-	local noSparks = setmetatable({ lowHealthSparks = false }, sparkless)
-	-- Health, as Update does it for the screen (e: seconds since the last; 0 paused).
-	local function PaintHealth(self, e)
-		local d = health
-		local look = Look()
-		local wanted = WantedTheme(look)
-		look = ThemeLook(look, wanted)
-		if wanted and wanted ~= d.shown then
-			SyncThemeLook(wanted)
-			UseTheme(d, wanted, look)
-		end
-		sparkless.__index = look
-		look = noSparks
-		local share, fight = sim.share, sim.fight
-		-- (Wanted: Screen edges ticked and the game's no-flash not followed; the
-		-- Health tab and Show in row left out: it shows what they do.)
-		local on = db.lowHealthEdges and not GameSaysNoFlash() and true or false
-		local lostNow, bigHit = 0, false
-		if on and sim.last then
-			lostNow = math.max(0, sim.last - share)
-			bigHit = lostNow >= db.lowHealthFlashHit
-		end
-		sim.adding = on and sim.adding + lostNow or 0
-		local hit = bigHit or sim.adding >= db.lowHealthFlashAdded
-		if hit then
-			sim.adding = 0
-			if look.lowHealthFlash then
-				d.flash = 1
-				sim.flashes = sim.flashes + 1
-			end
-		end
-		Sparking(d, look, e, hit)
-		sim.last = share
-		d.flash = Approach(d.flash, 0, e, look.lowHealthFlashTime or 0.6)
-		local target = on and LevelAt(share) or 0
-		if on and not fight then target = target * db.lowHealthCalm end
-		sim.target = target
-		if e <= 0 and self.paused then
-			d.level, sim.lift = target, 0 -- (paused: where it'd settle, so a setting changed shows)
-		elseif target >= d.level then
-			d.level = Approach(d.level, target, e, db.lowHealthFollow)
-			sim.lift = 0
-		else
-			local wantedSpeed = math.min(db.lowHealthLiftSpeed, math.sqrt(2 * LIFT_EASE * (d.level - target)))
-			sim.lift = math.min(wantedSpeed, sim.lift + LIFT_EASE * e)
-			d.level = math.max(target, d.level - sim.lift * e)
-			if d.level - target < 0.001 then d.level = target end
-		end
-		sim.level = d.level
-		local k, heart = Beat(d, look, e)
-		local shown = k > 0 or d.flash > 0
-		d.frame:SetShown(shown)
-		if shown then Apply(d, look, k, 1, heart, false) else ClearSparks(d) end
-	end
-
-	local function Paint(self)
-		if not db then return end
-		local mode = self.mode or "health"
-		local e = sim.pending
-		sim.pending = 0
-		local hover = self.hover
-		ns.VisionPreviewLight(barEdges, hover == "flash" or hover == "bbar")
-		ns.VisionPreviewLight(screenEdges, hover ~= nil and hover ~= "flash" and hover ~= "bbar")
-		-- (Nothing moved (paused) and nothing read since: drawn as it is.)
-		if e <= 0 and not sim.dirty then return end
-		sim.dirty = false
-		Scene(self)
-		health.frame:SetShown(mode == "health" and health.frame:IsShown())
-		if mana then mana.frame:SetShown(mode == "mana") end
-		if breath then breath.frame:SetShown(mode == "breath" and breath.frame:IsShown()) end
-		-- (The game's breath bar: hidden while you're under, Hide the game's breath bar ticked.)
-		barBox:SetShown(not (mode == "breath" and sim.draining and db.lowBreathHideBar))
-		if mode == "health" then
-			PaintHealth(self, e)
-		elseif mode == "mana" and mana then
-			ns.ManaVisionParts.Paint(mana, not sim.fight, SCREEN_W, SCREEN_H)
-			sim.level = ns.ManaVisionLevelAt(sim.share)
-			mana.frame:SetAlpha(sim.level)
-		elseif mode == "breath" and breath then
-			local parts = ns.BreathVisionParts
-			parts.Paint(breath, not sim.fight, SCREEN_W, SCREEN_H)
-			local _, level = parts.Draw(breath, sim.share, sim.draining, e)
-			sim.level = level
-		end
-	end
-
-	-- (The scene's share is read in Paint, once a tick: not here too.)
-	local function Step(self, dt)
-		local mode = self.mode or "health"
-		sim.t = (sim.t + dt) % LOOP[mode]
-		sim.pending = sim.pending + dt
-	end
-
-	p = ns.MakeVisionPreview(parent, function(key)
-		return db and db[key]
-	end, { width = 560, height = 210, textLeft = SCREEN_W + 30, keys = KEYS, Step = Step, Paint = Paint,
-		Explain = Explain,
-		OnRead = function() sim.dirty = true end, -- (a setting may have changed: drawn again)
-		OnMode = function(self)
-			sim.dirty = true
-			sim.t, sim.pending, sim.last, sim.adding, sim.lift = 0, 0, 1, 0, 0
-			health.level, health.flash = 0, 0
-			local mode = self.mode or "health"
-			bar:SetStatusBarColor(mode == "health" and 0.1 or 0, mode == "health" and 0.8 or mode == "mana" and 0.44 or 0.6,
-				mode == "health" and 0.1 or mode == "mana" and 0.87 or 1)
-		end })
-	-- The screen: a plain made-up world (sky over ground) the edges close in on.
-	screen = CreateFrame("Frame", nil, p.stage)
-	screen:SetSize(SCREEN_W, SCREEN_H)
-	screen:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -14)
-	if screen.SetClipsChildren then screen:SetClipsChildren(true) end
-	local sky = screen:CreateTexture(nil, "BACKGROUND", nil, -8)
-	sky:SetPoint("TOPLEFT")
-	sky:SetPoint("BOTTOMRIGHT", screen, "RIGHT")
-	sky:SetColorTexture(0.42, 0.52, 0.6, 1)
-	local ground = screen:CreateTexture(nil, "BACKGROUND", nil, -8)
-	ground:SetPoint("TOPLEFT", screen, "LEFT")
-	ground:SetPoint("BOTTOMRIGHT")
-	ground:SetColorTexture(0.3, 0.36, 0.22, 1)
-	local function Layer()
-		local layer = CreateFrame("Frame", nil, screen)
-		layer:SetAllPoints()
-		return layer
-	end
-	health = NewDrawer(Layer())
-	health.frame:Hide()
-	-- (No sparks here (noSparks, above): hidden once and the list emptied, so
-	-- Apply's ClearSparks doesn't hide all of them again each tick.)
-	ClearSparks(health)
-	health.sparks = {}
-	if ns.ManaVisionParts then mana = ns.ManaVisionParts.New(Layer()) mana.frame:Hide() end
-	if ns.BreathVisionParts then breath = ns.BreathVisionParts.New(Layer()) breath.frame:Hide() end
-	-- The bar (your health, mana or the game's breath bar), over the edges.
-	barBox = CreateFrame("Frame", nil, screen)
-	barBox:SetSize(150, 14)
-	barBox:SetPoint("BOTTOM", screen, "BOTTOM", 0, 10)
-	barBox:SetFrameLevel(screen:GetFrameLevel() + 20)
-	bar = CreateFrame("StatusBar", nil, barBox)
-	bar:SetAllPoints()
-	bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-	bar:SetMinMaxValues(0, 1)
-	bar:SetStatusBarColor(0.1, 0.8, 0.1)
-	local back = bar:CreateTexture(nil, "BACKGROUND")
-	back:SetAllPoints()
-	back:SetColorTexture(0, 0, 0, 0.7)
-	barText = ns.VisionPreviewText(bar, "GameFontHighlightSmall", 9)
-	barText:SetPoint("CENTER")
-	barEdges = ns.VisionPreviewOutline(barBox)
-	screenEdges = ns.VisionPreviewOutline(screen)
-
-	-- (The test's: Dev/HealAurasTest.lua's VITALS section.)
-	function p:SetScene(t)
-		sim.t, sim.pending, sim.dirty = t, 0, true
-		Scene(self)
-		sim.last = sim.share -- (a jump to t isn't a hit, nor a flash left over)
-		sim.adding, health.flash = 0, 0
-	end
-	function p:Vitals() return sim, health, mana, breath, barBox end
-	-- (The look last drawn with, as the screen's would be: ThemeLook's.)
-	function p:DrawnLook() return sparkless.__index end
-	function p:LitPart(which) return (which == "bar" and barEdges or screenEdges).on == true end
-	return p
-end
-
--- The Vitals Vision page (in the Visions hub): its switch, the theme and a
--- quick test, then when it shows, how fast, its look, the heartbeat and hits,
--- and the test's settings. Options.lua calls it with the page helpers it shares.
+-- The Vitals Vision page (in the Visions hub), as Tools/vitals-vision-menu-mock.html draws it: a live
+-- picture, one card of four rows (Theme, Health, Mana, Breath; one open at a time), + More.
+-- The picture is drawn by the screen's own code (NewDrawer and Apply, ns.ManaVisionParts, ns.BreathVisionParts)
+-- at low health, or at low mana or breath with that row open: once as anything on the page changes, each
+-- frame only while its eye plays a fall. (Its locals its own: this file's main chunk is near Lua's 200.)
 function ns.CreateVitalsVisionPanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Vitals Vision"])
-	VitalsTabs(content, title, 1)
-	local intro = kit.PageIntro(content, title,
-		L["As your health drops, the edges of the screen close in."])
+	title:SetPoint("TOPLEFT", 16, -16)
+	local spot = CreateFrame("Frame", nil, content)
+	spot:SetSize(1, 18)
+	spot:SetPoint("LEFT", title, "RIGHT", 1, 0)
+	content.pageHelp, content.pageTitle = spot, title
 	local function Changed()
 		ns.RefreshLowHealth()
+		if ns.RefreshManaVision then ns.RefreshManaVision() end
+		if ns.RefreshBreathVision then ns.RefreshBreathVision() end
 	end
 	local switch = kit.PageSwitch(content, "lowHealth", L["Enable Page"],
-		L["Turns Vitals Vision on or off."], intro, Changed)
+		L["Turns Vitals Vision on or off."], title, Changed)
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
 	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
-	-- The preview (ns.MakeVitalsVisionPreview, above): under the switch, over
-	-- every tab (each its own mode); the tabs under it.
-	local preview = ns.MakeVitalsVisionPreview(content)
-	if preview then
-		stack:Add(preview, "label")
-		ns.AttachVisionPreview(preview, L["Vitals Vision"])
+	local CARD_W, CARD_H, ROW_H = 560, 190, 36
+	local LC = ns.LOOK_C or { RAISED = { 0.11, 0.11, 0.12 }, EDGE = { 0.24, 0.24, 0.26, 0.8 } }
+	local MANA, BREATH = ns.VITALS_MANA_TAB, ns.VITALS_BREATH_TAB
+	local function Card(height, fill, edge, corner)
+		local card = CreateFrame("Frame", nil, content)
+		card:SetSize(CARD_W, height)
+		if ns.RoundBox then ns.RoundBox(card, fill or LC.RAISED, edge or LC.EDGE, corner or 10) end
+		return card
 	end
-	local function Tick(key, label, tip, enabledBy)
-		local check = stack:Add(kit.Check(content, key, label, tip, function(value)
-			ns.GetDB()[key] = value
-			Changed()
-			kit.Refresh()
-		end), "check")
-		if enabledBy then kit.GreyUnless(check, enabledBy) end
-		return check
+	local function DB() return ns.GetDB() end
+	local function PageOn() return ns.PageSetting("lowHealth") and true or false end
+	local function HealthOn() return DB().lowHealthEdges and DB()[ns.VITALS_HEALTH_TAB] ~= false end
+	-- (A look's setting: its Style page's, read only while that page and its tab there are on.)
+	local function LookOn(key) return PageOn() and ns.StyleOn("lowHealthStyle") and not ns.MasterOff(key) end
+
+	-- The picture.
+	local picture = Card(CARD_H, { 0.085, 0.1, 0.115 }, { 1, 1, 1, 0.07 }, 14)
+	stack:Add(picture, "label", 2)
+	if picture.SetClipsChildren then picture:SetClipsChildren(true) end
+	local fx = CreateFrame("Frame", nil, picture)
+	fx:SetAllPoints()
+	local scene = fx:CreateTexture(nil, "BACKGROUND", nil, -8)
+	scene:SetAllPoints()
+	scene:SetTexture(ns.TEXTURES .. "LetterboxScene")
+	scene:SetTexCoord(0, 1, 0.21, 0.21 + 2 * CARD_H / CARD_W) -- (2:1: the band with the hills and the lake)
+	local function Layer()
+		local layer = CreateFrame("Frame", nil, fx)
+		layer:SetAllPoints()
+		return layer
 	end
-	-- Number boxes on a line of their own: { key, label, min, max, step, fmt,
-	-- scale, tip, enabledBy } each (fmt as a slider's: "%d%%", the unit after the box).
-	local function Boxes(...)
-		local line = stack:Add(kit.BoxLine(content), "label")
-		for _, box in ipairs({ ... }) do
-			local key, label, minV, maxV, step, fmt, scale, tip, enabledBy = unpack(box)
-			local made = line:Box(label, key, minV, maxV, step, fmt, scale, tip, Changed)
-			if enabledBy then kit.GreyUnless(made, enabledBy) end
+	local health = NewDrawer(Layer())
+	local mana = ns.ManaVisionParts and ns.ManaVisionParts.New(Layer())
+	local breath = ns.BreathVisionParts and ns.BreathVisionParts.New(Layer())
+	if mana then mana.frame:Hide() end
+	if breath then breath.frame:Hide() end
+	-- (Everything cut to the card's rounded shape.)
+	if fx.CreateMaskTexture then
+		local shape = fx:CreateMaskTexture()
+		shape:SetAllPoints(fx)
+		shape:SetTexture(ns.TEXTURES .. "PortalCard", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		local function Cut(frame)
+			for _, region in ipairs({ frame:GetRegions() }) do
+				if region:GetObjectType() == "Texture" then region:AddMaskTexture(shape) end
+			end
+			for _, child in ipairs({ frame:GetChildren() }) do Cut(child) end
 		end
+		Cut(fx)
+	end
+	-- Its bar: which vital, and how low.
+	local bar = CreateFrame("StatusBar", nil, picture)
+	bar:SetSize(150, 6)
+	bar:SetPoint("BOTTOMLEFT", picture, "BOTTOMLEFT", 18, 16)
+	bar:SetFrameLevel(fx:GetFrameLevel() + 30)
+	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+	bar:SetMinMaxValues(0, 1)
+	local back = bar:CreateTexture(nil, "BACKGROUND")
+	back:SetPoint("TOPLEFT", -1, 1)
+	back:SetPoint("BOTTOMRIGHT", 1, -1)
+	back:SetColorTexture(0, 0, 0, 0.7)
+	local barText = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	barText:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 5)
+	barText.searchSkip = true
+	local BARS = {
+		health = { L["Health"], 0.82, 0.23, 0.16 }, mana = { L["Mana"], 0.25, 0.5, 0.88 },
+		breath = { L["Breath"], 0.37, 0.72, 0.85 },
+	}
+
+	local open, moreOpen, openMore -- (the open row, + More, and its open row)
+	local REST = { health = 0.2, mana = 0.1, breath = 0.2 } -- (how low the still picture is)
+	local FALL, HOLD = 8, 2 -- (the eye's fall, then a moment there)
+	local playing -- { at, last, adding }
+	local function Mode() return (open == "mana" or open == "breath") and open or "health" end
+	-- (The still picture's sparks: a few of each kind, always in the same places, or a dragged slider had
+	-- them jumping about.)
+	local function StillSparks(look)
+		local list = look.lowHealthSparks and health.shown and health.shown.sparks
+		if not list then return end
+		local now = GetTime()
+		for _, info in ipairs(list) do
+			for _ = 1, info.kind == "drift" and 3 or 4 do Spark(health, info) end
+		end
+		for i, spark in ipairs(health.sparks) do
+			if spark.born then
+				local along, deep = 0.08 + 0.84 * (i * 0.618 % 1), 0.06 + 0.1 * (i * 0.382 % 1)
+				local at = spark.info.at
+				local side = at == "top" and 1 or at == "bottom" and 2 or at == "sides" and 3 + i % 2 or 1 + i % 4
+				spark.x = side <= 2 and along or side == 3 and deep or 1 - deep
+				spark.y = side == 1 and deep or side == 2 and 1 - deep or along
+				spark.life, spark.phase = spark.info.life[2], i
+				spark.size = (spark.info.size[1] + spark.info.size[2]) / 2
+				spark.born = now - spark.life * 0.4
+			end
+		end
+	end
+	local function PaintHealth(share, elapsed)
+		local d, look = health, Look()
+		local wanted = WantedTheme(look)
+		look = ThemeLook(look, wanted)
+		if not wanted then return end
+		if wanted ~= d.shown then
+			SyncThemeLook(wanted)
+			UseTheme(d, wanted, look)
+		end
+		local target = HealthOn() and LevelAt(share) or 0
+		if playing then
+			-- (A hit, as Update finds one.)
+			local lost = math.max(0, playing.last - share)
+			playing.last, playing.adding = share, playing.adding + lost
+			local hit = target > 0 and lost > 0 and (lost >= db.lowHealthFlashHit or playing.adding >= db.lowHealthFlashAdded)
+			if hit then
+				playing.adding = 0
+				if look.lowHealthFlash then d.flash = 1 end
+			end
+			Sparking(d, look, elapsed, hit)
+			d.flash = Approach(d.flash, 0, elapsed, look.lowHealthFlashTime or 0.6)
+			d.level = Approach(d.level, target, elapsed, db.lowHealthFollow)
+		else
+			ClearSparks(d)
+			d.level, d.flash, d.beat = target, 0, 0.5 -- (between two beats)
+			StillSparks(look)
+		end
+		local k, heart = Beat(d, look, elapsed)
+		local shown = k > 0 or d.flash > 0
+		d.frame:SetShown(shown)
+		if not shown then return end
+		Apply(d, look, k, 1, heart, false)
+		-- (The grade, on the scene itself: a multiplying layer can't be cut to the card's rounded corners.)
+		if d.grade:IsShown() then
+			scene:SetVertexColor(d.grade:GetVertexColor())
+			d.grade:Hide()
+		end
+	end
+	local function Paint(elapsed)
+		local mode = Mode()
+		local share = REST[mode]
+		if playing then
+			local t = math.min(1, (GetTime() - playing.at) / FALL)
+			-- (Health in eight hits, mana and breath steadily.)
+			share = mode == "health" and 1 - 0.9 * math.max(0, math.ceil(t * 8 - 0.001)) / 8 or 1 - 0.95 * t
+		end
+		local on = PageOn()
+		local look = BARS[mode]
+		bar:SetValue(share)
+		bar:SetStatusBarColor(look[2], look[3], look[4])
+		barText:SetFormattedText("%s %d%%", look[1], share * 100 + 0.5)
+		scene:SetVertexColor(1, 1, 1)
+		health.frame:Hide()
+		if mana then mana.frame:Hide() end
+		if breath then breath.frame:Hide() end
+		if not on then return end
+		if mode == "health" then
+			PaintHealth(share, elapsed)
+		elseif mode == "mana" and mana and DB()[MANA] then
+			ns.ManaVisionParts.Paint(mana, false, CARD_W, CARD_H)
+			mana.frame:SetAlpha(ns.ManaVisionLevelAt(share))
+			mana.frame:Show()
+		elseif mode == "breath" and breath and DB()[BREATH] then
+			ns.BreathVisionParts.Paint(breath, false, CARD_W, CARD_H)
+			ns.BreathVisionParts.Draw(breath, share, true, elapsed)
+		end
+	end
+	local function PaintStill()
+		if playing or not picture:IsVisible() then return end
+		health.shown = nil -- (set up again: a theme's own field may have changed)
+		Paint(0)
+	end
+	local player = CreateFrame("Frame", nil, picture) -- (its loop: only while the eye plays)
+	player:Hide()
+	local function StopPlaying()
+		if not playing then return end
+		playing = nil
+		player:Hide()
+		PaintStill()
+	end
+	ns.SetOnUpdate(player, function(_, elapsed)
+		if not playing or GetTime() - playing.at > FALL + HOLD then return StopPlaying() end
+		Paint(elapsed)
+	end, function() -- (failing: turned off, the picture left still)
+		playing = nil
+		player:Hide()
+	end)
+	local eye
+	do
+		local name, line = L["Vitals Vision"], L["Plays a fall in the picture."]
+		ns.DemoNames.vitals_picture = { name, line }
+		ns.ShowMeAdd("vitals_picture", {
+			seconds = FALL + HOLD + 0.2,
+			start = function()
+				ClearSparks(health)
+				health.level, health.flash = 0, 0
+				playing = { at = GetTime(), last = 1, adding = 0 }
+				player:Show()
+			end,
+			running = function() return playing ~= nil end,
+			stop = StopPlaying })
+		eye = ns.MakeDemoEye and ns.ShowMeAvailable("vitals_picture")
+			and ns.MakeDemoEye(picture, "vitals_picture", { size = 22 }) or nil
+		if eye then
+			eye.RowEnter = function()
+				eye:LookRound()
+				eye:Update()
+				GameTooltip:SetOwner(eye, "ANCHOR_RIGHT")
+				GameTooltip:SetText(name, 1, 0.82, 0)
+				GameTooltip:AddLine(eye.blocked or (eye.running and L["Click to stop it."] or line), 1, 1, 1, true)
+				GameTooltip:Show()
+			end
+			eye.RowLeave = function() GameTooltip:Hide() end
+			eye:SetPoint("TOPRIGHT", picture, "TOPRIGHT", -14, -12)
+			eye:SetFrameLevel(fx:GetFrameLevel() + 30)
+		end
+	end
+
+	-- The rows' pieces.
+	local controls = {} -- (setting -> its control: the kit test's)
+	local Relayout, Values
+	local function Touched()
+		Changed()
+		Values()
+		PaintStill()
+	end
+	local function Line(row, from)
+		local line = row:CreateTexture(nil, "ARTWORK")
+		line:SetColorTexture(1, 1, 1, 0.07)
+		line:SetHeight(1)
+		line:SetPoint("TOPLEFT", from, 0)
+		line:SetPoint("TOPRIGHT", -10, 0)
 		return line
 	end
-	-- (A row the preview explains, pointed at on the Health tab.)
-	local function Watch(row, id)
-		if preview then preview:Watch(row, id, "health") end
+	local IN, AT = 28, 230 -- (a row's own settings: their names in from the rows', their controls)
+	local function DetailRow(sub, n, label)
+		local row = CreateFrame("Frame", nil, sub)
+		row:SetPoint("TOPLEFT", sub, "TOPLEFT", 4, -(4 + (n - 1) * ROW_H))
+		row:SetPoint("TOPRIGHT", sub, "TOPRIGHT", -4, -(4 + (n - 1) * ROW_H))
+		row:SetHeight(ROW_H)
+		local text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		text:SetPoint("LEFT", IN, 0)
+		text:SetText(label)
+		text.searchSkip = true
+		Line(row, IN)
+		return row
 	end
-
-	local function Edges(d) return d.lowHealthEdges end
-	-- Folder tabs, each a container (the user's pick, 2026-11-23): Health
-	-- (all below), Mana (ManaVision.lua's rows) and Breath (BreathVision.lua's).
-	local tabbed = ns.VitalsTabbed(kit, content, stack, 480)
-	local healthTab = tabbed.Begin()
-	-- Where and when the edges close in: a Show in row as the Cards page's rows.
-	local header = stack:Header(content, L["Show in"])
-	local lastRow = ns.ShowTable(content, header, {
-		opts = { anyFight = true }, underHeader = true,
-		{ key = ROW_KEY, label = L["Low health"], alwaysKey = "lowHealthAlways",
-			alwaysOn = function() return ns.GetDB().lowHealthAlways end,
-			setAlways = function(value) ns.GetDB().lowHealthAlways = value Changed() end,
-			alwaysTip = L["Shows everywhere, so the other columns don't change anything."],
-			apply = Changed },
-	}, L["Vitals Vision"])
-	stack:Continue(lastRow, "label")
-
-	-- A tick with its two health boxes on its row, lined up under each other
-	-- (their keys: prefix, the tick's key if nil, then each box's suffix;
-	-- a box steps by its step, 5% if nil).
-	local function TickRow(key, label, tip, boxes, prefix)
-		local check = Tick(key, label, tip)
-		local line = kit.BoxLine(content)
-		line:SetPoint("LEFT", check, "LEFT", 240, 0)
-		local function Ticked(d) return d[key] end
-		for _, box in ipairs(boxes) do
-			local suffix, name, minV, maxV, boxTip, step = unpack(box)
-			kit.GreyUnless(line:Box(name, (prefix or key) .. suffix, minV, maxV, step or 5, "%d%%", 100, boxTip,
-				Changed), Ticked)
-		end
-		return check, line
+	-- how: { get, set } for a switch that's more than its setting; test: whether it works now.
+	local function Switch(row, key, label, tip, test, how)
+		local sw = CreateFrame("Button", nil, row)
+		ns.MakeSwitchLook(sw, 36, 18)
+		sw:SetPoint("RIGHT", row, "RIGHT", -36, 0)
+		sw:SetFrameLevel(row:GetFrameLevel() + 2)
+		sw.settingKey, sw.searchLabel = key, label
+		local function On() if how then return how.get() and true or false end return DB()[key] and true or false end
+		function sw:Refresh() ns.PaintSwitchLook(self, On(), not (test or PageOn)()) end
+		sw:SetScript("OnClick", function()
+			if test and not test() then return end
+			local value = not On()
+			if how then how.set(value) else DB()[key] = value end
+			Changed()
+			kit.Refresh()
+		end)
+		kit.AddControl(sw)
+		kit.RecordKey(content, key)
+		kit.Tooltip(sw, tip)
+		controls[key] = sw
 	end
-
-	-- (Its Health bars, the player frame's and PRD's fading in as your health
-	-- drops: Keep up's Fade to since 2026-11-17.)
-
-	-- The screen's edges closing in.
-	stack:Header(content, L["Screen edges"])
-	local edgesCheck, edgesLine = TickRow("lowHealthEdges", L["Screen edges"],
-		L["The screen's edges close in as your health drops."], {
-			{ "Start", L["Starts"], 10, 100, L["The edges start closing in when your health drops below this."] },
-			{ "Full", L["Full"], 0, 90, L["The edges are all the way in when your health drops to this. Keep it below Starts."] },
-		}, "lowHealth")
-	Watch(edgesLine, "edges")
-	Watch(edgesCheck, "edges")
-	Watch(Boxes({ "lowHealthCalm", L["Strength out of combat"], 0, 100, 5, "%d%%", 100,
-		L["How strong the edges are out of a fight."], Edges },
-		{ "lowHealthRamp", L["Ramp up"], 0, 100, 5, "%d%%", 100,
-		L["Higher makes the edges close in slowly at first, then faster."], Edges }), "calm")
-	-- The game's "Do Not Flash Screen at Low Health" (Accessibility): followed
-	-- if ticked, with what it's set to now beside it. (Not on a client without it.)
-	if ns.GameLowHealthFlashOff() ~= nil then
-		local follow = Tick("lowHealthFollowGame", L["Replace game's low health flash setting"],
-			L["When the game's Do Not Flash Screen at Low Health setting is ticked, the edges don't show."], Edges)
-		Watch(follow, "game")
-		local state = kit.Label(content, "GameFontHighlightSmall")
-		state:SetPoint("LEFT", follow.Text or follow.text or follow, "RIGHT", 16, 0) -- (after the label: no overlap)
-		kit.AddControl({ debugName = "game flash setting", owner = content, Refresh = function()
-			if ns.GameLowHealthFlashOff() then
-				state:SetText(L["Game setting: |cffff8000no flash|r (edges off while followed)"])
-			else
-				state:SetText(L["Game setting: |cff00ff00flash on|r"])
+	local function SliderIn(sub, n, key, label, minV, maxV, step, fmt, scale, tip, test, after)
+		local row = DetailRow(sub, n, label)
+		local slider = kit.Slider(content, key, "", minV, maxV, step, fmt, scale, function()
+			if after then after() end
+			Touched()
+		end)
+		slider.valueOnly = true
+		slider.searchLabel = label
+		slider:SetParent(row)
+		slider:SetWidth(200)
+		slider:SetPoint("LEFT", row, "LEFT", AT, 0)
+		slider.title:ClearAllPoints()
+		slider.title:SetPoint("LEFT", slider, "RIGHT", 12, 0)
+		slider:SetFrameLevel(row:GetFrameLevel() + 2)
+		kit.Tooltip(slider, tip)
+		kit.GreyUnless(slider, test)
+		controls[key] = slider
+	end
+	local function PickIn(sub, n, key, label, choices, tip, test)
+		local row = DetailRow(sub, n, label)
+		local picker = kit.Dropdown(content, key, choices, 230, Touched)
+		if not picker then return end
+		picker:SetParent(row)
+		picker:SetPoint("LEFT", row, "LEFT", AT, 0)
+		picker:SetFrameLevel(row:GetFrameLevel() + 2)
+		kit.Tooltip(picker, tip)
+		kit.GreyUnless(picker, test)
+		controls[key] = picker
+		return picker
+	end
+	-- Starts and Full: how low each begins and is all the way in, Full kept 5% under Starts.
+	local function Range(sub, start, full, startTip, fullTip, test)
+		local function Keep()
+			local most = math.max(0, math.floor((DB()[start] - 0.05) * 100 + 0.5) / 100)
+			if DB()[full] > most then
+				DB()[full] = most
+				for _, key in ipairs({ start, full }) do controls[key]:Refresh() end
 			end
-		end })
-	end
-
-	stack:Header(content, L["How fast"])
-	Watch(Boxes({ "lowHealthFollow", L["Close in over"], 0, 1, 0.05, "%.2fs", 1,
-			L["How fast the edges close in when your health drops."], Edges },
-		{ "lowHealthLiftSpeed", L["Lift speed"], 5, 200, 5, L["%d%% a second"], 100,
-			L["How fast the edges lift when you're healed."], Edges }), "speed")
-
-	stack:Header(content, L["Damage taken alert"])
-	Watch(Boxes({ "lowHealthFlashHit", L["A big hit takes"], 2, 40, 1, "%d%%", 100,
-			L["How much of your health one hit has to take to count as a big hit."], Edges },
-		{ "lowHealthFlashAdded", L["Or hits adding up to"], 5, 60, 1, "%d%%", 100,
-			L["Smaller hits that add up to this much of your health count as a big one."], Edges }), "flash")
-	tabbed.Finish(healthTab)
-
-	-- Mana: low mana (ManaVision.lua), off to start (its tab's right-click).
-	local order = { healthTab }
-	local list = { { L["Health"], L["As your health drops, the edges of the screen close in."] } }
-	local keys, masters = { ns.VITALS_HEALTH_TAB }, { "lowHealth" }
-	local modes = { [healthTab] = "health" } -- (each tab's preview mode)
-	if ns.ManaVisionRows then
-		local manaTab = tabbed.Begin()
-		ns.ManaVisionRows(kit, content, stack, Changed, preview)
-		tabbed.Finish(manaTab)
-		order[2], keys[2], masters[2] = manaTab, ns.VITALS_MANA_TAB, "lowHealth"
-		list[2] = { L["Mana"], L["As your mana runs out, the screen drains. Right-click the tab to turn it on."] }
-		modes[manaTab] = "mana"
-	end
-	-- Breath: low breath under water (BreathVision.lua), on to start (its tab's right-click).
-	if ns.BreathVisionRows then
-		local breathTab = tabbed.Begin()
-		ns.BreathVisionRows(kit, content, stack, Changed, preview)
-		tabbed.Finish(breathTab)
-		local n = #order + 1
-		order[n], keys[n], masters[n] = breathTab, ns.VITALS_BREATH_TAB, "lowHealth"
-		-- (No "Right-click the tab to turn it on": on for new installs since 9dcde1e9;
-		-- the tab's own On/Off line says what a right-click does. Checkup 2026-12-11.)
-		list[n] = { L["Breath"], L["Under water, as your breath runs out, the edges close in."] }
-		modes[breathTab] = "breath"
-	end
-	-- (The preview's mode follows the tab picked: Layout runs on each pick.)
-	if preview then
-		local layout = tabbed.Layout
-		tabbed.Layout = function()
-			layout()
-			local mode = modes[tabbed.sections[tabbed.picked]] or "health"
-			if preview.mode ~= mode then preview:SetMode(mode) end
 		end
+		SliderIn(sub, 1, start, L["Starts"], 10, 100, 5, "%d%%", 100, startTip, test, Keep)
+		SliderIn(sub, 2, full, L["Full"], 0, 90, 5, "%d%%", 100, fullTip, test, Keep)
 	end
-	tabbed.Tabs(order, list, keys, masters)
-	if preview then
-		-- (/cine debug vispreview: Dev/HealAurasTest.lua's VITALS section. Tab(mode) picks that tab.)
-		local function Tab(mode)
-			for i, section in ipairs(order) do
-				if modes[section] == mode then
-					section.body.openSection()
-					return i
+	-- A card's rows: a click opens a row's own settings under it, or closes them; one open at a time.
+	-- Opened(id): tells the page which.
+	local function Rows(card, Now, Opened)
+		local rows = {}
+		function rows.Add(id, label)
+			local row = CreateFrame("Button", nil, card)
+			row:SetSize(CARD_W - 8, ROW_H)
+			row.opened = row:CreateTexture(nil, "BACKGROUND")
+			row.opened:SetAllPoints()
+			row.opened:SetColorTexture(1, 0.82, 0, 0.07)
+			row.over = row:CreateTexture(nil, "BACKGROUND")
+			row.over:SetAllPoints()
+			row.over:SetColorTexture(1, 1, 1, 0.04)
+			row.over:Hide()
+			Line(row, 10):SetShown(#rows > 0)
+			row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			row.text:SetPoint("LEFT", 12, 0)
+			row.text:SetText(label)
+			row.text.searchSkip = true
+			row.chev = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			row.chev:SetPoint("RIGHT", -14, 0)
+			row.chev.searchSkip = true
+			row.value = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+			row.value:SetPoint("LEFT", row.text, "RIGHT", 16, 0)
+			row.value:SetPoint("RIGHT", row, "RIGHT", -36, 0)
+			row.value:SetJustifyH("RIGHT")
+			row.value:SetWordWrap(false)
+			row.value.searchSkip = true
+			row:SetScript("OnClick", function()
+				if row.Go then return row.Go() end
+				if row.sub then Opened(Now() ~= id and id or nil) end
+			end)
+			row:SetScript("OnEnter", function() row.over:SetShown(row.sub ~= nil or row.Go ~= nil) end)
+			row:SetScript("OnLeave", function() row.over:Hide() end)
+			row.id = id
+			rows[#rows + 1], rows[id] = row, row
+			return row
+		end
+		-- (A match of the page search in it opens it: searchAlways and openSection, Options.lua's ShowMatch.)
+		function rows.Sub(row, count, height)
+			local sub = CreateFrame("Frame", nil, card)
+			sub:SetSize(CARD_W, height or count * ROW_H + 8)
+			sub:Hide()
+			sub.searchAlways = true
+			sub.openSection = function() Opened(row.id) end
+			row.sub = sub
+			return sub
+		end
+		function rows.Layout()
+			local y = 4
+			for _, row in ipairs(rows) do
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -y)
+				y = y + ROW_H
+				local here = row.sub ~= nil and Now() == row.id
+				row.opened:SetShown(here)
+				row.chev:SetText(here and "v" or (row.sub or row.Go) and ">" or "")
+				if row.sub then
+					row.sub:SetShown(here)
+					if here then
+						row.sub:ClearAllPoints()
+						row.sub:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -y)
+						y = y + row.sub:GetHeight()
+					end
 				end
 			end
+			card:SetHeight(y + 4)
 		end
-		ns.RegisterVisionPreview("vitals", { preview = preview, page = "Vitals Vision", Tab = Tab,
-			Main = function() Tab("health") end })
+		return rows
 	end
 
-	canvas:SetScript("OnShow", kit.PageShown(function()
+	-- The four rows.
+	local card = Card(4 * ROW_H + 8)
+	stack:Add(card, "label", 2)
+	local rows = Rows(card, function() return open end, function(id)
+		if playing then ns.StopShowMe() StopPlaying() end
+		open = id
+		Relayout()
+	end)
+	local function HasLook(key) return function() return LookOn(key) end end
+	local pickers = ns.VitalsPickers(kit, Changed)
+	local theme = rows.Add("theme", L["Theme"])
+	local sub = rows.Sub(theme, 6)
+	local themePicker = PickIn(sub, 1, "lowHealthTheme", L["Theme"], pickers.Choices,
+		L["The look of the edges; Auto picks one for your class and spec."], HasLook("lowHealthTheme"))
+	if themePicker then pickers.Theme(themePicker) end
+	SliderIn(sub, 2, "lowHealthStrength", L["Strength"], 0, 100, 5, "%d%%", 100, L["How strong the whole effect is."],
+		HasLook("lowHealthStrength"))
+	SliderIn(sub, 3, "lowHealthReachAll", L["Reach"], 0, 100, 5, "%d%%", 100,
+		L["How far in from the edges the whole effect comes."], HasLook("lowHealthReachAll"))
+	Switch(DetailRow(sub, 4, L["Heartbeat"]), "lowHealthPulse", L["Heartbeat"],
+		L["The edges throb with a heartbeat that quickens as your health drops."], HasLook("lowHealthPulse"))
+	Switch(DetailRow(sub, 5, L["Flash on big hits"]), "lowHealthFlash", L["Flash on big hits"],
+		L["The edges flash when you take a big hit."], HasLook("lowHealthFlash"))
+	local soundPicker = PickIn(sub, 6, "lowHealthSound", L["Sound"], ns.VitalsSoundChoices,
+		L["The sound that plays as your health runs low."], HasLook("lowHealthSound"))
+	if soundPicker then pickers.Sound(soundPicker) end
+
+	local function HealthWorks() return PageOn() and HealthOn() end
+	local function ManaWorks() return PageOn() and DB()[MANA] end
+	local function BreathWorks() return PageOn() and DB()[BREATH] end
+	local healthRow = rows.Add("health", L["Health"])
+	-- (Health had a switch of its own on its tab till 2026-12-24, over Screen edges: off if either is, on puts both on.)
+	Switch(healthRow, "lowHealthEdges", L["Health"], L["The screen's edges close in as your health drops."], nil, {
+		get = HealthOn, set = function(on)
+			DB().lowHealthEdges = on
+			if on then DB()[ns.VITALS_HEALTH_TAB] = true end
+		end })
+	Range(rows.Sub(healthRow, 2), "lowHealthStart", "lowHealthFull",
+		L["The edges start closing in when your health drops below this."],
+		L["The edges are all the way in when your health drops to this."], HealthWorks)
+	local manaRow, breathRow
+	if mana then
+		manaRow = rows.Add("mana", L["Mana"])
+		Switch(manaRow, MANA, L["Mana"], L["The screen drains as your mana runs out."])
+		sub = rows.Sub(manaRow, 4)
+		Range(sub, "lowManaVisionStart", "lowManaVisionFull",
+			L["The screen starts to drain when your mana drops below this."],
+			L["The screen is fully drained when your mana drops to this."], ManaWorks)
+		PickIn(sub, 3, "lowManaVisionLook", L["Look"], {
+			{ value = "drain", text = L["Drained"], tip = L["Gray-blue: the world's color drains away."] },
+			{ value = "cold", text = L["Cold"], tip = L["A cold, deep blue."] },
+			{ value = "dusk", text = L["Dusk"], tip = L["A dim, gray-violet dusk."] },
+		}, L["How the screen looks as your mana runs out."], HasLook("lowManaVisionLook"))
+		SliderIn(sub, 4, "lowManaVisionStrength", L["Strength"], 10, 100, 5, "%d%%", 100,
+			L["How strong the veil and the edges are when your mana is out."], HasLook("lowManaVisionStrength"))
+	end
+	if breath then
+		breathRow = rows.Add("breath", L["Breath"])
+		Switch(breathRow, BREATH, L["Breath"], L["Under water, the edges close in as your breath runs out."])
+		sub = rows.Sub(breathRow, 5)
+		Range(sub, "lowBreathStart", "lowBreathFull",
+			L["The edges start closing in when your breath drops below this."],
+			L["The edges are all the way in when your breath drops to this."], BreathWorks)
+		PickIn(sub, 3, "lowBreathLook", L["Look"], {
+			{ value = "deep", text = L["Deep"], tip = L["Deep blue water."] },
+			{ value = "cold", text = L["Cold"], tip = L["Cold, bright cyan water."] },
+			{ value = "murky", text = L["Murky"], tip = L["Dark, green-brown water."] },
+		}, L["How the screen looks as your breath runs out under water."], HasLook("lowBreathLook"))
+		SliderIn(sub, 4, "lowBreathStrength", L["Strength"], 10, 100, 5, "%d%%", 100,
+			L["How strong the edges and the water are when your breath is out."], HasLook("lowBreathStrength"))
+		Switch(DetailRow(sub, 5, L["Hide the game's breath bar"]), "lowBreathHideBar", L["Hide the game's breath bar"],
+			L["The game's breath bar is hidden while you're under water."], BreathWorks)
+	end
+
+	-- + More.
+	local moreBtn = CreateFrame("Button", nil, content)
+	moreBtn:SetSize(160, 24)
+	moreBtn.words = moreBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	moreBtn.words:SetPoint("LEFT", 2, 0)
+	moreBtn.words:SetWidth(160)
+	moreBtn.words:SetJustifyH("LEFT")
+	moreBtn.words.searchSkip = true
+	local moreGlow = moreBtn:CreateTexture(nil, "HIGHLIGHT")
+	moreGlow:SetAllPoints()
+	moreGlow:SetColorTexture(1, 1, 1, 0.05)
+	moreBtn:SetScript("OnClick", function() moreOpen = not moreOpen Relayout() end)
+	local moreCard = Card(ROW_H)
+	moreCard.searchAlways = true
+	moreCard.openSection = function() moreOpen = true Relayout() end
+	local extra = Rows(moreCard, function() return openMore end, function(id) openMore = id Relayout() end)
+
+	local show = extra.Add("show", L["Show in"])
+	do
+		local list = { opts = { anyFight = true }, underHeader = true }
+		local function Add(works, key, always, label)
+			if not works then return end
+			list[#list + 1] = { key = key, label = label, alwaysKey = always,
+				alwaysOn = function() return DB()[always] end,
+				setAlways = function(value) DB()[always] = value Changed() end,
+				alwaysTip = L["Shows everywhere, so the other columns don't change anything."],
+				apply = Changed }
+		end
+		Add(true, ROW_KEY, "lowHealthAlways", L["Low health"])
+		Add(mana, "vision:lowMana", "lowManaAlways", L["Low mana"])
+		Add(breath, "vision:lowBreath", "lowBreathAlways", L["Low breath"])
+		local host = extra.Sub(show, nil, ns.GRID_KIT.headingHeight + #list * 24 + 20)
+		host.recordAs = content -- (its settings the page's: Reset page, the profiles' lists)
+		local top = CreateFrame("Frame", nil, host)
+		top:SetSize(1, 1)
+		top:SetPoint("TOPLEFT", 14, 2)
+		list.labelWidth = 190
+		ns.ShowTable(host, top, list, L["Vitals Vision"])
+	end
+	sub = extra.Sub(extra.Add("calm", L["Strength out of combat"]), 1 + (mana and 1 or 0) + (breath and 1 or 0))
+	SliderIn(sub, 1, "lowHealthCalm", L["Health"], 0, 100, 5, "%d%%", 100, L["How strong the edges are out of a fight."],
+		HealthWorks)
+	if mana then
+		SliderIn(sub, 2, "lowManaVisionCalm", L["Mana"], 0, 100, 5, "%d%%", 100, L["How strong it is out of a fight."],
+			ManaWorks)
+	end
+	if breath then
+		SliderIn(sub, mana and 3 or 2, "lowBreathCalm", L["Breath"], 0, 100, 5, "%d%%", 100,
+			L["How strong it is out of a fight."], BreathWorks)
+	end
+	sub = extra.Sub(extra.Add("speed", L["How fast"]), 3)
+	SliderIn(sub, 1, "lowHealthRamp", L["Ramp up"], 0, 100, 5, "%d%%", 100,
+		L["Higher makes the edges close in slowly at first, then faster."], HealthWorks)
+	SliderIn(sub, 2, "lowHealthFollow", L["Close in over"], 0, 1, 0.05, "%.2fs", 1,
+		L["How fast the edges close in when your health drops."], HealthWorks)
+	SliderIn(sub, 3, "lowHealthLiftSpeed", L["Lift speed"], 5, 200, 5, L["%d%% a second"], 100,
+		L["How fast the edges lift when you're healed."], HealthWorks)
+	sub = extra.Sub(extra.Add("hits", L["Big hits"]), 2)
+	local function Flashes() return HealthWorks() and LookOn("lowHealthFlash") and DB().lowHealthFlash end
+	SliderIn(sub, 1, "lowHealthFlashHit", L["A big hit takes"], 2, 40, 1, "%d%%", 100,
+		L["How much of your health one hit has to take to count as a big hit."], Flashes)
+	SliderIn(sub, 2, "lowHealthFlashAdded", L["Or hits adding up to"], 5, 60, 1, "%d%%", 100,
+		L["Smaller hits that add up to this much of your health count as a big one."], Flashes)
+	if mana then
+		local row = extra.Add("manaEdges", L["Mana's dark edges"])
+		Switch(row, "lowManaVisionEdges", L["Mana's dark edges"], L["Dark edges close in as your mana runs out."],
+			HasLook("lowManaVisionEdges"))
+		SliderIn(extra.Sub(row, 1), 1, "lowManaVisionReach", L["Reach"], 10, 50, 1, "%d%%", 100,
+			L["How far in from the screen's edges they come."],
+			function() return LookOn("lowManaVisionReach") and DB().lowManaVisionEdges end)
+	end
+	if breath then
+		local row = extra.Add("breathEdges", L["Breath's dark edges"])
+		Switch(row, "lowBreathEdges", L["Breath's dark edges"], L["Dark edges close in as your breath runs out."],
+			HasLook("lowBreathEdges"))
+		sub = extra.Sub(row, 3)
+		SliderIn(sub, 1, "lowBreathReach", L["Reach"], 10, 50, 1, "%d%%", 100,
+			L["How far in from the screen's edges they come."],
+			function() return LookOn("lowBreathReach") and DB().lowBreathEdges end)
+		Switch(DetailRow(sub, 2, L["Moving water"]), "lowBreathWater", L["Moving water"],
+			L["The game's own water art moves in from past the edges."], HasLook("lowBreathWater"))
+		Switch(DetailRow(sub, 3, L["Pulse near the end"]), "lowBreathPulse", L["Pulse near the end"],
+			L["In your last seconds of breath, the edges surge in on a quickening beat and the screen darkens."], BreathWorks)
+	end
+	-- (The game's "Do Not Flash Screen at Low Health" (Accessibility): not on a client without it.)
+	if ns.GameLowHealthFlashOff() ~= nil then
+		Switch(extra.Add("game", L["Replace game's low health flash setting"]), "lowHealthFollowGame",
+			L["Replace game's low health flash setting"],
+			L["When the game's Do Not Flash Screen at Low Health setting is ticked, the edges don't show."], HealthWorks)
+	end
+	extra.Add("edit", L["Edit theme"]).Go = function() ns.OpenOptions("Vitals Style") end
+	-- (The switches with the rows, not the page's own: Reset page leaves them on or off, as when each was a tab's.)
+	ns.resetKeepsSwitches = ns.resetKeepsSwitches or {}
+	for _, key in ipairs({ ns.VITALS_HEALTH_TAB, MANA, BREATH }) do
+		ns.resetKeepsSwitches[key] = true
+		kit.RecordKey(content, key)
+	end
+
+	-- What each row says at its right, and which are dimmed.
+	function Values()
+		local on = PageOn()
+		local function Span(start, full)
+			return L["%d%% to %d%%"]:format(DB()[start] * 100 + 0.5, DB()[full] * 100 + 0.5)
+		end
+		local value = DB().lowHealthTheme
+		theme.value:SetText(not ns.StyleOn("lowHealthStyle")
+			and (DB().lowHealthStyle and L["Style is off"] or L["Its Style page is off"])
+			or value == "auto" and pickers.AutoText() or pickers.ThemeName(value))
+		healthRow.value:SetText(not HealthOn() and "" or GameSaysNoFlash() and L["Off: the game's no flash setting"]
+			or Span("lowHealthStart", "lowHealthFull"))
+		if manaRow then
+			manaRow.value:SetText(not DB()[MANA] and "" or not ns.ManaVisionHasMana() and L["No mana on this character"]
+				or Span("lowManaVisionStart", "lowManaVisionFull"))
+		end
+		if breathRow then breathRow.value:SetText(DB()[BREATH] and Span("lowBreathStart", "lowBreathFull") or "") end
+		for _, list in ipairs({ rows, extra }) do
+			for _, row in ipairs(list) do
+				row.text:SetFontObject((on or row.Go) and "GameFontHighlight" or "GameFontDisable")
+				row.value:SetPoint("RIGHT", row, "RIGHT", row == theme and -36 or -90, 0)
+			end
+		end
+		for row, works in pairs({ [healthRow] = HealthWorks, [manaRow or false] = ManaWorks,
+			[breathRow or false] = BreathWorks, [theme] = PageOn }) do
+			if row then row.sub:SetAlpha(works() and 1 or 0.45) end
+		end
+		show.sub:SetAlpha(on and 1 or 0.45)
+	end
+	function Relayout()
+		rows.Layout()
+		extra.Layout()
+		moreBtn:ClearAllPoints()
+		moreBtn:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -10)
+		moreBtn.words:SetText((moreOpen and "- " or "+ ") .. L["More"])
+		moreCard:SetShown(moreOpen and true or false)
+		moreCard:ClearAllPoints()
+		moreCard:SetPoint("TOPLEFT", moreBtn, "BOTTOMLEFT", 0, -4)
 		kit.Refresh()
-		tabbed.Layout() -- (across the page, now it's sized)
-	end, content))
+		kit.FitContentHeight(content)
+	end
+	-- (The page's own redraw, with every other control's: a setting changed here or anywhere.)
+	picture.Refresh = function() Values() PaintStill() end
+	kit.AddControl(picture)
+	if eye then ns.ShowMeListen(function() eye:Update() end) end
+	content:HookScript("OnHide", function()
+		if playing then ns.StopShowMe() StopPlaying() end
+	end)
+	stack:Continue(card, "label")
+
+	ns.VitalsVisionPageTest = { -- (the tests' reads and clicks)
+		Open = function(which) open = which Relayout() end,
+		OpenMore = function(on, which) moreOpen, openMore = on and true or false, which Relayout() end,
+		Control = function(key) return controls[key] end,
+		Play = function() ns.ShowMe("vitals_picture", nil, true) end,
+		Drawer = function() return health, mana, breath end,
+		State = function()
+			return { open = open, more = moreCard:IsShown(), openMore = openMore, height = card:GetHeight(), mode = Mode(),
+				playing = playing ~= nil, loop = player:IsShown(), level = health.level, bar = barText:GetText(),
+				theme = theme.value:GetText(), health = healthRow.value:GetText(), mana = manaRow and manaRow.value:GetText(),
+				breath = breathRow and breathRow.value:GetText(), healthShown = health.frame:IsShown(),
+				manaShown = mana and mana.frame:IsShown() or false, breathShown = breath and breath.frame:IsShown() or false }
+		end }
+	Relayout()
+	canvas:SetScript("OnShow", kit.PageShown(Relayout, content))
 	end
 	ns.LazyPageBody(canvas, "Vitals Vision", MakeBody)
 	canvas:Hide()

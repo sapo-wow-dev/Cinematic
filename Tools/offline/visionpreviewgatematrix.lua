@@ -48,9 +48,9 @@ local db = ns.db
 local camp = false
 ns.HasCampBenefits = function() return camp end
 db.visionsAll, db.loadVisions = true, true
-local PAGES = { damage = "Damage Vision", emote = "Emote Vision", vitals = "Vitals Vision", quest = "Quest Vision",
+local PAGES = { damage = "Damage Vision", emote = "Emote Vision", quest = "Quest Vision",
 	roll = "Roll Vision", duel = "Duel Vision" }
-local IDS = { "damage", "emote", "vitals", "quest", "roll", "duel" }
+local IDS = { "damage", "emote", "quest", "roll", "duel" } -- (Vitals' picture is on its page: vitalspage.lua)
 -- (Each page made once, its switch on, so its preview registers.)
 for _, id in ipairs(IDS) do
 	local key = ns.PageSwitchKey(PAGES[id])

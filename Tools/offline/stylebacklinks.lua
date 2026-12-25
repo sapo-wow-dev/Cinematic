@@ -51,7 +51,7 @@ if noStyle then
 	-- left nav when not loaded": the looks are in the Visions hub then, a
 	-- folder tab on each Vision's page, no palette; Visions General's Style tab
 	-- too since 2026-12-11.)
-	for _, pair in ipairs({ { "Visions General", "Visions Style", tab = true }, { "Vitals Vision", "Vitals Style", tab = true },
+	for _, pair in ipairs({ { "Visions General", "Visions Style", tab = true },
 		{ "Quest Vision", "Quest Talk Style", tab = true }, { "Damage Vision", "Damage Vision Look", tab = true },
 		{ "Emote Vision", "Emote Vision Style", tab = true } }) do
 		local canvas, list = Shown(pair[1])
@@ -139,7 +139,8 @@ local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style T
 -- Settings pages = the look its Style tab opens first (a row of looks: its first).
 local FORWARD = {
 	["Letterbox"] = "Letterbox Style", ["Weather"] = "Weather Style",
-	["Vitals Vision"] = "Vitals Style", ["Roll Vision"] = "Roll Style", ["Quest Vision"] = "Quest Talk Style",
+	["Roll Vision"] = "Roll Style", -- (Vitals Vision: Edit theme under its More, vitalspage.lua)
+	["Quest Vision"] = "Quest Talk Style",
 	["Damage Vision"] = "Damage Vision Look", ["Emote Vision"] = "Emote Vision Style",
 	["Nameplates"] = "Nameplate Style", ["Nameplate Names"] = "Name Style",
 	["Chat bubbles"] = "Bubble Style", ["Tooltips"] = "Tooltip Style", ["Minimap"] = "Minimap Style",

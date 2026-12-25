@@ -6,7 +6,7 @@
 -- A theme:
 --   name     shown in the menu
 --   edge     the edge material (Textures/LowHealth/<edge>.tga), or nil for none
---   body     its colour (nil: its glow only)
+--   body     its colour (nil: its glow only; Halo's: a dark shade of its glow)
 --   glow     its glow's colour, added on top (nil: none); glowAlpha its strength
 --   shadow   the dark edges' colour, at full Shadow tint
 --   flash    a big hit's flash colour (and the colour grade's tinge)
@@ -15,7 +15,7 @@
 --   look     the theme's own defaults for the Style page's settings ({ lowHealthDark = 0.6, ... }):
 --            a setting the player hasn't changed takes the theme's; one they have stays theirs
 --   sparks   the few sprites left (LowHealth.lua draws them), each:
---     tex    its texture: "Bolt" (lightning), "Star", "Mote" or "Gas"
+--     tex    its texture: "Bolt2" (lightning), "Star", "Mote" or "Gas"
 --     kind   "flicker" (on and off, fading: lightning), "twinkle" (fading in
 --            and out), "rise" (floating up, swaying), "drift" (billowing in,
 --            growing), "spiral" (winding in toward the middle the way the
@@ -48,6 +48,11 @@
 --            nearer, so bigger on screen; LowHealth.lua has defaults), scale
 --            (its size, 1 as it comes), alpha }
 
+-- Every theme reads as danger first (a dark rim closing in), the spec second
+-- (its color burning on the rim's inner side). Redrawn 2026-12-24: a theme a
+-- player changed or made before keeps the edge it had (Soak, Smoke, Glow,
+-- Rime, Fur, Bolt) and the old defaults (OLD_LOOKS).
+
 local _, ns = ...
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 
@@ -56,102 +61,102 @@ local DARK_RED = { 0.35, 0, 0 }
 
 ns.LOW_HEALTH_THEMES = {
 	-- The default, and warriors with no talents yet.
-	{ key = "blood", name = "Blood", edge = "Soak", body = BLOOD, glow = { 0.5, 0.05, 0.05 }, glowAlpha = 0.5,
+	{ key = "blood", name = "Blood", edge = "Seep", body = BLOOD, glow = { 0.5, 0.05, 0.05 }, glowAlpha = 0.5,
 		shadow = DARK_RED, flash = { 1, 0, 0 } },
 
 	-- Warrior
-	{ key = "wounds", name = "Battle wounds", edge = "Soak", body = BLOOD, glow = { 0.5, 0.05, 0.05 },
+	{ key = "wounds", name = "Battle wounds", edge = "Seep", body = BLOOD, glow = { 0.5, 0.05, 0.05 },
 		glowAlpha = 0.5, shadow = DARK_RED, flash = { 1, 0, 0 } },
 	{ key = "rage", name = "Rage",
-		heat = { color = { 1, 0.3, 0.08 }, alpha = 0.45, reach = 0.8 }, edge = "Soak", body = { 1, 0.12, 0.05 }, glow = { 1, 0.35, 0.1 },
+		heat = { color = { 1, 0.3, 0.08 }, alpha = 0.45, reach = 0.8 }, edge = "Seep", body = { 1, 0.12, 0.05 }, glow = { 1, 0.35, 0.1 },
 		glowAlpha = 0.8, shadow = { 0.45, 0.05, 0 }, flash = { 1, 0.3, 0 }, pulse = 1.6, bpm = 1.25 },
-	{ key = "shield", name = "Battered shield", edge = "Smoke", body = { 0.3, 0.31, 0.34 },
-		shadow = { 0.1, 0.1, 0.12 }, flash = { 1, 0.8, 0.5 } },
+	{ key = "shield", name = "Battered shield", edge = "Shroud", body = { 0.3, 0.31, 0.34 },
+		glow = { 1, 0.5, 0.25 }, glowAlpha = 0.55, shadow = { 0.14, 0.04, 0.02 }, flash = { 1, 0.8, 0.5 } },
 
 	-- Paladin
-	{ key = "holylight", name = "Fading light", edge = "Glow", glow = { 1, 0.8, 0.35 }, glowAlpha = 0.7,
+	{ key = "holylight", name = "Fading light", edge = "Halo", glow = { 1, 0.8, 0.35 }, glowAlpha = 0.85,
 		shadow = { 0.25, 0.18, 0.05 }, flash = { 1, 0.9, 0.5 }, pulse = 0.7, sparks = {
 			{ tex = "Mote", kind = "rise", color = { 1, 0.85, 0.4 }, size = { 0.02, 0.04 },
 				life = { 2, 4 }, speed = 0.05, rate = 40, hit = { 2, 3 } },
 		} },
-	{ key = "holyshield", name = "Holy shield", edge = "Glow", glow = { 1, 0.88, 0.5 }, glowAlpha = 0.55,
+	{ key = "holyshield", name = "Holy shield", edge = "Halo", glow = { 1, 0.88, 0.5 }, glowAlpha = 0.85,
 		shadow = { 0.2, 0.15, 0.03 }, flash = { 1, 0.95, 0.6 }, sparks = {
 			{ tex = "Mote", kind = "rise", color = { 1, 0.9, 0.5 }, size = { 0.015, 0.03 },
 				life = { 1.5, 3 }, speed = 0.05, rate = 25, hit = { 3, 5 } },
 		} },
-	{ key = "judgement", effect = { id = 198, alpha = 0.25, reach = 0.02 }, name = "Judgement", edge = "Glow", glow = { 1, 0.72, 0.25 },
-		glowAlpha = 0.6, shadow = { 0.35, 0.15, 0 }, flash = { 1, 0.8, 0.3 }, sparks = {
+	{ key = "judgement", effect = { id = 198, alpha = 0.25, reach = 0.02 }, name = "Judgement", edge = "Halo", glow = { 1, 0.72, 0.25 },
+		glowAlpha = 0.85, shadow = { 0.35, 0.15, 0 }, flash = { 1, 0.8, 0.3 }, sparks = {
 			{ tex = "Mote", kind = "rise", at = "bottom", color = { 1, 0.8, 0.3 }, size = { 0.015, 0.03 },
 				life = { 1.5, 3 }, speed = 0.1, rate = 35, hit = { 4, 6 } },
 		} },
 
 	-- Hunter
-	{ key = "claws", name = "Claws", edge = "Soak", body = BLOOD, glow = { 0.5, 0.05, 0.05 }, glowAlpha = 0.4,
-		shadow = DARK_RED, flash = { 1, 0, 0 }, bpm = 1.2 },
-	{ key = "lonewolf", name = "Lone wolf", edge = "Smoke", body = { 0.45, 0.5, 0.58 },
-		shadow = { 0.05, 0.07, 0.1 }, flash = { 0.85, 0.9, 1 } },
-	{ key = "thorns", name = "Thorns", edge = "Soak", body = { 0.35, 0.12, 0.05 }, shadow = { 0.1, 0.1, 0.02 },
-		flash = { 0.8, 0.1, 0 } },
+	{ key = "claws", name = "Claws", edge = "Seep", body = { 0.95, 0.03, 0.03 }, glow = { 1, 0.1, 0.05 }, glowAlpha = 0.8,
+		shadow = { 0.32, 0, 0 }, flash = { 1, 0, 0 }, bpm = 1.2 },
+	{ key = "lonewolf", name = "Lone wolf", edge = "Shroud", body = { 0.17, 0.21, 0.29 },
+		glow = { 0.62, 0.78, 1 }, glowAlpha = 0.75, shadow = { 0.02, 0.03, 0.07 }, flash = { 0.85, 0.9, 1 } },
+	{ key = "thorns", name = "Thorns", edge = "Seep", body = { 0.24, 0.36, 0.07 }, glow = { 0.5, 0.72, 0.14 }, glowAlpha = 0.6, shadow = { 0.04, 0.09, 0.01 },
+		flash = { 0.6, 0.8, 0.15 } },
 
 	-- Rogue
-	{ key = "poison", name = "Poison", edge = "Soak", body = { 0.15, 0.4, 0.1 }, glow = { 0.4, 1, 0.2 },
+	{ key = "poison", name = "Poison", edge = "Seep", body = { 0.15, 0.4, 0.1 }, glow = { 0.4, 1, 0.2 },
 		glowAlpha = 0.4, shadow = { 0.05, 0.18, 0.02 }, flash = { 0.5, 1, 0.2 }, pulse = 0.8, bpm = 0.8, sparks = {
 			{ tex = "Gas", kind = "drift", flat = true, color = { 0.35, 0.7, 0.15 }, size = { 0.35, 0.6 },
 				life = { 3, 5 }, rate = 45, hit = { 3, 4 } },
 		} },
-	{ key = "bruise", name = "Brawl", edge = "Soak", body = { 0.6, 0.05, 0.1 }, glow = { 0.4, 0.05, 0.1 },
+	{ key = "bruise", name = "Brawl", edge = "Seep", body = { 0.6, 0.05, 0.1 }, glow = { 0.4, 0.05, 0.1 },
 		glowAlpha = 0.4, shadow = { 0.2, 0, 0.12 }, flash = { 0.8, 0.1, 0.4 } },
-	{ key = "shadow", name = "Shadow", edge = "Smoke", body = { 0.12, 0.1, 0.14 }, shadow = { 0, 0, 0 },
+	{ key = "shadow", name = "Shadow", edge = "Shroud", body = { 0.12, 0.1, 0.14 }, glow = { 0.5, 0.24, 0.8 }, glowAlpha = 0.6, shadow = { 0, 0, 0 },
 		flash = { 0.3, 0.2, 0.4 }, pulse = 0.7 },
 
 	-- Priest
-	{ key = "ward", name = "Failing ward", edge = "Glow", glow = { 0.8, 0.9, 1 },
-		glowAlpha = 0.55, shadow = { 0.1, 0.12, 0.18 }, flash = { 0.9, 0.95, 1 }, sparks = {
+	{ key = "ward", name = "Failing ward", edge = "Shroud", glow = { 0.3, 0.55, 1 },
+		glowAlpha = 0.8, body = { 0.05, 0.12, 0.42 }, shadow = { 0.01, 0.03, 0.16 }, flash = { 0.45, 0.65, 1 }, sparks = {
 			{ tex = "Mote", kind = "rise", color = { 0.85, 0.92, 1 }, size = { 0.015, 0.03 },
 				life = { 1.5, 3 }, speed = 0.05, rate = 25, hit = { 2, 4 } },
 		} },
-	{ key = "feathers", name = "Feathers", edge = "Glow", glow = { 1, 0.97, 0.88 }, glowAlpha = 0.6,
-		shadow = { 0.2, 0.2, 0.22 }, flash = { 1, 1, 0.9 }, pulse = 0.6, sparks = {
+	{ key = "feathers", name = "Feathers", edge = "Halo", glow = { 1, 0.95, 0.82 }, glowAlpha = 0.9,
+		body = { 0.1, 0.1, 0.17 }, shadow = { 0.05, 0.05, 0.1 }, flash = { 1, 1, 0.9 }, pulse = 0.6, sparks = {
 			{ tex = "Mote", kind = "rise", color = { 1, 0.97, 0.88 }, size = { 0.015, 0.035 },
 				life = { 2, 4 }, speed = 0.04, rate = 30, hit = { 2, 3 } },
 		} },
-	{ key = "void", name = "Void", edge = "Smoke", body = { 0.16, 0.06, 0.24 },
-		shadow = { 0.1, 0, 0.18 }, flash = { 0.6, 0.2, 1 }, pulse = 1.2 },
+	{ key = "void", name = "Void", edge = "Shroud", body = { 0.16, 0.06, 0.24 },
+		glow = { 0.55, 0.15, 1 }, glowAlpha = 0.75, shadow = { 0.1, 0, 0.18 }, flash = { 0.6, 0.2, 1 }, pulse = 1.2 },
 
 	-- Shaman
-	{ key = "storm", name = "Storm", edge = "Smoke", body = { 0.18, 0.2, 0.26 }, shadow = { 0.04, 0.05, 0.1 },
+	{ key = "storm", name = "Storm", edge = "Shroud", body = { 0.12, 0.15, 0.26 }, glow = { 0.4, 0.6, 1 }, glowAlpha = 0.6, shadow = { 0.04, 0.05, 0.1 },
 		flash = { 0.7, 0.8, 1 }, sparks = {
-			{ tex = "Bolt", kind = "flicker", at = "top", color = { 0.7, 0.8, 1 }, size = { 0.2, 0.3 }, life = { 0.3, 0.5 },
+			{ tex = "Bolt2", kind = "flicker", at = "top", color = { 0.7, 0.8, 1 }, size = { 0.3, 0.45 }, life = { 0.3, 0.5 },
 				rate = 4, hit = { 1, 1 } },
 		} },
-	{ key = "gale", name = "Windfury", edge = "Smoke", body = { 0.42, 0.5, 0.62 },
-		shadow = { 0.03, 0.06, 0.12 }, flash = { 0.6, 0.8, 1 }, bpm = 1.1,
+	{ key = "gale", name = "Windfury", edge = "Shroud", body = { 0.14, 0.24, 0.34 },
+		glow = { 0.45, 0.85, 1 }, glowAlpha = 0.7, shadow = { 0.03, 0.06, 0.12 }, flash = { 0.6, 0.8, 1 }, bpm = 1.1,
 		sparks = {
-			{ tex = "Bolt", kind = "flicker", at = "top", color = { 0.65, 0.8, 1 }, size = { 0.12, 0.2 }, life = { 0.3, 0.5 },
+			{ tex = "Bolt2", kind = "flicker", at = "top", color = { 0.65, 0.8, 1 }, size = { 0.18, 0.3 }, life = { 0.3, 0.5 },
 				hit = { 1, 1 } },
 		} },
-	{ key = "water", name = "Tides", edge = "Soak", body = { 0.15, 0.35, 0.6 }, glow = { 0.5, 0.8, 1 },
+	{ key = "water", name = "Tides", edge = "Seep", body = { 0.05, 0.24, 0.55 }, glow = { 0.5, 0.8, 1 },
 		glowAlpha = 0.8, shadow = { 0, 0.06, 0.15 }, flash = { 0.5, 0.8, 1 }, pulse = 0.8, bpm = 0.8, sparks = {
 			{ tex = "Mote", kind = "rise", at = "bottom", color = { 0.5, 0.8, 1 }, size = { 0.015, 0.03 },
 				life = { 2, 3 }, speed = 0.06, rate = 30, hit = { 3, 5 } },
 		} },
 
 	-- Mage
-	{ key = "arcane", name = "Arcane", edge = "Glow", glow = { 0.7, 0.45, 1 },
-		glowAlpha = 0.55, shadow = { 0.12, 0.03, 0.2 }, flash = { 0.8, 0.5, 1 }, sparks = {
+	{ key = "arcane", name = "Arcane", edge = "Halo", glow = { 0.7, 0.45, 1 },
+		glowAlpha = 0.85, shadow = { 0.12, 0.03, 0.2 }, flash = { 0.8, 0.5, 1 }, sparks = {
 			{ tex = "Star", kind = "twinkle", color = { 0.85, 0.65, 1 }, size = { 0.03, 0.06 }, life = { 0.8, 1.5 },
 				rate = 40, hit = { 3, 5 } },
 		} },
 	{ key = "fire", effect = { id = 149, alpha = 1, reach = 0.25 }, name = "Fire",
-		heat = { color = { 1, 0.45, 0.1 }, alpha = 0.55 }, edge = "Glow", glow = { 1, 0.45, 0.08 },
-		glowAlpha = 0.6, shadow = { 0.3, 0.08, 0 }, flash = { 1, 0.5, 0.1 }, sparks = {
+		heat = { color = { 1, 0.45, 0.1 }, alpha = 0.55 }, edge = "Halo", glow = { 1, 0.45, 0.08 },
+		glowAlpha = 0.85, shadow = { 0.3, 0.08, 0 }, flash = { 1, 0.5, 0.1 }, sparks = {
 			{ tex = "Mote", kind = "rise", at = "bottom", color = { 1, 0.55, 0.15 }, size = { 0.015, 0.035 },
 				life = { 1.5, 3 }, speed = 0.12, rate = 70, hit = { 5, 8 } },
 			{ tex = "Mote", kind = "rise", color = { 1, 0.75, 0.3 }, size = { 0.01, 0.02 },
 				life = { 1.5, 2.5 }, speed = 0.06, rate = 30 },
 		} },
-	{ key = "frost", effect = { id = 174, alpha = 1, reach = 0.5 }, name = "Frost", edge = "Smoke", body = { 0.72, 0.82, 0.92 },
-		shadow = { 0.05, 0.1, 0.2 }, flash = { 0.7, 0.9, 1 }, bpm = 0.7, sparks = {
+	{ key = "frost", effect = { id = 174, alpha = 1, reach = 0.5 }, name = "Frost", edge = "Hoar", body = { 0.36, 0.62, 0.95 },
+		glow = { 0.4, 0.78, 1 }, glowAlpha = 0.7, shadow = { 0, 0.06, 0.24 }, flash = { 0.7, 0.9, 1 }, bpm = 0.7, sparks = {
 			{ tex = "Mote", kind = "rise", color = { 0.8, 0.92, 1 }, size = { 0.012, 0.028 },
 				life = { 2, 3.5 }, speed = 0.03, rate = 30, hit = { 2, 4 } },
 		} },
@@ -159,22 +164,22 @@ ns.LOW_HEALTH_THEMES = {
 	-- Warlock
 	-- (Affliction: souls torn loose, fel green and ghostly, rising out of a
 	-- near-black shadow at the edges.)
-	{ key = "agony", name = "Drained souls", edge = "Smoke", body = { 0.1, 0.03, 0.14 },
-		shadow = { 0.03, 0, 0.06 }, flash = { 0.5, 1, 0.2 }, pulse = 0.9, bpm = 0.7, sparks = {
+	{ key = "agony", name = "Drained souls", edge = "Shroud", body = { 0.1, 0.03, 0.14 },
+		glow = { 0.4, 0.85, 0.15 }, glowAlpha = 0.6, shadow = { 0.03, 0, 0.06 }, flash = { 0.5, 1, 0.2 }, pulse = 0.9, bpm = 0.7, sparks = {
 			{ tex = "Mote", kind = "rise", at = "bottom", color = { 0.55, 1, 0.3 }, size = { 0.02, 0.045 },
 				life = { 3, 5 }, speed = 0.04, rate = 45, hit = { 3, 5 } },
 			{ tex = "Mote", kind = "rise", color = { 0.4, 0.9, 0.2 }, size = { 0.012, 0.028 },
 				life = { 2.5, 4 }, speed = 0.03, rate = 30, hit = { 2, 3 } },
 		} },
-	{ key = "fel", effect = { id = 115, alpha = 1, reach = 0.15 }, name = "Fel runes", edge = "Glow", glow = { 0.45, 1, 0.2 },
-		glowAlpha = 0.5, shadow = { 0.03, 0.12, 0 }, flash = { 0.5, 1, 0.2 }, sparks = {
+	{ key = "fel", effect = { id = 115, alpha = 1, reach = 0.15 }, name = "Fel runes", edge = "Halo", glow = { 0.45, 1, 0.2 },
+		glowAlpha = 0.85, shadow = { 0.03, 0.12, 0 }, flash = { 0.5, 1, 0.2 }, sparks = {
 			{ tex = "Mote", kind = "rise", color = { 0.45, 1, 0.2 }, size = { 0.015, 0.03 },
 				life = { 1.5, 3 }, speed = 0.05, rate = 30, hit = { 2, 4 } },
 		} },
 	-- (Destruction: a shadow glow, fire motes rising through it.)
 	{ key = "felfire", name = "Shadowflame",
-		heat = { color = { 1, 0.45, 0.12 }, alpha = 0.45 }, edge = "Glow", glow = { 0.55, 0.2, 0.85 },
-		glowAlpha = 0.55, shadow = { 0.12, 0.02, 0.18 }, flash = { 1, 0.45, 0.15 }, sparks = {
+		heat = { color = { 1, 0.45, 0.12 }, alpha = 0.45 }, edge = "Halo", glow = { 0.55, 0.2, 0.85 },
+		glowAlpha = 0.85, shadow = { 0.12, 0.02, 0.18 }, flash = { 1, 0.45, 0.15 }, sparks = {
 			{ tex = "Mote", kind = "rise", at = "bottom", color = { 1, 0.5, 0.12 }, size = { 0.015, 0.035 },
 				life = { 1.5, 3 }, speed = 0.12, rate = 40, hit = { 3, 5 } },
 			{ tex = "Mote", kind = "rise", color = { 1, 0.65, 0.2 }, size = { 0.01, 0.025 },
@@ -182,59 +187,62 @@ ns.LOW_HEALTH_THEMES = {
 		} },
 
 	-- Druid
-	{ key = "eclipse", name = "Sun and moon", edge = "Glow", glow = { 0.78, 0.75, 1 }, glowAlpha = 0.55,
-		shadow = { 0.08, 0.06, 0.14 }, flash = { 1, 0.85, 0.5 }, pulse = 0.7, sparks = {
+	{ key = "eclipse", name = "Sun and moon", edge = "Halo", glow = { 0.58, 0.45, 1 }, glowAlpha = 1,
+		body = { 0.1, 0.05, 0.27 }, shadow = { 0.05, 0.01, 0.16 }, flash = { 1, 0.85, 0.5 }, pulse = 0.7, sparks = {
 			{ tex = "Star", kind = "twinkle", at = "sides", color = { 0.8, 0.85, 1 }, size = { 0.02, 0.045 },
 				life = { 1, 2 }, rate = 40, hit = { 2, 4 } },
 			{ tex = "Mote", kind = "rise", at = "bottom", color = { 1, 0.75, 0.3 }, size = { 0.015, 0.03 },
 				life = { 2, 3.5 }, speed = 0.06, rate = 25 },
 		} },
-	{ key = "leaves", name = "Falling leaves", edge = "Glow", glow = { 0.5, 0.8, 0.3 }, glowAlpha = 0.4,
+	-- (Feral: cat orange. It wore Beast Mastery's Claws until 2026-12-24.)
+	{ key = "prowl", name = "Prowl", edge = "Pelt", body = { 0.62, 0.17, 0.02 }, glow = { 1, 0.5, 0.08 }, glowAlpha = 0.95,
+		shadow = { 0.24, 0.05, 0 }, flash = { 1, 0.45, 0.05 }, pulse = 1.3, bpm = 1.25 },
+	{ key = "leaves", name = "Falling leaves", edge = "Halo", glow = { 0.5, 0.8, 0.3 }, glowAlpha = 0.85,
 		shadow = { 0.05, 0.12, 0.03 }, flash = { 0.7, 1, 0.5 }, pulse = 0.7 },
 
 	-- Retail's later classes, and specs Classic doesn't have.
 	-- Death Knight
-	{ key = "bloodrune", name = "Blood drawn", edge = "Soak", body = { 0.55, 0.02, 0.05 }, glow = { 0.6, 0.05, 0.08 },
+	{ key = "bloodrune", name = "Blood drawn", edge = "Seep", body = { 0.55, 0.02, 0.05 }, glow = { 0.6, 0.05, 0.08 },
 		glowAlpha = 0.5, shadow = { 0.25, 0, 0.02 }, flash = { 0.9, 0.05, 0.1 }, pulse = 1.3, bpm = 0.8 },
 	-- (Frost: frost creeping over the glass, its cold front glowing, ice glinting in it.)
-	{ key = "runefrost", effect = { id = 132, alpha = 1, reach = 0.1 }, name = "Hoarfrost", edge = "Rime", body = { 0.62, 0.78, 1 }, glow = { 0.45, 0.75, 1 },
+	{ key = "runefrost", effect = { id = 132, alpha = 1, reach = 0.1 }, name = "Hoarfrost", edge = "Hoar", body = { 0.62, 0.78, 1 }, glow = { 0.45, 0.75, 1 },
 		glowAlpha = 0.5, shadow = { 0.03, 0.07, 0.17 }, flash = { 0.6, 0.85, 1 }, bpm = 0.75, sparks = {
 			{ tex = "Star", kind = "twinkle", color = { 0.75, 0.9, 1 }, size = { 0.02, 0.04 }, life = { 1, 2 },
 				rate = 25, hit = { 2, 3 } },
 		} },
-	{ key = "decay", name = "Decay", edge = "Smoke", body = { 0.22, 0.22, 0.1 },
-		shadow = { 0.1, 0.08, 0.05 }, flash = { 0.6, 0.7, 0.2 }, pulse = 0.8, bpm = 0.75 },
+	{ key = "decay", name = "Decay", edge = "Shroud", body = { 0.22, 0.22, 0.1 },
+		glow = { 0.55, 0.62, 0.15 }, glowAlpha = 0.65, shadow = { 0.1, 0.08, 0.05 }, flash = { 0.6, 0.7, 0.2 }, pulse = 0.8, bpm = 0.75 },
 	-- Monk
-	{ key = "stagger", name = "Stagger", edge = "Soak", body = { 0.75, 0.45, 0.1 }, glow = { 1, 0.75, 0.3 },
+	{ key = "stagger", name = "Stagger", edge = "Seep", body = { 0.75, 0.45, 0.1 }, glow = { 1, 0.75, 0.3 },
 		glowAlpha = 0.6, shadow = { 0.2, 0.1, 0 }, flash = { 1, 0.7, 0.2 }, sway = 1, bpm = 0.8 },
-	{ key = "mist", name = "Jade mist", edge = "Smoke", body = { 0.5, 0.85, 0.7 }, shadow = { 0.03, 0.12, 0.08 },
+	{ key = "mist", name = "Jade mist", edge = "Shroud", body = { 0.1, 0.32, 0.24 }, glow = { 0.4, 0.95, 0.7 }, glowAlpha = 0.7, shadow = { 0.03, 0.12, 0.08 },
 		flash = { 0.6, 1, 0.8 }, pulse = 0.6 },
-	{ key = "chi", name = "Chi", edge = "Glow", glow = { 0.4, 1, 0.75 },
-		glowAlpha = 0.45, shadow = { 0.02, 0.1, 0.07 }, flash = { 0.5, 1, 0.8 }, bpm = 1.15 },
+	{ key = "chi", name = "Chi", edge = "Halo", glow = { 0.4, 1, 0.75 },
+		glowAlpha = 0.85, shadow = { 0.02, 0.1, 0.07 }, flash = { 0.5, 1, 0.8 }, bpm = 1.15 },
 	-- Demon Hunter
-	{ key = "demon", name = "Demon within", edge = "Glow", glow = { 0.45, 1, 0.2 },
-		glowAlpha = 0.5, shadow = { 0.03, 0.12, 0 }, flash = { 0.5, 1, 0.2 }, bpm = 1.2 },
-	{ key = "souls", name = "Soul fragments", edge = "Smoke", body = { 0.18, 0.12, 0.22 },
-		shadow = { 0.06, 0.03, 0.1 }, flash = { 0.5, 1, 0.3 }, pulse = 0.8 },
-	{ key = "devour", name = "Void hunger", edge = "Smoke", body = { 0.14, 0.06, 0.2 }, shadow = { 0.06, 0, 0.12 },
+	{ key = "demon", name = "Demon within", edge = "Halo", glow = { 0.45, 1, 0.2 },
+		glowAlpha = 0.85, shadow = { 0.03, 0.12, 0 }, flash = { 0.5, 1, 0.2 }, bpm = 1.2 },
+	{ key = "souls", name = "Soul fragments", edge = "Shroud", body = { 0.18, 0.12, 0.22 },
+		glow = { 0.4, 0.85, 0.25 }, glowAlpha = 0.6, shadow = { 0.06, 0.03, 0.1 }, flash = { 0.5, 1, 0.3 }, pulse = 0.8 },
+	{ key = "devour", name = "Void hunger", edge = "Shroud", body = { 0.14, 0.06, 0.2 }, glow = { 0.62, 0.2, 0.9 }, glowAlpha = 0.65, shadow = { 0.06, 0, 0.12 },
 		flash = { 0.6, 0.3, 1 }, pulse = 1.1, sparks = {
 			{ tex = "Star", kind = "twinkle", color = { 0.7, 0.5, 1 }, size = { 0.02, 0.04 }, life = { 1, 2 }, rate = 30 },
 		} },
 	-- Evoker
 	{ key = "dragonfire", name = "Dragonfire",
-		heat = { color = { 1, 0.35, 0.08 }, alpha = 0.55 }, edge = "Glow", glow = { 1, 0.32, 0.08 },
-		glowAlpha = 0.6, shadow = { 0.3, 0.04, 0 }, flash = { 1, 0.5, 0.1 } },
-	{ key = "dream", name = "Emerald dream", edge = "Glow", glow = { 0.45, 1, 0.5 }, glowAlpha = 0.6,
+		heat = { color = { 1, 0.35, 0.08 }, alpha = 0.55 }, edge = "Halo", glow = { 1, 0.32, 0.08 },
+		glowAlpha = 0.85, shadow = { 0.3, 0.04, 0 }, flash = { 1, 0.5, 0.1 } },
+	{ key = "dream", name = "Emerald dream", edge = "Halo", glow = { 0.45, 1, 0.5 }, glowAlpha = 0.85,
 		shadow = { 0.04, 0.14, 0.05 }, flash = { 0.7, 1, 0.6 }, pulse = 0.6, bpm = 0.75 },
-	{ key = "sands", name = "Sands of time", edge = "Glow", glow = { 1, 0.8, 0.4 },
-		glowAlpha = 0.45, shadow = { 0.18, 0.12, 0.03 }, flash = { 1, 0.85, 0.5 } },
+	{ key = "sands", name = "Sands of time", edge = "Halo", glow = { 1, 0.8, 0.4 },
+		glowAlpha = 0.85, shadow = { 0.18, 0.12, 0.03 }, flash = { 1, 0.85, 0.5 } },
 	-- Specs retail has that Classic doesn't.
-	{ key = "bear", name = "Bear hide", edge = "Fur", body = { 0.38, 0.26, 0.16 }, shadow = { 0.12, 0.07, 0.03 },
-		flash = { 0.9, 0.3, 0.2 }, pulse = 1.3, bpm = 0.75 },
-	{ key = "outlaw", name = "Powder and sea", edge = "Smoke", body = { 0.35, 0.4, 0.45 },
-		shadow = { 0.05, 0.08, 0.12 }, flash = { 1, 0.75, 0.4 } },
+	{ key = "bear", name = "Bear hide", edge = "Pelt", body = { 0.34, 0.1, 0.04 }, glow = { 1, 0.24, 0.06 }, glowAlpha = 0.7, shadow = { 0.13, 0.03, 0.01 },
+		flash = { 1, 0.3, 0.1 }, pulse = 1.3, bpm = 0.75 },
+	{ key = "outlaw", name = "Powder and sea", edge = "Shroud", body = { 0.35, 0.4, 0.45 },
+		glow = { 1, 0.6, 0.25 }, glowAlpha = 0.55, shadow = { 0.05, 0.08, 0.12 }, flash = { 1, 0.75, 0.4 } },
 	-- No class's (More themes, LOW_HEALTH_MORE below): swirls.
-	{ key = "vortex", name = "Vortex", edge = "Smoke", body = { 0.22, 0.3, 0.45 }, shadow = { 0.02, 0.04, 0.1 },
+	{ key = "vortex", name = "Vortex", edge = "Shroud", body = { 0.22, 0.3, 0.45 }, shadow = { 0.02, 0.04, 0.1 },
 		flash = { 0.6, 0.8, 1 }, pulse = 0.8, swirl = {
 			{ tex = "Vortex", color = { 0.5, 0.65, 0.95 }, alpha = 0.75, spin = 6, reach = 0.6 },
 			{ tex = "Swirl", color = { 0.55, 0.75, 1 }, alpha = 0.3, spin = 9, reach = 0.5 },
@@ -298,16 +306,18 @@ end
 -- flat; with no art colour (glow themes), the glow's, as light. A theme with
 -- gas of its own (Poison) keeps that.
 local HAZE_LIGHT = 0.5
+local HALO_HAZE, HALO_BODY = 0.3, 0.16 -- (Halo's: its haze as light, dimmer; its dark rim, a deep shade of its glow)
+
+local function Shade(color, by) return { color[1] * by, color[2] * by, color[3] * by } end
 
 local function Haze(theme)
 	for _, info in ipairs(theme.sparks or {}) do
 		if info.kind == "drift" then return end
 	end
 	local color, add = theme.body, false
-	if not color and theme.glow then
-		-- (as light it adds up where puffs overlap: dimmer, so it stays soft)
-		local glow = theme.glow
-		color, add = { glow[1] * HAZE_LIGHT, glow[2] * HAZE_LIGHT, glow[3] * HAZE_LIGHT }, true
+	-- (as light it adds up where puffs overlap: dimmer, so it stays soft)
+	if theme.glow and (not color or theme.edge == "Halo") then
+		color, add = Shade(theme.glow, theme.edge == "Halo" and HALO_HAZE or HAZE_LIGHT), true
 	end
 	if not color then return end
 	theme.sparks = theme.sparks or {}
@@ -326,9 +336,52 @@ local function Arms(theme)
 	theme.swirl = { { tex = "Swirl", color = { color[1], color[2], color[3] }, alpha = 1, spin = 6, reach = 0.5 } }
 end
 
--- Each theme's own defaults for the Style page (the look field above), as set
--- with the dev copy's DEV SET DEFAULT.
+-- Each theme's own defaults for the Style page (the look field above): these
+-- for every theme with an edge and the spiral arms, then its own over them.
+local LOOK = { lowHealthBloodAlpha = 0.85, lowHealthBloodReach = 0.5, lowHealthSwirlAlpha = 0.45 }
 local LOOKS = {
+	portal = { lowHealthSwirlAlpha = 0.8 }, -- (its ring is the theme: stronger than the arms every theme gets)
+	wounds = { lowHealthBloodReach = 0.4, lowHealthGameAlpha = 0.75 },
+	rage = { lowHealthBloodReach = 0.4, lowHealthGameAlpha = 0.7 },
+	holylight = { lowHealthGameReach = 0.4, lowHealthGameAlpha = 0.15 },
+	judgement = { lowHealthGameReach = 0.1 },
+	claws = { lowHealthGameAlpha = 0.55 },
+	lonewolf = { lowHealthBloodAlpha = 1, lowHealthGameAlpha = 0.35 },
+	thorns = { lowHealthGameColors = "theme", lowHealthGameAlpha = 0.5 }, -- (the vines, tinted moss)
+	poison = { lowHealthBloodReach = 0.4, lowHealthGameReach = 0.85, lowHealthGameAlpha = 0.81 },
+	bruise = { lowHealthBloodReach = 0.4 },
+	shadow = { lowHealthGameReach = 1 },
+	ward = { lowHealthBloodAlpha = 1, lowHealthGameReach = 0.2, lowHealthGameAlpha = 0.2 },
+	feathers = { lowHealthGameReach = 0.35, lowHealthGameAlpha = 0.45 },
+	void = { lowHealthBloodAlpha = 0.91, lowHealthBloodReach = 0.9, lowHealthGameReach = 0.9,
+		lowHealthGameAlpha = 0.95 },
+	storm = { lowHealthBloodAlpha = 1, lowHealthGameReach = 0.05, lowHealthGameMask = 1802909,
+		lowHealthGameColors = "theme", lowHealthGameAlpha = 0.25 },
+	gale = { lowHealthBloodReach = 0.4, lowHealthGameMask = 6225363, lowHealthGameAlpha = 1, lowHealthSparks = false },
+	water = { lowHealthBloodReach = 0.4, lowHealthGameAlpha = 0.85 },
+	arcane = { lowHealthBloodReach = 0.4 },
+	fire = { lowHealthGameReach = 0.05 },
+	frost = { lowHealthGameAlpha = 0.4 },
+	agony = { lowHealthBloodReach = 0.85, lowHealthGameReach = 0.6 },
+	decay = { lowHealthBloodReach = 0.4 },
+	felfire = { lowHealthBloodReach = 0.45, lowHealthGameReach = 0, lowHealthGameAlpha = 0.81 },
+	eclipse = { lowHealthBloodAlpha = 0.95, lowHealthGameColors = "own", lowHealthGameAlpha = 0.45 },
+	prowl = { lowHealthGameAlpha = 0.35 },
+	leaves = { lowHealthGameReach = 0.8, lowHealthGameAlpha = 0.91 },
+	bloodrune = { lowHealthBloodReach = 0.4, lowHealthGamePattern = 4876486, lowHealthGameColors = "theme" },
+	runefrost = { lowHealthBloodReach = 0.4, lowHealthGameReach = 0.1 },
+	stagger = { lowHealthGameAlpha = 0.69 },
+	mist = { lowHealthGameAlpha = 0.38 },
+	bear = { lowHealthBloodAlpha = 0.95, lowHealthGameAlpha = 0.3 },
+	outlaw = { lowHealthBloodAlpha = 0.94, lowHealthGameAlpha = 0.31 },
+}
+-- Classic hasn't most of Blizzard's patterns, so a theme's falls back to the
+-- red edge, tinted: no stronger than this there, as our art carries the theme.
+local FALLBACK_ALPHA = 0.3
+
+-- The defaults from before the redraw: a theme a player changed or made then
+-- (saved without a version, LowHealth.lua's Built) keeps them.
+local OLD_LOOKS = {
 	portal = { lowHealthSwirlAlpha = 0.8 }, -- (its ring is the theme: stronger than the arms every theme gets)
 	wounds = { lowHealthBloodReach = 0, lowHealthGameAlpha = 0.75 },
 	rage = { lowHealthBloodAlpha = 0.1, lowHealthBloodReach = 0.2, lowHealthGameAlpha = 0.7 },
@@ -370,14 +423,33 @@ local LOOKS = {
 -- (A reach set without its Sides: the sides the same, as before reaches had two.)
 local REACH_KEYS = { "lowHealthReach", "lowHealthBloodReach", "lowHealthGameReach" }
 
+OLD_LOOKS.prowl = OLD_LOOKS.claws -- (Feral's theme then)
+
+local function Sided(look)
+	for _, key in ipairs(look and REACH_KEYS or {}) do
+		if look[key] ~= nil and look[key .. "Sides"] == nil then look[key .. "Sides"] = look[key] end
+	end
+	return look
+end
+
+ns.LOW_HEALTH_VERSION = 2 -- (the themes' and their looks': the redraw's. A theme's version field, v)
 ns.LOW_HEALTH_THEME = {} -- (by key)
 for _, theme in ipairs(ns.LOW_HEALTH_THEMES) do
-	theme.look = theme.look or LOOKS[theme.key]
-	for _, key in ipairs(theme.look and REACH_KEYS or {}) do
-		if theme.look[key] ~= nil and theme.look[key .. "Sides"] == nil then
-			theme.look[key .. "Sides"] = theme.look[key]
+	theme.v = ns.LOW_HEALTH_VERSION
+	theme.oldLook = theme.look or Sided(OLD_LOOKS[theme.key])
+	if theme.edge and not theme.swirl then
+		local look = {}
+		for key, value in pairs(LOOK) do look[key] = value end
+		for key, value in pairs(LOOKS[theme.key] or {}) do look[key] = value end
+		if not ns.isRetail then
+			look.lowHealthGameAlpha = math.min(look.lowHealthGameAlpha or FALLBACK_ALPHA, FALLBACK_ALPHA)
 		end
+		theme.look = look
+	else
+		theme.look = theme.look or LOOKS[theme.key]
 	end
+	Sided(theme.look)
+	if theme.edge == "Halo" and not theme.body then theme.body = Shade(theme.glow, HALO_BODY) end
 	Haze(theme)
 	Arms(theme)
 	ns.LOW_HEALTH_THEME[theme.key] = theme
@@ -457,7 +529,7 @@ local THEIRS = {
 	storm = 3522953, gale = 6214876, water = 5332774,
 	arcane = 5857669, fire = 4876486, frost = 2202483,
 	agony = 4541185, fel = 1273707, felfire = 2140999,
-	eclipse = 4741750, leaves = 6225364,
+	eclipse = 4741750, prowl = { 131140, own = false }, leaves = 6225364,
 	runefrost = 4237661, decay = 1305137,
 	stagger = 2396780, mist = 6907568, chi = 4417751,
 	demon = 1273707, souls = 3509149, devour = 5857660,
@@ -526,7 +598,7 @@ ns.LOW_HEALTH_CLASS_THEMES = {
 	SHAMAN = { "storm", "gale", "water" },
 	MAGE = { "arcane", "fire", "frost" },
 	WARLOCK = { "agony", "fel", "felfire" },
-	DRUID = { "eclipse", "claws", "leaves" },
+	DRUID = { "eclipse", "prowl", "leaves" },
 	-- (Later classes, on clients that have them.)
 	DEATHKNIGHT = { "bloodrune", "runefrost", "decay" },
 	MONK = { "stagger", "mist", "chi" },
@@ -536,7 +608,7 @@ ns.LOW_HEALTH_CLASS_THEMES = {
 -- Clients with specs, where they differ from the trees: druids have four
 -- (Guardian third), and rogues' second is Outlaw (once Combat).
 ns.LOW_HEALTH_SPEC_THEMES = {
-	DRUID = { "eclipse", "claws", "bear", "leaves" },
+	DRUID = { "eclipse", "prowl", "bear", "leaves" },
 	ROGUE = { "poison", "outlaw", "shadow" },
 }
 
@@ -582,7 +654,7 @@ ns.LOW_HEALTH_MENU = {
 		{ "Destruction", "felfire", sound = 593894, soundName = "Conflagrate" } } },
 	{ "DRUID", "Druid", sound = 568546, soundName = "Shapeshift", {
 		{ "Balance", "eclipse", sound = 569338, soundName = "Eclipse" },
-		{ "Feral", "claws", sound = 568401, soundName = "Berserk" },
+		{ "Feral", "prowl", sound = 568401, soundName = "Berserk" },
 		{ "Guardian", "bear", retail = true, sound = 569539, soundName = "Stampeding Roar" },
 		{ "Restoration", "leaves", sound = 569008, soundName = "Flourish" } } },
 	{ "DEATHKNIGHT", "Death Knight", retail = true, sound = 568179, soundName = "Death Gate", {

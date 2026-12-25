@@ -42,7 +42,7 @@ local BACK = {
 -- Settings page = its palette's Style page.
 local FORWARD = {
 	{ "Letterbox", "Letterbox Style" }, { "Weather", "Weather Style" },
-	{ "Vitals Vision", "Vitals Style" }, { "Roll Vision", "Roll Style" }, { "Quest Vision", "Quest Talk Style" },
+	{ "Roll Vision", "Roll Style" }, { "Quest Vision", "Quest Talk Style" },
 	{ "Damage Vision", "Damage Vision Look" }, { "Emote Vision", "Emote Vision Style" },
 	{ "Card Vision", "Card Styles" }, { "Nameplates", "Nameplate Style" },
 	{ "Nameplate Names", "Name Style" }, { "Chat bubbles", "Bubble Style" }, { "Tooltips", "Tooltip Style" },

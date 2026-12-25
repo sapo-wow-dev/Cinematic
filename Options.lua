@@ -1973,7 +1973,7 @@ local function ResetPage(content, only)
 	end
 	if oldHoverGroups and db.hoverGroups ~= oldHoverGroups and ns.ForgetLostHoverKeys then ns.ForgetLostHoverKeys(oldHoverGroups) end
 	ns.letterboxDirty = true
-	if ns.ResyncVitalsLook then ns.ResyncVitalsLook() end -- (the theme's own look back on its settings)
+	if ns.ResyncVitalsLook then ns.ResyncVitalsLook(true) end -- (the theme's own look back on its settings)
 	if resetHooks[content] then resetHooks[content]() end
 	if ns.InvalidateSceneGroups then ns.InvalidateSceneGroups() end -- (the Scenes page's rows, changed in place)
 	if ns.RefreshTint then ns.RefreshTint() end

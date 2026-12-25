@@ -1017,6 +1017,21 @@ local function EmotePopups(entry)
 	end
 end
 
+-- Vitals Vision's rows (2026-12-24): each opened in turn, + More's too, a state each. (Its page test's own calls.)
+local function VitalsRows(page, entry)
+	local P = ns.VitalsVisionPageTest
+	if not P then entry.error = "no page test" return end
+	local function At(name, open, more, openMore)
+		P.OpenMore(more, openMore)
+		P.Open(open)
+		Flush(panel, SETTLE)
+		Look(page, name, entry)
+	end
+	for _, id in ipairs({ "theme", "health", "mana", "breath" }) do At("Row " .. id, id, false) end
+	for _, id in ipairs({ "show", "calm", "speed", "hits", "manaEdges", "breathEdges" }) do At("More " .. id, nil, true, id) end
+	At("Closed", nil, false)
+end
+
 -- After login: the timers it left, the pages' made-ahead job; CineMode as asked.
 Flush()
 if state.cine and ns.db then
@@ -1159,6 +1174,7 @@ for index, page in ipairs(pages) do
 			Explore(page, entry, {}, "")
 			if page.key == "Range Vision" then RangePopups(entry) end
 			if page.key == "Emote Vision" then EmotePopups(entry) end
+			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)
 			for _, part in ipairs(page.canvas.hubTabs or {}) do

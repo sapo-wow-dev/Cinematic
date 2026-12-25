@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-24", page = "Vitals Vision", title = "Vitals Vision's new look and page",
+		text = "The low health edges are redrawn, softer and stronger, with a new cat orange theme for Feral. " ..
+			"The page is now a live picture with a row each for the theme, health, mana and breath. Settings you changed are kept." },
 	{ date = "2026-12-24", page = "Nameplate Style", title = "Nameplate Style's new page",
 		text = "Click any part of the nameplate to change it (on WoW Forever, drag it too). Themes, sizes and " ..
 			"what changes for your target, focus or aggro are all on one page." },

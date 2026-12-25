@@ -169,7 +169,7 @@ for name in sorted({t["edge"] for t in themes if t.get("edge")} | {t["edge"] + "
         continue
     a = np.asarray(Image.open(path).convert("RGBA"), dtype=np.float32) / 255
     img["o" + name + "c"], img["o" + name + "a"] = pair(a[..., :3], a[..., 3])
-for name in ("Mote", "Star", "Bolt", "Gas", "Heat", "HeatMask"):
+for name in ("Mote", "Star", "Bolt2", "Gas", "Heat", "HeatMask"):
     img["s" + name] = b64(Image.open(os.path.join(ART, name + ".tga")).convert("RGBA"), "PNG")
 # The swirls' textures (a color and alpha pair each, like the edges).
 for name in ("Swirl", "Vortex", "Ring"):

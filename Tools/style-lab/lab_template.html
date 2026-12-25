@@ -67,8 +67,19 @@ function tinted(item, w, h, dpr) {
 	if (item.part != null) sw *= item.part || 0.001;
 	if (item.desat) g.filter = "grayscale(1)";
 	g.imageSmoothingQuality = "high";
-	if (Math.abs(sw) < 0.01 || Math.abs(sh) < 0.01) return null;
-	g.drawImage(im, sx, sy, sw, sh, 0, 0, W, H);
+	if (item.part != null && Math.abs(sw) < 0.01) return null;
+	// (As the game: right before left is mirrored, which a canvas only straightens; left on right is that one line of
+	// pixels stretched, the vignette's edge strips, 2026-12-24.)
+	const flipX = sw < 0, flipY = sh < 0;
+	if (flipX) { sx += sw; sw = -sw; }
+	if (flipY) { sy += sh; sh = -sh; }
+	if (sw < 0.01) { sx = Math.min(im.width - 1, Math.max(0, Math.floor(sx))); sw = 1; }
+	if (sh < 0.01) { sy = Math.min(im.height - 1, Math.max(0, Math.floor(sy))); sh = 1; }
+	const put = () => {
+		g.save(); g.translate(flipX ? W : 0, flipY ? H : 0); g.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+		g.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); g.restore();
+	};
+	put();
 	g.filter = "none";
 	const v = item.vc;
 	if (v && (v[0] < 1 || v[1] < 1 || v[2] < 1)) {
@@ -76,7 +87,7 @@ function tinted(item, w, h, dpr) {
 		g.fillStyle = css([v[0], v[1], v[2], 1]);
 		g.fillRect(0, 0, W, H);
 		g.globalCompositeOperation = "destination-in";
-		g.drawImage(im, sx, sy, sw, sh, 0, 0, W, H);
+		put();
 	}
 	return c;
 }

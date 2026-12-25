@@ -6,16 +6,15 @@ import html, json, os, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
 data = json.load(open(os.path.join(here, "out", "vitals_data.json")))
-# (A render saved as out/vitals_before.json, if any: cards that changed get Show before.)
-before_path = os.path.join(here, "out", "vitals_before.json")
-before = json.load(open(before_path))["themes"] if os.path.exists(before_path) else data["themes"]
 COLORS = {"WARRIOR": "#C69B6D", "PALADIN": "#F48CBA", "HUNTER": "#AAD372", "ROGUE": "#FFF468",
           "PRIEST": "#FFFFFF", "SHAMAN": "#0070DD", "MAGE": "#3FC7EB", "WARLOCK": "#8788EE",
           "DRUID": "#FF7C0A", "DEATHKNIGHT": "#C41E3A", "MONK": "#00FF98", "DEMONHUNTER": "#A330C9",
           "EVOKER": "#33937F", "MORE": "#9F8CFF"}
 e = html.escape
-edges = sorted({t["edge"] for t in data["themes"].values()})
+EDGE = {"Shroud": "Smoke", "Halo": "Glow", "Seep": "Soak", "Hoar": "Rime", "Pelt": "Fur"}  # (the page's names)
+edges = sorted({EDGE.get(t["edge"], t["edge"]) for t in data["themes"].values()})
 
+PICS = []  # (each card's four: Forever now, before; retail now, before)
 sections = []
 shown = set()
 for c in data["classes"]:
@@ -24,17 +23,17 @@ for c in data["classes"]:
         t = data["themes"][s["key"]]
         again = s["key"] in shown
         shown.add(s["key"])
-        fx = ", ".join(t["fx"] + ([t["drip"]] if t["drip"] else [])) or "none"
-        tag = '<span class="tag">retail</span>' if s["retail"] or c["retail"] else ""
-        old = before.get(s["key"], t)
-        changed = old["img"] != t["img"]
-        swap = (f'<button type="button" class="swap" aria-pressed="false" data-old="{old["img"]}">Show before ({e(old["edge"])})</button>'
-                if changed else "")
-        cards.append(f'''<figure class="card{' changed' if changed else ''}" data-edge="{e(t["edge"])}" id="{e(s["key"])}{'-2' if again else ''}">
-  <button type="button" class="shot" aria-label="Enlarge {e(t["name"])}"><img loading="lazy" src="{t["img"]}" alt="{e(t["name"])} at full low health" width="960" height="540"></button>
+        fx = ", ".join({"Mote": "motes", "Star": "stars", "Bolt2": "lightning", "Bolt": "lightning", "Gas": "haze"}.get(f, f)
+                       for f in t["fx"]) or "none"
+        tag = '<span class="tag">retail</span>' if s["retail"] else ""
+        i = len(PICS)
+        pics = t["pics"] if not s["retail"] else {"forever": t["pics"]["retail"], "retail": t["pics"]["retail"]}
+        PICS.append([pics["forever"]["now"], pics["forever"]["before"], pics["retail"]["now"], pics["retail"]["before"]])
+        cards.append(f'''<figure class="card" data-edge="{e(EDGE.get(t["edge"], t["edge"]))}" id="{e(s["key"])}{'-2' if again else ''}" data-i="{i}">
+  <button type="button" class="shot" aria-label="Enlarge {e(t["name"])}"><img src="{pics["forever"]["now"]}" alt="{e(t["name"])} at low health" width="800" height="450"></button>
   <figcaption><div class="row"><b>{e(t["name"])}</b>{tag}</div>
   <div class="spec">{e(s["spec"])}</div>
-  <dl><dt>Edge</dt><dd>{e(t["edge"])}</dd><dt>Sprites</dt><dd>{e(fx)}</dd><dt>Key</dt><dd><code>{e(s["key"])}</code></dd></dl>{swap}</figcaption>
+  <dl><dt>Edge</dt><dd>{e(EDGE.get(t["edge"], t["edge"]))}</dd><dt>Moving</dt><dd>{e(fx)}</dd></dl></figcaption>
 </figure>''')
     sections.append(f'''<section class="cls" style="--cls:{COLORS[c["token"]]}">
   <h2><i></i>{e(c["name"])}</h2>
@@ -75,10 +74,6 @@ figcaption {{ padding:12px 14px 14px; display:flex; flex-direction:column; gap:4
 .row {{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }}
 .row b {{ font-size:17px; }}
 .tag {{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 6px; }}
-.swap {{ align-self:flex-start; margin-top:8px; font:13px var(--body); padding:4px 10px; border-radius:6px; border:1px solid var(--line); background:transparent; color:var(--fg); cursor:pointer; }}
-.swap[aria-pressed="true"] {{ background:var(--fg); color:var(--bg); }}
-.swap:focus-visible {{ outline:2px solid var(--accent); outline-offset:2px; }}
-.changed .row b::after {{ content:"changed"; margin-left:8px; font:600 11px var(--body); letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }}
 .spec {{ color:var(--muted); font-size:14px; }}
 dl {{ display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:6px 0 0; font-size:13px; }}
 dt {{ color:var(--muted); }} dd {{ margin:0; min-width:0; }}
@@ -94,9 +89,8 @@ dialog p {{ color:#fff; text-align:center; margin:8px 0 0; font:600 18px var(--d
 <header>
   <div class="eyebrow">Cinematic · Visions</div>
   <h1>Vitals Vision themes</h1>
-  <p>Every low-health theme, drawn from the addon's own textures and colors at the page's default settings, at full low health, just after a hit. These are stills: in the game the glow throbs with the heartbeat, and a hit flashes the edges. Every theme has a soft haze of gas drifting over its edges, in its own color. The only other sprites are lightning (Storm, Windfury), twinkling stars and rising motes.</p>
-  <p>Each theme is shown under every spec that uses it. Click a still to see it larger.</p>
-  <p><b>New:</b> game effects. Six themes (More themes, at the bottom: Cosmic void, Hellfire, Radiance, Frostbite, Fel flames, Spellfire) are each one of the game's own full-screen effects, its layers moving, closing in from past the edges as you weaken. Five class themes have one too: Frost mage (Frost), Fire mage (Ember glow), Demonology (Fel flames), Retribution (Yellow rays, faint) and Frost Death Knight (Cyan glow). Retail only: Classic hasn't their files. Drawn here from screenshots of the game's textures.</p>
+  <p>Every low-health theme at low health, drawn from the addon's own art and colors as the game layers them, between two heartbeats. In game the edges throb and a hit flashes them.</p>
+  <div class="filter" role="group" aria-label="Game version and time"><button type="button" class="chip" data-client="0" aria-pressed="true">Forever</button><button type="button" class="chip" data-client="2" aria-pressed="false">Retail</button><button type="button" class="chip" id="old" aria-pressed="false">Show before</button></div>
   <div class="filter" role="group" aria-label="Filter by edge material"><span>Edge material</span>{chips}</div>
 </header>
 {"".join(sections)}
@@ -113,19 +107,19 @@ document.querySelectorAll(".shot").forEach(b => b.addEventListener("click", () =
   big.showModal();
 }}));
 big.addEventListener("click", () => big.close());
-document.querySelectorAll(".swap").forEach(b => {{
-  const img = b.closest(".card").querySelector("img"), now = img.src, label = b.textContent;
-  b.addEventListener("click", () => {{
-    const on = b.getAttribute("aria-pressed") !== "true";
-    b.setAttribute("aria-pressed", on);
-    img.src = on ? b.dataset.old : now;
-    b.textContent = on ? "Show new" : label;
-  }});
-}});
+const PICS = {json.dumps(PICS, separators=(",", ":"))};
+let client = 0, old = 0;
+function paint() {{
+  document.querySelectorAll(".card").forEach(c => c.querySelector("img").src = PICS[c.dataset.i][client + old] || PICS[c.dataset.i][client]);
+  document.querySelectorAll("[data-client]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.client === client));
+  document.getElementById("old").setAttribute("aria-pressed", !!old);
+}}
+document.querySelectorAll("[data-client]").forEach(x => x.addEventListener("click", () => {{ client = +x.dataset.client; paint(); }}));
+document.getElementById("old").addEventListener("click", () => {{ old = old ? 0 : 1; paint(); }});
 let picked = null;
-document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {{
+document.querySelectorAll(".chip[data-edge]").forEach(c => c.addEventListener("click", () => {{
   picked = picked === c.dataset.edge ? null : c.dataset.edge;
-  document.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.edge === picked));
+  document.querySelectorAll(".chip[data-edge]").forEach(x => x.setAttribute("aria-pressed", x.dataset.edge === picked));
   document.querySelectorAll(".cls").forEach(sec => {{
     let any = false;
     sec.querySelectorAll(".card").forEach(card => {{ card.hidden = picked && card.dataset.edge !== picked; any ||= !card.hidden; }});

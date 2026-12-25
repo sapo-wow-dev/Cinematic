@@ -7,22 +7,23 @@
 -- shows. A veil blended over the world, not multiplied: a multiplying layer
 -- ignores its alpha, and blending toward grey takes colour out, the closest
 -- an addon gets to grayscale.
--- The Vision tab's Mana tab is its switch (off to start); the Style tab's
--- Mana tab its look. Both pages build their rows from here (LowHealth.lua's
--- panels call ns.ManaVisionRows and ns.ManaVisionStyleRows).
+-- Vitals Vision's Mana row is its switch (off to start); the Style tab's
+-- Mana tab its look. The page is LowHealth.lua's (its
+-- Style page builds this one's rows from ns.ManaVisionStyleRows).
 
 local _, ns = ...
--- (The Vision tab's Mana tab under the Vision's, and the Style tab's Mana tab
+-- (Its Mana row's switch under the Vision's, and the Style tab's Mana tab
 -- (LowHealth.lua's ns.VITALS_TABS.mana) under it, whichever parts load: the
 -- switch tree's shape the same. Data only. Audit 2026-11-25)
 ns.VITALS_MANA_TAB = "tabOn:VitalsVision:mana"
 ns.SetPageMaster({ ns.VITALS_MANA_TAB }, "lowHealth")
+ns.SetPageMaster({ "lowManaVisionStart", "lowManaVisionFull", "lowManaVisionCalm" }, ns.VITALS_MANA_TAB)
 if ns.VITALS_TABS and ns.VITALS_TABS.mana then ns.SetPageMaster({ ns.VITALS_TABS.mana }, ns.VITALS_MANA_TAB) end
 ns.Module("visions", function() -- (only with Visions loaded, Modules.lua)
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
-local TAB = ns.VITALS_MANA_TAB -- the Vision tab's Mana tab: low mana at all (off to start)
+local TAB = ns.VITALS_MANA_TAB -- its row's switch: low mana at all (off to start)
 DEFAULTS[TAB] = false
 -- (Its master and the Style tab's Mana tab's: above ns.Module. Audit 2026-11-25)
 DEFAULTS.lowManaAlways = true         -- its Show in row's Always (the rest: ROW_KEY's ticks and rule)
@@ -147,7 +148,7 @@ local function Paint(d, calm, w, h)
 	p.colors, p.strength, p.edgeAlpha, p.reach, p.width, p.height = colors, strength, edgeAlpha, reach, width, height
 	d.painted = p
 end
--- (Vitals Vision page's preview, LowHealth.lua's ns.MakeVitalsVisionPreview:
+-- (The Vitals Vision page's picture, LowHealth.lua's ns.CreateVitalsVisionPanel:
 -- its own drawer, painted by the same Paint.)
 ns.ManaVisionParts = { New = NewDrawer, Paint = Paint }
 
@@ -362,71 +363,6 @@ events:SetScript("OnEvent", ns.Profiled("Mana Vision events", function(_, event,
 	-- (A form or spec giving mana, a new zone: its checks on or off at once.)
 	if event ~= "UNIT_POWER_UPDATE" and driver then ns.WakeFeatureLoop(driver) end
 end))
-
--- The Vision tab's Mana tab: where it shows, from how low, and a test.
--- (LowHealth.lua's CreateVitalsVisionPanel, inside the tab's section.)
--- (preview: the page's, ns.MakeVitalsVisionPreview's: its rows watched on the Mana tab.)
-function ns.ManaVisionRows(kit, content, stack, Changed, preview)
-	local function Apply()
-		Changed()
-		ns.RefreshManaVision()
-	end
-	local header = stack:Header(content, L["Show in"])
-	local lastRow = ns.ShowTable(content, header, {
-		opts = { anyFight = true }, underHeader = true,
-		{ key = ROW_KEY, label = L["Low mana"], alwaysKey = "lowManaAlways",
-			alwaysOn = function() return ns.GetDB().lowManaAlways end,
-			setAlways = function(value) ns.GetDB().lowManaAlways = value Apply() end,
-			alwaysTip = L["Shows everywhere, so the other columns don't change anything."],
-			apply = Apply },
-	}, L["Low mana"])
-	stack:Continue(lastRow, "label")
-
-	stack:Header(content, L["Low mana"])
-	local line = stack:Add(kit.BoxLine(content), "label")
-	line:Box(L["Starts"], "lowManaVisionStart", 10, 100, 5, "%d%%", 100,
-		L["The screen starts to drain when your mana drops below this."], Apply)
-	line:Box(L["Full"], "lowManaVisionFull", 0, 90, 5, "%d%%", 100,
-		L["The screen is fully drained when your mana drops to this. Keep it below Starts."], Apply)
-	local calm = stack:Add(kit.BoxLine(content), "label")
-	calm:Box(L["Strength out of combat"], "lowManaVisionCalm", 0, 100, 5, "%d%%", 100,
-		L["How strong it is out of a fight."], Apply)
-	if preview then
-		preview:Watch(line, "mstart", "mana")
-		preview:Watch(calm, "mcalm", "mana")
-	end
-
-	-- Test: on the screen, your mana falling to nothing; Stop with the
-	-- seconds left meanwhile.
-	local holder = CreateFrame("Frame", nil, content)
-	holder:SetSize(420, 26)
-	local button = ns.PanelButton(holder)
-	button:SetSize(90, 22)
-	button:SetPoint("LEFT", 2, 0)
-	button:SetText(L["Test"])
-	kit.Tooltip(button, L["Shows your mana running out on the screen."])
-	button:SetScript("OnClick", function()
-		if ns.ManaVisionTestLeft() then ns.StopManaVisionTest() else ns.TestManaVision() end
-	end)
-	local wait = 0
-	ns.SetOnUpdate(button, function(self, elapsed)
-		wait = wait - elapsed
-		if wait > 0 then return end
-		wait = 0.2
-		local left = ns.ManaVisionTestLeft()
-		self:SetText(left and L["Stop (%d)"]:format(math.ceil(left)) or L["Test"])
-	end)
-	button.pageSwitch = false -- (works with the switches off too)
-	-- (A character without mana: said so beside it.)
-	local note = kit.Label(holder, "GameFontDisableSmall", "")
-	note:SetPoint("LEFT", button, "RIGHT", 12, 0)
-	kit.AddControl({ debugName = "mana note", owner = content, Refresh = function()
-		note:SetText(db and not HasMana() and L["This character doesn't use mana, so nothing shows."] or "")
-	end })
-	stack:Add(holder, "label")
-	ns.manaVisionTestButton = button
-	return button
-end
 
 -- The Style tab's Mana tab: the look, and a preview of it draining.
 -- rows: the page's ns.StyleRows. (LowHealth.lua's CreateVitalsStylePanel.)

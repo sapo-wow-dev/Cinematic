@@ -664,6 +664,7 @@ Dev\HiddenAlphaTest.lua
 Dev\DrunkCamTest.lua
 Dev\ManaVisionTest.lua
 Dev\VitalsFlashTest.lua
+Dev\VitalsRedrawTest.lua
 Dev\RangeHintTest.lua
 Dev\StyleStudioTest.lua
 Dev\LootSpotTest.lua

@@ -98,8 +98,9 @@ ns.WIND_GUIDE_STYLES = {
 	-- Paladin: just motes of light, golden.
 	holylight = PALADIN, holyshield = PALADIN, judgement = PALADIN,
 
-	-- Hunter: simple wisps (Beast Mastery shares Feral's key).
+	-- Hunter: simple wisps.
 	claws = { name = "Wisps", parts = { Wisps({ { 0.95, 0.9, 0.75 }, { 0.85, 0.92, 0.8 } }) } },
+	prowl = { name = "Wisps", parts = { Wisps({ { 0.95, 0.9, 0.75 }, { 0.85, 0.92, 0.8 } }) } }, -- (Feral)
 	lonewolf = { name = "Wisps", parts = { Wisps(PALE, 0.6) } },
 	thorns = { name = "Wisps", parts = { Wisps({ { 0.85, 0.95, 0.8 }, { 0.9, 0.95, 0.9 } }) } },
 
@@ -185,7 +186,7 @@ ns.WIND_GUIDE_COLORS = {
 	blood = { { 1, 0.3, 0.25 } }, wounds = { { 1, 0.85, 0.6 } }, rage = { { 1, 0.4, 0.2 } },
 	shield = { { 0.85, 0.9, 1 } },
 	holylight = { { 1, 0.88, 0.5 } }, holyshield = { { 1, 0.8, 0.4 } }, judgement = { { 1, 0.7, 0.3 } },
-	claws = { { 1, 0.85, 0.55 } }, lonewolf = { { 0.8, 0.88, 1 } }, thorns = { { 0.6, 0.9, 0.4 } },
+	claws = { { 1, 0.85, 0.55 } }, prowl = { { 1, 0.85, 0.55 } }, lonewolf = { { 0.8, 0.88, 1 } }, thorns = { { 0.6, 0.9, 0.4 } },
 	poison = { { 0.45, 1, 0.3 } }, bruise = { { 1, 0.55, 0.3 } }, outlaw = { { 0.5, 0.9, 1 } },
 	shadow = { { 0.6, 0.45, 0.85 } },
 	ward = { { 1, 0.95, 0.75 } }, feathers = { { 1, 1, 0.9 } }, void = { { 0.65, 0.3, 1 } },

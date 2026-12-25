@@ -12,7 +12,7 @@ local function Same(a, b) return math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) +
 for _, class in ipairs(ns.LOW_HEALTH_MENU) do
 	local mine = {}
 	for _, spec in ipairs(class[3]) do
-		local color = ns.TeleportThemeColor(spec[2], class[1])
+		local color = ns.TeleportThemeColor(spec[2])
 		seen = seen + 1
 		Check(math.max(color[1], color[2], color[3]) >= 0.6, ("%s %s is too dim"):format(spec[1], class[2]))
 		if spec[1] ~= "No talents yet" then
@@ -24,16 +24,22 @@ for _, class in ipairs(ns.LOW_HEALTH_MENU) do
 	end
 end
 Check(seen > 25, "the class menu wasn't read")
-Check(not Same(ns.TeleportThemeColor("claws", "DRUID"), ns.TeleportThemeColor("claws", "HUNTER")), "Feral has Beast Mastery's")
-Check(ns.TeleportThemeColor("fel", "WARLOCK") == ns.LOW_HEALTH_THEME.fel.glow, "Demonology left its fel green")
-Check(ns.LOW_HEALTH_THEME.claws.glow[1] == 0.5, "Vitals Vision's own Claws changed")
+-- (Every portal as it was before Vitals Vision's themes were redrawn, 2026-12-24: compared with that code for every
+-- spec on both clients, and the redrawn themes' own pinned here. { new color, old color }, nil: the glow is the color.)
+for key, was in pairs({
+	prowl = { { 1, 0.55, 0.1 }, { 0.5, 0.05, 0.05 } }, claws = { { 0.95, 0.15, 0.1 }, { 0.5, 0.05, 0.05 } },
+	storm = { { 0.3, 0.45, 1 }, { 0.7, 0.8, 1 } }, void = { false, { 0.6, 0.2, 1 } }, frost = { false, { 0.7, 0.9, 1 } },
+	eclipse = { false, { 0.78, 0.75, 1 } }, mist = { false, { 0.6, 1, 0.8 } }, bear = { false, { 0.9, 0.3, 0.2 } },
+}) do
+	if was[1] then Check(Same(ns.TeleportThemeColor(key), was[1]), key .. "'s portal changed") end
+	Check(Same(ns.TeleportThemeColor(key, true), was[2]), key .. "'s old portal changed")
+end
 local was = ns.LOW_HEALTH_THEME.claws
 ns.LOW_HEALTH_THEME.claws = { key = "claws", edited = true, glow = { 0.2, 0.3, 0.9 } }
-Check(Same(ns.TeleportThemeColor("claws", "DRUID"), { 0.2, 0.3, 0.9 }), "a theme the player changed lost its glow")
+Check(Same(ns.TeleportThemeColor("claws"), { 0.2, 0.3, 0.9 }), "a theme the player changed lost its glow")
 ns.LOW_HEALTH_THEME.claws = was
-Check(ns.TeleportThemeColor("gone", "MAGE")[3] == 1, "no theme: no color")
+Check(ns.TeleportThemeColor("gone")[3] == 1, "no theme: no color")
 -- A player from before, with the portal on: the colors they had, till one's picked. Others: the new.
-Check(ns.TeleportThemeColor("claws", "DRUID", true) == ns.LOW_HEALTH_THEME.claws.glow, "the old color isn't the old one")
 local function Kept(t, base)
 	ns.TeleportKeepColors(t, base)
 	return t.teleportVisionOldColors

@@ -212,7 +212,7 @@ local function RunClient(client)
 	-- The pages, built. (Made on first open since 2026-12-03, Options.lua's
 	-- lazyPages: not at login, and the stand-in's OpenOptions doesn't make
 	-- them, so made here as opening them in game does.)
-	Check("Vitals pages not made at login", ns.manaVisionTestButton == nil and ns.manaVisionPreview == nil)
+	Check("Vitals pages not made at login", ns.VitalsVisionPageTest == nil and ns.manaVisionPreview == nil)
 	local vitalsPages = {}
 	for _, name in ipairs({ "Vitals Vision", "Vitals Style" }) do
 		vitalsPages[#vitalsPages + 1] = { canvas = ns.settingsCanvases and ns.settingsCanvases[name] }
@@ -220,15 +220,15 @@ local function RunClient(client)
 	ns.MakeLazyPages("manavision test", vitalsPages)
 	local okV, errV = pcall(ns.OpenOptions, "Vitals Vision")
 	Check("Vitals Vision page builds", okV, errV)
-	Check("its Mana tab's Test button made", ns.manaVisionTestButton ~= nil)
+	Check("its Mana row's switch made", ns.VitalsVisionPageTest and ns.VitalsVisionPageTest.Control(TAB) ~= nil)
 	local okS, errS = pcall(ns.OpenOptions, "Vitals Style")
 	Check("Vitals Style page builds", okS, errS)
 	Check("its Mana tab's preview made", ns.manaVisionPreview ~= nil)
 	local tabs = 0
 	for _, each in ipairs(ns.tabContainers or {}) do
-		if each.key == TAB or each.key == ns.VITALS_HEALTH_TAB or each.key == ns.VITALS_TABS.mana then tabs = tabs + 1 end
+		if each.key == ns.VITALS_TABS.mana then tabs = tabs + 1 end
 	end
-	Check("Health, Mana and Style's Mana are tab containers", tabs == 3, tabs)
+	Check("Style's Mana is a tab container", tabs == 1, tabs)
 
 	-- The page's test: shown with the tab off too, then gone.
 	db[TAB] = false

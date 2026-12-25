@@ -282,7 +282,7 @@ local function RunClient(client)
 	Check("reload on land: no timer", not State().timer)
 
 	-- The pages, built as opening them in game does.
-	Check("Vitals pages not made at login", ns.breathVisionTestButton == nil and ns.breathVisionPreview == nil)
+	Check("Vitals pages not made at login", ns.VitalsVisionPageTest == nil and ns.breathVisionPreview == nil)
 	local vitalsPages = {}
 	for _, name in ipairs({ "Vitals Vision", "Vitals Style" }) do
 		vitalsPages[#vitalsPages + 1] = { canvas = ns.settingsCanvases and ns.settingsCanvases[name] }
@@ -290,15 +290,15 @@ local function RunClient(client)
 	ns.MakeLazyPages("breathvision test", vitalsPages)
 	local okV, errV = pcall(ns.OpenOptions, "Vitals Vision")
 	Check("Vitals Vision page builds", okV, errV)
-	Check("its Breath tab's Test button made", ns.breathVisionTestButton ~= nil)
+	Check("its Breath row's switch made", ns.VitalsVisionPageTest and ns.VitalsVisionPageTest.Control(TAB) ~= nil)
 	local okS, errS = pcall(ns.OpenOptions, "Vitals Style")
 	Check("Vitals Style page builds", okS, errS)
 	Check("its Breath tab's preview made", ns.breathVisionPreview ~= nil)
 	local tabs = 0
 	for _, each in ipairs(ns.tabContainers or {}) do
-		if each.key == TAB or each.key == ns.VITALS_TABS.breath then tabs = tabs + 1 end
+		if each.key == ns.VITALS_TABS.breath then tabs = tabs + 1 end
 	end
-	Check("Breath and Style's Breath are tab containers", tabs == 2, tabs)
+	Check("Style's Breath is a tab container", tabs == 1, tabs)
 
 	-- The page's test: shown with the tab off too, then gone.
 	db[TAB] = false

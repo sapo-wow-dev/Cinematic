@@ -112,7 +112,7 @@ ns.TestKit.Define({
 		return "mana test stopped, settings closed"
 	end,
 	steps = {
-		{ key = "pages", title = "the Health and Mana tabs, and Style's Mana tab", run = function(r)
+		{ key = "pages", title = "Style's Mana tab", run = function(r)
 			if not ns.ManaVisionState then
 				r:Fail("Visions isn't loaded (left out on the Profiles page?): nothing to test")
 				return
@@ -120,19 +120,6 @@ ns.TestKit.Define({
 			r:Set("lowHealth", true)
 			r:Set("tabOn:VitalsVision:health", true)
 			r:Set(Tab(), true)
-			if not r:Proven("manavision run 1 (q422e, Forever): Vision tab's Health and Mana tabs, Test button clear, greyed off, shots") then
-				r:Set(Tab(), false)
-				Open(r, "Vitals Vision")
-				local button = ns.manaVisionTestButton
-				local section = ShowSection(r, button)
-				r:Verdict(section ~= nil, "the Test button is on a tab of its own")
-				CheckClear(r, "Mana tab's Test button", button, "Vitals Vision")
-				r:Shot("Vitals Vision, Mana tab off (greyed)", { behind = SettingsPanel })
-				r:Set(Tab(), true)
-				if ns.RefreshOptions then ns.RefreshOptions() end
-				r:Sleep(0.4)
-				r:Shot("Vitals Vision, Mana tab on", { behind = SettingsPanel })
-			end
 			Open(r, "Vitals Style")
 			local preview = ns.manaVisionPreview
 			ShowSection(r, preview)
@@ -287,16 +274,10 @@ ns.TestKit.Define({
 			local back = BreathFrame()
 			r:Verdict(not back or back:GetAlpha() > 0.95, "the bar's alpha put back")
 		end },
-		{ key = "breathpages", title = "Breath Vision: the Breath tabs", run = function(r)
+		{ key = "breathpages", title = "Breath Vision: Style's Breath tab", run = function(r)
 			if not ns.BreathVisionState then r:Fail("Breath Vision isn't loaded (a game restart: a new file)") return end
 			r:Set("lowHealth", true)
 			r:Set(BREATH_TAB, true)
-			Open(r, "Vitals Vision")
-			local button = ns.breathVisionTestButton
-			local section = ShowSection(r, button)
-			r:Verdict(section ~= nil, "the Breath Test button is on a tab of its own")
-			CheckClear(r, "Breath tab's Test button", button, "Vitals Vision")
-			r:Shot("Vitals Vision, Breath tab", { behind = SettingsPanel })
 			Open(r, "Vitals Style")
 			local preview = ns.breathVisionPreview
 			ShowSection(r, preview)

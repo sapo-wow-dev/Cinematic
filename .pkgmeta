@@ -45,6 +45,7 @@ ignore:
   - Textures/LowHealth/CrackGlow.tga
   - Textures/LowHealth/Flame.tga
   - Textures/LowHealth/FlameGlow.tga
+  - Textures/LowHealth/Leaves.tga
   - Textures/LowHealth/Runes.tga
   - Textures/LowHealth/RunesGlow.tga
   - Textures/LowHealth/Scales.tga
@@ -53,3 +54,5 @@ ignore:
   - Textures/LowHealth/SunMoonGlow.tga
   - Textures/LowHealth/Vines.tga
   - Textures/LowHealth/VinesGlow.tga
+  - Textures/LowHealth/Wind.tga
+  - Textures/LowHealth/WindGlow.tga

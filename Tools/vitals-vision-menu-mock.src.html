@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Vitals Vision menu mock</title>
+<meta name="claude:search" content="A clickable mock of one settings page in a game options window: a live picture on top, four rows that open, and a More fold. Dark, gold lettering.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree div{height:22px;line-height:22px;color:#ffd100;white-space:nowrap}
+.tree .w{color:#fff}.l0{padding-left:14px}.l1{padding-left:26px}.l2{padding-left:38px}.l3{padding-left:52px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000);color:#fff}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;overflow-y:auto;overflow-x:hidden;padding:0 0 20px 8px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 14px 0}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}.sp{flex:1}
+.q{width:16px;height:16px;border-radius:50%;background:#444;color:#ddd;font-size:11px;display:grid;place-items:center}
+.sw{width:36px;height:18px;border-radius:9px;background:#333336;border:1px solid #55555a;position:relative;flex:none;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.pic{width:560px;height:190px;border-radius:14px;overflow:hidden;position:relative;background:#161a1d;border:1px solid #ffffff12;margin-bottom:14px}
+.pic canvas{display:block;width:560px;height:190px}
+.eye{position:absolute;right:12px;top:10px;width:30px;height:26px;border:0;background:none;cursor:pointer;padding:0}
+.eye svg{width:26px;height:22px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px;position:relative;gap:12px}
+.row+.row:before,.sub+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.row .n{white-space:nowrap}.row .v{flex:1;text-align:right;color:#808084;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffd10012}
+.ch{color:#ffd100;width:12px;text-align:center;flex:none}
+.sub{margin:0 0 4px 0;padding:0 0 4px 22px;background:#0000002e;border-radius:0 0 8px 8px}
+.sub .n{width:150px;color:#ddd}
+.sl{width:236px;height:18px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:7px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:2px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.val{color:#ffd100;font-size:12px}
+.off{opacity:.4}
+select{background:#101011;border:1px solid #4a4230;border-radius:6px;color:#fff;font:inherit;padding:4px 8px;width:236px}
+.swatch{width:20px;height:20px;border-radius:4px;border:1px solid #aaa;padding:0;background:none}
+.x{color:#ffd100;background:none;border:0;font:inherit;cursor:pointer;width:22px}
+.ceye{background:none;border:0;padding:0;height:18px;opacity:0;cursor:pointer}.row:hover .ceye,.ceye:focus-visible{opacity:1}
+.add{background:none;border:0;color:#77777c;font:inherit;font-size:12px;padding:0}
+.more{color:#ffd100;background:none;border:0;font:inherit;padding:10px 4px 6px;cursor:pointer;display:block}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible,select:focus-visible{outline:2px solid #ffd100}
+.hp{position:absolute;left:14px;bottom:12px;display:flex;align-items:center;gap:8px;font-size:11px;color:#ddd;text-shadow:0 1px 2px #000}
+.hp span{width:120px;height:6px;border-radius:3px;background:#0009;overflow:hidden}.hp i{display:block;height:100%;border-radius:3px}
+.note{color:#77777c;font-size:12px}
+@media(max-width:940px){.win{zoom:.72}}
+</style></head><body>
+<div class="bar"><button data-view="new">New install</button><button data-view="theme">Theme open</button><button data-view="mana">Mana on</button><button data-view="breath">Under water</button><button data-view="more">More open</button><button data-view="off">Page off</button></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="l0">Cinematic</div><div class="l1 w">Interface</div><div class="l1 w">Camera</div><div class="l1 w">Atmosphere</div><div class="l1">Visions</div><div class="l2">Combat</div>/*TREE*/<div class="l2 w">World</div><div class="l2 w">Moments</div><div class="l2 w">Wind Guide</div><div class="l1 w">Help &amp; Community</div></div>
+<div class="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> Combat <i>&gt;</i> <b>Vitals Vision</b><span class="q">?</span><button class="sw" data-k="page" aria-label="Enable Page"></button></div>
+<div class="pic"><canvas id="cv" width="1120" height="380"></canvas><button class="eye" id="eye" aria-label="Play"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle id="pupil" cx="13" cy="11" r="4" fill="#ffd100"/></svg></button><div class="hp"><span><i id="hpi"></i></span><b id="hpt" style="font-weight:400"></b></div></div>
+<div id="body"></div></div><div class="close">Close</div></div>
+<script>
+{
+const ART=/*ART*/{},THEMES=/*THEMES*/{},MENU=/*MENU*/[];
+const BASE={page:true,theme:"auto",strength:50,reach:50,beat:true,flash:true,sound:"Auto: Berserk",
+ health:true,hStart:75,hFull:15,
+ mana:false,mStart:30,mFull:5,mLook:"Cold",mStr:70,
+ breath:true,bStart:70,bFull:10,bLook:"Deep",bStr:80,bHide:false,
+ hCalm:60,mCalm:60,bCalm:100,ramp:50,close:.1,lift:40,hit:8,add:20,
+ mEdge:true,mReach:25,bEdge:true,bReach:40,bWater:true,bPulse:true,game:true};
+const AUTO="prowl",REST={health:.2,mana:.1,breath:.2},still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+let S,open=null,open2=null,more=false,play=null;
+function view(v){S=structuredClone(BASE);open=open2=null;more=false;play=null;
+ if(v==="theme")open="theme";if(v==="mana"){S.mana=true;open="mana"}if(v==="breath")open="breath";if(v==="more"){more=true;open2="hits"}if(v==="off")S.page=false;
+ document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===v));draw();if(v==="more")document.querySelector(".main").scrollTop=400}
+const mode=()=>open==="mana"||open==="breath"?open:"health";
+const sw=(k,l)=>`<button class="sw ${S[k]?"on":""}" data-k="${k}" aria-label="${l}"></button>`;
+const line=(l,k)=>`<div class="row"><span class="n" style="width:auto">${l}</span><span class="sp"></span>${sw(k,l)}</div>`;
+const slide=(l,k,a,b,st,f=v=>v+"%")=>{const p=(S[k]-a)/(b-a)*100;return `<div class="row"><span class="n">${l}</span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${f(S[k])}</span></div>`};
+const pick=(l,k,list)=>`<div class="row"><span class="n">${l}</span><select id="${k}" aria-label="${l}">${list.map(c=>`<option ${c===S[k]?"selected":""}>${c}</option>`).join("")}</select></div>`;
+const themeName=()=>S.theme==="auto"?"Auto: "+THEMES[AUTO].name:THEMES[S.theme].name;
+const SUB={
+ theme:()=>`<div class="row"><span class="n">Theme</span><select id="theme" aria-label="Theme"><option value="auto">Auto: ${THEMES[AUTO].name}</option>${MENU.map(([c,l])=>`<optgroup label="${c}">${l.map(([sp,k])=>`<option value="${k}" ${S.theme===k?"selected":""}>${sp}: ${THEMES[k].name}</option>`).join("")}</optgroup>`).join("")}</select></div>`+slide("Strength","strength",0,100,5)+slide("Reach","reach",0,100,5)+line("Heartbeat","beat")+line("Flash on big hits","flash")+pick("Sound","sound",["Auto: Berserk","None"]),
+ health:()=>slide("Starts","hStart",10,100,5)+slide("Full","hFull",0,90,5),
+ mana:()=>slide("Starts","mStart",10,100,5)+slide("Full","mFull",0,90,5)+pick("Look","mLook",["Drained","Cold","Dusk"])+slide("Strength","mStr",10,100,5),
+ breath:()=>slide("Starts","bStart",10,100,5)+slide("Full","bFull",0,90,5)+pick("Look","bLook",["Deep","Cold","Murky"])+slide("Strength","bStr",10,100,5)+line("Hide the game's breath bar","bHide"),
+ calm:()=>slide("Health","hCalm",0,100,5)+slide("Mana","mCalm",0,100,5)+slide("Breath","bCalm",0,100,5),
+ speed:()=>slide("Ramp up","ramp",0,100,5)+slide("Close in over","close",0,1,.05,v=>v.toFixed(2)+"s")+slide("Lift speed","lift",5,200,5,v=>v+"% a second"),
+ hits:()=>slide("A big hit takes","hit",2,40,1)+slide("Or hits adding up to","add",5,60,1),
+ mEdges:()=>slide("Reach","mReach",10,50,1),
+ bEdges:()=>slide("Reach","bReach",10,50,1)+line("Moving water","bWater")+line("Pulse near the end","bPulse"),
+ show:()=>["Health","Mana","Breath"].map(n=>`<div class="row"><span class="n">${n}</span><span class="note">Always</span></div>`).join("")};
+function row(id,l,k,v,second){const o=(second?open2:open)===id;return `<div class="row go ${o?"open":""}" data-o="${id}" data-2="${second?1:""}"><span class="n">${l}</span><span class="v">${v||""}</span>${k?sw(k,l):""}<span class="ch">${o?"\u2212":"\u203a"}</span></div>${o?`<div class="sub">${SUB[id]()}</div>`:""}`}
+const $=i=>document.getElementById(i),range=(a,b)=>S[a]+"% to "+S[b]+"%";
+function draw(){document.querySelector(".crumb .sw").classList.toggle("on",S.page);$("body").className=S.page?"":"off";
+ $("body").innerHTML=`<div class="card">${row("theme","Theme",null,themeName())}${row("health","Health","health",S.health?range("hStart","hFull"):"")}${row("mana","Mana","mana",S.mana?range("mStart","mFull"):"")}${row("breath","Breath","breath",S.breath?range("bStart","bFull"):"")}</div><button class="more" data-m="1">${more?"\u2212":"+"} More</button>${more?`<div class="card">${row("show","Show in",null,"Always",1)}${row("calm","Strength out of combat",null,"",1)}${row("speed","How fast",null,"",1)}${row("hits","Big hits",null,S.hit+"%",1)}${row("mEdges","Mana's dark edges","mEdge","",1)}${row("bEdges","Breath's dark edges","bEdge","",1)}${line("Replace game's low health flash setting","game")}<div class="row go"><span class="n">Edit theme</span><span class="v">${themeName()}</span><span class="ch">\u203a</span></div></div>`:""}`}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]"))return view(b.dataset.view);
+ if(c("#eye")){play=play?null:{at:performance.now(),last:1,flash:0};return}
+ if(b=c("[data-k]")){S[b.dataset.k]=!S[b.dataset.k];return draw()}
+ if(c("[data-m]")){more=!more;return draw()}
+ if(b=c("[data-o]")){const id=b.dataset.o;if(b.dataset[2])open2=open2===id?null:id;else{open=open===id?null:id;play=null}draw()}});
+document.addEventListener("change",e=>{const k=e.target.id;if(k in S){S[k]=e.target.value;draw()}});
+function put(k,v,a,b,st){S[k]=+Math.min(b,Math.max(a,Math.round(v/st)*st)).toFixed(2);
+ for(const [lo,hi] of [["hFull","hStart"],["mFull","mStart"],["bFull","bStart"]]){if(k===hi)S[lo]=Math.min(S[lo],S[hi]-5);if(k===lo)S[lo]=Math.min(S[lo],S[hi]-5)}draw()}
+let drag=null;
+function slideTo(e){const d=drag.d;put(d.s,+d.a+(d.b-d.a)*(e.clientX-drag.r.left)/drag.r.width,+d.a,+d.b,+d.st)}
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k=s.dataset;put(k.s,S[k.s]+d*k.st,+k.a,+k.b,+k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+/* The picture: LowHealth.lua's Apply, its layers in its order, with our own textures (Blizzard's left out: Forever has nearly none) */
+const W=560,H=190,img={},tints=new Map,ctx=$("cv").getContext("2d"),clamp=v=>Math.min(1,Math.max(0,v)),rgb=(c,k=1)=>`rgb(${c.map(v=>Math.round(clamp(v*k)*255)).join()})`;
+function tint(n,c){const k=n+c.map(v=>v.toFixed(3));if(tints.has(k))return tints.get(k);if(tints.size>80)tints.clear();const i=img[n],o=document.createElement("canvas");o.width=i.width;o.height=i.height;const x=o.getContext("2d",{willReadFrequently:true});x.drawImage(i,0,0);const d=x.getImageData(0,0,o.width,o.height);for(let p=0;p<d.data.length;p+=4){d.data[p]*=c[0];d.data[p+1]*=c[1];d.data[p+2]*=c[2]}x.putImageData(d,0,0);tints.set(k,o);return o}
+function lay(t,sx,sy,a,add,rot){ctx.save();ctx.globalAlpha=clamp(a);if(add)ctx.globalCompositeOperation="lighter";ctx.translate(W/2,H/2);if(rot!=null)ctx.rotate(rot);ctx.drawImage(t,-sx/2,-sy/2,sx,sy);ctx.restore()}
+function edges(reach,a,c){for(const [x0,y0,x1,y1] of [[0,0,W*reach,0],[W,0,W-W*reach,0],[0,0,0,H*reach],[0,H,0,H-H*reach]]){const q=ctx.createLinearGradient(x0,y0,x1,y1),s=c.map(v=>Math.round(clamp(v)*255));q.addColorStop(0,`rgba(${s},${a})`);q.addColorStop(.55,`rgba(${s},${a*.35})`);q.addColorStop(1,`rgba(${s},0)`);ctx.fillStyle=q;ctx.fillRect(0,0,W,H)}}
+function scene(){const g=ctx.createLinearGradient(0,0,0,H*.66);g.addColorStop(0,"#6b8cad");g.addColorStop(1,"#8d9a9c");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle="#59706f";ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W;x+=8)ctx.lineTo(x,H*(.6-.05*Math.sin(x/90)-.02*Math.sin(x/31+1)));ctx.lineTo(W,H);ctx.fill();ctx.fillStyle="#4c5433";ctx.fillRect(0,H*.66,W,H);
+ ctx.fillStyle="#1c1c1c";ctx.beginPath();ctx.ellipse(W/2,H*.7,10,26,0,0,7);ctx.arc(W/2,H*.7-31,7.5,0,7);ctx.fill()}
+const level=(v,a,b,r)=>clamp((a/100-v)/Math.max(.01,(a-b)/100))**(1+3*r);
+const twice=v=>v/50; /* Strength and Reach: half as set, up to double */
+function frame(now){
+ const m=mode();let v=REST[m],t=0;
+ if(play){t=(now-play.at)/1000;if(t>10)play=null;else{const q=Math.min(1,t/8);v=m==="health"?1-.9*Math.min(1,Math.ceil(q*8)/8):1-.95*q;if(m==="health"&&play.last-v>=S.hit/100-1e-6&&S.flash)play.flash=now;play.last=v;v=Math.max(v,0)}}
+ $("pupil").setAttribute("cx",play&&!still?13+3*Math.sin(now/300):13);
+ $("hpi").style.cssText=`width:${v*100}%;background:${m==="health"?(v<.35?"#d23a2a":"#4fae4a"):m==="mana"?"#3f7fe0":"#5fb8d8"}`;
+ $("hpt").textContent=({health:"Health",mana:"Mana",breath:"Breath"})[m]+" "+Math.round(v*100)+"%";
+ ctx.setTransform(2,0,0,2,0,0);scene();
+ if(S.page&&m==="health"&&S.health){
+  const T=THEMES[S.theme==="auto"?AUTO:S.theme],L=T.look,str=twice(S.strength),rch=twice(S.reach);let k=level(v,S.hStart,S.hFull,S.ramp/100);k=k*k*(3-2*k);
+  const beat=play&&S.beat&&!still?Math.max(0,Math.sin(now/1000*2*Math.PI*(60+80*k)/60)):0,fl=play&&play.flash?clamp(1-(now-play.flash)/600):0;
+  if(k>0){const a=Math.min(1,k*(.9+.2*beat*.5)*Math.min(str,1));
+   edges(Math.min(.5,L.reach*rch*(.4+.6*k)),clamp(L.dark*k*Math.min(1.15,str)+.35*fl),T.shadow.map((c,i)=>c*.6*(1-fl*.6)+T.flash[i]*fl*.6*.5));
+   for(const s of T.swirl){const h=.5*Math.hypot(W,H)*Math.max((1.15-(1.15-.37)*s.reach*k)/.36,1.02);lay(tint(s.tex,s.color),h*2,h*2,a*L.swirl*s.alpha,s.tex!=="Vortex",s.spin/60*6.283*(play&&!still?t:0)+1)}
+   const sc=Math.max(1,1.35+(1.2-.2*Math.min(1,L.art*rch)-1.35)*k-.03*beat);
+   if(T.body)lay(tint(T.edge,T.body),W*sc,H*sc,a*L.alpha);
+   lay(tint(T.edge+"Glow",T.glow),W*sc,H*sc,a*L.alpha*T.glowAlpha*(.8+.2*beat)+.35*fl,true);
+   if(T.heat){ctx.save();const h=H*.55*(T.heat.reach||1),o=tint("Heat2",T.heat.color),y=play&&!still?t*40%140:0;const c=document.createElement("canvas");c.width=W;c.height=h;const x=c.getContext("2d");for(let i=0;i<4;i++)for(let j=-1;j<3;j++)x.drawImage(o,i*140,j*140-y,140,140);const g=x.createLinearGradient(0,0,0,h);g.addColorStop(.2,"#0000");g.addColorStop(1,"#000");x.globalCompositeOperation="destination-in";x.fillStyle=g;x.fillRect(0,0,W,h);ctx.globalCompositeOperation="lighter";ctx.globalAlpha=clamp(a*L.alpha*T.heat.alpha);ctx.drawImage(c,0,H-h);ctx.restore()}}}
+ if(S.page&&m==="mana"&&S.mana){let k=level(v,S.mStart,S.mFull,0);const s=S.mStr/100,c={Drained:[[.42,.45,.52],[.03,.05,.1]],Cold:[[.2,.3,.52],[.01,.04,.14]],Dusk:[[.28,.24,.32],[.05,.02,.07]]}[S.mLook];
+  ctx.globalAlpha=k*s*.55;ctx.fillStyle=rgb(c[0]);ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;if(S.mEdge)edges(S.mReach/100,k*s*.95,c[1])}
+ if(S.page&&m==="breath"&&S.breath){let k=level(v,S.bStart,S.bFull,0);const s=S.bStr/100,c={Deep:[[.12,.34,.7],[0,.01,.04]],Cold:[[.16,.55,.66],[0,.03,.05]],Murky:[[.18,.34,.2],[.02,.03,.01]]}[S.bLook];
+  if(k>0){if(S.bWater){ctx.globalAlpha=1;lay(tint("Vortex",c[0]),W*2.1,W*2.1,s*.7*(.5+.5*k)*.8,false,play&&!still?t*.1:0)}
+   const g=play&&S.bPulse&&v<.2&&!still?Math.max(0,Math.sin(now/1000*2*Math.PI*1.6)):0;if(S.bEdge)edges(Math.min(.5,S.bReach/100*(.3+.7*k)*(1+.4*g)),s*(.5+.5*k),c[1]);if(S.bPulse&&v<.2){ctx.globalAlpha=.7*(1-v/.2)*.6;ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}}}
+ requestAnimationFrame(frame)}
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>requestAnimationFrame(frame));
+view(/^#v-(theme|mana|breath|more|off)$/.test(location.hash)?location.hash.slice(3):"new");
+}
+</script></body></html>

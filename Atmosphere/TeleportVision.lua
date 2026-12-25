@@ -104,24 +104,30 @@ local function Create()
 end
 
 -- Themes whose portal has a color of its own (the user, 2026-12-24): their glow is made for a dark screen
--- edge, so as a portal it was too dim, wrong for the spec, or another spec's. The rest: the theme's glow.
+-- edge, so as a portal it was too dim, wrong for the spec, or another spec's. The rest: PORTAL_GLOWS, else
+-- the theme's glow.
 local PORTAL_COLORS = {
 	blood = { 1, 0.1, 0.1 }, wounds = { 1, 0.1, 0.1 }, claws = { 0.95, 0.15, 0.1 }, bruise = { 0.85, 0.1, 0.22 },
 	shadow = { 0.5, 0.32, 0.8 }, thorns = { 0.4, 0.7, 0.15 }, agony = { 0.6, 0.2, 0.75 }, felfire = { 1, 0.4, 0.12 },
-	storm = { 0.3, 0.45, 1 }, water = { 0.15, 0.8, 0.75 },
+	storm = { 0.3, 0.45, 1 }, water = { 0.15, 0.8, 0.75 }, prowl = { 1, 0.55, 0.1 },
 }
--- (Feral shares Claws with Beast Mastery: a druid's is cat orange.)
-local CLASS_PORTAL_COLORS = { DRUID = { claws = { 1, 0.55, 0.1 } } }
+-- The glows from before Vitals Vision's themes were redrawn (2026-12-24), so no portal changed with them.
+-- (Prowl's: Claws', Feral's theme then.)
+local PORTAL_GLOWS = {
+	claws = { 0.5, 0.05, 0.05 }, prowl = { 0.5, 0.05, 0.05 }, shield = { 1, 0.8, 0.5 }, lonewolf = { 0.85, 0.9, 1 },
+	thorns = { 0.8, 0.1, 0 }, shadow = { 0.3, 0.2, 0.4 }, ward = { 0.8, 0.9, 1 }, feathers = { 1, 0.97, 0.88 },
+	void = { 0.6, 0.2, 1 }, storm = { 0.7, 0.8, 1 }, gale = { 0.6, 0.8, 1 }, frost = { 0.7, 0.9, 1 },
+	agony = { 0.5, 1, 0.2 }, eclipse = { 0.78, 0.75, 1 }, decay = { 0.6, 0.7, 0.2 }, mist = { 0.6, 1, 0.8 },
+	souls = { 0.5, 1, 0.3 }, devour = { 0.6, 0.3, 1 }, bear = { 0.9, 0.3, 0.2 }, outlaw = { 1, 0.75, 0.4 },
+}
 local NO_THEME = { 0.55, 0.45, 1 }
-local playerClass
 
 -- A theme's portal color. One the player changed or made (older versions' theme editor): its own glow.
-local function ThemeColor(key, class, old)
+local function ThemeColor(key, old)
 	local theme = key and ns.LOW_HEALTH_THEME and ns.LOW_HEALTH_THEME[key]
 	if not theme then return NO_THEME end
-	if not (old or theme.edited or theme.mine) then
-		local own = CLASS_PORTAL_COLORS[class]
-		local color = own and own[key] or PORTAL_COLORS[key]
+	if not (theme.edited or theme.mine) then
+		local color = not old and PORTAL_COLORS[key] or PORTAL_GLOWS[key]
 		if color then return color end
 	end
 	return theme.glow or theme.flash or NO_THEME
@@ -136,10 +142,9 @@ local function Color(db, cast)
 	-- (The color reel's: that spec's theme, whatever yours is; else the one picked, else Auto's.)
 	local picked = db.teleportVisionColor ~= "spec" and db.teleportVisionColor ~= "custom" and db.teleportVisionColor
 	local key = cast and cast.themeKey or picked or ns.LowHealthAutoTheme and ns.LowHealthAutoTheme()
-	if not playerClass then playerClass = select(2, UnitClass("player")) end
 	-- (The color reel's: always the new ones.)
 	local reeled = cast and cast.themeKey
-	local color = ThemeColor(key, reeled and cast.themeClass or playerClass, not reeled and db.teleportVisionOldColors)
+	local color = ThemeColor(key, not reeled and db.teleportVisionOldColors)
 	return color[1], color[2], color[3]
 end
 
@@ -517,7 +522,7 @@ function ns.TeleportColorReel(arg)
 				if color then
 					line = ("|cff%02x%02x%02x%s|r"):format(color.r * 255, color.g * 255, color.b * 255, line)
 				end
-				list[#list + 1] = { text = line, key = spec[2], class = class[1] }
+				list[#list + 1] = { text = line, key = spec[2] }
 			end
 		end
 	end
@@ -536,7 +541,7 @@ function ns.TeleportColorReel(arg)
 		reelLabel.sub:SetText(("%d / %d  ·  %s (%s)"):format(at, #list, theme and L[theme.name] or entry.key, entry.key))
 		reelLabel:GetParent():Show()
 		local now = GetTime()
-		test = { startAt = now, endsAt = now + seconds, themeKey = entry.key, themeClass = entry.class }
+		test = { startAt = now, endsAt = now + seconds, themeKey = entry.key }
 		ns.WakeFeatureLoop(driver)
 	end
 	Next()

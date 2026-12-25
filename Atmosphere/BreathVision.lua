@@ -10,15 +10,16 @@
 -- forever.mirrortimer.breath-readable), so its share is worked out from the
 -- last event, no call per frame. Nothing runs on land: the loop only while
 -- the timer runs (or the page's test).
--- The Vision tab's Breath tab is its switch (on to start, with the page); the Style tab's
--- Breath tab its look. Both pages build their rows from here (LowHealth.lua's
--- panels call ns.BreathVisionRows and ns.BreathVisionStyleRows).
+-- Vitals Vision's Breath row is its switch (on to start, with the page); the Style tab's
+-- Breath tab its look. The page is LowHealth.lua's (its
+-- Style page builds this one's rows from ns.BreathVisionStyleRows).
 
 local _, ns = ...
--- (The Vision tab's Breath tab under the Vision's, and the Style tab's Breath
+-- (Its Breath row's switch under the Vision's, and the Style tab's Breath
 -- tab under it, whichever parts load, as Mana's. Data only.)
 ns.VITALS_BREATH_TAB = "tabOn:VitalsVision:breath"
 ns.SetPageMaster({ ns.VITALS_BREATH_TAB }, "lowHealth")
+ns.SetPageMaster({ "lowBreathStart", "lowBreathFull", "lowBreathCalm", "lowBreathHideBar", "lowBreathPulse" }, ns.VITALS_BREATH_TAB)
 if ns.VITALS_TABS then
 	ns.VITALS_TABS.breath = "tabOn:Vitals:breath"
 	ns.SetPageMaster({ ns.VITALS_TABS.breath }, ns.VITALS_BREATH_TAB)
@@ -27,7 +28,7 @@ ns.Module("visions", function() -- (only with Visions loaded, Modules.lua)
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
-local TAB = ns.VITALS_BREATH_TAB -- the Vision tab's Breath tab: low breath at all (on to start, the user's call 2026-12-11;
+local TAB = ns.VITALS_BREATH_TAB -- its row's switch: low breath at all (on to start, the user's call 2026-12-11;
 -- setups from before keep it off: Migrations.lua's BreathOffForOld)
 DEFAULTS[TAB] = true
 DEFAULTS.lowBreathAlways = true      -- its Show in row's Always (the rest: ROW_KEY's ticks and rule)
@@ -269,7 +270,7 @@ local function Draw(d, share, draining, elapsed)
 	d.frame:Show()
 	return true, level, urgent
 end
--- (Vitals Vision page's preview, LowHealth.lua's ns.MakeVitalsVisionPreview:
+-- (The Vitals Vision page's picture, LowHealth.lua's ns.CreateVitalsVisionPanel:
 -- its own drawer, painted and drawn by the same Paint and Draw.)
 ns.BreathVisionParts = { New = NewDrawer, Paint = Paint, Draw = Draw, URGENT = URGENT }
 
@@ -469,77 +470,6 @@ events:SetScript("OnEvent", ns.Profiled("Breath Vision events", function(_, even
 	Update(0)
 	if driver then ns.WakeFeatureLoop(driver) end
 end))
-
--- The Vision tab's Breath tab: where it shows, from how low, and a test.
--- (LowHealth.lua's CreateVitalsVisionPanel, inside the tab's section.)
--- (preview: the page's, ns.MakeVitalsVisionPreview's: its rows watched on the Breath tab.)
-function ns.BreathVisionRows(kit, content, stack, Changed, preview)
-	local function Apply()
-		Changed()
-		ns.RefreshBreathVision()
-	end
-	local header = stack:Header(content, L["Show in"])
-	local lastRow = ns.ShowTable(content, header, {
-		opts = { anyFight = true }, underHeader = true,
-		{ key = ROW_KEY, label = L["Low breath"], alwaysKey = "lowBreathAlways",
-			alwaysOn = function() return ns.GetDB().lowBreathAlways end,
-			setAlways = function(value) ns.GetDB().lowBreathAlways = value Apply() end,
-			alwaysTip = L["Shows everywhere, so the other columns don't change anything."],
-			apply = Apply },
-	}, L["Low breath"])
-	stack:Continue(lastRow, "label")
-
-	stack:Header(content, L["Low breath"])
-	local line = stack:Add(kit.BoxLine(content), "label")
-	line:Box(L["Starts"], "lowBreathStart", 10, 100, 5, "%d%%", 100,
-		L["The edges start closing in when your breath drops below this."], Apply)
-	line:Box(L["Full"], "lowBreathFull", 0, 90, 5, "%d%%", 100,
-		L["The edges are all the way in when your breath drops to this. Keep it below Starts."], Apply)
-	local calm = stack:Add(kit.BoxLine(content), "label")
-	calm:Box(L["Strength out of combat"], "lowBreathCalm", 0, 100, 5, "%d%%", 100,
-		L["How strong it is out of a fight."], Apply)
-	for _, tick in ipairs({
-		{ "lowBreathHideBar", L["Hide the game's breath bar"], L["The game's breath bar is hidden while you're under water."] },
-		{ "lowBreathPulse", L["Pulse near the end"], L["In your last seconds of breath, the edges surge in on a quickening beat and the screen darkens."] },
-	}) do
-		local key = tick[1]
-		local check = stack:Add(kit.Check(content, key, tick[2], tick[3], function(value)
-			ns.GetDB()[key] = value
-			Apply()
-			kit.Refresh()
-		end), "check")
-		if preview then preview:Watch(check, key == "lowBreathPulse" and "bpulse" or "bbar", "breath") end
-	end
-	if preview then
-		preview:Watch(line, "bstart", "breath")
-		preview:Watch(calm, "bcalm", "breath")
-	end
-
-	-- Test: on the screen, your breath running out; Stop with the seconds
-	-- left meanwhile.
-	local holder = CreateFrame("Frame", nil, content)
-	holder:SetSize(420, 26)
-	local button = ns.PanelButton(holder)
-	button:SetSize(90, 22)
-	button:SetPoint("LEFT", 2, 0)
-	button:SetText(L["Test"])
-	kit.Tooltip(button, L["Shows your breath running out on the screen."])
-	button:SetScript("OnClick", function()
-		if ns.BreathVisionTestLeft() then ns.StopBreathVisionTest() else ns.TestBreathVision() end
-	end)
-	local wait = 0
-	ns.SetOnUpdate(button, function(self, elapsed)
-		wait = wait - elapsed
-		if wait > 0 then return end
-		wait = 0.2
-		local left = ns.BreathVisionTestLeft()
-		self:SetText(left and L["Stop (%d)"]:format(math.ceil(left)) or L["Test"])
-	end)
-	button.pageSwitch = false -- (works with the switches off too)
-	stack:Add(holder, "label")
-	ns.breathVisionTestButton = button
-	return button
-end
 
 -- The Style tab's Breath tab: the look, and a preview of it closing in.
 -- rows: the page's ns.StyleRows. (LowHealth.lua's CreateVitalsStylePanel.)
