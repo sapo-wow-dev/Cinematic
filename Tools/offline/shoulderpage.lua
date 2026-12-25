@@ -242,6 +242,40 @@ do
 	Check(tab.style ~= nil and tab.respect.slot._on == tab.style,
 		"Follow Turns: Respect Blizzard setting sits under Camera Following Style")
 	Check(tab.follow.slot ~= nil and tab.style._on == tab.follow.slot, "Follow Turns: Camera Following Style sits under Follow while moving")
+	-- (One slider, Smoothness, 2026-12-24; Tools/follow-turns-smooth-mock.html.)
+	local follow5 = cpage.hosts[5]
+	Check(tab.smooth ~= nil and tab.smooth.searchLabel == "Smoothness" and Find(follow5, "followAnySpeed") == tab.smooth,
+		"Follow Turns: Smoothness is the saved Speed's slider")
+	for _, key in ipairs({ "followAnyWait", "followAnyChase", "followAnyDrift", "followAnyCorners", "followAnySteer" }) do
+		Check(Find(follow5, key) == nil, "Follow Turns: no control for " .. key)
+	end
+	local db, was = ns.db, {}
+	for _, key in ipairs({ "followAnySpeed", "followAnyWait", ns.FOLLOW_TURNS_TAB_KEY, "cameraControls", "cameraModes" }) do was[key] = db[key] end
+	db[ns.FOLLOW_TURNS_TAB_KEY], db.cameraControls, db.cameraModes = true, true, true
+	-- (A Speed past the slider's ends, saved by the old one: shown as it is, never written over.)
+	db.followAnySpeed = 10
+	tab.smooth:Refresh()
+	Check(db.followAnySpeed == 10 and tostring(tab.smooth.title:GetText()):find("7.2 s", 1, true) ~= nil,
+		"Follow Turns: a saved Speed of 10 stays, shown as 7.2 s (" .. tostring(tab.smooth.title:GetText()) .. ")")
+	-- Moved: saved, and the picture plays a 180 once the mouse is up, ending behind you.
+	local held, realDown = true, IsMouseButtonDown
+	rawset(_G, "IsMouseButtonDown", function() return held end)
+	tab.smooth:GetScript("OnValueChanged")(tab.smooth, 2.5)
+	Check(math.abs(ns.FollowTurnsSmoothness() - 2.5) < 0.05 and tab.play.wanted, "Follow Turns: moved to 2.5 s, a 180 to play")
+	local update = tab.hero:GetScript("OnUpdate")
+	update(tab.hero, 1 / 60)
+	Check(not tab.play.on, "Follow Turns: no playing while the mouse is down")
+	held = false
+	local frames, furthest = 0, 0
+	repeat
+		update(tab.hero, 1 / 60)
+		frames, furthest = frames + 1, math.max(furthest, math.abs(tab.play.off))
+	until not tab.play.on or frames > 2000
+	Check(furthest > 100 and frames < 700 and math.abs(tab.play.off) < 0.1,
+		("Follow Turns: the picture's 180 went %.0f degrees off and came back in %.1f s"):format(furthest, frames / 60))
+	rawset(_G, "IsMouseButtonDown", realDown)
+	for key, value in pairs(was) do db[key] = value end
+	db.followAnySpeed, db.followAnyWait = was.followAnySpeed, was.followAnyWait
 end
 Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
 Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))
@@ -380,6 +414,17 @@ if textRow then
 		"ticked: the game's text follows at once, the page still off")
 	ns.Setting = realSetting
 	Check(ns.db.selfTextStyle == false, "the Style page not turned on")
+end
+
+-- Reset page on Controls puts back Follow Turns' settings, those that lost their control too. (Last: it resets the page.)
+do
+	local db, D = ns.db, ns.DEFAULTS
+	db.followAnySpeed, db.followAnyWait, db.followAnyChase, db.followAnyDrift = 80, 2, 0, 0
+	db.followAnyCorners, db.followAnySteer = false, false
+	StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, cpage.hosts[5].recordAs)
+	for _, key in ipairs({ "followAnySpeed", "followAnyWait", "followAnyChase", "followAnyDrift", "followAnyCorners", "followAnySteer" }) do
+		Check(db[key] == D[key], "Reset page: " .. key .. " back to " .. tostring(D[key]) .. " (" .. tostring(db[key]) .. ")")
+	end
 end
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))

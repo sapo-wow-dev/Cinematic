@@ -9,11 +9,14 @@
 --   walkGlideDelay) and their rows on the Cameras page decide them, and this tab
 --   has no say there. While one of them (or any other camera of ours) has the
 --   view, this feature stays out.
---   The tab (ships off, nothing runs till its switch is turned on): its switch; a picture of the view; one Show in
---   row (Always ticked, no rule); Glide back: Wait in seconds (0 = glides at once) and Speed in
---   degrees per second, a Quicker after a big turn switch (on), Quicker while
---   steering a lot (on). (A Recenter key was tried and removed 2026-12-24: after a mouse turn the
---   angle is unknown, so it could not glide; the game's follow swing does nothing standing still.) Mock: Tools/follow-turns-apple-mock.html.
+--   The tab (ships off, nothing runs till its switch is turned on): its switch; a picture of the view with one
+--   slider under it, Smoothness (it plays a 180 as you let go of it); one Show in row (Always ticked, no rule);
+--   Moving. Mock: Tools/follow-turns-smooth-mock.html. Smoothness is followAnySpeed, shown as the seconds a 180
+--   takes to come round: the same saved number as the Speed it replaced (2026-12-24), so nobody's feel moved.
+--   Wait, Follow while turning, Drift back and the two Quicker switches lost their controls that day: a value a
+--   player saved still counts, and Reset page puts it back to the default.
+--   (A Recenter key was tried and removed 2026-12-24: after a mouse turn the
+--   angle is unknown, so it could not glide; the game's follow swing does nothing standing still.)
 --   The glide itself is CameraFollower.lua's (one follower, a spring; since 2026-12-24).
 -- Cost: ns.FollowAnywhereOn runs only while a turn key is down or the view is
 -- still gliding (CameraFollower.lua asks), the row read at most 4 times a second
@@ -46,10 +49,11 @@ ns.CINE_SHOW_SETTING[ns.FOLLOW_TURNS_ROW] = "followAnyAlways"
 -- Real values (the user, 2026-12-24: "make them their actual values"): Wait in seconds, Speed in degrees per second.
 -- (Saved before that: Wait -5..5 steps, Speed -5..5 steps. A Wait under 0 reads as 0, a Speed under the least as the
 -- default, so a stale number never makes a stuck or a crawling view.)
-local WAIT_MIN, WAIT_MAX, WAIT_STEP = 0, 5, 0.1
-local SPEED_MIN, SPEED_MAX, SPEED_STEP, SPEED_DEFAULT = 10, 120, 5, 40
-local CHASE_MIN, CHASE_MAX, CHASE_STEP = 5, 180, 5 -- (Follow while turning: 0 at the left is Off)
-local DRIFT_MAX, DRIFT_STEP = 10, 0.5 -- (Drift back: 0 at the left is Off)
+local WAIT_MIN, WAIT_MAX = 0, 5
+local SPEED_MIN, SPEED_MAX, SPEED_DEFAULT = 10, 120, 40
+local SMOOTH_MIN, SMOOTH_MAX, SMOOTH_STEP = 0.7, 4, 0.1 -- (Smoothness, in seconds: Speeds 70 to about 17)
+local CHASE_MIN, CHASE_MAX = 5, 180 -- (Follow while turning: 0 is Off)
+local DRIFT_MAX = 10 -- (Drift back: 0 is Off)
 
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
@@ -63,6 +67,18 @@ function ns.FollowTurnsSpeed(cam)
 	if v < SPEED_MIN then v = SPEED_DEFAULT end
 	return math.min(v, SPEED_MAX) / SPEED_DEFAULT -- (the glide's own numbers are for the default: a multiple of them)
 end
+-- Smoothness, the Speed as the page shows it: seconds (CameraFollower.lua). A Speed saved past the slider's ends
+-- reads as the seconds it really takes, and stays till the slider is moved.
+local function Smoothness() return ns.FollowTurnsSeconds(ns.FollowTurnsSpeed("any")) end
+local function SetSmoothness(seconds)
+	local speed = SPEED_DEFAULT
+	-- (The default's own seconds, 1.5: the default itself, not a hair off it.)
+	if math.abs(seconds - ns.FollowTurnsSeconds(1)) >= SMOOTH_STEP / 2 then
+		speed = ns.FollowTurnsSpeedFor(seconds, SPEED_MIN / SPEED_DEFAULT, SPEED_MAX / SPEED_DEFAULT) * SPEED_DEFAULT
+	end
+	ns.GetDB().followAnySpeed = speed
+end
+ns.FollowTurnsSmoothness, ns.SetFollowTurnsSmoothness = Smoothness, SetSmoothness -- (the tests)
 function ns.FollowTurnsSteer(cam)
 	if cam ~= "any" then return true end
 	local db = ns.db
@@ -165,8 +181,8 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local GREY = { 0.56, 0.56, 0.58 }
 
 -- The tab (ShoulderCam.lua's page builds it in its tab's host), in the Apple look the user OK'd
--- (Tools/follow-turns-apple-mock.html): a title, one picture of where the view is, then a rounded
--- card for each group: Show in, Glide back. Small grey captions, no paragraph text.
+-- (Tools/follow-turns-smooth-mock.html): a title, a card with one picture of where the view is and
+-- Smoothness under it, then a rounded card each: Show in, Moving. Small grey captions, no paragraph text.
 function ns.BuildFollowTurnsTab(host, kit)
 	-- (Load Style off: neither its colors nor its rounded box is there. The same colors, a flat box.)
 	local LOOK = ns.LOOK_C or { RAISED = { 0.11, 0.11, 0.12 }, EDGE = { 0.24, 0.24, 0.26, 0.8 } }
@@ -293,7 +309,6 @@ function ns.BuildFollowTurnsTab(host, kit)
 	-- to you by a line, and where behind you is (a grey dot). Its word at the top left says who has it.
 	local hero = CreateFrame("Frame", nil, host)
 	hero:SetSize(CARD_W, 150)
-	RoundBox(hero, LOOK.RAISED, LOOK.EDGE, 10)
 	local R, CY = 52, 0
 	local function Part(w, h, r, g, b, a, tex)
 		local t = hero:CreateTexture(nil, "ARTWORK")
@@ -341,18 +356,39 @@ function ns.BuildFollowTurnsTab(host, kit)
 		if line.SetRotation then line:SetRotation(math.pi - rad) end
 	end
 	-- (Only while the tab is on screen: a hidden frame's OnUpdate doesn't run. Ten a second.)
+	-- (Smoothness moved: once the mouse is up it plays a 180 at the new setting, every frame till the view is back.)
 	local since = 0
+	local play = { off = 0, v = 0, left = 0, wanted = false, on = false }
 	hero:SetScript("OnUpdate", function(_, elapsed)
+		if play.wanted and not IsMouseButtonDown("LeftButton") then
+			play.off, play.v, play.left, play.wanted, play.on = 0, 0, 180, false, true
+		elseif play.on then
+			play.on = On() and not ns.FollowTurnsTry(play, math.min(elapsed, 0.1), ns.FollowTurnsSpeed("any"))
+			if play.on then Paint(shown, play.off) return end
+			since = 1
+		end
 		since = since + elapsed
 		if since < 0.1 then return end
 		since = 0
 		local state = Status()
 		Paint(state, PreviewOffset(state))
 	end)
-	hero:SetScript("OnShow", function() since = 1 end)
+	hero:SetScript("OnShow", function() since, play.on, play.wanted = 1, false, false end)
 	local state0 = Status()
 	Paint(state0, PreviewOffset(state0))
 	stack:Add(hero, "label")
+	local smooth = kit.Slider(host, { key = "followAnySpeed", get = Smoothness, set = SetSmoothness }, L["Smoothness"],
+		SMOOTH_MIN, SMOOTH_MAX, SMOOTH_STEP, "%.1f s", nil, function() play.wanted = true end)
+	stack:Add(smooth, "slider", INSET)
+	kit.Tooltip(smooth, L["Seconds the view takes to come round behind you after a 180. More is softer."])
+	kit.GreyUnless(smooth, On)
+	-- (Reset page: the Speed it saves, and the settings that had a control here till 2026-12-24.)
+	for _, key in ipairs({ "followAnySpeed", "followAnyWait", "followAnyChase", "followAnyDrift", "followAnyCorners",
+		"followAnySteer" }) do
+		kit.RecordKey(host, key)
+	end
+	local heroEnd = stack:Add(Spacer(), "label")
+	local heroCard = Card(hero, heroEnd)
 
 	-- Show in: the real table, in a card (its Combat and Location rules edit as everywhere).
 	local showHeader = Caption(L["Show in"])
@@ -372,31 +408,6 @@ function ns.BuildFollowTurnsTab(host, kit)
 	showCard:SetPoint("BOTTOMLEFT", showRow, "BOTTOMLEFT", -6, -8)
 	showCard:SetWidth(CARD_W + 6)
 	RoundBox(showCard, LOOK.RAISED, LOOK.EDGE, 10)
-
-	-- Glide back: a card of Wait, Speed and the two switches, inset a step from its edge.
-	Caption(L["Glide back"])
-	local glideTop = stack:Add(Spacer(), "label")
-	local wait = stack:Add(kit.Slider(host, "followAnyWait", L["Wait"], WAIT_MIN, WAIT_MAX, WAIT_STEP, "%.1f s"), "slider", INSET)
-	kit.Tooltip(wait, L["Seconds the view holds after you stop turning before it glides back. 0 glides at once."])
-	kit.GreyUnless(wait, On)
-	local speed = stack:Add(kit.Slider(host, "followAnySpeed", L["Speed"], SPEED_MIN, SPEED_MAX, SPEED_STEP, "%d\194\176/s"), "slider", INSET)
-	kit.Tooltip(speed, L["The most degrees per second it glides back behind you."])
-	kit.GreyUnless(speed, On)
-	local chase = stack:Add(kit.Slider(host, "followAnyChase", L["Follow while turning"], 0, CHASE_MAX, CHASE_STEP,
-		function(value) return value <= 0 and L["Off"] or L["%d degrees"]:format(value) end), "slider", INSET)
-	kit.Tooltip(chase, L["How far you turn before the view starts following, key still down. Off waits till you stop."])
-	kit.GreyUnless(chase, On)
-	local drift = stack:Add(kit.Slider(host, "followAnyDrift", L["Drift back"], 0, DRIFT_MAX, DRIFT_STEP,
-		function(value) return value <= 0 and L["Off"] or ("%.1f s"):format(value) end), "slider", INSET)
-	kit.Tooltip(drift, L["Seconds after a fight before a view it left off behind you eases back. Off leaves it."])
-	kit.GreyUnless(drift, On)
-
-	local corners = SwitchRow("followAnyCorners", L["Quicker after a big turn"],
-		L["The bigger the turn, the quicker it swings round with you."])
-	local steer = SwitchRow("followAnySteer", L["Quicker while steering a lot"],
-		L["Several turns in a row glide back sooner and quicker."])
-	local glideEnd = stack:Add(Spacer(), "label")
-	local glideCard = Card(glideTop, glideEnd)
 
 	-- Moving: Follow while moving, and the game's Camera Following Style as it is now (read only; green
 	-- where it works, yellow while this switch is off, red where it can't).
@@ -435,7 +446,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 
 	ns.followTurnsTab = { respect = respect, follow = follow, warn = warnSlot, warnBox = warnBox, style = styleSlot,
 		styleValue = styleValue, movingCard = movingCard, header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
-		wait = wait, speed = speed, chase = chase, drift = drift, corners = corners, steer = steer, cards = { showCard, glideCard },
+		smooth = smooth, play = play, cards = { heroCard, showCard },
 		Status = Status, Paint = Paint } -- (the tests)
 end
 end) -- (ns.Module "cameras")

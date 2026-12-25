@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Follow Turns, one Smoothness slider (mock)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Drawn at the game's pixel sizes, from a shot of the real tab (2026-12-24 16:15) and its code (Camera/FollowTurns.lua).
+     The picture moves by the real follower's own sums (Camera/CameraFollower.lua), Smoothness being its spring and its top. -->
+<style>
+:root{--gold:#ffd100;--grey:#8f8f94;--card:#1c1c1f;--edge:#3a3a3f;--page:#1b1b1d;--blue:#70d4ff}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0d;color:#fff;font:13px/1.2 "Friz Quadrata TT","Lucida Sans Unicode","Lucida Grande",Verdana,sans-serif;padding:20px 16px 40px}
+.wrap{width:min(100%,632px);margin:0 auto}
+.outer{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px}
+.group{display:flex;flex-wrap:wrap;gap:6px}
+.outer button{font:inherit;font-size:12px;color:#d2d2d4;background:#232326;border:1px solid #34343a;border-radius:9px;padding:6px 11px;cursor:pointer}
+.outer button.cur{color:var(--gold);border-color:#8a7420;background:#2a2510}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+/* the page */
+.scroll{overflow-x:auto}
+.tabs{display:flex;align-items:flex-end;gap:3px;padding-left:6px;width:632px}
+.tabs span{border:1px solid #4a4a4e;border-bottom:0;padding:5px 9px 4px;font-size:11px;color:var(--gold);background:#111}
+.tabs .off{color:#808080}
+.tabs .cur{display:flex;align-items:center;gap:22px;border-color:var(--gold);border-radius:6px 6px 0 0;background:var(--page);padding:6px 8px 7px;color:#fff;margin-bottom:-1px;position:relative}
+.page{width:632px;background:var(--page);border:1px solid #5a5a5e;padding:26px 10px 22px}
+h1{font-size:17px;font-weight:normal;margin:0 0 14px}
+.card{width:470px;background:var(--card);border:1px solid var(--edge);border-radius:9px;position:relative}
+.cap{color:var(--grey);font-size:11px;margin:20px 0 8px}
+.row{display:flex;align-items:center;height:30px;padding:0 13px}
+.row .name{width:140px;flex:none;white-space:nowrap}
+.row .end{margin-left:auto}
+.pad{padding:7px 0}
+.val{color:var(--gold);margin-left:10px;white-space:nowrap}
+.sw{display:inline-block;width:36px;height:18px;border-radius:9px;background:#121214;border:1px solid #59595e;position:relative;cursor:pointer;flex:none}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#808085}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.sw.small{width:28px;height:14px}.sw.small:after{width:10px;height:10px}.sw.small.on:after{left:15px}
+/* the slider: the menu's own (Skin.lua's SkinSlider) */
+.slider{width:182px;height:22px;position:relative;cursor:pointer;touch-action:none;flex:none}
+.slider i{position:absolute;left:0;right:0;top:8px;height:6px;border:1px solid #6b6b70;background:#0d0d0f}
+.slider b{position:absolute;left:1px;top:9px;height:4px;background:#c49e08}
+.slider u{position:absolute;top:4px;width:8px;height:14px;margin-left:-4px;background:#dcdcde}
+/* the picture */
+.hero{height:150px;position:relative}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.state{position:absolute;left:15px;top:14px;font-size:11px;display:flex;align-items:center;gap:7px}
+.state:before{content:"";width:9px;height:9px;border-radius:50%;background:#33c759}
+.isoff .state:before{background:var(--grey)}
+.isoff .dim{opacity:.45}
+/* Show in */
+.show{width:476px;margin-left:-6px}
+.show .heads{display:flex;font-size:11px;height:15px;align-items:end}
+.show .line{display:flex;align-items:center;height:25px;background:#242427;border-radius:0 0 8px 8px;padding-left:6px}
+.box{width:15px;height:15px;border:1px solid #77777c;background:#0f0f11;display:grid;place-items:center}
+.box:after{content:"";width:9px;height:9px;background:var(--gold)}
+.dd{height:22px;width:98px;padding:3px 9px;color:#777}
+.notes{margin-top:26px;color:#b5b5ba;font-size:12px;line-height:1.5}
+.notes table{border-collapse:collapse;width:100%;max-width:480px}
+.notes td,.notes th{text-align:left;font-weight:normal;padding:5px 12px 5px 0;border-bottom:1px solid #26262a}
+.notes th{color:var(--grey)}
+[hidden]{display:none!important}
+</style></head>
+<body><div class="wrap">
+
+<div class="outer">
+ <div class="group" id="pages">
+  <button data-page="new" class="cur">New page</button>
+  <button data-page="keep">Keeping Wait and Drift back</button>
+  <button data-page="now">Page today</button>
+ </div>
+ <div class="group" id="turns">
+  <button data-turn="8">Play a tap</button>
+  <button data-turn="90">Play a corner</button>
+  <button data-turn="180">Play a 180</button>
+ </div>
+</div>
+
+<div class="scroll"><div id="tab">
+ <div class="tabs"><span>Turning</span><span class="off">Sway</span><span>Mouse</span><span class="off">Wheel</span>
+  <span class="cur">Follow Turns <a class="sw small on" id="master" role="switch" aria-checked="true" aria-label="Follow Turns" tabindex="0"></a></span></div>
+ <div class="page">
+  <h1>Follow Turns</h1>
+
+  <div class="card">
+   <div class="hero">
+    <svg viewBox="0 0 470 150" aria-label="You in the middle, the view behind you">
+     <circle cx="235" cy="75" r="54" fill="#fff" opacity=".07"/>
+     <circle cx="235" cy="127" r="4" fill="#6b6b70"/>
+     <line id="line" x1="235" y1="75" x2="235" y2="127" stroke="#70d4ff" stroke-width="3"/>
+     <circle cx="235" cy="75" r="8" fill="#ffd100"/><circle cx="235" cy="63" r="3.5" fill="#ffd100"/>
+     <circle id="cam" cx="235" cy="127" r="9" fill="#70d4ff"/>
+    </svg>
+    <div class="state" id="state">Following</div>
+   </div>
+   <div class="dim" data-on="new keep" style="padding-bottom:9px">
+    <div class="row"><span class="name">Smoothness</span>
+     <span class="slider" id="smooth" role="slider" tabindex="0" aria-label="Smoothness" title="Seconds the view takes to come round behind you after a 180. More is softer."><i></i><b></b><u></u></span>
+     <span class="val" id="smoothVal"></span></div>
+    <div class="row" data-on="keep"><span class="name">Wait</span><span class="slider" data-at="0"><i></i><b></b><u></u></span><span class="val">0.0 s</span></div>
+    <div class="row" data-on="keep"><span class="name">Drift back</span><span class="slider" data-at=".3"><i></i><b></b><u></u></span><span class="val">3.0 s</span></div>
+   </div>
+  </div>
+
+  <div class="cap">Show in</div>
+  <div class="card show dim">
+   <div class="heads"><span style="margin-left:206px;color:var(--gold)">Always</span><span style="margin-left:33px;color:#ff7366">Combat</span><span style="margin-left:55px;color:#73bfff">Location</span></div>
+   <div class="line"><span style="width:213px">Follow Turns</span><span class="box"></span><span class="dd" style="margin-left:14px;background:#3a2626">-</span><span class="dd" style="background:#26313c">-</span><span style="width:22px;height:21px;border:1px solid #55555a;background:#0f0f11;display:grid;place-items:center;font-size:11px;color:#ddd">&#9998;</span></div>
+  </div>
+
+  <div data-on="now">
+   <div class="cap">Glide back</div>
+   <div class="card pad dim">
+    <div class="row" style="height:26px"><span class="name">Wait</span><span class="slider" data-at="0"><i></i><b></b><u></u></span><span class="val">0.0 s</span></div>
+    <div class="row" style="height:26px"><span class="name">Speed</span><span class="slider" data-at=".27"><i></i><b></b><u></u></span><span class="val">40°/s</span></div>
+    <div class="row" style="height:26px"><span class="name">Follow while turning</span><span class="slider" data-at=".17"><i></i><b></b><u></u></span><span class="val">30 degrees</span></div>
+    <div class="row" style="height:26px"><span class="name">Drift back</span><span class="slider" data-at=".3"><i></i><b></b><u></u></span><span class="val">3.0 s</span></div>
+    <div class="row"><span>Quicker after a big turn</span><span class="sw on end"></span></div>
+    <div class="row"><span>Quicker while steering a lot</span><span class="sw on end"></span></div>
+   </div>
+  </div>
+
+  <div class="cap">Moving</div>
+  <div class="card pad dim">
+   <div class="row"><span>Follow while moving</span><span class="sw on end"></span></div>
+   <div class="row"><span>Camera Following Style</span><span class="end" style="color:#40e040">Never adjust camera</span></div>
+   <div class="row" style="opacity:.45"><span>Respect Blizzard setting</span><span class="sw on end"></span></div>
+  </div>
+ </div>
+</div></div>
+
+<div class="notes" data-on="new keep">
+ <table>
+  <tr><th>Today</th><th>With one slider</th></tr>
+  <tr><td>Speed</td><td>Smoothness</td></tr>
+  <tr><td>Follow while turning</td><td>always, from 30 degrees</td></tr>
+  <tr><td>Quicker after a big turn</td><td>always on</td></tr>
+  <tr><td>Quicker while steering a lot</td><td>always on</td></tr>
+  <tr data-on="new"><td>Wait</td><td>always 0</td></tr>
+  <tr data-on="new"><td>Drift back</td><td>always 3 s after a fight</td></tr>
+ </table>
+</div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+/* CameraFollower.lua's spring. k: 1 is today's feel (Speed 40); bigger is softer. */
+const SMOOTH=.7,TOP_KEY=75,TOP_BIG=140,TOP_CAP=180,CHASE=30,KEY_RATE=180;
+function follower(k){return{k,off:0,v:0,following:false}}
+function step(f,dt,turned,turning){
+ f.off-=turned;
+ if(!f.following)f.following=turning?Math.abs(f.off)>=CHASE:true;
+ if(f.following){
+  const smooth=SMOOTH*f.k,top=Math.min((turning?TOP_KEY:TOP_BIG)/f.k,TOP_CAP),w=2/smooth,reach=top*smooth;
+  const pull=Math.max(-reach,Math.min(reach,f.off)),fade=Math.exp(-w*dt),s=(f.v+w*pull)*dt;
+  f.v=(f.v-w*s)*fade; f.off+=(pull+s)*fade-pull;
+ }
+ if(!turning&&Math.abs(f.off)<.05&&Math.abs(f.v)<.5){f.off=f.v=0;f.following=false}
+}
+/* Seconds from letting go of the key after a 180 till the view is within 10 degrees of behind you. */
+function comesRound(k){
+ const f=follower(k),dt=1/120;
+ for(let i=0;i<120;i++)step(f,dt,KEY_RATE*dt,true);
+ let t=0;while(Math.abs(f.off)>10&&t<20){step(f,dt,0,false);t+=dt}
+ return t}
+const TODAY=Math.round(comesRound(1)*10)/10,LEAST=.7,MOST=4;
+function softness(secs){let a=.2,b=8;for(let i=0;i<40;i++){const m=(a+b)/2;comesRound(m)<secs?a=m:b=m}return(a+b)/2}
+let secs=TODAY,k=1,page="new",on=true;
+
+/* the picture */
+let raf=0;
+function draw(off){const r=off*Math.PI/180,x=235-52*Math.sin(r),y=75+52*Math.cos(r);
+ for(const[e,a,b]of[["#line","x2","y2"],["#cam","cx","cy"]]){$(e).setAttribute(a,x);$(e).setAttribute(b,y)}}
+function play(deg){
+ cancelAnimationFrame(raf);draw(0);if(!on)return;
+ const f=follower(k);let left=deg,last=null,rest=0;
+ raf=requestAnimationFrame(function go(t){
+  const dt=last===null?0:Math.min((t-last)/1000,.05);last=t;
+  const turning=left>0,turned=Math.min(left,KEY_RATE*dt);left-=turned;
+  if(dt)step(f,dt,-turned,turning);
+  draw(f.off);
+  if(turning||f.off!==0||rest++<3)raf=requestAnimationFrame(go)})}
+
+function place(s,at){s.querySelector("b").style.width=at*180+"px";s.querySelector("u").style.left=4+at*174+"px"}
+function set(v){
+ v=Math.round(Math.max(LEAST,Math.min(MOST,v))*10)/10;secs=v;k=v===TODAY?1:softness(v);
+ const s=$("#smooth");place(s,(v-LEAST)/(MOST-LEAST));
+ $("#smoothVal").textContent=v.toFixed(1)+" s";
+ s.setAttribute("aria-valuemin",LEAST);s.setAttribute("aria-valuemax",MOST);s.setAttribute("aria-valuenow",v)}
+function show(p){page=p;
+ if(p==="now")set(TODAY);
+ $$("[data-on]").forEach(e=>e.hidden=!e.dataset.on.split(" ").includes(p));
+ $$("#pages button").forEach(b=>b.classList.toggle("cur",b.dataset.page===p))}
+$$(".slider[data-at]").forEach(s=>place(s,+s.dataset.at));
+const sl=$("#smooth");let drag=false;
+const at=e=>{const r=sl.getBoundingClientRect();return LEAST+(e.clientX-r.left-4)/174*(MOST-LEAST)};
+sl.onpointerdown=e=>{if(!on)return;drag=true;sl.setPointerCapture(e.pointerId);set(at(e))};
+sl.onpointermove=e=>{if(drag)set(at(e))};
+sl.onpointerup=()=>{if(drag){drag=false;play(180)}};
+sl.onkeydown=e=>{const d={ArrowLeft:-.1,ArrowDown:-.1,ArrowRight:.1,ArrowUp:.1}[e.key];if(d&&on){e.preventDefault();set(secs+d);play(180)}};
+$("#pages").onclick=e=>{if(e.target.dataset.page)show(e.target.dataset.page)};
+$("#turns").onclick=e=>{if(e.target.dataset.turn)play(+e.target.dataset.turn)};
+const flip=()=>{on=!on;$("#master").classList.toggle("on",on);$("#master").setAttribute("aria-checked",on);
+ $("#tab").classList.toggle("isoff",!on);$("#state").textContent=on?"Following":"Off";play(0)};
+$("#master").onclick=flip;$("#master").onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();flip()}};
+set(TODAY);show("new");setTimeout(()=>play(180),700);
+</script>
+</body></html>

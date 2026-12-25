@@ -1,8 +1,8 @@
 -- Follow Turns (Camera/FollowTurns.lua, the Controls page's Follow tab) on a
 -- stand-in game: a standalone feature for where no camera of ours has the view
 -- (the user, 2026-12-23). Its tab's switch and Show in row decide it
--- (ns.FollowAnywhereOn: starts off); Wait and Speed are steps (0 = Default);
--- Quicker while steering is a tick (on), Quicker after a big turn another (on).
+-- (ns.FollowAnywhereOn: starts off); one slider, Smoothness (the saved Speed). Wait, Follow while turning,
+-- Drift back and the two Quicker settings have no control since 2026-12-24; a value saved before still counts.
 -- The Auto-run Cam and the RP Walk Cam follow as their own settings say, as
 -- they always did: this tab never gates them, and their numbers are fixed.
 --   python -I Tools/offline/run.py Tools/offline/followturns.lua [forever|retail] < /dev/null
@@ -97,6 +97,29 @@ db.followAnySpeed = 0
 Check("any speed: a stale 0 (the old steps) reads as the default", ns.FollowTurnsSpeed("any") == 1)
 db.followAnySpeed = nil
 Check("any speed: unset is the default", ns.FollowTurnsSpeed("any") == 1)
+-- Smoothness (2026-12-24): the same saved Speed, shown as the seconds a 180 takes to come round. Nothing is
+-- migrated, so nothing may be written till the slider is moved.
+Check("smoothness: 1.5 s to start", ("%.1f"):format(ns.FollowTurnsSmoothness()) == "1.5", ns.FollowTurnsSmoothness())
+Check("smoothness: reading it saves nothing", rawget(db, "followAnySpeed") == nil or db.followAnySpeed == 40)
+do
+	local last = math.huge
+	for speed = 10, 120, 5 do -- (every Speed the old slider could save)
+		db.followAnySpeed = speed
+		local seconds = ns.FollowTurnsSmoothness()
+		Check(("smoothness: a saved Speed of %d stays, %.1f s, quicker than the one before"):format(speed, seconds),
+			db.followAnySpeed == speed and seconds < last and seconds > 0.2 and seconds < 7.5)
+		last = seconds
+	end
+	for tenths = 7, 40 do -- (every step of the slider)
+		ns.SetFollowTurnsSmoothness(tenths / 10)
+		local got = ns.FollowTurnsSmoothness()
+		Check(("smoothness: %.1f s saved reads back"):format(tenths / 10), ("%.1f"):format(got) == ("%.1f"):format(tenths / 10),
+			("%.3f, Speed %.1f"):format(got, db.followAnySpeed))
+	end
+	ns.SetFollowTurnsSmoothness(1.5)
+	Check("smoothness: 1.5 s is the default Speed itself", db.followAnySpeed == 40)
+end
+db.followAnySpeed = nil
 db.followAnyWait = nil
 Check("any wait: 0 seconds when unset", ns.FollowAnywhereWait() == 0)
 db.followAnyWait = 2.5

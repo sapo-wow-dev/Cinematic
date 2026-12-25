@@ -2,9 +2,12 @@
 
 Follows `Tools/follow-camera-plan.md` (Follow while moving) and `Tools/tests/followturns.md` (the ledger).
 
-**Where it stands (2026-12-24):** steps 1 to 3 are done: the follower is `Camera/CameraFollower.lua`, proven in the simulator on
-both clients, not in game yet. The findings below are the follow before it. Next: step 4 (settings) and step 5 (the filmed
-confirm run). What it does with the tab's settings, unchanged until step 4:
+**Where it stands (2026-12-24):** steps 1 to 4 are done: the follower is `Camera/CameraFollower.lua`, proven in the simulator on
+both clients and felt in game by the user ("feels great"). The page has one slider, Smoothness (mock:
+`Tools/follow-turns-smooth-mock.html`): the saved Speed (`followAnySpeed`) shown as the seconds a 180 takes to come round, 0.7 to
+4, 1.5 at the default. The same saved number, so no migration: nobody's feel moves. The other settings below lost their controls;
+a value saved before still counts, and Reset page puts it back. The findings below are the follow before it. Left: step 5's
+filmed run (retail, mounted, a mouse button down). What the follower does with each setting:
 
 | Setting | In the follower |
 |---|---|

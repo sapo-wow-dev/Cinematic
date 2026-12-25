@@ -7,9 +7,11 @@
 -- 145 degrees (forever.moveview.start-mid-key-turn-jumps).
 --   The Auto-run Cam and the RP Walk Cam keep their own (CameraScripts.lua), and so does the rest of a turn one of them
 -- left behind (Camera.lua, orbit.finishing): this stays out while they run.
---   The tab's settings: Wait (how long it holds after a turn), Speed (how soft the spring is, and its top), Follow while
--- turning (how far off before it follows with the key still down; Off: it holds till you stop), Quicker after a big turn
--- (a higher top once the key is up), Quicker while steering a lot (a tighter spring), Drift back (after a fight).
+--   The tab has one slider, Smoothness: Speed (followAnySpeed: how soft the spring is, and its top), shown as the seconds
+-- a 180 takes to come round. The rest had controls till 2026-12-24 and are fixed for anyone who never changed them: Wait
+-- (how long it holds after a turn), Follow while turning (how far off before it follows with the key still down; Off: it
+-- holds till you stop), Quicker after a big turn (a higher top once the key is up), Quicker while steering a lot (a
+-- tighter spring), Drift back (after a fight). A value saved then still counts; Reset page puts it back.
 --   What ends the count (the view stays where it is, and the next walk's swing of the game's brings it round,
 -- Camera.lua's Follow while moving): a real drag of yours, a camera of ours taking the view, the tab going off.
 -- What doesn't: a click (shorter than ns.CAMERA_CLICK_SECS), a fight (it waits, then goes on), starting or ending a walk.
@@ -95,14 +97,59 @@ end
 
 -- One frame of a critically damped spring, no faster than top. Worked out exactly, so one long frame lands where many
 -- short ones would. Returns how far the view moves.
-local function Spring(dt, smooth, top)
+-- (s: the count, its off and v; f, or the settings page's picture's own.)
+local function Spring(s, dt, smooth, top)
 	local w = 2 / smooth
 	local reach = top * smooth
-	local pull = math.max(-reach, math.min(reach, f.off))
+	local pull = math.max(-reach, math.min(reach, s.off))
 	local fade = math.exp(-w * dt)
-	local step = (f.v + w * pull) * dt
-	f.v = (f.v - w * step) * fade
+	local step = (s.v + w * pull) * dt
+	s.v = (s.v - w * step) * fade
 	return (pull + step) * fade - pull
+end
+
+-- A pretend 180 by the turn key, for the tab's picture and its Smoothness: the glide's own sums as a new player has it
+-- (following from 30 degrees, quicker after a big turn), at a Speed (1 at the default). s: { off, v, left }, left the
+-- degrees still to turn. A frame of it; true once the view is back behind you. No tables made.
+local TRY_RATE, TRY_CHASE, TRY_NEAR = 180, 30, 10 -- degrees a second (the game's TurnSpeed), degrees, degrees
+function ns.FollowTurnsTry(s, dt, speed)
+	local turning = s.left > 0
+	local turned = math.min(s.left, TRY_RATE * dt)
+	s.left = s.left - turned
+	s.off = s.off - turned
+	if not turning or math.abs(s.off) >= TRY_CHASE or s.v ~= 0 then
+		s.off = s.off + Spring(s, dt, SMOOTH / speed, math.min((turning and TOP_KEY or TOP_BIG) * speed, TOP_CAP))
+	end
+	return not turning and math.abs(s.off) < DONE_DEG and math.abs(s.v) < DONE_SPEED
+end
+-- Smoothness: the seconds the view takes to come round (within 10 degrees) once you let go after a 180, at a Speed.
+local try = { off = 0, v = 0, left = 0 }
+local function TrySeconds(speed)
+	try.off, try.v, try.left = 0, 0, 180
+	local seconds = 0
+	for _ = 1, 1200 do -- (10 seconds after a second of turning is the slowest Speed there is)
+		local turning = try.left > 0
+		ns.FollowTurnsTry(try, 1 / 60, speed)
+		if not turning then
+			seconds = seconds + 1 / 60
+			if math.abs(try.off) <= TRY_NEAR then break end
+		end
+	end
+	return seconds
+end
+-- (Asked as the page refreshes and its slider moves: worked out again only for another Speed.)
+local known = { speed = nil, seconds = 0 }
+function ns.FollowTurnsSeconds(speed)
+	if known.speed ~= speed then known.speed, known.seconds = speed, TrySeconds(speed) end
+	return known.seconds
+end
+-- The Speed (a multiple of the default) that takes these seconds, between least and most. (16 tries: under 0.01 s off.)
+function ns.FollowTurnsSpeedFor(seconds, least, most)
+	for _ = 1, 16 do
+		local middle = (least + most) / 2
+		if TrySeconds(middle) > seconds then least = middle else most = middle end
+	end
+	return (least + most) / 2
 end
 
 -- Three turns begun within the last few seconds: steering a lot.
@@ -172,7 +219,7 @@ function Step(_, dt)
 		local smooth, top = SMOOTH / speed, TOP
 		if ns.FollowTurnsCorners("any") then top = turning and TOP_KEY or TOP_BIG end
 		if steering then smooth = smooth / STEER_TIGHTER end
-		moved = Spring(dt, smooth, math.min(top * speed, TOP_CAP))
+		moved = Spring(f, dt, smooth,math.min(top * speed, TOP_CAP))
 	else
 		f.v = math.abs(f.v) > DONE_SPEED and f.v * math.exp(-dt / BRAKE) or 0
 		moved = f.v * dt
