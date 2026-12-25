@@ -71,6 +71,9 @@ local function Run(client)
 	Check(ns.StopwatchRunning() == false, at .. "no stopwatch made yet: false, no error")
 
 	-- The reveal: held REVEAL seconds, and only with the setting on.
+	-- (Under the Timers icon's Show Advanced switch, which is under the UI Manager's: off in the stand-in.)
+	ns.db.handleFrames = true
+	Check(ns.db.handleTimers == true and ns.PageOn("handleTimers"), at .. "Show Advanced's switch is on to start with")
 	local now = 100
 	_G.GetTime = function() return now end
 	local woke = {}
@@ -90,6 +93,10 @@ local function Run(client)
 	ns.StopwatchReveal()
 	Check(ns.KEEP_UP.StopwatchFrame() == nil and #woke == 0, at .. "setting off: opened, nothing held, nothing woken")
 	ns.db.stopwatchReveal = true
+	ns.db.handleTimers = false
+	ns.StopwatchReveal()
+	Check(ns.KEEP_UP.StopwatchFrame() == nil and #woke == 0, at .. "Show Advanced off: opened, nothing held, nothing woken")
+	ns.db.handleTimers = true
 
 	-- Kept up while it counts: only with the setting on, only while counting.
 	now = 300
@@ -100,6 +107,9 @@ local function Run(client)
 	playing2 = true
 	local why2, page2, setting2 = ns.KEEP_UP.StopwatchFrame()
 	Check(why2 ~= nil and page2 == "Timers" and setting2 == "stopwatchKeepRunning", at .. "counting: held, with its words and setting")
+	ns.db.handleTimers = false
+	Check(ns.KEEP_UP.StopwatchFrame() == nil, at .. "Show Advanced off: counting, not held")
+	ns.db.handleTimers = true
 	ns.db.stopwatchKeepRunning = false
 	Check(ns.KEEP_UP.StopwatchFrame() == nil, at .. "setting off: counting, not held")
 	ns.db.stopwatchKeepRunning = true

@@ -28,7 +28,7 @@ function ns.StopwatchRunning()
 end
 
 function ns.StopwatchReveal()
-	if not ns.db.stopwatchReveal then return end
+	if not ns.db.stopwatchReveal or not ns.PageOn("handleTimers") then return end
 	revealUntil = GetTime() + REVEAL
 	ns.WakeFramesPass("stopwatch opened")
 	ns.WakeFramesAt(revealUntil + 0.05, "end: stopwatch reveal")
@@ -40,7 +40,9 @@ local OPENED = L["You just opened the stopwatch"]
 local COUNTING = L["The stopwatch is counting"]
 ns.KEEP_UP.StopwatchFrame = function()
 	if GetTime() < revealUntil then return OPENED, "Timers", "stopwatchReveal" end
-	if ns.db.stopwatchKeepRunning and ns.StopwatchRunning() then return COUNTING, "Timers", "stopwatchKeepRunning" end
+	if ns.db.stopwatchKeepRunning and ns.StopwatchRunning() and ns.PageOn("handleTimers") then
+		return COUNTING, "Timers", "stopwatchKeepRunning"
+	end
 end
 
 -- (Made when the game loads Blizzard_TimeManager, on its first use: the frames scan looks

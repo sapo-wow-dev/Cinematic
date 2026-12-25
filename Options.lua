@@ -20674,21 +20674,37 @@ function ns.CreateTimersAdvancedPanel()
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Show Advanced"])
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("timers"), ns.ShowInIndex("timers", "Timers"))
-	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
+	local outer, ShowOuter = ns.PageTabs(content, ns.ShowInTabs("timers"), ns.ShowInIndex("timers", "Timers"))
+	title:SetPoint("TOPLEFT", outer, "BOTTOMLEFT", 8, -14)
 
 	local subtitle = PageIntro(content, title, L["What brings the hidden stopwatch up."])
 
-	local function MakeBody()
+	-- (Its own switch, as every Show Advanced tab's: Menus & Info's below.)
 	local reveal = Check(content, "stopwatchReveal", L["Show the stopwatch when it opens"],
 		L["Brings the stopwatch up for a few seconds when you open it with /stopwatch."])
-	reveal:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -14)
+	local switch = PageSwitch(content, "handleTimers", L["Enable Page"],
+		L["Turns this page's stopwatch settings on or off."], subtitle)
+	local tabHosts, PickPart, TabsShown, AdoptTab = ns.PageTabsBelow(content, switch, {
+		{ L["Show Advanced"], L["What brings the hidden stopwatch up."] },
+	}, "Timers/page", nil, nil, 1, nil, true)
+	ns.ShowInParts(canvas, content, title, "timers", PickPart, ShowOuter, { label = "Timers",
+		icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", titles = { L["Show Advanced"] }, switchLabel = "Show Advanced" })
+
+	local function MakeBody()
+	reveal:SetParent(tabHosts[1]) -- (made before the switch: onto the tab too)
+	reveal:ClearAllPoints()
+	reveal:SetPoint("TOPLEFT", tabHosts[1], "TOPLEFT", -2, 0)
 
 	local keep = Check(content, "stopwatchKeepRunning", L["Keep the stopwatch up while it runs"],
 		L["Holds the stopwatch up while it counts."])
 	keep:SetPoint("TOPLEFT", reveal, "BOTTOMLEFT", 0, -6)
 
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	AdoptTab(switch) -- (everything above onto the Show Advanced tab)
+
+	canvas:SetScript("OnShow", PageShown(function()
+		Refresh()
+		TabsShown()
+	end, content))
 	end
 	lazyPages.Add(canvas, "Timers", MakeBody)
 	canvas:Hide()

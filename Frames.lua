@@ -1026,6 +1026,7 @@ ns.SHOW_IN_CHILDREN = {
 	showInInterface = { "handleInfoBars", "handleErrors" },
 	showInChat = { "handleChat", "handleBubbles" }, showInBuffs = { "handleBuffs" },
 	showInCooldowns = { "handleCooldowns" }, showInSwing = { "handleSwing" },
+	showInTimers = { "handleTimers" }, -- (Timers' Show Advanced: the stopwatch's reveal, GameTimers.lua, 2026-12-24)
 	mouseover = { "handleTooltips", "cursorHide" }, handlePlates = { "handlePlateIcons" },
 	-- (The Style hub's: under Enable Style as before, through their icon's.)
 	-- (plateLayout: Nameplate Style's Layout tab, PlateLayout.lua, 2026-11-25.)
