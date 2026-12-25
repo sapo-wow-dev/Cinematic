@@ -3,7 +3,7 @@
 -- choice pointed at saves nothing; own values' gold dots; what a click on the stage opens; Reset page.
 --   python -I Tools/offline/many.py --all "combattextpage forever views ct" "combattextpage forever use1 ct" ...
 -- (use: all of it, 90 s for ct; use1, use2, use3: a third each.)
--- arg 2: views (arg 4: a language: long, deDE...), use, cost, kit (/cine debug combattextstylepage itself, in pretend time), or a view to leave open for a picture ("text:all").
+-- arg 2: views (arg 4: a language: long, deDE...), use, apart (ct), cost, kit (/cine debug combattextstylepage itself, in pretend time), or a view to leave open for a picture ("text:all").
 -- arg 3: ct (Combat Text) or self (Text on You, Forever only).
 -- luacheck: ignore 111 112 113 121 122 143 211 212 431 631
 local client, what, which, lang = arg and arg[1] or "forever", arg and arg[2] or "views", arg and arg[3] or "ct", arg and arg[4]
@@ -55,19 +55,19 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local function Page() for _, page in pairs(P.pages) do if page:IsShown() then return page end end end
 	local function Open(t, r) P.Home() P.Open(t, r) Flush(SettingsPanel, 0.1) return Page() end
 	-- Every view.
-	local VIEWS = { { "home" }, { "shown" }, { "text", "all" }, { "textMore", "all" }, { "place", "all" }, { "motion", "all" }, { "motionMore", "all" } }
+	local VIEWS = { { "home" }, { "shown" }, { "text", "all" }, { "place", "all" }, { "motion", "all" } }
 	if which == "ct" then
 		for _, t in ipairs({ "schools", "spells", "add" }) do VIEWS[#VIEWS + 1] = { t } end
 		local ids = {}
-		for _, node in ipairs(CT.NODES) do if node.id ~= "all" then ids[#ids + 1] = node.id end end
+		for _, node in ipairs(CT.NODES) do if node.id ~= "all" and node.id ~= "damage" then ids[#ids + 1] = node.id end end
 		for name in pairs(db.combatTextSpells) do ids[#ids + 1] = CT.SpellId(name) end
 		for _, id in ipairs(ids) do
-			for _, t in ipairs({ "node", "text", "place", "motion", "motionMore" }) do VIEWS[#VIEWS + 1] = { t, id } end
+			for _, t in ipairs({ "node", "text", "place", "motion" }) do VIEWS[#VIEWS + 1] = { t, id } end
 			local node = CT.NODE[id]
 			if id == "spellCrit" or node and node.misses then VIEWS[#VIEWS + 1] = { "kids", id } end
 		end
 	else
-		VIEWS = { { "home" }, { "looks" }, { "shown" }, { "text" }, { "place" }, { "motion" }, { "motionMore" }, { "kinds" } }
+		VIEWS = { { "home" }, { "shown" }, { "text" }, { "place" }, { "motion" }, { "kinds" } }
 		for _, group in ipairs(ns.SELF_TEXT_GROUPS) do VIEWS[#VIEWS + 1] = { "kind", group.id } end
 	end
 	local function Name(view) return view[1] .. (view[2] and ":" .. view[2] or "") end
@@ -371,15 +371,71 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			-- The game's draws it: the look is grey, no texts of ours.
 			db.selfTextBy = "game"
 			P.Draw()
-			local dead = 0
-			for _, line in ipairs(LinesOf(Page())) do if line.item.dead then dead = dead + 1 end end
-			Check(dead == 13, "the game's: all but Shown is grey", dead)
+			for _, line in ipairs(LinesOf(Page())) do
+				Check((line.item.dead or false) == (line.item.to ~= "shown"), "the game's: all but Shown is grey: " .. line.item.name)
+			end
 			db.selfTextBy = nil
 			-- The game's own motion: what it leaves out isn't there.
 			db.selfTextMotion = "game"
 			Open("motion")
-			Check(#RowsOf(Page()) == 2, "the game's motion: Time and Crits stay are gone", #RowsOf(Page()))
+			local keys = {}
+			for i, row in ipairs(RowsOf(Page())) do keys[i] = row.row.key end
+			table.sort(keys)
+			keys = table.concat(keys, " ")
+			Check(keys == "selfTextMerge selfTextMost selfTextMotion" and #LinesOf(Page()) == 0, "the game's motion: only what it uses, no More", keys)
 			db.selfTextMotion = nil
+			-- The first page has the kinds your game makes, More the others; one turned on in the game comes out of More.
+			local Get, off = GetCVar, {}
+			GetCVar = function(name) if off[name] then return "0" end return name:find("^floatingCombatText.*_v2$") and "1" or Get(name) end
+			local function KindsOn()
+				local ids = {}
+				for _, line in ipairs(LinesOf(Page())) do if line.item.to == "kind" then ids[#ids + 1] = line.item.r end end
+				return table.concat(ids, " ")
+			end
+			P.Home()
+			Check(KindsOn() == "damage miss heal shield power combo aura alert", "all on in the game: eight on the first page", KindsOn())
+			for _, group in ipairs(ns.SELF_TEXT_GROUPS) do for _, tick in ipairs(group.id ~= "power" and group.tick or {}) do off[tick] = true end end
+			P.Home()
+			Check(KindsOn() == "damage heal shield power", "most off in the game: only the four it makes", KindsOn())
+			Open("kinds")
+			Check(KindsOn() == "miss combo aura alert low combat reward other", "...the others under More", KindsOn())
+			off.floatingCombatTextAuras_v2 = nil
+			P.Home()
+			Check(KindsOn() == "damage heal shield power aura", "Auras on in the game: on the first page", KindsOn())
+			GetCVar = Get
+			-- The preview's texts apart, so each can be read: every look, every place, all of them and one kind alone.
+			local looks = { { id = "down", size = 1, crit = 1.5, motion = "down" } }
+			for _, look in ipairs(ns.SELF_TEXT_LOOKS) do looks[#looks + 1] = look end
+			for _, look in ipairs(looks) do
+				local worst, at, seen = 0, "", 0
+				for _, view in ipairs({ "home", "kind" }) do
+					db.selfTextMotion, db.selfTextSize, db.selfTextCrit = look.motion, look.size, look.crit
+					if view == "home" then P.Home() else Open("kind", "damage") end
+					for step = 1, 260 do
+						P.With(P.Advance, 0.05)
+						local boxes = {}
+						for i, text in ipairs(P.board.live) do
+							if text:GetAlpha() > 0.5 then
+								local _, size = text:GetFont()
+								local scale = text.atScale or 1
+								boxes[#boxes + 1] = { text.atX, text.atY, text:GetStringWidth() * scale / 2, size * 0.7 * scale / 2, text:GetText() }
+							end
+							seen = math.max(seen, i)
+						end
+						for i, a in ipairs(boxes) do
+							for j = i + 1, #boxes do
+								local b = boxes[j]
+								local wide = a[3] + b[3] - math.abs(a[1] - b[1])
+								local over = a[4] + b[4] - math.abs(a[2] - b[2])
+								if wide > 2 and over > worst then worst, at = over, ("%s, %.2f s: %s on %s"):format(view, step * 0.05, a[5], b[5]) end
+							end
+						end
+					end
+				end
+				if os.getenv("CT_PROBE") then print(("PROBE %s: %.1f px over (%s), %d at once"):format(look.id, worst, at, seen)) end
+				Check(worst <= 3, look.id .. ": no text on another", ("%.1f px, %s"):format(worst, at))
+			end
+			db.selfTextMotion, db.selfTextSize, db.selfTextCrit = nil, nil, nil
 			-- A color "off" from an old save: hidden, and its switch shows it.
 			db.selfText_damageColor = "off"
 			P.Home()
@@ -461,6 +517,40 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			if not line:find("^combatTextStylePageTest") and not line:find("^testQueue") and not line:find("^slashUsage") then left[#left + 1] = line end
 		end
 		Check(#left == 0, "it leaves your settings as they were", table.concat(left, " | "):sub(1, 500))
+	elseif what == "apart" then
+		-- (ct) The stage's numbers apart, so each can be read: the fight, each text alone, the schools, a miss's words.
+		Start()
+		local size = function(number) return select(2, number.text:GetFont()) * number.text:GetEffectiveScale() / P.stage:GetEffectiveScale() end
+		local list = { { "home" }, { "schools" }, { "kids", "miss" }, { "kids", "spellMiss" } }
+		for _, id in ipairs({ "swing", "spell", "pet", "heal", "swingCrit", "spellFire", "spellCrit", "miss", CT.SpellId("Arcane Missiles") }) do list[#list + 1] = { "node", id } end
+		for _, view in ipairs(list) do
+			if view[1] == "home" then P.Home() else Open(view[1], view[2]) end
+			local worst, at, most = 0, "", 0
+			for step = 1, 240 do
+				P.With(P.Advance, 0.05)
+				ns.CombatTextStep()
+				local boxes = {}
+				for _, number in ipairs({ P.layer:GetChildren() }) do
+					if number:IsShown() and number.text and number:GetAlpha() > 0.4 then
+						local x, y = number.text:GetCenter()
+						local scale = number.text:GetEffectiveScale() / P.stage:GetEffectiveScale()
+						if x then boxes[#boxes + 1] = { x * scale, y * scale, number.text:GetStringWidth() * scale / 2, size(number) * 0.35, number.text:GetText() } end
+					end
+				end
+				most = math.max(most, #boxes)
+				for i, a in ipairs(boxes) do
+					for j = i + 1, #boxes do
+						local b = boxes[j]
+						local over = a[4] + b[4] - math.abs(a[2] - b[2])
+						if a[3] + b[3] - math.abs(a[1] - b[1]) > 2 and over > worst then
+							worst, at = over, ("%.2f s: %s on %s"):format(step * 0.05, a[5], b[5])
+						end
+					end
+				end
+			end
+			print(("APART %s: %.1f px over (%s), %d at once"):format(Name(view), worst, at, most))
+			Check(most > 0 and worst <= 3, Name(view) .. ": no number on another", ("%.1f px, %s"):format(worst, at))
+		end
 	elseif what == "cost" then
 		Start()
 		local function Cost(name, times, fn)

@@ -262,7 +262,8 @@ function ns.ExportProfile(name, longForm)
 		-- 20261230: Combat Text and Text on You are one page each: ns.CombatTextPagesForImport.
 		-- 20270101: Damage Vision has new types, and its look on its own page: ns.DamageTypesForImport.)
 		-- (20270102: Death Vision's page holds its camera, ns.DeathPageFromScene.)
-		defaultsSince = 20270102,
+		-- (20270105: Combat Text has no "Your damage" of its own, ns.CombatTextDamageForImport.)
+		defaultsSince = 20270105,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -449,6 +450,10 @@ function ns.ReadSharedProfile(text)
 	-- (And one from before Death Vision's page had the death camera: the page on for it. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270102 and ns.DeathPageFromScene then
 		ns.DeathPageFromScene(data.settings)
+	end
+	-- (And what was set on Combat Text's "Your damage", gone since 20270105. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270105 and ns.CombatTextDamageForImport then
+		ns.CombatTextDamageForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

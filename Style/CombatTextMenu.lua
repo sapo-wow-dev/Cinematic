@@ -30,6 +30,9 @@ local ALL = { "R", "G", "B", "Size", "Word", "CR", "CG", "CB", "Ticks" }
 for _, part in ipairs({ "text", "place", "motion" }) do
 	for _, setting in ipairs(LOOKS[part]) do ALL[#ALL + 1] = setting end
 end
+-- (A school's color is what its page is for: a dot only for the rest of its look.)
+local REST = {}
+for _, setting in ipairs(ALL) do if not Has(RGB, setting) then REST[#REST + 1] = setting end end
 local function Under(id, out)
 	out = out or {}
 	out[#out + 1] = id
@@ -146,7 +149,7 @@ local function Casts(id)
 	if CT.SpellName(id) then return true end
 	local node = NODE[id]
 	if node.word or node.misses then return false end
-	return id == "all" or id == "damage" or id:find("^spell") ~= nil or id:find("^heal") ~= nil
+	return id == "all" or id:find("^spell") ~= nil or id:find("^heal") ~= nil
 end
 local function Crits(id) return CT.SpellName(id) ~= nil or not (NODE[id].word or NODE[id].misses) end
 
@@ -242,7 +245,8 @@ local ROWS = {
 						if not node.pet then list[#list + 1] = { Raw(ShowKey(node.id)), not OFF_FOR[which][node.id] } end
 					end
 					return list
-				end } }
+				end },
+			Plain("sw", "Tag hits that partly landed", CT.Key("all", "Tags"), { yes = true, no = false }) }
 	end,
 	text = function(id)
 		local all, rows = id == "all", {}
@@ -250,17 +254,13 @@ local ROWS = {
 		if Crits(id) then rows[#rows + 1] = Percent("Crit size", id, "CritScale", 100, 300, 5) end
 		rows[#rows + 1] = Row("sel", "Font", id, "Font", { options = function() return T.Fonts() end })
 		rows[#rows + 1] = Row("sel", "Edge", id, "Edge", { options = Say(EDGES) })
-		if all then
-			if ns.isRetail then
-				rows[#rows + 1] = Plain("sel", "Number style", CT.Key("all", "Numbers"), { options = function() return CT.NUMBER_STYLES end })
-			end
-			rows[#rows + 1] = { t = "nav", l = "More", to = "textMore" }
-		elseif Casts(id) then
-			rows[#rows + 1] = Percent("Bigger per second of cast", id, "CastSize", 0, 50, 5)
+		if all and ns.isRetail then
+			rows[#rows + 1] = Plain("sel", "Number style", CT.Key("all", "Numbers"), { options = function() return CT.NUMBER_STYLES end })
 		end
+		if Casts(id) then rows[#rows + 1] = Percent("Bigger per second of cast", id, "CastSize", 0, 50, 5) end
+		if all then rows[#rows + 1] = ByKind("Size", "CastSize") end
 		return rows
 	end,
-	textMore = function(id) return { Percent("Bigger per second of cast", id, "CastSize", 0, 50, 5), ByKind("Size", "CastSize") } end,
 	place = function(id)
 		local rows = { Pixels("Height", id, "Y", -80, 150), Pixels("Across", id, "X", -150, 150),
 			Row("seg", "Starts", id, "Start", { options = Say(STARTS) }) }
@@ -268,14 +268,8 @@ local ROWS = {
 		return rows
 	end,
 	motion = function(id)
-		local more = { "Fade", "CastTime", "Pop" }
-		return { Row("sel", "Moves", id, "Move", { options = Say(MOVES) }), Percent("Climb", id, "Climb", 0, 300, 10),
-			Percent("Time on screen", id, "Time", 30, 300, 10),
-			{ t = "nav", l = "More", to = "motionMore", own = function() return Owns({ id }, more) end,
-				clear = function() return Clears({ id }, more) end } }
-	end,
-	motionMore = function(id)
-		local rows = { Percent("Fades from", id, "Fade", 10, 95, 5), Row("sw", "Pops in", id, "Pop", { yes = true, no = false }) }
+		local rows = { Row("sel", "Moves", id, "Move", { options = Say(MOVES) }), Percent("Climb", id, "Climb", 0, 300, 10),
+			Percent("Time on screen", id, "Time", 30, 300, 10), Percent("Fades from", id, "Fade", 10, 95, 5), Row("sw", "Pops in", id, "Pop", { yes = true, no = false }) }
 		if Casts(id) then rows[#rows + 1] = Percent("Longer per second of cast", id, "CastTime", 0, 50, 5) end
 		if id == "all" then
 			rows[#rows + 1] = ByKind("Time", "CastTime")
@@ -292,7 +286,7 @@ local ROWS = {
 				write = function(words) return { { Raw(key), words ~= "" and words or nil } } end,
 				own = function() return DB()[key] ~= nil end, clear = function() return { { Raw(key), nil } } end }
 		end
-		if id ~= "damage" then rows[#rows + 1] = ColorRow("Color", id, "") end
+		rows[#rows + 1] = ColorRow("Color", id, "")
 		if spell then rows[#rows + 1] = ColorRow("Its crits' color", id, "C") end
 		rows[#rows + 1] = Percent("Size", id, "Size", 50, 300, 5)
 		if spell then
@@ -302,9 +296,6 @@ local ROWS = {
 				get = function() return DB()[ticks] or "same" end,
 				write = function(value) return { { Raw(ticks), value ~= "same" and value or nil } } end,
 				own = function() return DB()[ticks] ~= nil end, clear = function() return { { Raw(ticks), nil } } end }
-		end
-		if id == "damage" then
-			rows[#rows + 1] = Plain("sw", "Tag hits that partly landed", CT.Key("all", "Tags"), { yes = true, no = false })
 		end
 		return rows
 	end,
@@ -325,22 +316,26 @@ local SUM = {
 }
 local function SameColor(a, b) return math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) + math.abs(a[3] - b[3]) < 0.01 end
 local function Holds(id)
-	return function(at) return at == id or not CT.SpellName(at) and id ~= "damage" and Has(Under(id), at) end
+	return function(at) return at == id or not CT.SpellName(at) and Has(Under(id), at) end
 end
 -- A text in a list, with its switch.
 local function TextLine(id, more)
-	local by, own = ByOf(id), id == "damage" and { id } or Under(id)
+	local by, own, schools = ByOf(id), Under(id), {}
 	local item = more or {}
 	if id == "spell" then
-		own = {}
+		own, schools = {}, SCHOOLS
 		for _, each in ipairs(Under(id)) do if not NODE[each].school then own[#own + 1] = each end end
 	end
 	item.name, item.key = Label(id), IsWho(id) and BY[id] or ShowKey(id)
 	item.to, item.r = "node", id
 	item.on = On(id)
 	item.set = function(on) P.Write(item.name .. " > " .. (on and L["On"] or L["Off"]), OnWrites(id, on)) end
-	item.own = Owns(own, ALL)
-	item.clear = function() return Clears(own, ALL) end
+	item.own = Owns(own, ALL) or Owns(schools, REST)
+	item.clear = function()
+		local list = Clears(own, ALL)
+		for _, each in ipairs(Clears(schools, REST)) do list[#list + 1] = each end
+		return list
+	end
 	if by == "game" then item.sum, item.dots = L["The game's"], nil end
 	item.dead = not IsWho(id) and (by == "none" or by == "game")
 	item.holds = Holds(id)
@@ -361,35 +356,27 @@ end
 -- The pages under the stage ---------------------------------------------------------------------------------
 local V = {}
 function V.home(_, page)
-	page.box = K.Box(page, 0, TITLE_H + 6 * PART_H + 2)
+	page.box = K.Box(page, 0, TITLE_H + 5 * PART_H + 2)
 	K.Title(page.box, 0, L["Look"])
 	K.Title(page.box, K.COL_X, L["Change it for"])
-	page.looks = P.Lines(K.Column(page.box, TITLE_H, 6 * PART_H, 0, K.COL_W), function()
+	page.looks = P.Lines(K.Column(page.box, TITLE_H, 5 * PART_H, 0, K.COL_W), function()
 		local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
 		local by, any = {}, false
 		for i, kind in ipairs({ "damage", "heal", "pet" }) do
 			by[i] = not On(kind) and "none" or Value(BY[kind])
 			any = any or by[i] == "ours" or by[i] == "group"
 		end
-		local dots = {}
-		for i, id in ipairs(SCHOOLS) do dots[i] = CT.Color(id) end
-		local same = true
-		for i = 2, #dots do same = same and SameColor(dots[1], dots[i]) end
-		local rest = {}
-		for _, setting in ipairs(ALL) do if not Has(RGB, setting) then rest[#rest + 1] = setting end end
 		return { { name = L["Theme"], sum = theme and L[theme.name] or L["The game's"], tail = "»", click = function() ns.OpenOptions("Style Themes") end },
-			{ name = L["Shown"], to = "shown", sum = by[1] == by[2] and by[1] == by[3] and NameIn(Words(WHO), by[1]) or L["Your own"] },
 			{ name = L["Text"], to = "text", r = "all", sum = SUM.text("all"), dead = not any },
-			{ name = L["Spell colors"], to = "schools", dots = same and { dots[1] } or dots, hot = "schools",
-				dead = by[1] ~= "ours", own = Owns(SCHOOLS, rest), clear = function() return Clears(SCHOOLS, rest) end },
 			{ name = L["Place"], to = "place", r = "all", sum = SUM.place("all"), dead = not any },
-			{ name = L["Motion"], to = "motion", r = "all", sum = SUM.motion("all"), dead = not any } }
+			{ name = L["Motion"], to = "motion", r = "all", sum = SUM.motion("all"), dead = not any },
+			{ name = L["Shown"], to = "shown", sum = by[1] == by[2] and by[1] == by[3] and NameIn(Words(WHO), by[1]) or L["Your own"] } }
 	end)
-	page.parts = P.Lines(K.Column(page.box, TITLE_H, 6 * PART_H, K.COL_X, K.COL_W), function()
+	page.parts = P.Lines(K.Column(page.box, TITLE_H, 5 * PART_H, K.COL_X, K.COL_W), function()
 		local list = {}
-		for _, id in ipairs({ "damage", "swing", "spell" }) do list[#list + 1] = TextLine(id, { hot = id }) end
+		for _, id in ipairs({ "swing", "spell" }) do list[#list + 1] = TextLine(id, { hot = id }) end
 		local ids = SpellIds()
-		list[4] = { name = L["Your spells"], to = "spells", key = CT.SPELLS_TAB, sum = tostring(#ids), on = CT.SpellsOn(), hot = ids[1],
+		list[3] = { name = L["Your spells"], to = "spells", key = CT.SPELLS_TAB, sum = tostring(#ids), on = CT.SpellsOn(), hot = ids[1],
 			set = function(on) P.Write(L["Your spells"] .. " > " .. (on and L["On"] or L["Off"]), { { Raw(CT.SPELLS_TAB), on } }) end,
 			own = Owns(ids, ALL), clear = function() return Clears(ids, ALL) end,
 			holds = function(at) return CT.SpellName(at) ~= nil end }
@@ -398,7 +385,7 @@ function V.home(_, page)
 	end)
 	function page.Refresh() page.looks.Refresh() page.parts.Refresh() end
 end
-local TITLE = { shown = "Shown", text = "Text", textMore = "More", place = "Place", motion = "Motion", motionMore = "More",
+local TITLE = { shown = "Shown", text = "Text", place = "Place", motion = "Motion",
 	schools = "Spell colors", spells = "Your spells", add = "Add a spell" }
 -- ("Swings: Misses", where its own name alone doesn't say whose.)
 local function Full(id)
@@ -413,7 +400,7 @@ local function TitleOf(view)
 	if view.t == "kids" then return Full(view.r) .. ": " .. (view.r == "spellCrit" and L["By school"] or L["Words"]) end
 	return view.r and view.r ~= "all" and Label(view.r) .. ": " .. L[TITLE[view.t]] or L[TITLE[view.t]]
 end
-for _, which in ipairs({ "shown", "text", "textMore", "place", "motion", "motionMore" }) do
+for _, which in ipairs({ "shown", "text", "place", "motion" }) do
 	V[which] = function(_, page, view)
 		local box = K.Box(page, HEAD, 10)
 		local Draw = P.Rows(box, 0, ROWS[which](view.r or "all"))
@@ -422,6 +409,16 @@ for _, which in ipairs({ "shown", "text", "textMore", "place", "motion", "motion
 			box:SetHeight(Draw())
 		end
 	end
+end
+-- Every school's color: one dot while they're all the same.
+local function ColorsLine()
+	local dots, same = {}, true
+	for i, id in ipairs(SCHOOLS) do
+		dots[i] = CT.Color(id)
+		same = same and SameColor(dots[1], dots[i])
+	end
+	return { name = L["Spell colors"], to = "schools", dots = same and { dots[1] } or dots,
+		own = Owns(SCHOOLS, REST), clear = function() return Clears(SCHOOLS, REST) end }
 end
 function V.node(_, page, view)
 	local id, spell = view.r, CT.SpellName(view.r)
@@ -440,9 +437,10 @@ function V.node(_, page, view)
 		below = function()
 			return { { name = L["Words"], to = "kids", r = id, own = Owns(node.children, ALL), clear = function() return Clears(node.children, ALL) end } }
 		end
-	elseif node and node.children and id ~= "damage" then
+	elseif node and node.children then
 		below = function()
 			local list = {}
+			if id == "spell" then list[1] = ColorsLine() end
 			for _, child in ipairs(node.children) do if not NODE[child].school then list[#list + 1] = TextLine(child) end end
 			return list
 		end
@@ -652,10 +650,12 @@ end
 
 -- The stage: a fight -----------------------------------------------------------------------------------------
 -- { time, text, its hit, its cast, its spell, a tick }: your hits on the mob, your heals on a friend.
-local FIGHT = { { 0, "swing" }, { 0.5, "spellFire", nil, 2.5 }, { 0.7, "heal", nil, 2.5 }, { 1.1, "pet" },
-	{ 1.6, "spellCrit", "spellFire", 2.5 }, { 2.95, "missDodge" }, { 3, "spellShadow", nil, 0, true }, { 3.05, "pet" },
-	{ 3.2, "healCrit", "heal", 2.5 }, { 4, "swingCrit" }, { 4.7, "spellMissResist" }, { 4.75, "spellFrost", nil, 2.5 }, { 4.9, "heal", nil, 0 } }
-local FIGHT_LAP, LAP, FROZEN, FROZEN_ONE = 5.6, 4, 3.5, 1.25
+-- (A hit can be read for about a second, a crit for one and a half: the next one on that plate comes after, or together
+-- with it, side by side.)
+local FIGHT = { { 0, "swing" }, { 0.05, "pet" }, { 0.9, "spellFire", nil, 2.5 }, { 1, "heal", nil, 2.5 }, { 1.95, "spellCrit", "spellFire", 2.5 },
+	{ 2.1, "healCrit", "heal", 2.5 }, { 3.55, "missDodge" }, { 3.6, "spellShadow", nil, 0, true }, { 3.65, "pet" }, { 3.7, "heal", nil, 0 },
+	{ 4.7, "swingCrit" }, { 6.25, "spellMissResist" }, { 6.3, "spellFrost", nil, 2.5 } }
+local FIGHT_LAP, LAP, FROZEN, FROZEN_ONE, NEXT = 7.4, 4, 4, 1.25, 0.95
 local ZOOM, TOP, CLIMB = 0.58, 48, 0.65 -- (its bar at the middle; a number's climb less than its size, so it's gone before the top)
 local function StepsFor(view)
 	local id = view.r
@@ -663,28 +663,28 @@ local function StepsFor(view)
 		if not P.hot then return FIGHT, FIGHT_LAP, FROZEN end
 		id = P.hot
 	end
-	if view.t == "schools" or id == "schools" then
+	if view.t == "schools" then
 		local steps = {}
-		for i, each in ipairs(SCHOOLS) do steps[i] = { (i - 1) * 0.6, each, nil, i % 2 == 0 and 2.5 or 0 } end
-		return steps, LAP, FROZEN_ONE
+		for i, each in ipairs(SCHOOLS) do steps[i] = { (i - 1) * NEXT, each, nil, i % 2 == 0 and 2.5 or 0 } end
+		return steps, #steps * NEXT + 0.2, FROZEN_ONE
 	end
-	if not id or id == "all" or id == "damage" then return FIGHT, FIGHT_LAP, FROZEN end -- (its hits alone: no friend on stage)
+	if not id or id == "all" then return FIGHT, FIGHT_LAP, FROZEN end
 	local spell = CT.SpellName(id)
 	if spell then
 		local base, info = CT.SpellBase(spell), CT.SpellInfo(spell) or {}
 		local via = base == "pet" and (info.school and CT.SCHOOL_NODE[info.school] or "spell") or nil
-		local steps = { { 0, base, via, 0, spell }, { 0.8, CT.CritOf(base), via or base, 2.5, spell }, { 1.6, base, via, 2.5, spell } }
-		if info.ticks then steps[4] = { 2.3, base, via, 0, spell, true } end
-		return steps, LAP, FROZEN_ONE
+		local steps = { { 0, base, via, 0, spell }, { 1.05, CT.CritOf(base), via or base, 2.5, spell }, { 2.6, base, via, 2.5, spell } }
+		if info.ticks then steps[4] = { 2.6 + NEXT, base, via, 0, spell, true } end
+		return steps, LAP + (info.ticks and NEXT or 0), FROZEN_ONE
 	end
 	local node = NODE[id]
 	if node.crit or node.word then return { { 0, id, node.critOf }, { 1.6, id, node.critOf } }, LAP, FROZEN_ONE end
 	if not node.sample then
 		local steps = {}
-		for i, child in ipairs(node.children) do steps[i] = { (i - 1) * 0.7, child } end
-		return steps, math.max(LAP, #steps * 0.7 + 0.8), FROZEN_ONE
+		for i, child in ipairs(node.children) do steps[i] = { (i - 1) * NEXT, child } end
+		return steps, math.max(LAP, #steps * NEXT + 0.2), FROZEN_ONE
 	end
-	return { { 0, id, nil, 0 }, { 0.8, CT.CritOf(id), id, 2.5 }, { 1.6, id, nil, 2.5 }, { 1.65, id } }, LAP, FROZEN_ONE
+	return { { 0, id, nil, 0 }, { 1.05, CT.CritOf(id), id, 2.5 }, { 2.6, id, nil, 2.5 }, { 2.65, id } }, LAP, FROZEN_ONE
 end
 -- One of the two the numbers are on: a figure, its nameplate over its head.
 local PLATE_ART = "UI-HUD-CoolDownManager-Bar"
@@ -794,7 +794,7 @@ local function MakeStage(_, stage)
 		run.steps, run.lap = steps, lap
 		run.at, run.i = 0, 1
 		local at = view.t == "home" and P.hot or view.r
-		local heal = at and at ~= "all" and at ~= "schools" and KindOf(at) == "heal"
+		local heal = at and at ~= "all" and KindOf(at) == "heal"
 		local both = view.t == "home" and not P.hot
 		P.friend:SetShown(both or heal or view.t == "home")
 		P.foe:SetShown(both or not heal or view.t == "home")
@@ -821,7 +821,7 @@ local function MakeStage(_, stage)
 	end
 end
 
-local ALL_VIEWS = { "shown", "text", "textMore", "place", "motion", "motionMore" }
+local ALL_VIEWS = { "shown", "text", "place", "motion" }
 P = T.New({ page = "Combat Text Style", title = "Combat Text Style", key = "combatTextStyle", frame = "ct", tab = 1,
 	intro = "Shows damage and healing numbers of our own in place of the game's.",
 	switchTip = "Turns this page's combat text on or off.", tip = "You may see other people's damage as your own.",
@@ -845,13 +845,12 @@ P = T.New({ page = "Combat Text Style", title = "Combat Text Style", key = "comb
 	stands = function(Stand)
 		for _, view in ipairs(ALL_VIEWS) do
 			for _, row in ipairs(ROWS[view]("all")) do
-				if row.t ~= "nav" then Stand(L[TITLE[view]] .. " > " .. L[row.l], row.key, view, view ~= "shown" and "all" or nil) end
+				Stand(L[TITLE[view]] .. " > " .. L[row.l], row.key, view, view ~= "shown" and "all" or nil)
 			end
 		end
 		Stand(L["Spell colors"], nil, "schools")
 		Stand(L["Your spells"], CT.SPELLS_TAB, "spells")
 		Stand(L["Add a spell"], nil, "add")
-		Stand(L["Damage"] .. " > " .. L["Tag hits that partly landed"], CT.Key("all", "Tags"), "node", "damage")
 		for _, node in ipairs(NODES) do
 			if node.id ~= "all" and node.id ~= "damage" then
 				Stand(Full(node.id), node.word and CT.Key(node.id, "Word") or CT.Key(node.id, "R"), "node", node.id)

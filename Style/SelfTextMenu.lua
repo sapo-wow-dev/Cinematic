@@ -13,7 +13,7 @@ local L, C = ns.L, ns.Studio.C
 local Raw, Value, DB, Words, NameIn = T.Raw, T.Value, T.DB, T.Words, T.NameIn
 local HEAD, PART_H, TITLE_H = K.HEAD, K.PART_H, K.TITLE_H
 local GROUPS, PARTS = ns.SELF_TEXT_GROUPS, ns.SELF_TEXT_PARTS
-local FIRST = 8 -- (kinds on the first page; the rest under More)
+local FIRST = 8 -- (kinds on the first page at most; the rest under More)
 local GROUP = {}
 for _, group in ipairs(GROUPS) do GROUP[group.id] = group end
 local P
@@ -103,10 +103,8 @@ local ROWS = {
 	motion = function()
 		return { Plain("sel", "Moves", "selfTextMotion", { options = Say(MOVES) }),
 			Plain("slide", "Time on screen", "selfTextLife", { min = 0.6, max = 4, step = 0.1, unit = "s", has = AnyOurs }),
-			Switch("Crits stay", "selfTextSticky", AnyOurs), { t = "nav", l = "More", to = "motionMore" } }
-	end,
-	motionMore = function()
-		return { Percent("Fades from", "selfTextFade", 20, 95, 5, AnyOurs), Switch("Merge repeats", "selfTextMerge"),
+			Percent("Fades from", "selfTextFade", 20, 95, 5, AnyOurs), Switch("Crits stay", "selfTextSticky", AnyOurs),
+			Switch("Merge repeats", "selfTextMerge"),
 			Plain("slide", "At most", "selfTextMost", { min = 5, max = 40, step = 1 }) }
 	end,
 	kind = function(id)
@@ -153,7 +151,12 @@ local function SpotOn(spot)
 end
 local function OnName(list, is)
 	for _, each in ipairs(list) do if is(each) then return each.label end end
-	return L["Your own"]
+end
+-- The quick look that's on, else the font and its size.
+local function TextSum()
+	local size = tonumber(Value("selfTextSize")) or 1
+	return OnName(LOOKS, LookOn) or NameIn(T.Fonts(), Value("selfTextFont"))
+		.. (not K.Same(size, 1) and ", " .. math.floor(size * 100 + 0.5) .. " %" or "")
 end
 -- Five of them side by side; pointed at, the stage shows it.
 local function Cards(box, words, list, writes, is, picture)
@@ -221,6 +224,15 @@ end
 -- The pages under the stage ---------------------------------------------------------------------------------
 local V = {}
 local function OffInGame(id) return ns.SelfTextGameTick and ns.SelfTextGameTick(id) == "off" end
+-- The kinds your game makes, on the first page; under More: the ones off in the game, and Anything else.
+local function Kinds()
+	local main, rest = {}, {}
+	for _, group in ipairs(GROUPS) do
+		local list = #main < FIRST and group.id ~= "other" and not OffInGame(group.id) and main or rest
+		list[#list + 1] = group.id
+	end
+	return main, rest
+end
 local function KindWrites(id, on)
 	local list = { { Raw(Key(id, "Show")), on } }
 	if on and Part(id, "Color") == "off" then list[2] = { Raw(Key(id, "Color")), "game" } end
@@ -234,42 +246,37 @@ local function KindLine(id, dead)
 		set = not off and function(on) P.Write(label .. " > " .. (on and L["On"] or L["Off"]), KindWrites(id, on)) end or nil,
 		holds = function(at) return at == id end }
 end
-local function Rest()
-	local ids = {}
-	for i = FIRST + 1, #GROUPS do ids[#ids + 1] = GROUPS[i].id end
-	return ids
-end
 local function Dead() return Value("selfTextBy") ~= "ours" end
 function V.home(_, page)
-	page.box = K.Box(page, 0, TITLE_H + (FIRST + 1) * PART_H + 2)
+	page.box = K.Box(page, 0, 10)
 	K.Title(page.box, 0, L["Look"])
 	K.Title(page.box, K.COL_X, L["Change it for"])
-	page.looks = P.Lines(K.Column(page.box, TITLE_H, 5 * PART_H, 0, K.COL_W), function()
-		local dead, size = Dead(), tonumber(Value("selfTextSize")) or 1
-		return { { name = L["Quick looks"], to = "looks", sum = OnName(LOOKS, LookOn), dead = dead },
-			{ name = L["Shown"], to = "shown", sum = NameIn(Words(WHO), Value("selfTextBy")) },
-			{ name = L["Text"], to = "text", dead = dead, sum = NameIn(T.Fonts(), Value("selfTextFont"))
-				.. (not K.Same(size, 1) and ", " .. math.floor(size * 100 + 0.5) .. " %" or "") },
-			{ name = L["Place"], to = "place", sum = OnName(SPOTS, SpotOn), dead = dead },
-			{ name = L["Motion"], to = "motion", sum = NameIn(Words(MOVES), Value("selfTextMotion")), dead = dead } }
+	page.looks = P.Lines(K.Column(page.box, TITLE_H, 4 * PART_H, 0, K.COL_W), function()
+		local dead = Dead()
+		return { { name = L["Text"], to = "text", sum = TextSum(), dead = dead },
+			{ name = L["Place"], to = "place", sum = OnName(SPOTS, SpotOn) or L["Your own"], dead = dead },
+			{ name = L["Motion"], to = "motion", sum = NameIn(Words(MOVES), Value("selfTextMotion")), dead = dead },
+			{ name = L["Shown"], to = "shown", sum = NameIn(Words(WHO), Value("selfTextBy")) } }
 	end)
 	page.parts = P.Lines(K.Column(page.box, TITLE_H, (FIRST + 1) * PART_H, K.COL_X, K.COL_W), function()
-		local list, dead, rest = {}, Dead(), Rest()
-		for i = 1, FIRST do list[i] = KindLine(GROUPS[i].id, dead) end
-		list[FIRST + 1] = { name = L["More"], to = "kinds", dead = dead, hot = "kinds", own = Owns(rest), clear = function() return Clears(rest) end,
+		local list, dead, main, rest = {}, Dead(), Kinds()
+		for i, id in ipairs(main) do list[i] = KindLine(id, dead) end
+		list[#list + 1] = { name = L["More"], to = "kinds", dead = dead, hot = "kinds", own = Owns(rest), clear = function() return Clears(rest) end,
 			holds = function(at)
 				for _, id in ipairs(rest) do if id == at then return true end end
 			end }
 		return list
 	end)
-	function page.Refresh() page.looks.Refresh() page.parts.Refresh() end
+	function page.Refresh()
+		page.box:SetHeight(TITLE_H + math.max(page.looks.Refresh(), page.parts.Refresh()) + 2)
+	end
 end
-local TITLE = { looks = "Quick looks", shown = "Shown", text = "Text", place = "Place", motion = "Motion", motionMore = "More", kinds = "More" }
+local TITLE = { shown = "Shown", text = "Text", place = "Place", motion = "Motion", kinds = "More" }
 local function TitleOf(view)
 	if view.t == "kind" then return GROUP[view.r].label end
 	return L[TITLE[view.t]]
 end
-for _, which in ipairs({ "text", "motion", "motionMore", "kind" }) do
+for _, which in ipairs({ "motion", "kind" }) do
 	V[which] = function(_, page, view)
 		local box = K.Box(page, HEAD, 10)
 		local id = view.r
@@ -311,29 +318,26 @@ function V.shown(_, page)
 		box:SetHeight(Draw() + 8 + host:GetHeight())
 	end
 end
-function V.looks(_, page)
-	local box = K.Box(page, HEAD, 112)
-	page.cards = Cards(box, "Quick looks", LOOKS, LookWrites, LookOn, LookPicture)
-	function page:Refresh()
-		self.head:Set(TitleOf({ t = "looks" }))
-		for _, card in ipairs(self.cards) do card:Paint() end
+-- Five to pick from on top, its own rows under them.
+local function CardPage(which, words, list, writes, is, picture)
+	V[which] = function(_, page)
+		local box = K.Box(page, HEAD, 10)
+		page.cards = Cards(box, words, list, writes, is, picture)
+		local Draw = P.Rows(box, 112, ROWS[which]())
+		function page:Refresh()
+			self.head:Set(TitleOf({ t = which }))
+			for _, card in ipairs(self.cards) do card:Paint() end
+			box:SetHeight(112 + Draw())
+		end
 	end
 end
-function V.place(_, page)
-	local box = K.Box(page, HEAD, 10)
-	page.cards = Cards(box, "Place", SPOTS, SpotWrites, SpotOn, SpotPicture)
-	local Draw = P.Rows(box, 112, ROWS.place())
-	function page:Refresh()
-		self.head:Set(TitleOf({ t = "place" }))
-		for _, card in ipairs(self.cards) do card:Paint() end
-		box:SetHeight(112 + Draw())
-	end
-end
+CardPage("text", "Quick looks", LOOKS, LookWrites, LookOn, LookPicture)
+CardPage("place", "Place", SPOTS, SpotWrites, SpotOn, SpotPicture)
 function V.kinds(_, page)
 	local box = K.Box(page, HEAD, 10)
 	local lines = P.Lines(box, function()
 		local list = {}
-		for i, id in ipairs(Rest()) do list[i] = KindLine(id) list[i].hot = nil end
+		for i, id in ipairs((select(2, Kinds()))) do list[i] = KindLine(id) list[i].hot = nil end
 		return list
 	end)
 	function page:Refresh()
@@ -348,6 +352,9 @@ local MIX = { { "-26", "damage" }, { "+120", "heal" }, { "Dodge", "miss" }, { "-
 	{ "Overpower!", "alert" }, { "+412", "heal", true }, { "-22", "damage" }, { "-22", "damage" }, { "Absorb", "shield" },
 	{ "Mana Low", "low" }, { "+64", "heal" }, { "+Combat", "combat" } }
 local EVERY, FROZEN = 0.38, 1.7
+-- Longer between texts where they'd be on each other, so each can be read: an arc falls back through the next one, and
+-- the game's crits stay where they are, the next text climbing through them.
+local EVERY_OF, CRIT_MORE, GAME_AFTER = { game = 0.5, arc = 1, pop = 0.6 }, 0.35, 1.75
 local ZOOM, RISE = 0.72, 0.55 -- (its way up closer together than its size, so all of it fits)
 local LIFT, OVER = -30 / RISE, -61 / ZOOM
 local function MakeStage(_, stage)
@@ -376,7 +383,7 @@ local function MakeStage(_, stage)
 		for i = #pool, 1, -1 do pool[i] = nil end
 		local id = view.t == "home" and P.hot or view.t == "kind" and view.r
 		if id == "kinds" or view.t == "kinds" then
-			for _, each in ipairs(Rest()) do pool[#pool + 1] = { GROUP[each].sample, each } end
+			for _, each in ipairs((select(2, Kinds()))) do pool[#pool + 1] = { GROUP[each].sample, each } end
 		elseif id then
 			local group = GROUP[id]
 			pool[1] = { group.sample, id }
@@ -386,12 +393,19 @@ local function MakeStage(_, stage)
 			for _, each in ipairs(MIX) do if not P.On() or On(each[2]) and not OffInGame(each[2]) then pool[#pool + 1] = each end end
 		end
 	end
+	-- How long till the next text, after this one.
+	local function Wait(each, after)
+		if not P.On() or Value("selfTextBy") ~= "ours" then return EVERY end
+		local move = MoveOf(each[2])
+		if each[3] and move == "game" then return GAME_AFTER end
+		return (EVERY_OF[move] or EVERY) + ((each[3] or after[3]) and EVERY_OF[move] and CRIT_MORE or 0)
+	end
 	function P.Advance(elapsed)
 		board.now = board.now + elapsed
 		run.next = run.next - elapsed
 		if run.next <= 0 and #pool > 0 then
-			run.next = run.next + EVERY
 			run.n = run.n % #pool + 1
+			run.next = run.next + Wait(pool[run.n], pool[run.n % #pool + 1])
 			local each, by = pool[run.n], P.On() and Value("selfTextBy") or "game"
 			if by == "game" then ns.SelfTextGameSample(each[1], each[2], board)
 			elseif by == "ours" then ns.SelfTextSample(each[1], each[2], each[3], board) end
@@ -521,10 +535,10 @@ P = T.New({ page = "Self Text Style", title = "Text on You Style", key = "selfTe
 		for _, group in ipairs(GROUPS) do for _, part in ipairs(PARTS) do One(Key(group.id, part)) end end
 	end,
 	stands = function(Stand)
-		Stand(L["Quick looks"], "selfTextLook", "looks")
-		for _, view in ipairs({ "shown", "text", "place", "motion", "motionMore" }) do
+		Stand(L["Quick looks"], "selfTextLook", "text")
+		for _, view in ipairs({ "shown", "text", "place", "motion" }) do
 			for _, row in ipairs(ROWS[view]()) do
-				if row.t ~= "nav" then Stand(L[TITLE[view]] .. " > " .. L[row.l], row.key, view) end
+				Stand(L[TITLE[view]] .. " > " .. L[row.l], row.key, view)
 			end
 		end
 		Stand(L["Side"], "selfTextSide", "place")

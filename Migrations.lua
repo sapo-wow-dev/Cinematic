@@ -9852,6 +9852,57 @@ STEPS[#STEPS + 1] = function()
 	db.deathPageV1 = true
 end
 
+-- Combat Text has no "Your damage" of its own since 2026-12-25 (Style/CombatTextMenu.lua): what was set on it goes to
+-- Swings and Spells and abilities, each where it had none of its own, so every number looks as it did. (Its color never
+-- showed: both have their own from the start. Your pet's hits take theirs from one of the two.) Live settings, saved
+-- profiles, reset points, backups, older shared codes. Plain values, no Style code read: right with Style left out too.
+-- Tools/offline/combattextdamagematrix.lua. Cost: once ever, a few reads a profile.
+local DAMAGE_LOOK = { "Font", "Size", "CritScale", "CastSize", "Edge", "Y", "X", "Start", "Move", "Climb", "Time", "CastTime", "Fade", "Pop" }
+function ns.CombatTextDamageForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Now(key)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		return value
+	end
+	for _, setting in ipairs(DAMAGE_LOOK) do
+		local value = Now("ct_damage_" .. setting)
+		if value ~= nil then
+			for _, id in ipairs({ "swing", "spell" }) do
+				local key = "ct_" .. id .. "_" .. setting
+				if Now(key) == nil then store[key] = value end
+			end
+		end
+		store["ct_damage_" .. setting] = nil
+	end
+	for _, c in ipairs({ "R", "G", "B" }) do store["ct_damage_" .. c] = nil end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.combatTextDamageV1 then return end
+	if not ns.newInstall then
+		local Convert = ns.CombatTextDamageForImport
+		Convert(db)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for name, copy in pairs(type(list) == "table" and list or {}) do
+				local ok, base = pcall(ns.RawProfileBase, name)
+				Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy,
+					ok and type(base) == "table" and base or nil)
+			end
+		end
+		local function Backups(list)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then Convert(backup.settings) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.combatTextDamageV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

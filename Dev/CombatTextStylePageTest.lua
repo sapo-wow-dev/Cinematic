@@ -85,14 +85,14 @@ end
 local function Views(P)
 	local CT = ns.CombatTexts
 	if P == ns.selfTextMenu then
-		local list = { { "home" }, { "looks" }, { "shown" }, { "text" }, { "place" }, { "motion" }, { "motionMore" }, { "kinds" } }
+		local list = { { "home" }, { "shown" }, { "text" }, { "place" }, { "motion" }, { "kinds" } }
 		for _, group in ipairs(ns.SELF_TEXT_GROUPS) do list[#list + 1] = { "kind", group.id } end
 		return list
 	end
-	local list = { { "home" }, { "shown" }, { "text", "all" }, { "textMore", "all" }, { "place", "all" }, { "motion", "all" }, { "motionMore", "all" },
-		{ "schools" }, { "spells" }, { "add" }, { "kids", "spellMiss" }, { "kids", "spellCrit" }, { "text", "swing" }, { "motionMore", "spell" },
+	local list = { { "home" }, { "shown" }, { "text", "all" }, { "place", "all" }, { "motion", "all" },
+		{ "schools" }, { "spells" }, { "add" }, { "kids", "spellMiss" }, { "kids", "spellCrit" }, { "text", "swing" }, { "motion", "spell" },
 		{ "node", CT.SpellId("Shadow Bolt") }, { "node", CT.SpellId("Arcane Missiles") } }
-	for _, node in ipairs(CT.NODES) do if node.id ~= "all" then list[#list + 1] = { "node", node.id } end end
+	for _, node in ipairs(CT.NODES) do if node.id ~= "all" and node.id ~= "damage" then list[#list + 1] = { "node", node.id } end end
 	return list
 end
 local function Each(frame, want, into)
@@ -157,7 +157,8 @@ ns.TestKit.Define({
 		{ key = "views", title = "every view opens and fits, in real letters", handsOff = true, run = function(r)
 			KeepYours(r)
 			r:Verdict(ns.db.combatTextPagesV1 == true, "the update of the old tabs ran")
-			local SHOT = { home = true, shown = true, looks = true, place = true, schools = true, spells = true, add = true, kinds = true, kids = true }
+			r:Verdict(ns.db.combatTextDamageV1 == true and ns.db.ct_damage_Size == nil, "Your damage's own look went to Swings and Spells")
+			local SHOT = { home = true, shown = true, place = true, schools = true, spells = true, add = true, kinds = true, kids = true }
 			for _, P in ipairs(Pages()) do
 				if not Open(r, P) then return end
 				local count, bad, shots = 0, 0, {}
@@ -283,12 +284,41 @@ ns.TestKit.Define({
 			r:WaitStable(function() return pcall(P.you.GetModelFileID, P.you) and Steps.Num(P.you:GetModelFileID()) end, 0.3, 5, 0.1)
 			r:Verdict(Steps.Num(P.you:GetModelFileID()) ~= nil, "you're on the stage")
 			for _, look in ipairs(ns.SELF_TEXT_LOOKS) do
-				Go(P, { "looks" })
+				Go(P, { "text" })
 				for i, card in ipairs(Shown(P).cards) do if ns.SELF_TEXT_LOOKS[i] == look then card:Click() end end
 				r:Sleep(1.6)
 				r:Verdict(#P.board.live > 0, look.label .. ": texts on the stage")
 				r:Shot("quick look " .. look.label, { behind = _G.SettingsPanel })
 			end
+			-- The first page: the kinds your game makes, no more.
+			P.Home()
+			local wrong = {}
+			for _, line in ipairs(LinesOf(Shown(P))) do
+				if line.item.to == "kind" and ns.SelfTextGameTick(line.item.r) == "off" then wrong[#wrong + 1] = line.item.name end
+			end
+			r:Verdict(#wrong == 0, "nothing off in the game on the first page " .. table.concat(wrong, ", "))
+			-- The game's motion: no text on another, in real letters.
+			P.Write("test", { { "selfTextMotion", "game" } })
+			local worst, which = 0, "none"
+			for _ = 1, 90 do
+				r:Sleep(0.1)
+				local live = P.board.live
+				for i, a in ipairs(live) do
+					for j = i + 1, #live do
+						local b = live[j]
+						if a:GetAlpha() > 0.5 and b:GetAlpha() > 0.5 then
+							local ax, ay, bx, by = a.atX, a.atY, b.atX, b.atY
+							local _, ha = a:GetFont()
+							local _, hb = b:GetFont()
+							local wide = (a:GetStringWidth() + b:GetStringWidth()) / 2 - math.abs((ax or 0) - (bx or 0))
+							local over = (ha * (a.atScale or 1) + hb * (b.atScale or 1)) * 0.35 - math.abs((ay or 0) - (by or 0))
+							if ax and bx and wide > 2 and over > worst then worst, which = over, a:GetText() .. " on " .. b:GetText() end
+						end
+					end
+				end
+			end
+			r:Verdict(worst <= 3, ("the game's motion: each text can be read, %.1f px over at most (%s)"):format(worst, which))
+			r:Shot("the game's motion", { behind = _G.SettingsPanel })
 			for i, spot in ipairs(ns.SELF_TEXT_POSITIONS) do
 				Go(P, { "place" })
 				Shown(P).cards[i]:Click()

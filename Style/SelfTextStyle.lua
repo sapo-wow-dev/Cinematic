@@ -81,7 +81,7 @@ local GROUPS = {
 		tick = { "floatingCombatTextEnergyGains_v2" } },
 	{ id = "combo", label = L["Combo points"], color = { 1, 0.82, 0 }, sample = "<2 Combo Points>",
 		tick = { "floatingCombatTextComboPoints_v2" } },
-	{ id = "aura", label = L["Auras gained and lost"], color = { 1, 0.9, 0.4 }, sample = "<Demon Skin>",
+	{ id = "aura", label = L["Auras"], color = { 1, 0.9, 0.4 }, sample = "<Demon Skin>",
 		tick = { "floatingCombatTextAuras_v2" } },
 	{ id = "alert", label = L["Spell alerts"], color = { 1, 0.82, 0 }, sample = "Overpower!",
 		tick = { "floatingCombatTextReactives_v2" } },
