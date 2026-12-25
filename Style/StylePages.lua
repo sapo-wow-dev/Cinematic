@@ -649,7 +649,7 @@ end
 -- General's Pages tab shows them all as cards (GeneralStyle.lua's GALLERY).
 ns.STYLE_PAGES = {
 	["Unit Style"] = true, ["Unit Cast Style"] = true, ["Personal Style"] = true,
-	["Raid Style"] = true, ["Action Style"] = true, ["Cooldown Manager Style"] = true,
+	["Raid Style"] = true, ["Action Style"] = true,
 	["Combat Text Style"] = true, ["Self Text Style"] = true,
 	["Nameplate Style"] = true, ["Nameplate Marks"] = true, ["Name Style"] = true,
 	["Bubble Style"] = true, ["Tooltip Style"] = true, ["Minimap Style"] = true,
@@ -1422,13 +1422,15 @@ local SHOW_IN_TABS = {
 		{ "Show Advanced", "Timers", "What brings the hidden stopwatch up." },
 	},
 	-- (Out of Timers', 2026-11-17: the HUD page's section, then Options.lua's page.)
+	-- (With Style loaded, one page: Style/CooldownPage.lua, its old tabs gone.)
 	cdm = {
-		{ "Show", "HUD:cdm", "CineMode hides the Cooldown Manager: pick which bars show, and when." },
+		{ "Show", "HUD:cdm", "CineMode hides the Cooldown Manager: pick which bars show, and when.",
+			has = function() return not ns.cooldownPage end },
 		-- (Its page's two parts on this line since 2026-11-19, tabs under the
 		-- title before: CDM, its spells' icons, and Settings, the rest.)
 		{ "CDM", "Cooldown Manager", "Each bar's and spell's icons: when they show, numbers, keybinds and more." },
-		{ "Settings", "Cooldown Settings", "Smart set, and how icons flash when a cooldown ends." },
-		{ "Cooldown Manager Style", "Cooldown Manager Style", "How the drain ring on your tracked buffs looks." }, -- (CdmStyle.lua)
+		{ "Settings", "Cooldown Settings", "Smart set, and how icons flash when a cooldown ends.",
+			has = function() return not ns.cooldownPage end },
 	},
 	-- (Not on retail: the game has no swing timer there, so neither page is made.)
 	swing = {

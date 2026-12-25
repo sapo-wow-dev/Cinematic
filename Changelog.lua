@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-25", page = "Cooldown Manager", title = "Cooldown Manager's new page",
+		text = "Your bars are drawn at the top: click a bar or a spell to pick when it shows and how it looks. " ..
+			"Show, CDM, Settings and Style are now one page. Your settings are kept." },
 	{ date = "2026-12-25", page = "Letterbox", title = "Simpler Visuals and Audio pages",
 		text = "Letterbox, Weather, Screen Effects, Graphics Boost and Audio are now one page each, with the look and the settings together. " ..
 			"On Audio, you can pick which cameras start music. What you see stays as it was." },

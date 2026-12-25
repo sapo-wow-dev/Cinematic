@@ -350,7 +350,7 @@ local function Swatches(parent, onPick)
 	return bar
 end
 
-K.Switch, K.Segments, K.Swatches = Switch, Segments, Swatches
+K.Switch, K.Segments, K.Swatches, K.Hair, K.Fit = Switch, Segments, Swatches, Hair, Fit
 -- The gold dot at a row's left: it has a setting of its own; clicked, it goes back to the usual.
 function K.Own(frame, tip, onClick)
 	local own = CreateFrame("Button", nil, frame)

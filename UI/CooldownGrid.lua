@@ -197,7 +197,7 @@ local LOOK = {
 		values = { true, false }, Text = ShowHide, bar = true },
 	-- (UI/CooldownRing.lua, 2026-11-23: a buff row's cells only on shields and
 	-- buffs with charges, ns.CooldownRingFits; the bar's row always.)
-	-- (On or off; its look on Style > Cooldown Manager, Style/CdmStyle.lua. A
+	-- (On or off; its look on the page's Drain ring, Style/CooldownPage.lua. A
 	-- row saved with a style from before reads On.)
 	ring = { label = L["Ring"], tip = L["A ring around the icon that drains as your shield takes damage or its charges are used. Its look: Style > Cooldown Manager."],
 		values = { "off", "on" },
@@ -288,6 +288,7 @@ local function LookValues(what, kind)
 	return values
 end
 ns.CooldownLookGet, ns.CooldownLookSet = LookGet, LookSet
+ns.CooldownReadyParts, ns.CooldownOtherwise, ns.CooldownLookValues = ReadyParts, OtherwiseOf, LookValues -- (Style/CooldownPage.lua)
 
 -- ---------------------------------------------------------------------------
 -- Boxes: a cell, a choice, a small button. A fill, a 1 px edge, a text.

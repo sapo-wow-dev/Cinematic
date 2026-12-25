@@ -542,6 +542,20 @@ function ns.AskGameSetting(text, apply)
 	end
 	ns.ShowPopup("CINEMATIC_GAME_SETTING", L["Change your game setting?"] .. "\n\n" .. text, nil, apply)
 end
+-- Asks, then turns off the game's own option a page needs (its ns.GAME_OPTION_PAGES key).
+function ns.AskGameOptionOff(page)
+	local game = ns.GAME_OPTION_PAGES[page]
+	local name = L[game.name]
+	ns.AskGameSetting(L["This turns the game's %s off, in the game's own options, for all your characters. You can change it back here or there."]
+		:format(name), function()
+		if ns.CVarFightStops(game.cvar) then
+			ns.Print(L["the game won't change this setting in a fight: try again once it's over"])
+		else
+			pcall(SetCVar, game.cvar, "0")
+		end
+		ns.PaintPageSwitches()
+	end)
+end
 -- The game's own option a page needs, ticked in the faint gold "Your game options" frame the
 -- plates' Respect boxes have (RespectBox), at the top of the page's Show tab, so the player can
 -- turn it off again where they turned it on (2026-12-18: the card had only Turn on). Always
@@ -572,15 +586,7 @@ function ns.GameOptionFrame(parent, page, width)
 	text.searchSkip = true
 	check:SetScript("OnClick", function(self)
 		self:SetChecked(true) -- (stays ticked: the page goes behind its card once it's off)
-		ns.AskGameSetting(L["This turns the game's %s off, in the game's own options, for all your characters. You can change it back here or there."]
-			:format(name), function()
-			if ns.CVarFightStops(game.cvar) then
-				ns.Print(L["the game won't change this setting in a fight: try again once it's over"])
-			else
-				pcall(SetCVar, game.cvar, "0")
-			end
-			ns.PaintPageSwitches()
-		end)
+		ns.AskGameOptionOff(page)
 	end)
 	check:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -5300,8 +5306,6 @@ do
 			{ "Group Reveal", "Interface\\Icons\\INV_Misc_GroupNeedMore", label = "Party & Raid", section = "Party & Raid",
 				tabOf = "HUD:party" },
 			{ "Action Style", "Interface\\Icons\\Ability_DualWield", label = "Action Bars", tabOf = "HUD:bars" },
-			{ "Cooldown Manager Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Cooldown Manager",
-				tabOf = "HUD:cdm" },
 			-- (Combat Text: your damage and healing numbers over heads, an icon of its own in
 			-- Combat (the user, 2026-12-11: it has no other page). Text on You, yours beside
 			-- you, its tab: WoW Forever only (SelfTextPage.lua makes no page on retail).)
@@ -5913,6 +5917,8 @@ do
 	end
 
 	local function Select(tile)
+		-- (The Cooldown Manager's icon: its one page, Style/CooldownPage.lua, its Show in too.)
+		if ns.cooldownPage and tile.english == "HUD:cdm" then tile = byName["Cooldown Manager"] or tile end
 		local hub = tile.hub
 		if hub.held then menu.held.Back(hub) end
 		if not tile.made and InCombatLockdown() and ns.GamepadUIOn() then return menu.held.Hold(tile) end
@@ -7085,6 +7091,7 @@ do
 	end
 
 	function HubTab(name)
+		name = ns.CooldownOldPage and ns.CooldownOldPage(name) or name -- (its old tabs' names)
 		local tile = byName[name]
 		if not tile then return false end
 		-- (already on that page, at another of its tabs: left there, unless
@@ -7173,6 +7180,11 @@ do
 		if tile and tile.groupSwitches then return not GroupOn(tile) end
 		local switch = tile and TileSwitch(tile, true)
 		return switch ~= nil and not switch.follows and not SwitchState(switch)
+	end
+	-- A page's top line's search button and box, for a button beside them (CooldownPage.lua's Open CDM).
+	function ns.HubFindButton(name)
+		local bar = byName[name] and byName[name].hub.bar
+		if bar then return bar.find, bar.box end
 	end
 	-- The key of a page's switch (its icon's), or nil: none.
 	function ns.PageSwitchKey(name)
@@ -12014,6 +12026,7 @@ function PageMakers.CreateCombatPanel()
 			return own ~= nil
 		end
 		local function Section(page, heading, tab, link)
+			if page == "cdm" and ns.cooldownPage then return end -- (on its own page: Style/CooldownPage.lua)
 			local sectionRows = {}
 			for _, item in ipairs(ns.COMBAT_SHOW) do
 				if item.page == page and ns.OptionAvailable(item) and not item.key:find("^addon:")
@@ -22686,7 +22699,9 @@ function PageMakers.CreateRangeHintPanel()
 end
 
 -- Sub-page: the Cooldown Manager (the game's, or Forever Enhanced Cooldown Manager).
+-- (With Style loaded: one page for all its tabs, Style/CooldownPage.lua. Below: with it left out, Modules.lua.)
 function PageMakers.CreateCooldownPanel()
+	if ns.CreateCooldownPage then return ns.CreateCooldownPage(ns.lowHealthKit) end
 	local canvas, content = CreateScrollPage()
 
 	local title = Label(content, "GameFontNormalLarge", L["Cooldown Manager"])
@@ -26607,7 +26622,7 @@ end
 -- match is (the Why window's links). label: the row's text, matched whole;
 -- not found on the page, the page alone opens.
 function ns.OpenOptionsAt(page, label, settingKey)
-	page = MOVED_PAGES[page] or page
+	page = MOVED_PAGES[page] or ns.CooldownOldPage and ns.CooldownOldPage(page) or page
 	local found
 	for _, each in ipairs(searchPages) do
 		if each.key == page or (page and each.key == L[page]) then found = each break end
@@ -28751,10 +28766,6 @@ ns.OnLanguage(function()
 	if ns.CreateRangeHintStylePanel and ns.ModuleLoaded("visions") then -- (RangeHintStyle.lua: Range Vision's look)
 		ns.CreateRangeHintStylePanel(ns.lowHealthKit)
 		Lap("CreateRangeHintStylePanel")
-	end
-	if ns.CreateCdmStylePanel then -- (CdmStyle.lua)
-		ns.CreateCdmStylePanel(ns.lowHealthKit)
-		Lap("CreateCdmStylePanel")
 	end
 	if ns.CreateMinimapStylePanel then -- (MinimapStyle.lua)
 		ns.CreateMinimapStylePanel(ns.lowHealthKit)

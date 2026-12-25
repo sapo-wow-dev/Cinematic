@@ -144,6 +144,7 @@ ns.TestKit.Define({
 		-- (Proven in run 6 with Ring's styles; On / Off since the Style page.)
 		{ key = "menu", proven = "cdmring run 7 (2026-11-23, priest): PASS, On/Off Ring + Amount columns",
 			title = "the Ring and Amount columns on the page", run = function(r)
+			if ns.cooldownPage then return r:Skip("the old grid: one page now, /cine debug cooldownpage") end
 			if InCombatLockdown() then return r:Skip("in a fight: the settings stay shut") end
 			local ok, err = pcall(ns.OpenOptionsAt, "Cooldown Manager")
 			if not ok then return r:Fail("couldn't open the page: " .. tostring(err)) end
@@ -190,6 +191,7 @@ ns.TestKit.Define({
 		-- ring can draw for it; with a Ring set on each, none of them in Other.
 		{ key = "noshield", proven = "cdmring q0b14 + q33f1 (2026-11-23, shaman): PASS, not in Other; Ring shown with charges",
 			title ="Ring only on shields, tracked buffs not in Other", run = function(r)
+			if ns.cooldownPage then return r:Skip("the old grid: one page now, /cine debug cooldownpage") end
 			if InCombatLockdown() then return r:Skip("in a fight: the settings stay shut") end
 			if not ns.PageOn("handleCooldowns") then return r:Skip("the Cooldown Manager page is off") end
 			local buffs = {}
@@ -533,15 +535,17 @@ ns.TestKit.Define({
 			r:Verdict(big and math.abs(big - 1.8) < 0.03, ("180%%: ring %s x the icon, at once"):format(tostring(big)))
 			-- (Run qa786: set directly, it followed. The user's way: the page's
 			-- own Size slider, the settings open. Moved as a drag moves it.)
-			if InCombatLockdown() or not ns.CreateCdmStylePanel then return end
-			pcall(ns.OpenOptionsAt, "Cooldown Manager Style")
+			if InCombatLockdown() or not ns.cooldownPage then return end
+			pcall(ns.OpenOptionsAt, "Cooldown Manager")
 			r:Sleep(0.6)
+			ns.cooldownPage.Go("drain")
+			r:Sleep(0.2)
 			local slider
 			local function Walk(frame, depth)
 				if slider or depth > 25 then return end
 				if frame.GetObjectType and frame:GetObjectType() == "Slider" and frame:IsVisible() then
 					local lo, hi = frame:GetMinMaxValues()
-					if lo == 110 and hi == 180 then slider = frame return end
+					if (lo == 110 and hi == 180) or (math.abs(lo - 1.1) < 0.001 and math.abs(hi - 1.8) < 0.001) then slider = frame return end
 				end
 				for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
 			end
@@ -551,7 +555,10 @@ ns.TestKit.Define({
 				return pcall(HideUIPanel, SettingsPanel)
 			end
 			local function Drag(value)
-				slider:SetValue(value)
+				local lo = slider:GetMinMaxValues()
+				slider:SetValue(lo < 2 and value / 100 or value)
+				local up = slider:GetScript("OnMouseUp")
+				if up then up(slider, "LeftButton") end
 				r:Sleep(0.4)
 				local ring = ns.CooldownRingOf(icon)
 				local okH, hw = pcall(ring.holder.GetWidth, ring.holder)
@@ -569,13 +576,14 @@ ns.TestKit.Define({
 			r:Verdict(s2 and math.abs(s2 - 1.8) < 0.03, ("page slider 180%%: ring %s x the icon"):format(tostring(s2)))
 			pcall(HideUIPanel, SettingsPanel)
 		end },
-		-- The Style page (Style/CdmStyle.lua): opened from the Style hub, its
+		-- The old Style page: opened from the Style hub, its
 		-- switch on and off (rows greyed), and the ring keeping its own look off.
 		-- (Run 9 passed; the Color tab's Gradient ends and the Amount tab's
 		-- X / Y sliders since, 2026-11-23: again.)
 		{ key = "stylepage", proven = "cdmring run 11 (2026-11-23, priest): PASS, Gradient ends + Amount X / Y on the page",
 			title = "Style > Cooldown Manager", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: the settings stay shut") end
+			if ns.cooldownPage then return r:Skip("the old Style page: one page now, /cine debug cooldownpage") end
 			if not ns.CreateCdmStylePanel then return r:Skip("Style left out (Modules): no page, the ring's own look") end
 			local ok, err = pcall(ns.OpenOptionsAt, "Cooldown Manager Style")
 			r:Verdict(ok and SettingsPanel and SettingsPanel:IsShown(), "the page opened: " .. tostring(err or "ok"))

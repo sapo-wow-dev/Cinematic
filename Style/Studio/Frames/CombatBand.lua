@@ -2,7 +2,7 @@
 -- section 7): Unit frames (Style/UnitStyle.lua), Cast bars (one frame for the three cast
 -- pages, Style/PlateCastStyle.lua), Personal resources (Style/PersonalStyle.lua), Raid
 -- frames (Style/RaidStyle.lua), Action bars (Style/ActionBarStyle.lua) and the Cooldown
--- Manager (Style/CdmStyle.lua). Every look setting those pages had, by its db key.
+-- Manager (Style/CooldownPage.lua). Every look setting those pages had, by its db key.
 local _, ns = ...
 ns.Module("style", function()
 local L = ns.L

@@ -17,6 +17,7 @@ local ns = dofile("Tools/offline/load.lua")("retail", arg and arg[1], function(w
 	-- (A color texture's color kept, to read back: the tab line's gold.)
 	wow.Methods.SetColorTexture = function(self, r, g, b, a) self._color = { r, g, b, a } end
 	InCombatLockdown = function() return true end
+	CinematicDB = { loadStyle = false } -- (the old grid's page)
 end)
 -- luacheck: pop
 
@@ -216,7 +217,7 @@ Check("a rule that doesn't read is refused", ns.SetCooldownGroupText(probe, "rai
 ns.SetCooldownGroupText(probe, " ")
 Check("emptied: back to places, none picked", probe.cql == nil and probe.places and next(probe.places) == nil)
 
--- The page's grid.
+-- The page's grid: only with Style left out since the one page (Style/CooldownPage.lua, checked by cooldownpage.lua).
 do
 	local cdmSpells = ns.CooldownManagerSpells
 	ns.CooldownManagerSpells = function()

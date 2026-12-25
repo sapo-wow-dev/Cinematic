@@ -247,7 +247,6 @@ Style\BubbleStyle.lua
 Style\TooltipStyle.lua
 Style\ActionBarStyle.lua
 Style\MinimapStyle.lua
-Style\CdmStyle.lua
 Style\RangeHintStyle.lua
 Style\QuestTrackerStyle.lua
 Style\SwingTimerStyle.lua
@@ -294,6 +293,7 @@ Plates\PlateQuickPage.lua
 Style\RowKit.lua
 Style\UnitPage.lua
 Style\MinimapPage.lua
+Style\CooldownPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
 Style\TextPageKit.lua

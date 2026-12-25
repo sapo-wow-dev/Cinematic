@@ -4,7 +4,7 @@
 -- grid, UI/CooldownGrid.lua). While the DoT is up the game keeps its own
 -- swipe and countdown on the icon; this draws the spell's cooldown beside it,
 -- in the look picked on Style > Cooldown Manager's Cooldown + DoT tab
--- (Style/CdmStyle.lua): ring, edge pips, row pips, bar under or corner number.
+-- (Style/CooldownPage.lua): ring, edge pips, row pips, bar under or corner number.
 -- (The user, 2026-11-25: "we need a way for the player to see either the
 -- cooldown, the dot, or both"; "more choices the better". Ledger
 -- Tools/tests/cdm-both.md.)

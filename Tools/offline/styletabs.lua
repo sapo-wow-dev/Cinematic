@@ -230,7 +230,7 @@ if not noStyle then
 		if not SKIP[page] then Check(opens[page] ~= nil, "Style > Pages: a card for " .. page) end
 	end
 	-- (Its look on the feature's own page: Card Vision's; the Letterbox's and Weather's since 2026-12-26.)
-	local OWN = { ["Card Vision"] = true, ["Letterbox"] = true, ["Weather"] = true }
+	local OWN = { ["Card Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true }
 	for open, card in pairs(opens) do
 		Check(ns.STYLE_PAGES[open] == true or OWN[open] == true,"Style > Pages: " .. open .. "'s card opens a look")
 		card:GetScript("OnClick")(card, "LeftButton")

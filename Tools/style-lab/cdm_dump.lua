@@ -129,6 +129,7 @@ end
 Shown(canvas)
 if ns.ApplyMenuSkin then ns.ApplyMenuSkin(true) end
 
+-- (The old grid, shown with Style left out; the page players see: build.py --menu.)
 local grid, _, panel = ns.CdmPageGrid()
 assert(grid and panel, "no grid")
 -- (What's drawn: the CDM tab, holding the panel, its bar tabs and the grid.)

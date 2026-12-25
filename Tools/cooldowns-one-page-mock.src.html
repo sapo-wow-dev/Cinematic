@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cooldown Manager, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Cooldown Manager Style page on one screen: tracked buff icons with a drain ring and spell icons with a cooldown over a DoT on top, and three lines under them (icons, drain ring, cooldown + DoT). Every line opens its few settings in the same space, with a back button. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+#what input{width:18px;height:18px;accent-color:var(--green)}
+.tabs .sw{padding:0}.sum{overflow:hidden}
+.list div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#icons{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.k{position:relative;flex:none;transition:opacity .12s;border-radius:10px}
+.k.dim{opacity:.28}
+.k canvas,.shapes canvas{position:absolute;pointer-events:none}
+button.k:hover,button.k.now{box-shadow:0 0 0 1.5px #ffffffb0}
+.one h2{font-weight:400;font-size:14px;color:var(--gold);margin:0;height:30px;padding:9px 0 0 14px;line-height:1.2}
+.shapes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:8px 8px 6px}
+.shapes+.r::before{content:"";position:absolute;left:14px;right:12px;top:0;height:1px;background:#ffffff12}
+.shapes button{text-align:center;font-size:13px;color:var(--soft);display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:8px;padding:5px 2px;white-space:nowrap}
+.shapes button:hover{color:var(--gold)}.shapes .on{color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.shapes b{width:58px;height:58px;position:relative;display:block}
+.head .end{color:var(--gold);font-size:12px}.head .end:hover{color:#fff}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9}
+@media(prefers-reduced-motion:reduce){.k{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Cooldown Manager, one page</h1><button id="again">Start over</button>
+<div id="what"><label>Language <select id="lang"></select></label><label><input type="checkbox" id="bars"> Action bars are round</label></div>
+<ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px" data-t>Interface</div><div class="g" style="padding-left:20px" data-t>Combat</div><div style="padding-left:30px" data-t>Unit Frames</div><div style="padding-left:30px" data-t>Party &amp; Raid</div><div style="padding-left:30px" data-t>Action Bars</div><div class="on" style="padding-left:30px" data-t>Cooldown Manager</div><div style="padding-left:20px" data-t>Nameplates</div><div style="padding-left:20px" data-t>Info</div><div style="padding-left:20px" data-t>Addons</div><div style="padding-left:10px" data-t>Camera</div><div style="padding-left:10px" data-t>Atmosphere</div><div style="padding-left:10px" data-t>Visions</div><div style="padding-left:10px" data-t>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span data-t>Cooldown Manager</span><i class="sw on"></i></div>
+<div class="tabs"><span data-t>Show</span><span data-t>CDM</span><span data-t>Settings</span><span class="on"><b style="font-weight:400" data-t>Style</b> <button class="sw on" id="power" role="switch" style="transform:scale(.85)" aria-label="Style"></button></span><em data-t>All styles »</em></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div><div id="say" role="status" hidden></div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img,PICS={};
+const $=i=>document.getElementById(i),J=JSON.stringify;
+let lang="";
+// a word in the picked language, as the addon has it now (English where it has none)
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+// ---- settings: UI/CooldownRing.lua's and UI/CooldownBoth.lua's, with their defaults
+const GAME={shape:"bars",ring:"pips",size:136,track:75,color:"class",full:"#33d940",empty:"#f23326",ax:0,ay:0,as:13,both:"ring",pips:8,bcolor:"#f09e26",btrack:75};
+const KEYS={icons:["shape"],drain:["ring","size","track","color","full","empty","ax","ay","as"],both:["both","pips","bcolor","btrack"],gradient:["full","empty"],amount:["ax","ay","as"]};
+const fresh=()=>({set:{},off:false});
+let st=fresh(),past=[],stack=[{t:"home"}],hot="",try1=null,round=false,clicks=0,mark=0,done=[],live=null;
+const view=()=>stack[stack.length-1];
+const V=k=>st.off?GAME[k]:try1&&k in try1?try1[k]:st.set[k]??GAME[k];
+const put=(k,v)=>{delete st.set[k];if(v!==GAME[k])st.set[k]=v};
+const changed=ks=>!st.off&&ks.some(k=>st.set[k]!==undefined);
+const isRound=s=>s==="round"||s==="bars"&&round;
+
+// ---- drawing an icon, at the game's own places (x, y in its pixels from the icon's corner)
+const CLASS="#0070dd",HERE={shield:40,charges:40,dot:50,plain:50};
+const rgb=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16)/255),css=(c,a=1)=>`rgba(${c.map(v=>Math.round(v*255)).join()},${a})`;
+const hsv=([r,g,b])=>{const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo;let h=0;if(d>0)h=(hi===r?((g-b)/d+6)%6:hi===g?(b-r)/d+2:(r-g)/d+4)/6;return[h,hi>0?d/hi:0,hi]};
+const unhsv=(h,s,v)=>{const i=Math.floor(h*6)%6,f=h*6-Math.floor(h*6),p=v*(1-s),q=v*(1-f*s),u=v*(1-(1-f)*s);return[[v,u,p],[q,v,p],[p,v,u],[p,q,v],[u,p,v],[v,p,q]][i]};
+// (round the color wheel, the short way: CooldownRing.lua's GradientAt)
+function gradientAt(t,E,F){let[h1,s1,v1]=hsv(rgb(E)),[h2,s2,v2]=hsv(rgb(F));if(s1<.05)h1=h2;else if(s2<.05)h2=h1;let d=h2-h1;if(d>.5)d--;else if(d<-.5)d++;return unhsv(((h1+d*t)%1+1)%1,s1+(s2-s1)*t,v1+(v2-v1)*t)}
+const tints={};
+function tinted(pic,color){const k=pic+color;if(tints[k])return tints[k];const im=PICS[pic],c=document.createElement("canvas");c.width=im.width;c.height=im.height;const x=c.getContext("2d");x.drawImage(im,0,0);x.globalCompositeOperation="source-in";x.fillStyle=color;x.fillRect(0,0,c.width,c.height);return tints[k]=c}
+// what's drawn now: how far each sample is (0-1), the shield draining and the spell cooling down over and over
+const still=matchMedia("(prefers-reduced-motion:reduce)").matches,born=performance.now();
+const beat=(secs,rest)=>still?.4:Math.min(1,((performance.now()-born)/1000%(secs+rest))/secs);
+function paint(c,o){const S=HERE[o.i],z=o.z,dpr=Math.min(3,devicePixelRatio||1)*(parseFloat(c.dataset.fit)||1),P=o.pad,W=(S+2*P)*z;
+ if(c.width!==Math.round(W*dpr)){c.width=c.height=Math.round(W*dpr);c.style.width=c.style.height=W+"px"}
+ const g=c.getContext("2d");g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);const q=z*dpr;g.setTransform(q,0,0,q,P*q,P*q);
+ const L=k=>o.look&&k in o.look?o.look[k]:V(k),R=isRound(L("shape"));
+ // the picture, cut by the game's mask, its shadow over it (all of it cut round, on a round icon)
+ const b=document.createElement("canvas");b.width=b.height=Math.ceil(S*q);const x=b.getContext("2d");x.setTransform(b.width/S,0,0,b.height/S,0,0);const im=PICS[o.i],t=R?.07*im.width:0;
+ const out=S===50?[9,8]:[8,7],shade=a=>a.drawImage(PICS.shadow,-out[0],-out[1],S+2*out[0],S+2*out[1]);
+ x.drawImage(im,t,t,im.width-2*t,im.height-2*t,0,0,S,S);if(R)shade(x);x.globalCompositeOperation="destination-in";x.drawImage(PICS[R?"round":"cut"],0,0,S,S);g.drawImage(b,0,0,S,S);if(!R)shade(g);
+ // the game's timer on it: a swipe, clockwise from the top (a buff's grows, a spell's goes)
+ const swipe=(from,to,col)=>{if(to-from<.002)return;g.save();g.beginPath();g.moveTo(S/2,S/2);g.arc(S/2,S/2,S,(from-.25)*2*Math.PI,(to-.25)*2*Math.PI);g.closePath();g.clip();g.drawImage(tinted(R?"round":"swipe",col),0,0,S,S);g.restore()};
+ const text=(s,X,Y,px,col,f,al="center",base="middle")=>{g.font=`${px}px ${f}`;g.textAlign=al;g.textBaseline=base;g.lineJoin="round";g.lineWidth=2;g.strokeStyle="#000";g.strokeText(s,X,Y);g.fillStyle=col;g.fillText(s,X,Y)};
+ const NUM="'Arial Narrow',Arial,sans-serif",BIG="MarcellusHere,serif",dark=a=>`rgba(26,26,31,${a/100})`;
+ const piece=(n,i,col,box)=>g.drawImage(tinted(`ring${n}_${i}`,col),S/2-box/2,S/2-box/2,box,box);
+ if(o.i==="plain"){const p=beat(6,1);swipe(p,1,"rgba(0,0,0,.7)");if(p<1)text(Math.ceil(6*(1-p)),S/2,S/2+1,20,"#fff",BIG);return}
+ if(o.i==="dot"){ // Flame Shock: 12 s on the target, its cooldown 6: CooldownBoth.lua's Draw
+  const p=o.at??beat(12,1),left=Math.max(0,1-p*2),kind=L("both"),n=L("pips"),col=L("bcolor")==="class"?CLASS:L("bcolor"),tr=dark(L("btrack")),lit=i=>left>(i-1)/n;
+  if(!o.bare){swipe(p,1,"rgba(255,242,145,.7)");if(p<1&&kind)text(Math.ceil(12*(1-p)),S/2,S/2+1,20,"#fff",BIG)}
+  if(kind==="ring")for(let i=1;i<=n;i++){piece(n,i,tr,S*1.36);if(lit(i))piece(n,i,col,S*1.36)}
+  if(kind==="edge"){const per=n/4,gap=2,th=3,a=-(th+1),side=S+2*(th+1),len=(side-gap*(per+1))/per;for(let i=1;i<=n;i++){const s=Math.floor((i-1)/per),d=gap+(i-1)%per*(len+gap),e=S-a;const r=[[a+d,a,len,th],[e-th,a+d,th,len],[e-d-len,e-th,len,th],[a,e-d-len,th,len]][s];g.fillStyle=tr;g.fillRect(...r);if(lit(i)){g.fillStyle=col;g.fillRect(...r)}}}
+  if(kind==="row"){const w=(S-2*(n-1))/n,h=Math.min(6,w);for(let i=1;i<=n;i++){const r=[(i-1)*(w+2),S+3,w,h];g.fillStyle=tr;g.fillRect(...r);if(lit(i)){g.fillStyle=col;g.fillRect(...r)}}}
+  if(kind==="bar"){g.fillStyle=tr;g.fillRect(0,S+2,S,5);g.fillStyle=col;g.fillRect(0,S+2,S*left,5)}
+  if(kind==="corner"&&left>0)text(Math.ceil(6*left),S-2,S-3,14,col,NUM,"right","alphabetic");
+  return}
+ // a shield (what it can still take, of 44) or charges (2 of 3): CooldownRing.lua's Draw
+ const whole=o.i==="charges",size=whole?3:44,left=whole?2:Math.round(44*(1-(o.at??beat(7,1)))),kind=L("ring"),mode=L("color"),E=L("empty"),F=L("full");
+ const at=t=>mode==="grad"?css(gradientAt(t,E,F)):mode==="class"?CLASS:mode,tr=dark(L("track"));
+ if(!o.bare)swipe(0,.2,"rgba(0,0,0,.7)");
+ if(kind==="pips"||kind==="smooth"){const n=kind==="smooth"?24:whole?3:8,box=S*L("size")/100;for(let i=1;i<=n;i++){let low=(i-1)/n*size;if(whole)low=Math.floor(low)+.5;piece(n,i,tr,box);if(left>low)piece(n,i,at((i-.5)/n),box)}}
+ if(kind==="bar"){g.fillStyle=tr;g.fillRect(0,S+2,S,5);if(mode==="grad"){const f=g.createLinearGradient(0,0,S,0);f.addColorStop(0,at(0));f.addColorStop(1,at(1));g.fillStyle=f}else g.fillStyle=at(1);g.fillRect(0,S+2,S*left/size,5)}
+ if(kind==="liquid"){g.drawImage(tinted(R?"round":"cut","rgba(0,0,0,.62)"),0,0,S,S);const h=S*left/size;g.save();g.beginPath();g.rect(0,S-h,S,h);g.clip();g.drawImage(b,0,0,S,S);g.restore()}
+ if(!o.bare)text(left,S/2+L("ax"),S/2-L("ay")+.5,L("as"),"#fff",NUM)}
+let drawn=[];
+const later=o=>{o.pad=Math.ceil(HERE[o.i]*.45);drawn.push(o);return `<canvas data-n="${drawn.length-1}" style="left:50%;top:50%;transform:translate(-50%,-50%)"></canvas>`};
+const paintAll=moving=>document.querySelectorAll("canvas[data-n]").forEach(c=>{const o=drawn[+c.dataset.n];if(o&&(!moving||o.at===undefined))paint(c,o)});
+
+// ---- the stage: two tracked buffs and two spells, or the ones you opened
+const NAME={shield:"Power Word: Shield",charges:"Lightning Shield",dot:"Flame Shock",plain:"Chain Lightning"},OF={shield:"drain",charges:"drain",dot:"both",plain:"icons"};
+const LINE={drain:"Drain ring",both:"Cooldown + DoT",icons:"Icons"},MAIN={drain:"drain",gradient:"drain",amount:"drain",both:"both"};
+function drawStage(){const v=view(),s=$("stage"),id=document.activeElement?.id,m=MAIN[v.t],z=m?1.8:1.3,list=Object.keys(HERE).filter(i=>!m||OF[i]===m);
+ drawn=drawn.filter(o=>o.tile);
+ s.innerHTML=`<div id="icons" style="gap:${m?70:26}px">${list.map(i=>{const w=HERE[i]*z*1.42,dim=hot&&hot!=="icons"&&OF[i]!==hot;return `<button class="k ${dim?"dim":""}" data-k="${i}" aria-label="${NAME[i]}: ${esc(T(LINE[OF[i]]))}" style="width:${w}px;height:${w}px;${i==="dot"&&!m?"margin-left:34px":""}">${later({i,z})}</button>`}).join("")}</div>${st.off?`<span class="corner" style="left:14px">${esc(T("Off"))}: ${esc(T("Default"))}</span>`:past.length?`<button class="corner" id="undo">${esc(T("Undo"))}</button>`:""}`;
+ number();paintAll();if(id&&$(id)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+// (tiles stay as the stage is drawn again: each canvas finds its own in the list)
+function number(){document.querySelectorAll("#under canvas[data-n]").forEach((c,i)=>{c.dataset.n=i})}
+
+// ---- rows
+const SEG=(k,l,o)=>({t:"seg",k,l,o}),COL=(k,l,lead=[])=>({t:"col",k,l,lead}),SL=(k,l,a,b,s,u)=>({t:"slide",k,l,a,b,s,u}),NAV=(to,l,ks,sum)=>({t:"nav",to,l,ks,sum});
+const TILES={icons:["shape","charges",[["bars","Same as action bars"],["square","Square"],["round","Round"]]],
+ drain:["ring","shield",[["pips","Pips"],["smooth","Smooth"],["liquid","Liquid"],["bar","Bar under"]]],
+ both:["both","dot",[["ring","Pips"],["edge","Edge pips"],["row","Row pips"],["bar","Bar under"],["corner","Corner number"]]]};
+const nameOf=k=>{const[key,,list]=TILES[k];return T(list.find(e=>e[0]===V(key))[1])};
+const blend=(a,b)=>`linear-gradient(90deg,${a},${b})`,dotOf=c=>`<i style="background:${c}"></i>`;
+const wheel=()=>blend(V("empty"),V("full")),colorDot=c=>dotOf(c==="grad"?wheel():c==="class"?CLASS:c);
+// (only what the picked look draws: a full icon has no color, a corner number no pips)
+const PAGES={icons:()=>[],
+ drain:()=>[...(V("ring")==="liquid"?[]:[COL("color","Color",["class","grad"]),...(V("color")==="grad"?[NAV("gradient","Gradient",KEYS.gradient,()=>dotOf(V("full"))+dotOf(V("empty")))]:[]),
+  ...(V("ring")==="bar"?[]:[SL("size","Size",110,180,5," %")]),SL("track","Empty part",0,90,5," %")]),NAV("amount","Amount",KEYS.amount,()=>V("as")+" px")],
+ gradient:()=>[COL("full","Full end"),COL("empty","Empty end")],
+ amount:()=>[SL("as","Size",8,20,1," px"),SL("ax","Left / right",-30,30,1," px"),SL("ay","Down / up",-30,30,1," px")],
+ both:()=>[...(["bar","corner"].includes(V("both"))?[]:[SEG("pips","Pips",[[4,"4"],[8,"8"],[12,"12"]])]),COL("bcolor","Color",["#f09e26","class"]),...(V("both")==="corner"?[]:[SL("btrack","Empty part",0,90,5," %")])]};
+const PAL=["#c41f1f","#e67e22","#ffb400","#e8d44d","#46b04a","#2fb3a5","#3b7dd8","#8e5bd0","#d264a8","#9a9aa2","#f2f2f2"];
+const TITLE={...LINE,gradient:"Gradient",amount:"Amount"};
+const SUM={icons:()=>esc(nameOf("icons")),drain:()=>esc(nameOf("drain"))+(V("ring")==="liquid"?"":colorDot(V("color"))),both:()=>esc(nameOf("both"))+colorDot(V("bcolor"))};
+const ownDot=(ks,l)=>changed(ks)?`<button class="own" data-clear="${ks.join()}" title="Yours. Click for the default." aria-label="${esc(T(l))}: back to the default"></button>`:"";
+function rowHtml(R,i){const id=`c${i}`,dot=ownDot(R.t==="nav"?R.ks:[R.k],R.l),L=esc(T(R.l));
+ if(R.t==="nav")return `<div class="r nav" data-to="${R.to}">${dot}<button class="nm" id="${id}">${L}</button><span class="sum">${R.sum()}</span><i class="go">&gt;</i></div>`;
+ const v=V(R.k);let c="";
+ if(R.t==="slide")c=`<input type="range" id="${id}" aria-label="${L}" min="${R.a}" max="${R.b}" step="${R.s}" value="${v}"><output>${v}${R.u}</output>`;
+ if(R.t==="seg")c=`<div class="seg">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-n="${n}" class="${a===v?"on":""}" aria-pressed="${a===v}">${esc(T(b))}</button>`).join("")}</div>`;
+ if(R.t==="col"){const all=[...R.lead,...PAL],other=!all.includes(v),tip={class:"Class",grad:"Gradient","#f09e26":"Default"},look=a=>a==="class"?"conic-gradient(#0070dd 25%,#c69b6d 0 50%,#f48cba 0 75%,#3fc7eb 0)":a==="grad"?wheel():a;
+  c=`<div class="dots">${all.map((a,n)=>`<button id="${id}-${n}" data-c="${a}" class="${a===v?"on":""}" ${n<R.lead.length?`data-t="${esc(T(tip[a]))}"`:""} aria-label="${L}: ${n<R.lead.length?esc(T(tip[a])):"color "+(n-R.lead.length+1)}" aria-pressed="${a===v}"><i style="background:${look(a)}"></i></button>`).join("")}<label class="${other?"on":""}">${other?`<i style="background:${v}"></i>`:"+"}<input type="color" id="${id}-x" value="${other?v:"#ffffff"}" aria-label="${L}: another color"></label></div>`}
+ return `<div class="r">${dot}<span class="nm">${L}</span><div class="c">${c}</div></div>`}
+const step=fn=>{try1=null;const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+const trying=(el,k,v)=>{el.onmouseenter=()=>{try1={[k]:v};drawStage()};el.onmouseleave=()=>{try1=null;drawStage()}};
+function wire(host,list){[...host.children].forEach((el,i)=>{const R=list[i],set=v=>step(()=>put(R.k,v)),s=el.querySelector("[type=range]");
+ if(s){s.oninput=()=>{live=live||J(st);put(R.k,+s.value);s.nextElementSibling.textContent=s.value+R.u;drawStage()};s.onchange=()=>{if(live&&live!==J(st))past.push(live);live=null;draw();check()}}
+ el.querySelectorAll(".seg button").forEach(b=>{const v=R.o[+b.dataset.n][0];b.onclick=()=>set(v);trying(b,R.k,v)});
+ el.querySelectorAll("[data-c]").forEach(b=>{b.onclick=()=>set(b.dataset.c);trying(b,R.k,b.dataset.c)});
+ const x=el.querySelector("[type=color]");if(x)x.onchange=()=>set(x.value)})}
+
+// ---- under the stage
+const line1=to=>`<div class="ln" data-ln="${to}">${ownDot(KEYS[to],LINE[to])}<button class="nm" id="g-${to}">${esc(T(LINE[to]))}</button><span class="sum">${SUM[to]()}</span><i class="go">&gt;</i></div>`;
+function drawUnder(){const v=view(),u=$("under");drawn=[];
+ if(v.t==="home")u.innerHTML=`<div class="box one"><h2>${esc(T("Look"))}</h2>${["icons","drain","both"].map(line1).join("")}</div>`;
+ else{const list=PAGES[v.t](),tiles=TILES[v.t],link=v.t==="drain"||v.t==="both";
+  const pick=tiles&&`<div class="shapes">${tiles[2].map(([k,l])=>`<button data-s="${k}" id="s-${k}" class="${V(tiles[0])===k?"on":""}" aria-pressed="${V(tiles[0])===k}"><b>${later({i:tiles[1],z:v.t==="both"?.72:v.t==="icons"?1.1:.95,at:v.t==="both"?.18:.35,bare:true,tile:true,look:{size:GAME.size,[tiles[0]]:k}})}</b>${esc(T(l))}</button>`).join("")}</div>`;
+  u.innerHTML=`<div class="head"><button id="back">${esc(T(TITLE[v.t]))}</button>${link?`<button class="end" id="which" title="${v.t==="drain"?"Which buffs get one":"Which spells show both"}">${esc(T("CDM"))} »</button>`:""}</div><div class="box">${pick||""}<div id="rows" style="display:contents">${list.map(rowHtml).join("")}</div></div>`;
+  wire($("rows"),list);
+  u.querySelectorAll("[data-s]").forEach(b=>{b.onclick=()=>step(()=>put(tiles[0],b.dataset.s));trying(b,tiles[0],b.dataset.s)})}
+ u.querySelectorAll(".box").forEach(b=>{b.classList.toggle("gone",st.off);b.inert=st.off});
+ u.querySelectorAll(".ln").forEach(el=>{el.onmouseenter=()=>{hot=el.dataset.ln;drawStage()};el.onmouseleave=()=>{hot="";drawStage()}})}
+// a long word in its tile or row: a size smaller until it fits
+const squeeze=()=>$("under").querySelectorAll(".shapes button,.ln .nm").forEach(e=>{const row=e.closest(".ln"),wide=()=>row?e.scrollWidth>e.clientWidth+1||row.querySelector(".sum").scrollWidth>row.querySelector(".sum").clientWidth+1:e.scrollWidth>e.clientWidth;for(let n=row?16:13;n>10&&wide();)e.style.fontSize=--n+"px"});
+function draw(){const id=document.activeElement?.id;drawUnder();drawStage();squeeze();const on=!st.off;$("power").className="sw "+(on?"on":"");$("power").setAttribute("aria-checked",on);if(id&&$(id))$(id).focus({preventScroll:true})}
+let sayT;const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{$("say").hidden=true},2200)};
+function open(t){hot="";try1=null;stack.push({t});draw()}
+function back(){hot="";try1=null;if(stack.length>1)stack.pop();draw()}
+$("power").onclick=()=>{st.off=!st.off;draw()};
+$("under").onclick=e=>{const t=e.target;if(t.closest("#back"))return back();if(t.closest("#which"))return say("Opens Cooldown Manager > CDM");
+ const c=t.closest("[data-clear]");if(c)return step(()=>c.dataset.clear.split(",").forEach(k=>delete st.set[k]));
+ const n=t.closest("[data-to]");if(n)return open(n.dataset.to);const l=t.closest("[data-ln]");if(l)open(l.dataset.ln)};
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){st=JSON.parse(past.pop());return draw()}if(st.off)return;
+ const k=t.closest("[data-k]");if(!k){if(view().t!=="home"){stack=[{t:"home"}];draw()}return}
+ const to=OF[k.dataset.k];if(view().t==="home"||view().t==="icons"&&to!=="icons"){stack=[{t:"home"}];open(to)}else if(view().t!==to&&stack.length>2)back()};
+$("stage").onmouseover=e=>{if(view().t!=="home")return;const k=e.target.closest("[data-k]");document.querySelectorAll("#under .ln .nm").forEach(n=>n.style.color=k&&n.parentElement.dataset.ln===OF[k.dataset.k]?"var(--gold)":"")};
+$("stage").onmouseleave=()=>document.querySelectorAll("#under .nm").forEach(n=>n.style.color="");
+addEventListener("keydown",e=>{if(e.key==="Escape"&&stack.length>1)back()});
+
+// ---- over the window: what the mock can show
+const LANGS={"":"English",deDE:"Deutsch",esES:"Español",frFR:"Français",itIT:"Italiano",ptBR:"Português",ruRU:"Русский",koKR:"한국어",zhCN:"简体中文",zhTW:"繁體中文"};
+$("lang").innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+const fixed=[...document.querySelectorAll("[data-t]")].map(e=>[e,e.textContent]);
+$("lang").onchange=()=>{lang=$("lang").value;for(const[e,t]of fixed)e.textContent=T(t);draw()};
+$("bars").onchange=()=>{round=$("bars").checked;draw()};
+const TASKS=[["Round icons",()=>st.set.shape==="round"],["A ring that goes from green to red",()=>st.set.color==="grad"],["Bigger numbers on your shield",()=>st.set.as>13],["The cooldown as a number in the corner",()=>st.set.both==="corner"]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st=fresh();past=[];done=[];clicks=mark=0;hot="";try1=null;stack=[{t:"home"}];draw();check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();
+Promise.all([document.fonts.load("16px MarcellusHere").catch(()=>0),...Object.entries(IMG).map(([k,u])=>{const im=PICS[k]=new Image();im.src=u;return im.decode()})]).then(()=>{$("again").onclick();if(!still)setInterval(()=>{if(!document.hidden)paintAll(true)},100)});
+}
+</script>
+</body>
+</html>

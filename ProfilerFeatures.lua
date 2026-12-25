@@ -132,7 +132,7 @@ local RULES = {
 	{ "Cooldown icons", "file", "CooldownMissing" },
 	{ "Cooldown icons", "file", "CooldownTicks" },
 	{ "Cooldown icons", "file", "CooldownRules" },
-	{ "Cooldown icons", "file", "CdmStyle" },
+	{ "Cooldown icons", "file", "CooldownPage" },
 	-- Vitals, Visions
 	{ "Vitals", "prefix", "Vitals" },
 	{ "Vitals", "file", "LowHealth" },

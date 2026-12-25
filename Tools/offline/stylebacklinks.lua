@@ -116,7 +116,7 @@ end
 local BACK = {
 	["Unit Style"] = "HUD:units", ["Unit Cast Style"] = "HUD:units",
 	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
-	["Cooldown Manager Style"] = "HUD:cdm", ["Minimap Style"] = "HUD:minimap",
+	["Minimap Style"] = "HUD:minimap",
 	["Bubble Style"] = "Chat bubbles", ["Tooltip Style"] = "Tooltips",
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
 	["Name Style"] = "Nameplate Names", -- (a Style page again, 2026-12-10; the Names icon's tab 2026-12-06 to 12-10)
@@ -218,7 +218,7 @@ do
 end
 -- Every look (ns.STYLE_PAGES) is in one of the lists: a new one says where it lives.
 local looks = Sorted(ns.STYLE_PAGES)
-Check(#looks >= 22, ("the looks read (%d)"):format(#looks))
+Check(#looks >= 21, ("the looks read (%d)"):format(#looks))
 for _, page in ipairs(looks) do
 	local known = BACK[page] ~= nil
 	for _, none in ipairs(NONE) do known = known or none == page end
@@ -227,7 +227,7 @@ end
 
 if #missing > 0 then print("SKIP not on " .. client .. ": " .. table.concat(missing, ", ")) end
 for _, text in ipairs(wow.warnings or {}) do print("WARN " .. text) end
-Check(opened >= 28, -- (30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
+Check(opened >= 27, -- (28 till the Cooldown Manager's look went onto its one page, 30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
  ("opened %d pages"):format(opened))
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

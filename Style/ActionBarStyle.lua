@@ -993,6 +993,12 @@ local function CdmPlan()
 	end
 	return plan
 end
+-- A shape's mask, ring and swipe (bars, square or round), as the icons would have it: for pictures of it. Nil: the game's square.
+function ns.CooldownShapeArt(pick)
+	local art = pick == "round" and SHAPE_ART.round or nil
+	if pick ~= "round" and pick ~= "square" then art = Plan().art end
+	if art then return art.mask, art.ring .. 2, art.swipe end
+end
 function ns.RefreshCooldownShape()
 	local plan = CdmPlan()
 	local was = cdmArt

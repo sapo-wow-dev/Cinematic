@@ -14,7 +14,10 @@
 -- icons' Reset resets the icon settings only; Reset page all but switches.
 
 local client = arg and arg[1] or "forever"
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+-- (The icons' Reset is on the old grid's page, shown with Style left out; the one page's Reset page: cooldownpage.lua.)
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+	CinematicDB = { loadStyle = false } -- luacheck: ignore 111
+end)
 local L = ns.L
 local db = ns.db
 

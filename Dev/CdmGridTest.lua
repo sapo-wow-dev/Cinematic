@@ -117,6 +117,10 @@ end
 local function OpenPage(r)
 	-- (Its spell picked here too: steps 1-3 proven, the run may start here.)
 	if not test.group then test.spell, test.group, test.name = PickSpell() end
+	if ns.cooldownPage then -- (Style loaded: the grid only without it)
+		r:Skip("the old grid: one page now, /cine debug cooldownpage")
+		return nil
+	end
 	if InCombatLockdown() then
 		r:Skip("in a fight: the settings stay shut")
 		return nil

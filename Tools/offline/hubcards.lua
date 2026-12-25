@@ -210,6 +210,8 @@ local function Want(hub, keep)
 	end
 	return list
 end
+-- (Looks on their feature's own page: its card on Style > Pages opens that.)
+local OWN_LOOKS = { ["Card Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true }
 local function DotsAsSwitches(label, hub, holder)
 	local states = {}
 	for _, page in ipairs(ns.HubCardPages(hub) or {}) do states[page.name] = page end
@@ -220,7 +222,7 @@ local function DotsAsSwitches(label, hub, holder)
 		if page and page.hasSwitch then wantState = page.on and not page.held end
 		-- (Style > Pages: the looks, no icons of the hub since 2026-12-11: on unless greyed off.)
 		-- (Card Vision's card: its look is on the feature's page since 2026-12-21.)
-		if hub == "Style" and (ns.STYLE_PAGES[entry.open] or entry.open == "Card Vision") then
+		if hub == "Style" and (ns.STYLE_PAGES[entry.open] or OWN_LOOKS[entry.open]) then
 			wantState = not ns.PageSwitchOff(entry.open)
 		end
 		Check(entry.state == wantState, ("%s: %s's dot as its switch (%s)"):format(label, entry.open, tostring(wantState)))
@@ -259,7 +261,9 @@ for _, each in ipairs(HUBS) do
 				if not SKIP[name] and ns.PageMade(name) then want[#want + 1] = { name = name } end
 			end
 			-- (Card Vision's look is on the feature's page since 2026-12-21: its card opens that.)
-			if ns.PageMade("Card Vision") then want[#want + 1] = { name = "Card Vision" } end
+			for name in pairs(OWN_LOOKS) do
+				if ns.PageMade(name) then want[#want + 1] = { name = name } end
+			end
 		end
 		Check(Names(entries) == Names(want) and #entries > 0, ("%s General: a card a page: %s"):format(hub, Names(entries)))
 		local ownCard = false

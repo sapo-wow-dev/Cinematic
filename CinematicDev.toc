@@ -250,7 +250,6 @@ Style\BubbleStyle.lua
 Style\TooltipStyle.lua
 Style\ActionBarStyle.lua
 Style\MinimapStyle.lua
-Style\CdmStyle.lua
 Style\RangeHintStyle.lua
 Style\QuestTrackerStyle.lua
 Style\SwingTimerStyle.lua
@@ -297,6 +296,7 @@ Plates\PlateQuickPage.lua
 Style\RowKit.lua
 Style\UnitPage.lua
 Style\MinimapPage.lua
+Style\CooldownPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
 Style\TextPageKit.lua
@@ -479,6 +479,7 @@ Dev\OverviewPageTest.lua
 Dev\GeneralPagesTest.lua
 Dev\OverlayGuardTest.lua
 Dev\CdmRoundTest.lua
+Dev\CooldownPageTest.lua
 Dev\LoadPartsTest.lua
 Dev\GatingTest.lua
 Dev\PageCostTest.lua

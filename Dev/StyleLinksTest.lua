@@ -28,7 +28,7 @@ local BACK = {
 	-- (third: the HUD sub-tab it opens at, not the last one picked there)
 	{ "Unit Style", "HUD:units", "units" }, { "Unit Cast Style", "HUD:units", "units" },
 	{ "Personal Style", "HUD:prd" }, { "Raid Style", "HUD:party" }, { "Action Style", "HUD:bars" },
-	{ "Cooldown Manager Style", "HUD:cdm" }, { "Minimap Style", "HUD:minimap" },
+	{ "Minimap Style", "HUD:minimap" },
 	{ "Bubble Style", "Chat bubbles" }, { "Tooltip Style", "Tooltips" },
 	{ "Nameplate Style", "Nameplates" },
 	{ "Name Style", "Nameplate Names" },

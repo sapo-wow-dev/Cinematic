@@ -653,6 +653,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 					or nil,
 			}
 		end
+		row.RuleTarget = Target -- (Style/CooldownPage.lua opens it from a line of its own)
 		ruleText:SetScript("OnClick", function() ns.OpenRuleEditor(Target()) end)
 		ruleText:SetScript("OnEnter", function(self)
 			if Leader() then

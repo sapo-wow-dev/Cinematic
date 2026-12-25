@@ -341,7 +341,7 @@ ns.TestKit.Define({
 	needs = "A spell with a cooldown (8 s+) and a DoT in your Essential or Utility bars, and a mob to fight",
 	cvars = { "countdownForCooldowns" },
 	-- (Its feature's files: the kit's error inspection says whose each error is.)
-	files = { "UI/CooldownBoth.lua", "UI/CooldownTicks.lua", "Style/CdmStyle.lua", "UI/CooldownGrid.lua", "Dev/CdmBothTest.lua" },
+	files = { "UI/CooldownBoth.lua", "UI/CooldownTicks.lua", "Style/CooldownPage.lua", "UI/CooldownGrid.lua", "Dev/CdmBothTest.lua" },
 	settings = { "cdmStyle", "cdmBothLook", "cdmBothPips", "cooldownRowSettings" },
 	putBack = function(extra)
 		driver:Hide()
@@ -425,10 +425,11 @@ ns.TestKit.Define({
 			Report(r, "after")
 			state.stand.frame:Hide()
 		end },
-		-- The built feature (UI/CooldownBoth.lua, Style/CdmStyle.lua's third tab).
+		-- The built feature (UI/CooldownBoth.lua) on the old Style page.
 		{ key = "page", proven = "cdmboth run 4 (2026-11-25, warlock): PASS, opened, no overlaps, 6 looks drawn right in the preview (shots), tab off = Ring 8",
 			title = "Style > Cooldown Manager: the Cooldown + DoT tab, each look", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: the settings stay shut") end
+			if ns.cooldownPage then return r:Skip("the old Style page: one page now, /cine debug cooldownpage") end
 			if not ns.CreateCdmStylePanel then return r:Skip("Style left out (Modules): no page, the defaults' look") end
 			r:Set("cdmStyle", true)
 			r:Set(TAB_KEY(), true)
@@ -817,6 +818,10 @@ ns.TestKit.Define({
 				r:WaitFor("Leave the fight first: the page opens out of a fight.", { handsOff = true,
 					check = function() return not InCombatLockdown() and "out" end })
 			end
+			if ns.cooldownPage then -- (one page now: /cine debug cooldownpage opens it)
+				ns.CooldownLookSet("ticks", "spell", dot, true, {})
+				r:Verdict(ns.CooldownRowSetting("ticks", dot, group) == true, "turned On")
+			else
 			local okOpen, err = pcall(ns.OpenOptionsAt, "Cooldown Manager")
 			r:Sleep(0.4)
 			pcall(ns.CdmShowSpells, group)
@@ -848,6 +853,7 @@ ns.TestKit.Define({
 			r:Verdict(ns.CooldownRowSetting("ticks", dot, group) == true, "turned On on its row")
 			r:Shot("the Look view with Ticks", { behind = panel })
 			pcall(HideUIPanel, SettingsPanel)
+			end
 			-- 2 The fight.
 			local stats = ns.CooldownTicksStats
 			local before = { ticks = stats.ticks, errors = stats.errors, casts = stats.casts }

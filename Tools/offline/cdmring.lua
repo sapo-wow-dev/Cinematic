@@ -232,31 +232,7 @@ end
 ns.IconCooldownInfo = function(icon) return { spellID = icon.spell, linkedSpellIDs = icon.linked } end
 -- luacheck: pop
 
--- The Style page's preview: three stand-in icons, rings by the same code.
-if ns.MakeCdmStylePreview then
-	PageLook("pips", "class")
-	local preview = ns.MakeCdmStylePreview(UIParent, 480)
-	preview:Refresh()
-	-- (The samples sit in one group under the preview, 2026-11-23.)
-	local function Samples()
-		local list = {}
-		for _, kid in ipairs({ preview:GetChildren() }) do
-			for _, icon in ipairs({ kid:GetChildren() }) do
-				if ns.CooldownRingOf(icon) then list[#list + 1] = icon end
-			end
-		end
-		return list
-	end
-	local samples = Samples()
-	local full = samples[1] and ns.CooldownRingOf(samples[1])
-	Check("preview: three samples with rings", #samples == 3, #samples)
-	Check("preview: the full sample's 8 pips lit", full and Lit(full) == 8, full and Lit(full))
-	PageLook("bar")
-	preview:Refresh()
-	Check("preview follows the page (Bar)", samples[1] and ns.CooldownRingOf(samples[1]).style == "bar")
-else
-	Check("preview: Style loaded offline", false, "ns.MakeCdmStylePreview missing")
-end
+-- (The page's own drawing of the ring: Tools/offline/cooldownpage.lua.)
 
 -- Charges (2026-11-23): Lightning Shield, "3 charges", no absorb: the ring
 -- drains by the aura's count (the game icon's auraDataCached.applications),

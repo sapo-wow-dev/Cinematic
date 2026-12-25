@@ -12542,3 +12542,7 @@ L["Pick how close you need to be before friendly players' and NPCs' nameplates s
 -- What's new: Simpler Visuals and Audio pages (Changelog.lua, 2026-12-25)
 L["Simpler Visuals and Audio pages"] = "Páginas de Visuales y Audio más sencillas"
 L["Letterbox, Weather, Screen Effects, Graphics Boost and Audio are now one page each, with the look and the settings together. On Audio, you can pick which cameras start music. What you see stays as it was."] = "Franjas, Clima, Efectos de pantalla, Graphics+ y Audio son ahora una página cada una, con el aspecto y los ajustes juntos. En Audio puedes elegir qué cámaras ponen música. Lo que ves sigue igual que antes."
+
+-- What's new: Cooldown Manager's new page (Changelog.lua, 2026-12-25)
+L["Cooldown Manager's new page"] = "Nueva página del Gestor de reutilización"
+L["Your bars are drawn at the top: click a bar or a spell to pick when it shows and how it looks. Show, CDM, Settings and Style are now one page. Your settings are kept."] = "Tus barras se dibujan arriba: haz clic en una barra o un hechizo para elegir cuándo se muestra y qué aspecto tiene. Mostrar, GR, Opciones y Estilo son ahora una sola página. Tus opciones se conservan."

@@ -23,7 +23,7 @@ local STYLES = { pips = 8, smooth = 24 } -- ring styles: their segment counts
 local PIPS_MOST = 20 -- one pip per charge up to this many (CdmRing2_* to CdmRing20_*)
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 
--- The look: Style > Cooldown Manager (Style/CdmStyle.lua; its switch cdmStyle).
+-- The look: the Cooldown Manager page (Style/CooldownPage.lua; its old Style page's switch, cdmStyle, still counts).
 -- Defaults here, so the ring works with Style left out (Modules.lua).
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.cdmStyle = false -- (off to start: the ring's own look, its defaults; StylePages.lua's STYLE_GAME_OFF)
@@ -42,7 +42,7 @@ DEFAULTS.cdmAmountSize = 13
 -- (The icons' shape, the page's Shape tab: bars = as Action Bar Style's buttons,
 -- or square / round for the Cooldown Manager alone. Style/ActionBarStyle.lua.)
 DEFAULTS.cdmIconShape = "bars"
--- The page's folder tabs (Style/CdmStyle.lua's ns.PageTabsBelow), each a
+-- The old Style page's folder tabs, its lines Drain ring, Icons, Cooldown + DoT now (Style/CooldownPage.lua), each a
 -- container: right-clicked off, what's on it reads its defaults (the ring its
 -- own look, the icons Same as action bars). Its saved switches: "tabOn:<id>:<n>".
 ns.CDM_STYLE_TABS = "Cooldown Manager Style/look"
