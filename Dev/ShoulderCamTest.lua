@@ -14596,13 +14596,73 @@ do
 			self:SetScript("OnUpdate", nil)
 		end
 	end)
+	-- Steps ease and fight (B165, 2026-12-25): the offset every frame while CineMode ends or comes back.
+	-- Before the fix it went from full to 0 in one frame, both ways.
+	local recorder = CreateFrame("Frame")
+	function gate.Stop() recorder:SetScript("OnUpdate", nil) end
+	function gate.Record()
+		local rows = {}
+		gate.rows = rows
+		recorder:SetScript("OnUpdate", function()
+			if #rows < 60000 then rows[#rows + 1] = { GetTime(), tonumber(GetCVar(gate.OFFSET)) or 0 } end
+		end)
+	end
+	-- to: 0 the middle, 1 over your shoulder. The glide: from the last frame at the start value to the first at the end.
+	function gate.Judge(r, what, to)
+		gate.Stop()
+		local rows, full, biggest = gate.rows, 0, 0
+		for i, row in ipairs(rows) do
+			full = math.max(full, math.abs(row[2]))
+			if i > 1 then biggest = math.max(biggest, math.abs(row[2] - rows[i - 1][2])) end
+		end
+		local first, last
+		for _, row in ipairs(rows) do
+			local share = full > 0 and math.abs(row[2]) / full or 0
+			if to == 0 then share = 1 - share end
+			if share <= 0.02 then first, last = row[1], nil elseif share >= 0.98 and not last then last = row[1] end
+		end
+		local took = first and last and last - first
+		r:Log(("%s: %d frames, full offset %.2f, biggest step in a frame %.2f, glide %s, Off and on again takes %s"):format(what,
+			#rows, full, biggest, took and ("%.2f s"):format(took) or "none", tostring(ns.db.shoulderCamPauseTime)))
+		r:Verdict(full > 0.2 and biggest <= full * 0.3 and took ~= nil and took >= 0.8 and took <= 2.5,
+			("%s: the camera glides, no jump (%s, biggest step %.2f of %.2f)"):format(what,
+				took and ("%.2f s"):format(took) or "no glide seen", biggest, full))
+	end
+	function gate.Ready(r)
+		for key, value in pairs({ shoulderCam = true, shoulderCamNoticed = true, cameraModes = true, outsideCineCameras = false,
+			outsideCineShoulder = true, shoulderCamPauseTime = 1.5, shoulderCamTalkTurn = false, shoulderCamTargetTurn = false }) do
+			r:Set(key, value)
+		end
+		if not ns.TestSteps.Need(r, "outOfFight") or not ns.TestSteps.Cine(r, true) then return false end
+		ns.ApplyShoulderCam()
+		-- (Run qc14f: a plain WaitFor hung here, its check already true as it asked; then yourself targeted
+		-- held the camera in the middle and the box never said so. Now: at once when it's on, else why not.)
+		gate.Till(r, 6, gate.Over)
+		return r:NeedsOn("the camera over your shoulder", gate.Over)
+	end
+	local WHY = { yourself = "you have yourself targeted: press Escape to clear it", indoors = "you're indoors: go outside",
+		mounted = "you're mounted: get off" }
+	function gate.Over()
+		local paused = ns.ShoulderPauseReason()
+		if not ns.lastCinematic then return false, "CineMode is off" end
+		if paused then return false, WHY[paused] or ("paused: " .. tostring(paused)) end
+		return ns.ShoulderBlendShare() >= 1, "still gliding in"
+	end
+	-- (Looks, never a WaitFor: already so is fine.)
+	function gate.Till(r, seconds, fn)
+		local till = GetTime() + seconds
+		while not fn() and GetTime() < till do r:Sleep(0.1) end
+		return fn()
+	end
 	if ns.TestKit and ns.TestKit.Define then
 		ns.TestKit.Define({ name = "shouldergate", key = "shoulderGateTest", title = "Shoulder Cam starts after a reload",
 			about = "the Shoulder Cam with the Cameras heading on CineMode: after a /reload it starts as CineMode comes on, not at the next target, zone or fight",
 			needs = "outdoors, on foot, out of a fight; CineMode comes on by itself after the reload (Start in CineMode); one click: Reload",
 			gamepad = false, cineMode = true, files = { "Camera/ShoulderCam.lua", "Core.lua" },
 			cvars = { gate.OFFSET, "CameraReduceUnexpectedMovement" },
-			settings = { "shoulderCam", "shoulderCamNoticed", "cameraModes", "outsideCineCameras", "outsideCineShoulder" },
+			settings = { "shoulderCam", "shoulderCamNoticed", "cameraModes", "outsideCineCameras", "outsideCineShoulder",
+				"shoulderCamPauseTime", "shoulderCamTalkTurn", "shoulderCamTargetTurn", "stayInCombat", "exitByRow",
+				"calmTime", "calmEndsAtFull" },
 			context = function()
 				return ("shoulder %s, paused %s, CineMode on %s, lit %s, Cameras heading tick %s"):format(
 					tostring(ns.Setting("shoulderCam")), tostring(ns.ShoulderPauseReason and ns.ShoulderPauseReason()),
@@ -14610,6 +14670,7 @@ do
 			end,
 			putBack = function()
 				CinematicDB.shoulderGateArmed, CinematicDB.shoulderGateTimes = nil, nil
+				gate.Stop()
 				if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
 				return "the Shoulder Cam's settings back to yours"
 			end,
@@ -14654,6 +14715,52 @@ do
 							("the camera took itself on within 1 s of CineMode lighting (lit %s, on %s)"):format(S(t.cine), S(t.applied)))
 						r:Verdict(t.offset ~= nil and t.offset - t.cine <= 3,
 							("the offset over 0.05 within 3 s of CineMode lighting (lit %s, offset %s)"):format(S(t.cine), S(t.offset)))
+					end },
+				{ key = "ease", title = "CineMode off and on: the camera glides out and back in (B165)",
+					say = "Hands off.", handsOff = true,
+					run = function(r)
+						if not gate.Ready(r) then return end
+						gate.Record()
+						ns.TestSteps.Cine(r, false, { settle = 3 })
+						gate.Judge(r, "CineMode switched off", 0)
+						local d = ns.GetShoulderCamDebug()
+						r:Verdict(not d.applied and (tonumber(GetCVar(gate.OFFSET)) or 0) == 0,
+							("out of CineMode it's all given back (applied %s, offset %s, centered %s)"):format(tostring(d.applied),
+								tostring(GetCVar(gate.OFFSET)), tostring(d.centered)))
+						gate.Record()
+						ns.TestSteps.Cine(r, true, { settle = 3 })
+						gate.Judge(r, "CineMode switched on", 1)
+					end },
+				{ key = "fight", title = "a real fight: the camera glides to the middle, and back after (B165)",
+					say = "One mob or a training dummy near you.",
+					run = function(r)
+						if not gate.Ready(r) then return end
+						r:Set("stayInCombat", false)
+						r:Set("exitByRow", false)
+						r:Set("calmEndsAtFull", false)
+						r:Set("calmTime", 3) -- (back in soon after the fight, to time that too)
+						gate.Record()
+						if not ns.TestSteps.Need(r, "fight", { ask = "Hit one mob or dummy and watch the camera glide to the middle." }) then
+							gate.Stop()
+							return r:Skip("no fight")
+						end
+						r:Sleep(4)
+						gate.Judge(r, "a fight started", 0)
+						gate.Record() -- (from here: the fight may end while the question's up)
+						local _, felt = r:WaitFor("As the fight started, how did the camera go to the middle?",
+							{ check = function() return false end, buttons = { "Smooth glide", "It snapped" } })
+						r:Verdict(felt == "Smooth glide", "you said: " .. tostring(felt))
+						if not ns.TestSteps.Need(r, "outOfFight", { ask = "End the fight, then hands off: the camera glides back." }) then
+							gate.Stop()
+							return r:Skip("the fight never ended")
+						end
+						r:Prompt("Hands off: CineMode and the camera come back.", nil, nil, nil, true)
+						if not gate.Till(r, 40, gate.Over) then
+							gate.Stop()
+							return r:Skip("the camera wasn't back 40 s after the fight: " .. tostring(select(2, gate.Over())))
+						end
+						r:Sleep(0.5)
+						gate.Judge(r, "the fight over", 1)
 					end },
 			},
 		})

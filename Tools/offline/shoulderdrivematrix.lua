@@ -393,6 +393,90 @@ if ns.ShoulderDriveState then
 		function() ns.RowOnNow = rowOn end))
 	db.shoulderCamAllowQuest = false
 	Line("the quest camera", BackIn(function() ns.activeCam = "quest" end, function() ns.activeCam = nil end))
+	-- CineMode ending and coming back with the Cameras heading on CineMode (B165, a player's report,
+	-- 2026-12-25: "every time I enter combat my screen aggressively snaps to centered"): out and in over
+	-- Off and on again takes, no jump, then all of yours given back and the loop at rest. The switch
+	-- itself, a stop and Always stay as they were. biggest: the largest change of the offset in a frame.
+	local function Cine(on)
+		ns.lastCinematic = on
+		ns.RefreshOutsideCine()
+	end
+	local function Run(frames, stopAt)
+		local biggest, last, doneAt = 0, tonumber(cvars.test_cameraOverShoulder) or 0, nil
+		for i = 1, frames do
+			Tick()
+			local now = tonumber(cvars.test_cameraOverShoulder) or 0
+			biggest, last = math.max(biggest, math.abs(now - last)), now
+			if not doneAt and ("%.2f"):format(now) == stopAt then doneAt = i end
+		end
+		return biggest, doneAt
+	end
+	local function CineSay(what, ok, ...)
+		print(("%s shoulder-drive CineMode, %s: %s"):format(ok and "PASS" or "FAIL", what, (...)))
+	end
+	local function Start(always, seconds, follow)
+		Setup(follow or false)
+		db.shoulderCamTalkTurn, db.shoulderCamTargetTurn = false, false
+		db.shoulderCamPauseTime = seconds or 1.5
+		db.outsideCineCameras = always or false
+		Cine(true)
+		ns.ApplyShoulderCam()
+		for _ = 1, 300 do Tick() end
+	end
+	local function Yours()
+		return db.shoulderCamYours == nil and cvars.CameraKeepCharacterCentered == "1"
+			and (tonumber(cvars.test_cameraDynamicPitch) or 0) == 0 and Num("test_cameraOverShoulder") == "0.00"
+	end
+	for _, follow in ipairs({ false, true }) do
+		local with = follow and " (frames following)" or ""
+		Start(false, 1.5, follow)
+		Cine(false)
+		local jump = math.abs(1.5 - (tonumber(cvars.test_cameraOverShoulder) or 0))
+		local step, at = Run(240, "0.00")
+		CineSay("it ends, eased out" .. with, math.max(jump, step) <= 0.08 and at and at >= 75 and at <= 110,
+			("biggest step %.2f, in the middle at frame %s (75 to 110)"):format(math.max(jump, step), tostring(at)))
+		local home = not follow or math.abs(cast.pts[1][4]) < 1
+		CineSay("...then all given back" .. with, Yours() and home and not loopFrames[1]:IsShown(),
+			("yours back %s, cast bar home %s, loop %s"):format(tostring(Yours()), tostring(home),
+				loopFrames[1]:IsShown() and "running" or "stopped"))
+		Cine(true)
+		jump = math.abs(tonumber(cvars.test_cameraOverShoulder) or 0)
+		step, at = Run(240, "1.50")
+		CineSay("it comes back, eased in" .. with, math.max(jump, step) <= 0.08 and at and at <= 110,
+			("biggest step %.2f, over your shoulder at frame %s"):format(math.max(jump, step), tostring(at)))
+	end
+	Start()
+	Cine(false)
+	local out = Run(45)
+	local mid = tonumber(cvars.test_cameraOverShoulder) or 0
+	Cine(true)
+	local back, backAt = Run(240, "1.50")
+	CineSay("back halfway out", mid > 0.3 and mid < 1.2 and math.max(out, back) <= 0.08 and backAt ~= nil,
+		("at %.2f as it came back, biggest step %.2f, all the way in %s"):format(mid, math.max(out, back), tostring(backAt)))
+	Start(false, 0)
+	Cine(false)
+	local _, zeroAt = Run(40, "0.00") -- (the rest given back at the driver's next look, at rest: REST_POLL, 30 frames)
+	CineSay("Off and on again takes at 0: at once", Yours() and zeroAt ~= nil and zeroAt <= 2, "frame " .. tostring(zeroAt))
+	Start(true)
+	Cine(false)
+	Run(240)
+	CineSay("the heading on Always: it stays", Num("test_cameraOverShoulder") == "1.50", Num("test_cameraOverShoulder"))
+	Start()
+	Cine(false)
+	Run(20)
+	db.shoulderCam = false
+	ns.ApplyShoulderCam()
+	CineSay("turned off on its way out: at once", Yours(), Num("test_cameraOverShoulder"))
+	db.shoulderCam = true
+	Start()
+	Cine(false)
+	Run(20)
+	local suspended = ns.IsSuspended
+	ns.IsSuspended = function() return true end
+	ns.ApplyShoulderCam()
+	CineSay("Cinematic stopped on its way out: at once", Yours(), Num("test_cameraOverShoulder"))
+	ns.IsSuspended = suspended
+	ns.lastCinematic, db.shoulderCamPauseTime = false, 1.5
 	ns.AlwaysTickOn, ns.RowOnNow = alwaysTick, rowOn
 	-- Your first cast (the user, 2026-12-13): left in the game's own place, the cast bar has
 	-- no anchor at all till it's first shown (CastingBarFrame.xml; ManagedFrameSystem.lua then

@@ -54,17 +54,25 @@ end
 -- (demo: the welcome window's See it first test running, ns.ShoulderCamDemo
 -- below: on for it with the setting off, nothing of yours changed.)
 local demo
-local function ShoulderOn()
+function ns.ShoulderMayRun() -- (on ns: the file's main chunk is at Lua's 200 locals)
 	if not ns.ShoulderCamUnlocked() then return false end
 	if ns.FeatureYieldedTo and ns.FeatureYieldedTo("shoulderCam") then return false end
 	-- (Cinematic stopped for the session, ns.Suspend: off, your camera settings
 	-- given back (the safety stop calls ApplyShoulderCam, below), and back on
 	-- /cine resume. It kept writing the offset after a stop that said it put
 	-- everything back: the simprobe run, 2026-11-30.)
-	if ns.IsSuspended() then return false end
-	return demo ~= nil or ns.Setting("shoulderCam")
+	return not ns.IsSuspended()
 end
-ns.ShoulderCamOn = ShoulderOn -- (MouseLook.lua: Mouse Look only with it on)
+-- Held to CineMode (the Cameras heading, or its own Allow outside CineMode) and CineMode just
+-- ended: still on till it's eased out, then off. It was off at once, so with Exit CineMode's In
+-- combat ticked a fight starting snapped you to the middle (B165, 2026-12-25). Its switch, Enable Cameras, a stop or
+-- another addon's camera still turn it off at once. (ns.ShoulderCineHeld, below: whether any of it
+-- is left to ease. Cost: only asked while the setting reads off; off for good, one field read.)
+local function ShoulderOn()
+	if not ns.ShoulderMayRun() then return false end
+	return demo ~= nil or ns.Setting("shoulderCam") or ns.ShoulderCineHeld()
+end
+function ns.ShoulderCamOn() return ns.ShoulderMayRun() and (demo ~= nil or ns.Setting("shoulderCam")) end
 ns.WHEEL_ZOOM_TAB_KEY = "tabOn:Shoulder Cam/page:wheelzoom" -- (the Wheel Zoom tab's switch: its on/off, Core.lua's zoom keys)
 -- Turning, Sway, Mouse and Wheel are tabs of the Controls page since 2026-12-22 (the user: the
 -- camera menu as a folder). Their tab switches keep their old names: nothing saved moved.
@@ -191,6 +199,8 @@ local function PauseReason()
 	if demo then
 		return demo.ending and "demo" or nil
 	end
+	-- (CineMode ended, held to it: out as any pause, in Off and on again takes; one already on keeps its own time.)
+	if ns.ShoulderCineHeld() and not ns.Setting("shoulderCam") then return ns.ShoulderPauseReason() or "cinemode" end
 	MovePauseBoxes(db)
 	-- (Its row's Always: only while the row has no rule, ns.AlwaysTickOn. A
 	-- rule replaces the ticks, Always too, as on every Show in row.)
@@ -825,7 +835,7 @@ local blend, blendAt = 0, nil
 local blendTime = BLEND_TIME
 -- (Pauses that aren't one of our cameras: PauseReason's own words.)
 local NOT_A_CAMERA = { mounted = true, indoors = true, ["show in"] = true, mounting = true,
-	yourself = true, demo = true, waiting = true }
+	yourself = true, demo = true, waiting = true, cinemode = true }
 local function TimeKey(key)
 	return ALLOW_OF[key] and (ALLOW_OF[key]:gsub("Allow", "Time"))
 end
@@ -856,6 +866,11 @@ end
 
 -- (How far in the offset is, 0 to 1: the sim skips the ease's samples.)
 function ns.ShoulderBlendShare() return blend end
+-- Running, some of the offset still in, and its switches on (ns.PageSetting: asked without Allow
+-- outside CineMode), so with ns.Setting off only CineMode holds it (ShoulderOn, PauseReason).
+function ns.ShoulderCineHeld()
+	return drive.offset and blend > 0 and ns.PageSetting("shoulderCam") == true
+end
 
 -- The tilt's pad that sits you where the tilt off would, at a zoom: no pad
 -- is "off" (0 is, but 0.1 sits lowest of all, rule forever.dynamicpitch.
@@ -4390,6 +4405,7 @@ function ns.ApplyShoulderCam()
 		SyncGameEscape() -- (off: Escape the game's again)
 		if ns.WantSmoothZoom then ns.WantSmoothZoom(false) end
 		drive.offset = false
+		blend, blendAt = 0, nil -- (none of it in now: on again, it eases in from the middle. B165)
 		drive.turn = turnAlone
 		if turnAlone then
 			QuietWarning()
