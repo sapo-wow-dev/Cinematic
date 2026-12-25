@@ -138,6 +138,7 @@ return function(client, opts)
 		startedAt = {}, byWho = {}, whileYours = 0, whileYoursList = {}, lastStartAt = -math.huge,
 		yourYawRate = 0, yourPitchRate = 0, starts = {} }
 	W.cam = cam
+	W.lagFrames, W.late, W.picture = 0, {}, 0 -- (W.Tick)
 	W.sender = nil -- who's sending (set by the ns.CameraCall wrap below), nil = not through the lock
 	W.playerCalling = false
 	local function Axis(axis, sign, start, name)
@@ -207,6 +208,17 @@ return function(client, opts)
 	W.SNAP_ASK = 0.1 + 1e-6
 	CameraZoomIn, CameraZoomOut = ZoomBy(-1, "CameraZoomIn"), ZoomBy(1, "CameraZoomOut")
 	GetCameraZoom = function() return cam.zoom end
+	-- (Filmed on Forever, run qed1d: any angle, in the frame it's asked, + the way a left turn takes the view, so the other way
+	-- from MoveViewLeft. FlipCameraYaw(-what you turned) held the picture still, 0.0 deg in 3 taps and a held turn.)
+	FlipCameraYaw = function(deg)
+		cam.yaw, cam.flips = cam.yaw - deg, (cam.flips or 0) + 1
+		cam.flipping = (cam.flipping or 0) - deg
+	end
+	-- How fast ours is turning the camera now, degrees a second, + as MoveViewLeft: a MoveView of ours running, and what
+	-- FlipCameraYaw was asked this frame. (The scenes measured only the first: blind to the follower.)
+	function W.OurTurn()
+		return cam.yawRate * (tonumber(cvars.cameraYawMoveSpeed) or 0) + (cam.flipRate or 0)
+	end
 	SetView = function() end
 	ResetView = function() end
 	SaveView = function() end
@@ -250,7 +262,7 @@ return function(client, opts)
 				cam.yaw = cam.yaw - (d > 0 and step or -step)
 				W.followSwung = (W.followSwung or 0) + step
 				if math.abs(d) <= step then W.swinging, W.tailLeft = false, 0 end
-				if step > 0 and cam.yawRate ~= 0 then W.overlap = (W.overlap or 0) + 1 end
+				if step > 0 and W.OurTurn() ~= 0 then W.overlap = (W.overlap or 0) + 1 end
 			end
 		end
 		cam.pitch = math.max(-88, math.min(88, cam.pitch))
@@ -318,6 +330,7 @@ return function(client, opts)
 	local FILES = { "Camera", "Core", "Director", "QuestCam", "ChatCam", "CustomTriggers", "Triggers",
 		"Campfire", "MouseTurn", "ZoomGuard", "SkyrideCam", "ShowMe", "Shots", "CameraTests", "Shoulder", "Diagnostics",
 		"LowHealth", "Focus" }
+	for _, name in ipairs(opts.frames or {}) do FILES[#FILES + 1] = name end -- (drystep.lua: a test file's own frames too)
 	local mine = {}
 	W.mine = mine
 	local realCreate = CreateFrame
@@ -426,7 +439,18 @@ return function(client, opts)
 			local step = (me.walkMode and 2.5 or 7) * W.TICK
 			me.x, me.y = me.x + step * math.sin(math.rad(me.facing)), me.y + step * math.cos(math.rad(me.facing))
 		end
+		-- The picture: where the view points in the world (your heading less the camera's turn), an order of ours reaching it
+		-- W.lagFrames frames late while your own turn shows at once. Filmed (run qed1d): 0, both for MoveViewLeft and
+		-- FlipCameraYaw. A scenario may set it to see what a late game would do.
+		local yawBefore = cam.yaw
+		cam.flipRate, cam.flipping = (cam.flipping or 0) / W.TICK, 0
 		W.MoveCamera(W.TICK)
+		local late = W.late
+		if W.lagFrames > 0 then
+			late[#late + 1] = yawBefore
+			if #late > W.lagFrames then table.remove(late, 1) end
+		end
+		W.picture = me.facing - (W.lagFrames > 0 and late[1] or cam.yaw)
 		if W.AfterTick then W.AfterTick() end
 	end
 	function W.Run(secs)

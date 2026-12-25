@@ -14,10 +14,10 @@
 --   degrees per second, a Quicker after a big turn switch (on), Quicker while
 --   steering a lot (on). (A Recenter key was tried and removed 2026-12-24: after a mouse turn the
 --   angle is unknown, so it could not glide; the game's follow swing does nothing standing still.) Mock: Tools/follow-turns-apple-mock.html.
+--   The glide itself is CameraFollower.lua's (one follower, a spring; since 2026-12-24).
 -- Cost: ns.FollowAnywhereOn runs only while a turn key is down or the view is
--- still gliding (Camera.lua asks while its orbit is awake for it), the row read
--- at most 4 times a second (rules aren't cheap); the glide is the orbit's own
--- turn follow, nothing new per frame. The picture's refresh runs only while the
+-- still gliding (CameraFollower.lua asks), the row read at most 4 times a second
+-- (rules aren't cheap). The picture's refresh runs only while the
 -- tab is on screen. No tables or strings made while a turn is followed.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("Camera/FollowTurns.lua")

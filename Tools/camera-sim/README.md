@@ -18,6 +18,7 @@ python -I Tools/offline/run.py Tools/camera-sim/sim.lua forever fuzz 1 60
 
 - `all`: every scenario in sim.lua (a Hearthstone cast, /sit, AFK, a flight, dying, RP walk, fishing, a quest giver,
   each with your mouse, the gamepad, a fight, a window, a loading screen or a lost mouse release thrown in).
+- `part1/3`, `part2/3`, `part3/3`: all of it in three, side by side with `Tools/offline/many.py`.
 - part of a scenario's name runs just those; `-v:<name>` prints that scenario's log lines too.
 - `fuzz <first seed> <count>`: random moments one after another (60 actions each), checked the same way.
   `"fuzz 17"` as the scenario replays one seed.
@@ -34,6 +35,9 @@ After each scenario everything is let go, you walk a step, and 40 seconds pass. 
   (the Tele camera's own way back is exempt: half a second by design)
 - scenes didn't start over and over
 - no Lua error in a camera file, no update loop turned off
+
+A line that says KNOWN is a fault we know of and haven't fixed (`T.Gap` in sim.lua). It doesn't fail the run; when the
+fault is gone the scenario fails until its `T.Gap` is made a `T.Expect`.
 
 Scenarios add their own: the scene started, how long after its trigger, it didn't end early, it didn't start again.
 

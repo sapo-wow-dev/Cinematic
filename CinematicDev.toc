@@ -179,6 +179,7 @@ Camera\ShoulderCam.lua
 Camera\ShoulderCalibrate.lua
 Camera\MouseLook.lua
 Camera\FollowTurns.lua
+Camera\CameraFollower.lua
 Dev\ShoulderCamTest.lua
 Dev\ShoulderSelfFrontTest.lua
 Camera\MultiQuestFix.lua

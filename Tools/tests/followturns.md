@@ -104,6 +104,29 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Speed: the user kept 180, then felt it as a snap and chose 90 (2026-12-24). Simulator: 18/18 and 60/60 on both clients at 90. 90 from the first step isn't filmed; the user feels it in play.
 - The 4 fails: (a) walk 3, a real gap: a turn key tapped between the drag and the first step had our hold keep the game's follow off as the game decided, so the drag would stay. Reproduced in the simulator (over 170 deg off), fixed (ns.MoveFollowKeepsReady), 3 new scenes. Not seen in game yet. (b) walk 6 began the same way (style 0 at the step). (c) walk 6 "16.8 deg off": read in the middle of our glide, which the film shows still running; the step now waits. (d) walk 4 had no drag in it, so what a drag in mid walk does is still open; the code is safe either way (both are scenes).
 
+## Run 20, the one follower's probe (Tools/follow-camera-audit.md, step 2)
+- Q11: may an addon call FlipCameraYaw, with any angle, and does the view move at once? Which sign follows MoveViewLeft? Nothing in the rules, logs or docs; Blizzard only ever calls it with 180.
+- Q12: does turning the view back by FlipCameraYaw each frame, by what you turned, hold the picture still through a tap (the frame it happens)?
+- Q13: does a counter-turn started in the turn key's own hook hold it still? How many frames after the key does your facing move?
+- Q14: does cameraSmoothTimeMin 1 slow the game's swing of a view 40 degrees off?
+- Q15: what does today's follow look like on the same taps (the audit's jerk, so far only calculated)?
+- Tree: Q12 yes -> the follower sends FlipCameraYaw. No, Q13 yes -> it starts and stops the counter-turn in the key hooks. Neither -> soft start, taps under about 6 degrees go 1:1. Q14 yes -> a gentler swing after a drag, else left as it is.
+- Broke: every film before was read by eye; analyze.py's estimate is fooled by the game's windows, a first patch reader by the crowd and by repeated frames.
+- Covers: step cancel: hands off first (known turns, FlipCameraYaw 10, 3, 1 a frame, 0.25 a frame), one question, 12 taps (3 today, then key / flip+ / flip- in turn), one held turn, two walks. Read by Tools/viewturn/motion.py, checked on qab26's known turns (a still view reads 0.00, every turn the right way). Pixels a degree depend on the spot, so the step has its own known turns; a crowd spoils them: open ground, few people.
+- Played offline first: Tools/camera-sim/drystep.lua (a player who lets go late, one who lets go early).
+
+- Answer (qed1d, 17 pass, 0 fail, 0 errors, 0 blocked, standing in Elwynn; film Tools/viewturn/qed1d.mkv, every stretch opened):
+  - Q11 YES: any angle, at once, allowed. + goes with a left turn, the other way from MoveViewLeft. 184 calls, 0.021 ms each.
+  - Q12 YES: FlipCameraYaw(-what you turned) each frame: the picture moved 0.0 deg in all 3 taps and in the held turn.
+  - Q13 YES, a little worse: from the key's hook the view held, trembling 0.1 to 0.7 deg a frame. Facing moves in the key's own frame.
+  - Q14 NOT ANSWERED: both swings peaked near 199 deg/s and were done by about 1.8 s and 1.6 s, but walk 1's view started much further off than 40 deg, so they can't be compared. No sign that 1 slows it. Left as it is.
+  - Q15: today's tap nudges the view 0.7 to 1.9 deg over 3 to 6 frames, stops, then glides (35 deg/s fastest, a small step back in 2 of 3). The audit's 180 deg/s jerk was wrong: it took our orders to show a frame late, and they show at once.
+- By the tree: the follower sends FlipCameraYaw.
+- Also seen, once: MoveViewLeftStart 0.84 s into a held turn put the view back about 145 deg in one frame, to where the turn began. Anything of ours that starts late in a turn may do this. The follower avoids it by never using MoveViewLeft.
+- The reader was wrong at first (a held turn read 0): the game's windows voted "still" and players running past voted "moved". motion.py now leaves the windows out and counts still scenery. It reads too little in very fast turns (over about 150 deg/s): open the pictures for those.
+- Still open for the confirm run: FlipCameraYaw while walking, mounted, in a fight, with a mouse button down, and on retail.
+- Built since (2026-12-24, offline only): Camera/CameraFollower.lua. Simulator: all 323 scenes on Forever, the follow's own on retail; 12 random mixes with our count checked against the real view every frame. The confirm run also asks: does a click under 0.25 s leave the view where it was, and how long are your clicks and quick drags?
+
 ## Reevaluation before run 17 (a film instead of plates)
 - Broke: q1e69. The plate sampler read nothing: nameplates refuse GetCenter in Ironforge ("Can't measure restricted regions", the same wall as `map back` on 2026-11-12, recorded in the rules and in camera-map-runs, and I walked into it again), 956 errors, all five plate verdicts FAIL. What the shots did show (all 13 viewed): at swing speed 180 the view was behind at 1.5 s of walking; with our own 90 degree turn at 45 it was still side-on at 1.5 s and behind after the stop; a style 2 walk at 45 was still turning 2 s after the stop (the user walked again).
 - Unknown: the real start delay and turn rate of the game's follow in deg/s, by swing speed (45, 90, 180), by turn size (90, 180), by style (1, 2, 4), mouse-dragged against our turn, and the tail after we put the style back.

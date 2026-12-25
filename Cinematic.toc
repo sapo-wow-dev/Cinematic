@@ -181,6 +181,7 @@ Camera\ShoulderCam.lua
 Camera\ShoulderCalibrate.lua
 Camera\MouseLook.lua
 Camera\FollowTurns.lua
+Camera\CameraFollower.lua
 Camera\MultiQuestFix.lua
 Camera\SkyrideCam.lua
 Camera\CameraRows.lua

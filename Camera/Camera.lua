@@ -1407,6 +1407,8 @@ local function OnPlayerCameraInput(what)
 	if not drivingCamera then
 		lastCameraInput = GetTime()
 		ns.lastCameraInputWhat = what -- (for the log: what took a flight over)
+		-- (Your own keys that turn the view: as a drag, for ns.LastCameraDrag.)
+		if what ~= "MoveViewUpStart" and what ~= "MoveViewDownStart" then ns.cameraDragAt = lastCameraInput end
 		ns.PlayerTookCamera(what) -- (ours let go at once: Core.lua)
 	end
 end
@@ -1753,13 +1755,12 @@ function ns.HookCameraInput()
 	-- clear your AFK flag for a turn on the spot).
 	local function OnTurnKey(value)
 		if value then
-			ns.turnKeyAt = GetTime() -- (Follow Turns' drift back: a turn since the fight gives it up)
 			if ns.manualCam == "afk" then
 				ns.manualCam = nil
 			end
 			ns.StopAFKEvent()
-			-- (Follow Turns' own: the orbit up with the key, so the turn is held from its first frame.)
-			if ns.FollowAnywhereOn and ns.FollowAnywhereOn() then ns.WakeOrbit() end
+			-- (Follow Turns: up with the key, so the turn is held from its first frame. CameraFollower.lua.)
+			if ns.FollowTurnsKey then ns.FollowTurnsKey() end
 		end
 	end
 	for name, value in pairs({ TurnLeftStart = true, TurnLeftStop = false }) do
@@ -1893,6 +1894,7 @@ local function IsMouseOnCamera()
 		local _, _, padDown = PadState()
 		if not padDown then
 			mouseCameraHeld = false
+			ns.cameraDragAt = GetTime() -- (nobody saw how long it was held: a drag, for ns.LastCameraDrag)
 		end
 	end
 	-- Fishing: a quick click (right-clicking the bobber) isn't moving the camera;
@@ -1918,6 +1920,19 @@ local function IsMouseOnCamera()
 	return stick
 end
 ns.IsMouseOnCamera = IsMouseOnCamera -- (QuestTalk: the bubble while the camera moves)
+-- When you last turned the view yourself, for all we can tell: a press on the world held this long, mouselook or the
+-- pad's stick, your camera keys. A shorter press is a click (on a mob, a door): it leaves the view where it was, so
+-- Follow Turns keeps its count through it. (The press's length, not the cursor's way: the cursor stands still in a drag.)
+ns.CAMERA_CLICK_SECS = 0.25
+function ns.LastCameraDrag()
+	if mouseCameraHeld then
+		local now = GetTime()
+		if now - mouseCameraHeld >= ns.CAMERA_CLICK_SECS then ns.cameraDragAt = now end
+	elseif IsMouseOnCamera() then
+		ns.cameraDragAt = GetTime()
+	end
+	return ns.cameraDragAt or -math.huge
+end
 -- What counts as your camera input now, in words, for the log line of a scene
 -- your input ended (CameraScripts.lua Finish): the last input and how long ago,
 -- a press held, mouselook, and the pad's buttons and sticks. Asked once per
@@ -2489,9 +2504,6 @@ local TURN_SIZE_BOOST_MAX = 1.5
 local TURN_SIZE_GENTLE = 0.5 -- small turns glide at down to half the normal speed
 local turnStarts, wasTurningAny = {}, false
 local turnChasing = false -- Follow while turning: the view is following with the key still down (till its glide ends)
--- Drift back (Follow Turns): a fight stopped the follow with the view this many degrees off behind you (the angle is
--- known: only our own turn moved it). Kept with its time; given up if you moved the camera, turned or moved since.
-local turnDrift = { offset = 0, at = 0 }
 local TRAVEL_START_AFTER_TURN = 0.6 -- seconds of not turning before a travel camera starts
 local travelRecenter = false
 -- RP walk turn follow: when you turn, the camera keeps its direction instead
@@ -2573,8 +2585,8 @@ local TRAVEL = {
 		name = "walk", swing = "walkSwingBehind", delay = "walkGlideDelay", glide = { 1.6, 40, 30 } },
 	run = { orbit = "runOrbit", zoom = "runZoom", pause = "runInputPause",
 		name = "run", swing = "runSwingBehind", delay = "runGlideDelay", glide = { 1.0, 70, 60 } },
-	-- Follow Turns' own (FollowTurns.lua), where no camera of ours has the view: only for the turn
-	-- follow, never a scene's camera. Its Wait is ns.FollowAnywhereWait.
+	-- The rest of a turn a camera's script left behind (ns.FollowFinish), once no camera of ours has the view: only for
+	-- the turn follow, never a scene's camera. (Follow Turns' own turns: CameraFollower.lua.)
 	any = { name = "any", glide = { 1.3, 55, 45 } },
 }
 -- Standing still and the travel modes hand over seamlessly between each other.
@@ -3716,12 +3728,18 @@ local function EndIdleZoom(restore)
 end
 
 -- Follow Turns' preview: how far the view is from behind you (degrees, left positive).
-function ns.GetTurnOffset() return turnOffset end
--- For /cine debug turn.
+function ns.GetTurnOffset()
+	if turnOffset ~= 0 or not ns.FollowTurnsState then return turnOffset end
+	return (ns.FollowTurnsState())
+end
+-- For /cine debug turn. (Follow Turns' own numbers while it has the view, CameraFollower.lua; else a camera's glide.)
 function ns.GetTurnDebug()
+	local off, speed, styleOff = 0, 0, false
+	if ns.FollowTurnsState then off, speed, styleOff = ns.FollowTurnsState() end
+	local own = turnOffset == 0 and turnGlide == 0
 	return {
-		offset = turnOffset, glide = turnGlide, extra = yawExtra,
-		followOff = TURN_FOLLOW_CVARS.active, smoothStyle = GetCVar("cameraSmoothStyle"),
+		offset = own and off or turnOffset, glide = own and speed or turnGlide, extra = yawExtra,
+		followOff = TURN_FOLLOW_CVARS.active or styleOff, smoothStyle = GetCVar("cameraSmoothStyle"),
 		yawSpeed = GetCVar("cameraYawMoveSpeed"), keys = (turnKeys.left and "left " or "") ..
 			(turnKeys.right and "right" or ""),
 		axis = ns.yawAxis.moving and ((ns.yawAxis.positive and "left " or "right ") ..
@@ -3932,51 +3950,16 @@ local function UpdateIdleZoom(cinematic, onTaxi, travel, now, elapsed)
 end
 
 -- The turn follow stopped with the view off behind you (once per stop: the frame it happens). A fight leaves the angle
--- known, so Follow Turns' Drift back brings it round once the fight is over; the mouse on the camera or mouselook
--- moved it by an angle nobody knows, so that one stays where it is. Logged either way (/cine log).
-local function TurnFollowLeftOff(now, travel)
+-- known, so Follow Turns' Drift back brings it round once the fight is over (CameraFollower.lua); the mouse on the camera
+-- or mouselook moved it by an angle nobody knows, so that one stays where it is. Logged either way (/cine log).
+local function TurnFollowLeftOff(travel)
 	local combat = InCombatLockdown()
 	local mouse = IsMouseOnCamera() or ns.mouseSteering
-	local keep = combat and not mouse and travel == "any" and ns.FollowTurnsDrift and ns.FollowTurnsDrift() > 0
-	turnDrift.offset, turnDrift.at = keep and turnOffset or 0, now
+	local keep = combat and not mouse and travel == "any" and ns.FollowTurnsTake and ns.FollowTurnsDrift
+		and ns.FollowTurnsDrift() > 0
+	if keep then ns.FollowTurnsTake(turnOffset) end
 	ns.Log("state", ("turn follow stopped %.0f deg off behind you: %s%s"):format(turnOffset,
 		combat and "combat" or mouse and "mouse on the camera" or "not following here", keep and "; kept for the drift back" or ""))
-end
--- Some seconds after the fight (ns.FollowTurnsDrift), standing still, the camera left alone: the view glides back from the
--- angle it was left at. Any other state gives it up, saying why in the log.
-local function TurnDriftResume()
-	local d = turnDrift
-	if d.offset == 0 or InCombatLockdown() then return end -- (another fight: the next one's end asks again)
-	local off = d.offset
-	d.offset = 0
-	local why = (lastCameraInput > d.at and "you moved the camera (" .. tostring(ns.lastCameraInputWhat) .. ")")
-		or ((ns.turnKeyAt or 0) > d.at and "you turned") or (ns.playerMoving and "you are moving")
-		or (turnOffset ~= 0 and "the view is already following") or (ns.activeCam ~= nil and "a camera of ours has the view")
-		or (not (ns.FollowAnywhereOn and ns.FollowAnywhereOn()) and "Follow Turns is off here") or nil
-	if why then
-		ns.Log("state", ("drift back given up (%.0f deg off): %s"):format(off, why))
-		return
-	end
-	turnOffset, turnGlide, turnRate, turnChasing, lastTurnAt = off, 0, 0, false, -math.huge
-	ns.Log("state", ("drift back: gliding %.0f deg round behind you"):format(off))
-	ns.WakeOrbit()
-end
--- (Dev/FollowTurnsTest.lua: the state a fight leaves, without the fight: the follow stops where it is, the angle kept,
--- and the drift back is asked as a fight's end asks it.)
-function ns.TurnDriftTest()
-	if turnOffset == 0 then return false end
-	turnDrift.offset, turnDrift.at = turnOffset, GetTime()
-	turnOffset, turnGlide, turnRate, turnChasing = 0, 0, 0, false
-	StopAxis(ns.yawAxis)
-	C_Timer.After(ns.FollowTurnsDrift(), TurnDriftResume)
-	return true
-end
-do
-	local driftEnd = CreateFrame("Frame")
-	driftEnd:RegisterEvent("PLAYER_REGEN_ENABLED")
-	driftEnd:SetScript("OnEvent", function() -- (one compare a fight, nothing else)
-		if turnDrift.offset ~= 0 then C_Timer.After(ns.FollowTurnsDrift and ns.FollowTurnsDrift() or 0, TurnDriftResume) end
-	end)
 end
 
 -- Follow while moving (2026-12-24, the user: after a camera turn nothing brings the view back behind you). The game's own
@@ -3986,11 +3969,13 @@ end
 -- the view, standing (where it does nothing) and moving. It is let go in a fight, on a flight, while a camera of ours has
 -- the view, with the game's options open (they show yours), with Follow Turns or Follow while moving off, or with your Camera
 -- Following Style not on Never adjust camera and Respect Blizzard setting on (ns.FollowMovingState says).
--- One mover at a time: our own turn glide holds the game's follow off over this (TURN_FOLLOW_CVARS, the same setting: the
+-- One mover at a time: Follow Turns (CameraFollower.lua) holds the game's follow off over this (the same setting: the
 -- last set applied wins, and letting it go brings this one back), and it stays out for as long as a swing can take
--- (ns.MoveFollowQuiet). Only a view we don't know the angle of needs that: one you moved, or a camera of ours or a stopped
--- glide left. The game's swing carries the view behind your new facing itself, so a turn key in it is left to it (sim
--- "swingturn": cutting it there sent the view the wrong way in 33 of 48 scenes).
+-- (ns.MoveFollowQuiet). Only a view we don't know the angle of needs that: one you dragged, or a stopped glide left. (Not a
+-- login, a click, a fight, a short walk or a camera of ours that ended: they had every early turn of a walk go 1:1 with
+-- you, 90 of 90 degrees, Tools/follow-camera-audit.md finding 3.) The game's swing carries the view behind your new
+-- facing itself, so a turn key in it is left to it (sim "swingturn": cutting it there sent the view the wrong way in 33
+-- of 48 scenes).
 -- Cost: nothing by the frame. A few compares per walk's start and stop and per camera decision (about 10 a second at
 -- most), two settings written as it starts or stops being ready.
 do -- (a block: the file is at the game's 200 local variables, run: "function at line 5 has more than 200 local variables")
@@ -4000,7 +3985,7 @@ local READY = ns.CVarSet("Follow while moving", "the game's camera follow ready,
 ns.MOVE_FOLLOW_CVARS = READY
 local SWING_EXTRA = 0.5 -- seconds past a half turn at the swing's speed: its start and its easing
 -- known: the view is behind you (or off by what our glide counts); swingEnds: when a swing running now is over at the latest.
-local m = { known = false, startedAt = 0, swingEnds = nil, quietUntil = 0, checkedAt = 0, optionsOpen = false }
+local m = { known = true, startedAt = 0, swingEnds = nil, quietUntil = 0, checkedAt = 0, optionsOpen = false }
 local function SwingTime()
 	return 180 / (tonumber(READY.values.cameraYawSmoothSpeed) or 90) + SWING_EXTRA
 end
@@ -4012,7 +3997,7 @@ end
 -- for your first step to swing the view all the way (run qb2bc, walk 3: a turn key tapped between a drag and the first step
 -- had it off at that step, and only the tap was brought back).
 function ns.MoveFollowKeepsReady()
-	return READY.active and not ns.playerMoving and (not m.known or lastCameraInput > m.startedAt)
+	return (READY.active and not ns.playerMoving and (not m.known or ns.LastCameraDrag() > m.startedAt)) or false
 end
 -- Our own glide stopped partway: the view is off by an angle nobody counts any more.
 function ns.MoveFollowUnknown()
@@ -4024,25 +4009,29 @@ function ns.MoveFollowCheck(slow)
 	local now = GetTime()
 	if slow and now - m.checkedAt < 0.5 then return end
 	m.checkedAt = now
-	if ns.activeCam ~= nil then m.known = false end
 	local on = ns.FollowMovingState ~= nil and ns.FollowMovingState() == "works" and ns.activeCam == nil and not m.optionsOpen
 		-- (Paused by /cine panic: let go too. As a fight starts InCombatLockdown is still false: m.fight, from the events.)
 		and not ns.IsSuspended() and not m.fight and not InCombatLockdown() and not ns.OnTaxi() and ns.FollowAnywhereOn()
 	if on ~= (READY.active or false) then
-		if not on then m.swingEnds, m.known = nil, false end
+		if not on then m.swingEnds = nil end
 		ns.ApplyCVarSet(READY, on)
 		-- (A glide of ours running holds it off: this one comes back as that ends.)
 		if on and TURN_FOLLOW_CVARS.active then
 			ns.ApplyCVarSet(TURN_FOLLOW_CVARS, false)
 			ns.ApplyCVarSet(TURN_FOLLOW_CVARS, true)
 		end
+		if on and ns.FollowTurnsStyleAgain then ns.FollowTurnsStyleAgain() end
 		ns.Log("state", "follow while moving: " .. (on and "ready" or "let go"))
 	end
 	-- (You moved the view in mid walk: the game may swing it back once you let go. Not known, so ours waits, and the view
 	-- counts as unknown till the next walk's swing.)
-	if READY.active and ns.playerMoving and lastCameraInput > m.startedAt then
-		m.known, m.swingEnds = false, nil
-		m.quietUntil = math.max(m.quietUntil, lastCameraInput + SwingTime())
+	-- (A click is no such move: ns.LastCameraDrag.)
+	if READY.active and ns.playerMoving then
+		local drag = ns.LastCameraDrag()
+		if drag > m.startedAt then
+			m.known, m.swingEnds = false, nil
+			m.quietUntil = math.max(m.quietUntil, drag + SwingTime())
+		end
 	end
 end
 local events = CreateFrame("Frame")
@@ -4053,7 +4042,7 @@ events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event)
 	local now = GetTime()
 	if event == "PLAYER_STARTED_MOVING" then
-		if lastCameraInput > m.startedAt then m.known = false end -- (moved since the last walk began)
+		if ns.LastCameraDrag() > m.startedAt then m.known = false end -- (dragged since the last walk began)
 		m.startedAt, m.swingEnds = now, nil
 		if READY.active and not m.known then
 			if turnOffset ~= 0 or turnGlide ~= 0 then -- (ours hands its turn over: the swing brings all of it round)
@@ -4062,10 +4051,10 @@ events:SetScript("OnEvent", function(_, event)
 			end
 			m.swingEnds = now + SwingTime()
 			m.quietUntil = m.swingEnds
-			turnDrift.offset = 0 -- (a view a fight left off: the game's swing brings it round now)
+			if ns.FollowTurnsHandOver then ns.FollowTurnsHandOver() end -- (Follow Turns' count too)
 		end
 	elseif event == "PLAYER_STOPPED_MOVING" then
-		if m.swingEnds and now >= m.swingEnds and lastCameraInput <= m.startedAt then m.known = true end
+		if m.swingEnds and now >= m.swingEnds and ns.LastCameraDrag() <= m.startedAt then m.known = true end
 		m.swingEnds = nil
 	else
 		m.fight = event == "PLAYER_REGEN_DISABLED"
@@ -4108,10 +4097,9 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	-- from your facing (degrees, left positive); yawExtra is the speed added.
 	yawExtra = 0
 	local testing = now < (ns.turnTestUntil or 0) -- /cine turnhold
-	-- (Follow Turns' tab and Show in row too, FollowTurns.lua: asked only while a travel camera follows.)
-	-- (Follow Turns' own, travel "any": its tab's switch and Show in row, FollowTurns.lua, asked only now, while
-	-- a turn is followed. The two cameras follow as their own settings say.)
-	local follow = ((travel and cinematic and (travel == "any" and (ns.orbit.finishing or ns.FollowAnywhereOn and ns.FollowAnywhereOn())
+	-- (The two cameras follow as their own settings say. Travel "any": the rest of a turn a camera's script left behind,
+	-- ns.FollowFinish. Follow Turns' own turns are CameraFollower.lua's.)
+	local follow = ((travel and cinematic and (travel == "any" and ns.orbit.finishing
 		or travel ~= "any" and ns.db[T.swing])) or testing)
 		and not IsMouseOnCamera()
 		and not InCombatLockdown()
@@ -4123,14 +4111,13 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 	if not follow then
 		followArmed = false
 	elseif not followArmed and (testing or travel == "any" or now - lastAnyTurnAt >= TRAVEL_START_AFTER_TURN) then
-		-- (Follow Turns' own starts with the key: nothing was running to be caught mid-swing.)
 		followArmed = true
 	end
 	follow = follow and followArmed
 	if travelRecenter and now < recenterUntil then
 		follow = false -- lining up behind you: camera follow already handles turns
 	end
-	local glideDelay = (travel == "any" and (ns.orbit.finishing and 0 or ns.FollowAnywhereWait())) or (T and ns.db[T.delay]) or ns.db.walkGlideDelay
+	local glideDelay = (travel == "any" and 0) or (T and ns.db[T.delay]) or ns.db.walkGlideDelay
 	-- (Follow Turns' Speed steps, a camera each: 1 at the middle, FollowTurns.lua. Its Wait is the delay itself.)
 	local speedBy = ns.FollowTurnsSpeed and ns.FollowTurnsSpeed(T and T.name) or 1
 	if steering then
@@ -4232,7 +4219,7 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		-- Interrupted (stopped walking, steering with the mouse, combat): leave
 		-- the view where it is and hand back.
 		if turnOffset ~= 0 then
-			TurnFollowLeftOff(now, travel)
+			TurnFollowLeftOff(travel)
 			ns.MoveFollowUnknown()
 		end
 		turnOffset, turnGlide, turnRate, turnChasing = 0, 0, 0, false
@@ -4544,12 +4531,6 @@ function ns.OrbitQuiet(s)
 		and ns.PlayingCameraKey(true) == cam) then
 		return false
 	end
-	-- (Follow Turns' own: a turn key down, or the view still gliding, with its row saying yes: the orbit's turn follow
-	-- does it, FollowTurns.lua. Asked only then.)
-	if (turnKeys.left or turnKeys.right or turnOffset ~= 0 or turnGlide ~= 0) and ns.FollowAnywhereOn
-		and ns.FollowAnywhereOn() then
-		return false
-	end
 	return not s.dead and not s.onTaxi and not ns.DEATH_CVARS.active
 		and not ns.DeathCameraBusy() and not ns.orbit.flyByWanted
 		and not (ns.lastCinematic and (s.idle or s.vista or s.fish or s.cozy or s.tele or s.travel))
@@ -4600,11 +4581,13 @@ function ns.NoteHeldCameraInput()
 		lastCameraInput = GetTime()
 		ns.lastCameraInputWhat = "mouse on the camera"
 		ns.cameraHeldSeen = true
+		ns.LastCameraDrag() -- (long enough held: a drag)
 	end
 end
 -- Let go of the camera (the buttons' Stop hooks, read while still held; mouselook's end, Director.lua):
 -- the moment counts as your input, as the guard's last note of the hold did. Once a hold.
 function ns.CameraHeldLetGo()
+	ns.LastCameraDrag() -- (its length known now: a click, or a drag)
 	if ns.cameraHeldSeen or IsMouseOnCamera() then
 		ns.cameraHeldSeen = false
 		lastCameraInput = GetTime()
@@ -4667,14 +4650,11 @@ function ns.UpdateOrbit(cinematic, elapsed)
 	end
 	if not travel and cozy and ns.playerMoving then
 		followTravel, followT = "run", TRAVEL.run
-	elseif not travel and not cozy and not ns.travelHeld
-		and ((orb.finishing and turnOffset ~= 0) or s.cam == nil and ns.FollowAnywhereOn
-			and (turnKeys.left or turnKeys.right or turnOffset ~= 0 or turnGlide ~= 0)) then
-		-- (Follow Turns' own: no camera of ours has the view, a turn key is down or the view still gliding.)
+	elseif not travel and not cozy and not ns.travelHeld and orb.finishing and turnOffset ~= 0 then
 		followTravel, followT = "any", TRAVEL.any
 	end
 	UpdateTurnFollow(now, elapsed, followTravel, followT,
-		(cinematic or (followTravel == "any" and (orb.finishing or ns.db.outsideCineCameras ~= false))) and not ns.travelHeld, turning, turned)
+		(cinematic or followTravel == "any") and not ns.travelHeld, turning, turned)
 	if orb.finishing and turnOffset == 0 then orb.finishing = nil end -- (done, or given up on)
 	-- Started steering a lot while auto-running: lower the camera promptly
 	-- (don't wait out a pause between sway moves).

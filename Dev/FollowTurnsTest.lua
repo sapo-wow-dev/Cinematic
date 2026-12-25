@@ -326,11 +326,12 @@ end
 -- stop too. Verdicts here: you walked long enough, the style went on and off as asked, and nothing else changed it.
 local film = {} -- (the step's frames, so a Stop clears them as well)
 local function FilmStop()
-	if film.tick then film.tick:SetScript("OnUpdate", nil) end
+	if film.tick then film.tick:SetScript("OnUpdate", nil) film.tick:UnregisterAllEvents() end
 	if film.flash then film.flash:Hide() end
-	film.tick, film.flash = nil, nil
+	if film.turning then pcall(ns.CallCameraFunction, film.turning .. "Stop") end -- (a view turn of the test's still going)
+	film.tick, film.flash, film.turning, film.onKey = nil, nil, nil, nil
 end
-local FILM_CVARS = { "cameraSmoothStyle", "cameraYawSmoothSpeed", "cameraPitchSmoothSpeed" }
+local FILM_CVARS = { "cameraSmoothStyle", "cameraYawSmoothSpeed", "cameraPitchSmoothSpeed", "cameraSmoothTimeMin" }
 local function Facing()
 	local ok, facing = pcall(GetPlayerFacing)
 	return ok and type(facing) == "number" and not (issecretvalue and issecretvalue(facing)) and math.deg(facing) or nil
@@ -594,6 +595,290 @@ local function LiveMoveShip(r)
 	MoveSpeed()
 	r:Log("CAPTURE done: python -I Tools/viewturn/sheet.py Tools/viewturn/last.mkv <log> <out.png>")
 end
+-- How a turn can be cancelled in the frame it happens (Tools/follow-camera-audit.md, step 2). A tap of a turn key jerks the
+-- view because ours turns it back a frame late. Three ways on the same taps: today's follow; "key", the view turned back from
+-- the turn key's own hook at the game's TurnSpeed; "flip", FlipCameraYaw by what you turned, every frame, both signs (which
+-- one cancels isn't known). Filmed; Tools/viewturn/motion.py reads the CAPTURE yard / look lines. The rows under each tap
+-- say, frame by frame, when your facing moved after the key and what was sent.
+local keysHooked
+local function HookTurnKeys()
+	if keysHooked then return end
+	keysHooked = true
+	for name, k in pairs({ TurnLeftStart = { 1, true }, TurnLeftStop = { 1, false }, TurnRightStart = { -1, true }, TurnRightStop = { -1, false } }) do
+		hooksecurefunc(name, function() if film.onKey then film.onKey(k[1], k[2]) end end)
+	end
+end
+local function LiveCancel(r)
+	for _, cvar in ipairs(FILM_CVARS) do r:Keep("cvar:" .. cvar, GetCVar(cvar)) end
+	SetCVar("cameraSmoothStyle", "0")
+	local left, fwd = GetBindingKey("TURNLEFT") or "A", GetBindingKey("MOVEFORWARD") or "W"
+	local yawSpeed = tonumber(GetCVar("cameraYawMoveSpeed")) or 180
+	local turnSpeed = tonumber(GetCVar("TurnSpeed")) or 180
+	r:Log(("TurnSpeed %s, cameraYawMoveSpeed %s, cameraSmoothTimeMin %s, %.0f fps, outdoors %s | yours: wait %s speed %s chase %s"):format(
+		tostring(GetCVar("TurnSpeed")), tostring(GetCVar("cameraYawMoveSpeed")), tostring(GetCVar("cameraSmoothTimeMin")),
+		GetFramerate() or 0, tostring(IsOutdoors()), tostring(ns.db.followAnyWait), tostring(ns.db.followAnySpeed), tostring(ns.db.followAnyChase)))
+	local flash = CreateFrame("Frame", nil, UIParent)
+	film.flash = flash
+	flash:SetAllPoints(UIParent)
+	flash:SetFrameStrata("TOOLTIP")
+	local white = flash:CreateTexture(nil, "OVERLAY")
+	white:SetAllPoints()
+	white:SetColorTexture(1, 1, 1, 1)
+	flash:Hide()
+	local flashN = 0
+	local function Flash(why)
+		flashN = flashN + 1
+		flash:Show()
+		r:Log(("CAPTURE flash %d gt=%.3f %s"):format(flashN, GetTime(), why))
+		r:Sleep(0.35)
+		flash:Hide()
+		r:Sleep(0.6)
+	end
+	local function Look(id, from, to) r:Log(("CAPTURE look id=%s from=%.3f to=%.3f"):format(id, from, to)) end
+
+	-- Every frame: your facing, and in the flip ways the view turned back by exactly what you turned.
+	local mode, flipBlocked, sent, series = "none", false, 0, nil
+	local rows, rec = {}, false
+	local down, up -- (the turn key's last press and let go)
+	local lastFace = Facing()
+	local flipMs, flips = 0, 0
+	local function Flip(deg)
+		if flipBlocked then return end
+		local t0 = debugprofilestop()
+		local ok, err = pcall(ns.CallCameraFunction, "FlipCameraYaw", deg)
+		flipMs, flips = flipMs + debugprofilestop() - t0, flips + 1
+		sent = sent + deg
+		if not ok then flipBlocked = true r:Log("FlipCameraYaw errored: " .. tostring(err)) end
+	end
+	local function TurnView(on) -- (the key's way: MoveViewLeft holds the view through a left turn)
+		if on and not film.turning then
+			film.turning = down and down.side < 0 and "MoveViewRight" or "MoveViewLeft"
+			pcall(ns.CallCameraFunction, film.turning .. "Start", turnSpeed / yawSpeed)
+			sent = sent + 1000
+		elseif not on and film.turning then
+			pcall(ns.CallCameraFunction, film.turning .. "Stop")
+			film.turning = nil
+			sent = sent - 1000
+		end
+	end
+	film.onKey = function(side, on)
+		if on then
+			down, up = { side = side, t = GetTime() }, nil
+			if mode == "key" then TurnView(true) end
+		else
+			up = GetTime()
+			TurnView(false)
+		end
+	end
+	HookTurnKeys()
+	local tick = CreateFrame("Frame")
+	film.tick = tick
+	pcall(tick.RegisterEvent, tick, "ADDON_ACTION_BLOCKED")
+	pcall(tick.RegisterEvent, tick, "ADDON_ACTION_FORBIDDEN")
+	tick:SetScript("OnEvent", function(_, event, addon, fn)
+		if tostring(fn):find("FlipCameraYaw") then
+			flipBlocked = true
+			r:Log(("%s %s %s"):format(event, tostring(addon), tostring(fn)))
+		end
+	end)
+	tick:SetScript("OnUpdate", function(_, elapsed)
+		local face = Facing()
+		local turned = face and lastFace and Wrap(face - lastFace) or 0
+		lastFace = face
+		if series and series.left > 0 then
+			series.left = series.left - 1
+			Flip(series.deg)
+			if series.left == 0 then series.done = GetTime() end
+		elseif (mode == "flip+" or mode == "flip-") and turned ~= 0 then
+			Flip(mode == "flip+" and turned or -turned)
+		end
+		if rec and #rows < 400 then
+			if not down and #rows >= 3 then table.remove(rows, 1) end -- (still waiting for the key: only the last frames)
+			rows[#rows + 1] = { GetTime(), elapsed, turned, sent }
+		end
+		sent = film.turning and 1000 or 0
+	end)
+
+	-- 1. Hands off: a turn of known size there and back (pixels to degrees), then FlipCameraYaw by itself.
+	Flash("start")
+	for _, way in ipairs({ "MoveViewLeft", "MoveViewRight" }) do
+		local t0 = GetTime()
+		film.turning = way
+		pcall(ns.CallCameraFunction, way .. "Start", 1)
+		r:Sleep(0.5)
+		pcall(ns.CallCameraFunction, way .. "Stop")
+		film.turning = nil
+		local t1 = GetTime()
+		r:Log(("CAPTURE yard id=%s from=%.3f to=%.3f deg=%.1f"):format(way, t0, t1, (t1 - t0) * yawSpeed * (way == "MoveViewLeft" and 1 or -1)))
+		r:Sleep(0.8)
+	end
+	r:Verdict(type(_G.FlipCameraYaw) == "function", "FlipCameraYaw is there")
+	for _, deg in ipairs({ 10, -10, 3, -3 }) do
+		local t0 = GetTime()
+		Flip(deg)
+		r:Sleep(1)
+		Look(("flip %d once"):format(deg), t0 - 0.1, t0 + 0.8)
+	end
+	for _, s in ipairs({ { 1, 30 }, { -1, 30 }, { 0.25, 60 }, { -0.25, 60 } }) do
+		if flipBlocked then break end
+		local t0 = GetTime()
+		series = { deg = s[1], left = s[2] }
+		while series.left > 0 and not flipBlocked do r:Sleep(0.1) end
+		local t1 = series.done or GetTime()
+		series = nil
+		r:Sleep(0.6)
+		Look(("flip %s a frame x%d"):format(tostring(s[1]), s[2]), t0 - 0.1, t1 + 0.4)
+	end
+	r:Verdict(not flipBlocked, "the game let us call FlipCameraYaw")
+	r:Log(("FlipCameraYaw: %d calls, %.4f ms each"):format(flips, flips > 0 and flipMs / flips or 0))
+	-- (A half turn whatever the number would make the taps below flicker: only you can see that.)
+	local flipOK = false
+	if not flipBlocked then
+		local _, said = r:WaitFor("The view just moved by itself. What did the last few seconds look like?",
+			{ buttons = { "Small nudges", "Big half turns", "Nothing moved" } })
+		r:Log("you said: " .. tostring(said))
+		flipOK = said == "Small nudges"
+	end
+
+	-- 2. Taps: today's follow first, then the other ways in turn, one each time the box's small line says TAP.
+	local plan = { "today", "today", "today" }
+	for _ = 1, 3 do
+		plan[#plan + 1] = "key"
+		if flipOK then plan[#plan + 1] = "flip+" plan[#plan + 1] = "flip-" end
+	end
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, true)
+	ns.FollowTurnsAsk()
+	r:Sleep(1.5)
+	local n, state, readyAt, done = 1, "rest", GetTime() + 0.5, {}
+	r:WaitFor(("Stand still, hands off the mouse. Each time the small line says TAP, tap %s once, as short as you can."):format(left), { check = function()
+		local now = GetTime()
+		if state == "rest" then
+			if now < readyAt or (plan[n] == "today" and ns.GetTurnDebug().offset ~= 0 and now < readyAt + 4) then return nil end
+			if plan[n] ~= "today" and ns.db[ns.FOLLOW_TURNS_TAB_KEY] then
+				r:Set(ns.FOLLOW_TURNS_TAB_KEY, false)
+				ns.FollowTurnsAsk()
+				readyAt = now + 1.5
+				return nil
+			end
+			mode, down, up, rows, rec, state = plan[n], nil, nil, {}, true, "armed"
+			r:Sub(("TAP %s   (%d of %d)"):format(left, n, #plan))
+		elseif state == "armed" then
+			if up then
+				state = "after"
+				r:Sub("wait...")
+			end
+		elseif now - up > 1.1 then
+			rec = false
+			done[#done + 1] = { id = ("tap %d %s"):format(n, plan[n]), down = down.t, up = up, rows = rows }
+			mode, state, readyAt = "none", "rest", now + 0.3
+			n = n + 1
+			if n > #plan then return "done" end
+		end
+		return nil
+	end })
+	rec, mode = false, "none"
+	for _, tap in ipairs(done) do
+		Look(tap.id, tap.down - 0.1, tap.up + 0.9)
+		local line, turned = {}, 0
+		for i, row in ipairs(tap.rows) do
+			turned = turned + row[3]
+			if row[1] >= tap.down - 0.03 and row[1] <= tap.up + 0.1 and #line < 40 then
+				line[#line + 1] = ("%+.0f/%.0f:%+.2f>%s"):format((row[1] - tap.down) * 1000, row[2] * 1000, row[3],
+					row[4] == 0 and "-" or math.abs(row[4]) > 500 and "on" or ("%+.2f"):format(row[4]))
+			end
+			if i == #tap.rows then break end
+		end
+		r:Log(("  %s: key down %.0f ms, you turned %.2f deg | ms after the key/frame ms:turned>sent %s"):format(
+			tap.id, (tap.up - tap.down) * 1000, turned, table.concat(line, " ")))
+		r:Verdict(math.abs(turned) > 0.5, tap.id .. ": you turned")
+	end
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, false)
+	ns.FollowTurnsAsk()
+	r:Sleep(1)
+
+	-- 3. One held turn: 1:1 (the second yardstick), then each way for a moment.
+	local parts = { { "none", 0.8 }, { "key", 0.8 } }
+	if flipOK then parts[3], parts[4] = { "flip+", 0.5 }, { "flip-", 0.5 } end
+	local at, partAt, faceSum, marks
+	for try = 1, 2 do -- (let go too soon: asked once more)
+	at, partAt, faceSum, marks = 0, nil, 0, {}
+	down, up = nil, nil
+	r:WaitFor(("%sHOLD %s until the box says LET GO (about 4 seconds). Hands off the mouse."):format(
+		try == 2 and "Once more, a little longer. " or "", left), { check = function()
+		local now = GetTime()
+		if not down then return nil end
+		if up then return "let go" end
+		if at == 0 or now - partAt >= parts[at][2] then
+			if at > 0 then
+				local turned = 0
+				for _, row in ipairs(rows) do turned = turned + row[3] end
+				marks[#marks + 1] = { parts[at][1], partAt, now, turned }
+			end
+			at, partAt, rows, rec = at + 1, now, {}, true
+			if at > #parts then mode = "none" TurnView(false) return "held" end
+			mode = parts[at][1]
+			TurnView(mode == "key")
+		end
+		return nil
+	end })
+	mode, rec = "none", false
+	TurnView(false)
+	if not up then r:WaitFor("LET GO of " .. left .. " now.", { check = function() return up and "let go" end }) end
+	if #marks == #parts then break end
+	r:Log(("held turn: let go after %d of %d parts"):format(#marks, #parts))
+	end
+	for _, m in ipairs(marks) do
+		if m[1] == "none" then
+			r:Log(("CAPTURE yard id=your turn from=%.3f to=%.3f deg=%.1f"):format(m[2] + 0.1, m[3], -m[4] * (m[3] - m[2] - 0.1) / (m[3] - m[2])))
+		end
+		Look("held " .. m[1], m[2], m[3])
+		faceSum = faceSum + m[4]
+		r:Log(("  held %s: %.2f s, you turned %.1f deg (%.0f deg/s)"):format(m[1], m[3] - m[2], m[4], m[4] / (m[3] - m[2])))
+	end
+	r:Verdict(#marks == #parts, ("held turn: %d of %d parts, %.0f deg in all"):format(#marks, #parts, faceSum))
+
+	-- 4. Two walks: does cameraSmoothTimeMin slow the game's own swing of a view 40 degrees off?
+	local function SlowWalk(i, slow, again)
+		SetCVar("cameraSmoothStyle", "0")
+		SetCVar("cameraYawSmoothSpeed", "90")
+		SetCVar("cameraSmoothTimeMin", slow)
+		pcall(ns.CallCameraFunction, "ResetView", 5)
+		pcall(ns.CallCameraFunction, "SetView", 5)
+		r:Sleep(2.5)
+		film.turning = "MoveViewLeft"
+		pcall(ns.CallCameraFunction, "MoveViewLeftStart", 1)
+		r:Sleep(40 / yawSpeed)
+		pcall(ns.CallCameraFunction, "MoveViewLeftStop")
+		film.turning = nil
+		r:Sleep(0.5)
+		SetCVar("cameraSmoothStyle", "1")
+		r:Sleep(0.5)
+		local began, stopped
+		r:WaitFor(("Walk %d of 2: hands off the mouse. HOLD %s until the box says LET GO."):format(i, fwd), { check = function()
+			local moving = (GetUnitSpeed("player") or 0) > 0
+			if moving and not began then began = GetTime() end
+			if began and not moving then stopped = true return "let go" end
+			return began and GetTime() - began >= 2.5 and "held" or nil
+		end })
+		local to = GetTime()
+		-- (Stopped between two looks: the ask's check would be true already, and the kit would wait for it to change.)
+		if not stopped and (GetUnitSpeed("player") or 0) > 0 then
+			r:WaitFor("LET GO of " .. fwd .. " now.", { check = function() return (GetUnitSpeed("player") or 0) == 0 and "let go" end })
+		end
+		if to - began <= 2 and not again then
+			r:Log(("walk %d: let go after %.1f s, asked again"):format(i, to - began))
+			return SlowWalk(i, slow, true)
+		end
+		Look("walk, smooth time min " .. slow, began - 0.2, to)
+		r:Verdict(to - began > 2, ("walk %d: %.1f s, cameraSmoothTimeMin reads %s"):format(i, to - began, tostring(GetCVar("cameraSmoothTimeMin"))))
+	end
+	SlowWalk(1, "0.1")
+	SlowWalk(2, "1")
+	SetCVar("cameraSmoothStyle", "0")
+	Flash("end")
+	FilmStop()
+	r:Log("CAPTURE done: python -I Tools/viewturn/motion.py Tools/viewturn/last.mkv <log>")
+end
 local function LiveMoveFollow(r)
 	-- (run q8260: UnitPosition reads nobody but you and your group, so no plate could be read, and the follow's CVars were
 	-- let go within a second by the flight code: held now with ns.ScriptCenterCamera, which moving doesn't cancel. The view
@@ -818,6 +1103,16 @@ ns.TestKit.Define({
 				r:Fail("Follow while moving is not ready: " .. tostring(ns.FollowMovingState())) return
 			end
 			LiveMoveShip(r)
+		end },
+		{ key = "cancel", title = "Short taps filmed: which way cancels a turn at once", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set("followAnyAlways", true)
+			r:Set("followMoveOn", false) -- (the step sets the game's follow itself)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, false)
+			ns.FollowTurnsAsk()
+			r:Sleep(1.5)
+			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
+			LiveCancel(r)
 		end },
 		{ key = "moveFollow", title = "The game's follow while moving: forward, back, both strafes", run = function(r)
 			r:Set(ns.FOLLOW_TURNS_TAB_KEY, false) -- (ours stays out: only the game's follow is measured)
