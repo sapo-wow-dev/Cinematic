@@ -4998,7 +4998,8 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 	-- shades, your recent picks, and a + for the game's color wheel).
 	-- The one it is edged gold. (2026-11-19: was 8 chips and a + for the wheel.)
 	-- (One local for the sizes: StyleRows is near Lua's 200-local cap.)
-	local CHIPS = { step = 28, boxTop = 30 }
+	-- (ground: a Look panel's pages, behind the ring.)
+	local CHIPS = { boxTop = 30, ground = { 0.063, 0.063, 0.063 } }
 	function rows.Chips(label, keys, tip, test)
 		local palette = ns.ColorPalette
 		local head = Heading(label, nil, tip)
@@ -5026,26 +5027,31 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 		end
 		local buttons = {} -- (every chip and button: greyed together)
 		-- (Pointed at: its name on the box's line while it's open, else a tip.)
-		local function Hover(chip, color)
+		local function Hover(color, dot)
 			if box and box:IsShown() then
 				box:ShowName(color)
 			elseif color then
-				TipOn(chip, palette.NameOf(color[1], color[2], color[3]))
+				TipOn(dot, palette.NameOf(color[1], color[2], color[3]))
 			end
+			if not color then GameTooltip:Hide() end
 		end
+		-- (Dots as the box's, 2026-12-25; the first one's edge on the row's.)
+		local ring = palette.MakeRing(holder, CHIPS.ground)
+		holder.ring = ring
 		local quick = {}
 		for i, color in ipairs(palette.quick) do
-			local chip = palette.Chip(holder, 22, Hover, Set)
-			chip:SetPoint("TOPLEFT", (i - 1) * CHIPS.step, -1)
-			palette.Dress(chip, color)
-			quick[i] = chip
-			buttons[#buttons + 1] = chip
+			local dot = palette.Dot(holder, Hover, Set)
+			dot:SetPoint("TOPLEFT", (i - 1) * palette.STEP - 4, 2)
+			palette.DressDot(dot, color)
+			quick[i] = dot
+			buttons[#buttons + 1] = dot
 		end
+		holder.quick = quick
 		-- (Palette: opens the box under the row; gold while open, or while
 		-- the color now is one only the box has.)
 		local more = CreateFrame("Button", nil, holder)
 		more:SetSize(74, 22)
-		more:SetPoint("TOPLEFT", #palette.quick * CHIPS.step + 4, -1)
+		more:SetPoint("TOPLEFT", #palette.quick * palette.STEP + 4, -1)
 		holder.more = more
 		more.edges = ns.MakeStyleEdges(more)
 		more.text = more:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -5065,12 +5071,11 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			if not ns.GetDB() then return end
 			local r, g, b = Now()
 			head:Set(palette.NameOf(r, g, b))
-			local inQuick = false
-			for _, chip in ipairs(quick) do
-				local on = palette.Near(chip.color, r, g, b)
-				inQuick = inQuick or on
-				palette.Gold(chip.edges, on)
+			local inQuick
+			for _, dot in ipairs(quick) do
+				if palette.Near(dot.color, r, g, b) then inQuick = dot end
 			end
+			palette.PutRing(ring, inQuick)
 			local lit = open or not inQuick
 			palette.Gold(more.edges, lit)
 			more.text:SetTextColor(1, lit and 0.82 or 1, lit and 0 or 1)
@@ -5098,6 +5103,9 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 		function holder.SetEnabled(_, on)
 			for _, button in ipairs(buttons) do button:SetEnabled(on) end
 			holder:SetAlpha(on and 1 or 0.4)
+			-- (Greyed: no ring, its gold would show through the see-through dot.)
+			ring.gold:SetShown(on and ring.dot ~= nil)
+			ring.gap:SetShown(on and ring.dot ~= nil)
 		end
 		kit.GreyUnless(holder, test or On)
 		kit.AddControl(holder)

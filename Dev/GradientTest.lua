@@ -317,7 +317,8 @@ steps[#steps + 1] = { key = "palettepop", title = "the pop-up color palette",
 	r:Verdict(not pop:IsShown(), "it closes")
 end }
 
-steps[#steps + 1] = { key = "palettepage", title = "the palette on a Style page", handsOff = true, run = function(r)
+steps[#steps + 1] = { key = "palettepage", title = "the palette on a Style page",
+	proven = "gradtest q7597, both clients: every check and the shot", handsOff = true, run = function(r)
 	for _, key in ipairs({ "styleGeneral", "bubblesStyle" }) do r:Set(key, true) end
 	r:Set("bubblesBack", "custom")
 	r:Set("colorRecent", {})
@@ -342,6 +343,14 @@ steps[#steps + 1] = { key = "palettepage", title = "the palette on a Style page"
 		if not holder:IsVisible() then tab:Click() end
 	end
 	if not r:Verdict(holder:IsVisible() and holder.more:IsEnabled(), "its color row is up") then return end
+	-- (The quick row: the box's dots, one ringed, clear of the Palette button.)
+	local quick, ring, up = holder.quick, holder.ring, 0
+	for _, dot in ipairs(quick) do if dot:IsVisible() and dot.swatch:GetTexture() then up = up + 1 end end
+	r:Verdict(up == 10 and quick[10]:GetRight() <= holder.more:GetLeft(), ("%d of 10 quick dots, clear of Palette"):format(up))
+	r:Verdict(ring.dot == quick[10] and ring.gold:IsVisible(), "white (Elune) ringed in the quick row")
+	quick[4]:Click()
+	r:Verdict(ns.ColorPalette.Near(quick[4].color, ns.db.bubblesBackR, ns.db.bubblesBackG, ns.db.bubblesBackB)
+		and ring.dot == quick[4], "a click on a quick dot sets it and moves the ring")
 	local was = holder:GetHeight()
 	holder.more:Click()
 	r:Sleep(0.5)
@@ -350,6 +359,10 @@ steps[#steps + 1] = { key = "palettepage", title = "the palette on a Style page"
 	r:Verdict(holder:GetHeight() >= was + box:GetHeight() and box:GetRight() <= holder:GetRight() + 0.5,
 		("the row grew to hold it (%.0f to %.0f, the box %.0f)"):format(was, holder:GetHeight(), box:GetHeight()))
 	CheckBox(r, box, function() return ns.db.bubblesBackR, ns.db.bubblesBackG, ns.db.bubblesBackB end)
+	r:Verdict(ring.dot == quick[1], "picked in the box, ringed in the quick row too")
+	box.cells[ns.ColorPalette.byName.Tanaris]:Click()
+	r:Verdict(ring.dot == nil and not ring.gold:IsShown(), "a color the quick row hasn't: no ring there")
+	quick[1]:Click()
 	-- (The shot shows it whole: every scroller round it, the panel's own and the
 	-- page's, moved to it. qada1 stopped at the first, and the shot missed it.)
 	local outer

@@ -105,34 +105,10 @@ local function TipOn(frame, text)
 end
 palette.TipOn = TipOn
 
--- A chip: a square of a color, edged. hover(chip, color or nil) as it's
--- pointed at and left; pick(r, g, b) on a click.
-function palette.Chip(parent, size, hover, pick)
-	local chip = CreateFrame("Button", nil, parent)
-	chip:SetSize(size, size)
-	chip.swatch = chip:CreateTexture(nil, "ARTWORK")
-	chip.swatch:SetPoint("TOPLEFT", 2, -2)
-	chip.swatch:SetPoint("BOTTOMRIGHT", -2, 2)
-	chip.edges = ns.MakeStyleEdges(chip)
-	chip:SetScript("OnEnter", function(self) hover(self, self.color) end)
-	chip:SetScript("OnLeave", function(self)
-		hover(self, nil)
-		GameTooltip:Hide()
-	end)
-	chip:SetScript("OnClick", function(self)
-		local c = self.color
-		if c then pick(c[1], c[2], c[3]) end
-	end)
-	return chip
-end
-function palette.Dress(chip, color)
-	chip.color = color
-	chip.swatch:SetColorTexture(color[1], color[2], color[3], 1)
-end
-
--- A dot (the box's): a round button, its color a disc in a disc, the back one
+-- A dot (the box's, and a color row's quick ones): a round button, its color a disc in a disc, the back one
 -- a thin rim round the dark ones, so they stand off the box. Wider as it's
--- pointed at, unless it's the one ringed.
+-- pointed at, unless it's the one ringed. hover(color or nil, dot) as it's pointed at
+-- and left; pick(r, g, b) on a click.
 local DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- (a white disc every client has)
 local STEP, DOT, DOT_OVER, RING = 28, 20, 24, 28
 local PAD, HEAD = 16, 24
@@ -164,11 +140,11 @@ local function Dot(parent, hover, pick)
 	dot.swatch = Disc(dot, "ARTWORK", DOT)
 	dot:SetScript("OnEnter", function(self)
 		if not self.ringed then SizeDot(self, DOT_OVER) end
-		hover(self.color)
+		hover(self.color, self)
 	end)
 	dot:SetScript("OnLeave", function(self)
 		SizeDot(self, DOT)
-		hover(nil)
+		hover(nil, self)
 	end)
 	dot:SetScript("OnClick", function(self)
 		local c = self.color
@@ -176,6 +152,30 @@ local function Dot(parent, hover, pick)
 	end)
 	return dot
 end
+palette.STEP, palette.Dot, palette.DressDot = STEP, Dot, DressDot
+
+-- A gold ring, moved to the dot it's on (nil: none). The dots' parent's own
+-- textures, so always under them, its children; ground: the color behind it.
+local function MakeRing(parent, ground)
+	local ring = { gold = Disc(parent, "ARTWORK", RING, { 1, 0.82, 0 }), gap = Disc(parent, "OVERLAY", RING - 4, ground) }
+	ring.gold:Hide()
+	ring.gap:Hide()
+	return ring
+end
+local function PutRing(ring, dot)
+	if ring.dot == dot then return end
+	if ring.dot then ring.dot.ringed = nil end
+	ring.dot = dot
+	ring.gold:SetShown(dot ~= nil)
+	ring.gap:SetShown(dot ~= nil)
+	if dot then
+		dot.ringed = true
+		SizeDot(dot, DOT)
+		ring.gold:SetPoint("CENTER", dot)
+		ring.gap:SetPoint("CENTER", dot)
+	end
+end
+palette.MakeRing, palette.PutRing = MakeRing, PutRing
 
 -- The box: the color pointed at (else the one now) as a big dot with its name
 -- and code, every family's shades as dots, a column each, then your recent
@@ -223,28 +223,8 @@ function palette.MakeBox(parent, now, pick, custom)
 		box.buttons[#box.buttons + 1] = dot
 		return dot
 	end
-	-- (A ring: one for the shades, one for the recent row, moved to the dot it's
-	-- on. The box's own textures, so always under the dots, its children.)
-	local function MakeRing()
-		local ring = { gold = Disc(box, "ARTWORK", RING, { 1, 0.82, 0 }), gap = Disc(box, "OVERLAY", RING - 4, GROUND) }
-		ring.gold:Hide()
-		ring.gap:Hide()
-		return ring
-	end
-	local function PutRing(ring, dot)
-		if ring.dot == dot then return end
-		if ring.dot then ring.dot.ringed = nil end
-		ring.dot = dot
-		ring.gold:SetShown(dot ~= nil)
-		ring.gap:SetShown(dot ~= nil)
-		if dot then
-			dot.ringed = true
-			SizeDot(dot, DOT)
-			ring.gold:SetPoint("CENTER", dot)
-			ring.gap:SetPoint("CENTER", dot)
-		end
-	end
-	local shadeRing, recentRing = MakeRing(), MakeRing()
+	-- (A ring: one for the shades, one for the recent row.)
+	local shadeRing, recentRing = MakeRing(box, GROUND), MakeRing(box, GROUND)
 	box.shadeRing, box.recentRing, box.recent = shadeRing, recentRing, {}
 
 	local y = -14 - HEAD - 12
