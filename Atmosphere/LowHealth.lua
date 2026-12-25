@@ -826,6 +826,9 @@ function ns.ResetVitalsTheme(key)
 	db.lowHealthThemeEdits[key] = nil
 	if key == "prowl" then db.lowHealthThemeEdits[key] = false end -- (not Claws' again: RebuildThemes)
 	RebuildThemes()
+	-- (Its look with it: one made before the redraw had the old look's numbers on the page, and they stayed under
+	-- the new art. What the player set themselves stays. B160.)
+	ns.ResyncVitalsLook()
 end
 
 -- After settings are put back wholesale (a page's Reset, a profile loaded or
