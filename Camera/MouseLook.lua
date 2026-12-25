@@ -176,7 +176,7 @@ local function MarkListen(on)
 	if on == mark.listening then return end
 	mark.listening = on
 	for _, event in ipairs(MARK_EVENTS) do
-		if on then driver:RegisterEvent(event) else driver:UnregisterEvent(event) end
+		pcall(on and driver.RegisterEvent or driver.UnregisterEvent, driver, event) -- (an event a client lacks errors)
 	end
 	mark.dirty = on
 	if not on then MarkHide() end

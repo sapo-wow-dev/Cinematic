@@ -126,10 +126,12 @@ local function Walk(root, frame, depth, visit)
 	local n = Fill(kids, frame:GetChildren())
 	for i = 1, n do
 		local child = kids[i]
-		if child.IsObjectType and child:IsObjectType("PlayerModel") then
-			visit(root, child)
-		elseif depth < DEPTH and child.GetChildren and ns.Reachable(child) then
-			Walk(root, child, depth + 1, visit)
+		if ns.Reachable(child) then -- (a forbidden one errors on any other call)
+			if child.IsObjectType and child:IsObjectType("PlayerModel") then
+				visit(root, child)
+			elseif depth < DEPTH and child.GetChildren then
+				Walk(root, child, depth + 1, visit)
+			end
 		end
 	end
 end
