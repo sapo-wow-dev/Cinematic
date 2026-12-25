@@ -57,7 +57,14 @@ local function Frames(ns)
 	end
 	return "other"
 end
-local function Flip(ns, key) ns.WelcomeForever.Rows()[key].control:Click() end
+-- (Retail has no Cinematic layout row since 2026-12-25; players who have it on keep it: written as the row did.)
+local function Flip(ns, key)
+	local row = ns.WelcomeForever.Rows()[key]
+	if key == "layout" and not row then
+		return ns.WelcomeForever.Set("layout", ns.WelcomeForever.State().layout ~= "cine")
+	end
+	row.control:Click()
+end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({

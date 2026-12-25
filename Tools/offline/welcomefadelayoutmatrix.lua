@@ -42,7 +42,14 @@ local function Load()
 	ns.Print = function() end
 	return ns
 end
-local function Flip(ns, key) ns.WelcomeForever.Rows()[key].control:Click() end
+-- (Retail has no Cinematic layout row since 2026-12-25; players who have it on keep it: written as the row did.)
+local function Flip(ns, key)
+	local row = ns.WelcomeForever.Rows()[key]
+	if key == "layout" and not row then
+		return ns.WelcomeForever.Set("layout", ns.WelcomeForever.State().layout ~= "cine")
+	end
+	row.control:Click()
+end
 local SOLO = { "offInDungeons", "offInRaids", "offInPvP", "offInBGs", "offInParty", "offInRaidGroup" }
 
 -- Auto-hide UI as clicked, the layout as clicked: what the rule wants after these clicks.
@@ -79,7 +86,7 @@ dofile("Tools/offline/matrix.lua").Run({
 			local rows = ns.WelcomeForever.Rows()
 			local buffs, tips = ns.IsCombatShowOn("buffs"), db.handleTooltips
 			local frames = not buffs and tips and "cine" or buffs and tips == ns.DEFAULTS.handleTooltips and "own" or "mixed"
-			seen[#seen + 1] = ("F%s L%s %s%s"):format(db.fadeUI and "+" or "-", rows.layout.control.on and "+" or "-", frames,
+			seen[#seen + 1] = ("F%s L%s %s%s"):format(db.fadeUI and "+" or "-", ns.WelcomeForever.State().layout == "cine" and "+" or "-", frames,
 				rows.fade.control.on ~= db.fadeUI and " BAD" or "")
 		end
 		local on = 0

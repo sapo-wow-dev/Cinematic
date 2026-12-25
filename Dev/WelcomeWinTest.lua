@@ -1798,11 +1798,11 @@ ns.TestKit.Define({
 			end
 			-- Layout: where it puts the bars, menu and bags, outlined.
 			local row = Row("layout")
-			if not row then
+			if ns.isRetail then
+				-- (No layout of ours there: its row, there from 2026-12-09, went 2026-12-25.)
+				r:Verdict(row == nil, "retail: no Cinematic layout row")
+			elseif not row then
 				r:Log("no Layout row (no Edit Mode layouts here)")
-			elseif ns.isRetail then
-				-- (Retail's row since 2026-12-09: Cinema's frames, no layout of ours to outline.)
-				r:Verdict(row.play == nil, "retail: Cinematic layout has no play button (no layout of ours)")
 			elseif not row.play then
 				r:Fail("Layout has no play button")
 			else

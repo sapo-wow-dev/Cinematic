@@ -206,7 +206,14 @@ local function Closed(ns)
 	window:SetScript("OnHide", was)
 end
 local function Row(ns, key) return ns.WelcomeForever.Rows()[key] end
-local function Flip(ns, key) Row(ns, key).control:Click() end
+-- (Retail has no Cinematic layout row since 2026-12-25; players who have it on keep it: written as the row did.)
+local function Flip(ns, key)
+	local row = Row(ns, key)
+	if key == "layout" and not row then
+		return ns.WelcomeForever.Set("layout", ns.WelcomeForever.State().layout ~= "cine")
+	end
+	row.control:Click()
+end
 -- The Icons tab's rows (class and role icons on nameplates) all off, Always
 -- and every column, Cinematic layout or not (the user 2026-12-09, a shot of
 -- the tab: "i want all rows off"): its Always settings and any *Show list
@@ -353,8 +360,8 @@ do
 		Check("new: card " .. i .. ": no note under its title, not dimmed (all on)", card.note == nil and not card.off)
 	end
 	Check("new: Auto-hide UI's switch reads on", W.Rows().fade.control.on == true)
-	-- (Retail's too since 2026-12-09.)
-	Check("new: Cinematic layout's switch reads off", W.Rows().layout ~= nil and W.Rows().layout.control.on == false)
+	Check("new: Cinematic layout reads off, its switch too (Forever)", W.State().layout == "default"
+		and (CLIENT == "retail" or W.Rows().layout.control.on == false))
 	-- (Every camera on, the user 2026-12-10: every built-in scene's row ticked
 	-- on, the chat camera's NPC speech too; chatter nearby with them since
 	-- 2026-12-12, the user: "by default we should make all scenes on".)
@@ -400,9 +407,13 @@ do
 	-- Shoulder Cam's agreement words only till it's agreed to.)
 	for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox" }) do
 		local row = W.Rows()[key]
-		Check("new: " .. key .. " has no line", (row.line:GetText() or "") == "", row.line:GetText())
-		local name, words = row.Tip()
-		Check("new: " .. key .. "'s tooltip: its name and words", name ~= nil and (words or "") ~= "", name)
+		if key == "layout" and CLIENT == "retail" then
+			Check("new: no Cinematic layout row on retail", row == nil)
+		else
+			Check("new: " .. key .. " has no line", (row.line:GetText() or "") == "", row.line:GetText())
+			local name, words = row.Tip()
+			Check("new: " .. key .. "'s tooltip: its name and words", name ~= nil and (words or "") ~= "", name)
+		end
 	end
 	-- (2026-12-08, "as simple as possible": the tagline under the title, no line over the buttons.)
 	Check("new: the tagline under the title", W.Sub():GetText() == "Bring Azeroth to life", W.Sub():GetText())
@@ -702,25 +713,23 @@ local function NoDisplay(ns, name)
 	Check(name .. ": Frames follow you as it starts, on", db.shoulderCamFrames == true, tostring(db.shoulderCamFrames))
 end
 
--- layout (retail: no Cinematic layout row, Retail Inspired is Forever's; the
--- Shoulder Cam leaves your own layout alone. The row showed
--- there and switched, writing nothing, 2026-12-08.)
+-- layout (retail: no Cinematic layout row since 2026-12-25, the user: "doesnt really do anything" there. It
+-- showed from 2026-12-09, so the state of a player who has it on is still checked, flipped without the row.)
 SHOW_SELF = "1" -- (the player's own display: without it, welcomeprdmatrix.lua)
 if CLIENT == "retail" then
 	print("== layout (retail)")
 	local ns = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
 	local db = ns.db
-	-- (The row on retail too since 2026-12-09: Cinema's frames and bars, no layout of ours.)
-	Check("layout: the Cinematic layout row on retail, off", Row(ns, "layout") ~= nil
-		and Row(ns, "layout").control.on == false)
-	Check("layout: ... no demo (it outlines Forever's layout), retail's words", Row(ns, "layout").play == nil
-		and (select(2, Row(ns, "layout").Tip()) or ""):find("Cooldown Manager", 1, true) ~= nil)
+	Check("layout: no Cinematic layout row on retail, reads off", Row(ns, "layout") == nil
+		and ns.WelcomeForever.State().layout == "default")
+	Check("layout: ... the Interface card's Auto-hide UI alone", #ns.WelcomeForever.Cards(1)[1].rows == 1
+		and Row(ns, "fade") ~= nil)
 	Flip(ns, "layout")
 	Check("layout: on = your own Edit Mode layout still", (db.editModeLayout or "") == "", db.editModeLayout)
 	CinemaFrames(ns, "layout: on", "cinelayout")
 	Check("layout: on = the Cooldown Manager in fights (Cinema's bars)", ns.SlotPartMatches("bars", "pure"))
-	Check("layout: ... reads on again", ns.WelcomeForever.State().layout == "cine" and Row(ns, "layout").control.on)
+	Check("layout: ... reads on again", ns.WelcomeForever.State().layout == "cine")
 	Flip(ns, "fade")
 	Flip(ns, "fade")
 	CinemaFrames(ns, "layout: Auto-hide UI off then on", "cinelayout")
@@ -1708,9 +1717,8 @@ do
 		ns.CallCameraFunction = was.CallCameraFunction
 	end
 	local layout = ns.WelcomeForever.Rows().layout
-	-- (Retail's row since 2026-12-09: no layout of ours to outline, no play button.)
-	Check("plays: Layout has its play button (retail: the row, none)", layout ~= nil
-		and ((CLIENT == "retail" and layout.play == nil) or (CLIENT ~= "retail" and layout.play ~= nil)))
+	Check("plays: Layout has its play button (retail: no row)", (layout ~= nil and layout.play ~= nil)
+		== (CLIENT ~= "retail"))
 	if layout and layout.play then
 		layout.play:Click()
 		local g = ns.LayoutGhost and ns.LayoutGhost()

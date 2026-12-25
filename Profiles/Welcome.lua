@@ -2382,9 +2382,10 @@ do
 
 	local HasOwnPrd -- (retail, by its ownprd choice, below)
 	local OldSelfTextOff -- (with ApplyLayout, below)
-	-- The Cinematic layout row: where there's an Edit Mode layout of ours
-	-- (Forever) or retail's own (the user 2026-12-09: the row on retail too,
-	-- Cinema's frames and bars without a layout).
+	-- Whether the Cinematic layout can be on here: where there's an Edit Mode
+	-- layout of ours (Forever), or on retail, where its row was shown from
+	-- 2026-12-09 to 2026-12-25 (Cinema's frames and bars without a layout): a
+	-- player who switched it on then still has it.
 	local function LayoutRow() return HasLayout() or HasOwnPrd() end
 	-- Cinema's UI Auto Fade choice as it was picked (Almost always, or its
 	-- Shoulder Cam twin with the personal resource display in fights), else
@@ -3405,7 +3406,8 @@ do
 
 	local ROWS1 = {
 		-- (No card switch: its two rows are the switches, 2026-12-07.)
-		{ title = "Interface", tip = "How your UI shows: what fades, and where your bars sit.", rows = {
+		{ title = "Interface", tip = "How your UI shows: what fades, and where your bars sit.",
+			noRowTip = "How your UI shows: when it fades, and what brings it back.", rows = {
 			{ key = "fade", label = "Auto-hide UI", demo = "fadeUI",
 				tip = "Keep your screen clear while you play. Your UI fades between fights and comes back when you " ..
 					"need it: a fight, a quest, a look with the mouse."},
@@ -3414,9 +3416,7 @@ do
 				-- (The user 2026-12-09: "a focus on a clean UI so you can better focus on the world".)
 				-- (Cinema's frames with it since 2026-12-09: buffs and most frames down in fights.)
 				tip = "A clean UI, so you can focus on the world. Bars centered, menus in a corner, and no buffs " ..
-					"or minimap in fights.",
-				retailTip = "A clean UI, so you can focus on the world. Fights bring up the Cooldown Manager, not " ..
-					"your bars, buffs or minimap." },
+					"or minimap in fights." },
 		} },
 		{ title = "Cameras", state = "cams", tip = "Cinematic's cameras take over the view at " ..
 			"quiet moments.", rows = {
@@ -3446,19 +3446,18 @@ do
 			card.part = info.state
 			local title = L[info.title]
 			-- (No "both off" line, the user 2026-12-08: players don't care.)
-			Hover(card, function() return title, L[info.tip] end)
+			local tip = info.noRowTip and not HasLayout() and info.noRowTip or info.tip
+			Hover(card, function() return title, L[tip] end)
 			-- (A card with a play button on any row: every name after its spot.)
 			local indent = false
 			for _, def in ipairs(info.rows) do
 				if def.demo and ns.ShowMeAvailable and ns.ShowMeAvailable(def.demo) then indent = true end
 			end
 			for _, def in ipairs(info.rows) do
-				if not (def.layout and not LayoutRow()) then
-					-- (Retail's Cinematic layout: no layout of ours, so no demo of
-					-- one (it outlines Forever's), and its own words.)
-					if def.layout and not HasLayout() then
-						def = { key = def.key, label = def.label, layout = true, tip = def.retailTip }
-					end
+				-- (No Cinematic layout row on retail: no layout of ours there, so switching it showed
+				-- nothing till a fight. The user 2026-12-25. A player who has it on keeps it, read as
+				-- on by the other switches; the Profiles page's Customize changes it.)
+				if not (def.layout and not HasLayout()) then
 					local row = Row(card, def, indent)
 					function row.Tip()
 						local words = L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
@@ -3743,6 +3742,7 @@ do
 		Show = function() ns.ShowWelcomeNew() end,
 		Rows = function() return rows end,
 		State = function() return S end,
+		Set = function(key, value) Change(key, value) end, -- (the checks': a switch with no row here, retail's layout)
 		Window = function() return UI.window end,
 		ShownAt = function() return UI.shownAt end,
 		Cards = function(page) return page == 2 and UI.cards2 or UI.cards1 end,

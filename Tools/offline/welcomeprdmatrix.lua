@@ -50,7 +50,14 @@ local function Load(own)
 	ns.Print = function() end
 	return ns
 end
-local function Flip(ns, key) ns.WelcomeForever.Rows()[key].control:Click() end
+-- (Retail has no Cinematic layout row since 2026-12-25; players who have it on keep it: written as the row did.)
+local function Flip(ns, key)
+	local row = ns.WelcomeForever.Rows()[key]
+	if key == "layout" and not row then
+		return ns.WelcomeForever.Set("layout", ns.WelcomeForever.State().layout ~= "cine")
+	end
+	row.control:Click()
+end
 local function State(ns)
 	local db = ns.db
 	-- (Fights bring up the display only where the game has it on.)
@@ -144,7 +151,7 @@ Matrix.Run({
 		ns.SettingsChanged(true)
 		ns.WelcomeForever.Show()
 		local W = ns.WelcomeForever.Rows()
-		if not (W.layout.control.on and W.shoulder.control.on) then return "the switches don't read it as both on" end
+		if not (ns.WelcomeForever.State().layout == "cine" and W.shoulder.control.on) then return "the switches don't read it as both on" end
 		local seen = { State(ns) }
 		Flip(ns, c.flip)
 		seen[2] = State(ns)
