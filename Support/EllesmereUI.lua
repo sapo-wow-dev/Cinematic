@@ -855,6 +855,45 @@ ns.WhenAddonLoads("EllesmereUIMinimap", function()
 		RefitLocationBar()
 		C_Timer.After(0, RefitLocationBar)
 	end)
+
+	-- Its addon buttons menu: a panel on UIParent, made at the first click on
+	-- its group button and anchored to it, on the map. The mouse on another
+	-- addon's button in it wasn't on the minimap: the map faded, and the menu
+	-- went where the faded map is parked, from under the mouse (a player,
+	-- 2026-12-25; run qc2f9). So the menu stands in for the map for a hover,
+	-- and while it's open the map stays up, with our button if it's in there.
+	-- Cost: the scan's look ends once both are found; open or closed, one wake
+	-- of the pass; one IsShown a pass while the map would be faded.
+	local menu, toggle
+	local function Wake() ns.WakeFramesPass("ellesmereui addon buttons menu") end
+	local function FindMenu()
+		if menu then return end
+		local modules = type(_G.EllesmereUI) == "table" and _G.EllesmereUI._ModuleNS
+		local module = type(modules) == "table" and modules.EllesmereUIMinimap
+		local parts = type(module) == "table" and module.MinimapRowButtons
+		if type(parts) ~= "function" then return end
+		local ok, _, _, button, panel = pcall(parts)
+		if not ok then return end
+		if not toggle and type(button) == "table" and ns.Reachable(button) then
+			toggle = button
+			-- (After its own click handler, which makes the menu.)
+			ns.TimedHookScript("Support/EllesmereUI.lua", toggle, "OnClick", FindMenu)
+		end
+		if type(panel) ~= "table" or not ns.Reachable(panel) then return end
+		menu = panel
+		ns.hoverStandIn[menu] = Minimap
+		ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1
+		ns.TimedHookScript("Support/EllesmereUI.lua", menu, "OnShow", Wake)
+		ns.TimedHookScript("Support/EllesmereUI.lua", menu, "OnHide", Wake)
+		Wake()
+	end
+	ns.AddScanner(FindMenu)
+	local OPEN = L["EllesmereUI's addon buttons menu is open"]
+	local function KeepUp()
+		if menu and ns.Flag(menu:IsShown()) then return OPEN end
+	end
+	ns.KEEP_UP.Minimap = KeepUp
+	ns.KEEP_UP.CinematicMinimapButton = KeepUp
 end)
 
 -- Its chat draws its panel, sidebar, border and tab strip in its own unnamed

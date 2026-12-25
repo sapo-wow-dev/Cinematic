@@ -519,6 +519,7 @@ Dev\WholeManaTest.lua
 Dev\GradientTest.lua
 Dev\QuestFocusTest.lua
 Dev\EuiQuestHoverTest.lua
+Dev\EuiAddonMenuTest.lua
 Dev\QuestieQuestHoverTest.lua
 Dev\FlareUIQuestHoverTest.lua
 Dev\FlareUIPlateFadeTest.lua
