@@ -42,6 +42,12 @@ local KEYS = {
 local KEY_ORDER = { "castbar", "profession", "bags", "bank", "character", "spellbook", "map", "questlog", "merchant",
 	"mail", "auction", "collections", "social", "finder", "achievements", "calendar", "guild", "dressing" }
 Hider.KEYS = KEYS
+local GROUPS = { L["On screen now"], L["Game windows"], L["Other addons"] } -- (the search's groups)
+-- (This file loads before the language is known: the words read above are looked up again then.)
+ns.OnLanguage(function()
+	ns.TranslateFields(KEYS, "label")
+	for i = 1, #GROUPS do GROUPS[i] = L[GROUPS[i]] end
+end)
 
 local EMPTY = {}
 local defaults, pages = {}, {} -- (owner -> its starting list; owner -> the settings page to come back to)
@@ -206,7 +212,6 @@ function Hider.Held(owner)
 end
 
 -- ---- the search ----
-local GROUPS = { L["On screen now"], L["Game windows"], L["Other addons"] }
 local function Shown(names)
 	for _, name in ipairs(names) do
 		local f = _G[name]

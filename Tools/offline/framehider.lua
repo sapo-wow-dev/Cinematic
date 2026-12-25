@@ -142,7 +142,17 @@ local function RunClient(client)
 	print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 end
 
+-- The labels in the player's language (B155: read as the file loads, before the language is known).
+local function InGerman()
+	print("== forever, German")
+	local ns = dofile("Tools/offline/load.lua")("forever", "Cinematic.toc", function() CinematicDB = { language = "deDE" } end)
+	local want = ns.L["Cast bar"]
+	Check("German is on", want ~= "Cast bar", want)
+	Check("a frame's label is German", ns.FrameHider.LabelOf("castbar") == want, ns.FrameHider.LabelOf("castbar"))
+end
+
 RunClient("forever")
 RunClient("retail")
+InGerman()
 os.exit(fails == 0 and 0 or 1)
 -- luacheck: pop

@@ -102,7 +102,7 @@ local SWITCH_PURPOSES = {
 }
 
 local COLUMNS = { -- heading, share of the width
-	{ "Setting", 0.25 }, { "Used for", 0.23 }, { "Ours", 0.07 }, { "Yours", 0.16 }, { "Now", 0.08 }, { "", 0.21 },
+	{ "Setting", 0.25 }, { "Used for", 0.23 }, { "Ours", 0.08 }, { "Yours", 0.16 }, { "Now", 0.08 }, { "", 0.2 },
 }
 
 -- The state menu's choices (nil: every row).

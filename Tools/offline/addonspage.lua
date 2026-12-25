@@ -136,6 +136,26 @@ if tick then
 	db.smartFindBackground = was
 end
 
+-- More addons than the list holds: it says how many it left out (B151).
+AP.Home()
+Click(home.whereBtns.all)
+Check("three addons: nothing left out", not home.rest:IsShown())
+for i = 1, 42 do installed[#installed + 1] = "Many" .. i end
+AP.Redraw()
+Check("45 addons: the list says 5 more", home.rest:IsShown() and home.rest:GetText() == "5 more: type more of its name",
+	home.rest:GetText())
+
+-- The page's own words in the player's language (B155: they were read before the language was known).
+do
+	local de = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function() CinematicDB = { language = "deDE" } end)
+	local found
+	for i = 1, 60 do
+		local name, value = debug.getupvalue(de.AddonsPage.Build or de.AddonsPage.BuildTools, i)
+		if name == "MORE" then found = value[1][2] end
+	end
+	Check("More's rows are German", found ~= nil and found == de.L["All frames"] and found ~= "All frames", found)
+end
+
 for _, text in ipairs(wow.warnings) do
 	if text:find("AddonsPage", 1, true) then Check("no Lua error", false, text) end
 end

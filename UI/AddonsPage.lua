@@ -629,6 +629,14 @@ local CHIPS = { { "all", L["Any"] }, { "ok", L["Working"] }, { "look", L["Needs 
 local MORE = { { "Addon Loaded", L["All frames"] }, { "Addon Not Running", L["Not running"] },
 	{ "Addon Scan Frames", L["Scan frames"] }, { "Addon Support Files", L["Support files"] },
 	{ "Addon Support", L["Custom Support"] }, { "Addon Links", L["Links"] }, { "Addon Conflicts", L["Conflicts"] } }
+-- (This file loads before the language is known: the words read above are looked up again then.)
+ns.OnLanguage(function()
+	BACK = "< " .. L["Addons"]
+	ns.TranslateFields(PILL, 1)
+	ns.TranslateFields(WHERE, 2)
+	ns.TranslateFields(CHIPS, 2)
+	ns.TranslateFields(MORE, 2)
+end)
 local PART_H = 32
 
 -- A row of a card that opens something: its words, a hairline over it, a wash under the mouse.
@@ -750,6 +758,9 @@ local function BuildHome(v)
 		row:Hide()
 		v.rows[i] = row
 	end
+	-- (past the last row the list can hold: how many it left out)
+	v.rest = Text(v, "GameFontDisableSmall", nil, "TOPLEFT", 10, 0, "LEFT", W - 60)
+	v.rest:Hide()
 	v.empty = Text(v, "GameFontHighlightLarge", nil, "TOP", 0, -190, "CENTER", W - 80)
 	v.link = Button(v, "", 190, 22, false, function(self)
 		local e = self.empty
@@ -863,6 +874,14 @@ local function BuildHome(v)
 			v.listCard:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
 			v.listCard:SetHeight(n * ROW_H + 4)
 			y = top + n * ROW_H + 4
+		end
+		local left = #res.rows - n
+		v.rest:SetShown(left > 0)
+		if left > 0 then
+			v.rest:SetText(L["%d more: type more of its name"]:format(left))
+			v.rest:ClearAllPoints()
+			v.rest:SetPoint("TOPLEFT", v, "TOPLEFT", 10, -(y + 8))
+			y = y + 24
 		end
 		y = y + 8
 		v.moreBtn:ClearAllPoints()
