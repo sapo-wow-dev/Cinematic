@@ -193,6 +193,13 @@ function ns.LetterboxOnDiscover()
 	end
 end
 
+-- Whether the letterbox key has bars to bring in: the page on; or off since the update that made its switch the
+-- letterbox's own, for who had it on for the key alone (Migrations.lua, letterboxKeyAlone).
+local function KeyOn()
+	local db = ns.db
+	return ns.PageSetting("letterboxPage") or (db.letterboxKeyAlone and db.visualEffects ~= false) or false
+end
+
 function ns.LetterboxExtra(wanted, inCombat, cinematic)
 	local db = ns.db
 	cinematic = cinematic and true or false
@@ -206,7 +213,7 @@ function ns.LetterboxExtra(wanted, inCombat, cinematic)
 	bars.forced = false
 	if bars.key == false then
 		wanted = false
-	elseif ((bars.key and pageOn) or discover) and not wanted and not outForFight then
+	elseif ((bars.key and KeyOn()) or discover) and not wanted and not outForFight then
 		wanted, bars.forced = true, true
 	end
 	bars.wanted = wanted and true or false
@@ -219,7 +226,7 @@ function Cinematic_ToggleLetterbox()
 	if ns.db.visualEffects == false then
 		ns.Print(L["letterbox bars: Enable Visual Effects is off (Atmosphere > General)"])
 		return
-	elseif not ns.PageSetting("letterboxPage") then
+	elseif not KeyOn() then
 		ns.Print(L["letterbox bars: the Letterbox page is off"])
 		return
 	end

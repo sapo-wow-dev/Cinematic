@@ -128,8 +128,9 @@ if saved == "style" then
 	end
 	-- (The Atmosphere effects' looks: their own pages, in the Atmosphere hub.
 	-- Fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
-	for _, page in ipairs({ "Tint Style", "Letterbox Style", "Weather Style" }) do
-		local picked, n = Picked(page)
+	-- (The letterbox's and weather's on the effect's own page since 2026-12-26: the old names open it.)
+	for asked, page in pairs({ ["Tint Style"] = "Tint Style", ["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather" }) do
+		local picked, n = Picked(asked)
 		Check(picked == 0 and n == 1 and ns.PageHub(page) == "Atmosphere" and ns.HasOptionsPage(page) == true,
 			("%s asked for: its own page in the Atmosphere hub (Unloaded picked %d, opened %d, its hub %s, a page %s)")
 			:format(page, picked, n, tostring(ns.PageHub(page)), tostring(ns.HasOptionsPage(page))))

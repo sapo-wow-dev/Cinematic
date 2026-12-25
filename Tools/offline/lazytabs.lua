@@ -44,24 +44,28 @@ Check(client .. ": 1 a setting on a tab that's off reads off", not ns.Setting("p
 db["tabOn:Nameplates:Enemy"] = true
 Check(client .. ": 1 and on with the tab", ns.Setting("plateOwnPartsEnemies") == true)
 
--- 2: Graphics+ on with its Sky tick, the page never opened; Sky and water's tab off.
+-- 2: Graphics Boost on with its Sky tick, the page never opened; the page off. (No tabs of its own since 2026-12-26.)
 db.visualEffects, db.graphicsPlus = true, true
 db.graphicsPlusSkyOn, db.graphicsPlusSky = true, 3
 ns.ApplyGraphicsPlus()
-Check(client .. ": 2 Sky written with its tab on", cvars.skyCloudLod == "3", cvars.skyCloudLod)
-db["tabOn:Graphics+/tab:2"] = false
+Check(client .. ": 2 Sky written with its page on", cvars.skyCloudLod == "3", cvars.skyCloudLod)
+db.graphicsPlus = false
 ns.ApplyGraphicsPlus()
-Check(client .. ": 2 its tab off: the game's own back", cvars.skyCloudLod == "1", cvars.skyCloudLod)
+Check(client .. ": 2 its page off: the game's own back", cvars.skyCloudLod == "1", cvars.skyCloudLod)
 
--- 3: the page made, the tab flipped on by its switch (a right-click on the tab): written at once.
+-- 3: the page made, its switch flipped (a right-click on its line): written at once.
 if graphics then graphics.Make("lazytabs") end
+if plates then plates.Make("lazytabs") end
 if ns.MapTabContainers then ns.MapTabContainers() end -- (a timer in game)
 Check(client .. ": 3 still off once the page is made", cvars.skyCloudLod == "1", cvars.skyCloudLod)
-local flipped = ns.FlipSettingKey("tabOn:Graphics+/tab:2")
-Check(client .. ": 3 the tab's switch flipped", flipped and db["tabOn:Graphics+/tab:2"] == true)
+local flipped = ns.FlipSettingKey("graphicsPlus")
+Check(client .. ": 3 the page's switch flipped", flipped and db.graphicsPlus == true)
 Check(client .. ": 3 its flip writes Sky again", cvars.skyCloudLod == "3", cvars.skyCloudLod)
-ns.FlipSettingKey("tabOn:Graphics+/tab:2")
+ns.FlipSettingKey("graphicsPlus")
 Check(client .. ": 3 flipped off: the game's own back", cvars.skyCloudLod == "1", cvars.skyCloudLod)
+-- (And a tab's own flip, the Enemy tab's.)
+ns.FlipSettingKey("tabOn:Nameplates:Enemy")
+Check(client .. ": 3 a tab flipped off: its setting reads off", not ns.Setting("plateOwnPartsEnemies"))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

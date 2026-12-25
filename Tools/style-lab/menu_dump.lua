@@ -1035,6 +1035,50 @@ local function VitalsRows(page, entry)
 	At("Closed", nil, false)
 end
 
+-- The simple pages made of UI/CardKit.lua's lines (ns.cardPages): each line that opens, open; then the same with
+-- every switch on (more shows then), and + More. The settings are put back after.
+local function CardRows(page, entry)
+	local P = ns.cardPages and ns.cardPages[page.key]
+	if not P then return end
+	local db, was = ns.GetDB(), {}
+	for key, value in pairs(db) do if type(value) ~= "table" then was[key] = value end end
+	local function Lines(name)
+		for _, card in ipairs(P.cards) do
+			for _, row in ipairs(card.lines) do
+				if row.sub and row:IsShown() or row.sub and card.more then
+					P.Open(row, true)
+					Flush(panel, SETTLE)
+					Look(page, name .. row.label, entry)
+					P.Open(row, false)
+				end
+			end
+			if card.more then
+				P.moreOpen = true
+				P.Layout()
+				Flush(panel, SETTLE)
+				Look(page, name .. "More", entry)
+				P.moreOpen = false
+				P.Layout()
+			end
+		end
+	end
+	Lines("")
+	local function AllOn(list)
+		for _, row in ipairs(list.lines) do
+			if row.switch and not row.switch.On() and row.switch.settingKey ~= "letterboxLinked" then
+				row.switch:GetScript("OnClick")(row.switch)
+			end
+			if row.sub then AllOn(row.sub) end
+		end
+	end
+	for _, card in ipairs(P.cards) do AllOn(card) end
+	db.letterboxLine, db.letterboxLinked = "custom", false
+	Lines("All on > ")
+	for key, value in pairs(db) do if type(value) ~= "table" and was[key] == nil then db[key] = nil end end
+	for key, value in pairs(was) do db[key] = value end
+	P.Layout()
+end
+
 -- After login: the timers it left, the pages' made-ahead job; CineMode as asked.
 Flush()
 if state.cine and ns.db then
@@ -1178,6 +1222,7 @@ for index, page in ipairs(pages) do
 			if page.key == "Range Vision" then RangePopups(entry) end
 			if page.key == "Emote Vision" then EmotePopups(entry) end
 			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
+			CardRows(page, entry)
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)
 			for _, part in ipairs(page.canvas.hubTabs or {}) do

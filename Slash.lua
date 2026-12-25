@@ -427,7 +427,7 @@ local function HandleSlash(msg)
 		end
 	elseif cmd == "size" and num and num >= 0 and num <= 40 then
 		ns.db.letterboxSize, ns.db.letterboxSizeBottom, ns.db.letterboxLinked = num / 100, num / 100, true -- (both bars)
-		ns.db.letterboxStyle, ns.db.letterboxSizeBy = true, "height" -- (the Style hub's Letterbox page's)
+		ns.db.letterboxStyle, ns.db.letterboxSizeBy = true, "height" -- (the Letterbox page's)
 		ns.letterboxDirty = true
 		ns.Print(L["letterbox size set to %s%%"]:format(num))
 	elseif cmd == "add" then

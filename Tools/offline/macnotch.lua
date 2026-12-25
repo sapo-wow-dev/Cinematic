@@ -28,7 +28,7 @@ end)
 local db = ns.db
 ns.RunMigrations()
 db.enabled, db.visions, db.cards = true, true, true
-db.styleGeneral, db.letterbox = true, true
+db.styleGeneral, db.visualEffects, db.letterboxPage, db.letterbox = true, true, true, true
 db.cardPlace_combatIn, db.cardAnim_combatIn, db.cardAlign_combatIn, db.cardStyle_combatIn = "top", "fade", "center", "title"
 ns.lastCinematic = true
 local BAR = 36

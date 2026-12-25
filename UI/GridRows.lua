@@ -1071,7 +1071,10 @@ function ns.GridTable(content, columnTop, rows, kit)
 			lastKind = kind
 		end
 		local y = -kit.headingHeight - 4 - (r - 1) * ROW_HEIGHT - gap
-		local rowLabel = kit.Label(content, "GameFontHighlight", item.label)
+		-- (item.shownAs: what the page says in place of its name, "Show in" under its own effect's line; the search
+		-- and its popups still have the name.)
+		local rowLabel = kit.Label(content, "GameFontHighlight", item.shownAs or item.label)
+		if item.shownAs then rowLabel.searchLabel = item.label end
 		-- (rows.labelInset: the names that far into the rows' band, the
 		-- Minimap page's Reveal table, the user 2026-12-01: "needs some padding".)
 		local inset = rows.labelInset or 0

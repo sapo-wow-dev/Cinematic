@@ -39,7 +39,7 @@ local LANDS = {
 	{ "nameplate style", "Nameplate Style", "page" }, { "minimap", "Minimap", "page" },
 	{ "mini map", "Minimap", "page" }, { "hide minimap", "Minimap", "page" },
 	{ "letterbox", "Letterbox", "page" }, { "letter box", "Letterbox", "page" },
-	{ "letterbox size", "Size", { "Letterbox", "Letterbox Style" } }, { "cinematic bars", "Letterbox", "page" },
+	{ "letterbox size", "Letterbox", "page" }, { "letterbox height", "Letterbox", "page" }, { "cinematic bars", "Letterbox", "page" },
 	{ "shoulder", "Shoulder Cam", "page" }, { "shoulder cam", "Shoulder Cam", "page" },
 	{ "camera", "Cameras", "page" }, { "chat", "Chat", "page" }, { "chat bubbles", "Chat Bubbles", "page" },
 	{ "bubbles", "Chat Bubbles", "page" }, { "action bars", "Action Bar Style", "page" },

@@ -1,5 +1,5 @@
--- Style Studio frames: the Atmosphere band, Tint, Letterbox and Weather (their Style
--- tabs: Style/TintStyle.lua, Style/LetterboxStyle.lua). Every look setting those pages
+-- Style Studio frames: the Atmosphere band, Tint, Letterbox and Weather (their
+-- pages: Style/TintStyle.lua, Atmosphere/VisualsPages.lua). Every look setting those pages
 -- had, by its db key, in the recipes' order. The Tint page's data editors (your own
 -- tints, each place's mood, the day's colors) edit lists, not keys: they stay its own
 -- UI under the editor, shown with the part they belong to.
@@ -57,7 +57,7 @@ local function SizeGroup(...)
 end
 
 ns.StyleFrame("letterbox", {
-	label = L["Letterbox"], band = "Atmosphere", sub = "Effects", page = "Letterbox Style", switch = "letterboxStyle", shown = Atmosphere,
+	label = L["Letterbox"], band = "Atmosphere", sub = "Effects", page = "Letterbox", switch = "letterboxStyle", shown = Atmosphere,
 	refresh = function()
 		-- (Linked, the bottom bar keeps the top's height, as the page's two boxes did:
 		-- unlinked, it starts from the height it showed.)
@@ -127,7 +127,7 @@ weatherParts[#weatherParts + 1] = { id = "blend", label = L["Coming in and going
 		{ tip = L["How long the weather's tint takes to come in, or to go as it clears or you step inside."] })) } }
 
 ns.StyleFrame("weather", {
-	label = L["Weather"], band = "Atmosphere", sub = "Effects", page = "Weather Style", switch = "weatherStyle", shown = Atmosphere,
+	label = L["Weather"], band = "Atmosphere", sub = "Effects", page = "Weather", switch = "weatherStyle", shown = Atmosphere,
 	refresh = function() if ns.RefreshTint then ns.RefreshTint() end end,
 	preview = function(parent, width) return ns.MakeWeatherPreview(parent, width) end,
 	-- Test: the real weather tint over the world for a few seconds (the Weather page's pick).

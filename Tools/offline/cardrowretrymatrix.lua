@@ -95,7 +95,7 @@ Matrix.Run({
 		{ "between", { "nothing", "restedGone", "leftGone", "wider", "fewerWords", "otherWords" } },
 	},
 	cell = function(c)
-		db.enabled, db.cards, db.letterbox = true, true, true
+		db.enabled, db.cards, db.visualEffects, db.letterboxPage, db.letterbox = true, true, true, true, true
 		db.combatOnEnter, db.cardRestedOn, db.cardErrorOn, db.cardQuestProgressOn = true, true, true, true
 		ns.lastCinematic = true
 		width = 1920

@@ -42,7 +42,7 @@ local KEY_ADDRESSES = {
 	-- (A teleport's camera goes with the other cameras' choices, though its switches are on Teleport Vision's page.)
 	teleportVisionCamera = "Scenes/Teleport Vision", teleportVisionScene = "Scenes/Teleport Vision",
 	eventHearthMusic = "Scenes/Teleport Vision", eventHearthCine = "Scenes/Teleport Vision",
-	letterbox = "Letterbox/Show in", vignette = "Screen Effects/Show in", weatherTint = "Weather/Show in",
+	letterbox = "Letterbox/top", vignette = "Screen Effects/top", weatherTint = "Weather/top",
 }
 -- Lists whose rows go with the same rows of the grids: a row's rule, or the
 -- row it follows, is where that row is.
@@ -754,23 +754,23 @@ ns.PROFILE_MODULES = {
 	-- profile, the user 2026-12-04; Fishing was on in every built-in.)
 
 	-- The look
-	{ key = "no-letterbox", name = "No letterbox", scope = { "Letterbox/Show in" },
+	{ key = "no-letterbox", name = "No letterbox", scope = { "Letterbox/top" },
 		tip = "No letterbox: the other effects show over the normal UI.",
 		apply = function(set) set("letterbox", false) end },
 	-- (Keys as they were: the effects only show in CineMode now anyway, and
 	-- these keep them up all through it, fights too.)
-	{ key = "letterbox-in-cinemode", name = "Letterbox all through CineMode", scope = { "Letterbox/Show in" },
+	{ key = "letterbox-in-cinemode", name = "Letterbox all through CineMode", scope = { "Letterbox/top" },
 		tip = "The bars show all through CineMode, fights too (the row set to Always).",
 		settings = { letterboxAlways = true } },
 	{ key = "tint-in-cinemode", name = "Tint all through CineMode", scope = { "Tint/Show in" },
 		tip = "The tint shows all through CineMode, fights too (the row set to Always).",
 		settings = { tintAlways = true } },
 	-- (The vignette left out since 2026-11-23: off to start with, yours to turn on.)
-	{ key = "effects-in-cinemode", name = "Weather all through CineMode", scope = { "Weather/Show in" },
+	{ key = "effects-in-cinemode", name = "Weather all through CineMode", scope = { "Weather/top" },
 		tip = "The weather shows all through CineMode, fights too (its row set to Always).",
 		settings = { weatherAlways = true } },
-	{ key = "effects-in-cameras", name = "Effects only in cameras", scope = { "Screen Effects/Show in", "Letterbox/Show in", "Tint/Show in",
-		"Weather/Show in" },
+	{ key = "effects-in-cameras", name = "Effects only in cameras", scope = { "Screen Effects/top", "Letterbox/top", "Tint/Show in",
+		"Weather/top" },
 		tip = "The letterbox, tint, vignette and weather only while a camera mode runs; no soft edges.",
 		apply = function(set)
 			for _, effect in ipairs(ns.EFFECT_GRID) do
@@ -784,7 +784,7 @@ ns.PROFILE_MODULES = {
 			"example), where their rows say.",
 		settings = { outsideCineLetterbox = true, outsideCineTint = true, outsideCineVignette = true,
 			outsideCineWeather = true } },
-	{ key = "letterbox-in-fights", name = "Letterbox stays in fights", scope = { "Letterbox/Show in" },
+	{ key = "letterbox-in-fights", name = "Letterbox stays in fights", scope = { "Letterbox/top" },
 		tip = "Fights don't bring the letterbox down.",
 		apply = function(set) set("letterboxOffInCombat", false) end },
 	-- (The tint's strength: Subtle's a third, Blank Slate's half (should you
@@ -814,13 +814,13 @@ ns.PROFILE_MODULES = {
 			set("cursorHide", true)
 		end },
 	-- Sound and chat
-	{ key = "music-fatigue", name = "Music fatigue", scope = { "Audio/Music" },
+	{ key = "music-fatigue", name = "Music fatigue", scope = { "Audio/top" },
 		tip = "No camera starts music again within half a minute of the last start.",
 		apply = function(set) set("musicFatigue", 0.5) end },
 	{ key = "no-cinemode-music", name = "No music in CineMode", scope = { "Audio/top" },
 		tip = "No music in CineMode.",
 		apply = function(set) set("musicInCinematic", false) end },
-	{ key = "music-calm", name = "Music out of fights", scope = { "Audio/Music plays in" },
+	{ key = "music-calm", name = "Music out of fights", scope = { "Audio/top" },
 		tip = "Music plays in CineMode only out of fights, once the Calm Timer has run out after one.",
 		-- (As data: the music row's old grid settings go over after code
 		-- modules, and would put Always back. The ticks say it too, Out of
@@ -1092,13 +1092,6 @@ end
 -- Editor's) go on after, in the new form.
 function ns.ApplyModules(resolved, base, client, onSet, keepOld)
 	local written = {}
-	-- (The letterbox's switch starts off from 2026-12-18, but its Show in row still starts shown:
-	-- the old grids go over by the switch, so one no module turned off goes over as on, "old"
-	-- standing in for true, then reads the new default again. Core.lua OLD_GRID_DEFAULTS.letterbox.)
-	local letterboxWas
-	if not keepOld and ns.DEFAULTS.letterbox == false and base.letterbox == false then
-		letterboxWas, base.letterbox = false, "old"
-	end
 	local function Pass(data)
 		for _, entry in ipairs(resolved) do
 			local module = entry.module
@@ -1130,7 +1123,6 @@ function ns.ApplyModules(resolved, base, client, onSet, keepOld)
 	if not keepOld and ns.ConvertOffGrids then
 		ns.ConvertOffGrids(base, ns.OldGridDefault, { all = true })
 	end
-	if base.letterbox == "old" then base.letterbox = letterboxWas end
 	Pass(true)
 	return base
 end

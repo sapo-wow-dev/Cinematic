@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-25", page = "Letterbox", title = "Simpler Visuals and Audio pages",
+		text = "Letterbox, Weather, Screen Effects, Graphics Boost and Audio are now one page each, with the look and the settings together. " ..
+			"On Audio, you can pick which cameras start music. What you see stays as it was." },
 	{ date = "2026-12-25", page = "Nameplates", title = "Nameplates by distance",
 		text = "Pick how close you need to be before friendly players' and NPCs' nameplates show in CineMode, " ..
 			"from melee to 30 yards. You can also set how far away nameplates show at all." },

@@ -1,16 +1,6 @@
 Barres de nom > Amical: cut: En combat JcJ
 Barres de nom > Ennemi: cut: En combat JcJ
 Barres de nom > Éléments: cut: Icônes de quête/widget
-Boost graphique > Caméra: box: Distance de zoom max (cameraDistanceMaxZ (+7 right: 0.0  (celui du jeu))
-Boost graphique > Ciel et eau: box: Brouillard volumétrique (volumeFog) (+54 right: Désactivé  (celui du jeu))
-Boost graphique > Effets: box: Lueur plein écran (ffxGlow) (+54 right: Désactivé  (celui du jeu))
-Boost graphique > Effets: box: Toujours accentuer la netteté (Resample (+54 right: Désactivé  (celui du jeu))
-Boost graphique > Effets: box: Écran gris à la mort (ffxDeath) (+54 right: Désactivé  (celui du jeu))
-Boost graphique > HDR: box: Intensité du HDR (HDRFactor) (+7 right: 0.0  (celui du jeu))
-Boost graphique > HDR: box: Sortie HDR (HDROutput) (+54 right: Désactivé  (celui du jeu))
-Boost graphique > HDR: box: Utiliser la luminosité de crête (useHD (+54 right: Désactivé  (celui du jeu))
-Boost graphique > HDR: box: Utiliser la luminosité de référence ( (+54 right: Désactivé  (celui du jeu))
-Boost graphique > Monde: box: Netteté de l'ombre (shadowTextureSize) (+10 right: 512  (celui du jeu))
 Cadres avancés > Not running: cut: Controller Forever missing buffs
 Cadres avancés > Not running: cut: Forever Enhanced Cooldown Manager (2)
 Cadres avancés > Not running: cut: On the personal resource display

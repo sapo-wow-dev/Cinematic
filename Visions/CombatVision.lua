@@ -281,7 +281,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	local fallback = look.combatBarFallback
 	if fallback == true then fallback = "third" elseif fallback ~= "third" and fallback ~= "screen" then fallback = nil end
 	if (place == "top" or place == "bottom") and fallback
-		and not (ns.db.letterbox and (scale ~= 1 or ns.lastCinematic)
+		and not (ns.db.letterbox and ns.PageSetting("letterboxPage") and (scale ~= 1 or ns.lastCinematic)
 		and select(place == "top" and 1 or 2, ns.LetterboxHeight(ns.LetterboxLook(), width, height)) >= 1) then
 		place = fallback
 	end
@@ -324,7 +324,7 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		local barLook = ns.LetterboxLook()
 		-- (Its own side's bar: the two can differ, the Letterbox page's link.)
 		local full = select(place == "top" and 1 or 2, ns.LetterboxHeight(barLook, width, height))
-		local active = ns.db.letterbox and (scale ~= 1 or ns.lastCinematic) and full >= 1
+		local active = ns.db.letterbox and ns.PageSetting("letterboxPage") and (scale ~= 1 or ns.lastCinematic) and full >= 1
 		local want = full >= 1 and full or size * 1.5
 		size = math.max(want * look.combatBarScale, 6 * scale)
 		-- (Too wide for either side of a Mac's camera notch: smaller, Cards.lua's ShrinkToFit.)

@@ -72,7 +72,7 @@ local PAGES = {
 	["Minimap Style"] = "HUD:minimap",
 	["Action Style"] = "HUD:bars",
 	["Vitals Style"] = "Vitals Vision",
-	["Weather Style"] = "Weather",
+	-- (Weather Style's went into Weather's own page, 2026-12-26.)
 	["Tooltips"] = "Mouseover groups",
 	["Error Messages"] = "HUD:info",
 }

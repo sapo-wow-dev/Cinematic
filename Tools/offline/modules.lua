@@ -70,12 +70,12 @@ local SPECS = {
 			"Plates/PlateCopy.lua" },
 		loadedFiles = { "Style/StyleFonts.lua", "Style/StylePages.lua", "Style/ColorPalette.lua" },
 		-- (Loaded either way, in Style files: the Atmosphere effect pages and
-		-- their tabs (LetterboxStyle.lua), Roll Vision's tabs (RollStyle.lua).)
+		-- their looks, Roll Vision's tabs (RollStyle.lua).)
 		-- (And the Visions' looks, with Visions loaded, Style or not, and the
 		-- Style Studio's core their pages are built in: 2026-12-06, fix card
 		-- Tools/audits/2026-12-06-vision-looks-without-style.md.)
 		-- (Anything they make: frames, scripts, events, hooks, timers.)
-		allowed = { "from @Style/LetterboxStyle.lua", "from @Style/RollStyle.lua", "from @Style/StylePages.lua",
+		allowed = { "from @Style/RollStyle.lua", "from @Style/StylePages.lua",
 			"from @Style/ColorPalette.lua", "from @Style/StyleFonts.lua", "from @Style/VisionsStyle.lua",
 			"from @Style/QuestTalkStyle.lua", "from @Style/QuestItemStyle.lua", "from @Style/RangeHintStyle.lua",
 			"from @Style/Studio/", "from @Style/TintStyle.lua" },
@@ -89,7 +89,7 @@ local SPECS = {
 			"Quest Talk Style", "Quest Item Style" },
 		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
-		staysWithAtmosphere = { "Letterbox Style", "Weather Style" }, -- (the Tint's pages are Atmosphere pages, not Style's, since 2026-12-18)
+		staysWithAtmosphere = { "Letterbox", "Weather" }, -- (their looks on their own pages since 2026-12-26; the Tint's pages are Atmosphere pages, not Style's, since 2026-12-18)
 		-- (Left out, its General page goes too since 2026-12-06 (1a7b7d40): no
 		-- Style line, its Load box on Settings > Unloaded. The user, "style
 		-- should not show in the left nav when not loaded".)
@@ -106,10 +106,9 @@ local SPECS = {
 		-- list of settings loaded: Core's defaults), the Letterbox and Tint pages.)
 		files = { "Atmosphere/Tint.lua", "Atmosphere/Focus.lua", "Atmosphere/WeatherFX.lua", "Atmosphere/Music.lua",
 			"Atmosphere/Letterbox.lua",
-			"Graphics.lua", "Style/LetterboxStyle.lua", "Style/TintStyle.lua", "Style/Studio/Frames/Atmosphere.lua" },
+			"Graphics.lua", "Atmosphere/VisualsPages.lua", "Style/TintStyle.lua", "Style/Studio/Frames/Atmosphere.lua" },
 		allowed = {},
-		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Zones", "Tint Style",
-			"Letterbox Style", "Weather Style" },
+		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Zones", "Tint Style", "Screen Effects" },
 		general = "Effects", box = "Load Atmosphere", ask = "Atmosphere",
 		-- (Its settings are Core.lua's: none of its own to write down.)
 		setting = { "vignetteStrength", 0.33 }, noOwnDefaults = true,

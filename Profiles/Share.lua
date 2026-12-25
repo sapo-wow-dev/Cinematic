@@ -257,6 +257,7 @@ function ns.ExportProfile(name, longForm)
 		-- ns.NameThemeMainForImport. And the flight's progress line is up the whole way, ns.FlightLineEdgesOldForImport.
 		-- And four more service NPC kinds are ticked, ns.ServiceKindsOldForImport.
 		-- 20261227: a unit frame's or cast bar's own look is only what was changed on it, ns.OwnLooksForImport.
+		-- 20261228: Letterbox and Weather are one page each: ns.EffectPagesForImport.
 		-- 20261229: Personal Resources' Style dresses a druid's second mana bar: ns.PersonalFormForImport.)
 		defaultsSince = 20261229,
 	}
@@ -421,6 +422,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Names' Flight masters, Innkeepers, Bankers and Stable masters, ticked since 20261226: one from before left them out as off.)
 	if (tonumber(data.defaultsSince) or 0) < 20261226 and ns.ServiceKindsOldForImport then
 		ns.ServiceKindsOldForImport(data.settings)
+	end
+	-- (And the Letterbox and Weather pages' looks and switches, as they showed before 20261228. After the older ones.)
+	if (tonumber(data.defaultsSince) or 0) < 20261228 and ns.EffectPagesForImport then
+		ns.EffectPagesForImport(data.settings)
 	end
 	-- (And a unit frame's or cast bar's own look, a whole copy before 20261227: what's the same as All's goes.)
 	if (tonumber(data.defaultsSince) or 0) < 20261227 and ns.OwnLooksForImport and ns.ModuleLoaded("style") then

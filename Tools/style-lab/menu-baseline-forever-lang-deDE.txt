@@ -47,34 +47,6 @@ Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatDamage_v2
 Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatHealing
 Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatHealing_v2
 Gehaltene Spieleinstellungen: cut: floatingCombatTextPetMeleeDamage
-Grafik-Boost > Effekte: box: Blut und Gewalt (violenceLevel) (+14 right: 0  (vom Spiel))
-Grafik-Boost > Effekte: box: Grauer Bildschirm beim Tod (ffxDeath) (+30 right: Aus  (vom Spiel))
-Grafik-Boost > Effekte: box: Immer schärfen (ResampleAlwaysSharpen) (+30 right: Aus  (vom Spiel))
-Grafik-Boost > Effekte: box: Partikeldichte (particleMTDensity) (+14 right: 0  (vom Spiel))
-Grafik-Boost > Effekte: box: Vollbild-Leuchten (ffxGlow) (+30 right: Aus  (vom Spiel))
-Grafik-Boost > HDR: box: HDR-Ausgabe (HDROutput) (+30 right: Aus  (vom Spiel))
-Grafik-Boost > HDR: box: HDR-Stärke (HDRFactor) (+25 right: 0.0  (vom Spiel))
-Grafik-Boost > HDR: box: Referenzhelligkeit (HDRBrightness) (+14 right: 0  (vom Spiel))
-Grafik-Boost > HDR: box: Referenzhelligkeit nutzen (useHDRBrightn (+30 right: Aus  (vom Spiel))
-Grafik-Boost > HDR: box: Spitzenhelligkeit (HDRPeakBrightness) (+14 right: 0  (vom Spiel))
-Grafik-Boost > HDR: box: Spitzenhelligkeit nutzen (useHDRPeakBrig (+30 right: Aus  (vom Spiel))
-Grafik-Boost > Himmel und Wasser: box: Himmelsdetails (skyCloudLod) (+14 right: 0  (vom Spiel))
-Grafik-Boost > Himmel und Wasser: box: Volumetrischer Nebel (volumeFog) (+30 right: Aus  (vom Spiel))
-Grafik-Boost > Himmel und Wasser: box: Wasserspiegelungen (reflectionMode) (+14 right: 0  (vom Spiel))
-Grafik-Boost > Himmel und Wasser: box: Wasserwellen (rippleDetail) (+14 right: 0  (vom Spiel))
-Grafik-Boost > Kamera: box: Maximale Zoomentfernung (cameraDistanceM (+25 right: 0.0  (vom Spiel))
-Grafik-Boost > Kamera: box: Namensplaketten-Entfernung (nameplateMax (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Ausblenden des Bodenbewuchses (groundEff (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Ausblendentfernung für Objekte (lodObje (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Detailentfernung für Gebäude (wmoLodDi (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Detailentfernung für Gelände (terrainL (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Detailentfernung für Kreaturen (entityL (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Detailentfernung für Objekte (doodadLod (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Dichte des Bodenbewuchses (groundEffectD (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Entfernung des Bodenbewuchses (groundEff (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Horizontweite (horizonfarclip) (+14 right: 0  (vom Spiel))
-Grafik-Boost > Welt: box: Schattenschärfe (shadowTextureSize) (+27 right: 512  (vom Spiel))
-Grafik-Boost > Welt: box: Sichtweite (horizonStart, farclip) (+14 right: 0  (vom Spiel))
 Kameraeinstellungen > AFK-Kamera: past: Autolauf-Kamera (+106)
 Kameraeinstellungen > AFK-Kamera: past: Chat-Kamera (+365)
 Kameraeinstellungen > AFK-Kamera: past: Mausdrehung (+454)
@@ -146,7 +118,8 @@ Kameraeinstellungen > Todeskamera: past: Mausdrehung (+454)
 Kameraeinstellungen > Todeskamera: past: Questkamera (+278)
 Kameraeinstellungen > Todeskamera: past: Todeskamera (+192)
 Kampftext > Zauber: over: Kritische Treffer / Ticks
-Kinobalken: cut: Außerhalb des Kampfes
+Kinobalken > All on > More: cut: Außerhalb des Kampfes
+Kinobalken > More: cut: Außerhalb des Kampfes
 Modul-Editor: cut: 21 more
 Modul-Editor: cut: Auch Allgemein und Handel
 Modul-Editor: cut: Classic-Gruppe

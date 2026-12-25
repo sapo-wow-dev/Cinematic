@@ -38,7 +38,7 @@ AREAS = {
     ],
     "Style": [
         "StylePages", "StyleThemes", "GeneralStyle", "StyleOverrides", "InterfaceRecolor", "ThemeShots", "PageShots",
-        "MirrorTimerStyle", "LetterboxStyle", "TintStyle", "QuestItemStyle", "RollStyle", "QuestTalkStyle",
+        "MirrorTimerStyle", "TintStyle", "QuestItemStyle", "RollStyle", "QuestTalkStyle",
         "BubbleStyle", "TooltipStyle", "ActionBarStyle", "MinimapStyle", "QuestTrackerStyle", "SwingTimerStyle",
         "XpBarStyle", "DamageMeterStyle", "PersonalStyle", "PersonalMana", "PersonalManaCost", "PersonalManaText",
         "PlateCastStyle", "PlateHealthStyle", "CombatTextStyle", "UnitStyle", "RaidStyle", "VisionsStyle",

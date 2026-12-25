@@ -1,0 +1,600 @@
+-- The simple settings page's pieces (Craft Vision's and Vitals Vision's look, for the pages made after them):
+-- a card of lines, each a name with its slider, switch or picks on it, some opening more under them (one at a
+-- time a card), a "+ More" card, and a picture that stays put over them while they scroll.
+--
+--   local P = ns.CardPage(kit, canvas, content, { key = <the page's switch>, changed = fn, paint = fn })
+--   P.Picture({ ... })                     the picture (before the cards: they go under it)
+--   local card = P.Card()  P.More()        the cards
+--   local line = card:Line(label, { ... })  a line: slider, switch, picks, colors, value, opens
+--   line.sub:Line(...)  line.sub:ShowIn(...) what it opens
+--   P.Done(name)                           once all of it is made
+--
+-- Always loaded (Style left out or not: Atmosphere's pages need it). Made with a page's body, the first time it
+-- opens. Cost: nothing outside an open page; a change lays the lines out again (a few SetPoint calls a line, no
+-- garbage) and draws the picture once; a loop only while a picture's eye plays.
+local _, ns = ...
+local L = ns.L
+
+local WIDTH, ROW_H = 560, 36
+local AT, SLIDER_W = 200, 180 -- (where a line's control starts, on every line; a slider's width)
+local NAME_X, SUB_X = 12, 28
+local GRAY = { 0.565, 0.565, 0.585 }
+local GOLD = { 1, 0.82, 0 }
+local WELL, PICKED, NO_EDGE = { 0.06, 0.06, 0.07 }, { 0.29, 0.24, 0.07 }, { 0, 0, 0, 0 }
+local WELL_EDGE = { 0.29, 0.29, 0.31, 1 }
+ns.CARD_WIDTH = WIDTH
+
+local function Text(parent, font, words, point, x)
+	local text = parent:CreateFontString(nil, "OVERLAY", font)
+	text:SetPoint(point, parent, point, x or 0, 0)
+	text:SetWordWrap(false)
+	text:SetText(words or "")
+	text.searchSkip = true
+	return text
+end
+-- A name in the room it has: too long, as in some languages, in smaller letters, then cut with "...".
+local function Fit(text, room)
+	if text:GetStringWidth() <= room then return end
+	text:SetFontObject("GameFontHighlightSmall")
+	if text:GetStringWidth() > room then text:SetWidth(room) end
+end
+local function Hair(row, x)
+	local line = row:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(1, 1, 1, 0.07)
+	line:SetHeight(1)
+	line:SetPoint("TOPLEFT", x, 0)
+	line:SetPoint("TOPRIGHT", -10, 0)
+	if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false) end
+	if line.SetTexelSnappingBias then line:SetTexelSnappingBias(0) end
+	return line
+end
+
+function ns.CardPage(kit, canvas, content, spec)
+	local LC = ns.LOOK_C
+	local P = { controls = {}, cards = {} }
+	local layingOut, tall = false, nil
+	local function DB() return ns.GetDB() end
+	function P.On() return ns.PageSetting(spec.key) and true or false end
+	function P.Touched()
+		if spec.changed then spec.changed() end
+		P.Layout()
+	end
+	local function Keep(control, key)
+		if key then P.controls[key] = control end
+		return control
+	end
+
+	-- A line's parts ------------------------------------------------------------------
+	-- how: { key, get, set, tip, label }. (get and set: a switch that's more than its one setting.)
+	local function Switch(row, how)
+		local sw = CreateFrame("Button", nil, row)
+		ns.MakeSwitchLook(sw, 36, 18)
+		sw:SetPoint("RIGHT", row, "RIGHT", -36, 0)
+		sw:SetFrameLevel(row:GetFrameLevel() + 2)
+		sw.settingKey, sw.searchLabel = how.key, how.label or row.label
+		sw.searchEdges = row.edges
+		function sw.On()
+			if how.get then return how.get() and true or false end
+			return DB()[how.key] and true or false
+		end
+		function sw:Refresh() ns.PaintSwitchLook(self, self.On()) end
+		sw:SetScript("OnClick", function()
+			if not P.On() then return end
+			local value = not sw.On()
+			if how.set then how.set(value) else DB()[how.key] = value end
+			-- (Turned off here, its line closes; by its Show in, under it, it stays open.)
+			if not value and row.list.open == row then row.list.open = nil end
+			P.Touched()
+			kit.Refresh()
+		end)
+		kit.AddControl(sw)
+		if how.key then kit.RecordKey(content, how.key) end
+		if how.tip then kit.Tooltip(sw, how.tip) end
+		return Keep(sw, how.key)
+	end
+	-- how: { key, get, set, min, max, step, fmt, scale, tip, label, changed(value), own() }. own: the value a small
+	-- mark stands at (the game's own).
+	local function Slider(row, how)
+		local field = how.key
+		if how.get then field = { key = how.key, get = how.get, set = how.set } end
+		local slider = kit.Slider(content, field, "", how.min, how.max, how.step, how.fmt or "%d%%", how.scale,
+			function(value)
+				if how.changed then how.changed(value) end
+				P.Touched()
+			end)
+		slider.valueOnly = true
+		slider.searchLabel = how.label or row.label
+		slider.searchAlways = true -- (hidden while its line is off: found all the same)
+		slider.searchEdges = row.edges
+		if how.get and how.key then
+			slider.settingKey = how.key
+			kit.RecordKey(content, how.key)
+		end
+		slider:SetParent(row)
+		slider:SetWidth(SLIDER_W)
+		slider:ClearAllPoints()
+		slider:SetPoint("LEFT", row, "LEFT", AT, 0)
+		slider:SetFrameLevel(row:GetFrameLevel() + 2)
+		slider.title:ClearAllPoints()
+		slider.title:SetPoint("LEFT", slider, "RIGHT", 12, 0)
+		if how.own then
+			local mark = slider:CreateTexture(nil, "BACKGROUND", nil, 7)
+			mark:SetSize(2, 12)
+			mark:SetColorTexture(0.6, 0.6, 0.62, 1)
+			slider.mark = mark
+			local refresh = slider.Refresh
+			function slider:Refresh()
+				refresh(self)
+				local thumb = self:GetThumbTexture()
+				local half = (thumb and thumb:GetWidth() or 0) / 2
+				local share = math.max(0, math.min(1, (how.own() - how.min) / (how.max - how.min)))
+				mark:SetPoint("CENTER", self, "LEFT", half + share * (SLIDER_W - 2 * half), 0)
+			end
+		end
+		if how.tip then kit.Tooltip(slider, how.tip) end
+		return Keep(slider, how.key)
+	end
+	-- A few picks side by side in one rounded bar, the picked one raised. how: { key, get, set, choices = { { value,
+	-- text, tip }... }, tip, label, changed(value) }.
+	local function Picks(row, how, at)
+		local bar = CreateFrame("Frame", nil, row)
+		bar:SetHeight(24)
+		bar:SetPoint("LEFT", row, "LEFT", at or AT, 0)
+		bar:SetFrameLevel(how.level or row:GetFrameLevel() + 2) -- (before its buttons, which go over it)
+		ns.RoundBox(bar, WELL, WELL_EDGE, 7)
+		local on = CreateFrame("Frame", nil, bar)
+		on:SetFrameLevel(bar:GetFrameLevel() + 1)
+		ns.RoundBox(on, PICKED, NO_EDGE, 6)
+		local function Now()
+			if how.get then return how.get() end
+			return DB()[how.key]
+		end
+		bar.buttons = {}
+		local function Make(font, pad)
+			local x = 2
+			for i, choice in ipairs(how.choices) do
+				local button = bar.buttons[i]
+				if not button then
+					button = CreateFrame("Button", nil, bar)
+					button:SetFrameLevel(bar:GetFrameLevel() + 2)
+					button:SetHeight(20)
+					button.value = choice[1]
+					button.words = Text(button, font, choice[2], "CENTER")
+					button:SetScript("OnClick", function(self)
+						if how.set then how.set(self.value) else DB()[how.key] = self.value end
+						if how.changed then how.changed(self.value) end
+						P.Touched()
+						kit.Refresh()
+					end)
+					if choice[3] or how.tip then kit.Tooltip(button, choice[3] or how.tip) end
+					button.searchSkip = true
+					bar.buttons[i] = button
+				end
+				button:SetWidth(math.ceil(button.words:GetStringWidth()) + pad)
+				button:ClearAllPoints()
+				button:SetPoint("LEFT", bar, "LEFT", x, 0)
+				x = x + button:GetWidth()
+			end
+			bar:SetWidth(x + 2)
+		end
+		Make("GameFontHighlightSmall", 22)
+		if bar:GetWidth() > (how.room or 340) then Make("GameFontHighlightSmall", 10) end
+		function bar:Refresh()
+			local now, found = Now(), nil
+			for _, button in ipairs(self.buttons) do
+				local picked = button.value == now
+				if picked then found = button end
+				button.words:SetTextColor(picked and 1 or 0.74, picked and 0.82 or 0.74, picked and 0 or 0.76)
+			end
+			on:SetShown(found ~= nil)
+			if found then
+				on:ClearAllPoints()
+				on:SetAllPoints(found)
+			end
+		end
+		function bar:SetEnabled(enabled)
+			for _, button in ipairs(self.buttons) do button:SetEnabled(enabled) end
+		end
+		if how.key then
+			bar.settingKey, bar.searchLabel = how.key, how.label or row.label
+			bar.searchEdges = row.edges
+			kit.RecordKey(content, how.key)
+			Keep(bar, how.key)
+		end
+		kit.AddControl(bar)
+		return bar
+	end
+	P.Picks = Picks -- (a picture's own: the Weather page's)
+	-- Round color buttons, each with its name if it has one. how: { { keys = { r, g, b }, name, tip, before() }... }.
+	local function Colors(row, list)
+		local x = AT
+		for _, how in ipairs(list) do
+			local button = CreateFrame("Button", nil, row)
+			button:SetSize(24, 24)
+			button:SetPoint("LEFT", row, "LEFT", x, 0)
+			button:SetFrameLevel(row:GetFrameLevel() + 2)
+			local function Disc(size, layer)
+				local disc = button:CreateTexture(nil, layer)
+				disc:SetTexture(ns.HELP_DISC)
+				disc:SetSize(size, size)
+				disc:SetPoint("CENTER")
+				if disc.SetSnapToPixelGrid then disc:SetSnapToPixelGrid(false) end
+				if disc.SetTexelSnappingBias then disc:SetTexelSnappingBias(0) end
+				return disc
+			end
+			Disc(22, "BACKGROUND"):SetVertexColor(0.5, 0.5, 0.52)
+			local color = Disc(18, "ARTWORK")
+			button.color = color
+			local keys = how.keys
+			local function Now()
+				if how.get then return how.get() end
+				return DB()[keys[1]], DB()[keys[2]], DB()[keys[3]]
+			end
+			function button:Refresh()
+				local r, g, b = Now()
+				color:SetVertexColor(r or 1, g or 1, b or 1)
+			end
+			button:SetScript("OnClick", function()
+				local r, g, b = Now()
+				if how.before then how.before() end
+				kit.OpenColorPicker(r or 1, g or 1, b or 1, function(nr, ng, nb)
+					local db = DB()
+					db[keys[1]], db[keys[2]], db[keys[3]] = nr, ng, nb
+					if how.after then how.after() end
+					button:Refresh()
+					P.Touched()
+				end)
+			end)
+			button.settingKey, button.searchLabel = keys[1], how.name or row.label
+			button.searchEdges = row.edges
+			for _, key in ipairs(keys) do kit.RecordKey(content, key) end
+			kit.AddControl(button)
+			if how.tip then kit.Tooltip(button, how.tip) end
+			Keep(button, keys[1])
+			x = x + 28
+			if how.name then
+				local name = Text(row, "GameFontHighlightSmall", how.name, "LEFT", x)
+				button:SetHitRectInsets(0, -math.min(90, name:GetStringWidth() + 6), 0, 0)
+				x = x + math.ceil(name:GetStringWidth()) + 16
+			end
+		end
+	end
+
+	-- A list of lines: a card's, or what a line opens ---------------------------------------
+	local List
+	local Methods = {}
+	-- o: { slider = {}, switch = {}, picks = {}, colors = {}, value = function() return text, gold end, opens = true,
+	-- when = function() shown at all end, button = function(row) one of its own, with .Wanted() end, at = true: it starts where the others' controls do }. A line that
+	-- opens has .sub, the list under it.
+	function Methods.Line(list, label, o)
+		o = o or {}
+		local row = CreateFrame(o.opens and "Button" or "Frame", nil, list.host)
+		row:SetSize(WIDTH - 8, ROW_H)
+		row.list, row.label, row.when = list, label, o.when
+		-- (Found by search or /cine find: the whole line glows; a line not shown now, the one it's under.)
+		local lit = o.when and list.owner or row
+		row.edges = { top = lit, bottom = lit, left = lit, right = lit }
+		row.hair = Hair(row, list.under and SUB_X or 10)
+		local x = list.under and SUB_X or NAME_X
+		row.text = Text(row, "GameFontHighlight", label, "LEFT", x)
+		-- (Found by its control's name; with none, its own. Not shown now: found all the same.)
+		if not (o.slider or o.switch or o.picks or o.colors) then row.text.searchSkip = nil end
+		row.searchAlways = o.when and true or nil
+		Fit(row.text, (o.slider or o.picks or o.colors or o.at) and AT - 10 - x or WIDTH - 110 - x)
+		if o.opens then
+			row.opened = row:CreateTexture(nil, "BACKGROUND")
+			row.opened:SetAllPoints()
+			row.opened:SetColorTexture(1, 0.82, 0, 0.07)
+			row.over = row:CreateTexture(nil, "BACKGROUND")
+			row.over:SetAllPoints()
+			row.over:SetColorTexture(1, 1, 1, 0.04)
+			row.over:Hide()
+			row.chev = Text(row, "GameFontNormal", ">", "RIGHT", -14)
+			row:SetScript("OnEnter", function(self) self.over:SetShown(self.chev:IsShown()) end)
+			row:SetScript("OnLeave", function(self) self.over:Hide() end)
+			row:SetScript("OnClick", function(self)
+				if not self.chev:IsShown() then return end
+				P.Open(self, list.open ~= self)
+			end)
+			row.sub = List(CreateFrame("Frame", nil, list.host), row)
+		end
+		if o.value then
+			row.value = Text(row, "GameFontHighlightSmall", "", "RIGHT", (o.opens or o.switch) and -36 or -14)
+			row.Value = o.value
+		end
+		if o.switch then row.switch = Switch(row, o.switch) end
+		if o.slider then row.slider = Slider(row, o.slider) end
+		if o.picks then row.picks = Picks(row, o.picks) end
+		if o.colors then Colors(row, o.colors) end
+		if o.button then row.button = o.button(row) end
+		list.lines[#list.lines + 1] = row
+		return row
+	end
+	-- Where and when it shows: ns.ShowTable's rows (key, label, alwaysKey, alwaysOn, setAlways, alwaysTip, apply).
+	function Methods.ShowIn(list, rows, name)
+		rows.opts = rows.opts or { quiet = true, cam = true, anyFight = true }
+		rows.underHeader = true
+		rows.labelWidth = 146 -- (its columns and its button end inside the card)
+		local host = CreateFrame("Frame", nil, list.host)
+		host:SetSize(WIDTH - 8, ns.GRID_KIT.headingHeight + #rows * 24 + 20)
+		host.recordAs = content -- (its settings the page's: Reset page, the profiles' lists)
+		host.list = list
+		host.hair = Hair(host, list.under and SUB_X or 10)
+		local top = CreateFrame("Frame", nil, host)
+		top:SetSize(1, 1)
+		top:SetPoint("TOPLEFT", 10, -2)
+		ns.ShowTable(host, top, rows, name)
+		list.lines[#list.lines + 1] = host
+		return host
+	end
+	-- A part that lays itself out: frame.fit(frame) gives its height.
+	function Methods.Part(list, frame)
+		frame.list = list
+		frame:SetWidth(WIDTH - 8)
+		list.lines[#list.lines + 1] = frame
+		return frame
+	end
+	function List(host, owner)
+		local list = { host = host, lines = {}, under = owner ~= nil, owner = owner }
+		for name, fn in pairs(Methods) do list[name] = fn end
+		host:SetSize(WIDTH, ROW_H)
+		if owner then
+			host:Hide()
+			host.searchAlways = true
+			host.openSection = function() P.Open(owner, true) end
+		end
+		return list
+	end
+	local function LayList(list, y)
+		local first = not list.under
+		for _, row in ipairs(list.lines) do
+			local shown = not row.when or (row.when() and true or false)
+			row:SetShown(shown)
+			if shown then
+				if row.fit then row:SetHeight(row.fit(row)) end
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", list.host, "TOPLEFT", 4, -y)
+				if row.hair then row.hair:SetShown(not first) end
+				first = false
+				y = y + row:GetHeight()
+				-- (Off: only its name and its switch.)
+				local on = not row.switch or row.switch.On()
+				if row.slider then row.slider:SetShown(on) end
+				if row.button then row.button:SetShown(row.button.Wanted()) end
+				if row.value then
+					local words, gold = row.Value()
+					row.value:SetText(on and words or "")
+					local c = gold and GOLD or GRAY
+					row.value:SetTextColor(c[1], c[2], c[3])
+				end
+				if row.sub then
+					local open = list.open == row
+					row.chev:SetShown(on or open)
+					row.chev:SetText(open and "v" or ">")
+					row.opened:SetShown(open)
+					local host = row.sub.host
+					host:SetShown(open)
+					if open then
+						host:ClearAllPoints()
+						host:SetPoint("TOPLEFT", list.host, "TOPLEFT", 0, -y)
+						host:SetHeight(LayList(row.sub, 0) + 6)
+						y = y + host:GetHeight()
+					end
+				end
+			elseif row.sub then
+				row.sub.host:Hide()
+			end
+		end
+		return y
+	end
+
+	-- The page ------------------------------------------------------------------------
+	-- how (nil: a plain card): { when = fn, the card there at all, gap = px over it, bare = true, no box round it }.
+	function P.Card(how)
+		local frame = CreateFrame("Frame", nil, content)
+		frame:SetSize(WIDTH, ROW_H)
+		if not (how and how.bare) then ns.RoundBox(frame, LC.RAISED, LC.EDGE, 10) end
+		local card = List(frame)
+		card.frame = frame
+		card.when, card.gap = how and how.when, how and how.gap or 0
+		P.cards[#P.cards + 1] = card
+		return card
+	end
+	function P.More(how)
+		local button = CreateFrame("Button", nil, content)
+		button:SetSize(160, 24)
+		button.words = Text(button, "GameFontNormal", "", "LEFT", 2)
+		local glow = button:CreateTexture(nil, "HIGHLIGHT")
+		glow:SetAllPoints()
+		glow:SetColorTexture(1, 1, 1, 0.05)
+		button:SetScript("OnClick", function()
+			P.moreOpen = not P.moreOpen
+			P.Layout()
+			kit.Refresh()
+		end)
+		local card = P.Card(how)
+		card.more = button
+		card.frame.searchAlways = true
+		card.frame.openSection = function()
+			P.moreOpen = true
+			P.Layout()
+		end
+		P.moreCard, P.moreButton = card, button
+		return card
+	end
+	function P.Open(row, open)
+		row.list.open = open and row or nil
+		if open and P.moreCard == row.list then P.moreOpen = true end
+		if open and spec.opened then spec.opened(row) end
+		P.Layout()
+		kit.Refresh()
+	end
+	function P.Layout()
+		if layingOut or not DB() then return end
+		layingOut = true
+		local on, y = P.On(), P.pictureFrame and 4 or 10
+		for _, card in ipairs(P.cards) do
+			local here = not card.when or (card.when() and true or false)
+			if card.more then card.more:SetShown(here) end
+			if here then y = y + card.gap end
+			if here and card.more then
+				card.more:ClearAllPoints()
+				card.more:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -(y + 8))
+				card.more.words:SetText((P.moreOpen and "- " or "+ ") .. L["More"])
+				y = y + 8 + 24 + 4
+			end
+			local shown = here and (not card.more or P.moreOpen and true or false)
+			card.frame:SetShown(shown)
+			if shown then
+				card.frame:ClearAllPoints()
+				card.frame:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -y)
+				card.frame:SetHeight(LayList(card, 4) + 4)
+				card.frame:SetAlpha(on and 1 or 0.45)
+				y = y + card.frame:GetHeight()
+			end
+		end
+		if spec.paint then spec.paint(on) end
+		if P.pictureFrame then P.pictureFrame.Paint() end
+		layingOut = false
+		-- (The page's height worked out again only when it changed: a dragged slider changes none.)
+		if tall ~= y then
+			tall = y
+			kit.FitContentHeight(content)
+		end
+	end
+
+	-- The picture: how: { height, key (its eye's demo), name, tip, seconds, draw(picture, t) }. draw: t is nil for the
+	-- still picture, else the seconds its eye has played; it may give true to end it. Its parts go on picture.fx (over
+	-- the scene, picture.scene) before how.made's end: cut to the card's rounded corners then.
+	function P.Picture(how)
+		local picture = CreateFrame("Frame", nil, canvas)
+		picture:SetSize(WIDTH, how.height)
+		ns.RoundBox(picture, { 0.047, 0.05, 0.06 }, { 1, 1, 1, 0.07 }, 14)
+		if picture.SetClipsChildren then picture:SetClipsChildren(true) end
+		local fx = CreateFrame("Frame", nil, picture)
+		fx:SetAllPoints()
+		picture.fx, picture.width, picture.height = fx, WIDTH, how.height
+		if how.scene then
+			local scene = fx:CreateTexture(nil, "BACKGROUND", nil, -8)
+			scene:SetAllPoints()
+			scene:SetTexture(ns.TEXTURES .. "LetterboxScene")
+			local tallShare = 2 * how.height / WIDTH -- (the picture is 2:1)
+			scene:SetTexCoord(0, 1, (1 - tallShare) * 0.6, (1 - tallShare) * 0.6 + tallShare)
+			picture.scene = scene
+		end
+		how.made(picture)
+		function picture.Round(frame)
+			if not frame.CreateMaskTexture then return end
+			local shape = frame:CreateMaskTexture()
+			shape:SetAllPoints(frame)
+			shape:SetTexture(ns.TEXTURES .. "PortalCard", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+			local function Cut(each)
+				for _, region in ipairs({ each:GetRegions() }) do
+					if region:GetObjectType() == "Texture" then region:AddMaskTexture(shape) end
+				end
+				for _, child in ipairs({ each:GetChildren() }) do Cut(child) end
+			end
+			Cut(frame)
+		end
+		picture.Round(how.rounds and how.rounds(picture) or fx)
+
+		local playedAt
+		local player = CreateFrame("Frame", nil, picture) -- (its loop: only while the eye plays)
+		player:Hide()
+		local function StopPlaying()
+			if not playedAt then return end
+			playedAt = nil
+			player:Hide()
+			how.draw(picture, nil)
+		end
+		ns.SetOnUpdate(player, function()
+			if not playedAt then return StopPlaying() end
+			local t = GetTime() - playedAt
+			if t >= how.seconds() or how.draw(picture, t) then StopPlaying() end
+		end, function() -- (failing: turned off, the picture left still)
+			playedAt = nil
+			player:Hide()
+		end)
+		function picture.Paint()
+			if not playedAt and picture:IsVisible() then how.draw(picture, nil) end
+		end
+		function picture.Playing() return playedAt ~= nil end
+		ns.DemoNames[how.key] = { how.name, how.tip }
+		ns.ShowMeAdd(how.key, { seconds = function() return how.seconds() + 0.2 end,
+			start = function()
+				playedAt = GetTime()
+				player:Show()
+			end,
+			running = function() return playedAt ~= nil end, stop = StopPlaying })
+		local eye = ns.MakeDemoEye and ns.MakeDemoEye(picture, how.key, { size = 22 })
+		if eye then
+			eye.RowEnter = function()
+				eye:LookRound()
+				eye:Update()
+				GameTooltip:SetOwner(eye, "ANCHOR_RIGHT")
+				GameTooltip:SetText(how.name, 1, 0.82, 0)
+				GameTooltip:AddLine(eye.blocked or (eye.running and L["Click to stop it."] or how.tip), 1, 1, 1, true)
+				GameTooltip:Show()
+			end
+			eye.RowLeave = function() GameTooltip:Hide() end
+			eye:SetPoint("TOPRIGHT", picture, "TOPRIGHT", -14, -12)
+			eye:SetFrameLevel(fx:GetFrameLevel() + 30)
+			ns.ShowMeListen(function() eye:Update() end)
+			picture.eye = eye
+		end
+		content:HookScript("OnHide", function()
+			if playedAt then
+				ns.StopShowMe()
+				StopPlaying()
+			end
+		end)
+		canvas.PinTop(picture, how.height, 16)
+		P.pictureFrame = picture
+		return picture
+	end
+
+	-- All of it made: laid out, and again with every Refresh of the page (a setting changed anywhere).
+	function P.Done(name)
+		local painter = CreateFrame("Frame", nil, content)
+		painter.Refresh = P.Layout
+		kit.AddControl(painter)
+		-- (The tests' reads and clicks.)
+		ns.cardPages = ns.cardPages or {}
+		ns.cardPages[name] = P
+		P.Layout()
+		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	return P
+end
+
+-- An effect's switch as a player means it: on = its setting is on and it's set to show something. Turning it off
+-- keeps its strength; on at nothing starts it at start, and a Show in that's off everywhere at Always. (Before,
+-- three places had to agree for an effect to show.) fx: its row's name (effect:<fx>); switchKey, strengthKey.
+function ns.EffectSwitch(fx, switchKey, strengthKey, start, tip)
+	return { key = switchKey, tip = tip,
+		get = function()
+			local db = ns.GetDB()
+			return db[switchKey] and (tonumber(db[strengthKey]) or 0) > 0
+		end,
+		set = function(on)
+			local db = ns.GetDB()
+			db[switchKey] = on
+			if not on then return end
+			if (tonumber(db[strengthKey]) or 0) <= 0 then db[strengthKey] = start end
+			if fx and not ns.RowOnAnywhere("effect:" .. fx, db[fx .. "Always"]) then db[fx .. "Always"] = true end
+		end }
+end
+-- An effect's Show in row, for ShowIn above: ticked nowhere, it's off. label: the effect's name (the search's, its
+-- popups'); shownAs: what the page says in its place.
+function ns.EffectShowRow(fx, label, tip, changed, shownAs)
+	local key, always = "effect:" .. fx, fx .. "Always"
+	return { key = key, label = label, shownAs = shownAs, alwaysKey = always,
+		alwaysOn = function() return ns.GetDB()[always] end,
+		setAlways = function(value) ns.GetDB()[always] = value end,
+		alwaysTip = tip,
+		apply = function()
+			local switch = ns.EFFECT_SWITCHES and ns.EFFECT_SWITCHES[fx]
+			if switch then ns.GetDB()[switch] = ns.RowOnAnywhere(key, ns.GetDB()[always]) end
+			changed()
+		end }
+end

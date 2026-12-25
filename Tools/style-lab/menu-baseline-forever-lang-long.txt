@@ -11,8 +11,10 @@ AdvancedAdvaAdvan FramesFraFram > Not running: cut: Itsitit metermemet windowswi
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: Itsitit procprpro alertsalealer aroundar
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: On the personal resource display
 AdvancedAdvaAdvan FramesFraFram > Not running: over: AlwaysAlw / CombatCom
-AudioAu: cut: AlwaysAlw
-AudioAu: over: AlwaysAlw / CombatCom
+AudioAu > All on > More: cut: AlwaysAlw
+AudioAu > All on > More: over: AlwaysAlw / CombatCom
+AudioAu > More: cut: AlwaysAlw
+AudioAu > More: over: AlwaysAlw / CombatCom
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: ChatCh CamCa (+730)
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: DeathDe CamCa (+522)
@@ -242,34 +244,6 @@ GeneralGen > Pages: cut: PersonalPers ResourcesReso
 GeneralGen > Pages: cut: QuestQu ItemIt ButtonBut
 GeneralGen > Pages: cut: UnitUn FrameFr CastCa BarsBa
 GeneralGen > Pages: cut: YourYo CastCa BarBa
-GraphicsGrap BoostBo > CameraCam: box: MaxMa zoomzo distancedist (cameraDistanc (+83 right: 0.0  (gamega's ownow))
-GraphicsGrap BoostBo > CameraCam: box: NameplateName distancedist (nameplateMax (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > EffectsEff: box: AlwaysAlw sharpensha (ResampleAlwaysShar (+101 right: OffOf  (gamega's ownow))
-GraphicsGrap BoostBo > EffectsEff: box: BloodBl andan gorego (violenceLevel) (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > EffectsEff: box: FullFu-screenscr glowgl (ffxGlow) (+101 right: OffOf  (gamega's ownow))
-GraphicsGrap BoostBo > EffectsEff: box: GrayGr screenscr on deathde (ffxDeath) (+101 right: OffOf  (gamega's ownow))
-GraphicsGrap BoostBo > EffectsEff: box: ParticlePart densityden (particleMTDensi (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > HDRHD: box: HDRHD outputout (HDROutput) (+101 right: OffOf  (gamega's ownow))
-GraphicsGrap BoostBo > HDRHD: box: HDRHD strengthstre (HDRFactor) (+83 right: 0.0  (gamega's ownow))
-GraphicsGrap BoostBo > HDRHD: box: PeakPe brightnessbrig (HDRPeakBrightness (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > HDRHD: box: ReferenceRefe brightnessbrig (HDRBrightn (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > HDRHD: box: UseUs peakpe brightnessbrig (useHDRPeakB (+101 right: OffOf  (gamega's ownow))
-GraphicsGrap BoostBo > HDRHD: box: UseUs referencerefe brightnessbrig (useH (+101 right: OffOf  (gamega's ownow))
-GraphicsGrap BoostBo > SkySk andan waterwa: box: SkySk detaildet (skyCloudLod) (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > SkySk andan waterwa: box: VolumetricVolu fogfo (volumeFog) (+101 right: OffOf  (gamega's ownow))
-GraphicsGrap BoostBo > SkySk andan waterwa: box: WaterWa reflectionsrefle (reflectionMode (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > SkySk andan waterwa: box: WaterWa ripplesrip (rippleDetail) (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: BuildingBuil detaildet distancedist (wmo (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: CreatureCrea detaildet distancedist (ent (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: GroundGro clutterclu densityden (groundE (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: GroundGro clutterclu distancedist (groun (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: GroundGro clutterclu fadefa (groundEffec (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: HorizonHor distancedist (horizonfarclip) (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: ObjectObj detaildet distancedist (doodad (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: ObjectObj fadefa distancedist (lodObject (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: ShadowSha sharpnessshar (shadowTextureSi (+85 right: 512  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: TerrainTer detaildet distancedist (terra (+72 right: 0  (gamega's ownow))
-GraphicsGrap BoostBo > WorldWo: box: ViewVi distancedist (horizonStart, farcl (+72 right: 0  (gamega's ownow))
 HealHe VisionVis > NameplatesName: cut: AlwaysAlw
 HealHe VisionVis > NameplatesName: cut: GroupGr takesta a hithi
 HealHe VisionVis > NameplatesName: over: AlwaysAlw / CombatCom
@@ -300,9 +274,12 @@ HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatHealing_v2
 HeldHe GameGa SettingsSett: cut: floatingCombatTextPetMeleeDamage
 IconsIc: cut: AlwaysAlw
 IconsIc: over: AlwaysAlw / CombatCom
-LetterboxLett: cut: AlwaysAlw
-LetterboxLett: cut: OutOu of combatcom
-LetterboxLett: over: AlwaysAlw / CombatCom
+LetterboxLett > All on > More: cut: AlwaysAlw
+LetterboxLett > All on > More: cut: OutOu of combatcom
+LetterboxLett > All on > More: over: AlwaysAlw / CombatCom
+LetterboxLett > More: cut: AlwaysAlw
+LetterboxLett > More: cut: OutOu of combatcom
+LetterboxLett > More: over: AlwaysAlw / CombatCom
 LinksLi > Links: cut: BuffsBu andan debuffsdeb
 LinksLi > Links: cut: CooldownCool ManagerMan
 LinksLi > Links: cut: HealthHea andan powerpo barsba
@@ -425,8 +402,18 @@ RequiresRequ CineModeCine or VisibleVis NameplatesName: cut: WaveWa, HelloHe, Hu
 RequiresRequ CineModeCine or VisibleVis NameplatesName: cut: WaveWa, HelloHe, SaluteSal
 RollRo: cut: TheTh gamega's framefr
 RollRo: cut: TheTh itemit's qualityqua
-ScreenScr EffectsEff: cut: AlwaysAlw
-ScreenScr EffectsEff: over: AlwaysAlw / CombatCom
+ScreenScr EffectsEff > All on > GlowGl: cut: AlwaysAlw
+ScreenScr EffectsEff > All on > GlowGl: over: AlwaysAlw / CombatCom
+ScreenScr EffectsEff > All on > HazeHa: cut: AlwaysAlw
+ScreenScr EffectsEff > All on > HazeHa: over: AlwaysAlw / CombatCom
+ScreenScr EffectsEff > All on > VignetteVign: cut: AlwaysAlw
+ScreenScr EffectsEff > All on > VignetteVign: over: AlwaysAlw / CombatCom
+ScreenScr EffectsEff > GlowGl: cut: AlwaysAlw
+ScreenScr EffectsEff > GlowGl: over: AlwaysAlw / CombatCom
+ScreenScr EffectsEff > HazeHa: cut: AlwaysAlw
+ScreenScr EffectsEff > HazeHa: over: AlwaysAlw / CombatCom
+ScreenScr EffectsEff > VignetteVign: cut: AlwaysAlw
+ScreenScr EffectsEff > VignetteVign: over: AlwaysAlw / CombatCom
 ScriptsScr > ScriptScr: cut: SwaySw withinwit 45° of wherewh theth s
 ShoulderShou CamCa > ShoulderShou: cut: AlwaysAlw
 ShoulderShou CamCa > ShoulderShou: over: AlwaysAlw / CombatCom
@@ -581,7 +568,25 @@ TriggersTrig: cut: YouYo sitsi in a chairch or on a benchbe
 VitalsVit > Blizzard: box: OpacityOpa (+11 right: RippleRip wavewa)
 VitalsVit VisionVis > More show: cut: AlwaysAlw
 VitalsVit VisionVis > More show: over: AlwaysAlw / CombatCom
-WeatherWea: cut: AlwaysAlw
-WeatherWea: over: AlwaysAlw / CombatCom
+WeatherWea > All on > ColorCo: cut: AlwaysAlw
+WeatherWea > All on > ColorCo: over: AlwaysAlw / CombatCom
+WeatherWea > All on > FrostFr: cut: AlwaysAlw
+WeatherWea > All on > FrostFr: over: AlwaysAlw / CombatCom
+WeatherWea > All on > HeavierHea weatherwea: cut: AlwaysAlw
+WeatherWea > All on > HeavierHea weatherwea: over: AlwaysAlw / CombatCom
+WeatherWea > All on > LightningLigh: cut: AlwaysAlw
+WeatherWea > All on > LightningLigh: over: AlwaysAlw / CombatCom
+WeatherWea > All on > RainRa on theth lensle: cut: AlwaysAlw
+WeatherWea > All on > RainRa on theth lensle: over: AlwaysAlw / CombatCom
+WeatherWea > ColorCo: cut: AlwaysAlw
+WeatherWea > ColorCo: over: AlwaysAlw / CombatCom
+WeatherWea > FrostFr: cut: AlwaysAlw
+WeatherWea > FrostFr: over: AlwaysAlw / CombatCom
+WeatherWea > HeavierHea weatherwea: cut: AlwaysAlw
+WeatherWea > HeavierHea weatherwea: over: AlwaysAlw / CombatCom
+WeatherWea > LightningLigh: cut: AlwaysAlw
+WeatherWea > LightningLigh: over: AlwaysAlw / CombatCom
+WeatherWea > RainRa on theth lensle: cut: AlwaysAlw
+WeatherWea > RainRa on theth lensle: over: AlwaysAlw / CombatCom
 WhyWh Is It ShowingSho?: cut: So CinematicCine isnis't hidinghid anyth
 WhyWh Is It ShowingSho?: over: So CinematicCine isnis't hidinghid anyth / TurnTu CineModeCine On

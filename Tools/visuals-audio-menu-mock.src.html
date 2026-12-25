@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Visuals and Audio menus (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree>*{display:block;width:100%;text-align:left;height:22px;line-height:22px;color:#ffd100;white-space:nowrap}
+.tree .w{color:#fff}.l0{padding-left:14px!important}.l1{padding-left:26px!important}.l2{padding-left:38px!important}.l3{padding-left:52px!important}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000);color:#fff}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;display:flex;flex-direction:column;padding-left:8px}
+#body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:12px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{flex:none;display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 14px 0}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}.sp{flex:1}
+.sw{width:36px;height:18px;border-radius:9px;background:#333336;border:1px solid #55555a;position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.pic{flex:none;width:560px;border-radius:14px;overflow:hidden;position:relative;background:#0c0d0f;border:1px solid #ffffff12;margin-bottom:14px}
+.pic canvas{display:block;width:560px}
+.eye{position:absolute;right:12px;top:10px;width:30px;height:26px}
+.eye svg{width:26px;height:22px}
+.chips{position:absolute;left:12px;bottom:10px}
+.seg{display:inline-flex;border:1px solid #4a4a50;border-radius:7px;background:#101011e0;overflow:hidden;flex:none}
+.seg button{padding:4px 11px;font-size:12px;color:#b9b9bd}.seg button+button{border-left:1px solid #38383c}
+.seg button.on{background:#4a3d12;color:#ffd100}
+.row{height:38px;display:flex;align-items:center;padding:0 12px;position:relative;gap:12px}
+.row+.row:before,.sub+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.n{width:176px;flex:none;white-space:nowrap}.v{color:#909095;font-size:12px;white-space:nowrap}.v.gold{color:#ffd100}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffd10012}
+.ch{color:#ffd100;width:14px;text-align:center;flex:none;height:26px}
+.sub{margin:0 0 4px;padding:0 0 4px 16px;background:#0000002e;border-radius:0 0 8px 8px}
+.sub .n{width:160px;color:#ddd}
+.sl{width:180px;height:20px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:8px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:8px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:3px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.sl s{position:absolute;top:4px;width:2px;height:12px;margin-left:-1px;background:#8a8a90}
+.val{color:#ffd100;font-size:12px;width:76px;white-space:nowrap}.val.own{color:#909095}.val.low{color:#4fb3ff}
+.off{opacity:.4}
+.swatch{width:22px;height:22px;border-radius:50%;border:2px solid #77777c;flex:none}
+.x{color:#ffd100;width:22px;height:26px}
+.grid{padding:6px 12px 8px;display:grid;grid-template-columns:160px repeat(4,1fr);align-items:center;font-size:12px;row-gap:4px}
+.grid b{font-weight:400;font-size:11px;text-align:center}.grid .n{font-size:13px}
+.grid button{height:24px;color:#8fe0a8;border-radius:5px;margin:0 3px;background:#ffffff0a}
+.more{color:#ffd100;padding:10px 4px 8px;display:block}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible{outline:2px solid #ffd100}
+</style></head><body>
+<div class="bar"><button data-view="mine">With things turned on</button><button data-view="new">New install</button></div>
+<div class="win"><div class="ttl">Options</div><nav class="tree" id="tree"></nav>
+<div class="main" id="main"><div class="crumb" id="crumb"></div><div class="pic" id="pic"><canvas id="cv"></canvas><button class="eye" id="eye" aria-label="Play"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle id="pupil" cx="13" cy="11" r="4" fill="#ffd100"/></svg></button><div class="chips" id="chips"></div></div><div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const ART=/*ART*/{};
+/* Graphics Boost: Graphics.lua's list. [group, name, key, least, the game's, most, step] ; step 0 = a switch */
+const GFX=[["Ground clutter","Density","clutter",16,48,256,8],["Ground clutter","Distance","clutterD",40,320,500,20],["Ground clutter","Fade","clutterF",0,70,500,10],
+["Distance","View distance","view",400,4000,24000,400],["Distance","Horizon","horizon",1000,2112,5000,100],["Distance","Terrain detail","terrain",200,650,2000,50],["Distance","Building detail","build",250,400,2000,50],["Distance","Object detail","obj",50,150,300,10],["Distance","Object fade","objF",50,150,600,25],["Distance","Creature detail","crea",5,10,1000,5],
+["Shadows","Sharpness","shadow",512,2048,4096,512],
+["Sky and water","Sky detail","sky",0,3,3,1],["Sky and water","Volumetric fog","fog",0,0,1,0],["Sky and water","Water reflections","refl",0,0,3,1],["Sky and water","Water ripples","ripple",0,0,2,1],
+["Effects","Particle density","part",10,20,100,5],["Effects","Full-screen glow","glow",0,1,1,0],["Effects","Gray screen on death","gray",0,1,1,0],["Effects","Blood and gore","gore",0,2,5,1],["Effects","Always sharpen","sharp",0,1,1,0],
+["HDR","HDR output","hdr",0,0,1,0],["HDR","Peak brightness","peak",80,400,2000,10],["HDR","HDR strength","hdrF",0,2,2,.1],["HDR","Reference brightness","paper",80,203,1000,1],
+["Camera and nameplates","Nameplate distance","plate",10,60,100,5],["Camera and nameplates","Max zoom distance","zoom",1,2.6,4,.1]];
+const NEW={page:{Letterbox:false,Weather:true,"Screen Effects":true,"Graphics Boost":true,Audio:true},
+ shape:"Your own",top:3,bottom:3,linked:true,barC:0,barA:100,soft:0,line:"None",fresh:false,freshT:5,motion:"Slide",barT:0,world:false,
+ tint:false,tintS:50,blend:8,frost:false,frostS:50,lens:false,lensS:50,storm:false,stormS:50,heavy:false,heavyS:3,near:false,nearS:50,cR:"#9ea8bd",cS:"#dbe8ff",cD:"#ffd199",
+ vig:false,vigS:10,inn:true,innS:2,haze:false,hazeS:50,
+ fade:3,wait:0,leave:false,music:["/sit (or press the sit key)","Take a flight","Die"],
+ g:{},hdrBy:"Peak",
+ show:{bars:["\u2713","","",""],tint:["\u2713","","",""],frost:["snow","","",""],lens:["rain","","",""],storm:["storm","","",""],heavy:["weather","","",""],vig:["","","",""],inn:["inn","","",""],haze:["camera","","",""],music:["\u2713","","",""]}};
+const MINE={page:{...NEW.page,Letterbox:true},top:9,bottom:9,tint:true,tintS:60,frost:true,frostS:70,lens:true,lensS:55,vig:true,vigS:45,innS:12,haze:true,hazeS:30,g:{clutter:128,clutterD:440,shadow:4096,refl:2,part:10},
+ show:{...NEW.show,bars:["\u2713","","",""],vig:["\u2713","","",""]}};
+const PAGES=["Letterbox","Weather","Screen Effects","Graphics Boost","Audio"];
+let S,P="Letterbox",open=null,more=false,open2=null,sky="Rain",fx=null,play=null;
+const $=i=>document.getElementById(i),pc=v=>v+"%",sec=v=>v.toFixed(1)+" sec";
+function view(v){S=structuredClone(NEW);if(v==="mine")Object.assign(S,structuredClone(MINE));document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===v));go(P)}
+function go(p){P=p;open=open2=null;more=false;play=null;fx=null;draw();$("body").scrollTop=0}
+/* the pieces */
+const sw=(k,l,on=S[k])=>`<button class="sw ${on?"on":""}" role="switch" aria-checked="${!!on}" data-k="${k}" aria-label="${l}"></button>`;
+const bar=(l,k,a,b,st,own)=>{const v=own===undefined?S[k]:S.g[k]??own,p=x=>(x-a)/(b-a)*100;return `<div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${v}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}" ${own===undefined?"":'data-g="1"'}>${own===undefined?"":`<s style="left:${p(own)}%"></s>`}<i style="width:${p(v)}%"></i><u style="left:${p(v)}%"></u></div>`};
+const slide=(l,k,a,b,st,f=pc)=>`<div class="row"><span class="n">${l}</span>${bar(l,k,a,b,st)}<span class="val">${f(S[k])}</span></div>`;
+const line=(l,k)=>`<div class="row"><span class="n" style="width:auto">${l}</span><span class="sp"></span>${sw(k,l)}</div>`;
+const seg=(k,list)=>`<span class="seg">${list.map(o=>`<button data-seg="${k}" data-o="${o}" class="${S[k]===o?"on":""}" aria-pressed="${S[k]===o}">${o}</button>`).join("")}</span>`;
+const pick=(l,k,list)=>`<div class="row"><span class="n">${l}</span>${seg(k,list)}</div>`;
+const dot=(l,k)=>`<button class="swatch" data-c="${k}" style="background:${S[k]}" aria-label="${l}"></button><span class="v">${l}</span>`;
+const grid=k=>`<div class="grid"><span></span><b style="color:#ffd100">Always</b><b style="color:#e0705c">Combat</b><b style="color:#e8a04c">Target</b><b style="color:#6db7f2">Location</b><span class="n">Show in</span>${S.show[k].map((v,i)=>`<button data-show="${k}" data-i="${i}" aria-label="Show in ${["Always","Combat","Target","Location"][i]}">${v}</button>`).join("")}</div>`;
+/* a line that opens. o: {sw, slide:[k,a,b,st,f], v, sub, second} */
+function row(id,l,o){const isOpen=(o.second?open2:open)===id,on=!o.sw||S[o.sw],can=o.sub&&on;
+ return `<div class="row ${can?"go":""} ${isOpen&&can?"open":""}" ${can?`data-open="${id}" data-2="${o.second?1:""}"`:""}><span class="n">${l}</span>${on&&o.slide?bar(l,...o.slide.slice(0,4))+`<span class="val">${o.slide[4](S[o.slide[0]])}</span>`:""}<span class="sp"></span>${on&&o.v?`<span class="v ${o.gold?"gold":""}">${o.v}</span>`:""}${o.sw?sw(o.sw,l):""}${can?`<button class="ch" aria-expanded="${isOpen}" aria-label="${l}">${isOpen?"\u2212":"\u203a"}</button>`:'<span class="ch"></span>'}</div>${isOpen&&can?`<div class="sub">${o.sub()}</div>`:""}`}
+const card=h=>`<div class="card">${h}</div>`,moreBox=h=>`<button class="more" data-more="1" aria-expanded="${more}">${more?"\u2212":"+"} More</button>${more?card(h()):""}`;
+const level=v=>["","Light","Medium","Heavy"][v];
+function gfxRow([,l,k,a,own,b,st]){const v=S.g[k]??own,ch=S.g[k]!==undefined&&S.g[k]!==own;
+ return `<div class="row"><span class="n">${l}</span>${st?bar(l,k,a,b,st,own)+`<span class="val ${ch?v<own?"low":"":"own"}">${st<1?v.toFixed(1):v}</span><span class="sp"></span>`:`<span class="sp"></span>`}${ch?`<button class="x" data-back="${k}" aria-label="Put ${l} back to the game's own" title="Back to the game's own">\u00d7</button>`:""}${st?"":sw("g:"+k,l,v)}</div>`}
+function gfx(name,second){const mine=GFX.filter(g=>g[0]===name),n=mine.filter(g=>S.g[g[2]]!==undefined&&S.g[g[2]]!==g[4]).length;
+ return row(name,name,{second,v:n?n+" changed":"",gold:1,sub:()=>{if(name!=="HDR")return mine.map(gfxRow).join("");const [hdr,peak,str,paper]=mine;return gfxRow(hdr)+(S.g.hdr?pick("Brightness by","hdrBy",["Peak","Reference"])+(S.hdrBy==="Peak"?gfxRow(peak)+gfxRow(str):gfxRow(paper)):"")}})}
+const BODY={
+ Letterbox:()=>card(pick("Shape","shape",["Your own","2.39:1","2:1","1.85:1"])+(S.shape==="Your own"?row("height","Height",{slide:["top",0,25,1,pc],sub:()=>line("Same top and bottom","linked")+(S.linked?"":slide("Bottom bar","bottom",0,25,1))}):"")
+  +row("look","Look",{sub:()=>`<div class="row"><span class="n">Color</span><button class="swatch" data-bar="1" style="background:${BARS[S.barC]}" aria-label="Color"></button></div>`+slide("Opacity","barA",10,100,5)+slide("Soft edge","soft",0,80,5,v=>v?v:"Off")+pick("Line","line",["None","Gold","Custom"])})
+  +row("fresh","New places",{sw:"fresh",slide:["freshT",2,10,1,v=>v+" sec"]}))
+  +moreBox(()=>grid("bars")+pick("Come in","motion",["Slide","Fade"])+slide("How long","barT",0,3,.1,v=>v?sec(v):"With the UI")+line("Draw the world between the bars","world")),
+ Weather:()=>card(row("tint","Color",{sw:"tint",slide:["tintS",5,100,5,pc],sub:()=>`<div class="row"><span class="n">Colors</span>${dot("Rain","cR")}${dot("Snow","cS")}${dot("Sandstorm","cD")}</div>`+slide("Comes in over","blend",1,20,1,v=>v+" sec")+grid("tint")})
+  +row("frost","Frost",{sw:"frost",slide:["frostS",1,100,1,pc],sub:()=>grid("frost")})+row("lens","Rain on the lens",{sw:"lens",slide:["lensS",1,100,1,pc],sub:()=>grid("lens")})
+  +row("storm","Lightning",{sw:"storm",slide:["stormS",1,100,1,pc],sub:()=>grid("storm")})+row("heavy","Heavier weather",{sw:"heavy",slide:["heavyS",1,3,1,level],sub:()=>grid("heavy")})
+  +row("near","Shorter view",{sw:"near",slide:["nearS",5,100,5,pc]})),
+ "Screen Effects":()=>card(row("vig","Vignette",{sw:"vig",slide:["vigS",5,100,5,pc],sub:()=>grid("vig")})+row("inn","Glow",{sw:"inn",slide:["innS",1,100,1,pc],sub:()=>grid("inn")})+row("haze","Haze",{sw:"haze",slide:["hazeS",1,100,1,pc],sub:()=>grid("haze")})),
+ "Graphics Boost":()=>card(["Ground clutter","Distance","Shadows","Sky and water"].map(n=>gfx(n)).join(""))+moreBox(()=>["Effects","HDR","Camera and nameplates"].map(n=>gfx(n,true)).join("")),
+ Audio:()=>card(slide("Fade time","fade",.5,10,.5,sec)+row("starts","Starts with",{v:S.music.length?S.music.length+" cameras":"None",sub:()=>S.music.map(m=>`<div class="row"><span class="n">${m}</span><span class="sp"></span><button class="x" data-rm="${m}" aria-label="Remove ${m}">\u00d7</button></div>`).join("")+`<div class="row"><button data-add="1" style="color:#ffd100">+ Add</button></div>`}))
+  +moreBox(()=>grid("music")+slide("Wait to play again","wait",0,30,.5,v=>v?v+" min":"Off")+line("Stop music leaving a camera mode","leave"))};
+const CAMS=["Go AFK","Stand still","Talk to a quest giver","/dance","/sleep or /lie down","/kneel","Cast Fishing","Auto-walk (RP walk)","Auto-run"],BARS=["#000000","#0f1721","#2b1a12","#1a2b1e"];
+const TREE=[["l0","Cinematic"],["l1 w","Interface"],["l1 w","Camera"],["l1","Atmosphere"],["l2 w","Tint"],["l2","Visuals"],["l3","Letterbox"],["l3","Weather"],["l3","Screen Effects"],["l3","Graphics Boost"],["l2","Audio"],["l1 w","Visions"],["l1 w","Help & Community"]];
+function draw(){
+ $("tree").innerHTML=TREE.map(([c,n])=>PAGES.includes(n)?`<button class="${c} ${n===P?"sel":"w"}" data-page="${n}">${n}</button>`:`<div class="${c}">${n}</div>`).join("");
+ $("crumb").innerHTML=`Cinematic <i>&gt;</i> Atmosphere <i>&gt;</i> ${P==="Audio"?"":"Visuals <i>&gt;</i> "}<b>${P}</b>${sw("page",P,S.page[P])}<span class="sp"></span>...`;
+ $("pic").style.display=P==="Graphics Boost"?"none":"";H=P==="Letterbox"?230:P==="Audio"?120:190;if(cv.height!==H*2){cv.width=W*2;cv.height=H*2}cv.style.height=H+"px";cv.style.cursor=P==="Letterbox"&&S.shape==="Your own"?"ns-resize":"";
+ $("chips").innerHTML=P==="Weather"?`<span class="seg">${["Clear","Rain","Snow","Sandstorm"].map(o=>`<button data-sky="${o}" class="${sky===o?"on":""}" aria-pressed="${sky===o}">${o}</button>`).join("")}</span>`:"";
+ $("body").className=S.page[P]?"":"off";$("body").innerHTML=BODY[P]()}
+/* touching a setting turns the picture to its weather */
+const SKY={frost:"Snow",frostS:"Snow",lens:"Rain",lensS:"Rain",storm:"Rain",stormS:"Rain",cR:"Rain",cS:"Snow",cD:"Sandstorm"};
+function touched(k){if(SKY[k])sky=SKY[k]}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]"))return view(b.dataset.view);if(b=c("[data-page]"))return go(b.dataset.page);
+ if(c("#eye")){play=play?null:performance.now();return}
+ if(b=c("[data-sky]")){sky=b.dataset.sky;return draw()}
+ if(b=c("[data-k]")){const k=b.dataset.k;if(k==="page"){S.page[P]=!S.page[P];if(P==="Letterbox"&&S.page[P]&&!S.show.bars.some(Boolean))S.show.bars[0]="\u2713"}
+  else if(k.startsWith("g:")){const g=k.slice(2),own=GFX.find(r=>r[2]===g)[4];S.g[g]=(S.g[g]??own)?0:1}
+  else{S[k]=!S[k];touched(k);if(S[k]&&S.show[k]&&!S.show[k].some(Boolean))S.show[k][0]="\u2713";if(k==="linked"&&S.linked)S.bottom=S.top}return draw()}
+ if(b=c("[data-seg]")){S[b.dataset.seg]=b.dataset.o;return draw()}
+ if(b=c("[data-back]")){delete S.g[b.dataset.back];return draw()}
+ if(c("[data-bar]")){S.barC=(S.barC+1)%BARS.length;return draw()}
+ if(b=c("[data-c]")){touched(b.dataset.c);const l=["#9ea8bd","#dbe8ff","#ffd199","#8fb59a","#c9a0d8"];S[b.dataset.c]=l[(l.indexOf(S[b.dataset.c])+1)%l.length];return draw()}
+ if(b=c("[data-show]")){const r=S.show[b.dataset.show],i=+b.dataset.i,o=[["","\u2713"],["","in","out"],["","enemy","friend"],["","city","dungeon","raid"]][i];r[i]=o[(o.indexOf(r[i])+1)%o.length];return draw()}
+ if(b=c("[data-rm]")){S.music=S.music.filter(m=>m!==b.dataset.rm);return draw()}
+ if(c("[data-add]")){const n=CAMS.find(m=>!S.music.includes(m));if(n)S.music.push(n);return draw()}
+ if(c("[data-more]")){more=!more;open2=null;return draw()}
+ if(c(".sl"))return;
+ if(b=c("[data-open]")){const id=b.dataset.open;if(b.dataset[2])open2=open2===id?null:id;else open=open===id?null:id;touched(id);draw()}});
+function put(d,v){v=+Math.min(+d.b,Math.max(+d.a,Math.round((v-d.a)/d.st)*d.st+ +d.a)).toFixed(2);if(d.g)S.g[d.s]=v;else{S[d.s]=v;touched(d.s);if(d.s==="top"&&S.linked)S.bottom=v}draw()}
+let drag=null;const slideTo=e=>put(drag.d,+drag.d.a+(drag.d.b-drag.d.a)*(e.clientX-drag.r.left)/drag.r.width);
+const cv=$("cv"),ctx=cv.getContext("2d"),W=560;let H=190;
+function barTo(e){const r=cv.getBoundingClientRect(),y=(e.clientY-r.top)/r.height,low=drag.low;const v=Math.max(0,Math.min(25,Math.round((low?1-y:y)*100)));if(low&&!S.linked)S.bottom=v;else{S.top=v;if(S.linked)S.bottom=v}draw()}
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}
+ else if(e.target===cv&&P==="Letterbox"&&S.shape==="Your own"){const r=cv.getBoundingClientRect();drag={pic:1,low:e.clientY-r.top>r.height/2};barTo(e)}});
+document.addEventListener("pointermove",e=>{if(drag)drag.pic?barTo(e):slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k={...s.dataset};put(k,+s.getAttribute("aria-valuenow")+d*k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+/* the pictures */
+const img={},clamp=v=>Math.min(1,Math.max(0,v)),still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function scene(x,y,w,h){const i=img.LetterboxScene,r=w/h,ir=i.width/i.height;let sw=i.width,sh=i.height,sy=0;if(r>ir){sh=i.width/r;sy=(i.height-sh)*.6}else sw=i.height*r;ctx.drawImage(i,(i.width-sw)/2,sy,sw,sh,x,y,w,h)}
+function wash(color,a,op="source-over"){ctx.save();ctx.globalAlpha=clamp(a);ctx.globalCompositeOperation=op;ctx.fillStyle=color;ctx.fillRect(0,0,W,H);ctx.restore()}
+const tinted={};function black(n){if(tinted[n])return tinted[n];const c=document.createElement("canvas");c.width=img[n].width;c.height=img[n].height;const x=c.getContext("2d");x.drawImage(img[n],0,0);x.globalCompositeOperation="source-in";x.fillStyle="#000";x.fillRect(0,0,c.width,c.height);return tinted[n]=c}
+function tile(n,w,h,dy,a,add){ctx.save();ctx.globalAlpha=clamp(a);if(add)ctx.globalCompositeOperation="lighter";for(let x=0;x<W;x+=w)for(let y=-h+dy%h;y<H;y+=h)ctx.drawImage(img[n],x,y,w,h);ctx.restore()}
+const PIC={
+ Letterbox(t){const w=Math.round(H*16/9),x=(W-w)/2;ctx.fillStyle="#0c0d0f";ctx.fillRect(0,0,W,H);scene(x,0,w,H);
+  let k=S.page.Letterbox?1:0;if(t!=null){const d=S.barT||.6;if(t>2*d+.6)play=null;else k=t<d?1-t/d:t<d+.6?0:(t-d-.6)/d;k=clamp(k);k=k*k*(3-2*k)}
+  if(!k)return;const share=S.shape==="Your own"?null:(1-16/9/parseFloat(S.shape))/2,f=S.motion==="Fade";
+  for(const low of [0,1]){let h=H*(share??(low?S.bottom:S.top)/100)*(f?1:k);if(h<.5)continue;ctx.save();ctx.globalAlpha=S.barA/100*(f?k:1);ctx.fillStyle=BARS[S.barC];ctx.fillRect(x,low?H-h:0,w,h);
+   if(S.soft){const s=S.soft*H/768*1.6,g=ctx.createLinearGradient(0,low?H-h:h,0,low?H-h-s:h+s);g.addColorStop(0,BARS[S.barC]);g.addColorStop(1,BARS[S.barC]+"00");ctx.fillStyle=g;ctx.fillRect(x,low?H-h-s:h,w,s)}
+   if(S.line!=="None"){ctx.fillStyle=S.line==="Gold"?"#ffd100":"#7fc4ff";ctx.fillRect(x,low?H-h-1:h,w,1)}ctx.restore()}},
+ Weather(t){scene(0,0,W,H);if(t!=null&&t>8)play=null;const k=t==null?1:clamp(t/2),run=t==null||still?0:t;if(!S.page.Weather||sky==="Clear")return;
+  if(S.tint)wash({Rain:S.cR,Snow:S.cS,Sandstorm:S.cD}[sky],S.tintS/100*k,"multiply");
+  if(sky==="Snow"&&S.frost){ctx.save();ctx.globalAlpha=S.frostS/100*k;ctx.drawImage(img.Frost,0,0,W,H);ctx.restore()}
+  if(sky==="Rain"&&S.lens){tile("RainDrops",190,190,0,S.lensS/100*k);tile("RainStreaks",90,190,run*12,S.lensS/100*k*.6,true)}
+  if(sky==="Rain"&&S.storm&&t!=null&&!still){const q=(t+1.2)%2.6;if(q<.5)wash("#d9e6ff",S.stormS/100*.7*(1-q/.5),"lighter")}},
+ "Screen Effects"(t){scene(0,0,W,H);if(t!=null&&t>4.5)play=null;const only=t==null?null:["vig","inn","haze"][Math.floor(t/1.5)],on=k=>S.page[P]&&S[k]&&(!only||only===k);
+  if(on("haze")){ctx.save();ctx.globalAlpha=S.hazeS/100;ctx.drawImage(img.Focus,0,0,W,H);ctx.restore()}
+  if(on("inn")){const g=ctx.createLinearGradient(0,H,0,0);g.addColorStop(0,"#ff9a3c");g.addColorStop(1,"#5a2c0c");wash(g,S.innS/100,"lighter")}
+  if(on("vig")){ctx.save();ctx.globalAlpha=S.vigS/100;ctx.drawImage(black("Vignette"),0,0,W,H);ctx.restore()}},
+ Audio(t){ctx.fillStyle="#141518";ctx.fillRect(0,0,W,H);const span=24,head=t==null?null:t*4;if(head>span)play=null;const n=92,x0=24,step=(W-48-20)/n;
+  for(let i=0;i<n;i++){const at=i/n*span,env=clamp(Math.min(at/S.fade,(span-at)/S.fade)),r=.45+.3*Math.sin(i*.9)+.25*Math.sin(i*2.3+1),h=Math.max(2,68*env*Math.abs(r));ctx.fillStyle=!S.page.Audio?"#3a3a3e":head==null||at<=head?"#c99700":"#5a4a1c";ctx.fillRect(x0+i*step,H/2-h/2,3,h)}}};
+function frame(now){if(PIC[P]){ctx.setTransform(2,0,0,2,0,0);PIC[P](play==null?null:(now-play)/1000)}$("pupil").setAttribute("cx",play!=null&&!still?13+3*Math.sin(now/300):13);requestAnimationFrame(frame)}
+const want=decodeURIComponent(location.hash.slice(1));if(PAGES.includes(want))P=want;view("mine");
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>requestAnimationFrame(frame));
+</script></body></html>

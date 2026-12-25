@@ -12,6 +12,7 @@ local ns = dofile("Tools/offline/load.lua")(client, nil, function(wow)
 	function M:SetMaxLetters(n) self._maxLetters = n boxes[#boxes + 1] = self end
 	local setText = M.SetText
 	function M:SetText(text)
+		if self._kind == "EditBox" then self._whole = text end
 		if self._kind == "EditBox" and self._maxLetters and self._maxLetters > 0 and type(text) == "string" then
 			text = text:sub(1, self._maxLetters)
 		end
@@ -32,21 +33,21 @@ local function Check(ok, text)
 end
 
 if ns.MakeLazyPages then ns.MakeLazyPages("boxwords test") end
-local found
+-- (Letterbox Style's How long is a slider since 2026-12-26: every number box, whichever they are.)
+local read, words = 0, 0
 for _, box in ipairs(boxes) do
-	if rawget(box, "settingKey") == "letterboxTime" then found = box end
+	if rawget(box, "settingKey") and box.Refresh then
+		box:Refresh()
+		local text, whole = box:GetText(), rawget(box, "_whole")
+		if type(whole) == "string" and whole ~= "" then
+			read = read + 1
+			if whole:find("%a%a") then words = words + 1 end
+			if text ~= whole or (box._w or 0) < 7 * #whole then
+				Check(false, ("%s: %q cut from %q, box %s wide"):format(tostring(box.settingKey), tostring(text), whole, tostring(box._w)))
+			end
+		end
+	end
 end
-Check(found ~= nil, "Letterbox Style's How long box is built")
-if found then
-	ns.GetDB().letterboxTime = 0
-	if found.Refresh then found:Refresh() end
-	local text = found:GetText()
-	Check(text == ns.L["With the UI"], "at 0 it reads the whole words (" .. tostring(text) .. ")")
-	Check((found._w or 0) >= 7 * #ns.L["With the UI"] + 14,
-		"its box is wide enough for them (" .. tostring(found._w) .. ")")
-	ns.GetDB().letterboxTime = 1.5
-	if found.Refresh then found:Refresh() end
-	Check(found:GetText() == "1.5 s", "at 1.5 s saved it reads 1.5 s (" .. tostring(found:GetText()) .. ")")
-end
+Check(read > 20, ("every number box reads whole (%d, %d of them words)"):format(read, words))
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 os.exit(failed == 0 and 0 or 1)

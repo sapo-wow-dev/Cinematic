@@ -57,12 +57,12 @@ local PARTS = {
 		-- (Nor the Atmosphere effects' looks: kept with Atmosphere loaded, each a
 		-- tab on its effect's page, 2026-12-06. Fix card
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
-		staysWithAtmosphere = { "Letterbox Style", "Weather Style" },
+		staysWithAtmosphere = { "Letterbox", "Weather" }, -- (their looks on their own pages since 2026-12-26)
 		frames = { "CinematicSelfText" }, switch = "styleGeneral", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks",
 		recheck = "no Style line with Style left out, the Visions' looks in the Visions hub, the Atmosphere effects' looks in the Atmosphere hub, 2026-12-06" },
 	{ part = "atmosphere", label = "Atmosphere", general = "Effects",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "letterboxOnDiscover", why = "atmosphere", row = "atmosphere:loaded",
-		pages = { "Tint", "Letterbox", "Weather", "Screen Effects", "Graphics+", "Audio", "Tint Style", "Letterbox Style", "Weather Style" },
+		pages = { "Tint", "Letterbox", "Weather", "Screen Effects", "Graphics+", "Audio", "Tint Style" },
 		frames = { "CinematicTint", "CinematicLetterbox", "CinematicFocus" }, switch = "visualEffects", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
 	-- (Quality of Life, 2026-12-05: its helpers, keyboard map, chat copy and
 	-- the wheels. Left out, its whole hub goes, General page too

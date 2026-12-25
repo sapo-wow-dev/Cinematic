@@ -22,9 +22,10 @@ end
 local function RunClient(client)
 	print("== " .. client)
 	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
-	-- (Letterbox Style's body is made on first open, Options.lua's lazyPages; the
+	-- (The Letterbox page's body is made on first open, Options.lua's lazyPages; the
 	-- stand-in's OpenOptions shows no page: made now, as at login before.)
-	if ns.MakeLazyPages then ns.MakeLazyPages("worldview test", { { canvas = ns.SettingsPageCanvas("Letterbox Style") } }) end
+	if ns.MakeLazyPages then ns.MakeLazyPages("worldview test", { { canvas = ns.SettingsPageCanvas("Letterbox") } }) end
+	ns.db.letterboxPage = true
 	local now = 100
 	local timers, tickers, updaters = {}, {}, {}
 	GetTime = function() return now end

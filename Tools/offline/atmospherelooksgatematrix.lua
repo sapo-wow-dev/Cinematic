@@ -99,5 +99,11 @@ Matrix.Run({
 		{ "", "look=default page=grey" },
 		{ "style=loaded atmosphere=loaded styleGeneral=on look=on", "look=saved page=on" },
 		{ "style=out atmosphere=loaded look=on effects=on", "look=saved page=on" },
+		-- (The letterbox's and weather's are on their own pages since 2026-12-26, the user's pick: Enable Style no
+		-- longer holds them, the Atmosphere hub's master does, Style loaded or not.)
+		{ "effect=letterbox style=loaded", "look=default page=grey" },
+		{ "effect=letterbox style=loaded atmosphere=loaded look=on effects=on", "look=saved page=on" },
+		{ "effect=weather style=loaded", "look=default page=grey" },
+		{ "effect=weather style=loaded atmosphere=loaded look=on effects=on", "look=saved page=on" },
 	},
 })

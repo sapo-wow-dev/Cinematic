@@ -19,8 +19,8 @@
 --               switch off with the bars up: eased out to the whole screen;
 --               on again: eased in; bars out: whole screen
 --   9 apart     top and bottom bars apart (3% / 9%, unlinked): each bar
---               and the world in by its own; the Letterbox Style page's
---               Top bar, link, Bottom bar shown clear; the link clicked:
+--               and the world in by its own; the Letterbox page's Height,
+--               Same top and bottom, Bottom bar shown clear; that switch clicked:
 --               even again; clicked again: the bottom keeps its height
 --  10 fight     (you: start a fight, then end it) the world between the
 --               bars through it, the bars held (out for fights by default,
@@ -321,7 +321,7 @@ ns.TestKit.Define({
 			State(r, "bars out")
 			r:Verdict(IsFull(), "bars out: the world on the whole screen")
 		end },
-		{ key = "apart", proven = "run q6656: 3%/9% apart, world in by each, page's link on/off; 11 pass", title = "top and bottom bars apart (the Letterbox Style page's link)", run = function(r)
+		{ key = "apart", proven = "run q6656: 3%/9% apart, world in by each, page's link on/off; 11 pass", recheck = "the one Letterbox page's Height, 2026-12-26", title = "top and bottom bars apart (the Letterbox page's Same top and bottom)", run = function(r)
 			if not (ns.LetterboxWorldBack and ns.letterbox and Cinematic_ToggleLetterbox) then
 				r:Skip("Atmosphere left out (Modules.lua): no letterbox to test")
 				return
@@ -370,28 +370,35 @@ ns.TestKit.Define({
 			r:Verdict(math.abs(ns.NotchGap() - gapBefore) < 0.5,
 				("notch gap unchanged: %.1f vs %.1f"):format(ns.NotchGap(), gapBefore))
 			r:Shot("unlinked: a thin top bar, a tall bottom bar, the world between")
-			-- The page as shown: Top bar, the link, Bottom bar.
-			local ok, err = pcall(ns.OpenOptions, "Letterbox Style")
+			-- The page as shown: Height opened: its slider, Same top and bottom, Bottom bar. (One page since 2026-12-26.)
+			if ns.MakeLazyPages then ns.MakeLazyPages("worldview test", { { canvas = ns.SettingsPageCanvas("Letterbox") } }) end
+			local ok, err = pcall(ns.OpenOptions, "Letterbox")
 			r:Sleep(1)
-			r:Verdict(ok, "Letterbox Style opened" .. (ok and "" or (": " .. tostring(err))))
-			local c = ns.letterboxSizeControls
+			r:Verdict(ok, "Letterbox opened" .. (ok and "" or (": " .. tostring(err))))
+			local P = ns.cardPages and ns.cardPages.Letterbox
 			local panel = _G.SettingsPanel or UIParent
+			local c = P and { top = P.controls.letterboxSize, link = P.controls.letterboxLinked, bottom = P.controls.letterboxSizeBottom }
 			if not (c and c.top and c.bottom and c.link) then
-				r:Verdict(false, "the page's Top bar, link and Bottom bar built")
+				r:Verdict(false, "the page's Height, Same top and bottom and Bottom bar built")
 				return
 			end
+			for _, row in ipairs(P.cards[1].lines) do if row.slider == c.top then P.Open(row, true) end end
+			r:Sleep(0.3)
 			local function Page(label)
-				local clear = 0
+				local clear, want = 0, 0
 				for name, control in pairs(c) do
-					-- (Offline: no real layout to judge, shown is all.)
-					local hits = not control:IsVisible() and { "not shown" }
-						or ns.noRealLayout and {} or r:Overlaps(control, panel)
-					if #hits == 0 then clear = clear + 1 else r:Log(("%s: %s"):format(name, table.concat(hits, ", "))) end
+					if name ~= "bottom" or ns.db.letterboxLinked == false then -- (linked: no bottom of its own)
+						want = want + 1
+						-- (Offline: no real layout to judge, shown is all.)
+						local hits = not control:IsVisible() and { "not shown" }
+							or ns.noRealLayout and {} or r:Overlaps(control, panel)
+						if #hits == 0 then clear = clear + 1 else r:Log(("%s: %s"):format(name, table.concat(hits, ", "))) end
+					end
 				end
-				r:Verdict(clear == 3, ("%s: Top bar, link, Bottom bar shown, nothing over them (%d of 3)"):format(label, clear))
-				local top, bottom = ns.LetterboxSizeShown()
-				r:Log(("%s: boxes %q / %q (values %s / %s)"):format(label, tostring(c.top:GetText()),
-					tostring(c.bottom:GetText()), tostring(top), tostring(bottom)))
+				r:Verdict(clear == want, ("%s: its size controls shown, nothing over them (%d of %d)"):format(label, clear, want))
+				local top, bottom = ns.db.letterboxSize, ns.db.letterboxLinked ~= false and ns.db.letterboxSize or ns.db.letterboxSizeBottom
+				r:Log(("%s: sliders %s / %s (values %s / %s)"):format(label, tostring(c.top:GetValue()),
+					tostring(c.bottom:GetValue()), tostring(top), tostring(bottom)))
 				return top, bottom
 			end
 			local top, bottom = Page("unlinked")

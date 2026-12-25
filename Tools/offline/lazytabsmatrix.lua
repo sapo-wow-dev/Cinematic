@@ -57,7 +57,7 @@ end
 local PAGES = {
 	plates = { name = "Nameplates", page = "handlePlates", tab = "tabOn:Nameplates:Enemy",
 		key = "plateOwnPartsEnemies" },
-	gfx = { name = "Graphics+", page = "graphicsPlus", tab = "tabOn:Graphics+/tab:2", key = "graphicsPlusSkyOn" },
+	-- (Graphics Boost's went 2026-12-26: one page, no tabs. lazytabs.lua has its page's flip.)
 	chat = { name = "Chat", page = "handleChat", tab = "tabOn:Chat/page:5", key = "updateNotice" },
 }
 local function Waiting(name)
@@ -87,7 +87,7 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "made", { "no", "yes" } }, -- (first: a page once made stays made)
-		{ "page", { "plates", "gfx", "chat" } },
+		{ "page", { "plates", "chat" } },
 		{ "pageSwitch", { "on", "off" } },
 		{ "tab", { "on", "off" } },
 		{ "how", { "saved", "flipped" } },
@@ -117,8 +117,6 @@ Matrix.Run({
 		{ "", "off" },
 		{ "page=plates pageSwitch=on tab=on", "on" },
 		{ "page=chat pageSwitch=on tab=on", "on" },
-		{ "page=gfx", "game" },
-		{ "page=gfx pageSwitch=on tab=on", "ours" },
 		-- (No page made: no tab to right-click.)
 		{ "made=no how=flipped", "n/a" },
 	},

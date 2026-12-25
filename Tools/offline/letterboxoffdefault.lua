@@ -26,12 +26,14 @@ end
 
 local db = ns.db
 ns.SwitchProfileLayout = function() end -- (the stand-in has no Edit Mode)
-Check("the default is Off", ns.DEFAULTS[K] == false)
+-- (Since 2026-12-26 by the page's own switch, letterboxPage, so the page says so; the row's switch starts ready.)
+local PAGE = "letterboxPage"
+Check("the default is Off", ns.DEFAULTS[PAGE] == false and ns.DEFAULTS[K] == true)
 Check("not taken for a new install", ns.newInstall ~= true)
-Check("player from before: live settings stay on", db[K] == true, tostring(db[K]))
+Check("player from before: live settings stay on", db[K] == true and db[PAGE] == true, tostring(db[K]))
 Check("...a saved copy that left it out: on", db.profiles.Mine[K] == true)
 Check("...in a wrapped copy", db.profiles.Wrapped.settings[K] == true)
-Check("...one saved Off keeps it", db.profiles.Theirs[K] == false)
+Check("...one saved Off keeps it", db.profiles.Theirs[PAGE] == false)
 Check("...in a reset point", db.profileResetPoints.Balanced[K] == true)
 Check("...in a backup", db.profileBackups.Mine[1].settings[K] == true)
 Check("...in a deleted profile's backup", db.deletedProfiles[1].backups[1].settings[K] == true)
@@ -50,8 +52,8 @@ Check("the Show in row starts shown (quiet places)", ns.LIST_DEFAULTS.quietShow[
 	tostring(ns.LIST_DEFAULTS.quietShow["effect:letterbox"]))
 Check("...Cinema's row is Always as before", ns.ProfileBase("Cinema").letterboxAlways == true,
 	tostring(ns.ProfileBase("Cinema").letterboxAlways))
-Check("...and its switch reads the new default, Off", ns.ProfileBase("Cinema").letterbox == false,
-	tostring(ns.ProfileBase("Cinema").letterbox))
+Check("...and its switch reads the new default, Off", ns.ProfileBase("Cinema")[PAGE] == false,
+	tostring(ns.ProfileBase("Cinema")[PAGE]))
 Check("...Subtle's too (a module turns bars on)", ns.ProfileBase("Subtle").letterbox ~= nil)
 
 -- A built-in whose modules turn it off had it off by its base: left alone.
@@ -66,11 +68,25 @@ ns.LetterboxOnKeep({ liveProfile = "Cinema", profile = "Cinema", profiles = { Ci
 Check("a profile whose base had it off: untouched", settings[K] == nil)
 ns.RawProfileBase = raw
 
+-- Saved copies of built-ins with every page off had the Letterbox page off: still off, with no key of its own; one
+-- with it on and the bars' row off (Balanced) keeps its key (Migrations.lua effectPagesV1).
+CinematicDB = { profile = "Balanced", liveProfile = "Balanced", letterboxOffV1 = true, letterbox = false,
+	profiles = { ["Blank Slate"] = { combatFadeDelay = 3 }, ["Auto-Hide UI"] = { combatFadeDelay = 3 }, Balanced = { combatFadeDelay = 3 } } }
+local old = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+old.SwitchProfileLayout = ns.SwitchProfileLayout
+for _, name in ipairs({ "Blank Slate", "Auto-Hide UI" }) do
+	local copy = old.db.profiles[name]
+	Check(name .. ": the page was off and stays off, its key too", copy[PAGE] == false and not copy.letterboxKeyAlone,
+		("page %s, key alone %s"):format(tostring(copy[PAGE]), tostring(copy.letterboxKeyAlone)))
+end
+Check("Balanced: no bars, its key still works", old.db.profiles.Balanced[PAGE] == false and old.db.profiles.Balanced.letterboxKeyAlone == true)
+Check("the defaults are back after it", old.DEFAULTS[PAGE] == false and old.DEFAULTS[K] == true)
+
 -- A new install: nothing saved, Off, left alone.
 CinematicDB = nil
 local fresh = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 Check("a new install is taken as one", fresh.newInstall == true)
-Check("...reads Off", fresh.db[K] == false, tostring(fresh.db[K]))
+Check("...reads Off", fresh.db[PAGE] == false, tostring(fresh.db[PAGE]))
 Check("...marked done", fresh.db.letterboxOffV1 == true)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))

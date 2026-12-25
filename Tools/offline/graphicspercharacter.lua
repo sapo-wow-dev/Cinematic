@@ -125,5 +125,24 @@ Check("an old account-wide note: the druid holding ours gets 60 back", Plate("dr
 Login("mage")
 Check("an old account-wide note: the mage, never written, keeps its own", Plate("mage") == "41", Plate("mage"))
 
+-- The game's own at, past or under the slider's most: exactly that back, every setting and what's written alongside
+-- it (old: at the most it was taken for a leftover, retail's grass density 256 came back as 48, 2026-12-25).
+Start()
+for _, setting in ipairs(ns.GRAPHICS_PLUS) do
+	for _, own in ipairs({ setting.max, setting.max * 2, setting.min }) do
+		local all = { setting.cvar, unpack(setting.also or {}) }
+		for _, cvar in ipairs(all) do SetCVar(cvar, tostring(own)) end
+		db[setting.key], db[setting.key .. "On"] = own == setting.min and setting.max or setting.min, true
+		ns.ApplyGraphicsPlus()
+		local wrote = tonumber(GetCVar(setting.cvar)) == db[setting.key]
+		ns.ApplyGraphicsPlus() -- (a login or a menu change while it's ours)
+		db[setting.key .. "On"] = false
+		ns.ApplyGraphicsPlus()
+		local back = true
+		for _, cvar in ipairs(all) do back = back and GetCVar(cvar) == tostring(own) end
+		Check(("%s: the game's own %s back exactly"):format(setting.cvar, tostring(own)), wrote and back, GetCVar(setting.cvar))
+	end
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

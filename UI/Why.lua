@@ -563,9 +563,9 @@ end
 -- found by name when Inspect looks (path: a global, then fields), with the
 -- card's title, page and reasons (looked up then, for the language).
 local NAMED = {
-	{ { "CinematicLetterbox", "top" }, "Letterbox", "Letterbox Style",
+	{ { "CinematicLetterbox", "top" }, "Letterbox", "Letterbox",
 		"The letterbox: black bars at the top and bottom of the screen while CineMode is on" },
-	{ { "CinematicLetterbox", "bottom" }, "Letterbox", "Letterbox Style",
+	{ { "CinematicLetterbox", "bottom" }, "Letterbox", "Letterbox",
 		"The letterbox: black bars at the top and bottom of the screen while CineMode is on" },
 	{ { "CinematicMinimapButton" }, "Minimap button", "Cinematic",
 		"Cinematic's minimap button: click it for its menu. Show minimap button turns it off" },

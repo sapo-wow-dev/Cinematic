@@ -2,7 +2,7 @@
 -- the world. Pictures of each look (a gray scale graded as the world
 -- would be), your own tints, one Strength slider, the day cycle as a bar
 -- and the place you're standing in. (The tint itself: Tint.lua. Where and
--- when it shows: the Tint tab, LetterboxStyle.lua.)
+-- when it shows: its Show in row, UI/CardKit.lua's.)
 local _, ns = ...
 ns.Module("atmosphere", function() -- (an Atmosphere effect's look: with Atmosphere loaded, Style or not. Fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md)
 local L = ns.L
@@ -993,7 +993,12 @@ function ns.CreateTintStylePanel(kit, which)
 	local showOpen = false
 	local showHead = Heading(kit, showIn, L["Show in"])
 	if which ~= "look" then
-		ns.EffectShowRows(showIn, showHead, "tint")
+		ns.ShowTable(showIn, showHead, { opts = { quiet = true, cam = true, anyFight = true }, underHeader = true,
+			ns.EffectShowRow("tint", L["Tint"], -- (UI/CardKit.lua)
+				L["Shows the whole time in CineMode, including fights and the Calm Timer after them."], function()
+					ns.letterboxDirty = true
+					if ns.RefreshTint then ns.RefreshTint() end
+				end) }, L["Tint"])
 	end
 
 	-- ── The top row (Time of day and Zones): Strength on the left, the Show in pill on the right ──

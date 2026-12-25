@@ -32,7 +32,7 @@ end)
 local db = ns.db
 ns.RunMigrations()
 db.enabled, db.visions, db.cards = true, true, true
-db.styleGeneral, db.letterbox, db.cardNotchClear = true, true, true
+db.styleGeneral, db.visualEffects, db.letterboxPage, db.letterbox, db.cardNotchClear = true, true, true, true, true
 ns.lastCinematic = true -- (the letterbox up: else a card has a bar of its own, in no row)
 local BAR = 36
 local barUp = true

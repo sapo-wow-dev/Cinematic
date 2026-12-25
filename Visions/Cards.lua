@@ -710,7 +710,9 @@ local function SpotOf(id, card, look)
 	look = look or card.look or ns.CardLook(id)
 	local place = look.combatPlace
 	if (place ~= "top" and place ~= "bottom") or card.picture or look.combatStyle == "banner" then return "main" end
-	if not (ns.db.letterbox and ns.lastCinematic and ns.LetterboxHeight) then return "main" end
+	if not (ns.db.letterbox and ns.PageSetting("letterboxPage") and ns.lastCinematic and ns.LetterboxHeight) then
+		return "main"
+	end
 	local w, h = ns.CoverSize()
 	if select(place == "top" and 1 or 2, ns.LetterboxHeight(ns.LetterboxLook(), w, h)) < 1 then return "main" end
 	local align = look.combatAlign

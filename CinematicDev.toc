@@ -40,6 +40,7 @@ PerfMode.lua
 Migrations.lua
 Skin.lua
 UI\GridRows.lua
+UI\CardKit.lua
 UI\RowPeek.lua
 UI\FrameScan.lua
 UI\RuleCatalog.lua
@@ -227,7 +228,7 @@ Style\StyleThemes.lua
 Style\StyleDemos.lua
 Plates\PlateThemes.lua
 Plates\NameThemes.lua
-Style\LetterboxStyle.lua
+Atmosphere\VisualsPages.lua
 Style\TintStyle.lua
 Style\QuestItemStyle.lua
 Style\RollStyle.lua
@@ -526,6 +527,7 @@ Dev\PersonalStylePageTest.lua
 Dev\TooltipStylePageTest.lua
 Dev\MinimapStylePageTest.lua
 Dev\ActionBarStylePageTest.lua
+Dev\VisualsPagesTest.lua
 Dev\ShotRateTest.lua
 Dev\MenuBackingTest.lua
 Dev\NameReshowTest.lua

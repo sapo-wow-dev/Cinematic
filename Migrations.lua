@@ -9409,6 +9409,91 @@ STEPS[#STEPS + 1] = function()
 	ns.db.farNamesTwoThirdsV1 = true
 end
 
+-- The Letterbox, Weather and Graphics Boost pages are one page each since 2026-12-26 (Atmosphere/VisualsPages.lua),
+-- with no Style tabs: what each player sees stays as it was.
+-- 1. The Style tab off, or Enable Style: they saw the plain look. Its settings go to the defaults, its switch on: from
+--    then on the look is the page's. (Style left out: Enable Style already didn't count.)
+-- 2. The Letterbox page on with its row's hidden switch off: no bars. The page off, the row's switch on. (Left as it
+--    is with bars for new places, or Chat Cam's Ultra immersive: they need the page on.) Both written: the
+--    defaults swapped (page on and row off before, Core.lua).
+-- 3. A Graphics Boost tab off: its settings unticked. The tab's per profile, the settings the computer's: only
+--    the live profile's counts.
+-- Live settings, saved profiles, reset points, backups, deleted profiles' backups, older shared codes. Once.
+-- Cost: once ever, a base per saved profile and reset point. (Tools/offline/effectpagesmatrix.lua.)
+local EFFECT_PAGES_OLD = { letterboxPage = true, letterbox = false }
+local LETTERBOX_LOOK = { "letterboxSizeBy", "letterboxAspect", "letterboxSize", "letterboxSizeBottom", "letterboxLinked",
+	"letterboxColor", "letterboxR", "letterboxG", "letterboxB", "letterboxAlpha", "letterboxEdge", "letterboxFeather",
+	"letterboxLine", "letterboxLineR", "letterboxLineG", "letterboxLineB", "letterboxMotion", "letterboxTime" }
+local WEATHER_LOOK = { "weatherBlendTime" }
+for _, kind in ipairs({ "Rain", "Snow", "Sandstorm" }) do
+	for _, part in ipairs({ "R", "G", "B" }) do WEATHER_LOOK[#WEATHER_LOOK + 1] = "weather" .. kind .. part end
+end
+function ns.EffectPagesForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Live(key)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = EFFECT_PAGES_OLD[key] end
+		if value == nil then value = ns.DEFAULTS[key] end
+		return value
+	end
+	local styleOff = ns.ModuleLoaded("style") and Live("styleGeneral") == false
+	for switch, look in pairs({ letterboxStyle = LETTERBOX_LOOK, weatherStyle = WEATHER_LOOK }) do
+		if styleOff or Live(switch) == false then
+			for _, key in ipairs(look) do
+				if Live(key) ~= ns.DEFAULTS[key] then store[key] = ns.DEFAULTS[key] end
+			end
+			if Live(switch) == false then store[switch] = true end
+		end
+	end
+	local page, row = Live("letterboxPage"), Live("letterbox")
+	if page and not row and not Live("letterboxOnDiscover") and not Live("chatCamImmersive") then
+		page, row = false, true
+		store.letterboxKeyAlone = true -- (the letterbox key brought bars in with just the page on: still does)
+	end
+	store.letterboxPage, store.letterbox = page and true or false, row and true or false
+end
+local GRAPHICS_TAB = { ["Ground clutter"] = 1, ["Land and buildings"] = 1, ["Objects and creatures"] = 1, ["Shadows"] = 1,
+	["Sky and weather"] = 2, ["Water"] = 2, ["Effects"] = 3, ["HDR"] = 4, ["Camera and nameplates"] = 5 }
+function ns.EffectPagesForOld(db)
+	local Convert = ns.EffectPagesForImport
+	-- (The old defaults in place while it's worked out: a built-in's "every page off" passes over a page that's
+	-- off by default, so Blank Slate and Auto-Hide UI read as having had the Letterbox page on.)
+	local function Base(name)
+		local defaults, now = ns.DEFAULTS, {}
+		for key, value in pairs(EFFECT_PAGES_OLD) do now[key], defaults[key] = defaults[key], value end
+		local ok, base = pcall(ns.RawProfileBase, name)
+		for key, value in pairs(now) do defaults[key] = value end
+		return ok and type(base) == "table" and base or nil
+	end
+	Convert(db, Base(db.liveProfile or db.profile))
+	for _, setting in ipairs(ns.GRAPHICS_PLUS) do
+		if db["tabOn:Graphics+/tab:" .. (GRAPHICS_TAB[setting.group] or 0)] == false and db[setting.key] ~= nil then
+			db[setting.key .. "On"] = false
+		end
+	end
+	for tab = 1, 5 do db["tabOn:Graphics+/tab:" .. tab] = nil end
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, Base(name))
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Convert(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.effectPagesV1 then return end
+	if not ns.newInstall then ns.EffectPagesForOld(ns.db) end
+	ns.db.effectPagesV1 = true
+end
+
 -- Unit Frames' Style is one page since 2026-12-26 (Tools/unit-frames-one-page-plan.md): a unit frame's or a
 -- cast bar's own look is only what was changed on it, the rest goes by All frames' or All cast bars'. Before,
 -- it was a whole copy of Default's, filled in for everyone. So: with a look of its own (its gate on), what's

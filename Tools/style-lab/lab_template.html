@@ -285,7 +285,9 @@ function paintItems(g, items, dpr, shot) {
 			const r = item.maskRect || [item.x, item.y, item.w, item.h];
 			og.globalCompositeOperation = "destination-in";
 			og.drawImage(images[item.mask], r[0], r[1], r[2], r[3]);
+			if (item.blend === "ADD") g.globalCompositeOperation = "lighter"; // (a glow adds, cut to a shape or not)
 			g.drawImage(layer, 0, 0, shot.w, shot.h);
+			g.globalCompositeOperation = "source-over";
 			continue;
 		}
 		g.save();

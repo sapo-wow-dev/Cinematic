@@ -524,7 +524,7 @@ local GALLERY = {
 		{ "Roll Style", "Roll Vision" }, { "Emote Vision Style", "Emote Vision" }, { "Card Vision", "Card Vision" },
 	} },
 	{ "Atmosphere", {
-		{ "Letterbox Style", "Letterbox" }, { "Weather Style", "Weather" }, -- (the Tint's look is the Color tint page, no Style page, 2026-12-18)
+		{ "Letterbox", "Letterbox" }, { "Weather", "Weather" }, -- (the Tint's look is the Color tint page, no Style page, 2026-12-18)
 	} },
 }
 -- The gallery's cards (ns.MakeCardList, opts its), made once as the Pages tab is

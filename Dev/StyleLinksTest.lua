@@ -8,8 +8,8 @@
 --               page is the one on screen. A shot each. Unit Frames' three:
 --               another HUD sub-tab picked first, then landed at their own
 --               (Your Cast Bar at Cast bar), a shot of where.
---   2 offcard   Letterbox Style with its switch off: the gear still shown
---               over the off card, and still opens Letterbox
+--   2 offcard   Bubble Style with its switch off: the gear still shown
+--               over the off card, and still opens Chat Bubbles
 --   3 forward   each settings page: its palette (ns.StyleIcon) shown,
 --               clicked, its Style page on screen
 --   openprobe   (before none) a page on another line opened 3 ways, the
@@ -32,7 +32,6 @@ local BACK = {
 	{ "Bubble Style", "Chat bubbles" }, { "Tooltip Style", "Tooltips" },
 	{ "Nameplate Style", "Nameplates" },
 	{ "Name Style", "Nameplate Names" },
-	{ "Letterbox Style", "Letterbox" }, { "Weather Style", "Weather" },
 	{ "Vitals Style", "Vitals Vision" }, { "Roll Style", "Roll Vision" },
 	{ "Quest Talk Style", "Quest Vision" }, { "Quest Item Style", "Quest Vision" },
 	{ "Damage Vision Look", "Damage Vision" }, { "Emote Vision Style", "Emote Vision" },
@@ -40,7 +39,6 @@ local BACK = {
 }
 -- Settings page = its palette's Style page.
 local FORWARD = {
-	{ "Letterbox", "Letterbox Style" }, { "Weather", "Weather Style" },
 	{ "Roll Vision", "Roll Style" }, { "Quest Vision", "Quest Talk Style" },
 	{ "Damage Vision", "Damage Vision Look" }, { "Emote Vision", "Emote Vision Style" },
 	{ "Card Vision", "Card Styles" }, { "Nameplates", "Nameplate Style" },
@@ -163,11 +161,11 @@ ns.TestKit.Define({
 				found, #BACK - left, left))
 		end },
 		{ key = "offcard", title = "a gear over an off card", seconds = 8, run = function(r)
-			local key = ns.PageSwitchKey and ns.PageSwitchKey("Letterbox Style")
-			if not key then return r:Skip("Letterbox Style has no switch") end
+			local key = ns.PageSwitchKey and ns.PageSwitchKey("Bubble Style")
+			if not key then return r:Skip("Bubble Style has no switch") end
 			r:Set(key, false)
-			local icon = Walk(r, "Letterbox Style", "settings", "Letterbox", true)
-			r:Verdict(icon ~= nil, "Letterbox Style off: its tab back still there, and it opens Letterbox")
+			local icon = Walk(r, "Bubble Style", "settings", "Chat bubbles", true)
+			r:Verdict(icon ~= nil, "Bubble Style off: its tab back still there, and it opens Chat Bubbles")
 		end },
 		{ key = "forward", title = "each settings page's palette", seconds = 30, run = function(r)
 			local found, left = 0, 0
@@ -313,8 +311,8 @@ ns.TestKit.Define({
 				end
 				last = now
 			end
-			for _, each in ipairs({ { "Unit Style", "HUD:units" }, { "Letterbox Style", "Letterbox" },
-					{ "Letterbox", "Letterbox Style" }, { "Bubble Style", "Chat bubbles" } }) do
+			for _, each in ipairs({ { "Unit Style", "HUD:units" }, { "Tooltip Style", "Tooltips" },
+					{ "Tooltips", "Tooltip Style" }, { "Bubble Style", "Chat bubbles" } }) do
 				ns.OpenOptions(each[1])
 				r:Sleep(0.6)
 				Note(each[1] .. " opened")

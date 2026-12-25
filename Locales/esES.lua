@@ -12538,3 +12538,7 @@ L["Names have a new Style page: click a name to change it, and pick Game or Cine
 -- What's new: Nameplates by distance (Changelog.lua, 2026-12-25)
 L["Nameplates by distance"] = "Placas de nombre por distancia"
 L["Pick how close you need to be before friendly players' and NPCs' nameplates show in CineMode, from melee to 30 yards. You can also set how far away nameplates show at all."] = "Elige lo cerca que debes estar para que se muestren en CineMode las placas de nombre de jugadores y PNJ amistosos, desde cuerpo a cuerpo hasta 30 yardas. También puedes elegir hasta qué distancia se muestran las placas de nombre."
+
+-- What's new: Simpler Visuals and Audio pages (Changelog.lua, 2026-12-25)
+L["Simpler Visuals and Audio pages"] = "Páginas de Visuales y Audio más sencillas"
+L["Letterbox, Weather, Screen Effects, Graphics Boost and Audio are now one page each, with the look and the settings together. On Audio, you can pick which cameras start music. What you see stays as it was."] = "Franjas, Clima, Efectos de pantalla, Graphics+ y Audio son ahora una página cada una, con el aspecto y los ajustes juntos. En Audio puedes elegir qué cámaras ponen música. Lo que ves sigue igual que antes."

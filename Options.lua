@@ -477,8 +477,8 @@ local function Stack(anchor, kind, inline)
 		return row
 	end
 	-- Each inline control just right of the longest name. A slider with
-	-- something past its value (control.trailing: its width, a Preview button's
-	-- LetterboxStyle.lua) is made shorter, 100 at least, to keep that on the
+	-- something past its value (control.trailing: its width, a Preview button's)
+	-- is made shorter, 100 at least, to keep that on the
 	-- page: Spanish's Weather page ran Preview past the page's edge, its long
 	-- names pushing the sliders right (the Menu Lab, 2026-12-11). Run as rows
 	-- are added, as a page is made.
@@ -730,8 +730,8 @@ local function Slider(parent, key, label, minV, maxV, step, fmt, scale, onChange
 	end
 	slider.title = title
 	-- The widest its value can read (its words at each step, 200 at most), in
-	-- its value's font: for what goes past it to make room (LetterboxStyle.lua's
-	-- Preview buttons: 58 had room for "100%", Spanish's "Desactivado" ran under
+	-- its value's font: for what goes past it to make room (a
+	-- Preview button: 58 had room for "100%", Spanish's "Desactivado" ran under
 	-- them, the Menu Lab 2026-12-11). Asked once, as a page is made.
 	function slider.WidestValue()
 		local saved, widest = title:GetText(), 0
@@ -2022,6 +2022,16 @@ local function CreateScrollPage(noReset)
 	scroll:SetScript("OnSizeChanged", function(_, width)
 		content:SetWidth(width)
 	end)
+	-- A picture that stays put at the page's top while the rest scrolls under it (UI/CardKit.lua): the
+	-- scroll starts below it, and the wheel over it scrolls the page.
+	function canvas.PinTop(frame, height, x)
+		frame:SetParent(canvas)
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT", canvas, "TOPLEFT", x or 0, -10)
+		scroll:SetPoint("TOPLEFT", 0, -(height + 18))
+		frame:EnableMouseWheel(true)
+		frame:SetScript("OnMouseWheel", function(_, delta) scroll:GetScript("OnMouseWheel")(scroll, delta) end)
+	end
 	-- The mouse wheel glides the page (2026-11-17), WHEEL_STEP a notch (the
 	-- game's own, half the view, took a short page top to bottom in one notch,
 	-- 2026-11-17); notches in a row add up. Moved by anything else meanwhile
@@ -2921,7 +2931,7 @@ local function BuildSearchIndex(pages, opts)
 			local texts = false
 			for _, region in ipairs({ frame:GetRegions() }) do
 				if region:GetObjectType() == "FontString" and not region.searchSkip and region:IsShown() then
-					local text = region:GetText()
+					local text = region.searchLabel or region:GetText() -- (its own name where the page says less: GridRows.lua)
 					local rank = (type(text) == "string" and #text <= 40) and 1 or 3
 					add(text, tip, rank, { top = region, bottom = region, left = region, right = region }, frame, buried)
 					tip, texts = nil, true
@@ -5375,9 +5385,7 @@ do
 			{ "Screen Effects", "Interface\\Icons\\Spell_Shadow_DetectInvisibility", section = "Visuals" },
 			{ "Graphics+", "Interface\\Icons\\INV_Misc_Gem_Pearl_04", label = "Graphics Boost", section = "Visuals" },
 			{ "Audio", "Interface\\Icons\\INV_Misc_Drum_01", section = "Audio" },
-			-- (The effects' looks: a Style tab on each effect's page since 2026-12-11, tabOf it.)
-			{ "Letterbox Style", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", label = "Letterbox", tabOf = "Letterbox" },
-			{ "Weather Style", "Interface\\Icons\\Spell_Frost_IceStorm", label = "Weather", tabOf = "Weather" },
+			-- (The effects' looks: on their own pages, no Style tab since 2026-12-26, Atmosphere/VisualsPages.lua.)
 		} },
 		-- (Every look in one hub, 2026-11-17: General (Enable Style, the theme,
 		-- the recolor), then a band each for the Interface's frames (as the
@@ -9794,7 +9802,13 @@ local function CreateChatCamPanel()
 		L["The camera turns around to find speakers you can't see."]), "check")
 	GreyUnless(search, IfOn)
 	local immersive = stack:Add(Check(content, "chatCamImmersive", L["Ultra immersive"],
-		L["Snaps to speakers, adds a tall letterbox with subtitles and fades the whole UI."]), "check")
+		L["Snaps to speakers, adds a tall letterbox with subtitles and fades the whole UI."], function(value)
+			local db = ns.GetDB()
+			db.chatCamImmersive = value
+			-- (Its bars need the Letterbox page on. Off, as it starts: on for this alone, no bars anywhere else.)
+			if value and not db.letterboxPage then db.letterboxPage, db.letterbox = true, false end
+			ns.letterboxDirty = true
+		end), "check")
 	GreyUnless(immersive, IfOn)
 
 	stack:Header(content, L["Zoom"])
@@ -10189,427 +10203,8 @@ function PageMakers.CreateEffectsPanel()
 	RegisterSubpage(canvas, "Effects", L["Visual Effects"])
 end
 
--- Sub-page: Screen Effects (2026-12-06, out of the hub's General page): the
--- vignette, inn glow and camera haze, their Show in rows and strengths.
--- (Made with Atmosphere loaded only: CreateOptionsPanels.)
-function PageMakers.CreateScreenEffectsPanel()
-	local canvas, content = CreateScrollPage()
-	local title = Label(content, "GameFontNormalLarge", L["Screen Effects"])
-	title:SetPoint("TOPLEFT", 16, -16)
-	local intro = PageIntro(content, title,
-		L["A dark vignette, a warm glow and a soft haze on the screen's edges in CineMode. The rows below set " ..
-		"where and when each shows, the sliders how strong."])
-	-- Its Enable Page (the top line's switch, as the Tint and Weather pages'):
-	-- off, none of the three shows anywhere (Core.lua's EFFECT_PAGE); the
-	-- rows and sliders keep their settings. Its card's dot on General.
-	local switch = PageSwitch(content, "screenEffectsPage", L["Enable Page"],
-		L["When on, the vignette, glow and haze show where their rows say. Turn it off for none of them " ..
-		"anywhere; this page keeps its settings for when you turn it back on."], intro, function()
-			if ns.RefreshTint then ns.RefreshTint() end
-		end)
-
-	-- (Made the first time the page is needed: lazyPages. Not indented a step
-	-- more, as the other pages'.)
-	local function MakeBody()
-	-- Show in: the rows as the Standard Frames page's (GridRows.lua): where
-	-- and when each shows. A row off everywhere switches it off (its own
-	-- switch follows). (The letterbox's, tint's and weather's rows: their own
-	-- pages, LetterboxStyle.lua.)
-	local gridHeader = Stack(switch, "check"):Header(content, L["Show in"])
-	PageIntro(content, gridHeader,
-		L["Pick where and when each effect shows in CineMode."])
-	-- (The Glow's and Haze's rows since 2026-11-23: each slider below sets how
-	-- much, its row where and when, as the vignette's. Their rules to start
-	-- with: in an inn, the camera modes, Core.lua's RULE_DEFAULTS.)
-	local EFFECT_LABELS = { vignette = L["Vignette"], inn = L["Glow"], haze = L["Haze"] }
-	-- (No CineMode column: the effects only show in CineMode, so Always says it all.)
-	local effectRows = { opts = { quiet = true, cam = true, anyFight = true }, underHeader = true }
-	for _, effect in ipairs({ "vignette", "inn", "haze" }) do
-		do
-			local key, alwaysKey = "effect:" .. effect, effect .. "Always"
-			effectRows[#effectRows + 1] = { key = key, label = EFFECT_LABELS[effect], alwaysKey = alwaysKey,
-				alwaysOn = function() return ns.GetDB()[alwaysKey] end,
-				setAlways = function(value) ns.GetDB()[alwaysKey] = value end,
-				alwaysTip = L["Shows all the time in CineMode, fights included."],
-				apply = function()
-					local switch = ns.EFFECT_SWITCHES[effect]
-					if switch then ns.GetDB()[switch] = ns.RowOnAnywhere(key, ns.GetDB()[alwaysKey]) end
-					if ns.RefreshTint then ns.RefreshTint() end
-				end }
-		end
-	end
-	local lastGridRow = ns.ShowTable(content, gridHeader, effectRows, L["Screen Effects"])
-	-- (The Glow's and Haze's switches, their rows': in Show in for Reset page
-	-- and the profile modules, before the next header. effects-in-cameras
-	-- sets depthOfField: ProfileModules.lua.)
-	RecordKey(content, "innGlow")
-	RecordKey(content, "depthOfField")
-	local strongHeader = Header(content, L["How strong"], lastGridRow, -24)
-
-	-- The vignette, inn glow and camera haze: each slider on one line with
-	-- its name, as on Graphics+, the sliders lined up past the longest name
-	-- and each one's value to its right. All the way left is Off. (The
-	-- vignette is switched on and off in the grid's Always column.)
-	local inlineRows = {}
-	local function InlineSlider(anchor, gap, key, label, maxV, step, onChange)
-		local name = Label(content, "GameFontHighlight", label)
-		name:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
-		name.searchSkip = true
-		local slider = Slider(content, key, "", 0, maxV, step, function(value)
-			return value == 0 and L["Off"] or ("%d%%"):format(value)
-		end, 100, onChange)
-		slider:SetWidth(130)
-		slider.title:ClearAllPoints()
-		slider.title:SetPoint("LEFT", slider, "RIGHT", 10, 0)
-		slider.searchLabel = label
-		slider.searchEdges = { top = slider, bottom = slider, left = name, right = slider.title }
-		slider.rowName = name
-		inlineRows[#inlineRows + 1] = slider
-		return slider
-	end
-	-- (Greyed with its name.)
-	local function GreyRow(slider, test)
-		GreyUnless(slider, test)
-		local refresh = slider.Refresh
-		slider.Refresh = function(self)
-			refresh(self)
-			SetLabelFont(self.rowName, test(ns.GetDB()) and "GameFontHighlight" or "GameFontDisable")
-		end
-	end
-
-	-- Previews (2026-11-23): each slider shows its effect over the world as
-	-- it moves, CineMode or not (Tint.lua ns.PreviewEffect; the effects only
-	-- show in CineMode, so with the settings open nothing changed), and a
-	-- Preview button at its row's end shows it for longer, Stop while it runs
-	-- (LetterboxStyle.lua's). Greyed while the row can't show anything.
-	local kit = ns.lowHealthKit
-
-	-- Vignette
-	local vignetteStrength = InlineSlider(strongHeader, 12, "vignetteStrength", L["Vignette strength"], 100, 5,
-		function() ns.RefreshTint() ns.PreviewEffect("vignette") end)
-	Tooltip(vignetteStrength, L["Darkens the edges of the screen."])
-	GreyRow(vignetteStrength, function(db) return db.vignette end)
-	ns.TintPreviewButton(kit, content, vignetteStrength, "vignette", L["Preview"], 80,
-		L["Shows the vignette for a few seconds, in CineMode or not."],
-		function(db) return db.vignette and (db.vignetteStrength or 0) > 0 end)
-
-	-- Glow: how much (its row above says where and when, innGlow; in an inn
-	-- to start with).
-	local innGlowStrength = InlineSlider(vignetteStrength.rowName, 18, "innGlowAmount", L["Glow strength"], 100, 1,
-		function() ns.RefreshTint() ns.PreviewEffect("inn") end)
-	GreyRow(innGlowStrength, function(db) return db.innGlow end)
-	Tooltip(innGlowStrength, L["A warm firelight glow, brightest low on the screen."])
-	ns.TintPreviewButton(kit, content, innGlowStrength, "inn", L["Preview"], 80,
-		L["Shows the glow for a few seconds, in CineMode or not."],
-		function(db) return db.innGlow and (db.innGlowAmount or 0) > 0 end)
-
-	-- (The weather's strength and the view distance in bad weather: the
-	-- Weather icon's page since 2026-11-23, LetterboxStyle.lua.)
-	local lastRow = innGlowStrength
-
-	-- Haze (depth of field): how thick the mist is at the screen's edges, one
-	-- strength everywhere (2026-11-23: the camera pages' own Edge haze gone;
-	-- it was 0-200% of theirs before). Its row above says where and when
-	-- (depthOfField; the camera modes to start with).
-	-- (1% steps, the user 2026-11-23.)
-	local cameraHaze = InlineSlider(lastRow.rowName, 18, "dofScale", L["Haze strength"], 100, 1, function(value)
-		if value > 0 then ns.FocusPreview(value / 100) end
-	end)
-	GreyRow(cameraHaze, function(db) return db.depthOfField end)
-	-- (For /cine debug atmosphere: the sliders, moved as a drag does.)
-	ns.effectSliders = { vignette = vignetteStrength, inn = innGlowStrength, haze = cameraHaze }
-	Tooltip(cameraHaze, L["A light haze around the edges of the screen."])
-	ns.EffectPreviewButton(kit, content, cameraHaze, L["Preview"], 80,
-		L["Shows the haze at this strength for a few seconds, in CineMode or not."],
-		function(db) return db.depthOfField and (db.dofScale or 0) > 0 end,
-		function() return ns.FocusDemoRunning() end,
-		function() ns.FocusDemo(8, ns.GetDB().dofScale or 0) end,
-		function() ns.FocusDemoStop() end).previewFor = "haze"
-
-	local nameWidth = 0
-	for _, slider in ipairs(inlineRows) do
-		nameWidth = math.max(nameWidth, slider.rowName:GetStringWidth())
-	end
-	for _, slider in ipairs(inlineRows) do
-		slider:SetPoint("LEFT", slider.rowName, "LEFT", nameWidth + 20, 0)
-	end
-
-	-- (The "How they look" links to Tint, Letterbox and Weather Style gone
-	-- 2026-12-06: each effect's own page has its Style tab.)
-
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
-	end
-	ns.lazyControlSources[#ns.lazyControlSources + 1] = lazyPages.Add(canvas, "Screen Effects", MakeBody)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Screen Effects")
-end
-
--- (The Tint tab's Style page: TintStyle.lua.)
-
--- Sub-page: Graphics+, the game's graphics settings past its menu's most
--- (Graphics.lua). Each slider only on clients that have its setting.
-function PageMakers.CreateGraphicsPanel()
-	local canvas, content = CreateScrollPage()
-
-	local title = Label(content, "GameFontNormalLarge", L["Graphics Boost"])
-	title:SetPoint("TOPLEFT", 16, -16)
-
-	local subtitle = PageIntro(content, title,
-		L["The game's graphics settings one by one, shared by every profile on this computer."] .. "\n\n" ..
-		L["A slider changes nothing until you move it. Higher (in gold) costs frame rate, lower (in blue) " ..
-		"saves it. Tick and untick a setting to compare it with the game's own. Reset page puts them " ..
-		"all back to the game's settings."] .. "\n\n" ..
-		L["Ground clutter changes show once the ground around you loads again, so move a little or " ..
-		"/reload. Changing the game's Graphics menu doesn't undo these, since they're applied again on " ..
-		"top of its new settings."])
-
-	local function Changed() ns.ApplyGraphicsPlus() end
-	ns.tabSwitchHooks["tabOn:Graphics+/tab:"] = Changed
-	local switch = PageSwitch(content, "graphicsPlus", L["Enable Page"],
-		L["Uses the settings below, or the game's own when turned off."],
-		subtitle, Changed)
-
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: lazyPages, 2026-11-22: 1.4 MB of the login build,
-	-- Tools/lazy-pages-plan.md. Not indented a step more, to keep the change small.)
-	local function MakeBody()
-	-- Folder tabs (ns.PageTabsBelow), each group of settings on one; a tab
-	-- this game version has none of says so.
-	local TABS = {
-		{ L["World"], L["Ground clutter, view distance, detail and shadows."], groups = {
-			["Ground clutter"] = true, ["Land and buildings"] = true, ["Objects and creatures"] = true,
-			["Shadows"] = true } },
-		{ L["Sky and water"], L["Clouds, fog, reflections and ripples."], groups = {
-			["Sky and weather"] = true, ["Water"] = true } },
-		{ L["Effects"], L["Particles, glow, blood and sharpening."], groups = { ["Effects"] = true } },
-		{ L["HDR"], L["HDR output and brightness."], groups = { ["HDR"] = true } },
-		{ L["Camera"], L["Nameplate distance and zoom distance."], groups = { ["Camera and nameplates"] = true } },
-	}
-	local hosts, _, TabsShown = ns.PageTabsBelow(content, switch, TABS, "Graphics+/tab")
-
-	local LABELS = {
-		graphicsPlusClutter = { L["Ground clutter density"], L["How thickly grass, flowers and stones grow " ..
-			"on the ground."] },
-		graphicsPlusClutterDistance = { L["Ground clutter distance"], L["How far away grass and flowers still " ..
-			"show."] },
-		graphicsPlusClutterFade = { L["Ground clutter fade"], L["How far away grass and flowers start thinning out."] },
-		graphicsPlusView = { L["View distance"], L["How far the land is drawn in full; very demanding on frame rate."] },
-		graphicsPlusTerrain = { L["Terrain detail distance"], L["How far away the land keeps its full shape " ..
-			"before it turns low detail."] },
-		graphicsPlusBuildings = { L["Building detail distance"], L["How far away buildings keep their full " ..
-			"detail."] },
-		graphicsPlusObjects = { L["Object detail distance"], L["How far away trees, rocks and other objects keep their full detail."] },
-		graphicsPlusObjectFade = { L["Object fade distance"], L["How far away small objects stay before they fade out."] },
-		graphicsPlusCreatures = { L["Creature detail distance"], L["How far away creatures and characters keep their full detail."] },
-		graphicsPlusPlateDistance = { L["Nameplate distance"], L["How far away nameplates show, in yards."] },
-		graphicsPlusZoomMax = { L["Max zoom distance"], L["How far out you can zoom the camera."] },
-		graphicsPlusShadows = { L["Shadow sharpness"], L["Higher gives sharper shadow edges, lower saves frame rate."] },
-		graphicsPlusHorizon = { L["Horizon distance"], L["How far the flat horizon past the land reaches."] },
-		graphicsPlusSky = { L["Sky detail"], L["How detailed the clouds and sky are."] },
-		graphicsPlusVolumeFog = { L["Volumetric fog"], L["Fog with depth in place of the usual distance fog."] },
-		graphicsPlusReflections = { L["Water reflections"], L["How much of the world water reflects."] },
-		graphicsPlusRipples = { L["Water ripples"], L["How detailed the ripples on water are."] },
-		graphicsPlusParticles = { L["Particle density"], L["How many particles spells and effects show."] },
-		graphicsPlusGlow = { L["Full-screen glow"], L["A soft glow around bright light."] },
-		graphicsPlusDeathGrey = { L["Gray screen on death"], L["The world turns gray while you're dead."] },
-		graphicsPlusViolence = { L["Blood and gore"], L["How much blood shows in fights, from none to the most."] },
-		graphicsPlusSharpen = { L["Always sharpen"], L["Sharpens the picture even at full render scale."] },
-		graphicsPlusHDR = { L["HDR output"], L["Sends HDR to your monitor; Windows HDR must be on and Auto HDR off."] },
-		graphicsPlusHDRPeakMode = { L["Use peak brightness"], L["Sets HDR by your monitor's peak brightness; " ..
-			"turn this or reference brightness on, or the picture goes dark."] },
-		graphicsPlusHDRPeak = { L["Peak brightness"], L["Your monitor's peak brightness, in nits."] },
-		graphicsPlusHDRFactor = { L["HDR strength"], L["How strong HDR is; works with peak brightness only."] },
-		graphicsPlusHDRPaperMode = { L["Use reference brightness"], L["Sets HDR by a reference brightness in " ..
-			"place of peak brightness."] },
-		graphicsPlusHDRPaper = { L["Reference brightness"], L["How bright white looks in HDR, in nits."] },
-	}
-	-- (The groups' names, for the translations: see setting.group in Graphics.lua.)
-	local GROUPS = {
-		["Camera and nameplates"] = L["Camera and nameplates"],
-		["Ground clutter"] = L["Ground clutter"],
-		["Land and buildings"] = L["Land and buildings"],
-		["Objects and creatures"] = L["Objects and creatures"],
-		["Shadows"] = L["Shadows"],
-		["Sky and weather"] = L["Sky and weather"],
-		["Water"] = L["Water"],
-		["Effects"] = L["Effects"],
-		["HDR"] = L["HDR"],
-	}
-	-- Each setting's tick and slider share a row: the sliders lined up past
-	-- the longest label on the page (every tab), each one's value to its
-	-- right. A header over each group (none for a group this game version
-	-- has none of).
-	local rows = {}
-	for tabIndex, tab in ipairs(TABS) do
-		local host = hosts[tabIndex]
-		local top = CreateFrame("Frame", nil, host)
-		top:SetSize(1, 1)
-		top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
-		local stack = Stack(top, "label")
-		local any, group = false, nil
-		for _, setting in ipairs(ns.GRAPHICS_PLUS) do
-			if tab.groups[setting.group] and ns.GraphicsPlusExists(setting.cvar) then
-				any = true
-				if setting.group ~= group then
-					group = setting.group
-					stack:Header(host, GROUPS[group])
-				end
-				local text = LABELS[setting.key]
-				local tip = text[2]
-				-- (The game's name for the setting beside it, in grey, as typed after /console.)
-				local names = setting.cvar
-				for _, cvar in ipairs(setting.also or {}) do
-					names = names .. ", " .. cvar
-				end
-				local check = stack:Add(Check(host, setting.key .. "On", text[1] .. " |cff9d9d9d(" .. names .. ")|r",
-					tip, function(value)
-					ns.GetDB()[setting.key .. "On"] = value
-					Changed()
-					Refresh() -- grey out / enable its slider
-				end), "check")
-				-- Unmoved (nil), the slider shows the game's own value and changes
-				-- nothing. A setting with a few values (shadows) slides over their
-				-- places in the list.
-				local values = setting.values
-				local function Own()
-					return tonumber(ns.GraphicsPlusOwn(setting)) or setting.menu
-				end
-				local function Place(value)
-					local best = 1
-					for i, v in ipairs(values) do
-						if math.abs(v - value) < math.abs(values[best] - value) then best = i end
-					end
-					return best
-				end
-				local access = {
-					get = function()
-						local value = ns.GetDB()[setting.key] or Own()
-						return values and Place(value) or value
-					end,
-					set = function(value) ns.GetDB()[setting.key] = values and values[value] or value end,
-				}
-				local slider
-				slider = Slider(host, access, "", values and 1 or setting.min,
-					values and #values or setting.max, values and 1 or setting.step,
-					function(position)
-						local value = values and values[position] or position
-						local own = Own()
-						if setting.onOff then
-							local function Name(v) return v == 1 and L["On"] or L["Off"] end
-							if ns.GetDB()[setting.key] == nil then
-								return "|cffffffff" .. Name(value) .. "|r  |cff9d9d9d" .. L["(game's own)"]
-							end
-							return Name(value) .. "|r  |cff9d9d9d" .. L["(game: %s)"]:format(Name(own))
-						end
-						local num = setting.decimals and ("%." .. setting.decimals .. "f") or "%d"
-						if not setting.decimals then own = own + 0.5 end -- (%d rounds down)
-						if ns.GetDB()[setting.key] == nil then
-							return ("|cffffffff" .. num .. "|r  |cff9d9d9d"):format(value) .. L["(game's own)"]
-						end
-						-- (Lower than the game's own in blue: it saves frame rate.)
-						return ((value < Own() and "|cff4fb3ff" or "") .. num .. "|r"):format(value) .. "  |cff9d9d9d" ..
-							L["(game: %s)"]:format(num:format(own)) -- (short: longer ran off the page)
-					end, nil, function()
-						Changed()
-						slider:Refresh() -- (its label: moved now, and against the game's own)
-					end)
-				slider:SetWidth(110) -- (130 before the tabs' box, 2026-12-16: the values ran past it)
-				slider.title:ClearAllPoints()
-				slider.title:SetPoint("LEFT", slider, "RIGHT", 10, 0)
-				rows[#rows + 1] = { check = check, slider = slider }
-				RecordKey(content, setting.key) -- (for Reset page: back to unmoved)
-				Tooltip(slider, tip)
-				GreyUnless(slider, function(db) return db[setting.key .. "On"] end)
-			end
-		end
-		if not any then
-			stack:Note(host, L["This game version has none of these settings."], 420)
-		end
-	end
-	local labelWidth = 0
-	for _, row in ipairs(rows) do
-		local label = row.check.Text or row.check.text
-		labelWidth = math.max(labelWidth, label and label:GetStringWidth() or 0)
-	end
-	for _, row in ipairs(rows) do
-		row.slider:SetPoint("LEFT", row.check, "LEFT", 26 + labelWidth + 20, 0)
-	end
-	-- (Reset page: those marked so go back to the game's default, before the rest are put back.)
-	resetHooks[content] = ns.GraphicsPlusResetDefaults
-
-	canvas:SetScript("OnShow", PageShown(function()
-		Refresh()
-		TabsShown()
-	end, content))
-	end
-	lazyPages.Add(canvas, "Graphics+", MakeBody)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Graphics+", L["Graphics Boost"])
-end
-
--- Sub-page for audio: music during cinematic mode.
-function PageMakers.CreateAudioPanel()
-	local canvas, content = CreateScrollPage()
-
-	local title = Label(content, "GameFontNormalLarge", L["Audio"])
-	title:SetPoint("TOPLEFT", 16, -16)
-
-	local subtitle = PageIntro(content, title,
-		L["Sound and music during CineMode; your own sound settings come back afterward."])
-
-	-- The page's switch: off, CineMode leaves music alone (nothing below applies).
-	local music = PageSwitch(content, "musicInCinematic", L["Enable Page"],
-		L["Plays music when a camera starts in CineMode and fades it out when the UI returns."], subtitle)
-
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
-	-- step more, to keep the change small.)
-	local function MakeBody()
-	-- One column, each slider on one line with its name (an inline stack, as on Graphics+).
-	local stack = Stack(music, "check", true)
-
-	-- First: where and when music plays, a row as the Standard Frames
-	-- page's (GridRows.lua). Off: it fades out (your own game music too), back after.
-	local playsHeader = stack:Header(content, L["Music plays in"])
-	stack:Help(content,
-		L["Pick where and when music can play in CineMode."])
-	-- (underHeader: the column names level with the header, as on the Letterbox page.)
-	local lastRow = ns.ShowTable(content, playsHeader, {
-		opts = { quiet = true, cam = true, anyFight = true }, underHeader = true, {
-		key = "music", label = L["Music"], alwaysKey = "musicAlways",
-		alwaysOn = function() return ns.GetDB().musicAlways end,
-		setAlways = function(value) ns.GetDB().musicAlways = value end,
-		alwaysTip = L["Music can play any time in CineMode, so the other columns don't matter."],
-	} }, L["Audio"])
-	stack:Continue(lastRow, "label")
-
-	stack:Header(content, L["Music"])
-	local musicFade = stack:Add(Slider(content, "musicFadeTime", L["Music fade time"], 0.5, 10, 0.5,
-		L["%.1f sec"]), "slider")
-	Tooltip(musicFade, L["How long music takes to fade in or out with CineMode."])
-
-	-- (Minutes, in half-minute steps.)
-	local fatigue = stack:Add(Slider(content, "musicFatigue", L["Music fatigue"], 0, 30, 0.5, function(value)
-		local minutes, seconds = math.floor(value), math.floor((value % 1) * 60 + 0.5)
-		if minutes == 0 then
-			return L["%d sec"]:format(seconds)
-		elseif seconds == 0 then
-			return L["%d min"]:format(minutes)
-		end
-		return L["%d min %d sec"]:format(minutes, seconds)
-	end), "slider")
-	Tooltip(fatigue, L["After a camera starts music, no camera starts it again for this long."])
-
-	-- Stopping as you leave the camera modes.
-	stack:Add(Check(content, "musicPauseWhenMoving", L["Stop music leaving a camera mode"],
-		L["Fades music out once you leave the camera modes and move on."]), "check")
-
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
-	end
-	lazyPages.Add(canvas, "Audio", MakeBody)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Audio")
-end
+-- (The Tint tab's Style page: TintStyle.lua. Letterbox, Weather, Screen Effects, Graphics Boost and Audio:
+-- Atmosphere/VisualsPages.lua, 2026-12-26.)
 
 -- The frames tables (Standard Frames, Gamepad, Advanced Frames): the
 -- name, then a column per situation ({ heading, isOn, list, needs "stay
@@ -26874,6 +26469,7 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	["Card Styles"] = "Card Vision", ["Card General"] = "Card Vision", ["Card Gains"] = "Card Vision",
 	["Card Settings"] = "Card Vision", ["Card Style"] = "Card Vision", ["Card Sounds"] = "Card Vision",
 	["Player Cast Style"] = "Unit Cast Style", -- (your cast bar: on the Cast Bars tab since 2026-12-26, ns.UnitOldPage)
+	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather", -- (one page each since 2026-12-26, VisualsPages.lua)
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
 	-- General page that band's own page, ns.AddBandPages.)
@@ -29107,15 +28703,10 @@ ns.OnLanguage(function()
 		CreateTargetArrowPanel()
 		Lap("CreateTargetArrowPanel")
 	end
-	-- (The Atmosphere hub's Letterbox page with Atmosphere loaded; its Style
-	-- tab's page with it, Style or not (an effect's look). Modules.lua.)
-	if ns.CreateEffectPanel then -- (LetterboxStyle.lua)
-		ns.CreateEffectPanel(ns.lowHealthKit, "letterbox")
-		Lap("CreateEffectPanel")
-	end
-	if ns.CreateLetterboxStylePanel and ns.ModuleLoaded("atmosphere") then
-		ns.CreateLetterboxStylePanel(ns.lowHealthKit)
-		Lap("CreateLetterboxStylePanel")
+	-- (The Atmosphere hub's Letterbox page: with Atmosphere loaded, Style or not. Modules.lua.)
+	if ns.CreateLetterboxPage then -- (VisualsPages.lua)
+		ns.CreateLetterboxPage(ns.lowHealthKit)
+		Lap("CreateLetterboxPage")
 	end
 	if ns.CreateQuestItemStylePanel and ns.ModuleLoaded("visions") then -- (QuestItemStyle.lua; a Vision's look: none with Visions left out)
 		ns.CreateQuestItemStylePanel(ns.lowHealthKit)
@@ -29215,24 +28806,21 @@ ns.OnLanguage(function()
 	-- with Atmosphere left out, Modules.lua. Its General page has the box.)
 	if ns.ModuleLoaded("atmosphere") then
 		-- (The tint's Show in row is on its Time of day page, TintStyle.lua, since 2026-12-18.)
-		ns.CreateEffectPanel(ns.lowHealthKit, "weather") -- (and the weather's, its strength and view distance)
-		Lap("CreateEffectPanel")
-		PageMakers.CreateScreenEffectsPanel() -- (the vignette's, glow's and haze's rows and strengths)
-		Lap("CreateScreenEffectsPanel")
-		if ns.CreateWeatherStylePanel then -- (LetterboxStyle.lua; an effect's look: made with Style left out too)
-			ns.CreateWeatherStylePanel(ns.lowHealthKit)
-			Lap("CreateWeatherStylePanel")
-		end
+		-- (These, Graphics Boost and Audio: Atmosphere/VisualsPages.lua.)
+		ns.CreateWeatherPage(ns.lowHealthKit)
+		Lap("CreateWeatherPage")
+		ns.CreateScreenEffectsPage(ns.lowHealthKit)
+		Lap("CreateScreenEffectsPage")
 		if ns.CreateTintStylePanel then -- (TintStyle.lua; an effect's look: made with Style left out too, Modules.lua)
 			ns.CreateTintStylePanel(ns.lowHealthKit, "look") -- (the Color tint)
 			ns.CreateTintStylePanel(ns.lowHealthKit, "time") -- (Time of day, with the tint's Show in row: page "Tint")
 			ns.CreateTintStylePanel(ns.lowHealthKit, "zones")
 			Lap("CreateTintStylePanel")
 		end
-		PageMakers.CreateGraphicsPanel()
-		Lap("CreateGraphicsPanel")
-		PageMakers.CreateAudioPanel()
-		Lap("CreateAudioPanel")
+		ns.CreateGraphicsPage(ns.lowHealthKit)
+		Lap("CreateGraphicsPage")
+		ns.CreateAudioPage(ns.lowHealthKit)
+		Lap("CreateAudioPage")
 	end
 	PageMakers.CreateCamerasPanel()
 	Lap("CreateCamerasPanel")

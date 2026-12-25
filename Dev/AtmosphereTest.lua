@@ -3,11 +3,11 @@
 -- slider"). A test kit test (Dev/TestKit.lua), nothing to do: CineMode off
 -- (the kit's), each page open, each preview started as its slider or button
 -- does, and what was drawn read back (Tint.lua's ns.tintDrawn). Steps:
---   1 page        Screen Effects: its Preview buttons and sliders shown, whole,
+--   1 page        Screen Effects: its picture, eye and sliders shown, whole,
 --                 nothing over them, none left on General (its card there)
 --     pageswitch  its Enable Page: off, no vignette, glow or haze wanted in CineMode; its card's dot
---   2 weatherpage Weather: its Preview, weather dropdown and view distance's
---   3 stylepage   Weather Style: its picture's three weather panes tinted
+--   2 weatherpage Weather: its picture, eye, color and shorter view sliders
+--   3 stylepage   Weather by its old Style page's name, Color open: the colors, the picture tinted
 --   4 vignette    5% then 50%: drawn at the eased darkness, out of CineMode;
 --                 gone again once the preview ends
 --   5 weather     rain, snow, sandstorm at Strength Off (50%): each its colour
@@ -15,7 +15,7 @@
 --   7 viewdist    Reduce view distance at 50%: horizonStart pulled in, then back
 --   8 haze        the camera haze at 100%: strong enough to see, its frame up
 --   9 colors      your rain color and blend time; page off: the built-in ones
---  10 buttons     the vignette's Preview button clicked: Stop while it runs, again stops it
+--  10 buttons     Screen Effects' picture: its eye clicked plays it, again stops it
 --  11 live        your vignette as you set it, no preview, out of CineMode then in it:
 --                 wanted, drawn, its frame and pieces; a preview in CineMode too
 --  12 innslider   Glow, in CineMode, its row on Always: the slider at 10% then 40% draws that glow;
@@ -78,14 +78,15 @@ local function CineOff(r)
 	r.def.cineMode = nil
 end
 
-local function Button(kind)
-	for _, button in ipairs(ns.effectPreviewButtons or {}) do
-		if button.previewFor == kind and button:IsVisible() then return button end
-	end
+-- A page of ours made and its parts (UI/CardKit.lua's P: controls by setting, its picture).
+local function Cards(page)
+	if ns.MakeLazyPages then ns.MakeLazyPages("atmosphere test", { { canvas = ns.SettingsPageCanvas(page) } }) end
+	local P = ns.cardPages and ns.cardPages[page]
+	if P then P.Layout() end -- (the settings just set: a slider shows while its effect is on)
+	return P
 end
 
--- A page opened (its id) and what's on it, each { kind } (a Preview
--- button's previewFor) or { name, frame }: shown, its label whole, nothing over it.
+-- A page opened (its id) and what's on it, each { name, frame }: shown, its label whole, nothing over it.
 local function Page(r, page, label, wanted)
 	local ok, err = pcall(ns.OpenOptions, page)
 	r:Sleep(1)
@@ -93,7 +94,7 @@ local function Page(r, page, label, wanted)
 	local panel = _G.SettingsPanel or UIParent
 	local shown, clear, cut = 0, 0, 0
 	for _, want in ipairs(wanted) do
-		local name, control = want[1], want[2] or Button(want[1])
+		local name, control = want[1], want[2]
 		if control and control:IsVisible() then
 			shown = shown + 1
 			local text = control.GetFontString and control:GetFontString()
@@ -276,10 +277,16 @@ ns.TestKit.Define({
 			if ns.MakeLazyPages then
 				ns.MakeLazyPages("atmosphere test", { { canvas = canvases["Screen Effects"] }, { canvas = canvases.Effects } })
 			end
+			-- (Its slider shows while its effect is on: UI/CardKit.lua.)
+			r:Set("vignetteStrength", 0.5)
+			r:Set("innGlowAmount", 0.02)
+			r:Set("dofScale", 0.5)
+			local P = Cards("Screen Effects")
+			if not P then return r:Fail("no Screen Effects page") end
 			local sliders = ns.effectSliders or {}
-			Page(r, "Screen Effects", "Screen Effects page", { { "vignette" }, { "inn" }, { "haze" },
+			Page(r, "Screen Effects", "Screen Effects page", { { "picture", P.pictureFrame }, { "its eye", P.pictureFrame.eye },
 				{ "vignette slider", sliders.vignette }, { "glow slider", sliders.inn }, { "haze slider", sliders.haze } })
-			-- (Each on the new page's canvas, none on General's; no weather's here.)
+			-- (Each on the new page's canvas, none on General's.)
 			local function On(frame, canvas)
 				while frame do
 					if frame == canvas then return true end
@@ -287,21 +294,12 @@ ns.TestKit.Define({
 				end
 				return false
 			end
-			local mine, onGeneral, weather = 0, 0, 0
-			for _, button in ipairs(ns.effectPreviewButtons or {}) do
-				local kind = button.previewFor
-				if kind == "vignette" or kind == "inn" or kind == "haze" then
-					if On(button, canvases["Screen Effects"]) then mine = mine + 1 end
-					if On(button, canvases.Effects) then onGeneral = onGeneral + 1 end
-				elseif (kind == "weather" or kind == "viewdist") and On(button, canvases["Screen Effects"]) then
-					weather = weather + 1
-				end
-			end
+			local mine, onGeneral = 0, 0
 			for _, slider in pairs(sliders) do
+				if On(slider, canvases["Screen Effects"]) then mine = mine + 1 end
 				if On(slider, canvases.Effects) then onGeneral = onGeneral + 1 end
 			end
-			r:Verdict(mine == 3 and onGeneral == 0 and weather == 0, ("Screen Effects holds %d of 3 Preview buttons; " ..
-				"%d of its controls left on General, %d weather button(s) on it"):format(mine, onGeneral, weather))
+			r:Verdict(mine == 3 and onGeneral == 0, ("Screen Effects holds %d of 3 sliders, %d left on General"):format(mine, onGeneral))
 			-- (General: its cards, a Screen Effects card among them.)
 			Page(r, "Effects", "Atmosphere General page", {})
 			local cards = ns.hubCardsMade and ns.hubCardsMade.Atmosphere
@@ -375,28 +373,36 @@ ns.TestKit.Define({
 		end },
 		{ key = "weatherpage", title = "Weather page opened", seconds = 3, run = function(r)
 			-- (Its controls are made on first open, Options.lua's lazyPages: made now, to list them.)
-			if ns.MakeLazyPages then ns.MakeLazyPages("atmosphere test", { { canvas = ns.SettingsPageCanvas("Weather") } }) end
-			local wanted = { { "weather" } }
-			if ns.weatherPreviewPick then wanted[#wanted + 1] = { "weather pick", ns.weatherPreviewPick } end
+			r:Set("weatherPage", true)
+			r:Set("weatherTint", true)
+			r:Set("weatherTintStrength", 0.5)
+			r:Set("rainViewOn", true)
+			r:Set("rainViewScale", 0.5)
+			local P = Cards("Weather")
+			if not P then return r:Fail("no Weather page") end
+			local wanted = { { "picture", P.pictureFrame }, { "its eye", P.pictureFrame.eye },
+				{ "color slider", P.controls.weatherTintStrength } }
 			if C_Weather and C_Weather.GetCurrentWeather and GetCVar("horizonStart") ~= nil then
-				wanted[#wanted + 1] = { "viewdist" }
+				wanted[#wanted + 1] = { "shorter view slider", P.controls.rainViewScale }
 			end
 			Page(r, "Weather", "Weather page", wanted)
-			r:Verdict(ns.weatherPreviewPick ~= nil, "the weather to preview is a dropdown")
 		end },
-		{ key = "stylepage", title = "Weather Style page opened", seconds = 3, run = function(r)
-			if not ns.CreateWeatherStylePanel then return r:Skip("Style isn't loaded") end
-			-- (Made on first open: made now, its picture read below.)
-			if ns.MakeLazyPages then ns.MakeLazyPages("atmosphere test", { { canvas = ns.SettingsPageCanvas("Weather Style") } }) end
-			Page(r, "Weather Style", "Weather Style page", { { "picture", ns.weatherStylePreview } })
-			local panes = ns.weatherStylePreview and ns.weatherStylePreview.panes or {}
-			local tinted = 0
-			for _, pane in ipairs(panes) do
-				if pane.kind and pane.mix and (pane.mix[1] < 0.99 or pane.mix[2] < 0.99 or pane.mix[3] < 0.99) then
-					tinted = tinted + 1
-				end
-			end
-			r:Verdict(#panes == 4 and tinted == 3, ("picture: %d panes, %d weather panes tinted"):format(#panes, tinted))
+		-- (The Weather Style page's look, on Weather's own since 2026-12-26; its old name opens it.)
+		{ key = "stylepage", title = "Weather's picture and colors, by the old Weather Style page's name", seconds = 4, run = function(r)
+			r:Set("weatherPage", true)
+			r:Set("weatherTint", true)
+			r:Set("weatherTintStrength", 0.5)
+			local P = Cards("Weather")
+			if not P then return r:Fail("no Weather page") end
+			local list = P.cards[1].lines
+			P.Open(list[1], true)
+			Page(r, "Weather Style", "Weather page, Color open", { { "rain color", P.controls.weatherRainR },
+				{ "snow color", P.controls.weatherSnowR }, { "sandstorm color", P.controls.weatherSandstormR },
+				{ "comes in over", P.controls.weatherBlendTime } })
+			local red, _, blue = P.pictureFrame.scene:GetVertexColor()
+			r:Verdict(ns.noRealLayout or P.Sky() == "Clear" or (red and (red < 0.99 or blue < 0.99)),
+				("the picture is tinted for %s: %s, %s"):format(tostring(P.Sky()), tostring(red), tostring(blue)))
+			P.Open(list[1], false)
 		end },
 		{ key = "vignette", title = "vignette preview, out of CineMode", seconds = 10, run = function(r)
 			r:Verdict(not (ns.IsCineModeOn and ns.IsCineModeOn()), "CineMode off")
@@ -492,8 +498,7 @@ ns.TestKit.Define({
 			r:Verdict(not ns.FocusDemoRunning(), "stopped: no haze demo left running")
 		end },
 		{ key = "colors", title = "Weather Style colors and blend time", seconds = 4, run = function(r)
-			if not ns.CreateWeatherStylePanel then return r:Skip("Style isn't loaded") end
-			r:Set("styleGeneral", true)
+			r:Set("visualEffects", true)
 			r:Set("weatherStyle", true)
 			r:Set("weatherTintStrength", 1)
 			r:Set("weatherRainR", 0.3)
@@ -512,19 +517,22 @@ ns.TestKit.Define({
 				tostring(Drawn().wr), tostring(ns.WeatherBlendTime())))
 			ns.StopEffectPreview()
 		end },
-		{ key = "buttons", title = "Preview button turns into Stop", seconds = 4, run = function(r)
-			r:Set("vignetteStrength", 0.3)
-			local button = Button("vignette")
-			if not button then return r:Fail("no vignette Preview button shown") end
-			local text = button:GetText()
-			button:Click()
-			r:Sleep(0.3)
-			r:Verdict(ns.EffectPreviewing("vignette") and button:GetText() == ns.L["Stop"],
-				("clicked: previewing %s, says %q"):format(tostring(ns.EffectPreviewing("vignette")), tostring(button:GetText())))
-			button:Click()
-			r:Sleep(0.3)
-			r:Verdict(not ns.EffectPreviewing("vignette") and button:GetText() == text,
-				("again: previewing %s, says %q"):format(tostring(ns.EffectPreviewing("vignette")), tostring(button:GetText())))
+		-- (The Preview buttons went 2026-12-26: the picture's eye plays it there, a dragged slider over the world.)
+		{ key = "buttons", title = "the picture's eye plays and stops", seconds = 5, run = function(r)
+			r:Set("screenEffectsPage", true)
+			local P = Cards("Screen Effects")
+			if not P then return r:Fail("no Screen Effects page") end
+			ns.OpenOptions("Screen Effects")
+			r:Sleep(0.5)
+			local picture = P.pictureFrame
+			if not picture.eye then return r:Fail("no eye on the picture") end
+			local function Click() picture.eye:GetScript("OnClick")(picture.eye, "LeftButton") end
+			Click()
+			r:Sleep(0.4)
+			r:Verdict(picture.Playing(), "the eye clicked: the picture plays")
+			Click()
+			r:Sleep(0.4)
+			r:Verdict(not picture.Playing(), "again: it stopped")
 		end },
 		-- (The user, 2026-11-23: "i have it on always. yet its not showing",
 		-- at 90% in CineMode, nothing at the corners; out of CineMode the
@@ -805,14 +813,20 @@ ns.TestKit.Define({
 			r:Set("visualEffects", true)
 			r:Set("weatherPage", true)
 			local wanted = {}
+			-- (Each slider shows while its effect is on.)
+			for fx, keys in pairs(ns.WEATHER_FX_KEYS) do
+				if keys.switch then r:Set(keys.switch, true) end
+				r:Set(keys.strength, fx == "density" and 2 or 0.4)
+			end
 			ns.OpenOptions("Weather")
 			r:Sleep(0.8)
+			Cards("Weather")
 			for _, fx in ipairs({ "frost", "rainlens", "lightning", "density" }) do
 				local slider = ns.weatherFxSliders and ns.weatherFxSliders[fx]
 				if slider then wanted[#wanted + 1] = { fx .. " slider", slider } end
-				if fx ~= "density" then wanted[#wanted + 1] = { fx } end
 			end
 			Page(r, "Weather", "Weather page", wanted)
+			for _, keys in pairs(ns.WEATHER_FX_KEYS) do r:Set(keys.strength, 0) end
 			CineOn(r)
 			local drawn = ns.weatherFxDrawn or {}
 			for _, fx in ipairs({ { "frost", "weatherFrost", 0.6 }, { "rainlens", "weatherRainLens", 0.5 } }) do

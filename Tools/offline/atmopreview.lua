@@ -51,10 +51,6 @@ local function Run(seconds)
 			if not t.cancelled and t.next <= now then t.next = now + t.every t.fn(t) end
 		end
 		ns.UpdateTint(false, 0.1, false, false)
-		for _, button in ipairs(ns.effectPreviewButtons or {}) do -- (their Stop text: OnUpdate)
-			local update = button:GetScript("OnUpdate")
-			if update then update(button, 0.1) end
-		end
 	end
 end
 local function Drawn() return ns.tintDrawn or {} end
@@ -472,9 +468,6 @@ ns.OpenOptions("Screen Effects")
 -- (Its body made on first open since 2026-12-03, lazyPages: the game's
 -- OnShow makes it; the stand-in's Show runs no scripts, so made here.)
 ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Screen Effects"] } })
-for _, button in ipairs(ns.effectPreviewButtons or {}) do
-	button.Click = function(self) self:GetScript("OnClick")(self) end
-end
 -- (By key: a step added before them moves the numbers. live, innslider,
 -- hazeslider and pageswitch need the game's CineMode tick.)
 ns.HandleSlash("debug atmosphere page weatherpage stylepage vignette weather inn viewdist haze colors buttons worldwords tintcards")

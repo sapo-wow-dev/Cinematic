@@ -34,7 +34,7 @@ end)
 local db = ns.db
 ns.RunMigrations()
 db.enabled, db.visions, db.cards = true, true, true
-db.styleGeneral, db.letterbox = true, true
+db.styleGeneral, db.visualEffects, db.letterboxPage, db.letterbox = true, true, true, true
 ns.lastCinematic = true
 local bar = 36
 ns.LetterboxHeight = function() return bar, bar end

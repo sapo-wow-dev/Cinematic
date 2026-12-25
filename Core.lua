@@ -183,8 +183,11 @@ local DEFAULTS = {
 	fadeInTime = 1.5,
 	combatFadeInTime = 0.2,   -- ...for fades in during a fight (the UI coming back as it starts)
 	hiddenAlpha = 0,          -- Opacity while hidden: how much of what CineMode hides still shows (0-1); a row's own: rowHiddenAlpha
-	letterbox = false,  -- off to start since 2026-12-18 (Migrations.lua letterboxOffV1 keeps it on for players from before)
-	letterboxPage = true,  -- the Letterbox page's Enable Page (off: no bars; tintPage: the Tint page's)
+	-- (Off to start since 2026-12-18, by the row's switch then; by the page's since 2026-12-26, so the page's own switch
+	-- says so. Migrations.lua: letterboxOffV1, effectPagesV1 keep players' as they were.)
+	letterbox = true,       -- its Show in row's own switch
+	letterboxPage = false,  -- the Letterbox page's Enable Page (off: no bars; tintPage: the Tint page's)
+	letterboxKeyAlone = false, -- the letterbox key with that page off: set by the update for who used it so (effectPagesV1)
 	tintPage = true,
 	-- The Weather page's Enable Page (2026-11-23: its own icon, out of General),
 	-- and its Style tab's: your color per weather and how fast it blends.
@@ -252,6 +255,7 @@ local DEFAULTS = {
 	innGlowAmount = 0.02,  -- light the inn glow adds at its brightest (0.1 = 10%)
 	weatherTint = true,    -- rain, snow and sandstorms grey or colour the scene (clients with C_Weather)
 	weatherTintStrength = 0, -- (off to start with since 2026-11-12: Core.lua's weatherStrengthV2)
+	rainViewOn = true,     -- the next one's switch on the Weather page (off keeps its strength)
 	rainViewScale = 0,     -- in rain, the view distance comes in from yours (Graphics.lua); 0 in every profile since 2026-11-23
 	tintClock = "game",    -- time-of-day tint follows "game" (realm) time or "local" (computer) time
 	timeTintStrength = 1,  -- how strongly the time-of-day colour applies (both time presets)
@@ -2174,7 +2178,9 @@ for page, keys in pairs({
 	visionsAll = { "handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "duelPlates",
 		"deathScreen", "teleportVision", "emoteVision", "cards", "windGuide", "craftVision",
 		"handleRangeHint" }, -- (Range Vision, 2026-12-02: Visions/RangeHint.lua)
-	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic" }, -- (the Atmosphere hub's pages' switches)
+	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic", -- (the Atmosphere hub's pages' switches)
+		-- (These two looks: on their effect's own page, not Style's, since 2026-12-26. ns.StyleOn.)
+		"letterboxStyle", "weatherStyle" },
 	-- Style > General's Enable Style: the Style hub's pages' switches.
 	-- (Name Style back among them 2026-12-10, a Style page again (the user); its
 	-- own feature 2026-12-06 to 12-10. Fix card Tools/audits/2026-12-10-name-style-back-in-style.md.)
@@ -2183,7 +2189,7 @@ for page, keys in pairs({
 		-- (Audit 2026-11-25: the Visions' and Atmosphere's Style pages too, and
 		-- Text on You: off with Enable Style, as ns.StyleOn already read them.)
 		"selfTextStyle", "damageVisionLook", "lowHealthStyle", "questTalkStyled", "questItemStyle", "rollStyle",
-		"emoteStyle", "tintStyle", "letterboxStyle", "weatherStyle",
+		"emoteStyle", "tintStyle",
 		-- (Range Vision's too, 2026-12-11: missed when it came, 2026-12-02. Its look went
 		-- off with Enable Style (ns.StyleOn) but its tab stayed on, not greyed.)
 		"rangeHintStyle",

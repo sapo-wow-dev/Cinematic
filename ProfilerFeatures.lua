@@ -237,7 +237,7 @@ local RULES = {
 	{ "Visual effects", "file", "Holidays" },
 	{ "Visual effects", "file", "Focus" },
 	{ "Visual effects", "file", "TintStyle" },
-	{ "Visual effects", "file", "LetterboxStyle" },
+	{ "Visual effects", "file", "VisualsPages" },
 	-- Fading UI (the frames pass: what fades every managed frame)
 	{ "Fading UI", "prefix", "frames pass" },
 	{ "Fading UI", "prefix", "combat list" },

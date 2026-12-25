@@ -108,7 +108,7 @@ Matrix.Run({
 		{ "words", { "short", "long", "wider" } },
 	},
 	cell = function(c)
-		db.enabled, db.cards, db.letterbox = true, true, true
+		db.enabled, db.cards, db.letterbox, db.letterboxPage, db.visualEffects = true, true, true, true, true
 		db.combatOnEnter, db.cardRestedOn, db.cardStreakOn, db.cardErrorOn = true, true, true, true
 		ns.lastCinematic = c.letterbox == "on" or nil
 		Reset()

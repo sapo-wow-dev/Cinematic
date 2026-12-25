@@ -164,8 +164,8 @@ local function RunClient(client)
 	db.letterboxSizeBottom = 0.10
 	local t1, b1 = Heights()
 	Check(client, "linked: a stale bottom setting ignored", math.abs(b1 - t1) < 0.01, ("%.2f / %.2f"):format(t1, b1))
-	local styleWas, generalWas = db.letterboxStyle, db.styleGeneral
-	db.letterboxStyle, db.styleGeneral = true, true -- (the page's own sizes: its switch chain on)
+	local styleWas, effectsWas = db.letterboxStyle, db.visualEffects
+	db.letterboxStyle, db.visualEffects = true, true -- (the page's own sizes: its switch chain on)
 	db.letterboxLinked = false
 	db.letterboxSize, db.letterboxSizeBottom = 0.02, 0.08
 	local top, bottom = Heights()
@@ -193,29 +193,9 @@ local function RunClient(client)
 	if db.letterboxSize == 0.05 then
 		Check(client, "/cine size: both bars, linked", db.letterboxLinked == true and db.letterboxSizeBottom == 0.05)
 	end
-	-- The page's link greyed with its two boxes (a film's frame, or the page
-	-- off): it stayed lit and clickable till the release review, 2026-11-24.
-	if not ns.letterboxSizeControls and ns.MakeLazyPages then ns.MakeLazyPages("letterboxworld test") end
-	local link = ns.letterboxSizeControls and ns.letterboxSizeControls.link
-	if link then
-		local enabled
-		link.SetEnabled = function(_, on) enabled = on end -- (the stand-in keeps none)
-		db.letterboxStyle, db.letterboxSizeBy = true, "aspect"
-		link:Refresh()
-		Check(client, "a film's frame: the link greyed with the boxes", enabled == false, tostring(enabled))
-		db.letterboxStyle = false
-		db.letterboxSizeBy = nil
-		link:Refresh()
-		Check(client, "page off: the link greyed", enabled == false, tostring(enabled))
-		db.letterboxStyle = true
-		link:Refresh()
-		Check(client, "by height, page on: the link clickable", enabled == true, tostring(enabled))
-		link.SetEnabled = nil
-	else
-		Check(client, "the Letterbox Style page's link found", false)
-	end
+	-- (The page's own Height, Same top and bottom and Bottom bar, gone with a film's shape: effectpages.lua.)
 	db.letterboxLinked, db.letterboxSize, db.letterboxSizeBottom, db.letterboxStyle = nil, nil, nil, styleWas
-	db.styleGeneral = generalWas
+	db.visualEffects = effectsWas
 	db.letterbox, db.letterboxWorld = nil, nil
 end
 

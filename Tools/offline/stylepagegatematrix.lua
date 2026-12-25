@@ -123,8 +123,9 @@ Matrix.Run({
 		-- under the Atmosphere hub's Enable. Fix card
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
 		{ "load=style key=tintStyle", "on" },
-		{ "load=style key=letterboxStyle", "on" },
-		{ "load=style key=weatherStyle", "on" },
+		-- (Style loaded too, Enable Style on or off, since 2026-12-26: on their own pages, the user's pick.)
+		{ "key=letterboxStyle", "on" },
+		{ "key=weatherStyle", "on" },
 		{ "load=style key=tintLook", "yours" },
 	},
 })

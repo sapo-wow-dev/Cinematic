@@ -88,7 +88,7 @@ Matrix.Run({
 		{ "words", { "short", "long", "wider" } },
 	},
 	cell = function(c)
-		db.enabled, db.cards, db.letterbox = true, true, true
+		db.enabled, db.cards, db.visualEffects, db.letterboxPage, db.letterbox = true, true, true, true, true
 		db.combatOnEnter, db.cardErrorOn = true, true
 		ns.lastCinematic = true
 		for _, id in ipairs({ "error", "combatIn" }) do pcall(ns.Cards.Cut, id) end
