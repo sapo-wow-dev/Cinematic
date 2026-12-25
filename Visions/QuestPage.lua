@@ -274,7 +274,7 @@ function ns.CreateQuestVisionPanel(kit)
 		return card and card.open and card.open.id or nil
 	end
 
-	local picture = P.Picture({ height = HEIGHT, scene = "highlands", key = "quest_picture", name = L["Quest Vision"],
+	local picture = P.Picture({ height = HEIGHT, scene = "arathi", key = "quest_picture", name = L["Quest Vision"],
 		tip = L["Plays a short quest."], seconds = function() return STORY end,
 		draw = function(_, t)
 			if S then S.Draw(P.On() and t or nil, OpenRow(), P.On(), t) end

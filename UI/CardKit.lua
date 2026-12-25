@@ -46,7 +46,7 @@ end
 -- The places behind the previews: the game's own loading screens, each { file, left, right, top, bottom }: its
 -- painting's share of the file, without the frame and the logo. (Every file is shown 16:9, whatever its own size.)
 ns.PREVIEW_SCENES = {
-	highlands = { "LoadScreenTwinPeaksBG", 0.004, 0.996, 0.285, 0.845 },
+	arathi = { "Loadingscreen_ArathiBasin_update_wide", 0.004, 0.996, 0.305, 0.845 },
 	monastery = { "LoadScreenScarletMonastery2", 0.004, 0.996, 0.285, 0.815 },
 	winter = { "Loadingscreen_ArathiBasinwinter", 0.004, 0.996, 0.305, 0.845 },
 	caverns = { "LoadScreenWailingCaverns", 0.004, 0.996, 0.285, 0.775 },
