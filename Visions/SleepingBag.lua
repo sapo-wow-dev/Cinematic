@@ -377,19 +377,24 @@ end
 -- In the bar it's in that place's row with the cards (Cards.lua's rows,
 -- 2026-12-10: the Rested card drew over it): moved aside beside them
 -- (shiftNow, sliding), or put away while there's no room.
+-- With Offhand's two monitors spanned, all of it by the screen the game is on
+-- (ns.GameScreen, ns.CoverSize), as the letterbox and the cards: the window's
+-- top was off that screen, and Offhand's rescue popped the line in and out
+-- every 2 s (B105, 2026-12-24).
 local ROWS = { -- Align -> its key and spot in the rows
 	left = { "sleepBagLeft", "top_left" }, center = { "sleepBag", "top_center" }, right = { "sleepBagRight", "top_right" } }
 local align, edge = "center", 0 -- (edge: how far in from the screen's side, as a card's in a bar: CombatVision.lua's Setup)
 local inBar, inRow, shiftNow, placedY, rowWidth = false, false, 0, 0, 0
 local Join
 local function Anchor()
+	local screen = ns.GameScreen and ns.GameScreen() or UIParent
 	frame:ClearAllPoints()
 	if align == "left" then
-		frame:SetPoint("LEFT", UIParent, "TOPLEFT", edge + shiftNow, -placedY)
+		frame:SetPoint("LEFT", screen, "TOPLEFT", edge + shiftNow, -placedY)
 	elseif align == "right" then
-		frame:SetPoint("RIGHT", UIParent, "TOPRIGHT", shiftNow - edge, -placedY)
+		frame:SetPoint("RIGHT", screen, "TOPRIGHT", shiftNow - edge, -placedY)
 	else
-		frame:SetPoint("CENTER", UIParent, "TOP", shiftNow, -placedY)
+		frame:SetPoint("CENTER", screen, "TOP", shiftNow, -placedY)
 	end
 end
 local function Place()
@@ -404,13 +409,14 @@ local function Place()
 		align, shiftNow = to, 0
 	end
 	edge = math.max(16, (bar or 0) * 0.6)
-	placedY, inBar = bar and bar / 2 or UIParent:GetHeight() * LOW, bar ~= nil
+	local _, height = ns.CoverSize()
+	placedY, inBar = bar and bar / 2 or height * LOW, bar ~= nil
 	Anchor()
 end
 -- Its left and right on the screen as if not moved aside (nil: not up).
 local function Span()
 	if not frame:IsShown() then return nil end
-	local w, screen = frame:GetWidth(), UIParent:GetWidth()
+	local w, screen = frame:GetWidth(), (ns.CoverSize())
 	local left = align == "left" and edge or align == "right" and screen - edge - w or (screen - w) / 2
 	return left, left + w
 end

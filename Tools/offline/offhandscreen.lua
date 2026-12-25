@@ -150,6 +150,65 @@ if ns.Cards and ns.Cards.Fire and ns.RefitCards then
 	ns.PlayCard = play
 end
 
+-- The Camp Benefits and Sleeping bag line (Visions/SleepingBag.lua) goes by the
+-- game screen too. At the top of the whole window it was off a game monitor set
+-- lower than the other: Offhand's rescue of off-screen frames (every 2 s) put
+-- it mid-screen, its own half-second placing took it out again (B105, a player,
+-- 2026-12-24: "just pops up, then disappears, then pops up").
+if ns.SleepBagState and ns.Cards and ns.Cards.RowMember then
+	local spans = {} -- the line's own left and right, by its row's key
+	local rowMember, cardLook, campOn, isResting = ns.Cards.RowMember, ns.CardLook, ns.CampTimerOn, ns.IsResting
+	local box, clock, getTime = ns.letterbox, 1000, _G.GetTime
+	local align, barUp = "center", true
+	ns.Cards.RowMember = function(key, spot, span) spans[key] = span return rowMember(key, spot, span) end
+	ns.CardLook = function(id, ...)
+		local look = cardLook(id, ...)
+		return id == "sleepBag" and setmetatable({ combatAlign = align }, { __index = look }) or look
+	end
+	ns.CampTimerOn = function() return true end
+	ns.IsResting = function() return true end
+	ns.letterbox = { IsShown = function() return barUp end, top = { GetHeight = function() return 140 end } }
+	_G.GetTime = function() return clock end
+	local line = Track(ns.SleepBagState().frame)
+	line.GetWidth = function() return 200 end
+	local function Placed(seconds)
+		for _ = 1, seconds * 10 do
+			clock = clock + 0.1
+			line._scripts.OnUpdate(line, 0.1)
+		end
+		local point, at = next(line._points)
+		return point, at or {}, next(line._points, point) == nil
+	end
+	ns.SleepBagTest("camp")
+	-- (relPoint, and the line's left on a 1920 wide game screen and a 3840 window.)
+	local WANT = { left = { "LEFT", "TOPLEFT", 84, 84 }, center = { "CENTER", "TOP", 860, 1820 },
+		right = { "RIGHT", "TOPRIGHT", 1636, 3556 } }
+	local KEY = { left = "sleepBagLeft", center = "sleepBag", right = "sleepBagRight" }
+	for _, spanned in ipairs({ true, false }) do
+		Fire({ isSpanned = spanned, width = spanned and 1920 or 3840, height = spanned and 1000 or 1080 })
+		local on, name = spanned and anchor or UI, spanned and "spanned" or "not spanned"
+		for _, to in ipairs({ "left", "center", "right" }) do
+			align, barUp = to, true
+			ns.SleepBagTest("camp") -- (its Test stopped...
+			ns.SleepBagTest("camp") -- ...and started again: up for each)
+			local want = WANT[to]
+			local point, at, one = Placed(1)
+			Check(name .. ": the Camp Benefits line, " .. to .. ", in the bar", one and point == want[1] and at.rel == on
+				and at.relPoint == want[2] and at.y == -70, tostring(point) .. " " .. tostring(at.relPoint) .. " " .. tostring(at.y))
+			local left, right = nil, nil
+			if spans[KEY[to]] then left, right = spans[KEY[to]]() end
+			Check(name .. ": ...its place in the row", left == want[spanned and 3 or 4] and right == left + 200, left)
+			barUp = false
+			point, at = Placed(1)
+			Check(name .. ": ...with no letterbox", point == want[1] and at.rel == on
+				and math.abs(at.y + (spanned and 1000 or 1080) * 0.025) < 0.01, at.y)
+		end
+	end
+	ns.SleepBagTest("camp")
+	ns.Cards.RowMember, ns.CardLook, ns.CampTimerOn, ns.IsResting = rowMember, cardLook, campOn, isResting
+	ns.letterbox, _G.GetTime = box, getTime
+end
+
 -- The span ended: back on UIParent.
 Fire({ isSpanned = false, width = 3840, height = 1080 })
 Check("span ended: no game screen", ns.GameScreen() == nil)

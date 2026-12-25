@@ -98,3 +98,10 @@ Code: QoL/Campfire.lua, Visions/SleepingBag.lua, Visions/Cards.lua; test Dev/Cam
 - Welcoming Campfire buff: on 4 s after sitting, off at the minute as Camp Benefits arrives (SeatedAtCampfire still true: the 8 s grace), back 4.9 s later.
 - /thank 3 s after the gain: IsResting false (the bug), CAMP_BENEFITS_DONE 0, CAMP_BENEFITS 1. Run qbe96 (buff read without the grace) had failed with DONE 1.
 - Offline camptimer case 9 pins it (gap at the minute, early stand closes at once).
+
+## Back on v2.1.73 (player log 2026-12-24): a third cause, Offhand's two monitors
+- "Doesn't fade, just pops up, then disappears", within seconds of sitting: before any buff, so not the /thank cause.
+- The line sat at UIParent's top. With Offhand spanning two monitors and the game's one lower, that is off the game screen: Offhand's rescue (Core/SeamRedirect.lua, every 2 s) centers it on the game screen, our Place (every 0.5 s) takes it out again.
+- Reproduced offline: 10 pops in 20 s with the game monitor lower, none with the tops level.
+- Fix: the line goes by ns.GameScreen / ns.CoverSize (SleepingBag.lua). Pinned by Tools/offline/offhandscreen.lua (8 checks failed before).
+- Open: the player's monitor heights (asked in the reply); not seen in game with the real Offhand.
