@@ -13,6 +13,7 @@
 -- the logout) and once PLAYER_LOGOUT has run.
 
 local client = arg and arg[1] or "forever"
+local timers = {}
 local cvars = { raidFramesDisplayBuffs = "1", raidFramesDisplayDebuffs = "1", Sound_MusicVolume = "0.4", Sound_EnableMusic = "0" }
 local fight, grouped = false, false
 local nsRef
@@ -22,6 +23,7 @@ local function Install()
 	SetCVar = function(name, value) cvars[name] = tostring(value) end
 	InCombatLockdown = function() return fight end
 	IsInGroup = function() return grouped end
+	C_Timer.After = function(delay, fn) timers[#timers + 1] = { delay = delay, fn = fn } end
 	C_UI = C_UI or {}
 	-- (The game's: the reload itself happens a frame on. Hooks never run offline (Tools/offline/wow.lua), so the
 	-- stand-in runs what the hook calls, ns.RaidAuraReload, when the code has it: the old code has none.)
@@ -68,7 +70,8 @@ Matrix.Run({
 		{ "fight", { "yes", "no" } },
 		-- (logout before reload: the code keeps its reload flag till the UI is gone, so a reload out of a fight
 		-- comes last among the held cells, as it does in the game.)
-		{ "exit", { "logout", "reload" } },
+		-- (refused: the reload call, and no reload: B149, the flag stayed all session and the switches with it.)
+		{ "exit", { "logout", "reload", "refused" } },
 	},
 	cell = function(c)
 		if not standIn then return "no stand-in" end
@@ -80,6 +83,18 @@ Matrix.Run({
 			return "start not set: " .. cvars.raidFramesDisplayBuffs
 		end
 		fight = c.fight == "yes"
+		if c.exit == "refused" then
+			timers = {}
+			C_UI.Reload()
+			for _, t in ipairs(timers) do if t.delay <= 10 then t.fn() end end
+			fight = false
+			wow.Fire("GROUP_ROSTER_UPDATE") -- (someone joins)
+			local after = cvars.raidFramesDisplayBuffs
+			grouped, alpha = false, 1
+			wow.Fire("GROUP_ROSTER_UPDATE")
+			cvars.raidFramesDisplayBuffs, cvars.raidFramesDisplayDebuffs = "1", "1"
+			return "later=" .. after
+		end
 		local before
 		if c.exit == "reload" then
 			C_UI.Reload()
@@ -87,7 +102,9 @@ Matrix.Run({
 		before = cvars.raidFramesDisplayBuffs
 		local ok, err = pcall(wow.Fire, "PLAYER_LOGOUT")
 		local out = ("before=%s after=%s%s"):format(before, cvars.raidFramesDisplayBuffs, ok and "" or (" logout error: " .. tostring(err)))
-		-- (Back to free for the next cell.)
+		-- (Back to free for the next cell, a reload's flag gone as in a new UI.)
+		for _, t in ipairs(timers) do t.fn() end
+		timers = {}
 		fight, grouped, alpha = false, false, 1
 		wow.Fire("GROUP_ROSTER_UPDATE")
 		cvars.raidFramesDisplayBuffs, cvars.raidFramesDisplayDebuffs = "1", "1"
@@ -102,6 +119,8 @@ Matrix.Run({
 		-- (Held, in a fight: a secure switch waits out fights, so a reload or logout in one leaves it at 0, as before;
 		-- the next login's restore puts yours back.)
 		{ "world=held fight=yes", "before=0 after=0" },
+		{ "world=held exit=refused", "later=0" },
+		{ "world=free exit=refused", "later=1" },
 		{ "client=retail", "no stand-in" },
 	},
 })

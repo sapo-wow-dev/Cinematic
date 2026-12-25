@@ -20396,6 +20396,13 @@ do
 	function ns.RaidAuraReload()
 		if InCombatLockdown() then return end
 		auraStandIns.reloading = true
+		-- (Still here ten seconds on: the reload was refused. The rows' switches work again.)
+		C_Timer.After(10, function()
+			auraStandIns.reloading = nil
+			for _, standIn in pairs(auraStandIns) do
+				if type(standIn) == "table" and standIn.cvarSet then auraStandIns.Apply(standIn) end
+			end
+		end)
 		local before, was = GetCVar("raidFramesDisplayBuffs"), nil
 		for _, standIn in pairs(auraStandIns) do
 			if type(standIn) == "table" and standIn.cvarSet then
