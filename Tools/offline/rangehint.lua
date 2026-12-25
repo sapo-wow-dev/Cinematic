@@ -94,8 +94,8 @@ for _, c in ipairs({ "forever", "retail" }) do
 	Check(file ~= nil and #writes == 0, ("%s: no built-in profile turns it on%s"):format(c,
 		#writes > 0 and (": " .. table.concat(writes, ", ")) or ""))
 end
-Check(ns.DEFAULTS.rangePlaceSpellYouMAGE == "auto" and ns.DEFAULTS.rangePlaceSpellPlateMAGE == "auto",
-	"each class asks Auto to start with, in every place")
+Check(ns.DEFAULTS.rangePlaceSpellYouMAGE == "page" and ns.DEFAULTS.rangePlaceSpellPlateMAGE == "page"
+	and ns.DEFAULTS.rangeHintSpellMAGE == "talents", "every place asks the page's spell to start with, the page's Auto")
 
 -- Runs the frame's watcher for a while (as the game's frames would).
 local function Run(seconds)
@@ -186,7 +186,10 @@ ns.RangeHintPickSpell("auto")
 
 -- The dropdown's list: Auto first, then the attacks by range.
 local choices = ns.RangeHintChoices()
-Check(choices[1].value == "auto" and choices[1].text:find("Frostbolt"), "the list: Auto (Frostbolt) first")
+Check(choices[1].value == "page" and choices[1].text:find("Frostbolt"), "a place's list: the page's (Frostbolt) first")
+Check(ns.RangeHintChoices("page")[1].value == "talents", "the page's own: Auto first")
+ns.RangeHintPickSpell("page")
+choices = ns.RangeHintChoices()
 local ids = {}
 for i = 2, #choices do ids[#ids + 1] = choices[i].value end
 Check(table.concat(ids, ",") == "melee,116,2136", "then Melee range, then the attacks with a range, longest first, no helpful ("
@@ -361,8 +364,7 @@ Check(#ns.RANGE_PLACES == 7 and ns.RANGE_PLACE_ROW.Self == "range:self" and rows
 	"a Show in row per place (Self highlight's too), Always ticked to start with")
 Check(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint") == "visionsAll", "its switch under Enable Visions ("
 	.. tostring(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint")) .. ")")
-local tabs = ns.RangeVisionTabs and ns.RangeVisionTabs() or {}
-Check(#tabs == 2 and tabs[1][2] == "Range Vision" and tabs[2][2] == "Range Hint Style", "its tabs: Vision, Look")
+Check(ns.RangeVisionTabs == nil and ns.CreateRangePage ~= nil, "one page, no tabs")
 -- Its row decides where: out of CineMode anywhere; in CineMode as Show in says.
 -- (The mark shows as Under you's Spell icon only since 2026-12-05.)
 ns.db.handleRangeHint = true
@@ -406,11 +408,12 @@ ns.RangeLooksKick = kickWas
 
 -- Melee range (the user 2026-12-02): your first melee attack on your bars
 -- (Claw here), never Auto Attack (it answers nothing for range).
+ns.RangeHintPickSpell("page")
 local meleeChoices = ns.RangeHintChoices()
 local meleeText
 for _, c in ipairs(meleeChoices) do if c.value == "melee" then meleeText = c.text end end
 Check(meleeText ~= nil and meleeText:find("Claw", 1, true) ~= nil, "the list has Melee range (" .. tostring(meleeText) .. ")")
-Check(meleeChoices[2] and meleeChoices[2].value == "melee", "right after Auto")
+Check(meleeChoices[2] and meleeChoices[2].value == "melee", "right after the page's")
 ns.RangeHintPickSpell("melee")
 Check(RH.Chosen() == 1082, "Melee range picked: it asks Claw (" .. tostring(RH.Chosen()) .. ")")
 ns.RangeHintPickSpell(nil)

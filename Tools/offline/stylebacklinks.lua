@@ -127,7 +127,6 @@ local BACK = {
 	["Name Style"] = "Nameplate Names", -- (a Style page again, 2026-12-10; the Names icon's tab 2026-12-06 to 12-10)
 	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
-	["Range Hint Style"] = "Range Vision",
 }
 -- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
 -- the user, 2026-11-24, Your Cast Bar's opened Unit frames; the tab back too, run qdfc4).
@@ -221,7 +220,7 @@ do
 end
 -- Every look (ns.STYLE_PAGES) is in one of the lists: a new one says where it lives.
 local looks = Sorted(ns.STYLE_PAGES)
-Check(#looks >= 19, ("the looks read (%d)"):format(#looks))
+Check(#looks >= 18, ("the looks read (%d)"):format(#looks))
 for _, page in ipairs(looks) do
 	local known = BACK[page] ~= nil
 	for _, none in ipairs(NONE) do known = known or none == page end
@@ -230,7 +229,7 @@ end
 
 if #missing > 0 then print("SKIP not on " .. client .. ": " .. table.concat(missing, ", ")) end
 for _, text in ipairs(wow.warnings or {}) do print("WARN " .. text) end
-Check(opened >= 23, -- (25 till Emote Vision's look went onto its page, 2026-12-25; 27 till Damage Vision's look went onto its page, 2026-12-26; 28 till the Cooldown Manager's look went onto its one page, 30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
+Check(opened >= 22, -- (23 till Range Vision's look went onto its page, 2026-12-25; 25 till Emote Vision's look went onto its page, 2026-12-25; 27 till Damage Vision's look went onto its page, 2026-12-26; 28 till the Cooldown Manager's look went onto its one page, 30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
  ("opened %d pages"):format(opened))
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

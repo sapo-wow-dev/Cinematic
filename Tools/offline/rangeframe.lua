@@ -49,7 +49,7 @@ local function Far() Answer(116, false) Answer(133, false) end
 local function Near1() Answer(116, true) Answer(133, true) end
 
 Check(ns.DEFAULTS.rangeLookFrame == "none" and ns.DEFAULTS.rangePlaceWhenFrame == "out" and ns.DEFAULTS.rangePlaceAlwaysFrame == true
-	and ns.DEFAULTS.rangePlaceSpellFrameMAGE == "auto", "starts on None; While out, Always and Auto as the other rows")
+	and ns.DEFAULTS.rangePlaceSpellFrameMAGE == "page", "starts on None; While out, Always and the page's spell as the other rows")
 
 -- Another row's look on, this one None: the target frame never touched.
 env.Only("rangeLookTrail")
@@ -404,21 +404,18 @@ Check(scene:Draw("portraitring") and scene.unit.rig.gray == 0 and scene.unit.rig
 Check(scene.unit.rig.w == 30, ("its ring sized for its own 30 px portrait (%s)"):format(tostring(scene.unit.rig.w)))
 scene:Draw("brackets", "ours")
 Check(not scene.unit:IsShown(), "another look's tile: no portrait")
+-- (The page's picture, Visions/RangeStage.lua: its own target frame.)
 env.Only("rangeLookFrameFade")
-local preview = ns.MakeRangeVisionPreview(UIParent, function(key) return ns.db[key] end)
-if preview.Refresh then preview:Refresh() end
-preview:ReadLooks()
-preview:Seek(1.2)
-Check(preview.small.rig.gray == 1, "the preview out of range: its target frame's portrait gray")
-preview:Seek(6.5)
-Check(preview.small.rig.gray == 0, "in range: in color")
+local page = ns.MakeRangeStage({ fx = UIParent, width = 480, height = 210 }, {})
+page.Changed()
+page.At(40, 2)
+Check(page.small.rig.gray == 1, "the page's picture, out of range: its target frame's portrait gray (" .. tostring(page.small.rig.gray) .. ")")
+page.At(10, 2)
+Check(page.small.rig.gray == 0, "in range: in color")
 env.Only("rangeLookFrameRing")
-preview:ReadLooks()
-preview:Seek(3.9)
-Check(preview.small.rig.w == 44, ("the preview's ring sized for its 44 px portrait (%s)"):format(tostring(preview.small.rig.w)))
-Check(preview.small.rig.ringLit == true, "with the ring: its ring up one step out")
-preview:Seek(preview.walkAt.friend)
-Check(not preview.small.rig.ringLit and preview.small.other:IsShown() and not preview.small.unit:IsShown(), "the friend: its own portrait, no ring")
+page.Changed()
+page.At(40, 2)
+Check(page.small.rig.ringLit == true, "with the ring: its ring up out of range")
 local stage = ns.RangeLookPreview(UIParent, 400, "rangeLookTrail")
 Check(stage.small == nil, "the trail's style page: no target frame on its stage")
 stage:SetLook("rangeLookFrameRing")
@@ -426,31 +423,7 @@ stage:Seek(3)
 Check(stage.small ~= nil and stage.small:IsShown() and stage.small.rig.ringLit == true, "Portrait ring's: one, its ring up")
 stage:SetLook("rangeLookMarch")
 Check(not stage.small:IsShown(), "on to March's: hidden")
--- Every look picked has its picture on its row (2026-12-12: a comment in the
--- middle of the line took Vignette's and Letterbox's out of the list).
-do
-	if ns.MakeLazyPages and ns.SettingsPageCanvas then
-		ns.MakeLazyPages("rangeframe", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
-	end
-	env.record = true
-	local rows, bare, seen = ns.rangePlaceRows or {}, {}, 0
-	for _, choice in ipairs(ns.RANGE_LOOK_CHOICES) do
-		local place = choice.key:match("^rangeLook(%a+)$")
-		local cell = rows[place] and rows[place].look
-		local was = ns.db[choice.key]
-		for _, value in ipairs(choice.list) do
-			if value ~= "none" and cell and cell.pic then
-				ns.db[choice.key] = value
-				cell.pic._tex = "nil"
-				cell:Refresh()
-				seen = seen + 1
-				if cell.pic._tex == "nil" then bare[#bare + 1] = place .. " " .. value end
-			end
-		end
-		ns.db[choice.key] = was
-	end
-	Check(seen > 12 and #bare == 0, ("every look's picture on its row (%d looks; none on: %s)"):format(seen, #bare > 0 and table.concat(bare, ", ") or "-"))
-end
+-- (Every look has its picture on its tile: Tools/offline/rangepage.lua picks each one.)
 Check(RH ~= nil, "Range Vision loaded")
 env.Done("rangeframe")
 -- luacheck: pop

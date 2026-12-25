@@ -32,6 +32,13 @@ for line in io.lines("CinematicDev.toc") do
 end
 wow.Fire("ADDON_LOADED", "CinematicDev")
 wow.Fire("PLAYER_LOGIN")
+-- (The looks as drawn before 2026-12-25's better motion, its switches off: what's pinned here. The new: rangemotion.lua.)
+for _, name in ipairs({ "Brackets", "Letterbox", "Reticle", "Trail", "Vignette" }) do
+	ns.DEFAULTS["rangeLook" .. name .. "Motion"], ns.db["rangeLook" .. name .. "Motion"] = false, false
+end
+for key in pairs(ns.DEFAULTS) do
+	if type(key) == "string" and key:find("^rangeLook%a+Arrive$") then ns.DEFAULTS[key], ns.db[key] = false, false end
+end
 
 local SPELLS = {
 	[116] = { name = "Frostbolt", range = 30 }, [133] = { name = "Fireball", range = 35 },
@@ -150,10 +157,10 @@ end
 do
 	local lists = {}
 	for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do lists[c.key] = table.concat(c.list, ",") end
-	Check(lists.rangeLookYou == "none,spell,trail:dots,trail:chevrons,reticle,ripple,march,halo",
+	Check(lists.rangeLookYou == "none,spell,trail:dots,trail:chevrons,reticle,ripple,march,halo,cone,yards",
 		"Under you's choices: " .. tostring(lists.rangeLookYou))
 	Check(lists.rangeLookEdge == "none,vignette,letterbox", "Screen edge's choices: " .. tostring(lists.rangeLookEdge))
-	Check(lists.rangeLookClick == "none,ring,tracer,bolt,lightning", "Click's choices: " .. tostring(lists.rangeLookClick))
+	Check(lists.rangeLookClick == "none,ring,tracer,bolt,lightning,beam", "Click's choices: " .. tostring(lists.rangeLookClick))
 	local ticks = {}
 	for _, t in ipairs(ns.RANGE_LOOK_TICKS) do ticks[#ticks + 1] = t.key end
 	-- (Self highlight on Under you since 2026-12-10, the user's pick: its own tick.)
@@ -185,7 +192,7 @@ do
 	for _, id in ipairs({ "Hang", "Underline", "Name", "Dim", "RippleMob" }) do
 		if ns.RANGE_LOOK_STYLE[id] or ns.DEFAULTS["rangeLook" .. id .. "Fade"] ~= nil then gone[#gone + 1] = id end
 	end
-	Check(plateList == "none,brackets,arrows,beacon" and #gone == 0, ("Nameplate: None, Lock-on brackets, Arrows, Beacon (%s; left: %s)"):format(
+	Check(plateList == "none,brackets,arrows,beacon,claws,spell,yards" and #gone == 0, ("Nameplate: None, Lock-on brackets, Arrows, Beacon (%s; left: %s)"):format(
 		tostring(plateList), #gone > 0 and table.concat(gone, ", ") or "none"))
 end
 Check(ns.DEFAULTS.rangeLookTrailShape == nil and ns.DEFAULTS.rangeLookTrail == nil, "no Trail tick or Shape left")
@@ -2112,146 +2119,27 @@ ns.db.rangeLookYou = "trail:dots"
 ns.db.handleRangeHint = false
 Check(not RL.On("rangeLookTrail"), "Range Hint off: every look off")
 
--- The page: each tab's list at its top; no "Coming into range" headings
--- since 2026-12-05 (the ripple a choice, the edge flash gone: no tick left
--- under them). Click its own fifth tab (the user, 2026-12-03: "its kind of
--- both nameplate and under you"): its Line list, then the Click ring tick.
--- (The page made first: on first open since 2026-12-03, Options.lua's lazyPages.)
-if ns.MakeLazyPages and ns.SettingsPageCanvas then
-	ns.MakeLazyPages("rangelooks test", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
-end
--- (The page since 2026-12-11, Tools/range-vision-alerts-plan.md: a row per
--- place, its Look, Range and When; its Show in rows; the picked row's looks
--- as tiles, each art its own, its tick, Test and palette. The tabs gone.)
+-- The looks each place offers (the page: Tools/offline/rangepage.lua).
 do
-	local rows = ns.rangePlaceRows or {}
 	local places = ns.RANGE_PLACES or {}
-	local count = 0
-	-- (The copies' rows are made hidden, shown once added: counted when shown.)
-	for _, row in pairs(rows) do
-		if not row.name or row.name:IsShown() then count = count + 1 end
+	Check(#places == 7 and places[2] == "Self" and places[3] == "Plate" and places[4] == "Frame",
+		"seven places, Self highlight second, Target frame after Nameplate")
+	local WANT = {
+		rangeLookYou = "none spell trail:dots trail:chevrons reticle ripple march halo cone yards",
+		rangeLookPlate = "none brackets arrows beacon claws spell yards",
+		rangeLookFrame = "none fade portraitring spell yards",
+		rangeLookEdge = "none vignette letterbox", rangeLookCamera = "none breathe lean",
+	}
+	for _, choice in ipairs(ns.RANGE_LOOK_CHOICES) do
+		local want = WANT[choice.key]
+		if want then
+			local got = table.concat(choice.list, " ")
+			Check(got == want, choice.key .. ": " .. got)
+		end
 	end
-	-- (Self highlight its own row since 2026-12-11, under Under you.)
-	-- (Target frame, 2026-12-12, after Nameplate.)
-	-- (Sound, 2026-12-12, the last row: nothing to show, so not a place.)
-	-- (2026-12-18, rows: a new page lists one row, Under you; every place's row is made, and
-	-- listed as it's added. Was: all eight shown. Expectation-changed, pending the user's OK.)
-	local made = 0
-	for _, row in pairs(rows) do if row.name then made = made + 1 end end
-	Check(count == 1 and made >= 8 and rows.Sound ~= nil and rows.You.name:IsShown() and #places == 7 and places[2] == "Self"
-		and places[3] == "Plate" and places[4] == "Frame",
-		("a row per place made (%d), one listed (%d), Self highlight second, Target frame after Nameplate"):format(made, count))
-	Check(ns.rangeLookTabs == nil, "no look tabs any more")
-	local function Names(list)
-		local names = {}
-		for _, item in ipairs(list and rawget(list, "rangeLookItems") or {}) do names[#names + 1] = item.text end
-		return table.concat(names, ", ")
-	end
-	local rangeOk = true
-	for _, place in ipairs({ "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click" }) do
-		local row = rows[place] or {}
-		if not (row.look and row.range and row.when) then rangeOk = false end
-	end
-	Check(rangeOk, "every row, Click's too: its Look, Range and When")
-	-- (Spell icon its own choice since 2026-12-03; March and Halo, the game's
-	-- art, 2026-12-10; each art its own entry since 2026-12-11.)
-	local got = Names(rows.You and rows.You.look)
-	Check(got:find("^None, Spell icon, Trail of dots, Trail of chevrons, Reticle, Ripple, March: Gold chevrons, ") ~= nil
-		and got:find("Halo: Spinner$") ~= nil, "Under you's list: each art its own (" .. got .. ")")
-	got = Names(rows.Plate and rows.Plate.look)
-	Check(got:find("Arrows, Arrows: Pointers", 1, true) ~= nil and got:find("Beacon: Diamond", 1, true) ~= nil,
-		"Nameplate's list: Pointers and the beacon's marks in it, none hid on Style (" .. got .. ")")
-	got = Names(rows.Frame and rows.Frame.look)
-	-- (Each of the ring's animations its own entry, 2026-12-12.)
-	Check(got == "None, Faded portrait, Portrait ring: Still, Portrait ring: Sweep, Portrait ring: Breathe, Portrait ring: Live tips, "
-		.. "Portrait ring: Closing echo, Portrait ring: Chase, Portrait ring: Turning dashes",
-		"Target frame's list: None, Faded portrait, the Portrait ring's seven animations (" .. got .. ")")
-	got = Names(rows.Edge and rows.Edge.look)
-	Check(got == "None, Vignette, Letterbox squeeze", "Screen edge's list: None, Vignette, Letterbox squeeze (" .. got .. ")")
-	Check(Names(rows.Click and rows.Click.look) == "None, Ring, Tracer, Bolt, Lightning", "Click's list: None, Ring, Tracer, Bolt, Lightning")
-	got = Names(rows.Self and rows.Self.look)
-	Check(got == "None, Circle, Outline, Icon, Circle and outline, Circle and icon, Outline and icon, Circle, outline and icon",
-		"Self highlight's list: the game's parts, each mix its own (" .. got .. ")")
-	-- Its tiles: Circle and icon switches it on with those parts; None off, parts kept.
-	-- (The popup's tiles made on its first open, since 2026-12-11's pickers.)
-	-- (Atlases with a size, as the game's: the look scenes keep its proportions.)
 	C_Texture.GetAtlasInfo = function(atlas) -- luacheck: ignore 122
 		return { file = 1000 + #atlas, leftTexCoord = 0.1, rightTexCoord = 0.3, topTexCoord = 0.5, bottomTexCoord = 0.7,
 			width = 40, height = 60 }
-	end
-	Check(ns.rangePlaceOpen ~= nil and ns.rangePlaceOpen("Self", "look") ~= nil, "Self highlight's Look picker opens its popup")
-	local tiles = ns.rangePlaceTiles or {}
-	local function SelfTile(text)
-		for _, tile in ipairs(tiles.Self or {}) do if tile.lookItem and tile.lookItem.text == text then return tile end end
-	end
-	local was = { ns.db.rangeLookSelfHighlight, ns.db.rangeLookSelfHighlightCircle, ns.db.rangeLookSelfHighlightOutline,
-		ns.db.rangeLookSelfHighlightIcon }
-	ns.db.handleRangeHint = true
-	local tile = SelfTile("Circle and icon")
-	if tile and tile:GetScript("OnClick") then tile:GetScript("OnClick")(tile) end
-	Check(ns.db.rangeLookSelfHighlight == true and ns.db.rangeLookSelfHighlightCircle == true
-		and ns.db.rangeLookSelfHighlightOutline == false and ns.db.rangeLookSelfHighlightIcon == true
-		and ns.RangePlaceOn("Self"), "Self highlight's Circle and icon tile: on, its parts Circle and Icon, its row asked")
-	tile = SelfTile("None")
-	if tile and tile:GetScript("OnClick") then tile:GetScript("OnClick")(tile) end
-	Check(ns.db.rangeLookSelfHighlight == false and ns.db.rangeLookSelfHighlightIcon == true and not ns.RangePlaceOn("Self"),
-		"Self highlight's None tile: off (its parts kept), its row not asked")
-	ns.db.rangeLookSelfHighlight, ns.db.rangeLookSelfHighlightCircle, ns.db.rangeLookSelfHighlightOutline,
-		ns.db.rangeLookSelfHighlightIcon = was[1], was[2], was[3], was[4]
-	-- The tiles: one per look (since 2026-12-11's pickers), the arts as
-	-- swatches; the Arrows tile leaves the popup open, its Pointers swatch
-	-- picks the art and closes it.
-	ns.db.handleRangeHint = true
-	local function Click(frame)
-		local fn = frame and frame:GetScript("OnClick")
-		if fn then fn(frame, "LeftButton") end
-	end
-	Click(rows.Plate.look)
-	local pop = ns.rangePlacePopup
-	Check(pop ~= nil and pop:IsShown() and pop.anchor == rows.Plate.look, "the plate's Look picker: its popup open on it")
-	tiles = ns.rangePlaceTiles or {}
-	Check(tiles.Plate and #tiles.Plate == #(rows.Plate.look.tileItems or {})
-		and #tiles.Plate < #(rows.Plate.look.rangeLookItems or {}), ("a tile per Nameplate look, not per art (%d tiles, %d entries)")
-		:format(tiles.Plate and #tiles.Plate or 0, #(rows.Plate.look.rangeLookItems or {})))
-	local arrows
-	for _, tile in ipairs(tiles.Plate or {}) do if tile.lookValue == "arrows" then arrows = tile end end
-	Click(arrows)
-	Check(ns.db.rangeLookPlate == "arrows" and pop:IsShown(), "the Arrows tile: Arrows picked, the popup still open")
-	local pointers
-	for _, swatch in ipairs(ns.rangePlaceSwatches and ns.rangePlaceSwatches.Plate and ns.rangePlaceSwatches.Plate.arrows or {}) do
-		if swatch.value == "arrows|pointers" then pointers = swatch end
-	end
-	Click(pointers)
-	Check(ns.db.rangeLookPlate == "arrows" and ns.db.rangeLookArrowsArt == "pointers" and not pop:IsShown(),
-		("the Pointers swatch: its art Pointers, the popup closed (%s, %s)"):format(tostring(ns.db.rangeLookPlate),
-		tostring(ns.db.rangeLookArrowsArt)))
-	-- Under you's and Nameplate's tiles: each look a scene (2026-12-12, the
-	-- user: "a little cheap": one 20 px piece, the reticle half its top row).
-	-- How many pieces each draws, and only what's drawn shown.
-	local PIECES = { You = { spell = { 0, 1 }, ["trail:dots"] = { 3, 0 }, ["trail:chevrons"] = { 3, 0 }, reticle = { 5, 0 },
-		ripple = { 3, 0 }, march = { 0, 3 }, halo = { 0, 1 } },
-		Plate = { brackets = { 4, 2 }, arrows = { 0, 4 }, beacon = { 0, 3 } } }
-	ns.db.rangeLookBracketsArt = "ours"
-	for place, wants in pairs(PIECES) do
-		ns.rangePlaceOpen(place, "look")
-		ns.rangePlaceClose()
-		local wrong, seen = {}, 0
-		for _, t in ipairs(tiles[place] or {}) do
-			local want = wants[t.lookValue]
-			if want then
-				seen = seen + 1
-				local s = t.scene
-				if not (s and s.drew and s.ours.used == want[1] and s.game.used == want[2]) then
-					wrong[#wrong + 1] = ("%s %s/%s"):format(t.lookValue, tostring(s and s.ours.used), tostring(s and s.game.used))
-				end
-			elseif t.scene and t.scene.drew then
-				wrong[#wrong + 1] = tostring(t.lookValue) .. " drew something"
-			end
-		end
-		local count = 0
-		for _ in pairs(wants) do count = count + 1 end
-		Check(seen == count and #wrong == 0, ("%s's tiles: each look its whole scene (%d of %d; %s)"):format(place, seen, count,
-			table.concat(wrong, ", ")))
 	end
 	-- Brackets: ours, then the game's corners and back: the other kind's put away.
 	do
@@ -2263,123 +2151,7 @@ do
 		Check(a == 4 and b == 0 and c == 6, ("Brackets' art changed: its corners swapped (%d, then %d and %d)"):format(a, b, c))
 		Check(scene:Draw("none") == false and scene.game.used == 0, "None: nothing drawn")
 	end
-	-- The same picker clicked twice: open, then closed.
-	Click(rows.Plate.look)
-	local opened = pop:IsShown()
-	Click(rows.Plate.look)
-	Check(opened and not pop:IsShown(), "the same picker again closes its popup")
-	-- Esc closes it (the window's own Esc kept from it).
-	Click(rows.Plate.look)
-	local key = pop:GetScript("OnKeyDown")
-	if key then key(pop, "ESCAPE") end
-	Check(not pop:IsShown(), "Esc closes the popup")
-	-- A click elsewhere closes it.
-	Click(rows.Plate.look)
-	local event = pop:GetScript("OnEvent")
-	pop.IsMouseOver = function() return false end
-	rows.Plate.look.IsMouseOver = function() return false end
-	if event then event(pop, "GLOBAL_MOUSE_DOWN", "LeftButton") end
-	Check(not pop:IsShown(), "a click elsewhere closes the popup")
-	-- No dropdowns since 2026-12-11 (the user: "all the dropdowns are kind of
-	-- ugly"): Alerts and Show in tabs; a row per place, its pickers saying
-	-- what's picked; their popups the spells as icons, the When as four buttons.
-	do
-		Check(ns.rangeVisionPickTab ~= nil, "Alerts and Show in: the page's two tabs")
-		rows.Plate.look:Refresh()
-		local said = rows.Plate.look:GetText() or ""
-		Check(said == "Arrows: Pointers", "Nameplate's Look picker says its look (" .. said .. ")")
-		-- Search, the look picked: the match lands on its stand-in (an
-		-- openSection over it), not on the picker saying the same words (q825a:
-		-- search keeps a text's first match, the popup never opened).
-		if ns.BuildSearchIndex then
-			local entries = ns.BuildSearchIndex({ { canvas = ns.SettingsPageCanvas("Range Vision"), key = "Range Vision",
-				name = "Range Vision" } }) or {}
-			local hit, holder
-			for _, entry in ipairs(entries) do if entry.text == "Arrows: Pointers" then hit = entry end end
-			local object = hit and hit.edges and hit.edges.top
-			while object and not holder do
-				if rawget(object, "openSection") then holder = object end
-				object = object:GetParent()
-			end
-			Check(holder ~= nil and rows.Plate.look.searchSkip == true,
-				("search, Arrows: Pointers picked: found %s, on a stand-in that opens its popup %s"):format(tostring(hit ~= nil),
-				tostring(holder ~= nil)))
-		end
-		rows.Plate.when:Refresh()
-		said = rows.Plate.when:GetText() or ""
-		Check(said == "While out", "Nameplate's When picker says While out (" .. said .. ")")
-		ns.db.rangeLookEdge = "none"
-		rows.Edge.look:Refresh()
-		rows.Edge.range:Refresh()
-		Check(rows.Edge.look:GetText() == "None" and rows.Edge.range:GetText() == "-",
-			("a place with no look: None, its Range \"-\" (%s, %s)"):format(tostring(rows.Edge.look:GetText()),
-			tostring(rows.Edge.range:GetText())))
-		-- When: four buttons, a click picks it and closes.
-		Click(rows.Plate.when)
-		local pills = ns.rangePlaceWhens and ns.rangePlaceWhens.Plate or {}
-		Check(#pills == 6 and pop:IsShown(), ("Nameplate's When: six buttons in the popup (%d)"):format(#pills))
-		for _, pill in ipairs(pills) do
-			if pill.whenValue == "arrive" then Click(pill) end
-		end
-		Check(ns.db.rangePlaceWhenPlate == "arrive" and not pop:IsShown(),
-			"the Coming in button: Nameplate's When Coming into range, closed (" .. tostring(ns.db.rangePlaceWhenPlate) .. ")")
-		ns.db.rangePlaceWhenPlate = nil
-		-- Range: Auto, Melee, then the bars' attacks, as buttons; a click picks one.
-		Click(rows.Plate.range)
-		local strip = ns.rangePlaceSpells and ns.rangePlaceSpells.Plate
-		if strip then strip:Refresh() end
-		local buttons = strip and rawget(strip, "buttons") or {}
-		local first, second = buttons[1], buttons[2]
-		Check(first and first.entry and first.entry.value == "auto" and second and second.entry
-			and second.entry.value == "melee", "Nameplate's Range: Auto, then Melee, as buttons")
-		if second and second:GetScript("OnClick") then second:GetScript("OnClick")(second) end
-		Check(ns.db[ns.RangeHintSpellKey("Plate")] == "melee", "the Melee button: Nameplate checks melee range")
-		ns.db[ns.RangeHintSpellKey("Plate")] = nil
-		-- Click's When: three buttons, its own (the user, 2026-12-12); no ring
-		-- tick, no Test of its own in its row.
-		do
-			local was = ns.db.rangeLookClick
-			ns.db.rangeLookClick = "ring"
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			Click(rows.Click.when)
-			local names, outPill = {}, nil
-			for _, pill in ipairs(ns.rangePlaceWhens and ns.rangePlaceWhens.Click or {}) do
-				names[#names + 1] = pill.whenValue
-				if pill.whenValue == "out" then outPill = pill end
-			end
-			Check(table.concat(names, ",") == "any,out,in", "Click's When: Every click, While out, While in (" .. table.concat(names, ",") .. ")")
-			if outPill then Click(outPill) end
-			Check(ns.db.rangePlaceWhenClick == "out" and not pop:IsShown(), "its While out button: picked, closed")
-			Check(ns.DEFAULTS.rangePlaceWhenClick == "any", "Click's When starts on Every click")
-			ns.db.rangePlaceWhenClick, ns.db.rangeLookClick = nil, was
-		end
-		Check(rows.Click.ring == nil and rows.Click.test == nil, "Click's row: no ring tick, no Test of its own")
-		-- The Alerts tab off: every look off, as the page's switch.
-		local tabKey = "tabOn:" .. ns.RANGE_ALERTS_TABS .. ":1"
-		ns.db.handleRangeHint = true
-		ns.db[tabKey] = false
-		Check(not ns.RangeHintOn(), "the Alerts tab off: Range Vision off")
-		ns.db[tabKey] = nil
-		Check(ns.RangeHintOn(), "the Alerts tab on: back")
-	end
-	ns.db.rangeLookArrowsArt = nil
-	if ns.rangePlaceClose then ns.rangePlaceClose() end
-	-- (One Test: the walk's, Click's two clicks in it, 2026-12-12.)
-	Check(ns.rangeLookTests and #ns.rangeLookTests == 1, "one Test on the page: the walk's")
-	-- (On the preview, by Pause, the user 2026-12-12. Where it sits: the Menu
-	-- Lab; the stand-in here gives every frame one anchor and width.)
-	do
-		local test = ns.rangeLookTests[1]
-		local preview = test:GetParent()
-		Check(preview.testButton == test and preview.pauseButton ~= nil and preview.pauseButton:GetParent() == preview,
-			"the Test is on the preview, with its Pause")
-		ns.RangeLooks.Test(true)
-		preview:Refresh()
-		Check(test:GetText() == ns.L["Stop"], "the Test reads Stop while it plays (" .. tostring(test:GetText()) .. ")")
-		ns.RangeLooks.Test(false)
-		preview:Refresh()
-		Check(test:GetText() == ns.L["Test"], "the Test reads Test once stopped (" .. tostring(test:GetText()) .. ")")
-	end
+	Check(ns.DEFAULTS.rangePlaceWhenClick == "any", "Click's When starts on Every click")
 	ns.db.handleRangeHint = true
 	-- (No palette beside a look since 2026-12-16: none made.)
 	Check(next(ns.rangeLookPalettes or {}) == nil, "no palette beside any look")

@@ -40,8 +40,7 @@ local SPECS = {
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
 			"Card Vision", "Quest Talk Style", "Quest Item Style", "Roll Style",
 			"Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
-			-- (Range Vision and its look: players' too since v2.1.56.)
-			"Range Vision", "Range Hint Style" },
+			"Range Vision" }, -- (players' too since v2.1.56; its looks on its own page since 2026-12-25)
 		general = "Visions General", box = "Load Visions", ask = "Visions",
 		setting = { "cardSleepBagOn", false },
 		why = { tab = "visions", row = "visions:loaded" },

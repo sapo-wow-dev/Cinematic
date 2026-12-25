@@ -4,7 +4,7 @@
 -- range-off-test: the Style page's Test started or stopped with Range Vision on
 --   or off: do its frames run after it.
 -- range-log: a target and a walk in and out: lines in the log, by its detail.
--- range-yards: an attack's yards in the pick lists, in the language's words.
+-- range-yards: an attack's yards in the pick list: the game's, or the ones you set.
 local client = arg and arg[1] or "forever"
 local env = dofile("Tools/offline/rangevisionenv.lua")
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -73,15 +73,16 @@ Matrix.Run({
 
 Matrix.Run({
 	name = "range-yards", fixed = { client = client },
-	dims = { { "language", { "english", "other" } } },
+	dims = { { "set", { "none", 20 } } },
 	cell = function(c)
-		ns.L["%s (%d yd)"] = c.language == "other" and "%s (%d XX)" or nil
+		ns.db.rangeSpellYards = nil
+		if c.set ~= "none" then ns.RangeYards.Set(116, c.set) end
 		local out = "none"
 		for _, each in ipairs(ns.RangeHintChoices("You")) do
-			if each.spell == 116 then out = each.text end
+			if each.spell == 116 and each.value == 116 then out = each.text .. " " .. tostring(each.yards) end
 		end
-		ns.L["%s (%d yd)"] = nil
+		ns.db.rangeSpellYards = nil
 		return out
 	end,
-	expect = function(c) return c.language == "other" and "Frostbolt (30 XX)" or "Frostbolt (30 yd)" end,
+	expect = function(c) return c.set == "none" and "Frostbolt 30" or "Frostbolt 20" end,
 })

@@ -110,7 +110,7 @@ if saved == "style" then
 		return picked, #opened - before
 	end
 	for _, page in ipairs({ "Visions Style", "Quest Talk Style", "Quest Item Style", "Vitals Style",
-		"Roll Style", "Range Hint Style" }) do
+		"Roll Style" }) do
 		local picked, n = Picked(page)
 		local hub = ns.PageHub(page)
 		-- (The Visions line or one under it: its Vision's own, as that page

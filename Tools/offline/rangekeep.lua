@@ -266,31 +266,5 @@ local up, want, again = ns.RangeWhenShows(pl, "out", false, true, false, "in ran
 local after = ns.RangeWhenShows(pl, "out", false, true, false, "in range", true, 0, 1.51, 1.5)
 Check(up and want == 2 and again == 1 and not after, "the shared When: kept at 2 steps, asked again in 1 s, then gone")
 
--- The page: each row's When popup has its slider, Click's none; a drag saved;
--- a moment's number as it plays.
-C_Texture.GetAtlasInfo = function(atlas)
-	return { file = 1000 + #atlas, leftTexCoord = 0.1, rightTexCoord = 0.3, topTexCoord = 0.5, bottomTexCoord = 0.7, width = 40, height = 60 }
-end
-if ns.MakeLazyPages and ns.SettingsPageCanvas then
-	ns.MakeLazyPages("rangekeep", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
-end
-env.Only("rangeLookLetterbox", "rangeLookBreathe", "rangeLookClickLine:bolt", "rangeLookTrail:dots", "rangeLookBrackets",
-	"rangeLookSelfHighlight")
-if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-for _, place in ipairs(ns.RANGE_PLACES) do
-	if ns.rangePlaceRows and ns.rangePlaceRows[place] then
-		ns.rangePlaceOpen(place, "when")
-		ns.rangePlaceClose()
-		Check((ns.rangePlaceKeeps[place] ~= nil) == (place ~= "Click"), place .. "'s When popup: " ..
-			(place == "Click" and "no slider" or "its slider"))
-	end
-end
-local slider = ns.rangePlaceKeeps.Camera
-slider:GetScript("OnValueChanged")(slider, 2.5)
-Check(ns.db.rangePlaceKeepCamera == 2.5 and ns.db.rangePlaceKeepEdge == nil, "dragged to 2.5: saved, the camera's only")
-Check((slider.title:GetText() or ""):find("2.5 sec", 1, true) ~= nil, "its words say it: " .. tostring(slider.title:GetText()))
-Check((ns.rangePlaceRows.Camera.when.liveTip or ""):find("2.5 sec", 1, true) ~= nil, "the When button's tip too")
-ns.db.rangePlaceWhenCamera, ns.db.rangePlaceKeepCamera = "arrive", 0
-slider:Refresh()
-Check((slider.title:GetText() or ""):find("0.5 sec", 1, true) ~= nil, "Coming in at 0: says 0.5, as it plays")
+-- (Its slider on the page, + More's Stays: Tools/offline/rangepage.lua.)
 env.Done("rangekeep")

@@ -74,8 +74,8 @@ ns.RANGE_TYPES = { "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click", "
 ns.RANGE_SLOTS_OF = {
 	You = { "You", "You2", "You3", "You4", "You5", "You6", "You7" },
 	Self = { "Self", "Self2" },
-	Plate = { "Plate", "Plate2", "Plate3" },
-	Frame = { "Frame", "Frame2" },
+	Plate = { "Plate", "Plate2", "Plate3", "Plate4", "Plate5", "Plate6" }, -- (six since 2026-12-25: several icons in a place)
+	Frame = { "Frame", "Frame2", "Frame3", "Frame4", "Frame5", "Frame6" },
 	Edge = { "Edge", "Edge2" },
 	Camera = { "Camera", "Camera2" },
 	Click = { "Click", "Click2", "Click3", "Click4" },
@@ -110,6 +110,17 @@ function ns.RangeSlotAdded(slot)
 	local db = ns.db
 	return db ~= nil and db["rangeCopy" .. slot] == true
 end
+-- A place's own switch on the page (2026-12-25): off, none of its rows run, all of them kept.
+ns.RANGE_OFF_KEY = {}
+for _, type in ipairs(ns.RANGE_TYPES) do
+	ns.RANGE_OFF_KEY[type] = "rangeOff" .. type
+	DEFAULTS["rangeOff" .. type] = false
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF[type]) do ns.RANGE_OFF_KEY[slot] = "rangeOff" .. type end
+end
+function ns.RangePlaceOff(slot)
+	local db = ns.db
+	return db ~= nil and db[ns.RANGE_OFF_KEY[slot]] == true
+end
 local PLACE_ROW, PLACE_BIT = {}, {}
 ns.RANGE_PLACE_ROW = PLACE_ROW
 for i, place in ipairs(PLACES) do
@@ -122,8 +133,9 @@ end
 -- "arrive" (as you come into range, held ARRIVE_HOLD s), "leave" (as you go out);
 -- "pressout" and "pressin" (the user, 2026-12-12: "on a press of that spell"):
 -- an attack you press, too far for it or going off, held the same time.
+-- "always" (2026-12-25): out of range and in it, in two colors.
 local ARRIVE_HOLD = 1.5
-ns.RANGE_WHEN = { "out", "in", "arrive", "leave", "pressout", "pressin" }
+ns.RANGE_WHEN = { "always", "out", "in", "arrive", "leave", "pressout", "pressin" }
 local PRESS_WHEN = { pressout = true, pressin = true }
 ns.RANGE_PRESS_WHEN = PRESS_WHEN
 for _, place in ipairs(RANGED) do DEFAULTS["rangePlaceWhen" .. place] = "out" end
@@ -198,8 +210,10 @@ function ns.RangeSounds(slot)
 	slot = slot or "Sound"
 	return tonumber(db and db[SOUND_IN[slot]]) or 0, tonumber(db and db[SOUND_OUT[slot]]) or 0
 end
-function ns.RangeSoundOn(slot)
+-- (anyway: a sound is picked, Sound's switch on or not.)
+function ns.RangeSoundOn(slot, anyway)
 	if slot and ns.RangeSlotAdded and not ns.RangeSlotAdded(slot) then return false end
+	if not anyway and ns.RangePlaceOff(slot or "Sound") then return false end
 	local into, out = ns.RangeSounds(slot)
 	return into ~= 0 or out ~= 0
 end
@@ -247,9 +261,11 @@ DEFAULTS.rangeHintX, DEFAULTS.rangeHintY = 0.5, 0.40
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE",
 	"WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
 for _, class in ipairs(CLASSES) do
-	DEFAULTS["rangeHintSpell" .. class] = "auto"
-	for _, place in ipairs(PLACES) do DEFAULTS["rangePlaceSpell" .. place .. class] = "auto" end
-	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do DEFAULTS["rangePlaceSpell" .. slot .. class] = "auto" end
+	-- (The page's spell, "talents" to start with; a row's, "page": the page's. Both "auto", the longest attack on your bars,
+	-- before 2026-12-25: a player's from then keeps it, Migrations.lua's ns.RangePageForOld.)
+	DEFAULTS["rangeHintSpell" .. class] = "talents"
+	for _, place in ipairs(PLACES) do DEFAULTS["rangePlaceSpell" .. place .. class] = "page" end
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do DEFAULTS["rangePlaceSpell" .. slot .. class] = "page" end
 	-- (Which presses count, for the two press Whens: "any", "ranged", "melee",
 	-- or the attacks picked, their ids joined by commas.)
 	for _, place in ipairs(RANGED) do DEFAULTS["rangePlacePress" .. place .. class] = "any" end
@@ -294,6 +310,10 @@ DEFAULTS.rangeHintColorBy = "custom" -- custom, theme, class, school
 -- (The Look picker's gold since 2026-12-13, the user: "look like the gold color
 -- in the preview"; a soft orange before. Migrations.lua's ns.RangeMarkGold.)
 DEFAULTS.rangeHintR, DEFAULTS.rangeHintG, DEFAULTS.rangeHintB = 1, 0.82, 0
+-- (The page's In range color, 2026-12-25: Always in range, and the moment a look comes in. Click's blue.)
+DEFAULTS.rangeHintInR, DEFAULTS.rangeHintInG, DEFAULTS.rangeHintInB = 0.36, 0.72, 1
+-- (Under you's icon red while out of range, and the attack's cooldown on it: off, it came without them.)
+DEFAULTS.rangeHintRed, DEFAULTS.rangeHintCooldown = false, false
 DEFAULTS.rangeHintAlpha = 1 -- its opacity once faded in
 DEFAULTS.rangeHintGlow = 0 -- a soft halo behind it, 0 (none) to 1
 -- (Off since 2026-12-13, the user: as its picture in the Look picker. On before:
@@ -360,6 +380,7 @@ local OFF_VALUE = {
 	rangeHintFadeIn = 0, rangeHintFadeOut = 0, rangeHintDelay = 0, rangeHintEnter = "fade",
 	rangeHintPulse = "off", rangeHintHideAfter = 0,
 }
+ns.RANGE_STYLE_OFF = OFF_VALUE
 -- The look now: each setting as the page says (its own while the page and
 -- its part are on; its part off, OFF_VALUE or its default); the defaults
 -- with Style left out or the page off.
@@ -454,6 +475,9 @@ ns.RANGE_NOT_AUTO_CLASS = NOT_AUTO_CLASS
 local fromMacro = {} -- [spell id] = true: only a macro of yours on the bars casts it
 local skipped = {} -- NOT_AUTO and your class's, filled in Scan
 local autoSpell -- the first of barSpells not skipped, else your first melee attack, found in Scan
+-- (byTalents: your talents' main attack on your bars, else autoSpell. Set ranges and distances: Visions/RangeYards.lua.)
+local Yards = ns.RangeYards
+Yards.byTalents = nil
 
 local function SpellInfo(id)
 	if C_Spell and C_Spell.GetSpellInfo then
@@ -634,43 +658,85 @@ local function Scan()
 	-- (No ranged attack to go by: your melee's. Before, a new rogue or warrior
 	-- turned Range Vision on and nothing ever showed. Audit 2026-12-12.)
 	autoSpell = autoSpell or meleeSpells[1]
+	Yards.byTalents = Yards.ByTalents(barSpells, SpellName) or autoSpell
 end
 
--- The spell it asks now: the picked one, or the longest attack on your bars
--- (no ranged one: your melee's).
+-- The page's own spell setting, this class's ("page": as a place).
+function Yards.PageKey()
+	local key = Yards.pageKey
+	if key then return key end
+	local _, class = UnitClass("player")
+	if not class then return "rangeHintSpellWARRIOR" end -- (not kept: no class yet)
+	key = "rangeHintSpell" .. class
+	Yards.pageKey = key
+	return key
+end
+-- The spell a row asks now: its own pick; "page" (as it starts): the page's; that "talents": your talents' main attack.
+-- "auto": the longest attack on your bars (no ranged one: your melee's), as every row had before 2026-12-25.
 local function ChosenSpell(place)
 	local db = ns.GetDB()
-	local picked = db and db[SpellKey(place)]
+	local picked = db and db[place == "page" and Yards.PageKey() or SpellKey(place)]
+	if picked == nil or picked == "page" then
+		picked = db and db[Yards.PageKey()]
+		if picked == nil then picked = "talents" end
+	end
 	if type(picked) == "number" then return picked end
 	if not scanned then Scan() end
 	if picked == "melee" then return meleeSpells[1] end
+	if picked == "talents" then return Yards.byTalents end
 	return autoSpell
 end
 ns.RangeHintChosenSpell = ChosenSpell -- (the page's preview: Under you's spell icon)
 
--- The Settings tab's Spell dropdown: Auto, then each attack on your bars,
--- the one picked kept in the list even off your bars now.
+-- The Spell list, of the page (place "page") or a row: the page's Auto, or Same as the page; then each attack on your bars,
+-- the one picked kept in the list even off your bars now. (yards: how far it reaches, its set range if it has one.)
 function ns.RangeHintChoices(place)
 	Scan()
-	local auto = autoSpell
-	-- (spell: the one it checks, for the page's spell buttons' icons.)
-	local list = { { value = "auto", spell = auto, text = auto and L["Auto (%s)"]:format(SpellName(auto) or "?")
-		or L["Auto (no attack spell on your bars)"] } }
+	local db = ns.GetDB()
+	local onPage = place == "page"
+	local picked = db and db[onPage and Yards.PageKey() or SpellKey(place)]
+	local list = {}
+	local function Add(value, spell, text)
+		list[#list + 1] = { value = value, spell = spell, text = text, yards = spell and (Yards.Of(spell) or barYards[spell]) or nil,
+			own = spell and barYards[spell] or nil }
+	end
+	if onPage then
+		local auto = Yards.byTalents
+		Add("talents", auto, auto and L["Auto (%s)"]:format(SpellName(auto) or "?") or L["Auto (no attack spell on your bars)"])
+	else
+		local page = ChosenSpell("page")
+		Add("page", page, page and L["Same as the page (%s)"]:format(SpellName(page) or "?") or L["Same as the page"])
+	end
+	-- (Only for who has it, from before your talents picked.)
+	if picked == "auto" then
+		Add("auto", autoSpell, autoSpell and L["Longest range (%s)"]:format(SpellName(autoSpell) or "?") or L["Longest range"])
+	end
 	-- (Melee range: your first melee attack's reach, its name shown.)
 	local melee = meleeSpells[1]
-	list[#list + 1] = { value = "melee", spell = melee, text = melee and L["Melee range (%s)"]:format(SpellName(melee) or "?")
-		or L["Melee range (no melee attack on your bars)"] }
+	Add("melee", melee, melee and L["Melee range (%s)"]:format(SpellName(melee) or "?") or L["Melee range (no melee attack on your bars)"])
 	local seen = {}
 	for _, id in ipairs(barSpells) do
 		seen[id] = true
-		list[#list + 1] = { value = id, spell = id, text = L["%s (%d yd)"]:format(SpellName(id) or tostring(id), barYards[id]) }
+		Add(id, id, SpellName(id) or tostring(id))
 	end
-	local db = ns.GetDB()
-	local picked = db and db[SpellKey(place)]
 	if type(picked) == "number" and not seen[picked] then
-		list[#list + 1] = { value = picked, spell = picked, text = SpellName(picked) or tostring(picked) }
+		local _, far = SpellInfo(picked)
+		Add(picked, picked, SpellName(picked) or tostring(picked))
+		if type(far) == "number" and Plain(far) and far > 0 then
+			local entry = list[#list]
+			entry.own, entry.yards = far, entry.yards or far
+		end
 	end
 	return list
+end
+ns.RangeSpellName = SpellName
+-- How far an attack reaches by the game (its set range apart); nil: it doesn't say.
+function ns.RangeSpellReach(spell)
+	if not spell then return nil end
+	if not scanned then Scan() end
+	if barYards[spell] then return barYards[spell] end
+	local _, far = SpellInfo(spell)
+	return type(far) == "number" and Plain(far) and far > 0 and far or nil
 end
 ns.RangeHintSpellKey = SpellKey
 -- A spell picked for one place, or for every place (place nil): the tests.
@@ -829,7 +895,9 @@ end
 
 -- The mark's color by the look: custom, the theme's accent, your class's,
 -- or the spell's school (custom for a spell not listed).
-local function MarkColor(spell)
+-- (inside: the page's In range color instead.)
+local function MarkColor(spell, inside)
+	if inside then return look.rangeHintInR or 1, look.rangeHintInG or 1, look.rangeHintInB or 1 end
 	local by = look.rangeHintColorBy
 	if by == "theme" and ns.ThemeAccent then
 		local c = ns.ThemeAccent()
@@ -950,7 +1018,7 @@ ns.RangeMarkShape = MarkShape
 function ns.RangeHintDraw(p, info)
 	info = info or {}
 	local spell = info.spell
-	local r, g, b = MarkColor(spell)
+	local r, g, b = MarkColor(spell, info.inside)
 	local shape = MarkShape()
 	local size = BASE * (tonumber(look.rangeHintScale) or 1)
 	-- The shape.
@@ -962,7 +1030,9 @@ function ns.RangeHintDraw(p, info)
 		p.shape:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		local tint = look.rangeHintIconTint
 		p.shape:SetDesaturated(tint and true or false)
-		if tint then p.shape:SetVertexColor(r, g, b) else p.shape:SetVertexColor(1, 1, 1) end
+		-- (Red out of range: as an action button's.)
+		if info.far and look.rangeHintRed then p.shape:SetVertexColor(0.9, 0.12, 0.12)
+		elseif tint then p.shape:SetVertexColor(r, g, b) else p.shape:SetVertexColor(1, 1, 1) end
 		if look.rangeHintIconRound then
 			if not p.mask then
 				p.mask = p.holder:CreateMaskTexture()
@@ -1117,6 +1187,7 @@ mark:SetSize(140, 40)
 mark:SetAlpha(0)
 local alpha = 0 -- (the mark's fade, 0-1, kept here: no reading it back each frame)
 local parts = ns.RangeHintMakeParts(mark)
+ns.RangeHintParts = parts -- (its cooldown: Visions/RangeMarks.lua)
 local label = parts.text
 
 -- (Only when the spot or the screen changed: Shoulder Cam's Frames follow you
@@ -1158,6 +1229,7 @@ for _, place in ipairs(RANGED) do
 		wasIn = nil, heldUntil = 0, on = false, pressed = nil, when = nil, upAt = nil, kept = false, keptWant = 0 }
 end
 state.places = places
+ns.RangeState = state -- (read only: Visions/RangeMarks.lua)
 -- Sound's: side, the side of the range it last knew or sounded for (nil: not
 -- yet, a new target); at, when it last played; again: a later ask is waiting.
 local soundOf = {}
@@ -1274,6 +1346,9 @@ local function AskReach(spell)
 		if fake ~= "nil" then return fake end
 		return nil
 	end
+	-- (A range set for it on the page: the game asked about those yards instead, Visions/RangeYards.lua.)
+	local set = Yards.Of(spell)
+	if set then return Yards.Within(set) end
 	if not ns.SpellReachesUnit then return nil end
 	local ask = C_Spell and C_Spell.IsSpellInRange
 	if not ask or LeastRange(spell) <= 0 then return ns.SpellReachesUnit(spell, "target") end
@@ -1357,6 +1432,8 @@ end
 local drawInfo = {} -- (one table, filled each time: no garbage)
 local function Redraw()
 	drawInfo.spell, drawInfo.why = state.spell, state.why
+	drawInfo.far = state.reaches == false and state.why == "out of range"
+	drawInfo.inside = state.reaches == true and state.always or false
 	local w, h = ns.RangeHintDraw(parts, drawInfo)
 	frame:SetSize(w, h)
 end
@@ -1453,14 +1530,14 @@ function Steps(spell, reaches, place)
 		-- (In range: how many there'd be, for a look that fills in as you go.)
 		if not scanned then Scan() end
 		local count = 0
-		local mine = barYards[spell] or 0
+		local mine = Yards.Of(spell) or barYards[spell] or 0
 		for _, id in ipairs(barSpells) do
-			if (barYards[id] or 0) >= mine and (id == spell or not skipped[id]) then count = count + 1 end
+			if id == spell or ((Yards.Of(id) or barYards[id] or 0) >= mine and not skipped[id]) then count = count + 1 end
 		end
 		return 0, math.min(MAX_STEPS, math.max(1, count))
 	end
 	if not scanned then Scan() end
-	local mine = barYards[spell]
+	local mine = Yards.Of(spell) or barYards[spell]
 	if not mine then return 1, 1 end -- (a spell not on your bars: just it)
 	-- (No look shows steps: the other spells aren't asked at all.)
 	-- (This place's look shows no steps: the other spells aren't asked for it.)
@@ -1468,7 +1545,7 @@ function Steps(spell, reaches, place)
 	local out, asked = 0, 0
 	for _, id in ipairs(barSpells) do
 		-- (Not Hunter's Mark or Soothe: no one fights from there, the user 2026-12-04.)
-		if (barYards[id] or 0) >= mine and (id == spell or not skipped[id]) then
+		if id == spell or ((Yards.Of(id) or barYards[id] or 0) >= mine and not skipped[id]) then
 			local reach = Reach(id) -- (once a check, whichever places ask)
 			if reach ~= nil then
 				asked = asked + 1
@@ -1536,13 +1613,14 @@ local function SyncChecks(usable)
 		-- (On a press, its spell is asked as you press it, never watched.)
 		local spell = pl.on and not pl.onPress and pl.spell
 		if spell then
-			wantChecks[spell] = true
+			-- (A set range: asked on the watch's tick, the game has no event for it.)
+			if not Yards.Of(spell) then wantChecks[spell] = true end
 			if ns.RangeLooksNeedSteps and ns.RangeLooksNeedSteps(place) then
 				if not scanned then Scan() end
-				local mine = barYards[spell]
+				local mine = Yards.Of(spell) or barYards[spell]
 				if mine then
 					for _, id in ipairs(barSpells) do
-						if (barYards[id] or 0) >= mine and not skipped[id] then wantChecks[id] = true end
+						if (barYards[id] or 0) >= mine and not skipped[id] and not Yards.Of(id) then wantChecks[id] = true end
 					end
 				end
 			end
@@ -1551,7 +1629,7 @@ local function SyncChecks(usable)
 	if usable then
 		for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
 			local spell = soundOf[slot].spell
-			if spell then wantChecks[spell] = true end
+			if spell and not Yards.Of(spell) then wantChecks[spell] = true end
 		end
 	end
 	for id in pairs(wantChecks) do
@@ -1584,7 +1662,7 @@ local function WhenOf(place)
 end
 
 -- A place's When applied to its answer (CheckPlace's, below; shared with
--- Range Vision's page preview, RangeLooks.lua's ns.MakeRangeVisionPreview, so
+-- Range Vision's picture, RangeStage.lua's, so
 -- the two can't drift). pl: its kept wasIn, heldUntil, upAt and kept (changed
 -- here); now: GetTime(), or the preview's clock; keep: its Show for at least,
 -- in seconds; here: false while its Show in row says not here. Gives show (its
@@ -1609,6 +1687,10 @@ local function WhenShows(pl, when, special, foe, out, why, reaches, steps, now, 
 	local show, want
 	if when == "out" or special then
 		show = out
+		want = (out and why ~= "too close") and steps or 0
+	elseif when == "always" then
+		-- (Up both ways: want says how far out, 0 in range, where the looks hold it, in their In range color.)
+		show = foe and reaches ~= nil or false
 		want = (out and why ~= "too close") and steps or 0
 	elseif when == "in" then
 		show = foe and reaches == true or false
@@ -1744,7 +1826,7 @@ end
 local function CheckSound(slot, whyNot, foe, now)
 	local sound = soundOf[slot]
 	local into, out = ns.RangeSounds(slot)
-	if not ns.RangeSlotAdded(slot) then into, out = 0, 0 end
+	if not ns.RangeSlotAdded(slot) or ns.RangePlaceOff(slot) then into, out = 0, 0 end
 	if into == 0 and out == 0 or not foe or editing or now < demoUntil then
 		sound.why = foe and "off" or whyNot or "off"
 		sound.spell, sound.reaches, sound.side = nil, nil, nil
@@ -1787,6 +1869,7 @@ local function Check()
 	local whyNot = TargetWhyNot()
 	local foe = whyNot == nil and ns.RangeHintOn()
 	local now = GetTime()
+	Yards.NextCheck(now)
 	local changed, moved = false, foe ~= state.foe
 	local presses = false
 	-- (The spell icon is held by the Under you row that picked it, else the first.)
@@ -1810,6 +1893,8 @@ local function Check()
 	local you = places[markRow]
 	state.out, state.why, state.spell, state.reaches = you.show, you.why, you.spell, you.reaches
 	state.steps, state.stepsMax, state.foe, state.kept = you.steps, you.stepsMax, foe, you.kept
+	state.always, state.markRow = you.when == "always", markRow
+	if moved and ns.RangeMarksKick then ns.RangeMarksKick() end -- (the icons and distances: Visions/RangeMarks.lua)
 	if presses ~= pressHeard then HearPresses(presses) end
 	return changed, moved
 end
@@ -1889,7 +1974,10 @@ local function StopMotion()
 	motion:Hide()
 end
 
-local function LooksKick() if ns.RangeLooksKick then ns.RangeLooksKick() end end
+local function LooksKick()
+	if ns.RangeLooksKick then ns.RangeLooksKick() end
+	if ns.RangeMarksKick then ns.RangeMarksKick() end
+end
 
 -- What a change of answer does (event mode): laid out again if the mark
 -- changed, its motion started, the looks woken.
@@ -1911,17 +1999,19 @@ local function Usable()
 	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
 		if soundOf[slot].reaches ~= nil then return true end
 	end
-	return false
+	-- (A Distance shown with no attack to check: it asks the yards themselves.)
+	return state.foe and ns.RangeMarksTicks ~= nil and ns.RangeMarksTicks()
 end
 -- Any place's spell with a least range (the too-close check has no event).
 local function NeedsPoll()
 	for _, place in ipairs(RANGED) do
 		local pl = places[place]
-		if pl.on and not pl.onPress and pl.spell and LeastRange(pl.spell) > 0 then return true end
+		-- (Or one with a set range: no event for that either.)
+		if pl.on and not pl.onPress and pl.spell and (LeastRange(pl.spell) > 0 or Yards.Of(pl.spell)) then return true end
 	end
 	for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
 		local spell = soundOf[slot].spell
-		if spell ~= nil and LeastRange(spell) > 0 then return true end
+		if spell ~= nil and (LeastRange(spell) > 0 or Yards.Of(spell)) then return true end
 	end
 	return false
 end
@@ -1943,6 +2033,7 @@ local function Tick()
 		Answered(changed, moved)
 		if not Usable() then return Watching() end
 	end
+	if ns.RangeMarksTick then ns.RangeMarksTick(now) end -- (a Distance on screen: asked 4 times a second)
 	-- Its Show in row (asked a few times a second as before, ns.RangeVisionHere).
 	local here = HereMask() -- (every place's row)
 	if here ~= lastHere then
@@ -2089,7 +2180,9 @@ local function NewTarget()
 		if pl.onPress or not KEEP.stays[place] then pl.heldUntil = 0 end
 		if not KEEP.stays[place] then pl.upAt = nil end
 	end
+	Yards.NewTarget()
 	if ns.RangeLooksNewTarget then ns.RangeLooksNewTarget() end
+	if ns.RangeMarksNewTarget then ns.RangeMarksNewTarget() end
 end
 local pressEvents = CreateFrame("Frame")
 pressEvents:SetScript("OnEvent", function(_, event, _, _, b, c)
@@ -2123,6 +2216,9 @@ local function Listen(on)
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "SPELLS_CHANGED", "UPDATE_MACROS",
 		"PLAYER_REGEN_DISABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
 		if on then events:RegisterEvent(event) else events:UnregisterEvent(event) end
+	end
+	for event in pairs(Yards.TALENT_EVENTS) do -- (one a client doesn't have: refused, no harm)
+		if on then pcall(events.RegisterEvent, events, event) else pcall(events.UnregisterEvent, events, event) end
 	end
 	if eventMode then
 		if on then
@@ -2161,6 +2257,7 @@ function Wake()
 		Listen(false)
 		Watching()
 		if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+		if ns.RangeMarksRefresh then ns.RangeMarksRefresh() end
 		return
 	end
 	if asleep then
@@ -2196,6 +2293,7 @@ function Wake()
 	end
 	-- (The looks read this state: woken with it, Visions/RangeLooks.lua.)
 	if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+	if ns.RangeMarksRefresh then ns.RangeMarksRefresh() end
 end
 ns.RangeHintRefresh = Wake
 -- (A look that shows steps turned on or off: the checks and steps again.)
@@ -2224,6 +2322,11 @@ events:SetScript("OnEvent", function(_, event, id, inRange)
 		Blip.targetAt, Blip.evSpell, Blip.evIn = GetTime(), nil, nil
 		-- (A new target's first answer shows at once: nothing of the last one's is waited on.)
 		for _, place in ipairs(RANGED) do places[place].reaches, places[place].sureAt = nil, nil end
+	end
+	if Yards.TALENT_EVENTS[event] then
+		scanned = false -- (Auto by your talents: picked again when next asked)
+		if eventMode and UnitExists("target") then CheckSoon() end
+		return
 	end
 	if event == "ACTIONBAR_SLOT_CHANGED" or event == "SPELLS_CHANGED" or event == "UPDATE_MACROS" then
 		if event ~= "UPDATE_MACROS" then Blip.barsAt = GetTime() end

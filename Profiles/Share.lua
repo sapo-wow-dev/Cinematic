@@ -260,6 +260,7 @@ function ns.ExportProfile(name, longForm)
 		-- 20261228: Letterbox and Weather are one page each: ns.EffectPagesForImport.
 		-- 20261229: Personal Resources' Style dresses a druid's second mana bar: ns.PersonalFormForImport.
 		-- 20261230: Combat Text and Text on You are one page each: ns.CombatTextPagesForImport.
+		-- 20261231: Range Vision is one page, one spell for all of it: ns.RangePageForImport.
 		-- 20270101: Damage Vision has new types, and its look on its own page: ns.DamageTypesForImport.)
 		-- (20270102: Death Vision's page holds its camera, ns.DeathPageFromScene.)
 		-- (20270103: a raid frame group's own look is only what was changed on it, ns.RaidLooksForImport.)
@@ -444,6 +445,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Combat Text's and Text on You's tabs' switches, gone since 20261230.)
 	if (tonumber(data.defaultsSince) or 0) < 20261230 and ns.CombatTextPagesForImport and ns.ModuleLoaded("style") then
 		ns.CombatTextPagesForImport(data.settings)
+	end
+	-- (And Range Vision's spells and its Look page's switches, one page since 20261231.)
+	if (tonumber(data.defaultsSince) or 0) < 20261231 and ns.RangePageForImport and ns.ModuleLoaded("visions") then
+		ns.RangePageForImport(data.settings)
 	end
 	-- (And one from before Damage Vision's new types: the type it had, as that looked. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270101 and ns.DamageTypesForImport then

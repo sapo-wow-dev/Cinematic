@@ -172,40 +172,23 @@ Check(not RH.PressHeard(), "no row on a press any more: dropped")
 -- The page.
 GetBindingKey = function(command) return command == "ACTIONBUTTON1" and "2" or command == "MULTIACTIONBAR1BUTTON1" and "SHIFT-E" or nil end
 GetBindingText = function(key) return (key:gsub("SHIFT%-", "s-")) end
-if ns.MakeLazyPages and ns.SettingsPageCanvas then
-	ns.MakeLazyPages("rangepress", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
+Set("rangePlaceWhenPlate", "pressout")
+-- (The list the page shows: each attack on your bars, its key; its clicks, Tools/offline/rangepage.lua.)
+local function KeyOf(entry) -- (as the page reads it: its own button's, else its macro's)
+	local keys, slotKeys = ns.ReadSpellKeys()
+	local key = keys[entry.id]
+	for _, at in ipairs(not key and entry.slots or {}) do key = key or slotKeys[at] end
+	return ":" .. (key or "")
 end
-local rows = ns.rangePlaceRows
-Check(rows ~= nil, "the page made")
-local function Click(b) b:GetScript("OnClick")(b) end
-ns.rangePlaceOpen("Plate", "when")
-local values, out = {}, nil
-for _, pill in ipairs(ns.rangePlaceWhens.Plate or {}) do
-	values[#values + 1] = pill.whenValue
-	if pill.whenValue == "pressout" then out = pill end
+local function Listed()
+	local said = {}
+	for _, entry in ipairs(ns.RangePressChoices("Plate")) do said[#said + 1] = entry.name .. KeyOf(entry) end
+	return table.concat(said, ", ")
 end
-Check(table.concat(values, ",") == "out,in,arrive,leave,pressout,pressin", "Nameplate's When: four by distance, two on a press")
-Click(out)
-Check(ns.db.rangePlaceWhenPlate == "pressout" and not ns.rangePlacePopup:IsShown(), "Press out clicked: picked, closed")
-rows.Plate.when:Refresh()
-rows.Plate.range:Refresh()
-Check(rows.Plate.when:GetText() == "Too far" and rows.Plate.range:GetText() == "Any attack",
-	("its row: %s, %s"):format(tostring(rows.Plate.when:GetText()), tostring(rows.Plate.range:GetText())))
-ns.rangePlaceOpen("Plate", "range")
-local press = ns.rangePlacePresses.Plate
-Check(press ~= nil and ns.rangePlaceSpells.Plate == nil, "its Range opens the attacks, not the spell strip")
-press:Refresh()
-local shown = {}
-for _, b in ipairs(press.buttons) do if b:IsShown() then shown[#shown + 1] = b.entry.name .. ":" .. tostring(b.tag:GetText() or "") end end
-Check(table.concat(shown, ", ") == "Fireball:, Frostbolt:2, Fire Blast:, Rake:s-E", "the bars' attacks, each with its key (" .. table.concat(shown, ", ") .. ")")
-local function Button(text) for _, b in ipairs(press.buttons) do if b.entry.name == text then return b end end end
-Click(Button("Rake"))
-Click(Button("Fireball"))
-rows.Plate.range:Refresh()
-Check(ns.rangePlacePopup:IsShown() and ns.db.rangePlacePressPlateMAGE == "1822,133" and rows.Plate.range:GetText() == "Rake +1",
-	"two attacks clicked: the list left open, the cell says " .. tostring(rows.Plate.range:GetText()))
-Click(press.groups[2])
-Check(ns.db.rangePlacePressPlateMAGE == "ranged" and not ns.rangePlacePopup:IsShown(), "Ranged attacks clicked: picked, closed")
+Check(Listed() == "Fireball:, Frostbolt:2, Fire Blast:, Rake:s-E", "the bars' attacks, each with its key (" .. Listed() .. ")")
+ns.RangePressToggle("Plate", 1822)
+ns.RangePressToggle("Plate", 133)
+Check(ns.db.rangePlacePressPlateMAGE == "1822,133", "two attacks picked: both kept (" .. tostring(ns.db.rangePlacePressPlateMAGE) .. ")")
 
 -- Attacks inside macros (q41fd: a druid's Claw and Rake weren't listed): each
 -- one its /cast lines name, with the macro's key; heals and items left out.
@@ -232,14 +215,6 @@ do
 	local keyWas = GetBindingKey
 	GetBindingKey = function(command) return command == "ACTIONBUTTON4" and "E" or keyWas(command) end
 	wow.Fire("SPELLS_CHANGED")
-	local function Listed()
-		ns.rangePlaceOpen("Plate", "range")
-		press:Refresh()
-		local said = {}
-		for _, b in ipairs(press.buttons) do if b:IsShown() then said[#said + 1] = b.entry.name .. ":" .. tostring(b.tag:GetText() or "") end end
-		ns.rangePlaceClose()
-		return table.concat(said, ", ")
-	end
 	local got = Listed()
 	Check(got == "Fireball:, Frostbolt:2, Fire Blast:, Moonfire:E, Rake:s-E, Claw:E", "a macro's attacks listed with its key (" .. got .. ")")
 	sub = "spell" -- (a client giving the macro's spell, not its number)
@@ -249,48 +224,16 @@ do
 	GetActionInfo, GetBindingKey = plain, keyWas
 end
 
--- The popup by the screen's right edge (q41fd's shot: past the window): the
--- game pushes it back on screen as it's placed, and answers that place.
-do
-	local p, anchor = ns.rangePlacePopup, rows.Plate.when
-	local window = { GetLeft = function() return 1000 end, GetRight = function() return 1900 end, GetBottom = function() return 100 end,
-		GetEffectiveScale = function() return 1 end }
-	local windowOf, SCREEN = ns.OptionsWindowOf, 2000
-	ns.OptionsWindowOf = function() return window end
-	anchor.GetLeft, anchor.GetBottom = function() return 1700 end, function() return 600 end
-	anchor.GetEffectiveScale, p.GetEffectiveScale = function() return 1 end, function() return 1 end
-	local x = 0
-	p.SetPoint = function(_, _, _, _, dx) x = dx end
-	p.GetWidth, p.GetHeight = function() return 540 end, function() return 74 end
-	p.GetRight = function() return math.min(SCREEN, 1700 + x + 540) end
-	p.GetLeft = function(self) return self:GetRight() - 540 end
-	p.GetBottom = function() return 524 end
-	ns.rangePlaceOpen("Plate", "when")
-	Check(1700 + x + 540 == 1896, ("at the screen's edge the popup ends inside the window (%s, its edge 1896)"):format(tostring(1700 + x + 540)))
-	ns.rangePlaceClose()
-	ns.OptionsWindowOf = windowOf
-	for _, key in ipairs({ "GetLeft", "GetBottom", "GetEffectiveScale" }) do anchor[key] = nil end
-	for _, key in ipairs({ "SetPoint", "GetWidth", "GetHeight", "GetRight", "GetLeft", "GetBottom", "GetEffectiveScale" }) do p[key] = nil end
-end
-ns.db.rangePlaceWhenPlate = "out"
-rows.Plate.range:Refresh()
-Check(rows.Plate.range:GetText() == "Frostbolt", "back on While out: the Range as it was (" .. tostring(rows.Plate.range:GetText()) .. ")")
-ns.rangePlaceOpen("Plate", "range")
-Check(ns.rangePlaceSpells.Plate ~= nil, "and its Range opens the spell strip again")
-ns.rangePlaceClose()
-
--- The preview: pressed too far, then in, as the walk goes.
-local preview = ns.MakeRangeVisionPreview(UIParent, function(key) return ns.db[key] end)
-if preview then
-	ns.db.rangePlaceWhenPlate, ns.db.rangePlaceWhenYou = "pressout", "pressin"
-	if preview.Refresh then preview:Refresh() end
-	preview:ReadLooks()
-	preview:Seek(0.8)
-	Check(preview.whenOf.Plate.show and not preview.whenOf.You.show, "the preview at 0.8 s: Press out up, Press in not")
-	preview:Seek(3.5)
-	Check(not preview.whenOf.Plate.show, "at 3.5 s: gone")
-	preview:Seek(5.2)
-	Check(preview.whenOf.You.show and not preview.whenOf.Plate.show, "at 5.2 s: Press in up, Press out not")
-end
+-- The page's picture: one press a pass out of range (Too far), one in range (Lands).
+local page = ns.MakeRangeStage({ fx = UIParent, width = 480, height = 210 }, {})
+ns.db.rangePlaceWhenPlate, ns.db.rangePlaceWhenYou = "pressout", "pressin"
+page.Changed()
+page.pressNow = true -- (an attack pressed)
+page.At(40, 0.2)
+Check(page.rows.Plate.show and not page.rows.You.show, "the picture at 40 yd, an attack pressed: Too far up, Lands not")
+page.At(10, 3) -- (the first one over)
+page.pressNow = true
+page.At(10, 0.2)
+Check(page.rows.You.show and not page.rows.Plate.show, "at 10 yd: Lands up, Too far not")
 env.Done("rangepress")
 -- luacheck: pop

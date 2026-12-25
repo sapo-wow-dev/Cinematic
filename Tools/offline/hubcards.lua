@@ -211,7 +211,7 @@ local function Want(hub, keep)
 	return list
 end
 -- (Looks on their feature's own page: its card on Style > Pages opens that.)
-local OWN_LOOKS = { ["Card Vision"] = true, ["Damage Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true,
+local OWN_LOOKS = { ["Card Vision"] = true, ["Range Vision"] = true, ["Damage Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true,
 	["Emote Vision"] = true }
 local function DotsAsSwitches(label, hub, holder)
 	local states = {}
@@ -799,7 +799,7 @@ do
 		["Tooltip Style"] = true, ["Nameplate Style"] = true, ["Name Style"] = true, ["Cast Bar Style"] = true,
 		["Bubble Style"] = true, ["Visions Style"] = true, ["Damage Vision"] = true, ["Quest Talk Style"] = true,
 		["Quest Item Style"] = true, ["Roll Style"] = true, ["Card Vision"] = true, ["Emote Vision"] = true,
-		["Range Hint Style"] = true }
+		["Range Vision"] = true }
 	local wrong, ticked = {}, {}
 	for _, card in ipairs(styleCards and styleCards.cards or {}) do
 		local open = card.entry.open

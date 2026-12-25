@@ -95,7 +95,7 @@ if not ns.isRetail then
 end
 
 RangeTabs(ns.StyleFrame("range", {
-	label = L["Range Vision"], band = "Visions", sub = "Combat", subRank = 2, page = "Range Hint Style",
+	label = L["Range Vision"], band = "Visions", sub = "Combat", subRank = 2, page = "Range Vision",
 	-- (A Vision since 2026-12-02: only with Visions loaded, Visions/RangeHint.lua.)
 	shown = function() return (not ns.ModuleLoaded or ns.ModuleLoaded("visions")) and ns.RangeHintMakeParts ~= nil end,
 	switch = "rangeHintStyle",

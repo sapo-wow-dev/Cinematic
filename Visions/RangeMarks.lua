@@ -1,0 +1,495 @@
+-- Cinematic: Range Vision's spell icons and distances (Tools/range-vision-menu-plan.md): one for each row that picked one, as
+-- many as you like, on the target's nameplate, its frame, or under you. (Every other look is held by one row,
+-- Visions/RangeLooks.lua. Under you's first icon row stays Range Hint's own mark, Visions/RangeHint.lua: here only its cooldown.)
+-- When each shows, its spell and whether it's in range: the rows' own answers (ns.RangeState.places), nothing asked again.
+-- Cost: nothing with none picked (no events, no frames made). Shown: drawn when an answer, a setting or a plate changes; the
+-- cooldown read when the game says one changed; a distance asked 4 times a second, 4 questions at most for all of them. No
+-- per-frame code: the fades, the swipe and the glow are the game's own animations.
+local _, ns = ...
+ns.Module("visions", function()
+local DEFAULTS = ns.DEFAULTS
+local Y = ns.RangeYards
+local FAMILIES = { "You", "Plate", "Frame" }
+for _, family in ipairs(FAMILIES) do
+	if family ~= "You" then
+		DEFAULTS["rangeIcon" .. family .. "Size"] = 1
+		DEFAULTS["rangeIcon" .. family .. "Red"], DEFAULTS["rangeIcon" .. family .. "Cooldown"] = true, true
+	end
+	-- (A distance's colors: the page's till it has its own.)
+	local yards = "rangeYards" .. family
+	DEFAULTS[yards .. "Size"] = 1
+	DEFAULTS[yards .. "Own"], DEFAULTS[yards .. "InOwn"] = false, false
+	DEFAULTS[yards .. "R"], DEFAULTS[yards .. "G"], DEFAULTS[yards .. "B"] = 1, 0.82, 0
+	DEFAULTS[yards .. "InR"], DEFAULTS[yards .. "InG"], DEFAULTS[yards .. "InB"] = 0.36, 0.72, 1
+end
+local KEYS = {} -- [family] = its settings' names, joined once
+for _, family in ipairs(FAMILIES) do
+	local icon, yards = "rangeIcon" .. family, "rangeYards" .. family
+	KEYS[family] = { size = family == "You" and "rangeHintScale" or icon .. "Size", red = family == "You" and "rangeHintRed" or icon .. "Red",
+		cooldown = family == "You" and "rangeHintCooldown" or icon .. "Cooldown", ySize = yards .. "Size", own = yards .. "Own",
+		r = yards .. "R", g = yards .. "G", b = yards .. "B", inOwn = yards .. "InOwn", inR = yards .. "InR", inG = yards .. "InG",
+		inB = yards .. "InB" }
+end
+ns.RANGE_MARK_KEYS = KEYS
+local PX = { You = 24, Plate = 26, Frame = 22 } -- (an icon at 100%)
+local GAP = 3
+local RED = { 0.9, 0.12, 0.12 } -- (as an action button's out of range)
+
+local function Get(family, name)
+	local key = KEYS[family][name]
+	-- (Under you's: Range Hint's own mark's settings, read as it reads them.)
+	if family == "You" and (name == "size" or name == "red" or name == "cooldown") then return ns.RangeHintLook[key] end
+	local db = ns.db
+	local value = db and db[key]
+	if value == nil then value = DEFAULTS[key] end
+	return value
+end
+
+-- What's picked: rows[family] = { spells = {slot...}, yards = {slot...} }, read at each settings change.
+local rows, any, anyYards, anyPlate = {}, false, false, false
+for _, family in ipairs(FAMILIES) do rows[family] = { spells = {}, yards = {} } end
+local function ReadRows()
+	any, anyYards, anyPlate = false, false, false
+	local on = ns.RangeHintOn()
+	for _, family in ipairs(FAMILIES) do
+		local r = rows[family]
+		wipe(r.spells)
+		wipe(r.yards)
+		for _, slot in ipairs(on and ns.RANGE_SLOTS_OF[family] or {}) do
+			if ns.RangePlaceOn(slot) then
+				local db = ns.db
+				local value = db and db[ns.RANGE_ROW_CHOICE[slot]]
+				if value == nil then value = DEFAULTS[ns.RANGE_ROW_CHOICE[slot]] end
+				local list = value == "spell" and r.spells or value == "yards" and r.yards or nil
+				if list then
+					list[#list + 1] = slot
+					any = true
+					if value == "yards" then anyYards = true end
+					if family == "Plate" then anyPlate = true end
+				end
+			end
+		end
+	end
+end
+
+-- The pieces -----------------------------------------------------------------------------------------------------------
+local boxes = {} -- [family] = its holder, its icons and its words
+local function Fade(frame)
+	local up, down = frame:CreateAnimationGroup(), frame:CreateAnimationGroup()
+	local a = up:CreateAnimation("Alpha")
+	a:SetFromAlpha(0)
+	a:SetToAlpha(1)
+	a:SetDuration(0.15)
+	local b = down:CreateAnimation("Alpha")
+	b:SetFromAlpha(1)
+	b:SetToAlpha(0)
+	b:SetDuration(0.2)
+	down:SetScript("OnFinished", function() frame:Hide() end)
+	frame.up, frame.down = up, down
+end
+local function Put(frame, on, now) -- (now: no fade)
+	if on then
+		if frame.on then return false end
+		frame.on = true
+		frame.down:Stop()
+		frame:Show()
+		if not now then frame.up:Play() end
+		return true
+	elseif frame.on then
+		frame.on = false
+		frame.up:Stop()
+		if now then frame:Hide() else frame.down:Play() end
+	elseif now and frame:IsShown() then
+		frame.down:Stop()
+		frame:Hide()
+	end
+	return false
+end
+-- The ready glow: the action bar's own, a burst (30 pictures in 0.7 s), then its loop a moment. Made at an icon's first.
+local function Sheet(icon, atlas, size, seconds, loops)
+	local t = icon:CreateTexture(nil, "OVERLAY", nil, 2)
+	t:SetPoint("CENTER")
+	t:SetSize(size, size)
+	t:SetAlpha(0)
+	if not pcall(t.SetAtlas, t, atlas) then return nil end
+	local group = t:CreateAnimationGroup()
+	local ok, flip = pcall(group.CreateAnimation, group, "FlipBook")
+	if not (ok and flip and flip.SetFlipBookFrames) then return nil end
+	flip:SetFlipBookRows(6)
+	flip:SetFlipBookColumns(5)
+	flip:SetFlipBookFrames(30)
+	flip:SetFlipBookFrameWidth(0)
+	flip:SetFlipBookFrameHeight(0)
+	flip:SetDuration(seconds)
+	flip:SetOrder(1)
+	if loops then
+		group:SetLooping("REPEAT")
+	end
+	t.group, t.share = group, size
+	return t
+end
+local function Glow(icon, on)
+	if not on then
+		if icon.burst then
+			icon.burst.group:Stop()
+			icon.loop.group:Stop()
+			icon.burst:SetAlpha(0)
+			icon.loop:SetAlpha(0)
+			icon.glowing = nil
+		end
+		return
+	end
+	if icon.burst == nil then
+		icon.burst = Sheet(icon, "UI-HUD-ActionBar-Proc-Start-Flipbook", 1, 0.7) or false
+		icon.loop = icon.burst and Sheet(icon, "UI-HUD-ActionBar-Proc-Loop-Flipbook", 1, 1, true) or false
+		if not icon.loop then icon.burst = false end
+		if icon.burst then
+			icon.burst.group:SetScript("OnFinished", function()
+				icon.burst:SetAlpha(0)
+				if not icon.glowing then return end
+				icon.loop:SetAlpha(1)
+				icon.loop.group:Play()
+				local token = icon.glowing
+				C_Timer.After(1.2, function() if icon.glowing == token then Glow(icon, false) end end)
+			end)
+		end
+	end
+	if not icon.burst then return end
+	local size = icon:GetWidth()
+	icon.burst:SetSize(size * 150 / 54, size * 150 / 54)
+	icon.loop:SetSize(size * 76 / 54, size * 76 / 54)
+	Glow(icon, false)
+	icon.glowing = GetTime()
+	icon.burst:SetAlpha(1)
+	icon.burst.group:Play()
+end
+local function MakeIcon(box)
+	local icon = CreateFrame("Frame", nil, box)
+	icon:EnableMouse(false)
+	icon:Hide()
+	local edge = icon:CreateTexture(nil, "BACKGROUND")
+	edge:SetPoint("TOPLEFT", -1, 1)
+	edge:SetPoint("BOTTOMRIGHT", 1, -1)
+	edge:SetColorTexture(0, 0, 0, 0.8)
+	icon.art = icon:CreateTexture(nil, "ARTWORK")
+	icon.art:SetAllPoints()
+	icon.art:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	Fade(icon)
+	return icon
+end
+local function Swipe(owner, over)
+	local swipe = CreateFrame("Cooldown", nil, owner, "CooldownFrameTemplate")
+	swipe:SetAllPoints(over)
+	swipe:EnableMouse(false)
+	if swipe.SetDrawEdge then swipe:SetDrawEdge(false) end
+	if swipe.SetDrawBling then swipe:SetDrawBling(false) end
+	return swipe
+end
+-- The game's own cooldown of a spell on a swipe, secret in a fight or not (Frames.lua's way: its duration takes a secret).
+local function SetCooldown(swipe, spell)
+	local length = C_Spell and C_Spell.GetSpellCooldownDuration
+	if length and swipe.SetCooldownFromDurationObject then
+		-- (The global cooldown left out: the icon would flash at every attack.)
+		local ok, object = pcall(length, spell, true)
+		if ok and type(object) ~= "nil" then
+			pcall(swipe.SetCooldownFromDurationObject, swipe, object, true)
+			return
+		end
+	end
+	local info = C_Spell and C_Spell.GetSpellCooldown and C_Spell.GetSpellCooldown(spell)
+	local start, duration = info and info.startTime, info and info.duration
+	if not info and GetSpellCooldown then start, duration = GetSpellCooldown(spell) end
+	if type(start) == "number" and not (issecretvalue and (issecretvalue(start) or issecretvalue(duration))) and duration and duration > 1.5 then
+		swipe:SetCooldown(start, duration)
+	else
+		swipe:Clear()
+	end
+end
+
+-- Where each family's icons and words go: its box, set in place. nil: nowhere now (no plate, no frame).
+local function BoxOf(family)
+	local box = boxes[family]
+	if box then return box end
+	local parent = UIParent
+	if family == "Frame" then
+		-- (Hidden and faded with the target frame. Its children can't be made in a fight: after it.)
+		if InCombatLockdown() then return nil end
+		local frame = _G.TargetFrame
+		local holder = frame and frame.TargetFrameContainer
+		local portrait = holder and holder.Portrait or frame and frame.portrait or _G.TargetFramePortrait
+		if not (portrait and ns.Reachable and ns.Reachable(portrait)) then return nil end
+		parent, boxes.portrait = frame, portrait
+	elseif family == "You" then
+		parent = _G.CinematicRangeHint or UIParent
+	end
+	box = CreateFrame("Frame", nil, parent)
+	box:SetSize(1, 1)
+	box:EnableMouse(false)
+	box:Hide()
+	box.icons, box.words = {}, {}
+	boxes[family] = box
+	if family == "Frame" then box:SetPoint("LEFT", boxes.portrait, "RIGHT", 16, 0) end
+	return box
+end
+local function PlatePlace(box)
+	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+	if not plate or not (ns.Reachable and ns.Reachable(plate)) then return false end
+	if box.plate == plate then return true end
+	local bar, lift = ns.RangePlateBar(plate)
+	if not bar then return false end
+	box:ClearAllPoints()
+	box.gap = lift > 0 and 14 or 6 -- (clear of the name: at 6 they touched it, run q1a6a)
+	if not pcall(box.SetPoint, box, "BOTTOM", bar, "TOP", 0, lift + box.gap) then return false end
+	box.plate = plate
+	return true
+end
+
+-- Drawing ----------------------------------------------------------------------------------------------------------------
+local textures = {}
+local function Icon(spell)
+	local file = textures[spell]
+	if not file then
+		file = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spell) or GetSpellTexture and GetSpellTexture(spell)
+		textures[spell] = file
+	end
+	return file or 134400 -- (the question mark)
+end
+local cooldowns = false -- (a cooldown on screen now)
+local distance -- (the words last asked for)
+local markSwipe
+local stats = { draws = 0, ticks = 0 }
+ns.rangeMarksStats = stats -- (the speed bench)
+
+-- One family's row of icons and its line of words. Gives how high it stands (the plate's beacon goes over it).
+local function DrawFamily(family, foe, here)
+	local r = rows[family]
+	local box = (#r.spells > 0 or #r.yards > 0) and foe and here and BoxOf(family) or nil
+	if box and family == "Plate" and not PlatePlace(box) then box = nil end
+	if box and family == "Frame" and ns.IsLeftAlone and ns.IsLeftAlone("TargetFrame") then box = nil end
+	local old = boxes[family]
+	if not box then
+		if old then
+			for _, icon in ipairs(old.icons) do Put(icon, false, true) Glow(icon, false) end
+			for _, words in ipairs(old.words) do Put(words, false, true) end
+			old:Hide()
+			old.plate = nil
+		end
+		return 0
+	end
+	box:Show()
+	local places, state = ns.RangeState.places, ns.RangeState
+	local size = PX[family] * math.max(0.3, tonumber(Get(family, "size")) or 1)
+	if family == "You" then size = size / 1.5 end -- (its Size starts at 1.5)
+	local red, cools = Get(family, "red"), Get(family, "cooldown")
+	-- (In a line, in the page's order, over the middle; those not up now leave no hole.)
+	local up = 0
+	for i, slot in ipairs(r.spells) do
+		local pl = places[slot]
+		local icon = box.icons[i]
+		local mark = family == "You" and slot == state.markRow -- (Range Hint's own)
+		local show = pl.show and pl.spell and not mark and ns.RangeVisionHere(slot) and true or false
+		if show and not icon then
+			icon = MakeIcon(box)
+			box.icons[i] = icon
+		end
+		if icon then
+			if show then
+				up = up + 1
+				icon.at = up
+				if icon.spell ~= pl.spell then
+					icon.spell = pl.spell
+					icon.art:SetTexture(Icon(pl.spell))
+				end
+				icon:SetSize(size, size)
+				local far = red and pl.reaches == false
+				if icon.far ~= far then
+					icon.far = far
+					if far then icon.art:SetVertexColor(RED[1], RED[2], RED[3]) else icon.art:SetVertexColor(1, 1, 1) end
+				end
+				if cools then
+					icon.swipe = icon.swipe or Swipe(icon, icon)
+					SetCooldown(icon.swipe, pl.spell)
+				elseif icon.swipe then
+					icon.swipe:Clear()
+				end
+				cooldowns = cooldowns or cools and true or false
+			end
+			Put(icon, show)
+			-- (Come into range, up already: the ready glow. A new target: never.)
+			if show and pl.reaches == true and icon.was == false then Glow(icon, true) end
+			if not show or pl.reaches == false then Glow(icon, false) end
+			icon.was = pl.reaches
+		end
+	end
+	for i = #r.spells + 1, #box.icons do Put(box.icons[i], false, true) end
+	local step = size + GAP
+	local first = family == "Frame" and size / 2 or -(up - 1) / 2 * step
+	if family == "You" then first = 0 end
+	for i = 1, #r.spells do
+		local icon = box.icons[i]
+		if icon and icon.on then
+			icon:ClearAllPoints()
+			icon:SetPoint(family == "Plate" and "BOTTOM" or "CENTER", box, family == "Plate" and "BOTTOM" or "CENTER",
+				first + (icon.at - 1) * step, 0)
+		end
+	end
+	local wide = up > 0 and up * step or 0
+	-- (The distance: one line however many rows show it, in the first one's color.)
+	local line = box.words[1]
+	local from
+	for _, slot in ipairs(r.yards) do
+		local pl = places[slot]
+		if not from and pl.show and ns.RangeVisionHere(slot) then from = pl end
+	end
+	if from and not line then
+		line = CreateFrame("Frame", nil, box)
+		line:SetSize(1, 1)
+		line:Hide()
+		line.text = line:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		line.text:SetShadowOffset(1, -1)
+		line.text:SetShadowColor(0, 0, 0, 1)
+		Fade(line)
+		box.words[1] = line
+		line.file, line.px = line.text:GetFont()
+	end
+	if line then
+		if from then
+			local px = math.floor(math.min(120, (line.px or 12) * 1.1 * math.max(0.3, tonumber(Get(family, "ySize")) or 1)) + 0.5)
+			if line.size ~= px then
+				line.size = px
+				line.text:SetFont(line.file, px, "OUTLINE")
+			end
+			local inside = from.reaches == true
+			local cr, cg, cb
+			if inside and Get(family, "inOwn") then cr, cg, cb = Get(family, "inR"), Get(family, "inG"), Get(family, "inB")
+			elseif not inside and Get(family, "own") then cr, cg, cb = Get(family, "r"), Get(family, "g"), Get(family, "b")
+			else cr, cg, cb = ns.RangeHintMarkColor(from.spell, inside) end
+			line.text:SetTextColor(cr, cg, cb)
+			line.text:SetText(distance or "")
+			line.text:ClearAllPoints()
+			if family == "Plate" then line.text:SetPoint("BOTTOM", box, "BOTTOM", 0, up > 0 and size + 5 or 0)
+			elseif family == "Frame" then line.text:SetPoint("LEFT", box, "LEFT", wide, 0)
+			else line.text:SetPoint("TOP", box, "BOTTOM", 0, up > 0 and -size / 2 - 4 or 6) end
+		end
+		Put(line, from ~= nil)
+	end
+	local tall = (up > 0 and size + 5 or 0) + (from and line.size + 3 or 0)
+	return tall > 0 and tall + (box.gap or 6) - 6 or 0
+end
+
+-- Under you's box: at the mark, its own icons after Range Hint's one.
+local function PlaceYou()
+	local box = boxes.You
+	local frame = _G.CinematicRangeHint
+	if not (box and frame) then return end
+	local beside = #rows.You.spells > 0 and ns.RangeState.out and rows.You.spells[1] == ns.RangeState.markRow
+	if box.beside == beside then return end
+	box.beside = beside
+	box:ClearAllPoints()
+	if beside then box:SetPoint("CENTER", frame, "RIGHT", 16, 0) else box:SetPoint("CENTER", frame, "CENTER", 0, 0) end
+end
+-- Range Hint's own mark's cooldown (Under you's first icon).
+local function MarkCooldown()
+	local state, parts = ns.RangeState, ns.RangeHintParts
+	local on = #rows.You.spells > 0 and state.out and state.spell and ns.RangeHintLook.rangeHintCooldown and parts and true or false
+	if on then
+		markSwipe = markSwipe or Swipe(parts.holder, parts.shape)
+		cooldowns = true
+		SetCooldown(markSwipe, state.spell)
+		markSwipe:Show()
+	elseif markSwipe then
+		markSwipe:Hide()
+	end
+end
+
+local events = CreateFrame("Frame")
+local heard = {}
+local function Hear(event, on)
+	if (heard[event] or false) == on then return end
+	heard[event] = on
+	if on then pcall(events.RegisterEvent, events, event) else events:UnregisterEvent(event) end
+end
+local drawnAny = false
+local function Draw()
+	if not any and not drawnAny then return end
+	stats.draws = stats.draws + 1
+	drawnAny = any
+	cooldowns = false
+	local state = ns.RangeState
+	local frame = _G.CinematicRangeHint
+	local here = frame ~= nil and frame:IsVisible() -- (CineMode's own row for all of Range Vision)
+	if anyYards and state.foe and not distance then distance = Y.Words(Y.Bracket()) end
+	DrawFamily("You", state.foe, here)
+	PlaceYou()
+	MarkCooldown()
+	local high = DrawFamily("Plate", state.foe, here)
+	DrawFamily("Frame", state.foe, here)
+	if high ~= (ns.rangeMarksUp or 0) then
+		ns.rangeMarksUp = high
+		if ns.RangeLooksKick then ns.RangeLooksKick() end -- (the beacon, over them)
+	end
+	Hear("SPELL_UPDATE_COOLDOWN", cooldowns)
+	Hear("PLAYER_REGEN_ENABLED", any and not boxes.Frame and (#rows.Frame.spells > 0 or #rows.Frame.yards > 0))
+end
+ns.RangeMarksKick = Draw
+-- Whether the distance has to be asked (a row shows one, or would): Range Hint's slow watch then runs on.
+function ns.RangeMarksTicks() return anyYards end
+function ns.RangeMarksTick()
+	if not (anyYards and ns.RangeState.foe) then return end
+	stats.ticks = stats.ticks + 1
+	Y.NextCheck(GetTime())
+	local words = Y.Words(Y.Bracket())
+	if words == distance then return end
+	distance = words
+	for _, family in ipairs(FAMILIES) do
+		local line = boxes[family] and boxes[family].words[1]
+		if line and line.on then line.text:SetText(words or "") end
+	end
+end
+function ns.RangeMarksNewTarget()
+	distance = nil
+	for _, family in ipairs(FAMILIES) do
+		local box = boxes[family]
+		if box then
+			box.plate = nil
+			for _, icon in ipairs(box.icons) do
+				icon.was = nil
+				Glow(icon, false)
+			end
+		end
+	end
+end
+local hooked = false
+function ns.RangeMarksRefresh()
+	ReadRows()
+	if any and not hooked and _G.CinematicRangeHint then
+		hooked = true
+		ns.TimedHookScript("Visions/RangeMarks.lua", _G.CinematicRangeHint, "OnShow", Draw)
+		ns.TimedHookScript("Visions/RangeMarks.lua", _G.CinematicRangeHint, "OnHide", Draw)
+	end
+	Hear("NAME_PLATE_UNIT_ADDED", anyPlate)
+	Hear("NAME_PLATE_UNIT_REMOVED", anyPlate)
+	Draw()
+	if not any then Hear("SPELL_UPDATE_COOLDOWN", false) end
+end
+ns.TimedSetScript("Visions/RangeMarks.lua", events, "OnEvent", function(_, event, unit)
+	if event == "SPELL_UPDATE_COOLDOWN" then
+		for _, family in ipairs(FAMILIES) do
+			local box = boxes[family]
+			for _, icon in ipairs(box and box.icons or {}) do
+				if icon.on and icon.swipe and Get(family, "cooldown") then SetCooldown(icon.swipe, icon.spell) end
+			end
+		end
+		if markSwipe and markSwipe:IsShown() and ns.RangeState.spell then SetCooldown(markSwipe, ns.RangeState.spell) end
+		return
+	end
+	if event == "PLAYER_REGEN_ENABLED" then return Draw() end
+	-- (Only your target's plate matters; an answer the game hides may be it.)
+	local ok, same = pcall(UnitIsUnit, unit, "target")
+	if ok and (issecretvalue and issecretvalue(same) or ns.Flag(same)) then
+		if boxes.Plate then boxes.Plate.plate = nil end
+		Draw()
+	end
+end)
+ns.rangeMarkBoxes = boxes -- (the tests)
+end) -- (ns.Module "visions")

@@ -9,6 +9,7 @@ local client = arg and arg[1] or "forever"
 local env = dofile("Tools/offline/rangevisionenv.lua")
 local Matrix = dofile("Tools/offline/matrix.lua")
 local ns, Run, Answer = env.ns, env.Run, env.Answer
+env.AsBefore()
 ns.IsCineModeOn = function() return false end
 env.EventMode()
 

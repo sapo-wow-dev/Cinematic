@@ -9774,6 +9774,123 @@ STEPS[#STEPS + 1] = function()
 	ns.db.combatTextPagesV1 = true
 end
 
+-- Range Vision is one page since 2026-12-25 (Visions/RangePage.lua): one spell for the page, its rows following it, and its
+-- looks' settings beside them, no Look page with a switch of its own. An existing player sees what they saw:
+-- * Spells: every row asked your longest attack ("auto") till one was picked. The page's is what the first row in use asked,
+--   the rows asking the same follow it, another's pick stays its own. (Never the new Auto, by your talents: that can be
+--   another spell.) rangeHintSpell<CLASS>, the page's now, held the one spell from before the places (2026-12-11): unread since.
+-- * The Look page off, or Enable Style, which it isn't under now: every look drew as it starts, so it does. One of its four
+--   parts off: that part as it was off. (Mark off with words still showing stays its switch: no setting says that.)
+-- The live settings, saved profiles, reset points, backups and older shared codes. Tools/offline/rangekeepmatrix.lua, and
+-- rangepagekeep.lua. Cost: once ever, a base per saved profile and reset point.
+function ns.RangePageForImport(store, base)
+	if type(store) ~= "table" then return end
+	local DEFAULTS, slots = ns.DEFAULTS, ns.RANGE_SLOTS_OF
+	local function Now(key)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = DEFAULTS[key] end
+		return value
+	end
+	local function Put(key, value)
+		if Now(key) ~= value then store[key] = value end
+	end
+	-- The rows in use, in the page's order.
+	local used, all = {}, {}
+	for _, type_ in ipairs(ns.RANGE_TYPES) do
+		for i, slot in ipairs(slots[type_]) do
+			all[#all + 1] = slot
+			if i == 1 or Now("rangeCopy" .. slot) == true then
+				local on
+				if type_ == "Self" then on = Now("rangeLookSelfHighlight") == true
+				elseif type_ == "Sound" then
+					on = (tonumber(Now(ns.RANGE_SOUND_KEYS.into[slot])) or 0) ~= 0 or (tonumber(Now(ns.RANGE_SOUND_KEYS.out[slot])) or 0) ~= 0
+				else on = Now(ns.RANGE_ROW_CHOICE[slot]) ~= "none" end
+				if on then used[#used + 1] = slot end
+			end
+		end
+	end
+	for key in pairs(DEFAULTS) do
+		local class = type(key) == "string" and key:match("^rangeHintSpell(%u+)$")
+		if class then
+			local function Asked(slot)
+				local value = Now("rangePlaceSpell" .. slot .. class)
+				if value == nil or value == "page" or value == "talents" then return "auto" end
+				return value
+			end
+			local isUsed, page = {}, Asked(used[1] or "You")
+			for _, slot in ipairs(used) do isUsed[slot] = true end
+			for _, slot in ipairs(all) do
+				local value = Asked(slot)
+				-- (A place not in use, no spell picked: the page's, once it is.)
+				if value == page or value == "auto" and not isUsed[slot] then value = "page" end
+				Put("rangePlaceSpell" .. slot .. class, value)
+			end
+			store[key] = page
+		end
+	end
+	-- Its looks.
+	local PART = "tabOn:" .. ns.RANGE_STYLE_TABS .. ":"
+	local styleOff = ns.ModuleLoaded("style") and Now("styleGeneral") == false
+	if styleOff or Now("rangeHintStyle") == false then
+		local apart = {} -- (the rows' own choices and ticks: no look's settings)
+		for _, tick in ipairs(ns.RANGE_LOOK_TICKS or {}) do apart[tick.key] = true end
+		for _, choice in ipairs(ns.RANGE_LOOK_CHOICES or {}) do apart[choice.key] = true end
+		for key in pairs(ns.RANGE_STYLE_TAB_OF) do Put(key, DEFAULTS[key]) end
+		for id in pairs(ns.RANGE_LOOK_STYLE) do
+			local prefix = "rangeLook" .. id
+			for key, start in pairs(DEFAULTS) do
+				if type(key) == "string" and #key > #prefix and key:sub(1, #prefix) == prefix and not apart[key] then Put(key, start) end
+			end
+		end
+		for n = 1, 4 do Put(PART .. n, true) end
+		Put("rangeHintStyle", true)
+	else
+		for n = 2, 4 do
+			if Now(PART .. n) == false then
+				for key, tab in pairs(ns.RANGE_STYLE_TAB_OF) do
+					if tab == n then
+						local off = ns.RANGE_STYLE_OFF[key]
+						if off == nil then off = DEFAULTS[key] end
+						Put(key, off)
+					end
+				end
+				Put(PART .. n, true)
+			end
+		end
+	end
+end
+function ns.RangePageForOld(db)
+	local Convert = ns.RangePageForImport
+	local function Base(name)
+		local ok, base = pcall(ns.RawProfileBase, name)
+		return ok and type(base) == "table" and base or nil
+	end
+	Convert(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, Base(name))
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Convert(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangePageV1 then return end
+	if not ns.newInstall then
+		if not ns.ModuleLoaded("visions") then return end -- (its settings aren't there to go by till it's back)
+		ns.RangePageForOld(ns.db)
+	end
+	ns.db.rangePageV1 = true
+end
+
 -- Damage Vision's new types and its one page (2026-12-26): new installs start on the Medal, with the game's frames, the
 -- whole group on the race and medals on the ladder. Who had Cinematic before sees what they saw: the type they have
 -- (the gap bar, if never picked), each type as it looked, and the plain look if Enable Style was off (its look is on

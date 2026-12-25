@@ -29,7 +29,7 @@ texture: sizes in the code still hold).
                                       portrait ring, whole and a sixteenth of it
   RangeArt_portraitsweep_<weight>_core, _portraitdash_<weight>_core  its
                                       animations' streak and dashes (no rims)
-Usage: python Media/make_range_art.py Textures [--reticle-only | --wave-only | --portrait-only]"""
+Usage: python Media/make_range_art.py Textures [--reticle-only | --wave-only | --portrait-only | --cone-only]"""
 import os
 import sys
 
@@ -562,15 +562,41 @@ def waves():
     return 2 * len(WAVE_WEIGHTS) + 4
 
 
+def cone():
+    """Under you's Cone: a quarter circle opening up the screen, lying flat; its two sides and far edge soft lines, a
+    faint fill. White, tinted in game. 128 x 128, drawn 1 by 0.66."""
+    k = 4
+    ys, xs = np.mgrid[0:N * k, 0:N * k]
+    x, y = (xs + 0.5) / k - N / 2, N - 8 - (ys + 0.5) / k  # from its tip, up
+    half, far = np.arctan2(52, 74), np.hypot(52, 74) * 1.12
+    r, turn = np.hypot(x, y), np.abs(np.arctan2(x, y))
+    # Distance to the outline: the sides, and the far arc.
+    side = np.where(r * np.cos(half - turn) > 0, np.abs(r * np.sin(half - turn)), r)
+    side = np.where(r > far, np.hypot(side, r - far), side)
+    arc = np.where(turn <= half, np.abs(r - far), 1e3)
+    d = np.minimum(side, arc)
+    line = np.clip(3.2 - d, 0, 1) + 0.45 * np.exp(-(np.maximum(d - 2.2, 0) / 4.0) ** 2)
+    fill = np.where((turn < half) & (r < far), 0.06 + 0.16 * (r / far) ** 2, 0)
+    a = np.clip(np.maximum(line, fill), 0, 1)
+    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8), "L").resize((N, N), Image.BOX))
+    white = np.full((N, N), 255, np.uint8)
+    save(Image.fromarray(np.dstack((white, white, white, a)), "RGBA"), "RangeArt_cone")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[2] == "--cone-only":
+        cone()
+        print(f"made 1 texture in {OUT}")
+        return
     if len(sys.argv) > 2 and sys.argv[2] == "--wave-only":
         print(f"made {waves()} textures in {OUT}")
         return
     if len(sys.argv) > 2 and sys.argv[2] == "--portrait-only":
         print(f"made {portraits()} textures in {OUT}")
         return
-    count = waves() + portraits()
+    cone()
+    count = waves() + portraits() + 1
     for weight in RETICLE_WEIGHTS:
         for name, (r, c) in (("reticlehook", reticle_hook(weight)), ("reticledot", reticle_dot(weight))):
             save(r, f"RangeArt_{name}_{weight}_rim")

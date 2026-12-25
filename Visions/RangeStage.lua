@@ -1,0 +1,577 @@
+-- Cinematic: the picture on Range Vision's page (Visions/RangePage.lua; Tools/range-vision-menu-plan.md): you, an enemy as far off
+-- as you like, and each spell where its range ends on the ground between you. Drag the enemy: everything answers as it would
+-- in the game. Drag a spell: its range is set. Each row is decided by the game's own code (ns.RangeWhenShows) and drawn by it
+-- (ns.RangeDraw: the live looks' rig), so it can't drift from what you get.
+-- Cost: nothing with the page shut. Open, a frame loop only while something moves: a drag, the walk (13 s, as the page
+-- opens and with the eye) or a look easing; then it rests. Everything is made once with the page.
+local _, ns = ...
+ns.Module("visions", function()
+local D = ns.RangeDraw
+if not D then return end
+local Y = ns.RangeYards
+local L = ns.L
+local min, max, floor, ceil = math.min, math.max, math.floor, math.ceil
+
+local X0, PX = 74, 9.2 -- (where you stand, and how wide a yard is)
+local NEAR, FAR = 6, 46 -- (how close and how far the enemy goes)
+local GROUND, ICON = 20, 19 -- (the ground line over the picture's bottom; a spell's icon on it)
+local WALK_TIME, PRESS_EVERY, CLICK_EVERY = 13, 2.2, 2.6
+local YOU_SCALE, PLATE_SCALE = 0.7, 0.8
+local FAMILIES = { "You", "Plate", "Frame" }
+local MARK_PX = { You = 22, Plate = 20, Frame = 18 }
+local BLUE = { 0.55, 0.85, 1 } -- (the game's Self Highlight)
+
+-- How far the enemy is at a moment of the walk: in, a while in range, out again.
+local function WalkAt(t)
+	local p = t / WALK_TIME
+	p = p < 0.4 and p / 0.4 or p < 0.55 and 1 or p < 0.9 and 1 - (p - 0.55) / 0.35 or 0
+	return 42 - 35 * p * p * (3 - 2 * p)
+end
+local function Ease(now, want, dt, time)
+	if now == want then return now end
+	local step = dt / time
+	return want > now and min(want, now + step) or max(want, now - step)
+end
+-- How far a spell reaches on the picture.
+function ns.RangeStageYards(spell) return spell and (Y.Of(spell) or ns.RangeSpellReach(spell)) or 5 end
+local Yards = ns.RangeStageYards
+local textures = {}
+local function Texture(spell)
+	local file = textures[spell]
+	if not file then
+		file = spell and (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spell) or GetSpellTexture and GetSpellTexture(spell))
+			or 134400 -- (the question mark)
+		textures[spell or 0] = file
+	end
+	return file
+end
+ns.RangeSpellTexture = Texture
+
+local function SpellIcon(parent, size)
+	local icon = CreateFrame("Frame", nil, parent)
+	icon:SetSize(size, size)
+	local edge = icon:CreateTexture(nil, "BACKGROUND")
+	edge:SetPoint("TOPLEFT", -1, 1)
+	edge:SetPoint("BOTTOMRIGHT", 1, -1)
+	edge:SetColorTexture(0, 0, 0, 0.8)
+	icon.edge = edge
+	icon.art = icon:CreateTexture(nil, "ARTWORK")
+	icon.art:SetAllPoints()
+	icon.art:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	return icon
+end
+
+-- picture: UI/CardKit.lua's (its .fx, .width, .height). how: { drag(spell, yards) a spell dragged to a new range, also() one
+-- more spell to show on the ground (the page's, on its own list) }.
+function ns.MakeRangeStage(picture, how)
+	local fx, W, H = picture.fx, picture.width, picture.height
+	local stage = CreateFrame("Frame", nil, fx)
+	stage:SetAllPoints(fx)
+
+	-- The world (the camera's two looks move it), the screen over it.
+	local world = CreateFrame("Frame", nil, stage)
+	world:SetSize(W, H)
+	world:SetPoint("CENTER", stage, "CENTER", 0, 0)
+	local screen = CreateFrame("Frame", nil, stage)
+	screen:SetAllPoints(stage)
+	screen:SetFrameLevel(world:GetFrameLevel() + 12)
+	local glow = world:CreateTexture(nil, "BACKGROUND", nil, -7)
+	glow:SetTexture(ns.TEXTURES .. "SoftGlow")
+	glow:SetPoint("TOPLEFT", world, "TOPLEFT", 40, 30)
+	glow:SetPoint("BOTTOMRIGHT", world, "BOTTOMRIGHT", -40, -30)
+	glow:SetVertexColor(0.45, 0.58, 0.66, 0.3)
+
+	-- The ground, lit as far as you reach, and the enemy's spot on it.
+	local function Line(sub, r, g, b, a)
+		local line = world:CreateTexture(nil, "BACKGROUND", nil, sub)
+		line:SetColorTexture(r, g, b, a)
+		line:SetHeight(2)
+		line:SetPoint("LEFT", world, "BOTTOMLEFT", X0, GROUND)
+		return line
+	end
+	Line(1, 1, 1, 1, 0.18):SetWidth((FAR - 0) * PX)
+	local lit = Line(2, 1, 0.82, 0, 0.5)
+	local drop = world:CreateTexture(nil, "BACKGROUND", nil, 1)
+	drop:SetColorTexture(1, 1, 1, 0.2)
+	drop:SetWidth(1)
+
+	-- You, and what lies under you.
+	local figure = ns.VisionPreviewUnit(world, "player", 34, 0.35, 0.6, 1)
+	figure:SetPoint("CENTER", world, "TOPLEFT", X0, -84)
+	local youHost = CreateFrame("Frame", nil, world)
+	youHost:SetScale(YOU_SCALE)
+	youHost:SetSize(1, 1)
+	youHost:SetPoint("CENTER", world, "TOPLEFT", X0 / YOU_SCALE, -108 / YOU_SCALE)
+	local ring = figure:CreateTexture(nil, "BACKGROUND", nil, 2)
+	ring:SetTexture(ns.RangeArtPath("wave_normal"))
+	ring:SetSize(78, 26)
+	ring:SetPoint("CENTER", figure, "BOTTOM", 0, -3)
+	local outline = figure:CreateTexture(nil, "OVERLAY")
+	outline:SetTexture(ns.RangeArtPath("ring_bold"))
+	outline:SetSize(54, 54)
+	outline:SetPoint("CENTER")
+	local over = figure:CreateTexture(nil, "OVERLAY")
+	over:SetTexture(ns.RangeArtPath("chevron_normal"))
+	over:SetTexCoord(0, 1, 1, 0)
+	over:SetSize(26, 26)
+	over:SetPoint("BOTTOM", figure, "TOP", 0, -4)
+	local selfs = { Circle = ring, Outline = outline, Icon = over }
+	for _, t in pairs(selfs) do
+		t:SetVertexColor(BLUE[1], BLUE[2], BLUE[3])
+		t:SetAlpha(0)
+	end
+
+	-- The enemy: its portrait, its nameplate over it.
+	local mob = ns.VisionPreviewUnit(world, "Interface\\Icons\\Ability_Hunter_Pet_Bear", 32, 0.85, 0.22, 0.22)
+	local plateHost = CreateFrame("Frame", nil, world)
+	plateHost:SetScale(PLATE_SCALE)
+	plateHost:SetSize(1, 1)
+	local bar = CreateFrame("Frame", nil, plateHost)
+	bar:SetSize(96, 9)
+	bar:SetPoint("CENTER", plateHost, "CENTER", 0, 0)
+	local back = bar:CreateTexture(nil, "BACKGROUND")
+	back:SetPoint("TOPLEFT", -1, 1)
+	back:SetPoint("BOTTOMRIGHT", 1, -1)
+	back:SetColorTexture(0, 0, 0, 0.8)
+	local fill = bar:CreateTexture(nil, "ARTWORK")
+	fill:SetAllPoints()
+	fill:SetColorTexture(0.79, 0.2, 0.2, 1)
+	local name = plateHost:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	name:SetPoint("BOTTOM", bar, "TOP", 0, 3)
+	name:SetText(L["Bear"])
+	name.searchSkip = true
+
+	-- The rig the looks draw on, as the live one.
+	local rig = D.MakeRig({ you = youHost, plate = plateHost, edge = screen, height = function() return H end, width = function() return W end })
+	D.PlacePlate(rig, bar)
+	local small = D.You.SmallFrame(screen, 38)
+	small:SetPoint("TOPLEFT", stage, "TOPLEFT", 14, -12)
+
+	-- The icons and the distances: a line of them by each family.
+	local boxes = {}
+	for _, family in ipairs(FAMILIES) do
+		local box = CreateFrame("Frame", nil, family == "Frame" and screen or world)
+		box:SetSize(1, 1)
+		box:SetFrameLevel(screen:GetFrameLevel() + 6)
+		box.icons = {}
+		box.words = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		box.words:SetShadowOffset(1, -1)
+		box.words.searchSkip = true
+		box.words:SetAlpha(0)
+		boxes[family] = box
+	end
+	boxes.Plate:SetPoint("BOTTOM", plateHost, "CENTER", 0, 22)
+	boxes.Frame:SetPoint("LEFT", small, "RIGHT", 8, 0)
+	boxes.You:SetPoint("CENTER", youHost, "CENTER", 0, 0)
+	local mark = CreateFrame("Frame", nil, youHost) -- (Under you's first icon: Range Hint's own, drawn by it)
+	mark:SetSize(140, 40)
+	mark:SetPoint("CENTER", youHost, "CENTER", 0, 0)
+	mark:SetAlpha(0)
+	local markParts, markInfo = ns.RangeHintMakeParts(mark), { why = "out of range" }
+
+	-- What the settings say --------------------------------------------------------------------------------------------
+	local st = D.NewState()
+	st.targetOf, st.maxStepsOf, st.wasInOf, st.maxSteps = {}, {}, {}, 3
+	local pls, slots = {}, {} -- ([slot] = its kept answer; the slots in use)
+	for _, slot in ipairs(ns.RANGE_ALL_PLACES) do
+		pls[slot] = { heldUntil = 0, show = false, want = 0, k = 0, slot = slot }
+		st.targetOf[slot], st.maxStepsOf[slot] = 0, 3
+	end
+	st.holdNow = function(_, id)
+		local pl = pls[D.RowOf[id]]
+		return pl and pl.used and pl.when == "always" and pl.reaches == true or false
+	end
+	local on, lookOn, ids, plateOut = false, {}, {}, { Brackets = false, Arrows = false, Beacon = false, Claws = false }
+	local clock, d, held, walkAt = 0, 38, nil, nil
+	local pressAt, clickAt, camK, selfK = -9, -9, 0, 0
+	local ground, used = {}, {} -- (the ground's icons, by spell)
+	local function Want(look) return lookOn[look] == true end
+	local function Setting(key)
+		local value = ns.GetDB()[key]
+		if value == nil then value = ns.DEFAULTS[key] end
+		return value
+	end
+	local function XOf(yards) return X0 + yards * PX end
+
+	-- A spell's icon on the ground, draggable.
+	local dragging -- { enemy = true } or { spell = id }
+	local function CursorYards()
+		local x = GetCursorPosition()
+		local left = stage:GetLeft()
+		return left and (x / stage:GetEffectiveScale() - left - X0) / PX or 0
+	end
+	local driver = CreateFrame("Frame", nil, stage)
+	driver:Hide()
+	local function StartDrag(what)
+		dragging, walkAt = what, nil
+		driver:Show()
+	end
+	local function StopDrag() dragging = nil end
+	local function GroundIcon(spell)
+		local icon = ground[spell]
+		if icon then return icon end
+		icon = SpellIcon(world, ICON)
+		icon:SetFrameLevel(world:GetFrameLevel() + 5)
+		icon.art:SetTexture(Texture(spell))
+		icon.spell = spell
+		if how.drag and Y.Can() then
+			icon:EnableMouse(true)
+			icon:SetScript("OnMouseDown", function() StartDrag(icon) end)
+			icon:SetScript("OnMouseUp", StopDrag)
+		end
+		icon:SetScript("OnEnter", function()
+			GameTooltip:SetOwner(icon, "ANCHOR_TOP")
+			GameTooltip:SetText(("%s, %s"):format(ns.RangeSpellName(spell) or "?", L["%d yd"]:format(Yards(spell))), 1, 0.82, 0)
+			if how.drag and Y.Can() then GameTooltip:AddLine(L["Drag it to set its range."], 1, 1, 1, true) end
+			GameTooltip:Show()
+		end)
+		icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		ground[spell] = icon
+		return icon
+	end
+	local stacked = {}
+	local function Ground()
+		local reach = 0
+		wipe(stacked)
+		for spell, icon in pairs(ground) do if not used[spell] then icon:Hide() end end
+		for i = 1, #used do
+			local spell = used[i]
+			local icon, yards = GroundIcon(spell), Yards(spell)
+			stacked[yards] = (stacked[yards] or 0) + 1
+			icon:ClearAllPoints()
+			icon:SetPoint("CENTER", world, "BOTTOMLEFT", XOf(min(FAR, yards)), GROUND + (stacked[yards] - 1) * (ICON + 3))
+			local within = d <= yards
+			if icon.within ~= within then
+				icon.within = within
+				icon.art:SetDesaturated(not within)
+				local c = within and 1 or 0.6
+				icon.art:SetVertexColor(c, c, c)
+				icon.edge:SetColorTexture(within and 1 or 0.3, within and 0.82 or 0.3, within and 0 or 0.3, 1)
+			end
+			icon:Show()
+			reach = max(reach, yards)
+		end
+		lit:SetWidth(max(1, min(d, reach) * PX))
+	end
+	local function Use(spell)
+		if spell and not used[spell] then
+			used[spell] = true
+			used[#used + 1] = spell
+		end
+	end
+
+	-- The settings read: each row in use, its look, spell and When.
+	local function Read()
+		on = ns.RangeHintOn()
+		wipe(slots)
+		wipe(ids)
+		wipe(used)
+		local st_of = ns.RANGE_LOOK_STYLE_OF
+		for _, look in ipairs(ns.RANGE_LOOKS) do
+			lookOn[look] = on and D.On(look) or false
+			local id = st_of[look]
+			if lookOn[look] and id then ids[#ids + 1] = id end
+		end
+		for _, slot in ipairs(ns.RANGE_ALL_PLACES) do
+			local pl = pls[slot]
+			pl.used = on and ns.RangePlaceOn(slot) or false
+			if pl.used then
+				slots[#slots + 1] = pl
+				local when = Setting("rangePlaceWhen" .. slot)
+				if when ~= pl.when then pl.upAt, pl.heldUntil, pl.wasIn, pl.kept = nil, 0, nil, false end
+				pl.when = when
+				pl.keep = ns.RANGE_KEEP_KEY[slot] and tonumber(Setting(ns.RANGE_KEEP_KEY[slot]))
+				pl.spell = ns.RangeHintChosenSpell(slot)
+				pl.yards = Yards(pl.spell)
+				pl.choice = ns.RANGE_ROW_CHOICE[slot] and Setting(ns.RANGE_ROW_CHOICE[slot])
+				Use(pl.spell)
+			else
+				pl.show, pl.want, pl.reaches, st.targetOf[slot] = false, 0, nil, 0
+			end
+		end
+		if #used == 0 then Use(ns.RangeHintChosenSpell("page")) end
+		if how.also then Use(how.also()) end
+		if not held then held = min(44, Yards(ns.RangeHintChosenSpell("page")) + 8) d = held end
+		if lookOn.rangeLookSpell then
+			markInfo.spell = ns.RangeHintChosenSpell(ns.RangeLookHolder("rangeLookSpell"))
+			ns.RangeHintDraw(markParts, markInfo)
+		end
+	end
+
+	-- Icons and distances, by their rows.
+	local function Marks(dt)
+		local moving = false
+		for _, family in ipairs(FAMILIES) do
+			local box, keys = boxes[family], ns.RANGE_MARK_KEYS[family]
+			local size = MARK_PX[family] * (tonumber(Setting(keys.size)) or 1) / (family == "You" and 1.5 or 1)
+			local red, cools, up, words = Setting(keys.red), Setting(keys.cooldown), 0, nil
+			local markRow = family == "You" and lookOn.rangeLookSpell and ns.RangeLookHolder("rangeLookSpell")
+			for i, slot in ipairs(ns.RANGE_SLOTS_OF[family]) do
+				local pl, icon = pls[slot], box.icons[i]
+				local isIcon = pl.used and pl.choice == "spell"
+				local want = isIcon and pl.show and 1 or 0
+				if slot == markRow then
+					if pl.k ~= want then
+						pl.k = Ease(pl.k, want, dt, 0.2)
+						moving = moving or pl.k ~= want
+					end
+					mark:SetAlpha(pl.k)
+					if want == 1 then
+						up = up + 1
+						local far = red and pl.reaches == false
+						if mark.far ~= far and markParts.shape and markParts.shape.SetVertexColor then
+							mark.far = far
+							ns.RangeHintDraw(markParts, markInfo)
+							if far then markParts.shape:SetVertexColor(0.9, 0.12, 0.12) end
+						end
+					end
+				else
+					if want == 1 and not icon then
+						icon = SpellIcon(box, size)
+						icon:SetAlpha(0)
+						icon.k = 0
+						box.icons[i] = icon
+					end
+					if icon then
+						if icon.k ~= want then
+							icon.k = Ease(icon.k, want, dt, 0.18)
+							moving = moving or icon.k ~= want
+							icon:SetAlpha(icon.k)
+						end
+						if want == 1 then
+							up = up + 1
+							icon.at = up
+							icon:SetSize(size, size)
+							if icon.spell ~= pl.spell then
+								icon.spell = pl.spell
+								icon.art:SetTexture(Texture(pl.spell))
+							end
+							local far = red and pl.reaches == false
+							icon.art:SetVertexColor(far and 0.9 or 1, far and 0.12 or 1, far and 0.12 or 1)
+							if cools and not icon.swipe then
+								icon.swipe = CreateFrame("Cooldown", nil, icon, "CooldownFrameTemplate")
+								icon.swipe:SetAllPoints(icon)
+								if icon.swipe.SetDrawEdge then icon.swipe:SetDrawEdge(false) end
+							end
+							if icon.swipe and icon.cools ~= cools then
+								icon.cools = cools
+								if cools then icon.swipe:SetCooldown(GetTime(), 8) else icon.swipe:Clear() end
+							end
+						end
+					end
+				end
+				if not words and pl.used and pl.choice == "yards" and pl.show then words = pl end
+			end
+			if family == "You" and not markRow then mark:SetAlpha(0) end
+			local step = size + 3
+			for _, icon in pairs(box.icons) do
+				if icon.k > 0 and icon.at then
+					icon:ClearAllPoints()
+					local x = family == "Frame" and size / 2 + (icon.at - 1) * step or (icon.at - (up + 1) / 2) * step
+					if family == "You" and markRow then x = (icon.at - 1) * step end
+					icon:SetPoint(family == "Plate" and "BOTTOM" or "CENTER", box, family == "Plate" and "BOTTOM" or "CENTER", x, 0)
+				end
+			end
+			local want = words and 1 or 0
+			box.k = Ease(box.k or 0, want, dt, 0.18)
+			moving = moving or box.k ~= want
+			box.words:SetAlpha(box.k)
+			if words then
+				local inside = words.reaches == true
+				local r, g, b
+				if inside and Setting(keys.inOwn) then r, g, b = Setting(keys.inR), Setting(keys.inG), Setting(keys.inB)
+				elseif not inside and Setting(keys.own) then r, g, b = Setting(keys.r), Setting(keys.g), Setting(keys.b)
+				else r, g, b = ns.RangeHintMarkColor(words.spell, inside) end
+				box.words:SetTextColor(r, g, b)
+				local near, far
+				for _, stop in ipairs(Y.STOPS) do
+					if d > stop then near = stop elseif not far then far = stop end
+				end
+				local text = Y.Words(near, far, true)
+				if box.said ~= text then
+					box.said = text
+					box.words:SetText(text or "")
+				end
+				box.words:SetTextHeight(12 * max(0.4, tonumber(Setting(keys.ySize)) or 1))
+				box.words:ClearAllPoints()
+				if family == "Plate" then box.words:SetPoint("BOTTOM", box, "BOTTOM", 0, up > 0 and size + 3 or 0)
+				elseif family == "Frame" then box.words:SetPoint("LEFT", box, "LEFT", up * step + 2, 0)
+				else box.words:SetPoint("TOP", box, "CENTER", 0, up > 0 and -size / 2 - 3 or 5) end
+			end
+			if family == "Plate" then rig.beaconLift = (17 * PLATE_SCALE + (up > 0 and size + 4 or 0) + (words and 14 or 0)) / PLATE_SCALE end
+		end
+		return moving
+	end
+
+	-- One frame: the enemy moved, every row answered, all of it drawn. Gives whether anything still moves.
+	local function Place()
+		local x = XOf(d)
+		mob:ClearAllPoints()
+		mob:SetPoint("CENTER", world, "TOPLEFT", x, -92)
+		plateHost:ClearAllPoints()
+		plateHost:SetPoint("CENTER", world, "TOPLEFT", x / PLATE_SCALE, -60 / PLATE_SCALE)
+		drop:ClearAllPoints()
+		drop:SetPoint("BOTTOM", world, "BOTTOMLEFT", x, GROUND)
+		drop:SetHeight(max(1, H - GROUND - 112))
+	end
+	local function Click()
+		local line, rng = ns.RangeLookHolder("rangeLookClickLine"), ns.RangeLookHolder("rangeLookClickRing")
+		local function Plays(slot, look)
+			local pl = slot and lookOn[look] and pls[slot]
+			if not pl then return false, nil end
+			local reaches = d <= Yards(ns.RangeHintChosenSpell(slot))
+			return ns.RangeClickPlays(Setting("rangePlaceWhen" .. slot), reaches), reaches
+		end
+		local lineOn, lineIn = Plays(line, "rangeLookClickLine")
+		local ringOn, ringIn = Plays(rng, "rangeLookClickRing")
+		if not (lineOn or ringOn) then return end
+		local reaches = lineIn
+		if not lineOn then reaches = ringIn end
+		D.AddClick(rig, { from = bar, age = 0, line = lineOn, ring = ringOn, reaches = reaches, reachesRing = ringIn })
+	end
+	local function Step(_, dt)
+		clock = clock + dt
+		if dragging then
+			local yards = CursorYards()
+			if dragging.spell then
+				local stop = Y.Nearest(yards)
+				if stop ~= Yards(dragging.spell) then how.drag(dragging.spell, stop) end
+			else
+				held = max(NEAR, min(FAR, yards))
+				d = held
+			end
+		elseif walkAt then
+			local t = clock - walkAt
+			if t >= WALK_TIME then walkAt = nil else d = WalkAt(t) end
+		end
+		if not walkAt and not dragging and d ~= held then d = Ease(d, held, dt, 0.05) end
+		Place()
+		Ground()
+		-- (An attack pressed and the enemy clicked, over and over while it walks.)
+		local pressed = on and walkAt and clock - pressAt >= PRESS_EVERY or stage.pressNow and on
+		if pressed then pressAt = clock end
+		if on and (walkAt and clock - clickAt >= CLICK_EVERY or stage.clickNow) then
+			clickAt = clock
+			Click()
+		end
+		stage.pressNow, stage.clickNow = nil, nil
+		local waiting = false
+		for i = 1, #slots do
+			local pl = slots[i]
+			if pl.when ~= "any" and ns.RANGE_BASE_OF_SLOT[pl.slot] ~= "Click" and pl.slot ~= "Click" then
+				local reaches = d <= pl.yards
+				local n = reaches and 0 or max(1, min(3, ceil((d - pl.yards) / 4)))
+				local press = ns.RANGE_PRESS_WHEN[pl.when]
+				if pressed and press and (pl.when == "pressin") == reaches then pl.heldUntil = clock + ns.RangeMomentTime(pl.keep) end
+				pl.show, pl.want = ns.RangeWhenShows(pl, pl.when, false, true, not reaches, reaches and "in range" or "out of range", reaches, n,
+					clock, pl.keep)
+				if press and pl.show and pl.when == "pressout" then pl.want = 3 end
+				pl.reaches = reaches
+				st.targetOf[pl.slot] = pl.want
+				if pl.heldUntil > clock or pl.kept then waiting = true end
+			end
+		end
+		st.target, st.has, st.dt = st.targetOf.You, on, dt
+		local moving = D.Advance(st, dt, ids)
+		for i = 1, #slots do
+			local pl = slots[i]
+			if pl.reaches ~= nil and not ns.RANGE_PRESS_WHEN[pl.when] then
+				local isIn = pl.reaches and not pl.kept
+				if isIn and st.wasInOf[pl.slot] == false then D.Arrive(st, pl.slot) end
+				st.wasInOf[pl.slot] = isIn
+			end
+		end
+		st.wasIn = st.wasInOf.You
+		local ripple = lookOn.rangeLookRippleYou and (st.targetOf[D.RowOf.RippleYou] or 0) > 0
+		D.Pulse(st, ripple)
+		local r, g, b = D.Color()
+		D.DrawYou(rig, st, Want, 1, r, g, b)
+		rig.plate:Show()
+		for id in pairs(plateOut) do plateOut[id] = (st.targetOf[D.RowOf[id]] or 0) > 0 end
+		D.DrawPlate(rig, st, Want, 1, r, g, b, plateOut)
+		D.You.DrawFrame(small.rig, st, Want, 1, r, g, b)
+		D.DrawEdges(rig, st, Want, 1, r, g, b)
+		D.ClicksAge(rig, dt)
+		D.DrawClick(rig, Want, 1, r, g, b)
+		if Marks(dt) then moving = true end
+		-- The game's Self Highlight, and the camera easing back or turning.
+		local selfWant = lookOn.rangeLookSelfHighlight and st.targetOf.Self > 0 and 1 or 0
+		selfK = Ease(selfK, selfWant, dt, 0.2)
+		for part, t in pairs(selfs) do t:SetAlpha(D.Part(part) and selfK or 0) end
+		local breathe = lookOn.rangeLookBreathe and st.targetOf[D.RowOf.Breathe] > 0
+		local lean = lookOn.rangeLookLean and st.targetOf[D.RowOf.Lean] > 0
+		local camWant = (breathe or lean) and 1 or 0
+		stage.cam = lookOn.rangeLookLean and "lean" or "breathe"
+		if camK ~= camWant or stage.camDrawn ~= stage.cam then
+			stage.camDrawn = stage.cam
+			camK = Ease(camK, camWant, dt, 0.5)
+			local k = camK * camK * (3 - 2 * camK)
+			world:SetScale(lookOn.rangeLookBreathe and 1 - 0.08 * k or 1)
+			world:SetPoint("CENTER", stage, "CENTER", lookOn.rangeLookLean and -16 * k or 0, 0)
+		end
+		return moving or waiting or ripple or walkAt ~= nil or dragging ~= nil or d ~= held or selfK ~= selfWant or camK ~= camWant
+			or st.rippleYou > 0 or st.flash > 0 or st.flashYou > 0 or st.flashFrame > 0 or st.clawing or D.ClicksFlying(rig)
+	end
+	-- (At rest a few frames after the last change: the still things settle.)
+	local quiet = 0
+	ns.SetOnUpdate(driver, function(_, elapsed)
+		if dragging and not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) then dragging = nil end
+		if D.Fresh(Step, nil, min(0.05, elapsed)) then quiet = 0 else quiet = quiet + 1 end
+		if quiet > 3 then driver:Hide() end
+	end, function() driver:Hide() end)
+	function stage.Wake()
+		quiet = 0
+		driver:Show()
+	end
+
+	-- What the page calls -----------------------------------------------------------------------------------------------
+	-- A setting changed: read again, and drawn till it rests. show: a slot whose look only shows for a moment, played once.
+	function stage.Changed(show)
+		Read()
+		if show and not walkAt then
+			local when = Setting("rangePlaceWhen" .. show)
+			if ns.RANGE_BASE_OF_SLOT[show] == "Click" or show == "Click" then
+				if clock - clickAt > 0.8 then stage.clickNow = true end
+			elseif ns.RANGE_PRESS_WHEN[when] then
+				stage.pressNow = true
+			elseif when == "arrive" or when == "leave" then
+				stage.Walk()
+			end
+		end
+		stage.Wake()
+	end
+	function stage.Walk(off)
+		walkAt = not off and clock or nil
+		pressAt, clickAt = clock - PRESS_EVERY + 1, clock - CLICK_EVERY + 0.5
+		stage.Wake()
+	end
+	function stage.Walking() return walkAt ~= nil end
+	-- (The tests' and the page shots': the enemy put there, everything as it settles.)
+	function stage.At(yards, seconds)
+		walkAt, held, d = nil, yards, yards
+		Read()
+		for _ = 1, floor((seconds or 2) / 0.05) do D.Fresh(Step, nil, 0.05) end
+	end
+	function stage.Distance() return d end
+	stage.seconds = WALK_TIME
+	stage.rig, stage.state, stage.rows, stage.boxes, stage.ground, stage.small, stage.driver = rig, st, pls, boxes, ground, small, driver
+
+	-- The enemy's handle, over it and its line down to the ground.
+	local handle = CreateFrame("Frame", nil, world)
+	handle:SetPoint("TOPLEFT", plateHost, "CENTER", -44, 10)
+	handle:SetPoint("BOTTOMRIGHT", mob, "BOTTOMRIGHT", 28, -14)
+	handle:SetFrameLevel(world:GetFrameLevel() + 4)
+	handle:EnableMouse(true)
+	handle:SetScript("OnMouseDown", function() StartDrag({}) end)
+	handle:SetScript("OnMouseUp", StopDrag)
+	handle:SetScript("OnEnter", function()
+		GameTooltip:SetOwner(handle, "ANCHOR_TOP")
+		GameTooltip:SetText(L["Drag it closer or farther."], 1, 0.82, 0)
+		GameTooltip:Show()
+	end)
+	handle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	stage.handle = handle
+	stage:SetScript("OnShow", function() figure:Face() end)
+	return stage
+end
+end) -- (ns.Module "visions")

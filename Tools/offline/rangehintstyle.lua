@@ -69,7 +69,7 @@ local function Near(a, b) return type(a) == "number" and type(b) == "number" and
 
 local RH = ns.RangeHint
 Check(RH and ns.RangeHintDraw and ns.RangeHintMakeParts and ns.RangeHintLook, "the look's code loaded")
-Check(ns.CreateRangeHintStylePanel ~= nil, "the Style page's builder loaded (Style module)")
+Check(ns.MakeRangeHintStylePreview ~= nil and ns.CreateRangeHintStylePanel == nil, "its preview loaded (Style module), no Style page of its own")
 if not (RH and ns.RangeHintDraw) then print("FAIL stopping"); os.exit(1) end
 
 -- Records what the drawing sets on each part (the stand-in's setters keep nothing).
@@ -488,7 +488,6 @@ local game = ns.StyleThemeByKey and ns.StyleThemeByKey("game")
 Check(game and game.settings.rangeHintR == nil, "The game's theme leaves the mark as it is")
 
 -- Wiring.
-Check(ns.RangeVisionTabs and #ns.RangeVisionTabs() == 2, "Range Vision's tabs: Vision, Look (this page)")
 Check(ns.SHARED_STYLE.rangeHintFont ~= nil, "its font can follow General's")
 
 -- The one-time update (2026-12-03): a saved 100%, the old default, to the new

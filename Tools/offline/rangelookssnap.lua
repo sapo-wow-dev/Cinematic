@@ -13,6 +13,7 @@
 -- RANGE_SNAP_WRITE=<file> writes the moments instead of comparing.
 RANGE_ENV_RECORD = true -- luacheck: ignore 111
 local env = dofile("Tools/offline/rangevisionenv.lua")
+env.AsBefore()
 local Check, Run, Answer, RL = env.Check, env.Run, env.Answer, env.RL
 
 -- (Trimmed 2026-12-05, the user's notes: the Mark, Arc of dots, Warm edge,
@@ -42,8 +43,8 @@ local MOVING = { arrive = true, click = true }
 local function Play(setup, out, settledOnly)
 	local name = setup[1]
 	-- (Its default: the Style page is off here, so looks read their defaults.)
-	env.ns.DEFAULTS.rangeLookLetterboxFeather = setup.feather or 0
-	env.ns.DEFAULTS.rangeLookTrailMost = setup.most or 1
+	env.ns.db.rangeLookLetterboxFeather = setup.feather or 0
+	env.ns.db.rangeLookTrailMost = setup.most or 1
 	-- (The lightning's path is random: the same each play.)
 	math.randomseed(7)
 	env.Only(unpack(setup, 2))

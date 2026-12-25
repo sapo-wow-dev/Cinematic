@@ -11,7 +11,8 @@
 -- Each look's draw makes no garbage and touches only its own frames.
 local env = dofile("Tools/offline/rangevisionenv.lua")
 local ns, RH, RL, Check, Run, Answer = env.ns, env.RH, env.RL, env.Check, env.Run, env.Answer
-local D = ns.DEFAULTS
+-- (A setting written: the player's own, and what it starts as.)
+local D = setmetatable({}, { __index = ns.DEFAULTS, __newindex = function(_, key, value) ns.DEFAULTS[key], ns.db[key] = value, value end })
 
 local function Count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 local function Ids(t)
@@ -237,7 +238,10 @@ for _, name in ipairs(LOOKS) do
 	-- back, once. None in the 29 after it. A look that makes garbage
 	-- does it in each draw, so the 29 show it. Cleanup v2.1.72: the same 2176 bytes came once in
 	-- the 29 of rangeLookTrail:dots under load, the stack's regrowth landing on a later draw: three
-	-- warm-up draws, not one.)
+	-- warm-up draws, not one. 2026-12-25: 2592 bytes on retail, every run, in no draw after: the stack grown back
+	-- here first, so it can't land in the 29.)
+	local function Deep(n) return n > 0 and 1 + Deep(n - 1) or 0 end
+	Deep(60)
 	for _ = 1, 3 do RL.Draw(0.002) end
 	local before = collectgarbage("count")
 	for _ = 1, 29 do RL.Draw(0.002) end

@@ -1,0 +1,332 @@
+-- Range Vision's looks as they move and arrive (2026-12-25: Visions/RangeArrive.lua), the icons and the distance
+-- (RangeMarks.lua) and the range you set (RangeYards.lua), offline (Lua 5.1 via run.py):
+--   python -I Tools/offline/many.py --clients rangemotion
+-- Each look: out of range it stands still in our code (the game's own animations run it); it comes in with a move, then goes,
+-- or with Always stays, still, in its In range color; out again it looks exactly as it did; crossing back and forth fast leaves
+-- nothing behind; its arrival off: gone as before; no garbage. The icons: red out of range, a cooldown, one a spell; the
+-- distance between two items' ranges, kept through an empty answer. A set range asked by items, everywhere.
+-- luacheck: push ignore 111 112 113 121 122 143 212
+RANGE_ENV_RECORD = true
+local YARDS = 40 -- how far the enemy is, for the items
+local NEED = {} -- [item id] = its range, filled from RangeYards' own list
+IsItemInRange = nil
+C_Item = { IsItemInRange = function(id)
+	if NEED.none then return nil end
+	return NEED[id] and YARDS <= NEED[id] or false
+end, RequestLoadItemDataByID = function() end }
+local env = dofile("Tools/offline/rangevisionenv.lua")
+local ns, Check, wow, Run = env.ns, env.Check, env.wow, env.Run
+if not (C_Item and C_Item.IsItemInRange) then print("FAIL the stand-in dropped C_Item") os.exit(1) end
+local Y, RL, db = ns.RangeYards, env.RL, ns.db
+Check(Y.Can(), "the game can say a distance")
+local lists = {}
+for line in io.lines("Visions/RangeYards.lua") do
+	if line:find("^local STOPS") then break end
+	for yards, ids in line:gmatch("%[(%d+)%] = {([%d, ]+)}") do
+		for id in ids:gmatch("%d+") do lists[tonumber(yards)] = lists[tonumber(yards)] or {} lists[tonumber(yards)][tonumber(id)] = true end
+	end
+end
+-- (Two lists, a client each: 1399 is a 30 yd item on retail, a 35 on Forever.)
+for yards, ids in pairs(lists) do for id in pairs(ids) do NEED[id] = math.max(NEED[id] or 0, yards) end end
+if ns.isRetail then NEED[1399] = 30 end
+Check(NEED[1191] == 20 and NEED[4945] == 40, "its items read")
+-- (A point set again replaces it, as in the game.)
+local setPoint = wow.Methods.SetPoint
+wow.Methods.SetPoint = function(self, point, ...)
+	for i, line in ipairs(rawget(self, "_points") or {}) do if line:match("^(%u+)>") == point then table.remove(self._points, i) break end end
+	return setPoint(self, point, ...)
+end
+-- The target frame.
+local frame = CreateFrame("Frame", "TargetFrame", UIParent)
+_G.TargetFrame = frame
+frame.TargetFrameContainer = CreateFrame("Frame", nil, frame)
+local portrait = frame.TargetFrameContainer:CreateTexture()
+frame.TargetFrameContainer.Portrait = portrait
+local gray = 0
+portrait.SetDesaturation = function(_, v) gray = v end
+portrait.GetVertexColor = function() return 1, 1, 1, 1 end
+portrait.GetWidth = function() return 58 end
+portrait.GetParent = function() return frame.TargetFrameContainer end
+C_Texture.GetAtlasInfo = function(atlas)
+	return { file = 1000 + #atlas, leftTexCoord = 0.1, rightTexCoord = 0.3, topTexCoord = 0.5, bottomTexCoord = 0.7, width = 40, height = 60 }
+end
+-- Every texture and text made from here on, in the order made: what's on screen, new pieces too.
+local made = {}
+for _, method in ipairs({ "CreateTexture", "CreateFontString", "CreateLine" }) do
+	local plain = wow.Methods[method]
+	if plain then
+		wow.Methods[method] = function(self, ...)
+			local t = plain(self, ...)
+			made[#made + 1] = t
+			return t
+		end
+	end
+end
+local function Up(t) -- (shown, and no parent clear)
+	local f = t
+	while f do
+		if (rawget(f, "_a") or 1) <= 0.001 then return false end
+		f = rawget(f, "_parent")
+	end
+	return env.Visible(t) and rawget(t, "_tex") ~= "TempPortraitAlphaMask" -- (a mask: nothing on screen itself)
+end
+local function Shot()
+	local lines = {}
+	for i, t in ipairs(made) do if Up(t) then lines[#lines + 1] = i .. " " .. env.Describe(t) end end
+	lines[#lines + 1] = ("portrait: gray %.2f"):format(gray)
+	for _, line in ipairs(env.Snapshot()) do lines[#lines + 1] = line end
+	return lines
+end
+local function Diff(a, b)
+	local left, words = {}, {}
+	for _, line in ipairs(a) do left[line] = (left[line] or 0) + 1 end
+	for _, line in ipairs(b) do if left[line] then left[line] = left[line] > 1 and left[line] - 1 or nil else words[#words + 1] = "+ " .. line end end
+	for line in pairs(left) do words[#words + 1] = "- " .. line end
+	return words
+end
+local function Put(out)
+	for _, id in ipairs({ 116, 133, 2136 }) do env.Answer(id, not out) end
+	YARDS = out and 45 or 8
+end
+env.EventMode() -- (as both games are)
+ns.IsCineModeOn = function() return false end
+db.handleRangeHint = true
+local function Still() return not RL.driver:IsShown() end
+
+-- Each look ------------------------------------------------------------------------------------------------------------
+local LIST = { { "You", "trail:dots" }, { "You", "trail:chevrons" }, { "You", "reticle" }, { "You", "ripple" }, { "You", "march" }, { "You", "halo" },
+	{ "You", "cone" }, { "Plate", "brackets" }, { "Plate", "arrows" }, { "Plate", "beacon" }, { "Plate", "claws" }, { "Frame", "fade" },
+	{ "Frame", "portraitring" }, { "Edge", "vignette" }, { "Edge", "letterbox" } }
+for _, each in ipairs(LIST) do
+	local type, look = each[1], each[2]
+	local name = type .. " " .. look
+	env.Only()
+	Run(1)
+	local none = Shot()
+	Put(true)
+	env.Target(true)
+	db["rangeLook" .. type], db["rangePlaceWhen" .. type] = look, "out"
+	ns.RangeLooksRefresh()
+	ns.RangeHintRefresh()
+	Run(3)
+	local out = Shot()
+	-- (Claws: one swipe as it gets too far, then nothing. Ripple: rings out, drawn by us as before.)
+	local swipe, waves = look == "claws", look == "ripple"
+	Check(swipe or #Diff(none, out) > 0, name .. ": something up out of range")
+	Check(waves or Still(), name .. ": out of range, none of our code a frame")
+	-- In: it moves, then goes.
+	Put(false)
+	Run(0.3, 0.02)
+	local first = Shot()
+	Check(swipe or #Diff(out, first) > 0 and not Still(), name .. ": comes in with a move")
+	Run(4)
+	Check(Still(), name .. ": then rests")
+	local gone = Shot()
+	-- Out again: exactly as it was.
+	Put(true)
+	Run(4)
+	local again = Diff(out, Shot())
+	Check(waves or #again == 0, name .. ": out again, exactly as before" .. (#again > 0 and " (" .. #again .. ": " .. again[1]:sub(1, 160) .. ")" or ""))
+	-- Back and forth, faster than any of it plays.
+	for i = 1, 24 do Put(i % 2 == 0) Run(0.03 + (i % 7) * 0.06, 0.03) end
+	Put(true)
+	Run(4)
+	again = Diff(out, Shot())
+	Check(waves or #again == 0 and Still(), name .. ": crossed 24 times fast, still as before" .. (#again > 0 and " (" .. again[1]:sub(1, 160) .. ")" or ""))
+	-- The target gone mid-arrival: nothing left.
+	Put(false)
+	Run(0.12, 0.02)
+	env.Target(false)
+	Run(4)
+	local left = Diff(gone, Shot())
+	Check(#left == 0 and Still(), name .. ": the target dropped as it arrives, nothing left" .. (#left > 0 and " (" .. left[1]:sub(1, 160) .. ")" or ""))
+	-- Always: in range it stays up, at rest, in its In range color; the other way back the same.
+	db["rangePlaceWhen" .. type] = "always"
+	ns.RangeLooksRefresh()
+	Put(true)
+	env.Target(true)
+	Run(3)
+	Put(false)
+	Run(4)
+	local inside = Shot()
+	local stays = ns.RangeArrive.STAYS
+	local known = ({ reticle = "Reticle", halo = "Halo", brackets = "Brackets", arrows = "Arrows", beacon = "Beacon", portraitring = "FrameRing", cone = "Cone" })[look]
+	if known and stays[known] then
+		Check(#Diff(gone, inside) > 0, name .. ": Always, up in range")
+		Check(#Diff(out, inside) > 0, name .. ": Always, not as it is out of range")
+	end
+	Check(Still(), name .. ": Always, in range at rest")
+	Put(true)
+	Run(4)
+	Put(false)
+	Run(4)
+	again = Diff(inside, Shot())
+	Check(#again == 0, name .. ": Always, in again exactly the same" .. (#again > 0 and " (" .. again[1]:sub(1, 160) .. ")" or ""))
+	-- Off with the page mid-move.
+	Put(true)
+	Run(0.1, 0.02)
+	db.handleRangeHint = false
+	ns.RangeHintRefresh()
+	ns.RangeLooksRefresh()
+	Run(3)
+	left = Diff(gone, Shot())
+	Check(#left == 0 and Still(), name .. ": the page off, nothing left" .. (#left > 0 and " (" .. left[1]:sub(1, 160) .. ")" or ""))
+	db.handleRangeHint = true
+	ns.RangeHintRefresh()
+	db["rangePlaceWhen" .. type] = "out"
+	env.Target(false)
+end
+
+-- The arrival's switch off: gone as the look's fade takes it, no arrival kept.
+env.Only()
+db.rangeLookYou, db.rangeLookTrailArrive = "trail:dots", false
+ns.RangeLooksRefresh()
+Put(true)
+env.Target(true)
+Run(3)
+Put(false)
+Run(0.1, 0.02)
+Check(RL.State().arr == nil or next(RL.State().arr) == nil, "Arrive off: no arrival plays")
+db.rangeLookTrailArrive = nil
+
+-- Garbage: the frames of an arrival themselves, 0.1 to 0.7 s after coming in (the crossing's own event is the stand-in's).
+env.record = false
+env.Target(true)
+for _, each in ipairs(LIST) do
+	env.Only()
+	db["rangeLook" .. each[1]] = each[2]
+	ns.RangeLooksRefresh()
+	local most = 0
+	for i = 1, 4 do
+		Put(true) Run(2)
+		Put(false) Run(0.1, 0.02)
+		collectgarbage() collectgarbage()
+		collectgarbage("stop")
+		local kb = collectgarbage("count")
+		Run(0.6, 0.02)
+		if i > 2 then most = math.max(most, collectgarbage("count") - kb) end
+		collectgarbage("restart")
+	end
+	Check(most < 1, ("%s: its arrival makes no garbage (%.2f KB in 30 frames)"):format(each[2], most))
+end
+env.Target(false)
+Run(1)
+env.record = true
+
+-- The icons and the distance -----------------------------------------------------------------------------------------------
+env.Only()
+local clocks = {}
+C_Spell.GetSpellTexture = function(id) return "tex" .. id end
+C_Spell.GetSpellCooldownDuration = function(id) clocks[id] = (clocks[id] or 0) + 1 return { id } end
+db.rangeLookPlate, db.rangePlaceWhenPlate, db.rangePlaceSpellPlateMAGE = "spell", "always", 133
+db.rangeCopyPlate2, db.rangeLookPlate2, db.rangePlaceWhenPlate2, db.rangePlaceSpellPlate2MAGE = true, "spell", "always", 2136
+db.rangeCopyPlate3, db.rangeLookPlate3, db.rangePlaceWhenPlate3, db.rangePlaceSpellPlate3MAGE = true, "yards", "always", 133
+for _, key in pairs(ns.RANGE_KEEP_KEY) do db[key] = 0 end
+ns.RangeHintRefresh()
+ns.RangeLooksRefresh()
+local before = #made
+env.Answer(133, true) env.Answer(116, true) env.Answer(2136, false) YARDS = 27
+env.Target(true)
+Run(1)
+local function Find(tex)
+	for i = #made, before + 1, -1 do if rawget(made[i], "_tex") == tex and Up(made[i]) then return made[i] end end
+end
+local function Words()
+	for i = #made, before + 1, -1 do
+		local text = rawget(made[i], "_text")
+		if text and tostring(text):find("yd", 1, true) and Up(made[i]) then return text end
+	end
+end
+Check(Find("tex133") and Find("tex2136"), "two spells on the nameplate: both icons up")
+Check(tostring(rawget(Find("tex133") or {}, "_color")):find("^1.000 1.000 1.000") or rawget(Find("tex133") or {}, "_color") == nil, "Fireball in range: its own colors")
+Check(tostring(rawget(Find("tex2136") or {}, "_color")):find("^0.900 0.120"), "Fire Blast too far: red (" .. tostring(rawget(Find("tex2136") or {}, "_color")) .. ")")
+Check((clocks[133] or 0) > 0 and (clocks[2136] or 0) > 0, "each asks its own cooldown")
+Check(Words() == "25–30 yd", "the distance at 27 yd (" .. tostring(Words()) .. ")")
+YARDS = 12
+env.Answer(2136, true)
+Run(1)
+Check(Words() == "10–15 yd", "closer: it follows (" .. tostring(Words()) .. ")")
+Check(tostring(rawget(Find("tex2136") or {}, "_color")):find("^1.000 1.000"), "Fire Blast in range: its own colors again")
+NEED.none = true
+Run(1)
+Check(Words() == "10–15 yd", "an empty answer keeps the last one (" .. tostring(Words()) .. ")")
+NEED.none = nil
+env.Target(false)
+Run(1)
+Check(not Find("tex133") and not Words(), "no target: all of it gone")
+local asks, draws = Y.asks, ns.rangeMarksStats.draws
+Run(5)
+Check(Y.asks == asks and ns.rangeMarksStats.draws == draws, "and nothing asked or drawn meanwhile")
+
+-- A set range --------------------------------------------------------------------------------------------------------------
+env.Only()
+db.rangeCopyPlate2, db.rangeCopyPlate3 = nil, nil
+db.rangeLookPlate, db.rangePlaceWhenPlate, db.rangePlaceSpellPlateMAGE = "brackets", "out", 116
+Y.Set(116, 20)
+ns.RangeHintRefresh()
+ns.RangeLooksRefresh()
+env.Answer(116, true) YARDS = 27
+env.Target(true)
+Run(1)
+local places = ns.RangeState.places
+Check(places.Plate.reaches == false and places.Plate.show, "Frostbolt set to 20 yd, the enemy at 27: too far, whatever the spell says")
+YARDS = 18
+Run(1.5)
+Check(places.Plate.reaches == true and not places.Plate.show, "at 18: in range")
+Y.Set(116, nil)
+YARDS = 27
+ns.RangeHintRefresh()
+Run(1.5)
+Check(places.Plate.reaches == true, "back on Auto: the spell's own answer again")
+asks = Y.asks
+Run(3)
+Check(Y.asks == asks, "and no item asked for it")
+-- Out of range again mid-way through coming in: what's lit on the plate fades, none cut off in a frame (Range Vision lab, edge).
+for _, look in ipairs({ "brackets", "arrows", "beacon" }) do
+	env.Only()
+	db.rangeLookPlate, db.rangePlaceWhenPlate = look, "out"
+	Put(true)
+	env.Target(true)
+	ns.RangeLooksRefresh()
+	ns.RangeHintRefresh()
+	Run(3)
+	local most, drop, was = 0, 0, {}
+	local function Look()
+		local extra = RL.Rig().extra or {}
+		for name, t in pairs({ flash = extra.barFlash or false, hit = extra.hits and extra.hits[1] or false, ring = extra.beaconOut and extra.beaconOut[1] or false }) do
+			if t then
+				local now = t:GetAlpha()
+				most, drop = math.max(most, now), math.max(drop, (was[name] or 0) - now)
+				was[name] = now
+			end
+		end
+	end
+	Put(false)
+	for _ = 1, 15 do Run(1 / 60, 1 / 60) Look() end
+	Put(true)
+	for _ = 1, 40 do Run(1 / 60, 1 / 60) Look() end
+	Check(most > 0.3 and drop < 0.3, ("%s: out again as it comes in, its flash fades (most %.2f, biggest drop a frame %.2f)"):format(look, most, drop))
+end
+-- The name over the bar: the marks clear it. Inside the bar (retail's Modern): nothing to clear, no lift (run q8596).
+do
+	local plate = C_NamePlate.GetNamePlateForUnit("target")
+	local name = plate.UnitFrame.name
+	local at
+	rawset(name, "GetPoint", function() return at[1], plate.UnitFrame.healthBar, at[2], 0, 0 end)
+	rawset(name, "GetStringHeight", function() return 12 end)
+	rawset(name, "IsVisible", function() return true end)
+	local function Lift() return (select(2, ns.RangePlateBar(plate))) end
+	at = { "BOTTOMLEFT", "TOPLEFT" }
+	Check(Lift() == 15, "a name over the bar: the marks go over it, " .. tostring(Lift()))
+	at = { "LEFT", "LEFT" }
+	Check(Lift() == 0, "a name inside the bar: the marks sit on the bar, " .. tostring(Lift()))
+	local was, secret = issecretvalue, {}
+	issecretvalue = function(v) return v == secret end
+	at = { secret, secret }
+	Check(Lift() == 0, "its place unreadable in a fight: as last read")
+	at = { "BOTTOM", "TOP" }
+	Check(Lift() == 15, "over the bar again: lifted again")
+	issecretvalue = was
+end
+env.Done("rangemotion")
+-- luacheck: pop

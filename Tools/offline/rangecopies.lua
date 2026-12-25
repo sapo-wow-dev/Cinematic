@@ -35,16 +35,17 @@ end
 -- What every player has, and what a copy starts as.
 -- (Rows, 2026-12-18: every type has slots, 17 extra in all; Click's When starts on any, a
 -- sound slot has no look or When of its own, a second Self highlight has no look. Was:
--- three copies, all "none"/"out". Expectation-changed, pending the user's OK.)
-Check(#ns.RANGE_PLACES == 7 and #ns.RANGE_SLOTS == 17 and #ns.RANGE_ALL_PLACES == 22,
-	"seven rows for everyone, seventeen extra slots (You 2 to 7, Self 2, Plate 2 and 3, Frame 2, Edge 2, Camera 2, Click 2 to 4, Sound 2 and 3)")
+-- three copies, all "none"/"out". Six spells a place, 2026-12-25: Plate and Frame to 6.
+-- Expectation-changed, pending the user's OK.)
+Check(#ns.RANGE_PLACES == 7 and #ns.RANGE_SLOTS == 24 and #ns.RANGE_ALL_PLACES == 29,
+	"seven rows for everyone, twenty-four extra slots (You 2 to 7, Self 2, Plate and Frame 2 to 6, Edge 2, Camera 2, Click 2 to 4, Sound 2 and 3)")
 for _, slot in ipairs(ns.RANGE_SLOTS) do
 	local type = ns.RANGE_BASE_OF_SLOT[slot]
 	local lookOk = type == "Self" or type == "Sound" or ns.DEFAULTS["rangeLook" .. slot] == "none"
 	local whenOk = type == "Sound" or ns.DEFAULTS["rangePlaceWhen" .. slot] == (type == "Click" and "any" or "out")
 	Check(ns.DEFAULTS["rangeCopy" .. slot] == false and lookOk and whenOk and ns.DEFAULTS["rangePlaceAlways" .. slot] == true
-		and ns.DEFAULTS["rangePlaceSpell" .. slot .. "MAGE"] == "auto" and not ns.RangeSlotAdded(slot),
-		slot .. ": not added, no look, its When, Always, Auto")
+		and ns.DEFAULTS["rangePlaceSpell" .. slot .. "MAGE"] == "page" and not ns.RangeSlotAdded(slot),
+		slot .. ": not added, no look, its When, Always, the page's spell")
 end
 
 -- Base picks hold their look, as before: every plate and frame look on its base row.
@@ -189,51 +190,7 @@ ns.RangeResetSlot("Frame2")
 ns.db.rangeLookFrame = "none"
 Refresh()
 
--- The page: a row listed per ns.RangeRowList, + Add row for any type, an x on each row.
-if ns.MakeLazyPages and ns.SettingsPageCanvas then
-	ns.MakeLazyPages("rangecopies", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
-end
-local rows = ns.rangePlaceRows or {}
-local function Click(button) button:GetScript("OnClick")(button) end
-local function Shown(place) return rows[place].name:IsShown() end
-Refresh()
-ns.rangePlaceLayout()
-Check(rows.Plate and rows.Plate.copy and rows.Plate2 and rows.Plate2.copy and rows.Plate3 and rows.Frame2 and rows.Sound3 and rows.Click4
-	and rows.You7 and rows.Camera2 and rows.Edge2 and ns.rangeAddRow, "the page made every slot's row, an x on each, and + Add row")
-Check(not Shown("Plate") and not Shown("Plate2") and not Shown("Plate3") and not Shown("Frame2"),
-	"nothing picked or added: no row of those listed")
-ns.db.rangeLookPlate = "brackets"
-ns.rangePlaceLayout()
-Check(Shown("Plate") and not Shown("Plate2"), "a look picked on the first row lists it")
-ns.rangeAddRow:GetScript("OnClick")(ns.rangeAddRow)
-Check(ns.rangeAddMenu:IsShown() and ns.rangeAddItems.Plate:IsEnabled(), "Add row opens its menu of types")
-Click(ns.rangeAddItems.Plate)
-Check(ns.db.rangeCopyPlate2 == true and Shown("Plate2") and not ns.rangeAddMenu:IsShown() and ns.db.rangeLookPlate2 ~= "none"
-	and ns.db.rangeLookPlate2 ~= "brackets", "Add row on Nameplate: Nameplate 2 listed, on a look no row holds")
-Click(ns.rangeAddItems.Plate) -- (the menu is shut: the click is the item's own)
-Check(ns.db.rangeCopyPlate3 == true and Shown("Plate3"), "Add row again: Nameplate 3")
-Click(rows.Plate2.copy)
-Check(ns.db.rangeCopyPlate2 == nil and not Shown("Plate2") and Shown("Plate3"), "x on Nameplate 2: gone, Nameplate 3 stays")
-Click(rows.Plate.copy)
-Check(ns.db.rangeLookPlate == "none" and not Shown("Plate"), "x on the first Nameplate row: its look to None, the row off the page")
-Click(rows.Plate3.copy)
-Check(ns.db.rangeCopyPlate3 == nil and not Shown("Plate3"), "x on Nameplate 3")
--- A look held by another row is greyed on this one's tiles.
-ns.db.rangeLookPlate = "brackets"
-Refresh()
-ns.rangePlaceOpen("Plate2", "look")
-local tiles = ns.rangePlaceTiles and ns.rangePlaceTiles.Plate2 or {}
-for _, t in ipairs(tiles) do t:Refresh() end -- (the page's own refresh runs them; here asked directly)
-local held, free
-for _, tile in ipairs(tiles) do
-	if tile.lookValue == "brackets" then held = tile end
-	if tile.lookValue == "arrows" then free = tile end
-end
--- (The stand-in's IsEnabled always says yes: the control's own test says what it greys on.)
-Check(held ~= nil and free ~= nil and held.greyTest(ns.db) == false and free.greyTest(ns.db) == true,
-	"Nameplate 2's look list: Brackets (Nameplate's) greyed, Arrows free")
-ns.rangePlaceClose()
--- (Reset page taking the copies away: rangeresetmatrix's cells, not here.)
+-- (The page: Tools/offline/rangepage.lua.)
 
 -- The Show in rows of the copies exist and grey while not added.
 Check(ns.RANGE_PLACE_ROW.Plate2 == "range:plate2" and ns.CINE_SHOW_SETTING["range:plate2"] == "rangePlaceAlwaysPlate2"

@@ -1,6 +1,5 @@
 -- Range Vision rows (the user, 2026-12-18; Tools/range-rows-plan.md): a page that starts with
--- one row and adds a row of any type, each row's Show in under it, a master Show in, and
--- a "Not running" reason on a row that would do nothing.
+-- one row and adds a row of any type, a master Show in, and why a row would do nothing.
 --   python -I Tools/offline/run.py Tools/offline/rangerows.lua [forever|retail]
 -- luacheck: push ignore 111 112 113 121 122
 local env = dofile("Tools/offline/rangevisionenv.lua")
@@ -65,32 +64,13 @@ Check(ns.db.rangeCopyPlate2 == nil and ns.db.rangeLookPlate2 == nil, "x on an ad
 Check(ns.DEFAULTS.rangeAllAlways == true and ns.CINE_SHOW_SETTING["range:all"] == "rangeAllAlways"
 	and ns.RANGE_ALL_ROW == "range:all", "the master Show in row: Always to start")
 
--- The page.
-GetCVar = function() return "1" end -- (the game's Self Highlight is there)
-if ns.MakeLazyPages and ns.SettingsPageCanvas then
-	ns.MakeLazyPages("rangerows", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
-end
-local rows, subs = ns.rangePlaceRows or {}, ns.rangePlaceSubs or {}
-Check(subs.You and subs.Sound3 and subs.All and ns.rangePlaceMaster, "each row has its Show in pill, and there is an All rows one")
-ns.rangePlaceLayout()
-Check(rows.You.name:IsShown() and subs.You.pill:IsShown() and not rows.Plate.name:IsShown() and not subs.Plate.pill:IsShown(),
-	"a listed row shows its name and Show in pill, a row not listed neither")
-Check(subs.You.drawer == nil, "Show in not built till a row's pill is clicked")
-subs.You.pill:GetScript("OnClick")(subs.You.pill)
-Check(subs.You.drawer and subs.You.drawer:IsShown() and subs.You.open, "the pill opens the row's Show in")
-subs.You.pill:GetScript("OnClick")(subs.You.pill)
-Check(not subs.You.drawer:IsShown(), "and shuts it")
-subs.All.pill:GetScript("OnClick")(subs.All.pill)
-Check(subs.All.drawer and subs.All.drawer:IsShown(), "the All rows pill opens the master's Show in")
--- Two rows on one look: the second is greyed with its reason.
+-- Two rows on one look: the second says so, and off by its row.
 ns.db.rangeLookEdge = "vignette"
 ns.db.rangeCopyEdge2 = true
 ns.db.rangeLookEdge2 = "vignette"
-ns.rangePlaceLayout()
-Check(subs.Edge2.why:IsShown() and (subs.Edge2.why:GetText() or ""):find("Not running") and rows.Edge2.name:GetAlpha() < 1
-	and not subs.Edge.why:IsShown() and rows.Edge.name:GetAlpha() == 1, "the second row on a look is greyed and says Not running")
--- The x on a row takes it off the page.
-rows.Edge2.copy:GetScript("OnClick")(rows.Edge2.copy)
-Check(not rows.Edge2.name:IsShown() and rows.Edge.name:IsShown(), "x takes the row off the page")
+Check(ns.RangeRowStatus("Edge") == nil and ns.RangeRowStatus("Edge2") == "same", "two rows on the vignette: the second doesn't run")
+ns.RangeRowRemove("Edge2")
+Check(not ns.RangeRowListed("Edge2") and ns.RangeRowListed("Edge"), "x takes the second off")
+-- (The page: Tools/offline/rangepage.lua.)
 env.Done("rangerows")
 -- luacheck: pop

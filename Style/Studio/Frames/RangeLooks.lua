@@ -57,6 +57,13 @@ local function Length(id)
 	return R.Slider("rangeLook" .. id .. "Length", L["Length"], 300, 2500, 50, "ms", { scale = 1000,
 		tip = L["How long it plays."] })
 end
+-- (2026-12-25, Visions/RangeArrive.lua: it moves while it's up, and plays something as you come into range.)
+local function Moves(id, tip)
+	return R.Switch("rangeLook" .. id .. "Motion", L["Moves"], { tip = tip or L["It moves a little while you're out of range."] })
+end
+local function Arrives(id)
+	return R.Switch("rangeLook" .. id .. "Arrive", L["Moves as you come in"], { tip = L["What it does as you come into range; off, it just fades."] })
+end
 local RING_LINES = { { "thin", L["Thin"] }, { "normal", L["Normal"] }, { "bold", L["Bold"] } }
 local function Ripple(id, where)
 	local p = "rangeLook" .. id
@@ -65,7 +72,7 @@ local function Ripple(id, where)
 			R.Slider(p .. "Size", L["Size"], 60, 400, 10, "px", { tip = L["How wide it grows."] }),
 			R.Choice(p .. "Line", L["Line"], RING_LINES, { tip = L["How thick its ring is."] }),
 			R.Slider(p .. "Rings", L["Rings"], 1, 3, 1, nil, { tip = L["How many rings, one after the other."] })),
-		R.Group("Motion", Length(id)),
+		R.Group("Motion", Length(id), Arrives(id)),
 	}, where
 end
 
@@ -78,7 +85,7 @@ local LOOKS = {
 		R.Group("Place",
 			R.Slider("rangeLookTrailRise", L["Rise"], 0, 80, 1, "px", { tip = L["How far up its first mark sits."] }),
 			R.Slider("rangeLookTrailSpacing", L["Spacing"], 4, 40, 1, "px", { tip = L["Space between its marks."] })),
-		R.Group("Motion", Fade("Trail")),
+		R.Group("Motion", Moves("Trail"), Arrives("Trail"), Fade("Trail")),
 	} },
 	-- (The reticle, 2026-12-04: its rows drop off bottom up as you come into
 	-- range, top down back as you leave; Line, the art's weight as the
@@ -92,7 +99,8 @@ local LOOKS = {
 		R.Group("Place",
 			R.Slider("rangeLookReticleRise", L["Rise"], -60, 160, 1, "px", { tip = L["How far up its top row sits."] }),
 			R.Slider("rangeLookReticleSpacing", L["Spacing"], 6, 30, 1, "px", { tip = L["Space between its rows."] })),
-		R.Group("Motion", Fade("Reticle", L["How long each row takes to fall away, or come back."])),
+		R.Group("Motion", Moves("Reticle"), Arrives("Reticle"),
+			Fade("Reticle", L["How long each row takes to fall away, or come back."])),
 	} },
 	-- (Ripple: Under you's choice since 2026-12-05, rings while out of range
 	-- and one more as you come in; Length, each ring's.)
@@ -114,12 +122,13 @@ local LOOKS = {
 			R.Slider("rangeLookMarchRise", L["Rise"], -80, 160, 1, "px", { tip = L["How far up from your spot it starts."] })),
 		R.Group("Motion",
 			R.Switch("rangeLookMarchMotion", L["Moves"], { tip = L["A wave runs forward through them while out of range."] }),
-			Fade("March")),
+			Arrives("March"), Fade("March")),
 	} },
 	{ "Halo", L["Halo"], "rangeLookHalo", {
 		Group("Look",
 			R.Choice("rangeLookHaloArt", L["Art"], { { "select", L["Bright ring"] }, { "swirl", L["Soft ring"] },
-				{ "ping", L["Thin ring"] }, { "glow", L["Glow ring"] }, { "spinner", L["Spinner"] } },
+				{ "ping", L["Thin ring"] }, { "glow", L["Glow ring"] }, { "spinner", L["Spinner"] },
+				{ "spellcircle", L["Spell circle"] } },
 				{ tip = L["Which ring lies at your feet."] }),
 			R.Switch("rangeLookHaloTint", L["Tint"], { tip = L["Colored as below; off, the art's own colors."] }),
 			Common("Halo"),
@@ -159,7 +168,8 @@ local LOOKS = {
 					tip = L["How long its tail is, a share of the way."] })),
 			R.Group("Motion",
 				R.Slider("rangeLookClickSpeed", L["Speed"], 100, 2000, 50, "ms", { scale = 1000,
-					tip = L["How long it takes to fly the height of your screen. The same speed however close you click."] })),
+					tip = L["How long it takes to fly the height of your screen. The same speed however close you click."] }),
+				R.Switch("rangeLookClickArrive", L["Breaks out of range"], { tip = L["Out of range it breaks apart on its way to you; off, it reaches you either way."] })),
 		} },
 		{ id = "ring", label = L["Ring"], groups = {
 			Group("Look", R.Switch("rangeLookClickRing", L["Show"], {
@@ -171,14 +181,16 @@ local LOOKS = {
 				R.Slider("rangeLookClickRingSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] })),
 			R.Group("Motion",
 				R.Slider("rangeLookClickRingLength", L["Length"], 50, 1500, 25, "ms", { scale = 1000,
-					tip = L["How long it shows, growing as it fades."] })),
+					tip = L["How long it shows, growing as it fades."] }),
+				R.Switch("rangeLookClickRingArrive", L["Closes or breaks"], { tip = L["In range it closes on the click; out of range it breaks. Off, it only grows."] })),
 		} },
 	} } },
 	{ "Brackets", L["Lock-on brackets"], "rangeLookBrackets", {
 		-- (Art, 2026-12-09: ours, or the game's own the user picked, run qafab.)
 		Group("Look",
-			R.Choice("rangeLookBracketsArt", L["Art"], { { "ours", "Cinematic" }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] } },
-				{ tip = L["Which corners: ours, the game's bold ones, or its ornate ones (in their own colors)."] }),
+			R.Choice("rangeLookBracketsArt", L["Art"], { { "ours", "Cinematic" }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] },
+				{ "gold", L["Gold"] } },
+				{ tip = L["Which corners: ours, or the game's bold, ornate or gold ones (the last two in their own colors)."] }),
 			Common("Brackets"),
 			R.Slider("rangeLookBracketsCorner", L["Corner"], 4, 30, 1, "px", { tip = L["How long each corner's arms are."] }),
 			R.Slider("rangeLookBracketsThick", L["Thickness"], 1, 6, 1, nil, { tip = L["How thick our corners are."],
@@ -186,7 +198,7 @@ local LOOKS = {
 			R.Switch("rangeLookBracketsShut", L["Flash as they shut"], { tip = L["They flash once as you come into range."] })),
 		R.Group("Place",
 			R.Slider("rangeLookBracketsGap", L["Gap per step"], 0, 20, 1, "px", { tip = L["How much further apart each step out puts them."] })),
-		R.Group("Motion", Fade("Brackets")),
+		R.Group("Motion", Moves("Brackets"), Fade("Brackets")),
 	} },
 	-- (Arrows and Beacon, 2026-12-09, the user: the game's own art from runs
 	-- qe762, qe663 and qafab, "with some animations they could look cool".
@@ -226,10 +238,13 @@ local LOOKS = {
 				tip = L["How much of the portrait's color goes while out of range."] }),
 			R.Slider("rangeLookFrameFadeDim", L["Darker"], 0, 90, 5, "%", { scale = 100,
 				tip = L["How much darker the portrait gets while out of range."] })),
-		R.Group("Motion", Fade("FrameFade", L["How long it takes to fade and come back."])),
+		R.Group("Motion", Arrives("FrameFade"), Fade("FrameFade", L["How long it takes to fade and come back."])),
 	} },
 	{ "FrameRing", L["Portrait ring"], "rangeLookFrameRing", {
-		Group("Look", Common("FrameRing"),
+		Group("Look",
+			R.Choice("rangeLookFrameRingArt", L["Art"], { { "ours", "Cinematic" }, { "runes", L["Runes"] } },
+				{ tip = L["Which ring: ours, or the game's ring of runes."] }),
+			Common("FrameRing"),
 			R.Choice("rangeLookFrameRingLine", L["Line"], RING_LINES, { tip = L["How thick its ring is."] }),
 			R.Switch("rangeLookFrameRingGlint", L["Closing flash"], { tip = L["It flashes once as you come into range."] })),
 		R.Group("Motion",
@@ -247,7 +262,7 @@ local LOOKS = {
 				tip = L["How dark it is at the corners."] }),
 			R.Slider("rangeLookVignetteReach", L["Reach"], 10, 60, 5, "%", { scale = 100,
 				tip = L["How far in it comes, far out of range."] })),
-		R.Group("Motion", Fade("Vignette")),
+		R.Group("Motion", Moves("Vignette"), Arrives("Vignette"), Fade("Vignette")),
 	} },
 	{ "Letterbox", L["Letterbox squeeze"], "rangeLookLetterbox", {
 		Group("Look", Common("Letterbox", L["Own color"], L["The bars' own color; off, the spell icon's color."]),
@@ -255,7 +270,21 @@ local LOOKS = {
 				tip = L["How far in each bar comes per step."] }),
 			R.Slider("rangeLookLetterboxFeather", L["Feather"], 0, 60, 2, "px", {
 				tip = L["A soft edge inside each bar; 0 is a hard edge."] })),
-		R.Group("Motion", Fade("Letterbox")),
+		R.Group("Motion", Moves("Letterbox"), Arrives("Letterbox"), Fade("Letterbox")),
+	} },
+	-- (The game's ground cone, and its slash over the enemy, 2026-12-25.)
+	{ "Cone", L["Cone"], "rangeLookCone", {
+		Group("Look", Common("Cone"),
+			R.Slider("rangeLookConeSize", L["Size"], 50, 200, 10, "%", { scale = 100, tip = L["How big it is."] })),
+		R.Group("Place",
+			R.Slider("rangeLookConeRise", L["Rise"], -80, 80, 1, "px", { tip = L["How far up from your spot it sits."] })),
+		R.Group("Motion", Moves("Cone"), Arrives("Cone"), Fade("Cone")),
+	} },
+	{ "Claws", L["Claws"], "rangeLookClaws", {
+		Group("Look", Common("Claws"),
+			R.Slider("rangeLookClawsSize", L["Size"], 50, 200, 10, "%", { scale = 100, tip = L["How big it is."] })),
+		R.Group("Place",
+			R.Slider("rangeLookClawsRise", L["Rise"], -120, 40, 1, "px", { tip = L["How far over or under the nameplate it plays."] })),
 	} },
 	{ "Breathe", L["Camera breathes"], "rangeLookBreathe", {
 		R.Group("Motion",
@@ -276,7 +305,7 @@ for i, each in ipairs(LOOKS) do
 	ns.RANGE_LOOK_ORDER[#ns.RANGE_LOOK_ORDER + 1] = { each[3], each[2] }
 	local id, label, name, groups = each[1], each[2], each[3], each[4]
 	ns.StyleFrame("range:" .. id, {
-		label = label, band = "Visions", sub = "Combat", subRank = 3 + i / 100, page = "Range Hint Style",
+		label = label, band = "Visions", sub = "Combat", subRank = 3 + i / 100, page = "Range Vision",
 		switch = "rangeHintStyle", shown = Shown, refresh = Refresh,
 		preview = function(parent, width) return ns.RangeLookPreview and ns.RangeLookPreview(parent, width, name) end,
 		test = Test, testing = Testing, stop = Stop,

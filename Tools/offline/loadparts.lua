@@ -204,7 +204,7 @@ else
 			"PASS leftout: its tab opens Quest Talk Style",
 			-- (A palette till 2026-12-11: its Style tab since 5a57ca8b.)
 			"PASS leftout: Visions General shows no palette to Visions Style, a tab instead",
-			"PASS leftout: its tab opens Visions Style", "PASS leftout: Range Hint Style opens",
+			"PASS leftout: its tab opens Visions Style", "PASS leftout: Range Vision opens",
 			"PASS leftout: Style: no line for Style", "PASS leftout: Style General gone too",
 			"PASS leftout: Quest Talk Style's Look buttons live" }) do
 			if not text:find(want, 1, true) then problems[#problems + 1] = "style: no line " .. want end

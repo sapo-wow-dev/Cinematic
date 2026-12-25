@@ -21,6 +21,11 @@ local function Has(log, pattern)
 	end
 end
 
+-- (The items asked for a distance, Visions/RangeYards.lua: the walkin step answers.)
+local itemAnswer
+C_Item = C_Item or {}
+local function ItemInRange(id) if itemAnswer then return itemAnswer(id) end end
+C_Item.IsItemInRange = ItemInRange
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local now = 100
 local timers, tickers = {}, {}
@@ -116,66 +121,39 @@ wow.Fire("PLAYER_TARGET_CHANGED")
 if ns.MakeLazyPages and ns.SettingsPageCanvas then
 	ns.MakeLazyPages("rangerowskit", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
 end
-Check("the page made", ns.rangePlaceRows ~= nil)
+Check("the page made", ns.rangePage ~= nil)
 -- (The stand-in's Click runs no OnClick: the page's buttons given the game's
 -- Click, an enabled button's OnClick.)
 local function RealClick(self)
 	local fn = self:GetScript("OnClick")
 	if fn and (not self.IsEnabled or self:IsEnabled()) then fn(self, "LeftButton") end
 end
--- (Since 2026-12-11's pickers: each row's pickers, and their popups' tiles,
--- swatches, spell icons and When buttons, made on a popup's first open: each
--- opened once here first, then closed.)
 -- (An atlas with a size, as the game's: the look scenes keep its proportions.)
 C_Texture.GetAtlasInfo = function(atlas) -- luacheck: ignore 122
 	return { file = 1000 + #atlas, leftTexCoord = 0.1, rightTexCoord = 0.3, topTexCoord = 0.5, bottomTexCoord = 0.7,
 		width = 40, height = 60 }
 end
 ns.db.handleRangeHint = true
-for _, place in ipairs(ns.RANGE_PLACES or {}) do
-	for _, part in ipairs({ "look", "range", "when" }) do
-		if ns.rangePlaceOpen and ns.rangePlaceOpen(place, part) then
-			local strip = ns.rangePlaceSpells and ns.rangePlaceSpells[place]
-			if part == "range" and strip and strip.Refresh then strip:Refresh() end
+-- (Its lines and chips are made as a place first shows: given theirs after each Go.)
+do
+	local page = ns.rangePage
+	local go = page.Go
+	page.Go = function(...)
+		go(...)
+		for _, card in ipairs(page.P.cards) do
+			for _, line in ipairs(card.lines) do if line.button then line.button.Click = RealClick end end
 		end
-		if ns.rangePlaceClose then ns.rangePlaceClose() end
-	end
-end
-for _, row in pairs(ns.rangePlaceRows or {}) do
-	for _, part in ipairs({ "name", "look", "range", "when", "copy" }) do
-		local control = row[part]
-		if control then
-			control.Click = RealClick
-			-- (Greyed or not kept, as the game's: the stand-in always says enabled.)
-			local on = true
-			control.SetEnabled = function(_, value) on = value and true or false end
-			control.IsEnabled = function() return on end
+		for _, chip in ipairs(page.chips.buttons) do
+			chip.Click = RealClick
+			if chip.x then chip.x.Click = RealClick end
 		end
 	end
 end
--- (Rows, 2026-12-18: the Show in pills and the Add row button and its menu's types too.)
-for _, sub in pairs(ns.rangePlaceSubs or {}) do if sub.pill then sub.pill.Click = RealClick end end
-if ns.rangeAddRow then ns.rangeAddRow.Click = RealClick end
-for _, item in pairs(ns.rangeAddItems or {}) do
-	item.Click = RealClick
-	local on = true
-	item.SetEnabled = function(_, value) on = value and true or false end
-	item.IsEnabled = function() return on end
-end
-for _, test in ipairs(ns.rangeLookTests or {}) do test.Click = RealClick end
-for _, list in pairs(ns.rangePlaceTiles or {}) do for _, tile in ipairs(list) do tile.Click = RealClick end end
-for _, byLook in pairs(ns.rangePlaceSwatches or {}) do
-	for _, list in pairs(byLook) do for _, swatch in ipairs(list) do swatch.Click = RealClick end end
-end
-for _, strip in pairs(ns.rangePlaceSpells or {}) do
-	for _, b in ipairs(rawget(strip, "buttons") or {}) do b.Click = RealClick end
-end
-for _, pills in pairs(ns.rangePlaceWhens or {}) do for _, pill in ipairs(pills) do pill.Click = RealClick end end
 
 local before = { handleRangeHint = ns.db.handleRangeHint, rangeLookYou = ns.db.rangeLookYou,
 	rangeLookPlate = ns.db.rangeLookPlate, whenPlate = ns.db.rangePlaceWhenPlate }
 Check("a kit test", ns.TestKit.Has("rangehint") ~= nil)
-ns.TestKitRun("rangehint rows tworows")
+ns.TestKitRun("rangehint tworows")
 Advance(90)
 local log = CinematicDB.rangeHintTestLog
 local lua = Has(log, "Lua error")
@@ -186,8 +164,6 @@ Check("undo cleared", CinematicDB.rangeHintTestUndo == nil)
 Check("settings put back", ns.db.handleRangeHint == before.handleRangeHint and ns.db.rangeLookYou == before.rangeLookYou
 	and ns.db.rangeLookPlate == before.rangeLookPlate and ns.db.rangePlaceWhenPlate == before.whenPlate)
 -- (Each step ran, not skipped as unloaded: its own lines in the log.)
-Check("rows ran", Has(log, "row") ~= nil and Has(log, "Range Vision's rows not loaded") == nil
-	and Has(log, "RangeLooks.lua not loaded") == nil)
 Check("tworows ran, not skipped", Has(log, "each row asks its own spell") ~= nil and Has(log, "SKIP tworows") == nil,
 	Has(log, "tworows"))
 if noMelee then
@@ -212,7 +188,7 @@ end
 Check("every verdict the stand-in can judge passed", #missed == 0, table.concat(missed, " | "))
 local passes = 0
 for _, line in ipairs(log or {}) do if line:find("verdict PASS") then passes = passes + 1 end end
-Check("enough judged", passes >= 20, passes .. " passed")
+Check("enough judged", passes >= 9, passes .. " passed")
 if os.getenv("KIT_LOG") or fails > 0 then
 	for _, line in ipairs(log or {}) do print("  log: " .. line) end
 end
@@ -370,10 +346,8 @@ do
 	GetBindingText = function(key) return key end
 	wow.Fire("ACTIONBAR_SLOT_CHANGED")
 	ns.TestKitRun("rangehint press full")
-	-- (The page's buttons, made on their popup's first open, given the game's Click.)
 	for _ = 1, 600 do
 		Advance(0.1)
-		for _, pill in ipairs(ns.rangePlaceWhens and ns.rangePlaceWhens.Plate or {}) do pill.Click = RealClick end
 		if Has(CinematicDB.rangeHintTestLog, "asked: Target an enemy too far") then break end
 	end
 	Advance(1)
@@ -434,31 +408,6 @@ for _, hidden in ipairs({ false, true }) do
 		and Has(log, hidden and "DONE: 1 pass, 2 fail" or "DONE: 3 pass, 0 fail") ~= nil
 		and (Has(log, "the game hid the spell") ~= nil) == hidden,
 		tostring(early) .. " " .. tostring(second) .. " " .. tostring(Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: ") or (log and log[#log])))
-end
--- The pressfix step: one press too far, its nameplate up.
-do
-	local plateFor = C_NamePlate.GetNamePlateForUnit
-	local plate = CreateFrame("Frame")
-	plate.UnitFrame = CreateFrame("Frame", nil, plate)
-	plate.UnitFrame.healthBar = CreateFrame("Frame", nil, plate.UnitFrame)
-	C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "target" and plate or nil end
-	C_Spell.IsSpellInRange = function() return false end
-	ns.TestKitRun("rangehint pressfix")
-	for _ = 1, 400 do
-		Advance(0.1)
-		if Has(CinematicDB.rangeHintTestLog, "asked: Target an enemy whose") then break end
-	end
-	Advance(1)
-	tick = 0.02
-	wow.Fire("UNIT_SPELLCAST_FAILED", "player", "cast", 133)
-	Advance(15)
-	tick = 0.1
-	log = CinematicDB.rangeHintTestLog
-	local bad = {}
-	for _, line in ipairs(log or {}) do if line:find("verdict FAIL") then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end end
-	Check("pressfix: DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0,
-		#bad > 0 and table.concat(bad, " | ") or Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
-	C_NamePlate.GetNamePlateForUnit = plateFor
 end
 -- The keep step: the slider, then an enemy targeted and the range crossed 0.3 s after.
 do
@@ -640,14 +589,14 @@ do
 	log = CinematicDB.rangeHintTestLog
 	Check("ringanims: every verdict", Has(log, "verdict FAIL") == nil, Has(log, "verdict FAIL"))
 	Check("ringanims: DONE, its settings back", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil
-		and Has(log, "Chase clicked: picked") ~= nil and CinematicDB.rangeLookFrameRingAnim ~= "chase",
+		and CinematicDB.rangeLookFrameRingAnim ~= "chase",
 		Has(log, "Lua error") or Has(log, "DONE: ") or (log and log[#log]))
 	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
 	-- (q58b2's two left, on their own.)
 	ns.TestKitRun("rangehint targetfade")
 	Advance(30)
 	log = CinematicDB.rangeHintTestLog
-	Check("targetfade: DONE, every verdict", Has(log, "DONE: 2 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
+	Check("targetfade: DONE, every verdict", Has(log, "DONE: 3 pass, 0 fail") ~= nil and Has(log, "Lua error") == nil,
 		Has(log, "Lua error") or Has(log, "verdict FAIL") or Has(log, "DONE: "))
 	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
 	tick = 0.1
@@ -758,11 +707,6 @@ for _, broken in ipairs({ false, true }) do
 		if tells then timers[#timers + 1] = { at = now + 0.8, fn = function() wow.Fire("SOUNDKIT_FINISHED", mine) end } end
 		return true, mine
 	end
-	for _, part in ipairs({ "look", "range" }) do
-		if ns.rangePlaceOpen then ns.db.rangeSoundIn = 206593 ns.rangePlaceRows.Sound[part]:Refresh() ns.rangePlaceOpen("Sound", part) ns.rangePlaceClose() end
-	end
-	ns.db.rangeSoundIn = nil
-	for _, line in ipairs(ns.rangeSoundLines or {}) do line.change.Click, line.none.Click = RealClick, RealClick end
 	ns.OpenSoundPicker(0, function() end)
 	local picker = _G.CinematicCombatSoundPicker
 	for _, each in ipairs(picker.rows) do each.pick.Click = RealClick end
@@ -818,6 +762,56 @@ do
 	if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
 	CreateFrame = makeFrame
 	for i = #pumped, pumpedWas + 1, -1 do pumped[i] = nil end
+	tick = 0.1
+end
+-- The one page, the new looks and the walk in (2026-12-25): each runs to its end, every verdict.
+do
+	local plateFor, lockdown = C_NamePlate.GetNamePlateForUnit, InCombatLockdown
+	local plate = CreateFrame("Frame")
+	plate.UnitFrame = CreateFrame("Frame", nil, plate)
+	plate.UnitFrame.healthBar = CreateFrame("Frame", nil, plate.UnitFrame)
+	C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "target" and plate or nil end
+	local more = ns.rangePage.P.moreButton
+	if more then more.Click = RealClick end
+	tick = 0.05
+	local function Judge(step, wanted)
+		log = CinematicDB.rangeHintTestLog
+		local bad = {}
+		for _, line in ipairs(log or {}) do if line:find("verdict FAIL") then bad[#bad + 1] = line:match("verdict FAIL (.*)$") end end
+		Check(step .. ": DONE, every verdict", Has(log, "DONE: ") ~= nil and Has(log, "Lua error") == nil and #bad == 0 and Has(log, wanted) ~= nil,
+			Has(log, "Lua error") or #bad > 0 and table.concat(bad, " | ") or Has(log, "DONE: ") or (log and log[#log]))
+		if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("  log: " .. line) end end
+	end
+	ns.TestKitRun("rangehint onepage")
+	Advance(90)
+	Judge("onepage", "Sound: ")
+	local frameWas = TargetFrame
+	TargetFrame = CreateFrame("Frame")
+	TargetFrame.TargetFrameContainer = CreateFrame("Frame", nil, TargetFrame)
+	TargetFrame.TargetFrameContainer.Portrait = TargetFrame.TargetFrameContainer:CreateTexture()
+	ns.TestKitRun("rangehint newlooks")
+	Advance(90)
+	Judge("newlooks", "distance in all three: yards drawn at Frame")
+	TargetFrame = frameWas
+	-- (The walk: from 60 yards in, then the fight, by the items' own yards.)
+	local far, fighting = 60, false
+	local yardsOf = {}
+	for _, stop in ipairs(ns.RangeYards.STOPS) do for _, id in ipairs(ns.RangeYards.ITEMS[stop]) do yardsOf[id] = stop end end
+	itemAnswer = function(id) return far <= (yardsOf[id] or 100) end
+	InCombatLockdown = function() return fighting end
+	ns.TestKitRun("rangehint walkin")
+	for _ = 1, 200 do
+		Advance(0.2)
+		if Has(CinematicDB.rangeHintTestLog, "asked: Target an enemy over 45") then break end
+	end
+	for _ = 1, 280 do
+		far = math.max(3, far - 0.25)
+		Advance(0.1)
+	end
+	fighting = true
+	Advance(20)
+	Judge("walkin", "still answered in the fight")
+	C_NamePlate.GetNamePlateForUnit, InCombatLockdown, itemAnswer = plateFor, lockdown, nil
 	tick = 0.1
 end
 -- The beaconturn step: hands off to its one question, answered here each way.

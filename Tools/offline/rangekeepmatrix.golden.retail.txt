@@ -1,0 +1,419 @@
+== never on
+on false
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+color 1.000 0.820 0.000
+== on, as it starts
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== rangeLookYou none
+on true
+color 1.000 0.820 0.000
+== rangeLookYou spell
+on true
+row You look=spell spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookSpell 
+icon icon Alpha=1.000 B=0.000 Back=none BackAlpha=0.500 Border=none Case=asis ColorBy=custom Delay=0.000 Enter=fade FadeIn=0.350 FadeOut=0.350 Font=game G=0.820 Gap=0.000 Glow=0.000 HideAfter=0.000 IconRound=false IconTint=false Outline=0.000 Pad=6.000 Pulse=off R=1.000 Scale=1.500 Shadow=on Side=below Text=none TextB=0.400 TextColor=custom TextG=0.890 TextR=1.000 TextSize=1.000
+color 1.000 0.820 0.000
+== rangeLookYou trail:dots
+on true
+row You look=trail:dots spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== rangeLookYou trail:chevrons
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== rangeLookYou reticle
+on true
+row You look=reticle spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookReticle Alpha=1.000 Fade=0.280 Line=normal Most=2.000 Own=false Rise=26.000 Size=1.000 Spacing=12.000
+color 1.000 0.820 0.000
+== rangeLookYou ripple
+on true
+row You look=ripple spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookRippleYou Alpha=1.000 Fade=0.200 Length=1.400 Line=normal Own=false Rings=3.000 Size=200.000
+color 1.000 0.820 0.000
+== rangeLookYou march
+on true
+row You look=march spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookMarch Alpha=1.000 Art=tutorial Fade=0.200 Most=3.000 Motion=true Own=false Rise=30.000 Size=1.000 Spacing=24.000 Tint=false
+color 1.000 0.820 0.000
+== rangeLookYou halo
+on true
+row You look=halo spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookHalo Alpha=1.000 Art=select Fade=0.200 Flash=true Grow=10.000 Motion=true Own=false Rise=-6.000 Size=1.000 Spin=true Tint=false
+color 1.000 0.820 0.000
+== rangeLookPlate none
+on true
+color 1.000 0.820 0.000
+== rangeLookPlate brackets
+on true
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+color 1.000 0.820 0.000
+== rangeLookPlate arrows
+on true
+row Plate look=arrows spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookArrows Alpha=1.000 Art=arrows Fade=0.200 Gap=9.000 Nudge=true Own=false Shut=true Size=1.000 Tint=false
+color 1.000 0.820 0.000
+== rangeLookPlate beacon
+on true
+row Plate look=beacon spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookBeacon Alpha=1.000 Art=ring Fade=0.200 Land=true Motion=true Own=false Rise=4.000 Size=1.000 Tint=false
+color 1.000 0.820 0.000
+== rangeLookEdge none
+on true
+color 1.000 0.820 0.000
+== rangeLookEdge vignette
+on true
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+color 1.000 0.820 0.000
+== rangeLookEdge letterbox
+on true
+row Edge look=letterbox spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookLetterbox Alpha=1.000 B=0.000 Fade=0.200 Feather=0.000 G=0.000 Height=0.045 Own=true R=0.000
+color 1.000 0.820 0.000
+== rangeLookCamera none
+on true
+color 1.000 0.820 0.000
+== rangeLookCamera breathe
+on true
+row Camera look=breathe spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookBreathe Fade=0.200 Far=1.500 Speed=0.000
+color 1.000 0.820 0.000
+== rangeLookCamera lean
+on true
+row Camera look=lean spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookLean Fade=0.800 Tilt=0.400 Turn=0.500
+color 1.000 0.820 0.000
+== rangeLookClick none
+on true
+color 1.000 0.820 0.000
+== rangeLookClick ring
+on true
+row Click look=ring spell=133 when=any here=true keep=nil runs=nil
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+color 1.000 0.820 0.000
+== rangeLookClick tracer
+on true
+row Click look=tracer spell=133 when=any here=true keep=nil runs=nil
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+color 1.000 0.820 0.000
+== rangeLookClick bolt
+on true
+row Click look=bolt spell=133 when=any here=true keep=nil runs=nil
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+color 1.000 0.820 0.000
+== rangeLookClick lightning
+on true
+row Click look=lightning spell=133 when=any here=true keep=nil runs=nil
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+color 1.000 0.820 0.000
+== rangeLookFrame none
+on true
+color 1.000 0.820 0.000
+== rangeLookFrame fade
+on true
+row Frame look=fade spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookFrameFade Dim=0.450 Fade=0.350 Gray=1.000
+color 1.000 0.820 0.000
+== rangeLookFrame portraitring
+on true
+row Frame look=portraitring spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookFrameRing Alpha=1.000 Anim=sweep B=1.000 Fade=0.350 G=0.780 Glint=true Line=normal Own=true R=0.430 Speed=1.000
+color 1.000 0.820 0.000
+== self and sound
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row Self look=true spell=133 when=out here=true keep=1.5 runs=nil
+row Sound look=8/9 spell=133 when=nil here=true keep=nil runs=nil
+look rangeLookSelfHighlight Circle=true Fade=0.200 Icon=false Outline=false
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== all one picked spell
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+color 1.000 0.820 0.000
+== one picked, one auto
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=116 when=out here=true keep=1.5 runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== melee everywhere
+on true
+row You look=trail:chevrons spell=nil when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== old one spell still saved
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== old one spell, rows differ
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=arrows spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookArrows Alpha=1.000 Art=arrows Fade=0.200 Gap=9.000 Nudge=true Own=false Shut=true Size=1.000 Tint=false
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== another class's picks
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== rows added
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row You2 look=halo spell=2136 when=in here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Plate2 look=beacon spell=133 when=out here=false keep=1.5 runs=nil
+row Plate3 look=arrows spell=133 when=pressout here=true keep=3 runs=nil
+row Sound2 look=12/0 spell=133 when=nil here=true keep=nil runs=nil
+look rangeLookArrows Alpha=1.000 Art=arrows Fade=0.200 Gap=9.000 Nudge=true Own=false Shut=true Size=1.000 Tint=false
+look rangeLookBeacon Alpha=1.000 Art=ring Fade=0.200 Land=true Motion=true Own=false Rise=4.000 Size=1.000 Tint=false
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookHalo Alpha=1.000 Art=select Fade=0.200 Flash=true Grow=10.000 Motion=true Own=false Rise=-6.000 Size=1.000 Spin=true Tint=false
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== two rows on one look
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=arrows spell=133 when=out here=true keep=1.5 runs=nil
+row Plate2 look=arrows spell=133 when=out here=true keep=1.5 runs=same
+look rangeLookArrows Alpha=1.000 Art=arrows Fade=0.200 Gap=9.000 Nudge=true Own=false Shut=true Size=1.000 Tint=false
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== place at none, settings kept
+on true
+color 1.000 0.820 0.000
+== when in
+on true
+row You look=trail:chevrons spell=133 when=in here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=in here=true keep=1.5 runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== when arrive
+on true
+row You look=trail:chevrons spell=133 when=arrive here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=arrive here=true keep=1.5 runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== when leave
+on true
+row You look=trail:chevrons spell=133 when=leave here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=leave here=true keep=1.5 runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== when pressout
+on true
+row You look=trail:chevrons spell=133 when=pressout here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=pressout here=true keep=1.5 runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== when pressin
+on true
+row You look=trail:chevrons spell=133 when=pressin here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=pressin here=true keep=1.5 runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== click any
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=bolt spell=133 when=any here=true keep=nil runs=nil
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== click out
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=bolt spell=133 when=out here=true keep=nil runs=nil
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== click in
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=bolt spell=133 when=in here=true keep=nil runs=nil
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== my looks
+on true
+row You look=spell spell=133 when=out here=true keep=1.5 runs=nil
+row You2 look=march spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Frame look=portraitring spell=133 when=out here=true keep=1.5 runs=nil
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=tracer spell=133 when=any here=true keep=nil runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookFrameRing Alpha=1.000 Anim=sweep B=1.000 Fade=0.350 G=0.780 Glint=true Line=normal Own=true R=0.430 Speed=1.000
+look rangeLookMarch Alpha=1.000 Art=tutorial Fade=0.200 Most=3.000 Motion=true Own=false Rise=30.000 Size=1.000 Spacing=24.000 Tint=false
+look rangeLookSpell 
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+icon icon Alpha=1.000 B=0.000 Back=none BackAlpha=0.500 Border=none Case=asis ColorBy=custom Delay=0.000 Enter=fade FadeIn=0.350 FadeOut=0.350 Font=game G=0.820 Gap=0.000 Glow=0.000 HideAfter=0.000 IconRound=false IconTint=false Outline=0.000 Pad=6.000 Pulse=off R=1.000 Scale=1.500 Shadow=on Side=below Text=none TextB=0.400 TextColor=custom TextG=0.890 TextR=1.000 TextSize=1.000
+color 1.000 0.820 0.000
+== my looks, page off
+on true
+row You look=spell spell=133 when=out here=true keep=1.5 runs=nil
+row You2 look=march spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Frame look=portraitring spell=133 when=out here=true keep=1.5 runs=nil
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=tracer spell=133 when=any here=true keep=nil runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookFrameRing Alpha=1.000 Anim=sweep B=1.000 Fade=0.350 G=0.780 Glint=true Line=normal Own=true R=0.430 Speed=1.000
+look rangeLookMarch Alpha=1.000 Art=tutorial Fade=0.200 Most=3.000 Motion=true Own=false Rise=30.000 Size=1.000 Spacing=24.000 Tint=false
+look rangeLookSpell 
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+icon icon Alpha=1.000 B=0.000 Back=none BackAlpha=0.500 Border=none Case=asis ColorBy=custom Delay=0.000 Enter=fade FadeIn=0.350 FadeOut=0.350 Font=game G=0.820 Gap=0.000 Glow=0.000 HideAfter=0.000 IconRound=false IconTint=false Outline=0.000 Pad=6.000 Pulse=off R=1.000 Scale=1.500 Shadow=on Side=below Text=none TextB=0.400 TextColor=custom TextG=0.890 TextR=1.000 TextSize=1.000
+color 1.000 0.820 0.000
+== my looks, part 1 off
+on true
+row You look=spell spell=133 when=out here=true keep=1.5 runs=nil
+row You2 look=march spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Frame look=portraitring spell=133 when=out here=true keep=1.5 runs=nil
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=tracer spell=133 when=any here=true keep=nil runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookFrameRing Alpha=1.000 Anim=sweep B=1.000 Fade=0.350 G=0.780 Glint=true Line=normal Own=true R=0.430 Speed=1.000
+look rangeLookMarch Alpha=1.000 Art=tutorial Fade=0.200 Most=3.000 Motion=true Own=false Rise=30.000 Size=1.000 Spacing=24.000 Tint=false
+look rangeLookSpell 
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+icon icon Alpha=1.000 B=0.000 Back=none BackAlpha=0.500 Border=none Case=asis ColorBy=custom Delay=0.000 Enter=fade FadeIn=0.350 FadeOut=0.350 Font=game G=0.820 Gap=0.000 Glow=0.000 HideAfter=0.000 IconRound=false IconTint=false Outline=0.000 Pad=6.000 Pulse=off R=1.000 Scale=1.500 Shadow=on Side=below Text=none TextB=0.400 TextColor=custom TextG=0.890 TextR=1.000 TextSize=1.000
+color 1.000 0.820 0.000
+== my looks, part 2 off
+on true
+row You look=spell spell=133 when=out here=true keep=1.5 runs=nil
+row You2 look=march spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Frame look=portraitring spell=133 when=out here=true keep=1.5 runs=nil
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=tracer spell=133 when=any here=true keep=nil runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookFrameRing Alpha=1.000 Anim=sweep B=1.000 Fade=0.350 G=0.780 Glint=true Line=normal Own=true R=0.430 Speed=1.000
+look rangeLookMarch Alpha=1.000 Art=tutorial Fade=0.200 Most=3.000 Motion=true Own=false Rise=30.000 Size=1.000 Spacing=24.000 Tint=false
+look rangeLookSpell 
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+icon icon Alpha=1.000 B=0.000 Back=none BackAlpha=0.500 Border=none Case=asis ColorBy=custom Delay=0.000 Enter=fade FadeIn=0.350 FadeOut=0.350 Font=game G=0.820 Gap=0.000 Glow=0.000 HideAfter=0.000 IconRound=false IconTint=false Outline=0.000 Pad=6.000 Pulse=off R=1.000 Scale=1.500 Shadow=on Side=below Text=none TextB=0.400 TextColor=custom TextG=0.890 TextR=1.000 TextSize=1.000
+color 1.000 0.820 0.000
+== my looks, part 3 off
+on true
+row You look=spell spell=133 when=out here=true keep=1.5 runs=nil
+row You2 look=march spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Frame look=portraitring spell=133 when=out here=true keep=1.5 runs=nil
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=tracer spell=133 when=any here=true keep=nil runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookFrameRing Alpha=1.000 Anim=sweep B=1.000 Fade=0.350 G=0.780 Glint=true Line=normal Own=true R=0.430 Speed=1.000
+look rangeLookMarch Alpha=1.000 Art=tutorial Fade=0.200 Most=3.000 Motion=true Own=false Rise=30.000 Size=1.000 Spacing=24.000 Tint=false
+look rangeLookSpell 
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+icon icon Alpha=1.000 B=0.000 Back=none BackAlpha=0.500 Border=none Case=asis ColorBy=custom Delay=0.000 Enter=fade FadeIn=0.350 FadeOut=0.350 Font=game G=0.820 Gap=0.000 Glow=0.000 HideAfter=0.000 IconRound=false IconTint=false Outline=0.000 Pad=6.000 Pulse=off R=1.000 Scale=1.500 Shadow=on Side=below Text=none TextB=0.400 TextColor=custom TextG=0.890 TextR=1.000 TextSize=1.000
+color 1.000 0.820 0.000
+== my looks, part 4 off
+on true
+row You look=spell spell=133 when=out here=true keep=1.5 runs=nil
+row You2 look=march spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Frame look=portraitring spell=133 when=out here=true keep=1.5 runs=nil
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=tracer spell=133 when=any here=true keep=nil runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookFrameRing Alpha=1.000 Anim=sweep B=1.000 Fade=0.350 G=0.780 Glint=true Line=normal Own=true R=0.430 Speed=1.000
+look rangeLookMarch Alpha=1.000 Art=tutorial Fade=0.200 Most=3.000 Motion=true Own=false Rise=30.000 Size=1.000 Spacing=24.000 Tint=false
+look rangeLookSpell 
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+icon icon Alpha=1.000 B=0.000 Back=none BackAlpha=0.500 Border=none Case=asis ColorBy=custom Delay=0.000 Enter=fade FadeIn=0.350 FadeOut=0.350 Font=game G=0.820 Gap=0.000 Glow=0.000 HideAfter=0.000 IconRound=false IconTint=false Outline=0.000 Pad=6.000 Pulse=off R=1.000 Scale=1.500 Shadow=on Side=below Text=none TextB=0.400 TextColor=custom TextG=0.890 TextR=1.000 TextSize=1.000
+color 1.000 0.820 0.000
+== my looks, page and parts off
+on true
+row You look=spell spell=133 when=out here=true keep=1.5 runs=nil
+row You2 look=march spell=133 when=out here=true keep=1.5 runs=nil
+row Plate look=brackets spell=133 when=out here=true keep=1.5 runs=nil
+row Frame look=portraitring spell=133 when=out here=true keep=1.5 runs=nil
+row Edge look=vignette spell=133 when=out here=true keep=1.5 runs=nil
+row Click look=tracer spell=133 when=any here=true keep=nil runs=nil
+look rangeLookBrackets Alpha=1.000 Art=ours Corner=12.000 Fade=0.200 Gap=9.000 Own=false Shut=true Thick=2.000
+look rangeLookClickLine Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Own=false Size=1.000 Speed=0.350 Tail=0.350
+look rangeLookClickRing Alpha=1.000 Fade=0.200 InB=1.000 InG=0.720 InR=0.360 Length=0.175 Own=false Size=1.000
+look rangeLookFrameRing Alpha=1.000 Anim=sweep B=1.000 Fade=0.350 G=0.780 Glint=true Line=normal Own=true R=0.430 Speed=1.000
+look rangeLookMarch Alpha=1.000 Art=tutorial Fade=0.200 Most=3.000 Motion=true Own=false Rise=30.000 Size=1.000 Spacing=24.000 Tint=false
+look rangeLookSpell 
+look rangeLookVignette Alpha=1.000 B=0.000 Fade=0.200 G=0.000 Own=true R=0.000 Reach=0.350 Strength=0.600
+icon icon Alpha=1.000 B=0.000 Back=none BackAlpha=0.500 Border=none Case=asis ColorBy=custom Delay=0.000 Enter=fade FadeIn=0.350 FadeOut=0.350 Font=game G=0.820 Gap=0.000 Glow=0.000 HideAfter=0.000 IconRound=false IconTint=false Outline=0.000 Pad=6.000 Pulse=off R=1.000 Scale=1.500 Shadow=on Side=below Text=none TextB=0.400 TextColor=custom TextG=0.890 TextR=1.000 TextSize=1.000
+color 1.000 0.820 0.000
+== color by class
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== color by school
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== all rows not here
+on true
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+look rangeLookTrail Alpha=1.000 Fade=0.200 Most=3.000 Own=false Rise=30.000 Size=1.000 Spacing=18.000
+color 1.000 0.820 0.000
+== profile Auto-Hide UI
+on false
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+color 1.000 0.820 0.000
+== profile Balanced
+on false
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+color 1.000 0.820 0.000
+== profile Blank Slate
+on false
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+color 1.000 0.820 0.000
+== profile Cinema
+on false
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+color 1.000 0.820 0.000
+== profile Shoulder Cam
+on false
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+color 1.000 0.820 0.000
+== profile Subtle
+on false
+row You look=trail:chevrons spell=133 when=out here=true keep=1.5 runs=nil
+color 1.000 0.820 0.000

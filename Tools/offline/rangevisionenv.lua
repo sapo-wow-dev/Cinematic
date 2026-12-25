@@ -255,6 +255,16 @@ ns.db.handleRangeHint, ns.db.handleFrames = true, true
 ns.RangeHintPickSpell(116) -- (Frostbolt 30: Fireball 35 counts as a step, Fire Blast 20 doesn't)
 if env.RH then env.RH.frame:Show() end
 
+-- Every look drawn as it was before 2026-12-25's better motion: the switches that came with it off (each one's its own on
+-- Range Vision's page). For the checks that pin the older drawing; the new: rangemotion.lua.
+function env.AsBefore()
+	local list = { "rangeLookBracketsMotion", "rangeLookLetterboxMotion", "rangeLookReticleMotion", "rangeLookTrailMotion", "rangeLookVignetteMotion" }
+	for key in pairs(ns.DEFAULTS) do
+		if type(key) == "string" and key:find("^rangeLook%a+Arrive$") then list[#list + 1] = key end
+	end
+	for _, key in ipairs(list) do ns.DEFAULTS[key], ns.db[key] = false, false end
+end
+
 -- The game's range checks and their event (event mode): which spells have
 -- them on, and the event sent for those whose answer changes (env.Answer).
 env.checksOn = {}

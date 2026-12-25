@@ -5,8 +5,8 @@
 --   python -I Tools/offline/run.py Tools/offline/rangehintplayer.lua [forever|retail]
 -- It's all there: its files in the same order as the dev copy's, its key, its
 -- pages with no dev mark, its place in the Visions, its Shoulder Cam row. Off
--- for a new player, and not on the welcome window. Its two pages open, every
--- row's popups too. On: each look out of range and back in, with no error and
+-- for a new player, and not on the welcome window. Its page opens, every
+-- place's too. On: each look out of range and back in, with no error and
 -- every picture it asks for on disk and in the package; off: nothing left up.
 -- Up to v2.1.55 this checked players had none of it.
 -- luacheck: push ignore 111 112 113 122
@@ -63,8 +63,8 @@ for _, line in ipairs((Lines(".pkgmeta"))) do
 end
 Check(#left == 0, "the package leaves none of it out " .. (left[1] or ""))
 
--- The menu: both pages, no dev mark, the Visions hub's.
-for _, page in ipairs({ "Range Vision", "Range Hint Style" }) do
+-- The menu: its page, no dev mark, the Visions hub's.
+for _, page in ipairs({ "Range Vision" }) do
 	local path = ns.PagePath(page)
 	Check(#path.crumbs > 1 and not path.dev and ns.SettingsPageCanvas(page) ~= nil,
 		("%s: in the menu (%s), no dev mark"):format(page, table.concat(path.crumbs, " > ")))
@@ -85,24 +85,18 @@ local key = xml:find('name="CINEMATIC_VISION_RANGE"', 1, true)
 Check(key and not xml:find("do-not-package", 1, true), "Bindings.xml ships its key")
 Check(ns.ShoulderFollowRowShown("shoulderCamFollowRangeHint") == true, "its row under Shoulder Cam's Frames follow you")
 
--- Its pages, made as opening them makes them, and every row's popups.
+-- Its page, made as opening it makes it, and every place's.
 local was = #wow.warnings
-for _, page in ipairs({ "Range Vision", "Range Hint Style" }) do
+for _, page in ipairs({ "Range Vision" }) do
 	local ok, err = pcall(ns.MakeLazyPages, "rangehintplayer", { { canvas = ns.SettingsPageCanvas(page) } })
 	Check(ok, page .. " opens " .. (ok and "" or tostring(err)))
 end
-local opened, refused = 0, {}
-db.rangeLookClick = "ring" -- (its Range and When are gray on None)
-if ns.RefreshOptions then ns.RefreshOptions() end
-for _, place in ipairs(ns.RANGE_PLACES) do
-	for _, part in ipairs({ "look", "range", "when" }) do
-		local ok, pop = pcall(ns.rangePlaceOpen, place, part)
-		if ok and pop then opened = opened + 1 else refused[#refused + 1] = place .. " " .. part .. " " .. tostring(pop) end
-	end
+local page = ns.rangePage
+Check(page ~= nil, "its page is made")
+for _, view in ipairs({ "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click", "Sound", "spell", "home" }) do
+	local ok, err = pcall(page.Go, view)
+	Check(ok and page.View() == view, view .. " opens " .. (ok and "" or tostring(err)))
 end
-ns.rangePlaceClose()
-Check(opened > 0 and #refused == 0, ("every row's popups open (%d) %s"):format(opened, table.concat(refused, "; ")))
-for tab = 1, 2 do Check((pcall(ns.rangeVisionPickTab, tab)), "its tab " .. tab) end
 local count, first = Errors(was)
 Check(count == 0, "no error from its pages " .. first)
 
@@ -146,6 +140,8 @@ for _, choice in ipairs(ns.RANGE_LOOK_CHOICES) do
 				env.answer[116], env.answer[133], env.answer[2136] = false, false, false
 				env.Target(true)
 				if choice.key == "rangeLookClick" then env.RL.Click(600, 500, false) end
+				env.Run(0.1) -- (a click's line, too far: broken up and gone well before the 0.6 s)
+				if UpNow() > 0 then drawn[choice.key] = true end
 				env.Run(0.6)
 				if UpNow() > 0 then drawn[choice.key] = true end
 				env.answer[116], env.answer[133], env.answer[2136] = true, true, true

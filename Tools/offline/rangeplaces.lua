@@ -137,7 +137,7 @@ do
 	Check(gold.profiles.B.settings.rangeHintR == 0.94 and gold.profiles.B.settings.rangeHintG == 0.2, "a picked mark color: stays whole")
 	-- (Every look that takes the mark's color is in the migration, and starts as the mark.)
 	for id, def in pairs(ns.RANGE_LOOK_STYLE) do
-		if def[1] == nil then
+		if def[1] == nil and id ~= "Cone" then -- (the cone: made after the orange was gone)
 			local key = "rangeLook" .. id
 			local one = RGB({}, key, 0.94, 0.54, 0.31)
 			ns.RangeMarkGold(one)

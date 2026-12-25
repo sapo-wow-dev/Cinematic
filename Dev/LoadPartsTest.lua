@@ -31,8 +31,7 @@ local PARTS = {
 		popup = "CINEMATIC_LOAD_PARTS", setting = "cardSleepBagOn", why = "visions", row = "visions:loaded",
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
 			"Card Vision", "Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
-			-- (Range Vision and its look, 2026-12-02. Checked again for it: no proven mark.)
-			"Range Vision", "Range Hint Style" },
+			"Range Vision" }, -- (its looks on its own page since 2026-12-25)
 		-- (Not CinematicRangeEdge: Range Vision's looks' frames are made the first
 		-- time a look is on, Visions/RangeLooks.lua's Rig, not at ADDON_LOADED.)
 		frames = { "CinematicQuestItemButton", "CinematicQuestTalkClearTarget", "CinematicRangeHint" },
@@ -53,7 +52,7 @@ local PARTS = {
 		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Name Style", "Tooltip Style" },
 		-- (Card Styles went into Card Vision's one screen, 2026-12-21: not a page of its own to keep.)
 		stays = { "Visions Style", "Vitals Style",
-			"Quest Talk Style", "Quest Item Style", "Range Hint Style" },
+			"Quest Talk Style", "Quest Item Style" },
 		-- (Nor the Atmosphere effects' looks: kept with Atmosphere loaded, each a
 		-- tab on its effect's page, 2026-12-06. Fix card
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
@@ -728,20 +727,14 @@ ns.TestKit.Define({
 						r:Shot(pair[2] .. ", Style left out", { behind = _G.SettingsPanel })
 					end
 				end
-				-- (Range Vision's look: the Style Studio's editor on its page, the
-				-- Studio's core loaded with Visions. Dev copy only.)
-				if ns.isDev then
-					if ns.MakeLazyPages then ns.MakeLazyPages("loadparts") end -- (its editor made now, not over frames)
-					ns.OpenOptions("Range Hint Style")
-					r:Sleep(1)
-					local hosts = 0
-					for host in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
-						if host:IsVisible() then hosts = hosts + 1 end
-					end
-					r:Verdict(ns.PageOnScreen("Range Hint Style") and hosts == 1,
-						("Range Hint Style opens, its editor shown (%d)"):format(hosts))
-					r:Shot("Range Hint Style, Style left out", { behind = _G.SettingsPanel })
-				end
+				-- (Range Vision's looks: on its own page, up with Style left out.)
+				if ns.MakeLazyPages then ns.MakeLazyPages("loadparts", { { canvas = ns.SettingsPageCanvas("Range Vision") } }) end -- (made now, not over frames)
+				ns.OpenOptions("Range Vision")
+				r:Sleep(1)
+				local range = ns.rangePage
+				r:Verdict(ns.PageOnScreen("Range Vision") and range ~= nil and range.cells.You:IsVisible(), ("Range Vision opens, its places shown (page %s, made %s, cell %s)"):format(
+						tostring(ns.PageOnScreen("Range Vision")), tostring(range ~= nil), tostring(range and range.cells.You:IsVisible())))
+				r:Shot("Range Vision, Style left out", { behind = _G.SettingsPanel })
 				end -- (Visions loaded)
 			end
 			-- (Ticked back and loaded again after the reload: runs 1-5. Proven, ticked

@@ -28,21 +28,21 @@ local function WaitOut(r, text)
 	r:WaitFor(text, { handsOff = Out() and true or nil, check = function() return Out() and "out of range" end })
 end
 
-local function Page(r, page, label, controls)
-	local ok, err = pcall(ns.OpenOptions, page)
-	r:Sleep(1)
-	r:Verdict(ok, label .. " opened" .. (ok and "" or (": " .. tostring(err))))
-	local panel = _G.SettingsPanel or UIParent
-	for name, control in pairs(controls or {}) do
-		if control and control:IsVisible() then
-			local hits = r:Overlaps(control, panel)
-			r:Verdict(#hits == 0, ("%s shown, nothing over it%s"):format(name,
-				#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
-		else
-			r:Verdict(false, name .. " shown")
-		end
+local function PageAt(r, place, more)
+	local ok, err = pcall(ns.OpenOptions, "Range Vision")
+	r:Sleep(0.8)
+	local page = ns.rangePage
+	if not (ok and page) then
+		r:Fail("Range Vision's page not up" .. (ok and "" or (": " .. tostring(err))))
+	else
+		page.Go(place)
+		r:Sleep(0.4)
+		r:Verdict(page.View() == place and page.head:IsVisible() and page.stage:IsVisible(), place .. ": its page shown, its picture over it")
+		r:Shot("Range Vision > " .. place, { behind = _G.SettingsPanel })
+		if more then more(page) end
 	end
-	r:Shot(label, { behind = panel })
+	if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+	r:Sleep(0.3)
 end
 
 local function State(r, label)
@@ -78,32 +78,6 @@ end
 local function RowSays(place)
 	local ok, here = pcall(ns.RowOnNow, ns.RANGE_PLACE_ROW[place or "You"], nil, true)
 	return ok and here and true or false
-end
-
--- The settings page scrolled so frame sits near the view's top (the rows
--- step: Under you's last look buttons sit below the window's bottom, q3dab).
--- nil: back to the page's top, the last page scrolled.
-local lastScroll
-local function ScrollTo(frame)
-	if not frame then
-		if lastScroll then lastScroll:SetVerticalScroll(0) end
-		return
-	end
-	local scroll = frame:GetParent()
-	while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
-	if not scroll then return end
-	lastScroll = scroll
-	-- (Only down as far as needed: the frame's bottom just inside the view.)
-	local now = scroll:GetVerticalScroll() or 0
-	local viewBottom = scroll:GetBottom()
-	local frameBottom = frame:GetBottom()
-	local viewTop, frameTop = scroll:GetTop(), frame:GetTop()
-	local range = scroll:GetVerticalScrollRange() or 0
-	if viewBottom and frameBottom and frameBottom < viewBottom + 30 then
-		scroll:SetVerticalScroll(math.max(0, math.min(range, now + (viewBottom + 30 - frameBottom))))
-	elseif viewTop and frameTop and frameTop > viewTop - 8 then -- (scrolled past it: the picker's top above the view)
-		scroll:SetVerticalScroll(math.max(0, math.min(range, now - (frameTop - (viewTop - 8)))))
-	end
 end
 
 -- The plateart steps share one body: plateart keeps it here, plateart2 calls
@@ -190,33 +164,6 @@ ns.TestKit.Define({
 		end
 	end,
 	steps = {
-		-- Range Vision's page (a Vision since 2026-12-02, the user): off by
-		-- default, its Vision tab (switch, Show in, spell, looks) and its Look tab.
-		{ key = "page", title = "Range Vision's Vision and Look tabs", proven = "qf8d1 2026-12-02 5/5", run = function(r)
-			r:Verdict(ns.DEFAULTS.handleRangeHint == false, "off by default (its one switch)")
-			r:Verdict(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint") == "visionsAll", "under Enable Visions")
-			r:Set("handleRangeHint", true)
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local dropdown
-			local panel = _G.SettingsPanel
-			if panel then
-				local function Find(frame, depth)
-					if dropdown or depth > 12 then return end
-					for _, child in ipairs({ frame:GetChildren() }) do
-						if child.sweepGet and child:IsVisible() then
-							local okKey, value = pcall(child.sweepGet)
-							if okKey and (value == "auto" or type(value) == "number") then dropdown = child end
-						end
-						Find(child, depth + 1)
-					end
-				end
-				Find(panel, 0)
-			end
-			Page(r, "Range Vision", "Range Vision > Vision", { ["Spell dropdown"] = dropdown })
-			if ns.CreateRangeHintStylePanel then Page(r, "Range Hint Style", "Range Vision > Look") end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-		end },
 		-- Edit Mode, hands off: our own enter and exit (the real Edit Mode opened
 		-- from addon code can taint it: rule forever.editmode.updatelayoutinfo-taints),
 		-- a drag dropped on screen, then a right-click.
@@ -342,106 +289,6 @@ ns.TestKit.Define({
 			r:Shot("Edit Mode: the Range Vision sample as the spell's icon")
 			RH.EditExit()
 			r:Sleep(0.5)
-		end },
-		-- Range Hint Style (Style/RangeHintStyle.lua), hands off: the page in
-		-- each state (on, off, each folder tab), its preview playing, then every
-		-- look on the real mark (the Test demo: no target needed).
-		{ key = "stylepage", title = "Range Hint Style page: each tab, page off, preview",
-			-- (Proven qe5d8 2026-11-25; run again: its page-off check reads the icon
-			-- since Shape and Line went, 2026-12-05.)
-			run = function(r)
-			-- (Its page comes with the Style Studio: a build without it skips this.)
-			if not ns.CreateRangeHintStylePanel then return r:Skip("no Range Hint Style page in this build") end
-			-- (q9257: Load Visions was off, saved loadVisions = false, so none of
-			-- Range Vision was there and every check read "no page". Said plainly.)
-			if not ns.RangeHintLook then
-				return r:Fail(("Range Vision isn't loaded: Load Visions is off (loadVisions = %s); turn it on and /reload"):format(
-					tostring(ns.GetDB and ns.GetDB().loadVisions)))
-			end
-			r:Set("styleGeneral", true)
-			r:Set("rangeHintStyle", true)
-			r:Set("handleRangeHint", true)
-			-- (This page's own controls only, those in the scrolled view: run
-			-- q84e2 walked the whole window, the hub's icons scrolled out of
-			-- view too, and named none of what it hit.)
-			local function Controls(label)
-				local panel = _G.SettingsPanel
-				local content = ns.rangeHintStyleContent
-				if not (panel and content) then return r:Verdict(false, label .. ": no page") end
-				local view = content:GetParent()
-				local vt, vb = view and view:GetTop(), view and view:GetBottom()
-				local checked, hits = 0, {}
-				local function Name(child)
-					local ok, words = pcall(function() return child.GetText and child:GetText() end)
-					return ok and words and tostring(words) or (child.searchLabel or child:GetDebugName() or "?")
-				end
-				local function Walk(frame, depth)
-					if depth > 14 then return end
-					for _, child in ipairs({ frame:GetChildren() }) do
-						local ok, kind = pcall(child.GetObjectType, child)
-						local top, bottom = child:GetTop(), child:GetBottom()
-						local inView = top and bottom and (not vt or (bottom >= vb and top <= vt))
-						if ok and (kind == "Button" or kind == "CheckButton" or kind == "Slider")
-							and child:IsVisible() and inView then
-							checked = checked + 1
-							-- (A row's own label isn't another's: the Studio editor's rows
-							-- hold their label and control together, and qd70c read each
-							-- control as over its own "Enable", "Size"... The shot showed
-							-- them clear.)
-							local own = {}
-							for _, region in ipairs({ frame:GetRegions() }) do
-								local okT, words = pcall(function() return region.GetText and region:GetText() end)
-								if okT and words then own[('text "' .. tostring(words) .. '"')] = true end
-							end
-							for _, hit in ipairs(r:Overlaps(child, view or panel)) do
-								if not own[hit] then hits[#hits + 1] = Name(child) .. " over " .. hit end
-							end
-						end
-						Walk(child, depth + 1)
-					end
-				end
-				Walk(content, 0)
-				r:Verdict(checked > 0 and #hits == 0, ("%s: %d controls, nothing over another%s"):format(label,
-					checked, #hits > 0 and (": " .. table.concat(hits, "; ", 1, math.min(#hits, 4))) or ""))
-			end
-			local ok, err = pcall(ns.OpenOptions, "Range Hint Style")
-			r:Sleep(1)
-			r:Verdict(ok, "Range Hint Style opened" .. (ok and "" or (": " .. tostring(err))))
-			local names = { "Mark", "Text", "Background", "Motion" }
-			for i, name in ipairs(names) do
-				if ns.RangeStyleOpenTab then ns.RangeStyleOpenTab(i) end
-				r:Sleep(1)
-				Controls("tab " .. name)
-				r:Shot("Range Hint Style, " .. name .. " tab", { behind = _G.SettingsPanel })
-			end
-			-- The preview plays: the mark comes and goes over its 4 s loop.
-			local preview = ns.rangeHintStylePreview
-			local lo, hi = 1, 0
-			for _ = 1, 25 do
-				local a = preview and preview.holder and preview.holder:GetAlpha() or 0
-				lo, hi = math.min(lo, a), math.max(hi, a)
-				r:Sleep(0.2)
-			end
-			r:Verdict(preview and preview:IsVisible() and hi > 0.9 and lo < 0.1,
-				("the preview's mark comes and goes (alpha %.2f to %.2f)"):format(lo, hi))
-			-- Page off: its rows greyed, the mark back to its first look.
-			r:Set("rangeHintStyle", false)
-			if ns.RangeStyleOpenTab then ns.RangeStyleOpenTab(1) end
-			r:Sleep(1)
-			-- (The mark is the spell's icon since 2026-12-05: Shape and Line gone.)
-			r:Verdict(ns.RangeHintLook.rangeHintText == "none" and ns.RangeMarkShape and ns.RangeMarkShape() == "icon",
-				"page off: the first look, the spell's icon alone")
-			r:Shot("Range Hint Style, page off", { behind = _G.SettingsPanel })
-			r:Set("rangeHintStyle", true)
-			-- The Range Hint icon's own Style tab opens the same page.
-			ok = pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.5)
-			-- (Its two tabs since 2026-12-02, Vision and Look: ShowInTabs("range")
-			-- gone then, qd70c stopped here on it.)
-			local tabs = ns.RangeVisionTabs and ns.RangeVisionTabs() or {}
-			r:Verdict(ok and #tabs == 2 and tabs[2][2] == "Range Hint Style",
-				"Range Vision's Look tab opens Range Hint Style (" .. tostring(tabs[2] and tabs[2][2]) .. ")")
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 		end },
 		-- (Proven qe5d8 2026-11-25 with the old flat art; the two-layer art,
 		-- 2026-12-03, Media/make_range_art.py, needs it again: each shape's gold
@@ -961,32 +808,6 @@ ns.TestKit.Define({
 				and ns.DEFAULTS.rangeLookEdge == "none" and ns.DEFAULTS.rangeLookClick == "none",
 				("to start with: Under you %s (Most %s), Screen edge %s, Line %s"):format(tostring(ns.DEFAULTS.rangeLookYou),
 				tostring(ns.DEFAULTS.rangeLookTrailMost), tostring(ns.DEFAULTS.rangeLookEdge), tostring(ns.DEFAULTS.rangeLookClick)))
-			local L = ns.L or {}
-			-- (Since 2026-12-11 a row per place on one page: each row's Look list.
-			-- Under you's goes on with each March and Halo art its own entry.)
-			local LISTS = {
-				{ "You", { "None", "Spell icon", "Trail of dots", "Trail of chevrons", "Reticle", "Ripple" }, true },
-				{ "Edge", { "None", "Vignette", "Letterbox squeeze" } },
-				{ "Click", { "None", "Tracer", "Bolt", "Lightning" } },
-			}
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local panel = _G.SettingsPanel or UIParent
-			for _, each in ipairs(LISTS) do
-				local place, words, startsWith = each[1], each[2], each[3]
-				local drop = ns.rangePlaceRows and ns.rangePlaceRows[place] and ns.rangePlaceRows[place].look
-				local want, got = {}, {}
-				for n, word in ipairs(words) do want[n] = L[word] or word end
-				for n, item in ipairs(drop and drop.rangeLookItems or {}) do
-					if not startsWith or n <= #words then got[n] = tostring(item.text) end
-				end
-				local hits = drop and r:Overlaps(drop, panel) or {}
-				r:Verdict(drop ~= nil and drop:IsVisible() and #hits == 0 and table.concat(got, ", ") == table.concat(want, ", "),
-					("%s's Look: its list %s %s (%s; over: %s)"):format(place, startsWith and "starts" or "holds just",
-					table.concat(want, ", "), table.concat(got, ", "), table.concat(hits, ", ")))
-			end
-			r:Shot("Range Vision: the rows' Look lists", { behind = panel })
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			r:Sleep(0.5)
 			if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
 				r:WaitFor("Target any enemy (any distance; no need to fight it)", { check = function()
@@ -1704,39 +1525,6 @@ ns.TestKit.Define({
 			end
 			r.cineAllowed = nil
 		end },
-		-- Range Vision's icons: the Visions hub's Combat band, red X (dev copy
-		-- only), and its look in the Style hub's Visions band, Combat; nothing
-		-- left in the Interface hub. Hands off.
-		{ key = "hubs", title = "Range Vision in the Visions hub, its look in the Style hub's Visions band",
-			proven = "qf8d1 2026-12-02 7/7", run = function(r)
-			r:Verdict(ns.isDev, "(the dev copy)")
-			local ok = pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(1)
-			r:Verdict(ok, "Range Vision opened")
-			local vision
-			for _, entry in ipairs(ns.HubOverview and ns.HubOverview("Visions") or {}) do
-				if entry.name == "Range Vision" then vision = entry end
-			end
-			r:Verdict(vision ~= nil and vision.band == "Combat", "in the Visions hub's Combat band: "
-				.. tostring(vision and vision.band))
-			r:Verdict(vision and vision.dev, "its icon has the red X (dev copy only)")
-			r:Shot("Visions hub: Range Vision", { behind = _G.SettingsPanel })
-			local inInterface = false
-			for _, entry in ipairs(ns.HubOverview and ns.HubOverview("UI Manager") or {}) do
-				if tostring(entry.name):find("rangehint") or tostring(entry.name):find("Range") then inInterface = true end
-			end
-			r:Verdict(not inInterface, "nothing of it left in the Interface hub")
-			if ns.CreateRangeHintStylePanel then
-				-- (Range Vision's Style tab since 2026-12-11: in the Visions hub, opened from its page.)
-				pcall(ns.OpenOptions, "Range Hint Style")
-				r:Sleep(1)
-				r:Verdict(ns.PageHub("Range Hint Style") == "Visions" and ns.PageOnScreen("Range Hint Style"),
-					"its look Range Vision's Style tab, in the Visions hub: " .. tostring(ns.PageHub("Range Hint Style")))
-				r:Shot("Range Vision's Style tab", { behind = _G.SettingsPanel })
-			end
-			r:Verdict(ns.RangeHintCue == nil and ns.DEFAULTS.rangeHintSound == nil, "no sound left in it")
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-		end },
 		{ key = "fight", title = "pull a mob (your one action)", proven = "qeb71 2026-11-25 7/7 (Forever: 30/30 plain in a fight)",
 			run = function(r)
 			r:Set("handleRangeHint", true)
@@ -1931,488 +1719,6 @@ ns.TestKit.Define({
 			end
 			r:Shot("Range Vision, a friend targeted")
 		end },
-		-- Probe (2026-12-02, Discord "Range indicator" ask: a dotted trail
-		-- from the target to you). Plate positions can't be READ (rule
-		-- all.plate.position-unreadable) but our own regions can be ANCHORED
-		-- to plate pieces (forever.plate.name-restricted). Does a Line with
-		-- its start anchored to the target's plate and its end under you
-		-- draw on screen, follow the plate, and take a dotted texture?
-		-- Run 2 tries five ways to place the end (see below). One action:
-		-- target a mob.
-		-- The looks (Visions/RangeLooks.lua, Tools/range-looks-plan.md): the
-		-- Settings tab's four look tabs (each tick clear of the rest, a shot
-		-- each), then on a targeted mob (your one action) each group of looks
-		-- on with stand-in steps 3 of 3, 1 of 3, then in range (the ripples
-		-- and flash), a shot each. The camera group logs the zoom and the
-		-- game's focus strengths, and puts them back.
-		-- The look tabs' layout. (2026-12-03, the user: each in-range tick under
-		-- a Coming into range heading. 2026-12-05, the user's notes: the ripple a
-		-- choice of Under you, the edge flash gone, so no headings anywhere; the
-		-- Click tab its Line list (None, Tracer, Bolt, Lightning) then the Click
-		-- ring tick, its Test plays one click.) No heading on any tab; the five
-		-- tab buttons clear of each other; the Click tab's list over its ring
-		-- tick, both clear; a shot a tab.
-		-- The page since 2026-12-11 (the user: "a person would never look to go
-		-- to style and see nameplate > arrow > pointers"): a row per place (its
-		-- Look, Range, When), a Show in row each, Always ticked to start with,
-		-- and the picked row's looks as buttons, every art its own.
-		{ key = "rows", title = "Range Vision's rows: Look, Range and When, Show in, each row's look buttons",
-			handsOff = true, run = function(r)
-			if not (ns.RANGE_LOOK_TICKS and ns.OpenOptions and ns.RangeLooks and ns.RANGE_PLACES) then
-				return r:Fail("Visions/RangeLooks.lua not loaded")
-			end
-			r:Set("handleRangeHint", true)
-			r:Set("rangeLookClick", "tracer")
-			r:Set("rangeLookClickRing", true)
-			RowsAsNew(r)
-			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
-			-- (Each row Always to start with: a new player's, not this one's.)
-			local alwaysAll = true
-			for _, place in ipairs(ns.RANGE_PLACES) do
-				if ns.DEFAULTS["rangePlaceAlways" .. place] ~= true then alwaysAll = false end
-			end
-			r:Verdict(alwaysAll, "every row's Show in starts on Always")
-			-- (Self highlight's row starts as Under you's, Migrations.lua's
-			-- RangeSelfRowMove: qe9b1 showed its Combat "-", every other row In combat.)
-			do
-				local combat = type(ns.db.combatShow) == "table" and ns.db.combatShow or {}
-				r:Verdict(combat["range:self"] == combat["range:you"], ("Self highlight's row ticked In combat as Under you's (%s, %s)"):format(
-					tostring(combat["range:self"]), tostring(combat["range:you"])))
-			end
-			-- (Rows, 2026-12-18: a row is on the page once it has a look; this step judges every
-			-- place's row, so each is kept there, let go at the end.)
-			for _, place in ipairs(ns.RANGE_PLACES) do ns.RangeRowPin(place, true) end
-			ns.RangeRowPin("Sound", true)
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			if ns.rangePlaceLayout then ns.rangePlaceLayout() end
-			local panel = _G.SettingsPanel or UIParent
-			local rows = ns.rangePlaceRows or {}
-			-- (Since 2026-12-11, Tools/range-vision-row-pickers-plan.md: a row per
-			-- place, its Look, Range and When as picker buttons, each opening one
-			-- popup of look tiles (arts as swatches), spell icons or When buttons;
-			-- one walk Test by the column heads.)
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			if ns.RefreshOptions then ns.RefreshOptions() end -- (RowsAsNew's settings on the pickers)
-			r:Sleep(0.3)
-			-- Each row: its parts shown and clear, its pickers saying something.
-			for _, place in ipairs(ns.RANGE_PLACES) do
-				local row = rows[place] or {}
-				local parts = { "name", "look", "range", "when" }
-				local bad, said = {}, {}
-				for _, part in ipairs(parts) do
-					local f = row[part]
-					if not f then
-						bad[#bad + 1] = part .. " missing"
-					else
-						ScrollTo(f)
-						r:Sleep(0.05)
-						if not f:IsVisible() then bad[#bad + 1] = part .. " hidden" end
-						for _, hit in ipairs(r:Overlaps(f, panel)) do bad[#bad + 1] = part .. " over " .. hit end
-						if f.pickerPart then
-							local text = f:GetText() or ""
-							said[#said + 1] = text
-							if text == "" then bad[#bad + 1] = part .. " says nothing" end
-						end
-					end
-				end
-				r:Verdict(#bad == 0, ("%s's row: %s shown and clear, its pickers say %s (%s)"):format(place,
-					table.concat(parts, ", "), table.concat(said, " / "), #bad > 0 and table.concat(bad, "; ") or "ok"))
-			end
-			ScrollTo(nil)
-			do
-				local walk = ns.rangeLookTests and ns.rangeLookTests[1]
-				local hits = walk and r:Overlaps(walk, panel) or { "no walk Test" }
-				r:Verdict(walk ~= nil and walk:IsVisible() and #hits == 0 and #ns.rangeLookTests == 1,
-					("the walk Test by the preview's Pause: shown, clear; %d Tests on the page (over: %s)"):format(
-					ns.rangeLookTests and #ns.rangeLookTests or 0, #hits > 0 and table.concat(hits, ", ") or "none"))
-				-- (How far it scrolls now: ~1000 px with Under you's editor before.)
-				local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
-				local range = canvas and canvas.scroll and canvas.scroll:GetVerticalScrollRange()
-				r:Log(("the Alerts page scrolls %s px at this window size"):format(tostring(range and math.floor(range + 0.5))))
-			end
-			r:Shot("Range Vision > Alerts: the rows", { behind = panel })
-			-- Show in: under each row (the pill opens it), and one for all rows; every one on Always
-			-- (a new player's).
-			do
-				local subs = ns.rangePlaceSubs or {}
-				local always = 0
-				for _, place in ipairs(ns.RANGE_PLACES) do
-					local value = ns.GetDB()["rangePlaceAlways" .. place]
-					if value == nil then value = ns.DEFAULTS["rangePlaceAlways" .. place] end
-					if value == true then always = always + 1 end
-				end
-				r:Verdict(subs.You and subs.You.pill:IsVisible() and subs.All and always == #ns.RANGE_PLACES,
-					("each row has its Show in picker, %d of %d rows on Always"):format(always, #ns.RANGE_PLACES))
-				-- (Show in is the row's fourth column: on the row's own line, clear of When and the x.)
-				local rowOf = ns.rangePlaceRows.You
-				if subs.You and rowOf and rowOf.when and rowOf.copy then
-					local hits = {}
-					local pl, pr = subs.You.pill:GetLeft(), subs.You.pill:GetRight()
-					for name, other in pairs({ when = rowOf.when, x = rowOf.copy, look = rowOf.look, range = rowOf.range }) do
-						local l, rt = other:GetLeft(), other:GetRight()
-						if not ns.noRealLayout and pl and pr and l and rt and l < pr - 1 and rt > pl + 1 then hits[#hits + 1] = name end
-					end
-					local same = ns.noRealLayout or math.abs((subs.You.pill:GetTop() or 0) - (rowOf.when:GetTop() or 0)) < 4
-					r:Verdict(#hits == 0 and same, ("Show in on You's own line, clear of Look, Range, When and the x: %d overlaps"):format(#hits))
-				end
-				if subs.You and subs.All then
-					subs.You.pill:Click()
-					subs.All.pill:Click()
-					r:Sleep(0.4)
-					r:Verdict(subs.You.drawer and subs.You.drawer:IsVisible() and subs.All.drawer and subs.All.drawer:IsVisible(),
-						"Show in opened under Under you and under All rows")
-					ScrollTo(subs.All.pill)
-					r:Shot("Range Vision: a row's Show in and All rows' open", { behind = panel })
-					subs.You.pill:Click()
-					subs.All.pill:Click()
-					r:Sleep(0.3)
-					ScrollTo(nil)
-				end
-			end
-			-- Each picker opens its popup: shown under (or over) it, inside the
-			-- window, its buttons clear of each other, pictures drawn; then closed
-			-- each way in turn: its picker again (look), Esc with the window kept
-			-- (range), its picker hidden by the Show in tab (when).
-			local names = { You = "Under you", Self = "Self highlight", Plate = "Nameplate", Edge = "Screen edge",
-				Camera = "Camera", Click = "Click" }
-			local function Inside(f, root)
-				if ns.noRealLayout then return true end -- (offline: no layout to judge, as r:Overlaps)
-				local s, rs = f:GetEffectiveScale(), root:GetEffectiveScale()
-				local l, rt, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
-				local l2, r2, t2, b2 = root:GetLeft(), root:GetRight(), root:GetTop(), root:GetBottom()
-				if not (l and rt and t and b and l2 and r2 and t2 and b2) then return false end
-				return l * s >= l2 * rs - 1 and rt * s <= r2 * rs + 1 and t * s <= t2 * rs + 1 and b * s >= b2 * rs - 1
-			end
-			local function Buttons(pop)
-				local list = {}
-				local function Collect(f)
-					for _, child in ipairs({ f:GetChildren() }) do
-						if child:IsVisible() then
-							if child:GetObjectType() == "Button" then list[#list + 1] = child else Collect(child) end
-						end
-					end
-				end
-				if pop and pop.pane then Collect(pop.pane) end
-				return list
-			end
-			local SHOTS = { ["You:look"] = true, ["You:range"] = true, ["You:when"] = true, ["Self:look"] = true,
-				["Click:look"] = true, ["Click:when"] = true }
-			for _, place in ipairs(ns.RANGE_PLACES) do
-				for _, part in ipairs({ "look", "range", "when" }) do
-					local picker = rows[place] and rows[place][part]
-					if not picker then
-						r:Fail(("%s's %s picker: missing"):format(place, part))
-					elseif not picker:IsEnabled() then
-						r:Log(("  %s's %s picker greyed (its look None): not opened"):format(place, part))
-					else
-						ScrollTo(picker)
-						r:Sleep(0.1) -- (the page's scroll range follows a layout a frame later: again, now it's long enough)
-						ScrollTo(picker)
-						r:Sleep(0.05)
-						picker:Click()
-						r:Sleep(0.3)
-						local pop = ns.rangePlacePopup
-						local open = pop ~= nil and pop:IsVisible() and pop.anchor == picker
-						local buttons, hits, blank, spill = Buttons(pop), {}, {}, {}
-						for _, b in ipairs(open and buttons or {}) do
-							for _, hit in ipairs(r:Overlaps(b, pop)) do hits[#hits + 1] = tostring(b:GetText()) .. " over " .. hit end
-							if b.scene and b.lookValue ~= "none" and not b.scene.drew then blank[#blank + 1] = tostring(b:GetText()) end
-							if b.pic and b.pic:IsShown() and not b.pic:GetTexture() then blank[#blank + 1] = tostring(b:GetText()) end
-							-- (The Auto and Melee words inside their icon: "Melee" ran onto the
-							-- next icon at 32 px, run q449a's shots; 38 px since.)
-							local tag = b.tag
-							local text = tag and tag:GetText() or ""
-							if text ~= "" and (tag:GetStringWidth() or 0) > (b:GetWidth() or 0) - 2 then spill[#spill + 1] = text end
-							-- (The When buttons' words placed: in Menu Lab's first drawing they
-							-- had none, never anchored.)
-							if b.whenValue and not (b.words and b.words:GetLeft() and (b.words:GetText() or "") ~= "") then
-								blank[#blank + 1] = "When " .. b.whenValue .. " no words"
-							end
-						end
-						local want = part == "when" and (place == "Click" and 3 or 6) or part == "look" and #(picker.tileItems or {}) or 2
-						-- (Above the page's scroll view's bottom: Click's popup sat over
-						-- the window's Close button, q825a's shot.)
-						local view = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
-						view = view and view.scroll
-						local pb, vb = pop and pop:GetBottom(), view and view:GetBottom()
-						local clearBottom = ns.noRealLayout or not open or not (pb and vb)
-							or pb * pop:GetEffectiveScale() >= vb * view:GetEffectiveScale() - 1
-						r:Verdict(clearBottom, ("%s's %s popup: above the page's bottom, clear of the window's buttons (%s, %s)")
-							:format(place, part, tostring(pb and math.floor(pb)), tostring(vb and math.floor(vb))))
-						r:Verdict(open and Inside(pop, panel) and #buttons >= want and #hits == 0 and #spill == 0,
-							("%s's %s popup: open %s, inside the window %s, %d buttons (%d at least), clear (over: %s; words past: %s; picker %s..%s in view %s..%s, scrolled %s of %s)")
-							:format(place, part, tostring(open), tostring(open and Inside(pop, panel)), #buttons, want,
-							#hits > 0 and table.concat(hits, ", ") or "none", #spill > 0 and table.concat(spill, ", ") or "none",
-							tostring(picker:GetTop() and math.floor(picker:GetTop())), tostring(picker:GetBottom() and math.floor(picker:GetBottom())),
-							tostring(view and view:GetTop() and math.floor(view:GetTop())), tostring(view and view:GetBottom() and math.floor(view:GetBottom())),
-							tostring(view and view.GetVerticalScroll and math.floor(view:GetVerticalScroll())), tostring(view and view.GetVerticalScrollRange and math.floor(view:GetVerticalScrollRange()))))
-						r:Verdict(#blank == 0, ("%s's %s popup: pictures drawn and words placed (blank: %s)"):format(place, part,
-							#blank > 0 and table.concat(blank, ", ") or "none"))
-						if SHOTS[place .. ":" .. part] then r:Shot(("Range Vision > %s's %s popup"):format(names[place], part)) end
-						-- Closed: look by its picker again, range by Esc (the window stays),
-						-- when by its tab hidden.
-						local windowWas = panel:IsShown()
-						if part == "look" then
-							picker:Click()
-						elseif part == "range" then
-							local key = pop and pop:GetScript("OnKeyDown")
-							if key then key(pop, "ESCAPE") end
-						else
-							picker:Click()
-						end
-						r:Sleep(0.2)
-						local how = part == "range" and "Esc" or "its picker again"
-						r:Verdict(not (pop and pop:IsShown()) and panel:IsShown() == windowWas,
-							("%s's %s popup closed by %s, the window as it was (shown %s)"):format(place, part, how, tostring(windowWas)))
-						ScrollTo(nil)
-					end
-				end
-			end
-			-- Open exactly while its picker's in view: scrolled to the bottom, the
-			-- Click row's popup open only while that row still shows.
-			do
-				local picker = rows.Click and rows.Click.look
-				local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
-				if picker and canvas and canvas.scroll then
-					-- (Rows, 2026-12-18: Click is far down the page now, a line each and a Show in line
-					-- under it: scrolled to its row to open it, then back to the top, where it is out of view.)
-					ScrollTo(picker)
-					r:Sleep(0.1)
-					picker:Click()
-					r:Sleep(0.2)
-					canvas.scroll:SetVerticalScroll(0)
-					r:Sleep(0.2)
-					local pop = ns.rangePlacePopup
-					local top, bottom = picker:GetTop(), picker:GetBottom()
-					local inView = top and bottom and bottom >= canvas.scroll:GetBottom() - 1 and top <= canvas.scroll:GetTop() + 1
-					r:Verdict((pop and pop:IsShown() or false) == (inView and true or false),
-						("scrolled back to the top: Click's popup open %s, its picker in view %s"):format(
-						tostring(pop and pop:IsShown()), tostring(inView)))
-					if ns.rangePlaceClose then ns.rangePlaceClose() end
-					ScrollTo(nil)
-				end
-			end
-			-- Pointers: the plate's Arrows tile (the popup stays, its swatches
-			-- under it), then its Pointers swatch (closed): two clicks, nothing hid
-			-- on the Style page now.
-			do
-				r:Set("rangeLookPlate", "none")
-				r:Set("rangeLookArrowsArt", ns.DEFAULTS.rangeLookArrowsArt)
-				if ns.RefreshOptions then ns.RefreshOptions() end
-				local pop = ns.rangePlaceOpen and ns.rangePlaceOpen("Plate", "look")
-				r:Sleep(0.2)
-				local arrows
-				for _, tile in ipairs(ns.rangePlaceTiles and ns.rangePlaceTiles.Plate or {}) do
-					if tile.lookValue == "arrows" then arrows = tile end
-				end
-				r:Verdict(arrows ~= nil and arrows:IsVisible() and arrows:IsEnabled(), "the plate's Arrows tile: there and clickable")
-				if arrows then arrows:Click() end
-				r:Sleep(0.2)
-				local pointers
-				for _, swatch in ipairs(ns.rangePlaceSwatches and ns.rangePlaceSwatches.Plate
-					and ns.rangePlaceSwatches.Plate.arrows or {}) do
-					if swatch.value == "arrows|pointers" then pointers = swatch end
-				end
-				r:Verdict(pop ~= nil and pop:IsShown() and pointers ~= nil and pointers:IsVisible(),
-					"Arrows picked: the popup still open, its Pointers swatch shown")
-				r:Shot("Range Vision > Nameplate: Arrows picked, its arts")
-				if pointers then pointers:Click() end
-				r:Sleep(0.2)
-				local said = rows.Plate and rows.Plate.look and rows.Plate.look:GetText() or "?"
-				r:Verdict(ns.db.rangeLookPlate == "arrows" and ns.db.rangeLookArrowsArt == "pointers"
-					and not (pop and pop:IsShown()) and said:find("Pointers", 1, true) ~= nil,
-					("the Pointers swatch: Arrows on the plate, its art Pointers, closed, its picker says %q (%s, %s)"):format(
-					said, tostring(ns.db.rangeLookPlate), tostring(ns.db.rangeLookArrowsArt)))
-				-- Its Coming in button and Melee icon, a popup each, the row's
-				-- pickers saying so (both put back after: r:Set first).
-				local spellKey = ns.RangeHintSpellKey and ns.RangeHintSpellKey("Plate")
-				r:Set("rangePlaceWhenPlate", "out")
-				if spellKey then r:Set(spellKey, "auto") end
-				if ns.RefreshOptions then ns.RefreshOptions() end
-				if ns.rangePlaceOpen then ns.rangePlaceOpen("Plate", "when") end
-				r:Sleep(0.2)
-				for _, pill in ipairs(ns.rangePlaceWhens and ns.rangePlaceWhens.Plate or {}) do
-					if pill.whenValue == "arrive" then pill:Click() end
-				end
-				r:Sleep(0.2)
-				if ns.rangePlaceOpen then ns.rangePlaceOpen("Plate", "range") end
-				r:Sleep(0.2)
-				local strip = ns.rangePlaceSpells and ns.rangePlaceSpells.Plate
-				for _, b in ipairs(strip and rawget(strip, "buttons") or {}) do
-					if b.entry and b.entry.value == "melee" and b:IsEnabled() then b:Click() break end
-				end
-				r:Sleep(0.2)
-				local when = rows.Plate and rows.Plate.when and rows.Plate.when:GetText() or "?"
-				local range = rows.Plate and rows.Plate.range and rows.Plate.range:GetText() or "?"
-				local pop2 = ns.rangePlacePopup
-				r:Verdict(ns.db.rangePlaceWhenPlate == "arrive" and spellKey ~= nil and ns.db[spellKey] == "melee"
-					and not (pop2 and pop2:IsShown()) and range:find("Melee", 1, true) ~= nil and when ~= "-",
-					("Nameplate's Coming in and Melee: picked, closed, its pickers say %q and %q (%s, %s)"):format(when, range,
-					tostring(ns.db.rangePlaceWhenPlate), tostring(spellKey and ns.db[spellKey])))
-				r:Shot("Range Vision > Nameplate: Pointers, Melee, Coming in", { behind = panel })
-			end
-			-- Search finds "Arrows: Pointers" (in no popup on the page: its stand-in)
-			-- and opens the plate's Look popup on it.
-			do
-				local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
-				local entries = canvas and ns.BuildSearchIndex and ns.BuildSearchIndex({ { canvas = canvas,
-					key = "Range Vision", name = "Range Vision" } }) or {}
-				local hit
-				for _, entry in ipairs(entries) do if entry.text == "Arrows: Pointers" then hit = entry end end
-				if hit and ns.ShowSearchMatch then ns.ShowSearchMatch(hit, true) end
-				r:Sleep(1.5)
-				local pop = ns.rangePlacePopup
-				r:Verdict(hit ~= nil and pop ~= nil and pop:IsShown() and pop.anchor == (rows.Plate and rows.Plate.look),
-					("search: \"Arrows: Pointers\" found %s, the plate's Look popup open %s"):format(tostring(hit ~= nil),
-					tostring(pop and pop:IsShown() and pop.anchor == (rows.Plate and rows.Plate.look))))
-				r:Shot("Range Vision: search found Pointers")
-				if ns.rangePlaceClose then ns.rangePlaceClose() end
-				ScrollTo(nil)
-			end
-			-- Click's row like the others since 2026-12-12 (the user: "range vision
-			-- Click needs an option for when", "i dont like the click ring being in
-			-- the row"): no ring tick, no Test of its own; its Look None greys its
-			-- Range and When, Ring (the ring alone) lights them.
-			do
-				local row = rows.Click or {}
-				r:Verdict(row.ring == nil and row.test == nil, "Click's row: no ring tick, no Test of its own")
-				for _, look in ipairs({ "none", "ring" }) do
-					r:Set("rangeLookClick", look)
-					if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
-					if ns.RefreshOptions then ns.RefreshOptions() end
-					r:Sleep(0.2)
-					local lit, says = look ~= "none", {}
-					for _, part in ipairs({ "look", "range", "when" }) do says[#says + 1] = row[part] and row[part]:GetText() or "?" end
-					r:Verdict(row.range ~= nil and row.when ~= nil and (row.range:IsEnabled() and true or false) == lit
-						and (row.when:IsEnabled() and true or false) == lit and (says[3] == "-") == not lit,
-						("Click's Look %s: its Range and When %s (%s)"):format(look, lit and "lit" or "greyed", table.concat(says, " / ")))
-					ScrollTo(row.look)
-					r:Shot("Range Vision > Alerts: Click's Look " .. look, { behind = panel })
-				end
-			end
-			if ns.rangePlaceClose then ns.rangePlaceClose() end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-		end },
-		-- (2026-12-12, the user: "some of the under you icons for range vision
-		-- look a little cheap", "also this ripple looks a bit cheap". The tiles'
-		-- scenes with the game's real art, and the new ripple on the real
-		-- character: offline has only stand-ins for the game's art, no sizes.)
-		{ key = "pictures", title = "the Look tiles' scenes, the small icons, and the new ripple",
-			proven = "qa519 2026-12-12 11/11, 0 errors",
-			handsOff = true, seconds = 35, run = function(r)
-			local RL = ns.RangeLooks
-			if not (RL and RL.frames and ns.MakeRangeLookScene and ns.OpenOptions) then
-				return r:Fail(("missing: looks %s, scenes %s, OpenOptions %s"):format(tostring(RL ~= nil),
-					tostring(ns.MakeRangeLookScene ~= nil), tostring(ns.OpenOptions ~= nil)))
-			end
-			r:Set("handleRangeHint", true)
-			RowsAsNew(r)
-			for _, look in ipairs({ "March", "Halo", "Brackets", "Arrows", "Beacon" }) do
-				r:Set("rangeLook" .. look .. "Art", ns.DEFAULTS["rangeLook" .. look .. "Art"])
-			end
-			for _, field in ipairs({ "Size", "Line", "Length", "Rings", "Alpha" }) do
-				r:Set("rangeLookRippleYou" .. field, ns.DEFAULTS["rangeLookRippleYou" .. field])
-			end
-			-- Each game art's own size (the scenes keep its proportions by it).
-			local sizes = {}
-			for _, name in ipairs({ "tutorial", "cursor", "waypoint", "pageup", "target", "select", "swirl", "ping", "glow",
-				"spinner", "bold", "ornate", "arrows", "pointers", "ring", "diamond", "arrow", "circle" }) do
-				local art = ns.RangeLookGameArt(name)
-				sizes[#sizes + 1] = art and ("%s %.0fx%.0f"):format(name, art.w, art.h) or (name .. " missing")
-			end
-			r:Log("game art sizes: " .. table.concat(sizes, ", "))
-			-- (a) The tiles: every piece drawn, inside its tile, above its words.
-			-- (The pickers exist only once the page is made, as it opens: asked
-			-- before, the whole step skipped, run qf45f.)
-			local opened, whyNot = pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			if not ns.rangePlaceOpen then
-				return r:Fail(("the page opened (%s %s) but has no pickers"):format(tostring(opened), tostring(whyNot)))
-			end
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			r:Sleep(0.3)
-			local function Judge(place)
-				local drawn, bad = 0, {}
-				for _, tile in ipairs(ns.rangePlaceTiles and ns.rangePlaceTiles[place] or {}) do
-					local scene = tile.scene
-					if tile.lookValue ~= "none" then
-						if not (scene and scene.drew) then
-							bad[#bad + 1] = tile.lookValue .. " nothing drawn"
-						else
-							drawn = drawn + 1
-							local wordsTop = (tile:GetBottom() or 0) + 15 + (tile.words:GetStringHeight() or 0) / 2
-							for _, list in ipairs({ scene.ours, scene.game }) do
-								-- (Ours: up to 8 px of empty room round the shape.)
-								local slack = list == scene.ours and 9 or 1
-								for n = 1, list.used do
-									local t = list[n]
-									if not t:GetTexture() then bad[#bad + 1] = tile.lookValue .. " a blank piece" end
-									if t:GetLeft() < tile:GetLeft() or t:GetRight() > tile:GetRight() or t:GetTop() > tile:GetTop() + slack
-										or t:GetBottom() < wordsTop - slack then
-										bad[#bad + 1] = ("%s piece %d past its room"):format(tile.lookValue, n)
-									end
-								end
-							end
-						end
-					end
-				end
-				r:Verdict(drawn > 0 and #bad == 0, ("%s's tiles: %d scenes drawn, each in its room (%s)"):format(place, drawn,
-					#bad > 0 and table.concat(bad, ", ") or "ok"))
-			end
-			for _, case in ipairs({ { "You", "march" }, { "You", "halo" }, { "Plate", "brackets" }, { "Plate", "beacon" } }) do
-				local place, look = case[1], case[2]
-				r:Set(place == "You" and "rangeLookYou" or "rangeLookPlate", look)
-				if ns.RefreshOptions then ns.RefreshOptions() end
-				local pop = ns.rangePlaceOpen(place, "look")
-				r:Sleep(0.3)
-				r:Verdict(pop ~= nil and pop:IsShown(), ("%s's Look popup open, %s picked"):format(place, look))
-				Judge(place)
-				r:Shot(("%s's Look popup, %s picked: its tiles and its arts"):format(place, look))
-				ns.rangePlaceClose()
-			end
-			-- The closed button's small icon: the two made for it.
-			for _, look in ipairs({ "reticle", "ripple" }) do
-				r:Set("rangeLookYou", look)
-				if ns.RefreshOptions then ns.RefreshOptions() end
-				r:Sleep(0.2)
-				local button = ns.rangePlaceRows and ns.rangePlaceRows.You and ns.rangePlaceRows.You.look
-				r:Verdict(button ~= nil and button.pic:IsVisible() and button.pic:GetTexture() ~= nil,
-					("the closed button's %s icon shown (%s)"):format(look, tostring(button and button.pic:GetTexture())))
-				r:Shot(("Under you's button, closed: the small %s icon"):format(look))
-			end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-			r:Sleep(0.5)
-			-- (b) The ripple on your character, the Test held 2 steps out, slowed 4
-			-- times so a shot lands with all three rings up. No target needed.
-			RL.SlowOneShots(4)
-			ns.RangeLooksRefresh()
-			RL.Test(true, 2)
-			local most, order, blank = 0, true, false
-			local watcher = CreateFrame("Frame")
-			watcher:SetScript("OnUpdate", function()
-				local rings, lit = RL.frames.ringsYou, 0
-				for i, t in ipairs(rings) do
-					if t:GetAlpha() > 0.02 then
-						lit = lit + 1
-						if not t:GetTexture() then blank = true end
-						if i > 1 and rings[i - 1]:GetAlpha() > 0.02 and t:GetWidth() >= rings[i - 1]:GetWidth() then order = false end
-					end
-				end
-				most = math.max(most, lit)
-			end)
-			r:Sleep(1.2)
-			r:Shot("the new ripple under you, slowed 4x: early to mid")
-			r:Sleep(1)
-			r:Shot("the new ripple under you, slowed 4x: later")
-			r:Sleep(1)
-			watcher:SetScript("OnUpdate", nil)
-			RL.Test(false)
-			RL.SlowOneShots(1)
-			r:Verdict(most == 3 and order and not blank,
-				("the ripple: three rings up at once (%d), each inside the last %s, its art loaded %s"):format(most,
-				tostring(order), tostring(not blank)))
-		end },
 		-- (2026-12-12, the user: "27 looks really cheap", the trails and the
 		-- reticle too: lines of light in place of beveled gold. The art on the
 		-- real ground, each held still for its shot: the trails and the reticle
@@ -2423,6 +1729,8 @@ ns.TestKit.Define({
 			local RL = ns.RangeLooks
 			if not (RL and RL.frames and RL.ClickTest) then return r:Fail("Visions/RangeLooks.lua not loaded") end
 			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClickArrive", false) -- (its first drawing, whole all the way: the new one breaks up when too far)
+			r:Set("rangeLookClickRingArrive", false) -- (its first drawing: one ring, whose pieces are read)
 			RowsAsNew(r)
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
@@ -2540,40 +1848,6 @@ ns.TestKit.Define({
 			-- character with no melee spell then has no steps: the brackets drew
 			-- nothing, k=0, q825a.)
 			RowsAsNew(r, "auto")
-			-- The menu: each row's looks, its controls clear of everything else.
-			-- (Reworked 2026-12-02 after the user's five points: new intro, a Test
-			-- button on each tab, Move it in Edit Mode on Under you, the trail's
-			-- Shape on its own row, Ripple labels.)
-			-- (One list per tab since 2026-12-02. Its section headings: the
-			-- sections step, hands off.)
-			-- (Proven q6def 2026-12-02: 4 tabs of lists clear, Test buttons, Stop
-			-- then Test. Run again since 2026-12-05: Screen edge's list and the
-			-- Click tab's Line list are new.)
-			do
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local panel = _G.SettingsPanel or UIParent
-			local rows = ns.rangePlaceRows
-			r:Verdict(rows ~= nil and ns.rangePlaceOpen ~= nil, "the page has its rows")
-			-- (Each row's layout: the rows step, since 2026-12-11's pickers.)
-			if rows then
-				-- The walk Test (by the preview's Pause), clicked as you click it: Stop
-				-- while it plays, Test again by itself at its end.
-				local test = ns.rangeLookTests and ns.rangeLookTests[1]
-				if test then
-					Use("rangeLookTrail")
-					test:Click()
-					r:Sleep(0.3)
-					r:Verdict(test:GetText() == "Stop", "Test reads Stop while it plays (" .. tostring(test:GetText()) .. ")")
-					r:Shot("Test playing with Settings open: three steps out", { behind = panel })
-					r:Sleep(7)
-					r:Verdict(test:GetText() == "Test", "Test back by itself at the end (" .. tostring(test:GetText()) .. ")")
-					Home()
-				end
-			end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-			r:Sleep(0.5)
-			end
 
 			-- One look under you at a time (the user, 2026-12-02): Under you's list,
 			-- set as you set it, two of its looks never both on. (Proven q6def
@@ -2581,21 +1855,11 @@ ns.TestKit.Define({
 			-- gone and the ripple one of the list's choices: the trail and the
 			-- ripple, run again.)
 			do
-				pcall(ns.OpenOptions, "Range Vision")
-				r:Sleep(0.8)
-				local list = ns.rangePlaceRows and ns.rangePlaceRows.You and ns.rangePlaceRows.You.look
-				r:Verdict(list ~= nil and list:IsVisible() and list.rangeLookChoice == "rangeLookYou",
-					"Under you: one Look picker on its row")
 				Use("rangeLookTrail", "trail:chevrons")
-				if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-				r:Sleep(0.3)
 				r:Verdict(RL.On("rangeLookTrail") and not RL.On("rangeLookRippleYou"), "the trail picked: the ripple off")
-				r:Shot("Under you: Trail of chevrons picked", { behind = _G.SettingsPanel })
 				Use("rangeLookRippleYou")
 				r:Verdict(RL.On("rangeLookRippleYou") and not RL.On("rangeLookTrail"), "the ripple picked: the trail off")
 				Home()
-				if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-				r:Sleep(0.5)
 			end
 
 			-- Test with CineMode ON, out of a fight: Range Hint's Show in has it in
@@ -2906,295 +2170,6 @@ ns.TestKit.Define({
 				CameraZoomOut(startZoom - nowZoom)
 			end
 		end },
-		-- Range Look Style (Tools/range-looks-style-plan.md, the user 2026-12-02):
-		-- every look's own style page. Each palette on Range Vision's tabs opens
-		-- it on the right look; the picker, the preview and the editor clear of
-		-- everything; each look's page with a shot of its preview; a setting
-		-- changed shows on the real screen; the page off puts every look back.
-		-- Hands off.
-		{ key = "lookstyles", title = "Range Look Style: each look's own page", run = function(r)
-			local RL = ns.RangeLooks
-			if not (RL and ns.OpenRangeLookStyle and ns.RANGE_LOOK_ORDER) then
-				return r:Skip("no Range Look Style (Style or Visions left out)")
-			end
-			r:Set("styleGeneral", true)
-			r:Set("rangeHintStyle", true)
-			r:Set("handleRangeHint", true)
-			-- Every row as a new player's (put back after). (Runs q80dc, q9310,
-			-- qda23: the player's old tabs were off, only Nameplate's palette
-			-- worked; the tabs' switches gone since 2026-12-11.)
-			RowsAsNew(r)
-			-- (A look picked as the menu picks it: its list's Changed and Refresh,
-			-- Options.lua.)
-			local function SetLook(key, value)
-				r:Set(key, value)
-				if ns.RangeHintRefresh then ns.RangeHintRefresh() end
-				if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
-				if ns.RefreshOptions then ns.RefreshOptions() end
-			end
-			-- (No palettes beside the looks since 2026-12-16: nothing to click to open a look's style.)
-			-- Each look's page: its preview drawing its look and nothing else, the
-			-- editor under it, a shot. (Fast since 2026-12-02, the user: "this
-			-- test takes a while". Two moments of the walk in jumped to, 3 steps
-			-- out and just in range, not 7 s watched; each look proven once by a
-			-- clean run, left out after: PROVEN_LOOKS, a full run checks all.)
-			-- (Run again since 2026-12-05: the trail (Most 1 to start with), the
-			-- ripple (pulses), the letterbox (its edge drawing rewritten), the Line
-			-- (a list, beams only) and the new Vignette. The rest still proven.)
-			local PROVEN_LOOKS = { -- (q3a92 2026-12-02: 91/91, each look drawn alone, clear, in place picked again)
-				rangeLookBrackets = "q3a92 2026-12-02: rangeLookBrackets",
-				rangeLookBreathe = "q3a92 2026-12-02: rangeLookBreathe",
-				rangeLookLean = "q3a92 2026-12-02: rangeLookLean",
-			}
-			-- (The Line's preview draws the shape the Click tab's list has: with
-			-- None it draws no line, so Tracer for the check.)
-			r:Set("rangeLookClick", "tracer")
-			local checked = {}
-			for _, each in ipairs(ns.RANGE_LOOK_ORDER) do
-				if not (PROVEN_LOOKS[each[1]] and r:Proven(PROVEN_LOOKS[each[1]])) then
-				ns.OpenRangeLookStyle(each[1])
-				r:Sleep(0.6)
-				-- (The first one builds the page: run q4ea4 read the Range Vision page, the Trail's page not up yet.)
-				local function Up()
-					local m = ns.rangeLookMade and ns.rangeLookMade(each[1])
-					return m and m.stage:IsVisible() and m.editor.holder:IsVisible() and true or false
-				end
-				for _ = 1, 10 do -- (at most 5 s more: then the verdict below says it)
-					if Up() then break end
-					r:Sleep(0.5)
-				end
-				local made = ns.rangeLookMade and ns.rangeLookMade(each[1])
-				if not Up() then
-					r:Log(("%s's page not up: made %s, Range Hint Style on screen %s, picked %s"):format(each[1], tostring(made ~= nil),
-						tostring(ns.PageOnScreen and ns.PageOnScreen("Range Hint Style")), tostring(ns.rangeLookPicked)))
-				end
-				local ok = made and made.stage:IsVisible() and made.editor.holder:IsVisible()
-				r:Verdict(ok, each[2] .. ": its preview and settings shown")
-				if made and made.stage.rig and made.stage.Seek then
-					checked[#checked + 1] = { each, made }
-					local rig = made.stage.rig
-					-- (The line's beam pieces are made the first time one is drawn:
-					-- their cores gathered after each Seek, into cores.)
-					local cores = {}
-					local OWN = {
-						rangeLookTrail = { rig.pips }, rangeLookRippleYou = { rig.ringYou }, rangeLookBrackets = { rig.corners },
-						-- (Its pieces shown only with some darkness: SetShown, the strength
-						-- in their vertex color.)
-						rangeLookVignette = { rig.vignette }, rangeLookLetterbox = { { rig.barTop, rig.barBottom } },
-						-- (Not a camera look: run qa509 only checked it was shown.)
-						-- (Its line and its ring, one page since 2026-12-12.)
-						rangeLookClick = { cores, { rig.clickRing } },
-					}
-					local function Lit(list)
-						for _, t in pairs(list) do
-							if t:IsShown() and t:GetAlpha() > 0.05 and (t.IsVisible == nil or t:IsVisible()) then return true end
-						end
-					end
-					local own, other = false, {}
-					-- (3 steps out, then 0.3 s after coming into range: the out-of-range
-					-- looks show at the first, the ripples and flash at the second.)
-					-- (And just after the preview's click, for the click line's quick streak.)
-					for _, moment in ipairs({ (made.stage.clickAt or 0.3) + 0.15, 1.0, made.stage.walkIn + 0.3 }) do
-						made.stage:Seek(moment)
-						wipe(cores)
-						for _, seg in ipairs(rig.clickBeams or {}) do cores[#cores + 1] = seg.core end
-						for name, sets in pairs(OWN) do
-							for _, set in ipairs(sets) do
-								if Lit(set) then
-									if name == each[1] then own = true else other[name] = true end
-								end
-							end
-						end
-					end
-					local others = {}
-					for name in pairs(other) do others[#others + 1] = name end
-					if OWN[each[1]] then
-						r:Verdict(own, each[2] .. ": its preview draws it during the walk in")
-						r:Verdict(#others == 0, each[2] .. ": its preview draws nothing else"
-							.. (#others > 0 and (": " .. table.concat(others, ", ")) or ""))
-					else
-						r:Log(each[2] .. ": a camera look, its preview says to use Test (lit others: "
-							.. (#others > 0 and table.concat(others, ", ") or "none") .. ")")
-					end
-					local hits = r:Overlaps(made.stage, _G.SettingsPanel or UIParent)
-					r:Verdict(#hits == 0, each[2] .. ": its preview clear" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
-				end
-				r:Shot("Range Look Style: " .. each[2], { behind = _G.SettingsPanel })
-				-- (Click's second part, its ring, its Show on top.)
-				if each[1] == "rangeLookClick" and made and made.editor.Pick then
-					made.editor:Pick("ring")
-					r:Sleep(0.3)
-					r:Shot("Range Look Style: Click, its Ring part", { behind = _G.SettingsPanel })
-					made.editor:Pick("line")
-				end
-				end
-			end
-			-- (Still in place a while after: run qa675's flash page was shown,
-			-- then lost its place and went empty. Each checked look picked again
-			-- after every other one's page has been opened.)
-			for _, pair in ipairs(checked) do
-				local each, made = pair[1], pair[2]
-				ns.OpenRangeLookStyle(each[1])
-				r:Sleep(0.2)
-				local left = made.stage:GetLeft()
-				r:Verdict(made.stage:IsVisible() and left ~= nil and made.editor.holder:IsVisible(),
-					each[2] .. ": still shown and in place, picked again later (left " .. tostring(left) .. ")")
-			end
-			-- (The Mark gone 2026-12-05: "chevron", asked for by older code, opens
-			-- the Spell icon's page, the mark's own editor.)
-			ns.OpenRangeLookStyle("chevron")
-			r:Sleep(0.8)
-			r:Verdict(ns.rangeLookPicked == "spell" and ns.rangeHintStylePreview and ns.rangeHintStylePreview:IsVisible(),
-				"\"chevron\" asked for: the Spell icon's page (picked " .. tostring(ns.rangeLookPicked) .. ")")
-			-- The Look picker's menu (the user 2026-12-03: "no indicator for what
-			-- category these are"): each look under its tab's name, a heading;
-			-- Click one page. Opened, a shot. (Since
-			-- 2026-12-05: no Mark, the Spell icon first; Vignette in, the gone
-			-- edge looks out.)
-			local drop = ns.rangeLookPicker
-			local list = ns.RangeLookPickList and ns.RangeLookPickList() or {}
-			local heads, click, apart, values = {}, false, false, {}
-			local GONE_LOOKS = { chevron = true, rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookEdgeTop = true,
-				rangeLookEdgeFlash = true }
-			local gone = {}
-			for _, entry in ipairs(list) do
-				if entry.title then heads[#heads + 1] = entry.title end
-				if entry.value then
-					values[#values + 1] = entry.value
-					if GONE_LOOKS[entry.value] then gone[#gone + 1] = entry.value end
-				end
-				if entry.value == "rangeLookClick" then click = entry.text == ns.L["Click"] end
-				if entry.value == "rangeLookClickRing" or entry.value == "rangeLookClickLine" then apart = true end
-			end
-			r:Log("picker: " .. table.concat(values, ", "))
-			r:Verdict(#heads == #ns.RANGE_PLACES, "picker: a heading per place (" .. table.concat(heads, ", ") .. ")")
-			r:Verdict(click and not apart, "picker: Click, one look (its line and ring on one page)")
-			r:Verdict(values[1] == "spell" and #gone == 0, ("picker: the Spell icon first, no gone look (first %s%s)"):format(
-				tostring(values[1]), #gone > 0 and ("; still there: " .. table.concat(gone, ", ")) or ""))
-			local hasVignette = false
-			for _, v in ipairs(values) do if v == "rangeLookVignette" then hasVignette = true end end
-			r:Verdict(hasVignette, "picker: Vignette has its page")
-			if drop and drop.OpenMenu then
-				pcall(drop.OpenMenu, drop)
-				r:Sleep(0.3)
-				r:Verdict(drop.IsMenuOpen and drop:IsMenuOpen() or false, "the Look picker opens")
-				r:Shot("the Look picker open: looks under their tabs' names", { behind = _G.SettingsPanel })
-				if drop.CloseMenu then pcall(drop.CloseMenu, drop) end
-				r:Sleep(0.2)
-			else
-				r:Skip("no Look picker to open")
-			end
-			-- Spell icon (its own choice since 2026-12-03; the Mark's page gone
-			-- 2026-12-05): the preview drawing the spell's icon, the Icon rows, no
-			-- Shape or Line, as shown on the page.
-			local host = ns.rangeHintStyleHost
-			local function Rows()
-				local out = {}
-				for prop, row in pairs(host and host.body and host.body.rows or {}) do
-					if row:IsVisible() and prop.key then out[prop.key] = true end
-				end
-				return out
-			end
-			if ns.RangeStyleOpenTab then ns.RangeStyleOpenTab(1) end
-			r:Sleep(0.3)
-			-- (Run q8343: the preview's shape read nil both times, and Mark's rows
-			-- failed with no word of which. The state logged in full: the rows
-			-- seen, the preview drawn or not (cineShown), the shape and its holder.)
-			local preview = ns.rangeHintStylePreview
-			local previewShape = preview and preview.parts and preview.parts.shape
-			local function State(label)
-				local rows = Rows()
-				local keys = {}
-				for key in pairs(rows) do keys[#keys + 1] = key end
-				table.sort(keys)
-				local all = 0
-				for _ in pairs(host and host.body and host.body.rows or {}) do all = all + 1 end
-				local tex = previewShape and previewShape:GetTexture()
-				r:Log(("%s: picked %s, rows %d made, shown: %s; preview shown %s, drawn %s, shape shown %s, texture %s, holder alpha %.2f, host part %s"):format(
-					label, tostring(ns.rangeLookPicked), all, table.concat(keys, " "), tostring(preview and preview:IsVisible()),
-					tostring(preview and preview.cineShown), tostring(previewShape and previewShape:IsShown()), tostring(tex),
-					preview and preview.holder and preview.holder:GetAlpha() or -1, tostring(host and host.partId)))
-				return rows, tex
-			end
-			ns.OpenRangeLookStyle("spell")
-			r:Sleep(0.8)
-			local spellRows, spellTex = State("Spell icon")
-			r:Verdict(ns.rangeLookPicked == "spell" and preview:IsVisible() and not spellRows.rangeHintShape
-				and not spellRows.rangeHintWeight and spellRows.rangeHintIconTint and spellRows.rangeHintIconRound,
-				"Spell icon: its page, the Icon rows, no Shape or Line")
-			r:Verdict(spellTex ~= nil and not tostring(spellTex):find("RangeArt"),
-				("Spell icon: the preview draws the spell's icon (%s)"):format(tostring(spellTex)))
-			r:Shot("Range Look Style on Spell icon")
-			ns.OpenRangeLookStyle("spell")
-			r:Sleep(0.5)
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-			r:Sleep(0.5)
-			-- A setting changed shows on the real screen: the trail in its own color.
-			r:Set("rangeLookYou", "trail:dots")
-			r:Set("rangeLookTrailOwn", true)
-			r:Set("rangeLookTrailR", 0.2)
-			r:Set("rangeLookTrailG", 0.6)
-			SetLook("rangeLookTrailB", 1)
-			RL.Test(true)
-			r:Sleep(1.2)
-			local pip = RL.frames.pips[1]
-			local pr, pg, pb = pip:GetVertexColor()
-			-- (q80dc: alpha 0 here; passed in q861f. What the looks' alpha reads:
-			-- the mark's frame shown, Range Vision here, the Test on.)
-			local markF = _G.CinematicRangeHint
-			local lst = RL.State()
-			r:Log(("trail on screen: pip shown %s alpha %.2f; mark frame visible %s alpha %.2f; here %s; Testing %s; eased %.2f; drawn %s; driver %s; CineMode %s"):format(
-				tostring(pip:IsVisible()), pip:GetAlpha(), tostring(markF and markF:IsVisible()), markF and markF:GetAlpha() or -1,
-				tostring(ns.RangeVisionHere()), tostring(RL.Testing()), lst.k or -1, tostring(lst.drawn), tostring(lst.watching),
-				tostring(ns.IsCineModeOn and ns.IsCineModeOn())))
-			r:Verdict(pip:IsVisible() and pip:GetAlpha() > 0.3, ("the trail's first mark showing (alpha %.2f)"):format(pip:GetAlpha()))
-			r:Verdict(math.abs((pr or 0) - 0.2) < 0.02 and math.abs((pb or 0) - 1) < 0.02,
-				("the trail in its own color on the screen (%.2f, %.2f, %.2f)"):format(pr or -1, pg or -1, pb or -1))
-			r:Shot("the trail in its own blue, on the screen")
-			RL.Test(false)
-			r:Sleep(0.5)
-			-- Letterbox's Feather on the real screen: a soft edge inside each bar.
-			r:Set("rangeLookEdge", "letterbox")
-			SetLook("rangeLookLetterboxFeather", 30)
-			RL.Test(true)
-			r:Sleep(1.2)
-			r:Verdict(RL.frames.featherTop:IsVisible() and RL.frames.featherBottom:IsVisible(),
-				"Letterbox with Feather 30: a soft edge inside each bar on the screen")
-			r:Shot("the letterbox bars with a 30 px feather")
-			RL.Test(false)
-			SetLook("rangeLookEdge", "none")
-			-- Camera breathes' Speed: the game's zoom speed held while it moves
-			-- (it needs a target: the camera only breathes at one).
-			if UnitExists("target") then
-				r:Set("rangeLookCamera", "breathe")
-				SetLook("rangeLookBreatheSpeed", 4)
-				local yours = GetCVar("cameraZoomSpeed")
-				RL.Test(true)
-				r:Sleep(0.6)
-				r:Log(("zoom speed while it breathes: %s (yours %s)"):format(tostring(GetCVar("cameraZoomSpeed")), tostring(yours)))
-				r:Verdict(tonumber(GetCVar("cameraZoomSpeed")) == 4, "Camera breathes at Speed 4: the zoom speed 4 while it moves")
-				r:Sleep(7)
-				r:Verdict(GetCVar("cameraZoomSpeed") == yours, "after: your zoom speed back (" .. tostring(GetCVar("cameraZoomSpeed")) .. ")")
-				SetLook("rangeLookCamera", "none")
-			else
-				r:Log("Camera breathes' Speed: no target, so the camera doesn't breathe; checked offline only")
-			end
-			-- The page off: every look as it starts.
-			r:Set("rangeHintStyle", false)
-			r:Verdict(ns.RangeLookStyle("Trail", "Own") == false, "Range Look Style off: the trail's own color not used")
-			-- (On the screen too: the trail back in the mark's color.)
-			SetLook("rangeLookYou", "trail:dots")
-			RL.Test(true)
-			r:Sleep(1.2)
-			-- (Three values: an and/or would keep only the first, lua-multireturn-traps.)
-			local mr, mg, mb = 1, 0.82, 0
-			if ns.RangeHintMarkColor then mr, mg, mb = ns.RangeHintMarkColor() end
-			local qr, qg, qb = RL.frames.pips[1]:GetVertexColor()
-			r:Verdict(math.abs((qr or 0) - mr) < 0.02 and math.abs((qb or 0) - mb) < 0.02,
-				("page off: the trail in the mark's color on the screen (%.2f, %.2f, %.2f; mark %.2f, %.2f, %.2f)"):format(
-					qr or -1, qg or -1, qb or -1, mr, mg, mb))
-			RL.Test(false)
-		end },
 		-- Click line (the user 2026-12-02): click a nameplate, a line from the click
 		-- to you for a moment. Not known on Forever: whether GLOBAL_MOUSE_DOWN
 		-- comes just before a click's target change, and whether "mouseover is
@@ -3489,6 +2464,7 @@ ns.TestKit.Define({
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeClickAnswer) then return r:Skip("no click looks (Visions left out)") end
 			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClickRingArrive", false) -- (its first drawing: one ring, whose pieces are read)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookYou", "trail:chevrons")
@@ -3507,37 +2483,7 @@ ns.TestKit.Define({
 			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 			r:Verdict(RL.On("rangeLookClickLine") and RL.On("rangeLookClickRing"), "a line picked: its ring on with it")
-			-- Its row: Look, Range and When, clear, nothing else in it; its When's three buttons.
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local panel = _G.SettingsPanel or UIParent
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.3)
-			local row = ns.rangePlaceRows and ns.rangePlaceRows.Click or {}
-			ScrollTo(row.when)
-			r:Sleep(0.1)
-			local bad, says = {}, {}
-			for _, part in ipairs({ "look", "range", "when" }) do
-				local f = row[part]
-				if not (f and f:IsVisible() and f:IsEnabled()) then bad[#bad + 1] = part .. " not shown or greyed" end
-				for _, hit in ipairs(f and r:Overlaps(f, panel) or {}) do bad[#bad + 1] = part .. " over " .. hit end
-				says[#says + 1] = f and f:GetText() or "?"
-			end
-			r:Verdict(#bad == 0 and row.ring == nil and row.test == nil, ("Click's row: %s (%s)"):format(table.concat(says, " / "),
-				#bad > 0 and table.concat(bad, "; ") or "clear, no ring tick, no Test"))
-			local pop = ns.rangePlaceOpen and ns.rangePlaceOpen("Click", "when")
-			r:Sleep(0.3)
-			local hits, names = {}, {}
-			for _, pill in ipairs(ns.rangePlaceWhens and ns.rangePlaceWhens.Click or {}) do
-				names[#names + 1] = pill:GetText()
-				for _, hit in ipairs(pop and r:Overlaps(pill, pop) or {}) do hits[#hits + 1] = hit end
-			end
-			r:Verdict(pop ~= nil and pop:IsShown() and #names == 3 and #hits == 0, ("Click's When popup: %s (over: %s)"):format(
-				table.concat(names, ", "), #hits > 0 and table.concat(hits, ", ") or "none"))
-			r:Shot("Range Vision > Alerts: Click's row, its When open", { behind = panel })
-			if ns.rangePlaceClose then ns.rangePlaceClose() end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			PageAt(r, "Click")
 			r:Sleep(0.3)
 			local _, spell = ns.RangeClickAnswer()
 			if not spell then -- (no ranged attack on the bars: a warrior before Charge)
@@ -3669,58 +2615,8 @@ ns.TestKit.Define({
 			local calm = not r:Proven("the popups and both presses out of a fight (q41fd Forever, q590a retail)")
 			if not calm then r:Set("rangePlaceWhenPlate", "pressout") end
 			if calm then
-			-- The page: Nameplate's When picked by its button, its attack list.
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local panel = _G.SettingsPanel or UIParent
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.3)
-			local row = ns.rangePlaceRows and ns.rangePlaceRows.Plate
-			if not (row and row.when and row.range) then return r:Fail("Nameplate's row: missing") end
-			local function Look(part, list)
-				local pop, hits, spill = ns.rangePlacePopup, {}, {}
-				for _, b in ipairs(list) do
-					if b:IsVisible() then
-						for _, hit in ipairs(r:Overlaps(b, pop)) do hits[#hits + 1] = tostring(b:GetText()) .. " over " .. hit end
-						local tag = b.tag
-						if tag and (tag:GetText() or "") ~= "" and (tag:GetStringWidth() or 0) > b:GetWidth() - 2 then
-							spill[#spill + 1] = tag:GetText()
-						end
-						if not ns.noRealLayout and b:GetRight() and pop:GetRight() and b:GetRight() > pop:GetRight() - 4 then spill[#spill + 1] = "past the right edge" end
-					end
-				end
-				r:Verdict(pop ~= nil and pop:IsShown() and #list > 0 and #hits == 0 and #spill == 0,
-					("%s popup: %d buttons, clear (over: %s; past: %s)"):format(part, #list, #hits > 0 and table.concat(hits, ", ") or "none",
-					#spill > 0 and table.concat(spill, ", ") or "none"))
-				r:Shot("Nameplate's " .. part .. " popup", { behind = panel })
-			end
-			ScrollTo(row.when)
-			row.when:Click()
-			r:Sleep(0.3)
-			local pills = ns.rangePlaceWhens.Plate or {}
-			Look("When", pills)
-			for _, pill in ipairs(pills) do if pill.whenValue == "pressout" then pill:Click() end end
-			r:Sleep(0.3)
-			r:Verdict(ns.db.rangePlaceWhenPlate == "pressout" and not ns.rangePlacePopup:IsShown() and RH.PressHeard(),
-				("Too far clicked: picked (%s), closed, the cast events heard (%s)"):format(tostring(ns.db.rangePlaceWhenPlate),
-				tostring(RH.PressHeard())))
-			row.range:Click()
-			r:Sleep(0.3)
-			local press = ns.rangePlacePresses and ns.rangePlacePresses.Plate
-			local list, said = {}, {}
-			for _, b in ipairs(press and press.buttons or {}) do
-				if b:IsShown() then
-					list[#list + 1] = b
-					said[#said + 1] = ("%s [%s]"):format(b.entry.name, b.tag:GetText() or "")
-				end
-			end
-			r:Log("attacks listed, with their keys: " .. table.concat(said, ", "))
-			for _, b in ipairs(press and press.groups or {}) do list[#list + 1] = b end
-			Look("Range", list)
-			ns.rangePlaceClose()
-			ScrollTo(nil)
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Set("rangePlaceWhenPlate", "pressout")
+			PageAt(r, "Plate") -- (its attacks, each with its key)
 			end
 			r:Set("rangePlaceWhenYou", "pressin")
 			ns.RangeHintRefresh()
@@ -3853,97 +2749,6 @@ ns.TestKit.Define({
 				#missed > 0 and table.concat(missed, ", ") or "none"))
 			r:PlateSetupEnd()
 		end },
-		-- What q41fd's shots showed: Nameplate's When popup past the window's
-		-- right edge, a druid's macro attacks (Claw, Rake) not listed, and no
-		-- nameplate up for the brackets (its setting was off).
-		{ key = "pressfix", title = "Too far: popups inside the window, macros' attacks, the brackets on a nameplate",
-			needs = "an enemy you can attack, in sight but too far for one of your attacks (20 to 40 yards)",
-			proven = "qdd10 2026-12-12: popups 4 px inside the window, Claw [1] and Rake [2] listed, the brackets on a Murloc's nameplate (its one fail the kit's plate snapshot, taken before CineMode let go)",
-			run = function(r)
-			local RH, RL = ns.RangeHint, ns.RangeLooks
-			if not (RH and RH.PressHeard and RL and ns.RANGE_PRESS_WHEN and ns.OpenOptions) then
-				return r:Skip("Too far not loaded (Visions left out)")
-			end
-			local _, class = UnitClass("player")
-			r:PlateSetup("crowd") -- (enemy nameplates on, put back after)
-			r:Set("handleRangeHint", true)
-			RowsAsNew(r, "auto")
-			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
-			r:Set("rangeLookClickRing", false)
-			r:Set("rangeLookSelfHighlight", false)
-			r:Set("rangeLookPlate", "brackets")
-			r:Set("rangePlaceWhenPlate", "pressout")
-			r:Set("rangePlacePressPlate" .. class, "any")
-			ns.RangeLooksRefresh()
-			ns.RangeHintRefresh()
-			-- (What the game answers for each macro button, for the list.)
-			local macros = 0
-			for slot = 1, 180 do
-				local kind, id, sub = GetActionInfo(slot)
-				if kind == "macro" and macros < 12 then
-					macros = macros + 1
-					r:Log(("macro in slot %d: GetActionInfo %s, %s; GetMacroSpell %s"):format(slot, tostring(id), tostring(sub),
-						tostring(GetMacroSpell and GetMacroSpell(id))))
-				end
-			end
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local panel = _G.SettingsPanel or UIParent
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.3)
-			local row = ns.rangePlaceRows and ns.rangePlaceRows.Plate
-			if not (row and row.when and row.range) then return r:Fail("Nameplate's row: missing") end
-			ScrollTo(row.when)
-			for _, part in ipairs({ "when", "range" }) do
-				row[part]:Click()
-				r:Sleep(0.3)
-				local pop = ns.rangePlacePopup
-				local edge, window = pop:GetRight(), panel:GetRight()
-				edge, window = edge and edge * pop:GetEffectiveScale(), window and window * panel:GetEffectiveScale()
-				r:Verdict(pop:IsShown() and (ns.noRealLayout or (edge and window and edge <= window)),
-					("Nameplate's %s popup: inside the window's right edge (%s, the window's %s, the screen's %s)"):format(part,
-					tostring(edge), tostring(window), tostring(UIParent:GetRight() and UIParent:GetRight() * UIParent:GetEffectiveScale())))
-				r:Shot("Nameplate's " .. part .. " popup", { behind = panel })
-			end
-			local press, said = ns.rangePlacePresses and ns.rangePlacePresses.Plate, {}
-			local listed = {}
-			for _, b in ipairs(press and press.buttons or {}) do
-				if b:IsShown() then
-					listed[b.entry.name] = true
-					said[#said + 1] = ("%s [%s]"):format(b.entry.name, b.tag:GetText() or "")
-				end
-			end
-			r:Log("attacks listed, with their keys: " .. table.concat(said, ", "))
-			ns.rangePlaceClose()
-			ScrollTo(nil)
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
-			r:Sleep(0.3)
-			local pressed
-			local watcher = CreateFrame("Frame")
-			watcher:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
-			watcher:SetScript("OnEvent", function(_, _, _, _, id)
-				if pressed or issecretvalue and issecretvalue(id) then return end
-				local name, plate = C_Spell.GetSpellName(id), C_NamePlate.GetNamePlateForUnit("target")
-				local reach = C_Spell.IsSpellInRange(id, "target")
-				r:Log(("pressed %s (%s): in range %s, its nameplate up %s"):format(tostring(name), tostring(id), tostring(reach),
-					tostring(plate ~= nil)))
-				if reach == false and plate and ns.RangePressCounts("Plate", id) then pressed = name end
-			end)
-			r:WaitFor("Target an enemy whose nameplate you see, too far for one of your attacks, and press that attack", {
-				check = function() return pressed end })
-			r:Sleep(0.1)
-			local shown, seen = RL.State().plateShown, RL.frames.corners[1]:IsVisible()
-			r:Shot("the brackets on its nameplate", { before = 0.2 })
-			watcher:UnregisterAllEvents()
-			r:Verdict(shown and seen and true or false, ("%s too far: the brackets on its nameplate (%s, visible %s)"):format(
-				tostring(pressed), tostring(shown), tostring(seen)))
-			r:Verdict(listed[pressed] == true, ("%s, the attack you pressed, is in the list"):format(tostring(pressed)))
-			if InCombatLockdown() then
-				r:WaitFor("Hands off: waiting for the fight to end", { handsOff = true, check = function() return not InCombatLockdown() end })
-			end
-			r:PlateSetupEnd()
-		end },
 		-- Show for at least (the user, 2026-12-12): the range crossed 0.3 s after
 		-- you target an enemy, its answer stood in: the camera and the letterbox
 		-- stay 1.5 s, then go once. Every frame's zoom and letterbox kept, so a
@@ -3967,29 +2772,7 @@ ns.TestKit.Define({
 			r:Set("rangeLookEdge", "letterbox")
 			RH.Fake(false)
 			ns.RangeLooksRefresh()
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local panel = _G.SettingsPanel or UIParent
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.3)
-			local row = ns.rangePlaceRows and ns.rangePlaceRows.Camera
-			if row and row.when then
-				ScrollTo(row.when)
-				ns.rangePlaceOpen("Camera", "when")
-				r:Sleep(0.3)
-				local pop, keep = ns.rangePlacePopup, ns.rangePlaceKeeps and ns.rangePlaceKeeps.Camera
-				local inside = keep and pop and (ns.noRealLayout or (keep:GetRight() <= pop:GetRight() and keep:GetBottom() >= pop:GetBottom()
-					and keep.title:GetRight() <= keep:GetLeft()))
-				r:Verdict(keep ~= nil and keep:IsVisible() and inside and true or false,
-					("Camera's When popup: its slider in it, its words clear of its bar (%s)"):format(tostring(keep and keep.title:GetText())))
-				r:Shot("Camera's When popup, Show for at least under the buttons", { behind = panel })
-				ns.rangePlaceClose()
-				ScrollTo(nil)
-			else
-				r:Fail("Camera's row: missing")
-			end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			PageAt(r, "Camera")
 			r:Sleep(0.3)
 			local places = RH.Places()
 			-- (Every frame: when each was up, and the zoom's turns.)
@@ -4142,34 +2925,8 @@ ns.TestKit.Define({
 			r:Set("rangeLookSelfHighlight", false)
 			r:Set("rangeHintStyle", false) -- (the looks as they start)
 			Refresh()
-			-- The page: its row and its three looks, the preview's target frame.
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local panel = _G.SettingsPanel or UIParent
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.3)
-			local row = ns.rangePlaceRows and ns.rangePlaceRows.Frame
-			if row and row.look then
-				ScrollTo(row.look)
-				ns.rangePlaceOpen("Frame", "look")
-				r:Sleep(0.3)
-				local words = {}
-				for _, tile in ipairs(ns.rangePlaceTiles and ns.rangePlaceTiles.Frame or {}) do
-					if tile:IsVisible() and tile.lookItem then words[#words + 1] = tile.lookItem.text end
-				end
-				r:Verdict(#words == 3 or (ns.noRealLayout and #words > 0), "Target frame's Look popup: " .. table.concat(words, ", "))
-				r:Shot("Target frame's Look popup", { behind = panel })
-				ns.rangePlaceClose()
-				r:Set("rangeLookFrame", "fade")
-				if ns.RefreshOptions then ns.RefreshOptions() end
-				ScrollTo(nil)
-				r:Sleep(1.5)
-				r:Shot("the page, Faded portrait picked: its preview's target frame", { behind = panel })
-			else
-				r:Fail("Target frame's row: missing")
-			end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Set("rangeLookFrame", "fade")
+			PageAt(r, "Frame")
 			r:Set("rangeLookFrame", "none")
 			Refresh()
 			r:Sleep(0.3)
@@ -4333,21 +3090,7 @@ ns.TestKit.Define({
 			r:Set("rangeLookSelfHighlight", false)
 			r:Set("rangeHintStyle", false)
 			Refresh()
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			local row = ns.rangePlaceRows and ns.rangePlaceRows.Frame
-			if row and row.look then
-				ScrollTo(row.look)
-				ns.rangePlaceOpen("Frame", "look")
-				r:Sleep(0.3)
-				r:Shot("Target frame's Look popup: the ring inside its portrait", { behind = _G.SettingsPanel or UIParent })
-				ns.rangePlaceClose()
-				ScrollTo(nil)
-			else
-				r:Fail("Target frame's row: missing")
-			end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			PageAt(r, "Frame")
 			local function Enemy()
 				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target") and true or false
 			end
@@ -4414,39 +3157,7 @@ ns.TestKit.Define({
 			r:Set("rangeLookFrame", "portraitring")
 			Anim("sweep")
 			Refresh()
-			local panel = _G.SettingsPanel or UIParent
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			local row = ns.rangePlaceRows and ns.rangePlaceRows.Frame
-			if row and row.look then
-				ScrollTo(row.look)
-				ns.rangePlaceOpen("Frame", "look")
-				r:Sleep(0.5)
-				local list = ns.rangePlaceSwatches and ns.rangePlaceSwatches.Frame and ns.rangePlaceSwatches.Frame.portraitring or {}
-				local moving = 0
-				for _, swatch in ipairs(list) do
-					local rig = swatch.scene and swatch.scene.unit and swatch.scene.unit.rig
-					if rig and rig.moving and rig.moving.groups[1]:IsPlaying() then moving = moving + 1 end
-				end
-				r:Verdict(#list == 7 and (moving == 6 or ns.noRealLayout), ("the popup: %d animations, %d of them moving (Still isn't)"):format(#list, moving))
-				r:Shot("the Look popup's animations", { behind = panel })
-				r:Shot("the same, a second on", { behind = panel })
-				if list[6] then list[6]:Click() end
-				r:Sleep(0.2)
-				r:Verdict(ns.db.rangeLookFrameRingAnim == "chase" and not (ns.rangePlacePopup and ns.rangePlacePopup:IsShown()),
-					"Chase clicked: picked, the popup closed (" .. tostring(ns.db.rangeLookFrameRingAnim) .. ")")
-				ScrollTo(nil)
-			else
-				r:Fail("Target frame's row: missing")
-			end
-			if ns.OpenRangeLookStyle then
-				ns.rangeLookWanted = "rangeLookFrameRing"
-				pcall(ns.OpenRangeLookStyle, "rangeLookFrameRing")
-				r:Sleep(1)
-				r:Shot("the ring's Style tab: Animation and Speed", { behind = panel })
-			end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			PageAt(r, "Frame")
 
 			local function Enemy()
 				return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target") and true or false
@@ -4707,6 +3418,7 @@ ns.TestKit.Define({
 				return r:Skip("no click line (Visions left out, or no Lines on this client)")
 			end
 			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClickArrive", false) -- (its first drawing, whole all the way: the new one breaks up when too far)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
 			RowsAsNew(r)
@@ -4969,71 +3681,32 @@ ns.TestKit.Define({
 			end
 			ear:UnregisterAllEvents()
 			r:Verdict(#refused == 0, "the game plays all eight (refused: " .. (#refused > 0 and table.concat(refused, ", ") or "none") .. ")")
-			-- The page: the row, its popup, the Sounds panel beside it.
-			pcall(ns.OpenOptions, "Range Vision")
-			r:Sleep(0.8)
-			local panel = _G.SettingsPanel or UIParent
-			if ns.rangeVisionPickTab then ns.rangeVisionPickTab(1) end
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.3)
-			local row = ns.rangePlaceRows and ns.rangePlaceRows.Sound or {}
-			if row.look then ScrollTo(row.look) end
-			r:Sleep(0.3)
-			local bad = {}
-			for _, part in ipairs({ "name", "look", "range", "when", "hear" }) do
-				local f = row[part]
-				if not (f and f:IsVisible()) then
-					bad[#bad + 1] = part .. " not shown"
-				else
-					for _, hit in ipairs(r:Overlaps(f, panel)) do bad[#bad + 1] = part .. " over " .. hit end
+			-- The page: its place, the Sounds panel beside it.
+			PageAt(r, "Sound", function(page)
+				local line
+				for _, card in ipairs(page.P.cards) do
+					for _, row in ipairs(card.lines) do if row.label == ns.L["Coming in"] and row:IsVisible() then line = row end end
 				end
-			end
-			r:Verdict(#bad == 0, ("the row shown and clear, says %s / %s / %s (%s)"):format(tostring(row.look and row.look:GetText()),
-				tostring(row.range and row.range:GetText()), tostring(row.when and row.when.words:GetText()),
-				#bad > 0 and table.concat(bad, "; ") or "ok"))
-			r:Shot("Alerts: the Sound row", { behind = panel })
-			local pop = ns.rangePlaceOpen and ns.rangePlaceOpen("Sound", "look")
-			local lines = ns.rangeSoundLines
-			if not (pop and lines) then return r:Fail("its popup didn't open") end
-			r:Sleep(0.3)
-			r:Shot("the popup: Coming in, Going out", { behind = panel })
-			lines[1].change:Click()
-			r:Sleep(0.5)
-			local picker = _G.CinematicCombatSoundPicker
-			local apart = picker and picker:IsVisible() and (picker:GetLeft() * picker:GetEffectiveScale() >= pop:GetRight() * pop:GetEffectiveScale()
-				or picker:GetRight() * picker:GetEffectiveScale() <= pop:GetLeft() * pop:GetEffectiveScale())
-			r:Verdict(picker and picker:IsVisible() and pop:IsShown(), "Change: the Sounds panel up, the popup still there")
-			r:Verdict(apart, "the panel beside the popup, not over it")
-			r:Shot("the Sounds panel from Coming in", { behind = { panel, picker } })
-			if picker then
-				picker.rows[3].pick:Click()
-				r:Sleep(0.6)
-				local now, out = ns.RangeSounds()
-				r:Verdict(now == picker.list[3][1] and out == 206823 and lines[1].said:GetText() == ns.CombatSoundName(now),
-					("a pick takes the last one's place, its line says so: %s"):format(tostring(lines[1].said:GetText())))
-			end
-			lines[1].none:Click()
-			r:Sleep(0.3)
-			r:Verdict(ns.RangeSounds() == 0 and row.when.words:GetText() == ns.L["Going out"] and not (picker and picker:IsShown()),
-				"None: coming in off, When says " .. tostring(row.when.words:GetText()) .. ", the panel closed")
-			ns.rangePlaceClose()
-			do
-				local sub = ns.rangePlaceSubs and ns.rangePlaceSubs.Sound
-				if sub then
-					sub.pill:Click()
-					r:Sleep(0.4)
-					r:Shot("Show in: the Sound row", { behind = panel })
-					sub.pill:Click()
+				if not line then return r:Fail("its Coming in line: not shown") end
+				line.button:Click()
+				r:Sleep(0.5)
+				local picker = _G.CinematicCombatSoundPicker
+				r:Verdict(picker and picker:IsVisible(), "its button: the Sounds panel up")
+				r:Shot("the Sounds panel from Coming in", { behind = { _G.SettingsPanel, picker } })
+				if picker then
+					picker.rows[3].pick:Click()
+					r:Sleep(0.6)
+					local now, out = ns.RangeSounds()
+					r:Verdict(now == picker.list[3][1] and out == 206823 and line.button.words:GetText() == ns.CombatSoundName(now),
+						("a pick takes the last one's place, its line says so: %s"):format(tostring(line.button.words:GetText())))
+					if picker:IsShown() then picker:Hide() end
 				end
-			end
-			for _, slot in ipairs(ns.RANGE_ALL_PLACES) do ns.RangeRowPin(slot, nil) end
-			ScrollTo(nil)
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			end)
 		end },
 		-- Row copies (the user, 2026-12-18; Tools/range-copies-plan.md): three rows on the
 		-- nameplate, a look each (brackets, arrows, beacon), the short spell on the first
 		-- and the long one on the other two; then the page's Duplicate row and Remove.
-		{ key = "copies", title = "row copies: three nameplate rows, a look each, and the page's Duplicate row and Remove",
+		{ key = "copies", title = "row copies: three nameplate rows, a look each, and the page's x",
 			handsOff = true, needs = "an enemy you can target, any distance", run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks
 			if not (RH and RL and RH.Places and ns.RANGE_SLOTS) then
@@ -5128,67 +3801,22 @@ ns.TestKit.Define({
 				("pictures drawn: no arrows while out (%.2f), the others stay (%.2f %.2f)"):format(a, b, c))
 			r:Set("rangePlaceWhenPlate2", "out")
 			ns.RangeHintRefresh()
-			-- The page: the rows, Duplicate and Remove.
-			local ok = pcall(ns.OpenOptions, "Range Vision")
-			if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-			r:Sleep(1)
-			local rows = ns.rangePlaceRows or {}
-			r:Verdict(ok, "Range Vision's page opened")
-			r:Verdict(rows.Plate2 and rows.Plate2.name:IsVisible() and rows.Plate3 and rows.Plate3.name:IsVisible()
-				and rows.Plate2.copy and rows.Plate2.copy:IsVisible(), "the page shows Nameplate 2 and 3 with their x buttons")
-			ScrollTo(rows.Plate3 and rows.Plate3.name)
-			local panel = _G.SettingsPanel or UIParent
-			local hits = rows.Plate2 and rows.Plate2.copy and r:Overlaps(rows.Plate2.copy, panel) or {}
-			r:Verdict(#hits == 0, "Nameplate 2's x button: nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
-			r:Shot("Range Vision's rows with Nameplate 2 and 3", { behind = panel })
-			-- x on Nameplate 2: its look let go, its row gone.
-			if rows.Plate2 and rows.Plate2.copy then rows.Plate2.copy:Click() end
-			r:Sleep(0.6)
-			r:Verdict(ns.db.rangeCopyPlate2 == nil and ns.db.rangeLookPlate2 == nil and not rows.Plate2.name:IsVisible(),
-				"x: Nameplate 2 gone, its settings back")
+			-- The page: a chip a row; x on the second.
+			PageAt(r, "Plate", function(page)
+				local function Chips() local n = 0 for _, chip in ipairs(page.chips.buttons) do if chip:IsVisible() then n = n + 1 end end return n end
+				r:Verdict(Chips() == 3, ("Nameplate's three spells, a chip each (%d)"):format(Chips()))
+				page.Go("Plate", "Plate2") -- (only the picked one has its x)
+				r:Sleep(0.3)
+				local x = page.chips.buttons[2] and page.chips.buttons[2].x
+				local hits = x and r:Overlaps(x, _G.SettingsPanel or UIParent, { page.chips.buttons[2] }) or {}
+				r:Verdict(x ~= nil and x:IsVisible() and (#hits == 0 or ns.noRealLayout), "the second's x: shown, nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+				if x then x:Click() end
+				r:Sleep(0.6)
+				r:Verdict(ns.db.rangeCopyPlate2 == nil and ns.db.rangeLookPlate2 == nil and Chips() == 2, "x: gone, its settings back")
+			end)
 			b, a, c = Say("Plate 2 removed, both out")
 			r:Verdict(not places.Plate2.show and places.Plate.show and places.Plate3.show, "x: Nameplate 2 shows nothing, the others as they were")
 			Pic(a < 0.05 and b > 0.3 and c > 0.3, ("pictures drawn: no arrows, the brackets and beacon stay (%.2f %.2f %.2f)"):format(b, a, c))
-			-- Add row, through its real button and menu: a row of each type.
-			local function AddRow(type)
-				local before = #ns.RangeRowList()
-				if ns.rangeAddRow then ns.rangeAddRow:Click() end
-				r:Sleep(0.2)
-				local item = ns.rangeAddItems and ns.rangeAddItems[type]
-				if item and item:IsEnabled() then item:Click() end
-				r:Sleep(0.3)
-				local ok = #ns.RangeRowList() == before + 1
-				if not ok then
-					r:Log(("Add row %s did nothing: the menu %s, its item %s and %s, %d rows listed"):format(type,
-						ns.rangeAddMenu and ns.rangeAddMenu:IsShown() and "open" or "shut", item and "there" or "missing",
-						item and item:IsEnabled() and "enabled" or "greyed", before) .. ": " .. table.concat(ns.RangeRowList(), ","))
-				end
-				return ok
-			end
-			r:Verdict(AddRow("Plate") and ns.db.rangeCopyPlate2 == true and rows.Plate2.name:IsVisible(),
-				"Add row, Nameplate: Nameplate 2 is back, on a look no row holds")
-			local made = {}
-			for _, type in ipairs({ "You", "Frame", "Edge", "Camera", "Click", "Sound" }) do made[type] = AddRow(type) end
-			r:Verdict(made.You and made.Frame and made.Edge and made.Camera and made.Click and made.Sound,
-				("Add row for every type: You %s, Frame %s, Edge %s, Camera %s, Click %s, Sound %s"):format(tostring(made.You),
-				tostring(made.Frame), tostring(made.Edge), tostring(made.Camera), tostring(made.Click), tostring(made.Sound)))
-			ScrollTo(ns.rangeAddRow)
-			r:Shot("Range Vision: a row of each type added", { behind = panel })
-			-- Two rows on one look: the second greyed with its reason.
-			r:Set("rangeLookPlate2", ns.db.rangeLookPlate)
-			ns.RangeHintRefresh()
-			ns.RangeLooksRefresh()
-			if ns.rangePlaceLayout then ns.rangePlaceLayout() end
-			r:Sleep(0.4)
-			local subs = ns.rangePlaceSubs or {}
-			local why = subs.Plate2 and subs.Plate2.why
-			r:Verdict(why and why:IsVisible() and (why:GetText() or ""):find("Not running") ~= nil
-				and (ns.noRealLayout or rows.Plate2.name:GetAlpha() < 1)
-				and not subs.Plate.why:IsVisible(), "two rows on one look: the second says Not running and is greyed (" .. tostring(why and why:GetText()) .. ")")
-			ScrollTo(rows.Plate2.name)
-			r:Shot("Range Vision: Nameplate 2 not running, greyed", { behind = panel })
-			ScrollTo(nil)
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			RH.Fake(nil)
 			for _, slot in ipairs(ns.RangeRowList()) do ns.RangeRowRemove(slot) end
 			ns.RangeRowRemove("Plate2")
@@ -5225,7 +3853,7 @@ ns.TestKit.Define({
 			-- (Self highlight its own row since 2026-12-11, the user: "why isnt self
 			-- highlight its own row?": the game's ring on the long spell, apart from
 			-- Under you's short one. Circle: the ring, whatever parts you keep.)
-			local selfOn = ns.rangePlaceRows == nil or GetCVar("findYourselfAnywhere") ~= nil
+			local selfOn = GetCVar("findYourselfAnywhere") ~= nil
 			r:Set("rangeLookSelfHighlight", selfOn)
 			if selfOn then
 				r:Set("rangeLookSelfHighlightCircle", true)
@@ -6077,66 +4705,6 @@ ns.TestKit.Define({
 				_G.Cinematic_ToggleCineMode()
 			end
 			r.cineAllowed = nil
-			-- Their Range Look Style pages: the preview drawing the look, the
-			-- editor, nothing over either; a shot; the preview's draw timed.
-			-- (q300f: checked ns.rangeLookMade before the page was ever opened; it's
-			-- set as the page is made, so the pages were skipped. Opened first now.)
-			if not ns.OpenRangeLookStyle then
-				return r:Log("no Range Look Style (Style left out): pages not checked")
-			end
-			for _, case in ipairs({ { "march", "rangeLookMarch", "March" }, { "halo", "rangeLookHalo", "Halo" } }) do
-				r:Set("rangeLookYou", case[1])
-				ns.RangeLooksRefresh()
-				pcall(ns.OpenRangeLookStyle, case[2])
-				r:Sleep(0.8)
-				local made = ns.rangeLookMade and ns.rangeLookMade(case[2])
-				r:Verdict(ns.rangeLookMade ~= nil, case[3] .. ": Range Look Style's page made")
-				-- (q7811: March's, the first opened, made but not shown 0.8 s on,
-				-- just after the test turned CineMode off; Halo's fine. Waited for
-				-- up to 3 s now, and what was shown logged.)
-				local shown, waited = false, 0
-				while waited < 3 do
-					made = ns.rangeLookMade and ns.rangeLookMade(case[2])
-					shown = made and made.stage:IsVisible() and made.editor.holder:IsVisible() or false
-					if shown then break end
-					r:Sleep(0.2)
-					waited = waited + 0.2
-				end
-				local panel0 = _G.SettingsPanel
-				r:Verdict(shown, ("%s: its page shows its preview and settings (after %.1f s more; Settings shown %s, page shown %s, picked %s, stage %s, editor %s)"):format(
-					case[3], waited, tostring(panel0 and panel0:IsShown()),
-					tostring(ns.rangeHintStyleContent and ns.rangeHintStyleContent:IsVisible()), tostring(ns.rangeLookPicked),
-					tostring(made and made.stage:IsVisible()), tostring(made and made.editor.holder:IsVisible())))
-				if shown then
-					local panel = _G.SettingsPanel or UIParent
-					-- (q29e4: r:Overlaps said "past the edge of SettingsPanel by 150 px":
-					-- the editor's rest, down a page that scrolls (its shots). Its top,
-					-- left and right inside the panel now; the rows' layout is the Menu
-					-- Lab's.)
-					local h, p = made.editor.holder, panel
-					local inside = h:GetTop() and p:GetTop() and h:GetTop() <= p:GetTop() + 1
-						and h:GetLeft() >= p:GetLeft() - 1 and h:GetRight() <= p:GetRight() + 1
-					r:Verdict(inside, ("%s: its settings start inside the panel (top %.0f of %.0f, left %.0f of %.0f, right %.0f of %.0f)"):format(
-						case[3], h:GetTop() or -1, p:GetTop() or -1, h:GetLeft() or -1, p:GetLeft() or -1,
-						h:GetRight() or -1, p:GetRight() or -1))
-					local stage, rig = made.stage, made.stage.rig
-					if stage.Seek and rig then
-						stage:Seek(1.0)
-						local t = case[3] == "March" and rig.march[1] or rig.haloRing
-						local a = case[3] == "March" and t:GetAlpha() or rig.halo:GetAlpha()
-						r:Verdict(t:IsVisible() and a > 0.05, ("%s: its preview draws it, 3 steps out (alpha %.2f)"):format(case[3], a))
-						if stage.Step then
-							local t0 = debugprofilestop()
-							for _ = 1, 200 do stage.Step(0.001) end
-							r:Log(("  preview %s: %.4f ms a frame (200 frames)"):format(case[3], (debugprofilestop() - t0) / 200))
-							stage:Seek(1.0)
-						end
-					end
-					r:Sleep(0.6)
-					r:Shot(case[3] .. "'s Range Look Style page", { behind = panel })
-				end
-			end
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
 		end },
 		-- (The looks built from the picks above, 2026-12-09: Brackets' Art
 		-- (ours, bold, ornate), Arrows (arrows, pointers) and Beacon (ring,
@@ -6858,6 +5426,207 @@ ns.TestKit.Define({
 			r:Set("handleRangeHint", true)
 			RH.Fake(nil)
 			Refresh()
+		end },
+		-- The one page (2026-12-25, Tools/range-vision-menu-plan.md): each place opened, its picture held out of range and just in.
+		-- Offline: rangepage.lua clicks every control; here only what a stand-in can't say, how it looks and what covers what.
+		{ key = "onepage", title = "Range Vision's one page: every place, its picture and its lines", handsOff = true, seconds = 60,
+			run = function(r)
+			if not (ns.RangeLooks and ns.OpenRangeLookStyle) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			for key, value in pairs({ rangeLookYou = "spell", rangeLookPlate = "brackets", rangeLookEdge = "vignette", rangeLookCamera = "lean",
+				rangeLookClick = "beam", rangeLookFrame = "portraitring", rangeLookBracketsArt = "gold" }) do r:Set(key, value) end
+			ns.RangeHintRefresh()
+			ns.RangeLooksRefresh()
+			local ok, err = pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(1)
+			local page, panel = ns.rangePage, _G.SettingsPanel
+			if not (ok and page) then return r:Fail("the page didn't open: " .. tostring(err)) end
+			r:Verdict(page.stage:IsVisible(), "the page opens, its picture on top")
+			r:Shot("Range Vision: home", { behind = panel })
+			local function AtFar(stage)
+				stage.At(44)
+				local outs, ins = 0, 0
+				for _, pl in pairs(stage.rows) do
+					if pl.yards then
+						if pl.yards < stage.Distance() then outs = outs + 1 else ins = ins + 1 end
+					end
+				end
+				return outs > 0 and ins == 0
+			end
+			local views = { "You", "Plate", "Frame", "Edge", "Camera", "Click", "Sound" }
+			if GetCVar("findYourselfAnywhere") ~= nil then views[#views + 1] = "Self" end
+			for _, place in ipairs(views) do
+				page.Go("home")
+				page.Go(place)
+				r:Sleep(0.4)
+				local over, lines = {}, 0
+				for _, card in ipairs(page.P.cards) do
+					for _, line in ipairs(card.lines) do
+						local control = line:IsVisible() and (line.button or line.slider)
+						if control and control.IsVisible and control:IsVisible() then
+							lines = lines + 1
+							for _, hit in ipairs(r:Overlaps(control, panel, { line.text })) do over[#over + 1] = tostring(line.label) .. ": " .. hit end
+						end
+					end
+				end
+				r:Verdict(page.View() == place and lines > 0 and #over == 0, ("%s: %d lines, nothing over them%s"):format(place, lines,
+					#over > 0 and (" (" .. table.concat(over, "; ") .. ")") or ""))
+				-- (Past any spell's range: at 28, a 30 yd spell was in range in every picture, run q1a6a.)
+				local off = AtFar(page.stage)
+				if place ~= "Sound" then r:Verdict(off, place .. ": its picture's enemy out of range") end
+				r:Shot(place .. ", its picture out of range", { behind = panel })
+			end
+			page.Go("Plate")
+			page.PickLook("spell")
+			r:Sleep(0.4)
+			page.P.moreButton:Click()
+			r:Sleep(0.3)
+			r:Verdict(AtFar(page.stage), "Plate, Spell icon: its picture's enemy out of range")
+			r:Shot("Plate, Spell icon picked, More open", { behind = panel })
+			page.Go("home")
+			if panel and panel:IsShown() then pcall(HideUIPanel, panel) end
+		end },
+		-- The new looks and arrivals on a real enemy, the range stood in: out, then a shot 0.2 s into coming in.
+		{ key = "newlooks", title = "the new looks on a real enemy: out of range, then coming in", seconds = 60,
+			needs = "an enemy you can target with its nameplate showing, out of a fight", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and ns.rangeMarkBoxes) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			for _, place in ipairs({ "You", "Plate", "Frame" }) do r:Set("rangePlaceWhen" .. place, "always") end
+			local function Near()
+				return UnitExists("target") and not ns.RangeTargetWhyNot() and C_NamePlate.GetNamePlateForUnit("target") ~= nil
+			end
+			r:WaitFor("Target an enemy whose nameplate shows, then hands off", { handsOff = Near() or nil, check = Near })
+			RH.FakeSteps(3, 3)
+			for _, case in ipairs({
+				{ "cone, icon by the portrait", rangeLookYou = "cone", rangeLookPlate = "beacon", rangeLookFrame = "spell" },
+				{ "distance in all three", rangeLookYou = "yards", rangeLookPlate = "yards", rangeLookFrame = "yards" },
+				{ "icon and gold brackets, portrait ring", rangeLookYou = "spell", rangeLookPlate = "brackets", rangeLookBracketsArt = "gold",
+					rangeLookFrame = "portraitring" },
+				{ "reticle, plate icon, vignette", rangeLookYou = "reticle", rangeLookPlate = "spell", rangeLookEdge = "vignette" },
+				{ "march, beacon, letterbox", rangeLookYou = "march", rangeLookPlate = "beacon", rangeLookEdge = "letterbox" },
+			}) do
+				RH.Fake(false)
+				for key, value in pairs(case) do if key ~= 1 then r:Set(key, value) end end
+				ns.RangeHintRefresh()
+				ns.RangeLooksRefresh()
+				r:Sleep(1.2)
+				local places = RH.Places()
+				r:Verdict(Near() and places.You.show and places.Plate.show, case[1] .. ": up while out of range")
+				for family, key in pairs({ You = "rangeLookYou", Plate = "rangeLookPlate", Frame = "rangeLookFrame" }) do
+					local box = ns.rangeMarkBoxes[family]
+					if case[key] == "yards" or case[key] == "spell" and family ~= "You" then
+						r:Verdict(box ~= nil and box:IsVisible(), ("%s: %s drawn at %s"):format(case[1], case[key], family))
+					end
+				end
+				if case.rangeLookPlate == "beacon" then
+					local t = RL.frames.beacon
+					r:Verdict(t:IsVisible() and t:GetAlpha() > 0.3 and RL.Rig().beaconArt ~= nil, ("%s: the beacon drawn, alpha %.2f, art %s"):format(case[1],
+						t:GetAlpha(), tostring(t:GetTexture())))
+				end
+				-- (Drawn, not only wanted: run q1a6a passed with no vignette on screen.)
+				if case.rangeLookEdge == "vignette" then
+					local piece, rig = RL.frames.vignette.topLeft, RL.Rig()
+					local breath = rig.vignetteBreath
+					local _, _, _, a = piece:GetVertexColor()
+					r:Verdict(piece:IsVisible() and (a or 0) > 0.3 and piece:GetWidth() >= 100, ("vignette: its corner up, alpha %.2f, %d by %d"):format(
+						a or 0, piece:GetWidth(), piece:GetHeight()))
+					r:Log(("its breath: %s, alpha %.2f, %s level %d over %s level %d, playing %s, its corner visible %s"):format(tostring(breath ~= nil),
+						breath and breath:GetAlpha() or -1, breath and breath:GetFrameStrata() or "?", breath and breath:GetFrameLevel() or -1,
+						rig.edge:GetFrameStrata(), rig.edge:GetFrameLevel(), tostring(breath and breath.breathe:IsPlaying()),
+						tostring(breath and breath.pieces.topLeft:IsVisible())))
+				end
+				r:Shot(case[1] .. ": out of range")
+				r:Sleep(1.1) -- (a shot a second: the next one's wait let the arrival end first, q1a6a)
+				RH.Fake(true)
+				r:Sleep(0.2)
+				r:Shot(case[1] .. ": coming in", { before = 0 })
+				r:Sleep(1)
+			end
+			-- The claws: one swipe of 0.75 s as it gets too far, so a shot 0.35 s in; and read each frame, drawn or not.
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangePlaceWhenPlate", "out")
+			r:Set("rangeLookPlate", "claws")
+			RH.Fake(true)
+			ns.RangeHintRefresh()
+			ns.RangeLooksRefresh()
+			r:Sleep(1.3)
+			local top, frames = 0, 0
+			local watch = C_Timer.NewTicker(0.02, function()
+				local rig = RL.Rig()
+				local claw = rig and rig.extra and rig.extra.claw
+				if claw and claw:IsVisible() and claw:GetAlpha() > 0 then
+					frames = frames + 1
+					top = math.max(top, claw:GetAlpha())
+				end
+			end)
+			RH.Fake(false)
+			r:Sleep(0.25)
+			r:Shot("claws, mid swipe", { before = 0 })
+			r:Sleep(1)
+			watch:Cancel()
+			r:Verdict(frames >= 5 and top > 0.5, ("claws: on screen for %d reads (0.02 s apart), alpha %.2f"):format(frames, top))
+			r:Set("rangeLookClick", "beam")
+			ns.RangeLooksRefresh()
+			for _, reaches in ipairs({ true, false }) do
+				RL.ClickTest(reaches)
+				r:Sleep(0.15)
+				r:Shot("click beam, " .. (reaches and "in range" or "too far"), { before = 0 })
+				r:Sleep(1.5)
+			end
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+		end },
+		-- The game's own answers, walking in from far: the distance counts down, a set range (20 yd) flips where the distance does,
+		-- and both still answer in the fight.
+		{ key = "walkin", title = "walk up to an enemy from far, then hit it: Distance and a set range",
+			needs = "an enemy over 45 yards away you can walk up to and fight", run = function(r)
+			local RH, Y = ns.RangeHint, ns.RangeYards
+			if not (RH and Y and Y.Can()) then return r:Skip("no item range answers on this client") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookYou", "yards")
+			r:Set("rangeLookPlate", "brackets")
+			local spell = ns.RangeHintChosenSpell("Plate") or ns.RangeHintChosenSpell("You")
+			if not spell then return r:Skip("no attack with a range on your bars") end
+			r:Set("rangeSpellYards", ns.db.rangeSpellYards)
+			Y.Set(spell, 20)
+			ns.RangeHintRefresh()
+			ns.RangeLooksRefresh()
+			r:Log(("set to 20 yd: %s (%s), its own %s"):format(tostring(C_Spell.GetSpellName(spell)), tostring(spell), tostring(ns.RangeSpellReach(spell))))
+			local seen, order, agree, differ, fight, blank = {}, {}, 0, 0, 0, 0
+			local function Read()
+				if not UnitExists("target") or ns.RangeTargetWhyNot() then return end
+				local near, far, known = Y.Bracket()
+				if not known then blank = blank + 1 return end
+				local words = Y.Words(near, far, known)
+				if words ~= order[#order] then
+					order[#order + 1] = words
+					seen[words] = true
+					r:Log(("%s%s, the row %s"):format(tostring(words), InCombatLockdown() and " (in the fight)" or "", tostring(RH.Places().Plate.reaches)))
+				end
+				local reaches = RH.Places().Plate.reaches
+				if reaches ~= nil then
+					if (far ~= nil and far <= 20) == (reaches == true) then agree = agree + 1 else differ = differ + 1 end
+				end
+				if InCombatLockdown() then fight = fight + 1 end
+			end
+			local ticker = C_Timer.NewTicker(0.1, Read)
+			r:WaitFor("Target an enemy over 45 yards away, walk up to it, then hit it a few times", { check = function() return fight >= 40 and "fought" end })
+			ticker:Cancel()
+			r:Log(("distances in order: %s"):format(table.concat(order, " > ")))
+			local count = 0
+			for _ in pairs(seen) do count = count + 1 end
+			r:Verdict(count >= 4, count .. " different distances on the way")
+			r:Verdict(fight >= 40, "still answered in the fight (" .. fight .. " reads, " .. blank .. " with no answer)")
+			-- (The row is checked ten times a second, as this is: a read either side of the line may differ.)
+			r:Verdict(agree > 0 and differ <= math.max(4, agree * 0.05), ("20 yd set: the row and the distance agree (%d of %d reads)"):format(agree, agree + differ))
+			r:Shot("Distance under you, in the fight")
 		end },
 	},
 	finish = function()

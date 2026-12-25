@@ -22,7 +22,7 @@ local LOOK = {
 }
 local SLOTS = { "You", "You2", "Plate", "Plate2", "Plate3", "Frame", "Frame2", "Edge", "Edge2", "Camera", "Camera2", "Click", "Click2", "Self", "Self2", "Sound", "Sound2" }
 local function Reset()
-	db.rangeLookClickRing = false -- (a line counts as the ring while its Show is on)
+	db.rangeLookClickRing = true -- (its Ring on, as it starts: a line counts as the ring too)
 	for _, slot in ipairs(SLOTS) do
 		if ns.RANGE_BASE_OF_SLOT[slot] then ns.RangeResetSlot(slot) end
 		ns.RangeRowRemove(slot)

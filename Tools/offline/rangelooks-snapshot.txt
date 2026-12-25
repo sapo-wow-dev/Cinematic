@@ -127,14 +127,14 @@ corner4Rim: tex=RangeArt_corner_thin_rim coord=1 0 1 0 a=0.950 at=all>?
 mark: a=0.000
 == brackets @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
-corner1: tex=RangeArt_corner_thin_core coord=0 1 0 1 color=1.000 0.820 0.000 nil w=12.000 h=12.000 a=0.831 at=TOPLEFT>plateHolder:TOPLEFT -7.406,4.844
-corner1Rim: tex=RangeArt_corner_thin_rim coord=0 1 0 1 a=0.831 at=all>?
-corner2: tex=RangeArt_corner_thin_core coord=1 0 0 1 color=1.000 0.820 0.000 nil w=12.000 h=12.000 a=0.831 at=TOPRIGHT>plateHolder:TOPRIGHT 7.406,4.844
-corner2Rim: tex=RangeArt_corner_thin_rim coord=1 0 0 1 a=0.831 at=all>?
-corner3: tex=RangeArt_corner_thin_core coord=0 1 1 0 color=1.000 0.820 0.000 nil w=12.000 h=12.000 a=0.831 at=BOTTOMLEFT>plateHolder:BOTTOMLEFT -7.406,-4.844
-corner3Rim: tex=RangeArt_corner_thin_rim coord=0 1 1 0 a=0.831 at=all>?
-corner4: tex=RangeArt_corner_thin_core coord=1 0 1 0 color=1.000 0.820 0.000 nil w=12.000 h=12.000 a=0.831 at=BOTTOMRIGHT>plateHolder:BOTTOMRIGHT 7.406,-4.844
-corner4Rim: tex=RangeArt_corner_thin_rim coord=1 0 1 0 a=0.831 at=all>?
+corner1: tex=RangeArt_corner_thin_core coord=0 1 0 1 color=0.733 0.778 0.417 nil w=12.000 h=12.000 a=0.950 at=TOPLEFT>plateHolder:TOPLEFT -4.626,3.175
+corner1Rim: tex=RangeArt_corner_thin_rim coord=0 1 0 1 a=0.950 at=all>?
+corner2: tex=RangeArt_corner_thin_core coord=1 0 0 1 color=0.733 0.778 0.417 nil w=12.000 h=12.000 a=0.950 at=TOPRIGHT>plateHolder:TOPRIGHT 4.626,3.175
+corner2Rim: tex=RangeArt_corner_thin_rim coord=1 0 0 1 a=0.950 at=all>?
+corner3: tex=RangeArt_corner_thin_core coord=0 1 1 0 color=0.733 0.778 0.417 nil w=12.000 h=12.000 a=0.950 at=BOTTOMLEFT>plateHolder:BOTTOMLEFT -4.626,-3.175
+corner3Rim: tex=RangeArt_corner_thin_rim coord=0 1 1 0 a=0.950 at=all>?
+corner4: tex=RangeArt_corner_thin_core coord=1 0 1 0 color=0.733 0.778 0.417 nil w=12.000 h=12.000 a=0.950 at=BOTTOMRIGHT>plateHolder:BOTTOMRIGHT 4.626,-3.175
+corner4Rim: tex=RangeArt_corner_thin_rim coord=1 0 1 0 a=0.950 at=all>?
 mark: a=0.000
 == brackets @ in range
 camera: zoom 10.00, lean 0 0.7 0.3
@@ -397,14 +397,14 @@ vignette:topLeft: tex=Vignette coord=1 0 1 0 color=0.000 0.000 0.000 0.736 w=23.
 vignette:topRight: tex=Vignette coord=0 1 1 0 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=TOPRIGHT>parent:TOPRIGHT 0.000,0.000
 == brackets, vignette, trail @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
-corner1: tex=RangeArt_corner_thin_core coord=0 1 0 1 color=1.000 0.820 0.000 nil w=12.000 h=12.000 a=0.831 at=TOPLEFT>plateHolder:TOPLEFT -7.406,4.844
-corner1Rim: tex=RangeArt_corner_thin_rim coord=0 1 0 1 a=0.831 at=all>?
-corner2: tex=RangeArt_corner_thin_core coord=1 0 0 1 color=1.000 0.820 0.000 nil w=12.000 h=12.000 a=0.831 at=TOPRIGHT>plateHolder:TOPRIGHT 7.406,4.844
-corner2Rim: tex=RangeArt_corner_thin_rim coord=1 0 0 1 a=0.831 at=all>?
-corner3: tex=RangeArt_corner_thin_core coord=0 1 1 0 color=1.000 0.820 0.000 nil w=12.000 h=12.000 a=0.831 at=BOTTOMLEFT>plateHolder:BOTTOMLEFT -7.406,-4.844
-corner3Rim: tex=RangeArt_corner_thin_rim coord=0 1 1 0 a=0.831 at=all>?
-corner4: tex=RangeArt_corner_thin_core coord=1 0 1 0 color=1.000 0.820 0.000 nil w=12.000 h=12.000 a=0.831 at=BOTTOMRIGHT>plateHolder:BOTTOMRIGHT 7.406,-4.844
-corner4Rim: tex=RangeArt_corner_thin_rim coord=1 0 1 0 a=0.831 at=all>?
+corner1: tex=RangeArt_corner_thin_core coord=0 1 0 1 color=0.733 0.778 0.417 nil w=12.000 h=12.000 a=0.950 at=TOPLEFT>plateHolder:TOPLEFT -4.626,3.175
+corner1Rim: tex=RangeArt_corner_thin_rim coord=0 1 0 1 a=0.950 at=all>?
+corner2: tex=RangeArt_corner_thin_core coord=1 0 0 1 color=0.733 0.778 0.417 nil w=12.000 h=12.000 a=0.950 at=TOPRIGHT>plateHolder:TOPRIGHT 4.626,3.175
+corner2Rim: tex=RangeArt_corner_thin_rim coord=1 0 0 1 a=0.950 at=all>?
+corner3: tex=RangeArt_corner_thin_core coord=0 1 1 0 color=0.733 0.778 0.417 nil w=12.000 h=12.000 a=0.950 at=BOTTOMLEFT>plateHolder:BOTTOMLEFT -4.626,-3.175
+corner3Rim: tex=RangeArt_corner_thin_rim coord=0 1 1 0 a=0.950 at=all>?
+corner4: tex=RangeArt_corner_thin_core coord=1 0 1 0 color=0.733 0.778 0.417 nil w=12.000 h=12.000 a=0.950 at=BOTTOMRIGHT>plateHolder:BOTTOMRIGHT 4.626,-3.175
+corner4Rim: tex=RangeArt_corner_thin_rim coord=1 0 1 0 a=0.950 at=all>?
 mark: a=0.000
 pip1: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=1.000 0.820 0.000 nil w=30.000 h=30.000 a=0.250 at=CENTER>you:CENTER 0.000,30.000
 pip1Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=0.250 at=all>?

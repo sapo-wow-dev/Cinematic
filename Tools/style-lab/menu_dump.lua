@@ -50,7 +50,7 @@ for part in tostring(stateArg or ""):gmatch("[^,]+") do
 end
 
 -- only=a|b: pages whose words have any of them (build.py --menu-changed).
-local MAX_STATES = 30 -- (a page's looks, as pageshots: tabs in tabs can run on)
+local MAX_STATES = 40 -- (a page's looks, as pageshots: tabs in tabs can run on)
 local SETTLE = 0.6 -- (seconds of OnUpdates after a pick, as pageshots waits)
 local timers = {} -- (C_Timer's: run when the lab flushes, not on their own)
 local scrolls = {} -- (every scroll frame made: Flush fires their OnSizeChanged)
@@ -799,206 +799,70 @@ local function Explore(page, entry, visited, path)
 	end
 end
 
--- Range Vision's pickers (Options.lua, 2026-12-11, Tools/range-vision-row-
--- pickers-plan.md): each opens a popup on UIParent, not in the window, so the
--- page's own looks never see it. Each place's three opened in turn, drawn as
--- a state of their own and checked: inside the window, the buttons' boxes
--- clear of each other, their words not cut.
-local function RangePopups(entry)
-	if not (ns.rangePlaceOpen and ns.RANGE_PLACES) then return end
-	if ns.rangeVisionPickTab then
-		pcall(ns.rangeVisionPickTab, 1)
-		Flush(panel, SETTLE)
-	end
-	-- (Click starts on None, its Range and When greyed, no popup: on Ring here,
-	-- so its own When and Range are drawn and checked too, 2026-12-12.)
-	local db = ns.GetDB()
-	local clickWas = db.rangeLookClick
-	db.rangeLookClick = "ring"
-	-- (The other rows off as new: a look each, so every row's own popups, the
-	-- lowest's against the page's bottom too, are drawn, 2026-12-12.)
-	local keysWas = {}
-	for key, look in pairs({ rangeLookPlate = "brackets", rangeLookEdge = "vignette", rangeLookCamera = "breathe",
-		rangeLookFrame = "portraitring", rangeLookSelfHighlight = true }) do
-		keysWas[key] = db[key]
-		db[key] = look
-	end
-	-- (And a full bar of attacks, three rows of icons and a long name picked, for the press list.)
-	local choices = ns.RangePressChoices
-	local function ManyChoices()
-		local list = {}
-		for n = 1, 26 do -- (a druid's bars gave 22, run q11e9)
-			list[n] = { id = 100 + n, name = "Mangle (Cat Form) " .. n, kind = n < 9 and "ranged" or "melee", yards = n < 9 and 30 or nil }
+-- Range Vision's page (Visions/RangePage.lua): its views, each place with the looks whose controls differ, + More shut and
+-- open. A full place: six rows, a long name picked, a druid's worth of attacks (22 on their bars, run q11e9).
+local function RangeViews(page, entry)
+	local R = ns.rangePage
+	if not R then entry.error = "no page test" return end
+	local db, was, choices = ns.GetDB(), {}, ns.RangePressChoices
+	for key, value in pairs(db) do if type(value) ~= "table" then was[key] = value end end
+	db.handleRangeHint = true
+	-- (A bar of attacks, as env's in Tools/offline/rangevisionenv.lua.)
+	local BAR = { { 116, "Frostbolt", 30, "Spell_Frost_FrostBolt02" }, { 133, "Fireball", 35, "Spell_Fire_FlameBolt" },
+		{ 2136, "Fire Blast", 20, "Spell_Fire_Fireball" }, { 2948, "Scorch", 30, "Spell_Fire_SoulBurn" },
+		{ 5143, "Arcane Missiles", 40, "Spell_Nature_StarFall" }, { 11366, "Pyroblast", 35, "Spell_Fire_Fireball02" },
+		{ 30455, "Ice Lance", 30, "Spell_Frost_FrostBlast" } }
+	local byId = {}
+	for _, spell in ipairs(BAR) do byId[spell[1]] = spell end
+	local real = { GetActionInfo, C_Spell }
+	_G.GetActionInfo = function(n) if BAR[n] then return "spell", BAR[n][1] end end
+	_G.C_Spell = setmetatable({ GetSpellInfo = function(id) local spell = byId[id] return spell and { name = spell[2], maxRange = spell[3], minRange = 0 } end,
+		GetSpellName = function(id) return byId[id] and byId[id][2] end, IsSpellHarmful = function(id) return byId[id] ~= nil end,
+		IsSpellHelpful = function() return false end,
+		GetSpellTexture = function(id) return byId[id] and "Interface\\Icons\\" .. byId[id][4] end }, { __index = real[2] })
+	ns.RangeHintChoices("page")
+	local function At(name, more)
+		if more then
+			if not R.P.moreOpen then R.P.cards[#R.P.cards].more:Click() end
 		end
-		return list
+		Flush(panel, SETTLE)
+		Look(page, name .. (more and ", More" or ""), entry)
 	end
-	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-	Flush(panel, SETTLE)
-	local wl, wb, ww, wh = F.Rect(panel)
-	-- (The Sound row, the last: its two lines' popup and its spells, 2026-12-12.)
-	local soundsWas = { db.rangeSoundIn, db.rangeSoundOut }
+	local function Both(name) At(name) At(name, true) end
+	R.Go("home")
+	At("Home", true)
+	R.Go("spell")
+	At("Spell")
+	for _, each in ipairs({ { "You", "trail:chevrons", "out" }, { "You", "spell", "always" }, { "You", "march", "pressout" },
+		{ "Plate", "brackets", "always" }, { "Plate", "yards", "out" }, { "Plate", "claws", "pressin" }, { "Frame", "portraitring", "always" },
+		{ "Edge", "vignette", "out" }, { "Camera", "breathe", "out" }, { "Click", "tracer", "any" }, { "Click", "ring", "out" } }) do
+		local type, look, when = each[1], each[2], each[3]
+		db[ns.RANGE_ROW_CHOICE[type]], db["rangePlaceWhen" .. type] = look, when
+		if when == "pressout" then
+			ns.RangePressChoices = function()
+				local list = {}
+				for n = 1, 26 do list[n] = { id = 100 + n, name = "Mangle (Cat Form) " .. n, kind = n < 9 and "ranged" or "melee" } end
+				return list
+			end
+		end
+		R.Go(type)
+		Both(type .. " " .. look)
+		ns.RangePressChoices = choices
+	end
+	db.rangeLookSelfHighlight = true
+	R.Go("Self")
+	Both("Self")
 	db.rangeSoundIn, db.rangeSoundOut = 206593, 206823
-	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-	local withSound = {}
-	for _, place in ipairs(ns.RANGE_PLACES) do withSound[#withSound + 1] = place end
-	withSound[#withSound + 1] = "Sound"
-	-- (Pass 2, 2026-12-18: the copies added, a look each, and only their rows' popups drawn: the
-	-- page is three rows longer, so the lowest rows' are past this window's bottom.)
-	local copiesWas = {}
-	for pass = 1, 2 do
-	if pass == 2 then
-		for key, value in pairs({ rangeCopyPlate2 = true, rangeCopyPlate3 = true, rangeCopyFrame2 = true,
-			rangeLookPlate2 = "arrows", rangeLookPlate3 = "beacon", rangeLookFrame2 = "fade" }) do
-			copiesWas[key] = db[key]
-			db[key] = value
-		end
-		if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-		Flush(panel, SETTLE)
-		-- (The page itself with all three added: its rows, x buttons, Add row and All rows. Then
-		-- its other states, 2026-12-18: Show in opened under two rows and under All rows, a
-		-- conflict (Nameplate 2 on Nameplate's look: greyed, its reason), the Add row menu.)
-		local page = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
-		local function PageState(tabs)
-			if not page then return end
-			Flush(panel, SETTLE)
-			local window = {}
-			window.items, window.w, window.h = F.Dump(panel)
-			local root = page.scroll and page.scroll:GetScrollChild() or page.content or page
-			local full = { items = F.Dump(root) }
-			full.w, full.h = Extent(full.items)
-			full.w = math.max(full.w, 665)
-			entry.states[#entry.states + 1] = { tabs = tabs, findings = {}, window = window, full = full }
-		end
-		PageState("Alerts, three rows added")
-		local subs = ns.rangePlaceSubs or {}
-		if subs.Plate and subs.All then
-			subs.Plate.pill:GetScript("OnClick")(subs.Plate.pill)
-			subs.All.pill:GetScript("OnClick")(subs.All.pill)
-			PageState("Alerts, Show in open under Nameplate and All rows")
-			subs.Plate.pill:GetScript("OnClick")(subs.Plate.pill)
-			subs.All.pill:GetScript("OnClick")(subs.All.pill)
-			local was = db.rangeLookPlate2
-			db.rangeLookPlate2 = db.rangeLookPlate
-			if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-			PageState("Alerts, Nameplate 2 on Nameplate's look: not running")
-			db.rangeLookPlate2 = was
-			if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-		end
-		if ns.rangeAddRow then
-			ns.rangeAddRow:GetScript("OnClick")(ns.rangeAddRow)
-			PageState("Alerts, the Add row menu open")
-			ns.rangeAddRow:GetScript("OnClick")(ns.rangeAddRow)
-		end
-	end
-	for _, place in ipairs(pass == 1 and withSound or { "Plate2", "Plate3", "Frame2" }) do
-		-- ("press": the Range cell's list with When on a press, its keys stood in,
-		-- 2026-12-12.)
-		for _, part in ipairs(place == "Sound" and { "look", "range" }
-			or { "look", "range", "when", place ~= "Click" and "press" or nil }) do
-			local whenKey, readKeys = "rangePlaceWhen" .. place, ns.ReadSpellKeys
-			local whenWas = db[whenKey]
-			if part == "press" then
-				db[whenKey] = "pressout"
-				ns.RangePressChoices = ManyChoices
-				ns.ReadSpellKeys = function() return setmetatable({}, { __index = function() return "s-5" end }) end
-				if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-			end
-			local scrolled = 0
-			-- (The page scrolled to the row, as a player's: each row is two lines now, so the lower
-			-- rows are past this window's bottom unscrolled, 2026-12-18.)
-			do
-				local pg = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
-				local row = ns.rangePlaceRows and ns.rangePlaceRows[place]
-				local anchor = row and row[part == "press" and "range" or part]
-				local child = pg and pg.scroll and pg.scroll:GetScrollChild()
-				if anchor and child and anchor:GetTop() and child:GetTop() then
-					local range = pg.scroll:GetVerticalScrollRange() or 0
-					pg.scroll:SetVerticalScroll(math.min(range, math.max(0, child:GetTop() - anchor:GetTop() - 120)))
-					Flush(panel, SETTLE)
-					scrolled = pg.scroll:GetVerticalScroll() or 0
-				end
-			end
-			local ok, pop = pcall(ns.rangePlaceOpen, place, part == "press" and "range" or part)
-			Flush(panel, SETTLE)
-			if ok and pop and pop:IsShown() then
-				local findings = {}
-				local l, b, w, h = F.Rect(pop)
-				if l and wl and (l < wl - 1 or b < wb - 1 or l + w > wl + ww + 1 or b + h > wb + wh + 1) then
-					findings[#findings + 1] = ("past: the popup past the window (%.0f,%.0f %.0fx%.0f in %.0f,%.0f %.0fx%.0f)")
-						:format(l, b, w, h, wl, wb, ww, wh)
-				end
-				-- (Above the page's scroll view's bottom: over the window's Close
-				-- button otherwise, run q825a's shot.)
-				local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Range Vision")
-				local vb
-				if canvas and canvas.scroll then
-					local _, bottom = F.Rect(canvas.scroll)
-					vb = bottom
-				end
-				-- (The stand-in doesn't move a scrolled page's rows: the popup is drawn where the unscrolled row is,
-				-- so the scroll just made is added, or the last row (Sound) read 15 under the page, 2026-12-18.)
-				if b and vb and b + scrolled < vb - 1 then
-					findings[#findings + 1] = ("past: the popup below the page's bottom (%.0f under %.0f)"):format(b, vb)
-				end
-				local buttons = {}
-				local function Collect(frame)
-					for _, child in ipairs({ frame:GetChildren() }) do
-						if child:IsShown() then
-							local kind = child:GetObjectType()
-							if kind == "Button" or kind == "Slider" then buttons[#buttons + 1] = child else Collect(child) end
-						end
-					end
-				end
-				Collect(pop.pane or pop)
-				local boxes = {}
-				for n, button in ipairs(buttons) do
-					local bl, bb, bw, bh = F.Rect(button)
-					boxes[n] = bl and { bl, bb, bw, bh } or false
-					-- (A slider: its words beside its bar, both inside the popup.)
-					local title = button:GetObjectType() == "Slider" and rawget(button, "title")
-					if title and bl then
-						local tl, tb, tw, th = F.Rect(title)
-						if tl and tl < bl + bw and bl < tl + (title:GetStringWidth() or tw) and tb < bb + bh and bb < tb + th then
-							findings[#findings + 1] = ("over: %s over its bar"):format(Text(title) or "a slider's words")
-						end
-						if tl and l and (tl < l or tb < b or bl + bw > l + w or bb < b) then
-							findings[#findings + 1] = ("past: %s past the popup"):format(Text(title) or "a slider")
-						end
-					end
-					local words = rawget(button, "words") or rawget(button, "tag") or title
-					local text = words and Text(words)
-					if text and words:IsTruncated() then findings[#findings + 1] = ("cut: %q in its button"):format(text) end
-					if text and rawget(button, "tag") and (words:GetStringWidth() or 0) > (bw or 0) - 2 then
-						findings[#findings + 1] = ("past: %q past its icon"):format(text)
-					end
-				end
-				for i = 1, #buttons do
-					for j = i + 1, #buttons do
-						local a, c = boxes[i], boxes[j]
-						if a and c and a[1] < c[1] + c[3] - 1 and c[1] < a[1] + a[3] - 1
-							and a[2] < c[2] + c[4] - 1 and c[2] < a[2] + a[4] - 1 then
-							findings[#findings + 1] = ("over: %s over %s"):format(Text(buttons[i]) or ("button " .. i),
-								Text(buttons[j]) or ("button " .. j))
-						end
-					end
-				end
-				table.sort(findings)
-				local window = {}
-				window.items, window.w, window.h = F.Dump(pop)
-				entry.states[#entry.states + 1] = { tabs = ("Alerts > %s's %s popup"):format(place, part),
-					findings = findings, window = window, full = window }
-			end
-			pcall(ns.rangePlaceClose)
-			if part == "press" then db[whenKey], ns.ReadSpellKeys, ns.RangePressChoices = whenWas, readKeys, choices end
-		end
-	end
-	end
-	for key, was in pairs(copiesWas) do db[key] = was end
-	db.rangeLookClick = clickWas
-	db.rangeSoundIn, db.rangeSoundOut = soundsWas[1], soundsWas[2]
-	for _, key in ipairs({ "rangeLookPlate", "rangeLookFrame", "rangeLookEdge", "rangeLookCamera", "rangeLookSelfHighlight" }) do db[key] = keysWas[key] end
-	if ns.RefreshOptions then pcall(ns.RefreshOptions) end
-	Flush(panel, SETTLE)
+	R.Go("Sound")
+	Both("Sound")
+	R.Go("Plate")
+	for _ = 1, 5 do R.Add() end
+	At("Plate, full")
+	for key, value in pairs(db) do if type(value) ~= "table" and was[key] == nil then db[key] = nil end end
+	for key, value in pairs(was) do db[key] = value end
+	_G.GetActionInfo, _G.C_Spell = real[1], real[2]
+	ns.RangeHintChoices("page")
+	R.Go("home")
 end
 
 -- One window's own layout, the pages' check (ns.PageLayoutFindings), as findings.
@@ -1310,12 +1174,12 @@ for index, page in ipairs(pages) do
 			end
 			local clock = os.clock()
 			Explore(page, entry, {}, "")
-			if page.key == "Range Vision" then RangePopups(entry) end
+			if page.key == "Range Vision" then RangeViews(page, entry) end
 			if page.key == "Heal Vision" then HealViews(page, entry) end
 			if page.key == "Emote Vision" then EmoteViews(page, entry) end
 			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
 			if page.key == "Death Vision" then DeathRows(page, entry) end
-			CardRows(page, entry)
+			if page.key ~= "Range Vision" then CardRows(page, entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)
 			for _, part in ipairs(page.canvas.hubTabs or {}) do

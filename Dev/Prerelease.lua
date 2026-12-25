@@ -611,7 +611,10 @@ Smoke("range vision: on, every look shown, off, all back", function(done)
 				for look in pairs(RL.Active()) do
 					if ns.RangeLookTab(look) == ns.RangeLookTab(pick.key) then on = true end
 				end
-				if up and on then shown = shown + 1 else missed[#missed + 1] = pick.key .. " " .. pick.value end
+				-- (An icon or a distance: drawn apart, Visions/RangeMarks.lua, only with a target.)
+				local mark = ns.RANGE_MARK_LOOKS[pick.value]
+				if mark then on = ns.RangePlaceOn(pick.key:sub(10)) end
+				if (up or mark) and on then shown = shown + 1 else missed[#missed + 1] = pick.key .. " " .. pick.value end
 			end
 			RL.Test(false)
 			Pass(n + 1)

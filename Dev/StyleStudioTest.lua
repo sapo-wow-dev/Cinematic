@@ -389,7 +389,7 @@ ns.TestKit.Define({
 		{ key = "sticky", title = "every page's preview held at the top as you scroll", handsOff = true,
 			run = function(r)
 			local Studio = ns.Studio
-			-- (Each Style hub group one unbroken run of icons: Range Hint Style's Info icon
+			-- (Each Style hub group one unbroken run of icons: Range Look Style's Info icon, a page then,
 			-- among Combat's split Combat in two bands drawn over each other, 2026-11-25.)
 			local done, last = {}, nil
 			for _, icon in ipairs(ns.HubIcons and ns.HubIcons("Style") or {}) do
@@ -453,52 +453,6 @@ ns.TestKit.Define({
 				end
 			end
 		end },
-		-- (Papyrus 2026-12-19: Range Look Style with another look picked hides its
-		-- preview but not its spot; scrolled, an empty dark card and a "Preview"
-		-- bar were held. Nothing may be held for a preview that isn't shown.)
-		{ key = "stickyhidden", title = "no card held for a preview its page hides (Range Look Style, another look)",
-			handsOff = true, run = function(r)
-			r:Set("styleGeneral", true)
-			r:Set("stylePreviewOut", nil)
-			-- (The page's body is made as it first opens (lazy pages): open it before asking for its picker.)
-			r:Probe("open Range Hint Style", ns.OpenOptions, "Range Hint Style")
-			-- (Waited for, up to 3 s: run q05e3 found it nil 0.5 s after the open, run qfd4a had it.)
-			for _ = 1, 30 do
-				if ns.rangeLookPick and ns.rangeHintStylePreview then break end
-				r:Sleep(0.1)
-			end
-			r:Sleep(0.3)
-			local look = ns.RANGE_LOOK_FRAMES and next(ns.RANGE_LOOK_FRAMES)
-			if not (look and ns.rangeLookPick) then
-				return r:Fail(("Range Look Style's look picker isn't built after opening it (look %s, picker %s)")
-					:format(tostring(look), tostring(ns.rangeLookPick)))
-			end
-			for _, folded in ipairs({ false, true }) do
-				r:Set("stylePreviewFolded", folded or nil)
-				r:Probe("open Range Hint Style", ns.OpenOptions, "Range Hint Style")
-				r:Sleep(0.3)
-				local preview = ns.rangeHintStylePreview
-				local pin = preview and preview.pin
-				if not pin then return r:Fail("Range Look Style's preview has no sticky pin") end
-				ns.rangeLookPick(look)
-				r:Sleep(0.2)
-				pin.scroll:SetVerticalScroll(math.min(pin.scroll:GetVerticalScrollRange() or 0, 400))
-				ns.DevPinSettled(r)
-				-- (The precondition: the page scrolled past the hidden preview's spot, where the old
-				-- code held the card. Else a pass proves nothing.)
-				local spotTop, viewTop = preview.stackSpot:GetTop(), pin.scroll:GetTop()
-				local over = spotTop and viewTop and spotTop - viewTop or -1
-				r:Verdict(over > 0, ("%s (%s): scrolled %.0f of %.0f, the hidden preview's spot %.0f above the view's top")
-					:format(look, folded and "folded" or "unfolded", pin.scroll:GetVerticalScroll(),
-					pin.scroll:GetVerticalScrollRange() or 0, over))
-				r:Verdict(not preview:IsShown() and not pin.on and not pin.target and not pin.band:IsShown(),
-					("%s (%s): nothing held for the hidden preview (on %s, target %s, card shown %s)"):format(look,
-					folded and "folded" or "unfolded", tostring(pin.on), tostring(pin.target), tostring(pin.band:IsShown())))
-				pin.scroll:SetVerticalScroll(0)
-				ns.rangeLookPick("spell")
-			end
-			r:Set("stylePreviewFolded", nil)
-		end },
 		{ key = "pages", title = "every Style page opens, one shot each", handsOff = true, run = function(r)
 			local Studio = ns.Studio
 			r:Set("styleGeneral", true)
@@ -519,38 +473,6 @@ ns.TestKit.Define({
 		-- old pages back except for nameplates". Each opens with its editor, a part picked.
 		-- Name Style left it 2026-11-30: its rows grid is back, the user's word.)
 		-- (Name Style's rows grid and its Look panels went with its one page, 2026-12-25: /cine debug namestylepage.)
-		{ key = "editors", title = "the editor on Range Hint", handsOff = true,
-			proven = "stylestudio run qefd7 (2026-11-30): Layout and Range Hint editors shown, parts picked",
-			run = function(r)
-			local Studio = ns.Studio
-			for _, each in ipairs({ { "Range Hint Style", "range" } }) do
-				local page, id = each[1], each[2]
-				local f = Studio.frames[id]
-				if not (f and f.pageCanvas) then
-					r:Log(page .. ": no page on this client")
-				else
-					r:Probe("open " .. page, ns.OpenOptions, page)
-					r:Sleep(0.3)
-					local host
-					for h in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
-						if h.f == f and h:IsVisible() then host = h end
-					end
-					r:Verdict(host ~= nil, page .. ": its editor shows")
-					if host then
-						local parts = f.parts or {}
-						local last = parts[#parts]
-						if last then
-							local ok = pcall(host.Pick, host, last.id)
-							r:Verdict(ok and host.partId == last.id, ("%s: part %s picked"):format(page, last.id))
-						end
-						r:Verdict(not (host.copyB or host.pasteB or host.compareB),
-							page .. ": no Copy look, Paste or Hold to compare")
-						r:Shot(page .. " editor")
-						if parts[1] then pcall(host.Pick, host, parts[1].id) end
-					end
-				end
-			end
-		end },
 		{ key = "model", title = "set, Undo, Redo, Reset", handsOff = true,
 			proven = "stylestudio runs q66f9, q3c49 (2026-11-25)", run = function(r)
 			local Studio = ns.Studio

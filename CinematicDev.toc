@@ -125,8 +125,13 @@ UI\CooldownTicks.lua
 UI\CooldownMissing.lua
 UI\CooldownRules.lua
 UI\CooldownGrid.lua
+Visions\RangeYards.lua
 Visions\RangeHint.lua
+Visions\RangeArrive.lua
 Visions\RangeLooks.lua
+Visions\RangeMarks.lua
+Visions\RangeStage.lua
+Visions\RangePage.lua
 Visions\HealVisionFrames.lua
 Visions\HealVisionPage.lua
 UI\Chat.lua

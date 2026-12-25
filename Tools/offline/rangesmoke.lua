@@ -4,6 +4,7 @@
 -- It passes as it is, with Range Vision off and on before it, every setting
 -- back after; it fails when a look doesn't show; and cut off in the middle
 -- (its steps stop, as /cine prerelease stop does) its own timer puts all back.
+IsItemInRange = function() end -- luacheck: ignore 111 121 (the game has it: the Distance look needs it)
 local env = dofile("Tools/offline/rangevisionenv.lua")
 local ns, Check = env.ns, env.Check
 env.cvars.findYourselfAnywhere = "0" -- (a client with the game's Self Highlight)

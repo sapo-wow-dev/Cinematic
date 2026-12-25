@@ -9,9 +9,10 @@
 -- luacheck: ignore 111 112 113 121 122
 local env = dofile("Tools/offline/rangevisionenv.lua")
 local ns, RH, Check, Run, Answer, wow = env.ns, env.RH, env.Check, env.Run, env.Answer, env.wow
-local D = ns.DEFAULTS
+-- (A setting written: the player's own, and what it starts as.)
+local D = setmetatable({}, { __index = ns.DEFAULTS, __newindex = function(_, key, value) ns.DEFAULTS[key], ns.db[key] = value, value end })
 Check(D.rangeSoundIn == 0 and D.rangeSoundOut == 0 and D.rangePlaceAlwaysSound == true
-	and D.rangePlaceSpellSoundMAGE == "auto", "a new player: no sounds, Always, Auto")
+	and D.rangePlaceSpellSoundMAGE == "page", "a new player: no sounds, Always, the page's spell")
 Check(#ns.RANGE_PLACES == 7 and ns.RANGE_PLACE_ROW.Sound == "range:sound", "its own Show in row, not one of the places")
 
 local played, stopped, handle = {}, nil, 0
@@ -235,42 +236,5 @@ do
 	Check(got == 0, "its tick taken off: None")
 end
 
--- The page.
-if ns.MakeLazyPages and ns.SettingsPageCanvas then
-	ns.MakeLazyPages("rangesound", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
-end
-Set(0, 0)
-local row = ns.rangePlaceRows and ns.rangePlaceRows.Sound
-Check(row ~= nil and row.look ~= nil and row.range ~= nil and row.when ~= nil and row.hear ~= nil, "its row on the page")
-if row then
-	local function Words()
-		row.look:Refresh() row.range:Refresh() row.when:Refresh()
-		return row.look:GetText(), row.range:GetText(), row.when.words:GetText()
-	end
-	-- (The whole page read again, as opening it does: the speaker had no
-	-- Refresh and stopped it in game, q6433; this only read its three cells.)
-	local fine, why = pcall(ns.RefreshOptions)
-	Check(fine, "the whole page refreshes: " .. tostring(why))
-	local look, range, when = Words()
-	Check(look == "None" and range == "-" and when == "-", ("none: %s, %s, %s"):format(tostring(look), tostring(range), tostring(when)))
-	local pop = ns.rangePlaceOpen("Sound", "look")
-	local lines = ns.rangeSoundLines
-	Check(pop ~= nil and lines ~= nil and #lines == 2, "its popup: two lines")
-	local function Click(button) button:GetScript("OnClick")(button) end
-	Click(lines[1].change)
-	Click(_G.CinematicCombatSoundPicker.rows[1].pick)
-	look, range, when = Words()
-	Check(ns.db.rangeSoundIn == 206593 and ns.db.rangeSoundOut == 0 and look == "Soft chime in" and when == "Coming in"
-		and range:find("Auto", 1, true) ~= nil, ("Coming in picked on the panel: %s, %s, %s"):format(look, range, when))
-	Click(lines[2].change)
-	Click(_G.CinematicCombatSoundPicker.rows[2].pick)
-	look, _, when = Words()
-	Check(ns.db.rangeSoundOut == 206823 and when == "In and out" and look == "Soft chime in / Soft chime out", "and Going out: " .. look)
-	lines[1].play:Refresh()
-	Check(lines[1].said:GetText() == "Soft chime in", "the line says its sound")
-	Click(lines[1].none)
-	_, _, when = Words()
-	Check(ns.db.rangeSoundIn == 0 and when == "Going out" and not _G.CinematicCombatSoundPicker:IsShown(), "None: off, the panel closed")
-	ns.rangePlaceClose()
-end
+-- (The page: Tools/offline/rangepage.lua.)
 env.Done("rangesound")

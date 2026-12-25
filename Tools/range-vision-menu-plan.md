@@ -286,3 +286,16 @@ cooldowns work in a fight; does Always change color both ways; does switching ta
    means keeping two versions of every look.
 2. **Settings behind a switched-off Look page.** Planned: written over with what the player sees now.
 3. **Icon size, Red and Cooldown are per place,** not per icon as the mock has them. Planned: one line of icons in one size looks tidier and saves settings.
+
+## Built 2026-12-25, uncommitted: upgrade lines and changed expectations approved by the user 2026-12-25 ("Do both")
+
+Upgrade lines for `Tools/upgrade-declared.txt` (rangepagekeep.lua and rangekeepmatrix.lua: what shows stays the same):
+- UPDATE rangePageV1: live and saved profiles, imports; each value written is what the player sees now.
+- CHANGED rangePlaceSpell*: auto -> page: Auto follows the page's one Spell, which starts as their Auto.
+- CHANGED tabOn:Range Hint Style/look:1-4: false -> true, and the looks' colors and sizes: the switch's effect is written into the settings.
+- NEW ON rangeLook*Motion, rangeLook*Arrive: the improved looks, for everyone who has that look on.
+- NEW ON rangeIcon*, rangePlaceAlways*4-6, rangeLookClawsOwn: only once an icon, a new slot or Claws is picked.
+
+Changed check expectations: the brackets' arrival in rangelooks-snapshot.txt (8 lines, in both passes); 24 extra slots and 29 places in rangecopies.lua;
+"page" and "talents" as the starting spell; the longer look lists; range-yards in rangesmallmatrix.lua; clicks that break up when too far;
+Range Vision in place of Range Hint Style in the page lists; one page fewer in stylebacklinks.lua (20 looks, 26 pages).

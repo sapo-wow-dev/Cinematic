@@ -13,7 +13,8 @@
 --     the mark down (the workaround for a player today).
 local env = dofile("Tools/offline/rangevisionenv.lua")
 local ns, RH, Check, Run, Answer = env.ns, env.RH, env.Check, env.Run, env.Answer
-local D = ns.DEFAULTS
+-- (A setting written: the player's own, and what it starts as.)
+local D = setmetatable({}, { __index = ns.DEFAULTS, __newindex = function(_, key, value) ns.DEFAULTS[key], ns.db[key] = value, value end })
 
 local function S() return RH.State() end
 local function Up() return (rawget(RH.mark, "_a") or 0) > 0 end
