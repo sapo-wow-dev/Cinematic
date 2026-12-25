@@ -46,6 +46,28 @@ return {
 [CinematicDev/Frames.lua]:17986: in function <CinematicDev/Frames.lua:17118>]],
     source = "test queue q7b19, /cine debug clickthrough, Forever, 2026-12-17 16:24",
   },
+  {
+    id = "demoeye-rowenter-no-self",
+    status = "fixed",
+    title = "Hovering the eye on Damage Vision's page: GameTooltip:SetOwner got nil (Visions/DamagePage.lua)",
+    match = { all = { "DamagePage.lua", "Usage: GameTooltip:SetOwner(region", "in function 'RowEnter'", "DemoEye.lua" } },
+    why = {
+      call = "GameTooltip:SetOwner(self) in eye:RowEnter, self nil",
+      caller = "the eye's OnEnter in UI/DemoEye.lua, which calls self.RowEnter() with nothing",
+      path = "Damage Vision's page open -> the mouse onto the eye of its picture -> OnEnter -> RowEnter() -> SetOwner(nil). Its click passed the eye, so only the hover failed",
+      rule = "RowEnter and RowLeave are plain functions their row sets (one pair can serve a row and its eye), not methods: no self comes",
+      pattern = "function eye:RowEnter(), a method given where a plain function is called",
+    },
+    dont = "Write eye.RowEnter = function() and use the eye by name, never function eye:RowEnter().",
+    check = { pattern = [=[function\s+[\w.]+:Row(Enter|Leave)\(]=] },
+    fix = "2026-12-25: a plain function that names the eye, as on the other pages. Tools/offline/damagepage.lua hovers the eye now (it only clicked it before).",
+    seen = { "2026-12-25" },
+    example = [[Interface/AddOns/CinematicDev/Visions/DamagePage.lua:203: Usage: GameTooltip:SetOwner(region)
+[C]: in function 'SetOwner'
+[CinematicDev/Visions/DamagePage.lua]:203: in function 'RowEnter'
+[CinematicDev/UI/DemoEye.lua]:205: in function <CinematicDev/UI/DemoEye.lua:204>]],
+    source = "the user's screenshot, 2026-12-25 17:37:22",
+  },
   -- Our dev tools ---------------------------------------------------------
   {
     id = "radial-forced-fight-blocked",

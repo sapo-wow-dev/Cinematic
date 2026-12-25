@@ -199,8 +199,8 @@ function ns.CreateDamageVisionPanel(kit)
 				self.icon:SetAlpha(running and 1 or 0.6)
 			end
 		end
-		function eye:RowEnter()
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		eye.RowEnter = function() -- (called with nothing: UI/DemoEye.lua)
+			GameTooltip:SetOwner(eye, "ANCHOR_RIGHT")
 			GameTooltip:SetText(L["Damage Vision"], 1, 0.82, 0)
 			GameTooltip:AddLine(paused and L["Click to play it."] or L["Click to stop it."], 1, 1, 1, true)
 			GameTooltip:Show()
@@ -212,7 +212,7 @@ function ns.CreateDamageVisionPanel(kit)
 			Paint()
 			Loop()
 			self:Update()
-			self:RowEnter()
+			self.RowEnter()
 		end)
 	end
 

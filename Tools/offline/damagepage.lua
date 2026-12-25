@@ -139,6 +139,11 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local eye = P.pictureFrame.eye
 	Check(eye ~= nil, "the picture has its eye")
 	if eye then
+		-- (Hovered as the game does it: the tooltip needs an owner, 2026-12-25.)
+		GameTooltip._owner = nil
+		eye:GetScript("OnEnter")(eye)
+		Check(GameTooltip._owner == eye, "the eye hovered: its tooltip is on it")
+		eye:GetScript("OnLeave")(eye)
 		eye:Click()
 		Check(not P.Loop:IsShown(), "its eye stops the fight")
 		eye:Click()
