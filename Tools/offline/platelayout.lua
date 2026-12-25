@@ -900,5 +900,77 @@ do
 		owner2 == nil and "not tracked" or owner2 == from2 and "the old one" or nil)
 end
 
+-- The name from any setup to any other (Name in bar, Name width, Name alignment): where a plate that only
+-- ever had the second has it. (2026-12-24: Cinematic's theme, in the bar and 80% wide, back to The game's: the
+-- layout put the name back over the bar, then the width put back the place it had kept, in the bar.)
+-- With the game's two styles of name (hung by both sides; Classic's by one middle point), and with the
+-- game laying the plate out again in between.
+do
+	local wasSize, wasOptions = C_NamePlate.GetNamePlateSize, _G.NamePlateSetupOptions
+	C_NamePlate.GetNamePlateSize = function() return 237.5, 85 end
+	_G.NamePlateSetupOptions = { insetWidth = 12 }
+	local SETUPS = {
+		{ "game" },
+		{ "bar", { inbar = true } },
+		{ "width", { width = 0.8 } },
+		{ "bar+width", { inbar = true, width = 0.8 } },
+		{ "left", { align = "left" } },
+		{ "left+width", { align = "left", width = 0.8 } },
+		{ "bar+left+width", { inbar = true, align = "left", width = 0.8 } },
+	}
+	local function Plate(classic)
+		local plate = ns.MakeGamePlate(UIParent)
+		plate:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 500, 400)
+		ns.GamePlateReady(plate)
+		local uf = plate.gameCopy
+		uf.name.justify = "CENTER"
+		uf.name.GetJustifyH = function(self) return self.justify end
+		uf.name.SetJustifyH = function(self, how) self.justify = how end
+		if classic then
+			local anchors = uf.UpdateAnchors
+			uf.UpdateAnchors = function(self)
+				anchors(self)
+				self.name:ClearAllPoints()
+				self.name:SetPoint("BOTTOM", self.HealthBarsContainer, "TOP", 0, 2)
+			end
+			uf:UpdateAnchors()
+		end
+		return plate, uf
+	end
+	local function Put(plate, setup) ns.PlateLayoutApply(plate, setup[2] and { parts = { name = setup[2] } } or false) end
+	local function Where(uf)
+		local l, r, b, top = uf.name:Rect()
+		return ("%.1f %.1f %.1f %.1f %s"):format(l, r, b, top, uf.name.justify)
+	end
+	local looks = {}
+	for _, classic in ipairs({ false, true }) do
+		for _, again in ipairs({ false, true }) do
+			local wrong, tried = {}, 0
+			for _, from in ipairs(SETUPS) do
+				for _, to in ipairs(SETUPS) do
+					local plate, uf = Plate(classic)
+					Put(plate, from)
+					if again then uf:UpdateAnchors() end
+					Put(plate, to)
+					local fresh, freshUf = Plate(classic)
+					Put(fresh, to)
+					tried = tried + 1
+					looks[Where(freshUf)] = true
+					if Where(uf) ~= Where(freshUf) then
+						wrong[#wrong + 1] = ("%s to %s: %s, not %s"):format(from[1], to[1], Where(uf), Where(freshUf))
+					end
+				end
+			end
+			Check(("name, any setup to any other (%s%s): as if it only ever had the second"):format(
+				classic and "Classic" or "both sides", again and ", laid out again between" or ""), #wrong == 0,
+				#wrong == 0 and tried or #wrong .. " of " .. tried .. " wrong; " .. table.concat(wrong, "; "))
+		end
+	end
+	local count = 0
+	for _ in pairs(looks) do count = count + 1 end
+	Check("name setups: they do differ, or the four above prove nothing", count >= 8, count)
+	C_NamePlate.GetNamePlateSize, _G.NamePlateSetupOptions = wasSize, wasOptions
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

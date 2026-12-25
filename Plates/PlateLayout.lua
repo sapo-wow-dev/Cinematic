@@ -897,9 +897,13 @@ local function SpanName(name, on, cutL, cutR)
 		busy = false
 		spanSet[name] = ReadAnchors(name)
 	elseif spanned[name] then
-		spanSet[name] = nil
-		local points = spanned[name]
-		spanned[name] = nil
+		local set, points = spanSet[name], spanned[name]
+		spanSet[name], spanned[name] = nil, nil
+		-- (Only while it's still where this put it. Placed since, by the layout (into the bar or back out of it)
+		-- or the game, that's its place now: the kept one put Name in bar's back after Cinematic's theme was
+		-- left, and took a name just put in the bar out of it. 2026-12-24.)
+		local now = set and ReadAnchors(name)
+		if now and not SamePoints(now, set) then return end
 		busy = true
 		pcall(function()
 			name:ClearAllPoints()
