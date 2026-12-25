@@ -8,6 +8,7 @@
 --   5 names      the old tabs' names and each bar's Show in row open where they are now (PASS/FAIL)
 --   6 opencdm    Open CDM: the game's window beside ours, and away again (PASS/FAIL), shot
 --   7 cost       ms each view's draw, a tick and one change take
+--   8 allbars    the first view's Show in: every bar by one change and one rule, one with its own left alone; Undo (PASS/FAIL), shots
 -- Hands off all along. Your settings are kept first and put back at the end. Into CinematicDB.cooldownPageTestLog.
 -- Dev copy only.
 local _, ns = ...
@@ -94,11 +95,13 @@ local function Views(P)
 		if first then list[#list + 1] = { "sel", first.uid } end
 	end
 	list[#list + 1] = { "showin", "essential" }
+	list[#list + 1] = { "showin", "all" }
 	return list
 end
 local function Show(P, view)
 	P.Home()
-	if view[1] == "sel" or view[1] == "showin" then
+	if view[2] == "all" then P.pages.home.showin:Click()
+	elseif view[1] == "sel" or view[1] == "showin" then
 		P.Pick(view[2])
 		if view[1] == "showin" then P.Go("showin", view[2]) end
 	elseif view[1] ~= "home" then P.Go(view[1], view[2]) end
@@ -331,6 +334,63 @@ ns.TestKit.Define({
 			ms = Time(function() P.Write("test", { { "cooldownFlashTime", 4.5 } }) end)
 			P.undo:Click()
 			r:Verdict(ms < 60, ("one setting changed: %.1f ms"):format(ms))
+		end },
+		{ key = "allbars", title = "Show in, for all the bars at once", handsOff = true, run = function(r)
+			local P = Open(r)
+			if not P then return end
+			local KEYS4 = { "cooldowns", "cooldownsutility", "cooldownsbuffs", "cooldownsbars" }
+			-- (From nothing of their own, then the buffs with a rule of theirs.)
+			for _, name in ipairs(P.showLists) do for _, key in ipairs(KEYS4) do if type(ns.db[name]) == "table" then ns.db[name][key] = nil end end end
+			ns.BumpSettings()
+			P.Home()
+			local line = P.pages.home.showin
+			r:Verdict(line:IsVisible(), "Show in is on the first view")
+			r:Shot("first view", { behind = _G.SettingsPanel })
+			line:Click()
+			local page = P.pages.showin
+			r:Verdict(P.View().t == "showin" and P.View().id == "all" and not page.owns:IsShown(), "it opens for all the bars, none with its own")
+			local was = Snap()
+			local place = page.place.chips[2]
+			local words, on = place.words:GetText(), ns.IsCineShowOn("cooldowns")
+			if on then page.always.switch:Click() was = Snap() end
+			place:Click()
+			local with, own = P.Together()
+			r:Verdict(#with == 4 and #own == 0, ("%s clicked: %d of 4 bars go along"):format(tostring(words), #with))
+			r:Shot("all bars, a place picked", { behind = _G.SettingsPanel })
+			P.undo:Click()
+			local left = Diff(was, Snap())
+			r:Verdict(#left == 0, "Undo: as it was" .. (left[1] and ": " .. left[1] or ""))
+			ns.db.frameRules.cooldownsbuffs = "mounted"
+			P.Draw()
+			r:Verdict(page.owns:IsShown() and page.owns.chips[1]:IsVisible(), "the buffs with a rule of their own: named under Own")
+			r:Shot("all bars, the buffs with their own", { behind = _G.SettingsPanel })
+			-- The rule, by the real editor.
+			page.rule:Click()
+			r:Sleep(0.3)
+			local editor = _G.CinematicRuleEditor
+			r:Verdict(editor and editor:IsVisible(), "Rule opens the editor")
+			if editor and editor:IsVisible() then
+				r:Verdict(not editor.followButton:IsShown(), "the editor offers no row to follow")
+				editor.SetRuleText("combat and raid")
+				r:Sleep(0.3)
+				r:Shot("the rule for all bars", { behind = { _G.SettingsPanel, editor } })
+				editor.done:Click()
+				r:Sleep(0.3)
+			end
+			local rules = ns.db.frameRules
+			r:Verdict(rules.cooldowns == "combat and raid" and rules.cooldownsutility == rules.cooldowns and rules.cooldownsbars == rules.cooldowns
+				and rules.cooldownsbuffs == "mounted", ("one rule: %s / %s / %s, the buffs keep %s"):format(tostring(rules.cooldowns),
+				tostring(rules.cooldownsutility), tostring(rules.cooldownsbars), tostring(rules.cooldownsbuffs)))
+			if page.owns:IsShown() then page.owns.chips[1]:Click() end
+			r:Verdict(ns.db.frameRules.cooldownsbuffs == "combat and raid", "Own > Buffs clicked: the same rule")
+			P.Home()
+			r:Shot("first view, a rule for all", { behind = _G.SettingsPanel })
+			for i = 1, 3 do
+				local at = debugprofilestop()
+				P.Draw()
+				local ms = debugprofilestop() - at
+				if i == 3 then r:Verdict(ms < 25, ("the first view drawn again: %.2f ms"):format(ms)) end
+			end
 		end },
 	},
 })

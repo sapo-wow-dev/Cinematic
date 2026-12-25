@@ -1377,7 +1377,7 @@ local SUMS = {
 function MAKE.home(page)
 	local box = K.Box(page, 0, K.TITLE_H + 4 * HIGH + 5)
 	K.Title(box, 0, L["Look"])
-	K.Title(box, K.COL_X, L["More"])
+	K.Title(box, K.COL_X, L["When it shows"])
 	local left, right = K.Column(box, K.TITLE_H, 4 * HIGH, 0, K.COL_W), K.Column(box, K.TITLE_H, 4 * HIGH, K.COL_X, K.COL_W)
 	page.lines = {}
 	for i, each in ipairs(LINES) do
@@ -1391,15 +1391,16 @@ function MAKE.home(page)
 		line.view, line.keys = view, each[2]
 		page.lines[i] = line
 	end
+	-- (All the bars' at once. Not the icons': it counts with them off too.)
+	page.showin = K.Line(right, 1, HIGH, L["Show in"], function() P.Go("showin", "all") end)
 	local smart = Row(right, "Smart set", K.COL_W)
-	smart.line:Hide()
 	smart.switch = K.Switch(smart, function(on) Do(L["Smart set"], function() ns.StyleKeyPut("cooldownSmartDefaults", on) end) end)
 	smart.switch:SetPoint("RIGHT", -12, 0)
 	smart.switch.settingKey = "cooldownSmartDefaults"
 	smart.switch.searchLabel = L["Smart set"]
 	C.Tip(smart.switch, L["Sets spells you haven't set yourself based on what they cost."])
 	function smart.onOwn() Do(L["Smart set"], function() ns.StyleKeyPut("cooldownSmartDefaults", Studio.ProfileDefault("cooldownSmartDefaults")) end) end
-	page.other = K.Line(right, 2, HIGH, L["Other"], function() P.Go("other") end)
+	page.other = K.Line(right, 3, HIGH, L["Other"], function() P.Go("other") end)
 	-- Only while they're off (an older setup's): the switch that's gone from the page's top.
 	local icons = Row(right, "Spell icons", K.COL_W)
 	icons.switch = K.Switch(icons, function(on) Do(L["Spell icons"], function() ns.StyleKeyPut("handleCooldowns", on) end) end)
@@ -1428,7 +1429,8 @@ function MAKE.home(page)
 		end
 		local on = V("cooldownSmartDefaults")
 		smart.switch:SetValue(on)
-		local y = smart:Put(0, not Same(on, Studio.ProfileDefault("cooldownSmartDefaults")))
+		self.showin:SetSummary(P.AllShowWords())
+		local y = smart:Put(HIGH, not Same(on, Studio.ProfileDefault("cooldownSmartDefaults")))
 		Shield(smart, not IconsOn())
 		self.other:SetSummary(tostring(#P.bars.other))
 		self.other:SetShown(#P.bars.other > 0)
@@ -1439,9 +1441,14 @@ function MAKE.home(page)
 			y = icons:Put(y)
 		end
 		if game then
-			game:Put(y)
+			y = game:Put(y)
 			game.check:SetValue(true) -- (off: the page is behind its card)
 		end
+		-- (Five lines at the right with everything there: an older setup's.)
+		local high = math.max(4 * HIGH, y)
+		right:SetHeight(high)
+		box:SetHeight(K.TITLE_H + high + 5)
+		self.deep = K.TITLE_H + high + 5
 	end
 end
 
@@ -1931,15 +1938,22 @@ local function ShowRow(key)
 		for _, tab in ipairs(BARS) do if ROW_KEY[tab] == row.key then choices[#choices + 1] = { row.key, row.label } end end
 	end
 	show = { key = key, label = label or key, parts = parts, SetAlways = SetAlways }
-	-- (A row of the kind the other pages show, never seen: the rule editor's way in and out of its ticks is its own.)
-	local kit = setmetatable({ controls = {}, Refresh = function() end }, { __index = ns.GRID_KIT })
-	local row = ns.GridRow(kit, P.hold, 0, { edit = true }, {
-		always = { isOn = function() return ns.IsCineShowOn(key) end, set = SetAlways }, menus = parts.menus,
-		follow = { key = Key1, choices = function() return choices end }, hiddenAlpha = { key = Key1 },
-		rule = { key = Key1, label = function() return show.label end, grid = parts.grid, words = parts.words, apply = parts.apply } })
-	row.searchSkip = true
-	row.RowId = nil
-	show.row = row
+	-- (A row of the kind the other pages show, never seen: the rule editor's way in and out of its ticks is its own.
+	-- Made the first time its rule is opened: the page's first view asks for all four bars' words.)
+	function show.RuleTarget()
+		local row = show.row
+		if not row then
+			local kit = setmetatable({ controls = {}, Refresh = function() end }, { __index = ns.GRID_KIT })
+			row = ns.GridRow(kit, P.hold, 0, { edit = true }, {
+				always = { isOn = function() return ns.IsCineShowOn(key) end, set = SetAlways }, menus = parts.menus,
+				follow = { key = Key1, choices = function() return choices end }, hiddenAlpha = { key = Key1 },
+				rule = { key = Key1, label = function() return show.label end, grid = parts.grid, words = parts.words, apply = parts.apply } })
+			row.searchSkip = true
+			row.RowId = nil
+			show.row = row
+		end
+		return row.RuleTarget()
+	end
 	shows[key] = show
 	return show
 end
@@ -1965,30 +1979,115 @@ end
 local ALL_SHOW = {}
 for i, name in ipairs(SHOW_TABLES) do ALL_SHOW[i] = name end
 P.showLists = ALL_SHOW -- (the in-game test keeps them)
+
+-- All the bars at once (the first view's Show in, its id "all"): the lead's row is what's shown and changed, and the bars
+-- that show when it does get the same change. A bar with its own keeps it. Nothing saved for it: the bars' rows, as ever.
+do -- (P's, not locals of the file: it has near all the 200 Lua allows)
+	-- (Essentials, or the bar it follows.)
+	local function Lead()
+		local key = ns.FollowKey(ROW_KEY.essential)
+		for _, tab in ipairs(BARS) do if ROW_KEY[tab] == key then return key end end
+		return ROW_KEY.essential
+	end
+	local function Alike(a, b)
+		if ns.FollowKey(a) == ns.FollowKey(b) then return true end
+		if ns.RowLeader(a) or ns.RowLeader(b) then return false end
+		local alpha, text = DB().rowHiddenAlpha or {}, RuleText(a)
+		if text ~= RuleText(b) or alpha[a] ~= alpha[b] then return false end
+		if text then return true end
+		local on = ns.IsCineShowOn(a) and true or false
+		if on ~= (ns.IsCineShowOn(b) and true or false) then return false end
+		if on then return true end
+		local one, two = ShowRow(a).parts.menus, ShowRow(b).parts.menus
+		for m, menu in ipairs(one) do
+			for i, entry in ipairs(menu) do if entry[2]() ~= two[m][i][2]() then return false end end
+		end
+		return true
+	end
+	-- The bars that go along with the lead (itself first), and the ones with their own.
+	local function Together()
+		local lead = Lead()
+		local with, own = { lead }, {}
+		for _, tab in ipairs(BARS) do
+			local key = ROW_KEY[tab]
+			if key ~= lead then
+				if Alike(key, lead) then with[#with + 1] = key else own[#own + 1] = tab end
+			end
+		end
+		return with, own
+	end
+	-- What changed on the lead since before (Begin's), on those that go along too. One that follows it does already.
+	local function Spread(with, before)
+		local lead = with[1]
+		for _, name in ipairs(ALL_SHOW) do
+			local was, now = before[name][1], DB()[name]
+			if type(now) == "table" and not Equal((type(was) == "table" and was or {})[lead], now[lead]) then
+				for i = 2, #with do
+					if ns.FollowKey(with[i]) ~= ns.FollowKey(lead) then now[with[i]] = Copy(now[lead]) end
+				end
+			end
+		end
+	end
+	-- A bar with its own shows when the rest do.
+	local function Join(key)
+		local db, lead = DB(), Lead()
+		for _, name in ipairs({ "rowFollow", "frameRules", "rowHiddenAlpha" }) do
+			if type(db[name]) == "table" then db[name][key] = db[name][lead] end
+		end
+		for _, column in ipairs(ns.FRAME_COLUMNS) do
+			if type(db[column[3]]) == "table" then db[column[3]][key] = column[2](lead) and true or false end
+		end
+	end
+	function P.AllShowWords()
+		local _, own = Together()
+		return #own > 0 and L["Mixed"] or P.ShowWords(Lead())
+	end
+	P.Lead, P.Together, P.Spread, P.Join = Lead, Together, Spread, Join
+end
+
 function MAKE.showin(page)
 	page.head = K.Head(page, P.Back)
-	local function Show() return ShowRow(ROW_KEY[P.View().id]) end
+	local function ForAll() return P.View().id == "all" end
+	local function Show() return ShowRow(ForAll() and P.Lead() or ROW_KEY[P.View().id]) end
+	local function Change(words, fn)
+		if not ForAll() then return Do(words, fn, true) end
+		local before, with = Begin(true), P.Together()
+		fn()
+		P.Spread(with, before)
+		Commit(words, before)
+	end
 	local box = K.Box(page, UNDER, 100)
 	local always = Row(box, "Always", WIDTH)
 	always.line:Hide()
-	always.switch = K.Switch(always, function(on) Do(L["Show in"], function() Show().SetAlways(on) end, true) end)
+	always.switch = K.Switch(always, function(on) Change(L["Show in"], function() Show().SetAlways(on) end) end)
 	always.switch:SetPoint("RIGHT", -12, 0)
 	function always.onOwn()
 		Do(L["Show in"] .. " > " .. L["Default"], function()
-			local key = Show().key
-			for _, name in ipairs(ALL_SHOW) do
-				local usual = Studio.ProfileDefault(name)
-				if type(DB()[name]) == "table" then DB()[name][key] = Copy(type(usual) == "table" and usual[key] or nil) end
+			for _, key in ipairs(ForAll() and P.Together() or { Show().key }) do
+				for _, name in ipairs(ALL_SHOW) do
+					local usual = Studio.ProfileDefault(name)
+					if type(DB()[name]) == "table" then DB()[name][key] = Copy(type(usual) == "table" and usual[key] or nil) end
+				end
 			end
 		end, true)
 	end
-	local function Flip(entry) Do(L["Show in"], entry[3], true) end
+	local function Flip(entry) Change(L["Show in"], entry[3]) end
 	local combat, place = ChipRow(box, "Combat", Flip), ChipRow(box, "Location", Flip)
+	-- The bars with their own, on the page for them all: clicked, one shows with the rest.
+	local owns = ChipRow(box, "Own", function(tab) Do(L["Show in"] .. " > " .. L[NAMES[tab]], function() P.Join(ROW_KEY[tab]) end, true) end)
+	page.owns = owns
 	local rule = K.Line(box, 1, HIGH, L["Rule"], function()
-		local before, target = Begin(true), Show().row.RuleTarget()
+		local before, target = Begin(true), Show().RuleTarget()
+		local with = ForAll() and P.Together()
+		if with then
+			target.label = L[PAGE]
+			-- (The lead following one of the bars it leads would go round.)
+			if target.follow and not ns.RowLeader(with[1]) then target.follow = nil end
+		end
 		local function Wrap(fn)
 			return fn and function(...)
 				local got = fn(...)
+				if with then P.Spread(with, before) end
 				Commit(L["Rule"], before)
 				before = Begin(true)
 				return got
@@ -2014,13 +2113,16 @@ function MAKE.showin(page)
 		local show = Show()
 		local key, on = show.key, ns.IsCineShowOn(show.key)
 		local leader, text = Leader(show), RuleText(key)
-		self.head:Set(L[NAMES[P.View().id]] .. ": " .. L["Show in"])
+		self.head:Set((ForAll() and L[PAGE] or L[NAMES[P.View().id]]) .. ": " .. L["Show in"])
 		always.switch:SetValue(on)
-		local own = false
+		local own, with, apart = false, { key }, {}
+		if ForAll() then with, apart = P.Together() end
 		for _, name in ipairs(ALL_SHOW) do
 			local usual, now = Studio.ProfileDefault(name), DB()[name]
-			local a, b = type(now) == "table" and now[key] or nil, type(usual) == "table" and usual[key] or nil
-			own = own or a ~= b
+			for _, each in ipairs(with) do
+				local a, b = type(now) == "table" and now[each] or nil, type(usual) == "table" and usual[each] or nil
+				own = own or a ~= b
+			end
 		end
 		local y = always:Put(0, own)
 		Chips(combat, show.parts.menus[1], show.parts.menus[2])
@@ -2034,8 +2136,15 @@ function MAKE.showin(page)
 		rule:ClearAllPoints()
 		rule:SetPoint("TOPLEFT", 0, -y)
 		rule:SetSummary(leader and L["Follows %s"]:format(leader) or text and ns.ColoredRule(text) or "")
-		box:SetHeight(y + HIGH)
-		self.deep = UNDER + y + HIGH
+		y = y + HIGH
+		owns:SetShown(#apart > 0)
+		if #apart > 0 then
+			for i, tab in ipairs(apart) do apart[i] = { L[NAMES[tab]], false, tab, L["Show it with the rest"] } end
+			owns:Chips(apart)
+			y = owns:Put(y)
+		end
+		box:SetHeight(y)
+		self.deep = UNDER + y
 	end
 end
 
@@ -2139,6 +2248,7 @@ local function MakeStands()
 		end, function() return P.pages.showin and P.pages.showin.always end)
 		show.RowId = function() return ROW_KEY[tab] end
 	end
+	Stand(L[PAGE] .. " > " .. L["Show in"], nil, function() P.Go("showin", "all") end, function() return P.pages.showin and P.pages.showin.always end)
 	Stand(L["Add scene"], "cooldownPlaceGroups", function() end, function() return P.strip end)
 end
 

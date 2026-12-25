@@ -115,12 +115,14 @@ local function Views(P)
 		list[#list + 1] = { "sel", tab }
 		list[#list + 1] = { "showin", tab }
 	end
+	list[#list + 1] = { "showin", "all" }
 	for uid, item in pairs(P.items) do if item.id and item.id < 90000 then list[#list + 1] = { "sel", uid } end end
 	return list
 end
 local function Open(P, view)
 	P.Home()
-	if view[1] == "sel" or view[1] == "showin" then
+	if view[2] == "all" then P.pages.home.showin:Click()
+	elseif view[1] == "sel" or view[1] == "showin" then
 		P.Pick(view[2])
 		if view[1] == "showin" then P.Go("showin", view[2]) end
 	elseif view[1] ~= "home" then P.Go(view[1], view[2]) end
@@ -274,7 +276,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					elseif view[1] == "showin" then
 						Each(function(page)
 							local found = { { "Always", Press(page.always.switch) } }
-							for _, row in ipairs({ page.combat, page.place }) do
+							for _, row in ipairs({ page.combat, page.place, page.owns:IsShown() and page.owns or nil }) do
 								for _, chip in ipairs(row.chips) do if chip:IsShown() then found[#found + 1] = { "chip " .. chip.words:GetText(), Press(chip) } end end
 							end
 							return found
@@ -432,6 +434,113 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		P.Go("showin", "essential")
 		Check(P.pages.showin.combat.shield:IsShown(), "a bar by a rule: its chips grey")
 		db.frameRules.cooldowns = nil
+		-- Show in on the first view: every bar at once, one with its own left alone (every mix of the three with their own or not,
+		-- each kind of change), Undo, and Own's chips bringing one in.
+		local BAR_KEYS = { "cooldownsutility", "cooldownsbuffs", "cooldownsbars" }
+		local TAB_KEY = { utility = 1, buffs = 2, bars = 3 }
+		local lists = P.showLists
+		local column = {}
+		for _, c in ipairs(ns.FRAME_COLUMNS) do column[c[3]] = c[2] end
+		local function Shown(key)
+			local at = ns.FollowKey(key)
+			local rule = db.frameRules[at]
+			if type(rule) == "string" and rule:find("%S") then return "rule " .. rule end
+			if ns.IsCineShowOn(at) then return "always" end
+			local words = {}
+			for name, On in pairs(column) do if On(at) then words[#words + 1] = name end end
+			table.sort(words)
+			return table.concat(words, " ")
+		end
+		local function Clear()
+			for _, name in ipairs(lists) do
+				db[name] = db[name] or {}
+				for _, key in ipairs({ "cooldowns", BAR_KEYS[1], BAR_KEYS[2], BAR_KEYS[3] }) do db[name][key] = nil end
+			end
+		end
+		local OWN = {
+			ticks = function(key) db.cineShow[key], db.cityShow[key] = false, true end,
+			rule = function(key) db.frameRules[key] = "mounted" end,
+			away = function(key) db.rowFollow[key] = "player" end,
+		}
+		local function Rule(typed)
+			local open, target = ns.OpenRuleEditor
+			ns.OpenRuleEditor = function(t) target = t end
+			P.pages.showin.rule:Click()
+			ns.OpenRuleEditor = open
+			Check(target ~= nil, "Rule opens the editor")
+			target.SetText(typed)
+			target.Close(typed)
+			return target
+		end
+		local function Chip1(row, n) return function() row().chips[n]:Click() end end
+		local CHANGES = {
+			always = function() P.pages.showin.always.switch:Click() end,
+			combat = Chip1(function() return P.pages.showin.combat end, 1),
+			place = Chip1(function() return P.pages.showin.place end, 2),
+			rule = function() Rule("combat and raid") end,
+			ruleback = function() Rule("combat and raid") Rule("combat") end,
+		}
+		for kind, Give in pairs(OWN) do
+			for mix = 0, 7 do
+				for change, Make in pairs(CHANGES) do
+					Clear()
+					local has = {}
+					for i, key in ipairs(BAR_KEYS) do if math.floor(mix / 2 ^ (i - 1)) % 2 == 1 then has[i] = true Give(key) end end
+					local name = ("all bars, %s own %d, %s"):format(kind, mix, change)
+					local was, before = Snap(), {}
+					for i, key in ipairs(BAR_KEYS) do before[i] = Shown(key) end
+					local lead = Shown("cooldowns")
+					P.Home()
+					P.pages.home.showin:Click()
+					Check(P.View().t == "showin" and P.pages.showin.owns:IsShown() == (mix > 0), name .. ": Own is there for the bars with theirs")
+					Make()
+					Check(Shown("cooldowns") ~= lead, name .. ": Essentials changed", lead)
+					for i, key in ipairs(BAR_KEYS) do
+						if has[i] then Check(Shown(key) == before[i], name .. ": " .. key .. " keeps its own", before[i] .. " > " .. Shown(key))
+						else Check(Shown(key) == Shown("cooldowns"), name .. ": " .. key .. " goes along", Shown(key) .. " / " .. Shown("cooldowns")) end
+					end
+					for _ = 1, change == "ruleback" and 2 or 1 do P.Undo() end
+					Check(#Diff(was, Snap()) == 0, name .. ": Undo", table.concat(Diff(was, Snap()), " | "):sub(1, 300))
+					Make()
+					for _ = 1, 3 do
+						local chip = P.pages.showin.owns:IsShown() and P.pages.showin.owns.chips[1]
+						if chip then
+							local tab = chip.value
+							chip:Click()
+							Check(Shown(BAR_KEYS[TAB_KEY[tab]]) == Shown("cooldowns"), name .. ": " .. tab .. " brought in", Shown(BAR_KEYS[TAB_KEY[tab]]) .. " / " .. Shown("cooldowns"))
+						end
+					end
+					Check(not P.pages.showin.owns:IsShown() and #select(2, P.Together()) == 0, name .. ": none left with their own")
+				end
+			end
+		end
+		-- The rule opened and closed as it was: nothing written. Essentials following a bar: that one leads. The usual way back.
+		Clear()
+		P.Home()
+		P.pages.home.showin:Click()
+		local quietly = Snap()
+		do
+			local open, target = ns.OpenRuleEditor
+			ns.OpenRuleEditor = function(t) target = t end
+			P.pages.showin.rule:Click()
+			ns.OpenRuleEditor = open
+			Check(target.follow == nil, "all bars: no row to follow offered")
+			target.Close(target.Text())
+		end
+		Check(#Diff(quietly, Snap()) == 0, "all bars: the rule closed untouched writes nothing", table.concat(Diff(quietly, Snap()), " | "):sub(1, 300))
+		db.rowFollow.cooldowns = "cooldownsutility"
+		P.Draw()
+		Rule("raid")
+		Check(Shown("cooldowns") == "rule raid" and Shown("cooldownsutility") == "rule raid", "Essentials follows Utility: both by the rule", Shown("cooldowns"))
+		Clear()
+		P.Draw()
+		Rule("raid")
+		P.pages.showin.always.own:Click()
+		for _, key in ipairs({ "cooldowns", BAR_KEYS[1], BAR_KEYS[2], BAR_KEYS[3] }) do
+			local usual = ns.Studio.ProfileDefault("frameRules")
+			Check(db.frameRules[key] == (type(usual) == "table" and usual[key] or nil), "all bars: the dot puts " .. key .. " back")
+		end
+		Clear()
 		-- Style itself off: the looks grey, the rest as ever.
 		db.styleGeneral = false
 		P.Home()
