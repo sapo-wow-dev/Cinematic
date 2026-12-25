@@ -51,8 +51,7 @@ if noStyle then
 	-- left nav when not loaded": the looks are in the Visions hub then, a
 	-- folder tab on each Vision's page, no palette; Visions General's Style tab
 	-- too since 2026-12-11.)
-	for _, pair in ipairs({ { "Visions General", "Visions Style", tab = true },
-		{ "Quest Vision", "Quest Talk Style", tab = true } }) do
+	for _, pair in ipairs({ { "Visions General", "Visions Style", tab = true } }) do
 		local canvas, list = Shown(pair[1])
 		local icon = list[1]
 		if pair.tab then
@@ -126,7 +125,6 @@ local BACK = {
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
 	["Name Style"] = "Nameplate Names", -- (a Style page again, 2026-12-10; the Names icon's tab 2026-12-06 to 12-10)
 	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
-	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
 }
 -- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
 -- the user, 2026-11-24, Your Cast Bar's opened Unit frames; the tab back too, run qdfc4).
@@ -138,7 +136,6 @@ local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style T
 -- Settings pages = the look its Style tab opens first (a row of looks: its first).
 local FORWARD = {
 	["Roll Vision"] = "Roll Style", -- (Vitals Vision: Edit theme under its More, vitalspage.lua)
-	["Quest Vision"] = "Quest Talk Style",
 	["Nameplates"] = "Nameplate Style", ["Nameplate Names"] = "Name Style",
 	["Chat bubbles"] = "Bubble Style", ["Tooltips"] = "Tooltip Style", ["Minimap"] = "Minimap Style",
 }
@@ -220,7 +217,7 @@ do
 end
 -- Every look (ns.STYLE_PAGES) is in one of the lists: a new one says where it lives.
 local looks = Sorted(ns.STYLE_PAGES)
-Check(#looks >= 18, ("the looks read (%d)"):format(#looks))
+Check(#looks >= 16, ("the looks read (%d)"):format(#looks))
 for _, page in ipairs(looks) do
 	local known = BACK[page] ~= nil
 	for _, none in ipairs(NONE) do known = known or none == page end
@@ -229,7 +226,7 @@ end
 
 if #missing > 0 then print("SKIP not on " .. client .. ": " .. table.concat(missing, ", ")) end
 for _, text in ipairs(wow.warnings or {}) do print("WARN " .. text) end
-Check(opened >= 22, -- (23 till Range Vision's look went onto its page, 2026-12-25; 25 till Emote Vision's look went onto its page, 2026-12-25; 27 till Damage Vision's look went onto its page, 2026-12-26; 28 till the Cooldown Manager's look went onto its one page, 30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
+Check(opened >= 19, -- (22 till Quest Vision's two went onto its page, 2026-12-25; 24 till Emote Vision's look went onto its page, 2026-12-25; 26 till Damage Vision's look went onto its page, 2026-12-26; 28 till Range Vision's went onto its page, 2026-12-25; 30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
  ("opened %d pages"):format(opened))
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

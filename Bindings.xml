@@ -146,6 +146,9 @@
 	</Binding>
 	<Binding name="CLICK CinematicQuestItemButton:LeftButton" header="CINEMATIC_QUESTCHAT" category="Cinematic">
 	</Binding>
+	<Binding name="CINEMATIC_QUESTSENSE" category="Cinematic">
+		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_QUESTSENSE") then Cinematic_QuestSense() end
+	</Binding>
 	<Binding name="CLICK CinematicChatTargetButton:LeftButton" category="Cinematic">
 	</Binding>
 </Bindings>

@@ -177,8 +177,10 @@ local RULES = {
 	{ "Quest tracker", "file", "QuestStandIn" },
 	{ "Quest tracker", "file", "QuestGlow" },
 	{ "Quest tracker", "file", "QuestMobs" },
+	{ "Quest tracker", "file", "QuestMarks" },
+	{ "Quest tracker", "file", "QuestSense" },
+	{ "Quest tracker", "file", "QuestPage" },
 	{ "Quest tracker", "file", "QuestTalk" },
-	{ "Quest tracker", "file", "QuestTalkStyle" },
 	{ "Quest tracker", "file", "QuestTrackerStyle" },
 	{ "Quest tracker", "file", "QuestItemStyle" },
 	-- Minimap

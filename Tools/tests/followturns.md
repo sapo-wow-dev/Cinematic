@@ -155,3 +155,40 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Open for the run: Q20 do the keys and arrows draw in game as in the mock (desaturated ListArrow, turned)? Q21 does a real turn key light its key while Settings is open?
 - Step: picture.
 - Answer (qcb89, Forever, 2 pass, 0 errors, 0 blocked, both shots opened): Q20 YES, keys, arrows and the lit key as in the mock. Q21 YES, a real turn key lit its key with Settings open, and the picture turned with you. The demo ran left, right, rest in 7.4 s. Not run on retail (Menu Lab and offline only).
+
+## The angle lost (2026-12-25)
+- The user: "sometimes the follow turn heading gets really misaligned ... no matter how i turn the camera it always points my character left".
+- Log: 15:23:07 "let go 64 deg off behind you" as CineMode went off; the shots of 15:23:11 to 15:23:29 are side-on. Which trigger made the user's own picture is not known (a drag at rest is not logged).
+- Simulator, old code: 64 to 80 deg off through three turn keys after a stopped glide, a loading screen, a drag standing or walking. Fixed there: the next turn key brings the view round (saved view 5).
+- Q22 does the blend work while walking, and end behind you? Q23 does it look right, distance and tilt? Q24 does the zoom asked in SetView's own frame end at your distance (no easing back after)? Q25 does /reload keep the view's angle at all?
+- Tree: Q22 no -> walking, wait for the stop. Q24 yes and smooth -> use it, drop the easing. Q25 no (behind you after a reload) -> a reload no longer counts as lost.
+- Steps: lostStand, lostWalk, lostZoom, lostReload, lostReloaded.
+- Answer (q7f9e, Forever, 6 pass, 4 fail, 0 errors, 0 blocked, all 11 shots opened):
+  - Q22 HALF: the blend runs standing and walking, but the user answered "Not behind" to both, and the shots agree. The hands-off step ended off as well.
+  - Q23 not judged (it ended in the wrong place). Q24 YES: the zoom asked in SetView's own frame ended at 5.6, as before; the easing is dropped.
+  - Q25 NO: side-on before the /reload, from behind after it. A reload counts as known again. Another loading screen: not checked, taken alike.
+  - Also: the first re-center began by itself at the step's start (a turn key right after the login), which made "2 times" and a distance of 13.9 for the start.
+- Guess, not proven: the saved view ends off by everything FlipCameraYaw did since the world loaded. Built on it: what we flipped is summed, and glided home once the blend is over.
+- Q26 does it end off by the flips (shots offset 1, 3, 4, 6: behind, off, off, behind)? Q27 can the flips be taken back during the blend, for one motion (shots 7, 8)? Q28 do the drag and turn key end behind you now, standing and walking?
+- Tree: Q26 yes and Q27 yes -> take it back during the blend. Q26 yes, Q27 no -> the glide after it stays. Q26 no -> the sum goes; shots 1 and 3 say what it ends at instead.
+- Steps: lostOffset (hands off), lostStand, lostWalk. /reload first.
+- Before that run, the simulator: a walk begun while the view is brought round had two movers, the blend and the game's swing (24 to 39 deg off there; how the game adds them up is not known). The game's follow is now held off during the blend: no swing starts. Not seen in game.
+- Answer (qaad4, Forever, 7 pass, 2 fail, 0 errors, 0 blocked, all 14 shots opened):
+  - Q26 YES: saved view with nothing flipped: behind; after a flip of 60: 60 off, twice; flipped back: behind.
+  - Q27 YES: the 60 taken back during the blend: half way at 0.5 s, behind at the end. Built so.
+  - Q28 behind you, standing and walking (the user and the shots), but "it looked bad" both times. Walking had nothing flipped (0.0), so there the blend alone looked bad: the two motions don't explain it.
+- Open: Q29 what looked bad? Asked of the user, no run before the answer.
+- Answer to Q29 (the user): "Too fast"; wants it slower and softer, ending where it does.
+- Known: cameraViewBlendStyle has no speed (1 blends in 1 to 1.5 s, 2 jumps, 0 nothing). The smoothing settings were tried standing still on 2026-11-11, never during a saved view's swing.
+- Q30 does one of these slow it: cameraCustomViewSmoothing 1, yaw and pitch smooth speed 30, smooth time 3 to 6, all of them, or SetView asked again every 0.2 s?
+- Tree: one does -> use it, then tune the time by feel. Only "all" does -> split it. None -> no slower swing by the saved view: put the choice to the user (leave a dragged view till the next walk, whose swing is ours to slow, or keep today's).
+- Step: lostSpeed (hands off, 45 s).
+- Answer (q4363, Forever, 1 pass, 0 errors, 0 blocked, all 18 shots opened and compared by pixels): Q30 NONE. In all six swings the shot at 0.5 s is already the end picture (0 px sideways against 1.5 s and 5 s). So the plain swing takes under about 0.5 s here, not the 1.2 s taken before, and no setting tried makes it last to 0.5 s.
+- The test's gaps: no shot of the view turned away (that it did turn is taken from q7f9e, the same call), and it ended side-on, not behind: the step did not log what was flipped before it (qaad4's rule would explain it, not checked).
+- By the tree: no slower swing by the saved view. The user chooses for a dragged view.
+- Idea for the other half, not built: a glide cut short (the logged case, 64 deg as CineMode went off) has a KNOWN angle. Keep it instead of losing it, and the next turn key glides it home at the user's own Speed; the saved view is then only for drags.
+- The user (2026-12-25): "Wait for the walk. Drags come round slowly as you set off; cut-off glides finish at your speed". This replaces "after drags too" for drags.
+- Built: the saved view is out of Follow Turns. Dragged: a turn on the spot leaves the view where it is, the next walk's swing (90 deg/s) brings it round. Cut short: the angle is kept and the next turn key glides it home; a drag, a camera of ours or a walk's swing meanwhile forgets it. Follow while moving off: turns glide as before the fix.
+- Q31 does a dragged view stay through a turn key and come round on the walk, slowly enough? Q32 does a cut-short glide finish on the next turn key, slowly enough?
+- Steps: lostWalk, lostCut. The earlier lost... steps (q7f9e, qaad4, q4363) are gone with the saved view; their logs are in Tools/tests/logs.
+- The step cuts the glide by the tab's switch; CineMode ending takes the same way out ("off here") but is not itself pressed.

@@ -6,14 +6,25 @@
 --   3 live       your real health and power bars: a height, a texture and a border of ours, then the game's (PASS/FAIL)
 --   4 form       a druid on WoW Forever: the real second mana bar the same, and after the game hangs it anew; kept the
 --                game's for who had the page on before (PASS/FAIL). Anyone else: skipped
---   5 cost       ms each view's draw and one setting's change take
+--   5 fades      Fades to by its dots: your real health and power bars each with their own, then none (PASS/FAIL), and the
+--                same row on Unit Frames, Raid Frames, Tooltips and Nameplates, a shot each
+--   6 cost       ms each view's draw and one setting's change take
 -- Hands off all along. Your settings are kept first and put back at the end. Into CinematicDB.personalStylePageTestLog.
 -- Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
 local GONE = "<nil>"
 
-local function Ours(key) return type(key) == "string" and (key:find("^prd%u") or key == "styleGeneral") end
+-- (The other pages' gradients: the fades step picks one on each.)
+local FADES = { "^ufGrad", "^ufPowerGrad", "^rfGrad", "^tooltipGrad", "^plateKindFade_" }
+-- (And those pages' switches: q4260, 2026-12-25: Tooltips' Style was off, its card over the page, and every check passed.)
+local SWITCHES = { ufStyle = true, rfStyle = true, tooltipStyle = true, mouseover = true, handlePlates = true, handlePlateStyle = true }
+local function Ours(key)
+	if type(key) ~= "string" then return false end
+	if SWITCHES[key] then return true end
+	for _, words in ipairs(FADES) do if key:find(words) then return true end end
+	return key:find("^prd%u") or key == "styleGeneral"
+end
 local function Snap()
 	local made = {}
 	for key, value in pairs(ns.db) do if Ours(key) then made[key] = value end end
@@ -29,6 +40,12 @@ local function Redraw()
 	if ns.BumpSettings then ns.BumpSettings() end
 	if ns.RefreshPersonalStyle then ns.RefreshPersonalStyle() end
 end
+-- (The other pages' looks, after their switches moved: the fades step.)
+local function RedrawOthers()
+	for _, name in ipairs({ "RefreshUnitStyle", "RefreshRaidStyle", "RefreshTooltipStyle", "RefreshPlateHealthStyle" }) do
+		if ns[name] then ns[name]() end
+	end
+end
 -- Yours kept, once a run, before the first change; the page on, from its defaults.
 local kept
 local function KeepYours(r)
@@ -36,6 +53,7 @@ local function KeepYours(r)
 		kept = r
 		local was = Snap()
 		for _, key in ipairs({ "prdStyle", "styleGeneral" }) do if was[key] == nil then was[key] = GONE end end
+		for key in pairs(SWITCHES) do if was[key] == nil then was[key] = GONE end end
 		r:Keep("was", was)
 		-- (qbbaf, 2026-12-25: the game's display off, its off card over the page: every check passed, no shot showed it.)
 		if GetCVar("nameplateShowSelf") == "0" then
@@ -115,6 +133,7 @@ ns.TestKit.Define({
 			if value == GONE then ns.db[key] = nil else ns.db[key] = value end
 		end
 		Redraw()
+		RedrawOthers()
 		return "your personal resource settings back" .. (extra.showSelf and ", the game's display off again" or "")
 	end,
 	steps = {
@@ -276,6 +295,96 @@ ns.TestKit.Define({
 			r:Verdict(ns.db.prdFormMana == true and Fill(bar) ~= art, ("kept the game's (%s) till the first change (%s)"):format(art, Fill(bar)))
 			ns.Studio.Undo()
 			r:Verdict(ns.db.prdFormMana == false and Fill(bar) == art, "Undo: the game's again")
+		end },
+		{ key = "fades", title = "a gradient of its own for each bar, and on four other pages", handsOff = true, run = function(r)
+			KeepYours(r)
+			local P = Open(r)
+			if not P then return end
+			local function RowOf(page, label)
+				for _, frame in ipairs(Shown(page).box.rows) do if frame.row.l == label then return frame end end
+			end
+			local function Pick(page, label, value)
+				local row = RowOf(page, label)
+				for _, b in ipairs(row and (row.control.dots or row.control.buttons) or {}) do
+					if b.value == value then b:Click() return row end
+				end
+				r:Fail(("%s > %s: no %s to pick"):format(page.PAGE, label, tostring(value)))
+			end
+			-- (No wait or shot inside a pcall: this Lua can't pause in one.)
+			local function Safely(name, fn)
+				local ok, err = pcall(fn)
+				if not ok then r:Fail(name .. ": " .. tostring(err)) end
+				return ok
+			end
+			-- What each real bar's fill was last told to fade to.
+			local told, setFade, fadeOnly = {}, ns.UnitStyleSetFade, ns.UnitStyleFadeOnly
+			ns.UnitStyleSetFade = function(fill, red, green, blue, fade) told[fill] = fade or false return setFade(fill, red, green, blue, fade) end
+			ns.UnitStyleFadeOnly = function(fill, fade) told[fill] = fade or false return fadeOnly(fill, fade) end
+			local ok = Safely("Personal Resources", function()
+				P.Open("health")
+				Pick(P, "Fades to", "shade")
+				Pick(P, "Direction", "down")
+				P.Open("power")
+				Pick(P, "Fades to", "shade")
+			end)
+			r:Sleep(0.3)
+			ns.UnitStyleSetFade, ns.UnitStyleFadeOnly = setFade, fadeOnly
+			local root = _G.PersonalResourceDisplayFrame
+			local health, power = root and root.HealthBarsContainer and root.HealthBarsContainer.healthBar, root and root.PowerBar
+			if ok and health and power then
+				local a, b = told[health:GetStatusBarTexture()], told[power:GetStatusBarTexture()]
+				r:Verdict(a and a.dir == "down" and b and b.dir == "right", ("real bars: health fades %s, power %s"):format(
+					tostring(a and a.dir), tostring(b and b.dir)))
+			elseif ok then
+				r:Log("no personal resource display here: the page's own bars alone")
+			end
+			if ok then
+				r:Verdict(ns.db.prdManaGradient == "off", "the mana bar's gradient is left alone")
+				r:Shot("Fades to, power bar", { behind = _G.SettingsPanel })
+				P.Home()
+				r:Shot("Fades to, first page", { behind = _G.SettingsPanel })
+				Safely("Personal Resources, none", function()
+					P.Open("health")
+					Pick(P, "Fades to", "off")
+					r:Verdict(not RowOf(P, "Direction"):IsShown(), "none picked: no Direction")
+					P.Open("power")
+					Pick(P, "Fades to", "off")
+				end)
+			end
+			-- The same row elsewhere, its page on: Darker, a shot, and Undo.
+			for key in pairs(SWITCHES) do ns.db[key] = true end
+			Redraw()
+			RedrawOthers()
+			for _, each in ipairs({
+				{ ns.unitPage, function(page) page.Go({ t = "bars", r = "all" }) end, "Health fades to", "shade", "ufGradient" },
+				{ ns.raidPage, function(page) page.Go({ t = "bars", r = "all" }) end, "Fades to", "shade", "rfGradient" },
+				{ ns.tooltipPage, function(page) page.Open("bar") end, "Fades to", "shade", "tooltipGradient" },
+				{ ns.platePage, function(page) page.Go({ t = "part", part = "colors" }) end, "Fades to", "darker", "plateKindFade_hostileNpcs" },
+			}) do
+				local page, go, label, value, key = each[1], each[2], each[3], each[4], each[5]
+				if page then
+					local name = page.PAGE
+					ns.OpenOptions(name)
+					local up = r:WaitStable(function()
+						return page.under and page.under:IsVisible() and (Steps.Num(page.under:GetEffectiveAlpha()) or 0) > 0.9
+					end, 0.3, 6, 0.1)
+					if r:Verdict(up, name .. ": the page is up, nothing over it") then
+						local before
+						local fine = Safely(name, function()
+							go(page)
+							before = Snap()
+							local row = Pick(page, label, value)
+							r:Verdict(row and row:IsShown() and ns.db[key] == value, ("%s > %s: picked (%s)"):format(name, label, tostring(ns.db[key])))
+						end)
+						if fine then
+							r:Shot("Fades to, " .. name, { behind = _G.SettingsPanel })
+							ns.Studio.Undo()
+							local left = Diff(before, Snap())
+							r:Verdict(#left == 0, name .. ": undone " .. table.concat(left, " | "):sub(1, 200))
+						end
+					end
+				end
+			end
 		end },
 		{ key = "cost", title = "what the page costs", handsOff = true, run = function(r)
 			KeepYours(r)

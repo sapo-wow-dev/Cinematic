@@ -33,12 +33,11 @@ local BACK = {
 	{ "Nameplate Style", "Nameplates" },
 	{ "Name Style", "Nameplate Names" },
 	{ "Vitals Style", "Vitals Vision" }, { "Roll Style", "Roll Vision" },
-	{ "Quest Talk Style", "Quest Vision" }, { "Quest Item Style", "Quest Vision" },
 	{ "Card Styles", "Card Vision" },
 }
 -- Settings page = its palette's Style page.
 local FORWARD = {
-	{ "Roll Vision", "Roll Style" }, { "Quest Vision", "Quest Talk Style" },
+	{ "Roll Vision", "Roll Style" },
 	{ "Card Vision", "Card Styles" }, { "Nameplates", "Nameplate Style" },
 	{ "Nameplate Names", "Name Style" }, { "Chat bubbles", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
 	{ "Minimap", "Minimap Style" },

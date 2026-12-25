@@ -43,9 +43,8 @@ if ns.MakeLazyPages then ns.MakeLazyPages("visionpreviewgate test") end
 RunTimers()
 local db = ns.db
 db.visionsAll, db.loadVisions = true, true
-local PAGES = { quest = "Quest Vision",
-	roll = "Roll Vision", duel = "Duel Vision" }
-local IDS = { "quest", "roll", "duel" } -- (Vitals' and Damage's pictures are on their pages: vitalspage.lua, damagepage.lua; Emote's: emotepage.lua)
+local PAGES = { roll = "Roll Vision", duel = "Duel Vision" }
+local IDS = { "roll", "duel" } -- (Vitals', Damage's, Quest's and Emote's pictures are on their pages: vitalspage.lua, damagepage.lua, emotepage.lua, questpage.lua)
 -- (Each page made once, its switch on, so its preview registers.)
 for _, id in ipairs(IDS) do
 	local key = ns.PageSwitchKey(PAGES[id])

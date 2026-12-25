@@ -38,7 +38,7 @@ local SPECS = {
 		-- cue cut short.)
 		allowed = { "from @Visions/CombatSoundRules.lua" },
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
-			"Card Vision", "Quest Talk Style", "Quest Item Style", "Roll Style",
+			"Card Vision", "Roll Style",
 			"Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
 			"Range Vision" }, -- (players' too since v2.1.56; its looks on its own page since 2026-12-25)
 		general = "Visions General", box = "Load Visions", ask = "Visions",
@@ -76,7 +76,7 @@ local SPECS = {
 		-- (Anything they make: frames, scripts, events, hooks, timers.)
 		allowed = { "from @Style/RollStyle.lua", "from @Style/StylePages.lua",
 			"from @Style/ColorPalette.lua", "from @Style/StyleFonts.lua", "from @Style/VisionsStyle.lua",
-			"from @Style/QuestTalkStyle.lua", "from @Style/QuestItemStyle.lua", "from @Style/RangeHintStyle.lua",
+			"from @Style/QuestItemStyle.lua", "from @Style/RangeHintStyle.lua",
 			"from @Style/Studio/", "from @Style/TintStyle.lua" },
 		pages = { "Style Themes", "Style Overrides", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
 			"Action Style", "Combat Text Style", "Nameplate Style", "Name Style", "Bubble Style", "Tooltip Style",
@@ -84,8 +84,7 @@ local SPECS = {
 		-- (Pages that stay while it's left out: the Visions' looks, each reached
 		-- from its Vision's palette: 2026-12-06, Tools/audits/2026-12-06-vision-looks-without-style.md.)
 		stays = {},
-		staysWithVisions = { "Visions Style", "Vitals Style",
-			"Quest Talk Style", "Quest Item Style" },
+		staysWithVisions = { "Visions Style", "Vitals Style" }, -- (the dialogue's and the item button's on Quest Vision's page)
 		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
 		staysWithAtmosphere = { "Letterbox", "Weather" }, -- (their looks on their own pages since 2026-12-26; the Tint's pages are Atmosphere pages, not Style's, since 2026-12-18)

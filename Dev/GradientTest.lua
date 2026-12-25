@@ -40,7 +40,7 @@ local KEYS = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle",
 	"rfHealthColor", "rfHealthR", "rfHealthG", "rfHealthB", "rfHealthMidR", "rfHealthMidG", "rfHealthMidB",
 	"rfHealthLowR", "rfHealthLowG", "rfHealthLowB", "rfGradient", "rfGradDir",
 	"prdHealthColor", "prdHealthR", "prdHealthG", "prdHealthB", "prdGradient", "prdGradR", "prdGradG", "prdGradB",
-	"prdPowerGradient", "prdGradDir",
+	"prdPowerGradient", "prdGradDir", "prdPowerGradDir",
 	"tooltipGradient", "tooltipGradDir" }
 for _, id in ipairs({ "PLAYER", "TARGET", "FOCUS", "PET", "TOT", "PARTY" }) do KEYS[#KEYS + 1] = "ufOwn_" .. id end
 for _, id in ipairs({ "RAID", "PARTY", "ARENA" }) do KEYS[#KEYS + 1] = "rfOwn_" .. id end
@@ -91,7 +91,7 @@ local SPECS = {
 	{ key = "personal", say = "The bars UNDER YOUR CHARACTER: health RED to BLUE, power darker at the right. Just look.",
 		begin = function(db)
 			Set(db, { prdStyle = true, prdHealthColor = "custom", prdGradient = "on", prdPowerGradient = "shade",
-				prdGradDir = "right" })
+				prdGradDir = "right", prdPowerGradDir = "right" })
 			Color(db, "prdHealth", RED)
 			Color(db, "prdGrad", BLUE)
 			local root = _G.PersonalResourceDisplayFrame

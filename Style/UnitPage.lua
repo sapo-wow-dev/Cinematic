@@ -71,7 +71,6 @@ local function Words(options)
 end
 local BORDERS = Words({ { "general", "Default" }, { "game", "The game's" }, { "none", "None" }, { "thin", "Thin" }, { "thick", "Thick" }, { "custom", "Custom" } })
 local SHADOWS = Words({ { "general", "Default" }, { "game", "The game's" }, { "on", "On" }, { "none", "None" } })
-local FADES = Words({ { "off", "Off" }, { "shade", "Darker" }, { "on", "Your color" } })
 local function NameIn(list, value)
 	for _, option in ipairs(list()) do
 		local each = option.value
@@ -220,17 +219,46 @@ local function MakePage(spec)
 		row.keys = { stem .. "R", word }
 		function row.now(self)
 			local value = word and Value(self.r, word)
-			if word and value ~= "custom" then return value end
+			if word and value ~= (self.on or "custom") then return value end
 			return Color(self.r, stem)
 		end
 		function row.writes(self, value)
-			if type(value) ~= "table" then return Changes(self.r, { { word, value } }) end
 			local list = {}
-			if word then list[1] = { word, "custom" } end
+			if type(value) ~= "table" then
+				list[1] = { word, value }
+				-- (A gradient's color, and its direction with none left, not in use: none of its own.)
+				if self.on and self.r ~= "all" then
+					for _, part in ipairs(RGB) do list[#list + 1] = { stem .. part, All(stem .. part) } end
+					local way = self.way
+					if way and value == "off" and (not way[2] or Value(self.r, way[2]) == "off") then list[#list + 1] = { way[1], All(way[1]) } end
+				end
+				return Changes(self.r, list)
+			end
+			if word then list[1] = { word, self.on or "custom" } end
 			for i, part in ipairs(RGB) do list[#list + 1] = { stem .. part, value[i] } end
 			return Changes(self.r, list)
 		end
 		return With(row, opts)
+	end
+	-- A bar's gradient: what it fades to. base(id): the bar's color; way: its direction's setting, and the other gradient going by it.
+	function P.Fades(stem, l, word, base, way)
+		local row = P.Col(stem, l, word, nil, { way = way })
+		return K.Fades(row, function() return base(row.r) end)
+	end
+	-- (words: the gradients that go that way, there while one is on.)
+	function P.Way(key, ...)
+		local words = { ... }
+		return Seg(key, "Direction", { { "right", "Left to right" }, { "left", "Right to left" }, { "down", "Top to bottom" } }, { has = function(row)
+			for _, word in ipairs(words) do if Value(row.r, word) ~= "off" then return true end end
+			return false
+		end })
+	end
+	-- (A health bar's color now, for that: by health, its color at full.)
+	function P.HealthBase(stem, lead)
+		return function(id)
+			local by = Value(id, stem .. "Color")
+			return (by == "custom" or by == "health") and Color(id, stem) or lead(by)
+		end
 	end
 	function P.BorderRows(stem, rest)
 		local function Mine(row) return Value(row.r, stem) == "custom" end
@@ -570,6 +598,7 @@ local function MakePage(spec)
 		f:SetAllPoints(P.stage)
 		f.searchAlways = true
 		f.searchLabel = row and group .. " > " .. RowName(row) or group
+		f.searchTip = row and row.searchTip
 		f.settingKey = row and (row.key or row.k and (view.r and view.r ~= "all" and ns.OwnLookKey(row.k, view.r) or row.k)) or nil
 		function f.openSection()
 			if P.under:IsVisible() then P.Go(Copy(view)) else P.next = Copy(view) end
@@ -730,6 +759,7 @@ end
 local function Strips(id) return id == "all" or id == "TARGET" or id == "FOCUS" end
 local BARS = { "ufTexture", "ufHealthColor", "ufHealthR", "ufHealthMidR", "ufHealthLowR", "ufGradient", "ufGradR", "ufPowerGradient", "ufPowerGradR",
 	"ufGradDir" }
+local POWER_BLUE = { 0.1, 0.25, 1 }
 local NAME = { "ufNameColor", "ufFont", "ufOutline", "ufNameSize", "ufShadow", "ufNameCut", "ufNameBack", "ufNameBackR" }
 local OUTLINES = Words({ { -1, "Default" }, { 0, "None" }, { 1, "Thin" }, { 2, "Thick" } })
 local SHAPES = { { "game", "The game's" }, { "circle", "Circle" }, { "square", "Square" }, { "hex", "Hexagon" }, { "diamond", "Diamond" },
@@ -837,11 +867,11 @@ local UNITS = {
 	crowd = { { "PLAYER", "TARGET", "FOCUS" }, { "PET", "TOT", "PARTY" } }, crowdScale = 0.94, oneScale = 2,
 	elsewhere = function(id) return id == "PARTY" and ns.RaidStyleParty and ns.RaidStyleParty() end, elsewhereName = "Raid Frames",
 	openElsewhere = function() ns.OpenOptions("Raid Style") end,
-	titles = { bars = "Bars", byHealth = "By health", gradient = "Gradient", name = "Name", nameMore = "More", strip = "Name background",
+	titles = { bars = "Bars", byHealth = "By health", name = "Name", nameMore = "More", strip = "Name background",
 		portrait = "Portrait", border = "Border" },
 	more = { nameMore = "name" },
-	partOf = { byHealth = "bars", gradient = "bars", nameMore = "name", strip = "name" },
-	views = { "bars", "byHealth", "gradient", "name", "nameMore", "strip", "portrait", "border" },
+	partOf = { byHealth = "bars", nameMore = "name", strip = "name" },
+	views = { "bars", "byHealth", "name", "nameMore", "strip", "portrait", "border" },
 	lacks = function(id, t) return t == "strip" and not Strips(id) end,
 	whoFor = function() return "TARGET" end,
 	parts = {
@@ -885,22 +915,12 @@ local UNITS = {
 				Nav("byHealth", "By health", { "ufHealthR", "ufHealthMidR", "ufHealthLowR" }, function(p, r)
 					return DotOf(p.Color(r, "ufHealth")) .. " " .. DotOf(p.Color(r, "ufHealthMid")) .. " " .. DotOf(p.Color(r, "ufHealthLow"))
 				end, { has = function(row) return P.Value(row.r, "ufHealthColor") == "health" end }),
-				Nav("gradient", "Gradient", { "ufGradient", "ufGradR", "ufPowerGradient", "ufPowerGradR", "ufGradDir" }, function(p, r)
-					local words = {}
-					if p.Value(r, "ufGradient") ~= "off" then words[1] = L["Health"] end
-					if p.Value(r, "ufPowerGradient") ~= "off" then words[#words + 1] = L["Power"] end
-					return #words > 0 and table.concat(words, ", ") or L["Off"]
-				end) }
+				P.Fades("ufGrad", "Health fades to", "ufGradient", P.HealthBase("ufHealth", HealthLead(id)), { "ufGradDir", "ufPowerGradient" }),
+				P.Fades("ufPowerGrad", "Power fades to", "ufPowerGradient", function() return POWER_BLUE end, { "ufGradDir", "ufGradient" }),
+				P.Way("ufGradDir", "ufGradient", "ufPowerGradient") }
 		end,
 		byHealth = function(P)
 			return { P.Col("ufHealth", "At full"), P.Col("ufHealthMid", "At half"), P.Col("ufHealthLow", "Empty") }
-		end,
-		gradient = function(P)
-			local function Is(key, want) return function(row) return P.Value(row.r, key) == want end end
-			return { With(Sel("ufGradient", "Health", FADES), { t = "seg" }), P.Col("ufGrad", "Health fades to", nil, nil, { has = Is("ufGradient", "on") }),
-				With(Sel("ufPowerGradient", "Power", FADES), { t = "seg" }), P.Col("ufPowerGrad", "Power fades to", nil, nil, { has = Is("ufPowerGradient", "on") }),
-				Seg("ufGradDir", "Direction", { { "right", "Left to right" }, { "left", "Right to left" }, { "down", "Top to bottom" } },
-					{ has = function(row) return P.Value(row.r, "ufGradient") ~= "off" or P.Value(row.r, "ufPowerGradient") ~= "off" end }) }
 		end,
 		name = function(_, id)
 			local rows = { Percent("ufNameSize", "Size", 50, 150, 5),
@@ -1189,7 +1209,7 @@ local CASTS = {
 
 -- (For the same page about other frames: RaidPage.lua.)
 ns.LookPage = { Make = MakePage, Textures = Textures, Fonts = Fonts, NameIn = NameIn, DotOf = DotOf, With = With, Percent = Percent,
-	Seg = Seg, Sel = Sel, Nav = Nav, Sized = Sized, BORDERS = BORDERS, SHADOWS = SHADOWS, FADES = FADES, OUTLINES = OUTLINES, HealthTip = HealthTip }
+	Seg = Seg, Sel = Sel, Nav = Nav, Sized = Sized, BORDERS = BORDERS, SHADOWS = SHADOWS, OUTLINES = OUTLINES, HealthTip = HealthTip }
 ns.unitPage = MakePage(UNITS)
 ns.castPage = MakePage(CASTS)
 ns.CreateUnitStylePanel, ns.CreateUnitCastStylePanel = ns.unitPage.Create, ns.castPage.Create

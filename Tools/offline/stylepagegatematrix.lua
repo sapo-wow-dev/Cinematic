@@ -115,9 +115,12 @@ Matrix.Run({
 		-- (Damage Vision's on its own page, under Enable Visions, not Enable Style, since 2026-12-26.)
 		{ "key=damageVisionLook", "on" },
 		{ "load=visions key=damageVisionLook", "off" },
+		-- (The dialogue's and the quest item button's on Quest Vision's page, since 2026-12-25.)
+		{ "key=questTalkStyled", "on" },
+		{ "load=visions key=questTalkStyled", "off" },
+		{ "key=questItemStyle", "on" },
+		{ "load=visions key=questItemStyle", "off" },
 		{ "load=style key=lowHealthStyle", "on" },
-		{ "load=style key=questTalkStyled", "on" },
-		{ "load=style key=questItemStyle", "on" },
 		{ "load=style key=rollStyle", "on" },
 		{ "load=style key=emoteStyle", "on" },
 		{ "load=style key=emoteLook", "yours" },

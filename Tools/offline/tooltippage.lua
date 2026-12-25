@@ -126,7 +126,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					if ns.RowKit.Same(P.Value(row.k), P.Usual(row.k)) and row.t ~= "col" then
 						return Check(not frame.own:IsShown(), at .. ": the usual, no dot")
 					end
-					if row.t == "col" and row.now() == "game" then return Check(not frame.own:IsShown(), at .. ": the usual color, no dot") end
+					if row.t == "col" and (row.now() == "game" or row.now() == "off") then return Check(not frame.own:IsShown(), at .. ": the usual color, no dot") end
 					Check(frame.own:IsShown(), at .. ": its gold dot there")
 					frame.own:Click()
 					Check(not frame.own:IsShown(), at .. ": the dot clicked, the usual again")
@@ -185,7 +185,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				end
 			end
 		end
-		local TURNED = { border = { { "tooltipEdge", "custom" } }, back = { { "tooltipBack", "custom" } }, barMore = { { "tooltipGradient", "on" } } }
+		local TURNED = { border = { { "tooltipEdge", "custom" } }, back = { { "tooltipBack", "custom" } }, bar = { { "tooltipGradient", "on" } } }
 		for _, view in ipairs(P.VIEWS) do
 			Open(view)
 			Rows(view)
@@ -196,14 +196,12 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				P.Draw()
 			end
 		end
-		-- Hidden: only Position is left, and More goes back to the bar's page.
-		P.Write("test", { { "tooltipBar", "none" } })
+		-- Hidden: only Position is left, its gradient's Direction too.
+		P.Write("test", { { "tooltipBar", "none" }, { "tooltipGradient", "on" } })
 		Open("bar")
 		local up = 0
 		for _, frame in ipairs(Page().box.rows) do if frame:IsShown() then up = up + 1 end end
 		Check(up == 1, "Health bar hidden: Position alone", up)
-		Open("barMore")
-		Check(P.view == "bar", "...and no More", P.view)
 		ns.Studio.Undo()
 		-- Home: a dot on the changed ones alone, that clears them.
 		P.Write("test", { { "tooltipAlpha", 0.5 }, { "tooltipOutline", 1 } })

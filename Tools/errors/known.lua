@@ -1999,12 +1999,12 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
   {
     id = "toc-file-not-written-yet",
     status = "fixed",
-    title = "CinematicDev.toc lists a file the game could not load (Style/PersonalPage.lua, a page being built)",
-    match = { all = { "Error loading", "Style/PersonalPage.lua" } },
+    title = "CinematicDev.toc lists a file the game could not load (Style/PersonalPage.lua, Visions/RangeMarks.lua: being written)",
+    match = { all = { "Error loading" }, any = { "Style/PersonalPage.lua", "Visions/RangeMarks.lua", "Visions/QuestPage.lua" } },
     why = {
       call = "the game's own .toc loader, no Lua line and no syntax error in Logs/FrameXML.log",
       caller = "ours: the .toc line was in before the file could be read. Most likely the file was not written yet (a session building the page), not shown directly",
-      path = "one /reload at 13:05 while the page was being built; the file on disk at 13:08 compiles",
+      path = "one /reload at 13:05 while the page was being built; the file on disk at 13:08 compiles. RangeMarks.lua the same: retail load at 13:46:53, the file not on disk yet just after, there and clean minutes later. QuestPage.lua too: 16:23:24, .toc saved 16:20:57, the file there and clean at 16:25",
       rule = "a .toc line whose file is missing gives 'Error loading <file>' alone; a syntax error also names the line",
       pattern = "a new file's .toc line written before the file",
     },

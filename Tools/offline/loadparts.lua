@@ -199,14 +199,11 @@ else
 	if start == "style" then
 		-- (Style alone, Visions loaded: the Visions' looks kept and opened from their palettes.)
 		for _, want in ipairs({ "Style not loaded after the reload", "PASS leftout: the Visions' looks kept",
-			"PASS leftout: Quest talk keeps your look", "PASS leftout: Quest Talk Style in the Visions hub: Visions",
-			"PASS leftout: Quest Vision shows no palette to Quest Talk Style, a tab instead",
-			"PASS leftout: its tab opens Quest Talk Style",
+			"PASS leftout: Quest talk keeps your look", "PASS leftout: Quest Vision opens, the dialogue's look on it",
 			-- (A palette till 2026-12-11: its Style tab since 5a57ca8b.)
 			"PASS leftout: Visions General shows no palette to Visions Style, a tab instead",
 			"PASS leftout: its tab opens Visions Style", "PASS leftout: Range Vision opens",
-			"PASS leftout: Style: no line for Style", "PASS leftout: Style General gone too",
-			"PASS leftout: Quest Talk Style's Look buttons live" }) do
+			"PASS leftout: Style: no line for Style", "PASS leftout: Style General gone too" }) do
 			if not text:find(want, 1, true) then problems[#problems + 1] = "style: no line " .. want end
 		end
 		if text:find("Visions not loaded after the reload", 1, true) then problems[#problems + 1] = "style: Visions left out too" end

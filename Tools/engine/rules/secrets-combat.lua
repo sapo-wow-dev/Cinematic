@@ -1500,7 +1500,7 @@ return {
     api = { "C_Spell", "GetSpellCooldownDuration", "GetRemainingPercent", "EvaluateRemainingPercent", "SetTimerDuration", "GetRemainingDuration" },
     when = "in combat",
     rule = "C_Spell.GetSpellCooldownDuration(id, true) gives a plain duration object in fights; every read on it is secret (GetRemainingPercent, GetRemainingDuration, GetTotalDuration, HasExpired, IsZero, and EvaluateRemainingPercent even with a plain curve), but each can be drawn with no errors: pips from EvaluateRemainingPercent(step curve) into SetAlpha, StatusBar pips from GetRemainingPercent into SetValue, StatusBar:SetTimerDuration(dur, 0, 1), FontString:SetFormattedText(\"%.0f\", GetRemainingDuration()). Out of fights all plain; the percent runs 0-1. About 0.2 ms for 8 curve pips + ring + bar + text.",
-    works = { "pip:SetAlpha(dur:EvaluateRemainingPercent(stepCurve))", "bar:SetValue(dur:GetRemainingPercent())", "bar:SetTimerDuration(dur, 0, 1)", "fs:SetFormattedText(\"%.0f\", dur:GetRemainingDuration())" },
+    works = { "pip:SetAlpha(dur:EvaluateRemainingPercent(stepCurve))", "bar:SetValue(dur:GetRemainingPercent())", "bar:SetTimerDuration(dur, 0, 1)", "fs:SetFormattedText(\"%.0f\", dur:GetRemainingDuration())", "cooldown:SetCooldownFromDurationObject(dur, true) (swipe and number drawn, q05f4 2026-12-25)" },
     fails = { "comparing or doing math on any of its reads in a fight" },
     status = "tested",
     tested = "2026-11-25",

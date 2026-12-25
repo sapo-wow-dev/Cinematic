@@ -34,6 +34,13 @@ local function Dot(parent, size, layer)
 	return t
 end
 K.Dot = Dot
+-- A dot's color; with .to, a second one it turns into, left to right (a bar's gradient).
+local function Tint(dot, color)
+	local to = color.to
+	if to and dot.SetGradient and CreateColor and pcall(dot.SetGradient, dot, "HORIZONTAL",
+		CreateColor(color[1], color[2], color[3], 1), CreateColor(to[1], to[2], to[3], 1)) then return end
+	dot:SetVertexColor(color[1], color[2], color[3])
+end
 local function Text(parent, font, words, point, x, color)
 	local t = parent:CreateFontString(nil, "OVERLAY", font)
 	t:SetPoint(point, parent, point, x or 0, 0)
@@ -147,7 +154,7 @@ local function Line(box, i, h, name, onOpen, onSwitch)
 			end
 			if dot then dot:SetShown(color and true or false) end
 			if color then
-				dot:SetVertexColor(color[1], color[2], color[3])
+				Tint(dot, color)
 				dot:ClearAllPoints()
 				dot:SetPoint("RIGHT", x, 0)
 				x = x - 16
@@ -318,7 +325,7 @@ local function Swatches(parent, onPick)
 			end
 			found = found or b.on
 			b.color:SetShown(color ~= nil)
-			if color then b.color:SetVertexColor(color[1], color[2], color[3]) end
+			if color then Tint(b.color, color) end
 			-- (row.rim: a line round a color as dark as the box, tooltips' own backs.)
 			local rim = row.rim and color and color[1] + color[2] + color[3] < 0.4
 			if rim and not b.rim then
@@ -333,8 +340,8 @@ local function Swatches(parent, onPick)
 			b:Paint()
 		end
 		for _, lead in ipairs(row.lead or {}) do
-			if lead == "none" then
-				Put("none", nil, L["None"], "–")
+			if lead == "none" or lead == "off" then
+				Put(lead, nil, L["None"], "–")
 			else
 				Put(lead, row.leadColor and row.leadColor(lead),
 					row.leadTip and row.leadTip(lead) or lead == "class" and L["Class"] or L["Default"])
@@ -373,6 +380,31 @@ end
 --   Own(row), Follow(row)       a dot, and what a click on it does (ownTip)
 --   controls                    more kinds: name = function(frame, row) -> control, Show(value)
 --   clicks                      the kinds besides nav that open something
+-- A bar's gradient as one row of dots: a color row of the page's own made to pick what the bar fades to. None, a
+-- darker one of its color (and lighter, on nameplates), or a color (its setting then says row.on). base(): the bar's
+-- color now. plates: nameplates' own words for them.
+local SHADE, PLATE_SHADE, PLATE_LIGHT = 0.35, 0.3, 0.6 -- (as the bars: UnitStyle.lua's SHADE, PlateHealthStyle.lua's Shade)
+function K.FadeTo(how, c)
+	if how == "lighter" then
+		return { c[1] + (1 - c[1]) * PLATE_LIGHT, c[2] + (1 - c[2]) * PLATE_LIGHT, c[3] + (1 - c[3]) * PLATE_LIGHT }
+	end
+	local by = how == "darker" and PLATE_SHADE or SHADE
+	return { c[1] * by, c[2] * by, c[3] * by }
+end
+function K.Fades(row, base, plates)
+	row.on = plates and "custom" or "on"
+	row.lead = plates and { "none", "darker", "lighter" } or { "off", "shade" }
+	row.searchTip = L["Gradient"]
+	function row.leadColor(lead)
+		local c = base() or { 0.7, 0.7, 0.7 }
+		return { c[1], c[2], c[3], to = K.FadeTo(lead, c) }
+	end
+	function row.leadTip(lead)
+		return (lead == "none" or lead == "off") and L["None"] or lead == "lighter" and L["Lighter"] or L["Darker"]
+	end
+	return row
+end
+
 function K.Rows(api)
 	local Make = {}
 	function Make.slide(frame, row)

@@ -1,0 +1,226 @@
+-- Quest Vision's page (Visions/QuestPage.lua, 2026-12-25) in the Menu Lab's window: five rows, every setting the three old
+-- tabs had still here, every control changes a setting, a look picked, the two old tabs' names open it, the picture's
+-- story from start to end, and nothing runs with it still, off or closed.
+--   python -I Tools/offline/many.py --clients questpage
+-- luacheck: ignore 111 112 113 121 122 143
+local client = arg and arg[1] or "forever"
+local out = "Tools/style-lab/out/questpage-" .. client .. ".json"
+local fails, tried = 0, 0
+local function Check(ok, text, more)
+	tried = tried + 1
+	if not ok then fails = fails + 1 print("FAIL " .. text .. (more ~= nil and " (" .. tostring(more) .. ")" or "")) end
+end
+_G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
+	local db, kit = ns.GetDB(), ns.lowHealthKit
+	local warned = #wow.warnings
+	db.visionsAll, db.questVision, db.handlePlates = true, true, true
+	for _, old in ipairs({ "Quest Talk Style", "Quest Item Style" }) do
+		ns.OpenOptions(old)
+		Flush(SettingsPanel, 0.6)
+		local P = ns.cardPages and ns.cardPages["Quest Vision"]
+		Check(P and P.pictureFrame:IsVisible(), old .. ": opens the page")
+		Check(ns.SettingsPageCanvas(old) == nil, old .. ": gone")
+	end
+	local P = ns.cardPages["Quest Vision"]
+	if not P then return end
+
+	-- Every setting the three old tabs had, and the new ones.
+	local KEYS = { "questMobsMark", "questMobsPlate", "questMobsName", "targetQuestIcon", "plateAlwaysPartQuestIcon",
+		"questMarkStyle", "questMarkStyleEnemy", "questMarkFills", "questMarkBurst", "questMarkSize", "questItemButton",
+		"questItemFade", "questObjectGlow", "questSense", "questSenseTime", "questSenseDim", "questSenseOnly",
+		"questItemSize", "questItemShape", "questItemFrame", "questItemFrameSize", "questItemFrameR", "questItemZoom",
+		"questItemGlow", "questItemGlowColor", "questItemGlowR", "questItemCooldown", "questItemNumbers", "questItemKey",
+		"questItemFont", "questItemOutline", "questItemOutlineR", "questItemShadow", "questItemTextColor", "questItemTextR",
+		"questTalk", "questTalkFade", "questTalkPadGame", "questTalkPlace", "questTalkTopGap", "questTalkStill",
+		"questTalkCamMove", "questTalkShopFollow", "questTalkStyle", "questTalkAlpha", "questTalkCardSame", "questTalkPortrait",
+		"questTalkScale", "questTalkLines", "questTalkCardSide", "questTalkListY", "questTalkFont", "questTalkTextSize",
+		"questTalkNumberAlpha", "questTalkOutline", "questTalkShadow", "questTalkTextColor", "questTalkTextR",
+		"questTalkGameButton", "questTalkKeys" }
+	if GetCVar("SoftTargetIconGameObject") ~= nil then KEYS[#KEYS + 1] = "hideObjectIcons" end
+	if C_TalkingHead then KEYS[#KEYS + 1] = "talkingHeadRepeats" end
+	for _, key in ipairs(KEYS) do
+		Check(P.controls[key] ~= nil, "on the page: " .. key)
+		Check(ns.DEFAULTS[key] ~= nil, "has a default: " .. key)
+	end
+
+	-- Looks: tiles.
+	local function Shown()
+		local n = 0
+		for _, tile in ipairs(P.tiles) do if tile.here then n = n + 1 end end
+		return n
+	end
+	P.Open(P.rows.marks, true)
+	Check(Shown() == 9, "six marks and three lights", Shown())
+	for _, tile in ipairs(P.tiles) do
+		if tile.value ~= "none" then
+			local key = tile.mark and "questMarkLook" or "questObjectLook"
+			P.Open(tile.mark and P.rows.marks or P.rows.objects, true)
+			db[key] = "x"
+			tile:Click()
+			Check(db[key] == tile.value, "tile picks " .. tile.value, db[key])
+			Check(tile.shownPicked == true, tile.value .. ": lit")
+			if tile.mark then
+				Check((ns.QuestMarkArt(tile.mark) ~= nil and ns.QuestMarkArt(tile.mark):IsShown()) == ns.QuestLookDrawn(tile.value),
+					tile.value .. ": drawn its way")
+			end
+		end
+	end
+	P.Open(P.rows.dialogue, true)
+	Check(P.story.crate:IsShown() == false, "the crate isn't behind the dialogue's words")
+	P.Open(P.rows.dialogue, false)
+	Check(P.story.crate:IsShown() == true, "...and is there else")
+	P.Open(P.rows.marks, true)
+	db.questMarkLook = "none"
+	kit.Refresh()
+	Check(Shown() == 10, "No mark: its tile only while picked", Shown())
+	local last = 0
+	for _, tile in ipairs(P.tiles) do
+		if tile.mark and tile.here then last = math.max(last, (select(4, tile:GetPoint(1))) + tile:GetWidth()) end
+	end
+	Check(last <= 552, "seven tiles inside the card", last)
+	db.questMarkLook = "medal"
+	kit.Refresh()
+
+	-- Every control changes a setting; with the page off, none does.
+	local function Snap()
+		local made = {}
+		for key, value in pairs(db) do if type(value) ~= "table" then made[key] = value end end
+		return made
+	end
+	local function Changed(was)
+		for key, value in pairs(Snap()) do if was[key] ~= value then return key end end
+		return nil
+	end
+	local function PutBack(was)
+		for key, value in pairs(was) do db[key] = value end
+		kit.Refresh()
+	end
+	local function Use(row, name)
+		local was = Snap()
+		if row.switch then
+			row.switch:Click()
+			Check(Changed(was) ~= nil, name .. ": its switch changes a setting")
+			PutBack(was)
+		end
+		if row.slider then
+			local lo, hi = row.slider:GetMinMaxValues()
+			local to = lo
+			if math.abs((db[row.slider.settingKey] or 0) * (hi > 20 and 100 or 1) - lo) < 0.01 then to = hi end
+			row.slider:SetValue(to)
+			row.slider:GetScript("OnValueChanged")(row.slider, to)
+			Check(Changed(was) ~= nil, name .. ": its slider changes a setting")
+			PutBack(was)
+		end
+		for _, button in ipairs(row.picks and row.picks.buttons or {}) do
+			for _, other in ipairs(row.picks.buttons) do if other ~= button then other:Click() break end end
+			local before = Snap()
+			button:Click()
+			Check(Changed(before) ~= nil, name .. ": picks " .. tostring(button.value))
+			PutBack(was)
+		end
+	end
+	local function All(list, under, fn)
+		for _, row in ipairs(list.lines) do
+			if row.label then fn(row, under .. row.label) end
+			if row.sub then All(row.sub, under .. row.label .. " > ", fn) end
+		end
+	end
+	P.moreOpen = true
+	for _, card in ipairs(P.cards) do All(card, "", Use) end
+	for _, key in ipairs({ "questMobsPlate", "questMobsName", "targetQuestIcon" }) do
+		local was = db[key]
+		P.controls[key]:Click()
+		Check(db[key] == not was, "Also show: " .. key)
+		P.controls[key]:Click()
+	end
+	-- (A line's lines go with what they're for.)
+	local function Words(sub)
+		local seen = {}
+		for _, row in ipairs(sub.lines) do if row.label and row:IsShown() then seen[row.label] = true end end
+		return seen
+	end
+	P.Open(P.rows.marks, true)
+	Check(Words(P.rows.marks.sub)["Fills as you progress"] and not Words(P.rows.marks.sub).Friendly, "Medal: fills, no icons to pick")
+	db.questMarkLook = "own"
+	kit.Refresh()
+	Check(Words(P.rows.marks.sub).Friendly and not Words(P.rows.marks.sub)["Fills as you progress"], "Your own: two icons, no fill")
+	db.questMarkLook = "medal"
+
+	-- The Nameplates page off (a new install's): Marks says so and has its switch.
+	db.handlePlates = false
+	P.Open(P.rows.marks, true)
+	kit.Refresh()
+	Check(Words(P.rows.marks.sub)["Nameplates page"], "Nameplates page off: its switch under Marks")
+	P.controls.handlePlates:Click()
+	kit.Refresh()
+	Check(db.handlePlates == true and not Words(P.rows.marks.sub)["Nameplates page"], "its switch turns it on, and the line goes")
+	-- (A row's words end before its switch, and start after its name.)
+	for id, row in pairs(P.rows) do
+		local _, _, _, x = row.value:GetPoint(1)
+		Check(x == 200 and x + row.value:GetWidth() <= row:GetWidth() - 72, id .. ": its words clear of its switch", x)
+	end
+
+	-- The picture: still, each row open, and its whole story.
+	local S = P.story
+	db.questMobsMark, db.questObjectGlow, db.questSense, db.questItemButton, db.questTalk = true, true, true, true, true
+	db.questMarkBurst = true
+	for id, want in pairs({ marks = "foe", objects = "light", sense = "light", item = "item", dialogue = "talk" }) do
+		P.Open(P.rows[id], true)
+		Check(S.item:IsShown() == (id == "item") and S.talk:IsShown() == (id == "dialogue")
+			and S.light:IsShown() == (id == "objects" or id == "sense") and S.foeMark:IsShown() == (id == "marks" or id == "sense"),
+			"open " .. id .. ": the picture shows its " .. want)
+		Check(P.alive:IsShown() == (id == "objects" or id == "sense"), "open " .. id .. ": a loop only for what moves")
+	end
+	Check(S.dark:GetAlpha() == 0, "no dark but Quest Sense's")
+	P.Open(P.rows.sense, true)
+	Check((P.senseKey:GetText() or "") ~= "", "Quest Sense's key button has its words", P.senseKey:GetText())
+	Check(math.abs(S.dark:GetAlpha() - db.questSenseDim) < 0.01, "Quest Sense: as dark as it's set", S.dark:GetAlpha())
+	P.Open(P.rows.sense, false)
+	local seen = {}
+	for t = 0, 13.1, 0.05 do
+		S.Draw(t, nil, true, t)
+		if S.burst:IsShown() then seen.burst = (seen.burst or 0) + 1 end
+		if S.item:IsShown() then seen.item = true end
+		if S.talk:IsShown() then seen.talk = true end
+		if S.foeMark:IsShown() then seen.foe = true end
+		if t > 4.7 and S.foeMark:IsShown() then seen.late = true end
+	end
+	Check(seen.foe and seen.item and seen.talk and not seen.late, "the story: the mark, the item, the talk")
+	Check(seen.burst and seen.burst > 40 and seen.burst < 52, "two bursts, 1.2 seconds each", seen.burst)
+	db.questMarkBurst = false
+	S.Draw(4.8, nil, true, 4.8)
+	Check(not S.burst:IsShown(), "Burst off: none")
+	db.questMarkBurst = true
+	S.Draw(nil, nil, true)
+
+	db.questVision = false
+	kit.Refresh()
+	for _, card in ipairs(P.cards) do
+		All(card, "", function(row, name)
+			local was = Snap()
+			if row.switch then row.switch:Click() Check(Changed(was) == nil, "page off > " .. name .. ": does nothing", Changed(was)) end
+		end)
+	end
+	Check(not P.alive:IsShown(), "page off: nothing runs")
+	Check(S.over:GetAlpha() == 0, "page off: no marks on the picture")
+	db.questVision = true
+	kit.Refresh()
+
+	local stage = ns.MakeQuestItemPreview(UIParent, 400)
+	Check(stage ~= nil and pcall(stage.Refresh, stage), "Studio's item button")
+	stage = ns.MakeQuestTalkPreview(UIParent, 400)
+	Check(stage ~= nil and pcall(stage.Refresh, stage), "Studio's dialogue")
+
+	P.Open(P.rows.objects, true)
+	collectgarbage() collectgarbage("stop")
+	local before, clock = collectgarbage("count"), os.clock()
+	for i = 1, 600 do S.Draw(nil, "objects", true, i / 60) end
+	print(("cost: %.3f ms and %.2f KB a frame with its light moving (offline)"):format((os.clock() - clock) / 0.6,
+		(collectgarbage("count") - before) / 600))
+	collectgarbage("restart")
+	for i = warned + 1, #wow.warnings do Check(false, "a warning", wow.warnings[i]) end
+end
+assert(loadfile("Tools/style-lab/menu_dump.lua"))(client, out, "only=quest vision")
+os.remove(out)
+print(fails == 0 and ("PASS questpage: %d checks"):format(tried) or ("FAIL questpage: %d of %d"):format(fails, tried))
+if fails > 0 or tried == 0 then os.exit(1) end

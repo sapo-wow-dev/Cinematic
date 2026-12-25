@@ -5452,8 +5452,6 @@ do
 			-- till then, here only with Style left out), tabOf the Vision. Ids kept. All Visions:
 			-- Style General's tab, in the Style hub above.)
 			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", tabOf = "Vitals Vision" },
-			{ "Quest Talk Style", "Interface\\Icons\\INV_Scroll_02", label = "Dialogue", tabOf = "Quest Vision" },
-			{ "Quest Item Style", "Interface\\Icons\\INV_Misc_Key_03", label = "Quest Item Button", tabOf = "Quest Vision" },
 			{ "Roll Style", "Interface\\Icons\\INV_Misc_Dice_02", label = "Roll", tabOf = "Roll Vision" },
 		} },
 		-- (Wheels: a band of its own here since 2026-12-05, the user, "do the ...
@@ -11753,8 +11751,11 @@ function PageMakers.CreateCombatPanel()
 					local first = tab.sections[1]
 					local header = first.switch and not first.switchOnTop and first.switch.header
 					if header then
-						-- (Shown with the tab's own: the user 2026-12-18, option A, both; hidden by 2026-12-16's rule till then.)
-						header:SetShown(true)
+						-- (Only where no tab has it: the user 2026-12-25, "toggles should just be in the tab". Both
+						-- were shown from 2026-12-18; Camera's, by its page's name, still is. With Style left out
+						-- the tabs draw no switch (ns.RoundBox): the heading's stays.)
+						header:SetShown(not (ns.RoundBox and ((subTabsShown and IconOf(first.key) == icon)
+							or ns.TabCarriesSwitch(first.switch.key))))
 					end
 				end
 			end
@@ -12378,6 +12379,9 @@ function PageMakers.CreateCombatPanel()
 		local function FlipTab(i)
 			for _, section in ipairs(tabs[i].sections) do
 				local header = section.switch and section.switch.header
+				-- (Painted first: hidden, it isn't as settings change, and could still be disabled
+				-- from when a switch above it was off.)
+				if header then header:GetScript("OnShow")(header) end
 				if header and header:IsEnabled() then
 					header:GetScript("OnClick")(header)
 					return
@@ -21530,367 +21534,6 @@ end
 function PageMakers.CreateVisionPanel()
 	local canvas, content, title, note
 
-	-- Quest Vision: mobs and NPCs you still need for a quest objective (see
-	-- QuestMobs): their plates kept up, a quest icon on them and on the target frame.
-	canvas, content = CreateScrollPage()
-	title = Label(content, "GameFontNormalLarge", L["Quest Vision"])
-	ns.QuestTabs(content, title, 1)
-	note = PageIntro(content, title,
-		L["Highlights mobs, NPCs and objects you still need for a quest."])
-	local function ApplyQuest()
-		if ns.RefreshTargetQuestIcon then ns.RefreshTargetQuestIcon() end
-		if ns.UpdateQuestGlow then ns.UpdateQuestGlow() end
-		if ns.RefreshQuestItemButton then ns.RefreshQuestItemButton() end
-	end
-	-- (Its switch: questVision, its Enable before it had a page.)
-	local questSwitch = PageSwitch(content, "questVision", L["Enable Page"],
-		L["Turns Quest Vision on or off."], note, ApplyQuest)
-
-	-- (Each page's body below is made the first time the page is needed, not
-	-- at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
-	-- step more, to keep the change small. Each keeps its own canvas and
-	-- content: the next pages reuse those names.)
-	local questCanvas, questContent = canvas, content
-	lazyPages.Add(canvas, "Quest Vision", function()
-	local canvas, content = questCanvas, questContent
-	-- The preview (QuestMobs.lua's ns.MakeQuestVisionPreview, the user
-	-- 2026-12-11: "helps people understand it better"): a farmer, a boar and a
-	-- crate in CineMode, then a talk, as these settings show them. Under the
-	-- switch, the rows under it (8 px of room, then the stack's own gap).
-	local questPreview, questTop = nil, nil
-	if ns.MakeQuestVisionPreview then
-		questPreview = ns.MakeQuestVisionPreview(content, function(key)
-			local db = ns.GetDB()
-			return db and db[key]
-		end)
-		if questPreview then
-			questPreview:SetPoint("TOPLEFT", questSwitch, "BOTTOMLEFT", 2, -12)
-			questTop = CreateFrame("Frame", nil, content)
-			questTop:SetSize(1, 8)
-			questTop:SetPoint("TOPLEFT", ns.AttachVisionPreview(questPreview, L["Quest Vision"]), "BOTTOMLEFT", 0, 0)
-		end
-	end
-	local questStack = questTop and Stack(questTop, "header") or Stack(questSwitch, "check")
-	-- (Each row it explains, pointed at, lights what it covers.)
-	local function QuestWatch(row, id)
-		if questPreview and row then questPreview:Watch(row, id) end
-	end
-	local function QuestPlatesOn(db) return db.handlePlates end
-	-- Ticks, each its own setting (Unit frame: the target frame's quest icon).
-	local QUEST_SHOWS = {
-		{ key = "questMobsMark", text = L["Quest mark (!)"] },
-		{ key = "questMobsPlate", text = L["Nameplate"] },
-		{ key = "questMobsName", text = L["Name"] },
-		{ key = "targetQuestIcon", text = L["Unit frame"] },
-	}
-	local function QuestShowTicked(key)
-		if key == "targetQuestIcon" and ns.RefreshTargetQuestIcon then ns.RefreshTargetQuestIcon() end
-		Refresh()
-	end
-	local QUEST_SHOWS_TIP = L["What shows of mobs and NPCs you still need for a quest."]
-	questStack:Add(Label(content, "GameFontHighlight", L["Always show their"]), "label")
-	local okMenu, questShows = ns.MenuDropdown(content)
-	if okMenu and questShows and questShows.SetupMenu then
-		questShows:SetWidth(200)
-		questShows.searchSkip = true -- (it shows the current ticks, not a label)
-		questShows:SetupMenu(function(_, root)
-			for _, choice in ipairs(QUEST_SHOWS) do
-				root:CreateCheckbox(choice.text,
-					function()
-						local db = ns.GetDB()
-						return db ~= nil and db[choice.key] and true or false
-					end,
-					function()
-						local db = ns.GetDB()
-						db[choice.key] = not db[choice.key]
-						QuestShowTicked(choice.key)
-						return MenuResponse and MenuResponse.Refresh
-					end)
-			end
-		end)
-		if questShows.SetSelectionText then
-			questShows:SetSelectionText(function()
-				local db, ticked = ns.GetDB(), {}
-				for _, choice in ipairs(QUEST_SHOWS) do
-					if db and db[choice.key] then ticked[#ticked + 1] = choice.text end
-				end
-				return #ticked > 0 and table.concat(ticked, ", ") or L["No action"]
-			end)
-		end
-		questShows.Refresh = function(self) self:GenerateMenu() end
-		controls[#controls + 1] = questShows
-		for _, choice in ipairs(QUEST_SHOWS) do RecordKey(content, choice.key) end
-		questStack:Add(questShows, "dropdown")
-		Tooltip(questShows, QUEST_SHOWS_TIP)
-		QuestWatch(questShows, "shows")
-	else
-		for _, choice in ipairs(QUEST_SHOWS) do
-			local check = questStack:Add(Check(content, choice.key, choice.text, QUEST_SHOWS_TIP, function(value)
-				ns.GetDB()[choice.key] = value
-				QuestShowTicked(choice.key)
-			end), "check")
-			if choice.key ~= "targetQuestIcon" then GreyUnless(check, QuestPlatesOn) end
-			QuestWatch(check, "shows")
-		end
-	end
-	local questIcon = Check(content, "plateAlwaysPartQuestIcon", L["Quest icon by their nameplates or names"],
-		L["Shows a gold ! beside the nameplates of quest mobs and NPCs."])
-	GreyUnless(questIcon, function(db) return db.handlePlates and not db.questMobsMark end)
-	questStack:Add(questIcon, "check")
-	QuestWatch(questIcon, "icon")
-	questIcon:HookScript("OnClick", Refresh) -- (grey out / enable what needs it)
-	-- (Indented under it, as its sub-option.)
-	-- Questie's own quest icons, where ours would show too (Support/Questie.lua).
-	-- Shown with Questie loaded only.
-	if ns.AddOnWillLoad("Questie") and ns.AddonSupportOn("Questie") then
-		local QUESTIE_ICONS = {
-			{ value = "ours", text = L["Cinematic's wins"] },
-			{ value = "questie", text = L["Questie's wins"] },
-			{ value = "both", text = L["Both show"] },
-		}
-		local QUESTIE_ICONS_TIP = L["Which quest icon shows when both Cinematic and Questie mark the same unit."]
-		local questieIcons = Dropdown(content, "questieIcons", QUESTIE_ICONS, 180, function()
-			if ns.RefreshTargetQuestIcon then ns.RefreshTargetQuestIcon() end
-			if ns.RefreshPlateLook and C_NamePlate and C_NamePlate.GetNamePlates then
-				for _, plate in ipairs(C_NamePlate.GetNamePlates()) do ns.RefreshPlateLook(plate) end
-			end
-		end)
-		if questieIcons then
-			questStack:Add(Label(content, "GameFontHighlight", L["Questie's icons"]), "label", 16)
-			questStack:Add(questieIcons, "dropdown", 16)
-			Tooltip(questieIcons, QUESTIE_ICONS_TIP)
-			GreyUnless(questieIcons, function(db)
-				return db.targetQuestIcon or (db.handlePlates and (db.questMobsMark or db.plateAlwaysPartQuestIcon))
-			end)
-		end
-	end
-	-- The mark's icon, one for friendly NPCs and one for enemies: a button
-	-- showing the icon picked, and on a click the icon browser (search and
-	-- scroll, as for profile icons: IconBrowser.lua) with every quest, talk and
-	-- cursor icon this client has (QuestMarkIcons.lua).
-	questStack:Add(Label(content, "GameFontHighlight", L["Quest mark icon"]), "label")
-	local markRow = CreateFrame("Frame", nil, content)
-	markRow:SetSize(300, 30)
-	local markSource = ns.QuestMarkIconSource
-	local markBrowser = ns.IconBrowser(canvas, function(pickedKey, icon)
-		ns.GetDB()[pickedKey] = icon
-		if ns.RepaintQuestMarks then ns.RepaintQuestMarks() end
-		Refresh()
-	end, markSource)
-	-- (What the marks show: the pick, or the ! where this client lacks it.)
-	local function MarkShown(key)
-		local db = ns.GetDB()
-		local icon = db and db[key]
-		return markSource.usable(icon) and icon or "questnormal"
-	end
-	local function MarkButton(key, text, tip, x)
-		local button = CreateFrame("Button", nil, markRow)
-		button:SetSize(30, 30)
-		button:SetPoint("LEFT", x, 0)
-		local edge = button:CreateTexture(nil, "BACKGROUND")
-		edge:SetAllPoints()
-		edge:SetColorTexture(0.45, 0.38, 0.2, 1)
-		local back = button:CreateTexture(nil, "BORDER")
-		back:SetPoint("TOPLEFT", 2, -2)
-		back:SetPoint("BOTTOMRIGHT", -2, 2)
-		back:SetColorTexture(0.05, 0.05, 0.05, 1)
-		button.icon = button:CreateTexture(nil, "ARTWORK")
-		button.icon:SetAllPoints(back)
-		local hl = button:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints(back)
-		hl:SetColorTexture(1, 1, 1, 0.2)
-		local name = Label(markRow, "GameFontHighlight", text)
-		name:SetPoint("LEFT", button, "RIGHT", 8, 0)
-		button:SetScript("OnClick", function(self)
-			markBrowser:Open(self, key, MarkShown(key))
-		end)
-		Tooltip(button, tip)
-		button.Refresh = function(self)
-			local icon = MarkShown(key)
-			if markSource.usable(icon) and markSource.atlas(icon) then
-				self.icon:SetAtlas(icon)
-			else
-				self.icon:SetTexture(markSource.usable(icon) and icon or ns.QUEST_MOB_TEXTURE)
-				self.icon:SetTexCoord(0, 1, 0, 1)
-			end
-		end
-		controls[#controls + 1] = button
-		RecordKey(content, key)
-	end
-	MarkButton("questMarkStyle", L["Friendly"],
-		L["The quest mark on friendly NPCs; click to pick another."], 0)
-	MarkButton("questMarkStyleEnemy", L["Enemy"],
-		L["The quest mark on enemies; click to pick another."], 140)
-	questStack:Add(markRow, "dropdown")
-	QuestWatch(markRow, "markicon")
-	local questItem = Check(content, "questItemButton", L["Quest item button"],
-		L["A big button for the nearest tracked quest's usable item."]
-		.. L[" You can change its look on the Quest Item Button tab."], function(value)
-		ns.GetDB().questItemButton = value
-		if ns.RefreshQuestItemButton then ns.RefreshQuestItemButton() end
-	end)
-	questStack:Add(questItem, "check")
-	questItem:HookScript("OnClick", Refresh) -- (grey out / enable what needs it)
-	-- (Indented under it, as its sub-option.)
-	local itemFade = Check(content, "questItemFade", L["Fade if another addon competes"],
-		L["Hides this button when another addon shows one for the same item."],
-		function(value)
-			ns.GetDB().questItemFade = value
-			if ns.RefreshQuestItemButton then ns.RefreshQuestItemButton() end
-		end)
-	questStack:Add(itemFade, "check", 16)
-	GreyUnless(itemFade, function(db) return db.questItemButton end)
-	local questGlow = Check(content, "questObjectGlow", L["Glow on quest objects"],
-		L["The quest object in front of you glows gold."],
-		function(value)
-			ns.GetDB().questObjectGlow = value
-			if ns.UpdateQuestGlow then ns.UpdateQuestGlow() end
-		end)
-	questStack:Add(questGlow, "check")
-	QuestWatch(questGlow, "glow")
-	local hideObjectIcons = Check(content, "hideObjectIcons", L["Hide object icons"],
-		L["Hides the game's icon on the object your interact key would use."],
-		function(value)
-			ns.GetDB().hideObjectIcons = value
-			if ns.UpdateQuestGlow then ns.UpdateQuestGlow() end
-		end)
-	-- (Only where the game has object icons.)
-	if GetCVar("SoftTargetIconGameObject") ~= nil then
-		questStack:Add(hideObjectIcons, "check")
-		QuestWatch(hideObjectIcons, "objicons")
-	else
-		hideObjectIcons:Hide()
-	end
-	-- Talking to NPCs in speech bubbles (QuestTalk.lua).
-	do
-		local function ApplyTalk()
-			if ns.RefreshQuestTalk then ns.RefreshQuestTalk() end
-		end
-		local function TalkOn(db) return db.questTalk end
-		-- Talking heads played before closed at once (TalkingHeads.lua); only
-		-- where the game has them.
-		if C_TalkingHead then
-			questStack:Header(content, L["Talking heads"])
-			questStack:Add(Check(content, "talkingHeadRepeats", L["Hide repeated talking heads"],
-				L["Closes talking heads you've already seen."]), "check")
-		end
-		questStack:Header(content, L["Talking to NPCs"])
-		-- Quest talk itself (questTalk; off to start with in every
-		-- profile). How it looks, the "Show the game's window" link and the
-		-- number keys: the Quest talk tab (QuestTalkStyle.lua).
-		local talk = questStack:Add(Check(content, "questTalk", L["Custom dialogue frames"],
-			L["NPC dialogue shows in a speech bubble and reply list instead of the game's windows."] ..
-			L[" Its look: the Dialogue tab."], function(value)
-				ns.GetDB().questTalk = value
-				ApplyTalk()
-			end), "check")
-		talk:HookScript("OnClick", Refresh) -- (grey out / enable what needs it)
-		QuestWatch(talk, "talk")
-		-- (Indented under it, as its sub-option.)
-		local talkFade = Check(content, "questTalkFade", L["Fade if another addon competes"],
-			L["Hides Cinematic's dialogue when another dialogue addon is running."])
-		questStack:Add(talkFade, "check", 16)
-		GreyUnless(talkFade, TalkOn)
-		do
-			-- (Ours take no controller input; the game's windows do.)
-			local talkPad = Check(content, "questTalkPadGame", L["Game's window with a controller"],
-				L["Uses the game's own dialogue windows in gamepad mode."], function(value)
-					ns.GetDB().questTalkPadGame = value
-					ApplyTalk()
-				end)
-			questStack:Add(talkPad, "check", 16)
-			GreyUnless(talkPad, TalkOn)
-		end
-		-- Where they go (the bubble and list; with quest talk off, the game's windows).
-		local PLACES = {
-			{ value = "fixed", text = L["Default"] },
-			{ value = "head", text = L["Over the head"], enabled = TalkOn },
-			{ value = "opposite", text = L["Opposite clicked"] },
-		}
-		local PLACE_TIP = L["Where the speech bubble goes."]
-		local placeLabel = questStack:Add(Label(content, "GameFontHighlight", L["Bubble position"]), "label")
-		local place = Dropdown(content, "questTalkPlace", PLACES, 200, ApplyTalk)
-		if place then
-			questStack:Add(place, "dropdown")
-			Tooltip(place, PLACE_TIP)
-			QuestWatch(place, "place")
-		else
-			for _, choice in ipairs(PLACES) do
-				local check = questStack:Add(Choice(content, "questTalkPlace", choice.value, choice.text, PLACE_TIP),
-					"check")
-				QuestWatch(check, "place")
-				if choice.enabled then
-					GreyUnless(check, choice.enabled)
-				end
-			end
-		end
-		-- The bubble position's own settings, in a column to its right: only
-		-- those for the position picked show (Default has none).
-		local column = CreateFrame("Frame", nil, content)
-		column:SetSize(1, 1)
-		column:SetPoint("TOPLEFT", placeLabel, "TOPLEFT", 260, 0)
-		local byPlace = { head = {}, opposite = {} }
-		local function Own(mode, control)
-			byPlace[mode][#byPlace[mode] + 1] = control
-			return control
-		end
-		-- Over the head.
-		local headStack = Stack(column, "label")
-		local topGapLine = Own("head", headStack:Add(BoxLine(content), "label"))
-		GreyUnless(topGapLine:Box(L["Space above the bubble"], "questTalkTopGap", 0, 30, 1, "%d%%", 100,
-			L["How far the bubble stays from the top of the screen."], ApplyTalk), TalkOn)
-		local still = Own("head", headStack:Add(Check(content, "questTalkStill", L["Hold the camera still"],
-			L["Stops the camera drifting while you talk."],
-			function(value)
-				ns.GetDB().questTalkStill = value
-			end), "check"))
-		GreyUnless(still, TalkOn)
-		local TURNS = {
-			{ value = "follow", text = L["Follow"] },
-			{ value = "fade", text = L["Fade out"] },
-			{ value = "dim", text = L["Dim"] },
-			{ value = "wait", text = L["Wait to the side"] },
-		}
-		local TURN_TIP = L["What the bubble and card do while the camera moves."]
-		Own("head", headStack:Add(Label(content, "GameFontHighlight", L["While the camera moves"]), "label"))
-		local turning = Dropdown(content, "questTalkCamMove", TURNS, 200, ApplyTalk)
-		if turning then
-			Own("head", headStack:Add(turning, "dropdown"))
-			Tooltip(turning, TURN_TIP)
-			GreyUnless(turning, TalkOn)
-		else
-			for _, choice in ipairs(TURNS) do
-				local check = Own("head", headStack:Add(Choice(content, "questTalkCamMove", choice.value, choice.text,
-					TURN_TIP), "check"))
-				GreyUnless(check, TalkOn)
-			end
-		end
-		-- Opposite clicked (with or without Custom dialogue frames).
-		local oppositeStack = Stack(column, "label")
-		Own("opposite", oppositeStack:Add(Check(content, "questTalkShopFollow", L["Shop window goes there too"],
-			L["The shop window opens where the talk was."]), "check"))
-		-- (Shown as the position is: refreshed with the page, so picking
-		-- another in the dropdown swaps them.)
-		controls[#controls + 1] = {
-			debugName = "bubble position's settings", owner = content,
-			Refresh = function()
-				local mode = ns.GetDB().questTalkPlace
-				for each, list in pairs(byPlace) do
-					for _, control in ipairs(list) do
-						control:SetShown(each == mode)
-					end
-				end
-			end,
-		}
-	end
-	if questPreview then
-		ns.RegisterVisionPreview("quest", { preview = questPreview, page = "Quest Vision", Main = function() end })
-	end
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
-	end)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Quest Vision")
-
 	-- Roll Vision: a window of the group's loot rolls (RollWindow.lua). Only
 	-- where the game has a loot history. (Its switch: rollWindow, its Enable
 	-- before it had a page.)
@@ -23378,6 +23021,8 @@ local KEYBINDS = {
 		tip = L["Hold or tap to see what each key on your keyboard does."] },
 	{ action = "CLICK CinematicQuestItemButton:LeftButton", show = function() return ns.ModuleLoaded("visions") end, label = L["Use the quest item"],
 		tip = L["Uses the item on Quest Vision's quest item button, while it shows."] },
+	{ action = "CINEMATIC_QUESTSENSE", show = function() return ns.ModuleLoaded("visions") end, label = L["Quest Sense"],
+		tip = L["Lights up nearby quest mobs and objects for a few seconds."] },
 	-- (ChatCam.lua: its code runs after this file loads, Modules.lua: asked as the page shows.)
 	{ action = "CLICK CinematicChatTargetButton:LeftButton", show = function() return ns.ChatCamCommand ~= nil end,
 		label = L["Target the last speaker"], tip = L["Targets the last NPC who spoke near you."] },
@@ -23443,7 +23088,7 @@ do
 		tabOf["CLICK Cinematic" .. wheel .. "WheelButton:LeftButton"] = TAB .. 2
 	end
 	tabOf.CINEMATIC_CAMWHEEL = TAB .. 2
-	tabOf["CLICK CinematicQuestItemButton:LeftButton"] = TAB .. 3
+	tabOf["CLICK CinematicQuestItemButton:LeftButton"], tabOf.CINEMATIC_QUESTSENSE = TAB .. 3, TAB .. 3
 	for _, action in ipairs({ "CLICK CinematicChatTargetButton:LeftButton", "CINEMATIC_STOPCAM", "CINEMATIC_SHOULDERCAM",
 		"CINEMATIC_MOUSELOOK" }) do tabOf[action] = TAB .. 4 end
 	tabOf.CINEMATIC_PINFRAME, tabOf.CINEMATIC_TOGGLETOOLTIPS = TAB .. 6, TAB .. 6
@@ -24076,6 +23721,7 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	["Range Hint Style"] = "Range Vision", -- (one page since 2026-12-25, Visions/RangePage.lua)
 	["Emote Vision Settings"] = "Emote Vision", ["Emote Vision Nameplates"] = "Emote Vision",
 	["Emote Vision Style"] = "Emote Vision", -- (one page since 2026-12-25, Visions/EmotePage.lua)
+	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision", -- (one page since 2026-12-25, Visions/QuestPage.lua)
 	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather", -- (one page each since 2026-12-26, VisualsPages.lua)
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
@@ -26269,6 +25915,10 @@ ns.OnLanguage(function()
 		ns.CreateDamageVisionPanel(ns.lowHealthKit)
 		Lap("CreateDamageVisionPanel")
 	end
+	if ns.CreateQuestVisionPanel then -- (QuestPage.lua)
+		ns.CreateQuestVisionPanel(ns.lowHealthKit)
+		Lap("CreateQuestVisionPanel")
+	end
 	if ns.CreateDeathVisionPanel then -- (Tint.lua)
 		ns.CreateDeathVisionPanel(ns.lowHealthKit)
 		Lap("CreateDeathVisionPanel")
@@ -26307,10 +25957,6 @@ ns.OnLanguage(function()
 		ns.CreateLetterboxPage(ns.lowHealthKit)
 		Lap("CreateLetterboxPage")
 	end
-	if ns.CreateQuestItemStylePanel and ns.ModuleLoaded("visions") then -- (QuestItemStyle.lua; a Vision's look: none with Visions left out)
-		ns.CreateQuestItemStylePanel(ns.lowHealthKit)
-		Lap("CreateQuestItemStylePanel")
-	end
 	if ns.CreateRollStylePanel and ns.ModuleLoaded("visions") then -- (RollStyle.lua; a Vision's look: none with Visions left out)
 		ns.CreateRollStylePanel(ns.lowHealthKit)
 		Lap("CreateRollStylePanel")
@@ -26318,10 +25964,6 @@ ns.OnLanguage(function()
 	if ns.CreateVitalsStylePanel then -- (LowHealth.lua)
 		ns.CreateVitalsStylePanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
 		Lap("CreateVitalsStylePanel")
-	end
-	if ns.CreateQuestTalkStylePanel and ns.ModuleLoaded("visions") then -- (QuestTalkStyle.lua; a Vision's look: none with Visions left out)
-		ns.CreateQuestTalkStylePanel(ns.lowHealthKit)
-		Lap("CreateQuestTalkStylePanel")
 	end
 	if ns.CreateBubbleStylePanel then -- (BubbleStyle.lua)
 		ns.CreateBubbleStylePanel(ns.lowHealthKit)
@@ -26339,7 +25981,7 @@ ns.OnLanguage(function()
 		ns.CreateSelfTextStylePanel(ns.lowHealthKit)
 		Lap("CreateSelfTextStylePanel")
 	end
-	if ns.CreateTooltipStylePanel then -- (TooltipStyle.lua)
+	if ns.CreateTooltipStylePanel then -- (TooltipPage.lua)
 		ns.CreateTooltipStylePanel(ns.lowHealthKit)
 		Lap("CreateTooltipStylePanel")
 	end

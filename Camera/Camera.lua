@@ -3774,7 +3774,7 @@ local READY = ns.CVarSet("Follow while moving", "the game's camera follow ready,
 ns.MOVE_FOLLOW_CVARS = READY
 local SWING_EXTRA = 0.5 -- seconds past a half turn at the swing's speed: its start and its easing
 -- known: the view is behind you (or off by what our glide counts); swingEnds: when a swing running now is over at the latest.
-local m = { known = true, startedAt = 0, swingEnds = nil, quietUntil = 0, checkedAt = 0, optionsOpen = false }
+local m = { known = true, startedAt = 0, swings = false, swingEnds = nil, quietUntil = 0, checkedAt = 0, optionsOpen = false }
 local function SwingTime()
 	return 180 / (tonumber(READY.values.cameraYawSmoothSpeed) or 90) + SWING_EXTRA
 end
@@ -3788,9 +3788,17 @@ end
 function ns.MoveFollowKeepsReady()
 	return (READY.active and not ns.playerMoving and (not m.known or ns.LastCameraDrag() > m.startedAt)) or false
 end
+-- This walk's swing is over: the game's follow was on as it began, long enough ago, and you left the view alone.
+function ns.MoveFollowSwung()
+	return m.swings and ns.playerMoving and GetTime() - m.startedAt >= SwingTime() and ns.LastCameraDrag() <= m.startedAt or false
+end
 -- Our own glide stopped partway: the view is off by an angle nobody counts any more.
 function ns.MoveFollowUnknown()
 	m.known = false
+end
+-- Follow Turns counts it again (a glide cut short, taken up where it was).
+function ns.MoveFollowKnown()
+	m.known = true
 end
 -- Ready or let go, as things are now.
 function ns.MoveFollowCheck(slow)
@@ -3798,6 +3806,7 @@ function ns.MoveFollowCheck(slow)
 	local now = GetTime()
 	if slow and now - m.checkedAt < 0.5 then return end
 	m.checkedAt = now
+	if ns.activeCam ~= nil and ns.FollowTurnsForget then ns.FollowTurnsForget() end
 	local on = ns.FollowMovingState ~= nil and ns.FollowMovingState() == "works" and ns.activeCam == nil and not m.optionsOpen
 		-- (Paused by /cine panic: let go too.)
 		and not ns.IsSuspended() and not ns.OnTaxi() and ns.FollowAnywhereOn()
@@ -3833,6 +3842,7 @@ events:SetScript("OnEvent", function(_, event)
 	if event == "PLAYER_STARTED_MOVING" then
 		if ns.LastCameraDrag() > m.startedAt then m.known = false end -- (dragged since the last walk began)
 		m.startedAt, m.swingEnds = now, nil
+		m.swings = GetCVar("cameraSmoothStyle") ~= "0"
 		if READY.active and not m.known then
 			if turnOffset ~= 0 or turnGlide ~= 0 then -- (ours hands its turn over: the swing brings all of it round)
 				turnOffset, turnGlide, turnChasing = 0, 0, false
@@ -3844,7 +3854,10 @@ events:SetScript("OnEvent", function(_, event)
 		end
 	elseif event == "PLAYER_STOPPED_MOVING" then
 		if m.swingEnds and now >= m.swingEnds and ns.LastCameraDrag() <= m.startedAt then m.known = true end
-		m.swingEnds = nil
+		if m.swings and now - m.startedAt >= SwingTime() and ns.LastCameraDrag() <= m.startedAt and ns.FollowTurnsKnown then
+			ns.FollowTurnsKnown()
+		end
+		m.swingEnds, m.swings = nil, false
 	elseif ns.FollowTurnsAsk then
 		ns.FollowTurnsAsk() -- (a fight began or ended: the row's rule read again)
 	end

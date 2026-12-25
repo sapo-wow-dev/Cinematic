@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Quest Vision menu mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;color:#8a8a90;font-size:12px}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}.bar span{margin-left:12px}
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree div{height:22px;line-height:22px;color:#ffd100;white-space:nowrap}
+.tree .w{color:#fff}.l0{padding-left:14px}.l1{padding-left:26px}.l2{padding-left:38px}.l3{padding-left:52px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000);color:#fff}
+.main{position:absolute;left:236px;top:40px;width:665px;bottom:46px;display:flex;flex-direction:column;padding-left:8px}
+#body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:12px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{flex:none;display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 12px 0}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}.sp{flex:1}
+.sw{width:36px;height:18px;border-radius:9px;background:#333336;border:1px solid #55555a;position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.pic{flex:none;width:560px;height:240px;border-radius:14px;overflow:hidden;position:relative;background:#0c0d0f;border:1px solid #ffffff12;margin-bottom:12px}
+canvas{display:block}
+.eye{position:absolute;right:12px;top:10px;width:30px;height:26px}.eye svg{width:26px;height:22px}
+.seg{display:inline-flex;border:1px solid #4a4a50;border-radius:7px;background:#101011;overflow:hidden;flex:none}
+.seg button{padding:4px 11px;font-size:12px;color:#b9b9bd;white-space:nowrap}.seg button+button{border-left:1px solid #38383c}
+.seg button.on{background:#4a3d12;color:#ffd100}
+.many{display:flex;gap:6px}.many button{padding:4px 10px;font-size:12px;color:#b9b9bd;border:1px solid #4a4a50;border-radius:7px;background:#101011}.many button.on{color:#ffd100;border-color:#ffd1008c;background:#3d3310}
+.row{height:38px;display:flex;align-items:center;padding:0 12px;position:relative;gap:12px}
+.row+.row:before,.sub+.row:before,.tiles+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.n{width:176px;flex:none;white-space:nowrap}.v{color:#909095;font-size:12px;white-space:nowrap}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffd10012}
+.ch{color:#ffd100;width:14px;text-align:center;flex:none;height:26px}
+.sub{margin:0 0 4px;padding:0 0 4px 16px;background:#0000002e;border-radius:0 0 8px 8px}.sub .n{width:160px;color:#ddd}
+.sl{width:180px;height:20px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:8px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:8px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:3px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.val{color:#ffd100;font-size:12px;width:60px;white-space:nowrap}.off{opacity:.4}
+.tiles{display:flex;gap:7px;padding:9px 12px 10px}
+.tile{width:80px;height:92px;border-radius:9px;background:#141416;border:1px solid #3d3d42;font-size:11px;color:#c7c7c7;overflow:hidden}
+.tile canvas{width:78px;height:70px}.tile.on{border-color:#ffd100;color:#ffd100;background:#2b240c}
+.key{border:1px solid #6b5a22;border-radius:6px;padding:4px 14px;color:#ffd100;background:#101011}
+.more{color:#ffd100;padding:10px 4px 8px;display:block}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible{outline:2px solid #ffd100}
+#world{border-radius:8px;overflow:hidden;max-width:1100px}#world canvas{width:100%;height:auto}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<div class="win" id="win"><div class="ttl">Options</div><nav class="tree" id="tree"></nav>
+<div class="main"><div class="crumb" id="crumb"></div><div class="pic"><canvas id="cv" width="1120" height="480" style="width:560px;height:240px"></canvas><button class="eye" id="eye" aria-label="Play"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle id="pupil" cx="13" cy="11" r="4" fill="#ffd100"/></svg></button></div><div id="body"></div></div><div class="close">Close</div></div>
+<div id="world"><canvas id="wv" width="1100" height="550"></canvas></div>
+<script>
+const ART=/*ART*/{};
+const S={page:true,mark:true,look:"Medal",ring:true,burst:true,size:100,also:{Nameplate:false,Name:false,"Target frame":true},
+ obj:true,objLook:"Light",objIcons:true,sense:true,key:"G",senseT:6,dim:40,only:false,
+ item:true,itemSize:52,shape:"Square",ready:"Soft",cool:"Sweep",secs:true,itemKey:true,itemAway:true,
+ talk:true,talkLook:"Parchment",place:"Over the head",face:true,scale:100,lines:7,side:"Below",alpha:100,keys:true,link:true,pad:true,talkAway:true,still:true,
+ questie:"Cinematic's",heads:true,plain:false};
+const $=i=>document.getElementById(i),pc=v=>v+"%";
+const Q=new URLSearchParams(location.search);
+let view=Q.get("view")||"page",open=Q.get("open")||null,more=Q.has("more"),deep=Q.has("deep"),play=null,old=Q.has("old");
+if(Q.get("look"))S.look=Q.get("look");if(Q.get("obj"))S.objLook=Q.get("obj");
+const frozen=Q.get("t");
+const MARKS=["Medal","Gold !","Beacon","Icon","Diamond","Your own"],OBJ=["Light","Ring","Flare"];
+/* the pieces */
+const sw=(k,l)=>`<button class="sw ${S[k]?"on":""}" role="switch" aria-checked="${!!S[k]}" data-k="${k}" aria-label="${l}"></button>`;
+const line=(l,k)=>`<div class="row"><span class="n" style="width:auto">${l}</span><span class="sp"></span>${sw(k,l)}</div>`;
+const slide=(l,k,a,b,st,f=pc)=>{const p=(S[k]-a)/(b-a)*100;return `<div class="row"><span class="n">${l}</span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${f(S[k])}</span></div>`};
+const pick=(l,k,list)=>`<div class="row"><span class="n">${l}</span><span class="seg">${list.map(o=>`<button data-seg="${k}" data-o="${o}" class="${S[k]===o?"on":""}" aria-pressed="${S[k]===o}">${o}</button>`).join("")}</span></div>`;
+const tiles=(k,list)=>`<div class="tiles">${list.map(o=>`<button class="tile ${S[k]===o?"on":""}" data-seg="${k}" data-o="${o}" aria-pressed="${S[k]===o}"><canvas width="156" height="140" data-tile="${k}:${o}"></canvas>${o}</button>`).join("")}</div>`;
+const deeper=(id,h)=>`<div class="row go ${deep?"open":""}" data-deep="1"><span class="n">${id}</span><span class="sp"></span><button class="ch" aria-expanded="${deep}" aria-label="${id}">${deep?"\u2212":"\u203a"}</button></div>${deep?h():""}`;
+function row(id,l,k,v,sub){const is=open===id&&S[k];return `<div class="row ${S[k]?"go":""} ${is?"open":""}" ${S[k]?`data-open="${id}"`:""}><span class="n">${l}</span><span class="v">${S[k]?v:""}</span><span class="sp"></span>${sw(k,l)}${S[k]?`<button class="ch" aria-expanded="${is}" aria-label="${l}">${is?"\u2212":"\u203a"}</button>`:'<span class="ch"></span>'}</div>${is?`<div class="sub">${sub()}</div>`:""}`}
+const BODY=()=>`<div class="card">`
++row("mark","Marks","mark",S.look,()=>tiles("look",MARKS)+(S.look==="Medal"?line("Fills as you progress","ring"):"")+line("Burst when it's done","burst")+slide("Size","size",60,200,5)
+  +`<div class="row"><span class="n">Also show</span><span class="many">${Object.keys(S.also).map(o=>`<button data-also="${o}" class="${S.also[o]?"on":""}" aria-pressed="${S.also[o]}">${o}</button>`).join("")}</span></div>`)
++row("obj","Quest objects","obj",S.objLook,()=>tiles("objLook",OBJ)+line("Hide the game's own icon","objIcons"))
++row("sense","Quest Sense","sense",S.key,()=>`<div class="row"><span class="n">Key</span><button class="key">${S.key}</button></div>`+slide("Lasts","senseT",3,15,1,v=>v+" sec")+slide("Dims the world","dim",0,60,5,v=>v?v+"%":"Off")+line("Marks show only then","only"))
++row("item","Quest item button","item",S.itemSize+" px",()=>slide("Size","itemSize",32,80,2,v=>v+" px")+pick("Shape","shape",["Square","Round"])+pick("Glow when ready","ready",["None","Soft","Edge"])
+  +deeper("More",()=>pick("Cooldown","cool",["Sweep","Fill"])+line("Seconds left","secs")+line("Its key in the corner","itemKey")+line("Hide if another addon shows one","itemAway")+`<div class="row"><span class="n">Frame</span><span class="v">General</span></div><div class="row"><span class="n">Text</span><span class="v">General</span></div>`))
++row("talk","Dialogue","talk",S.talkLook,()=>pick("Look","talkLook",["Parchment","Chat bubble","Dark","None"])+pick("Place","place",["Default","Over the head","Opposite"])+line("Portrait","face")+slide("Size","scale",70,150,5)
+  +deeper("More",()=>slide("Opacity","alpha",20,100,5)+slide("Height","lines",3,15,1,v=>v+" lines")+pick("Quest card","side",["Below","Side","Left","Right","Separate"])+line("Hold the camera still","still")+line("Number keys and Space","keys")+line("\"Show the game's window\" link","link")+line("Game's window with a controller","pad")+line("Hide if another addon does this","talkAway")+`<div class="row"><span class="n">Text</span><span class="v">General</span></div>`))
++`</div><button class="more" data-more="1" aria-expanded="${more}">${more?"\u2212":"+"} More</button>`+(more?`<div class="card">${pick("Questie's icons","questie",["Cinematic's","Questie's","Both"])}${line("Hide repeated talking heads","heads")}${line("Quest icon by their nameplates or names","plain")}</div>`:"");
+const TREE=[["l0","Cinematic"],["l1 w","Interface"],["l1 w","Camera"],["l1 w","Atmosphere"],["l1","Visions"],["l2 w","Combat"],["l2","World"],["l3 sel","Quest Vision"],["l3 w","Roll Vision"],["l3 w","Duel Vision"],["l3 w","Death Vision"],["l2 w","Moments"],["l1 w","Help & Community"]];
+function draw(){
+ const b=(on,d,l)=>`<button class="${on?"on":""}" ${d}>${l}</button>`;
+ $("bar").innerHTML=b(view==="page",'data-view="page"',"The page")+b(view==="world",'data-view="world"',"In the world")+(view==="world"?`<span>Marks</span>`+b(old,'data-old="1"',"Today")+MARKS.slice(0,4).map(m=>b(!old&&S.look===m,`data-seg="look" data-o="${m}"`,m)).join("")+`<span>Objects</span>`+OBJ.map(m=>b(!old&&S.objLook===m,`data-seg="objLook" data-o="${m}"`,m)).join("")+`<span></span>`+b(false,'data-play="1"',"Play")+b(false,'data-sense="1"',"Press "+S.key):"");
+ $("win").style.display=view==="page"?"":"none";$("world").style.display=view==="world"?"":"none";
+ $("tree").innerHTML=TREE.map(([c,n])=>`<div class="${c}">${n}</div>`).join("");
+ $("crumb").innerHTML=`Cinematic <i>&gt;</i> Visions <i>&gt;</i> World <i>&gt;</i> <b>Quest Vision</b>${sw("page","Quest Vision")}<span class="sp"></span>...`;
+ $("body").className=S.page?"":"off";const at=$("body").scrollTop;$("body").innerHTML=BODY();$("body").scrollTop=at;
+ document.querySelectorAll("[data-tile]").forEach(c=>{const x=c.getContext("2d"),[k,o]=c.dataset.tile.split(":");x.setTransform(2,0,0,2,0,0);if(k==="look")mark(x,39,36,o,o==="Medal"?"bag":"sword",.62,1,1.4,o==="Beacon"?.8:1.15);else thing(x,39,60,o,1,1.4,.55)})}
+/* ---- the art (img: loaded below). Everything here is a texture placed, sized, turned, tinted or faded: what the game does. */
+const img={},cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),back=t=>{t=cl(t);const c=2.2;return 1+(c+1)*(t-1)**3+c*(t-1)**2};
+function put(x,n,cx,cy,h,a=1,add,rot=0,w){const i=img[n];if(!i||a<=0)return;w=w||h*i.width/i.height;x.save();x.globalAlpha*=cl(a);if(add)x.globalCompositeOperation="lighter";x.translate(cx,cy);if(rot)x.rotate(rot);x.drawImage(i,-w/2,-h/2,w,h);x.restore()}
+/* a mark at x,y (its middle). have: its progress, k: how far it has come in (0-1), t: seconds, s: scale */
+function mark(x,cx,cy,look,kind,have,k,t,s=1){if(k<=0)return;const e=back(k),bob=Math.sin(t*2)*1.2*s;x.save();x.globalAlpha*=cl(k*2);
+ const icon=kind==="talk"?"speech":kind;
+ if(look==="Diamond")put(x,"today",cx,cy,20*s);
+ else if(look==="Gold !"){put(x,"glow",cx,cy+bob,62*s,.35+.1*Math.sin(t*2),true);put(x,"bang",cx,cy+bob,36*s*e)}
+ else if(look==="Icon"){put(x,icon,cx,cy+bob,30*s*e)}
+ else if(look==="Beacon"){put(x,"shaft",cx,cy-34*s,120*s*(.4+.6*k),.85+.12*Math.sin(t*1.7),true,0,46*s);put(x,icon,cx,cy+14*s,24*s*e)}
+ else if(look==="Your own"){x.strokeStyle="#6b5a22";x.setLineDash([4,3]);x.strokeRect(cx-16*s,cy-16*s,32*s,32*s);x.setLineDash([]);put(x,"gear",cx,cy,20*s)}
+ else{const r=22*s*e;put(x,"glow",cx,cy,r*3.4,.22,true);put(x,"medal",cx,cy,r*2);
+  if(S.ring&&have>0){x.save();x.beginPath();x.arc(cx,cy,r*.8,-Math.PI/2,-Math.PI/2+Math.PI*2*cl(have));x.lineWidth=r*.15;x.strokeStyle="#ffcf3f";x.stroke();x.lineWidth=r*.05;x.strokeStyle="#fff2b8";x.stroke();x.restore()}
+  put(x,icon,cx,cy,r*({talk:.95,bag:1.2}[kind]||1.02))}
+ x.restore()}
+/* the last one: the ring closes, flashes, throws light and is gone (0 to 1.2 s) */
+function burst(x,cx,cy,t,s=1){if(t<0||t>1.2)return;const f=1-t/1.2;put(x,"ring",cx,cy,(40+110*(1-f*f))*s,f,true);put(x,"flare",cx,cy,(150*Math.min(1,t*8)+30*t)*s,f*f,true,t*.3);
+ for(let i=0;i<14;i++){const a=i*2.4+.3,d=(18+58*(1-f**2)*(.6+.4*Math.sin(i*5)))*s;put(x,"mote",cx+Math.cos(a)*d,cy+Math.sin(a)*d+30*t*t*s,(9+4*Math.sin(i*3))*s,f*1.2,true)}}
+/* a quest object's light, its foot at x,y */
+function thing(x,cx,cy,look,k,t,s=1){if(k<=0)return;x.save();x.globalAlpha*=cl(k);
+ if(look==="Flare"){put(x,"star4",cx,cy-24*s,110*s,.72+.28*Math.sin(t*3.5),true)}
+ else{x.save();x.translate(cx,cy);x.scale(1,.34);const p=t*.45%1;put(x,"ring",0,0,(62+58*(look==="Ring"?p:.12))*s,look==="Ring"?1-p:.75,true);if(look==="Ring")put(x,"ring",0,0,66*s,.9,true);put(x,"glow",0,0,130*s,.6,true);x.restore();
+  if(look==="Light"){put(x,"shaft",cx,cy-50*s,116*s,.7+.1*Math.sin(t*1.6),true,0,74*s);for(let i=0;i<8;i++){const q=(t*.22+i*.127)%1;put(x,"mote",cx+Math.sin(i*2.7+q*3)*18*s,cy-4*s-q*88*s,(6+3*Math.sin(i*4))*s,Math.sin(q*Math.PI)*1.1,true)}}}
+ x.restore()}
+function words(x,s,cx,y,size,c="#fff",al="center"){x.font=`${size}px "Friz Quadrata TT",Georgia,serif`;x.textAlign=al;x.fillStyle="#000c";x.fillText(s,cx+1,y+1);x.fillStyle=c;x.fillText(s,cx,y)}
+function box(x,l,t,w,h,r,f,e){x.beginPath();x.roundRect(l,t,w,h,r);x.fillStyle=f;x.fill();if(e){x.strokeStyle=e;x.lineWidth=1;x.stroke()}}
+function bubble(x,cx,b,a,tip){if(a<=0)return;const k=S.scale/100,w=236*k,h=72*k,l=cx-w/2,t=b-h,L=S.talkLook,ink=L==="Parchment"?"#2a1a08":"#fff";x.save();x.globalAlpha*=cl(a)*(S.alpha/100);
+ if(L==="Parchment"){x.save();x.beginPath();x.roundRect(l,t,w,h,5);x.clip();x.drawImage(img.page,0,0,298,120,l,t,w,h);x.restore();x.strokeStyle="#4a3414";x.strokeRect(l+.5,t+.5,w-1,h-1)}else if(L!=="None")box(x,l,t,w,h,L==="Dark"?6:14,L==="Dark"?"#101012e8":"#000000b8",L==="Dark"?"#4a4a50":"#ffffffb0");
+ if(L!=="None"){x.fillStyle=L==="Parchment"?"#c79a58":"#101012e8";x.beginPath();x.moveTo(tip-8,b-1);x.lineTo(tip,b+10);x.lineTo(tip+8,b-1);x.fill()}
+ const p=S.face?34*k:0;if(p){x.save();x.beginPath();x.arc(l+4,t+6,17*k,0,7);x.clip();x.drawImage(img.face,l+4-17*k,t+6-17*k,p,p);x.restore();x.beginPath();x.arc(l+4,t+6,17*k,0,7);x.lineWidth=2;x.strokeStyle="#c8a24a";x.stroke()}
+ x.fillStyle=L==="Parchment"?"#6a2e08":"#ffd100";x.textAlign="left";x.font=`${11*k}px Georgia,serif`;const tx=l+(p?28*k:14*k);x.fillText("Farmer Brennick",tx,t+17*k);x.fillStyle=ink;x.font=`${12*k}px Georgia,serif`;["Something has been taking the","turnips at night. Would you","keep watch?"].forEach((s,i)=>x.fillText(s,tx,t+(33+14*i)*k));x.restore()}
+function item(x,cx,cy,a){if(a<=0)return;const z=S.itemSize,r=S.shape==="Round"?z/2:5;x.save();x.globalAlpha*=cl(a);if(S.ready==="Soft")put(x,"glow",cx,cy,z*2.3,.7,true);x.beginPath();x.roundRect(cx-z/2-2,cy-z/2-2,z+4,z+4,r+2);x.fillStyle="#0b0a08";x.fill();x.save();x.beginPath();x.roundRect(cx-z/2,cy-z/2,z,z,r);x.clip();x.drawImage(img.item,cx-z/2,cy-z/2,z,z);x.restore();if(S.ready==="Edge"){x.beginPath();x.roundRect(cx-z/2-2,cy-z/2-2,z+4,z+4,r+2);x.strokeStyle="#ffd100";x.lineWidth=2;x.stroke()}if(S.itemKey)words(x,"E",cx+z/2-5,cy-z/2+13,12,"#fff","right");x.restore()}
+/* one story, 13 s: marks arrive, two kills finish the ogre's quest, the crate, the talk. at: null = the still. Places in P. */
+function story(x,P,at,clock){const on=S.page,t=at??0,m=old?"Diamond":S.look,s=P.s*(old?1:S.size/100),still=at==null,oo=old?"Flare":S.objLook;
+ const only=still?open:null,see=k=>!only||only==="sense"||only==="mark"&&k!=="talkbox"||only===k,come=(n)=>still?1:cl((t-.4-n*.35)/.45);
+ const have=still?.62:t<3?.62:t<4.6?.81:1,dead=t>4.6;
+ const sense=only==="sense"||senseAt!=null&&clock-senseAt<S.senseT||(!still&&P.sense),dim=sense&&S.dim&&!old?S.dim/100:0;
+ if(dim){x.fillStyle=`rgba(8,10,20,${dim})`;x.fillRect(0,0,P.w,P.h)}
+ if(sense&&!old){const q=((senseAt!=null?clock-senseAt:clock)%2.4)/1.3;if(q<1){x.save();x.translate(P.you[0],P.you[1]);x.scale(1,.36);put(x,"ring",0,0,P.w*1.5*q+40,(1-q)*.9,true);x.restore()}}
+ if(!on)return;
+ const objOn=old||S.obj,mk=(old||S.mark)&&!(S.only&&!sense&&!old);
+ if(objOn&&see("obj")){const k=still?1:come(1)*(t>7.6?1-cl((t-7.6)*4):1);if(oo==="Flare"&&!still&&t>4)thing(x,...P.crate,oo,k*(1-cl(t-4)),clock,P.s);else thing(x,...P.crate,oo,k,clock,P.s);
+  if(old||oo==="Flare")put(x,"today",P.crate[0],P.crate[1]-64*P.s,20*P.s,k);if(!still)burst(x,P.crate[0],P.crate[1]-20*P.s,old?-1:t-7.6,P.s*.8)}
+ if(mk&&see("mark")||sense){if(!dead||old&&t<4.7)mark(x,P.foe[0],P.foe[1],m,"bag",have,come(0),clock,s);if(S.burst&&!old)burst(x,P.foe[0],P.foe[1],t-4.6,s);
+  if(!still&&!old&&t>3&&t<3.5)put(x,"flare",P.foe[0],P.foe[1],70*s,(3.5-t)*2,true);
+  const talkK=(still?1:come(2))*(1-cl((t-9)*4));if(!(still&&only==="talk"))mark(x,P.friend[0],P.friend[1],m,"talk",0,talkK,clock+1,s)}
+ if(!old&&S.also.Nameplate&&!dead)put(x,"plate",P.foe[0]+8*P.s,P.foe[1]+34*P.s,15*P.s);
+ if(!old&&S.also.Name&&!dead)words(x,"Mosh'Ogg Brute",P.foe[0],P.foe[1]+(S.also.Nameplate?52:36)*P.s,12*P.s,"#ff4a3a");
+ if(S.item&&!old&&(still?only==="item":t>5.4&&t<7.4))item(x,P.w/2,P.h-S.itemSize*.5-16,still?1:Math.min(cl((t-5.4)*4),cl((7.4-t)*4)));
+ if(S.talk&&!old)bubble(x,P.friend[0]+P.bub[0],P.friend[1]+P.bub[1],still?only==="talk"?1:0:Math.min(cl((t-9.2)*3),cl((13-t)*3)),P.friend[0]+4)}
+let senseAt=null;
+function figure(x,n,l,t,h){const i=img[n];x.drawImage(i,l,t,h*i.width/i.height,h)}
+function shade(x,cx,y,w){x.save();x.translate(cx,y);x.scale(1,.22);const g=x.createRadialGradient(0,0,2,0,0,w);g.addColorStop(0,"#000b");g.addColorStop(1,"#0000");x.fillStyle=g;x.fillRect(-w,-w,w*2,w*2);x.restore()}
+function pagePic(x,at,clock){const W=560,H=240;x.drawImage(img.lake,0,20,512,220,0,0,W,H);const g=x.createLinearGradient(0,150,0,H);g.addColorStop(0,"#0a0c1200");g.addColorStop(.5,"#0a0c10d0");x.fillStyle=g;x.fillRect(0,150,W,90);
+ const gone=!old&&at!=null&&at>5;x.save();if(gone)x.globalAlpha=1-cl((at-5)*1.5);shade(x,425,222,70);figure(x,"foe",362,76,148);x.restore();
+ if(!(at!=null&&at>7.6)){shade(x,280,216,34);figure(x,"crate",261,158,58)}figure(x,"friend",62,110,150);
+ story(x,{w:W,h:H,s:1,foe:[428,42],friend:[122,78],crate:[280,214],you:[280,236],bub:[70,34]},at,clock)}
+function worldPic(x,at,clock){const W=1100,H=550;x.drawImage(img.field,0,0,W,H);const gone=at!=null&&at>5;x.save();if(gone)x.globalAlpha=1-cl((at-5)*1.5);shade(x,760,452,80);figure(x,"foe",680,232,220);x.restore();figure(x,"friend",330,330,225);
+ story(x,{w:W,h:H,s:1.15,foe:[778,196],friend:[420,290],crate:[128,300],you:[560,550],bub:[60,30]},at,clock)}
+function frame(now){const c=frozen!=null?+frozen:now/1000,at=frozen!=null&&Q.has("run")?+frozen:play==null?null:now/1000-play;if(play!=null&&at>13.2){play=null}
+ const run=view==="page"?$("cv"):$("wv"),x=run.getContext("2d");if(view==="page"){x.setTransform(2,0,0,2,0,0);pagePic(x,at,c)}else{x.setTransform(1,0,0,1,0,0);worldPic(x,at,c)}
+ $("pupil").setAttribute("cx",play!=null?13+3*Math.sin(now/300):13);if(frozen==null)requestAnimationFrame(frame)}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]")){view=b.dataset.view;return draw()}
+ if(c("[data-old]")){old=!old;return draw()}
+ if(c("#eye")||c("[data-play]")){play=play!=null?null:performance.now()/1000;return}
+ if(c("[data-sense]")){senseAt=performance.now()/1000;return}
+ if(b=c("[data-k]")){S[b.dataset.k]=!S[b.dataset.k];return draw()}
+ if(b=c("[data-seg]")){old=false;S[b.dataset.seg]=b.dataset.o;return draw()}
+ if(b=c("[data-also]")){S.also[b.dataset.also]=!S.also[b.dataset.also];return draw()}
+ if(c("[data-more]")){more=!more;return draw()}
+ if(c("[data-deep]")){deep=!deep;return draw()}
+ if(b=c("[data-open]")){open=open===b.dataset.open?null:b.dataset.open;deep=false;play=null;return draw()}
+ if(e.target===$("cv")){const r=$("cv").getBoundingClientRect(),x=e.clientX-r.left;open=x<200?"talk":x<340?"obj":"mark";deep=false;play=null;draw()}});
+let drag=null;const slideTo=e=>{const d=drag.d;S[d.s]=Math.min(+d.b,Math.max(+d.a,Math.round((+d.b-d.a)*(e.clientX-drag.r.left)/drag.r.width/d.st)*d.st+ +d.a));draw()};
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{if(e.key.toUpperCase()===S.key)senseAt=performance.now()/1000;const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k=s.dataset;S[k.s]=Math.min(+k.b,Math.max(+k.a,S[k.s]+d*k.st));draw();document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>{draw();requestAnimationFrame(frame)});
+</script></body></html>

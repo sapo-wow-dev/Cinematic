@@ -50,9 +50,9 @@ local VISION_PAGES = { "handleHealVision", "questVision", "rollWindow", "duelPla
 	"cards", "lowHealth", "teleportVision", "deathScreen", "handleRangeHint" }
 -- (C9: the Style page keys that had no master in the switch tree. The
 -- finding's targetArrowStyle and questTalkStyle are values, not switches:
--- Quest Talk's is questTalkStyled, the card says; Text on You's joined them.)
-local STYLE_KEYS = { "tintStyle", "weatherStyle", "letterboxStyle", "questItemStyle", "rollStyle", "lowHealthStyle",
-	"emoteStyle", "questTalkStyled", "selfTextStyle" }
+-- Text on You's joined them. Quest Vision's two are on its own page since 2026-12-25.)
+local STYLE_KEYS = { "tintStyle", "weatherStyle", "letterboxStyle", "rollStyle", "lowHealthStyle",
+	"emoteStyle", "selfTextStyle" }
 local NAME_TABS = { "Names", "NamesPlayers", "NamesService", "NamesTarget", "NamesExtras" }
 local NIL = "<nil>" -- (the kit's undo mark for a setting that was unset)
 

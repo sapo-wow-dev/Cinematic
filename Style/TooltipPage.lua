@@ -137,13 +137,13 @@ local function Col(stem, l, word, has, leads)
 	end
 	function row.now()
 		local value = word and Value(word)
-		if word and value ~= "custom" then return value end
+		if word and value ~= (row.on or "custom") then return value end
 		return Color(stem)
 	end
 	function row.writes(value)
 		if type(value) ~= "table" then return { { word, value } } end
 		local list = {}
-		if word then list[1] = { word, "custom" } end
+		if word then list[1] = { word, row.on or "custom" } end
 		for i, part in ipairs(RGB) do list[#list + 1] = { stem .. part, value[i] } end
 		return list
 	end
@@ -151,7 +151,7 @@ local function Col(stem, l, word, has, leads)
 end
 local function Mine() return Value("tooltipEdge") == "custom" end
 local function BarOn() return Value("tooltipBar") ~= "none" end
-local function Fades() return Value("tooltipGradient") ~= "off" end
+local function Fades() return BarOn() and Value("tooltipGradient") ~= "off" end
 local ROWS = {
 	back = function()
 		local color = Col("tooltipBack", "Color", "tooltipBack", nil,
@@ -174,24 +174,22 @@ local ROWS = {
 		return { Seg("tooltipBar", "Position", { { "under", "Below" }, { "top", "Above" }, { "none", "Hidden" } }),
 			Sel("tooltipBarTexture", "Texture", Textures, BarOn),
 			Col("tooltipBar", "Color", "tooltipBarColor", BarOn, { { "game", "Default", { 0, 0.82, 0 } } }),
-			{ t = "slide", k = "tooltipBarHeight", l = "Height", min = 2, max = 12, step = 1, unit = "px", has = BarOn },
-			Nav("barMore", "More", BarOn) }
-	end,
-	barMore = function()
-		return { Seg("tooltipGradient", "Gradient", { { "off", "Off" }, { "shade", "Darker" }, { "on", "Your color" } }),
-			Col("tooltipGrad", "Fades to", nil, function() return Value("tooltipGradient") == "on" end),
+			K.Fades(Col("tooltipGrad", "Fades to", "tooltipGradient", BarOn), function()
+				return Value("tooltipBarColor") == "custom" and Color("tooltipBar") or { 0, 0.82, 0 }
+			end),
 			Seg("tooltipGradDir", "Direction", { { "right", "Left to right" }, { "left", "Right to left" }, { "down", "Top to bottom" } }, Fades),
-			Percent("tooltipBarGround", "Bar background", 0, 100) }
+			{ t = "slide", k = "tooltipBarHeight", l = "Height", min = 2, max = 12, step = 1, unit = "px", has = BarOn },
+			Percent("tooltipBarGround", "Bar background", 0, 100, BarOn) }
 	end,
 }
 local LABEL = { back = "Background", border = "Border", text = "Text", bar = "Health bar" }
 local PARTS = { "back", "border", "text", "bar" }
-local UP = { textMore = "text", barMore = "bar" } -- (a More page: what it's of)
-local VIEWS = { "back", "border", "text", "textMore", "bar", "barMore" }
+local UP = { textMore = "text" } -- (a More page: what it's of)
+local VIEWS = { "back", "border", "text", "textMore", "bar" }
 P.PARTS, P.VIEWS = PARTS, VIEWS
 -- What each one's gold dot stands for, and what a click on it clears.
 local KEYS = { back = { "tooltipBack", "tooltipBackR", "tooltipAlpha" }, border = { "tooltipEdge", "tooltipEdgeSize", "tooltipEdgeR" },
-	textMore = { "tooltipOutline", "tooltipShadow" }, barMore = { "tooltipGradient", "tooltipGradR", "tooltipGradDir", "tooltipBarGround" },
+	textMore = { "tooltipOutline", "tooltipShadow" },
 	text = { "tooltipTextSize", "tooltipNames", "tooltipFont", "tooltipOutline", "tooltipShadow" },
 	bar = { "tooltipBar", "tooltipBarTexture", "tooltipBarColor", "tooltipBarR", "tooltipBarHeight", "tooltipGradient", "tooltipGradR",
 		"tooltipGradDir", "tooltipBarGround" } }
@@ -377,8 +375,6 @@ end
 -- Everything again: the tooltips, and the page that's up. Off, the page is grey.
 function P.Draw()
 	if not (P.under and P.under:IsVisible()) then return end
-	-- (No bar: nothing more to set of it. Another profile's.)
-	if P.view == "barMore" and not BarOn() then P.view = "bar" end
 	local view = P.view
 	local page = P.pages[view] or (view == "home" and MakeHome or MakeRows)(view)
 	for _, each in pairs(P.pages) do if each ~= page then each:Hide() end end
@@ -400,7 +396,7 @@ local function Stand(view, row)
 	f:SetAllPoints(P.stage)
 	f.searchAlways = true
 	f.searchLabel = L[LABEL[PartOf(view)]] .. " > " .. L[row.l]
-	f.settingKey = row.k
+	f.settingKey, f.searchTip = row.k, row.searchTip
 	function f.openSection()
 		if P.under:IsVisible() then P.Open(view) else P.next = view end
 		local page = P.pages[view]
@@ -448,7 +444,7 @@ function ns.CreateTooltipStylePanel(kit)
 	local function MakeBody()
 		local root = CreateFrame("Frame", nil, content)
 		root:SetPoint("TOPLEFT", content.mockHead or tabs, "BOTTOMLEFT", 0, -15)
-		root:SetSize(WIDTH, STAGE + K.GAP + HEAD + 5 * ROW_H + 4)
+		root:SetSize(WIDTH, STAGE + K.GAP + HEAD + 7 * ROW_H + 4)
 		P.root = root
 		local stage = CreateFrame("Button", nil, root)
 		stage:SetPoint("TOPLEFT")

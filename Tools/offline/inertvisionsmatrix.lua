@@ -181,7 +181,7 @@ end
 -- plates ask about a unit as they show, asked here as they would.
 function PARTS.mobs(state)
 	db.questVision = state ~= "off"
-	db.questMobsPlate = state == "picked"
+	db.questMobsMark, db.questMobsPlate = state == "picked", state == "picked" -- (the Marks row over it since 2026-12-25)
 	Settle()
 	if ns.QuestMobsShow and ns.QuestMobsShow() and ns.IsQuestMob then pcall(ns.IsQuestMob, "target") end
 	local cast = Listens("QuestMobs.lua", "UNIT_SPELLCAST_SENT")

@@ -153,8 +153,12 @@ Matrix.Run({
 			{ "module=loaded styleGeneral=on look=on visions=off visionsStyle=off", "default", "grey", "own", "1" },
 			{ "module=loaded styleGeneral=off look=on visions=on", "saved", "on", "own", "1" },
 		}) do
-			rule.only = "damage"
-			rules[#rules + 1] = rule
+			-- (The dialogue's and the quest item button's too, on Quest Vision's page since 2026-12-25.)
+			for _, name in ipairs({ "damage", "questtalk", "questitem" }) do
+				local copy = { only = name }
+				for i, value in ipairs(rule) do copy[i] = value end
+				rules[#rules + 1] = copy
+			end
 		end
 		-- (Range Hint Style's switch is under no other (Visions/RangeHint.lua):
 		-- its page greys and its look goes by its own switch alone, loaded or not;

@@ -34,8 +34,8 @@ local PAGES = {
 	{ "Damage Vision", part = "Visions", "Damage Vision", { "damageVisionTexture", "damageVisionFont", "damageVisionOutline",
 		"damageVisionShadow" }, visions = true },
 	{ "Range Vision", part = "Visions", "Range Vision", { "rangeHintFont" } },
-	{ "Dialogue", part = "Visions", "Quest Talk Style", { "questTalkFont", "questTalkOutline", "questTalkShadow" }, visions = true },
-	{ "Quest Item Button", part = "Visions", "Quest Item Style", { "questItemFont", "questItemOutline", "questItemShadow", "questItemFrame" },
+	{ "Dialogue", part = "Visions", "Quest Vision", { "questTalkFont", "questTalkOutline", "questTalkShadow" }, visions = true },
+	{ "Quest Item Button", part = "Visions", "Quest Vision", { "questItemFont", "questItemOutline", "questItemShadow", "questItemFrame" },
 		visions = true },
 	{ "Roll Vision", part = "Visions", "Roll Style", { "rollBarTexture", "rollFont", "rollOutline", "rollShadow" }, visions = true },
 	{ "Card Vision", part = "Visions", "Card Vision",{ "cardFont", "cardOutline", "cardShadow" }, visions = true },
@@ -520,7 +520,7 @@ local GALLERY = {
 	} },
 	{ "Visions", {
 		{ "Visions Style", "Style General" }, { "Damage Vision", "Damage Vision" }, { "Vitals Style", "Vitals Vision" },
-		{ "Range Vision", "Range Vision" }, { "Quest Talk Style", "Quest Vision" }, { "Quest Item Style", "Quest Vision" },
+		{ "Range Vision", "Range Vision" }, { "Quest Vision", "Quest Vision" },
 		{ "Roll Style", "Roll Vision" }, { "Emote Vision", "Emote Vision" }, { "Card Vision", "Card Vision" },
 	} },
 	{ "Atmosphere", {

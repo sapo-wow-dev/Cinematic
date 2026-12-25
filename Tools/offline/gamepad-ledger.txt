@@ -15,7 +15,6 @@ Camera/ShoulderCam.lua | CameraKeepCharacterCentered | own drive.pad lays a temp
 Camera/ShoulderCam.lua | CameraReduceUnexpectedMovement | own the game's own value is the 0 it wants: Write finds it so
 Camera/ShoulderCam.lua | SoftTargetEnemy | own SoftHold doesn't raise it there
 Camera/ShoulderCam.lua | SoftTargetEnemyArc | own SoftHold doesn't raise it there
-Options.lua | SoftTargetIconGameObject | read whether this client has it
 Plates/FollowGame.lua | SoftTargetNameplateEnemy | read whether the game gives a soft target a plate: the value that counts is the one on
 Plates/PlateParts.lua | SoftTargetIconFriend | read the questmob debug line
 Plates/PlateParts.lua | SoftTargetIconInteract | read whether the game's own icon shows: the value that counts is the one on
@@ -26,4 +25,4 @@ Visions/QuestGlow.lua | SoftTargetInteract | set
 Visions/QuestGlow.lua | SoftTargetInteractArc | set
 Visions/QuestGlow.lua | SoftTargetInteractRange | set
 Visions/QuestGlow.lua | SoftTargetNameplateInteract | set
-Visions/QuestMobs.lua | SoftTargetIconGameObject | read whether this client has it
+Visions/QuestPage.lua | SoftTargetIconGameObject | read whether this client has it

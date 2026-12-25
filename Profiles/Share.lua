@@ -266,7 +266,9 @@ function ns.ExportProfile(name, longForm)
 		-- (20270103: a raid frame group's own look is only what was changed on it, ns.RaidLooksForImport.)
 		-- (20270104: Emote Vision is one page, its tabs' switches gone, ns.EmotePageForImport.)
 		-- (20270105: Combat Text has no "Your damage" of its own, ns.CombatTextDamageForImport.)
-		defaultsSince = 20270105,
+		-- (20270106: Quest Vision is one page and starts with all of it on, ns.QuestPageForImport.)
+		-- (20270107: Personal Resources' mana bar has its own gradient, ns.PersonalGradForImport.)
+		defaultsSince = 20270107,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -430,13 +432,13 @@ function ns.ReadSharedProfile(text)
 	if (tonumber(data.defaultsSince) or 0) < 20261226 and ns.ServiceKindsOldForImport then
 		ns.ServiceKindsOldForImport(data.settings)
 	end
-	-- (And the Letterbox and Weather pages' looks and switches, as they showed before 20261228. After the older ones.)
-	if (tonumber(data.defaultsSince) or 0) < 20261228 and ns.EffectPagesForImport then
-		ns.EffectPagesForImport(data.settings)
-	end
 	-- (And a unit frame's or cast bar's own look, a whole copy before 20261227: what's the same as All's goes.)
 	if (tonumber(data.defaultsSince) or 0) < 20261227 and ns.OwnLooksForImport and ns.ModuleLoaded("style") then
 		ns.OwnLooksForImport(data.settings)
+	end
+	-- (And the Letterbox and Weather pages' looks and switches, as they showed before 20261228. After the older ones.)
+	if (tonumber(data.defaultsSince) or 0) < 20261228 and ns.EffectPagesForImport then
+		ns.EffectPagesForImport(data.settings)
 	end
 	-- (And a druid's second mana bar, the game's before 20261229.)
 	if (tonumber(data.defaultsSince) or 0) < 20261229 and ns.PersonalFormForImport then
@@ -469,6 +471,14 @@ function ns.ReadSharedProfile(text)
 	-- (And what was set on Combat Text's "Your damage", gone since 20270105. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270105 and ns.CombatTextDamageForImport then
 		ns.CombatTextDamageForImport(data.settings)
+	end
+	-- (And one from before Quest Vision's one page: its marks and rows as they were. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270106 and ns.QuestPageForImport then
+		ns.QuestPageForImport(data.settings)
+	end
+	-- (And the personal mana bar's gradient, the power bar's before 20270107. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270107 and ns.PersonalGradForImport then
+		ns.PersonalGradForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

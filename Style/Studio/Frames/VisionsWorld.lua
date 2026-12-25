@@ -1,6 +1,6 @@
 -- Style Studio frames: the Visions band's World and RP looks (Tools/style-studio/plan.md
--- section 7): Quest (Quest Talk Style, Style/QuestTalkStyle.lua), Quest Item Button
--- (Quest Item Style, Style/QuestItemStyle.lua), Roll (Roll Style, Style/RollStyle.lua)
+-- section 7): Quest and Quest Item Button
+-- (Quest Vision, Visions/QuestPage.lua), Roll (Roll Style, Style/RollStyle.lua)
 -- and Cards (Card Styles, Visions/CardsPage.lua: the card types as variants). Every look
 -- setting each page had, by its db key, in the recipes' order.
 local _, ns = ...
@@ -19,7 +19,7 @@ local function Child(frame, i)
 	return (select(i, frame:GetChildren()))
 end
 
--- Quest (Quest Talk Style) ---------------------------------------------------------------
+-- Quest (Quest Vision's Dialogue) ---------------------------------------------------------------
 local function QuestPanels(db) return db.questTalkStyle ~= "none" end
 -- (The list's height on the screen: a change drops the spot it was dragged to, so the
 -- box decides again, as the page's box did.)
@@ -35,12 +35,12 @@ local questListY = {
 }
 
 ns.StyleFrame("quest", {
-	label = L["Quest"], band = "Visions", sub = "World", subRank = 2, page = "Quest Talk Style", switch = "questTalkStyled",
+	label = L["Quest"], band = "Visions", sub = "World", subRank = 2, page = "Quest Vision", switch = "questTalkStyled",
 	refresh = function() if ns.RefreshQuestTalkStyle then ns.RefreshQuestTalkStyle() end end,
 	preview = function(parent, width) return ns.MakeQuestTalkPreview(parent, width) end,
 	status = function(db)
 		if not db.questTalk then
-			return L["Custom dialogue frames are off on the Vision tab: the game's windows show."], "warn", L["Open"],
+			return L["Dialogue is off on Quest Vision's page: the game's windows show."], "warn", L["Open"],
 				Open("Quest Vision")
 		end
 	end,
@@ -88,7 +88,7 @@ ns.StyleFrame("quest", {
 	},
 })
 
--- Quest Item Button (Quest Item Style) ---------------------------------------------------
+-- Quest Item Button ---------------------------------------------------
 local function Glowing(db) return db.questItemGlow ~= "none" end
 local function ItemOutlined(db)
 	local value = db.questItemOutline
@@ -97,13 +97,13 @@ local function ItemOutlined(db)
 end
 
 ns.StyleFrame("qitem", {
-	label = L["Quest Item Button"], band = "Visions", sub = "World", subRank = 2, page = "Quest Item Style",
+	label = L["Quest Item Button"], band = "Visions", sub = "World", subRank = 2, page = "Quest Vision",
 	switch = "questItemStyle",
 	refresh = function() if ns.RefreshQuestItemStyle then ns.RefreshQuestItemStyle() end end,
 	preview = function(parent, width) return ns.MakeQuestItemPreview(parent, width) end,
 	status = function(db)
 		if not db.questItemButton then
-			return L["The quest item button is off on the Vision tab."], "warn", L["Open"], Open("Quest Vision")
+			return L["The quest item button is off on Quest Vision's page."], "warn", L["Open"], Open("Quest Vision")
 		end
 	end,
 	parts = {

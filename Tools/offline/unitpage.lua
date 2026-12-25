@@ -212,15 +212,33 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				local where = t .. ":" .. id
 				Rows(where, id)
 				-- (Rows only there once another says so: that first, then the lot again.)
-				local turn = { bars = { "ufHealthColor", "health" }, gradient = { "ufGradient", "on" }, strip = { "ufNameBack", "custom" }, border =
+				local turn = { bars = { "ufHealthColor", "health" }, strip = { "ufNameBack", "custom" }, border =
 					{ cast and "plateCastBorder" or "ufBorder", "custom" }, bar = { "plateCastFill", "flat" } }
 				if turn[t] and not (t == "bars" and not ns.CanColorByHealth) then
 					P.Write("test", P.Changes(id, { turn[t] }))
-					if t == "gradient" then P.Write("test", P.Changes(id, { { "ufPowerGradient", "on" } })) end
+					if t == "bars" then P.Write("test", P.Changes(id, { { "ufGradient", "on" }, { "ufPowerGradient", "on" } })) end
 					Rows(where .. ", turned", id)
 					P.Write("test", P.Changes(id, { { turn[t][1], ns.DEFAULTS[turn[t][1]] } }))
-					if t == "gradient" then P.Write("test", P.Changes(id, { { "ufPowerGradient", "off" } })) end
+					if t == "bars" then P.Write("test", P.Changes(id, { { "ufGradient", "off" }, { "ufPowerGradient", "off" } })) end
 					if id ~= "all" then Check(not P.HasOwn(id) and not db[P.spec.gate .. id], where .. ": as All's again, nothing its own, its gate off") end
+				end
+				-- (A gradient picked, turned and taken off again by its dots: nothing its own is left behind.)
+				if t == "bars" and id ~= "all" then
+					local function RowAt(k) for _, frame in ipairs(page.box.rows) do if frame.row.k == k then return frame end end end
+					local function Pick(k, n)
+						local control = RowAt(k).control
+						local list = control.dots or control.buttons
+						list[n]:Click()
+					end
+					Check(not RowAt("ufGradDir"):IsShown(), where .. ": no Direction without a gradient")
+					Pick("ufGradient", 5)
+					Pick("ufPowerGradient", 2)
+					Pick("ufGradDir", 3)
+					Check(P.Value(id, "ufGradient") == "on" and P.Value(id, "ufPowerGradient") == "shade" and P.Value(id, "ufGradDir") == "down", where .. ": both fade, downward")
+					Pick("ufGradient", 1)
+					Check(P.Value(id, "ufGradDir") == "down" and RowAt("ufGradDir"):IsShown(), where .. ": the power bar's still goes that way")
+					Pick("ufPowerGradient", 1)
+					Check(not P.HasOwn(id) and not db[P.spec.gate .. id], where .. ": none again, nothing its own")
 				end
 				for shape, tile in pairs(page.tiles or {}) do
 					if not tile.on then

@@ -1154,6 +1154,30 @@ local function Turn(by)
 	end
 end
 
+-- The speaker's portrait, round, in a ring, over panel's top left corner (the bubble's, the preview's).
+local function NewPortrait(panel)
+	local portrait = CreateFrame("Frame", nil, panel)
+	portrait:SetSize(PORTRAIT, PORTRAIT)
+	portrait:SetPoint("CENTER", panel, "TOPLEFT", 4, -4)
+	portrait:SetFrameLevel(panel:GetFrameLevel() + 6)
+	local mask = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+	local ring = portrait:CreateTexture(nil, "BACKGROUND")
+	ring:SetAllPoints()
+	ring:SetTexture(mask)
+	local face = portrait:CreateTexture(nil, "ARTWORK")
+	face:SetPoint("TOPLEFT", 3, -3)
+	face:SetPoint("BOTTOMRIGHT", -3, 3)
+	if face.AddMaskTexture then
+		local faceMask = portrait:CreateMaskTexture()
+		faceMask:SetAllPoints(face)
+		faceMask:SetTexture(mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		face:AddMaskTexture(faceMask)
+	end
+	portrait.ring, portrait.face = ring, face
+	portrait:Hide()
+	return portrait
+end
+
 local function CreateBubble()
 	bubble = CreateFrame("Button", "CinematicQuestTalkBubble", UIParent, BackdropTemplateMixin and "BackdropTemplate")
 	if ns.WhyRegister then
@@ -1213,26 +1237,7 @@ local function CreateBubble()
 	bubble.tailRoom = 12
 	-- Their portrait (questTalkPortrait), round, in a ring of the bubble's
 	-- edge color, over its top left corner.
-	local portrait = CreateFrame("Frame", nil, bubble)
-	portrait:SetSize(PORTRAIT, PORTRAIT)
-	portrait:SetPoint("CENTER", bubble, "TOPLEFT", 4, -4)
-	portrait:SetFrameLevel(bubble:GetFrameLevel() + 6)
-	local mask = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
-	local ring = portrait:CreateTexture(nil, "BACKGROUND")
-	ring:SetAllPoints()
-	ring:SetTexture(mask)
-	local face = portrait:CreateTexture(nil, "ARTWORK")
-	face:SetPoint("TOPLEFT", 3, -3)
-	face:SetPoint("BOTTOMRIGHT", -3, 3)
-	if face.AddMaskTexture then
-		local faceMask = portrait:CreateMaskTexture()
-		faceMask:SetAllPoints(face)
-		faceMask:SetTexture(mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-		face:AddMaskTexture(faceMask)
-	end
-	portrait.ring, portrait.face = ring, face
-	portrait:Hide()
-	bubble.portrait = portrait
+	bubble.portrait = NewPortrait(bubble)
 	-- The parchment point: two turned squares (an edge, the fill a little
 	-- smaller inside it), only their lower half shown, over the bubble's edge.
 	local point = CreateFrame("Frame", nil, bubble)
@@ -3052,7 +3057,8 @@ local PREVIEW_ROWS = {
 	{ text = "Goodbye" },
 }
 
-function ns.MakeQuestTalkPreview(parent, width)
+-- (bare: nothing behind it and no "Preview" over it: Quest Vision's page's picture.)
+function ns.MakeQuestTalkPreview(parent, width, bare)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(width, 300)
 	if holder.SetClipsChildren then holder:SetClipsChildren(true) end
@@ -3060,16 +3066,16 @@ function ns.MakeQuestTalkPreview(parent, width)
 	caption:SetPoint("TOPLEFT", 6, -5)
 	caption:SetText(L["Preview"])
 	caption.searchSkip = true
+	caption:SetShown(not bare)
 	local inner = width - 100 -- (the bubble's and the list's width)
 	local sample = CreateFrame("Frame", nil, holder, BackdropTemplateMixin and "BackdropTemplate")
 	sample:SetWidth(inner)
 	sample:SetPoint("TOP", holder, "TOP", 0, -26)
 	Dressable(sample)
 	local name = sample:CreateFontString(nil, "OVERLAY")
-	name:SetPoint("TOPLEFT", PAD_X, -PAD_Y)
 	local text = sample:CreateFontString(nil, "OVERLAY")
 	text:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
-	text:SetWidth(inner - 2 * PAD_X)
+	local portrait = NewPortrait(sample)
 	text:SetJustifyH("LEFT")
 	text:SetWordWrap(true)
 	-- (A page count as a long talk shows it, faded by questTalkNumberAlpha.)
@@ -3107,6 +3113,16 @@ function ns.MakeQuestTalkPreview(parent, width)
 		count:SetTextColor(unpack(look.name))
 		count:SetAlpha(Styled("questTalkNumberAlpha"))
 		count:SetText("1 / 2")
+		local face = Styled("questTalkPortrait") and true or false
+		portrait:SetShown(face)
+		if face then
+			SetPortraitTexture(portrait.face, "player")
+			local edge = look.edge or { 0.6, 0.6, 0.6, 1 }
+			portrait.ring:SetVertexColor(edge[1], edge[2], edge[3], 1)
+		end
+		local indent = face and PORTRAIT / 2 + 6 or PAD_X
+		name:SetPoint("TOPLEFT", indent, -PAD_Y)
+		text:SetWidth(inner - indent - PAD_X)
 		local high = (Plain(name:GetStringHeight()) or 12) + 4 + (Plain(text:GetStringHeight()) or 40) + PAD_Y * 2
 			+ (Plain(count:GetStringHeight()) or 10) + 4
 		sample:SetHeight(high)
@@ -3146,7 +3162,9 @@ function ns.MakeQuestTalkPreview(parent, width)
 		art = list.page:IsShown() and PageArt()
 		if art then SetArtFitted(list.page, art, inner - 6, listHigh - 6, "bottom") end
 		local total = 26 + high + FOLLOW_GAP + listHigh + 14
-		if holder:GetHeight() ~= total or not holder.styleScene then
+		if bare then
+			holder:SetHeight(total)
+		elseif holder:GetHeight() ~= total or not holder.styleScene then
 			holder:SetHeight(total)
 			if ns.StyleScene then ns.StyleScene(holder) end
 		end

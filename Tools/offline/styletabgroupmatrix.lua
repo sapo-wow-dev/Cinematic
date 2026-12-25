@@ -1,13 +1,11 @@
 -- The Style tab over a row of looks (Unit Frames: Unit Style, Unit Cast
--- Style, Player Cast Style; Quest Vision: Quest Talk Style, Quest Item
--- Style), greyed and right-clicked twice, every mix of the looks' switches (the audit kit's matrix, Tools/offline/matrix.lua; fix card
+-- Style; Quest Vision's two are on its own page since 2026-12-25), greyed and right-clicked twice, every mix of the looks' switches (the audit kit's matrix, Tools/offline/matrix.lua; fix card
 -- Tools/audits/2026-12-11-style-tab-group.md):
 --   python -I Tools/offline/run.py Tools/offline/styletabgroupmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/styletabgroupmatrix.lua --base <ref>
 -- Each cell: the tab greyed or lit, then which looks are on (as the page
 -- reads them, held by the one over them too) after one right-click and after
--- a second (u: Unit Style, c: Unit Cast Style, p: Player Cast Style; t: Quest
--- Talk Style, i: Quest Item Style; - none).
+-- a second (u: Unit Style, c: Unit Cast Style, - none).
 -- The rule: the tab stands for all its looks, as an icon over tabs with
 -- switches of their own: greyed only with every look off; a right-click
 -- turns those on off, and the next brings just those back; with none kept,
@@ -33,9 +31,9 @@ RunTimers()
 
 local db = ns.db
 -- (Over the looks: Enable Style, the unit frames' feature (Interface's frames
--- switch over Unit Frames' Show) and Quest Vision: all on, so only the looks'
+-- switch over Unit Frames' Show): all on, so only the looks'
 -- own switches decide.)
-db.styleGeneral, db.handleFrames, db.showInUnits, db.questVision = true, true, true, true
+db.styleGeneral, db.handleFrames, db.showInUnits = true, true, true
 local function Set(page, on)
 	local key = ns.PageSwitchKey(page)
 	assert(key, page .. ": no switch key")
@@ -82,18 +80,5 @@ Matrix.Run({
 		{ "u=on c=off", "lit, 1: -, 2: u" },
 		{ "u=off c=on", "greyed, 1: uc, 2: -" },
 		{ "u=off c=off", "greyed, 1: u, 2: -" },
-	},
-})
-local QUEST = { { "t", "Quest Talk Style" }, { "i", "Quest Item Style" } }
-Matrix.Run({
-	name = "style-tab-group-quest",
-	fixed = { client = client },
-	dims = { { "t", { "on", "off" } }, { "i", { "on", "off" } } },
-	cell = function(c) return Cell(QUEST, c) end,
-	pins = {
-		{ "t=on i=on", "lit, 1: -, 2: ti" },
-		{ "t=on i=off", "lit, 1: -, 2: t" },
-		{ "t=off i=on", "lit, 1: -, 2: i" },
-		{ "t=off i=off", "greyed, 1: t, 2: -" },
 	},
 })

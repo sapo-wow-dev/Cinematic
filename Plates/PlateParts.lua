@@ -2908,7 +2908,9 @@ function RefreshQuestIcon(plate)
 	if not icon then
 		return
 	end
-	-- (Its look by the unit: enemy, friendly, or the "in progress" mark. See QuestMobs.)
+	-- (Its look by the unit: enemy, friendly, or the "in progress" mark. See QuestMobs. Its size by the look and the
+	-- page's Size: the spot below goes by the icon's width.)
+	ns.SizeQuestMark(icon.texture, icon)
 	ns.SetQuestMark(icon.texture, unit)
 	if level > 0 then
 		-- (What shows of the plate for the slide from the middle: the name alone's
@@ -5723,7 +5725,7 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 	for _, part in ipairs(idle and kindParts.none or ns.PLATE_ICON_PARTS) do -- (Audit 2026-11-25)
 		local wanted = ns.PlateIconWanted(part, cinematic)
 		if wanted == nil then
-			if not ns.db.handlePlates or (part == "QuestIcon" and not ns.Setting("questVision")) then
+			if not ns.db.handlePlates or (part == "QuestIcon" and not ns.QuestIconRowOn()) then
 				wanted = false
 			elseif active then
 				wanted = ns.PlateRowWanted("Part" .. part)
@@ -5770,9 +5772,14 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 	local plates
 	local apart = ns.perfOld and ns.perfOld.questLooksApart
 	local now = GetTime()
+	-- (Marks starting or stopping to show (Quest Sense, Marks show only then): looked at at once, and one last
+	-- time as they stop, or the ones up stayed up. q3967, 2026-12-25.)
+	local marksUp = (levels.QuestIcon or 0) > 0 or ns.QuestMarkLevel() > 0 or next(markShare) ~= nil
+	local flipped = marksUp ~= (kindParts.marksUp or false)
+	kindParts.marksUp = marksUp
 	if iconsChanged then
 		RefreshPlateLooks()
-	elseif ((levels.QuestIcon or 0) > 0 or ns.QuestMarkLevel() > 0 or next(markShare)) and now >= questIconsAt then
+	elseif flipped or marksUp and now >= questIconsAt then
 		-- (Quest progress comes and goes without the row changing: looked at again now and then.)
 		questIconsAt = now + QUEST_ICONS_EVERY
 		if not apart then

@@ -1,15 +1,15 @@
 """Builds Tools/style-lab/out/personal-resources-one-page-mock.html (git-ignored: it holds the game's art): Personal
 Resources > Style as one page, the way Unit Frames' mock is. The window's CSS is names-one-page-mock.src.html's; the bars
 and combo points are cut from the game's own sheets, at the places Blizzard_PersonalResourceDisplay.xml gives them.
-python -I Tools/personal-resources-one-page-mock-build.py"""
-import base64, io, json, pathlib, re, struct
+python -I Tools/personal-resources-one-page-mock-build.py [another mock's name: fades-to-row-mock]"""
+import base64, io, json, pathlib, re, struct, sys
 from PIL import Image
 from fontTools import subset
 from fontTools.ttLib import TTFont
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 ART = pathlib.Path("C:/Program Files (x86)/World of Warcraft/_forever_/BlizzardInterfaceArt/Interface")
-NAME = "personal-resources-one-page-mock"
+NAME = sys.argv[1] if len(sys.argv) > 1 else "personal-resources-one-page-mock"
 
 
 def blp(name):

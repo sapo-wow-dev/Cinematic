@@ -109,7 +109,7 @@ if saved == "style" then
 		if main then main.showUnloaded = show end
 		return picked, #opened - before
 	end
-	for _, page in ipairs({ "Visions Style", "Quest Talk Style", "Quest Item Style", "Vitals Style",
+	for _, page in ipairs({ "Visions Style", "Vitals Style",
 		"Roll Style" }) do
 		local picked, n = Picked(page)
 		local hub = ns.PageHub(page)

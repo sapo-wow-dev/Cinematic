@@ -570,7 +570,7 @@ ns.PROFILE_MODULES = {
 				-- names over friendly NPCs were the game's white text. The user's OK.)
 				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateCastStyle", "bubblesStyle",
 				"irStyle", "minimapStyle", "combatTextStyle", "handleHealVision", "damageVision", "lowHealth", "questVision",
-				"questTalk", "rollWindow", "teleportVision", "deathScreen", "duelPlates", "emoteVision", "cards",
+				"rollWindow", "teleportVision", "deathScreen", "duelPlates", "emoteVision", "cards",
 				-- (Discovered and Zone too: on to start with since 2026-12-09.)
 				"cardDiscoverOn", "storyZoneCard",
 				"windGuide", "craftVision", "handleRangeHint", "handleQuality", "handleFishing", "handleHunter", "handleDruid",

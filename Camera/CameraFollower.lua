@@ -17,6 +17,12 @@
 --   What ends the count (the view stays where it is, and the next walk's swing of the game's brings it round,
 -- Camera.lua's Follow while moving): a real drag of yours, you steering with the mouse, a camera of ours taking the view,
 -- the tab going off. What doesn't: a click (shorter than ns.CAMERA_CLICK_SECS), starting or ending a walk.
+--   The angle can be lost: the game never says where the view points. A drag leaves it anywhere, and every glide would end
+-- at that same wrong angle. So with the view dragged, a turn on the spot leaves it where it is, and your next walk's swing
+-- brings it round (the user, 2026-12-25; the game's saved view does it standing still, but in under half a second and
+-- nothing slows it: too fast). A glide cut short because Follow Turns went off here (CineMode ended) is another matter:
+-- its angle is known, kept, and your next turn key glides it home at your Speed.
+-- Cost of that: a compare or two per mouse press and turn key; one more a frame while awake; no garbage but a log line.
 -- Cost: nothing at rest (its frame hidden: no OnUpdate). While a turn key is down or the view is off: one facing read, a few compares, the
 -- cameras' lock asked (as the old glide did) and one FlipCameraYaw (0.021 ms in game) a frame. No tables or strings made.
 local _, ns = ...
@@ -39,7 +45,10 @@ local LONG_AGO = -math.huge
 -- turn1 to turn3: when your last three turns began. resumeAt: the drift back after a fight is due then (0: none).
 -- held: a fight it may not run in has the count waiting.
 local f = { off = 0, v = 0, facing = nil, following = false, turnedAt = LONG_AGO, since = 0, awake = false, resumeAt = 0,
-	held = false, movedInFight = false, wasTurning = false, turn1 = LONG_AGO, turn2 = LONG_AGO, turn3 = LONG_AGO }
+	held = false, movedInFight = false, wasTurning = false, turn1 = LONG_AGO, turn2 = LONG_AGO, turn3 = LONG_AGO,
+	-- lost: why nobody knows the view's angle (nil: known). judgedAt: when that was last worked out. told: the log has it.
+	-- kept: the angle a glide was cut short at. stay: a turn on the spot with the angle lost, the view left where it is.
+	lost = nil, judgedAt = LONG_AGO, told = false, kept = nil, stay = false }
 local frame = CreateFrame("Frame") -- (shown only while awake: its loop is set once, below, and runs only then)
 frame:Hide()
 -- The game's own follow is off while the view is away from behind you, so the two don't pull against each other.
@@ -76,17 +85,27 @@ local function Sleep()
 	frame:Hide()
 end
 local function Clear()
-	f.off, f.v, f.following, f.resumeAt, f.held = 0, 0, false, 0, false
+	f.off, f.v, f.following, f.resumeAt, f.held, f.stay = 0, 0, false, 0, false, false
 	HoldStyle(false)
 end
--- The count given up with the view off behind you: nobody knows its angle from here on.
-local function Drop(why)
+-- The view's angle isn't known from here on, or it is again.
+local function Lose(why) f.lost, f.judgedAt, f.kept, f.told = why, GetTime(), nil, false end
+local function Known() f.lost, f.judgedAt, f.kept = nil, GetTime(), nil end
+ns.FollowTurnsKnown = Known -- (Camera.lua: a walk's swing brought it all the way round)
+-- The count given up with the view off behind you: nobody knows its angle from here on. keep: nothing but you turning moves
+-- the view meanwhile, and it goes along with that, so the angle is kept for your next turn key.
+local function Drop(why, keep)
 	if f.off ~= 0 then
 		ns.Log("state", ("follow turns let go %.0f deg off behind you: %s"):format(f.off, why))
 		ns.MoveFollowUnknown()
+		keep = keep and not f.lost and ns.LastCameraDrag() <= f.since
+		Lose(why)
+		if keep then f.kept = (f.off + 180) % 360 - 180 end
 	end
 	Clear()
 end
+-- A camera of ours has the view, or a walk's swing of your own follow style: a kept angle is no longer true.
+function ns.FollowTurnsForget() f.kept = nil end
 
 -- A camera of ours is moving the view (their lock). (Your own hold is asked apart: a click doesn't end this.)
 local function Taken()
@@ -178,7 +197,7 @@ local function Step(_, dt)
 			f.v, f.held = 0, f.off ~= 0
 			HoldStyle(false)
 		else
-			Drop("Follow Turns is off here")
+			Drop("Follow Turns is off here", true)
 		end
 		Sleep()
 		return
@@ -201,7 +220,10 @@ local function Step(_, dt)
 	local pressed = ns.IsMouseOnCamera()
 	local steering = pressed and IsMouselooking and IsMouselooking()
 	-- (Mouselook that turned you: the view is behind you now, however short the press, so the count is no longer true.)
-	if steering and f.off ~= 0 and turned ~= 0 and not key then Drop("you steered with the mouse") end
+	if steering and turned ~= 0 and not key then
+		if f.off ~= 0 then Drop("you steered with the mouse") end
+		if f.lost then Known() end
+	end
 	if ns.MoveFollowQuiet(now) or ns.orbit.finishing or ns.orbit.finishPending or Taken()
 		or pressed and (f.off == 0 or steering) then
 		f.v = 0
@@ -221,7 +243,14 @@ local function Step(_, dt)
 
 	-- Follow, or hold the view where it is?
 	local chase = ns.FollowTurnsChase()
-	if turning and chase <= 0 then
+	-- (The angle lost, a turn on the spot: the view stays where it is, your next walk's swing brings all of it round. Only
+	-- where that swing comes: Follow while moving on. Else, and in mid walk, the turn is glided back as ever.)
+	if f.lost and ns.MoveFollowSwung() then Known() end
+	f.stay = f.lost ~= nil and facing ~= nil and (turning or f.stay) and ns.MoveFollowKeepsReady()
+	if f.stay then
+		f.following = false
+		if not turning and f.v == 0 then Clear() Sleep() return end
+	elseif turning and chase <= 0 then
 		f.following = false
 	elseif not f.following then
 		if turning then
@@ -261,10 +290,62 @@ end)
 
 -- A turn key went down (Camera.lua's hook on the game's own key functions).
 function ns.FollowTurnsKey()
-	if not f.awake and Allowed() then Wake() end
+	if not Allowed() then return end
+	if f.off == 0 then
+		-- (A view moved by nothing the buttons below saw: your camera keys, the gamepad's stick. The slack: the same press
+		-- noted a frame later.)
+		if ns.MoveFollowSwung() then
+			Known()
+		elseif ns.LastCameraDrag() > f.judgedAt + 0.1 and not (IsMouselooking and IsMouselooking()) then
+			Lose("you moved the camera")
+		end
+		if f.kept and Facing() then
+			ns.Log("state", ("follow turns: taking up the %.0f deg a glide was cut short at"):format(f.kept))
+			f.off, f.since = f.kept, GetTime()
+			Known()
+			ns.MoveFollowKnown()
+		elseif f.lost then
+			ns.MoveFollowUnknown() -- (your next walk: the game's swing brings all of it round)
+			if not f.told then
+				f.told = true
+				ns.Log("state", "follow turns: the view's angle is lost, your next walk brings it round: " .. f.lost)
+			end
+		end
+	end
+	if not f.awake then Wake() end
 end
+
+-- Your mouse on the camera. The left button alone turns the view off you; the right one turns you to the view, so it is
+-- behind you again (your facing says it did). Neither counts for a click. left, right: when each went down.
+local mouse = { left = nil, right = nil, facing = nil }
+local function LeftAlone(now)
+	if mouse.left and not mouse.right and now - mouse.left >= ns.CAMERA_CLICK_SECS then Lose("you moved the camera") end
+end
+local function Hook(name, fn) if _G[name] then hooksecurefunc(name, fn) end end
+Hook("CameraOrSelectOrMoveStart", function()
+	LeftAlone(GetTime()) -- (still down for all we know: its let-go got lost)
+	mouse.left = GetTime()
+end)
+Hook("CameraOrSelectOrMoveStop", function()
+	LeftAlone(GetTime())
+	mouse.left = nil
+end)
+Hook("TurnOrActionStart", function()
+	LeftAlone(GetTime())
+	mouse.right, mouse.facing = GetTime(), Facing()
+end)
+Hook("TurnOrActionStop", function()
+	local now, facing = GetTime(), Facing()
+	if mouse.right then
+		local by = facing and mouse.facing and math.abs((facing - mouse.facing + 180) % 360 - 180) or 0
+		if by > 0.5 and f.off == 0 then Known() else f.judgedAt = math.max(f.judgedAt, now) end
+	end
+	mouse.right = nil
+	if mouse.left then mouse.left = now end -- (from here the left one has it alone)
+end)
+Hook("MouselookStop", function() if ns.MouseLookWanted and f.off == 0 then Known() end end) -- (Mouse Look, MouseLook.lua)
 -- The game's swing is about to bring the view round, all of it (Follow while moving, as you start walking).
-function ns.FollowTurnsHandOver() Clear() end
+function ns.FollowTurnsHandOver() f.kept = nil Clear() end
 -- A turn another follow of ours had to stop counting, with a fight's start: glided on from here, or kept for the fight's
 -- end where this may not run in it. Whether it was taken.
 function ns.FollowTurnsTake(off)
@@ -276,6 +357,8 @@ function ns.FollowTurnsTake(off)
 end
 -- Where the view is and how fast it moves (the tab's picture, ns.GetTurnOffset; tests, ns.GetTurnDebug).
 function ns.FollowTurnsState() return f.off, f.v, STYLE.active or false end
+-- Why the view's angle is lost (nil: known), and the angle kept from a glide cut short (tests).
+function ns.FollowTurnsLost() return f.lost, f.kept end
 
 -- After a fight, the view still off behind you: it glides back once Drift back's seconds are over, standing or walking.
 local function Resume()
@@ -306,6 +389,7 @@ frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function(_, event) -- (a compare or two each, at rest)
 	if event == "PLAYER_STARTED_MOVING" then
 		f.movedInFight = true
+		if f.kept and GetCVar("cameraSmoothStyle") ~= "0" then f.kept = nil end -- (the game's follow swings the view)
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		f.movedInFight = ns.playerMoving
 		ns.FollowTurnsAsk() -- (the row's rule may say otherwise in a fight: read again at the next frame)
@@ -331,6 +415,8 @@ frame:SetScript("OnEvent", function(_, event) -- (a compare or two each, at rest
 	else -- (a loading screen: counted afresh)
 		Clear()
 		Sleep()
+		Known() -- (the world loaded puts the view behind you: run q7f9e, side-on before a /reload, from behind after it;
+		-- another loading screen is taken alike, not checked)
 	end
 end)
 end) -- (ns.Module "cameras")

@@ -159,9 +159,30 @@ local function Run(ns, _, _, Flush)
 	end
 	-- (2026-12-16, 4dce64cc: the Raid tab carries its switch inside itself while picked; the heading's is hidden, so not twice.)
 	local carried = ns.TabCarriesSwitch("showInRaid")
-	-- (2026-12-18, the user, both: the heading shows it too, so raid == 1 is required, carried or not.)
-	Check(raid == 1 and party == 0,
-		("Raid's own switch by its heading (%d), also carried by its tab (%s), Party's not there too (%d)"):format(raid, tostring(carried), party))
+	-- (2026-12-18, both shown; 2026-12-25, the user: "toggles should just be in the tab": one place again.)
+	Check(raid == 0 and carried and party == 0,
+		("Raid's own switch by its heading (%d), carried by its tab (%s), Party's not there either (%d)"):format(raid, tostring(carried), party))
+	-- Unit Frames' sub-tabs the same, and the tab's switch flips its section
+	-- though the hidden one was last painted disabled (a switch above it off).
+	Open("HUD:units")
+	local inPage, unitsTab = 0, nil
+	for _, switch in ipairs(Switches(panel, {})) do if switch.key == "showInUnits" then inPage = inPage + 1 end end
+	for _, row in ipairs(ns.tabRows) do
+		for _, tab in ipairs(row.tabs or {}) do
+			if tab.switchKey == "showInUnits" and tab.switch and tab:IsVisible() then unitsTab = tab end
+		end
+	end
+	Check(inPage == 0 and unitsTab and unitsTab.switch:IsShown(), ("Unit frames: %d switches by its heading, its tab's shown"):format(inPage))
+	if unitsTab then
+		for _, switch in pairs(ns.pageSwitches) do
+			if switch.key == "showInUnits" and switch.header then switch.header:SetEnabled(false) end
+		end
+		local shown = ns.db.showInUnits ~= false
+		unitsTab.switch:GetScript("OnClick")(unitsTab.switch)
+		local flipped = (ns.db.showInUnits ~= false) ~= shown
+		unitsTab.switch:GetScript("OnClick")(unitsTab.switch)
+		Check(flipped and (ns.db.showInUnits ~= false) == shown, "Unit frames: its tab's switch flips it and back")
+	end
 	-- A favorite: the star by the name, the switch right of it.
 	bar = Open("Damage Vision")
 	ns.SetFavorite(ns.FavoriteHere(), true)

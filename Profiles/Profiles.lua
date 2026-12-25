@@ -319,7 +319,7 @@ local OFF_UNTIL_PICKED = {
 	"visualEffects", "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic",
 	"styleGeneral", "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle",
 	"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle",
-	"handleHealVision", "damageVision", "lowHealth", "questVision", "questTalk", "rollWindow", "teleportVision", "deathScreen",
+	"handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "teleportVision", "deathScreen",
 	"duelPlates", "emoteVision", "cards", "windGuide", "craftVision", "handleRangeHint",
 	"handleQuality", "handleFishing", "handleHunter", "handleDruid",
 	"cooldownManagerOn", "prdOn", "prdOnFights", -- (the game switches a profile turns on: ApplyProfileSwitches)

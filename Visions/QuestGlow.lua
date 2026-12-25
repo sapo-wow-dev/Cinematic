@@ -360,50 +360,49 @@ function ns.GameOwnsObjectPlate(unit)
 	return not CVARS.active and unit ~= nil and IsObject(unit)
 end
 
--- The glow: a soft gold light round the object (below its plate) and the
--- quest mark over it, drawn whatever the plate's own fade (CineMode fades it).
--- The light only for LIGHT_TIME seconds per object, then it fades out over
--- LIGHT_FADE (it hides a small object), the mark staying.
+-- The glow: a gold light round the object (below its plate), in one of three
+-- looks (questObjectLook, QuestMarks.lua's ns.NewQuestLight), drawn whatever
+-- the plate's own fade (CineMode fades it). Light and Ring stay while it's the
+-- one you'd use. Flare: only for LIGHT_TIME seconds per object, then it fades
+-- out over LIGHT_FADE (it hides a small object), a quest mark over it staying.
 local LIGHT_TIME, LIGHT_FADE = 2.5, 1
-ns.QUEST_GLOW_LIGHT_TIME, ns.QUEST_GLOW_LIGHT_FADE = LIGHT_TIME, LIGHT_FADE -- (the page's preview)
 local glow = CreateFrame("Frame")
 glow:Hide()
 glow:SetSize(110, 110)
 glow:SetIgnoreParentAlpha(true)
 do
-	local lightFrame = CreateFrame("Frame", nil, glow)
-	lightFrame:SetAllPoints()
-	glow.light = lightFrame
-	local light = lightFrame:CreateTexture(nil, "BACKGROUND")
-	light:SetAllPoints()
-	light:SetTexture("Interface\\Cooldown\\star4")
-	light:SetBlendMode("ADD")
-	light:SetVertexColor(1, 0.82, 0.2)
-	local mark = glow:CreateTexture(nil, "OVERLAY")
-	mark:SetSize(24, 24)
-	mark:SetPoint("BOTTOM", glow, "TOP", 0, -30)
-	ns.SetQuestMark(mark)
-	glow.mark = mark
-	local pulse = light:CreateAnimationGroup()
-	pulse:SetLooping("BOUNCE")
-	local fade = pulse:CreateAnimation("Alpha")
-	fade:SetFromAlpha(1)
-	fade:SetToAlpha(0.45)
-	fade:SetDuration(0.9)
-	fade:SetSmoothing("IN_OUT")
-	glow.pulse = pulse
+	-- (Its foot below the middle, where the object stands under its plate.)
+	glow.light = ns.NewQuestLight(glow)
+	glow.light:SetPoint("CENTER", glow, "CENTER", 0, -24)
+	local spot = CreateFrame("Frame", nil, glow)
+	spot:SetSize(24, 24)
+	spot:SetPoint("BOTTOM", glow, "TOP", 0, -30)
+	local mark = spot:CreateTexture(nil, "OVERLAY")
+	mark:SetAllPoints()
+	glow.mark, glow.markSpot = mark, spot
 end
 ns.SetOnUpdate(glow, function(self)
-	local left = LIGHT_TIME + LIGHT_FADE - (GetTime() - (self.litAt or 0))
-	local alpha = math.max(0, math.min(1, left / LIGHT_FADE))
-	if self.light:GetAlpha() ~= alpha then
-		self.light:SetAlpha(alpha)
+	local light, since = self.light, GetTime() - (self.litAt or 0)
+	-- (In over 0.3 s; Flare out again, and nothing drawn then.)
+	local alpha = math.min(1, since / 0.3)
+	if light.look == "flare" then alpha = math.min(1, (LIGHT_TIME + LIGHT_FADE - since) / LIGHT_FADE) end
+	alpha = math.max(0, alpha)
+	if light:GetAlpha() ~= alpha then
+		light:SetAlpha(alpha)
 	end
+	if alpha > 0 then light.Draw(since) end
 end)
 
 -- guid: the object's, so the light comes back only for another one (kept
 -- after the glow goes: back on the same object, no light again).
 local function GlowOn(plate, guid)
+	local look = ns.Setting("questObjectLook")
+	glow.light.Set(look)
+	glow.markSpot:SetShown(look == "flare")
+	if look == "flare" then
+		ns.SizeQuestMark(glow.mark, glow.markSpot, true)
+		ns.SetQuestMark(glow.mark)
+	end
 	if glow.guid ~= guid or (not guid and glow.plate ~= plate) then
 		glow.guid = guid
 		glow.litAt = GetTime()
@@ -417,7 +416,7 @@ local function GlowOn(plate, guid)
 		glow:SetPoint("CENTER", plate, "CENTER", 0, -40)
 		-- Retail gives objects' plates their name, where the mark would sit:
 		-- the mark goes just above it (the name itself hidden: see UpdateIcon).
-		local mark, name = glow.mark, plate.UnitFrame and plate.UnitFrame.name
+		local mark, name = glow.markSpot, plate.UnitFrame and plate.UnitFrame.name
 		mark:ClearAllPoints()
 		if not (ns.isRetail and type(name) == "table" and pcall(mark.SetPoint, mark, "BOTTOM", name, "TOP", 0, 2)) then
 			mark:ClearAllPoints()
@@ -426,14 +425,13 @@ local function GlowOn(plate, guid)
 	end
 	if not glow:IsShown() then
 		glow:Show()
-		glow.pulse:Play()
 	end
 end
 
 local function GlowOff()
 	if glow:IsShown() then
-		glow.pulse:Stop()
 		glow:Hide()
+		glow.goneAt = GetTime()
 	end
 	glow.plate = nil
 	glow:SetParent(nil)
@@ -442,6 +440,11 @@ end
 -- Whether an object glows now (Quest Vision's part of the minimap button's glow).
 function ns.QuestGlowShown()
 	return glow:IsShown() and true or false
+end
+
+-- The lit object's spot, or the one lit up to `seconds` ago (just picked up): where its burst goes.
+function ns.QuestGlowSpot(seconds)
+	if glow:IsShown() or glow.goneAt and GetTime() - glow.goneAt < seconds then return glow.light end
 end
 
 local function Wanted()
@@ -879,6 +882,7 @@ end, function()
 	end
 	return want
 end, CHECK_EVERY)
+function ns.WakeQuestGlow() ns.WakeFeatureLoop(ticker) end -- (Quest Sense: its loop asked again at once)
 -- At once: the game has just shown the icon on the new plate (its own
 -- handler runs first), and soft targeting can hop between several
 -- corpses a second, each hop a flash if left to the next frame.

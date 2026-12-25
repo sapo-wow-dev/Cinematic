@@ -473,6 +473,7 @@ ns.TestKit.Define({
 		-- old pages back except for nameplates". Each opens with its editor, a part picked.
 		-- Name Style left it 2026-11-30: its rows grid is back, the user's word.)
 		-- (Name Style's rows grid and its Look panels went with its one page, 2026-12-25: /cine debug namestylepage.)
+		-- (Raid Frame Style's went the same way, 2026-12-26: /cine debug raidstylepage.)
 		{ key = "model", title = "set, Undo, Redo, Reset", handsOff = true,
 			proven = "stylestudio runs q66f9, q3c49 (2026-11-25)", run = function(r)
 			local Studio = ns.Studio

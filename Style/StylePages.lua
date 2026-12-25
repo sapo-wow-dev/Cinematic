@@ -162,9 +162,10 @@ function ns.StyleOn(switchKey, db)
 	-- a Vision's or an Atmosphere effect's look by its own switch, under Enable
 	-- Visions or the Atmosphere hub's Enable then: Core.lua's KEPT_LOOKS. Fix cards
 	-- Tools/audits/2026-12-06-vision-looks-without-style.md, -atmosphere-looks-without-style.md.)
-	-- (The letterbox's, the weather's, Range and Damage Vision's always so, Style loaded or not: their looks are on their own
-	-- pages, not Style's, since 2026-12-26.)
+	-- (The letterbox's, the weather's, Range, Damage and Quest Vision's always so, Style loaded or not: their looks are on
+	-- their own pages, not Style's, since 2026-12-26.)
 	if switchKey == "letterboxStyle" or switchKey == "weatherStyle" or switchKey == "rangeHintStyle" or switchKey == "damageVisionLook"
+		or switchKey == "questTalkStyled" or switchKey == "questItemStyle"
 		or ns.LEFT_OUT_SWITCHES and ns.LEFT_OUT_SWITCHES.styleGeneral then
 		if not (switchKey and ns.KEPT_LOOKS and ns.KEPT_LOOKS[switchKey]) then return false end
 		return db and db[switchKey] and not ns.MasterOff(switchKey, db) and true or false
@@ -562,7 +563,7 @@ end
 -- Tools/audits/2026-12-06-vision-looks-without-style.md, -atmosphere-looks-without-style.md):
 -- a palette to one stays with Style left out. Page -> the part it's made with.
 local KEPT_LOOK_PAGES = { ["Visions Style"] = "visions", ["Vitals Style"] = "visions",
-	["Quest Talk Style"] = "visions", ["Quest Item Style"] = "visions", ["Roll Style"] = "visions" }
+	["Roll Style"] = "visions" }
 -- Whether page (a Style hub page's id) is made with Style left out: a kept look's, its part loaded.
 function ns.KeptLookPage(page)
 	local part = page and KEPT_LOOK_PAGES[page]
@@ -639,7 +640,7 @@ ns.STYLE_PAGES = {
 	["Nameplate Style"] = true, ["Nameplate Marks"] = true, ["Name Style"] = true,
 	["Bubble Style"] = true, ["Tooltip Style"] = true, ["Minimap Style"] = true,
 	["Visions Style"] = true, ["Vitals Style"] = true,
-	["Quest Talk Style"] = true, ["Quest Item Style"] = true, ["Roll Style"] = true,
+	["Roll Style"] = true,
 }
 -- Whether a look's page is made this session: Style loaded, or a look made with its
 -- own part (ns.KeptLookPage). Not one: no tab for it (it'd open nothing).
@@ -1545,21 +1546,6 @@ function ns.VisionsGeneralTabs(content, title, picked)
 	local panel = ns.PageTabs(content, {
 		{ L["General"], "Visions General", L["Every Vision at a glance; click a card to open it."] },
 		{ L["Style"], "Visions Style", L["The look every Vision shares."] },
-	}, picked)
-	title:ClearAllPoints()
-	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-	return panel
-end
-
--- Quest Vision's three tabs: Vision, Dialogue and Quest Item Button
--- (picked 1, 2 or 3). title: the page's, put under them.
-function ns.QuestTabs(content, title, picked)
-	local L = ns.L
-	local panel = ns.PageTabs(content, {
-		{ L["Vision"], "Quest Vision", L["Quest mob marks, the quest item button and where dialogue sits."] },
-		{ L["Dialogue"], "Quest Talk Style", L["How the dialogue looks, the \"Show the game's window\" link and " ..
-			"the number keys."] },
-		{ L["Quest Item Button"], "Quest Item Style", L["How the quest item button looks."] },
 	}, picked)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)

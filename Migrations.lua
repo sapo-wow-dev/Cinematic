@@ -9409,91 +9409,6 @@ STEPS[#STEPS + 1] = function()
 	ns.db.farNamesTwoThirdsV1 = true
 end
 
--- The Letterbox, Weather and Graphics Boost pages are one page each since 2026-12-26 (Atmosphere/VisualsPages.lua),
--- with no Style tabs: what each player sees stays as it was.
--- 1. The Style tab off, or Enable Style: they saw the plain look. Its settings go to the defaults, its switch on: from
---    then on the look is the page's. (Style left out: Enable Style already didn't count.)
--- 2. The Letterbox page on with its row's hidden switch off: no bars. The page off, the row's switch on. (Left as it
---    is with bars for new places, or Chat Cam's Ultra immersive: they need the page on.) Both written: the
---    defaults swapped (page on and row off before, Core.lua).
--- 3. A Graphics Boost tab off: its settings unticked. The tab's per profile, the settings the computer's: only
---    the live profile's counts.
--- Live settings, saved profiles, reset points, backups, deleted profiles' backups, older shared codes. Once.
--- Cost: once ever, a base per saved profile and reset point. (Tools/offline/effectpagesmatrix.lua.)
-local EFFECT_PAGES_OLD = { letterboxPage = true, letterbox = false }
-local LETTERBOX_LOOK = { "letterboxSizeBy", "letterboxAspect", "letterboxSize", "letterboxSizeBottom", "letterboxLinked",
-	"letterboxColor", "letterboxR", "letterboxG", "letterboxB", "letterboxAlpha", "letterboxEdge", "letterboxFeather",
-	"letterboxLine", "letterboxLineR", "letterboxLineG", "letterboxLineB", "letterboxMotion", "letterboxTime" }
-local WEATHER_LOOK = { "weatherBlendTime" }
-for _, kind in ipairs({ "Rain", "Snow", "Sandstorm" }) do
-	for _, part in ipairs({ "R", "G", "B" }) do WEATHER_LOOK[#WEATHER_LOOK + 1] = "weather" .. kind .. part end
-end
-function ns.EffectPagesForImport(store, base)
-	if type(store) ~= "table" then return end
-	local function Live(key)
-		local value = store[key]
-		if value == nil and base then value = base[key] end
-		if value == nil then value = EFFECT_PAGES_OLD[key] end
-		if value == nil then value = ns.DEFAULTS[key] end
-		return value
-	end
-	local styleOff = ns.ModuleLoaded("style") and Live("styleGeneral") == false
-	for switch, look in pairs({ letterboxStyle = LETTERBOX_LOOK, weatherStyle = WEATHER_LOOK }) do
-		if styleOff or Live(switch) == false then
-			for _, key in ipairs(look) do
-				if Live(key) ~= ns.DEFAULTS[key] then store[key] = ns.DEFAULTS[key] end
-			end
-			if Live(switch) == false then store[switch] = true end
-		end
-	end
-	local page, row = Live("letterboxPage"), Live("letterbox")
-	if page and not row and not Live("letterboxOnDiscover") and not Live("chatCamImmersive") then
-		page, row = false, true
-		store.letterboxKeyAlone = true -- (the letterbox key brought bars in with just the page on: still does)
-	end
-	store.letterboxPage, store.letterbox = page and true or false, row and true or false
-end
-local GRAPHICS_TAB = { ["Ground clutter"] = 1, ["Land and buildings"] = 1, ["Objects and creatures"] = 1, ["Shadows"] = 1,
-	["Sky and weather"] = 2, ["Water"] = 2, ["Effects"] = 3, ["HDR"] = 4, ["Camera and nameplates"] = 5 }
-function ns.EffectPagesForOld(db)
-	local Convert = ns.EffectPagesForImport
-	-- (The old defaults in place while it's worked out: a built-in's "every page off" passes over a page that's
-	-- off by default, so Blank Slate and Auto-Hide UI read as having had the Letterbox page on.)
-	local function Base(name)
-		local defaults, now = ns.DEFAULTS, {}
-		for key, value in pairs(EFFECT_PAGES_OLD) do now[key], defaults[key] = defaults[key], value end
-		local ok, base = pcall(ns.RawProfileBase, name)
-		for key, value in pairs(now) do defaults[key] = value end
-		return ok and type(base) == "table" and base or nil
-	end
-	Convert(db, Base(db.liveProfile or db.profile))
-	for _, setting in ipairs(ns.GRAPHICS_PLUS) do
-		if db["tabOn:Graphics+/tab:" .. (GRAPHICS_TAB[setting.group] or 0)] == false and db[setting.key] ~= nil then
-			db[setting.key .. "On"] = false
-		end
-	end
-	for tab = 1, 5 do db["tabOn:Graphics+/tab:" .. tab] = nil end
-	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
-		for name, copy in pairs(type(list) == "table" and list or {}) do
-			Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, Base(name))
-		end
-	end
-	local function Backups(list)
-		for _, backup in ipairs(type(list) == "table" and list or {}) do
-			if type(backup) == "table" then Convert(backup.settings) end
-		end
-	end
-	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
-	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
-		if type(entry) == "table" then Backups(entry.backups) end
-	end
-end
-STEPS[#STEPS + 1] = function()
-	if ns.db.effectPagesV1 then return end
-	if not ns.newInstall then ns.EffectPagesForOld(ns.db) end
-	ns.db.effectPagesV1 = true
-end
-
 -- Unit Frames' Style is one page since 2026-12-26 (Tools/unit-frames-one-page-plan.md): a unit frame's or a
 -- cast bar's own look is only what was changed on it, the rest goes by All frames' or All cast bars'. Before,
 -- it was a whole copy of Default's, filled in for everyone. So: with a look of its own (its gate on), what's
@@ -9647,6 +9562,91 @@ STEPS[#STEPS + 1] = function()
 	ns.db.ownLooksV1 = true
 end
 
+-- The Letterbox, Weather and Graphics Boost pages are one page each since 2026-12-26 (Atmosphere/VisualsPages.lua),
+-- with no Style tabs: what each player sees stays as it was.
+-- 1. The Style tab off, or Enable Style: they saw the plain look. Its settings go to the defaults, its switch on: from
+--    then on the look is the page's. (Style left out: Enable Style already didn't count.)
+-- 2. The Letterbox page on with its row's hidden switch off: no bars. The page off, the row's switch on. (Left as it
+--    is with bars for new places, or Chat Cam's Ultra immersive: they need the page on.) Both written: the
+--    defaults swapped (page on and row off before, Core.lua).
+-- 3. A Graphics Boost tab off: its settings unticked. The tab's per profile, the settings the computer's: only
+--    the live profile's counts.
+-- Live settings, saved profiles, reset points, backups, deleted profiles' backups, older shared codes. Once.
+-- Cost: once ever, a base per saved profile and reset point. (Tools/offline/effectpagesmatrix.lua.)
+local EFFECT_PAGES_OLD = { letterboxPage = true, letterbox = false }
+local LETTERBOX_LOOK = { "letterboxSizeBy", "letterboxAspect", "letterboxSize", "letterboxSizeBottom", "letterboxLinked",
+	"letterboxColor", "letterboxR", "letterboxG", "letterboxB", "letterboxAlpha", "letterboxEdge", "letterboxFeather",
+	"letterboxLine", "letterboxLineR", "letterboxLineG", "letterboxLineB", "letterboxMotion", "letterboxTime" }
+local WEATHER_LOOK = { "weatherBlendTime" }
+for _, kind in ipairs({ "Rain", "Snow", "Sandstorm" }) do
+	for _, part in ipairs({ "R", "G", "B" }) do WEATHER_LOOK[#WEATHER_LOOK + 1] = "weather" .. kind .. part end
+end
+function ns.EffectPagesForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Live(key)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = EFFECT_PAGES_OLD[key] end
+		if value == nil then value = ns.DEFAULTS[key] end
+		return value
+	end
+	local styleOff = ns.ModuleLoaded("style") and Live("styleGeneral") == false
+	for switch, look in pairs({ letterboxStyle = LETTERBOX_LOOK, weatherStyle = WEATHER_LOOK }) do
+		if styleOff or Live(switch) == false then
+			for _, key in ipairs(look) do
+				if Live(key) ~= ns.DEFAULTS[key] then store[key] = ns.DEFAULTS[key] end
+			end
+			if Live(switch) == false then store[switch] = true end
+		end
+	end
+	local page, row = Live("letterboxPage"), Live("letterbox")
+	if page and not row and not Live("letterboxOnDiscover") and not Live("chatCamImmersive") then
+		page, row = false, true
+		store.letterboxKeyAlone = true -- (the letterbox key brought bars in with just the page on: still does)
+	end
+	store.letterboxPage, store.letterbox = page and true or false, row and true or false
+end
+local GRAPHICS_TAB = { ["Ground clutter"] = 1, ["Land and buildings"] = 1, ["Objects and creatures"] = 1, ["Shadows"] = 1,
+	["Sky and weather"] = 2, ["Water"] = 2, ["Effects"] = 3, ["HDR"] = 4, ["Camera and nameplates"] = 5 }
+function ns.EffectPagesForOld(db)
+	local Convert = ns.EffectPagesForImport
+	-- (The old defaults in place while it's worked out: a built-in's "every page off" passes over a page that's
+	-- off by default, so Blank Slate and Auto-Hide UI read as having had the Letterbox page on.)
+	local function Base(name)
+		local defaults, now = ns.DEFAULTS, {}
+		for key, value in pairs(EFFECT_PAGES_OLD) do now[key], defaults[key] = defaults[key], value end
+		local ok, base = pcall(ns.RawProfileBase, name)
+		for key, value in pairs(now) do defaults[key] = value end
+		return ok and type(base) == "table" and base or nil
+	end
+	Convert(db, Base(db.liveProfile or db.profile))
+	for _, setting in ipairs(ns.GRAPHICS_PLUS) do
+		if db["tabOn:Graphics+/tab:" .. (GRAPHICS_TAB[setting.group] or 0)] == false and db[setting.key] ~= nil then
+			db[setting.key .. "On"] = false
+		end
+	end
+	for tab = 1, 5 do db["tabOn:Graphics+/tab:" .. tab] = nil end
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, Base(name))
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Convert(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.effectPagesV1 then return end
+	if not ns.newInstall then ns.EffectPagesForOld(ns.db) end
+	ns.db.effectPagesV1 = true
+end
+
 -- Personal Resources' Style dresses a WoW Forever druid's second mana bar too since 2026-12-26 (prdFormMana). With the
 -- page on already it stays the game's, as they had it, till they change something on the page (Style/PersonalPage.lua).
 -- The live settings, saved profiles, reset points, backups and older shared codes. Off: nothing written, there's no
@@ -9658,8 +9658,8 @@ function ns.PersonalFormForImport(store, base)
 	if on == nil then on = ns.DEFAULTS.prdStyle end
 	if on then store.prdFormMana = false end
 end
-function ns.PersonalFormForOld(db)
-	local Convert = ns.PersonalFormForImport
+function ns.PersonalFormForOld(db, convert)
+	local Convert = convert or ns.PersonalFormForImport
 	local function Base(name)
 		local ok, base = pcall(ns.RawProfileBase, name)
 		return ok and type(base) == "table" and base or nil
@@ -9688,6 +9688,23 @@ STEPS[#STEPS + 1] = function()
 		ns.PersonalFormForOld(ns.db)
 	end
 	ns.db.personalFormV1 = true
+end
+
+-- Personal Resources' mana bar and power bar each have a gradient and a direction of their own since 2026-12-25: the mana
+-- bar went by the power bar's, and both by the health bar's direction. Theirs start as what they went by, wherever that's
+-- said. Same places as the step above. Tools/offline/prdgradkeep.lua. Cost: once ever.
+local MANA_GRAD = { prdManaGradient = "prdPowerGradient", prdManaGradR = "prdPowerGradR", prdManaGradG = "prdPowerGradG",
+	prdManaGradB = "prdPowerGradB", prdManaGradDir = "prdGradDir", prdPowerGradDir = "prdGradDir" }
+function ns.PersonalGradForImport(store)
+	if type(store) ~= "table" then return end
+	for key, from in pairs(MANA_GRAD) do
+		if store[key] == nil then store[key] = store[from] end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.personalManaGradV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(ns.db, ns.PersonalGradForImport) end
+	ns.db.personalManaGradV1 = true
 end
 
 -- Combat Text's and Text on You's Style pages, one page each since 2026-12-25: their tabs' switches ("tabOn:...") and the
@@ -10097,6 +10114,91 @@ STEPS[#STEPS + 1] = function()
 		end
 	end
 	db.combatTextDamageV1 = true
+end
+
+-- Quest Vision is one page since 2026-12-25 (Visions/QuestPage.lua): it starts off, and turned on, all of it is on, its
+-- marks the Medal (the user). Who had it on sees what they saw: the diamond or the icons they picked, the rows they
+-- had off still off, no Quest Sense. Who had it off starts as a new player does, their own icons and looks kept: a row
+-- saved off then isn't a choice (past updates wrote it for everyone). Its two tabs' switches are gone: with the
+-- page on, one off, or Enable Style, writes that look as it showed. Live settings (before the new defaults fill in), saved profiles, reset
+-- points, backups, older shared codes. store: such settings; base: what a profile's unsaved ones come to.
+-- (Plain values, no Visions code read: right with Visions left out too.) Cost: once ever, a few reads a profile.
+-- Tools/offline/questpagematrix.lua.
+local QUEST_ROWS = { "questItemButton", "questObjectGlow", "questTalk", "targetQuestIcon" } -- (these started off before)
+local ICON_ROW_WHENS = { "plateAlways", "plateCombat", "plateCombatPvP", "plateCinematic", "plateGroup", "plateInInstances",
+	"plateInPvP", "plateInBGs", "plateInCities", "plateTargetEnemy", "plateTargetFriendly" }
+local QUEST_LOOK_OFF = {
+	questItemStyle = { questItemSize = 52, questItemShape = "square", questItemFrame = "game", questItemZoom = false,
+		questItemGlow = "none", questItemCooldown = "sweep", questItemNumbers = true, questItemKey = true, questItemFont = "game",
+		questItemOutline = 1, questItemOutlineR = 0, questItemOutlineG = 0, questItemOutlineB = 0, questItemShadow = "game",
+		questItemTextColor = "game" },
+	questTalkStyled = { questTalkStyle = "parchment", questTalkAlpha = 1, questTalkCardSame = true, questTalkPortrait = true,
+		questTalkScale = 1, questTalkLines = 7, questTalkFont = "game", questTalkTextSize = 1, questTalkNumberAlpha = 0.5,
+		questTalkOutline = 0, questTalkShadow = "game", questTalkTextColor = "game" },
+}
+function ns.QuestPageForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Now(key)
+		if store[key] ~= nil then return store[key] end
+		if base and base[key] ~= nil then return base[key] end
+		return ns.DEFAULTS[key]
+	end
+	-- (Style left out, only their own switch held them.)
+	-- (One on General, Enable Style off: left on it, it reads the same.)
+	local styleOff = ns.ModuleLoaded("style") and Now("styleGeneral") == false
+	for switch, look in pairs(QUEST_LOOK_OFF) do
+		local off = Now(switch) == false
+		if Now("questVision") == true and (styleOff or off) then
+			for key, value in pairs(look) do -- (only what differs is written)
+				local now = Now(key)
+				if now ~= value and (off or now ~= "general" and now ~= -1) then store[key] = value end
+			end
+		end
+		if store[switch] == false then store[switch] = true end
+	end
+	local own = Now("questMarkStyle") ~= ns.DEFAULTS.questMarkStyle or Now("questMarkStyleEnemy") ~= ns.DEFAULTS.questMarkStyleEnemy
+	if Now("questVision") ~= true then
+		for _, key in ipairs(QUEST_ROWS) do store[key] = nil end
+		store.questMobsMark = nil
+		if own then store.questMarkLook, store.questMarkFills, store.questMarkBurst = "own", false, false end
+		return
+	end
+	store.questMarkLook = own and "own" or "diamond"
+	-- (The plates' Quest Icon row showed with the mark off, and starts ticked: it's under the Marks switch now.)
+	local iconRow = false
+	for _, prefix in ipairs(ICON_ROW_WHENS) do iconRow = iconRow or Now(prefix .. "PartQuestIcon") == true end
+	if Now("questMobsMark") == false and (iconRow or Now("questMobsPlate") or Now("questMobsName") or store.targetQuestIcon) then
+		store.questMarkLook, store.questMobsMark = "none", true
+	end
+	for _, key in ipairs(QUEST_ROWS) do
+		if store[key] == nil then store[key] = false end
+	end
+	store.questMarkFills, store.questMarkBurst, store.questObjectLook, store.questSense = false, false, "flare", false
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.questPageV1 then return end
+	if not ns.newInstall then
+		local Convert = ns.QuestPageForImport
+		Convert(db)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for name, copy in pairs(type(list) == "table" and list or {}) do
+				local ok, base = pcall(ns.RawProfileBase, name)
+				Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy,
+					ok and type(base) == "table" and base or nil)
+			end
+		end
+		local function Backups(list)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then Convert(backup.settings) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.questPageV1 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

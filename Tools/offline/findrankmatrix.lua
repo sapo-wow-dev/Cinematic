@@ -91,8 +91,9 @@ local PINS = {
 	{ "query=cinemode", "CineMode [CineMode] (page)" },
 	{ "query=cine_mode", "CineMode [CineMode] (page)" },
 	{ "query=quest_tracker", "Quest Tracker [Quest tracker] (page)" },
-	{ "query=quest_talk", "Dialogue [Quest Talk Style] (page)" },
-	{ "query=dialogue", "Dialogue [Quest Talk Style] (page)" },
+	-- (Its page was called Quest Talk till 2026-12-25;)
+	{ "query=quest_talk", "Hide repeated talking heads [Quest Vision]" },
+	{ "query=dialogue", "Dialogue [Quest Vision]" },
 	{ "query=music", "Music [Audio]" },
 	{ "query=keybinds", "Keybinds [CineMode]" },
 	{ "query=keybind", "Keybinds [CineMode]" },

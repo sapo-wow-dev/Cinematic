@@ -23,9 +23,13 @@ DEFAULTS.prdHealthColor = "game"     -- the health bar: "game", "class" or "cust
 DEFAULTS.prdHealthR, DEFAULTS.prdHealthG, DEFAULTS.prdHealthB = 0.2, 0.8, 0.4
 DEFAULTS.prdGradient = "off"         -- the health bar's gradient: "off", "shade" (a darker one of its color) or "on" (prdGradR/G/B)
 DEFAULTS.prdGradR, DEFAULTS.prdGradG, DEFAULTS.prdGradB = 0.1, 0.1, 0.1
-DEFAULTS.prdPowerGradient = "off"    -- the power bars' (ours for mana too), as prdGradient (prdPowerGradR/G/B)
+DEFAULTS.prdGradDir = "right"        -- ...which way it goes: "right" (its color at the left), "left" or "down" (at the top)
+DEFAULTS.prdPowerGradient = "off"    -- the power bar's, as prdGradient (prdPowerGradR/G/B, prdPowerGradDir)
 DEFAULTS.prdPowerGradR, DEFAULTS.prdPowerGradG, DEFAULTS.prdPowerGradB = 0.05, 0.05, 0.2
-DEFAULTS.prdGradDir = "right"        -- ...which way both go: "right" (its color at the left), "left" or "down" (at the top)
+DEFAULTS.prdPowerGradDir = "right"
+DEFAULTS.prdManaGradient = "off"     -- the mana bar's own (ours on retail, a druid's second one on WoW Forever): the power bar's till 2026-12-25 (Migrations.lua's personalManaGradV1)
+DEFAULTS.prdManaGradR, DEFAULTS.prdManaGradG, DEFAULTS.prdManaGradB = 0.05, 0.05, 0.2
+DEFAULTS.prdManaGradDir = "right"
 DEFAULTS.prdHealthHeight = 1         -- the health bar's height, times the game's
 DEFAULTS.prdPowerHeight = 1          -- the power bar's, times the game's
 DEFAULTS.prdHealthWidth = 1          -- the health bar's width, times the game's, about its middle
@@ -68,6 +72,8 @@ local function LookChanged()
 	for _, key in ipairs({ "prdGradient", "prdPowerGradient" }) do
 		if look[key] == "on" or look[key] == "shade" then return true end
 	end
+	-- (The mana bar's: only where there is one.)
+	if (look.prdManaGradient == "on" or look.prdManaGradient == "shade") and (ns.db.prdMana or ns.PersonalFormMana()) then return true end
 	for _, key in ipairs(SCALES) do
 		if (tonumber(look[key]) or 1) ~= 1 then return true end
 		if look[key .. "Unit"] == "px" and (tonumber(look[key .. "Px"]) or 0) > 0 then return true end
@@ -576,9 +582,11 @@ local function Shade(bar, fade, color)
 		pcall(function() fill:SetVertexColor(bar:GetStatusBarColor()) end)
 	end
 end
-local function Fades(look)
-	if not (look and ns.UnitStyleFade) then return nil, nil end
-	return ns.UnitStyleFade(look, "prd", "prdGradDir"), ns.UnitStyleFade(look, "prdPower", "prdGradDir")
+-- (stem: "prd", the health bar's, "prdPower" or "prdMana".)
+local FADE_DIR = { prd = "prdGradDir", prdPower = "prdPowerGradDir", prdMana = "prdManaGradDir" }
+local function FadeOf(look, stem)
+	if not (look and ns.UnitStyleFade) then return nil end
+	return ns.UnitStyleFade(look, stem, FADE_DIR[stem])
 end
 
 -- The druid's second mana bar: its fill, color, height and border as the others', then its place, under
@@ -604,7 +612,7 @@ local function DressForm(look, LookNow)
 	if not look and not own[bar] then return end
 	local color = FormColor(look)
 	DressBar(bar, nil, look, "prdFormHeight", color)
-	Shade(bar, select(2, Fades(look)), color)
+	Shade(bar, FadeOf(look, "prdMana"), color)
 	PlaceForm(bar, look)
 	if formHooked or not look then return end
 	formHooked = true
@@ -623,7 +631,7 @@ local function DressForm(look, LookNow)
 			colored[self] = true
 			self:SetStatusBarColor(ours[1], ours[2], ours[3])
 		end
-		Shade(self, select(2, Fades(now)), ours)
+		Shade(self, FadeOf(now, "prdMana"), ours)
 		dressing = false
 	end)
 	if type(root.UpdateAdditionalBarAnchors) == "function" then
@@ -681,9 +689,8 @@ function Apply()
 	DressBar(health, holder, look, "prdHealthHeight", r and { r, g, b } or nil)
 	local pr, pg, pb = PowerColor(look)
 	DressBar(power, nil, look, "prdPowerHeight", pr and { pr, pg, pb } or nil)
-	local healthFade, powerFade = Fades(look)
-	Shade(health, healthFade, r and { r, g, b } or nil)
-	Shade(power, powerFade, pr and { pr, pg, pb } or nil)
+	Shade(health, FadeOf(look, "prd"), r and { r, g, b } or nil)
+	Shade(power, FadeOf(look, "prdPower"), pr and { pr, pg, pb } or nil)
 	-- (The game's mana fill is blue in its art: grey under our color, so it takes it.)
 	-- (Written only to grey it for our color, or to put that back: at the game's
 	-- look the game's fill is left be. 2026-12-03.)
@@ -700,7 +707,7 @@ function Apply()
 		CopyTrim(power, mana)
 		DressBar(mana, nil, look, "prdManaHeight")
 		ns.ColorPersonalMana(look)
-		Shade(mana, select(2, Fades(look)))
+		Shade(mana, FadeOf(look, "prdMana"))
 	end
 	DressForm(look, LiveLook)
 	local pieceScale = look and tonumber(look.prdPiecesScale) or 1
@@ -727,7 +734,7 @@ function Apply()
 			dressing = true
 			if cr then self:SetStatusBarColor(cr, cg, cb) end
 			-- (Its gradient again, from the color it has now.)
-			Shade(self, (Fades(now)), cr and { cr, cg, cb } or nil)
+			Shade(self, FadeOf(now, "prd"), cr and { cr, cg, cb } or nil)
 			dressing = false
 		end)
 	end
@@ -750,7 +757,7 @@ function Apply()
 				colored[self] = true
 				self:SetStatusBarColor(mr, mg, mb)
 			end
-			Shade(self, select(2, Fades(now)), mr and { mr, mg, mb } or nil)
+			Shade(self, FadeOf(now, "prdPower"), mr and { mr, mg, mb } or nil)
 			dressing = false
 		end)
 	end
@@ -923,8 +930,7 @@ function ns.MakePersonalPreview(parent, width)
 			mana:SetStatusBarColor(unpack(PREVIEW_POWER))
 		end
 		-- (Their gradients, else flat: the color on the fill itself clears one.)
-		local healthFade, powerFade = Fades(look)
-		for _, each in ipairs({ { health, healthFade }, { power, powerFade }, { mana, powerFade } }) do
+		for _, each in ipairs({ { health, FadeOf(look, "prd") }, { power, FadeOf(look, "prdPower") }, { mana, FadeOf(look, "prdMana") } }) do
 			local bar, fade = each[1], each[2]
 			local fill = bar:GetStatusBarTexture()
 			local cr, cg, cb = bar:GetStatusBarColor()
@@ -1076,9 +1082,10 @@ function ns.MakePersonalSample(parent)
 			local info = _G.PowerBarColor and _G.PowerBarColor[show.token]
 			color = type(info) == "table" and info.r and { info.r, info.g, info.b } or { 1, 1, 0 }
 		end
-		local healthFade, powerFade = Fades(look)
+		local manaFade = FadeOf(look, "prdMana")
 		local y, wide = 0, 0
 		local function Place(bar, on, sheet, key, w, h, width, art, c, fade, real, under)
+			bar.base = c -- (its color, for the page's gradient dots)
 			bar:SetShown(on and true or false)
 			if not on then return end
 			if not (sheet and ns.SetBarTexture(bar, sheet.prdTexture, bar == self.health)) then
@@ -1099,11 +1106,11 @@ function ns.MakePersonalSample(parent)
 			if sheet then DressSkin(bar.skin, sheet) else UndressSkin(bar.skin) end
 		end
 		Place(self.health, true, look, "prdHealthHeight", healthW, healthH, "prdHealthWidth", GameArt(realHealth),
-			hr and { hr, hg, hb } or { 0, 0.8, 0 }, healthFade, realHolder, 0)
+			hr and { hr, hg, hb } or { 0, 0.8, 0 }, FadeOf(look, "prd"), realHolder, 0)
 		Place(self.power, true, look, "prdPowerHeight", powerW, powerH, "prdPowerWidth", GameArt(realPower),
-			show.token == "MANA" and mana or color, powerFade, realPower, below)
+			show.token == "MANA" and mana or color, FadeOf(look, "prdPower"), realPower, below)
 		Place(self.form, show.form, formLook, "prdFormHeight", powerW, powerH, "prdFormWidth", BAR_ART,
-			formLook and mana or SECOND_BLUE, formLook and powerFade or nil, realPower, formLook and below or space)
+			formLook and mana or SECOND_BLUE, formLook and manaFade or nil, realPower, formLook and below or space)
 		pieces:SetShown(show.pieces and true or false)
 		if show.pieces then
 			local _, class = UnitClass("player")
@@ -1118,7 +1125,7 @@ function ns.MakePersonalSample(parent)
 		end
 		local manaArt = ns.PersonalManaArt and ns.PersonalManaArt() or BAR_ART
 		Place(self.mana, show.mana, look, "prdManaHeight", powerW, powerH, "prdManaWidth", manaArt,
-			mana or ns.PersonalManaArt and select(2, ns.PersonalManaArt(ns.StyleTexturePath(look.prdTexture) ~= nil)) or SECOND_BLUE, powerFade, realPower, gap or 2)
+			mana or ns.PersonalManaArt and select(2, ns.PersonalManaArt(ns.StyleTexturePath(look.prdTexture) ~= nil)) or SECOND_BLUE, manaFade, realPower, gap or 2)
 		if show.mana and mana and not ns.StyleTexturePath(look.prdTexture) then
 			local fill = self.mana:GetStatusBarTexture()
 			if fill and fill.SetDesaturated then fill:SetDesaturated(true) end

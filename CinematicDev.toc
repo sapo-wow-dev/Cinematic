@@ -160,7 +160,9 @@ QoL\IconBrowser.lua
 Visions\QuestMarkIcons.lua
 QoL\WheelsPage.lua
 Visions\QuestMobs.lua
+Visions\QuestMarks.lua
 Visions\QuestGlow.lua
+Visions\QuestSense.lua
 Style\StyleFonts.lua
 Visions\QuestItemButton.lua
 Plates\PlateSleep.lua
@@ -251,7 +253,6 @@ Visions\FlightLine.lua
 Visions\DockData.lua
 Visions\BoatRide.lua
 Visions\SleepingBag.lua
-Style\QuestTalkStyle.lua
 Style\BubbleStyle.lua
 Style\TooltipStyle.lua
 Style\ActionBarStyle.lua
@@ -304,12 +305,12 @@ Style\UnitPage.lua
 Style\RaidPage.lua
 Style\MinimapPage.lua
 Style\CooldownPage.lua
+Style\ActionBarPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
 Style\TextPageKit.lua
 Style\CombatTextMenu.lua
 Style\SelfTextMenu.lua
-Style\ActionBarPage.lua
 Plates\PlatePage.lua
 Plates\PlatePageMore.lua
 Style\Studio\Frames\Names.lua
@@ -327,6 +328,7 @@ Visions\CraftVision.lua
 Visions\DamageVision.lua
 Visions\DamageTypes.lua
 Visions\DamagePage.lua
+Visions\QuestPage.lua
 Visions\DamageReport.lua
 Atmosphere\Focus.lua
 Atmosphere\WeatherFX.lua
@@ -430,6 +432,8 @@ Dev\KitCheckTest.lua
 Dev\ScriptZoomFloorTest.lua
 Dev\OwnSyncTest.lua
 Dev\QuestMarkSpotTest.lua
+Dev\QuestMedalTest.lua
+Dev\QuestPageTest.lua
 Dev\GroupCardsTest.lua
 Dev\AzertyKeysTest.lua
 Dev\PadOpenTest.lua
@@ -544,6 +548,7 @@ Dev\ActionBarStylePageTest.lua
 Dev\CombatTextStylePageTest.lua
 Dev\VisualsPagesTest.lua
 Dev\EmotePageTest.lua
+Dev\DamageTypesTest.lua
 Dev\ShotRateTest.lua
 Dev\MenuBackingTest.lua
 Dev\NameReshowTest.lua
@@ -730,4 +735,3 @@ Dev\LayoutGroupsTest.lua
 
 Dev\RadialProbeTest.lua
 Dev\MenuWheelPadTest.lua
-Dev\DamageTypesTest.lua

@@ -62,7 +62,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		-- (Each view plain, then with every row there: gradients, a border of yours, pixels.)
 		for turn = 1, 2 do
 			if turn == 2 then
-				db.prdGradient, db.prdPowerGradient, db.prdBorder = "on", "on", "custom"
+				db.prdGradient, db.prdPowerGradient, db.prdManaGradient, db.prdBorder = "on", "on", "on", "custom"
 				for _, stem in ipairs({ "prdHealth", "prdPower", "prdMana", "prdForm" }) do db[stem .. "WidthUnit"], db[stem .. "WidthPx"] = "px", 240 end
 				before = Snap()
 			end
@@ -134,6 +134,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					local dot = P.KEYS[view] ~= nil
 					-- (Percent again after Pixels: the usual, so no dot.)
 					if row.still and P.Value(row.k) == "pct" then return Check(not frame.own:IsShown(), at .. ": the usual, no dot") end
+					if row.t == "col" and row.now() == "off" then return Check(not frame.own:IsShown(), at .. ": no gradient, the usual, no dot") end
 					Check(frame.own:IsShown() == dot, at .. ": its gold dot " .. (dot and "there" or "not there"))
 					if not dot then return end
 					frame.own:Click()
@@ -194,7 +195,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			if view ~= "home" then
 				Open(view)
 				Rows(view, view)
-				local turn = view == "bars" and { { "prdGradient", "on" }, { "prdPowerGradient", "on" } } or view == "border" and { { "prdBorder", "custom" } }
+				local GRAD = { health = "prd", power = "prdPower", mana = "prdMana", form = "prdMana" }
+				local turn = GRAD[view] and { { GRAD[view] .. "Gradient", "on" } } or view == "border" and { { "prdBorder", "custom" } }
 				if turn then
 					P.Write("test", turn)
 					Rows(view, view .. ", turned")
@@ -211,6 +213,48 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 						P.Draw()
 					end
 				end
+			end
+		end
+		-- Fades to: each bar its own; a direction only with one; none picked leaves nothing marked as changed.
+		local function RowOf(k) for _, frame in ipairs(Page().box.rows) do if frame.row.k == k then return frame end end end
+		local function Pick(k, value)
+			for _, b in ipairs(RowOf(k).control.dots or RowOf(k).control.buttons) do if b.value == value then b:Click() return end end
+			Check(false, k .. ": no dot for " .. tostring(value))
+		end
+		local STEM = { health = "prd", power = "prdPower", mana = "prdMana", form = "prdMana" }
+		for _, view in ipairs(P.PARTS) do
+			local stem = STEM[view]
+			if stem then
+				Open(view)
+				local word, way = stem .. "Gradient", stem .. "GradDir"
+				Check(RowOf(word):IsShown() and not RowOf(way):IsShown(), view .. ": Fades to there, no Direction without one")
+				Pick(word, "shade")
+				Check(db[word] == "shade" and RowOf(way):IsShown(), view .. ": Darker, and its Direction")
+				Pick(way, "down")
+				for _, other in ipairs({ "prd", "prdPower", "prdMana" }) do
+					if other ~= stem then
+						Check(P.Value(other .. "Gradient") == "off" and P.Value(other .. "GradDir") == "right", view .. ": " .. other .. "'s left alone")
+					end
+				end
+				-- (What each bar on the stage is drawn with.)
+				local real, drawn = ns.UnitStyleSetFade, {}
+				ns.UnitStyleSetFade = function(fill, r, g, b, fade) drawn[#drawn + 1] = fade or false return real(fill, r, g, b, fade) end
+				P.DrawStage()
+				ns.UnitStyleSetFade = real
+				local count = 0
+				for _, fade in ipairs(drawn) do if fade then count = count + 1 Check(fade.shade and fade.dir == "down", view .. ": drawn darker, downward") end end
+				Check(count == 1 or view == "mana" and count == 0 and not P.sample.mana:IsShown(), view .. ": one bar on the stage fades", count)
+				local home = Open("home")
+				local dot = home.parts[view].dots[1]
+				Check(dot and dot:IsShown() and home.parts[view].own:IsShown(), view .. ": home shows it")
+				Open(view)
+				Pick(word, "off")
+				Check(not RowOf(way):IsShown() and not RowOf(word).own:IsShown(), view .. ": none, no Direction")
+				home = Open("home")
+				Check(not home.parts[view].own:IsShown(), view .. ": none, nothing marked as changed")
+				for _ = 1, 3 do ns.Studio.Undo() end
+				P.Draw()
+				Check(P.Value(word) == "off" and P.Value(way) == "right", view .. ": undone")
 			end
 		end
 		-- Home: a dot on the changed ones alone, that clears them.
@@ -352,7 +396,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(GetCVar("nameplateShowSelf") == "0", "the game's display is off again")
 		local left = {}
 		for _, line in ipairs(Diff(before, Snap())) do
-			if not line:find("^personalStylePageTest") and not line:find("^testQueue") and not line:find("^slashUsage") then left[#left + 1] = line end
+			-- (unitFrameHangs: where the game's unit frames hang, noted as their page opens; no setting.)
+			if not line:find("^unitFrameHangs") and not line:find("^personalStylePageTest") and not line:find("^testQueue") and not line:find("^slashUsage") then left[#left + 1] = line end
 		end
 		Check(#left == 0, "it leaves your settings as they were", table.concat(left, " | "):sub(1, 500))
 	end

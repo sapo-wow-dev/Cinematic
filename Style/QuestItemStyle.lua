@@ -1,10 +1,5 @@
--- Quest Vision's Quest Item Button tab: how the big button for the nearest
--- quest's item looks (QuestItemButton.lua draws it, by ns.QuestItemLook):
--- size, shape, its frame, the icon zoomed in, a glow while it's ready, its
--- cooldown as the game's sweep or a draining fill with the seconds left, and
--- its numbers' font. A preview at the top: the button ready, and cooling down,
--- drawn by the same code as the real one. Turning it on: the Vision tab
--- (Options.lua).
+-- The quest item button's preview, drawn by the same code as the real one (QuestItemButton.lua, by ns.QuestItemLook):
+-- ready, and cooling down. Style Studio's. Its settings: Quest Vision's page (Visions/QuestPage.lua).
 
 local _, ns = ...
 local CreateFrame = ns.TimedFile("Style/QuestItemStyle.lua")
@@ -15,8 +10,7 @@ local SAMPLE_ICON = "Interface\\Icons\\INV_Misc_Bag_07"
 local SAMPLE_COOLDOWN = 8 -- seconds the cooling sample counts down, over and over
 
 -- The preview: the button ready, and cooling down (again and again), over
--- the Style pages' scene, with your item's icon if a quest has one (this
--- page's, and the General page's screen).
+-- the Style pages' scene, with your item's icon if a quest has one.
 function ns.MakeQuestItemPreview(parent, width)
 	local preview = CreateFrame("Frame", nil, parent)
 	preview:SetSize(width, 170)
@@ -81,94 +75,5 @@ function ns.MakeQuestItemPreview(parent, width)
 		end
 	end)
 	return preview
-end
-
-function ns.CreateQuestItemStylePanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Quest Item Button"])
-	ns.QuestTabs(content, title, 3)
-	local intro = kit.PageIntro(content, title,
-		L["How the big quest item button looks."])
-
-	local preview -- (below: drawn again as each setting changes)
-	local function Changed()
-		ns.RefreshQuestItemStyle()
-		if preview then preview:Refresh() end
-	end
-
-	local switch = kit.PageSwitch(content, "questItemStyle", L["Enable Page"],
-		L["When on, the button looks the way this page sets it. When off, it looks like the game's extra ability button."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
-	-- a step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local rows = ns.StyleRows(kit, content, stack, Changed, "questItemStyle")
-
-	preview = ns.MakeQuestItemPreview(content, 480)
-	stack:Add(preview, "label")
-	ns.StylePopout(preview, kit.Tooltip) -- (StylePages.lua)
-	kit.AddControl(preview)
-
-	stack:Header(content, L["Button"])
-	rows.Slider("questItemSize", L["Size"], 32, 80, 2, "%d", 1, L["The button's width and height."])
-	rows.Choices(L["Shape:"], "questItemShape", {
-		{ "square", L["Square"] },
-		{ "round", L["Round"] },
-	})
-	rows.Look(L["Look:"], L["Button"], {
-		border = { "questItemFrame", L["The frame around the button: the game's or one of ours."], label = L["Frame:"], opts = { game = true } },
-	})
-	rows.Check("questItemZoom", L["Zoom the icon in to cut its own border"],
-		L["Icons have their own dark border. Zooming in a little cuts it off."])
-
-	stack:Header(content, L["When it's ready"])
-	local function Glowing(db) return rows.On(db) and db.questItemGlow ~= "none" end
-	rows.Choices(L["Glow:"], "questItemGlow", {
-		{ "none", L["None"] },
-		{ "soft", L["Soft"], L["A soft halo round it."] },
-		{ "edge", L["An edge"], L["A ring of color round it."] },
-	})
-	rows.Swatch(rows.Choices(L["Color:"], "questItemGlowColor", {
-		{ "gold", L["Gold"] },
-		{ "custom", L["Custom"] },
-	}, Glowing), "questItemGlowColor", { "questItemGlowR", "questItemGlowG", "questItemGlowB" },
-		L["Pick the glow's color."])
-	stack:Note(content, L["Ready: it's up (you're near the quest's area) and not cooling down."], 460)
-
-	stack:Header(content, L["Cooldown"])
-	rows.Choices(L["Shown as:"], "questItemCooldown", {
-		{ "sweep", L["The game's sweep"] },
-		{ "fill", L["Dark fill, draining"], L["A dark fill over the icon, going down as the cooldown runs out."] },
-	})
-	rows.Check("questItemNumbers", L["Seconds left in the middle"],
-		L["The seconds left in the middle of the button while it cools down."])
-
-	stack:Header(content, L["Text"])
-	rows.Check("questItemKey", L["Its key binding in the corner"],
-		L["Shows the key you've bound to it in its top corner."])
-	rows.Look(L["Look:"], L["Text"], {
-		font = { "questItemFont", nil },
-		outline = { "questItemOutline", L["A black border around its numbers."],
-			names = { [0] = L["None"], L["Thin"], L["Thick"] } },
-		textSize = false, -- (sized to the button)
-		outlineColor = function(look)
-			look.Color(L["Outline color"], { "questItemOutlineR", "questItemOutlineG", "questItemOutlineB" },
-				L["Pick the outline's color."], function(db)
-					local value = look.Get("questItemOutline")
-					if value == -1 then value = ns.GeneralStyleValue("questItemOutline") end
-					return look.On(db) and (tonumber(value) or 0) > 0
-				end)
-		end,
-		shadow = { "questItemShadow" },
-		textColor = { "questItemTextColor", L["Its numbers in a color of your own."],
-			keys = { "questItemTextR", "questItemTextG", "questItemTextB" } },
-	})
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	end
-	ns.LazyPageBody(canvas, "Quest Item Style", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Quest Item Style", L["Quest Item Button"])
 end
 end) -- (ns.Module "visions")

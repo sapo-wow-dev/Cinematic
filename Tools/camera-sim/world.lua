@@ -554,6 +554,7 @@ return function(client, opts)
 			W.MoveCamera(secs)
 			if W.AfterLoading then W.AfterLoading() end
 		end
+		cam.yaw = 0 -- (behind you after a /reload, run q7f9e; another loading screen taken alike)
 		W.Fire("PLAYER_ENTERING_WORLD", false, false)
 		W.Fire("LOADING_SCREEN_DISABLED")
 	end

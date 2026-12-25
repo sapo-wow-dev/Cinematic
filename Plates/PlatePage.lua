@@ -399,6 +399,50 @@ local function Cast(base, label, state)
 	return row
 end
 local FADES = { "enemyPlayers", "friendlyPlayers", "hostileNpcs", "neutralNpcs", "friendlyNpcs" }
+-- What every kind's bar fades to, one setting a kind: they're set as one here (kinds set apart elsewhere: no dot lit).
+local function FadeRow()
+	local ids = {}
+	for _, kind in ipairs(FADES) do
+		for _, part in ipairs({ "", "R", "G", "B" }) do ids[#ids + 1] = "plateKindFade_" .. kind .. part end
+	end
+	local row = { t = "col", l = "Fades to", id = "plateKindFade_hostileNpcs", ids = ids, all = true }
+	local function Of(kind)
+		local key = "plateKindFade_" .. kind
+		local how = Now("all", key) or "none"
+		if how == "custom" then return { Now("all", key .. "R"), Now("all", key .. "G"), Now("all", key .. "B") } end
+		return how
+	end
+	function row.now()
+		local first = Of(FADES[1])
+		for i = 2, #FADES do
+			local each = Of(FADES[i])
+			local same = each == first
+			if type(each) == "table" and type(first) == "table" then
+				same = K.Same(each[1], first[1]) and K.Same(each[2], first[2]) and K.Same(each[3], first[3])
+			end
+			if not same then return nil end
+		end
+		return first
+	end
+	function row.writes(value)
+		local list = {}
+		for _, kind in ipairs(FADES) do
+			local key = "plateKindFade_" .. kind
+			if type(value) == "table" then
+				list[#list + 1] = { At("all", key), "custom" }
+				for i, part in ipairs({ "R", "G", "B" }) do list[#list + 1] = { At("all", key .. part), value[i] } end
+			else
+				list[#list + 1] = { At("all", key), value }
+			end
+		end
+		return list
+	end
+	return K.Fades(row, function()
+		local key = "plateKindColor_hostileNpcs"
+		if Now("all", key) == "custom" then return { Now("all", key .. "R"), Now("all", key .. "G"), Now("all", key .. "B") } end
+		return ns.PLATE_GAME_KIND and ns.PLATE_GAME_KIND.hostileNpcs or { 0.85, 0.12, 0.1 }
+	end, true)
+end
 local LEFT_RIGHT = { quickIsSide = true }
 local function OptionsOf(frameId, key)
 	return function()
@@ -430,18 +474,7 @@ local ROWS = {
 		Kind("hostileNpcs", "Enemies"), Kind("neutralNpcs", "Neutral"), Kind("friendlyNpcs", "Friendly NPCs"),
 		Kind("enemyPlayers", "Enemy players", { lead = { "game", "class" } }),
 		Kind("friendlyPlayers", "Friendly players", { lead = { "game", "class" } }),
-		Seg("plateKindFade_hostileNpcs", "Fade", function() return { { "none", L["None"] }, { "darker", L["Darker"] },
-			{ "lighter", L["Lighter"] } } end, { all = true,
-			now = function()
-				local first = Now("all", "plateKindFade_" .. FADES[1])
-				for i = 2, #FADES do if Now("all", "plateKindFade_" .. FADES[i]) ~= first then return nil end end
-				return first
-			end,
-			writes = function(value)
-				local list = {}
-				for i, kind in ipairs(FADES) do list[i] = { At("all", "plateKindFade_" .. kind), value } end
-				return list
-			end }) } },
+		FadeRow() } },
 	name = { {
 		Slide("look:LookTextSize", "Size", 50, 200, 5), Quick("nameIn", "In the bar"),
 		Sw("plateNameColor", "Bar's color", { yes = "same", no = "game" }) }, {
@@ -1099,6 +1132,7 @@ local function Stand(view, group, row)
 	f.searchAlways = true
 	f.searchLabel = row and L[group] .. " > " .. L[row.l] or L[group]
 	local field = row and row.id and At("all", row.id)
+	f.searchTip = row and row.searchTip
 	f.settingKey = row and row.key or field and field.saved or nil
 	function f.openSection()
 		if P.under:IsVisible() then Go(CopyTable(view)) else P.next = CopyTable(view) end

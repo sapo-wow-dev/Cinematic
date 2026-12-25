@@ -1132,6 +1132,101 @@ local function LiveDragWalk(r, where)
 	return tostring(seen)
 end
 
+-- The angle lost (2026-12-25, a screenshot: "no matter how i turn the camera it always points my character left"). A view you
+-- dragged: a turn on the spot leaves it where it is, the next walk brings it round. A glide cut short: its angle is kept,
+-- the next turn key glides it home. The shots and the user say where the view is: the game tells no addon.
+local function LostOn(r)
+	r:Set("outsideCineCameras", true)
+	r:Set("followMoveOn", true)
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true) r:Set("followAnyWait", 0)
+	ns.FollowTurnsAsk()
+	r:Sleep(1.5)
+	if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
+	return true
+end
+-- Every change of the follower's state from here on. (Dev only: strings made as it changes.)
+local function LostWatch()
+	local w = { lines = {}, t0 = GetTime(), peak = 0 }
+	local frame, last = CreateFrame("Frame"), nil
+	frame:SetScript("OnUpdate", function()
+		local why, kept = ns.FollowTurnsLost()
+		local off, v = ns.FollowTurnsState()
+		local held, left, right = ns.IsMouseOnCamera() and true or false, ns.TurnKeysDown()
+		if held then w.heldAt = w.heldAt or GetTime()
+		elseif w.heldAt then
+			if GetTime() - w.heldAt >= 0.4 then w.dragged = true end
+			w.heldAt = nil
+		end
+		if left or right then w.key = true elseif w.key then w.tapped = true end
+		if ns.playerMoving then w.walkAt = w.walkAt or GetTime() else w.walkAt = nil end
+		w.peak = math.max(w.peak, math.abs(v))
+		local line = ("lost %s | kept %s | off %s | key %s | mouse %s | moving %s | style %s"):format(tostring(why),
+			kept and ("%.0f"):format(kept) or "no", math.abs(off) > 0.5 and "yes" or "0", tostring(left or right or false),
+			tostring(held), tostring(ns.playerMoving and true or false), tostring(GetCVar("cameraSmoothStyle")))
+		if line ~= last and #w.lines < 200 then last = line w.lines[#w.lines + 1] = ("%.2f %s"):format(GetTime() - w.t0, line) end
+	end)
+	function w.Stop(label)
+		frame:SetScript("OnUpdate", nil)
+		for _, line in ipairs(w.lines) do w.r:Log(label .. " " .. line) end
+	end
+	return w
+end
+local LOST_ANSWERS = { "Yes", "Behind, but it looked bad", "Not behind" }
+local function LostWalk(r)
+	if not LostOn(r) then return end
+	local turn, w = KeyOf("TURNLEFT", "A"), LostWatch()
+	w.r = r
+	r:WaitFor("Stand still. Drag the view to your character's side with the left mouse button, and let go.",
+		{ check = function() return w.dragged and "dragged" or nil end })
+	r:Shot("drag: dragged", { before = 0.1 })
+	w.key, w.tapped = false, false
+	r:WaitFor(("Now tap %s once. No mouse."):format(turn), { check = function() return w.tapped and "tapped" or nil end })
+	r:Sleep(1.5)
+	r:Shot("drag: after the turn key, the view where you left it", { before = 0.1 })
+	r:Verdict(ns.FollowTurnsLost() ~= nil and math.abs(ns.FollowTurnsState()) < 0.1, "the view waits for your walk")
+	w.walkAt = nil
+	r:WaitFor("Walk straight ahead and keep walking. No mouse.",
+		{ check = function() return w.walkAt and GetTime() - w.walkAt >= 1 and "walking" or nil end })
+	r:Shot("drag: 1 s into the walk", { before = 0.05 })
+	r:WaitFor("Keep walking.", { check = function() return w.walkAt and GetTime() - w.walkAt >= 4 and "walked" or nil end })
+	r:Shot("drag: 4 s into the walk", { before = 0.05 })
+	w.Stop("drag")
+	local _, seen = r:WaitFor("As you set off, did the camera come round behind your character, slowly enough?",
+		{ check = function() end, buttons = LOST_ANSWERS })
+	r:Verdict(seen == "Yes", "drag: you saw it come round behind you (" .. tostring(seen) .. ")")
+end
+-- (Follow Turns' tab off in mid glide stands in for CineMode ending: the same way out in the follower, "off here".)
+local function LostCut(r)
+	if not LostOn(r) then return end
+	local turn, w = KeyOf("TURNLEFT", "A"), LostWatch()
+	w.r = r
+	r:WaitFor(("Stand still, no mouse. HOLD %s for half a second, and let go."):format(turn),
+		{ check = function() return w.tapped and "turned" or nil end })
+	local off = ns.FollowTurnsState()
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, false)
+	ns.FollowTurnsAsk()
+	r:Sleep(1)
+	local _, kept = ns.FollowTurnsLost()
+	r:Verdict(kept ~= nil and math.abs(kept) > 15, ("the glide was cut short and its angle kept (off %.0f, kept %s)"):format(off, tostring(kept)))
+	r:Shot("cut: stopped partway", { before = 0.1 })
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, true)
+	ns.FollowTurnsAsk()
+	r:Sleep(0.5)
+	w.key, w.tapped, w.peak = false, false, 0
+	r:WaitFor(("Now tap %s once."):format(turn), { check = function() return w.tapped and "tapped" or nil end })
+	for _ = 1, 16 do
+		r:Sleep(0.5)
+		if math.abs(ns.FollowTurnsState()) < 0.1 then break end
+	end
+	r:Shot("cut: after the turn key", { before = 0.1 })
+	w.Stop("cut")
+	local why, left = ns.FollowTurnsLost()
+	r:Verdict(why == nil and left == nil and math.abs(ns.FollowTurnsState()) < 0.1, ("the kept angle was glided home (fastest %.0f deg/s)"):format(w.peak))
+	local _, seen = r:WaitFor("After that last tap, did the camera glide back behind your character, slowly enough?",
+		{ check = function() end, buttons = LOST_ANSWERS })
+	r:Verdict(seen == "Yes", "cut: you saw it glide home behind you (" .. tostring(seen) .. ")")
+end
+
 ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
@@ -1304,6 +1399,8 @@ ns.TestKit.Define({
 			end
 			SetCVar("cameraSmoothStyle", was)
 		end },
+		{ key = "lostWalk", title = "A dragged view: stays through a turn key, comes round as you walk", run = LostWalk },
+		{ key = "lostCut", title = "A glide cut short: the next turn key finishes it", run = LostCut },
 		{ key = "picture", title = "The tab's picture: its two turns, the lit key, your own turn",
 			proven = "followturns qcb89: left, right, rest; a real key lit its key with Settings open; drawn as the mock", run = function(r)
 			r:Set("outsideCineCameras", true)

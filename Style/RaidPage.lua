@@ -8,7 +8,7 @@ ns.Module("style", function()
 local Page = ns.LookPage
 if not (Page and ns.MakeRaidFrameSample) then return end
 local L = ns.L
-local With, Sel, Seg, Nav, Percent, DotOf, NameIn = Page.With, Page.Sel, Page.Seg, Page.Nav, Page.Percent, Page.DotOf, Page.NameIn
+local Sel, Seg, Nav, Percent, DotOf, NameIn = Page.Sel, Page.Seg, Page.Nav, Page.Percent, Page.DotOf, Page.NameIn
 
 local BARS = { "rfTexture", "rfHealthColor", "rfHealthR", "rfHealthMidR", "rfHealthLowR", "rfGradient", "rfGradR", "rfGradDir" }
 local NAME = { "rfNameSize", "rfNameColor", "rfFont", "rfOutline", "rfShadow" }
@@ -117,9 +117,7 @@ ns.raidPage = Page.Make({
 				Nav("byHealth", "By health", { "rfHealthR", "rfHealthMidR", "rfHealthLowR" }, function(p, r)
 					return DotOf(p.Color(r, "rfHealth")) .. " " .. DotOf(p.Color(r, "rfHealthMid")) .. " " .. DotOf(p.Color(r, "rfHealthLow"))
 				end, { has = Is(P, "rfHealthColor", "health") }),
-				With(Sel("rfGradient", "Gradient", Page.FADES), { t = "seg" }), P.Col("rfGrad", "Fades to", nil, nil, { has = Is(P, "rfGradient", "on") }),
-				Seg("rfGradDir", "Direction", { { "right", "Left to right" }, { "left", "Right to left" }, { "down", "Top to bottom" } },
-					{ has = function(row) return P.Value(row.r, "rfGradient") ~= "off" end }) }
+				P.Fades("rfGrad", "Fades to", "rfGradient", P.HealthBase("rfHealth", HealthLead), { "rfGradDir" }), P.Way("rfGradDir", "rfGradient") }
 		end,
 		byHealth = function(P)
 			return { P.Col("rfHealth", "At full"), P.Col("rfHealthMid", "At half"), P.Col("rfHealthLow", "Empty") }

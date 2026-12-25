@@ -116,6 +116,7 @@ local function SetBindingNames()
 	BINDING_HEADER_CINEMATIC_VISIONS = L["Visions"]
 	BINDING_HEADER_CINEMATIC_WHEELS = L["Wheels"]
 	BINDING_HEADER_CINEMATIC_QUESTCHAT = L["Quests and chat"]
+	BINDING_NAME_CINEMATIC_QUESTSENSE = L["Quest Sense"]
 	BINDING_NAME_CINEMATIC_TOGGLE = L["Toggle CineMode"]
 	BINDING_NAME_CINEMATIC_HIDEUI = L["Hide the UI (keep the look)"]
 	BINDING_NAME_CINEMATIC_SCREENSHOT = L["Take a CineShot"]
@@ -1673,14 +1674,20 @@ DEFAULTS.questVision = false -- (off in every profile) the Quest Vision page's s
 -- the Nameplates page's rows say.
 DEFAULTS.questMobsPlate = false
 DEFAULTS.questMobsName = false
-DEFAULTS.questMobsMark = true
--- The quest mark's icon on friendly NPCs, and on enemies: one of QUEST_MARK_ICONS (see QuestMobs' PaintMark) (the ! where a client lacks it).
+DEFAULTS.questMobsMark = true -- (the Marks row's switch, over the two above, targetQuestIcon and the burst)
+-- How the mark looks (Visions/QuestMarks.lua's ns.QUEST_LOOKS): "medal", "bang", "beacon", "icon", "diamond", "own" (the
+-- two icons below) or "none" (who had the mark off with one of the others on: Migrations.lua).
+DEFAULTS.questMarkLook = "medal"
+DEFAULTS.questMarkFills = true -- the medal's rim fills as you progress
+DEFAULTS.questMarkBurst = true -- a burst of light as an objective is done
+DEFAULTS.questMarkSize = 1
+-- Your own: the quest mark's icon on friendly NPCs, and on enemies: one of QUEST_MARK_ICONS (see QuestMobs' PaintMark) (the ! where a client lacks it).
 -- The track cursor where the client has it (retail, Forever), else the small gold ! (Classic Era).
 local questMarkDefault = (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("crosshair_track_48"))
 	and "crosshair_track_48" or "smallquestbang"
 DEFAULTS.questMarkStyle = questMarkDefault
 DEFAULTS.questMarkStyleEnemy = questMarkDefault
-DEFAULTS.targetQuestIcon = false -- a quest icon on the target frame while your target is one of them (see QuestMobs)
+DEFAULTS.targetQuestIcon = true -- a quest icon on the target frame while your target is one of them (see QuestMobs)
 -- Questie's own quest icons on nameplates and the target frame: "ours" (where
 -- Cinematic's quest mark shows, Questie's is hidden), "questie" (ours stays
 -- off a unit Questie marks) or "both". (Was questMarkFade: unticked = both.)
@@ -1693,13 +1700,20 @@ DEFAULTS.questieMoveIcons = true
 -- the plate (Addons > General; PlateParts' ns.EQoLMark).
 DEFAULTS.eqolMoveIcons = true
 -- The nearest tracked quest's item to use on a big button at the extra ability button's spot (see QuestItemButton)
-DEFAULTS.questItemButton = false -- (off by default since 2026-11-09)
+-- (Quest Vision's rows, these and the mark's, are all on under its page's switch, off: the user, 2026-12-25.)
+DEFAULTS.questItemButton = true
 DEFAULTS.questItemFade = true -- it stays away while another addon has a button for the item (ns.QuestieItemButton)
-DEFAULTS.questObjectGlow = false -- the quest object soft targeting picks glows (see QuestGlow; changes interact settings)
+DEFAULTS.questObjectGlow = true -- the quest object soft targeting picks glows (see QuestGlow; changes interact settings)
+DEFAULTS.questObjectLook = "light" -- how: "light", "ring" or "flare" (Visions/QuestMarks.lua)
+-- Quest Sense (Visions/QuestSense.lua): its key lights your quest mobs and the quest object for a while, the world dimmed.
+DEFAULTS.questSense = true
+DEFAULTS.questSenseTime = 6 -- seconds
+DEFAULTS.questSenseDim = 0.4 -- how dark (0 to 0.6)
+DEFAULTS.questSenseOnly = false -- the marks show only then
 DEFAULTS.hideObjectIcons = false -- the game's icon over objects held off while the glow isn't (QuestGlow)
 -- Talking to an NPC: their words in a bubble over them, the replies in a list,
 -- instead of the game's gossip and quest windows (see QuestTalk).
-DEFAULTS.questTalk = false
+DEFAULTS.questTalk = true
 -- The game's talking head closes at once on a line you've seen before (dailies,
 -- world quests), seen by this character (see TalkingHeads)
 DEFAULTS.talkingHeadRepeats = true
@@ -2185,7 +2199,8 @@ for page, keys in pairs({
 		"deathScreen", "teleportVision", "emoteVision", "cards", "windGuide", "craftVision",
 		"handleRangeHint", -- (Range Vision, 2026-12-02: Visions/RangeHint.lua)
 		"rangeHintStyle", -- (its looks: on its own page, not Style's, since 2026-12-25. ns.StyleOn.)
-		"damageVisionLook" }, -- (Damage Vision's look: on its own page, not Style's, since 2026-12-26. ns.StyleOn.)
+		"damageVisionLook", -- (Damage Vision's too, since 2026-12-26)
+		"questTalkStyled", "questItemStyle" }, -- (Quest Vision's: no switch of their own any more, Migrations.lua's questPageV1)
 	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic", -- (the Atmosphere hub's pages' switches)
 		-- (These two looks: on their effect's own page, not Style's, since 2026-12-26. ns.StyleOn.)
 		"letterboxStyle", "weatherStyle" },
@@ -2196,7 +2211,7 @@ for page, keys in pairs({
 		"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle", "cdmStyle",
 		-- (Audit 2026-11-25: the Visions' and Atmosphere's Style pages too, and
 		-- Text on You: off with Enable Style, as ns.StyleOn already read them.)
-		"selfTextStyle", "lowHealthStyle", "questTalkStyled", "questItemStyle", "rollStyle",
+		"selfTextStyle", "lowHealthStyle", "rollStyle",
 		"emoteStyle", "tintStyle",
 		-- (And the Overrides tab and Visions Style: their masters were set in
 		-- Style's part, so lost with it left out. Audit 2026-11-25.)
@@ -2547,20 +2562,31 @@ end
 -- version of it is on: ns.FeatureYieldedTo).
 function ns.QuestVisionSetting(key)
 	if ns.FeatureYieldedTo and ns.FeatureYieldedTo(key) then return false end
+	-- (Quest Sense lights the object too, its own row on or not: QuestSense.lua.)
+	if ns.questSensing and key == "questObjectGlow" then return true end
 	return ns.Setting("questVision") and ns.Setting(key) or false
 end
 
--- Whether Quest Vision shows that of quest mobs now ("plate", "name" or
--- "mark"), or with none given, any of them.
-local QUEST_MOBS_SHOW = { plate = "questMobsPlate", name = "questMobsName", mark = "questMobsMark" }
+-- Whether Quest Vision shows that of quest mobs now ("plate", "name", "mark",
+-- "target" or "burst"), or with none given, any of the first three. All under the Marks row's
+-- switch (questMobsMark); held to Quest Sense by Marks show only then. While that
+-- lights them the mark shows, Marks on or not. (Asked per plate: a few table reads, no garbage.)
+local QUEST_MOBS_SHOW = { plate = "questMobsPlate", name = "questMobsName", target = "targetQuestIcon", burst = "questMarkBurst" }
 function ns.QuestMobsShow(what)
-	if what then
-		return ns.QuestVisionSetting(QUEST_MOBS_SHOW[what]) and true or false
-	end
-	for _, key in pairs(QUEST_MOBS_SHOW) do
-		if ns.QuestVisionSetting(key) then return true end
-	end
-	return false
+	local sensing = ns.questSensing
+	if sensing and (what == nil or what == "mark") then return true end
+	if not ns.QuestVisionSetting("questMobsMark") then return false end
+	if not sensing and what ~= "burst" and ns.Setting("questSenseOnly") and ns.Setting("questSense") then return false end
+	local mark = ns.Setting("questMarkLook") ~= "none"
+	if what == "mark" then return mark end
+	if what then return ns.QuestVisionSetting(QUEST_MOBS_SHOW[what]) and true or false end
+	return mark or ns.QuestVisionSetting("questMobsPlate") or ns.QuestVisionSetting("questMobsName") or false
+end
+-- Whether the plates' own Quest Icon row may show (it starts ticked): under the Marks row's switch, and held to
+-- Quest Sense as the marks are. (It kept them up with either: q3967, 2026-12-25. Once a plates' pass, no garbage.)
+function ns.QuestIconRowOn()
+	if not (ns.Setting("questVision") and ns.Setting("questMobsMark")) then return false end
+	return ns.questSensing or not (ns.Setting("questSenseOnly") and ns.Setting("questSense")) or false
 end
 DEFAULTS.unitPartsFocusSame = true
 DEFAULTS.unitPartsToTSame = true

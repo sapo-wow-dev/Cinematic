@@ -66,12 +66,15 @@ local function Listen(on)
 	end
 	if on then
 		if listen.Forget then listen.Forget() end
+		if listen.Baseline then listen.Baseline() end -- (the burst's: what's done already)
 		if ns.ForgetQuestLogItems then ns.ForgetQuestLogItems() end
 	end
 end
 ns.Listen("SETTINGS_CHANGED", function()
 	if listen.Busy and listen.Busy() then return end
 	Listen(false)
+	-- (The burst needs the log with no mob in sight too: a crate opened, an item picked up.)
+	if ns.QuestMobsShow("burst") then Listen(true) end
 end)
 -- (For tests: whether its events are listened to now.)
 function ns.QuestMobsListening()
@@ -186,6 +189,35 @@ local function DoneTexts()
 	return doneTexts
 end
 
+-- What the log's objectives ask and how far along they are, by their text as Normalize has it: a mark's icon, its
+-- medal's rim and the burst go by it (the tooltip's own line has the same words). Built when a mark asks, at most once a
+-- change of the log. Two quests with the same words: the first not done.
+local GOAL_KINDS = { monster = "kill", item = "loot", object = "object" }
+local goals -- [normalized text] = { kind, share (0 to 1), done, quest }, or nil until needed
+local function Goals()
+	if goals then return goals end
+	goals = {}
+	local log = C_QuestLog
+	if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestObjectives) then return goals end
+	pcall(function()
+		for i = 1, log.GetNumQuestLogEntries() do
+			local questID = ns.LogQuestID(i)
+			local ready = questID and ns.QuestDone(questID)
+			for _, objective in ipairs(questID and log.GetQuestObjectives(questID) or NO_OBJECTIVES) do
+				local text, have, need = objective.text, objective.numFulfilled, objective.numRequired
+				local key = type(text) == "string" and Known(text) and Normalize(text) or ""
+				if key ~= "" and (not goals[key] or goals[key].done) then
+					local counted = type(have) == "number" and type(need) == "number" and Known(have) and Known(need) and need > 0
+					local done = ready or Known(objective.finished) and objective.finished == true or false
+					goals[key] = { kind = GOAL_KINDS[objective.type], quest = questID, done = done, key = key,
+						share = done and 1 or counted and math.min(1, have / need) or nil }
+				end
+			end
+		end
+	end)
+	return goals
+end
+
 local function IsDoneQuestLine(text)
 	return type(text) == "string" and Known(text) and DoneTexts()[Normalize(text)] == true
 end
@@ -207,7 +239,9 @@ local function IsFriendly(unit)
 end
 
 -- true / false from the tooltip lines, or nil when they can't say.
+local lineRead -- (the words of the line that made the last yes, for its mark: nil if secret)
 local function FromTooltip(unit)
+	lineRead = nil
 	if not (C_TooltipInfo and C_TooltipInfo.GetUnit) then
 		return nil
 	end
@@ -227,11 +261,13 @@ local function FromTooltip(unit)
 					done = TextDone(text)
 				end
 				if not done and not (friendly and IsBarLine(text)) and not IsDoneQuestLine(text) then
+					lineRead = type(text) == "string" and Known(text) and text or nil
 					return true
 				end
 			elseif type(text) == "string" and Known(text) and text:find("^%s*%-%s*%d+%s*/%s*%d+") then
 				-- (Clients without line kinds: " - 5/7 Thistle Boar slain".)
 				if not TextDone(text) and not IsDoneQuestLine(text) then
+					lineRead = text
 					return true
 				end
 			end
@@ -253,6 +289,7 @@ end
 local killNames -- [name] = true, or nil until needed (itemNames, itemTexts with it)
 local itemNames -- [item name] = true: item objectives not yet done
 local itemTexts -- { lowercase quest text, ... } of quests with one of those
+local nameTexts -- [mob or item name] = its objective's words (for its mark)
 
 local function KillName(text)
 	if type(text) ~= "string" or not Known(text) then
@@ -274,6 +311,7 @@ end
 -- Returns whether it's an item not yet done.
 local function NoteObjective(kind, finished, text)
 	local name = not finished and KillName(text)
+	if name then nameTexts[name] = text end
 	if name and kind == "monster" then
 		killNames[name] = true
 	elseif name and kind == "item" then
@@ -309,7 +347,7 @@ local function KillNames()
 	if killNames then
 		return killNames
 	end
-	killNames, itemNames, itemTexts = {}, {}, {}
+	killNames, itemNames, itemTexts, nameTexts = {}, {}, {}, {}
 	pcall(function()
 		local log = C_QuestLog
 		if log and log.GetInfo and log.GetQuestObjectives then
@@ -370,6 +408,7 @@ local function FromItemLog(unit)
 	local learned = drops and drops[UnitNpcID(unit) or 0]
 	for item in pairs(learned or {}) do
 		if itemNames[item] then
+			lineRead = nameTexts[item]
 			return "learned"
 		end
 	end
@@ -393,7 +432,11 @@ local function FromKillLog(unit)
 		return false
 	end
 	local name = NameOf(unit)
-	return (name and KillNames()[name] == true) or FromItemLog(unit) ~= nil
+	if name and KillNames()[name] == true then
+		lineRead = nameTexts[name]
+		return true
+	end
+	return FromItemLog(unit) ~= nil
 end
 
 -- Learning drops (Classic, see above): an item objective not yet done in the
@@ -484,6 +527,7 @@ function ns.IsQuestMob(unit, fresh)
 		end
 		held = held or {}
 		held.quest, held.at = Read(unit), now
+		held.line, held.goal = held.quest and lineRead or nil, nil
 		held.noes = not held.quest and (held.noes or 0) + 1 or 0
 		tokenAnswers[unit] = held
 		return held.quest
@@ -515,9 +559,26 @@ function ns.IsQuestMob(unit, fresh)
 	end
 	answer = answer or {}
 	answer.quest, answer.at = Read(unit), now
+	answer.line, answer.goal = answer.quest and lineRead or nil, nil
 	answer.noes = not answer.quest and (answer.noes or 0) + 1 or 0
 	answers[guid] = answer
 	return answer.quest
+end
+
+-- What a quest mob is for, by the kept answer (no read of its own): { kind, share, key, quest }, or nil where its words
+-- can't be read or aren't in the log. Matched once an answer, kept with it.
+local NO_GOAL = {}
+function ns.QuestMobGoal(unit)
+	if not unit or not Known(unit) then return nil end
+	local ok, guid = pcall(UnitGUID, unit)
+	local answer
+	if ok and type(guid) == "string" and Known(guid) then answer = answers[guid] else answer = tokenAnswers[unit] end
+	if not (answer and answer.quest) then return nil end
+	if not answer.goal then
+		answer.goal = answer.line and Goals()[Normalize(answer.line)] or NO_GOAL
+		if answer.goal.done then answer.goal = NO_GOAL end
+	end
+	return answer.goal ~= NO_GOAL and answer.goal or nil
 end
 
 -- NPCs you use a quest's item on ("Renewal for the Weary": 1/10 Sunwell
@@ -749,8 +810,41 @@ function listen.Forget()
 	barTexts = nil
 	doneTexts = nil
 	killNames = nil
+	goals = nil
 end
-watcher:SetScript("OnEvent", function()
+
+-- The burst, as an objective is done (questMarkBurst): the log's objectives now against the ones before, looked at once
+-- a flurry of its events, only while the burst is on. Not in the first seconds in the world (the log still fills in),
+-- nor for a quest handed in or dropped (it's not in the log). One burst a change.
+local before, burstWaiting, quietUntil = nil, false, 0
+local LOG_SETTLES = 5
+local function BurstOn() return ns.QuestMobsShow("burst") end
+local function CheckBurst()
+	burstWaiting = false
+	if not BurstOn() then before = nil return end
+	local was, now = before, Goals()
+	before = now
+	if not was or was == now or GetTime() < quietUntil then return end
+	for key, goal in pairs(now) do
+		local old = was[key]
+		if goal.done and goal.kind and old and not old.done and old.quest == goal.quest then
+			ns.QuestBurstFor(key)
+			return
+		end
+	end
+end
+local function BurstSoon()
+	if burstWaiting or not BurstOn() then return end
+	burstWaiting = true
+	C_Timer.After(0.1, CheckBurst)
+end
+function listen.Baseline()
+	before = nil
+	BurstSoon()
+end
+watcher:SetScript("OnEvent", function(_, event)
+	if event == "PLAYER_ENTERING_WORLD" then quietUntil = GetTime() + LOG_SETTLES end
+	BurstSoon()
 	if #pending > 0 then
 		CheckPending()
 	end
@@ -884,11 +978,16 @@ ns.QuestMarkIconSource = {
 	name = function(icon) return (icon:match("[^\\]*$")) end,
 }
 
-local function PaintMark(texture)
-	local passive = marks[texture] == "passive"
+-- (Which look: questMarkLook, QuestMarks.lua's list. The drawn ones are drawn there; the rest are one icon, here:
+-- "diamond" the mark it always had, "own" and "none" the two picked below. none: the target frame's and Flare's still.)
+local shows = setmetatable({}, { __mode = "k" }) -- [texture] = { size, kind, share, key, at }
+local function Paint(texture, own, kind, size, icon, share)
+	local passive = kind == "passive"
+	if ns.DrawQuestMark(texture, own, size, icon, share, passive) then return end
 	texture:SetDesaturated(false)
 	texture:SetVertexColor(1, 1, 1)
-	local look = ns.Setting(marks[texture] == "enemy" and "questMarkStyleEnemy" or "questMarkStyle")
+	local key = kind == "enemy" and "questMarkStyleEnemy" or "questMarkStyle"
+	local look = own == "diamond" and ns.DEFAULTS[key] or ns.Setting(key)
 	if type(look) == "string" and look:lower() ~= "questnormal" and Usable(look)
 		and (IsFile(look) or pcall(texture.SetAtlas, texture, look)) then
 		if IsFile(look) then
@@ -915,6 +1014,13 @@ local function PaintMark(texture)
 		texture:SetVertexColor(0.8, 0.8, 0.8)
 	end
 end
+
+local function PaintMark(texture)
+	local what = shows[texture]
+	Paint(texture, ns.Setting("questMarkLook"), marks[texture], what and what.size or 24, what and what.kind, what and what.share)
+end
+-- (The page's picture and tiles: a mark in a look, for no unit: kind "normal", "enemy" or "passive", icon what to do.)
+ns.PaintQuestLook = Paint
 
 -- The plain pointer, as a texture reads it back (file numbers, made once) or
 -- by name (retail's crosshair atlases: "Crosshair_Point_64").
@@ -986,6 +1092,20 @@ function ns.IsPassiveQuestMob(unit)
 	return passive
 end
 
+-- holder: the frame a mark fills. Made as big as its look and the Size setting say (onFrame: on the target frame).
+function ns.SizeQuestMark(texture, holder, onFrame)
+	local size = ns.QuestMarkSize(onFrame)
+	local what = shows[texture]
+	if not what then
+		what = {}
+		shows[texture] = what
+	end
+	if what.size == size then return end
+	what.size = size
+	holder:SetSize(size, size)
+	if marks[texture] then PaintMark(texture) end
+end
+
 local watching
 -- unit: the quest mob it's for, nil for none (the quest object's glow). One
 -- you can't do anything with gets the "in progress" mark (see above), an enemy
@@ -1000,10 +1120,26 @@ function ns.SetQuestMark(texture, unit)
 			kind = "enemy"
 		end
 	end
-	if marks[texture] == kind then
+	local what = shows[texture]
+	if not what then
+		what = {}
+		shows[texture] = what
+	end
+	local icon, share, key = nil, nil, nil
+	if not unit then
+		icon, share = "object", 0
+	elseif ns.QuestLookDrawn(ns.Setting("questMarkLook")) or ns.Setting("questMarkBurst") then
+		local goal = ns.QuestMobGoal(unit)
+		if goal then
+			-- (Someone you can't fight: to talk to, whatever the quest log calls it.)
+			icon, share, key = kind == "enemy" and goal.kind or kind == "normal" and "talk" or nil, goal.share, goal.key
+		end
+	end
+	what.key, what.at, what.unit = key, GetTime(), unit
+	if marks[texture] == kind and what.kind == icon and what.share == share then
 		return
 	end
-	marks[texture] = kind
+	marks[texture], what.kind, what.share = kind, icon, share
 	PaintMark(texture)
 	if not watching and Settings and Settings.SetOnValueChangedCallback then
 		watching = true
@@ -1011,22 +1147,31 @@ function ns.SetQuestMark(texture, unit)
 	end
 end
 
--- (Quest Vision's page preview: a mark painted as a kind of unit's would be,
--- "normal", "enemy" or "passive", with no unit to ask. Kept with the rest, so
--- a new pick repaints it too.)
-function ns.PaintQuestMarkAs(texture, kind)
-	if marks[texture] == kind then
-		return
-	end
-	marks[texture] = kind
-	PaintMark(texture)
-end
-
--- Every mark painted again (the models setting or questMarkStyle changed).
-function ns.RepaintQuestMarks()
+-- Every mark painted again (the models setting, or how they look, changed). refill: the medals' rims too, drawn the
+-- same otherwise.
+function ns.RepaintQuestMarks(refill)
 	for mark in pairs(marks) do
+		if refill then ns.DrawQuestMark(mark) end
 		PaintMark(mark)
 	end
+end
+
+-- An objective is done, its burst: over you if a mob of it just died (its plate goes with it), else at your target's
+-- mark, else any mob's of the same objective, else the quest object's light, else over you. One of them.
+local JUST_GONE = 2.5
+-- (For tests: each mark's texture = whose it is, its kind and how far along.)
+function ns.QuestMarkShows() return shows end
+function ns.QuestBurstFor(key)
+	local now, best, rank = GetTime(), nil, 0
+	for texture, what in pairs(shows) do
+		if what.key == key then
+			local up = ns.Flag(texture:IsVisible()) == true
+			local own = not up and now - (what.at or 0) < JUST_GONE and 3 or up and (what.unit == "target" and 2 or 1) or 0
+			if own > rank then best, rank = texture, own end
+		end
+	end
+	if not best and ns.QuestGlowSpot then best = ns.QuestGlowSpot(JUST_GONE) end
+	return ns.PlayQuestBurst(best)
 end
 
 -- The target frame's quest icon (targetQuestIcon, Vision page's Quest Vision): the
@@ -1051,20 +1196,20 @@ local function TargetIcon()
 	targetIcon:SetFrameLevel((bar.GetFrameLevel and bar:GetFrameLevel() or 0) + 5)
 	local texture = targetIcon:CreateTexture(nil, "OVERLAY")
 	texture:SetAllPoints()
-	ns.SetQuestMark(texture)
+	ns.SizeQuestMark(texture, targetIcon, true)
 	targetIcon.texture = texture
 	return targetIcon
 end
 
 function ns.RefreshTargetQuestIcon()
-	local db = ns.db
-	local on = db and ns.QuestVisionSetting("targetQuestIcon")
+	local on = ns.db and ns.QuestMobsShow("target")
 	local ok, exists = pcall(UnitExists, "target")
 	local show = on and ok and Known(exists) and exists and ns.IsQuestMob("target")
 		and not (ns.AddonUp("Questie") and ns.QuestieMarks("target", true)) -- (audit 2026-11-22: gated)
 	if show then
 		local icon = TargetIcon()
 		if icon then
+			ns.SizeQuestMark(icon.texture, icon, true)
 			ns.SetQuestMark(icon.texture, "target")
 			icon:Show()
 		end
@@ -1110,11 +1255,11 @@ targetWatcher:SetScript("OnEvent", ns.RefreshTargetQuestIcon)
 -- (By the tick as its page leaves it (Quest Vision, Allow outside CineMode),
 -- not the raw tick: off, it ran twice a second for nothing. Audit 2026-11-25.)
 ns.FeatureLoop(targetWatcher, function()
-	if ns.QuestVisionSetting("targetQuestIcon") or (targetIcon and targetIcon:IsShown()) then
+	if ns.QuestMobsShow("target") or (targetIcon and targetIcon:IsShown()) then
 		ns.RefreshTargetQuestIcon()
 	end
 end, function()
-	local want = ns.QuestVisionSetting("targetQuestIcon") or (targetIcon and targetIcon:IsShown()) and true or false
+	local want = ns.QuestMobsShow("target") or (targetIcon and targetIcon:IsShown()) and true or false
 	want = want and true or false
 	if want ~= targetWatcher.listening then
 		targetWatcher.listening = want
@@ -1211,349 +1356,5 @@ function ns.DescribeQuestSpent(unit)
 	return ("guid=%s, item used on it=%s, by name for %s, last done: %s (%s)"):format(tostring(guid),
 		tostring(guid and spent[guid] ~= nil), untilTime and ("%.0f more sec"):format(math.max(0, untilTime - GetTime()))
 		or "no", tostring(lastSpent and lastSpent.name), tostring(lastSpent and lastSpent.guid))
-end
-
--- ---------------------------------------------------------------------------
--- Quest Vision's page preview (its top, on HealVisionFrames.lua's
--- ns.MakeVisionPreview; the user 2026-12-11: "helps people understand it
--- better"). In CineMode: a farmer you still need to talk to, a boar you still
--- need to kill (your target) and a crate to pick up. Each part shows as the
--- Vision's own answers say (read twice a second from the real calls:
--- ns.QuestMobsShow, ns.QuestVisionSetting, ns.OwnSoftIconShows,
--- ns.TalkWindowPlace), placed as PlateParts places the mark (left of the bar,
--- left of a name shown alone, else alone where the plate is). The crate's
--- light: QuestGlow's times. Then you talk to the farmer: the bubble at its
--- Bubble position (Quest talk's own preview, small), or the game's window.
--- Cost: its 0.1 s tick while the page shows sets only what changed; nothing made.
--- ---------------------------------------------------------------------------
-local SCENE_TIME, TALK_AT = 10, 5 -- (the crate in front of you, then the talk)
-
-function ns.MakeQuestVisionPreview(parent, get)
-	if not ns.MakeVisionPreview then return nil end
-	local L = ns.L
-	local SHOW_TEXT = { { "questMobsMark", L["Quest mark (!)"] }, { "questMobsPlate", L["Nameplate"] },
-		{ "questMobsName", L["Name"] }, { "targetQuestIcon", L["Unit frame"] } }
-	local now = { } -- (the Vision's answers, read twice a second)
-	local state = {} -- (what shows now, for the test: preview:State())
-	local clock = 0
-	local p
-	p = ns.MakeVisionPreview(parent, get, {
-		width = 560, height = 220, textLeft = 330,
-		keys = { "questVision", "questMobsMark", "questMobsPlate", "questMobsName", "targetQuestIcon",
-			"plateAlwaysPartQuestIcon", "handlePlates", "questObjectGlow", "hideObjectIcons", "questTalk",
-			"questTalkPadGame", "questTalkPlace" },
-		Step = function(_, dt) clock = (clock + dt) % SCENE_TIME end,
-		Paint = function(self) self:Draw() end,
-		OnRead = function(self) self:ReadVision() end,
-		Explain = function(self, hover) return self:Words(hover) end,
-	})
-	local stage = p.stage
-	local scene = CreateFrame("Frame", nil, stage)
-	scene:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-	scene:SetPoint("BOTTOMRIGHT", p, "BOTTOMLEFT", 318, 0)
-	if scene.SetClipsChildren then scene:SetClipsChildren(true) end
-	scene.searchSkip = true -- (the settings search goes by the page's rows: not the talk's words here)
-
-	-- The ground they stand on (the stage's lower part).
-	local ground = scene:CreateTexture(nil, "BACKGROUND", nil, 1)
-	ground:SetColorTexture(0.16, 0.2, 0.11, 0.55)
-	ground:SetPoint("BOTTOMLEFT", scene, "BOTTOMLEFT", 0, 0)
-	ground:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", 0, 0)
-	ground:SetHeight(120)
-	-- A unit: its portrait standing there, its plate's bar and name over it
-	-- (where the game's plate is), and its mark.
-	local function Unit(x, y, size, art, barR, barG, barB, words, kind)
-		local u = {}
-		u.body = ns.VisionPreviewUnit(scene, art, size, barR, barG, barB)
-		u.body:SetPoint("BOTTOM", scene, "BOTTOMLEFT", x, y)
-		u.bar = CreateFrame("Frame", nil, scene)
-		u.bar:SetSize(62, 6)
-		u.bar:SetPoint("BOTTOM", u.body, "TOP", 0, 8)
-		local barBack = u.bar:CreateTexture(nil, "BACKGROUND")
-		barBack:SetPoint("TOPLEFT", u.bar, "TOPLEFT", -1, 1)
-		barBack:SetPoint("BOTTOMRIGHT", u.bar, "BOTTOMRIGHT", 1, -1)
-		barBack:SetColorTexture(0, 0, 0, 0.8)
-		local fill = u.bar:CreateTexture(nil, "ARTWORK")
-		fill:SetAllPoints()
-		fill:SetColorTexture(barR, barG, barB, 1)
-		u.bar:Hide()
-		u.name = ns.VisionPreviewText(scene, "GameFontHighlightSmall")
-		u.name:SetPoint("BOTTOM", u.bar, "TOP", 0, 3)
-		u.name:SetText(words)
-		u.name:SetTextColor(barR, barG, barB)
-		u.name:Hide()
-		u.mark = scene:CreateTexture(nil, "OVERLAY")
-		u.mark:SetSize(18, 18)
-		u.mark:Hide()
-		if ns.PaintQuestMarkAs then ns.PaintQuestMarkAs(u.mark, kind) end
-		local box = CreateFrame("Frame", nil, scene)
-		box:SetPoint("TOPLEFT", u.bar, "TOPLEFT", -26, 20)
-		box:SetPoint("BOTTOMRIGHT", u.body, "BOTTOMRIGHT", (62 - size) / 2 + 8, -6) -- (the unit too)
-		u.lit = ns.VisionPreviewOutline(box)
-		u.markLit = ns.VisionPreviewOutline(CreateFrame("Frame", nil, scene))
-		local markBox = u.markLit[1]:GetParent()
-		markBox:SetPoint("TOPLEFT", u.mark, "TOPLEFT", -3, 3)
-		markBox:SetPoint("BOTTOMRIGHT", u.mark, "BOTTOMRIGHT", 3, -3)
-		return u
-	end
-	local farmer = Unit(66, 56, 40, "Interface\\Icons\\INV_Misc_Head_Human_01", 0.25, 0.85, 0.3, L["Farmer Brennick"], "normal")
-	local boar = Unit(244, 80, 34, "Interface\\Icons\\Ability_Hunter_Pet_Boar", 0.85, 0.2, 0.2, L["Thistle Boar"], "enemy")
-	-- You (your own portrait), the crate in front of you: the game's icon over
-	-- it, the glow's light and mark.
-	local you = ns.VisionPreviewUnit(scene, "player", 40, 0.35, 0.6, 1)
-	you:SetPoint("BOTTOM", scene, "BOTTOMLEFT", 145, 10)
-	local youWords = ns.VisionPreviewText(scene, "GameFontNormalSmall")
-	youWords:SetPoint("RIGHT", you, "LEFT", -4, 0)
-	youWords:SetText(L["You"])
-	local crate = scene:CreateTexture(nil, "ARTWORK")
-	crate:SetTexture("Interface\\Icons\\INV_Crate_01")
-	crate:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	crate:SetSize(26, 26)
-	crate:SetPoint("BOTTOM", scene, "BOTTOMLEFT", 145, 74)
-	local light = scene:CreateTexture(nil, "BORDER")
-	light:SetTexture("Interface\\Cooldown\\star4")
-	light:SetBlendMode("ADD")
-	light:SetVertexColor(1, 0.82, 0.2)
-	light:SetSize(76, 76)
-	light:SetPoint("CENTER", crate, "CENTER", 0, 0)
-	light:SetAlpha(0)
-	local glowMark = scene:CreateTexture(nil, "OVERLAY")
-	glowMark:SetSize(16, 16)
-	glowMark:SetPoint("BOTTOM", crate, "TOP", 0, 4)
-	glowMark:Hide()
-	if ns.PaintQuestMarkAs then ns.PaintQuestMarkAs(glowMark, "normal") end
-	local gear = scene:CreateTexture(nil, "OVERLAY")
-	gear:SetTexture("Interface\\Icons\\Trade_Engineering")
-	gear:SetSize(14, 14)
-	gear:SetPoint("BOTTOM", crate, "TOP", 0, 22)
-	gear:Hide()
-	local crateBox = CreateFrame("Frame", nil, scene)
-	crateBox:SetPoint("TOPLEFT", crate, "TOPLEFT", -22, 44)
-	crateBox:SetPoint("BOTTOMRIGHT", crate, "BOTTOMRIGHT", 22, -8)
-	local crateLit = ns.VisionPreviewOutline(crateBox)
-	-- Your target frame (the boar): its bar, the mark left of it.
-	local tf = CreateFrame("Frame", nil, scene)
-	tf:SetSize(124, 34)
-	tf:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", -4, 8)
-	local tfBack = tf:CreateTexture(nil, "BACKGROUND")
-	tfBack:SetAllPoints()
-	tfBack:SetColorTexture(0, 0, 0, 0.55)
-	local portrait = ns.VisionPreviewUnit(tf, "Interface\\Icons\\Ability_Hunter_Pet_Boar", 30, 0.85, 0.2, 0.2)
-	portrait.shadow:Hide() -- (a frame's portrait: no ground)
-	portrait:SetPoint("RIGHT", tf, "RIGHT", -2, 0)
-	local tfBar = tf:CreateTexture(nil, "ARTWORK")
-	tfBar:SetColorTexture(0.1, 0.75, 0.1, 1)
-	tfBar:SetSize(84, 9)
-	tfBar:SetPoint("BOTTOMLEFT", tf, "BOTTOMLEFT", 4, 5)
-	local tfName = ns.VisionPreviewText(tf, "GameFontNormalSmall")
-	tfName:SetPoint("TOPLEFT", tf, "TOPLEFT", 4, -4)
-	tfName:SetText(L["Thistle Boar"])
-	local tfMark = scene:CreateTexture(nil, "OVERLAY")
-	tfMark:SetSize(18, 18)
-	tfMark:SetPoint("RIGHT", tfBar, "LEFT", -4, 0)
-	tfMark:Hide()
-	if ns.PaintQuestMarkAs then ns.PaintQuestMarkAs(tfMark, "enemy") end
-	local tfLit = ns.VisionPreviewOutline(tf)
-	-- The talk: Quest talk's own preview (bubble and replies), small; or the
-	-- game's window, a stand-in.
-	local talk = ns.MakeQuestTalkPreview and ns.MakeQuestTalkPreview(scene, 300)
-	local function DressTalk()
-		if not talk then return end
-		talk:Refresh()
-		-- (Its caption and backdrop: the page's own Dialogue tab shows them.)
-		for _, region in ipairs({ talk:GetRegions() }) do region:Hide() end
-	end
-	if talk then
-		talk:SetScale(0.27)
-		DressTalk()
-		talk:Hide()
-	end
-	local window = CreateFrame("Frame", nil, scene)
-	window:SetSize(66, 82)
-	local windowBack = window:CreateTexture(nil, "BACKGROUND")
-	windowBack:SetAllPoints()
-	windowBack:SetColorTexture(0.78, 0.68, 0.5, 0.95)
-	local windowTop = window:CreateTexture(nil, "ARTWORK")
-	windowTop:SetColorTexture(0.2, 0.15, 0.1, 1)
-	windowTop:SetPoint("TOPLEFT")
-	windowTop:SetPoint("TOPRIGHT")
-	windowTop:SetHeight(12)
-	local windowWords = ns.VisionPreviewText(window, "GameFontHighlightSmall", 8)
-	windowWords:SetPoint("TOPLEFT", window, "TOPLEFT", 3, -2)
-	windowWords:SetText(L["Farmer Brennick"])
-	window:Hide()
-	local tail = scene:CreateTexture(nil, "ARTWORK")
-	tail:SetColorTexture(0.9, 0.85, 0.7, 0.8)
-	tail:SetSize(2, 10)
-	tail:SetPoint("TOP", farmer.name, "TOP", 0, 14)
-	tail:Hide()
-	local talkBox = CreateFrame("Frame", nil, scene)
-	local talkLit = ns.VisionPreviewOutline(talkBox)
-	p.parts = { farmer = farmer, boar = boar, light = light, glowMark = glowMark, gear = gear, tfMark = tfMark,
-		talk = talk, window = window, crateLit = crateLit, tfLit = tfLit, talkLit = talkLit }
-
-	-- The Vision's answers (the real calls), twice a second.
-	function p:ReadVision()
-		local db = ns.GetDB and ns.GetDB() or ns.db
-		now.on = ns.Setting("questVision") and true or false
-		now.plates = db and db.handlePlates and true or false
-		now.mark = ns.QuestMobsShow("mark")
-		now.plate = ns.QuestMobsShow("plate")
-		now.name = ns.QuestMobsShow("name")
-		now.target = ns.QuestVisionSetting("targetQuestIcon") and true or false
-		-- (The Quest Icon row: none with the Nameplates page off or Quest Vision off, PlateParts.)
-		now.iconRow = now.plates and now.on and db and db.plateAlwaysPartQuestIcon and true or false
-		now.glow = ns.QuestVisionSetting("questObjectGlow") and true or false
-		-- (The game's icon over the object: only where the game has one; as your own settings show it.)
-		now.gear = GetCVar("SoftTargetIconGameObject") ~= nil and ns.OwnSoftIconShows ~= nil
-			and ns.OwnSoftIconShows(true) and true or false
-		-- (Quest talk's own Setting: off in gamepad mode with Game's window with a controller.)
-		now.ours = ns.QuestVisionSetting("questTalk") and not (db and db.questTalkPadGame and ns.IsGamePadOn
-			and ns.IsGamePadOn()) and true or false
-		local place = db and db.questTalkPlace
-		now.place = (place == "head" or place == "fixed" or place == "opposite") and place or "opposite"
-		now.windowPlace = ns.TalkWindowPlace and ns.TalkWindowPlace() or nil
-	end
-
-	-- A unit's parts as PlateParts shows them: the plate (Nameplate), the name
-	-- alone (Name), the mark (Quest mark, else the Quest Icon row's while a
-	-- plate or name shows): left of the bar, left of the name, else alone.
-	local function PaintUnit(u, key)
-		local up = now.on and now.plates
-		local plate = up and now.plate
-		local name = up and (now.plate or now.name)
-		local mark = up and (now.mark or (now.iconRow and name)) or false
-		u.bar:SetShown(plate and true or false)
-		u.name:SetShown(name and true or false)
-		local spot = mark and (plate and "bar" or name and "name" or "alone") or nil
-		if spot ~= u.spot then
-			u.spot = spot
-			u.mark:ClearAllPoints()
-			if spot == "bar" then
-				u.mark:SetPoint("RIGHT", u.bar, "LEFT", -2, 0)
-			elseif spot == "name" then
-				u.mark:SetPoint("RIGHT", u.name, "LEFT", -2, 0)
-			elseif spot then
-				u.mark:SetPoint("CENTER", u.bar, "CENTER", 0, 0)
-			end
-		end
-		u.mark:SetShown(mark and true or false)
-		local s = state[key]
-		s.plate, s.name, s.mark = plate and true or false, name and true or false, spot
-	end
-	state.farmer, state.boar = {}, {}
-	function p:Draw()
-		PaintUnit(farmer, "farmer")
-		PaintUnit(boar, "boar")
-		-- The target frame's icon: your target, the boar, is a quest mob.
-		tfMark:SetShown(now.target)
-		state.targetIcon = now.target
-		-- The crate in front of you: lit LIGHT_TIME, fading over LIGHT_FADE, its mark staying.
-		local t = clock
-		local facing = t < TALK_AT
-		local glow = facing and now.glow
-		local lightTime, lightFade = ns.QUEST_GLOW_LIGHT_TIME or 2.5, ns.QUEST_GLOW_LIGHT_FADE or 1
-		local a = glow and math.max(0, math.min(1, (lightTime + lightFade - t) / lightFade)) or 0
-		if light:GetAlpha() ~= a then light:SetAlpha(a) end
-		glowMark:SetShown(glow)
-		gear:SetShown(facing and now.gear)
-		state.light, state.glowMark, state.gear = a, glow, facing and now.gear
-		-- Then the talk: ours at its Bubble position, or the game's window.
-		local talking = t >= TALK_AT
-		local mode = talking and (now.ours and talk and "ours" or "game") or nil
-		local spot = mode == "ours" and now.place or mode == "game" and (now.windowPlace or "fixed") or nil
-		if mode ~= state.talk or spot ~= state.talkSpot then
-			state.talk, state.talkSpot = mode, spot
-			local shown = mode == "ours" and talk or window
-			if talk then talk:SetShown(mode == "ours") end
-			window:SetShown(mode == "game")
-			tail:SetShown(mode == "ours" and spot == "head")
-			if mode then
-				shown:ClearAllPoints()
-				local s = shown:GetEffectiveScale() / scene:GetEffectiveScale()
-				if spot == "head" then
-					shown:SetPoint("BOTTOM", farmer.name, "TOP", 0, 14 / s)
-				elseif spot == "opposite" then
-					-- (The farmer's on the left half: the bubble opens on the right, Opposite clicked.)
-					shown:SetPoint("TOP", scene, "TOPLEFT", 0.7 * 318 / s, -6 / s)
-				else
-					shown:SetPoint("TOPLEFT", scene, "TOPLEFT", 6 / s, -6 / s)
-				end
-				talkBox:ClearAllPoints()
-				talkBox:SetAllPoints(shown)
-			end
-		end
-		-- Pointed at: what that row covers.
-		local hover = self.hover
-		local units = hover == "shows"
-		ns.VisionPreviewLight(farmer.lit, units)
-		ns.VisionPreviewLight(boar.lit, units)
-		ns.VisionPreviewLight(tfLit, units)
-		local marks = hover == "icon" or hover == "markicon"
-		ns.VisionPreviewLight(farmer.markLit, marks and farmer.mark:IsShown())
-		ns.VisionPreviewLight(boar.markLit, marks and boar.mark:IsShown())
-		ns.VisionPreviewLight(crateLit, hover == "glow" or hover == "objicons")
-		ns.VisionPreviewLight(talkLit, (hover == "talk" or hover == "place") and mode ~= nil)
-		self:SetStatus(not now.on and L["Quest Vision is off"] or talking and L["Talking to the farmer"]
-			or L["The crate in front of you"])
-	end
-	-- (The test's: the scene at t seconds, 0 to 10: the crate till 5, the talk after.)
-	function p:SetScene(t)
-		clock = t % SCENE_TIME
-		self:Draw()
-	end
-	function p:State() return state end
-	p.talkAt = TALK_AT
-	-- (Its look as the Dialogue tab has it: dressed again as the page shows.)
-	p:HookScript("OnShow", function()
-		DressTalk()
-		you:Face() -- (your portrait as you look now)
-	end)
-
-	function p:Words(hover)
-		if not now.on then return L["Quest Vision is off: none of this shows. Turn it on above."] end
-		if hover == "shows" then
-			local list = self.showList or {}
-			self.showList = list
-			wipe(list)
-			for _, each in ipairs(SHOW_TEXT) do
-				if ns.Setting(each[1]) then list[#list + 1] = each[2] end
-			end
-			local words = L["In CineMode, what stays up of quest mobs and NPCs you still need, fights included, whatever the Nameplates page's rows say. Ticked: %s."]
-				:format(#list > 0 and table.concat(list, ", ") or L["None"])
-			if not now.plates then
-				words = words .. " " .. L["The Nameplates page is off: only the unit frame's icon shows."]
-			end
-			return words
-		elseif hover == "icon" then
-			return L["A gold ! beside a quest mob's nameplate or name, while one shows. Grayed while Quest mark (!) is ticked: that shows it already."]
-		elseif hover == "markicon" then
-			return L["The farmer's mark is the Friendly one, the boar's the Enemy one. The crate's glow uses the Friendly one."]
-		elseif hover == "glow" then
-			if not now.glow then return L["Glow on quest objects is off: the crate gets nothing."] end
-			return L["The quest object your interact key would use glows gold for a moment, then the light fades and its mark stays."]
-		elseif hover == "objicons" then
-			return L["The game's icon over the object you'd use (the gear here): hidden while this is ticked."]
-		elseif hover == "talk" then
-			if now.ours then
-				return L["Talking to the farmer: their words in a bubble and a list of replies, in the Dialogue tab's look, not the game's window."]
-			end
-			return L["Custom dialogue frames off (or a controller with Game's window with a controller): the game's own window opens."]
-		elseif hover == "place" then
-			if not now.ours then
-				if now.place == "head" then
-					return L["Over the head needs Custom dialogue frames: the game's window opens where it does."]
-				end
-				return L["Where the game's window opens: Default, or Opposite clicked (across from where you clicked)."]
-			end
-			if now.place == "head" then return L["Over the head: the bubble sits over the farmer's nameplate."] end
-			if now.place == "opposite" then
-				return L["Opposite clicked: you clicked the farmer on the left, so the bubble opens on the right."]
-			end
-			return L["Default: the bubble opens where the game's quest window would, or where you last dragged it."]
-		end
-		return L["In CineMode: a farmer you still need to talk to, a boar you still need to kill (your target) and a crate to pick up. What's ticked shows on them, then you talk to the farmer.\n\nPoint at a setting to see what it covers."]
-	end
-	return p
 end
 end) -- (ns.Module "visions")

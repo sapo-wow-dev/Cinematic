@@ -937,6 +937,25 @@ local function VitalsRows(page, entry)
 	At("Closed", nil, false)
 end
 
+-- Heal Vision's views (2026-12-25), and its home with everything out.
+local function HealViews(page, entry)
+	local P, db = ns.healVisionPage, ns.GetDB()
+	if not P then entry.error = "no page test" return end
+	local glow, own, plates = db.healVisionCritical, db.healVisionOwn_HEALER, db[ns.HEAL_VISION_TABS.PLATES]
+	db.healVisionCritical, db.healVisionOwn_HEALER, db[ns.HEAL_VISION_TABS.PLATES] = true, true, true
+	P.preview:Pause(true)
+	P.preview:SetHealth(8, 0.2) -- (Thrall: the glow)
+	for _, id in ipairs({ "home", "hidden", "frames", "plates", "platehidden" }) do
+		P.OpenMore(id == "home")
+		P.Show(id)
+		Flush(panel, SETTLE)
+		Look(page, id == "home" and "+ More" or id, entry)
+	end
+	db.healVisionCritical, db.healVisionOwn_HEALER, db[ns.HEAL_VISION_TABS.PLATES] = glow, own, plates
+	P.OpenMore(false)
+	P.Show("home")
+end
+
 -- Death Vision's rows (2026-12-25), the same way; Banner with your own words, and + More.
 local function DeathRows(page, entry)
 	local P, db = ns.DeathVisionPageTest, ns.GetDB()
@@ -1105,25 +1124,6 @@ do
 end
 local result = { client = client, state = stateArg or "", pages = {}, window = { w = 920, h = 724 } }
 local started = os.clock()
--- Heal Vision's views (2026-12-25), and its home with everything out.
-local function HealViews(page, entry)
-	local P, db = ns.healVisionPage, ns.GetDB()
-	if not P then entry.error = "no page test" return end
-	local glow, own, plates = db.healVisionCritical, db.healVisionOwn_HEALER, db[ns.HEAL_VISION_TABS.PLATES]
-	db.healVisionCritical, db.healVisionOwn_HEALER, db[ns.HEAL_VISION_TABS.PLATES] = true, true, true
-	P.preview:Pause(true)
-	P.preview:SetHealth(8, 0.2) -- (Thrall: the glow)
-	for _, id in ipairs({ "home", "hidden", "frames", "plates", "platehidden" }) do
-		P.OpenMore(id == "home")
-		P.Show(id)
-		Flush(panel, SETTLE)
-		Look(page, id == "home" and "+ More" or id, entry)
-	end
-	db.healVisionCritical, db.healVisionOwn_HEALER, db[ns.HEAL_VISION_TABS.PLATES] = glow, own, plates
-	P.OpenMore(false)
-	P.Show("home")
-end
-
 for index, page in ipairs(pages) do
 	local name = tostring(page.name or page.key or "Cinematic")
 	local label = ns.PageLabel and tostring(ns.PageLabel(page.key or "Cinematic") or name) or name
@@ -1175,10 +1175,10 @@ for index, page in ipairs(pages) do
 			local clock = os.clock()
 			Explore(page, entry, {}, "")
 			if page.key == "Range Vision" then RangeViews(page, entry) end
-			if page.key == "Heal Vision" then HealViews(page, entry) end
 			if page.key == "Emote Vision" then EmoteViews(page, entry) end
 			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
 			if page.key == "Death Vision" then DeathRows(page, entry) end
+			if page.key == "Heal Vision" then HealViews(page, entry) end
 			if page.key ~= "Range Vision" then CardRows(page, entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)

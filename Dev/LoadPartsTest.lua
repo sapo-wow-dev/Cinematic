@@ -51,8 +51,7 @@ local PARTS = {
 		-- (Name Style among them again since 2026-12-10, a Style page: Tools/audits/2026-12-10-name-style-back-in-style.md.)
 		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Name Style", "Tooltip Style" },
 		-- (Card Styles went into Card Vision's one screen, 2026-12-21: not a page of its own to keep.)
-		stays = { "Visions Style", "Vitals Style",
-			"Quest Talk Style", "Quest Item Style" },
+		stays = { "Visions Style", "Vitals Style" }, -- (the dialogue's and the item button's: on Quest Vision's page)
 		-- (Nor the Atmosphere effects' looks: kept with Atmosphere loaded, each a
 		-- tab on its effect's page, 2026-12-06. Fix card
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
@@ -683,10 +682,16 @@ ns.TestKit.Define({
 					("Quest talk keeps your look: page %s, panels %s"):format(tostring(ns.StyleOn("questTalkStyled")),
 					tostring(look.questTalkStyle)))
 				-- (No Style line since 2026-12-06: each look in the Visions hub, a
-				-- folder tab on its Vision's page (Quest Vision's Dialogue), or by a
-				-- palette on a page without tabs (Visions General).)
-				for _, pair in ipairs({ { "Quest Vision", "Quest Talk Style", tab = true },
-						{ "Visions General", "Visions Style", tab = true } }) do -- (its Style tab since 2026-12-11)
+				-- folder tab on its Vision's page, or by a palette on a page without
+				-- tabs. Quest Vision's are on its own page since 2026-12-25.)
+				if ns.MakeLazyPages then ns.MakeLazyPages("loadparts", { { canvas = ns.SettingsPageCanvas("Quest Vision") } }) end -- (made now, not over frames)
+				ns.OpenOptions("Quest Vision")
+				r:Sleep(1)
+				local quest = ns.cardPages and ns.cardPages["Quest Vision"]
+				r:Verdict(ns.PageOnScreen("Quest Vision") and quest ~= nil and quest.controls.questTalkStyle ~= nil,
+					"Quest Vision opens, the dialogue's look on it")
+				r:Shot("Quest Vision, Style left out", { behind = _G.SettingsPanel })
+				for _, pair in ipairs({ { "Visions General", "Visions Style", tab = true } }) do -- (its Style tab since 2026-12-11)
 					r:Verdict(ns.PageHub(pair[2]) == "Visions", ("%s in the Visions hub: %s"):format(pair[2],
 						tostring(ns.PageHub(pair[2]))))
 					ns.OpenOptions(pair[1])
@@ -709,21 +714,6 @@ ns.TestKit.Define({
 						end
 						r:Sleep(1)
 						r:Verdict(ns.PageOnScreen(pair[2]), ("its %s opens %s"):format(pair.tab and "tab" or "palette", pair[2]))
-						-- (Its Look buttons live, not greyed: qe379's shot had Quest Talk
-						-- Style's greyed, its rows going by questTalk, not a Vision look's switch.)
-						local page = ns.settingsCanvases and ns.settingsCanvases[pair[2]]
-						-- (Its body made as it showed; offline the stand-in shows nothing.)
-						if ns.MakeLazyPages and page then ns.MakeLazyPages("loadparts", { { canvas = page } }) end
-						local looks, live = 0, 0
-						for _, each in ipairs(ns.LOOK_PANELS or {}) do
-							if page and each.canvas == page and each.button and each.button.opensLook then
-								looks = looks + 1
-								if each.button:IsEnabled() then live = live + 1 end
-							end
-						end
-						if pair[2] == "Quest Talk Style" then -- (Visions Style has none)
-							r:Verdict(looks > 0 and live == looks, ("%s's Look buttons live: %d of %d"):format(pair[2], live, looks))
-						end
 						r:Shot(pair[2] .. ", Style left out", { behind = _G.SettingsPanel })
 					end
 				end

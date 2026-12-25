@@ -49,9 +49,16 @@ local function Each(keys, fn)
 		end
 	end
 end
+-- (A gradient's color or direction kept from before but not in use isn't a change: only what shows counts.)
+local USED = {}
+for _, stem in ipairs({ "prd", "prdPower", "prdMana" }) do
+	USED[stem .. "GradR"] = function() return Value(stem .. "Gradient") == "on" end
+	USED[stem .. "GradDir"] = function() return Value(stem .. "Gradient") ~= "off" end
+end
 local function Changed(keys)
-	local changed = false
-	Each(keys, function(key) changed = changed or not Same(Value(key), Studio.ProfileDefault(key)) end)
+	local used, changed = {}, false
+	for _, key in ipairs(keys) do if not USED[key] or USED[key]() then used[#used + 1] = key end end
+	Each(used, function(key) changed = changed or not Same(Value(key), Studio.ProfileDefault(key)) end)
 	return changed
 end
 local function Clear(keys)
@@ -83,7 +90,6 @@ local function Words(options)
 end
 local BORDERS = Words({ { "general", "Default" }, { "game", "The game's" }, { "none", "None" }, { "thin", "Thin" }, { "thick", "Thick" },
 	{ "custom", "My own" } })
-local FADES = { { "off", "Off" }, { "shade", "Darker" }, { "on", "Your color" } }
 local WAYS = { { "right", "Left to right" }, { "left", "Right to left" }, { "down", "Top to bottom" } }
 local UNITS = { { "pct", "Percent" }, { "px", "Pixels" } }
 local function Textures()
@@ -111,18 +117,23 @@ local function Col(stem, l, word, lead, leadColor, has)
 	local row = { t = "col", k = word or stem .. "R", keys = { stem .. "R", word }, l = l, lead = lead, leadColor = leadColor, has = has }
 	function row.now()
 		local value = word and Value(word)
-		if word and value ~= "custom" then return value end
+		if word and value ~= (row.on or "custom") then return value end
 		return Color(stem)
 	end
 	function row.writes(value)
 		if type(value) ~= "table" then return { { word, value } } end
 		local list = {}
-		if word then list[1] = { word, "custom" } end
+		if word then list[1] = { word, row.on or "custom" } end
 		for i, part in ipairs(RGB) do list[#list + 1] = { stem .. part, value[i] } end
 		return list
 	end
 	return row
 end
+-- A bar's gradient: what it fades to, and which way while it does. part: whose sample's color it fades from.
+local function Fade(stem, part)
+	return K.Fades(Col(stem .. "Grad", "Fades to", stem .. "Gradient"), function() return P.sample and P.sample[part].base end)
+end
+local function Way(stem) return Seg(stem .. "GradDir", "Direction", WAYS, function() return Value(stem .. "Gradient") ~= "off" end) end
 -- A bar's height and width: a percent of the game's, or pixels on screen.
 local function Sizes(stem, which)
 	local unit, wide, px = stem .. "WidthUnit", stem .. "Width", stem .. "WidthPx"
@@ -156,23 +167,18 @@ local function Border()
 end
 local function Mine() return Value("prdBorder") == "custom" end
 local ROWS = {
-	bars = function()
-		local function Is(key, value) return function() return Value(key) == value end end
-		return { { t = "sel", k = "prdTexture", l = "Texture", options = Textures },
-			Seg("prdGradient", "Health gradient", FADES), Col("prdGrad", "Health fades to", nil, nil, nil, Is("prdGradient", "on")),
-			Seg("prdPowerGradient", "Power gradient", FADES), Col("prdPowerGrad", "Power fades to", nil, nil, nil, Is("prdPowerGradient", "on")),
-			Seg("prdGradDir", "Direction", WAYS, function() return Value("prdGradient") ~= "off" or Value("prdPowerGradient") ~= "off" end) }
-	end,
+	bars = function() return { { t = "sel", k = "prdTexture", l = "Texture", options = Textures } } end,
 	border = function()
 		return { { t = "sel", k = "prdBorder", l = "Border", options = BORDERS },
 			{ t = "slide", k = "prdBorderSize", l = "Size", min = 1, max = 10, step = 1, unit = "px", has = Mine },
 			Col("prdBorder", "Color", nil, nil, nil, Mine),
 			Percent("prdBack", "Background", 0, 100, function() return Border() ~= "game" end) }
 	end,
-	health = function() return { Col("prdHealth", "Color", "prdHealthColor", { "game", "class" }, HealthLead), Sizes("prdHealth", "health") } end,
-	power = function() return { ManaColor({ 0.1, 0.25, 1 }), Sizes("prdPower", "power") } end,
-	mana = function() return { ManaColor({ 0, 0.55, 1 }), Sizes("prdMana", "mana") } end,
-	form = function() return { ManaColor({ 0, 0, 1 }), Sizes("prdForm", "form") } end,
+	health = function() return { Col("prdHealth", "Color", "prdHealthColor", { "game", "class" }, HealthLead), Fade("prd", "health"), Way("prd"),
+		Sizes("prdHealth", "health") } end,
+	power = function() return { ManaColor({ 0.1, 0.25, 1 }), Fade("prdPower", "power"), Way("prdPower"), Sizes("prdPower", "power") } end,
+	mana = function() return { ManaColor({ 0, 0.55, 1 }), Fade("prdMana", "mana"), Way("prdMana"), Sizes("prdMana", "mana") } end,
+	form = function() return { ManaColor({ 0, 0, 1 }), Fade("prdMana", "form"), Way("prdMana"), Sizes("prdForm", "form") } end,
 	pieces = function() return { Percent("prdPiecesScale", "Size", 20, 200) } end,
 }
 local LABEL = { bars = "Bars", border = "Border", health = "Health bar", power = "Power bar", mana = "Cine Mana Bar", form = "Mana bar",
@@ -185,13 +191,13 @@ PARTS[#PARTS + 1] = "pieces"
 P.LOOKS, P.PARTS = LOOKS, PARTS
 -- What each one's gold dot stands for, and what a click on it clears.
 local MANA = { "prdManaColor", "prdManaR" }
-local function SizeKeys(stem, more)
-	local keys = { stem .. "Height", stem .. "Width", stem .. "WidthUnit", stem .. "WidthPx" }
+local function BarKeys(stem, more, fade)
+	local keys = { stem .. "Height", stem .. "Width", stem .. "WidthUnit", stem .. "WidthPx", fade .. "Gradient", fade .. "GradR", fade .. "GradDir" }
 	for _, key in ipairs(more) do keys[#keys + 1] = key end
 	return keys
 end
-local KEYS = { health = SizeKeys("prdHealth", { "prdHealthColor", "prdHealthR" }), power = SizeKeys("prdPower", MANA),
-	mana = SizeKeys("prdMana", MANA), form = SizeKeys("prdForm", MANA), pieces = { "prdPiecesScale" } }
+local KEYS = { health = BarKeys("prdHealth", { "prdHealthColor", "prdHealthR" }, "prd"), power = BarKeys("prdPower", MANA, "prdPower"),
+	mana = BarKeys("prdMana", MANA, "prdMana"), form = BarKeys("prdForm", MANA, "prdMana"), pieces = { "prdPiecesScale" } }
 P.KEYS = KEYS
 
 local api = { ownTip = OWN_TIP }
@@ -206,7 +212,7 @@ function api.Pick(row, value, words)
 		if type(value) == "number" then
 			words = ("%g"):format(math.floor(value * (row.scale or 1) * 10 + 0.5) / 10) .. (row.unit and " " .. row.unit or "")
 		else
-			words = type(value) == "string" and row.options and NameIn(row.options(), value) or ""
+			words = type(value) == "string" and (row.options and NameIn(row.options(), value) or row.leadTip and row.leadTip(value)) or ""
 		end
 	end
 	if row.mana then P.asMana = true end
@@ -339,24 +345,27 @@ local function NewPage(view)
 	P.pages[view] = page
 	return page
 end
-local function ManaDot() return Value("prdManaColor") == "custom" and { Color("prdMana") } or nil end
+-- (A bar's color as a dot, its gradient in it. color: its own, nil at the game's.)
+local function BarDot(part, stem, color)
+	local how = Value(stem .. "Gradient")
+	if how == "off" then return color and { color } or nil end
+	local base = P.sample[part].base or color or { 0.7, 0.7, 0.7 }
+	return { { base[1], base[2], base[3], to = how == "on" and Color(stem .. "Grad") or K.FadeTo(how, base) } }
+end
+local function ManaDot(part, stem) return BarDot(part, stem, Value("prdManaColor") == "custom" and Color("prdMana") or nil) end
 local SUM = {
-	bars = function()
-		local words = NameIn(Textures(), Value("prdTexture"))
-		local fades = Value("prdGradient") ~= "off" or Value("prdPowerGradient") ~= "off"
-		return words .. (fades and ", " .. L["Gradient"]:lower() or "")
-	end,
+	bars = function() return NameIn(Textures(), Value("prdTexture")) end,
 	border = function() return NameIn(BORDERS(), Value("prdBorder")) end,
 	health = function()
 		local by = Value("prdHealthColor")
-		return nil, by == "custom" and { Color("prdHealth") } or by == "class" and { HealthLead("class") } or nil
+		return nil, BarDot("health", "prd", by == "custom" and Color("prdHealth") or by == "class" and HealthLead("class") or nil)
 	end,
-	power = function() return nil, ManaDot() end,
+	power = function() return nil, ManaDot("power", "prdPower") end,
 	mana = function()
 		if not DB().prdMana then return L["Off"] end
-		return nil, ManaDot()
+		return nil, ManaDot("mana", "prdMana")
 	end,
-	form = function() return nil, ManaDot() end,
+	form = function() return nil, ManaDot("form", "prdMana") end,
 	pieces = function()
 		local size = tonumber(Value("prdPiecesScale")) or 1
 		return size ~= 1 and math.floor(size * 100 + 0.5) .. " %" or nil
@@ -449,7 +458,7 @@ local function Stand(view, row)
 	f:SetAllPoints(P.stage)
 	f.searchAlways = true
 	f.searchLabel = L[LABEL[view]] .. " > " .. L[row.l]
-	f.settingKey = row.k
+	f.settingKey, f.searchTip = row.k, row.searchTip
 	function f.openSection()
 		if P.under:IsVisible() then P.Open(view) else P.next = view end
 		local page = P.pages[view]
