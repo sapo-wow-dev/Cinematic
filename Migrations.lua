@@ -9120,18 +9120,27 @@ end
 
 -- Overlapping Smart rules combine since 2026-12-24 (Core's plateSmartCombine), for new installs and a
 -- Reset only: combining changes what an existing setup's plates look like, so a player from before
--- stays on First one wins, in the live settings, every saved profile and every reset point (a built-in
--- that says it itself: its own). Cost: once ever, one key per saved profile.
+-- stays on First one wins, in the live settings, every saved profile, reset point, backup and deleted
+-- profile (a built-in that says it itself: its own). Cost: once ever, one key per saved profile.
 -- (db: the saved settings; Tools/offline/platetypes.lua hands in pretend ones.)
 function ns.PlateCombineOffForOld(db)
 	db.plateSmartCombine = false
+	local function Keep(saved)
+		if type(saved) ~= "table" then return end
+		local store = type(saved.settings) == "table" and saved.settings or saved
+		if store.plateSmartCombine == nil then store.plateSmartCombine = false end
+	end
 	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
-		for _, saved in pairs(type(list) == "table" and list or {}) do
-			if type(saved) == "table" then
-				local store = type(saved.settings) == "table" and saved.settings or saved
-				if store.plateSmartCombine == nil then store.plateSmartCombine = false end
-			end
+		for _, saved in pairs(type(list) == "table" and list or {}) do Keep(saved) end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Keep(backup.settings) end
 		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in ipairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
 	end
 end
 STEPS[#STEPS + 1] = function()
