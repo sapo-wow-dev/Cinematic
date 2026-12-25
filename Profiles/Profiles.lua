@@ -36,6 +36,7 @@ local GLOBAL_KEYS = {
 	hubLastLook = true, -- (the same: the look last open under each, for its Style tab)
 	peeksLog = true, -- (/cine debug peeks log)
 	addonSupportOff = true, -- (Addons page: supported addons switched off, AddonSupport.lua)
+	craftVisionFilter = true, hiderSets = true, -- (Craft Vision's skipped items; the frame hider's lists: the user, 2026-12-24)
 	conflictPicks = true, -- (Addon Conflicts: whose version plays, AddonSupport.lua)
 	frameMethods = true, -- (Addon Conflicts: how a fought frame is held, Conflicts.lua)
 	frameMaps = true, -- (Scan frames: the frames you turned on per addon, FrameMaps.lua)
