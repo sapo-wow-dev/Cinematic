@@ -65,6 +65,7 @@ ns.QUICK_WHEEL_ACTION = "CLICK CinematicQuickWheel:LeftButton"
 ns.SetPageMaster({ "quickCams" }, "cameraModes")
 
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
+local L = ns.L -- (looked up as it's shown: the language comes after this file)
 
 local HOLD = 0.3   -- a key held this long was a peek: letting go returns
 local HELD_MOST = 30 -- seconds a held key is believed (a release the game never sends)
@@ -176,7 +177,7 @@ local LASTS = { DANCE = "cancel", COWER = "cancel", SIT = "stand", SLEEP = "stan
 local EMOTE_INDEX_MOST = 1000 -- (the game's numbering has gaps)
 
 local function EmoteName(token)
-	if not token or token == "" then return "None" end
+	if not token or token == "" then return L["None"] end
 	return token:sub(1, 1) .. token:sub(2):lower()
 end
 
@@ -400,11 +401,11 @@ for _, move in ipairs(MOVES) do
 end
 -- (Once the language is set: Key Bindings' names stay as they're written here.)
 ns.OnLanguage(function()
-	for _, move in ipairs(MOVES) do _G["BINDING_NAME_" .. move.action] = "Quick cam: " .. Name(move) end
+	for _, move in ipairs(MOVES) do _G["BINDING_NAME_" .. move.action] = L["Quick cam: %s"]:format(Name(move)) end
+	_G["BINDING_NAME_" .. ns.QUICK_WHEEL_ACTION] = L["Quick cam wheel"]
+	_G["BINDING_NAME_CLICK CinematicQuickStop:LeftButton"] = L["Quick cam: %s"]:format(L["Stop"])
 end)
-_G["BINDING_NAME_" .. ns.QUICK_WHEEL_ACTION] = "Quick cam wheel"
 KeyButton("CinematicQuickStop", function(down) if down then Stop() end end)
-_G["BINDING_NAME_CLICK CinematicQuickStop:LeftButton"] = "Quick cam: Stop"
 
 -- Rounded art of our own, for the wheel's Stop and the page (no sharp edges,
 -- and Style may be off): a disc's quarters for the corners, three flat bands
@@ -647,7 +648,7 @@ local function Middle()
 	if running == lastRunning and picked == lastPicked then return end
 	lastRunning, lastPicked = running, picked
 	label:SetText(picked and Name(shown[picked]) or "")
-	sub:SetText(picked and "let go" or "")
+	sub:SetText(picked and L["let go"] or "")
 	Light(stop, running and true or false)
 	stop:SetShown(not picked)
 end
@@ -808,7 +809,7 @@ local function Wheel(down)
 	if not ns.db or not ns.Setting("quickCams") then return end
 	if down then
 		if wheel and wheel:IsShown() then Close() return end
-		if InCombatLockdown() then ns.Print("the quick cam wheel can't open in a fight") return end
+		if InCombatLockdown() then ns.Print(L["the quick cam wheel can't open in a fight"]) return end
 		if Open() then heldSince = GetTime() end
 	elseif heldSince then
 		local held = GetTime() - heldSince
@@ -830,7 +831,7 @@ KeyButton("CinematicQuickWheel", Wheel)
 local function TapWheel()
 	if not ns.db or not ns.Setting("quickCams") then return end
 	if wheel and wheel:IsShown() then Choose() return end
-	if InCombatLockdown() then ns.Print("the quick cam wheel can't open in a fight") return end
+	if InCombatLockdown() then ns.Print(L["the quick cam wheel can't open in a fight"]) return end
 	if Open() then wheel:EnableMouse(not OnPad()) end
 end
 
@@ -857,19 +858,19 @@ function ns.MakeQuickMacro(id)
 	for _, entry in ipairs(ICONS) do
 		if entry.id == id then
 			if HasMacro(entry) then return true end
-			if not _G.CreateMacro then return false, "no macros on this client" end
-			if InCombatLockdown() then return false, "not in a fight" end
+			if not _G.CreateMacro then return false, L["no macros on this client"] end
+			if InCombatLockdown() then return false, L["not in a fight"] end
 			local ok, index = pcall(_G.CreateMacro, entry.macro, entry.icon:match("[^\\]+$"), entry.body, false)
-			if not ok or not index then return false, "no free macro slot" end
+			if not ok or not index then return false, L["no free macro slot"] end
 			return true
 		end
 	end
-	return false, "no such move"
+	return false, L["no such move"]
 end
 
 -- The macro on the cursor, to drop on a bar. False and why: not picked up.
 function ns.PickupQuickMacro(id)
-	if InCombatLockdown() then return false, "not in a fight" end
+	if InCombatLockdown() then return false, L["not in a fight"] end
 	local ok, why = ns.MakeQuickMacro(id)
 	if not ok then return false, why end
 	for _, entry in ipairs(ICONS) do
@@ -878,31 +879,34 @@ function ns.PickupQuickMacro(id)
 			return true
 		end
 	end
-	return false, "no macros on this client"
+	return false, L["no macros on this client"]
 end
 
 -- The page (Camera > Quick Cams) ------------------------------------------------
 
-local WAYS = { { value = "left", text = "Left" }, { value = "right", text = "Right" } }
-local KEY_MODES = { { value = "both", text = "Hold or tap" }, { value = "tap", text = "Tap only" },
-	{ value = "hold", text = "Hold only" } }
-local function Seconds(v) return ("%.1f sec"):format(v) end
-local function Yards(v) return ("%d yards"):format(v) end
-local SETTINGS = {
-	spin = { { "slider", "quickSpinTime", "Time", 1, 10, 0.5, Seconds }, { "pick", "quickSpinWay", "Direction", WAYS } },
-	back = { { "slider", "quickBackSecs", "Time", 0.5, 3, 0.5, Seconds }, { "pick", "quickBackKey", "The key", KEY_MODES } },
-	out = { { "slider", "quickOutSecs", "Time", 0.5, 5, 0.5, Seconds },
-		{ "slider", "quickOutYards", "Distance", 10, 39, 1, Yards } },
-	flyby = {},
-	hero = { { "slider", "quickHeroYards", "Distance", 5, 15, 1, Yards },
-		{ "slider", "quickHeroOrbit", "One circle", 3, 20, 1, Seconds } },
-	reveal = { { "slider", "quickRevealTime", "Time", 1, 10, 1, Seconds },
-		{ "slider", "quickRevealFar", "Distance", 10, 39, 1, Yards } },
-	side = { { "pick", "quickSideWay", "Side", WAYS }, { "slider", "quickSideSecs", "Time", 0.5, 3, 0.5, Seconds },
-		{ "pick", "quickSideKey", "The key", KEY_MODES } },
-	portrait = { { "slider", "quickPortraitSecs", "Time", 0.5, 5, 0.5, Seconds },
-		{ "slider", "quickPortraitYards", "Distance", 5, 10, 1, Yards } },
-}
+local function Seconds(v) return (L["%.1f sec"]):format(v) end
+local function Yards(v) return (L["%d yards"]):format(v) end
+-- Each cam's own rows, made with the page (by then the language is known).
+local function CamSettings()
+	local WAYS = { { value = "left", text = L["Left"] }, { value = "right", text = L["Right"] } }
+	local KEY_MODES = { { value = "both", text = L["Hold or tap"] }, { value = "tap", text = L["Tap only"] },
+		{ value = "hold", text = L["Hold only"] } }
+	return {
+		spin = { { "slider", "quickSpinTime", L["Time"], 1, 10, 0.5, Seconds }, { "pick", "quickSpinWay", L["Direction"], WAYS } },
+		back = { { "slider", "quickBackSecs", L["Time"], 0.5, 3, 0.5, Seconds }, { "pick", "quickBackKey", L["The key"], KEY_MODES } },
+		out = { { "slider", "quickOutSecs", L["Time"], 0.5, 5, 0.5, Seconds },
+			{ "slider", "quickOutYards", L["Distance"], 10, 39, 1, Yards } },
+		flyby = {},
+		hero = { { "slider", "quickHeroYards", L["Distance"], 5, 15, 1, Yards },
+			{ "slider", "quickHeroOrbit", L["One circle"], 3, 20, 1, Seconds } },
+		reveal = { { "slider", "quickRevealTime", L["Time"], 1, 10, 1, Seconds },
+			{ "slider", "quickRevealFar", L["Distance"], 10, 39, 1, Yards } },
+		side = { { "pick", "quickSideWay", L["Side"], WAYS }, { "slider", "quickSideSecs", L["Time"], 0.5, 3, 0.5, Seconds },
+			{ "pick", "quickSideKey", L["The key"], KEY_MODES } },
+		portrait = { { "slider", "quickPortraitSecs", L["Time"], 0.5, 5, 0.5, Seconds },
+			{ "slider", "quickPortraitYards", L["Distance"], 5, 10, 1, Yards } },
+	}
+end
 
 -- A move's picture, round, in a ring (ring:SetVertexColor marks it).
 local function Portrait(frame, size)
@@ -916,12 +920,18 @@ local function Portrait(frame, size)
 	return ring, icon
 end
 
+-- A text kept to its room, on one line: a longer translation ends in "...", never over what's beside it.
+local function Keep(text, width)
+	text:SetWidth(width)
+	text:SetWordWrap(false)
+end
 local function Pill(parent, width, text, onClick, fill)
 	local button = CreateFrame("Button", nil, parent)
 	button:SetSize(width, 22)
 	Rounded(button, 10, fill or FILL)
 	button.text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	button.text:SetPoint("CENTER")
+	Keep(button.text, width - 4)
 	button.text:SetText(text or "")
 	button:SetScript("OnEnter", function(self) self.Colors(fill or FILL, GOLD) end)
 	button:SetScript("OnLeave", function(self) self.Colors(fill or FILL, EDGE) end)
@@ -1170,8 +1180,8 @@ local function HudMake()
 	HUD.bar:SetPoint("BOTTOM", f, "TOP", 0, 6)
 	local hint = HUD.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("TOP")
-	hint:SetText(ns.L["Drag to move. Drag the dot to resize."])
-	local done = Pill(HUD.bar, 70, ns.L["Done"], HudEndPlace)
+	hint:SetText(L["Drag to move. Drag the dot to resize."])
+	local done = Pill(HUD.bar, 70, L["Done"], HudEndPlace)
 	done:SetPoint("BOTTOM")
 	HUD.bar:Hide()
 
@@ -1253,11 +1263,11 @@ local SCALE = 0.75 -- (the page's wheel: the real one, smaller)
 
 function ns.CreateQuickCamsPage(kit)
 	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", "Quick Cams")
+	local title = kit.Label(content, "GameFontNormalLarge", L["Quick Cams"])
 	title:SetPoint("TOPLEFT", 16, -16)
-	local intro = kit.PageIntro(content, title, "One-off camera moves on a key each, or all on one wheel.")
+	local intro = kit.PageIntro(content, title, L["One-off camera moves on a key each, or all on one wheel."])
 	local Draw
-	kit.PageSwitch(content, "quickCams", "Enable Page", "Turns the quick cams on or off.", intro,
+	kit.PageSwitch(content, "quickCams", L["Enable Page"], L["Turns the quick cams on or off."], intro,
 		function() Draw() end)
 
 	local body = CreateFrame("Frame", nil, content)
@@ -1461,10 +1471,10 @@ function ns.CreateQuickCamsPage(kit)
 		grab:RegisterForDrag("LeftButton")
 		grab:SetScript("OnDragStart", function()
 			local ok, why = ns.PickupQuickMacro(entry.id)
-			if not ok then ns.Print(("macro not made: %s"):format(tostring(why))) end
+			if not ok then ns.Print((L["macro not made: %s"]):format(tostring(why))) end
 			Draw()
 		end)
-		kit.Tooltip(grab, Name(entry) .. ": drag to your action bar.")
+		kit.Tooltip(grab, L["%s: drag to your action bar."]:format(Name(entry)))
 		barIcons[entry.id] = grab
 	end
 	local wheelPill = Rounded(CreateFrame("Frame", nil, under), 10, FILL)
@@ -1472,7 +1482,7 @@ function ns.CreateQuickCamsPage(kit)
 	wheelPill:SetPoint("TOPRIGHT", 0, 0)
 	local wheelWord = kit.Label(wheelPill, "GameFontNormalSmall", "")
 	wheelWord:SetPoint("CENTER")
-	local wheelName = kit.Label(under, "GameFontHighlightSmall", "Wheel key")
+	local wheelName = kit.Label(under, "GameFontHighlightSmall", L["Wheel key"])
 	wheelName:SetWidth(62)
 	wheelName:SetJustifyH("RIGHT")
 	wheelName:SetPoint("RIGHT", wheelPill, "LEFT", -8, 0)
@@ -1481,12 +1491,13 @@ function ns.CreateQuickCamsPage(kit)
 	wheelKey:SetAlpha(0)
 	hooksecurefunc(wheelKey, "SetText", function(_, text)
 		-- (The menu's own "Not bound", as words that say what a click does.)
-		wheelWord:SetText(text:find("Not bound", 1, true) and "Set a key" or text)
+		wheelWord:SetText(text == L["|cff808080Not bound|r"] and L["Set a key"] or text)
 	end)
 
 	-- Then the removed moves, and Reset.
-	local shelfName = kit.Label(body, "GameFontDisableSmall", "Removed:")
+	local shelfName = kit.Label(body, "GameFontDisableSmall", L["Removed:"])
 	shelfName:SetPoint("TOPLEFT", face, "BOTTOMLEFT", 0, -6 - KEY_H)
+	Keep(shelfName, 56)
 	local chips = {}
 	for i, move in ipairs(MOVES) do
 		chips[i] = Pill(body, 84, "+ " .. Name(move), function()
@@ -1494,7 +1505,7 @@ function ns.CreateQuickCamsPage(kit)
 			Select(move.id)
 		end)
 	end
-	local reset = Pill(body, 90, "Reset wheel", function()
+	local reset = Pill(body, 90, L["Reset wheel"], function()
 		ns.ResetQuickCams()
 		Select(MOVES[1].id)
 	end)
@@ -1502,6 +1513,7 @@ function ns.CreateQuickCamsPage(kit)
 	-- The panel: a group per move, one for the wheel, one for adding.
 	local heading = kit.Label(panel, "GameFontNormalLarge", "")
 	heading:SetPoint("TOPLEFT", 14, -12)
+	Keep(heading, PANEL_W - 28)
 	local about = kit.Label(panel, "GameFontDisableSmall", "")
 	about:SetPoint("TOPLEFT", 14, -32)
 	about:SetWidth(PANEL_W - 28)
@@ -1516,7 +1528,7 @@ function ns.CreateQuickCamsPage(kit)
 		grab:RegisterForDrag("LeftButton")
 		grab:SetScript("OnDragStart", function()
 			local ok, why = ns.PickupQuickMacro(id or sel)
-			if not ok then ns.Print(("macro not made: %s"):format(tostring(why))) end
+			if not ok then ns.Print((L["macro not made: %s"]):format(tostring(why))) end
 			Draw()
 		end)
 		return grab, icon
@@ -1527,6 +1539,7 @@ function ns.CreateQuickCamsPage(kit)
 	local grabHint = kit.Label(panel, "GameFontDisableSmall", "")
 
 	local groups, picks, emoteRows, keyPills, hudRows = {}, {}, {}, {}, {}
+	local settings = CamSettings()
 	for _, entry in ipairs(ICONS) do
 		-- (Stop's key and macro are rows of the wheel's group, made just before.)
 		local stops = entry.id == "stop"
@@ -1539,12 +1552,13 @@ function ns.CreateQuickCamsPage(kit)
 		local function Row(text, top)
 			local name = kit.Label(group, "GameFontHighlightSmall", text)
 			name:SetPoint("TOPLEFT", 0, -top - 5)
+			Keep(name, PANEL_W - 28 - 120 - 6)
 			return name
 		end
 
 		-- The key: the menu's own binding button, unseen over a rounded one.
 		local keyTop = stops and 28 or 0
-		Row(stops and "Stop key" or entry.id == "wheel" and "Wheel key" or "Key", keyTop)
+		Row(stops and L["Stop key"] or entry.id == "wheel" and L["Wheel key"] or L["Key"], keyTop)
 		local pill = Rounded(CreateFrame("Frame", nil, group), 10, FILL)
 		pill:SetSize(120, 22)
 		pill:SetPoint("TOPRIGHT", 0, -keyTop)
@@ -1561,7 +1575,7 @@ function ns.CreateQuickCamsPage(kit)
 		keyPills[entry.id] = bind
 
 		local top = 28
-		for _, setting in ipairs(SETTINGS[entry.id] or {}) do
+		for _, setting in ipairs(settings[entry.id] or {}) do
 			if setting[1] == "slider" then
 				local slider = kit.Slider(group, setting[2], setting[3], setting[4], setting[5], setting[6], setting[7])
 				slider:SetPoint("TOPLEFT", 4, -top - 18)
@@ -1588,7 +1602,7 @@ function ns.CreateQuickCamsPage(kit)
 		-- The wheel left on your screen (its group is the wheel's: this runs once, with Stop's rows).
 		if stops then
 			kit.RecordKey(content, "quickHud")
-			Row("On screen", 56)
+			Row(L["On screen"], 56)
 			local shownPill = Pill(group, 120, "", function()
 				ns.GetDB().quickHud = not ns.Setting("quickHud")
 				Draw()
@@ -1596,19 +1610,19 @@ function ns.CreateQuickCamsPage(kit)
 			shownPill:SetPoint("TOPRIGHT", 0, -56)
 			hudRows.pill = shownPill
 			local function Changed() ns.QuickHudApply() end
-			hudRows.opacity = kit.Slider(group, "quickHudOpacity", "Opacity", 0, 100, 5, "%d%%", 1, Changed)
+			hudRows.opacity = kit.Slider(group, "quickHudOpacity", L["Opacity"], 0, 100, 5, "%d%%", 1, Changed)
 			hudRows.opacity:SetPoint("TOPLEFT", 4, -102)
 			hudRows.opacity:SetWidth(PANEL_W - 40)
-			hudRows.size = kit.Slider(group, "quickHudSize", "Size", 25, 100, 5, "%d%%", 1, Changed)
+			hudRows.size = kit.Slider(group, "quickHudSize", L["Size"], 25, 100, 5, "%d%%", 1, Changed)
 			hudRows.size:SetPoint("TOPLEFT", 4, -144)
 			hudRows.size:SetWidth(PANEL_W - 40)
-			hudRows.where = Row("Position", 186)
-			hudRows.move = Pill(group, 120, "Move", function() ns.QuickHudPlace() Draw() end)
+			hudRows.where = Row(L["Position"], 186)
+			hudRows.move = Pill(group, 120, L["Move"], function() ns.QuickHudPlace() Draw() end)
 			hudRows.move:SetPoint("TOPRIGHT", 0, -186)
 		end
 
 		if byId[entry.id] then
-			Row("Emote", top)
+			Row(L["Emote"], top)
 			local emote = Pill(group, 120, "", function()
 				emoting = true
 				Draw()
@@ -1617,12 +1631,12 @@ function ns.CreateQuickCamsPage(kit)
 			emoteRows[#emoteRows + 1] = { pill = emote, id = entry.id }
 			kit.RecordKey(content, "quickEmote_" .. entry.id)
 
-			local move = Pill(group, 80, "Move", function()
+			local move = Pill(group, 80, L["Move"], function()
 				moving = entry.id
 				Draw()
 			end)
 			move:SetPoint("BOTTOMRIGHT", 0, 28)
-			local remove = Pill(group, PANEL_W - 28, "Remove", function()
+			local remove = Pill(group, PANEL_W - 28, L["Remove"], function()
 				ns.RemoveQuickCam(entry.id)
 				Select("wheel")
 			end, RED)
@@ -1648,7 +1662,7 @@ function ns.CreateQuickCamsPage(kit)
 		one.token = token
 		emotePills[n] = one
 	end
-	local otherName = kit.Label(emotes, "GameFontHighlightSmall", "Other: /")
+	local otherName = kit.Label(emotes, "GameFontHighlightSmall", L["Other: /"])
 	otherName:SetPoint("TOPLEFT", 0, -6 * 28 - 9)
 	local other = CreateFrame("EditBox", nil, emotes, "InputBoxTemplate")
 	if ns.SkinEditBox then other = ns.SkinEditBox(other) end
@@ -1662,7 +1676,7 @@ function ns.CreateQuickCamsPage(kit)
 			box:SetText("")
 			SetEmote(token)
 		else
-			ns.Print(("no emote called %s"):format(box:GetText()))
+			ns.Print((L["no emote called %s"]):format(box:GetText()))
 		end
 	end)
 	other:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
@@ -1710,7 +1724,7 @@ function ns.CreateQuickCamsPage(kit)
 		Dim()
 		State(true)
 		-- (Only while the Move button is placing one.)
-		help:SetText(moving and ("Pick a spot for %s."):format(Name(byId[moving])) or "")
+		help:SetText(moving and (L["Pick a spot for %s."]):format(Name(byId[moving])) or "")
 
 		shelfName:SetShown(#gone > 0)
 		for i, move in ipairs(MOVES) do
@@ -1742,18 +1756,19 @@ function ns.CreateQuickCamsPage(kit)
 		grabHint:SetShown(sel ~= "add" and not emoting)
 		grabHint:ClearAllPoints()
 		grabHint:SetPoint("LEFT", sel == "wheel" and grabStop or grab, "RIGHT", 8, 0)
-		grabHint:SetText(sel == "wheel" and "Drag to your bar" or "Drag to your action bar")
+		grabHint:SetWidth(sel == "wheel" and 120 or 168) -- (to the panel's edge; a longer one takes a second line)
+		grabHint:SetText(sel == "wheel" and L["Drag to your bar"] or L["Drag to your action bar"])
 		for _, row in ipairs(emoteRows) do row.pill.text:SetText(EmoteName(ns.Setting("quickEmote_" .. row.id))) end
 		if emoting then
-			heading:SetText("Emote: " .. Name(byId[sel]))
-			about:SetText("Plays as the camera gets there.")
+			heading:SetText(L["Emote: %s"]:format(Name(byId[sel])))
+			about:SetText(L["Plays as the camera gets there."])
 			local now = ns.Setting("quickEmote_" .. sel)
 			for _, one in ipairs(emotePills) do
 				one.text:SetText((one.token == now and "> %s <" or "%s"):format(EmoteName(one.token)))
 			end
 		elseif sel == "add" then
-			heading:SetText("Add a cam")
-			about:SetText("Pick one for this spot.")
+			heading:SetText(L["Add a cam"])
+			about:SetText(L["Pick one for this spot."])
 			local n = 0
 			for i, move in ipairs(MOVES) do
 				addPills[i]:SetShown(Removed(move.id))
@@ -1765,9 +1780,9 @@ function ns.CreateQuickCamsPage(kit)
 		else
 			for _, entry in ipairs(ICONS) do
 				if entry.id == sel then
-					heading:SetText(entry.id == "wheel" and "Wheel and Stop" or Name(entry))
+					heading:SetText(entry.id == "wheel" and L["Wheel and Stop"] or Name(entry))
 					grabIcon:SetTexture(entry.icon)
-					about:SetText(entry.tip or "Hold its key, point at a cam and let go. Tap it to leave the wheel up.")
+					about:SetText(entry.tip and L[entry.tip] or L["Hold its key, point at a cam and let go. Tap it to leave the wheel up."])
 				end
 			end
 		end
@@ -1778,7 +1793,7 @@ function ns.CreateQuickCamsPage(kit)
 		end
 		body:SetAlpha(ns.Setting("quickCams") and 1 or 0.4)
 		local hudOn = ns.Setting("quickHud") and true or false
-		hudRows.pill.text:SetText(hudOn and "Shown" or "Hidden")
+		hudRows.pill.text:SetText(hudOn and L["Shown"] or L["Hidden"])
 		-- (Only while it's on: nothing to set for a wheel that isn't there.)
 		for _, part in ipairs({ hudRows.opacity, hudRows.size, hudRows.where, hudRows.move }) do part:SetShown(hudOn) end
 		ns.QuickHudApply()
@@ -1800,6 +1815,6 @@ function ns.CreateQuickCamsPage(kit)
 		kit.FitContentHeight(content)
 	end, content))
 	canvas:HookScript("OnHide", ns.QuickHudEndPlace) -- (Move ends with the page)
-	kit.RegisterSubpage(canvas, "Quick Cams", "Quick Cams")
+	kit.RegisterSubpage(canvas, "Quick Cams")
 end
 end) -- (ns.Module "cameras")
