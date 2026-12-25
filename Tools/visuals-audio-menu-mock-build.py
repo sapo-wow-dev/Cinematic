@@ -5,7 +5,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 art = {}
 for name in ("LetterboxScene", "Frost", "RainDrops", "RainStreaks", "Vignette", "Focus"):
-    im = Image.open(ROOT / "Textures" / (name + ".tga"))
+    im = Image.open(ROOT / ("Tools" if name == "LetterboxScene" else "Textures") / (name + ".tga"))
     buf = io.BytesIO()
     im.save(buf, "WEBP", quality=86, method=6)
     art[name] = "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()

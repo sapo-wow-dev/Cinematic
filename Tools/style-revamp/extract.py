@@ -51,7 +51,7 @@ for name in ["TargetArrow", "TargetChevron", "TargetDiamond", "TargetGlow", "Tar
 for name in ["CodexCorner", "ForgeCorner", "GladeCorner", "ReelCorner", "RimeCorner"]:
     im = Image.open(os.path.join(REPO, "Textures/Themes", name + ".tga")).convert("RGBA")
     assets["corner_" + name[:-6].lower()] = png_uri(im)
-scene = Image.open(os.path.join(REPO, "Textures/LetterboxScene.tga")).convert("RGB")
+scene = Image.open(os.path.join(REPO, "Tools/LetterboxScene.tga")).convert("RGB")
 buf = io.BytesIO(); scene.save(buf, "JPEG", quality=82)
 assets["scene"] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 fonts = {}

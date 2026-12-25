@@ -4,7 +4,7 @@ import base64, io, pathlib
 from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 buf = io.BytesIO()
-Image.open(ROOT / "Textures" / "LetterboxScene.tga").convert("RGB").save(buf, "WEBP", quality=88, method=6)
+Image.open(ROOT / "Tools" / "LetterboxScene.tga").convert("RGB").save(buf, "WEBP", quality=88, method=6)
 src = (ROOT / "Tools" / "cinemode-one-page-mock.src.html").read_text(encoding="utf-8")
 assert src.count("/*SCENE*/") == 1
 out = ROOT / "Tools" / "cinemode-one-page-mock.html"

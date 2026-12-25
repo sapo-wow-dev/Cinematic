@@ -1,10 +1,10 @@
-"""Backdrop for the Style hub's Letterbox page's preview (LetterboxStyle.lua):
+"""Backdrop for the mocks in Tools (the addon's previews had it until 2026-12-25):
 512x256, a landscape at dusk: a sky from deep blue to a warm glow, a low sun,
 thin clouds, ridges of mountains paler with distance, mist between them, a
 lake catching the light and dark pines in front. The letterbox bars are drawn
 over it, so its top and bottom hold detail too.
 Our own, made from scratch here (seeded noise, no source images); usage:
-make_letterbox_scene.py Textures/LetterboxScene.tga"""
+make_letterbox_scene.py Tools/LetterboxScene.tga"""
 import sys
 import numpy as np
 from PIL import Image
