@@ -767,6 +767,25 @@ local function RunClient(client)
 	Craft() Step(2)
 	Check("front: after walking off the next craft swings in again", #played == 2 and #steps == 0, #played .. "/" .. #steps)
 	EndCraft()
+	-- a cancelled craft holds it as a finished one does, even cancelled before the swing is done (the user, 2026-12-24:
+	-- only moving or jumping puts it back)
+	local function Cancel() Cast("UNIT_SPELLCAST_INTERRUPTED", 3275) end
+	for _, at in ipairs({ 0.2, 2 }) do
+		played, ended, steps, playing = {}, 0, {}, nil
+		Craft() Step(at) Cancel() Step(4)
+		Check(("front: a craft cancelled after %.1f s: the camera stays, the sway stopped"):format(at), ended == 0 and State().held == true
+			and #steps == 1 and steps[1].steps[1].steps[1].k == "wait", ended .. "/" .. #steps)
+		hooked.JumpOrAscendStart()
+		Check("front: ...and a jump puts it back", ended == 1 and State().held == false, tostring(ended))
+	end
+	-- cancelled mid swing, the next craft right away: the first swing goes on, nothing starts over or holds
+	played, ended, steps, playing = {}, 0, {}, nil
+	Craft() Step(0.1) Cancel() Step(1)
+	Check("front: held while it still swings", State().held == true and #steps == 0, #steps)
+	Craft() Step(2)
+	Check("front: the next craft lets the swing go on", ended == 0 and #played == 1 and #steps == 0 and State().held == false,
+		#played .. "/" .. #steps)
+	EndCraft()
 	-- Focused Crafting turned off while held: back
 	played, ended, steps, playing = {}, 0, {}, nil
 	Craft() Step(2) EndCraft()

@@ -848,6 +848,7 @@ local function StartFront()
 	if not ns.Setting("craftVisionCamera") or not ns.PlayCameraScript or ns.SceneScriptPlaying() then return end
 	if frontHeld then -- (the next craft: the sway goes on from where the camera sits, no swing in again)
 		frontHeld = false
+		if frontAt and FrontPlaying() and GetTime() - frontAt < FRONT_SWING then return end -- (still swinging round: it sways after, as it was going to)
 		if FrontPlaying() and ns.CameraScriptPlaySteps and ns.CameraScriptPlaySteps(nil, { SwayLoop() }, "craft again", 0.6) then return end
 		frontAt = nil -- (it went back meanwhile: a swing as for the first)
 	end
@@ -871,12 +872,23 @@ local function HookJump()
 	hooksecurefunc("JumpOrAscendStart", function() if frontHeld then EndFront() end end)
 end
 
--- The craft is over: the camera stays where it is (in front, zoomed in), the sway stopped, until you move or jump.
--- False when it can't (the swing isn't done, our script is gone): the caller puts it back.
+-- The craft is over, finished or cancelled: the camera stays in front, the sway stopped, until you move or jump: only
+-- those put it back (the user, 2026-12-24). Cancelled while it still swings round: it finishes the swing, then holds.
+-- False when it can't (our script is gone): the caller puts it back.
 local function HoldFront()
 	if not ns.Setting("craftVisionStay") then return false end
 	if not frontAt or not FrontPlaying() or not ns.CameraScriptPlaySteps then return false end
-	if (GetTime() - frontAt) < FRONT_SWING then return false end
+	local left, at = FRONT_SWING - (GetTime() - frontAt), frontAt
+	if left > 0 then
+		frontHeld = true
+		HookJump()
+		C_Timer.After(left, function()
+			if frontHeld and frontAt == at and FrontPlaying() then
+				ns.CameraScriptPlaySteps(nil, { HoldLoop() }, "craft over, the camera stays", 0.6)
+			end
+		end)
+		return true
+	end
 	if not ns.CameraScriptPlaySteps(nil, { HoldLoop() }, "craft over, the camera stays", 0.6) then return false end
 	frontHeld = true
 	HookJump()
