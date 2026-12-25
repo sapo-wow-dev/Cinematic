@@ -94,7 +94,7 @@ end
 ns.RegisterCamera("turns", function() return f.v ~= 0 end)
 
 local function Allowed()
-	return type(_G.FlipCameraYaw) == "function" and ns.FollowAnywhereOn and ns.FollowAnywhereOn()
+	return type(_G.FlipCameraYaw) == "function" and not ns.IsSuspended() and ns.FollowAnywhereOn and ns.FollowAnywhereOn()
 		and (ns.lastCinematic or ns.db.outsideCineCameras ~= false)
 end
 
@@ -170,7 +170,9 @@ function Step(_, dt)
 	if facing and f.facing then turned = (facing - f.facing + 180) % 360 - 180 end
 	f.facing = facing
 	if not Allowed() then
-		if InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then -- (not in this fight: the count waits for its end)
+		if ns.IsSuspended() then -- (/cine panic: nothing waits for the fight's end)
+			Drop("Cinematic is stopped")
+		elseif InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then -- (not in this fight: the count waits for its end)
 			f.v, f.held = 0, f.off ~= 0
 			HoldStyle(false)
 		else
@@ -258,7 +260,7 @@ function ns.FollowTurnsHandOver() Clear() end
 -- end where this may not run in it. Whether it was taken.
 function ns.FollowTurnsTake(off)
 	local now = Allowed()
-	if not now and ns.FollowTurnsDrift() <= 0 then return false end
+	if not now and (ns.IsSuspended() or ns.FollowTurnsDrift() <= 0) then return false end
 	f.off, f.v, f.following, f.since, f.held = off, 0, false, GetTime(), not now
 	if now then Wake() end
 	return true
@@ -298,11 +300,19 @@ frame:SetScript("OnEvent", function(_, event) -- (a compare or two each, at rest
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		f.movedInFight = ns.playerMoving
 		ns.FollowTurnsAsk() -- (the row's rule may say otherwise in a fight: read again at the next frame)
+		-- (The drift back after the last fight still to come: it waits for this one's end instead. Its timer does nothing
+		-- in a fight, so the view stayed off behind you till the next turn key. B158.)
+		if f.resumeAt ~= 0 and f.off ~= 0 then
+			f.resumeAt, f.held = 0, true
+			HoldStyle(false)
+		end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		ns.FollowTurnsAsk()
 		if f.off == 0 or not f.held then return end
 		f.held = false
-		if ns.LastCameraDrag() > f.since then
+		if ns.IsSuspended() then
+			Drop("Cinematic is stopped")
+		elseif ns.LastCameraDrag() > f.since then
 			Drop("you moved the camera in the fight")
 		elseif f.movedInFight and ns.YourFollowStyle() ~= "0" then
 			Clear() -- (your own Camera Following Style brought the view round as you moved)
