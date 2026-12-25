@@ -349,6 +349,18 @@ return {
     source = "memory: forever-plate-names",
   },
   {
+    id = "forever.plate.player-max-distance",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "nameplatePlayerMaxDistance", "nameplateMaxDistance" },
+    when = "always",
+    rule = "Players' plates have a distance of their own, nameplatePlayerMaxDistance (default 40); nameplateMaxDistance (default 45) is for NPCs and mobs. With nameplateMaxDistance 20 every friendly NPC's plate past it went and 21 players' plates past it stayed; with nameplatePlayerMaxDistance 25 a crowd of friendly players went to 27 plates. Both are secure (no change in a fight), per character, and take 100. The ~40 plate cap holds whatever they say.",
+    status = "tested",
+    tested = "2026-12-25",
+    proof = "/cine debug platerings step render, test queue q38a9 (Ironforge); /cine debug friendplates 2026-11-30",
+    source = "test: /cine debug platerings",
+  },
+  {
     id = "forever.headname.camera-distance",
     area = "nameplates",
     clients = { "forever" },

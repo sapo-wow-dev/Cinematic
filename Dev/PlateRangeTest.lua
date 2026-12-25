@@ -20,13 +20,16 @@
 --             fade eased; the row's label on the Nameplates page; a shot
 --   5 fight   both on in a fight: no blocked action, the yards still answered
 --             (proven, run 10 q44a9)
+--   6 ladder  the picks of 2026-12-25 (Tools/plate-distance-ladder-plan.md): the tabs' new rows shot, both
+--             render distances set and put back, Show within 15 as you walk up to a friendly NPC in CineMode
 -- Settings put back at the end (your rows, switches, CineMode as it was).
 -- Into CinematicDB.plateRangeTestLog. Dev copy only.
 local _, ns = ...
 -- (Step 4's: the kinds' ticks emptied, the row on.)
 local KIND_PREFIXES = { "plateAlways", "plateGroup", "plateCombat", "plateCombatPvP", "plateCinematic", "plateInCities",
 	"plateInInstances", "plateInPvP", "plateInBGs", "plateTargetEnemy", "plateTargetFriendly" }
-local NEAR_SETTINGS = { "handlePlates", "plateAlwaysNearbyEnemies" }
+local NEAR_SETTINGS = { "handlePlates", "plateAlwaysNearbyEnemies", "plateWithinNPCs", "plateAlwaysFriendlyNPCs",
+	"followFriendlyNPCs" }
 for _, kind in ipairs({ "EnemyNPCs", "Enemies" }) do
 	for _, prefix in ipairs(KIND_PREFIXES) do NEAR_SETTINGS[#NEAR_SETTINGS + 1] = prefix .. kind end
 end
@@ -91,6 +94,10 @@ ns.TestKit.Define({
 		if extra.plates then
 			ns.ApplyCVarSet(PLATES, false)
 			said[#said + 1] = "plates put back"
+		end
+		for _, cvar in pairs(ns.PlateWithin.RENDER) do
+			local was = tonumber(extra["render_" .. cvar])
+			if was and ns.PlateWithin.GetRender(cvar) ~= was then ns.PlateWithin.SetRender(cvar, was) end
 		end
 		if extra.cineWas and (extra.cineWas == "on") ~= (ns.IsCineModeOn() and true or false)
 			and Cinematic_ToggleCineMode then
@@ -208,10 +215,10 @@ ns.TestKit.Define({
 				if text and text.IsTruncated and y and hintY and math.abs(y - hintY) < 6 then
 					seen = seen + 1
 					if text:IsTruncated() then cut[#cut + 1] = tostring(text:GetText()) end
-					if text:GetText() == ns.L["Within ~30 yd"] then says = true end
+					if text:GetText() == ns.L["Within %d yd"]:format(X) then says = true end
 				end
 			end
-			r:Verdict(says, "the Distance dropdown says Within ~30 yd")
+			r:Verdict(says, "the Distance dropdown says Within 30 yd")
 			r:Verdict(#cut == 0, ("%d dropdowns on the line, cut short: %s"):format(seen,
 				#cut > 0 and table.concat(cut, ", ") or "none"))
 			r:Shot("the drawer: Within ~30 yards and what measures it", { behind = drawer })
@@ -313,7 +320,7 @@ ns.TestKit.Define({
 					local shown = item and item.status ~= "hidden" or false
 					local byRow = false
 					for _, reason in ipairs(item and item.reasons or {}) do
-						if (reason.text or ""):find(ns.L["Enemies in ~30 yd"], 1, true) then byRow = true end
+						if (reason.text or ""):find(ns.L["Enemies in"], 1, true) then byRow = true end
 					end
 					if within == true then near = near + 1 elseif within == false then far = far + 1 end
 					local ok = within == true and shown and byRow or within == false and not shown or within == nil
@@ -353,7 +360,7 @@ ns.TestKit.Define({
 			r:Shot("CineMode: Enemies within ~30 yd")
 			-- The row on the Nameplates page: its label whole, before the grid.
 			if InCombatLockdown() then return r:Skip("in a fight: the settings stay shut") end
-			pcall(ns.OpenOptionsAt, "Nameplates", ns.L["Enemies in ~30 yd"])
+			pcall(ns.OpenOptionsAt, "Nameplates", ns.L["Enemies in"])
 			r:Sleep(0.8)
 			local label = ns.nearbyRowLabel
 			if not (label and label:IsVisible()) then
@@ -408,6 +415,122 @@ ns.TestKit.Define({
 			r:Log(("in the fight: %d plate asks, %d answered by a spell"):format(asked, answered))
 			r:Verdict(blocked == 0, ("no blocked action from us in the fight: %d"):format(blocked))
 			r:Verdict(asked > 0 and answered > 0, "the yards still answered in the fight, by your spells")
+		end },
+		-- 6 ladder: the picks of 2026-12-25 (Tools/plate-distance-ladder-plan.md). The three tabs' new rows shot; the
+		-- players' render distance set and put back; then Show within 15 on friendly NPCs in CineMode while you walk up
+		-- to one: each NPC's plate against the distance, crossing in. What each step says of every plate, enemies too, logged.
+		{ key = "ladder", title = "Show within, Enemies in and the render distances", run = function(r)
+			local W = ns.PlateWithin
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			for _, tab in ipairs({ { "plateWithinNPCs", "Friendly NPCs" },
+				{ "plateNearYards", "Enemy" }, { W.RENDER.NPCs, "Settings" } }) do
+				pcall(ns.OpenOptionsAt, "Nameplates", nil, tab[1])
+				r:Sleep(0.8)
+				local box = tab[1] == "plateNearYards" and ns.nearbyYardsPick or tab[1] == W.RENDER.NPCs and ns.plateRenderBox
+					or ns.plateWithinRows and ns.plateWithinRows[tab[1]]
+				r:Verdict(box and box:IsVisible() or false, "the " .. tab[2] .. " tab's new row is on screen")
+				if box and box:IsVisible() then r:Shot("Nameplates page, " .. tab[2], { behind = box:GetParent() }) end
+			end
+			local label, pick, grid = ns.nearbyRowLabel, ns.nearbyYardsPick, ns.nearbyYardsGrid
+			local right, left = pick and pick:GetRight(), grid and grid:GetLeft()
+			r:Verdict(label and not label:IsTruncated() and right and left and right <= left or false,
+				("Enemies in: its label whole (cut %s), its pick before the grid (%s of %s)"):format(
+					tostring(label and label:IsTruncated()), tostring(right), tostring(left)))
+			-- (What each step measures with: qc10b's 20 answered as 30 and nothing said so. Looked for as long as
+			-- it takes to load, 15 s at most.)
+			for _, key in ipairs({ "helpful", "harmful" }) do
+				local list, by
+				for _ = 1, 30 do
+					list, by = ns.YardsItems(key), {}
+					local waiting = false
+					for _, ring in ipairs(list) do
+						by[ring.yards] = by[ring.yards] or ring.ready or false
+						if ring.ready == nil then waiting = true end
+					end
+					if not waiting then break end
+					r:Sleep(0.5)
+				end
+				local said, missing = {}, {}
+				for _, ring in ipairs(list) do
+					said[#said + 1] = ("%d:%d %s range %s looks %d"):format(ring.yards, ring.item, ring.ready and "ready"
+						or ring.ready == nil and "NOT LOADED" or "WRONG RANGE", tostring(ring.range), ring.tries or 0)
+				end
+				for yards, ready in pairs(by) do if not ready then missing[#missing + 1] = yards end end
+				r:Log(key .. " items: " .. table.concat(said, ", "))
+				r:Verdict(#list > 0 and #missing == 0, ("every %s step has its item (missing: %s)"):format(key,
+					#missing > 0 and table.concat(missing, ", ") or "none"))
+			end
+			for _, cvar in pairs(W.RENDER) do
+				local was = GetCVar(cvar)
+				if was == nil then
+					r:Log(cvar .. ": not on this client")
+				else
+					r:Keep("render_" .. cvar, was)
+					local set = W.SetRender(cvar, 40)
+					r:Verdict(set and tonumber(GetCVar(cvar)) == 40, cvar .. " set to 40, was " .. was .. ", now " .. tostring(GetCVar(cvar)))
+					W.SetRender(cvar, tonumber(was))
+					r:Log(cvar .. " back to " .. tostring(GetCVar(cvar)))
+				end
+			end
+			ns.TestKit.CloseSettings()
+			r:Keep("plates", true)
+			ns.ApplyCVarSet(PLATES, true)
+			r:Set("handlePlates", true)
+			r:Set("followFriendlyNPCs", false)
+			r:Set("plateAlwaysFriendlyNPCs", true)
+			r:Set("plateWithinNPCs", 15)
+			CineOn(r)
+			W.Changed()
+			local steady, crossed, shown, hidden, wrong, bad = {}, {}, 0, 0, 0, {}
+			local tally, nextAt = {}, 0
+			local fade = math.max(ns.FadeInTime(), ns.FadeOutTime()) + 0.6
+			local function Look()
+				local now = GetTime()
+				if now < nextAt then return end
+				nextAt = now + 0.25
+				for _, each in ipairs(Plates()) do
+					local unit, kind = each.unit, ns.PlateKind(each.unit)
+					if kind then
+						local line = {}
+						for _, yards in ipairs(ns.YARD_STEPS) do
+							line[#line + 1] = yards .. (({ [true] = "y", [false] = "n" })[ns.UnitWithinYards(unit, yards)] or "?")
+						end
+						line = kind .. " " .. table.concat(line, " ")
+						tally[line] = (tally[line] or 0) + 1
+					end
+					if kind == "FriendlyNPCs" and not IsTarget(unit) then
+						local okG, guid = pcall(UnitGUID, unit)
+						guid = okG and type(guid) == "string" and not (issecretvalue and issecretvalue(guid)) and guid or unit
+						local near, seen = ns.UnitWithinYards(unit, 15), steady[guid]
+						if not seen or seen.near ~= near then
+							if seen and seen.near == false and near == true then crossed[guid] = true end
+							steady[guid] = { near = near, at = now }
+						elseif now - seen.at > fade then
+							local level = W.State(unit)
+							local want = near == false and 0 or 1
+							if want == 1 then shown = shown + 1 else hidden = hidden + 1 end
+							if math.abs((level or 1) - want) > 0.02 then
+								wrong = wrong + 1
+								if #bad < 6 then bad[#bad + 1] = ("%s: within 15 %s, level %s"):format(unit, tostring(near), tostring(level)) end
+							end
+						end
+					end
+				end
+			end
+			r:WaitFor("Start about 40 yards from a friendly NPC, walk up and stand beside them.", {
+				check = function()
+					Look()
+					return next(crossed) ~= nil and shown >= 8 and hidden >= 8
+				end })
+			r:Shot("CineMode, Show within 15: the near NPC's name up, the far ones gone")
+			local list = {}
+			for line, count in pairs(tally) do list[#list + 1] = line .. " x" .. count end
+			table.sort(list)
+			for i = 1, math.min(#list, 60) do r:Log("  " .. list[i]) end
+			r:Log(("friendly NPC looks once settled: %d near, %d far, %d wrong"):format(shown, hidden, wrong))
+			if #bad > 0 then r:Log("wrong: " .. table.concat(bad, "; ")) end
+			r:Verdict(next(crossed) ~= nil, "a friendly NPC crossed 15 yards")
+			r:Verdict(shown > 0 and hidden > 0 and wrong == 0, "near ones shown, far ones hidden")
 		end },
 	},
 })

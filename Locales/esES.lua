@@ -12534,3 +12534,7 @@ L["its overview of your group's raid buffs"] = "su resumen de los beneficios de 
 -- What's new: Name Style's new page (Changelog.lua, 2026-12-25)
 L["Name Style's new page"] = "Nueva página de Estilo de nombres"
 L["Names have a new Style page: click a name to change it, and pick Game or Cinematic. Players' names can show their class and role icons too."] = "Los nombres tienen una nueva página de estilo: haz clic en un nombre para cambiarlo y elige Juego o Cinematic. Los nombres de los jugadores también pueden mostrar sus iconos de clase y rol."
+
+-- What's new: Nameplates by distance (Changelog.lua, 2026-12-25)
+L["Nameplates by distance"] = "Placas de nombre por distancia"
+L["Pick how close you need to be before friendly players' and NPCs' nameplates show in CineMode, from melee to 30 yards. You can also set how far away nameplates show at all."] = "Elige lo cerca que debes estar para que se muestren en CineMode las placas de nombre de jugadores y PNJ amistosos, desde cuerpo a cuerpo hasta 30 yardas. También puedes elegir hasta qué distancia se muestran las placas de nombre."

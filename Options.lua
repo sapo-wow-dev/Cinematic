@@ -14379,6 +14379,177 @@ function PageMakers.CreatePlatesPanel()
 			end
 			return text
 		end
+		-- The distances to pick from (Core's ns.YARD_STEPS), near to far; any: "Any" at the far end, 0.
+		local function YardSteps(most, any, unit)
+			local list = {}
+			for _, yards in ipairs(ns.YARD_STEPS) do
+				if yards <= most then
+					list[#list + 1] = { yards, yards == 5 and L["Melee"] or unit and L["%d yd"]:format(yards) or tostring(yards) }
+				end
+			end
+			if any then list[#list + 1] = { 0, L["Any"] } end
+			return list
+		end
+		-- (The same as a dropdown's choices: with Style left out, whose controls these rows use.)
+		local function StepChoices(steps)
+			local list = {}
+			for i, step in ipairs(steps) do list[i] = { value = step[1], text = step[2] } end
+			return list
+		end
+		-- A rounded row of its own over or under a grid: its name at the left.
+		local function RoundRow(anchor, rows, gap)
+			local box = CreateFrame("Frame", nil, content)
+			box:SetSize(SECTION_WIDTH, rows * 38)
+			box:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
+			if ns.RoundBox and ns.LOOK_C then ns.RoundBox(box, ns.LOOK_C.RAISED, { 0.34, 0.34, 0.36 }, 8) end
+			return box
+		end
+		local function RowName(box, words, y)
+			local name = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			name:SetPoint("LEFT", box, "TOPLEFT", 14, y)
+			name:SetText(words)
+			return name
+		end
+		-- (Its id for /cine find, as the offscreen dropdown's.)
+		local function RowFinder(box, name, key, label, tip)
+			local finder = CreateFrame("Frame", nil, content)
+			finder:SetSize(1, 1)
+			finder:SetPoint("TOPLEFT", name, "TOPLEFT")
+			finder.settingKey, finder.searchLabel, finder.searchTip = key, label, tip
+			finder.searchEdges = { top = box, bottom = box, left = box, right = box }
+			name.searchSkip = true
+		end
+		-- Show within (yd), over the Friendly and Friendly NPCs tabs' grids (Plates/PlateWithin.lua).
+		local WITHIN_TIP = L["Farther ones fade out in CineMode. Your target, pet and group keep to their own rows."]
+		-- (kinds: dimmed, as the rows under it, while your game options have all of them off.)
+		local function WithinRow(anchor, key, kinds)
+			local box = RoundRow(anchor, 1, 12)
+			local name = RowName(box, L["Show within (yd)"], -19)
+			RecordKey(content, key)
+			local steps = YardSteps(ns.FRIEND_YARDS_MAX, true)
+			local function Changed() ns.PlateWithin.Changed() end
+			if ns.RowKit then
+				local bar
+				local function Paint()
+					if not ns.db then return end
+					bar:SetOptions(steps, ns.GetDB()[key])
+					local off = true
+					for _, kind in ipairs(kinds) do off = off and ns.follow.RowOff("plate", kind) and true or false end
+					box:SetAlpha(off and 0.55 or 1) -- (GridRows.lua's HELD_ALPHA)
+				end
+				bar = ns.RowKit.Segments(box, function(value)
+					ns.GetDB()[key] = value
+					Paint()
+					Changed()
+				end)
+				bar:SetPoint("RIGHT", -8, 0)
+				bar.Refresh = Paint
+				controls[#controls + 1] = bar
+				box.bar = bar
+			else
+				local menu = Dropdown(box, key, StepChoices(steps), 120, Changed)
+				if menu then menu:SetPoint("RIGHT", -8, 0) end
+			end
+			Tooltip(box, WITHIN_TIP)
+			RowFinder(box, name, key, L["Show within (yd)"], WITHIN_TIP)
+			ns.plateWithinRows = ns.plateWithinRows or {}
+			ns.plateWithinRows[key] = box -- (for the tests)
+			return box
+		end
+		-- Enemies in: its distance, after its label in the grid.
+		local function NearPick(label)
+			RecordKey(content, "plateNearYards")
+			local steps = YardSteps(ns.YARD_STEPS[#ns.YARD_STEPS], false, true)
+			local pick
+			local widest = 66
+			if ns.RowKit then
+				local C = ns.Studio.C
+				pick = ns.RowKit.Picker(content, function(self)
+					C.OpenList(self, StepChoices(steps), ns.GetDB().plateNearYards, function(value)
+						ns.GetDB().plateNearYards = value
+						self:Refresh()
+					end)
+				end, "GameFontHighlightSmall")
+				pick:SetHeight(18)
+				pick.words:ClearAllPoints()
+				pick.words:SetPoint("LEFT", 6, 0)
+				pick.arrow:ClearAllPoints()
+				pick.arrow:SetPoint("RIGHT", -4, -1)
+				widest = 0
+				for _, step in ipairs(steps) do
+					pick.words:SetText(step[2])
+					widest = math.max(widest, math.ceil(pick.words:GetStringWidth()) + 24)
+				end
+				function pick:Refresh()
+					if not ns.db then return end
+					local now = ns.GetDB().plateNearYards
+					local words = L["%d yd"]:format(now or ns.NEAR_YARDS)
+					for _, step in ipairs(steps) do if step[1] == now then words = step[2] end end
+					self.words:SetText(words)
+					self:SetWidth(math.ceil(self.words:GetStringWidth()) + 24)
+					self:SetAlpha(ns.follow.RowOff("plate", "NearbyEnemies") and 0.55 or 1)
+				end
+				ns.RoundBox(pick, ns.LOOK_C.RAISED, { 0.34, 0.34, 0.36 }, 6)
+				pick.searchSkip = true
+				controls[#controls + 1] = pick
+			else
+				pick = Dropdown(content, "plateNearYards", StepChoices(steps), 66)
+			end
+			if not pick then return end
+			-- (Its label whole when there's room for it: it read "Enemies...", run qc10b.)
+			local words = label.GetUnboundedStringWidth and label:GetUnboundedStringWidth() or label:GetStringWidth()
+			local x = math.min(math.ceil(words) + 2, label:GetWidth() - widest - 4)
+			label:SetWidth(x)
+			pick:SetPoint("LEFT", label, "LEFT", x + 4, 0)
+			RowFinder(pick, label, "plateNearYards", L["Enemies in"], L["How near an enemy must be."])
+			label.searchSkip = nil -- (the row's own label: still found)
+			ns.nearbyYardsPick = pick -- (for /cine debug platerange)
+		end
+		-- Render distance, at the foot of the Settings tab: a slider for each of the game's settings here.
+		local function RenderRows(anchor)
+			local W, have = ns.PlateWithin, {}
+			for _, each in ipairs({ { W.RENDER.NPCs, L["NPCs"] }, { W.RENDER.Players, L["Players"] } }) do
+				if GetCVar(each[1]) ~= nil then have[#have + 1] = each end
+			end
+			if #have == 0 then return anchor end
+			local box = RoundRow(anchor, #have, 18)
+			box:SetHeight(30 + #have * 38)
+			local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			title:SetPoint("LEFT", box, "TOPLEFT", 14, -18)
+			title:SetText(L["Render distance"])
+			box.sliders = {}
+			for i, each in ipairs(have) do
+				local cvar, words = each[1], each[2]
+				local name = RowName(box, words, -30 - (i - 1) * 38 - 19)
+				local slider
+				local function Paint()
+					if ns.RowKit then slider:SetValue(W.GetRender(cvar), W.RenderDefault(cvar)) else slider:Refresh() end
+				end
+				local function Set(value)
+					value = math.floor(value / W.RENDER_STEP + 0.5) * W.RENDER_STEP
+					if InCombatLockdown() then
+						ns.Print(L["the game won't change nameplate and name settings in a fight: try again once it's over"])
+					else
+						W.SetRender(cvar, value)
+					end
+					Paint()
+				end
+				if ns.RowKit then
+					slider = ns.Studio.C.Slider(box, 300, { min = W.RENDER_MIN, max = W.RENDER_MAX, step = W.RENDER_STEP,
+						unit = L["yd"] }, Set)
+					slider.Refresh = Paint
+					controls[#controls + 1] = slider
+				else
+					slider = Slider(box, { get = function() return W.GetRender(cvar) or W.RENDER_MIN end, set = Set }, "",
+						W.RENDER_MIN, W.RENDER_MAX, W.RENDER_STEP, L["%d yd"])
+				end
+				slider:SetPoint("RIGHT", box, "TOPRIGHT", -12, -30 - (i - 1) * 38 - 19)
+				box.sliders[cvar] = slider
+				RowFinder(box, name, cvar, L["Render distance"] .. ": " .. words, L["How far away nameplates show, in yards."])
+			end
+			ns.plateRenderBox = box -- (for the tests)
+			return box
+		end
 		local function RespectBox(section, key, each, names, edit)
 			local box = FollowBox(key, names
 				and L["Names you have off in the game's options don't show. The rows below decide when the others do."]
@@ -14720,11 +14891,11 @@ function PageMakers.CreatePlatesPanel()
 			{ "Instances", L["Instances"], L["Show in dungeons, scenarios and raids."] },
 		}
 		BeginSection(friendlySection)
-		local columnTop = TableTop(RespectBox(friendlySection, "followFriendlyPlates",
+		local columnTop = TableTop(WithinRow(RespectBox(friendlySection, "followFriendlyPlates",
 			{ { "Friends", L["Friendly players"], subs = { { "FriendlyMinions", L["Minions"] } } } }, nil, {
 				{ label = L["Friendly players"], cvars = { "nameplateShowFriendlyPlayers", "nameplateShowFriends" } },
 				{ label = L["Minions"], cvars = { "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyMinions" }, parent = 1 },
-				{ label = L["Always show nameplates"], always = true } }), PLATE_LAYOUT)
+				{ label = L["Always show nameplates"], always = true } }), "plateWithinFriendly", { "Friends", "FriendlyMinions" }), PLATE_LAYOUT)
 
 		-- Two grids: friendly units, then enemy and neutral ones (below Friendly
 		-- Plates in Dungeons and Raids). Rows for particular units (your pet first,
@@ -14754,10 +14925,8 @@ function PageMakers.CreatePlatesPanel()
 			{ "ServiceNPCs", L["Service NPCs"], true },
 		}
 		local ENEMY_KINDS = {
-			-- (A unit row: enemies near you, by your spell nearest 30 yards.
-			-- No yards box since 2026-11-25: it promised any number.)
-			-- ("Enemies within ~30 yd" was cut short in the label column, run q76d2.)
-			{ "NearbyEnemies", L["Enemies in ~30 yd"] },
+			-- (A unit row: enemies as near as the pick after its label, NearPick below.)
+			{ "NearbyEnemies", L["Enemies in"] },
 			{ "Enemies", L["Enemy players"] },
 			{ "EnemyMinions", L["Minions"], true },
 			{ "EnemyNPCs", L["Hostile NPCs"] },
@@ -14775,7 +14944,7 @@ function PageMakers.CreatePlatesPanel()
 			RecentAllies = L[" The players on your Recent allies list, whatever Friendly players says."],
 			TRP3Players = L[" Players with a Total RP 3 profile, whatever Friendly players says."],
 			ServiceNPCs = L[" Vendors, trainers and other NPCs of the Kinds ticked under this row, whatever Friendly NPCs says."],
-			NearbyEnemies = L[" Hostile NPCs and enemy players within about 30 yards (your spell nearest 30 yards), whatever their rows say."],
+			NearbyEnemies = L[" Hostile NPCs and enemy players that near, whatever their rows say."],
 		}
 		-- Friendly rows: in dungeons and raids, Friendly Plates in Dungeons and
 		-- Raids decides (below the Nameplates grid), so they have no Instances box.
@@ -15110,9 +15279,10 @@ function PageMakers.CreatePlatesPanel()
 				end
 				rowTop.labelShift, rowTop.band = TOGGLE_W, i
 				AddPlateRow(rowTop, 1, kind)
-				-- (Enemies in ~30 yd: for /cine debug platerange, its label
-				-- and the row's grid, to check the label ends before it.)
+				-- (Enemies in: its distance; for /cine debug platerange, its label
+				-- and the row's grid, to check they end before it.)
 				if kind[1] == "NearbyEnemies" then
+					NearPick(lastLabel)
 					ns.nearbyRowLabel = lastLabel
 					ns.nearbyYardsGrid = rowTop.rows and rowTop.rows[#rowTop.rows]
 				end
@@ -15224,10 +15394,10 @@ function PageMakers.CreatePlatesPanel()
 		-- Blizzard setting and the game's Friendly NPCs option beside it.
 		local friendlyNPCSection = Section(L["Friendly NPC nameplates"], "FriendlyNPCs", L["Friendly NPCs"])
 		BeginSection(friendlyNPCSection)
-		local friendlyNPCTop = TableTop(RespectBox(friendlyNPCSection, "followFriendlyNPCs",
+		local friendlyNPCTop = TableTop(WithinRow(RespectBox(friendlyNPCSection, "followFriendlyNPCs",
 			{ { "FriendlyNPCs", L["Friendly NPCs"] } }, nil, {
 				{ label = L["Friendly NPCs"], cvars = { "nameplateShowFriendlyNPCs" } },
-				{ label = L["Always show nameplates"], always = true } }), PLATE_LAYOUT)
+				{ label = L["Always show nameplates"], always = true } }), "plateWithinNPCs", { "FriendlyNPCs" }), PLATE_LAYOUT)
 		local friendlyNPCFoot = AddKindRows(friendlyNPCTop, NPC_KINDS)
 		EndSection(friendlyNPCSection, friendlyNPCFoot)
 
@@ -15397,7 +15567,7 @@ function PageMakers.CreatePlatesPanel()
 			ns.follow.offscreenBox = gameCheck
 			ns.follow.edits = ns.follow.edits or {}
 			ns.follow.edits.plateOffscreen = { { spec = { label = GAME_LABEL }, check = gameCheck, cvar = GAME_CVAR } }
-			EndSection(settingsSection, group)
+			EndSection(settingsSection, RenderRows(group))
 		end
 
 		-- (Nameplate Style's Style tab and its Show in row were here till 2026-12-18: the
@@ -16525,21 +16695,19 @@ do
 			local DISTANCE_TIP = L["Only units roughly that far from you."]
 			-- (Any yards, Core's In<N>y / Past<N>y, and the fixed In/Past ones
 			-- not listed above: named from their yards.)
-			-- (~30: ns.NEAR_YARDS, by your spell nearest it, the only one the
-			-- page makes; "about" said, as it's a spell's range, not a ruler.)
 			local function DistanceName(distance)
 				if DISTANCE_NAMES[distance] then return DISTANCE_NAMES[distance] end
 				local side, yards = ns.MarkDistanceYards(distance)
 				if not side then return nil end
-				-- ("~30 yd": "Within ~30 yards" was cut short in its dropdown, run q76d2.)
-				if yards == ns.NEAR_YARDS then return side == "In" and L["Within ~30 yd"] or L["Past ~30 yd"] end
-				return (side == "In" and L["Within %d yards"] or L["Past %d yards"]):format(yards)
+				-- ("yd": "Within ~30 yards" was cut short in its dropdown, run q76d2.)
+				if yards == 5 then return side == "In" and L["Within melee"] or L["Past melee"] end
+				return (side == "In" and L["Within %d yd"] or L["Past %d yd"]):format(yards)
 			end
 			local function DistanceShort(distance)
 				if DISTANCE_SHORT[distance] then return DISTANCE_SHORT[distance] end
 				local side, yards = ns.MarkDistanceYards(distance)
 				if not side then return nil end
-				if yards == ns.NEAR_YARDS then return side == "In" and L["in ~30 yd"] or L["past ~30 yd"] end
+				if yards == 5 then return side == "In" and L["in melee"] or L["past melee"] end
 				return (side == "In" and L["in %d yd"] or L["past %d yd"]):format(yards)
 			end
 			-- A row's names and tip from its id: its kind's name (label), what's
@@ -17003,16 +17171,21 @@ do
 				end
 				return list
 			end
-			-- (Within / Past ~30 yards, by your spell nearest 30: no yards box,
-			-- it promised any number and only a few spells can tell, the user
-			-- 2026-11-25. A row's own older distance, 11 / 28 / 40 or a box's
-			-- yards from that day, stays listed for it, as it works.)
-			local NEAR_IN, NEAR_PAST = "In" .. ns.NEAR_YARDS .. "y", "Past" .. ns.NEAR_YARDS .. "y"
+			-- (Within / Past each of ns.YARD_STEPS, 2026-12-25; 40 not for friends
+			-- alone, whom nothing measures there. A row's own older distance,
+			-- 11 / 28 / 40 or a box's yards of 2026-11-25, stays listed for it, as it works.)
 			local function DistanceChoices(pick)
-				local list = { { value = "Any", text = L["Any distance"] },
-					{ value = NEAR_IN, text = DistanceName(NEAR_IN) }, { value = NEAR_PAST, text = DistanceName(NEAR_PAST) },
-					{ value = "OutOfRange", text = DISTANCE_NAMES.OutOfRange },
-					{ value = "NearAggro", text = DISTANCE_NAMES.NearAggro } }
+				local list = { { value = "Any", text = L["Any distance"] } }
+				for _, side in ipairs({ "In", "Past" }) do
+					for _, yards in ipairs(ns.YARD_STEPS) do
+						if yards <= ns.FRIEND_YARDS_MAX or not (pick and pick.who == "Friendly") then
+							local value = side .. yards .. "y"
+							list[#list + 1] = { value = value, text = DistanceName(value) }
+						end
+					end
+				end
+				list[#list + 1] = { value = "OutOfRange", text = DISTANCE_NAMES.OutOfRange }
+				list[#list + 1] = { value = "NearAggro", text = DISTANCE_NAMES.NearAggro }
 				local own = pick and pick.distance
 				local listed = false
 				for _, choice in ipairs(list) do listed = listed or choice.value == own end
@@ -17220,6 +17393,7 @@ do
 					if not yards or not ns.YardsRingInfo then return "", "" end
 					local calm, calmName, fight, fightName = ns.YardsRingInfo(yards)
 					if not calm then return L["can't measure"], L["Nothing on this character measures distance."] end
+					if calm == yards and fight == yards then return "", "" end -- (just what's picked)
 					local short = (L["%d yd"]):format(calm)
 					local tip = (L["Measured with %s (%d yards)."]):format(calmName, calm)
 					if fight and fight ~= calm then
@@ -17917,7 +18091,7 @@ do
 				if lineAt.Row then
 					local pick = PickOf(kind)
 					-- (The yards box gone, 2026-11-25: Type and Distance back to
-					-- their widths; Distance's 120 holds "Within ~30 yd".)
+					-- their widths; Distance's 120 holds "Within melee".)
 					-- (Kind 130: at 100 "Not your kill" read "Not you...", the user 2026-11-25:
 					-- "things are getting cutoff".)
 					local kindPick, PlacePicks = PickLine(drawer, pick, { 130, 110, 90, 120 }, function()

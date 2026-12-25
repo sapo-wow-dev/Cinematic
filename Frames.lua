@@ -6832,7 +6832,7 @@ do
 	end
 
 	-- Within / past some yards (the Nameplate Style Smart rows' In<N>y and
-	-- Past<N>y, ~30 since 2026-11-25; Enemies within ~30 yd). Nothing reads
+	-- Past<N>y, ~30 since 2026-11-25; Enemies in). Nothing reads
 	-- yards to a plate; only yes/no "rings" do, so X goes by your spell
 	-- nearest it (a tie: the shorter, fitting fewer plates), the interact
 	-- distances only with no spell that can say. Rings, as tested on plates
@@ -6842,7 +6842,10 @@ do
 	--     blocked-in-combat, forever.range.plates-in-combat);
 	--   * your spells' ranges, from the spellbook and the bars: attacks for
 	--     enemies, helpful ones for friends; none with a least range (they
-	--     say "not in range" up close too). Items never answer on plates.
+	--     say "not in range" up close too);
+	--   * items you don't own, of just X yards, ahead of the rest: the same
+	--     for every class (ITEM_RINGS; rule forever.range.items-on-plates,
+	--     2026-12-25). Enemies in fights too; friends out of fights only.
 	-- A ring that can't say for a unit (an attack on a friend) hands over to
 	-- the next nearest. Each answer kept for the pass (RING_KEEP s): ten rows
 	-- on 40 plates ask each plate once per ring.
@@ -6853,6 +6856,21 @@ do
 		local RING_KEEP, RING_LOOK_EVERY, SHORT_YARDS, LONG_YARDS = 0.2, 60, 11, 28
 		local rings = { harmful = {}, helpful = {} } -- { yards, id } each, by yards
 		local ringsAt, kept, keptAt = -math.huge, {}, -math.huge
+		-- (Our own probes' finds: q05f4 and q84a9 for enemies, q38a9 for
+		-- friends. A client can give an item another range (1399: 35 yards on
+		-- Forever, 30 on retail): one is only asked once its use's range
+		-- reads as its yards, ItemReady.)
+		local ITEM_RINGS = {
+			harmful = { [5] = { 8149, 15826 }, [10] = { 9606, 9618 }, [15] = { 4559, 30651 }, [20] = { 1191, 4388 },
+				[25] = { 13289, 24268 }, [30] = { 835, 1434 }, [35] = { 18904, 1402 }, [40] = { 4945, 33581 } },
+			helpful = { [5] = { 22259 }, [10] = { 21267, 23164 }, [15] = { 20065, 20066 }, [20] = { 21519 },
+				[30] = { 20908, 21038 } },
+		}
+		local ITEM_IN_RANGE = C_Item and C_Item.IsItemInRange or IsItemInRange
+		local ITEM_SPELL = C_Item and C_Item.GetItemSpell or GetItemSpell
+		-- (Its data comes a moment after it's asked for: looked for every second, ten times, then every
+		-- half minute; asked for again every fifth look, as a reply can be lost.)
+		local ITEM_TRIES, ITEM_EVERY, ITEM_LATER = 10, 1, 30
 		-- (The spell list, its seen set and the taken yards: kept and wiped each
 		-- read, not made anew; the plates' rings orders (Ordered) kept while a
 		-- read finds the same rings. Each bar or form event read it all again
@@ -6922,6 +6940,25 @@ do
 			if plain and maxRange > 0 then return maxRange end
 		end
 		local function ByYards(a, b) return a.yards < b.yards end
+		-- Whether an item's ring can be asked: its data here and its range its yards. Never given up on
+		-- (run qc10b, 2026-12-25: within 20 answered as a 30 yd spell all along, no other item behind it).
+		local function ItemReady(ring)
+			if ring.ready ~= nil then return ring.ready end
+			local now = GetTime()
+			if now < (ring.lookAt or 0) then return false end
+			ring.tries = (ring.tries or 0) + 1
+			ring.lookAt = now + (ring.tries < ITEM_TRIES and ITEM_EVERY or ITEM_LATER)
+			if (ring.tries % 5 == 1 or ring.tries > ITEM_TRIES) and C_Item and C_Item.RequestLoadItemDataByID then
+				pcall(C_Item.RequestLoadItemDataByID, ring.item)
+			end
+			local ok, name, spell = pcall(ITEM_SPELL, ring.item)
+			local range = ok and (spell or name) and RingRange(spell or name)
+			if range then
+				ring.ready = math.floor(range + 0.5) == ring.yards
+				ring.range = range
+			end
+			return ring.ready or false
+		end
 		-- (A read's rings, as yards and spell ids in read order, before they're
 		-- made into rings: made only when they differ from the kept ones.)
 		local freshYards = { harmful = {}, helpful = {} }
@@ -7048,8 +7085,10 @@ do
 				FindRings()
 			end
 		end
+		-- (One ring an item, whatever list it's in: ready once is ready.)
+		local itemRings = {}
 		-- (The rings for a kind of unit, in a fight or not, nearest X first:
-		-- { yards, index (interact) or id (spell) }. A fresh list each call:
+		-- { yards, index (interact), id (spell) or item }. A fresh list each call:
 		-- asked per X by the page, and by the plates only through Ordered's
 		-- cache below.)
 		local function Candidates(yards, key, fight)
@@ -7076,6 +7115,14 @@ do
 			table.sort(spells, Nearest)
 			table.sort(list, Nearest)
 			for i, ring in ipairs(list) do spells[#spells + 1] = ring list[i] = nil end
+			-- (Items of just these yards lead. Not friends' in a fight: the
+			-- game may block the question there.)
+			if ITEM_IN_RANGE and ITEM_SPELL and not (fight and key == "helpful") then
+				for i, id in ipairs(ITEM_RINGS[key][yards] or {}) do
+					itemRings[id] = itemRings[id] or { yards = yards, item = id, friend = key == "helpful" }
+					table.insert(spells, i, itemRings[id])
+				end
+			end
 			return spells
 		end
 		-- ([key][fight][yards] = Candidates: no strings made per plate.)
@@ -7113,8 +7160,15 @@ do
 			keptFor[unit] = keptAt
 			local answer = forUnit[ring]
 			if answer == nil then
-				if ring.index and InCombatLockdown() then
+				if (ring.index or ring.friend) and InCombatLockdown() then
 					answer = nil -- (a list made just before a fight began: never asked in one)
+				elseif ring.item then
+					if ItemReady(ring) then
+						local ok, near = pcall(ITEM_IN_RANGE, ring.item, unit)
+						if ok and not (issecretvalue and issecretvalue(near)) and near ~= nil then
+							answer = near == true or near == 1
+						end
+					end
 				elseif ring.index then
 					local ok, near = pcall(CheckInteractDistance, unit, ring.index)
 					if ok and type(near) == "boolean" and not (issecretvalue and issecretvalue(near)) then
@@ -7145,20 +7199,40 @@ do
 			return nil
 		end
 		-- (What X is measured with on this character, for the page: out of
-		-- fights and in one, enemies' rings: yards and a name each.)
+		-- fights and in one, enemies' rings: yards and a name each; no name for
+		-- an item's, which is just the yards asked for.)
 		function ns.YardsRingInfo(yards)
 			LookForRings()
 			local function Name(ring)
 				if not ring then return nil end
+				if ring.item then return ring.yards end
 				if ring.index then return ring.yards, L["interact distance"] end
 				local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(ring.id)
 					or GetSpellInfo and GetSpellInfo(ring.id)
 				return ring.yards, name or tostring(ring.id)
 			end
-			local calm, fight = Candidates(yards, "harmful", false)[1], Candidates(yards, "harmful", true)[1]
+			local function First(fight)
+				for _, ring in ipairs(Candidates(yards, "harmful", fight)) do
+					if not ring.item or ItemReady(ring) then return ring end
+				end
+			end
+			local calm, fight = First(false), First(true)
 			local calmYards, calmName = Name(calm)
 			local fightYards, fightName = Name(fight)
 			return calmYards, calmName, fightYards, fightName
+		end
+		-- (For the tests: each step's items for a kind of unit, looked for now: { yards, item, ready, range, tries }.)
+		function ns.YardsItems(key)
+			local list = {}
+			for _, yards in ipairs(ns.YARD_STEPS) do
+				for _, ring in ipairs(Candidates(yards, key, false)) do
+					if ring.item then
+						ItemReady(ring)
+						list[#list + 1] = ring
+					end
+				end
+			end
+			return list
 		end
 		-- /cine debug range's ring lines, and the offline test's way in.
 		function ns.YardsRings()

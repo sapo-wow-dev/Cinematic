@@ -1866,11 +1866,11 @@ local function InUnitRow(row, unit, kind, plate)
 	if row == "QuestMobs" then
 		return kind ~= "Friends" and kind ~= "Enemies" and ns.IsQuestMob(unit)
 	end
-	-- (Enemies in ~30 yd: hostile NPCs and enemy players that near; the
+	-- (Enemies in: hostile NPCs and enemy players as near as its pick; the
 	-- test sets ns.plates.nearYards to try others.)
 	if row == "NearbyEnemies" then
 		return (kind == "EnemyNPCs" or kind == "Enemies") and ns.UnitWithinYards ~= nil
-			and ns.UnitWithinYards(unit, ns.plates.nearYards or ns.NEAR_YARDS) == true
+			and ns.UnitWithinYards(unit, ns.plates.nearYards or ns.db.plateNearYards or ns.NEAR_YARDS) == true
 	end
 	-- (A friendly player on your Recent Allies list: kept per GUID, NameRowLook.lua.)
 	if row == "RecentAllies" then
@@ -1894,6 +1894,9 @@ local unitRowLevel = { MyPet = 0, GroupMembers = 0, GroupMinions = 0, QuestMobs 
 if ns.RECENT_ALLIES_ON then unitRowLevel.RecentAllies = 0 end
 if ns.TRP3_NAMES_ON then unitRowLevel.TRP3Players = 0 end
 
+-- (Rows that say what kind of friend a unit is, not that it's yours: Show
+-- within holds for them, as for their kind. PlateWithin.lua.)
+ns.plates.WITHIN_ROWS = { ServiceNPCs = true, RecentAllies = true, TRP3Players = true }
 local function UnitRowAlpha(unit, kind, plate)
 	local alpha = 0
 	local questPlates = ns.QuestMobsShow("plate")
@@ -1905,7 +1908,8 @@ local function UnitRowAlpha(unit, kind, plate)
 			if level > alpha then alpha = level end
 		elseif level > alpha and (questPlates or row ~= "QuestMobs") and not ns.follow.HoldsUnit(row, kind)
 			and InUnitRow(row, unit, kind, plate) then
-			alpha = level
+			if ns.plates.WITHIN_ROWS[row] then level = level * ns.PlateWithin.Level(unit, kind) end
+			if level > alpha then alpha = level end
 		end
 	end
 	return alpha
@@ -3796,7 +3800,7 @@ local function IsTarget(unit)
 end
 
 -- A kind's level from its own rows and the fade, before the unit rows
--- (Enemies in ~30 yd, your pet...) lift a plate of it. Plates can't be
+-- (Enemies in, your pet...) lift a plate of it. Plates can't be
 -- switched off in fights, only made invisible: 0 there for a kind not shown
 -- in fights. (On ns.plates: this file's main chunk is at Lua's 200 locals.
 -- The Enemies in yd fade asks it too: NearKindShown.)
@@ -3830,7 +3834,10 @@ end
 local function KindAlpha(unit, plate)
 	local kind = unit and MemoKind(unit)
 	if kind then
-		return math.max(ns.plates.KindLevel(kind), UnitRowAlpha(unit, kind, plate))
+		local level = ns.plates.KindLevel(kind)
+		-- (Show within: a friend past its yards. Neutral NPCs have none of their own.)
+		if level > 0 and kind ~= "NeutralNPCs" then level = level * ns.PlateWithin.Level(unit, kind) end
+		return math.max(level, UnitRowAlpha(unit, kind, plate))
 	end
 	-- (A kind the game won't name: hidden only if every kind is held back.)
 	if FORCED_PLATE_CVARS.active and ns.follow.EnemiesHeld() and ns.follow.HoldsPlate("Friends", true)
@@ -4017,11 +4024,14 @@ local function PlateAlphasOnce(unit, plate, besidesHeal)
 	elseif platesForced and unit and notMine then
 		local kind = MemoKind(unit)
 		name = kind and nameLevel[KIND_NAME_GROUP[kind]] or 0
+		-- (Show within takes the name along; a group member's row below has its own say.)
+		if name > 0 and kind ~= "NeutralNPCs" then name = name * ns.PlateWithin.Level(unit, kind) end
 		-- (The Names grid's Group members rows: your party or raid's players, and their minions.)
 		for _, row in ipairs(ns.UNIT_NAME_ROWS) do
 			local group = nameLevel[row] or 0
 			if group > name and InUnitRow(row, unit, kind) then
-				name = group
+				if ns.plates.WITHIN_ROWS[row] then group = group * ns.PlateWithin.Level(unit, kind) end
+				if group > name then name = group end
 			end
 		end
 		-- (Your target's, as the Target section's Names row says. Not while its
@@ -4076,7 +4086,8 @@ local function PlateAlphasOnce(unit, plate, besidesHeal)
 		local kind = MemoKind(unit)
 		if kind == "FriendlyNPCs" or kind == "NeutralNPCs" then
 			local match, byQuest = ns.PlateServiceMatch(plate, unit)
-			if match then
+			service = service * ns.PlateWithin.Level(unit, kind)
+			if match and service > name then
 				name, nameNotTitle = service, byQuest
 			end
 		end
@@ -4271,7 +4282,7 @@ function ns.plates.RollStep()
 end
 ns.plates.RollStep = ns.Profiled("Plates refresh step", ns.plates.RollStep)
 
--- Enemies in ~30 yd's plates fade in and out as they cross it, at the
+-- Enemies in's plates fade in and out as they cross it, at the
 -- Fade in / Fade out times, instead of popping (user, 2026-11-25). Who's
 -- inside is looked at every NEAR_EVERY s (Frames' ns.UnitWithinYards keeps
 -- its answers a pass anyway); each frame only the plates still fading are
@@ -4960,7 +4971,7 @@ function ns.PlatesWhy()
 	if target then Add("on", L["Your target's plate stays up (Your target row)"]) end
 	local rowLabels = { MyPet = "Your pet's plate", GroupMembers = "Group members' plates",
 		GroupMinions = "Group members' minions' plates", QuestMobs = "Quest mobs' plates",
-		NearbyEnemies = "Plates of enemies within ~30 yd", ServiceNPCs = "Service NPCs' plates",
+		NearbyEnemies = "Plates of enemies near you", ServiceNPCs = "Service NPCs' plates",
 		RecentAllies = "Recent allies' plates", TRP3Players = "TRP3 players' plates" }
 	for row, level in pairs(unitRowLevel) do
 		if level > 0.5 and rowLabels[row] then
@@ -5021,7 +5032,7 @@ function ns.PlateItemsWhy()
 		EnemyMinor = "Minor hostile NPCs", NeutralNPCs = "Neutral NPCs", NeutralMinor = "Minor neutral NPCs",
 		Friends = "Friendly players", FriendlyMinions = "Friendly minions", FriendlyNPCs = "Friendly NPCs" }
 	local unitRowLabels = { MyPet = "Your pet", GroupMembers = "Group members", GroupMinions = "Group members' minions",
-		NearbyEnemies = "Enemies in ~30 yd", ServiceNPCs = "Service NPCs", RecentAllies = "Recent allies",
+		NearbyEnemies = "Enemies in", ServiceNPCs = "Service NPCs", RecentAllies = "Recent allies",
 		TRP3Players = "TRP3 players" }
 	local placeLabels = { Cities = "Cities", Instances = "Dungeons and raids", PvP = "PvP", BGs = "Battlegrounds" }
 	local nameLabels = ns.plates.NAME_ROW_LABELS
@@ -6314,6 +6325,7 @@ local function ReleasePlates()
 	ns.ApplyCVarSet(ns.NO_OFFSCREEN_PLATE_CVARS, false)
 	platesActive = false
 	platesForced = false
+	ns.PlateWithin.SetOn(false)
 	ns.ApplyCVarSet(FORCED_PLATE_CVARS, false)
 	ns.plates.HoldEnemies(false)
 	ns.ApplyCVarSet(ns.plates.FAR_NAME_CVARS, false)
@@ -6805,6 +6817,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 		ns.plates.nearOff = nil
 		ns.plates.nearFrame:Show()
 	end
+	ns.PlateWithin.SetOn(platesForced and ns.db.handlePlates and true or false)
 	-- Kinds hidden in cinematic fights: held at 0 in combat, then let back up
 	-- at the fade-in speed, but only while plates are on their way in. Heading
 	-- out (cinematic again), they stay hidden until the fade has caught up.

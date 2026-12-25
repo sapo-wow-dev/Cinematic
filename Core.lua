@@ -1297,8 +1297,8 @@ end
 ns.MARK_DISTANCES = { "In11", "In28", "In40", "Past28", "Past40", "OutOfRange", "NearAggro" }
 -- Yards (Tools/plate-distance-plan.md, 2026-11-25): "In<N>y" within N,
 -- "Past<N>y" past it; the y ends the number so a copy's still reads
--- ("npcEnemyIn30y2"). The page makes In30y / Past30y only (ns.NEAR_YARDS:
--- your spell nearest 30); other N, 5 to 45, still read (rows made with the
+-- ("npcEnemyIn30y2"). The page makes ns.YARD_STEPS' only;
+-- other N, 5 to 45, still read (rows made with the
 -- yards box that day). The fixed ones above stay as they were (old rows,
 -- built-in profiles, shared strings): In28 is within 28.
 ns.MARK_YARDS_MIN, ns.MARK_YARDS_MAX = 5, 45
@@ -2005,9 +2005,9 @@ ns.PLATE_TARGET_ROWS = { "MyEnemyPlayerTarget", "MyEnemyNPCTarget", "MyNeutralPl
 	"MyFriendlyPlayerTarget", "MyFriendlyNPCTarget" }
 -- YourMouseover: the Target section's Mouseover row, under Your target: the
 -- unit under the mouse has its whole plate up while it's there (off to start).
--- NearbyEnemies: Enemies in ~30 yd, top of the enemy grid: hostile
--- NPCs' and enemy players' plates within about ns.NEAR_YARDS of you (Frames'
--- ns.UnitWithinYards: your spell nearest it), whatever their kind's row
+-- NearbyEnemies: Enemies in, top of the enemy grid: hostile
+-- NPCs' and enemy players' plates within plateNearYards of you (Frames'
+-- ns.UnitWithinYards), whatever their kind's row
 -- says. Always to start (fresh installs and Reset; Migrations keeps it off
 -- for setups from before, 2026-11-25). No yards to set: a number box
 -- promised distances only a few spells can tell (the user, 2026-11-25).
@@ -2035,6 +2035,16 @@ end
 DEFAULTS.plateAlwaysYourTarget = true
 DEFAULTS.plateAlwaysNearbyEnemies = true
 ns.NEAR_YARDS = 30 -- (Smart rows' Within / Past too)
+-- The distances to pick from (2026-12-25, Tools/plate-distance-ladder-plan.md):
+-- those the game can measure, 5 being melee; 40 for enemies only.
+ns.YARD_STEPS = { 5, 10, 15, 20, 30, 40 }
+ns.FRIEND_YARDS_MAX = 30
+-- Enemies in: how far, one of the steps.
+DEFAULTS.plateNearYards = ns.NEAR_YARDS
+-- Show within, on the Friendly and Friendly NPCs tabs: past it their plates
+-- and names fade out (Plates/PlateWithin.lua). 0: any distance.
+DEFAULTS.plateWithinFriendly = 0
+DEFAULTS.plateWithinNPCs = 0
 -- Your target's name row, the Target section's Names: YourTarget, as its
 -- plate's (its rule names kinds), the Names grid's Target row. See Effects.
 ns.NAME_TARGET_ROWS = { "YourTarget" }

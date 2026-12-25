@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-25", page = "Nameplates", title = "Nameplates by distance",
+		text = "Pick how close you need to be before friendly players' and NPCs' nameplates show in CineMode, " ..
+			"from melee to 30 yards. You can also set how far away nameplates show at all." },
 	{ date = "2026-12-25", page = "Name Style", title = "Name Style's new page",
 		text = "Names have a new Style page: click a name to change it, and pick Game or Cinematic. " ..
 			"Players' names can show their class and role icons too." },

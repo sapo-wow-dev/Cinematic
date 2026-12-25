@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nameplate distance menu</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Nameplates options page with new distance settings: a Show within pick on the Enemy, Friendly and Friendly NPCs tabs, an Enemies in distance pick, and two render distance sliders. A strip under the window shows which nameplates stay up as you walk closer. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own: the Nameplates page as it is today (shot 2026-12-18), the new rows in RowKit's look */
+header label{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--soft);min-height:44px}
+header input{width:18px;height:18px;accent-color:var(--green)}
+#win{height:640px}
+.tree{padding-left:26px!important}
+.in{position:absolute;left:8px;top:128px;width:560px}
+.in .tabs{height:26px;border:0;padding-left:8px;position:relative;z-index:1}
+.in .tabs button{height:20px;padding:0 6px;border:1px solid #34343a;border-bottom:0;margin-right:3px;font-size:12px;color:var(--gold);white-space:nowrap}
+.in .tabs button:disabled{cursor:default;color:#a58a1c}
+.in .tabs button.on{height:26px;color:#fff;border-color:var(--gold);border-radius:6px 6px 0 0;padding:0 8px;background:#121114;display:flex;gap:8px;align-items:center;position:relative;top:1px}
+.tabs .sw{transform:scale(.85)}
+.sec{border:1px solid #6d6a62;padding:9px 12px 14px;min-height:120px}
+.sec h2{font-weight:400;font-size:13px;color:var(--gold);margin:0 0 7px}
+.ck{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:#fff;white-space:nowrap}
+.ck i,.tick{width:15px;height:15px;border:1px solid #77777d;background:#17171a;display:grid;place-items:center;flex:none}
+.ck i::after,.tick.on::after{content:"";width:8px;height:8px;background:var(--gold)}
+.game{border:1px solid #6b5920;background:#ffd1000a;padding:4px 10px 7px;margin-top:4px;font-size:11.5px;color:var(--gold)}
+.game div{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:4px}.game .ck{font-size:11.5px}
+.new{margin-top:12px}
+.new .r .nm{font-size:14px}
+.seg button{padding:0 11px;white-space:nowrap}
+.gr{display:grid;grid-template-columns:172px 30px 97px 97px 97px 24px;align-items:center;height:24px;column-gap:1px}
+.gr.h{font-size:11.5px;text-align:center;margin-top:12px}
+.gr.alt{background:#ffffff0a}
+.gr .l{display:flex;align-items:center;gap:6px;font-size:13px;color:#fff;white-space:nowrap}
+.gr .l.sub{padding-left:35px;font-size:12px}
+.pm{width:12px;height:12px;border:1px solid #8c6a20;background:#5a0d0d;color:var(--gold);font-size:12px;line-height:9px;text-align:center;flex:none}
+.pm.no{visibility:hidden}
+.tick{margin:auto}
+.dd{height:21px;border:1px solid;font-size:11px;color:#999;padding:2px 7px;position:relative}
+.dd::after{content:"";position:absolute;right:5px;top:7px;border:5px solid transparent;border-top-color:var(--gold);border-bottom:0}
+.pen{height:21px;border:1px solid #34506b;display:grid;place-items:center;color:#ddd;font-size:11px}
+.gr select{appearance:none;font-size:13px;color:#fff;background:#1c1c1f linear-gradient(var(--gold),var(--gold)) right 7px center/7px 1.5px no-repeat;border:1px solid var(--edge);border-radius:6px;height:20px;padding:0 20px 0 7px;cursor:pointer}
+.gr select{background:var(--raised)}
+.pick{position:relative}.pick::after{content:"";position:absolute;right:6px;top:8px;border:4.5px solid transparent;border-top-color:var(--gold);border-bottom:0;pointer-events:none}
+.gr select:hover{color:var(--gold)}
+.sec input[type=range]{width:220px}
+/* under the window: what it does (not in the addon) */
+#see{margin-top:22px}
+#see h2{font-weight:400;font-size:22px;margin:0 0 2px}
+#walk{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;color:var(--soft)}
+#walk input{height:44px;flex:1 1 200px;max-width:380px}
+#walk input::-webkit-slider-thumb{width:16px;height:24px;border-radius:5px}
+#lanes{position:relative;margin-top:8px;background:#1b2226;border-radius:14px;padding:10px 0 30px;overflow:hidden}
+.lane{position:relative;height:86px;margin:0 46px 0 58px}
+.lane+.lane{border-top:1px solid #ffffff14}
+.lane>small{position:absolute;left:-48px;top:6px;font-size:13px;color:#9fadb3;white-space:nowrap}
+.lim{position:absolute;top:0;bottom:0;left:-58px;background:#3b915026;border-right:2px solid #62b973}
+.lim b{position:absolute;right:6px;top:5px;font-weight:400;font-size:13px;color:#8fd39c;white-space:nowrap}
+.p{position:absolute;top:34px;width:88px;margin-left:-44px;text-align:center;font-size:13px;line-height:1.1;color:#fff;text-shadow:1px 1px 0 #000}
+.p s{display:block;height:8px;border:1px solid #000;margin:3px 5px 0;text-decoration:none}
+.p>div{transition:opacity .35s}.p.off>div{opacity:0}
+.p::after{content:"";position:absolute;left:50%;top:38px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#7d8b91}
+.p>em{position:absolute;left:0;right:0;top:-16px;font-style:normal;font-size:13px;color:var(--gold)}
+#axis{position:absolute;left:58px;right:46px;bottom:4px;height:20px;font-size:13px;color:#9fadb3}
+#axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#note{color:var(--soft);font-size:15px;margin:10px 0 0}
+@media(max-width:600px){.p{width:66px;margin-left:-33px;font-size:13px}.lane{margin-left:34px;margin-right:36px}.lane>small{left:-26px}.lim{left:-34px}#axis{left:34px;right:36px}}
+@media(prefers-reduced-motion:reduce){.p>div{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Nameplate distance menu</h1><label><input type="checkbox" id="both" checked> Show within on Enemy too</label><button id="again">Start over</button></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px">Interface</div><div style="padding-left:20px">Combat</div><div class="g" style="padding-left:20px">Nameplates</div><div class="on" style="padding-left:30px">Nameplates</div><div style="padding-left:30px">Names</div><div style="padding-left:20px">Info</div><div style="padding-left:20px">Addons</div><div style="padding-left:10px">Camera</div><div style="padding-left:10px">Atmosphere</div><div style="padding-left:10px">Visions</div><div style="padding-left:10px">Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> Interface <span>&gt;</span> <span>Nameplates</span><i class="sw on"></i></div>
+<div class="tabs"><span class="on">Show <i class="sw on"></i></span><span>Icons</span><span>Style</span></div>
+<div class="in"><div class="tabs" id="tabs"></div><div class="sec" id="sec"></div></div>
+</div></div>
+<div class="close">Close</div>
+</div></div>
+<section id="see"><h2>What you'd see</h2>
+<div id="walk"><label for="step">Walk closer</label><input type="range" id="step" min="0" max="45" value="0"></div>
+<div id="lanes"></div>
+<p id="note">Not part of the menu. The names and distances are made up.</p></section>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i);
+// (near to far: Any, 0, is no limit, so it stands last)
+const STEPS=[[5,"Melee"],[10,"10"],[15,"15"],[20,"20"],[30,"30"],[40,"40"],[0,"Any"]];
+const OFF=name=>[name,"Always show nameplates"];
+const TABS={
+ Enemy:{t:"Enemy nameplates",game:["Enemy nameplates","Minions","Minor","Always show nameplates"],max:40,
+  rows:[["near","Enemies in"],["enemy","Enemy players"],["x1","Minions",1],["hostile","Hostile NPCs"],["x2","Minor",1],["neutral","Neutral NPCs"],["x3","Minor",1]]},
+ Friendly:{t:"Friendly nameplates",game:["Friendly players","Minions","Always show nameplates"],max:30,
+  rows:[["pet","Your pet"],["friend","Friendly players"],["x4","Minions",1],["group","Group members"],["x5","Minions",1]]},
+ "Friendly NPCs":{t:"Friendly NPC nameplates",game:OFF("Friendly NPCs"),max:30,rows:[["npc","Friendly NPCs"],["service","Service NPCs",1]]},
+ Settings:{t:"Nameplate settings"}};
+const ORDER=["Dungeons & raids","Target","Enemy","Friendly","Friendly NPCs","Parts","Settings"];
+// name, yards away, row, color, player?, always up (target, group)
+const UNITS={Enemy:[["Boar",8,"neutral","#e6c619"],["Gnoll Brute",27,"hostile","#d92b1f",0,"Target"],["Defias Thug",44,"hostile","#d92b1f"],["Orc Rogue",58,"enemy","#d92b1f",1]],
+ Friendly:[["Kira",12,"friend","#2f62d9",1],["Omino",24,"friend","#2f62d9",1],["Varian",38,"group","#2f62d9",1,"Group"],["Jaina",54,"friend","#2f62d9",1]],
+ "Friendly NPCs":[["Innkeeper",9,"npc","#22a02c"],["Guard",22,"npc","#22a02c"],["Trainer",35,"npc","#22a02c"],["Fisherman",50,"npc","#22a02c"]]};
+const fresh=()=>({within:{Enemy:0,Friendly:0,"Friendly NPCs":20},near:30,on:{near:1,hostile:1,friend:1,group:1,pet:1,npc:1},npcs:60,players:60});
+let st,tab;
+const within=t=>t==="Enemy"&&!$("both").checked?0:st.within[t];
+const words=v=>v===5?"Melee":v+" yd";
+
+function draw(){
+ $("tabs").innerHTML=ORDER.map(t=>`<button data-tab="${t}" class="${t===tab?"on":""}" ${TABS[t]?"":"disabled"}>${t.replace("&","&amp;")}${t===tab?'<i class="sw on"></i>':""}</button>`).join("");
+ const T=TABS[tab];let h=`<h2>${T.t}</h2>`;
+ if(tab==="Settings"){
+  h+=`<div style="font-size:13px;color:#fff">Allow offscreen nameplates in CineMode</div><div class="dd" style="width:180px;margin:6px 0 12px;border-color:var(--edge);color:#fff">Auto</div>
+  <div class="game">Your game options<div><span class="ck"><i></i>Show offscreen nameplates</span></div></div>
+  <div class="box new"><div class="two" style="display:block"><h2 style="margin:0">Render distance</h2></div>${[["npcs","NPCs"],["players","Players"]].map(([k,n])=>`<div class="r"><label class="nm" for="s-${k}">${n}</label><div class="c"><input type="range" id="s-${k}" data-s="${k}" min="10" max="100" step="5" value="${st[k]}"><output id="o-${k}">${st[k]} yd</output></div></div>`).join("")}</div>`;
+ }else{
+  h+=`<span class="ck"><i></i>Respect Blizzard setting</span><div class="game">Your game options<div>${T.game.map(g=>`<span class="ck"><i></i>${g}</span>`).join("")}</div></div>`;
+  if(tab!=="Enemy"||$("both").checked)h+=`<div class="box new"><div class="r"><span class="nm">Show within (yd)</span><div class="c"><div class="seg" role="group" aria-label="Show within, yards">${STEPS.filter(s=>s[0]<=T.max).map(([v,n])=>`<button data-w="${v}" aria-pressed="${st.within[tab]===v}" class="${st.within[tab]===v?"on":""}">${n}</button>`).join("")}</div></div></div></div>`;
+  h+=`<div class="gr h"><span></span><span style="color:var(--gold)">Always</span><span style="color:#e0675c">Combat</span><span style="color:#e08a3c">Target</span><span style="color:#5fa8e0">Location</span></div>`;
+  h+=T.rows.map(([k,n,sub],i)=>`<div class="gr ${i%2?"":"alt"}"><span class="l ${sub?"sub":""}">${sub?"":`<i class="pm ${k==="near"?"no":""}" style="font-style:normal">+</i>`}${n}${k==="near"?`<span class="pick"><select id="near" aria-label="Enemies in">${STEPS.filter(s=>s[0]).map(([v])=>`<option value="${v}" ${st.near===v?"selected":""}>${words(v)}</option>`).join("")}</select></span>`:""}</span><button class="tick ${st.on[k]?"on":""}" data-k="${k}" role="checkbox" aria-checked="${!!st.on[k]}" aria-label="${n}: Always"></button>${["#6b2b2b","#6b4a20","#2b4a6b"].map(c=>`<span class="dd" style="border-color:${c}">-</span>`).join("")}<span class="pen">✎</span></div>`).join("");
+  if(tab==="Friendly NPCs")h+=`<div class="gr" style="height:30px;grid-template-columns:200px 317px"><span class="l" style="padding-left:43px">Kinds</span><span class="dd" style="border-color:var(--edge);color:#fff;height:23px;padding-top:3px">Trainers</span></div>`;
+ }
+ $("sec").innerHTML=h;see();
+}
+// the strip: 0 to 60 yards
+function see(){
+ const walked=+$("step").value,x=y=>Math.min(100,y/60*100);
+ $("lanes").innerHTML=Object.keys(UNITS).map(t=>{const w=within(t);
+  return `<div class="lane">${w?`<div class="lim" style="width:calc(${x(w)}% + var(--pad,58px))"><b>${words(w)}</b></div>`:""}<small>${t}</small>${UNITS[t].map(([n,far,k,c,player,free])=>{
+   const y=Math.max(3,far-walked),drawn=y<=st[player?"players":"npcs"];
+   const row=st.on[k]&&(free==="Group"||!w||y<=w),near=t==="Enemy"&&st.on.near&&y<=st.near&&(!w||y<=w);
+   const up=drawn&&(free==="Target"||row||near);
+   return `<div class="p ${up?"":"off"}" style="left:${x(y)}%">${free&&up?`<em>${free}</em>`:""}<div>${n}<s style="background:${c}"></s></div></div>`}).join("")}</div>`}).join("")+
+  `<div id="axis">${[0,10,20,30,40,50,60].map(v=>`<span style="left:${x(v)}%">${v?v+(v===60?" yd":""):"You"}</span>`).join("")}</div>`;
+}
+const go=t=>{tab=t;draw()};
+$("tabs").onclick=e=>{const b=e.target.closest("[data-tab]");if(b&&!b.disabled)go(b.dataset.tab)};
+$("sec").onclick=e=>{const b=e.target.closest("[data-w],[data-k]");if(!b)return;
+ const key=b.dataset.w!==undefined?`[data-w="${b.dataset.w}"]`:`[data-k="${b.dataset.k}"]`;
+ if(b.dataset.w!==undefined)st.within[tab]=+b.dataset.w;else st.on[b.dataset.k]=!st.on[b.dataset.k];draw();$("sec").querySelector(key).focus({preventScroll:true})};
+$("sec").onchange=e=>{if(e.target.id==="near"){st.near=+e.target.value;see()}};
+$("sec").oninput=e=>{const k=e.target.dataset.s;if(k){st[k]=+e.target.value;$("o-"+k).textContent=st[k]+" yd";see()}};
+$("step").oninput=see;$("both").onchange=draw;
+$("again").onclick=()=>{st=fresh();$("step").value=0;$("both").checked=true;go("Friendly NPCs")};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=640*z+"px";
+ document.body.style.setProperty("--pad",innerWidth<=600?"34px":"58px")};
+addEventListener("resize",fit);fit();$("again").onclick();
+const at={"#enemy":"Enemy","#friendly":"Friendly","#npcs":"Friendly NPCs","#render":"Settings"};
+const route=()=>{if(at[location.hash])go(at[location.hash])};
+addEventListener("hashchange",route);route();
+}
+</script>
+</body>
+</html>
