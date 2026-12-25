@@ -1568,6 +1568,7 @@ local WORD_OR_NUMBER = {
 	-- (PlateHealthStyle.lua's game nameplate settings: "game" or the number picked.)
 	plateGameSize = true, plateGameAuraScale = true, plateGameDebuffPadding = true,
 	lowHealthSound = true, lowHealthGamePattern = true, lowHealthGamePattern2 = true, lowHealthGameMask = true, -- (LowHealth.lua)
+	cardOffsetY_revived = true, -- (Cards.lua: "default", as its card type, for players from before it had a start of its own)
 }
 
 -- Whether a shared setting is one this version has: a list, or a setting

@@ -388,6 +388,10 @@ function ns.ReadSharedProfile(text)
 	if (tonumber(data.defaultsSince) or 0) < 20261224 and ns.WheelStopsOldForImport then
 		ns.WheelStopsOldForImport(data.settings)
 	end
+	-- (And VITALITY RESTORED's Move up, a start of its own since 20261224: one from before followed its card type.)
+	if (tonumber(data.defaultsSince) or 0) < 20261224 and data.settings.cardOffsetY_revived == nil then
+		data.settings.cardOffsetY_revived = "default"
+	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then
 			settings[key] = value

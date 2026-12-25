@@ -8815,16 +8815,15 @@ STEPS[#STEPS + 1] = function()
 end
 
 -- The Vitality restored card starts higher on the screen (2026-12-23, Cards.lua: Move up 15%).
--- A player already here keeps the middle: Move up saved as 0 where it isn't set, in the saved
--- settings and saved profiles; not their reset points, so a profile's Reset brings the new
--- one. A new install gets the higher one. Once.
+-- A player already here keeps what they had: Move up saved as "default" (its old start: follows
+-- its card type's Move up, then every card's: the middle, unless they moved those) where it isn't
+-- set, in the saved settings and saved profiles; not their reset points, so a profile's Reset
+-- brings the new one. A new install gets the higher one. Once.
 -- Cost: once ever, a key in each copy.
 -- (db: the saved settings; Tools/offline/revivedhigher.lua hands in pretend ones.)
 function ns.RevivedHigherKeepForOld(db)
 	local function Keep(t)
-		if type(t) ~= "table" then return end
-		local value = t.cardOffsetY_revived
-		if value == nil or value == "default" then t.cardOffsetY_revived = 0 end
+		if type(t) == "table" and t.cardOffsetY_revived == nil then t.cardOffsetY_revived = "default" end
 	end
 	Keep(db)
 	for _, saved in pairs(type(db.profiles) == "table" and db.profiles or {}) do
@@ -9083,13 +9082,26 @@ end
 -- a profile's reset point with the Shoulder Cam off gets the four switches saved off here too, so
 -- restoring it turns nothing on. Only the switches: the open tab was moved once, a reset point saved
 -- since then already follows the new layout. Cost: once, a few keys per reset point.
+-- (A reset point saved after the move has Turning or Mouse Look on as no key at all, on being
+-- their start, so it looks like an old one: left alone when the profile it belongs to has either
+-- on now. The first step saved both off there, so only the player can have turned one on.)
 -- (Tools/offline/controlsmove.lua.)
 function ns.ControlsResetPointsFromShoulderCam(db)
 	local KEYS = { "tabOn:Shoulder Cam/page:turning", "tabOn:Shoulder Cam/page:headsway",
 		"tabOn:Shoulder Cam/page:mouselook", "tabOn:Shoulder Cam/page:wheelzoom" }
-	for _, point in pairs(type(db.profileResetPoints) == "table" and db.profileResetPoints or {}) do
+	local function TurnedOnSince(name)
+		local own = type(db.profiles) == "table" and db.profiles[name]
+		if type(own) == "table" and type(own.settings) == "table" then own = own.settings end
+		if name == db.liveProfile then own = db end -- (the one in use: its settings are the live ones)
+		-- (Its Shoulder Cam on: the first step wrote nothing there, so its tabs say nothing about the point.)
+		if type(own) ~= "table" then return false end
+		local cam = own.shoulderCam
+		if cam == nil then cam = ns.DEFAULTS.shoulderCam end
+		return not cam and (own[KEYS[1]] ~= false or own[KEYS[3]] ~= false)
+	end
+	for name, point in pairs(type(db.profileResetPoints) == "table" and db.profileResetPoints or {}) do
 		local store = type(point) == "table" and type(point.settings) == "table" and point.settings or point
-		if type(store) == "table" then
+		if type(store) == "table" and not TurnedOnSince(name) then
 			local on = store.shoulderCam
 			if on == nil then on = ns.DEFAULTS.shoulderCam end
 			if not on then

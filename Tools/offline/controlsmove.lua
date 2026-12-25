@@ -33,6 +33,22 @@ ns.ControlsResetPointsFromShoulderCam(old)
 Check(Off(old.profileResetPoints.a), "V2: a reset point with the Shoulder Cam off gets the four off")
 Check(old.profileResetPoints.b.settings["tabOn:Shoulder Cam/page:turning"] == true, "V2: a switch already saved is kept")
 Check(Untouched(old.profileResetPoints.on), "V2: a reset point with the Shoulder Cam on is untouched")
+-- ...a point saved after the move keeps Turning or Mouse Look on as no key (on is their start): left
+-- alone when its own profile has either on now
+local TURN, LOOKTAB = "tabOn:Shoulder Cam/page:turning", "tabOn:Shoulder Cam/page:mouselook"
+local OFF = { shoulderCam = false, [TURN] = false, [LOOKTAB] = false,
+	["tabOn:Shoulder Cam/page:headsway"] = false, ["tabOn:Shoulder Cam/page:wheelzoom"] = false }
+local function OffBut(key) local t = {} for k, v in pairs(OFF) do if k ~= key then t[k] = v end end return t end
+local since = { liveProfile = "live", shoulderCam = false, [TURN] = nil, [LOOKTAB] = false,
+	profiles = { off = OFF, turned = OffBut(TURN), looked = { settings = OffBut(LOOKTAB) }, live = OFF, cam = { shoulderCam = true } },
+	profileResetPoints = { off = { shoulderCam = false }, turned = { shoulderCam = false }, looked = { settings = { shoulderCam = false } },
+		live = { shoulderCam = false }, cam = { shoulderCam = false } } }
+ns.ControlsResetPointsFromShoulderCam(since)
+Check(Off(since.profileResetPoints.off), "V2: its profile has the four off: the point gets them off")
+Check(Untouched(since.profileResetPoints.turned), "V2: its profile has Turning on since: the point is left alone")
+Check(Untouched(since.profileResetPoints.looked.settings), "V2: its profile (.settings) has Mouse Look on since: left alone")
+Check(Untouched(since.profileResetPoints.live), "V2: the profile in use is read off the live settings (Turning on there)")
+Check(Off(since.profileResetPoints.cam), "V2: its profile's Shoulder Cam is on: that says nothing, the point gets them off")
 ns.ControlsFromShoulderCam({ shoulderCam = true, profiles = "x", profileResetPoints = 5 })
 Check(true, "no profiles or reset points tables: no error")
 if fails > 0 then os.exit(1) end
