@@ -570,9 +570,9 @@ ns.StyleFrame("names", {
 					{ "fixed", L["Fixed"], L["Names keep one size at any zoom."] } }, { client = "forever", shown = On(IsAll) }),
 				R.Choice(AllOnly("plateNameFarStep"), L["Far names"], {
 					{ 1, L["Same size"], L["Far names stay the size of near ones."] },
-					{ 0.9, L["A bit smaller"], L["Names more than 28 yards from you get 10% smaller, in one step."] },
-					{ 0.8, L["Smaller"], L["Names more than 28 yards from you get 20% smaller, in one step."] },
-					{ 0.65, L["Much smaller"], L["Names more than 28 yards from you get 35% smaller, in one step."] } },
+					{ 0.9, L["A bit smaller"], L["Names far from the camera get 10% smaller, in one step."] },
+					{ 0.67, L["Smaller"], L["Names far from the camera get a third smaller, in one step."] },
+					{ 0.65, L["Much smaller"], L["Names far from the camera get 35% smaller, in one step."] } },
 					{ client = "forever", shown = On(IsAll) }),
 				R.Slider(AllOnly("plateNameCloseSize"), L["Close size"], 50, 300, 5, "%", { scale = 100, client = "forever",
 					shown = On(IsAll), tip = L["How big names are with the camera zoomed all the way in."] }),

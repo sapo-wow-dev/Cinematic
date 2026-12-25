@@ -404,6 +404,7 @@ function ROWS.size()
 	-- (Far names: their size, of the near ones.)
 	if not FOREVER then
 		return { Percent(nil, "Far names", 50, 100, 1, { key = "plateNameFarStep", off = function() return DB().plateNameFixedSize == false end }),
+			Slide("MinPx", "Never smaller than", 6, 30, 1), Slide("MaxPx", "Never bigger than", 12, 80, 1),
 			Slide(nil, "Raise", -30, 30, 1, { key = "plateNameY" }), Nav("sizeMore", "More") }
 	end
 	return { Seg(nil, "Names are", SIZES, { key = "plateNameSizeBy" }),

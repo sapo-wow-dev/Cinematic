@@ -348,7 +348,7 @@ if Update and ns.plateSightNear and ns.plateSightNear.Decide then
 	Check(plain.size > 0.9 and plain.size < 1.05, ("Min size 8: a name over it left alone (%.2f)"):format(plain.size))
 	Check(never.size == plain.size, "Min size 0: nothing raised")
 	ns.db.plateNameMinPx = nil
-	Check(ns.NameLookValue("all", "MinPx") == 8, "Min size: Default's value starts at 8 px (the game's)")
+	Check(ns.NameLookValue("all", "MinPx") == 14, "Min size: Default's value starts at 14 px")
 	ns.db.plateNameMinPx = 14
 	Check(ns.NameLookValue("all", "MinPx") == 14 and ns.NameLookValue("FriendlyNPCs", "MinPx") == 14,
 		"Min size: a row with none of its own takes Default's")

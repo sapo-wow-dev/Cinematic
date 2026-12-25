@@ -105,7 +105,9 @@ end
 -- oneSize: never far.)
 local inView, oneSize = false, false
 local lateAt, wrongTill -- (a name out of view, then up far while near till wrongTill)
+local ramp -- (when the camera began a slow way out, 15 yards a second)
 local function Sizes()
+	if ramp then zoom = math.min(15, (now - ramp) * 15) if zoom == 15 then ramp = nil end end
 	for i, npc in ipairs(NPCS) do
 		local text, far = ours[plates[i]], not oneSize and zoom + npc[2] > 18
 		if i == 1 and wrongTill and now < wrongTill then far = true end
@@ -207,7 +209,16 @@ do
 	end
 	inView = false
 	Sizing("a name up at the wrong size", 1)
-	ns.GAME_ZOOM.CameraZoomIn, lateAt, wrongTill = In, nil, nil
+	-- (One comes up near while the camera is on its way out, far a moment later: right both times, qf0b4.)
+	local Out = ns.GAME_ZOOM.CameraZoomOut
+	outs, wrongTill = 0, nil
+	ns.GAME_ZOOM.CameraZoomIn = function(by) outs = outs + 1 In(by) end
+	ns.GAME_ZOOM.CameraZoomOut = function(by)
+		if outs == 6 and by == 20 then ramp, lateAt = now, now + 0.8 else Out(by) end
+	end
+	Sizing("a name up as the camera moves out", 0)
+	Check(#Lines("right as it came up") == 1, "sizes: told from one at the wrong size")
+	ns.GAME_ZOOM.CameraZoomIn, ns.GAME_ZOOM.CameraZoomOut, lateAt, wrongTill = In, Out, nil, nil
 	inView, oneSize = false, true
 	Sizing("never a far one", 3)
 	oneSize, sunk = false, true

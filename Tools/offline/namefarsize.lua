@@ -122,7 +122,9 @@ near.FarLines()
 Check(near.farOut == nil, "plates at one size: no distance told, no guess")
 for key, value in pairs(set) do cvars[key] = value end
 
--- 2. A walk away and back.
+-- 2. A walk away and back. (A picked Min of 8: names here draw ~14 px near, so the start's 14 holds them at one
+-- size. Its own cases: 9.)
+ns.db.plateNameMinPx = 8
 Up()
 Run(0.5)
 local full = Text().size
@@ -337,6 +339,44 @@ for i = 1, 10000 do near.Far(plate, i % 2 == 0, ui) end
 local made = collectgarbage("count") - before
 collectgarbage("restart")
 Check(made < 1, ("10000 readings: %.2f KB made"):format(made))
+
+-- 9. Min size's start, 14 px (the user, 2026-12-25: far names too small to read): it holds what distance takes off,
+-- and makes no name bigger than it is up close. A picked one holds them all, as before.
+ns.db.plateNameMinPx = nil
+do
+	local minPx, from = ns.NameLookValue("all", "MinPx")
+	Check(minPx == 14 and from == "game", "Min size starts at 14 px, not picked")
+	local at = {}
+	near.out[at] = false
+	local function Px(per, far, picked, maxPx)
+		near.out[at] = far
+		local text = { plate = at, pxPer = per, scaleRatio = 1, minPx = picked or 14, minSoft = not picked, maxPx = maxPx or 24 }
+		return math.floor(ns.PlateNameSolve(text, true) * per + 0.5)
+	end
+	local base = Px(100, false, 1, 0) / 100
+	-- { near px, picked Min, Max, the near px drawn, the far px drawn }
+	for _, c in ipairs({ { 17, nil, 24, 17, 14 }, { 24, nil, 24, 24, 16 }, { 15, nil, 24, 15, 14 }, { 12, nil, 24, 12, 12 },
+		{ 10, nil, 24, 10, 10 }, { 6, nil, 24, 8, 8 }, { 17, nil, 12, 12, 12 }, { 17, 8, 24, 17, 11 }, { 10, 14, 24, 14, 14 },
+		{ 17, 20, 24, 20, 20 } }) do
+		local nearPx, farPx = Px(c[1] / base, false, c[2], c[3]), Px(c[1] / base, true, c[2], c[3])
+		Check(nearPx == c[4] and farPx == c[5], ("%d px near, Min %s, Max %d: %d near, %d far (%d, %d)"):format(c[1],
+			c[2] and c[2] .. " picked" or "as it starts", c[3], nearPx, farPx, c[4], c[5]))
+	end
+	-- (On a plate: told soft as it's drawn, and picked at once.)
+	yards = 5
+	Up()
+	Run(1)
+	Check(Text().minSoft == true and Text().minPx == 14, "drawn: the start")
+	ns.db.plateNameMinPx = 14
+	ns.RefreshPlateNameStyle()
+	Run(1)
+	Check(Text().minSoft == false, "14 picked by hand: held whatever the name's size")
+	ns.db.plateNameMinPx = nil
+	-- (The page's preview.)
+	Check(ns.NameSizeAt(20, 4, true) == 14 and ns.NameSizeAt(20, 4, false) == 20 and ns.NameSizeAt(10, 4, true) == 10,
+		("the page's sample: 20 near, 14 far; 10 stays 10 (%d, %d, %d)"):format(ns.NameSizeAt(20, 4, false),
+			ns.NameSizeAt(20, 4, true), ns.NameSizeAt(10, 4, true)))
+end
 print(failed == 0 and "ALL PASS" or failed .. " FAILED")
 if failed > 0 then os.exit(1) end
 -- luacheck: pop

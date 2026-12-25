@@ -989,8 +989,10 @@ local function SizesNow(r, label, seen)
 			if not placed then off = off + 1 end
 			seen[each.unit] = seen[each.unit] or {}
 			seen[each.unit][far and "far" or "near"] = text.size
+			seen[each.unit].text = text
 			r:Log(("  %s, %s: %.1f yards from the camera, %s, size %s (%s px), lifted %s%s%s"):format(label, each.name, yards,
-				tostring(far == nil and "not told" or far and "far" or "near"), Num(text.size, 3), tostring(text.px),
+				tostring(far == nil and "not told" or far and "far" or "near"), Num(text.size, 3),
+				tostring(text.px or text.pxPer and math.floor(text.size * text.pxPer + 0.5)),
 				tostring(text.rise), bad and " WRONG SIZE" or "", placed and "" or " WRONG PLACE"))
 		end
 	end
@@ -1008,7 +1010,18 @@ local function WatchSizes(r, label, seconds)
 				-- (A name that came up at the wrong size: told far while its plate was growing in, the chest of q1ddc. fits: its
 				-- size was once right for its distance; a new plate's distance is told from 0.3 s on.)
 				local at = GetTime()
-				if not was or was.plate ~= each.plate then was = { bornAt = at, fits = at == began } end -- (standing already: not judged)
+				local zoom = GetCameraZoom() or 0
+				if not was or was.plate ~= each.plate then was = { bornAt = at, fits = at == began, zoom = zoom } end -- (standing already: not judged)
+				if was.plate and was.size ~= size and not was.fits then
+					-- (Up while the camera was on its way: right then, if the line lay between. Its yards as it came up: now's,
+					-- less what the camera has moved since. qf0b4's resident, up mid zoom out, read as wrong.)
+					local now, isFar = YardsOf(each.plate), ns.plateSightNear.out[each.plate]
+					local then_ = now and now - (zoom - was.zoom)
+					local moved = math.abs(zoom - was.zoom) > 1
+					was.fits = moved and then_ ~= nil and (isFar and then_ < 20 or isFar == false and then_ > 16) or false
+					r:Log(("  %s, %s: up at %s yards, camera %.1f, now %s, %.1f: %s"):format(label, each.name, Num(then_, 1), was.zoom,
+						Num(now, 1), zoom, was.fits and "right as it came up" or "wrong as it came up"))
+				end
 				if was.plate and was.size ~= size and not was.fits then
 					flips = flips + 1
 					r:Log(("  %s, %s: came up at the wrong size, right %.2f s later"):format(label, each.name, at - was.bornAt))
@@ -1077,7 +1090,13 @@ local function SizeLooks(r)
 			both = both + 1
 			ratios[#ratios + 1] = ("%.2f"):format(sizes.far / sizes.near)
 			-- (Whole pixels: a few hundredths either way. q5aee passed with 0.82, a wrong measure held by Min size.)
-			if math.abs(sizes.far / sizes.near - ns.DEFAULTS.plateNameFarStep) > 0.06 then off67 = off67 + 1 end
+			-- (Never under Min size: 14 px of a near 17 is 0.82.)
+			local want, text = ns.DEFAULTS.plateNameFarStep, sizes.text
+			if text and text.pxPer and text.minPx then
+				local near = sizes.near * text.pxPer
+				want = math.max(want, ns.NameMinPx(text.minPx, text.minSoft, near, text.maxPx) / near)
+			end
+			if math.abs(sizes.far / sizes.near - want) > 0.06 then off67 = off67 + 1 end
 		end
 	end
 	r:Log("ANSWER far size of near, each name seen at both: " .. table.concat(ratios, " "))
@@ -1100,7 +1119,7 @@ local function SizeLooks(r)
 	r:Verdict(drawn == 4, ("our names up in %d of 4 looks"):format(drawn))
 	r:Verdict(wrong == 0, ("%d names at the wrong size for their distance"):format(wrong))
 	r:Verdict(off == 0, ("%d names off the plate's edge"):format(off))
-	r:Verdict(both > 0 and off67 == 0, ("%d names seen near and far, %d of them not at two thirds"):format(both, off67))
+	r:Verdict(both > 0 and off67 == 0, ("%d names seen near and far, %d of them not at two thirds or Min size"):format(both, off67))
 	r:Verdict(flips == 0, ("%d names came up at the wrong size"):format(flips))
 	r:Verdict(changes > 0 and visible == 0, ("%d changes of size as the camera moved, %d of them in view"):format(changes, visible))
 end

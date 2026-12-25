@@ -1366,13 +1366,15 @@ local function DrawName(text, name, unit)
 		-- (Its row's Min and Max size, read before the size is used: UpdateLook ran
 		-- before them. A changed one works the size out again now, not a layout
 		-- later (the user, 2026-12-16). Only when they changed: no extra pass.)
-		local minPx, maxPx = tonumber(NameStyle(row, "MinPx")) or 0, tonumber(NameStyle(row, "MaxPx")) or 0
-		if (minPx ~= text.minPx or maxPx ~= text.maxPx) and text.pxPer and ns.PlateNameUpdateLook then
-			text.minPx, text.maxPx = minPx, maxPx
+		local minPx, from = ns.NameLookValue(row, "MinPx")
+		minPx = tonumber(minPx) or 0
+		local minSoft, maxPx = from == "game", tonumber(NameStyle(row, "MaxPx")) or 0
+		if (minPx ~= text.minPx or maxPx ~= text.maxPx or minSoft ~= text.minSoft) and text.pxPer and ns.PlateNameUpdateLook then
+			text.minPx, text.maxPx, text.minSoft = minPx, maxPx, minSoft
 			ns.PlateNameUpdateLook(text)
 			text.dirty = nil -- (this draw takes the new size)
 		end
-		text.minPx, text.maxPx = minPx, maxPx
+		text.minPx, text.maxPx, text.minSoft = minPx, maxPx, minSoft
 		local scale = text.size * (tonumber(NameStyle(row, "Size")) or 1) * (look and look.size or 1)
 		SetNameFont(text, object, file, size, scale, Outlined(flags, rim and 0 or outline))
 		-- (Its font's height per unit of text.size, for pxPer below.)
@@ -1645,6 +1647,7 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 		size = px * (text.rowMul or 1) / per0
 		if trace then trace.flatPx = size * per0 end
 	end
+	local near = size -- (before the far step: Min size's start holds no name bigger than this)
 	if step then
 		-- (Not under the floor Look holds: the step on a name near it made 0.4
 		-- and 0.33, the user, 2026-12-15, names too small.)
@@ -1675,6 +1678,7 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 	-- 2026-12-15): no name under it, whatever shrank it. pxPer is the measure
 	-- taken already (none yet or too small: no pixel floor, the two above hold).
 	local minHeld = false
+	if text.minSoft and per then minPx = ns.NameMinPx(minPx, true, near * per, maxPx) end
 	if not flat and minPx and minPx > 0 and per and per > 0 and size * per < minPx then
 		size = math.min(3, minPx / per)
 		minHeld = true
@@ -1755,7 +1759,9 @@ function ns.NameSizeNow(measure)
 	end
 	if not from then return nil end
 	sizeText.plate, sizeText.pxPer, sizeText.scaleRatio, sizeText.rowMul, sizeText.px = from.plate, from.pxPer, from.scaleRatio, mul, nil
-	sizeText.minPx, sizeText.maxPx = tonumber((ns.NameLookValue("all", "MinPx"))) or 0, tonumber((ns.NameLookValue("all", "MaxPx"))) or 0
+	local minPx, minFrom = ns.NameLookValue("all", "MinPx")
+	sizeText.minPx, sizeText.maxPx = tonumber(minPx) or 0, tonumber((ns.NameLookValue("all", "MaxPx"))) or 0
+	sizeText.minSoft = minFrom == "game"
 	sizeNow.exact, sizeNow.held, sizeNow.raw = nil, nil, nil
 	for _, far in ipairs({ false, true }) do
 		sizeWhat.out = far
@@ -1799,11 +1805,14 @@ function ns.PlateNameWhyLines(text)
 		out[#out + 1] = L["Its plate is drawn at %.2f of your UI's scale (the game shrinks it): the name shows at %.2f of normal"]
 			:format(text.scaleRatio, size * text.scaleRatio)
 	end
-	if text.minPx and text.minPx > 0 and text.pxPer and size * text.pxPer <= text.minPx + 0.51 then
-		out[#out + 1] = L["Held at %d pixels: your Min size"]:format(text.minPx)
+	-- (The Min in force: the start's holds only what distance takes off, ns.NameMinPx.)
+	local worked = {}
+	if text.pxPer then ns.PlateNameSolve(text, false, worked) end
+	if worked.minHeld then
+		out[#out + 1] = L["Held at %d pixels: your Min size"]:format(worked.minPx + 0.5)
 	end
 	if text.maxPx and text.maxPx > 0 and text.pxPer and size * text.pxPer >= text.maxPx - 0.51
-		and not (text.minPx and text.minPx >= text.maxPx) then
+		and not (worked.minPx and worked.minPx >= text.maxPx) then
 		out[#out + 1] = L["Held at %d pixels: your Max size"]:format(text.maxPx)
 	end
 	-- (Its Far names step: where it applies at all.)

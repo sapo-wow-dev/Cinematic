@@ -210,10 +210,14 @@ function ns.NameSizeAt(px, zoom, far)
 	measure.rowMul, measure.scaleRatio, measure.px, measure.pxPer, measure.minPx, measure.maxPx = 1, 1, nil, nil, nil, nil
 	what.sizeBy, what.zoom, what.out = "fixed", nil, false
 	local usual = ns.PlateNameSolve(measure, true, nil, what)
-	what.sizeBy, what.zoom, what.out = nil, zoom, far and true or false
+	what.sizeBy, what.zoom, what.out = nil, zoom, false
+	local near = ns.PlateNameSolve(measure, true, nil, what)
+	what.out = far and true or false
 	local size = ns.PlateNameSolve(measure, true, nil, what)
 	local at = px * size / (usual > 0 and usual or 1)
-	local least, most = tonumber((ns.NameLookValue("all", "MinPx"))) or 0, tonumber((ns.NameLookValue("all", "MaxPx"))) or 0
+	local least, from = ns.NameLookValue("all", "MinPx")
+	local most = tonumber((ns.NameLookValue("all", "MaxPx"))) or 0
+	least = ns.NameMinPx(tonumber(least) or 0, from == "game", px * near / (usual > 0 and usual or 1), most)
 	if most > 0 then at = math.min(at, most) end
 	return math.max(1, math.floor(math.max(at, least) + 0.5))
 end

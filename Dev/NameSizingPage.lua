@@ -304,7 +304,7 @@ function ns.CreateNameSizingPage(kit)
 			local lines = { "zoom  Zoom px / Fixed px  (this plate, its row, the real code)" }
 			local probe = rows.sourceText
 			if not probe then sweepText:SetText("No plate picked.") return end
-			local scratchText = { plate = nil, pxPer = probe.pxPer, minPx = probe.minPx, maxPx = probe.maxPx,
+			local scratchText = { plate = nil, pxPer = probe.pxPer, minPx = probe.minPx, minSoft = probe.minSoft, maxPx = probe.maxPx,
 				scaleRatio = probe.scaleRatio, nameRow = probe.nameRow, rowMul = probe.rowMul }
 			for z = 0, ZOOM_MAX, 2 do
 				local a = ns.NameSizingRows(scratchText, true, { zoom = z, sizeBy = "zoom", out = false })

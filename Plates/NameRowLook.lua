@@ -82,8 +82,10 @@ end)
 -- The settings a row can hand on, and what the game's look gives each (the
 -- last step). Font "usual": General's font while the Style hub is on (as
 -- these names have always had), else the plate's own.
+-- (MinPx: 14 since 2026-12-25, 8 before: far names, two thirds of near, were too small to read, the user. Not
+-- picked, it holds only what distance takes off: a name smaller than it up close keeps its size, ns.NameMinPx.)
 local GAME = {
-	Font = "usual", Size = 1, Alpha = 1, MinPx = 8, MaxPx = 24, Outline = 0, OutlineColor = "black", Shadow = false, ShadowAlpha = 1,
+	Font = "usual", Size = 1, Alpha = 1, MinPx = 14, MaxPx = 24, Outline = 0, OutlineColor = "black", Shadow = false, ShadowAlpha = 1,
 	Colour = true, Friends = "blue", Enemies = "react", Hostile = "game", Neutral = "game", Friendly = "game",
 	Glow = "none", Back = "none", BackAlpha = 0.6, Line2Size = 1, Line2Color = "name",
 	-- (2026-11-16: the glow's opacity and size; the band's border, its thickness.)
@@ -106,6 +108,16 @@ local GAME = {
 local PX_BASE = 20
 ns.NAME_PX_BASE = PX_BASE
 ns.NAME_LOOK_GAME = GAME
+-- The least pixels a name is held at whatever its size (MinPx's start till 2026-12-25).
+local PX_LEAST = 8
+-- The Min size a name is held at, in pixels: one picked, as it is; the start (soft), no more than the name's size
+-- up close (near, in pixels) or its Max, so it never makes a name bigger than it was picked. No garbage.
+function ns.NameMinPx(minPx, soft, near, maxPx)
+	if not soft or not minPx then return minPx end
+	if near and near < minPx then minPx = near end
+	if maxPx and maxPx > 0 and maxPx < minPx then minPx = maxPx end
+	return minPx > PX_LEAST and minPx or PX_LEAST
+end
 -- The colors, by the setting that picks them, as they start.
 local COLORS = {
 	OutlineColor = { 0, 0, 0 }, Colour = { 1, 1, 1 }, Hostile = { 1, 0.25, 0.2 }, Neutral = { 1, 0.9, 0.3 },
@@ -651,7 +663,7 @@ function ns.MigrateNameExactPxTable(t)
 	for _, each in ipairs(ns.NAME_ROWS) do
 		local row = each.key
 		local px = flatPx * OldName(row) / PX_BASE
-		local min, max = Chain(row, "MinPx", GAME.MinPx), Chain(row, "MaxPx", GAME.MaxPx)
+		local min, max = Chain(row, "MinPx", PX_LEAST), Chain(row, "MaxPx", GAME.MaxPx)
 		if max > 0 and px > max then px = max end
 		if min > 0 and px < min then px = min end
 		drawn[row] = { name = Round(px), line = Round(px * OldLine(row) / OldName(row)) }

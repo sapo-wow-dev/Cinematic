@@ -6,7 +6,7 @@
 -- yards from you crossed, the camera's zoom, its row changed), and the line
 -- under it (PlateGuild.lua), which copies the name's font, kept the old size
 -- till its plate was next laid out.
--- Checked, through the watch's own OnUpdate: walking out past 28 yards and
+-- Checked, through the watch's own OnUpdate: going far from the camera and
 -- back, with the second line's Size at 100% and at 80%; zooming with Size by
 -- Zoom; a row change. After each: name and title sizes in step, and the name
 -- really did change size. And nothing resized: the title not drawn again.
@@ -19,6 +19,10 @@ wow.Install(client)
 local clock, near, cameraZoom = 100, true, 5
 GetTime = function() return clock end
 CheckInteractDistance = function() return near end
+-- (Far names go by the camera since 2026-12-25, read off the plate's scale: 2% smaller at the far end.)
+local FAR_CVARS = { nameplateMinScale = "0.98", nameplateMaxScale = "1", nameplateMinScaleDistance = "0", nameplateMaxScaleDistance = "0" }
+local realGet = GetCVar
+GetCVar = function(name) return FAR_CVARS[name] or realGet(name) end
 GetCameraZoom = function() return cameraZoom end
 InCombatLockdown = function() return false end
 GetPhysicalScreenSize = function() return 2560, 1440 end
@@ -55,6 +59,7 @@ GetGuildInfo = function() return "Superior Fisherman" end
 ns.Reachable = function() return true end
 ns.namesTestNoSight = true
 ns.db.styleGeneral, ns.db.plateNameStyle, ns.db.handleNames = true, true, true
+ns.db.plateNameMinPx = 8 -- (a picked one, so far names step down here: names draw ~8.5 px in this stand-in)
 ns.StyleOn = function() return true end
 ns.GameOwnsObjectPlate = function() return false end
 ns.plateGuildLevel = 1
@@ -108,6 +113,7 @@ local Make = frame.CreateFontString
 rawset(frame, "CreateFontString", function(...) return RealFont(Make(...), 14) end)
 plate = { GetAlpha = function() return 1 end, IsVisible = function() return true end,
 	IsShown = function() return true end, IsForbidden = function() return false end, _children = {}, _regions = {},
+	GetScale = function() return UIParent:GetEffectiveScale() * (near and 0.998 or 0.985) end,
 	UnitFrame = frame, namePlateUnitToken = "nameplate1" }
 frame.unit = "nameplate1"
 frame:SetParent(plate)
@@ -140,8 +146,8 @@ Check(math.abs(title0 - name0) < 0.06, ("at first: the title is the name's size 
 local function Out() near = false end
 local function In() near = true end
 if client ~= "retail" then
-	Step("out past 28 yards", Out)
-	Step("back within 28 yards", In)
+	Step("far from the camera", Out)
+	Step("near again", In)
 end
 
 -- The second line's own Size: its share of the name kept too.
@@ -153,7 +159,7 @@ end
 share = 0.8
 ns.RefreshPlateNameStyle()
 if client ~= "retail" then
-	Step("second line at 80%, out past 28 yards", Out)
+	Step("second line at 80%, far from the camera", Out)
 	Step("second line at 80%, back within", In)
 end
 ns.NameLookValue, share = Value, 1
