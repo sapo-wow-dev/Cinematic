@@ -6,30 +6,47 @@
 --   3 controls   every control used, then Undone (PASS/FAIL)
 --   4 live       size, square, the zone bar and the zoom buttons: the real minimap follows; Undo, back (PASS/FAIL)
 --   5 barfade    the zone bar in a theme: ours drawn in the game's place; in CineMode both at the button's fade, and with the zone bar hidden none (PASS/FAIL), shots
---   6 cost       ms each view's draw and one setting's change take
+--   6 editmode   Size at 200% and the zone bar Under, written into your Edit Mode layout: the map clear of its row and on the
+--                screen, the drawn one like it; Undo; a size from before; Hidden: the whole row (PASS/FAIL), shots
+--   7 cost       ms each view's draw and one setting's change take
 -- Hands off all along. Your settings are kept first and put back at the end. Into CinematicDB.minimapStylePageTestLog.
 -- Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
-local KEYS = { "mmScale", "mmSquare", "mmSquareBorderSize", "mmBorderColor", "mmHeaderInside", "mmHideZoom", "mmHideZoneBar", "mmHideDial",
+local KEYS = { "mmScale", "mmSquare", "mmSquareBorderSize", "mmBorderColor", "mmHeaderInside", "mmHideZoom", "mmHideZoneBar", "mmHideRow", "mmHideDial",
 	"mmShade", "mmButtons", "mmZoneBar" }
 
 local function Snap()
 	local made = {}
 	for _, key in ipairs(KEYS) do made[key] = tostring(ns.db[key]) end
+	made.edit = ("%d%% %s"):format(ns.MinimapEdit.Size() * 100 + 0.5, tostring(ns.MinimapEdit.Under()))
 	return made
 end
 local function Diff(a, b)
 	local words = {}
-	for _, key in ipairs(KEYS) do if a[key] ~= b[key] then words[#words + 1] = key .. ": " .. a[key] .. " > " .. b[key] end end
+	for key in pairs(a) do if a[key] ~= b[key] then words[#words + 1] = key .. ": " .. a[key] .. " > " .. b[key] end end
 	return words
+end
+-- Edit Mode's own two, as they were kept to put back (first: before anything's written). False: your layout can't be written.
+local function EditTo(r, size, under)
+	local Edit = ns.MinimapEdit
+	if Edit.Why() then return false end
+	if not r.keptEdit then
+		r.keptEdit = true
+		r:Keep("edit", { size = Edit.Size(), under = Edit.Under() })
+	end
+	if math.abs(Edit.Size() - size) > 0.001 then Edit.SIZE.set(size) end
+	if Edit.Under() ~= under then Edit.UNDER.set(under) end
+	r:Sleep(0.6)
+	return true
 end
 -- The page on, on a theme, its settings the defaults but these.
 local function State(r, theme, extra)
 	for _, key in ipairs({ "styleGeneral", "minimapStyle" }) do r:Set(key, true) end
 	r:Set("styleTheme", theme)
 	for _, key in ipairs(KEYS) do r:Set(key, ns.DEFAULTS[key]) end
-	for key, value in pairs(extra or {}) do r:Set(key, value) end
+	for key, value in pairs(extra or {}) do if key ~= "size" and key ~= "under" then r:Set(key, value) end end
+	EditTo(r, extra and extra.size or 1, extra and extra.under or false)
 	if ns.BumpSettings then ns.BumpSettings() end
 	ns.RefreshMinimapStyle()
 end
@@ -44,7 +61,7 @@ end
 local function Views()
 	return ns.db.mmSquare and { "home", "zone", "buttons", "border" } or { "home", "zone", "buttons" }
 end
-local STATES = { { "round", "game" }, { "round, Codex", "codex" }, { "round, 200%", "game", { mmScale = 2 } }, { "square", "game", { mmSquare = true }, true },
+local STATES = { { "round", "game" }, { "round, Codex", "codex" }, { "round, 200%", "game", { size = 2 } }, { "round, under", "game", { under = true } }, { "square", "game", { mmSquare = true }, true },
 	{ "square, Codex, inside", "codex", { mmSquare = true, mmHeaderInside = true }, true } }
 local function Box(frame, over)
 	local l, b, w, h = frame:GetRect()
@@ -63,7 +80,12 @@ ns.TestKit.Define({
 	gamepad = false,
 	settings = { "styleGeneral", "minimapStyle", "styleTheme", unpack(KEYS) },
 	files = { "Style/MinimapPage.lua", "Style/MinimapStyle.lua", "Style/RowKit.lua" },
-	putBack = function()
+	putBack = function(extra)
+		local Edit, was = ns.MinimapEdit, extra and extra.edit
+		if was and not Edit.Why() then
+			if math.abs(Edit.Size() - was.size) > 0.001 then Edit.SIZE.set(was.size) end
+			if Edit.Under() ~= was.under then Edit.UNDER.set(was.under) end
+		end
 		if ns.BumpSettings then ns.BumpSettings() end
 		ns.RefreshMinimapStyle()
 		return "your minimap settings back"
@@ -103,11 +125,13 @@ ns.TestKit.Define({
 			end
 		end },
 		{ key = "match", title = "the drawn minimap against the real one", handsOff = true, run = function(r)
-			State(r, "game")
+			for _, at in ipairs({ { "100%" }, { "200%", { size = 2 } }, { "under", { under = true } }, { "a size from before, 150%", { mmScale = 1.5 } } }) do
+			State(r, "game", at[2])
 			local P = Open(r)
 			if not P then return end
 			P.Go("home")
-			r:Sleep(0.2)
+			r:Sleep(0.4)
+			r:Log("-- " .. at[1])
 			local S, cluster = P.sample, _G.MinimapCluster
 			local tracking = cluster and cluster.Tracking
 			local pairsOf = { { "map", S.map, _G.Minimap }, { "ring", S.ring, _G.MinimapCompassTexture },
@@ -135,6 +159,7 @@ ns.TestKit.Define({
 					end
 				end
 			end
+			end
 			r:Log("ring atlas: " .. tostring(_G.MinimapCompassTexture and _G.MinimapCompassTexture.GetAtlas and _G.MinimapCompassTexture:GetAtlas()))
 		end },
 		{ key = "controls", title = "every control used, then Undo", handsOff = true, run = function(r)
@@ -155,7 +180,7 @@ ns.TestKit.Define({
 							words = #left > 0 and "Undo leaves " .. table.concat(left, " | ") or nil
 						end
 						if words then bad = bad + 1 r:Fail(each[1] .. ", " .. name .. ": " .. words) end
-						r:Sleep(0.02)
+						r:Sleep(name:find("Size") and 0.4 or name:find("Place") and 0.4 or 0.02) -- (Edit Mode's: a write each)
 					end
 					for _, view in ipairs(Views()) do
 						P.Go(view)
@@ -190,11 +215,11 @@ ns.TestKit.Define({
 			local map = _G.Minimap
 			local function Wide() return (Steps.Num(map:GetWidth()) or 0) * (Steps.Num(map:GetEffectiveScale()) or 0) end
 			local at = Wide()
-			P.Write("test", { { "mmScale", 1.3 } })
-			r:Sleep(0.3)
+			P.Write("test", { { ns.MinimapEdit.SIZE, 1.3 } })
+			r:Sleep(0.6)
 			r:Verdict(at > 0 and math.abs(Wide() / at - 1.3) < 0.03, ("Size 130%%: the real map %.0f > %.0f"):format(at, Wide()))
 			P.undo:Click()
-			r:Sleep(0.3)
+			r:Sleep(0.6)
 			r:Verdict(math.abs(Wide() - at) < 1, "Undo: its size back")
 			local zone = _G.MinimapCluster and _G.MinimapCluster.ZoneTextButton
 			if zone then
@@ -246,6 +271,80 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			r:Verdict(Read("hidden") == 0, "Zone bar hidden: ours gone too")
 			Steps.Cine(r, false)
+		end },
+		{ key = "editmode", title = "Size and Under in your Edit Mode layout; Hidden", handsOff = true, run = function(r)
+			local Edit, P = ns.MinimapEdit, ns.minimapPage
+			State(r, "game")
+			local why = Edit.Why()
+			if why then return r:Fail("your Edit Mode layout can't be written: " .. why) end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			r:Sleep(0.5)
+			local cluster, map = _G.MinimapCluster, _G.Minimap
+			local zone, tracking = cluster.ZoneTextButton, cluster.Tracking
+			local function Edge(frame, side) return (Steps.Num(frame["Get" .. side](frame)) or -1) * (Steps.Num(frame:GetEffectiveScale()) or 1) end
+			local function Wide() return Edge(map, "Right") - Edge(map, "Left") end
+			local screen = _G.UIParent
+			local base = Wide()
+			-- (The row clear of the map, on its side; the map on the screen.)
+			local function Sits(name, under, times)
+				local gap = under and Edge(map, "Bottom") - Edge(zone, "Top") or Edge(zone, "Bottom") - Edge(map, "Top")
+				r:Verdict(gap > -1, ("%s: the zone bar clear of the map by %.1f"):format(name, gap))
+				local over = math.max(Edge(map, "Right") - Edge(screen, "Right"), Edge(map, "Top") - Edge(screen, "Top"), Edge(screen, "Left") - Edge(map, "Left"), Edge(screen, "Bottom") - Edge(map, "Bottom"))
+				r:Verdict(over < 1, ("%s: on the screen (%.1f from its edge)"):format(name, -over))
+				r:Verdict(math.abs(Wide() / base - times) < 0.04, ("%s: %.2f times as wide"):format(name, Wide() / base))
+				r:Shot(name, { behind = cluster })
+			end
+			local function Do(words, list)
+				P.Write(words, list)
+				r:Sleep(1)
+			end
+			Sits("100%", false, 1)
+			Do("Size 200%", { { Edit.SIZE, 2 }, { "mmScale", 1 } })
+			r:Verdict(Edit.Size() == 2, "Edit Mode's Size: " .. tostring(Edit.Size()))
+			Sits("200%", false, 2)
+			Do("Under", { { Edit.UNDER, true } })
+			r:Verdict(Edit.Under(), "Edit Mode's Header Underneath: " .. tostring(Edit.Under()))
+			Sits("200%, under", true, 2)
+			ns.Studio.Undo()
+			r:Sleep(1)
+			ns.Studio.Undo()
+			r:Sleep(1)
+			r:Verdict(Edit.Size() == 1 and not Edit.Under(), "Undo twice: 100% and above again")
+			Sits("100% again", false, 1)
+			Do("Size 50%", { { Edit.SIZE, 0.5 } })
+			Sits("50%", false, 0.5)
+			EditTo(r, 1, false)
+			-- (A size from before the page set the game's: ours over it.)
+			r:Set("mmScale", 1.5)
+			ns.RefreshMinimapStyle()
+			r:Sleep(0.3)
+			Sits("150% from before", false, 1.5)
+			for _, row in ipairs(P.ROWS.zone) do if row.l == "Place" then Do("Under", row.writes("under")) end end
+			r:Verdict(Edit.Size() == 1.5 and Edit.Under() and ns.db.mmScale == 1, "Under with a size from before: the game's size now")
+			Sits("150% from before, then Under", true, 1.5)
+			EditTo(r, 1, false)
+			r:Set("mmScale", 1)
+			ns.RefreshMinimapStyle()
+			r:Sleep(0.3)
+			Sits("no size of ours", false, 1)
+			-- Hidden: every part of the row, by what's seen and by the mouse.
+			local row = { ["zone's name"] = zone, clock = _G.TimeManagerClockButton, calendar = _G.GameTimeFrame, ["addon count"] = _G.AddonCompartmentFrame,
+				tracking = tracking and tracking.Button or tracking }
+			local function Row(want, name)
+				for part, frame in pairs(row) do
+					local alpha, mouse = Steps.Num(frame:GetEffectiveAlpha()) or -1, frame:IsMouseEnabled()
+					if want then r:Verdict(alpha == 0 and not mouse, ("%s: %s gone (%.2f, mouse %s)"):format(name, part, alpha, tostring(mouse)))
+					else r:Verdict(alpha > 0.9 and mouse, ("%s: %s there (%.2f, mouse %s)"):format(name, part, alpha, tostring(mouse))) end
+				end
+			end
+			Row(false, "Above")
+			Do("Hidden", { { "mmHideZoneBar", true }, { "mmHideRow", true } })
+			Row(true, "Hidden")
+			r:Shot("Hidden", { behind = cluster })
+			ns.Studio.Undo()
+			r:Sleep(0.5)
+			Row(false, "Undo")
+			r:Shot("Undo: the row back", { behind = cluster })
 		end },
 		{ key = "cost", title = "what the page costs", handsOff = true, run = function(r)
 			State(r, "codex", not ns.isRetail and { mmSquare = true } or nil)

@@ -191,6 +191,56 @@ Check("size 150%", scale == 1.5, scale)
 db.mmScale = 1
 Refresh()
 Check("size back to 100%", scale == 1, scale)
+-- Our size over the game's: from the corner by the row, so it grows away from it; then where the game had it.
+do
+	local box = { GetWidth = function() return 215 end, GetHeight = function() return 226 end }
+	_G.MinimapCluster.MinimapContainer = box
+	local points, was = { { "CENTER", box, "CENTER", 0, 0 } }, {}
+	local fakes = { GetParent = function() return box end, GetNumPoints = function() return #points end,
+		GetPoint = function(_, i) return unpack(points[i or 1]) end, ClearAllPoints = function() points = {} end,
+		SetPoint = function(_, ...) points[#points + 1] = { ... } end, GetWidth = function() return 198 end, GetHeight = function() return 198 end }
+	local dialAt = { "CENTER", box, "CENTER", 55, 86 }
+	dial.GetPoint, dial.ClearAllPoints, dial.SetPoint = function() return unpack(dialAt) end, function() end, function(_, ...) dialAt = { ... } end
+	for name, fn in pairs(fakes) do was[name] = rawget(map, name) or false rawset(map, name, fn) end
+	db.mmScale = 1.5
+	Refresh()
+	local at = points[1]
+	Check("bigger: grows down and left from its corner", #points == 1 and at[1] == "TOPRIGHT" and at[4] == -8.5 and at[5] == -14, tostring(at[1]) .. " " .. tostring(at[4]) .. " " .. tostring(at[5]))
+	Refresh()
+	Check("...the dial on its ring", dialAt[2] == map and dialAt[4] == 82.5 and dialAt[5] == 129, tostring(dialAt[4]) .. " " .. tostring(dialAt[5]))
+	db.mmScale = 1
+	Refresh()
+	Check("...100% again: the dial where the game had it", dialAt[2] == box and dialAt[4] == 55 and dialAt[5] == 86)
+	Check("...100% again: where the game had it", #points == 1 and points[1][1] == "CENTER" and points[1][5] == 0, tostring(points[1][1]))
+	for name, fn in pairs(was) do rawset(map, name, fn or nil) end
+	_G.MinimapCluster.MinimapContainer = nil
+end
+-- Hidden: the whole row, only when it says so (mmHideRow; not for a Hidden from before), and all of it back.
+do
+	local cluster, row = _G.MinimapCluster, { zone = Part(), tracking = Part(), button = Part(), clock = Part(), calendar = Part(), count = Part() }
+	local kept = { _G.TimeManagerClockButton, _G.GameTimeFrame, _G.AddonCompartmentFrame }
+	cluster.ZoneTextButton, cluster.Tracking = row.zone, row.tracking
+	row.tracking.Button = row.button
+	_G.TimeManagerClockButton, _G.GameTimeFrame, _G.AddonCompartmentFrame = row.clock, row.calendar, row.count
+	local function Gone()
+		local n = 0
+		for _, part in pairs(row) do if part.alpha == 0 and part.mouse == false then n = n + 1 end end
+		return n
+	end
+	db.mmHideZoneBar = true
+	Refresh()
+	Check("Hidden from before: the name's bar only", Gone() == 1 and row.zone.alpha == 0, Gone())
+	db.mmHideRow = true
+	Refresh()
+	Check("Hidden: all six parts of the row, no mouse", Gone() == 6, Gone())
+	db.mmHideZoneBar = false
+	Refresh()
+	Check("...not hidden: all back", Gone() == 0 and row.clock.alpha == 1 and row.clock.mouse == true, Gone())
+	db.mmHideRow = false
+	Refresh()
+	cluster.ZoneTextButton, cluster.Tracking = nil, nil
+	_G.TimeManagerClockButton, _G.GameTimeFrame, _G.AddonCompartmentFrame = kept[1], kept[2], kept[3]
+end
 db.mmHideZoom, db.mmHideDial = true, true
 Refresh()
 Check("zoom buttons hidden, no mouse", zoomIn.alpha == 0 and zoomOut.alpha == 0 and zoomIn.mouse == false)

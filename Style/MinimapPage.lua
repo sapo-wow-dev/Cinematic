@@ -8,24 +8,30 @@
 local _, ns = ...
 ns.Module("style", function()
 local K = ns.RowKit
-local Look = ns.MinimapStyleParts
-if not (K and Look) then return end
+local Look, Edit = ns.MinimapStyleParts, ns.MinimapEdit
+if not (K and Look and Edit) then return end
 local L, Studio, C = ns.L, ns.Studio, ns.Studio.C
 local LOOK, Same = ns.LOOK_C, K.Same
 local WIDTH, STAGE, HEAD = K.WIDTH, K.STAGE, K.HEAD
 local PAGE, TITLE, SWITCH = "Minimap Style", "Minimap Style", "minimapStyle"
 local DISC = (ns.HELP_DISC:gsub("HelpDisc$", "Themes\\Shapes\\SwitchKnob"))
-local KEYS = { "mmScale", "mmSquare", "mmSquareBorderSize", "mmBorderColor", "mmHeaderInside", "mmHideZoom", "mmHideZoneBar", "mmHideDial",
+local KEYS = { "mmScale", "mmSquare", "mmSquareBorderSize", "mmBorderColor", "mmHeaderInside", "mmHideZoom", "mmHideZoneBar", "mmHideRow", "mmHideDial",
 	"mmShade", "mmButtons", "mmZoneBar" }
 local P = { PAGE = PAGE, view = "home", pages = {} }
 ns.minimapPage = P
 
 local function DB() return ns.GetDB and ns.GetDB() or ns.db or {} end
 local function On() return ns.StyleOn(SWITCH, DB()) end
+-- (A key that's a table: one of Edit Mode's, MinimapStyle.lua's Edit.)
 local function Set(key)
+	if type(key) == "table" then return key.get() end
 	local value = DB()[key]
 	if value == nil then value = ns.DEFAULTS[key] end
 	return value
+end
+local function DefaultOf(key)
+	if type(key) == "table" then return key.default end
+	return Studio.ProfileDefault(key)
 end
 -- What's drawn: the game's while the page is off.
 local function V(key)
@@ -36,6 +42,11 @@ local function Ring() return On() and ns.ThemeRing() or nil end
 local function CanSquare() return not ns.isRetail end -- (untested there: hidden)
 local function Square() return CanSquare() and V("mmSquare") == true end
 local function Inside() return Square() and V("mmHeaderInside") == true and V("mmHideZoneBar") ~= true end
+-- The game's size, and ours over it (set before the page set the game's), or the slider's while it's dragged.
+local function Kept() return P.trial and Edit.Has() and 1 or tonumber(V("mmScale")) or 1 end
+local function GameSize() return P.trial and Edit.Has() and P.trial or Edit.Size() end
+local function Size() return GameSize() * Kept() end
+local function Under() return Edit.Under() and not Inside() end
 local function BorderSize() return tonumber(V("mmSquareBorderSize")) or 2 end
 local function Bordered() return Square() and BorderSize() > 0 end
 local function Edge(pick) return Look.BorderColor({ mmBorderColor = pick or V("mmBorderColor") }) end
@@ -63,6 +74,10 @@ local ART = ns.isRetail and { bar = nil, tracking = "ui-hud-minimap-button", gla
 	calendar = "ui-hud-minimap-calendar-button", count = "ui-hud-minimap-addon-indicator" }
 -- (Which of them the theme's color goes on, as MinimapStyle.lua's buttons: whole, or their frame alone.)
 local TINT = ns.isRetail and { tracking = "all", count = "all" } or { tracking = "frame", calendar = "frame", count = "all" }
+-- (Under the map: the row's side and what's over its calendar. MinimapClusterMixin:SetHeaderUnderneath.)
+local BELOW = ns.isRetail and { x = -97.5, y = 10, count = -17 } or { x = -87, y = 1, count = -16 }
+-- (The game's box round the map: MinimapCluster.MinimapContainer. WoW Forever's as measured in game, run q57f2.)
+local BOX = ns.isRetail and { 215, 226 } or { 250, 250 }
 local RING, DIAL = ns.isRetail and { 215, 226 } or { 217, 225 }, { 55, -86, 42 }
 local ADDON = { "Interface\\Icons\\INV_Misc_Spyglass_03", "Interface\\Minimap\\MiniMap-TrackingBorder" }
 
@@ -96,6 +111,7 @@ local function RealPart(name)
 end
 local function PartBox(name)
 	local kept = ROW[name]
+	if name == "count" and Under() then kept = { kept[1], BELOW.count, kept[3], kept[4] } end
 	local part, zone = RealPart(name)
 	if part then
 		local ok, left, top, right, bottom, x, y = pcall(function()
@@ -334,18 +350,25 @@ local function MakeSample(stage)
 
 	-- Where the picture looks: all of it, or up close at what's open.
 	function S:Camera(top)
-		local s, view = V("mmScale"), P.view
+		local s, view, under = Size(), P.view, Under()
 		if view == "zone" then
 			if Inside() then return 0, 0, (STAGE - 8) / (198 * s + 12) end
 			return 0, top + 13, 1.6
 		elseif view == "buttons" then
 			if P.near == "zoom" then return 60 * s, 52 * s, 1.45 end
-			return ns.isRetail and 40 or 30, top + 40, 1.45
+			return ns.isRetail and 40 or 30, under and top - 28 or top + 40, 1.45
 		elseif view == "border" then
 			return -45 * s, -78 * s, 1.35
 		end
-		local high, low = math.min(top - 3, -113 * s), math.max(108, 113 * s)
-		return 0, (high + low) / 2, (STAGE - 8) / (low - high)
+		-- (As near at every size, so it's seen to grow: too big for the stage, the row's end of it.)
+		local near, half = (STAGE - 8) / (113 - ROW.zone[2]), 113 * s
+		local high, low = -half, half
+		if not Inside() then
+			if under then low = top + ROW.zone[4] + 8 else high = top - 3 end
+		end
+		local room = (STAGE - 8) / near
+		if low - high <= room then return 0, (high + low) / 2, near end
+		return 0, under and low - room / 2 or high + room / 2, near
 	end
 	function S:Zooms()
 		zoom:SetShown(On() and V("mmHideZoom") ~= true and (P.view == "buttons" or P.over == true) or false)
@@ -354,7 +377,11 @@ local function MakeSample(stage)
 		-- (Levels from where it is now: a window raised since moved them all.)
 		if lens:GetFrameLevel() <= stage:GetFrameLevel() then lens:SetFrameLevel(stage:GetFrameLevel() + 1) end
 		local base = lens:GetFrameLevel() + 1
-		local s, squared, theme, color = V("mmScale"), Square(), Ring(), ButtonColor()
+		local s, squared, theme, color = Size(), Square(), Ring(), ButtonColor()
+		-- (Where the game's own box for the map is, from the map's middle: ours over the game's size grows from its corner.)
+		local size, kept, under = GameSize(), math.max(1, Kept()), Under()
+		local offX, offY = 0, 0
+		if not under then offX, offY = BOX[1] / 2 * size * (kept - 1), -BOX[2] / 2 * size * (kept - 1) end
 		local hidden, inside = V("mmHideZoneBar") == true, Inside()
 		map:SetScale(s)
 		if self.squared ~= squared then
@@ -369,11 +396,11 @@ local function MakeSample(stage)
 			lift:SetVertexColor(r, g, b, Look.RING_LIFT)
 		end
 		shade:SetShown(theme ~= nil and not squared and V("mmShade") ~= false)
-		local size = BorderSize()
-		edges:SetShown(squared and size > 0)
-		if squared and size > 0 then
+		local thick = BorderSize()
+		edges:SetShown(squared and thick > 0)
+		if squared and thick > 0 then
 			local e = Edge()
-			ns.DressStyleEdges(edges, size, e[1], e[2], e[3], 1, true)
+			ns.DressStyleEdges(edges, thick, e[1], e[2], e[3], 1, true)
 		end
 		addon:ClearAllPoints()
 		addon:SetPoint("CENTER", map, "CENTER", squared and -109 or -98, squared and -50 or -45)
@@ -381,20 +408,21 @@ local function MakeSample(stage)
 		self:Zooms()
 		-- The row. Inside: the zone's button goes to the map's top, the ones that hang on it go with it (the addons' count behind the map).
 		local home = ROW.zone
-		local top = home[2]
-		local x0, y0 = home[1], inside and -99 * s + 4 or top
+		local top = under and BOX[2] / 2 * size + BELOW.y or offY + home[2] + BOX[2] / 2 * (1 - size)
+		local x0, y0 = offX + (under and BELOW.x or home[1]), inside and -99 * s + 4 or top
 		if inside then x0 = -home[3] / 2 end
-		local boxes = {}
+		local boxes, gone = {}, hidden and V("mmHideRow") == true
 		for name, piece in pairs(row) do
 			local box = PartBox(name)
 			boxes[name] = box
+			piece:SetShown(not gone)
 			At(piece, cam, x0 + box[1], y0 + box[2], box[3], box[4])
 			piece:SetFrameLevel(inside and name == "count" and base + 1 or base + (name == "glass" and 13 or 12))
 			piece:Dress(PartAtlas(name), TINT[name] and color or nil)
 			local spot = self.spots[name]
 			if spot then
 				At(spot, cam, x0 + box[1], y0 + box[2], box[3], box[4])
-				spot:SetShown(not (inside and name == "count"))
+				spot:SetShown(not gone and not (inside and name == "count"))
 			end
 		end
 		local b = PartBox("bar")
@@ -418,11 +446,12 @@ local function MakeSample(stage)
 		zone:ClearAllPoints()
 		zone:SetPoint("LEFT", cam, "CENTER", x0 + ROW.text[1], -(y0 + home[4] / 2 + ROW.text[2]))
 		local at = ROW.clock
+		clock:SetShown(not gone)
 		clock:ClearAllPoints()
 		if inside then
 			clock:SetPoint("CENTER", cam, "CENTER", 99 * s - 4 - at[3] / 2, -(99 * s - 4 - at[4] / 2))
 		else
-			clock:SetPoint("CENTER", cam, "CENTER", home[1] + at[1] + at[3] / 2 + 3, -(top + at[2] + at[4] / 2))
+			clock:SetPoint("CENTER", cam, "CENTER", x0 + at[1] + at[3] / 2 + 3, -(top + at[2] + at[4] / 2))
 		end
 		-- The day and night dial (WoW Forever's).
 		local dialed = HasDial() and V("mmHideDial") ~= true
@@ -431,8 +460,10 @@ local function MakeSample(stage)
 		if dialed then
 			local frame, sky = AtlasInfo("UI-HUD-Minimap-Frame-Cycle"), AtlasInfo("UI-HUD-Minimap-DayCycle")
 			local w = ArtSize(frame, 20, 60, DIAL[3], DIAL[3])
-			At(dial, cam, DIAL[1] - w / 2, DIAL[2] - w / 2, w, w)
-			At(self.spots.dial, cam, DIAL[1] - w / 2, DIAL[2] - w / 2, w, w)
+			local on = under and size or size * kept -- (with the map, as PlaceDial puts it)
+			local x, y = DIAL[1] * on, DIAL[2] * on
+			At(dial, cam, x - w / 2, y - w / 2, w, w)
+			At(self.spots.dial, cam, x - w / 2, y - w / 2, w, w)
 			dial:Dress("UI-HUD-Minimap-Frame-Cycle", color)
 			dial.sky:SetSize(ArtSize(sky, 0, 60, w - 8, w - 8))
 			if sky then dial.sky:SetAtlas("UI-HUD-Minimap-DayCycle") end
@@ -468,14 +499,15 @@ local function Colors(l, leads, opts)
 	return With({ t = "col", k = "mmBorderColor", l = l, lead = leads, only = true, leadColor = ColorOf, leadTip = function(lead) return L[COLOR_TIP[lead]] end }, opts)
 end
 local function Changed(keys)
-	for _, key in ipairs(keys) do if not Same(Set(key), Studio.ProfileDefault(key)) then return true end end
+	for _, key in ipairs(keys) do if not Same(Set(key), DefaultOf(key)) then return true end end
 	return false
 end
 local TITLES = { zone = "Zone bar", buttons = "Buttons", border = "Border" }
 -- (What counts for a line's dot and its click: only what's on its page now.)
 local function ZoneKeys()
-	local keys = { "mmHideZoneBar" }
-	if Square() then keys[2] = "mmHeaderInside" end
+	local keys = { "mmHideZoneBar", "mmHideRow" }
+	if Edit.Has() then keys[3] = Edit.UNDER end
+	if Square() then keys[#keys + 1] = "mmHeaderInside" end
 	if BarThemes() then keys[#keys + 1] = "mmZoneBar" end
 	return keys
 end
@@ -487,8 +519,19 @@ local function ButtonKeys()
 	return keys
 end
 local function Place()
-	if V("mmHideZoneBar") == true then return "hidden" end
-	return Inside() and "inside" or "above"
+	if V("mmHideZoneBar") == true then return V("mmHideRow") == true and "hidden" or "name" end
+	return Inside() and "inside" or Edit.Under() and "under" or "above"
+end
+-- (Name hidden: what Hidden was till 2026-12-25, offered only while it's what's set.)
+local PLACES = { above = "Above", under = "Under", inside = "Inside", hidden = "Hidden", name = "Name hidden" }
+local function Places()
+	local list = {}
+	for _, place in ipairs({ "above", "under", "inside", "hidden", "name" }) do
+		if (place ~= "under" or Edit.Has()) and (place ~= "inside" or Square()) and (place ~= "name" or Place() == "name") then
+			list[#list + 1] = { place, PLACES[place] }
+		end
+	end
+	return Words(list)
 end
 local ROWS = {
 	home = { title = "Look",
@@ -497,11 +540,11 @@ local ROWS = {
 			return theme and L[theme.name] or L["The game's"]
 		end },
 		{ t = "seg", k = "mmSquare", l = "Shape", has = CanSquare, options = function() return Words({ { false, "Round" }, { true, "Square" } }) end },
-		{ t = "slide", k = "mmScale", l = "Size", min = 0.5, max = 2, step = 0.05, scale = 100, unit = "%" },
-		{ t = "nav", to = "zone", l = "Zone bar", keys = ZoneKeys, sum = function()
-			local place = Place()
-			return place == "hidden" and L["Hidden"] or place == "inside" and L["Inside"] or L["Above"]
-		end },
+		{ t = "slide", edit = true, l = "Size", min = 0.5, max = 2, step = 0.1, scale = 100, unit = "%", has = Edit.Has, now = function() return Size() end,
+			default = 1, keys = { Edit.SIZE or "mmScale", "mmScale" }, writes = function(value) return { { Edit.SIZE, value }, { "mmScale", 1 } } end },
+		-- (No Edit Mode: ours.)
+		{ t = "slide", k = "mmScale", l = "Size", min = 0.5, max = 2, step = 0.05, scale = 100, unit = "%", has = function() return not Edit.Has() end },
+		{ t = "nav", to = "zone", l = "Zone bar", keys = ZoneKeys, sum = function() return L[PLACES[Place()]] end },
 		{ t = "nav", to = "buttons", l = "Buttons", keys = ButtonKeys, sum = function()
 			local color = ButtonColor()
 			return color and DotOf(color) or L["Default"]
@@ -513,15 +556,23 @@ local ROWS = {
 		{ t = "sw", k = "mmShade", l = "Shade inside the edge", yes = true, no = false, has = function() return Ring() ~= nil and not Square() end },
 	},
 	zone = {
-		{ t = "seg", k = "mmHideZoneBar", l = "Place", now = Place,
-			options = function()
-				return Words(Square() and { { "above", "Above" }, { "inside", "Inside" }, { "hidden", "Hidden" } } or { { "above", "Above" }, { "hidden", "Hidden" } })
+		{ t = "seg", edit = true, k = "mmHideZoneBar", l = "Place", now = Place, options = Places,
+			keys = function()
+				local keys = { "mmHideZoneBar", "mmHideRow" }
+				if Edit.Has() then keys[3] = Edit.UNDER end
+				if Square() then keys[#keys + 1] = "mmHeaderInside" end
+				return keys
 			end,
-			keys = function() return Square() and { "mmHideZoneBar", "mmHeaderInside" } or { "mmHideZoneBar" } end,
 			writes = function(value)
-				if value == "hidden" then return { { "mmHideZoneBar", true } } end
-				local list = { { "mmHideZoneBar", false } }
-				if Square() then list[2] = { "mmHeaderInside", value == "inside" } end
+				if value == "hidden" or value == "name" then return { { "mmHideZoneBar", true }, { "mmHideRow", value == "hidden" } } end
+				local list = { { "mmHideZoneBar", false }, { "mmHideRow", false } }
+				if Edit.Has() and value ~= "inside" then list[3] = { Edit.UNDER, value == "under" } end
+				-- (A size of ours: the game's now, as it makes no room for ours over a row under the map.)
+				if value == "under" and Kept() ~= 1 then
+					list[#list + 1] = { Edit.SIZE, math.floor(math.max(0.5, math.min(2, Size())) * 10 + 0.5) / 10 }
+					list[#list + 1] = { "mmScale", 1 }
+				end
+				if Square() then list[#list + 1] = { "mmHeaderInside", value == "inside" } end
 				return list
 			end },
 		{ t = "seg", k = "mmZoneBar", l = "Look", has = BarThemes,
@@ -545,12 +596,28 @@ local ROWS = {
 			writes = function(value) return { { "mmBorderColor", value == "black" and "theme" or value } } end }),
 	},
 }
-P.ROWS = ROWS
+P.ROWS, P.Place = ROWS, Place
 
 -- One change: one Undo step, the minimap and the page drawn again (the Studio frame's refresh).
 local function Frame() return Studio.frames.minimap end
-local function Write(words, list)
+-- (One of Edit Mode's in it that can't be written now: nothing changes, and why is said; on one of the game's own
+-- layouts, a copy is offered.)
+local function Write(words, list, copy)
+	for _, each in ipairs(list) do
+		if type(each[1]) == "table" and each[2] ~= each[1].get() then
+			local why = Edit.Why()
+			if why == "preset" and not copy then
+				ns.AskGameSetting(L["Your Edit Mode layout is one of the game's own, which can't be changed. This makes a copy of it, puts it on and changes that one."],
+					function() Write(words, list, true) end)
+			elseif why and why ~= "preset" then
+				ns.Print(Edit.WhyNot(why))
+			end
+			if why and not (why == "preset" and copy) then return P.Draw() end
+		end
+	end
+	Edit.copyOk = copy
 	Studio.Apply(Frame(), L[TITLE] .. " · " .. words, list)
+	Edit.copyOk = nil
 	P.Draw()
 end
 P.Write = Write
@@ -564,7 +631,7 @@ function api.Now(row)
 	if row.now then return row.now() end
 	return V(row.k)
 end
-function api.Default(row) return Studio.ProfileDefault(row.k) end
+function api.Default(row) return row.default or Studio.ProfileDefault(row.k) end
 local function Writes(row, value) return row.writes and row.writes(value) or { { row.k, value } } end
 function api.Pick(row, value, words)
 	if not words then
@@ -583,6 +650,10 @@ end
 -- (A slider dragged: the stage alone follows, the setting put back before the change is made as one step.)
 local held
 function api.Slid(row, value)
+	if row.edit then
+		P.trial = value
+		return P.DrawStage()
+	end
 	if held then DB()[held[1]] = held[2] end
 	held = nil
 	if value ~= nil then
@@ -592,11 +663,12 @@ function api.Slid(row, value)
 	P.DrawStage()
 end
 function api.Has(row) return not row.has or row.has() end
-function api.Off() return false end
+-- (The game won't change Edit Mode's settings in a fight.)
+function api.Off(row) return row.edit and Edit.Has() and InCombatLockdown() end
 function api.Own(row) return (row.k or row.keys) ~= nil and Changed(KeysOf(row)) end
 function api.Follow(row)
 	local list = {}
-	for i, key in ipairs(KeysOf(row)) do list[i] = { key, Studio.ProfileDefault(key) } end
+	for i, key in ipairs(KeysOf(row)) do list[i] = { key, DefaultOf(key) } end
 	Write(L[row.l] .. " > " .. L["Default"], list)
 end
 local RowBox = K.Rows(api)
@@ -753,6 +825,7 @@ function ns.CreateMinimapStylePanel(kit)
 		end)
 		keys:SetScript("OnEvent", function(_, event)
 			if event == "PLAYER_REGEN_DISABLED" then KeysOff() elseif P.view ~= "home" then KeysOn() end
+			C_Timer.After(0, P.Draw) -- (Edit Mode's rows grey in a fight)
 		end)
 		root:SetScript("OnShow", function()
 			keys:RegisterEvent("PLAYER_REGEN_DISABLED")

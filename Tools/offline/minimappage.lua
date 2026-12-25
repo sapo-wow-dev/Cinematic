@@ -20,6 +20,61 @@ local function Ser(v)
 	for _, key in ipairs(keys) do words[#words + 1] = tostring(key) .. "=" .. Ser(v[key]) end
 	return "{" .. table.concat(words, ",") .. "}"
 end
+-- Edit Mode, the little the page uses of it: one preset and one layout of the player's, the minimap's settings in each
+-- as the game stores them (Size in steps of 10 from 50), taken when a layout's put on. fake.fight, fake.open: in the way.
+local fake = { active = 2, saves = 0 }
+local function Layout(name)
+	return { layoutName = name, layoutType = 1, systems = { { system = 2, settings = { { setting = 0, value = 0 }, { setting = 1, value = 0 }, { setting = 2, value = 5 } } } } }
+end
+local function Copy(t)
+	if type(t) ~= "table" then return t end
+	local made = {}
+	for k, v in pairs(t) do made[k] = Copy(v) end
+	return made
+end
+local function FakeEditMode()
+	Enum.EditModeMinimapSetting = { HeaderUnderneath = 0, RotateMinimap = 1, Size = 2, IconScale = 3 }
+	Enum.EditModeSystem = setmetatable({ Minimap = 2 }, getmetatable(Enum.EditModeSystem))
+	fake.preset, fake.layouts = Layout("Modern"), { Layout("Mine") }
+	fake.on = Copy(fake.layouts[1])
+	_G.C_EditMode = {
+		GetLayouts = function() return { activeLayout = fake.active, layouts = Copy(fake.layouts) } end,
+		SaveLayouts = function(info) fake.layouts, fake.saves = Copy(info.layouts), fake.saves + 1 end,
+		SetActiveLayout = function(index)
+			fake.active = index
+			if not fake.deaf then fake.on = Copy(index == 1 and fake.preset or fake.layouts[index - 1]) end
+		end,
+	}
+	_G.EditModePresetLayoutManager = { GetCopyOfPresetLayouts = function() return { Copy(fake.preset) } end }
+	_G.EditModeManagerFrame = CreateFrame("Frame", "EditModeManagerFrame", UIParent)
+	_G.EditModeManagerFrame:Hide()
+	_G.MinimapCluster = CreateFrame("Frame", "MinimapCluster", UIParent)
+	function _G.MinimapCluster:GetSettingValue(setting)
+		if not self then return nil end
+		for _, each in ipairs(fake.on.systems[1].settings) do
+			if each.setting == setting then return setting == 2 and each.value * 10 + 50 or each.value end
+		end
+	end
+end
+local function FakeSet(size, under)
+	fake.active, fake.layouts = 2, { Layout("Mine") }
+	fake.layouts[1].systems[1].settings[3].value = ((size or 1) * 100 - 50) / 10
+	fake.layouts[1].systems[1].settings[1].value = under and 1 or 0
+	fake.on = Copy(fake.layouts[1])
+end
+do
+	local real = dofile
+	dofile = function(path, ...)
+		local made = real(path, ...)
+		if not path:find("offline/load.lua", 1, true) then return made end
+		return function(c, toc, before, ...)
+			return made(c, toc, function(...)
+				if before then before(...) end
+				FakeEditMode()
+			end, ...)
+		end
+	end
+end
 _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local db = ns.GetDB()
 	local P = ns.minimapPage
@@ -32,6 +87,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local function Snap()
 		local made = {}
 		for key, value in pairs(db) do if key ~= "log" and key ~= "hubLastTab" and key ~= "hubLastLook" and type(key) == "string" then made[key] = Ser(value) end end
+		made["Edit Mode"] = Ser(fake.on.systems)
 		return made
 	end
 	local function Diff(a, b)
@@ -49,12 +105,14 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	for _, theme in ipairs({ "game", "codex", "void" }) do
 		for _, square in ipairs(retail and { false } or { false, true }) do
 			for _, extra in ipairs({ {}, { mmHideZoneBar = true }, { mmHeaderInside = true }, { mmSquareBorderSize = 0 }, { mmBorderColor = "gold" },
-				{ mmButtons = false }, { mmScale = 2 }, { mmScale = 0.5 } }) do
+				{ mmButtons = false }, { mmScale = 2 }, { mmScale = 0.5 },
+				{ size = 2 }, { size = 0.5 }, { size = 1.5, mmScale = 1.5 }, { under = true }, { under = true, size = 2 },
+				{ mmHideZoneBar = true, mmHideRow = true } }) do
 				states[#states + 1] = { theme = theme, square = square, extra = extra }
 			end
 		end
 	end
-	local KEYS = { "mmScale", "mmSquare", "mmSquareBorderSize", "mmBorderColor", "mmHeaderInside", "mmHideZoom", "mmHideZoneBar", "mmHideDial",
+	local KEYS = { "mmScale", "mmSquare", "mmSquareBorderSize", "mmBorderColor", "mmHeaderInside", "mmHideZoom", "mmHideZoneBar", "mmHideRow", "mmHideDial",
 		"mmShade", "mmButtons", "mmZoneBar" }
 	local was, theme0 = {}, db.styleTheme
 	for _, key in ipairs(KEYS) do was[key] = db[key] end
@@ -62,7 +120,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		for _, key in ipairs(KEYS) do db[key] = ns.DEFAULTS[key] end
 		db.styleTheme = state.theme
 		db.mmSquare = state.square
-		for key, value in pairs(state.extra) do db[key] = value end
+		FakeSet(state.extra.size, state.extra.under)
+		for key, value in pairs(state.extra) do if key ~= "size" and key ~= "under" then db[key] = value end end
 		if ns.BumpSettings then ns.BumpSettings() end
 		ns.RefreshMinimapStyle()
 		P.Go("home")
@@ -114,16 +173,26 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				end
 				Check(n >= ((view == "zone" or view == "border") and 1 or 2), name .. ": its rows", n)
 				-- (What's drawn, against the settings.)
-				local s, S = db.mmScale, P.sample
+				local s, S = db.mmScale * (state.extra.size or 1), P.sample
 				Check(math.abs(S.map:GetScale() - s) < 0.001, name .. ": the map's size")
 				Check(S.edges:IsShown() == (state.square and db.mmSquareBorderSize > 0), name .. ": the border")
 				local hidden, themed = db.mmHideZoneBar, state.theme ~= "game"
 				Check(S.bar:IsShown() == (not hidden and not themed) and S.themed:IsShown() == (themed and not hidden) and S.zone:IsShown() == not hidden,
 					name .. ": the zone bar")
-				if view == "home" then
+				local gone, first = hidden and db.mmHideRow, S.row.calendar
+				Check(S.clock:IsShown() == not gone and first:IsShown() == not gone and S.row.tracking:IsShown() == not gone, name .. ": the clock and buttons with it")
+				if not (state.square and db.mmHeaderInside) then
+					local _, y = first:GetCenter()
+					local _, mid = S.map:GetCenter()
+					y, mid = y * first:GetEffectiveScale(), mid * S.map:GetEffectiveScale()
+					local clear = math.abs(y - mid) - 99 * S.map:GetEffectiveScale()
+					Check((y < mid) == (state.extra.under == true) and clear > 0, name .. ": the row clear of the map, on its side", ("%.1f"):format(clear))
+				end
+				if view == "home" and not gone then
 					-- (All of it inside the stage.)
 					local k = P.stage:GetEffectiveScale()
-					for _, part in ipairs({ S.map, S.row.calendar, S.row.tracking }) do
+					local whole = s <= 1 or db.mmHeaderInside and state.square
+					for _, part in ipairs(whole and { S.map, S.row.calendar, S.row.tracking } or { S.row.calendar, S.row.tracking }) do
 						local l, b, w, h = part:GetRect()
 						local e = part:GetEffectiveScale() / k
 						Check(b * e >= P.stage:GetBottom() - 0.5 and (b + h) * e <= P.stage:GetTop() + 0.5 and l * e >= P.stage:GetLeft() and (l + w) * e <= P.stage:GetRight(),
@@ -213,6 +282,74 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			P.Draw()
 			Check(P.view == "home", "round while Border's open: the first page", P.view)
 		end
+		-- Edit Mode's own: written once a change, a preset copied when asked, and what stands in the way.
+		local function Pick(view, l, value)
+			P.Go(view)
+			for _, frame in ipairs(Rows()) do
+				if frame.row.l == l and frame:IsShown() then
+					if frame.row.t == "slide" then
+						frame.control.slider:SetValue(value)
+						frame.control.slider:GetScript("OnMouseUp")(frame.control.slider, "LeftButton")
+					else
+						for _, b in ipairs(frame.control.buttons) do if b:IsShown() and b.value == value then b:Click() end end
+					end
+					return frame
+				end
+			end
+		end
+		local function Edits() return MinimapCluster:GetSettingValue(2) .. " " .. MinimapCluster:GetSettingValue(0) end
+		State({ theme = "game", square = false, extra = { mmScale = 1.5 } })
+		local saves = fake.saves
+		Pick("home", "Size", 1.2)
+		Check(Edits() == "120 0" and db.mmScale == 1 and fake.saves == saves + 1, "Size: Edit Mode's, once, ours over it gone", Edits() .. " " .. tostring(db.mmScale))
+		Pick("zone", "Place", "under")
+		Check(Edits() == "120 1" and P.Place() == "under", "Under: Header Underneath on", Edits())
+		saves = fake.saves
+		Pick("zone", "Place", "hidden")
+		Check(fake.saves == saves and db.mmHideRow and db.mmHideZoneBar, "Hidden: nothing written to Edit Mode")
+		Pick("zone", "Place", "above")
+		Check(Edits() == "120 0" and not db.mmHideRow and not db.mmHideZoneBar, "Above again", Edits())
+		State({ theme = "game", square = false, extra = { mmScale = 1.5 } })
+		Pick("zone", "Place", "under")
+		Check(Edits() == "150 1" and db.mmScale == 1, "Under with a size from before: the game's size now", Edits() .. " " .. tostring(db.mmScale))
+		P.undo:Click()
+		Check(Edits() == "100 0" and db.mmScale == 1.5, "...Undo: all of it back", Edits() .. " " .. tostring(db.mmScale))
+		State({ theme = "game", square = false, extra = { mmHideZoneBar = true } })
+		Check(P.Place() == "name", "Hidden from before: the name hidden, as it was", P.Place())
+		State({ theme = "game", square = false, extra = {} })
+		fake.active, fake.on = 1, Copy(fake.preset)
+		local ask, asked = ns.AskGameSetting, nil
+		ns.AskGameSetting = function(_, apply) asked = apply end
+		Pick("home", "Size", 0.8)
+		Check(asked ~= nil and Edits() == "100 0" and #fake.layouts == 1, "one of the game's layouts: asks, changes nothing", Edits())
+		if asked then asked() end
+		Check(Edits() == "80 0" and #fake.layouts == 2 and fake.layouts[2].layoutName == "Modern 2" and fake.active == 3 and fake.preset.systems[1].settings[3].value == 5,
+			"...yes: a copy made, put on and changed", Edits() .. " " .. tostring(fake.layouts[2] and fake.layouts[2].layoutName))
+		ns.AskGameSetting = ask
+		local lockdown, said, print0 = InCombatLockdown, nil, ns.Print
+		ns.Print = function(words) said = words end
+		State({ theme = "game", square = false, extra = {} })
+		InCombatLockdown = function() return true end
+		P.Draw()
+		for _, frame in ipairs(Rows()) do if frame.row.l == "Size" and frame:IsShown() then Check(frame.shield:IsShown(), "a fight: Size grey") end end
+		P.Write("test", { { ns.MinimapEdit.SIZE, 2 } })
+		Check(said ~= nil and Edits() == "100 0", "a fight: said, nothing changed", tostring(said))
+		InCombatLockdown = lockdown
+		said = nil
+		EditModeManagerFrame:Show()
+		P.Write("test", { { ns.MinimapEdit.UNDER, true } })
+		Check(said ~= nil and Edits() == "100 0", "Edit Mode open: said, nothing changed", tostring(said))
+		EditModeManagerFrame:Hide()
+		ns.Print = print0
+		-- (A client with no Edit Mode: our own size, no Under.)
+		local get = MinimapCluster.GetSettingValue
+		MinimapCluster.GetSettingValue = false
+		State({ theme = "game", square = false, extra = {} })
+		Pick("home", "Size", 1.5)
+		Check(db.mmScale == 1.5, "no Edit Mode: our own size", db.mmScale)
+		Pick("zone", "Place", "under")
+		Check(P.Place() == "above", "no Edit Mode: no Under", P.Place())
+		MinimapCluster.GetSettingValue = get
 		-- The page off: grey, and says so; the game's look drawn, and nothing to click on the picture.
 		State({ theme = "codex", square = false, extra = { mmHideZoneBar = true, mmScale = 1.5 } })
 		db.minimapStyle = false
@@ -255,11 +392,31 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		ns.lastCinematic = false
 		-- (No real minimap here: one as big, as square and with as much zone bar as the settings say.)
 		Minimap = CreateFrame("Frame", "Minimap", UIParent)
-		Minimap.GetWidth, Minimap.GetEffectiveScale = function() return 198 end, function() return db.mmScale end
+		Minimap.GetWidth, Minimap.GetEffectiveScale = function() return 198 end, function() return db.mmScale * ns.MinimapEdit.Size() end
 		GetMinimapShape = function() return db.mmSquare and "SQUARE" or "ROUND" end
 		MinimapCompassTexture = CreateFrame("Frame"):CreateTexture()
 		MinimapCompassTexture.GetAlpha = function() return db.mmSquare and 0 or 1 end
 		MinimapCluster.ZoneTextButton = CreateFrame("Button", nil, UIParent)
+		-- (Where they are: the map 198 wide under or over the row, by the settings.)
+		local function Sides(frame, fn)
+			for i, side in ipairs({ "Left", "Right", "Top", "Bottom" }) do frame["Get" .. side] = function() return (select(i, fn())) end end
+		end
+		Sides(Minimap, function()
+			local s = Minimap:GetEffectiveScale()
+			if ns.MinimapEdit.Under() then return 500 / s, 500 / s + 198, 300 / s + 198, 300 / s end
+			return 500 / s, 500 / s + 198, 600 / s, 600 / s - 198
+		end)
+		Sides(MinimapCluster.ZoneTextButton, function()
+			if ns.MinimapEdit.Under() then return 500, 652, 290, 270 end
+			return 500, 652, 630, 610
+		end)
+		MinimapCluster.Tracking = CreateFrame("Frame", nil, UIParent)
+		MinimapCluster.Tracking.Button = CreateFrame("Button", nil, MinimapCluster.Tracking)
+		TimeManagerClockButton, GameTimeFrame, AddonCompartmentFrame = CreateFrame("Button", nil, UIParent), CreateFrame("Button", nil, UIParent), CreateFrame("Button", nil, UIParent)
+		for _, frame in ipairs({ MinimapCluster.ZoneTextButton, MinimapCluster.Tracking.Button, TimeManagerClockButton, GameTimeFrame, AddonCompartmentFrame }) do
+			local mouse = true
+			frame.IsMouseEnabled, frame.EnableMouse = function() return mouse end, function(_, on) mouse = on end
+		end
 		if retail then
 			MinimapCluster.ZoneTextButton.BorderTop = CreateFrame("Frame", nil, MinimapCluster.ZoneTextButton)
 			MinimapCluster.ZoneTextButton.BorderTop:SetAllPoints()
@@ -269,7 +426,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		end
 		ns.HandleSlash("debug minimapstylepage")
 		local log, done
-		for _ = 1, 20000 do
+		for _ = 1, 40000 do
 			now = now + 0.05
 			for i = #timers, 1, -1 do
 				local t = timers[i]

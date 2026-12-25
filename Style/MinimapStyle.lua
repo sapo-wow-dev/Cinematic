@@ -21,9 +21,10 @@ DEFAULTS.mmSquare = false -- the minimap square (WoW Forever and classic clients
 DEFAULTS.mmSquareBorderSize = 2 -- the border round the square minimap (0: none)
 DEFAULTS.mmBorderColor = "theme" -- theme (its ring color), black, white, gold or class
 DEFAULTS.mmHeaderInside = false -- the zone name and clock inside the square
-DEFAULTS.mmScale = 1 -- the minimap's size
+DEFAULTS.mmScale = 1 -- the minimap's size over the game's own (kept from before 2026-12-25: the page sets the game's now, Edit below)
 DEFAULTS.mmHideZoom = false -- the Hide rows: for good, not just in CineMode
 DEFAULTS.mmHideZoneBar = false
+DEFAULTS.mmHideRow = false -- (with it: the clock, tracking, calendar and addons' count go too)
 DEFAULTS.mmHideDial = false
 DEFAULTS.mmShade = true -- the dark just inside the ring
 DEFAULTS.mmButtons = true -- the round buttons' rings in the theme's color
@@ -487,6 +488,8 @@ local moved = {}
 local function MoveInside(frame, on, map, point, x, y)
 	if type(frame) ~= "table" or not frame.GetNumPoints then return end
 	if on then
+		-- (Placed by the game since, an Edit Mode change: that's where it goes back to.)
+		if moved[frame] and select(2, frame:GetPoint(1)) ~= map then moved[frame] = nil end
 		if not moved[frame] then
 			local kept = { level = frame:GetFrameLevel() }
 			for i = 1, ns.NumPoints(frame) do kept[i] = { frame:GetPoint(i) } end
@@ -506,6 +509,168 @@ end
 local function ZoneButton(cluster)
 	return cluster and cluster.ZoneTextButton or _G.MinimapZoneTextButton
 end
+-- The game's own Size and Header Underneath, Edit Mode's minimap settings, for the page (Style/MinimapPage.lua): read,
+-- and written into the layout that's on as the raid-style party switch is (UI/GroupFrames.lua; engine rule
+-- retail.editmode.raidstyleparty-writable). Edit Mode puts the row, the map and what's under them in their places.
+-- Cost: a write per click, every frame of Edit Mode's set again by the game; reading, two calls as the page is drawn.
+local L = ns.L
+local Edit = {}
+ns.MinimapEdit = Edit
+local SETTING = Enum and Enum.EditModeMinimapSetting
+local SIZE_LOW, SIZE_STEP = 50, 10
+local waiting -- (written and not taken yet: { [setting] = shown value, index = its layout })
+local function EditCluster()
+	local cluster = _G.MinimapCluster
+	return SETTING and SETTING.Size and SETTING.HeaderUnderneath and type(cluster) == "table" and cluster.GetSettingValue
+		and Enum.EditModeSystem and Enum.EditModeSystem.Minimap and C_EditMode and C_EditMode.SaveLayouts and C_EditMode.SetActiveLayout
+		and _G.EditModeManagerFrame and cluster or nil
+end
+function Edit.Has() return EditCluster() ~= nil end
+local function Read(setting)
+	local ok, value = pcall(function() return EditCluster():GetSettingValue(setting) end)
+	return ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) and value or nil
+end
+-- (Taken: the game's own answer from here on.)
+local function Now(setting)
+	if waiting then
+		local size, under = waiting[SETTING.Size], waiting[SETTING.HeaderUnderneath]
+		if (not size or size == Read(SETTING.Size)) and (not under or under == Read(SETTING.HeaderUnderneath)) then waiting = nil end
+	end
+	return waiting and waiting[setting] or Read(setting)
+end
+function Edit.Size() return Edit.Has() and (Now(SETTING.Size) or 100) / 100 or 1 end
+function Edit.Under() return Edit.Has() and Now(SETTING.HeaderUnderneath) == 1 end
+-- What stands in the way of a write (UI/GroupFrames.lua's words), or nil, the layouts and the one that's on.
+local function Active()
+	if not Edit.Has() then return "none" end
+	if InCombatLockdown() then return "fight" end
+	if ns.GamepadUIOn and ns.GamepadUIOn() then return "pad" end
+	if _G.EditModeManagerFrame:IsShown() then return "open" end
+	local info = C_EditMode.GetLayouts()
+	local presets = _G.EditModePresetLayoutManager
+	presets = presets and presets:GetCopyOfPresetLayouts() or {}
+	local index = waiting and waiting.index or info.activeLayout
+	local layout = info.layouts[index - #presets]
+	if not layout then return "preset", info, presets[index], index, #presets end
+	return nil, info, layout, index, #presets
+end
+function Edit.Why() return (Active()) end
+function Edit.WhyNot(why)
+	if why == "pad" then return L["not with the gamepad UI on"] end
+	if why == "full" then return L["you already have %d account layouts in Edit Mode; delete one there first"]:format(5) end
+	return ns.GroupFrames.WhyNot(why)
+end
+-- (The game's own layouts can't be changed: a copy of the one that's on, under a name of its own.)
+local function CopyOf(info, preset)
+	local account, count, taken = Enum.EditModeLayoutType and Enum.EditModeLayoutType.Account or 1, 0, {}
+	for _, layout in ipairs(info.layouts) do
+		taken[layout.layoutName] = true
+		if layout.layoutType == account then count = count + 1 end
+	end
+	local most = Constants and Constants.EditModeConsts and Constants.EditModeConsts.EditModeMaxLayoutsPerType or 5
+	if type(most) ~= "number" then most = 5 end
+	if not preset or count >= most then return nil end
+	local name, n = preset.layoutName, 2
+	while taken[name .. " " .. n] do n = n + 1 end
+	preset.layoutName, preset.layoutType = name .. " " .. n, account
+	info.layouts[#info.layouts + 1] = preset
+	return preset
+end
+-- setting = value as it's shown (Size 50 to 200, Header Underneath 0 or 1). copy: on one of the game's layouts, a copy
+-- is made and put on. Gives true, or false and why not.
+local function WriteEdit(setting, value, copy)
+	if Now(setting) == value then return true end
+	local why, info, layout, index, presets = Active()
+	local made
+	if why == "preset" and copy then
+		layout = CopyOf(info, layout)
+		if not layout then return false, "full" end
+		why, made = nil, layout.layoutName
+	end
+	if why then return false, why end
+	local entry
+	for _, system in ipairs(layout.systems) do
+		if system.system == Enum.EditModeSystem.Minimap then
+			for _, each in ipairs(system.settings) do if each.setting == setting then entry = each end end
+		end
+	end
+	if not entry then return false, "missing" end
+	entry.value = setting == SETTING.Size and math.floor((value - SIZE_LOW) / SIZE_STEP + 0.5) or value
+	if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+	C_EditMode.SaveLayouts(info)
+	if made then
+		index = nil
+		for i, each in ipairs(C_EditMode.GetLayouts().layouts) do if each.layoutName == made then index = presets + i end end
+		if not index then return false, "refused" end
+	end
+	local mine = waiting or {}
+	mine[setting], mine.index, mine.turn = value, index, (mine.turn or 0) + 1
+	waiting = mine
+	local turn = mine.turn
+	C_EditMode.SetActiveLayout(index)
+	-- (Not taken after all: said, and the page shows what the game has.)
+	C_Timer.After(2, function()
+		if waiting ~= mine or mine.turn ~= turn then return end
+		waiting = nil
+		if Read(setting) ~= value then ns.Print(Edit.WhyNot("refused")) end
+		if ns.minimapPage then ns.minimapPage.Draw() end
+	end)
+	return true
+end
+-- As the Studio's keys, so they're in the same Undo. (One that can't be written is said, and stays.)
+local function EditKey(setting, default, Get, ToShown)
+	return { default = default, get = Get, set = function(value)
+		local ok, why = WriteEdit(setting, ToShown(value), Edit.copyOk)
+		if not ok then ns.Print(Edit.WhyNot(why)) end
+	end }
+end
+if SETTING then
+	Edit.SIZE = EditKey(SETTING.Size, 1, Edit.Size, function(value) return math.floor(value * SIZE_STEP + 0.5) * SIZE_STEP end)
+	Edit.UNDER = EditKey(SETTING.HeaderUnderneath, false, Edit.Under, function(value) return value and 1 or 0 end)
+end
+
+-- Our own size, from before the page set the game's: from the corner by the screen's edge, so the map grows away from
+-- its row (from its middle till 2026-12-25: over the row and off the screen). With the row under the map it stays from
+-- the middle: from the corner it ran off the top of the screen (run q57f2); picking Under on the page makes it the game's.
+local homePoints -- (where the game has it, while ours is on)
+local dialPoint -- (and WoW Forever's day and night dial, which stands in the map's box, not on the map)
+local function PlaceDial(map, scale)
+	local dial = _G.MinimapCluster and _G.MinimapCluster.DielFrame
+	if type(dial) ~= "table" or not dial.GetPoint then return end
+	if scale then
+		local point, to, relative, x, y = dial:GetPoint(1)
+		if to ~= map and type(x) == "number" then dialPoint = { point, to, relative, x, y } end -- (the game's, or placed by it again)
+		if not dialPoint then return end
+		dial:ClearAllPoints()
+		dial:SetPoint("CENTER", map, "CENTER", dialPoint[4] * scale, dialPoint[5] * scale)
+	elseif dialPoint then
+		if select(2, dial:GetPoint(1)) == map then
+			dial:ClearAllPoints()
+			dial:SetPoint(unpack(dialPoint))
+		end
+		dialPoint = nil
+	end
+end
+local function PlaceMap(map, scale)
+	if InCombatLockdown() and map.IsProtected and map:IsProtected() then return end
+	local box = map:GetParent()
+	local cluster = _G.MinimapCluster
+	if scale > 1 and not Edit.Under() and type(cluster) == "table" and box == cluster.MinimapContainer then
+		if not homePoints then
+			homePoints = {}
+			for i = 1, ns.NumPoints(map) do homePoints[i] = { map:GetPoint(i) } end
+		end
+		local x, y = (box:GetWidth() - map:GetWidth()) / 2, (box:GetHeight() - map:GetHeight()) / 2
+		map:ClearAllPoints()
+		map:SetPoint("TOPRIGHT", box, "TOPRIGHT", -x, -y)
+		PlaceDial(map, scale)
+	elseif homePoints then
+		map:ClearAllPoints()
+		for _, at in ipairs(homePoints) do map:SetPoint(unpack(at)) end
+		homePoints = nil
+		PlaceDial(map)
+	end
+end
 local scaled = false
 -- look: the page's (false: the page off or another addon's minimap).
 local function DressParts(map, look, squared, hideZone)
@@ -516,6 +681,13 @@ local function DressParts(map, look, squared, hideZone)
 	local zone = ZoneButton(cluster)
 	HidePart(zone, hideZone)
 	HidePart(cluster and cluster.BorderTop, hideZone)
+	local row = hideZone and look.mmHideRow == true
+	HidePart(_G.TimeManagerClockButton, row)
+	HidePart(_G.GameTimeFrame, row)
+	HidePart(_G.AddonCompartmentFrame, row)
+	local tracking = cluster and cluster.Tracking
+	HidePart(tracking, row)
+	HidePart(tracking and tracking.Button, row) -- (its mouse is the button's)
 	HidePart(cluster and cluster.DielFrame, look and look.mmHideDial == true)
 	HidePart(_G.MinimapNorthTag, squared) -- (classic clients' N: off a square map's corner)
 	local inside = squared and look and look.mmHeaderInside == true and not hideZone
@@ -526,6 +698,7 @@ local function DressParts(map, look, squared, hideZone)
 	local scale = look and tonumber(look.mmScale) or 1
 	if (scale ~= 1 or scaled) and map.SetScale then
 		pcall(map.SetScale, map, scale)
+		pcall(PlaceMap, map, scale)
 		scaled = scale ~= 1
 	end
 end
@@ -603,7 +776,16 @@ end
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 local function Again() ns.RefreshMinimapStyle() end
-watcher:SetScript("OnEvent", function()
+pcall(watcher.RegisterEvent, watcher, "EDIT_MODE_LAYOUTS_UPDATED")
+watcher:SetScript("OnEvent", function(_, event)
+	-- (Edit Mode put the minimap back in its places: ours go on again, after it's done.)
+	if event == "EDIT_MODE_LAYOUTS_UPDATED" then
+		C_Timer.After(0, function()
+			if ns.db and (styled or Live()) then ns.RefreshMinimapStyle() end
+			if ns.minimapPage then ns.minimapPage.Draw() end
+		end)
+		return
+	end
 	-- (Every look the game's and none on: nothing to do. 2026-12-03.)
 	if not ns.db or not (styled or Live()) then return end
 	ns.RefreshMinimapStyle()
