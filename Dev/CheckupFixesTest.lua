@@ -287,7 +287,11 @@ function Fixes.Reset()
 	end
 	local db, builtin = ns.db, nil
 	for _, trigger in ipairs(ns.CAMERA_TRIGGERS) do
-		if not trigger.custom and not builtin and ns.FreeCameraRow(trigger.key) then builtin = trigger.key end
+		-- (Not a cast Teleport Vision's page has the camera of: no row on Scenes since 2026-12-24.)
+		if not trigger.custom and not builtin and not (ns.TeleportPageCast and ns.TeleportPageCast(trigger.key))
+			and ns.FreeCameraRow(trigger.key) then
+			builtin = trigger.key
+		end
 	end
 	local mine = ns.AddCustomTrigger("key:1", "move", "cozy", "Checkup test")
 	local copy = builtin and ns.CopyCameraRow(builtin)

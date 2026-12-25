@@ -132,14 +132,14 @@ local PINS = {
 	{ "query=chat_font", "Font [Bubble Style]" },
 	-- (was Show hidden tooltips [Keybinds]: the stand-in reads a button's text through GetFontString now, so
 	-- Cursor Hide's Tooltips button ranks first; OK'd by the user 2026-12-03)
-	{ "query=hide_tooltip", "Tooltips [Cursor Hide]" },
+	{ "query=hide_tooltip", "Show or hide tooltips [CineMode]" }, -- (was Cursor Hide's; OK'd by the user 2026-12-25)
 	-- (was Size [Plate Icons]: the game's own Nameplate size row on Nameplate Style since c5331d43; OK'd by
 	-- the user 2026-12-11, Tools/audits/2026-12-11-find-plate-game-rows.md)
 	{ "query=nameplate_size", "Nameplate size [Game settings]" },
 	-- (Card Vision until 6f72f48d's Events tab re-layout, 2026-12-11: Card Settings
 	-- again, meant: OK'd by the user 2026-12-11. Before that, Card Settings ->
 	-- Card Vision, OK'd 2026-11-26.)
-	{ "query=zone_card", "Zone [Card Settings]" },
+	{ "query=zone_card", "Zone [Card Vision]" }, -- (was Card Settings'; OK'd by the user 2026-12-25)
 	{ "query=mana", "Cooldown Manager [Cooldown Manager] (page)" },
 	{ "query=nameplate_color", "Color [Nameplate Style]" }, -- (was the Nameplates page; OK'd by the user 2026-11-26)
 	{ "query=tooltips_in_combat", "Combat [Tooltips]" },
@@ -168,7 +168,7 @@ local PINS = {
 	{ "query=plate", "Nameplates [Nameplates] (page)" },
 	{ "query=plates", "Nameplates [Nameplates] (page)" },
 	{ "query=red_screen", "Vitals Vision [Vitals Style] (page)" },
-	{ "query=rep", "Repeats: [Emote Vision Settings]" },
+	{ "query=rep", "Reputation [Card Vision]" }, -- (was Emote Vision's Repeats; OK'd by the user 2026-12-25)
 	{ "query=scrolling_text", "Combat Text Style [Combat Text Style] (page)" },
 	{ "query=tracker", "Quest Tracker [Quest tracker] (page)" },
 	{ "query=xp", "Experience [Chat]" },

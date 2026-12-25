@@ -70,5 +70,5 @@ ns.RunMigrations()
 Check(db.teleportVisionOldColors == false, "a second login undid the pick")
 Update(true)
 Check(db.teleportVisionOldColors == false, "a new install has the old colors")
-print(("%s: %d specs, %d failed"):format(client, seen, fails))
+print(("%s: %d specs, %d failed%s"):format(client, seen, fails, fails == 0 and seen > 0 and ": all passed" or ""))
 if fails > 0 then os.exit(1) end

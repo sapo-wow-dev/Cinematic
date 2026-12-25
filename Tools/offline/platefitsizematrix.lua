@@ -127,9 +127,10 @@ Matrix.Run({
 		-- the 0.60 floor too. Pins updated at the checkup of 2026-12-11, OK'd by the user.)
 		{ "", "read=237.5 scale=0.60 fit=274 stage=-" },
 		{ "size=huge", "read=304 scale=0.60 fit=274 stage=-" },
-		-- (The one page's stage: 180 tall and its frame, the plate as big as it takes.)
-		{ "page=style", "read=237.5 scale=1.66 fit=184 stage=-" },
-		{ "page=style size=huge", "read=304 scale=1.31 fit=184 stage=-" },
+		-- (The one page's stage: 136 tall and its frame since c497b79c's larger text (was 180), the plate as
+		-- big as it takes. Pins changed at the release of v2.1.74, OK'd by the user 2026-12-25.)
+		{ "page=style", "read=237.5 scale=1.17 fit=140 stage=-" },
+		{ "page=style size=huge", "read=304 scale=0.92 fit=140 stage=-" },
 		{ "page=look", "read=237.5 scale=0.60 fit=274 stage=274" },
 		{ "page=look size=huge", "read=304 scale=0.60 fit=274 stage=274" },
 		-- (A drawer: its first fit measures the plate, the copy built first.)

@@ -47,8 +47,8 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "held" },
-		{ "event=fight", "let go" },
-		{ "event=fightstep", "let go" },
+		-- (A fight lets nothing go since 1414ee9f: it works in fights. Pins changed at the release of
+		-- v2.1.74, OK'd by the user 2026-12-25.)
 		{ "paused=yes", "let go" },
 	},
 })
