@@ -228,12 +228,14 @@ local function TintButtons(color)
 	tinted = {}
 end
 
--- The zone's bar: WoW Forever's zone button's art, retail's BorderTop, classic
+-- The zone's bar: WoW Forever's zone button's art, retail's zone button's BorderTop
+-- (looked for on the cluster till 2026-12-25: themes never reached it), classic
 -- clients' MinimapBorderTop.
 local function ZoneBarArt()
 	local cluster = _G.MinimapCluster
 	local button = type(cluster) == "table" and cluster.ZoneTextButton or _G.MinimapZoneTextButton
 	if type(button) == "table" and button.StateTexture then return button.StateTexture, button end
+	if type(button) == "table" and button.BorderTop then return button.BorderTop, button end
 	if type(cluster) == "table" and cluster.BorderTop then return cluster.BorderTop, button end
 	return _G.MinimapBorderTop, button
 end
@@ -301,7 +303,10 @@ local function DressZoneBar(on, hide)
 	if type(art) ~= "table" or not art.GetParent then return end
 	if on and not zoneBar then
 		-- (Under the zone's button, so its words show over it.)
-		local holder = _G.MinimapCluster or art:GetParent()
+		-- (Retail's bar fades with its button in CineMode, WoW Forever's by itself, Frames.lua's
+		-- AddHeaderArt: ours hangs on the button there, or it'd stay up when the button's gone.)
+		local rides = type(button) == "table" and art == button.BorderTop
+		local holder = rides and button or _G.MinimapCluster or art:GetParent()
 		zoneBar = CreateFrame("Frame", nil, holder)
 		zoneBar:SetAllPoints(art)
 		zoneBar:EnableMouse(false)
@@ -536,7 +541,7 @@ function ns.MinimapPartsState()
 	local okAt, _, at = pcall(function() return zone:GetPoint(1) end)
 	return { buttons = buttons, moved = moves, edge = BorderColor(Look()),
 		scale = map and map.GetScale and map:GetScale(), zoom = Alpha(map and map.ZoomIn or _G.MinimapZoomIn),
-		zone = Alpha(zone), dial = Alpha(cluster and cluster.DielFrame), zoneInside = okAt and at == map }
+		zone = Alpha(zone), dial = Alpha(cluster and cluster.DielFrame), zoneInside = okAt and at == map, bar = zoneBar }
 end
 
 -- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
@@ -563,10 +568,12 @@ function ns.RefreshMinimapStyle()
 	local squared = mine and not ns.isRetail and look.mmSquare == true and map.SetMaskTexture ~= nil
 	local edge = BorderColor(look)
 	local size = tonumber(look.mmSquareBorderSize) or 2
-	SetSquare(map, squared, size > 0, size, edge)
 	local color = pageOn and ns.ThemeRing()
 	local on = color and not others and true or false
+	-- (Before the square hides the ring: its color put back sets its alpha too, so with a theme on
+	-- the round ring stayed drawn over a map just made square, seen in game 2026-12-25.)
 	TintRings(on and not squared and color or nil)
+	SetSquare(map, squared, size > 0, size, edge)
 	-- (A theme with no ring color, the game's look: the buttons take the border's
 	-- only when one's picked or the square map has one; otherwise the game's rings.)
 	local picked = look.mmBorderColor ~= nil and look.mmBorderColor ~= "theme"
@@ -689,98 +696,6 @@ function ns.ReportMinimapStyle()
 	end
 	if cluster then Others(cluster, "Cluster", 0) end
 end
--- The page: the Style hub's Minimap icon, and the Interface hub's Minimap
--- icon's last tab (StylePages.lua's SHOW_IN_TABS.minimap).
-function ns.CreateMinimapStylePanel(kit)
-	local L = ns.L
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Minimap Style"])
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("minimap"), ns.ShowInIndex("minimap", "Minimap Style"))
-	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
-	local intro = kit.PageIntro(content, title, L["How the minimap looks: its shape, border and ring."])
-	local function Changed() ns.RefreshMinimapStyle() end
-	local switch = kit.PageSwitch(content, "minimapStyle", L["Enable Page"],
-		L["Turns this page's minimap look on or off."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
-	-- a step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local rows = ns.StyleRows(kit, content, stack, Changed, "minimapStyle")
-	local function Square(db) return rows.On(db) and db.mmSquare == true end
-	local function Bordered(db) return Square(db) and (tonumber(db.mmSquareBorderSize) or 0) > 0 end
-	-- One section, one left edge: size, shape, then the square's own rows
-	-- (greyed while it's round: the switch tree).
-	stack:Header(content, L["Size and shape"])
-	rows.Slider("mmScale", L["Size"], 50, 200, 5, "%d%%", 100, L["How big the minimap is."])
-	if not ns.isRetail then -- (untested there: hidden)
-		rows.Check("mmSquare", L["Square minimap"], L["Makes the minimap square."])
-		rows.Slider("mmSquareBorderSize", L["Border size"], 0, 6, 1, "%d", nil,
-			L["How thick the border round the square minimap is. 0: no border."], Square)
-		local colors = kit.Dropdown(content, "mmBorderColor", {
-			{ value = "theme", text = L["Theme"] },
-			{ value = "black", text = L["Black"] },
-			{ value = "white", text = L["White"] },
-			{ value = "gold", text = L["Gold"] },
-			{ value = "class", text = L["Class color"] },
-		}, 160, Changed)
-		if colors then
-			local name = stack:Add(kit.Label(content, "GameFontHighlight", L["Border color:"]), "label")
-			name:SetHeight(30) -- (as tall as its dropdown)
-			name:SetJustifyV("MIDDLE")
-			colors:SetPoint("LEFT", name, "RIGHT", 10, 0)
-			kit.GreyUnless(colors, Bordered)
-			kit.Tooltip(colors, L["Theme uses your theme's ring color, or black when it has none."])
-		end
-		rows.Check("mmHeaderInside", L["Zone name and clock inside"],
-			L["Puts the zone name at the top of the square minimap and the clock in its corner."], Square)
-	end
-	-- Hide: the three on one line.
-	stack:Header(content, L["Hide"])
-	local function Plain(key, label, tip)
-		local check = kit.Check(content, key, label, tip, function(value)
-			ns.GetDB()[key] = value
-			Changed()
-			kit.Refresh()
-		end)
-		kit.GreyUnless(check, rows.On)
-		return check
-	end
-	local zoom = stack:Add(Plain("mmHideZoom", L["Zoom buttons"], L["Hides the minimap's zoom buttons."]), "check")
-	local last = Plain("mmHideZoneBar", L["Zone bar"], L["Hides the zone name bar over the minimap."])
-	last:SetPoint("LEFT", zoom.Text or zoom.text, "RIGHT", 24, 0)
-	local cluster = _G.MinimapCluster
-	if type(cluster) == "table" and cluster.DielFrame then -- (WoW Forever's)
-		local dial = Plain("mmHideDial", L["Day and night dial"], L["Hides the day and night dial on the minimap's edge."])
-		dial:SetPoint("LEFT", last.Text or last.text, "RIGHT", 24, 0)
-	end
-	stack:Header(content, L["Ring and buttons"])
-	rows.Check("mmButtons", L["Color the buttons' rings"],
-		L["Colors the rings around minimap buttons in your theme's ring color, or the border color when it has none."])
-	-- (These two need a theme with a ring color: hidden on one without, a
-	-- line in their place. Last on the page, so hiding them leaves no gap.)
-	local shade = rows.Check("mmShade", L["Shade inside the edge"],
-		L["A little shading just inside the ring, so the map looks set into it."],
-		function(db) return rows.On(db) and db.mmSquare ~= true end)
-	local zoneLook = rows.Check("mmZoneBar", L["Zone bar in the theme's look"], L["Gives the zone name bar the theme's panel look."],
-		function(db) return rows.On(db) and db.mmHideZoneBar ~= true end)
-	local note = kit.Label(content, "GameFontDisableSmall",
-		L["Shade and the zone bar's look come with themes that have a ring color."])
-	note:SetPoint("TOPLEFT", shade, "TOPLEFT", 4, -6)
-	local function Ringed()
-		local ringed = ns.ThemeRing() ~= nil
-		shade:SetShown(ringed)
-		zoneLook:SetShown(ringed)
-		note:SetShown(not ringed)
-	end
-
-	canvas:SetScript("OnShow", kit.PageShown(function()
-		kit.Refresh()
-		Ringed()
-	end, content))
-	end
-	ns.LazyPageBody(canvas, "Minimap Style", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Minimap Style", L["Minimap Style"])
-end
+-- For the page's own drawn minimap (Style/MinimapPage.lua): its colors as here.
+ns.MinimapStyleParts = { Brighter = Brighter, BorderColor = BorderColor, RING_LIFT = RING_LIFT, SHADE_INNER = SHADE_INNER }
 end) -- (ns.Module "style")

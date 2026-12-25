@@ -339,9 +339,11 @@ local function Swatches(parent, onPick)
 					row.leadTip and row.leadTip(lead) or lead == "class" and L["Class"] or L["Default"])
 			end
 		end
-		for _, color in ipairs(PALETTE) do Put(color, color) end
-		local other = type(value) == "table" and not found and value or nil
-		Put(other, other, L["Another color"], not other and "+" or nil, true)
+		if not row.only then -- (only: its leads are all there is to pick)
+			for _, color in ipairs(PALETTE) do Put(color, color) end
+			local other = type(value) == "table" and not found and value or nil
+			Put(other, other, L["Another color"], not other and "+" or nil, true)
+		end
 		self:SetWidth(n * 25)
 	end
 	return bar

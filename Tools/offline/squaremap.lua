@@ -73,6 +73,63 @@ end
 
 db.mmSquare = false
 Refresh()
+
+-- (Retail's zone bar: its button's BorderTop, on a theme hidden and ours in its place, hung on the button so it fades
+-- with it; the game's look, the page off or its own switch: the game's again.)
+do
+	local clusterWas, themeWas = _G.MinimapCluster, db.styleTheme
+	local cluster = CreateFrame("Frame", nil, UIParent)
+	local button = CreateFrame("Button", nil, cluster)
+	local top = CreateFrame("Frame", nil, button)
+	local alpha = 1
+	top.SetAlpha, top.GetAlpha = function(_, a) alpha = a end, function() return alpha end
+	cluster.ZoneTextButton, button.BorderTop, button.StateTexture = button, top, false
+	_G.MinimapCluster = cluster
+	local function Theme(key)
+		db.styleTheme = key
+		if ns.BumpSettings then ns.BumpSettings() end
+		Refresh()
+	end
+	Theme("game")
+	Check("retail's zone bar, no theme: left alone", alpha == 1 and not ns.MinimapPartsState().bar, alpha)
+	Theme("codex")
+	local bar = ns.MinimapPartsState().bar
+	Check("...a theme: the game's bar hidden, ours shown", alpha == 0 and bar and bar:IsShown(), alpha)
+	Check("...ours hangs on the zone's button", bar and bar:GetParent() == button)
+	db.mmZoneBar = false
+	Refresh()
+	Check("...Look the game's: its own again", alpha == 1 and not bar:IsShown(), alpha)
+	db.mmZoneBar, db.mmHideZoneBar = true, true
+	Refresh()
+	Check("...Hidden: neither", alpha == 0 and not bar:IsShown(), alpha)
+	db.mmHideZoneBar = false
+	Theme("game")
+	Check("...no theme again: the game's", alpha == 1 and not bar:IsShown(), alpha)
+	Theme(themeWas)
+	_G.MinimapCluster = clusterWas
+end
+
+-- (On a theme, Square clicked: the ring's color goes back in the same refresh, and a texture's color sets its
+-- alpha as the game's does. The round ring stayed over the square map, seen in game 2026-12-25.)
+do
+	local themeWas = db.styleTheme
+	ring.SetDesaturated = function() end
+	ring.SetVertexColor = function(self, _, _, _, a) self.alpha = a or 1 end
+	db.styleTheme = "codex"
+	if ns.BumpSettings then ns.BumpSettings() end
+	Refresh()
+	Check("a theme, round: the ring drawn", ring.alpha == 1, ring.alpha)
+	db.mmSquare = true
+	Refresh()
+	Check("...made square: the round ring hidden", ring.alpha == 0, ring.alpha)
+	db.mmSquare = false
+	Refresh()
+	Check("...round again: the ring back", ring.alpha == 1, ring.alpha)
+	db.styleTheme = themeWas
+	if ns.BumpSettings then ns.BumpSettings() end
+	Refresh()
+	ring.SetDesaturated, ring.SetVertexColor = nil, nil
+end
 Check("square off: round mask back", LastMask() ~= SQUARE and LastMask() ~= nil, tostring(LastMask()))
 Check("...shape back to none", Shape() == "none", Shape())
 Check("...the ring back", ring.alpha == 1, ring.alpha)

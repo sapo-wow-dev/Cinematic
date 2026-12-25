@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Minimap, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Minimap Style page on one screen: the minimap on top as the game draws it, and one list under it (theme, shape, size, zone bar, buttons, border). A line or a part of the minimap opens its few settings in the same space, with a back button. WoW Forever and retail, every theme, ten languages. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+#what input{width:18px;height:18px;accent-color:var(--green)}
+.tabs .sw{padding:0}
+#stage{transition:height .15s}
+#cam{position:absolute;left:50%;top:50%;width:0;height:0;transition:transform .18s}
+#cam *{position:absolute;padding:0}
+#cam i{pointer-events:none;font-style:normal}
+#cam .t{white-space:nowrap;line-height:1;display:flex;align-items:center}
+#cam button{border-radius:3px;z-index:7}
+#cam button:hover,#cam button.now{outline:1.5px solid #ffffffc0;outline-offset:1px}
+#cam button.o{border-radius:50%}
+#under .r .nm{white-space:nowrap}
+#under h2{font-weight:400;font-size:14px;color:var(--gold);margin:0;height:30px;padding:9px 0 0 14px;line-height:1.2}
+#under h2+*::before{display:none}
+.sum{overflow:hidden;padding:2px}.sum i{flex:none}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9}
+@media(prefers-reduced-motion:reduce){#cam,#stage{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Minimap, one page</h1><button id="again">Start over</button>
+<div id="what"><label>Game <select id="game"><option value="">WoW Forever</option><option value="1">Retail</option></select></label><label>Theme <select id="theme"></select></label><label>Language <select id="lang"></select></label><label><input type="checkbox" id="tall"> Taller picture</label></div>
+<ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px" data-t>Interface</div><div style="padding-left:20px" data-t>Combat</div><div style="padding-left:20px" data-t>Nameplates</div><div class="g" style="padding-left:20px" data-t>Info</div><div class="on" style="padding-left:30px" data-t>Minimap</div><div style="padding-left:30px" data-t>Quest Tracker</div><div style="padding-left:20px" data-t>Addons</div><div style="padding-left:10px" data-t>Camera</div><div style="padding-left:10px" data-t>Atmosphere</div><div style="padding-left:10px" data-t>Visions</div><div style="padding-left:10px" data-t>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span data-t>Minimap</span><i class="sw on"></i></div>
+<div class="tabs"><span data-t>Show</span><span data-t>Show Advanced</span><span class="on"><b style="font-weight:400" data-t>Style</b> <button class="sw on" id="power" role="switch" style="transform:scale(.85)" aria-label="Style"></button></span><em data-t>All styles »</em></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div><div id="say" role="status" hidden></div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img,AT=DATA.place;
+const $=i=>document.getElementById(i),J=JSON.stringify;
+let lang="";
+// a word in the picked language, as the addon has it now (English where it has none)
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+// ---- settings: MinimapStyle.lua's, by its own keys
+const GAME={mmScale:100,mmSquare:false,mmSquareBorderSize:2,mmBorderColor:"theme",mmHeaderInside:false,mmHideZoom:false,mmHideZoneBar:false,mmHideDial:false,mmShade:true,mmButtons:true,mmZoneBar:true};
+const fresh=()=>({set:{},off:false});
+let st=fresh(),past=[],stack=["home"],retail=false,theme="game",over=false,near="",try1=null,live=null,clicks=0,mark=0,done=[];
+const view=()=>stack[stack.length-1];
+const V=k=>st.off?GAME[k]:try1&&k in try1?try1[k]:st.set[k]??GAME[k];
+const put=o=>{for(const k in o){delete st.set[k];if(o[k]!==GAME[k])st.set[k]=o[k]}};
+// what counts now: MinimapStyle.lua's RefreshMinimapStyle
+const ring=()=>st.off||theme==="game"?null:DATA.themes.find(t=>t[0]===theme);
+const square=()=>!retail&&V("mmSquare");
+const inside=()=>square()&&V("mmHeaderInside")&&!V("mmHideZoneBar");
+const COLORS={black:"#000000",white:"#ffffff",gold:"#edbd57",class:"#ff7c0a"}; // (class: a druid's)
+const edge=()=>COLORS[V("mmBorderColor")]??ring()?.[2]??"#000000";
+const lift=c=>{const v=[1,3,5].map(i=>parseInt(c.substr(i,2),16)),m=Math.min(1.25,255/Math.max(...v,3));return `rgb(${v.map(x=>Math.round(x*m)).join()})`};
+const picked=()=>V("mmBorderColor")!=="theme";
+const btnColor=()=>st.off||!V("mmButtons")?null:ring()?ring()[3]:picked()||square()&&V("mmSquareBorderSize")>0?lift(edge()):null;
+
+// ---- drawing, in the game's units from the minimap's middle
+const cssUrl=n=>`url(${IMG[n]})`;
+const box=(x,y,w,h)=>`left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
+const pic=(n,r,z=2,more="")=>`<i style="${box(...r)}z-index:${z};background:${cssUrl(n)} 0 0/100% 100%;${more}"></i>`;
+// the game's art turned gray and tinted
+const tint=(n,r,c,z=2)=>`<i style="${box(...r)}z-index:${z};background:${cssUrl(n)} 0 0/100% 100%,${c};background-blend-mode:multiply;-webkit-mask:${cssUrl(n)} 0 0/100% 100%;mask:${cssUrl(n)} 0 0/100% 100%"></i>`;
+const hit=(to,r,l,o="")=>`<button data-p="${to}" class="${o}" aria-label="${esc(T(l))}" style="${box(...r)}"></button>`;
+const F={dial:AT.dial,tracking:AT.tracking,zone:AT.zone,calendar:AT.calendar,count:AT.count};
+const R={tracking:[-112.5,-138,16,16],zone:[-96,-138.5,175,16],calendar:[80,-140,19,18],count:[79.5,-121,16,16]};
+function drawMap(){const s=V("mmScale")/100,q=square(),c=btnColor(),t=ring(),P=retail?R:F,hidden=V("mmHideZoneBar"),inn=inside();let h="";
+ // the map with what's on it: all of it grows with Size
+ let m=pic(retail?"mapR":"map",[-99,-99,198,198],1,q?"":"border-radius:50%;");
+ if(q){const n=V("mmSquareBorderSize");if(n)m+=`<i style="${box(-99,-99,198,198)}z-index:3;box-shadow:0 0 0 ${n}px ${edge()}"></i>`;
+  for(const r of[[-99-n,-99-n,198+2*n,9+n],[-99-n,90,198+2*n,9+n],[-99-n,-90,9+n,180],[90,-90,9+n,180]])m+=hit("border",r,"Border")}
+ else{const r=retail?[-107.5,-113,215,226]:AT.ring,n=retail?"ringR":"ring";m+=t?tint(n+"G",r,t[3],3):pic(n,r,3);
+  if(t&&V("mmShade"))m+=pic("shade",[-111.2,-111.2,222.4,222.4],2)}
+ const a=q?[-109,50]:[-98,45],b=[a[0]-15.5,a[1]-15.5,31,31];m+=pic("addon",b,4)+(c?tint("addonG",b,c,4):"")+hit("buttons",[a[0]-14,a[1]-14,28,28],"Buttons","o");
+ if(!V("mmHideZoom")&&(over||view()==="buttons"))m+=pic("plus",[79.5,59.5,17,17],4)+pic("minus",[63.5,79.5,17,9],4)+hit("buttons",[78,58,20,20],"Zoom buttons")+hit("buttons",[62,78,17,12],"Zoom buttons");
+ h+=`<i style="left:0;top:0;width:0;height:0;transform:scale(${s});z-index:2;pointer-events:auto">${m}</i>`;
+ // the row over it. Inside: the zone button goes to the map's top, the tracking and calendar buttons hang on it (behind the map: their frame levels)
+ const dy=inn?-99*s+4+(retail?0:1.3)-P.zone[1]:0,z=inn?1:5,at=(r,x=0)=>[r[0]+x,r[1]+dy,r[2],r[3]];
+ for(const n of["tracking","calendar","count"]){const r=at(P[n]);
+  if(retail){if(n!=="calendar")h+=c?tint("boxG",r,c,z):pic("box",r,z);
+   h+=n==="tracking"?pic("glass",[r[0]+1,r[1]+1,14,14],z):n==="calendar"?pic("calendarR",r,z):`<i class="t" style="${box(...r)}z-index:${z};justify-content:center;font-size:10px;color:#fff">1</i>`}
+  else h+=pic(n,r,z)+(c?tint(n+"G",r,c,z):"");
+  if(!inn)h+=hit("buttons",r,"Buttons")}
+ const zr=at(P.zone),themed=t&&V("mmZoneBar")&&!hidden;
+ if(themed)h+=pic((retail?"zoneR_":"zone_")+t[0],retail?zr:[zr[0],zr[1]-1,146,23],5);
+ else if(!hidden)h+=retail?`<i style="${box(...zr)}z-index:5;border:6px solid transparent;border-image:${cssUrl("box")} 12 fill/6px stretch"></i>`:pic("zone",zr,5);
+ if(!hidden)h+=`<i class="t" style="left:${zr[0]+8}px;top:${zr[1]}px;width:110px;height:${zr[3]}px;z-index:6;font-size:${retail?12:10.5}px;color:#ffd100;text-shadow:1px 1px 0 #000">${retail?"Sunstrider Isle":"Farholde Keep"}</i>`;
+ const cr=inn?[99*s-44,99*s-20,40,16]:[zr[0]+zr[2]-(retail?44:43),P.zone[1]+(retail?0:2.4),40,16];
+ h+=`<i class="t" style="${box(...cr)}z-index:6;justify-content:center;font-size:11px;color:#fff;text-shadow:1px 1px 0 #000">2:23</i>`;
+ if(!hidden)h+=hit("zone",zr,"Zone bar");
+ if(!retail&&!V("mmHideDial"))h+=pic("dial",F.dial,6)+(c?tint("dialG",F.dial,c,6):"")+hit("buttons",F.dial,"Day and night dial","o");
+ return h}
+// where the picture looks: all of it, or up close at what's open
+function camera(){const H=$("tall").checked?230:140,s=V("mmScale")/100,v=view(),k=H/140;
+ if(v==="zone")return inside()?[0,0,(H-8)/(198*s+12)]:[0,retail?-126:-134,1.6*k];
+ if(v==="buttons")return near==="zoom"?[60*s,52*s,1.45*k]:[retail?40:30,retail?-104:-112,1.45*k];
+ if(v==="border")return[-45*s,-78*s,1.35*k];
+ const top=Math.min(retail?-141:-155,-113*s),low=Math.max(retail?113:106,(retail?113:106)*s);return[0,(top+low)/2,(H-8)/(low-top)]}
+function drawStage(){const s=$("stage"),id=document.activeElement?.id,p=document.activeElement?.dataset?.p,[x,y,z]=camera();
+ if(!$("cam"))s.innerHTML='<div id="cam"></div><div id="on"></div>';
+ $("cam").innerHTML=drawMap();$("cam").style.transform=`scale(${z}) translate(${-x}px,${-y}px)`;
+ $("on").innerHTML=st.off?`<span class="corner" style="left:14px">${esc(T("Off"))}: ${esc(T("The game's").toLowerCase())}</span>`:past.length?`<button class="corner" id="undo">${esc(T("Undo"))}</button>`:"";
+ if(st.off)s.querySelectorAll("#cam button").forEach(b=>b.remove());
+ if(id&&$(id)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+
+// ---- rows
+const SEG=(ks,l,o,now,set)=>({t:"seg",ks,l,o,now,set}),SW=(k,l,flip,near)=>({t:"sw",ks:[k],l,k,flip,near}),SL=(k,l,a,b,s,u)=>({t:"slide",ks:[k],k,l,a,b,s,u}),COL=(ks,l,o,now,set)=>({t:"col",ks,l,o,now,set}),NAV=(to,l,ks,sum)=>({t:"nav",to,ks,l,sum});
+const dotOf=c=>`<i style="background:${c};box-shadow:0 0 0 1px #77777d"></i>`;
+const PAGES={
+ home:()=>[{t:"nav",to:"theme",ks:[],l:"Theme",sum:()=>esc(T(DATA.themes.find(t=>t[0]===theme)[1])),go:"»"},
+  ...(retail?[]:[SEG(["mmSquare"],"Shape",[[false,"Round"],[true,"Square"]],()=>V("mmSquare"),v=>({mmSquare:v}))]),
+  SL("mmScale","Size",50,200,5," %"),
+  NAV("zone","Zone bar",["mmHideZoneBar",...(square()?["mmHeaderInside"]:[]),...(ring()?["mmZoneBar"]:[])],()=>esc(T(V("mmHideZoneBar")?"Hidden":inside()?"Inside":"Above"))),
+  NAV("buttons","Buttons",["mmHideZoom",...(retail?[]:["mmHideDial"]),...(square()?["mmButtons"]:["mmButtons",...(ring()?[]:["mmBorderColor"])])],()=>btnColor()?dotOf(ring()?ring()[2]:edge()):esc(T("Default"))),
+  ...(square()?[NAV("border","Border",["mmSquareBorderSize","mmBorderColor"],()=>V("mmSquareBorderSize")?V("mmSquareBorderSize")+" px"+dotOf(edge()):esc(T("None")))]:ring()?[SW("mmShade","Shade inside the edge")]:[])],
+ zone:()=>[SEG(["mmHideZoneBar","mmHeaderInside"],"Place",[["above","Above"],...(square()?[["inside","Inside"]]:[]),["hidden","Hidden"]],()=>V("mmHideZoneBar")?"hidden":inside()?"inside":"above",v=>v==="hidden"?{mmHideZoneBar:true}:square()?{mmHideZoneBar:false,mmHeaderInside:v==="inside"}:{mmHideZoneBar:false}),
+  ...(ring()&&!V("mmHideZoneBar")?[SEG(["mmZoneBar"],"Look",[[true,"The theme's"],[false,"The game's"]],()=>V("mmZoneBar"),v=>({mmZoneBar:v}))]:[])],
+ // the rings' color: the theme's, else the square border's, else one picked here
+ buttons:()=>[ring()||square()&&V("mmSquareBorderSize")>0?SW("mmButtons","Color the buttons' rings"):COL(["mmButtons","mmBorderColor"],"Rings",["game","black","white","gold","class"],()=>V("mmButtons")&&picked()?V("mmBorderColor"):"game",v=>v==="game"?{mmBorderColor:"theme",mmButtons:true}:{mmBorderColor:v,mmButtons:true}),
+  SW("mmHideZoom","Zoom buttons",true,"zoom"),...(retail?[]:[SW("mmHideDial","Day and night dial",true)])],
+ border:()=>[SL("mmSquareBorderSize","Size",0,6,1," px"),...(V("mmSquareBorderSize")>0?[COL(["mmBorderColor"],"Color",ring()?["theme","black","white","gold","class"]:["black","white","gold","class"],()=>!ring()&&!picked()?"black":V("mmBorderColor"),v=>({mmBorderColor:v==="black"&&!ring()?"theme":v}))]:[])]};
+const TITLE={zone:"Zone bar",buttons:"Buttons",border:"Border"};
+const TIP={game:"The game's",theme:"Theme",black:"Black",white:"White",gold:"Gold",class:"Class color"};
+const changed=ks=>!st.off&&ks.some(k=>k in st.set);
+function rowHtml(r,i){const id=`c${i}`,L=esc(T(r.l)),dot=changed(r.ks)?`<button class="own" data-clear="${r.ks.join()}" title="Changed. Click for the default." aria-label="${L}: back to the default"></button>`:"";
+ if(r.t==="nav")return `<div class="r nav" data-to="${r.to}">${dot}<button class="nm" id="g-${r.to}">${L}</button><span class="sum" style="margin-left:auto">${r.sum()}</span><i class="go" style="margin-left:-6px">${r.go||"&gt;"}</i></div>`;
+ const v=r.now?r.now():r.flip?!V(r.k):V(r.k);let c="";
+ if(r.t==="slide")c=`<input type="range" id="${id}" aria-label="${L}" min="${r.a}" max="${r.b}" step="${r.s}" value="${v}"><output>${v}${r.u}</output>`;
+ if(r.t==="sw")c=`<button class="sw ${v?"on":""}" id="${id}" role="switch" aria-checked="${v}" aria-label="${L}"></button>`;
+ if(r.t==="seg")c=`<div class="seg">${r.o.map(([a,b],n)=>`<button id="${id}-${n}" data-n="${n}" class="${a===v?"on":""}" aria-pressed="${a===v}">${esc(T(b))}</button>`).join("")}</div>`;
+ if(r.t==="col")c=`<div class="dots">${r.o.map((a,n)=>`<button id="${id}-${n}" data-c="${a}" class="${a===v?"on":""}" data-t="${esc(T(TIP[a]))}" aria-label="${L}: ${esc(T(TIP[a]))}" aria-pressed="${a===v}"><i style="background:${a==="theme"?ring()[2]:a==="game"?"conic-gradient(#7a5a38 25%,#c9a24a 0 50%,#7a5a38 0 75%,#c9a24a 0)":COLORS[a]};box-shadow:inset 0 0 0 1px #77777d"></i></button>`).join("")}</div>`;
+ return `<div class="r">${dot}<span class="nm">${L}</span><div class="c">${c}</div></div>`}
+const step=fn=>{try1=null;const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+const trying=(el,o)=>{el.onmouseenter=()=>{try1=o;drawStage()};el.onmouseleave=()=>{try1=null;drawStage()}};
+function wire(host,list){[...host.querySelectorAll(".r")].forEach((el,i)=>{const r=list[i],s=el.querySelector("[type=range]"),w=el.querySelector(".sw");
+ if(s){s.oninput=()=>{live=live||J(st);put({[r.k]:+s.value});s.nextElementSibling.textContent=s.value+r.u;drawStage()};s.onchange=()=>{if(live&&live!==J(st))past.push(live);live=null;draw();check()}}
+ if(w)w.onclick=()=>step(()=>put({[r.k]:!V(r.k)}));
+ if(view()==="buttons")el.onmouseenter=()=>{if(near!==(r.near||"")){near=r.near||"";drawStage()}};
+ el.querySelectorAll(".seg button").forEach(b=>{const o=r.set(r.o[+b.dataset.n][0]);b.onclick=()=>step(()=>put(o));trying(b,o)});
+ el.querySelectorAll("[data-c]").forEach(b=>{const o=r.set(b.dataset.c);b.onclick=()=>step(()=>put(o));trying(b,o)})})}
+function drawUnder(){const v=view(),list=PAGES[v](),u=$("under"),off=st.off;
+ u.innerHTML=(v==="home"?"":`<div class="head"><button id="back">${esc(T(TITLE[v]))}</button></div>`)+`<div class="box ${off?"gone":""}">${v==="home"?`<h2>${esc(T("Look"))}</h2>`:""}${list.map(rowHtml).join("")}</div>`;
+ u.querySelector(".box").inert=off;wire(u,list)}
+// a long word in its row: a size smaller until it fits
+const squeeze=()=>$("under").querySelectorAll(".r").forEach(r=>{const n=r.querySelector(".nm"),tight=()=>r.scrollWidth>r.clientWidth+1;for(let z=16;z>10&&tight();)n.style.fontSize=--z+"px"});
+function draw(){const id=document.activeElement?.id;if(view()==="border"&&!square())stack=["home"];drawStage();drawUnder();squeeze();$("power").className="sw "+(st.off?"":"on");$("power").setAttribute("aria-checked",!st.off);if(id&&$(id))$(id).focus({preventScroll:true})}
+let sayT;const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{$("say").hidden=true},2200)};
+function open(to){try1=null;near="";if(to==="theme")return say("Opens Style > General > Themes");if(view()===to)return;stack=["home",to];draw()}
+function back(){try1=null;near="";stack=["home"];draw()}
+$("power").onclick=()=>{st.off=!st.off;stack=["home"];draw()};
+$("under").onclick=e=>{const t=e.target;if(t.closest("#back"))return back();
+ const c=t.closest("[data-clear]");if(c)return step(()=>{for(const k of c.dataset.clear.split(","))delete st.set[k]});
+ const n=t.closest("[data-to]");if(n)open(n.dataset.to)};
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){st=JSON.parse(past.pop());return draw()}if(st.off)return;
+ const p=t.closest("[data-p]");if(p)return open(p.dataset.p);if(view()!=="home")back()};
+$("stage").onmouseenter=()=>{over=true;drawStage()};$("stage").onmouseleave=()=>{over=false;drawStage();light("")};
+const light=p=>document.querySelectorAll("#under .nav .nm").forEach(n=>n.style.color=p&&n.id==="g-"+p?"var(--gold)":"");
+$("stage").onmouseover=e=>light(e.target.closest("[data-p]")?.dataset.p);
+addEventListener("keydown",e=>{if(e.key==="Escape"&&stack.length>1)back()});
+
+// ---- over the window: what the mock can show
+const LANGS={"":"English",deDE:"Deutsch",esES:"Español",frFR:"Français",itIT:"Italiano",ptBR:"Português",ruRU:"Русский",koKR:"한국어",zhCN:"简体中文",zhTW:"繁體中文"};
+$("lang").innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+$("theme").innerHTML=DATA.themes.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join("");
+const still=[...document.querySelectorAll("[data-t]")].map(e=>[e,e.textContent]);
+$("lang").onchange=()=>{lang=$("lang").value;for(const[e,t]of still)e.textContent=T(t);draw()};
+$("game").onchange=()=>{retail=!!$("game").value;stack=["home"];draw();check()};
+$("theme").onchange=()=>{theme=$("theme").value;draw()};
+$("tall").onchange=()=>{$("stage").style.height=$("tall").checked?"230px":"";draw()};
+const TASKS=[["A square map",()=>st.set.mmSquare],["A gold border",()=>square()&&st.set.mmBorderColor==="gold"],["No zone bar",()=>st.set.mmHideZoneBar],["No day and night dial",()=>st.set.mmHideDial]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>retail&&i!==2?"":`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st=fresh();past=[];done=[];clicks=mark=0;stack=["home"];draw();check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();
+document.fonts.load("16px MarcellusHere").catch(()=>0).then(draw);
+}
+</script>
+</body>
+</html>

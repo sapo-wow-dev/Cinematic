@@ -294,6 +294,7 @@ Style\Studio\Frames\RangeLooks.lua
 Style\Studio\Frames\Nameplates.lua
 Plates\PlateQuickPage.lua
 Style\RowKit.lua
+Style\MinimapPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
 Style\ActionBarPage.lua
@@ -521,6 +522,7 @@ Dev\NameScaleTest.lua
 Dev\NameStylePageTest.lua
 Dev\PersonalStylePageTest.lua
 Dev\TooltipStylePageTest.lua
+Dev\MinimapStylePageTest.lua
 Dev\ActionBarStylePageTest.lua
 Dev\ShotRateTest.lua
 Dev\MenuBackingTest.lua

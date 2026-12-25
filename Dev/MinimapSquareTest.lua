@@ -2,9 +2,7 @@
 -- 2026-11-23): the square minimap a player asked for (Discord, 2026-11-19),
 -- with a border, and the round ring's rows moved off Interface Recolor.
 -- A test kit test (Dev/TestKit.lua), NOTHING to do. Steps:
---   1 page    the Minimap page open (Options at Minimap Style): its Square
---             minimap row there, nothing over it; then the page off: its off
---             card; a screenshot of each
+--   (the page itself: /cine debug minimapstylepage, Dev/MinimapStylePageTest.lua)
 --   2 square  Square minimap on: GetMinimapShape says SQUARE, the mask set
 --             without an error, the game's round ring hidden, the border up
 --             (PASS/FAIL); a screenshot of the minimap
@@ -21,26 +19,6 @@
 -- Every setting it touches and CineMode put back at the end (the kit's undo).
 -- Into CinematicDB.minimapSquareTestLog. Dev copy only.
 local _, ns = ...
-
-local function FindText(root, words)
-	local function Walk(frame, depth)
-		if depth > 30 then return nil end
-		for _, region in ipairs({ frame:GetRegions() }) do
-			if region.GetText then
-				local text = region:GetText()
-				if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text == words
-					and region:IsVisible() then
-					return region
-				end
-			end
-		end
-		for _, child in ipairs({ frame:GetChildren() }) do
-			local hit = Walk(child, depth + 1)
-			if hit then return hit end
-		end
-	end
-	return Walk(root, 0)
-end
 
 local function Shape()
 	return type(_G.GetMinimapShape) == "function" and tostring(_G.GetMinimapShape()) or "none"
@@ -119,40 +97,6 @@ ns.TestKit.Define({
 	end,
 	putBack = function() Apply() end,
 	steps = {
-		{ key = "page", title = "the Minimap page: its rows, then off", run = function(r)
-			r:Set("styleGeneral", true)
-			r:Set("minimapStyle", true)
-			r:Set("mmSquare", false)
-			Apply()
-			ns.OpenOptions("Minimap Style")
-			r:Sleep(0.8)
-			local panel = SettingsPanel or UIParent
-			local label = FindText(panel, ns.L["Square minimap"])
-			if not label then
-				r:Shot("Minimap page, no Square minimap row", { behind = panel })
-				return r:Fail("no \"Square minimap\" row on the Minimap page")
-			end
-			r:Pass("Square minimap row on the page")
-			r:Verdict(FindText(panel, ns.L["Color the buttons' rings"]) ~= nil, "the ring's rows on it too")
-			local ringed = ns.ThemeRing() ~= nil
-			r:Verdict((FindText(panel, ns.L["Shade inside the edge"]) ~= nil) == ringed,
-				"Shade shown only on a theme with a ring color (this one: " .. tostring(ringed) .. ")")
-			local dial = FindText(panel, ns.L["Day and night dial"]) or FindText(panel, ns.L["Zone bar"])
-			if dial then
-				local over = r:Overlaps(dial:GetParent(), panel)
-				r:Verdict(#over == 0, "the Hide line: nothing over its last box")
-			end
-			local hits = r:Overlaps(label:GetParent(), panel)
-			r:Verdict(#hits == 0, "nothing over its row")
-			r:Shot("Minimap page on", { behind = panel })
-			r:Set("minimapStyle", false)
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.5)
-			r:Shot("Minimap page off: its off card", { behind = panel })
-			r:Set("minimapStyle", true)
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			CloseOptions()
-		end },
 		{ key = "square", title = "Square minimap on", run = function(r)
 			if ns.isRetail then return r:Skip("retail: the row is hidden there") end
 			r:Set("mmSquareBorderSize", 2)
