@@ -1232,7 +1232,6 @@ function ns.LookDChips(stage, frameId)
 				GameTooltip:SetOwner(self, "ANCHOR_TOP")
 				GameTooltip:SetText(sw.label, 1, 0.82, 0)
 				if sw.tip then GameTooltip:AddLine(sw.tip, 1, 1, 1, true) end
-				GameTooltip:AddLine(ns.L["One of the Quick tab's switches."], 0.6, 0.6, 0.6, true)
 				GameTooltip:Show()
 			end)
 			chip:SetScript("OnLeave", function(self)

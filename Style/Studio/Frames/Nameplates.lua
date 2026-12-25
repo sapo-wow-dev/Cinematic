@@ -461,7 +461,7 @@ local plateParts = {
 			R.Choice(Look("LookLevel"), L["Level box"], function(v)
 				return Usual({ "default", USUAL }, { { "show", L["Shown"] }, { "hide", L["Hidden"] } }, v)
 			end, { inherit = "default", shown = function(_, v) return not ns.isRetail and OnlyRow(nil, v) end,
-				tip = L["Whether this row's plates show their level box. Every plate's is on the Layout tab."] })),
+				tip = L["Whether this row's plates show their level box. Every plate's is on the Style tab, under Parts."] })),
 		-- (Groups are sorted by recipe (Editor.lua): "Place" keeps Size after Bar.)
 		Group("Place", "Size", L["Next to the game's plate."],
 			-- (The game's own Size, held while picked: the whole plate, its click area, name, bars and
