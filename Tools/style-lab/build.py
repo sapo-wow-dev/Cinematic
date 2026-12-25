@@ -180,7 +180,9 @@ def menu_name(client, state):
 
 def same_finding(line):
     """A finding as the baseline compares it: a long list's "cut: 195 more" counts
-    its rows off screen, which every newly supported addon changes."""
+    its rows off screen, which every newly supported addon changes. "over: A / B" is the
+    same overlap whichever of the two is said first (it isn't the same one every run)."""
+    line = re.sub(r"(: over: )(.+?) / (.+)$", lambda m: m[1] + " / ".join(sorted([m[2], m[3]])), line)
     return re.sub(r"(: cut: )\d+( more)$", r"\1N\2", line)
 
 

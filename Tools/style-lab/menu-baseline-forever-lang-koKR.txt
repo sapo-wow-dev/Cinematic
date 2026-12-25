@@ -39,11 +39,7 @@ CineMode > 설정 > 프로필: cut: 어깨 너머 카메라를 곁들인 Cin
 모듈 편집기: cut: 일반과 거래도
 모듈 편집기: cut: 카메라에 음악
 발동 조건: cut: You sit by a fire from its card or fire 
-왜 보이나요?: utf8: 15 more texts with half a letter
-왜 보이나요?: utf8: a text with half a letter: "CINEMATIC̝� ˰�ʾ�ˊ� ʲ�̎� ̄�̠�"
-왜 보이나요?: utf8: a text with half a letter: "|cff9bc6ef̤�˹�ː�|r"
-왜 보이나요?: utf8: a text with half a letter: "͎�̝� ʸ�ˊ�"
-유지 중인 게임 설정: cut: 260 more
+유지 중인 게임 설정: cut: 262 more
 유지 중인 게임 설정: cut: Floating combat text on
 유지 중인 게임 설정: cut: Game's damage numbers off
 유지 중인 게임 설정: cut: Game's heal numbers off

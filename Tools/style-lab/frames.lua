@@ -1151,6 +1151,10 @@ function F.Utf8Watch()
 	F.utf8Watching = true
 	-- luacheck: push ignore 122
 	local sub, upper, lower = string.sub, string.upper, string.lower
+	-- (The game's upper and lower know only A to Z: this PC's Lua goes by Windows' code page and broke
+	-- the bytes of Chinese and Korean letters, a finding the game doesn't have.)
+	local function Up(c) return upper(c) end
+	local function Low(c) return lower(c) end
 	string.sub = function(text, ...)
 		local out = sub(text, ...)
 		if type(text) == "string" and type(out) == "string" and out ~= text and out:find("[\128-\255]")
@@ -1161,11 +1165,11 @@ function F.Utf8Watch()
 	end
 	string.upper = function(text)
 		if type(text) == "string" and not Utf8Whole(text) then Utf8Note("string.upper on half a letter") end
-		return upper(text)
+		return (string.gsub(text, "[a-z]+", Up))
 	end
 	string.lower = function(text)
 		if type(text) == "string" and not Utf8Whole(text) then Utf8Note("string.lower on half a letter") end
-		return lower(text)
+		return (string.gsub(text, "[A-Z]+", Low))
 	end
 	-- luacheck: pop
 end

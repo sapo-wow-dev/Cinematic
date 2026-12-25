@@ -200,6 +200,7 @@ local NOT_KNOWN = {
 	OverrideActionBar = "a frame the recording lacks", SpellActivationOverlayContainerFrame = "a frame the recording lacks",
 	SpellActivationOverlayFrame = "a frame the recording lacks", SwingTimerMainHandFrame = "a frame the recording lacks",
 	SwingTimerOffHandFrame = "a frame the recording lacks", SwingTimerRangedFrame = "a frame the recording lacks",
+	UnitIsAFK = "whether you are away (Camera.lua's scene for it), not recorded",
 	-- (Another addon's: nil without it, and none recorded with it.)
 	DUIQuestFrame = "DialogueUI's, not recorded", DaylightUIProcs = "DaylightUI's, not recorded",
 	FlareUI_ActionBar1 = "FlareUI's, not recorded", FlareUI_ActionBar2 = "FlareUI's, not recorded",

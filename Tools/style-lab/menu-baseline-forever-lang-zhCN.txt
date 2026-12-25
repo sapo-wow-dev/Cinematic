@@ -1,19 +1,9 @@
-CineMode > 设置 > 按键绑定 > 框体: cut: 个人生命条, 个人资源条, Cine
-CineMode > 设置 > 按键绑定 > 框体: cut: 动作条1, 动作条2（左下）, 动
-CineMode > 设置 > 按键绑定 > 框体: cut: 动作条4（右侧）, 动作条5（右
-CineMode > 设置 > 按键绑定 > 框体: cut: 增益和减益效果, 折叠增益效
-CineMode > 设置 > 按键绑定 > 框体: cut: 小地图, 小地图标题, 追踪按钮
-CineMode > 设置 > 按键绑定 > 框体: cut: 小队框架, 职责图标, 名字, 状
-CineMode > 设置 > 按键绑定 > 框体: cut: 核心冷却, 辅助冷却, 追踪的增
-CineMode > 设置 > 按键绑定 > 框体: cut: 玩家, 宠物, 职责图标, 仇恨高
-CineMode > 设置 > 按键绑定 > 框体: cut: 玩家框架, 宠物框架, 图腾计时
-CineMode > 设置 > 按键绑定 > 框体: cut: 聊天窗口, 聊天标签, 聊天菜单
 CineMode > 设置 > 配置文件: cut: Cinema，镜头在你的肩膀上方。
 CineMode > 设置 > 配置文件: cut: 你的界面会淡出，在你需要时
 CineMode > 设置 > 配置文件: cut: 全部关闭。只开启你想要的部
 CineMode > 设置 > 配置文件: cut: 界面尽可能少，所有镜头和效
 CineMode > 设置 > 配置文件: cut: 轻度效果。只有在你随行观光
-保留的游戏设置: cut: 259 more
+保留的游戏设置: cut: 262 more
 保留的游戏设置: cut: Floating combat text on
 保留的游戏设置: cut: Game's damage numbers off
 保留的游戏设置: cut: Game's heal numbers off
@@ -81,5 +71,5 @@ CineMode > 设置 > 配置文件: cut: 轻度效果。只有在你随行观光
 高级框体 > Not running: cut: Controller Forever missing buffs
 高级框体 > Not running: cut: Forever Enhanced Cooldown Manager (2)
 高级框体 > Not running: cut: On the personal resource display
-高级框体 > Not running: cut: Ņ�在可对话或可拾取对象上方
+高级框体 > Not running: cut: 其在可对话或可拾取对象上方
 鼠标提示: cut: tipenemy or (tipgather or tipquest or ti

@@ -6,10 +6,6 @@ Auslöser: cut: Priorität
 Auslöser: cut: You sit by a fire from its card or fire 
 Auslöserprotokoll: cut: Noch nichts. Tu etwas, worauf einer dein
 Braucht CineMode oder Sichtbare Namensplaketten: cut: Winken, Hallo, Salutieren
-Card Vision: cut: Betreten eines PvP-Kampfes
-Card Vision: cut: Dungeon abgeschlossen
-Card Vision: cut: Erkundungsfortschritt
-Card Vision: cut: Neues Reittier oder Haustier
 Chat > Gespräche: cut: Schlachtzugswarnungen
 Chat > Spielmeldungen: cut: Alle anderen Systemmeldungen
 Chat > Spielmeldungen: cut: Herstellen anderer Spieler
@@ -25,26 +21,11 @@ CineMode > Einstellungen > Profile: cut: Nur deine UI ausblenden. Keine Extras.
 CineMode > Einstellungen > Profile: cut: So wenig UI wie möglich, mit jeder Kame
 CineMode > Einstellungen > Profile: cut: UI blendet automatisch aus
 CineMode > Einstellungen > Profile: cut: Zwischen Kämpfen, und Kämpfe holen wen
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 1, Aktionsleiste 2 (unten 
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 4 (rechts), Aktionsleiste 
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 6, Aktionsleiste 7, Aktion
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Chatfenster, Chatreiter, Chatmenü-Taste
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Essenzielle Abklingzeiten, Nützliche Ab
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Gruppenrahmen, Rollensymbole, Namen, Sta
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Minikarte, Minikarten-Kopfzeile, Aufspü
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Persönliche Gesundheitsleiste, Persönl
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Schlachtzugsrahmen-Manager
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spieler, Begleiter, Rollensymbole, Bedro
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spielerrahmen, Begleiterrahmen, Totem-Ti
-CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Stärkungs-/Schwächungszauber, Knopf zu
 Emote Vision > Add an emote, a card half full: cut: Cinematiccamerawheel  /cinematiccamerawh
 Emote Vision > Add an emote, a full card: cut: Cinematiccamerawheel  /cinematiccamerawh
 Emote Vision: cut: Dasselbe zurück, Winken, Lächeln
 Emote Vision: cut: Gratulieren, Jubeln, Applaudieren
-Emote: cut: Gegenstand erhalten
-Emote: cut: Kosmetik-Einblendung
-Emote: cut: Rezept-Einblendung
-Erweiterte Rahmen > Not running: cut: 198 more
+Erweiterte Rahmen > Not running: cut: 205 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
 Erweiterte Rahmen > Not running: cut: Feind anvisiert
 Erweiterte Rahmen > Not running: cut: On the personal resource display
@@ -53,7 +34,7 @@ Erweiterte Rahmen > Not running: cut: Seine Flugfortschrittsleiste (Show fligh
 Erweiterte Rahmen > Not running: cut: Seine Proc-Hinweise um die Bildschirmmit
 Farbtönung: cut: Dämmerungsverlauf
 Farbtönung: cut: Neue Tönung
-Gehaltene Spieleinstellungen: cut: 260 more
+Gehaltene Spieleinstellungen: cut: 262 more
 Gehaltene Spieleinstellungen: cut: Floating combat text on
 Gehaltene Spieleinstellungen: cut: Game's damage numbers off
 Gehaltene Spieleinstellungen: cut: Game's heal numbers off
@@ -94,11 +75,6 @@ Grafik-Boost > Welt: box: Entfernung des Bodenbewuchses (groundEff (+14 right: 0
 Grafik-Boost > Welt: box: Horizontweite (horizonfarclip) (+14 right: 0  (vom Spiel))
 Grafik-Boost > Welt: box: Schattenschärfe (shadowTextureSize) (+27 right: 512  (vom Spiel))
 Grafik-Boost > Welt: box: Sichtweite (horizonStart, farclip) (+14 right: 0  (vom Spiel))
-Heal Vision > Einheitenrahmen > Heiler: cut: Gruppe nimmt Schaden
-Heal Vision > Einheitenrahmen > Schaden: cut: Gruppe nimmt Schaden
-Heal Vision > Einheitenrahmen > Standard: cut: Gruppe nimmt Schaden
-Heal Vision > Einheitenrahmen > Tank: cut: Gruppe nimmt Schaden
-Heal Vision > Namensplaketten: cut: Gruppe nimmt Schaden
 Kameraeinstellungen > AFK-Kamera: past: Autolauf-Kamera (+106)
 Kameraeinstellungen > AFK-Kamera: past: Chat-Kamera (+365)
 Kameraeinstellungen > AFK-Kamera: past: Mausdrehung (+454)
@@ -218,8 +194,7 @@ Range Vision > Alerts > Self's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > Sound's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > You's range popup: past: "Nahkampf" past its icon
 Skripte > Skript: cut: Innerhalb von 45° um den Pendelbeginn p
-Spieleinstellungen: cut: 20 more
-Spieleinstellungen: cut: Abstand der Schwächungszauber an Namens
+Spieleinstellungen: cut: 18 more
 Spieleinstellungen: cut: Ausgeblendete Plaketten nicht anklickbar
 Spieleinstellungen: cut: Duel Vision, Plaketten in CineMode
 Spieleinstellungen: cut: Feindliche Namensplaketten
@@ -233,6 +208,7 @@ Spieleinstellungen: cut: Namensstil: Klassenfarben
 Spieleinstellungen: cut: Nameplate Style: buff and debuff padding
 Spieleinstellungen: cut: Nameplate Style: buff and debuff scale
 Spieleinstellungen: cut: Nameplate Style: plate size
+Spieleinstellungen: cut: Profil: persönliche Ressourcenanzeige
 Standardrahmen > Action Bars: cut: Aktionsleiste 3 (unten rechts)
 Standardrahmen > Buffs & Debuffs: cut: Stärkungs-/Schwächungszauber
 Standardrahmen > Menus & Info: cut: Ereigniskästen (oben am Bildschirm)

@@ -1,17 +1,13 @@
+Addons > Loaded: cut: Enemy targeted
+Addons > Not running: cut: 205 more
+Addons > Not running: cut: Controller Forever missing buffs
+Addons > Not running: cut: Enemy targeted
+Addons > Not running: cut: Its button prompt over what you can talk
+Addons > Not running: cut: Its flight progress bar (Show flight tim
+Addons > Not running: cut: Its proc alerts around the middle of the
+Addons > Not running: cut: On the personal resource display
 Card Vision: cut: Entering a PvP fight
 Chat > Game Messages: cut: All other system messages
-CineMode > Settings > Keybinds > Frames: cut: Action bar 1, Action bar 2 (bottom left)
-CineMode > Settings > Keybinds > Frames: cut: Action bar 4 (right), Action bar 5 (righ
-CineMode > Settings > Keybinds > Frames: cut: Action bar 6, Action bar 7, Action bar 8
-CineMode > Settings > Keybinds > Frames: cut: Buffs and debuffs, Collapse buffs button
-CineMode > Settings > Keybinds > Frames: cut: Chat window, Chat tabs, Chat menu button
-CineMode > Settings > Keybinds > Frames: cut: Essential Cooldowns, Utility Cooldowns, 
-CineMode > Settings > Keybinds > Frames: cut: Minimap, Minimap header, Tracking button
-CineMode > Settings > Keybinds > Frames: cut: Party frames, Role icons, Names, Status 
-CineMode > Settings > Keybinds > Frames: cut: Personal health bar, Personal resource b
-CineMode > Settings > Keybinds > Frames: cut: Player frame, Pet frame, Totem timers, C
-CineMode > Settings > Keybinds > Frames: cut: Players, Pets, Role icons, Threat highli
-CineMode > Settings > Keybinds > Frames: cut: Target, Target of target, Focus
 CineMode > Settings > Profiles: cut: A light touch. Your UI fades only when y
 CineMode > Settings > Profiles: cut: As little UI as possible, with every cam
 CineMode > Settings > Profiles: cut: Between fights, and fights bring back le
@@ -20,7 +16,7 @@ CineMode > Settings > Profiles: cut: Everything off. Turn on only the parts y
 CineMode > Settings > Profiles: cut: Just your UI hiding. No extra features.
 CineMode > Settings > Profiles: cut: Your UI fades away, and comes back when 
 CineMode > Settings > Profiles: cut: Your UI stays as the game has it, unless
-Game Settings: cut: 27 more
+Game Settings: cut: 26 more
 Game Settings: cut: Always show names on nameplates
 Game Settings: cut: CineMode fades nameplates
 Game Settings: cut: CineMode fades nameplates, CineMode in d
@@ -35,7 +31,7 @@ Game Settings: cut: Friendly minion nameplates
 Gamepad Frames > Show: cut: Group targeting prompt (LB)
 HUD > Menus & Info: cut: Event boxes (top of the screen)
 HUD > Minimap: cut: Objective boxes (below the minimap)
-Held Game Settings: cut: 260 more
+Held Game Settings: cut: 262 more
 Held Game Settings: cut: Floating combat text on
 Held Game Settings: cut: Game's damage numbers off
 Held Game Settings: cut: Game's heal numbers off
@@ -52,14 +48,6 @@ Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars
 Links: cut: Personal resource display
-Loaded > Not running: cut: 198 more
-Loaded > Not running: cut: Controller Forever missing buffs
-Loaded > Not running: cut: Enemy targeted
-Loaded > Not running: cut: Its button prompt over what you can talk
-Loaded > Not running: cut: Its flight progress bar (Show flight tim
-Loaded > Not running: cut: Its proc alerts around the middle of the
-Loaded > Not running: cut: On the personal resource display
-Loaded: cut: Enemy targeted
 Module Editor: cut: 16 more
 Module Editor: cut: Almost always
 Module Editor: cut: Between fights

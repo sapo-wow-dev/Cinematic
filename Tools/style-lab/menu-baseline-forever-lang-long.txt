@@ -153,6 +153,22 @@ CineModeCine > SettingsSett > CineModeCine: box: CalmCa TimerTi (+13 right: 60 s
 CineModeCine > SettingsSett > CineModeCine: box: ExitEx CalmCa TimerTi whenwh healthyhea (+79 right: 6 secse afteraf youyo're healthyhea)
 CineModeCine > SettingsSett > ExitEx CineModeCine: cut: AlwaysAlw
 CineModeCine > SettingsSett > ExitEx CineModeCine: over: AlwaysAlw / CombatCom
+CineModeCine > SettingsSett > KeybindsKeyb > CamerasCamCame: box: GeneralGenGene (+88 right: FramesFraFram)
+CineModeCine > SettingsSett > KeybindsKeyb > CamerasCamCame: past: FramesFraFram (+88)
+CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: box: Frame 139x44 in Frame (+82 right)
+CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: box: GeneralGenGene (+82 right: Frame 139x44 in Frame)
+CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: past: Button 28x14 in FramesFraFram (+81)
+CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: past: Frame 139x24 in FramesFraFram (+88)
+CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: past: Frame 139x44 in Frame (+88)
+CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: past: FramesFraFram (+88)
+CineModeCine > SettingsSett > KeybindsKeyb > GeneralGenGene: box: GeneralGenGene (+88 right: FramesFraFram)
+CineModeCine > SettingsSett > KeybindsKeyb > GeneralGenGene: past: FramesFraFram (+88)
+CineModeCine > SettingsSett > KeybindsKeyb > SceneScSce keyskekey: box: GeneralGenGene (+88 right: FramesFraFram)
+CineModeCine > SettingsSett > KeybindsKeyb > SceneScSce keyskekey: past: FramesFraFram (+88)
+CineModeCine > SettingsSett > KeybindsKeyb > VisionsVisVisi: box: GeneralGenGene (+88 right: FramesFraFram)
+CineModeCine > SettingsSett > KeybindsKeyb > VisionsVisVisi: past: FramesFraFram (+88)
+CineModeCine > SettingsSett > KeybindsKeyb > WheelsWheWhee: box: GeneralGenGene (+88 right: FramesFraFram)
+CineModeCine > SettingsSett > KeybindsKeyb > WheelsWheWhee: past: FramesFraFram (+88)
 CineModeCine > SettingsSett > ProfilesProf: cut: A lightli touchto. YourYo UI fadesfa onl
 CineModeCine > SettingsSett > ProfilesProf: cut: As littlelit UI as possibleposs, withwi 
 CineModeCine > SettingsSett > ProfilesProf: cut: BetweenBet fightsfig, andan fightsfig br
@@ -172,7 +188,7 @@ ControlsCont > FollowFol: cut: AlwaysAlw
 ControlsCont > FollowFol: over: AlwaysAlw / CombatCom
 ControlsCont > TurningTur: cut: AlwaysAlw
 ControlsCont > TurningTur: over: AlwaysAlw / CombatCom
-CraftCr VisionVis: over: HiddenHid whilewh craftingcraf / CastCa barba, ProfessionProf windowwin
+CraftCr VisionVis: cut: CastCaCas barbaba, ProfessionProfProfes 
 CursorCur HideHi: cut: AlwaysAlw
 DamageDam VisionVis: cut: AlwaysAlw
 DamageDam VisionVis: cut: InstancesInstInstanInstance
@@ -197,8 +213,9 @@ EmoteEm: cut: QuestQu windowwin
 EmoteEm: cut: SpeechSpe bubblebub
 EmoteEm: over: AchievementAchie scrollscr / LootLo windowwin
 EmoteEm: over: ParchmentParc letterlet / SpeechSpe bubblebub
-GameGa SettingsSett: cut: 65 more
+GameGa SettingsSett: cut: 64 more
 GameGa SettingsSett: cut: AlwaysAlw showsh nameplatesname
+GameGa SettingsSett: cut: AlwaysAlw showsh namesna on nameplatesna
 GameGa SettingsSett: cut: CineModeCine fadesfa nameplatesname
 GameGa SettingsSett: cut: CineModeCine hideshi namesna
 GameGa SettingsSett: cut: CritterCri andan companioncomp namesna
@@ -211,7 +228,6 @@ GameGa SettingsSett: cut: FriendlyFrie petpe namesna
 GameGa SettingsSett: cut: FriendlyFrie playerpla namesna
 GameGa SettingsSett: cut: FriendlyFrie totemto namesna
 GameGa SettingsSett: cut: InteractiveInter NPCNP namesna
-GameGa SettingsSett: cut: OursOu
 GameGa SettingsSett: cut: SpecialSpe NPCNP namesna
 GameGa SettingsSett: past: DropdownButton 130x26 in GameGa SettingsSett (+31)
 GamepadGam FramesFra > ShowSh: cut: AlwaysAlw
@@ -272,7 +288,7 @@ HealHe VisionVis > UnitUn FramesFra > HealerHea: over: AlwaysAlw / CombatCom
 HealHe VisionVis > UnitUn FramesFra > TankTa: cut: AlwaysAlw
 HealHe VisionVis > UnitUn FramesFra > TankTa: cut: GroupGr takesta a hithi
 HealHe VisionVis > UnitUn FramesFra > TankTa: over: AlwaysAlw / CombatCom
-HeldHe GameGa SettingsSett: cut: 260 more
+HeldHe GameGa SettingsSett: cut: 262 more
 HeldHe GameGa SettingsSett: cut: Floating combat text on
 HeldHe GameGa SettingsSett: cut: Game's damage numbers off
 HeldHe GameGa SettingsSett: cut: Game's heal numbers off
@@ -362,14 +378,16 @@ NameplatesName > Names > ExtrasExt: over: CombatCom / AlwaysAlw
 NameplatesName > Names > FriendlyFrie NPCsNP: cut: AlwaysAlw
 NameplatesName > Names > FriendlyFrie NPCsNP: cut: FriendlyFrieFrien NPCsNPNPC
 NameplatesName > Names > FriendlyFrie NPCsNP: cut: ServiceSerServ NPCsNPNPC
-NameplatesName > Names > FriendlyFrie NPCsNP: over: CombatCom / AlwaysAlw
+NameplatesName > Names > FriendlyFrie NPCsNP: over: AlwaysAlw / CombatCom
 NameplatesName > Names > FriendlyFrie: cut: AlwaysAlw
 NameplatesName > Names > FriendlyFrie: cut: FriendlyFrieFrien playersplaplay
 NameplatesName > Names > FriendlyFrie: cut: GroupGrGro membersmemmemb
 NameplatesName > Names > FriendlyFrie: cut: RecentRecRece alliesallalli
+NameplatesName > Names > FriendlyFrie: over: AlwaysAlw / CombatCom
 NameplatesName > Names > FriendlyFrie: over: CombatCom / AlwaysAlw
 NameplatesName > Names > TargetTar: cut: AlwaysAlw
 NameplatesName > Names > TargetTar: cut: MouseoverMous namesna
+NameplatesName > Names > TargetTar: over: AlwaysAlw / CombatCom
 NameplatesName > Names > TargetTar: over: CombatCom / AlwaysAlw
 NameplatesName > PartsPa: cut: AlwaysAlw
 NameplatesName > PartsPa: cut: QuestQu/widgetwid iconsic
@@ -379,7 +397,7 @@ NameplatesName > Smart: cut: AnyAn unitun pastpa 40 yd
 NameplatesName > Smart: cut: TargetTar outou of rangera
 NameplatesName > TargetTar: cut: AlwaysAlw
 NameplatesName > TargetTar: cut: MouseoverMous nameplatesname
-NameplatesName > TargetTar: over: AlwaysAlw / CombatCom
+NameplatesName > TargetTar: over: CombatCom / AlwaysAlw
 NamesNa > LookLo: cut: OutlineOut colorco
 PersonalPers ResourcesReso: cut: GeneralGen (TheTh gamega's)
 PersonalPers ResourcesReso: cut: NothingNot changedcha herehe: allal inhe
@@ -434,7 +452,7 @@ StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbabab
 StandardStanStand FramesFraFram > Action Bars: cut: AlwaysAlw
 StandardStanStand FramesFraFram > Action Bars: cut: EnemyEn targetedtarg
 StandardStanStand FramesFraFram > Action Bars: cut: StanceStaStanStance barbababar
-StandardStanStand FramesFraFram > Action Bars: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Action Bars: over: AlwaysAlw / CombatCom
 StandardStanStand FramesFraFram > Buffs & Debuffs: cut: AlwaysAlw
 StandardStanStand FramesFraFram > Buffs & Debuffs: cut: BuffsBuBufBuff andananand debuffsdebdebu
 StandardStanStand FramesFraFram > Buffs & Debuffs: cut: EnemyEn targetedtarg
@@ -450,13 +468,13 @@ StandardStanStand FramesFraFram > Chat: cut: QuickQuQuiQuic JoinJoJoiJoin button
 StandardStanStand FramesFraFram > Chat: cut: TextTeTex to speechspespee buttonbutbutt
 StandardStanStand FramesFraFram > Chat: cut: VoiceVoVoiVoic deafendeadeafdeafen butto
 StandardStanStand FramesFraFram > Chat: cut: VoiceVoVoiVoic mutemumutmute buttonbutbu
-StandardStanStand FramesFraFram > Chat: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Chat: over: AlwaysAlw / CombatCom
 StandardStanStand FramesFraFram > Cooldown Manager: cut: AlwaysAlw
 StandardStanStand FramesFraFram > Cooldown Manager: cut: EssentialEsseEssentEssentia CooldownsCoo
 StandardStanStand FramesFraFram > Cooldown Manager: cut: TrackedTraTracTracke BarsBaBarBars
 StandardStanStand FramesFraFram > Cooldown Manager: cut: TrackedTraTracTracke BuffsBuBufBuff
 StandardStanStand FramesFraFram > Cooldown Manager: cut: UtilityUtiUtilUtilit CooldownsCoolCooldo
-StandardStanStand FramesFraFram > Cooldown Manager: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Cooldown Manager: over: AlwaysAlw / CombatCom
 StandardStanStand FramesFraFram > Menus & Info: cut: AlwaysAlw
 StandardStanStand FramesFraFram > Menus & Info: cut: DamagedDamDamaDamage geargegeagear figur
 StandardStanStand FramesFraFram > Menus & Info: cut: EnemyEn targetedtarg
@@ -468,7 +486,7 @@ StandardStanStand FramesFraFram > Menus & Info: cut: MicroMiMicMicr menumemenmen
 StandardStanStand FramesFraFram > Menus & Info: cut: RaidRaRai warningswarnwarni
 StandardStanStand FramesFraFram > Menus & Info: cut: ReputationRepuReputaReputati barbababar
 StandardStanStand FramesFraFram > Menus & Info: cut: VoiceVoVoiVoic chatchchachat speakersspe
-StandardStanStand FramesFraFram > Menus & Info: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Menus & Info: over: CombatCom / AlwaysAlw
 StandardStanStand FramesFraFram > Minimap: cut: 6 more
 StandardStanStand FramesFraFram > Minimap: cut: AddonAdAddAddo buttonsbutbuttbutton
 StandardStanStand FramesFraFram > Minimap: cut: AddonAdAddAddo compartmentcompacompartco
@@ -480,7 +498,7 @@ StandardStanStand FramesFraFram > Minimap: cut: MinimapMinMiniMinima headerheahe
 StandardStanStand FramesFraFram > Minimap: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
 StandardStanStand FramesFraFram > Minimap: cut: TrackingTracTrackTrackin buttonbutbuttbu
 StandardStanStand FramesFraFram > Minimap: cut: ZoneZoZonZone namenanamname
-StandardStanStand FramesFraFram > Minimap: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Minimap: over: CombatCom / AlwaysAlw
 StandardStanStand FramesFraFram > Party & Raid: cut: AlwaysAlw
 StandardStanStand FramesFraFram > Party & Raid: cut: PartyPaParPart framesfraframframes
 StandardStanStand FramesFraFram > Party & Raid: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
@@ -490,7 +508,7 @@ StandardStanStand FramesFraFram > Personal Resources: cut: CineCiCinCine ManaMaM
 StandardStanStand FramesFraFram > Personal Resources: cut: EnemyEn targetedtarg
 StandardStanStand FramesFraFram > Personal Resources: cut: PersonalPersPersoPersona healthheahealhe
 StandardStanStand FramesFraFram > Personal Resources: cut: PersonalPersPersoPersona resourceresores
-StandardStanStand FramesFraFram > Personal Resources: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Personal Resources: over: CombatCom / AlwaysAlw
 StandardStanStand FramesFraFram > Quest Tracker: cut: AlwaysAlw
 StandardStanStand FramesFraFram > Quest Tracker: cut: QuestQuQueQues trackertratractracke
 StandardStanStand FramesFraFram > Quest Tracker: over: AlwaysAlw / CombatCom
@@ -508,7 +526,7 @@ StandardStanStand FramesFraFram > Unit Frames > CastCa barba: over: CombatCom / 
 StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: AlwaysAlw
 StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: SelfSeSel highlighthighhighli: OffOf
 StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: TargetTarTarg circlecircirc: OffOf
-StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: over: AlwaysAlw / CombatCom
+StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: over: CombatCom / AlwaysAlw
 StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: AlwaysAlw
 StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: EnemyEn targetedtarg
 StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: FocusFoFoc targettartarg of targettartar
@@ -516,7 +534,7 @@ StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: PetPePePe
 StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: PlayerPlaPlayPlayer framefrfrafram
 StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: TargetTarTargTarget of targettartargtarg
 StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: TotemToTotTote timerstimtimetimers
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: over: CombatCom / AlwaysAlw
+StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: over: AlwaysAlw / CombatCom
 StyleSt OverridesOver > ActionAct barsba: clash: InterfaceInte pagepa / HideHi
 StyleSt OverridesOver > ActionAct barsba: over: InterfaceInte pagepa / HideHi
 StyleSt OverridesOver > NameplatesName: clash: InterfaceInte pagepa / HideHi
@@ -572,7 +590,7 @@ VitalsVit VisionVis > BreathBre: over: AlwaysAlw / CombatCom
 VitalsVit VisionVis > HealthHea: cut: AlwaysAlw
 VitalsVit VisionVis > HealthHea: over: AlwaysAlw / CombatCom
 VitalsVit VisionVis > ManaMa: cut: AlwaysAlw
-VitalsVit VisionVis > ManaMa: over: CombatCom / AlwaysAlw
+VitalsVit VisionVis > ManaMa: over: AlwaysAlw / CombatCom
 WeatherWea: cut: AlwaysAlw
 WeatherWea: over: AlwaysAlw / CombatCom
 WhyWh Is It ShowingSho?: cut: So CinematicCine isnis't hidinghid anyth

@@ -27,6 +27,8 @@ EllesmereUIMinimapButton its button on Minimap: Addon buttons row (Frames.lua Is
 ECME_TBB* inside ECME_TBBWrap* (Cooldown Manager row)
 ERB_CastBar inside ERB_CastBarFrame (Cast bar row)
 ERB_GCDBar inside ERB_GCDBarFrame (a gap: no row yet)
+EllesmereUIRaidBuffOverview raid buff overview, on UIParent (a gap: no row yet, new in v10.2.3)
+EllesmereUIRaidBuffOverviewCast the overview's cast button, in its own holder (a gap: no row yet, new in v10.2.3)
 EWB_DUALSPEC_* click layer inside a data bar block (EllesmereUIDataBarsBar, faded)
 EllesmereUIDMIconStrip inside EllesmereUIDMIconHistoryFrame (Damage Meters row)
 

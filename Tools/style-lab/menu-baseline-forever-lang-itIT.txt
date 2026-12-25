@@ -7,16 +7,6 @@ Barre dei nomi > Parti: cut: Icone missioni/elementi
 Barre dei nomi > Smart: cut: Qualsiasi unità entro 11 m
 Barre dei nomi > Smart: cut: Qualsiasi unità oltre 28 m
 Barre dei nomi > Smart: cut: Qualsiasi unità oltre 40 m
-Card Vision: cut: Avanzamento di livello
-Card Vision: cut: Entrata in combattimento
-Card Vision: cut: Grado della professione
-Card Vision: cut: Inizio di uno scontro PvP
-Card Vision: cut: Missione della storia
-Card Vision: cut: Nuova cavalcatura o mascotte
-Card Vision: cut: Progressi della missione
-Card Vision: cut: Progressi esplorazione
-Card Vision: cut: Spedizione completata
-Card Vision: cut: Uscita dal combattimento
 Chat > Messaggi del gioco: cut: Creazioni degli altri giocatori
 Chat > Messaggi del gioco: cut: Tutti gli altri messaggi di sistema
 CineMode > Impostazioni > CineMode: box: Timer di calma (+15 right: 60 s dopo un combattimento)
@@ -31,19 +21,6 @@ CineMode > Impostazioni > Profili: cut: Meno interfaccia possibile, con ogni tel
 CineMode > Impostazioni > Profili: cut: Solo l'interfaccia che si nasconde. Nien
 CineMode > Impostazioni > Profili: cut: Tra i combattimenti, e i combattimenti r
 CineMode > Impostazioni > Profili: cut: Tutto disattivato. Attiva solo le parti 
-CineMode > Impostazioni > Tasti > Riquadri: cut: Barra della salute personale, Barra dell
-CineMode > Impostazioni > Tasti > Riquadri: cut: Barra delle azioni 1, Barra delle azioni
-CineMode > Impostazioni > Tasti > Riquadri: cut: Barra delle azioni 4 (destra), Barra del
-CineMode > Impostazioni > Tasti > Riquadri: cut: Barra delle azioni 6, Barra delle azioni
-CineMode > Impostazioni > Tasti > Riquadri: cut: Bersaglio, Bers. del bersaglio, Focus
-CineMode > Impostazioni > Tasti > Riquadri: cut: Effetti benefici e penalizzanti, Pulsant
-CineMode > Impostazioni > Tasti > Riquadri: cut: Finestra della chat, Schede della chat, 
-CineMode > Impostazioni > Tasti > Riquadri: cut: Gestore dei riquadri d'incursione
-CineMode > Impostazioni > Tasti > Riquadri: cut: Giocatori, Famigli, Icone del ruolo, Evi
-CineMode > Impostazioni > Tasti > Riquadri: cut: Minimappa, Intestazione della minimappa,
-CineMode > Impostazioni > Tasti > Riquadri: cut: Riquadri del gruppo, Icone del ruolo, No
-CineMode > Impostazioni > Tasti > Riquadri: cut: Riquadro del giocatore, Riquadro del fam
-CineMode > Impostazioni > Tasti > Riquadri: cut: Tempi di recupero essenziali, Tempi di r
 Collegamenti > Links: cut: Barre di salute e potere
 Collegamenti > Links: cut: Effetti benefici e penalizzanti
 Collegamenti > Links: cut: Effetti benefici seguiti
@@ -60,7 +37,6 @@ Collegamenti > Links: past: Timer dei colpi (+161)
 Collegamenti: cut: Barre di salute e potere
 Collegamenti: past: Gestore tempi di recupero (+65)
 Collegamenti: past: Timer dei colpi (+161)
-Damage Vision: cut: Nuovo combattimento
 Editor dei moduli: cut: 21 more
 Editor dei moduli: cut: Anche Generale e Commercio
 Editor dei moduli: cut: Bande nere e tinta
@@ -80,16 +56,10 @@ Emote Vision: cut: Congratularsi, Esultare, Applaudire
 Emote Vision: cut: Dare il benvenuto, Salutare con la mano,
 Emote Vision: cut: Ricambia, Salutare con la mano, Sorrider
 Emote Vision: cut: Salutare con la mano, Fare l'occhiolino,
-Emote Vision: cut: Scheda successiva
 Generale > Pages: cut: Gestore tempi di recupero
 Generale > Pages: cut: Testo di combattimento
-Heal Vision > Barre dei nomi: cut: Il gruppo subisce un colpo
-Heal Vision > Riquadri delle unità > Danni: cut: Il gruppo subisce un colpo
-Heal Vision > Riquadri delle unità > Difensore: cut: Il gruppo subisce un colpo
-Heal Vision > Riquadri delle unità > Guaritore: cut: Il gruppo subisce un colpo
-Heal Vision > Riquadri delle unità > Predefinito: cut: Il gruppo subisce un colpo
 Impostazioni attivatore > Finisce: cut: Come dice il codice della sua telecamera
-Impostazioni di gioco trattenute: cut: 260 more
+Impostazioni di gioco trattenute: cut: 262 more
 Impostazioni di gioco trattenute: cut: Floating combat text on
 Impostazioni di gioco trattenute: cut: Game's damage numbers off
 Impostazioni di gioco trattenute: cut: Game's heal numbers off
@@ -102,13 +72,13 @@ Impostazioni di gioco trattenute: cut: floatingCombatTextCombatDamage_v2
 Impostazioni di gioco trattenute: cut: floatingCombatTextCombatHealing
 Impostazioni di gioco trattenute: cut: floatingCombatTextCombatHealing_v2
 Impostazioni di gioco trattenute: cut: floatingCombatTextPetMeleeDamage
-Impostazioni di gioco: cut: 20 more
+Impostazioni di gioco: cut: 18 more
 Impostazioni di gioco: cut: Barre dissolte non cliccabili, CineMode 
 Impostazioni di gioco: cut: Barre dissolte non cliccabili, Duel Visi
 Impostazioni di gioco: cut: CineMode in spedizioni e incursioni, Cin
 Impostazioni di gioco: cut: CineMode sfuma le barre, CineMode in spe
 Impostazioni di gioco: cut: Colori di classe per i nomi amici
-Impostazioni di gioco: cut: Dimensione delle barre dei nomi
+Impostazioni di gioco: cut: Nameplate Style: plate size
 Impostazioni di gioco: past: DropdownButton 130x26 in Impostazioni di gioco (+8)
 Impostazioni telecamere > Cam. accogliente: past: Chat Cam (+701)
 Impostazioni telecamere > Cam. accogliente: past: Rotazione col mouse (+828)
@@ -246,7 +216,7 @@ Richiede CineMode o barre dei nomi visibili: cut: Congratularsi, Esultare, Appla
 Richiede CineMode o barre dei nomi visibili: cut: Ringraziare, Inchinarsi, Salutare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Abbracciare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Salutare
-Riquadri avanzati > Not running: cut: 198 more
+Riquadri avanzati > Not running: cut: 205 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
 Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
 Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh

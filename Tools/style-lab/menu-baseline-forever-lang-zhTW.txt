@@ -4,7 +4,7 @@ CineMode > 設定 > 設定檔: cut: 你的介面會淡出,並在你需要時
 CineMode > 設定 > 設定檔: cut: 全部關閉。只開啟你想要的部
 CineMode > 設定 > 設定檔: cut: 只隱藏你的介面。沒有額外功
 CineMode > 設定 > 設定檔: cut: 輕度使用。只有在你單純乘坐
-保留的遊戲設定: cut: 260 more
+保留的遊戲設定: cut: 262 more
 保留的遊戲設定: cut: Floating combat text on
 保留的遊戲設定: cut: Game's damage numbers off
 保留的遊戲設定: cut: Game's heal numbers off
@@ -30,10 +30,6 @@ CineMode > 設定 > 設定檔: cut: 輕度使用。只有在你單純乘坐
 模組編輯器: cut: 鏡頭播放音樂
 模組編輯器: cut: 飛行、傳送與暫離
 滑鼠提示: cut: tipenemy or (tipgather or tipquest or ti
-為什麼會顯示？: utf8: 15 more texts with half a letter
-為什麼會顯示？: utf8: a text with half a letter: "CINEMATIC Ȯ�ƛ�Ǌ�Ɂ�ƈ�Ȩ�Ů�"
-為什麼會顯示？: utf8: a text with half a letter: "|cff9bc6efŰ�Ƿ�|r"
-為什麼會顯示？: utf8: a text with half a letter: "ľ�ň�Ŋ�ȃ�"
 觸發條件: cut: You sit by a fire from its card or fire 
 進階框架 > Not running: cut: Controller Forever missing buffs
 進階框架 > Not running: cut: Forever Enhanced Cooldown Manager (2)

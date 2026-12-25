@@ -31,10 +31,6 @@ Cadres standard > Minimap: cut: Cases d'objectif (sous la minicarte)
 Cadres standard > Timers: cut: Mètre de dégâts (celui du jeu)
 Cadres standard > Unit Frames > Cadres d'unité: cut: Cible de la cible de la focalisation
 Cadres standard > Unit Frames > Surbrillance: cut: Surbrillance perso: Désactivé
-Card Vision: cut: Entrée dans un combat JcJ
-Card Vision: cut: Nouvelle monture ou mascotte
-Card Vision: cut: Progression d'exploration
-Card Vision: cut: Progression de quête
 Chat > Messages du jeu: cut: Artisanat des autres joueurs
 Chat > Messages du jeu: cut: Progression de compétences
 Chat > Messages du jeu: cut: Tous les autres messages système
@@ -48,35 +44,16 @@ CineMode > Options > Profils: cut: Tout désactivé. N'activez que les part
 CineMode > Options > Profils: cut: UI mini, caméras + effets
 CineMode > Options > Profils: cut: Une touche légère. Votre interface ne 
 CineMode > Options > Profils: cut: Votre interface reste telle que le jeu l
-CineMode > Options > Raccourcis > Cadres: cut: Améliorations & affaibl., Bouton de rep
-CineMode > Options > Raccourcis > Cadres: cut: Barre d'action 1, Barre d'action 2 (bas 
-CineMode > Options > Raccourcis > Cadres: cut: Barre d'action 4 (droite), Barre d'actio
-CineMode > Options > Raccourcis > Cadres: cut: Barre d'action 6, Barre d'action 7, Barr
-CineMode > Options > Raccourcis > Cadres: cut: Barre de vie perso, Barre de ressource p
-CineMode > Options > Raccourcis > Cadres: cut: Cadre du joueur, Cadre du familier, Minu
-CineMode > Options > Raccourcis > Cadres: cut: Cadres de groupe, Icônes de rôle, Noms
-CineMode > Options > Raccourcis > Cadres: cut: Cible, Cible de la cible, Focalisation
-CineMode > Options > Raccourcis > Cadres: cut: Fenêtre de chat, Onglets du chat, Bouto
-CineMode > Options > Raccourcis > Cadres: cut: Joueurs, Familiers, Icônes de rôle, Su
-CineMode > Options > Raccourcis > Cadres: cut: Minicarte, En-tête de la minicarte, Bou
-CineMode > Options > Raccourcis > Cadres: cut: Recharges essentielles, Recharges utilit
-Damage Vision: cut: Nouveau combat
 Déclencheurs: cut: Donneurs de quêtes
 Déclencheurs: cut: You sit by a fire from its card or fire 
 Emote Vision: cut: Au revoir, Saluer de la main, Remercier
 Emote Vision: cut: Bienvenue, Saluer de la main, Bonjour
 Emote Vision: cut: Féliciter, Acclamer, Applaudir
 Emote Vision: cut: Pareil en retour, Saluer de la main, Sou
-Emote: cut: Parchemin de haut fait
 Général > Pages: cut: Bouton d'objet de quête
 Général > Pages: cut: Gestionnaire de recharges
 Général > Pages: cut: Ressources personnelles
 Général > Pages: cut: Votre barre d'incantation
-Heal Vision > Barres de nom: cut: Le groupe encaisse un coup
-Heal Vision > Cadres d'unité > Défaut: cut: Le groupe encaisse un coup
-Heal Vision > Cadres d'unité > Dégâts: cut: Le groupe encaisse un coup
-Heal Vision > Cadres d'unité > Soigneur: cut: Le groupe encaisse un coup
-Heal Vision > Cadres d'unité > Tank: cut: Le groupe encaisse un coup
 Heure du jour: cut: Cliquez sur la barre pour prévisualiser
 Infobulles: cut: Général (Celui du jeu)
 Infobulles: cut: tipenemy or (tipgather or tipquest or ti
@@ -108,7 +85,7 @@ Liens: cut: Barres de vie et de puissance
 Liens: past: Gestionnaire de recharges (+79)
 Liens: past: Minuteur d'attaque (+198)
 Nécessite le CineMode ou des barres de nom visibles: cut: Saluer de la main, Bonjour, Câlin
-Paramètres du jeu: cut: 30 more
+Paramètres du jeu: cut: 29 more
 Paramètres du jeu: cut: Afficher les barres hors écran
 Paramètres du jeu: cut: Barres de nom des PNJ alliés
 Paramètres du jeu: cut: Barres de nom des gardiens alliés
@@ -211,7 +188,7 @@ Réglages des caméras > Rotation à la souris: past: Frame 159x24 in Rotation �
 Réglages des caméras > Rotation à la souris: past: Frame 159x44 in Frame (+675)
 Réglages des caméras > Rotation à la souris: past: Rotation à la souris (+675)
 Réglages du déclencheur > Fin: cut: Selon le code de sa caméra, pour l'inst
-Réglages du jeu retenus: cut: 260 more
+Réglages du jeu retenus: cut: 262 more
 Réglages du jeu retenus: cut: Floating combat text on
 Réglages du jeu retenus: cut: Game's damage numbers off
 Réglages du jeu retenus: cut: Game's heal numbers off
@@ -225,7 +202,6 @@ Réglages du jeu retenus: cut: floatingCombatTextCombatHealing
 Réglages du jeu retenus: cut: floatingCombatTextCombatHealing_v2
 Réglages du jeu retenus: cut: floatingCombatTextPetMeleeDamage
 Scripts > Script: cut: Balancement dans les 45° autour de son 
-Teinte de couleur: cut: Dégradé crépusculaire
 Teinte de couleur: cut: Nouvelle teinte
 Texte sur vous > Aspect: past: Dernier combat aucun pour l'instant (+125)
 Texte sur vous > Général: cut: Réinitialiser
