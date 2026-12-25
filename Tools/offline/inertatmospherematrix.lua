@@ -324,7 +324,7 @@ local function TeleRun(seconds)
 		end
 	end
 end
--- (Each spell its own name: one name for all made any cast a Hearthstone's, Camera.lua's DepartEvent.)
+-- (Each spell its own name: one name for all made any cast a Hearthstone's, DepartCast.lua's DepartEvent.)
 local SPELLS = { [133] = "Fireball", [8690] = "Hearthstone", [3561] = "Teleport: Stormwind" }
 local function SpellName(id) return SPELLS[id] or "Spell " .. tostring(id) end
 -- luacheck: push ignore 121 122

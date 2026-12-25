@@ -2,7 +2,7 @@
 -- a Hearthstone for the tele camera and Teleport Vision (a player
 -- 2026-11-28: no portal with a hearthstone toy, nor going to a friend's
 -- house). Steps:
---   1 toys    hands off: every toy in Camera.lua's HEARTH_ITEMS: its name,
+--   1 toys    hands off: every toy in DepartCast.lua's HEARTH_ITEMS: its name,
 --             its spell (asked from the game by item), owned or not, and
 --             whether it counts now and whether it did by name alone before
 --   2 toy     YOUR TURN: use one of your hearthstone toys and let it take you

@@ -171,6 +171,7 @@ Plates\PlateGuild.lua
 Camera\Triggers.lua
 Camera\FlightData.lua
 Camera\FlightDataRetail.lua [AllowLoadGameType mainline]
+Atmosphere\DepartCast.lua
 Camera\Camera.lua
 Dev\MouseTurn.lua
 Camera\Director.lua

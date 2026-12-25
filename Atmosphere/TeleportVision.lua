@@ -1,5 +1,5 @@
 -- Teleport Vision: while you cast your Hearthstone, Astral Recall or a
--- teleport (Camera.lua's ns.departCast), a portal's glowing rim closes in round
+-- teleport (DepartCast.lua's ns.departCast), a portal's glowing rim closes in round
 -- you over the cast, brighter and turning quicker as it fills, spiral arms
 -- turning the other way inside it and motes spiraling in. Gone: a flash as
 -- you're whisked away. Cancelled: it opens back out and fades. Black edges close
@@ -455,7 +455,7 @@ for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SP
 	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
 	castWatcher:RegisterUnitEvent(event, "player")
 end
--- (Next frame, after Camera.lua has noted the cast or its end: the portal's
+-- (Next frame, after DepartCast.lua has noted the cast or its end: the portal's
 -- loop asked again (it runs only with a cast to show), and the fader shown
 -- for a teleport's cast. Made once, not a closure each cast.)
 local function Soon()
