@@ -326,6 +326,18 @@ return {
     source = "Tools/tests/followturns.md",
   },
   {
+    id = "forever.camera.follow-swing-keeps-flips",
+    area = "camera",
+    clients = { "forever" },
+    api = { "FlipCameraYaw", "cameraSmoothStyle" },
+    when = "walking, camera follow on before the first step",
+    rule = "The game's camera follow seems to bring the view behind you PLUS what FlipCameraYaw turned it by before, as SetView does (forever.camera.setview-keeps-flips): after a flip of about 14 degrees never flipped back, the walk ended about 12 off on that side. One walk, measured from two screenshots. With 133 degrees taken back during the swing the next run ended right behind (q70b9): it fits, but doesn't prove it.",
+    status = "inferred",
+    tested = "2026-12-25",
+    proof = "followturns lostWalk (q6341), Forever, screenshots 122526_182729 and 182732",
+    source = "Tools/tests/followturns.md",
+  },
+  {
     id = "retail.camera.saved-pitch-logout-only",
     area = "camera",
     clients = { "retail" },

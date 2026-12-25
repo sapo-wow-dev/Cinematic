@@ -53,8 +53,9 @@ function r.WaitFor(_, text, opts)
 		local for_ = W.now - began
 		if text:find("to your character's side", 1, true) then -- (lostWalk)
 			if for_ > 0.3 then W.Press("left", 100) W.Run(0.8) W.Let("left") print(("     dragged to %.0f deg"):format(W.cam.yaw)) end
-		elseif text:find("HOLD %S+ for half a second") then -- (lostCut)
+		elseif text:find("HOLD %S+ for half a second") then -- (lostCut, lostWalk)
 			if for_ > 0.3 then Down() W.Run(0.5) Up() end
+		elseif text:find("^Stand still%.$") then W.Move(false)
 		elseif text:find("Now tap") then
 			if for_ > 0.3 then Down() W.Run(letgo == "early" and 1 / 60 or 0.2) Up() end
 		elseif text:find("Stand still. Hold") then

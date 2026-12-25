@@ -1149,7 +1149,7 @@ local function LostWatch()
 	local w = { lines = {}, t0 = GetTime(), peak = 0 }
 	local frame, last = CreateFrame("Frame"), nil
 	frame:SetScript("OnUpdate", function()
-		local why, kept = ns.FollowTurnsLost()
+		local why, kept, sent, back = ns.FollowTurnsLost()
 		local off, v = ns.FollowTurnsState()
 		local held, left, right = ns.IsMouseOnCamera() and true or false, ns.TurnKeysDown()
 		if held then w.heldAt = w.heldAt or GetTime()
@@ -1160,8 +1160,8 @@ local function LostWatch()
 		if left or right then w.key = true elseif w.key then w.tapped = true end
 		if ns.playerMoving then w.walkAt = w.walkAt or GetTime() else w.walkAt = nil end
 		w.peak = math.max(w.peak, math.abs(v))
-		local line = ("lost %s | kept %s | off %s | key %s | mouse %s | moving %s | style %s"):format(tostring(why),
-			kept and ("%.0f"):format(kept) or "no", math.abs(off) > 0.5 and "yes" or "0", tostring(left or right or false),
+		local line = ("lost %s | kept %s | flipped about %d%s | off %s | key %s | mouse %s | moving %s | style %s"):format(tostring(why),
+			kept and ("%.0f"):format(kept) or "no", back and 0 or math.floor(sent / 30 + 0.5) * 30, back and " being taken back" or "", math.abs(off) > 0.5 and "yes" or "0", tostring(left or right or false),
 			tostring(held), tostring(ns.playerMoving and true or false), tostring(GetCVar("cameraSmoothStyle")))
 		if line ~= last and #w.lines < 200 then last = line w.lines[#w.lines + 1] = ("%.2f %s"):format(GetTime() - w.t0, line) end
 	end)
@@ -1180,7 +1180,7 @@ local function LostWalk(r)
 		{ check = function() return w.dragged and "dragged" or nil end })
 	r:Shot("drag: dragged", { before = 0.1 })
 	w.key, w.tapped = false, false
-	r:WaitFor(("Now tap %s once. No mouse."):format(turn), { check = function() return w.tapped and "tapped" or nil end })
+	r:WaitFor(("Now HOLD %s for half a second, and let go. No mouse."):format(turn), { check = function() return w.tapped and "turned" or nil end })
 	r:Sleep(1.5)
 	r:Shot("drag: after the turn key, the view where you left it", { before = 0.1 })
 	r:Verdict(ns.FollowTurnsLost() ~= nil and math.abs(ns.FollowTurnsState()) < 0.1, "the view waits for your walk")
@@ -1200,6 +1200,17 @@ local function LostCut(r)
 	if not LostOn(r) then return end
 	local turn, w = KeyOf("TURNLEFT", "A"), LostWatch()
 	w.r = r
+	-- (q6341: the angle was still lost from the step before, so nothing was there to be cut short.)
+	local lost = ns.FollowTurnsLost()
+	if lost then
+		r:Log("the angle is lost as this begins: " .. lost)
+		r:WaitFor("Walk straight ahead till this goes away, no mouse. Then stand still.",
+			{ check = function() return w.walkAt and GetTime() - w.walkAt >= 3 and "walked" or nil end })
+		r:WaitFor("Stand still.", { check = function() return not ns.playerMoving and "still" or nil end })
+		r:Sleep(0.5)
+		if ns.FollowTurnsLost() then w.Stop("cut") r:Fail("still lost after a walk of 3 s: " .. tostring(ns.FollowTurnsLost())) return end
+	end
+	w.key, w.tapped = false, false
 	r:WaitFor(("Stand still, no mouse. HOLD %s for half a second, and let go."):format(turn),
 		{ check = function() return w.tapped and "turned" or nil end })
 	local off = ns.FollowTurnsState()
@@ -1399,8 +1410,10 @@ ns.TestKit.Define({
 			end
 			SetCVar("cameraSmoothStyle", was)
 		end },
-		{ key = "lostWalk", title = "A dragged view: stays through a turn key, comes round as you walk", run = LostWalk },
-		{ key = "lostCut", title = "A glide cut short: the next turn key finishes it", run = LostCut },
+		{ key = "lostCut", title = "A glide cut short: the next turn key finishes it",
+			proven = "followturns q70b9: 72 degrees kept, glided home on the next turn key; the user: Yes", run = LostCut },
+		{ key = "lostWalk", title = "A dragged view: stays through a turn key, comes round as you walk",
+			proven = "followturns q70b9: stayed through a held turn, behind you on the walk; the user: Yes", run = LostWalk },
 		{ key = "picture", title = "The tab's picture: its two turns, the lit key, your own turn",
 			proven = "followturns qcb89: left, right, rest; a real key lit its key with Settings open; drawn as the mock", run = function(r)
 			r:Set("outsideCineCameras", true)

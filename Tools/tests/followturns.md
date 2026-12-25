@@ -192,3 +192,17 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Q31 does a dragged view stay through a turn key and come round on the walk, slowly enough? Q32 does a cut-short glide finish on the next turn key, slowly enough?
 - Steps: lostWalk, lostCut. The earlier lost... steps (q7f9e, qaad4, q4363) are gone with the saved view; their logs are in Tools/tests/logs.
 - The step cuts the glide by the tab's switch; CineMode ending takes the same way out ("off here") but is not itself pressed.
+- Answer (q6341, Forever, Stormwind, 1 pass, 3 fail, 1 skip, 0 errors, 0 blocked, all 6 shots opened):
+  - Q31 HALF: the view stayed through the tap (seen in the shots) and came round on the walk, but the user: "partly behind but not all the way". Measured from the two walking shots: the walk goes about 12 degrees left of the view's middle; the left tap (0.08 s at 180) had left about 14 of ours on that side.
+  - Reading: the game's walking swing ends off by all FlipCameraYaw did, as the saved view does (qaad4). One run, a match of size and side, not a proof. It would also explain the user's first picture: a cut-short glide of 64 left the view 64 off through every walk till a reload.
+  - Q32 NOT TESTED, the test's fault: the angle was still lost from the step before, so there was no kept angle. Why the walk had not cleared it is not known (the log had ended). Now this step runs first, and walks first if lost.
+- Simulator: its swing now ends off by our flips. The code of q6341 fails there by exactly the turn held (24 and 39 deg); fixed by taking the flips back evenly during the swing (60 deg/s, 1 to 2.4 s).
+- Q33 does the walk end right behind you after a half-second turn (about 90 of ours) with the flips taken back? Q32 again.
+- Tree: Q33 yes -> done for drags, write the rule as tested. Q33 no and off by about 90 -> the taking back moves the view, not the swing's end: do it after the swing instead. Off by something else -> film the walk.
+- Steps: lostCut, lostWalk.
+- Answer (q70b9, Forever, Elwynn Forest, 5 pass, 0 fail, 0 errors, 0 blocked, all 6 shots opened):
+  - Q32 YES: 72 degrees kept, glided home on the next turn key (fastest 99 deg/s), from right behind in the shot; the user: Yes.
+  - Q33 YES: 133 degrees of ours taken back during the walk's swing; right behind 4 s into the walk; the user: Yes.
+  - What it does not prove: that the game's swing keeps our flips. A swing that ignored them could end behind you too. The rule stays inferred.
+  - Not covered: a fight, mounted, retail, a loading screen other than /reload.
+- The log wrote a line a degree; now one per 30 degrees of ours.

@@ -213,6 +213,7 @@ return function(client, opts)
 	FlipCameraYaw = function(deg)
 		cam.yaw, cam.flips = cam.yaw - deg, (cam.flips or 0) + 1
 		cam.flipping = (cam.flipping or 0) - deg
+		cam.flipSum = (cam.flipSum or 0) - deg -- (the game's swing ends off by it: MoveCamera)
 	end
 	-- How fast ours is turning the camera now, degrees a second, + as MoveViewLeft: a MoveView of ours running, and what
 	-- FlipCameraYaw was asked this frame. (The scenes measured only the first: blind to the follower.)
@@ -257,12 +258,17 @@ return function(client, opts)
 				end
 			end
 			if speed then
-				local d = (cam.yaw + 180) % 360 - 180
+				-- (Behind you, and off by all FlipCameraYaw did since the world loaded: a saved view does, shot in run qaad4;
+				-- a walk's swing by run q6341's shots, about 12 degrees off after a flip of about 14, the same side.)
+				local d = (cam.yaw - (cam.flipSum or 0) + 180) % 360 - 180
 				local step = math.min(math.abs(d), speed * dt)
 				cam.yaw = cam.yaw - (d > 0 and step or -step)
 				W.followSwung = (W.followSwung or 0) + step
 				if math.abs(d) <= step then W.swinging, W.tailLeft = false, 0 end
-				if step > 0 and W.OurTurn() ~= 0 then W.overlap = (W.overlap or 0) + 1 end
+				-- (Follow Turns taking back what it flipped is meant to run with it: it moves the swing's end along.)
+				local back = W.ns.FollowTurnsLost and select(4, W.ns.FollowTurnsLost())
+				if step > 0 and W.OurTurn() ~= 0 and not back and not W.wasBack then W.overlap = (W.overlap or 0) + 1 end
+				W.wasBack = back -- (its last frame is counted once it's over)
 			end
 		end
 		cam.pitch = math.max(-88, math.min(88, cam.pitch))
@@ -554,7 +560,7 @@ return function(client, opts)
 			W.MoveCamera(secs)
 			if W.AfterLoading then W.AfterLoading() end
 		end
-		cam.yaw = 0 -- (behind you after a /reload, run q7f9e; another loading screen taken alike)
+		cam.yaw, cam.flipSum = 0, 0 -- (behind you after a /reload, run q7f9e; another loading screen taken alike)
 		W.Fire("PLAYER_ENTERING_WORLD", false, false)
 		W.Fire("LOADING_SCREEN_DISABLED")
 	end
