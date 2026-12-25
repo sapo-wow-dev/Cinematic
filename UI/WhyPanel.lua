@@ -1386,7 +1386,7 @@ function Fill(view)
 			or (view.search ~= "" and L["Nothing here is called \"%s\". Some things aren't in this list: use Pick a frame on screen " ..
 				"and point at it, and it says what it is."]:format(view.search))
 			or (view.filter == "addons" and L["No other addon's frames are being faded. Cinematic fades the addons it " ..
-				"knows and the frames you add on Addons > Frames. For any other frame, use Pick a frame on screen."])
+				"knows and the frames you add on Addons > Find frames. For any other frame, use Pick a frame on screen."])
 			or L["Nothing in this list right now."])
 	end
 	-- (Addons: only those Cinematic fades have a row.)

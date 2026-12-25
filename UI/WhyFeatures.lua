@@ -558,7 +558,7 @@ end
 local function Loaded(addon)
 	return ns.AddOnLoaded and ns.AddOnLoaded(addon) and true or false
 end
-local SUPPORT_OFF = "Its support is off (Addons > Custom Support): back on after a /reload"
+local SUPPORT_OFF = "Its support is off (Addons > More > Custom Support): back on after a /reload"
 
 -- A faded frame's row, as the Interface tab works it out (why.Explain).
 local FRAME_STATUS = { shown = "on", partly = "on", game = "on", hidden = "off" }
@@ -581,7 +581,7 @@ local function FrameRow(known, first)
 		local on = ns.IsAddonFramesOn and ns.IsAddonFramesOn(known.key)
 		row.status = on and "ready" or "off"
 		row.reasons = { R(on and "on" or "block", on and L["Faded with its row: none of its frames are up yet"]
-			or L["Its row is off on Addons > Loaded, so Cinematic leaves it be"], "Advanced Frames") }
+			or L["Its row is off on Addons > More > All frames, so Cinematic leaves it be"], "Advanced Frames") }
 		return row
 	end
 	if (status == "shown" or status == "partly") and not info.onScreen then
@@ -642,7 +642,7 @@ local function OthersRow()
 				title = Bare((title ~= nil and title ~= "") and title or name),
 				status = "idle", label = L["NOT FADED"], settingsPage = "Advanced Frames",
 				reasons = { R("on", L["Cinematic does nothing with it"]),
-					R("off", L["To fade one of its frames, add it on Addons > Loaded, or point at it with Pick a frame on screen"],
+					R("off", L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick a frame on screen"],
 						"Advanced Frames") } }
 		end
 	end

@@ -696,7 +696,7 @@ function Explain(entry)
 			end
 		end
 		if ns.db.ignoredFrames[name] then
-			Add(out, "on", L["You set it to always show (Custom frames, Addons > Loaded)"], "Advanced Frames")
+			Add(out, "on", L["You set it to always show (Custom frames, Addons > More > All frames)"], "Advanced Frames")
 		else
 			Add(out, "on", L["%s isn't a supported addon, so Cinematic leaves its frames as they are"]
 				:format(entry.unmanaged), "Advanced Frames")

@@ -19833,7 +19833,7 @@ do
 		if ns.db.ignoredFrames[name] then
 			skipped[name] = true
 			ns.Print(L["%s skipped: you set it to always show (untick its CineMode box under Custom frames " ..
-				"on Addons > Frames)."]:format(name))
+				"on Addons > More > All frames)."]:format(name))
 			return
 		end
 		pending[#pending + 1] = name
