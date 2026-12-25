@@ -501,8 +501,9 @@ if ns.ShoulderDriveState then
 		end,
 		pins = { { "", "rests" }, { "frames=follow after=unticked", "(off's)" } },
 	})
-	-- (Off: no loop at all.)
-	db.shoulderCam, db.shoulderCamFrames = false, false
+	-- (Off: no loop at all. Turning off too: on the Controls page it has its own switch, on to start, and
+	-- runs on the same loop. The user, 2026-12-24.)
+	db.shoulderCam, db.shoulderCamFrames, db["tabOn:Shoulder Cam/page:turning"] = false, false, false
 	ns.ApplyShoulderCam()
 	for _ = 1, 120 do Tick() end
 	local state = ns.ShoulderDriveState()

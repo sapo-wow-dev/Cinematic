@@ -134,6 +134,17 @@ From the checkups; none has a player report tied to it here.
 - B32: Range Vision stays quiet for a target if the game's first range answer is none, until something else makes it check
 - B33: Range Vision's Camera breathes: the camera stays a little further out after a /reload while the target is out of range
 - B51: With an extra action button up in a fight, the cast bar and cooldowns can drop onto the action bars till the fight ends (Cinematic layout)
+- B143: Follow while moving: turns the game's camera follow on again after /cine panic, and as a fight starts
+- B144: Mouse Look tab is empty with Load Style off
+- B145: DBM bars can take up to 60 s to hide
+- B146: Craft Vision: a held camera blocks scenes; a disenchant in a row, the page turned off, or a cancelled craft leave it held
+- B147: craftVisionFilter and hiderSets are in no profile list
+- B148: PortraitModels.lua:130 calls IsObjectType before ns.Reachable; MouseLook.lua:178 registers an event without pcall
+- B149: auraStandIns.reloading is never cleared
+- B150: Texts still send players to Addons > Loaded / Conflicts tabs that are gone
+- B151: The Addons list stops at 40 addons with no word of the rest
+- B152: /cine debug craftsreal in the player copy turns Craft Vision on; a Quick Cams pin click is lost when binding in a fight
+- B153: Craft Vision: raw OnUpdate, tables made per frame, non-English profession names on Classic Era
 
 ## Closed
 
@@ -141,6 +152,7 @@ Newest first: confirmed gone, shipped with no player waiting, or not a bug.
 
 | # | Bug | Client | Why | Date |
 |---|---|---|---|---|
+| B154 | shoulderdrivematrix: one cell fails (shoulder-drive off: the driver's frame hidden (true)) | ? | the check, not the addon: Turning has its own switch on the same loop; the check turns it off too (the user's OK 2026-12-24) | 2026-12-24 |
 | B130 | Friendly player name color (PaintGameFriend) is gated on ns.isRetail so Classic Era takes it; UnitSelectionColor(unit,true) may ignore its 2nd arg there, test covered Forever only | classic era | Fixed in v2.1.72 (f9972cc0), no player reported it | 2026-12-22 |
 | B129 | Mouse Look click: the logout/reload restore of CursorFreelookCentering is not pcall-wrapped (ns.RestoreCVar re-raises a refused SetCVar in a fight); left-click override stays on if the key is turned off in a fight, with no word to the player | forever | Fixed in v2.1.72 (63fb56ad), no player reported it | 2026-12-22 |
 | B128 | Migration ControlsFromShoulderCam rewrites db.profiles but not db.profileResetPoints: restoring an old reset point with Shoulder Cam off can turn Turning and Mouse Look on | both | Fixed in v2.1.72 (b028bebd), no player reported it | 2026-12-22 |
