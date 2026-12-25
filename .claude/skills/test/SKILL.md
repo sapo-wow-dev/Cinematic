@@ -256,6 +256,12 @@ off card over it (`ns.PageOffCardWanted`), a shot behind `SettingsPanel`.
 only ever opened the page with Style left out. The user: "checking the menu
 should be a common step in development".)
 
+**The page must be seen, not only shown** (qbbaf, 2026-12-25): the game's own option was off, its "Turn on" card covered
+the page in all 8 shots, and 17 checks passed. `IsVisible` stays true under an off card (it only fades the page) and
+`ns.PageOffCardWanted` doesn't count the game's option: check `GetEffectiveAlpha` over 0.9, and set the option for the run
+(`ns.GAME_OPTION_PAGES`; copy `KeepYours` and `Open` of `Dev/PersonalStylePageTest.lua`). **`--class` holds every step of the
+run** (q9fd3): queue the steps any class can run without it, the class's own step apart.
+
 **A new or changed setting on a page is changed by clicking its own control**,
 in the test (`box:Click()`) and offline by redrawing before the look's own
 refresh, never only by `r:Set` + a refresh call: the control redraws the page

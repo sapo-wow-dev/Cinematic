@@ -31,8 +31,11 @@ DEFAULTS.prdPowerHeight = 1          -- the power bar's, times the game's
 DEFAULTS.prdHealthWidth = 1          -- the health bar's width, times the game's, about its middle
 DEFAULTS.prdPowerWidth = 1           -- the power bar's, times the game's
 DEFAULTS.prdManaWidth = 1            -- our mana bar's, times the game's power bar's
+DEFAULTS.prdFormMana = true          -- a druid's second mana bar (WoW Forever, in a form) dressed as the others; off for who had the page on before it was (Migrations.lua's personalFormV1)
+DEFAULTS.prdFormHeight = 1           -- ...its height, times the game's
+DEFAULTS.prdFormWidth = 1            -- ...its width, times the game's
 -- (Each width in pixels on screen instead, its Unit "px": <key>Px.)
-for _, key in ipairs({ "prdHealthWidth", "prdPowerWidth", "prdManaWidth" }) do
+for _, key in ipairs({ "prdHealthWidth", "prdPowerWidth", "prdManaWidth", "prdFormWidth" }) do
 	DEFAULTS[key .. "Unit"] = "pct"
 	DEFAULTS[key .. "Px"] = 0
 end
@@ -53,6 +56,10 @@ end
 -- (Our mana bar's own height, 0.65 of the power bar's, is the bar's: not asked.)
 -- Fix card Tools/audits/2026-12-03-inert-unit-styles.md.
 local SCALES = { "prdHealthHeight", "prdPowerHeight", "prdHealthWidth", "prdPowerWidth", "prdManaWidth", "prdPiecesScale" }
+if not ns.isRetail then
+	SCALES[#SCALES + 1] = "prdFormHeight"
+	SCALES[#SCALES + 1] = "prdFormWidth"
+end
 local function LookChanged()
 	if not ns.StyleOn("prdStyle") then return false end
 	local look = Look()
@@ -118,6 +125,19 @@ local function Parts()
 	local holder = root.HealthBarsContainer
 	local health = holder and holder.healthBar or root.healthbar or root.healthBar
 	return root, holder or health, health, root.PowerBar, root.ClassFrameContainer
+end
+
+-- A druid on WoW Forever has a second mana bar from the game, under the power bar, while in a form
+-- (its AlternatePowerBar; the only class with one there). Dressed with the others since 2026-12-26.
+function ns.PersonalFormMana()
+	if ns.isRetail then return false end
+	local _, class = UnitClass("player")
+	return class == "DRUID"
+end
+local function FormBar()
+	local root = _G.PersonalResourceDisplayFrame
+	local bar = root and ns.PersonalFormMana() and ns.Reachable(root) and root.AlternatePowerBar
+	return type(bar) == "table" and bar.SetStatusBarColor and bar or nil, root
 end
 
 -- The game's own look, as first seen (put back with the look's as the
@@ -433,7 +453,7 @@ end
 function ns.PersonalBarPixels(which)
 	local _, holder, _, power = Parts()
 	local frame = which == "health" and holder or which == "power" and power
-		or which == "mana" and ns.PersonalManaBar and ns.PersonalManaBar()
+		or which == "mana" and ns.PersonalManaBar and ns.PersonalManaBar() or which == "form" and FormBar()
 	if not frame then return end
 	local ok, width = pcall(frame.GetWidth, frame)
 	local px = ok and Plain(width) and width > 0 and ns.UnitsToPixels(frame, width)
@@ -561,6 +581,60 @@ local function Fades(look)
 	return ns.UnitStyleFade(look, "prd", "prdGradDir"), ns.UnitStyleFade(look, "prdPower", "prdGradDir")
 end
 
+-- The druid's second mana bar: its fill, color, height and border as the others', then its place, under
+-- whatever the game hung it from at the border's gap. The game hangs it anew each time it shows or hides
+-- (a form change), so it's placed again right after (formHooked). Cost: a form change, nothing between.
+local formHooked = false
+local function FormLook(look)
+	return look and look.prdFormMana ~= false and look or nil
+end
+local function PlaceForm(bar, look)
+	-- (Placed by the game itself mid-fight, so not protected; should that change, left be till after.)
+	if InCombatLockdown() and bar.IsProtected and ns.Flag(bar:IsProtected()) then return end
+	local ok, _, above = pcall(bar.GetPoint, bar, 1)
+	SizeWidth(bar, look, "prdFormWidth", {}, ok and above or nil, ns.PersonalBarGap(look or false))
+end
+local function FormColor(look)
+	if look and look.prdManaColor == "custom" then return { look.prdManaR, look.prdManaG, look.prdManaB } end
+end
+local function DressForm(look, LookNow)
+	local bar, root = FormBar()
+	if not bar then return end
+	look = FormLook(look)
+	if not look and not own[bar] then return end
+	local color = FormColor(look)
+	DressBar(bar, nil, look, "prdFormHeight", color)
+	Shade(bar, select(2, Fades(look)), color)
+	PlaceForm(bar, look)
+	if formHooked or not look then return end
+	formHooked = true
+	-- (The game colors it again on every form change.)
+	hooksecurefunc(bar, "SetStatusBarColor", function(self, r, g, b)
+		if dressing then return end
+		local now = FormLook(LookNow())
+		if not (now or colored[self] or shaded[self]) then return end
+		if Plain(r) and Plain(g) and Plain(b) then
+			local c = gameColor[self]
+			if c then c[1], c[2], c[3] = r, g, b else gameColor[self] = { r, g, b } end
+		end
+		local ours = FormColor(now)
+		dressing = true
+		if ours then
+			colored[self] = true
+			self:SetStatusBarColor(ours[1], ours[2], ours[3])
+		end
+		Shade(self, select(2, Fades(now)), ours)
+		dressing = false
+	end)
+	if type(root.UpdateAdditionalBarAnchors) == "function" then
+		hooksecurefunc(root, "UpdateAdditionalBarAnchors", function()
+			local now = FormLook(LookNow())
+			local at = now and FormBar()
+			if at then PlaceForm(at, now) end
+		end)
+	end
+end
+
 local healthHooked, powerHooked = false, false
 local greyed = false -- (the power bar's game fill greyed by us, for our color)
 local appliedLive = false -- (whether the last Apply had a look of the page's)
@@ -628,6 +702,7 @@ function Apply()
 		ns.ColorPersonalMana(look)
 		Shade(mana, select(2, Fades(look)))
 	end
+	DressForm(look, LiveLook)
 	local pieceScale = look and tonumber(look.prdPiecesScale) or 1
 	if pieces and pieces.SetScale and (pieceScale ~= 1 or sized[pieces]) then
 		pieces:SetScale(pieceScale)
@@ -709,7 +784,10 @@ function Apply()
 		end)
 	end
 end
-ns.RefreshPersonalStyle = Apply
+function ns.RefreshPersonalStyle()
+	LiveAgain() -- (a row written: asked again, Core.lua's ns.SettingsGate)
+	Apply() -- (the mana bar too)
+end
 
 -- For /cine debug themecheck: the bars' color, fill, height and border
 -- pieces' alpha, as text to compare (a theme and back must leave the game's).
@@ -722,7 +800,7 @@ function ns.PersonalStyleSpots()
 		if not Plain(v) then return type(v) == "number" and "secret" or tostring(v) end
 		return ("%.2f"):format(v)
 	end
-	for key, bar in pairs({ health = health or false, power = power or false }) do
+	for key, bar in pairs({ health = health or false, power = power or false, form = FormBar() or false }) do
 		if bar then
 			local words = {}
 			if bar.GetStatusBarColor then
@@ -865,153 +943,189 @@ function ns.MakePersonalPreview(parent, width)
 	return holder
 end
 
--- The page itself.
-
-function ns.CreatePersonalStylePanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Personal Resource Style"])
-	-- (The Unit Frames icon's Resource Style tab, 2026-11-16: its tabs over the title.)
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("prd"), ns.ShowInIndex("prd", "Personal Style"))
-	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
-	local intro = kit.PageIntro(content, title,
-		L["How the personal resource display under your character looks."])
-
-	local preview -- (below: drawn again as each setting changes)
-	local function Changed()
-		LiveAgain() -- (a row written: asked again, Core.lua's ns.SettingsGate)
-		Apply() -- (the mana bar too)
-		if preview then preview:Refresh() end
+-- The page's own sample (Style/PersonalPage.lua, which is the page itself): the display as the game builds it
+-- (Blizzard_PersonalResourceDisplay.xml), its bars' art and size read from the real ones where they can be.
+local BAR_ART, BAR_BACK = "UI-HUD-CoolDownManager-Bar", "UI-HUD-CoolDownManager-Bar-BG"
+local BAR_W, BAR_H = 200, 15
+local POWER_BLUE, SECOND_BLUE = { 0.1, 0.25, 1 }, { 0, 0, 1 } -- (its power bar's mana, its second mana bar's)
+-- Each class's resource: its art empty, full and in it, how many, from one to the next, how far under the bars.
+local POINTS = {
+	ROGUE = { "uf-roguecp-bg-dis", "uf-roguecp-bg", "uf-roguecp-icon-red", 5, 24, 10 },
+	DRUID = { "UF-DruidCP-BG-Dis", "UF-DruidCP-BG-Active", "UF-DruidCP-Icon", 5, 24, ns.isRetail and 8 or 10 },
+	PALADIN = { runes = { 27, 51.6, 76.5, 99.5, 121.2 }, 0, 0, 0, 5, 0, 14 },
+	MONK = { "uf-chi-bg", "uf-chi-bg-active", "uf-chi-icon", 5, 23, 8 },
+	MAGE = { "UF-Arcane-BG", "UF-Arcane-BG", "UF-Arcane-Icon", 4, 31, 8 },
+	WARLOCK = { "UF-SoulShard-Holder", "UF-SoulShard-Holder", "UF-SoulShard-Icon", 5, 24, 8 },
+	DEATHKNIGHT = { "UF-DKRunes-BGDis", "UF-DKRunes-BGActive", "UF-DKRunes-Blood-SkullActive", 6, 23, 10 },
+	EVOKER = { "UF-Essence-BG", "UF-Essence-BG-Active", "UF-Essence-Icon-Active", 5, 25, 12 },
+}
+-- Whether yours has one now (a mage's and a monk's by spec).
+function ns.PersonalHasPieces()
+	local _, class = UnitClass("player")
+	if not ns.isRetail then return class == "ROGUE" or class == "DRUID" end
+	if class == "MAGE" or class == "MONK" then
+		local get = C_SpecializationInfo and C_SpecializationInfo.GetSpecialization or _G.GetSpecialization
+		return get and get() == (class == "MAGE" and 1 or 3) or false
 	end
-
-	local switch = kit.PageSwitch(content, "prdStyle", L["Enable Page"],
-		L["When on, the bars look the way this page sets them. When off, they use the game's own look."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
-	-- a step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local rows = ns.StyleRows(kit, content, stack, Changed, "prdStyle")
-
-	preview = ns.MakePersonalPreview(content, 480)
-	stack:Add(preview, "label")
-	ns.StylePopout(preview, kit.Tooltip) -- (StylePages.lua)
-	kit.AddControl(preview)
-
-
-	-- The bars' look, on the page itself (the Style pages' template,
-	-- StylePages.lua's rows.Look, inline: one look for both bars): Bar (fill,
-	-- colors, the dark behind ours), Size (each bar's width and height) and
-	-- Border (the game's, a line of ours or none).
-	-- (Mana under the power bar, when it isn't your power: PersonalMana.lua;
-	-- turned on on the UI Manager's Personal Resources page.)
-	local function ManaOn(db) return rows.On(db) and db.prdMana end
-	local function Ours(db) return rows.On(db) and Look().prdBorder ~= "game" end
-	-- (Where a setting comes from: set here, General's, or the theme's.)
-	local function Source(key)
-		local db = ns.GetDB() or {}
-		local value = db[key]
-		if ns.IsGeneralStyle and ns.IsGeneralStyle(value) then return { text = L["General's"] } end
-		if ns.ThemeSetting then
-			local themed = ns.ThemeSetting(key)
-			local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
-			if themed ~= nil and themed == value and theme then
-				return { text = L["Set by theme: %s"]:format(L[theme.name]) }
+	return POINTS[class] ~= nil
+end
+local function ArtSize(atlas, w, h)
+	local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+	local aw, ah = info and info.width, info and info.height
+	if Plain(aw) and Plain(ah) and aw > 4 and ah > 4 and aw <= 42 and ah <= 42 then return aw, ah end
+	return w, h
+end
+-- (A real bar's game fill, if it's its art's name or file, readable.)
+local function GameArt(bar)
+	local saved, art = bar and own[bar]
+	if saved then
+		art = saved.atlas or saved.file
+	else
+		local fill = bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture()
+		art = fill and (fill.GetAtlas and fill:GetAtlas() or fill:GetTexture())
+	end
+	if issecretvalue and issecretvalue(art) then return BAR_ART end
+	return (type(art) == "string" and art ~= "" or type(art) == "number") and art or BAR_ART
+end
+local function GameSize(frame, w, h)
+	local saved = frame and own[frame]
+	local width, height = saved and saved.width, saved and saved.height
+	if frame and not saved then width, height = frame:GetWidth(), frame:GetHeight() end
+	if not (Plain(width) and width >= 80 and width <= 500) then width = w end
+	if not (Plain(height) and height >= 6 and height <= 60) then height = h end
+	return width, height
+end
+-- show (Dress): token, the power shown ("MANA", "ENERGY"...); form, mana, pieces: those there too.
+function ns.MakePersonalSample(parent)
+	local holder = CreateFrame("Frame", nil, parent)
+	holder:SetPoint("TOPLEFT")
+	local function Bar(value)
+		local bar = CreateFrame("StatusBar", nil, holder)
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(value)
+		bar.game = bar:CreateTexture(nil, "BACKGROUND")
+		bar.game:SetPoint("TOPLEFT", -2, 3)
+		bar.game:SetPoint("BOTTOMRIGHT", 6, -7)
+		bar.game:SetAtlas(BAR_BACK)
+		bar.skin = MakeSkin(bar)
+		return bar
+	end
+	holder.health, holder.power, holder.form, holder.mana = Bar(0.72), Bar(0.55), Bar(1), Bar(0.8)
+	local pieces = CreateFrame("Frame", nil, holder)
+	holder.pieces = pieces
+	pieces.points = {}
+	local function MakePoints(class)
+		local info = POINTS[class]
+		pieces.class = class
+		if info.runes then
+			pieces.back = pieces:CreateTexture(nil, "BACKGROUND")
+			pieces.back:SetAtlas("uf-holypower-runeholder")
+		end
+		for i = 1, info[4] do
+			local point = {}
+			if not info.runes then
+				point.ring = pieces:CreateTexture(nil, "BACKGROUND")
+				point.ring:SetAtlas(info[i <= 3 and 2 or 1])
+			end
+			if i <= 3 then
+				point.icon = pieces:CreateTexture(nil, "ARTWORK")
+				point.icon:SetAtlas(info.runes and "uf-holypower-rune" .. i .. "-active" or info[3])
+			end
+			pieces.points[i] = point
+		end
+	end
+	local function PlacePoints(scale)
+		local info = POINTS[pieces.class]
+		if pieces.back then
+			pieces.back:SetPoint("CENTER")
+			pieces.back:SetSize(136.5 * scale, 28.5 * scale)
+		end
+		for i, point in ipairs(pieces.points) do
+			local x = info.runes and info.runes[i] - 75 or (i - (info[4] + 1) / 2) * info[5]
+			if point.ring then
+				local w, h = ArtSize(info[1], 22, 21)
+				point.ring:SetPoint("CENTER", x * scale, 0)
+				point.ring:SetSize(w * scale, h * scale)
+			end
+			if point.icon then
+				local w, h = 18, 19
+				if not info.runes then w, h = ArtSize(info[3], 15, 16) end
+				point.icon:SetPoint("CENTER", x * scale, 0)
+				point.icon:SetSize(w * scale, h * scale)
 			end
 		end
-		if value ~= nil and value ~= ns.DEFAULTS[key] then return { text = L["Set here"], own = true } end
-		return nil
 	end
-	stack:Header(content, L["Look"])
-	rows.Look("", L["Personal resource bars"], {
-		inline = true,
-		tabs = { default = function(key) return ns.DEFAULTS[key] end, source = Source,
-			copyKind = "prdLook", copyName = L["Personal resource bars"] },
-		texture = { "prdTexture", L["The bars' fill, including textures other addons share."], tint = { 0.25, 0.75, 0.3 } },
-		barColor = function(look)
-			look.Choices(L["Health:"], "prdHealthColor", {
-				{ "game", L["The game's"] },
-				{ "class", L["Class"], L["Your class's color."] },
-				{ "custom", L["Custom"], L["A color of your own (below)."] },
-			})
-			look.Chips(L["Health color"], { "prdHealthR", "prdHealthG", "prdHealthB" },
-				L["The health bar's color, for Custom."], function(db) return rows.On(db) and db.prdHealthColor == "custom" end)
-			if ns.PERSONAL_MANA then
-				look.Choices(L["Cine Mana Bar:"], "prdManaColor", {
-					{ "game", L["The game's"] },
-					{ "custom", L["Custom"], L["A color of your own (below)."] },
-				}, ManaOn)
-				look.Chips(L["Mana color"], { "prdManaR", "prdManaG", "prdManaB" },
-					L["The mana bar's color, for Custom."], function(db) return ManaOn(db) and db.prdManaColor == "custom" end)
+	-- Everything as the settings say now. Its width and height.
+	function holder:Dress(show)
+		local look = Look()
+		local root, realHolder, realHealth, realPower = Parts()
+		local gap = ns.PersonalBarGap(look)
+		local space = 0
+		if root and type(root.GetBarPadding) == "function" then
+			local ok, padding = pcall(root.GetBarPadding, root)
+			if ok and Plain(padding) and padding >= 0 and padding <= 20 then space = padding end
+		end
+		local below = gap or space
+		local healthW, healthH = GameSize(realHolder, BAR_W, BAR_H)
+		local powerW, powerH = GameSize(realPower, BAR_W, BAR_H)
+		local formLook = FormLook(look)
+		local hr, hg, hb = HealthColor(look)
+		local mana = FormColor(look)
+		local color = POWER_BLUE
+		if show.token ~= "MANA" then
+			local info = _G.PowerBarColor and _G.PowerBarColor[show.token]
+			color = type(info) == "table" and info.r and { info.r, info.g, info.b } or { 1, 1, 0 }
+		end
+		local healthFade, powerFade = Fades(look)
+		local y, wide = 0, 0
+		local function Place(bar, on, sheet, key, w, h, width, art, c, fade, real, under)
+			bar:SetShown(on and true or false)
+			if not on then return end
+			if not (sheet and ns.SetBarTexture(bar, sheet.prdTexture, bar == self.health)) then
+				bar:SetStatusBarTexture(art)
+				local fill = bar:GetStatusBarTexture()
+				if fill and fill.SetDesaturated then fill:SetDesaturated(false) end
 			end
-			-- (Their gradients: from each bar's color to a darker one of it or
-			-- one of your own, and which way. As Unit Frames'.)
-			local function Grads(key, what)
-				look.Choices(what, key, {
-					{ "off", L["Off"] },
-					{ "shade", L["Darker"], L["It fades to a darker shade of its own color."] },
-					{ "on", L["Your color"], L["It fades to the color below."] },
-				})
-				local stem = key:gsub("Gradient$", "Grad")
-				look.Chips(L["Fades to"], { stem .. "R", stem .. "G", stem .. "B" }, L["The color it fades to."],
-					function(db) return rows.On(db) and db[key] == "on" end)
-			end
-			Grads("prdGradient", L["Health gradient:"])
-			Grads("prdPowerGradient", L["Power gradient:"])
-			look.Choices(L["Gradient way:"], "prdGradDir", {
-				{ "right", L["Left to right"], L["Its color at the left."] },
-				{ "left", L["Right to left"], L["Its color at the right."] },
-				{ "down", L["Top to bottom"], L["Its color at the top: lit from above."] },
-			}, function(db) return rows.On(db) and (db.prdGradient ~= "off" or db.prdPowerGradient ~= "off") end)
-		end,
-		ground = function(look)
-			look.Slider("prdBack", L["Background"], 0, 100, 5, "%d%%", 100,
-				L["How dark it is behind the bars, with a border of ours."], Ours)
-		end,
-		-- Each bar's size, next to the game's. (A width: a percent of the game's,
-		-- or pixels on screen, the round pick before each saying which; px picked
-		-- empty, it's filled with the bar's width now.)
-		size = function(look)
-			local function WidthLine(label, key, which, tip, test)
-				test = test or rows.On
-				local unit = key .. "Unit"
-				local line = look.Boxes()
-				line.nameWidth = 90
-				line:Pick(label, unit, "pct", L["Its width as a percent of the game's."], test)
-				line:Box("", key, 20, 200, 5, "%d", 100, tip, function(db) return test(db) and db[unit] ~= "px" end, "%")
-				line:Pick("", unit, "px", L["Its width in screen pixels, so the same number gives two bars the same width."],
-					test, function()
-						local db = ns.GetDB()
-						if (tonumber(db[key .. "Px"]) or 0) <= 0 then
-							db[key .. "Px"] = ns.PersonalBarPixels(which) or math.floor(PREVIEW_WIDTH + 0.5)
-						end
-					end)
-				line:Box("", key .. "Px", 10, 2000, 5, "%d", 1, tip, function(db) return test(db) and db[unit] == "px" end,
-					"px")
-			end
-			WidthLine(L["Health width"], "prdHealthWidth", "health", L["The health bar's width, growing out from its middle."])
-			WidthLine(L["Power width"], "prdPowerWidth", "power", L["The power bar's width, growing out from its middle."])
-			if ns.PERSONAL_MANA then
-				WidthLine(L["Mana width"], "prdManaWidth", "mana",
-					L["The mana bar's width as a percent of the game's power bar, growing out from its middle."], ManaOn)
-			end
-			look.Slider("prdHealthHeight", L["Health height"], 0, 100, 5, "%d%%", 100,
-				L["The health bar's height compared to the game's."])
-			look.Slider("prdPowerHeight", L["Power height"], 0, 100, 5, "%d%%", 100,
-				L["The power bar's height compared to the game's."])
-			look.Slider("prdPiecesScale", L["Class resource"], 0, 100, 5, "%d%%", 100,
-				L["How big your class resource is compared to the game's size."])
-			if ns.PERSONAL_MANA then
-				look.Slider("prdManaHeight", L["Mana height"], 0, 100, 5, "%d%%", 100,
-					L["The mana bar's height compared to the power bar's."], ManaOn)
-			end
-		end,
-		border = { "prdBorder", L["The bars' border: the game's or one of ours. Custom sets its thickness and color below."], opts = { game = true } },
-	})
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+			h = h * (tonumber((sheet or DEFAULTS)[key]) or 1)
+			w = TargetWidth(sheet, width, real or bar, w)
+			bar:SetSize(w, math.max(1, h))
+			y = y + under
+			bar:ClearAllPoints()
+			bar:SetPoint("TOP", self, "TOP", 0, -y)
+			y, wide = y + h, math.max(wide, w)
+			bar:SetStatusBarColor(c[1], c[2], c[3])
+			ns.UnitStyleSetFade(bar:GetStatusBarTexture(), c[1], c[2], c[3], fade)
+			bar.game:SetShown(not sheet or sheet.prdBorder == "game")
+			if sheet then DressSkin(bar.skin, sheet) else UndressSkin(bar.skin) end
+		end
+		Place(self.health, true, look, "prdHealthHeight", healthW, healthH, "prdHealthWidth", GameArt(realHealth),
+			hr and { hr, hg, hb } or { 0, 0.8, 0 }, healthFade, realHolder, 0)
+		Place(self.power, true, look, "prdPowerHeight", powerW, powerH, "prdPowerWidth", GameArt(realPower),
+			show.token == "MANA" and mana or color, powerFade, realPower, below)
+		Place(self.form, show.form, formLook, "prdFormHeight", powerW, powerH, "prdFormWidth", BAR_ART,
+			formLook and mana or SECOND_BLUE, formLook and powerFade or nil, realPower, formLook and below or space)
+		pieces:SetShown(show.pieces and true or false)
+		if show.pieces then
+			local _, class = UnitClass("player")
+			if not pieces.class then MakePoints((ns.isRetail or ns.PersonalHasPieces()) and POINTS[class] and class or "ROGUE") end
+			local info, scale = POINTS[pieces.class], tonumber(look.prdPiecesScale) or 1
+			y = y + (info[6] + space) * scale
+			pieces:SetSize(math.max(1, (info.runes and 137 or info[4] * info[5]) * scale), math.max(1, 15 * scale))
+			pieces:ClearAllPoints()
+			pieces:SetPoint("TOP", self, "TOP", 0, -y)
+			PlacePoints(scale)
+			y, wide = y + 15 * scale, math.max(wide, pieces:GetWidth())
+		end
+		local manaArt = ns.PersonalManaArt and ns.PersonalManaArt() or BAR_ART
+		Place(self.mana, show.mana, look, "prdManaHeight", powerW, powerH, "prdManaWidth", manaArt,
+			mana or ns.PersonalManaArt and select(2, ns.PersonalManaArt(ns.StyleTexturePath(look.prdTexture) ~= nil)) or SECOND_BLUE, powerFade, realPower, gap or 2)
+		if show.mana and mana and not ns.StyleTexturePath(look.prdTexture) then
+			local fill = self.mana:GetStatusBarTexture()
+			if fill and fill.SetDesaturated then fill:SetDesaturated(true) end
+		end
+		self:SetSize(math.max(1, wide), math.max(1, y))
+		return wide, y
 	end
-	ns.LazyPageBody(canvas, "Personal Style", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Personal Style", L["Personal Resource Style"])
+	return holder
 end
 end) -- (ns.Module "style")

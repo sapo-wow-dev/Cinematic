@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Personal Resources, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Personal Resources Style page on one screen: the health bar, power bar, mana bar and class resource under your character on top, a Look list (theme, bars, border) and a list of bars to change on their own. Every line opens its few settings in the same space, with a back button. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+#what input{width:18px;height:18px;accent-color:var(--green)}
+#what label.gone{opacity:.4}
+.tabs .sw{padding:0}.sum{overflow:hidden}
+#prd{position:absolute;left:50%;top:50%}
+#prd>*{position:absolute;padding:0;transition:opacity .12s}
+#prd [data-p]{cursor:pointer}
+#prd.off [data-p]{cursor:default}
+#prd .dim{opacity:.3}
+#prd:not(.off) button:hover,#prd button.now{outline:1.5px solid #ffffffc0;outline-offset:3px;border-radius:3px}
+#prd i,#prd span{position:absolute;pointer-events:none}
+#prd .fill{left:0;top:0;bottom:0;overflow:hidden}
+#who{right:12px}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Personal Resources, one page</h1><button id="again">Start over</button>
+<div id="what"><label>Game <select id="client"><option value="forever">WoW Forever</option><option value="retail">Retail</option></select></label><label>You play <select id="class"></select></label><label id="manaBox"><input type="checkbox" id="mana" checked> Cine Mana Bar on</label><label>Language <select id="lang"></select></label></div>
+<ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px" data-t>Interface</div><div class="g" style="padding-left:20px" data-t>Combat</div><div style="padding-left:30px" data-t>Unit Frames</div><div class="on" style="padding-left:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" data-t>Personal Resources</div><div style="padding-left:30px" data-t>Party &amp; Raid</div><div style="padding-left:30px" data-t>Action Bars</div><div style="padding-left:20px" data-t>Nameplates</div><div style="padding-left:20px" data-t>Info</div><div style="padding-left:20px" data-t>Addons</div><div style="padding-left:10px" data-t>Camera</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span data-t>Personal Resources</span><i class="sw on"></i></div>
+<div class="tabs"><span data-t>Show</span><span data-t>Show Advanced</span><span class="on"><b style="font-weight:400" data-t>Style</b> <button class="sw on" id="power" role="switch" style="transform:scale(.85)" aria-label="Style"></button></span><em data-t>All styles »</em></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div><div id="say" role="status" hidden></div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img;
+const $=i=>document.getElementById(i),J=JSON.stringify;
+let lang="";
+// a word in the picked language, as the addon has it now (English where it has none)
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+// ---- who you play: health color of the class, your power, its class resource (1 rogue, 2 druid, 3 paladin), whether mana isn't your power
+const POWERS={mana:"#1a40ff",energy:"#ffff00",rage:"#ff0000",insanity:"#6600cc",maelstrom:"#0080ff"};
+const CLASS={druid:["Druid (Cat Form)","#ff7c0a","energy",2,0],paladin:["Paladin","#f48cba","mana",3,0],rogue:["Rogue","#fff468","energy",1,0],mage:["Mage","#3fc7eb","mana",0,0],warrior:["Warrior","#c69b6d","rage",0,0],
+ priest:["Priest (Shadow)","#ffffff","insanity",0,1],shaman:["Shaman (Elemental)","#0070dd","maelstrom",0,1]};
+const PLAYS={forever:["rogue","druid","mage","warrior"],retail:["priest","paladin","shaman","rogue","mage","warrior"]};
+
+// ---- settings: PersonalStyle.lua's prd*, at a new player's start ("" = Style General's, here the game's)
+const GAME={tex:"",grad:"off",g1:"#1a1a1a",pgrad:"off",g2:"#0d0d33",dir:"right",border:"",bs:1,bc:"#000000",back:50,
+ hc:"game",hu:"pct",hw:100,hx:240,hh:100, pu:"pct",pw:100,px:240,ph:100, mc:"game", mu:"pct",mw:100,mx:240,mh:65, au:"pct",aw:100,ax:240,ah:100, cs:100};
+const OWN={health:["hc","hu","hw","hx","hh"],power:["mc","pu","pw","px","ph"],mana:["mc","mu","mw","mx","mh"],alt:["mc","au","aw","ax","ah"],combo:["cs"]};
+const LABEL={bars:"Bars",border:"Border",health:"Health bar",power:"Power bar",mana:"Cine Mana Bar",alt:"Mana bar",combo:"Class resource"};
+const TEX=DATA.tex,BORDERS=[["","Default"],["game","The game's"],["none","None"],["thin","Thin"],["thick","Thick"],["custom","My own"]];
+const nameIn=(list,v)=>T((list.find(e=>e[0]===v)||["",""])[1]);
+let st={},off=false,past=[],stack=["home"],client="forever",cls="rogue",manaOn=true,asMana=false,hot="",try1=null,clicks=0,mark=0,done=[],live=null;
+const view=()=>stack[stack.length-1];
+const V=k=>off?GAME[k]:try1&&try1.k===k?try1.v:st[k]??GAME[k];
+const put=(k,v)=>{delete st[k];if(v!==GAME[k])st[k]=v};
+const isOwn=ks=>!off&&ks.some(k=>st[k]!==undefined);
+
+// ---- drawing: the display at the game's size (200 wide, bars 15 tall, no space between: Edit Mode's Modern layout)
+const mixc=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,"0")).join("");
+const cssUrl=n=>`url(${IMG[n]})`,cutTo=n=>`-webkit-mask:${cssUrl(n)} 0 0/100% 100%;mask:${cssUrl(n)} 0 0/100% 100%;`;
+const metal=n=>client==="forever"?n+"Forever":n; // (measured off a game shot: the builder)
+const usual=t=>t===""||t==="game";
+const lineW=()=>{const b=V("border");return usual(b)?-1:b==="none"?0:b==="custom"?V("bs"):b==="thick"?2:1};
+const WAY={right:"to right",left:"to left",down:"to bottom"};
+const PX=1.2; // screen pixels in one of the game's units (their 1440 tall screen, UI scale 0.64): what Pixels counts in
+const wideOf=(u,p,x)=>V(u)==="px"?V(x)/PX:200*V(p)/100;
+const powerNow=()=>asMana?"mana":CLASS[cls][2];
+const manaShown=()=>client==="retail"&&manaOn&&(view()==="mana"||hot==="mana"||CLASS[cls][4]===1&&!asMana);
+// (a druid out of Cat Form has mana in the power bar and no combo points)
+const inCat=()=>cls==="druid"&&!asMana;
+const comboShown=()=>CLASS[cls][3]>0&&(cls!=="druid"||inCat())||view()==="combo"||hot==="combo";
+// a bar's fill: its color under a gray texture as the game tints one, a gradient over the whole bar
+function fill(kind,c){const t=V("tex"),k=kind==="health"?"grad":"pgrad",g=V(k),own=kind==="mana"&&usual(t)&&V("mc")==="game",n=own?"manaArt":usual(t)?"gameBar":t==="flat"?"":kind!=="health"&&IMG["twin"+t]?"twin"+t:"bar"+t;
+ const to=g==="shade"?"#000000a6":V(kind==="health"?"g1":"g2"),clear=g==="shade"?"#00000000":to+"00";
+ return [`background:${n?cssUrl(n)+" 0 0/100% 100% no-repeat,":""}${own?"#fff":c};background-blend-mode:multiply;${n?cutTo(n):""}`,g==="off"?"":`background:linear-gradient(${WAY[V("dir")]},${clear},${to});${n?cutTo(n):""}`]}
+function bar(kind,x,y,w,h,amt,c,z){const n=lineW(),[a,b]=fill(kind,c),cl=hot&&hot!==kind?"dim":"";
+ const back=n<0?`<i style="left:${-3.6*z}px;top:${-4.8*z}px;width:${(w+8.8)*z}px;height:${(h+13.5)*z}px;background:${cssUrl(metal("gameBack"))} 0 0/100% 100%"></i>`:`<i style="inset:0;background:rgba(0,0,0,${V("back")/100});${n?`box-shadow:0 0 0 ${n}px ${V("border")==="custom"?V("bc"):"#000"}`:""}"></i>`;
+ const lay=s=>s?`<i style="left:0;top:0;width:${w*z}px;height:${h*z}px;${s}"></i>`:"";
+ return `<button class="${cl} ${view()===kind?"now":""}" data-p="${kind}" aria-label="${LABEL[kind]}" style="left:${x*z}px;top:${y*z}px;width:${w*z}px;height:${h*z}px">${back}<span class="fill" style="width:${amt*100}%">${lay(a)}${lay(b)}</span></button>`}
+const hcol=()=>{const c=V("hc");return c==="game"?"#00cc00":c==="class"?CLASS[cls][1]:c};
+const manaCol=()=>V("mc")==="game"?POWERS.mana:V("mc");
+function drawStage(){const s=$("stage"),v=view(),id=document.activeElement?.id,n=lineW(),gap=n<0?0:n===0?1:(2*n+1)/1.5;
+ const hh=15*V("hh")/100,ph=15*V("ph")/100,mh=15*V("mh")/100,hw=wideOf("hu","hw","hx"),pw=wideOf("pu","pw","px"),mw=wideOf("mu","mw","mx"),ah=15*V("ah")/100,aw=wideOf("au","aw","ax"),k=V("cs")/100;
+ const list=[["health",hw,hh],["power",pw,ph]];
+ // (under the class resource when that shows, else under the power bar; spaced 2 at the game's look: PersonalMana.lua)
+ const combo=comboShown(),mana=manaShown(),sort=CLASS[cls][3]||1;let y=hh+gap+ph;const alt=inCat()?y+gap:0,W=Math.max(hw,pw,mana?mw:0,alt?aw:0);if(alt)y=alt+ah;
+ const cy=y+(sort===3?14:10)*k+(n<0?0:gap),bits=[];
+ if(combo)y=cy+15*k;const my=y+(n<0?2:gap);if(mana)y=my+mh;
+ const z=Math.min(1.5,104/y,410/W);
+ bits.push(bar("health",-hw/2,0,hw,hh,.72,hcol(),z),bar("power",-pw/2,hh+gap,pw,ph,.55,powerNow()==="mana"?manaCol():POWERS[powerNow()],z));
+ // (Cat Form on WoW Forever: the game's own mana bar, dressed as the other two: the user, 2026-12-25)
+ if(alt)bits.push(bar("alt",-aw/2,alt,aw,ah,1,V("mc")==="game"?"#0000ff":V("mc"),z));
+ if(combo){let d="";if(sort===3)d=`<i style="left:${-10.3*k*z}px;top:${-4.3*k*z}px;width:${136.5*k*z}px;height:${28.5*k*z}px;background:${cssUrl("holy")} 0 0/100% 100%"></i>`;else for(let i=0;i<5;i++){const on=i<3;d+=`<i style="left:${(i*24-1)*k*z}px;top:${-.5*k*z}px;width:${22*k*z}px;height:${21*k*z}px;background:${cssUrl(metal(sort===2?"druidRing":on?"comboOn":"comboOff"))} 0 0/100% 100%"></i>${on?`<i style="left:${(i*24+2.5)*k*z}px;top:${2*k*z}px;width:${15*k*z}px;height:${16*k*z}px;background:${cssUrl(sort===2?"druidRed":"comboRed")} 0 0/100% 100%"></i>`:""}`}
+  bits.push(`<button class="${hot&&hot!=="combo"?"dim":""} ${v==="combo"?"now":""}" data-p="combo" aria-label="Class resource" style="left:${-58*k*z}px;top:${(cy-2.5*k)*z}px;width:${116*k*z}px;height:${20*k*z}px">${d}</button>`)}
+ if(mana)bits.push(bar("mana",-mw/2,my,mw,mh,.8,V("mc")==="game"?"#008cff":V("mc"),z));
+ const pick=v==="power"&&CLASS[cls][2]!=="mana";
+ s.innerHTML=`<div id="prd" class="${off?"off":""}" style="margin-top:${-y*z/2}px">${bits.join("")}</div>${off?`<span class="corner" style="left:14px">${esc(T("Off"))}: ${esc(T("The game's").toLowerCase())}</span>`:past.length?`<button class="corner" id="undo">${esc(T("Undo"))}</button>`:""}${pick?`<select class="q corner" id="who" aria-label="Power shown">${[["0",CLASS[cls][2]],["1","mana"]].map(([a,p])=>`<option value="${a}" ${(a==="1")===asMana?"selected":""}>${esc(T(p[0].toUpperCase()+p.slice(1)))}</option>`).join("")}</select>`:""}`;
+ if(id&&$(id)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+
+// ---- rows
+const SEG=(k,l,o)=>({t:"seg",k,l,o}),SEL=(k,l,o)=>({t:"sel",k,l,o}),COL=(k,l,lead=[])=>({t:"col",k,l,lead}),SL=(k,l,a,b,s,u)=>({t:"slide",k,l,a,b,s,u});
+const FADE=[["off","Off"],["shade","Darker"],["on","Your color"]];
+const WIDE=(u,p,x)=>[SEG(u,"Width in",[["pct","Percent"],["px","Pixels"]]),V(u)==="px"?SL(x,"Width",10,2000,5," px"):SL(p,"Width",20,200,5," %")];
+const PAGES={
+ bars:()=>[SEL("tex","Texture",TEX),SEG("grad","Health gradient",FADE),...(V("grad")==="on"?[COL("g1","Health fades to")]:[]),SEG("pgrad","Power gradient",FADE),...(V("pgrad")==="on"?[COL("g2","Power fades to")]:[]),
+  ...(V("grad")+V("pgrad")!=="offoff"?[SEG("dir","Direction",[["right","Left to right"],["left","Right to left"],["down","Top to bottom"]])]:[])],
+ border:()=>[SEL("border","Border",BORDERS),...(V("border")==="custom"?[SL("bs","Size",1,10,1," px"),COL("bc","Color")]:[]),...(lineW()>=0?[SL("back","Background",0,100,5," %")]:[])],
+ health:()=>[COL("hc","Color",["game","class"]),SL("hh","Height",20,200,5," %"),...WIDE("hu","hw","hx")],
+ power:()=>[COL("mc","Mana color",["game"]),SL("ph","Height",20,200,5," %"),...WIDE("pu","pw","px")],
+ mana:()=>[COL("mc","Mana color",["game"]),SL("mh","Height",20,200,5," %"),...WIDE("mu","mw","mx")],
+ alt:()=>[COL("mc","Mana color",["game"]),SL("ah","Height",20,200,5," %"),...WIDE("au","aw","ax")],
+ combo:()=>[SL("cs","Size",20,200,5," %")]};
+const PAL=["#c41f1f","#e67e22","#ffb400","#e8d44d","#46b04a","#2fb3a5","#3b7dd8","#8e5bd0","#d264a8","#9a9aa2","#ffffff"];
+const dotOf=c=>`<i style="background:${c}"></i>`;
+const SUM={bars:()=>esc(nameIn(TEX,V("tex")))+(V("grad")+V("pgrad")!=="offoff"?", "+esc(T("Gradient").toLowerCase()):""),border:()=>esc(nameIn(BORDERS,V("border"))),
+ health:()=>V("hc")==="game"?"":dotOf(hcol()),power:()=>V("mc")==="game"?"":dotOf(V("mc")),mana:()=>V("mc")==="game"?"":dotOf(V("mc")),alt:()=>V("mc")==="game"?"":dotOf(V("mc")),combo:()=>V("cs")===100?"":V("cs")+" %"};
+const ownDot=(ks,l)=>isOwn(ks)?`<button class="own" data-clear="${ks.join()}" title="Changed. Click for the usual." aria-label="${esc(l)}: back to the usual"></button>`:"";
+function rowHtml(R,i){const id=`c${i}`,dot=OWN[view()]?ownDot([R.k],R.l):"",L=esc(T(R.l)),v=V(R.k);let c="";
+ if(R.t==="slide")c=`<input type="range" id="${id}" aria-label="${L}" min="${R.a}" max="${R.b}" step="${R.s}" value="${v}"><output>${v}${R.u}</output>`;
+ if(R.t==="seg")c=`<div class="seg">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-n="${n}" class="${a===v?"on":""}" aria-pressed="${a===v}">${esc(T(b))}</button>`).join("")}</div>`;
+ if(R.t==="sel")c=`<select class="q" id="${id}" aria-label="${L}">${R.o.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${esc(T(b))}</option>`).join("")}</select>`;
+ if(R.t==="col"){const all=[...R.lead,...PAL],other=!all.includes(v),tip={game:"Default",class:"Class"};
+  const look=a=>a==="game"?(R.k==="mc"?view()==="mana"?"#008cff":view()==="alt"?"#0000ff":POWERS.mana:"#00cc00"):a==="class"?"conic-gradient(#0070dd 25%,#c69b6d 0 50%,#f48cba 0 75%,#3fc7eb 0)":a;
+  c=`<div class="dots">${all.map((a,n)=>`<button id="${id}-${n}" data-c="${a}" class="${a===v?"on":""}" ${tip[a]?`data-t="${esc(T(tip[a]))}"`:""} aria-label="${L}: ${tip[a]?esc(T(tip[a])):"color "+(n-R.lead.length+1)}" aria-pressed="${a===v}"><i style="background:${look(a)}"></i></button>`).join("")}<label class="${other?"on":""}">${other?`<i style="background:${v}"></i>`:"+"}<input type="color" id="${id}-x" value="${other?v:"#ffffff"}" aria-label="${L}: another color"></label></div>`}
+ return `<div class="r">${dot}<span class="nm">${L}</span><div class="c">${c}</div></div>`}
+const step=fn=>{try1=null;const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+const trying=(el,k,v)=>{const was=asMana;el.onmouseenter=()=>{try1={k,v};if(k==="mc"&&view()==="power")asMana=true;drawStage()};el.onmouseleave=()=>{try1=null;if(k==="mc")asMana=was;drawStage()}};
+function wire(host,list){[...host.children].forEach((el,i)=>{const R=list[i],set=v=>step(()=>{put(R.k,v);if(R.k==="mc"&&view()==="power")asMana=true}),s=el.querySelector("[type=range]");
+ if(s){s.oninput=()=>{live=live||J(st);put(R.k,+s.value);s.nextElementSibling.textContent=s.value+R.u;drawStage()};s.onchange=()=>{if(live&&live!==J(st))past.push(live);live=null;draw();check()}}
+ const q=el.querySelector("select");if(q)q.onchange=()=>set(q.value);
+ el.querySelectorAll(".seg button").forEach(b=>{const v=R.o[+b.dataset.n][0];b.onclick=()=>{try1=null;
+   // (Pixels, never set: the width it has now)
+   if(v==="px"&&V(R.k)!=="px"){const m={hu:["hw","hx"],pu:["pw","px"],mu:["mw","mx"],au:["aw","ax"]}[R.k];return step(()=>{put(R.k,v);if(st[m[1]]===undefined)put(m[1],Math.round(200*V(m[0])/100*PX))})}set(v)};if(!["hu","pu","mu","au"].includes(R.k))trying(b,R.k,v)});
+ el.querySelectorAll("[data-c]").forEach(b=>{b.onclick=()=>set(b.dataset.c);trying(b,R.k,b.dataset.c)});
+ const x=el.querySelector("[type=color]");if(x)x.onchange=()=>set(x.value)})}
+
+// ---- under the stage
+const line1=(to,l,sum,dot="",go="&gt;")=>`<div class="ln" data-ln="${to}">${dot}<button class="nm" id="g-${to}">${esc(T(l))}</button><span class="sum">${sum}</span><i class="go">${go}</i></div>`;
+function drawUnder(){const v=view(),u=$("under");
+ if(v==="home")u.innerHTML=`<div class="box two"><div><h2>${esc(T("Look"))}</h2>${line1("theme","Theme",esc(T("The game's")),"","»")}${["bars","border"].map(p=>line1(p,LABEL[p],SUM[p]())).join("")}</div><div><h2>${esc(T("Change it for"))}</h2>${["health","power",...(client==="retail"?["mana"]:cls==="druid"?["alt"]:[]),"combo"].map(p=>p==="mana"&&!manaOn?line1("show",LABEL[p],esc(T("Off")),"","»"):line1(p,LABEL[p],SUM[p](),ownDot(OWN[p],LABEL[p]))).join("")}</div></div>`;
+ else{const list=PAGES[v]();u.innerHTML=`<div class="head"><button id="back">${esc(T(LABEL[v]))}</button></div><div class="box" id="rows">${list.map(rowHtml).join("")}</div>`;wire($("rows"),list)}
+ u.querySelectorAll(".box").forEach(b=>{b.classList.toggle("gone",off);b.inert=off});
+ u.querySelectorAll(".ln").forEach(el=>{if(!OWN[el.dataset.ln])return;el.onmouseenter=()=>{hot=el.dataset.ln;drawStage()};el.onmouseleave=()=>{hot="";drawStage()}})}
+// a long word in its row: a size smaller until it fits
+const squeeze=()=>$("under").querySelectorAll(".ln .nm").forEach(e=>{const row=e.closest(".ln"),sum=row.querySelector(".sum"),wide=()=>e.scrollWidth>e.clientWidth+1||sum.scrollWidth>sum.clientWidth+1;for(let n=16;n>10&&wide();)e.style.fontSize=--n+"px"});
+function draw(){const id=document.activeElement?.id;drawStage();drawUnder();squeeze();$("power").className="sw "+(off?"":"on");$("power").setAttribute("aria-checked",!off);if(id&&$(id))$(id).focus({preventScroll:true})}
+let sayT;const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{$("say").hidden=true},2200)};
+const rest=()=>{hot="";try1=null;asMana=false};
+function open(to){if(to==="theme")return say("Opens Style > General > Themes");if(to==="show")return say("Opens Personal Resources > Show Advanced");rest();if(view()!=="home")stack.pop();stack.push(to);draw()}
+function back(){rest();stack=["home"];draw()}
+$("power").onclick=()=>{off=!off;draw()};
+$("under").onclick=e=>{const t=e.target;if(t.closest("#back"))return back();const c=t.closest("[data-clear]");if(c)return step(()=>c.dataset.clear.split(",").forEach(k=>delete st[k]));const l=t.closest("[data-ln]");if(l)open(l.dataset.ln)};
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){st=JSON.parse(past.pop());try1=null;return draw()}if(t.closest("#who")||off)return;const p=t.closest("[data-p]");if(!p){if(view()!=="home")back();return}if(p.dataset.p!==view())open(p.dataset.p)};
+$("stage").onchange=e=>{if(e.target.id==="who"){asMana=e.target.value==="1";draw()}};
+$("stage").onmouseover=e=>{const p=e.target.closest("[data-p]");document.querySelectorAll("#under .ln .nm").forEach(n=>n.style.color=p&&!off&&n.parentElement.dataset.ln===p.dataset.p?"var(--gold)":"")};
+$("stage").onmouseleave=()=>document.querySelectorAll("#under .nm").forEach(n=>n.style.color="");
+addEventListener("keydown",e=>{if(e.key==="Escape"&&view()!=="home")back()});
+
+// ---- over the window: what the mock can show
+const LANGS={"":"English",deDE:"Deutsch",esES:"Español",frFR:"Français",itIT:"Italiano",ptBR:"Português",ruRU:"Русский",koKR:"한국어",zhCN:"简体中文",zhTW:"繁體中文"};
+$("lang").innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+const still=[...document.querySelectorAll("[data-t]")].map(e=>[e,e.textContent]);
+$("lang").onchange=()=>{lang=$("lang").value;for(const[e,t]of still)e.textContent=T(t);draw()};
+function setup(){client=$("client").value;const l=PLAYS[client];if(!l.includes(cls))cls=l[0];$("class").innerHTML=l.map(c=>`<option value="${c}" ${c===cls?"selected":""}>${CLASS[c][0]}</option>`).join("");
+ const r=client==="retail";$("mana").disabled=!r;$("manaBox").className=r?"":"gone";if(view()==="mana"&&!(r&&manaOn)||view()==="alt"&&cls!=="druid")stack=["home"];rest();draw()}
+$("client").onchange=()=>{cls=$("client").value==="retail"?"priest":"rogue";setup()};
+$("class").onchange=()=>{cls=$("class").value;setup()};$("mana").onchange=()=>{manaOn=$("mana").checked;setup()};
+const TASKS=[["Health bar in your class's color",()=>st.hc==="class"],["A thin border on every bar",()=>st.border==="thin"],["A slimmer power bar",()=>st.ph<100],["Bigger combo points",()=>st.cs>100]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st={};off=false;past=[];done=[];clicks=mark=0;stack=["home"];setup();check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();
+document.fonts.load("16px MarcellusHere").catch(()=>0).then(draw);
+}
+</script>
+</body>
+</html>

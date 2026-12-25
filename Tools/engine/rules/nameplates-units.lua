@@ -705,6 +705,18 @@ return {
     proof = "/cine debug plates (personal resource bars line); /cine debug prdkill run 1 (Dev/PrdKillTest.lua, level 12 warlock, Elwynn: plate none through a fight and a kill, bars held at 1 with ignore parent alpha while the health row faded)",
     source = "memory: forever-prd-frame",
   },
+  {
+    id = "forever.prd.second-mana-bar",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "PersonalResourceDisplayFrame", "AlternatePowerBar", "UpdateAdditionalBarAnchors", "SetStatusBarTexture", "SetStatusBarColor" },
+    when = "a druid in Cat Form, out of a fight",
+    rule = "A druid's second mana bar in a form is PersonalResourceDisplayFrame.AlternatePowerBar, 15 high, not protected. Its height, fill texture, color and place can be set out of a fight. The game hangs it anew (UpdateAdditionalBarAnchors) and colors it again (SetStatusBarColor) itself; a hook after each keeps ours. In a fight: not tested.",
+    status = "tested",
+    tested = "2026-12-25",
+    proof = "/cine debug personalstylepage form, run qeff8 (Dev/PersonalStylePageTest.lua, level 43 druid, Gadgetzan: 10 pass, IsProtected false, errors and blocked +0)",
+    source = "Tools/tests/personalstylepage.md",
+  },
 
   -- Unit reads ---------------------------------------------------------------------------------------------------
   {

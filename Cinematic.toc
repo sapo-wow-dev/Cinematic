@@ -291,6 +291,7 @@ Style\Studio\Frames\RangeLooks.lua
 Style\Studio\Frames\Nameplates.lua
 Plates\PlateQuickPage.lua
 Style\RowKit.lua
+Style\PersonalPage.lua
 Style\TooltipPage.lua
 Plates\PlatePage.lua
 Plates\PlatePageMore.lua

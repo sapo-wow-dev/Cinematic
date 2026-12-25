@@ -268,6 +268,13 @@ local function Make()
 	return bar
 end
 
+-- The fill it has at the game's look and its color with it (ours: with a texture of ours, as ns.ColorPersonalMana), for the
+-- page's sample (PersonalStyle.lua).
+function ns.PersonalManaArt(ours)
+	local fill, gameColored = GameFill()
+	return fill, gameColored and not ours and { 1, 1, 1 } or { MANA_BLUE[1], MANA_BLUE[2], MANA_BLUE[3] }
+end
+
 -- Its color, after the Style page has dressed it: Custom's, else mana's
 -- blue over a plain fill (ours or the game's), or none over the game's mana
 -- atlas (already blue).

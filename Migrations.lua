@@ -9409,6 +9409,49 @@ STEPS[#STEPS + 1] = function()
 	ns.db.farNamesTwoThirdsV1 = true
 end
 
+-- Personal Resources' Style dresses a WoW Forever druid's second mana bar too since 2026-12-26 (prdFormMana). With the
+-- page on already it stays the game's, as they had it, till they change something on the page (Style/PersonalPage.lua).
+-- The live settings, saved profiles, reset points, backups and older shared codes. Off: nothing written, there's no
+-- look of theirs to keep. Tools/offline/prdformmatrix.lua. Cost: once ever, a base per saved profile and reset point.
+function ns.PersonalFormForImport(store, base)
+	if type(store) ~= "table" or store.prdFormMana ~= nil then return end
+	local on = store.prdStyle
+	if on == nil and base then on = base.prdStyle end
+	if on == nil then on = ns.DEFAULTS.prdStyle end
+	if on then store.prdFormMana = false end
+end
+function ns.PersonalFormForOld(db)
+	local Convert = ns.PersonalFormForImport
+	local function Base(name)
+		local ok, base = pcall(ns.RawProfileBase, name)
+		return ok and type(base) == "table" and base or nil
+	end
+	Convert(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, Base(name))
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Convert(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.personalFormV1 then return end
+	if not ns.newInstall then
+		-- (Style left out: its defaults aren't there to go by till it's back.)
+		if not ns.ModuleLoaded("style") then return end
+		ns.PersonalFormForOld(ns.db)
+	end
+	ns.db.personalFormV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

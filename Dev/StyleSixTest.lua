@@ -4,13 +4,13 @@
 -- log) and logs what it found.
 --
 -- A kit test (Dev/TestKit.lua), into CinematicDB.styleSixLog. Steps:
---   1-7  each Style page opened (hands off): Unit Frames and Raid Frames
---        with their Default row's Look panel opened by its button; Personal
---        Resources, Tooltips, Chat Bubbles, Action Bars and Combat Text with
+--   1-6  each Style page opened (hands off): Unit Frames and Raid Frames
+--        with their Default row's Look panel opened by its button;
+--        Tooltips, Chat Bubbles, Action Bars and Combat Text with
 --        their panel on the page. Logged: the page shown, the panels
 --        showing, their size and tabs (PASS: opened, a panel showing);
---   8    you close the settings window (the game won't let addons close it);
---   9-10 plate themes Emberforge (Chisel shape) and Silver Screen (Bevel),
+--   7    you close the settings window (the game won't let addons close it);
+--   8-9  plate themes Emberforge (Chisel shape) and Silver Screen (Bevel),
 --        CineMode off (the kit's) so plates show their bars: logged, each
 --        plate's fill masks (ours or the game's), its ground, texture (PASS:
 --        a plate shaped; SKIP: no plates near).
@@ -159,8 +159,6 @@ ns.TestKit.Define({
 			handsOff = true, run = RunPage, page = "Unit Style", rowPage = true },
 		{ key = "raid", title = "Raid Frame Style opened, its Default row's Look panel beside it", seconds = WAIT + 4,
 			handsOff = true, run = RunPage, page = "Raid Style", rowPage = true },
-		{ key = "prd", title = "Personal Resource Style opened, its Look tabs on the page", seconds = WAIT + 4,
-			handsOff = true, run = RunPage, page = "Personal Style" },
 		{ key = "tooltip", title = "Tooltip Style opened, its Look tabs on the page", seconds = WAIT + 4,
 			handsOff = true, run = RunPage, page = "Tooltip Style" },
 		{ key = "bubble", title = "Chat Bubble Style opened, its Look tabs on the page", seconds = WAIT + 4,

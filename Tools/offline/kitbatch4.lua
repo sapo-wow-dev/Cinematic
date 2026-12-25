@@ -130,8 +130,8 @@ Stops("dueltarget 2", "duelTarget", "asked: Target a player with a duel border")
 
 -- release6's plate steps: no plates here, a skip each; the theme put back.
 local theme = ns.db.plateTheme
-log = Run("release6 9 10", 20, "styleSix")
-Done("release6 9 10", log, "0 pass, 0 fail, 2 skip")
+log = Run("release6 forge reel", 20, "styleSix")
+Done("release6 forge reel", log, "0 pass, 0 fail, 2 skip")
 Check("release6: plate theme put back", ns.db.plateTheme == theme, tostring(ns.db.plateTheme))
 
 -- screenfx shots from the last effect: one screenshot, DONE.

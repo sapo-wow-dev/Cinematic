@@ -255,8 +255,9 @@ function ns.ExportProfile(name, longForm)
 		-- And Teleport Vision has the tele camera, ns.TeleportPageFromScene.)
 		-- (20261226: names start on the Game theme: one from before left following the main theme out,
 		-- ns.NameThemeMainForImport. And the flight's progress line is up the whole way, ns.FlightLineEdgesOldForImport.
-		-- And four more service NPC kinds are ticked, ns.ServiceKindsOldForImport.)
-		defaultsSince = 20261226,
+		-- And four more service NPC kinds are ticked, ns.ServiceKindsOldForImport.
+		-- 20261229: Personal Resources' Style dresses a druid's second mana bar: ns.PersonalFormForImport.)
+		defaultsSince = 20261229,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -419,6 +420,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Names' Flight masters, Innkeepers, Bankers and Stable masters, ticked since 20261226: one from before left them out as off.)
 	if (tonumber(data.defaultsSince) or 0) < 20261226 and ns.ServiceKindsOldForImport then
 		ns.ServiceKindsOldForImport(data.settings)
+	end
+	-- (And a druid's second mana bar, the game's before 20261229.)
+	if (tonumber(data.defaultsSince) or 0) < 20261229 and ns.PersonalFormForImport then
+		ns.PersonalFormForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then
