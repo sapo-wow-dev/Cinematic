@@ -186,7 +186,8 @@ end
 -- The bottom bars' left end and top (nil: there are none). A bar faded out
 -- still counts, so the card doesn't move as they come and go.
 local function Bars()
-	local low = UIParent:GetHeight() * 0.2
+	local _, floor_, _, height = ns.ScreenRect()
+	local low = floor_ + height * 0.2
 	local left_, top
 	local function Take(region)
 		if not (region and region.IsShown and region:IsShown()) then return end
@@ -217,7 +218,7 @@ end
 local function Measure()
 	local high = 0
 	if ns.LetterboxHeight and ns.LetterboxLook then
-		local _, bottom = ns.LetterboxHeight(ns.LetterboxLook(), UIParent:GetWidth(), UIParent:GetHeight())
+		local _, bottom = ns.LetterboxHeight(ns.LetterboxLook(), ns.CoverSize())
 		high = Number(bottom) or 0
 	end
 	if high < 1 then return 0, SIZE end
@@ -227,16 +228,16 @@ end
 
 -- The card's bottom right from the screen's bottom left, and which rule said so.
 local function Spot()
-	local width = UIParent:GetWidth()
 	local saved = ns.db and ns.db.gainsSpot
-	if saved then return saved.x * width, saved.y * UIParent:GetHeight(), "yours" end
+	if saved then return saved.x * UIParent:GetWidth(), saved.y * UIParent:GetHeight(), "yours" end
+	local from, floor_, width = ns.ScreenRect() -- (the screen the game is on: Effects.lua)
 	local high, size = Measure()
-	local low = high >= 1 and math.max(0, high / 2 - (size + 6) / 2) or 8
-	if GamepadUI() then return width - 8, low, "gamepad" end
+	local low = floor_ + (high >= 1 and math.max(0, high / 2 - (size + 6) / 2) or 8)
+	if GamepadUI() then return from + width - 8, low, "gamepad" end
 	local edge, top = Bars()
-	if not edge then return width * 0.3, low, "nobars" end
-	if edge - GAP >= AREA then return edge - GAP, low, "left" end
-	return math.min(edge + AREA, width - 8), top + 6, "above"
+	if not edge then return from + width * 0.3, low, "nobars" end
+	if edge - GAP - from >= AREA then return edge - GAP, low, "left" end
+	return math.min(edge + AREA, from + width - 8), top + 6, "above"
 end
 
 local function Overlaps(region, l, r, b, t)
@@ -400,6 +401,8 @@ local function Show()
 		frame:SetAlpha(1)
 	end
 	local room = Spot() - 8 -- (from the card's spot to the screen's left edge)
+	local screenLeft = ns.ScreenRect()
+	if room > screenLeft then room = room - screenLeft end -- (dragged to a monitor on its left: the window's edge)
 	local word, parts = Pieces(done)
 	local lanes, from, i = {}, 0, done.from or 1
 	while i <= #parts and #up + #lanes < LANES do

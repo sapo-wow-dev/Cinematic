@@ -1099,7 +1099,8 @@ local function PlainGuid(unit)
 end
 
 local function CursorShare()
-	return GetCursorPosition() / UIParent:GetEffectiveScale() / UIParent:GetWidth()
+	local from, _, width = ns.ScreenRect() -- (of the screen the game is on: Effects.lua)
+	return (GetCursorPosition() / UIParent:GetEffectiveScale() - from) / width
 end
 
 -- The mouse's pass over the unit it's on: how far left and right across the

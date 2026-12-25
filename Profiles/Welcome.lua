@@ -704,7 +704,7 @@ local function UpdateNotice()
 	if not notice then
 		notice = CreateFrame("Frame", nil, nil, BackdropTemplateMixin and "BackdropTemplate")
 		notice:SetFrameStrata("FULLSCREEN_DIALOG")
-		notice:SetPoint("TOP", UIParent, "TOP", 0, -60)
+		notice:SetPoint("TOP", ns.ScreenFrame(), "TOP", 0, -60)
 		Flat(notice, BG, GOLD)
 		notice.title = Text(notice, "GameFontNormal", "", WHITE)
 		notice.title:SetPoint("TOPLEFT", 14, -10)

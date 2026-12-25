@@ -1020,8 +1020,13 @@ local function Place()
 			return
 		end
 	end
-	card:SetPoint("BOTTOM", UIParent, "BOTTOM", math.floor((tonumber(ns.EmoteOpt("emoteVisionX")) or 0) / scale + 0.5),
-		math.floor((tonumber(ns.EmoteOpt("emoteVisionY")) or 260) / scale + 0.5))
+	local x, y = tonumber(ns.EmoteOpt("emoteVisionX")) or 0, tonumber(ns.EmoteOpt("emoteVisionY")) or 260
+	-- (Never moved: by the screen the game is on, Effects.lua. Dragged: from the whole window's, as it was saved.)
+	if x == ns.DEFAULTS.emoteVisionX and y == ns.DEFAULTS.emoteVisionY then
+		local _, bottom = ns.ScreenRect()
+		x, y = x + ns.ScreenShift(), y + bottom
+	end
+	card:SetPoint("BOTTOM", UIParent, "BOTTOM", math.floor(x / scale + 0.5), math.floor(y / scale + 0.5))
 end
 
 -- A rounded box in the addon's own round panel art (Style's ns.RoundBox: a fill and a thin

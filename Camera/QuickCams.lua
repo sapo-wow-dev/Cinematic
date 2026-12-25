@@ -786,7 +786,7 @@ local function Open()
 	end
 	face:ClearAllPoints()
 	if OnPad() then -- (no cursor to open round)
-		face:SetPoint("CENTER", UIParent, "CENTER")
+		face:SetPoint("CENTER", ns.ScreenFrame(), "CENTER")
 	else
 		local x, y = GetCursorPosition()
 		local scale = UIParent:GetEffectiveScale()

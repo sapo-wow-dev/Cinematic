@@ -22,6 +22,14 @@
 -- stands aside while spanned (Atmosphere/Letterbox.lua, PlaceWorld). No
 -- setting for either: the bars on the other monitor were never wanted.
 --
+-- What else sits on the screen by itself (the flight line, subtitles, the time of
+-- day, Range Vision's mark, Quest Talk...) goes by that area too (Effects.lua's
+-- ns.ScreenFrame, ns.ScreenRect, ns.ScreenShift; 2026-12-25). At the window's
+-- top it was over a game screen set lower: every 2 s Offhand puts a shown frame
+-- of one point whose top is above that screen in its middle
+-- (Core/SeamRedirect.lua), and one we place again flashed (B105). A spot you
+-- dragged something to stays a spot of the whole window, so none moves.
+--
 -- Its other 30 frames are windows, menus and helpers, left alone (listed with
 -- why in Tools/offline/addon-frames/Offhand.txt).
 local _, ns = ...
@@ -36,7 +44,7 @@ table.insert(ns.ADDON_NOTES, {
 ns.WhenAddonLoads("Offhand", function()
 	local owner = {}
 	-- (frame: the Mainhand screen's, only while spanned; width, height: its
-	-- size in UIParent's units.)
+	-- size, and left, bottom: its corner from the window's, UIParent's units.)
 	local area = {}
 
 	local function Number(value)
@@ -52,14 +60,15 @@ ns.WhenAddonLoads("Offhand", function()
 		end
 		if frame and width and height and width >= 1 and height >= 1 then
 			area.frame, area.width, area.height = frame, width, height
+			area.left, area.bottom = Number(rect.left) or 0, Number(rect.bottom) or 0
 		else
-			area.frame, area.width, area.height = nil, nil, nil
+			area.frame, area.width, area.height, area.left, area.bottom = nil, nil, nil, nil, nil
 		end
 	end
 
 	-- (Where the game is: nothing with the span off.)
 	function ns.GameScreen()
-		return area.frame, area.width, area.height
+		return area.frame, area.width, area.height, area.left, area.bottom
 	end
 
 	local function Changed(rect)

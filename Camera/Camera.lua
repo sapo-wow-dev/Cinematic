@@ -3399,7 +3399,7 @@ do
 				if popup then
 					self:SetPoint("TOP", popup, "BOTTOM", 0, -4)
 				else
-					self:SetPoint("TOP", UIParent, "TOP", 0, -260)
+					self:SetPoint("TOP", ns.ScreenFrame(), "TOP", 0, -260)
 				end
 			end
 			if self:IsShown() then return false end

@@ -102,7 +102,7 @@ function ns.ShowSubtitle(event, author, words)
 	end
 	if not holder then
 		holder = CreateFrame("Frame", nil, UIParent)
-		holder:SetAllPoints(UIParent)
+		ns.CoverWorld(holder) -- (the screen the game is on: Effects.lua)
 		holder:SetFrameStrata("MEDIUM")
 		holder:EnableMouse(false)
 		if ns.AddOverlay then
@@ -111,7 +111,7 @@ function ns.ShowSubtitle(event, author, words)
 	end
 	current = current % 2 + 1
 	local slot = Slot(current)
-	local width = UIParent:GetWidth() * WIDTH
+	local width = ns.CoverSize() * WIDTH
 	slot.frame:SetWidth(width)
 	slot.text:SetWidth(width)
 	slot.text:SetText(words)

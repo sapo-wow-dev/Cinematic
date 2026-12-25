@@ -1127,11 +1127,14 @@ local function Place()
 	local db = ns.GetDB()
 	local x = db and tonumber(db.rangeHintX) or DEFAULTS.rangeHintX
 	local y = db and tonumber(db.rangeHintY) or DEFAULTS.rangeHintY
-	local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-	if placedAt[1] == x and placedAt[2] == y and placedAt[3] == w and placedAt[4] == h then return end
-	placedAt[1], placedAt[2], placedAt[3], placedAt[4] = x, y, w, h
+	-- (Never moved: by the screen the game is on, Effects.lua. Dragged: a share of the whole window, as it was saved.)
+	local l, b, w, h = 0, 0, UIParent:GetWidth(), UIParent:GetHeight()
+	if x == DEFAULTS.rangeHintX and y == DEFAULTS.rangeHintY then l, b, w, h = ns.ScreenRect() end
+	if placedAt[1] == x and placedAt[2] == y and placedAt[3] == w and placedAt[4] == h and placedAt[5] == l
+		and placedAt[6] == b then return end
+	placedAt[1], placedAt[2], placedAt[3], placedAt[4], placedAt[5], placedAt[6] = x, y, w, h, l, b
 	frame:ClearAllPoints()
-	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * w, y * h)
+	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", l + x * w, b + y * h)
 end
 
 -- ---------------------------------------------------------------------------

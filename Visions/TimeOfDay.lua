@@ -134,21 +134,24 @@ local function PlaceTimeTitle()
 	timeTitle.recap:SetTextColor(RECAP_COLOR[1], RECAP_COLOR[2], RECAP_COLOR[3]) -- (a new font can reset it)
 	-- Centred on the screen, a little below the lowest line (converted to this
 	-- text's own scale).
-	local y = lowest * lowestScale / timeTitle.text:GetEffectiveScale() - 12
-	if timeTitle.y ~= y then
-		timeTitle.y = y
+	local own = timeTitle.text:GetEffectiveScale()
+	local y = lowest * lowestScale / own - 12
+	local x = (ns.ScreenShift()) * UIParent:GetEffectiveScale() / own -- (the game's screen's middle: Effects.lua)
+	local moved = timeTitle.x ~= x
+	if timeTitle.y ~= y or moved then
+		timeTitle.x, timeTitle.y = x, y
 		timeTitle.text:ClearAllPoints()
-		timeTitle.text:SetPoint("TOP", UIParent, "BOTTOM", 0, y)
+		timeTitle.text:SetPoint("TOP", UIParent, "BOTTOM", x, y)
 	end
 	-- The Last time line under the title, or in its place.
 	local underTitle = (timeTitle.text:GetText() or "") ~= ""
-	if timeTitle.recapUnder ~= underTitle or not underTitle and timeTitle.recapY ~= y then
+	if timeTitle.recapUnder ~= underTitle or not underTitle and (timeTitle.recapY ~= y or moved) then
 		timeTitle.recapUnder, timeTitle.recapY = underTitle, y
 		timeTitle.recap:ClearAllPoints()
 		if underTitle then
 			timeTitle.recap:SetPoint("TOP", timeTitle.text, "BOTTOM", 0, -RECAP_GAP)
 		else
-			timeTitle.recap:SetPoint("TOP", UIParent, "BOTTOM", 0, y)
+			timeTitle.recap:SetPoint("TOP", UIParent, "BOTTOM", x, y)
 		end
 	end
 end

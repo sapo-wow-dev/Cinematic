@@ -115,18 +115,20 @@ local function Hovered()
 end
 
 -- Its place: the middle of the top or bottom bar (cardDepartureLinePlace)
--- while the letterbox is up, else just inside that edge of the screen.
+-- while the letterbox is up, else just inside that edge of the screen. (The
+-- screen the game is on, with Offhand's two monitors: ns.ScreenFrame.)
 local function Place()
-	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+	local width, height = ns.CoverSize()
+	local screen = ns.ScreenFrame()
 	local top = ns.db.cardDepartureLinePlace == "top"
 	local side = ns.letterbox and ns.letterbox:IsShown() and ns.letterbox[top and "top" or "bottom"]
 	local bar = side and side:GetHeight()
 	local y = (bar and bar >= 8) and bar / 2 or height * LOW
 	line:ClearAllPoints()
 	if top then
-		line:SetPoint("TOPLEFT", UIParent, "TOPLEFT", width * SIDE, -(y - THICK / 2))
+		line:SetPoint("TOPLEFT", screen, "TOPLEFT", width * SIDE, -(y - THICK / 2))
 	else
-		line:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", width * SIDE, y - THICK / 2)
+		line:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", width * SIDE, y - THICK / 2)
 	end
 	line:SetWidth(width * (1 - 2 * SIDE))
 end

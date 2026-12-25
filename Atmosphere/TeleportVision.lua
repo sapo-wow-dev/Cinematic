@@ -192,7 +192,7 @@ local timer
 local function Timer(text)
 	if not timer then
 		local holder = CreateFrame("Frame", nil, UIParent)
-		holder:SetAllPoints(UIParent)
+		ns.CoverWorld(holder)
 		holder:SetFrameStrata("TOOLTIP")
 		holder:EnableMouse(false)
 		ns.AddOverlay(holder)
@@ -501,7 +501,7 @@ function ns.TeleportColorReel(arg)
 	end
 	if not reelLabel then
 		local holder = CreateFrame("Frame", nil, UIParent)
-		holder:SetAllPoints(UIParent)
+		ns.CoverWorld(holder)
 		holder:SetFrameStrata("HIGH")
 		holder:EnableMouse(false)
 		ns.AddOverlay(holder)

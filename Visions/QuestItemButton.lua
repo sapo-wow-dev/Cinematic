@@ -532,7 +532,8 @@ local function Place()
 		if stackX then
 			x, y = stackX, stackTop + STACK_RISE
 		else
-			x, y = UIParent:GetWidth() / 2, 250
+			local from, floor_, wide = ns.ScreenRect() -- (the screen the game is on: Effects.lua)
+			x, y = from + wide / 2, floor_ + 250
 		end
 	end
 	local spot = ("%.0f %.0f"):format(x, y)

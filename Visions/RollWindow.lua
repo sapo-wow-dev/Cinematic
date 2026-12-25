@@ -1771,7 +1771,8 @@ local function Place()
 	end
 	window.placedX = nil
 	window:ClearAllPoints()
-	window:SetPoint("LEFT", UIParent, "CENTER", 240, 80)
+	local across, up = ns.ScreenShift() -- (the screen the game is on: Effects.lua)
+	window:SetPoint("LEFT", UIParent, "CENTER", 240 + across, 80 + up)
 end
 
 -- The top panel's dock button (DockButton): docked (Down, Right, Left) ->

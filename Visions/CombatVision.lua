@@ -1603,12 +1603,14 @@ end)
 do
 	local mover
 	local function Snap()
-		local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+		-- (Shares of the screen the game is on, as the cards draw them: Effects.lua.)
+		local from, floor_, width, height = ns.ScreenRect()
 		local db = ns.GetDB()
 		mover:SetSize(width * 0.28, 70)
 		mover:ClearAllPoints()
-		mover:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (tonumber(db.cardThirdX) or DEFAULTS.cardThirdX) * width,
-			(tonumber(db.cardThirdY) or DEFAULTS.cardThirdY) * height)
+		mover:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT",
+			from + (tonumber(db.cardThirdX) or DEFAULTS.cardThirdX) * width,
+			floor_ + (tonumber(db.cardThirdY) or DEFAULTS.cardThirdY) * height)
 	end
 	local function Mover()
 		if mover then return mover end
@@ -1627,12 +1629,12 @@ do
 			self:StopMovingOrSizing()
 			if self.SetUserPlaced then self:SetUserPlaced(false) end
 			local left, bottom = self:GetLeft(), self:GetBottom()
-			local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+			local from, floor_, width, height = ns.ScreenRect()
 			if type(left) == "number" and type(bottom) == "number" and width > 0 and height > 0 then
 				local scale = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
 				local db = ns.GetDB()
-				db.cardThirdX = math.floor(left * scale / width * 1000 + 0.5) / 1000
-				db.cardThirdY = math.floor(bottom * scale / height * 1000 + 0.5) / 1000
+				db.cardThirdX = math.floor((left * scale - from) / width * 1000 + 0.5) / 1000
+				db.cardThirdY = math.floor((bottom * scale - floor_) / height * 1000 + 0.5) / 1000
 			end
 			Snap()
 			self.draggedAt = GetTime() -- (the button-up ending a drag isn't a click)

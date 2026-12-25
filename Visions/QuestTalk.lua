@@ -352,7 +352,8 @@ local function Home()
 	if home then
 		return home.left, home.top
 	end
-	return 16, UIParent:GetHeight() - 116
+	local from, floor_, _, height = ns.ScreenRect() -- (the screen the game is on: Effects.lua)
+	return from + 16, floor_ + height - 116
 end
 
 local function SavePoints(frame)
@@ -846,9 +847,12 @@ function Place()
 		KeepClear()
 		return
 	end
-	local x, bottom = OPPOSITE_X, NO_NPC_Y
+	-- (x, from here: a share of the screen the game is on, Effects.lua. A dragged
+	-- spot is one of the whole window: the same with no span.)
+	local from, floor_, wide, tall = ns.ScreenRect()
+	local x, up = OPPOSITE_X, floor_ + NO_NPC_Y * tall
 	if dragged then
-		x, bottom = spot.x, spot.bottom
+		x, up = (spot.x * width - from) / wide, spot.bottom * height
 	end
 	-- Opposite clicked: the other half of the screen from the NPC (NpcSide)
 	-- is the clearer one. On their half, it opens at the mirror of its spot on
@@ -856,10 +860,10 @@ function Place()
 	-- the middle, it stays where you put it.)
 	local opposite = Opposite()
 	local side = opposite and NpcSide()
-	if side and (x > 0.5) == (side == "right") then
+	if side and (x > 0.5) == (side == "right") and x >= 0 and x <= 1 then -- (dragged to the other monitor: stays)
 		x = 1 - x
 	end
-	bubble:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x * width / scale, bottom * height / scale)
+	bubble:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", (from + x * wide) / scale, up / scale)
 	bubble.side = mode == "opposite" and (x > 0.5 and "right" or "left") or nil
 	KeepClear()
 end
@@ -1673,6 +1677,7 @@ end
 
 local function PlacePanel()
 	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+	local from, floor_, wide, tall = ns.ScreenRect() -- (the screen the game is on: Effects.lua)
 	local spot = ns.db.questTalkSpot
 	local toUI = ToUI()
 	panel:ClearAllPoints()
@@ -1703,7 +1708,7 @@ local function PlacePanel()
 	elseif panel.following and pcall(panel.SetPoint, panel, "TOPLEFT", bubble, "TOPRIGHT", FOLLOW_GAP, 0) then
 		local ok, right = pcall(panel.GetRight, panel)
 		right = ok and Plain(right)
-		if right and right * toUI > width then
+		if right and right * toUI > from + wide then
 			panel:ClearAllPoints()
 			panel:SetPoint("TOPRIGHT", bubble, "TOPLEFT", -FOLLOW_GAP, 0)
 		end
@@ -1714,7 +1719,8 @@ local function PlacePanel()
 		panel:SetPoint("TOP", UIParent, "BOTTOMLEFT", spot.x * width / toUI, spot.top * height / toUI)
 	else
 		-- (Its top edge up the screen, till it's dragged: db.questTalkListY, a share of its height.)
-		panel:SetPoint("TOP", UIParent, "BOTTOM", 0, height * (tonumber(ns.db.questTalkListY) or 0.46) / toUI)
+		panel:SetPoint("TOP", UIParent, "BOTTOM", (ns.ScreenShift()) / toUI,
+			(floor_ + tall * (tonumber(ns.db.questTalkListY) or 0.46)) / toUI)
 		KeepClear()
 	end
 end
@@ -1776,7 +1782,9 @@ do
 		if type(spot) == "table" and type(spot.x) == "number" and type(spot.top) == "number" then
 			box:SetPoint("TOP", UIParent, "BOTTOMLEFT", spot.x * width / toUI, spot.top * height / toUI)
 		else
-			box:SetPoint("TOP", UIParent, "BOTTOM", 0, height * (tonumber(ns.db.questTalkListY) or 0.46) / toUI)
+			local _, floor_, _, tall = ns.ScreenRect()
+			box:SetPoint("TOP", UIParent, "BOTTOM", (ns.ScreenShift()) / toUI,
+				(floor_ + tall * (tonumber(ns.db.questTalkListY) or 0.46)) / toUI)
 		end
 	end
 	-- (The list up now, off a head: put where the box says too.)

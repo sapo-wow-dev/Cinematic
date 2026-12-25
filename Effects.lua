@@ -7919,6 +7919,28 @@ do
 		return UIParent:GetWidth(), UIParent:GetHeight()
 	end
 
+	-- For what isn't a cover but has a place of its own on the screen (a line, a
+	-- mark, a card). The frame to hang it on:
+	function ns.ScreenFrame()
+		return ns.GameScreen and (ns.GameScreen()) or UIParent
+	end
+	-- ...its left, bottom, width and height in UIParent's units, for a frame
+	-- that has to stay anchored to UIParent (one that's protected, or holds
+	-- something that is, would lock Offhand's own frame in a fight):
+	function ns.ScreenRect()
+		if ns.GameScreen then
+			local screen, width, height, left, bottom = ns.GameScreen()
+			if screen then return left or 0, bottom or 0, width, height end
+		end
+		return 0, 0, UIParent:GetWidth(), UIParent:GetHeight()
+	end
+	-- ...and how far its middle is from the window's (0, 0 with no span).
+	function ns.ScreenShift()
+		if not (ns.GameScreen and ns.GameScreen()) then return 0, 0 end
+		local left, bottom, width, height = ns.ScreenRect()
+		return left + width / 2 - UIParent:GetWidth() / 2, bottom + height / 2 - UIParent:GetHeight() / 2
+	end
+
 	-- Its height over its width (the tiles that stay square).
 	function ns.CoverRatio()
 		local width, height = ns.CoverSize()
@@ -7958,6 +7980,7 @@ do
 			ns.FitWorldCover(frame)
 		end
 		if ns.RefitCards then ns.RefitCards() end -- (Visions/Cards.lua's slot frames)
+		if ns.RefitSelfText then ns.RefitSelfText() end -- (Style/SelfTextStyle.lua's screen board)
 	end
 
 	-- (No locals here: Effects.lua's main chunk is at Lua's 200 cap.)

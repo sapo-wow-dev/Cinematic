@@ -941,7 +941,7 @@ do
 	local function Make()
 		if holder or not ns.CreateVignette then return holder ~= nil end
 		holder = CreateFrame("Frame", nil, UIParent)
-		holder:SetAllPoints(UIParent)
+		ns.CoverWorld(holder)
 		holder:SetFrameStrata("FULLSCREEN_DIALOG")
 		ns.AddOverlay(holder) -- (shown with the UI hidden too)
 		pieces = ns.CreateVignette(holder)

@@ -411,7 +411,10 @@ local function MakePadPopup()
 	f:SetToplevel(true)
 	f:SetClampedToScreen(true)
 	f:SetWidth(420)
-	f:SetPoint("TOP", UIParent, "TOP", 0, -135)
+	-- (The screen the game is on, Effects.lua; to UIParent, as a secure button on it would lock another addon's frame.)
+	local from, floor_, width, height = ns.ScreenRect()
+	f:SetPoint("TOP", UIParent, "TOP", from + width / 2 - UIParent:GetWidth() / 2,
+		floor_ + height - UIParent:GetHeight() - 135)
 	f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
 		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
 		insets = { left = 3, right = 3, top = 3, bottom = 3 } })

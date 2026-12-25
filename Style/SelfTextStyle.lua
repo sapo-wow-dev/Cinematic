@@ -743,7 +743,7 @@ local function Update(board, elapsed)
 				gameBase = 0
 				if not board.preview then
 					local sy = GameScales()
-					local okH, height = pcall(UIParent.GetHeight, UIParent)
+					local okH, _, height = pcall(ns.CoverSize)
 					height = okH and type(height) == "number" and not Secret(height) and height or 768
 					gameBase = GAME.start * sy - height / 2
 				end
@@ -820,6 +820,8 @@ screen = NewBoard(layer, UIParent, 1, function()
 	return 0
 end)
 ns.SetOnUpdate(layer, function(_, elapsed) Update(screen, elapsed) end)
+-- (Its middle is the game's screen's, with Offhand's two monitors: told as that changes, Effects.lua's ns.RefitWorldCovers.)
+function ns.RefitSelfText() screen.anchor = ns.ScreenFrame() end
 
 -- The mirror's board: its own frame, at the game's CombatText's strata and
 -- level (MEDIUM 1, qf469), so it sits among the other frames where the game's

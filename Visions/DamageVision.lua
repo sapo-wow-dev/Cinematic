@@ -684,8 +684,14 @@ end
 -- A frame's point x right and y up from the middle of the screen. (Offsets
 -- go by the frame's own scale: divided by it, they stay put as it grows.)
 local function SpotPoint(target, x, y, scale, point)
+	x, y = tonumber(x) or 0, tonumber(y) or 0
+	-- (Never moved: by the screen the game is on, Effects.lua. Dragged: from the whole window's middle, as it was saved.)
+	if x == DEFAULTS.damageVisionX and y == DEFAULTS.damageVisionY then
+		local across, up = ns.ScreenShift()
+		x, y = x + across, y + up
+	end
 	target:ClearAllPoints()
-	target:SetPoint(point, UIParent, "CENTER", (tonumber(x) or 0) / scale, (tonumber(y) or 0) / scale)
+	target:SetPoint(point, UIParent, "CENTER", x / scale, y / scale)
 end
 
 -- Over the middle of the meter's window (Sits: Over the damage meter), else

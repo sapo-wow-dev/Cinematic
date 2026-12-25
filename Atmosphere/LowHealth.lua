@@ -2012,7 +2012,7 @@ do
 	local function Label()
 		if label then return label end
 		local holder = CreateFrame("Frame", nil, UIParent)
-		holder:SetAllPoints(UIParent)
+		ns.CoverWorld(holder)
 		holder:SetFrameStrata("HIGH")
 		holder:EnableMouse(false)
 		ns.AddOverlay(holder) -- (shown with the UI hidden too)

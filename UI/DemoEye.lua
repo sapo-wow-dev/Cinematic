@@ -92,7 +92,7 @@ local function UpdateNotice()
 	if not notice then
 		notice = CreateFrame("Frame", nil, nil, BackdropTemplateMixin and "BackdropTemplate")
 		notice:SetFrameStrata("FULLSCREEN_DIALOG")
-		notice:SetPoint("TOP", UIParent, "TOP", 0, -60)
+		notice:SetPoint("TOP", ns.ScreenFrame(), "TOP", 0, -60)
 		if notice.SetBackdrop then
 			notice:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
 			notice:SetBackdropColor(0.07, 0.07, 0.08, 0.95)
