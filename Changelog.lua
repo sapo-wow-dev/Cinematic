@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-24", page = "Teleport Vision", title = "Teleport Vision's new page",
+		text = "One page for the whole moment: the portal, the screen's edges, the camera and what hides while you cast, " ..
+			"with a live picture on top. The portal now shows on every Hearthstone and teleport, with the camera off too." },
 	{ date = "2026-12-24", page = "Advanced Frames", title = "One Addons page",
 		text = "Every addon you have, on one page: what Cinematic fades, conflicts to settle and links. " ..
 			"Scan an addon we don't support yet to find its frames and add them." },
