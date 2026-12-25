@@ -521,8 +521,10 @@ local function HandleSlash(msg)
 		if ns.CraftVisionRecordState().on then
 			ns.CraftVisionRecord(false)
 			ns.Print("crafts demo off")
+		elseif not ns.isDev and not ns.Setting("craftVision") then -- (a player's own setting stays as it is)
+			ns.Print("Craft Vision is off")
 		else
-			ns.db.craftVision = true
+			if ns.isDev then ns.db.craftVision = true end
 			ns.Print(("crafts show armed: %d professions, one per craft (again to stop)"):format(ns.CraftVisionRecord(true)))
 		end
 	elseif cmd == "debug" and arg == "fishing" and ns.FishingReelDebug then

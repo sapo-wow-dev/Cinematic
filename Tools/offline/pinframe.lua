@@ -470,6 +470,13 @@ do
 	Click(first, "LeftButton")
 	Click(first, "Button4")
 	Check("Button 4 is the click", ns.db.pinClick == "BUTTON4" and ns.db.pinClickSlot == 1)
+	-- (B152: a key typed in the click's slot in a fight is refused, and the click it would replace stays)
+	local lockWas = InCombatLockdown
+	InCombatLockdown = function() return true end
+	Click(first, "LeftButton")
+	Key(first, "F12")
+	InCombatLockdown = lockWas
+	Check("a key in the click's slot in a fight: refused, the click stays", ns.db.pinClick == "BUTTON4", tostring(ns.db.pinClick))
 	-- another row is untouched: a mouse button there is still a binding
 	Click(plain, "LeftButton")
 	Click(plain, "MiddleButton")

@@ -26823,6 +26823,8 @@ end
 -- one in the click's slot lets the click go, the other slot keeps its key.
 local function Bind(button, key)
 	if not button.pinClickSlot or not ns.db or not ns.SetPinClick then return BindKey(button, key) end
+	-- (A key in a fight: BindKey only says it can't, so the click it would replace stays.)
+	if key and InCombatLockdown() and not ns.ParsePinClick(key) then return BindKey(button, key) end
 	local action = button.action
 	if key and ns.ParsePinClick(key) then
 		StopListening()
