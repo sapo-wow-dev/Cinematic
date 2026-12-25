@@ -168,7 +168,14 @@ local GREY = { 0.56, 0.56, 0.58 }
 -- (Tools/follow-turns-apple-mock.html): a title, one picture of where the view is, then a rounded
 -- card for each group: Show in, Glide back. Small grey captions, no paragraph text.
 function ns.BuildFollowTurnsTab(host, kit)
-	local LOOK = ns.LOOK_C
+	-- (Load Style off: neither its colors nor its rounded box is there. The same colors, a flat box.)
+	local LOOK = ns.LOOK_C or { RAISED = { 0.11, 0.11, 0.12 }, EDGE = { 0.24, 0.24, 0.26, 0.8 } }
+	local function RoundBox(frame, fill, edge, corner)
+		if ns.RoundBox then return ns.RoundBox(frame, fill, edge, corner) end
+		local flat = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+		flat:SetAllPoints()
+		flat:SetColorTexture(fill[1], fill[2], fill[3], 1)
+	end
 	local CARD_W, INSET = 470, 14
 	local top = CreateFrame("Frame", nil, host)
 	top:SetSize(1, 1)
@@ -203,7 +210,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 		card:SetPoint("TOPLEFT", first, "TOPLEFT", 0, 0)
 		card:SetPoint("BOTTOMLEFT", last, "BOTTOMLEFT", 0, 0)
 		card:SetWidth(CARD_W)
-		ns.RoundBox(card, LOOK.RAISED, LOOK.EDGE, 10)
+		RoundBox(card, LOOK.RAISED, LOOK.EDGE, 10)
 		return card
 	end
 
@@ -253,7 +260,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local warnBox = CreateFrame("Frame", nil, warnSlot)
 	warnBox:SetPoint("TOPLEFT", warnSlot, "TOPLEFT", 8, -6)
 	warnBox:SetWidth(CARD_W - 16)
-	ns.RoundBox(warnBox, { 0.17, 0.09, 0.075 }, { 0.48, 0.2, 0.15, 0.9 }, 8)
+	RoundBox(warnBox, { 0.17, 0.09, 0.075 }, { 0.48, 0.2, 0.15, 0.9 }, 8)
 	local warnText = kit.Label(warnBox, "GameFontHighlightSmall", L["Follow while moving can't work. Set Camera Following Style to Never adjust camera in the game's options, or turn off Respect Blizzard setting."])
 	warnText:SetTextColor(1, 0.71, 0.64)
 	warnText:SetPoint("TOPLEFT", warnBox, "TOPLEFT", 10, -8)
@@ -282,7 +289,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	kit.AddControl(warnSlot)
 	stack:Add(warnSlot, "label")
 	local respect = SwitchRow("followMoveRespect", L["Respect Blizzard setting"],
-		L["Keeps your Camera Following Style as it is. Off lets CineMode set it to Never adjust camera."],
+		L["Keeps your Camera Following Style as it is. Off lets Cinematic change it while Follow while moving is on."],
 		function() return ns.YourFollowStyle() == "0" end)
 	local topEnd = stack:Add(Spacer(), "label")
 	local topCard = Card(warnSlot, topEnd)
@@ -291,7 +298,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	-- to you by a line, and where behind you is (a grey dot). Its word at the top left says who has it.
 	local hero = CreateFrame("Frame", nil, host)
 	hero:SetSize(CARD_W, 150)
-	ns.RoundBox(hero, LOOK.RAISED, LOOK.EDGE, 10)
+	RoundBox(hero, LOOK.RAISED, LOOK.EDGE, 10)
 	local R, CY = 52, 0
 	local function Part(w, h, r, g, b, a, tex)
 		local t = hero:CreateTexture(nil, "ARTWORK")
@@ -369,7 +376,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	showCard:SetPoint("TOPLEFT", showHeader, "BOTTOMLEFT", -6, -4)
 	showCard:SetPoint("BOTTOMLEFT", showRow, "BOTTOMLEFT", -6, -8)
 	showCard:SetWidth(CARD_W + 6)
-	ns.RoundBox(showCard, LOOK.RAISED, LOOK.EDGE, 10)
+	RoundBox(showCard, LOOK.RAISED, LOOK.EDGE, 10)
 
 	-- Glide back: a card of Wait, Speed and the two switches, inset a step from its edge.
 	Caption(L["Glide back"])

@@ -200,7 +200,8 @@ Check(mlt.tip and mlt.tip.searchTip and mlt.tip:GetScript("OnEnter") and true or
 	"Mouse Look's header has the tip, no paragraph under it")
 -- (Short tab names, one row, 2026-12-17, the user: "Shoulder. Sway. Mouse. Wheel."; each tip starts with the full name.)
 local want = { "Shoulder", "Follow HUD", "Cameras", "Calibrate" }
-local controlWant = { "Turning", "Sway", "Mouse", "Wheel" }
+-- (Follow, 2026-12-24: Camera/FollowTurns.lua's tab.)
+local controlWant = { "Turning", "Sway", "Mouse", "Wheel", "Follow" }
 for i, name in ipairs(want) do
 	local tab = page.tabs and page.tabs[i]
 	Check(tab and tab.label:GetText() == name, "Shoulder tab " .. i .. " reads " .. name .. " ("
@@ -226,8 +227,8 @@ local function Rows(of, names)
 	return last
 end
 Check(Rows(page, want) == 1, "the Shoulder Cam page's four tabs on one row")
-Check(Rows(cpage, controlWant) == 1, "the Controls page's four tabs on one row")
-Check(Rows(cpage, { "Turning", "Head Sway", "Mouse Look", "Wheel Zoom" }) >= 1, "the long names laid out")
+Check(Rows(cpage, controlWant) == 1, "the Controls page's five tabs on one row")
+Check(Rows(cpage, { "Turning", "Head Sway", "Mouse Look", "Wheel Zoom", "Follow Turns" }) >= 1, "the long names laid out")
 Rows(cpage, controlWant)
 Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
 Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))

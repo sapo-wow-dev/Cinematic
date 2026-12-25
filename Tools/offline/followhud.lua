@@ -36,6 +36,7 @@ ns.SwitchProfileLayout = function() end -- (no Edit Mode here)
 local db = ns.db
 Check("the once-only update ran at login", db.followHudPicksV1 == true)
 db.profileChosen, db.offUntilPicked, db.shoulderCam = true, nil, true
+db.cameraModes = true -- (Camera Modes off, as in the stand-in, a click on the greyed tab goes to its switch instead: 56fa8936)
 
 -- Every profile setting as it is, the slide's own left out.
 local function Snapshot()

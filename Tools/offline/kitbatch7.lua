@@ -153,6 +153,9 @@ do
 		self = tostring(value)
 		wow.Fire("CVAR_UPDATE", name, self)
 	end
+	-- (Camera Modes off, as in the stand-in, a click on the greyed tab goes to its switch instead: 56fa8936)
+	local modesWas = ns.db.cameraModes
+	ns.db.cameraModes = true
 	Run("followtest page off")
 	Advance(5)
 	Check("followtest in a fight: waits, nothing judged", Running() and Has(Log("followTest"), "verdict") == nil,
@@ -165,6 +168,7 @@ do
 		and self == "1",
 		Has(Log("followTest"), "verdict FAIL") or Has(Log("followTest"), "SKIP") or done)
 	if Running() then Run("followtest") Advance(1) end
+	ns.db.cameraModes = modesWas
 	-- followtest's tab step: the Follow HUD tab right-clicked on and off; good, or the
 	-- frames left where they were after either (both must fail).
 	do
