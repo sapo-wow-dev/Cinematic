@@ -24,6 +24,25 @@ local WELL, PICKED, NO_EDGE = { 0.06, 0.06, 0.07 }, { 0.29, 0.24, 0.07 }, { 0, 0
 local WELL_EDGE = { 0.29, 0.29, 0.31, 1 }
 ns.CARD_WIDTH = WIDTH
 
+-- Look C's colors and its rounded box (Style/StyleThemes.lua), or with Style left out the same colors in a plain
+-- box: its one texture is made at the first call.
+function ns.CardColors()
+	return ns.LOOK_C or { GROUND = { 0.07, 0.07, 0.08 }, RAISED = { 0.11, 0.11, 0.12 }, EDGE = { 0.24, 0.24, 0.26, 0.8 },
+		HOVER = { 0.14, 0.14, 0.15 }, HOVER_EDGE = { 0.36, 0.36, 0.38, 0.9 },
+		PICK = { 0.24, 0.2, 0.06 }, PICK_EDGE = { 1, 0.82, 0, 0.55 },
+		GOLD = { 1, 0.82, 0 }, SOFT = { 0.78, 0.78, 0.78 }, DIM = { 0.5, 0.5, 0.52 } }
+end
+function ns.CardBox(frame, fill, edge, corner)
+	if ns.RoundBox then return ns.RoundBox(frame, fill, edge, corner) end
+	local flat = frame.cardFlat
+	if not flat then
+		flat = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+		flat:SetAllPoints()
+		frame.cardFlat = flat
+	end
+	flat:SetColorTexture(fill[1], fill[2], fill[3], fill[4] or 1)
+end
+
 local function Text(parent, font, words, point, x)
 	local text = parent:CreateFontString(nil, "OVERLAY", font)
 	text:SetPoint(point, parent, point, x or 0, 0)
@@ -50,7 +69,7 @@ local function Hair(row, x)
 end
 
 function ns.CardPage(kit, canvas, content, spec)
-	local LC = ns.LOOK_C
+	local LC = ns.CardColors()
 	local P = { controls = {}, cards = {} }
 	local layingOut, tall = false, nil
 	local function DB() return ns.GetDB() end
@@ -141,10 +160,10 @@ function ns.CardPage(kit, canvas, content, spec)
 		bar:SetHeight(24)
 		bar:SetPoint("LEFT", row, "LEFT", at or AT, 0)
 		bar:SetFrameLevel(how.level or row:GetFrameLevel() + 2) -- (before its buttons, which go over it)
-		ns.RoundBox(bar, WELL, WELL_EDGE, 7)
+		ns.CardBox(bar, WELL, WELL_EDGE, 7)
 		local on = CreateFrame("Frame", nil, bar)
 		on:SetFrameLevel(bar:GetFrameLevel() + 1)
-		ns.RoundBox(on, PICKED, NO_EDGE, 6)
+		ns.CardBox(on, PICKED, NO_EDGE, 6)
 		local function Now()
 			if how.get then return how.get() end
 			return DB()[how.key]
@@ -393,7 +412,7 @@ function ns.CardPage(kit, canvas, content, spec)
 	function P.Card(how)
 		local frame = CreateFrame("Frame", nil, content)
 		frame:SetSize(WIDTH, ROW_H)
-		if not (how and how.bare) then ns.RoundBox(frame, LC.RAISED, LC.EDGE, 10) end
+		if not (how and how.bare) then ns.CardBox(frame, LC.RAISED, LC.EDGE, 10) end
 		local card = List(frame)
 		card.frame = frame
 		card.when, card.gap = how and how.when, how and how.gap or 0
@@ -469,7 +488,7 @@ function ns.CardPage(kit, canvas, content, spec)
 	function P.Picture(how)
 		local picture = CreateFrame("Frame", nil, canvas)
 		picture:SetSize(WIDTH, how.height)
-		ns.RoundBox(picture, { 0.047, 0.05, 0.06 }, { 1, 1, 1, 0.07 }, 14)
+		ns.CardBox(picture, { 0.047, 0.05, 0.06 }, { 1, 1, 1, 0.07 }, 14)
 		if picture.SetClipsChildren then picture:SetClipsChildren(true) end
 		local fx = CreateFrame("Frame", nil, picture)
 		fx:SetAllPoints()
