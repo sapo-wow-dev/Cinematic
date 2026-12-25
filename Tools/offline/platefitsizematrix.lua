@@ -6,7 +6,7 @@
 -- The fit makes room for a plate bigger than the usual 237.5 x 85 by the game plate's own size; that
 -- size is set as the copy takes the game's settings (PlateCopy.lua's ApplyOptions: built, or taken
 -- again after a change it missed while its page was closed, Flush skipping hidden previews).
--- Dimensions: the page (Quick, Auras, Layout, Cast Bars, Nameplate Style's preview; drawer = a Smart
+-- Dimensions: the page (style: Nameplates > Style; look: the grid's preview; drawer = a Smart
 -- row's drawer, the same direct fit on a one-list holder, Options.lua's FitPlate), the copy (built at
 -- the usual size and the page closed before the change; new: not built yet; shown: the page open,
 -- the change taken by PlateCopy.lua's Flush), the Size (same, or Huge: 304 x 109).
@@ -17,8 +17,7 @@
 
 local client = arg and arg[1] or "forever"
 
-local PAGES = { quick = "Nameplate Quick", auras = "Nameplate Auras", layout = "Nameplate Layout",
-	cast = "Cast Bar Style", look = "Nameplate Style" }
+local PAGES = { style = "Nameplate Style", look = "Nameplate Marks" }
 
 local function Cell(c)
 	local parts = dofile("Tools/offline/gameplate_parts.lua")(function() end)
@@ -63,15 +62,9 @@ local function Cell(c)
 	else
 		local ok, err = pcall(ns.MakeLazyPages, "platefitsize test", { { canvas = ns.SettingsPageCanvas(PAGES[c.page]) } })
 		if not ok then return "error: " .. tostring(err) end
-		if c.page == "quick" then
-			holder = ns.plateQuickPage and ns.plateQuickPage.holder
-			Draw = function() ns.plateQuickPage.Redraw() end
-		elseif c.page == "auras" then
-			holder = ns.plateAurasPage and ns.plateAurasPage.holder
-			Draw = function() ns.plateAurasPage.Redraw() end
-		elseif c.page == "layout" then
-			holder = ns.plateLayoutPage and ns.plateLayoutPage.holder
-			Draw = function() ns.plateLayoutPage.Redraw() end
+		if c.page == "style" then
+			holder = ns.platePage and ns.platePage.holder
+			Draw = function() ns.platePage.DrawStage() end
 		else
 			holder = made[1]
 			Draw = function() local outer = holder:GetParent() outer:Show() outer:Refresh() end
@@ -111,7 +104,7 @@ local function Cell(c)
 	end
 	watching = nil
 	local outer = holder:GetParent()
-	local stage = (c.page == "look" or c.page == "cast") and outer and rawget(outer, "fixedHeight")
+	local stage = c.page == "look" and outer and rawget(outer, "fixedHeight")
 	return ("read=%s scale=%s fit=%s stage=%s"):format(tostring(reads[1] or "none"),
 		holder.gameScale and ("%.2f"):format(holder.gameScale) or "none",
 		holder.fitHeight and ("%.0f"):format(holder.fitHeight) or "none", stage and ("%.0f"):format(stage) or "-")
@@ -122,7 +115,7 @@ Matrix.Run({
 	name = client == "retail" and "plate-fit-size-retail" or "plate-fit-size",
 	fixed = { client = client },
 	dims = {
-		{ "page", { "quick", "auras", "layout", "cast", "look", "drawer" } },
+		{ "page", { "style", "look", "drawer" } },
 		{ "copy", { "built", "new", "shown" } },
 		{ "size", { "same", "huge" } },
 	},
@@ -134,8 +127,9 @@ Matrix.Run({
 		-- the 0.60 floor too. Pins updated at the checkup of 2026-12-11, OK'd by the user.)
 		{ "", "read=237.5 scale=0.60 fit=274 stage=-" },
 		{ "size=huge", "read=304 scale=0.60 fit=274 stage=-" },
-		{ "page=cast", "read=237.5 scale=0.60 fit=274 stage=274" },
-		{ "page=cast size=huge", "read=304 scale=0.60 fit=274 stage=274" },
+		-- (The one page's stage: 180 tall and its frame, the plate as big as it takes.)
+		{ "page=style", "read=237.5 scale=1.66 fit=184 stage=-" },
+		{ "page=style size=huge", "read=304 scale=1.31 fit=184 stage=-" },
 		{ "page=look", "read=237.5 scale=0.60 fit=274 stage=274" },
 		{ "page=look size=huge", "read=304 scale=0.60 fit=274 stage=274" },
 		-- (A drawer: its first fit measures the plate, the copy built first.)
@@ -143,9 +137,7 @@ Matrix.Run({
 		{ "page=drawer size=huge", "read=304 scale=0.63 fit=150 stage=-" },
 		-- (Retail: no game plate, the drawn plates.)
 		{ "client=retail", "no game plate" },
-		-- (No Layout page there, and Cast Bars and Nameplate Style make no game-plate previewer.)
-		{ "client=retail page=layout", "no preview" },
-		{ "client=retail page=cast", "no preview" },
+		-- (The grid's makes no game-plate previewer there.)
 		{ "client=retail page=look", "no preview" },
 	},
 })

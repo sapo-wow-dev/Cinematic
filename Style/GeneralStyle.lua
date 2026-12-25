@@ -515,7 +515,7 @@ local GALLERY = {
 		{ "Player Cast Style", "HUD:units" },
 		{ "Personal Style", "HUD:prd" }, { "Raid Style", "HUD:party" }, { "Action Style", "HUD:bars" },
 		{ "Cooldown Manager Style", "HUD:cdm" }, { "Combat Text Style" }, { "Self Text Style", "Combat Text Style" },
-		{ "Nameplate Style", "Nameplates" }, { "Cast Bar Style", "Nameplates", "Nameplate Cast Bars" },
+		{ "Nameplate Style", "Nameplates" },
 		{ "Name Style", "Nameplate Names" },
 		{ "Bubble Style", "HUD:chat" }, { "Tooltip Style", "Mouseover groups" }, { "Minimap Style", "HUD:minimap" },
 	} },

@@ -8,7 +8,7 @@
 -- ran ns.PickFramesIcon with panel nil (Options.lua:9401 then), PickPlatesIcon
 -- called a local never set. (The gamepad UI's slowdown itself: lazyPages.OffNav,
 -- 69e122db. This is the safety net for any page the game stops.)
--- Dimensions: the page (HUD, Nameplates, Nameplate Style: each with icons or
+-- Dimensions: the page (HUD, Nameplates, Smart's grid: each with icons or
 -- tabs that read the body's locals), how it's made (opened: at once, from its
 -- OnShow; ahead: a few ms a frame, then opened), whether the build is stopped
 -- partway (ns.PageBuildStep, at the start of each widget maker, raising on its
@@ -87,7 +87,7 @@ Matrix.Run({
 	name = "lazypage-fail",
 	fixed = { client = client },
 	dims = {
-		{ "page", { "HUD", "Nameplates", "Nameplate Style" } },
+		{ "page", { "HUD", "Nameplates", "Nameplate Marks" } },
 		{ "made", { "opened", "ahead" } },
 		{ "stop", { "none", "partway" } },
 		{ "other", { "none", "during" } },

@@ -260,6 +260,7 @@ end
 -- its "Use default settings" is unticked, else Default's; each through the
 -- Style pages' look (General's, and the game's with the page or General off).
 local views = {}
+local typeViews = {} -- [a kind of nameplate] = the nameplates' view with that kind's own values first (PlateTypes.lua)
 -- (Yours and your target's can take their unit frame's look instead, its
 -- fill, font and border: FRAME_LOOK, the rest Default's. Their border and
 -- background are then the frame's own, drawn by UnitStyle.lua: ours off.)
@@ -286,12 +287,23 @@ local function FrameLooked(id, db)
 	return FRAME_IDS[id] and db and db["plateCastFrame_" .. id] and Active(id, db) and ns.UnitFrameLook and true
 		or false
 end
-local function View(id)
-	local view = views[id or "DEFAULT"]
+local function View(id, plateType)
+	local from, slot = views, id or "DEFAULT"
+	if plateType then from, slot = typeViews, plateType end
+	local view = from[slot]
 	if not view then
 		view = setmetatable({}, { __index = function(_, key)
 			local look = ns.StyleLook(SwitchFor(id))
 			local db = ns.db
+			if plateType and OWN_KEY[key] and db and ns.StyleOn(SwitchFor(id)) then
+				local own = ns.PlateTypeOwn(plateType, key)
+				if own ~= nil then
+					if ns.IsGeneralStyle and ns.IsGeneralStyle(own) and ns.GeneralStyleValue then
+						return ns.GeneralStyleValue(key)
+					end
+					return own
+				end
+			end
 			if FRAME_LOOK[key] and FrameLooked(id, db) then
 				local value = FRAME_LOOK[key](ns.UnitFrameLook(id))
 				if value ~= nil then return value end
@@ -309,7 +321,7 @@ local function View(id)
 			end
 			return look[key]
 		end })
-		views[id or "DEFAULT"] = view
+		from[slot] = view
 	end
 	return view
 end
@@ -335,17 +347,23 @@ local function AsLook(which)
 end
 
 -- The look a kind of bar gets now: the game's while it isn't restyled.
-local function Look(id)
+-- (plateType: a nameplate's kind with values of its own, PlateTypes.lua; nil: none.)
+local function Look(id, plateType)
 	if id and not Active(id) then
 		return ns.StyleLook("plateCastStyle", true)
 	end
 	local as = GameAs(id)
 	if as then return AsLook(as) end
-	return View(id)
+	return View(id, plateType)
 end
 
-function ns.PlateCastLook()
-	return Look("PLATE")
+function ns.PlateCastLook(plateType)
+	return Look("PLATE", plateType)
+end
+-- (A nameplate's cast bar's look, by its plate's kind. [bar] = plate, as last dressed.)
+local barPlates = setmetatable({}, { __mode = "kv" })
+local function PlateBarLook(bar)
+	return Look("PLATE", ns.PlateTypeOf and ns.PlateTypeOf(barPlates[bar]) or nil)
 end
 
 -- A part of the game's bar: by its key, or (the classic clients' older
@@ -1705,6 +1723,9 @@ local function LookChanges(id)
 	local db = ns.db
 	if not (db and Active(id, db)) then return false end
 	if GameAs(id, db) or FrameLooked(id, db) then return true end
+	if id == "PLATE" and ns.PlateTypesOn and ns.PlateTypesOn() then
+		for key in pairs(OWN_KEY) do if ns.PlateTypeAny(key) then return true end end
+	end
 	local look = Look(id)
 	if FILLS[look.plateCastFill] then return true end
 	if ns.StyleBorder(look, "plateCastBorder") ~= "game" then return true end
@@ -1750,7 +1771,7 @@ local function Restyle(bar)
 	-- is still on it to put back.)
 	local player = id == "PLAYER"
 	if not player or playerLookAsk() or (state and state.on) then
-		Apply(bar, Look(id), nil, SizedAs(id))
+		Apply(bar, id == "PLATE" and PlateBarLook(bar) or Look(id), nil, SizedAs(id))
 		if FRAME_IDS[id] then
 			local framed = FrameLooked(id)
 			if framed or (state and state.framed) then
@@ -1779,7 +1800,8 @@ local function KeptLook(bar, state)
 	local open = (canvases and next(canvases) ~= nil) or (ns.StudioOpen and ns.StudioOpen()) or false
 	if open or state.lookStamp ~= stamp then
 		state.lookStamp = not open and stamp or nil
-		state.look = Look(barIds[bar] or "PLATE")
+		local id = barIds[bar] or "PLATE"
+		state.look = id == "PLATE" and PlateBarLook(bar) or Look(id)
 		state.timerOn = (state.look.plateCastTimer or state.quickTimer) and true or false
 	end
 	return state.look, state.timerOn
@@ -1871,7 +1893,7 @@ local function Hook(bar, id)
 			own[1], own[2], own[3], own[4] = r, g, b, a or 1
 		end
 		if state.filled then
-			Paint(self, state, Look(barIds[self] or "PLATE"))
+			Paint(self, state, KeptLook(self, state))
 		end
 	end)
 end
@@ -1898,6 +1920,7 @@ local function StylePlate(plate)
 	if not bar then
 		return
 	end
+	barPlates[bar] = plate
 	if Live("PLATE") then
 		Hook(bar, "PLATE")
 	end
@@ -3344,17 +3367,6 @@ function ns.CreatePlayerCastStylePanel(kit)
 		intro = L["How your cast bar looks: the game's (the starting choice), the Default row's (on the Cast Bars " ..
 		"tab), the unit frame's, or its own, set in its Look panel. Changes show right away, here and " ..
 		"on your casts."] })
-end
-
--- The nameplates' cast bars: the Nameplates hub's Cast Bar Style. Their
--- Default: the unit frames' page's (above).
-function ns.CreatePlateCastStylePanel(kit)
-	BuildCastPage(kit, { page = "Cast Bar Style", title = "Cast Bar Style", tabs = "plates", ids = { "PLATE" },
-		switch = "plateCastStyle",
-		defaultName = L["Default's (Unit Frames)"],
-		intro = L["How the nameplates' cast bars look: the Default row's (on the Unit Frames icon's Cast Style " ..
-		"tab), or their own, set in their Look panel. The Nameplates page's Plate parts grid sets " ..
-		"whether they show in CineMode. Changes show right away, here and on bars that are casting now."] })
 end
 
 -- One sample cast bar, for the General page's nameplate preview: dressed as

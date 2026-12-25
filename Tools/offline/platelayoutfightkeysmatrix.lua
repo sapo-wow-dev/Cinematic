@@ -9,13 +9,14 @@
 -- holds the keyboard (shown, keyboard on, keys not passed on: then no key reaches the
 -- game, the bug); and after the fight (or a frame later), whether the right arrow over
 -- the preview nudges again (the mouse brought back onto a part if it was away).
+-- (Since the plate is the menu, 2026-12: on Nameplates > Style's page, a part opened, platepage_drive.lua.)
 -- luacheck: ignore 111 112 113 121 122 212 431
 local parts = dofile("Tools/offline/gameplate_parts.lua")(function() end)
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
 	issecretvalue = function() return false end
 	parts.Install()
 end)
-local page = ns.plateLayoutPage
+local page = dofile("Tools/offline/platepage_drive.lua")(ns)
 IsShiftKeyDown = function() return false end
 
 -- (A frame's timers: C_Timer.After run when the cell says a frame has passed.)
@@ -47,7 +48,7 @@ Matrix.Run({
 	cell = function(c)
 		-- (Code with no Layout tab, v2.1.34 and older: an error, so audit.py reads
 		-- "old code errors", not a changed cell.)
-		if not page then error("no Layout tab in this code (ns.plateLayoutPage)") end
+		if not page then error("no Layout tab in this code") end
 		fighting = false
 		timers = {}
 		ns.db.plateLayout = true
@@ -67,12 +68,7 @@ Matrix.Run({
 		local mouse = c.mouse
 		page.holder.IsVisible = function() return true end
 		page.holder.IsMouseOver = function() return mouse == "preview" end
-		if page.partsPanel then
-			page.partsPanel.IsVisible = function() return true end
-			page.partsPanel.IsMouseOver = function() return false end
-		end
 		page.Select("level")
-		ns.PlateLayoutPageKeys() -- (as the mouse comes onto a part of the plate)
 		local function Press(key)
 			-- (A hidden frame gets no keys.)
 			local onKey = keys:IsShown() and keys:GetScript("OnKeyDown")
@@ -94,11 +90,8 @@ Matrix.Run({
 			FightEnds()
 		end
 		NextFrame()
-		-- (Then the right arrow over the preview: the mouse back onto a part if it was away.)
-		if mouse ~= "preview" then
-			mouse = "preview"
-			ns.PlateLayoutPageKeys()
-		end
+		-- (Then the right arrow over the preview.)
+		mouse = "preview"
 		local before = X()
 		Press("RIGHT")
 		local after = (X() == before + 1 and passed == false) and "nudges" or "stuck"

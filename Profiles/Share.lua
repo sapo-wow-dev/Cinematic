@@ -251,7 +251,8 @@ function ns.ExportProfile(name, longForm)
 		-- 20261222: the boat cards on: one from before had none, so off,
 		-- ns.CardsOnForImport. 20261224: Wheel Zoom's Medium and Far stops 10 and
 		-- 15 yd: one from before left them out as 12 and 22, ns.WheelStopsOldForImport.)
-		-- (20261225: Teleport Vision has the tele camera, ns.TeleportPageFromScene.)
+		-- (20261225: overlapping Smart rules combine: one from before left First one wins out.
+		-- And Teleport Vision has the tele camera, ns.TeleportPageFromScene.)
 		defaultsSince = 20261225,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
@@ -392,6 +393,12 @@ function ns.ReadSharedProfile(text)
 	-- (And VITALITY RESTORED's Move up, a start of its own since 20261224: one from before followed its card type.)
 	if (tonumber(data.defaultsSince) or 0) < 20261224 and data.settings.cardOffsetY_revived == nil then
 		data.settings.cardOffsetY_revived = "default"
+	end
+	-- (And Smart's rules combining where they overlap, the start since 20261225: one from before had the
+	-- first one take the plate.)
+	if (tonumber(data.defaultsSince) or 0) < 20261225 and data.settings.plateSmartCombine == nil
+		and ns.DEFAULTS.plateSmartCombine ~= nil then
+		data.settings.plateSmartCombine = false
 	end
 	-- (And Teleport Vision's own camera, in place of the Departing scene.)
 	if (tonumber(data.defaultsSince) or 0) < 20261225 and ns.TeleportPageFromScene then

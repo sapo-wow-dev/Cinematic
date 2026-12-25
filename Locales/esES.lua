@@ -12447,3 +12447,5 @@ L["Turns this page's stopwatch settings on or off."] = "Activa o desactiva los a
 -- Changelog.lua
 L["One Addons page"] = "Una sola página de Addons"
 L["Every addon you have, on one page: what Cinematic fades, conflicts to settle and links. Scan an addon we don't support yet to find its frames and add them."] = "Todos tus addons en una página: lo que Cinematic desvanece, los conflictos por resolver y los vínculos. Escanea un addon que aún no sea compatible para encontrar sus marcos y añadirlos."
+L["Nameplate Style's new page"] = "La nueva página de Estilo de placas de nombre"
+L["Click any part of the nameplate to change it, or drag it where you want it. Themes, sizes and what changes for your target, focus or aggro are all on one page."] = "Haz clic en cualquier parte de la placa para cambiarla, o arrástrala a donde quieras. Los temas, los tamaños y lo que cambia para tu objetivo, tu foco o la amenaza están en una sola página."

@@ -19,6 +19,7 @@ for _, frame in ipairs(ns.UNIT_PART_FRAMES) do
 	end
 end
 for _, part in ipairs(ns.PLATE_PARTS) do DEFAULTS[PREFIX .. "platePart" .. part] = "row" end
+DEFAULTS[PREFIX .. "platePartCrowd"] = "row" -- (crowd control apart from Debuffs; "row": it goes with them. PlateParts.lua)
 DEFAULTS[PREFIX .. "barArt"] = "row" -- (action bar 1's art: InterfaceRecolor.lua's ns.ApplyBarArtOverride)
 DEFAULTS[PREFIX .. "barDividers"] = "row" -- (the dividers between bar 1's buttons: ActionBarStyle.lua)
 DEFAULTS.styleOverrides = true -- this tab at all (its switch, under General's Enable Style; off: no overrides)
@@ -82,7 +83,8 @@ local function Sections()
 	}
 	local PLATE = {
 		{ "Health", L["Health bar"] }, { "Name", L["Name"] }, { "CastBar", L["Cast bar"] }, { "Buffs", L["Buffs"] },
-		{ "Debuffs", L["Debuffs"] }, { "RaidMarker", L["Raid marker"] }, { "Classification", L["Elite/rare icon"] },
+		{ "Debuffs", L["Debuffs"] }, { "Crowd", L["Crowd control"] },
+		{ "RaidMarker", L["Raid marker"] }, { "Classification", L["Elite/rare icon"] },
 		{ "Level", L["Level"] }, { "Threat", L["Threat glow"] }, { "Highlight", L["Target highlight"] },
 		{ "Widgets", L["Quest/widget icons"] },
 	}

@@ -479,12 +479,30 @@ local function Recipe()
 end
 ns.PlateLayoutRecipe = Recipe
 
+-- [name text] = the place it had before AlignName (below) stretched or narrowed it.
+local spanned = setmetatable({}, { __mode = "k" })
+-- (What it set last, to tell its own anchors from the game's: the next pass spans again from the game's,
+-- not from its own, a width's cut not taken twice.)
+local spanSet = setmetatable({}, { __mode = "k" })
+local function SamePoints(a, b)
+	if not (a and b) or #a ~= #b then return false end
+	for i, p in ipairs(a) do
+		local q = b[i]
+		if p[1] ~= q[1] or p[2] ~= q[2] or p[3] ~= q[3] or math.abs(p[4] - q[4]) > 0.01 or math.abs(p[5] - q[5]) > 0.01 then
+			return false
+		end
+	end
+	return true
+end
 -- A watched frame's anchors, seeded when we have none yet: read off the frame
 -- where it reads (our copies), else the recipe's.
 local function Seed(frame, path, unitFrame, t)
 	if t.anchors and #t.anchors > 0 then return true end
 	local own = ReadAnchors(frame)
 	if own and #own > 0 then
+		-- (Narrowed by its width since: its place before that. Kept as the game's, it was put back there for good
+		-- once in the bar and out again, working Cinematic's theme out. 2026-12-24.)
+		if spanned[frame] and SamePoints(own, spanSet[frame]) then own = spanned[frame] end
 		t.anchors = own
 		if t.scale == nil then
 			local ok, scale = pcall(frame.GetScale, frame)
@@ -830,20 +848,6 @@ local aligned = setmetatable({}, { __mode = "k" })
 -- box as wide as its text, so its alignment moves nothing: stretched across what it hangs on,
 -- the same side points left and right, while it's aligned; put back after. (The user 2026-12-01,
 -- twice: "name alignment not working". The test's style hung it by both sides; Classic doesn't.)
-local spanned = setmetatable({}, { __mode = "k" })
--- (What it set last, to tell its own anchors from the game's: the next pass spans again from the game's,
--- not from its own, a width's cut not taken twice.)
-local spanSet = setmetatable({}, { __mode = "k" })
-local function SamePoints(a, b)
-	if not (a and b) or #a ~= #b then return false end
-	for i, p in ipairs(a) do
-		local q = b[i]
-		if p[1] ~= q[1] or p[2] ~= q[2] or p[3] ~= q[3] or math.abs(p[4] - q[4]) > 0.01 or math.abs(p[5] - q[5]) > 0.01 then
-			return false
-		end
-	end
-	return true
-end
 -- cutL, cutR: how far in from the bar's left and right ends (a name width under the whole bar, by its
 -- alignment: NameCut, below); with neither, a name hung by both sides is left as it is.
 local function SpanName(name, on, cutL, cutR)
@@ -1078,6 +1082,20 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 	if plate.gameCopy then
 		CopyClassIcon(plate, unitFrame, layout and type(layout.parts) == "table" and layout.parts.classIcon or nil)
 	end
+	-- (A preview's layout taken off: the game lays its copy out itself, whatever was put on it before, not our
+	-- notes of it. Run q2b46, 2026-12-24: the Theme view's plate kept its name in the bar. Once per change.)
+	if plate.gameCopy and not plate.measuring then
+		if layout then
+			plate.layoutHad = true
+		elseif plate.layoutHad then
+			plate.layoutHad = nil
+			if type(unitFrame.UpdateAnchors) == "function" then
+				if unitFrame.name then spanned[unitFrame.name], spanSet[unitFrame.name] = nil, nil end
+				local ok, err = pcall(unitFrame.UpdateAnchors, unitFrame)
+				if not ok then Fail("laying a preview out again", err) end
+			end
+		end
+	end
 	-- (The aura icons' looks: every plate and copy, layout or not. Below: HookAuras.)
 	if ns.PlateHookAuras then ns.PlateHookAuras(plate, unitFrame) end
 	if not layout and not layoutHooked[unitFrame] and not noLevel then return end
@@ -1235,11 +1253,17 @@ end
 -- 140%, the rest). Anchors only: a real plate can't be measured.
 if ns.DEFAULTS then ns.DEFAULTS.plateAuraNumbers = true end -- (none in some offline harnesses: nil reads as shown)
 local CROWD_CENTER_SCALE, AURA_GAP = 1.4, 2
-local function AuraNumbersShown()
+-- (plate: its kind's own first, PlateTypes.lua. auraNumbers: a theme's picture keeps the theme's, whatever yours are,
+-- PlatePageMore.lua's Dress.)
+local function AuraNumbersShown(plate)
+	if plate and plate.auraNumbers ~= nil then return plate.auraNumbers end
 	local db = ns.db
 	if not (db and ns.StyleOn and ns.StyleOn("handlePlateStyle")) then return true end
+	local own = plate and ns.PlateTypeValue and ns.PlateTypeValue(plate, "plateAuraNumbers")
+	if own ~= nil then return own ~= false end
 	return db.plateAuraNumbers ~= false
 end
+ns.PlateAuraNumbersShown = AuraNumbersShown
 -- (Crowd control Center: Layout's crowd part's center, so with Layout on (Forever).)
 local function CrowdCentered(plate, unitFrame)
 	local layout
@@ -1351,7 +1375,7 @@ local function AuraLook(plate, unitFrame)
 	-- row. Before anything is made: the icon lists below were made on every plate laid out and every aura
 	-- refresh, Debuff numbers and Crowd control Center at their defaults too; turning in Stormwind the layout
 	-- loop made 180 KB a second, run qfb78 2026-12-02.)
-	local numbersShown, crowdCentered = AuraNumbersShown(), CrowdCentered(plate, unitFrame)
+	local numbersShown, crowdCentered = AuraNumbersShown(plate), CrowdCentered(plate, unitFrame)
 	if numbersShown and not centered[auras] and next(grown) == nil and not crowdCentered then
 		return
 	end
@@ -1449,7 +1473,7 @@ end
 -- (No Core.lua: some offline tests load this file alone. Then asked each time.)
 ns.plateAuraWork.numbersOff, ns.plateAuraWork.numbersAgain = (ns.SettingsGate or function(compute)
 	return compute, function() end
-end)(function() return not AuraNumbersShown() end)
+end)(function() return not AuraNumbersShown() or (ns.PlateTypeAny ~= nil and ns.PlateTypeAny("plateAuraNumbers")) end)
 function ns.plateAuraWork.Wanted()
 	return ns.plateAuraWork.numbersOff() or (Active() and anyCrowdCenter) or false
 end
@@ -1482,7 +1506,10 @@ end
 -- a theme picked or the settings closed. Wanted now: the plates up hooked first.)
 function ns.RefreshPlateAuraLooks()
 	ns.plateAuraWork.numbersAgain()
-	if AuraNumbersShown() then ns.plateAuraWork.Restore() end
+	-- (Some kinds' shown and some hidden: all back, then each plate's own below.)
+	if AuraNumbersShown() or ns.plateAuraWork.pictures or (ns.PlateTypeAny and ns.PlateTypeAny("plateAuraNumbers")) then
+		ns.plateAuraWork.Restore()
+	end
 	if ns.plateAuraWork.Wanted() and C_NamePlate and C_NamePlate.GetNamePlates then
 		local ok, plates = pcall(C_NamePlate.GetNamePlates)
 		for _, plate in ipairs(ok and type(plates) == "table" and plates or {}) do
@@ -1624,7 +1651,86 @@ ns.FeatureLoop(driver, FlushDirty, function()
 end)
 
 -- After any change on the page (or a profile loaded): every plate again.
+-- A kind's own layout, since the one page (2026-12-24): still a whole layout of its own (own = true, read
+-- as before), with mine = { ["part.field"] = true } saying which of its fields are its own; the rest
+-- follow All plates' as they change. One from before has none: worked out at its first edit, from what
+-- differs from All plates', so the picture stays.
+do
+	local function Copy(value)
+		if type(value) ~= "table" then return value end
+		local made = {}
+		for key, each in pairs(value) do made[key] = Copy(each) end
+		return made
+	end
+	local function Field(layout, id, value, set)
+		local key, field = id:match("^(.-)%.(.+)$")
+		local at = layout
+		if key ~= "" then at = ns.PlateLayoutPart(layout, key, set and value ~= nil) end
+		if set then
+			if at then at[field] = value end
+			return
+		end
+		return at and at[field]
+	end
+	local OWN = { own = true, started = true, mine = true, parts = true }
+	-- Its own fields' list, made if it has none yet.
+	function ns.PlateLayoutMine(layout)
+		if type(layout.mine) == "table" then return layout.mine end
+		local all, mine = ns.PlateLayoutGet("all") or { parts = {} }, {}
+		for _, pair in ipairs({ { layout, all }, { all, layout } }) do
+			for field, value in pairs(pair[1]) do
+				if not OWN[field] and pair[2][field] ~= value then mine["." .. field] = true end
+			end
+			for key, part in pairs(type(pair[1].parts) == "table" and pair[1].parts or {}) do
+				local other = ns.PlateLayoutPart(pair[2], key)
+				for field, value in pairs(type(part) == "table" and part or {}) do
+					if (other and other[field]) ~= value then mine[key .. "." .. field] = true end
+				end
+			end
+		end
+		layout.mine = mine
+		return mine
+	end
+	-- A kind's field, "part.field" (".center" its own): set, its own while it differs from All plates'.
+	-- Nothing left of its own: no layout of its own.
+	function ns.PlateLayoutSetOwn(kind, id, value)
+		local data = ns.PlateLayoutData(true)
+		local layout = ns.PlateLayoutGet(kind, true)
+		if not layout.own then
+			layout = Copy(ns.PlateLayoutGet("all")) or {}
+			layout.parts = type(layout.parts) == "table" and layout.parts or {}
+			layout.own, layout.started, layout.mine = true, true, {}
+			data[kind] = layout
+		end
+		local mine = ns.PlateLayoutMine(layout)
+		Field(layout, id, value, true)
+		local all = ns.PlateLayoutGet("all")
+		mine[id] = (all and Field(all, id)) ~= value and true or nil
+		if next(mine) == nil then data[kind] = nil end
+	end
+	function ns.PlateLayoutIsOwn(kind, id)
+		local layout = ns.PlateLayoutGet(kind)
+		return layout and layout.own and ns.PlateLayoutMine(layout)[id] or false
+	end
+	-- All plates' changed: the kinds' other fields after it.
+	function ns.PlateLayoutFollow()
+		local data = ns.PlateLayoutData()
+		if not data then return end
+		for _, kind in ipairs(ns.PLATE_LAYOUT_KINDS) do
+			local layout = data[kind]
+			if type(layout) == "table" and layout.own and type(layout.mine) == "table" then
+				local made = Copy(data.all) or {}
+				made.parts = type(made.parts) == "table" and made.parts or {}
+				for id in pairs(layout.mine) do Field(made, id, Field(layout, id), true) end
+				made.own, made.started, made.mine = true, true, layout.mine
+				data[kind] = made
+			end
+		end
+	end
+end
+
 function ns.PlateLayoutChanged()
+	ns.PlateLayoutFollow()
 	active = nil
 	version = version + 1
 	AllPlates(function(plate)
@@ -1734,6 +1840,6 @@ function ns.PlateLayoutReport()
 		#which > 0 and (" (" .. table.concat(which, "; ") .. ")") or "")
 end
 -- (For Tools/offline/platelayout.lua.)
-ns.plateLayoutInner = { track = track, Anchor = Anchor, Place = Place, PutBack = PutBack, Seed = Seed,
+ns.plateLayoutInner = { spanned = spanned, track = track, Anchor = Anchor, Place = Place, PutBack = PutBack, Seed = Seed,
 	Watch = Watch, Flush = FlushDirty, Driver = driver, Waiting = function() return next(dirty) ~= nil end }
 end) -- (ns.Module "style")

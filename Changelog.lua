@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-24", page = "Nameplate Style", title = "Nameplate Style's new page",
+		text = "Click any part of the nameplate to change it, or drag it where you want it. Themes, sizes and " ..
+			"what changes for your target, focus or aggro are all on one page." },
 	{ date = "2026-12-24", page = "Teleport Vision", title = "Teleport Vision's new page",
 		text = "One page for the whole moment: the portal, the screen's edges, the camera and what hides while you cast, " ..
 			"with a live picture on top. The portal now shows on every Hearthstone and teleport, with the camera off too." },
@@ -178,7 +181,7 @@ ns.CHANGELOG_FEATURES = {
 		text = "In CineMode, players on your Recent Allies list keep the game's light blue names over their heads, " ..
 			"and their names stay up. Change it on Name Style's Recent allies row." },
 	-- (forever: most of its switches move plate parts, which Nameplate Layout does on WoW Forever only.)
-	{ date = "2026-12-01", page = "Nameplate Quick", client = "forever", title = "Quick nameplate settings",
+	{ date = "2026-12-01", page = "Nameplate Style", client = "forever", title = "Quick nameplate settings",
 		text = "Nameplate Style has a new Quick tab: one switch each for common looks, like the name inside the " ..
 			"bar, the spell name inside the cast bar, no cast bar or crowd control on top." },
 	{ date = "2026-12-01", page = "Card Vision", title = "Quest progress card",
@@ -205,7 +208,7 @@ ns.CHANGELOG_FEATURES = {
 	{ date = "2026-11-25", title = "A new rule editor",
 		text = "The rule editor is rebuilt: words in categories you can search, suggestions as you type, and a " ..
 			"line that shows which parts of your rule are true where you stand." },
-	{ date = "2026-11-25", page = "Nameplate Layout", client = "forever", title = "Nameplate layout",
+	{ date = "2026-11-25", page = "Nameplate Style", client = "forever", title = "Nameplate layout",
 		text = "A new Layout tab on Nameplate Style moves, sizes and re-hangs every part of the nameplates (name, " ..
 			"level box, marker, auras, cast bar...), and can keep the plate balanced on its unit as parts come and go." },
 	{ date = "2026-11-24", title = "Search Cinematic",

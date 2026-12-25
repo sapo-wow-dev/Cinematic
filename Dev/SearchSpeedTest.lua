@@ -17,8 +17,7 @@ local QUERY = "calm"
 -- (Before, the user's log 2026-12-11 17:18: 9.0 s, 560 frames, 3.1 s of building.)
 local MAX_FRAMES, MAX_STEP_MS = 300, 40
 -- (Their Style editor's frame: 90-120 ms in q8474, Nameplate Style too.)
-local SLOW_PAGES = { ["Nameplate Quick"] = true, ["Nameplate Auras"] = true, ["Cast Bar Style"] = true,
-	["Nameplate Style"] = true }
+local SLOW_PAGES = { ["Nameplate Style"] = true, ["Nameplate Marks"] = true }
 
 ns.TestKit.Define({
 	name = "searchspeed",

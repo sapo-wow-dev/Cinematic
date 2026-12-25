@@ -215,6 +215,7 @@ local PLATE_KINDS = { { "enemyPlayers", "Enemy players", true }, { "friendlyPlay
 	{ "tapped", "Not your kill" } }
 local GAME_KIND = { enemyPlayers = { 0.8, 0.16, 0.12 }, friendlyPlayers = { 0.18, 0.44, 0.84 }, hostileNpcs = { 0.8, 0.16, 0.12 },
 	neutralNpcs = { 0.9, 0.78, 0.1 }, friendlyNpcs = { 0.18, 0.71, 0.18 }, tapped = { 0.54, 0.54, 0.54 } }
+ns.PLATE_GAME_KIND = GAME_KIND -- (Nameplates > Style's color rows: PlatePage.lua)
 -- The game's own Nameplate Class Color (Game > Nameplates in its options): two settings, 0 or 1, one for
 -- friendly players and one for enemy players. "The game's" on a player kind is its class color while
 -- that one is on, so the table says which it is now, and a tick here changes it in the game (after a
@@ -620,6 +621,10 @@ local function LayoutField(kind, partKey, field, default)
 	end
 	function made.set(value)
 		if not DB() then return end
+		-- (A kind's: that field alone its own, the rest still All plates'.)
+		if kind ~= "all" then
+			return ns.PlateLayoutSetOwn(kind, (partKey or "") .. "." .. field, value ~= default and value or nil)
+		end
 		local layout = ns.PlateLayoutEditing(kind, true)
 		local p = partKey and ns.PlateLayoutPart(layout, partKey, true) or layout
 		if value == default then value = nil end
@@ -666,7 +671,7 @@ local function CustomCenter(_, v)
 end
 local COUNT_DEFAULT = function(key) return (ns.PLATE_LAYOUT_DEFAULT_COUNT or {})[key] or "always" end
 local function LayoutPlate()
-	local page = ns.plateLayoutPage
+	local page = ns.plateQuickPage -- (Nameplates > Style's stage: PlatePage.lua)
 	return page and page.holder and page.holder.gamePlate
 end
 
@@ -769,8 +774,18 @@ for _, part in ipairs(ns.PLATE_LAYOUT_PARTS or {}) do
 					set = function(value)
 						local p = ns.PlateLayoutPart(ns.PlateLayoutShown(kind), key)
 						local now = p and p.mirrored and "on" or "off"
-						if value ~= now and ns.PlateLayoutMirror then
-							ns.PlateLayoutMirror(ns.PlateLayoutEditing(kind, true), key, LayoutPlate())
+						if value == now or not ns.PlateLayoutMirror then return end
+						if kind == "all" then return ns.PlateLayoutMirror(ns.PlateLayoutGet("all", true), key, LayoutPlate()) end
+						-- (A kind's: mirrored on a copy, what changed made its own.)
+						local was = ns.PlateLayoutPart(ns.PlateLayoutShown(kind), key) or {}
+						local copy = Copy(ns.PlateLayoutShown(kind)) or {}
+						ns.PlateLayoutMirror(copy, key, LayoutPlate())
+						local made = ns.PlateLayoutPart(copy, key) or {}
+						for field, each in pairs(made) do
+							if was[field] ~= each then ns.PlateLayoutSetOwn(kind, key .. "." .. field, each) end
+						end
+						for field in pairs(was) do
+							if made[field] == nil then ns.PlateLayoutSetOwn(kind, key .. "." .. field, nil) end
 						end
 					end }
 			end

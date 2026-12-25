@@ -121,10 +121,7 @@ local BACK = {
 	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
 	["Cooldown Manager Style"] = "HUD:cdm", ["Minimap Style"] = "HUD:minimap",
 	["Bubble Style"] = "Chat bubbles", ["Tooltip Style"] = "Tooltips",
-	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates", ["Cast Bar Style"] = "Nameplates",
-	["Nameplate Layout"] = "Nameplates", -- (e439474, 2026-11-25: a Style hub icon, its gear to Nameplates)
-	["Nameplate Quick"] = "Nameplates", -- (the Quick tab, PlateQuickPage.lua, 2026-12-01)
-	["Nameplate Auras"] = "Nameplates", -- (the Auras tab, PlateQuickPage.lua, c5331d43, 2026-12-10)
+	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
 	["Name Style"] = "Nameplate Names", -- (a Style page again, 2026-12-10; the Names icon's tab 2026-12-06 to 12-10)
 	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather",
 	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
@@ -144,8 +141,7 @@ local FORWARD = {
 	["Letterbox"] = "Letterbox Style", ["Weather"] = "Weather Style",
 	["Vitals Vision"] = "Vitals Style", ["Roll Vision"] = "Roll Style", ["Quest Vision"] = "Quest Talk Style",
 	["Damage Vision"] = "Damage Vision Look", ["Emote Vision"] = "Emote Vision Style",
-	-- (Nameplates' palette opens the first Nameplate tab, Quick since 2026-12-02: the user, "quick first in the tab".)
-	["Nameplates"] = "Nameplate Quick", ["Nameplate Names"] = "Name Style",
+	["Nameplates"] = "Nameplate Style", ["Nameplate Names"] = "Name Style",
 	["Chat bubbles"] = "Bubble Style", ["Tooltips"] = "Tooltip Style", ["Minimap"] = "Minimap Style",
 }
 

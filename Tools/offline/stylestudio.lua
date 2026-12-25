@@ -253,13 +253,11 @@ end
 -- except for nameplates"), the editor on none of them. Name Style is its old rows grid
 -- again since 2026-11-30 (the user: "yes, bring back the old Names grid").
 -- (Range Hint Style's body, the editor, is made on first open: Options.lua's lazyPages. Made now.)
--- (Nameplate Quick's too, the same way since 2026-12-03.)
 if ns.MakeLazyPages then
-	ns.MakeLazyPages("stylestudio test", { { canvas = ns.SettingsPageCanvas("Range Hint Style") },
-		{ canvas = ns.SettingsPageCanvas("Nameplate Quick") } })
+	ns.MakeLazyPages("stylestudio test", { { canvas = ns.SettingsPageCanvas("Range Hint Style") } })
 end
--- (Nameplate Quick's switches too, its own editor: PlateQuickPage.lua, the user 2026-12-01.)
-local EDITOR_PAGES = { plates = true, platelayout = true, platequick = true,
+-- (Nameplates' own page is no editor since the plate is the menu, 2026-12: Plates/PlatePage.lua.)
+local EDITOR_PAGES = {
 	range = ns.CreateRangeHintStylePanel ~= nil } -- (Range Hint's page: Style/RangeHintStyle.lua, when it's there)
 for _, f in ipairs(Studio.Ordered()) do
 	if (not only or f.id == only) and f.page then

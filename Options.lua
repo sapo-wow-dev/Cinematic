@@ -145,8 +145,9 @@ end
 -- page's panels counted in it (section: the title of the part of the page
 -- it's under, as shown, or false above the first; sections: in the order
 -- they're on the page). For the profile modules. Unnamed: under "?".
-function ns.PageSettings()
-	if ns.MakeLazyPages then ns.MakeLazyPages("the page list") end
+-- (only: { { canvas = } }, just those pages made first; every one took 6 s at once in the game.)
+function ns.PageSettings(only)
+	if ns.MakeLazyPages then ns.MakeLazyPages("the page list", only) end
 	local pages = {}
 	local function Page(content)
 		local frame = content
@@ -2116,7 +2117,7 @@ local function FitContentHeight(content)
 	end
 	local depth = ContentDepth(content)
 	if depth then
-		content:SetHeight(depth + 16)
+		content:SetHeight(depth + (content.fitTail or 16)) -- (fitTail: 0 on a page filled to its bottom)
 	end
 end
 
@@ -5301,14 +5302,9 @@ do
 			-- (Nameplates' looks: one Style tab, their row under it. Smart (Nameplate Marks)
 			-- a second icon of Nameplate Style's canvas, tabOf Nameplates too.)
 			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", tabOf = "Nameplates" },
-			-- (Quick: shortcuts that set the other tabs, no look of its own, so no switch: it shared
-			-- Default's, and turning it off turned Default's look off too. 2026-12-16.)
-			{ "Nameplate Quick", "Interface\\Icons\\Ability_Marksmanship", label = "Quick", tabOf = "Nameplates",
-				noSwitch = true },
-			{ "Nameplate Auras", "Interface\\Icons\\Spell_Holy_InnerFire", label = "Auras", tabOf = "Nameplates" },
-			-- (Forever only for now: no page on retail.)
-			{ "Nameplate Layout", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Layout", tabOf = "Nameplates" },
-			{ "Cast Bar Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Cast Bars", tabOf = "Nameplates" },
+			-- (Smart's rows as a grid, opened from Nameplate Style's Your own rules, no tab of its own. Quick,
+			-- Default, Layout, Auras and Cast Bars were pages here till 2026-12-24: all on Nameplate Style.)
+			{ "Nameplate Marks", "Interface\\Icons\\Ability_Marksmanship", label = "Smart", tabOf = "Nameplates" },
 			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", tabOf = "Nameplate Names" },
 			{ "Bubble Style", "Interface\\Icons\\Ability_Warrior_RallyingCry", label = "Chat Bubbles", tabOf = "HUD:chat" },
 			{ "Tooltip Style", "Interface\\Icons\\INV_Misc_Note_05", label = "Tooltips", tabOf = "Mouseover groups" },
@@ -7305,7 +7301,7 @@ do
 	-- (A table on ns, not a local: this block's locals are near Lua's cap.)
 	-- (The links' tabs: the Links page's, FrameLinks.lua, 2026-11-17; in the
 	-- Interface hub's Addons band since 2026-12-09.)
-	ns.PAGE_HUB = { ["Nameplate Marks"] = "UI Manager", ["Nameplate Names"] = "UI Manager",
+	ns.PAGE_HUB = { ["Nameplate Names"] = "UI Manager",
 		["Unit Frame Links"] = "UI Manager", ["Chat Links"] = "UI Manager", ["Buffs Links"] = "UI Manager",
 		["Minimap Links"] = "UI Manager", ["Quest Tracker Links"] = "UI Manager", ["Cooldown Links"] = "UI Manager",
 		["Swing Links"] = "UI Manager", ["PRD Keep Up"] = "UI Manager",
@@ -18817,21 +18813,6 @@ do
 			end
 
 			ns.PageBuildStep(true) -- (made ahead: the next frame from here)
-			-- (The All marks line, its two raises (targetArrowY, targetArrowBareY): the Layout
-			-- tab's Smart marks part since 2026-11-25, the user "why not layout?".)
-			-- (2026-11-26: retail has no Layout tab (Nameplate Layout is Forever's), so the line
-			-- stays here on retail, as before: retail players had no way to the raises.)
-			if ns.isRetail then
-				stack:Header(content, L["All marks"])
-				-- (Two raises: on a showing plate, and with none; the marks move
-				-- between them as the plate fades, as the quest mark does.)
-				local marks = stack:Add(BoxLine(content), "label")
-				marks:Box(L["Raise with a plate"], "targetArrowY", -40, 40, 1, "%d", 1,
-					L["Moves the marks up or down while the plate shows."], Changed)
-				marks:Box(L["without a plate"], "targetArrowBareY", -40, 40, 1, "%d", 1,
-					L["Moves the marks up or down while the plate is hidden."], Changed)
-			end
-
 			-- (The game's own Aggro display ticks, held while picked: PlateHealthStyle.lua, the plan
 			-- 2026-12-10. Ours above (the Aggro rows) read the threat themselves, so these only add the
 			-- game's own marks. Only where the client has the setting.)
@@ -18876,8 +18857,7 @@ do
 				hosts[i]:SetSize(1, 1)
 				hosts[i]:SetPoint(point, relative, relPoint, x, y)
 				-- (Search finding a setting in the other part: its hub icon picked.)
-				local tileName = i == 1 and "Nameplate Style" or "Nameplate Marks"
-				hosts[i].openSection = function() ns.ShowHubPage(tileName) end
+				hosts[i].openSection = function() ns.ShowHubPage("Nameplate Marks") end
 			end
 			local keep = { [preview] = true, [preview.stackSpot or preview] = true, [preview.popSlot or preview] = true }
 			for _, set in ipairs({ { content:GetChildren() }, { content:GetRegions() } }) do
@@ -18916,8 +18896,22 @@ do
 					editorOf:Pick(partId, previewed)
 				end
 			end
+			-- (Back, as on Nameplates > Style's own views: the grid to its Your own rules, a row's Customize to the grid.)
+			local back = CreateFrame("Button", nil, preview) -- (held over the page with it as the grid scrolls)
+			back.words = back:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			back.words:SetPoint("LEFT")
+			back:SetPoint("TOPLEFT", preview, "TOPLEFT", 14, -8)
+			back:SetHeight(24)
+			back:SetScript("OnShow", function(self) self:SetFrameLevel(math.min(9900, preview:GetFrameLevel() + 90)) end)
+			back:SetScript("OnClick", function()
+				if not onSmart then return ShowPart(2) end
+				if ns.platePage and ns.platePage.OpenOwn then ns.platePage.OpenOwn() end
+			end)
+			content.rulesBack = back
 			function ShowPart(i)
 				onSmart = i == 2
+				back.words:SetText("<  " .. (onSmart and L["Your own rules"] or L["Edit rules"]))
+				back:SetWidth(back.words:GetStringWidth() + 8)
 				if spot and spotHome[2] then
 					spot:ClearAllPoints()
 					if i == 2 then
@@ -18938,7 +18932,7 @@ do
 				if introHelp then introHelp.liveTip, introHelp.searchNote = INTROS[i], INTROS[i] end
 				content.mockTips = content.mockTips or {}
 				content.mockTips[i == 1 and "Nameplate Style" or "Nameplate Marks"] = INTROS[i]
-				ShowPlateTab(ns.ShowInIndex("plates", i == 1 and "Nameplate Style" or "Nameplate Marks"))
+				ShowPlateTab(ns.ShowInIndex("plates", "Nameplate Style"))
 				-- (The mock's chrome: the title and switch the part's own, Smart Style on Smart.)
 				if content.MockSetPage then content.MockSetPage(i == 1 and "Nameplate Style" or "Nameplate Marks") end
 				FitContentHeight(content)
@@ -18951,22 +18945,22 @@ do
 				Refresh()
 			end, content))
 		end
-		local MakeStyle = lazyPages.Add(canvas, "Nameplate Style", MakeBody)
+		local MakeStyle = lazyPages.Add(canvas, "Nameplate Marks", MakeBody)
 		-- (A hub tile each: Plate Style, and Marks hidden under it (the Style
 		-- hub's since 2026-11-17); showIn: the CineMode page's tabs for it.)
 		local function Pick(i)
 			if MakeStyle("its tab picked") and ShowPart then ShowPart(i) end
 			ns.SetPageSwitchKey(content, i == 2 and "plateMarks" or "handlePlateStyle", i == 2 and smartCheck or switch)
 		end
+		-- (The grid alone since 2026-12-24: the look itself is Plates/PlatePage.lua's; the first part, the
+		-- editor, only for a row's Customize.)
 		canvas.hubTabs = {
-			{ name = "Nameplate Style", icon = "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates",
-				showIn = "plates", switchFrame = defaultSwitchFrame, onSelect = function() Pick(1) end },
 			{ name = "Nameplate Marks", icon = "Interface\\Icons\\Ability_Marksmanship", label = "Smart", own = true,
 				tabOf = "Nameplates", switchFrame = smartSwitchFrame, switchLabel = "Smart",
 				onSelect = function() Pick(2) end },
 		}
 		canvas:Hide()
-		RegisterSubpage(canvas, "Nameplate Style", L["Nameplate Style"])
+		RegisterSubpage(canvas, "Nameplate Marks", L["Smart Style"])
 	end
 end
 
@@ -27381,6 +27375,7 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	-- General page that band's own page, ns.AddBandPages.)
 	-- (Its band one page since 2026-12-23, the Addons page: "Advanced Frames".)
 	["Addons"] = "Advanced Frames", ["Addons General"] = "Advanced Frames" }
+ns.MOVED_PAGES = MOVED_PAGES
 -- A settings page's canvas by its name (RegisterSubpage's), for the test
 -- commands that open and read pages (StyleSixTest.lua).
 function ns.SettingsPageCanvas(name) return subpages[name] or (ns.settingsCanvases and ns.settingsCanvases[name]) end
@@ -27431,6 +27426,7 @@ function ns.OpenOptions(page)
 	end
 	if page and ns.CardsOldPage then ns.CardsOldPage(page) end
 	page = MOVED_PAGES[page] or page
+	if page and ns.PlateOldPage then page = ns.PlateOldPage(page) end -- (Quick, Layout...: Nameplate Style, there)
 	-- (Keybinds: a tab of the Cinematic page's Settings since 2026-12-05.)
 	if (page == "Keybinds" or page == L["Keybinds"]) and ns.ShowKeybindsTab then
 		ns.ShowKeybindsTab()
@@ -29700,25 +29696,15 @@ ns.OnLanguage(function()
 		ns.CreateVisionsStylePanel(ns.lowHealthKit)
 		Lap("CreateVisionsStylePanel")
 	end
-	if ns.CreatePlateCastStylePanel then -- (PlateCastStyle.lua)
-		ns.CreatePlateCastStylePanel(ns.lowHealthKit)
-		Lap("CreatePlateCastStylePanel")
+	if ns.CreateUnitCastStylePanel then -- (PlateCastStyle.lua)
 		ns.CreateUnitCastStylePanel(ns.lowHealthKit) -- (the unit frames' cast bars: Unit Frames' Cast Style tab)
 		Lap("CreateUnitCastStylePanel")
 		ns.CreatePlayerCastStylePanel(ns.lowHealthKit) -- (yours: Unit Frames' Your Cast Bar tab)
 		Lap("CreatePlayerCastStylePanel")
 	end
-	if ns.CreatePlateLayoutPage then -- (PlateLayoutPage.lua: Nameplate Style's Layout tab)
-		ns.CreatePlateLayoutPage(ns.lowHealthKit)
-		Lap("CreatePlateLayoutPage")
-	end
-	if ns.CreatePlateQuickPage then -- (PlateQuickPage.lua: Nameplate Style's Quick tab)
-		ns.CreatePlateQuickPage(ns.lowHealthKit)
-		Lap("CreatePlateQuickPage")
-	end
-	if ns.CreatePlateAurasPage then -- (PlateQuickPage.lua: Nameplate Style's Auras tab)
-		ns.CreatePlateAurasPage(ns.lowHealthKit)
-		Lap("CreatePlateAurasPage")
+	if ns.CreatePlatePage then -- (PlatePage.lua: Nameplates > Style)
+		ns.CreatePlatePage(ns.lowHealthKit)
+		Lap("CreatePlatePage")
 	end
 	PageMakers.CreateEffectsPanel()
 	Lap("CreateEffectsPanel")

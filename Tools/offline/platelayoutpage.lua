@@ -1,12 +1,10 @@
--- Nameplate Style's Layout tab (Plates/PlateLayoutPage.lua) built with the
--- whole addon on the stand-in (offline, Lua 5.1 via run.py):
+-- Nameplates > Style's page (Plates/PlatePage.lua) at rest and its keyboard (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/platelayoutpage.lua < /dev/null
--- The page builds with no error and is hidden once built; its arrow-key frame
--- has no key script and no keyboard till the mouse comes onto a part, every
--- key but an arrow passes on to the game, and it lets the keyboard go once
--- the mouse is off the preview. (2026-11-25, the first build: the page
--- stopped partway, its key frame stayed up with the keyboard on, and every
--- key in the game went to it.) Retail: no page. PASS or FAIL per check.
+-- The page builds with no error and is hidden once built; its key frame has no key script and no keyboard on
+-- the list of rows, only with a part, Themes or Smart open; every key but an arrow over the plate and Escape
+-- goes on to the game; closed, the keyboard's let go. (2026-11-25, the Layout tab's first build: its key frame
+-- stayed up with the keyboard on, and every key in the game went to it.) A part opened shows on the plate.
+-- PASS or FAIL per check.
 -- luacheck: ignore 111 112 113 121 122 212 431
 local fails = 0
 local function Check(name, ok, detail)
@@ -27,86 +25,57 @@ end
 local ns = Load("forever")
 -- (Errors the addon caught and reported while building: none wanted.)
 local logged = ns.ReportError
-local page = ns.plateLayoutPage
-Check("the Layout page is built (Forever)", page ~= nil)
+local P = ns.platePage
+Check("no page before its first opening", P ~= nil and P.under == nil)
+local made = ns.SettingsPageCanvas("Nameplate Style")
+Check("hidden before it's opened", made and not made:IsShown())
+local page = dofile("Tools/offline/platepage_drive.lua")(ns)
+Check("the page is built", page ~= nil and P.under ~= nil)
 if page then
-	Check("built in full: its Reset layout and parts list there", page.hits ~= nil and page.keys ~= nil)
-	Check("hidden once built", page.canvas and not page.canvas:IsShown())
 	local keys = page.keys
-	Check("its key frame has no key script at rest", keys:GetScript("OnKeyDown") == nil)
-	-- (The mouse onto a part: the keys on, passed on to the game.)
-	local propagate
+	Check("its key frame has no key script on the list of rows", keys:GetScript("OnKeyDown") == nil)
+	local propagate, keyboard
 	keys.SetPropagateKeyboardInput = function(_, on) propagate = on end
-	local keyboard
 	keys.EnableKeyboard = function(_, on) keyboard = on end
-	ns.PlateLayoutPageKeys()
-	local onKey = keys:GetScript("OnKeyDown")
-	Check("the mouse on a part: a key script, the keyboard on", onKey ~= nil and keyboard == true)
-	Check("...every key passed on to start with", propagate == true)
-	-- (A key with the mouse off the preview: passed on, and the keyboard let go.)
-	page.holder.IsMouseOver = function() return false end
-	page.holder.IsVisible = function() return true end
-	if onKey then onKey(keys, "W") end
-	Check("a key off the preview: passed on", propagate == true)
-	Check("...and the keyboard let go, its script gone", keyboard == false and keys:GetScript("OnKeyDown") == nil)
-	-- (On the preview: W passes on, an arrow nudges the part and is kept.)
-	ns.PlateLayoutPageKeys()
-	onKey = keys:GetScript("OnKeyDown")
-	page.holder.IsMouseOver = function() return true end
-	if onKey then onKey(keys, "W") end
-	Check("W over the preview: passed on to the game", propagate == true and keyboard == true)
-	ns.db.plateLayoutData = nil
+	local over = true
+	page.holder.IsMouseOver = function() return over end
+	ns.db.handlePlateStyle, ns.db.plateLayoutData = true, nil
+	page.Edit("all")
 	page.Select("level")
+	local onKey = keys:GetScript("OnKeyDown")
+	Check("a part opened: a key script, the keyboard on", onKey ~= nil and keyboard == true)
+	Check("...every key passed on to start with", propagate == true)
+	onKey(keys, "W")
+	Check("W over the plate: passed on to the game", propagate == true)
+	over = false
+	onKey(keys, "RIGHT")
+	Check("an arrow off the plate: passed on, nothing moved", propagate == true and ns.db.plateLayoutData == nil)
+	over = true
 	IsShiftKeyDown = function() return false end
-	if onKey then onKey(keys, "RIGHT") end
+	onKey(keys, "RIGHT")
 	local layout = ns.PlateLayoutGet("all")
 	local p = layout and layout.parts and layout.parts.level
-	Check("the right arrow: the level box 1 right, the key kept", p and p.x == 1 and propagate == false, p and p.x)
+	Check("the right arrow: the level box 1 right", p and p.x == 1, p and p.x)
+	onKey(keys, "ESCAPE")
+	Check("Escape: back to the rows, the keyboard let go", P.view.t == "home" and keyboard == false
+		and keys:GetScript("OnKeyDown") == nil)
+	page.Select("level")
+	P.root:GetScript("OnHide")(P.root)
+	Check("the page closed: the keyboard let go", keyboard == false and keys:GetScript("OnKeyDown") == nil)
 	ns.db.plateLayoutData = nil
 	ns.PlateLayoutChanged()
-	-- (Picking a part puts it on the preview: the user, 2026-11-25, Debuffs picked, none shown.)
-	local states = ns.PlatePreviewStates()
+	-- (Opening a part puts it on the plate: the user, 2026-11-25, Debuffs picked, none shown.)
 	local WANTS = { debuffs = { "debuffs" }, buffs = { "buffs" }, crowd = { "crowd" }, marker = { "marker" },
-		castShield = { "locked", "casting" }, softTarget = { "quest" }, castText = { "casting" } }
-	for _, key in ipairs({ "debuffs", "buffs", "crowd", "marker", "castShield", "softTarget", "castText" }) do
-		local on = {}
-		for each, value in pairs(states) do if value then on[#on + 1] = each end end
-		for _, each in ipairs(on) do if states[each] then ns.TogglePlatePreviewState(each) end end
+		castShield = { "locked" }, softTarget = { "quest" }, castText = { "casting" }, elite = { "elite" } }
+	P.holder.IsVisible = function() return true end
+	for _, key in ipairs({ "debuffs", "buffs", "crowd", "marker", "castShield", "softTarget", "castText", "elite" }) do
+		page.Edit("all")
 		page.Select(key)
 		local all = true
-		for _, want in ipairs(WANTS[key]) do if not states[want] then all = false end end
-		Check("picking " .. key .. " turns on " .. table.concat(WANTS[key], " and "), all)
+		for _, want in ipairs(WANTS[key]) do if not P.holder.states[want] then all = false end end
+		Check("opening " .. key .. " shows " .. table.concat(WANTS[key], " and "), all)
 	end
-	page.Select("elite")
-	Check("picking the elite mark turns it on and the marker off (the game hides it under one)",
-		states.elite and not states.marker and true or false)
-	-- (Layout for and the part: two dropdowns on one line, no rows of pills. The user
-	-- 2026-11-25: "can we make this 2 dropdowns? i hate this look".)
-	local body = page.editor and page.editor.body
-	if body and body.f then body:Draw(body.f, body.variant, body.part and body.part.id) end
-	local row = body and body.pickRow
-	Check("the editor draws its two dropdowns", row ~= nil and row:IsShown())
-	local pills = 0
-	for _, b in ipairs(body and body.partButtons or {}) do if b:IsShown() then pills = pills + 1 end end
-	for _, b in ipairs(body and body.variantButtons or {}) do if b:IsShown() then pills = pills + 1 end end
-	Check("...and no pills", pills == 0, pills)
-	if row then
-		local C = ns.Studio.C
-		local open = C.OpenList
-		local pickTo
-		C.OpenList = function(_, opts, _, onPick) for _, o in ipairs(opts) do if o[1] == pickTo then onPick(pickTo) end end end
-		pickTo = "castIcon"
-		row.partDrop:GetScript("OnClick")(row.partDrop)
-		Check("Part dropdown: Spell icon picked", body.part and body.part.id == "castIcon" and row.partDrop.value == "castIcon",
-			body.part and body.part.id)
-		pickTo = "hostile"
-		row.variantDrop:GetScript("OnClick")(row.variantDrop)
-		Check("Layout for dropdown: Hostile picked", page.editor.variant == "hostile" and row.variantDrop.value == "hostile",
-			page.editor.variant)
-		pickTo = "all"
-		row.variantDrop:GetScript("OnClick")(row.variantDrop)
-		C.OpenList = open
-	end
+	Check("the elite mark: no marker with it (the game hides it under one)", not P.holder.states.marker)
 end
 Check("no error reported while building", logged == ns.ReportError and #errors == 0)
 

@@ -146,10 +146,9 @@ local PINS = {
 	{ "query=heal", "Heal Vision [Heal Vision] (page)" },
 	{ "query=visions", "General [Visions General] (page)" },
 	{ "query=card", "Card Vision [Card Vision] (page)" },
-	-- (was Buffs/Debuffs [Buffs/debuffs] (page): Nameplate Style's Auras tab since c5331d43; OK'd by the
-	-- user 2026-12-11, the same card)
-	{ "query=aura", "Auras [Nameplate Auras] (page)" },
-	{ "query=auras", "Auras [Nameplate Auras] (page)" },
+	-- (Nameplate Style's Auras tab from c5331d43 till the one page, 2026-12-24.)
+	{ "query=aura", "Buffs/Debuffs [Buffs/debuffs] (page)" },
+	{ "query=auras", "Buffs/Debuffs [Buffs/debuffs] (page)" },
 	{ "query=binding", "Keybinds [CineMode]" },
 	{ "query=bindings", "Keybinds [CineMode]" },
 	{ "query=black_bars", "Letterbox [Letterbox] (page)" },

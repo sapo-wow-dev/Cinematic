@@ -20,6 +20,7 @@ local R = Studio.R
 local PAGE = "Nameplate Quick"
 local function DB() return ns.GetDB and ns.GetDB() or ns.db end
 
+local scope -- (the kind of plate asked about: ns.PlateQuickFor)
 -- A setting a switch writes: a db key (a string), or one field of a part of All plates'
 -- layout (LayoutAt). get, put and its default (Off's value unless the switch says).
 local layoutAt = {}
@@ -28,7 +29,8 @@ local function LayoutAt(partKey, field)
 	if layoutAt[id] then return layoutAt[id] end
 	local made = { layout = true, part = partKey, field = field, default = nil }
 	function made.get()
-		local p = ns.PlateLayoutPart(ns.PlateLayoutGet("all"), partKey)
+		local own = scope and ns.PlateLayoutGet(scope)
+		local p = ns.PlateLayoutPart(own and own.own and own or ns.PlateLayoutGet("all"), partKey)
 		return p and p[field]
 	end
 	function made.set(value)
@@ -39,10 +41,29 @@ local function LayoutAt(partKey, field)
 	layoutAt[id] = made
 	return made
 end
+ns.PlateQuickLayout = LayoutAt -- (Nameplates > Style: PlatePage.lua)
+-- (A cast bar setting: the nameplates' own where they have one, else Default's. A kind's first, while
+-- the choices are read for one: scope.)
 local function Get(target)
 	if type(target) == "table" then return target.get() end
 	local db = DB()
-	return db and db[target]
+	if not db then return nil end
+	if scope then
+		local own = ns.PlateTypeOwn(scope, (target:gsub("^othersMark", "")))
+		if own ~= nil then return own end
+	end
+	if target:find("^plateCast") and db[target .. "_PLATE"] ~= nil then return db[target .. "_PLATE"] end
+	return db[target]
+end
+-- fn run with the choices read and worked out for one kind of plate (Nameplates > Style's type picker);
+-- nil: All plates. Its answers back; an error passed on once the kind is let go.
+function ns.PlateQuickFor(kind, fn, ...)
+	local was = scope
+	scope = kind ~= "all" and kind or nil
+	local ok, a, b, c = pcall(fn, ...)
+	scope = was
+	if not ok then error(a, 0) end
+	return a, b, c
 end
 local function Default(target)
 	if type(target) == "table" then return target.default end
@@ -116,10 +137,9 @@ local function GameDebuffsHang()
 	local so = _G.NamePlateSetupOptions
 	local barH, fontH = so and tonumber(so.healthBarHeight), so and tonumber(so.healthBarFontHeight)
 	if not (barH and barH > 0 and fontH and fontH > 0) then return nil end
-	local db = DB() or {}
-	local tall = (ns.plateSizes or {}).height and tonumber(db.plateStyleHeight) or 1
+	local tall = (ns.plateSizes or {}).height and tonumber(Get("plateStyleHeight")) or 1
 	barH = barH * tall
-	local nameH = fontH * (tonumber(db.othersMarkLookTextSize) or 1)
+	local nameH = fontH * (tonumber(Get("othersMarkLookTextSize")) or 1)
 	local consts = _G.NamePlateConstants
 	local sel = consts and consts.SELECTED_BORDER_OFFSETS
 	local selUp = sel and tonumber(sel.topLeftY) or 0
@@ -184,8 +204,7 @@ local function GameHeights()
 	local so = _G.NamePlateSetupOptions
 	local cast, icon = so and tonumber(so.castBarHeight), so and tonumber(so.castIconHeight)
 	if not (cast and cast > 0 and icon and icon > 0) then return nil end
-	local db = DB() or {}
-	return cast * (tonumber(db.plateCastHeight) or 1), icon * (tonumber(db.plateCastIconSize) or 1)
+	return cast * (tonumber(Get("plateCastHeight")) or 1), icon * (tonumber(Get("plateCastIconSize")) or 1)
 end
 local function Tenth(v) return math.floor(v * 10 + 0.5) / 10 end
 -- The spell name's letters on screen, bottom and top (not its box: the game may stretch that over
@@ -209,7 +228,7 @@ local function GameLettersHeight()
 	local so = _G.NamePlateSetupOptions
 	local font = so and tonumber(so.castBarFontHeight)
 	if not (font and font > 0) then return nil end
-	return font * (tonumber((DB() or {}).plateCastTextSize) or 1)
+	return font * (tonumber(Get("plateCastTextSize")) or 1)
 end
 ns.PlateQuickGameLettersHeight = GameLettersHeight -- (the tests read it)
 function ns.PlateQuickMeasuredLettersHeight()
@@ -414,7 +433,7 @@ local SWITCHES = {
 			local new
 			for _, w in ipairs(writes) do if w[1] == "plateCastHeight" then new = w[2] end end
 			new = tonumber(new or Default("plateCastHeight")) or 1
-			local now = tonumber((DB() or {}).plateCastHeight) or 1
+			local now = tonumber(Get("plateCastHeight")) or 1
 			if now <= 0 or math.abs(new - now) < 0.001 then return end
 			local function Size(v) return math.max(0.25, math.min(3, v)) end
 			-- (The bar's and the letters' heights now: the game's own numbers (GameHeights, GameLettersHeight,
@@ -428,7 +447,7 @@ local SWITCHES = {
 				local okT, measuredH = pcall(function() return bar.Text:GetStringHeight() * bar.Text:GetEffectiveScale() end)
 				textH = okT and type(measuredH) == "number" and measuredH > 0 and measuredH or nil
 			end
-			local textNow = tonumber((DB() or {}).plateCastTextSize) or 1
+			local textNow = tonumber(Get("plateCastTextSize")) or 1
 			local text = new
 			if math.abs(new - 1) < 0.001 then
 				-- (The game's height: the game's sizes, not worked out.)
@@ -755,6 +774,20 @@ end
 ns.PlateQuickState = function(id)
 	for _, sw in ipairs(SWITCHES) do if sw.id == id then return StateOf(sw) end end
 end
+-- (As shown: the game's place for the name as Left, Center or Right.)
+function ns.PlateQuickStateShown(id)
+	local state = ns.PlateQuickState(id)
+	for _, sw in ipairs(SWITCHES) do if sw.id == id and sw.shows then return sw.shows(state) end end
+	-- (A switch reads on or off by its first line, the name in the bar or not: as "custom", the debuffs'
+	-- measured gap a little off for a plate resized since, its click wrote what was there already.)
+	if state == "custom" then
+		for _, sw in ipairs(SWITCHES) do
+			local line = sw.id == id and not sw.choices and OnList(sw)[1]
+			if line then return Matches(line[1], line[2], line.measured) and "on" or "off" end
+		end
+	end
+	return state
+end
 
 -- What a list writes for a value: its lines, every other target back to its default.
 local function ChoiceWrites(sw, value)
@@ -784,6 +817,7 @@ end
 -- list's, for its value. (Measured with no plate to read: that line left as it is.)
 local function WritesOf(sw, on)
 	if sw.choices then return ChoiceWrites(sw, on) end
+	on = on and on ~= "off" -- (a page's switch says it in a word, its state's)
 	local writes = {}
 	for _, line in ipairs(OnList(sw)) do
 		local value
@@ -793,6 +827,31 @@ local function WritesOf(sw, on)
 	-- (Layout's switch on with a layout switch: its parts do nothing while it's off. Off leaves it.)
 	if on and sw.layout then writes[#writes + 1] = { "plateLayout", true } end
 	return writes
+end
+-- Cast bar height as a number of its own: its spell name and icon follow, as the list's (Nameplates > Style).
+function ns.PlateQuickCastHeight(value)
+	local writes = { { "plateCastHeight", value } }
+	for _, sw in ipairs(SWITCHES) do if sw.id == "castHeight" and sw.follow then sw.follow(writes, value) end end
+	return writes
+end
+-- Every setting a theme may write, the layout's aside (Yours keeps them: PlatePageMore.lua).
+function ns.PlateQuickKeys()
+	local keys, seen = {}, {}
+	local function Add(target)
+		if type(target) == "string" and not seen[target] then seen[target] = true keys[#keys + 1] = target end
+	end
+	for _, sw in ipairs(SWITCHES) do
+		if sw.choices then
+			for _, target in ipairs(Targets(sw)) do Add(target) end
+		else
+			for _, line in ipairs(OnList(sw)) do Add(line[1]) end
+		end
+	end
+	for _, w in ipairs(ns.PlateQuickCastHeight(1)) do Add(w[1]) end
+	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do for _, line in ipairs(theme.raw or {}) do Add(line[1]) end end
+	Add("plateLayout")
+	Add("plateQuickTheme")
+	return keys
 end
 ns.PlateQuickWrites = function(id, on)
 	for _, sw in ipairs(SWITCHES) do if sw.id == id then return WritesOf(sw, on) end end
@@ -1029,6 +1088,10 @@ local function ThemeWrites(key)
 	local theme = ThemeByKey(key) or THEMES[1]
 	local all, was, order = {}, {}, {}
 	local function Write(target, value)
+		-- (A cast setting the nameplates have of their own: that one, Default's under it changes nothing.)
+		if type(target) == "string" and target:find("^plateCast%u") and DB()[target .. "_PLATE"] ~= nil then
+			target = target .. "_PLATE"
+		end
 		if was[target] == nil then
 			was[target] = { Get(target) }
 			order[#order + 1] = target
@@ -1163,6 +1226,7 @@ ns.StyleFrame("platequick", {
 	pickers = true, -- (as Default's: parts as tabs, notes as tooltips)
 	refresh = function()
 		if ns.PlateLayoutChanged then ns.PlateLayoutChanged() end
+		if ns.PlateTypesChanged then ns.PlateTypesChanged() end -- (a kind's own values, set or gone: PlateTypes.lua)
 		if ns.RefreshPlateCastStyle then ns.RefreshPlateCastStyle() end
 		if ns.RefreshPlateHealthStyle then ns.RefreshPlateHealthStyle() end
 		if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end
@@ -1170,7 +1234,7 @@ ns.StyleFrame("platequick", {
 		-- (The aura icons' numbers and crowd control's place on every plate, PlateLayout.lua.)
 		if ns.RefreshPlateAuraLooks then ns.RefreshPlateAuraLooks() end
 		local page = ns.plateQuickPage
-		if page and page.Redraw then page.Redraw() end
+		if page and page.Refresh then page.Refresh() end
 	end,
 	preview = function(parent, width)
 		return ns.MakePlateRowLookPreview(parent, width, "others")
@@ -1255,139 +1319,4 @@ do
 	})
 end
 
--- The Auras tab's page, as Quick's (below): header, switch, preview, the editor beside it.
-function ns.CreatePlateAurasPage(kit)
-	local canvas, content = kit.CreateScrollPage()
-	canvas:Hide()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Auras"])
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("plates"), ns.ShowInIndex("plates", AURAS_PAGE))
-	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
-	local intro = kit.PageIntro(content, title,
-		L["Which plates show buffs and debuffs, and where they sit. The game's own settings are left as they are until you pick one."])
-	local function Changed()
-		local f = Studio.frames.plateauras
-		if f and f.refresh then f.refresh() end
-		if ns.ApplyStyleHolds then ns.ApplyStyleHolds() end
-		kit.Refresh()
-	end
-	local switch = kit.PageSwitch(content, "plateAuras", L["Enable Page"],
-		L["Turns this tab's game aura settings on or off. Off, they're yours again. Place is Quick's: Quick's switch turns it on or off."], intro, Changed)
-	ns.MockPageHeader(content, AURAS_PAGE, title, intro, switch)
-	local function MakeBody()
-		local stack = kit.Stack(switch, "check")
-		local WIDTH = 268
-		local preview = CreateFrame("Frame", nil, content)
-		preview:SetSize(WIDTH, 190)
-		preview.fixedHeight = ns.PLATE_STAGE_H or 230
-		preview.fixedWidth = WIDTH
-		stack:Add(preview, "label")
-		if preview.SetClipsChildren then preview:SetClipsChildren(true) end
-		local Redraw
-		preview.Refresh = function() if Redraw then Redraw() end end
-		ns.StylePopout(preview, kit.Tooltip, L["Auras"])
-		if ns.SoftEdge then ns.SoftEdge(preview) end
-		local holder = ns.MakePlateRowLookPreview(preview, WIDTH, "others", { oneList = true })
-		holder:ClearAllPoints()
-		holder:SetAllPoints(preview)
-		holder.zoomSkip, holder.noAutoFit = true, true
-		holder.plainStage = true
-		if holder.sceneButton then holder.sceneButton:Hide() end
-		-- (No Backdrop button on the Nameplate tabs, the user 2026-12-16; as Default's, Layout's, Cast Bars'.)
-		if preview.backButton then preview.backButton:Hide() end
-		preview.backButton = nil
-		local lookC = ns.LookCStage and ns.LookCStage(preview, holder) -- (look C: the wide stage over the settings)
-		preview.plateStage = holder -- (the stage's click boxes: Studio.lua's Hotspots)
-		Redraw = function()
-			if not holder:IsVisible() then return end
-			holder.fitToHeight = true
-			ns.PlatePreviewFit(holder, preview:GetWidth() or WIDTH, preview:GetHeight() or 230, holder.plateLift or 38)
-		end
-		holder.onStates = Redraw
-		local editor = ns.StyleEditorPage(kit, content, stack, "plateauras", { preview = preview, canvas = canvas,
-			side = not lookC, only = true, pickers = true, lookC = lookC or nil, width = lookC and 590 or nil })
-		ns.plateAurasPage = { canvas = canvas, content = content, preview = preview, holder = holder, editor = editor,
-			Redraw = function() if Redraw then Redraw() end end }
-		canvas:SetScript("OnShow", kit.PageShown(function()
-			kit.Refresh()
-			C_Timer.After(0, function() if Redraw then Redraw() end end)
-		end, content))
-	end
-	ns.LazyPageBody(canvas, AURAS_PAGE, MakeBody)
-	kit.RegisterSubpage(canvas, AURAS_PAGE, L["Auras"])
-end
-
-function ns.CreatePlateQuickPage(kit)
-	local canvas, content = kit.CreateScrollPage()
-	canvas:Hide() -- (at once: a build that stops partway never leaves the page up)
-	local title = kit.Label(content, "GameFontNormalLarge", L["Quick Settings"])
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("plates"), ns.ShowInIndex("plates", PAGE))
-	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
-	local intro = kit.PageIntro(content, title, L["Common nameplate looks in one click. Each changes settings on the other tabs."])
-	local Redraw -- (below)
-	local function Changed()
-		local f = Studio.frames.platequick
-		if f and f.refresh then f.refresh() end
-		kit.Refresh()
-	end
-	-- (Default's switch: the plates' look, and this tab's switches with it.)
-	local switch = kit.PageSwitch(content, "handlePlateStyle", L["Enable Page"],
-		L["Turns the nameplates' look on or off, Smart, Cast Bars and Layout with it."], intro, Changed)
-	ns.MockPageHeader(content, PAGE, title, intro, switch)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-
-	-- The preview: the shared preview frame with the Nameplate Style previewer in it, as
-	-- Layout's (PlateLayoutPage.lua), casting, so every switch shows on it.
-	local WIDTH = 268
-	local preview = CreateFrame("Frame", nil, content)
-	preview:SetSize(WIDTH, 190)
-	preview.fixedHeight = ns.PLATE_STAGE_H or 230
-	preview.fixedWidth = WIDTH
-	stack:Add(preview, "label")
-	if preview.SetClipsChildren then preview:SetClipsChildren(true) end
-	preview.Refresh = function() if Redraw then Redraw() end end
-	ns.StylePopout(preview, kit.Tooltip, L["Quick Settings"])
-	if ns.SoftEdge then ns.SoftEdge(preview) end
-	local holder = ns.MakePlateRowLookPreview(preview, WIDTH, "others", { oneList = true })
-	holder:ClearAllPoints()
-	holder:SetAllPoints(preview)
-	holder.zoomSkip, holder.noAutoFit = true, true
-	holder.plainStage = true -- (the Nameplate tabs' plain stage)
-	holder.iconRows = true -- (its stand-in class icon as Class icon's rows say: PlateLayout.lua's CopyClassIcon)
-	if holder.sceneButton then holder.sceneButton:Hide() end
-	-- (No Backdrop button on the Nameplate tabs, the user 2026-12-16; as Default's, Layout's, Cast Bars'.)
-	if preview.backButton then preview.backButton:Hide() end
-	preview.backButton = nil
-	local lookC = ns.LookCStage and ns.LookCStage(preview, holder) -- (look C: the wide stage over the settings)
-	preview.plateStage = holder -- (the stage's click boxes: Studio.lua's Hotspots)
-	if ns.PlatePreviewStates and not ns.PlatePreviewStates(holder).casting and ns.TogglePlatePreviewState then
-		ns.TogglePlatePreviewState("casting", holder)
-	end
-	-- (Its guides, the width under the plate too: the Nameplate tabs' own, PlateRowLook.lua's
-	-- ns.PlacePlateGuides, drawn by ns.PlatePreviewFit. The user 2026-12-02: "lets standardize the guide".)
-	Redraw = function()
-		if not holder:IsVisible() then return end
-		holder.fitToHeight = true
-		-- (Its Refresh dresses the cast bar (PlateCopy.lua), then the layout goes on, as Layout's
-		-- preview: no StylePlateCast after it, which laid the cast bar out over the layout.)
-		ns.PlatePreviewFit(holder, preview:GetWidth() or WIDTH, preview:GetHeight() or 230, holder.plateLift or 38)
-	end
-	holder.onStates = Redraw
-
-	-- The switches: the Style Studio's editor beside the preview, its parts as sub-tabs.
-	local editor = ns.StyleEditorPage(kit, content, stack, "platequick", { preview = preview, canvas = canvas,
-		side = not lookC, only = true, pickers = true, lookC = lookC or nil, width = lookC and 590 or nil })
-
-	ns.plateQuickPage = { canvas = canvas, content = content, preview = preview, holder = holder, editor = editor,
-		Redraw = function() if Redraw then Redraw() end end, Refresh = function() kit.Refresh() end }
-	canvas:SetScript("OnShow", kit.PageShown(function()
-		kit.Refresh()
-		C_Timer.After(0, function() if Redraw then Redraw() end end)
-	end, content))
-	end
-	ns.LazyPageBody(canvas, PAGE, MakeBody)
-	kit.RegisterSubpage(canvas, PAGE, L["Quick Settings"])
-end
 end) -- (ns.Module "style")

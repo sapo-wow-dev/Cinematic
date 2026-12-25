@@ -231,7 +231,7 @@ local STEPS = {
 		end },
 	{ key = "panel", say = "The settings open on NAMEPLATE STYLE with a row's LOOK panel beside them. Hands off.",
 		apply = function()
-			local opened = OpenPage("Nameplate Style")
+			local opened = OpenPage("Nameplate Marks")
 			for _, each in ipairs(ns.LOOK_PANELS or {}) do
 				if tostring(each.title):find(" - ", 1, true) and not each.pop:IsShown() then
 					each.pop:Show()

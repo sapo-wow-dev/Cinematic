@@ -110,6 +110,7 @@ function ns.PlateStagePicker(holder, opts)
 		if top and top >= overlay:GetFrameLevel() then overlay:SetFrameLevel(math.min(top + 5, 9000)) end
 		local cl, cr, cb, ct = picker.Rect(copy)
 		local selected = opts.selected and opts.selected()
+		if not selected then for _, edge in ipairs(outline) do edge:Hide() end end
 		for _, part in ipairs(opts.parts) do
 			local frame = Field(copy, part.path)
 			local hit = hits[part.key]

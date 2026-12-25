@@ -8,7 +8,7 @@
 -- its editor frame aren't made on retail), so retail players lost them. Each cell: the
 -- pages that hold the setting (ns.PageSettings, the pages built), "none" when none. The
 -- rule (2026-11-26): retail has them on Smart (Nameplate Style's page), as before;
--- Forever keeps them on Layout only.
+-- Forever on Layout only; since the plate is the menu (2026-12), one page on both: Nameplate Style.
 
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
@@ -28,7 +28,7 @@ Matrix.Run({
 		return #found > 0 and table.concat(found, ",") or "none"
 	end,
 	pins = {
-		{ "client=forever", "Nameplate Layout" },
+		{ "client=forever", "Nameplate Style" },
 		{ "client=retail", "Nameplate Style" },
 	},
 })

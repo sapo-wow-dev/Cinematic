@@ -40,8 +40,7 @@ local HOME = {
 	["Unit Style"] = "HUD:units", ["Unit Cast Style"] = "HUD:units", ["Player Cast Style"] = "HUD:units",
 	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
 	["Cooldown Manager Style"] = "HUD:cdm", ["Self Text Style"] = "Combat Text Style",
-	["Nameplate Quick"] = "Nameplates", ["Nameplate Style"] = "Nameplates", ["Nameplate Layout"] = "Nameplates",
-	["Nameplate Auras"] = "Nameplates", ["Nameplate Marks"] = "Nameplates", ["Cast Bar Style"] = "Nameplates",
+	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
 	["Name Style"] = "Nameplate Names", ["Bubble Style"] = "HUD:chat", ["Tooltip Style"] = "Mouseover groups",
 	["Minimap Style"] = "HUD:minimap", ["Visions Style"] = noStyle and "Visions General" or "Style General",
 	["Damage Vision Look"] = "Damage Vision",
@@ -51,8 +50,6 @@ local HOME = {
 }
 -- Icons with several looks: their row of looks, in order (Layout: Forever only).
 local ROWS = {
-	Nameplates = { "Nameplate Quick", "Nameplate Style", "Nameplate Layout", "Nameplate Auras", "Nameplate Marks",
-		"Cast Bar Style" },
 	["HUD:units"] = { "Unit Style", "Unit Cast Style", "Player Cast Style" },
 	["Quest Vision"] = { "Quest Talk Style", "Quest Item Style" },
 }
@@ -180,7 +177,7 @@ if not noStyle and ns.PageMade("Nameplate Auras") and ns.PageMade("Nameplates") 
 		local up = {}
 		for look in pairs(ns.STYLE_PAGES) do if ns.PageOnScreen(look) then up[#up + 1] = look end end
 		local db = ns.GetDB()
-		Check(ns.PageOnScreen("Nameplate Auras"), ("Nameplates' Style tab opens Auras, the look last picked (saved %s, up: %s)")
+		Check(ns.PageOnScreen("Nameplate Style"), ("Nameplates' Style tab opens its one page (saved %s, up: %s)")
 			:format(tostring(db.hubLastTab and db.hubLastTab.Nameplates), table.concat(up, ", ")))
 	end
 end
@@ -229,8 +226,7 @@ if not noStyle then
 	Check(cards ~= nil, "Style > Pages: the gallery is made")
 	local opens = {}
 	for _, card in ipairs(cards and cards.cards or {}) do opens[card.entry.open] = card end
-	local SKIP = { ["Nameplate Quick"] = true, ["Nameplate Layout"] = true, ["Nameplate Auras"] = true,
-		["Nameplate Marks"] = true } -- (Nameplates' other tabs: the Nameplates card opens its row)
+	local SKIP = { ["Nameplate Marks"] = true } -- (Nameplates' rules' grid, opened from its Style page)
 	for _, page in ipairs(made) do
 		if not SKIP[page] then Check(opens[page] ~= nil, "Style > Pages: a card for " .. page) end
 	end

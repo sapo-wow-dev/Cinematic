@@ -207,12 +207,13 @@ local general = ns.MakeGeneralPlatePreview(UIParent, 480)
 local okG, errG = pcall(general.Refresh, general)
 Check("General's screen draws the game's plate", okG and Styled("bar"), errG)
 
--- Nameplate Style's own page (2026-11-23): the Look panel's previewer in its
+-- The rules' grid's page (Nameplate Style's own, 2026-11-23, till the plate became the menu, 2026-12: PlatePage.lua,
+-- checked by platepage.lua): the Look panel's previewer in its
 -- preview, one big game plate with its Unit and State lists (the user: "the
 -- same previewer in both"), the Theme list and Customize on one row.
 local pageEntry
 for _, entry in ipairs(ns.lazySettingsPages or {}) do
-	if entry.name == "Nameplate Style" then pageEntry = entry end
+	if entry.name == "Nameplate Marks" then pageEntry = entry end
 end
 Check("Nameplate Style's page waits to be made", pageEntry ~= nil)
 local okMake, errMake = pcall(pageEntry and pageEntry.Make or error, "test")

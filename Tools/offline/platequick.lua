@@ -22,7 +22,7 @@ end
 
 -- (The page made: on first open since 2026-12-03, Options.lua's lazyPages.)
 if ns.MakeLazyPages then
-	ns.MakeLazyPages("platequick test", { { canvas = ns.SettingsPageCanvas("Nameplate Quick") } })
+	ns.MakeLazyPages("platequick test", { { canvas = ns.SettingsPageCanvas("Nameplate Style") } })
 end
 local f = Studio and Studio.frames.platequick
 Check(f ~= nil, "the platequick frame is registered")
@@ -38,10 +38,9 @@ for _, name in ipairs(names) do
 end
 -- (First since 2026-12-02, the user: "i think I want quick first in the tab now"; second before.
 -- The Nameplates icon's row of looks under its Style tab since 2026-12-11.)
-Check(styleTabs[1] == "Nameplate Quick" and styleTabs[2] == "Nameplate Style",
-	"Quick first in Nameplates' row of looks: " .. table.concat(styleTabs, ", "))
-Check(f.pageCanvas ~= nil, "the Quick page built with the editor")
-Check(ns.plateQuickPage ~= nil and ns.plateQuickPage.holder ~= nil, "the Quick page's preview made")
+-- (One Style page since the plate is the menu, 2026-12: Plates/PlatePage.lua, platepage.lua's checks.)
+Check(#styleTabs == 1 and styleTabs[1] == "Nameplate Style", "one Style tab: " .. table.concat(styleTabs, ", "))
+Check(ns.plateQuickPage ~= nil and ns.plateQuickPage.holder ~= nil, "the page's preview made")
 local PARTS = {}
 for _, part in ipairs(f.parts) do PARTS[#PARTS + 1] = part.label end
 -- (Themes first since 2026-12-03, the user: "First, before Name".)
@@ -598,11 +597,6 @@ end
 -- 3b. No Backdrop button on the Quick or Auras preview (the user 2026-12-16).
 Check(ns.plateQuickPage and ns.plateQuickPage.preview and ns.plateQuickPage.preview.backButton == nil,
 	"Quick: no Backdrop button on its preview")
-Check(not (ns.plateQuickPage and ns.plateQuickPage.preview and ns.plateQuickPage.preview.popButton == nil),
-	"Quick: its Pop out button kept")
-if ns.plateAurasPage and ns.plateAurasPage.preview then
-	Check(ns.plateAurasPage.preview.backButton == nil, "Auras: no Backdrop button on its preview")
-end
 
 -- 4. Quick has no switch of its own (2026-12-16, the user: "turning off quick turns off everything"):
 -- it shared Default's. Flipping it does nothing; Default's still flips, Quick still reads on.

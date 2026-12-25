@@ -30,6 +30,7 @@ ns.CLIENT = ns.isRetail and "retail" or "forever"
 -- Settings whose address isn't where Options.lua records them: on no page,
 -- or on one that's somewhere else's.
 local KEY_ADDRESSES = {
+	plateCastStyle = "Nameplate Style/top", -- (the nameplates' cast bars' look: no switch of its own since the one page)
 	-- (set by the Layout choices in Customize, on the Cinematic page's Settings >
 	-- Profiles tab; "Profiles/..." while Profiles was a page, till 2026-12-08)
 	editModeLayout = "CineMode/Edit Mode layout",
@@ -448,7 +449,7 @@ ns.PROFILE_MODULES = {
 			set("plateInstanceFriends", "hide")
 			set("plateInstanceFriendlyNPCs", "hide")
 		end },
-	{ key = "ultra-plates", name = "Ultra responsive nameplates", scope = { "Nameplate Style", "Nameplate Layout" },
+	{ key = "ultra-plates", name = "Ultra responsive nameplates", scope = { "Nameplate Style", "Nameplate Marks" },
 		tip = "In fights the plates are easy to read at a glance: the farther away a unit is, the fainter its " ..
 		"plate (past 40, 28 and within 11 yards). Normal NPCs are faint and narrower while an elite is " ..
 		"within 40 yards, an enemy after someone else is tinted orange, and mobs that aren't your kill " ..
@@ -458,6 +459,7 @@ ns.PROFILE_MODULES = {
 			set("markOrder", "tapped,targetOutOfRange,target,mouseover,focus,allPast40,allPast28,allIn11,npc,aggroother,aggro")
 			set("markNames", { allPast40 = "Fade 40", allPast28 = "Fade 28", allIn11 = "Fade 11",
 				npc = "Fade non elite", aggroother = "Aggro not on you", targetOutOfRange = "Target out of range" })
+			set("plateSmartCombine", false) -- (its order is made for First one wins)
 			-- (Not your kill first: grey before anything else, the target's arrow still on it.)
 			-- (Its rows ticked: the defaults' are unticked since 2026-12-09.)
 			for _, key in ipairs({ "tappedMarkShow", "targetArrowShow", "mouseoverMarkShow", "focusMarkShow",
@@ -533,7 +535,7 @@ ns.PROFILE_MODULES = {
 	-- profile's picked (ns.OFF_UNTIL_PICKED, Profiles.lua), for players who
 	-- turn on just the pages they want.)
 	{ key = "all-pages-off", name = "Every page off", scope = WithKeysOff({ "Action Style/top", "Advanced Frames/Supported addons",
-		"Audio/top", "Bubble Style/top", "Buffs/debuffs/top", "Cameras/top", "Card Vision/top", "Cast Bar Style/top",
+		"Audio/top", "Bubble Style/top", "Buffs/debuffs/top", "Cameras/top", "Card Vision/top",
 		"Chat/top", "Cooldown Manager/top", "Death Vision/top", "Duel Vision/top", "Effects/top", "Fishing/top", "Gamepad/top",
 		"Quality Settings/top", "Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
 		"Screen Effects/top", "Minimap/top",
@@ -555,7 +557,7 @@ ns.PROFILE_MODULES = {
 		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Screen Effects/top", "Tint/top",
 		"Graphics+/top", "Quality Settings/top",
 		"Style General/top", "Unit Style/top", "Raid Style/top", "Action Style/top", "Personal Style/top",
-		"Tooltip Style/top", "Nameplate Style/top", "Cast Bar Style/top", "Bubble Style/top",
+		"Tooltip Style/top", "Nameplate Style/top", "Bubble Style/top",
 		"Interface Recolor/top", "Minimap Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
 		"Roll Vision/top", "Teleport Vision", "Death Vision/top", "Duel Vision/top", "Emote Vision",
 		"Card Vision/top", "Fishing/top", "Hunter/top", "Cooldown Manager/top" }),

@@ -9118,6 +9118,28 @@ STEPS[#STEPS + 1] = function()
 	ns.db.controlsPageV2 = true
 end
 
+-- Overlapping Smart rules combine since 2026-12-24 (Core's plateSmartCombine), for new installs and a
+-- Reset only: combining changes what an existing setup's plates look like, so a player from before
+-- stays on First one wins, in the live settings, every saved profile and every reset point (a built-in
+-- that says it itself: its own). Cost: once ever, one key per saved profile.
+-- (db: the saved settings; Tools/offline/platetypes.lua hands in pretend ones.)
+function ns.PlateCombineOffForOld(db)
+	db.plateSmartCombine = false
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			if type(saved) == "table" then
+				local store = type(saved.settings) == "table" and saved.settings or saved
+				if store.plateSmartCombine == nil then store.plateSmartCombine = false end
+			end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.plateSmartCombineV1 then return end
+	if not ns.newInstall then ns.PlateCombineOffForOld(ns.db) end
+	ns.db.plateSmartCombineV1 = true
+end
+
 -- Teleport Vision has the camera since 2026-12-24 (CameraRows.lua's PageCast): the Departing scene's row
 -- is off the Scenes page, the page's Camera switch plays it, and the portal no longer waits for it.
 -- What a player sees stays: a profile playing the camera without the vision gets the page on with only

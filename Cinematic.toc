@@ -167,6 +167,7 @@ Atmosphere\Music.lua
 Atmosphere\Letterbox.lua
 Plates\NameRowLook.lua
 UI\TooltipParts.lua
+Plates\PlateTypes.lua
 Plates\PlateParts.lua
 Plates\PlateIcons.lua
 Plates\PlateGuild.lua
@@ -286,6 +287,8 @@ Style\Studio\Frames\FloatingText.lua
 Style\Studio\Frames\RangeLooks.lua
 Style\Studio\Frames\Nameplates.lua
 Plates\PlateQuickPage.lua
+Plates\PlatePage.lua
+Plates\PlatePageMore.lua
 Style\Studio\Frames\Names.lua
 Style\Studio\Frames\Visions.lua
 Style\Studio\Frames\VisionsWorld.lua

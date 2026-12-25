@@ -281,6 +281,7 @@ NEW ON addonFrames.euiRaidBuffOverview | only for a player with EllesmereUI inst
 NEW ON calmShow.addon:euiRaidBuffOverview | as addonFrames.euiRaidBuffOverview above
 NEW ON combatShow.addon:euiRaidBuffOverview | as addonFrames.euiRaidBuffOverview above
 NEW ON enemyShow.addon:euiRaidBuffOverview | as addonFrames.euiRaidBuffOverview above
+UPDATE plateSmartCombineV1 | a mark only: existing players' Smart rules stay on "The first one wins", as they were (Migrations.lua); new installs start with all of them at once. The plan's answer 1 (Tools/plate-is-the-menu-plan.md), built on the user's "ok build", 2026-12-24
 UPDATE teleportColorsV1 | keeps what they see: a profile with the portal on gets teleportVisionOldColors = true, so its ten recolored themes stay as they were until a color (Auto too) is picked on the page; live and saved profiles, reset points, backups and older shared codes. The user, 2026-12-24: "Keep their old ones"
 NEW ON teleportVisionOldColors | the line above
 UPDATE teleportPageV1 | the tele camera moves from the Departing scene to Teleport Vision's page: a profile keeps the camera it had, and one that made the scene its own keeps the scene; live and saved profiles, reset points, backups and older shared codes. The user, 2026-12-24: "commit it together with the teleport vision page"

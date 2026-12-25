@@ -79,12 +79,11 @@ if plateIcon then
 	Check(Opens() == "Nameplates", "nothing saved: the Nameplates line opens Show (" .. tostring(Opens()) .. ")")
 	Open("Nameplate Style")
 	Check(Opens() == "Nameplate Style", "Default picked: it opens Default next time (" .. tostring(Opens()) .. ")")
-	if not ns.isRetail then -- (no Layout page on retail yet: PlateLayoutPage.lua)
-		Open("Nameplate Layout")
-		Check(Opens() == "Nameplate Layout", "Layout picked: it opens Layout next time (" .. tostring(Opens()) .. ")")
+	-- (The old tabs' names, one page since 2026-12: links and favorites with them open it.)
+	for _, old in ipairs({ "Nameplate Layout", "Nameplate Quick", "Nameplate Auras", "Cast Bar Style" }) do
+		Open(old)
+		Check(Opens() == "Nameplate Style", old .. " opens the one Style page (" .. tostring(Opens()) .. ")")
 	end
-	Open("Nameplate Quick")
-	Check(Opens() == "Nameplate Quick", "Quick picked: it opens Quick next time (" .. tostring(Opens()) .. ")")
 	-- Its left list line opens its first tab, Show, whatever was open last (the user
 	-- 2026-12-11: Action Bars' line opened on Style, the tab last open there). The
 	-- line's own OnShow, as the game shows it; Select saves the tab it opened.
@@ -103,7 +102,7 @@ if plateIcon then
 		-- The window opened to a page by name (a link, search, favorite, /cine find; the
 		-- window closed): its line shows in that same moment and keeps that page, not the
 		-- icon's first tab. Run qd36d: Nameplate Style opened at Nameplates > Show.
-		for _, page in ipairs({ "Nameplate Style", "Nameplate Layout", "Nameplate Auras" }) do
+		for _, page in ipairs({ "Nameplate Style", "Nameplate Marks" }) do
 			-- (Only the client's pages: Layout is Forever's alone.)
 			if ns.IsHubPage(page) then
 			Later()

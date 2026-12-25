@@ -966,6 +966,41 @@ do
 				#wrong == 0 and tried or #wrong .. " of " .. tried .. " wrong; " .. table.concat(wrong, "; "))
 		end
 	end
+	-- Several setups in a row, as working a theme out goes through them (its size, then its width, then in the
+	-- bar), and back to the game's: the kept place was read while the name's width had it moved. (Run q2b46,
+	-- 2026-12-24: the Theme view's big plate left with its name in the bar, The game's picked.)
+	for _, classic in ipairs({ false, true }) do
+		local want = {}
+		for i, to in ipairs(SETUPS) do
+			local fresh, freshUf = Plate(classic)
+			Put(fresh, to)
+			want[i] = Where(freshUf)
+		end
+		local wrong, tried, seed = {}, 0, 7
+		local function Pick(n) seed = (seed * 1103515245 + 12345) % 2147483648 return math.floor(seed / 65536) % n + 1 end
+		for walk = 1, 300 do
+			local plate, uf = Plate(classic)
+			local path = {}
+			for step = 1, 5 do
+				-- (The first walk: the theme's own order.)
+				local i = walk == 1 and ({ 3, 4, 4, 1, 1 })[step] or step == 5 and Pick(2) == 1 and 1 or Pick(#SETUPS)
+				path[step] = SETUPS[i][1]
+				if walk > 1 and Pick(3) == 1 then
+					uf:UpdateAnchors()
+					path[step] = "laid out, " .. path[step]
+				end
+				Put(plate, SETUPS[i])
+				if Pick(2) == 1 then Put(plate, SETUPS[i]) end
+				tried = tried + 1
+				if Where(uf) ~= want[i] then
+					wrong[#wrong + 1] = table.concat(path, " > ") .. ": " .. Where(uf) .. ", not " .. want[i]
+					break
+				end
+			end
+		end
+		Check(("name, setups in a row (%s): as if it only ever had the last"):format(classic and "Classic" or "both sides"),
+			#wrong == 0, #wrong == 0 and tried or #wrong .. " of 300 walks wrong; " .. table.concat(wrong, "; ", 1, math.min(6, #wrong)))
+	end
 	local count = 0
 	for _ in pairs(looks) do count = count + 1 end
 	Check("name setups: they do differ, or the four above prove nothing", count >= 8, count)

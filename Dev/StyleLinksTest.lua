@@ -31,8 +31,7 @@ local BACK = {
 	{ "Personal Style", "HUD:prd" }, { "Raid Style", "HUD:party" }, { "Action Style", "HUD:bars" },
 	{ "Cooldown Manager Style", "HUD:cdm" }, { "Minimap Style", "HUD:minimap" },
 	{ "Bubble Style", "Chat bubbles" }, { "Tooltip Style", "Tooltips" },
-	{ "Nameplate Style", "Nameplates" }, { "Nameplate Marks", "Nameplates" }, { "Cast Bar Style", "Nameplates" },
-	{ "Nameplate Layout", "Nameplates" }, { "Nameplate Quick", "Nameplates" }, -- (Style hub pages since 11-25 and 12-01)
+	{ "Nameplate Style", "Nameplates" },
 	{ "Name Style", "Nameplate Names" },
 	{ "Letterbox Style", "Letterbox" }, { "Weather Style", "Weather" },
 	{ "Vitals Style", "Vitals Vision" }, { "Roll Style", "Roll Vision" },
@@ -45,8 +44,7 @@ local FORWARD = {
 	{ "Letterbox", "Letterbox Style" }, { "Weather", "Weather Style" },
 	{ "Vitals Vision", "Vitals Style" }, { "Roll Vision", "Roll Style" }, { "Quest Vision", "Quest Talk Style" },
 	{ "Damage Vision", "Damage Vision Look" }, { "Emote Vision", "Emote Vision Style" },
-	-- (Nameplates' palette opens the first Nameplate tab, Quick since 2026-12-02.)
-	{ "Card Vision", "Card Styles" }, { "Nameplates", "Nameplate Quick" },
+	{ "Card Vision", "Card Styles" }, { "Nameplates", "Nameplate Style" },
 	{ "Nameplate Names", "Name Style" }, { "Chat bubbles", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
 	{ "Minimap", "Minimap Style" },
 }

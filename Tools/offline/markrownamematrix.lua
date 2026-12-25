@@ -19,7 +19,7 @@ local client = arg and arg[1] or "forever"
 local function Cell(c)
 	CinematicDB = nil
 	local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
-	pcall(ns.OpenOptions, "Nameplate Style")
+	pcall(ns.OpenOptions, "Nameplate Marks")
 	local act = ns.markRowActions
 	if not act then return "no row actions" end
 	local db = ns.db

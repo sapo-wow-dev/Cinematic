@@ -6,13 +6,14 @@
 -- it, as a shared or older layout could hold), then the arrow keys: Shift+Right
 -- three times, or Left once. Each cell: the level box's left / right after.
 -- The range, every way of moving (the user, 2026-11-25): 250 across, 150 up / down.
+-- (Since the plate is the menu, 2026-12: on Nameplates > Style's page, a part opened, platepage_drive.lua.)
 -- luacheck: ignore 111 112 113 121 122 212 431
 local parts = dofile("Tools/offline/gameplate_parts.lua")(function() end)
 local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
 	issecretvalue = function() return false end
 	parts.Install()
 end)
-local page = ns.plateLayoutPage
+local page = dofile("Tools/offline/platepage_drive.lua")(ns)
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -30,7 +31,6 @@ Matrix.Run({
 		keys.EnableKeyboard = function() end
 		page.holder.IsMouseOver = function() return true end
 		page.holder.IsVisible = function() return true end
-		ns.PlateLayoutPageKeys()
 		local onKey = keys:GetScript("OnKeyDown")
 		if not onKey then return "no keys" end
 		if c.action == "shiftRight3" then

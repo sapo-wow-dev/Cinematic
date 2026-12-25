@@ -119,11 +119,19 @@ return function(Note)
 				end
 			end
 			Note(("list %s %d, %d timed"):format(which, count, timed))
-			-- (An icon per aura in the list, its cooldown set from its times, as SetAura does.)
+			-- (An icon per aura in the list, its cooldown set from its times, as SetAura does. Used again at the
+			-- next refresh, as the game's pool does: made anew each time, a redrawn preview had 1,265 up and took 200 ms.)
+			local items = rawget(listFrame, "madeItems") or {}
+			rawset(listFrame, "madeItems", items)
+			for _, item in ipairs(items) do item:Hide() end
+			local at = 0
 			for _, aura in pairs(auraList) do
 				if type(aura) == "table" then
-					local item = Sub("Frame", listFrame)
-					item.Cooldown = Sub("Cooldown", item)
+					at = at + 1
+					local item = items[at] or Sub("Frame", listFrame)
+					items[at] = item
+					item:Show()
+					item.Cooldown = rawget(item, "Cooldown") or Sub("Cooldown", item)
 					local start, duration = aura.expirationTime - aura.duration, aura.duration
 					item.Cooldown.GetCooldownTimes = function() return start * 1000, duration * 1000 end
 				end

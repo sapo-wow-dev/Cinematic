@@ -1543,8 +1543,11 @@ end
 -- Polls every `every` seconds (default 0.25). Dev only: a read per poll.
 function Run:WaitStable(ok, hold, timeout, every)
 	every = every or 0.25
-	local start, since = GetTime(), nil
-	while GetTime() - start < timeout do
+	local start, since, looks = GetTime(), nil, 0
+	-- (Looked at 10 times at least: one long freeze before it (every settings page made, 6 s, platestyle q5557)
+	-- counts whole on the next frame, and the wait gave up on a page that was up.)
+	while GetTime() - start < timeout or looks < 10 do
+		looks = looks + 1
 		local good, value = pcall(ok)
 		if good and value then
 			since = since or GetTime()

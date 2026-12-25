@@ -108,11 +108,13 @@ end
 -- (shown) / false (hidden) }, or nil for none at all.
 -- over: { key = value } in place of the row's own (the Look panel's preview,
 -- for a choice pointed at: never saved).
-function ns.PlateRowLookFor(kind, over)
+-- plateType: a kind of plate with values of its own ("hostile"..., PlateTypes.lua; nil: none): they go
+-- under the row's and over Default's.
+function ns.PlateRowLookFor(kind, over, plateType)
 	-- (nil: none at all, the page off. false: a plate no row fits, All
 	-- names' alone.)
 	if kind == nil then return nil end
-	if not kind then
+	if not kind and not plateType then
 		local look = {}
 		return NamesLayer(look) and look or nil
 	end
@@ -121,23 +123,40 @@ function ns.PlateRowLookFor(kind, over)
 			if IsDefault(key, over[key]) then return nil end
 			return over[key]
 		end
+		if not kind then return nil end
 		return Own(key, kind)
 	end
+	-- (The value, and whose it is: the row's (kind), "type" the kind of plate's, else Default's.)
 	local function Get(key)
-		local value = Mine(key)
-		if value == nil and kind ~= "others" then value = Own(key, "others") end
-		return value
+		local pointed = over and over[key] ~= nil
+		local value
+		if kind ~= "others" or pointed or not plateType then value = Mine(key) end
+		if value ~= nil or (pointed and kind == "others") then return value, kind end
+		if plateType then
+			local own = ns.PlateTypeOwn(plateType, key)
+			if own ~= nil then
+				if IsDefault(key, own) then return nil end
+				return own, "type"
+			end
+		end
+		if kind == "others" and plateType or kind and kind ~= "others" then value = Own(key, "others") end
+		return value, "others"
+	end
+	-- (A setting beside one of those, from the same place: Custom's size and color.)
+	local function Beside(key, from)
+		if from ~= "type" then return ns.TargetMarkOwn(key, from) end
+		local own = ns.PlateTypeOwn(plateType, key)
+		if own == nil then return DEFAULT_VALUE[key] end
+		return own
 	end
 	local look, any = {}, false
 	local texture = Get("LookTexture")
 	if texture ~= nil then look.texture, any = texture, true end
-	local border = Get("LookBorder")
+	local border, from = Get("LookBorder")
 	if border ~= nil then
 		-- (Custom's size and color from the same row as the border's kind.)
-		local from = Mine("LookBorder") ~= nil and kind or "others"
-		local values = { b = border, bSize = ns.TargetMarkOwn("LookBorderSize", from),
-			bR = ns.TargetMarkOwn("LookBorderR", from), bG = ns.TargetMarkOwn("LookBorderG", from),
-			bB = ns.TargetMarkOwn("LookBorderB", from) }
+		local values = { b = border, bSize = Beside("LookBorderSize", from), bR = Beside("LookBorderR", from),
+			bG = Beside("LookBorderG", from), bB = Beside("LookBorderB", from) }
 		look.border = { ns.StyleBorder({ b = values.b, bSize = values.bSize, bR = values.bR, bG = values.bG,
 			bB = values.bB }, "b") }
 		any = true
@@ -158,18 +177,17 @@ function ns.PlateRowLookFor(kind, over)
 	if level ~= nil then look.level, any = level == "show", true end
 	-- (The fill fading to a second color, left to right: { r, g, b } it fades
 	-- to, or false for none; its color from the same row as the setting.)
-	local gradient = Get("LookGradient")
+	local gradient, gradFrom = Get("LookGradient")
 	if gradient ~= nil then
 		look.gradient = false
 		-- (Fade's Darker and Lighter, the mock 2026-11-25: from the bar's own color, PlateHealthStyle's Shade.)
 		if gradient == "darker" or gradient == "lighter" then look.gradient = { mode = gradient } end
 		if gradient == "on" then
-			local from = Mine("LookGradient") ~= nil and kind or "others"
 			local function Part(key)
 				-- (Not "a and b and c": false, not nil, when from isn't kind.)
 				local value
-				if from == kind and over then value = over[key] end
-				if value == nil then value = ns.TargetMarkOwn(key, from) end
+				if gradFrom == kind and over then value = over[key] end
+				if value == nil then value = Beside(key, gradFrom) end
 				return tonumber(value) or DEFAULT_VALUE[key]
 			end
 			look.gradient = { Part("LookGradR"), Part("LookGradG"), Part("LookGradB") }
@@ -188,10 +206,12 @@ end
 local KEEP = 2
 local anyAt, anyNow = -100, false
 local looks = {} -- [kind] = { look (false: none), sig }
+local typedLooks = {} -- [a kind of plate with values of its own] = the same (PlateTypes.lua)
 local looksAt = -100
 function ns.PlateLooksChanged()
 	anyAt, looksAt = -100, -100
 	wipe(looks)
+	wipe(typedLooks)
 end
 function ns.PlateLooksOn()
 	local now = GetTime()
@@ -203,6 +223,10 @@ function ns.PlateLooksOn()
 		anyNow = anyNow or ns.PlateRowHasLook("others")
 		-- (All names' outline or shadow reach every plate's name.)
 		anyNow = anyNow or AllNames("LookOutline") ~= nil or AllNames("LookShadow") ~= nil
+		-- (A kind of plate's own look: PlateTypes.lua.)
+		if not anyNow and ns.PlateTypesOn and ns.PlateTypesOn() then
+			for _, key in ipairs(MAIN_KEYS) do anyNow = anyNow or ns.PlateTypeAny(key) end
+		end
 	end
 	return anyNow
 end
@@ -317,13 +341,23 @@ function ns.ApplyPlateRowLook(plate, kind)
 	if now - looksAt > KEEP then
 		looksAt = now
 		wipe(looks)
+		wipe(typedLooks)
 	end
 	local key = kind == nil and "-" or kind == false and "+" or kind
-	local kept = looks[key]
+	local plateType = kind ~= nil and ns.PlateTypeOf and ns.PlateTypeOf(plate) or nil
+	local from = looks
+	if plateType then
+		from = typedLooks[plateType]
+		if not from then
+			from = {}
+			typedLooks[plateType] = from
+		end
+	end
+	local kept = from[key]
 	if not kept then
-		local made = ns.PlateRowLookFor(kind)
+		local made = ns.PlateRowLookFor(kind, nil, plateType)
 		kept = { made or false, Signature(made) }
-		looks[key] = kept
+		from[key] = kept
 	end
 	local look, sig = kept[1] or nil, kept[2]
 	local entry = applied[plate]
@@ -715,6 +749,36 @@ end
 -- holder.gameScale, gameShift, gameLift: the game plate bigger (moved left, its
 -- bottom this high), that page's.)
 -- (opts: { oneList = true }: the unit and the states in one Preview list.)
+-- A sample's kind of plate (ns.PLATE_TYPES).
+ns.SAMPLE_TYPES = { Hostile = "hostile", Neutral = "neutral", Friendly = "friendly", Player = "player",
+	["Enemy player"] = "player", ["Friendly player"] = "player" }
+-- A preview's bar at your Width and Height, as PlateParts.lua's SetPlateSize lays out a real plate: the
+-- cast bar container held in, the health bar's height, the rest hanging on them. The game's own anchors
+-- first where ours were on. Per draw: nothing asked while both are 1 and were.
+local function SizeCopy(holder, copy, plateType)
+	local bar, cast = copy and copy.HealthBarsContainer, copy and copy.CastBarsContainer
+	if not (bar and cast and ns.plateSizes and copy.UpdateAnchors) then return end
+	local db = ns.db or {}
+	local on = ns.StyleOn and ns.StyleOn("handlePlateStyle")
+	local function Now(key)
+		return on and (tonumber(plateType and ns.PlateTypeOwn(plateType, key)) or tonumber(db[key])) or 1
+	end
+	local width = ns.plateSizes.width and Now("plateStyleWidth") or 1
+	local height = ns.plateSizes.height and Now("plateStyleHeight") or 1
+	local none = math.abs(width - 1) < 0.001 and math.abs(height - 1) < 0.001
+	if none and not holder.copySized then return end
+	holder.copySized = not none
+	pcall(copy.UpdateAnchors, copy)
+	if none then return end
+	pcall(function()
+		local castWidth, own = cast:GetWidth(), bar:GetHeight()
+		local inset = (copy:GetWidth() - castWidth) / 2 + castWidth * (1 - width) / 2
+		cast:ClearAllPoints()
+		cast:SetPoint("BOTTOMLEFT", copy, "BOTTOMLEFT", inset, 0)
+		cast:SetPoint("BOTTOMRIGHT", copy, "BOTTOMRIGHT", -inset, 0)
+		bar:SetHeight(own * height)
+	end)
+end
 function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 	local L = ns.L
 	local holder = CreateFrame("Frame", nil, parent)
@@ -970,7 +1034,9 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 			nameColor = { 1, 1, 1 }
 			level = UnitLevel("player")
 		end
-		local look = ns.PlateRowLookFor(kind, over) or {}
+		-- (Its kind of plate's own values, while any kind has some: PlateTypes.lua.)
+		local plateType = ns.PlateTypesOn and ns.PlateTypesOn() and ns.SAMPLE_TYPES[sample[1]] or nil
+		local look = ns.PlateRowLookFor(kind, over, plateType) or {}
 		-- (Default's colors and Fade for the sample's kind of unit (Nameplate Style's Colors,
 		-- the mock 2026-11-25), under the row's own: Not your kill when Tapped is ticked.)
 		local sampleKind = sample.kindKey or "hostileNpcs"
@@ -985,9 +1051,11 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 		end
 		if look.gradient == nil and ns.PlateKindFade then look.gradient = ns.PlateKindFade(sampleUnit, sampleKind) end
 		-- (The row's color, where it paints the bar or the name.)
-		local paint = ns.TargetMarkOwn and ns.TargetMarkOwn("PlateColor", kind) == "custom"
-		local color = paint and { ns.TargetMarkOwn("PlateR", kind) or 1, ns.TargetMarkOwn("PlateG", kind) or 1,
-			ns.TargetMarkOwn("PlateB", kind) or 1 }
+		-- ("same": its mark's, where that's a color of its own.)
+		local paint = ns.TargetMarkOwn and ns.TargetMarkOwn("PlateColor", kind)
+		local from = paint == "custom" and "Plate" or paint == "same" and ns.TargetMarkOwn("Color", kind) == "custom" and ""
+		local color = from and { ns.TargetMarkOwn(from .. "R", kind) or 1, ns.TargetMarkOwn(from .. "G", kind) or 1,
+			ns.TargetMarkOwn(from .. "B", kind) or 1 }
 		local paintBar = color and ns.TargetMarkOwn("ColorBar", kind) and color or defaultBar
 		local paintName = color and ns.TargetMarkOwn("ColorName", kind) and color or defaultName
 		if paintBar then barColor = paintBar end
@@ -1025,11 +1093,19 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 			if ns.StyleOverride and ns.PlatePartFrames and ns.PLATE_PARTS then
 				local unitFrame = game.UnitFrame or game.gameCopy
 				self.overHidden = self.overHidden or {}
+				local crowd = unitFrame.AurasFrame and unitFrame.AurasFrame.CrowdControlListFrame
+				local crowdOver = ns.StyleOverride("platePartCrowd")
+				local ownOn = plateType and (not ns.StyleOverrideOn or ns.StyleOverrideOn("platePartCrowd"))
+				crowdOver = ownOn and ns.PlateTypeOwn(plateType, "styleOver_platePartCrowd") or crowdOver
 				for _, part in ipairs(ns.PLATE_PARTS) do
-					local hide = ns.StyleOverride("platePart" .. part) == "hide"
+					local over1 = ns.StyleOverride("platePart" .. part)
+					over1 = ownOn and ns.PlateTypeOwn(plateType, "styleOver_platePart" .. part) or over1
 					-- (The name's opacity as on your plates: Nameplate Quick's Name list, PlateParts.lua.)
 					local alpha = part == "Name" and ns.PlateNameAlpha and ns.PlateNameAlpha() or 1
+					if part == "Name" and plateType then alpha = tonumber(ns.PlateTypeOwn(plateType, "plateNameAlpha")) or alpha end
 					for _, frame in ipairs(ns.PlatePartFrames(unitFrame, part)) do
+						local hide = over1 == "hide"
+						if frame == crowd and (crowdOver == "hide" or crowdOver == "show") then hide = crowdOver == "hide" end
 						if hide then
 							frame:SetAlpha(0)
 							self.overHidden[frame] = true
@@ -1043,6 +1119,7 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 					end
 				end
 			end
+			SizeCopy(self, game.gameCopy, plateType)
 			if self.gameScale then
 				game:SetScale(self.gameScale)
 				game:ClearAllPoints()
@@ -1199,8 +1276,7 @@ end
 -- its highest part, not by fixed numbers. holder: MakePlateRowLookPreview's; width,
 -- height: its room; lift: where its plate's bottom may start. Leaves
 -- holder.previewLayout (the layout it put on) and holder.debuffLift.
-local LAYOUT_KIND = { Hostile = "hostile", Neutral = "neutral", Friendly = "friendly", Player = "player",
-	["Enemy player"] = "player", ["Friendly player"] = "player" }
+local LAYOUT_KIND = ns.SAMPLE_TYPES
 local FIT_PARTS = { "name", "HealthBarsContainer", "AurasFrame.DebuffListFrame", "AurasFrame.BuffListFrame",
 	"AurasFrame.CrowdControlListFrame", "CastBarsContainer.castBar", "PlayerLevelDiffFrame", "RaidTargetFrame",
 	"ClassificationFrame", "SoftTargetFrame.Icon",

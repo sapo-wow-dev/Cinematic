@@ -153,7 +153,7 @@ local TOURS = {
 		"Cooldown Manager", "Swing timer", "Tooltips", "Nameplates" } },
 	-- (Every look in the Style hub since 2026-11-17: the Interface's frames', the Visions', Atmosphere's.)
 	{ "tour-style", "Style", { "Style General", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
-		"Action Style", "Nameplate Style", "Cast Bar Style", "Name Style", "Combat Text Style", "Bubble Style",
+		"Action Style", "Nameplate Style", "Name Style", "Combat Text Style", "Bubble Style",
 		"Tooltip Style", "Visions Style", "Vitals Style", "Quest Talk Style", "Quest Item Style", "Roll Style",
 		"Letterbox Style", "Weather Style" } },
 	{ "tour-camera", "Camera", { "Cameras", "Scenes", "Camera Scripts", "My Shots" } },

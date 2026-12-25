@@ -318,6 +318,7 @@ ns.styleChanges.handlePlateStyle = function()
 	if ns.PlateHealthLive() or ns.PlateCastLive("PLATE") or ns.PlateDefaultColoursOn() then return true end
 	if ns.PlateNameAlpha() < 1 then return true end
 	if db.plateAuraNumbers == false then return true end
+	if type(db.plateTypes) == "table" and next(db.plateTypes) ~= nil then return true end -- (a kind's own values)
 	if ns.PlateQuickThemeNow then
 		local key, edited = ns.PlateQuickThemeNow()
 		if key ~= "game" or edited then return true end
@@ -648,8 +649,7 @@ ns.STYLE_PAGES = {
 	["Unit Style"] = true, ["Unit Cast Style"] = true, ["Player Cast Style"] = true, ["Personal Style"] = true,
 	["Raid Style"] = true, ["Action Style"] = true, ["Cooldown Manager Style"] = true,
 	["Combat Text Style"] = true, ["Self Text Style"] = true,
-	["Nameplate Quick"] = true, ["Nameplate Style"] = true, ["Nameplate Layout"] = true, ["Nameplate Auras"] = true,
-	["Nameplate Marks"] = true, ["Cast Bar Style"] = true, ["Name Style"] = true,
+	["Nameplate Style"] = true, ["Nameplate Marks"] = true, ["Name Style"] = true,
 	["Bubble Style"] = true, ["Tooltip Style"] = true, ["Minimap Style"] = true,
 	["Visions Style"] = true, ["Damage Vision Look"] = true, ["Vitals Style"] = true, ["Range Hint Style"] = true,
 	["Quest Talk Style"] = true, ["Quest Item Style"] = true, ["Roll Style"] = true, ["Emote Vision Style"] = true,
@@ -667,12 +667,8 @@ local lastLook = {}
 -- and the Studio frame whose settings of yours light its dot: a variant's (Default: the first; Cast Bars: the
 -- plates'), the frame's other variants (Smart: its rows), or all of it.
 local SECTIONS = {
-	["Nameplate Quick"] = { icon = "SectionQuick", frame = "platequick" },
 	["Nameplate Style"] = { icon = "SectionDefault", frame = "plates", first = true },
-	["Nameplate Layout"] = { icon = "SectionLayout", frame = "platelayout" },
-	["Nameplate Auras"] = { icon = "SectionAuras", frame = "plateauras" },
 	["Nameplate Marks"] = { icon = "SectionSmart", frame = "plates", rows = true },
-	["Cast Bar Style"] = { icon = "SectionCast", frame = "cast", variant = "PLATE" },
 }
 ns.LOOK_SECTIONS = SECTIONS -- (the tests read it)
 -- Whether a section holds settings of yours. Asked as its bar is laid out or a setting changes, never per
@@ -1068,7 +1064,6 @@ local MOCK_HEAD_H = 12
 -- (Run q29ae: 5 units moved Default 3 on screen (scale ~0.6): now 8 for 17. Cast Bars' stack hangs from its own
 -- page switch, so its 20 (12 on screen) goes there, in MockPageHeader: the title's lift never moved it.)
 local MOCK_LIFT = { ["Nameplate Style"] = 8, ["Nameplate Marks"] = 8 }
-local SWITCH_LIFT = { ["Cast Bar Style"] = 20 }
 function ns.MockPageChrome(content, panel, page)
 	content.mockLift = content.mockLift or MOCK_LIFT[page]
 	-- (No solid ground under the page or its panel: it sits on the game's own window, as every
@@ -1312,15 +1307,6 @@ function ns.MockPageHeader(content, page, title, intro, switch)
 		switch:SetAlpha(0)
 		switch:EnableMouse(false)
 		switch:SetHeight(1)
-		-- (Everything under it hangs from it: moved up so this tab's stage sits as far under the pills as the others'.)
-		local lift = SWITCH_LIFT[page]
-		if lift then
-			local point, relative, relPoint, x, y = switch:GetPoint(1)
-			if point then
-				switch:ClearAllPoints()
-				switch:SetPoint(point, relative, relPoint, x, y + lift)
-			end
-		end
 	end
 end
 
@@ -1459,22 +1445,9 @@ local SHOW_IN_TABS = {
 	plates = {
 		{ "Show", "Nameplates", "CineMode hides nameplates: pick which show, and when." },
 		{ "Icons", "Plate Icons", "Icons beside players' health bars on their nameplates." },
-		-- (One switch each for the looks players ask for most, first (the user, 2026-12-02: "i think I want
-		-- quick first in the tab now"; second since 2026-12-01): PlateQuickPage.lua.)
-		{ "Quick", "Nameplate Quick", "Common nameplate looks in one click." },
-		{ "Default", "Nameplate Style", "How the nameplates look, before Smart's rows." },
-		-- (Where each plate part sits: PlateLayoutPage.lua, right after Default (the user, 2026-11-25).
-		-- WoW Forever only for now.)
-		{ "Layout", "Nameplate Layout", "Where each part of the nameplates sits, and the plate's balance.",
-			has = function() return not ns.isRetail and ns.CreatePlateLayoutPage ~= nil end },
-		-- (Nameplate Style's rows, its second part: Options.lua's CreateTargetArrowPanel)
-		-- (Which plates show auras, and where they sit: the game's own settings held while picked, and
-		-- ours. PlateQuickPage.lua's CreatePlateAurasPage, 2026-12-10.)
-		{ "Auras", "Nameplate Auras", "Which plates show buffs and debuffs, and where they sit." },
-		-- (Cast Bars before Smart, the look D plan the user OK'd 2026-12-11: the parts of a plate first,
-		-- then Smart's rows over them all.)
-		{ "Cast Bars", "Cast Bar Style", "How the nameplates' cast bars look." },
-		{ "Smart", "Nameplate Marks", "Rows that mark and color plates, like your target, focus and aggro." },
+		-- (One page since 2026-12-24, PlatePage.lua: Quick, Default, Layout, Auras, Cast Bars and Smart were
+		-- six tabs. The fourth: opened again while picked, from Smart's grid under it.)
+		{ "Style", "Nameplate Style", "How the nameplates look, and what changes it: your target, aggro...", true },
 	},
 	names = {
 		{ "Show", "Nameplate Names", "CineMode hides names over heads: pick which show, and when." },
@@ -1518,7 +1491,7 @@ function ns.ShowInTabs(key)
 	local L, list = ns.L, {}
 	for _, each in ipairs(SHOW_IN_TABS[key]) do
 		if not each.has or each.has() then
-			list[#list + 1] = { L[each[1]], each[2], L[each[3]], back = each.back, backSection = each.backSection,
+			list[#list + 1] = { L[each[1]], each[2], L[each[3]], each[4], back = each.back, backSection = each.backSection,
 				gone = each.gone, rename = each.rename }
 		end
 	end

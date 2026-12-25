@@ -202,7 +202,7 @@ local function OnePage(r, index, count, page)
 	ns.OpenOptions(page.name)
 	r:Sleep(OPEN_WAIT)
 	-- (The page itself drawn: a page with next to no words shown is blank.
-	-- Under 5: a short page, Cast Bar Style's Look tab, shows 6.)
+	-- Under 5: a short page, an old tab's, showed 6.)
 	local pageWords = Words(page.canvas, 0)
 	r:Log(("page shows %d words"):format(pageWords))
 	page.blank = pageWords < 5 and ("the page looks blank (%d words shown)"):format(pageWords) or nil

@@ -19,6 +19,9 @@ local PART_FRAMES = {
 	Buffs = { "AurasFrame.BuffListFrame" },
 	Debuffs = { "AurasFrame.DebuffListFrame", "AurasFrame.CrowdControlListFrame", all = true,
 		fallback = { "BuffFrame" } },
+	-- (Crowd control shown or hidden apart from Debuffs: styleOver_platePartCrowd, ApplyPlate.)
+	DebuffsAlone = { "AurasFrame.DebuffListFrame", fallback = { "BuffFrame" } },
+	Crowd = { "AurasFrame.CrowdControlListFrame" },
 	-- (On the plates that are up. Over the rest, the Names grid's Raid marker
 	-- row keeps one of Effects' own.)
 	RaidMarker = { "RaidTargetFrame" },
@@ -35,7 +38,26 @@ local levels = {}
 -- Kinds with parts of their own (the Nameplates page's kind rows, opened,
 -- Use custom parts ticked: plateOwnParts<kind>): levels[kind][part] as
 -- levels', and each plate's kind (ns.PlateKindOf) as it's first asked.
-local kindParts = { levels = {}, kinds = {} }
+local kindParts = { levels = {}, kinds = {}, overKeys = {} }
+for _, part in ipairs(ns.PLATE_PARTS or {}) do kindParts.overKeys[part] = "styleOver_platePart" .. part end
+-- A part's level on a plate of a kind with values of its own (Nameplates > Style, a part's type
+-- picker; PlateTypes.lua): hidden or shown on that kind alone, the name at its own opacity.
+function kindParts.TypeLevel(kind, part, level)
+	local over = kindParts.oversOn and ns.PlateTypeOwn(kind, kindParts.overKeys[part]) or nil
+	if over == "hide" then return 0 end
+	if over == "show" then level = 1 end
+	if part == "Name" then
+		local all = ns.PlateNameAlpha()
+		local alpha = tonumber((ns.PlateTypeOwn(kind, "plateNameAlpha"))) or (over == "show" and all) or nil
+		if alpha then level = math.min(1, (over == "show" and 1 or all > 0 and level / all or level) * alpha) end
+	end
+	return level
+end
+-- Crowd control's own Shown on a plate ("hide" / "show"; nil: it goes with Debuffs).
+function kindParts.CrowdOver(kind)
+	local own = kind and kindParts.oversOn and ns.PlateTypeOwn(kind, "styleOver_platePartCrowd") or nil
+	return own or kindParts.crowd or nil
+end
 
 -- A plate held up only for its name (see ns.SetPlateBody): how much of its
 -- alpha the rest of it gets ([plate] = 0 to 1, nil for all of it), and the
@@ -1965,9 +1987,13 @@ local function ApplyPlate(plate, personal)
 	-- of the hurt too, tested 2026-11-19. HealVisionFrames.lua.)
 	local healHeld = plate ~= personal and ns.HealVisionPlateUnit
 		and ns.HealVisionPlateUnit(plate.namePlateUnitToken or unitFrame.unit)
+	-- (Its kind's own values, while any kind has some: PlateTypes.lua.)
+	local typed = plate ~= personal and not healHeld and ns.PlateTypeOf and ns.PlateTypeOf(plate) or nil
+	local crowd = plate ~= personal and not healHeld and kindParts.CrowdOver(typed) or nil
 	local levelBox = 1
 	for _, part in ipairs(ns.PLATE_PARTS) do
 		local level = (healHeld or plate == personal) and 1 or (mine and mine[part] or levels[part]) or 1
+		if typed then level = kindParts.TypeLevel(typed, part, level) end
 		if part == "Level" and look and look.level ~= nil then level = look.level and 1 or 0 end
 		if part == "Level" then levelBox = level end
 		if part == "Name" then
@@ -2000,6 +2026,10 @@ local function ApplyPlate(plate, personal)
 				ns.platePartsKept.pollAlways[frame] = nil
 				ns.platePartsKept.heldOn[frame] = nil
 			end)
+		elseif crowd and part == "Debuffs" then
+			EachPartFrame(unitFrame, "DebuffsAlone", Fade, level, ns.platePartsKept.Polled(unitFrame, part), unitFrame)
+			EachPartFrame(unitFrame, "Crowd", Fade, crowd == "hide" and 0 or body,
+				ns.platePartsKept.Polled(unitFrame, part), unitFrame)
 		else
 			EachPartFrame(unitFrame, part, Fade, level, ns.platePartsKept.Polled(unitFrame, part), unitFrame)
 		end
@@ -2030,6 +2060,7 @@ local function ApplyAll()
 	end
 end
 ApplyAll = ns.Profiled("Plate parts", ApplyAll)
+function ns.ApplyAllPlates() ApplyAll() end -- (a kind's own values changed: PlateTypes.lua)
 -- (One plate's parts again: its row's Look just changed. PlateRowLook.lua.)
 function ns.ApplyPlateNow(plate)
 	if plate then ApplyPlate(plate, PersonalPlate()) end
@@ -2086,7 +2117,8 @@ local function AnyFaded()
 			return true
 		end
 	end
-	return next(held) ~= nil or next(bodyShare) ~= nil or next(kindParts.levels) ~= nil
+	return next(held) ~= nil or next(bodyShare) ~= nil or next(kindParts.levels) ~= nil or kindParts.crowd ~= nil
+		or (ns.PlateTypesOn and ns.PlateTypesOn()) or false
 end
 
 -- The class icon rows (ns.PLATE_CLASS_PARTS): our own icon left of a player's
@@ -3129,10 +3161,24 @@ function ns.PlateKinds.Colour(unit, kind, givenClass)
 	return nil
 end
 ns.PlateKindColour = ns.PlateKinds.Colour
+-- (A kind of plate's own name color first, while any has one: PlateTypes.lua.)
+ns.PlateKinds.TYPES = { hostileNpcs = "hostile", neutralNpcs = "neutral", friendlyNpcs = "friendly",
+	enemyPlayers = "player", friendlyPlayers = "player" }
+function ns.PlateKinds.NameValue(own, key)
+	local value = own and ns.PlateTypeOwn(own, key)
+	if value == nil then value = Style(key) end
+	return value
+end
 function ns.PlateKinds.Name(unit, kind, givenClass)
-	local how = Style("plateNameColor") or "game"
+	local Value, own = ns.PlateKinds.NameValue, nil
+	if ns.PlateTypesOn and ns.PlateTypesOn() then
+		own = ns.PlateKinds.TYPES[kind or ""] or (unit and ns.PlateLayoutKindOf and ns.PlateLayoutKindOf(unit)) or nil
+	end
+	local how = Value(own, "plateNameColor") or "game"
 	if how == "same" then return ns.PlateKinds.Colour(unit, kind, givenClass) end
-	if how == "custom" then return Style("plateNameColorR") or 1, Style("plateNameColorG") or 1, Style("plateNameColorB") or 1 end
+	if how == "custom" then
+		return Value(own, "plateNameColorR") or 1, Value(own, "plateNameColorG") or 1, Value(own, "plateNameColorB") or 1
+	end
 	return nil
 end
 ns.PlateNameColour = ns.PlateKinds.Name
@@ -3140,6 +3186,7 @@ ns.PlateNameColour = ns.PlateKinds.Name
 function ns.PlateKinds.On()
 	if not ns.db or not ns.StyleOn or not ns.StyleOn("handlePlateStyle") then return false end
 	if (Style("plateNameColor") or "game") ~= "game" then return true end
+	if ns.PlateTypeAny and ns.PlateTypeAny("plateNameColor") then return true end
 	for _, kind in ipairs(ns.PLATE_UNIT_KINDS) do
 		if (Style("plateKindColor_" .. kind) or "game") ~= "game" then return true end
 	end
@@ -4003,11 +4050,17 @@ local partKinds = {}
 local PART_KEYS = { name = "ColorName", bar = "ColorBar", border = "ColorBorder" }
 -- (The page's own Width and Height, every plate's: 1, 1 for none, and for
 -- a size this client doesn't take.)
-local function MasterSize()
-	return ns.plateSizes.width and Style("plateStyleWidth") or 1, ns.plateSizes.height and Style("plateStyleHeight") or 1
+-- (plate: its kind's own first, PlateTypes.lua.)
+local function MasterSize(plate)
+	local width, height
+	if plate and ns.PlateTypeValue then
+		width, height = ns.PlateTypeValue(plate, "plateStyleWidth"), ns.PlateTypeValue(plate, "plateStyleHeight")
+	end
+	return ns.plateSizes.width and (width or Style("plateStyleWidth")) or 1,
+		ns.plateSizes.height and (height or Style("plateStyleHeight")) or 1
 end
-local function MasterSizeOn()
-	local width, height = MasterSize()
+local function MasterSizeOn(plate)
+	local width, height = MasterSize(plate)
 	return math.abs(width - 1) > 0.001 or math.abs(height - 1) > 0.001
 end
 -- (/cine debug plates: the row a unit's plate goes by now, and its place.)
@@ -4031,15 +4084,66 @@ end
 -- A new one each plate refreshed was garbage. On ns: this main chunk is at Lua's 200 locals.)
 ns.plateLookSize = {}
 ns.plateNoKinds = {}
+-- Overlapping rules combined (Your own rules, When rules overlap: Combine, plateSmartCombine): the
+-- mark, each part's color, the opacity, the width and the height each from the first fitting row that
+-- sets it, so a far target keeps its arrow and fades. Each row is asked once, down the order, and no
+-- further than it takes. (First one wins: PlateLook's own, one row for all but the color.)
+local function CombinedLook(plate, unit, kind, at)
+	local mark, alpha, width, height
+	local hovered, colored = false, false
+	while kind do
+		if ns.MarkRowBase(kind) == "mouseover" then hovered = true end
+		if not mark and ArrowSetting("Style", kind) ~= "none" then mark = kind end
+		local own = ArrowSetting("Alpha", kind) or 1
+		if not alpha and own < 1 then alpha = own end
+		own = ns.plateSizes.width and ArrowSetting("PlateWidth", kind) or 1
+		if not width and math.abs(own - 1) > 0.001 then width = own end
+		own = ns.plateSizes.height and ArrowSetting("PlateHeight", kind) or 1
+		if not height and math.abs(own - 1) > 0.001 then height = own end
+		if not colored then
+			local tintKind = TintKind(kind)
+			local how = PlateHow(tintKind)
+			if how == "game" then
+				colored = true -- (the game's from here down, Default's colors too)
+			elseif how ~= "-" then
+				for part, key in pairs(PART_KEYS) do
+					if partKinds[part] == nil and ArrowSetting(key, tintKind) then partKinds[part] = tintKind end
+				end
+			end
+		end
+		if not at or (mark and alpha and width and height and (colored or partKinds.bar and partKinds.name
+			and partKinds.border)) then break end
+		kind, at = FittingRow(plate, unit, at + 1)
+	end
+	if not colored then ns.PlateKinds.Parts(unit) end
+	local masterWidth, masterHeight = MasterSize(plate)
+	width, height = (width or 1) * masterWidth, (height or 1) * masterHeight
+	local size = ns.plateLookSize
+	size.width, size.height = width, height
+	return mark, partKinds, hovered, alpha, (math.abs(width - 1) > 0.001 or math.abs(height - 1) > 0.001) and size or nil
+end
+-- (The row whose Look a plate takes: the first that fits; combined, the first that has one.)
+local function LookRow(plate, unit)
+	local first, at = FittingRow(plate, unit)
+	if not first or not Style("plateSmartCombine") then return first or false end
+	local kind = first
+	while kind do
+		if kind == "others" or ns.PlateRowHasLook(kind) then return kind end
+		if not at then break end
+		kind, at = FittingRow(plate, unit, at + 1)
+	end
+	return first
+end
 local function PlateLook(plate, unit)
 	wipe(partKinds)
 	local kind, at = FittingRow(plate, unit)
-	local masterWidth, masterHeight = MasterSize()
+	if kind and Style("plateSmartCombine") then return CombinedLook(plate, unit, kind, at) end
+	local masterWidth, masterHeight = MasterSize(plate)
 	if not kind then
 		ns.PlateKinds.Parts(unit)
 		local size = ns.plateLookSize
 		size.width, size.height = masterWidth, masterHeight
-		return nil, partKinds, false, nil, MasterSizeOn() and size or nil
+		return nil, partKinds, false, nil, MasterSizeOn(plate) and size or nil
 	end
 	local mark = ArrowSetting("Style", kind) ~= "none" and kind or nil
 	-- (Not your kill with no mark of its own: the next fitting row's mark,
@@ -4378,7 +4482,9 @@ local function RefreshTargetArrow(plate)
 	-- (Its row's Look: bar, border, name and level box. PlateRowLook.lua.)
 	if ns.ApplyPlateRowLook and ((level > 0 and ns.PlateLooksOn()) or ns.PlateLookNow(plate)) then
 		-- (false: no row fits, the name still Name Style's All names'.)
-		ns.ApplyPlateRowLook(plate, level > 0 and unit and (FittingRow(plate, unit) or false) or nil)
+		local row
+		if level > 0 and unit then row = LookRow(plate, unit) end
+		ns.ApplyPlateRowLook(plate, row)
 	end
 	local jump = not settled[plate]
 	settled[plate] = true
@@ -4927,6 +5033,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		end
 		plateClass[plate], plateRole[plate] = nil, nil
 		kindParts.kinds[plate] = nil
+		if ns.PlateTypeForget then ns.PlateTypeForget(plate) end
 		bodyShare[plate], nameShare[plate], markShare[plate], textShare[plate] = nil, nil, nil, nil
 		bandOf[plate], swaps[plate] = nil, nil
 		sight[plate], dimSince[plate], clearSince[plate] = nil, nil, nil
@@ -4988,9 +5095,11 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	end
 	plateClass[plate], plateRole[plate] = nil, nil
 	kindParts.kinds[plate] = nil
+	if ns.PlateTypeForget then ns.PlateTypeForget(plate) end
 	if AnyClassIcons() or icons[plate] or roleIcons[plate] or questIcons[plate] or arrows[plate]
 		or opacities[plate] or nows.width[plate] or nows.height[plate]
-		or ((levels.TargetArrow or 0) > 0 and (OthersOn() or TypeRowsOn() or MasterSizeOn()))
+		or ((levels.TargetArrow or 0) > 0 and (OthersOn() or TypeRowsOn() or MasterSizeOn()
+			or (ns.PlateTypesOn and ns.PlateTypesOn())))
 		or (levels.KindColors or 0) > 0 then -- (Default's colors on every plate they show on. 2026-11-26)
 		ns.RefreshPlateLook(plate)
 	end
@@ -5389,6 +5498,15 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 	for _, part in ipairs(ns.PLATE_PARTS) do
 		overs[part] = ns.StyleOverride("platePart" .. part) or false
 		anyOver = anyOver or overs[part] ~= false
+	end
+	-- (Crowd control's own, "hide" or "show" over going with Debuffs: ApplyPlate. A change is every plate's
+	-- parts again; no fade. Its gate asked only while it's set, or a kind has values of its own.)
+	local crowd = ns.db.styleOver_platePartCrowd
+	crowd = (crowd == "hide" or crowd == "show") and ns.StyleOverride("platePartCrowd") or nil
+	if crowd ~= kindParts.crowd then kindParts.crowd, changed = crowd, true end
+	if ns.PlateTypesOn and ns.PlateTypesOn() then
+		local on = not ns.StyleOverrideOn or ns.StyleOverrideOn("platePartCrowd")
+		if on ~= kindParts.oversOn then kindParts.oversOn, changed = on, true end
 	end
 	-- (The name's opacity (Nameplate Quick's Name), as an override: these loops run while it's under 100%
 	-- or the name hasn't faded back up from it yet.)

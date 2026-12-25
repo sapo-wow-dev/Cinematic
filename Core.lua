@@ -1490,6 +1490,10 @@ for _, kind in ipairs({ "enemyPlayers", "friendlyPlayers", "hostileNpcs", "neutr
 end
 DEFAULTS.plateNameColor = "game"
 DEFAULTS.plateNameColorR, DEFAULTS.plateNameColorG, DEFAULTS.plateNameColorB = 1, 1, 1
+-- Overlapping rules (Nameplates > Style, Your own rules' When rules overlap): on, each thing (mark, a
+-- part's color, opacity, size) comes from the first rule that sets it; off, First one wins, the first
+-- rule takes the plate. Players from before keep off (Migrations.lua's PlateCombineOffForOld).
+DEFAULTS.plateSmartCombine = true
 -- Every plate's health bar width and height (retail), times its row's
 -- Width and Height; on plates no row fits too.
 DEFAULTS.plateStyleWidth = 1
