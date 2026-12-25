@@ -108,6 +108,48 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	ns.OpenOptions("Nameplate Style")
 	Flush(SettingsPanel, 0.6)
 	Check(P.under and P.under:IsVisible(), "the page opens")
+	-- (Easier to read, 2026-12-24: names at 16, values at 14, two columns, a heading each, the off switch brighter.)
+	if what == "views" then
+		local home = P.pages.home
+		local target = home.lines.target
+		local function Points(text) return select(2, text:GetFont()) end
+		Check(Points(home.theme.name) == 16 and Points(target.name) == 16, "the rows' names at 16", tostring(Points(target.name)))
+		Check(Points(home.theme.sum) == 14, "the rows' values at 14", tostring(Points(home.theme.sum)))
+		Check(target:GetWidth() == 299 and home.theme:GetWidth() == 299 and target:GetLeft() > home.theme:GetRight(),
+			"two columns, apart", tostring(target:GetWidth()))
+		-- (Each row's name clear of each value it can have, two dots too: as the page sets it, then its own again.)
+		local dots = { { 1, 0, 0 }, { 0, 1, 0 } }
+		local function Clear(key, row, words, colors)
+			for _, word in ipairs(words) do
+				row:SetSummary(word ~= "" and ns.L[word] or "", colors)
+				local wide = math.min(row.sum:GetStringWidth(), row.sum:GetWidth() > 0 and row.sum:GetWidth() or math.huge)
+				local stop = select(4, row.sum:GetPoint(1)) + row:GetWidth() - wide
+				Check(stop - 14 - row.name:GetStringWidth() >= 4, "main page > " .. key .. " = " .. word .. ": name and value apart",
+					("%.0f"):format(stop - 14 - row.name:GetStringWidth()))
+			end
+			row:SetSummary("")
+		end
+		Clear("Theme", home.theme, { "Default", "Yours" })
+		Clear("Size and spacing", home.size, { "Small", "Medium", "Large", "Extra large", "Huge", "Default" })
+		for key, row in pairs(home.lines) do Clear(key, row, { "The game's", "Arrow", "Chevron", "Glow", "" }, dots) end
+		P.Draw()
+		Check(home.theme.sumFont == nil and select(2, home.theme.sum:GetFont()) == 14, "a value that fits: its usual size again")
+		Check(home.theme.sum:GetText() == ns.L["Default"] and home.size.sum:GetText() == ns.L["Default"], "nothing changed reads Default",
+			tostring(home.theme.sum:GetText()))
+		target.switch:SetValue(false)
+		local off = target.switch.knob:GetVertexColor()
+		target.switch:SetValue(true)
+		local on = target.switch.knob:GetVertexColor()
+		Check(math.abs(off - 0.78) < 0.01 and on > 0.9, "a switch: off brighter, on as everywhere", tostring(off) .. " " .. tostring(on))
+		Check(home.titles[1]:IsShown() and home.titles[2]:IsShown(), "both headings show")
+		local was = db.plateMarks
+		db.plateMarks = false
+		P.Draw()
+		Check(home.smartOff:IsVisible() and not home.titles[2]:IsShown(), "Smart off: its one row, no heading over it")
+		db.plateMarks = was
+		P.Draw()
+		Check(home.titles[2]:IsShown(), "Smart on again: the heading back")
+	end
 	local function Snap()
 		local made = {}
 		for key, value in pairs(db) do

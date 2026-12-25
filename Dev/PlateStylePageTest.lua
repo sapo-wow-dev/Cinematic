@@ -127,7 +127,7 @@ local function Use(r, P, keys, where)
 	return used, bad
 end
 
-local VIEWS = { { "home", { t = "home" }, true }, { "theme", { t = "theme" } }, { "parts", { t = "parts" }, true } }
+local VIEWS = { { "home", { t = "home" }, true }, { "theme", { t = "theme" }, true }, { "parts", { t = "parts" }, true } }
 local PART_SHOTS = { name = true, cast = true, ["cast.more"] = true, debuffs = true, colors = true, plate = true }
 local LINES = { "target", "mouseover", "focus", "aggro", "far", "tapped", "own" }
 local function Views(P)
@@ -221,6 +221,31 @@ ns.TestKit.Define({
 								r:Fail(("%s > %s: name and control %s apart"):format(name, frame.row.l, room and ("%.0f"):format(room) or "?"))
 							end
 						end
+					end
+					-- (The main page's and Parts' rows, 2026-12-25: a bigger name clear of its value and switch.)
+					local lines = {}
+					for key, row in pairs(page.lines or {}) do lines[key] = row end
+					lines.themeRow, lines.sizeRow, lines.ownRow = page.theme, page.size, page.own
+					for key, row in pairs(lines) do
+						local from, stop = Steps.Num(row.name:GetLeft()), Steps.Num(row.arrow:GetLeft())
+						if row.switch then stop = Steps.Num(row.switch:GetLeft()) end
+						if (row.sum:GetText() or "") ~= "" then stop = Steps.Num(row.sum:GetLeft()) end
+						for _, dot in pairs(row.dots) do
+							local at = dot:IsShown() and Steps.Num(dot:GetLeft())
+							if at and stop then stop = math.min(stop, at) end
+						end
+						local room = from and stop and stop - from - row.name:GetStringWidth()
+						if row:IsVisible() and (not room or room < 4) then
+							bad = bad + 1
+							r:Fail(("%s > %s: name and value %s apart"):format(name, key, room and ("%.0f"):format(room) or "?"))
+						end
+					end
+					if name == "home" then
+						local font, size = page.theme.name:GetFont()
+						local _, small = page.theme.sum:GetFont()
+						r:Log(("  the rows' letters: %s, names %s, values %s"):format(tostring(font), tostring(size), tostring(small)))
+						r:Verdict(size and small and math.floor(size + 0.5) == 16 and math.floor(small + 0.5) == 14, "names at 16, values at 14")
+						r:Verdict(page.titles[1]:IsVisible() and page.titles[2]:IsShown() == (ns.db.plateMarks ~= false), "the headings show")
 					end
 					if each[3] then r:Shot(name, { behind = _G.SettingsPanel }) end
 				end

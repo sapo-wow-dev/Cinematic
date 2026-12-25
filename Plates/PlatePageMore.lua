@@ -9,7 +9,7 @@ ns.Module("style", function()
 local P = ns.platePage
 if not P then return end
 local L, Studio, CopyTable = ns.L, ns.Studio, P.Copy
-local WIDTH, HEAD, HOME_H = P.WIDTH, P.HEAD, P.HOME_H
+local WIDTH, HEAD, PART_H = P.WIDTH, P.HEAD, P.PART_H
 local MARKS_PAGE = "Nameplate Marks"
 
 local function DB() return ns.GetDB and ns.GetDB() or ns.db or {} end
@@ -425,22 +425,25 @@ end
 P.LineSummary = Summary
 
 -- The lines on the home page. Smart's own switch off: one row, Smart, to turn it on.
-function P.MakeSmartHome(page, y)
-	local box = P.Box(page, y, 7 * HOME_H)
+function P.MakeSmartHome(page)
+	local title = P.Title(page.panel, P.COL_X, L["Change it for"])
+	page.titles[#page.titles + 1] = title
+	local box = P.Column(page.panel, P.TITLE_H, 7 * PART_H, P.COL_X, P.COL_W)
 	local lines = {}
 	for i, line in ipairs(LINES) do
-		lines[line] = P.Line(box, i, HOME_H, L[NAMES[line]], function() P.Go({ t = "smart", line = line }) end,
+		lines[line] = P.Line(box, i, PART_H, L[NAMES[line]], function() P.Go({ t = "smart", line = line }) end,
 			function() P.TurnLine(line) end)
 	end
-	local own = P.Line(box, 7, HOME_H, L["Your own rules"], function() P.Go({ t = "smart", line = "own" }) end)
-	local offBox = P.Box(page, y, HOME_H)
+	local own = P.Line(box, 7, PART_H, L["Your own rules"], function() P.Go({ t = "smart", line = "own" }) end)
+	local offBox = P.Column(page.panel, P.TITLE_H, PART_H, P.COL_X, P.COL_W)
 	local function TurnSmart() P.Write(L["Smart"] .. " > " .. L["On"], { { "plateMarks", true } }) end
-	local off = P.Line(offBox, 1, HOME_H, L["Smart"], TurnSmart, TurnSmart)
+	local off = P.Line(offBox, 1, PART_H, L["Smart"], TurnSmart, TurnSmart)
 	off.arrow:Hide()
 	page.lines, page.own, page.smartOff = lines, own, off
 	return function()
 		local on = Val("plateMarks") ~= false
 		box:SetShown(on)
+		title:SetShown(on)
 		offBox:SetShown(not on)
 		if not on then return end
 		for _, line in ipairs(LINES) do
@@ -581,9 +584,10 @@ local function Edited()
 	local _, edited = ns.PlateQuickThemeNow()
 	return edited or (type(DB().plateTypes) == "table" and next(DB().plateTypes) ~= nil) or false
 end
+local function NameOf(theme) return theme.key == "game" and L["Default"] or theme.name end
 local function ThemeList()
 	local list = {}
-	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do list[#list + 1] = { theme.key, theme.name } end
+	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do list[#list + 1] = { theme.key, NameOf(theme) } end
 	if Edited() or type(DB().plateThemeYours) == "table" then list[#list + 1] = { "yours", L["Yours"] } end
 	return list
 end
@@ -594,7 +598,7 @@ end
 function P.ThemeName()
 	if Edited() then return L["Yours"] end
 	local now = ns.PlateQuickThemeNow()
-	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do if theme.key == now then return theme.name end end
+	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do if theme.key == now then return NameOf(theme) end end
 	return ""
 end
 -- A theme's writes, the settings as they were after (working them out leaves empty layouts behind).
@@ -627,7 +631,7 @@ function P.PickTheme(key)
 	if not writes then return end
 	if kept then table.insert(writes, 1, { YOURS, kept }) end
 	local name = L["Yours"]
-	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do if theme.key == key then name = theme.name end end
+	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do if theme.key == key then name = NameOf(theme) end end
 	P.Write(L["Theme"] .. " > " .. name, writes)
 end
 -- One small plate dressed with a theme's values, which are never saved: put on, drawn, put back, in one go.
@@ -678,7 +682,7 @@ function P.MAKE.theme()
 		local card = CreateFrame("Button", nil, page)
 		card:SetSize(CARD_W, CARD_H + 24)
 		card:SetPoint("TOPLEFT", ((i - 1) % 3) * (CARD_W + 12), -HEAD - 2 - math.floor((i - 1) / 3) * (CARD_H + 36))
-		card.words = P.Text(card, "GameFontHighlight", "", "BOTTOM", 0)
+		card.words = P.Text(card, P.NAME_FONT, "", "BOTTOM", 0)
 		-- (Its picture, the stage again; a gold edge on the one you have.)
 		local pic = CreateFrame("Frame", nil, card)
 		pic:SetPoint("TOPLEFT")

@@ -12,11 +12,20 @@ if not (ns.Studio and ns.Studio.C and ns.LOOK_C and ns.StyleFrame) then return e
 local L, Studio, C = ns.L, ns.Studio, ns.Studio.C
 local LOOK = ns.LOOK_C
 local PAGE = "Nameplate Style"
-local WIDTH, STAGE, GAP, HEAD = 611, 184, 10, 36
-local HOME_H, PART_H, ROW_H = 30, 34, 38
+local WIDTH, STAGE, GAP, HEAD = 611, 140, 10, 36
+local PART_H, ROW_H = 34, 38
+-- (Easier to read, the user 2026-12-24: names at 16, values at 14, a lower stage. The first page in two columns as
+-- Parts, 2026-12-25, so a name's near its switch, a heading over each; every list with an edge, its fill's too near
+-- the window's to tell apart.)
+local COL_W, TITLE_H = 299, 30
+local COL_X = WIDTH - COL_W
+local BOX_EDGE = { 0.34, 0.34, 0.36 }
+local NAME_FONT, VALUE_FONT, WORD_FONT = "GameFontHighlightLarge", "GameFontHighlightMedium", "GameFontHighlight"
+local BRIGHT = { 0.88, 0.88, 0.88 }
 
 -- The page's shared state and helpers (PlatePageMore.lua takes them from here).
-local P = { PAGE = PAGE, WIDTH = WIDTH, HEAD = HEAD, ROW_H = ROW_H, HOME_H = HOME_H, scope = "all",
+local P = { PAGE = PAGE, WIDTH = WIDTH, HEAD = HEAD, ROW_H = ROW_H, scope = "all",
+	PART_H = PART_H, COL_W = COL_W, COL_X = COL_X, TITLE_H = TITLE_H, NAME_FONT = NAME_FONT,
 	view = { t = "home" }, pages = {}, smart = {}, sample = 1 }
 ns.platePage = P
 
@@ -306,23 +315,23 @@ local function Tick(key, label, opts)
 end
 local function GameNumber(key, label, options, opts)
 	return Sel(key, label, function()
-		local list = { { "game", L["The game's"] } }
+		local list = { { "game", L["Default"] } }
 		for _, each in ipairs(options) do list[#list + 1] = each end
 		return list
 	end, { all = true, has = GameHas(key), extra = opts })
 end
 local function Size(part) return Slide("layout:" .. part .. ".scale", "Size", 50, 200, 5, { has = Forever }) end
 local function Place(part) return { t = "place", l = "Position", part = part, has = Forever, id = "layout:" .. part .. ".x" } end
-local OUTLINES = function() return { { -1, L["The game's"] }, { 0, L["None"] }, { 1, L["Thin"] }, { 2, L["Thick"] } } end
-local GENERAL_OUTLINES = function() return { { "game", L["The game's"] }, { "none", L["None"] }, { "thin", L["Thin"] },
+local OUTLINES = function() return { { -1, L["Default"] }, { 0, L["None"] }, { 1, L["Thin"] }, { 2, L["Thick"] } } end
+local GENERAL_OUTLINES = function() return { { "game", L["Default"] }, { "none", L["None"] }, { "thin", L["Thin"] },
 	{ "thick", L["Thick"] } } end
-local BORDERS = function() return { { "game", L["The game's"] }, { "none", L["None"] }, { "thin", L["Thin"] }, { "thick", L["Thick"] },
+local BORDERS = function() return { { "game", L["Default"] }, { "none", L["None"] }, { "thin", L["Thin"] }, { "thick", L["Thick"] },
 	{ "custom", L["My own"] } } end
 -- (first: the row's usual value, Style General's or the bar style's, at the top of its list.)
 local function General() return "general", ns.SharedStyleSource("plateCastBorder") end
 local function BarStyle() return "default", L["Bar style's"] end
 local function Font(id, first)
-	return Sel(id, "Font", function() return ns.StyleFontChoices() end, { first = first or function() return "default", L["The game's"] end })
+	return Sel(id, "Font", function() return ns.StyleFontChoices() end, { first = first or function() return "default", L["Default"] end })
 end
 local function Kind(kind, label, opts)
 	local key = "plateKindColor_" .. kind
@@ -395,7 +404,7 @@ local ROWS = {
 		Slide("plateStyleWidth", "Width", 25, 300, 5, { has = function() return ns.plateSizes.width end }),
 		Nav("colors", "Colors") }, {
 		Sel("plateTheme", "Bar style", OptionsOf("plates", "plateTheme"), { all = true }),
-		Sel("look:LookTexture", "Texture", function() return ns.StyleTextureChoices(L["The game's"], "LookTexture") end, { first = BarStyle }),
+		Sel("look:LookTexture", "Texture", function() return ns.StyleTextureChoices(L["Default"], "LookTexture") end, { first = BarStyle }),
 		Sel("look:LookBorder", "Border", BORDERS, { first = BarStyle }),
 		Nav("healthText", "Health text", { all = true, has = GameHas("plateGameInfoPercent") }),
 		Place("health") } },
@@ -544,10 +553,41 @@ local function Box(parent, y, h, x, w)
 	local box = CreateFrame("Frame", nil, parent)
 	box:SetPoint("TOPLEFT", parent, "TOPLEFT", x or 0, -y)
 	box:SetSize(w or WIDTH, h)
-	ns.RoundBox(box, LOOK.RAISED, LOOK.RAISED, 8)
+	ns.RoundBox(box, LOOK.RAISED, BOX_EDGE, 8)
 	return box
 end
 P.Box = Box
+-- A column in a box: a place only. (One box round both, the user 2026-12-25: the window's see-through, and the
+-- world showed in the gaps between boxes as "weird squares".)
+local function Column(box, y, h, x, w)
+	local column = CreateFrame("Frame", nil, box)
+	column:SetPoint("TOPLEFT", box, "TOPLEFT", x, -y)
+	column:SetSize(w, h)
+	return column
+end
+P.Column = Column
+-- A heading over a column.
+function P.Title(parent, x, words)
+	local t = parent:CreateFontString(nil, "OVERLAY", VALUE_FONT)
+	t:SetPoint("LEFT", parent, "TOPLEFT", x + 14, -(TITLE_H / 2 + 2))
+	t:SetText(words)
+	t:SetTextColor(1, 0.82, 0)
+	return t
+end
+-- The shared switch, its off look brighter: on this page only.
+local function Switch(parent, onSet)
+	local b = C.Switch(parent, onSet)
+	local set = b.SetValue
+	function b:SetValue(value)
+		set(self, value)
+		if not value then
+			self.edge:SetVertexColor(0.56, 0.56, 0.58, 1)
+			self.knob:SetVertexColor(0.78, 0.78, 0.8, 1)
+		end
+	end
+	b:SetValue(b.value)
+	return b
+end
 -- A row that opens something: name, a summary, maybe a switch, ">".
 local function Line(box, i, h, name, onOpen, onSwitch)
 	local row = CreateFrame("Button", nil, box)
@@ -555,12 +595,12 @@ local function Line(box, i, h, name, onOpen, onSwitch)
 	row:SetSize(box:GetWidth(), h)
 	row.line = row:CreateTexture(nil, "ARTWORK")
 	row.line:SetPoint("TOPLEFT", 14, 0)
-	row.line:SetPoint("TOPRIGHT")
+	row.line:SetPoint("TOPRIGHT", -12, 0)
 	row.line:SetHeight(1)
 	row.line:SetColorTexture(1, 1, 1, 0.07)
 	row.line:SetShown(i > 1)
-	row.name = Text(row, "GameFontHighlight", name, "LEFT", 14)
-	row.arrow = Text(row, "GameFontNormal", ">", "RIGHT", -12, LOOK.DIM)
+	row.name = Text(row, NAME_FONT, name, "LEFT", 14)
+	row.arrow = Text(row, VALUE_FONT, ">", "RIGHT", -12, LOOK.SOFT)
 	row:SetScript("OnEnter", function(self)
 		self.name:SetTextColor(1, 0.82, 0)
 		if self.onHover then self.onHover(true) end
@@ -571,12 +611,12 @@ local function Line(box, i, h, name, onOpen, onSwitch)
 	end)
 	row:SetScript("OnClick", onOpen)
 	if onSwitch then
-		row.switch = C.Switch(row, onSwitch)
+		row.switch = Switch(row, onSwitch)
 		row.switch:SetPoint("RIGHT", -30, 0)
 		row.switch:HookScript("OnEnter", function() if row.onHover then row.onHover(true) end end)
 		row.switch:HookScript("OnLeave", function() if row.onHover then row.onHover(false) end end)
 	end
-	row.sum = Text(row, "GameFontHighlightSmall", "", "RIGHT", onSwitch and -74 or -30, LOOK.SOFT)
+	row.sum = Text(row, VALUE_FONT, "", "RIGHT", onSwitch and -74 or -30, BRIGHT)
 	-- (dots: after its words, up to two colors.)
 	row.dots = {}
 	function row:SetSummary(words, colors)
@@ -597,8 +637,21 @@ local function Line(box, i, h, name, onOpen, onSwitch)
 			end
 		end
 		self.sum:ClearAllPoints()
-		self.sum:SetPoint("RIGHT", x - (x ~= (onSwitch and -74 or -30) and 2 or 0), 0)
+		x = x - (x ~= (onSwitch and -74 or -30) and 2 or 0)
+		self.sum:SetPoint("RIGHT", x, 0)
+		-- (Too long beside its name, as some languages': smaller letters, then cut with "...".)
+		local room = math.max(1, self:GetWidth() + x - 14 - self.name:GetStringWidth() - 8)
+		local function Letters(font)
+			self.sum:SetFontObject(font)
+			self.sum:SetTextColor(BRIGHT[1], BRIGHT[2], BRIGHT[3])
+			self.sumFont = font
+		end
+		if self.sumFont then Letters(VALUE_FONT) self.sum:SetWidth(0) self.sumFont = nil end
 		self.sum:SetText(words or "")
+		if self.sum:GetStringWidth() > room then
+			Letters(WORD_FONT)
+			if self.sum:GetStringWidth() > room then self.sum:SetWidth(room) end
+		end
 	end
 	return row
 end
@@ -612,14 +665,14 @@ local function Head(frame, onBack)
 	back:SetPoint("LEFT")
 	back:SetHeight(HEAD - 2)
 	head.arrow = Text(back, "GameFontNormalLarge", "<", "LEFT", 4)
-	head.title = Text(back, "GameFontHighlightLarge", "", "LEFT", 20)
+	head.title = Text(back, "GameFontHighlightHuge", "", "LEFT", 20)
 	back:SetScript("OnClick", onBack)
 	back:SetScript("OnEnter", function() head.title:SetTextColor(1, 0.82, 0) end)
 	back:SetScript("OnLeave", function() head.title:SetTextColor(1, 1, 1) end)
 	head.back = back
-	head.switch = C.Switch(head, function(on) if head.onSwitch then head.onSwitch(on) end end)
+	head.switch = Switch(head, function(on) if head.onSwitch then head.onSwitch(on) end end)
 	head.switch:SetPoint("RIGHT", -14, 0)
-	head.note = Text(head, "GameFontHighlightSmall", "", "RIGHT", -54, LOOK.SOFT)
+	head.note = Text(head, WORD_FONT, "", "RIGHT", -54, BRIGHT)
 	function head:Set(title, on, note)
 		self.title:SetText(title)
 		back:SetWidth(24 + self.title:GetStringWidth())
@@ -631,10 +684,10 @@ local function Head(frame, onBack)
 end
 P.Head = Head
 -- A quiet list: the value's name and a small arrow, no box.
-local function Picker(parent, onOpen)
+local function Picker(parent, onOpen, font)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(80, 22)
-	b.words = Text(b, "GameFontHighlightSmall", "", "RIGHT", -16, LOOK.SOFT)
+	b.words = Text(b, font or VALUE_FONT, "", "RIGHT", -16, LOOK.SOFT)
 	b.arrow = C.DownArrow(b)
 	b.arrow:SetPoint("RIGHT", 0, -1)
 	b:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
@@ -663,7 +716,7 @@ local function Segments(parent, onPick)
 			if not b then
 				b = CreateFrame("Button", nil, self)
 				b:SetHeight(22)
-				b.words = Text(b, "GameFontHighlightSmall", "", "CENTER", 0)
+				b.words = Text(b, WORD_FONT, "", "CENTER", 0)
 				b:SetScript("OnEnter", function(btn) if not btn.on then btn.words:SetTextColor(1, 0.82, 0) end end)
 				b:SetScript("OnLeave", function(btn) btn:Paint() end)
 				b:SetScript("OnClick", function(btn) onPick(btn.value) end)
@@ -707,7 +760,7 @@ local function Swatches(parent, onPick)
 		b.hole:SetVertexColor(LOOK.RAISED[1], LOOK.RAISED[2], LOOK.RAISED[3])
 		b.color = Dot(b, 15)
 		b.color:SetPoint("CENTER")
-		b.word = Text(b, "GameFontHighlightSmall", "", "CENTER", 0, LOOK.SOFT)
+		b.word = Text(b, WORD_FONT, "", "CENTER", 0, LOOK.SOFT)
 		b:SetScript("OnEnter", function(self)
 			if not self.on then self.ring:SetVertexColor(0.5, 0.5, 0.52) self.ring:Show() self.hole:Show() end
 			if self.tip then
@@ -755,7 +808,7 @@ local function Swatches(parent, onPick)
 			if lead == "none" then
 				Put("none", nil, L["None"], "–")
 			else
-				Put(lead, row.leadColor and row.leadColor(lead), lead == "class" and L["Class"] or L["The game's"])
+				Put(lead, row.leadColor and row.leadColor(lead), lead == "class" and L["Class"] or L["Default"])
 			end
 		end
 		for _, color in ipairs(PALETTE) do Put(color, color) end
@@ -852,6 +905,7 @@ function MakeControl.slide(frame, row)
 	local s = C.Slider(frame, 300, { min = row.min, max = row.max, step = row.step, scale = row.scale, unit = row.unit },
 		function(value) Pick(row, row.step and math.floor(value / row.step + 0.5) * row.step or value) end,
 		function(value) Slid(row, value) end)
+	s.edit:SetFontObject(WORD_FONT)
 	return s, function(value, scope) s:SetValue(value, At(scope, row.id).default) end
 end
 function MakeControl.seg(frame, row)
@@ -867,7 +921,7 @@ function MakeControl.seg(frame, row)
 	end
 end
 function MakeControl.sw(frame, row)
-	local s = C.Switch(frame, function(on)
+	local s = Switch(frame, function(on)
 		if on then Pick(row, row.yes) else Pick(row, row.no) end
 	end)
 	return s, function(value) s:SetValue(value == row.yes and value ~= nil) end
@@ -901,7 +955,7 @@ function MakeControl.sel(frame, row)
 	return picker, function()
 		local now, words = Value(), nil
 		for _, option in ipairs(List()) do if Same(option.value, now) then words = option.text end end
-		picker:SetWords(words or tostring(now or L["The game's"]))
+		picker:SetWords(words or tostring(now or L["Default"]))
 	end
 end
 function MakeControl.col(frame, row)
@@ -909,8 +963,8 @@ function MakeControl.col(frame, row)
 	return bar, function(value) bar:SetValue(row, value) end
 end
 function MakeControl.nav(frame, row)
-	local arrow = Text(frame, "GameFontNormal", ">", "RIGHT", -12, LOOK.DIM)
-	local sum = Text(frame, "GameFontHighlightSmall", "", "RIGHT", -30, LOOK.SOFT)
+	local arrow = Text(frame, VALUE_FONT, ">", "RIGHT", -12, LOOK.SOFT)
+	local sum = Text(frame, VALUE_FONT, "", "RIGHT", -30, BRIGHT)
 	return arrow, function() sum:SetText(row.sum and row.sum() or "") end
 end
 -- Position: its two numbers, and ">" to what it hangs on.
@@ -924,11 +978,11 @@ function MakeControl.place(frame, row)
 		edit:SetSize(46, 20)
 		edit:SetPoint("RIGHT", -18 - (i - 1) * 72, 0)
 		edit:SetAutoFocus(false)
-		edit:SetFontObject("GameFontHighlightSmall")
+		edit:SetFontObject(WORD_FONT)
 		edit:SetJustifyH("CENTER")
 		edit:SetMaxLetters(5)
 		ns.RoundBox(edit, WELL, LOOK.EDGE, 5)
-		local name = Text(host, "GameFontHighlightSmall", axis:upper(), "RIGHT", -70 - (i - 1) * 72, LOOK.DIM)
+		local name = Text(host, WORD_FONT, axis:upper(), "RIGHT", -70 - (i - 1) * 72, LOOK.SOFT)
 		edit.name = name
 		local range = ns.PLATE_LAYOUT_RANGE and ns.PLATE_LAYOUT_RANGE[axis] or 150
 		edit:SetScript("OnEnterPressed", function(self)
@@ -943,7 +997,7 @@ function MakeControl.place(frame, row)
 		edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() P.Draw() end)
 		boxes[axis] = edit
 	end
-	Text(host, "GameFontNormal", ">", "RIGHT", 2, LOOK.DIM)
+	Text(host, VALUE_FONT, ">", "RIGHT", 2, LOOK.SOFT)
 	return host, function(_, scope)
 		for axis, edit in pairs(boxes) do
 			if not edit:HasFocus() then
@@ -968,9 +1022,10 @@ function MakeControl.prop(frame, row)
 	end
 	if prop.kind == "slider" then
 		local s = C.Slider(frame, 300, prop, Set)
+		s.edit:SetFontObject(WORD_FONT)
 		return s, function() s:SetValue(Value(), Studio.DefaultOf(prop, Key())) end
 	elseif prop.kind == "switch" or prop.kind == "toggle" then
-		local s = C.Switch(frame, Set)
+		local s = Switch(frame, Set)
 		return s, function() s:SetValue(Value()) end
 	end
 	local function List()
@@ -1000,10 +1055,10 @@ function P.RowBox(parent, y, rows, onOpen, hover)
 		frame:SetSize(WIDTH, ROW_H)
 		frame.line = frame:CreateTexture(nil, "ARTWORK")
 		frame.line:SetPoint("TOPLEFT", 14, 0)
-		frame.line:SetPoint("TOPRIGHT")
+		frame.line:SetPoint("TOPRIGHT", -12, 0)
 		frame.line:SetHeight(1)
 		frame.line:SetColorTexture(1, 1, 1, 0.07)
-		frame.name = Text(frame, "GameFontHighlight", L[row.l], "LEFT", 14)
+		frame.name = Text(frame, NAME_FONT, L[row.l], "LEFT", 14)
 		frame.row = row
 		local control, Show = MakeControl[row.t](frame, row)
 		if row.t ~= "nav" then control:SetPoint("RIGHT", -12, 0) end
@@ -1275,16 +1330,18 @@ local MAKE = {}
 P.MAKE = MAKE
 function MAKE.home()
 	local page = NewPage("home")
-	local one = Box(page, 0, 3 * HOME_H)
-	local theme = Line(one, 1, HOME_H, L["Theme"], function() Go({ t = "theme" }) end)
-	Line(one, 2, HOME_H, L["Parts"], function() Go({ t = "parts" }) end)
-	local size = Line(one, 3, HOME_H, L["Size and spacing"], function() P.OpenPart("plate") end)
+	page.panel = Box(page, 0, TITLE_H + 7 * PART_H + 2)
+	page.titles = { P.Title(page.panel, 0, L["Look"]) }
+	local one = Column(page.panel, TITLE_H, 3 * PART_H, 0, COL_W)
+	local theme = Line(one, 1, PART_H, L["Theme"], function() Go({ t = "theme" }) end)
+	Line(one, 2, PART_H, L["Parts"], function() Go({ t = "parts" }) end)
+	local size = Line(one, 3, PART_H, L["Size and spacing"], function() P.OpenPart("plate") end)
 	page.theme, page.size = theme, size
-	local Smart = P.MakeSmartHome(page, 3 * HOME_H + GAP - 4) -- (4 closer: its last row ends inside the window)
+	local Smart = P.MakeSmartHome(page)
 	function page:Refresh()
 		theme:SetSummary(P.ThemeName and P.ThemeName() or "")
 		local n = DB().plateGameSize
-		size:SetSummary(({ L["Small"], L["Medium"], L["Large"], L["Extra large"], L["Huge"] })[n] or L["The game's"])
+		size:SetSummary(({ L["Small"], L["Medium"], L["Large"], L["Extra large"], L["Huge"] })[n] or L["Default"])
 		Smart()
 	end
 	return page
@@ -1293,7 +1350,7 @@ function MAKE.parts()
 	local page = NewPage("parts")
 	page.head = Head(page, P.Back)
 	page.lines = {}
-	local w = (WIDTH - 12) / 2
+	local panel, most = Box(page, HEAD, PART_H), 1
 	for side, list in ipairs({ P.LEFT, P.RIGHT }) do
 		local shown = {}
 		for _, part in ipairs(list) do
@@ -1301,7 +1358,9 @@ function MAKE.parts()
 			if has and not HasSwitch(part) then has = Forever() end
 			if has then shown[#shown + 1] = part end
 		end
-		local box = Box(page, HEAD, #shown * PART_H, (side - 1) * (w + 12), w)
+		most = math.max(most, #shown)
+		panel:SetHeight(most * PART_H)
+		local box = Column(panel, 0, #shown * PART_H, (side - 1) * COL_X, COL_W)
 		for i, part in ipairs(shown) do
 			local row = Line(box, i, PART_H, L[LABEL[part]], function() P.OpenPart(part, nil, "parts") end,
 				HasSwitch(part) and function() TurnPart(part, "all") end or nil)
@@ -1487,7 +1546,7 @@ function ns.CreatePlatePage(kit)
 	local function MakeBody()
 		local root = CreateFrame("Frame", nil, content)
 		root:SetPoint("TOPLEFT", content.mockHead or tabs, "BOTTOMLEFT", P.rootX or 0, P.rootY or -15)
-		root:SetSize(WIDTH, STAGE + GAP + 307) -- (its longest view, the ten rows: to the window's bottom, no scroll bar)
+		root:SetSize(WIDTH, STAGE + GAP + 351) -- (room for its longest view: to the window's bottom, no scroll bar)
 		P.root = root
 		local stage = CreateFrame("Button", nil, root)
 		stage:SetPoint("TOPLEFT")
@@ -1546,7 +1605,7 @@ function ns.CreatePlatePage(kit)
 			C.OpenList(self, list, holder.sample, function(i)
 				holder.PickSample(i)
 			end)
-		end)
+		end, "GameFontHighlightSmall") -- (the plate's corners stay quiet)
 		P.unit:SetPoint("TOPRIGHT", -12, -8)
 		-- (The last change made here taken back; there only while there is one.)
 		P.undo = CreateFrame("Button", nil, stage)
