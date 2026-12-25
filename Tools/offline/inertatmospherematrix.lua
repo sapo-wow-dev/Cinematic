@@ -324,6 +324,13 @@ local function TeleRun(seconds)
 		end
 	end
 end
+-- (Each spell its own name: one name for all made any cast a Hearthstone's, Camera.lua's DepartEvent.)
+local SPELLS = { [133] = "Fireball", [8690] = "Hearthstone", [3561] = "Teleport: Stormwind" }
+local function SpellName(id) return SPELLS[id] or "Spell " .. tostring(id) end
+-- luacheck: push ignore 121 122
+GetSpellInfo = SpellName
+if rawget(_G, "C_Spell") then C_Spell.GetSpellName = SpellName else C_Spell = { GetSpellName = SpellName } end
+-- luacheck: pop
 function PARTS.teleport(c)
 	alpha.tip, alpha.bar = 1, 1
 	db.teleportVision = c.state ~= "off"
@@ -348,10 +355,10 @@ function PARTS.teleport(c)
 	if LoopOn("TeleportVision.lua") then cost[#cost + 1] = "loop" end
 	local seen
 	if c.state == "picked" then
-		-- (A Hearthstone, its scene playing: 2 s in.)
+		-- (A Hearthstone: 2 s in.)
 		alpha.tip, alpha.bar = 1, 1
 		wow.Fire("UNIT_SPELLCAST_START", "player", "guid", 8690)
-		ns.departCast = { kind = "hearth", startAt = now, endsAt = now + 10, scene = true }
+		ns.departCast = { kind = "hearth", startAt = now, endsAt = now + 10 }
 		TeleRun(2)
 		seen = ("portal=%s bar=%s"):format(ns.TeleportVisionShown() and "shown" or "hidden",
 			alpha.bar < 1 and "faded" or "full")

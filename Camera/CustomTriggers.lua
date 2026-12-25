@@ -242,6 +242,7 @@ function ns.SceneTakesTriggers(key)
 	local trigger = ns.CAMERA_TRIGGER and ns.CAMERA_TRIGGER[key]
 	if not trigger then return false end
 	if trigger.custom then return true end
+	if ns.TeleportPageCast(key) then return false end -- (Teleport Vision's own: no scene)
 	for _, value in ipairs(trigger.cameras or EMPTY) do
 		if value == "cozy" or value == "tele" then return true end
 	end

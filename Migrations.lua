@@ -9118,6 +9118,132 @@ STEPS[#STEPS + 1] = function()
 	ns.db.controlsPageV2 = true
 end
 
+-- Teleport Vision has the camera since 2026-12-24 (CameraRows.lua's PageCast): the Departing scene's row
+-- is off the Scenes page, the page's Camera switch plays it, and the portal no longer waits for it.
+-- What a player sees stays: a profile playing the camera without the vision gets the page on with only
+-- its camera; one with the scene off gets Camera off (the portal its switch says is on plays now: the
+-- user, 2026-12-24); one that made the scene its own (a script or a copy, a When, its triggers), or with
+-- Visions off or not loaded, keeps it on the Scenes page. With Enable Cameras off nothing played: only
+-- the scene's own off is read. Every saved profile, reset point and backup too. Its old settings are left
+-- as they were, unread. Cost: once ever, a profile's base each (a few ms).
+-- (t: a profile's settings, live or saved; base: what it saves against. Tools/offline/teleportpagematrix.lua.)
+function ns.TeleportPageFromScene(t, base, visionsLoaded)
+	if type(t) ~= "table" then return end
+	base = base or ns.DEFAULTS
+	local function V(key)
+		if t[key] ~= nil then return t[key] end
+		return base[key]
+	end
+	local rows = type(t.cameraRows) == "table" and t.cameraRows or {}
+	local function Listed(name, key) return ("," .. tostring(rows[name] or "") .. ","):find("," .. key .. ",", 1, true) ~= nil end
+	local function Off(key)
+		return V("sceneOff" .. key) == true or V("event" .. key .. "Camera") == "none" or rows[key .. ".off"] == true
+			or Listed("deleted", key) or Listed("dropped", key)
+	end
+	-- Its own: a copy, a scene or a When of its own, its triggers, or the two casts set apart.
+	local own = Off("Hearth") ~= Off("Teleport") or V("eventHearthMusic") ~= V("eventTeleportMusic")
+		or V("eventHearthCine") ~= V("eventTeleportCine")
+	for _, key in ipairs({ "Hearth", "Teleport" }) do
+		if rows["scene:" .. key] ~= nil then own = true end
+		if ("," .. tostring(rows.order or "") .. ","):find("," .. key .. "[2-5],") then own = true end
+		for name, value in pairs(rows) do
+			if type(name) == "string" and name:find("^" .. key .. "%.") and name ~= key .. ".off" and value ~= nil then own = true end
+		end
+		for _, list in ipairs({ "combatShow", "calmShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow",
+			"worldShow", "cityShow", "groupShow", "instanceShow", "frameRules", "rowFollow" }) do
+			if type(t[list]) == "table" and t[list]["trig:" .. key] ~= nil then own = true end
+		end
+	end
+	local plays = not Off("Hearth") and V("cameraScenes") ~= false
+	if own or plays and (visionsLoaded == false or V("visionsAll") == false) then
+		t.teleportVisionScene, t.teleportVisionCamera = true, false
+	elseif not plays then
+		t.teleportVisionCamera = false
+	elseif not V("teleportVision") and V("cameraModes") ~= false then
+		t.teleportVision, t.teleportVisionCamera = true, true
+		t.teleportVisionPortal, t.teleportVisionEdges = false, false
+		t.teleportVisionHideCast, t.teleportVisionFadeTooltip = false, false
+	else
+		t.teleportVisionCamera = true
+	end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.teleportPageV1 then return end
+	if not ns.newInstall then
+		local loaded = ns.ModuleWanted("visions")
+		-- (Its base for a scene off there, Auto-Hide UI's: ns.RawProfileBase.)
+		local bases = {}
+		local function Base(name)
+			bases[name] = bases[name] or ns.RawProfileBase(name)
+			return bases[name]
+		end
+		local function Settings(copy)
+			return type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy
+		end
+		ns.TeleportPageFromScene(db, ns.DEFAULTS, loaded)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for name, copy in pairs(type(list) == "table" and list or {}) do
+				ns.TeleportPageFromScene(Settings(copy), Base(name), loaded)
+			end
+		end
+		local function Backups(list) -- (saved against the defaults, whatever the profile: ns.BackupProfile)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then ns.TeleportPageFromScene(backup.settings, ns.DEFAULTS, loaded) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in ipairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.teleportPageV1 = true
+end
+
+-- Ten themes' portals have colors of their own since 2026-12-24 (TeleportVision.lua's PORTAL_COLORS): a
+-- profile whose portal is on keeps the ones it had (the user), till a color is picked on its page, Auto
+-- too. After the step above, which can turn the page on for its camera alone (its portal off: not kept).
+-- Every saved profile, reset point and backup too. Cost: once ever, one key per profile.
+-- (t, base: as ns.TeleportPageFromScene's. Tools/offline/teleportcolors.lua.)
+function ns.TeleportKeepColors(t, base)
+	if type(t) ~= "table" then return end
+	base = base or ns.DEFAULTS
+	local function V(key)
+		if t[key] ~= nil then return t[key] end
+		return base[key]
+	end
+	if V("teleportVision") and V("teleportVisionPortal") ~= false and t.teleportVisionOldColors == nil then
+		t.teleportVisionOldColors = true
+	end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.teleportColorsV1 then return end
+	if not ns.newInstall then
+		-- (Live settings already have the new key's default filled in.)
+		db.teleportVisionOldColors = nil
+		ns.TeleportKeepColors(db, ns.DEFAULTS)
+		if db.teleportVisionOldColors == nil then db.teleportVisionOldColors = false end
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for name, copy in pairs(type(list) == "table" and list or {}) do
+				if type(copy) == "table" then
+					ns.TeleportKeepColors(type(copy.settings) == "table" and copy.settings or copy, ns.RawProfileBase(name))
+				end
+			end
+		end
+		local function Backups(list)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then ns.TeleportKeepColors(backup.settings, ns.DEFAULTS) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in ipairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.teleportColorsV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

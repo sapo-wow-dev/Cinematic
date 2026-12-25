@@ -22,7 +22,7 @@ local HubSection
 -- When each camera of the Cameras page's list plays.
 local CAM_WHEN = {
 	flight = "Plays on a flight path", idle = "Plays once you've stood still long enough",
-	cozy = "Plays when a scene picks it: a drawn weapon, a campfire...", tele = "Plays when a scene picks it: a teleport cast",
+	cozy = "Plays when a scene picks it: a drawn weapon, a campfire...", tele = "Plays as you cast a Hearthstone or teleport (Teleport Vision)",
 	vista = "Plays when a scene picks it: an emote, a seat...", fish = "Plays while you fish",
 	walk = "Plays while you auto-walk", run = "Plays while you auto-run", death = "Plays when you die",
 	quest = "Plays when you talk to a quest giver", chatcam = "Plays when NPCs talk to you",

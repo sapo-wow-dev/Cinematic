@@ -5,7 +5,10 @@
 -- Hide(owner) every frame while its moment shows (the game puts some frames back by itself: the cast bar sets
 -- its alpha to full as a cast starts) and Release(owner) when it ends. Each frame's alpha goes to 0, never Hide
 -- (a Hide closes a window, the trade skill). It is kept once per frame, whoever holds it: two owners on one
--- frame, and it comes back when the last one lets go, only if its alpha is still 0.
+-- frame, and it comes back when the last one lets go, only if its alpha is still the one we set.
+-- (Hide(owner, share): faded to that share of what it was, Teleport Vision's over the cast's first seconds.)
+-- An owner can keep some of its keys as settings of their own (Register's settings: key -> setting), which
+-- profiles carry; the rest of its list is in db.hiderSets, the account's.
 --
 -- A key is a friendly id (KEYS), "row:<key>" (a Standard Frames row's frames) or a global frame name.
 -- Cost: nothing runs while no moment shows. Hide: a loop over the held names, one _G lookup and a
@@ -20,6 +23,8 @@ ns.FrameHider = Hider
 local KEYS = {
 	castbar = { label = L["Cast bar"], bar = true,
 		frames = { "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" } },
+	-- (It comes and goes as the mouse moves, and the game fades it by its alpha: held shown or not, put back at full.)
+	tooltip = { label = L["Tooltip"], tip = true, frames = { "GameTooltip" } },
 	profession = { label = L["Profession window"], frames = { "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" } },
 	bags = { label = L["Bags"], frames = { "ContainerFrameCombinedBags", "ContainerFrame1", "ContainerFrame2",
 		"ContainerFrame3", "ContainerFrame4", "ContainerFrame5", "ContainerFrame6" } },
@@ -39,7 +44,7 @@ local KEYS = {
 	guild = { label = L["Guild and communities"], frames = { "CommunitiesFrame", "GuildFrame" } },
 	dressing = { label = L["Dressing room"], frames = { "DressUpFrame" } },
 }
-local KEY_ORDER = { "castbar", "profession", "bags", "bank", "character", "spellbook", "map", "questlog", "merchant",
+local KEY_ORDER = { "castbar", "tooltip", "profession", "bags", "bank", "character", "spellbook", "map", "questlog", "merchant",
 	"mail", "auction", "collections", "social", "finder", "achievements", "calendar", "guild", "dressing" }
 Hider.KEYS = KEYS
 local GROUPS = { L["On screen now"], L["Game windows"], L["Other addons"] } -- (the search's groups)
@@ -51,10 +56,12 @@ end)
 
 local EMPTY = {}
 local defaults, pages = {}, {} -- (owner -> its starting list; owner -> the settings page to come back to)
+local backed = {} -- (owner -> { its starting list's keys -> their settings }, or nil)
 
-function Hider.Register(owner, list, page)
+function Hider.Register(owner, list, page, settings)
 	defaults[owner] = list
 	pages[owner] = page
+	backed[owner] = settings
 end
 
 -- ---- the lists ----
@@ -64,7 +71,28 @@ local function SetsTable(make)
 	if not db.hiderSets and make then db.hiderSets = {} end
 	return db.hiderSets
 end
+-- (An owner with settings: those ticked, then its own additions. Made again only when one of them changes, so the
+-- list is the same table from frame to frame: the held names are kept by it.)
+local composed = {}
+local function Composed(owner, settings)
+	local db, sets = ns.GetDB(), SetsTable()
+	local extra = sets and sets[owner] or EMPTY
+	local c = composed[owner]
+	local base = defaults[owner]
+	local same = c ~= nil and c.extra == extra and c.n == #extra
+	local on = 0
+	for i = 1, #base do
+		if db and db[settings[base[i]]] then on = on + 2 ^ i end
+	end
+	if same and c.on == on then return c.list end
+	local list = {}
+	for i = 1, #base do if db and db[settings[base[i]]] then list[#list + 1] = base[i] end end
+	for i = 1, #extra do list[#list + 1] = extra[i] end
+	composed[owner] = { extra = extra, n = #extra, on = on, list = list }
+	return list
+end
 function Hider.ListOf(owner)
+	if backed[owner] then return Composed(owner, backed[owner]) end
 	local sets = SetsTable()
 	return (sets and sets[owner]) or defaults[owner] or EMPTY
 end
@@ -73,7 +101,7 @@ local function Own(owner) -- (the owner's own list, made from its starting one t
 	local list = sets[owner]
 	if not list then
 		list = {}
-		for i, key in ipairs(defaults[owner] or EMPTY) do list[i] = key end
+		for i, key in ipairs(not backed[owner] and defaults[owner] or EMPTY) do list[i] = key end
 		sets[owner] = list
 	end
 	return list
@@ -81,6 +109,12 @@ end
 function Hider.IsDefault(owner)
 	local sets = SetsTable()
 	local list = sets and sets[owner]
+	if backed[owner] then
+		for _, setting in pairs(backed[owner]) do
+			if ns.GetDB()[setting] ~= ns.DEFAULTS[setting] then return false end
+		end
+		return not list or #list == 0
+	end
 	if not list then return true end
 	local base = defaults[owner] or EMPTY
 	if #list ~= #base then return false end
@@ -96,7 +130,7 @@ local function RowItem(key)
 end
 local function Resolve(key)
 	local k = KEYS[key]
-	if k then return k.frames, k.label, k.bar end
+	if k then return k.frames, k.label, k.bar and "bar" or k.tip and "tip" or nil end
 	local row = key:match("^row:(.+)$")
 	if row then
 		local item = RowItem(row)
@@ -119,10 +153,10 @@ local function Flat(owner)
 	if c and c.list == list and c.n == #list then return c end
 	c = { list = list, n = #list, names = {}, bar = {} }
 	for _, key in ipairs(list) do
-		local frames, _, bar = Resolve(key)
+		local frames, _, kind = Resolve(key)
 		for _, name in ipairs(frames) do
 			c.names[#c.names + 1] = name
-			if bar then c.bar[name] = true end
+			if kind then c.bar[name] = kind end
 		end
 	end
 	flat[owner] = c
@@ -131,12 +165,16 @@ end
 local function Changed(owner) flat[owner] = nil if Hider.onChange then Hider.onChange(owner) end end
 function Hider.Add(owner, key)
 	if not key or key == "" or Hider.Has(owner, key) then return false end
+	local setting = backed[owner] and backed[owner][key]
+	if setting then ns.GetDB()[setting] = true Changed(owner) return true end
 	local list = Own(owner)
 	list[#list + 1] = key
 	Changed(owner)
 	return true
 end
 function Hider.Remove(owner, key)
+	local setting = backed[owner] and backed[owner][key]
+	if setting then ns.GetDB()[setting] = false Changed(owner) return true end
 	local list = Own(owner)
 	for i = 1, #list do
 		if list[i] == key then table.remove(list, i) Changed(owner) return true end
@@ -146,43 +184,66 @@ end
 function Hider.Reset(owner)
 	local sets = SetsTable()
 	if sets then sets[owner] = nil end
+	for _, setting in pairs(backed[owner] or EMPTY) do ns.GetDB()[setting] = ns.DEFAULTS[setting] end
 	Changed(owner)
 end
 
 -- ---- holding ----
-local held = {} -- (frame -> { alpha, bar, owners = { owner = true } }: what the frame was before we hid it)
+-- (frame -> { alpha, kind, set, owners = { owner = its share } }: what the frame was before we hid it, "bar", "tip" or
+-- nil, and the alpha we last gave it)
+local held = {}
 local mine = {} -- (owner -> { frame = true }: what it has held, to let go of)
 
-local function Take(owner, f, bar)
+-- (A tooltip that comes up while it is held shows at full: put back to what it is held at straight away.)
+local tipHooked = {}
+local function HookTip(f)
+	if tipHooked[f] then return end
+	tipHooked[f] = true
+	ns.TimedHookScript("Visions/FrameHider.lua", f, "OnShow", function()
+		local h = held[f]
+		if h then f:SetAlpha(h.set) end
+	end)
+end
+local function Take(owner, f, kind, share)
 	local h = held[f]
 	if not h then
 		if not (f.GetAlpha and f.SetAlpha) then return end
-		local a = f:GetAlpha()
-		if a == 0 then return end -- (already out of sight: a bar the game hides idle, a frame CineMode has faded)
-		if not bar and not (f.IsShown and f:IsShown()) then return end -- (a window that is not open needs nothing)
-		h = { alpha = a, bar = bar, owners = {} }
+		if kind == "tip" then
+			HookTip(f)
+			h = { alpha = 1, kind = kind, owners = {} }
+		else
+			local a = f:GetAlpha()
+			if a == 0 then return end -- (already out of sight: a bar the game hides idle, a frame CineMode has faded)
+			if not kind and not (f.IsShown and f:IsShown()) then return end -- (a window that is not open needs nothing)
+			h = { alpha = kind == "bar" and 1 or a, kind = kind, owners = {} }
+		end
 		held[f] = h
 	end
-	if not h.owners[owner] then
-		h.owners[owner] = true
+	local new = h.owners[owner] == nil
+	h.owners[owner] = share
+	if new then
 		local m = mine[owner]
 		if not m then m = {} mine[owner] = m end
 		m[f] = true
 	end
-	if f:GetAlpha() ~= 0 then pcall(f.SetAlpha, f, 0) end
+	for _, each in pairs(h.owners) do if each < share then share = each end end -- (two on one frame: the lower)
+	h.set = h.alpha * share
+	if kind == "tip" or f:GetAlpha() ~= h.set then pcall(f.SetAlpha, f, h.set) end
 end
-function Hider.Hide(owner)
+function Hider.Hide(owner, share)
+	share = share or 0
 	local c = Flat(owner)
 	local names, bars = c.names, c.bar
 	for i = 1, #names do
 		local f = _G[names[i]]
-		if f then Take(owner, f, bars[names[i]]) end
+		if f then Take(owner, f, bars[names[i]], share) end
 	end
 end
 
 local function Restore(f, h)
-	if f:GetAlpha() ~= 0 then return end -- (something else set it since: theirs)
-	if h.bar then
+	if h.kind == "tip" then f:SetAlpha(1) return end
+	if math.abs(f:GetAlpha() - h.set) > 0.01 then return end -- (something else set it since: theirs)
+	if h.kind == "bar" then
 		f:SetAlpha(1)
 		-- (Idle, hidden, as the game's own fade would have: at alpha 0 it skips its finish fade and would show full.)
 		if not (f.casting or f.channeling or f.reverseChanneling or f.isInEditMode) then f:Hide() end
@@ -513,5 +574,7 @@ function Hider.BuildList(parent, owner, width, onSize)
 end
 
 Hider.Register("craft", { "castbar", "profession" }, "Craft Vision")
+Hider.Register("teleport", { "castbar", "tooltip" }, "Teleport Vision",
+	{ castbar = "teleportVisionHideCast", tooltip = "teleportVisionFadeTooltip" })
 
 end) -- ns.Module

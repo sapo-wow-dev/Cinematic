@@ -110,13 +110,11 @@ ns.TestKit.Define({
 			end })
 			r:Sleep(4)
 			local cast = ns.departCast
-			r:Log(("the cast: %s, scene %s, done %s"):format(cast and cast.kind or "none", tostring(cast and cast.scene),
-				tostring(cast and cast.done)))
-			r:Verdict(shownDuring, "the portal showed during the cast (its scene playing)")
+			r:Log(("the cast: %s, done %s"):format(cast and cast.kind or "none", tostring(cast and cast.done)))
+			r:Verdict(shownDuring, "the portal showed during the cast")
 			r:Verdict(not ns.TeleportVisionShown(), "no portal 4 s after the cast")
 			r:Verdict(Tooltip() >= 0.99, ("tooltip alpha %.2f (1 wanted)"):format(Tooltip()))
-			local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
-			r:Verdict(not (bar and bar.cinematicTeleHidden), "cast bar not held faded")
+			r:Verdict(not ns.FrameHider.Held("teleport"), "cast bar not held faded")
 			r:Verdict(cast ~= nil and cast ~= before and cast.done ~= nil, "a new cast seen, and marked over")
 			r:Shot("4 s after the cast")
 		end },

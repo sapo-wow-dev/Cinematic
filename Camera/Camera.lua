@@ -487,8 +487,8 @@ do
 			else
 				castEndsAt = GetTime() + 10 -- (the usual cast)
 			end
-			-- (For Teleport Vision: this cast, its timing, and whether its scene plays now.)
-			ns.departCast = { kind = depart, startAt = GetTime(), endsAt = castEndsAt, scene = castCamera }
+			-- (For Teleport Vision: this cast and its timing.)
+			ns.departCast = { kind = depart, startAt = GetTime(), endsAt = castEndsAt }
 		else
 			castEndsAt = nil
 			if ns.departCast and not ns.departCast.done then

@@ -3,7 +3,7 @@
 -- Tools/audits/2026-11-25-teleport-lost-end.md):
 --   python -I Tools/offline/run.py Tools/offline/teleportcastmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/teleportcastmatrix.lua --base <ref>
--- A 10-second Hearthstone cast, its scene playing; as it ends: the game's
+-- A 10-second Hearthstone cast; as it ends: the game's
 -- SUCCEEDED, a STOP, or no end event at all (lost); a loading screen or not;
 -- the game still saying you're casting or not; looked at 0.5 s or 10 s after
 -- the cast's end. Each cell: the portal shown or hidden, your cast bar held
@@ -42,6 +42,7 @@ local alpha = { tip = 1, bar = 1 }
 rawset(GameTooltip, "SetAlpha", function(_, a) alpha.tip = a end)
 local castBar = _G.PlayerCastingBarFrame
 rawset(castBar, "SetAlpha", function(_, a) alpha.bar = a end)
+rawset(castBar, "GetAlpha", function() return alpha.bar end)
 local db = ns.db
 db.teleportVision, db.teleportVisionHideCast, db.teleportVisionFadeTooltip = true, true, true
 
@@ -76,13 +77,13 @@ Matrix.Run({
 		casting = false
 		Run(3)
 		alpha.tip, alpha.bar = 1, 1
-		castBar.cinematicTeleHidden = nil
+		ns.FrameHider.Release("teleport")
 
 		local start = now
 		casting = true
 		wow.Fire("UNIT_SPELLCAST_START", "player", "guid", 8690)
 		if not ns.departCast then return "no cast noted" end
-		ns.departCast.startAt, ns.departCast.endsAt, ns.departCast.scene = start, start + 10, true
+		ns.departCast.startAt, ns.departCast.endsAt, ns.departCast.kind = start, start + 10, "hearth"
 		Run(9.9)
 		if not ns.TeleportVisionShown() then return "never shown" end
 		-- (The cast's end.)
@@ -98,7 +99,7 @@ Matrix.Run({
 		end
 		Run(c.after == "soon" and 0.5 or 10)
 		local out = ("portal=%s bar=%s tip=%s"):format(ns.TeleportVisionShown() and "shown" or "hidden",
-			castBar.cinematicTeleHidden and "held" or "free", alpha.tip < 0.5 and "faded" or "full")
+			ns.FrameHider.Held("teleport") and alpha.bar < 0.5 and "held" or alpha.bar == 1 and "free" or "stuck", alpha.tip < 0.5 and "faded" or "full")
 		casting = false
 		ns.departCast = nil
 		Run(3)

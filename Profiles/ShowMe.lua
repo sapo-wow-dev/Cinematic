@@ -1391,7 +1391,11 @@ local PICKS = { { "Campfire", "sit by a campfire" }, { "Flight", "take a flight"
 local function Scenes(base)
 	local all, cine, on = {}, {}, {}
 	for _, trigger in ipairs(ns.CAMERA_TRIGGERS or {}) do
-		if trigger.sceneOff and not base[trigger.sceneOff] and base[trigger.camera] ~= trigger.off then
+		-- (A teleport's camera: Teleport Vision's own switch.)
+		local paged = ns.TeleportPageCast and ns.TeleportPageCast(trigger.key)
+		local plays = trigger.sceneOff and not base[trigger.sceneOff] and base[trigger.camera] ~= trigger.off
+		if paged then plays = base.teleportVision and base.teleportVisionCamera end
+		if plays then
 			-- (its name, "Take a flight", mid-sentence: "take a flight")
 			local name = ns.CameraTriggerName and ns.CameraTriggerName(trigger.key) or trigger.key
 			name = tostring(name):gsub("^%u%l", string.lower)

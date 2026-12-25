@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Teleport Vision menu (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree div{height:22px;line-height:22px;color:#ffd100;white-space:nowrap}
+.tree .w{color:#fff}.l0{padding-left:14px}.l1{padding-left:26px}.l2{padding-left:38px}.l3{padding-left:52px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000);color:#fff}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;overflow-y:auto;overflow-x:hidden;padding:0 0 20px 8px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 14px 0}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}.sp{flex:1}
+.q{width:16px;height:16px;border-radius:50%;background:#444;color:#ddd;font-size:11px;display:grid;place-items:center}
+.sw{width:36px;height:18px;border-radius:9px;background:#333336;border:1px solid #55555a;position:relative;flex:none;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.pic{width:560px;height:190px;border-radius:14px;overflow:hidden;position:relative;background:#161a1d;border:1px solid #ffffff12;margin-bottom:14px}
+.pic canvas{display:block;width:560px;height:190px}
+.eye{position:absolute;right:12px;top:10px;width:30px;height:26px;border:0;background:none;cursor:pointer;padding:0}
+.eye svg{width:26px;height:22px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px;position:relative;gap:12px}
+.row+.row:before,.sub+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.row .n{white-space:nowrap}.row .v{flex:1;text-align:right;color:#808084;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffd10012}
+.ch{color:#ffd100;width:12px;text-align:center;flex:none}
+.sub{margin:0 0 4px 0;padding:0 0 4px 22px;background:#0000002e;border-radius:0 0 8px 8px}
+.sub .n{width:150px;color:#ddd}
+.sl{width:236px;height:18px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:7px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:2px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.val{color:#ffd100;font-size:12px}
+.off{opacity:.4}
+select{background:#101011;border:1px solid #4a4230;border-radius:6px;color:#fff;font:inherit;padding:4px 8px;width:236px}
+.swatch{width:20px;height:20px;border-radius:4px;border:1px solid #aaa;padding:0;background:none}
+.x{color:#ffd100;background:none;border:0;font:inherit;cursor:pointer;width:22px}
+.ceye{background:none;border:0;padding:0;height:18px;opacity:0;cursor:pointer}.row:hover .ceye,.ceye:focus-visible{opacity:1}
+.add{background:none;border:0;color:#77777c;font:inherit;font-size:12px;padding:0}
+.more{color:#ffd100;background:none;border:0;font:inherit;padding:10px 4px 6px;cursor:pointer;display:block}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible,select:focus-visible{outline:2px solid #ffd100}
+</style></head><body>
+<div class="bar"><button data-view="new">New install</button><button data-view="cam">Had the camera, not the vision</button><button data-view="por">Had the vision, camera set to None</button></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="l0">Cinematic</div><div class="l1 w">Interface</div><div class="l1 w">Camera</div><div class="l1 w">Atmosphere</div><div class="l1">Visions</div><div class="l2 w">Combat</div><div class="l2 w">World</div><div class="l2">Moments</div><div class="l3 sel">Teleport Vision</div><div class="l3 w">Emote Vision</div><div class="l3 w">Card Vision</div><div class="l3 w">Craft Vision</div><div class="l2 w">Wind Guide</div><div class="l1 w">Help &amp; Community</div></div>
+<div class="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> Moments <i>&gt;</i> <b>Teleport Vision</b><span class="q">?</span><button class="sw" data-k="page" aria-label="Enable Page"></button></div>
+<div class="pic"><canvas id="cv" width="1120" height="380"></canvas><button class="eye" id="eye" aria-label="Play"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle id="pupil" cx="13" cy="11" r="4" fill="#ffd100"/></svg></button></div>
+<div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const ART=/*ART*/{};
+const COLORS={"Auto: Poison":[.4,1,.2],"Arcane Mage: Arcane":[.7,.4,1],"Frost Mage: Frost":[.45,.8,1],"Fire Mage: Fire":[1,.45,.1],"Your own color":[.55,.45,1]};
+const BASE={page:true,portal:true,color:"Auto: Poison",alpha:100,dark:100,clouds:true,motes:true,edge:true,reach:35,edark:100,black:0,cam:true,zoom:4,speed:120,down:15,back:true,hidden:["Cast bar","Tooltip"],music:false,cine:false};
+let S,open=null,more=false,cast=null;
+function view(v){S=structuredClone(BASE);open=null;more=false;cast=null;
+ if(v==="cam")Object.assign(S,{portal:false,edge:false,hidden:[]});
+ if(v==="por")S.cam=false;
+ document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===v));draw()}
+const sw=(k,l)=>`<button class="sw ${S[k]?"on":""}" data-k="${k}" aria-label="${l}"></button>`;
+const line=(l,k)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span>${sw(k,l)}</div>`;
+const slide=(l,k,a,b,st,f)=>{const p=(S[k]-a)/(b-a)*100;return `<div class="row"><span class="n">${l}</span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${f(S[k])}</span></div>`};
+const pc=v=>v+"%";
+const SUB={
+ portal:()=>`<div class="row"><span class="n">Color</span><select id="col" aria-label="Color">${Object.keys(COLORS).map(c=>`<option ${c===S.color?"selected":""}>${c}</option>`).join("")}</select>${S.color==="Your own color"?`<span class="swatch" style="background:#8c73ff"></span>`:""}</div>`+slide("Strength","alpha",0,100,5,pc)+slide("Darkness","dark",0,100,5,pc)+line("Swirling clouds","clouds")+line("Motes spiraling in","motes"),
+ edge:()=>slide("Edge reach","reach",5,50,1,pc)+slide("Edge darkness","edark",0,100,5,pc)+slide("Blackout","black",0,3,.1,v=>v.toFixed(1)+" sec"),
+ cam:()=>slide("Zoom in to about","zoom",1.5,20,.5,v=>v.toFixed(1)+" yards")+slide("Top speed","speed",30,360,10,v=>v+"\u00b0 per sec")+slide("Bring the camera down","down",-30,80,5,v=>v+"\u00b0")+line("Turn back if you cancel","back"),
+ hidden:()=>S.hidden.map(h=>`<div class="row"><span class="n">${h}</span><span class="sp"></span><button class="x" data-x="${h}" aria-label="Remove ${h}">x</button></div>`).join("")+`<div class="row"><button class="add" data-add="1">Search for a frame...</button></div>`};
+function main(id,l,k,v){const o=open===id;return `<div class="row go ${o?"open":""}" data-o="${id}"><span class="n">${l}</span><span class="v">${v||""}</span>${id==="cam"?`<button class="ceye" title="Plays the camera on your character" aria-label="Play the camera"><svg viewBox="0 0 26 22" width="22" height="18"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle cx="13" cy="11" r="4" fill="#ffd100"/></svg></button>`:""}${k?sw(k,l):""}<span class="ch">${o?"v":"&gt;"}</span></div>`+(o?`<div class="sub ${k&&!S[k]?"off":""}">${SUB[id]()}</div>`:"")}
+const $=i=>document.getElementById(i);
+function draw(){document.querySelector(".crumb .sw").classList.toggle("on",S.page);
+ $("body").className=S.page?"":"off";
+ $("body").innerHTML=`<div class="card">${main("portal","Portal","portal",S.portal?S.color:"")}${main("edge","Screen edge","edge")}${main("cam","Camera","cam")}${main("hidden","Hidden while teleporting",null,S.hidden.join(", ")||"None")}</div><button class="more" data-m="1">${more?"-":"+"} More</button>${more?`<div class="card">${line("Music","music")}${line("CineMode","cine")}</div>`:""}`}
+document.addEventListener("click",e=>{const t=e.target,c=s=>t.closest(s);let b;
+ if(b=c("[data-view]"))return view(b.dataset.view);
+ if(c("#eye")){cast=cast?null:{at:performance.now()};return}
+ if(c(".ceye"))return;
+ if(b=c("[data-k]")){S[b.dataset.k]=!S[b.dataset.k];return draw()}
+ if(b=c("[data-x]")){S.hidden=S.hidden.filter(h=>h!==b.dataset.x);return draw()}
+ if(c("[data-add]")){const n=["Cast bar","Tooltip","Minimap","Chat"].find(h=>!S.hidden.includes(h));if(n)S.hidden.push(n);return draw()}
+ if(c("[data-m]")){more=!more;return draw()}
+ if(b=c("[data-o]")){open=open===b.dataset.o?null:b.dataset.o;draw()}});
+document.addEventListener("change",e=>{if(e.target.id==="col"){S.color=e.target.value;draw()}});
+function put(k,v,a,b,st){S[k]=+Math.min(b,Math.max(a,Math.round(v/st)*st)).toFixed(2);draw()}
+let drag=null;
+function slideTo(e){const d=drag.d;put(d.s,+d.a+(d.b-d.a)*(e.clientX-drag.r.left)/drag.r.width,+d.a,+d.b,+d.st)}
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k=s.dataset;put(k.s,S[k.s]+d*k.st,+k.a,+k.b,+k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+/* the portal: TeleportVision.lua's Update, drawn at FIT of its size so the whole rim shows in the picture */
+const W=560,H=190,FIT=.5,FULL=.5*Math.hypot(W,H),RIM=.43,OUT=1.25,IN=.45,img={},tints={};let ringA=0,armsA=0,last=0,motes=[];
+function tint(n,r,g,b){const k=[n,r,g,b].map(v=>v.toFixed?v.toFixed(3):v).join();if(tints[k])return tints[k];const i=img[n],c=document.createElement("canvas");c.width=i.width;c.height=i.height;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height);for(let p=0;p<d.data.length;p+=4){d.data[p]*=r;d.data[p+1]*=g;d.data[p+2]*=b}x.putImageData(d,0,0);if(n==="Ring"){/* its square's faint edge would show in a small picture: faded to a disc (in the game: a round mask) */x.globalCompositeOperation="destination-in";const q=c.width/2,f=x.createRadialGradient(q,q,q*.6,q,q,q);f.addColorStop(0,"#000");f.addColorStop(1,"#0000");x.fillStyle=f;x.fillRect(0,0,c.width,c.height)}return tints[k]=c}
+const ctx=$("cv").getContext("2d");
+function piece(t,half,rot,a,add){ctx.save();ctx.globalAlpha=Math.min(1,Math.max(0,a));ctx.globalCompositeOperation=add?"lighter":"source-over";ctx.translate(W/2,H/2);ctx.rotate(-rot);ctx.drawImage(t,-half,-half,half*2,half*2);ctx.restore()}
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;let p=.8,flash=0,fade=1,rimK=1,gone=false;
+ if(cast){const t=(now-cast.at)/1000;p=Math.min(1,t/8);if(t>8){const s=t-8;gone=true;rimK=Math.max(0,1-s/.6);flash=rimK*.8;fade=s<.6?1:Math.max(0,1-(s-.6));if(s>1.6)cast=null}
+  ringA+=dt*(4+20*p)/60*6.283;armsA-=dt*(6+30*p)/60*6.283}
+ $("pupil").setAttribute("cx",cast?13+3*Math.sin(now/300):13);
+ const e=p*p*(3-2*p),rim=(OUT+(IN-OUT)*e)*rimK,corner=.5*Math.hypot(W,H)*FIT,[r,g,b]=S.portal?COLORS[S.color]:[.6,.62,.66];
+ let a=(.25+.75*p**1.5)*fade*S.alpha/100*(S.portal?1:.22);const show=S.page;
+ ctx.setTransform(2,0,0,2,0,0);const bg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,230);bg.addColorStop(0,"#33434d");bg.addColorStop(1,"#161a1d");ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ if(show){const h=corner*Math.max(rim,.05)/.47,dk=Math.min(1,S.dark/100*Math.min(1,a*1.3)*fade);
+  if(dk>0){ctx.globalAlpha=dk;ctx.fillStyle=`rgb(${r*30},${g*30},${b*30})`;const x0=W/2-h,x1=W/2+h,y0=Math.max(0,H/2-h),y1=Math.min(H,H/2+h);if(x0>0){ctx.fillRect(0,0,x0,H);ctx.fillRect(x1,0,W-x1,H)}if(H/2-h>0){ctx.fillRect(Math.max(0,x0),0,2*h,y0);ctx.fillRect(Math.max(0,x0),y1,2*h,H-y1)}ctx.globalAlpha=1;piece(tint("RingShade",r*.12,g*.12,b*.12),h,0,dk)}}
+ if(S.page&&S.edge){let close=gone?1:S.black>0&&cast?Math.max(0,Math.min(1,1-(8-(now-cast.at)/1000)/S.black)):0;close=close*close*(3-2*close);let re=.06+(S.reach/100-.06)*e;re+=(.5-re)*close;const ea=Math.min(1,S.edark/100*(.35+.65*Math.max(p,close))*fade);
+  for(const [x0,y0,x1,y1] of [[0,0,W*re,0],[W,0,W-W*re,0],[0,0,0,H*re],[0,H,0,H-H*re]]){const q=ctx.createLinearGradient(x0,y0,x1,y1);q.addColorStop(0,`rgba(0,0,0,${ea})`);q.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=q;ctx.fillRect(0,0,W,H)}
+  if(close>0){ctx.fillStyle=`rgba(0,0,0,${close*fade})`;ctx.fillRect(0,0,W,H)}}
+ if(show&&!gone){if(S.clouds)piece(tint("Vortex",r*.5,g*.5,b*.5),Math.max(FULL,corner*Math.max(rim,.3)/.4),ringA*.6,a*.75);
+  piece(tint("Swirl",r,g,b),Math.max(FULL,corner*Math.max(rim,.2)/.36),armsA,a*.45*p,true);piece(tint("Ring",r,g,b),corner*rim/RIM,ringA,a,true);
+  if(S.motes){if(!cast&&!motes.length)for(let i=0;i<9;i++)motes.push({b:now-900-i*90,l:2.6,t:i*.7,o:.8+i%4*.1,s:4+i%3});if(cast&&motes.length<16&&Math.random()<(2+6*p)*dt)motes.push({b:now,l:2+Math.random()*1.5,t:Math.random()*6.283,o:.8+Math.random()*.4,s:3+Math.random()*4});
+   motes=motes.filter(m=>cast?(now-m.b)/1000<m.l:true);for(const m of motes){const q=cast?(now-m.b)/1000/m.l:.45,d=corner*rim*m.o*(1-.7*q*q),u=m.t-3.14*q;ctx.save();ctx.globalAlpha=Math.min(1,a*Math.sin(3.14*q));ctx.globalCompositeOperation="lighter";ctx.drawImage(tint("Mote",r,g,b),W/2+d*Math.cos(u)-m.s,H/2-d*Math.sin(u)-m.s,m.s*2,m.s*2);ctx.restore()}}}
+ if(show&&flash){ctx.save();ctx.globalAlpha=flash*(S.edge?.15:1);ctx.globalCompositeOperation="lighter";ctx.drawImage(tint("GlowGlow",r+(1-r)*.5,g+(1-g)*.5,b+(1-b)*.5),0,0,W,H);ctx.restore()}
+ if(!cast&&gone)motes=[];requestAnimationFrame(frame)}
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>requestAnimationFrame(t=>{last=t;frame(t)}));
+view("new");
+</script></body></html>

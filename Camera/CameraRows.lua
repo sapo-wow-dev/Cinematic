@@ -79,6 +79,27 @@ function ns.AutoPageOff(key)
 	local db = ns.db
 	return db ~= nil and (db[key] == false or db.cameraAuto == false)
 end
+-- Teleport Vision's camera (2026-12-24, the user: "the camera just being in teleport vision"): a
+-- Hearthstone or teleport cast asks that page's Camera switch, not a row on the Scenes page. The two
+-- triggers stay inside (what takes over, turns back on a cancel and ends as you leave goes by them).
+-- teleportVisionScene: a profile that had made the Departing scene its own (a script, a When, a copy)
+-- keeps it listed and played as it was (Migrations.lua). Above ns.Module, whichever parts load.
+ns.DEFAULTS.teleportVisionCamera = true
+ns.DEFAULTS.teleportVisionScene = false
+local DEPART = { Hearth = true, Teleport = true }
+-- (Whether the page answers for this trigger: two table reads, no garbage.)
+local function PageCast(key)
+	if not DEPART[key] then return false end
+	local db = ns.db or ns.GetDB and ns.GetDB()
+	return not (db and db.teleportVisionScene)
+end
+ns.TeleportPageCast = PageCast
+-- Whether that page's camera is wanted. (Its page's Outside CineMode tick isn't asked: a camera goes by
+-- the Cameras heading's own, ns.SceneHeldToCine, as before.)
+local function PageCamera()
+	local db = ns.db or ns.GetDB()
+	return db ~= nil and db.teleportVisionCamera ~= false and ns.PageSetting("teleportVision") and true or false
+end
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 
@@ -222,7 +243,7 @@ function ns.DeletedTriggers()
 	local list, set = {}, DeletedSet()
 	local hidden = ns.SceneGroupState and ns.SceneGroupState().hidden or {}
 	for _, trigger in ipairs(TRIGGERS) do
-		if set[trigger.key] and not hidden[trigger.key] then list[#list + 1] = trigger.key end
+		if set[trigger.key] and not hidden[trigger.key] and not PageCast(trigger.key) then list[#list + 1] = trigger.key end
 	end
 	return list
 end
@@ -277,9 +298,9 @@ function ns.CameraRowOrder()
 	if ns.SyncCustomTriggers then ns.SyncCustomTriggers() end
 	local text = Rows().order
 	local deleted = DeletedSet()
-	local groups = ns.SceneGroupState()
+	local groups, paged = ns.SceneGroupState(), PageCast("Hearth")
 	if orderCache.text == text and orderCache.deleted == deleted and orderCache.groups == groups.version
-		and orderCache.list then
+		and orderCache.paged == paged and orderCache.list then
 		return orderCache.list
 	end
 	local byTrigger, seen = {}, {}
@@ -293,18 +314,21 @@ function ns.CameraRowOrder()
 	end
 	local list = {}
 	for _, trigger in ipairs(TRIGGERS) do
-		if not deleted[trigger.key] and not groups.hidden[trigger.key] then
+		if not deleted[trigger.key] and not groups.hidden[trigger.key] and not (paged and DEPART[trigger.key]) then
 			local own = byTrigger[trigger.key] or {}
 			if not seen[trigger.key] then table.insert(own, 1, trigger.key) end
 			for _, id in ipairs(own) do list[#list + 1] = id end
 		end
 	end
 	orderCache.text, orderCache.deleted, orderCache.groups, orderCache.list = text, deleted, groups.version, list
+	orderCache.paged = paged
 	return list
 end
 -- A trigger's rows, in order.
 triggerRows = {}
+local PAGE_ROWS = { "Hearth" } -- (Teleport Vision's: one row for both casts, on no page)
 function ns.TriggerRowIds(key)
+	if PageCast(key) then return PAGE_ROWS end
 	local list = ns.CameraRowOrder()
 	local cached = triggerRows[key]
 	if cached and cached.from == list then return cached end
@@ -332,6 +356,7 @@ function ns.CameraRowValue(id, field)
 		if value == nil then return field == "camera" and trigger.off or false end
 		return value
 	end
+	if field == "camera" and PageCast(trigger.key) then return "tele" end -- (on or off: its switch, ns.CameraRowOn)
 	local key = trigger[field]
 	if not key then return field == "camera" and trigger.off or false end
 	local value = db[key]
@@ -360,6 +385,7 @@ local function SceneOffKey(id)
 	return trigger and not copy and trigger.sceneOff or nil
 end
 function ns.CameraRowOn(id)
+	if PageCast(id) then return PageCamera() end
 	if Rows()[id .. ".off"] then return false end
 	local key, db = SceneOffKey(id), ns.db or ns.GetDB()
 	return not (key and db and db[key])
@@ -512,11 +538,17 @@ local NOW_HOLD = 0.1
 local nowCache = { at = -1 }
 function ns.TriggerRowNow(key)
 	-- (The Scenes page off, or Enable Cameras above it: no scene plays. Audit 2026-11-25: was the page's own tick only.)
-	if ns.db and ns.Setting("cameraScenes") == false then return nil end
-	if ns.db and DroppedSet()[key] then return nil end -- (taken off its scene's Triggers)
+	-- (Teleport Vision's camera isn't a scene: Enable Cameras only.)
+	local paged = PageCast(key)
+	if ns.db and ns.Setting(paged and "cameraModes" or "cameraScenes") == false then return nil end
+	if ns.db and not paged and DroppedSet()[key] then return nil end -- (taken off its scene's Triggers)
 	if ns.FeatureYieldedTo and ns.FeatureYieldedTo("scene:" .. key) then return nil end -- (another addon's own)
-	if ns.db and TRIGGER[key] then key = ns.SceneLead(key) end -- (a group's member: its lead's rows)
-	if not ns.db or not TRIGGER[key] or DeletedSet()[key] then return nil end
+	if paged then
+		key = "Hearth" -- (one row for both)
+	elseif ns.db and TRIGGER[key] then
+		key = ns.SceneLead(key) -- (a group's member: its lead's rows)
+	end
+	if not ns.db or not TRIGGER[key] or not paged and DeletedSet()[key] then return nil end
 	local now = GetTime()
 	local fight = ns.Flag(UnitAffectingCombat("player")) and true or false
 	local taxi = ns.OnTaxi() and true or false
@@ -944,7 +976,7 @@ end
 -- on or off, its When (as saved: following its camera stays so).
 function ns.SyncSceneGroup(key)
 	local list = groupState.members[key]
-	if not list or #list < 2 then return end
+	if not list or #list < 2 or PageCast(key) then return end
 	local db, rows = ns.GetDB(), ns.GetDB().cameraRows
 	for _, member in ipairs(list) do
 		if member ~= key then
@@ -1034,7 +1066,7 @@ local function SameCameras(a, b)
 end
 function ns.SceneMoveTargets(key)
 	local list, trigger = {}, TRIGGER[key]
-	if not trigger or trigger.custom then return list end
+	if not trigger or trigger.custom or PageCast(key) then return list end
 	local now = ns.SceneLead(key)
 	for _, each in ipairs(TRIGGERS) do
 		if not each.custom and ns.SceneLead(each.key) == each.key and each.key ~= now

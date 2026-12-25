@@ -7,7 +7,11 @@
 --             whether it counts now and whether it did by name alone before
 --   2 toy     YOUR TURN: use one of your hearthstone toys and let it take you
 --             (or Skip step): the cast counted as a Hearthstone, the portal
---             shown if its scene played
+--             shown
+--   page      hands off: Teleport Vision's page (2026-12-24): each row opened and shot, its picture's
+--             whole cast played, and its Camera eye's pretend cast: does the camera turn and zoom
+--   cast      YOUR TURN: your plain Hearthstone with the page's Camera off: the portal shows anyway (B63),
+--             the camera stays, the cast bar and tooltip fade, all back after
 --   3 house   YOUR TURN, retail: Teleport Home from the Housing Dashboard, or
 --             visit a friend's house (or Skip step / "No cast bar"): which
 --             C_Housing calls are watched, every cast that starts, and
@@ -63,10 +67,14 @@ local function WaitForCast(r, text, buttons, wanted)
 	r:Log("casts seen: " .. (#starts > 0 and table.concat(starts, " / ") or "none"))
 	local cast = ns.departCast
 	if woke == "button" then return nil, label end
-	r:Log(("the cast: %s, scene %s, done %s, portal shown during %s"):format(cast and cast.kind or "none",
-		tostring(cast and cast.scene), tostring(cast and cast.done), tostring(shownDuring)))
+	r:Log(("the cast: %s, done %s, portal shown during %s"):format(cast and cast.kind or "none",
+		tostring(cast and cast.done), tostring(shownDuring)))
 	return cast ~= before and cast or nil, nil, shownDuring
 end
+
+-- Whether a camera of ours turns the view: the game's own turning speed changed since from. (Not ns.orbit.spin: the
+-- dev copy plays our cameras as scripts, which never set it: q800a failed a camera that worked, 2026-12-24.)
+local function YawSpeed() return tonumber((C_CVar and C_CVar.GetCVar or GetCVar)("cameraYawMoveSpeed")) end
 
 ns.TestKit.Define({
 	name = "hearthtoys",
@@ -74,7 +82,9 @@ ns.TestKit.Define({
 	title = "Hearthstone toys and house trips",
 	about = "every hearthstone toy and your house trip count as a Hearthstone (tele camera, Teleport Vision)",
 	needs = "a hearthstone toy off cooldown; on retail a house (yours or a friend's)",
-	settings = { "teleportVision", "eventHearthCamera" },
+	settings = { "teleportVision", "teleportVisionPortal", "teleportVisionEdges", "teleportVisionCamera",
+		"teleportVisionScene", "teleportVisionHideCast", "cameraModes", "outsideCineTeleport", "outsideCineCameras" },
+	gamepad = false,
 	context = function()
 		return ("%d toys listed, house calls watched: %s"):format(#ns.HEARTH_ITEMS,
 			#ns.houseCalls > 0 and table.concat(ns.houseCalls, ", ") or "none (no C_Housing)")
@@ -121,28 +131,99 @@ ns.TestKit.Define({
 			if label then r:Log("you said: " .. label) end
 			r:Verdict(cast ~= nil and cast.kind == "Hearth", "the toy's cast counted as a Hearthstone: "
 				.. tostring(cast and cast.kind))
-			if cast and cast.scene then
-				r:Verdict(shown, "the portal showed during the cast")
-			else
-				r:Log("the tele camera's scene didn't play for it (its trigger off?): no portal expected")
-			end
+			r:Verdict(shown, "the portal showed during the cast")
 		end },
-		-- A player 2026-12-15: Teleport Vision never plays on a real Hearthstone cast, but
-		-- its page's Test does. A real cast needs the Hearth row's camera (Camera.lua
-		-- IsDepartEvent); this casts one with that row on none: scene false, no portal.
-		{ key = "norow", title = "Hearth row on none: no portal", run = function(r)
+		{ key = "page", title = "Teleport Vision's page", proven = "q800a: every row, the picture's cast, 8 shots", handsOff = true, seconds = 45, run = function(r)
 			r:Set("teleportVision", true)
-			r:Set("eventHearthCamera", "none")
-			local db = ns.GetDB()
-			r:Log(("loadCameras %s, eventHearthCamera %s, TriggerSetting(Hearth, camera) %s, TeleportVision on %s"):format(
-				tostring(db and db.loadCameras), tostring(db and db.eventHearthCamera),
-				tostring(ns.TriggerSetting and ns.TriggerSetting("Hearth", "camera")), tostring(ns.Setting("teleportVision"))))
-			local cast, label, shown = WaitForCast(r,
-				"Cast your plain Hearthstone, then move to cancel it (or let it take you)", { "Can't cast it" })
+			r:Set("teleportVisionPortal", true)
+			r:Set("teleportVisionEdges", true)
+			r:Set("teleportVisionCamera", true)
+			ns.OpenOptions("Teleport Vision")
+			-- (The two new masks: made after the game started, they need a restart, not a /reload.)
+			local probe = UIParent:CreateTexture()
+			for _, name in ipairs({ "PortalCard", "PortalDisc" }) do
+				r:Verdict(probe:SetTexture(ns.TEXTURES .. name) ~= false, name .. " loads (restart the game if not)")
+			end
+			probe:Hide()
+			r:Sleep(1.2)
+			local page = ns.TeleportVisionPageTest
+			if not r:Verdict(page ~= nil, "the page is made") then return end
+			r:Verdict(page.State().open == nil, "every row closed at first")
+			r:Shot("the page, all rows closed", { behind = SettingsPanel })
+			r:Sleep(1)
+			for _, id in ipairs({ "portal", "edge", "camera", "hidden" }) do
+				page.Open(id)
+				r:Sleep(0.6)
+				r:Verdict(page.State().open == id, id .. " opens")
+				r:Shot("the row " .. id .. " open", { behind = SettingsPanel })
+				r:Sleep(1)
+			end
+			page.Open(nil)
+			page.OpenMore(true)
+			r:Sleep(0.6)
+			r:Shot("+ More open", { behind = SettingsPanel })
+			page.OpenMore(false)
+			page.Play()
+			r:Sleep(4)
+			r:Verdict(page.State().playing and page.State().loop, "the picture plays its cast")
+			r:Shot("the picture, half way through its cast", { behind = SettingsPanel })
+			r:Sleep(6.5)
+			r:Verdict(not page.State().playing and not page.State().loop, "the picture is still again, its loop off")
+			ns.db.teleportVisionPortal = false
+			page.Open("portal")
+			r:Sleep(0.5)
+			r:Shot("Portal off: grey, its settings dimmed", { behind = SettingsPanel })
+			ns.db.teleportVisionPortal = true
+			page.Open(nil)
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "camera", title = "the page's camera", handsOff = true, seconds = 14, run = function(r)
+			r:Set("teleportVision", true)
+			r:Set("teleportVisionCamera", true)
+			r:Set("cameraModes", true)
+			r:Set("outsideCineCameras", true)
+			r:Sleep(1)
+			r:Verdict(ns.TeleportPageCast("Hearth"), "the Hearthstone's camera is the page's")
+			local yaw, zoom, turned = YawSpeed(), GetCameraZoom(), false
+			local watch = C_Timer.NewTicker(0.1, function() turned = turned or YawSpeed() ~= yaw end)
+			r:Verdict(ns.CameraTestStart("Tele Cam"), "the tele camera starts")
+			ns.PretendDepartCast(8)
+			r:Sleep(4)
+			watch:Cancel()
+			r:Log(("turning speed %s, now %s; zoom %.1f -> %.1f; row now %s"):format(tostring(yaw), tostring(YawSpeed()),
+				zoom, GetCameraZoom(), tostring(ns.TriggerRowNow("Hearth"))))
+			r:Verdict(turned, "the camera turns during the cast")
+			r:Shot("the camera half way through a pretend cast")
+			r:Sleep(6)
+			ns.CameraTestStop()
+			r:Log(("after: turning speed %s, zoom %.1f"):format(tostring(YawSpeed()), GetCameraZoom()))
+		end },
+		-- (B63: a player 2026-12-15 had no portal on real casts, only in the page's Test: it needed the scene's camera.)
+		{ key = "cast", title = "your Hearthstone, Camera off", run = function(r)
+			r:Set("teleportVision", true)
+			r:Set("teleportVisionPortal", true)
+			r:Set("teleportVisionCamera", false)
+			r:Set("teleportVisionHideCast", true)
+			r:Set("outsideCineTeleport", true) -- (the kit runs with CineMode off)
+			r:Set("outsideCineCameras", true)
+			if not r:Verdict(ns.Setting("teleportVision") and true or false, "Teleport Vision is armed") then return end
+			local lowest, spun, yaw = 1, false, YawSpeed()
+			local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
+			local watch = C_Timer.NewTicker(0.2, function()
+				if ns.departCast and not ns.departCast.done and bar then
+					lowest = math.min(lowest, bar:GetAlpha())
+					spun = spun or YawSpeed() ~= yaw
+				end
+			end)
+			local cast, label, shown = WaitForCast(r, "Cast your Hearthstone and let it take you", { "Can't cast it" })
+			watch:Cancel()
 			if label then return r:Skip("you said: " .. label) end
 			r:Verdict(cast ~= nil and cast.kind == "Hearth", "the cast counted as a Hearthstone: " .. tostring(cast and cast.kind))
-			r:Verdict(cast ~= nil and not cast.scene, "no scene with the Hearth row on none: " .. tostring(cast and cast.scene))
-			r:Verdict(not shown, "no portal during the cast with the row on none")
+			r:Verdict(shown, "the portal shows with the camera off")
+			r:Verdict(not spun, "the camera stayed still")
+			r:Verdict(lowest < 0.3, ("the cast bar faded out (lowest %.2f)"):format(lowest))
+			r:Sleep(3)
+			r:Verdict(not ns.TeleportVisionShown() and not ns.FrameHider.Held("teleport"), "all back after it")
 		end },
 		{ key = "house", title = "a real house trip", run = function(r)
 			if #ns.houseCalls == 0 then return r:Skip("no C_Housing on this client") end

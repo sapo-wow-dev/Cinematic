@@ -71,6 +71,7 @@ Auto-Hide UI|screenEffectsPage=false
 Auto-Hide UI|skyrideCam=false
 Auto-Hide UI|storyZoneCard=false
 Auto-Hide UI|styleGeneral=false
+Auto-Hide UI|teleportVisionCamera=false
 Auto-Hide UI|tintPage=false
 Auto-Hide UI|visualEffects=false
 Auto-Hide UI|weatherPage=false

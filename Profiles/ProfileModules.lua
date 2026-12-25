@@ -38,6 +38,9 @@ local KEY_ADDRESSES = {
 	prdOnFights = "Personal Resources", -- (the same switch, for fights that show it)
 	chatPeekChannelList = "Chat/Other",
 	-- (the effects' switches, set from their row of the Screen Effects grid, or the Letterbox page's)
+	-- (A teleport's camera goes with the other cameras' choices, though its switches are on Teleport Vision's page.)
+	teleportVisionCamera = "Scenes/Teleport Vision", teleportVisionScene = "Scenes/Teleport Vision",
+	eventHearthMusic = "Scenes/Teleport Vision", eventHearthCine = "Scenes/Teleport Vision",
 	letterbox = "Letterbox/Show in", vignette = "Screen Effects/Show in", weatherTint = "Weather/Show in",
 }
 -- Lists whose rows go with the same rows of the grids: a row's rule, or the
@@ -56,6 +59,8 @@ local function CamsOff(set, cams)
 		local mode = ns.DEFAULTS[scene.sceneOff] ~= nil and ns.CameraValueMode(ns.DEFAULTS[scene.camera])
 		if mode and off[mode] then set(scene.sceneOff, true) end
 	end
+	-- (The tele camera: Teleport Vision's Camera switch.)
+	if off.tele then set("teleportVisionCamera", false) end
 end
 
 -- Each event that can start music, starting it.

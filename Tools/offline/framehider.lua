@@ -32,8 +32,35 @@ local function RunClient(client)
 		return f
 	end
 	local reapplied = 0
-	ns.ReapplyCastBar = function() reapplied = reapplied + 1 end
 	local bar, win = Stand("PlayerCastingBarFrame", 1), Stand("ProfessionsFrame", 0.8)
+	ns.ReapplyCastBar = function(f) if f == bar then reapplied = reapplied + 1 end end -- (the other bars are the load's stand-ins)
+
+	-- a share, and an owner's keys kept as settings (Teleport Vision's, 2026-12-24)
+	local tip = GameTooltip
+	local tipAlpha = 1
+	rawset(tip, "SetAlpha", function(_, a) tipAlpha = a end)
+	rawset(tip, "GetAlpha", function() return tipAlpha end)
+	db.teleportVisionHideCast, db.teleportVisionFadeTooltip = true, false
+	Check("Teleport: its list is its settings", #H.ListOf("teleport") == 1 and H.Has("teleport", "castbar"))
+	Check("Teleport: the same table while nothing changes", H.ListOf("teleport") == H.ListOf("teleport"))
+	H.Add("teleport", "tooltip")
+	Check("Teleport: adding the tooltip is its setting, not the account's list",
+		db.teleportVisionFadeTooltip == true and db.hiderSets == nil)
+	H.Hide("teleport", 0.5)
+	Check("Teleport: half way", bar.alpha == 0.5 and tipAlpha == 0.5, bar.alpha .. " " .. tipAlpha)
+	H.Hide("craft")
+	H.Hide("teleport", 0.25)
+	Check("two owners: the lower share", bar.alpha == 0 and tipAlpha == 0.25, bar.alpha .. " " .. tipAlpha)
+	H.Release("craft")
+	H.Hide("teleport", 0.25)
+	Check("one let go: the other's share", bar.alpha == 0.25, bar.alpha)
+	H.Release("teleport")
+	Check("Teleport: both back", bar.alpha == 1 and tipAlpha == 1 and not H.Held(), bar.alpha .. " " .. tipAlpha)
+	H.Add("teleport", "bags")
+	Check("Teleport: a frame of the player's own", #H.ListOf("teleport") == 3 and #db.hiderSets.teleport == 1)
+	H.Reset("teleport")
+	Check("Teleport: Reset", #H.ListOf("teleport") == 2 and H.IsDefault("teleport"))
+	db.hiderSets, reapplied, bar.shown, win.alpha = nil, 0, true, 0.8
 
 	-- the lists
 	local list = H.ListOf("craft")

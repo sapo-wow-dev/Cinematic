@@ -42,7 +42,7 @@ table.insert(ns.ADDON_NOTES, {
 local SCENES = {
 	{ id = "160", scenes = { "Flight" }, label = "Flight scene",
 		about = "What plays on a flight path: Cinematic's flight camera, or DynamicCam's Taxi situation" },
-	{ id = "200", scenes = { "Hearth", "Teleport" }, label = "Hearth and teleport scenes",
+	{ id = "200", scenes = { "Hearth", "Teleport" }, label = "Hearth and teleport camera",
 		about = "What plays as you cast your Hearthstone or a teleport: Cinematic's camera, or DynamicCam's " ..
 			"Hearth/Teleport situation" },
 	{ id = "303", scenes = { "AFK" }, label = "AFK scene",

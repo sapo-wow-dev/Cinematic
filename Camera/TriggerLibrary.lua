@@ -414,6 +414,7 @@ ns.BUILT_IN_SOURCE_NAMES = { depart = "Hearthstones and teleports", logout = "Lo
 function ns.SceneDisplayName(key)
 	local trigger = ns.CAMERA_TRIGGER and ns.CAMERA_TRIGGER[key]
 	if trigger and trigger.custom then return ns.CustomTriggerLabel(key) end
+	if ns.TeleportPageCast(key) then return L["Teleport Vision"] end -- (that page's camera, not a scene)
 	local lead = ns.SceneLead and ns.SceneLead(key) or key
 	local group = ns.SceneGroupOf and ns.SceneGroupOf(lead)
 	if group then return group.name end
