@@ -296,6 +296,9 @@ Style\UnitPage.lua
 Style\MinimapPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
+Style\TextPageKit.lua
+Style\CombatTextMenu.lua
+Style\SelfTextMenu.lua
 Style\ActionBarPage.lua
 Plates\PlatePage.lua
 Plates\PlatePageMore.lua

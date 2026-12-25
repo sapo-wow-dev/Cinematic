@@ -10,9 +10,8 @@
 --              spell ID plain or secret in the fight (retail: untested, the
 --              plan's one open question), the ticks matched to a DoT, and the
 --              hits no spell was found for (their school's look)
---   3 page     the page on its Spells tab: a line per spell, nothing over
---              anything (r:Overlaps), a spell's Look panel, the Add list
---              (the spells you hit with at its top), a shot of each
+--   3 page     the page's Your spells: a line per spell, a spell's own page,
+--              the Add list (the spells you hit with at its top), a shot of each
 -- Into CinematicDB.ctSpellsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -48,8 +47,8 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "setup", title = "the page on, the list empty", run = function(r)
 			local CT = ns.CombatTexts
-			if not (CT and CT.AddSpell and ns.BuildCombatTextSpells) then
-				return r:Fail("the Spells tab's code isn't loaded (the Style module off, or a file missing from the .toc)")
+			if not (CT and CT.AddSpell and ns.CombatTextAddEntries) then
+				return r:Fail("the spells' code isn't loaded (the Style module off, or a file missing from the .toc)")
 			end
 			r:Set("styleGeneral", true)
 			r:Set("combatTextStyle", true)
@@ -179,39 +178,34 @@ ns.TestKit.Define({
 			end
 			ns.OpenOptions("Combat Text Style")
 			r:Sleep(0.5)
-			local tab = ns.combatTextSpellsTab
-			if not tab then return r:Fail("the Spells tab wasn't built") end
-			local host = tab.box:GetParent()
-			if host and host.openSection then host.openSection() end
+			local P = ns.combatTextPage
+			if not (P and P.under) then return r:Fail("the page wasn't built") end
+			P.Open("spells")
 			r:Sleep(0.5)
-			tab.Layout()
-			local shown = 0
-			for _, row in ipairs(tab.lines) do if row:IsShown() and row.name then shown = shown + 1 end end
-			r:Verdict(tab.box:IsVisible() and shown == CT.SpellCount(), ("the tab shows, %d line(s) for %d spell(s)"):format(
-				shown, CT.SpellCount()))
-			-- (Against the page's content: the tab's host is a 1x1 anchor, run q62d6 read
-			-- everything as past its edge.)
-			local page = tab.box:GetParent() and tab.box:GetParent():GetParent()
-			local hits = r:Overlaps(tab.tools, page)
-			for _, row in ipairs(tab.lines) do
-				if row:IsShown() then
-					for _, hit in ipairs(r:Overlaps(row, tab.box)) do hits[#hits + 1] = hit end
+			local shown, names = 0, {}
+			local function Walk(frame)
+				for _, child in ipairs({ frame:GetChildren() }) do
+					if child:IsShown() then
+						if child.item and child.item.icon then shown, names[#names + 1] = shown + 1, child.item.r end
+						Walk(child)
+					end
 				end
 			end
-			r:Verdict(#hits == 0, "nothing over anything: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
-			r:Shot("the Spells tab", { behind = tab.box:GetParent() })
-			local first = tab.lines[1] and tab.lines[1].name
-			if first and ns.combatTextSpellLook then
-				ns.combatTextSpellLook(first)
+			Walk(P.under)
+			r:Verdict(P.View().t == "spells" and shown == math.min(18, CT.SpellCount()), ("Your spells shows %d line(s) for %d spell(s)"):format(
+				shown, CT.SpellCount()))
+			r:Shot("Your spells", { behind = _G.SettingsPanel })
+			if names[1] then
+				P.Open("node", names[1])
 				r:Sleep(0.5)
-				r:Shot(first .. "'s Look panel")
+				r:Shot(CT.SpellName(names[1]) .. "'s page", { behind = _G.SettingsPanel })
+				P.Back()
 			end
-			tab.add:Click()
+			P.Open("add")
 			r:Sleep(0.5)
-			local pick = ns.combatTextSpellPick
-			r:Verdict(pick and pick:IsShown(), "the Add list opens")
-			r:Shot("the Add list", { behind = pick })
-			if pick then pick:Hide() end
+			r:Verdict(P.View().t == "add", "the Add list opens")
+			r:Shot("the Add list", { behind = _G.SettingsPanel })
+			P.Home()
 		end },
 		-- (2026-12-01, Forever: with the Combat Log on "What happened to me?"
 		-- every hit of yours waited for a line that never came and was left

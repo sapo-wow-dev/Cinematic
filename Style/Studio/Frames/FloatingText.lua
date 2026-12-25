@@ -427,16 +427,6 @@ if CT then
 					Studio.Apply(Studio.frames.ct, L["Combat Text"] .. " · " .. L["Turn on"], { { "combatTextNumbers", true } })
 				end
 			end
-			if db["tabOn:Combat Text Style/page:2"] == false then
-				return L["Off: the Look tab is switched off."], "off", L["Turn on"], function()
-					Studio.Apply(Studio.frames.ct, L["Combat Text"] .. " · " .. L["Turn on"], { { "tabOn:Combat Text Style/page:2", true } })
-				end
-			end
-			if db["tabOn:Combat Text Style/page:1"] == false then
-				return L["Off: the General tab is switched off."], "off", L["Turn on"], function()
-					Studio.Apply(Studio.frames.ct, L["Combat Text"] .. " · " .. L["Turn on"], { { "tabOn:Combat Text Style/page:1", true } })
-				end
-			end
 			local ours = false
 			for _, key in ipairs({ "combatTextDamageBy", "combatTextHealBy", "combatTextPetBy" }) do
 				local by = db[key]
@@ -507,17 +497,12 @@ end
 -- Text on You
 -- =====================================================================================
 local GROUPS = ns.SELF_TEXT_GROUPS
-local KINDS_TAB = "tabOn:Self Text Style/page:3"
 if GROUPS then
-	-- (Its tab is gone from the page: its switch kept, under the page's, the kinds' keys under it.)
-	if ns.DEFAULTS[KINDS_TAB] == nil then ns.DEFAULTS[KINDS_TAB] = true end
-	ns.SetPageMaster({ KINDS_TAB }, "selfTextStyle")
 	local kindKeys = {}
 	for _, group in ipairs(GROUPS) do
 		for _, part in ipairs(ns.SELF_TEXT_PARTS or {}) do kindKeys[#kindKeys + 1] = "selfText_" .. group.id .. part end
 	end
-	ns.SetPageMaster(kindKeys, KINDS_TAB)
-	local function KindsOn(db) return db[KINDS_TAB] ~= false end
+	ns.SetPageMaster(kindKeys, "selfTextStyle")
 	local function Edge()
 		return EdgeFields(function() return DB().selfTextEdge or ns.DEFAULTS.selfTextEdge end,
 			function(word) ns.GetDB().selfTextEdge = word or ns.DEFAULTS.selfTextEdge end,
@@ -538,10 +523,6 @@ if GROUPS then
 
 	local parts = {
 		{ id = "default", label = L["Default"], region = function(p) return p.cineHandle end, groups = {
-			-- (The old Kinds tab's switch, a tab container's: off, every kind looks as
-			-- Default. The kinds' keys stay under it, SelfTextPage.lua.)
-			R.Group("Look",
-				R.Switch(KINDS_TAB, L["Kinds' own looks"], { tip = L["Off, every kind looks as Default."] })),
 			R.Group("Text",
 				R.Font("selfTextFont", { tip = L["The text's font."] }),
 				R.Slider("selfTextSize", L["Size"], 50, 300, 5, "%", { scale = 100, tip = L["How big the text is."] }),
@@ -640,16 +621,6 @@ if GROUPS then
 				}, { tip = L["A sound as it shows."] })),
 		} }
 	end
-	-- (The kinds grey while Kinds' own looks is off: it turns them on.)
-	for i = 2, #parts do
-		for _, group in ipairs(parts[i].groups) do
-			for _, prop in ipairs(group.props) do
-				local test = prop.test
-				prop.test = function(db, v) return KindsOn(db) and (not test or test(db, v)) end
-			end
-		end
-	end
-
 	ns.StyleFrame("self", {
 		label = L["Text on You"], band = "Interface", sub = "Combat", subRank = 2, page = "Self Text Style",
 		switch = "selfTextStyle",
@@ -659,11 +630,6 @@ if GROUPS then
 		preview = function(parent, width) return ns.MakeSelfTextStage and ns.MakeSelfTextStage(parent, width) end,
 		looks = looks,
 		status = function(db)
-			if db["tabOn:Self Text Style/page:2"] == false then
-				return L["Off: the Look tab is switched off."], "off", L["Turn on"], function()
-					Studio.Apply(Studio.frames.self, L["Text on You"] .. " · " .. L["Turn on"], { { "tabOn:Self Text Style/page:2", true } })
-				end
-			end
 			local by = db.selfTextBy or "ours"
 			if by == "game" then return L["The game draws it: see Who draws it on the General tab."], "warn" end
 			if by == "none" then return L["Off: Who draws it is None, on the General tab."], "warn" end

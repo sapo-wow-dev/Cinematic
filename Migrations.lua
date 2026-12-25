@@ -9671,6 +9671,90 @@ STEPS[#STEPS + 1] = function()
 	ns.db.personalFormV1 = true
 end
 
+-- Combat Text's and Text on You's Style pages, one page each since 2026-12-25: their tabs' switches ("tabOn:...") and the
+-- switches over every text (All texts, all damage) are gone from them. A save with one off keeps what it showed: General off
+-- is the page off; Look off, or All texts, is no numbers of ours (Who draws it None; a pet's "The game's in groups" stays,
+-- its own numbers off); Damage's off takes the pet's under it too. On Text on You: Look or Kinds off drew those as they
+-- start, so they do. The Spells tab's switch stays (Your spells' own). The live settings, saved profiles, reset points,
+-- backups and older shared codes. Tools/offline/combattextpagesmatrix.lua. Cost: once ever, a base per profile.
+function ns.CombatTextPagesForImport(store, base)
+	if type(store) ~= "table" then return end
+	local CT, YOU = "tabOn:Combat Text Style/page:", "tabOn:Self Text Style/page:"
+	local function Now(key)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = ns.DEFAULTS[key] end
+		return value
+	end
+	-- (Back as it starts: gone from the save, or said where its built-in says otherwise.)
+	local function Start(key)
+		store[key] = nil
+		local start = ns.DEFAULTS[key]
+		if base and base[key] ~= nil and base[key] ~= start then store[key] = start == nil and true or start end
+	end
+	local function None(kind, key)
+		local by = Now(key)
+		if by == "group" then store["ct_" .. kind .. "_Show"] = false
+		elseif by ~= "game" and by ~= "none" then store[key] = "none" end
+	end
+	if Now(CT .. 1) == false then store.combatTextStyle = false end
+	if Now(CT .. 2) == false or Now("ct_all_Show") == false or Now("combatTextNumbers") == false then
+		None("damage", "combatTextDamageBy")
+		None("heal", "combatTextHealBy")
+		None("pet", "combatTextPetBy")
+	elseif Now("ct_damage_Show") == false then
+		None("damage", "combatTextDamageBy")
+		None("pet", "combatTextPetBy")
+	end
+	for _, key in ipairs({ CT .. 1, CT .. 2, "ct_all_Show", "combatTextNumbers", "ct_damage_Show" }) do
+		if Now(key) == false then Start(key) end
+	end
+	if Now(YOU .. 1) == false then store.selfTextStyle = false end
+	if Now(YOU .. 2) == false then
+		for _, key in ipairs({ "selfTextFont", "selfTextEdge", "selfTextSize", "selfTextCrit", "selfTextShadow", "selfTextFade" }) do Start(key) end
+	end
+	if Now(YOU .. 3) == false then
+		for key in pairs(ns.DEFAULTS) do if type(key) == "string" and key:find("^selfText_") then Start(key) end end
+	end
+	for i = 1, 3 do if Now(YOU .. i) == false then Start(YOU .. i) end end
+end
+function ns.CombatTextPagesForOld(db)
+	local Convert = ns.CombatTextPagesForImport
+	local function Base(name)
+		local ok, base = pcall(ns.RawProfileBase, name)
+		return ok and type(base) == "table" and base or nil
+	end
+	Convert(db)
+	-- (The live settings hold every setting: what's back as it starts is said.)
+	for _, key in ipairs({ "ct_all_Show", "combatTextNumbers" }) do if db[key] == nil then db[key] = ns.DEFAULTS[key] end end
+	for key, value in pairs(ns.DEFAULTS) do
+		if type(key) == "string" and key:find("^selfText") and db[key] == nil then db[key] = value end
+	end
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, Base(name))
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Convert(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.combatTextPagesV1 then return end
+	if not ns.newInstall then
+		-- (Style left out: its defaults aren't there to go by till it's back.)
+		if not ns.ModuleLoaded("style") then return end
+		ns.CombatTextPagesForOld(ns.db)
+	end
+	ns.db.combatTextPagesV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

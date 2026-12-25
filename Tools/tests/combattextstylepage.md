@@ -1,0 +1,25 @@
+# Combat Text and Text on You, two one-page tabs: test ledger
+Goal: the two pages draw right with real letters, models and plates, every control works and undoes, the stage plays, existing players see the same as before.
+Code: Style/TextPageKit.lua, Style/CombatTextMenu.lua, Style/SelfTextMenu.lua, Style/CombatTextTexts.lua, Style/CombatTextStyle.lua, Style/SelfTextStyle.lua, Style/RowKit.lua, Migrations.lua (combatTextPagesV1), Profiles/Share.lua. Mock: Tools/combat-text-one-page-mock.src.html
+
+## Known offline
+- combattextpage.lua (views, use, cost, kit; both clients): every view fits in English, long words, German, French, Russian, Chinese; about 950 changes on Combat Text and 160 on Text on You each save a setting and Undo puts it back; a choice pointed at saves nothing.
+- combattextpagesmatrix.lua: 1536 mixes of the old switches each client, old code against new, 0 changed. combattextpageskeep.lua: profiles, reset points, backups, deleted profiles, older shared codes.
+- The lab's picture leaves the fight's numbers out (their strata), though they're in its data, in place.
+
+## Open questions
+- Q1 Does every view fit with the game's real letters?
+- Q2 Do the numbers sit over the plates, inside the stage, above its background?
+- Q3 Do your figure and the mob load, and is display 384 a gnoll? Else which of the eight in the picture?
+- Q4 Does every control work and undo in the game?
+- Q5 Text on You: do the texts fit the low stage in each look and place, in front of you?
+- Q6 What does it cost (a view, one setting, a frame of the stage)?
+
+## Runs
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 1 (Forever) | 2026-12-25 14:19 | `/cine debug combattextstylepage` (q0963) | Q1: 80 views fit but "Not seen yet" on the Add list (now left out). Q2: numbers over the plates, above the background. Q3: display 384 is a gnoll on both games. Q4: 136 and 44 controls work and undo. Q5: Text on You fits in every look and place. Q6: a view 1.6 / 0.7 ms, one setting 2.9 / 2.3 ms, a frame of the stage 0.011 / 0.019 ms. No errors | Seen in the shots, no check looked: the figures too low (empty air over a model's head differs by shape), numbers cut at the stage's top. Fixed: the camera on the face, less climb on the stage; the stage step now measures the top |
+| 1 (retail) | 2026-12-25 14:26 | the same (q0963) | Q1-Q4, Q6 as on Forever (a view 1.1 ms, one setting 2.3 ms, a frame 0.018 ms). No errors | The page off: its frozen numbers wiped by a refresh (fixed: a stage's numbers stay). Seen in the shots: Experimental's skull on the page's switch (fixed; the views step now checks what it covers) |
+| 2 (both) | 2026-12-25 14:34, 14:40 | `/cine debug combattextstylepage views stage models` (qacde) | All pass, no errors: 60 and 20 views, no readable number past the top, the page off keeps its numbers on retail, Experimental covers nothing | The camera on the faces (step 1) shows heads but cuts the figures at the frame's sides, and a gnoll's sways out; steps .85-.5 cut a human's head off; 0, all of the figure, fits both. So: no camera, a figure 100 high cut at the waist by the stage. Hits too close together in one view: the fight's own used there. Run 3 is one look at both |
+| 3 (Forever) | 2026-12-25 14:50 | `/cine debug combattextstylepage models` (q1ea3) | 3 pass, no errors. The figures show whole, uncut at the sides; one view's hits read one at a time | The heads' tops were behind the plate: both 11 lower now. Retail's run of the same shows it |
+| 3 (retail) | 2026-12-25 15:02 | the same (q1ea3) | 3 pass, no errors. With the figures 11 lower: heads clear of the plates, whole, uncut; the numbers read | Nothing. The lower place not seen on Forever (the same code, its heads were 5-10 px behind) |

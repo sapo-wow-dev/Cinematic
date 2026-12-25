@@ -309,9 +309,10 @@ for _, entry in ipairs(ns.lazySettingsPages or {}) do
 	if entry.name == "Combat Text Style" and not entry.made then waiting = entry end
 end
 if ok and waiting then ok, err = pcall(waiting.Make, "combattextspells test") end
-Check("D1 the page builds with its Spells tab", ok and type(ns.combatTextSpellLook) == "function", err)
-local okLook, errLook = pcall(ns.combatTextSpellLook, "Corruption")
-Check("D2 a spell's Look panel opens", okLook, errLook)
+Check("D1 the page builds", ok and ns.combatTextPage.under ~= nil, err)
+-- (Your spells and a spell's own page, opened and used: combattextpage.lua.)
+local hits, book = ns.CombatTextAddEntries("Siphon")
+Check("D2 the Add list: the ones you hit with, by what's typed", #hits == 1 and hits[1].name == "Siphon Life" and #book == 0, #hits)
 Check("D3 the spellbook reader runs", pcall(ns.CombatTextBookSpells))
 -- (Combat text's own files only: another part's load warning isn't this check's.)
 local ours = {}

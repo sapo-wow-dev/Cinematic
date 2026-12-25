@@ -5,8 +5,8 @@
 --   python -I Tools/offline/run.py Tools/offline/ctpreviewplatematrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/ctpreviewplatematrix.lua --base <ref>
 -- The client, the game plate's copy built or not (ns.GamePlateReady: the
--- template failing, or the game's options not ready), the page's preview or
--- the welcome window's demo. Each cell: the plate the first sample number is
+-- template failing, or the game's options not ready), in the welcome window's
+-- demo. Each cell: the plate the first sample number is
 -- drawn on (the game's copy or the drawn plate), whether it's shown, and its
 -- bottom's lift in the preview. The rule: the numbers play on the plate you
 -- see, where it sits (the game's at the preview's plateLift, the drawn one at
@@ -47,18 +47,7 @@ local function Cell(c)
 	local got
 	ns.CombatTextSample = function(plate) got = got or plate end
 	local ok, err
-	if c.where == "page" then
-		ok, err = pcall(ns.CreateCombatTextStylePanel, ns.lowHealthKit)
-		-- (Its body is made on first open, Options.lua's lazyPages: this one, the
-		-- last page by that name still waiting, made now.)
-		local waiting
-		for _, entry in ipairs(ns.lazySettingsPages or {}) do
-			if entry.name == "Combat Text Style" and not entry.made then waiting = entry end
-		end
-		if ok and waiting then ok, err = pcall(waiting.Make, "ctpreviewplate test") end
-	else
-		ok, err = pcall(ns.ShowCombatTextDemo, true)
-	end
+	ok, err = pcall(ns.ShowCombatTextDemo, true)
 	if not ok then return "error: " .. tostring(err) end
 	if not made then return "no preview" end
 	-- (Shown: its OnShow, the plate drawn with the copy as the game has it now, and the page's numbers start.)
@@ -81,7 +70,7 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "copy", { "built", "fails" } },
-		{ "where", { "page", "demo" } },
+		{ "where", { "demo" } }, -- (the page's own stage since 2026-12-25: combattextpage.lua)
 	},
 	cell = Cell,
 	pins = {

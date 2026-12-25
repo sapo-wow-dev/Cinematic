@@ -2,8 +2,8 @@
 -- Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/combattextwarn.lua < /dev/null
 -- Back at the top of the page (2026-11-20): our numbers can take someone
--- else's damage for yours. Checked on each client: the page builds with its
--- Experimental title and the notice. Says PASS or FAIL per check.
+-- else's damage for yours. Checked on each client: the page builds with
+-- Experimental on it, the notice in its tip. Says PASS or FAIL per check.
 local fails = 0
 local function Check(name, ok, detail)
 	if not ok then fails = fails + 1 end
@@ -11,28 +11,15 @@ local function Check(name, ok, detail)
 end
 
 local client = arg and arg[1] or "forever"
-local _, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 
--- Every font string's text, anywhere under any frame.
-local function Find(text)
-	local seen = {}
-	local function Walk(object)
-		if seen[object] then return end
-		seen[object] = true
-		if object._text == text then return object end
-		for _, region in ipairs(object._regions or {}) do
-			local found = Walk(region)
-			if found then return found end
-		end
-	end
-	for _, frame in ipairs(wow.frames) do
-		local found = Walk(frame)
-		if found then return found end
-	end
+-- (The page is made on first open, Options.lua's lazyPages: made now. One page since 2026-12-25: a skull and its
+-- word at the top right, the notice in its tip.)
+for _, entry in ipairs(wow and ns.lazySettingsPages or {}) do
+	if entry.name == "Combat Text Style" and not entry.made then pcall(entry.Make, "combattextwarn test") end
 end
-
-local warn = Find("You may see other people's damage as your own.")
-Check(client .. ": the notice is on the page", warn ~= nil)
-Check(client .. ": its Experimental title too", Find("Experimental") ~= nil)
+local mark = ns.combatTextPage and ns.combatTextPage.mark
+Check(client .. ": Experimental is on the page", mark and mark:IsShown() and mark.words:GetText() == "Experimental")
+Check(client .. ": the notice is in its tip", mark and mark.studioTip == "You may see other people's damage as your own.", mark and mark.studioTip)
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

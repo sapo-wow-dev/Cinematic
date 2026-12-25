@@ -708,28 +708,28 @@ ns.TestKit.Define({
 			r:Shot("Enable Style off: the game's look", { behind = frames })
 			PutBackKeys(r, { "styleGeneral" }, 3)
 			r:Shot("Enable Style back on: your look", { behind = frames })
-			-- C3: Text on You's General tab off lets the game's floating text go.
+			-- C3: Text on You's page off (its General tab till 2026-12-25) lets the game's floating text go.
 			if ns.SELF_TEXT_GAME_ON then
-				local TAB = "tabOn:Self Text Style/page:1"
-				Apply(r, { { "styleGeneral", true }, { "selfTextStyle", true }, { TAB, true } }, 2.5)
+				local TAB = "selfTextStyle"
+				Apply(r, { { "styleGeneral", true }, { TAB, true } }, 2.5)
 				local on = ns.SELF_TEXT_GAME_ON.active and true or false
 				Apply(r, { { TAB, false } }, 2.5)
 				local off = ns.SELF_TEXT_GAME_ON.active and true or false
-				r:Verdict(not off, ("C3 Text on You's General tab off: the game's floating text let go (held %s -> %s, now %s)"):format(
+				r:Verdict(not off, ("C3 Text on You's page off: the game's floating text let go (held %s -> %s, now %s)"):format(
 					tostring(on), tostring(off), tostring(GetCVar("enableFloatingCombatText"))))
-				PutBackKeys(r, { "styleGeneral", "selfTextStyle", TAB }, 2.5)
+				PutBackKeys(r, { "styleGeneral", TAB }, 2.5)
 			end
-			-- C4: Combat Text Style's General tab off: the game's numbers back.
+			-- C4: Combat Text Style's page off (its General tab till 2026-12-25): the game's numbers back.
 			do
-				local TAB = "tabOn:Combat Text Style/page:1"
-				Apply(r, { { "styleGeneral", true }, { "combatTextStyle", true }, { TAB, true } }, 3)
+				local TAB = "combatTextStyle"
+				Apply(r, { { "styleGeneral", true }, { TAB, true } }, 3)
 				local on = ActiveSets("Combat Text Style")
 				Apply(r, { { TAB, false } }, 3)
 				local off = ActiveSets("Combat Text Style")
-				r:Verdict(#off == 0, ("C4 Combat Text Style's General tab off: none of the game's number settings held (on: %s; off: %s)")
+				r:Verdict(#off == 0, ("C4 Combat Text Style's page off: none of the game's number settings held (on: %s; off: %s)")
 					:format(Joined(on), Joined(off)))
-				r:Skip("C4 the game's world text font at the next login with the tab off: needs a login with it off")
-				PutBackKeys(r, { "styleGeneral", "combatTextStyle", TAB }, 3)
+				r:Skip("C4 the game's world text font at the next login with the page off: needs a login with it off")
+				PutBackKeys(r, { "styleGeneral", TAB }, 3)
 			end
 			-- C2: a Style page's tab off gives its look back (Bubble Style's Bubbles tab).
 			if ns.StyleLook then

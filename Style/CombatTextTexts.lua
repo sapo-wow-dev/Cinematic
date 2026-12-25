@@ -251,10 +251,11 @@ for _, node in ipairs(NODES) do
 end
 CT.BUILTIN = BUILTIN
 
+-- (CT.plain: a sample being made in the game's own look, whatever is saved: the page's stage.)
 -- A setting as it applies: its usual while a switch over it is off.
 local function Value(key)
 	local db = ns.db
-	if not db or (ns.MasterOff and ns.MasterOff(key, db)) then return DEFAULTS[key] end
+	if not db or CT.plain or (ns.MasterOff and ns.MasterOff(key, db)) then return DEFAULTS[key] end
 	local value = db[key]
 	if value == nil then return DEFAULTS[key] end
 	return value
@@ -264,7 +265,7 @@ CT.Value = Value
 local function Saved(id, setting)
 	local key = Key(id, setting)
 	local db = ns.db
-	if not db or (ns.MasterOff and ns.MasterOff(key, db)) then return nil end
+	if not db or CT.plain or (ns.MasterOff and ns.MasterOff(key, db)) then return nil end
 	return db[key]
 end
 
@@ -355,11 +356,10 @@ end
 -- misses only).
 -- sample: the page's preview, which plays with the page off (a text's own
 -- switch and its tab, right-clicked off, still count).
-local TEXTS_TAB = "tabOn:Combat Text Style/page:2"
 local function SwitchOn(key, sample)
 	local db = ns.db
 	if not db then return false end
-	if sample then return db[key] ~= false end
+	if sample then return CT.plain or db[key] ~= false end
 	if ns.MasterOff and ns.MasterOff(key, db) then return false end
 	local value = db[key]
 	if value == nil then value = DEFAULTS[key] end
@@ -384,7 +384,7 @@ local BY_KEY = { damage = "combatTextDamageBy", heal = "combatTextHealBy", pet =
 CT.BY_KEY = BY_KEY
 function CT.Shows(id, _, sample) -- (_: the hit, unused: a crit has its own switch)
 	local db = ns.db
-	if not db or db[TEXTS_TAB] == false then return false end
+	if not db then return false end
 	-- (Its row drawn by the game, or none: not ours. The preview plays them all.)
 	-- (ns.CombatTextBy: your pet's "group" is ours alone, the game's in a group.)
 	local kind = id ~= "all" and Kind(id)
@@ -531,6 +531,8 @@ end
 -- settings: its crits' color (CR, CG, CB; none: its color), its ticks
 -- (Ticks: "same", or "small" for a smaller number) and Show.
 CT.SPELLS_TAB = "tabOn:Combat Text Style/page:3"
+DEFAULTS[CT.SPELLS_TAB] = true -- (Your spells' switch, kept by its old name)
+ns.SetPageMaster({ CT.SPELLS_TAB }, "combatTextStyle")
 CT.SPELL_EXTRA = { "CR", "CG", "CB", "Ticks" }
 CT.SPELL_EXTRA_OF = { CR = true, CG = true, CB = true, Ticks = true }
 CT.TICK_SMALL = 0.75 -- (a tick's size, "small", times its hit's)

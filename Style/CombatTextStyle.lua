@@ -92,12 +92,7 @@ local function Plain(value)
 	return not (issecretvalue and issecretvalue(value))
 end
 
--- (And its General tab on: who draws each kind, and our numbers, are on it;
--- a tab is a container. Audit 2026-11-25: only the page's switch was read.)
-local GENERAL_TAB = "tabOn:Combat Text Style/page:1"
-local function PageOn()
-	return ns.StyleOn("combatTextStyle") and ns.db[GENERAL_TAB] ~= false
-end
+local function PageOn() return ns.StyleOn("combatTextStyle") end
 
 -- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
 -- our numbers listen only while a row of Who draws the numbers is ours (your
@@ -537,7 +532,7 @@ local function Spawn(plate, unit, amount, id, via, layer, tag, color, cast, from
 	color = color or (spell and (crit and CT.SpellOwn(spell, "CR") ~= nil and CT.SpellCritColor(spell)
 		or CT.SpellColor(spell))) or CT.Color(id, via)
 	if #live >= MAX_LIVE then Retire(1) end
-	local now = GetTime()
+	local now = layer and layer.now or GetTime() -- (now: a stage's own clock, held still while pointed at)
 	local number = NewNumber(layer)
 	number.id, number.via, number.spell = id, via, spell
 	local function Get(setting)
@@ -603,7 +598,7 @@ local function Spawn(plate, unit, amount, id, via, layer, tag, color, cast, from
 	end
 	x = x + (Get("X") or 0)
 	if layer then
-		number.onLayer = true
+		number.onLayer = layer
 		number:SetParent(layer)
 		number:SetScale(holder:GetEffectiveScale() / layer:GetEffectiveScale() * (layer.zoom or 1)) -- (zoom: a popped preview's)
 		number:SetFrameStrata(layer:GetFrameStrata())
@@ -624,7 +619,7 @@ local function Spawn(plate, unit, amount, id, via, layer, tag, color, cast, from
 	else
 		number.side = move == "arcleft" and -1 or 1
 	end
-	number.riseBy = math.max(0, Get("Climb") or 1)
+	number.riseBy = math.max(0, Get("Climb") or 1) * (layer and layer.climb or 1) -- (climb: a low stage's, less of it)
 	number.fadeFrom = math.min(0.95, math.max(0.05, Get("Fade") or FADE_FROM))
 	number.start = now
 	number.life = LIFE * math.max(0.3, CVarNumber("WorldTextRampDuration_v2", 1)) * math.max(0.1, Get("Time") or 1)
@@ -687,9 +682,10 @@ end
 -- How far through its life a number is: it climbs almost steadily, slowing
 -- a little (1 - (1 - t) ^ EASE), and fades out from FADE_FROM to its end.
 local function Step()
-	local now = GetTime()
+	local real = GetTime()
 	for index = #live, 1, -1 do
 		local number = live[index]
+		local now = number.onLayer and number.onLayer.now or real
 		local t = (now - number.start) / number.life
 		if t >= 1 then
 			Retire(index)
@@ -2084,8 +2080,6 @@ end)
 -- Who draws a kind: "ours", "game" or "none". Your pet's can be "group"
 -- (the user's ask, 2026-11-19): ours alone, the game's in a group or raid.
 local function By(kind)
-	-- (Its General tab off: the game's, as it was. Audit 2026-11-25.)
-	if ns.db and ns.db[GENERAL_TAB] == false then return "game" end
 	local value = Value(BY_KEY[kind])
 	if value == "group" and kind == "pet" then
 		return ((IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid())) and "game" or "ours"
@@ -2127,7 +2121,11 @@ function gate.Refresh()
 	KeepLog()
 	TraceFlush()
 	if not On() then
-		for index = #live, 1, -1 do Retire(index) end
+		-- (A stage's own stay: it shows a moment of the game's while the page is off, and clears them itself.)
+		for index = #live, 1, -1 do
+			local layer = live[index].onLayer
+			if not (layer and layer.now) then Retire(index) end
+		end
 		wipe(pending)
 		wipe(off.pending)
 		wipe(group.pending)
@@ -3027,6 +3025,17 @@ end
 -- first hit, a miss with a swing).
 -- layer: the frame to draw it in (Spawn).
 local SAMPLE_VIA = { swingCrit = "swing", spellCrit = "spellNature", healCrit = "heal", pet = "swing", petCrit = "spellFire" }
+-- A stage's numbers gone at once (it plays anew, or its page closed).
+function ns.CombatTextUnder(layer) -- (the one under the mouse, or nil: for a click on it)
+	for index = #live, 1, -1 do
+		local number = live[index]
+		if number.onLayer == layer and number.text:IsMouseOver(4, -4, -4, 4) then return number end
+	end
+end
+function ns.CombatTextClear(layer)
+	for index = #live, 1, -1 do if live[index].onLayer == layer then Retire(index) end end
+end
+ns.CombatTextStep = Step -- (a stage going ahead at once: each number where it would be by now)
 -- cast: its spell's cast in seconds (a long cast's bigger, CastSize).
 -- spell: a spell's name (a Spells tab row's sample: in its look); tick: as
 -- its tick.

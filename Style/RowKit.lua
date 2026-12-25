@@ -134,11 +134,11 @@ local function Line(box, i, h, name, onOpen, onSwitch)
 		row.switch:HookScript("OnLeave", function() if row.onHover then row.onHover(false) end end)
 	end
 	row.sum = Text(row, VALUE_FONT, "", "RIGHT", onSwitch and -74 or -30, BRIGHT)
-	-- (dots: after its words, up to two colors.)
+	-- (dots: after its words, a color each. row.inset: its name further in, past an icon.)
 	row.dots = {}
 	function row:SetSummary(words, colors)
 		local x = onSwitch and -74 or -30
-		for n = 2, 1, -1 do
+		for n = math.max(#self.dots, colors and #colors or 0), 1, -1 do
 			local color = colors and colors[n]
 			local dot = self.dots[n]
 			if color and not dot then
@@ -156,9 +156,10 @@ local function Line(box, i, h, name, onOpen, onSwitch)
 		self.sum:ClearAllPoints()
 		x = x - (x ~= (onSwitch and -74 or -30) and 2 or 0)
 		self.sum:SetPoint("RIGHT", x, 0)
-		Fit(self.name, self:GetWidth() + x - 14 - 8 - ((words or "") ~= "" and 60 or 0))
+		local from = self.inset or 14
+		Fit(self.name, self:GetWidth() + x - from - 8 - ((words or "") ~= "" and (self.sumRoom or 60) or 0))
 		-- (Too long beside its name, as some languages': smaller letters, then cut with "...".)
-		local room = math.max(1, self:GetWidth() + x - 14 - self.name:GetStringWidth() - 8)
+		local room = math.max(1, self:GetWidth() + x - from - self.name:GetStringWidth() - 8)
 		local function Letters(font)
 			self.sum:SetFontObject(font)
 			self.sum:SetTextColor(BRIGHT[1], BRIGHT[2], BRIGHT[3])

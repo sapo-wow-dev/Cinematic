@@ -179,7 +179,6 @@ local function Secret(v) return issecretvalue and issecretvalue(v) end
 -- is a container; a kind's parts are its Kinds tab's. forced: the game's own
 -- look for its sample, ns.SelfTextGameSample. Audit 2026-11-25: the tabs
 -- gated nothing, every read was the saved one.)
-local SELF_TABS, KINDS_TAB = "tabOn:Self Text Style/", "tabOn:Self Text Style/page:3"
 -- (bare: a message drawn for the Follow HUD's row: the defaults, the game's
 -- look, whatever this page has saved.)
 local forced, bare = {}, false
@@ -189,9 +188,6 @@ local look = setmetatable({}, { __index = function(_, key)
 	if bare then return DEFAULTS[key] end
 	local db = ns.db
 	if not db then return nil end
-	local tab = ns.PageSwitchOf(key)
-	if tab == nil and key:sub(1, 9) == "selfText_" then tab = KINDS_TAB end
-	if tab and db[tab] == false and tab:sub(1, #SELF_TABS) == SELF_TABS then return DEFAULTS[key] end
 	return db[key]
 end })
 local function DB() return look end
@@ -215,9 +211,8 @@ local function RowOn()
 	end
 	return row.on
 end
--- (And its General tab on: who draws your text is on it. Audit 2026-11-25.)
 local function On()
-	return ns.StyleOn("selfTextStyle") and (ns.db or {})["tabOn:Self Text Style/page:1"] ~= false and RowOn()
+	return ns.StyleOn("selfTextStyle") and RowOn()
 end
 local function PageBy() return On() and (DB().selfTextBy or "ours") or "game" end
 ns.SelfTextBy = PageBy
@@ -228,8 +223,7 @@ local function By() return held.row and "ours" or PageBy() end
 -- game's text, no loop, no event, nothing written. (Asked only once the
 -- settings are in: ns.db.)
 local function PageDraws()
-	return ns.StyleOn("selfTextStyle") and ns.db["tabOn:Self Text Style/page:1"] ~= false
-		and (DB().selfTextBy or "ours") ~= "game"
+	return ns.StyleOn("selfTextStyle") and (DB().selfTextBy or "ours") ~= "game"
 end
 ns.SelfTextPageDraws = PageDraws -- (the Follow HUD's row stands aside then)
 -- (Or the Follow HUD's row has it: told of a change by ShoulderCam.lua's UpdateFollow.)
@@ -541,7 +535,7 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 	-- (mana blue, rage red). "+20 Mana x2" took the rage text's red, audit
 	-- 2026-12-03, Tools/audits/2026-12-03-self-text-merge-color.md.)
 	if db.selfTextMerge ~= false and not crit then
-		local now = GetTime()
+		local now = board.now or GetTime()
 		-- (ns.selfTextMergeWindow: the fight test's own, a run only: real hits
 		-- come seconds apart, /cine debug selftextmerge.)
 		local window = ns.selfTextMergeWindow or MERGE_WINDOW
@@ -657,7 +651,7 @@ local function Show(board, words, group, crit, r, g, b, kind, theirs)
 		GameStart(board, text, size / board.scale, kind, held.row and group == "combo")
 	end
 	text.r, text.g, text.b = r, g, b
-	text.born, text.push, text.words, text.count, text.middle = GetTime(), 0, words, 1, nil
+	text.born, text.push, text.words, text.count, text.middle = board.now or GetTime(), 0, words, 1, nil -- (now: a stage's own clock)
 	text.sticky = crit and db.selfTextSticky and true or false
 	text.line = size * GAP
 	-- (Room for it: the texts already on its side pushed along, as the game's.)
@@ -718,7 +712,7 @@ local function Update(board, elapsed)
 	local baseY = (db.selfTextHeight or 0) + (row and board.youY or 0)
 	local life = math.max(0.3, db.selfTextLife or 1.6)
 	local fade = math.max(0.05, math.min(0.98, db.selfTextFade or 0.6))
-	local now = GetTime()
+	local now = board.now or GetTime()
 	-- (Only what changed is set: a text's one point (CENTER, nothing else is
 	-- ever set on it) moved in place, its alpha while it fades, its scale
 	-- while a crit pops. Every call every frame was ~0.045 ms a frame in a
@@ -752,7 +746,7 @@ local function Update(board, elapsed)
 			text.gy = gy
 			-- (The text's middle: its top less half its height.)
 			local x = (baseX + text.side * SIDE + gx) * board.scale
-			local y = (baseY + (board.lift or 0) + gameBase + gy - text.gh / 2) * board.scale
+			local y = (baseY + (board.gameLift or board.lift or 0) + gameBase + gy - text.gh / 2) * (board.gameUp or board.scale)
 			if not text.SetTextScale then scale = 1 end
 			if text.atX ~= x or text.atY ~= y or text.atAnchor ~= board.anchor then
 				if text.atAnchor == nil then text:ClearAllPoints() end
@@ -775,7 +769,7 @@ local function Update(board, elapsed)
 			-- (A board's own middle spot: the preview frames you big, its middle
 			-- is your chest; the game draws above your head.)
 			if text.middle then x, y = dx, (board.middleY or MIDDLE_Y) + dy end
-			x, y = x * board.scale, y * board.scale
+			x, y = x * board.scale, y * (board.up or board.scale)
 			local alpha = t < fade and 1 or (1 - t) / (1 - fade)
 			local scale = 1
 			if text.SetTextScale then
@@ -907,8 +901,11 @@ end
 function ns.SelfTextNewBoard(previewLayer, anchor, scale, you, lift)
 	local board = NewBoard(previewLayer, anchor, scale, you, true)
 	board.lift = lift
-	ns.SetOnUpdate(previewLayer, function(_, elapsed) Update(board, elapsed) end)
+	ns.SetOnUpdate(previewLayer, function(_, elapsed) if not board.now then Update(board, elapsed) end end)
 	board.Clear = Clear
+	-- (A stage with a clock of its own, board.now, moves its texts itself. up, gameUp: its way up closer together
+	-- than its size, so all of it fits in a low stage.)
+	board.Update = Update
 	return board
 end
 

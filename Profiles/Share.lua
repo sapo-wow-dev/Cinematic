@@ -258,8 +258,9 @@ function ns.ExportProfile(name, longForm)
 		-- And four more service NPC kinds are ticked, ns.ServiceKindsOldForImport.
 		-- 20261227: a unit frame's or cast bar's own look is only what was changed on it, ns.OwnLooksForImport.
 		-- 20261228: Letterbox and Weather are one page each: ns.EffectPagesForImport.
-		-- 20261229: Personal Resources' Style dresses a druid's second mana bar: ns.PersonalFormForImport.)
-		defaultsSince = 20261229,
+		-- 20261229: Personal Resources' Style dresses a druid's second mana bar: ns.PersonalFormForImport.
+		-- 20261230: Combat Text and Text on You are one page each: ns.CombatTextPagesForImport.)
+		defaultsSince = 20261230,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -434,6 +435,10 @@ function ns.ReadSharedProfile(text)
 	-- (And a druid's second mana bar, the game's before 20261229.)
 	if (tonumber(data.defaultsSince) or 0) < 20261229 and ns.PersonalFormForImport then
 		ns.PersonalFormForImport(data.settings)
+	end
+	-- (And Combat Text's and Text on You's tabs' switches, gone since 20261230.)
+	if (tonumber(data.defaultsSince) or 0) < 20261230 and ns.CombatTextPagesForImport and ns.ModuleLoaded("style") then
+		ns.CombatTextPagesForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

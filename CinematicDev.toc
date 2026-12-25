@@ -299,6 +299,9 @@ Style\UnitPage.lua
 Style\MinimapPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
+Style\TextPageKit.lua
+Style\CombatTextMenu.lua
+Style\SelfTextMenu.lua
 Style\ActionBarPage.lua
 Plates\PlatePage.lua
 Plates\PlatePageMore.lua
@@ -405,7 +408,6 @@ Dev\SelfTextProbe.lua
 Dev\GameTextMoveTest.lua
 Dev\SelfTextCatalog.lua
 Dev\SelfTextStyleTest.lua
-Dev\SelfTextPageTest.lua
 Dev\SelfTextMergeTest.lua
 Dev\LineColorProbe.lua
 Dev\DetachedFadeTest.lua
@@ -527,6 +529,7 @@ Dev\PersonalStylePageTest.lua
 Dev\TooltipStylePageTest.lua
 Dev\MinimapStylePageTest.lua
 Dev\ActionBarStylePageTest.lua
+Dev\CombatTextStylePageTest.lua
 Dev\VisualsPagesTest.lua
 Dev\ShotRateTest.lua
 Dev\MenuBackingTest.lua

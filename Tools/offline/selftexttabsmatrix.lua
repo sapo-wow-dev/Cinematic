@@ -92,6 +92,8 @@ Matrix.Run({
 		Refresh()
 		db.selfTextStyle = c.page == "on"
 		if TABS[c.tabOff] then db[TABS[c.tabOff]] = false end
+		-- (The tabs went 2026-12-25: the update keeps what their switches did.)
+		if ns.CombatTextPagesForOld then ns.CombatTextPagesForOld(db) end
 		Refresh()
 		Seconds()
 		refreshes = 0

@@ -42,6 +42,7 @@ local function Login(c)
 			for key, value in pairs(saved) do CinematicDB[key] = value end
 			CinematicDB.styleGeneral, CinematicDB.combatTextStyle, CinematicDB.hideWorldText = true, c.page == "on", true
 			CinematicDB.combatTextNumbers, CinematicDB.combatTextDamageBy, CinematicDB[TAB] = true, "ours", c.tab == "on"
+			CinematicDB.combatTextPagesV1 = nil -- (the tab went 2026-12-25: its off is the page's, by the update)
 		end
 		-- luacheck: pop
 	end

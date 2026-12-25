@@ -3,7 +3,7 @@
 -- /cine debug pagestate (Dev/PageStateDebug.lua, a kit test, dev copy) on the
 -- stand-in, through the kit (ns.TestKitRun, as Slash.lua's debug fallback
 -- does): with no preview on screen it asks you to open the page and waits;
--- with the Combat Text Style page's preview shown it goes on by itself and
+-- with a Style page's preview shown it goes on by itself and
 -- logs the preview, its spot, the page's view and what hangs from it (the
 -- tab row's base), with no errors, and a frame the game couldn't place is
 -- called out. Says PASS or FAIL.
@@ -53,6 +53,10 @@ end
 
 Check("a kit test, the old command gone", ns.TestKit.Has("pagestate") ~= nil and ns.PageStateDebug == nil)
 
+-- (A page with a preview that pops out, made now as opening it would: Combat Text's has a stage since 2026-12-25.)
+for _, entry in ipairs(ns.lazySettingsPages or {}) do
+	if entry.name == "Bubble Style" and not entry.made then pcall(entry.Make, "pagestate test") end
+end
 -- 1. No preview on screen: it asks, and waits.
 for _, preview in ipairs(ns.STYLE_PREVIEWS or {}) do
 	preview:Hide()
@@ -63,7 +67,7 @@ Advance(3)
 Check("no preview: asks for the page", Has("asked: Open the Style page") ~= nil)
 Check("no preview: still waiting", Has("DONE: ") == nil)
 
--- 2. The Combat Text Style preview on screen (its page's: the tab row hangs from it).
+-- 2. A Style page's preview on screen (its page's: the tab row hangs from it).
 local target
 for _, preview in ipairs(ns.STYLE_PREVIEWS or {}) do
 	if preview.stackSpot and preview.stackSpot:GetParent() then

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Combat Text, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Combat Text Style page on one screen: a small fight on top, your hits over a mob and your heals over a friend, a Look list (theme, shown, text, spell colors, place, motion) beside a list of texts to change on their own (damage, swings, spells, your spells, your pet, heals), with a second tab for the combat text about you. Every line opens its few settings in the same space, with a back button. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+[hidden]{display:none!important}#back,.t{border-radius:5px}.asleep .fly .t{pointer-events:none}
+#what label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+#what input{width:18px;height:18px;accent-color:var(--green)}
+.tabs>button{height:20px;padding:2px 7px;border:1px solid #34343a;border-bottom:0;margin-right:4px;color:var(--gold);border-radius:6px 6px 0 0}
+.tabs>button:hover{color:#fff}
+.tabs .sw{padding:0;transform:scale(.85)}
+.tabs em{display:flex;align-items:center;gap:5px;color:#ff4033;padding-bottom:5px;font-size:12px}.tabs em img{width:15px;height:15px}
+.t{flex:none;line-height:1;white-space:nowrap;transition:opacity .12s;border-radius:4px;padding:0}
+.t[data-u]:hover{outline:1.5px solid #ffffffc0;outline-offset:3px}
+.t small{font-size:.5em;margin-left:4px;text-shadow:1px 1px 0 #000}
+.fly{position:absolute;inset:0;pointer-events:none}.fly .t[data-u]{pointer-events:auto;cursor:pointer}.lane{position:absolute;inset:0;transform-origin:50% 100%}.figure{position:absolute;pointer-events:none;filter:brightness(1.35) drop-shadow(0 0 5px #0009)}
+.fly .t{position:absolute;left:0;top:0;transition:none;will-change:transform}
+.plate{position:absolute;left:50%;width:290px;height:25px;margin-left:-122px}
+.plate span{position:absolute;left:0;width:244px;bottom:26px;text-align:center;font-size:20px;line-height:1;text-shadow:0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+#you{position:absolute;top:76px;height:100px;pointer-events:none;filter:brightness(1.5)}
+.corner{color:var(--soft)}button.corner:hover{color:var(--gold)}
+#go{right:14px}#go.low{top:auto;bottom:8px}#real{left:14px;top:auto;bottom:8px}
+#mark{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;border:3px solid var(--gold);background:#0d0d0d;cursor:move;z-index:6;touch-action:none}
+.ln .sw{margin-left:0}.sum{overflow:hidden}.sum+.sw{margin-left:2px}
+.nm{overflow:hidden;text-overflow:ellipsis;text-align:left}.r>.nm{flex:0 1 auto}.r>.c{flex:none}
+.ln .nm{flex:0 0 auto;max-width:100%}.ln.long .nm{flex:0 1 auto}
+.ln .ic{width:20px;height:20px;border-radius:4px;flex:none;margin-right:-1px}
+.off2{opacity:.4;pointer-events:none}
+.box .two{border-top:1px solid #ffffff12}.box .two:first-child{border-top:0}
+.two>div{align-content:start}.two h2+.ln::before{display:none}
+.grid2 .ln:nth-child(-n+1)::before{display:none}
+.seg button:disabled{opacity:.35;pointer-events:none}
+.cards5{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:10px 8px}
+.cards5 button{text-align:center;font-size:14px;color:var(--soft);border-radius:8px;padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.cards5 button:hover{color:var(--gold)}.cards5 .on{color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.cards5 b{height:62px;width:100%;position:relative;display:grid;place-items:center;font-weight:400}
+.cards5 b i{position:absolute}
+.word{width:170px;height:24px;border:1px solid #47474c;border-radius:6px;background:#0f0f12;color:#fff;padding:0 9px;font-size:14px}
+.word::placeholder{color:#8a8a90}
+.head .pagers{display:flex;gap:9px;align-items:center;font-size:13px}.pagers button{color:var(--gold);padding:4px}.pagers button:disabled{color:#6a6a6e}
+.head .txt{color:var(--soft)}.head .txt:hover{color:var(--gold)}
+.none{padding:12px 14px;font-size:15px;color:var(--soft)}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9;max-width:80%}
+#ask{position:absolute;inset:0;background:#0009;display:grid;place-items:center;z-index:20}#ask[hidden]{display:none}
+#ask>div{width:400px;background:#161312;border:1.5px solid #6b5227;border-radius:10px;padding:16px 18px;text-align:center;font-size:14px;line-height:1.4}
+#ask p{margin:0 0 14px}#ask button{border:1px solid #6b5227;border-radius:6px;padding:5px 16px;color:var(--gold);background:#2a1512;margin:0 5px}#ask button:hover{background:#4e1a14}
+@media(prefers-reduced-motion:reduce){.t{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Combat Text, one page</h1><button id="again">Start over</button>
+<div id="what"><label>Language <select id="lang"></select></label><label>Game <select id="client"><option value="forever">WoW Forever</option><option value="retail">Retail</option></select></label><label id="tickl"><input type="checkbox" id="tick"> Combo points off in the game</label></div>
+<ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px" data-t>Interface</div><div class="g" style="padding-left:20px" data-t>Combat</div><div style="padding-left:30px" data-t>Unit Frames</div><div style="padding-left:30px" data-t>Party &amp; Raid</div><div style="padding-left:30px" data-t>Action Bars</div><div class="on" style="padding-left:30px" data-t>Combat Text</div><div style="padding-left:20px" data-t>Nameplates</div><div style="padding-left:20px" data-t>Info</div><div style="padding-left:20px" data-t>Addons</div><div style="padding-left:10px" data-t>Camera</div><div style="padding-left:10px" data-t>Atmosphere</div><div style="padding-left:10px" data-t>Visions</div><div style="padding-left:10px" data-t>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span data-t>Combat Text</span></div>
+<div class="tabs" id="tabs"></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div><div id="say" role="status" hidden></div><div id="ask" role="alertdialog" hidden></div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img;
+const $=i=>document.getElementById(i),J=JSON.stringify,copy=o=>JSON.parse(J(o));
+let lang="",client="forever";
+// a word in the picked language, as the addon has it now (English where it has none)
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const FONTS=DATA.fonts,nameIn=(list,v)=>T((list.find(e=>e[0]===v)||["",""])[1]);
+
+// ---- the numbers over heads: CombatTextTexts.lua's tree. id: [label, parent, sample, more]
+const CRIT={y:50,start:"bar",climb:20,time:150,fade:60,pop:true},MISS={y:0};
+const N={damage:["Damage","all"],
+ swing:["Swings","damage","11",{own:{c:"#ffffff"}}],swingGlance:["Glancing","swing","7"],swingCrit:["Swing crits","swing","29",{own:CRIT,crit:1}],miss:["Misses","swing",,{own:MISS,sep:1}],
+ spell:["Spells and abilities","damage","23",{own:{c:"#ffdd00"}}],ability:["Abilities","spell","27"],
+ spellHoly:["Holy","spell","21",{school:"#ffe680"}],spellFire:["Fire","spell","24",{school:"#ff801a"}],spellNature:["Nature","spell","19",{school:"#99e633"}],spellFrost:["Frost","spell","22",{school:"#73d9ff"}],spellShadow:["Shadow","spell","25",{school:"#a666ff"}],spellArcane:["Arcane","spell","26",{school:"#ff80f2"}],
+ spellCrit:["Crits","spell","46",{own:CRIT,crit:1}],spellMiss:["Misses","spell",,{own:MISS,sep:1}],
+ pet:["Your pet","damage","9",{own:{size:70},via:1}],petCrit:["Pet crits","pet","18",{own:CRIT,crit:1,of:"pet"}],
+ heal:["Heals","all","18",{own:{c:"#1aff1a"}}],healCrit:["Heal crits","heal","37",{own:CRIT,crit:1}]};
+const SCHOOLS=["spellHoly","spellFire","spellNature","spellFrost","spellShadow","spellArcane"];
+for(const[s,of]of[["Ability","ability"],...SCHOOLS.map(s=>[s.slice(5),s])])N["spellCrit"+s]=[N[of][0],"spellCrit","46",{crit:1,of}];
+for(const g of["miss","spellMiss"])for(const w of["Miss","Dodge","Parry","Block","Resist","Immune","Evade","Absorb","Deflect","Reflect"])if(g==="spellMiss"||w!=="Resist"&&w!=="Reflect")N[g+w]=[w,g,w,{word:1}];
+const X=id=>N[id]?.[3]||{},kids=id=>Object.keys(N).filter(k=>N[k][1]===id);
+const ROOT={c:"#ffdd00",font:"game",size:100,crit:130,grow:0,edge:"game",y:10,x:0,start:"name",move:"up",climb:100,time:100,longer:0,fade:60,pop:false};
+const LOOKS={text:["font","crit","edge","grow"],place:["y","x","start"],motion:["move","climb","time","longer","fade","pop"]},HEADS=["c","size"];
+const ALLK=[...HEADS,...LOOKS.text,...LOOKS.place,...LOOKS.motion,"word","cc","ticks"];
+// your spells: name: [icon, the text its hits are drawn as, hits seen (0: only in the book), it ticks]
+const SP={"Shadow Bolt":["Spell_Shadow_ShadowBolt","spellShadow",212],"Corruption":["Spell_Shadow_AbominationExplosion","spellShadow",164,1],"Immolate":["Spell_Fire_Immolation","spellFire",97,1],"Curse of Agony":["Spell_Shadow_CurseOfSargeras","spellShadow",88,1],"Firebolt":["Spell_Fire_FireBolt","pet",61],"Drain Life":["Spell_Shadow_LifeDrain02","spellShadow",41,1],"Searing Pain":["Spell_Fire_SoulBurn","spellFire",22],"Shadowburn":["Spell_Shadow_ScourgeBuild","spellShadow",9],
+ "Conflagrate":["Spell_Fire_Fireball","spell",0],"Death Coil":["Spell_Shadow_DeathCoil","spell",0],"Hellfire":["Spell_Fire_Incinerate","spell",0],"Rain of Fire":["Spell_Shadow_RainOfFire","spell",0],"Soul Fire":["Spell_Fire_Fireball02","spell",0]};
+const spell=id=>id.startsWith("sp:")?id.slice(3):null,base=id=>SP[spell(id)][1];
+
+// ---- the texts about you: SelfTextStyle.lua's GROUPS. id: [label, color, sample, its crit's, taken, lane, a setting of the game's makes it]
+const K={damage:["Damage taken","#ff1a1a","-26","-74",1,1],miss:["Misses on you","#ffffff","Dodge","",1,1,1],heal:["Heals","#1aff1a","+120","+412",0,-1],shield:["Shields","#99d9ff","Absorb","",0,-1],power:["Power gains","#4d8cff","+20 Mana","",0,0,1],combo:["Combo points","#ffd100","<2 Combo Points>","",0,0,1],aura:["Auras gained and lost","#ffe666","<Demon Skin>","",0,0,1],alert:["Spell alerts","#ffd100","Overpower!","",0,0,1],
+ low:["Low health and mana","#ff1a1a","Mana Low","",1,0,1],combat:["Entering and leaving combat","#ffffff","+Combat","",1,0,1],reward:["Reputation and honor","#8080ff","+25 Stormwind","",0,0,1],other:["Anything else","#ffffff","Immune","",0,0]};
+const FIRST=Object.keys(K).slice(0,8),REST=Object.keys(K).slice(8);
+const SROOT={by:"ours",show:"always",side:"over",follow:true,height:0,across:0,font:"game",edge:"game",size:100,crit:150,shadow:90,motion:"game",life:1.6,fade:60,sticky:false,merge:false,most:20};
+const KROOT={c:"game",font:"",size:100,crit:0,side:"",motion:"",sound:"none"};
+const QUICK=[["game","The game's","game","game",100,150,"game"],["clean","Clean","rajdhani","edge",110,140,"up"],["bold","Bold","lilita","both",125,190,"pop"],["comic","Comic","titan","both",120,210,"arc"],["small","Small","bebas","game",80,130,"up"]];
+const SPOTS=[["over","Over you","over",0,[0,0,0]],["free","Free side","free",0,[-1,-1,-1]],["split","Split","split",0,[1,-1,1]],["lanes","Lanes","lanes",0,[-1,1,0]],["high","High","over",80,[0,0,0]]];
+
+// ---- what's set
+const fresh=()=>({ct:{who:{damage:"ours",heal:"ours",pet:"ours"},xp:true,hide:{},own:{all:{}},spells:["Shadow Bolt","Corruption","Immolate"],spellsOn:true,tags:false,together:"side",numbers:"full",keep:true},me:{all:{},own:{},hide:{}},off:{ct:false,me:false}});
+let tab="ct",st=fresh(),past=[],stack=[{t:"home"}],hot="",clicks=0,mark=0,done=[],live0=null,held=null,stopped=false,cam="over",tickOff=false,page=0,find="";
+const quiet=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const view=()=>stack[stack.length-1];
+// a text's setting: its own, else built in, else the text's it's under (a crit: its hit's), up to all's
+function G(id,k,via,saved=true){
+ if(spell(id)){const o=saved&&st.ct.spellsOn&&st.ct.own[id]?.[k];if(o!==undefined&&o!==false)return o;if(k==="cc")return G(id,"c");if(k==="ticks")return "same";return G(base(id),k,via)}
+ via=via||X(id).of;let step=id;
+ for(let i=0;i<9&&step&&step!=="all";i++){const own=(saved||step!==id)?st.ct.own[step]?.[k]:undefined;if(own!==undefined)return own;const b=X(step).own?.[k];if(b!==undefined)return b;
+  const x=X(step),jump=(x.crit||x.via)&&!x.of;if(jump&&via&&via!==step){step=via;via=null}else{step=N[step][1];if(jump)via=null}}
+ return (saved||id!=="all")&&st.ct.own.all[k]!==undefined?st.ct.own.all[k]:ROOT[k]}
+const usualOf=(id,k)=>id==="all"?ROOT[k]:G(id,k,null,false);
+function put(id,k,v){const o=st.ct.own[id]=st.ct.own[id]||{};delete o[k];if(k==="word"?v.trim():v!==usualOf(id,k))o[k]=v;if(id!=="all"&&!Object.keys(o).length)delete st.ct.own[id]}
+const under=id=>spell(id)||id==="all"?[id]:[id,...kids(id).flatMap(under)];
+const kindOf=id=>{for(let s=id;s;s=N[s]?.[1]){if(s==="pet"||s==="heal"||s==="damage")return s}return "damage"};
+const byOf=id=>st.ct.who[spell(id)?kindOf(base(id)):kindOf(id)],oursNow=id=>["ours","group"].includes(byOf(id));
+function shows(id){if(spell(id))return !(st.ct.spellsOn&&st.ct.hide[id])&&shows(base(id));if(st.ct.hide[id])return false;let c=id;for(let s=N[id][1];s&&s!=="all";s=N[s][1]){if(!(X(c).crit&&!X(c).of||X(c).sep)&&st.ct.hide[s])return false;c=s}return true}
+// about you
+const S=k=>st.me.all[k]??SROOT[k],SK=(id,k)=>st.me.own[id]?.[k]??KROOT[k];
+const putS=(k,v)=>{delete st.me.all[k];if(v!==SROOT[k])st.me.all[k]=v};
+const putK=(id,k,v)=>{const o=st.me.own[id]=st.me.own[id]||{};delete o[k];if(v!==KROOT[k])o[k]=v;if(!Object.keys(o).length)delete st.me.own[id]};
+const moveOf=id=>SK(id,"motion")||S("motion"),anyOurs=()=>S("motion")!=="game"||Object.keys(K).some(id=>moveOf(id)!=="game");
+
+// ---- drawing, at the game's own size
+const pen=document.createElement("canvas").getContext("2d"),fam=f=>(f&&f!=="game"?`f${f},`:"")+"MarcellusHere,serif";
+const wide=(t,px,f)=>{pen.font=`${px}px ${fam(f)}`;return pen.measureText(t).width};
+// CombatTextStyle.lua's SetSize: a drop shadow up and to the right, an edge of eight faint copies
+function edges(px,kind){const n=Math.max(1,px/40),d=Math.max(1,px/28),out=[];if(kind!=="game"&&kind!=="none")for(let i=0;i<8;i++)out.push(`${(Math.cos(i*Math.PI/4)*n).toFixed(1)}px ${(Math.sin(i*Math.PI/4)*n).toFixed(1)}px 0 rgba(0,0,0,.35)`);if(kind==="game"||kind==="both")out.push(`${d.toFixed(1)}px ${(-d).toFixed(1)}px 0 rgba(0,0,0,.8)`);return out.join()||"none"}
+const css=(px,f,c,shadow)=>`font:${px.toFixed(1)}px/1 ${fam(f)};color:${c};text-shadow:${shadow};`;
+const sizeOf=(id,via,cast=0,small)=>36*G(id,"size",via)/100*Math.min(1.5,1+G(id,"grow",via)/100*cast)*(small?.75:1)*(X(id).crit?G(id,"crit",via)/100:1);
+const colorOf=(id,via)=>id.startsWith("sp:")?G(id,"c"):G(id,"c",via);
+const wordOf=id=>X(id).word?st.ct.own[id]?.word||T(N[id][0]):null;
+const STYLES=[["full","22,245"],["short","22.2K"],["whole","22K"],["bare","22"],["d10","/10"],["d100","/100"],["d1000","/1000"]];
+const written=n=>{const v=Math.round(n*967.2),by={bare:1000,d10:10,d100:100,d1000:1000}[st.ct.numbers];return by?Math.floor(v/by).toLocaleString("en"):st.ct.numbers==="short"?(Math.floor(v/100)/10).toFixed(1)+"K":st.ct.numbers==="whole"?Math.floor(v/1000)+"K":v.toLocaleString("en")};
+const amount=n=>client==="retail"&&view().t==="text"&&view().r==="all"?written(+n):n;
+
+// ---- playing. The steps are CombatTextPage.lua's: [time, text, its hit, its cast, spell, a tick]
+const MIX=[[0,"spellFire",,2.5],[.35,"swing"],[.7,"spellFrost",,0],[1,"spellCrit","spellFire",2.5],[1.02,"swing"],[1.05,"spellShadow"],[1.35,"spellShadow"],[1.7,"swingCrit"],[2,"spellArcane"],[2.3,"ability"],[2.6,"spellNature"],[2.45,"pet"],[2.85,"missDodge"],[3.1,"spellHoly"],[3.4,"spellMissResist"]].sort((a,b)=>a[0]-b[0]);
+// the fight on the home page: your hits on the mob, your heals on a friend
+const FIGHT=[[0,"swing"],[.5,"spellFire",,2.5],[.7,"heal",,2.5],[1.1,"pet"],[1.6,"spellCrit","spellFire",2.5],[2.95,"missDodge"],[3,"spellShadow",,0,"sp:Shadow Bolt"],[3.05,"pet"],[3.2,"healCrit","heal",2.5],[4,"swingCrit"],[4.7,"spellMissResist"],[4.75,"spellFrost",,2.5],[4.9,"heal",,0]];
+const critFor=b=>b==="heal"?"healCrit":b==="pet"?"petCrit":b==="swing"||b==="swingGlance"?"swingCrit":Object.keys(N).find(k=>X(k).of===b)||"spellCrit";
+function stepsFor(v){if(v.t==="home"){if(!hot)return FIGHT;v=hot==="schools"?{t:hot}:{t:"node",r:hot}}const id=v.r;if(v.t==="schools")return SCHOOLS.map((s,i)=>[i*.45,s,,i%2?2.5:0]);
+ if(!id||id==="all"||id==="damage")return MIX;const sp=spell(id);
+ if(sp){const b=base(id);return [[0,b,,0,id],[.8,critFor(b),b,2.5,id],[1.6,b,,2.5,id],...(SP[sp][3]?[[2.3,b,,0,id,1]]:[])]}
+ if(X(id).crit||X(id).word)return [[0,id,X(id).of],[1.6,id,X(id).of]];
+ if(!N[id][2])return kids(id).map((k,i)=>[i*.4,k]);
+ return [[0,id,,0],[.8,critFor(id),id,2.5],[1.6,id,,2.5],[1.65,id]]}
+let run=null,frame0=0;
+const friendly=()=>{const r=view().t==="home"?hot:view().r;return !!r&&!spell(r)&&N[r]&&kindOf(r)==="heal"};
+function spawnCt(R,a){const by=byOf(a[4]||a[1]);if(by==="none")return;if(by!=="game")return hit(R,a);const keep=st;st=copy(st);st.ct.own={all:{}};st.ct.hide={};hit(R,a);st=keep}
+function hit(R,[,id,via,cast,sp,tick]){if(sp&&!st.ct.spells.includes(spell(sp)))sp=undefined;const lane=R.hosts[kindOf(sp?base(sp):id)==="heal"?"friend":"foe"];if(!lane)return;if(!shows(sp||id)||!sp&&!shows(id))return;const from=sp||id;const g=k=>{const o=sp&&st.ct.spellsOn?st.ct.own[sp]?.[k]:undefined;return o??G(id,k,via)};
+ const crit=X(id).crit,px=36*g("size")/100*Math.min(1.5,1+g("grow")/100*(cast||0))*(tick&&g("ticks")==="small"?.75:1),size=px*(crit?g("crit")/100:1),t=wordOf(id)||amount(N[id][2]),f=g("font"),w=wide(t,size,f);
+ let y=-36+g("y")+px/2+(g("start")==="bar"?-36:0),x=0;const here=R.live.filter(n=>n.lane===lane),young=here.filter(n=>R.now-n.at<.25),mode=st.ct.together,rank=X(id).word?4:crit&&kindOf(id)!=="pet"?1:kindOf(id)!=="pet"&&(cast!==undefined||id==="ability")?2:3;
+ if(mode==="stack")y+=young.length*size*.8;
+ else if(mode==="room"){// (simpler than the addon's: the best rank keeps the middle, the rest step aside)
+  const near=here.filter(n=>Math.abs(n.y+n.rise-y)<(n.size+size)*.45);let side=1;for(const n of near.sort((a,b)=>a.rank-b.rank)){if(n.rank<=rank&&!(n.rank===rank&&rank<3)){x=side*(Math.abs(n.x)+(n.w+w)/2+5);side=-side}else n.to=(n.x>=0?1:-1)*((n.w+w)/2+5)}}
+ else if(mode==="side"&&young.length){const r=Math.max(...young.map(n=>n.x+n.w/2)),l=Math.min(...young.map(n=>n.x-n.w/2));x=young.length%2?r+4+w/2:l-4-w/2}
+ const e=document.createElement("span"),c=sp?(crit?G(sp,"cc"):G(sp,"c")):G(id,"c",via);e.className="t";e.style.cssText=css(size,f,c,edges(size,g("edge")));e.textContent=t;
+ if(st.ct.tags&&id==="swingGlance"){const s=document.createElement("small");s.textContent="("+T("Glancing")+")";e.append(s)}
+ if(view().t==="home")e.dataset.u=from;lane.append(e);const move=g("move");if(move==="fan")R.fan=-R.fan;
+ R.live.push({e,lane,at:R.now,x:x+g("x"),to:null,y,w,size,rank,rise:0,life:1.2*g("time")/100*Math.min(1.5,1+g("longer")/100*(cast||0)),climb:g("climb")/100,fade:g("fade")/100,pop:g("pop"),move,side:move==="fan"?R.fan:move==="arcleft"?-1:1})}
+function moveCt(R,n){const a=R.now-n.at,t=a/n.life;if(t>=1)return false;const leap=Math.min(1,a/.2),ease=1-(1-t)**1.3;let rise=(40*(1-(1-leap)**2)+40*ease)*n.climb,dx=0;
+ if(n.move==="down")rise=-rise;else if(n.move==="stay")rise=0;else if(n.move!=="up")dx=n.side*60*ease*ease*n.climb;
+ if(n.to!==null){n.x+=(n.to-n.x)*.25;if(Math.abs(n.to-n.x)<.5)n.to=null}n.rise=rise;
+ const pop=n.pop&&a<.25?1+1.5*(a<.13?a/.13:1-(a-.13)/.12):1;
+ n.e.style.transform=`translate(${305.5+n.x+dx}px,${PLATE_TOP-n.y-rise}px) translate(-50%,-50%) scale(${pop.toFixed(3)})`;n.e.style.opacity=t>n.fade?(1-t)/(1-n.fade):1;return true}
+const PLATE_TOP=-21; // (a hit starts level with the name, its bottom 36 under the plate's top)
+// about you: SelfTextStyle.lua's Show, Offset and GameAt, on a stage two thirds of today's preview
+const ZOOM=.72,RISE=.55; // (its way up closer together than its size, so all of it fits)
+function selfLook(id,crit){const g=S("size")*SK(id,"size")/1e4,big=(SK(id,"crit")||S("crit"))/100,game=moveOf(id)==="game",px=(game?(crit?30:25):24*(crit?big:1))*g,f=SK(id,"font")||S("font"),e=S("edge"),d=Math.max(1,px/16);
+ const c=SK(id,"c"),sh=[];if(e==="edge"||e==="both")for(const[x,y]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]])sh.push(`${x}px ${y}px 0 #000`);if(e==="game"||e==="both")sh.push(`${d}px ${d}px 0 rgba(0,0,0,${S("shadow")/100})`);
+ return [px,f,c==="game"?K[id][1]:c,sh.join()||"none"]}
+const youX=()=>cam==="over"?-61/ZOOM:0;
+function sideOf(id){const own=SK(id,"side");if(own)return {over:0,left:-1,right:1}[own];const s=S("side"),x=S("follow")?youX():0;if(s==="over")return 0;if(s==="lanes")return K[id][5];const away=x<-1?-1:x>1?1:0;if(s==="split"){const o=away||1;return K[id][4]?o:-o}return away}
+const SMIX=[["-26","damage"],["+120","heal"],["Dodge","miss"],["-31","damage"],["-74","damage",1],["+20 Mana","power"],["<2 Combo Points>","combo"],["-18","damage"],["<Demon Skin>","aura"],["Overpower!","alert"],["+412","heal",1],["-22","damage"],["-22","damage"],["Absorb","shield"],["Mana Low","low"],["+64","heal"],["+Combat","combat"]];
+function spawnMe(R){if(S("by")==="none")return;const home=view().t==="home",one=home?hot!=="kinds"&&hot:view().t==="kind"&&view().r;let pool=hot==="kinds"?REST.map(k=>[K[k][2],k]):one?[[K[one][2],one],...(K[one][3]?[[K[one][3],one,1]]:[]),[K[one][2],one]]:SMIX.filter(s=>!st.me.hide[s[1]]&&!(tickOff&&s[1]==="combo"));if(!pool.length)return;
+ const[t,id,crit]=pool[R.n++%pool.length],asGame=S("by")==="game",keep=st;if(asGame){st=copy(st);st.me={all:{by:"game"},own:{},hide:{}}}
+ if(S("merge")&&!crit){const same=[...R.live].reverse().find(n=>n.id===id&&!n.crit&&R.now-n.at<=.5);if(same){same.e.textContent=`${t} x${++same.count}`;st=keep;return}}
+ while(R.live.length>=S("most"))R.live.shift().e.remove();
+ const[px0,f,c,sh]=selfLook(id,crit),px=px0*ZOOM,e=document.createElement("span"),motion=moveOf(id),side=sideOf(id),line=px0*1.1;e.className="t";e.style.cssText=css(px,f,c,sh);e.textContent=t;if(home)e.dataset.u=id;R.hosts.you.append(e);let gy=0;
+ if(motion==="game"){for(const n of R.live)if(n.motion==="game"&&n.side===side&&gy>=n.gyNow-26)gy=n.gyNow-26;if(gy<-100)gy=0}
+ for(const n of R.live)if(n.side===side)n.push+=line;
+ const sticky=crit&&S("sticky")&&motion!=="game";R.live.push({id,crit,e,at:R.now,motion,side,push:0,sticky,gy,gyNow:gy,count:1,life:motion==="game"?1.9:S("life")+(sticky?1:0),fade:motion==="game"?1.3/1.9:S("fade")/100});st=keep}
+function moveMe(R,n){const a=R.now-n.at,t=a/n.life;if(t>=1)return false;let x=n.side*90,y,pop=1;
+ if(n.motion==="game"){n.gyNow=n.gy+(n.crit?0:225*t);y=n.gyNow+100;if(n.crit)pop=a<.05?1+a/.05:a<.2?2-(a-.05)/.15:1}
+ else{if(n.sticky)x+=(n.side||1)*45;let along=t*90+n.push;if(n.sticky)along=n.push+t*90*Math.max(0,(t-.66)/.34);y=along;
+  if(n.motion==="down")y=-along;if(n.motion==="arc"){x+=(n.side||1)*Math.sin(t*Math.PI/2)*60;y=Math.sin(t*Math.PI)*50+n.push}if(n.motion==="pop"){y=(along-n.push)*.5+n.push;if(n.crit&&a<.25)pop=1.6-.6*a/.25}}
+ const me=S("follow")?youX():0;n.e.style.transform=`translate(${305.5+(me+x+S("across"))*ZOOM}px,${(n.motion==="game"?126-y*.4:100-y*RISE)-S("height")*RISE}px) translate(-50%,-50%) scale(${pop.toFixed(3)})`;n.e.style.opacity=t>n.fade?(1-t)/(1-n.fade):1;return true}
+function advance(R,dt){R.now+=dt;if(tab==="ct"){while(R.steps.length&&R.i<R.steps.length&&R.now-R.from>=R.steps[R.i][0])spawnCt(R,R.steps[R.i++]);if(R.now-R.from>=R.lap){R.from=R.now;R.i=0}}else if(R.now>=R.next){R.next=R.now+.38;spawnMe(R)}
+ R.live=R.live.filter(n=>(tab==="ct"?moveCt:moveMe)(R,n)||(n.e.remove(),false))}
+function start(hosts,frozen){const all=view().t==="home"&&!hot;run={hosts,now:0,from:0,i:0,next:0,n:0,fan:1,live:[],lap:all?5.6:4,steps:tab==="ct"?stepsFor(view()):[]};
+ const until=stopped||frozen?tab==="ct"?all?3.5:1.25:1.7:all?.9:0;while(run.now<until)advance(run,1/60);if(stopped||frozen)run.halt=true;else advance(run,0);frame0=0}
+function tickFrame(ms){if(run&&!run.halt&&!run.hold&&!document.hidden){const dt=frame0?Math.min(.05,(ms-frame0)/1000):0;frame0=ms;advance(run,dt)}else frame0=0;requestAnimationFrame(tickFrame)}
+// who the numbers are on: a mob (your hits) or a friend (your heals), its plate over its head
+const LANE=.58,lane=(kind,at)=>{const f=kind==="friend",pic=IMG[f?"plateFriendly":"plate"],who=IMG[kind],h=f?88:98;return (who?`<img class="figure" alt="" src="${who}" style="height:${h}px;top:86px;left:${305.5+at}px;transform:translateX(${f?-46:-46}%)">`:"")+`<div class="lane" style="transform:translateX(${at}px) scale(${LANE})"><div class="plate" style="top:16px;${pic?`background:url(${pic})`:"height:22px;width:244px;border-radius:4px;border:1px solid #777;background:linear-gradient(90deg,#8d0000 72%,#111 0)"}"><span>${f?"Elandra":"Twilight Enforcer"}</span></div><div class="fly" data-lane="${kind}"></div></div>`};
+function drawStage(){const v=view(),s=$("stage"),home=v.t==="home",off=st.off[tab],focus=document.activeElement?.id,go=!stopped;let h="";
+ run=null;s.className=off?"asleep":"";
+ h=tab==="ct"?home?lane("friend",-150)+lane("foe",95):lane(friendly()?"friend":"foe",0):(IMG.you?`<img id="you" alt="" src="${IMG.you}" style="left:${cam==="over"?244.5-41:305.5-41}px">`:"")+`<div class="fly" data-lane="you"></div>`;
+ const word=(id,t,cls="")=>`<button class="corner ${cls}" id="${id}">${esc(T(t))}</button>`;
+ if(off)h+=`<span class="corner" style="left:14px">${esc(T("Off"))}: ${esc(T("The game's").toLowerCase())}</span>`;else{if(past.length)h+=word("undo","Undo");
+  h+=word("go",go?"Stop":"Play",v.t==="splace"?"low":"");if(v.t==="splace")h+=word("real","Play on screen")+`<select class="q corner" id="who" aria-label="${esc(T("Shoulder Cam"))}"><option value="over" ${cam==="over"?"selected":""}>${esc(T("Over shoulder"))}</option><option value="behind" ${cam==="behind"?"selected":""}>${esc(T("Behind you"))}</option></select>`+(S("by")==="ours"?`<div id="mark" title="Drag to move the texts; right-click to put them back."></div>`:"")}
+ s.innerHTML=h;const flies=Object.fromEntries([...s.querySelectorAll(".fly")].map(e=>[e.dataset.lane,e]));if(off)asGame(()=>start(flies,true));else start(flies);if($("mark"))placeMark();
+ if(focus&&$(focus)&&document.activeElement===document.body)$(focus).focus({preventScroll:true})}
+function asGame(fn){const keep=st;st=copy(st);if(tab==="ct"){st.ct.own={all:{}};st.ct.hide={};st.ct.who={damage:"ours",heal:"ours",pet:"ours"}}else st.me={all:{},own:{},hide:{}};const h=fn();st=keep;return h}
+function placeMark(){const side=sideOf("damage"),me=S("follow")?youX():0;$("mark").style.left=305.5+(me+side*90+S("across"))*ZOOM+"px";$("mark").style.top=Math.max(6,Math.min(134,100-S("height")*RISE))+"px"}
+
+// ---- rows: each reads and writes for itself
+const PAL=["#c41f1f","#e67e22","#ffb400","#e8d44d","#46b04a","#2fb3a5","#3b7dd8","#8e5bd0","#d264a8","#9a9aa2","#ffffff"];
+const row=(t,l,b,x={})=>({t,l,...b,...x}),NAV=(to,l,sum,own)=>({t:"nav",to,l,sum,own});
+const ct=(r,k)=>({get:()=>k==="word"?st.ct.own[r]?.word||"":G(r,k),set:v=>put(r,k,v),own:r!=="all"&&st.ct.own[r]?.[k]!==undefined?[[r],[k]]:null});
+const cs=k=>({get:()=>st.ct[k],set:v=>{st.ct[k]=v}});
+const me=k=>({get:()=>S(k),set:v=>putS(k,v)}),mk=(r,k)=>({get:()=>SK(r,k),set:v=>putK(r,k,v),own:st.me.own[r]?.[k]!==undefined?[[r],[k]]:null});
+const slide=(a,b,s,u)=>({a,b,s,u});
+const EDGE=[["game","The game's"],["both","Edge and shadow"],["edge","Dark edge"],["none","None"]],MOVES=[["up","Up"],["down","Down"],["arcleft","Arc left"],["arcright","Arc right"],["fan","Fan out"],["stay","Stays"]],TOGETHER=[["side","Side by side"],["stack","Stacked"],["top","On top"],["room","Make room"]];
+const SMOVES=[["game","The game's"],["up","Up"],["down","Down"],["arc","Arc"],["pop","Pop"]],SEDGE=[["game","The game's"],["both","Edge and shadow"],["edge","Dark edge"],["none","None"]];
+const SHOWIN=["Always","In combat","Tar enemy","Tar friendly","BGs & arenas","Open world","Cities","Grouped","Instances"].map((w,i)=>[i?w:"always",w]);
+const casts=r=>r==="all"||r==="damage"||!!spell(r)||!X(r).word&&!X(r).sep&&/^(spell|heal)/.test(r),crits=r=>!!spell(r)||!X(r).word&&!X(r).sep;
+// "By hit kind": swings smaller (or shorter), spells and heals growing with their casts
+const byKind=(plain,grow)=>({get:()=>G("swing",plain)===80&&G("spell",grow)===15&&G("heal",grow)===15,set:v=>{put("swing",plain,v?80:G("all",plain));for(const id of["spell","heal"])put(id,grow,v?15:G("all",grow))}});
+const HITS=["swing","swingGlance","ability","spell","heal"],CRITS=["swingCrit","spellCrit","healCrit"],SWINGS=["swing","swingCrit","miss"],PETS=["pet","petCrit"];
+const presets={get:()=>{const h=Object.keys(st.ct.hide).filter(k=>st.ct.hide[k]&&!PETS.includes(k)&&!spell(k)),same=l=>h.length===l.length&&l.every(k=>h.includes(k));return !h.length?"all":same(HITS)?"crits":same(SWINGS)?"noswing":""},set:v=>{for(const k of Object.keys(st.ct.hide))if(!PETS.includes(k)&&!spell(k))delete st.ct.hide[k];for(const k of v==="crits"?HITS:v==="noswing"?SWINGS:[])st.ct.hide[k]=true}};
+const WHO=[["ours","Ours"],["game","The game's"],["none","None"]],usesGame=()=>["damage","heal","pet"].filter(k=>["game","group"].includes(st.ct.who[k]));
+const who=k=>({get:()=>st.ct.who[k],set:v=>{st.ct.who[k]=v},dead:()=>st.ct.xp?[]:["game","group"]});
+const xp={get:()=>st.ct.xp,try:false,ask:v=>{if(v===st.ct.xp)return true;const say=()=>ask("Floating text changes after you log out and back in (/reload isn't enough). The same goes for getting it back: until you log out it stays hidden, even with Cinematic turned off.",[["Close"]]);
+ if(v||!usesGame().length){step(()=>{st.ct.xp=v});say();return true}
+ ask(T("Hiding XP hides all the game's floating text, so these would show nothing: %s.").replace("%s",usesGame().map(k=>T({damage:"Your damage",heal:"Your heals",pet:"Your pet's damage"}[k])).join(", ")),[["Switch them to ours",()=>{step(()=>{for(const k of usesGame())st.ct.who[k]="ours";st.ct.xp=false});say()}],["Cancel"]]);return true}};
+const pct=" %",px=" px";
+const ROWS={
+ shown:()=>[row("seg","Your damage",who("damage"),{o:WHO}),row("seg","Your heals",who("heal"),{o:WHO}),row("seg","Your pet's damage",who("pet"),{o:[WHO[0],WHO[1],["group","Game's in groups"],WHO[2]],tips:["In a group, ours show only your pet's spells, not its swings."]}),row("seg","XP and other floating text",xp,{o:[[true,"The game's"],[false,"None"]]}),row("seg","Shows",presets,{o:[["all","Everything"],["crits","Crits and misses"],["noswing","No swings"]]})],
+ text:r=>[...(r==="all"?[row("slide","Size",ct(r,"size"),slide(50,300,5,pct))]:[]),...(crits(r)?[row("slide","Crit size",ct(r,"crit"),slide(100,300,5,pct))]:[]),row("sel","Font",ct(r,"font"),{o:FONTS}),row("sel","Edge",ct(r,"edge"),{o:EDGE}),
+  ...(r==="all"&&client==="retail"?[row("sel","Number style",cs("numbers"),{o:STYLES})]:[]),...(r==="all"?[NAV("textMore","More")]:casts(r)?[row("slide","Bigger per second of cast",ct(r,"grow"),slide(0,50,5,pct))]:[])],
+ textMore:r=>[row("slide","Bigger per second of cast",ct(r,"grow"),slide(0,50,5,pct)),row("sw","By hit kind",byKind("size","grow"))],
+ place:r=>[row("slide","Height",ct(r,"y"),slide(-80,150,2,px)),row("slide","Across",ct(r,"x"),slide(-150,150,2,px)),row("seg","Starts",ct(r,"start"),{o:[["name","Over the name"],["bar","Over the bar"]]}),...(r==="all"?[row("sel","Hits landing together",cs("together"),{o:TOGETHER})]:[])],
+ motion:r=>[row("sel","Moves",ct(r,"move"),{o:MOVES}),row("slide","Climb",ct(r,"climb"),slide(0,300,10,pct)),row("slide","Time on screen",ct(r,"time"),slide(30,300,10,pct)),NAV("motionMore","More",null,st.ct.own[r]&&r!=="all"&&["fade","longer","pop"].some(k=>st.ct.own[r][k]!==undefined)?[[r],["fade","longer","pop"]]:null)],
+ motionMore:r=>[row("slide","Fades from",ct(r,"fade"),slide(10,95,5,pct)),row("sw","Pops in",ct(r,"pop")),...(casts(r)?[row("slide","Longer per second of cast",ct(r,"longer"),slide(0,50,5,pct))]:[]),...(r==="all"?[row("sw","By hit kind",byKind("time","longer")),row("sw","Last hit stays on screen",cs("keep"))]:[])],
+ // about you
+ sshown:()=>[row("seg","Who draws it",me("by"),{o:WHO}),row("sel","Show in",me("show"),{o:SHOWIN})],
+ stext:()=>[row("slide","Size",me("size"),slide(50,300,5,pct)),...(anyOurs()?[row("slide","Crit size",me("crit"),slide(100,300,10,pct))]:[]),row("sel","Font",me("font"),{o:FONTS}),row("sel","Edge",me("edge"),{o:SEDGE}),...(["game","both"].includes(S("edge"))?[row("slide","Shadow",me("shadow"),slide(0,100,5,pct))]:[])],
+ splace:()=>[row("slide","Height",me("height"),slide(-300,300,5,"")),row("slide","Across",me("across"),slide(-300,300,5,"")),row("sw","Follow the Shoulder Cam",me("follow"))],
+ smotion:()=>[row("sel","Moves",me("motion"),{o:SMOVES}),...(anyOurs()?[row("slide","Time on screen",me("life"),slide(.6,4,.1," s")),row("sw","Crits stay",me("sticky"))]:[]),NAV("smotionMore","More")],
+ smotionMore:()=>[...(anyOurs()?[row("slide","Fades from",me("fade"),slide(20,95,5,pct))]:[]),row("sw","Merge repeats",me("merge")),row("slide","At most",me("most"),slide(5,40,1,""))],
+ kind:r=>[row("col","Color",mk(r,"c"),{lead:K[r][1]}),row("slide","Size",mk(r,"size"),slide(50,250,5,pct)),...(K[r][3]&&moveOf(r)!=="game"?[row("slide","Crit size",{...mk(r,"crit"),get:()=>SK(r,"crit")||S("crit"),set:v=>putK(r,"crit",v===S("crit")?0:v)},slide(100,300,10,pct))]:[]),row("sel","Font",mk(r,"font"),{o:[["","Default"],...FONTS]}),row("sel","Side",mk(r,"side"),{o:[["","Default"],["over","Over you"],["left","Left"],["right","Right"]]}),row("sel","Moves",mk(r,"motion"),{o:[["","Default"],...SMOVES]}),row("seg","Sound",mk(r,"sound"),{o:[["none","None"],["tick","Tick"],["ping","Ping"],["alarm","Alarm"]]})]};
+// a text's own page: these rows, then its parts and what's under it
+const nodeRows=r=>[...(X(r).word?[row("word","Word",ct(r,"word"))]:[]),...(r==="damage"?[]:[row("col","Color",ct(r,"c"))]),...(spell(r)?[row("col","Its crits' color",ct(r,"cc"))]:[]),row("slide","Size",ct(r,"size"),slide(50,300,5,pct)),...(spell(r)&&SP[spell(r)][3]?[row("seg","Ticks",ct(r,"ticks"),{o:[["same","Same look"],["small","Smaller"]]})]:[]),...(r==="damage"?[row("sw","Tag hits that partly landed",cs("tags"))]:[])];
+const TITLE={shown:"Shown",text:"Text",textMore:"More",place:"Place",motion:"Motion",motionMore:"More",schools:"Spell colors",spells:"Your spells",add:"Add a spell",looks:"Quick looks",sshown:"Shown",stext:"Text",splace:"Place",smotion:"Motion",smotionMore:"More",kinds:"More"};
+const label=id=>spell(id)||T(N[id][0]),full=id=>id!=="spell"&&["Misses","Crits"].includes(N[id]?.[0])||X(id).word||X(id).of&&id!=="petCrit"?label(N[id][1]==="spellCrit"?"spellCrit":N[id][1]).trim()+": "+label(id):label(id);
+const title=v=>v.t==="node"?full(v.r):v.t==="kind"?T(K[v.r][0]):v.t==="kids"?full(v.r)+": "+T(v.r==="spellCrit"?"By school":"Words"):v.r&&v.r!=="all"?label(v.r)+": "+T(TITLE[v.t]):T(TITLE[v.t]);
+const dotOf=c=>`<i style="background:${c}"></i>`;
+const sums={text:r=>esc(nameIn(FONTS,G(r,"font")))+(r==="all"&&G(r,"size")!==100?`, ${G(r,"size")} %`:""),place:r=>r==="all"?nameIn(TOGETHER,st.ct.together):T(G(r,"start")==="bar"?"Over the bar":"Over the name"),motion:r=>nameIn(MOVES,G(r,"move"))};
+const ownDot=(ids,ks,l)=>{const s=tab==="ct"?st.ct.own:st.me.own;return ids.some(id=>id!=="all"&&ks.some(k=>s[id]?.[k]!==undefined))?`<button class="own" data-clear="${esc(ids.join())}|${ks.join()}" title="${esc(T("Only this one's. Click for the usual."))}" aria-label="${esc(l)}: back to the usual"></button>`:""};
+const ln=(to,l,o={})=>`<div class="ln ${o.dead?"off2":""}" ${o.dead?"inert":""} data-ln="${esc(to)}">${o.dot||""}${o.ic?`<img class="ic" alt="" src="${o.ic}">`:""}<button class="nm" id="g-${esc(to.replace(/[^\w]/g,"-"))}" ${o.c?`style="color:${o.c}"`:""}>${esc(o.raw?l:T(l))}</button><span class="sum">${o.sum||""}</span>${o.sw===undefined?"":`<button class="sw ${o.sw?"on":""}" data-sw="${esc(o.swId)}" role="switch" aria-checked="${o.sw}" aria-label="${esc(o.raw?l:T(l))}"></button>`}<i class="go">${o.go||"&gt;"}</i></div>`;
+// a text in a list, with its switch: whose damage, heals and pet's are, the rest's own
+const isWho=id=>["damage","heal","pet"].includes(id);
+const textLine=(id,o={})=>{const game=byOf(id)==="game",none=!isWho(id)&&byOf(id)==="none";return ln("node|"+id,N[id][0],{dot:ownDot(id==="spell"?under(id).filter(k=>!SCHOOLS.includes(k)):id==="damage"?[id]:under(id),ALLK,T(N[id][0])),sw:isWho(id)?byOf(id)!=="none":!st.ct.hide[id],swId:id,sum:game?esc(T("The game's")):"",dead:none||!isWho(id)&&game,...o})};
+const spLine=n=>ln("node|sp:"+n,n,{raw:1,ic:IMG[SP[n][0]],c:G("sp:"+n,"c"),dot:ownDot(["sp:"+n],ALLK,n),sw:!st.ct.hide["sp:"+n],swId:"sp:"+n});
+const kindLine=id=>{const off=tickOff&&id==="combo";return ln("kind|"+id,K[id][0],{dot:ownDot([id],Object.keys(KROOT),T(K[id][0])),sw:!st.me.hide[id],swId:"me:"+id,sum:off?esc(T("Off in the game")):""})};
+const two=(a,b)=>`<div class="two"><div><h2>${esc(T("Look"))}</h2>${a}</div>${b?`<div><h2>${esc(T("Change it for"))}</h2>${b}</div>`:""}</div>`;
+const pair=l=>{const half=Math.ceil(l.length/2);return `<div class="two grid2" style="border-top:0"><div>${l.slice(0,half).join("")}</div><div>${l.slice(half).join("")}</div></div>`};
+
+function rowHtml(R,i){const id="c"+i,L=esc(T(R.l)),dot=R.own?ownDot(...R.own,T(R.l)):"";
+ if(R.t==="nav")return `<div class="r nav" data-to="${R.to}">${dot}<button class="nm" id="${id}">${L}</button><span class="sum">${R.sum||""}</span><i class="go">&gt;</i></div>`;
+ const v=R.get();let c="";
+ if(R.t==="slide")c=`<input type="range" id="${id}" aria-label="${L}" min="${R.a}" max="${R.b}" step="${R.s}" value="${v}"><output>${v}${R.u}</output>`;
+ if(R.t==="sw")c=`<button class="sw ${v?"on":""}" id="${id}" role="switch" aria-checked="${!!v}" aria-label="${L}"></button>`;
+ if(R.t==="word")c=`<input class="word" id="${id}" maxlength="24" aria-label="${L}" placeholder="${esc(T(N[view().r][0]))}" value="${esc(v)}">`;
+ if(R.t==="seg"){const dead=R.dead?.()||[];c=`<div class="seg">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-n="${n}" ${dead.includes(a)?"disabled":""} ${R.tips?.[n]?`title="${esc(T(R.tips[n]))}"`:""} class="${a===v?"on":""}" aria-pressed="${a===v}">${esc(T(b))}</button>`).join("")}</div>`}
+ if(R.t==="sel")c=`<select class="q" id="${id}" aria-label="${L}">${R.o.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${esc(T(b))}</option>`).join("")}</select>`;
+ if(R.t==="col"){const all=[...(R.lead?["game"]:[]),...PAL],other=!all.includes(v);
+  c=`<div class="dots">${all.map((a,n)=>`<button id="${id}-${n}" data-c="${a}" class="${a===v?"on":""}" ${a==="game"?`data-t="${esc(T("Default"))}"`:""} aria-label="${L}: ${a==="game"?esc(T("Default")):"color "+(n+1)}" aria-pressed="${a===v}"><i style="background:${a==="game"?R.lead:a}"></i></button>`).join("")}<label class="${other?"on":""}">${other?`<i style="background:${v}"></i>`:"+"}<input type="color" id="${id}-x" value="${other?v:"#ffffff"}" aria-label="${L}: another color"></label></div>`}
+ return `<div class="r">${dot}<span class="nm">${L}</span><div class="c">${c}</div></div>`}
+const drop=()=>{if(held){st=held;held=null}};
+const step=fn=>{drop();const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+// a choice pointed at: shown on the stage, not kept
+const trying=(el,fn)=>{el.onmouseenter=()=>{drop();held=st;st=copy(st);fn();drawStage()};el.onmouseleave=()=>{if(held){drop();drawStage()}}};
+function wire(host,list){[...host.children].forEach((el,i)=>{const R=list[i];if(!R||R.t==="nav")return;const set=v=>{drop();if(R.ask&&R.ask(v))return;step(()=>R.set(v))};
+ const s=el.querySelector("[type=range]");if(s){s.oninput=()=>{live0=live0||J(st);R.set(+s.value);s.nextElementSibling.textContent=s.value+R.u;drawStage()};s.onchange=()=>{if(live0&&live0!==J(st))past.push(live0);live0=null;draw();check()}}
+ const q=el.querySelector("select");if(q)q.onchange=()=>set(q.value);
+ const w=el.querySelector(".c>.sw");if(w)w.onclick=()=>set(!R.get());
+ const e=el.querySelector(".word");if(e){e.onchange=()=>set(e.value);e.onkeydown=k=>{if(k.key==="Enter")e.blur()}}
+ el.querySelectorAll(".seg button").forEach(b=>{const v=R.o[+b.dataset.n][0];b.onclick=()=>set(v);if(!R.ask)trying(b,()=>R.set(v))});
+ el.querySelectorAll("[data-c]").forEach(b=>{b.onclick=()=>set(b.dataset.c);trying(b,()=>R.set(b.dataset.c))});
+ const x=el.querySelector("[type=color]");if(x)x.onchange=()=>set(x.value)})}
+
+// ---- under the stage
+const headHtml=(v,end="")=>`<div class="head"><button id="back">${esc(title(v))}</button><span class="end">${end}</span></div>`;
+const swBtn=(id,on,l)=>`<button class="sw ${on?"on":""}" data-sw="${esc(id)}" id="hsw" role="switch" aria-checked="${on}" aria-label="${esc(l)}"></button>`;
+const PER=18;
+const pager=n=>{const most=Math.ceil(n/PER);page=Math.max(0,Math.min(page,most-1));return most>1?`<span class="pagers"><button id="prev" ${page?"":"disabled"} aria-label="Before">&lt;</button>${page+1} / ${most}<button id="next" ${page<most-1?"":"disabled"} aria-label="After">&gt;</button></span>`:""};
+const cards=(list,on,pic)=>`<div class="cards5">${list.map(e=>`<button data-card="${e[0]}" id="k-${e[0]}" class="${on(e)?"on":""}" aria-pressed="${on(e)}"><b>${pic(e)}</b>${esc(T(e[1]))}</button>`).join("")}</div>`;
+const setQuick=q=>{for(const[i,k]of[[2,"font"],[3,"edge"],[4,"size"],[5,"crit"],[6,"motion"]])putS(k,q[i])},isQuick=q=>[[2,"font"],[3,"edge"],[4,"size"],[5,"crit"],[6,"motion"]].every(([i,k])=>S(k)===q[i]);
+const setSpot=p=>{putS("side",p[2]);putS("height",p[3]);putS("across",0)},isSpot=p=>S("side")===p[2]&&S("height")===p[3]&&S("across")===0;
+function drawUnder(){const v=view(),r=v.r,u=$("under"),off=st.off[tab];let list=null;
+ if(v.t==="home"&&tab==="ct"){const w=st.ct.who,ours=Object.values(w).some(x=>x==="ours"||x==="group"),all=Object.values(w),shown=all.every(x=>x===all[0])?nameIn(WHO,all[0]):T("Your own"),colored=SCHOOLS.map(s=>G(s,"c")),dead=!ours;
+  u.innerHTML=`<div class="box">${two(ln("theme","Theme",{sum:T("The game's"),go:"»"})+ln("shown","Shown",{sum:esc(shown)})+ln("text|all","Text",{sum:sums.text("all"),dead})+ln("schools","Spell colors",{sum:colored.every(c=>c===colored[0])?dotOf(colored[0]):colored.map(dotOf).join(""),dead:dead||!["ours"].includes(w.damage),dot:ownDot(SCHOOLS,ALLK.filter(k=>k!=="c"),T("Spell colors"))})+ln("place|all","Place",{sum:sums.place("all"),dead})+ln("motion|all","Motion",{sum:sums.motion("all"),dead}),
+   ["damage","swing","spell"].map(id=>textLine(id)).join("")+ln("spells","Your spells",{sum:String(st.ct.spells.length),sw:st.ct.spellsOn,swId:"spells",dot:ownDot(st.ct.spells.map(n=>"sp:"+n),ALLK,T("Your spells"))})+["pet","heal"].map(id=>textLine(id)).join(""))}</div>`}
+ else if(v.t==="home"){const dead=S("by")!=="ours",q=QUICK.find(isQuick),p=SPOTS.find(isSpot);
+  u.innerHTML=`<div class="box">${two(ln("looks","Quick looks",{sum:esc(T(q?q[1]:"Your own")),dead})+ln("sshown","Shown",{sum:esc(nameIn(WHO,S("by")))})+ln("stext","Text",{sum:esc(nameIn(FONTS,S("font")))+(S("size")!==100?`, ${S("size")} %`:""),dead})+ln("splace","Place",{sum:esc(T(p?p[1]:"Your own")),dead})+ln("smotion","Motion",{sum:esc(nameIn(SMOVES,S("motion"))),dead}),
+   FIRST.map(kindLine).join("")+ln("kinds","More",{dot:ownDot(REST,Object.keys(KROOT),T("More"))}))}</div>`;if(dead)u.querySelectorAll(".two>div:nth-child(2) .ln").forEach(e=>{e.classList.add("off2");e.inert=true})}
+ else if(v.t==="node"){const part=(p,l)=>ln(p+"|"+r,l,{sum:sums[p](r),dot:ownDot([r],LOOKS[p],T(l))}),parts=part("text","Text")+part("place","Place")+part("motion","Motion");list=nodeRows(r);
+  let below="";if(r==="spellCrit")below=ln("kids|"+r,"By school",{dot:ownDot(kids(r),ALLK,T("By school"))});else if(X(r).sep)below=ln("kids|"+r,"Words",{dot:ownDot(kids(r),ALLK,T("Words"))});else if(!spell(r)&&r!=="damage")below=kids(r).filter(k=>!SCHOOLS.includes(k)).map(k=>textLine(k)).join("");
+  const sp=spell(r),on=isWho(r)?byOf(r)!=="none":!st.ct.hide[r],dead=!oursNow(r);
+  u.innerHTML=headHtml(v,(sp?`<button class="txt" id="remove">${esc(T("Remove"))}</button>`:"")+(isWho(r)&&byOf(r)==="game"?esc(T("The game's")):"")+swBtn(r,on,title(v)))+`<div class="box ${dead?"off2":""}" ${dead?"inert":""}><div id="rows">${list.map(rowHtml).join("")}</div>${below?two(parts,below):`<div style="border-top:1px solid #ffffff12">${parts}</div>`}</div>`}
+ else if(v.t==="schools"){list=[row("seg","Spell colors",{get:()=>{const y=SCHOOLS.every(s=>st.ct.own[s]?.c===undefined),b=SCHOOLS.every(s=>st.ct.own[s]?.c===X(s).school);return y?"yellow":b?"school":""},set:x=>{for(const s of SCHOOLS)put(s,"c",x==="school"?X(s).school:usualOf(s,"c"))}},{o:[["yellow","All yellow"],["school","By school"]]})];
+  u.innerHTML=headHtml(v)+`<div class="box"><div id="rows">${list.map(rowHtml).join("")}</div><div style="border-top:1px solid #ffffff12">${pair(SCHOOLS.map(s=>textLine(s,{sum:dotOf(G(s,"c"))})))}</div></div>`}
+ else if(v.t==="kids")u.innerHTML=headHtml(v)+`<div class="box">${pair(kids(r).map(k=>textLine(k,{sum:st.ct.own[k]?.word?esc(st.ct.own[k].word):X(r).crit?dotOf(G(k,"c")):""})))}</div>`;
+ else if(v.t==="kinds")u.innerHTML=headHtml(v)+`<div class="box">${pair(REST.map(kindLine))}</div>`;
+ else if(v.t==="spells"){const names=[...st.ct.spells].sort((a,b)=>Object.keys(N).indexOf(SP[a][1])-Object.keys(N).indexOf(SP[b][1])||(a<b?-1:1)),pg=pager(names.length);
+  u.innerHTML=headHtml(v,pg+`<button class="txt" id="add">${esc(T("+ Add a spell"))}</button>`+swBtn("spells",st.ct.spellsOn,title(v)))+(names.length?`<div class="box ${st.ct.spellsOn?"":"off2"}" ${st.ct.spellsOn?"":"inert"}>${pair(names.slice(page*PER,page*PER+PER).map(spLine))}</div>`:"")}
+ else if(v.t==="add"){const names=Object.keys(SP).filter(n=>n.toLowerCase().includes(find.toLowerCase())),pg=pager(names.length);
+  u.innerHTML=headHtml(v,pg+`<input class="word" id="find" placeholder="${esc(T("Search your spells"))}" aria-label="${esc(T("Search your spells"))}" value="${esc(find)}">`)+`<div class="box">${names.length?pair(names.slice(page*PER,page*PER+PER).map(n=>{const has=st.ct.spells.includes(n);return ln("give|"+n,n,{raw:1,ic:IMG[SP[n][0]],dead:has,sum:esc(has?T("In the list"):SP[n][2]?T("%d hits").replace("%d",SP[n][2]):T("Not seen yet")),go:has?" ":"+"})})):`<div class="none">${esc(T("No spells found."))}</div>`}</div>`}
+ else if(v.t==="looks"||v.t==="splace"){const lk=v.t==="looks";list=lk?[]:ROWS.splace();const from=lk?QUICK:SPOTS;
+  u.innerHTML=headHtml(v)+`<div class="box">${lk?cards(QUICK,isQuick,q=>`<span class="t" style="${css(24*q[4]/100,q[2],"#ff3333",q[3]==="edge"?edges(40,"edge").replace(/\.35/g,"1"):q[3]==="both"?edges(40,"both").replace(/\.35/g,"1"):"1.5px 1.5px 0 #000")}">-26</span>`):cards(SPOTS,isSpot,p=>(IMG.you?`<img alt="" src="${IMG.you}" style="height:40px;margin-top:26px;filter:brightness(1.3)">`:"")+p[4].map((l,i)=>`<i style="width:20px;height:4px;border-radius:2px;background:${["#1aff1a","#ff2626","#ffd100"][i]};left:calc(50% + ${l*34-10}px);top:${(p[3]?0:12)+(2-i)*6}px"></i>`).join(""))}<div id="rows" ${lk?"":'style="border-top:1px solid #ffffff12"'}>${list.map(rowHtml).join("")}</div></div>`;
+  u.querySelectorAll("[data-card]").forEach(b=>{const e=from.find(x=>x[0]===b.dataset.card),fn=()=>(lk?setQuick:setSpot)(e);b.onclick=()=>step(fn);trying(b,fn)})}
+ else{list=ROWS[v.t](r);const k=v.t==="kind";u.innerHTML=headHtml(v,k?(tickOff&&r==="combo"?esc(T("Off in the game")):"")+swBtn("me:"+r,!st.me.hide[r],title(v)):"")+`<div class="box" id="rows">${list.map(rowHtml).join("")}</div>`}
+ if(list)wire($("rows"),list);
+ if(off)u.querySelectorAll(".box").forEach(b=>{b.classList.add("gone");b.inert=true});
+ if(v.t==="home")u.querySelectorAll(".two>div:nth-child(2) .ln,[data-ln=schools]").forEach(el=>{const to=el.dataset.ln,[t,id]=to.split("|"),h=t==="spells"?st.ct.spells.length?"sp:"+st.ct.spells[0]:"":id||t;if(h){el.onmouseenter=()=>{hot=h;drawStage()};el.onmouseleave=()=>{hot="";drawStage()}}})}
+// a long word: a size smaller until it fits, then cut with "..."
+function squeeze(){const u=$("under");u.querySelectorAll(".ln,.r").forEach(e=>{const nm=e.querySelector(".nm"),sum=e.querySelector(".sum"),c=e.querySelector(".c"),end=()=>e.lastElementChild.getBoundingClientRect().right>e.getBoundingClientRect().right-10||(sum&&sum.scrollWidth>sum.clientWidth+1)||(c&&nm.scrollWidth>nm.clientWidth+1);
+  for(let n=16;n>12&&end();)nm.style.fontSize=--n+"px";if(sum&&end())for(let n=14;n>11&&end();)sum.style.fontSize=--n+"px";if(end())e.classList.add("long")});
+ u.querySelectorAll(".cards5 button").forEach(e=>{for(let n=14;n>10&&e.scrollWidth>e.clientWidth;)e.style.fontSize=--n+"px"});
+ const b=$("back");if(b){const end=u.querySelector(".head .end");for(let n=20;n>13&&b.parentElement.scrollWidth>b.parentElement.clientWidth;)b.style.fontSize=--n+"px"}}
+function drawTabs(){$("tabs").innerHTML=(client==="retail"?["ct"]:["ct","me"]).map(t=>{const l=esc(T(t==="ct"?"Combat Text":"Text on You")),on=!st.off[t];return t===tab?`<span class="on">${l} <button class="sw ${on?"on":""}" id="power" role="switch" aria-checked="${on}" aria-label="${l}"></button></span>`:`<button id="tab-${t}">${l}</button>`}).join("")+`<em title="${esc(T(tab==="ct"?"You may see other people's damage as your own.":"Copies the game's own combat text; a game patch can change how it's made."))}"><img alt="" src="${IMG.skull}">${esc(T("Experimental"))}</em>`;
+ $("power").onclick=()=>{st.off[tab]=!st.off[tab];draw()};const o=$("tab-"+(tab==="ct"?"me":"ct"));if(o)o.onclick=()=>go(tab==="ct"?"me":"ct")}
+function draw(){const id=document.activeElement?.id;drawTabs();drawStage();drawUnder();squeeze();if(id&&$(id)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+let sayT;const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{$("say").hidden=true},2400)};
+function ask(text,buttons){const a=$("ask");a.hidden=false;a.innerHTML=`<div><p>${esc(T(text))}</p>${buttons.map(([l],i)=>`<button data-i="${i}">${esc(T(l))}</button>`).join("")}</div>`;a.querySelectorAll("button").forEach(b=>b.onclick=()=>{a.hidden=true;buttons[+b.dataset.i][1]?.()});a.querySelector("button").focus()}
+function open(to){drop();hot="";const[t,r]=to.split("|");if(t==="theme")return say("Opens Style > General > Themes");
+ if(t==="give"){step(()=>st.ct.spells.push(r));return}page=0;find=t==="add"?"":find;stack.push({t,r:r||(/^(text|motion)More$/.test(t)?view().r:undefined)});draw();$("back")?.focus({preventScroll:true})}
+function back(){drop();hot="";page=0;if(stack.length>1)stack.pop();draw()}
+function go(t){drop();tab=t;hot="";stack=[{t:"home"}];draw()}
+$("under").onclick=e=>{const t=e.target,v=view();if(t.closest("#back"))return back();
+ if(t.id==="add")return open("add");if(t.id==="prev"||t.id==="next"){page+=t.id==="next"?1:-1;return draw()}
+ if(t.id==="remove"){const n=spell(v.r);stack.pop();return step(()=>{st.ct.spells=st.ct.spells.filter(x=>x!==n);delete st.ct.own[v.r];delete st.ct.hide[v.r]})}
+ const c=t.closest("[data-clear]");if(c){const[ids,ks]=c.dataset.clear.split("|");return step(()=>{const s=tab==="ct"?st.ct.own:st.me.own;for(const id of ids.split(","))if(s[id]){for(const k of ks.split(","))delete s[id][k];if(id!=="all"&&!Object.keys(s[id]).length)delete s[id]}})}
+ const w=t.closest("[data-sw]");if(w){const id=w.dataset.sw;return step(()=>{if(id==="spells")st.ct.spellsOn=!st.ct.spellsOn;else if(isWho(id))st.ct.who[id]=byOf(id)==="none"?"ours":"none";else{const h=id.startsWith("me:")?st.me.hide:st.ct.hide,k=id.replace(/^me:/,"");if(h[k])delete h[k];else h[k]=true}})}
+ const n=t.closest("[data-to]");if(n)return open(n.dataset.to);const l=t.closest("[data-ln]");if(l)open(l.dataset.ln)};
+$("under").oninput=e=>{if(e.target.id==="find"){find=e.target.value;page=0;const at=e.target.selectionStart;drawUnder();squeeze();const f=$("find");f.focus();f.setSelectionRange(at,at)}};
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){st=JSON.parse(past.pop());return draw()}if(t.id==="go"){stopped=!stopped;return draw()}
+ if(t.id==="real")return say("Plays at your real spot, the options faded out for a moment");if(st.off[tab])return;const u=t.closest("[data-u]");if(u)open((tab==="ct"?"node|":"kind|")+u.dataset.u)};
+$("stage").onchange=e=>{if(e.target.id==="who"){cam=e.target.value;draw()}};
+$("stage").onpointerdown=e=>{if(e.target.id!=="mark"||e.button)return;e.preventDefault();drop();const x=e.clientX,y=e.clientY,h=S("height"),a=S("across"),z=$("win").getBoundingClientRect().width/913,b=J(st),snap=v=>Math.max(-300,Math.min(300,Math.round(v/5)*5));
+ const mv=m=>{putS("across",snap(a+(m.clientX-x)/z/ZOOM));putS("height",snap(h-(m.clientY-y)/z/RISE));placeMark()},up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);if(J(st)!==b)past.push(b);draw();check()};addEventListener("pointermove",mv);addEventListener("pointerup",up)};
+$("stage").oncontextmenu=e=>{if(e.target.id==="mark"){e.preventDefault();step(()=>{putS("height",0);putS("across",0)})}};
+$("stage").onmouseover=e=>{const u=e.target.closest("[data-u]"),id=u?.dataset.u;document.querySelectorAll("#under .two>div:nth-child(2) .ln").forEach(n=>{const k=n.dataset.ln.split("|")[1];n.querySelector(".nm").style.color=id&&k&&(tab==="ct"?k!=="damage"&&under(k).includes(id):k===id)?"var(--gold)":""})};
+$("stage").onmouseenter=()=>{if(run&&view().t==="home")run.hold=true};
+$("stage").onmouseleave=()=>{if(run)run.hold=false;document.querySelectorAll("#under .two>div:nth-child(2) .nm").forEach(n=>n.style.color="")};
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("ask").hidden)$("ask").hidden=true;else if(stack.length>1)back()});
+
+// ---- over the window: what the mock can show
+const LANGS={"":"English",deDE:"Deutsch",esES:"Español",frFR:"Français",itIT:"Italiano",ptBR:"Português",ruRU:"Русский",koKR:"한국어",zhCN:"简体中文",zhTW:"繁體中文"};
+$("lang").innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+const fixed=[...document.querySelectorAll("[data-t]")].map(e=>[e,e.textContent]);
+$("lang").onchange=()=>{lang=$("lang").value;for(const[e,t]of fixed)e.textContent=T(t);draw()};
+$("client").onchange=()=>{client=$("client").value;$("tickl").hidden=client==="retail";if(client==="retail"&&tab==="me")go("ct");else{stack=[{t:"home"}];draw()}check()};
+$("tick").onchange=()=>{tickOff=$("tick").checked;draw()};
+const TASKS=[["Each spell school in its own color",()=>st.ct.own.spellFire?.c==="#ff801a"&&st.ct.own.spellFrost?.c==="#73d9ff"],["Smaller swings",()=>st.ct.own.swing?.size<100],["Shadow Bolt in a color of its own",()=>st.ct.own["sp:Shadow Bolt"]?.c!==undefined],["Your own combat text at your free side",()=>st.me.all.side==="free",1]];
+function check(){const l=TASKS.filter(t=>!t[2]||client!=="retail");TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=l.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{held=null;st=fresh();past=[];done=[];clicks=mark=0;stopped=quiet;cam="over";$("ask").hidden=true;go("ct");check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();requestAnimationFrame(tickFrame);
+Promise.all(["MarcellusHere",...FONTS.map(f=>"f"+f[0])].map(f=>document.fonts.load(`16px '${f}'`))).catch(()=>0).then(draw);
+// (for checking every state: #check in the address)
+if(location.hash==="#check")window.MOCK={open,back,go,draw,view,N,K,SP,ROWS,get st(){return st},set st(v){st=v},set lang(v){$("lang").value=v;$("lang").onchange()},set client(v){$("client").value=v;$("client").onchange()},reset:()=>$("again").onclick(),set stopped(v){stopped=v}};
+}
+</script>
+</body>
+</html>

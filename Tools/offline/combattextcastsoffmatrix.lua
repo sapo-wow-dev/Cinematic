@@ -43,7 +43,10 @@ local function AllOn()
 end
 local function TurnOff(by)
 	if by == "page" then ns.db.combatTextStyle = false
-	elseif by == "tab" then ns.db[TAB] = false
+	elseif by == "tab" then
+		ns.db[TAB] = false
+		-- (The tab went 2026-12-25: its off is the page's, by the update.)
+		if ns.CombatTextPagesForOld then ns.CombatTextPagesForOld(ns.db) end
 	elseif by == "numbers" then ns.db.combatTextNumbers = false
 	elseif by == "blocked" then ns.combatTextBlocked = "ForeverCombatText" end
 	ns.BumpSettings()
