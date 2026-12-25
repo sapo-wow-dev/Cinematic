@@ -12,7 +12,7 @@ local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
 	{ date = "2026-12-24", page = "Nameplate Style", title = "Nameplate Style's new page",
-		text = "Click any part of the nameplate to change it, or drag it where you want it. Themes, sizes and " ..
+		text = "Click any part of the nameplate to change it (on WoW Forever, drag it too). Themes, sizes and " ..
 			"what changes for your target, focus or aggro are all on one page." },
 	{ date = "2026-12-24", page = "Teleport Vision", title = "Teleport Vision's new page",
 		text = "One page for the whole moment: the portal, the screen's edges, the camera and what hides while you cast, " ..
