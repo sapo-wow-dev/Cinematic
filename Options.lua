@@ -26606,7 +26606,7 @@ local KEYBINDS = {
 		tip = L["Turns Range Vision on or off (its Enable Page switch)."] },
 	{ action = "CINEMATIC_VISION_CARD", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Card Vision"],
 		tip = L["Turns Card Vision on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_CAM_IDLE", show = function() return ns.ModuleLoaded("cameras") end, label = L["AFK camera"],
+	{ action = "CINEMATIC_CAM_IDLE", show = function() return ns.ModuleLoaded("cameras") end, label = L["AFK camera"], section = L["Cameras"],
 		tip = L["Starts the AFK camera now."] },
 	{ action = "CINEMATIC_CAM_COZY", show = function() return ns.ModuleLoaded("cameras") end, label = L["Cozy camera"],
 		tip = L["Starts the cozy camera now."] },
