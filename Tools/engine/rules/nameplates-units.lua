@@ -1753,4 +1753,18 @@ return {
     proof = "/cine debug platenums run 1 (qd288) and run 2 (qb72e), Forever 1.60.1, Riverglades: CVar 0 and 1 both show; Debuff numbers off shows none at both CVar values; off then on again: hidden at 1.5 s, back at 6.5 s; CineMode on: still showing",
     source = "Tools/tests/plate-debuff-numbers.md",
   },
+  {
+    id = "forever.plate.ignoring-text-own-scale",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "Region:SetIgnoreParentScale", "Region:GetScale", "Region:GetEffectiveScale", "FontString:GetStringWidth" },
+    when = "a text on a nameplate that ignores its plate's scale",
+    rule = "GetScale of a text that ignores its plate's scale isn't its size on the plate: about 0.66 on a plate it's drawn just as big as. A texture sized by GetStringWidth x GetScale came out a third too small round every near name, right round the far ones (they don't ignore).",
+    works = { "text:GetEffectiveScale() / its parent's GetEffectiveScale() (ns.PlateTextScale)" },
+    fails = { "GetStringWidth() x GetScale() as the size in the plate's units" },
+    status = "tested",
+    tested = "2026-12-25",
+    proof = "/cine debug namestylepage icons, qc80e, Ironforge: bands measured in the shot 0.67 of the size they should be",
+    source = "Tools/tests/name-icons.md",
+  },
 }

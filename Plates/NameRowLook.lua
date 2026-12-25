@@ -98,6 +98,9 @@ local GAME = {
 	-- those names: NameLookValue hands them back as px / 20, below); cleared at login by
 	-- MigrateNamePixels. Line2Px: its own pixels, 20 like the name's.)
 	SizePx = 20, Line2Px = 20,
+	-- (2026-12-25: a player's class and role icon in front of the name, off: NameIcons.lua. RoleIcon: none,
+	-- tankheal, all. IconScale: times the name's own height.)
+	ClassIcon = false, RoleIcon = "none", IconScale = 1,
 }
 -- A name drawn at 100% is this many pixels (Fixed's measured height, Tools/tests/name-sizing.md Q2-Q4).
 local PX_BASE = 20
@@ -276,6 +279,7 @@ end
 local anyOwn
 function ns.NameRowsChanged()
 	anyOwn = nil
+	if ns.NameIconsChanged then ns.NameIconsChanged() end
 	if ns.ResetNameRows then ns.ResetNameRows() end
 end
 function ns.NameRowsOwn()
@@ -736,15 +740,16 @@ end
 -- is hidden (a Service NPC's title shown alone; your target's name comes in
 -- over it). A piece round the line alone gets .followsLine: it fades with
 -- the line, not the hidden name (PlateParts' DressShown). 2026-11-17.
+-- front: a player's icons before the name, { width, height, gap } scaled, or nil: What shows goes round them too.
 -- (Glow strength past 100%: a second glow over the first, 2026-11-17.)
-function ns.DressNameParts(owner, parts, text, width, height, S, Color, below)
+function ns.DressNameParts(owner, parts, text, width, height, S, Color, below, front)
 	local glow, back = S("Glow"), S("Back")
 	-- (Round both lines: as wide as the wider, as tall as both, its middle
 	-- between them. The line hangs 1 under the name. Round the line alone:
 	-- its middle a half name, the gap and a half line down. Gives the box,
 	-- how far down its middle is, the glow's padding and whether it's the
 	-- line's alone.)
-	local function Box(around)
+	local function Lines(around)
 		if below and around ~= "name" then
 			if below.nameHidden then
 				local y = below.inPlace and (below.height - height) / 2 or -(height / 2 + 1 + below.height / 2)
@@ -759,6 +764,14 @@ function ns.DressNameParts(owner, parts, text, width, height, S, Color, below)
 			return math.max(width, below.width), height + below.height + 1, -(below.height + 1) / 2, height, false
 		end
 		return width, height, 0, height, false
+	end
+	-- (And a player's icons: out to their left edge, and as tall as they are where that's more.)
+	local function Box(around)
+		local w, h, y, pad, lineOnly, x = Lines(around)
+		if not front or around == "name" or lineOnly then return w, h, y, pad, lineOnly, x end
+		local left, right = math.max(w / 2, width / 2 + front.gap + front.width), w / 2
+		local top, bottom = math.max(h / 2 + y, front.height / 2), math.max(h / 2 - y, front.height / 2)
+		return left + right, top + bottom, (top - bottom) / 2, pad, false, (right - left) / 2
 	end
 	parts.glow:SetShown(glow ~= "none")
 	local strength = tonumber(S("GlowAlpha")) or 0.7

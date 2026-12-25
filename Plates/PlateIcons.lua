@@ -167,6 +167,7 @@ local ROLE_COORDS = {
 	RoleHealer = { 20, 39, 1, 20 },
 	RoleDamager = { 20, 39, 22, 41 },
 }
+ns.PLATE_ROLE_COORDS = ROLE_COORDS -- (names' icons: NameIcons.lua)
 local function IconText(part)
 	local role = ROLE_COORDS[part]
 	if role then

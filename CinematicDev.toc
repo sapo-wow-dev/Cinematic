@@ -168,6 +168,7 @@ Plates\PlateTypes.lua
 Plates\PlateParts.lua
 Plates\PlateIcons.lua
 Plates\PlateGuild.lua
+Plates\NameIcons.lua
 Camera\Triggers.lua
 Camera\FlightData.lua
 Camera\FlightDataRetail.lua [AllowLoadGameType mainline]

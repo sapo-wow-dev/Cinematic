@@ -720,8 +720,7 @@ function ns.PlateLine2Box(unitFrame)
 	if not (ok and type(width) == "number" and Known(width) and width > 0) then width = 90 end
 	local _, height = line:GetFont()
 	height = tonumber(height) or 10
-	local okScale, scale = pcall(line.GetScale, line)
-	if not (okScale and type(scale) == "number" and Known(scale)) then scale = 1 end
+	local scale = ns.PlateTextScale(line)
 	-- (An icon: as tall as it's drawn, not as its letters would be. side: in front of the name, FRONT_GAP from
 	-- it, where the glow and band go round the two side by side.)
 	if line.iconFront ~= nil then height = line.iconPx or height end
@@ -804,6 +803,7 @@ function guildLine.Dress(line, name, look, lineColor, row, isIcon)
 		end
 	end
 end
+ns.DressPlateLine = guildLine.Dress -- (a player's icons in front of the name: NameIcons.lua)
 local function Refresh(plate)
 	local share = shares[plate] or 0
 	local unitFrame = plate.UnitFrame
@@ -947,12 +947,14 @@ function ns.SetPlateGuild(plate, share, text)
 	if shares[plate] or lines[plate] then
 		Refresh(plate)
 	end
+	ns.SetPlateNameIcons(plate, share)
 end
 
 -- From PlateParts, as a plate's name is sized again with no layout of its
 -- plate (28 yards crossed, the zoom, its row changed): its line too.
 function ns.RefreshPlateGuild(plate)
 	if shares[plate] then Refresh(plate) end
+	ns.RefreshPlateNameIcons(plate)
 end
 
 -- From Effects, as the Guild names row fades guilds up or down.
@@ -989,11 +991,13 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	if event ~= "UNIT_NAME_UPDATE" then
 		titles[plate], titleTried[plate], serviceMatch[plate], titleUnit[plate] = nil, nil, nil, nil
 		servicePlate[plate], auctioneers[plate] = nil, nil
+		ns.ForgetNameIcons(plate, event == "NAME_PLATE_UNIT_REMOVED")
 	end
 	if event == "NAME_PLATE_UNIT_REMOVED" then
 		shares[plate] = nil
 		Hide(plate)
 	elseif shares[plate] then
 		Refresh(plate)
+		ns.RefreshPlateNameIcons(plate)
 	end
 end)

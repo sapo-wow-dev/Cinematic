@@ -127,6 +127,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local views = { { "home" }, { "theme" }, { "colors" }, { "titles" }, { "size" }, { "sizeMore" }, { "kinds", "ServiceNPCs" } }
 	for _, r in ipairs({ "all", "ServiceInn", "EnemyMinions", unpack(P.MAIN) }) do
 		for _, t in ipairs({ "name", "nameMore", "line2", "line2More", "effects", "shadow", "glow", "band" }) do views[#views + 1] = { t, r } end
+		if ns.nameFields and (r == "Friends" or r == "GroupMembers" or r == "RecentAllies" or r == "Enemies") then views[#views + 1] = { "icons", r } end
 	end
 	if what == "kit" then
 		local before = Snap()
@@ -177,7 +178,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			for _, line in ipairs(log or {}) do done = done or line:find("DONE: ", 1, true) and line end
 			if done then break end
 			local run = ns.TestKit.Running and ns.TestKit.Running()
-			if run and run.waiting and run.step and run.step.key == "live" then run:SkipStep() end
+			if run and run.waiting and run.step and (run.step.key == "live" or run.step.key == "icons") then run:SkipStep() end
 		end
 		for _, line in ipairs(log or {}) do
 			if line:find("verdict", 1, true) or line:find("DONE", 1, true) or line:find("rror", 1, true) or line:find("put back", 1, true) then print("  | " .. line:sub(1, 260)) end
@@ -215,7 +216,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			db.nameTheme = theme
 			for _, view in ipairs(views) do
 				local t, r = view[1], view[2] or "all"
-				local few = r ~= "all" and r ~= "Friends" and r ~= "HostileNPCs" and r ~= "Target" and r ~= "RecentAllies" and t ~= "name"
+				local few = r ~= "all" and r ~= "Friends" and r ~= "HostileNPCs" and r ~= "Target" and r ~= "RecentAllies" and t ~= "name" and t ~= "icons"
 				if not few and (theme == "game" or r ~= "all" or t == "titles") then
 					local page = Open(t, r)
 					local where = theme .. " " .. t .. ":" .. r
@@ -226,8 +227,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					end
 					if t == "effects" then for part, line in pairs(page.lines) do Try(where .. " " .. part, function() line.switch:Click() end) end end
 					UseRows(where)
-					if t == "line2More" or t == "band" or t == "titles" then
-						local frame = page.box.rows[t == "band" and 4 or t == "titles" and 1 or 2]
+					if t == "line2More" or t == "band" or t == "titles" or t == "icons" then
+						local frame = page.box.rows[t == "band" and 4 or (t == "titles" or t == "icons") and 1 or 2]
 						if t == "titles" then frame.control.buttons[2]:Click() else frame.control:Click() end
 						UseRows(where .. ", turned")
 					end
@@ -351,6 +352,9 @@ if shot then
 				if theme == "yours" then db.nameTheme = "lantern" elseif theme == "cine" then db.nameTheme, db.nameServiceShow = "cinematic", "name" end
 				if not view then view = { t = t, r = r ~= "" and r or "all" } v = t ~= "home" and view or v end
 				if r ~= "" then db["nameLook" .. r .. "SizePx"] = 26 end
+				if t == "icons" or theme == "icons" then
+					db.nameLookFriendsClassIcon, db.nameLookEnemiesClassIcon, db.nameLookGroupMembersRoleIcon = true, true, "all"
+				end
 				return go(v)
 			end
 			return unpack(all)

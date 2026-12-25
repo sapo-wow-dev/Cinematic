@@ -242,6 +242,7 @@ end
 local OUTLINES = { { 0, "None" }, { 1, "Thin" }, { 2, "Thick" } }
 local AROUND = { { "both", "What shows" }, { "name", "Name only" } }
 local LINE2 = { "Line2" }
+local ICONS = { "ClassIcon", "RoleIcon", "IconScale" }
 local SHADOW, GLOW, BAND = { "Shadow" }, { "Glow" }, { "Back" }
 local EFFECTS = { "Shadow", "Glow", "Back" }
 local function Match(row) return Value(row.r, "Line2Match") ~= false end
@@ -260,6 +261,14 @@ end
 -- (A setting of the game's own, asked first: not one of Undo's steps.)
 local function GameClass(value) Fields.GAME_CLASS.set(value) end
 
+local function HasIcons(row) return Value(row.r, "ClassIcon") == true or Value(row.r, "RoleIcon") ~= "none" end
+local function IconWords(r)
+	local words = {}
+	if r == "GroupMembers" and Value(r, "RoleIcon") ~= "none" then words[1] = L["Role"] end
+	if Value(r, "ClassIcon") == true then words[#words + 1] = L["Class"] end
+	return #words > 0 and table.concat(words, ", ") or L["Off"]
+end
+
 local ROWS = {}
 function ROWS.name(r)
 	local rows = {}
@@ -272,6 +281,7 @@ function ROWS.name(r)
 	else
 		rows[#rows + 1] = Nav("line2", "Second line", LINE2)
 		rows[#rows + 1] = Nav("effects", "Shadow & glow", EFFECTS, { sum = function() return EffectWords(r) end })
+		if PLAYERS[r] then rows[#rows + 1] = Nav("icons", "Icons", ICONS, { sum = function() return IconWords(r) end }) end
 		local kids = KIDS[r]
 		if kids and #kids > 1 then
 			rows[#rows + 1] = Nav("kinds", "Kinds", nil, { kids = true })
@@ -282,6 +292,7 @@ function ROWS.name(r)
 	rows[#rows + 1] = Nav("nameMore", "More", { "Alpha", "Outline", "MinPx", "MaxPx" }, { own = function(row)
 		return Own(row.r, "Alpha") or Own(row.r, "OutlineColor") or Own(row.r, "MinPx") or Own(row.r, "MaxPx")
 	end, clear = function(row) return Clear({}, row.r, { "Alpha", "OutlineColor", "OutlineR", "OutlineG", "OutlineB", "MinPx", "MaxPx" }) end })
+	if #rows > 8 then rows.high = PART_H end -- (nine, with a player's Icons: to the window's bottom, no scroll bar)
 	return rows
 end
 function ROWS.nameMore(r)
@@ -300,6 +311,15 @@ function ROWS.nameMore(r)
 		Slide("MinPx", "Min size", 6, 30, 1, { has = r ~= "all" and Limit or function() return false end }),
 		Slide("MaxPx", "Max size", 12, 80, 1, { has = r ~= "all" and Limit or function() return false end }),
 	}
+end
+-- (A player's class and role in front of the name: NameIcons.lua. Roles: your group's, all the game gives.)
+function ROWS.icons(r)
+	local rows = { Sw("ClassIcon", "Class", true, false) }
+	if r == "GroupMembers" then
+		rows[2] = Seg("RoleIcon", "Role", { { "none", "Off" }, { "tankheal", "Tanks and healers" }, { "all", "All" } })
+	end
+	rows[#rows + 1] = Percent("IconScale", "Size", 50, 200, 5, { has = HasIcons })
+	return rows
 end
 function ROWS.colors()
 	local rows = {}
@@ -399,7 +419,7 @@ function ROWS.sizeMore()
 	return rows
 end
 P.ROWS = ROWS
-local TITLE = { name = "Name", nameMore = "Name", colors = "Colors", line2 = "Second line", line2More = "Second line", titles = "NPC titles",
+local TITLE = { name = "Name", icons = "Icons", nameMore = "Name", colors = "Colors", line2 = "Second line", line2More = "Second line", titles = "NPC titles",
 	effects = "Shadow & glow", shadow = "Shadow", glow = "Glow", band = "Band", kinds = "Kinds", theme = "Theme", size = "Size and distance",
 	sizeMore = "Size and distance" }
 local MORE = { nameMore = true, line2More = true, sizeMore = true }
@@ -524,7 +544,7 @@ end
 -- Draws it and says how big it is; Put places it, its middle x from its parent's left and its top y down.
 local function Size(unit, row, opts)
 	unit.row = row
-	unit.w, unit.h, unit.shift = ns.DrawNameSample(unit.sample, row, opts)
+	unit.w, unit.h, unit.shift, unit.lined = ns.DrawNameSample(unit.sample, row, opts)
 	return unit.w, unit.h
 end
 local function Place(unit, x, y)
@@ -534,7 +554,11 @@ local function Place(unit, x, y)
 	unit:SetPoint("TOP", unit:GetParent(), "TOPLEFT", x, -y)
 	text:ClearAllPoints()
 	-- (An icon in front: name and icon centered together, the name's middle to the right of the unit's.)
-	if unit.shift > 0 then text:SetPoint("CENTER", unit, "CENTER", unit.shift, 0) else text:SetPoint("TOP", unit, "TOP", 0, 0) end
+	if unit.shift > 0 and not unit.lined then
+		text:SetPoint("CENTER", unit, "CENTER", unit.shift, 0)
+	else
+		text:SetPoint("TOP", unit, "TOP", unit.shift, 0) -- (a player's icons, a guild under the name)
+	end
 	local has = (line:GetText() or "") ~= ""
 	unit.under:SetShown(has and not Crowded())
 	unit.under:ClearAllPoints()
@@ -934,6 +958,7 @@ local function MakeStands()
 	Stand({ t = "size" }, L["Distance"])
 	local function Views(r)
 		local list = { "name", "nameMore", "line2", "line2More", "shadow", "glow", "band" }
+		if PLAYERS[r] then list[#list + 1] = "icons" end
 		if r == "all" then for _, t in ipairs({ "colors", "titles", "size", "sizeMore" }) do list[#list + 1] = t end end
 		return list
 	end
@@ -941,7 +966,7 @@ local function MakeStands()
 		if r ~= "all" then Stand({ t = "name", r = r }, Label(r)) end
 		for _, t in ipairs(Views(r)) do
 			-- (A kind's: its name and color alone; the rest are All names' by the same words.)
-			if r == "all" or t == "name" then
+			if r == "all" or t == "name" or t == "icons" then
 				for _, row in ipairs(ROWS[t](r)) do
 					row.r = row.r or r
 					if row.t ~= "nav" then Stand({ t = t, r = r }, TitleOf({ t = t, r = r }), row) end

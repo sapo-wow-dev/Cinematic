@@ -6,10 +6,11 @@
 --   3 controls   every control of All names, Friendly players and Hostile NPCs used, then Undone (PASS/FAIL)
 --   4 themes     the cards; Cinematic picked, then yours back exactly (PASS/FAIL), shots
 --   5 live       a service NPC's real name: Game, then Cinematic: its icon in front, its name not moved (shots)
---   6 gameclass  the class-color switch's warning and Cancel (nothing of the game's changes)
---   7 cost       ms each view's draw and one setting's change take
---   8 migration  the login migration's result on the live profile
--- Hands off but for step 5's NPC. Your settings are kept first and put back at the end.
+--   6 icons      other players' real names with class (and role) icons in front: art, place, 150% (shots)
+--   7 gameclass  the class-color switch's warning and Cancel (nothing of the game's changes)
+--   8 cost       ms each view's draw and one setting's change take
+--   9 migration  the login migration's result on the live profile
+-- Hands off but for step 5's NPC and step 6's player. Your settings are kept first and put back at the end.
 -- Into CinematicDB.nameStylePageTestLog. Dev copy only. The old page's steps (its stage, tabs, ruler, scrolling)
 -- went with it, 2026-12-25: run q9396 has them.
 local _, ns = ...
@@ -86,6 +87,7 @@ end
 local function Shown(P)
 	for _, page in pairs(P.pages) do if page:IsShown() then return page end end
 end
+local PLAYER_KINDS = { Friends = true, GroupMembers = true, RecentAllies = true, Enemies = true }
 local function Views(P)
 	local list = { { "home", { t = "home" }, true } }
 	for _, t in ipairs({ "theme", "colors", "titles", "size", "sizeMore" }) do list[#list + 1] = { t, { t = t, r = "all" }, t ~= "sizeMore" } end
@@ -95,6 +97,7 @@ local function Views(P)
 			list[#list + 1] = { t .. " " .. r, { t = t, r = r },
 				r == "all" and (t == "name" or t == "line2" or t == "effects") or r == "Enemies" and t == "name" }
 		end
+		if PLAYER_KINDS[r] then list[#list + 1] = { "icons " .. r, { t = "icons", r = r }, r == "GroupMembers" } end
 	end
 	return list
 end
@@ -183,12 +186,36 @@ Steps.DefineNeed("serviceName", {
 	end,
 })
 
+-- Players whose name of ours is drawn now: { plate, unit, text }.
+local function PlayerNames()
+	local list = {}
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = Steps.UnitOf(plate)
+		local text = unit and ns.Reachable(plate) and ns.Flag(UnitIsPlayer(unit)) and ns.PlateNameText(plate)
+		if text and text.drawn then list[#list + 1] = { plate = plate, unit = unit, text = text } end
+	end
+	return list
+end
+Steps.DefineNeed("playerName", {
+	ask = "Face another player close by (a city works; your group shows roles too), so their name shows, and stand still.",
+	read = function(_, info) info.names = #PlayerNames() return info.names > 0 end,
+	line = function(info)
+		local plates, players = 0, 0
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = Steps.UnitOf(plate)
+			plates = plates + 1
+			if unit and ns.Flag(UnitIsPlayer(unit)) then players = players + 1 end
+		end
+		return ("%d nameplates, %d players, %d with our name"):format(plates, players, info.names or 0)
+	end,
+})
+
 ns.TestKit.Define({
 	name = "namestylepage",
 	key = "nameStylePageTest",
 	title = "Names > Style: the new page",
 	about = "every view, names at their true size, every control and its Undo, themes, a real NPC's icon, the page's cost",
-	needs = "A vendor, trainer or innkeeper close by for one step, out of a fight",
+	needs = "A vendor, trainer or innkeeper close by for one step, another player for another, out of a fight",
 	gamepad = false,
 	cvars = { "nameplateShowEnemies", "nameplateShowFriendlyPlayers" }, -- (the plate keys pressed at step 5: put back)
 	files = { "Plates/NamePage.lua", "Plates/NameSample.lua", "Style/RowKit.lua", "Style/Studio/Frames/Names.lua", "Plates/NameThemes.lua", "Plates/PlateGuild.lua" },
@@ -291,10 +318,11 @@ ns.TestKit.Define({
 			KeepYours(r)
 			local P = Open(r)
 			if not P then return end
-			for _, row in ipairs({ "all", "Friends", "HostileNPCs" }) do
+			for _, row in ipairs({ "all", "Friends", "GroupMembers", "HostileNPCs" }) do
 				local used, bad = 0, 0
-				for _, t in ipairs({ "name", "nameMore", "line2", "line2More", "shadow", "glow", "band", "colors", "titles", "size", "sizeMore" }) do
-					if row == "all" or t ~= "colors" and t ~= "titles" and not t:find("^size") then
+				for _, t in ipairs({ "name", "nameMore", "line2", "line2More", "shadow", "glow", "band", "icons", "colors", "titles", "size", "sizeMore" }) do
+					local fits = row == "all" or t ~= "colors" and t ~= "titles" and not t:find("^size")
+					if fits and (t ~= "icons" or PLAYER_KINDS[row]) then
 						P.Go({ t = t, r = row })
 						local u, b = Use(r, P, row .. " " .. t)
 						used, bad = used + u, bad + b
@@ -389,6 +417,93 @@ ns.TestKit.Define({
 			end
 			r:Shot("a service NPC, Cinematic")
 			ns.Studio.Undo()
+			Steps.Cine(r, false)
+		end },
+		{ key = "icons", title = "players' class and role icons", run = function(r)
+			KeepYours(r)
+			local db = ns.db
+			db.nameTheme = "game"
+			for _, kind in ipairs({ "Friends", "GroupMembers", "RecentAllies", "Enemies" }) do
+				for _, s in ipairs({ "ClassIcon", "RoleIcon", "IconScale" }) do db[ns.NameLookKey(kind, s)] = nil end
+			end
+			if _G.HideUIPanel and _G.SettingsPanel then HideUIPanel(_G.SettingsPanel) end
+			for _, key in ipairs({ "nameAlwaysFriends", "nameAlwaysAllNames", "namesAlone" }) do r:Set(key, true) end
+			for _, key in ipairs({ "plateAlwaysFriends", "followFriendlyNames", "followFriends" }) do
+				if db[key] ~= nil then r:Set(key, false) end
+			end
+			ns.follow.Changed()
+			Redraw()
+			if not Steps.Cine(r, true) then return end
+			if not Steps.Need(r, "playerName") then
+				r.cineAllowed = nil
+				return
+			end
+			r:Sleep(1)
+			local off = 0
+			for _, each in ipairs(PlayerNames()) do if ns.PlateNameIconText(each.plate) then off = off + 1 end end
+			r:Verdict(off == 0, ("off: no icons on %d names"):format(#PlayerNames()))
+			r:Shot("players' names, icons off")
+			db.nameLookFriendsClassIcon, db.nameLookEnemiesClassIcon, db.nameLookGroupMembersRoleIcon = true, true, "all"
+			Redraw()
+			r:Sleep(0.6)
+			local function Count(label)
+				local names, up, wrong = PlayerNames(), 0, 0
+				for i, each in ipairs(names) do
+					-- (What the game says of them, plain or hidden: the plan's Q1, Q2 and Q4.)
+					local okClass, _, class = pcall(UnitClass, each.unit)
+					local okRole, role = pcall(UnitGroupRolesAssigned, each.unit)
+					local readable = okClass and ns.Flag(class ~= nil) and not (issecretvalue and issecretvalue(class))
+					local icon = ns.PlateNameIconText(each.plate)
+					local words = icon and icon:GetText()
+					local art = type(words) == "string" and Steps.Show(words):gsub("|", "||") or "none"
+					if icon then up = up + 1 end
+					if readable and not (icon and art:find("Classes", 1, true)) or not readable and icon and art:find("Classes", 1, true) then
+						wrong = wrong + 1
+					end
+					if i <= 8 then
+						r:Log(("%s: %s row %s class %s role %s icons %s"):format(label, each.unit, tostring(ns.NameRowOf(each.plate.UnitFrame, each.unit)),
+							okClass and Steps.Show(class) or "error", okRole and Steps.Show(role) or "error", art))
+					end
+				end
+				return #names, up, wrong
+			end
+			local names, up, wrong = Count("on")
+			if names == 0 then
+				r.cineAllowed = nil
+				return r:Skip("the players went away")
+			end
+			r:Verdict(up > 0 and wrong == 0, ("on: %d names, %d with icons, %d not as the game says their class"):format(names, up, wrong))
+			r:Shot("players' names, class and role icons")
+			db.nameLookFriendsIconScale, db.nameLookEnemiesIconScale = 1.5, 1.5
+			db.nameLookFriendsBack, db.nameLookEnemiesBack = "band", "band"
+			Redraw()
+			r:Sleep(0.6)
+			Count("150%, a band")
+			-- (Each band against what's in it, by how big each is drawn: qc80e passed with bands a third short, seen only in its shot.)
+			local bands, off2, worst = 0, 0, ""
+			local function Drawn(region, size)
+				local ok, scale = pcall(region.GetEffectiveScale, region)
+				return ok and Steps.Num(scale) and Steps.Num(size) and size * scale or nil
+			end
+			for _, each in ipairs(PlayerNames()) do
+				local icon, dress = ns.PlateNameIconText(each.plate), each.text.cineDress
+				local wide = Drawn(each.text, each.text:GetStringWidth())
+				local band = dress and dress.back:IsShown() and Drawn(each.plate.UnitFrame, dress.back:GetWidth())
+				local icons = icon and Drawn(icon, icon.width + ns.NAME_ICON_GAP)
+				local pad = Drawn(each.plate.UnitFrame, 14)
+				if wide and band and icons and pad then
+					bands = bands + 1
+					local line = ns.PlateLine2Text(each.plate)
+					local want = wide + icons + pad
+					-- (A wider guild under it makes the band wider still.)
+					if band < want - 1.5 or not line and band > want + 1.5 then
+						off2 = off2 + 1
+						worst = (" (%s: band %.1f, name and icons %.1f)"):format(each.unit, band, want)
+					end
+				end
+			end
+			r:Verdict(bands > 0 and off2 == 0, ("bands: %d measured, %d not round icons and name%s"):format(bands, off2, worst))
+			r:Shot("icons at 150%, a band round icons and name")
 			Steps.Cine(r, false)
 		end },
 		{ key = "gameclass", title = "class-color switch warning (Cancel)", handsOff = true, run = function(r)

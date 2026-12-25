@@ -1176,6 +1176,19 @@ end
 -- tabs): made once per text, hidden while unused. Sized to the name where
 -- its width can be read; one width for every name where it can't (secret).
 ns.NAME_GLOW = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\SoftGlow"
+-- How big a text on a plate is drawn, in its unit frame's own units (the glow's and band's). Not its GetScale alone:
+-- a name that ignores its plate's scale (Forever, ns.plateNameCounter) has one of its own, 0.66 on a plate it's drawn
+-- just as big as, and the band came out a third short of the name (2026-12-25, qc80e's shots).
+function ns.PlateTextScale(text)
+	local okText, drawn = pcall(text.GetEffectiveScale, text)
+	local okOwner, owner = pcall(function() return text:GetParent():GetEffectiveScale() end)
+	if okText and okOwner and Known(drawn) and Known(owner) and type(drawn) == "number" and type(owner) == "number"
+		and drawn > 0 and owner > 0 then
+		return drawn / owner
+	end
+	local ok, scale = pcall(text.GetScale, text)
+	return ok and Known(scale) and type(scale) == "number" and scale or 1
+end
 local function DressName(text, row)
 	local glow, back = NameStyle(row, "Glow"), NameStyle(row, "Back")
 	local dress = text.cineDress
@@ -1201,14 +1214,14 @@ local function DressName(text, row)
 	if not (ok and type(width) == "number" and Known(width) and width > 0) then width = 90 end
 	local _, height = text:GetFont()
 	height = tonumber(height) or 12
-	local scale = text.GetScale and text:GetScale() or 1
-	if not (Known(scale) and type(scale) == "number") then scale = 1 end
+	local scale = ns.PlateTextScale(text)
+	dress.scale = scale
 	width, height = width * scale, height * scale
 	-- (Glow, band and its border: NameRowLook's, as the Name Style preview's.
 	-- Round the second line too while it shows: PlateGuild.lua, 2026-11-17.)
 	local below = ns.PlateLine2Box and ns.PlateLine2Box(owner)
 	ns.DressNameParts(owner, dress, text, width, height, function(setting) return NameStyle(row, setting) end,
-		function(setting) return ns.NameLookColor(row, setting) end, below)
+		function(setting) return ns.NameLookColor(row, setting) end, below, ns.NameIconsBox(owner))
 end
 -- (The glow and band again for a plate whose second line came, went or
 -- changed: PlateGuild.lua.)
@@ -1418,8 +1431,6 @@ local function DrawName(text, name, unit)
 		Fill.Health(fill, unit)
 	end
 	text:SetAlpha(alpha)
-	-- (Its glow and band: the main text's only, not a swap's ghost copy.)
-	if filled or texts[text:GetParent()] == text then DressName(text, row) end
 	-- Retail's plates grow as their units come nearer: undone, for one size.
 	if ns.isRetail and text.SetScale then
 		local scale = 1
@@ -1435,6 +1446,8 @@ local function DrawName(text, name, unit)
 			fill.lit:SetScale(scale)
 		end
 	end
+	-- (Its glow and band, sized by its scale just set.)
+	if filled or texts[text:GetParent()] == text then DressName(text, row) end
 	return resized
 end
 -- The same from the per-frame watch, which lays out no plate: a name sized
@@ -1497,7 +1510,8 @@ function ns.plateNameCounter.Apply(text)
 	local fill = Fill.texts[text]
 	-- (The title line takes the name's as it's drawn too: PlateGuild's Dress.)
 	local line = text.plate and ns.PlateLine2Text and ns.PlateLine2Text(text.plate)
-	for _, region in pairs({ text, fill and fill.lit or false, line or false }) do
+	local icons = text.plate and ns.PlateNameIconText and ns.PlateNameIconText(text.plate)
+	for _, region in pairs({ text, fill and fill.lit or false, line or false, icons or false }) do
 		counter.Set(region, ignore, ui)
 	end
 	return true
@@ -1529,6 +1543,11 @@ ns.SetOnUpdate(ns.plateNameCounter.frame, ns.Profiled("Plate names target scale"
 	for _, text in pairs(texts) do
 		if (text.drawn or text.counterIgnore) and counter.Apply(text) then
 			counter.movedAt = now
+		end
+		-- (The glow and band are the plate's and grow with it, the name doesn't: sized again as it eases.)
+		local dress = text.cineDress
+		if dress and dress.on and text.drawn and math.abs(ns.PlateTextScale(text) - (dress.scale or 1)) > 0.005 then
+			ns.RedressPlateName(text:GetParent())
 		end
 	end
 	if now - (counter.movedAt or 0) >= counter.STILL then self:Hide() end
@@ -2160,14 +2179,15 @@ local plateClass = {} -- [plate] = { part = row, class = file name }, or false f
 local icons = {} -- [plate] = icon frame
 
 -- What icon a plate's unit has, if any: players' only. (Players that can't be
--- attacked count as friendly.)
+-- attacked count as friendly.) nil: the game won't say (hidden from addons), so asked again next time.
 local function ReadClass(plate)
 	local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 	if not unit or not Ask(UnitIsPlayer, unit) then
 		return false
 	end
 	local ok, _, class = pcall(UnitClass, unit)
-	if not (ok and Known(class) and type(class) == "string" and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]) then
+	if ok and not Known(class) then return nil end
+	if not (ok and type(class) == "string" and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]) then
 		return false
 	end
 	return { part = Ask(UnitCanAttack, "player", unit) and "ClassEnemy" or "ClassFriendly", class = class }
@@ -2194,6 +2214,19 @@ local function ClassIcon(plate)
 	return icon
 end
 
+-- A plate's player's class and role, kept with the plate's (names' icons: NameIcons.lua); nil for none.
+function ns.PlateUnitClass(plate)
+	if plateClass[plate] == nil then plateClass[plate] = ReadClass(plate) end
+	return plateClass[plate] and plateClass[plate].class or nil
+end
+-- How much of a plate's icons beside its bar show: as the rest of it; with icons beside its name, as the bar's own
+-- name does, over the second half, once the name's have gone.
+function ns.PlateIconShare(plate)
+	local body = bodyShare[plate] or 1
+	if body < 1 and nameShare[plate] and ns.NameHasIcons(plate) then return math.max(0, 2 * body - 1) end
+	return body
+end
+
 -- Shows or hides a plate's class icon as its row and its unit say.
 local function RefreshClass(plate)
 	if not plate or not ns.Reachable(plate) then
@@ -2204,7 +2237,7 @@ local function RefreshClass(plate)
 	end
 	local info = plateClass[plate]
 	local level = info and plate ~= PersonalPlate() and not ns.DuelBadgeShown(plate)
-		and (levels[info.part] or 0) * (bodyShare[plate] or 1) or 0
+		and (levels[info.part] or 0) * ns.PlateIconShare(plate) or 0
 	local icon = icons[plate]
 	if level <= 0 then
 		if icon then
@@ -2227,9 +2260,9 @@ end
 -- shown like the class icons. Only players with a role set have one.
 local ROLE_TEXTURE = "Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES"
 local ROLES = {
-	TANK = { part = "RoleTank", coords = { 0, 19 / 64, 22 / 64, 41 / 64 } },
-	HEALER = { part = "RoleHealer", coords = { 20 / 64, 39 / 64, 1 / 64, 20 / 64 } },
-	DAMAGER = { part = "RoleDamager", coords = { 20 / 64, 39 / 64, 22 / 64, 41 / 64 } },
+	TANK = { role = "TANK", part = "RoleTank", coords = { 0, 19 / 64, 22 / 64, 41 / 64 } },
+	HEALER = { role = "HEALER", part = "RoleHealer", coords = { 20 / 64, 39 / 64, 1 / 64, 20 / 64 } },
+	DAMAGER = { role = "DAMAGER", part = "RoleDamager", coords = { 20 / 64, 39 / 64, 22 / 64, 41 / 64 } },
 }
 local plateRole = {} -- [plate] = an entry of ROLES, or false for no icon
 local roleIcons = {} -- [plate] = icon frame
@@ -2274,14 +2307,19 @@ function ns.PlacePlateIcons(plate)
 	end
 end
 
--- A plate's unit's role in your group, if it's a player with one.
+-- A plate's unit's role in your group, if it's a player with one. nil: the game won't say, as ReadClass.
 local function ReadRole(plate)
 	local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 	if not unit or not UnitGroupRolesAssigned or not Ask(UnitIsPlayer, unit) then
 		return false
 	end
 	local ok, role = pcall(UnitGroupRolesAssigned, unit)
-	return ok and Known(role) and ROLES[role] or false
+	if ok and not Known(role) then return nil end
+	return ok and ROLES[role] or false
+end
+function ns.PlateUnitRole(plate)
+	if plateRole[plate] == nil then plateRole[plate] = ReadRole(plate) end
+	return plateRole[plate] and plateRole[plate].role or nil
 end
 
 local function RoleIcon(plate)
@@ -2311,7 +2349,7 @@ local function RefreshRoleIcon(plate)
 		plateRole[plate] = ReadRole(plate)
 	end
 	local role = plateRole[plate]
-	local level = role and plate ~= PersonalPlate() and (levels[role.part] or 0) * (bodyShare[plate] or 1) or 0
+	local level = role and plate ~= PersonalPlate() and (levels[role.part] or 0) * ns.PlateIconShare(plate) or 0
 	local icon = roleIcons[plate]
 	if level <= 0 then
 		if icon then
@@ -4921,6 +4959,7 @@ watcher:RegisterEvent("PLAYER_TARGET_CHANGED")
 watcher:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 watcher:RegisterEvent("UNIT_THREAT_SITUATION_UPDATE")
 watcher:RegisterEvent("UNIT_TARGET")
+watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 -- (Not every client has these.)
 pcall(watcher.RegisterEvent, watcher, "PLAYER_ROLES_ASSIGNED")
 pcall(watcher.RegisterEvent, watcher, "PLAYER_FOCUS_CHANGED")
@@ -4929,8 +4968,15 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	if not (ns.db and C_NamePlate and C_NamePlate.GetNamePlateForUnit) then
 		return
 	end
+	-- (A fight over: a class or role hidden in it, asked again.)
+	if event == "PLAYER_REGEN_ENABLED" then
+		if AnyClassIcons() then RefreshPlateLooks() end
+		ns.RefreshAllNameIcons()
+		return
+	end
 	if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ROLES_ASSIGNED" then
 		wipe(plateRole)
+		ns.RefreshAllNameIcons()
 		if (levels.TargetArrow or 0) > 0 and AggroRowsOn() then
 			RefreshMarks() -- (Aggro on non-tank: who's the tank)
 		end

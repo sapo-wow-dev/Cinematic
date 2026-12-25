@@ -1,6 +1,6 @@
 -- Cinematic: a sample name of each kind, drawn as its settings say (Name Style's page, Plates/NamePage.lua; it was
 -- in Options.lua till 2026-12-25): its font, size, outline, shadow, opacity, color, glow, band, and the line under
--- it: a guild, a title, or a service NPC's icon, under the name or in front of it.
+-- it: a guild, a title, or a service NPC's icon, under the name or in front of it; a player's class and role icon.
 -- Cost: drawn as the page shows and on a change or a hover there, never per frame.
 local _, ns = ...
 ns.Module("style", function()
@@ -10,9 +10,9 @@ local L = ns.L
 local SAMPLES = {
 	all = { name = "Kodo Bull" },
 	Target = { name = "Gnoll Brute" },
-	GroupMembers = { name = "Elandra", player = true },
-	Friends = { name = "Thandril", player = true },
-	Enemies = { name = "Varek", player = true, foe = true },
+	GroupMembers = { name = "Elandra", player = true, class = "PRIEST", role = "HEALER" },
+	Friends = { name = "Thandril", player = true, class = "MAGE" },
+	Enemies = { name = "Varek", player = true, foe = true, class = "ROGUE" },
 	ServiceNPCs = { name = "Innkeeper Allison", title = "Innkeeper", icon = "Inn" },
 	FriendlyNPCs = { name = "Stormwind Guard" },
 	NeutralNPCs = { name = "Kodo Bull" },
@@ -20,7 +20,7 @@ local SAMPLES = {
 	FriendlyMinions = { name = "Wolf" },
 	GroupMinions = { name = "Felhunter" },
 	EnemyMinions = { name = "Water Elemental" },
-	RecentAllies = { name = "Aerin", player = true },
+	RecentAllies = { name = "Aerin", player = true, class = "PALADIN" },
 }
 for kind, info in pairs({ Vendor = { "Thomas Miller", "Bread Merchant" }, Repair = { "Brother Kristoff", "Repair Vendor" },
 	Trainer = { "Wilken Gilmore", "Mage Trainer" }, Profession = { "Lee Brown", "Fisherman" },
@@ -64,7 +64,8 @@ function ns.MakeNameSample(parent)
 	sample.back = parent:CreateTexture(nil, "ARTWORK", nil, 2)
 	sample.text = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	sample.line = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	for _, text in ipairs({ sample.text, sample.line }) do
+	sample.icons = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	for _, text in ipairs({ sample.text, sample.line, sample.icons }) do
 		text:SetWordWrap(false)
 		text.searchSkip = true
 	end
@@ -73,7 +74,8 @@ end
 
 -- Draws a sample of a row's name. opts (all may be left out): px (the size on screen in place of the row's), fit
 -- (everything times it), always (a line under it even where the kind has none, to see its look). Gives its
--- width, its height, and how far left of the name's middle its own middle is (an icon in front).
+-- width, its height, how far left of the name's middle its own middle is (an icon in front), and whether a line's
+-- under the name.
 function ns.DrawNameSample(sample, row, opts)
 	local db, info = ns.db, SAMPLES[row] or SAMPLES.all
 	-- (Your target: over its own kind's row, as the plates have it.)
@@ -156,11 +158,32 @@ function ns.DrawNameSample(sample, row, opts)
 		line:SetPoint("TOP", text, "BOTTOM", 0, -1)
 		line:SetText("")
 	end
+	-- A player's class and role icon in front.
+	local ahead
+	local players = styled and info.class and ns.NameIconsFor
+	local class, role
+	if players then class, role = ns.NameIconsFor(look, info.class, info.role) end
+	sample.icons:SetText("")
+	local words, wide, tall, _
+	if class or role then words, _, wide, tall = ns.NameIconText(class, role, height * (tonumber(S("IconScale")) or 1)) end
+	if words then
+		ns.SetPlateNameFont(sample.icons, object, file, size, height / size, flags)
+		sample.icons:SetTextColor(1, 1, 1)
+		sample.icons:SetText(words)
+		sample.icons:ClearAllPoints()
+		sample.icons:SetPoint("RIGHT", text, "LEFT", -ns.NAME_ICON_GAP * unit, 0)
+		ahead = { width = wide, height = tall, gap = ns.NAME_ICON_GAP * unit }
+	end
 	if styled then
-		ns.DressNameParts(sample.owner, sample, text, width, height, S, Color, below)
+		ns.DressNameParts(sample.owner, sample, text, width, height, S, Color, below, ahead)
 	else
 		for _, piece in ipairs({ sample.glow, sample.back, sample.glow2 or false }) do if piece then piece:Hide() end end
 		for _, edge in ipairs(sample.edges or {}) do edge:Hide() end
+	end
+	if ahead then
+		local wide, tall = below and below.width or 0, math.max(ahead.height, below and height + 1 + below.height or height)
+		local left, right = math.max(wide / 2, width / 2 + ahead.gap + ahead.width), math.max(wide, width) / 2
+		return left + right, tall, (left - right) / 2, below ~= nil
 	end
 	if not below then return width, height, 0 end
 	if below.side then return width + below.side + below.width, math.max(height, below.height), (below.side + below.width) / 2 end
