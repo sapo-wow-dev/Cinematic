@@ -11,11 +11,14 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-24", page = "Advanced Frames", title = "One Addons page",
+		text = "Every addon you have, on one page: what Cinematic fades, conflicts to settle and links. " ..
+			"Scan an addon we don't support yet to find its frames and add them." },
 	{ date = "2026-12-24", page = "Craft Vision", title = "Craft Vision",
 		text = "Each profession gets its own effect while you craft, and a flourish when the item is done. " ..
 			"Choose which professions show it and which items to skip." },
 	{ date = "2026-12-23", page = "Controls", title = "Follow Turns",
-		text = "The view holds while you turn with a key, then glides back behind you, standing, walking or mounted. Turn it on with Always on the Follow tab. The Auto-run and RP Walk cameras already did this." },
+		text = "The view holds while you turn with a key, then glides back behind you, standing, walking or mounted. Turn on the Follow tab on the Controls page. The Auto-run and RP Walk cameras already did this." },
 	{ date = "2026-12-23", page = "Addon Support", client = "forever", title = "HealForever support",
 		text = "If you use HealForever, its party and raid frames now fade with the Party and Raid rows, and its focus group, buff buttons, loose list and more have rows on the Addons page. Heal Vision can fade them by health." },
 	{ date = "2026-12-23", page = "Addon Support", client = "forever", title = "FishFry support",

@@ -335,6 +335,26 @@ for _, client in ipairs({ "forever", "retail" }) do
 		local state, sub = AP.StateOf({ name = "Mystery", loaded = true })
 		Check("scan: an addon with frames added is Working, said as added by you", state .. "/" .. sub, "ok/1 row · added by you")
 		Check("scan: off stays off", (AP.StateOf({ name = "Mystery", loaded = false })), "off")
+		-- frames added any other way (Find frames, /cine add) are its rows too: no frameMaps entry for them
+		fake.extraFrames.MysteryTwo, fake.foundFrames.MysteryTwo = true, { addon = "Mystery" }
+		fake.extraFrames["@@Mystery"] = true
+		fake.extraFrames.FishFryOwn, fake.foundFrames.FishFryOwn = true, { addon = "FishFry" }
+		fake.extraFrames.NobodysFrame = true -- (from no addon known: All frames has it, no addon's page)
+		Check("added: by a scan or any other way, once each, in name order", table.concat(AP.AddedOf("Mystery"), ","), "@@Mystery,MysteryBar,MysteryTwo")
+		Check("added: another addon's stays its own", table.concat(AP.AddedOf("FishFry"), ","), "FishFryOwn")
+		Check("added: none for an addon with none", #AP.AddedOf("Nope"), 0)
+		local before, conflictsWas = #AP.RowsOf("FishFry") + #AP.NotesOf("FishFry"), ns.CONFLICTS
+		ns.CONFLICTS = {}
+		Check("added: a supported addon counts them as rows", select(2, AP.StateOf({ name = "FishFry", loaded = true })), (before + 1) .. " rows")
+		ns.CONFLICTS = conflictsWas
+		local realParts = AP.PartsOf
+		AP.PartsOf = function() return { { name = "Nope" }, { name = "Mystery", tag = "Myst" } } end
+		local all = AP.AddedAll("Nope")
+		Check("added: a suite gathers its modules', each with its owner", #all .. "/" .. all[1].owner .. "/" .. all[1].tag, "3/Mystery/Myst")
+		AP.PartsOf = realParts
+		-- the X on one known by its name only (the closed fold) puts just that one away
+		Check("cleared: one in the fold", AP.Dismiss("Mystery", "MysteryHidden"), 1)
+		Check("cleared: it is gone from the fold, the list stays", #AP.ScanOf("Mystery").named .. "/" .. #AP.ScanOf("Mystery").rows, "0/1")
 		fake.foundFrames.MysteryHidden = nil
 		ns.GetDB, ns.UNNAMED_PREFIX = realGetDB, realPrefix
 	end

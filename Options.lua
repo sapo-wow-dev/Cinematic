@@ -25939,7 +25939,8 @@ function PageMakers.CreateExtrasPanel()
 		for _, region in ipairs({ tools, headings, defaultRow, smart, foundHead, noneFound, missingNote, supportPanel, scanPanel }) do
 			region:Hide()
 		end
-		if managerPanel then managerPanel:Hide() end
+		-- (Left up while it's the part shown: hiding it drops the cursor out of its search box at every letter.)
+		if managerPanel and tab ~= managerTab then managerPanel:Hide() end
 		-- (Any part but the manager: a way back to it first.)
 		if managerPanel then
 			if not backBtn then
@@ -25951,7 +25952,7 @@ function PageMakers.CreateExtrasPanel()
 				ns.AddonsPage.backButton = backBtn -- (the tests click it)
 			end
 			backBtn:Hide()
-			backBtn:SetLabel(ns.AddonsPage.partFrom and "< Dev tools" or "< Addons")
+			backBtn:SetLabel(ns.AddonsPage.partFrom and "< Dev tools" or "< " .. L["Addons"])
 			if tab ~= managerTab then Place(backBtn, 0, 34) end
 		end
 		for _, row in ipairs(foundRows) do row:Hide() end
@@ -26203,6 +26204,10 @@ function PageMakers.CreateExtrasPanel()
 		L["Smart Find looks for new addons' frames in the background for a while."])
 	background:SetParent(smart) -- (its setting recorded on the page, for its Reset)
 	background:SetPoint("TOPLEFT", smartTitle, "BOTTOMLEFT", -4, -6)
+	if managerPanel then -- (Find frames is a view of the Addons page: at its foot, placed by its Refresh)
+		background:SetParent(ns.AddonsPage.findView)
+		ns.AddonsPage.background = background
+	end
 	local runButton = ns.PanelButton(tools)
 	runButton:SetSize(120, 22)
 	runButton:SetPoint("TOPLEFT", tools, "TOPLEFT", 384, -3) -- (right of Hover Find and its spinner)

@@ -433,6 +433,8 @@ OFFLINE_TESTS = [
     ("dead mob test (/cine debug deadmob) steps and verdicts", "Tools/offline/corpse.lua"),
     ("a logout forgets the last tab under each icon, forever", "Tools/offline/hublasttab.lua", "forever"),
     ("a logout forgets the last tab under each icon, retail", "Tools/offline/hublasttab.lua", "retail"),
+    ("the Addons page: More, the frames you added, Find frames' tick, forever", "Tools/offline/addonspage.lua", "forever"),
+    ("the Addons page: More, the frames you added, Find frames' tick, retail", "Tools/offline/addonspage.lua", "retail"),
     ("a settings page opened by name shows that page, the window open elsewhere or not, forever", "Tools/offline/pagebynamematrix.lua", "forever"),
     ("a settings page opened by name shows that page, the window open elsewhere or not, retail", "Tools/offline/pagebynamematrix.lua", "retail"),
     ("Skyriding Cam: each tab shows only its own slider names, retail", "Tools/offline/skyridetabsmatrix.lua", "retail"),
