@@ -16,6 +16,7 @@ for _, known in ipairs({
 		key = "dbmBars", label = "Deadly Boss Mods timer bars", short = "DBM timer bars",
 		about = L["its timer bars"],
 		note = L["Its warnings aren't faded, like the game's raid warnings."],
+		late = true, -- (its anchor is there from login, known only by its first bar: looked for each scan round till then)
 		match = function(frame)
 			local first = frame:GetChildren()
 			-- (an unnamed frame of the game's can hold a forbidden one first)

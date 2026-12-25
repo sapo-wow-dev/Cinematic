@@ -1767,13 +1767,16 @@ local function ScanAddonFrames()
 	local kids, count
 	local oldWay = ns.perfOld and ns.perfOld.scanKids
 	-- (Which addons' walks are on, as one number: a row switched, an addon loaded, moves it.)
-	local sig = 0
+	-- (late: a row whose frame is there long before its match can tell, DBM's bars. The count of children
+	-- says nothing then, so it is walked for every round until found once.)
+	local sig, late = 0, false
 	for i, known in ipairs(ns.ADDON_FRAMES) do
 		if (known.match or known.patterns) and known.loaded and ns.IsAddonFramesOn(known.key) then
 			sig = (sig * 31 + i) % 2147483647
+			if known.late and not known.found then late = true end
 		end
 	end
-	local walkDue = sig ~= 0 and ns.ScanWalkDue("addon", UIParent:GetNumChildren(), sig)
+	local walkDue = sig ~= 0 and (ns.ScanWalkDue("addon", UIParent:GetNumChildren(), sig) or late)
 	if sig == 0 and ns.profiling then ns.ProfileCount("scan walk none: addon (no addon's walk is on)") end
 	for _, known in ipairs(ns.ADDON_FRAMES) do
 		if known.loaded and ns.IsAddonFramesOn(known.key) then
@@ -1802,6 +1805,7 @@ local function ScanAddonFrames()
 								end
 							end
 						elseif not hidden and known.match and known.match(frame) then
+							known.found = true
 							AddFrame(frame, group)
 						end
 					end
