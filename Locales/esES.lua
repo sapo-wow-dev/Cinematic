@@ -12530,3 +12530,7 @@ L["Smoothness"] = "Suavidad"
 
 -- Support/EllesmereUI.lua
 L["its overview of your group's raid buffs"] = "su resumen de los beneficios de banda de tu grupo"
+
+-- What's new: Name Style's new page (Changelog.lua, 2026-12-25)
+L["Name Style's new page"] = "Nueva página de Estilo de nombres"
+L["Names have a new Style page: click a name to change it, and pick Game or Cinematic. Players' names can show their class and role icons too."] = "Los nombres tienen una nueva página de estilo: haz clic en un nombre para cambiarlo y elige Juego o Cinematic. Los nombres de los jugadores también pueden mostrar sus iconos de clase y rol."
