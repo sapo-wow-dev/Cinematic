@@ -1738,6 +1738,8 @@ function ns.HookCameraInput()
 		if _G[name] then
 			hooksecurefunc(name, function()
 				mouseCameraHeld = GetTime() -- (when it was pressed)
+				-- (Both down: as one lets go the other still turns the view, its press not timed any more.)
+				ns.cameraBoth = IsMouseButtonDown("LeftButton") and IsMouseButtonDown("RightButton")
 				ns.NoteHeldCameraInput()
 			end)
 		end
@@ -1747,6 +1749,7 @@ function ns.HookCameraInput()
 			hooksecurefunc(name, function()
 				ns.CameraHeldLetGo()
 				mouseCameraHeld = false
+				if ns.cameraBoth then ns.cameraDragAt = GetTime() end -- (a drag, at both let-gos: ns.LastCameraDrag)
 			end)
 		end
 	end
@@ -3950,25 +3953,24 @@ local function UpdateIdleZoom(cinematic, onTaxi, travel, now, elapsed)
 end
 
 -- The turn follow stopped with the view off behind you (once per stop: the frame it happens). A fight leaves the angle
--- known, so Follow Turns' Drift back brings it round once the fight is over (CameraFollower.lua); the mouse on the camera
+-- known, so Follow Turns brings it round, in the fight or after it (CameraFollower.lua); the mouse on the camera
 -- or mouselook moved it by an angle nobody knows, so that one stays where it is. Logged either way (/cine log).
 local function TurnFollowLeftOff(travel)
 	local combat = InCombatLockdown()
 	local mouse = IsMouseOnCamera() or ns.mouseSteering
-	local keep = combat and not mouse and travel == "any" and ns.FollowTurnsTake and ns.FollowTurnsDrift
-		and ns.FollowTurnsDrift() > 0
-	if keep then ns.FollowTurnsTake(turnOffset) end
+	local keep = combat and not mouse and travel == "any" and ns.FollowTurnsTake and ns.FollowTurnsTake(turnOffset)
 	ns.Log("state", ("turn follow stopped %.0f deg off behind you: %s%s"):format(turnOffset,
-		combat and "combat" or mouse and "mouse on the camera" or "not following here", keep and "; kept for the drift back" or ""))
+		combat and "combat" or mouse and "mouse on the camera" or "not following here", keep and "; Follow Turns has it" or ""))
 end
 
 -- Follow while moving (2026-12-24, the user: after a camera turn nothing brings the view back behind you). The game's own
 -- camera follow swings the view behind you, but it is decided AS YOU START MOVING, by the style set before that step (filmed,
 -- runs qab26 and q9f10, rule forever.camera.follow-decided-at-start: Only horizontal when moving set while standing had the
 -- view behind you by 0.8 s; set 0.25 s into the walk it did nothing). So the style is held READY while nothing of ours has
--- the view, standing (where it does nothing) and moving. It is let go in a fight, on a flight, while a camera of ours has
+-- the view, standing (where it does nothing) and moving. It is let go on a flight, while a camera of ours has
 -- the view, with the game's options open (they show yours), with Follow Turns or Follow while moving off, or with your Camera
--- Following Style not on Never adjust camera and Respect Blizzard setting on (ns.FollowMovingState says).
+-- Following Style not on Never adjust camera and Respect Blizzard setting on (ns.FollowMovingState says). In a fight as
+-- anywhere, by Follow Turns' Show in row (the user, 2026-12-24; neither setting is one a fight blocks: no secure flag).
 -- One mover at a time: Follow Turns (CameraFollower.lua) holds the game's follow off over this (the same setting: the
 -- last set applied wins, and letting it go brings this one back), and it stays out for as long as a swing can take
 -- (ns.MoveFollowQuiet). Only a view we don't know the angle of needs that: one you dragged, or a stopped glide left. (Not a
@@ -4010,8 +4012,8 @@ function ns.MoveFollowCheck(slow)
 	if slow and now - m.checkedAt < 0.5 then return end
 	m.checkedAt = now
 	local on = ns.FollowMovingState ~= nil and ns.FollowMovingState() == "works" and ns.activeCam == nil and not m.optionsOpen
-		-- (Paused by /cine panic: let go too. As a fight starts InCombatLockdown is still false: m.fight, from the events.)
-		and not ns.IsSuspended() and not m.fight and not InCombatLockdown() and not ns.OnTaxi() and ns.FollowAnywhereOn()
+		-- (Paused by /cine panic: let go too.)
+		and not ns.IsSuspended() and not ns.OnTaxi() and ns.FollowAnywhereOn()
 	if on ~= (READY.active or false) then
 		if not on then m.swingEnds = nil end
 		ns.ApplyCVarSet(READY, on)
@@ -4056,8 +4058,8 @@ events:SetScript("OnEvent", function(_, event)
 	elseif event == "PLAYER_STOPPED_MOVING" then
 		if m.swingEnds and now >= m.swingEnds and ns.LastCameraDrag() <= m.startedAt then m.known = true end
 		m.swingEnds = nil
-	else
-		m.fight = event == "PLAYER_REGEN_DISABLED"
+	elseif ns.FollowTurnsAsk then
+		ns.FollowTurnsAsk() -- (a fight began or ended: the row's rule read again)
 	end
 	ns.MoveFollowCheck()
 end)

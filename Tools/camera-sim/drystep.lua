@@ -2,22 +2,23 @@
 -- the real camera code on world.lua, with a pretend player who does what the boxes ask. Catches a step that errors, hangs
 -- or measures nothing before it costs a game run.
 --
---   python -I Tools/offline/run.py Tools/camera-sim/drystep.lua [client] [letgo]
+--   python -I Tools/offline/run.py Tools/camera-sim/drystep.lua [client] [letgo] [step]
 --
 -- letgo: "late" (lets go when asked, default) or "early" (lets go of a held key too soon).
 -- luacheck: ignore 111 112 113 121 122
-local client, letgo = ...
-client, letgo = client or "forever", letgo or "late"
+local client, letgo, stepKey = ...
+client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight or fightwalk)
 local W = dofile("Tools/camera-sim/world.lua")(client, { tick = 1 / 60, frames = { "FollowTurnsTest" } })
 local ns, me = W.ns, W.me
 W.cvars.TurnSpeed, W.cvars.cameraSmoothTimeMin = "180", "0.1"
 W.gameFollow = true
+GetBindingKey = function(what) return what == "TURNLEFT" and "A" or nil end
 ns.db.cameraModes, ns.db.outsideCineCameras = true, true
 ns.db.runOrbit, ns.db.walkOrbit, ns.db.idleOrbit, ns.db.cozyOrbit = false, false, false, false
 if ns.CameraRowsChanged then ns.CameraRowsChanged() end
 
 local step
-for _, s in ipairs(ns.TestKit.Has("followturns").steps) do if s.key == "cancel" then step = s end end
+for _, s in ipairs(ns.TestKit.Has("followturns").steps) do if s.key == stepKey then step = s end end
 
 -- The player: a key held turns them at TurnSpeed, from the frame after the press.
 local key, plays, sub = nil, {}, ""
@@ -33,17 +34,41 @@ function r.Set(_, k, v) ns.db[k] = v if ns.BumpSettings then ns.BumpSettings() e
 function r.Keep() end
 function r.Sub(_, line) sub = line end
 function r.Verdict(_, ok, text) verdicts = verdicts + 1 if not ok then fails = fails + 1 end print((ok and "PASS " or "FAIL ") .. text) end
+function r.Shot(_, label) print("SHOT " .. label) W.Run(0.2) end
+function r.Skip(_, text) r.Verdict(r, false, "skipped: " .. text) end
 function r.Fail(_, text) r.Verdict(r, false, text) end
 function r.Sleep(_, secs) W.Run(secs) end
 function r.WaitFor(_, text, opts)
 	asks = asks + 1
 	print("ASK  " .. text)
-	if opts.buttons then return "button", opts.buttons[1] end
+	if opts.buttons and not text:find("^Finish") and not text:find("^Now hit") then
+		if text:find("swing round behind your") then
+			print(("     the view is %.0f deg off"):format(W.cam.yaw))
+			return "button", math.abs(W.cam.yaw) < 5 and "Yes" or "No"
+		end
+		print("     " .. opts.buttons[1]) return "button", opts.buttons[1] end
 	assert(not opts.check(), "its check is already true as it asks: the kit would wait for ever")
 	local began, tapAt = W.now, nil
 	while W.now - began < 90 do
 		local for_ = W.now - began
-		if text:find("small line says TAP") then
+		if text:find("Stand still. Hold") then
+			if for_ > 0.3 then
+				W.Move(false) W.Run(0.1) W.Press("left", 100) W.Run(0.7) W.Let("left") W.Run(0.1)
+				print(("     dragged to %.0f deg"):format(W.cam.yaw))
+			end
+		elseif text:find("Now walk straight") then
+			if letgo == "early" and not plays.bad then plays.bad = true W.Move(true) Down() W.Run(0.1) Up() -- (a turn key: not clean)
+			elseif for_ > 0.2 then W.Move(true) end
+		elseif text:find("^Now hit") then W.Move(false) W.Fight(true)
+		elseif text:find("^Fight any") then -- (the small line says what's next: done as told)
+			if sub:find("^Hit") and not me.combat then W.Fight(true)
+			elseif sub:find("^Stand") and not plays.f then plays.f = true Down() W.Run(0.5) Up()
+				if letgo == "early" then W.Run(0.2) W.Fight(false) W.Run(1) end -- (the mob dies early)
+			elseif sub:find("^Drag") then W.Press("left", 100) W.Run(0.7) W.Let("left") W.Run(0.3)
+			elseif sub:find("^Let go") then W.Move(true) end
+		elseif text:find("^Finish") then
+			if for_ > 1 then W.Move(false) W.Fight(false) end
+		elseif text:find("small line says TAP") then
 			if sub:find("^TAP") and not tapAt then tapAt = W.now + 0.4 plays.n = (plays.n or 0) + 1 end
 			if tapAt and W.now >= tapAt then
 				Down()

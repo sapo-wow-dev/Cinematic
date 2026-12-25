@@ -31,7 +31,6 @@ local function Gates(cam)
 	if cam == "any" then
 		parts[#parts + 1] = Gate("no camera of ours in charge (activeCam=" .. tostring(ns.activeCam) .. ")", ns.activeCam == nil)
 	end
-	parts[#parts + 1] = Gate("not in a fight", not InCombatLockdown())
 	parts[#parts + 1] = Gate("mouse off the camera", not (ns.IsMouseOnCamera and ns.IsMouseOnCamera()))
 	parts[#parts + 1] = Gate("not mouse steering", not ns.mouseSteering)
 	parts[#parts + 1] = Gate("travel not held by a window", not ns.travelHeld)
@@ -1010,6 +1009,129 @@ local function LiveAny(r)
 	end
 end
 
+-- In a fight (2026-12-24: both run there now): one fight, or more if the mob dies early. You tap a turn key, drag the view
+-- sideways, walk off; everything readable is read each frame (our count and glide, the game's follow style at your first
+-- step, our FlipCameraYaw calls), then 6 s after the fight for a move of ours nobody asked for. Whether the view itself
+-- held and swung can't be read by an addon: two questions, once the fight is over.
+local flips = { n = 0 }
+local function LiveFight(r)
+	if not flips.hooked then
+		flips.hooked = true
+		hooksecurefunc("FlipCameraYaw", function() flips.n = flips.n + 1 end)
+	end
+	local key = GetBindingKey("TURNLEFT") or GetBindingKey("TURNRIGHT")
+	if not key then r:Skip("no key is bound to Turn Left or Turn Right") return end
+	local s = { peak = 0, flips = 0, samples = {} }
+	local t0, last, lastAt, wasMoving, flipsBefore = GetTime(), nil, 0, ns.playerMoving, flips.n
+	local function Style() return tostring(GetCVar("cameraSmoothStyle")) end
+	local frame = CreateFrame("Frame")
+	frame:SetScript("OnUpdate", function()
+		local now, fight, f = GetTime(), InCombatLockdown() and true or false, Facts()
+		local keyDown, drag = f.keys ~= "", ns.LastCameraDrag()
+		if fight and not s.turned then
+			if keyDown and not s.keyAt then
+				s.keyAt, s.gates = now, select(2, Gates("any")) or "all open"
+			end
+			if s.keyAt then
+				s.peak = math.max(s.peak, math.abs(f.offset))
+				if f.glide ~= 0 then s.glided = true end
+				if not keyDown and now - s.keyAt > 0.3 and math.abs(f.offset) < 0.5 and f.glide == 0 then
+					s.turned, s.took, s.flips = true, now - s.keyAt, flips.n - flipsBefore
+				end
+			end
+		end
+		if fight and s.turned and drag > s.keyAt + 0.3 then s.dragAt = drag end
+		if fight and s.dragAt and not s.walkAt and ns.playerMoving and not wasMoving and not ns.IsMouseOnCamera() then
+			s.walkAt, s.styleAtStep = now, Style()
+		end
+		if s.walkAt and not s.walked and now - s.walkAt >= 2 then
+			s.walked, s.styleAfter, s.stillFight = true, Style(), fight
+		end
+		wasMoving = ns.playerMoving
+		local line = ("fight %s keys %s off %.1f glide %.1f style %s moving %s drag %s cam %s"):format(tostring(fight), keyDown and f.keys or "-",
+			f.offset, f.glide, Style(), tostring(ns.playerMoving), tostring(ns.IsMouseOnCamera() and true or false), tostring(f.active))
+		if line ~= last and now - lastAt >= 0.1 and #s.samples < 150 then
+			last, lastAt = line, now
+			s.samples[#s.samples + 1] = ("%.2f %s"):format(now - t0, line)
+		end
+		local todo = not fight and not s.walked and "Hit a mob" or not s.turned and ("Stand still and tap " .. key .. ", about half a second")
+			or not s.dragAt and "Drag the view sideways with the left mouse button" or not s.walkAt and "Let go of the mouse, then walk forward 3 seconds"
+			or not s.walked and "Keep walking" or "Done: finish the fight"
+		if todo ~= s.todo then s.todo = todo r:Sub(todo) end
+	end)
+	r:WaitFor(("Fight any easy mob. In the fight: tap %s once, drag the view sideways, then walk forward. The small line says what is next. If the mob dies early, hit another."):format(key),
+		{ check = function() return s.walked and "done" or nil end })
+	ns.TestSteps.Need(r, "outOfFight", { ask = "Finish the fight." })
+	-- After the fight: nothing of ours moves the view by itself (the old angle was glided back here).
+	local before, keyed = flips.n, false
+	local ended = GetTime()
+	while GetTime() - ended < 6 do
+		if Facts().keys ~= "" then keyed = true end
+		r:Sleep(0.1)
+	end
+	frame:SetScript("OnUpdate", nil)
+	for _, line in ipairs(s.samples) do r:Log("sample " .. line) end
+	r:Log(("turn: peak %.1f deg off, glide seen %s, back after %.1f s, %d camera calls, gates: %s"):format(s.peak, tostring(s.glided), s.took or -1, s.flips, tostring(s.gates)))
+	r:Log(("walk: style %s at the first step, %s two seconds on, still in the fight %s"):format(tostring(s.styleAtStep), tostring(s.styleAfter), tostring(s.stillFight)))
+	r:Verdict(s.peak > 5 and s.flips > 0, ("Follow Turns ran in the fight (%.0f degrees held)"):format(s.peak))
+	r:Verdict(s.glided and s.turned, "its glide ended behind you in the fight")
+	r:Verdict(s.styleAtStep == "1", "Follow while moving was ready at your first step in the fight (style " .. tostring(s.styleAtStep) .. ")")
+	if keyed then r:Log("a turn key was pressed after the fight: its end is not judged")
+	else r:Verdict(flips.n == before, ("the fight's end moved nothing (%d camera calls)"):format(flips.n - before)) end
+	local _, held = r:WaitFor(("When you tapped %s in the fight: did the view hold, then glide round behind you?"):format(key),
+		{ check = function() end, buttons = { "Yes", "No" } })
+	r:Verdict(held == "Yes", "you saw the view hold and glide in the fight (" .. tostring(held) .. ")")
+	local _, swung = r:WaitFor("When you walked off after dragging the view: did it swing round behind you?",
+		{ check = function() end, buttons = { "Yes", "No" } })
+	r:Verdict(swung == "Yes", "you saw the view swing behind you as you walked in the fight (" .. tostring(swung) .. ")")
+end
+
+-- One drag standing, then one walk, each only counted done right (q6806 could not say whether its "No" was the game or
+-- the way it was walked): standing before and through the drag, no turn key, a clean first step. A picture of each end.
+-- Every change is logged as it comes, with its time. Returns "Yes" or "No", what you saw.
+local function LiveDragWalk(r, where)
+	local s = { lines = {} }
+	local t0, last = GetTime(), nil
+	local function Say(text) s.lines[#s.lines + 1] = ("%.2f %s"):format(GetTime() - t0, text) end
+	local frame = CreateFrame("Frame")
+	frame:SetScript("OnUpdate", function()
+		local now, moving, held, f = GetTime(), ns.playerMoving and true or false, ns.IsMouseOnCamera() and true or false, Facts()
+		local line = ("fight %s moving %s mouse %s keys %s style %s swing speed %s cam %s off %s"):format(tostring(InCombatLockdown() and true or false),
+			tostring(moving), tostring(held), f.keys ~= "" and f.keys or "-", tostring(GetCVar("cameraSmoothStyle")), tostring(GetCVar("cameraYawSmoothSpeed")),
+			tostring(f.active), f.offset ~= 0 and "yes" or "0")
+		if line ~= last and #s.lines < 200 then last = line Say(line) end
+		if s.stage == "drag" then
+			if moving or f.keys ~= "" then s.heldAt = nil
+			elseif held then s.heldAt = s.heldAt or now
+			elseif s.heldAt then
+				if now - s.heldAt >= 0.5 then s.dragged = true end
+				s.heldAt = nil
+			end
+		elseif s.stage == "walk" then
+			if f.keys ~= "" or held then s.spoiled = true end
+			if moving then s.walkAt = s.walkAt or now else s.walkAt = nil end
+		end
+	end)
+	for try = 1, 3 do
+		s.stage, s.dragged, s.spoiled, s.walkAt = "drag", false, false, nil
+		r:WaitFor(("(%s) Stand still. Hold the left mouse button and drag the view round to the side of your character, then let go."):format(where),
+			{ check = function() return s.dragged and "dragged" or nil end })
+		r:Shot(where .. ", dragged", { before = 0.1 })
+		s.stage = "walk"
+		r:WaitFor(("(%s) Now walk straight forward and keep walking. No turning, no mouse."):format(where),
+			{ check = function() return (s.spoiled or s.walkAt and GetTime() - s.walkAt >= 1.5) and "walked" or nil end })
+		if not s.spoiled then r:Shot(where .. ", walking", { before = 0.1 }) break end
+		r:Log(("try %d (%s): a turn key or the mouse in the walk, once more"):format(try, where))
+	end
+	s.stage = nil
+	local _, seen = r:WaitFor(("(%s) As you walked, did the view swing round behind your character?"):format(where),
+		{ check = function() end, buttons = { "Yes", "No" } })
+	frame:SetScript("OnUpdate", nil)
+	for _, line in ipairs(s.lines) do r:Log(where .. " " .. line) end
+	if s.spoiled then r:Log(where .. ": never walked clean, the answer proves little") end
+	return tostring(seen)
+end
+
 ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
@@ -1030,7 +1152,7 @@ ns.TestKit.Define({
 		end
 		return n .. " camera setting(s) of yours put back"
 	end,
-	files = { "Camera/FollowTurns.lua", "Camera/Camera.lua", "Camera/CameraScripts.lua" },
+	files = { "Camera/FollowTurns.lua", "Camera/CameraFollower.lua", "Camera/Camera.lua", "Camera/CameraScripts.lua" },
 	context = function()
 		return ("followAnyAlways %s, runSwingBehind %s, walkSwingBehind %s, outsideCineCameras %s, cameraModes %s, loaded: FollowAnywhereOn %s"):format(
 			tostring(ns.db.followAnyAlways), tostring(ns.db.runSwingBehind), tostring(ns.db.walkSwingBehind),
@@ -1113,6 +1235,32 @@ ns.TestKit.Define({
 			r:Sleep(1.5)
 			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
 			LiveCancel(r)
+		end },
+		{ key = "fight", title = "One short fight: a turn, a drag, a walk",
+			proven = "followturns q6806: held 83 deg in the fight, glided back, 0 blocked, seen by the user; the walk is step fightwalk's", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			r:Set("followAnyWait", 0) r:Set("followMoveOn", true) r:Set("followMoveRespect", false)
+			ns.FollowTurnsAsk()
+			r:Sleep(1.5)
+			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
+			if not ns.MOVE_FOLLOW_CVARS.active then r:Fail("Follow while moving is not ready: " .. tostring(ns.FollowMovingState())) return end
+			LiveFight(r)
+		end },
+		{ key = "fightwalk", title = "Drag and walk, out of a fight and in one", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			r:Set("followMoveOn", true) r:Set("followMoveRespect", false)
+			ns.FollowTurnsAsk()
+			r:Sleep(1.5)
+			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
+			if not ns.MOVE_FOLLOW_CVARS.active then r:Fail("Follow while moving is not ready: " .. tostring(ns.FollowMovingState())) return end
+			local out = LiveDragWalk(r, "out of a fight")
+			if not ns.TestSteps.Need(r, "fight", { ask = "Now hit an easy mob and stay in the fight." }) then return end
+			local inFight = LiveDragWalk(r, "in the fight")
+			r:Log(("the swing: out of a fight %s, in the fight %s"):format(out, inFight))
+			r:Verdict(out == "Yes", "out of a fight the view swung behind you (" .. out .. ")")
+			r:Verdict(inFight == "Yes", "in a fight the view swung behind you (" .. inFight .. ")")
 		end },
 		{ key = "moveFollow", title = "The game's follow while moving: forward, back, both strafes", run = function(r)
 			r:Set(ns.FOLLOW_TURNS_TAB_KEY, false) -- (ours stays out: only the game's follow is measured)

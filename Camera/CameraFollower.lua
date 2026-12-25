@@ -12,9 +12,11 @@
 -- (how long it holds after a turn), Follow while turning (how far off before it follows with the key still down; Off: it
 -- holds till you stop), Quicker after a big turn (a higher top once the key is up), Quicker while steering a lot (a
 -- tighter spring), Drift back (after a fight). A value saved then still counts; Reset page puts it back.
+--   A fight changes nothing (the user, 2026-12-24: it stayed out of fights before): the Show in row decides there too. Only
+-- where that row, or CineMode ending for the fight, keeps it out does the count wait for the fight's end (Drift back).
 --   What ends the count (the view stays where it is, and the next walk's swing of the game's brings it round,
--- Camera.lua's Follow while moving): a real drag of yours, a camera of ours taking the view, the tab going off.
--- What doesn't: a click (shorter than ns.CAMERA_CLICK_SECS), a fight (it waits, then goes on), starting or ending a walk.
+-- Camera.lua's Follow while moving): a real drag of yours, you steering with the mouse, a camera of ours taking the view,
+-- the tab going off. What doesn't: a click (shorter than ns.CAMERA_CLICK_SECS), starting or ending a walk.
 -- Cost: nothing at rest (no OnUpdate). While a turn key is down or the view is off: one facing read, a few compares, the
 -- cameras' lock asked (as the old glide did) and one FlipCameraYaw (0.021 ms in game) a frame. No tables or strings made.
 local _, ns = ...
@@ -35,8 +37,9 @@ local LONG_AGO = -math.huge
 -- off: how far the view is from behind you (degrees, left positive; past a half turn while you spin on).
 -- v: how fast the spring moves it (degrees a second). since: when this count began (a drag after it ends it).
 -- turn1 to turn3: when your last three turns began. resumeAt: the drift back after a fight is due then (0: none).
+-- held: a fight it may not run in has the count waiting.
 local f = { off = 0, v = 0, facing = nil, following = false, turnedAt = LONG_AGO, since = 0, awake = false, resumeAt = 0,
-	movedInFight = false, wasTurning = false, turn1 = LONG_AGO, turn2 = LONG_AGO, turn3 = LONG_AGO }
+	held = false, movedInFight = false, wasTurning = false, turn1 = LONG_AGO, turn2 = LONG_AGO, turn3 = LONG_AGO }
 local frame = CreateFrame("Frame")
 -- The game's own follow is off while the view is away from behind you, so the two don't pull against each other.
 local STYLE = ns.CVarSet("Follow off: Follow Turns", "camera follow off while the view glides behind you",
@@ -71,7 +74,7 @@ local function Sleep()
 	frame:SetScript("OnUpdate", nil)
 end
 local function Clear()
-	f.off, f.v, f.following, f.resumeAt = 0, 0, false, 0
+	f.off, f.v, f.following, f.resumeAt, f.held = 0, 0, false, 0, false
 	HoldStyle(false)
 end
 -- The count given up with the view off behind you: nobody knows its angle from here on.
@@ -166,8 +169,17 @@ function Step(_, dt)
 	local facing, turned = Facing(), 0
 	if facing and f.facing then turned = (facing - f.facing + 180) % 360 - 180 end
 	f.facing = facing
-	if InCombatLockdown() then f.v = 0 HoldStyle(false) Sleep() return end -- (the count waits for the fight's end)
-	if not Allowed() then Drop("Follow Turns is off here") Sleep() return end
+	if not Allowed() then
+		if InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then -- (not in this fight: the count waits for its end)
+			f.v, f.held = 0, f.off ~= 0
+			HoldStyle(false)
+		else
+			Drop("Follow Turns is off here")
+		end
+		Sleep()
+		return
+	end
+	f.held = false
 	if ns.activeCam ~= nil or ns.OnTaxi() then
 		Drop("a camera of ours has the view")
 		if not key then Sleep() end
@@ -183,14 +195,17 @@ function Step(_, dt)
 	-- Out for now, the count kept: the view goes along with you, so it stays as far off as it is. The game's swing is
 	-- bringing it round, another camera is still easing out, or your mouse is on the camera.
 	local pressed = ns.IsMouseOnCamera()
+	local steering = pressed and IsMouselooking and IsMouselooking()
+	-- (Mouselook that turned you: the view is behind you now, however short the press, so the count is no longer true.)
+	if steering and f.off ~= 0 and turned ~= 0 and not key then Drop("you steered with the mouse") end
 	if ns.MoveFollowQuiet(now) or ns.orbit.finishing or ns.orbit.finishPending or Taken()
-		or pressed and (f.off == 0 or IsMouselooking and IsMouselooking()) then
+		or pressed and (f.off == 0 or steering) then
 		f.v = 0
 		return
 	end
 
 	local turning = key or dt > 0 and math.abs(turned) / dt > TURN_RATE
-	local steering = Steering(now, turning)
+	local often = Steering(now, turning)
 	if turning then f.turnedAt = now end
 	if f.off == 0 and turned ~= 0 then f.since = now end
 	local before = f.off
@@ -209,7 +224,7 @@ function Step(_, dt)
 			f.following = math.abs(f.off) >= chase
 		else
 			local wait = ns.FollowAnywhereWait()
-			if steering then wait = math.min(wait, STEER_WAIT) end
+			if often then wait = math.min(wait, STEER_WAIT) end
 			f.following = now - f.turnedAt >= wait
 		end
 	end
@@ -218,7 +233,7 @@ function Step(_, dt)
 		local speed = ns.FollowTurnsSpeed("any")
 		local smooth, top = SMOOTH / speed, TOP
 		if ns.FollowTurnsCorners("any") then top = turning and TOP_KEY or TOP_BIG end
-		if steering then smooth = smooth / STEER_TIGHTER end
+		if often then smooth = smooth / STEER_TIGHTER end
 		moved = Spring(f, dt, smooth,math.min(top * speed, TOP_CAP))
 	else
 		f.v = math.abs(f.v) > DONE_SPEED and f.v * math.exp(-dt / BRAKE) or 0
@@ -235,13 +250,18 @@ end
 
 -- A turn key went down (Camera.lua's hook on the game's own key functions).
 function ns.FollowTurnsKey()
-	if not f.awake and not InCombatLockdown() and Allowed() then Wake() end
+	if not f.awake and Allowed() then Wake() end
 end
 -- The game's swing is about to bring the view round, all of it (Follow while moving, as you start walking).
 function ns.FollowTurnsHandOver() Clear() end
--- A turn another follow of ours had to stop counting, with a fight's start: kept here for its end.
+-- A turn another follow of ours had to stop counting, with a fight's start: glided on from here, or kept for the fight's
+-- end where this may not run in it. Whether it was taken.
 function ns.FollowTurnsTake(off)
-	f.off, f.v, f.following, f.since = off, 0, false, GetTime()
+	local now = Allowed()
+	if not now and ns.FollowTurnsDrift() <= 0 then return false end
+	f.off, f.v, f.following, f.since, f.held = off, 0, false, GetTime(), not now
+	if now then Wake() end
+	return true
 end
 -- Where the view is and how fast it moves (the tab's picture, ns.GetTurnOffset; tests, ns.GetTurnDebug).
 function ns.FollowTurnsState() return f.off, f.v, STYLE.active or false end
@@ -276,11 +296,12 @@ frame:SetScript("OnEvent", function(_, event) -- (a compare or two each, at rest
 	if event == "PLAYER_STARTED_MOVING" then
 		f.movedInFight = true
 	elseif event == "PLAYER_REGEN_DISABLED" then
-		f.movedInFight, f.v = ns.playerMoving, 0
-		HoldStyle(false)
-		Sleep()
+		f.movedInFight = ns.playerMoving
+		ns.FollowTurnsAsk() -- (the row's rule may say otherwise in a fight: read again at the next frame)
 	elseif event == "PLAYER_REGEN_ENABLED" then
-		if f.off == 0 then return end
+		ns.FollowTurnsAsk()
+		if f.off == 0 or not f.held then return end
+		f.held = false
 		if ns.LastCameraDrag() > f.since then
 			Drop("you moved the camera in the fight")
 		elseif f.movedInFight and ns.YourFollowStyle() ~= "0" then

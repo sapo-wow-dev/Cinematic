@@ -1278,7 +1278,7 @@ FollowGlitch("30 straight 180 jittery frames", 30, { { 180 } }, { jitter = true 
 FollowGlitch("30 weave jittery frames", 30, { { 70, 0.2 }, { -40, 0.2 }, { 90, 0.1 }, { -25 } }, { jitter = true, flips = 2 })
 FollowGlitch("30 taps jittery frames", 30, { { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 }, { 12, 0.1 } }, { jitter = true })
 
--- Follow Turns, drift back (2026-12-24): a fight stops the follow with the view `deg` off behind you; once the fight
+-- Follow Turns, drift back (2026-12-24): a fight the Show in row leaves out ("not combat"; Always runs in fights) stops the follow with the view `deg` off behind you; once the fight
 -- is over and `drift` seconds have passed, standing still, the view glides back. What moved the view by an unknown
 -- angle (the mouse on the camera, a turn key since) or a Drift back of Off leaves it where it is (the log says why).
 -- during: what happens in the fight; after: what happens after it. Measured: the view's offset at the end.
@@ -1291,6 +1291,8 @@ local function FollowDrift(label, deg, drift, opts)
 		db.followAnyWait, db.followAnySpeed = 5, 40 -- (waits: the fight comes before the glide begins)
 		db.followAnyChase = opts.chase or 0
 		db.followAnyDrift = drift
+		db.frameRules = db.frameRules or {}
+		db.frameRules["camera:followanywhere"], db.calmTime = "not combat", 0
 		db.outsideCineCameras = true
 		db.idleOrbit, db.cozyOrbit = false, false
 	end }, function(T)
@@ -1357,7 +1359,7 @@ FollowDrift("60 key after the fight comes back", 60, 3, { begins = 1, after = fu
 -- Follow while moving (2026-12-24): the view left off behind you (a mouse drag, so ours does not know the angle), then you
 -- walk: the game's own follow (modelled in world.lua: W.gameFollow, a steady swing while you move, run q0b95) is switched
 -- on by us while you move and put back when you stop. Out: the tab off, the switch off, another Camera Following Style
--- with Respect Blizzard setting on (nothing of ours written), a turn key, a fight, the mouse on the camera.
+-- with Respect Blizzard setting on (nothing of ours written), the mouse on the camera, a fight the row's rule leaves out.
 local function FollowMove(label, opts)
 	opts = opts or {}
 	Scenario("follow moving " .. label, { maxTurn = 260, settle = 10, settings = function(db)
@@ -1440,12 +1442,25 @@ FollowMove("a turn key keeps it", { works = true, run = 10, during = function(W)
 end, after = function(T, atKey)
 	T.Expect(atKey == "1", ("the game's follow was cut (style %s) by a turn key"):format(tostring(atKey)))
 end })
--- (Cut in mid swing by a fight: the rest comes with the next walk.)
+-- (A fight begun in mid swing: with Always it goes on. A row that leaves fights out cuts it: the rest comes with the next walk.)
 local function StopAndGo(W)
 	W.Run(1)
 	W.Move(false) W.Run(1) W.Move(true)
 end
-FollowMove("a fight stops it", { works = true, run = 12, during = function(W)
+FollowMove("a fight does not stop it", { works = true, run = 6, during = function(W)
+	W.Run(0.2)
+	W.Fight(true)
+	W.Run(0.4)
+	local styleDuring = W.cvars.cameraSmoothStyle
+	W.Run(1)
+	return styleDuring
+end, after = function(T, atFight)
+	T.Expect(atFight == "1", ("the game's follow was let go (style %s) in a fight"):format(tostring(atFight)))
+end })
+FollowMove("a fight stops it where the row leaves fights out", { works = true, run = 12, during = function(W, _, T)
+	T.ns.db.frameRules = T.ns.db.frameRules or {}
+	T.ns.db.frameRules["camera:followanywhere"], T.ns.db.calmTime = "not combat", 0
+	if T.ns.BumpSettings then T.ns.BumpSettings() end
 	W.Run(0.2)
 	W.Fight(true)
 	W.Run(0.4)
@@ -1475,10 +1490,10 @@ FollowMove("stopped halfway, then on", { works = true, during = function(W)
 	W.Run(0.25)
 	StopAndGo(W)
 end })
-FollowMove("a fight in between: yours is back in it", { works = true, during = function(W, _, T)
+FollowMove("a fight in between: ready in it too", { works = true, during = function(W, _, T)
 	W.Move(false) W.Run(1)
 	W.Fight(true) W.Run(1)
-	T.Expect(W.cvars.cameraSmoothStyle == "0", "style " .. W.cvars.cameraSmoothStyle .. " in a fight")
+	T.Expect(W.cvars.cameraSmoothStyle == "1", "style " .. W.cvars.cameraSmoothStyle .. " in a fight")
 	W.Fight(false) W.Run(1)
 	T.Expect(W.cvars.cameraSmoothStyle == "1", "not ready again after the fight")
 	W.Move(true)
@@ -1766,6 +1781,54 @@ FollowSeen("a fight while it glides that ends in mid walk", function(T, W)
 	T.Expect(T.Off() < 3, ("left %.0f deg off behind you"):format(T.Off()))
 	W.Move(false)
 end)
+-- In a fight (the user, 2026-12-24): as out of one, and never a stale angle played back after it.
+FollowSeen("a fight begins while it glides: not a hitch", function(T, W)
+	local seen = Watch(W)
+	T.Turn(90) W.Run(0.3) W.Fight(true) W.Run(3)
+	T.Expect(T.Off() < 0.1 and seen.jump < 20 and seen.flips == 0, ("%.1f deg off in the fight, a jump of %.0f, %d changes of direction"):format(T.Off(), seen.jump, seen.flips))
+	W.Fight(false) W.Run(4)
+end)
+for _, walking in ipairs({ false, true }) do
+	FollowSeen("a turn in a fight, " .. (walking and "walking" or "standing"), function(T, W)
+		W.Fight(true) if walking then W.Move(true) end W.Run(4)
+		local went = T.Turn(90)
+		W.Run(5)
+		T.Expect(went < 25 and T.Off() < 0.1, ("the view went %.0f of 90 deg along with the key and ends %.1f off"):format(went, T.Off()))
+		W.Fight(false) if walking then W.Move(false) end
+	end)
+end
+FollowSeen("a walk in a fight after a drag comes round", function(T, W)
+	W.Fight(true) W.Run(1) W.Press("left", 100) W.Run(0.8) W.Let("left") W.Run(1)
+	T.Expect(T.Off() > 70, "the drag did not turn the view: this scene proves nothing")
+	W.Move(true) W.Run(3)
+	T.Expect(T.Off() < 1, ("still %.0f deg off after 3 s of walking"):format(T.Off()))
+	W.Move(false) W.Fight(false)
+end)
+-- (You moved the view in the fight: its end moves nothing. Before, a flick under 0.25 s counted as a click, and the angle
+-- from before the fight was glided off a view that wasn't there any more.)
+for name, move in pairs({
+	drag = function(W) W.Press("left", 100) W.Run(0.6) W.Let("left") end,
+	flick = function(W) W.Press("left", 400) W.Run(0.2) W.Let("left") end,
+	["right flick"] = function(W) W.Press("right", 400) W.Run(0.2) W.Let("right") end,
+	["both buttons"] = function(W) W.Press("left", 100) W.Run(0.1) W.Press("right", 100) W.Run(0.1) W.Let("right")
+		W.cam.yourYawRate = 100 W.Run(0.6) W.Let("left") end,
+}) do
+	FollowSeen("the view moved in a fight (" .. name .. ") stays as it ends", function(T, W)
+		T.Turn(90) W.Run(0.1) W.Fight(true) W.Run(3)
+		move(W) W.Run(1)
+		local at = T.Off()
+		T.Expect(at > 50, "the view was not moved: this scene proves nothing")
+		W.Fight(false) W.Run(8)
+		T.Expect(math.abs(T.Off() - at) < 0.5, ("the fight's end moved the view %.0f deg"):format(math.abs(T.Off() - at)))
+	end)
+end
+FollowSeen("steering with the mouse while it glides", function(T, W)
+	T.Turn(90) W.Run(0.1)
+	W.Press("right", 0) T.cam.yaw = 0 -- (mouselook turns you to where the camera looks: behind you at once)
+	for _ = 1, 9 do T.me.facing = T.me.facing + 3 W.Tick() end
+	W.Let("right") W.Run(5)
+	T.Expect(T.Off() < 1, ("the old turn was glided off a view behind you: %.0f deg off"):format(T.Off()))
+end)
 local function Held(T)
 	local went = T.Turn(90)
 	T.Expect(went < 25,("the view went %.0f of the 90 deg along with the key"):format(went))
@@ -1796,7 +1859,7 @@ for seed = 1, 12 do
 			if apart > worst then worst, worstAt = apart, ("%.2f after %s"):format(W.now - 1000, did[#did] or "nothing") end
 			local v = math.abs(W.picture - lastPicture) / W.TICK
 			lastPicture = W.picture
-			if not T.me.combat then fastest = math.max(fastest, v) end -- (in a fight the view turns with you)
+			fastest = math.max(fastest, v) -- (in a fight too: it runs there)
 		end
 		for _ = 1, 25 do
 			local n = Rand(drags and 9 or 8)

@@ -25,7 +25,7 @@ filmed run (retail, mounted, a mouse button down). What the follower does with e
 | Fastest in a 180, key down / up | 37 / 120 deg/s | 73 / 130 |
 
 A press on the world under 0.25 s is a click and keeps the count; longer is a drag (a guess until the confirm run). In a fight
-it stays out, as before. Cost: nothing at rest; 0.014 ms a frame while turning or gliding (offline) plus one FlipCameraYaw, 0.021 ms.
+it runs too, since 2026-12-24 (the Show in row decides). Cost: nothing at rest; 0.014 ms a frame while turning or gliding (offline) plus one FlipCameraYaw, 0.021 ms.
 
 The filmed run (qed1d) settled the way:
 `FlipCameraYaw(-what you turned)` each frame holds the picture still, 0.0 degrees in 3 taps and a held turn. It also showed our
