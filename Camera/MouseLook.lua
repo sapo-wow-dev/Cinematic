@@ -367,7 +367,15 @@ end
 -- "think apple"). Made once, with the page; nothing runs while it's shut.
 local TAB_W, ROW_H, STAGE_H = 560, 34, 140
 function ns.BuildShoulderMouseLookTab(host, kit)
-	local C = ns.LOOK_C
+	-- (Load Style off: neither its colors nor its rounded box is there. The same colors, a flat box, as Follow Turns' tab.)
+	local C = ns.LOOK_C or { GROUND = { 0.07, 0.07, 0.08 }, RAISED = { 0.11, 0.11, 0.12 },
+		EDGE = { 0.24, 0.24, 0.26, 0.8 }, DIM = { 0.5, 0.5, 0.52 } }
+	local function RoundBox(frame, fill, edge, corner)
+		if ns.RoundBox then return ns.RoundBox(frame, fill, edge, corner) end
+		local flat = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+		flat:SetAllPoints()
+		flat:SetColorTexture(fill[1], fill[2], fill[3], 1)
+	end
 	local top = CreateFrame("Frame", nil, host)
 	top:SetSize(1, 1)
 	top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -10)
@@ -375,7 +383,7 @@ function ns.BuildShoulderMouseLookTab(host, kit)
 	local stage = CreateFrame("Frame", nil, host)
 	stage:SetSize(TAB_W, STAGE_H)
 	stage:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
-	ns.RoundBox(stage, C.GROUND, C.EDGE, 8)
+	RoundBox(stage, C.GROUND, C.EDGE, 8)
 	-- (The pointer is the game's own picture of it; the mark, the real one.)
 	local pointer = stage:CreateTexture(nil, "ARTWORK")
 	pointer:SetSize(28, 28)
@@ -409,7 +417,7 @@ function ns.BuildShoulderMouseLookTab(host, kit)
 		choices[#choices + 1] = { value = key, text = KINDS[key][2] }
 	end
 	local pick = ns.Segments(host, { noSettingId = true, get = function() return picked end,
-		set = function(value) picked = value Paint() end }, choices, 96)
+		set = function(value) picked = value Paint() end }, choices, 120)
 	pick:SetPoint("BOTTOM", stage, "BOTTOM", 0, 8)
 	pick:SetFrameLevel(stage:GetFrameLevel() + 2)
 
@@ -422,7 +430,7 @@ function ns.BuildShoulderMouseLookTab(host, kit)
 		local box = CreateFrame("Frame", nil, host)
 		box:SetSize(TAB_W, rows * ROW_H)
 		box:SetPoint("TOPLEFT", head, "BOTTOMLEFT", -12, -5)
-		ns.RoundBox(box, C.RAISED, C.EDGE, 8)
+		RoundBox(box, C.RAISED, C.EDGE, 8)
 		for i = 2, rows do
 			local line = box:CreateTexture(nil, "ARTWORK")
 			line:SetColorTexture(C.EDGE[1], C.EDGE[2], C.EDGE[3], 0.6)
