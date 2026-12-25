@@ -585,10 +585,15 @@ local function Edited()
 	return edited or (type(DB().plateTypes) == "table" and next(DB().plateTypes) ~= nil) or false
 end
 local function NameOf(theme) return theme.key == "game" and L["Default"] or theme.name end
+-- The look kept as Yours, or nil (a profile without one has an empty table: Profiles.lua's lists).
+local function YoursKept()
+	local kept = DB().plateThemeYours
+	return type(kept) == "table" and next(kept) ~= nil and kept or nil
+end
 local function ThemeList()
 	local list = {}
 	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do list[#list + 1] = { theme.key, NameOf(theme) } end
-	if Edited() or type(DB().plateThemeYours) == "table" then list[#list + 1] = { "yours", L["Yours"] } end
+	if Edited() or YoursKept() then list[#list + 1] = { "yours", L["Yours"] } end
 	return list
 end
 local function ThemeOn(key)
@@ -605,8 +610,8 @@ end
 local function ThemeWrites(key)
 	local db = DB()
 	if key == "yours" then
-		local kept, writes = db.plateThemeYours, {}
-		if Edited() or type(kept) ~= "table" then return nil end
+		local kept, writes = YoursKept(), {}
+		if Edited() or not kept then return nil end
 		for at, value in pairs(kept.values or {}) do
 			if value == NONE then value = nil end
 			writes[#writes + 1] = { at, value }

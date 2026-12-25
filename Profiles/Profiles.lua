@@ -70,6 +70,9 @@ local PROFILE_TABLES = {
 	-- camera's scenes, a page's tabs. Their ticks are the profile's: kept once
 	-- for all, one profile's was used up or brought back on another, 2026-12-12.)
 	"groupKept",
+	-- (A kind of nameplate's own values, and the look kept as Yours before a theme was picked: kept once for
+	-- all, one profile's sizes showed on another, and Yours put them there for good. 2026-12-25.)
+	"plateTypes", "plateThemeYours",
 }
 ns.PROFILE_TABLES = PROFILE_TABLES
 ns.IS_PROFILE_TABLE = {}
@@ -1541,7 +1544,8 @@ function AgainstDefaults(saved, base)
 	end
 	for _, k in ipairs(PROFILE_TABLES) do
 		local list = saved[k] or base[k]
-		if type(list) == "table" and next(list) ~= nil then shared[k] = CopyTable(list) end
+		-- (Not Yours: a way back to a look on this profile, not part of how it looks.)
+		if type(list) == "table" and next(list) ~= nil and k ~= "plateThemeYours" then shared[k] = CopyTable(list) end
 	end
 	EachRowSetting(saved, function(k, v) shared[k] = v end)
 	-- (Always said, so a code keeps each box as its maker had it.)
@@ -1635,6 +1639,20 @@ function ns.ProfileTableShaped(key, value)
 		-- (Each switch: a list of what was on.)
 		for _, kept in pairs(value) do
 			if type(kept) ~= "table" then return false end
+		end
+	elseif key == "plateThemeYours" then
+		return false -- (never shared: AgainstDefaults)
+	elseif key == "plateTypes" then
+		-- (Each kind: settings' keys to values, of the same kind as All plates' take. PlateTypes.lua.)
+		for _, own in pairs(value) do
+			if type(own) ~= "table" then return false end
+			for at, v in pairs(own) do
+				if type(at) ~= "string" or type(v) == "table" then return false end
+				local all = ns.DEFAULTS[at] ~= nil and at or "othersMark" .. at
+				if (ns.DEFAULTS[all] ~= nil or ns.MarkRowDefault(all) ~= nil) and not ns.KnownProfileSetting(all, v) then
+					return false
+				end
+			end
 		end
 	elseif key == "combatTextSpells" then
 		-- (Each: a spell's name to { school, kind, icon, ticks }.)
