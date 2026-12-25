@@ -9275,6 +9275,39 @@ STEPS[#STEPS + 1] = function()
 	db.teleportColorsV1 = true
 end
 
+-- Names start on the Game theme since 2026-12-25 (NameThemes.lua; before, "main": the main theme's own
+-- names). Whoever is here already keeps following it: "main" written where a saved copy left it out as the
+-- default: the live settings (they hold it already), saved profiles, reset points, backups, a deleted
+-- profile's too, and older shared codes (Profiles/Share.lua). Their names look as they did.
+-- Cost: once ever, one key per saved copy.
+-- (db: the saved settings; Tools/offline/namethemepick.lua hands in pretend ones.)
+function ns.NameThemeMainForImport(settings)
+	if type(settings) == "table" and settings.nameTheme == nil then settings.nameTheme = "main" end
+end
+function ns.NameThemeKeepMain(db)
+	local Keep = ns.NameThemeMainForImport
+	Keep(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Keep(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.nameThemeKeepV1 then return end
+	if not ns.newInstall then ns.NameThemeKeepMain(ns.db) end
+	ns.db.nameThemeKeepV1 = true
+end
+
 -- The flight's progress line stays up the whole way to start with since 2026-12-25 (CardMoments.lua's
 -- cardDepartureLineEdges 0; before, 8: only its first and last 8 seconds). New installs and Resets only:
 -- 8 written where a saved copy left it out as the default: the live settings (they hold it already), saved

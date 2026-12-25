@@ -111,6 +111,18 @@ if plateIcon then
 			Check(Last("Nameplates") == page, "opened by name: " .. page .. " kept as its line shows ("
 				.. tostring(Last("Nameplates")) .. ")")
 			line:GetScript("OnHide")(line)
+			-- (Closed on this line, the window opening shows it, then the game picks it again: runs q506a, qffa1.)
+			Later()
+			line:GetScript("OnShow")(line) -- (left on Show)
+			Later()
+			ns.OpenOptions(page)
+			for _ = 1, 2 do
+				line:GetScript("OnHide")(line)
+				line:GetScript("OnShow")(line)
+			end
+			Check(Last("Nameplates") == page, "closed on its line, opened by name: " .. page .. " kept though the line shows twice ("
+				.. tostring(Last("Nameplates")) .. ")")
+			line:GetScript("OnHide")(line)
 			end
 		end
 		-- (and only that moment: the line shown again later opens Show)

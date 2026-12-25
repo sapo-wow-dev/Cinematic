@@ -288,9 +288,12 @@ Style\Studio\Frames\FloatingText.lua
 Style\Studio\Frames\RangeLooks.lua
 Style\Studio\Frames\Nameplates.lua
 Plates\PlateQuickPage.lua
+Style\RowKit.lua
 Plates\PlatePage.lua
 Plates\PlatePageMore.lua
 Style\Studio\Frames\Names.lua
+Plates\NameSample.lua
+Plates\NamePage.lua
 Style\Studio\Frames\Visions.lua
 Style\Studio\Frames\VisionsWorld.lua
 Style\Studio\Frames\Atmosphere.lua

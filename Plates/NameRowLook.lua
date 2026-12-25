@@ -182,7 +182,14 @@ local function Raw(row, setting)
 	local key = ns.NameLookKey(row, setting)
 	local value = ns.db and ns.db[key]
 	if value == nil then
-		if row == "all" then value = ns.DEFAULTS[key] else value = ROW_DEFAULTS[key] end
+		if row == "all" then return ns.DEFAULTS[key] end
+		value = ROW_DEFAULTS[key]
+		-- (Recent allies, no color picked: a theme that has one for them, NameThemes.lua's allies, before
+		-- their own light blue.)
+		if value ~= "inherit" and row == "RecentAllies" and (setting == "Friends" or setting == "Colour") then
+			local theme = ns.NameThemeNow and ns.NameThemeNow()
+			if theme and theme.allies then return "inherit" end
+		end
 	end
 	return value
 end
@@ -742,6 +749,12 @@ function ns.DressNameParts(owner, parts, text, width, height, S, Color, below)
 			if below.nameHidden then
 				return below.width, below.height, -(height / 2 + 1 + below.height / 2), below.height, true
 			end
+			-- (In front of the name, a service NPC's icon: as wide as the two with the gap, its middle left of
+			-- the name's.)
+			if below.side then
+				local more = below.width + below.side
+				return width + more, math.max(height, below.height), 0, height, false, -more / 2
+			end
 			return math.max(width, below.width), height + below.height + 1, -(below.height + 1) / 2, height, false
 		end
 		return width, height, 0, height, false
@@ -758,13 +771,13 @@ function ns.DressNameParts(owner, parts, text, width, height, S, Color, below)
 	if glow ~= "none" then
 		local r, g, b = Color("Glow")
 		local size = tonumber(S("GlowSize")) or 1
-		local w, h, y, pad, lineOnly = Box(S("GlowAround"))
+		local w, h, y, pad, lineOnly, x = Box(S("GlowAround"))
 		local pieces = { parts.glow }
 		if strength > 1 then pieces[2] = parts.glow2 end
 		for i, piece in ipairs(pieces) do
 			piece:SetVertexColor(r, g, b, i == 1 and math.min(1, strength) or strength - 1)
 			piece:ClearAllPoints()
-			piece:SetPoint("CENTER", text, "CENTER", 0, y)
+			piece:SetPoint("CENTER", text, "CENTER", x or 0, y)
 			piece:SetSize(w + pad * 3 * size, (h + pad * 2) * size)
 			piece.followsLine = lineOnly
 		end
@@ -772,10 +785,10 @@ function ns.DressNameParts(owner, parts, text, width, height, S, Color, below)
 	parts.back:SetShown(back ~= "none")
 	if back ~= "none" then
 		local r, g, b = Color("Back")
-		local w, h, y, _, lineOnly = Box(S("BackAround"))
+		local w, h, y, _, lineOnly, x = Box(S("BackAround"))
 		parts.back:SetColorTexture(r, g, b, tonumber(S("BackAlpha")) or 0.6)
 		parts.back:ClearAllPoints()
-		parts.back:SetPoint("CENTER", text, "CENTER", 0, y)
+		parts.back:SetPoint("CENTER", text, "CENTER", x or 0, y)
 		parts.back:SetSize(w + 14, h + 6)
 		parts.back.followsLine = lineOnly
 	end

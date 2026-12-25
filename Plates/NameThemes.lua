@@ -3,14 +3,24 @@
 -- NameRowLook.lua). One per main theme, made from its own data
 -- (StyleThemes.lua), and a few that stand alone; the Name Style page's old
 -- presets are among them (Bold, Subtle; Like the game's names is The
--- game's). db.nameTheme picks one; "main" (to start) the main theme's own.
+-- game's). db.nameTheme picks one; "main" the main theme's own.
 -- Kept out of the main theme's own settings (a main theme never writes it:
 -- a name theme picked by hand stays), only in its Undo.
+-- Two are offered since 2026-12-25 (the user: "really just want game and
+-- cinematic"): Game, which new players start on, and Cinematic. The rest are
+-- still drawn for whoever has one, their "Yours" card on the page.
 
 local _, ns = ...
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
-ns.DEFAULTS.nameTheme = "main"
+-- ("main" till 2026-12-25: those from before keep it, Migrations.lua's ns.NameThemeKeepMain.)
+ns.DEFAULTS.nameTheme = "game"
+-- (The dropped theme you had, once you pick another: its card stays. "none".)
+ns.DEFAULTS.nameThemeKept = "none"
+-- (Service NPCs' Show as it was before Cinematic turned their names on. "none".)
+ns.DEFAULTS.nameServiceShowKept = "none"
+-- (Text picked for NPC titles while the theme gives icons.)
+ns.DEFAULTS.nameServiceTextOwn = false
 
 -- (A color the way to another: the game's reaction colors pulled toward a
 -- theme's own, so they keep their meaning in its palette.)
@@ -64,8 +74,19 @@ local OWN = {
 			BackAlpha = 0.55 } },
 	{ key = "lantern", name = "Lantern", tip = "A warm, lantern-like glow behind each name.",
 		look = { Glow = "soft", GlowR = 1, GlowG = 0.72, GlowB = 0.3 } },
-	{ key = "game", name = "The game's", tip = "Names as the game draws them over heads.", look = {} },
+	{ key = "game", name = "Game", look = {} },
+	-- (Calm colors, one for every friend, and service NPCs' icons in front of their names. icons, iconPx:
+	-- ns.NameServiceIcons below. allies: recent allies take its friends' color, not their own light blue
+	-- (NameRowLook.lua's Raw). Enemies "custom": enemy players in its Hostile color (PlateParts' PaintName);
+	-- only a theme gives it.)
+	{ key = "cinematic", name = "Cinematic", icons = "front", iconPx = 26, allies = true,
+		look = { Outline = 1, Friends = "custom", FriendsR = 0.788, FriendsG = 0.839, FriendsB = 1, Enemies = "custom",
+			Hostile = "custom", HostileR = 1, HostileG = 0.42, HostileB = 0.369,
+			Neutral = "custom", NeutralR = 1, NeutralG = 0.851, NeutralB = 0.467,
+			Friendly = "custom", FriendlyR = 0.945, FriendlyG = 0.918, FriendlyB = 0.851,
+			Line2Px = 15, Line2Color = "custom", Line2ColorR = 0.769, Line2ColorG = 0.769, Line2ColorB = 0.769 } },
 }
+local OFFERED = { "game", "cinematic" }
 
 -- The list (made once the main themes are known): { key, name, tip, look =
 -- { setting = value } as NameRowLook's settings, family }.
@@ -83,7 +104,16 @@ local function List()
 	for _, theme in ipairs(list) do byKey[theme.key] = theme end
 	return list
 end
-function ns.NameThemeList() return List() end
+function ns.NameThemeAll() return List() end -- (the dropped ones too)
+local offered
+function ns.NameThemeList()
+	if not offered then
+		List()
+		offered = {}
+		for i, key in ipairs(OFFERED) do offered[i] = byKey[key] end
+	end
+	return offered
+end
 function ns.NameThemeByKey(key)
 	List()
 	return byKey[key]
@@ -102,7 +132,59 @@ end
 -- The name theme in use (nil: none) and its look ({ setting = value }).
 function ns.NameThemeNow()
 	local db = ns.db
-	return ThemeOf(db and db.nameTheme or "main")
+	return ThemeOf(db and db.nameTheme or ns.DEFAULTS.nameTheme)
+end
+-- Service NPCs' titles as icons: whether, and in front of the name ("front") rather than under it. By the
+-- Show as setting, or the theme's while you haven't picked Text; nil with Name Style off. All who ask go
+-- through this (PlateGuild.lua, the page). A few table reads, nothing made.
+function ns.NameServiceIcons()
+	if not ns.NameStyleOn() then return nil end
+	local db, theme = ns.db, ns.NameThemeNow()
+	local gives = theme and theme.icons
+	if not (db.nameServiceIcons or gives and not db.nameServiceTextOwn) then return nil end
+	return true, gives == "front", gives and theme.iconPx or nil
+end
+
+-- The card for a player on a theme no longer offered, or following a main theme that styles names: its key
+-- and the theme, nil for the rest.
+local function Dropped(key)
+	if key == "none" or key == "game" or key == "cinematic" then return nil end
+	local theme = ThemeOf(key)
+	return theme and theme.key ~= "game" and key or nil, theme
+end
+function ns.NameThemeYours()
+	local db = ns.db
+	local key, theme = Dropped(db.nameTheme or ns.DEFAULTS.nameTheme)
+	if key then return key, theme end
+	return Dropped(db.nameThemeKept or "none")
+end
+-- The card picked: "game", "cinematic" or "yours".
+function ns.NameThemePicked()
+	local db = ns.db
+	if db.nameTheme == "cinematic" then return "cinematic" end
+	return Dropped(db.nameTheme or ns.DEFAULTS.nameTheme) and "yours" or "game"
+end
+-- What picking a card writes ({ key, value }...; nil: it's picked already), one Undo for all of it. Cinematic
+-- turns service NPCs' names on where only their titles showed (an icon alone has no name beside it); another
+-- card puts that back, unless Show was changed by hand since (Options.lua clears nameServiceShowKept).
+function ns.NameThemeWrites(card)
+	if card == ns.NameThemePicked() then return nil end
+	local db, key = ns.db, card
+	local yours = ns.NameThemeYours()
+	if card == "yours" then key = yours end
+	if not key then return nil end
+	local writes = { { "nameTheme", key } }
+	if card ~= "yours" and yours and db.nameThemeKept ~= yours then writes[#writes + 1] = { "nameThemeKept", yours } end
+	if card == "cinematic" then
+		if db.nameServiceShow == "title" then
+			writes[#writes + 1] = { "nameServiceShow", "name" }
+			writes[#writes + 1] = { "nameServiceShowKept", "title" }
+		end
+	elseif (db.nameServiceShowKept or "none") ~= "none" then
+		if db.nameServiceShow == "name" then writes[#writes + 1] = { "nameServiceShow", db.nameServiceShowKept } end
+		writes[#writes + 1] = { "nameServiceShowKept", "none" }
+	end
+	return writes
 end
 function ns.NameThemeLook(key)
 	local theme

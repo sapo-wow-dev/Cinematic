@@ -54,9 +54,19 @@ local function KindsFresh()
 		wipe(titleIcons)
 	end
 end
+-- Titles as icons: whether, in front of the name rather than under it, and the size the name theme gives
+-- them (NameThemes.lua; nil with Style left out: words). Every reader here asks this.
+local function Icons()
+	if ns.NameServiceIcons then return ns.NameServiceIcons() end
+end
 local function IconSize()
 	local scale = tonumber(NameStyled("nameServiceIconScale")) or 1
-	return math.max(4, math.floor(SERVICE_ICON_SIZE * scale + 0.5))
+	local _, front, themePx = Icons()
+	-- (In front of the name: as big as service NPCs' names are set, one size for all of them still.)
+	if front and ns.NameLookValue then
+		scale = scale * (tonumber((ns.NameLookValue("ServiceNPCs", "SizePx"))) or ns.NAME_PX_BASE) / ns.NAME_PX_BASE
+	end
+	return math.max(4, math.floor((themePx or SERVICE_ICON_SIZE) * scale + 0.5))
 end
 
 local function Known(value)
@@ -268,14 +278,15 @@ local function LineText(plate, unit)
 	local title = PlateTitle(plate, unit)
 	-- (Service NPCs' Icons ticked: its kind's icon in its place; a title of
 	-- no kind with one, none: just the name.)
-	if title and NameStyled("nameServiceIcons") then -- (Audit 2026-11-25)
+	local icons, front = Icons() -- (Audit 2026-11-25)
+	if title and icons then
 		local icon = ServiceIcon(title)
 		if not icon then
 			return nil, false
 		end
 		-- (One size for all, IconSize: not by the name's font, which
 		-- differs plate to plate, or can't be read and left the icon small.)
-		return icon, false, true
+		return icon, false, true, front
 	end
 	-- (Service NPCs' Brackets unticked: Baker, not <Baker>. With its When the
 	-- name shows too ticked, kept while the name's text is up over it.)
@@ -340,7 +351,7 @@ function ns.DescribePlateTitle(plate, unit)
 		end
 	end
 	return ("title=%s kinds=%s icon=%s %s"):format(title, table.concat(kinds, ","),
-		tostring(NameStyled("nameServiceIcons") and ServiceIcon(title) or "-"), quest)
+		tostring(Icons() and ServiceIcon(title) or "-"), quest)
 end
 
 -- From the Kinds menu (and a new language): every plate's match worked out again.
@@ -493,21 +504,27 @@ local function ProfessionIcon(lower)
 end
 
 -- The icon for a title, as text for a font string ("|T...|t"), or nil.
+-- (In front of the name, the name theme's: every kind's, ticked or not, and another class's trainer's: it's
+-- how that theme writes a title, not which NPCs the Show tab keeps.)
 local titleIconsSize -- (the size titleIcons' text was made at: the Icon size slider moved, made again)
+local titleIconsFront -- (and whether they were every kind's)
 function ServiceIcon(title)
 	KindsFresh() -- (Audit 2026-11-25)
-	if titleIconsSize ~= IconSize() then
+	local size = IconSize()
+	local _, front = Icons()
+	front = front or false
+	if titleIconsSize ~= size or titleIconsFront ~= front then
 		wipe(titleIcons)
-		titleIconsSize = IconSize()
+		titleIconsSize, titleIconsFront = size, front
 	end
 	local icon = titleIcons[title]
 	if icon == nil then
 		icon = false
 		local fits = ns.TitleKinds(title)
-		local otherClass = ns.db.nameServiceClassOnly and OtherClassTitle(title)
+		local otherClass = not front and ns.db.nameServiceClassOnly and OtherClassTitle(title)
 		for _, entry in ipairs(SERVICE_ICONS) do
 			local key = entry[1]
-			if fits[key] and KindOn("nameService" .. key) and not (key == "Trainer" and otherClass) then -- (Audit 2026-11-25)
+			if fits[key] and (front or KindOn("nameService" .. key)) and not (key == "Trainer" and otherClass) then -- (Audit 2026-11-25)
 				icon = key == "Profession" and ProfessionIcon(title:lower()) or false
 				if not icon then
 					local file = FirstFile(entry[2])
@@ -520,6 +537,20 @@ function ServiceIcon(title)
 	end
 	return icon or nil
 end
+
+-- A kind's icon as names have it now (Name Style's page: its samples), size units high: text, and whether it's
+-- in front of the name. nil: none (Text picked, a kind with none, or unticked where only ticked ones have theirs).
+-- (any: whatever's picked, for tests: whether the kind has one.)
+function ns.ServiceKindIcon(kind, size, any)
+	local on, front = Icons()
+	if any then on, front = true, true end
+	if not on or not (front or KindOn("nameService" .. kind)) then return nil end
+	for _, entry in ipairs(SERVICE_ICONS) do
+		local file = entry[1] == kind and FirstFile(entry[2])
+		if file then return ("|T%s:%d:%d|t"):format(file, size, size), front end
+	end
+end
+ns.ServiceIconPx = IconSize
 
 -- The Quest givers kind: whether a plate's NPC has a quest for you, to pick up
 -- or hand in. Asked again every QUEST_EVERY seconds (taking or handing in a
@@ -589,7 +620,7 @@ function ns.PlateServiceMatch(plate, unit)
 	end
 	if match then
 		-- (Icons ticked: a title without one, Other's, shows the name instead.)
-		if NameStyled("nameServiceIcons") then -- (Audit 2026-11-25)
+		if Icons() then -- (Audit 2026-11-25)
 			return true, not (title and ServiceIcon(title))
 		end
 		return true, false
@@ -676,6 +707,7 @@ local function Hide(plate)
 	end
 end
 
+local FRONT_GAP = 5 -- (between a service NPC's icon and its name, the name theme's icons in front)
 -- The second line under a plate's name while it shows, { width, height }
 -- as drawn (scaled), for the name's glow and band (PlateParts' DressName);
 -- nil while none. Its width where the game hides it (secret): 90.
@@ -689,9 +721,12 @@ function ns.PlateLine2Box(unitFrame)
 	height = tonumber(height) or 10
 	local okScale, scale = pcall(line.GetScale, line)
 	if not (okScale and type(scale) == "number" and Known(scale)) then scale = 1 end
+	-- (An icon: as tall as it's drawn, not as its letters would be. side: in front of the name, FRONT_GAP from
+	-- it, where the glow and band go round the two side by side.)
+	if line.iconFront ~= nil then height = line.iconPx or height end
 	-- (Its name hidden, a title shown alone: the glow and band round the line
 	-- alone, What shows. As the line's own nameShown.)
-	return { width = width * scale, height = height * scale, nameHidden = (textShares[plate] or 1) < 0.5 }
+	return { side = line.iconFront and FRONT_GAP * scale or nil, width = width * scale, height = height * scale, nameHidden = (textShares[plate] or 1) < 0.5 }
 end
 
 -- The plate's second line (title or guild) while it shows, for the dev
@@ -789,7 +824,7 @@ local function Refresh(plate)
 			line:Show()
 		end
 	end
-	local text, guild, isIcon = LineText(plate, unit)
+	local text, guild, isIcon, front = LineText(plate, unit)
 	if guild then
 		share = share * (ns.plateGuildLevel or 0)
 	end
@@ -809,8 +844,21 @@ local function Refresh(plate)
 	-- Always under the name, even while the name's text is faded out (Titles
 	-- only): it stays put as the name comes up (your target), rather than
 	-- moving up into the name's place and back down a line.
+	-- (An icon in front of the name hangs off the name's left, the name where it always is. Alone, its name
+	-- faded out, it's where a title would be: as the name comes up it goes out there and comes in at the
+	-- name's side, never sliding between. Held to the name's edge: its width is never asked.)
 	line:ClearAllPoints()
-	line:SetPoint("TOP", name, "BOTTOM", 0, -1)
+	line.iconFront = nil
+	if front then
+		local nameShown = textShares[plate] or 1
+		line.iconFront, line.iconPx = nameShown >= 0.5, IconSize()
+		share = share * math.abs(nameShown * 2 - 1)
+	end
+	if line.iconFront then
+		line:SetPoint("RIGHT", name, "LEFT", -FRONT_GAP, 0)
+	else
+		line:SetPoint("TOP", name, "BOTTOM", 0, -1)
+	end
 	-- (Its font object, not its file: a file has one alphabet, and a guild in
 	-- another, Cyrillic say, would show as boxes. The name's is a family.)
 	local object = name.GetFontObject and name:GetFontObject()
@@ -863,7 +911,7 @@ local function Refresh(plate)
 	-- (Keyed by what changes its box: its words, size and row.)
 	-- (And whether its name shows: your target's comes in over its title.)
 	Redress(plate, line, tostring(row) .. "|" .. lineSize .. "|" .. (Known(text) and text or "?") .. "|"
-		.. tostring((textShares[plate] or 1) < 0.5))
+		.. tostring((textShares[plate] or 1) < 0.5) .. (front and "|front" or ""))
 end
 
 -- From PlateParts, each time it lays out a plate: how far its name shows

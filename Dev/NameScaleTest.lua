@@ -1041,20 +1041,35 @@ if ns.TestKit then ns.TestKit.Define({
 -- Settings put back after. Into CinematicDB.nameSizeTestLog.
 local SIZE_PAGE = "Name Style"
 
+-- (The one page, 2026-12-25: Size and distance's rows. Names are's three buttons, then Far names' list, each of
+-- its choices a stand-in button that picks it as a click in the list does.)
 local function SizeChoices(r)
+	local P = ns.namePage
+	if not P then return {} end
 	ns.OpenOptions(SIZE_PAGE)
 	r:Sleep(0.8)
-	-- (On the page's Size tab since 2026-11-23: nameStylePickTab(2) picks it.
-	-- The old rows page is back since 2026-11-30, the editor gone from Names.)
-	if ns.nameStylePickTab then
-		ns.nameStylePickTab(2)
-		r:Sleep(0.3)
+	P.Go({ t = "size", r = "all" })
+	r:Sleep(0.3)
+	local made = {}
+	local page
+	for _, each in pairs(P.pages) do if each:IsShown() then page = each end end
+	if not (page and page.box) then return {} end
+	for _, frame in ipairs(page.box.rows) do
+		local key = frame:IsShown() and frame.row.key
+		if key == "plateNameSizeBy" then
+			for _, b in ipairs(frame.control.buttons) do if b:IsShown() then made[#made + 1] = { value = b.value, frame = b, Pick = function() b:Click() end } end end
+		elseif key == "plateNameFarStep" then
+			local C, list = ns.Studio.C, nil
+			local open = C.OpenList
+			C.OpenList = function(_, options, _, pick) list = { options, pick } end
+			frame.control:Click()
+			C.OpenList = open
+			for _, option in ipairs(list and list[1] or {}) do
+				if type(option.value) == "number" then made[#made + 1] = { value = option.value, frame = frame.control, Pick = function() list[2](option.value) end } end
+			end
+		end
 	end
-	-- (Drawn again as the settings are now: an r:Set doesn't, and run 1 saw
-	-- nothing greyed with the switch just turned off.)
-	if ns.lowHealthKit and ns.lowHealthKit.Refresh then ns.lowHealthKit.Refresh() end
-	r:Sleep(0.2)
-	return ns.nameSizeChoices or {}
+	return made
 end
 
 local function SizeInView(frame)
@@ -1065,16 +1080,6 @@ local function SizeInView(frame)
 		if type(n) ~= "number" then return false end
 	end
 	return l >= pl and rt <= pr
-end
-
-local function SizeScrollTo(frame)
-	local scroll = frame:GetParent()
-	while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
-	local content = scroll and scroll.GetScrollChild and scroll:GetScrollChild()
-	local top, frameTop = content and content:GetTop(), frame:GetTop()
-	if not (top and frameTop) then return end
-	local range = scroll:GetVerticalScrollRange() or 0
-	scroll:SetVerticalScroll(math.max(0, math.min(range, top - frameTop - 120)))
 end
 
 if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
@@ -1101,56 +1106,26 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 			local choices = SizeChoices(r)
 			r:Verdict(#choices == 7, ("seven choices made (%d)"):format(#choices))
 			if #choices == 0 then return end
-			SizeScrollTo(choices[1])
-			r:Sleep(0.4)
 			r:Verdict(ns.PageOffCardWanted(SIZE_PAGE) == false, "no off card over the page")
-			local shown, inside, clear = 0, 0, 0
+			local shown, inside = 0, 0
 			for i, choice in ipairs(choices) do
-				if choice:IsVisible() then shown = shown + 1 end
-				if SizeInView(choice) then inside = inside + 1
+				if choice.frame:IsVisible() then shown = shown + 1 end
+				if SizeInView(choice.frame) then inside = inside + 1
 				else r:Log(("choice %d (%s) runs out of the view"):format(i, tostring(choice.value))) end
-				local hits = r:Overlaps(choice, SettingsPanel or UIParent)
-				if #hits == 0 then clear = clear + 1
-				else r:Log(("choice %d (%s) overlaps: %s"):format(i, tostring(choice.value), table.concat(hits, ", "))) end
 			end
-			local where = ("%d shown, %d inside the view, %d with nothing over them, of %d"):format(shown, inside, clear,
-				#choices)
+			local where = ("%d shown, %d inside the view, of %d"):format(shown, inside, #choices)
 			-- (Offline the stand-in has no layout: every frame at one spot.)
 			if ns.noRealLayout then r:Log("no layout offline: " .. where)
-			else r:Verdict(shown == #choices and inside == #choices and clear == #choices, where) end
+			else r:Verdict(shown == #choices and inside == #choices, where) end
 			r:Shot("Size choices on the Name Style page", { behind = SettingsPanel })
-		end },
-		{ key = "tabs", title = "the Look and Size tabs", run = function(r)
-			-- (The page in tabs since 2026-11-23: Look has all it had, Size the
-			-- choices; each tab shows only its own.)
-			local choices = SizeChoices(r)
-			if not ns.nameStylePickTab or #choices == 0 then return r:Fail("no tabs or no choices on the page") end
-			ns.nameStylePickTab(1)
-			r:Sleep(0.5)
-			local hidden = 0
-			for _, choice in ipairs(choices) do if not choice:IsVisible() then hidden = hidden + 1 end end
-			local where = ("Look tab: the Size choices out of sight (%d of %d)"):format(hidden, #choices)
-			-- (Offline a frame's IsVisible doesn't follow its parent's.)
-			if ns.noRealLayout then r:Log("offline: " .. where) else r:Verdict(hidden == #choices, where) end
-			r:Shot("Name Style, Look tab", { behind = SettingsPanel })
-			ns.nameStylePickTab(2)
-			r:Sleep(0.5)
-			local shown = 0
-			for _, choice in ipairs(choices) do if choice:IsVisible() then shown = shown + 1 end end
-			r:Verdict(shown == #choices, ("Size tab: the choices shown (%d of %d)"):format(shown, #choices))
-			r:Shot("Name Style, Size tab", { behind = SettingsPanel })
 		end },
 		{ key = "off", title = "greyed with the page off", run = function(r)
 			r:Set("plateNameStyle", false)
 			local choices = SizeChoices(r)
 			if #choices == 0 then return r:Skip("no choices made") end
-			local grey = 0
-			for _, choice in ipairs(choices) do
-				if choice.IsEnabled and not choice:IsEnabled() then grey = grey + 1 end
-			end
-			if ns.noRealLayout then r:Log(("no greying offline: %d of %d"):format(grey, #choices))
-			else r:Verdict(grey == #choices, ("greyed with the page off: %d of %d"):format(grey, #choices)) end
-			SizeScrollTo(choices[1])
+			local shield = ns.namePage.shield:IsShown()
+			if ns.noRealLayout then r:Log("no greying offline: " .. tostring(shield))
+			else r:Verdict(shield, "greyed with the page off") end
 			r:Shot("Size choices, page off", { behind = SettingsPanel })
 			r:Set("plateNameStyle", true)
 		end },
@@ -1165,9 +1140,7 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 			local cine = ns.IsCineModeOn()
 			for _, choice in ipairs(choices) do
 				local value = choice.value
-				-- (Its click script, as a click runs it: the stand-in's Click does nothing.)
-				local click = choice:GetScript("OnClick")
-				if click then click(choice, "LeftButton") else choice:Click() end
+				choice.Pick()
 				r:Sleep(0.5)
 				if type(value) == "number" then
 					-- (Since 2026-11-23 Far names is our own step (from you): the

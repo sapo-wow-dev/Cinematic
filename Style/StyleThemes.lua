@@ -2000,22 +2000,36 @@ local function MakeCard(parent, theme, width, onPick, Tooltip)
 	end
 	-- What it gives plates and names: a name in its name theme (its font and
 	-- hostile color) over a little bar in its plate theme (texture and line).
-	local nameTheme = ns.NameThemeByKey and ns.NameThemeByKey(theme.names or theme.key)
-	local look = nameTheme and nameTheme.look or {}
+	-- (Only for a player whose names follow the main theme; for the rest a pick leaves names be, so the
+	-- sample is their own look: NameThemes.lua, 2026-12-25. Again as the card's marked: it can change.)
 	local sample = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	sample:SetPoint("CENTER", 0, 3)
-	local sampleFile, sampleSize = _G.GameFontNormalSmall:GetFont()
-	if ROMAN and look.Font and look.Font ~= "game" and ns.StyleFontFile(look.Font) then
-		sampleFile = ns.StyleFontFile(look.Font)
+	local function DressSample()
+		local look
+		if (ns.GetDB().nameTheme or ns.DEFAULTS.nameTheme) == "main" then
+			local nameTheme = ns.NameThemeByKey and ns.NameThemeByKey(theme.names or theme.key)
+			look = nameTheme and nameTheme.look or {}
+		else
+			look = { Font = ns.NameLookValue("all", "Font"), Size = (ns.NameLookValue("all", "Size")),
+				Hostile = ns.NameLookValue("all", "Hostile") }
+			look.HostileR, look.HostileG, look.HostileB = ns.NameLookColor("all", "Hostile")
+		end
+		local sampleFile, sampleSize = _G.GameFontNormalSmall:GetFont()
+		if ROMAN and look.Font and look.Font ~= "game" and ns.StyleFontFile(look.Font) then
+			sampleFile = ns.StyleFontFile(look.Font)
+		end
+		if sampleFile then
+			ns.SetTextFont(sample, sampleFile, (sampleSize or 10) * math.min(1.3, tonumber(look.Size) or 1), "", _G.GameFontNormalSmall)
+		end
+		if look.Hostile == "custom" then
+			sample:SetTextColor(look.HostileR, look.HostileG, look.HostileB)
+		elseif look.Colour == "one" then
+			sample:SetTextColor(look.ColourR or 1, look.ColourG or 1, look.ColourB or 1)
+		else
+			sample:SetTextColor(1, 0.25, 0.2)
+		end
 	end
-	if sampleFile then ns.SetTextFont(sample, sampleFile, (sampleSize or 10) * (tonumber(look.Size) or 1), "", _G.GameFontNormalSmall) end
-	if look.Hostile == "custom" then
-		sample:SetTextColor(look.HostileR, look.HostileG, look.HostileB)
-	elseif look.Colour == "one" then
-		sample:SetTextColor(look.ColourR or 1, look.ColourG or 1, look.ColourB or 1)
-	else
-		sample:SetTextColor(1, 0.25, 0.2)
-	end
+	DressSample()
 	sample:SetText(L["Gnoll Brute"])
 	sample.searchSkip = true
 	local plateTheme = ns.PlateThemeByKey and ns.PlateThemeByKey(theme.key == "game" and "game" or theme.plates)
@@ -2044,6 +2058,7 @@ local function MakeCard(parent, theme, width, onPick, Tooltip)
 	Tooltip(card, TipOf(theme))
 	card:SetScript("OnClick", function() onPick(theme.key) end)
 	function card:Mark(on)
+		DressSample()
 		if shape then
 			local edge = on and color or theme.line
 			ns.DressThemeSlice(self, panel[1], panel[2], panel[3], 1, edge[1], edge[2], edge[3], 1, shape)

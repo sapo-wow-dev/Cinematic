@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-25", page = "Name Style", title = "Name Style's new page",
+		text = "Names have a new Style page: click a name to change it, and pick Game or Cinematic." },
 	{ date = "2026-12-24", page = "Vitals Vision", title = "Vitals Vision's new look and page",
 		text = "The low health edges are redrawn, softer and stronger, with a new cat orange theme for Feral. " ..
 			"The page is now a live picture with a row each for the theme, health, mana and breath. Settings you changed are kept." },

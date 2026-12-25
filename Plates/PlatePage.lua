@@ -10,7 +10,7 @@ local _, ns = ...
 ns.Module("style", function()
 if not (ns.Studio and ns.Studio.C and ns.LOOK_C and ns.StyleFrame) then return end
 local L, Studio, C = ns.L, ns.Studio, ns.Studio.C
-local LOOK = ns.LOOK_C
+local LOOK, K = ns.LOOK_C, ns.RowKit
 local PAGE = "Nameplate Style"
 local WIDTH, STAGE, GAP, HEAD = 611, 140, 10, 36
 local PART_H, ROW_H = 34, 38
@@ -19,9 +19,7 @@ local PART_H, ROW_H = 34, 38
 -- the window's to tell apart.)
 local COL_W, TITLE_H = 299, 30
 local COL_X = WIDTH - COL_W
-local BOX_EDGE = { 0.34, 0.34, 0.36 }
 local NAME_FONT, VALUE_FONT, WORD_FONT = "GameFontHighlightLarge", "GameFontHighlightMedium", "GameFontHighlight"
-local BRIGHT = { 0.88, 0.88, 0.88 }
 
 -- The page's shared state and helpers (PlatePageMore.lua takes them from here).
 local P = { PAGE = PAGE, WIDTH = WIDTH, HEAD = HEAD, ROW_H = ROW_H, scope = "all",
@@ -547,298 +545,11 @@ local function PlacePage(part)
 end
 
 -- Drawing --------------------------------------------------------------------------------------------
-local PALETTE = { { 196, 31, 31 }, { 230, 126, 34 }, { 255, 180, 0 }, { 232, 212, 77 }, { 70, 176, 74 }, { 47, 179, 165 },
-	{ 59, 125, 216 }, { 142, 91, 208 }, { 210, 100, 168 }, { 154, 154, 162 }, { 255, 255, 255 } }
-for _, color in ipairs(PALETTE) do for i = 1, 3 do color[i] = color[i] / 255 end end
-P.PALETTE = PALETTE
-local DISC = (ns.HELP_DISC:gsub("HelpDisc$", "Themes\\Shapes\\SwitchKnob"))
-local function Dot(parent, size, layer)
-	local t = parent:CreateTexture(nil, layer or "ARTWORK")
-	t:SetTexture(DISC)
-	t:SetSize(size, size)
-	if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
-	if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
-	return t
-end
-P.Dot = Dot
-local function Text(parent, font, words, point, x, color)
-	local t = parent:CreateFontString(nil, "OVERLAY", font)
-	t:SetPoint(point, parent, point, x or 0, 0)
-	t:SetText(words or "")
-	t:SetWordWrap(false)
-	if color then t:SetTextColor(color[1], color[2], color[3]) end
-	return t
-end
-P.Text = Text
-local function Box(parent, y, h, x, w)
-	local box = CreateFrame("Frame", nil, parent)
-	box:SetPoint("TOPLEFT", parent, "TOPLEFT", x or 0, -y)
-	box:SetSize(w or WIDTH, h)
-	ns.RoundBox(box, LOOK.RAISED, BOX_EDGE, 8)
-	return box
-end
-P.Box = Box
--- A column in a box: a place only. (One box round both, the user 2026-12-25: the window's see-through, and the
--- world showed in the gaps between boxes as "weird squares".)
-local function Column(box, y, h, x, w)
-	local column = CreateFrame("Frame", nil, box)
-	column:SetPoint("TOPLEFT", box, "TOPLEFT", x, -y)
-	column:SetSize(w, h)
-	return column
-end
-P.Column = Column
--- A heading over a column.
-function P.Title(parent, x, words)
-	local t = parent:CreateFontString(nil, "OVERLAY", VALUE_FONT)
-	t:SetPoint("LEFT", parent, "TOPLEFT", x + 14, -(TITLE_H / 2 + 2))
-	t:SetText(words)
-	t:SetTextColor(1, 0.82, 0)
-	return t
-end
--- The shared switch, its off look brighter: on this page only.
-local function Switch(parent, onSet)
-	local b = C.Switch(parent, onSet)
-	local set = b.SetValue
-	function b:SetValue(value)
-		set(self, value)
-		if not value then
-			self.edge:SetVertexColor(0.56, 0.56, 0.58, 1)
-			self.knob:SetVertexColor(0.78, 0.78, 0.8, 1)
-		end
-	end
-	b:SetValue(b.value)
-	return b
-end
--- A row that opens something: name, a summary, maybe a switch, ">".
-local function Line(box, i, h, name, onOpen, onSwitch)
-	local row = CreateFrame("Button", nil, box)
-	row:SetPoint("TOPLEFT", 0, -(i - 1) * h)
-	row:SetSize(box:GetWidth(), h)
-	row.line = row:CreateTexture(nil, "ARTWORK")
-	row.line:SetPoint("TOPLEFT", 14, 0)
-	row.line:SetPoint("TOPRIGHT", -12, 0)
-	row.line:SetHeight(1)
-	row.line:SetColorTexture(1, 1, 1, 0.07)
-	row.line:SetShown(i > 1)
-	row.name = Text(row, NAME_FONT, name, "LEFT", 14)
-	row.arrow = Text(row, VALUE_FONT, ">", "RIGHT", -12, LOOK.SOFT)
-	row:SetScript("OnEnter", function(self)
-		self.name:SetTextColor(1, 0.82, 0)
-		if self.onHover then self.onHover(true) end
-	end)
-	row:SetScript("OnLeave", function(self)
-		self.name:SetTextColor(1, 1, 1)
-		if self.onHover then self.onHover(false) end
-	end)
-	row:SetScript("OnClick", onOpen)
-	if onSwitch then
-		row.switch = Switch(row, onSwitch)
-		row.switch:SetPoint("RIGHT", -30, 0)
-		row.switch:HookScript("OnEnter", function() if row.onHover then row.onHover(true) end end)
-		row.switch:HookScript("OnLeave", function() if row.onHover then row.onHover(false) end end)
-	end
-	row.sum = Text(row, VALUE_FONT, "", "RIGHT", onSwitch and -74 or -30, BRIGHT)
-	-- (dots: after its words, up to two colors.)
-	row.dots = {}
-	function row:SetSummary(words, colors)
-		local x = onSwitch and -74 or -30
-		for n = 2, 1, -1 do
-			local color = colors and colors[n]
-			local dot = self.dots[n]
-			if color and not dot then
-				dot = Dot(self, 12)
-				self.dots[n] = dot
-			end
-			if dot then dot:SetShown(color and true or false) end
-			if color then
-				dot:SetVertexColor(color[1], color[2], color[3])
-				dot:ClearAllPoints()
-				dot:SetPoint("RIGHT", x, 0)
-				x = x - 16
-			end
-		end
-		self.sum:ClearAllPoints()
-		x = x - (x ~= (onSwitch and -74 or -30) and 2 or 0)
-		self.sum:SetPoint("RIGHT", x, 0)
-		-- (Too long beside its name, as some languages': smaller letters, then cut with "...".)
-		local room = math.max(1, self:GetWidth() + x - 14 - self.name:GetStringWidth() - 8)
-		local function Letters(font)
-			self.sum:SetFontObject(font)
-			self.sum:SetTextColor(BRIGHT[1], BRIGHT[2], BRIGHT[3])
-			self.sumFont = font
-		end
-		if self.sumFont then Letters(VALUE_FONT) self.sum:SetWidth(0) self.sumFont = nil end
-		self.sum:SetText(words or "")
-		if self.sum:GetStringWidth() > room then
-			Letters(WORD_FONT)
-			if self.sum:GetStringWidth() > room then self.sum:SetWidth(room) end
-		end
-	end
-	return row
-end
-P.Line = Line
--- The bar over an opened page: "<" and its name (Back), then a picker and a switch at the right.
-local function Head(frame, onBack)
-	local head = CreateFrame("Frame", nil, frame)
-	head:SetPoint("TOPLEFT")
-	head:SetSize(WIDTH, HEAD - 2)
-	local back = CreateFrame("Button", nil, head)
-	back:SetPoint("LEFT")
-	back:SetHeight(HEAD - 2)
-	head.arrow = Text(back, "GameFontNormalLarge", "<", "LEFT", 4)
-	head.title = Text(back, "GameFontHighlightHuge", "", "LEFT", 20)
-	back:SetScript("OnClick", onBack)
-	back:SetScript("OnEnter", function() head.title:SetTextColor(1, 0.82, 0) end)
-	back:SetScript("OnLeave", function() head.title:SetTextColor(1, 1, 1) end)
-	head.back = back
-	head.switch = Switch(head, function(on) if head.onSwitch then head.onSwitch(on) end end)
-	head.switch:SetPoint("RIGHT", -14, 0)
-	head.note = Text(head, WORD_FONT, "", "RIGHT", -54, BRIGHT)
-	function head:Set(title, on, note)
-		self.title:SetText(title)
-		back:SetWidth(24 + self.title:GetStringWidth())
-		self.switch:SetShown(on ~= nil)
-		if on ~= nil then self.switch:SetValue(on) end
-		self.note:SetText(note or "")
-	end
-	return head
-end
-P.Head = Head
--- A quiet list: the value's name and a small arrow, no box.
-local function Picker(parent, onOpen, font)
-	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(80, 22)
-	b.words = Text(b, font or VALUE_FONT, "", "RIGHT", -16, LOOK.SOFT)
-	b.arrow = C.DownArrow(b)
-	b.arrow:SetPoint("RIGHT", 0, -1)
-	b:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-	b:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-	b:SetScript("OnClick", onOpen)
-	function b:SetWords(words)
-		self.words:SetText(words)
-		self:SetWidth(math.max(40, math.min(330, self.words:GetStringWidth() + 20)))
-	end
-	return b
-end
-P.Picker = Picker
-
--- One segment bar: a dark well, the picked one raised.
-local WELL, PICKED = { 0.06, 0.06, 0.07 }, { 0.23, 0.23, 0.25 }
-local CLEAR = { 0, 0, 0, 0 }
-local function Segments(parent, onPick)
-	local bar = CreateFrame("Frame", nil, parent)
-	bar:SetHeight(26)
-	ns.RoundBox(bar, WELL, WELL, 7)
-	bar.buttons = {}
-	function bar:SetOptions(options, value)
-		local x = 2
-		for i, option in ipairs(options) do
-			local b = self.buttons[i]
-			if not b then
-				b = CreateFrame("Button", nil, self)
-				b:SetHeight(22)
-				b.words = Text(b, WORD_FONT, "", "CENTER", 0)
-				b:SetScript("OnEnter", function(btn) if not btn.on then btn.words:SetTextColor(1, 0.82, 0) end end)
-				b:SetScript("OnLeave", function(btn) btn:Paint() end)
-				b:SetScript("OnClick", function(btn) onPick(btn.value) end)
-				function b.Paint(btn)
-					local tone = btn.on and 1 or 0.7
-					btn.words:SetTextColor(tone, tone, tone)
-					ns.RoundBox(btn, btn.on and PICKED or CLEAR, btn.on and PICKED or CLEAR, 6)
-				end
-				self.buttons[i] = b
-			end
-			b.value = option[1]
-			b.on = Same(option[1], value) and value ~= nil
-			b.words:SetText(option[2])
-			b:SetWidth(b.words:GetStringWidth() + 24)
-			b:ClearAllPoints()
-			b:SetPoint("LEFT", x, 0)
-			x = x + b:GetWidth() + 2
-			b:Paint()
-			b:Show()
-		end
-		for i = #options + 1, #self.buttons do self.buttons[i]:Hide() end
-		self:SetWidth(x)
-	end
-	return bar
-end
-
--- The color dots: the leads (none, the game's, class), the palette, then one more for any other color.
-local function Swatches(parent, onPick)
-	local bar = CreateFrame("Frame", nil, parent)
-	bar:SetHeight(24)
-	bar.dots = {}
-	local function One(i)
-		local b = bar.dots[i]
-		if b then return b end
-		b = CreateFrame("Button", nil, bar)
-		b:SetSize(24, 24)
-		b.ring = Dot(b, 22, "BACKGROUND")
-		b.ring:SetPoint("CENTER")
-		b.hole = Dot(b, 19, "BORDER")
-		b.hole:SetPoint("CENTER")
-		b.hole:SetVertexColor(LOOK.RAISED[1], LOOK.RAISED[2], LOOK.RAISED[3])
-		b.color = Dot(b, 15)
-		b.color:SetPoint("CENTER")
-		b.word = Text(b, WORD_FONT, "", "CENTER", 0, LOOK.SOFT)
-		b:SetScript("OnEnter", function(self)
-			if not self.on then self.ring:SetVertexColor(0.5, 0.5, 0.52) self.ring:Show() self.hole:Show() end
-			if self.tip then
-				GameTooltip:SetOwner(self, "ANCHOR_TOP")
-				GameTooltip:SetText(self.tip)
-				GameTooltip:Show()
-			end
-		end)
-		b:SetScript("OnLeave", function(self) self:Paint() GameTooltip:Hide() end)
-		b:SetScript("OnClick", function(self)
-			if not self.more then return onPick(self.value) end
-			local now = self.value or { 1, 1, 1 }
-			ns.OpenColorPicker(now[1], now[2], now[3], function(r, g, b1) onPick({ r, g, b1 }) end)
-		end)
-		function b:Paint()
-			self.ring:SetVertexColor(1, 0.82, 0)
-			self.ring:SetShown(self.on)
-			self.hole:SetShown(self.on)
-		end
-		bar.dots[i] = b
-		return b
-	end
-	function bar:SetValue(row, value)
-		local n, found = 0, false
-		local function Put(v, color, tip, word, more)
-			n = n + 1
-			local b = One(n)
-			b.value, b.tip, b.more = v, tip, more
-			b.on = false
-			if more then
-				b.on = value ~= nil and not found
-			elseif type(v) == "table" then
-				b.on = type(value) == "table" and math.abs(v[1] - value[1]) + math.abs(v[2] - value[2]) + math.abs(v[3] - value[3]) < 0.02
-			else
-				b.on = v == value
-			end
-			found = found or b.on
-			b.color:SetShown(color ~= nil)
-			if color then b.color:SetVertexColor(color[1], color[2], color[3]) end
-			b.word:SetText(word or "")
-			b:SetPoint("LEFT", (n - 1) * 25, 0)
-			b:Paint()
-		end
-		for _, lead in ipairs(row.lead or {}) do
-			if lead == "none" then
-				Put("none", nil, L["None"], "–")
-			else
-				Put(lead, row.leadColor and row.leadColor(lead), lead == "class" and L["Class"] or L["Default"])
-			end
-		end
-		for _, color in ipairs(PALETTE) do Put(color, color) end
-		local other = type(value) == "table" and not found and value or nil
-		Put(other, other, L["Another color"], not other and "+" or nil, true)
-		self:SetWidth(n * 25)
-	end
-	return bar
-end
+-- (Its pieces, Style/RowKit.lua's since 2026-12-25: Names > Style is made of the same.)
+P.PALETTE, P.Dot, P.Text, P.Box, P.Column, P.Title, P.Line, P.Head, P.Picker = K.PALETTE, K.Dot, K.Text, K.Box, K.Column, K.Title,
+	K.Line, K.Head, K.Picker
+local Text, Box, Column, Switch, Line, Head, Picker = K.Text, K.Box, K.Column, K.Switch, K.Line, K.Head, K.Picker
+local WELL = { 0.06, 0.06, 0.07 }
 
 -- A page's rows: made once, each knowing how to show its setting and which plates it's for.
 local function RowScope(row) return row.all and "all" or P.scope end
@@ -898,9 +609,6 @@ local function Words(row, value)
 	end
 	return type(value) == "table" and "" or tostring(value)
 end
-local function Pick(row, value)
-	Write(L[row.l] .. " > " .. Words(row, value), RowWrites(row, RowScope(row), value))
-end
 -- (A slider dragged: the plate on the stage follows, nothing else, and the setting's put back before the
 -- change is made as one step.)
 local held
@@ -922,73 +630,8 @@ local function Slid(row, value)
 	P.DrawStage()
 end
 
+-- (Its two rows of its own; the rest are the shared ones.)
 local MakeControl = {}
-function MakeControl.slide(frame, row)
-	local s = C.Slider(frame, 300, { min = row.min, max = row.max, step = row.step, scale = row.scale, unit = row.unit },
-		function(value) Pick(row, row.step and math.floor(value / row.step + 0.5) * row.step or value) end,
-		function(value) Slid(row, value) end)
-	s.edit:SetFontObject(WORD_FONT)
-	return s, function(value, scope) s:SetValue(value, At(scope, row.id).default) end
-end
-function MakeControl.seg(frame, row)
-	local bar = Segments(frame, function(value)
-		if row.onPick and row.onPick(value) then return end
-		Pick(row, value)
-	end)
-	return bar, function(value)
-		local options = row.options()
-		-- (A value the row doesn't offer, set elsewhere: shown as its own, picked.)
-		if row.lone and value == row.lone then options[#options + 1] = { row.lone, L[row.loneName] } end
-		bar:SetOptions(options, value)
-	end
-end
-function MakeControl.sw(frame, row)
-	local s = Switch(frame, function(on)
-		if on then Pick(row, row.yes) else Pick(row, row.no) end
-	end)
-	return s, function(value) s:SetValue(value == row.yes and value ~= nil) end
-end
-function MakeControl.sel(frame, row)
-	local picker
-	local function List()
-		local list = {}
-		if row.first then
-			local value, text = row.first()
-			list[1] = { value = value, text = text }
-		end
-		for _, option in ipairs(row.options()) do
-			local value = option.value
-			if value == nil then value = option[1] end
-			list[#list + 1] = { value = value, text = option.text or option[2], texture = option.texture, atlas = option.atlas,
-				font = option.font, color = option.color, tint = option.tint }
-		end
-		return list
-	end
-	local function Value()
-		return RowNow(row, RowScope(row))
-	end
-	picker = Picker(frame, function(self)
-		C.OpenList(self, List(), Value(), function(value)
-			local words
-			for _, option in ipairs(List()) do if option.value == value then words = option.text end end
-			Write(L[row.l] .. " > " .. (words or ""), RowWrites(row, RowScope(row), value))
-		end)
-	end)
-	return picker, function()
-		local now, words = Value(), nil
-		for _, option in ipairs(List()) do if Same(option.value, now) then words = option.text end end
-		picker:SetWords(words or tostring(now or L["Default"]))
-	end
-end
-function MakeControl.col(frame, row)
-	local bar = Swatches(frame, function(value) Pick(row, value) end)
-	return bar, function(value) bar:SetValue(row, value) end
-end
-function MakeControl.nav(frame, row)
-	local arrow = Text(frame, VALUE_FONT, ">", "RIGHT", -12, LOOK.SOFT)
-	local sum = Text(frame, VALUE_FONT, "", "RIGHT", -30, BRIGHT)
-	return arrow, function() sum:SetText(row.sum and row.sum() or "") end
-end
 -- Position: its two numbers, and ">" to what it hangs on.
 function MakeControl.place(frame, row)
 	local host = CreateFrame("Frame", nil, frame)
@@ -1020,7 +663,8 @@ function MakeControl.place(frame, row)
 		boxes[axis] = edit
 	end
 	Text(host, VALUE_FONT, ">", "RIGHT", 2, LOOK.SOFT)
-	return host, function(_, scope)
+	return host, function()
+		local scope = RowScope(row)
 		for axis, edit in pairs(boxes) do
 			if not edit:HasFocus() then
 				edit:SetText(tostring(math.floor((Now(scope, "layout:" .. row.part .. "." .. axis) or 0) + 0.5)))
@@ -1067,79 +711,25 @@ function MakeControl.prop(frame, row)
 	end
 end
 
--- A page of rows. rows: the list; onOpen(row): a nav row or Position clicked; hover(row, on).
-function P.RowBox(parent, y, rows, onOpen, hover)
-	local box = Box(parent, y, ROW_H)
-	local made = {}
-	for i, row in ipairs(rows) do
-		local clicks = row.t == "nav" or row.t == "place"
-		local frame = CreateFrame(clicks and "Button" or "Frame", nil, box)
-		frame:SetSize(WIDTH, ROW_H)
-		frame.line = frame:CreateTexture(nil, "ARTWORK")
-		frame.line:SetPoint("TOPLEFT", 14, 0)
-		frame.line:SetPoint("TOPRIGHT", -12, 0)
-		frame.line:SetHeight(1)
-		frame.line:SetColorTexture(1, 1, 1, 0.07)
-		frame.name = Text(frame, NAME_FONT, L[row.l], "LEFT", 14)
-		frame.row = row
-		local control, Show = MakeControl[row.t](frame, row)
-		if row.t ~= "nav" then control:SetPoint("RIGHT", -12, 0) end
-		frame.control, frame.Show1 = control, Show
-		-- (Only this kind's: a gold dot, clicked it follows All plates again.)
-		local own = CreateFrame("Button", nil, frame)
-		own:SetSize(14, 20)
-		own:SetPoint("LEFT", 0, 0)
-		Dot(own, 7):SetPoint("CENTER")
-		select(1, own:GetRegions()):SetVertexColor(1, 0.82, 0)
-		own:SetScript("OnClick", function() Follow(row, RowScope(row)) end)
-		C.Tip(own, L["Only this kind's. Click for All plates'."])
-		own:Hide()
-		frame.own = own
-		if clicks then
-			frame:SetScript("OnClick", function() onOpen(row) end)
-			frame:SetScript("OnEnter", function(self) self.name:SetTextColor(1, 0.82, 0) end)
-			frame:SetScript("OnLeave", function(self) self.name:SetTextColor(1, 1, 1) end)
-		elseif hover then
-			frame:SetScript("OnEnter", function() hover(row) end)
-			if frame.SetMouseClickEnabled then frame:SetMouseClickEnabled(false) end
-		end
-		made[i] = frame
-	end
-	box.rows = made
-	function box:Refresh(dim)
-		local n = 0
-		for _, frame in ipairs(made) do
-			local row = frame.row
-			local show = (not row.has or row.has()) and not (row.all and P.scope ~= "all" and not P.allOnly)
-				and not (row.raw and row.prop.shown and not row.prop.shown(DB(), P.scope))
-			if show and row.raw and row.prop.test and not row.prop.test(DB(), P.scope) then show = false end
-			frame:SetShown(show)
-			if show then
-				n = n + 1
-				frame:ClearAllPoints()
-				frame:SetPoint("TOPLEFT", 0, -(n - 1) * ROW_H)
-				frame.line:SetShown(n > 1)
-				local scope = RowScope(row)
-				local value
-				if not row.raw and row.t ~= "nav" and row.t ~= "place" then value = RowNow(row, scope) end
-				frame.Show1(value, scope)
-				frame.own:SetShown(not row.raw and RowOwn(row, scope))
-				local off = dim or Blocked(row.id and SwitchOf(row.id) or row.quick and "plateLayout")
-				frame:SetAlpha(off and 0.4 or 1)
-				if not frame.shield then
-					frame.shield = CreateFrame("Button", nil, frame) -- (grey: its control can't be clicked)
-					frame.shield:SetAllPoints()
-					frame.shield:SetFrameLevel(frame:GetFrameLevel() + 30)
-				end
-				frame.shield:SetShown(off and true or false)
-			end
-		end
-		self:SetHeight(math.max(1, n) * ROW_H)
-		self:SetShown(n > 0)
-		return n
-	end
-	return box
+-- A page of rows (K.Rows): what each is set to, how it's written, whose it is.
+local api = { ownTip = L["Only this kind's. Click for All plates'."], controls = MakeControl, clicks = { place = true } }
+function api.Now(row)
+	if row.raw or row.t == "nav" or row.t == "place" then return nil end
+	return RowNow(row, RowScope(row))
 end
+function api.Default(row) return At(RowScope(row), row.id).default end
+function api.Pick(row, value, words)
+	Write(L[row.l] .. " > " .. (words or Words(row, value)), RowWrites(row, RowScope(row), value))
+end
+api.Slid = Slid
+function api.Has(row)
+	return (not row.has or row.has()) and not (row.all and P.scope ~= "all" and not P.allOnly)
+		and not (row.raw and (row.prop.shown and not row.prop.shown(DB(), P.scope) or row.prop.test and not row.prop.test(DB(), P.scope)))
+end
+function api.Off(row) return Blocked(row.id and SwitchOf(row.id) or row.quick and "plateLayout") end
+function api.Own(row) return not row.raw and RowOwn(row, RowScope(row)) end
+function api.Follow(row) Follow(row, RowScope(row)) end
+P.RowBox = K.Rows(api)
 
 -- The stage -------------------------------------------------------------------------------------------
 local SAMPLE_OF = { all = 1, hostile = 1, neutral = 2, friendly = 3, player = 4 }

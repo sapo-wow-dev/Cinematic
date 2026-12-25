@@ -715,6 +715,9 @@ local function PaintName(text, unit, own, row)
 		text:SetTextColor(colour[1], colour[2], colour[3])
 	elseif not Ask(UnitIsPlayer, unit) and PaintReaction(text, unit, row) then
 		return
+	elseif not own and NameStyle(row, "Enemies") == "custom" and Ask(UnitIsPlayer, unit) then
+		-- (An enemy player on a name theme that colors them: its Hostile color. NameThemes.lua.)
+		text:SetTextColor(ns.NameLookColor(row, "Hostile"))
 	elseif UnitSelectionColor then
 		pcall(function() text:SetTextColor(UnitSelectionColor(unit)) end)
 	else

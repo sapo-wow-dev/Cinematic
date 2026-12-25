@@ -110,6 +110,24 @@ function Steps.Cine(r, want, opts)
 	return true
 end
 
+-- Service NPCs' names of ours up, with nothing holding them back; CineMode on after it (Steps.Cine(r, false) at the
+-- step's end). False: it ended the step. redraw: called once the settings are set.
+-- (Three runs of namestylepage, 2026-12-25, waited for names that couldn't come: q506a had CineMode off, so the
+-- game's full plates stood there; qf1ef, on retail, had the game's NPC Names at None with Respect Blizzard's box on.
+-- What the game's option was is logged, never changed.)
+function Steps.ServiceNames(r, redraw)
+	for _, key in ipairs({ "nameAlwaysServiceNPCs", "nameAlwaysAllNames", "namesAlone" }) do r:Set(key, true) end
+	for _, key in ipairs({ "plateAlwaysServiceNPCs", "plateAlwaysFriendlyNPCs", "followFriendlyNPCs" }) do r:Set(key, false) end
+	for _, kind in ipairs(ns.SERVICE_KINDS) do r:Set("nameService" .. kind.key, true) end
+	r:Log(("the game's NPC Names: choice %s (4 all, 5 none), Respect box %s, service names held back %s"):format(
+		tostring((ns.follow.NPCChoice())), tostring(ns.db.followFriendlyNPCNames), tostring(ns.follow.HoldsName("ServiceNPCs"))))
+	r:Set("followFriendlyNPCNames", false)
+	ns.follow.Changed()
+	if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
+	if redraw then redraw() end
+	return Steps.Cine(r, true)
+end
+
 -- A before/after in ONE session: the same state, the same addons, one switch.
 -- (2026-12-23, the Dylan.diff runs: the scan fell "355 to 22 ms" across runs 8
 -- and 9, but run 8 had 14 addons loaded and run 9 two. A before/after across

@@ -167,19 +167,6 @@ local PAGES = {
 local LOOKS = {
 	{ id = "look-plate", name = "Nameplate Style: a row's Look panel", group = "Menu",
 		page = "Interface > Nameplates > Style > Default > Look", pageName = "Nameplate Style", look = " - " },
-	-- (Name Style's row panels, made on a click: click names the row's button,
-	-- tab the panel's tab to show. 2026-11-17.)
-	{ id = "look-names-name", name = "Name Style: Your target, Name tab", group = "Menu",
-		page = "Interface > Nameplate Names > Style > Your target", pageName = "Name Style", look = "Your target",
-		click = "Your target", tab = "Name", set = { nameLookTargetOutline = 2,
-			nameLookTargetOutlineColor = "custom", nameLookTargetShadow = true } },
-	{ id = "look-names-line2", name = "Name Style: Default, Second line tab", group = "Menu",
-		page = "Interface > Nameplate Names > Style > Default", pageName = "Name Style", look = "Default", click = "Default",
-		tab = "Second line", set = { plateNameLine2Match = false, plateNameLine2Outline = 1 } },
-	{ id = "look-names-behind", name = "Name Style: Default, Behind tab", group = "Menu",
-		page = "Interface > Nameplate Names > Style > Default", pageName = "Name Style", look = "Default", click = "Default",
-		tab = "Behind", set = { plateNameGlow = "soft", plateNameGlowAlpha = 1.2,
-			plateNameBack = "band", plateNameBackBorder = "line" } },
 }
 
 local holders = {}

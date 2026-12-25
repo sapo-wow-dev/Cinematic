@@ -139,39 +139,11 @@ Check("put back: Far names smaller on again, test flag cleared", far.active == t
 	tostring(far.active))
 Check("ruler stopped", ns.NameRulerYards() == nil)
 
--- /cine debug namesize (the Name Style page's Size choices), on the stand-in:
--- every step runs, each pick saved and Far names smaller following, put back.
--- (No layout or off card here: the page's place on screen is the game run's.)
-ns.PageOffCardWanted = function() return false end
+-- (/cine debug namesize's steps on the page: Tools/offline/namepage.lua's kit since 2026-12-25.)
 SettingsPanel = UIParent
 ns.noRealLayout = true
 C_NamePlate = { GetNamePlates = function() return {} end, GetNamePlateForUnit = function() return nil end }
 ns.db.plateNameFarStep, ns.db.plateNameSizeBy = nil, nil
--- (The page's body made on first open since 2026-12-03, lazyPages: the game's
--- OnShow makes it as the test opens it; the stand-in's Show runs no scripts.)
-ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Name Style"] } })
--- (The steps by key: selectedplate needs a real targeted enemy and stops the run here.)
-ns.HandleSlash("debug namesize page tabs off picks")
-Advance(30)
-local sizeLog = CinematicDB.nameSizeTestLog
-Check("namesize: seven choices made", Has(sizeLog, "PASS page: seven choices made (7)") ~= nil, Has(sizeLog, "choices made"))
--- (Since 2026-11-23 each pick is our own step; plates one size isn't held here:
--- no plate pass has CineMode's every plate on.)
-for _, word in ipairs({ "Far names 1: saved 1, our step 1", "Far names 0.9: saved 0.9, our step 0.9",
-	"Far names 0.8: saved 0.8, our step 0.8", "Far names 0.65: saved 0.65, our step 0.65", "Size by fixed saved",
-	"Size by zoom saved" }) do
-	Check("namesize picks: " .. word, Has(sizeLog, "PASS picks: " .. word) ~= nil, Has(sizeLog, word:match("^%S+ %S+ %S+")))
-end
-local sizeDone = Has(sizeLog, "DONE: ")
-Check("namesize DONE, 0 fail (tabs picked: Size shown)", sizeDone ~= nil and sizeDone:find(" 0 fail", 1, true) ~= nil
-	and Has(sizeLog, "PASS tabs: Size tab: the choices shown (7 of 7)") ~= nil, sizeDone)
-if not sizeDone then -- (what it got to instead)
-	for _, line in ipairs(sizeLog or {}) do
-		if line:find("verdict") or line:find("error") or line:find("step ") or line:find("clicked") then print("  log: " .. line) end
-	end
-end
-Check("namesize put back: Far names and Size by unset", ns.db.plateNameFarStep == nil and ns.db.plateNameSizeBy == nil,
-	tostring(ns.db.plateNameFarStep) .. " " .. tostring(ns.db.plateNameSizeBy))
 
 -- /cine debug zoomstep: you stand still 32 yards out, the test zooms (a pretend
 -- camera, 0 to 20). Since 2026-11-23 the game's camera step is never held, so

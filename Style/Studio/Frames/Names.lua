@@ -187,23 +187,16 @@ local function OutlineProps(prefix, test)
 	return outline, color, shadow, strength
 end
 
--- The name theme: a whole look in one pick, under every row (NameThemes.lua).
+-- The name theme: a whole look in one pick, under every row (NameThemes.lua): the two offered, and the one you
+-- had before them (2026-12-25; it followed the main theme, or was one of twenty).
 local function ThemeOptions()
-	local list = { { value = "main", text = L["Follow main theme"] } }
+	local list = {}
 	for _, theme in ipairs(ns.NameThemeList and ns.NameThemeList() or {}) do
-		local entry = { value = theme.key, text = L[theme.name], tip = theme.tip and L[theme.tip] or nil }
-		if theme.key == "game" then table.insert(list, 2, entry) else list[#list + 1] = entry end
+		list[#list + 1] = { value = theme.key, text = L[theme.name], tip = theme.tip and L[theme.tip] or nil }
 	end
+	local yours = ns.NameThemeYours and ns.NameThemeYours()
+	if yours then list[#list + 1] = { value = yours, text = L["Yours"] } end
 	return list
-end
-local function ThemeNote()
-	local db = ns.GetDB() or {}
-	local theme = ns.NameThemeNow and ns.NameThemeNow()
-	if (db.nameTheme or "main") == "main" then
-		return theme and L["Following the main theme: %s's names."]:format(L[theme.name])
-			or L["Following the main theme: the game's names."]
-	end
-	return L["%s, picked here, so it stays when the main theme changes."]:format(theme and L[theme.name] or "")
 end
 
 -- Color by: the colors each row's names can take (the Default row: no One color,
@@ -227,11 +220,13 @@ local PLATES = { false, L["The plate's"], L["The plate's own color, white or gra
 -- Drawn as a row updates: a page change, never per frame.
 local SAMPLE_OF = { Friends = { "player", 5, "MAGE" }, GroupMembers = { "player", 5, "PRIEST" }, RecentAllies = { "player", 5, "PALADIN" },
 	Enemies = { "player", 2, "ROGUE" }, Target = { "npc", 2 }, HostileNPCs = { "npc", 2 }, NeutralNPCs = { "npc", 4 },
-	all = { "npc", 4 } }
+	EnemyMinions = { "npc", 2 }, FriendlyMinions = { "pet", 5 }, GroupMinions = { "pet", 5 }, all = { "npc", 4 } }
+local NPC_SAMPLE = { "npc", 5 }
+ns.NAME_SAMPLE_OF = SAMPLE_OF
 local REACTION_RGB = { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 } }
 local function NameResolved(_, v)
 	local row = RowOf(v)
-	local sample = SAMPLE_OF[row] or { "npc", 5 }
+	local sample = SAMPLE_OF[row] or SAMPLE_OF[row:match("^(Target):")] or NPC_SAMPLE
 	local kind, reaction, class = sample[1], sample[2], sample[3]
 	local classColor = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
 	local mode = Value(v, "Colour")
@@ -250,7 +245,8 @@ local function NameResolved(_, v)
 		end
 		return 1, 1, 1
 	end
-	if mode and kind == "player" and reaction >= 5 then
+	-- (A friendly player's minion: its owner's color, PlateParts' TintUnit; class colors, the game's for it.)
+	if mode and (kind == "player" and reaction >= 5 or kind == "pet" and Value(v, "Friends") ~= "class") then
 		local friends = Value(v, "Friends")
 		if friends == "class" and classColor then return classColor.r, classColor.g, classColor.b end
 		if friends == "custom" then return ns.NameLookColor(row, "Friends") end
@@ -258,9 +254,16 @@ local function NameResolved(_, v)
 		if c then return c[1], c[2], c[3] end
 	end
 	if mode and kind == "player" and Value(v, "Enemies") == "class" and classColor then return classColor.r, classColor.g, classColor.b end
+	-- (A name theme's enemy players, in its Hostile color: PlateParts' PaintName.)
+	if mode and kind == "player" and Value(v, "Enemies") == "custom" then return ns.NameLookColor(row, "Hostile") end
 	if mode then return Reaction() end
 	if classColor then return classColor.r, classColor.g, classColor.b end
 	return 1, 1, 1
+end
+-- (The page's samples and dots: Plates/NameSample.lua, Plates/NamePage.lua. row "Target:HostileNPCs" too: your
+-- target over its own kind's row, as names over heads are.)
+function ns.NameColorNow(row)
+	return NameResolved(nil, row)
 end
 local function Line2Resolved(db, v)
 	local color = Value(v, "Line2Color")
@@ -322,28 +325,31 @@ local function CameraNote()
 end
 
 -- The NPC titles' own settings (every row that shows them): Show as and the brackets' two ticks as one pick.
+-- (On a name theme that gives icons, Text is a pick of its own: nameServiceTextOwn. NameThemes.lua.)
 local SERVICE_ICONS = Guarded({
-	get = function() return ns.GetDB().nameServiceIcons and true or false end,
-	set = function(value) ns.GetDB().nameServiceIcons = value end,
+	get = function() return ns.NameServiceIcons() and true or false end,
+	set = function(value)
+		local db, theme = ns.GetDB(), ns.NameThemeNow()
+		local gives = theme and theme.icons and true or false
+		if gives then
+			db.nameServiceTextOwn = not value
+			if value then return end
+		end
+		db.nameServiceIcons = value
+	end,
 	default = ns.DEFAULTS.nameServiceIcons and true or false,
 })
-local BRACKETS_DEFAULT = not ns.DEFAULTS.nameServiceBrackets and "never"
-	or (ns.DEFAULTS.nameServiceBracketsWithName and "always" or "alone")
+-- (As PlateGuild's LineText reads the two ticks: the first, always; the second alone, only under its NPC's name;
+-- neither, never. Until 2026-12-25 the default said Never while names in the world had their < >, run qffa1.)
+local function BracketsNow(db)
+	return db.nameServiceBrackets and "always" or db.nameServiceBracketsWithName and "name" or "never"
+end
+local BRACKETS_DEFAULT = BracketsNow(ns.DEFAULTS)
 local SERVICE_BRACKETS = Guarded({
-	get = function()
-		local db = ns.GetDB()
-		if not db.nameServiceBrackets then return "never" end
-		return db.nameServiceBracketsWithName and "always" or "alone"
-	end,
+	get = function() return BracketsNow(ns.GetDB()) end,
 	set = function(value)
 		local db = ns.GetDB()
-		if value == BRACKETS_DEFAULT then -- (both ticks as they start)
-			db.nameServiceBrackets, db.nameServiceBracketsWithName = ns.DEFAULTS.nameServiceBrackets,
-				ns.DEFAULTS.nameServiceBracketsWithName
-			return
-		end
-		db.nameServiceBrackets = value ~= "never"
-		db.nameServiceBracketsWithName = value == "always"
+		db.nameServiceBrackets, db.nameServiceBracketsWithName = value == "always", value ~= "never"
 	end,
 	default = BRACKETS_DEFAULT,
 })
@@ -405,6 +411,10 @@ local function GameClassShown(_, v)
 	return (class == "all" or class == "mixed" or class == "friends") and Value(v, "Colour") == "game"
 end
 
+-- (The page's own rows over the same settings: Plates/NamePage.lua.)
+ns.nameFields = { ICONS = SERVICE_ICONS, BRACKETS = SERVICE_BRACKETS, GAME_CLASS = GAME_CLASS, Inherited = Inherited,
+	FONTS = R.Font(nil, { first = USUAL }).options, LINE2_COPY = LINE2_COPY }
+
 ns.StyleFrame("names", {
 	label = L["Names"], band = "Interface", sub = "Nameplates", subRank = 2, page = "Name Style", switch = "plateNameStyle",
 	refresh = function()
@@ -416,8 +426,7 @@ ns.StyleFrame("names", {
 		if ns.RefreshAllPlates then ns.RefreshAllPlates() end
 		if ns.RefreshPlateGuilds then ns.RefreshPlateGuilds() end
 		if ns.plates and ns.plates.FarStepChanged then ns.plates.FarStepChanged() end
-	end,
-	preview = function(parent, width) return ns.MakeNameStylePreview and ns.MakeNameStylePreview(parent, width) end,
+	end, -- (its page draws again with the page's controls: Plates/NamePage.lua)
 	-- Where these names are now: the game's own names over heads can't be styled by addons.
 	status = function()
 		local cine = ns.lastCinematic and true or false
@@ -438,8 +447,7 @@ ns.StyleFrame("names", {
 		{ id = "text", label = L["Name"], region = function(p) local s = Spot(p) return s and s.text end, groups = {
 			Group("Look", "Name theme",
 				{ kind = "tiles", label = L["Name theme"], key = AllOnly("nameTheme"), options = ThemeOptions, few = 4,
-					shown = On(IsAll), tip = L["A whole look for every name in one pick."] },
-				R.Note(ThemeNote, { shown = On(IsAll) })),
+					shown = On(IsAll), tip = L["A whole look for every name in one pick."] }),
 			R.Group("Text",
 				N(R.Font(nil, { first = USUAL, tip = L["The names' font."] }), "Font"),
 				-- (Whole pixels, 2026-12-18, the user: "pixels only, forget %": Plates/NameRowLook.lua's SizePx.)
@@ -499,7 +507,7 @@ ns.StyleFrame("names", {
 					{ noReset = true, shown = On(Service) }),
 				R.Slider(ServiceKey("nameServiceIconScale"), L["Icon size"], 50, 200, 5, "%", { scale = 100,
 					tip = L["How big the title icons are."], shown = On(Service),
-					test = function(db) return db.nameServiceIcons end }),
+					test = function() return ns.NameServiceIcons() and true or false end }),
 				R.Choice(ServiceKey(SERVICE_BRACKETS), L["Brackets"], { { "never", L["Never"] },
 					{ "alone", L["Title alone"], L["Puts < > around a title shown without its NPC's name."] },
 					{ "always", L["Always"], L["Puts < > around every title, including under the name."] } },
@@ -751,9 +759,15 @@ TabSwitch("bubbles", { "bubble", "words", "tail" }, "tabOn:Bubble Style/page:1",
 ns.SetPageMaster({ "bubblesOutline" }, "tabOn:Bubble Style/page:1") -- (its two rows' field)
 TabSwitch("bubbles", { "behind" }, "tabOn:Bubble Style/page:2", "bubblesStyle", L["Behind Bubbles"],
 	L["Turns the look of speech from behind you on or off."], nil)
--- (Name Style's Size tab, WoW Forever: Size by and Far names were on it. Its Look
--- tab held no setting of its own: its rows' popups, never mapped.)
+-- (Name Style's two tabs' switches, WoW Forever: the tabs are gone since 2026-12-25, one page
+-- (Plates/NamePage.lua), but a player who turned one off still has it off: Size and distance's switch there.)
 if not ns.isRetail then
+	if ns.DEFAULTS["tabOn:Name Style/page:1"] == nil then ns.DEFAULTS["tabOn:Name Style/page:1"] = true end
+	ns.SetPageMaster({ "tabOn:Name Style/page:1" }, "plateNameStyle")
+	ns.SetPageMaster({ "nameServiceIconScale", "nameTheme", "plateNameCloseSize", "plateNameCloseY", "plateNameFadeTime",
+		"plateNameFarSize", "plateNameFarY", "plateNameFixedSize", "plateNameHideDelay", "plateNameShadowX", "plateNameShadowY",
+		"plateNameY" }, "tabOn:Name Style/page:1")
+	ns.SetPageMaster({ "plateNameMinPx", "plateNameMaxPx" }, "tabOn:Name Style/page:2")
 	TabSwitch("names", { "distance" }, "tabOn:Name Style/page:2", "plateNameStyle", L["Size"],
 		L["Turns Size by and Far names on or off."], { "plateNameSizeBy", "plateNameFarStep" }, On(IsAll))
 end

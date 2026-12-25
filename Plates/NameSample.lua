@@ -1,0 +1,197 @@
+-- Cinematic: a sample name of each kind, drawn as its settings say (Name Style's page, Plates/NamePage.lua; it was
+-- in Options.lua till 2026-12-25): its font, size, outline, shadow, opacity, color, glow, band, and the line under
+-- it: a guild, a title, or a service NPC's icon, under the name or in front of it.
+-- Cost: drawn as the page shows and on a change or a hover there, never per frame.
+local _, ns = ...
+ns.Module("style", function()
+local L = ns.L
+
+-- name, title (NPCs), player (a guild under it), icon (the kind of service NPC, PlateGuild.lua).
+local SAMPLES = {
+	all = { name = "Kodo Bull" },
+	Target = { name = "Gnoll Brute" },
+	GroupMembers = { name = "Elandra", player = true },
+	Friends = { name = "Thandril", player = true },
+	Enemies = { name = "Varek", player = true, foe = true },
+	ServiceNPCs = { name = "Innkeeper Allison", title = "Innkeeper", icon = "Inn" },
+	FriendlyNPCs = { name = "Stormwind Guard" },
+	NeutralNPCs = { name = "Kodo Bull" },
+	HostileNPCs = { name = "Gnoll Brute" },
+	FriendlyMinions = { name = "Wolf" },
+	GroupMinions = { name = "Felhunter" },
+	EnemyMinions = { name = "Water Elemental" },
+	RecentAllies = { name = "Aerin", player = true },
+}
+for kind, info in pairs({ Vendor = { "Thomas Miller", "Bread Merchant" }, Repair = { "Brother Kristoff", "Repair Vendor" },
+	Trainer = { "Wilken Gilmore", "Mage Trainer" }, Profession = { "Lee Brown", "Fisherman" },
+	Flight = { "Dungar Longdrink", "Gryphon Master" }, Inn = { "Innkeeper Allison", "Innkeeper" },
+	Bank = { "Olivia Burnside", "Banker" }, Stable = { "Jenova Stoneshield", "Stable Master" },
+	Other = { "Brog Hamfist", "General Supplies" }, Quest = { "Marshal Dughan" } }) do
+	SAMPLES["Service" .. kind] = { name = info[1], title = info[2], icon = kind }
+end
+local ROMAN = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""]
+local ICON_GAP = 5 -- (PlateGuild.lua's)
+
+-- The plates' own font, as the game sets it up (or the usual one).
+local function PlateFont()
+	local object = _G.SystemFont_NamePlate or _G.SystemFont_NamePlateFixed or _G.GameFontNormal
+	local file, size, flags = object:GetFont()
+	if not file then
+		object = _G.GameFontNormal
+		file, size, flags = object:GetFont()
+	end
+	return object, file, size, flags
+end
+local function FontFile(font, file)
+	if not ROMAN or font == "game" then return file end
+	if font == "usual" then return ns.db.styleGeneral and ns.StyleFontFile(ns.db.styleFont) or file end
+	return ns.StyleFontFile(font) or file
+end
+local function Shadow(text, on, alpha)
+	if on then
+		text:SetShadowOffset(ns.db.plateNameShadowX or 1, ns.db.plateNameShadowY or -1)
+		text:SetShadowColor(0, 0, 0, tonumber(alpha) or 1)
+	else
+		text:SetShadowOffset(0, 0)
+	end
+end
+
+function ns.MakeNameSample(parent)
+	local sample = { owner = parent }
+	sample.glow = parent:CreateTexture(nil, "ARTWORK", nil, 1)
+	sample.glow:SetTexture(ns.NAME_GLOW) -- (PlateParts.lua)
+	sample.glow:SetBlendMode("ADD")
+	sample.back = parent:CreateTexture(nil, "ARTWORK", nil, 2)
+	sample.text = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	sample.line = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	for _, text in ipairs({ sample.text, sample.line }) do
+		text:SetWordWrap(false)
+		text.searchSkip = true
+	end
+	return sample
+end
+
+-- Draws a sample of a row's name. opts (all may be left out): px (the size on screen in place of the row's), fit
+-- (everything times it), always (a line under it even where the kind has none, to see its look). Gives its
+-- width, its height, and how far left of the name's middle its own middle is (an icon in front).
+function ns.DrawNameSample(sample, row, opts)
+	local db, info = ns.db, SAMPLES[row] or SAMPLES.all
+	-- (Your target: over its own kind's row, as the plates have it.)
+	local look = row == "Target" and "Target:HostileNPCs" or row
+	local function S(setting) return (ns.NameLookValue(look, setting)) end
+	local function Color(setting) return ns.NameLookColor(look, setting) end
+	local text, line = sample.text, sample.line
+	local object, file, size, flags = PlateFont()
+	size = (tonumber(size) or 0) > 0 and size or 12
+	local styled = ns.NameStyleOn()
+	-- (Pixels on screen: what one unit of this frame is there.)
+	local screenH = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or 768
+	local perUnit = (sample.owner:GetEffectiveScale() or 1) * (tonumber(screenH) or 768) / 768
+	if perUnit <= 0 then perUnit = 1 end
+	local own = styled and tonumber((ns.NameLookValue(look, "SizePx"))) or ns.NAME_PX_BASE
+	local grow = opts.px and opts.px / own or 1
+	local unit = (opts.fit or 1) / perUnit -- (this frame's units for one pixel)
+	local namePx = own * grow
+	local outline = styled and tonumber(S("Outline")) or 0
+	local rim = outline > 0 and S("OutlineColor") == "custom"
+	local nameFile = styled and FontFile(S("Font"), file) or file
+	ns.SetPlateNameFont(text, object, nameFile, size, namePx * unit / size, ns.OutlinedFlags(flags, rim and 0 or outline))
+	Shadow(text, styled and S("Shadow"), S("ShadowAlpha"))
+	text:SetAlpha(styled and tonumber(S("Alpha")) or 1)
+	local r, g, b = 1, 1, 1
+	if styled then r, g, b = ns.NameColorNow(look) end
+	text:SetTextColor(r, g, b)
+	text:SetText(L[info.name])
+	if rim then ns.SetTextRim(text, outline, Color("OutlineColor")) else ns.SetTextRim(text, nil) end
+	local width, height = text:GetStringWidth() or 0, namePx * unit
+
+	-- The line: an icon, a title or a guild.
+	local iconPx = info.icon and ns.ServiceIconPx and ns.ServiceIconPx() * unit * grow
+	local icon, front
+	if info.title and iconPx then icon, front = ns.ServiceKindIcon(info.icon, math.max(1, math.floor(iconPx + 0.5))) end
+	local icons = info.title and ns.NameServiceIcons() -- (icons on, none for this kind: the name alone)
+	local under = not icons and (info.title and L[info.title] or info.player and not (info.foe and not opts.always) and L["Guild"]
+		or opts.always and L[info.foe and "Guild" or "Stable Master"]) or nil
+	local below
+	line:ClearAllPoints()
+	ns.SetTextRim(line, nil)
+	if icon then
+		ns.SetPlateNameFont(line, object, file, size, 1, flags)
+		line:SetShadowOffset(0, 0)
+		line:SetTextColor(1, 1, 1)
+		line:SetAlpha(1)
+		line:SetText(icon)
+		if front then line:SetPoint("RIGHT", text, "LEFT", -ICON_GAP * unit, 0) else line:SetPoint("TOP", text, "BOTTOM", 0, -1) end
+		below = { width = iconPx, height = iconPx, side = front and ICON_GAP * unit or nil }
+	elseif under then
+		line:SetPoint("TOP", text, "BOTTOM", 0, -1)
+		local lineLook = ns.NameLine2Look(S)
+		local lineFile, lineOutline, lineRim = nameFile, outline, rim
+		local shadow, shadowAlpha = S("Shadow"), S("ShadowAlpha")
+		if lineLook.own then
+			lineFile, lineOutline, lineRim = FontFile(lineLook.font, file), lineLook.outline, lineLook.rim
+			shadow, shadowAlpha = lineLook.shadow, lineLook.shadowAlpha
+		end
+		if not styled then lineOutline, lineRim, shadow = 0, false, false end
+		local linePx = (styled and tonumber((ns.NameLookValue(look, "Line2Px"))) or ns.NAME_PX_BASE) * grow
+		ns.SetPlateNameFont(line, object, lineFile, size, linePx * unit / size, ns.OutlinedFlags(flags, lineRim and 0 or lineOutline))
+		Shadow(line, shadow, shadowAlpha)
+		local color = styled and S("Line2Color") or "name"
+		if color == "grey" then
+			line:SetTextColor(0.72, 0.72, 0.72)
+		elseif color == "gold" then
+			line:SetTextColor(1, 0.82, 0)
+		elseif color == "custom" then
+			line:SetTextColor(Color("Line2Color"))
+		else
+			line:SetTextColor(r, g, b)
+		end
+		-- (Brackets as Service NPCs' Brackets pick, under a name; a guild's always.)
+		local brackets = not info.title or (db.nameServiceBrackets or db.nameServiceBracketsWithName)
+		line:SetText(brackets and ("<" .. under .. ">") or under)
+		line:SetAlpha(styled and lineLook.alpha or 1)
+		if lineRim then ns.SetTextRim(line, lineOutline, Color(lineLook.colorSetting)) end
+		below = { width = line:GetStringWidth() or 0, height = linePx * unit }
+	else
+		line:SetPoint("TOP", text, "BOTTOM", 0, -1)
+		line:SetText("")
+	end
+	if styled then
+		ns.DressNameParts(sample.owner, sample, text, width, height, S, Color, below)
+	else
+		for _, piece in ipairs({ sample.glow, sample.back, sample.glow2 or false }) do if piece then piece:Hide() end end
+		for _, edge in ipairs(sample.edges or {}) do edge:Hide() end
+	end
+	if not below then return width, height, 0 end
+	if below.side then return width + below.side + below.width, math.max(height, below.height), (below.side + below.width) / 2 end
+	return math.max(width, below.width), height + 1 + below.height, 0
+end
+
+-- fn with another name theme in the setting's place, put back after: a card's own look. Nothing else runs between.
+function ns.WithNameTheme(key, fn, ...)
+	local db = ns.db
+	local was = db.nameTheme
+	db.nameTheme = key or was
+	local ok, a, b, c = pcall(fn, ...)
+	db.nameTheme = was
+	if not ok then error(a, 0) end
+	return a, b, c
+end
+
+-- The size a name of px is drawn at (a whole pixel), by where the camera is and how far the unit: the plates' own
+-- working out (PlateParts' Solve), measured so that One size gives px. zoom 0 to 28; far: past 28 yards.
+local measure, what = {}, {}
+function ns.NameSizeAt(px, zoom, far)
+	local db = ns.db
+	if ns.isRetail or not ns.PlateNameSolve or db.plateNameSizeBy == "flat" then return px end
+	measure.rowMul, measure.scaleRatio, measure.px, measure.pxPer, measure.minPx, measure.maxPx = 1, 1, nil, nil, nil, nil
+	what.sizeBy, what.zoom, what.out = "fixed", nil, false
+	local usual = ns.PlateNameSolve(measure, true, nil, what)
+	what.sizeBy, what.zoom, what.out = nil, zoom, far and true or false
+	local size = ns.PlateNameSolve(measure, true, nil, what)
+	local at = px * size / (usual > 0 and usual or 1)
+	local least, most = tonumber((ns.NameLookValue("all", "MinPx"))) or 0, tonumber((ns.NameLookValue("all", "MaxPx"))) or 0
+	if most > 0 then at = math.min(at, most) end
+	return math.max(1, math.floor(math.max(at, least) + 0.5))
+end
+end) -- (ns.Module "style")

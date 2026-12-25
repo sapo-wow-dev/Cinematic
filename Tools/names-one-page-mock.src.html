@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Names, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Name Style page on one screen: names of each kind of unit on top, a Look list (theme, name, second line, shadow and glow, size and distance) and a list of kinds of names to change on their own. Every line opens its few settings in the same space, with a back button. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/* sizes and colors are the built Nameplate Style page's (PlatePage.lua, ns.LOOK_C) */
+:root{color-scheme:dark;--raised:#1c1c1f;--edge:#575759;--gold:#ffd100;--soft:#c7c7c7;--bright:#e0e0e0;--green:#3b9150}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c0d10;color:#eee;font:16px/1.45 MarcellusHere,Georgia,serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.page{max-width:945px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-bottom:14px}
+h1{font-weight:400;font-size:30px;line-height:1.1;margin:0;flex:1 1 240px}
+#again{border:1px solid var(--edge);border-radius:8px;padding:8px 14px;background:var(--raised)}
+#again:hover{background:#29292d}
+#tasks{display:flex;flex-wrap:wrap;gap:6px 22px;list-style:none;padding:0;margin:0;flex:1 1 100%;color:var(--soft)}
+#tasks li{display:flex;gap:8px;align-items:center}
+#tasks i{width:18px;height:18px;border-radius:50%;border:1px solid #77777d;flex:none;display:grid;place-items:center;font-style:normal;font-size:12px}
+#tasks .done i{background:var(--green);border-color:var(--green)}#tasks b{font-weight:400;color:#8fd39c}
+#fit{position:relative;overflow:hidden}
+
+/* the game's window */
+#win{width:913px;height:725px;position:relative;transform-origin:0 0;font-size:13px;line-height:1.25;border:3px solid #6b5227;border-radius:6px;background:linear-gradient(#17120d,#121113 30%,#131316);box-shadow:inset 0 0 0 1px #1d140a;user-select:none}
+.top{height:24px;text-align:center;color:var(--gold);line-height:24px;border-bottom:1px solid #4a381c}
+.gt{position:absolute;left:24px;top:39px;display:flex;gap:6px}
+.gt span{width:76px;height:27px;border:1px solid #57431f;border-bottom:0;border-radius:6px 6px 0 0;display:grid;place-items:center;font-size:12px;color:var(--gold)}
+.gt span+span{width:90px;color:#fff;background:#1a1613}
+.search{position:absolute;right:14px;top:36px;width:354px;height:19px;border:1px solid #6b5a38;border-radius:4px;font-size:11px;color:#777;padding:2px 20px}
+.body{position:absolute;left:10px;right:12px;top:66px;bottom:38px;border:1px solid #4a381c;border-radius:3px}
+.list{position:absolute;left:0;top:0;bottom:0;width:199px;border-right:1px solid #4a381c;padding:9px 0 0 36px;line-height:22px}
+.list .g{color:var(--gold)}.list .on{background:linear-gradient(90deg,transparent,#5c4a0c 60%,transparent)}
+.close{position:absolute;right:14px;bottom:9px;width:92px;height:20px;border:1px solid #6b5227;border-radius:3px;background:linear-gradient(#8e1010,#4e0505);color:var(--gold);text-align:center;line-height:18px}
+.pg{position:absolute;left:222px;top:0;width:611px}
+.crumb{height:50px;margin-left:8px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #55524c;color:var(--gold)}.crumb span{color:#fff}
+.tabs{height:39px;display:flex;align-items:flex-end;border-bottom:1px solid #6d6a62;font-size:12px;color:var(--gold);padding-left:7px}
+.tabs span{height:20px;padding:2px 7px;border:1px solid #34343a;border-bottom:0;margin-right:4px}
+.tabs span.on{height:25px;color:#fff;border:1px solid var(--gold);border-bottom:0;border-radius:6px 6px 0 0;padding:4px 9px;display:flex;gap:9px;position:relative;top:1px;background:#121114}
+.tabs em{margin-left:auto;font-style:normal;padding-bottom:4px;font-size:11.5px}
+
+.sw{width:32px;height:16px;border-radius:8px;background:#17171a;border:1.5px solid #8f8f94;position:relative;flex:none}
+.sw::after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;left:1px;top:1px;background:#c7c7cc}
+.sw.on{background:var(--green);border-color:#62b973}.sw.on::after{left:17px;background:#fff}
+
+/* the stage */
+#stage{height:140px;margin-top:17px;position:relative;border:1.5px solid #2b3134;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse 42% 60% at 50% 42%,#2c3b44,#1b2226 62%,#161a1d)}
+#names{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-evenly;transform-origin:50% 50%}
+#names>div{display:flex;justify-content:space-evenly;align-items:flex-start;white-space:nowrap}
+#names.one,#names.three{padding:0 16px}#names.three>div{align-items:flex-end}
+.u{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1;transition:opacity .12s}
+.u.dim{opacity:.28}
+.u button{position:relative;line-height:1;white-space:nowrap;z-index:2;border-radius:3px}
+.u button:hover,.u button.now{box-shadow:0 0 0 1.5px #ffffffb0}
+.u .gl{position:absolute;z-index:0;pointer-events:none;mix-blend-mode:screen;border-radius:50%}
+.u .bk{position:absolute;z-index:1;pointer-events:none}
+.u small{color:#8d9498;font-size:12px;margin-bottom:9px}
+.row{display:flex;align-items:center;gap:5px}
+.corner{position:absolute;top:8px;font-size:12px;color:var(--soft);z-index:5}
+#undo{left:14px}#undo:hover{color:var(--gold)}#shrunk{right:14px;color:var(--soft)}
+#stage.crowd #undo,#stage.crowd #shrunk{top:auto;bottom:6px}
+select.q{appearance:none;border:0;cursor:pointer;color:var(--soft);font-size:14px;height:24px;padding:0 17px 0 4px;text-align:right;text-align-last:right;background:linear-gradient(45deg,transparent 50%,var(--gold) 50%) right 5px top 10px/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,var(--gold) 50%) right 0 top 10px/5px 5px no-repeat}
+select.q:hover{color:var(--gold)}select option{background:#1c1c1f;color:#eee}
+#who{top:4px;right:12px;font-size:12px}
+
+/* under it */
+#under{height:351px;margin-top:10px}
+.box{position:relative;background:var(--raised);border:1.5px solid var(--edge);border-radius:8px}
+.two{display:grid;grid-template-columns:299px 299px;justify-content:space-between}
+.two h2{font-weight:400;font-size:14px;color:var(--gold);margin:0;height:30px;padding:9px 0 0 14px;line-height:1.2}
+.ln,.r{position:relative;display:flex;align-items:center;padding:0 12px 0 14px;height:34px;gap:8px}
+.r{height:38px;gap:14px}
+.ln+.ln::before,.r+.r::before{content:"";position:absolute;left:14px;right:12px;top:0;height:1px;background:#ffffff12}
+.ln{cursor:pointer}.nm{font-size:16px;color:#fff;white-space:nowrap}.ln:hover .nm,.r.nav:hover .nm{color:var(--gold)}
+.sum{margin-left:auto;color:var(--bright);font-size:14px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.sum i{width:12px;height:12px;border-radius:50%}
+.go{color:var(--soft);font-size:14px;font-style:normal;flex:none;width:9px;text-align:right}
+.own{position:absolute;left:1px;top:50%;margin-top:-10px;width:12px;height:20px}
+.own::after{content:"";position:absolute;left:3px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.head{height:36px;display:flex;align-items:center;gap:12px;padding-right:14px}
+#back{font-size:20px;color:#fff;height:34px;white-space:nowrap}#back::before{content:"<";color:var(--gold);margin:0 9px 0 4px;font-size:16px}#back:hover{color:var(--gold)}
+.head .end{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--bright);font-size:14px}
+.r>.nm{flex:none}.r>.c{margin-left:auto;display:flex;align-items:center;gap:7px}
+.r.nav{width:100%;cursor:pointer}.gone{opacity:.4;pointer-events:none}
+input[type=range]{appearance:none;width:238px;height:22px;margin:0;cursor:pointer;background:linear-gradient(#4b4b50,#4b4b50) center/100% 2px no-repeat}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:8px;height:14px;border-radius:0;background:var(--gold);border:0}
+input[type=range]::-moz-range-thumb{width:8px;height:14px;border-radius:0;background:var(--gold);border:0}
+output{width:58px;height:19px;border:1px solid #47474c;text-align:center;font-size:12.5px;line-height:17px;color:#fff}
+.seg{display:flex;gap:2px;padding:2px;border-radius:7px;background:#0f0f12}
+.seg button{height:22px;border-radius:6px;padding:0 12px;font-size:13px;color:#b3b3b3}.seg .on{background:#3b3b40;color:#fff}.seg button:hover:not(.on){color:var(--gold)}
+.dots{display:flex;gap:4px}
+.dots>*{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;position:relative;color:var(--soft);cursor:pointer;font-size:14px;line-height:1}
+.dots i{width:15px;height:15px;border-radius:50%}.dots>*:hover{box-shadow:inset 0 0 0 1.5px #808085}.dots .on{box-shadow:inset 0 0 0 1.5px var(--gold)}
+.dots input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.dots [data-t]:hover::after{content:attr(data-t);position:absolute;bottom:25px;background:#000d;border:1px solid var(--edge);border-radius:4px;padding:3px 7px;font-size:12px;white-space:nowrap;color:#fff;z-index:9}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:2px}
+.cards button{text-align:center;font-size:16px;color:#fff}.cards button:hover,.cards .on{color:var(--gold)}
+.pic{height:120px;border:1.5px solid #2b3134;border-radius:12px;overflow:hidden;margin-bottom:4px;background:radial-gradient(ellipse 60% 75% at 50% 45%,#2c3b44,#1b2226 70%,#161a1d);display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:5px 0;pointer-events:none}
+.on .pic{border-color:var(--gold)}button:hover>.pic{border-color:#8a8a8e}.on:hover>.pic{border-color:var(--gold)}
+@media(prefers-reduced-motion:reduce){.u{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Names, one page</h1><button id="again">Start over</button><ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px">Interface</div><div style="padding-left:20px">Combat</div><div class="g" style="padding-left:20px">Nameplates</div><div style="padding-left:30px">Nameplates</div><div class="on" style="padding-left:30px">Names</div><div style="padding-left:20px">Info</div><div style="padding-left:20px">Addons</div><div style="padding-left:10px">Camera</div><div style="padding-left:10px">Atmosphere</div><div style="padding-left:10px">Visions</div><div style="padding-left:10px">Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> Interface <span>&gt;</span> <span>Names</span><i class="sw on"></i></div>
+<div class="tabs"><span>Show</span><span class="on">Style <i class="sw on" style="transform:scale(.85)"></i></span><em>All styles »</em></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close">Close</div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{};
+const $=i=>document.getElementById(i),J=JSON.stringify,copy=o=>JSON.parse(J(o));
+const rgba=(h,a)=>`rgba(${[1,3,5].map(i=>parseInt(h.substr(i,2),16)).join()},${a})`;
+
+// ---- what there is: NAME_ROWS and their parents, a sample of each (Options.lua's SAMPLES)
+const CLASS={PRIEST:"#ffffff",MAGE:"#3fc7eb",ROGUE:"#fff468",PALADIN:"#f48cba"};
+const KIND={ // label, parent, sample, kind of unit, class or its line
+ Target:["Your target",0,"Gnoll Brute","Hostile"],
+ Friends:["Friendly players",0,"Thandril","friend","MAGE"],
+ Enemies:["Enemy players",0,"Varek","enemy","ROGUE"],
+ HostileNPCs:["Hostile NPCs",0,"Kobold Miner","Hostile"],
+ NeutralNPCs:["Neutral NPCs",0,"Kodo Bull","Neutral"],
+ FriendlyNPCs:["Friendly NPCs",0,"Stormwind Guard","Friendly"],
+ ServiceNPCs:["Service NPCs","FriendlyNPCs","Innkeeper Allison","Friendly","Innkeeper"],
+ GroupMembers:["Group members","Friends","Elandra","friend","PRIEST"],
+ GroupMinions:["Group members' minions","GroupMembers","Felhunter","Friendly"],
+ RecentAllies:["Recent allies","Friends","Aerin","friend","PALADIN"],
+ FriendlyMinions:["Friendly players' minions","Friends","Wolf","Friendly"],
+ EnemyMinions:["Enemy players' minions","Enemies","Water Elemental","Hostile"]};
+for(const[k,l,n,t]of[["Vendor","Vendors","Thomas Miller","Bread Merchant"],["Repair","Repair","Brother Kristoff","Repair Vendor"],["Trainer","Trainers","Wilken Gilmore","Mage Trainer"],["Profession","Professions","Lee Brown","Fisherman"],["Flight","Flight masters","Dungar Longdrink","Gryphon Master"],["Inn","Innkeepers","Innkeeper Allison","Innkeeper"],["Bank","Bankers and auctioneers","Olivia Burnside","Banker"],["Stable","Stable masters","Jenova Stoneshield","Stable Master"],["Other","Other titles","Brog Hamfist","General Supplies"],["Quest","Quest givers","Marshal Dughan","Marshal"]])KIND["Service"+k]=[l,"ServiceNPCs",n,"Friendly",t];
+const MAIN=["Target","GroupMembers","Friends","RecentAllies","Enemies","HostileNPCs","NeutralNPCs","FriendlyNPCs","ServiceNPCs"];
+const kidsOf=r=>r==="Friends"?["FriendlyMinions"]:r==="GroupMembers"?["GroupMinions"]:r==="Enemies"?["EnemyMinions"]:r==="ServiceNPCs"?Object.keys(KIND).filter(k=>KIND[k][1]===r):[];
+const player=r=>["friend","enemy"].includes(KIND[r]?.[3]);
+
+// ---- looks: a kind's own > the kind it goes by > every name's > the theme's > the game's
+const GAME={size:20,font:"",outline:0,oc:"#000000",alpha:100,l2size:20,l2color:"name",l2alpha:100,match:true,l2font:"",l2outline:0,l2shadow:false,
+ shadow:false,sha:100,glow:false,gc:"#ffd100",ga:70,gs:100,gr:"both",band:false,bc:"#000000",ba:60,br:"both",line:false,lc:"#ffd100",lw:1,Hostile:"#ff0000",Neutral:"#ffff00",Friendly:"#00ff00"};
+const THEMES={game:"Game",cinematic:"Cinematic"};
+// Cinematic: the user's pick of four (2026-12-25), only friendly names quiet, titles as icons in front of the name
+const CINEMATIC={Hostile:"#ff6b5e",Enemies:"#ff6b5e",Neutral:"#ffd977",Friendly:"#f1ead9",Friends:"#c9d6ff",RecentAllies:"#c9d6ff",outline:1,l2size:15,l2color:"#c4c4c4",icon:true,isize:130,front:true};
+const lookNow=()=>(over||st.theme)==="game"?{}:CINEMATIC;
+const iconSize=()=>st.g.isize??lookNow().isize??100;
+const iconsOn=()=>st.g.icon??!!lookNow().icon;
+const FONTS={"":"Default",Almendra:"Almendra",Barlow:"Barlow",Outfit:"Outfit",Philosopher:"Philosopher",Rajdhani:"Rajdhani"};
+const fresh=()=>({theme:"cinematic",own:{all:{}},g:{by:"see",cls:false,mode:"fixed",far:"0.8",min:8,max:24,cy:-45,fy:-38,hide:1.5,fade:.4,icon:null,isize:null,br:DATA.brackets}});
+let st=fresh(),past=[],stack=[{t:"home"}],who="HostileNPCs",hot="",over="",clicks=0,mark=0,done=[],live=null;
+const view=()=>stack[stack.length-1];
+const up=r=>r==="all"?null:KIND[r][1]||"all";
+const raw=(r,k)=>{for(let a=r;a;a=up(a))if(st.own[a]?.[k]!==undefined)return st.own[a][k]};
+const under=k=>{const l=lookNow();return l[k]!==undefined?l[k]:GAME[k]};
+const V=(r,k)=>raw(r,k)??under(k);
+const isOwn=(r,ks)=>r!=="all"&&ks.some(k=>st.own[r]?.[k]!==undefined);
+function put(r,k,v){const o=st.own[r]=st.own[r]||{};delete o[k];if(v!==(r==="all"?under(k):V(r,k)))o[k]=v;if(r!=="all"&&!Object.keys(o).length)delete st.own[r]}
+// a name's color, by the rules DrawSample has
+function reaction(r){const k=KIND[r][3];return under(k==="enemy"?"Hostile":k)}
+function usual(r){const[,,,k,c]=KIND[r],by=st.g.by,l=lookNow();
+ if(k==="friend"){if(r==="RecentAllies"&&by==="see")return l.RecentAllies||"#53c9ff";return by==="class"||by==="game"&&st.g.cls||by==="plate"?CLASS[c]:by==="game"?"#ffffff":l.Friends||"#6666ff"}
+ if(k==="enemy")return by==="see"?l.Enemies||GAME.Hostile:CLASS[c];return by==="plate"?"#ffffff":reaction(r)}
+function color(r){let v=raw(r,"color");if(r==="Target"&&v===undefined)v=raw("HostileNPCs","color");return !v?usual(r):v==="class"?(CLASS[KIND[r][4]]||usual(r)):v}
+const l2color=r=>{const c=V(r,"l2color");return c==="name"?color(r):c};
+
+// ---- drawing one name, at its real pixels
+const face=f=>f?`font-family:'${f}',MarcellusHere,serif;`:"";
+const ink=(px,c,f,o,oc,s,sa,a)=>`font-size:${px}px;color:${c};${face(f)}opacity:${a/100};`+(+o?`-webkit-text-stroke:${o>1?3.6:2}px ${oc};paint-order:stroke fill;`:"")+(s?`text-shadow:1px 1px 0 rgba(0,0,0,${sa/100});`:"");
+const pen=document.createElement("canvas").getContext("2d");
+const wide=(t,px,f)=>{pen.font=`${px}px ${f?`'${f}',`:""}MarcellusHere,serif`;return pen.measureText(t).width};
+const lineOf=(r,always)=>{const[,,,k,c]=KIND[r];if(k==="friend")return "<Guild>";if(c&&!CLASS[c])return st.g.br==="always"?`<${c}>`:c;return always?(k==="enemy"?"<Guild>":"Stable Master"):""};
+const LAID="position:relative;z-index:2;line-height:1;";
+// (a title of no kind with an icon: just the name, as PlateGuild does)
+const ICON=r=>DATA.icons[r==="ServiceNPCs"?"ServiceInn":r];
+function unit(r,o={}){const m=o.mul||1,px=(o.px||V(r,"size")),lp=V(r,"l2size")*(o.px?o.px/V(r,"size"):m),p=o.px?px:px*m,c=color(r),l=o.plain?"":lineOf(r,o.always),mt=V(r,"match");
+ const f=V(r,"font"),lf=mt?f:V(r,"l2font"),w=wide(KIND[r][2],p,f),title=l&&KIND[r][4]&&!CLASS[KIND[r][4]]&&iconsOn(),icon=title&&ICON(r),front=icon&&lookNow().front,lh=icon?Math.round(20*iconSize()/100):lp,lw=l?(icon?lh:wide(l,lp,lf)):0;
+ const box=a=>front?[w+lh+5,Math.max(p,lh)]:a==="name"||!l||title&&!icon?[w,p]:[Math.max(w,lw),p+lh+1];let back="";
+ if(V(r,"glow")){const[bw,bh]=box(V(r,"gr")),z=V(r,"gs")/100,W=bw+bh*3*z,H=bh*3*z,g=V(r,"gc"),a=V(r,"ga")/100;back+=`<i class="gl" style="width:${W}px;height:${H}px;left:calc(50% - ${W/2}px);top:${bh/2-H/2}px;background:radial-gradient(closest-side,${rgba(g,Math.min(1,a*.75))},${rgba(g,a*.28)} 50%,transparent)"></i>`}
+ if(V(r,"band")){const[bw,bh]=box(V(r,"br"));back+=`<i class="bk" style="width:${bw+14}px;height:${bh+6}px;left:calc(50% - ${bw/2+7}px);top:-3px;background:${rgba(V(r,"bc"),V(r,"ba")/100)};${V(r,"line")?`box-shadow:0 0 0 ${V(r,"lw")}px ${V(r,"lc")}`:""}"></i>`}
+ const still=o.plain||o.still,T=still?"span":"button",s=V(r,"shadow"),sa=V(r,"sha");
+ const nm=`<${T} ${still?"":`id="n-${r}" data-u="${r}" data-p="name"`} style="${ink(p,c,f,V(r,"outline"),V(r,"oc"),s,sa,V(r,"alpha"))}${still?LAID:""}">${KIND[r][2]}</${T}>`;
+ const at=(id,style)=>still?`style="${style}${LAID}"`:`id="${id}" data-u="${r}" data-p="line2" style="${style}"`;
+ const ln=!l||title&&!icon?"":icon?`<${T} ${at("l-"+r,"")} aria-label="${KIND[r][4]}"><img src="${icon}" alt="" style="width:${lh}px;height:${lh}px;display:block"></${T}>`:`<${T} ${at("l-"+r,ink(lp,l2color(r),lf,mt?V(r,"outline"):V(r,"l2outline"),V(r,"oc"),mt?s:V(r,"l2shadow"),sa,V(r,"l2alpha")))}>${l.replace(/</g,"&lt;")}</${T}>`;
+ return `<div class="u ${o.dim?"dim":""}" ${o.up?`style="transform:translateY(${-o.up}px)"`:""}>${o.tag?`<small>${o.tag}</small>`:""}<div class="u">${back}${front?`<div class="row">${ln}${nm}</div>`:nm+ln}</div></div>`}
+
+// ---- the stage: every kind of name, or the one you opened
+const CROWD=[["GroupMembers","Friends","Enemies","Target","NeutralNPCs"],["RecentAllies","FriendlyNPCs","HostileNPCs","ServiceNPCs"]];
+const crowded=()=>["home","theme","colors"].includes(view().t);
+const sample=()=>{const r=view().r;return hot||(r&&r!=="all"?r:who)};
+// the Size and distance page: PlateParts' Look curve, 20 px at zoom 4
+const curve=z=>{const c=z+8+3.4,f=1/53.4,t=Math.min(1,(1/c-f)/(1/11.4-f));return Math.max(.5,.27+t*1.03)/.96};
+function drawn(z,far){const g=st.g,s=V(who,"size");if(g.mode==="flat")return s;const v=s*(g.mode==="zoom"?curve(z):1)*(far?+g.far:1);return Math.round(Math.max(g.min,Math.min(g.max,v)))}
+function drawStage(){const v=view(),s=$("stage"),id=document.activeElement?.id;let h="",c="one";
+ if(crowded()){c="";h=CROWD.map(l=>`<div>${l.map(r=>unit(r,{dim:hot&&hot!==r})).join("")}</div>`).join("")}
+ else if(v.t==="size"){c="three";const g=st.g;h=`<div>${[["Zoomed in",0,0,(g.cy+45)/2],["Zoomed out",15,0,(g.fy+38)/2],["Past 28 yards",15,1,(g.fy+38)/2]].map(([t,z,f,u])=>{const p=drawn(z,f);return unit(who,{px:p,tag:`${t}, ${p} px`,up:u})}).join("")}</div>`}
+ else h=`<div>${unit(sample(),{always:true})}</div>`;
+ const last=past.length?`<button class="corner" id="undo">Undo</button>`:"";
+ const pick=!crowded()&&(v.r||"all")==="all"?`<select class="q corner" id="who" aria-label="Name shown">${MAIN.map(r=>`<option value="${r}" ${r===who?"selected":""}>${KIND[r][0]}</option>`).join("")}</select>`:"";
+ s.className=c?"":"crowd";s.innerHTML=`<div id="names" class="${c}">${h}</div>${last}${pick}<span class="corner" id="shrunk" hidden>Shown smaller</span>`;
+ // never bigger than the stage: every name made smaller by the same step, and said so
+ const n=$("names");let w=0,t=0;for(const row of n.children){w=Math.max(w,[...row.children].reduce((a,e)=>a+e.offsetWidth,0)+(row.children.length+1)*12);t+=row.offsetHeight+10}
+ const H=c?137:117,z=Math.min(1,608/w,H/t);n.style.cssText=`inset:auto;left:${304-304/z}px;width:${608/z}px;top:${(H-H/z)/2}px;height:${H/z}px;transform:scale(${z})`;if(z<1){$("shrunk").hidden=!!pick}
+ const part=v.t.startsWith("line2")?"line2":v.t.startsWith("name")?"name":"";
+ if(part)s.querySelectorAll(`[data-p=${part}]`).forEach(e=>e.classList.add("now"));
+ if(id&&$(id)&&!s.contains(document.activeElement)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+
+// ---- rows
+const PCT=(k,l,a,b,s=5,u=" %")=>({t:"slide",k,l,a,b,s,u}),PX=(k,l,a,b)=>PCT(k,l,a,b,1," px"),SW=(k,l)=>({t:"sw",k,l}),SEG=(k,l,o)=>({t:"seg",k,l,o}),SEL=(k,l,o)=>({t:"sel",k,l,o}),COL=(k,l,lead=[])=>({t:"col",k,l,lead}),NAV=(to,l,ks=[],sum)=>({t:"nav",to,l,ks,sum});
+const OUT=[[0,"None"],[1,"Thin"],[2,"Thick"]],AROUND=[["both","What shows"],["name","Name only"]];
+const K={line2:["l2size","l2color","l2alpha","match","l2font","l2outline","l2shadow"],shade:["shadow","sha"],glow:["glow","gc","ga","gs","gr"],band:["band","bc","ba","br","line","lc","lw"],more:["alpha","oc"]};
+K.effects=[...K.shade,...K.glow,...K.band];
+const leads=r=>player(r)?["def","class"]:["def"];
+const effects=r=>["shadow","glow","band"].filter(k=>V(r,k)).map(k=>({shadow:"Shadow",glow:"Glow",band:"Band"})[k]).join(", ")||"Off";
+const PAGES={
+ name:r=>[...(r==="all"?[]:[COL("color","Color",leads(r))]),PX("size","Size",6,80),SEL("font","Font",FONTS),SEG("outline","Outline",OUT),
+  ...(r==="all"?[NAV("colors","Colors")]:[NAV("line2","Second line",K.line2),NAV("effects","Shadow & glow",K.effects,()=>effects(r))]),
+  ...(r==="ServiceNPCs"?[NAV("kinds","Kinds")]:["Enemies","GroupMembers","Friends"].includes(r)?[NAV("name:"+kidsOf(r)[0],"Minions")]:[]),NAV("nameMore","More",K.more)],
+ nameMore:r=>[...(r==="all"?[SEL("g.by","Color by",{see:"How they see you",class:"Class",game:"The game's",plate:"The plate's"}),...(st.g.by==="game"?[SW("g.cls","Class colors for friendly names")]:[])]:[]),PCT("alpha","Opacity",20,100),COL("oc","Outline color")],
+ colors:()=>["Friends","Enemies","HostileNPCs","NeutralNPCs","FriendlyNPCs","ServiceNPCs"].map(r=>({...COL("color",KIND[r][0],leads(r)),r})),
+ line2:r=>[PX("l2size","Size",6,80),COL("l2color","Color",["name","#b8b8b8","#ffd100"]),...(r==="all"||r.startsWith("Service")?[NAV("titles","NPC titles",[],()=>iconsOn()?"Icon":"Text")]:[]),NAV("line2More","More",K.line2.slice(2))],
+ line2More:r=>[PCT("l2alpha","Opacity",20,100),SW("match","Match the name's letters"),...(V(r,"match")?[]:[SEL("l2font","Font",FONTS),SEG("l2outline","Outline",OUT),SW("l2shadow","Shadow")])],
+ titles:()=>[SEG("g.icon","Show as",[[false,"Text"],[true,"Icon"]]),...(iconsOn()?[PCT("g.isize","Icon size",50,200)]:[]),SEG("g.br","Brackets",[["never","Never"],["alone","Title alone"],["always","Always"]])],
+ shadow:()=>[PCT("sha","Strength",0,100)],
+ glow:()=>[COL("gc","Color"),PCT("ga","Strength",10,150),PCT("gs","Size",50,300,10),SEG("gr","Around",AROUND)],
+ band:r=>[COL("bc","Color"),PCT("ba","Opacity",10,100),SEG("br","Around",AROUND),SW("line","Border"),...(V(r,"line")?[COL("lc","Border color"),PX("lw","Border size",1,4)]:[])],
+ size:()=>view().more?[PCT("g.cy","Close raise",-60,60,1," px"),PCT("g.fy","Far raise",-60,10,1," px"),PCT("g.hide","Hide delay",0,10,.1," s"),PCT("g.fade","Fade time",0,5,.1," s")]
+  :[SEG("g.mode","Names are",[["zoom","Follow zoom"],["fixed","One size"],["flat","Exact pixels"]]),{...SEL("g.far","Far names",{1:"Same size",0.9:"A bit smaller",0.8:"Smaller",0.65:"Much smaller"}),off:st.g.mode==="flat"},{...PX("g.min","Never smaller than",6,30),off:st.g.mode==="flat"},{...PX("g.max","Never bigger than",12,80),off:st.g.mode==="flat"},NAV("sizeMore","More")]};
+const PAL=["#c41f1f","#e67e22","#ffb400","#e8d44d","#46b04a","#2fb3a5","#3b7dd8","#8e5bd0","#d264a8","#9a9aa2","#ffffff"];
+const TITLE={name:"Name",nameMore:"Name, more",colors:"Colors",line2:"Second line",line2More:"Second line, more",titles:"NPC titles",effects:"Shadow & glow",shadow:"Shadow",glow:"Glow",band:"Band",kinds:"Kinds",theme:"Theme",size:"Size and distance"};
+function title(v){const k=v.r&&v.r!=="all"&&v.t!=="titles"?KIND[v.r][0]:"";if(v.t==="size"&&v.more)return "Size and distance, more";if(!k)return TITLE[v.t];return v.t==="name"?k:k+", "+(v.t==="nameMore"?"more":TITLE[v.t].toLowerCase())}
+const now=(r,k)=>k==="g.icon"?iconsOn():k==="g.isize"?iconSize():k.startsWith("g.")?st.g[k.slice(2)]:k==="color"?(raw(r,k)||"def"):V(r,k);
+function write(r,k,v){if(k.startsWith("g."))st.g[k.slice(2)]=v;else if(k==="color"){const o=st.own[r]=st.own[r]||{};delete o.color;if(v!==(raw(r,"color")||"def"))o.color=v;if(!Object.keys(o).length)delete st.own[r]}else put(r,k,v)}
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const swi=(id,on,l)=>`<button class="sw ${on?"on":""}" id="${id}" role="switch" aria-checked="${!!on}" aria-label="${esc(l)}"></button>`;
+function rowHtml(R,r,i){const own=isOwn(r,R.t==="nav"?R.ks:[R.k])||(R.to?.startsWith("name:")&&st.own[R.to.slice(5)]),dot=own?`<button class="own" data-own="${i}" title="Only these names'. Click for the usual." aria-label="${esc(R.l)}: back to the usual"></button>`:"",id="c"+i+"-"+(R.r||r);
+ if(R.t==="nav")return `<div class="r nav" data-to="${R.to}">${dot}<button class="nm" id="${id}">${esc(R.l)}</button><span class="sum">${R.sum?R.sum():""}</span><i class="go">&gt;</i></div>`;
+ const v=now(r,R.k);let c="";
+ if(R.t==="slide")c=`<input type="range" id="${id}" aria-label="${R.l}" min="${R.a}" max="${R.b}" step="${R.s}" value="${v}"><output>${v}${R.u}</output>`;
+ if(R.t==="sw")c=swi(id,v,R.l);
+ if(R.t==="seg")c=`<div class="seg">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-n="${n}" class="${a===v?"on":""}" aria-pressed="${a===v}">${b}</button>`).join("")}</div>`;
+ if(R.t==="sel")c=`<select class="q" id="${id}" aria-label="${R.l}">${Object.entries(R.o).sort((a,b)=>R.k==="g.far"?b[0]-a[0]:0).map(([a,b])=>`<option value="${a}" ${a===String(v)?"selected":""}>${b}</option>`).join("")}</select>`;
+ if(R.t==="col"){const all=[...R.lead,...PAL],other=!all.includes(v);
+  const paint=a=>a==="def"?usual(r):a==="class"?CLASS[KIND[r][4]]:a==="name"?color(r==="all"?who:r):a,tip={def:"Default",class:"Class",name:"Same as the name","#b8b8b8":"Gray","#ffd100":"Gold"};
+  c=`<div class="dots">${all.map((a,n)=>`<button id="${id}-${n}" data-c="${a}" class="${a===v?"on":""}" ${n<R.lead.length?`data-t="${tip[a]}"`:""} aria-label="${R.l}: ${n<R.lead.length?tip[a]:"color "+(n-R.lead.length+1)}" aria-pressed="${a===v}"><i style="background:${paint(a)}"></i></button>`).join("")}<label class="${other?"on":""}" data-t="Another color">${other?`<i style="background:${v}"></i>`:"+"}<input type="color" id="${id}-x" value="${other?v:"#ffffff"}" aria-label="${R.l}: another color"></label></div>`}
+ return `<div class="r ${R.off?"gone":""}" ${R.off?"inert":""}>${dot}<span class="nm">${esc(R.l)}</span><div class="c">${c}</div></div>`}
+const step=fn=>{const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+function wire(list,r){[...$("rows").children].forEach((el,i)=>{const R=list[i],q=R.r||r;
+ if(R.t==="col"&&R.r){el.onmouseenter=()=>{hot=R.r;drawStage()};el.onmouseleave=()=>{hot="";drawStage()}}
+ const slide=el.querySelector("[type=range]");
+ if(slide){slide.oninput=()=>{live=live||J(st);write(q,R.k,+slide.value);slide.nextElementSibling.textContent=slide.value+R.u;drawStage()};slide.onchange=()=>{if(live&&live!==J(st))past.push(live);live=null;draw();check()}}
+ const sel=el.querySelector("select");if(sel)sel.onchange=()=>step(()=>write(q,R.k,sel.value));
+ const s=el.querySelector(".sw");if(s)s.onclick=()=>step(()=>write(q,R.k,!now(q,R.k)));
+ el.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>step(()=>write(q,R.k,R.o[+b.dataset.n][0])));
+ el.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>step(()=>write(q,R.k,b.dataset.c)));
+ const x=el.querySelector("[type=color]");if(x)x.onchange=()=>step(()=>write(q,R.k,x.value));
+ const o=el.querySelector(".own");if(o)o.onclick=e=>{e.stopPropagation();step(()=>{if(R.to?.startsWith("name:"))delete st.own[R.to.slice(5)];else{for(const k of R.t==="nav"?R.ks:[R.k])delete st.own[r][k];if(!Object.keys(st.own[r]).length)delete st.own[r]}})}})}
+
+// ---- under the stage
+const line=(id,l,sum="",sw="",own)=>`<div class="ln" data-ln="${id}">${own?`<button class="own" data-kind="${own}" title="Only these names'. Click for the usual." aria-label="${esc(l)}: back to the usual"></button>`:""}<button class="nm" id="g-${id.replace(":","-")}">${esc(l)}</button><span class="sum">${sum}</span>${sw}<i class="go">&gt;</i></div>`;
+const dotOf=c=>`<i style="background:${c}"></i>`;
+const kindLine=r=>line("name:"+r,KIND[r][0],dotOf(color(r)),"",(st.own[r]||kidsOf(r).some(k=>st.own[k]))&&r);
+const head=(v,end="")=>`<div class="head"><button id="back">${esc(title(v))}</button><div class="end">${end}</div></div>`;
+function drawUnder(){const v=view(),r=v.r||"all",u=$("under");
+ if(v.t==="home"){const M={zoom:"Follow zoom",fixed:"One size",flat:"Exact pixels"};
+  u.innerHTML=`<div class="box two"><div><h2>Look</h2>${line("theme","Theme",THEMES[st.theme])+line("name:all","Name",V("all","size")+" px")+line("line2:all","Second line",V("all","l2size")+" px"+(V("all","l2color")==="name"?"":dotOf(V("all","l2color"))))+line("effects:all","Shadow & glow",effects("all"))+line("size","Size and distance",M[st.g.mode])}</div><div><h2>Change it for</h2>${MAIN.map(kindLine).join("")}</div></div>`}
+ else if(v.t==="kinds"){const k=kidsOf(r),h=Math.ceil(k.length/2);u.innerHTML=head(v)+`<div class="box ${k.length>5?"two":""}">${k.length>5?`<div>${k.slice(0,h).map(kindLine).join("")}</div><div>${k.slice(h).map(kindLine).join("")}</div>`:k.map(kindLine).join("")}</div>`}
+ else if(v.t==="effects")u.innerHTML=head(v)+`<div class="box">${[["shadow","Shadow",K.shade],["glow","Glow",K.glow],["band","Band",K.band]].map(([k,l])=>line(k+":"+r,l,"",swi("s-"+k,V(r,k),l))).join("")}</div>`;
+ else if(v.t==="theme"){const three=k=>{const o=over;over=k;const h=["HostileNPCs","NeutralNPCs","ServiceNPCs"].map(r=>unit(r,{still:true})).join("");over=o;return h};
+  u.innerHTML=head(v)+`<div class="cards">${Object.entries(THEMES).map(([k,n])=>`<button data-th="${k}" id="t-${k}" class="${st.theme===k?"on":""}" aria-pressed="${st.theme===k}"><div class="pic">${three(k)}</div>${n}</button>`).join("")}</div>`;
+  u.querySelectorAll("[data-th]").forEach(b=>{b.onmouseenter=()=>{over=b.dataset.th;drawStage()};b.onmouseleave=()=>{over="";drawStage()}})}
+ else{const list=PAGES[v.t](r),k={shadow:"shadow",glow:"glow",band:"band"}[v.t],on=!k||V(r,k);
+  u.innerHTML=head(v,k?swi("s-"+k,on,TITLE[v.t]):"")+`<div class="box ${on?"":"gone"}" id="rows">${list.map((R,i)=>rowHtml(R,R.r||r,i)).join("")}</div>`;$("rows").inert=!on;wire(list,r)}
+ u.querySelectorAll(".ln").forEach(el=>{const[t,k]=el.dataset.ln.split(":");if(t==="name"&&k!=="all"){el.onmouseenter=()=>{hot=k;drawStage()};el.onmouseleave=()=>{hot="";drawStage()}}})}
+function draw(){const id=document.activeElement?.id;drawStage();drawUnder();if(id&&$(id))$(id).focus({preventScroll:true})}
+function open(to,r){hot=over="";const[t,k]=to.split(":");const v={t,r:k||r||"all"};if(t==="line2"&&v.r==="all")who="ServiceNPCs";if(t==="sizeMore"){v.t="size";v.more=true}stack.push(v);draw()}
+function back(){hot=over="";if(stack.length>1)stack.pop();draw()}
+function home(){hot=over="";stack=[{t:"home"}];draw()}
+$("under").onclick=e=>{const t=e.target,v=view(),r=v.r||"all";if(t.closest("#back"))return back();
+ if(t.classList.contains("sw")&&t.id.startsWith("s-")){const k=t.id.slice(2);return step(()=>put(r,k,!V(r,k)))}
+ const o=t.closest("[data-kind]");if(o)return step(()=>{for(const k of[o.dataset.kind,...kidsOf(o.dataset.kind)])delete st.own[k]});
+ const c=t.closest("[data-th]");if(c){over="";return step(()=>{st.theme=c.dataset.th})}
+ const n=t.closest("[data-to]");if(n)return open(n.dataset.to,r);
+ const l=t.closest("[data-ln]");if(l)open(l.dataset.ln)};
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){st=JSON.parse(past.pop());return draw()}if(t.closest("#who"))return;
+ const u=t.closest("[data-u]");if(!u){if(view().t!=="home")home();return}
+ const crowd=crowded(),r=crowd?u.dataset.u:view().r||"all",to=crowd?"name":u.dataset.p;if(!crowd&&view().t===to)return;
+ // (another part of the same name: in this one's place, so Back still goes where it came from)
+ if(!crowd&&stack.length>1&&!["name","kinds"].includes(view().t))stack.pop();if(view().t===to&&(view().r||"all")===r)return draw();open(to+":"+r)};
+$("stage").onchange=e=>{if(e.target.id==="who"){who=e.target.value;draw()}};
+$("stage").onmouseover=e=>{if(!crowded())return;const u=e.target.closest("[data-u]");document.querySelectorAll("#under .ln .nm").forEach(n=>n.style.color=u&&n.parentElement.dataset.ln==="name:"+u.dataset.u?"var(--gold)":"")};
+$("stage").onmouseleave=()=>document.querySelectorAll("#under .nm").forEach(n=>n.style.color="");
+addEventListener("keydown",e=>{if(e.key==="Escape"&&stack.length>1)back()});
+
+// ---- things to try, with the clicks each took
+const TASKS=[["Make every name bigger",()=>(st.own.all.size||0)>20],["Enemy players in class colors",()=>raw("Enemies","color")==="class"],
+ ["Give your target a glow",()=>st.own.Target?.glow],["Keep far names full size",()=>st.g.far==="1"||st.g.mode==="flat"]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st=fresh();past=[];done=[];clicks=mark=0;who="HostileNPCs";home();check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();
+Promise.all(["MarcellusHere",...Object.keys(FONTS).filter(Boolean)].map(f=>document.fonts.load(`16px '${f}'`))).catch(()=>0).then(draw);
+}
+</script>
+</body>
+</html>
