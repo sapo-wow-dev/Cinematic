@@ -28,7 +28,9 @@ DEFAULTS.cardNewZoneOn = true
 DEFAULTS.cardDepartureOn = true
 DEFAULTS.cardDepartureLine = true -- (its progress line as you fly: FlightLine.lua)
 DEFAULTS.cardDepartureLinePlace = "top" -- its bar: "top" or "bottom" (no letterbox up: that edge of the screen)
-DEFAULTS.cardDepartureLineEdges = 8 -- seconds at a flight's start and end it shows (between: the mouse over it); 0: always
+-- (Seconds at a flight's start and end it shows, between: the mouse over it; 0: the whole way, the start since
+-- 2026-12-25. 8 before, and still for players from then: Migrations.lua's flightLineEdgesOldV1.)
+DEFAULTS.cardDepartureLineEdges = 0
 DEFAULTS.cardDepartureClock = "minutes" -- the time left at its end: "minutes" (2 min), "clock" (1:12), "none"
 DEFAULTS.cardDepartureLeatrix = true -- (a route you haven't timed: Leatrix Plus's flight bar's time, its Support file)
 DEFAULTS.cardDepartureLeatrixHide = false -- (and that bar out of sight)

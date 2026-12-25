@@ -253,7 +253,9 @@ function ns.ExportProfile(name, longForm)
 		-- 15 yd: one from before left them out as 12 and 22, ns.WheelStopsOldForImport.)
 		-- (20261225: overlapping Smart rules combine: one from before left First one wins out.
 		-- And Teleport Vision has the tele camera, ns.TeleportPageFromScene.)
-		defaultsSince = 20261225,
+		-- (20261226: the flight's progress line is up the whole way: one from before left it out at 8 seconds,
+		-- ns.FlightLineEdgesOldForImport.)
+		defaultsSince = 20261226,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -404,6 +406,10 @@ function ns.ReadSharedProfile(text)
 	if (tonumber(data.defaultsSince) or 0) < 20261225 and ns.TeleportPageFromScene then
 		ns.TeleportPageFromScene(data.settings, ns.DEFAULTS, ns.ModuleWanted("visions"))
 		ns.TeleportKeepColors(data.settings, ns.DEFAULTS)
+	end
+	-- (And the flight's progress line, up the whole way since 20261226: one from before left it out at 8 seconds.)
+	if (tonumber(data.defaultsSince) or 0) < 20261226 and ns.FlightLineEdgesOldForImport then
+		ns.FlightLineEdgesOldForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

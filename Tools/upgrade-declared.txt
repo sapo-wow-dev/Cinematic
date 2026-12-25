@@ -291,3 +291,6 @@ CHANGED teleportVision: false -> true | only for a player with the camera and no
 CHANGED teleportVisionEdges: true -> false | the line above
 CHANGED teleportVisionFadeTooltip: true -> false | the line above
 CHANGED teleportVisionHideCast: true -> false | the line above
+
+since v2.1.74
+UPDATE flightLineEdgesOldV1 | keeps what they see: the flight's progress line stays up the whole way for new installs and Resets, so a player from before keeps its first and last 8 seconds (or their own pick); live and saved profiles, reset points, backups and older shared codes. The user, 2026-12-25: "add the declared line"
