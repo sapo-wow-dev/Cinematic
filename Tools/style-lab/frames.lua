@@ -448,6 +448,10 @@ function F.Install(wow)
 				end
 			end
 		end
+		-- (Engine rule all.editbox.regions-stay: the game crashes at the next /reload.)
+		if region and parent ~= old and rawget(old, "_kind") == "EditBox" then
+			error("an EditBox's region given another parent: crashes the game at the next /reload", 2)
+		end
 		self._parent = parent
 		if parent and rawget(parent, "_children") then table.insert(parent._children, self) end
 		if region and parent and rawget(parent, "_regions") then table.insert(parent._regions, self) end

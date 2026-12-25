@@ -708,13 +708,53 @@ def run_stale(qid, client, log_key):
     return 0
 
 
+CRASH_WITHIN = 60  # (seconds from the save to the crash report)
+
+
+def crash_reports(saved_path, saved, folder=None):
+    """The game's crash reports written as, or just after, it saved this file. The saved file is written before the
+    UI is torn down, so a run can pass, save, and crash the game in the same /reload (2026-12-25, qd627: two crashes,
+    and no session heard of them)."""
+    if folder is None:  # (<client>/WTF/Account/<name>/SavedVariables/<file>)
+        folder = saved_path
+        for _ in range(5):
+            folder = os.path.dirname(folder)
+        folder = os.path.join(folder, "Errors")
+    out = []
+    try:
+        for name in sorted(os.listdir(folder)):
+            if "_Crash_" in name and name.endswith(".txt"):
+                full = os.path.join(folder, name)
+                if -2 <= os.path.getmtime(full) - saved <= CRASH_WITHIN:
+                    out.append(full)
+    except OSError:
+        pass
+    return out
+
+
+def run_crashes(path):
+    """Prints the crash reports of a result's /reload; returns how many."""
+    try:
+        saved = os.path.getmtime(path)
+    except OSError:
+        return 0
+    # (The report comes up to a second or so after the save: give it time.)
+    time.sleep(max(0, min(5, saved + 5 - time.time())))
+    found = crash_reports(path, saved)
+    for full in found:
+        print("GAME CRASH at the /reload after this run: %s\n  any test since the /reload before can be the cause;"
+              " python -I Tools/errors/errors.py match <the report>" % full)
+    return len(found)
+
+
 def run_errors(qid, client, log_key):
     """Prints a result's errors (errorlog.py: the kit's inspected ones in its copied log, and the saved
     deverror / BLOCKED / ERROR lines since it started, matched to the known errors); returns how many kinds."""
     for c, path in savedlogs.saved_files():
         if c == client:
             tables = savedlogs.log_tables(path)
-            return errorlog.report(tables.get(log_key, []), tables.get("log", []))
+            crashes = run_crashes(path) if log_key in tables else 0
+            return crashes + errorlog.report(tables.get(log_key, []), tables.get("log", []))
     return 0
 
 
@@ -1170,6 +1210,15 @@ def _selftest(fails, sweep):
                         reported=dict, errors_of=lambda *_: 2)
         check("errors: exit 1, ERRORS line, no requeue", code == 1 and "ERRORS: 2 kind(s)" in out.getvalue()
               and "requeue:" not in out.getvalue(), out.getvalue())
+        with tempfile.TemporaryDirectory() as errors_dir:
+            for name, at in (("a_Crash_1.txt", 1000.4), ("b_Crash_2.txt", 900), ("c_Crash_3.txt", 1100),
+                             ("d_Error_4.txt", 1000.4), ("a_Crash_1.dmp", 1000.4)):
+                full = os.path.join(errors_dir, name)
+                open(full, "w").close()
+                os.utime(full, (at, at))
+            got = [os.path.basename(p) for p in crash_reports("", 1000, errors_dir)]
+        check("a crash at the save's /reload: found; an older, a later and a non-crash report: not",
+              got == ["a_Crash_1.txt"], str(got))
         test_log = ["10:00:00 start: /cine debug kitcheck", "10:01:00 DONE: 3 pass, 0 fail, 0 skip; errors +0, blocked +36",
                     "10:01:00   during the test: blocked x36: CinematicDev: UNKNOWN() (in combat) | at Frames.lua:4936"
                     " | another feature: say whose and get it fixed | first in step 3 probe",

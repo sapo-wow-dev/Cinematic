@@ -1275,7 +1275,7 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     id = "settexture-filter-crash",
     status = "fixed",
     title = "Game crash (ACCESS_VIOLATION) from SetTexture with a filter mode (retail)",
-    match = { all = { "ACCESS_VIOLATION" } },
+    match = { all = { "ACCESS_VIOLATION" }, none = { "could not be \"executed\"" } }, -- (that one: crash-editbox-regions-moved)
     note = "a crash report (Errors/*.txt), not a Lua error; its Lua stack lands on random later calls",
     why = {
       call = "Texture:SetTexture(art, nil, nil, \"TRILINEAR\")",
@@ -2014,5 +2014,27 @@ by [tail call]: ? < [C]: in function 'RunBinding' < [cvartrace key]:1: in main c
 [Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua]:690: in function 'Update'
 [Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua]:1272: in function <.../Blizzard_PrivateAurasUI/Blizzard_PrivateAurasUI.lua:1258>]],
     source = "test queue q2e1c / q2594 / q19da, Forever, 2026-12-16 10:20-10:27",
+  },
+  {
+    id = "crash-editbox-regions-moved",
+    status = "fixed",
+    title = "The game crashes at /reload (ACCESS_VIOLATION, memory could not be \"executed\") after the Emote Vision page was opened",
+    match = { all = { "ACCESS_VIOLATION", "could not be \"executed\"" } },
+    why = {
+      call = "the game's own teardown of the UI at a /reload: a UI region already deleted is deleted again (both dumps)",
+      caller = "ours: Rounded(box) in Visions/EmotePage.lua gave every texture of an edit box's GetRegions() to a hidden frame (2026-12-25, never released)",
+      path = "the page opened (its search and Campfire names boxes made), then /reload: the crash about 0.5 s in, after the settings were saved",
+      rule = "engine rule all.editbox.regions-stay; likely the text cursor's texture, not shown directly",
+      pattern = "region:SetParent on anything from an EditBox's GetRegions()",
+    },
+    dont = "Don't move an edit box's regions to hide them: SetAlpha(0) on its named pieces.",
+    -- (By the name the loop over GetRegions() gives them, on any kind of frame: a line of text can't say which kind.
+    -- The offline frames check the kind, but only on the pages they draw.)
+    check = { pattern = [=[\bregions?\w*(\[[^\]]*\])?:SetParent\(|GetRegions\(.*:SetParent\(]=] },
+    fix = "2026-12-25: the art is seen through (ns.OnMenuSkin), nothing moved; the offline frames (Tools/style-lab/frames.lua) error on such a SetParent. Run qd89c opened the page, then a clean /reload on Forever and retail.",
+    seen = { "2026-12-25" },
+    example = [[ACCESS_VIOLATION - The instruction at "0x000001d3050b2aa8" referenced memory at "0x000001d3050b2aa8".
+The memory could not be "executed".]],
+    source = "_forever_/Errors/2026-12-25_16.26.43_Crash_36840.txt, _retail_/Errors/2026-12-25_16.45.19_Crash_33736.txt; found by the session \"WoW crash addon investigation\"",
   },
 }

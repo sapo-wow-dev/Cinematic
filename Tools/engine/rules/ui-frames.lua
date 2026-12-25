@@ -3340,4 +3340,18 @@ return {
     proof = "/cine debug customhover, queue q8b54 (Forever 71619): Vital Frame 1.1.3, focus none with IsMouseOver true; with EnableMouse(true) the focus was VitalFrameMain",
     source = "Tools/tests/custom-hover.md",
   },
+  {
+    id = "all.editbox.regions-stay",
+    area = "frames",
+    clients = { "forever", "retail" },
+    api = { "EditBox", "Frame:GetRegions", "Region:SetParent" },
+    when = "hiding an edit box's own art (InputBoxTemplate's Left, Middle, Right) to draw a box of ours",
+    rule = "Never give a region from an EditBox's GetRegions() another parent: the game crashed about half a second into the next /reload (ACCESS_VIOLATION, could not be \"executed\"). GetRegions() seems to give the textures the game makes for the box itself too (the text cursor), which are then deleted twice. Which texture it was isn't known.",
+    works = { "SetAlpha(0) on the template's named pieces, again after each change of skin (ns.OnMenuSkin)" },
+    fails = { "region:SetParent(a hidden frame) for each texture of box:GetRegions()" },
+    status = "tested",
+    tested = "2026-12-25",
+    proof = "Queue qd627: Forever 71619 and retail 71586 both crashed at the /reload after it (_forever_/Errors/2026-12-25_16.26.43_Crash_36840, _retail_/Errors/2026-12-25_16.45.19_Crash_33736); qafc4, the same page before the boxes' regions were moved, reloaded fine on both. The cursor as the texture deleted twice is a reading of the dumps. qd89c, the same views with the regions left in place: a clean /reload on both, no crash report.",
+    source = "Tools/tests/emotepage.md",
+  },
 }
