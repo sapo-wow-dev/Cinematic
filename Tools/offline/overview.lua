@@ -109,6 +109,18 @@ for _, def in ipairs(ns.OVERVIEW_TILES) do
 	end
 end
 
+-- Every row after a tile's first heading is tabbed in the same, one of no section too (Quick Cams and
+-- Controls sat left of Shoulder Cam: the user, 2026-12-24); the Tint line, a section's own, is not.
+for _, tile in ipairs(canvas.overviewTiles) do
+	local headed, wrong = false, {}
+	for _, row in ipairs(tile.rows) do
+		headed = headed or row.head ~= nil
+		if row.indent ~= (headed and not row.lead and 14 or 2) then wrong[#wrong + 1] = row.name .. "=" .. tostring(row.indent) end
+	end
+	Check(#tile.rows > 0 and #wrong == 0, ("%s: its rows line up under the headings (%s)"):format(tile.def.label,
+		#wrong == 0 and "all" or table.concat(wrong, ", ")))
+end
+
 -- Off and On flip the page's own switch, nothing else changes.
 local function Press(switch, on)
 	-- (A pill or dot flips with its click; the CineMode band's Off | On picks a side.)

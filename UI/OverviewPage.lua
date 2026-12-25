@@ -597,6 +597,7 @@ function ns.MakeOverviewInto(parent, kit)
 				row.head = area
 			end
 			tile.heads = heads
+			local tabbed = false
 			for _, row in ipairs(rows) do
 				local frame = CreateFrame("Frame", nil, tile.child)
 				frame:SetHeight(ROW_H)
@@ -608,8 +609,11 @@ function ns.MakeOverviewInto(parent, kit)
 				row.icon = frame:CreateTexture(nil, "ARTWORK")
 				row.icon:SetSize(18, 18)
 				-- (The demo eye takes the icon's place while the mouse is on the row.)
-				local base = (row.head or row.label) and not row.lead and 14 or 2 -- (Auto Cams: in line with the rows over it)
+				-- (A row of no section after a heading, as Quick Cams and Controls: in line with the rows over it.)
+				tabbed = tabbed or row.head ~= nil
+				local base = tabbed and not row.lead and 14 or 2
 				row.icon:SetPoint("LEFT", base, 0)
+				row.indent = base -- (the tests')
 				row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 				row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 				row.text:SetJustifyH("LEFT")
