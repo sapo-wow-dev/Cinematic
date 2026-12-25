@@ -9513,6 +9513,8 @@ local function OwnLookGroups(kind)
 		if not stem and key:find("[RGB]$") then
 			stem = key:sub(1, -2)
 			for _, part in ipairs({ "R", "G", "B" }) do if ns.DEFAULTS[stem .. part] == nil then stem = nil break end end
+			-- (rfGround, its opacity, isn't rfGroundR's color.)
+			if stem and type(ns.DEFAULTS[stem]) == "number" then stem = stem .. " color" end
 		end
 		stem = stem or key
 		if not byStem[stem] then
@@ -9523,9 +9525,8 @@ local function OwnLookGroups(kind)
 	end)
 	return groups
 end
--- One saved copy (base: what it leaves out is as there; nil: the defaults).
-function ns.OwnLooksForImport(store, base)
-	if type(store) ~= "table" then return end
+-- One saved copy's own looks, of these kinds (base: what it leaves out is as there; nil: the defaults).
+local function OwnLooksLess(store, base, looks)
 	local kept = type(store.styleThemeKept) == "table" and store.styleThemeKept or nil -- (before the last theme pick, for its Undo)
 	local function Live(key, default)
 		local value = store[key]
@@ -9538,13 +9539,7 @@ function ns.OwnLooksForImport(store, base)
 		if value == nil or value == "default" then return Live(key, default) end
 		return value
 	end
-	-- (Your bar's width first: it asks the gate as it was.)
-	-- (Never saved: it was the game's. What it's left out against already starts on.)
-	if not (store.plateCastOn_PLAYER and Live("plateCastOwn_PLAYER", false)) then
-		if Live("plateCastPlayerWidth", 1) ~= 1 then store.plateCastPlayerWidth = 1 end
-		if Live("plateCastPlayerWidthUnit", "pct") ~= "pct" then store.plateCastPlayerWidthUnit = "pct" end
-	end
-	for _, look in ipairs(OWN_LOOKS) do
+	for _, look in ipairs(looks) do
 		local groups = OwnLookGroups(look.kind)
 		for _, id in ipairs(look.ids) do
 			local gate = look.gate .. id
@@ -9580,12 +9575,28 @@ function ns.OwnLooksForImport(store, base)
 			end
 			if not any and Live(gate, false) then store[gate] = false end
 			if kept and look.kind == "plateCast" then kept[gate] = Live(gate, false) end
-			store[(look.kind == "uf" and "ufStarted_" or "plateCastStarted_") .. id] = nil
+			store[look.kind .. "Started_" .. id] = nil
 			for _, part in ipairs({ "Size", "R", "G", "B" }) do
-				if look.kind == "uf" then store["ufBorder" .. part .. "_" .. id] = nil end
+				if look.kind ~= "plateCast" then store[look.kind .. "Border" .. part .. "_" .. id] = nil end
 			end
 		end
 	end
+end
+function ns.OwnLooksForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Live(key, default)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = default end
+		return value
+	end
+	-- (Your bar's width first: it asks the gate as it was.)
+	-- (Never saved: it was the game's. What it's left out against already starts on.)
+	if not (store.plateCastOn_PLAYER and Live("plateCastOwn_PLAYER", false)) then
+		if Live("plateCastPlayerWidth", 1) ~= 1 then store.plateCastPlayerWidth = 1 end
+		if Live("plateCastPlayerWidthUnit", "pct") ~= "pct" then store.plateCastPlayerWidthUnit = "pct" end
+	end
+	OwnLooksLess(store, base, OWN_LOOKS)
 	for _, id in ipairs({ "PLAYER", "TARGET", "BOSS" }) do
 		if store["plateCastOn_" .. id] == nil then store["plateCastOn_" .. id] = false end
 	end
@@ -9596,8 +9607,16 @@ function ns.OwnLooksForImport(store, base)
 		end
 	end
 end
-function ns.OwnLooksForOld(db)
-	local Convert = ns.OwnLooksForImport
+-- Raid Frames' Style is one page too since 2026-12-26 (Tools/raid-frames-one-page-plan.md): the raid's, the party's
+-- and the arena's own looks the same way, once, in the same saves. Nothing looks different:
+-- Tools/offline/raidlooksmatrix.lua. Cost: once ever, ~90 keys per saved copy.
+local RAID_LOOKS = { { kind = "rf", gate = "rfOwn_", ids = { "RAID", "PARTY", "ARENA" } } }
+function ns.RaidLooksForImport(store, base)
+	if type(store) == "table" then OwnLooksLess(store, base, RAID_LOOKS) end
+end
+-- (convert: which of the two; the unit frames' and cast bars' left out.)
+function ns.OwnLooksForOld(db, convert)
+	local Convert = convert or ns.OwnLooksForImport
 	local function Base(name)
 		local ok, base = pcall(ns.RawProfileBase, name)
 		return ok and type(base) == "table" and base or nil
@@ -9850,6 +9869,17 @@ STEPS[#STEPS + 1] = function()
 		end
 	end
 	db.deathPageV1 = true
+end
+
+-- The raid frame groups' own looks (ns.RaidLooksForImport, by the unit frames' above).
+STEPS[#STEPS + 1] = function()
+	if ns.db.raidLooksV1 then return end
+	if not ns.newInstall then
+		-- (Style left out: once it's back, its defaults are what's compared.)
+		if not ns.ModuleLoaded("style") then return end
+		ns.OwnLooksForOld(ns.db, ns.RaidLooksForImport)
+	end
+	ns.db.raidLooksV1 = true
 end
 
 -- Combat Text has no "Your damage" of its own since 2026-12-25 (Style/CombatTextMenu.lua): what was set on it goes to

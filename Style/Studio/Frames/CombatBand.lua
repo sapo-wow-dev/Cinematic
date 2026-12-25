@@ -360,17 +360,10 @@ local RAID_VARIANTS = { { id = "default", label = L["Default"] }, { id = "RAID",
 	{ id = "PARTY", label = L["Party"] } }
 -- (Arena frames: only retail has them.)
 if ns.isRetail then RAID_VARIANTS[#RAID_VARIANTS + 1] = { id = "ARENA", label = L["Arena"] } end
-local RK = Keyer("raid", "default", function(base, v)
-	local part = base:match("^rfBorder(%u%l*)$")
-	if part and part ~= "" then return "rfBorder_" .. v .. part end
-	return base .. "_" .. v
-end)
+local RK = Keyer("raid", "default", function(base, v) return OwnField(base, v, "rfOwn_" .. v) end)
 local function UnitDrawsParty() return not RaidDrawsParty() end
-local function RaidOwn(db, v)
-	if v == "PARTY" and UnitDrawsParty() then return false end
-	if v == nil or v == "default" then return true end
-	return db["rfOwn_" .. v] and true or false
-end
+-- (As the unit frames': every group's settings can change, but the party's while it's drawn as unit frames.)
+local function RaidOwn(_, v) return not (v == "PARTY" and UnitDrawsParty()) end
 local RaidTest = ByVariant("raid", RaidOwn)
 local function RaidIs(key, ...)
 	local want = { ... }
@@ -390,12 +383,6 @@ local function RaidOwnField(v)
 			set = function(value) local db = ns.GetDB() if db then db["rfOwn_" .. v] = value == "own" end end }
 	end
 	return raidOwnFields[v]
-end
-local function RaidFollowsNote()
-	return R.Note(L["Follows Default. To give it a look of its own, change Look from in the Bar part."], {
-		shown = ByVariant("raid", function(db, v)
-			return v ~= "default" and not (v == "PARTY" and UnitDrawsParty()) and not db["rfOwn_" .. v]
-		end) })
 end
 local unitPartyShown = ByVariant("raid", function(_, v) return v == "PARTY" and UnitDrawsParty() end)
 local function RaidTile(p)
@@ -425,13 +412,12 @@ ns.StyleFrame("raid", {
 			R.Group("Look",
 				LookFrom("raid", "default", RaidOwnField, {
 					{ "default", L["Follows Default"], L["This group looks as Default says."] },
-					{ "own", L["Its own look"], L["This group has its own copy of every setting here."] },
+					{ "own", L["Its own look"], L["What you change here is this group's alone; the rest follows Default."] },
 				}, { inherit = "default", default = "default", free = true,
 					tip = L["Whether this group looks as Default says or has its own look."],
 					test = ByVariant("raid", function(_, v) return not (v == "PARTY" and UnitDrawsParty()) end) }),
 				R.Note(L["The game draws your party as its own frames now, so Unit Style sets its look."], { shown = unitPartyShown }),
-				R.Button(L["Open Unit Style"], function() ns.OpenStylePage("Unit Style", "unit", "PARTY") end, { shown = unitPartyShown }),
-				RaidFollowsNote()),
+				R.Button(L["Open Unit Style"], function() ns.OpenStylePage("Unit Style", "unit", "PARTY") end, { shown = unitPartyShown })),
 			R.Group("Bar",
 				R.Texture(RK("rfTexture"), { tip = L["The health bar's fill, including textures other addons share."], test = RaidTest }),
 				VariantRgb("raid", R.Color(RK("rfHealthColor"), L["Color"], HealthChoices(L["As the game's options say (class colors, or green)."]),
@@ -453,7 +439,6 @@ ns.StyleFrame("raid", {
 					test = ByVariant("raid", function(db, v) return RaidOwn(db, v) and Studio.Get(RK("rfBorder")(v)) ~= "game" end) })),
 		} },
 		{ id = "name", label = L["Name"], region = function(p) local t = RaidTile(p) return t and t.name end, groups = {
-			R.Group("Look", RaidFollowsNote()),
 			R.Group("Text",
 				R.Font(RK("rfFont"), { tip = L["The font for names."], test = RaidTest }),
 				R.Slider(RK("rfNameSize"), L["Size"], 50, 150, 5, "%", { scale = 100, test = RaidTest,
@@ -465,12 +450,10 @@ ns.StyleFrame("raid", {
 				R.Shadow(RK("rfShadow"), { test = RaidTest })),
 		} },
 		{ id = "border", label = L["Border"], region = function(p) return RaidTile(p) end, groups = {
-			R.Group("Look", RaidFollowsNote()),
 			R.Group("Border", VariantBorder("raid", RK("rfBorder"), RK("rfBorderSize"), RgbOf(RK, "rfBorder"),
 				{ game = true, test = RaidTest, tip = L["The border around each frame: the game's or one of ours."] })),
 		} },
 		{ id = "tile", label = L["Tile"], region = function(p) local t = RaidTile(p) return t and t.ground or t end, groups = {
-			R.Group("Look", RaidFollowsNote()),
 			R.Group("Background",
 				VariantRgb("raid", R.Color(RK("rfGroundColor"), L["Tile background"], { { "game", L["The game's"] },
 					{ "custom", L["Custom"], L["Tints the game's background a color of your own."] } }, nil, "custom",

@@ -225,6 +225,25 @@ return {
     source = "the dev copy's error window, 2026-12-09 (WoW Forever)",
   },
   {
+    id = "raidstylepage-own-raid-frame-secrets",
+    status = "fixed",
+    title = "The Raid Frames page test's own raid frame ran the game's range and health checks (CompactUnitFrame.lua 1049, 1205)",
+    -- (Its 1205 maxHealth errors read the same as test-global-swap-taint's: told apart by the 1049 beside them.)
+    match = { all = { "CompactUnitFrame.lua", "local 'checkedRange' (a secret boolean value", "tainted by 'CinematicDev'" } },
+    why = {
+      call = "checkedRange and not inRange in CompactUnitFrame_UpdateInRange (1049); maxHealth <= 0 on a health change (1205)",
+      caller = "/cine debug raidstylepage, step real: CompactUnitFrame_SetUnit on a frame the test made from CompactUnitFrameTemplate",
+      path = "the test's SetUnit -> CompactUnitFrame_UpdateAll -> UpdateInRange errors; SetUnit had registered its events, so each health change after it errors again",
+      rule = "UnitInRange and health are secret to code an addon started, out of a fight and solo too (both clients, 2026-12-25)",
+      pattern = "a whole setup function of the game's called from our code, on a frame of ours: every check in it runs as ours",
+    },
+    dont = "Never call CompactUnitFrame_SetUnit, _SetUpFrame or _UpdateAll from our code. For a stand-in: DefaultCompactUnitFrameSetup with no unit, then CompactUnitFrame_UpdateHealthColor and _UpdateName, its events and scripts off.",
+    fix = "2026-12-25: Dev/RaidStylePageTest.lua DressReal makes only those three calls, and the frame hears nothing. The player copy never calls them (Style/RaidStyle.lua hooks them only)",
+    seen = { "2026-12-25" },
+    example = [[...ddOns/Blizzard_UnitFrame/Shared/CompactUnitFrame.lua:1049: attempt to perform boolean test on local 'checkedRange' (a secret boolean value, while execution tainted by 'CinematicDev')]],
+    source = "test queue q9dce, retail 15:50 and Forever 15:57, 2026-12-25",
+  },
+  {
     id = "gametextmove-place-table-taints",
     status = "fixed",
     title = "Blizzard_CombatText errors on a secret lowestMessage after our probe wrote CombatText.textLocations",

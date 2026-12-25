@@ -97,9 +97,10 @@ local function Sel(k, l, options, opts) return With({ t = "sel", k = k, l = l, o
 local function Sw(k, l, opts) return With({ t = "sw", k = k, l = l, yes = true, no = false }, opts) end
 local function Nav(to, l, keys, sum, opts) return With({ t = "nav", to = to, l = l, keys = keys, sumOf = sum }, opts) end
 
--- One page of the two. spec: page (its id), title, intro, switch, frame (Studio.frames'), kind and gate (its own
--- looks), ids { id, name }, parts { t, name, keys, sum }, rows (by view, functions of P and an id), and its own say:
--- see UNITS and CASTS below.
+-- One such page. spec: page (its id), title, intro, switch, tabs (its feature's), frame (Studio.frames'), kind and
+-- gate (its own looks), ids { id, name }, parts { t, name, keys, sum }, rows (by view, functions of P and an id), and
+-- its own say: see UNITS and CASTS below, and RaidPage.lua's. who: whose sample the pages for all of them show
+-- ("all": one of its own, nothing to pick).
 local function MakePage(spec)
 	local P = { PAGE = spec.page, spec = spec, view = { t = "home" }, pages = {}, who = spec.who }
 	local function Shown(id) return not (spec.elsewhere and spec.elsewhere(id)) end
@@ -115,6 +116,8 @@ local function MakePage(spec)
 		if not stem and key:find("[RGB]$") then
 			stem = key:sub(1, -2)
 			for _, part in ipairs(RGB) do if ns.DEFAULTS[stem .. part] == nil then stem = key end end
+			-- (rfGround, its opacity, isn't rfGroundR's color.)
+			if stem ~= key and type(ns.DEFAULTS[stem]) == "number" then stem = stem .. " color" end
 		end
 		stem = stem or key
 		if not groups[stem] then groups[stem] = {} end
@@ -319,7 +322,7 @@ local function MakePage(spec)
 				local line = { w = 0, h = 0 }
 				for _, id in ipairs(ids) do
 					if Shown(id) then
-						local unit = P.Unit(id)
+						local unit = P.Unit(id, nil, true)
 						unit:Show()
 						unit:SetScale(1)
 						unit.w, unit.h = unit:Dress()
@@ -330,14 +333,16 @@ local function MakePage(spec)
 				lines[#lines + 1] = line
 				wide, tall = math.max(wide, line.w + (#line + 1) * 12), tall + line.h
 			end
+			-- (spec.crowdGap: this far apart in the middle, along their tops, in place of spread out.)
+			local together = spec.crowdGap
 			local fit = math.min(spec.crowdScale, WIDTH / math.max(1, wide), (STAGE - (#lines + 1) * 5) / math.max(1, tall))
 			local gap = (STAGE - tall * fit) / (#lines + 1)
 			local y = gap
 			for _, line in ipairs(lines) do
-				local space = (WIDTH - line.w * fit) / (#line + 1)
-				local x = space
+				local space = together or (WIDTH - line.w * fit) / (#line + 1)
+				local x = together and (WIDTH - line.w * fit - (#line - 1) * space) / 2 or space
 				for _, unit in ipairs(line) do
-					unit:Put(x, y + (line.h - unit.h) * fit / 2, fit)
+					unit:Put(x, y + (together and 0 or (line.h - unit.h) * fit / 2), fit)
 					unit:SetAlpha(P.hot and P.hot ~= unit.id and 0.3 or 1)
 					x = x + unit.w * fit + space
 				end
@@ -354,25 +359,27 @@ local function MakePage(spec)
 		end
 		local part = spec.partOf[view.t] or view.t
 		for _, unit in pairs(P.units) do
-			for name, spot in pairs(unit.spots or {}) do spot.lit:SetShown(not crowd and name == part and unit:IsShown()) end
+			for _, spot in pairs(unit.spots or {}) do spot.lit:SetShown(not crowd and spot.part == part and unit:IsShown()) end
 		end
 		local last = Studio.CanUndo()
-		P.undo:SetShown(last ~= nil and last:find(L[spec.title] .. " · ", 1, true) == 1)
+		P.undo:SetShown(last ~= nil and last:find(L[spec.title] .. " · ", 1, true) == 1 and not (spec.noteLow and not ns.StyleOn(spec.switch, DB())))
 		P.undo:SetPoint("BOTTOMLEFT", 14, 2)
-		P.pick:SetShown(not crowd and not r)
+		P.pick:SetShown(not crowd and not r and P.who ~= "all")
 		if not crowd and not r then P.pick:SetWords(LABEL[P.who]) end
 	end
 	P.DrawStage = DrawStage
 	P.units = {}
-	-- One of them on the stage: spec.sample makes it (Dress gives its size, spots its parts to click).
-	function P.Unit(id, mood)
-		local key = id .. (mood or "") .. (spec.variant and spec.variant(id) or "")
+	-- One of them on the stage: spec.sample makes it (Dress gives its size, spots its parts to click). crowd: with the
+	-- others (its own sample only where spec.variant says so).
+	function P.Unit(id, mood, crowd)
+		local variant = spec.variant and spec.variant(id, crowd) or ""
+		local key = id .. (mood or "") .. variant
 		local unit = P.units[key]
 		if unit then return unit end
 		unit = CreateFrame("Button", nil, P.stage)
 		unit.id, unit.spots = id, {}
 		P.units[key] = unit
-		spec.sample(unit, id, mood)
+		spec.sample(unit, id, mood, variant)
 		unit:SetScript("OnClick", function() if Crowded() then P.Open("one", id) end end)
 		unit:SetScript("OnEnter", function() P.Point(id) end)
 		unit:SetScript("OnLeave", function() P.Point(nil) end)
@@ -384,12 +391,13 @@ local function MakePage(spec)
 		end
 		return unit
 	end
-	-- A part of one to click: over region, it opens part.
-	function P.Spot(unit, part, region, over)
+	-- A part of one to click: over region, it opens part. (n: one of several of that part; level: over the others there.)
+	function P.Spot(unit, part, region, over, n, level)
 		local spot = CreateFrame("Button", nil, unit)
+		spot.part = part
 		spot:SetPoint("TOPLEFT", region, "TOPLEFT", -(over or 1), over or 1)
 		spot:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", over or 1, -(over or 1))
-		spot:SetFrameLevel(unit:GetFrameLevel() + 40)
+		spot:SetFrameLevel(unit:GetFrameLevel() + 40 + (level or 0))
 		spot.lit = CreateFrame("Frame", nil, spot)
 		spot.lit:SetPoint("TOPLEFT", -2, 2)
 		spot.lit:SetPoint("BOTTOMRIGHT", 2, -2)
@@ -405,7 +413,7 @@ local function MakePage(spec)
 			P.Point(nil)
 			if not Crowded() then DrawStage() end
 		end)
-		unit.spots[part] = spot
+		unit.spots[part .. (n or "")] = spot
 		return spot
 	end
 	-- One pointed at: the others dimmed, its line under the stage lit.
@@ -477,7 +485,7 @@ local function MakePage(spec)
 		for i, each in ipairs(spec.ids) do
 			local id = each[1]
 			local line = K.Line(two, i, PART_H, LABEL[id], function()
-				if not Shown(id) then return ns.OpenOptions(spec.elsewherePage) end
+				if not Shown(id) then return spec.openElsewhere(id) end
 				P.Open("one", id)
 			end)
 			line.own = K.Own(line, api.ownTip, function() Write(LABEL[id] .. " > " .. L["Default"], spec.clearAll(P, id)) end)
@@ -496,7 +504,7 @@ local function MakePage(spec)
 				if words == L["Default"] and line.sum:GetWidth() > 0 and line.sum:GetStringWidth() > line.sum:GetWidth() + 0.5 then line:SetSummary("") end
 			end
 			for id, line in pairs(self.kinds) do
-				line:SetSummary(Shown(id) and (spec.kindSum and spec.kindSum(P, id) or "") or L["Raid Frames"])
+				line:SetSummary(Shown(id) and (spec.kindSum and spec.kindSum(P, id) or "") or L[spec.elsewhereName])
 				line.own:SetShown(Shown(id) and (HasOwn(id) or spec.ownToo ~= nil and spec.ownToo(id)))
 			end
 		end
@@ -615,7 +623,7 @@ local function MakePage(spec)
 		P.canvas, P.content = canvas, content
 		content.fitTail = 0
 		local title = kit.Label(content, "GameFontNormalLarge", L[spec.title])
-		local tabs = ns.PageTabs(content, ns.ShowInTabs("units"), ns.ShowInIndex("units", spec.page))
+		local tabs = ns.PageTabs(content, ns.ShowInTabs(spec.tabs), ns.ShowInIndex(spec.tabs, spec.page))
 		title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
 		local intro = kit.PageIntro(content, title, L[spec.intro])
 		local switch = kit.PageSwitch(content, spec.switch, L["Enable Page"], L[spec.switchTip], intro, function()
@@ -659,9 +667,10 @@ local function MakePage(spec)
 				P.Draw()
 			end)
 			-- (While they aren't styled, by this page's switch or one over it.)
-			P.note = K.Text(stage, "GameFontHighlightSmall", L["Off"] .. ": " .. L["The game's"]:lower(), "BOTTOMLEFT", 14, { 1, 0.55, 0.3 })
+			-- (spec.noteLow: in Undo's place, short, where the stage's top left is taken.)
+			P.note = K.Text(stage, "GameFontHighlightSmall", spec.noteLow and L["Off"] or L["Off"] .. ": " .. L["The game's"]:lower(), "BOTTOMLEFT", 14, { 1, 0.55, 0.3 })
 			P.note:ClearAllPoints()
-			P.note:SetPoint("TOPLEFT", 14, -8)
+			P.note:SetPoint(spec.noteLow and "BOTTOMLEFT" or "TOPLEFT", 14, spec.noteLow and 8 or -8)
 			P.note.searchSkip = true
 			local over = CreateFrame("Frame", nil, stage)
 			over:SetAllPoints()
@@ -701,9 +710,14 @@ local function MakePage(spec)
 				if stage:IsVisible() then P.Draw() end
 			end })
 			canvas:SetScript("OnShow", kit.PageShown(function()
-				P.view, P.next = P.next or { t = "home" }, nil
+				-- (Where it was asked to open is kept till the next frame: opened the first time, it's shown more than
+				-- once in this one, and the second time went back to the first page.)
+				P.view = P.next or { t = "home" }
 				kit.Refresh()
-				C_Timer.After(0, function() P.Go(P.view) end)
+				C_Timer.After(0, function()
+					P.next = nil
+					P.Go(P.view)
+				end)
 			end, content))
 		end
 		ns.LazyPageBody(canvas, spec.page, MakeBody)
@@ -818,10 +832,11 @@ local function HealthTip(lead) return lead == "class" and L["Class"] or lead == 
 local UNITS = {
 	page = "Unit Style", title = "Unit Frame Style", intro = "How your player, target, focus, pet and party frames look.",
 	switch = "ufStyle", switchTip = "Turn this on to style the unit frames as this page says, or off to keep the game's own look.",
-	frame = "unit", kind = "uf", gate = "ufOwn_", who = "TARGET", theme = true,
+	frame = "unit", kind = "uf", gate = "ufOwn_", who = "TARGET", theme = true, tabs = "units",
 	ids = { { "PLAYER", "Player" }, { "TARGET", "Target" }, { "FOCUS", "Focus" }, { "PET", "Pet" }, { "TOT", "Target of target" }, { "PARTY", "Party" } },
 	crowd = { { "PLAYER", "TARGET", "FOCUS" }, { "PET", "TOT", "PARTY" } }, crowdScale = 0.94, oneScale = 2,
-	elsewhere = function(id) return id == "PARTY" and ns.RaidStyleParty and ns.RaidStyleParty() end, elsewherePage = "Raid Style",
+	elsewhere = function(id) return id == "PARTY" and ns.RaidStyleParty and ns.RaidStyleParty() end, elsewhereName = "Raid Frames",
+	openElsewhere = function() ns.OpenOptions("Raid Style") end,
 	titles = { bars = "Bars", byHealth = "By health", gradient = "Gradient", name = "Name", nameMore = "More", strip = "Name background",
 		portrait = "Portrait", border = "Border" },
 	more = { nameMore = "name" },
@@ -980,7 +995,7 @@ local MOOD_OF = { PLAYER = "cast", TARGET = "locked", BOSS = "channel" }
 local CASTS = {
 	page = "Unit Cast Style", title = "Cast Style", intro = "How the unit frames' cast bars look.",
 	switch = "unitCastStyle", switchTip = "When on, the cast bars look the way this page sets them. When off, they use the game's own look.",
-	frame = "cast", kind = "plateCast", gate = "plateCastOwn_", who = "PLAYER",
+	frame = "cast", kind = "plateCast", gate = "plateCastOwn_", who = "PLAYER", tabs = "units",
 	ids = { { "PLAYER", "Your cast bar" }, { "TARGET", "Target & focus" }, { "BOSS", "Boss & arena" } },
 	crowd = { { "PLAYER" }, { "TARGET", "BOSS" } }, crowdScale = 1.4, oneScale = 2.2,
 	titles = { bar = "Bar", castColors = "Colors", text = "Spell name", textMore = "More", icon = "Icon", border = "Border" },
@@ -1172,6 +1187,9 @@ local CASTS = {
 	},
 }
 
+-- (For the same page about other frames: RaidPage.lua.)
+ns.LookPage = { Make = MakePage, Textures = Textures, Fonts = Fonts, NameIn = NameIn, DotOf = DotOf, With = With, Percent = Percent,
+	Seg = Seg, Sel = Sel, Nav = Nav, Sized = Sized, BORDERS = BORDERS, SHADOWS = SHADOWS, FADES = FADES, OUTLINES = OUTLINES, HealthTip = HealthTip }
 ns.unitPage = MakePage(UNITS)
 ns.castPage = MakePage(CASTS)
 ns.CreateUnitStylePanel, ns.CreateUnitCastStylePanel = ns.unitPage.Create, ns.castPage.Create

@@ -11,27 +11,6 @@
 --   6 buttons   every editor button clicked, and what it does
 -- Every setting it touches is put back at the end. Into CinematicDB.styleStudioTestLog.
 local _, ns = ...
-local L = ns.L
-
--- The buttons shown in a Look panel, by their words: { [text] = button }.
-local function PanelButtons(frame, out, depth)
-	out, depth = out or {}, depth or 0
-	if depth > 12 then return out end
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if child:IsVisible() and child.GetText and child:IsObjectType("Button") then
-			local ok, text = pcall(child.GetText, child)
-			if ok and type(text) == "string" and text ~= "" then out[text] = child end
-		end
-		PanelButtons(child, out, depth + 1)
-	end
-	return out
-end
-local function SortedKeys(t)
-	local list = {}
-	for k in pairs(t) do list[#list + 1] = tostring(k) end
-	table.sort(list)
-	return list
-end
 
 local TOUCHED = { "styleGeneral", "tooltipStyle", "tooltipTextSize", "tooltipEdge", "tooltipBack", "tooltipAlpha",
 	"tooltipOutline", "tooltipShadow", "tooltipBar", "tooltipNames", "tooltipBarHeight", "tooltipFont",
@@ -540,39 +519,6 @@ ns.TestKit.Define({
 		-- old pages back except for nameplates". Each opens with its editor, a part picked.
 		-- Name Style left it 2026-11-30: its rows grid is back, the user's word.)
 		-- (Name Style's rows grid and its Look panels went with its one page, 2026-12-25: /cine debug namestylepage.)
-		{ key = "names", title = "Raid Style: a row's Look panel", handsOff = true, run = function(r)
-			r:Set("styleGeneral", true)
-			local open
-			-- (Other pages' Look panels keep them: Raid Frame Style's first row's. Cast Bar
-			-- Style's row buttons open a menu, not the panel: run q5aac found none to click.)
-			r:Set("rfStyle", true)
-			r:Probe("open Raid Style", ns.OpenOptions, "Raid Style")
-			r:Sleep(0.6)
-			local castCanvas = ns.settingsCanvases and ns.settingsCanvases["Raid Style"]
-			local castButton
-			local function FindLook(frame, depth)
-				if castButton or not frame or depth > 25 then return end
-				for _, child in ipairs({ frame:GetChildren() }) do
-					if child.opensLook and child:GetScript("OnClick") then castButton = child return end
-					FindLook(child, depth + 1)
-				end
-			end
-			FindLook(castCanvas, 0)
-			if not castButton then
-				r:Fail("Raid Style: no Look panel button found")
-			else
-				open = ns.LookPanelOpen and ns.LookPanelOpen()
-				if open then open:Hide() end
-				r:Probe("click Raid Style's " .. tostring(castButton.searchLabel), castButton:GetScript("OnClick"), castButton)
-				r:Sleep(0.8)
-				local pop = ns.LookPanelOpen and ns.LookPanelOpen()
-				local shown = pop and PanelButtons(pop) or {}
-				r:Verdict(shown[L["Copy look"]] ~= nil and shown[L["Paste"]] ~= nil,
-					("Raid Style's Look panel keeps Copy look and Paste (shown: %s)"):format(table.concat(SortedKeys(shown), ", ")))
-				if pop then r:Shot("Raid Style's Look panel", { behind = { SettingsPanel, pop } }) end
-				if pop then pop:Hide() end
-			end
-		end },
 		{ key = "editors", title = "the editor on Range Hint", handsOff = true,
 			proven = "stylestudio run qefd7 (2026-11-30): Layout and Range Hint editors shown, parts picked",
 			run = function(r)

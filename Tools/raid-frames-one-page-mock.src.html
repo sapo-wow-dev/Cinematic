@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Raid Frames, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Raid Frames Style page on one screen: a party, a raid and arena opponents on top, a Look list (theme, bars, name, background, border) and a list of groups to change on their own. Every line opens its few settings in the same space, with a back button. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+#what input{width:18px;height:18px;accent-color:var(--green)}
+.tabs .sw{padding:0}.sum{overflow:hidden;padding:2px 0 2px 1px}.sum i{flex:none;box-shadow:0 0 0 1px #77777d}.dots label i{box-shadow:0 0 0 1px #77777d}
+#frames{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;gap:26px}
+#stage.crowd #frames{align-items:flex-start;padding-top:7px}
+.g1{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:6px;transition:opacity .12s}
+.g1.dim{opacity:.3}
+#stage.crowd .g1:hover{outline:1.5px solid #ffffffb0;outline-offset:3px}
+.g1 small{color:#8d9498;font-size:12px;line-height:14px;white-space:nowrap}
+.cols{display:flex}.cols>span{display:flex;flex-direction:column}
+.f{position:relative;flex:none;display:block}
+.f>*{position:absolute;padding:0;display:block}
+.f .hp{overflow:hidden}
+.f .nmx{line-height:1.1;white-space:nowrap;text-align:left}
+.f button:hover,.f button.now{outline:1.5px solid #ffffffc0;outline-offset:-1px;border-radius:3px}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Raid Frames, one page</h1><button id="again">Start over</button>
+<div id="what"><label>Language <select id="lang"></select></label><label><input type="checkbox" id="own"> Party has its own frames</label><label><input type="checkbox" id="retail"> Retail</label><label><input type="checkbox" id="classy" checked> Class colors on in the game's options</label></div>
+<ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px" data-t>Interface</div><div class="g" style="padding-left:20px" data-t>Combat</div><div style="padding-left:30px" data-t>Unit Frames</div><div class="on" style="padding-left:30px" data-t>Party &amp; Raid</div><div style="padding-left:30px" data-t>Action Bars</div><div style="padding-left:20px" data-t>Nameplates</div><div style="padding-left:20px" data-t>Info</div><div style="padding-left:20px" data-t>Addons</div><div style="padding-left:10px" data-t>Camera</div><div style="padding-left:10px" data-t>Atmosphere</div><div style="padding-left:10px" data-t>Visions</div><div style="padding-left:10px" data-t>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span data-t>Party &amp; Raid</span><i class="sw on"></i></div>
+<div class="tabs"><span data-t>Party</span><span data-t>Raid</span><span data-t>Show Advanced</span><span class="on"><b style="font-weight:400" data-t>Style</b> <button class="sw on" id="power" role="switch" style="transform:scale(.85)" aria-label="Style"></button></span><em data-t>All styles »</em></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div><div id="say" role="status" hidden></div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img;
+const $=i=>document.getElementById(i),J=JSON.stringify;
+let lang="";
+// a word in the picked language, as the addon has it now (English where it has none)
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+// ---- the groups: RaidStyle.lua's GROUPS. A frame is the game's own 72 x 36 (CompactUnitFrame.lua).
+const W=72,H=36;
+const G={RAID:["Raid",[["Thrall","SHAMAN",.5],["Sylvanas","HUNTER",.8],["Valeera","ROGUE",.3]],[["Gul'dan","WARLOCK",.85],["Malfurion","DRUID",1],["Tyrande","PRIEST",.7]],[["Liadrin","PALADIN",.95],["Khadgar","MAGE",.6],["Saurfang","WARRIOR",.45]],[["Rexxar","HUNTER",1],["Anduin","PRIEST",.75],["Baine","WARRIOR",.9]]],
+ PARTY:["Party",[["Varian","WARRIOR",.9],["Uther","PALADIN",.55],["Jaina","MAGE",.75]]],
+ ARENA:["Arena",[["Garrosh","WARRIOR",.7],["Kael'thas","MAGE",.45]]]};
+const CLASS={WARRIOR:"#c69b6d",PALADIN:"#f48cba",MAGE:"#3fc7eb",ROGUE:"#fff468",HUNTER:"#aad372",WARLOCK:"#8788ee",DRUID:"#ff7c0a",SHAMAN:"#0070dd",PRIEST:"#ffffff"};
+
+// ---- settings: a group's own > All's ("" = Style General's; it follows no theme here, so the game's)
+const GAME={tex:"",hc:"game",h1:"#33cc66",h2:"#ffcc1a",h3:"#e62626",grad:"off",g1:"#1a1a1a",dir:"right",nc:"game",ns:100,font:"",out:"-1",sh:"",gc:"game",go:100,back:50,border:"",bs:1,bc:"#000000"};
+const KEYS={bars:["tex","hc","h1","h2","h3","grad","g1","dir"],name:["ns","nc","font","out","sh"],background:["gc","go","back"],border:["border","bs","bc"]};
+const PARTS=Object.keys(KEYS);
+const TEX=DATA.tex,FONTS=DATA.fonts,BORDERS=[["","Default"],["game","The game's"],["none","None"],["thin","Thin"],["thick","Thick"],["custom","My own"]];
+const nameIn=(list,v)=>T((list.find(e=>e[0]===v)||["",""])[1]);
+const fresh=()=>({all:{},own:{},off:false});
+let st=fresh(),past=[],stack=[{t:"home"}],hot="",try1=null,own=false,retail=false,classy=true,clicks=0,mark=0,done=[],live=null;
+const view=()=>stack[stack.length-1],home=()=>view().t==="home";
+const shownIds=()=>["PARTY","RAID","ARENA"].filter(i=>!(i==="PARTY"&&own)&&!(i==="ARENA"&&!retail));
+function V(id,k){if(st.off)return GAME[k];const mine=st.own[id];
+ if(try1&&try1.k===k&&(try1.r===id||try1.r==="all"&&mine?.[k]===undefined))return try1.v;
+ return mine?.[k]??st.all[k]??GAME[k]}
+const isOwn=(id,ks)=>id!=="all"&&!st.off&&ks.some(k=>st.own[id]?.[k]!==undefined);
+function put(id,k,v){if(id==="all"){delete st.all[k];if(v!==GAME[k])st.all[k]=v;return}
+ const o=st.own[id]=st.own[id]||{};delete o[k];if(v!==(st.all[k]??GAME[k]))o[k]=v;if(!Object.keys(o).length)delete st.own[id]}
+function clear(id,ks){for(const k of ks)delete st.own[id]?.[k];if(st.own[id]&&!Object.keys(st.own[id]).length)delete st.own[id]}
+
+// ---- drawing, at the game's own size
+const box=(x,y,w,h,z)=>`left:${x*z}px;top:${y*z}px;width:${w*z}px;height:${h*z}px;`;
+const mixc=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,"0")).join("");
+const rgba=(c,a)=>`rgba(${[1,3,5].map(i=>parseInt(c.substr(i,2),16)).join()},${a})`;
+const usual=t=>t===""||t==="game";
+const pen=document.createElement("canvas").getContext("2d");
+const wide=(t,px,f)=>{pen.font=`${px}px ${!usual(f)?`'f${f}',`:""}MarcellusHere,serif`;return pen.measureText(t).width};
+const lineW=id=>{const b=V(id,"border");return usual(b)?0:b==="none"?-1:b==="custom"?V(id,"bs"):b==="thick"?2:1};
+const WAY={right:"to right",left:"to left",down:"to bottom"},GREEN="#00ff00",GROUND="#141414";
+function barColor(id,cls,h){const c=V(id,"hc");
+ return c==="game"?(id==="ARENA"&&!classy?"#ff0000":classy?CLASS[cls]:GREEN):c==="class"?CLASS[cls]:c==="health"?(h>.5?mixc(V(id,"h2"),V(id,"h1"),(h-.5)*2):mixc(V(id,"h3"),V(id,"h2"),h*2)):c}
+// one frame: its background, our border and dark behind the bar, its health, its name
+function tile(id,[name,cls,h],z,E){const n=lineW(id),t=V(id,"tex"),c=barColor(id,cls,h),g=V(id,"grad"),to=g==="shade"?mixc(c,"#000000",.65):V(id,"g1"),gc=V(id,"gc"),bw=W-2,bh=H-2;
+ const at=(p,css,inner="",cl="")=>`<${E} class="${cl}" ${E==="button"?`data-p="${p}" aria-label="${esc(T(TITLE[p]))}: ${name}"`:""} style="${css}">${inner}</${E}>`;
+ const fill=`background:${t==="flat"?"":`url(${IMG[usual(t)?"fill":"bar"+t]}) 0 0/${usual(t)?`${32*z}px ${32*z}px`:"100% 100%"},`}linear-gradient(${WAY[V(id,"dir")]},${c},${g==="off"?c:to});background-blend-mode:multiply;`;
+ let o=at("background",box(0,0,W,H,z)+`background:${rgba(gc==="game"?GROUND:gc,V(id,"go")/100)};`);
+ if(n)o+=`<i style="${box(1,1,bw,bh,z)}background:rgba(0,0,0,${V(id,"back")/100});pointer-events:none;${n>0?`box-shadow:0 0 0 ${n*z}px ${V(id,"border")==="custom"?V(id,"bc"):"#000"};`:""}"></i>`;
+ o+=at("bars",box(1,1,bw*h,bh,z),`<i style="position:absolute;left:0;top:0;width:${bw*(g==="off"?1:h)*z}px;height:100%;${fill}"></i>`,"hp");
+ const px=10*z*V(id,"ns")/100,f=V(id,"font"),room=(W-7)*z,ow=+V(id,"out");let txt=name;
+ if(wide(txt,px,f)>room){while(txt&&wide(txt+"...",px,f)>room)txt=txt.slice(0,-1);txt+="..."}
+ return `<span class="f" style="width:${W*z}px;height:${H*z}px">${o}${at("name",`left:${4*z}px;top:${3*z}px;font-size:${px}px;${usual(f)?"":`font-family:'f${f}',MarcellusHere,serif;`}color:${V(id,"nc")==="class"?CLASS[cls]:"#fff"};${ow>0?`-webkit-text-stroke:${ow*1.4}px #000;paint-order:stroke fill;`:""}${V(id,"sh")==="none"?"":`text-shadow:${z}px ${z}px 0 #000;`}`,txt,"nmx")}</span>`}
+const TITLE={bars:"Bars",byHealth:"By health",name:"Name",background:"Background",border:"Border"};
+const PART={bars:"bars",byHealth:"bars",name:"name",background:"background"};
+
+// ---- the stage: every group, or the one you opened
+function drawStage(){const v=view(),s=$("stage"),id=document.activeElement?.id,low=home();let h;
+ if(low)h=shownIds().map(u=>`<button class="g1 ${hot&&hot!==u?"dim":""}" id="g1-${u}" data-u="${u}" aria-label="${esc(T(G[u][0]))}"><small>${esc(T(G[u][0]))}</small><span class="cols">${G[u].slice(1,retail?4:5).map(col=>`<span style="gap:${u==="ARENA"?27:0}px">${col.map(m=>tile(u,m,1,"span")).join("")}</span>`).join("")}</span></button>`).join("");
+ // (All's: a raid that has nothing of its own)
+ else{const u=G[v.r]?v.r:"RAID";h=G[u][1].map(m=>tile(v.r,m,2,"button")).join("");h=`<div class="cols" style="gap:${u==="ARENA"?54:0}px">${h}</div>`}
+ s.className=low?"crowd":"";
+ s.innerHTML=`<div id="frames">${h}</div>${st.off?`<span class="corner" style="left:14px;${low?"top:auto;bottom:6px":""}">${esc(T("Off"))}</span>`:past.length?`<button class="corner" id="undo">${esc(T("Undo"))}</button>`:""}`;
+ if(!low&&PART[v.t])s.querySelectorAll(`[data-p=${PART[v.t]}]`).forEach(e=>e.classList.add("now"));
+ if(id&&$(id)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+
+// ---- rows
+const SEG=(k,l,o)=>({t:"seg",k,l,o}),SEL=(k,l,o)=>({t:"sel",k,l,o}),COL=(k,l,lead=[])=>({t:"col",k,l,lead}),SL=(k,l,a,b,s,u)=>({t:"slide",k,l,a,b,s,u}),NAV=(to,l,ks,sum)=>({t:"nav",to,l,ks,sum});
+// (more than one color, as one dot)
+const MANY={class:"conic-gradient(#0070dd 25%,#c69b6d 0 50%,#f48cba 0 75%,#3fc7eb 0)",health:"linear-gradient(90deg,#e62626,#ffcc1a,#33cc66)"};
+const dotOf=c=>`<i style="background:${c}"></i>`;
+const PAGES={
+ bars:r=>[SEL("tex","Texture",TEX),COL("hc","Health color",["game","class","health"]),...(V(r,"hc")==="health"?[NAV("byHealth","By health",["h1","h2","h3"],()=>["h1","h2","h3"].map(k=>dotOf(V(r,k))).join(""))]:[]),
+  SEG("grad","Gradient",[["off","Off"],["shade","Darker"],["on","Your color"]]),...(V(r,"grad")==="on"?[COL("g1","Fades to")]:[]),
+  ...(V(r,"grad")!=="off"?[SEG("dir","Direction",[["right","Left to right"],["left","Right to left"],["down","Top to bottom"]])]:[])],
+ byHealth:()=>[COL("h1","At full"),COL("h2","At half"),COL("h3","Empty")],
+ name:()=>[SL("ns","Size",50,150,5," %"),SEG("nc","Color",[["game","Default"],["class","Class"],["white","White"]]),SEL("font","Font",FONTS),SEL("out","Outline",[["-1","Default"],["0","None"],["1","Thin"],["2","Thick"]]),SEL("sh","Shadow",[["","Default"],["game","The game's"],["on","On"],["none","None"]])],
+ background:r=>[COL("gc","Color",["game"]),SL("go","Opacity",0,100,5," %"),...(lineW(r)?[SL("back","Behind the bar",0,100,5," %")]:[])],
+ border:r=>[SEL("border","Border",BORDERS),...(V(r,"border")==="custom"?[SL("bs","Size",1,4,1," px"),COL("bc","Color")]:[])]};
+const PAL=["#c41f1f","#e67e22","#ffb400","#e8d44d","#46b04a","#2fb3a5","#3b7dd8","#8e5bd0","#d264a8","#9a9aa2","#ffffff"];
+const title=v=>v.t==="one"?T(G[v.r][0]):v.r==="all"?T(TITLE[v.t]):T(G[v.r][0])+": "+T(TITLE[v.t]);
+const SUM={bars:r=>{const c=V(r,"hc");return esc(nameIn(TEX,V(r,"tex")))+(c==="game"?"":dotOf(MANY[c]||c))},
+ name:r=>esc(nameIn(FONTS,V(r,"font")))+(V(r,"ns")!==100?`, ${V(r,"ns")} %`:""),
+ background:r=>{const c=V(r,"gc"),o=V(r,"go");return (c==="game"?o===100?esc(T("Default")):"":dotOf(c))+(o===100?"":o+" %")},
+ border:r=>esc(nameIn(BORDERS,V(r,"border")))+(V(r,"border")==="custom"?dotOf(V(r,"bc")):"")};
+const ownDot=(id,ks,l)=>isOwn(id,ks)?`<button class="own" data-clear="${id}|${ks.join()}" title="Only this one's. Click for the usual." aria-label="${esc(l)}: back to the usual"></button>`:"";
+function rowHtml(R,r,i){const id=`c${i}`,dot=ownDot(r,R.t==="nav"?R.ks:[R.k],R.l),L=esc(T(R.l));
+ if(R.t==="nav")return `<div class="r nav" data-to="${R.to}">${dot}<button class="nm" id="${id}">${L}</button><span class="sum">${R.sum()}</span><i class="go">&gt;</i></div>`;
+ const v=V(r,R.k);let c="";
+ if(R.t==="slide")c=`<input type="range" id="${id}" aria-label="${L}" min="${R.a}" max="${R.b}" step="${R.s}" value="${v}"><output>${v}${R.u}</output>`;
+ if(R.t==="seg")c=`<div class="seg">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-n="${n}" class="${a===v?"on":""}" aria-pressed="${a===v}">${esc(T(b))}</button>`).join("")}</div>`;
+ if(R.t==="sel")c=`<select class="q" id="${id}" aria-label="${L}">${R.o.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${esc(T(b))}</option>`).join("")}</select>`;
+ if(R.t==="col"){const all=[...R.lead,...PAL],other=!all.includes(v),tip={game:"Default",class:"Class",health:"By health"};
+  const look=a=>a==="game"?(R.k==="gc"?GROUND:"#00a400"):MANY[a]||a;
+  c=`<div class="dots">${all.map((a,n)=>`<button id="${id}-${n}" data-c="${a}" class="${a===v?"on":""}" ${tip[a]?`data-t="${esc(T(tip[a]))}"`:""} aria-label="${L}: ${tip[a]?esc(T(tip[a])):"color "+(n-R.lead.length+1)}" aria-pressed="${a===v}"><i style="background:${look(a)}${a==="game"&&R.k==="gc"?";box-shadow:0 0 0 1px #77777d":""}"></i></button>`).join("")}<label class="${other?"on":""}">${other?`<i style="background:${v}"></i>`:"+"}<input type="color" id="${id}-x" value="${other?v:"#ffffff"}" aria-label="${L}: another color"></label></div>`}
+ return `<div class="r">${dot}<span class="nm">${L}</span><div class="c">${c}</div></div>`}
+const step=fn=>{try1=null;const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+const trying=(el,r,k,v)=>{el.onmouseenter=()=>{try1={r,k,v};drawStage()};el.onmouseleave=()=>{try1=null;drawStage()}};
+function wire(host,list,r){[...host.children].forEach((el,i)=>{const R=list[i],set=v=>step(()=>put(r,R.k,v)),s=el.querySelector("[type=range]");
+ if(s){s.oninput=()=>{live=live||J(st);put(r,R.k,+s.value);s.nextElementSibling.textContent=s.value+R.u;drawStage()};s.onchange=()=>{if(live&&live!==J(st))past.push(live);live=null;draw();check()}}
+ const q=el.querySelector("select");if(q)q.onchange=()=>set(q.value);
+ el.querySelectorAll(".seg button").forEach(b=>{const v=R.o[+b.dataset.n][0];b.onclick=()=>set(v);trying(b,r,R.k,v)});
+ el.querySelectorAll("[data-c]").forEach(b=>{b.onclick=()=>set(b.dataset.c);trying(b,r,R.k,b.dataset.c)});
+ const x=el.querySelector("[type=color]");if(x)x.onchange=()=>set(x.value)})}
+
+// ---- under the stage
+const line1=(to,l,sum,dot="",go="&gt;")=>`<div class="ln" data-ln="${to}">${dot}<button class="nm" id="g-${to.replace(":","-")}">${esc(T(l))}</button><span class="sum">${sum}</span><i class="go">${go}</i></div>`;
+const head=v=>`<div class="head"><button id="back">${esc(title(v))}</button></div>`;
+function drawUnder(){const v=view(),r=v.r,u=$("under");
+ if(v.t==="home")u.innerHTML=`<div class="box two"><div><h2>${esc(T("Look"))}</h2>${line1("theme","Theme",esc(T("The game's")),"","»")}${PARTS.map(p=>line1(p+":all",TITLE[p],SUM[p]("all"))).join("")}</div><div><h2>${esc(T("Change it for"))}</h2>${["PARTY","RAID",...(retail?["ARENA"]:[])].map(g=>g==="PARTY"&&own?line1("units",G[g][0],esc(T("Unit Frames")),"","»"):line1("one:"+g,G[g][0],"",ownDot(g,Object.keys(GAME),G[g][0]))).join("")}</div></div>`;
+ else if(v.t==="one")u.innerHTML=head(v)+`<div class="box">${PARTS.map(p=>line1(p+":"+r,TITLE[p],SUM[p](r),ownDot(r,KEYS[p],TITLE[p]))).join("")}</div>`;
+ else{const list=PAGES[v.t](r);u.innerHTML=head(v)+`<div class="box" id="rows">${list.map((R,i)=>rowHtml(R,r,i)).join("")}</div>`;wire($("rows"),list,r)}
+ u.querySelectorAll(".box").forEach(b=>{b.classList.toggle("gone",st.off);b.inert=st.off});
+ u.querySelectorAll('.ln[data-ln^="one:"]').forEach(el=>{el.onmouseenter=()=>{hot=el.dataset.ln.slice(4);drawStage()};el.onmouseleave=()=>{hot="";drawStage()}})}
+// a value too long for its row: a size smaller until it fits, then its name
+const squeeze=()=>$("under").querySelectorAll(".ln .nm").forEach(e=>{const row=e.closest(".ln"),sum=row.querySelector(".sum"),over=()=>row.scrollWidth>row.clientWidth+1||sum.scrollWidth>sum.clientWidth+1;for(let n=14;n>11&&over();)sum.style.fontSize=--n+"px";for(let n=16;n>13&&over();)e.style.fontSize=--n+"px"});
+function draw(){const id=document.activeElement?.id;drawStage();drawUnder();squeeze();const on=!st.off;$("power").className="sw "+(on?"on":"");$("power").setAttribute("aria-checked",on);if(id&&$(id))$(id).focus({preventScroll:true})}
+let sayT;const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{$("say").hidden=true},2200)};
+function open(to,r){hot="";try1=null;const[t,k]=to.split(":");if(t==="theme")return say("Opens Style > General > Themes");if(t==="units")return say("Opens Unit Frames > Style > Party");stack.push({t,r:k||r});draw()}
+function back(){hot="";try1=null;if(stack.length>1)stack.pop();draw()}
+$("power").onclick=()=>{st.off=!st.off;draw()};
+$("under").onclick=e=>{const t=e.target,v=view();if(t.closest("#back"))return back();
+ const c=t.closest("[data-clear]");if(c){const[id,ks]=c.dataset.clear.split("|");return step(()=>clear(id,ks.split(",")))}
+ const n=t.closest("[data-to]");if(n)return open(n.dataset.to,v.r);const l=t.closest("[data-ln]");if(l)open(l.dataset.ln)};
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){st=JSON.parse(past.pop());draw();return check()}if(st.off)return;
+ if(home()){const u=t.closest("[data-u]");if(u)open("one:"+u.dataset.u);return}
+ const p=t.closest("[data-p]"),v=view();if(!p){stack=[{t:"home"}];return draw()}
+ // (another part, in this one's place, so Back still goes where it came from)
+ const to=p.dataset.p;if(v.t===to)return;if(v.t==="byHealth")stack.pop();if(view().t===to)return draw();if(view().t!=="one")stack.pop();open(to+":"+v.r)};
+$("stage").onmouseover=e=>{if(!home())return;const u=e.target.closest("[data-u]");document.querySelectorAll("#under .ln .nm").forEach(n=>n.style.color=u&&n.parentElement.dataset.ln==="one:"+u.dataset.u?"var(--gold)":"")};
+$("stage").onmouseleave=()=>document.querySelectorAll("#under .nm").forEach(n=>n.style.color="");
+addEventListener("keydown",e=>{if(e.key==="Escape"&&stack.length>1)back()});
+
+// ---- over the window: what the mock can show
+const LANGS={"":"English",deDE:"Deutsch",esES:"Español",frFR:"Français",itIT:"Italiano",ptBR:"Português",ruRU:"Русский",koKR:"한국어",zhCN:"简体中文",zhTW:"繁體中文"};
+$("lang").innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+const still=[...document.querySelectorAll("[data-t]")].map(e=>[e,e.textContent]);
+$("lang").onchange=()=>{lang=$("lang").value;for(const[e,t]of still)e.textContent=T(t);draw()};
+const leave=g=>{if(view().r===g)stack=[{t:"home"}];draw()};
+$("own").onchange=()=>{own=$("own").checked;leave("PARTY")};
+$("retail").onchange=()=>{retail=$("retail").checked;leave("ARENA")};
+$("classy").onchange=()=>{classy=$("classy").checked;draw()};
+const TASKS=[["Health bars that turn red as health drops",()=>st.all.hc==="health"],["A thin border around every frame",()=>st.all.border==="thin"],["Bigger names in your party only",()=>st.own.PARTY?.ns>100&&!st.all.ns],["Your party like the raid again",()=>!!done[2]&&!st.own.PARTY]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st=fresh();past=[];done=[];clicks=mark=0;hot="";try1=null;stack=[{t:"home"}];draw();check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();
+Promise.all(["MarcellusHere",...FONTS.map(f=>"f"+f[0])].map(f=>document.fonts.load(`16px '${f}'`))).catch(()=>0).then(draw);
+}
+</script>
+</body>
+</html>

@@ -262,6 +262,7 @@ function ns.ExportProfile(name, longForm)
 		-- 20261230: Combat Text and Text on You are one page each: ns.CombatTextPagesForImport.
 		-- 20270101: Damage Vision has new types, and its look on its own page: ns.DamageTypesForImport.)
 		-- (20270102: Death Vision's page holds its camera, ns.DeathPageFromScene.)
+		-- (20270103: a raid frame group's own look is only what was changed on it, ns.RaidLooksForImport.)
 		-- (20270105: Combat Text has no "Your damage" of its own, ns.CombatTextDamageForImport.)
 		defaultsSince = 20270105,
 	}
@@ -450,6 +451,10 @@ function ns.ReadSharedProfile(text)
 	-- (And one from before Death Vision's page had the death camera: the page on for it. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270102 and ns.DeathPageFromScene then
 		ns.DeathPageFromScene(data.settings)
+	end
+	-- (And a raid frame group's own look, a whole copy before 20270103, as the unit frames' above.)
+	if (tonumber(data.defaultsSince) or 0) < 20270103 and ns.RaidLooksForImport and ns.ModuleLoaded("style") then
+		ns.RaidLooksForImport(data.settings)
 	end
 	-- (And what was set on Combat Text's "Your damage", gone since 20270105. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270105 and ns.CombatTextDamageForImport then

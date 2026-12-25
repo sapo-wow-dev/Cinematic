@@ -46,7 +46,9 @@ for _, key in ipairs(BAR_KEYS) do OWN_KEY[key] = true end
 -- (Every kind of cast bar's and each unit frame's own too since 2026-12-26: theirs count one by one
 -- where set, as the nameplates' do; ns.OwnLookKey, Tools/unit-frames-one-page-plan.md.)
 local OWN_BARS = { PLATE = true, PLAYER = true, TARGET = true, BOSS = true }
-local OWN_FRAMES = { PLAYER = true, TARGET = true, FOCUS = true, PET = true, TOT = true, PARTY = true }
+-- (And each raid frame group's, rf..., since 2026-12-26: Tools/raid-frames-one-page-plan.md.)
+local OWN_FRAMES = { uf = { PLAYER = true, TARGET = true, FOCUS = true, PET = true, TOT = true, PARTY = true },
+	rf = { RAID = true, PARTY = true, ARENA = true } }
 function ns.CastPlateDefault(key)
 	if type(key) ~= "string" then return nil end
 	local base, id = key:match("^(plateCast%a+)_(%u+)$")
@@ -54,36 +56,37 @@ function ns.CastPlateDefault(key)
 		if not (OWN_BARS[id] and OWN_KEY[base]) then return nil end
 		return ns.DEFAULTS[base]
 	end
-	-- (A unit frame's: <key>_<ID>, its border's size and color ufBorder_<ID><part>.)
-	local part
-	id, part = key:match("^ufBorder_(%u+)(%u%l*)$")
-	if id and OWN_FRAMES[id] then return ns.DEFAULTS["ufBorder" .. part] end
-	base, id = key:match("^(uf%u%a*)_(%u+)$")
-	if not base or not OWN_FRAMES[id] or base:find("^ufBorder%u") or base == "ufOwn" then return nil end
+	-- (A unit frame's or a raid frame group's: <key>_<ID>, its border's size and color ufBorder_<ID><part>.)
+	local kind = key:sub(1, 2)
+	local ids = OWN_FRAMES[kind]
+	if not ids then return nil end
+	local of, part = key:match("^%l%lBorder_(%u+)(%u%l*)$")
+	if of and ids[of] then return ns.DEFAULTS[kind .. "Border" .. part] end
+	base, id = key:match("^(%l%l%u%a*)_(%u+)$")
+	if not base or not ids[id] or base:find("^%l%lBorder%u") or base == kind .. "Own" then return nil end
 	return ns.DEFAULTS[base]
 end
--- The settings a frame ("uf") or a kind of cast bar ("plateCast") can have of its own, and the key of one's:
+-- The settings a unit frame ("uf"), a raid frame group ("rf") or a kind of cast bar ("plateCast") can have of its own, and the key of one's:
 -- fn(base key) for each; the saved key. For the page, the look and the update of old saves (Migrations.lua).
 local CAST_PARTS = { plateCastBorderSize = true, plateCastBorderR = true, plateCastBorderG = true, plateCastBorderB = true }
 function ns.OwnLookKey(base, id)
-	local part = base:match("^ufBorder(%u%l*)$")
-	if part then return "ufBorder_" .. id .. part end
+	local kind, part = base:match("^([ur]f)Border(%u%l*)$")
+	if part then return kind .. "Border_" .. id .. part end
 	return base .. "_" .. id
 end
 -- (A border's size and color belong to it: theirs count while the border's own is set.)
 function ns.OwnLookBorder(base)
 	if CAST_PARTS[base] then return "plateCastBorder" end
-	if base:find("^ufBorder%u%l*$") then return "ufBorder" end
-	return nil
+	return base:match("^([ur]fBorder)%u%l*$")
 end
 function ns.EachOwnLookKey(kind, fn)
 	if kind == "plateCast" then
 		for _, key in ipairs(BAR_KEYS) do fn(key) end
 		return
 	end
-	local keys = {}
+	local keys, pattern, switch = {}, "^" .. kind .. "%u%a*$", kind .. "Style"
 	for key, value in pairs(ns.DEFAULTS) do
-		if type(key) == "string" and type(value) ~= "table" and key:find("^uf%u%a*$") and key ~= "ufStyle" then keys[#keys + 1] = key end
+		if type(key) == "string" and type(value) ~= "table" and key:find(pattern) and key ~= switch then keys[#keys + 1] = key end
 	end
 	table.sort(keys)
 	for _, key in ipairs(keys) do fn(key) end

@@ -1,9 +1,9 @@
--- The Style hub's Raid frames page: how the game's compact frames look, the
--- raid's, the party's when the game draws it raid-style, and retail's arena
--- frames: their health bar's texture, border and color, their background,
--- and their names' color, font, outline and size. A Default tab, and Raid,
--- Party and Arena tabs that follow it until "Same as the Default tab" is
--- unticked (as the Unit frames page's do). Which parts show: the Standard
+-- Interface > Party & Raid > Style's look (its page: RaidPage.lua): how the
+-- game's compact frames look, the raid's, the party's when the game draws it
+-- raid-style, and retail's arena frames: their health bar's texture, border
+-- and color, their background, and their names' color, font, outline and size.
+-- One look for all, and for each group what was changed on it alone (as the
+-- Unit frames page's). Which parts show: the Standard
 -- Frames page's party and raid rows (Frames.lua). The bars and names are
 -- dressed by the Unit frames page's code (UnitStyle.lua), reading this
 -- page's settings (rf...) as its own (uf...).
@@ -33,7 +33,7 @@ local KEYS = {
 	rfGradient = "off",          -- the health bar's gradient: "off", "shade" (to a darker one of its color) or "on" (to rfGrad's)
 	rfGradR = 0.1, rfGradG = 0.1, rfGradB = 0.1,
 	rfGradDir = "right",         -- ...which way: "right" (its color at the left), "left" or "down" (its color at the top)
-	rfNameColor = "game",        -- the name: "game", "class" or "white"
+	rfNameColor = "game",        -- the name: "game", "class", "white" or "theme" (its accent)
 	rfFont = "general",          -- the name's font (ns.QUEST_ITEM_FONTS' names)
 	rfOutline = -1,              -- ...outline: 0 none, 1 thin, 2 thick (-1: General's)
 	rfNameSize = 1,              -- ...times its usual size
@@ -42,49 +42,42 @@ local KEYS = {
 local SHARED = { rfTexture = { "texture", "game" }, rfFont = { "font", "game" }, rfOutline = { "outline", 0 },
 	rfShadow = { "shadow", "game" }, rfBorder = { "border", "game" } }
 
-local function Share(key, suffix)
-	local entry = SHARED[key]
-	if not entry then return end
+for key, value in pairs(KEYS) do DEFAULTS[key] = value end
+for key, entry in pairs(SHARED) do
 	local shared = ns.SHARED_STYLE
-	shared[key .. suffix] = { kind = entry[1], own = entry[2] }
+	shared[key] = { kind = entry[1], own = entry[2] }
 	if entry[1] == "border" then
 		for _, part in ipairs({ "Size", "R", "G", "B" }) do
-			local follow = { kind = part == "Size" and "borderSize" or "border" .. part, follows = key .. suffix }
-			shared[key .. part .. suffix] = follow
-			shared[key .. suffix .. part] = follow
+			shared[key .. part] = { kind = part == "Size" and "borderSize" or "border" .. part, follows = key }
 		end
 	end
 end
+-- (A group's own: <key>_<ID>, its border's size and color rfBorder_<ID><part>; no default and nothing shared,
+-- empty means all groups': ns.CastPlateDefault, PlateCastStyle.lua. Since 2026-12-26; a whole copy before.)
+for _, group in ipairs(GROUPS) do DEFAULTS["rfOwn_" .. group[1]] = false end
 
-for key, value in pairs(KEYS) do DEFAULTS[key] = value end
-for key in pairs(SHARED) do Share(key, "") end
-for _, group in ipairs(GROUPS) do
-	local id = group[1]
-	DEFAULTS["rfOwn_" .. id] = false
-	for key, value in pairs(KEYS) do DEFAULTS[key .. "_" .. id] = value end
-	for key in pairs(SHARED) do Share(key, "_" .. id) end
-	for _, part in ipairs({ "Size", "R", "G", "B" }) do
-		DEFAULTS["rfBorder_" .. id .. part] = DEFAULTS["rfBorder" .. part .. "_" .. id]
-	end
-end
-
--- A group's look, read as the Unit frames page's keys (ufTexture -> rfTexture...):
--- its own settings while its "Same as the Default tab" is unticked, else Default's.
-local views = {}
+-- A group's look, read as the Unit frames page's keys (ufTexture -> rfTexture...): each setting its own where
+-- set, while rfOwn_<ID> is on (a theme picked turns it off), else all groups'.
+-- (Each name's rf one kept: made anew on every read before.)
+local views, rfNames = {}, {}
 local function View(id)
 	local view = views[id]
 	if not view then
-		view = setmetatable({}, { __index = function(_, key)
-			if key == "isTile" then return true end -- (tall: no bar shapes, UnitStyle.lua)
-			key = key:gsub("^uf", "rf")
-			local look = ns.StyleLook("rfStyle")
-			local db = ns.db
-			if db and ns.StyleOn("rfStyle") and db["rfOwn_" .. id] then
-				local part = key:match("^rfBorder(%u%l*)$")
-				if part and part ~= "" then return look["rfBorder_" .. id .. part] end
-				return look[key .. "_" .. id]
+		local gate, ownKeys = "rfOwn_" .. id, {}
+		for key in pairs(KEYS) do ownKeys[key] = ns.OwnLookKey(key, id) end
+		view = setmetatable({}, { __index = function(_, asked)
+			if asked == "isTile" then return true end -- (tall: no bar shapes, UnitStyle.lua)
+			local key = rfNames[asked]
+			if not key then
+				key = asked:gsub("^uf", "rf")
+				rfNames[asked] = key
 			end
-			return look[key]
+			local db = ns.db
+			if db and db[gate] and ownKeys[key] and ns.StyleOn("rfStyle") then
+				local mine = ns.OwnLookValue(db, ownKeys, key)
+				if mine ~= nil then return mine end
+			end
+			return ns.StyleLook("rfStyle")[key]
 		end })
 		views[id] = view
 	end
@@ -211,12 +204,7 @@ local function AnyChanged()
 	end
 	return rfChanged or recolorOn
 end
-local Live, LiveAgain
-if ns.SettingsGate then
-	Live, LiveAgain = ns.SettingsGate(AnyChanged)
-else
-	Live, LiveAgain = AnyChanged, function() end
-end
+local Live = ns.SettingsGate and ns.SettingsGate(AnyChanged) or AnyChanged
 local resting = true -- (nothing to do: not live, nothing of ours on a frame)
 local function AnyOn()
 	return (ns.StyleOn("rfStyle") or ns.StyleOn("irStyle")) and Live()
@@ -519,6 +507,163 @@ local function ClassColor(class)
 	return 0, 0.8, 0
 end
 
+-- The game's art on these frames now, where an atlas of it is a whole file of its own; else what it was before.
+local function ArtFile(atlas, before)
+	local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+	local whole = info and info.file and info.leftTexCoord == 0 and info.rightTexCoord == 1 and info.topTexCoord == 0 and info.bottomTexCoord == 1
+	return whole and info.file or before
+end
+local realFill
+
+-- One made-up frame, and its look put on (the preview's, and the page's samples below). powerTall: its power bar's
+-- share of its height (0: none). real: as the game's own frame is, not the preview's: our border and the dark behind
+-- the bar are the health bar's, no line where the border's the game's.
+local function NewTile(parent, w, h, powerTall, real)
+	local tile = CreateFrame("Button", nil, parent)
+	tile:SetSize(w, h)
+	tile.real = real
+	tile.ground = tile:CreateTexture(nil, "BACKGROUND", nil, -8)
+	tile.ground:SetAllPoints()
+	tile.ground:SetTexture("Interface\\Buttons\\WHITE8X8")
+	tile.health = CreateFrame("StatusBar", nil, tile)
+	tile.health:SetPoint("TOPLEFT", 1, -1)
+	tile.health:SetPoint("BOTTOMRIGHT", -1, 1 + powerTall)
+	tile.health:SetMinMaxValues(0, 1)
+	-- (Behind the bar, rfBack: the dark our border's skin lays behind the
+	-- bars in game (UnitStyle.lua's DressSkin), over the background.
+	-- 2026-11-19: the preview had none, so its slider seemed to do nothing.)
+	tile.back = tile:CreateTexture(nil, "BACKGROUND", nil, -7)
+	tile.back:SetAllPoints(real and tile.health or tile)
+	tile.back:SetColorTexture(0, 0, 0, 1)
+	if powerTall > 0 then
+		tile.power = CreateFrame("StatusBar", nil, tile)
+		tile.power:SetPoint("TOPLEFT", tile.health, "BOTTOMLEFT", 0, -1)
+		tile.power:SetPoint("BOTTOMRIGHT", -1, 1)
+		tile.power:SetStatusBarTexture(GAME_FILL)
+		tile.power:SetStatusBarColor(0, 0.45, 1)
+		tile.power:SetMinMaxValues(0, 1)
+	end
+	tile.edge = ns.MakeStyleEdges(real and tile.health or tile)
+	tile.name = tile.health:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	tile.name:SetPoint("TOPLEFT", 4, -3)
+	return tile
+end
+-- (r, g, b: its health's color where the look says the game's. ground: the game's background, { r, g, b, a }.)
+local function DressTile(tile, view, class, health, r, g, b, ground)
+	if not ns.SetBarTexture(tile.health, view.ufTexture) then
+		realFill = realFill or ArtFile("RaidFrame-Hp-Fill", GAME_FILL)
+		tile.health:SetStatusBarTexture(tile.real and realFill or GAME_FILL)
+		tile.health:GetStatusBarTexture():SetDesaturated(false)
+	end
+	if view.ufHealthColor == "class" then r, g, b = ClassColor(class) end
+	if view.ufHealthColor == "custom" then r, g, b = view.ufHealthR, view.ufHealthG, view.ufHealthB end
+	if view.ufHealthColor == "health" then r, g, b = ns.UnitStyleHealthMix(view, health) end
+	tile.health:SetStatusBarColor(r, g, b)
+	-- (Its gradient, else flat: the color on the fill itself clears one.)
+	ns.UnitStyleSetFade(tile.health:GetStatusBarTexture(), r, g, b, ns.UnitStyleFade(view))
+	ns.DressThemeVeil(tile.health, "raid")
+	local kind, size, er, eg, eb = ns.StyleBorder(view, "ufBorder")
+	tile.edge:SetShown(kind == "line" or kind == "game" and not tile.real)
+	tile.back:SetShown(kind ~= "game")
+	tile.back:SetAlpha(tonumber(view.ufBack) or 0.5)
+	if kind == "line" then
+		ns.DressStyleEdges(tile.edge, size, er, eg, eb, 1, tile.real or false)
+	elseif kind == "game" then
+		ns.DressStyleEdges(tile.edge, 1, 0.3, 0.3, 0.3, 1, false)
+	end
+	tile.ground:SetAlpha(ground[4] * (tonumber(view.ufGround) or 1))
+	if view.ufGroundColor == "custom" then
+		tile.ground:SetVertexColor(view.ufGroundR or 1, view.ufGroundG or 1, view.ufGroundB or 1, 1)
+	else
+		tile.ground:SetVertexColor(ground[1], ground[2], ground[3], 1)
+	end
+	local object = _G.GameFontHighlightSmall
+	tile.name:SetFontObject(object)
+	local file, height, flags = object:GetFont()
+	local font, outline = view.ufFont, tonumber(view.ufOutline) or 0
+	if ROMAN then file = ns.StyleFontFile(font) or file end
+	if outline >= 0 and ns.OutlinedFlags then flags = ns.OutlinedFlags(flags, outline) end
+	if file and height then ns.SetTextFont(tile.name, file, height * (tonumber(view.ufNameSize) or 1), flags, object) end
+	ns.SetTextShadow(tile.name, view.ufShadow)
+	local accent = view.ufNameColor == "theme" and ns.ThemeAccent()
+	if accent then
+		tile.name:SetTextColor(accent[1], accent[2], accent[3])
+	elseif view.ufNameColor == "class" then
+		tile.name:SetTextColor(ClassColor(class))
+	else
+		tile.name:SetTextColor(1, 1, 1)
+	end
+end
+
+-- A group as the game draws it, for the page's stage: its columns of made-up members, each frame the game's own
+-- 72 by 36, with the power bars and colors its Interface options say. id: RAID, PARTY, ARENA or "all" (raiders by
+-- the look all groups share); columns: how many of them. Refresh(): dressed again. (Lore names, as above.)
+-- (Each column down, as a raid group is: its name, class, health.)
+local SAMPLES = { PARTY = { { { "Varian", "WARRIOR", 0.9 }, { "Uther", "PALADIN", 0.55 }, { "Jaina", "MAGE", 0.75 } } },
+	RAID = { { { "Thrall", "SHAMAN", 0.5 }, { "Sylvanas", "HUNTER", 0.8 }, { "Valeera", "ROGUE", 0.3 } },
+		{ { "Gul'dan", "WARLOCK", 0.85 }, { "Malfurion", "DRUID", 1 }, { "Tyrande", "PRIEST", 0.7 } },
+		{ { "Liadrin", "PALADIN", 0.95 }, { "Khadgar", "MAGE", 0.6 }, { "Saurfang", "WARRIOR", 0.45 } },
+		{ { "Rexxar", "HUNTER", 1 }, { "Anduin", "PRIEST", 0.75 }, { "Baine", "WARRIOR", 0.9 } } },
+	ARENA = { { { "Garrosh", "WARRIOR", 0.7 }, { "Kael'thas", "MAGE", 0.45 } } } }
+local TILE_W, TILE_H, ARENA_GAP = 72, 36, 27
+local GAME_GROUND = { 0.08, 0.08, 0.08, 1 }
+-- (The game's options for these frames, its global tables: a plain color or switch, or nil where it has none.)
+local function GameOption(list, key)
+	local from = _G[list]
+	if type(from) == "table" then return from[key] end
+end
+local function GameColor(option, fallback)
+	if type(option) == "table" and type(option.r) == "number" then return { option.r, option.g, option.b, 1 } end
+	return fallback
+end
+function ns.MakeRaidFrameSample(parent, id, columns, across)
+	local arena = id == "ARENA"
+	local shown = GameOption("DefaultCompactUnitFrameSetupOptions", arena and "pvpDisplayPowerBar" or "displayPowerBar")
+	local only = GameOption("DefaultCompactUnitFrameSetupOptions", arena and "pvpDisplayOnlyHealerPowerBars" or "displayOnlyHealerPowerBars")
+	local power = shown and not only and 8 or 0
+	local holder = CreateFrame("Frame", nil, parent)
+	holder.tiles = {}
+	local gap = arena and ARENA_GAP or 0
+	local wide, tall = 0, 0
+	for column, members in ipairs(SAMPLES[id] or SAMPLES.RAID) do
+		if column > columns then break end
+		for i, member in ipairs(members) do
+			local x, y = column - 1, i - 1
+			if across then x, y = i - 1, column - 1 end
+			local tile = NewTile(holder, TILE_W, TILE_H, power, true)
+			tile:EnableMouse(false)
+			local left, top = x * (TILE_W + (across and gap or 0)), y * (TILE_H + (across and 0 or gap))
+			tile:SetPoint("TOPLEFT", left, -top)
+			tile.member = member
+			tile.health:SetValue(member[3])
+			if tile.power then tile.power:SetValue(0.35 + (column * 3 + i) % 5 * 0.15) end
+			-- (Too long for its frame: cut with "...", as the game's.)
+			tile.name:SetPoint("RIGHT", tile, "RIGHT", -3, 0)
+			tile.name:SetJustifyH("LEFT")
+			tile.name:SetWordWrap(false)
+			tile.name:SetText(L[member[1]])
+			holder.tiles[#holder.tiles + 1] = tile
+			wide, tall = math.max(wide, left + TILE_W), math.max(tall, top + TILE_H)
+		end
+	end
+	holder:SetSize(wide, tall)
+	function holder:Refresh()
+		local view = View(id)
+		local options = "DefaultCompactUnitFrameOptions"
+		local class = GameOption(options, arena and "pvpUseClassColors" or "useClassColors")
+		local green = arena and { 1, 0, 0 } or GameColor(GameOption(options, "healthBarColor"), { 0, 1, 0 })
+		local ground = GameColor(GameOption(options, "healthBarColorBG"), GAME_GROUND)
+		for _, tile in ipairs(self.tiles) do
+			local member = tile.member
+			local r, g, b = green[1], green[2], green[3]
+			if class ~= false then r, g, b = ClassColor(member[2]) end
+			DressTile(tile, view, member[2], member[3], r, g, b, ground)
+		end
+	end
+	return holder
+end
+
+local PREVIEW_GROUND = { 0.1, 0.1, 0.1, 0.9 }
 function ns.MakeRaidStylePreview(parent, width, onPick)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(width, 210)
@@ -529,33 +674,10 @@ function ns.MakeRaidStylePreview(parent, width, onPick)
 	caption.searchSkip = true
 	local tiles = {}
 	local function Tile(id, i, x, y, w, h)
-		local tile = CreateFrame("Button", nil, holder)
-		tile:SetSize(w, h)
+		local tile = NewTile(holder, w, h, 4)
 		tile:SetPoint("TOPLEFT", holder, "TOPLEFT", x, y)
-		tile.ground = tile:CreateTexture(nil, "BACKGROUND", nil, -8)
-		tile.ground:SetAllPoints()
-		tile.ground:SetColorTexture(0.1, 0.1, 0.1, 0.9)
-		tile.health = CreateFrame("StatusBar", nil, tile)
-		tile.health:SetPoint("TOPLEFT", 1, -1)
-		tile.health:SetPoint("BOTTOMRIGHT", -1, 5)
-		tile.health:SetMinMaxValues(0, 1)
 		tile.health:SetValue(HEALTH[i])
-		-- (Behind the bar, rfBack: the dark our border's skin lays behind the
-		-- bars in game (UnitStyle.lua's DressSkin), over the background.
-		-- 2026-11-19: the preview had none, so its slider seemed to do nothing.)
-		tile.back = tile:CreateTexture(nil, "BACKGROUND", nil, -7)
-		tile.back:SetAllPoints()
-		tile.back:SetColorTexture(0, 0, 0, 1)
-		tile.power = CreateFrame("StatusBar", nil, tile)
-		tile.power:SetPoint("TOPLEFT", tile.health, "BOTTOMLEFT", 0, -1)
-		tile.power:SetPoint("BOTTOMRIGHT", -1, 1)
-		tile.power:SetStatusBarTexture(GAME_FILL)
-		tile.power:SetStatusBarColor(0, 0.45, 1)
-		tile.power:SetMinMaxValues(0, 1)
 		tile.power:SetValue(0.4 + i * 0.05)
-		tile.edge = ns.MakeStyleEdges(tile)
-		tile.name = tile.health:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		tile.name:SetPoint("TOPLEFT", 4, -3)
 		tile.mark = tile:CreateTexture(nil, "OVERLAY")
 		tile.mark:SetAllPoints()
 		tile.mark:SetColorTexture(1, 0.82, 0, 0.12)
@@ -570,356 +692,14 @@ function ns.MakeRaidStylePreview(parent, width, onPick)
 		for _, tile in ipairs(tiles) do
 			local view, class = View(tile.id), CLASSES[tile.i]
 			tile.mark:SetShown(editing == tile.id)
-			if not ns.SetBarTexture(tile.health, view.ufTexture) then
-				tile.health:SetStatusBarTexture(GAME_FILL)
-				tile.health:GetStatusBarTexture():SetDesaturated(false)
-			end
 			-- (The game's raid frames: health in class colors.)
 			local r, g, b = ClassColor(class)
-			if view.ufHealthColor == "custom" then r, g, b = view.ufHealthR, view.ufHealthG, view.ufHealthB end
-			if view.ufHealthColor == "health" then r, g, b = ns.UnitStyleHealthMix(view, HEALTH[tile.i] or 1) end
-			tile.health:SetStatusBarColor(r, g, b)
-			-- (Its gradient, else flat: the color on the fill itself clears one.)
-			local fill, fade = tile.health:GetStatusBarTexture(), ns.UnitStyleFade(view)
-			ns.UnitStyleSetFade(fill, r, g, b, fade)
-			ns.DressThemeVeil(tile.health, "raid")
-			local kind, size, er, eg, eb = ns.StyleBorder(view, "ufBorder")
-			tile.edge:SetShown(kind == "line" or kind == "game")
-			tile.back:SetShown(kind ~= "game")
-			tile.back:SetAlpha(tonumber(view.ufBack) or 0.5)
-			if kind == "line" then
-				ns.DressStyleEdges(tile.edge, size, er, eg, eb, 1, false)
-			elseif kind == "game" then
-				ns.DressStyleEdges(tile.edge, 1, 0.3, 0.3, 0.3, 1, false)
-			end
-			tile.ground:SetAlpha(0.9 * (tonumber(view.ufGround) or 1))
-			if view.ufGroundColor == "custom" then
-				tile.ground:SetVertexColor(view.ufGroundR or 1, view.ufGroundG or 1, view.ufGroundB or 1, 1)
-			else
-				tile.ground:SetVertexColor(1, 1, 1, 1)
-			end
-			-- (The name.)
-			local object = _G.GameFontHighlightSmall
-			tile.name:SetFontObject(object)
-			local file, height, flags = object:GetFont()
-			local font, outline = view.ufFont, tonumber(view.ufOutline) or 0
-			if ROMAN then
-				file = ns.StyleFontFile(font) or file
-			end
-			if outline >= 0 and ns.OutlinedFlags then flags = ns.OutlinedFlags(flags, outline) end
-			if file and height then ns.SetTextFont(tile.name, file, height * (tonumber(view.ufNameSize) or 1), flags, object) end
-			ns.SetTextShadow(tile.name, view.ufShadow)
+			DressTile(tile, view, class, HEALTH[tile.i] or 1, r, g, b, PREVIEW_GROUND)
 			tile.name:SetText(L[NAMES[tile.i]])
-			if view.ufNameColor == "class" then
-				tile.name:SetTextColor(ClassColor(class))
-			else
-				tile.name:SetTextColor(1, 1, 1)
-			end
 		end
 	end
 	return holder
 end
 
--- The page itself.
-local TAB_NAMES = {}
-for _, group in ipairs(GROUPS) do TAB_NAMES[group[1]] = group[2] end
-
-function ns.CreateRaidStylePanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Raid Frame Style"])
-	-- (The Party & Raid icon's Raid Style tab, 2026-11-16: its tabs over the title.)
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("party"), ns.ShowInIndex("party", "Raid Style"))
-	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
-	local intro = kit.PageIntro(content, title,
-		L["How the raid, party and arena frames look."])
-
-	-- The row shown in the preview (nil: Default): the last one picked or
-	-- whose panel was opened.
-	local editing
-	local preview
-	local function Changed()
-		LiveAgain() -- (a row written: asked again, Core.lua's ns.SettingsGate)
-		ns.RefreshRaidStyle()
-		if preview then preview:Refresh(editing) end
-	end
-
-	local switch = kit.PageSwitch(content, "rfStyle", L["Enable Page"],
-		L["When on, the raid frames look the way this page sets them. When off, they use the game's own look."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
-	-- a step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local rows = ns.StyleRows(kit, content, stack, Changed, "rfStyle")
-
-	local function Pick(id)
-		editing = id
-		kit.Refresh()
-		Changed()
-	end
-
-	preview = ns.MakeRaidStylePreview(content, 480, Pick)
-	stack:Add(preview, "label")
-	ns.StylePopout(preview, kit.Tooltip) -- (StylePages.lua)
-	kit.AddControl(preview)
-	local refreshPreview = preview.Refresh
-	preview.Refresh = function(self) refreshPreview(self, editing) end
-
-
-	-- The rows: Default first, then each group, each with its Same as the
-	-- Default row pick and a Look panel (the Style pages' template,
-	-- StylePages.lua's rows.Look): Bars, Name, Border and Background. A
-	-- group's settings are its own copy (<key>_<ID>) while it has its own
-	-- look, else the Default row's (its panel greyed).
-	-- (Every setting the page has, Default's and each group's, for its Reset.)
-	for key in pairs(KEYS) do kit.RecordKey(content, key) end
-	for _, group in ipairs(GROUPS) do
-		kit.RecordKey(content, "rfOwn_" .. group[1])
-		for key in pairs(KEYS) do kit.RecordKey(content, key .. "_" .. group[1]) end
-		for _, part in ipairs({ "Size", "R", "G", "B" }) do kit.RecordKey(content, "rfBorder_" .. group[1] .. part) end
-	end
-	-- (A row's settings: Default's plain keys, a group's own copy; its border's
-	-- size and color as rfBorder_<ID><part>.)
-	local fieldsOf = {}
-	local function FieldFor(id)
-		local key0 = id or "DEFAULT"
-		if not fieldsOf[key0] then
-			local fields = {}
-			fieldsOf[key0] = function(key)
-				if type(key) ~= "string" or KEYS[key] == nil then return key end
-				if not fields[key] then
-					local part = key:match("^rfBorder(%u%l*)$")
-					local dbKey = id and ((part and part ~= "") and "rfBorder_" .. id .. part or key .. "_" .. id) or key
-					fields[key] = {
-						get = function()
-							local db = ns.GetDB()
-							return db and db[dbKey]
-						end,
-						set = function(value) ns.GetDB()[dbKey] = value end,
-					}
-				end
-				return fields[key]
-			end
-		end
-		return fieldsOf[key0]
-	end
-	local function EditableFor(id)
-		return function(db) return rows.On(db) and (not id or db["rfOwn_" .. id]) and true or false end
-	end
-	-- (A group's own look the first time: it starts from Default's settings.)
-	local function SetOwn(id, own)
-		local db = ns.GetDB()
-		if own and not db["rfStarted_" .. id] then
-			for key in pairs(KEYS) do db[key .. "_" .. id] = db[key] end
-			for _, part in ipairs({ "Size", "R", "G", "B" }) do db["rfBorder_" .. id .. part] = db["rfBorder" .. part] end
-			db["rfStarted_" .. id] = true
-		end
-		db["rfOwn_" .. id] = own and true or false
-	end
-	-- Where a row's setting comes from (the Look panel's tags).
-	local function SourceOf(id)
-		return function(key)
-			local db = ns.GetDB() or {}
-			if id and not db["rfOwn_" .. id] then return { text = L["Default row's"] } end
-			local value = db[id and key .. "_" .. id or key]
-			if ns.IsGeneralStyle and ns.IsGeneralStyle(value) then return { text = L["General's"] } end
-			if not id and ns.ThemeSetting then
-				local themed = ns.ThemeSetting(key)
-				local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
-				if themed ~= nil and themed == value and theme then
-					return { text = L["Set by theme: %s"]:format(L[theme.name]) }
-				end
-			end
-			if value ~= nil and value ~= KEYS[key] then return { text = L["This row"], own = true } end
-			return nil
-		end
-	end
-
-	-- A row's Look panel, made the first time it's opened.
-	local function MakePanel(id, label)
-		local Editable = EditableFor(id)
-		local Field = FieldFor(id)
-		local hidden = { Add = function(_, control)
-			control:Hide()
-			return control
-		end }
-		local looks = ns.StyleRows(kit, content, hidden, Changed, "rfStyle", Field)
-		local button, pop = looks.Look("", L["Raid frames"] .. ": " .. label, {
-			tabs = {
-				default = function(key) return KEYS[key] end,
-				source = SourceOf(id),
-				copyKind = "raidRow", copyName = label,
-			},
-			-- (Its sample: the frames, this row's group drawn as it says. A choice
-			-- pointed at isn't drawn here: the frames read their saved settings.)
-			preview = function(parent, width)
-				local holder = ns.MakeRaidStylePreview(parent, width)
-				local refresh = holder.Refresh
-				local tag = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-				tag:SetPoint("TOPRIGHT", -8, -6)
-				tag.searchSkip = true
-				function holder.Refresh(self, _, note)
-					tag:SetShown(note ~= nil)
-					tag:SetText(note or "")
-					refresh(self, id)
-				end
-				holder:HookScript("OnShow", function(self) self:Refresh() end)
-				return holder
-			end,
-			texture = { "rfTexture", L["The health bar's fill, including textures other addons share."], test = Editable, tint = { 0.25, 0.75, 0.3 } },
-			barColor = function(look)
-				local healthChoices = {
-					{ "game", L["The game's"], L["As the game's options say (class colors, or green)."] },
-					{ "class", L["Class or reaction"] },
-					{ "custom", L["Custom"], L["A color of your own (below)."] },
-				}
-				-- (By health: only where the game has color curves.)
-				if ns.CanColorByHealth then
-					healthChoices[#healthChoices + 1] = { "health", L["By health"],
-						L["Uses the color below at full health, shifting to the At half and Empty colors as health drops."] }
-				end
-				look.Choices(L["Health:"], "rfHealthColor", healthChoices, Editable)
-				local function HealthIs(a, b)
-					return function(db)
-						local now = ns.StyleKeyGet(Field("rfHealthColor"))
-						return Editable(db) and (now == a or now == b)
-					end
-				end
-				look.Chips(L["Its color"], { "rfHealthR", "rfHealthG", "rfHealthB" },
-					L["The health bar's color, for Custom (at full health, for By health)."], HealthIs("custom", "health"))
-				if ns.CanColorByHealth then
-					look.Chips(L["At half"], { "rfHealthMidR", "rfHealthMidG", "rfHealthMidB" },
-						L["Its color at half health, for By health."], HealthIs("health"))
-					look.Chips(L["Empty"], { "rfHealthLowR", "rfHealthLowG", "rfHealthLowB" },
-						L["Its color as health runs out, for By health."], HealthIs("health"))
-				end
-				-- (Its gradient: from its color, whichever, to a darker one of it or
-				-- one of your own, and which way.)
-				look.Choices(L["Health gradient:"], "rfGradient", {
-					{ "off", L["Off"] },
-					{ "shade", L["Darker"], L["It fades to a darker shade of its own color."] },
-					{ "on", L["Your color"], L["It fades to the color below."] },
-				}, Editable)
-				look.Chips(L["Fades to"], { "rfGradR", "rfGradG", "rfGradB" }, L["The color it fades to."],
-					function(db) return Editable(db) and ns.StyleKeyGet(Field("rfGradient")) == "on" end)
-				look.Choices(L["Gradient way:"], "rfGradDir", {
-					{ "right", L["Left to right"], L["Its color at the left."] },
-					{ "left", L["Right to left"], L["Its color at the right."] },
-					{ "down", L["Top to bottom"], L["Its color at the top: lit from above."] },
-				}, function(db) return Editable(db) and ns.StyleKeyGet(Field("rfGradient")) ~= "off" end)
-			end,
-			ground = function(look)
-				look.Slider("rfBack", L["Behind the bar"], 0, 100, 5, "%d%%", 100, L["How dark it is behind " ..
-					"the health bar, with a border of ours."], function(db)
-						return Editable(db) and ns.StyleKeyGet(Field("rfBorder")) ~= "game"
-					end)
-			end,
-			border = { "rfBorder", L["The border around each frame: the game's or one of ours."], opts = { game = true }, test = Editable },
-			backColor = function(look)
-				look.Choices(L["Background:"], "rfGroundColor", {
-					{ "game", L["The game's"] },
-					{ "custom", L["Custom"], L["Tints the game's background a color of your own, picked below."] },
-				}, Editable)
-				look.Chips(L["Its color"], { "rfGroundR", "rfGroundG", "rfGroundB" }, L["The background's color, for Custom."],
-					function(db) return Editable(db) and ns.StyleKeyGet(Field("rfGroundColor")) == "custom" end)
-			end,
-			backAlpha = function(look)
-				look.Slider("rfGround", L["Background"], 0, 100, 5, "%d%%", 100, L["How solid the game's " ..
-					"dark background behind each frame is."], Editable)
-			end,
-			font = { "rfFont", L["The font for names."], test = Editable },
-			textSize = function(look)
-				look.Slider("rfNameSize", L["Size"], 50, 150, 5, "%d%%", 100, L["The name's size compared to the game's."],
-					Editable)
-			end,
-			textColor = function(look)
-				look.Choices(L["Color:"], "rfNameColor", {
-					{ "game", L["The game's"] },
-					{ "class", L["Class or reaction"] },
-					{ "white", L["White"] },
-				}, Editable)
-			end,
-			outline = { "rfOutline", nil, names = { [0] = L["None"], L["Thin"], L["Thick"] }, test = Editable },
-			outlineColor = false, -- (the game's text: its outline is always black)
-			shadow = { "rfShadow", test = Editable },
-		})
-		if button then button:Hide() end
-		return pop
-	end
-
-	stack:Header(content, L["Groups"])
-	local ids = { false }
-	-- (No Arena row on WoW Forever: it has no arena frames to style. Its
-	-- settings stay, unused.)
-	local forever = not ns.isRetail and not ns.isClassicEra
-	for _, group in ipairs(GROUPS) do
-		if not (forever and group[1] == "ARENA") then ids[#ids + 1] = group[1] end
-	end
-	local pops = {}
-	for _, id in ipairs(ids) do
-		id = id or nil
-		local label = id and L[TAB_NAMES[id]] or L["Default"]
-		local name = stack:Add(kit.Label(content, "GameFontHighlight", label), "label")
-		name:SetSize(130, 26)
-		name:SetJustifyV("MIDDLE")
-		local pick
-		if id then
-			pick = kit.Dropdown(content, { get = function()
-				local db = ns.GetDB()
-				return db and db["rfOwn_" .. id] and "own" or "default"
-			end, set = function(value) SetOwn(id, value == "own") end }, function()
-				return {
-					{ value = "default", text = L["Default row's"], tip = L["This group looks as the Default row says."] },
-					{ value = "own", text = L["Its own look"], tip = L["This group uses its own look from its Look panel."] },
-				}
-			end, 170, function()
-				editing = id
-				Changed()
-				kit.Refresh()
-			end)
-			if pick then
-				pick:SetPoint("LEFT", name, "RIGHT", 4, 0)
-				pick.pageSwitch = false
-				kit.GreyUnless(pick, rows.On)
-				kit.Tooltip(pick, L["This group's look: the Default row's, or its own."])
-			end
-		end
-		local button = ns.PanelButton(content)
-		button:SetHeight(22)
-		-- (Default's, with no pick: where the others' are, past a pick's room: 4 + 170 + 8.)
-		button:SetPoint("LEFT", pick or name, "RIGHT", pick and 8 or 182, 0)
-		button.searchLabel = label
-		kit.Tooltip(button, id and L["Sets this group's own look: bars, name, border and background."] or L["The look every group uses while its row is set to Same as the Default row."])
-		-- (A row on the Default row's look: its button opens Default's, and says so.)
-		local function FollowsDefault()
-			local db = ns.GetDB()
-			return id ~= nil and not (db and db["rfOwn_" .. id])
-		end
-		button:SetScript("OnClick", function()
-			local shown = not FollowsDefault() and id or nil
-			editing = shown
-			if preview then preview:Refresh() end
-			local key = shown or "DEFAULT"
-			if not pops[key] then pops[key] = MakePanel(shown, shown and label or L["Default"]) end
-			pops[key]:SetShown(not pops[key]:IsShown())
-		end)
-		button.opensLook = true -- (opens a Look panel: /cine debug lookdock clicks one a page)
-		function button.Refresh(self)
-			local db = ns.GetDB()
-			-- (Party in its own frames, not raid-style: the Unit frames page's.)
-			local unitParty = id == "PARTY" and not (ns.RaidStyleParty and ns.RaidStyleParty())
-			-- (Look, or Default on a row that follows it.)
-			self:SetText(unitParty and L["Unit Frames page's"] or FollowsDefault() and L["Default"] or L["Look"])
-			self:SetWidth(math.max(110, self:GetFontString():GetStringWidth() + 30))
-			self:SetEnabled(rows.On(db) and true or false)
-		end
-		kit.AddControl(button)
-	end
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	end
-	ns.LazyPageBody(canvas, "Raid Style", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Raid Style", L["Raid Frame Style"])
-end
+-- (The page: RaidPage.lua.)
 end) -- (ns.Module "style")

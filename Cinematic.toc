@@ -292,6 +292,7 @@ Style\Studio\Frames\Nameplates.lua
 Plates\PlateQuickPage.lua
 Style\RowKit.lua
 Style\UnitPage.lua
+Style\RaidPage.lua
 Style\MinimapPage.lua
 Style\CooldownPage.lua
 Style\PersonalPage.lua

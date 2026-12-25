@@ -295,6 +295,7 @@ Style\Studio\Frames\Nameplates.lua
 Plates\PlateQuickPage.lua
 Style\RowKit.lua
 Style\UnitPage.lua
+Style\RaidPage.lua
 Style\MinimapPage.lua
 Style\CooldownPage.lua
 Style\PersonalPage.lua
@@ -528,6 +529,7 @@ Dev\FollowTurnsTest.lua
 Dev\NameScaleTest.lua
 Dev\NameStylePageTest.lua
 Dev\UnitStylePageTest.lua
+Dev\RaidStylePageTest.lua
 Dev\PersonalStylePageTest.lua
 Dev\TooltipStylePageTest.lua
 Dev\MinimapStylePageTest.lua
