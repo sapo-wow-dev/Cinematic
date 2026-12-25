@@ -747,7 +747,8 @@ function ns.DressNameParts(owner, parts, text, width, height, S, Color, below)
 	local function Box(around)
 		if below and around ~= "name" then
 			if below.nameHidden then
-				return below.width, below.height, -(height / 2 + 1 + below.height / 2), below.height, true
+				local y = below.inPlace and (below.height - height) / 2 or -(height / 2 + 1 + below.height / 2)
+				return below.width, below.height, y, below.height, true
 			end
 			-- (In front of the name, a service NPC's icon: as wide as the two with the gap, its middle left of
 			-- the name's.)

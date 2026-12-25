@@ -521,6 +521,7 @@ Dev\NameSizingPageTest.lua
 Dev\NamesAloneTest.lua
 Dev\FontStepTest.lua
 Dev\NameConsoleTest.lua
+Dev\NameProbeTest.lua
 Dev\FarNamesTest.lua
 Dev\NameGapTest.lua
 Dev\HoverPlateTest.lua

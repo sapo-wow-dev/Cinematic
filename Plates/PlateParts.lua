@@ -1028,7 +1028,13 @@ local function Look(away, smooth, what, trace)
 	-- a wall, perspective past it grew names to the size cap, seen on video.)
 	local t = math.min(1, (1 / camera - 1 / far) / (1 / (ns.PLATE_NAME_REACH.SIZE_CLOSE + ns.PLATE_NAME_REACH.PAD) - 1 / far))
 	local size = Style("plateNameFarSize") + t * (Style("plateNameCloseSize") - Style("plateNameFarSize"))
-	local y = Style("plateNameFarY") + t * (Style("plateNameCloseY") - Style("plateNameFarY"))
+	local closeY, farY = Style("plateNameCloseY"), Style("plateNameFarY")
+	-- (WoW Forever: up from the plate's bottom edge, ns.PlacePlateName, so the settings to start
+	-- with are 0 there and yours count by how far you moved them. No migration needed.)
+	if ns.isForever then
+		closeY, farY = closeY - ns.DEFAULTS.plateNameCloseY, farY - ns.DEFAULTS.plateNameFarY
+	end
+	local y = farY + t * (closeY - farY)
 	if trace then
 		trace.zoomUsed, trace.camera, trace.far, trace.t, trace.s0, trace.y0 = cameraZoom, camera, far, t, size, y
 	end
@@ -1230,6 +1236,32 @@ local function DressShown(text, alpha, lineAlpha)
 	end
 end
 
+-- Our name in its place, y up. WoW Forever: from the plate's bottom edge, the
+-- point the game holds a plate over its unit's head by and its own names stand
+-- on, whatever the plate's size and style (rule forever.plate.pinned-by-bottom).
+-- Till 2026-12-25 it hung a fixed drop under the game's plate name, right for
+-- Large Thin plates only: on the unit's face at the game's own Small. (The unit
+-- frame is all of its plate, and the text's own parent, so it's never another
+-- plate's.) text.rise: a title or guild under it (PlateGuild.lua), which has
+-- the edge then; a number, not an anchor to that line, so the two can't hang on
+-- each other. Elsewhere: from the game's name, as it was.
+-- Cost: one anchor set, only as the name is sized anew or its rise changes.
+function ns.PlacePlateName(text, name, y)
+	text:ClearAllPoints()
+	if ns.isForever then
+		text:SetPoint("BOTTOM", text:GetParent(), "BOTTOM", 0, y + (text.rise or 0))
+	else
+		text:SetPoint("BOTTOM", name, "BOTTOM", 0, y)
+	end
+end
+-- How far a plate's name is lifted for the line under it (0: none).
+function ns.LiftPlateName(unitFrame, rise)
+	local text = unitFrame and texts[unitFrame]
+	if not text or (text.rise or 0) == rise then return end
+	text.rise = rise
+	if text.y and Usable(unitFrame.name) then ns.PlacePlateName(text, unitFrame.name, text.y) end
+end
+
 -- Returns true when its font was set anew (its size can have changed).
 local function DrawName(text, name, unit)
 	-- (Only the main text gets a fill, not a swap's ghost copy.)
@@ -1310,10 +1342,7 @@ local function DrawName(text, name, unit)
 			if fill.lit.SetTextScale then fill.lit:SetTextScale(1) end
 			fill.lit:SetShadowOffset(0, 0)
 		end
-		-- (Further off, lower: a plate's name sits a fixed height over the unit's
-		-- head, and the game's names over heads come down closer to it with distance.)
-		text:ClearAllPoints()
-		text:SetPoint("BOTTOM", name, "BOTTOM", 0, text.y)
+		ns.PlacePlateName(text, name, text.y)
 	end
 	-- (Pixels of letter height per unit of text.size: the game draws
 	-- whole-pixel heights only, UpdateLook. Measured every draw, not only as
@@ -1897,8 +1926,7 @@ local function OwnName(plate, alpha, lineAlpha)
 		-- doesn't.)
 		local y = ghost.y + (text.y - ghost.y) * share
 		for _, each in ipairs({ text, ghost }) do
-			each:ClearAllPoints()
-			each:SetPoint("BOTTOM", name, "BOTTOM", 0, y)
+			ns.PlacePlateName(each, name, y)
 		end
 		text.slid = true
 	else
@@ -1907,8 +1935,7 @@ local function OwnName(plate, alpha, lineAlpha)
 		end
 		if text.slid then
 			text.slid = nil
-			text:ClearAllPoints()
-			text:SetPoint("BOTTOM", name, "BOTTOM", 0, text.y)
+			ns.PlacePlateName(text, name, text.y)
 		end
 	end
 end

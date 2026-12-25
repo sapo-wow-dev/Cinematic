@@ -103,14 +103,15 @@ ns.db.plateNameFarSize = ns.DEFAULTS.plateNameFarSize
 for yards = 2, 200, 2 do smallest = math.min(smallest, (Look(yards))) end
 Check(smallest >= 0.5 - 1e-9 and smallest <= 0.52, ("no name under half size at any distance (smallest %.3f)"):format(smallest))
 Check(Look(2) == Look(8), "no bigger than the close point (8 yards, camera right in)")
--- Height (run 3, by the gap over the unit's head: about the same at any
--- distance): -45 close to -38 far, never past them.
-local lowY, highY = 0, -999
+-- Height: 0 at any distance, up from the plate's bottom edge, where the game's
+-- own names stand (rule forever.plate.pinned-by-bottom; -45 to -38 from the
+-- game's plate name till 2026-12-25).
+local lowY, highY = 999, -999
 for yards = 2, 60, 2 do
 	local _, y = Look(yards)
 	lowY, highY = math.min(lowY, y), math.max(highY, y)
 end
-Check(lowY >= -45 and highY <= -38, ("height between -45 and -38 at any distance (%d to %d)"):format(lowY, highY))
+Check(lowY == 0 and highY == 0, ("height 0 from the plate's edge at any distance (%d to %d)"):format(lowY, highY))
 -- At UI scale 1 (the stand-in's), the same on screen: size and height times 0.64.
 local size64, y64 = Look(8)
 ns.plateNameNoUiFix = nil

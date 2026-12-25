@@ -703,6 +703,7 @@ local function Hide(plate)
 		-- line.drawn is whether it shows. ns.plateNameParkOff: the old way.)
 		line.drawn = false
 		if ns.plateNameParkOff then line:Hide() else line:SetAlpha(ns.plateNameParkAlpha or 0) end
+		if ns.LiftPlateName then ns.LiftPlateName(plate.UnitFrame, 0) end -- (the name on the plate's edge again)
 		Redress(plate, line, nil)
 	end
 end
@@ -726,7 +727,8 @@ function ns.PlateLine2Box(unitFrame)
 	if line.iconFront ~= nil then height = line.iconPx or height end
 	-- (Its name hidden, a title shown alone: the glow and band round the line
 	-- alone, What shows. As the line's own nameShown.)
-	return { side = line.iconFront and FRONT_GAP * scale or nil, width = width * scale, height = height * scale, nameHidden = (textShares[plate] or 1) < 0.5 }
+	-- (inPlace: WoW Forever, an icon of the front kind alone, standing where its hidden name does.)
+	return { side = line.iconFront and FRONT_GAP * scale or nil, inPlace = ns.isForever and line.iconFront == false, width = width * scale, height = height * scale, nameHidden = (textShares[plate] or 1) < 0.5 }
 end
 
 -- The plate's second line (title or guild) while it shows, for the dev
@@ -844,6 +846,10 @@ local function Refresh(plate)
 	-- Always under the name, even while the name's text is faded out (Titles
 	-- only): it stays put as the name comes up (your target), rather than
 	-- moving up into the name's place and back down a line.
+	-- (stack: WoW Forever, our own name. The line stands on the plate's bottom
+	-- edge and the name on it, as the game's names do: placed below, once its
+	-- size is known. PlateParts' ns.PlacePlateName.)
+	local stack = ns.isForever and name ~= unitFrame.name
 	-- (An icon in front of the name hangs off the name's left, the name where it always is. Alone, its name
 	-- faded out, it's where a title would be: as the name comes up it goes out there and comes in at the
 	-- name's side, never sliding between. Held to the name's edge: its width is never asked.)
@@ -856,7 +862,7 @@ local function Refresh(plate)
 	end
 	if line.iconFront then
 		line:SetPoint("RIGHT", name, "LEFT", -FRONT_GAP, 0)
-	else
+	elseif not stack then
 		line:SetPoint("TOP", name, "BOTTOM", 0, -1)
 	end
 	-- (Its font object, not its file: a file has one alphabet, and a guild in
@@ -904,6 +910,23 @@ local function Refresh(plate)
 	end
 	pcall(guildLine.Dress, line, name, look, lineColor, row, isIcon)
 	line:SetText(text)
+	if stack then
+		-- (Its height in the name's units: the two can be drawn at other scales, in a
+		-- fight. An icon: as tall as it's drawn. A guild fading in lifts the name
+		-- as it comes, not in one hop. An icon in front, or where the name would
+		-- be, lifts nothing. Per Refresh: three reads, the name moved only on a change.)
+		local ratio = 1
+		if line.GetScale and name.GetScale then
+			local lineScale, nameScale = line:GetScale(), name:GetScale()
+			if Known(lineScale) and Known(nameScale) and lineScale > 0 and nameScale > 0 then ratio = lineScale / nameScale end
+		end
+		local _, high = line:GetFont()
+		high = tonumber(high) or 10
+		if isIcon then high = math.max(high, IconSize()) end
+		local lift = front and 0 or (high * ratio + 1) * (guild and math.min(1, ns.plateGuildLevel or 0) or 1)
+		ns.LiftPlateName(unitFrame, math.floor(lift * 10 + 0.5) / 10)
+		if not line.iconFront then line:SetPoint("BOTTOM", unitFrame, "BOTTOM", 0, (name.y or 0) / ratio) end
+	end
 	-- (No hold: parked, drawn by an alpha change, q17cc; the holds were deleted 2026-12-16.)
 	line:SetAlpha(share * (look and look.alpha or 1))
 	line.drawn = true
