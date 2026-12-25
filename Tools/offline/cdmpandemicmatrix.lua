@@ -5,7 +5,7 @@
 --   python -I Tools/audit.py diff Tools/offline/cdmpandemicmatrix.lua forever --base <ref>
 -- A stand-in Tracked Buffs icon whose ShowPandemicStateFrame makes the
 -- game's border frame (Border.Border, FX, as CooldownPandemicFXTemplate) on
--- it, the shape (the game's, Square, Round), and the order: the border shown
+-- it, the six shapes, and the order: the border shown
 -- after the shape is set, before it, or while Round and the shape set after.
 -- Each cell: the game's square border and its sweep shown or hidden, and
 -- whether a round glow (ActionRoundProc) shows on it.
@@ -76,7 +76,7 @@ local function Ring(fx)
 	local found = false
 	local function Look(frame)
 		for _, region in ipairs({ frame:GetRegions() }) do
-			if region:IsShown() and tostring(region:GetTexture() or ""):find("ActionRoundProc") then found = true end
+			found = region:IsShown() and tostring(region:GetTexture() or ""):match("Action(%a+)Proc") or found
 		end
 		for _, kid in ipairs({ frame:GetChildren() }) do Look(kid) end
 	end
@@ -88,7 +88,7 @@ local function Read(item)
 	local fx = item.PandemicIcon
 	local border = fx.Border.Border:GetAlpha() > 0 and "shown" or "hidden"
 	local sweep = fx.FX:GetAlpha() > 0 and "shown" or "hidden"
-	return ("border %s, sweep %s, ring %s"):format(border, sweep, Ring(fx) and "shown" or "none")
+	return ("border %s, sweep %s, ring %s"):format(border, sweep, Ring(fx) or "none")
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -96,7 +96,7 @@ Matrix.Run({
 	name = "cdm-pandemic",
 	fixed = { client = client },
 	dims = {
-		{ "shape", { "game", "square", "round" } },
+		{ "shape", { "game", "sharp", "square", "rounded", "round", "hex" } },
 		{ "order", { "after", "before", "whileRound" } },
 	},
 	cell = function(c)
@@ -116,6 +116,8 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "border shown, sweep shown, ring none" },
-		{ "shape=round", "border hidden, sweep hidden, ring shown" },
+		{ "shape=round", "border hidden, sweep hidden, ring Round" },
+		{ "shape=rounded", "border hidden, sweep hidden, ring Rounded" },
+		{ "shape=hex", "border hidden, sweep hidden, ring Hex" },
 	},
 })

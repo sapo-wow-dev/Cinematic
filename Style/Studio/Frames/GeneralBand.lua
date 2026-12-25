@@ -71,8 +71,7 @@ ns.StyleFrame("general", {
 				R.Drop(ns.ThemeQuickField("stylePanel"), L["Panel shape"], PANEL_SHAPES,
 					{ default = FieldReset, tip = L["The outline of tooltips, chat bubbles, dialogue and roll panels."] }),
 				-- (The Action Bars page's Shape row, ActionBarStyle.lua.)
-				R.Choice(ns.ThemeQuickField("abShape"), L["Button shape"], {
-					{ "game", L["The game's"] }, { "square", L["Square"] }, { "round", L["Round"] } },
+				R.Choice(ns.ThemeQuickField("abShape"), L["Button shape"], ns.ActionShapes(),
 					{ default = FieldReset, tip = L["The shape of the action buttons."] }),
 				-- (The game's own nameplate Style, retail's Options > Nameplates: held while
 				-- one's picked, PlateHealthStyle.lua. Only where the client has it. The styles this

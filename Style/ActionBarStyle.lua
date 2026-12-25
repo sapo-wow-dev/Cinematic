@@ -1,7 +1,7 @@
 -- The Style hub's Action Bars page: how the game's action buttons look. Their
 -- outline (the game's, none, a dark line, the class color or a color of your
--- own), their shape (the game's, square or round) and the background of empty
--- slots. Bars 1 to 8, pet and stance buttons, and the gamepad bar on WoW
+-- own), their shape (the game's or one of ACTION_SHAPES) and the background of
+-- empty slots. The page itself: Style/ActionBarPage.lua. Bars 1 to 8, pet and stance buttons, and the gamepad bar on WoW
 -- Forever. Other addons' bars are left alone, and so are the game's while
 -- Dominos (it reuses them) or Masque (it skins them) is on.
 --
@@ -19,7 +19,7 @@ DEFAULTS.abStyle = false   -- the page's switch (off: these defaults, whatever i
 DEFAULTS.abEdge = "game"   -- the outline: "game", "none", "thin", "thick", "colored" (the class's) or "custom"
 DEFAULTS.abEdgeSize = 2    -- ...Custom's thickness
 DEFAULTS.abEdgeR, DEFAULTS.abEdgeG, DEFAULTS.abEdgeB = 0.1, 0.1, 0.1
-DEFAULTS.abShape = "game"  -- the shape: "game", "square" or "round"
+DEFAULTS.abShape = "game"  -- the shape: "game", "sharp" (Square), "square" (Cut square, called Square till 2026-12-26), "rounded", "round" or "hex"
 DEFAULTS.abSlots = true    -- the game's background on empty slots
 DEFAULTS.abAlpha = 1       -- the buttons' opacity (a player on an HDR monitor found them too bright, 2026-11-18)
 
@@ -34,6 +34,30 @@ local ROUND_MASK = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRou
 local ROUND_GLOW = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundGlow" -- (make_action_rings.py)
 local ROUND_PROC = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundProc" -- (make_action_rings.py)
 local ROUND_SPARKS = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionRoundSparks" -- (make_action_rings.py)
+-- The shapes with art of their own (the new two's: Media/make_action_shapes.py): the icon's mask, the line round it
+-- (1 to 10), the glow, a proc's band, what runs round it (sparks: turned as it is; band: SPARKS turned under it) and the
+-- cooldown's sweep. loose: too unlike a square for what bar 1 has round its buttons (band, dividers, gryphons, page
+-- arrows). whole: fills its button where the game's art does.
+local SPARKS = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\ActionSparks"
+local function ShapeArt(name, loose)
+	local file = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\Action" .. name
+	return { mask = file .. "Mask", ring = file .. "Ring", glow = file .. "Glow", proc = file .. "Proc", band = file .. "Band",
+		swipe = file .. "Mask", loose = loose }
+end
+local SHAPE_ART = {
+	round = { mask = ROUND_MASK, ring = RING, glow = ROUND_GLOW, proc = ROUND_PROC, sparks = ROUND_SPARKS, swipe = CIRCLE, loose = true, whole = true },
+	rounded = ShapeArt("Rounded"), hex = ShapeArt("Hex", true),
+}
+-- Every shape there is to pick: { its value, its name }. (Classic Era's Cut square has plain corners: Square there.)
+function ns.ActionShapes()
+	local list = { { "game", L["The game's"] }, { "sharp", L["Square"] }, { "square", L["Cut square"] }, { "rounded", L["Rounded"] },
+		{ "round", L["Round"] }, { "hex", L["Hexagon"] } }
+	if ns.isClassicEra then
+		table.remove(list, 3)
+		list[2][1] = "square"
+	end
+	return list
+end
 local PROC_SCALE = (20.5 + 9) / 20.5 -- (its art's half-size over its edge's radius: EDGE_R + SPREAD, over EDGE_R)
 local GAME_GRAY = 0.4 -- (the outline with the game's color on a shape of ours)
 local CLASS_THICKNESS = 2
@@ -53,17 +77,19 @@ local function Look()
 end
 
 -- Addons that do the game's buttons' look themselves.
-local function OthersSkinThem()
+function ns.ActionBarsSkinnedBy()
 	local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-	return IsLoaded and (IsLoaded("Dominos") or IsLoaded("Masque")) and true or false
+	return IsLoaded and (IsLoaded("Dominos") and "Dominos" or IsLoaded("Masque") and "Masque") or nil
 end
+local function OthersSkinThem() return ns.ActionBarsSkinnedBy() ~= nil end
 
 -- What the page says, worked out once for all the buttons. own: our art, not
 -- the game's. Any outline of ours needs a clean square under it, so the game's
 -- shape only stays with the game's outline; the game's outline on a shape of
 -- ours is a thin gray line, as its art doesn't fit.
-local function Plan()
-	local look = Look()
+-- (round: its shape has art of its own (art, SHAPE_ART), so glows of ours too.)
+local function Plan(look)
+	look = look or Look()
 	local kind, size, r, g, b = ns.StyleBorder(look, "abEdge")
 	if kind == "colored" then
 		local _, class = UnitClass("player")
@@ -71,12 +97,15 @@ local function Plan()
 		kind, size = "line", CLASS_THICKNESS
 		r, g, b = color and color.r or 1, color and color.g or 1, color and color.b or 1
 	end
-	local own = look.abShape == "square" or look.abShape == "round" or kind ~= "game"
+	local art = SHAPE_ART[look.abShape]
+	local sharp = look.abShape == "sharp"
+	local own = art ~= nil or sharp or look.abShape == "square" or kind ~= "game"
 	if own and kind == "game" then
 		kind, size, r, g, b = "line", 1, GAME_GRAY, GAME_GRAY, GAME_GRAY
 	end
 	local alpha = tonumber(look.abAlpha) or 1
-	return { own = own, round = own and look.abShape == "round", line = kind == "line", size = size,
+	return { own = own, round = art ~= nil, art = art, loose = art ~= nil and art.loose or false,
+		sharp = sharp and not ns.isClassicEra, line = kind == "line", size = size,
 		r = r, g = g, b = b, slots = look.abSlots ~= false, alpha = math.max(0.2, math.min(1, alpha)) }
 end
 
@@ -389,15 +418,31 @@ local function HookProcs()
 		if type(_G[name]) == "function" then hooksecurefunc(name, Again) end
 	end
 end
-local function RoundGlow(button, part, round)
+-- (A shape's own art on them, changed only as the shape does.)
+local function GlowArt(part, art)
+	if part.glowArt == art then return end
+	part.glowArt = art
+	for _, texture in ipairs({ part.glow, part.hover, part.press }) do texture:SetTexture(art.glow) end
+	part.proc:SetTexture(art.proc)
+	part.sparks:SetTexture(art.sparks or SPARKS)
+	if art.band and not part.band then
+		part.band = part.procFrame:CreateMaskTexture()
+		part.band:SetAllPoints(part.proc)
+	end
+	if art.band then part.band:SetTexture(art.band, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+	if part.band and part.banded ~= (art.band ~= nil) then
+		part.banded = art.band ~= nil
+		if part.banded then part.sparks:AddMaskTexture(part.band) else part.sparks:RemoveMaskTexture(part.band) end
+	end
+end
+local function RoundGlow(button, part, art)
+	local round = art ~= nil
 	if round and not part.glow then
 		part.glow = button:CreateTexture(nil, "OVERLAY", nil, 6)
-		part.glow:SetTexture(ROUND_GLOW)
 		part.glow:SetBlendMode("ADD")
 		part.glow:SetVertexColor(1, 0.78, 0.3, 0.9)
 		part.glow:Hide()
 		part.hover = button:CreateTexture(nil, "HIGHLIGHT", nil, 7)
-		part.hover:SetTexture(ROUND_GLOW)
 		part.hover:SetBlendMode("ADD")
 		part.hover:SetVertexColor(1, 1, 1, 0.45)
 		-- (A proc's band on the edge, over our ring: a frame of its own above the outline's.)
@@ -405,13 +450,11 @@ local function RoundGlow(button, part, round)
 		part.procFrame:SetAllPoints()
 		part.procFrame:SetFrameLevel(button:GetFrameLevel() + 4)
 		part.proc = part.procFrame:CreateTexture(nil, "OVERLAY", nil, 6)
-		part.proc:SetTexture(ROUND_PROC)
 		part.proc:SetBlendMode("ADD")
 		part.proc:SetVertexColor(1, 0.66, 0.08, 1) -- (deeper gold: added up, a paler one read cream)
 		part.proc:Hide()
 		-- (And sparks running round it, as round the game's square one.)
 		part.sparks = part.procFrame:CreateTexture(nil, "OVERLAY", nil, 7)
-		part.sparks:SetTexture(ROUND_SPARKS)
 		part.sparks:SetBlendMode("ADD")
 		part.sparks:SetVertexColor(1, 0.9, 0.55, 1)
 		part.sparks:SetAllPoints(part.proc)
@@ -422,7 +465,6 @@ local function RoundGlow(button, part, round)
 		turn:SetDegrees(-360)
 		turn:SetDuration(2.4)
 		part.press = button:CreateTexture(nil, "OVERLAY", nil, 5)
-		part.press:SetTexture(ROUND_GLOW)
 		part.press:SetVertexColor(0, 0, 0, 0.8)
 		part.press:Hide()
 		part.fill = button:CreateTexture(nil, "OVERLAY", nil, 3)
@@ -462,6 +504,7 @@ local function RoundGlow(button, part, round)
 		button:HookScript("OnMouseUp", Sync)
 	end
 	if not part.glow then return end
+	if art then GlowArt(part, art) end
 	part.glowOn = round
 	if round then WatchCasts(true) elseif castWatching then WatchCasts() end -- (Audit 2026-11-25)
 	OnIcon(part.glow, button, part, part.inset)
@@ -482,9 +525,12 @@ local function RoundGlow(button, part, round)
 	SyncGlow(button, part)
 end
 
-local function SetRound(button, part, round, own)
-	SetCastFx(button, round and true or false)
-	RoundGlow(button, part, round and true or false)
+-- (noGlow: a sample on a page, which nothing's cast from.)
+local function SetRound(button, part, shape, own)
+	if not button.noGlow then
+		SetCastFx(button, shape ~= nil)
+		RoundGlow(button, part, shape)
+	end
 	if own and not part.mask and button.CreateMaskTexture then
 		part.mask = button:CreateMaskTexture()
 	end
@@ -492,7 +538,7 @@ local function SetRound(button, part, round, own)
 	if part.mask then
 		-- (A cut-corner square (part.bevel): BEVEL_MASK. Round: ours, just
 		-- inside the ring; the game's circle let the icon's pale edge show past it.)
-		local art = round and ROUND_MASK or part.bevel and BEVEL_MASK or SQUARE_SWIPE
+		local art = shape and shape.mask or part.bevel and BEVEL_MASK or SQUARE_SWIPE
 		if own and part.maskArt ~= art then
 			part.maskArt = art
 			part.mask:SetTexture(art, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -511,9 +557,9 @@ local function SetRound(button, part, round, own)
 			end
 		end
 	end
-	if part.cooldown and part.cooldown.SetSwipeTexture and (round or part.roundSwipe) then
-		part.cooldown:SetSwipeTexture(round and CIRCLE or SQUARE_SWIPE)
-		part.roundSwipe = round or nil
+	if part.cooldown and part.cooldown.SetSwipeTexture and (shape or part.roundSwipe) then
+		part.cooldown:SetSwipeTexture(shape and shape.swipe or SQUARE_SWIPE)
+		part.roundSwipe = shape and true or nil
 	end
 end
 
@@ -529,14 +575,14 @@ local function SetOutline(button, part, plan)
 	end
 	if not part.edges then return end
 	OnIcon(part.edges, button, part, part.inset)
-	-- (Round, or the cut-corner square: a ring of art. A plain square: lines.)
+	-- (A shape with art of its own, or the cut-corner square: a ring of art. A plain square: lines.)
 	local bevel = plan.line and part.bevel
 	local round = plan.line and (plan.round or bevel)
 	local square = plan.line and not round
 	if square then ns.DressStyleEdges(part.edges, plan.size, plan.r, plan.g, plan.b) end
 	for _, line in ipairs(part.edges.lines) do line:SetShown(square) end
 	if round then
-		part.ring:SetTexture((bevel and BEVEL_RING or RING) .. math.min(MAX_RING, plan.size))
+		part.ring:SetTexture((bevel and BEVEL_RING or plan.art.ring) .. math.min(MAX_RING, plan.size))
 		part.ring:SetVertexColor(plan.r, plan.g, plan.b, 1)
 	end
 	part.ring:SetShown(round)
@@ -561,10 +607,12 @@ local function Dress(button, plan)
 	-- the same: filling the button, its icons came out bigger than square's.)
 	-- (Square with cut corners, as retail's own: there and on WoW Forever. Classic
 	-- Era keeps plain corners.)
-	part.bevel = plan.own and not plan.round and (part.retail or not ns.isClassicEra) or false
+	part.bevel = plan.own and not plan.round and not plan.sharp and (part.retail or not ns.isClassicEra) or false
 	-- (Forever's cut-corner square: set in a little too, inside where the game's
 	-- border sits; filling its button, the icon came out bigger than the game's.)
-	part.inset = part.retail and plan.own and RETAIL_INSET or part.bevel and FOREVER_INSET or 0
+	-- (Square, Rounded and Hexagon as it.)
+	local new = plan.sharp or plan.round and not plan.art.whole
+	part.inset = part.retail and plan.own and RETAIL_INSET or (part.bevel or new) and FOREVER_INSET or 0
 	HookProcs() -- (a square button's proc glow is lifted over our outline too)
 
 	SetHidden(button.GetNormalTexture and button:GetNormalTexture(), plan.own)
@@ -593,7 +641,7 @@ local function Dress(button, plan)
 	if plan.own then
 		-- (Trims the icon's own edge. Where the mask is in from the button's edge
 		-- it cuts that much off already: about the same trim, the whole icon given.)
-		local trim = (part.inset > 0 or part.bevel) and 0 or 0.07
+		local trim = not new and (part.inset > 0 or part.bevel) and 0 or 0.07
 		part.icon:SetTexCoord(trim, 1 - trim, trim, 1 - trim)
 	else
 		part.icon:SetTexCoord(0, 1, 0, 1)
@@ -601,7 +649,7 @@ local function Dress(button, plan)
 	-- (And above the slot art for certain: they can share a draw layer.)
 	if not part.iconLayer then part.iconLayer, part.iconSub = part.icon:GetDrawLayer() end
 	part.icon:SetDrawLayer(part.iconLayer, math.min(7, (part.iconSub or 0) + (plan.own and 1 or 0)))
-	SetRound(button, part, plan.round, plan.own)
+	SetRound(button, part, plan.art, plan.own)
 	SetOutline(button, part, plan)
 end
 
@@ -617,7 +665,7 @@ local function KeepDividerHidden(frame)
 	hiding = false
 end
 local dividerBarsHooked = false
--- (Round buttons: bar 1's dividers and gryphons go too, made for square ones,
+-- (Round or hexagon buttons: bar 1's dividers and gryphons go too, made for square ones,
 -- unless the Overrides tab says Show. InterfaceRecolor.lua's bar art reads it.)
 local roundNow = false
 function ns.ActionBarsRound() return roundNow end
@@ -787,7 +835,8 @@ end
 -- (Its red read off the game's border on Forever, the cdmround run, 2026-11-23.)
 local PANDEMIC_R, PANDEMIC_G, PANDEMIC_B = 1, 0.14, 0.08
 local pandemicRings = setmetatable({}, { __mode = "k" }) -- (the game's pooled frame -> our glow)
-local function DressPandemic(item, round)
+local function DressPandemic(item, art)
+	local round = art ~= nil
 	local fx = item.PandemicIcon
 	if type(fx) ~= "table" or not fx.CreateTexture then return end
 	local border = type(fx.Border) == "table" and fx.Border.Border or nil
@@ -796,7 +845,6 @@ local function DressPandemic(item, round)
 	local ring = pandemicRings[fx]
 	if round and not ring then
 		ring = fx:CreateTexture(nil, "OVERLAY", nil, 6)
-		ring:SetTexture(ROUND_PROC)
 		ring:SetBlendMode("ADD")
 		ring:SetVertexColor(PANDEMIC_R, PANDEMIC_G, PANDEMIC_B, 1)
 		ring.pulse = ring:CreateAnimationGroup()
@@ -809,13 +857,14 @@ local function DressPandemic(item, round)
 	end
 	if not ring then return end
 	if round then
+		ring:SetTexture(art.proc)
 		-- (On this icon's edge: the frame is pooled, so placed each time it's shown.
 		-- Sized as the round buttons' proc: its art reaches PROC_SCALE past the edge.)
-		local art = type(item.Icon) == "table" and item.Icon or item
-		local ok, wide = pcall(art.GetWidth, art)
+		local icon = type(item.Icon) == "table" and item.Icon or item
+		local ok, wide = pcall(icon.GetWidth, icon)
 		if not ok or type(wide) ~= "number" or (issecretvalue and issecretvalue(wide)) or wide <= 0 then wide = 40 end
 		ring:ClearAllPoints()
-		ring:SetPoint("CENTER", art, "CENTER")
+		ring:SetPoint("CENTER", icon, "CENTER")
 		ring:SetSize(wide * PROC_SCALE, wide * PROC_SCALE)
 		ring:Show()
 		ring.pulse:Play()
@@ -827,6 +876,7 @@ end
 -- (For /cine debug cdmround: our glow on a border frame. In game a texture
 -- reads back as a file ID, not the path, so it can't be found by its file.)
 function ns.CdmPandemicRing(fx) return pandemicRings[fx] end
+local cdmArt -- (the icons' shape's art now, SHAPE_ART's; nil: the game's square)
 local function DressCdmIcon(item, icon, plan)
 	local part = cdmParts[item]
 	if not part then
@@ -834,10 +884,15 @@ local function DressCdmIcon(item, icon, plan)
 		part = { on = {} }
 		part.mask = item:CreateMaskTexture()
 		part.mask:SetAllPoints(icon)
-		-- (Ours, as the buttons': a soft edge just inside the ring. The game's
-		-- circle has a hard one, a stair step at icon size.)
-		part.mask:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 		cdmParts[item] = part
+	end
+	part.kids = part.kids or {}
+	-- (Ours, as the buttons': a soft edge just inside the ring. The game's
+	-- circle has a hard one, a stair step at icon size.)
+	if plan.art and part.art ~= plan.art then
+		part.art = plan.art
+		part.mask:SetTexture(plan.art.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		for _, mask in pairs(part.kids) do mask:SetTexture(plan.art.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
 	end
 	-- (Every texture of the icon's: its picture and any square border or overlay.
 	-- Its child frames' too, each cut by a mask of its own on the icon's spot:
@@ -857,7 +912,6 @@ local function DressCdmIcon(item, icon, plan)
 	end
 	Cut(item, part.mask)
 	CropCdmIcon(icon, plan.round)
-	part.kids = part.kids or {}
 	for _, kid in ipairs({ item:GetChildren() }) do
 		-- (Not its sweep (round by its own swipe) nor the Flash when ready, which
 		-- cuts its own: Frames.lua.)
@@ -866,7 +920,7 @@ local function DressCdmIcon(item, icon, plan)
 			if not mask and plan.round then
 				mask = kid:CreateMaskTexture()
 				mask:SetAllPoints(icon)
-				mask:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+				mask:SetTexture(plan.art.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 				part.kids[kid] = mask
 			end
 			if mask then Cut(kid, mask) end
@@ -874,17 +928,17 @@ local function DressCdmIcon(item, icon, plan)
 	end
 	local cooldown = item.Cooldown
 	if cooldown and cooldown.SetSwipeTexture and (plan.round or part.swipe) then
-		cooldown:SetSwipeTexture(plan.round and CIRCLE or SQUARE_SWIPE)
+		cooldown:SetSwipeTexture(plan.art and plan.art.swipe or SQUARE_SWIPE)
 		part.swipe = plan.round or nil
 	end
 	-- (The pandemic border: dressed when the game shows it, and now if it's up.)
 	if not part.pandemicHooked and type(item.ShowPandemicStateFrame) == "function" then
 		part.pandemicHooked = true
 		hooksecurefunc(item, "ShowPandemicStateFrame", function(self)
-			pcall(DressPandemic, self, ns.CooldownSwipeTexture and ns.CooldownSwipeTexture() ~= nil)
+			pcall(DressPandemic, self, cdmArt)
 		end)
 	end
-	DressPandemic(item, plan.round)
+	DressPandemic(item, plan.art)
 	local ring = plan.round and plan.line
 	if ring and not part.ring then
 		part.ring = item:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -893,25 +947,24 @@ local function DressCdmIcon(item, icon, plan)
 	if part.ring then
 		part.ring:SetShown(ring and true or false)
 		if ring then
-			part.ring:SetTexture(RING .. math.min(MAX_RING, plan.size))
+			part.ring:SetTexture(plan.art.ring .. math.min(MAX_RING, plan.size))
 			part.ring:SetVertexColor(plan.r, plan.g, plan.b, 1)
 		end
 	end
 end
 local cdmHooked = false
-local cdmRound = false
 -- The Cooldown Manager's icons round: its Flash when ready (Frames.lua) goes
 -- round with them, else it pulsed a square over a round icon. Gives the mask
 -- to cut it with and the ring for its border (thick: px), or nil while square.
 function ns.CooldownRoundArt(thick)
-	if not cdmRound then return nil end
-	return ROUND_MASK, RING .. math.max(1, math.min(MAX_RING, thick or 1))
+	if not cdmArt then return nil end
+	return cdmArt.mask, cdmArt.ring .. math.max(1, math.min(MAX_RING, thick or 1))
 end
 -- The swipe texture for a sweep of our own on a Cooldown Manager icon
 -- (CooldownStacks.lua's Arcane Blast timer): round with the icons, else nil
 -- (the template's square). The icon's own sweep is set in DressCdmIcon.
 function ns.CooldownSwipeTexture()
-	return cdmRound and CIRCLE or nil
+	return cdmArt and cdmArt.swipe or nil
 end
 ns.SQUARE_SWIPE = SQUARE_SWIPE
 ns.CDM_TRIM = CDM_TRIM
@@ -935,18 +988,19 @@ local function CdmPlan()
 		local own = {}
 		for key, value in pairs(plan) do own[key] = value end
 		own.round = pick == "round"
+		own.art = own.round and SHAPE_ART.round or nil
 		return own
 	end
 	return plan
 end
 function ns.RefreshCooldownShape()
 	local plan = CdmPlan()
-	local was = cdmRound
-	cdmRound = plan.round and true or false
+	local was = cdmArt
+	cdmArt = plan.art
 	-- (Not round now nor just before: nothing to cut or put back, and the
 	-- viewers not hooked till one is. Audit 2026-11-25: hooked, and every
 	-- icon walked on each of their layouts, with the pages off.)
-	if not (cdmRound or was) then return end
+	if not (cdmArt or was) then return end
 	EachCdmIcon(function(item, icon)
 		local ok, err = pcall(DressCdmIcon, item, icon, plan)
 		if not ok then
@@ -1006,7 +1060,7 @@ function ns.RefreshActionBarStyle()
 	waiting = false
 	if OthersSkinThem() then return end
 	local plan = Plan()
-	roundNow = plan.round and true or false
+	roundNow = plan.loose
 	opacityNow = plan.alpha
 	local failed
 	EachButton(function(button)
@@ -1022,8 +1076,8 @@ function ns.RefreshActionBarStyle()
 	SetDividers()
 	SetPageArrows()
 	if ns.ApplyBarArtOverride then ns.ApplyBarArtOverride() end
-	-- (The square band bar 1 sits on: round buttons on it look out of place.)
-	if ns.SetBarBorderOff then ns.SetBarBorderOff(plan.round) end
+	-- (The square band bar 1 sits on: round or hexagon buttons on it look out of place.)
+	if ns.SetBarBorderOff then ns.SetBarBorderOff(plan.loose) end
 end
 
 -- For the shots' log: what the page means to do and what's come of it.
@@ -1135,6 +1189,27 @@ local function GameArt(texture, atlas, file)
 	end
 end
 
+-- A button as the game builds bar 1's, to dress as one (icon: nil, an empty slot).
+local function MakeButton(parent, size, icon)
+	local button = CreateFrame("Button", nil, parent)
+	button:SetSize(size, size)
+	button.noGlow = true
+	button.SlotBackground = button:CreateTexture(nil, "BACKGROUND", nil, -1)
+	button.SlotBackground:SetAllPoints()
+	GameArt(button.SlotBackground, "UI-HUD-ActionBar-IconFrame-Slot", "Interface\\Buttons\\UI-EmptySlot-Disabled")
+	button.icon = button:CreateTexture(nil, "BACKGROUND")
+	button.icon:SetAllPoints()
+	button.icon:SetTexture(icon or "")
+	button.icon:SetShown(icon ~= nil)
+	button:SetNormalTexture("Interface\\Buttons\\UI-Quickslot2")
+	local normal = button:GetNormalTexture()
+	if normal then GameArt(normal, "UI-HUD-ActionBar-IconFrame", "Interface\\Buttons\\UI-Quickslot2") end
+	return button
+end
+-- For the page (Style/ActionBarPage.lua). Dress(button, plan); Plan(look): a look's plan, what's saved when nil.
+-- Of(button): what's been made on it (the in-game test's).
+ns.ActionBarParts = { Dress = Dress, Of = Parts, Plan = Plan, Look = Look, MakeButton = MakeButton, GameArt = GameArt }
+
 local function MakePreview(content)
 	local holder = CreateFrame("Frame", nil, content)
 	holder:SetSize(480, 90)
@@ -1143,22 +1218,9 @@ local function MakePreview(content)
 	local count = #ICONS + 1
 	local left = -(count * PREVIEW_SIZE + (count - 1) * PREVIEW_GAP) / 2
 	for i = 1, count do
-		local button = CreateFrame("Button", nil, holder)
-		button:SetSize(PREVIEW_SIZE, PREVIEW_SIZE)
+		local button = MakeButton(holder, PREVIEW_SIZE, ICONS[i])
 		button:SetPoint("LEFT", holder, "CENTER", left + (i - 1) * (PREVIEW_SIZE + PREVIEW_GAP), 0)
 		button:EnableMouse(false)
-		button.SlotBackground = button:CreateTexture(nil, "BACKGROUND", nil, -1)
-		button.SlotBackground:SetAllPoints()
-		GameArt(button.SlotBackground, "UI-HUD-ActionBar-IconFrame-Slot", "Interface\\Buttons\\UI-EmptySlot-Disabled")
-		button.icon = button:CreateTexture(nil, "BACKGROUND")
-		button.icon:SetAllPoints()
-		button.icon:SetTexture(ICONS[i] or "")
-		button.icon:SetShown(ICONS[i] ~= nil)
-		button:SetNormalTexture("Interface\\Buttons\\UI-Quickslot2")
-		local normal = button:GetNormalTexture()
-		if normal then
-			GameArt(normal, "UI-HUD-ActionBar-IconFrame", "Interface\\Buttons\\UI-Quickslot2")
-		end
 		buttons[i] = button
 	end
 	function holder:Refresh()
@@ -1174,64 +1236,4 @@ end
 
 ns.MakeActionBarPreview = MakePreview
 
--- The page itself.
-
-function ns.CreateActionBarStylePanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Action Bar Style"])
-	-- (The Action Bars icon's Bar Style tab, 2026-11-16: its tabs over the title.)
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("bars"), ns.ShowInIndex("bars", "Action Style"))
-	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
-	local intro = kit.PageIntro(content, title,
-		L["How the game's action buttons look."])
-
-	local preview -- (below: drawn again as each setting changes)
-	local function Changed()
-		ns.RefreshActionBarStyle()
-		if preview then preview:Refresh() end
-	end
-
-	local switch = kit.PageSwitch(content, "abStyle", L["Enable Page"],
-		L["Turns this page's action button look on or off."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
-	-- a step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local rows = ns.StyleRows(kit, content, stack, Changed, "abStyle")
-
-	preview = MakePreview(content)
-	stack:Add(preview, "label")
-	ns.StylePopout(preview, kit.Tooltip) -- (StylePages.lua)
-	kit.AddControl(preview)
-
-
-	-- The look, on the page itself (the Style pages' template, StylePages.lua's
-	-- rows.Look, inline): Icon (the buttons' shape, empty slots) and Border
-	-- (the outline round each button).
-	stack:Header(content, L["Look"])
-	rows.Look("", L["Action buttons"], {
-		inline = true,
-		tabs = { default = function(key) return ns.DEFAULTS[key] end, source = ns.PageLookSource,
-			copyKind = "actionLook", copyName = L["Action buttons"] },
-		icon = function(look)
-			look.Choices(L["Shape:"], "abShape", {
-				{ "game", L["The game's"] },
-				{ "square", L["Square"], L["Square icons with their edges trimmed."] },
-				{ "round", L["Round"], L["Round icons, with the cooldown sweep and the highlights round too."] },
-			})
-			look.Check("abSlots", L["Empty slot background"], L["Shows the game's background on empty action slots."])
-			look.Slider("abAlpha", L["Opacity"], 20, 100, 5, "%d%%", 100,
-				L["How see-through the action buttons are; lower if they look too bright."])
-		end,
-		border = { "abEdge", L["The outline around each action button."], label = L["Outline:"],
-			opts = { game = true, colored = L["Class color"] } },
-	})
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	end
-	ns.LazyPageBody(canvas, "Action Style", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Action Style", L["Action Bar Style"])
-end
 end) -- (ns.Module "style")

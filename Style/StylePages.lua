@@ -1475,7 +1475,7 @@ local SHOW_IN_TABS = {
 	-- (ActionBarStyle.lua's. Gamepad's page its own icon since 2026-11-17.)
 	bars = {
 		{ "Show", "HUD:bars", "CineMode hides the action bars: pick which show, and when." },
-		{ "Bar Style", "Action Style", "How the action buttons look." },
+		{ "Style", "Action Style", "How the action buttons look." },
 	},
 }
 -- (has: whether this client has that tab's page; one it hasn't, left out.)

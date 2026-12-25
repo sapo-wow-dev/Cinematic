@@ -813,8 +813,9 @@ function ns.CreateStyleThemesPanel(kit)
 	end, L["The shape of unit frame and resource bar ends."])
 	-- (The Action Bars page's Shape row, ActionBarStyle.lua.)
 	rows.Dropdown(L["Button shape:"], ns.ThemeQuickField("abShape"), function()
-		return { { value = "game", text = L["The game's"] }, { value = "square", text = L["Square"] },
-			{ value = "round", text = L["Round"] } }
+		local list = {}
+		for i, shape in ipairs(ns.ActionShapes()) do list[i] = { value = shape[1], text = shape[2] } end
+		return list
 	end, L["The shape of the action buttons."])
 	-- (The game's own nameplate Style, retail's Options > Nameplates: held while
 	-- one's picked, yours back after, PlateHealthStyle.lua. Only where the client

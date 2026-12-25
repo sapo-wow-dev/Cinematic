@@ -4,7 +4,7 @@
 --   python -I Tools/offline/run.py Tools/offline/cdmroundmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/cdmroundmatrix.lua forever --base <ref>
 -- A stand-in icon on each of the three viewers the shape dresses (Essential,
--- Utility, Tracked Buffs), the shape (the game's, Square, Round), and the
+-- Utility, Tracked Buffs), the six shapes, and the
 -- order: the shape alone, the shape after Round (going back), and the game
 -- setting the icon's crop again after it's dressed. Each cell: the icon's
 -- crop (its left edge, as a share of the art) and whether a round mask is on
@@ -85,7 +85,7 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "viewer", { "essential", "utility", "buffs" } },
-		{ "shape", { "game", "square", "round" } },
+		{ "shape", { "game", "sharp", "square", "rounded", "round", "hex" } },
 		{ "order", { "alone", "afterRound", "gameRecrops" } },
 	},
 	cell = function(c)
@@ -97,6 +97,6 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "crop 0.00 unmasked" },
-		{ "shape=round", "crop 0.07 masked" },
+		{ "shape=round", "crop 0.07 masked" }, { "shape=rounded", "crop 0.07 masked" }, { "shape=hex", "crop 0.07 masked" },
 	},
 })

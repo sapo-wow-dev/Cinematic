@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Action Bars, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Action Bars Style page on one screen: the main action bar on top, six button shapes to pick from under it, then border, empty slots and opacity. Border and More open in the same space, with a back button. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+#what input{width:18px;height:18px;accent-color:var(--green)}
+.tabs .sw{padding:0}.sum{overflow:hidden}
+.bar{position:absolute;transform-origin:0 0}
+.bar i{position:absolute;pointer-events:none}
+.bar button{position:absolute}
+.bar .key{right:5px;top:4px;height:12px;font:12px/12px "Arial Narrow",Arial,sans-serif;color:#b4b4b4;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000}
+.bar button:hover,.bar button.now{outline:1.5px solid #ffffffc0;outline-offset:2px;border-radius:5px}
+.bar button.round:hover,.bar button.round.now{border-radius:50%}
+.box>h2{font-weight:400;font-size:14px;color:var(--gold);margin:0;height:30px;padding:9px 0 0 14px;line-height:1.2}
+.r{transition:background .15s}.r.lit{background:#ffd10024}
+.r.pick{height:auto;display:block;padding:8px 12px 8px 14px}
+.tiles{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:0 6px;margin-top:4px}
+.tiles{margin:4px -4px 0;gap:0 2px}.tiles button{padding:8px 0 6px}.pick.bare .tiles{margin-top:0}.tiles button>span{max-width:calc(100% - 6px)}
+.r.pick:not(.bare){padding:5px 12px 5px 14px}.pick:not(.bare) .tiles button{padding:4px 0 3px;gap:3px}
+.tiles button{text-align:center;font-size:14px;color:var(--soft);display:flex;flex-direction:column;align-items:center;gap:5px;border-radius:8px;padding:8px 2px 6px;line-height:1.1}
+.tiles button:hover{color:var(--gold)}.tiles .on{color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.tiles b{width:52px;height:52px;position:relative;display:block;flex:none}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9}
+@media(prefers-reduced-motion:reduce){.r{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Action Bars, one page</h1><button id="again">Start over</button>
+<div id="what"><label>Game <select id="game"><option value="f">WoW Forever</option><option value="r">Retail</option></select></label><label>Language <select id="lang"></select></label><label><input type="checkbox" id="masque"> Masque is on</label></div>
+<ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px" data-t>Interface</div><div class="g" style="padding-left:20px" data-t>Combat</div><div style="padding-left:30px" data-t>Unit Frames</div><div style="padding-left:30px" data-t>Party &amp; Raid</div><div class="on" style="padding-left:30px" data-t>Action Bars</div><div style="padding-left:20px" data-t>Nameplates</div><div style="padding-left:20px" data-t>Info</div><div style="padding-left:20px" data-t>Addons</div><div style="padding-left:10px" data-t>Camera</div><div style="padding-left:10px" data-t>Atmosphere</div><div style="padding-left:10px" data-t>Visions</div><div style="padding-left:10px" data-t>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span data-t>Action Bars</span><i class="sw on"></i></div>
+<div class="tabs"><span data-t>Show</span><span class="on"><b style="font-weight:400" data-t>Style</b> <button class="sw on" id="power" role="switch" style="transform:scale(.85)" aria-label="Style"></button></span><em data-t>All styles »</em></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div><div id="say" role="status" hidden></div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img;
+const $=i=>document.getElementById(i),J=JSON.stringify;
+let lang="",game="f";
+// a word in the picked language, as the addon has it now (English where it has none)
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+// ---- settings: abShape, abEdge, abEdgeSize, abEdgeR/G/B, abSlots, abAlpha, styleOver_barArt, styleOver_barDividers
+const GAME={shape:"game",edge:"game",size:2,color:"#1a1a1a",slots:true,alpha:100,art:"row",div:"row"};
+const SHAPES=[["game","The game's"],["square","Square"],["cut","Cut square"],["rounded","Rounded"],["round","Round"],["hex","Hexagon"]];
+// (each shape's mask and rings: the game's, with a border of ours, is the cut square)
+const ART_OF={game:"Bevel",cut:"Bevel",square:"Square",rounded:"Rounded",round:"Round",hex:"Hex"};
+const EDGES=[["game","The game's"],["none","None"],["thin","Thin"],["thick","Thick"],["colored","Class"],["custom","My own"]];
+const PAL=["#c41f1f","#e67e22","#ffb400","#e8d44d","#46b04a","#2fb3a5","#3b7dd8","#8e5bd0","#d264a8","#9a9aa2","#ffffff"];
+const CLASS="#3fc7eb"; // (a mage's)
+const fresh=()=>({...GAME,off:false});
+let st=fresh(),past=[],stack=["home"],try1=null,masque=false,point="",clicks=0,mark=0,done=[],live=null;
+const view=()=>stack[stack.length-1],dead=()=>st.off||masque;
+const V=k=>dead()?GAME[k]:try1&&try1.k===k?try1.v:st[k];
+const nameIn=(list,v)=>T(list.find(e=>e[0]===v)[1]);
+
+// ---- ActionBarStyle.lua's Plan: a border of ours needs a shape of ours under it, and the game's border
+// on a shape of ours is a thin gray line
+function plan(shape=V("shape"),edge=V("edge")){
+ const own=shape!=="game"||edge!=="game",line={thin:[1,"#000000"],thick:[2,"#000000"],colored:[2,CLASS],custom:[V("size"),V("color")]}[edge]||(own&&edge==="game"?[1,"#666666"]:null);
+ return {own,art:ART_OF[shape],loose:shape==="round"||shape==="hex",line,slots:V("slots")}}
+// (each picture once, as a CSS variable: a redraw carries no picture)
+for(const n in IMG)document.documentElement.style.setProperty("--"+n,`url(${IMG[n]})`);
+const url=n=>`var(--${n})`,mask=n=>`-webkit-mask:${url(n)} 0 0/100% 100%;mask:${url(n)} 0 0/100% 100%;`;
+const inset=n=>`left:${n}px;top:${n}px;width:${45-2*n}px;height:${45-2*n}px;`;
+// one button, 45 by 45 as in the game: icon (null: empty), cool: its cooldown
+function face(p,icon,cool){const own=p.own,round=p.art==="Round",bevel=p.art==="Bevel",n=game==="r"?2:own&&!round?1:own?0:2,cut=mask(p.art+"Mask"),L=(at,css)=>`<i style="${inset(at)}${css}"></i>`;let h="";
+ if(own&&p.slots)h+=L(n,"background:#00000080;"+cut);
+ if(p.slots)h+=own?`<i style="${inset(n)}${cut}"><i style="left:${-n}px;top:${-n}px;width:45px;height:45px;background:${url("slot_"+game)} 0 0/100% 100%"></i></i>`:L(0,`background:${url("slot_"+game)} 0 0/100% 100%`);
+ if(icon!==null)h+=L(n,`background:${url("icon"+icon)} center/${own&&(n===0||!bevel)?116:100}%;${cut}`);
+ if(cool)h+=L(bevel?n+3:n,`background:conic-gradient(#0000 38%,#000000a3 0);${bevel?"":cut}`);
+ if(!own)h+=`<i style="left:0;top:0;width:46px;height:45px;background:${url("frame_"+game)} 0 0/100% 100%"></i>`;
+ else if(p.line){const[s,c]=p.line,a=round?"Ring":p.art+"Ring";if(bevel)h+=L(n+s,`background:#0000008c;${mask("BevelRing1")}`);h+=L(n,`background:${c};${mask(a+s)}`)}
+ return h}
+const KEYS=[..."1234QWERTAFG"];
+const button=(p,x,icon,cool,k)=>`<button class="${p.loose?"round":""}" data-p="${icon===null?"slots":"border"}" aria-label="${esc(T(icon===null?"Empty slot background":"Border"))}" ${k?'tabindex="-1"':""} style="left:${x}px;top:0;width:45px;height:45px;opacity:${V("alpha")/100}">${face(p,icon,cool)}<i class="key">${KEYS[k]}</i></button>`;
+
+// ---- the stage: bar 1 as it stands on the screen; with Border open, a few of its buttons up close
+const BAR=[0,1,2,3,4,5,6,null,7,8,9,null],W=12*45+11*2;
+function drawStage(){const p=plan(),close=view()==="border",id=document.activeElement?.id,f=game==="f";let h;
+ if(close){const z=1.9,list=[[0],[4,1],[6],[null],[8]],w=list.length*45+(list.length-1)*9;
+  h=`<div class="bar" style="left:${(608-w*z)/2}px;top:${(137-45*z)/2}px;transform:scale(${z})">${list.map(([i,c],n)=>button(p,n*54,i,c,n)).join("")}</div>`}
+ else{const art=V("art"),div=V("div"),caps=art==="show"||art!=="hide"&&!p.loose,band=caps&&!p.loose,cuts=div==="show"||div!=="hide"&&!p.loose;
+  const z=f?.82:.77,x=f?(608-(W+124)*z)/2+124*z:(608-W*z)/2,cap=(s,l,t,w,hh)=>`<button data-p="more" aria-label="${esc(T("Action bar art"))}" style="left:${l}px;top:${t}px;width:${w}px;height:${hh}px;background:${url(`cap${s}_${game}`)} 0 0/100% 100%"></button>`;
+  h=`<div class="bar" style="left:${x}px;top:${f?52:59}px;transform:scale(${z})">`
+   +(band?`<i style="left:-6px;top:-6px;width:${W+10}px;height:56px;border:12px solid #0000;border-image:${url("band_"+game)} 24 fill/12px"></i>`:"")
+   +BAR.map((i,n)=>button(p,n*47,i,n===4,n)).join("")
+   +(cuts?BAR.slice(1).map((_,n)=>`<i style="left:${(n+1)*47-7}px;top:0;width:12px;height:45px;background:${url("div_"+game)} 0 0/100% 100%"></i>`).join(""):"")
+   +(caps?(f?cap("L",-124,-30,154,95):cap("L",-95.5,-31,104.5,98)+cap("R",W-8,-31,104.5,98)):"")
+   // (the page arrows go with round buttons)
+   +(p.loose?"":`<i style="left:-21px;top:2px;width:17px;height:14px;background:${url("up")} 0 0/100% 100%"></i><i style="left:-21px;top:12px;width:17px;height:14px;font-style:normal;font-size:11px;line-height:14px;text-align:center;color:#ffd100">1</i><i style="left:-21px;top:22px;width:17px;height:14px;background:${url("down")} 0 0/100% 100%"></i>`)
+   +`</div>`}
+ $("stage").innerHTML=h+(dead()?`<span class="corner" style="left:14px">${esc(masque?"Masque":T("Off")+": "+T("The game's").toLowerCase())}</span>`:past.length?`<button class="corner" id="undo">${esc(T("Undo"))}</button>`:"");
+ $("stage").inert=dead();
+ if(point)$("stage").querySelectorAll(`[data-p=${point}]`).forEach(e=>e.classList.add("now"));
+ if(id&&$(id)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+
+// ---- rows
+const SW=(k,l,lights)=>({t:"sw",k,l,lights}),SL=(k,l,a,b,s,u)=>({t:"slide",k,l,a,b,s,u}),SEG=(k,l,o,lights)=>({t:"seg",k,l,o,lights}),COL=(k,l)=>({t:"col",k,l}),NAV=(to,l,sum,go="&gt;")=>({t:"nav",to,l,sum,go}),PICK=(k,l,o)=>({t:"pick",k,l,o});
+const ART=[["row","Default"],["show","Shown"],["hide","Hidden"]];
+const dot=c=>`<i style="background:${c};box-shadow:0 0 0 1px #77777d"></i>`;
+const PAGES={
+ home:()=>[NAV("theme","Theme",()=>esc(T("The game's")),"»"),PICK("shape","Shape",SHAPES),NAV("border","Border",()=>esc(nameIn(EDGES,V("edge")))+({custom:dot(V("color")),colored:dot(CLASS)}[V("edge")]||"")),
+  SW("slots","Empty slot background","slots"),SL("alpha","Opacity",20,100,5," %"),NAV("more","More",()=>"")],
+ border:()=>[PICK("edge","",EDGES),...(st.edge==="custom"?[SL("size","Size",1,10,1," px"),COL("color","Color")]:[])],
+ more:()=>[SEG("art","Action bar art",ART,"more"),SEG("div","Button dividers",ART),NAV("cdm","Cooldown Manager",()=>esc(T("Same as action bars")),"»")]};
+const TITLE={border:"Border",more:"More"};
+function rowHtml(R,i){const id=`c${i}`,L=esc(T(R.l)),v=R.k&&(dead()?GAME[R.k]:st[R.k]);let c="";
+ if(R.t==="nav")return `<div class="r nav" data-to="${R.to}"><button class="nm" id="${id}">${L}</button><span class="sum">${R.sum()}</span><i class="go">${R.go}</i></div>`;
+ if(R.t==="pick")return `<div class="r pick ${R.l?"":"bare"}">${R.l?`<span class="nm">${L}</span>`:""}<div class="tiles" style="--n:${R.o.length}">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-v="${a}" class="${a===v?"on":""}" aria-pressed="${a===v}"><b class="bar" style="position:relative">${face(R.k==="shape"?plan(a):plan(V("shape"),a),0).replace(/^/,"<span style='position:absolute;left:3px;top:3px'>")}</span></b><span>${esc(T(b))}</span></button>`).join("")}</div></div>`;
+ if(R.t==="slide")c=`<input type="range" id="${id}" aria-label="${L}" min="${R.a}" max="${R.b}" step="${R.s}" value="${v}"><output>${v}${R.u}</output>`;
+ if(R.t==="sw")c=`<button class="sw ${v?"on":""}" id="${id}" role="switch" aria-checked="${v}" aria-label="${L}"></button>`;
+ if(R.t==="seg")c=`<div class="seg">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-v="${a}" class="${a===v?"on":""}" aria-pressed="${a===v}">${esc(T(b))}</button>`).join("")}</div>`;
+ if(R.t==="col"){const other=!PAL.includes(v);c=`<div class="dots">${PAL.map((a,n)=>`<button id="${id}-${n}" data-v="${a}" class="${a===v?"on":""}" aria-label="${L} ${n+1}" aria-pressed="${a===v}"><i style="background:${a}"></i></button>`).join("")}<label class="${other?"on":""}">${other?`<i style="background:${v};box-shadow:0 0 0 1px #77777d"></i>`:"+"}<input type="color" id="${id}-x" value="${v}" aria-label="${L}: +"></label></div>`}
+ return `<div class="r" ${R.k?`data-k="${R.k}"`:""}><span class="nm">${L}</span><div class="c">${c}</div></div>`}
+const step=fn=>{try1=null;const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+function wire(host,list){[...host.children].forEach((el,i)=>{const R=list[i],s=el.querySelector("[type=range]"),x=el.querySelector("[type=color]"),w=el.querySelector(".sw");
+ if(s){s.oninput=()=>{live=live||J(st);st[R.k]=+s.value;s.nextElementSibling.textContent=s.value+R.u;drawStage()};s.onchange=()=>{if(live&&live!==J(st))past.push(live);live=null;draw();check()}}
+ if(w)w.onclick=()=>step(()=>{st[R.k]=!st[R.k]});
+ if(x)x.onchange=()=>step(()=>{st[R.k]=x.value});
+ el.querySelectorAll("[data-v]").forEach(b=>{const v=b.dataset.v;b.onclick=()=>step(()=>{st[R.k]=v});b.onmouseenter=()=>{try1={k:R.k,v};drawStage()};b.onmouseleave=()=>{try1=null;drawStage()}});
+ if(R.lights){el.onmouseenter=()=>{point=R.lights;drawStage()};el.onmouseleave=()=>{point="";drawStage()}}})}
+function drawUnder(){const v=view(),u=$("under"),list=PAGES[v]();
+ u.innerHTML=(v==="home"?"":`<div class="head"><button id="back">${esc(T(TITLE[v]))}</button></div>`)+`<div class="box ${dead()?"gone":""}">${v==="home"?`<h2>${esc(T("Look"))}</h2>`:""}<div id="rows">${list.map(rowHtml).join("")}</div></div>`;
+ u.querySelector(".box").inert=dead();wire($("rows"),list)}
+// a long word in its tile or row: a size smaller until it fits
+const squeeze=()=>$("under").querySelectorAll(".tiles button>span,.r:not(.pick)>.nm").forEach(e=>{const box=e.closest(".tiles button,.r"),over=()=>box.scrollWidth>box.clientWidth+1||e.scrollWidth>e.clientWidth;for(let n=e.closest(".tiles")?14:16;n>10&&over();)e.style.fontSize=--n+"px"});
+function draw(){const id=document.activeElement?.id;drawStage();drawUnder();squeeze();$("power").className="sw "+(st.off?"":"on");$("power").setAttribute("aria-checked",!st.off);if(id&&$(id))$(id).focus({preventScroll:true})}
+let sayT;const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{$("say").hidden=true},2200)};
+function open(to){try1=null;point="";if(to==="theme")return say("Opens Style > General > Themes");if(to==="cdm")return say("Opens Cooldown Manager > Style");if(view()!==to)stack=["home",to];draw()}
+function back(){try1=null;point="";if(stack.length>1)stack.pop();draw()}
+$("power").onclick=()=>{st.off=!st.off;draw()};
+$("under").onclick=e=>{const t=e.target;if(t.closest("#back"))return back();const n=t.closest("[data-to]");if(n)open(n.dataset.to)};
+// a part clicked: where it's changed. An empty slot's switch is on the first page: shown there.
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){const was=st.off;st=JSON.parse(past.pop());st.off=was;return draw()}
+ const p=t.closest("[data-p]")?.dataset.p;if(!p){if(stack.length>1)back();return}
+ if(p!=="slots")return open(p);if(stack.length>1)back();const r=document.querySelector("[data-k=slots]");r.classList.add("lit");setTimeout(()=>r.classList.remove("lit"),900)};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&stack.length>1)back()});
+
+// ---- over the window: what the mock can show
+const LANGS={"":"English",deDE:"Deutsch",esES:"Español",frFR:"Français",itIT:"Italiano",ptBR:"Português",ruRU:"Русский",koKR:"한국어",zhCN:"简体中文",zhTW:"繁體中文"};
+$("lang").innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+const still=[...document.querySelectorAll("[data-t]")].map(e=>[e,e.textContent]);
+$("lang").onchange=()=>{lang=$("lang").value;for(const[e,t]of still)e.textContent=T(t);draw()};
+$("game").onchange=()=>{game=$("game").value;draw()};
+$("masque").onchange=()=>{masque=$("masque").checked;draw()};
+const TASKS=[["Round buttons",()=>st.shape==="round"],["Gryphons back with round buttons",()=>st.shape==="round"&&st.art==="show"],["Borders in your class color",()=>st.edge==="colored"],["Dimmer buttons",()=>st.alpha<100]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st=fresh();past=[];done=[];clicks=mark=0;stack=["home"];try1=null;point="";draw();check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();
+document.fonts.load("16px MarcellusHere").catch(()=>0).then(draw);
+}
+</script>
+</body>
+</html>

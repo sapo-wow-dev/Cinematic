@@ -55,14 +55,17 @@ local function MakePreview(parent, width)
 		local t = ((GetTime() - started) % (DRAIN + 1)) / DRAIN
 		return math.max(0, math.floor(SAMPLE_SIZE * (1 - math.min(t, 1)) + 0.5))
 	end
-	local masked = false
+	local masked, maskArt = false, nil
 	function preview:Refresh()
 		local art = ns.CooldownRoundArt and ns.CooldownRoundArt() or nil
+		if art and art ~= maskArt then
+			maskArt = art
+			for _, icon in ipairs(samples) do icon.mask:SetTexture(art, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+		end
 		if (art ~= nil) ~= masked then
 			masked = art ~= nil
 			for _, icon in ipairs(samples) do
 				if masked then
-					icon.mask:SetTexture(art, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 					icon.Icon:AddMaskTexture(icon.mask)
 				else
 					icon.Icon:RemoveMaskTexture(icon.mask)

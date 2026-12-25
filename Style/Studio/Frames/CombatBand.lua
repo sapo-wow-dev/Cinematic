@@ -773,9 +773,7 @@ ns.StyleFrame("action", {
 	parts = {
 		{ id = "icon", label = L["Icon"], region = function(p) return ActionButton(p, 1) end, groups = {
 			R.Group("Icon",
-				R.Choice("abShape", L["Shape"], { { "game", L["The game's"] },
-					{ "square", L["Square"], L["Square icons with their edges trimmed."] },
-					{ "round", L["Round"], L["Round icons, with the cooldown sweep and the highlights round too."] } },
+				R.Choice("abShape", L["Shape"], ns.ActionShapes(),
 					{ tip = L["The action buttons' shape."] }),
 				R.Slider("abAlpha", L["Opacity"], 20, 100, 5, "%", { scale = 100,
 					tip = L["How see-through the action buttons are; lower if they look too bright."] })),

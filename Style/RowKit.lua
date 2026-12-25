@@ -440,11 +440,13 @@ function K.Rows(api)
 	return function(parent, y, rows, onOpen, hover)
 		local high = rows.high or ROW_H
 		local box = Box(parent, y, high)
+		local top = rows.title and TITLE_H or 0 -- (title: a heading over them)
+		if rows.title then box.title = K.Title(box, 0, L[rows.title]) end
 		local made = {}
 		for i, row in ipairs(rows) do
 			local clicks = row.t == "nav" or api.clicks and api.clicks[row.t]
 			local frame = CreateFrame(clicks and "Button" or "Frame", nil, box)
-			frame:SetSize(WIDTH, high)
+			frame:SetSize(WIDTH, row.high or high) -- (row.high: a row of pictures)
 			frame.line = Hair(frame)
 			frame.name = Text(frame, NAME_FONT, L[row.l], "LEFT", 14)
 			frame.row = row
@@ -465,7 +467,7 @@ function K.Rows(api)
 		end
 		box.rows = made
 		function box:Refresh(dim)
-			local n = 0
+			local n, down = 0, top
 			for _, frame in ipairs(made) do
 				local row = frame.row
 				local show = api.Has(row)
@@ -473,7 +475,8 @@ function K.Rows(api)
 				if show then
 					n = n + 1
 					frame:ClearAllPoints()
-					frame:SetPoint("TOPLEFT", 0, -(n - 1) * high)
+					frame:SetPoint("TOPLEFT", 0, -down)
+					down = down + (row.high or high)
 					frame.line:SetShown(n > 1)
 					frame.Show1(api.Now(row))
 					if row.t ~= "nav" and row.t ~= "sel" then Fit(frame.name, WIDTH - 12 - (frame.control:GetWidth() or 0) - 14 - 8) end
@@ -488,7 +491,7 @@ function K.Rows(api)
 					frame.shield:SetShown(off and true or false)
 				end
 			end
-			self:SetHeight(math.max(1, n) * high)
+			self:SetHeight(math.max(down, top + high))
 			self:SetShown(n > 0)
 			return n
 		end

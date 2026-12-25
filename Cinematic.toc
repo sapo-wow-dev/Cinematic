@@ -293,6 +293,7 @@ Plates\PlateQuickPage.lua
 Style\RowKit.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
+Style\ActionBarPage.lua
 Plates\PlatePage.lua
 Plates\PlatePageMore.lua
 Style\Studio\Frames\Names.lua

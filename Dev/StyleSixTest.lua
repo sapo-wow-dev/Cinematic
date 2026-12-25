@@ -163,8 +163,6 @@ ns.TestKit.Define({
 			handsOff = true, run = RunPage, page = "Tooltip Style" },
 		{ key = "bubble", title = "Chat Bubble Style opened, its Look tabs on the page", seconds = WAIT + 4,
 			handsOff = true, run = RunPage, page = "Bubble Style" },
-		{ key = "action", title = "Action Bar Style opened, its Look tabs on the page", seconds = WAIT + 4,
-			handsOff = true, run = RunPage, page = "Action Style" },
 		{ key = "combattext", title = "Combat Text Style opened, its Look tabs on the page", seconds = WAIT + 4,
 			handsOff = true, run = RunPage, page = "Combat Text Style" },
 		{ key = "close", title = "the settings closed", run = function(r)

@@ -15863,9 +15863,12 @@ do
 		if mask and not flash.mask then
 			flash.mask = flash:CreateMaskTexture()
 			flash.mask:SetAllPoints()
-			flash.mask:SetTexture(mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 			flash.ring = flash:CreateTexture(nil, "OVERLAY", nil, 1)
 			flash.ring:SetAllPoints()
+		end
+		if mask and flash.maskArt ~= mask then
+			flash.maskArt = mask
+			flash.mask:SetTexture(mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 		end
 		if flash.mask and (mask ~= nil) ~= (flash.masked or false) then
 			flash.masked = mask ~= nil

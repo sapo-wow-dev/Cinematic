@@ -1,7 +1,7 @@
 -- Cooldown Manager Style's Shape tab (cdmIconShape): the Cooldown Manager's
 -- icons round or square on their own, whatever Action Bar Style's buttons are.
 --   python -I Tools/offline/run.py Tools/offline/cdmiconshape.lua [forever|retail] < /dev/null
--- Each cell: the action buttons' shape (the game's, Square, Round), the tab's
+-- Each cell: the action buttons' shape (the six), the tab's
 -- pick (Same as action bars, Square, Round), and the page's switch. Reads an
 -- Essential icon's crop + mask, and what the round-art helpers say (the Flash
 -- when ready and our own sweeps follow them).
@@ -63,12 +63,13 @@ end
 local function Read(icon)
 	local left = icon:GetTexCoord()
 	local masked = next(icon._masks) ~= nil
-	local art = ns.CooldownRoundArt() ~= nil
+	local art = tostring((ns.CooldownRoundArt()) or false):match("Action(%a+)Mask") or "false"
 	local swipe = ns.CooldownSwipeTexture() ~= nil
 	return ("crop %.2f %s art %s swipe %s"):format(left, masked and "masked" or "unmasked",
 		tostring(art), tostring(swipe))
 end
-local ROUND = "crop 0.07 masked art true swipe true"
+local ROUND = "crop 0.07 masked art Round swipe true"
+local OWN = { round = ROUND, rounded = "crop 0.07 masked art Rounded swipe true", hex = "crop 0.07 masked art Hex swipe true" }
 local SQUARE = "crop 0.00 unmasked art false swipe false"
 
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -76,7 +77,7 @@ Matrix.Run({
 	name = "cdm-icon-shape",
 	fixed = { client = client },
 	dims = {
-		{ "buttons", { "game", "square", "round" } },
+		{ "buttons", { "game", "sharp", "square", "rounded", "round", "hex" } },
 		{ "pick", { "bars", "square", "round" } },
 		{ "page", { "on", "off" } },
 		{ "tab", { "on", "off" } }, -- (the Icons folder tab right-clicked off)
@@ -95,13 +96,14 @@ Matrix.Run({
 		db.cdmIconShape = "bars"
 		ns.RefreshCooldownShape()
 		local back = Read(icon)
-		local want = buttons == "round" and ROUND or SQUARE
+		local want = OWN[buttons] or SQUARE
 		assert(back == want, ("back to bars: %s, wanted %s"):format(back, want))
 		return first
 	end,
 	pins = {
 		{ "", SQUARE }, -- (later pins win)
 		{ "buttons=round", ROUND }, -- (Same as action bars, or the page off: the buttons')
+		{ "buttons=rounded", OWN.rounded }, { "buttons=hex", OWN.hex },
 		{ "pick=round page=on tab=on", ROUND },
 		{ "pick=square page=on tab=on", SQUARE },
 	},
