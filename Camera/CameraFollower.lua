@@ -17,7 +17,7 @@
 --   What ends the count (the view stays where it is, and the next walk's swing of the game's brings it round,
 -- Camera.lua's Follow while moving): a real drag of yours, you steering with the mouse, a camera of ours taking the view,
 -- the tab going off. What doesn't: a click (shorter than ns.CAMERA_CLICK_SECS), starting or ending a walk.
--- Cost: nothing at rest (no OnUpdate). While a turn key is down or the view is off: one facing read, a few compares, the
+-- Cost: nothing at rest (its frame hidden: no OnUpdate). While a turn key is down or the view is off: one facing read, a few compares, the
 -- cameras' lock asked (as the old glide did) and one FlipCameraYaw (0.021 ms in game) a frame. No tables or strings made.
 local _, ns = ...
 local CreateFrame, _, C_Timer = ns.TimedFile("Camera/CameraFollower.lua")
@@ -40,7 +40,8 @@ local LONG_AGO = -math.huge
 -- held: a fight it may not run in has the count waiting.
 local f = { off = 0, v = 0, facing = nil, following = false, turnedAt = LONG_AGO, since = 0, awake = false, resumeAt = 0,
 	held = false, movedInFight = false, wasTurning = false, turn1 = LONG_AGO, turn2 = LONG_AGO, turn3 = LONG_AGO }
-local frame = CreateFrame("Frame")
+local frame = CreateFrame("Frame") -- (shown only while awake: its loop is set once, below, and runs only then)
+frame:Hide()
 -- The game's own follow is off while the view is away from behind you, so the two don't pull against each other.
 local STYLE = ns.CVarSet("Follow off: Follow Turns", "camera follow off while the view glides behind you",
 	{ values = { cameraSmoothStyle = "0" } })
@@ -61,17 +62,16 @@ local function Facing()
 	if ok and type(facing) == "number" and not (issecretvalue and issecretvalue(facing)) then return math.deg(facing) end
 end
 
-local Step
 local function Wake()
 	if f.awake then return end
 	f.awake = true
 	f.facing = Facing() -- (read as the key goes down, so the turn's very first frame counts)
-	frame:SetScript("OnUpdate", Step)
+	frame:Show()
 end
 local function Sleep()
 	if not f.awake then return end
 	f.awake, f.facing, f.wasTurning = false, nil, false
-	frame:SetScript("OnUpdate", nil)
+	frame:Hide()
 end
 local function Clear()
 	f.off, f.v, f.following, f.resumeAt, f.held = 0, 0, false, 0, false
@@ -164,7 +164,7 @@ local function Steering(now, turning)
 	return now - f.turn3 <= STEER_WINDOW and ns.FollowTurnsSteer("any")
 end
 
-function Step(_, dt)
+local function Step(_, dt)
 	local now, key = GetTime(), ns.TurnKeyHeld()
 	local facing, turned = Facing(), 0
 	if facing and f.facing then turned = (facing - f.facing + 180) % 360 - 180 end
@@ -249,6 +249,13 @@ function Step(_, dt)
 	if moved ~= turned then ns.CallCameraFunction("FlipCameraYaw", moved - turned) end
 	HoldStyle(f.off ~= 0 and not ns.MoveFollowKeepsReady())
 end
+
+-- (An error in it, over and over: turned off, as every loop of ours, and the count and the hold on the game's follow let
+-- go. The same on a safety stop. Set once: a wrapper made at each turn key would be garbage. B159.)
+ns.SetOnUpdate(frame, Step, function()
+	Drop("Follow Turns stopped")
+	Sleep()
+end)
 
 -- A turn key went down (Camera.lua's hook on the game's own key functions).
 function ns.FollowTurnsKey()
