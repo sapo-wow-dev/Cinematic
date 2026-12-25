@@ -9,7 +9,9 @@
 --                slider's most (run q60c3, 2026-12-25: retail's grass at 256 came back as 48, and the test passed)
 --   6 pictures   each picture's eye plays and stops; a shot mid-way; what a frame of it costs
 --   7 cost       a page made, laid out again, a setting changed: ms
---   8 putback    your settings back, then every graphics setting the game has against how it was before the first change
+--   8 scenes     the places behind the previews (ns.PREVIEW_SCENES): a shot of all five previews that show one (these
+--                pages, each weather by its own button, Vitals Vision, a Style page with its scene on): look at each
+--   9 putback    your settings back, then every graphics setting the game has against how it was before the first change
 -- Hands off all along. Your settings are kept first and put back at the end. Into CinematicDB.visualsPagesTestLog.
 -- Dev copy only.
 local _, ns = ...
@@ -354,6 +356,58 @@ ns.TestKit.Define({
 				end
 			end
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end },
+		{ key = "scenes", title = "the places behind the previews", handsOff = true, run = function(r)
+			KeepYours(r)
+			-- (Whether a file is in the client only a shot shows: SetTexture doesn't answer false for a missing one, run
+			-- q2288 2026-12-25, both clients.)
+			-- (Each weather's own look on: how clear it is over its place is what the shots are for. putback puts yours back.)
+			for key, value in pairs({ weatherTint = true, weatherTintStrength = 0.5, weatherFrost = true, weatherFrostStrength = 0.7,
+				weatherRainLens = true, weatherRainLensStrength = 0.55 }) do ns.db[key] = value end
+			for _, page in ipairs({ "Letterbox", "Weather", "Screen Effects" }) do
+				local P = Open(r, page)
+				local scene = P and P.pictureFrame.scene
+				if scene and page == "Weather" then
+					local seen = {}
+					for _, sky in ipairs({ "Clear", "Rain", "Snow", "Sandstorm" }) do
+						for _, button in ipairs(P.skyPicks.buttons) do if button.value == sky then button:Click() end end
+						r:Sleep(0.5)
+						local file = tostring(scene:GetTexture())
+						r:Verdict(P.Sky() == sky and not seen[file], ("Weather, %s: a place of its own (%s)"):format(sky, file))
+						seen[file] = true
+						r:Shot("scene: Weather " .. sky)
+					end
+				elseif scene then
+					r:Sleep(0.5)
+					r:Verdict(scene:IsVisible() and scene:GetTexture() ~= nil, page .. ": its place shows")
+					r:Shot("scene: " .. page)
+				end
+			end
+			r:Set("visionsAll", true)
+			r:Set("lowHealth", true)
+			ns.OpenOptions("Vitals Vision")
+			r:Sleep(1)
+			local vitals = ns.settingsCanvases and ns.settingsCanvases["Vitals Vision"]
+			r:Verdict(vitals and vitals:IsVisible(), "Vitals Vision is up")
+			r:Shot("scene: Vitals Vision")
+			-- A Style page's preview, its scene turned on.
+			r:Set("stylePreviewBack", "scene")
+			ns.OpenOptions("Style General")
+			r:Sleep(1)
+			local shown = 0
+			local function Walk(frame)
+				if frame.styleScene and not frame.lookD and frame:IsVisible() then
+					ns.RecutStyleScene(frame)
+					shown = shown + 1
+				end
+				for _, child in ipairs({ frame:GetChildren() }) do Walk(child) end
+			end
+			local style = ns.settingsCanvases and ns.settingsCanvases["Style General"]
+			if style then Walk(style) end
+			r:Sleep(0.5)
+			r:Verdict(shown > 0, ("Style General: %d preview(s) with the scene"):format(shown))
+			r:Shot("scene: Style General")
+			ns.TestKit.CloseSettings()
 		end },
 		{ key = "putback", title = "every graphics setting as it was", handsOff = true, run = function(r)
 			KeepYours(r)

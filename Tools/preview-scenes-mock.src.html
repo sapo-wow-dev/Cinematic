@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pick the preview scenes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#141415;color:#fff;font:14px/1.35 "Friz Quadrata TT",Georgia,serif;display:grid;grid-template-columns:minmax(330px,460px) 1fr;height:100vh}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #ffd100;outline-offset:2px}
+#left{overflow-y:auto;padding:16px;border-right:1px solid #2c2c30}
+#right{overflow-y:auto;padding:0 18px 30px}
+.slot{margin-bottom:14px}
+.slot h2{font-weight:400;font-size:15px;margin:0 0 5px;color:#b9b9bd;display:flex;justify-content:space-between;gap:10px}
+.slot.on h2{color:#ffd100}.slot h2 span{font-size:12px;color:#8d8d92}
+.pic{display:block;width:100%;position:relative;border-radius:12px;overflow:hidden;border:2px solid #2c2c30;cursor:pointer}
+.slot.on .pic{border-color:#ffd100}
+canvas{display:block;width:100%}
+#letterbox .pic{cursor:grab;touch-action:pan-y}
+.seg{display:flex;margin-top:6px;border:1px solid #4a4a50;border-radius:7px;overflow:hidden}
+.seg button{flex:1;padding:5px 0;font-size:12px;color:#b9b9bd}.seg .on{background:#4a3d12;color:#ffd100}
+.bar{position:sticky;top:0;z-index:2;background:#141415;padding:14px 0 12px;display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.bar button{padding:5px 12px;border:1px solid #4a4a50;border-radius:8px;color:#b9b9bd}
+.bar .on{background:#4a3d12;color:#ffd100;border-color:#7a6420}
+.bar .go{margin-left:auto;background:#ffd100;color:#201a00;border-color:#ffd100}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+#grid button{text-align:left;font-size:13px;color:#b9b9bd}
+#grid img{display:block;width:100%;aspect-ratio:560/190;object-fit:cover;border-radius:9px;border:2px solid #2c2c30;margin-bottom:4px}
+#grid button:hover img{border-color:#77777d}#grid .on{color:#ffd100}#grid .on img{border-color:#ffd100}
+#text{width:100%;height:150px;margin-bottom:12px;background:#0c0d0f;color:#fff;border:1px solid #4a4a50;border-radius:8px;padding:8px;font:12px/1.4 Consolas,monospace}
+@media(max-width:760px){body{display:block;height:auto}#left{border:0}}
+</style></head><body>
+<div id="left"></div>
+<div id="right"><div class="bar" id="bar"></div><textarea id="text" hidden readonly aria-label="Your picks"></textarea><div id="grid"></div></div>
+<script>
+const ART=/*ART*/{};
+const PLACES=/*PLACES*/[];
+const AT=f=>PLACES.findIndex(p=>p.file===f),SKIES=["Clear","Rain","Snow","Sandstorm"];
+/* What is built now */
+const BUILT={letterbox:"LoadScreenTwinPeaksBG",Clear:"LoadScreenTwinPeaksBG",Rain:"LoadScreenTolBarad",Snow:"LoadingScreen_HordeGarrison",Sandstorm:"LoadScreenTolvirArena",screen:"LoadScreenScarletMonastery2",vitals:"Loadingscreen_ArathiBasin_update_wide",style:"LoadScreenTwinPeaksBG"};
+const SLOTS=[["letterbox","Letterbox",230],["weather","Weather",190],["screen","Screen Effects",190],["vitals","Vitals Vision",190],["style","Style previews",190]];
+const img={},W=560;let fx=true,slot="letterbox",sky="Clear",group="Forever",across=.71,picks={...BUILT};
+try{const s=JSON.parse(localStorage.previewScenes||"{}");for(const k in BUILT)if(s.picks&&AT(s.picks[k])>=0)picks[k]=s.picks[k];if(s.across>=0&&s.across<=1)across=s.across}catch(e){}
+const key=()=>slot==="weather"?sky:slot;
+/* The cut ns.PreviewScene makes: never stretched, around "side" across the painting */
+function cover(c,k,x,y,w,h,side=.5){const i=img[k],r=w/h,ir=i.width/i.height;let sw=i.width,sh=i.height,sx=0,sy=0;if(r<ir){sw=i.height*r;sx=Math.max(0,Math.min(i.width-sw,i.width*side-sw/2))}else{sh=i.width/r;sy=(i.height-sh)/2}c.drawImage(i,sx,sy,sw,sh,x,y,w,h)}
+function wash(c,h,color,a,op){c.save();c.globalAlpha=a;c.globalCompositeOperation=op;c.fillStyle=color;c.fillRect(0,0,W,h);c.restore()}
+function tile(c,n,w,H,a,add){c.save();c.globalAlpha=a;if(add)c.globalCompositeOperation="lighter";for(let x=0;x<W;x+=w)for(let y=0;y<H;y+=190)c.drawImage(img[n],x,y,w,190);c.restore()}
+let black;function vignette(c,h,a){if(!black){black=document.createElement("canvas");black.width=img.Vignette.width;black.height=img.Vignette.height;const x=black.getContext("2d");x.drawImage(img.Vignette,0,0);x.globalCompositeOperation="source-in";x.fillStyle="#000";x.fillRect(0,0,black.width,black.height)}c.save();c.globalAlpha=a;c.drawImage(black,0,0,W,h);c.restore()}
+function edge(c,h,reach,rgb,a){for(const [x0,y0,x1,y1] of [[0,0,W*reach,0],[W,0,W-W*reach,0],[0,0,0,h*reach],[0,h,0,h-h*reach]]){const g=c.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(.55,`rgba(${rgb},${a*.35})`);g.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=g;c.fillRect(0,0,W,h)}}
+const DRAW={
+ letterbox(c,h,k){const w=Math.round(h*16/9),x=(W-w)/2;c.fillStyle="#0c0d0f";c.fillRect(0,0,W,h);cover(c,k,x,0,w,h,across);if(fx){c.fillStyle="#000";const b=h*.09;c.fillRect(x,0,w,b);c.fillRect(x,h-b,w,b)}},
+ weather(c,h,k,sky){cover(c,k,0,0,W,h);if(!fx||sky==="Clear")return;wash(c,h,{Rain:"#9ea8bd",Snow:"#dbe8ff",Sandstorm:"#ffd199"}[sky],.6,"multiply");
+  if(sky==="Rain"){tile(c,"RainDrops",190,h,.55);tile(c,"RainStreaks",90,h,.33,true)}if(sky==="Snow"){c.save();c.globalAlpha=.7;c.drawImage(img.Frost,0,0,W,h);c.restore()}},
+ screen(c,h,k){cover(c,k,0,0,W,h);if(!fx)return;const g=c.createLinearGradient(0,h,0,0);g.addColorStop(0,"#ff9a3c");g.addColorStop(1,"#5a2c0c");wash(c,h,g,.12,"lighter");vignette(c,h,.45)},
+ vitals(c,h,k){cover(c,k,0,0,W,h);if(fx){edge(c,h,.32,"40,0,0",.6);edge(c,h,.22,"190,14,10",.5)}},
+ style(c,h,k){c.save();c.filter="saturate(.6) brightness(.8)";cover(c,k,0,0,W,h);c.restore();if(!fx)return;
+  const x=190,y=88,w=180;c.font='15px "Friz Quadrata TT",Georgia,serif';c.textAlign="center";c.lineWidth=3;c.strokeStyle="#000c";c.fillStyle="#ffd100";c.strokeText("Defias Bandit",W/2,y-9);c.fillText("Defias Bandit",W/2,y-9);
+  c.fillStyle="#000";c.fillRect(x-1,y-1,w+2,18);c.fillStyle="#3a0f0c";c.fillRect(x,y,w,16);c.fillStyle="#c8281e";c.fillRect(x,y,w*.68,16)}};
+
+const $=id=>document.getElementById(id);
+function draw(){
+ for(const [id,,h] of SLOTS){const s=$(id),k=picks[id==="weather"?sky:id],cv=s.querySelector("canvas"),c=cv.getContext("2d");
+  c.setTransform(cv.width/W,0,0,cv.width/W,0,0);c.clearRect(0,0,W,h);DRAW[id](c,h,k,sky);
+  s.className="slot"+(slot===id?" on":"");s.querySelector("h2 span").textContent=PLACES[AT(k)].name}
+ document.querySelectorAll(".seg button").forEach(b=>{const on=b.textContent===sky;b.className=on?"on":"";b.setAttribute("aria-pressed",on)});
+ document.querySelectorAll("[data-group]").forEach(b=>{const on=b.dataset.group===group;b.className=on?"on":"";b.setAttribute("aria-pressed",on)});
+ $("fx").textContent=fx?"Hide effects":"Show effects";
+ document.querySelectorAll("#grid button").forEach((b,i)=>{const p=PLACES[i],on=p.file===picks[key()];b.hidden=!(group==="All"||(group==="Forever"?p.forever:p.group===group));b.className=on?"on":"";b.setAttribute("aria-pressed",on)});
+ if(!$("text").hidden)$("text").value=words();
+ try{localStorage.previewScenes=JSON.stringify({picks,across})}catch(e){}}
+function words(){const n={letterbox:"Letterbox",screen:"Screen Effects",vitals:"Vitals Vision",style:"Style previews"};
+ return "Preview scenes I picked:\n"+Object.keys(BUILT).map(k=>{const p=PLACES[AT(picks[k])];return `${n[k]||"Weather "+k}: ${p.name} (${p.file}, ${p.top}-${p.bottom}${k==="letterbox"?", across "+across.toFixed(2):""})${picks[k]===BUILT[k]?" same as now":""}`}).join("\n")}
+$("left").innerHTML=SLOTS.map(([id,name,h])=>`<div class="slot" id="${id}"><h2>${name}<span></span></h2><button class="pic" aria-label="Choose for ${name}"><canvas width="1120" height="${h*2}"></canvas></button>${id==="weather"?`<div class="seg">${SKIES.map(o=>`<button>${o}</button>`).join("")}</div>`:""}</div>`).join("");
+$("bar").innerHTML=["Forever","All",...new Set(PLACES.map(p=>p.group))].map(g=>`<button data-group="${g}">${g}</button>`).join("")+`<button id="fx"></button><button id="reset">Back to now</button><button id="copy" class="go">Copy my picks</button>`;
+$("grid").innerHTML=PLACES.map(p=>`<button><img alt="" loading="lazy">${p.name}</button>`).join("");
+document.querySelectorAll("#grid img").forEach((e,i)=>e.src=PLACES[i].art);
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.id==="fx")fx=!fx;
+ else if(b.id==="reset"){picks={...BUILT};across=.71}
+ else if(b.id==="copy"){const t=$("text");t.hidden=false;t.value=words();t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>{b.textContent="Copied"},()=>{b.textContent=document.execCommand("copy")?"Copied":"Press Ctrl+C"}).then(()=>setTimeout(()=>b.textContent="Copy my picks",1800))}
+ else if(b.dataset.group)group=b.dataset.group;
+ else if(b.closest(".seg")){slot="weather";sky=b.textContent}
+ else if(b.closest("#grid"))picks[key()]=PLACES[[...$("grid").children].indexOf(b)].file;
+ else slot=b.closest(".slot").id;
+ draw()});
+/* Letterbox: drag its picture sideways */
+{const p=$("letterbox").querySelector(".pic");let from=null;
+ p.addEventListener("pointerdown",e=>{from=[e.clientX,across];p.setPointerCapture(e.pointerId)});
+ p.addEventListener("pointermove",e=>{if(!from)return;const i=img[picks.letterbox],half=i.height*16/9/i.width/2,shown=p.clientWidth*(230*16/9/W)/(half*2);
+  across=Math.max(half,Math.min(1-half,Math.max(half,Math.min(1-half,from[1]))-(e.clientX-from[0])/shown));slot="letterbox";draw()});
+ for(const n of ["pointerup","pointercancel"])p.addEventListener(n,()=>{from=null})}
+const load=(n,s)=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s});
+Promise.all([...Object.entries(ART).map(a=>load(...a)),...PLACES.map(p=>load(p.file,p.art))]).then(draw);
+</script></body></html>

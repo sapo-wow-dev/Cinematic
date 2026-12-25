@@ -90,7 +90,6 @@ function ns.CreateLetterboxPage(kit)
 					if screen.SetClipsChildren then screen:SetClipsChildren(true) end
 					local scene = screen:CreateTexture(nil, "BACKGROUND", nil, -8)
 					scene:SetAllPoints()
-					scene:SetTexture(ns.TEXTURES .. "LetterboxScene")
 					picture.scene = scene
 					bars = CreateFrame("Frame", nil, screen)
 					bars:SetAllPoints()
@@ -146,12 +145,9 @@ function ns.CreateLetterboxPage(kit)
 					local w, h = HEIGHT * width / math.max(height, 1), HEIGHT
 					if w > W then w, h = W, W * height / math.max(width, 1) end
 					screen:SetSize(w, h)
-					-- (The scene's own shape is 2:1: cut, not squeezed.)
-					local wide = w / h / 2
-					if wide < 1 then
-						picture.scene:SetTexCoord(0.5 - wide / 2, 0.5 + wide / 2, 0, 1)
-					else
-						picture.scene:SetTexCoord(0, 1, 0.5 - 0.5 / wide, 0.5 + 0.5 / wide)
+					if picture.shape ~= w / h then -- (cut to the screen's shape)
+						picture.shape = w / h
+						ns.PreviewScene(picture.scene, "lava", w / h, 0.5, 0.71)
 					end
 					local k = P.On() and 1 or 0
 					if t and k == 1 then
@@ -267,8 +263,9 @@ function ns.CreateWeatherPage(kit)
 
 			local PLAY, IN, FLASH = 8, 2, 2.6 -- (the eye's seconds, those it comes in over, and between its flashes)
 			local STREAK_W, TILE = 90, 190
+			local PLACES = { Clear = "monastery", Rain = "caverns", Snow = "winter", Sandstorm = "desert" }
 			local frostTex, dropsTex, streaksTex, flashTex, chips
-			local picture = P.Picture({ height = 190, scene = true, key = "weather_picture", name = L["Weather"],
+			local picture = P.Picture({ height = 190, scene = PLACES.Clear, key = "weather_picture", name = L["Weather"],
 				tip = L["Plays this weather in the picture."], seconds = function() return PLAY end,
 				made = function(picture)
 					frostTex, dropsTex = Layer(picture, 2), Layer(picture, 3)
@@ -289,6 +286,10 @@ function ns.CreateWeatherPage(kit)
 						r, g, b = 1 - (1 - color[1]) * strength, 1 - (1 - color[2]) * strength, 1 - (1 - color[3]) * strength
 					end
 					picture.scene:SetVertexColor(r, g, b)
+					if picture.place ~= sky then -- (each weather its own place)
+						picture.place = sky
+						ns.PreviewScene(picture.scene, PLACES[sky] or PLACES.Clear, W / 190)
+					end
 					local function Show(texture, wanted, alpha)
 						texture:SetShown(wanted and alpha > 0)
 						texture:SetAlpha(wanted and alpha or 0)
@@ -315,6 +316,7 @@ function ns.CreateWeatherPage(kit)
 			chips:ClearAllPoints()
 			chips:SetPoint("BOTTOMLEFT", picture, "BOTTOMLEFT", 12, 12)
 			P.Sky = function() return sky end -- (the tests')
+			P.skyPicks = chips
 
 			-- (An opened line turns the picture to its weather, as a touched one does.)
 			spec.opened = function(row) if row.sky then row.sky() end end
@@ -384,7 +386,7 @@ function ns.CreateScreenEffectsPage(kit)
 				L["A warm firelight glow, brightest low on the screen."])
 			local haze = ns.EffectSwitch("haze", "depthOfField", "dofScale", 0.5, L["A light haze around the edges of the screen."])
 			local hazeTex, glowTex, edges
-			P.Picture({ height = 190, scene = true, key = "screeneffects_picture", name = L["Screen Effects"],
+			P.Picture({ height = 190, scene = "chasm", key = "screeneffects_picture", name = L["Screen Effects"],
 				tip = L["Shows each effect in the picture, one after another."], seconds = function() return EACH * 3 end,
 				made = function(picture)
 					hazeTex, glowTex = Layer(picture, 1), Layer(picture, 2, true)

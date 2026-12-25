@@ -475,15 +475,11 @@ function ns.GeneralStyleValue(key)
 	return entry and FromGeneral(entry, false)
 end
 
--- The previews' backdrop: a lake at dusk, 2:1 (Media/make_letterbox_scene.py).
-local SCENE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\LetterboxScene"
-
 local scenes = setmetatable({}, { __mode = "k" }) -- (frame -> { focus, shade })
 
 -- The scene behind frame (made once, then cut again: call it as frame's size
 -- changes), cut to frame's shape from its middle, never stretched: a wide
--- strip shows the band at focus (0 top, 1 bottom: the hills and the lake,
--- 0.55, by default). shade: darker, for text over it (1: as it is).
+-- strip shows the band at focus (0 top, 1 bottom, 0.55 by default). shade: darker, for text over it (1: as it is).
 -- (Cut again for a frame's new size, as it was set up: the General page's
 -- previews, held to one size.)
 function ns.RecutStyleScene(frame)
@@ -526,20 +522,11 @@ function ns.StyleScene(frame, focus, shade)
 		end
 		return scene
 	end
-	scene:SetTexture(SCENE)
 	if scene.SetDesaturation then scene:SetDesaturation(0.4) end
 	shade = shade * 0.8
 	scene:SetVertexColor(shade, shade, shade, 1)
 	local width, height = frame:GetWidth(), frame:GetHeight()
-	local aspect = (width and height and height > 0) and width / height or 2
-	if aspect >= 2 then
-		local part = 2 / aspect
-		local top = math.min(math.max((focus or 0.55) - part / 2, 0), 1 - part)
-		scene:SetTexCoord(0, 1, top, top + part)
-	else
-		local cut = (1 - aspect / 2) / 2
-		scene:SetTexCoord(cut, 1 - cut, 0, 1)
-	end
+	ns.PreviewScene(scene, "dungeon", (width and height and height > 0 and width > 0) and width / height or 2, focus or 0.55)
 	return scene
 end
 

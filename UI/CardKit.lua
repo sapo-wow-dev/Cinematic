@@ -43,6 +43,39 @@ function ns.CardBox(frame, fill, edge, corner)
 	flat:SetColorTexture(fill[1], fill[2], fill[3], fill[4] or 1)
 end
 
+-- The places behind the previews: the game's own loading screens, each { file, left, right, top, bottom }: its
+-- painting's share of the file, without the frame and the logo. (Every file is shown 16:9, whatever its own size.)
+ns.PREVIEW_SCENES = {
+	highlands = { "LoadScreenTwinPeaksBG", 0.004, 0.996, 0.285, 0.845 },
+	monastery = { "LoadScreenScarletMonastery2", 0.004, 0.996, 0.285, 0.815 },
+	winter = { "Loadingscreen_ArathiBasinwinter", 0.004, 0.996, 0.305, 0.845 },
+	caverns = { "LoadScreenWailingCaverns", 0.004, 0.996, 0.285, 0.775 },
+	desert = { "LoadScreenZulFarrak", 0.004, 0.996, 0.285, 0.775 },
+	lava = { "LoadScreenMoltenCore", 0.004, 0.996, 0.285, 0.775 },
+	chasm = { "LoadScreenRagefireChasm", 0.004, 0.996, 0.285, 0.775 },
+	crypt = { "LoadScreenScholomance", 0.004, 0.996, 0.285, 0.775 },
+	dungeon = { "LoadScreenDungeon", 0.004, 0.996, 0.285, 0.775 },
+}
+-- Place name on texture, cut to a shape (width / height), never stretched: around focus down it and across across it
+-- (0 to 1, the middle by default). Cost: only as it's called, on a change; the file loads with the first one shown.
+function ns.PreviewScene(texture, name, shape, focus, across)
+	local place = ns.PREVIEW_SCENES[name]
+	local left, top = place[2], place[4]
+	local wide, tall = place[3] - left, place[5] - top
+	local own = wide / tall * 16 / 9
+	if shape < own then
+		local part = wide * shape / own
+		left = left + math.max(0, math.min(wide - part, wide * (across or 0.5) - part / 2))
+		wide = part
+	else
+		local part = tall * own / shape
+		top = top + math.max(0, math.min(tall - part, tall * (focus or 0.5) - part / 2))
+		tall = part
+	end
+	texture:SetTexture("Interface\\Glues\\LoadingScreens\\" .. place[1])
+	texture:SetTexCoord(left, left + wide, top, top + tall)
+end
+
 local function Text(parent, font, words, point, x)
 	local text = parent:CreateFontString(nil, "OVERLAY", font)
 	text:SetPoint(point, parent, point, x or 0, 0)
@@ -482,9 +515,10 @@ function ns.CardPage(kit, canvas, content, spec)
 		end
 	end
 
-	-- The picture: how: { height, key (its eye's demo), name, tip, seconds, draw(picture, t) }. draw: t is nil for the
-	-- still picture, else the seconds its eye has played; it may give true to end it. Its parts go on picture.fx (over
-	-- the scene, picture.scene) before how.made's end: cut to the card's rounded corners then.
+	-- The picture: how: { height, scene (a PREVIEW_SCENES place), key (its eye's demo), name, tip, seconds,
+	-- draw(picture, t) }. draw: t is nil for the still picture, else the seconds its eye has played; it may give true
+	-- to end it. Its parts go on picture.fx (over the scene, picture.scene) before how.made's end: cut to the card's
+	-- rounded corners then.
 	function P.Picture(how)
 		local picture = CreateFrame("Frame", nil, canvas)
 		picture:SetSize(WIDTH, how.height)
@@ -496,9 +530,7 @@ function ns.CardPage(kit, canvas, content, spec)
 		if how.scene then
 			local scene = fx:CreateTexture(nil, "BACKGROUND", nil, -8)
 			scene:SetAllPoints()
-			scene:SetTexture(ns.TEXTURES .. "LetterboxScene")
-			local tallShare = 2 * how.height / WIDTH -- (the picture is 2:1)
-			scene:SetTexCoord(0, 1, (1 - tallShare) * 0.6, (1 - tallShare) * 0.6 + tallShare)
+			ns.PreviewScene(scene, how.scene, WIDTH / how.height)
 			picture.scene = scene
 		end
 		how.made(picture)
