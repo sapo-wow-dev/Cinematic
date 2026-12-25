@@ -1035,6 +1035,27 @@ local function VitalsRows(page, entry)
 	At("Closed", nil, false)
 end
 
+-- Death Vision's rows (2026-12-25), the same way; Banner with your own words, and + More.
+local function DeathRows(page, entry)
+	local P, db = ns.DeathVisionPageTest, ns.GetDB()
+	if not P then entry.error = "no page test" return end
+	local words, cards = db.deathBannerStyle, db.cards
+	db.cards = true -- (off, the banner's row is dimmed)
+	local function At(name, open, more)
+		P.OpenMore(more)
+		P.Open(open)
+		Flush(panel, SETTLE)
+		Look(page, name, entry)
+	end
+	for _, id in ipairs({ "dark", "camera", "banner" }) do At("Row " .. id, id, false) end
+	db.deathBannerStyle = "custom"
+	At("Your words", "banner", false)
+	db.deathBannerStyle = words
+	At("More", nil, true)
+	db.cards = cards
+	At("Closed", nil, false)
+end
+
 -- The simple pages made of UI/CardKit.lua's lines (ns.cardPages): each line that opens, open; then the same with
 -- every switch on (more shows then), and + More. The settings are put back after.
 local function CardRows(page, entry)
@@ -1235,6 +1256,7 @@ for index, page in ipairs(pages) do
 			if page.key == "Range Vision" then RangePopups(entry) end
 			if page.key == "Emote Vision" then EmotePopups(entry) end
 			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
+			if page.key == "Death Vision" then DeathRows(page, entry) end
 			CardRows(page, entry)
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)

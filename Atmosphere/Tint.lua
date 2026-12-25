@@ -1300,7 +1300,8 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 		tintDirty = true
 		innCheckedAt, weatherCheckedAt = 0, 0
 	end
-	if not pace.busy and not tintDirty and not daySweep and not (ns.DeathScreenBusy and ns.DeathScreenBusy())
+	local dark = ns.DeathScreenBusy and ns.DeathScreenBusy()
+	if not pace.busy and not tintDirty and not daySweep and not dark
 		and pace.tint == cinematic and pace.vignette == vignetteOn and pace.weather == weatherOn
 		and pace.elapsed < pace.every and not Previewing() and not preview.kind then
 		return
@@ -1310,8 +1311,10 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	pace.elapsed = 0
 	-- (Its fades' step: the tick's held wait only if one was moving through
 	-- it; from rest, this frame's own. The fight's 0.2 s fade out went in one
-	-- 0.25 s step, as the letterbox did (2026-12-09, Core.lua ns.StartStep).)
-	if ns.StartStep then elapsed = ns.StartStep(pace.busy, elapsed, ns.restFrameStep) end
+	-- 0.25 s step, as the letterbox did (2026-12-09, Core.lua ns.StartStep).
+	-- dark: the death screen moves through the wait too; counting one frame a
+	-- run, it took 2-3 times its time. Tools/offline/deathpage.lua.)
+	if ns.StartStep then elapsed = ns.StartStep(pace.busy or dark, elapsed, ns.restFrameStep) end
 	pace.tint, pace.vignette, pace.weather, pace.busy = cinematic, vignetteOn, weatherOn, false
 	-- (pace.fading: a blend under way, a level, the preset swap, inn, weather or
 	-- the zone's mood; not a redraw (the drift's 0.25 s, the clock's): Core.lua's

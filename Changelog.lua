@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-25", page = "Death Vision", title = "Death Vision's new page",
+		text = "One page for the moment you die: the darkness, the camera and the banner, with a live picture on top. " ..
+			"The darkness and the banner now show with the camera off too, and the edges close in over the time you set. " ..
+			"Your settings are kept." },
 	{ date = "2026-12-25", page = "Damage Vision", title = "Damage Vision's new page and types",
 		text = "Pick how your race on the damage meter looks from eight types, " ..
 			"five of them new: Duel, Medal, Orb, Podium and Place call. Each is drawn live at the top of the page. Your settings are kept." },

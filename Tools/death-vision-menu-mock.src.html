@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Death Vision menu (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree div{height:22px;line-height:22px;color:#ffd100;white-space:nowrap}
+.tree .w{color:#fff}.l0{padding-left:14px}.l1{padding-left:26px}.l2{padding-left:38px}.l3{padding-left:52px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000);color:#fff}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;overflow-y:auto;overflow-x:hidden;padding:0 0 20px 8px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 14px 0}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}.sp{flex:1}
+.q{width:16px;height:16px;border-radius:50%;background:#444;color:#ddd;font-size:11px;display:grid;place-items:center}
+.sw{width:36px;height:18px;border-radius:9px;background:#333336;border:1px solid #55555a;position:relative;flex:none;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.pic{width:560px;height:190px;border-radius:14px;overflow:hidden;position:relative;background:#161a1d;border:1px solid #ffffff12;margin-bottom:14px}
+.pic canvas{display:block;width:560px;height:190px}
+.eye{position:absolute;right:12px;top:10px;width:30px;height:26px;border:0;background:none;cursor:pointer;padding:0}
+.eye svg{width:26px;height:22px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px;position:relative;gap:12px}
+.row+.row:before,.sub+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.row .n{white-space:nowrap}.row .v{flex:1;text-align:right;color:#808084;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffd10012}
+.ch{color:#ffd100;width:12px;text-align:center;flex:none}
+.sub{margin:0 0 4px 0;padding:0 0 4px 22px;background:#0000002e;border-radius:0 0 8px 8px}
+.sub .n{width:150px;color:#ddd}
+.sl{width:236px;height:18px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:7px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:2px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.val{color:#ffd100;font-size:12px}
+.off{opacity:.4}
+select{background:#101011;border:1px solid #4a4230;border-radius:6px;color:#fff;font:inherit;padding:4px 8px;width:236px}
+.x{color:#ffd100;background:none;border:0;font:inherit;cursor:pointer;width:22px}
+.ceye{background:none;border:0;padding:0;height:18px;opacity:0;cursor:pointer}.row:hover .ceye,.ceye:focus-visible{opacity:1}
+.add{background:none;border:0;color:#77777c;font:inherit;font-size:12px;padding:0}
+.more{color:#ffd100;background:none;border:0;font:inherit;padding:10px 4px 6px;cursor:pointer;display:block}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible,select:focus-visible{outline:2px solid #ffd100}
+.seg{display:flex;border:1px solid #4a4230;border-radius:7px;overflow:hidden;background:#101011}
+.seg button{background:none;border:0;color:#9a978e;font:inherit;padding:5px 12px;cursor:pointer}.seg button.on{background:#ffd10022;color:#ffd100}
+.words{background:#101011;border:1px solid #4a4230;border-radius:7px;color:#fff;font:inherit;padding:5px 10px;width:236px}
+.link{color:#808084;font-size:11px}
+</style></head><body>
+<div class="bar"><button data-view="new">New install</button><button data-view="cam">Has the camera, not the vision</button><button data-view="card">Card Vision off</button></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="l0">Cinematic</div><div class="l1 w">Interface</div><div class="l1 w">Camera</div><div class="l1 w">Atmosphere</div><div class="l1">Visions</div><div class="l2 w">Combat</div><div class="l2">World</div><div class="l3 w">Quest Vision</div><div class="l3 w">Roll Vision</div><div class="l3 w">Duel Vision</div><div class="l3 sel">Death Vision</div><div class="l2 w">Moments</div><div class="l2 w">Wind Guide</div><div class="l1 w">Help &amp; Community</div></div>
+<div class="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> World <i>&gt;</i> <b>Death Vision</b><span class="q">?</span><button class="sw" data-k="page" aria-label="Enable Page"></button></div>
+<div class="pic"><canvas id="cv" width="1120" height="380"></canvas><button class="eye" id="eye" aria-label="Play a death"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle id="pupil" cx="13" cy="11" r="4" fill="#ffd100"/></svg></button></div>
+<div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const ART=/*ART*/{};
+const BASE={page:true,dark:true,str:100,creep:10,reach:35,lift:true,cam:true,raise:30,zoom:4,speed:5,turn:"Left",banner:true,words:"YOU DIED",own:"",cards:true,music:true,cine:false,boss:true,self:false,exit:true};
+let S,open=null,more=false,play=null;
+const $=i=>document.getElementById(i);
+function view(v){S={...BASE};open=null;more=false;play=null;
+ if(v==="cam")Object.assign(S,{dark:false});
+ if(v==="card")S.cards=false;
+ document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===v));draw()}
+const sw=(k,l)=>`<button class="sw ${S[k]?"on":""}" data-k="${k}" aria-label="${l}"></button>`;
+const line=(l,k)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span>${sw(k,l)}</div>`;
+const slide=(l,k,a,b,st,f)=>{const p=(S[k]-a)/(b-a)*100;return `<div class="row"><span class="n">${l}</span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${f(S[k])}</span></div>`};
+const seg=(l,k,all)=>`<div class="row"><span class="n">${l}</span><div class="seg">${all.map(a=>`<button class="${S[k]===a?"on":""}" data-g="${k}" data-v="${a}">${a}</button>`).join("")}</div></div>`;
+const goes=(l,to)=>`<div class="row go"><span class="n">${l}</span><span class="sp"></span><span class="link">${to}</span><span class="ch">&gt;</span></div>`;
+const pc=v=>v+"%",esc=t=>t.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const SUB={
+ dark:()=>slide("Strength","str",10,100,5,pc)+slide("Edges reach in","reach",15,50,5,pc)+slide("Edges creep in over","creep",1,30,1,v=>v+" sec")+line("Edges lift as you near your body","lift"),
+ cam:()=>slide("Raise the camera","raise",0,90,5,v=>v+"\u00b0")+slide("Zoom out by","zoom",0,15,.5,v=>v.toFixed(1)+" yards")+slide("Turn speed","speed",1,20,1,v=>v+"\u00b0/sec")+seg("Turn","turn",["Left","Right","Random"]),
+ banner:()=>seg("Words","words",["YOU DIED","wasted","Custom"])+(S.words==="Custom"?`<div class="row"><span class="n">Your words</span><input class="words" id="own" maxlength="30" placeholder="YOU DIED" aria-label="Your words" value="${esc(S.own)}"></div>`:"")+goes("Look","Card Vision")};
+const EYE='<svg viewBox="0 0 26 22" width="22" height="18"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle cx="13" cy="11" r="4" fill="#ffd100"/></svg>';
+function main(id,l,v){const o=open===id;return `<div class="row go ${o?"open":""}" data-o="${id}"><span class="n">${l}</span><span class="v">${esc(v||"")}</span>${id==="cam"?`<button class="ceye" title="Plays the camera on your character" aria-label="Play the camera">${EYE}</button>`:""}${sw(id,l)}<span class="ch">${o?"v":"&gt;"}</span></div>`+(o?`<div class="sub ${S[id]?"":"off"}">${SUB[id]()}</div>`:"")}
+const said=()=>S.words==="Custom"?S.own.trim()||"YOU DIED":S.words;
+function draw(){document.querySelector(".crumb .sw").classList.toggle("on",S.page);
+ $("body").className=S.page?"":"off";
+ $("body").innerHTML=`<div class="card">${main("dark","Darkness")}${main("cam","Camera")}${main("banner","Banner",!S.cards?"Card Vision is off":S.banner?said():"")}</div><button class="more" data-m="1">${more?"-":"+"} More</button>${more?`<div class="card">${line("Music","music")}${line("CineMode","cine")}${line("Wait for boss fights to end","boss")}${line("Not with a soulstone or Reincarnation","self")}${line("Exit camera button","exit")}${goes("Gray screen on death","Graphics Boost")}</div>`:""}`}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]"))return view(b.dataset.view);
+ if(c("#eye")){play=play?null:{at:performance.now()};return}
+ if(c(".ceye"))return;
+ if(b=c("[data-k]")){S[b.dataset.k]=!S[b.dataset.k];return draw()}
+ if(b=c("[data-g]")){S[b.dataset.g]=b.dataset.v;draw();if(b.dataset.v==="Custom")$("own").focus();return}
+ if(c("[data-m]")){more=!more;return draw()}
+ if(b=c("[data-o]")){open=open===b.dataset.o?null:b.dataset.o;draw()}});
+document.addEventListener("input",e=>{if(e.target.id==="own"){S.own=e.target.value;document.querySelector('[data-o="banner"] .v').textContent=said()}});
+function put(k,v,a,b,st){S[k]=+Math.min(b,Math.max(a,Math.round(v/st)*st)).toFixed(2);draw()}
+let drag=null;
+function slideTo(e){const d=drag.d;put(d.s,+d.a+(d.b-d.a)*(e.clientX-drag.r.left)/drag.r.width,+d.a,+d.b,+d.st)}
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k=s.dataset;put(k.s,S[k.s]+d*k.st,+k.a,+k.b,+k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+/* the picture: DeathVision.lua's ApplyDeathScreen on a painting. Times are the game's: wash 3 s, banner after 2 s for 4 s,
+   edges over the slider's seconds; then the walk back to your body (4 s here), the edges lifting with it. */
+const W=560,H=190,img={},ctx=$("cv").getContext("2d"),lim=v=>Math.max(0,Math.min(1,v));
+function vignette(size,a){if(a<=0)return;const v=img.Vignette,n=v.width,m=v.height,cw=Math.round(W*size*2)/2,ch=Math.round(H*size*2)/2,mw=W-2*cw,mh=H-2*ch;ctx.globalAlpha=a;
+ VIG(v,n,m,cw,ch,mw,mh);ctx.globalAlpha=1}
+function VIG(v,n,m,cw,ch,mw,mh){const q=(sx,sy,sw,sh,x,y,w,h)=>{if(w>0&&h>0)ctx.drawImage(v,sx,sy,sw,sh,x,y,w,h)},hn=n/2,hm=m/2;
+ q(0,0,hn,hm,0,0,cw,ch);q(hn,0,hn,hm,W-cw,0,cw,ch);q(0,hm,hn,hm,0,H-ch,cw,ch);q(hn,hm,hn,hm,W-cw,H-ch,cw,ch);
+ q(hn-1,0,1,hm,cw,0,mw,ch);q(hn-1,hm,1,hm,cw,H-ch,mw,ch);q(0,hm-1,hn,1,0,ch,cw,mh);q(hn,hm-1,hn,1,W-cw,ch,cw,mh)}
+function banner(a){if(a<=0)return;ctx.save();ctx.globalAlpha=a;
+ if(S.words==="wasted"){const h=26,w=h*4;ctx.fillStyle="#000";ctx.fillRect(0,H/2-h*.8,W,h*1.6);ctx.drawImage(img.Wasted,W/2-w/2,H/2-h/2,w,h)}
+ else{const g=ctx.createLinearGradient(0,H/2-34,0,H/2+34);g.addColorStop(0,"#0000");g.addColorStop(.3,"#000c");g.addColorStop(.7,"#000c");g.addColorStop(1,"#0000");ctx.fillStyle=g;ctx.fillRect(0,H/2-34,W,68);
+  ctx.fillStyle="rgb(184,28,36)";ctx.font='34px "Friz Quadrata TT",Georgia,serif';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(said(),W/2,H/2+1,W-40)}ctx.restore()}
+function frame(now){let wash=1,creep=1,card=open==="banner"?1:0,z=1;
+ if(play){const t=(now-play.at)/1000,run=Math.max(S.creep,7),back=S.lift?4:1;wash=lim(t/3);creep=lim(t/S.creep);z=lim(t/8);card=lim((t-2)/.6)*lim((6.6-t)/.6);
+  if(t>run){const u=lim((t-run)/back);wash=lim(1-(t-run));creep=S.lift?(u<.8?1-.25*u:.8*Math.max(0,1-(u-.8)/.2)):1-u;z=1-u;if(t>run+back+.8)play=null}}
+ $("pupil").setAttribute("cx",play?13+3*Math.sin(now/300):13);
+ const zoom=S.page&&S.cam?1+.12*(1-z)*Math.min(1,S.zoom/4):1;
+ ctx.setTransform(2,0,0,2,0,0);ctx.drawImage(img.Scene,W/2-W*zoom/2,H/2-H*zoom/2,W*zoom,H*zoom);
+ if(S.page&&S.dark){const s=wash*S.str/100,c=creep*creep*(3-2*creep),t=now/1000*2*Math.PI,d=(.6*Math.sin(t/7)+.4*Math.sin(t/11.3))*.03*c;
+  ctx.globalCompositeOperation="multiply";ctx.fillStyle=`rgb(${[.6,.63,.75].map(v=>255*(1-(1-v)*s)).join()})`;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation="source-over";
+  vignette(Math.min(.5,.1+(S.reach/100-.1)*c+d),.95*c*S.str/100)}
+ if(S.page&&S.banner&&S.cards)banner(card);
+ requestAnimationFrame(frame)}
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>{/* Vignette.tga is the bottom right corner: the other three are its mirrors, as Tint.lua's CreateVignette */
+ const v=img.Vignette,n=v.width,c=document.createElement("canvas");c.width=c.height=2*n;const x=c.getContext("2d");
+ for(const [sx,sy] of [[1,1],[-1,1],[1,-1],[-1,-1]]){x.setTransform(sx,0,0,sy,n,n);x.drawImage(v,0,0)}x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation="source-in";x.fillStyle="#000";x.fillRect(0,0,2*n,2*n);/* white in the file, tinted black as SetVertexColor does */img.Vignette=c;requestAnimationFrame(frame)});
+view("new");
+</script></body></html>

@@ -100,6 +100,59 @@ local function PageCamera()
 	local db = ns.db or ns.GetDB()
 	return db ~= nil and db.teleportVisionCamera ~= false and ns.PageSetting("teleportVision") and true or false
 end
+-- Death Vision's page and the Die scene (2026-12-25): the page's Camera switch is that scene's own tick, so both
+-- pages show one setting. With the page off its camera is off too, as all its parts; Visions left out or
+-- Enable Visions off, the page isn't there to hold it, and the scene plays by itself as before.
+-- (A few table reads, no garbage. Tools/offline/deathpagematrix.lua.)
+function ns.DeathPageHolds()
+	local db = ns.db or ns.GetDB and ns.GetDB()
+	return db ~= nil and db.deathScreen == false and db.visionsAll ~= false and not ns.LEFT_OUT_SWITCHES.deathScreen
+end
+-- Dead (not yet released, or /cine deathtest). (Here since 2026-12-25, out of Camera.lua: Death Vision's dark
+-- and banner go by them with Cameras left out too.)
+function ns.IsDead()
+	return (ns.Flag(UnitIsDead("player")) and not ns.Flag(UnitIsGhost("player")))
+		or GetTime() < (ns.deathTestUntil or 0)
+end
+
+-- Dead with the death camera to watch: cinematic mode stays on (popups like
+-- the release button aren't faded, so it's still there). Waiting out a boss
+-- fight (Death Cam page), it holds off while the encounter's on, so you can
+-- watch the fight, and starts as it ends. With a way to come back yourself
+-- (soulstone, Reincarnation...) and that set, none at all. (Neither for
+-- /cine deathtest.)
+do
+	local selfRes = { at = -1 }
+	-- A self-resurrect offered on the release popup: retail's list, else
+	-- classic's soulstone text. (Once a frame: asked many times in one.)
+	function ns.CanSelfResurrect()
+		local now = GetTime()
+		if selfRes.at == now then
+			return selfRes.can
+		end
+		local can = false
+		local info = _G.C_DeathInfo
+		if info and info.GetSelfResurrectOptions then
+			local ok, options = pcall(info.GetSelfResurrectOptions)
+			can = ok and type(options) == "table" and #options > 0 or false
+		elseif _G.HasSoulstone then
+			local ok, text = pcall(_G.HasSoulstone)
+			can = ok and ns.Flag(text) and true or false
+		end
+		selfRes.at, selfRes.can = now, can
+		return can
+	end
+end
+
+-- (On ns, not a local: this file is at Lua's 200-local limit.)
+function ns.DeathConditionsMet()
+	if GetTime() < (ns.deathTestUntil or 0) then
+		return true
+	end
+	local encounter = _G.IsEncounterInProgress
+	return not ((ns.db.deathAfterBoss and encounter and ns.Flag(encounter()))
+		or (ns.db.deathOffWithSelfRes and ns.CanSelfResurrect()))
+end
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 
@@ -384,13 +437,21 @@ local function SceneOffKey(id)
 	local trigger, copy = ns.CameraRowTrigger(id)
 	return trigger and not copy and trigger.sceneOff or nil
 end
-function ns.CameraRowOn(id)
-	if PageCast(id) then return PageCamera() end
+local function RowTicked(id)
 	if Rows()[id .. ".off"] then return false end
 	local key, db = SceneOffKey(id), ns.db or ns.GetDB()
 	return not (key and db and db[key])
 end
-function ns.SetCameraRowOn(id, on)
+local function IsDeathRow(id)
+	local trigger = ns.CameraRowTrigger(id)
+	return trigger ~= nil and trigger.key == "Death"
+end
+function ns.CameraRowOn(id)
+	if PageCast(id) then return PageCamera() end
+	if ns.DeathPageHolds() and IsDeathRow(id) then return false end -- (Death Vision's page off)
+	return RowTicked(id)
+end
+local function TickRow(id, on)
 	local db, key = ns.GetDB(), SceneOffKey(id)
 	if key then
 		db[key] = not on
@@ -398,6 +459,14 @@ function ns.SetCameraRowOn(id, on)
 	else
 		db.cameraRows[id .. ".off"] = not on or nil
 	end
+end
+function ns.SetCameraRowOn(id, on)
+	-- (Ticked on the Scenes page with Death Vision's page off: that page on, for its camera, not its dark.)
+	if on and ns.DeathPageHolds() and IsDeathRow(id) then
+		local db = ns.GetDB()
+		db.deathScreen, db.deathVisionDark = true, false
+	end
+	TickRow(id, on)
 	ns.CameraRowsChanged()
 end
 
@@ -571,8 +640,51 @@ function ns.TriggerRowNow(key)
 	end
 	return id or nil
 end
+-- Whether the Die scene's When fits here and now, its tick aside (Death Vision's dark and banner show where its
+-- camera would, camera or not). Asked only while dead or a ghost, worked out at most every NOW_HOLD seconds.
+local deathWhen = { at = -1, fits = false }
+-- (With no camera picked, the row follows no camera's ticks and never fits: the death camera's own, then.)
+local function DeathRowFits(id)
+	local when = WhenRow(id)
+	if when == "Death" and not Leader(when) and not OwnWhen(when) then
+		return Fits("cam:death", ns.db.camAlwaysdeath and true or false)
+	end
+	return RowFits(id)
+end
+function ns.DeathWhenFits()
+	local now = GetTime()
+	if now - deathWhen.at < NOW_HOLD and now >= deathWhen.at then return deathWhen.fits end
+	local fits, any = false, false
+	for _, id in ipairs(ns.TriggerRowIds("Death")) do
+		any = true
+		if DeathRowFits(id) then fits = true break end
+	end
+	if not any then fits = DeathRowFits("Death") end -- (the scene deleted: as it starts)
+	deathWhen.at, deathWhen.fits = now, fits and true or false
+	return deathWhen.fits
+end
+-- Death Vision's Camera switch: a Die row ticked with a camera (the page's own switch aside), and setting it.
+function ns.DeathCameraOn()
+	for _, id in ipairs(ns.TriggerRowIds("Death")) do
+		local value = RowTicked(id) and ns.CameraRowValue(id, "camera")
+		if value and value ~= "none" then return true end -- (ours, a shot or a script)
+	end
+	return false
+end
+-- (The ticks only, never the page: its switch is its own. Off, every copy too; on, each with a camera.)
+function ns.SetDeathCamera(on)
+	if on and DeletedSet().Death then ns.SetTriggerDeleted("Death", false) end
+	for _, id in ipairs(ns.TriggerRowIds("Death")) do
+		local value = ns.CameraRowValue(id, "camera")
+		local none = not value or value == "none"
+		if on and none and id == "Death" then ns.SetCameraRowValue(id, "camera", ns.DEFAULTS.deathOrbit) none = false end
+		if not (on and none) then TickRow(id, on) end
+	end
+	ns.CameraRowsChanged()
+end
 -- (Settings changed: worked out afresh.)
 function ns.CameraRowsChanged()
+	deathWhen.at = -1
 	wipe(nowCache)
 	nowCache.at = -1
 	if ns.InvalidateSceneGroups then ns.InvalidateSceneGroups() end

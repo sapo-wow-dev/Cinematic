@@ -275,7 +275,7 @@ local WHEN = {
 	["Range Vision"] = "Shows while the enemy you target is too far for your attack",
 	["Damage Vision"] = "Shows in fights", ["Quest Vision"] = "Shows as you talk to quest givers and near quest mobs",
 	["Roll Vision"] = "Shows as loot is rolled for", ["Duel Vision"] = "Shows in duels",
-	["Death Vision"] = "Shows while you're dead, with the death camera",
+	["Death Vision"] = "Shows while you're dead",
 	["Teleport Vision"] = "Shows as you teleport or use a Hearthstone",
 	["Emote Vision"] = "Shows a card when someone emotes at you or another of its moments happens",
 	["Craft Vision"] = "Shows as you craft: each profession has its own look",

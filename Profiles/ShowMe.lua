@@ -1299,12 +1299,15 @@ for key, scene in pairs(CAM_SCENE) do
 			values[trigger.sceneOff] = false
 			if ns.db[trigger.camera] == trigger.off then values[trigger.camera] = scene[2] end
 		end
+		-- (Death Vision's page off holds its camera: on for the demo, without its dark. CameraRows.lua)
+		if key == "deathCam" and ns.DeathPageHolds() then values.deathScreen, values.deathVisionDark = true, false end
 		return values
 	end
 end
 local function SceneOn(base, key)
 	local trigger = CAM_SCENE[key] and ns.CAMERA_TRIGGER and ns.CAMERA_TRIGGER[CAM_SCENE[key][1]]
 	if not trigger then return true end
+	if key == "deathCam" and base.deathScreen == false and base.visionsAll ~= false then return false end -- (its page off)
 	return not base[trigger.sceneOff] and base[trigger.camera] ~= trigger.off
 end
 local function On(base, key)

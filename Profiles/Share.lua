@@ -261,7 +261,8 @@ function ns.ExportProfile(name, longForm)
 		-- 20261229: Personal Resources' Style dresses a druid's second mana bar: ns.PersonalFormForImport.
 		-- 20261230: Combat Text and Text on You are one page each: ns.CombatTextPagesForImport.
 		-- 20270101: Damage Vision has new types, and its look on its own page: ns.DamageTypesForImport.)
-		defaultsSince = 20270101,
+		-- (20270102: Death Vision's page holds its camera, ns.DeathPageFromScene.)
+		defaultsSince = 20270102,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -444,6 +445,10 @@ function ns.ReadSharedProfile(text)
 	-- (And one from before Damage Vision's new types: the type it had, as that looked. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270101 and ns.DamageTypesForImport then
 		ns.DamageTypesForImport(data.settings)
+	end
+	-- (And one from before Death Vision's page had the death camera: the page on for it. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270102 and ns.DeathPageFromScene then
+		ns.DeathPageFromScene(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

@@ -1086,6 +1086,7 @@ for _, cam in ipairs(ns.CAMERA_OFF_CAMS) do
 	end
 end
 DEFAULTS.deathScreen = true        -- dim, cold screen with a heavy vignette meanwhile
+DEFAULTS.deathVisionDark = true  -- Death Vision's Darkness row (deathScreen: its page's switch)
 DEFAULTS.deathScreenStrength = 1
 DEFAULTS.deathVignetteTime = 10    -- seconds for its vignette to creep in
 DEFAULTS.deathVignetteSize = 0.35  -- ...and the fraction of the screen each edge covers then

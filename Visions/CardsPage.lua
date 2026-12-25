@@ -57,12 +57,14 @@ function ns.CardsLink(content, text, event)
 	button:SetSize(110, 22)
 	button:SetText(L["Card Vision"])
 	kit.Tooltip(button, L["Opens the Card Vision page."])
-	button:SetScript("OnClick", function()
-		if event then CARD.now = event end
-		ns.OpenOptions(event and "Card Settings" or "Card Vision")
-	end)
+	button:SetScript("OnClick", function() ns.OpenCardSettings(event) end)
 	button:SetPoint("LEFT", label, "RIGHT", 10, 0)
 	return holder
+end
+-- An event's card settings opened (nil: the Card Vision page).
+function ns.OpenCardSettings(event)
+	if event then CARD.now = event end
+	ns.OpenOptions(event and "Card Settings" or "Card Vision")
 end
 
 -- Where a played card's parts are on its stage (from its bottom left), left

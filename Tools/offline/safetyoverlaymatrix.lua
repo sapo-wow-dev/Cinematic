@@ -32,6 +32,7 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	-- luacheck: pop
 end)
 ns.suspendQuiet = true
+_G.UnitIsGhost = function() return false end -- (alive: the stand-in's own answer is a ghost, whose edges show)
 local db = ns.db
 db.enabled, db.teleportVision, db.deathScreen, db.cards, db.storyZoneCard = true, true, true, true, true
 

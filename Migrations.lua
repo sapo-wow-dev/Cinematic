@@ -9800,6 +9800,58 @@ STEPS[#STEPS + 1] = function()
 	db.damageTypesV1 = true
 end
 
+-- Death Vision's page has the death camera and the banner since 2026-12-25, and its switch is over all three
+-- (CameraRows.lua's ns.DeathPageHolds). A profile playing the death camera with the page off gets the page on
+-- without its dark, so it looks as it did. (With the page on and the camera off, the dark and the banner now show:
+-- the user, 2026-12-25.) Nothing played with Cameras, Auto Cams or Scenes off: left as it is.
+-- Every saved profile, reset point, backup and older shared code too. Cost: once ever, a few reads a profile.
+-- (t: a profile's settings, live or saved; base: what it saves against. Tools/offline/deathpagematrix.lua.)
+function ns.DeathPageFromScene(t, base)
+	if type(t) ~= "table" then return end
+	base = base or ns.DEFAULTS
+	local function V(key)
+		if t[key] ~= nil then return t[key] end
+		return base[key]
+	end
+	if V("deathScreen") ~= false or V("cameraModes") == false or V("cameraAuto") == false or V("cameraScenes") == false then return end
+	local rows = type(t.cameraRows) == "table" and t.cameraRows or type(base.cameraRows) == "table" and base.cameraRows or {}
+	local function Listed(name) return ("," .. tostring(rows[name] or "") .. ","):find(",Death,", 1, true) ~= nil end
+	if Listed("deleted") or Listed("dropped") then return end
+	local camera = V("deathOrbit")
+	local plays = V("sceneOffDeath") ~= true and rows["Death.off"] ~= true and camera ~= false and camera ~= "none"
+	for copy in ("," .. tostring(rows.order or "")):gmatch(",(Death%d)") do
+		local own = rows[copy .. ".camera"]
+		if own == nil then own = camera end
+		if not rows[copy .. ".off"] and own ~= false and own ~= "none" then plays = true end
+	end
+	if plays then t.deathScreen, t.deathVisionDark = true, false end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.deathPageV1 then return end
+	if not ns.newInstall then
+		local Convert = ns.DeathPageFromScene
+		Convert(db)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for name, copy in pairs(type(list) == "table" and list or {}) do
+				local ok, base = pcall(ns.RawProfileBase, name)
+				Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy,
+					ok and type(base) == "table" and base or nil)
+			end
+		end
+		local function Backups(list)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then Convert(backup.settings) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.deathPageV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

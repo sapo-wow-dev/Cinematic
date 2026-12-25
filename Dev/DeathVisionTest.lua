@@ -3,7 +3,11 @@
 -- alive and out of fights. A kit test (Dev/TestKit.lua):
 --   1 wiring: the page is in the Visions hub (World) with its switch, and a
 --     right-click on its icon turns it off and on again.
---   2 page:   the page opens (screenshot); you close the settings.
+--   2 page:   the page (2026-12-25): every row open, + More, the picture's death
+--     half way and the banner in it, the page off (a screenshot each).
+--     camera: the Camera row's eye turns the real camera and stops.
+--     nocam: the Camera row off, CineMode on: a pretend death still brings the
+--     dark and the banner, and the camera stays still.
 --   3 test:   its Test as it starts (wash and edges creeping in), at full
 --             (screenshot) and gone after.
 --   4 sliders: Strength 30% and Edges reach in 50% (screenshot), then Stop
@@ -15,7 +19,16 @@
 -- /reload mid-run too). Into CinematicDB.deathTestLog. Dev copy only.
 local ADDON_NAME, ns = ...
 
-local KEYS = { "deathScreen", "deathScreenStrength", "deathVignetteTime", "deathVignetteSize", "deathCorpseRun" }
+local KEYS = { "deathScreen", "deathScreenStrength", "deathVignetteTime", "deathVignetteSize", "deathCorpseRun",
+	"deathVisionDark", "sceneOffDeath", "cardDeathOn", "cards", "deathBannerStyle", "cameraModes", "outsideCineDeath",
+	"outsideCineCameras", "deathOffWithSelfRes", "deathAfterBoss" }
+-- (The game's own turning speed: ours sets it. Not ns.orbit.spin: cameras play as scripts on the dev copy.)
+local function YawSpeed() return tonumber((C_CVar and C_CVar.GetCVar or GetCVar)("cameraYawMoveSpeed")) end
+local function Turned()
+	local from, turned = YawSpeed(), false
+	local watch = C_Timer.NewTicker(0.1, function() turned = turned or YawSpeed() ~= from end)
+	return function() watch:Cancel() return turned end
+end
 local CREEP = 4      -- seconds: the edges' creep for the run (yours put back after)
 
 local function Num(value) return type(value) == "number" and ("%.2f"):format(value) or tostring(value) end
@@ -45,7 +58,8 @@ ns.TestKit.Define({
 	about = "the Death Vision page: hub wiring, its page, Test, sliders, page off, a pretend death",
 	needs = "Alive, out of a fight",
 	settings = KEYS,
-	files = { "Atmosphere/DeathVision.lua" },
+	gamepad = false,
+	files ={ "Atmosphere/DeathVision.lua" },
 	putBack = PutBack,
 	context = function()
 		local okVersion, version = pcall(C_AddOns.GetAddOnMetadata, ADDON_NAME, "Version")
@@ -81,17 +95,115 @@ ns.TestKit.Define({
 			r:Set("deathScreen", true)
 			r:Sleep(1)
 		end },
-		{ key = "page", title = "the Death Vision page", run = function(r)
+		{ key = "page", title = "the Death Vision page", handsOff = true, seconds = 32, run = function(r)
 			if not Loaded(r) then return end
+			r:Set("deathScreen", true)
+			r:Set("deathVisionDark", true)
+			r:Set("sceneOffDeath", false)
+			r:Set("cameraModes", true)
+			r:Set("cards", true)
+			r:Set("cardDeathOn", true)
+			r:Set("deathBannerStyle", "youdied")
+			r:Set("deathVignetteTime", CREEP)
 			ns.OpenOptions("Death Vision")
+			r:Sleep(2)
+			local page, panel = ns.DeathVisionPageTest, _G.SettingsPanel
+			if not r:Verdict(page ~= nil and panel ~= nil and panel:IsShown(), "the page is made and shown") then return end
+			local s = page.State()
+			r:Log(("the painting: %s; camera row says %q, banner row %q"):format(tostring(s.scene), tostring(s.camera),
+				tostring(s.banner)))
+			r:Verdict(s.open == nil and s.scene ~= nil, "every row closed at first, the painting set")
+			r:Shot("the page, all rows closed", { behind = panel })
+			r:Sleep(1)
+			for _, id in ipairs({ "dark", "camera", "banner" }) do
+				page.Open(id)
+				r:Sleep(0.6)
+				s = page.State()
+				r:Verdict(s.open == id and s.bannerShown == (id == "banner"),
+					("%s opens; the banner in the picture %s"):format(id, tostring(s.bannerShown)))
+				r:Shot("the row " .. id .. " open", { behind = panel })
+				r:Sleep(1)
+			end
+			for _, style in ipairs({ "wasted", "custom" }) do
+				ns.db.deathBannerStyle = style
+				page.Open("banner")
+				r:Sleep(0.5)
+				r:Verdict(page.State().own == (style == "custom"), "Your words shows only for Custom: " .. style)
+				r:Shot("the banner, " .. style, { behind = panel })
+				r:Sleep(1)
+			end
+			ns.db.deathBannerStyle = "youdied"
+			page.Open(nil)
+			page.OpenMore(true)
+			r:Sleep(0.6)
+			r:Shot("+ More open", { behind = panel })
+			page.OpenMore(false)
+			page.Play()
+			r:Sleep(3.6)
+			s = page.State()
+			r:Verdict(s.playing and s.loop and s.bannerShown, "the picture plays a death, its banner up")
+			r:Shot("the picture, the banner over it", { behind = panel })
+			r:Sleep(9.5) -- (7 s, then 4 s back to your body, and a moment)
+			s = page.State()
+			r:Verdict(not s.playing and not s.loop, "the picture is still again, its loop off")
+			ns.db.deathScreen = false
+			page.Open("dark")
+			r:Sleep(0.5)
+			r:Shot("the page off", { behind = panel })
+			ns.db.deathScreen = true
+			page.Open(nil)
+			ns.TestKit.CloseSettings()
+			r:Sleep(1)
+		end },
+		{ key = "camera", title = "the Camera row's eye: stand still", handsOff = true, seconds = 14, run = function(r)
+			if not Loaded(r) then return end
+			if not ns.CameraTestStart then return r:Skip("Cameras aren't loaded") end
+			r:Set("deathScreen", true)
+			r:Set("cameraModes", true)
+			r:Set("outsideCineCameras", true)
+			r:Set("sceneOffDeath", false)
+			ns.CameraRowsChanged()
+			local Stop, zoom = Turned(), GetCameraZoom()
+			r:Verdict(ns.DeathCameraOn() and ns.CameraRowOn("Death"), "the Camera switch is the Die row's tick")
+			r:Verdict(ns.CameraTestStart("Death Cam"), "the death camera starts")
+			-- (It raises and zooms out for 8 sec first, then circles: CameraScripts.lua's "death".)
+			r:Sleep((ns.db.deathOrbitDelay or 0) + 10)
+			r:Shot("the death camera, circling")
+			local turned = Stop()
+			r:Verdict(turned, ("the camera turned: %s; zoom %.1f to %.1f"):format(tostring(turned), zoom, GetCameraZoom()))
+			ns.CameraTestStop()
 			r:Sleep(2.5)
-			local panel = _G.SettingsPanel
-			r:Verdict(panel ~= nil and panel:IsShown(), "page opens: settings shown " .. tostring(panel and panel:IsShown()))
-			r:Shot("2 page", { behind = panel })
-			local at = GetTime()
-			r:WaitFor("Close the settings (Esc).", { check = function() return not (panel and panel:IsShown()) end })
-			r:Verdict(not (panel and panel:IsShown()), ("settings closed after %.1f sec"):format(GetTime() - at))
-			r:Sleep(1.5)
+			r:Verdict(GetTime() >= (ns.deathTestUntil or 0), "Stop ends it")
+		end },
+		{ key = "nocam", title = "a pretend death with Camera off, CineMode on", handsOff = true, seconds = CREEP + 13,
+			run = function(r)
+			if not Loaded(r) then return end
+			r:Set("deathScreen", true)
+			r:Set("deathVisionDark", true)
+			r:Set("deathScreenStrength", 1)
+			r:Set("deathVignetteSize", 0.35)
+			r:Set("deathVignetteTime", CREEP)
+			r:Set("cards", true)
+			r:Set("cardDeathOn", true)
+			r:Set("deathBannerStyle", "youdied")
+			r:Set("sceneOffDeath", true)
+			if ns.CameraRowsChanged then ns.CameraRowsChanged() end
+			if not ns.TestSteps.Cine(r, true, { keep = "deathtestCine" }) then return end
+			local Stop = Turned()
+			ns.deathTestUntil, ns.deathTestLoud = GetTime() + 14, nil
+			r:Sleep(CREEP + 1)
+			local s = State(r, "dead, Camera off")
+			local banner = ns.Cards and ns.Cards.Playing("death") and true or false
+			r:Shot("dead with Camera off")
+			r:Verdict(s.shown and s.creep > 0.9, ("the dark shows without the camera: shown %s, creep %s"):format(
+				tostring(s.shown), Num(s.creep)))
+			r:Verdict(banner, "the banner shows without the camera")
+			r:Verdict(not ns.DeathCinematicWanted() and not Stop(), "the camera stayed still")
+			ns.deathTestUntil = 0
+			r:Sleep(2.5)
+			s = State(r, "alive again")
+			r:Verdict(not s.shown, "gone as you come back")
+			ns.TestSteps.Cine(r, false)
 		end },
 		{ key = "test", title = "its Test at full: just watch", seconds = CREEP + 7, handsOff = true, run = function(r)
 			if not Loaded(r) then return end
@@ -159,6 +271,12 @@ ns.TestKit.Define({
 			r:Set("deathScreen", true)
 			r:Set("deathScreenStrength", 1)
 			r:Set("deathVignetteSize", 0.35)
+			r:Set("deathVisionDark", true)
+			r:Set("sceneOffDeath", false)
+			r:Set("cameraModes", true)
+			r:Set("outsideCineDeath", true) -- (the kit runs with CineMode off)
+			r:Set("outsideCineCameras", true)
+			if ns.CameraRowsChanged then ns.CameraRowsChanged() end
 			local camOn = db.enabled and db.deathOrbit and ns.TriggerAnyRow and ns.TriggerAnyRow("Death")
 			if not camOn then
 				return r:Skip(("death camera off (enabled %s, deathOrbit %s, Death row %s)"):format(tostring(db.enabled),

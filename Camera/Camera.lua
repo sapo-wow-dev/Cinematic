@@ -3286,50 +3286,7 @@ function ns.UpdateDeathTilt(on, elapsed)
 	tilt.amount = tilt.amount + (delta > 0 and tilt.sent or -tilt.sent) * elapsed
 end
 
--- Dead (not yet released, or /cine deathtest) with the death camera on.
-function ns.IsDead()
-	return (ns.Flag(UnitIsDead("player")) and not ns.Flag(UnitIsGhost("player")))
-		or GetTime() < (ns.deathTestUntil or 0)
-end
-
--- Dead with the death camera to watch: cinematic mode stays on (popups like
--- the release button aren't faded, so it's still there). Waiting out a boss
--- fight (Death Cam page), it holds off while the encounter's on, so you can
--- watch the fight, and starts as it ends. With a way to come back yourself
--- (soulstone, Reincarnation...) and that set, none at all. (Neither for
--- /cine deathtest.)
-do
-	local selfRes = { at = -1 }
-	-- A self-resurrect offered on the release popup: retail's list, else
-	-- classic's soulstone text. (Once a frame: asked many times in one.)
-	function ns.CanSelfResurrect()
-		local now = GetTime()
-		if selfRes.at == now then
-			return selfRes.can
-		end
-		local can = false
-		local info = _G.C_DeathInfo
-		if info and info.GetSelfResurrectOptions then
-			local ok, options = pcall(info.GetSelfResurrectOptions)
-			can = ok and type(options) == "table" and #options > 0 or false
-		elseif _G.HasSoulstone then
-			local ok, text = pcall(_G.HasSoulstone)
-			can = ok and ns.Flag(text) and true or false
-		end
-		selfRes.at, selfRes.can = now, can
-		return can
-	end
-end
-
--- (On ns, not a local: this file is at Lua's 200-local limit.)
-function ns.DeathConditionsMet()
-	if GetTime() < (ns.deathTestUntil or 0) then
-		return true
-	end
-	local encounter = _G.IsEncounterInProgress
-	return not ((ns.db.deathAfterBoss and encounter and ns.Flag(encounter()))
-		or (ns.db.deathOffWithSelfRes and ns.CanSelfResurrect()))
-end
+-- (ns.IsDead, ns.CanSelfResurrect and ns.DeathConditionsMet: CameraRows.lua, loaded with Cameras left out too.)
 function ns.IsDeathCinematic()
 	if not ns.IsDead() or ns.IsCameraOffHere("death") then
 		return false

@@ -9,6 +9,7 @@
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local db = ns.db
+_G.UnitIsGhost = function() return false end -- (alive: the stand-in's own answer is a ghost, whose edges show)
 if ns.CreateDeathScreen then ns.CreateDeathScreen() end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
