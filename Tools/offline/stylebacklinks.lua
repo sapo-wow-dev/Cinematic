@@ -92,6 +92,12 @@ if noStyle then
 		local canvas, list = Shown(page)
 		if canvas then Check(#list == 0, ("Style left out: %s shows no palette (%d shown)"):format(page, #list)) end
 	end
+	-- (Damage Vision's eight types: drawn with Style's rounded box straight, an error that left the page unmade, 2026-12-25.)
+	Shown("Damage Vision")
+	local damage = ns.cardPages and ns.cardPages["Damage Vision"]
+	local boxed = 0
+	for _, tile in ipairs(damage and damage.tiles or {}) do if tile.cardFlat then boxed = boxed + 1 end end
+	Check(boxed == 8, ("Style left out: Damage Vision's eight types each have a box (%d)"):format(boxed))
 	-- (Every page built with Style left out, no Lua error: Card Types called
 	-- Style's jumbotron, an error since v2.1.30.)
 	local errors = {}

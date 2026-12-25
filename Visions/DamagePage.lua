@@ -251,7 +251,7 @@ function ns.CreateDamageVisionPanel(kit)
 			local picked = Style() == info[1]
 			if self.shownPicked ~= picked then
 				self.shownPicked = picked
-				ns.RoundBox(self, picked and { 0.14, 0.125, 0.07 } or { 0.07, 0.08, 0.09 },
+				ns.CardBox(self, picked and { 0.14, 0.125, 0.07 } or { 0.07, 0.08, 0.09 },
 					picked and { 1, 0.82, 0, 0.9 } or { 1, 1, 1, 0.09 }, 8)
 				name:SetTextColor(picked and 1 or 0.8, picked and 0.82 or 0.8, picked and 0 or 0.8)
 			end
