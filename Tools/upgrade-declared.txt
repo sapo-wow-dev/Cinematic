@@ -275,3 +275,9 @@ NEW ON enemyShow.addon:healforeverFocus | as addonFrames.healforeverFocus above
 NEW ON enemyShow.addon:healforeverLoose | as addonFrames.healforeverLoose above
 NEW ON enemyShow.addon:fishfryBar | as addonFrames.fishfryBar above
 NEW ON enemyShow.addon:fishfryLoot | as addonFrames.fishfryLoot above
+
+since v2.1.73
+NEW ON addonFrames.euiRaidBuffOverview | only for a player with EllesmereUI installed who unticked Always on the Addons page's Default row: the new row fades as they asked of newly supported addons (ns.DefaultNewAddons); everyone else's stays up. Nothing to see on Forever, where the overview never loads
+NEW ON calmShow.addon:euiRaidBuffOverview | as addonFrames.euiRaidBuffOverview above
+NEW ON combatShow.addon:euiRaidBuffOverview | as addonFrames.euiRaidBuffOverview above
+NEW ON enemyShow.addon:euiRaidBuffOverview | as addonFrames.euiRaidBuffOverview above

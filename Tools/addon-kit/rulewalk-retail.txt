@@ -95,6 +95,7 @@ CELL addon:euiLootFeed none=----- always=+++++ combat=-+--- enemy=---+- friendly
 CELL addon:euiMeters none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:euiMovementAlert none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:euiMythicTimer none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:euiRaidBuffOverview none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:euiRaidToolsGroup none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:euiRaidToolsIcon none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:euiRaidToolsMarkers none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+

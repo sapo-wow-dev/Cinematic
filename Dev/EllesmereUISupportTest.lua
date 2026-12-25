@@ -59,6 +59,10 @@ local function Sub(get, key) -- (a sub-table, made when missing)
 		return t[key]
 	end
 end
+local function Overview() -- (the raid buff overview's; Forever has the table too, never the strip)
+	local db = _G._EABR_AceDB
+	return db and db.profile and db.profile.raidOverview
+end
 local function Extras() -- (Secondary Stats, FPS, Target Distance: QoLExtrasSet's table)
 	local eui = EUI()
 	if eui and type(eui.QoLExtrasGet) == "function" then eui.QoLExtrasGet("showFPS") end -- (makes it)
@@ -114,10 +118,15 @@ local SWITCHES = {
 	{ name = "Active Form", part = "EllesmereUIForeverEssentials", forever = true,
 		get = function() return Feature("activeForm") end, set = { enabled = true },
 		apply = function() local t = EUI()._ActiveForm Call(t and t.Apply) end }, -- (warrior, druid, paladin, hunter)
+	-- (Always and Show Unavailable: up with no group, on any class.)
+	{ name = "Raid Buff Overview", part = "EllesmereUIAuraBuffReminders", retail = true, get = Overview,
+		set = { enabled = true, showIn = "always", showUnavailable = true, hideComplete = false, hideInCombat = false },
+		apply = function() Call(_G._EABR_RequestRefresh) end, frame = "EllesmereUIRaidBuffOverview" },
 }
 
 local function Applies(sw)
 	if not Loaded(sw.part) then return false end
+	if sw.retail and Forever() then return false end
 	if sw.forever and not Forever() then return false end
 	return true
 end
@@ -214,5 +223,198 @@ ns.TestKit.DefineAddonReady("EllesmereUI", {
 		"If EllesmereUI's \"Welcome to EllesmereUI\" window is up, click Reload UI, then start the test again.",
 		"If its \"How should EllesmereUI look?\" window is up, click the card marked In Use (or press Escape).",
 		"In a fight? Leave it first: its action bars and Raid Tools only change out of fights.",
+	},
+})
+
+-- /cine debug euiraidbuffs (retail; ledger Tools/tests/euiraidbuffs.md): what
+-- the addon kit can't see of its raid buff overview's row.
+--   hide   the strip and its cast button hidden by the row, no clicks taken, and back
+--   hover  in CineMode, the mouse on the hidden cast button brings the strip up
+--   fight  the strip's own dimming as a fight starts doesn't bring it back
+-- Yours: the mouse on a marked spot, and one short fight.
+-- Into CinematicDB.euiRaidBuffsTestLog.
+local Steps = ns.TestSteps
+local ROW = "addon:euiRaidBuffOverview"
+local CASTERS = { DRUID = true, WARRIOR = true, PRIEST = true, MAGE = true, EVOKER = true, SHAMAN = true }
+local TICKS = { "cineShow", "combatShow", "calmShow", "quietShow", "camShow", "worldShow", "cityShow",
+	"groupShow", "instanceShow", "frameRules", "rowFollow" }
+
+local function Strip() return _G.EllesmereUIRaidBuffOverview end
+local function Cast() return _G.EllesmereUIRaidBuffOverviewCast end
+local function RowEntry(frame)
+	for _, entry in ipairs(ns.managed) do
+		if entry.frame == frame then return entry end
+	end
+end
+local function RowForce(r, state)
+	ns.db.frameForce = ns.db.frameForce or {}
+	local force = ns.db.frameForce
+	r:Keep("force", force[ROW] == nil and NIL or force[ROW])
+	force[ROW] = state
+	if ns.db.frameForceAt then ns.db.frameForceAt[ROW] = state and GetTime() or nil end
+	ns.RefreshFrameForce()
+end
+-- Waits up to 4 s for the frame's alpha to get there; what it was last.
+local function Settle(r, frame, want)
+	local alpha
+	for _ = 1, 40 do
+		alpha = Steps.Num(frame:GetAlpha())
+		if alpha and math.abs(alpha - want) < 0.02 then return true, alpha end
+		r:Sleep(0.1)
+	end
+	return false, alpha
+end
+-- The most a frame's alpha was over this long (1 when it can't be read).
+local function Most(r, frame, seconds)
+	local most = 0
+	for _ = 1, seconds * 10 do
+		most = math.max(most, Steps.Num(frame:GetAlpha()) or 1)
+		r:Sleep(0.1)
+	end
+	return most
+end
+local function RowReady(r)
+	if Forever() then r:Skip("its overview is retail only") return false end
+	if InCombatLockdown() and not Steps.Need(r, "outOfFight") then return false end
+	if not r:AddonReady("EllesmereUI") then return false end
+	local on = ns.db.addonFrames
+	if on.euiRaidBuffOverview ~= true then
+		r:Keep("rowOn", on.euiRaidBuffOverview == nil and NIL or on.euiRaidBuffOverview)
+		on.euiRaidBuffOverview = true
+	end
+	ns.BumpSettings()
+	ns.BuildManagedList()
+	if not (Strip() and Cast()) then
+		r:Fail(("its frames aren't made: strip %s, cast button %s"):format(tostring(Strip() ~= nil), tostring(Cast() ~= nil)))
+		return false
+	end
+	return true
+end
+
+local function HideStep(r)
+	if not RowReady(r) then return end
+	local strip, cast = Strip(), Cast()
+	for _, frame in ipairs({ strip, cast }) do
+		local entry = RowEntry(frame)
+		r:Verdict(entry and entry.group == ROW, frame:GetName() .. " fades in its row (" .. tostring(entry and entry.group) .. ")")
+	end
+	RowForce(r, "show")
+	Settle(r, strip, 1)
+	r:Verdict(ns.Flag(cast:IsMouseClickEnabled()), "up: the cast button takes clicks")
+	r:Shot("raid buff overview up", { behind = strip })
+	RowForce(r, "hide")
+	for _, frame in ipairs({ strip, cast }) do
+		local ok, alpha = Settle(r, frame, 0)
+		r:Verdict(ok, ("%s hidden by its row (%s)"):format(frame:GetName(), Steps.Show(alpha)))
+	end
+	r:Sleep(1)
+	r:Verdict(not ns.Flag(cast:IsMouseClickEnabled()), "hidden: the cast button takes no clicks")
+	-- (Its own refresh writes the strip's alpha again.)
+	_G._EABR_RequestRefresh()
+	local most = Most(r, strip, 3)
+	r:Verdict(most < 0.02, ("stays hidden through its own refresh (most %.2f)"):format(most))
+	r:Shot("raid buff overview hidden", { behind = strip })
+	RowForce(r, "show")
+	local ok, alpha = Settle(r, strip, 1)
+	r:Verdict(ok, ("back up (%s)"):format(Steps.Show(alpha)))
+	r:Sleep(1)
+	r:Verdict(ns.Flag(cast:IsMouseClickEnabled()), "and the cast button takes clicks again")
+	RowForce(r, nil)
+end
+
+-- A mark round a hidden frame, so you can find it. It takes no mouse.
+local mark
+local function MarkSpot(frame)
+	if not mark then
+		mark = CreateFrame("Frame", nil, UIParent)
+		mark:SetFrameStrata("TOOLTIP")
+		mark:EnableMouse(false)
+		local fill = mark:CreateTexture(nil, "OVERLAY")
+		fill:SetAllPoints()
+		fill:SetColorTexture(1, 0.6, 0.1, 0.5)
+	end
+	mark:SetSize(frame:GetWidth(), frame:GetHeight())
+	mark:ClearAllPoints()
+	local x, y = frame:GetCenter()
+	mark:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+	mark:Show()
+end
+
+local function HoverStep(r)
+	if not RowReady(r) then return end
+	local strip, cast = Strip(), Cast()
+	RowForce(r, nil)
+	for _, list in ipairs(TICKS) do -- (nothing of yours holds the row up: only the mouse can)
+		local copy = {}
+		for key, value in pairs(ns.db[list] or {}) do copy[key] = value end
+		copy[ROW] = nil
+		if list ~= "frameRules" and list ~= "rowFollow" then copy[ROW] = false end
+		r:Set(list, copy)
+	end
+	r:Set("mouseover", true)
+	ns.BumpSettings()
+	if not Steps.Cine(r, true) then return end
+	local ok, alpha = Settle(r, strip, 0)
+	if not r:Verdict(ok, ("CineMode fades the strip (%s)"):format(Steps.Show(alpha))) and not ok then
+		Steps.Cine(r, false)
+		return
+	end
+	MarkSpot(cast)
+	r:WaitFor("Put the mouse on the orange square and leave it there", { check = function()
+		return ns.Flag(cast:IsMouseOver())
+	end })
+	mark:Hide()
+	ok, alpha = Settle(r, strip, 1)
+	r:Verdict(ok, ("the mouse on the hidden cast button brings the strip up (%s)"):format(Steps.Show(alpha)))
+	r:Shot("the strip up on hover", { behind = strip })
+	Steps.Cine(r, false)
+end
+
+local function FightStep(r)
+	if not RowReady(r) then return end
+	local strip = Strip()
+	local _, before = ns.TestKit.Counts()
+	RowForce(r, "hide")
+	Settle(r, strip, 0)
+	if not Steps.Need(r, "fight") then RowForce(r, nil) return end
+	local most = Most(r, strip, 3)
+	r:Verdict(most < 0.02, ("its dimming as the fight starts doesn't bring it back (most %.2f)"):format(most))
+	RowForce(r, "show")
+	local ok, alpha = Settle(r, strip, 0.45)
+	r:Verdict(ok and InCombatLockdown(), ("shown in the fight at its own dimming, 0.45 (%s, still fighting %s)"):format(
+		Steps.Show(alpha), tostring(InCombatLockdown())))
+	RowForce(r, nil)
+	local _, after = ns.TestKit.Counts()
+	r:Verdict(after == before, ("nothing blocked (%d)"):format(after - before))
+end
+
+ns.TestKit.Define({
+	name = "euiraidbuffs", key = "euiRaidBuffsTest", title = "EllesmereUI's raid buff overview",
+	about = "its row hides the strip and its cast button, hover and fights too",
+	needs = "EllesmereUI on retail, a class with a raid buff, and an easy mob near",
+	addons = { "EllesmereUI", "EllesmereUIAuraBuffReminders" },
+	gamepad = false,
+	character = function()
+		if CASTERS[select(2, UnitClass("player"))] then return true end
+		return false, "a druid, warrior, priest, mage, evoker or shaman (it needs a raid buff to cast)"
+	end,
+	settings = { "mouseover" },
+	files = { "Support/EllesmereUI.lua", "Dev/EllesmereUISupportTest.lua" },
+	putBack = function(extra)
+		if mark then mark:Hide() end
+		if extra.rowOn ~= nil then ns.db.addonFrames.euiRaidBuffOverview = Was(extra.rowOn) end
+		if extra.force ~= nil and ns.db.frameForce then
+			ns.db.frameForce[ROW] = Was(extra.force)
+			if ns.db.frameForceAt then ns.db.frameForceAt[ROW] = nil end
+		end
+		ns.BumpSettings()
+		ns.BuildManagedList()
+		ns.RefreshFrameForce()
+		return "its row"
+	end,
+	steps = {
+		{ key = "hide", title = "hidden by its row, and back", handsOff = true, seconds = 30, run = HideStep },
+		{ key = "hover", title = "the mouse on its hidden cast button", run = HoverStep },
+		{ key = "fight", title = "hidden as a fight starts", run = FightStep },
 	},
 })

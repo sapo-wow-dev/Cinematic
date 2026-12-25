@@ -75,6 +75,11 @@ A suite that replaces the whole UI, with one addon per part. These are the parts
   - The combat anchor shows in fights only. The cursor anchor needs `display.cursorAttach`.
   - Raid buffs default to off in the open world (ABR Defaults.lua:128).
   - The talent and beacon anchors never exist on WoW Forever.
+- **Raid buff overview** (read in v10.2.3, 2026-12-24, not run): retail only, its file quits on WoW Forever (ABR EllesmereUIABR_RaidBuffOverview.lua:2). Off by default: `_G._EABR_AceDB.profile.raidOverview.enabled`; `showIn` is "group" ("always" shows it solo). Apply with `_G._EABR_RequestRefresh()`.
+  - `showUnavailable` also shows buffs nobody in the group can cast, so the strip is up on any class.
+  - It writes the strip's alpha on every update: 1, or 0.45 in a fight (:453). `hideInCombat` hides it instead.
+  - The icon you can cast has a secure button of its own over it, `EllesmereUIRaidBuffOverviewCast`, in an unnamed holder a state driver hides in fights (:263-327). Only a druid, warrior, priest, mage, evoker or shaman gets one.
+  - `/cine debug euiraidbuffs` tests its row, never run in game: EllesmereUI isn't on retail here (ledger Tools/tests/euiraidbuffs.md).
 - **Damage meters:** window 1 is on and always shown (DM EllesmereUIDamageMeters.lua:73, 170).
   - The spell history bar and strip are off: `dm.spellHistory.barEnabled` / `iconEnabled` (DM SpellHistory.lua:32-33). Apply with `_ModuleNS.EllesmereUIDamageMeters.ApplySpellHistory()`. The strip stays empty until something is cast.
   - The combat timer is off (`dm.standaloneTimer`, :135). It shows in fights only. Apply with `_G._EDM_Apply()`.

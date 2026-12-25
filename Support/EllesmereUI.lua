@@ -102,6 +102,16 @@ end
 
 for _, known in ipairs({
 	{
+		-- (Retail only, new in its v10.2.3. The icon you can cast has a secure
+		-- button of its own over it, not a child of the strip: on the same row,
+		-- so it takes no clicks while the strip is faded, and hovering it brings
+		-- the strip up.)
+		key = "euiRaidBuffOverview", addon = "EllesmereUIAuraBuffReminders",
+		label = "EllesmereUI Raid Buff Overview", short = "EllesmereUI raid buffs",
+		about = L["its overview of your group's raid buffs"],
+		names = { "EllesmereUIRaidBuffOverview", "EllesmereUIRaidBuffOverviewCast" },
+	},
+	{
 		key = "euiCooldowns", addon = "EllesmereUICooldownManager", bar = true,
 		label = "EllesmereUI Cooldown Manager", short = "EllesmereUI cooldowns",
 		about = L["its cooldown bars"],
