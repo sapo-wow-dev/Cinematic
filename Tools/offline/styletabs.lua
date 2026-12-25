@@ -44,7 +44,7 @@ local HOME = {
 	["Name Style"] = "Nameplate Names", ["Bubble Style"] = "HUD:chat", ["Tooltip Style"] = "Mouseover groups",
 	["Minimap Style"] = "HUD:minimap", ["Visions Style"] = noStyle and "Visions General" or "Style General",
 	["Vitals Style"] = "Vitals Vision", ["Range Hint Style"] = "Range Vision", ["Quest Talk Style"] = "Quest Vision",
-	["Quest Item Style"] = "Quest Vision", ["Roll Style"] = "Roll Vision", ["Emote Vision Style"] = "Emote Vision",
+	["Quest Item Style"] = "Quest Vision", ["Roll Style"] = "Roll Vision",
 }
 -- Icons with several looks: their row of looks, in order (Layout: Forever only).
 local ROWS = {
@@ -229,7 +229,7 @@ if not noStyle then
 		if not SKIP[page] then Check(opens[page] ~= nil, "Style > Pages: a card for " .. page) end
 	end
 	-- (Its look on the feature's own page: Card Vision's; the Letterbox's and Weather's since 2026-12-26.)
-	local OWN = { ["Card Vision"] = true, ["Damage Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true }
+	local OWN = { ["Card Vision"] = true, ["Damage Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true, ["Emote Vision"] = true }
 	for open, card in pairs(opens) do
 		Check(ns.STYLE_PAGES[open] == true or OWN[open] == true,"Style > Pages: " .. open .. "'s card opens a look")
 		card:GetScript("OnClick")(card, "LeftButton")

@@ -84,7 +84,7 @@ end
 
 -- Emote Vision's plate cards whose Show row is on at a place (none: nil).
 local function EmoteCardsAt(place)
-	if not (ns.EmotePlateMoments and ns.Setting("emoteVision") and ns.PageOn and ns.PageOn("emoteVisionPlates")) then
+	if not (ns.EmotePlateMoments and ns.Setting("emoteVision")) then
 		return nil
 	end
 	local names = {}

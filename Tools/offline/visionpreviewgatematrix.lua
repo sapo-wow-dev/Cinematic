@@ -8,9 +8,6 @@
 --    outcome: the preview shown or hidden. The rule: with the page's off card up
 --    the preview hides (held at the page's top it sat over the card, run qb077:
 --    Damage Vision had the gate, the rest didn't).
--- 2. emote-band-watch: Emote Vision's Camp Benefits band (listed only where the game
---    has Camp Benefits) appearing after the page was made: is it watched for the
---    preview's Camp Benefits card? The rule: every band shown lights its own card.
 
 local client = arg and arg[1] or "forever"
 local timers = {}
@@ -45,12 +42,10 @@ RunTimers()
 if ns.MakeLazyPages then ns.MakeLazyPages("visionpreviewgate test") end
 RunTimers()
 local db = ns.db
-local camp = false
-ns.HasCampBenefits = function() return camp end
 db.visionsAll, db.loadVisions = true, true
-local PAGES = { emote = "Emote Vision", quest = "Quest Vision",
+local PAGES = { quest = "Quest Vision",
 	roll = "Roll Vision", duel = "Duel Vision" }
-local IDS = { "emote", "quest", "roll", "duel" } -- (Vitals' and Damage's pictures are on their pages: vitalspage.lua, damagepage.lua)
+local IDS = { "quest", "roll", "duel" } -- (Vitals' and Damage's pictures are on their pages: vitalspage.lua, damagepage.lua; Emote's: emotepage.lua)
 -- (Each page made once, its switch on, so its preview registers.)
 for _, id in ipairs(IDS) do
 	local key = ns.PageSwitchKey(PAGES[id])
@@ -81,33 +76,5 @@ Matrix.Run({
 	pins = {
 		{ "page=on", "shown" },
 		{ "page=off", "hidden" },
-	},
-})
-
-Matrix.Run({
-	name = "emote-band-watch",
-	fixed = { client = client },
-	dims = { { "camp", { "no", "yes" } } },
-	cell = function(c)
-		local entry = ns.visionPreviews and ns.visionPreviews.emote
-		if not entry then return "not made" end
-		camp = c.camp == "yes"
-		ns.OpenOptions("Damage Vision")
-		RunTimers()
-		ns.OpenOptions("Emote Vision")
-		RunTimers()
-		-- (The page's Refresh, as it runs when it shows and on a setting change: the
-		-- moments' list is laid out again, Camp Benefits' band with it.)
-		if ns.RefreshOptions then ns.RefreshOptions() end
-		RunTimers()
-		local row = entry.preview:WatchedRow("CampBenefits")
-		local listed = row and row:IsShown()
-		camp = false
-		return row and (listed and "watched, shown" or "watched, hidden") or "not watched"
-	end,
-	pins = {
-		-- (No Camp Benefits here: its band isn't listed.)
-		{ "camp=no", "not watched" },
-		{ "camp=yes", "watched, shown" },
 	},
 })

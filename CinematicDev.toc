@@ -313,6 +313,7 @@ Style\Studio\Frames\Visions.lua
 Style\Studio\Frames\VisionsWorld.lua
 Style\Studio\Frames\Atmosphere.lua
 Visions\EmoteVision.lua
+Visions\EmotePage.lua
 Dev\WindGuideStyles.lua
 Dev\WindGuide.lua
 Visions\FrameHider.lua
@@ -536,6 +537,7 @@ Dev\MinimapStylePageTest.lua
 Dev\ActionBarStylePageTest.lua
 Dev\CombatTextStylePageTest.lua
 Dev\VisualsPagesTest.lua
+Dev\EmotePageTest.lua
 Dev\ShotRateTest.lua
 Dev\MenuBackingTest.lua
 Dev\NameReshowTest.lua

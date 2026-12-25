@@ -1,32 +1,18 @@
 -- /cine debug emotespot: a dragged Emote Vision card stays where it's dropped
 -- with its Look tab and Enable Style off (a player, 2026-11-28: "it keeps
 -- snapping back"; the spot was the Look tab's and reset with either off).
--- Its spot is now on the Works Everywhere tab. Hands off, three steps:
+-- Its spot is on the Emote Vision page. Hands off, three steps:
 --   1 drag     Look and Enable Style off, the card held up with Move, moved
 --              200 right and 100 up and let go (its own OnDragStop): saved as
 --              yours, and the card still there after it's placed again
 --              (PASS/FAIL), with a shot
 --   2 look on  Look and Enable Style on again: the same spot (PASS/FAIL)
---   3 page     the Works Everywhere tab: its Position row (X, Y, Move, Reset)
---              shown with nothing over it, and not on the Look tab (PASS/FAIL),
---              a shot of each
+--   3 page     the page's Position row (Move, Reset) shown with nothing over
+--              it, Show in with it (PASS/FAIL), a shot
 -- Settings put back at the end. Into CinematicDB.emoteSpotTestLog. Dev copy only.
 local _, ns = ...
 
 local DX, DY = 200, 100
-
--- A visible button on the settings window with this text.
-local function FindButton(root, text)
-	if not root then return nil end
-	if root.GetObjectType and root:GetObjectType() == "Button" and root:IsVisible() and root.GetText
-		and root:GetText() == text then
-		return root
-	end
-	for _, child in ipairs({ root:GetChildren() }) do
-		local found = FindButton(child, text)
-		if found then return found end
-	end
-end
 
 -- The card's bottom middle from UIParent's bottom middle, in UIParent units.
 local function Spot(card)
@@ -79,7 +65,7 @@ ns.TestKit.Define({
 	name = "emotespot",
 	key = "emoteSpotTest",
 	title = "Emote Vision card keeps its dragged spot",
-	about = "a dragged Emote card stays put with Look and Enable Style off; Position row on Works Everywhere",
+	about = "a dragged Emote card stays put with Look and Enable Style off; the page's Position row",
 	-- (Every Emote Vision card was gated behind the one Show in row, 2026-12-16: its steps below.)
 	gamepad = false,
 	settings = { "emoteVision", "emoteStyle", "styleGeneral", "emoteVisionSpot", "emoteVisionX", "emoteVisionY",
@@ -145,27 +131,25 @@ ns.TestKit.Define({
 				tostring(dropped and dropped[1]), tostring(dropped and dropped[2])))
 			Close()
 		end },
-		{ key = "page", title = "the Position row on Works Everywhere", handsOff = true, run = function(r)
+		{ key = "page", title = "the Position and Show in rows on the page", handsOff = true, run = function(r)
 			local panel = _G.SettingsPanel or UIParent
 			local ok, err = pcall(ns.OpenOptions, "Emote Vision")
 			r:Sleep(1.5)
-			r:Verdict(ok, "Works Everywhere opened " .. tostring(err or ""))
-			local move, reset = FindButton(panel, "Move"), FindButton(panel, "Reset")
-			r:Verdict(move ~= nil and reset ~= nil, ("Move %s, Reset %s shown"):format(tostring(move ~= nil),
-				tostring(reset ~= nil)))
-			if move then
-				ScrollTo(move)
-				r:Sleep(0.5)
-			end
-			for name, control in pairs({ Move = move, Reset = reset }) do
+			r:Verdict(ok, "Emote Vision opened " .. tostring(err or ""))
+			local P = ns.cardPages and ns.cardPages["Emote Vision"]
+			if not (P and P.move) then return r:Fail("no Position row") end
+			-- (Reset's there once the card was moved: step 1 moved it.)
+			r:Verdict(P.move:IsVisible() and P.resetSpot:IsVisible() == (ns.db.emoteVisionSpot == "own"),
+				("Move %s, Reset %s, the spot %s"):format(tostring(P.move:IsVisible()), tostring(P.resetSpot:IsVisible()),
+				tostring(ns.db.emoteVisionSpot)))
+			ScrollTo(P.move)
+			r:Sleep(0.5)
+			for name, control in pairs({ Move = P.move, Reset = P.resetSpot:IsVisible() and P.resetSpot or nil }) do
 				local hits = r:Overlaps(control, panel)
 				r:Verdict(#hits == 0, name .. " covers: " .. (#hits == 0 and "nothing" or table.concat(hits, ", ")))
 			end
-			if move then r:Shot("Works Everywhere: Position row", { behind = panel }) end
-			ok = pcall(ns.OpenOptions, "Emote Vision Style")
-			r:Sleep(1.5)
-			r:Verdict(ok and FindButton(panel, "Move") == nil, "Look tab has no Move button now")
-			r:Shot("Look tab", { behind = panel })
+			r:Verdict(FindText(panel, "Show in") ~= nil, "the Show in row is with it")
+			r:Shot("Emote Vision: Position and Show in", { behind = panel })
 			Close()
 		end },
 		-- (The one Show in row over every moment, 2026-12-16: its rule "" and
@@ -216,48 +200,6 @@ ns.TestKit.Define({
 			r:Log(("  rule not bg here (instance type %s): master row %s"):format(tostring(kind), tostring(on)))
 			r:Verdict(on == (not inPvp),
 				("not bg: the master row says %s here (%s)"):format(on and "yes" or "no", inPvp and "a battleground or arena" or "not one"))
-		end },
-		{ key = "masterpage", title = "the master row on the page", handsOff = true, run = function(r)
-			local panel = _G.SettingsPanel or UIParent
-			local ok = pcall(ns.OpenOptions, "Emote Vision")
-			r:Sleep(1.5)
-			r:Verdict(ok, "Emote Vision opened")
-			local header = FindText(panel, "Show in")
-			-- (The page's title says Emote Vision too: the one under the header.)
-			local row
-			local function Under(root)
-				for _, region in ipairs({ root:GetRegions() }) do
-					if region.GetText and region:IsVisible() and region:GetText() == "Emote Vision" and header
-						and region:GetTop() and region:GetTop() < header:GetTop() then
-						row = row or region
-					end
-				end
-				for _, child in ipairs({ root:GetChildren() }) do Under(child) end
-			end
-			if header then Under(panel) end
-			r:Verdict(header ~= nil, "a Show in header is on the page")
-			r:Verdict(row ~= nil, "the Emote Vision row is under it")
-			-- (Under its header, over the Moments header: the column headings sit between
-			-- the header and the row, so no fixed distance. q8875 run 1 failed an 80 px guess.)
-			-- (The breadcrumb at the top says Moments too, q2bb8: the one under the row.)
-			local moments
-			local function Below(root)
-				for _, region in ipairs({ root:GetRegions() }) do
-					if region.GetText and region:IsVisible() and region:GetText() == "Moments" and row
-						and region:GetTop() and region:GetTop() < row:GetTop() then
-						moments = moments or region
-					end
-				end
-				for _, child in ipairs({ root:GetChildren() }) do Below(child) end
-			end
-			if row then Below(panel) end
-			if header and row then
-				r:Verdict(row:GetTop() < header:GetTop() and moments ~= nil,
-					("the row sits under its header (%d px) and over the Moments header (%s)"):format(
-					math.floor(header:GetTop() - row:GetTop()), moments and "found below it" or "none below it"))
-			end
-			r:Shot("Emote Vision page: Show in row", { behind = panel })
-			Close()
 		end },
 	},
 })

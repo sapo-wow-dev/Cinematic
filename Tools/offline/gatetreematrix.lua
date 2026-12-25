@@ -17,7 +17,6 @@ local MASTERS = {
 	breathBar = "handleFrames",
 	cameraScenes = "cameraAuto", cameraTriggers = "cameraAuto", cameraScriptsPage = "cameraAuto",
 	cameraShots = "cameraAuto",
-	emoteVisionPlates = "emoteVision",
 	["tabOn:Vitals:general"] = "lowHealth", ["tabOn:Vitals:blizzard"] = "lowHealth",
 	["tabOn:Vitals:cinematic"] = "lowHealth", ["tabOn:Vitals:swirl"] = "lowHealth",
 	["tabOn:Vitals:effect"] = "lowHealth", ["tabOn:Vitals:mana"] = "tabOn:VitalsVision:mana",

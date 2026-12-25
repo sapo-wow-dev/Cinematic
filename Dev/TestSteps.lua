@@ -423,7 +423,12 @@ function Steps.Collisions(root, opts)
 	local items = {}
 	local function Rect(obj)
 		local l, r, t, b = Plain(obj:GetLeft()), Plain(obj:GetRight()), Plain(obj:GetTop()), Plain(obj:GetBottom())
-		if l and r and t and b and r > l and t > b then return l, r, t, b end
+		if not (l and r and t and b and r > l and t > b) then return end
+		-- (Each in its own scale: brought to root's, or what's on a frame scaled down reads as far outside.)
+		local from = obj.GetEffectiveScale and obj or obj:GetParent()
+		local own, to = Plain(from:GetEffectiveScale()), Plain(root:GetEffectiveScale())
+		local k = own and to and to > 0 and own / to or 1
+		return l * k, r * k, t * k, b * k
 	end
 	local function Walk(frame, depth)
 		if depth > 12 or not frame:IsShown() then return end

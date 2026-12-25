@@ -5443,11 +5443,7 @@ do
 			-- (Moments: was RP, the role-play ones, 2026-11-17; renamed 2026-12-08, the user: Card Vision is not role-play)
 			{ "Teleport Vision", "Interface\\Icons\\Spell_Arcane_TeleportStormWind",
 				section = "Moments" }, -- (TeleportVision.lua; its tooltip: ns.TILE_TOOLTIPS)
-			{ "Emote Vision", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", section = "Moments" }, -- (EmoteVision.lua)
-			{ "Emote Vision Settings", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", tabOf = "Emote Vision" },
-			-- (Its cards that need the other player's plate: EmoteVision.lua's moments with plates = true)
-			{ "Emote Vision Nameplates", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", tabOf = "Emote Vision",
-				label = "Requires CineMode or Visible Nameplates" },
+			{ "Emote Vision", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", section = "Moments" }, -- (EmotePage.lua)
 			-- (CardsPage.lua's: Battle Vision's and Story Vision's moments, one page)
 			{ "Card Vision", "Interface\\Icons\\INV_Misc_Book_09", section = "Moments" },
 			{ "Craft Vision", "Interface\\Icons\\Trade_Alchemy", section = "Moments" }, -- (CraftVision.lua; Moments since 2026-12-23, the user; players' too since 2026-12-24)
@@ -5460,7 +5456,6 @@ do
 			{ "Quest Talk Style", "Interface\\Icons\\INV_Scroll_02", label = "Dialogue", tabOf = "Quest Vision" },
 			{ "Quest Item Style", "Interface\\Icons\\INV_Misc_Key_03", label = "Quest Item Button", tabOf = "Quest Vision" },
 			{ "Roll Style", "Interface\\Icons\\INV_Misc_Dice_02", label = "Roll", tabOf = "Roll Vision" },
-			{ "Emote Vision Style", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", label = "Emote", tabOf = "Emote Vision" },
 		} },
 		-- (Wheels: a band of its own here since 2026-12-05, the user, "do the ...
 		-- wheels band": its own hub under this one till then, a second line in
@@ -8032,9 +8027,6 @@ function PageMakers.CreateRevealPanel()
 		["Duel Vision"] = { "outsideCineDuel" }, ["Emote Vision"] = { "outsideCineEmote" },
 		["Card Vision"] = { "outsideCineCards" },
 		["Death Vision"] = { "outsideCineDeath" }, -- (Audit 2026-11-25: the user, as every other Vision)
-		-- (No Always: its cards need a plate, which only CineMode keeps for
-		-- them; outside it they come only while your own plates show.)
-		["Emote Vision Nameplates"] = { cineOnly = true },
 	}
 	-- (Held to CineMode while Cameras is: their Always does nothing then.)
 	local CAMERA_HELD ={ ["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
@@ -26484,6 +26476,8 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	["Card Settings"] = "Card Vision", ["Card Style"] = "Card Vision", ["Card Sounds"] = "Card Vision",
 	["Player Cast Style"] = "Unit Cast Style", -- (your cast bar: on the Cast Bars tab since 2026-12-26, ns.UnitOldPage)
 	["Damage Vision Look"] = "Damage Vision", -- (one page since 2026-12-26, Visions/DamagePage.lua)
+	["Emote Vision Settings"] = "Emote Vision", ["Emote Vision Nameplates"] = "Emote Vision",
+	["Emote Vision Style"] = "Emote Vision", -- (one page since 2026-12-25, Visions/EmotePage.lua)
 	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather", -- (one page each since 2026-12-26, VisualsPages.lua)
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
@@ -28532,7 +28526,7 @@ ns.lowHealthKit = { CreateScrollPage = CreateScrollPage, Label = Label, PageShow
 	PageSwitch = PageSwitch, AddControl = function(control) controls[#controls + 1] = control end,
 	Header = Header, CreateKeybindButton = CreateKeybindButton, RefreshKeybinds = RefreshKeybinds,
 	StopListening = StopListening, FitContentHeight = FitContentHeight, SectionState = SectionState,
-	Choice = Choice, OpenColorPicker = OpenColorPicker, BoxLine = BoxLine, RecordKey = RecordKey, ListBox = ListBox,
+	Choice = Choice, OpenColorPicker = OpenColorPicker, BoxLine = BoxLine, RecordKey = RecordKey, ListBox = ListBox, RecordRow = RecordRow,
 	-- (fn after the page's Reset page has put its settings back)
 	OnReset = function(content, fn) resetHooks[content] = fn end }
 
@@ -28685,15 +28679,9 @@ ns.OnLanguage(function()
 		ns.CreateTeleportVisionPanel(ns.lowHealthKit)
 		Lap("CreateTeleportVisionPanel")
 	end
-	if ns.CreateEmoteVisionPanel then -- (EmoteVision.lua)
+	if ns.CreateEmoteVisionPanel then -- (EmotePage.lua)
 		ns.CreateEmoteVisionPanel(ns.lowHealthKit)
 		Lap("CreateEmoteVisionPanel")
-		ns.CreateEmoteVisionSettingsPanel(ns.lowHealthKit)
-		Lap("CreateEmoteVisionSettingsPanel")
-		ns.CreateEmoteVisionPlatesPanel(ns.lowHealthKit)
-		Lap("CreateEmoteVisionPlatesPanel")
-		ns.CreateEmoteVisionStylePanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
-		Lap("CreateEmoteVisionStylePanel")
 	end
 	PageMakers.CreateBuffsPanel()
 	Lap("CreateBuffsPanel")

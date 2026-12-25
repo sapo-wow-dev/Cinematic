@@ -211,7 +211,8 @@ local function Want(hub, keep)
 	return list
 end
 -- (Looks on their feature's own page: its card on Style > Pages opens that.)
-local OWN_LOOKS = { ["Card Vision"] = true, ["Damage Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true }
+local OWN_LOOKS = { ["Card Vision"] = true, ["Damage Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true,
+	["Emote Vision"] = true }
 local function DotsAsSwitches(label, hub, holder)
 	local states = {}
 	for _, page in ipairs(ns.HubCardPages(hub) or {}) do states[page.name] = page end
@@ -797,7 +798,7 @@ do
 	local parts = { ["Unit Style"] = true, ["Raid Style"] = true, ["Action Style"] = true, ["Personal Style"] = true,
 		["Tooltip Style"] = true, ["Nameplate Style"] = true, ["Name Style"] = true, ["Cast Bar Style"] = true,
 		["Bubble Style"] = true, ["Visions Style"] = true, ["Damage Vision"] = true, ["Quest Talk Style"] = true,
-		["Quest Item Style"] = true, ["Roll Style"] = true, ["Card Vision"] = true, ["Emote Vision Style"] = true,
+		["Quest Item Style"] = true, ["Roll Style"] = true, ["Card Vision"] = true, ["Emote Vision"] = true,
 		["Range Hint Style"] = true }
 	local wrong, ticked = {}, {}
 	for _, card in ipairs(styleCards and styleCards.cards or {}) do
@@ -813,7 +814,7 @@ do
 	-- 2026-12-06: its arrow on a card here, none lost to a page that's no icon.)
 	local shared = { "Unit Style", "Raid Style", "Personal Style", "Tooltip Style", "Cast Bar Style", "Bubble Style",
 		"Visions Style", "Damage Vision", "Quest Talk Style", "Quest Item Style", "Roll Style", "Card Vision",
-		"Emote Vision Style" }
+		"Emote Vision" }
 	local arrowed, lost = {}, {}
 	for _, card in ipairs(styleCards and styleCards.cards or {}) do
 		if card.useGeneral then arrowed[card.entry.open] = true end

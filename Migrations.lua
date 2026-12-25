@@ -9882,6 +9882,55 @@ STEPS[#STEPS + 1] = function()
 	ns.db.raidLooksV1 = true
 end
 
+-- Emote Vision is one page since 2026-12-25 (Visions/EmotePage.lua): its Nameplates, Settings and Look tabs' switches
+-- are gone. One that was off keeps what it did: the cards needing a nameplate off, the settings and the look as they
+-- start written over the ones it held back (the look's own font, outline and border: not General's, as with the tab
+-- off). Live settings, saved profiles, reset points, backups, older shared codes. (Plain values, no Visions code read:
+-- right with Visions left out too.) Cost: once ever, a few reads a profile. Tools/offline/emotepagekeep.lua.
+local EMOTE_TAB_OFF = {
+	{ "emoteVisionPlates", { emoteVisionBuffs = false, emoteVisionGuild = false, emoteVisionAlly = false,
+		emoteVisionAchievement = false } },
+	{ "emoteSettings", { emoteVisionStill = false, emoteVisionRepeats = true, emoteVisionRepeatMins = 1,
+		emoteVisionGroupBuffs = false, emoteVisionHold = 10, emoteVisionPadGrab = "PADRSTICK" } },
+	{ "emoteStyle", { emoteVisionLook = "quest", emoteVisionPortrait = true, emoteVisionScale = 1, emoteFont = "game",
+		emoteTextSize = 1, emoteOutline = 0, emoteShadow = "game", emoteBorder = "thin" } },
+}
+function ns.EmotePageForImport(store)
+	if type(store) ~= "table" then return end
+	for _, tab in ipairs(EMOTE_TAB_OFF) do
+		if store[tab[1]] == false then
+			for key, value in pairs(tab[2]) do store[key] = value end
+			-- (Who had Cinematic before the Quest window look saw the old one with the tab off.)
+			if tab[1] == "emoteStyle" and ns.db and ns.db.emoteLookOldDefault then store.emoteVisionLook = "classic" end
+		end
+	end
+	store.emoteVisionPlates, store.emoteSettings = nil, nil
+	if store.emoteStyle == false then store.emoteStyle = true end -- (still there: what Enable Style turns off)
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.emotePageV1 then return end
+	if not ns.newInstall then
+		local Convert = ns.EmotePageForImport
+		Convert(db)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for _, copy in pairs(type(list) == "table" and list or {}) do
+				Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+			end
+		end
+		local function Backups(list)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then Convert(backup.settings) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.emotePageV1 = true
+end
+
 -- Combat Text has no "Your damage" of its own since 2026-12-25 (Style/CombatTextMenu.lua): what was set on it goes to
 -- Swings and Spells and abilities, each where it had none of its own, so every number looks as it did. (Its color never
 -- showed: both have their own from the start. Your pet's hits take theirs from one of the two.) Live settings, saved

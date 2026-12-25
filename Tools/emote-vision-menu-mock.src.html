@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Emote Vision menu (mock)</title>
+<style>
+/*FONT*/
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 Marcellus,Georgia,serif;padding:14px}
+button,input,select{font:inherit}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree div{height:22px;line-height:22px;color:#ffd100;white-space:nowrap}
+.tree .w{color:#fff}.l0{padding-left:14px}.l1{padding-left:26px}.l2{padding-left:38px}.l3{padding-left:52px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000);color:#fff}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;padding-left:8px;display:flex;flex-direction:column}
+.crumb{display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 12px 0;flex:none}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}
+.q{width:16px;height:16px;border-radius:50%;background:#444;color:#ddd;font-size:11px;display:grid;place-items:center}
+.sp{flex:1}
+.sw{width:36px;height:18px;border-radius:9px;background:#333336;border:1px solid #55555a;position:relative;flex:none;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.pic{width:560px;height:220px;border-radius:14px;overflow:hidden;position:relative;background:radial-gradient(ellipse 46% 60% at center,#2f3d46 0,#161a1d 100%);border:1px solid #ffffff12;flex:none}
+.pic canvas{position:absolute}
+.hit{position:absolute;background:none;border:1px solid #0000;border-radius:5px;cursor:pointer;padding:0;touch-action:none}
+.hit:hover{border-color:#ffd100;box-shadow:0 0 8px #ffd10066}.hit.to{border-color:#fff;box-shadow:0 0 10px #fff9}.hit.drag{background:#0008;cursor:grabbing}
+.eye{position:absolute;right:12px;top:10px;width:30px;height:26px;border:0;background:none;cursor:pointer;padding:0}
+.scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 0 16px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.head{width:560px;height:40px;display:flex;align-items:center;gap:10px;flex:none;margin-top:6px;padding-right:16px}
+.head button.back{background:none;border:0;color:#ffd100;cursor:pointer;padding:6px 8px 6px 4px}.head .n{font-size:16px;color:#ffd100}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.card+.card{margin-top:12px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px;position:relative;gap:12px}
+.row+.row:before,.sub+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.row .n{white-space:nowrap}.row .v{flex:1;text-align:right;color:#808084;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffd10012}.dim .n{color:#77777c}
+.ch{color:#ffd100;width:12px;text-align:center;flex:none}
+.sub{margin:0 0 4px 0;padding:0 0 4px 22px;background:#0000002e;border-radius:0 0 8px 8px}
+.ceye{background:none;border:0;padding:0;height:18px;opacity:0;cursor:pointer}.row:hover .ceye,.ceye:focus-visible{opacity:1}
+.sl{width:236px;height:18px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:7px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:2px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.long .n{width:170px}.val{color:#ffd100;font-size:12px}
+.off{opacity:.4;pointer-events:none}
+.rule,.find,select{background:#101011;border:1px solid #4a4230;border-radius:7px;color:#8fc8ff;padding:5px 10px;width:236px}
+.find,select{color:#fff}
+.btn{background:#24211a;border:1px solid #6a5a2a;border-radius:7px;color:#ffd100;padding:4px 16px;cursor:pointer}
+.link{background:none;border:0;color:#808084;font-size:11px;cursor:pointer}.link:hover{color:#ffd100}
+.more{color:#ffd100;background:none;border:0;padding:10px 4px 6px;cursor:pointer;display:block}
+.seg{display:flex;border:1px solid #4a4230;border-radius:7px;overflow:hidden;background:#101011}
+.seg button{background:none;border:0;color:#9a978e;padding:5px 12px;cursor:pointer}.seg button.on{background:#ffd10022;color:#ffd100}
+.tools{display:flex;align-items:center;gap:10px;padding:8px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px 8px 8px}
+.em{height:28px;border-radius:7px;border:1px solid #0000;background:#ffffff08;color:#fff;cursor:pointer;display:flex;align-items:center;padding:0 8px;text-align:left;min-width:0}
+.em span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.em:hover{background:#ffffff14}.em.on{border-color:#ffd100;color:#ffd100;background:#ffd10014}.em.full{opacity:.4}
+.em .ceye{height:14px}.em:hover .ceye{opacity:1}.em .ceye svg{width:17px;height:14px}
+.cap{color:#9e997f;font-size:11px;grid-column:1/-1;padding:6px 2px 1px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:560px}
+.tile{background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;color:#ccc;cursor:pointer;padding:8px 4px 7px;display:grid;justify-items:center;gap:5px}
+.tile:hover{background:#242428}.tile.on{border-color:#ffd100;color:#ffd100;background:#ffd1000d}
+.tile div{height:100px;display:grid;place-items:center}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+:focus-visible{outline:2px solid #ffd100}
+</style></head><body>
+<div class="bar"><button data-view="home">The page</button><button data-view="open">Moments open</button><button data-view="pick">A moment</button><button data-view="fire">Campfire</button><button data-view="look">Look</button></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="l0">Cinematic</div><div class="l1 w">Interface</div><div class="l1 w">Camera</div><div class="l1 w">Atmosphere</div><div class="l1">Visions</div><div class="l2 w">Combat</div><div class="l2 w">World</div><div class="l2">Moments</div><div class="l3 w">Teleport Vision</div><div class="l3 sel">Emote Vision</div><div class="l3 w">Card Vision</div><div class="l3 w">Craft Vision</div><div class="l2 w">Wind Guide</div><div class="l1 w">Help &amp; Community</div></div>
+<div class="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> Moments <i>&gt;</i> <b>Emote Vision</b><span class="q">?</span><button class="sw" data-k="page" aria-label="Enable Page"></button></div>
+<div class="pic" id="pic"></div><div id="head"></div><div class="scroll" id="body"></div></div><div class="close">Close</div></div>
+<script>
+const DATA=/*DATA*/null;
+/*PAINT*/
+const EYE='<svg viewBox="0 0 26 22" width="22" height="18"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle cx="13" cy="11" r="4" fill="#ffd100"/></svg>';
+/* id, name on the page, short name, who, face, line, emotes, heading (the banner looks'), Show in, needs a nameplate */
+const G=[["Help from others",[
+ ["Buff","Someone buffs you","Buffs","Aelwyn","Buff","gave you Power Word: Fortitude","THANK BOW SALUTE","A KINDNESS","world",1],
+ ["Res","You're brought back to life","Resurrections","Thornbrook","DRUID","brought you back to life","THANK KNEEL CHEER","SAVED"],
+ ["Summon","You're summoned","Summons","Velmora","WARLOCK","summoned you","THANK WAVE","SUMMONED"],
+ ["Trade","A trade goes through","Trades","Brakka","WARRIOR","traded with you","THANK BOW","A FAIR TRADE"]]],
+["Meeting people",[
+ ["Emote","Someone emotes at you","Emotes","Pip","MAGE","waves at you.","SAME WAVE SMILE","A GREETING"],
+ ["Eyes","Eyes meet","Eyes meet","Velmora","WARLOCK","is looking back at you","WAVE WINK SMILE","EYES MEET"],
+ ["Stalked","An enemy stalks you","Stalkers","Kargash","ROGUE","is stalking you","THREATEN RUDE LAUGH","STALKED","not combat and not bg",1],
+ ["Guild","You run into a guild member","Guild","Brakka","WARRIOR","is in your guild","WAVE HELLO HUG","WELL MET","not city",1],
+ ["Ally","You run into a recent ally","Recent allies","Thornbrook","DRUID","grouped with you before","WAVE HELLO SALUTE","WELL MET","not city",1],
+ ["Achievement","Someone earns an achievement","Achievements","Aelwyn","PRIEST","earned Explore Elwynn Forest","CONGRATULATE CHEER APPLAUD","WELL DONE","not city",1],
+ ["Duel","A duel ends","Duels","Kargash","ROGUE","lost a duel to you","BOW SALUTE CONGRATULATE","THE DUEL"]]],
+["Your group",[
+ ["Join","Someone joins your group","Joining","Thornbrook","DRUID","joined your group","WELCOME WAVE HELLO","WELCOME"],
+ ["Leave","Someone leaves your group","Leaving","Velmora","WARLOCK","left your group","BYE WAVE THANK","FAREWELL"],
+ ["Joined","You join a group","You join","Your group","Joined","you joined a group","HELLO WAVE","WELL MET"],
+ ["Level","Someone in your group levels up","Level ups","Brakka","WARRIOR","reached level 42","CONGRATULATE CHEER APPLAUD","LEVEL UP"],
+ ["Boss","Your group kills a boss","Bosses","Edwin VanCleef","Boss","defeated with your group","CHEER ROAR VICTORY","VICTORY"],
+ ["Dungeon","You clear a dungeon","Dungeons","The Deadmines","Dungeon","cleared with your group","THANK BOW CHEER","VICTORY"]]],
+["Yourself",[
+ ["YouLevel","You level up","Level up","You","YouLevel","reached level 42","CHEER VICTORY FLEX","LEVEL UP"],
+ ["Campfire","You hover a campfire","Campfire","Campfire","Campfire","rest a while by the fire","SIT KNEEL LAYDOWN","A WARM FIRE"],
+ ["CampBenefits","You get Camp Benefits","Camp Benefits","Camp Benefits","Campfire","rested and ready","STAND","CAMP BENEFITS"]]]];
+const M={},NAME={SAME:"Same back",STAND:"Stand"},TAG={};
+DATA.emotes.forEach(([t,n,g])=>{NAME[t]=n;TAG[t]=g});
+G.forEach(([g,l])=>l.forEach(a=>{M[a[0]]={id:a[0],name:a[1],short:a[2],who:a[3],face:a[4],line:a[5],def:a[6],heading:a[7],rule:a[8]||"always",plate:!!a[9],group:g}}));
+const ORDER=Object.keys(M),$=i=>document.getElementById(i);
+let S,play=null,hover=null,drag=null;
+function view(v){S={page:true,on:{},em:{},rule:{},group:null,at:"Res",where:"home",more:false,lmore:false,look:"quest",find:"",kind:"All",
+  all:"not bg",hold:10,repeat:1,still:false,pad:"Right stick click",moving:false,moved:false,scale:100,face:true,font:"Same as Visions Style",text:100,outline:"None",shadow:true,mygroup:true,
+  fire:true,reach:10,grow:true,names:"campfire",timer:true};
+ ORDER.forEach(i=>{S.on[i]=true;S.em[i]=M[i].def.split(" ");S.rule[i]=M[i].rule});play=null;hover=null;
+ if(v==="open")S.group="Help from others";
+ if(v==="pick")Object.assign(S,{where:"moment",group:"Help from others"});
+ if(v==="fire")Object.assign(S,{where:"moment",at:"Campfire",group:"Yourself"});
+ if(v==="look")S.where="look";
+ document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===v));draw(true)}
+/* the card: what the addon laid out offline, with this moment's words on it */
+const SOME=["Bow","Wave","Cheer","Smile","Salute","Thank"],mg=document.createElement("canvas").getContext("2d");
+function cardOf(id,look,left){const m=M[id],em=S.em[id],n=em.length,all=DATA.cards[look].cases;
+ const own=look==="quest"&&S.face&&em.join(" ")===m.def&&all[id],c=own||all[(S.face?"n":"b")+Math.max(1,n)];
+ let k=0;const items=[],cap=t=>t[0].toUpperCase()+t.slice(1);
+ const btn=(b)=>{const f={k:"tex",file:"red",a:1,y:b.y,h:b.h};items.push({...f,x:b.x,w:12,coord:[0,.15,0,1]},{...f,x:b.x+12,w:b.w-24,coord:[.15,.85,0,1]},{...f,x:b.x+b.w-12,w:12,coord:[.85,1,0,1]})};
+ for(const it of c.items){const i={...it};
+  if(i.coord&&i.coord.length===4&&!i.tile){const q=[...i.coord];for(const a of [0,2]){const f=Math.floor(Math.min(q[a],q[a+1])+1e-4);q[a]-=f;q[a+1]-=f}i.coord=q} /* (a repeating picture, from its second copy on) */
+  if(i.file&&/QuestionMark/.test(i.file)){i.file="face:"+m.face;i.coord=null}
+  if(i.file&&/UICastingBar/.test(i.file)&&i.coord){const y=Math.round(i.coord[2]*256);
+   if(y===149){i.coord=[i.coord[0],i.coord[0]+(i.coord[1]-i.coord[0])*left,i.coord[2],i.coord[3]];cardOf.end=i.x+i.w*left;i.w*=left;if(i.w<1)continue}
+}
+  if(/pip$/.test(i.atlas||"")){const f=c.items.find(o=>/UICastingBar/.test(o.file||"")&&o.coord&&Math.round(o.coord[2]*256)===149);if(f)i.x=f.x+f.w*left-i.w/2}
+  if(i.k==="text"){
+   if(!own){if(/^thornbrook$/i.test(i.text))i.text=m.who;
+    else if(/^brought you back/i.test(i.text)){i.text=/^B/.test(i.text)?cap(m.line):m.line;if(i.w<240)i.h=Math.max(i.h,44)}
+    else if(i.text==="SAVED")i.text=m.heading}
+   const b=c.buttons[k];
+   if(b&&(SOME.includes(i.text)||own&&i.y>=b.y-1&&i.y<b.y+b.h)){ /* (a button's word) */
+    if(k<n){if(b.kind==="panel")btn(b);if(!own){const mid=i.x+i.w/2,t=NAME[em[k]]||em[k];mg.font=i.size+"px Marcellus";const w=mg.measureText(t).width;i.size*=Math.min(1,(b.w-12)/w);if(i.ax==="c")i.x=mid-i.w/2;i.text=t}k++}else{k++;continue}}}
+  items.push(i)}
+ if(c.close){const q=look==="quest",s=c.close,w=q?26.5:s.w*.8;items.push({k:"tex",file:"close",a:1,x:q?272.5:s.x+s.w*.1,y:q?-.5:s.y+s.h*.1,w,h:w*18/19})}
+ let x0=0,y0=0,x1=c.w,y1=c.h;for(const i of items){if(i.k==="line")continue;x0=Math.min(x0,i.x);y0=Math.min(y0,i.y);x1=Math.max(x1,i.x+i.w);y1=Math.max(y1,i.y+i.h)}
+ return {w:c.w,h:c.h,items,buttons:c.buttons.slice(0,n),box:[x0,y0,x1-x0,y1-y0]}}
+function paint(cv,c,scale,px=2){const b=c.box;cv.width=Math.ceil(b[2]*scale*px);cv.height=Math.ceil(b[3]*scale*px);cv.style.width=b[2]*scale+"px";cv.style.height=b[3]*scale+"px";
+ const g=cv.getContext("2d");/* (drawn at one card unit a pixel pair, moved so what sticks out is in) */
+ const pad=24,off={w:c.w+2*pad,h:c.h+2*pad},L=document.createElement("canvas"),k=scale*px;L.width=Math.ceil(off.w*k);L.height=Math.ceil(off.h*k);
+ const lg=L.getContext("2d");lg.scale(k,k);
+ paintItems(lg,c.items.map(i=>({...i,x:i.x+pad,y:i.y+pad,clip:i.clip&&[i.clip[0]+pad,i.clip[1]+pad,i.clip[2],i.clip[3]],maskRect:i.maskRect&&[i.maskRect[0]+pad,i.maskRect[1]+pad,i.maskRect[2],i.maskRect[3]]})),k,off);
+ g.drawImage(L,-(b[0]+pad)*k,-(b[1]+pad)*k)}
+const nextOn=id=>{const i=ORDER.indexOf(id);for(let s=1;s<=ORDER.length;s++){const j=ORDER[(i+s)%ORDER.length];if(S.on[j]&&S.em[j].length)return j}return id};
+function picture(){const id=play?play.id:hover||S.at,look=S.tryLook||S.look,t=play?(performance.now()-play.at)/1000:0,c=cardOf(id,look,play?Math.max(0,1-t/S.hold):1);
+ const fit=Math.min(1,204/c.box[3],520/c.box[2])*Math.min(1,S.scale/100),x=(560-c.box[2]*fit)/2,y=(220-c.box[3]*fit)/2;
+ let cv=$("cv");if(!cv){$("pic").innerHTML='<canvas id="cv"></canvas><div id="hits"></div><button class="eye" id="eye" title="Plays your cards here, one after another" aria-label="Play the cards">'+EYE+'</button>';cv=$("cv")}
+ paint(cv,c,fit);cv.style.left=x+"px";cv.style.top=y+"px";
+ const live=S.page&&S.on[id]&&S.em[id].length;cv.style.opacity=!live?.35:play?Math.min(1,t/.3)*Math.min(1,Math.max(0,(S.hold+.5-t)/.5)):1;
+ if(!drag&&picture.key!==[id,look,fit,S.em[id],S.scale,S.face].join()){picture.key=[id,look,fit,S.em[id],S.scale,S.face].join();
+  $("hits").innerHTML=c.buttons.map((b,i)=>`<button class="hit" data-h="${i}" data-id="${id}" title="Click to change it, drag to move it" aria-label="${NAME[S.em[id][i]]}" style="left:${x+(b.x-c.box[0])*fit}px;top:${y+(b.y-c.box[1])*fit}px;width:${b.w*fit}px;height:${b.h*fit}px"></button>`).join("")}
+}
+const sw=(on,a,l)=>`<button class="sw ${on?"on":""}" ${a} aria-label="${l}"></button>`;
+const line=(l,k,tip="")=>`<div class="row" title="${tip}"><span class="n">${l}</span><span class="sp"></span>${sw(S[k],`data-k="${k}"`,l)}</div>`;
+const slide=(l,k,a,b,st,f)=>{const p=(S[k]-a)/(b-a)*100;return `<div class="row long"><span class="n">${l}</span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${f(S[k])}</span></div>`};
+const list=(l,k,o)=>`<div class="row long"><span class="n">${l}</span><select data-l="${k}" aria-label="${l}">${o.map(v=>`<option ${S[k]===v?"selected":""}>${v}</option>`).join("")}</select></div>`;
+const rule=(l,v,a)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span><input class="rule" ${a} value="${v}" aria-label="${l}"></div>`;
+const pc=v=>v+"%";
+function home(){return `<div class="card">${G.map(([g,l])=>{const o=S.group===g,on=l.filter(a=>S.on[a[0]]).map(a=>a[2]);
+  return `<div class="row go ${o?"open":""}" data-g="${g}"><span class="n">${g}</span><span class="v">${o?"":on.join(", ")||"None"}</span><span class="ch">${o?"v":"&gt;"}</span></div>`+(o?`<div class="sub">${l.map(a=>{const m=M[a[0]];return `<div class="row go ${S.on[m.id]?"":"dim"}" data-m="${m.id}"><span class="n">${m.name}</span><span class="v"></span><button class="ceye" data-real title="Shows the real card on your screen" aria-label="Show the real card">${EYE}</button>${sw(S.on[m.id],`data-on="${m.id}"`,m.name)}<span class="ch">&gt;</span></div>`}).join("")}</div>`:"")}).join("")}</div>
+ <div class="card"><div class="row go" data-w="look"><span class="n">Look</span><span class="v">${DATA.cards[S.look].name}</span><span class="ch">&gt;</span></div>
+ <div class="row"><span class="n">Position</span><span class="sp"></span>${S.moved?'<button class="link" data-reset>Reset</button>':""}<button class="btn" data-move>${S.moving?"Done":"Move"}</button></div>${rule("Show in",S.all,'data-rule="all"')}</div>
+ <button class="more" data-more="more">${S.more?"-":"+"} More</button>${S.more?`<div class="card">${slide("Stays for","hold",3,20,1,v=>v+" sec")}${slide("Ignore repeats for","repeat",0,60,1,v=>v?v+" min":"Off")}${line("Only while you stand still","still")}${list("Gamepad answer button","pad",["Right stick click","Left stick click","D-pad down","D-pad up","D-pad left","D-pad right"])}</div>`:""}`}
+function extra(id){return id==="Buff"?line("From your group too","mygroup"):id==="CampBenefits"?line("Timer while you rest","timer"):id==="Campfire"?line("Fire button at the cursor","fire")+slide("Reach from the middle","reach",5,50,1,pc)+line("Reach widens as you hover","grow")+`<div class="row long"><span class="n">Campfire names</span><input class="find" value="${S.names}" aria-label="Campfire names"></div>`:""}
+function chips(){const id=S.at,em=S.em[id],full=em.length>=6,q=S.find.trim().toLowerCase().replace("/","");
+ const ok=t=>{const g=TAG[t]||"",k=S.kind;return (k==="All"||k==="Moves"&&/[bg]/.test(g)||k==="Sound"&&/s/.test(g)||k==="Chat only"&&!g)&&(!q||(NAME[t]+" "+t).toLowerCase().includes(q))};
+ const chip=t=>`<button class="em ${em.includes(t)?"on":full?"full":""}" data-e="${t}"><span>${NAME[t]||t}</span>${t==="SAME"?"":`<span class="ceye" style="flex:none" title="Your character does it, at no one">${EYE}</span>`}</button>`;
+ const every=DATA.emotes.map(e=>e[0]),part=(cap,l)=>{l=l.filter(ok);return l.length?`<div class="cap">${cap}</div>`+l.map(chip).join(""):""};
+ const mine=[...new Set([...M[id].def.split(" "),...em])],common=DATA.common.filter(t=>!mine.includes(t));
+ return part("For this moment",mine)+part("Common",common)+part("All",every.filter(t=>!mine.includes(t)&&!common.includes(t)))||'<div class="cap">No emotes match</div>'}
+function moment(){const id=S.at;return `<div class="${S.on[id]?"":"off"}"><div class="card">${rule("Show in",S.rule[id],'data-rule="one"')}${extra(id)}</div>
+ <div class="card"><div class="tools"><input class="find" id="find" placeholder="Search emotes" aria-label="Search emotes" value="${S.find}"><span class="sp"></span><div class="seg">${["All","Moves","Sound","Chat only"].map(k=>`<button class="${S.kind===k?"on":""}" data-f="${k}">${k}</button>`).join("")}</div></div><div class="grid" id="grid">${chips()}</div></div></div>`}
+function looks(){return `<div class="tiles">${Object.entries(DATA.cards).map(([k,l])=>`<button class="tile ${S.look===k?"on":""}" data-look="${k}"><div><canvas data-thumb="${k}"></canvas></div>${l.name}</button>`).join("")}</div>
+ <button class="more" data-more="lmore">${S.lmore?"-":"+"} More</button>${S.lmore?`<div class="card">${slide("Size","scale",50,150,5,pc)}${line("Their face","face")}${list("Font","font",["Same as Visions Style","The game's","Marcellus","Philosopher"])}${slide("Word size","text",70,150,5,pc)}${list("Outline","outline",["None","Thin","Thick"])}${line("Shadow","shadow")}</div>`:""}`}
+function draw(top){const b=$("body"),y=b.scrollTop,m=M[S.at];document.querySelector(".crumb .sw").classList.toggle("on",S.page);
+ $("head").innerHTML=S.where==="home"?"":`<div class="head"><button class="back" data-w="home" aria-label="Back">&lt;</button><span class="n">${S.where==="look"?"Look":m.name}</span><span class="sp"></span>${S.where==="moment"?sw(S.on[S.at],`data-on="${S.at}"`,m.name):""}</div>`;
+ b.className="scroll "+(S.page?"":"off");b.innerHTML=S.where==="home"?home():S.where==="look"?looks():moment();b.scrollTop=top?0:y;
+ b.querySelectorAll("[data-thumb]").forEach(cv=>{const keep=S.face;S.face=true;const c=cardOf(S.at,cv.dataset.thumb,1);S.face=keep;paint(cv,c,Math.min(100/c.box[3],168/c.box[2]))});
+ picture()}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]"))return view(b.dataset.view);
+ if(c("#eye")){play=play?null:{id:S.on[S.at]?S.at:nextOn(S.at),at:performance.now()};picture();return}
+ if(c("[data-real]"))return;
+ if(b=c("[data-on]")){S.on[b.dataset.on]=!S.on[b.dataset.on];S.at=b.dataset.on;return draw()}
+ if(b=c("[data-k]")){S[b.dataset.k]=!S[b.dataset.k];return draw()}
+ if(b=c("[data-g]")){const g=b.dataset.g;S.group=S.group===g?null:g;if(S.group)S.at=G.find(x=>x[0]===g)[1][0][0];hover=null;return draw()}
+ if(b=c("[data-m]")){S.at=b.dataset.m;S.where="moment";S.find="";S.kind="All";hover=null;play=null;return draw(true)}
+ if(b=c("[data-w]")){S.where=b.dataset.w;play=null;return draw(true)}
+ if(b=c("[data-more]")){S[b.dataset.more]=!S[b.dataset.more];return draw()}
+ if(b=c("[data-look]")){S.look=b.dataset.look;S.tryLook=null;return draw()}
+ if(b=c("[data-f]")){S.kind=b.dataset.f;return draw()}
+ if(c(".em .ceye"))return;
+ if(b=c("[data-e]")){const l=S.em[S.at],t=b.dataset.e,i=l.indexOf(t);if(i>=0)l.splice(i,1);else if(l.length<6)l.push(t);$("grid").innerHTML=chips();return picture()}
+ if(c("[data-move]")){S.moving=!S.moving;if(!S.moving)S.moved=true;return draw()}
+ if(c("[data-reset]")){S.moved=false;return draw()}});
+document.addEventListener("input",e=>{const t=e.target;if(t.id==="find"){S.find=t.value;$("grid").innerHTML=chips()}else if(t.dataset.rule==="all")S.all=t.value;else if(t.dataset.rule)S.rule[S.at]=t.value;else if(t.dataset.l)S[t.dataset.l]=t.value});
+document.addEventListener("pointerover",e=>{const r=e.target.closest("[data-m]"),l=e.target.closest("[data-look]"),h=r&&r.dataset.m||null,k=l&&l.dataset.look||null;if(e.target.closest("#pic"))return;if(h!==hover||k!==(S.tryLook||null)){hover=h;S.tryLook=k;if(!play)picture()}});
+/* the card's buttons: a click opens its moment, a drag moves the emote */
+let sd=null;
+document.addEventListener("pointerdown",e=>{const h=e.target.closest(".hit"),s=e.target.closest(".sl");
+ if(h){drag={i:+h.dataset.h,id:h.dataset.id,to:+h.dataset.h,x:e.clientX,y:e.clientY,el:h,far:false};e.preventDefault()}
+ if(s){sd={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(sd)return slideTo(e);if(!drag)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)drag.far=true;if(!drag.far)return;
+ drag.el.classList.add("drag");const o=document.elementsFromPoint(e.clientX,e.clientY).find(n=>n.classList.contains("hit"));document.querySelectorAll(".hit").forEach(n=>n.classList.toggle("to",n===o&&n!==drag.el));drag.to=o?+o.dataset.h:drag.i});
+document.addEventListener("pointerup",()=>{sd=null;if(!drag)return;const d=drag;drag=null;picture.key=null;
+ if(play){play={id:nextOn(play.id),at:performance.now()};return}
+ if(d.far){const l=S.em[d.id];l.splice(d.to,0,l.splice(d.i,1)[0]);if($("grid"))$("grid").innerHTML=chips();return picture()}
+ if(S.where!=="moment"){S.at=d.id;S.where="moment";S.find="";hover=null;S.tryLook=null;draw(true)}});
+function put(k,v,a,b,st){S[k]=+Math.min(b,Math.max(a,Math.round(v/st)*st)).toFixed(2);draw()}
+function slideTo(e){const d=sd.d;put(d.s,+d.a+(d.b-d.a)*(e.clientX-sd.r.left)/sd.r.width,+d.a,+d.b,+d.st)}
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k=s.dataset;put(k.s,S[k.s]+d*k.st,+k.a,+k.b,+k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+function tick(){if(play&&!drag){if((performance.now()-play.at)/1000>S.hold+.5)play={id:nextOn(play.id),at:performance.now()};picture()}requestAnimationFrame(tick)}
+Promise.all([loadAssets(),...['16px Marcellus','16px Metamorphous'].map(f=>document.fonts.load(f).catch(()=>{}))]).then(()=>{view(new URLSearchParams(location.search).get("v")||location.hash.slice(1)||"home");tick()});
+</script></body></html>

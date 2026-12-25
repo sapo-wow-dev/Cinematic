@@ -562,7 +562,6 @@ end
 -- Tools/audits/2026-12-06-vision-looks-without-style.md, -atmosphere-looks-without-style.md):
 -- a palette to one stays with Style left out. Page -> the part it's made with.
 local KEPT_LOOK_PAGES = { ["Visions Style"] = "visions", ["Vitals Style"] = "visions",
-	["Emote Vision Style"] = "visions",
 	["Quest Talk Style"] = "visions", ["Quest Item Style"] = "visions", ["Roll Style"] = "visions",
 	["Range Hint Style"] = "visions" }
 -- Whether page (a Style hub page's id) is made with Style left out: a kept look's, its part loaded.
@@ -641,7 +640,7 @@ ns.STYLE_PAGES = {
 	["Nameplate Style"] = true, ["Nameplate Marks"] = true, ["Name Style"] = true,
 	["Bubble Style"] = true, ["Tooltip Style"] = true, ["Minimap Style"] = true,
 	["Visions Style"] = true, ["Vitals Style"] = true, ["Range Hint Style"] = true,
-	["Quest Talk Style"] = true, ["Quest Item Style"] = true, ["Roll Style"] = true, ["Emote Vision Style"] = true,
+	["Quest Talk Style"] = true, ["Quest Item Style"] = true, ["Roll Style"] = true,
 }
 -- Whether a look's page is made this session: Style loaded, or a look made with its
 -- own part (ns.KeptLookPage). Not one: no tab for it (it'd open nothing).

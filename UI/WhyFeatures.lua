@@ -304,7 +304,7 @@ local WHEN = {
 	["Vision wheel"] = "Visions on a wheel",
 }
 -- A tab's name as its folder tab has it: its label, else its page's name
--- without its parent's ("Emote Vision Settings": Settings).
+-- without its parent's ("Tooltips Settings": Settings).
 local function TabTitle(tab, parent)
 	local name = tostring(tab.name)
 	if name:sub(1, #parent + 1) == parent .. " " and (tab.label == L[name] or #tab.label > 24) then -- utf8: ascii (a prefix test)

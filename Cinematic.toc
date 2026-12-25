@@ -310,6 +310,7 @@ Style\Studio\Frames\Visions.lua
 Style\Studio\Frames\VisionsWorld.lua
 Style\Studio\Frames\Atmosphere.lua
 Visions\EmoteVision.lua
+Visions\EmotePage.lua
 Visions\FrameHider.lua
 Visions\CraftVision.lua
 Visions\DamageVision.lua

@@ -1290,148 +1290,7 @@ VP.range = {
 }
 -- ==== END RANGE ====
 
--- ==== EMOTE ====
--- Emote Vision (EmoteVision.lua's ns.MakeEmoteVisionPreview): its own card,
--- laid out by the real card's ns.EmoteVisionLay, for each moment's sample.
--- Checked against the real rules: the buttons are the moment's saved list
--- in order (EmotesFor: none twice, at most six, Same back the one they did,
--- as ns.EmoteVisionEmotes lists them), a moment switched off greyed and
--- skipped by the cycle, each card held How long it stays then fading out.
-VP.emote = {
-	page = "Emote Vision",
-	settings = { emoteVisionRes = true, emoteVisionEmote = true, emoteVisionTrade = true, emoteVisionHold = 10,
-		emoteVisionResEmotes = "THANK,KNEEL,CHEER", emoteVisionEmoteEmotes = "SAME,WAVE,SMILE",
-		emoteVisionTradeEmotes = "THANK,BOW", emoteVisionLook = "classic" },
-	points = {
-		{ "Res", "You're brought back to life" },
-		{ "Emote", "Someone emotes at you" },
-		{ "Trade", "A trade goes through" },
-	},
-	Rules = function(r, preview)
-		-- On screen, not just laid out (run qb077: every rule passed, the stage
-		-- empty in both shots): the card shown, its alpha, inside the stage, and
-		-- over the preview's own backdrop (level, strata); each fact logged.
-		local function OnScreen(label, wantAlpha)
-			local card, holder, stage = preview:Card(), preview:Holder(), preview.stage
-			local function Rect(f)
-				local s, l, b, w, h = f:GetEffectiveScale(), f:GetRect()
-				if not (l and w) then return nil end
-				return l * s, (l + w) * s, b * s, (b + h) * s
-			end
-			r:Fields("emote " .. label, {
-				preview = function() return ("level %d %s alpha %.2f"):format(preview:GetFrameLevel(), preview:GetFrameStrata(),
-					preview:GetEffectiveAlpha()) end,
-				holder = function() return ("level %d %s shown %s visible %s alpha %.2f"):format(holder:GetFrameLevel(),
-					holder:GetFrameStrata(), tostring(holder:IsShown()), tostring(holder:IsVisible()), holder:GetEffectiveAlpha()) end,
-				card = function() return ("level %d %s shown %s visible %s alpha %.2f scale %.2f size %dx%d"):format(
-					card:GetFrameLevel(), card:GetFrameStrata(), tostring(card:IsShown()), tostring(card:IsVisible()),
-					card:GetEffectiveAlpha(), card:GetScale(), card:GetWidth(), card:GetHeight()) end,
-				rects = function()
-					local cl, cr, cb, ct = Rect(card)
-					local sl, sr, sb, st = Rect(stage)
-					local hl, hr, hb, ht = Rect(holder)
-					return ("card %s-%s x %s-%s, holder %s-%s x %s-%s, stage %s-%s x %s-%s"):format(tostring(cl), tostring(cr),
-						tostring(cb), tostring(ct), tostring(hl), tostring(hr), tostring(hb), tostring(ht), tostring(sl), tostring(sr),
-						tostring(sb), tostring(st))
-				end,
-				-- (Run qcab2: the card shown, sized, with no rect, after it was set
-				-- on the holder's middle: each one's points, by name.)
-				points = function()
-					local function Points(f, what)
-						local out = {}
-						for i = 1, ns.NumPoints(f) do
-							local point, rel, relPoint, x, y = f:GetPoint(i)
-							local name = rel == holder and "holder" or rel == preview and "preview" or rel == stage and "stage"
-								or rel == card and "card" or (rel and rel.GetName and rel:GetName()) or tostring(rel)
-							out[#out + 1] = ("%s->%s.%s(%.0f,%.0f)"):format(tostring(point), tostring(name), tostring(relPoint),
-								x or 0, y or 0)
-						end
-						return what .. " " .. ns.NumPoints(f) .. ": " .. table.concat(out, " ")
-					end
-					return Points(card, "card") .. "; " .. Points(holder, "holder") .. "; parents card "
-						.. tostring(card:GetParent() == holder and "holder" or card:GetParent()) .. ", holder "
-						.. tostring(holder:GetParent() == stage and "stage" or holder:GetParent()) .. "; guard fired "
-						.. tostring(preview.emoteGuard or 0)
-				end,
-			})
-			r:Verdict(card:IsVisible() and holder:IsVisible(), ("emote %s: the card shown (card %s, holder %s)"):format(label,
-				tostring(card:IsVisible()), tostring(holder:IsVisible())))
-			local alpha = card:GetEffectiveAlpha()
-			r:Verdict(alpha > wantAlpha, ("emote %s: the card's alpha %.2f (over %.2f wanted)"):format(label, alpha, wantAlpha))
-			local cl, cr, cb, ct = Rect(card)
-			local sl, sr, sb, st = Rect(stage)
-			r:Verdict(cl and sl and cl >= sl - 1 and cr <= sr + 1 and cb >= sb - 1 and ct <= st + 1 and cr - cl > 20,
-				("emote %s: the card inside the stage, not a sliver (card %s-%s x %s-%s, stage %s-%s x %s-%s)"):format(label,
-				tostring(cl), tostring(cr), tostring(cb), tostring(ct), tostring(sl), tostring(sr), tostring(sb), tostring(st)))
-			r:Verdict(holder:GetFrameStrata() == preview:GetFrameStrata() and holder:GetFrameLevel() > preview:GetFrameLevel()
-				and card:GetFrameLevel() > preview:GetFrameLevel(), ("emote %s: drawn over the preview's backdrop (levels: preview %d, holder %d, card %d; strata %s, %s)")
-				:format(label, preview:GetFrameLevel(), holder:GetFrameLevel(), card:GetFrameLevel(), preview:GetFrameStrata(),
-				holder:GetFrameStrata()))
-		end
-		preview:Pause(true)
-		preview:ForcePoint(nil)
-		preview:Refresh()
-		OnScreen("cycling, paused", 0.5)
-		preview:ForcePoint("Res")
-		r:Sleep(0.25)
-		OnScreen("Res pointed at", 0.5)
-		r:Shot("emote: Res pointed at, its card", { behind = SettingsPanel })
-		preview:ForcePoint(nil)
-		local function Tokens(id)
-			preview:ForcePoint(id)
-			local _, buttons = preview:Card()
-			local list = {}
-			for i, button in ipairs(buttons or {}) do list[i] = tostring(button.token) end
-			return table.concat(list, ",")
-		end
-		local function Set(key, value)
-			r:Set(key, value)
-			preview:Refresh()
-		end
-		Set("emoteVisionResEmotes", "BOW,THANK,CHEER,WAVE")
-		local got = Tokens("Res")
-		r:Verdict(got == "BOW,THANK,CHEER,WAVE" and got == table.concat(ns.EmoteVisionEmotes("Res"), ","),
-			("emote: Res's buttons in its saved order: %s, wanted BOW,THANK,CHEER,WAVE (the real list: %s)")
-				:format(got, table.concat(ns.EmoteVisionEmotes("Res"), ",")))
-		Set("emoteVisionResEmotes", "BOW,THANK,CHEER,WAVE,SMILE,HUG,KNEEL")
-		got = Tokens("Res")
-		r:Verdict(got == "BOW,THANK,CHEER,WAVE,SMILE,HUG", ("emote: seven saved, six buttons at most: %s"):format(got))
-		Set("emoteVisionResEmotes", "BOW,BOW,THANK")
-		got = Tokens("Res")
-		r:Verdict(got == "BOW,THANK", ("emote: none twice: %s, wanted BOW,THANK"):format(got))
-		Set("emoteVisionEmoteEmotes", "SAME,SMILE")
-		got = Tokens("Emote")
-		r:Verdict(got == "WAVE,SMILE", ("emote: Same back is the one they did (Pip waves): %s, wanted WAVE,SMILE"):format(got))
-		-- Off: greyed when pointed at, never in the cycle.
-		Set("emoteVisionRes", false)
-		preview:ForcePoint("Res")
-		local card = preview:Card()
-		r:Verdict(preview.shownOff and card:GetAlpha() < 0.5, ("emote: Res off, pointed at: greyed, alpha %.2f"):format(card:GetAlpha()))
-		preview:ForcePoint(nil)
-		local seenRes, seen = false, {}
-		for _ = 1, 40 do
-			local id = preview:Advance()
-			if id == "Res" then seenRes = true end
-			seen[#seen + 1] = tostring(id)
-		end
-		r:Verdict(not seenRes, "emote: Res off: not in the cycle (" .. table.concat(seen, " ", 1, math.min(#seen, 20)) .. ")")
-		Set("emoteVisionRes", true)
-		-- How long it stays 2 s: the same card at 1.5 s, the next once it's held 2 s and faded out (0.4 s).
-		Set("emoteVisionHold", 2)
-		local first = preview:Advance()
-		preview:Refresh()
-		for _ = 1, 15 do preview:Step(0.1) end
-		preview:Refresh()
-		local at15 = preview.shownId
-		for _ = 1, 15 do preview:Step(0.1) end
-		preview:Refresh()
-		r:Verdict(at15 == first and preview.shownId ~= first, ("emote: Hold 2 s: %s at 1.5 s (wanted %s), %s at 3 s (wanted the next)")
-			:format(tostring(at15), tostring(first), tostring(preview.shownId)))
-		Set("emoteVisionHold", 10)
-	end,
-	Lit = function(preview) return preview:Lit() end,
-}
--- ==== END EMOTE ====
+-- (Emote Vision's: its page's own picture since 2026-12-25, Tools/offline/emotepage.lua and /cine debug emotepage.)
 
 -- ==== DUEL ====
 -- Duel Vision (Effects.lua's ns.MakeDuelVisionPreview): Varian and Jaina's
@@ -1534,7 +1393,7 @@ VP.duel = {
 }
 -- ==== END DUEL ====
 
-local VP_ORDER = { "roll", "quest", "range", "emote", "duel" }
+local VP_ORDER = { "roll", "quest", "range", "duel" }
 local vpKeys = {}
 do
 	local seen = {}
@@ -1689,7 +1548,6 @@ ns.TestKit.Define({
 		{ key = "roll", title = "Roll Vision's preview", handsOff = true, run = function(r) VpStep(r, "roll") end },
 		{ key = "quest", title = "Quest Vision's preview", handsOff = true, run = function(r) VpStep(r, "quest") end },
 		{ key = "range", title = "Range Vision's preview", handsOff = true, run = function(r) VpStep(r, "range") end },
-		{ key = "emote", title = "Emote Vision's preview", handsOff = true, run = function(r) VpStep(r, "emote") end },
 		{ key = "duel", title = "Duel Vision's preview", handsOff = true, run = function(r) VpStep(r, "duel") end },
 		{ key = "scroll", title = "each page scrolled: the preview held, back after", handsOff = true, run = function(r)
 			for _, id in ipairs(VP_ORDER) do

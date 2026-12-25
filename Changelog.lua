@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-25", page = "Emote Vision", title = "Emote Vision's new page",
+		text = "One page, with your card live on top: click a moment to pick its emotes from every one the game has, " ..
+			"drag the card's buttons to reorder them, and choose a look from the card drawn in each. " ..
+			"Your cards look and show as before." },
 	{ date = "2026-12-25", page = "Death Vision", title = "Death Vision's new page",
 		text = "One page for the moment you die: the darkness, the camera and the banner, with a live picture on top. " ..
 			"The darkness and the banner now show with the camera off too, and the edges close in over the time you set. " ..

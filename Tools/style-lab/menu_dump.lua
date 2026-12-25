@@ -299,6 +299,30 @@ local function Long(text)
 	LONG[text] = out
 	return out
 end
+-- (The game's emotes, which Emote Vision's page lists: most of the client's own.)
+local EMOTE_WORDS = "agree amaze angry apologize applaud bashful beckon beg belch bite bleed blink blood blow blush boggle bonk bored bounce bow "
+	.. "brb brandish burp bye cackle calm cat catty charge cheer chicken chuckle clap cold comfort commend confused congratulate cough coverears "
+	.. "cower crack cringe cringe crossarms cry cuddle curious curtsey dance ding disagree disappointed doubt drink drool duck eat excited eye "
+	.. "facepalm faint fart fear fidget flee flex flirt flop follow frown gasp gaze giggle glare gloat glower golfclap goodluck greet grin groan "
+	.. "grovel growl guffaw guilty hail happy headache healme hello helpme highfive holdhand hug hungry impatient incoming insult introduce jk "
+	.. "joke kiss kneel knuckles laugh laydown lick listen lost love massage meow mercy moan mock moo mourn no nod nosepick object oom openfire "
+	.. "panic pat peer pest pet pinch pity plead point poke ponder pounce pout praise pray promise proud pulse punch purr puzzle raise rasp ready "
+	.. "regret revenge roar rofl rolleyes rude ruffle sad salute scared scoff scold scowl scratch search sexy shake shimmy shindig shiver shoo "
+	.. "shout shrug shudder shy sigh signal silence sing sit slap sleep smack smile smirk snap snarl sneak sneeze snicker sniff snort snub "
+	.. "soothe spit squeal stand stare stink stopattack surprised surrender suspicious talk talkex talkq tap taunt tease thank thirsty threaten "
+	.. "tickle tired train truce twiddle veto victory violin volunteer warn wave welcome whine whistle wicked wink work yawn yes yw"
+do
+	local seen, n = {}, 0
+	for word in EMOTE_WORDS:gmatch("%S+") do
+		if not seen[word] then
+			seen[word], n = true, n + 1
+			_G["EMOTE" .. n .. "_TOKEN"], _G["EMOTE" .. n .. "_CMD1"] = word:upper(), "/" .. word
+		end
+	end
+	-- (Those with a voice. Unset, it's the stand-in's one table for every name it hasn't.)
+	_G.TextEmoteSpeechList = { "HELPME", "INCOMING", "CHARGE", "FLEE", "ATTACKTARGET", "OOM", "FOLLOW", "WAIT", "HEALME", "CHEER", "OPENFIRE",
+		"RASP", "HELLO", "BYE", "NOD", "NO", "THANK", "WELCOME", "CONGRATULATE", "FLIRT", "JOKE", "TRAIN", "FORTHEALLIANCE", "FORTHEHORDE" }
+end
 -- (CINE_TOC: another .toc, a file left out while another session has it half done.)
 local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") or "CinematicDev.toc", function(w, addonNs)
 	-- (MENU_DUMP_CLASS: played as that class, for the Hunter and Druid pages, only theirs. pageswitchline.lua.)
@@ -996,28 +1020,42 @@ local function WindowFindings(window, what)
 	return findings
 end
 
--- Emote Vision's picker (Add an emote): a window of its own on UIParent, so the
--- page's looks never see it. (Its filter buttons grow to fit their words, and in
--- French one was drawn over the next, 2026-12-20.) With a card half full and
--- full, so both counts are drawn; its longest title and the Same back row.
-local function EmotePopups(entry)
-	if not ns.OpenEmotePicker then return end
-	local moment = { name = "Someone in your group levels up", same = true }
-	for _, each in ipairs({ { "a card half full", { "THANK", "BOW", "WAVE" } },
-		{ "a full card", { "THANK", "BOW", "WAVE", "CHEER", "SALUTE", "HELLO" } } }) do
-		local ok, err = pcall(ns.OpenEmotePicker, panel, moment, function() return each[2] end, function() end)
+-- Emote Vision's other views (home's rows: CardRows): a moment's, with a card half full, full, its own settings, off,
+-- searched; the looks, their More, and Classic (old)'s border.
+local function EmoteViews(page, entry)
+	local P = ns.cardPages and ns.cardPages[page.key]
+	if not (P and P.Go) then entry.error = "no Emote Vision page" return end
+	local db, was = ns.GetDB(), {}
+	for key, value in pairs(db) do if type(value) ~= "table" then was[key] = value end end
+	db.emoteVision, db.emoteStyle, db.styleGeneral = true, true, true
+	local function At(name, view, id, more)
+		P.Go(view, id, more)
+		P.Finish()
 		Flush(panel, SETTLE)
-		local pop = _G.CinematicEmotePicker
-		if not (ok and pop and pop:IsShown()) then
-			entry.error = "the emote picker didn't show: " .. tostring(err)
-			return
-		end
-		local shot = {}
-		shot.items, shot.w, shot.h = F.Dump(pop)
-		entry.states[#entry.states + 1] = { tabs = "Add an emote, " .. each[1],
-			findings = WindowFindings(pop, "Emote picker"), window = shot, full = shot }
-		pop:Hide()
+		Look(page, name, entry)
 	end
+	db.emoteVisionResEmotes = "THANK,KNEEL,CHEER"
+	At("Moment Res", "moment", "Res")
+	db.emoteVisionEmoteEmotes = "SAME,THANK,BOW,WAVE,CHEER,SALUTE"
+	At("Moment Emote, full", "moment", "Emote")
+	for _, id in ipairs({ "Buff", "Campfire", "CampBenefits" }) do
+		if id ~= "CampBenefits" or ns.HasCampBenefits() then At("Moment " .. id, "moment", id) end
+	end
+	db.emoteVisionTrade = false
+	At("Moment Trade, off", "moment", "Trade")
+	P.Go("moment", "Res")
+	P.search:SetText("qqqq")
+	P.search:GetScript("OnTextChanged")(P.search)
+	Flush(panel, SETTLE)
+	Look(page, "Moment Res, no match", entry)
+	db.emoteVisionLook = "quest"
+	At("Look", "look")
+	At("Look, More", "look", nil, true)
+	db.emoteVisionLook, db.emoteBorder = "classic", "custom"
+	At("Look, Classic (old), More", "look", nil, true)
+	for key in pairs(db) do if type(db[key]) ~= "table" and was[key] == nil then db[key] = nil end end
+	for key, value in pairs(was) do db[key] = value end
+	P.Go("home")
 end
 
 -- Vitals Vision's rows (2026-12-24): each opened in turn, + More's too, a state each. (Its page test's own calls.)
@@ -1254,7 +1292,7 @@ for index, page in ipairs(pages) do
 			local clock = os.clock()
 			Explore(page, entry, {}, "")
 			if page.key == "Range Vision" then RangePopups(entry) end
-			if page.key == "Emote Vision" then EmotePopups(entry) end
+			if page.key == "Emote Vision" then EmoteViews(page, entry) end
 			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
 			if page.key == "Death Vision" then DeathRows(page, entry) end
 			CardRows(page, entry)

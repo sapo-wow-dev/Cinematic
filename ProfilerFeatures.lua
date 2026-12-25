@@ -157,6 +157,7 @@ local RULES = {
 	{ "Range Vision", "file", "RangeHint" },
 	{ "Range Vision", "file", "RangeHintStyle" },
 	{ "Other Visions", "file", "EmoteVision" },
+	{ "Other Visions", "file", "EmotePage" },
 	{ "Other Visions", "file", "TeleportVision" },
 	{ "Other Visions", "file", "DeathVision" },
 	{ "Other Visions", "file", "BreathVision" },

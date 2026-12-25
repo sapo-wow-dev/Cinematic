@@ -263,6 +263,7 @@ function ns.ExportProfile(name, longForm)
 		-- 20270101: Damage Vision has new types, and its look on its own page: ns.DamageTypesForImport.)
 		-- (20270102: Death Vision's page holds its camera, ns.DeathPageFromScene.)
 		-- (20270103: a raid frame group's own look is only what was changed on it, ns.RaidLooksForImport.)
+		-- (20270104: Emote Vision is one page, its tabs' switches gone, ns.EmotePageForImport.)
 		-- (20270105: Combat Text has no "Your damage" of its own, ns.CombatTextDamageForImport.)
 		defaultsSince = 20270105,
 	}
@@ -455,6 +456,10 @@ function ns.ReadSharedProfile(text)
 	-- (And a raid frame group's own look, a whole copy before 20270103, as the unit frames' above.)
 	if (tonumber(data.defaultsSince) or 0) < 20270103 and ns.RaidLooksForImport and ns.ModuleLoaded("style") then
 		ns.RaidLooksForImport(data.settings)
+	end
+	-- (And Emote Vision's tabs turned off, one page since 20270104. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270104 and ns.EmotePageForImport then
+		ns.EmotePageForImport(data.settings)
 	end
 	-- (And what was set on Combat Text's "Your damage", gone since 20270105. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270105 and ns.CombatTextDamageForImport then

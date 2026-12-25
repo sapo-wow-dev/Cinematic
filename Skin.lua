@@ -1252,6 +1252,7 @@ function ns.SkinEditBox(box)
 	bg:SetPoint("BOTTOMRIGHT")
 	Tone(bg, "well", 0.8)
 	NoSnap(bg)
+	box.skinEdge, box.skinWell = edge, bg -- (a page with a box of its own hides them: EmotePage.lua)
 	Register(box, function(_, skin)
 		local hd = skin == "HD"
 		edge:SetShown(hd)

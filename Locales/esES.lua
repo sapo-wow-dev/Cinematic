@@ -12552,3 +12552,7 @@ L["Pick how your race on the damage meter looks from eight types, five of them n
 -- What's new: Death Vision's new page (Changelog.lua, 2026-12-25)
 L["Death Vision's new page"] = "Nueva página de Visión de muerte"
 L["One page for the moment you die: the darkness, the camera and the banner, with a live picture on top. The darkness and the banner now show with the camera off too, and the edges close in over the time you set. Your settings are kept."] = "Una sola página para el momento en que mueres: la oscuridad, la cámara y el rótulo, con una imagen en vivo arriba. La oscuridad y el rótulo ahora se muestran también con la cámara desactivada, y los bordes se cierran en el tiempo que elijas. Tus ajustes se conservan."
+
+-- What's new: Emote Vision's new page (Changelog.lua, 2026-12-25)
+L["Emote Vision's new page"] = "Nueva página de Visión de gestos"
+L["One page, with your card live on top: click a moment to pick its emotes from every one the game has, drag the card's buttons to reorder them, and choose a look from the card drawn in each. Your cards look and show as before."] = "Una sola página, con tu tarjeta en vivo arriba: haz clic en un momento para elegir sus gestos entre todos los del juego, arrastra los botones de la tarjeta para reordenarlos y elige un aspecto viendo la tarjeta dibujada en cada uno. Tus tarjetas se ven y se muestran como antes."

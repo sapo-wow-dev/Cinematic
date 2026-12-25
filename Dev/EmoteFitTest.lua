@@ -247,12 +247,6 @@ local function Backs(r)
 		end
 	end
 	PutBack()
-	if ns.OpenOptions then
-		ns.OpenOptions("Emote Vision Style")
-		r:Sleep(1.2)
-		r:Shot("Emote Vision, Style: the Classic and Classic iron tiles")
-		ns.TestKit.CloseSettings()
-	end
 end
 
 -- One Quest window card: the pad's buttons read as letters (see Lettered).
@@ -271,58 +265,7 @@ local function Letters(r)
 	if ns.HideEmoteCard then ns.HideEmoteCard() end
 end
 
--- The emote picker's filter buttons with the longest translations' words, in
--- the game's own font: none over the next, past the window or cut (French "En
--- boucle ou tenue" was under "Chat seulement", a player, 2026-12-20). The
--- words are the locale files', put on by hand: the client's language stays.
-local CHIP_WORDS = {
-	{ "English", { "All", "Common", "Full body", "Gesture", "Voice", "Sound", "Loops or holds", "Chat only" } },
-	{ "French", { "Tout", "Courantes", "Corps entier", "Geste", "Voix", "Son", "En boucle ou tenue", "Chat seulement" } },
-	{ "German", { "Alle", "Üblich", "Ganzer Körper", "Geste", "Stimme", "Ton", "Schleife oder Pose", "Nur Chat" } },
-	{ "Spanish", { "Todos", "Comunes", "Cuerpo entero", "Gesto", "Voz", "Sonido", "En bucle o fijos", "Solo chat" } },
-	{ "Portuguese", { "Todos", "Comuns", "Corpo inteiro", "Gesto", "Voz", "Som", "Repete ou mantém", "Só bate-papo" } },
-}
-
-local function Picker(r)
-	if InCombatLockdown() then return r:Skip("in a fight: the picker waits for out of one") end
-	if not ns.OpenEmotePicker then return r:Skip("Emote Vision isn't loaded") end
-	local spot = CreateFrame("Frame", nil, UIParent)
-	spot:SetSize(1, 1)
-	spot:SetPoint("CENTER", UIParent, "CENTER", -220, 100)
-	ns.OpenEmotePicker(spot, { name = "Someone buffs you", same = true }, function() return { "THANK", "BOW" } end,
-		function() end)
-	local f = _G.CinematicEmotePicker
-	if not (f and f:IsShown() and f.LayoutChips) then return r:Fail("the picker didn't open") end
-	local own = {}
-	for i, chip in ipairs(f.chips) do own[i] = chip:GetText() end
-	for _, each in ipairs(CHIP_WORDS) do
-		for i, chip in ipairs(f.chips) do chip:SetText(each[2][i]) end
-		f.LayoutChips()
-		r:Sleep(0.3)
-		local bad, sizes = {}, {}
-		for i, chip in ipairs(f.chips) do
-			local words = chip:GetFontString()
-			sizes[i] = ("%.0f/%.0f"):format(words:GetUnboundedStringWidth(), chip:GetWidth())
-			if words:IsTruncated() then bad[#bad + 1] = each[2][i] .. " cut" end
-			local after = i % 4 ~= 0 and f.chips[i + 1]
-			if after and chip:GetRight() > after:GetLeft() + 0.5 then bad[#bad + 1] = each[2][i] .. " over the next" end
-			if chip:GetRight() > f:GetRight() - 4 then bad[#bad + 1] = each[2][i] .. " past the window" end
-		end
-		r:Verdict(#bad == 0, ("%s: %s (words/button %s)"):format(each[1], #bad > 0 and table.concat(bad, ", ")
-			or "every filter button clear and whole", table.concat(sizes, " ")))
-		if ns.PadTestBoxHide then ns.PadTestBoxHide() end
-		r:Shot("emote picker, " .. each[1], { behind = f })
-		if ns.padTestBox then ns.padTestBox:Show() end
-	end
-	local over = 0
-	for _, row in ipairs(f.rows) do
-		if row:IsShown() and row.name:GetRight() > row.tags:GetLeft() + 0.5 then over = over + 1 end
-	end
-	r:Verdict(over == 0, ("emote rows: %d name(s) over their tags"):format(over))
-	for i, chip in ipairs(f.chips) do chip:SetText(own[i]) end
-	f.LayoutChips()
-	f:Hide()
-end
+-- (Add an emote was a window here till 2026-12-25: the emotes are on the page now, /cine debug emotepage.)
 
 -- (Written out, not built in a loop: the test queue picks a step by its key
 -- and can't read keys made in a loop.)
@@ -344,7 +287,6 @@ local steps = {
 	{ key = "lootwin", title = TITLES.lootwin .. ": four cards", seconds = SECONDS, run = Style("lootwin") },
 	{ key = "cosmetic", title = TITLES.cosmetic .. ": four cards", seconds = SECONDS, run = Style("cosmetic") },
 	{ key = "backs", title = "Trays and backgrounds", seconds = 15 * (SHOW_AT + 2), run = Backs },
-	{ key = "picker", title = "Add an emote: the filter buttons in long languages", seconds = 12, run = Picker },
 }
 
 ns.TestKit.Define({

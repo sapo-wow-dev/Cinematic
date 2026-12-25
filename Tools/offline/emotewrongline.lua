@@ -69,66 +69,32 @@ for language, tokens in pairs(ns.EMOTE_WRONG_LINE) do
 	end
 end
 
--- The settings page and Add an emote, in French: frames made from here on are
--- kept, to read what they show.
-local frames = {}
+-- The page's Join view in French: no Welcome chip, the others there.
 local Create = _G.CreateFrame
 _G.CreateFrame = function(kind, ...)
 	local frame = Create(kind, ...)
-	if kind == "EditBox" then frame.GetText = function() return "" end end -- (the picker's search: empty)
-	frames[#frames + 1] = frame
+	if kind == "EditBox" then frame.GetText = function() return "" end end -- (the search: empty)
 	return frame
 end
--- The words of the settings list's shown row holding pattern (its rows: a
--- name, and the x that takes it off).
-local function Find(pattern)
-	for _, row in ipairs(frames) do
-		if row.remove and row.up and row.name and row:IsShown() then
-			local text = row.name:GetText()
-			if text and text:find(pattern) then return text end
-		end
-	end
-end
-local join
 db[key] = "WELCOME,WAVE,HELLO"
 for _, language in ipairs({ "enUS", "frFR" }) do
 	locale = language
 	local french = language == "frFR"
 	ns.MakeLazyPages("emotewrongline")
 	ns.OpenOptions("Emote Vision")
-	-- The Join band, opened: its "+" button.
-	if not join then
-		for _, frame in ipairs(frames) do
-			if frame.momentId == "Join" and frame.toggle then join = frame end
+	local P = ns.cardPages and ns.cardPages["Emote Vision"]
+	Check(language .. ": the page is there", P ~= nil)
+	if P then
+		P.Go("moment", "Join")
+		local on, offered = {}, false
+		for _, item in ipairs(P.chips.items) do
+			if item.on then on[#on + 1] = item.token end
+			offered = offered or item.token == "WELCOME"
 		end
-		if join then join.toggle:GetScript("OnClick")(join.toggle) end
-	else
-		join.toggle:GetScript("OnClick")(join.toggle) -- (closed and opened: drawn again)
-		join.toggle:GetScript("OnClick")(join.toggle)
-	end
-	Check(language .. ": the Join band is there", join ~= nil)
-	local row = Find("/welcome")
-	Check(language .. (french and ": no Welcome row" or ": the Welcome row"), (row == nil) == french, row)
-	Check(language .. ": the card's Wave row", Find("/wave") ~= nil)
-	local count = join and join.count:GetText()
-	Check(language .. ": the count", count == (french and "2/5" or "3/6"), count)
-
-	ns.OpenEmotePicker(join or UIParent, { id = "Join", name = "Someone joins your group" },
-		function() return { "WELCOME", "WAVE", "HELLO" } end, function() end)
-	local picker
-	for _, frame in ipairs(frames) do
-		if frame.search and frame.Refresh and frame.items then picker = frame end
-	end
-	if picker then
-		picker.filter = "common"
-		picker.Refresh()
-		local offered = false
-		for _, token in ipairs(picker.items) do offered = offered or token == "WELCOME" end
-		Check(language .. (french and ": Add an emote leaves Welcome out" or ": Add an emote offers Welcome"),
-			offered ~= french)
-		picker:Hide()
-	else
-		Check(language .. ": the picker is there", false)
+		table.sort(on)
+		Check(language .. (french and ": no Welcome chip" or ": a Welcome chip"), offered ~= french)
+		Check(language .. ": the card's own chips gold", table.concat(on, ",") == (french and "HELLO,WAVE" or "HELLO,WAVE,WELCOME"),
+			table.concat(on, ","))
 	end
 end
 

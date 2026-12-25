@@ -316,11 +316,11 @@ function ns.CardPage(kit, canvas, content, spec)
 	local List
 	local Methods = {}
 	-- o: { slider = {}, switch = {}, picks = {}, colors = {}, value = function() return text, gold end, opens = true,
-	-- when = function() shown at all end, button = function(row) one of its own, with .Wanted() end, at = true: it starts where the others' controls do }. A line that
-	-- opens has .sub, the list under it.
+	-- when = function() shown at all end, button = function(row) one of its own, with .Wanted() end, at = true: it starts where the others' controls do,
+	-- go = function(row) end: a click on it leads elsewhere (a view of the page's) }. A line that opens has .sub, the list under it.
 	function Methods.Line(list, label, o)
 		o = o or {}
-		local row = CreateFrame(o.opens and "Button" or "Frame", nil, list.host)
+		local row = CreateFrame((o.opens or o.go) and "Button" or "Frame", nil, list.host)
 		row:SetSize(WIDTH - 8, ROW_H)
 		row.list, row.label, row.when = list, label, o.when
 		-- (Found by search or /cine find: the whole line glows; a line not shown now, the one it's under.)
@@ -333,10 +333,11 @@ function ns.CardPage(kit, canvas, content, spec)
 		if not (o.slider or o.switch or o.picks or o.colors) then row.text.searchSkip = nil end
 		row.searchAlways = o.when and true or nil
 		Fit(row.text, (o.slider or o.picks or o.colors or o.at) and AT - 10 - x or WIDTH - 110 - x)
-		if o.opens then
+		if o.opens or o.go then
 			row.opened = row:CreateTexture(nil, "BACKGROUND")
 			row.opened:SetAllPoints()
 			row.opened:SetColorTexture(1, 0.82, 0, 0.07)
+			row.opened:SetShown(false)
 			row.over = row:CreateTexture(nil, "BACKGROUND")
 			row.over:SetAllPoints()
 			row.over:SetColorTexture(1, 1, 1, 0.04)
@@ -345,13 +346,14 @@ function ns.CardPage(kit, canvas, content, spec)
 			row:SetScript("OnEnter", function(self) self.over:SetShown(self.chev:IsShown()) end)
 			row:SetScript("OnLeave", function(self) self.over:Hide() end)
 			row:SetScript("OnClick", function(self)
+				if o.go then return o.go(self) end
 				if not self.chev:IsShown() then return end
 				P.Open(self, list.open ~= self)
 			end)
-			row.sub = List(CreateFrame("Frame", nil, list.host), row)
+			if o.opens then row.sub = List(CreateFrame("Frame", nil, list.host), row) end
 		end
 		if o.value then
-			row.value = Text(row, "GameFontHighlightSmall", "", "RIGHT", (o.opens or o.switch) and -36 or -14)
+			row.value = Text(row, "GameFontHighlightSmall", "", "RIGHT", (o.opens or o.go or o.switch) and -36 or -14)
 			row.Value = o.value
 		end
 		if o.switch then row.switch = Switch(row, o.switch) end

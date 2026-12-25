@@ -5,7 +5,7 @@
 --            game has its damage meter.
 --   vitals   Vitals        Vitals Style (Atmosphere/LowHealth.lua): its themes stay
 --            above the editor; the old tabs are its parts.
---   emote    Emote         Emote Vision Style (Visions/EmoteVision.lua).
+--   emote    Emote         Emote Vision (Visions/EmotePage.lua).
 -- Every look setting the pages had, by its db key (or field), in the recipes' order.
 -- (The Vision files load after this one: their lists and previews are read as
 -- they're asked for, never here.)
@@ -423,7 +423,7 @@ end
 
 -- Emote -----------------------------------------------------------------------------
 ns.StyleFrame("emote", {
-	label = L["Emote"], band = "Visions", sub = "Moments", subRank = 3, page = "Emote Vision Style", switch = "emoteStyle",
+	label = L["Emote"], band = "Visions", sub = "Moments", subRank = 3, page = "Emote Vision", switch = "emoteStyle",
 	shown = function() return VisionsLoaded() and ns.MakeEmoteVisionPreview ~= nil end,
 	refresh = function() if ns.RefreshEmoteVision then ns.RefreshEmoteVision() end end,
 	preview = function(parent, width) return ns.MakeEmoteVisionPreview(parent, width) end,

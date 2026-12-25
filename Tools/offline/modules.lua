@@ -85,7 +85,7 @@ local SPECS = {
 		-- (Pages that stay while it's left out: the Visions' looks, each reached
 		-- from its Vision's palette: 2026-12-06, Tools/audits/2026-12-06-vision-looks-without-style.md.)
 		stays = {},
-		staysWithVisions = { "Visions Style", "Vitals Style", "Emote Vision Style",
+		staysWithVisions = { "Visions Style", "Vitals Style",
 			"Quest Talk Style", "Quest Item Style" },
 		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)

@@ -19,7 +19,7 @@ local VISIONS = {
 	{ "Quest item button", "Quest Item Style", "questItem" },
 	{ "Roll Vision", "Roll Style", "roll" },
 	{ "Card Vision", "Card Vision", "card" },
-	{ "Emote Vision", "Emote Vision Style", "emote" },
+	{ "Emote Vision", "Emote Vision", "emote" },
 }
 -- The preview's screens, in turn (GeneralStyle.lua's ns.MakeStyleJumbotron):
 -- the Visions that have a preview of their own.
