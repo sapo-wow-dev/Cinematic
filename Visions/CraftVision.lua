@@ -180,6 +180,7 @@ end
 -- ---- the looks: each draws one frame at time t (seconds), s = strength now ----
 -- Sizes are in U, the screen's height; x, y from the top left.
 local LOOKS = {}
+local COLS = {} -- (the looks' own color lists, made once: a draw runs every frame)
 
 LOOKS.alchemy = { col = { 0.59, 0.94, 0.42 }, draw = function(t, s, U, x, y)
 	-- (nothing over the hands, they are crafting there: the two spirals lie flat and turn in the fog at the feet, the
@@ -284,10 +285,11 @@ LOOKS.enchanting = { col = { 0.75, 0.55, 1 }, draw = function(t, s, U, x, y)
 	end
 end, finish = { 0.75, 0.55, 1 } }
 
+COLS.gems = { { 1, 0.35, 0.47 }, { 0.35, 0.78, 1 }, { 0.47, 1, 0.63 }, { 1, 0.9, 0.43 } }
 LOOKS.jewelcrafting = { col = { 1, 1, 1 }, draw = function(t, s, U, x, y)
 	-- (facet glints twinkling in gem colours over a wide spread, none inside an oval round the character: each is pushed out
 	-- to the oval's edge. Nothing in the middle, the user 2026-12-23: Tools/craft-vision-redo2-mock.html, Jewelcrafting A)
-	local gems = { { 1, 0.35, 0.47 }, { 0.35, 0.78, 1 }, { 0.47, 1, 0.63 }, { 1, 0.9, 0.43 } }
+	local gems = COLS.gems
 	y = y - U * 0.02
 	for i = 0, 11 do
 		local life = 1.1
@@ -508,10 +510,11 @@ function FLOURISH.enchanting(a, s, U, x, y) -- (the runes pull in, then a column
 	local col = Clamp((a - 0.5) / 0.5) * Clamp(1 - (a - 0.9) / 1.2)
 	if col > 0 then Stamp("glow", 0.75, 0.55, 1, x, y - U * 0.2, U * 0.12, col * 0.6 * s, 0, 4) end
 end
+COLS.facets = { { 1, 0.47, 0.59 }, { 0.47, 0.82, 1 }, { 0.55, 1, 0.7 }, { 1, 0.92, 0.51 } }
 function FLOURISH.jewelcrafting(a, s, U, x, y) -- (a glint sweeps across, facets twinkle)
 	local v = Clamp(a / 1.1)
 	Stamp("flare", 1, 0.98, 0.92, x - U * 0.12 + v * U * 0.24, y - U * 0.06, U * 0.2, sin(v * pi) * s, 0)
-	local cols = { { 1, 0.47, 0.59 }, { 0.47, 0.82, 1 }, { 0.55, 1, 0.7 }, { 1, 0.92, 0.51 } }
+	local cols = COLS.facets
 	for i = 0, 7 do
 		local w = Clamp(a / 1.4 - Hash(i + 11) * 0.3)
 		if w > 0 and w < 1 then
@@ -547,8 +550,9 @@ function FLOURISH.inscription(a, s, U, x, y) -- (the glyphs spiral in and seal)
 		Stamp("dust", 1, 0.84, 0.47, x, y - U * 0.02 + v2 * U * 0.03, U * 0.14, s * 0.8 * sin(v2 * pi), 0)
 	end
 end
+COLS.cloth = { { 0.67, 0.88, 0.84 }, { 1, 0.67, 0.78 }, { 0.67, 0.88, 0.84 } }
 function FLOURISH.tailoring(a, s, U, x, y) -- (ribbons of cloth unfurl, a last stitch glints)
-	local cols = { { 0.67, 0.88, 0.84 }, { 1, 0.67, 0.78 }, { 0.67, 0.88, 0.84 } }
+	local cols = COLS.cloth
 	for k = 0, 2 do
 		local v = Clamp(a / 1.6 - k * 0.12)
 		local c = cols[k + 1]
@@ -970,19 +974,19 @@ do
 		if started or not Make() then return end
 		local now = GetTime()
 		if not live then live, lvl, lvlAt, edgeT0 = true, 0, now, now end
-		if releaseAt then releaseAt = nil holder:SetScript("OnUpdate", nil) end
+		if releaseAt then releaseAt = nil ns.SetOnUpdate(holder, nil) end
 		edgeLook = look
 		Ease(now, up)
 	end
 	function Edge.Stop(ok) -- (a craft ended: the demo's own look starting calls Stop too, and must not end the demo)
 		if started or not live or releaseAt then return end
 		releaseAt, grace = GetTime(), ok and EDGE_GRACE or EDGE_GRACE_BAD
-		holder:SetScript("OnUpdate", Drive)
+		ns.SetOnUpdate(holder, Drive)
 	end
 	function Edge.Off()
 		live, lvl, releaseAt = false, 0, nil
 		if holder and holder:IsShown() then holder:Hide() end
-		if holder then holder:SetScript("OnUpdate", nil) end
+		if holder then ns.SetOnUpdate(holder, nil) end
 		started, nextOf = nil, nil
 	end
 
@@ -1021,7 +1025,7 @@ do
 			if not nextOf then return end
 			lookName = EORDER[nextOf]
 		end
-		holder:SetScript("OnUpdate", Tick)
+		ns.SetOnUpdate(holder, Tick)
 		holder:Show()
 		Show(lookName)
 	end
@@ -1337,6 +1341,8 @@ end
 
 -- The professions this character has learned, as a set of looks (retail: its profession list, then a skill line's
 -- number; Classic: its skill lines by name). nil when the client can't tell: the page then lists all.
+local SPELL_OF = { alchemy = 2259, blacksmithing = 2018, enchanting = 7411, jewelcrafting = 25229, engineering = 4036,
+	inscription = 45357, tailoring = 3908, leatherworking = 2108, cooking = 2550, firstaid = 3273 } -- (each one's first rank)
 local function Learned()
 	local set, told = {}, false
 	if _G.GetProfessions and _G.GetProfessionInfo then
@@ -1353,7 +1359,13 @@ local function Learned()
 	if _G.GetNumSkillLines and _G.GetSkillLineInfo then
 		told = true
 		local names = {}
-		for _, look in ipairs(ORDER) do names[NAME_OF[look]] = look end
+		local SpellName = (_G.C_Spell and _G.C_Spell.GetSpellName) or function(id) return (_G.GetSpellInfo(id)) end
+		for _, look in ipairs(ORDER) do
+			names[NAME_OF[look]], names[L[NAME_OF[look]]] = look, look
+			-- (the line is in the game's language, and its spell has the same name)
+			local ok, name = pcall(SpellName, SPELL_OF[look])
+			if ok and type(name) == "string" and Plain(name) then names[name] = look end
+		end
 		for i = 1, tonumber(GetNumSkillLines()) or 0 do
 			local name, header = GetSkillLineInfo(i)
 			local look = not header and Plain(name) and names[name]
@@ -1448,7 +1460,7 @@ local function OnEvent(self, event, a, _, c)
 		end
 		return
 	end
-	if event == "UNIT_SPELLCAST_START" and not run and Plain(c) and NONRECIPE[c] and ns.Setting("craftVision") then
+	if event == "UNIT_SPELLCAST_START" and (not run or run.endAt) and Plain(c) and NONRECIPE[c] and ns.Setting("craftVision") then
 		local look = NONRECIPE[c] -- (a Disenchant: it starts on the cast, and reads its loot at the end)
 		if Has(look) and ns.Setting(ShowKey(look)) then
 			Begin(look, DEFAULT_LEN)
@@ -1492,6 +1504,8 @@ events.cast = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SP
 events.on = false
 function events.Sync()
 	local want = db ~= nil and ns.Setting("craftVision") and true or false
+	-- (turned off while the camera stays in front: it goes back. Not between two looks of the show.)
+	if not want and frontHeld and not run and not Rec.State().on then EndFront() end
 	if want == events.on or (not want and run) then return end
 	events.on = want
 	-- (A client that has no such event: the call errors, so pcall. Classic Era is unchecked in the game.)
@@ -1930,10 +1944,10 @@ function ns.CreateCraftVisionPanel(kit)
 		Fit()
 	end
 	do -- (Hidden while crafting: a row that opens the frame hider's list under it, as a profession's row opens its options)
-		local row = DetailRow(general, 2, L["Hidden while crafting"])
+		local row, words = DetailRow(general, 2, L["Hidden while crafting"])
 		local value = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 		value:SetPoint("RIGHT", row, "RIGHT", -36, 0)
-		value:SetWidth(320)
+		value:SetWidth(math.min(320, CARD_W - 8 - 36 - 12 - 10 - math.ceil(words:GetStringWidth() or 0))) -- (never over its name)
 		value:SetJustifyH("RIGHT")
 		value:SetWordWrap(false)
 		value.searchSkip = true

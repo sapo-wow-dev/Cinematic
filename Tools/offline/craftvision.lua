@@ -272,6 +272,14 @@ local function RunClient(client)
 	Cast("UNIT_SPELLCAST_STOP", 13262)
 	Step(3)
 	Check("a cancelled Disenchant ends clean", not State().running and not LoopOn())
+	-- (B146: one started while the last one's finish still shows)
+	DisStart()
+	DisEnd()
+	Step(0.3)
+	DisStart()
+	Check("a Disenchant in the last one's finish starts its own", State().running and State().dis == true and not State().ended)
+	Cast("UNIT_SPELLCAST_STOP", 13262)
+	Step(3)
 	DisStart()
 	DisEnd()
 	Step(0.2)
@@ -687,6 +695,14 @@ local function RunClient(client)
 	local set = ns.CraftVisionLearned()
 	Check("the learned ones are read (alchemy, cooking)", set and set.alchemy and set.cooking and not set.tailoring)
 	_G.GetProfessions, _G.GetProfessionInfo = nil, nil
+	-- (B153: Classic's skill lines come in the game's language: matched by the profession's spell name too)
+	local lines, spellWas = { "Berufe", "Kochkunst", "Tailoring" }, _G.C_Spell
+	_G.GetNumSkillLines = function() return #lines end
+	_G.GetSkillLineInfo = function(i) return lines[i], i == 1 end
+	_G.C_Spell = { GetSpellName = function(id) return id == 2550 and "Kochkunst" or nil end }
+	set = ns.CraftVisionLearned()
+	Check("a skill line in the game's language is read, and an English one", set and set.cooking and set.tailoring and not set.alchemy)
+	_G.GetNumSkillLines, _G.GetSkillLineInfo, _G.C_Spell = nil, nil, spellWas
 
 	-- the camera swings round to the front (Focused Crafting): a camera script of ours, played by hand
 	db.craftVisionStrength, db.craftVisionNudge_alchemy = 0.8, 0 -- (the tests above changed them)
@@ -757,6 +773,15 @@ local function RunClient(client)
 	Check("front: held before the switch", State().held == true)
 	ns.CraftVisionStop()
 	Check("front: stopped from outside (a demo, the page off): put back", ended == 1 and State().held == false, tostring(ended))
+	-- (B146: the page's switch, a profile or an import turns it off while held: back within the second, no craft needed)
+	played, ended, steps, playing = {}, 0, {}, nil
+	Craft() Step(2) EndCraft()
+	Check("front: held before the page goes off", State().held == true)
+	db.craftVision = false
+	Step(1.2)
+	Check("front: the page turned off puts it back", ended == 1 and State().held == false, tostring(ended))
+	db.craftVision = true
+	Step(1.2)
 	-- Stay until you move off: the camera goes back as the craft ends, as it did before the hold
 	db.craftVisionStay = false
 	played, ended, steps, playing = {}, 0, {}, nil
