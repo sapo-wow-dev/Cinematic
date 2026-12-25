@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-25", page = "Heal Vision", title = "Heal Vision: one page and a critical glow",
+		text = "Drag a line on each role's health bar to choose when they show, with a sample raid drawn live on top. " ..
+			"New, and off to start: a red glow on anyone in danger, hiding someone once a heal on the way will cover them, " ..
+			"and always showing yourself. Your settings are kept." },
 	{ date = "2026-12-25", page = "Emote Vision", title = "Emote Vision's new page",
 		text = "One page, with your card live on top: click a moment to pick its emotes from every one the game has, " ..
 			"drag the card's buttons to reorder them, and choose a look from the card drawn in each. " ..

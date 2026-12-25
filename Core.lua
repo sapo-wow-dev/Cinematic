@@ -1840,6 +1840,11 @@ DEFAULTS.healVisionReadyCheck = true
 -- faded with their member. On for new installs and Reset; setups from
 -- before keep it off (Migrations.lua's keepAurasOffV1, 2026-11-25).
 DEFAULTS.healVisionKeepAuras = true
+-- (2026-12-25, with the one-page redesign, all off to start with:)
+DEFAULTS.healVisionYou = false -- you always show
+DEFAULTS.healVisionCritical = false -- members below healVisionCriticalBelow glow red, hidden ones too
+DEFAULTS.healVisionCriticalBelow = 0.35
+DEFAULTS.healVisionCountHeals = false -- a member a heal being cast takes past their line hides at once
 DEFAULTS.healVisionDispel = true -- so do members with a debuff you can dispel
 DEFAULTS.healVisionAnyDebuff = false -- or with any debuff
 -- The page's Tank, Healer and Damage tabs: while you're that role, with
@@ -1851,7 +1856,7 @@ ns.HEAL_VISION_ROLE_KEYS = { "healVisionTankBelow", "healVisionTankAlpha", "heal
 	"healVisionPetAlpha", "healVisionTargetAlpha", "healVisionMouseoverAlpha", "healVisionDeadAlpha",
 	"healVisionOfflineAlpha",
 	"healVisionFarAlpha", "healVisionDispel", "healVisionAnyDebuff", "healVisionFadeRange", "healVisionReadyCheck",
-	"healVisionKeepAuras" }
+	"healVisionKeepAuras", "healVisionYou", "healVisionCritical", "healVisionCriticalBelow", "healVisionCountHeals" }
 ns.HEAL_VISION_ROLES = { "TANK", "HEALER", "DAMAGER" }
 -- Its tabs, each a container (2026-11-17, the user's rule): off, Heal Vision
 -- does nothing while it's the one your role goes by (a role on Default's

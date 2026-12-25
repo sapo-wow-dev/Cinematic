@@ -636,6 +636,8 @@ local function HealVisionWhy(entry, out, status)
 	local state = faded and "block" or "on"
 	if rule == "target" then
 		Add(out, "on", L["Heal Vision shows it: it's your target"], page)
+	elseif rule == "you" then
+		Add(out, "on", L["Heal Vision shows it: it's you"], page)
 	elseif rule == "shown" then
 		Add(out, "on", L["Heal Vision keeps it up: a tank"], page)
 	elseif rule == "all" then

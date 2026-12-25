@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Heal Vision menu mock</title>
+<meta name="claude:search" content="A working mock of the Heal Vision settings page in a World of Warcraft addon, in a dark game options window. A raid of made-up members plays at the top; drag the line on each health bar to choose when tanks, healers, damage dealers and pets show. Click a member to hurt them.">
+<style>
+/*FONT*/
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:14px/1.25 Game,Georgia,serif;padding:14px}
+button{font:inherit;color:inherit}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;color:#a8a8ae}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:6px 12px;cursor:pointer}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px;font-size:13px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0;font-size:13px}
+.tree div{height:22px;line-height:22px;color:#ffd100;white-space:nowrap}
+.tree .w{color:#fff}.l0{padding-left:14px}.l1{padding-left:26px}.l2{padding-left:38px}.l3{padding-left:52px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000);color:#fff}
+.main{position:absolute;left:236px;top:44px;width:665px;bottom:46px;overflow-y:auto;overflow-x:hidden;padding:0 0 4px 8px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 12px 0;font-size:13px}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}
+.q{width:16px;height:16px;border-radius:50%;background:#444;color:#ddd;font-size:11px;display:grid;place-items:center}
+.sw{width:36px;height:18px;border-radius:9px;background:#4a4a50;border:1px solid #6c6c73;position:relative;flex:none;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#c4c4c8}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+#top{position:sticky;top:0;z-index:2;background:#1a1a1b;padding-bottom:1px}
+.pic{width:560px;height:176px;border-radius:14px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 45%,#25303a,#161a1d 75%);border:1px solid #ffffff12;margin-bottom:10px}
+.eye{position:absolute;right:7px;top:8px;width:30px;height:26px;border:0;background:none;cursor:pointer;padding:0}
+.eye svg{width:26px;height:22px}
+/* a member's frame: the game's 72 x 36 at 1.25 */
+.m{position:absolute;width:90px;height:45px;border:0;padding:0;background:none;cursor:pointer;text-align:left}
+.m>*{position:absolute;pointer-events:none}
+.m .f{inset:0;background:#141414f2;border-radius:2px;overflow:hidden}
+.m .f>*{position:absolute}
+.m .h,.m .p{left:1px;top:1px;bottom:1px;background-size:40px 100%;background-blend-mode:multiply}
+.m .p{opacity:.45;filter:brightness(1.5)}
+.m .nm{left:5px;top:4px;font-size:12px;text-shadow:1px 1px 0 #000}
+.m .tg{left:5px;bottom:4px;font-size:11px;color:#ffd100;text-shadow:1px 1px 0 #000}
+.m .gl{inset:-1px;width:92px;height:47px}
+.m .ic{right:4px;bottom:4px;width:15px;height:15px}
+.m.lit:after,.pl.lit:after{content:"";position:absolute;inset:-3px;border:2px solid #ffd100;border-radius:5px}
+.pl{position:absolute;width:102px;height:32px;border:0;background:none;padding:0;cursor:pointer;text-align:center}
+.pl span{display:block;font-size:14px;text-shadow:1px 1px 0 #000}.pl div{height:8px;margin-top:4px;background:#000c;border-radius:2px;overflow:hidden}.pl u{display:block;height:100%;background-size:32px 100%;background-blend-mode:multiply}
+.head{display:flex;align-items:center;gap:10px;width:560px;margin-bottom:10px;height:26px}
+.back{border:0;background:none;color:#ffd100;cursor:pointer;padding:0 6px 0 2px;font-size:22px;line-height:20px}
+.head h1{font-size:18px;font-weight:400;color:#ffd100;margin:0}.head small{color:#9e9985;font-size:13px}
+.capr{display:flex;align-items:center;width:560px;height:28px;margin:0 0 4px;padding-left:4px;color:#b0aa94;font-size:13px}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px;margin-bottom:10px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px;position:relative;gap:10px;border-radius:7px}
+.card>.row+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.row:hover{background:#ffffff08}.go{cursor:pointer}
+.row img{width:18px;height:18px;flex:none;border-radius:3px}
+.n{white-space:nowrap;flex:none}.w1{width:122px}.sp{flex:1}.v{color:#c9c9cd;white-space:nowrap}
+.val{color:#ffd100;width:84px;text-align:right;flex:none;white-space:nowrap}
+.ch{color:#ffd100;width:14px;text-align:center;flex:none;background:none;border:0;padding:0;cursor:pointer;font-size:16px}
+/* the health bar you drag */
+.hb{flex:1;height:18px;position:relative;cursor:ew-resize;touch-action:none;background:#0c0c0d;border-radius:3px}
+.hb i{position:absolute;inset:1px;border-radius:2px;background-size:32px 100%;background-blend-mode:multiply;background-color:#2fa646}
+.hb.red i{background-color:#d6322a}
+.hb u{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:#ffd100;box-shadow:0 0 0 1px #000a}
+.hb b{position:absolute;top:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #000a}
+.sl{flex:1;height:18px;position:relative;cursor:pointer;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:7px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:2px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.pills{display:flex;gap:5px}.pills button{border:1px solid #3d3d42;background:#101011;border-radius:7px;padding:3px 11px;color:#a5a5aa;cursor:pointer}.pills .on{color:#ffd100;border-color:#8a7420;background:#201d12}
+.rule{background:#101011;border:1px solid #4a4230;border-radius:6px;padding:4px 10px;color:#bbb;min-width:270px}.rule b{font-weight:400;color:#7fb2ff}.rule em{font-style:normal;color:#c79bff}
+.more{color:#ffd100;background:none;border:0;padding:4px 4px 8px;cursor:pointer;display:block}
+.off{opacity:.4}
+.new .fresh>.n:after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#5cb8ff;margin-left:6px;vertical-align:middle}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+:focus-visible{outline:2px solid #ffd100;outline-offset:1px}
+</style></head><body>
+<div class="bar"><span>Start as</span><button data-p="new">Existing settings</button><button data-p="healer">Healer using the new things</button><button id="mark">Mark what's new</button></div>
+<div class="win" id="win"><div class="ttl">Options</div>
+<div class="tree"><div class="l0">Cinematic</div><div class="l1 w">Interface</div><div class="l1 w">Camera</div><div class="l1 w">Atmosphere</div><div class="l1">Visions</div><div class="l2">Combat</div><div class="l3 sel">Heal Vision</div><div class="l3 w">Damage Vision</div><div class="l3 w">Vitals Vision</div><div class="l3 w">Range Vision</div><div class="l2 w">World</div><div class="l2 w">Moments</div><div class="l2 w">Wind Guide</div><div class="l1 w">Help &amp; Community</div></div>
+<div class="main" id="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> Combat <i>&gt;</i> <b>Heal Vision</b><span class="q">?</span><button class="sw" id="page" role="switch" aria-label="Heal Vision"></button></div>
+<div id="all"><div id="top"><div class="pic"><div id="stage"></div><button class="eye" id="eye" aria-label="Pause or play" title="Pause or play"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle id="pupil" cx="13" cy="11" r="4" fill="#ffd100"/></svg></button></div>
+<div id="head"></div></div><div id="body"></div></div></div><div class="close">Close</div></div>
+<script>
+{
+const ART=/*ART*/{};
+const $=i=>document.getElementById(i),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const CLASS={WARRIOR:"#c69b6d",PALADIN:"#f48cba",MAGE:"#3fc7eb",ROGUE:"#fff468",HUNTER:"#aad372",WARLOCK:"#8788ee",DRUID:"#ff7c0a",SHAMAN:"#0070dd",PRIEST:"#ffffff",MONK:"#00ff98",DEATHKNIGHT:"#c41e3a"};
+/* the page's own made-up raid today: name, class, kind, tag, health */
+const RAID=[["Varian","WARRIOR","tank","",.84],["Uther","PALADIN","healer","you",.97],["Jaina","MAGE","dps","target",.9],["Valeera","ROGUE","dps","",.95],["Sylvanas","HUNTER","dps","",.62],
+["Darion","DEATHKNIGHT","tank","debuff",1],["Malfurion","DRUID","healer","",.58],["Thrall","SHAMAN","dps","",.27],["Gul'dan","WARLOCK","dps","",1],["Chen","MONK","dps","",.86],
+["Misha","HUNTER","pet","",.3],["Rexxar","HUNTER","dps","dead",0],["Khadgar","MAGE","dps","far",.7],["Tyrande","PRIEST","healer","offline",0],["Garona","ROGUE","dps","",.98]];
+const PLATES=[["Uther","PALADIN","group","",.6],["Jaina","MAGE","group","target",.85],["Valeera","ROGUE","group","",1],["Tyrande","PRIEST","others","",.4],["Khadgar","MAGE","others","",.95],["Misha","HUNTER","pets","",.25],["Liadrin","PALADIN","others","",.9]];
+const TAG={you:"You",target:"Target",dead:"Dead",far:"Far away",offline:"Offline"};
+const KIND={tank:"Tanks",healer:"Healers",dps:"Damage",pet:"Pets"},PKIND={group:"Your group",others:"Other players",pets:"Pets and minions"};
+const HID={tank:"Tanks",healer:"Healers",dps:"Damage",pet:"Pets",dead:"Dead",offline:"Offline",far:"Far away"};
+const ROLE={TANK:"Tank",HEALER:"Healer",DAMAGER:"Damage"};
+/* the settings as they are now (percent). 101: always, 100: any damage */
+const BASE=()=>({tank:95,healer:70,dps:80,pet:35,a_tank:25,a_healer:25,a_dps:25,a_pet:25,a_dead:25,a_offline:25,a_far:25,fade:10,target:100,mouse:0,ready:true,debuffs:true,you:false,crit:false,critAt:35,heals:false});
+const STARTS={TANK:{tank:101,healer:95,dps:95},HEALER:{tank:101,healer:95,dps:95},DAMAGER:{tank:50,healer:50,dps:35,pet:25}};
+let S,view="home",more=false,hot="",playing=!matchMedia("(prefers-reduced-motion:reduce)").matches,mouseAt=-1,hp,php,inc;
+function preset(p){S={p,on:true,role:"",own:{},sets:{"":BASE()},frames:true,plates:false,show:"Nameplates",nfill:false,p_group:70,p_others:50,p_pets:35,pa_group:0,pa_others:0,pa_pets:0};
+ for(const r in ROLE)S.sets[r]={...BASE(),...STARTS[r]};
+ if(p==="healer"){S.own.HEALER=true;S.role="HEALER";S.plates=true;Object.assign(S.sets.HEALER,{tank:100,you:true,crit:true,heals:true})}
+ hp=RAID.map(m=>m[4]);php=PLATES.map(m=>m[4]);inc=RAID.map(()=>0);view="home";more=false}
+const PAGE=k=>/^p_|^pa_|^(plates|frames|show|nfill)$/.test(k)?S:S.sets[S.role],V=k=>PAGE(k)[k],put=(k,v)=>{PAGE(k)[k]=v};
+const onPlates=()=>view==="plates"||view==="phidden";
+/* a member's opacity, in the order the addon goes by: target, you, offline, dead, far, then health */
+function curve(h,below,floor){if(below>=101)return 1;if(below<=0)return floor;const b=below>=100?.999:below/100,r=V("fade")/100;return h<b?1:r&&b<1?Math.max(floor,1-(1-floor)*clamp((h-b)/Math.min(r,1-b))):floor}
+function look(m,i){const h=clamp(hp[i]+(V("heals")?inc[i]:0)),t=m[3],mo=i===mouseAt?V("mouse")/100:0;
+ if(t==="target"&&V("target")>=100||t==="you"&&V("you"))return 1;
+ if(HID[t])return Math.max(V("a_"+t)/100,mo);
+ let f=V("a_"+m[2])/100;if(t==="target")f=Math.max(f,V("target")/100);return curve(h,V(m[2]),Math.max(f,mo))}
+const plook=(m,i)=>m[3]==="target"?1:curve(php[i],V("p_"+m[2]),V("pa_"+m[2])/100);
+const covers=m=>hot&&(hot===m[3]||hot===m[2]&&!HID[m[3]]||hot==="alive"&&!HID[m[3]]);
+const fill=c=>`background-image:url(${ART.fill});background-color:${c}`;
+function stage(){
+ $("stage").innerHTML=onPlates()?PLATES.map((m,i)=>`<button class="pl" data-hit="${i}" aria-label="Hurt ${m[0]}" style="left:${(i<4?46:104)+(i%4)*116}px;top:${i<4?38:100}px"><span style="color:${CLASS[m[1]]}"></span><div><u style="${fill(CLASS[m[1]])}"></u></div></button>`).join("")
+ :RAID.map((m,i)=>`<button class="m" data-hit="${i}" aria-label="Hurt ${m[0]}" style="left:${43+(i%5)*96}px;top:${14+Math.floor(i/5)*51}px"><span class="f"><span class="p" style="${fill("#4fd36a")}"></span><span class="h" style="${fill(HID[m[3]]&&m[3]!=="far"?"#4d4d4d":CLASS[m[1]])}"></span><span class="nm">${m[0]}</span><span class="tg">${TAG[m[3]]||""}</span></span>${m[3]==="target"?`<img class="gl" src="${ART.target}" alt="">`:""}<img class="gl cr" src="${ART.crit}" alt=""><img class="ic" src="${m[3]==="debuff"?ART.debuff:ART.ready}" alt=""></button>`).join("");paint()}
+function paint(){
+ const now=performance.now()/1000;
+ if(onPlates()){document.querySelectorAll(".pl").forEach((e,i)=>{const m=PLATES[i],a=plook(m,i),h=php[i],s=e.firstChild,names=S.show==="Names";s.style.opacity=a;e.lastChild.style.opacity=names?0:a;s.textContent=m[0];
+  s.style.cssText=`opacity:${a};color:${CLASS[m[1]]};`+(S.nfill?`background:linear-gradient(90deg,${CLASS[m[1]]} ${h*100}%,#777 0) 50%/${m[0].length*7.4}px 100% no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none`:"");
+  e.querySelector("u").style.width=h*100+"%";e.classList.toggle("lit",hot===m[2])})}
+ else document.querySelectorAll(".m").forEach((e,i)=>{const m=RAID[i],a=look(m,i),q=c=>e.querySelector(c),gone=m[3]==="dead"||m[3]==="offline";
+  q(".f").style.opacity=a;q(".h").style.width=(gone?1:hp[i])*88+"px";q(".p").style.width=(gone?0:clamp(hp[i]+inc[i]))*88+"px";
+  const t=q('img.gl:not(.cr)');if(t)t.style.opacity=a;
+  q(".cr").style.opacity=V("crit")&&!HID[m[3]]&&hp[i]<V("critAt")/100?(playing?.75+.25*Math.sin(now*6):1):0;
+  const ready=hot==="ready",ic=q(".ic");ic.style.opacity=m[3]==="debuff"&&!ready?(V("debuffs")?1:a):ready&&!gone?(V("ready")?1:a):0;if(m[3]==="debuff")ic.src=ready?ART.ready:ART.debuff;
+  e.classList.toggle("lit",!!covers(m))});
+ document.querySelectorAll(".hb[data-kind]").forEach(e=>{const k=e.dataset.kind,pl=!!PKIND[k],L=pl?PLATES:RAID,list=L.map((m,i)=>[m,i]).filter(([m])=>m[2]===k&&!HID[m[3]]);
+  list.forEach(([m,i],n)=>{const b=e.querySelectorAll("b")[n];if(b){b.style.left=(pl?php:hp)[i]*100+"%";b.style.opacity=Math.max(.35,pl?plook(m,i):look(m,i))}})});
+ $("pupil").setAttribute("cx",playing?13+Math.sin(now*1.5)*3:13);$("eye").style.opacity=playing?1:.5}
+/* rows */
+const say=v=>v>=101?"Always":v===100?"Any damage":v<=0?"Never":"< "+v+"%";
+const sw=(k,l,on=V(k))=>`<button class="sw ${on?"on":""}" data-t="${k}" role="switch" aria-checked="${!!on}" aria-label="${l}"></button>`;
+const pic=k=>`<img src="${ART[k]}" alt="">`;
+const dotsOf=k=>(PKIND[k]?PLATES:RAID).filter(m=>m[2]===k&&!HID[m[3]]).map(()=>"<b></b>").join("");
+const bar=(k,l,ic,kind)=>`<div class="row" data-hot="${kind}">${pic(ic)}<span class="n w1">${l}</span><div class="hb" data-s="${k}" data-kind="${kind}" data-a="0" data-b="101" tabindex="0" role="slider" aria-label="${l}: show below" aria-valuemin="0" aria-valuemax="101"><i style="background-image:url(${ART.fill})"></i>${dotsOf(kind)}<u></u></div><span class="val"></span></div>`;
+const slide=(k,l,a,b,fmt,h="",ic="")=>`<div class="row" data-hot="${h}">${ic?pic(ic):""}<span class="n" style="width:${ic?160:188}px">${l}</span><div class="sl" data-s="${k}" data-a="${a}" data-b="${b}" data-f="${fmt}" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}"><i></i><u></u></div><span class="val"></span></div>`;
+const line=(k,l,h="",cl="")=>`<div class="row ${cl}" data-hot="${h}"><span class="n">${l}</span><span class="sp"></span>${sw(k,l)}</div>`;
+const nav=(to,l,mid)=>`<div class="row go" data-go="${to}"><span class="n">${l}</span><span class="sp"></span>${mid}<button class="ch" data-go="${to}" aria-label="Open ${l}">\u203a</button></div>`;
+const works=r=>`<div class="row"><span class="n">Works in</span><span class="sp"></span><span class="rule" title="The rule editor the page has now">${r}</span></div>`;
+const FMT={pct:v=>v+"%",least:v=>v>=100?"Always":v<=0?"Off":"At least "+v+"%",fade:v=>v?v+"%":"Off"};
+const allOf=()=>onPlates()?Object.keys(PKIND).map(k=>"pa_"+k):Object.keys(HID).map(k=>"a_"+k);
+const get=k=>k==="all"?Math.max(...allOf().map(V)):V(k),mixed=()=>new Set(allOf().map(V)).size>1;
+const hiddenWord=()=>mixed()?"Mixed":V(allOf()[0])+"%";
+function sync(e){const k=e.dataset.s,v=get(k),val=e.nextElementSibling,u=e.querySelector("u"),i=e.querySelector("i");
+ if(e.classList.contains("hb")){const p=Math.min(v,100);u.style.left=p+"%";val.textContent=say(v);
+  if(k==="critAt"){i.style.clipPath=`inset(0 ${100-p}% 0 0)`}else{const f=(PKIND[e.dataset.kind]?V("pa_"+e.dataset.kind):V("a_"+e.dataset.kind))/100,to=v>=101?1:Math.max(f,.12),m=`linear-gradient(90deg,#000 ${p}%,rgba(0,0,0,${to}) ${Math.min(100,p+V("fade"))}%)`;i.style.webkitMaskImage=i.style.maskImage=v<=0?`linear-gradient(rgba(0,0,0,${to}),rgba(0,0,0,${to}))`:m}}
+ else{const a=+e.dataset.a,b=+e.dataset.b,p=(v-a)/(b-a)*100+"%";u.style.left=i.style.width=p;val.textContent=k==="all"&&mixed()?"Mixed":FMT[e.dataset.f](v)}
+ e.setAttribute("aria-valuenow",v);e.setAttribute("aria-valuetext",val.textContent)}
+function draw(){
+ document.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("on",b.dataset.p===S.p));$("page").classList.toggle("on",S.on);$("page").setAttribute("aria-checked",S.on);$("all").className=S.on?"":"off";
+ let h="",b="";const as=S.role?`<small>${ROLE[S.role]}</small>`:"",head=(t,x="",to="home")=>`<div class="head"><button class="back" data-go="${to}" aria-label="Back">\u2039</button><h1>${t}</h1>${x}</div>`;
+ if(view==="home"){const owns=Object.keys(ROLE).filter(r=>S.own[r]);
+  b=`<div class="capr"><span>Show below</span><span class="sp"></span>${owns.length?`<span class="pills">${["",...owns].map(r=>`<button class="${S.role===r?"on":""}" data-role="${r}">${r?ROLE[r]:"Every role"}</button>`).join("")}</span>`:""}</div>
+  <div class="card">${Object.keys(KIND).map(k=>bar(k,KIND[k],k,k)).join("")}
+  <div class="row fresh"><span class="n" style="width:104px">Critical glow</span>${sw("crit","Critical glow")}${V("crit")?`<div class="hb red" data-s="critAt" data-a="5" data-b="95" tabindex="0" role="slider" aria-label="Critical glow: below" aria-valuemin="5" aria-valuemax="95"><i style="background-image:url(${ART.fill})"></i><u></u></div><span class="val"></span>`:""}</div>
+  ${nav("hidden","Hidden members",`<span class="v">${hiddenWord()}</span>`)}</div>
+  <div class="card">${nav("frames","Party and raid frames",sw("frames","Party and raid frames"))}${nav("plates","Nameplates",sw("plates","Nameplates"))}</div>
+  <button class="more" data-m="1" aria-expanded="${more}">${more?"\u2212":"+"} More</button>${more?`<div class="card"><div class="row"><span class="n">Separate settings as</span><span class="sp"></span><span class="pills">${Object.keys(ROLE).map(r=>`<button class="${S.own[r]?"on":""}" data-own="${r}" aria-pressed="${!!S.own[r]}">${ROLE[r]}</button>`).join("")}</span></div>${slide("fade","Fade in gradually",0,50,"fade","alive")}${line("heals","Count heals on the way","","fresh")}</div>`:""}`}
+ else if(view==="hidden"){h=head("Hidden members",as);
+  b=`<div class="card">${slide("all","All of them",0,100,"pct","")}</div><div class="card">${Object.keys(HID).map(k=>slide("a_"+k,HID[k],0,100,"pct",k,ART[k]?k:"")).join("")}</div><div class="card">${line("debuffs","Keep debuffs in sight","debuff")}${line("ready","Keep ready checks in sight","ready")}</div>`}
+ else if(view==="frames"){h=head("Party and raid frames",as+sw("frames","Party and raid frames"));
+  b=`<div class="card">${works("(<b>dungeon</b> or <b>raid</b>) and not <em>dead</em>")}</div><div class="card">${line("you","You, always shown","you","fresh")}${slide("target","Your target",0,100,"least","target")}${slide("mouse","Under the mouse",0,100,"least","")}</div>`}
+ else if(view==="plates"){h=head("Nameplates",sw("plates","Nameplates"));
+  b=`<div class="card">${works("not <b>city</b> and not <em>dead</em>")}<div class="row"><span class="n">Show</span><span class="sp"></span><span class="pills">${["Nameplates","Names"].map(n=>`<button class="${S.show===n?"on":""}" data-show="${n}">${n}</button>`).join("")}</span></div>${line("nfill","Names drain with health")}</div>
+  <div class="capr">Show below</div><div class="card">${Object.keys(PKIND).map(k=>bar("p_"+k,PKIND[k],k==="pets"?"pet":k,k)).join("")}${nav("phidden","Hidden nameplates",`<span class="v">${hiddenWord()}</span>`)}</div>`}
+ else{h=head("Hidden nameplates","","plates");b=`<div class="card">${slide("all","All of them",0,100,"pct","")}</div><div class="card">${Object.keys(PKIND).map(k=>slide("pa_"+k,PKIND[k],0,100,"pct",k,k==="pets"?"pet":k)).join("")}</div>`}
+ $("head").innerHTML=h;$("body").innerHTML=b;document.querySelectorAll("[data-s]").forEach(sync);stage()}
+/* hands */
+const M=$("main");
+function setTo(e,v){const k=e.dataset.s;v=clamp(Math.round(v),+e.dataset.a,+e.dataset.b);if(k==="all")allOf().forEach(x=>put(x,v));else put(k,v);document.querySelectorAll("[data-s]").forEach(sync);paint()}
+M.addEventListener("pointerdown",ev=>{const e=ev.target.closest("[data-s]");if(!e||!S.on)return;ev.preventDefault();e.focus({preventScroll:true});e.setPointerCapture(ev.pointerId);
+ const mv=x=>{const r=e.getBoundingClientRect(),s=(x.clientX-r.left)/r.width,a=+e.dataset.a,b=+e.dataset.b;let v;if(b===101)v=s>1.015?101:s>.975?100:Math.round(s*20)*5;else v=Math.round((a+s*(b-a))/5)*5;setTo(e,v)};
+ mv(ev);e.onpointermove=mv;e.onpointerup=e.onpointercancel=()=>{e.onpointermove=null}});
+M.addEventListener("keydown",ev=>{const e=ev.target.closest("[data-s]"),d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[ev.key];if(e&&d&&S.on){ev.preventDefault();setTo(e,get(e.dataset.s)+d)}});
+M.addEventListener("click",ev=>{const c=ev.target.closest("button,[data-go]");if(!c)return;const D=c.dataset;
+ if(c.id==="page"){S.on=!S.on;return draw()}
+ if(c.id==="eye"){playing=!playing;return paint()}
+ if(!S.on)return;
+ if(D.hit){const L=onPlates()?php:hp,m=(onPlates()?PLATES:RAID)[D.hit];if(m[3]!=="dead"&&m[3]!=="offline")L[D.hit]=Math.max(.06,L[D.hit]-.3);return paint()}
+ if(D.t)put(D.t,!V(D.t));else if(D.role!==undefined)S.role=D.role;else if(D.own){S.own[D.own]=!S.own[D.own];S.role=S.own[D.own]?D.own:""}
+ else if(D.show)S.show=D.show;else if(D.m)more=!more;else if(D.go){view=D.go;hot="";M.scrollTop=0}else return;draw()});
+M.addEventListener("pointerover",ev=>{const r=ev.target.closest("[data-hot]"),t=ev.target.closest(".m");const was=hot,wm=mouseAt;hot=r?r.dataset.hot:"";mouseAt=t?+t.dataset.hit:-1;if(was!==hot||wm!==mouseAt)paint()});
+M.addEventListener("pointerleave",()=>{hot="";mouseAt=-1;paint()});
+document.querySelector(".bar").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;if(b.id==="mark"){b.classList.toggle("on",$("win").classList.toggle("new"))}else{preset(b.dataset.p);draw()}});
+/* the health drifts as on the page today; some members have a heal on the way */
+setInterval(()=>{if(!playing||!S.on)return;
+ const step=(L,who,k)=>L.forEach((v,i)=>{if(["dead","offline"].includes(who[i][3]))return;v+=.002;if(Math.random()<(who[i][2]==="tank"?.02:.008))v-=.08+Math.random()*.22;L[i]=clamp(v,.08,1)});
+ if(onPlates())step(php,PLATES);else{step(hp,RAID);inc.forEach((v,i)=>{if(v){if(Math.random()<.06){hp[i]=clamp(hp[i]+v);inc[i]=0}}else if(hp[i]>0&&hp[i]<.75&&Math.random()<.02)inc[i]=.25})}
+ paint()},100);
+const fit=()=>{$("win").style.zoom=Math.min(1,(document.documentElement.clientWidth-28)/920)};addEventListener("resize",fit);fit();
+preset("healer");draw();
+}
+</script></body></html>

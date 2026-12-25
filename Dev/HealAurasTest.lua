@@ -568,19 +568,14 @@ ns.TestKit.Define({
 --   1 curve   the preview's curve (ns.HealVisionCurveAt) against the game's own
 --             (C_CurveUtil, Evaluate) on the same points: lines, fade ranges,
 --             opacities and healths across the board (PASS/FAIL)
---   2 page    Settings at Heal Vision: the preview shown above the tabs,
---             overlapping nothing, the tabs under it, a shot
---   3 rules   health set by hand, paused: each member's opacity as Rule goes
---             (below the line shown, fading, hidden; tanks at 100%; your
---             target; dead, offline, far away), on the tile too (PASS/FAIL)
---   4 role    the Tank tab with its own line: the preview goes by the tab
---             picked, Default's again after (PASS/FAIL)
---   5 plates  the Nameplates tab: its plates, the dead hidden, your target
---             shown, a shot (PASS/FAIL)
---   6 point   the Tanks row watched is the page's own; taken as pointed at,
---             both tanks outlined, no one else, the words about tanks, a shot
---   7 scroll  scrolled down: the preview still in sight, a shot
---   8 cost    100 ticks timed, memory before and after (logged, PASS under 0.2 ms)
+-- (The one-page redesign, 2026-12-25; its settings and views: Tools/offline/healpage.lua.)
+--   2 page    the home: in sight, nothing covered, every bar's line where its setting is, a shot
+--   3 views   each row clicked: its page, its shot, nothing covered, < back
+--   4 clicks  its own controls clicked: the line moved, Critical glow, a role of its own, frames off and on
+--   5 rules   health set by hand, paused: each member's opacity as Rule goes, on the tile too
+--   6 plates  the Nameplates page's plates, Names drain with health, a shot
+--   7 point   the Tanks row taken as pointed at: both tanks outlined, no one else
+--   8 cost    100 ticks timed, memory before and after (logged, PASS under 0.3 ms)
 -- Settings put back at the end. Into CinematicDB.hvPreviewTestLog. Dev copy only.
 local PREVIEW_SETTINGS = { healVisionShowBelow = 0.8, healVisionMinAlpha = 0.25, healVisionFadeRange = 0.1,
 	healVisionTankBelow = 1, healVisionTankAlpha = 0.25, healVisionHealerBelow = 0.7, healVisionHealerAlpha = 0.25,
@@ -588,7 +583,10 @@ local PREVIEW_SETTINGS = { healVisionShowBelow = 0.8, healVisionMinAlpha = 0.25,
 	healVisionDeadAlpha = 0.25, healVisionOfflineAlpha = 0.3, healVisionFarAlpha = 0.4, healVisionOwn_TANK = false,
 	healVisionShowBelow_TANK = 0.5, healVisionPlateGroupBelow = 0.7, healVisionPlateGroupAlpha = 0,
 	healVisionPlateOthersBelow = 0.5, healVisionPlateOthersAlpha = 0, healVisionPlatePetBelow = 0.35,
-	healVisionPlatePetAlpha = 0, healVisionPlatesShow = "plates" }
+	healVisionPlatePetAlpha = 0, healVisionPlatesShow = "plates", handleHealVision = true, visionsAll = true,
+	healVisionYou = false, healVisionCritical = false, healVisionCriticalBelow = 0.35, healVisionCountHeals = false,
+	healVisionNameFill = false, healVisionOwn_HEALER = false, healVisionOwn_DAMAGER = false }
+for _, key in pairs(ns.HEAL_VISION_TABS or {}) do PREVIEW_SETTINGS[key] = true end
 local previewKeys = {}
 for key in pairs(PREVIEW_SETTINGS) do previewKeys[#previewKeys + 1] = key end
 table.sort(previewKeys)
@@ -600,7 +598,7 @@ local function Expect(r, i, want, what)
 	local preview = Preview()
 	local alpha, state = preview:Look(i)
 	local tile = preview:Tile(i)
-	local shown = tile and tile:GetAlpha() or -1
+	local shown = tile and tile.face:GetAlpha() or -1
 	local name = preview:Members()[i][1]
 	r:Verdict(alpha and math.abs(alpha - want) < 0.01 and math.abs(shown - want) < 0.01,
 		("%s (%s): %.2f %s, tile %.2f, %.2f wanted"):format(name, what, alpha or -1, tostring(state), shown, want))
@@ -612,38 +610,45 @@ local function SetHealth(r, list)
 	preview:Refresh()
 	r:Sleep(0.15)
 end
--- (The page open, on its first tabs, for a step run alone: run q9722 ran
--- "scroll" alone, the page shut, and failed "no preview". The settings set
--- the same as the page step's.)
+-- (The page open at its home, for a step run alone too.)
 local function Opened(r)
-	local preview = Preview()
-	if preview and preview:IsVisible() then return preview end
 	for key, value in pairs(PREVIEW_SETTINGS) do r:Set(key, value) end
-	ns.OpenOptions("Heal Vision")
-	r:Sleep(1)
-	local page = Page()
-	if page then
-		page.topTabs[1]:Click()
-		page.roleTabs[1]:Click()
+	local preview = Preview()
+	if not (preview and preview:IsVisible()) then
+		ns.OpenOptions("Heal Vision")
+		r:Sleep(1)
 	end
-	r:Log("the page opened for this step (run alone)")
-	return Preview()
+	local page = Page()
+	if not page then return nil end
+	page.SetRole(nil)
+	page.OpenMore(false)
+	page.Show("home")
+	r:Sleep(0.2)
+	return page.preview
 end
-
 local function ScrollTo(r, at)
-	local canvas = Page() and Page().canvas
-	local scroll = canvas and canvas.scroll
+	local scroll = Page() and Page().canvas.scroll
 	if not scroll then return end
 	local range = tonumber(scroll:GetVerticalScrollRange()) or 0
 	scroll:SetVerticalScroll(math.max(0, math.min(range, at)))
 	r:Log(("scrolled to %.0f of %.0f"):format(math.min(range, at), range))
 end
+-- Seen, not only shown: an off card fades the page (run qbbaf).
+local function Seen(r, frame, what)
+	local alpha = frame:GetEffectiveAlpha()
+	r:Verdict(frame:IsVisible() and alpha > 0.9, ("%s in sight: visible %s, alpha %.2f"):format(what,
+		tostring(frame:IsVisible()), alpha))
+end
+local function Clear(r, frame, what)
+	local hits = r:Overlaps(frame, Page().canvas)
+	r:Verdict(#hits == 0, what .. " covers nothing: " .. (#hits > 0 and table.concat(hits, ", ") or "clear"))
+end
 
 ns.TestKit.Define({
 	name = "hvpreview",
 	key = "hvPreviewTest",
-	title = "Heal Vision: the page's preview",
-	about = "the Heal Vision page's preview: its curve against the game's, each rule, role tab, plates, pointing, scroll, cost",
+	title = "Heal Vision: the new page",
+	about = "the Heal Vision page: its picture, each view, its own controls clicked, each rule, plates, cost",
 	needs = "nothing: anywhere, out of a fight",
 	gamepad = false,
 	settings = previewKeys,
@@ -686,25 +691,81 @@ ns.TestKit.Define({
 			end
 			r:Verdict(off == 0, ("%d of %d points differ from the game's curve %s"):format(off, checked, worst))
 		end },
-		{ key = "page", title = "the preview on the page", handsOff = true, run = function(r)
-			for key, value in pairs(PREVIEW_SETTINGS) do r:Set(key, value) end
+		{ key = "page", title = "the home", handsOff = true, run = function(r)
 			ns.TestKit.CloseSettings()
-			ns.OpenOptions("Heal Vision")
-			r:Sleep(1)
-			local page, preview = Page(), Preview()
-			if not (page and preview) then return r:Fail("no preview on the page (ns.healVisionPage " .. tostring(page) .. ")") end
-			page.topTabs[1]:Click()
-			page.roleTabs[1]:Click()
+			local preview = Opened(r)
+			if not preview then return r:Fail("no page (ns.healVisionPage " .. tostring(Page()) .. ")") end
+			preview:Pause(true)
+			Seen(r, preview, "the picture")
+			Clear(r, preview, "the picture")
+			for _, key in ipairs({ "healVisionTankBelow", "healVisionHealerBelow", "healVisionShowBelow", "healVisionPetBelow" }) do
+				local bar = Page().Control(key)
+				Seen(r, bar, key)
+				r:Verdict(bar:GetValue() == ns.HealVisionLine.FromSaved(PREVIEW_SETTINGS[key]), ("%s: line at %s, says %s"):format(
+					key, tostring(bar:GetValue()), tostring(bar.valueText:GetText())))
+			end
+			local scroll = Page().canvas.scroll
+			r:Log(("the page scrolls %.0f px"):format(tonumber(scroll:GetVerticalScrollRange()) or -1))
+			r:Set("healVisionCritical", true)
+			preview:SetHealth(8, 0.2)
+			preview:SetHealth(11, 0.15)
+			Page().Show("home")
+			r:Sleep(0.3)
+			r:Shot("the home, Critical glow on two members", { behind = SettingsPanel })
+			Page().OpenMore(true)
+			r:Sleep(0.3)
+			ScrollTo(r, 500)
+			r:Sleep(0.6)
+			Seen(r, preview, "scrolled down, the picture")
+			r:Shot("+ More, scrolled down: the picture stays", { behind = SettingsPanel })
 			ScrollTo(r, 0)
-			r:Sleep(0.5)
-			r:Verdict(preview:IsVisible(), "the preview shows")
-			r:Log(("preview %.0f x %.0f, top %s"):format(preview:GetWidth(), preview:GetHeight(), tostring(preview:GetTop())))
-			local hits = r:Overlaps(preview, page.canvas)
-			r:Verdict(#hits == 0, "the preview overlaps nothing: " .. (#hits > 0 and table.concat(hits, ", ") or "clear"))
-			local tabTop, bottom = page.topTabs[1]:GetTop(), preview:GetBottom()
-			r:Verdict(tabTop and bottom and tabTop <= bottom - 4,
-				("the tabs under it: tab top %s, preview bottom %s"):format(tostring(tabTop), tostring(bottom)))
-			r:Shot("Heal Vision page: the preview over the tabs", { behind = SettingsPanel })
+		end },
+		{ key = "views", title = "each page a row leads to", handsOff = true, run = function(r)
+			local preview = Opened(r)
+			if not preview then return r:Fail("no page") end
+			preview:Pause(true)
+			for _, id in ipairs({ "hidden", "frames", "plates", "platehidden" }) do
+				if id == "hidden" then Page().hiddenRow:Click() else Page().Show(id) end
+				r:Sleep(0.4)
+				local frame = Page().views[id]
+				r:Verdict(Page().View() == id and frame:IsVisible(), id .. ": opened")
+				Seen(r, frame.head, id .. ": its name")
+				Clear(r, frame.head, id .. ": its name")
+				r:Shot("page " .. id, { behind = SettingsPanel })
+				frame.back:Click()
+				r:Verdict(Page().View() == (id == "platehidden" and "plates" or "home"), id .. ": < leads back")
+			end
+			Page().Show("home")
+		end },
+		{ key = "clicks", title = "its own controls", handsOff = true, run = function(r)
+			local preview = Opened(r)
+			if not preview then return r:Fail("no page") end
+			local db, page = ns.GetDB(), Page()
+			page.Control("healVisionTankBelow"):SetValue(60)
+			r:Verdict(db.healVisionTankBelow == 0.6, "Tanks' line at 60%: saved " .. tostring(db.healVisionTankBelow))
+			page.Control("healVisionTankBelow"):SetValue(101)
+			r:Verdict(db.healVisionTankBelow == 0.999, "at any damage: saved " .. tostring(db.healVisionTankBelow))
+			page.Control("healVisionCritical"):Click()
+			r:Verdict(db.healVisionCritical == true and page.Control("healVisionCriticalBelow"):IsVisible(),
+				"Critical glow on: its bar shows")
+			page.Control("healVisionCritical"):Click()
+			r:Verdict(not page.Control("healVisionCriticalBelow"):IsVisible(), "off: its bar goes")
+			page.OpenMore(true)
+			page.Control("healVisionOwn_HEALER"):Click()
+			r:Verdict(page.Role() == "HEALER", "Healer gets its own: the page shows Healer's")
+			local mine = db.healVisionShowBelow
+			r:Set("healVisionShowBelow_HEALER", db.healVisionShowBelow_HEALER)
+			page.Control("healVisionShowBelow"):SetValue(33)
+			r:Verdict(db.healVisionShowBelow_HEALER == 0.33 and db.healVisionShowBelow == mine, "Damage at 33%: only Healer's changed")
+			r:Sleep(0.3)
+			r:Shot("a role of its own: the buttons by Show below", { behind = SettingsPanel })
+			page.Control("healVisionOwn_HEALER"):Click()
+			page.OpenMore(false)
+			local frames = ns.HEAL_VISION_TABS.FRAMES
+			page.Control(frames):Click()
+			r:Verdict(db[frames] == false and not page.Control("healVisionTankBelow"):IsEnabled(), "frames off: the bars greyed")
+			page.Control(frames):Click()
+			r:Verdict(db[frames] == true and page.Control("healVisionTankBelow"):IsEnabled(), "and back on")
 		end },
 		{ key = "rules", title = "each rule's opacity", handsOff = true, run = function(r)
 			local preview = Opened(r)
@@ -728,29 +789,19 @@ ns.TestKit.Define({
 			r:Sleep(0.15)
 			Expect(r, 13, 0.25, "far away at 100%: by their health instead (full: hidden)")
 			Expect(r, 3, 0.5, "your target, target 50%: hidden no fainter than 50%")
-			local shown, fading, hidden = preview:Counts()
-			r:Verdict(shown + fading + hidden == 15, ("counts: %d shown, %d fading, %d hidden"):format(shown, fading, hidden))
-			r:Log("words: " .. tostring(preview.say:GetText()) .. " | " .. tostring(preview.counts:GetText()))
-		end },
-		{ key = "role", title = "the role tab picked", handsOff = true, run = function(r)
-			local preview = Opened(r)
-			local page = Page()
-			if not preview then return r:Fail("no preview") end
-			r:Set("healVisionOwn_TANK", true)
-			r:Set("healVisionShowBelow_TANK", 0.5)
-			page.roleTabs[2]:Click()
+			r:Set("healVisionYou", true)
+			SetHealth(r, { [2] = 1 })
+			Expect(r, 2, 1, "you at full health, always shown")
+			r:Set("healVisionCountHeals", true)
+			preview:SetComing(4, 0.2)
 			SetHealth(r, { [4] = 0.7 })
-			Expect(r, 4, 0.25, "Tank tab, its own line 50%: damage at 70% hidden")
-			page.roleTabs[1]:Click()
-			preview:Refresh()
-			r:Sleep(0.15)
-			Expect(r, 4, 1, "Default tab again, line 80%: shown")
+			Expect(r, 4, 0.25, "damage at 70%, a 20% heal on the way, line 80%: hidden")
 		end },
-		{ key = "plates", title = "the Nameplates tab", handsOff = true, run = function(r)
+		{ key = "plates", title = "the Nameplates page", handsOff = true, run = function(r)
 			local preview = Opened(r)
 			local page = Page()
 			if not preview then return r:Fail("no preview") end
-			page.topTabs[2]:Click()
+			page.Show("plates")
 			r:Sleep(0.3)
 			r:Verdict(#preview:Members() == 7, ("the plates shown: %d (7 wanted)"):format(#preview:Members()))
 			SetHealth(r, { [1] = 0.6, [2] = 1, [3] = 1, [4] = 0.45, [5] = 0.95, [6] = 0.3 })
@@ -761,8 +812,11 @@ ns.TestKit.Define({
 			Expect(r, 4, 1, "another player at 45%, line 50%: shown")
 			Expect(r, 5, 0, "another player at 95%: hidden")
 			Expect(r, 6, 1, "pet at 30%, line 35%: shown")
-			r:Shot("Nameplates tab: the plates preview", { behind = SettingsPanel })
-			page.topTabs[1]:Click()
+			page.Control("healVisionNameFill"):Click()
+			r:Verdict(ns.GetDB().healVisionNameFill == true, "Names drain with health, clicked")
+			r:Sleep(0.3)
+			r:Shot("Nameplates page: names drained", { behind = SettingsPanel })
+			page.Show("home")
 			r:Sleep(0.3)
 		end },
 		-- (Hands off since run 2: in qfb85 the test box sat over the Tanks row, the
@@ -773,11 +827,8 @@ ns.TestKit.Define({
 			if not preview then return r:Fail("no preview") end
 			preview:Pause(false)
 			local row = preview:WatchedRow("tank")
-			local label
-			for _, region in ipairs(row and { row:GetRegions() } or {}) do
-				if region.GetText and region:GetText() then label = region:GetText() end
-			end
-			r:Verdict(row and row:IsVisible() and label and label:find(ns.L["Tanks"], 1, true) ~= nil,
+			local label = row and row.words and row.words:GetText()
+			r:Verdict(row and row:IsVisible() and label == ns.L["Tanks"],
 				"the row watched for tanks is the page's Tanks row: " .. tostring(label))
 			preview:ForcePoint("tank")
 			r:Sleep(0.3)
@@ -786,109 +837,8 @@ ns.TestKit.Define({
 			local others = 0
 			for i = 1, 15 do if i ~= 1 and i ~= 6 and Outlined(i) then others = others + 1 end end
 			r:Verdict(others == 0, others .. " others outlined (0 wanted)")
-			local words = tostring(preview.say:GetText())
-			r:Verdict(words:find(ns.L["Tanks"], 1, true) ~= nil, "the words: " .. words)
 			r:Shot("pointing at the Tanks row: tanks outlined", { behind = SettingsPanel })
 			preview:ForcePoint(nil)
-		end },
-		{ key = "scroll", title = "scrolled down", handsOff = true, run = function(r)
-			local preview = Opened(r)
-			if not preview then return r:Fail("no preview") end
-			local canvas = Page() and Page().canvas
-			local range = canvas and canvas.scroll and canvas.scroll:GetVerticalScrollRange()
-			ScrollTo(r, 500)
-			r:Sleep(0.8)
-			-- (Run 3 (qf733): the pin is made, but the hub's room over the page is
-			-- 44 px: 0.06 of the preview, under the 0.1 it holds at, on every
-			-- Style page too. Since 2026-12-11 it's held under the hub's top line,
-			-- over the page's view (StylePages.lua's PinSpot): a PASS now, the same
-			-- checks as every Style page's (ns.DevPinHeld, Dev/StyleStudioTest.lua).)
-			local pin = preview.pin
-			r:Verdict(not ns.StylePopout or pin ~= nil, "the Style pin made for the preview")
-			if not (pin and ns.DevPinHeld) then return end
-			local hubTop, viewTop = pin.hub:GetTop(), pin.scroll:GetTop()
-			r:Log(("room over the page %s px"):format(tostring(hubTop and viewTop and hubTop - viewTop)))
-			ns.DevPinHeld(r, preview, "Heal Vision")
-			r:Shot("scrolled down: the preview held under the path bar", { behind = SettingsPanel })
-			ScrollTo(r, 0)
-			if ns.DevPinSettled then ns.DevPinSettled(r) else r:Sleep(0.5) end
-			ns.DevPinBack(r, preview, "Heal Vision", range)
-		end },
-		-- (Run 3: why no pin in qfb85 and qe400 (pin nil both times, the
-		-- Hide/Show fix didn't change it). Every condition StylePages.lua's
-		-- PinParts and UpdateSticky ask, logged, and a Style page's preview
-		-- (Bubble Style) the same way, A/B.)
-		{ key = "pinprobe", title = "why the pin didn't hold: its conditions", handsOff = true, run = function(r)
-			local function Chain(frame, label)
-				local each, depth, hub, scroll = frame, 0, nil, nil
-				while each and depth < 25 do
-					local kind = each.GetObjectType and each:GetObjectType() or "?"
-					if kind == "ScrollFrame" and not scroll then scroll = each end
-					if each.hubSearch and not hub then hub = each end
-					r:Log(("%s parent %d: %s %s visible %s hubSearch %s"):format(label, depth, kind,
-						tostring(each.GetName and each:GetName()), tostring(each.IsVisible and each:IsVisible()),
-						tostring(each.hubSearch ~= nil)))
-					if each == UIParent then break end
-					each = each.GetParent and each:GetParent()
-					depth = depth + 1
-				end
-				return hub, scroll
-			end
-			local function Listed(preview)
-				for _, each in ipairs(ns.STYLE_PREVIEWS or {}) do if each == preview then return true end end
-				return false
-			end
-			local function Probe(preview, label)
-				local hub, scroll = Chain(preview, label)
-				r:Log(("%s: stackSpot %s, pin %s, popButton %s, in STYLE_PREVIEWS %s"):format(label,
-					tostring(preview.stackSpot ~= nil), tostring(preview.pin ~= nil), tostring(preview.popButton ~= nil),
-					tostring(Listed(preview))))
-				if hub and scroll then
-					local viewTop, hubTop, hubLeft = scroll:GetTop(), hub:GetTop(), hub:GetLeft()
-					local searchLeft = hub.hubSearch:GetLeft()
-					r:Log(("%s: hub top %s, view top %s, room above %s, hub left %s, search left %s (shown %s), preview %.0fx%.0f")
-						:format(label, tostring(hubTop), tostring(viewTop),
-						tostring(hubTop and viewTop and hubTop - viewTop), tostring(hubLeft), tostring(searchLeft),
-						tostring(hub.hubSearch:IsShown()), preview:GetWidth(), preview:GetHeight()))
-				end
-				return scroll
-			end
-			ns.OpenOptions("Heal Vision")
-			r:Sleep(0.8)
-			local preview = Preview()
-			if not preview then return r:Fail("no preview") end
-			local scroll = Probe(preview, "heal")
-			preview:Hide()
-			preview:Show()
-			r:Sleep(0.3)
-			r:Log("heal after Hide/Show now: pin " .. tostring(preview.pin ~= nil))
-			if scroll then
-				scroll:SetVerticalScroll(scroll:GetVerticalScrollRange())
-				r:Sleep(0.8)
-				local pin = preview.pin
-				r:Log(("heal scrolled to the bottom: pin %s, on %s, target %s"):format(tostring(pin ~= nil),
-					tostring(pin and pin.on), tostring(pin and pin.target)))
-				r:Shot("heal scrolled to the bottom (probe)", { behind = SettingsPanel })
-				scroll:SetVerticalScroll(0)
-			end
-			ns.OpenOptions("Bubble Style")
-			r:Sleep(0.8)
-			local bubble
-			for _, each in ipairs(ns.STYLE_PREVIEWS or {}) do
-				if each:IsVisible() then bubble = each end
-			end
-			if not bubble then return r:Log("Bubble Style: no Style preview visible") end
-			local bubbleScroll = Probe(bubble, "bubble")
-			if bubbleScroll then
-				bubbleScroll:SetVerticalScroll(bubbleScroll:GetVerticalScrollRange())
-				r:Sleep(0.8)
-				local pin = bubble.pin
-				r:Log(("bubble scrolled to the bottom: pin %s, on %s, target %s"):format(tostring(pin ~= nil),
-					tostring(pin and pin.on), tostring(pin and pin.target)))
-				r:Shot("Bubble Style scrolled to the bottom (probe)", { behind = SettingsPanel })
-				bubbleScroll:SetVerticalScroll(0)
-			end
-			ns.TestKit.CloseSettings()
 		end },
 		{ key = "cost", title = "its cost", handsOff = true, run = function(r)
 			local preview = Opened(r)
@@ -901,7 +851,7 @@ ns.TestKit.Define({
 			local ms = (debugprofilestop() - start) / 100
 			local kb = collectgarbage("count") - before
 			r:Log(("100 ticks (a read every 5th): %.3f ms a tick, %.1f KB made (%.0f bytes a tick)"):format(ms, kb, kb * 1024 / 100))
-			r:Verdict(ms < 0.2, ("%.3f ms a tick (under 0.2 wanted)"):format(ms))
+			r:Verdict(ms < 0.3, ("%.3f ms a tick (under 0.3 wanted, the bars' dots with it)"):format(ms))
 			ns.TestKit.CloseSettings()
 		end },
 	},

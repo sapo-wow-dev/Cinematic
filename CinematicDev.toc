@@ -128,6 +128,7 @@ UI\CooldownGrid.lua
 Visions\RangeHint.lua
 Visions\RangeLooks.lua
 Visions\HealVisionFrames.lua
+Visions\HealVisionPage.lua
 UI\Chat.lua
 UI\ChatCopy.lua
 UI\Bubbles.lua
