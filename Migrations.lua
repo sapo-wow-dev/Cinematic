@@ -9154,8 +9154,8 @@ end
 -- What a player sees stays: a profile playing the camera without the vision gets the page on with only
 -- its camera; one with the scene off gets Camera off (the portal its switch says is on plays now: the
 -- user, 2026-12-24); one that made the scene its own (a script or a copy, a When, its triggers), or with
--- Visions off or not loaded, keeps it on the Scenes page. With Enable Cameras off nothing played: only
--- the scene's own off is read. Every saved profile, reset point and backup too. Its old settings are left
+-- Visions off or not loaded, keeps it on the Scenes page. With Auto Cams off no scene played: Camera off
+-- too. With Enable Cameras off nothing played: only the scene's own off is read. Every saved profile, reset point and backup too. Its old settings are left
 -- as they were, unread. Cost: once ever, a profile's base each (a few ms).
 -- (t: a profile's settings, live or saved; base: what it saves against. Tools/offline/teleportpagematrix.lua.)
 function ns.TeleportPageFromScene(t, base, visionsLoaded)
@@ -9185,7 +9185,7 @@ function ns.TeleportPageFromScene(t, base, visionsLoaded)
 			if type(t[list]) == "table" and t[list]["trig:" .. key] ~= nil then own = true end
 		end
 	end
-	local plays = not Off("Hearth") and V("cameraScenes") ~= false
+	local plays = not Off("Hearth") and V("cameraScenes") ~= false and V("cameraAuto") ~= false
 	if own or plays and (visionsLoaded == false or V("visionsAll") == false) then
 		t.teleportVisionScene, t.teleportVisionCamera = true, false
 	elseif not plays then
