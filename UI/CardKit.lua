@@ -581,15 +581,7 @@ function ns.CardPage(kit, canvas, content, spec)
 			running = function() return playedAt ~= nil end, stop = StopPlaying })
 		local eye = ns.MakeDemoEye and ns.MakeDemoEye(picture, how.key, { size = 22 })
 		if eye then
-			eye.RowEnter = function()
-				eye:LookRound()
-				eye:Update()
-				GameTooltip:SetOwner(eye, "ANCHOR_RIGHT")
-				GameTooltip:SetText(how.name, 1, 0.82, 0)
-				GameTooltip:AddLine(eye.blocked or (eye.running and L["Click to stop it."] or how.tip), 1, 1, 1, true)
-				GameTooltip:Show()
-			end
-			eye.RowLeave = function() GameTooltip:Hide() end
+			eye:SetTip(how.name, how.tip)
 			eye:SetPoint("TOPRIGHT", picture, "TOPRIGHT", -14, -12)
 			eye:SetFrameLevel(fx:GetFrameLevel() + 30)
 			ns.ShowMeListen(function() eye:Update() end)

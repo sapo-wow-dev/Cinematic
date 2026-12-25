@@ -4023,15 +4023,7 @@ function ns.CreateVitalsVisionPanel(kit)
 		eye = ns.MakeDemoEye and ns.ShowMeAvailable("vitals_picture")
 			and ns.MakeDemoEye(picture, "vitals_picture", { size = 22 }) or nil
 		if eye then
-			eye.RowEnter = function()
-				eye:LookRound()
-				eye:Update()
-				GameTooltip:SetOwner(eye, "ANCHOR_RIGHT")
-				GameTooltip:SetText(name, 1, 0.82, 0)
-				GameTooltip:AddLine(eye.blocked or (eye.running and L["Click to stop it."] or line), 1, 1, 1, true)
-				GameTooltip:Show()
-			end
-			eye.RowLeave = function() GameTooltip:Hide() end
+			eye:SetTip(name, line)
 			eye:SetPoint("TOPRIGHT", picture, "TOPRIGHT", -14, -12)
 			eye:SetFrameLevel(fx:GetFrameLevel() + 30)
 		end

@@ -9,6 +9,13 @@ local function Check(ok, text)
 end
 for _, key in ipairs({ "visionsAll", "styleGeneral", "lowHealth", "lowHealthStyle" }) do db[key] = true end
 ns.ManaVisionHasMana = function() return true end
+local eye -- (the picture's demo eye)
+local makeEye = ns.MakeDemoEye
+ns.MakeDemoEye = function(parent, demo, ...)
+	local made = makeEye(parent, demo, ...)
+	if demo == "vitals_picture" then eye = made end
+	return made
+end
 ns.MakeLazyPages("vitalspage test")
 ns.OpenOptions("Vitals Vision")
 local T = assert(ns.VitalsVisionPageTest, "the page wasn't made")
@@ -60,6 +67,32 @@ Check(not T.State().more, "More starts closed")
 T.OpenMore(true, "calm")
 Check(T.State().more, "More opens")
 T.OpenMore(false)
+
+-- The eye's tooltip follows its demo while the mouse stays on it (it kept the line it came up with:
+-- "Plays a fall" all through a run, 2026-12-25), and a demo ending elsewhere brings none up.
+do
+	local PLAY, STOP = ns.L["Plays a fall in the picture."], ns.L["Click to stop it."]
+	local line
+	local addLine = GameTooltip.AddLine
+	rawset(GameTooltip, "AddLine", function(tip, text, ...) line = text return addLine(tip, text, ...) end)
+	local function On(script) eye:GetScript(script)(eye, "LeftButton") end
+	On("OnEnter")
+	Check(line == PLAY, "pointed at: it says what it plays")
+	On("OnClick")
+	Check(T.State().playing and line == STOP, "clicked: it plays, and says a click stops it")
+	On("OnClick")
+	Check(not T.State().playing and not eye.running and line == PLAY, "clicked again: stopped, and says what it plays")
+	On("OnClick")
+	ns.StopShowMe()
+	Check(not T.State().playing and line == PLAY, "ended, the mouse still on it: says what it plays")
+	On("OnLeave")
+	GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+	line = nil
+	T.Play()
+	ns.StopShowMe()
+	Check(line == nil, "the mouse elsewhere: a run leaves the tooltip alone")
+	rawset(GameTooltip, "AddLine", addLine)
+end
 
 -- Full stays at least 5% under Starts.
 for _, pair in ipairs({ { "lowHealthStart", "lowHealthFull" }, { "lowManaVisionStart", "lowManaVisionFull" },

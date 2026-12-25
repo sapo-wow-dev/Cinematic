@@ -159,7 +159,12 @@ function ns.MakeDemoEye(parent, demo, opts)
 	function b:Update()
 		local running = ns.ShowMeRunning and ns.ShowMeRunning(demo)
 		local blocked = not running and ns.ShowMeBlocked and ns.ShowMeBlocked(demo, true)
-		self.running, self.blocked = running and true or false, blocked
+		running = running and true or false
+		local changed = running ~= self.running or blocked ~= self.blocked
+		self.running, self.blocked = running, blocked
+		-- (Its demo started or ended with the mouse still on it: its tooltip says so. It kept the
+		-- line it came up with, the user 2026-12-25.)
+		if changed and self.ShowTip and GameTooltip:IsOwned(self) then self.ShowTip() end
 		if not self.eye then
 			local c = blocked and DIM or running and GOLD or SOFT
 			self.icon:SetVertexColor(c[1], c[2], c[3])
@@ -201,10 +206,25 @@ function ns.MakeDemoEye(parent, demo, opts)
 			self.hoverAnim:Play()
 		end
 	end
+	-- A tooltip of its own, for an eye whose row has none: name, and line while a click plays it.
+	function b:SetTip(name, line)
+		function b.ShowTip()
+			GameTooltip:SetText(name, 1, 0.82, 0)
+			GameTooltip:AddLine(b.blocked or (b.running and L["Click to stop it."] or line), 1, 1, 1, true)
+			GameTooltip:Show()
+		end
+		self.RowEnter = function()
+			self:LookRound()
+			self:Update()
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			self.ShowTip()
+		end
+		self.RowLeave = function() GameTooltip:Hide() end
+	end
 	b:SetScript("OnEnter", function(self)
 		if self.RowEnter then self.RowEnter() else self:LookRound() end
 	end)
-	-- (No tooltip of its own: its row's, RowEnter/RowLeave, set by the row, called from
+	-- (No tooltip of its own unless SetTip gave one: its row's, RowEnter/RowLeave, set by the row, called from
 	-- its own scripts so GetScript runs them too.)
 	b:SetScript("OnLeave", function(self)
 		self:Update()

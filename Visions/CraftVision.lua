@@ -1758,15 +1758,7 @@ function ns.CreateCraftVisionPanel(kit)
 			eye = ns.MakeDemoEye(card, demo, { size = 22 })
 			eye:SetPoint("RIGHT", tick, "LEFT", -18, 0)
 			eye:SetFrameLevel(row:GetFrameLevel() + 2)
-			eye.RowEnter = function()
-				eye:LookRound()
-				eye:Update()
-				GameTooltip:SetOwner(eye, "ANCHOR_RIGHT")
-				GameTooltip:SetText(name, 1, 0.82, 0)
-				GameTooltip:AddLine(eye.blocked or (eye.running and L["Click to stop it."] or L["Click to see it."]), 1, 1, 1, true)
-				GameTooltip:Show()
-			end
-			eye.RowLeave = function() GameTooltip:Hide() end
+			eye:SetTip(name, L["Click to see it."])
 			eye:SetAlpha(0)
 		end
 		local each = { row = row, eye = eye, tick = tick, line = line, tag = tag, chev = chev, look = look }

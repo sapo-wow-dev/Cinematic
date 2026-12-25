@@ -653,15 +653,7 @@ function ns.CreateTeleportVisionPanel(kit)
 		ns.ShowMeAdd(demo, def)
 		if not (ns.MakeDemoEye and ns.ShowMeAvailable(demo)) then return nil end
 		local eye = ns.MakeDemoEye(parent, demo, { size = 22, fade = fade })
-		eye.RowEnter = function()
-			eye:LookRound()
-			eye:Update()
-			GameTooltip:SetOwner(eye, "ANCHOR_RIGHT")
-			GameTooltip:SetText(name, 1, 0.82, 0)
-			GameTooltip:AddLine(eye.blocked or (eye.running and L["Click to stop it."] or line), 1, 1, 1, true)
-			GameTooltip:Show()
-		end
-		eye.RowLeave = function() GameTooltip:Hide() end
+		eye:SetTip(name, line)
 		eyes[#eyes + 1] = eye
 		return eye
 	end
