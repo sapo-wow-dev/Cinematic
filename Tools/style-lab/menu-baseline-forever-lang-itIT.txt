@@ -4,9 +4,7 @@ Barre dei nomi > Amici: cut: In combattimento PvP
 Barre dei nomi > Nemici: cut: In combattimento PvP
 Barre dei nomi > Parti: cut: Evidenziazione del bersaglio
 Barre dei nomi > Parti: cut: Icone missioni/elementi
-Barre dei nomi > Smart: cut: Qualsiasi unità entro 11 m
-Barre dei nomi > Smart: cut: Qualsiasi unità oltre 28 m
-Barre dei nomi > Smart: cut: Qualsiasi unità oltre 40 m
+Barre dei nomi: cut: Predefinito
 Chat > Messaggi del gioco: cut: Creazioni degli altri giocatori
 Chat > Messaggi del gioco: cut: Tutti gli altri messaggi di sistema
 CineMode > Impostazioni > CineMode: box: Timer di calma (+15 right: 60 s dopo un combattimento)
@@ -59,7 +57,7 @@ Emote Vision: cut: Salutare con la mano, Fare l'occhiolino,
 Generale > Pages: cut: Gestore tempi di recupero
 Generale > Pages: cut: Testo di combattimento
 Impostazioni attivatore > Finisce: cut: Come dice il codice della sua telecamera
-Impostazioni di gioco trattenute: cut: 262 more
+Impostazioni di gioco trattenute: cut: 263 more
 Impostazioni di gioco trattenute: cut: Floating combat text on
 Impostazioni di gioco trattenute: cut: Game's damage numbers off
 Impostazioni di gioco trattenute: cut: Game's heal numbers off
@@ -171,6 +169,9 @@ Impostazioni telecamere > Telecamera passeggiata GdR: past: Telecamera corsa aut
 Impostazioni telecamere > Telecamera passeggiata GdR: past: Telecamera delle missioni (+631)
 Impostazioni telecamere > Telecamera passeggiata GdR: past: Telecamera di morte (+476)
 Impostazioni telecamere > Telecamera passeggiata GdR: past: Telecamera passeggiata GdR (+179)
+Intelligente: cut: Qualsiasi unità entro 11 m
+Intelligente: cut: Qualsiasi unità oltre 28 m
+Intelligente: cut: Qualsiasi unità oltre 40 m
 Interruttori barre: cut: Battlegrounds
 Interruttori barre: cut: Critters, minor mobs
 Interruttori barre: cut: Dungeons, raids
@@ -216,7 +217,7 @@ Richiede CineMode o barre dei nomi visibili: cut: Congratularsi, Esultare, Appla
 Richiede CineMode o barre dei nomi visibili: cut: Ringraziare, Inchinarsi, Salutare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Abbracciare
 Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Salutare
-Riquadri avanzati > Not running: cut: 205 more
+Riquadri avanzati > Not running: cut: 206 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
 Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
 Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh

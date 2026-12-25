@@ -1,5 +1,4 @@
-Activadores: cut: Personajes de misión
-Activadores: cut: Ponerte ausente (AFK)
+Activadores: cut: Visión de teletransporte
 Activadores: cut: You sit by a fire from its card or fire 
 Ajustes de cámara > Cámara AFK: past: Cámara de autocarrera (+223)
 Ajustes de cámara > Cámara AFK: past: Cámara de charla (+563)
@@ -86,7 +85,7 @@ Ajustes de cámara > Giro con ratón: past: Frame 131x24 in Giro con ratón (+65
 Ajustes de cámara > Giro con ratón: past: Frame 131x44 in Frame (+657)
 Ajustes de cámara > Giro con ratón: past: Giro con ratón (+657)
 Ajustes del activador > Termina: cut: Según diga el código de su cámara, po
-Ajustes del juego retenidos: cut: 260 more
+Ajustes del juego retenidos: cut: 263 more
 Ajustes del juego retenidos: cut: Floating combat text on
 Ajustes del juego retenidos: cut: Game's damage numbers off
 Ajustes del juego retenidos: cut: Game's heal numbers off
@@ -112,20 +111,6 @@ CineMode > Opciones > Perfiles: cut: Todo desactivado. Activa solo las partes
 CineMode > Opciones > Perfiles: cut: Tu interfaz se desvanece y vuelve cuando
 CineMode > Opciones > Perfiles: cut: Tu interfaz se queda como la tiene el ju
 CineMode > Opciones > Perfiles: cut: Un toque ligero. Tu interfaz solo se ate
-CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 1, Barra de acción 2 (
-CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 4 (derecha), Barra de a
-CineMode > Opciones > Teclas > Marcos: cut: Barra de acción 6, Barra de acción 7, 
-CineMode > Opciones > Teclas > Marcos: cut: Barra de salud personal, Barra de recurs
-CineMode > Opciones > Teclas > Marcos: cut: Barras de acción del mando
-CineMode > Opciones > Teclas > Marcos: cut: Beneficios y perjuicios, Botón de plega
-CineMode > Opciones > Teclas > Marcos: cut: Gestor de marcos de banda
-CineMode > Opciones > Teclas > Marcos: cut: Jugadores, Mascotas, Iconos de rol, Resa
-CineMode > Opciones > Teclas > Marcos: cut: Marco del jugador, Marco de la mascota, 
-CineMode > Opciones > Teclas > Marcos: cut: Marcos de grupo, Iconos de rol, Nombres,
-CineMode > Opciones > Teclas > Marcos: cut: Minimapa, Cabecera del minimapa, Botón 
-CineMode > Opciones > Teclas > Marcos: cut: Objetivo, Obj. del objetivo, Foco
-CineMode > Opciones > Teclas > Marcos: cut: Reutilizaciones esenciales, Reutilizacio
-CineMode > Opciones > Teclas > Marcos: cut: Ventana de chat, Pestañas de chat, Bot
 Editor de módulos: cut: 21 more
 Editor de módulos: cut: Atenuar interfaz auto.
 Editor de módulos: cut: Casi siempre
@@ -172,11 +157,6 @@ Graphics+ > Mundo: box: Distancia de visión (horizonStart, farc (+31 right: 0  
 Graphics+ > Mundo: box: Distancia del horizonte (horizonfarclip) (+31 right: 0  (la del juego))
 Graphics+ > Mundo: box: Nitidez de las sombras (shadowTextureSiz (+44 right: 512  (la del juego))
 Guiones > Guion: cut: Balancearse a menos de 45° de donde emp
-Heal Vision > Marcos de unidad > Daño: cut: El grupo recibe un golpe
-Heal Vision > Marcos de unidad > Predeterminado: cut: El grupo recibe un golpe
-Heal Vision > Marcos de unidad > Sanador: cut: El grupo recibe un golpe
-Heal Vision > Marcos de unidad > Tanque: cut: El grupo recibe un golpe
-Heal Vision > Placas de nombre: cut: El grupo recibe un golpe
 Interruptores de placas: cut: Battlegrounds
 Interruptores de placas: cut: Critters, minor mobs
 Interruptores de placas: cut: Dungeons, raids
@@ -184,7 +164,7 @@ Interruptores de placas: cut: Enemy + neutral NPCs
 Interruptores de placas: cut: Friendly pets, totems
 Interruptores de placas: cut: Open world
 Interruptores de placas: cut: Outside CineMode
-Marcos avanzados > Not running: cut: 198 more
+Marcos avanzados > Not running: cut: 206 more
 Marcos avanzados > Not running: cut: Controller Forever missing buffs
 Marcos avanzados > Not running: cut: Enemigo fijado
 Marcos avanzados > Not running: cut: On the personal resource display
@@ -205,7 +185,7 @@ Marcos estándar > Unit Frames > Marcos de unidad: cut: Objetivo del objetivo de
 Marcos estándar > Unit Frames > Marcos de unidad: cut: Temporizadores de tótems
 Marcos estándar > Unit Frames > Resaltado: cut: Círculo del objetivo: Desactivado
 Marcos estándar > Unit Frames > Resaltado: cut: Resaltado propio: Desactivado
-Opciones del juego: cut: 35 more
+Opciones del juego: cut: 34 more
 Opciones del juego: cut: CineMode atenúa las placas
 Opciones del juego: cut: CineMode atenúa las placas, CineMode en
 Opciones del juego: cut: CineMode en mazmorras y bandas, CineMode
@@ -259,11 +239,6 @@ Visión de alcance > Alerts > Sound's range popup: past: "Automático" past its 
 Visión de alcance > Alerts > Sound's range popup: past: "Cuerpo a cuerpo" past its icon
 Visión de alcance > Alerts > You's range popup: past: "Automático" past its icon
 Visión de alcance > Alerts > You's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de gestos: cut: Siguiente tarjeta
-Visión de tarjetas: cut: Entrar en un combate JcJ
-Visión de tarjetas: cut: Mazmorra despejada
-Visión de tarjetas: cut: Nueva montura o mascota
-Visión de tarjetas: cut: Progreso de exploración
 Visión de tarjetas: cut: Progreso de misión
 Visión de tarjetas: cut: Rango de profesión
 Vínculos > Links: cut: Barra de recursos personal

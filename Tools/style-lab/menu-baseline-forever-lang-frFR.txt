@@ -1,8 +1,5 @@
 Barres de nom > Amical: cut: En combat JcJ
 Barres de nom > Ennemi: cut: En combat JcJ
-Barres de nom > Smart: cut: N'importe quelle unité au-delà de 28 m
-Barres de nom > Smart: cut: N'importe quelle unité au-delà de 40 m
-Barres de nom > Smart: cut: N'importe quelle unité à 11 m
 Barres de nom > Éléments: cut: Icônes de quête/widget
 Boost graphique > Caméra: box: Distance de zoom max (cameraDistanceMaxZ (+7 right: 0.0  (celui du jeu))
 Boost graphique > Ciel et eau: box: Brouillard volumétrique (volumeFog) (+54 right: Désactivé  (celui du jeu))
@@ -57,6 +54,9 @@ Général > Pages: cut: Votre barre d'incantation
 Heure du jour: cut: Cliquez sur la barre pour prévisualiser
 Infobulles: cut: Général (Celui du jeu)
 Infobulles: cut: tipenemy or (tipgather or tipquest or ti
+Intelligent: cut: N'importe quelle unité au-delà de 28 m
+Intelligent: cut: N'importe quelle unité au-delà de 40 m
+Intelligent: cut: N'importe quelle unité à 11 m
 Interrupteurs des barres: cut: Battlegrounds
 Interrupteurs des barres: cut: Critters, minor mobs
 Interrupteurs des barres: cut: Dungeons, raids
@@ -188,7 +188,7 @@ Réglages des caméras > Rotation à la souris: past: Frame 159x24 in Rotation �
 Réglages des caméras > Rotation à la souris: past: Frame 159x44 in Frame (+675)
 Réglages des caméras > Rotation à la souris: past: Rotation à la souris (+675)
 Réglages du déclencheur > Fin: cut: Selon le code de sa caméra, pour l'inst
-Réglages du jeu retenus: cut: 262 more
+Réglages du jeu retenus: cut: 263 more
 Réglages du jeu retenus: cut: Floating combat text on
 Réglages du jeu retenus: cut: Game's damage numbers off
 Réglages du jeu retenus: cut: Game's heal numbers off

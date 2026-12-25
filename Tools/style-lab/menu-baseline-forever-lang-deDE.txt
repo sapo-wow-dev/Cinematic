@@ -25,7 +25,7 @@ Emote Vision > Add an emote, a card half full: cut: Cinematiccamerawheel  /cinem
 Emote Vision > Add an emote, a full card: cut: Cinematiccamerawheel  /cinematiccamerawh
 Emote Vision: cut: Dasselbe zurück, Winken, Lächeln
 Emote Vision: cut: Gratulieren, Jubeln, Applaudieren
-Erweiterte Rahmen > Not running: cut: 205 more
+Erweiterte Rahmen > Not running: cut: 206 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
 Erweiterte Rahmen > Not running: cut: Feind anvisiert
 Erweiterte Rahmen > Not running: cut: On the personal resource display
@@ -34,7 +34,7 @@ Erweiterte Rahmen > Not running: cut: Seine Flugfortschrittsleiste (Show fligh
 Erweiterte Rahmen > Not running: cut: Seine Proc-Hinweise um die Bildschirmmit
 Farbtönung: cut: Dämmerungsverlauf
 Farbtönung: cut: Neue Tönung
-Gehaltene Spieleinstellungen: cut: 262 more
+Gehaltene Spieleinstellungen: cut: 263 more
 Gehaltene Spieleinstellungen: cut: Floating combat text on
 Gehaltene Spieleinstellungen: cut: Game's damage numbers off
 Gehaltene Spieleinstellungen: cut: Game's heal numbers off
@@ -165,9 +165,6 @@ Namensplaketten > Feind: cut: Im PvP-Kampf
 Namensplaketten > Freundlich: cut: Im PvP-Kampf
 Namensplaketten > Freundlich: cut: Kürzliche Verbündete
 Namensplaketten > Names > Extras: cut: Schlachtzugsmarkierung
-Namensplaketten > Smart: cut: Jede Einheit jenseits von 28 m
-Namensplaketten > Smart: cut: Jede Einheit jenseits von 40 m
-Namensplaketten > Smart: over: Markierung / Aussehen
 Namensplaketten > Teile: cut: Quest-/Element-Symbole
 Namensplaketten > Teile: cut: Schlachtzugsmarkierung
 Namensplaketten > Ziel: cut: Mouseover-Namensplaketten
@@ -194,6 +191,9 @@ Range Vision > Alerts > Self's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > Sound's range popup: past: "Nahkampf" past its icon
 Range Vision > Alerts > You's range popup: past: "Nahkampf" past its icon
 Skripte > Skript: cut: Innerhalb von 45° um den Pendelbeginn p
+Smart: cut: Jede Einheit jenseits von 28 m
+Smart: cut: Jede Einheit jenseits von 40 m
+Smart: over: Markierung / Aussehen
 Spieleinstellungen: cut: 18 more
 Spieleinstellungen: cut: Ausgeblendete Plaketten nicht anklickbar
 Spieleinstellungen: cut: Duel Vision, Plaketten in CineMode

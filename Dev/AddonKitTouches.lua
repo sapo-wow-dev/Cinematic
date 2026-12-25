@@ -109,6 +109,7 @@ ns.AddonKit.TOUCHES = {
 	"CooldownFrameTemplate",
 	"CooldownFrame_Set",
 	"CooldownViewerSettings",
+	"CopyTable",
 	"CreateAndInitFromMixin",
 	"CreateColor",
 	"CreateFrame",
