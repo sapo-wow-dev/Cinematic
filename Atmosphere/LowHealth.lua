@@ -4368,7 +4368,8 @@ function ns.CreateVitalsVisionPanel(kit)
 	extra.Add("edit", L["Edit theme"]).Go = function() ns.OpenOptions("Vitals Style") end
 	-- (The switches with the rows, not the page's own: Reset page leaves them on or off, as when each was a tab's.)
 	ns.resetKeepsSwitches = ns.resetKeepsSwitches or {}
-	for _, key in ipairs({ ns.VITALS_HEALTH_TAB, MANA, BREATH }) do
+	-- (Health's is two settings, off if either is: both stay. B164.)
+	for _, key in ipairs({ ns.VITALS_HEALTH_TAB, "lowHealthEdges", MANA, BREATH }) do
 		ns.resetKeepsSwitches[key] = true
 		kit.RecordKey(content, key)
 	end
