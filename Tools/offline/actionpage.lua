@@ -58,6 +58,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		for _, edge in ipairs({ "game", "none", "colored", "custom" }) do states[#states + 1] = { abShape = shape[1], abEdge = edge } end
 	end
 	states[#states + 1] = { abSlots = false, abAlpha = 0.4, abEdge = "thick", styleOver_barArt = "hide", styleOver_barDividers = "show" }
+	states[#states + 1] = { abShape = "game", styleOver_barDividers = "hide" }
 	Check(#ns.ActionShapes() == 6, "six shapes to pick")
 	local VIEWS = { "home", "border", "more" }
 	local LOOSE = { round = true, hex = true }
@@ -111,6 +112,20 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				for _, b in ipairs(S.buttons) do if b:IsShown() then up = up + 1 if not b.filled then empty = empty + 1 end end end
 				Check(up == (view == "border" and 5 or 12) and empty >= 1, name .. ": its buttons, an empty one with them", up .. " " .. empty)
 				Check(math.abs(S.buttons[1]:GetAlpha() - (state.abAlpha or 1)) < 0.001, name .. ": the opacity")
+				local up2 = 0
+				for i, cut in ipairs(S.cuts) do
+					if cut:IsShown() then up2 = up2 + 1 end
+					if view == "more" and cut:IsShown() then
+						local top, low = cut.TopEdge, cut.BottomEdge
+						local _, topOn = top:GetPoint(1)
+						local _, lowOn = low:GetPoint(1)
+						Check(topOn == cut and lowOn == cut and top:GetTop() and math.abs(top:GetTop() - cut:GetTop()) < 0.5 and math.abs(top:GetLeft() - cut:GetLeft()) < 0.5
+							and low:GetBottom() and math.abs(low:GetBottom() - cut:GetBottom()) < 0.5, name .. ": divider " .. i .. " is drawn between its buttons")
+						Check(cut:GetFrameLevel() < S.buttons[i]:GetFrameLevel(), name .. ": divider " .. i .. " under the buttons, as the game's")
+					end
+				end
+				local cutsOn = view ~= "border" and (state.styleOver_barDividers == "show" or state.styleOver_barDividers ~= "hide" and not LOOSE[state.abShape])
+				Check(up2 == (cutsOn and 11 or 0), name .. ": its dividers", up2)
 				Check(S.arrows:IsShown() == (view ~= "border" and not LOOSE[state.abShape]), name .. ": the page arrows")
 			end
 			Check(#Diff(before, Snap()) == 0, at .. ": opening views changes nothing", table.concat(Diff(before, Snap()), " | "):sub(1, 200))
@@ -291,6 +306,33 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	for key, value in pairs(was) do db[key] = value end
 	for i = warned + 1, #wow.warnings do Check(false, "warning", wow.warnings[i]) end
 	print(("%s actionpage %s %s%s: %d checked, %d failed"):format(fails == 0 and "PASS" or "FAIL", client, what, lang and " " .. lang or "", tried, fails))
+end
+local function GameSlice()
+	-- (The game's NineSlice, as far as a divider goes: it asks the frame's own layoutType, not the layout it's given,
+	-- whether an edge hangs on the frame or on corner pieces. Without one: corners with no place, so nothing drawn.)
+	_G.NineSliceUtil = { ApplyLayoutByName = function(frame, layout)
+		local own = rawget(frame, "layoutType") == layout
+		for _, name in ipairs({ "TopEdge", "BottomEdge", "Center" }) do
+			frame[name] = rawget(frame, name) or frame:CreateTexture()
+			frame[name]:SetAtlas("ui-hud-actionbar-frame-divider-" .. name)
+		end
+		local corner = not own and frame:CreateTexture()
+		for name, side in pairs({ TopEdge = "TOP", BottomEdge = "BOTTOM" }) do
+			frame[name]:SetHeight(12)
+			frame[name]:SetPoint(side .. "LEFT", own and frame or corner, side .. "LEFT", 0, 0)
+			frame[name]:SetPoint(side .. "RIGHT", own and frame or corner, side .. "RIGHT", 0, 0)
+		end
+		frame.Center:SetPoint("TOPLEFT", frame.TopEdge, "BOTTOMLEFT", 0, 0)
+		frame.Center:SetPoint("BOTTOMRIGHT", frame.BottomEdge, "TOPRIGHT", 0, 0)
+	end }
+end
+do -- (in before the addon loads: the page is built at login)
+	local real = dofile
+	dofile = function(path, ...)
+		local made = real(path, ...)
+		if not path:find("offline/load.lua", 1, true) then return made end
+		return function(...) GameSlice() return made(...) end
+	end
 end
 if shot then
 	-- (A view for a picture: the page opens on it, in its state.)

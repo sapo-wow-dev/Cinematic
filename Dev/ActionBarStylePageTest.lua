@@ -102,7 +102,32 @@ ns.TestKit.Define({
 				r:Verdict(bad == 0, ("%s: %d views, %d wrong"):format(each[1], #VIEWS, bad))
 			end
 			r:Verdict(ns.actionPage.sample.hasBand, "the bar's band art is there")
-			r:Verdict(ns.actionPage.sample.cuts[1].made, "the dividers' art is there")
+			-- (Drawn, not only made: 2026-12-25 its pieces hung on nothing, and this only asked that the call ran.)
+			State(r)
+			local P = Open(r)
+			if not P then return end
+			P.Go("more")
+			local S = P.sample
+			for _, pick in ipairs({ "show", "hide" }) do
+				P.Write("test", { { "styleOver_barDividers", pick } })
+				r:Sleep(0.3)
+				local up, bad = 0, 0
+				for i, cut in ipairs(S.cuts) do
+					if cut:IsVisible() then up = up + 1 end
+					local at = pick == "show" and Box(cut, S.buttons[1])
+					for _, name in ipairs(at and { "TopEdge", "Center", "BottomEdge" } or {}) do
+						local piece = cut[name]
+						local box = piece and piece:IsVisible() and piece:GetAtlas() and Box(piece, S.buttons[1])
+						if not (box and box[3] > 1 and box[4] > 1 and math.abs(box[1] - at[1]) < 2) then
+							bad = bad + 1
+							if i == 1 then r:Log(("divider 1's %s: %s"):format(name, box and table.concat(box, " ") or "not drawn")) end
+						end
+					end
+				end
+				r:Verdict(up == (pick == "show" and #S.cuts or 0) and bad == 0, ("dividers %s: %d up, %d pieces not drawn"):format(pick, up, bad))
+				r:Shot("dividers " .. pick, { behind = _G.SettingsPanel })
+			end
+			P.undo:Click()
 			for _, cap in ipairs(ns.actionPage.sample.caps) do r:Verdict(cap.atlas ~= nil, cap.side .. " gryphon's art: " .. tostring(cap.atlas)) end
 		end },
 		{ key = "match", title = "the drawn bar against the real one", handsOff = true, run = function(r)

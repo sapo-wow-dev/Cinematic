@@ -143,9 +143,10 @@ local function MakeSample(stage)
 			local cut = CreateFrame("Frame", nil, bar)
 			cut:SetSize(12, SIZE)
 			cut:SetPoint("TOPLEFT", i * STEP - 7, 0)
-			cut:SetFrameLevel(base + 6)
+			cut:SetFrameLevel(base + 1) -- (under the buttons, as the game's)
+			cut.layoutType = "ThreeSliceVerticalLayout" -- (NineSlice asks the frame, not the call: without it nothing is drawn)
 			cut.made = HasAtlas("ui-hud-actionbar-frame-divider-ThreeSlice-EdgeTop") and _G.NineSliceUtil and _G.NineSliceUtil.ApplyLayoutByName
-				and pcall(_G.NineSliceUtil.ApplyLayoutByName, cut, "ThreeSliceVerticalLayout", "ui-hud-actionbar-frame-divider") or false
+				and pcall(_G.NineSliceUtil.ApplyLayoutByName, cut, cut.layoutType, "ui-hud-actionbar-frame-divider") or false
 			S.cuts[i] = cut
 		end
 	end
