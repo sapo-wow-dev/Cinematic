@@ -188,8 +188,12 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local LOOK = ns.LOOK_C or { RAISED = { 0.11, 0.11, 0.12 }, EDGE = { 0.24, 0.24, 0.26, 0.8 } }
 	local function RoundBox(frame, fill, edge, corner)
 		if ns.RoundBox then return ns.RoundBox(frame, fill, edge, corner) end
-		local flat = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
-		flat:SetAllPoints()
+		local flat = frame.roundFlat
+		if not flat then
+			flat = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+			flat:SetAllPoints()
+			frame.roundFlat = flat -- (a key is painted again as it goes down: one texture, not one a time)
+		end
 		flat:SetColorTexture(fill[1], fill[2], fill[3], 1)
 	end
 	local CARD_W, INSET = 470, 14
@@ -305,8 +309,10 @@ function ns.BuildFollowTurnsTab(host, kit)
 	kit.AddControl(warnSlot)
 	stack:Add(warnSlot, "label")
 
-	-- The picture: you (gold, a nose at the front), the ring the view sits on, the view (blue) joined
-	-- to you by a line, and where behind you is (a grey dot). Its word at the top left says who has it.
+	-- The picture (Tools/follow-turns-keys-mock.html), seen from above: you (gold, a nose at the front) turn, the view
+	-- (blue, joined to you by a line) sits on the ring, and a grey dot is where behind you is. Its word at the top left
+	-- says who has the view. The arrow keys at the right say it's keyboard turning: left and right light while they turn
+	-- you, up and down never do. (Till 2026-12-25 you stood still in it and the view swung off, to the wrong side.)
 	local hero = CreateFrame("Frame", nil, host)
 	hero:SetSize(CARD_W, 150)
 	local R, CY = 52, 0
@@ -320,65 +326,166 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local ring = Part(R * 2 + 4, R * 2 + 4, 1, 1, 1, 0.07)
 	ring:SetPoint("CENTER", hero, "CENTER", 0, CY)
 	local behind = Part(8, 8, 0.42, 0.42, 0.44)
-	behind:SetPoint("CENTER", hero, "CENTER", 0, CY - R)
 	local line = Part(3, R, 0.44, 0.83, 1, 0.9, WHITE)
 	local cam = Part(18, 18, 0.44, 0.83, 1)
-	local you = Part(16, 16, 1, 0.82, 0)
-	you:SetPoint("CENTER", hero, "CENTER", 0, CY)
+	local body = Part(16, 16, 1, 0.82, 0)
+	body:SetPoint("CENTER", hero, "CENTER", 0, CY)
 	local nose = Part(7, 7, 1, 0.82, 0)
-	nose:SetPoint("CENTER", hero, "CENTER", 0, CY + 12)
 	local dot = Part(9, 9, GREY[1], GREY[2], GREY[3])
 	dot:SetPoint("TOPLEFT", hero, "TOPLEFT", 16, -16)
 	local word = kit.Label(hero, "GameFontHighlightSmall", "")
 	word:SetPoint("LEFT", dot, "RIGHT", 6, 0)
 
+	local keys = CreateFrame("Frame", nil, hero)
+	keys:SetSize(96, 63)
+	keys:SetPoint("TOPLEFT", hero, "TOPLEFT", 335, -44)
+	local KEY, KEY_EDGE, KEY_ARROW = { 0.15, 0.15, 0.16 }, { 0.35, 0.35, 0.37 }, { 0.72, 0.72, 0.74 }
+	local REST, REST_EDGE, REST_ARROW = { 0.125, 0.125, 0.135 }, { 0.24, 0.24, 0.26 }, { 0.4, 0.4, 0.42 }
+	local LIT, LIT_EDGE, LIT_ARROW = { 0.29, 0.24, 0.05 }, { 1, 0.82, 0 }, { 1, 0.82, 0 }
+	local function Key(x, y, turn, fill, edge, tint)
+		local key = CreateFrame("Frame", nil, keys)
+		key:SetSize(30, 30)
+		key:SetPoint("TOPLEFT", keys, "TOPLEFT", x, y)
+		RoundBox(key, fill, edge, 7)
+		local arrow = key:CreateTexture(nil, "ARTWORK")
+		arrow:SetTexture((DISC:gsub("HelpDisc$", "ListArrow"))) -- (the left list's arrow, its gold taken out)
+		arrow:SetDesaturated(true)
+		arrow:SetSize(20, 20)
+		arrow:SetPoint("CENTER")
+		arrow:SetRotation(turn)
+		arrow:SetVertexColor(tint[1], tint[2], tint[3])
+		key.arrow, key.lit = arrow, false
+		return key
+	end
+	local keyLeft = Key(0, -33, math.pi, KEY, KEY_EDGE, KEY_ARROW)
+	local keyRight = Key(66, -33, 0, KEY, KEY_EDGE, KEY_ARROW)
+	Key(33, 0, math.pi / 2, REST, REST_EDGE, REST_ARROW)
+	Key(33, -33, -math.pi / 2, REST, REST_EDGE, REST_ARROW)
+	local function Light(key, lit)
+		if key.lit == lit then return end
+		key.lit = lit
+		RoundBox(key, lit and LIT or KEY, lit and LIT_EDGE or KEY_EDGE, 7)
+		local tint = lit and LIT_ARROW or KEY_ARROW
+		key.arrow:SetVertexColor(tint[1], tint[2], tint[3])
+	end
+
 	local WORDS = { off = L["Off"], idle = L["Idle"], follow = L["Following"], run = L["Auto-run Cam in charge"],
 		walk = L["RP Walk Cam in charge"], other = L["Another camera in charge"] }
 	local DOT = { off = GREY, idle = GREY, follow = { 0.2, 0.78, 0.35 }, run = { 1, 0.82, 0 }, walk = { 1, 0.82, 0 },
 		other = { 1, 0.82, 0 } }
-	local shown, shownOff = nil, nil
-	local function Paint(state, off)
+	local shown, shownOff, shownYou = nil, nil, nil
+	-- you: which way you look in the picture (degrees, left positive, 0 up); off: the view from behind you, the same way.
+	local function Paint(state, off, you)
 		if state ~= shown then
 			shown = state
 			word:SetText(WORDS[state] or "")
 			local c = DOT[state] or GREY
 			dot:SetVertexColor(c[1], c[2], c[3], 1)
+			keys:SetAlpha(state == "off" and 0.45 or 1)
 		end
-		off = math.floor(off * 2 + 0.5) / 2 -- (half degrees: nothing moves for less)
-		if off == shownOff then return end
-		shownOff = off
-		local rad = math.rad(off)
-		local x, y = -R * math.sin(rad), CY - R * math.cos(rad)
-		cam:ClearAllPoints()
+		off, you = math.floor(off * 2 + 0.5) / 2, math.floor(you * 2 + 0.5) / 2 -- (half degrees: nothing moves for less)
+		if you ~= shownYou then
+			local rad = math.rad(you)
+			local x, y = math.sin(rad), math.cos(rad)
+			nose:SetPoint("CENTER", hero, "CENTER", -12 * x, CY + 12 * y)
+			behind:SetPoint("CENTER", hero, "CENTER", R * x, CY - R * y)
+		elseif off == shownOff then
+			return
+		end
+		shownOff, shownYou = off, you
+		local rad = math.rad(you + off)
+		local x, y = R * math.sin(rad), CY - R * math.cos(rad)
 		cam:SetPoint("CENTER", hero, "CENTER", x, y)
-		line:ClearAllPoints()
 		line:SetPoint("CENTER", hero, "CENTER", x / 2, (y + CY) / 2)
-		if line.SetRotation then line:SetRotation(math.pi - rad) end
+		if line.SetRotation then line:SetRotation(rad) end
 	end
-	-- (Only while the tab is on screen: a hidden frame's OnUpdate doesn't run. Ten a second.)
-	-- (Smoothness moved: once the mouse is up it plays a 180 at the new setting, every frame till the view is back.)
-	local since = 0
-	local play = { off = 0, v = 0, left = 0, wanted = false, on = false }
+	-- The turns it plays: opened (or the tab's switch turned on), a corner left, then one right, so both keys show and you
+	-- end as you began; Smoothness let go, a 180 at the new setting, the other way each time. Else it's your own view.
+	-- to: which way you look once the turn is done. again: the corner right is still to come, rest: how
+	-- long the view has been all but home before it. wait: seconds before a turn.
+	local play = { off = 0, v = 0, left = 0, way = -1, to = 0, wait = 0, rest = 0, again = false, corners = false, wanted = false, on = false }
+	local you, facing = 0, nil -- (your own turns, from ns.FacingDegrees: added on to where the picture looks)
+	local function Turn(way, degrees, wait)
+		play.way, play.left, play.to, play.wait, play.on = way, degrees, you + way * degrees, wait, true
+	end
+	local function Stop()
+		if play.on then you = play.corners and 0 or play.to end -- (cut short: as it would have ended, never at an odd angle)
+		play.on, play.again, play.corners, facing = false, false, false, nil
+	end
+	local function Corners()
+		you, play.off, play.v, play.rest, play.again, play.corners = 0, 0, 0, 0, true, true
+		Turn(1, 90, 0.5)
+	end
+	-- A frame of it.
+	local function Play(elapsed)
+		elapsed = math.min(elapsed, 0.1)
+		if play.wait > 0 then
+			play.wait = play.wait - elapsed
+			return
+		end
+		local turning = play.left > 0
+		local done = ns.FollowTurnsTry(play, elapsed, ns.FollowTurnsSpeed("any"))
+		you = play.to - play.way * play.left
+		Light(keyLeft, turning and play.way > 0)
+		Light(keyRight, turning and play.way < 0)
+		Paint(shown, play.off, you)
+		if play.again then -- (the corner right: a moment after the view is all but home, its last bit still gliding)
+			if not turning and math.abs(play.off) < 2 then play.rest = play.rest + elapsed end
+			if play.rest >= 0.6 then
+				play.again = false
+				Turn(-1, 90, 0)
+			end
+		elseif done then
+			Stop()
+		end
+	end
+	-- Only while the tab is on screen: a hidden frame's OnUpdate doesn't run. At rest ten looks a second; every frame while
+	-- a turn plays, a turn key of yours is down or the view is off behind you (one facing read, the follower's angle).
+	local since, state, wasOn = 0, nil, false
 	hero:SetScript("OnUpdate", function(_, elapsed)
+		local left, right = ns.TurnKeysDown()
 		if play.wanted and not IsMouseButtonDown("LeftButton") then
-			play.off, play.v, play.left, play.wanted, play.on = 0, 0, 180, false, true
-		elseif play.on then
-			play.on = On() and not ns.FollowTurnsTry(play, math.min(elapsed, 0.1), ns.FollowTurnsSpeed("any"))
-			if play.on then Paint(shown, play.off) return end
-			since = 1
+			play.wanted = false
+			if On() then
+				play.off, play.v = 0, 0
+				Turn(-play.way, 180, 0.15)
+			end
+		end
+		if play.on then
+			if left or right or not On() then Stop() else return Play(elapsed) end -- (your own turn takes over)
 		end
 		since = since + elapsed
-		if since < 0.1 then return end
-		since = 0
-		local state = Status()
-		Paint(state, PreviewOffset(state))
+		local moving = left or right or shownOff ~= 0
+		if since < 0.1 and not moving then return end
+		if since >= 0.1 then
+			since, state = 0, Status()
+			local on = On() and state ~= "off"
+			if on and not wasOn then
+				wasOn = true
+				Paint(state, 0, 0)
+				return Corners()
+			end
+			wasOn = on
+		end
+		local now = ns.FacingDegrees()
+		if now and facing then you = (you + (now - facing + 180) % 360 - 180) % 360 end
+		facing = now
+		Light(keyLeft, left and state ~= "off" or false)
+		Light(keyRight, right and state ~= "off" or false)
+		Paint(state, PreviewOffset(state), you)
 	end)
-	hero:SetScript("OnShow", function() since, play.on, play.wanted = 1, false, false end)
-	local state0 = Status()
-	Paint(state0, PreviewOffset(state0))
+	hero:SetScript("OnShow", function()
+		Stop()
+		since, play.wanted, you, wasOn = 1, false, 0, false
+	end)
+	state = Status()
+	Paint(state, PreviewOffset(state), 0)
 	stack:Add(hero, "label")
 	local smooth = kit.Slider(host, { key = "followAnySpeed", get = Smoothness, set = SetSmoothness }, L["Smoothness"],
-		SMOOTH_MIN, SMOOTH_MAX, SMOOTH_STEP, "%.1f s", nil, function() play.wanted = true end)
+		SMOOTH_MIN, SMOOTH_MAX, SMOOTH_STEP, "%.1f s", nil, function()
+			Stop()
+			play.wanted = true
+		end)
 	stack:Add(smooth, "slider", INSET)
 	kit.Tooltip(smooth, L["Seconds the view takes to come round behind you after a 180. More is softer."])
 	kit.GreyUnless(smooth, On)
@@ -446,7 +553,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 
 	ns.followTurnsTab = { respect = respect, follow = follow, warn = warnSlot, warnBox = warnBox, style = styleSlot,
 		styleValue = styleValue, movingCard = movingCard, header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
-		smooth = smooth, play = play, cards = { heroCard, showCard },
+		smooth = smooth, play = play, keyLeft = keyLeft, keyRight = keyRight, nose = nose, cards = { heroCard, showCard },
 		Status = Status, Paint = Paint } -- (the tests)
 end
 end) -- (ns.Module "cameras")

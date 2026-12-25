@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Follow Turns, turn keys in the picture (mock)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The tab as built (Camera/FollowTurns.lua, from follow-turns-smooth-mock.html), at the game's pixel sizes. New: the
+     arrow keys, and the picture seen from above, so you turn and the view holds. The motion is ns.FollowTurnsTry's sums. -->
+<style>
+:root{--gold:#ffd100;--grey:#8f8f94;--card:#1c1c1f;--edge:#3a3a3f;--page:#1b1b1d;--blue:#70d4ff}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0d;color:#fff;font:13px/1.2 "Friz Quadrata TT","Lucida Sans Unicode","Lucida Grande",Verdana,sans-serif;padding:20px 16px 40px}
+.wrap{width:min(100%,632px);margin:0 auto}
+.outer{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px}
+.group{display:flex;flex-wrap:wrap;gap:6px}
+.outer button{font:inherit;font-size:12px;color:#d2d2d4;background:#232326;border:1px solid #34343a;border-radius:9px;padding:6px 11px;cursor:pointer}
+.outer button.cur{color:var(--gold);border-color:#8a7420;background:#2a2510}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.scroll{overflow-x:auto}
+.tabs{display:flex;align-items:flex-end;gap:3px;padding-left:6px;width:632px}
+.tabs span{border:1px solid #4a4a4e;border-bottom:0;padding:5px 9px 4px;font-size:11px;color:var(--gold);background:#111}
+.tabs .off{color:#808080}
+.tabs .cur{display:flex;align-items:center;gap:22px;border-color:var(--gold);border-radius:6px 6px 0 0;background:var(--page);padding:6px 8px 7px;color:#fff;margin-bottom:-1px;position:relative}
+.page{width:632px;background:var(--page);border:1px solid #5a5a5e;padding:26px 10px 22px}
+h1{font-size:17px;font-weight:normal;margin:0 0 14px}
+.card{width:470px;background:var(--card);border:1px solid var(--edge);border-radius:9px;position:relative}
+.cap{color:var(--grey);font-size:11px;margin:20px 0 8px}
+.row{display:flex;align-items:center;height:30px;padding:0 13px}
+.row .name{width:140px;flex:none;white-space:nowrap}
+.row .end{margin-left:auto}
+.pad{padding:7px 0}
+.val{color:var(--gold);margin-left:10px;white-space:nowrap}
+.sw{display:inline-block;width:36px;height:18px;border-radius:9px;background:#121214;border:1px solid #59595e;position:relative;cursor:pointer;flex:none}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#808085}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.sw.small{width:28px;height:14px}.sw.small:after{width:10px;height:10px}.sw.small.on:after{left:15px}
+.slider{width:182px;height:22px;position:relative;cursor:pointer;touch-action:none;flex:none}
+.slider i{position:absolute;left:0;right:0;top:8px;height:6px;border:1px solid #6b6b70;background:#0d0d0f}
+.slider b{position:absolute;left:1px;top:9px;height:4px;background:#c49e08}
+.slider u{position:absolute;top:4px;width:8px;height:14px;margin-left:-4px;background:#dcdcde}
+.hero{height:150px;position:relative}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.state{position:absolute;left:15px;top:14px;font-size:11px;display:flex;align-items:center;gap:7px}
+.state:before{content:"";width:9px;height:9px;border-radius:50%;background:#33c759}
+.isoff .state:before{background:var(--grey)}
+.isoff .dim{opacity:.45}
+/* the arrow keys as on a keyboard: left and right go gold while down, up and down only say "keyboard" */
+.key{position:absolute;top:77px;width:30px;height:30px;border-radius:7px;border:1px solid #59595e;background:#262629;display:grid;place-items:center;cursor:pointer;touch-action:none;user-select:none}
+.key svg{position:static;width:12px;height:12px;fill:#a8a8ad}
+#keyL{left:335px}#keyD{left:368px}#keyR{left:401px}#keyU{left:368px;top:44px}
+.key.rest{cursor:default;background:#202022;border-color:#3e3e43}.key.rest svg{fill:#5c5c61}
+.key.down{background:#4a3d0c;border-color:var(--gold)}
+.key.down svg{fill:var(--gold)}
+.today .key{display:none}
+.show{width:476px;margin-left:-6px}
+.show .heads{display:flex;font-size:11px;height:15px;align-items:end}
+.show .line{display:flex;align-items:center;height:25px;background:#242427;border-radius:0 0 8px 8px;padding-left:6px}
+.box{width:15px;height:15px;border:1px solid #77777c;background:#0f0f11;display:grid;place-items:center}
+.box:after{content:"";width:9px;height:9px;background:var(--gold)}
+.dd{height:22px;width:98px;padding:3px 9px;color:#777}
+</style></head>
+<body><div class="wrap">
+
+<div class="outer">
+ <div class="group" id="pics">
+  <button data-pic="new" class="cur">New picture</button>
+  <button data-pic="today">Picture today</button>
+ </div>
+ <div class="group" id="plays">
+  <button data-play="open">Open the tab</button>
+  <button data-play="slider">Let go of the slider</button>
+ </div>
+</div>
+
+<div class="scroll"><div id="tab">
+ <div class="tabs"><span>Turning</span><span class="off">Sway</span><span>Mouse</span><span class="off">Wheel</span>
+  <span class="cur">Follow Turns <a class="sw small on" id="master" role="switch" aria-checked="true" aria-label="Follow Turns" tabindex="0"></a></span></div>
+ <div class="page">
+  <h1>Follow Turns</h1>
+
+  <div class="card">
+   <div class="hero">
+    <svg viewBox="0 0 470 150" role="img" aria-label="You in the middle, the view behind you">
+     <circle cx="235" cy="75" r="54" fill="#fff" opacity=".07"/>
+     <circle id="behind" r="4" fill="#6b6b70"/>
+     <line id="line" x1="235" y1="75" stroke="#70d4ff" stroke-width="3"/>
+     <circle cx="235" cy="75" r="8" fill="#ffd100"/><circle id="nose" r="3.5" fill="#ffd100"/>
+     <circle id="cam" r="9" fill="#70d4ff"/>
+    </svg>
+    <div class="state" id="state">Following</div>
+    <div class="key dim" id="keyL" role="button" aria-label="Turn left"><svg viewBox="0 0 12 12"><path d="M10 1v10L1 6z"/></svg></div>
+    <div class="key rest dim" id="keyU" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M1 10h10L6 1z"/></svg></div>
+    <div class="key rest dim" id="keyD" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M1 2h10l-5 9z"/></svg></div>
+    <div class="key dim" id="keyR" role="button" aria-label="Turn right"><svg viewBox="0 0 12 12"><path d="M2 1v10l9-5z"/></svg></div>
+   </div>
+   <div class="dim" style="padding-bottom:9px">
+    <div class="row"><span class="name">Smoothness</span>
+     <span class="slider" id="smooth" role="slider" tabindex="0" aria-label="Smoothness" title="Seconds the view takes to come round behind you after a 180. More is softer."><i></i><b></b><u></u></span>
+     <span class="val" id="smoothVal"></span></div>
+   </div>
+  </div>
+
+  <div class="cap">Show in</div>
+  <div class="card show dim">
+   <div class="heads"><span style="margin-left:206px;color:var(--gold)">Always</span><span style="margin-left:33px;color:#ff7366">Combat</span><span style="margin-left:55px;color:#73bfff">Location</span></div>
+   <div class="line"><span style="width:213px">Follow Turns</span><span class="box"></span><span class="dd" style="margin-left:14px;background:#3a2626">-</span><span class="dd" style="background:#26313c">-</span><span style="width:22px;height:21px;border:1px solid #55555a;background:#0f0f11;display:grid;place-items:center;font-size:11px;color:#ddd">&#9998;</span></div>
+  </div>
+
+  <div class="cap">Moving</div>
+  <div class="card pad dim">
+   <div class="row"><span>Follow while moving</span><span class="sw on end"></span></div>
+   <div class="row"><span>Camera Following Style</span><span class="end" style="color:#40e040">Never adjust camera</span></div>
+   <div class="row" style="opacity:.45"><span>Respect Blizzard setting</span><span class="sw on end"></span></div>
+  </div>
+ </div>
+</div></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+/* ns.FollowTurnsTry's sums, either way round. k: 1 is the default Speed, bigger is softer. */
+const SMOOTH=.7,TOP_KEY=75,TOP_BIG=140,TOP_CAP=180,CHASE=30,KEY_RATE=180;
+function step(f,dt,turned,turning,k){
+ f.off-=turned;
+ if(Math.abs(f.off)>180&&!turning)f.off-=360*Math.sign(f.off);
+ if(!turning||Math.abs(f.off)>=CHASE||f.v!==0){
+  const smooth=SMOOTH*k,top=Math.min((turning?TOP_KEY:TOP_BIG)/k,TOP_CAP),w=2/smooth,reach=top*smooth;
+  const pull=Math.max(-reach,Math.min(reach,f.off)),fade=Math.exp(-w*dt),s=(f.v+w*pull)*dt;
+  f.v=(f.v-w*s)*fade;f.off+=(pull+s)*fade-pull}
+ if(!turning&&Math.abs(f.off)<.05&&Math.abs(f.v)<.5)f.off=f.v=0}
+function comesRound(k){
+ const f={off:0,v:0},dt=1/60;
+ for(let i=0;i<60;i++)step(f,dt,KEY_RATE*dt,true,k);
+ let t=0;while(Math.abs(f.off)>10&&t<20){step(f,dt,0,false,k);t+=dt}
+ return t}
+const LEAST=.7,MOST=4,TODAY=Math.round(comesRound(1)*10)/10;
+function softness(secs){let a=.2,b=8;for(let i=0;i<30;i++){const m=(a+b)/2;comesRound(m)<secs?a=m:b=m}return(a+b)/2}
+let k=1,secs=TODAY,on=true,pic="new";
+
+/* The picture. facing: which way you look (degrees, left positive, 0 up). f.off: the view from behind you. */
+const f={off:0,v:0};let facing=0,held=0,script=[],raf=0,last=null;
+const spot=(r,deg)=>{const a=deg*Math.PI/180;return[235+r*Math.sin(a),75+r*Math.cos(a)]};
+function put(id,[x,y],a="cx",b="cy"){const e=$(id);e.setAttribute(a,x);e.setAttribute(b,y)}
+function draw(dir){
+ const you=pic==="new"?facing:0,cam=spot(52,you+f.off);
+ put("#nose",spot(-12,you));put("#behind",spot(52,you));put("#cam",cam);put("#line",cam,"x2","y2");
+ $("#keyL").classList.toggle("down",dir>0);$("#keyR").classList.toggle("down",dir<0)}
+/* script: turns still to play, {dir, left}; a pause before each. held: a key you hold yourself. */
+function go(t){
+ const dt=last===null?0:Math.min((t-last)/1000,.05);last=t;
+ let dir=held,turned=held*KEY_RATE*dt;
+ const now=script[0];
+ if(!held&&now){
+  if(now.wait>0){if(Math.abs(f.off)<2)now.wait-=dt}
+  else{dir=now.dir;const d=Math.min(now.left,KEY_RATE*dt);turned=dir*d;now.left-=d;if(now.left<=0)script.shift()}}
+ facing+=turned;
+ if(on){if(dt)step(f,dt,turned,dir!==0,k)}else f.off=f.v=0; /* off: the view turns with you */
+ draw(dir);
+ if(held||script.length||f.off!==0||dir)raf=requestAnimationFrame(go);else{raf=0;last=null}}
+const run=()=>{if(!raf)raf=requestAnimationFrame(go)};
+function still(){f.off=f.v=0;facing=0;script=[];draw(0)}
+/* Opening the tab: a corner left, then right, so both keys show and you end as you began. */
+function open(){still();if(on){script=pic==="new"?[{dir:1,left:90,wait:.5},{dir:-1,left:90,wait:.6}]:[];run()}}
+/* The slider let go: the 180 its seconds are about, the other way each time. */
+let way=-1;
+function slid(){f.off=f.v=0;if(!on)return;way=pic==="new"?-way:1;script=[{dir:way,left:180,wait:.15}];run()}
+
+function set(v){
+ v=Math.round(Math.max(LEAST,Math.min(MOST,v))*10)/10;secs=v;k=v===TODAY?1:softness(v);
+ const s=$("#smooth"),at=(v-LEAST)/(MOST-LEAST);
+ s.querySelector("b").style.width=at*180+"px";s.querySelector("u").style.left=4+at*174+"px";
+ $("#smoothVal").textContent=v.toFixed(1)+" s";
+ s.setAttribute("aria-valuemin",LEAST);s.setAttribute("aria-valuemax",MOST);s.setAttribute("aria-valuenow",v)}
+const sl=$("#smooth");let drag=false;
+const at=e=>LEAST+(e.clientX-sl.getBoundingClientRect().left-4)/174*(MOST-LEAST);
+sl.onpointerdown=e=>{if(!on)return;drag=true;sl.setPointerCapture(e.pointerId);set(at(e))};
+sl.onpointermove=e=>{if(drag)set(at(e))};
+sl.onpointerup=()=>{if(drag){drag=false;slid()}};
+sl.onkeydown=e=>{const d={ArrowLeft:-.1,ArrowRight:.1}[e.key];if(d){e.preventDefault();e.stopPropagation();if(on){set(secs+d);slid()}}};
+
+/* Your own turn: hold a drawn key, or the arrow keys or A and D. */
+function hold(dir){if(held===dir)return;held=dir;script=[];run()}
+for(const[id,dir]of[["#keyL",1],["#keyR",-1]]){const e=$(id);
+ e.onpointerdown=p=>{e.setPointerCapture(p.pointerId);hold(dir)};e.onpointerup=e.onpointercancel=()=>held=0}
+const KEYS={ArrowLeft:1,a:1,A:1,ArrowRight:-1,d:-1,D:-1};
+addEventListener("keydown",e=>{const d=KEYS[e.key];if(d&&!e.ctrlKey&&!e.metaKey){e.preventDefault();hold(d)}});
+addEventListener("keyup",e=>{if(KEYS[e.key]===held)held=0});
+addEventListener("blur",()=>held=0);
+
+$("#pics").onclick=e=>{const p=e.target.dataset.pic;if(!p)return;pic=p;way=-1;
+ $$("#pics button").forEach(b=>b.classList.toggle("cur",b.dataset.pic===p));
+ $("#tab").classList.toggle("today",p==="today");open()};
+$("#plays").onclick=e=>{const p=e.target.dataset.play;if(p==="open")open();if(p==="slider")slid()};
+const flip=()=>{on=!on;$("#master").classList.toggle("on",on);$("#master").setAttribute("aria-checked",on);
+ $("#tab").classList.toggle("isoff",!on);$("#state").textContent=on?"Following":"Off";open()};
+$("#master").onclick=flip;$("#master").onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();flip()}};
+set(TODAY);open();
+</script>
+</body></html>

@@ -257,6 +257,12 @@ do
 	tab.smooth:Refresh()
 	Check(db.followAnySpeed == 10 and tostring(tab.smooth.title:GetText()):find("7.2 s", 1, true) ~= nil,
 		"Follow Turns: a saved Speed of 10 stays, shown as 7.2 s (" .. tostring(tab.smooth.title:GetText()) .. ")")
+	-- (The stand-in frames keep no points: the picture's own, kept here.)
+	local places = {}
+	for _, part in ipairs({ tab.nose, tab.cam }) do
+		part.SetPoint = function(self, _, _, _, x, y) places[self] = { x, y } end
+	end
+	local function At(part) local at = places[part] or { 0, 0 } return at[1], at[2] end
 	-- Moved: saved, and the picture plays a 180 once the mouse is up, ending behind you.
 	local held, realDown = true, IsMouseButtonDown
 	rawset(_G, "IsMouseButtonDown", function() return held end)
@@ -273,6 +279,88 @@ do
 	until not tab.play.on or frames > 2000
 	Check(furthest > 100 and frames < 700 and math.abs(tab.play.off) < 0.1,
 		("Follow Turns: the picture's 180 went %.0f degrees off and came back in %.1f s"):format(furthest, frames / 60))
+	-- (Seen from above, 2026-12-25, Tools/follow-turns-keys-mock.html: you turn, the view holds, the arrow key lights.)
+	local hero, play = tab.hero, tab.play
+	local keys, facing, off = { false, false }, 0, 0
+	local realKeys, realFacing, realOffset = ns.TurnKeysDown, ns.FacingDegrees, ns.GetTurnOffset
+	ns.TurnKeysDown = function() return keys[1], keys[2] end
+	ns.FacingDegrees = function() return facing end
+	ns.GetTurnOffset = function() return off end
+	local function Upright() local x, y = At(tab.nose) return math.abs(x) < 0.2 and y > 11 end
+	Check(not Upright(), "Follow Turns: after a 180 you look the other way")
+	local function Run(most)
+		local seen, together, camAtKey = "", false, nil
+		local n = 0
+		repeat
+			update(hero, 1 / 60)
+			n = n + 1
+			local now = tab.keyLeft.lit and "L" or tab.keyRight.lit and "R" or "-"
+			if tab.keyLeft.lit and tab.keyRight.lit then together = true end
+			if now ~= seen:sub(-1) then
+				seen = seen .. now
+				if seen == "-L-" then camAtKey = { At(tab.cam) } end
+			end
+		until not play.on or n > most
+		return seen, n, together, camAtKey
+	end
+	hero:GetScript("OnShow")(hero)
+	update(hero, 1 / 60)
+	Check(play.on and Upright(), "Follow Turns: opening the tab plays a turn, from upright")
+	local seen, n, together, camAt = Run(2000)
+	Check(seen == "-L-R-" and not together and n < 900 and Upright(),
+		("Follow Turns: left lights, then right, back upright (%s, %.1f s)"):format(seen, n / 60))
+	Check(camAt and camAt[2] < -40, "Follow Turns: as the left key comes up the view has hardly left where it was ("
+		.. tostring(camAt and math.floor(camAt[2])) .. " of -52)")
+	for _ = 1, 30 do update(hero, 1 / 60) end
+	Check(not play.on, "Follow Turns: it plays once, no loop")
+	-- Your own turn: a quarter to the left with the view held, so the nose is at the left and the view still below.
+	keys[1] = true
+	update(hero, 1 / 60)
+	facing, off = 90, -90
+	update(hero, 1 / 60)
+	local noseX = At(tab.nose)
+	local camX, camY = At(tab.cam)
+	Check(tab.keyLeft.lit and not tab.keyRight.lit and noseX < -11 and math.abs(camX) < 1 and camY < -51,
+		"Follow Turns: your own left turn lights its key, turns you and leaves the view where it is")
+	keys[1], off = false, 0
+	update(hero, 0.1)
+	camX, camY = At(tab.cam)
+	Check(not tab.keyLeft.lit and camX > 51 and math.abs(camY) < 1, "Follow Turns: the view back behind you, the key dark")
+	-- A turn key in the middle of the demo ends it; the facing passing north is no spin.
+	hero:GetScript("OnShow")(hero)
+	for _ = 1, 40 do update(hero, 1 / 60) end
+	keys[2], facing = true, 5
+	update(hero, 1 / 60)
+	Check(not play.on and tab.keyRight.lit and not tab.keyLeft.lit, "Follow Turns: your own key ends the demo")
+	facing = 355
+	update(hero, 1 / 60)
+	noseX = At(tab.nose)
+	Check(noseX > 0 and noseX < 3, "Follow Turns: ten degrees right past north is ten degrees")
+	keys[2] = false
+	-- (Off: no demo, no key lit. Turned on: it plays.)
+	db[ns.FOLLOW_TURNS_TAB_KEY] = false
+	hero:GetScript("OnShow")(hero)
+	keys[1] = true
+	update(hero, 0.1)
+	Check(not play.on and not tab.keyLeft.lit, "Follow Turns: off, nothing plays or lights")
+	keys[1] = false
+	db[ns.FOLLOW_TURNS_TAB_KEY] = true
+	update(hero, 0.1)
+	Check(play.on, "Follow Turns: its switch turned on plays it")
+	-- The slider grabbed in the middle stops it, upright.
+	tab.smooth:GetScript("OnValueChanged")(tab.smooth, 2)
+	Check(not play.on and play.wanted, "Follow Turns: the slider stops the demo")
+	-- No garbage a frame, playing or at rest.
+	update(hero, 1 / 60)
+	for _ = 1, 60 do update(hero, 1 / 60) end
+	for _, part in ipairs({ tab.nose, tab.cam }) do part.SetPoint = function() end end -- (the recorder makes tables)
+	collectgarbage() collectgarbage("stop")
+	local before = collectgarbage("count")
+	for _ = 1, 60 do update(hero, 1 / 60) end
+	local grown = collectgarbage("count") - before
+	collectgarbage("restart")
+	Check(play.on and grown < 1, ("Follow Turns: no garbage while it plays (%.2f KB over 60 frames)"):format(grown))
+	ns.TurnKeysDown, ns.FacingDegrees, ns.GetTurnOffset = realKeys, realFacing, realOffset
 	rawset(_G, "IsMouseButtonDown", realDown)
 	for key, value in pairs(was) do db[key] = value end
 	db.followAnySpeed, db.followAnyWait = was.followAnySpeed, was.followAnyWait

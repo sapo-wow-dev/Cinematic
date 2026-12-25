@@ -148,3 +148,10 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - The user on qddd2: the test itself disturbed the view. Its log agrees: turning CineMode off cut a glide short (41 deg left), and the Shoulder Cam snapped on in one step during the walk out of a fight. So those two No answers don't count.
 - Played by the user in normal fights with CineMode on (2026-12-24), asked about the turn, the walk after a drag, and the view staying put as the fight ends: "Feels right". Q17, Q18 and Q19 closed by that; Q19 has no logged run.
 - Left as it is, the user's choice: CineMode turning off in mid glide, with Allow outside CineMode off, stops the view partway.
+
+## The tab's picture with the arrow keys (2026-12-25)
+- Built from Tools/follow-turns-keys-mock.html: seen from above you turn and the view holds; left and right light. The old picture had the view on the wrong side.
+- Offline: Tools/offline/shoulderpage.lua (the turns, your own turn, off, the slider, no garbage), Menu Lab on both clients.
+- Open for the run: Q20 do the keys and arrows draw in game as in the mock (desaturated ListArrow, turned)? Q21 does a real turn key light its key while Settings is open?
+- Step: picture.
+- Answer (qcb89, Forever, 2 pass, 0 errors, 0 blocked, both shots opened): Q20 YES, keys, arrows and the lit key as in the mock. Q21 YES, a real turn key lit its key with Settings open, and the picture turned with you. The demo ran left, right, rest in 7.4 s. Not run on retail (Menu Lab and offline only).

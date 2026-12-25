@@ -1138,7 +1138,7 @@ ns.TestKit.Define({
 	title = "Follow Turns",
 	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still; the two cameras' own follow is proven",
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
-	settings = { "outsideCineCameras", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
+	settings = { "outsideCineCameras", "cameraControls", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
 	putBack = function(extra)
 		FilmStop()
 		MoveSpeed()
@@ -1303,6 +1303,39 @@ ns.TestKit.Define({
 				r:Shot(c[4] .. " (Moving card)", { before = 0.4 })
 			end
 			SetCVar("cameraSmoothStyle", was)
+		end },
+		{ key = "picture", title = "The tab's picture: its two turns, the lit key, your own turn",
+			proven = "followturns qcb89: left, right, rest; a real key lit its key with Settings open; drawn as the mock", run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set("cameraControls", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			ns.FollowTurnsAsk()
+			ns.OpenSettingByKey("followAnySpeed")
+			r:Sleep(0.2)
+			local tab = ns.followTurnsTab
+			if not (tab and tab.hero:IsVisible()) then r:Fail("the Follow Turns tab did not open") return end
+			-- (Opened again: the demo from its start, watched to its end.)
+			tab.hero:Hide() tab.hero:Show()
+			local seen, began = "", GetTime()
+			repeat
+				r:Sleep(0.05)
+				local now = tab.keyLeft.lit and "L" or tab.keyRight.lit and "R" or "-"
+				if now ~= seen:sub(-1) then seen = seen .. now end
+			until seen == "-L-R-" and not tab.play.on or GetTime() - began > 15
+			r:Verdict(seen == "-L-R-" and not tab.play.on, ("opened: left, then right, then rest (%s, %.1f s)"):format(seen, GetTime() - began))
+			r:Shot("picture at rest, upright", { behind = SettingsPanel })
+			-- (Your own keys, with the page open.)
+			local lit = r:WaitFor("YOUR TURN (Follow Turns): with this page open, hold a turn key about a second. The arrow key in the picture should light and the gold dot turn with you.",
+				{ check = function() return tab.keyLeft.lit or tab.keyRight.lit end, buttons = { "It didn't light" } })
+			r:Verdict(lit ~= "button", "your own turn key lights its key in the picture")
+			r:Sleep(4)
+			local x, y = select(4, tab.nose:GetPoint(1))
+			r:Log(("after your turn the nose is at %s, %s"):format(tostring(x), tostring(y)))
+			-- (Held lit for the shot, which takes longer than a turn: the picture's own reading of the keys, stood in for.)
+			local real = ns.TurnKeysDown
+			ns.TurnKeysDown = function() return true, false end
+			r:Shot("left key lit", { behind = SettingsPanel })
+			ns.TurnKeysDown = real
 		end },
 		{ key = "run", title = "Auto-run Cam: one real turn", proven = "followturns qf2a5: held 34 deg, glided back", run = function(r)
 			Live(r, "run")

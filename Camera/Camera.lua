@@ -1809,6 +1809,8 @@ end
 function ns.TurnKeyHeld()
 	return turnKeys.left or turnKeys.right
 end
+-- Which of them (left, right): Follow Turns' picture lights its key.
+function ns.TurnKeysDown() return turnKeys.left, turnKeys.right end
 
 -- Turning left or right, by keys or mouse: the facing direction changing
 -- faster than TURN_RATE, or a turn key held (where facing is hidden).

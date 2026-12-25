@@ -62,6 +62,8 @@ local function Facing()
 	if ok and type(facing) == "number" and not (issecretvalue and issecretvalue(facing)) then return math.deg(facing) end
 end
 
+ns.FacingDegrees = Facing -- (Follow Turns' picture turns with you)
+
 local function Wake()
 	if f.awake then return end
 	f.awake = true
@@ -112,21 +114,21 @@ local function Spring(s, dt, smooth, top)
 end
 
 -- A pretend 180 by the turn key, for the tab's picture and its Smoothness: the glide's own sums as a new player has it
--- (following from 30 degrees, quicker after a big turn), at a Speed (1 at the default). s: { off, v, left }, left the
--- degrees still to turn. A frame of it; true once the view is back behind you. No tables made.
+-- (following from 30 degrees, quicker after a big turn), at a Speed (1 at the default). s: { off, v, left, way }, left the
+-- degrees still to turn, way 1 to your left and -1 to your right. A frame of it; true once the view is back behind you. No tables made.
 local TRY_RATE, TRY_CHASE, TRY_NEAR = 180, 30, 10 -- degrees a second (the game's TurnSpeed), degrees, degrees
 function ns.FollowTurnsTry(s, dt, speed)
 	local turning = s.left > 0
 	local turned = math.min(s.left, TRY_RATE * dt)
 	s.left = s.left - turned
-	s.off = s.off - turned
+	s.off = s.off - turned * s.way
 	if not turning or math.abs(s.off) >= TRY_CHASE or s.v ~= 0 then
 		s.off = s.off + Spring(s, dt, SMOOTH / speed, math.min((turning and TOP_KEY or TOP_BIG) * speed, TOP_CAP))
 	end
 	return not turning and math.abs(s.off) < DONE_DEG and math.abs(s.v) < DONE_SPEED
 end
 -- Smoothness: the seconds the view takes to come round (within 10 degrees) once you let go after a 180, at a Speed.
-local try = { off = 0, v = 0, left = 0 }
+local try = { off = 0, v = 0, left = 0, way = 1 }
 local function TrySeconds(speed)
 	try.off, try.v, try.left = 0, 0, 180
 	local seconds = 0
