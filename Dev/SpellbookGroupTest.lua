@@ -413,3 +413,184 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug customhover: a frame of another addon added to a Hover Group by hand
+-- ("extra:<name>"), the mouse on it: it and the group's other rows come up. (A player's
+-- report, Discord, 2026-12-24: Vital Frame in the action bars' group comes up with the bars,
+-- but the mouse on Vital Frame itself brings nothing. Vital Frame turns its frame's mouse off
+-- outside Edit Mode.) One action: the mouse resting on Vital Frame.
+--   hover  1 as it is: the verdict. 2 the frame counted by its rect (ns.HOVER_BY_RECT, set by
+--          the test alone). 3 the frame taking the mouse (EnableMouse, put back). 2 and 3 say
+--          which way brings it up, when 1 doesn't.
+--          Up, the test moves Vital Frame from under the mouse: the group goes. Then every
+--          addon's frame faded now is logged: how it's hovered, its size (ns.HoverByRect).
+-- Into CinematicDB.customHoverTestLog.
+local CUSTOM, CUSTOM_LISTS = "VitalFrameMain", { "combatShow", "calmShow", "enemyShow", "friendlyShow", "frameRules" }
+local customTemp = {} -- (what the step changed for the moment: putBack undoes it on a stop too)
+local function CustomTempBack()
+	if customTemp.mark then customTemp.mark:Hide() end
+	if customTemp.rect then ns.HOVER_BY_RECT[CUSTOM] = nil end
+	if customTemp.mouse and customTemp.frame and not InCombatLockdown() then customTemp.frame:EnableMouse(false) end
+	if customTemp.points and customTemp.frame and not InCombatLockdown() then
+		customTemp.frame:ClearAllPoints()
+		for _, point in ipairs(customTemp.points) do customTemp.frame:SetPoint(unpack(point, 1, 5)) end
+	end
+	customTemp.rect, customTemp.mouse, customTemp.points = nil, nil, nil
+end
+-- (Each addon's frame faded now, by the rule: which count by their area, how big, or why not.)
+local function CustomCensus(r)
+	local by, not_ = 0, 0
+	for _, entry in ipairs(ns.managed) do
+		local group = tostring(entry.group)
+		if group:find("^addon:") or group:find("^extra:") or ns.addonFrames[entry.frame]
+			or (entry.name and ns.addonFrames[entry.name]) then
+			local rect = ns.HoverByRect(entry)
+			if rect then by = by + 1 else not_ = not_ + 1 end
+			if by + not_ <= 120 then
+				local ok, line = pcall(function()
+					local width, height = entry.frame:GetSize()
+					if issecretvalue and (issecretvalue(width) or issecretvalue(height)) then width, height = -1, -1 end
+					return ("visible %s, size %.0f x %.0f, motion %s, part takes it %s, can %s"):format(
+						tostring(ns.Flag(entry.frame:IsVisible())), width, height,
+						tostring(ns.Flag(entry.frame:IsMouseMotionEnabled())), tostring(entry.rectParts), tostring(entry.rectCan))
+				end)
+				r:Log(("frame %s (%s): by its area %s; %s"):format(tostring(entry.name), group, tostring(rect),
+					ok and line or "can't be read"))
+			end
+		end
+	end
+	r:Log(("addons' frames faded now: %d by their area, %d not"):format(by, not_))
+end
+
+ns.TestKit.Define({
+	name = "customhover",
+	key = "customHoverTest",
+	title = "Another addon's frame in a Hover Group",
+	about = "the mouse on Vital Frame, added by hand to the action bars' group, brings the whole group up",
+	needs = "Out of a fight",
+	gamepad = false,
+	addons = { "VitalFrame" },
+	settings = { "mouseover", "mouseoverHold", "hoverGroups", "handleFrames" },
+	files = { "Frames.lua" },
+	putBack = function(extra)
+		CustomTempBack()
+		if extra.customCineWas == false and ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+		if extra.customAdded == true then
+			ns.ForgetExtraFrame(CUSTOM)
+			for _, list in ipairs(CUSTOM_LISTS) do
+				if ns.db[list] then ns.db[list]["extra:" .. CUSTOM] = nil end
+			end
+			for _, place in ipairs(ns.PLACE_SHOW or {}) do
+				if ns.db[place.list] then ns.db[place.list]["extra:" .. CUSTOM] = nil end
+			end
+		end
+		return "Vital Frame as it was"
+	end,
+	steps = {
+		{ key = "hover", title = "the mouse on Vital Frame brings the group up", run = function(r)
+			if InCombatLockdown() then return r:Abort("in a fight: out of one first") end
+			local frame = rawget(_G, CUSTOM)
+			if type(frame) ~= "table" then return r:Abort("Vital Frame made no " .. CUSTOM) end
+			if not ns.Flag(frame:IsVisible()) then return r:Abort(CUSTOM .. " isn't on screen (its own Show is off)") end
+			local row = "extra:" .. CUSTOM
+			if ns.db.extraFrames[CUSTOM] or ns.db.ignoredFrames[CUSTOM] then
+				r:Log("already added by you: its own row's settings are used")
+			else
+				r:Keep("customAdded", true)
+				ns.AddUnderMouse(CUSTOM) -- (as the group's own picker does)
+			end
+			local entry
+			for _, each in ipairs(ns.managed) do if each.frame == frame then entry = each end end
+			if not entry then return r:Abort(CUSTOM .. " wasn't added") end
+			r:Set("handleFrames", true)
+			r:Set("mouseover", true)
+			r:Set("mouseoverHold", 0)
+			r:Set("hoverGroups", { { name = "Bars", members = { "mainbar", row }, triggers = {} } })
+			if not ns.TestSteps.Cine(r, true, { keep = "customCineWas" }) then return end
+			r:Log(("frame: mouse on %s, motion %s, strata %s, group %s, asked as %s"):format(
+				tostring(ns.Flag(frame:IsMouseEnabled())), tostring(ns.Flag(frame:IsMouseMotionEnabled())),
+				tostring(frame:GetFrameStrata()), tostring(entry.group), tostring(ns.HoverProbeKind(entry))))
+			local function Down() return RowAlpha(row) < 0.05 and RowAlpha("mainbar") < 0.05 end
+			local function Line2(label)
+				local focus, rows = ns.MouseFocus(), ns.HoverRowsNow()
+				r:Log(("%s: over its rect %s, frame under the mouse %s, hovered rows: it %s, bar %s; alpha: it %.2f, bar %.2f"):format(
+					label, tostring(ns.Flag(frame:IsMouseOver())), focus and tostring(focus:GetDebugName()) or "none",
+					tostring(rows[row] or false), tostring(rows.mainbar or false), RowAlpha(row), RowAlpha("mainbar")))
+			end
+			local function Wait(seconds, test)
+				local till = GetTime() + seconds
+				while GetTime() < till do
+					if test() then return true end
+					r:Sleep(0.1)
+				end
+				return test()
+			end
+			local function Up() return RowAlpha(row) > 0.9 and RowAlpha("mainbar") > 0.9 end
+			Line2("before")
+			-- (Faded, you can't see where it is: a box marks it, letting the mouse through.)
+			local mark = customTemp.mark or CreateFrame("Frame", nil, UIParent)
+			customTemp.mark, customTemp.frame = mark, frame
+			mark:EnableMouse(false)
+			mark:SetFrameStrata("BACKGROUND")
+			if not mark.fill then
+				mark.fill = mark:CreateTexture(nil, "BACKGROUND")
+				mark.fill:SetAllPoints()
+				mark.fill:SetColorTexture(0.2, 0.6, 1, 0.35)
+			end
+			mark:ClearAllPoints()
+			mark:SetAllPoints(frame)
+			mark:Show()
+			if not Wait(6, Down) then
+				mark:Hide()
+				Line2("still up")
+				return r:Abort("Vital Frame or bar 1 is kept up by something else: nothing to judge")
+			end
+			local overSince
+			r:WaitFor("Rest the mouse on the blue box (Vital Frame, faded) and leave it there till this is done.", { check = function()
+				if not ns.Flag(frame:IsMouseOver()) then overSince = nil return false end
+				overSince = overSince or GetTime()
+				return GetTime() - overSince >= 0.6
+			end })
+			r:Prompt("Hands off: leave the mouse there.", nil, 20, nil, true)
+			local asIs = Wait(5, Up)
+			Line2("1 as it is")
+			local stayed = ns.Flag(frame:IsMouseOver())
+			r:Verdict(stayed and asIs, "the mouse on Vital Frame brings it and action bar 1 up" .. (stayed and "" or " (the mouse left it: not judged, Requeue)"))
+			r:Shot("the mouse on Vital Frame, as it is")
+			if not asIs then
+				customTemp.rect = true
+				ns.HOVER_BY_RECT[CUSTOM] = true
+				local up = Wait(5, Up)
+				Line2("2 counted by its rect")
+				r:Log("2 counted by its rect: the group came up " .. tostring(up))
+				r:Shot("the mouse on Vital Frame, counted by its rect")
+				CustomTempBack()
+				r:Log("back down between: " .. tostring(Wait(6, Down)))
+				customTemp.mouse = true
+				frame:EnableMouse(true)
+				up = Wait(5, Up)
+				Line2("3 taking the mouse")
+				r:Log("3 taking the mouse: the group came up " .. tostring(up))
+				CustomTempBack()
+			end
+			r:Log("the mouse still on it at the end: " .. tostring(ns.Flag(frame:IsMouseOver())))
+			mark:Hide()
+			if stayed and asIs and not InCombatLockdown() then
+				-- (The frame taken from under the mouse, not the mouse off it: no second action.)
+				local points = {}
+				for i = 1, frame:GetNumPoints() do points[i] = { frame:GetPoint(i) } end
+				customTemp.points = points
+				local left, x = frame:GetLeft(), GetCursorPosition()
+				local onLeft = left and x / UIParent:GetEffectiveScale() < UIParent:GetWidth() / 2
+				frame:ClearAllPoints()
+				frame:SetPoint(onLeft and "TOPRIGHT" or "TOPLEFT", UIParent, onLeft and "TOPRIGHT" or "TOPLEFT", 0, -150)
+				local gone = Wait(9, Down)
+				Line2("4 moved from under the mouse")
+				r:Verdict(gone and not ns.Flag(frame:IsMouseOver()), "Vital Frame gone from under the mouse: the group fades")
+				r:Shot("Vital Frame moved away, the group faded")
+				CustomTempBack()
+			end
+			CustomCensus(r)
+		end },
+	},
+})

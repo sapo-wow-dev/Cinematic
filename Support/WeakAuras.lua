@@ -25,7 +25,7 @@ for _, known in ipairs({
 		key = "weakaurasMouse", from = "weakauras",
 		label = "WeakAuras on the mouse", short = "WeakAuras on mouse",
 		about = L["its auras attached to the mouse"],
-		names = { "WeakAurasAttachToMouseFrame" },
+		names = { "WeakAurasAttachToMouseFrame" }, noRectHover = true,
 	},
 	{
 		key = "weakaurasPRD", from = "weakauras",
@@ -51,7 +51,7 @@ for _, known in ipairs({
 		key = "foreveraurasMouse",
 		label = "ForeverAuras on the mouse", short = "ForeverAuras on mouse",
 		about = L["its auras attached to the mouse"],
-		names = { "WeakAurasAttachToMouseFrame" },
+		names = { "WeakAurasAttachToMouseFrame" }, noRectHover = true,
 	},
 	{
 		key = "foreveraurasPRD",

@@ -21,6 +21,6 @@ table.insert(ns.ADDON_FRAMES, {
 	label = "SpellActivationOverlay alerts", short = "Proc alerts",
 	about = L["its proc alerts around the middle of the screen"],
 	note = L["Its glowing action buttons fade with your action bars."],
-	names = { "SpellActivationOverlayContainerFrame" },
+	names = { "SpellActivationOverlayContainerFrame" }, noRectHover = true, -- (mid-screen: ns.HoverByRect)
 	hookAlpha = true,
 })

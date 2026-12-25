@@ -79,7 +79,7 @@ for _, known in ipairs({
 		key = "dlProcs", addon = "DaylightUI_Procs",
 		label = "DaylightUI proc alerts", short = "DaylightUI procs",
 		about = L["its proc alerts around your character"],
-		names = { "DaylightUIProcs" },
+		names = { "DaylightUIProcs" }, noRectHover = true,
 	},
 	{
 		key = "dlPull", addon = "DaylightUI_UnitFrames",
@@ -116,7 +116,7 @@ for _, known in ipairs({
 		key = "dlCursorRing", addon = "DaylightUI_QoL",
 		label = "DaylightUI cursor ring", short = "DaylightUI cursor ring",
 		about = L["its ring around the mouse cursor"],
-		names = { "DaylightUICursorRing" },
+		names = { "DaylightUICursorRing" }, noRectHover = true,
 	},
 	{
 		key = "dlLeaderTab", addon = "DaylightUI_UnitFrames",

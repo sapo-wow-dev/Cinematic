@@ -26,7 +26,7 @@ table.insert(ns.ADDON_FRAMES, {
 	key = ROW, addon = "ProcDoc",
 	label = "ProcDoc proc alerts", short = "ProcDoc alerts",
 	about = L["its proc alerts around the middle of the screen"],
-	names = { "ProcDocAuraContainer" },
+	names = { "ProcDocAuraContainer" }, noRectHover = true, -- (mid-screen: ns.HoverByRect)
 })
 
 -- An alert piece (CreatePiece) or a cap picture (Pips.CapLayout): the fields

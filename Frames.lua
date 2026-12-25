@@ -292,6 +292,9 @@ local PART_GROUPS = {
 local followsRow = {}
 
 ns.managed = {}       -- { frame, name, group, alpha, baseAlpha }
+-- Addons' frames in the game's own rows, by name or the frame itself, as their
+-- Support files hand them over (ns.FadeWithRow, ns.AddFoundFrame): ns.HoverByRect.
+ns.addonFrames = setmetatable({}, { __mode = "k" })
 local seen = {}
 seen.none = {} -- (an empty list, for a loop with nothing to go over: no new table each time)
 -- A managed frame inside another managed frame already fades with its
@@ -3252,16 +3255,20 @@ function ns.IsEntryHovered(entry)
 		end
 		return false
 	end
-	-- Addon frames that stop taking the mouse once faded (ns.HOVER_BY_RECT):
-	-- the mouse over their rect counts, unless something else on top has it.
-	local rectName = next(ns.HOVER_BY_RECT) and entry.frame.GetName and entry.frame:GetName()
-	if rectName and ns.HOVER_BY_RECT[rectName] then
+	-- Addon frames that let the mouse through (ns.HoverByRect): the mouse over
+	-- their rect counts, unless something else on top has it.
+	if ns.HoverByRect(entry) then
+		local rectName = entry.name
+		-- (On a part of it that sticks out of its rect: hovered, as any frame's. Not the listed ones, as before.)
+		if not (rectName and ns.HOVER_BY_RECT[rectName]) and MouseFocus() and IsInside(MouseFocus(), entry.frame) then
+			return ns.Flag(entry.frame:IsVisible())
+		end
 		local focus = MouseFocus()
 		if not (ns.Flag(entry.frame:IsVisible()) and ns.Flag(entry.frame:IsMouseOver())
 			and (not focus or focus == WorldFrame or IsInside(focus, entry.frame))) then
 			return false
 		end
-		local near = ns.HOVER_ICONS[rectName] and ns.HOVER_ICONS[rectName](entry.frame)
+		local near = rectName and ns.HOVER_ICONS[rectName] and ns.HOVER_ICONS[rectName](entry.frame)
 		if near ~= nil then return near end
 		return true
 	end
@@ -17558,7 +17565,7 @@ function ns.ForgetHoverAnswers() tickTables.hoverMouse.at = -math.huge end
 -- ns.IsEntryHovered can say yes for: a shrunk or parked one (its saved
 -- spot), the buffs (near an icon), the quest tracker (its lines), an action
 -- bar (its empty slots), the chat (its rect) and an addon's frame that lets
--- the mouse through once faded (its rect: ns.HOVER_BY_RECT). The other 180 or
+-- the mouse through (its rect: ns.HoverByRect). The other 180 or
 -- so of 208 aren't asked at all then (0.8 ms of a pass, 2026-11-11). Keep in
 -- step with ns.IsEntryHovered. (On tickTables: this file is at Lua's 200 locals.)
 function tickTables.WorldHover(entry)
@@ -17567,8 +17574,7 @@ function tickTables.WorldHover(entry)
 		or group == "buffs" or group == "quests" then
 		return true
 	end
-	local name = next(ns.HOVER_BY_RECT) and entry.frame.GetName and entry.frame:GetName()
-	return name and ns.HOVER_BY_RECT[name] or false
+	return ns.HoverByRect(entry)
 end
 
 -- The faded frames whose hover is only "the frame under the mouse is one of
@@ -17585,8 +17591,7 @@ function tickTables.FocusOnly(entry)
 		or (ns.minimapUnderTest and entry.frame == Minimap) then
 		return false
 	end
-	local name = next(ns.HOVER_BY_RECT) and entry.frame.GetName and entry.frame:GetName()
-	return not (name and ns.HOVER_BY_RECT[name])
+	return not ns.HoverByRect(entry)
 end
 -- The mouse's frame and each of its parents, as a set (as IsInside walks
 -- them: up to and including a forbidden one, and through a stand-in to the
@@ -17608,6 +17613,11 @@ do
 		end
 		return chain
 	end
+end
+-- The mouse's frame is one of this entry's by rect: its box says nothing then
+-- (a part can stick out of its rect).
+function tickTables.RectFocus(entry, kind, focus)
+	return kind == "rect" and focus ~= nil and tickTables.FocusChain(focus)[entry.frame] == true
 end
 -- One faded frame under the mouse (focus: MouseFocus()). The same answer as
 -- ns.IsEntryHovered, asked only of the frames it has a case of its own for.
@@ -17728,11 +17738,127 @@ end
 tickTables.probe = { builtAt = -math.huge, boxGen = 0, boxes = setmetatable({}, { __mode = "k" }), focusList = {},
 	posList = {} }
 tickTables.BOX_AGE = 0.5 -- (seconds a box is kept with nothing moving it)
+
+-- Whether a faded frame is hovered by its rect: the ones a Support file lists
+-- (ns.HOVER_BY_RECT), and any addon's frame that lets the mouse through. The
+-- game never says the mouse is on such a frame (Vital Frame, added by hand to
+-- the action bars' group: the bars brought it up, it never brought them up,
+-- B156 2026-12-24). Addon's: added by hand (extra:), a supported addon's row
+-- (addon:) or its frame in one of the game's rows (ns.addonFrames).
+-- Not by rect, as before:
+--   one with a shown part that takes the mouse: hovered by that part (a bar's
+--     holder: its gaps would bring it up);
+--   a row marked noRectHover (around the cursor, a crosshair, proc alerts), and
+--     a frame found moving with the cursor: it'd never fade;
+--   one over half the screen both ways: its group would never fade;
+--   the groups with a hover of their own (RECT_OWN).
+-- The one place that says so: ns.IsEntryHovered, WorldHover, FocusOnly and
+-- ProbeKind all ask here. Cost: a kept answer (a table read or three); looked
+-- at again once a second a frame, its parts every 5 or as their count changes.
+-- No table made. ns.perfOld.addonRect: only the listed ones, as before.
+do
+	local RECT_OWN = { bars = true, sidebars = true, barart = true, chat = true, buffs = true, quests = true,
+		raidmanager = true, gamepadbars = true, gamepadreticle = true }
+	local LOOK, PARTS, MAX_PARTS_SEEN, MAX_DEPTH = 1, 5, 80, 4
+	local lists = {} -- [depth] = that depth's children, kept
+	local partsSeen = 0
+	-- (An answer the game won't say, or an error, counts as taking the mouse: left as it was.)
+	local function Motion(frame)
+		local on
+		if frame.IsMouseMotionEnabled then on = frame:IsMouseMotionEnabled() else on = frame:IsMouseEnabled() end
+		if issecretvalue and issecretvalue(on) then return true end
+		return on and true or false
+	end
+	local function PartTakesMouse(frame, depth)
+		if not frame.GetChildren then return false end
+		local children = lists[depth]
+		if not children then
+			children = {}
+			lists[depth] = children
+		end
+		for i = 1, ns.FillChildren(children, frame:GetChildren()) do
+			local child = children[i]
+			partsSeen = partsSeen + 1
+			if partsSeen > MAX_PARTS_SEEN or IsForbidden(child) then return true end
+			local shown = child:IsVisible()
+			if issecretvalue and issecretvalue(shown) then return true end
+			if shown and (Motion(child) or (depth < MAX_DEPTH and PartTakesMouse(child, depth + 1))) then return true end
+		end
+		return false
+	end
+	local function Candidate(entry)
+		local group = entry.group
+		if type(group) ~= "string" or PART_GROUPS[group] or RECT_OWN[group] or group:find("^minimap") then return false end
+		if group:find("^addon:") then
+			local key = group:sub(7)
+			for _, known in ipairs(ns.ADDON_FRAMES) do
+				if known.key == key then return not known.noRectHover end
+			end
+			return true
+		end
+		return group:find("^extra:") ~= nil or ns.addonFrames[entry.frame]
+			or (entry.name and ns.addonFrames[entry.name]) or false
+	end
+	-- (Its place against the cursor's at the last look: both moved the same way, it goes with the cursor.)
+	local function Look(entry, now)
+		local frame = entry.frame
+		if IsForbidden(frame) or Motion(frame) then return false end
+		local left, bottom, width, height = frame:GetRect()
+		local scale, screen = frame:GetEffectiveScale(), UIParent
+		if left == nil or scale == nil or (issecretvalue and (issecretvalue(left) or issecretvalue(bottom)
+			or issecretvalue(width) or issecretvalue(height) or issecretvalue(scale))) then
+			return false
+		end
+		local full = screen:GetEffectiveScale()
+		if width * scale > screen:GetWidth() * full / 2 and height * scale > screen:GetHeight() * full / 2 then return false end
+		local x, y = ns.CursorPosition()
+		left, bottom = left * scale, bottom * scale
+		local was = entry.rectX
+		if was then
+			local dx, dy = x - was, y - entry.rectY
+			if math.abs(dx) + math.abs(dy) > 40 and math.abs(left - entry.rectLeft - dx) < 3
+				and math.abs(bottom - entry.rectBottom - dy) < 3 then
+				entry.rectCan = false
+				return false
+			end
+		end
+		entry.rectX, entry.rectY, entry.rectLeft, entry.rectBottom = x, y, left, bottom
+		local count = frame:GetNumChildren()
+		if entry.rectParts == nil or entry.rectCount ~= count or now - entry.rectPartsAt >= PARTS then
+			partsSeen = 0
+			entry.rectParts, entry.rectCount, entry.rectPartsAt = PartTakesMouse(frame, 1), count, now
+		end
+		return not entry.rectParts
+	end
+	function ns.HoverByRect(entry)
+		local name = entry.name
+		if name and ns.HOVER_BY_RECT[name] then return true end
+		local can = entry.rectCan
+		if can == nil then
+			can = Candidate(entry) and true or false
+			entry.rectCan = can
+		end
+		if not can or (ns.perfOld and ns.perfOld.addonRect) then return false end
+		local now = GetTime()
+		if now - (entry.rectAt or -math.huge) < LOOK then return entry.rectNow end
+		entry.rectAt = now
+		-- (Not on the screen: not hovered either way, its last answer stands.)
+		if not ns.Flag(entry.frame:IsVisible()) then
+			entry.rectNow = entry.rectNow or false
+			return entry.rectNow
+		end
+		local ok, by = pcall(Look, entry, now)
+		by = ok and by or false
+		if by ~= (entry.rectNow or false) then tickTables.probe.builtAt = -math.huge end -- (its kind: the lists again)
+		entry.rectNow = by
+		return by
+	end
+end
 function tickTables.ProbeKind(entry)
 	local group = entry.group
 	if PART_GROUPS[group] then return "never" end
 	if entry.shrinkWhenFaded or entry.shrunk or entry.parkedFullSize then return "spot" end
-	if next(ns.HOVER_BY_RECT) and entry.name and ns.HOVER_BY_RECT[entry.name] then return "rect" end
+	if ns.HoverByRect(entry) then return "rect" end
 	if group == "buffs" then return "buffs" end
 	if group == "chat" then return "chat" end
 	if group == "quests" and entry.frame == _G.ObjectiveTrackerFrame then return "tracker" end
@@ -17913,7 +18039,7 @@ function tickTables.ProbeNew()
 		-- (A bar with a frame under the mouse: its answer goes by that frame alone.)
 		if kind ~= "bars" or focus == nil or focusMoved then
 			local over
-			if not entry.hoverWas and (kind ~= "bars" or focus == nil)
+			if not entry.hoverWas and (kind ~= "bars" or focus == nil) and not tickTables.RectFocus(entry, kind, focus)
 				and tickTables.OutsideBox(entry, kind, x, y, now, trust) then
 				over = false
 				if counts then counts.boxed = counts.boxed + 1 end
@@ -17970,7 +18096,7 @@ function tickTables.ProbeAged(now, focus, x, y)
 	for _, entry in ipairs(probe.posList) do
 		local kind = entry.probeKind
 		if kind ~= "bars" or focus == nil or focusMoved or entry.hoverWas == nil then
-			if not entry.hoverWas and (kind ~= "bars" or focus == nil)
+			if not entry.hoverWas and (kind ~= "bars" or focus == nil) and not tickTables.RectFocus(entry, kind, focus)
 				and tickTables.OutsideBox(entry, kind, x, y, now, trust, age) then
 				entry.hoverWas = false
 				if counts then counts.boxed = counts.boxed + 1 end
@@ -20036,6 +20162,7 @@ function ns.FadeWithRow(rowKey, group, names, own, hook)
 		end
 		ownAlphaNames[name] = own or nil
 		hookedNames[name] = hook or nil
+		ns.addonFrames[name] = true
 		LetGo(name)
 	end
 	ns.ForgetSections() -- (its frames' sections, worked out again when next asked)
@@ -20099,8 +20226,9 @@ function ns.IsLeftAlone(name)
 end
 
 -- A frame its own search found (see ns.AddScanner), unnamed ones too. own and
--- hook as for ns.FadeWithRow.
+-- hook as for ns.FadeWithRow (own true or false: an addon's frame, nil: the game's).
 function ns.AddFoundFrame(frame, group, own, hook)
+	if own ~= nil then ns.addonFrames[frame] = true end
 	ownAlphaFrames[frame] = own or nil
 	hookedFrames[frame] = hook or nil
 	return AddFrame(frame, group)

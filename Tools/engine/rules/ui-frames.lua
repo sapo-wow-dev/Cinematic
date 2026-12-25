@@ -3298,4 +3298,18 @@ return {
     proof = "/cine debug privateauras cv1..cv5, queues qddf7 (3 errors in arms 1, 3, 4), q32cc and qf423 (the fix: 0 in all 4 arms, Buffs 1 at every login from a clean start; a start already saved as 0 stays 0), Forever 71619, party of 2. The cause at logout is the likely one, not shown by a direct probe. A typed /reload by the player not yet logged.",
     source = "Tools/tests/privateauras.md, Tools/audits/2026-12-23-frames-raid-aura-reload.md",
   },
+  {
+    id = "forever.frames.mouse-off-not-in-foci",
+    area = "frames",
+    clients = { "forever" },
+    api = { "GetMouseFoci", "Frame:EnableMouse", "Frame:IsMouseOver", "Frame:IsMouseMotionEnabled" },
+    when = "asking whether the mouse is on another addon's frame that called EnableMouse(false)",
+    rule = "A frame with its mouse off is never the frame under the mouse: over it, the 3D world has the mouse. Its IsMouseOver() still answers true by its rect.",
+    works = { "frame:IsMouseOver() with nothing else under the mouse" },
+    fails = { "GetMouseFoci, or walking up from the frame under the mouse" },
+    status = "tested",
+    tested = "2026-12-24",
+    proof = "/cine debug customhover, queue q8b54 (Forever 71619): Vital Frame 1.1.3, focus none with IsMouseOver true; with EnableMouse(true) the focus was VitalFrameMain",
+    source = "Tools/tests/custom-hover.md",
+  },
 }

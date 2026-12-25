@@ -36,7 +36,7 @@ local function Rows(addon, rows)
 		table.insert(ns.ADDON_FRAMES, {
 			key = row[1], addon = addon, suite = "Naowh Forever",
 			label = "Naowh Forever " .. row[3], short = "Naowh " .. row[3],
-			about = row[4], names = { row[2] },
+			about = row[4], names = { row[2] }, noRectHover = row[1] == "naowhCrosshair" or nil,
 		})
 	end
 end

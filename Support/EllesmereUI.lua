@@ -78,6 +78,7 @@ for _, entry in ipairs(QOL) do
 		label = "EllesmereUI " .. entry[2], short = "EllesmereUI " .. entry[2]:lower(),
 		about = L[entry[3]],
 		names = { entry[1] },
+		noRectHover = entry[1] == "EUI_CharacterCrosshair" or nil,
 	}
 end
 -- (Its buff reminders' anchors, a row each: name, label.)
@@ -93,6 +94,7 @@ for _, entry in ipairs({
 		-- (The raid buff you can cast sits at the buff reminders' spot as a
 		-- clickable icon of its own, not a child of that anchor.)
 		names = entry[1] == "EABR_Anchor" and { entry[1], "EABR_ProviderCast" } or { entry[1] },
+		noRectHover = entry[1] == "EABR_CursorAnchor" or nil,
 	}
 end
 for _, known in ipairs(rows) do
@@ -191,25 +193,25 @@ for _, known in ipairs({
 		key = "euiCursor", addon = "EllesmereUIQoL",
 		label = "EllesmereUI Cursor Circle", short = "EllesmereUI cursor",
 		about = L["its circle around the mouse cursor"],
-		names = { "EllesmereUICursorFrame" },
+		names = { "EllesmereUICursorFrame" }, noRectHover = true,
 	},
 	{
 		key = "euiCursorTrail", addon = "EllesmereUIQoL",
 		label = "EllesmereUI Cursor Trail", short = "EllesmereUI cursor trail",
 		about = L["its trail behind the mouse cursor"],
-		names = { "ECL_TrailContainer" },
+		names = { "ECL_TrailContainer" }, noRectHover = true,
 	},
 	{
 		key = "euiCursorCast", addon = "EllesmereUIQoL",
 		label = "EllesmereUI Cursor Cast Ring", short = "EllesmereUI cursor cast",
 		about = L["its cast ring around the mouse cursor"],
-		names = { "ECL_CastRoot" },
+		names = { "ECL_CastRoot" }, noRectHover = true,
 	},
 	{
 		key = "euiCursorGCD", addon = "EllesmereUIQoL",
 		label = "EllesmereUI Cursor GCD Ring", short = "EllesmereUI cursor GCD",
 		about = L["its global cooldown ring around the mouse cursor"],
-		names = { "ECL_GCDRoot" },
+		names = { "ECL_GCDRoot" }, noRectHover = true,
 	},
 	{
 		key = "euiGCDBar", addon = "EllesmereUIResourceBars",

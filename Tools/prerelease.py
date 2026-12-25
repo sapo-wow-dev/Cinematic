@@ -446,6 +446,8 @@ OFFLINE_TESTS = [
     ("Allow offscreen nameplates: the old tick moved, Auto / Always / Never, forever", "Tools/offline/offscreenallow.lua", "forever"),
     ("Allow offscreen nameplates: the old tick moved, Auto / Always / Never, retail", "Tools/offline/offscreenallow.lua", "retail"),
     ("hover through a stand-in (Shoulder Cam's button over your player frame)", "Tools/offline/hoverstandin.lua"),
+    ("an addon's frame that lets the mouse through is hovered by its area (B156), forever", "Tools/offline/addonrecthover.lua", "forever"),
+    ("an addon's frame that lets the mouse through is hovered by its area (B156), retail", "Tools/offline/addonrecthover.lua", "retail"),
     ("Interface Recolor with Glass's HookScript on the chat tabs", "Tools/offline/glasshook.lua"),
     ("Questie's 40 quest item buttons fade with the Quest tracker row", "Tools/offline/questieitembuttons.lua"),
     ("addon test: steps that showed nothing skipped, frames never made can't pass", "Tools/offline/addontestsmarts.lua"),

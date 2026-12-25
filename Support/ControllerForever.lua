@@ -62,6 +62,7 @@ for _, row in ipairs(ROWS) do
 		key = row[1], addon = ADDON, names = { row[2] }, label = row[3], short = row[4], about = row[5],
 		-- (Those that set their own alpha: followed at once.)
 		hookAlpha = row[6] or nil,
+		noRectHover = row[1] == "cfProcAlerts" or nil, -- (mid-screen: ns.HoverByRect)
 	})
 end
 
@@ -213,7 +214,7 @@ local function ScanFrames()
 	if type(covers) == "table" then
 		for _, cover in pairs(covers) do
 			local holder = type(cover) == "table" and rawget(cover, "holder")
-			if type(holder) == "table" and not ns.IsFaded(holder) then ns.AddFoundFrame(holder, "totems") end
+			if type(holder) == "table" and not ns.IsFaded(holder) then ns.AddFoundFrame(holder, "totems", false, false) end
 		end
 	end
 	local list = Part("EnemyList")
