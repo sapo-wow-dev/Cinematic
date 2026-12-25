@@ -4026,7 +4026,8 @@ function ns.MoveFollowCheck(slow)
 	m.checkedAt = now
 	if ns.activeCam ~= nil then m.known = false end
 	local on = ns.FollowMovingState ~= nil and ns.FollowMovingState() == "works" and ns.activeCam == nil and not m.optionsOpen
-		and not InCombatLockdown() and not ns.OnTaxi() and ns.FollowAnywhereOn()
+		-- (Paused by /cine panic: let go too. As a fight starts InCombatLockdown is still false: m.fight, from the events.)
+		and not ns.IsSuspended() and not m.fight and not InCombatLockdown() and not ns.OnTaxi() and ns.FollowAnywhereOn()
 	if on ~= (READY.active or false) then
 		if not on then m.swingEnds, m.known = nil, false end
 		ns.ApplyCVarSet(READY, on)
@@ -4066,6 +4067,8 @@ events:SetScript("OnEvent", function(_, event)
 	elseif event == "PLAYER_STOPPED_MOVING" then
 		if m.swingEnds and now >= m.swingEnds and lastCameraInput <= m.startedAt then m.known = true end
 		m.swingEnds = nil
+	else
+		m.fight = event == "PLAYER_REGEN_DISABLED"
 	end
 	ns.MoveFollowCheck()
 end)
