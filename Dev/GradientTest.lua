@@ -8,18 +8,21 @@
 --
 -- A kit test (Dev/TestKit.lua); every setting put back at the end (the kit's
 -- undo; a /reload in the middle puts them back at the next login):
---   1 palette   the pop-up palette opened in the middle (PASS: it showed)
---   2 your      health red to blue, left to right (Unit Frames)
---   3 darker    health and power each to a darker one of their color, top to bottom
---   4 health    By health, flat: green full, yellow half, red empty (take damage)
---   5 healthgr  By health with a gradient to black (take damage; PASS: the
+--   1 your      health red to blue, left to right (Unit Frames)
+--   2 darker    health and power each to a darker one of their color, top to bottom
+--   3 health    By health, flat: green full, yellow half, red empty (take damage)
+--   4 healthgr  By health with a gradient to black (take damage; PASS: the
 --               game takes a curve's color in a gradient)
---   6 raid      party/raid frames: By health and Darker (in a group only)
---   7 personal  the bars under your character: red to blue, power darker
---   8 tooltip   the tooltip's health bar: Darker, top to bottom (point at
+--   5 raid      party/raid frames: By health and Darker (in a group only)
+--   6 personal  the bars under your character: red to blue, power darker
+--   7 tooltip   the tooltip's health bar: Darker, top to bottom (point at
 --               someone: it waits for it)
--- Steps 2, 3, 6, 7 have no verdict: look at their screenshots. No damage seen
--- in 4 or 5: a SKIP (redo: /cine debug gradtest 4). Dev copy only.
+--   8 palettepop   the pop-up palette: on the screen, every name fits, the
+--               rings, the recent row, its cost (PASS/FAIL), shots. Hands off
+--   9 palettepage  the same box under a Style row's Palette button, the row
+--               grown to hold it (PASS/FAIL), shots. Hands off
+-- Steps 1, 2, 5, 6 have no verdict: look at their screenshots. No damage seen
+-- in 3 or 4: a SKIP (redo: /cine debug gradtest 3). Dev copy only.
 local _, ns = ...
 
 local WAIT = 4    -- seconds to read a step
@@ -48,11 +51,6 @@ end
 local function Color(db, stem, c) db[stem .. "R"], db[stem .. "G"], db[stem .. "B"] = c[1], c[2], c[3] end
 
 local SPECS = {
-	{ key = "palette", say = "A box of NAMED COLORS should be open in the middle of the screen. Just look.",
-		begin = function()
-			ns.OpenColorPicker(1, 0.3, 0.23, function() end)
-			return "opened at the cursor"
-		end },
 	{ key = "your", say = "Your PLAYER FRAME's health bar: RED at the left, BLUE at the right. Just look.",
 		begin = function(db)
 			Set(db, { ufStyle = true, ufHealthColor = "custom", ufGradient = "on", ufGradDir = "right" })
@@ -192,9 +190,7 @@ end
 local function Verdict(r, index, spec, setup)
 	local s = ns.ByHealthStats or {}
 	local tail = (" | %s; %s"):format(Stats(), setup or "-")
-	if spec.key == "palette" then
-		r:Verdict(spec.open == true, (spec.open and "the palette opened" or "the palette never showed") .. tail)
-	elseif spec.hurt then
+	if spec.hurt then
 		if not ns.CanColorByHealth then
 			r:Skip("this client has no color curves" .. tail)
 		elseif not hurt then
@@ -216,7 +212,6 @@ local function SpecStep(index, spec)
 	return function(r)
 		Clean()
 		hurt = false
-		spec.open = nil
 		ResetStats()
 		r:Log(("in combat %s"):format(tostring(InCombatLockdown())))
 		-- (Frames follow their Default tab, where the steps set things.)
@@ -229,9 +224,6 @@ local function SpecStep(index, spec)
 		Refresh(r)
 		r:Log(setup)
 		if not ok then return r:Fail(setup) end
-		if spec.key == "palette" then
-			spec.open = ns.ColorPalette and ns.ColorPalette.IsOpen() or false
-		end
 		if spec.tooltip then
 			r:WaitFor(spec.say, { check = function()
 				local okTip, _, unit = pcall(GameTooltip.GetUnit, GameTooltip)
@@ -244,7 +236,6 @@ local function SpecStep(index, spec)
 		watcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 		r:Prompt(spec.say, ("Get ready, then %d s recorded."):format(STEP - WAIT), STEP, nil, spec.handsOff)
 		r:Sleep(WAIT + 2)
-		if spec.key == "palette" and ns.ColorPalette and ns.ColorPalette.IsOpen() then spec.open = true end
 		-- (Two screenshots: 2 s in, and near the end, with what the bars read back.)
 		ShotWithBars(r, index, spec, 1)
 		r:Sleep(math.max(0.5, STEP - 2 - (WAIT + 2) - 2.7))
@@ -260,12 +251,142 @@ for index, spec in ipairs(SPECS) do
 		run = SpecStep(index, spec) }
 end
 
+-- The palette's box, checked the same way in both places.
+local function Inside(a, b)
+	local l, r1, t, bt = a:GetLeft(), a:GetRight(), a:GetTop(), a:GetBottom()
+	return l and b:GetLeft() and l >= b:GetLeft() - 0.5 and r1 <= b:GetRight() + 0.5 and t <= b:GetTop() + 0.5
+		and bt >= b:GetBottom() - 0.5
+end
+local function CheckBox(r, box, now)
+	local palette = ns.ColorPalette
+	local cut, shown, outside, blank = {}, 0, 0, 0
+	for _, family in ipairs(palette.families) do
+		for _, color in ipairs(family.shades) do
+			local dot = box.cells[color]
+			if dot:IsVisible() then shown = shown + 1 end
+			if not Inside(dot, box) then outside = outside + 1 end
+			if not dot.swatch:GetTexture() then blank = blank + 1 end
+			box:ShowName(color)
+			if box.nameLine:IsTruncated() then cut[#cut + 1] = ns.L[color.name] end
+		end
+	end
+	box:ShowName({ 0.123, 0.456, 0.789 })
+	if box.nameLine:IsTruncated() then cut[#cut + 1] = box.nameLine:GetText() end
+	box:ShowName(nil)
+	r:Verdict(shown == 55 and outside == 0 and blank == 0,
+		("%d of 55 dots shown, %d past the box, %d with no art"):format(shown, outside, blank))
+	r:Verdict(#cut == 0, "every name fits" .. (#cut > 0 and ", but: " .. table.concat(cut, ", ") or ""))
+	local alpha = box:GetEffectiveAlpha()
+	r:Verdict(alpha > 0.9, ("the box is solid (alpha %.2f)"):format(alpha))
+	local red = palette.byName.Phoenix
+	box.cells[red]:Click()
+	local nr, ng, nb = now()
+	r:Verdict(palette.Near(red, nr, ng, nb), "a click on Phoenix sets it")
+	r:Verdict(box.shadeRing.dot == box.cells[red] and box.shadeRing.gold:IsShown(), "the gold ring is on it")
+	r:Verdict(box.recent[1]:IsShown() and box.recentRing.dot == box.recent[1], "it's first in the recent row")
+end
+-- (The widened dot a pointed-at one gets, for the shot.)
+local function PointAt(box, name)
+	local dot = box.cells[ns.ColorPalette.byName[name]]
+	dot:GetScript("OnEnter")(dot)
+	return function() dot:GetScript("OnLeave")(dot) end
+end
+
+steps[#steps + 1] = { key = "palettepop", title = "the pop-up color palette",
+	proven = "gradtest qada1, both clients: every check and both shots", handsOff = true, run = function(r)
+	r:Set("colorRecent", {})
+	local color = { 1, 1, 1 }
+	local function Open() ns.OpenColorPicker(color[1], color[2], color[3], function(a, b, c) color = { a, b, c } end) end
+	local start = debugprofilestop()
+	Open()
+	local first = debugprofilestop() - start
+	local pop = _G.CinematicColorPalette
+	if not r:Verdict(pop and pop:IsShown(), "it opened") then return end
+	start = debugprofilestop()
+	for _ = 1, 100 do pop.box:Refresh() end
+	r:Log(("cost: first open %.2f ms (built then, unless opened before), a refresh %.3f ms"):format(first,
+		(debugprofilestop() - start) / 100))
+	r:Sleep(0.3)
+	r:Verdict(Inside(pop, UIParent), "all of it on the screen")
+	r:Shot("pop-up, Elune", { behind = pop })
+	CheckBox(r, pop.box, function() return color[1], color[2], color[3] end)
+	local leave = PointAt(pop.box, "Twisting Nether")
+	r:Shot("pop-up, Phoenix picked, Twisting Nether pointed at", { behind = pop })
+	leave()
+	ns.ColorPalette.Close()
+	r:Verdict(not pop:IsShown(), "it closes")
+end }
+
+steps[#steps + 1] = { key = "palettepage", title = "the palette on a Style page", handsOff = true, run = function(r)
+	for _, key in ipairs({ "styleGeneral", "bubblesStyle" }) do r:Set(key, true) end
+	r:Set("bubblesBack", "custom")
+	r:Set("colorRecent", {})
+	for _, key in ipairs({ "bubblesBackR", "bubblesBackG", "bubblesBackB" }) do r:Set(key, 1) end
+	ns.OpenOptions("Bubble Style")
+	r:Sleep(0.5)
+	local look
+	for _, each in ipairs(ns.LOOK_PANELS or {}) do
+		if each.inline and each.title == ns.L["Chat bubbles"] then look = each end
+	end
+	if not look then return r:Fail("no Chat bubbles look on the page") end
+	-- (Its Background tab: the one whose page has the color row.)
+	local tabs, holder = {}, nil
+	local function Walk(frame)
+		if frame.isChips and frame.more then holder = holder or frame end
+		if frame.dot and frame.line and frame.name and frame.Click then tabs[#tabs + 1] = frame end
+		for _, child in ipairs({ frame:GetChildren() }) do Walk(child) end
+	end
+	Walk(look.pop)
+	if not holder then return r:Fail("no color row on the page") end
+	for _, tab in ipairs(tabs) do
+		if not holder:IsVisible() then tab:Click() end
+	end
+	if not r:Verdict(holder:IsVisible() and holder.more:IsEnabled(), "its color row is up") then return end
+	local was = holder:GetHeight()
+	holder.more:Click()
+	r:Sleep(0.5)
+	local box = holder.box
+	if not r:Verdict(box and box:IsVisible(), "Palette opens the box") then return end
+	r:Verdict(holder:GetHeight() >= was + box:GetHeight() and box:GetRight() <= holder:GetRight() + 0.5,
+		("the row grew to hold it (%.0f to %.0f, the box %.0f)"):format(was, holder:GetHeight(), box:GetHeight()))
+	CheckBox(r, box, function() return ns.db.bubblesBackR, ns.db.bubblesBackG, ns.db.bubblesBackB end)
+	-- (The shot shows it whole: every scroller round it, the panel's own and the
+	-- page's, moved to it. qada1 stopped at the first, and the shot missed it.)
+	local outer
+	local scroll = holder:GetParent()
+	while scroll and scroll ~= UIParent do
+		if scroll:IsObjectType("ScrollFrame") then
+			outer = scroll
+			local below = scroll:GetBottom() - box:GetBottom() + 12
+			r:Log(("scroller %.0f to %.0f, at %.0f of %.0f: the box ends %.0f under it"):format(scroll:GetTop(), scroll:GetBottom(),
+				scroll:GetVerticalScroll(), scroll:GetVerticalScrollRange(), below - 12))
+			if below > 0 and scroll:GetVerticalScrollRange() > 0 then
+				scroll:SetVerticalScroll(math.min(scroll:GetVerticalScrollRange(), scroll:GetVerticalScroll() + below))
+				r:Sleep(0.3)
+			end
+		end
+		scroll = scroll:GetParent()
+	end
+	r:Verdict(outer and box:GetTop() <= outer:GetTop() + 1 and box:GetBottom() >= outer:GetBottom() - 1,
+		("the whole box in sight (%.0f to %.0f, the page %.0f to %.0f)"):format(box:GetTop(), box:GetBottom(),
+			outer and outer:GetTop() or 0, outer and outer:GetBottom() or 0))
+	r:Shot("Bubble Style, Palette open")
+	holder.more:Click()
+	r:Sleep(0.3)
+	r:Verdict(not box:IsShown() and math.abs(holder:GetHeight() - was) < 1, "Palette closes it, the row its size again")
+	if outer then
+		r:Verdict(outer:GetVerticalScroll() <= outer:GetVerticalScrollRange() + 1, ("the page isn't left past its end (%.0f of %.0f)"):format(
+			outer:GetVerticalScroll(), outer:GetVerticalScrollRange()))
+	end
+end }
+
 ns.TestKit.Define({
 	name = "gradtest",
 	key = "gradientTest",
 	title = "Gradient test",
 	about = "the bar gradients, By health and the pop-up palette, a step each (numbers: just those)",
-	needs = "Out of a fight, a way to take damage (a fall, a dummy); a group for step 6",
+	needs = "Out of a fight, a way to take damage (a fall, a dummy); a group for step 5",
+	gamepad = false,
 	settings = KEYS,
 	files = { "Style/UnitStyle.lua", "Style/RaidStyle.lua", "Style/PersonalStyle.lua", "Style/TooltipStyle.lua",
 		"Style/ColorPalette.lua" },

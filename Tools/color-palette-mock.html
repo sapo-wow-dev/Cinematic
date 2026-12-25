@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Color palette mock</title>
+<style>
+/* Game pixels: the box is 340 wide (was 480). Dots: a texture + the game's circle mask. Box: ns.RoundBox. */
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#5d4a63;color:#fff;font:13px/1.2 "Arial Narrow",Arial,sans-serif;display:grid;place-items:center;padding:20px}
+.pop{width:340px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:14px 16px}
+.head{display:flex;align-items:center;gap:10px;height:24px;margin-bottom:12px}
+.now{width:24px;height:24px;border-radius:50%;border:1px solid #57575c}
+.name{font-size:16px}
+.hex{margin-left:auto;color:#85858a;font-size:12px}
+.grid,.last{display:grid;grid-template-columns:repeat(11,28px)}
+.last{border-top:1px solid #333337;margin-top:10px;padding-top:10px}
+button{width:28px;height:28px;padding:0;border:0;background:none;border-radius:50%;display:grid;place-items:center;cursor:pointer;position:relative;color:#c7c7c7}
+button i{width:20px;height:20px;border-radius:50%;border:1px solid transparent}
+button i.dark{border-color:#57575c}
+button:hover i{width:24px;height:24px}
+button.on:before{content:"";position:absolute;inset:0;border:2px solid #ffd100;border-radius:50%}
+button.on i{width:20px;height:20px}
+button:focus-visible{outline:1px solid #fff}
+.plus{grid-column:11}
+.plus i{border-color:#57575c;font:16px/17px Arial;text-align:center}
+</style></head><body>
+<div class="pop">
+<div class="head"><span class="now"></span><span class="name"></span><span class="hex"></span></div>
+<div class="grid"></div><div class="last"></div></div>
+<script>
+const F=[
+"Rosethorn F4A3A3,Phoenix FF4D3B,Bloodfang C62828,Horde Crimson 8E1B1B,Bloodmoon 5A1010",
+"Sunfruit FFC48A,Firebloom FF9E1A,Ragefire E86A10,Molten Core A8480C,Searing Gorge 6B2E08",
+"Holy Light FFF1B8,Sunwell FFE04D,Alliance Gold E0A800,Goblin Gold A87A10,Bronzebeard 6B4E0A",
+"Felspark D4FF7A,Felfire 9EF01A,Fel 5FC80A,Legion 3A8A06,Shadowmoon 1F4A04",
+"Nagrand C8EE9A,Elwynn 5EE05E,Ashenvale 4E9A2A,Feralas 2E6B1C,Duskwood 1B4012",
+"Sea Spray 9EF0D8,Zangarmarsh 3ECFA0,Murloc 1A9E86,Vashj'ir 0E6B66,Abyssal Maw 08403F",
+"Winterspring C8EEFF,Frostbolt 40C7EB,Northrend 2A8AE0,Stormwind 1A5AA8,Kul Tiras 0E3566",
+"Mana Pearl D5C8FF,Dalaran 8F7DFF,Arcane 6E48D8,Karazhan 4A2C9A,Twisting Nether 2A1858",
+"Peacebloom FFC8E8,Kingsblood FF70D9,Netherbloom D63A9A,Bloodvine 93216A,Nightmare Vine 5A1240",
+"Westfall EAD9B0,Tanaris C8A86A,Kodo Hide 8E6A3A,Durotar 5E4224,Deepholm 3A2814",
+"Elune FFFFFF,Mithril BDBDB8,Ironforge 808080,Thorium 4A4A4E,Blackrock 1E1E22"
+].map(f=>f.split(",").map(s=>({name:s.slice(0,-7),hex:s.slice(-6)})));
+const $=s=>document.querySelector(s);
+let now=F[10][0],recent=[F[4][1]];
+function show(c){$(".now").style.background="#"+c.hex;$(".name").textContent=c.name;$(".hex").textContent="#"+c.hex}
+function dot(c,remember){
+  const b=document.createElement("button"),i=document.createElement("i");
+  b.ariaLabel=c.name;b.color=c;i.style.background="#"+c.hex;
+  if(F.some(f=>f[4]===c))i.className="dark";
+  b.append(i);b.onmouseenter=b.onfocus=()=>show(c);b.onmouseleave=b.onblur=()=>show(now);
+  b.onclick=()=>{now=c;if(remember){recent=[c,...recent.filter(x=>x!==c)].slice(0,8);last()}mark();show(c)};
+  return b}
+function mark(){document.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.color===now))}
+function last(){
+  const plus=document.createElement("button");plus.className="plus";plus.title="Pick any color.";plus.innerHTML="<i>+</i>";
+  $(".last").replaceChildren(...recent.map(c=>dot(c)),plus)}
+for(let s=0;s<5;s++)for(const f of F)$(".grid").append(dot(f[s],true));
+last();mark();show(now);
+</script></body></html>

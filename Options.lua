@@ -10114,7 +10114,7 @@ function PageMakers.CreateCameraSettingsPanel()
 end
 
 -- Blizzard's colour picker; the setup API changed in newer clients.
--- (The named palette's Custom... opens it: OpenWheel.)
+-- (The named palette's + opens it: OpenWheel.)
 local function OpenWheel(r, g, b, onChange)
 	local function apply()
 		onChange(ColorPickerFrame:GetColorRGB())
@@ -10136,7 +10136,7 @@ local function OpenWheel(r, g, b, onChange)
 	end
 end
 -- A single swatch's color: the named palette popped up at the cursor
--- (ColorPalette.lua), whose Custom... opens the wheel. Also used by the
+-- (ColorPalette.lua), whose + opens the wheel. Also used by the
 -- minimap button's menu (ns.OpenColorPicker). (2026-11-19: was the wheel.)
 local function OpenColorPicker(r, g, b, onChange)
 	if ns.ColorPalette and ns.ColorPalette.Pop then return ns.ColorPalette.Pop(r, g, b, onChange, OpenWheel) end

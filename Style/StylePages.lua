@@ -4995,7 +4995,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 	-- A color (a tabbed Look panel's): the heading with the color's name
 	-- after it, the quick row of named colors, then Palette, which opens the
 	-- named palette's box under them (ColorPalette.lua's MakeBox: families of
-	-- shades, your recent picks, and Custom... for the game's color wheel).
+	-- shades, your recent picks, and a + for the game's color wheel).
 	-- The one it is edged gold. (2026-11-19: was 8 chips and a + for the wheel.)
 	-- (One local for the sizes: StyleRows is near Lua's 200-local cap.)
 	local CHIPS = { step = 28, boxTop = 30 }
@@ -5005,6 +5005,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 		local holder = CreateFrame("Frame", nil, content)
 		holder:SetSize(ROW_W, 24)
 		stack:Add(holder, "label")
+		holder.isChips = true -- (more, box: /cine debug gradtest palettepage)
 		local open, box = false, nil
 		local function Now()
 			-- (The color it gives where it's handed down: panel.color(keys).
@@ -5045,11 +5046,12 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 		local more = CreateFrame("Button", nil, holder)
 		more:SetSize(74, 22)
 		more:SetPoint("TOPLEFT", #palette.quick * CHIPS.step + 4, -1)
+		holder.more = more
 		more.edges = ns.MakeStyleEdges(more)
 		more.text = more:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		more.text:SetPoint("CENTER", 0, 0)
 		more.text:SetText(ns.L["Palette"])
-		more:SetScript("OnEnter", function(self) TipOn(self, ns.L["Every named color, your recent ones, and Custom."]) end)
+		more:SetScript("OnEnter", function(self) TipOn(self, ns.L["Every named color and your recent ones."]) end)
 		more:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		buttons[#buttons + 1] = more
 		local function Fit()
@@ -5081,12 +5083,13 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 		more:SetScript("OnClick", function()
 			open = not open
 			if open and not box then
-				-- (Built the first time it opens. Custom...: the wheel itself.)
-				box = palette.MakeBox(holder, ROW_W, Now, Set, function()
+				-- (Built the first time it opens. Its +: the wheel itself.)
+				box = palette.MakeBox(holder, Now, Set, function()
 					local r, g, b = Now()
 					ns.OpenWheel(r, g, b, Set)
 				end)
 				box:SetPoint("TOPLEFT", 0, -CHIPS.boxTop)
+				holder.box = box
 				for _, button in ipairs(box.buttons) do buttons[#buttons + 1] = button end
 			end
 			-- (With a colon: GreyUnless wraps Refresh in one that needs the holder.)
@@ -5818,7 +5821,19 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			pane.Thumb()
 		end
 		refit = function()
-			if pop:IsShown() then FitTabbed() end
+			if not pop:IsShown() then return end
+			FitTabbed()
+			-- (On the page itself: the page fitted to it too, or its scroll ends
+			-- above an open Palette's last rows. gradtest qada1, 2026-12-25.)
+			local fit = inline and ns.GRID_KIT and ns.GRID_KIT.FitContentHeight
+			if not fit then return end
+			fit(content)
+			-- (Shorter now, Palette closed: not left scrolled past its end.)
+			local scroll = content:GetParent()
+			if not (scroll and scroll.SetVerticalScroll) then return end
+			local most, at = math.max(0, content:GetHeight() - scroll:GetHeight()), scroll:GetVerticalScroll()
+			if issecretvalue and (issecretvalue(most) or issecretvalue(at)) then return end
+			if at > most then scroll:SetVerticalScroll(most) end
 		end
 		local function Fit()
 			if tabbed then return FitTabbed() end

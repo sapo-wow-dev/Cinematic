@@ -685,7 +685,8 @@ def stale_note(lines, steps_on_disk):
             name, total = m.group(1), int(m.group(3))
             now = steps_on_disk.get(name)
             low, now = now if isinstance(now, tuple) else (now, now)
-            if now is not None and not low <= total <= now:
+            # (More than the file spells out: steps made in a loop, which scan() can't count. qada1, 2026-12-25.)
+            if now is not None and total < low:
                 return ("STALE: the run loaded %s with %d step(s) but the file has %d now: it ran the code of an older "
                         "/reload. Not a result for the change: /reload, then Run all, and queue again (--why setup)"
                         % (name, total, now))

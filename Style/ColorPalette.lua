@@ -3,7 +3,8 @@ local CreateFrame = ns.TimedFile("Style/ColorPalette.lua")
 
 -- The named color palette (a Look panel's color rows, rows.Chips): families
 -- of five shades, light to dark, each with a name of its own, and the quick
--- row's picks out of them. Saved colors stay R, G, B: a color's name is found
+-- row's picks out of them. The families run as the rainbow does: the box
+-- draws one to a column. Saved colors stay R, G, B: a color's name is found
 -- by matching it here (NameOf), so an old save gets one too.
 -- (2026-11-19. The quick row's first eight are the old row's colors, exactly,
 -- so a color picked from it before keeps its name.)
@@ -15,10 +16,10 @@ local FAMILIES = {
 		{ "Molten Core", "A8480C" }, { "Searing Gorge", "6B2E08" } } },
 	{ "Light", { { "Holy Light", "FFF1B8" }, { "Sunwell", "FFE04D" }, { "Alliance Gold", "E0A800" },
 		{ "Goblin Gold", "A87A10" }, { "Bronzebeard", "6B4E0A" } } },
-	{ "Nature", { { "Nagrand", "C8EE9A" }, { "Elwynn", "5EE05E" }, { "Ashenvale", "4E9A2A" },
-		{ "Feralas", "2E6B1C" }, { "Duskwood", "1B4012" } } },
 	{ "Fel", { { "Felspark", "D4FF7A" }, { "Felfire", "9EF01A" }, { "Fel", "5FC80A" },
 		{ "Legion", "3A8A06" }, { "Shadowmoon", "1F4A04" } } },
+	{ "Nature", { { "Nagrand", "C8EE9A" }, { "Elwynn", "5EE05E" }, { "Ashenvale", "4E9A2A" },
+		{ "Feralas", "2E6B1C" }, { "Duskwood", "1B4012" } } },
 	{ "Tide", { { "Sea Spray", "9EF0D8" }, { "Zangarmarsh", "3ECFA0" }, { "Murloc", "1A9E86" },
 		{ "Vashj'ir", "0E6B66" }, { "Abyssal Maw", "08403F" } } },
 	{ "Frost", { { "Winterspring", "C8EEFF" }, { "Frostbolt", "40C7EB" }, { "Northrend", "2A8AE0" },
@@ -42,7 +43,7 @@ for _, family in ipairs(FAMILIES) do
 	for i, each in ipairs(family[2]) do
 		local hex = each[2]
 		local color = {
-			name = each[1], hex = hex,
+			name = each[1], hex = hex, darkest = i == #family[2],
 			tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255,
 		}
 		shades[i] = color
@@ -129,107 +130,190 @@ function palette.Dress(chip, color)
 	chip.swatch:SetColorTexture(color[1], color[2], color[3], 1)
 end
 
--- The box: a line with the name of the color pointed at (else the one now),
--- every family's shades with their names, Recent, and Custom... now() gives
--- the color now; pick(r, g, b) sets one; custom() opens the color wheel.
+-- A dot (the box's): a round button, its color a disc in a disc, the back one
+-- a thin rim round the dark ones, so they stand off the box. Wider as it's
+-- pointed at, unless it's the one ringed.
+local DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- (a white disc every client has)
+local STEP, DOT, DOT_OVER, RING = 28, 20, 24, 28
+local PAD, HEAD = 16, 24
+local GROUND, EDGE, RIM = { 0.11, 0.11, 0.12 }, { 0.24, 0.24, 0.26 }, { 0.34, 0.34, 0.36 }
+local function Disc(parent, layer, size, color)
+	local disc = parent:CreateTexture(nil, layer)
+	disc:SetTexture(DISC)
+	disc:SetSize(size, size)
+	disc:SetPoint("CENTER")
+	if color then disc:SetVertexColor(color[1], color[2], color[3]) end
+	return disc
+end
+local function SizeDot(dot, size)
+	local inner = dot.rimmed and size - 2 or size
+	dot.rim:SetSize(size, size)
+	dot.swatch:SetSize(inner, inner)
+end
+local function DressDot(dot, color)
+	dot.color = color
+	dot.rimmed = 0.3 * color[1] + 0.59 * color[2] + 0.11 * color[3] < 0.2 or color.darkest or false
+	dot.rim:SetShown(dot.rimmed)
+	dot.swatch:SetVertexColor(color[1], color[2], color[3])
+	SizeDot(dot, DOT)
+end
+local function Dot(parent, hover, pick)
+	local dot = CreateFrame("Button", nil, parent)
+	dot:SetSize(STEP, STEP)
+	dot.rim = Disc(dot, "BORDER", DOT, RIM)
+	dot.swatch = Disc(dot, "ARTWORK", DOT)
+	dot:SetScript("OnEnter", function(self)
+		if not self.ringed then SizeDot(self, DOT_OVER) end
+		hover(self.color)
+	end)
+	dot:SetScript("OnLeave", function(self)
+		SizeDot(self, DOT)
+		hover(nil)
+	end)
+	dot:SetScript("OnClick", function(self)
+		local c = self.color
+		if c then pick(c[1], c[2], c[3]) end
+	end)
+	return dot
+end
+
+-- The box: the color pointed at (else the one now) as a big dot with its name
+-- and code, every family's shades as dots, a column each, then your recent
+-- colors and a + . now() gives the color now; pick(r, g, b) sets one; custom()
+-- opens the color wheel. The one it is has a gold ring.
 -- box:Refresh(), box:ShowName(color), box.buttons (to grey together).
-function palette.MakeBox(parent, width, now, pick, custom)
+-- (2026-12-25: was 480 wide, every color's name beside a square.)
+palette.BOX_W = PAD * 2 + STEP * #palette.families
+function palette.MakeBox(parent, now, pick, custom)
 	local box = CreateFrame("Frame", nil, parent)
-	box:SetWidth(width)
+	box:SetWidth(palette.BOX_W)
 	box.buttons = {}
-	local back = box:CreateTexture(nil, "BACKGROUND")
-	back:SetAllPoints()
-	back:SetColorTexture(0.07, 0.07, 0.08, 0.96)
-	ns.DressStyleEdges(ns.MakeStyleEdges(box), 1, 0.42, 0.33, 0.13, 1)
-	local nameLine = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	nameLine:SetPoint("TOPLEFT", 10, -8)
-	nameLine:SetPoint("RIGHT", -34, 0)
+	if ns.RoundBox then
+		ns.RoundBox(box, GROUND, EDGE, 10)
+	else -- (Style left out: its round art isn't loaded.)
+		local back = box:CreateTexture(nil, "BACKGROUND")
+		back:SetAllPoints()
+		back:SetColorTexture(GROUND[1], GROUND[2], GROUND[3], 1)
+		ns.DressStyleEdges(ns.MakeStyleEdges(box), 1, EDGE[1], EDGE[2], EDGE[3], 1)
+	end
+	local head = CreateFrame("Frame", nil, box)
+	head:SetSize(HEAD, HEAD)
+	head:SetPoint("TOPLEFT", PAD, -14)
+	Disc(head, "BORDER", HEAD, RIM)
+	local big = Disc(head, "ARTWORK", HEAD - 2)
+	local code = head:CreateFontString(nil, "OVERLAY", ns.LOOK_DIM)
+	code:SetPoint("RIGHT", box, "TOPRIGHT", -PAD, -14 - HEAD / 2)
+	local nameLine = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	nameLine:SetPoint("LEFT", head, "RIGHT", 10, 0)
+	nameLine:SetPoint("RIGHT", code, "LEFT", -8, 0)
 	nameLine:SetJustifyH("LEFT")
 	nameLine:SetWordWrap(false)
+	box.nameLine = nameLine
 	function box.ShowName(_, color)
-		if color and color.custom then
-			nameLine:SetText(palette.NameOf(color[1], color[2], color[3]))
-		elseif color then
-			nameLine:SetText(ns.L[color.name] .. "  |cff8c8c8c#" .. color.hex .. "|r")
-		else
-			nameLine:SetText(palette.NameOf(now()))
+		local r, g, b
+		if color then r, g, b = color[1], color[2], color[3] else r, g, b = now() end
+		local named = palette.Find(r, g, b)
+		big:SetVertexColor(r, g, b)
+		nameLine:SetText(palette.NameOf(r, g, b)) -- (one of your own: its code's in its name)
+		code:SetText(named and "#" .. named.hex or "")
+	end
+	local function Hover(color) box:ShowName(color) end
+	local function AddDot()
+		local dot = Dot(box, Hover, pick)
+		box.buttons[#box.buttons + 1] = dot
+		return dot
+	end
+	-- (A ring: one for the shades, one for the recent row, moved to the dot it's
+	-- on. The box's own textures, so always under the dots, its children.)
+	local function MakeRing()
+		local ring = { gold = Disc(box, "ARTWORK", RING, { 1, 0.82, 0 }), gap = Disc(box, "OVERLAY", RING - 4, GROUND) }
+		ring.gold:Hide()
+		ring.gap:Hide()
+		return ring
+	end
+	local function PutRing(ring, dot)
+		if ring.dot == dot then return end
+		if ring.dot then ring.dot.ringed = nil end
+		ring.dot = dot
+		ring.gold:SetShown(dot ~= nil)
+		ring.gap:SetShown(dot ~= nil)
+		if dot then
+			dot.ringed = true
+			SizeDot(dot, DOT)
+			ring.gold:SetPoint("CENTER", dot)
+			ring.gap:SetPoint("CENTER", dot)
 		end
 	end
-	local function Hover(_, color) box:ShowName(color) end
-	local function Chip(size)
-		local chip = palette.Chip(box, size, Hover, pick)
-		box.buttons[#box.buttons + 1] = chip
-		return chip
-	end
-	local cells = {}
-	local cellW = math.floor((width - 82) / 5)
-	local y = -28
-	for _, family in ipairs(palette.families) do
-		local name = box:CreateFontString(nil, "OVERLAY", ns.LOOK_DIM)
-		name:SetPoint("TOPLEFT", 10, y - 4)
-		name:SetWidth(60)
-		name:SetJustifyH("LEFT")
-		name:SetWordWrap(false)
-		name:SetText(ns.L[family.name])
-		for i, color in ipairs(family.shades) do
-			-- (A cell: its chip and its name; the whole of it clicks.)
-			local cell = Chip(18)
-			cell:SetPoint("TOPLEFT", 72 + (i - 1) * cellW, y)
-			cell:SetHitRectInsets(0, -(cellW - 22), 0, 0)
-			palette.Dress(cell, color)
-			local words = cell:CreateFontString(nil, "OVERLAY", ns.LOOK_DIM)
-			words:SetPoint("LEFT", cell, "RIGHT", 4, 0)
-			words:SetWidth(cellW - 24)
-			words:SetJustifyH("LEFT")
-			words:SetWordWrap(false)
-			words:SetText(ns.L[color.name])
-			cells[#cells + 1] = cell
+	local shadeRing, recentRing = MakeRing(), MakeRing()
+	box.shadeRing, box.recentRing, box.recent = shadeRing, recentRing, {}
+
+	local y = -14 - HEAD - 12
+	local cells = {} -- (by color)
+	box.cells = cells
+	local shades = #palette.families[1].shades
+	for i = 1, shades do
+		for column, family in ipairs(palette.families) do
+			local color = family.shades[i]
+			local cell = AddDot()
+			cell:SetPoint("TOPLEFT", PAD + (column - 1) * STEP, y)
+			DressDot(cell, color)
+			cells[color] = cell
 		end
-		y = y - 20
+		y = y - STEP
 	end
-	y = y - 6
-	local recentHead = box:CreateFontString(nil, "OVERLAY", ns.LOOK_DIM)
-	recentHead:SetPoint("TOPLEFT", 10, y)
-	recentHead:SetText(ns.L["Recent"])
-	local recentNone = box:CreateFontString(nil, "OVERLAY", ns.LOOK_DIM)
-	recentNone:SetPoint("TOPLEFT", 10, y - 20)
-	recentNone:SetText(ns.L["Colors you pick show here."])
-	local recent = {}
+	y = y - 10
+	local line = box:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(0.2, 0.2, 0.22, 1)
+	line:SetHeight(1)
+	line:SetPoint("TOPLEFT", PAD, y)
+	line:SetPoint("TOPRIGHT", -PAD, y)
+	y = y - 11
+	local recent = box.recent
 	for i = 1, RECENT_MAX do
-		local chip = Chip(22)
-		chip:SetPoint("TOPLEFT", 10 + (i - 1) * 28, y - 14)
-		chip:Hide()
-		recent[i] = chip
+		local dot = AddDot()
+		dot:SetPoint("TOPLEFT", PAD + (i - 1) * STEP, y)
+		dot:Hide()
+		recent[i] = dot
 	end
-	local button = CreateFrame("Button", nil, box)
-	button:SetSize(90, 22)
-	button:SetPoint("TOPRIGHT", -10, y - 14)
-	ns.DressStyleEdges(ns.MakeStyleEdges(button), 1, 0.5, 0.5, 0.5, 1)
-	local words = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	words:SetPoint("CENTER", 0, 0)
-	words:SetText(ns.L["Custom..."])
-	button:SetScript("OnClick", function() custom() end)
-	button:SetScript("OnEnter", function(self) TipOn(self, ns.L["Pick any color."]) end)
-	button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	box.buttons[#box.buttons + 1] = button
-	box:SetHeight(-(y - 14) + 22 + 10)
+	-- (The +, under the last column: the game's color wheel.)
+	local plus = CreateFrame("Button", nil, box)
+	plus:SetSize(STEP, STEP)
+	plus:SetPoint("TOPRIGHT", -PAD, y)
+	local rim = Disc(plus, "BORDER", DOT, RIM)
+	Disc(plus, "ARTWORK", DOT - 2, GROUND)
+	local sign = plus:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	sign:SetPoint("CENTER", 0, 0)
+	sign:SetText("+")
+	plus:SetScript("OnClick", function() custom() end)
+	plus:SetScript("OnEnter", function(self)
+		rim:SetVertexColor(1, 0.82, 0)
+		TipOn(self, ns.L["Pick any color."])
+	end)
+	plus:SetScript("OnLeave", function()
+		rim:SetVertexColor(RIM[1], RIM[2], RIM[3])
+		GameTooltip:Hide()
+	end)
+	box.plus = plus
+	box.buttons[#box.buttons + 1] = plus
+	box:SetHeight(-y + STEP + 12)
 
 	function box.Refresh()
 		local r, g, b = now()
 		local named = palette.Find(r, g, b)
-		for _, cell in ipairs(cells) do Gold(cell.edges, cell.color == named) end
+		PutRing(shadeRing, named and cells[named])
 		local list = palette.Recent()
-		for i, chip in ipairs(recent) do
+		local ringed
+		for i, dot in ipairs(recent) do
 			local each = list[i]
 			if type(each) == "table" and tonumber(each[1]) and tonumber(each[2]) and tonumber(each[3]) then
-				palette.Dress(chip, palette.Find(each[1], each[2], each[3]) or { each[1], each[2], each[3], custom = true })
-				Gold(chip.edges, r and Near(chip.color, r, g, b))
-				chip:Show()
+				DressDot(dot, palette.Find(each[1], each[2], each[3]) or { each[1], each[2], each[3] })
+				if r and Near(dot.color, r, g, b) then ringed = dot end
+				dot:Show()
 			else
-				chip:Hide()
+				dot:Hide()
 			end
 		end
-		recentNone:SetShown(not list[1])
+		PutRing(recentRing, ringed)
 		box:ShowName(nil)
 	end
 	return box
@@ -237,7 +321,7 @@ end
 
 -- The pop-up: the box on its own, at the cursor, for a single swatch
 -- (ns.OpenColorPicker, so every swatch that opened the game's color wheel).
--- A pick applies at once; Custom... closes it and opens the wheel (wheel:
+-- A pick applies at once; its + closes it and opens the wheel (wheel:
 -- Options' OpenWheel). A click outside it or Esc closes it.
 -- (2026-11-19.)
 local pop
@@ -250,7 +334,7 @@ function palette.Pop(r, g, b, onChange, wheel)
 		pop:SetClampedToScreen(true)
 		pop:EnableMouse(true)
 		pop:Hide()
-		pop.box = palette.MakeBox(pop, 480, function() return pop.r, pop.g, pop.b end, function(nr, ng, nb)
+		pop.box = palette.MakeBox(pop, function() return pop.r, pop.g, pop.b end, function(nr, ng, nb)
 			pop.r, pop.g, pop.b = nr, ng, nb
 			palette.Remember(nr, ng, nb)
 			pop.onChange(nr, ng, nb)
@@ -264,11 +348,7 @@ function palette.Pop(r, g, b, onChange, wheel)
 			end)
 		end)
 		pop.box:SetPoint("TOPLEFT", 0, 0)
-		pop:SetSize(480, pop.box:GetHeight())
-		local close = CreateFrame("Button", nil, pop.box, "UIPanelCloseButton")
-		close:SetSize(24, 24)
-		close:SetPoint("TOPRIGHT", 0, 0)
-		close:SetScript("OnClick", function() pop:Hide() end)
+		pop:SetSize(palette.BOX_W, pop.box:GetHeight())
 		-- (A click anywhere else: closed. Down, so the click that opened it,
 		-- whose OnClick comes on the way up, never closes it.)
 		-- (A fight starting: closed, while the keyboard can still be let go.)
