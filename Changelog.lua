@@ -16,10 +16,12 @@ ns.CHANGELOG_FEATURES = {
 			"The page is now a live picture with a row each for the theme, health, mana and breath. Settings you changed are kept." },
 	{ date = "2026-12-24", page = "Nameplate Style", title = "Nameplate Style's new page",
 		text = "Click any part of the nameplate to change it (on WoW Forever, drag it too). Themes, sizes and " ..
-			"what changes for your target, focus or aggro are all on one page." },
+			"what changes for your target, focus or aggro are all on one page. Smart's rows are under " ..
+			"Your own rules there, and Reset page clears them and your layouts too." },
 	{ date = "2026-12-24", page = "Teleport Vision", title = "Teleport Vision's new page",
 		text = "One page for the whole moment: the portal, the screen's edges, the camera and what hides while you cast, " ..
-			"with a live picture on top. The portal now shows on every Hearthstone and teleport, with the camera off too." },
+			"with a live picture on top. The portal now shows on every Hearthstone and teleport, with the camera off too. " ..
+			"The camera is turned on or off here now, not on the Scenes page." },
 	{ date = "2026-12-24", page = "Advanced Frames", title = "One Addons page",
 		text = "Every addon you have, on one page: what Cinematic fades, conflicts to settle and links. " ..
 			"Scan an addon we don't support yet to find its frames and add them." },
