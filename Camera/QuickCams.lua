@@ -56,6 +56,9 @@ for i, move in ipairs(MOVES) do ICONS[i] = move end
 ICONS[#ICONS + 1] = { id = "wheel", name = "Wheel", button = "Wheel", icon = "Interface\\Icons\\INV_Misc_Orb_01" }
 ICONS[#ICONS + 1] = { id = "stop", name = "Stop", button = "Stop", icon = "Interface\\Icons\\Spell_ChargeNegative",
 	action = "CLICK CinematicQuickStop:LeftButton", tip = "Stops the camera where it is." }
+-- A cam's name as the player reads it (looked up as it's shown: the language comes after this file). Its macro keeps
+-- the English one: a macro already on a bar is found by it.
+local function Name(entry) return ns.L[entry.name] end
 for key, value in pairs(DEFAULTS) do ns.DEFAULTS[key] = value end
 ns.QUICK_CAMS = MOVES
 ns.QUICK_WHEEL_ACTION = "CLICK CinematicQuickWheel:LeftButton"
@@ -305,8 +308,8 @@ end
 -- The cam running now, by name (nil: none).
 local function Running()
 	local id = Playing()
-	if id then return byId[id] and byId[id].name end
-	return ns.FlyByRunning() and byId.flyby.name or nil
+	if id then return byId[id] and Name(byId[id]) end
+	return ns.FlyByRunning() and Name(byId.flyby) or nil
 end
 ns.QuickCamRunning = Running
 
@@ -330,10 +333,10 @@ ns.StopQuickCam = Stop
 -- held: seconds to wait while its key is down (nil: its own hold).
 local function Play(move, held)
 	local steps, back, zooms, arrives = BUILD[move.id](held)
-	local ok, why = ns.PlayCameraScript({ id = "quick_" .. move.id, name = move.name, steps = steps,
+	local ok, why = ns.PlayCameraScript({ id = "quick_" .. move.id, name = Name(move), steps = steps,
 		ending = { Step("putback", { secs = math.max(0.5, back), zoom = zooms and "yes" or "no" }) },
 		rules = RULES, quick = true })
-	if not ok then ns.Print(("%s: %s"):format(move.name, tostring(why))) return end
+	if not ok then ns.Print(("%s: %s"):format(Name(move), tostring(why))) return end
 	local token = Setting("quickEmote_" .. move.id)
 	local script = ns.PlayingCameraScript()
 	if script and type(token) == "string" and token ~= "" then EmoteAfter(script, token, arrives or 0) end
@@ -394,8 +397,11 @@ local function KeyButton(name, onClick)
 end
 for _, move in ipairs(MOVES) do
 	KeyButton("CinematicQuick" .. move.button, function(down) Press(move, down) end)
-	_G["BINDING_NAME_" .. move.action] = "Quick cam: " .. move.name
 end
+-- (Once the language is set: Key Bindings' names stay as they're written here.)
+ns.OnLanguage(function()
+	for _, move in ipairs(MOVES) do _G["BINDING_NAME_" .. move.action] = "Quick cam: " .. Name(move) end
+end)
 _G["BINDING_NAME_" .. ns.QUICK_WHEEL_ACTION] = "Quick cam wheel"
 KeyButton("CinematicQuickStop", function(down) if down then Stop() end end)
 _G["BINDING_NAME_CLICK CinematicQuickStop:LeftButton"] = "Quick cam: Stop"
@@ -640,7 +646,7 @@ local function Middle()
 	end
 	if running == lastRunning and picked == lastPicked then return end
 	lastRunning, lastPicked = running, picked
-	label:SetText(picked and shown[picked].name or "")
+	label:SetText(picked and Name(shown[picked]) or "")
 	sub:SetText(picked and "let go" or "")
 	Light(stop, running and true or false)
 	stop:SetShown(not picked)
@@ -774,7 +780,7 @@ local function Open()
 			slot.name:ClearAllPoints()
 			slot.name:SetPoint("CENTER", slot, "CENTER", text[1], text[2])
 			slot.icon:SetTexture(shown[i].icon)
-			slot.name:SetText(shown[i].name)
+			slot.name:SetText(Name(shown[i]))
 		end
 	end
 	face:ClearAllPoints()
@@ -979,7 +985,7 @@ end
 -- The middle: the name pointed at, else Stop.
 local function HudMiddle()
 	local move = HUD.hot and HUD.shown[HUD.hot]
-	HUD.name:SetText(move and move.name or "")
+	HUD.name:SetText(move and Name(move) or "")
 	HUD.hub:SetShown(not move)
 end
 
@@ -1458,7 +1464,7 @@ function ns.CreateQuickCamsPage(kit)
 			if not ok then ns.Print(("macro not made: %s"):format(tostring(why))) end
 			Draw()
 		end)
-		kit.Tooltip(grab, entry.name .. ": drag to your action bar.")
+		kit.Tooltip(grab, Name(entry) .. ": drag to your action bar.")
 		barIcons[entry.id] = grab
 	end
 	local wheelPill = Rounded(CreateFrame("Frame", nil, under), 10, FILL)
@@ -1483,7 +1489,7 @@ function ns.CreateQuickCamsPage(kit)
 	shelfName:SetPoint("TOPLEFT", face, "BOTTOMLEFT", 0, -6 - KEY_H)
 	local chips = {}
 	for i, move in ipairs(MOVES) do
-		chips[i] = Pill(body, 84, "+ " .. move.name, function()
+		chips[i] = Pill(body, 84, "+ " .. Name(move), function()
 			ns.AddQuickCam(move.id)
 			Select(move.id)
 		end)
@@ -1666,7 +1672,7 @@ function ns.CreateQuickCamsPage(kit)
 	adds:SetSize(PANEL_W - 28, PANEL_H - 76)
 	local addPills = {}
 	for i, move in ipairs(MOVES) do
-		addPills[i] = Pill(adds, PANEL_W - 28, move.name, function()
+		addPills[i] = Pill(adds, PANEL_W - 28, Name(move), function()
 			ns.AddQuickCam(move.id, addAt)
 			Select(move.id)
 		end)
@@ -1693,7 +1699,7 @@ function ns.CreateQuickCamsPage(kit)
 			spot.plus:SetShown(move == nil)
 			spot.hole:SetShown(move == nil)
 			if move then spot.icon:SetTexture(move.icon) end
-			spot.name:SetText(move and move.name or "")
+			spot.name:SetText(move and Name(move) or "")
 			spot.key:SetText(move and KeyText(move.action) or "")
 		end
 		marked = nil
@@ -1704,7 +1710,7 @@ function ns.CreateQuickCamsPage(kit)
 		Dim()
 		State(true)
 		-- (Only while the Move button is placing one.)
-		help:SetText(moving and ("Pick a spot for %s."):format(byId[moving].name) or "")
+		help:SetText(moving and ("Pick a spot for %s."):format(Name(byId[moving])) or "")
 
 		shelfName:SetShown(#gone > 0)
 		for i, move in ipairs(MOVES) do
@@ -1739,7 +1745,7 @@ function ns.CreateQuickCamsPage(kit)
 		grabHint:SetText(sel == "wheel" and "Drag to your bar" or "Drag to your action bar")
 		for _, row in ipairs(emoteRows) do row.pill.text:SetText(EmoteName(ns.Setting("quickEmote_" .. row.id))) end
 		if emoting then
-			heading:SetText("Emote: " .. byId[sel].name)
+			heading:SetText("Emote: " .. Name(byId[sel]))
 			about:SetText("Plays as the camera gets there.")
 			local now = ns.Setting("quickEmote_" .. sel)
 			for _, one in ipairs(emotePills) do
@@ -1759,7 +1765,7 @@ function ns.CreateQuickCamsPage(kit)
 		else
 			for _, entry in ipairs(ICONS) do
 				if entry.id == sel then
-					heading:SetText(entry.id == "wheel" and "Wheel and Stop" or entry.name)
+					heading:SetText(entry.id == "wheel" and "Wheel and Stop" or Name(entry))
 					grabIcon:SetTexture(entry.icon)
 					about:SetText(entry.tip or "Hold its key, point at a cam and let go. Tap it to leave the wheel up.")
 				end
