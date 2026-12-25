@@ -108,7 +108,8 @@ ns.TestKit.Define({
 	title = "Square minimap (Style > Minimap)",
 	about = "the Minimap page, then the square minimap on, its border, faded and back, round again; nothing to do",
 	settings = { "styleGeneral", "minimapStyle", "mmSquare", "mmSquareBorderSize", "mmBorderColor",
-		"mmHeaderInside", "mmScale", "mmHideZoom", "mmHideZoneBar", "mmHideDial", "mmButtons", "handleMinimap" },
+		"mmHeaderInside", "mmScale", "mmHideZoom", "mmHideZoneBar", "mmHideDial", "mmButtons", "handleMinimap",
+		"cineShow", "frameRules", "rowFollow" },
 	files = { "Style/MinimapStyle.lua", "Frames.lua" },
 	context = function()
 		local db = ns.db
@@ -311,6 +312,57 @@ ns.TestKit.Define({
 			if not ns.TestSteps.Cine(r, false) then return end
 			HiddenParts(r, "after login, CineMode on and off")
 			r:Shot("minimap after login and CineMode (no dial, no zone bar)", { behind = _G.MinimapCluster })
+		end },
+		-- (14, 2026-12-25: the zone's name went and its bar's art stayed, only
+		-- while CineMode fades something: the art ignores its button's alpha then.)
+		{ key = "zonecine", title = "hidden zone bar while CineMode is on, then back", handsOff = true, run = function(r)
+			local cluster = _G.MinimapCluster
+			local zone = type(cluster) == "table" and cluster.ZoneTextButton
+			local art = zone and zone.StateTexture
+			if not art then return r:Skip("no zone button art on this client") end
+			local Steps, clock = ns.TestSteps, _G.TimeManagerClockButton
+			-- (The header, name and clock kept up in CineMode, so only the tick can hide them.)
+			local rules, follow, show = {}, {}, {}
+			for k, v in pairs(ns.db.frameRules or {}) do rules[k] = v end
+			for k, v in pairs(ns.db.rowFollow or {}) do follow[k] = v end
+			for k, v in pairs(ns.db.cineShow or {}) do show[k] = v end
+			for _, key in ipairs({ "minimap", "minimapheader", "minimapzone", "minimapclock" }) do
+				rules[key], follow[key], show[key] = nil, nil, true
+			end
+			r:Set("handleMinimap", true)
+			r:Set("frameRules", rules)
+			r:Set("rowFollow", follow)
+			r:Set("cineShow", show)
+			r:Set("styleGeneral", true)
+			r:Set("minimapStyle", true)
+			r:Set("mmHideZoneBar", false)
+			Apply()
+			CloseOptions()
+			if not Steps.Cine(r, true) then return end
+			local function Drawn(label)
+				local alpha, ignores = Steps.Num(art:GetAlpha()), art:IsIgnoringParentAlpha()
+				local name, clocked = Steps.Num(zone:GetAlpha()), clock and Steps.Num(clock:GetAlpha())
+				r:Log(("%s: bar art %s, ignores its button %s, zone button %s, clock %s"):format(label,
+					Steps.Show(alpha), tostring(ignores), Steps.Show(name), Steps.Show(clocked)))
+				return alpha, ignores, name, clocked
+			end
+			local alpha, ignores, _, clockBefore = Drawn("CineMode on, not ticked")
+			if not r:Verdict(alpha == 1 and ignores == true, "setup: the bar up in CineMode, ignoring its button's alpha") then return end
+			r:Shot("CineMode on, zone bar not ticked (bar, name and clock up)", { behind = cluster })
+			r:Set("mmHideZoneBar", true)
+			Apply()
+			r:Sleep(3)
+			local gone, _, name, clockAfter = Drawn("CineMode on, ticked")
+			r:Verdict(gone == 0, "ticked in CineMode: the bar's art gone")
+			r:Verdict(name == 0, "...the zone's name gone")
+			r:Verdict(clockAfter == clockBefore, "...the clock as it was")
+			r:Shot("CineMode on, zone bar ticked (no bar, no name, clock up)", { behind = cluster })
+			r:Set("mmHideZoneBar", false)
+			Apply()
+			r:Sleep(1)
+			local back, _, nameBack = Drawn("unticked")
+			r:Verdict(back == 1 and nameBack == 1, "unticked: the bar and name back")
+			r:Shot("CineMode on, zone bar unticked again (bar and name back)", { behind = cluster })
 		end },
 	},
 })

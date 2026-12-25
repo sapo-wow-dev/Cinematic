@@ -56,6 +56,7 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 	MinimapCluster.Tracking.Background = MinimapCluster.Tracking:CreateTexture()
 	GameTimeFrame = CreateFrame("Button", "GameTimeFrame", MinimapCluster)
 	GameTimeFrame.Background = GameTimeFrame:CreateTexture()
+	TimeManagerClockButton = CreateFrame("Button", "TimeManagerClockButton", MinimapCluster)
 end)
 Minimap.GetZoom, Minimap.SetZoom = function() return 0 end, function() end
 Minimap.GetZoomLevels = function() return 3 end
@@ -108,6 +109,54 @@ Case("header hidden, buttons kept", false, true)
 Case("all hidden", false, false)
 Case("all kept", true, true)
 
+-- Minimap Style's Hide > Zone bar in CineMode (2026-12-25): the zone's name went
+-- and its bar stayed, its art ignoring its hidden button's alpha while anything
+-- is faded. Hidden whatever the header row says; the clock as without it.
+local zone = MinimapCluster.ZoneTextButton
+local art = zone.StateTexture
+local function Bar(label, want)
+	local alpha = art:GetEffectiveAlpha()
+	Check(label, math.abs(alpha - want) < 0.02, ("bar effective %.2f, ignoring its button %s, wanted %d"):format(
+		alpha, tostring(art:IsIgnoringParentAlpha()), want))
+end
+local function Tick(on)
+	db.mmHideZoneBar = on
+	ns.BumpSettings()
+	ns.RefreshMinimapStyle()
+end
+db.styleGeneral, db.minimapStyle = true, true
+for _, header in ipairs({ true, false }) do
+	local row = header and "header row kept" or "header row hidden"
+	Tick(false)
+	db.cineShow.minimapclock = true
+	Case("zone bar not ticked, " .. row, header, false)
+	local clock = TimeManagerClockButton:GetEffectiveAlpha()
+	Tick(true)
+	Bar("zone bar ticked in CineMode, " .. row .. ": gone at once", 0)
+	Run(3)
+	Bar("...and still gone 3 s on", 0)
+	Check("...the zone's name too", zone:GetAlpha() < 0.02, zone:GetAlpha())
+	Check("...the clock as before", math.abs(TimeManagerClockButton:GetEffectiveAlpha() - clock) < 0.02, clock)
+	cine = false
+	Run(4)
+	Bar("...gone out of CineMode", 0)
+	Tick(false)
+	Run(1)
+	Bar("...unticked out of CineMode: back", 1)
+	Tick(true)
+	cine = true
+	Run(6)
+	Bar("ticked first, then CineMode, " .. row .. ": gone", 0)
+	Tick(false)
+	Run(1)
+	Bar("...unticked in CineMode: as its row says", header and 1 or 0)
+	cine = false
+	Run(4)
+	Bar("...and back out of CineMode", 1)
+end
+db.minimapStyle = false
+ns.RefreshMinimapStyle()
+
 -- The in-game step (uncoveredcheck squares) run here first, its textures as the
 -- game's: no GetEffectiveAlpha (run q26ae stopped on that).
 for _, square in pairs(squares) do
@@ -118,7 +167,7 @@ local step
 for _, each in ipairs(ns.TestKit.Has("uncoveredcheck").steps) do
 	if each.key == "squares" then step = each end
 end
-ns.TestSteps.Cine = function() cine = true return true end
+ns.TestSteps.Cine = function() cine = true Run(3) return true end -- (its settle, as in game)
 local verdicts, bad = 0, 0
 local ok, err = pcall(step.run, {
 	Set = function(_, key, value)
@@ -136,6 +185,30 @@ local ok, err = pcall(step.run, {
 })
 Check("the in-game step runs through", ok, err)
 Check("...judging both squares both ways, all passing", verdicts == 4 and bad == 0, verdicts .. " verdicts, " .. bad .. " bad")
+
+-- And the zone bar's (minimapsquare zonecine).
+step, verdicts, bad = nil, 0, 0
+for _, each in ipairs(ns.TestKit.Has("minimapsquare").steps) do
+	if each.key == "zonecine" then step = each end
+end
+ok, err = pcall(step.run, {
+	Set = function(_, key, value)
+		db[key] = value
+		ns.BumpSettings()
+		ns.BuildManagedList()
+	end,
+	Sleep = function(_, seconds) Run(seconds) end,
+	Verdict = function(_, pass, text)
+		verdicts = verdicts + 1
+		if not pass then bad = bad + 1 print("  " .. text) end
+		return pass
+	end,
+	Log = function(_, text) print(text) end,
+	Shot = function() end,
+	Skip = function(_, why) print("  skipped: " .. why) end,
+})
+Check("the zone bar's in-game step runs through", ok, err)
+Check("...all five verdicts passing", verdicts == 5 and bad == 0, verdicts .. " verdicts, " .. bad .. " bad")
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop
 os.exit(fails == 0 and 0 or 1)

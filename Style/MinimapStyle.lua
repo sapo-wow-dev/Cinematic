@@ -70,9 +70,10 @@ local hidden, hooked, follows = {}, {}, {}
 local hiding = false
 local function HideAgain(texture, alpha)
 	if hiding or not hidden[texture] then return end
-	local follower = follows[texture]
-	if follower and type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) then
-		follower:SetAlpha(alpha)
+	if type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) then
+		hidden[texture] = alpha -- (what it goes back to: hidden while faded out, it'd come back at 0)
+		local follower = follows[texture]
+		if follower then follower:SetAlpha(alpha) end
 	end
 	hiding = true
 	texture:SetAlpha(0)
@@ -292,7 +293,10 @@ local function WatchZoneArt(art, button)
 		frame = frame:GetParent()
 	end
 end
-local function DressZoneBar(on)
+-- (hide: Hide > Zone bar. The art hidden itself, not only its button: in CineMode
+-- it ignores the button's alpha, Frames.lua's AddHeaderArt, and stayed up without
+-- the zone's name, 2026-12-25.)
+local function DressZoneBar(on, hide)
 	local art, button = ZoneBarArt()
 	if type(art) ~= "table" or not art.GetParent then return end
 	if on and not zoneBar then
@@ -310,7 +314,7 @@ local function DressZoneBar(on)
 		zoneBar.edges = ns.MakeStyleEdges(zoneBar, "BORDER")
 		follows[art] = zoneBar
 	end
-	SetHidden(art, on)
+	SetHidden(art, on or hide)
 	if not zoneBar then return end
 	zoneBarOn, zoneBarArt = on, art
 	WatchZoneArt(art, button)
@@ -569,7 +573,7 @@ function ns.RefreshMinimapStyle()
 	local buttonColor = color or ((picked or (squared and size > 0)) and edge) or nil
 	TintButtons(mine and look.mmButtons ~= false and buttonColor or nil)
 	local hideZone = mine and look.mmHideZoneBar == true
-	DressZoneBar(on and look.mmZoneBar ~= false and not hideZone)
+	DressZoneBar(on and look.mmZoneBar ~= false and not hideZone, hideZone)
 	DressParts(map, mine and look, squared, hideZone)
 	local shaded = on and not squared and look.mmShade ~= false
 	if shaded and not shade then
