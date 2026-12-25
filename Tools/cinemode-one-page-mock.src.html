@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>CineMode settings, one card (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree div{height:22px;line-height:22px;padding-left:46px}.tree .sel{padding-left:36px;color:#ffd100;background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000)}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;display:flex;flex-direction:column;padding-left:8px}
+.head{flex:none;height:46px;display:flex;align-items:center;gap:10px;color:#ffd100;margin-right:14px}.head b{font-weight:400;font-size:18px}
+.box{border:1px solid #4a4a50;border-radius:7px;height:24px;line-height:22px;padding:0 10px;font-size:12px;background:#101011}
+.box.s{width:190px;color:#77777c}.sp{flex:1}
+.tabs{flex:none;display:flex;gap:4px;align-items:flex-end;margin-right:14px;border-bottom:1px solid #55555a;height:28px}
+.tabs span{height:22px;line-height:21px;padding:0 9px;font-size:12px;color:#ffd100;background:#141415;border:1px solid #38383c;border-bottom:0;border-radius:6px 6px 0 0}
+.tabs .on{height:27px;line-height:26px;color:#fff;background:#232326;border-color:#ffd100}
+.tabs.two{margin:12px 14px 12px 0}
+#body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:12px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.sw{width:36px;height:18px;border-radius:9px;background:#333336;border:1px solid #55555a;position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.pic{flex:none;width:560px;height:170px;border-radius:14px;overflow:hidden;position:relative;background:#0c0d0f;border:1px solid #ffffff12;margin-bottom:12px}
+.pic canvas{display:block;width:560px;height:170px}
+.eye{position:absolute;right:12px;top:10px;width:30px;height:26px}.eye svg{width:26px;height:22px}
+.chips{position:absolute;left:12px;top:10px}
+.seg{display:inline-flex;border:1px solid #4a4a50;border-radius:7px;background:#101011e0;overflow:hidden;flex:none}
+.seg button{padding:4px 11px;font-size:12px;color:#b9b9bd}.seg button.on{background:#4a3d12;color:#ffd100;border-radius:6px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px 0 8px;position:relative}
+.row+.row:before,.sub+.row:before{content:"";position:absolute;top:0;left:6px;right:10px;height:1px;background:#ffffff12}
+.n{width:188px;flex:none;white-space:nowrap}.v{color:#909095;font-size:12px;white-space:nowrap;margin-right:8px}.v.gold{color:#ffd100}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffd10012}
+.ch{color:#ffd100;width:14px;text-align:center;flex:none;height:26px}
+.sub{padding-bottom:6px}.sub .n{padding-left:16px}.sub .row:before{left:24px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;padding:0 0 0 24px}
+.grid2 .row{padding-left:0;height:32px}.grid2 .row:before{left:0!important;right:12px!important}.grid2 .row:nth-child(2):before{display:none}.grid2 .n{padding:0;width:auto}
+.sl{width:180px;height:20px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:8px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:8px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:3px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.val{color:#ffd100;font-size:12px;white-space:nowrap;margin-left:12px}
+.x{color:#ffd100;width:22px;height:26px}.add{color:#ffd100;padding-left:16px}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible{outline:2px solid #ffd100}
+</style></head><body>
+<div class="bar" id="views"></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="sel">Cinematic</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div>Help &amp; Community</div></div>
+<div class="main"><div class="head"><b>Cinematic</b><span class="sp"></span>CineMode <span id="top"></span><span class="box s">Search Cinematic's settings</span><span class="box">Reset...</span></div>
+<div class="tabs"><span>Overview</span><span class="on">Settings</span></div>
+<div class="tabs two"><span class="on">CineMode</span><span>General</span><span>Profiles</span><span>Keybinds</span></div>
+<div class="pic"><canvas id="cv" width="1120" height="340"></canvas><button class="eye" id="eye" aria-label="Play"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle id="pupil" cx="13" cy="11" r="4" fill="#ffd100"/></svg></button><div class="chips" id="chips"></div></div>
+<div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const SPEED={Quick:[.5,.5,.1],Normal:[1.5,1.5,.2],Slow:[3,3,.5]};
+const NEW={cine:true,start:true,in:1.5,out:1.5,fight:.2,cast:true,op:0,after:30,heal:true,still:15,back:15,rule:"",
+ off:{fights:false,world:false,cities:false,dungeons:false,raids:false,bgs:false,pvp:false,party:false,group:false,windows:false,npcs:false,moving:false}};
+const OFF=[["fights","Fights"],["party","Parties"],["world","The open world"],["group","Raid groups"],["cities","Cities"],["pvp","PvP, flagged"],["dungeons","Dungeons"],["windows","Game windows"],["raids","Raids"],["npcs","Talking to NPCs"],["bgs","Battlegrounds"],["moving","Moving"]];
+const VIEWS=[["The card",null],["Fade speed","speed"],["After a fight","after"],["Turns off in","off"],
+ ["Turns off in, in use","off",s=>{Object.assign(s.off,{dungeons:true,raids:true,moving:true});s.rule="Target: enemy"}],
+ ["Your own numbers","speed",s=>{s.in=.5;s.fight=1;s.op=20}]];
+let S,open=null,view=0,scene="CineMode",auto=null;
+const $=i=>document.getElementById(i),sec=v=>v.toFixed(1)+" sec";
+const speed=()=>Object.keys(SPEED).find(k=>SPEED[k].every((v,i)=>v===[S.in,S.out,S.fight][i]));
+const sw=(k,l,on,tip="")=>`<button class="sw ${on?"on":""}" role="switch" aria-checked="${!!on}" data-k="${k}" aria-label="${l}" title="${tip}"></button>`;
+const bar=(l,k,a,b,st,tip)=>{const p=(S[k]-a)/(b-a)*100;return `<div class="sl" title="${tip}" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div>`};
+const slide=(l,k,a,b,st,f,tip="")=>`<div class="row"><span class="n">${l}</span>${bar(l,k,a,b,st,tip)}<span class="val">${f(S[k])}</span></div>`;
+const line=(l,k,on,tip)=>`<div class="row"><span class="n" style="width:auto">${l}</span><span class="sp"></span>${sw(k,l,on,tip)}</div>`;
+function row(id,l,mid,v,gold,sub,can=true){const o=open===id&&can;return `<div class="row ${can?"go":""} ${o?"open":""}" ${can?`data-open="${id}"`:""}><span class="n">${l}</span>${mid}<span class="sp"></span><span class="v ${gold?"gold":""}">${v}</span>${can?`<button class="ch" aria-expanded="${o}" aria-label="${l}">${o?"v":"&gt;"}</button>`:'<span class="ch"></span>'}</div>${o?`<div class="sub">${sub()}</div>`:""}`}
+function offWords(){const on=OFF.filter(o=>S.off[o[0]]).map(o=>o[1]);if(S.rule)on.push("your rule");return !on.length?"Nothing":on.length<4?on.join(", "):on.slice(0,2).join(", ")+" + "+(on.length-2)}
+function draw(){const sp=speed();
+ $("views").innerHTML=VIEWS.map((v,i)=>`<button data-view="${i}" class="${i===view?"on":""}">${v[0]}</button>`).join("");
+ $("top").innerHTML=sw("cine","CineMode",S.cine,"Off till you turn it back on, or reload.");$("top").firstChild.style.display="block";
+ $("chips").innerHTML=`<span class="seg">${["CineMode","In a fight","Off"].map(c=>`<button data-scene="${c}" class="${scene===c?"on":""}" aria-pressed="${scene===c}">${c}</button>`).join("")}</span>`;
+ $("body").innerHTML=`<div class="card">`+line("Start in CineMode","start",S.start,"CineMode turns on by itself when you log in.")
+ +row("speed","Fade speed",`<span class="seg">${Object.keys(SPEED).map(k=>`<button data-speed="${k}" class="${sp===k?"on":""}" aria-pressed="${sp===k}">${k}</button>`).join("")}</span>`,sp?"":"Custom",1,()=>
+   slide("Fade in","in",0,10,.1,sec)+slide("Fade out","out",0,10,.1,sec)+slide("In a fight","fight",0,10,.1,sec,"How long things take to come up in a fight.")
+   +(S.off.fights?"":line("Start with your cast","cast",S.cast,"Casting at an enemy brings your combat frames up before the fight starts.")))
+ +slide("Opacity while hidden","op",0,100,5,v=>v+"%","How much of what CineMode hides still shows.")
+ +row("after","After a fight",bar("After a fight","after",0,120,5,"How long your combat frames stay up.")+`<span class="val">${S.after?S.after+" sec":"Right away"}</span>`,"",0,()=>line("End early when healthy","heal",S.heal,"Once your health and power, and your pet's, are full."),S.after>0)
+ +row("off","Turns off in","",offWords(),offWords()!=="Nothing",()=>`<div class="grid2">${OFF.map(([k,l])=>line(l,"off:"+k,S.off[k],"")).join("")}</div>`
+   +(S.off.moving?slide("Back after stopping","still",1,60,1,v=>v+" sec")+slide("Back after moving","back",1,60,1,v=>v+" sec"):"")
+   +`<div class="row">${S.rule?`<span class="n">Your rule</span><span class="v gold">${S.rule}</span><span class="sp"></span><button class="x" data-rm="1" aria-label="Remove your rule">x</button>`:`<button class="add" data-add="1">+ Your own rule</button>`}</div>`)
+ +`</div>`}
+function show(i){view=i;S=structuredClone(NEW);if(VIEWS[i][2])VIEWS[i][2](S);open=VIEWS[i][1];auto=null;to("CineMode",true);draw();$("body").scrollTop=0;reveal()}
+/* the picture: each frame's opacity goes to where its scene has it, over the page's own times */
+const PARTS={player:1,target:1,bars:1,minimap:1,quests:0,chat:0},al={};let anim=[],note="";
+const goal=(p,s)=>s==="Off"||s==="In a fight"&&(PARTS[p]||S.off.fights)?1:S.op/100;
+function to(s,snap,time){scene=s;const now=performance.now()/1000;note="";for(const p in PARTS){const from=al[p]??1,g=goal(p,s);const d=snap?0:time??(g<from?S.out:s==="In a fight"?S.fight:S.in);anim=anim.filter(a=>a.p!==p);anim.push({p,from,g,at:now,d})}}
+function pick(s){auto=null;if(s===scene)return;const was=scene;
+ if(was==="In a fight"&&s==="CineMode"&&S.after){auto={at:performance.now()/1000,step:"wait",once:true};scene="CineMode"}else to(s);draw()}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]"))return show(+b.dataset.view);
+ if(b=c("[data-scene]"))return pick(b.dataset.scene);
+ if(c("#eye")){if(auto){auto=null;to("CineMode")}else{to("CineMode",true);auto={at:performance.now()/1000,step:"calm"}}return draw()}
+ if(b=c("[data-speed]")){[S.in,S.out,S.fight]=SPEED[b.dataset.speed];return draw()}
+ if(b=c("[data-k]")){const k=b.dataset.k;if(k.startsWith("off:")){const o=k.slice(4);S.off[o]=!S.off[o]}else S[k]=!S[k];if(k==="cine")to(S.cine?"CineMode":"Off");return draw()}
+ if(c("[data-add]")){S.rule="Target: enemy";return draw()}if(c("[data-rm]")){S.rule="";return draw()}
+ if(c(".sl"))return;
+ if(b=c("[data-open]")){open=open===b.dataset.open?null:b.dataset.open;draw();reveal()}});
+/* an opened line that runs past the edge goes to the top of the list */
+function reveal(){const b=$("body"),r=b.querySelector(".go.open");if(!r)return;const q=b.getBoundingClientRect(),e=r.nextElementSibling.getBoundingClientRect();if(e.bottom>q.bottom)b.scrollTop+=r.getBoundingClientRect().top-q.top}
+function put(d,v){S[d.s]=+Math.min(+d.b,Math.max(+d.a,Math.round((v-d.a)/d.st)*d.st+ +d.a)).toFixed(2);if(d.s==="op"){auto=null;to("CineMode",true)}draw()}
+let drag=null;const slideTo=e=>put(drag.d,+drag.d.a+(drag.d.b-drag.d.a)*(e.clientX-drag.r.left)/drag.r.width);
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k={...s.dataset};put(k,+s.getAttribute("aria-valuenow")+d*k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+const ctx=$("cv").getContext("2d"),img=new Image,W=560,H=170;img.src="/*SCENE*/";
+const R=(x,y,w,h,c,r=0)=>{ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()};
+const unit=(x,y,hp,c)=>{R(x,y,92,24,"#0b0b0ccc",4);R(x+26,y+4,62,8,"#222");R(x+26,y+4,62*hp,8,c);R(x+26,y+14,62,5,"#222");R(x+26,y+14,50,5,"#3a6fd0");ctx.fillStyle="#8a7a5a";ctx.beginPath();ctx.arc(x+13,y+12,9,0,7);ctx.fill()};
+const DRAW={player:()=>unit(150,112,.8,"#3fa34a"),target:()=>unit(318,112,.6,"#b8382e"),
+ bars(){for(let i=0;i<12;i++)R(187+i*15.6,145,14,14,["#6b4a2a","#2f5d7c","#7a2f2f","#4a6b2f"][i%4],2)},
+ minimap(){ctx.fillStyle="#4d5b3a";ctx.beginPath();ctx.arc(506,66,24,0,7);ctx.fill();ctx.strokeStyle="#a88b4a";ctx.lineWidth=2;ctx.stroke()},
+ quests(){for(let i=0;i<4;i++)R(478,100+i*9,[64,52,58,40][i],4,i%3?"#ddd":"#ffd100",1)},
+ chat(){R(10,116,118,46,"#0008",4);for(let i=0;i<4;i++)R(16,122+i*9,[92,70,100,56][i],4,["#ddd","#7fc97f","#ddd","#d9a0d9"][i],1)}};
+function frame(ms){const now=ms/1000;
+ for(const a of anim){const k=a.d?Math.min(1,Math.max(0,(now-a.at)/a.d)):1;al[a.p]=a.from+(a.g-a.from)*k}
+ if(auto){const t=now-auto.at,next=(step)=>{auto.step=step;auto.at=now};
+  if(auto.step==="calm"&&t>1){to("In a fight");next("fight");draw()}
+  else if(auto.step==="fight"&&t>S.fight+1.4){scene="CineMode";next("wait");draw()}
+  else if(auto.step==="wait"){const len=S.after?1.8:0;note=S.after?Math.ceil(S.after*Math.max(0,1-t/len))+" sec":"";if(t>=len){to("CineMode");if(auto.once)auto=null;else next("out")}}
+  else if(auto.step==="out"&&t>S.out+.6)auto=null}
+ ctx.setTransform(2,0,0,2,0,0);ctx.globalAlpha=1;if(img.complete)ctx.drawImage(img,0,33,512,155.4,0,0,W,H);
+ for(const p in DRAW){ctx.globalAlpha=al[p]??0;if(ctx.globalAlpha>0)DRAW[p]()}
+ ctx.globalAlpha=1;if(note){R(256,86,48,18,"#0b0b0ccc",6);ctx.fillStyle="#ffd100";ctx.font="12px Georgia";ctx.textAlign="center";ctx.fillText(note,280,99)}
+ $("pupil").setAttribute("cx",auto?13+3*Math.sin(ms/300):13);requestAnimationFrame(frame)}
+show(Math.max(0,+location.hash.slice(1)||0));requestAnimationFrame(frame);
+</script></body></html>
