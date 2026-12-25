@@ -162,9 +162,9 @@ function ns.StyleOn(switchKey, db)
 	-- a Vision's or an Atmosphere effect's look by its own switch, under Enable
 	-- Visions or the Atmosphere hub's Enable then: Core.lua's KEPT_LOOKS. Fix cards
 	-- Tools/audits/2026-12-06-vision-looks-without-style.md, -atmosphere-looks-without-style.md.)
-	-- (The letterbox's and the weather's always so, Style loaded or not: their looks are on their own pages, not
-	-- Style's, since 2026-12-26.)
-	if switchKey == "letterboxStyle" or switchKey == "weatherStyle"
+	-- (The letterbox's, the weather's and Damage Vision's always so, Style loaded or not: their looks are on their own
+	-- pages, not Style's, since 2026-12-26.)
+	if switchKey == "letterboxStyle" or switchKey == "weatherStyle" or switchKey == "damageVisionLook"
 		or ns.LEFT_OUT_SWITCHES and ns.LEFT_OUT_SWITCHES.styleGeneral then
 		if not (switchKey and ns.KEPT_LOOKS and ns.KEPT_LOOKS[switchKey]) then return false end
 		return db and db[switchKey] and not ns.MasterOff(switchKey, db) and true or false
@@ -575,7 +575,7 @@ end
 -- Tools/audits/2026-12-06-vision-looks-without-style.md, -atmosphere-looks-without-style.md):
 -- a palette to one stays with Style left out. Page -> the part it's made with.
 local KEPT_LOOK_PAGES = { ["Visions Style"] = "visions", ["Vitals Style"] = "visions",
-	["Damage Vision Look"] = "visions", ["Emote Vision Style"] = "visions",
+	["Emote Vision Style"] = "visions",
 	["Quest Talk Style"] = "visions", ["Quest Item Style"] = "visions", ["Roll Style"] = "visions",
 	["Range Hint Style"] = "visions" }
 -- Whether page (a Style hub page's id) is made with Style left out: a kept look's, its part loaded.
@@ -653,7 +653,7 @@ ns.STYLE_PAGES = {
 	["Combat Text Style"] = true, ["Self Text Style"] = true,
 	["Nameplate Style"] = true, ["Nameplate Marks"] = true, ["Name Style"] = true,
 	["Bubble Style"] = true, ["Tooltip Style"] = true, ["Minimap Style"] = true,
-	["Visions Style"] = true, ["Damage Vision Look"] = true, ["Vitals Style"] = true, ["Range Hint Style"] = true,
+	["Visions Style"] = true, ["Vitals Style"] = true, ["Range Hint Style"] = true,
 	["Quest Talk Style"] = true, ["Quest Item Style"] = true, ["Roll Style"] = true, ["Emote Vision Style"] = true,
 }
 -- Whether a look's page is made this session: Style loaded, or a look made with its

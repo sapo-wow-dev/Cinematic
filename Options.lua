@@ -5455,7 +5455,6 @@ do
 			-- (Each Vision's look: a Style tab on its page since 2026-12-11 (the Style hub's
 			-- till then, here only with Style left out), tabOf the Vision. Ids kept. All Visions:
 			-- Style General's tab, in the Style hub above.)
-			{ "Damage Vision Look", "Interface\\Icons\\Ability_Warrior_Rampage", label = "Damage", tabOf = "Damage Vision" },
 			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", tabOf = "Vitals Vision" },
 			{ "Range Hint Style", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range", tabOf = "Range Vision" },
 			{ "Quest Talk Style", "Interface\\Icons\\INV_Scroll_02", label = "Dialogue", tabOf = "Quest Vision" },
@@ -26484,6 +26483,7 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	["Card Styles"] = "Card Vision", ["Card General"] = "Card Vision", ["Card Gains"] = "Card Vision",
 	["Card Settings"] = "Card Vision", ["Card Style"] = "Card Vision", ["Card Sounds"] = "Card Vision",
 	["Player Cast Style"] = "Unit Cast Style", -- (your cast bar: on the Cast Bars tab since 2026-12-26, ns.UnitOldPage)
+	["Damage Vision Look"] = "Damage Vision", -- (one page since 2026-12-26, Visions/DamagePage.lua)
 	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather", -- (one page each since 2026-12-26, VisualsPages.lua)
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
@@ -28673,11 +28673,9 @@ ns.OnLanguage(function()
 		ns.CreateCraftVisionPanel(ns.lowHealthKit)
 		Lap("CreateCraftVisionPanel")
 	end
-	if ns.CreateDamageVisionPanel then -- (DamageVision.lua)
+	if ns.CreateDamageVisionPanel then -- (DamagePage.lua)
 		ns.CreateDamageVisionPanel(ns.lowHealthKit)
 		Lap("CreateDamageVisionPanel")
-		ns.CreateDamageVisionLookPanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
-		Lap("CreateDamageVisionLookPanel")
 	end
 	if ns.CreateDeathVisionPanel then -- (Tint.lua)
 		ns.CreateDeathVisionPanel(ns.lowHealthKit)

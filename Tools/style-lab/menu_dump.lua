@@ -1062,6 +1062,19 @@ local function CardRows(page, entry)
 			end
 		end
 	end
+	-- (Damage Vision's types: each picked, its own line open. Its picture held still.)
+	if P.tiles and P.Pause then
+		P.Pause(true)
+		for _, tile in ipairs(P.tiles) do
+			tile:GetScript("OnClick")(tile)
+			P.Open(P.Own, true)
+			Flush(panel, SETTLE)
+			Look(page, "Type " .. tile.value, entry)
+			P.Open(P.Own, false)
+		end
+		for key, value in pairs(was) do db[key] = value end
+		P.Layout()
+	end
 	Lines("")
 	local function AllOn(list)
 		for _, row in ipairs(list.lines) do

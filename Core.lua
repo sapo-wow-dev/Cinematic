@@ -2177,7 +2177,8 @@ for page, keys in pairs({
 	-- pages' switches, so one ticked back by hand or a profile ran with it off).
 	visionsAll = { "handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "duelPlates",
 		"deathScreen", "teleportVision", "emoteVision", "cards", "windGuide", "craftVision",
-		"handleRangeHint" }, -- (Range Vision, 2026-12-02: Visions/RangeHint.lua)
+		"handleRangeHint", -- (Range Vision, 2026-12-02: Visions/RangeHint.lua)
+		"damageVisionLook" }, -- (Damage Vision's look: on its own page, not Style's, since 2026-12-26. ns.StyleOn.)
 	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic", -- (the Atmosphere hub's pages' switches)
 		-- (These two looks: on their effect's own page, not Style's, since 2026-12-26. ns.StyleOn.)
 		"letterboxStyle", "weatherStyle" },
@@ -2188,7 +2189,7 @@ for page, keys in pairs({
 		"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle", "cdmStyle",
 		-- (Audit 2026-11-25: the Visions' and Atmosphere's Style pages too, and
 		-- Text on You: off with Enable Style, as ns.StyleOn already read them.)
-		"selfTextStyle", "damageVisionLook", "lowHealthStyle", "questTalkStyled", "questItemStyle", "rollStyle",
+		"selfTextStyle", "lowHealthStyle", "questTalkStyled", "questItemStyle", "rollStyle",
 		"emoteStyle", "tintStyle",
 		-- (Range Vision's too, 2026-12-11: missed when it came, 2026-12-02. Its look went
 		-- off with Enable Style (ns.StyleOn) but its tab stayed on, not greyed.)

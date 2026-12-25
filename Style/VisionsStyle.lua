@@ -14,7 +14,7 @@ ns.SetPageMaster({ "visionsStyle" }, "styleGeneral") -- (under Enable Style, as 
 -- The Visions that share settings, as the list shows them: name, the page
 -- to open (ns.OpenOptions), how their shared settings' keys start.
 local VISIONS = {
-	{ "Damage Vision", "Damage Vision Look", "damageVision" },
+	{ "Damage Vision", "Damage Vision", "damageVision" },
 	{ "Dialogue", "Quest Talk Style", "questTalk" },
 	{ "Quest item button", "Quest Item Style", "questItem" },
 	{ "Roll Vision", "Roll Style", "roll" },

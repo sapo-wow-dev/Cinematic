@@ -145,6 +145,8 @@ local RULES = {
 	{ "Combat Vision", "file", "CombatVision" },
 	{ "Combat Vision", "file", "CombatSoundRules" },
 	{ "Combat Vision", "file", "DamageVision" },
+	{ "Combat Vision", "file", "DamageTypes" },
+	{ "Combat Vision", "file", "DamagePage" },
 	{ "Combat Vision", "file", "DamageReport" },
 	{ "Combat Vision", "prefix", "ActiveEvent" },
 	{ "Heal Vision", "has", "Heal Vision" },

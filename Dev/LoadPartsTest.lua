@@ -52,7 +52,7 @@ local PARTS = {
 		-- (Name Style among them again since 2026-12-10, a Style page: Tools/audits/2026-12-10-name-style-back-in-style.md.)
 		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Name Style", "Tooltip Style" },
 		-- (Card Styles went into Card Vision's one screen, 2026-12-21: not a page of its own to keep.)
-		stays = { "Visions Style", "Vitals Style", "Damage Vision Look", "Emote Vision Style",
+		stays = { "Visions Style", "Vitals Style", "Emote Vision Style",
 			"Quest Talk Style", "Quest Item Style", "Range Hint Style" },
 		-- (Nor the Atmosphere effects' looks: kept with Atmosphere loaded, each a
 		-- tab on its effect's page, 2026-12-06. Fix card

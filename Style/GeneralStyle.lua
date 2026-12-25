@@ -31,7 +31,7 @@ local PAGES = {
 	{ "Chat Bubbles", part = "Panels", "Bubble Style", { "bubblesFont", "bubblesOutline", "bubblesEdge" } },
 	{ "Visions Style", part = "Visions", "Visions Style", { "visionStyleTexture", "visionStyleFont", "visionStyleOutline", "visionStyleShadow",
 		"visionStyleBorder" }, group = "Visions" },
-	{ "Damage Vision", part = "Visions", "Damage Vision Look", { "damageVisionTexture", "damageVisionFont", "damageVisionOutline",
+	{ "Damage Vision", part = "Visions", "Damage Vision", { "damageVisionTexture", "damageVisionFont", "damageVisionOutline",
 		"damageVisionShadow" }, visions = true },
 	{ "Range Vision", part = "Visions", "Range Hint Style", { "rangeHintFont" } },
 	{ "Dialogue", part = "Visions", "Quest Talk Style", { "questTalkFont", "questTalkOutline", "questTalkShadow" }, visions = true },
@@ -519,7 +519,7 @@ local GALLERY = {
 		{ "Bubble Style", "HUD:chat" }, { "Tooltip Style", "Mouseover groups" }, { "Minimap Style", "HUD:minimap" },
 	} },
 	{ "Visions", {
-		{ "Visions Style", "Style General" }, { "Damage Vision Look", "Damage Vision" }, { "Vitals Style", "Vitals Vision" },
+		{ "Visions Style", "Style General" }, { "Damage Vision", "Damage Vision" }, { "Vitals Style", "Vitals Vision" },
 		{ "Range Hint Style", "Range Vision" }, { "Quest Talk Style", "Quest Vision" }, { "Quest Item Style", "Quest Vision" },
 		{ "Roll Style", "Roll Vision" }, { "Emote Vision Style", "Emote Vision" }, { "Card Vision", "Card Vision" },
 	} },

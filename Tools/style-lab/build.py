@@ -145,7 +145,8 @@ def assets_of(shots):
                     print(f"menu lab: a texture set by file id {name} on {shot.get('page', '?')}: left as missing")
                     missing[str(name)] = True
                     continue
-                im = ours(name) or standin(name)
+                # (No stand-in for it: the game's own from the art export, if this PC has it. The lab's page is out of git.)
+                im = ours(name) or standin(name) or ("\\" in name and game_art(name) or None)
                 if im is None:
                     missing[name] = True
                 else:

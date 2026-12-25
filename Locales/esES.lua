@@ -12546,3 +12546,5 @@ L["Letterbox, Weather, Screen Effects, Graphics Boost and Audio are now one page
 -- What's new: Cooldown Manager's new page (Changelog.lua, 2026-12-25)
 L["Cooldown Manager's new page"] = "Nueva página del Gestor de reutilización"
 L["Your bars are drawn at the top: click a bar or a spell to pick when it shows and how it looks. Show, CDM, Settings and Style are now one page. Your settings are kept."] = "Tus barras se dibujan arriba: haz clic en una barra o un hechizo para elegir cuándo se muestra y qué aspecto tiene. Mostrar, GR, Opciones y Estilo son ahora una sola página. Tus opciones se conservan."
+L["Damage Vision's new page and types"] = "Nueva página y tipos de Visión de daño"
+L["Pick how your race on the damage meter looks from eight types, five of them new: Duel, Medal, Orb, Podium and Place call. Each is drawn live at the top of the page. Your settings are kept."] = "Elige cómo se ve tu carrera en el medidor de daño entre ocho tipos, cinco de ellos nuevos: duelo, medalla, orbe, podio y aviso de puesto. Cada uno se dibuja en vivo en la parte superior de la página. Tus ajustes se conservan."

@@ -9755,6 +9755,51 @@ STEPS[#STEPS + 1] = function()
 	ns.db.combatTextPagesV1 = true
 end
 
+-- Damage Vision's new types and its one page (2026-12-26): new installs start on the Medal, with the game's frames, the
+-- whole group on the race and medals on the ladder. Who had Cinematic before sees what they saw: the type they have
+-- (the gap bar, if never picked), each type as it looked, and the plain look if Enable Style was off (its look is on
+-- its own page now, not Style's: its own switch off instead; Style left out, that didn't count). Live settings, saved
+-- profiles, reset points, backups, older shared codes. store: such settings; base: what a profile's unsaved ones come
+-- to; live: the new settings are already filled in by the defaults, so written over.
+-- (Plain values, no Visions code read: right with Visions left out too.)
+local DAMAGE_BEFORE = { damageVisionFrame = "none", damageVisionRunners = "pair", damageVisionLadderMedals = false }
+function ns.DamageTypesForImport(store, base, live)
+	if type(store) ~= "table" then return end
+	if store.damageVisionStyle == nil then store.damageVisionStyle = "gap" end
+	for key, value in pairs(DAMAGE_BEFORE) do
+		if live or store[key] == nil then store[key] = value end
+	end
+	local style = store.styleGeneral
+	if style == nil and base then style = base.styleGeneral end
+	if style == nil then style = ns.DEFAULTS.styleGeneral end
+	if style == false and ns.ModuleLoaded("style") then store.damageVisionLook = false end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.damageTypesV1 then return end
+	if not ns.newInstall then
+		local Convert = ns.DamageTypesForImport
+		Convert(db, nil, true)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for name, copy in pairs(type(list) == "table" and list or {}) do
+				local ok, base = pcall(ns.RawProfileBase, name)
+				Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy,
+					ok and type(base) == "table" and base or nil)
+			end
+		end
+		local function Backups(list)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then Convert(backup.settings) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.damageTypesV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

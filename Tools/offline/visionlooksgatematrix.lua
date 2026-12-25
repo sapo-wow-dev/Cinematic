@@ -146,6 +146,16 @@ Matrix.Run({
 			rules[#rules + 1] = { "module=loaded styleGeneral=off look=on visions=on visionsStyle=" .. size[1],
 				"default", "on", "own", size[2], only = "cards" }
 		end
+		-- (Damage Vision's look is on its own page since 2026-12-26: under Enable Visions, not Enable Style, loaded or
+		-- not. Style General's shared font still needs Enable Style.)
+		for _, rule in ipairs({
+			{ "module=loaded styleGeneral=on look=on visions=off visionsStyle=on", "default", "grey", "own", "1.2" },
+			{ "module=loaded styleGeneral=on look=on visions=off visionsStyle=off", "default", "grey", "own", "1" },
+			{ "module=loaded styleGeneral=off look=on visions=on", "saved", "on", "own", "1" },
+		}) do
+			rule.only = "damage"
+			rules[#rules + 1] = rule
+		end
 		-- (Range Hint Style's switch is under no other (Visions/RangeHint.lua):
 		-- its page greys and its look goes by its own switch alone, loaded or not;
 		-- Enable Visions off turns Range Vision itself off.)

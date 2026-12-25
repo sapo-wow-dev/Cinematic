@@ -1,7 +1,7 @@
 -- Style Studio frames: the Visions band (Tools/style-studio/plan.md section 7):
 --   visions  All Visions   Visions Style (Style/VisionsStyle.lua): the look they
 --            share, and which Visions follow it.
---   damage   Damage        Damage Vision Look (Visions/DamageVision.lua): where the
+--   damage   Damage        Damage Vision (Visions/DamagePage.lua): where the
 --            game has its damage meter.
 --   vitals   Vitals        Vitals Style (Atmosphere/LowHealth.lua): its themes stay
 --            above the editor; the old tabs are its parts.
@@ -139,7 +139,7 @@ ns.StyleFrame("visions", {
 local function DamageMeter() return ns.DamageVisionMeter and ns.DamageVisionMeter.HasMeter() end
 local function Own(db) return db.damageVisionSpot ~= "meter" end
 ns.StyleFrame("damage", {
-	label = L["Damage"], band = "Visions", sub = "Combat", subRank = 1, page = "Damage Vision Look", switch = "damageVisionLook",
+	label = L["Damage"], band = "Visions", sub = "Combat", subRank = 1, page = "Damage Vision", switch = "damageVisionLook",
 	-- (Only where the game has its damage meter: C_DamageMeter, retail.)
 	shown = function() return VisionsLoaded() and DamageMeter() and ns.MakeDamageVisionPreview ~= nil end,
 	refresh = function() if ns.RefreshDamageVision then ns.RefreshDamageVision() end end,

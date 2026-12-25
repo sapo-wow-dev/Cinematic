@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-25", page = "Damage Vision", title = "Damage Vision's new page and types",
+		text = "Pick how your race on the damage meter looks from eight types, " ..
+			"five of them new: Duel, Medal, Orb, Podium and Place call. Each is drawn live at the top of the page. Your settings are kept." },
 	{ date = "2026-12-25", page = "Cooldown Manager", title = "Cooldown Manager's new page",
 		text = "Your bars are drawn at the top: click a bar or a spell to pick when it shows and how it looks. " ..
 			"Show, CDM, Settings and Style are now one page. Your settings are kept." },

@@ -161,7 +161,7 @@ local PAGES = {
 	{ id = "page-cast", name = "Style: Cast Bars page", group = "Menu", page = "Interface > Nameplates > Style > Cast Bars", pageName = "Cast Bar Style" },
 	{ id = "page-names", name = "Style: Name Style page", group = "Menu", page = "Interface > Nameplate Names > Style", pageName = "Name Style" },
 	{ id = "page-plates", name = "Style: Nameplate Style page", group = "Menu", page = "Interface > Nameplates > Style > Default", pageName = "Nameplate Style" },
-	{ id = "page-damage", name = "Damage Vision: Style page", group = "Menu", page = "Visions > Damage Vision > Style", pageName = "Damage Vision Look" },
+	{ id = "page-damage", name = "Damage Vision page", group = "Menu", page = "Visions > Damage Vision", pageName = "Damage Vision" },
 }
 -- Look panels, open: the page they're on, and words in the panel's title.
 local LOOKS = {

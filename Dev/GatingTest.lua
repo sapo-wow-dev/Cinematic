@@ -52,7 +52,7 @@ local VISION_PAGES = { "handleHealVision", "questVision", "rollWindow", "duelPla
 -- finding's targetArrowStyle and questTalkStyle are values, not switches:
 -- Quest Talk's is questTalkStyled, the card says; Text on You's joined them.)
 local STYLE_KEYS = { "tintStyle", "weatherStyle", "letterboxStyle", "questItemStyle", "rollStyle", "lowHealthStyle",
-	"emoteStyle", "damageVisionLook", "questTalkStyled", "selfTextStyle" }
+	"emoteStyle", "questTalkStyled", "selfTextStyle" }
 local NAME_TABS = { "Names", "NamesPlayers", "NamesService", "NamesTarget", "NamesExtras" }
 local NIL = "<nil>" -- (the kit's undo mark for a setting that was unset)
 

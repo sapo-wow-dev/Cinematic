@@ -317,6 +317,8 @@ Dev\WindGuide.lua
 Visions\FrameHider.lua
 Visions\CraftVision.lua
 Visions\DamageVision.lua
+Visions\DamageTypes.lua
+Visions\DamagePage.lua
 Visions\DamageReport.lua
 Atmosphere\Focus.lua
 Atmosphere\WeatherFX.lua
@@ -718,3 +720,4 @@ Dev\LayoutGroupsTest.lua
 
 Dev\RadialProbeTest.lua
 Dev\MenuWheelPadTest.lua
+Dev\DamageTypesTest.lua

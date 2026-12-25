@@ -112,7 +112,9 @@ Matrix.Run({
 		-- Style gone with Style. 2026-12-06, the user: "we still need to style
 		-- our visions because we make them". Fix card
 		-- Tools/audits/2026-12-06-vision-looks-without-style.md.)
-		{ "load=style key=damageVisionLook", "on" },
+		-- (Damage Vision's on its own page, under Enable Visions, not Enable Style, since 2026-12-26.)
+		{ "key=damageVisionLook", "on" },
+		{ "load=visions key=damageVisionLook", "off" },
 		{ "load=style key=lowHealthStyle", "on" },
 		{ "load=style key=questTalkStyled", "on" },
 		{ "load=style key=questItemStyle", "on" },

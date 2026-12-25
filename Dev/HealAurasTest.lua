@@ -1433,97 +1433,6 @@ VP.emote = {
 }
 -- ==== END EMOTE ====
 
--- ==== DAMAGE ====
--- Damage Vision (DamageVision.lua's ns.MakeDamageVisionPreview, the dev
--- copy's page): a copy of the display drawn by the real Draw for made-up
--- fights of five (you, Mage, Rogue, Hunter, Priest), set by hand here. Checked
--- against the real rules: your place (#2 of 5, #2, none), the gap bar's full
--- the one ahead, the crown at #1, Count from's session (SessionType), Boss
--- fights only and Stays after a fight (Allowed), the ladder's rows (FillRows:
--- you in the last row with your place when further down).
-VP.damage = {
-	page = "Damage Vision",
-	settings = { damageVisionStyle = "gap", damageVisionPlace = true, damageVisionPlaceOf = true, damageVisionHold = 5,
-		damageVisionDuring = "all", damageVisionFrom = "boss", damageVisionLadderRows = 3,
-		damageVisionLadderNames = false, damageVisionLook = true, damageVisionCrown = true },
-	points = {
-		{ "hold", "Stays after a fight" },
-		{ "place", "Show:" },
-	},
-	Rules = function(r, preview)
-		local copy = preview:Copy()
-		local L = ns.L
-		local behind = { 900, 1000, 500, 400, 100 } -- (you #2, Mage ahead)
-		local ahead = { 1200, 1000, 500, 400, 100 } -- (you #1)
-		local function Fight(totals, fighting, boss, since)
-			preview:Refresh()
-			preview:SetFight(totals, fighting, boss, since)
-		end
-		local function Max(bar) local _, max = bar:GetMinMaxValues() return max end
-		-- Your place, out of how many; the gap bar full at the one ahead (the run's: x3, Count from boss, not a boss).
-		Fight(behind, true, false)
-		r:Verdict(copy.place:GetText() == L["#%d of %d"]:format(2, 5) and copy.place:IsShown(),
-			("damage: #2 of 5, got %q"):format(tostring(copy.place:GetText())))
-		r:Verdict(preview:Counted() == "run" and Max(copy.gap) == 3000, ("damage: Count from boss, not a boss: the run's, gap full at 3000, got %s, %s")
-			:format(preview:Counted(), tostring(Max(copy.gap))))
-		r:Set("damageVisionPlaceOf", false)
-		Fight(behind, true, false)
-		r:Verdict(copy.place:GetText() == "#2", ("damage: Out of how many off: #2, got %q"):format(tostring(copy.place:GetText())))
-		r:Set("damageVisionPlace", false)
-		Fight(behind, true, false)
-		r:Verdict(not copy.place:IsShown(), "damage: Your place off: no place shown")
-		r:Set("damageVisionPlace", true)
-		r:Set("damageVisionPlaceOf", true)
-		-- You lead: #1, the crown, the bar full at yours.
-		Fight(ahead, true, false)
-		r:Verdict(copy.place:GetText() == L["#%d of %d"]:format(1, 5) and copy.crown:IsShown() and Max(copy.gap) == 3600,
-			("damage: leading: %q, crown %s, gap full %s (wanted #1 of 5, shown, 3600)")
-				:format(tostring(copy.place:GetText()), tostring(copy.crown:IsShown()), tostring(Max(copy.gap))))
-		-- Count from: each fight's; a boss's own, during and after it.
-		r:Set("damageVisionFrom", "fight")
-		Fight(ahead, true, false)
-		r:Verdict(preview:Counted() == "fight" and Max(copy.gap) == 1200, ("damage: Each fight: this fight's, got %s, %s")
-			:format(preview:Counted(), tostring(Max(copy.gap))))
-		r:Set("damageVisionFrom", "boss")
-		Fight(ahead, true, true)
-		local during = preview:Counted()
-		Fight(ahead, false, true, 1)
-		r:Verdict(during == "fight" and preview:Counted() == "fight", ("damage: This boss only, a boss: its own during (%s) and after (%s)")
-			:format(during, preview:Counted()))
-		r:Set("damageVisionFrom", "run")
-		Fight(ahead, true, true)
-		r:Verdict(preview:Counted() == "run", "damage: The whole run: the run's in a boss fight too")
-		r:Set("damageVisionFrom", "boss")
-		-- Boss fights only; Stays after a fight.
-		r:Set("damageVisionDuring", "boss")
-		Fight(behind, true, false)
-		local trash = preview:Wanted()
-		Fight(behind, true, true)
-		r:Verdict(not trash and preview:Wanted(), ("damage: Boss fights only: a fight %s, a boss %s (wanted no, yes)")
-			:format(tostring(trash), tostring(preview:Wanted())))
-		r:Set("damageVisionDuring", "all")
-		Fight(behind, false, false, 4)
-		local still = preview:Wanted()
-		Fight(behind, false, false, 6)
-		r:Verdict(still and not preview:Wanted(), ("damage: Stays 5 s: 4 s after %s, 6 s after %s (wanted yes, no)")
-			:format(tostring(still), tostring(preview:Wanted())))
-		-- The ladder: three rows, you 5th in the last with your place (no names).
-		r:Set("damageVisionStyle", "ladder")
-		Fight({ 100, 1000, 900, 800, 700 }, true, false)
-		local rows = copy.ladder.rows
-		r:Verdict(copy.ladder:IsShown() and rows[3]:IsShown() and not rows[4]:IsShown() and rows[3].name:GetText() == "5.",
-			("damage: ladder, Rows 3, you 5th: rows shown %s %s %s, last %q (wanted 5.)"):format(tostring(rows[2]:IsShown()),
-				tostring(rows[3]:IsShown()), tostring(rows[4]:IsShown()), tostring(rows[3].name:GetText())))
-		r:Set("damageVisionStyle", "race")
-		Fight(behind, true, false)
-		r:Verdict(copy.race:IsShown() and not copy.gap:IsShown(), "damage: Race track: the track, not the gap bar")
-		r:Set("damageVisionStyle", "gap")
-		Fight(behind, true, false)
-	end,
-	Lit = function(preview) return preview:Lit() end,
-}
--- ==== END DAMAGE ====
-
 -- ==== DUEL ====
 -- Duel Vision (Effects.lua's ns.MakeDuelVisionPreview): Varian and Jaina's
 -- made-up duel, ShowOverlay's parts by their ticks. Varian polymorphed 4-7 s;
@@ -1625,7 +1534,7 @@ VP.duel = {
 }
 -- ==== END DUEL ====
 
-local VP_ORDER = { "roll", "quest", "range", "emote", "damage", "duel" }
+local VP_ORDER = { "roll", "quest", "range", "emote", "duel" }
 local vpKeys = {}
 do
 	local seen = {}
@@ -1781,7 +1690,6 @@ ns.TestKit.Define({
 		{ key = "quest", title = "Quest Vision's preview", handsOff = true, run = function(r) VpStep(r, "quest") end },
 		{ key = "range", title = "Range Vision's preview", handsOff = true, run = function(r) VpStep(r, "range") end },
 		{ key = "emote", title = "Emote Vision's preview", handsOff = true, run = function(r) VpStep(r, "emote") end },
-		{ key = "damage", title = "Damage Vision's preview", handsOff = true, run = function(r) VpStep(r, "damage") end },
 		{ key = "duel", title = "Duel Vision's preview", handsOff = true, run = function(r) VpStep(r, "duel") end },
 		{ key = "scroll", title = "each page scrolled: the preview held, back after", handsOff = true, run = function(r)
 			for _, id in ipairs(VP_ORDER) do

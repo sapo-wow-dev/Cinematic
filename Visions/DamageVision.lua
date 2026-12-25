@@ -5,11 +5,11 @@
 -- order and which row is you stay plain, and bars and text take secret values
 -- (tested 2026-11-02), so: your place from your row, the gap drawn by a bar
 -- (max = the one ahead, value = the one behind), never worked out here.
--- Styles: a gap bar, a race track (dots on the bar's edge) and a rank ladder.
+-- Types: a gap bar, a race track (dots on the bar's edge) and a rank ladder here, the rest in DamageTypes.lua.
 -- Boss fights: shown only then if you like, and counted from 0 (the meter
 -- keeps a session per fight, so the boss's own is Current). After a boss and
--- at the end of a dungeon, a recap (out of combat: plain again). Its page is
--- at the bottom.
+-- at the end of a dungeon, a recap (out of combat: plain again). Its page:
+-- DamagePage.lua.
 
 local _, ns = ...
 local _, _, C_Timer = ns.TimedFile("Visions/DamageVision.lua")
@@ -18,7 +18,14 @@ local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.damageVision = false              -- at all (its page's switch)
-DEFAULTS.damageVisionStyle = "gap"         -- "gap", "race" or "ladder"
+-- (Medal for new installs since 2026-12-26: Migrations.lua's damageTypesV1 keeps players' own type, and the three
+-- new settings under it as it looked before.)
+DEFAULTS.damageVisionStyle = "medal"       -- "gap", "race", "ladder", or DamageTypes.lua's "duel", "medal", "orb", "podium", "call"
+DEFAULTS.damageVisionFrame = "gold"        -- the game's frame round the gap bar and Duel: "none", "gold", "bronze", "steel", "stone"
+DEFAULTS.damageVisionRunners = "group"     -- the race: "group" (the top five and you) or "pair" (you and your rival)
+DEFAULTS.damageVisionLadderMedals = true   -- the rank ladder: a medal by each row
+DEFAULTS.damageVisionPodiumNames = true    -- the podium: the players' names under it
+DEFAULTS.damageVisionCallHold = 3          -- the place call: seconds it stays
 DEFAULTS.damageVisionCount = "role"        -- "damage", "healing", or "role" (healing for healers)
 DEFAULTS.damageVisionDuring = "all"        -- "all" fights or "boss" fights only
 DEFAULTS.damageVisionFrom = "boss"         -- "run" (the meter's Overall), "boss" (a boss's own, else the run), "fight"
@@ -38,7 +45,7 @@ DEFAULTS.damageVisionY = 545
 DEFAULTS.damageVisionSpot = "meter"        -- "meter" (over the middle of the meter's window; none shown: X and Y) or "own" (X and Y)
 DEFAULTS.damageVisionRecapBoss = true      -- a recap as a boss dies
 DEFAULTS.damageVisionRecapRun = true       -- ...and as a dungeon's done
--- The look (the Style tab's; its switch damageVisionLook, off: these defaults).
+-- The look (the page's More; its switch damageVisionLook, off: these defaults).
 DEFAULTS.damageVisionLook = true
 DEFAULTS.damageVisionTexture = "general"   -- the bars' texture (ns.StyleTexturePath; general: General's)
 DEFAULTS.damageVisionBarHeight = 14        -- the gap bar's height (the race's half, a ladder row's +2)
@@ -316,8 +323,9 @@ ns.DamageVisionMeter.Allowed = Allowed -- (/cine debug meteroff says why it's hi
 -- The display -----------------------------------------------------------------
 
 -- The look (the Style tab's): its own while that tab's on, else the defaults.
+-- (A page tile's own size over it: frame.look, NewDamageDisplay's.)
 local function Look()
-	return ns.StyleLook("damageVisionLook")
+	return frame and frame.look or ns.StyleLook("damageVisionLook")
 end
 
 -- Text in the look's font, size, outline and shadow (the client's own font
@@ -511,7 +519,8 @@ end
 -- count: how many rows to fill (the rest hidden), else all of list's.
 -- classes: yours in your class's color too (brighter than the rest).
 -- noNames: no names on the rows (just your place, when you're below the rows).
-local function FillRows(list, rows, mine, top, count, classes, noNames)
+-- medals: a medal by each row, your place on yours (so not before the name).
+local function FillRows(list, rows, mine, top, count, classes, noNames, medals)
 	local first = rows[1]
 	local behind, ahead = BarColors(Look())
 	count = math.min(count or #list, #list)
@@ -522,11 +531,20 @@ local function FillRows(list, rows, mine, top, count, classes, noNames)
 		local source = i <= count and rows[index]
 		if source and first then
 			row:Show()
+			if medals and not row.medal then
+				row.medal = ns.DamageTypes.NewMedal(row, 20, "GameFontNormalSmall")
+				row.medal:SetPoint("CENTER", row, "LEFT", -22, 0)
+			end
+			if row.medal then
+				row.medal:SetShown(medals and true or false)
+				row.medal.number:SetShown(medals and true or false)
+				if medals then row.medal:Place(index) end
+			end
 			if noNames then
-				row.name:SetText(index ~= i and (index .. ".") or "")
+				row.name:SetText(index ~= i and not medals and (index .. ".") or "")
 			else
 				pcall(row.name.SetText, row.name, source.name)
-				if index ~= i then
+				if index ~= i and not medals then
 					pcall(row.name.SetFormattedText, row.name, "%d. %s", index, source.name)
 				end
 			end
@@ -548,10 +566,11 @@ local function FillRows(list, rows, mine, top, count, classes, noNames)
 	end
 end
 
--- parent: a page preview's own copy (ns.MakeDamageVisionPreview): the same
--- parts on parent, nameless, not on the screen's overlay, no Why; made on
--- frame for the moment, the caller puts the real one back.
-local function Create(parent)
+-- parent: a page's own copy (ns.NewDamageDisplay): the same parts on parent,
+-- nameless, not on the screen's overlay, no Why; made on frame for the
+-- moment, the caller puts the real one back. ladderRows: how many its ladder
+-- can show (nil: all).
+local function Create(parent, ladderRows)
 	frame = CreateFrame("Frame", not parent and "CinematicDamageVision" or nil, parent or UIParent)
 	-- (the defaults are near the edges: kept on smaller screens. Not a page
 	-- preview's copy: clamped, it was pushed off its spot near a screen edge.)
@@ -569,7 +588,10 @@ local function Create(parent)
 
 	frame.place = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	frame.place:SetPoint("BOTTOM", frame, "TOP", 0, 2)
-	frame.crown = frame:CreateTexture(nil, "OVERLAY")
+	-- (On a frame of its own: over the types that have it on them, else level with the bars.)
+	frame.crownOver = CreateFrame("Frame", nil, frame)
+	frame.crownOver:SetAllPoints()
+	frame.crown = frame.crownOver:CreateTexture(nil, "OVERLAY")
 	frame.crown:SetSize(20, 20)
 	frame.crown:SetTexture(CROWN)
 	frame.crown:SetPoint("RIGHT", frame.place, "LEFT", -4, 0)
@@ -614,7 +636,7 @@ local function Create(parent)
 	frame.ladder:SetSize(WIDTH, LADDER_ROWS * 18)
 	frame.ladder:SetPoint("TOP")
 	frame.ladder.rows = {}
-	for i = 1, LADDER_ROWS do
+	for i = 1, ladderRows or LADDER_ROWS do
 		frame.ladder.rows[i] = NewLadderRow(frame.ladder)
 	end
 	frame.ladder.mark = frame.ladder:CreateTexture(nil, "OVERLAY")
@@ -642,19 +664,32 @@ local function RaceRoom(bar)
 	return bar + 4 + 14 - 7 + 2
 end
 
+-- The type drawn: the one picked, or a page tile's own (frame.style).
+local function StyleOf()
+	return frame.style or db.damageVisionStyle
+end
+
 -- Everything dressed as the look says (made again as a setting changes).
 local function Dress()
 	local look = Look()
 	local width = look.damageVisionWidth or WIDTH
 	local bar, row, step = Heights(look)
-	frame:SetWidth(width)
+	local typed = ns.DamageTypes.For(StyleOf())
+	if typed then
+		frame:SetSize(ns.DamageTypes.TYPES[typed].Size(look))
+	else
+		frame:SetWidth(width)
+	end
+	ns.DamageTypes.Dress(frame, look)
 	frame.panel:SetColorTexture(0, 0, 0, look.damageVisionPanel or 0)
-	frame.panel:SetShown((look.damageVisionPanel or 0) > 0)
+	-- (None behind the place call: it's mostly not there.)
+	frame.panel:SetShown((look.damageVisionPanel or 0) > 0 and typed ~= "call")
 	StyleText(frame.place, look)
 	frame.place:SetTextColor(TextColor(look))
 	frame.crown:SetSize(20 * (look.damageVisionTextSize or 1), 20 * (look.damageVisionTextSize or 1))
 	frame.gap:SetSize(width, bar)
 	DressBar(frame.gap, look, bar)
+	ns.DamageTypes.Edge(frame.gap, look, bar)
 	StyleText(frame.gap.total, look)
 	StyleText(frame.gap.rival, look)
 	frame.race:SetSize(width, math.max(3, math.floor(bar / 2)))
@@ -715,9 +750,10 @@ local function Place()
 	frame.over = SpotOn(frame)
 end
 
--- The crown: popping in as you take #1, gone as you lose it (or with Crown unticked).
-local function Crown(rank)
-	if not Look().damageVisionCrown then
+-- The crown: popping in as you take #1, gone as you lose it (or with Crown
+-- unticked, or on a type without one: none).
+local function Crown(rank, none)
+	if none or not Look().damageVisionCrown then
 		frame.crown:Hide()
 	elseif rank == 1 and lastRank ~= 1 then
 		frame.crown:Show()
@@ -729,54 +765,78 @@ local function Crown(rank)
 	lastRank = rank
 end
 
--- Where your place sits: above the bar, or on the race track on your dot's
--- line (your dot slides over it, drawn on top: its frame is above the text).
-local function PlacePlace(look)
-	local key = "top"
-	if db.damageVisionStyle == "race" then
+-- Where your place sits: above the bar (over its game frame), or on the race
+-- track on your dot's line (your dot slides over it, drawn on top: its frame
+-- is above the text). And the crown: beside your place, or on the type
+-- itself (info: a DamageTypes.lua type).
+local function PlacePlace(look, style, info)
+	local up, line = 2, nil
+	if style == "race" and not info then
 		local bare = look.damageVisionDots == "portrait" or look.damageVisionDots == "class"
 		local half = frame.race:GetHeight() / 2
 		local size = (Heights(look)) + 4
 		-- (The dot's bottom over the line's middle, as dot:Pin() puts it.)
-		key = (bare and half + 2 or half + 7) + size / 2
+		line = (bare and half + 2 or half + 7) + size / 2
+	elseif style == "gap" then
+		up = 2 + ns.DamageTypes.Rise(frame.gap)
 	end
-	if frame.place.at == key then return end
-	frame.place.at = key
+	local over = info and info.crownUp
+	if frame.place.up == up and frame.place.line == line and frame.crown.over == over then return end
+	frame.place.up, frame.place.line, frame.crown.over = up, line, over
 	frame.place:ClearAllPoints()
-	if key == "top" then
-		frame.place:SetPoint("BOTTOM", frame, "TOP", 0, 2)
+	if line then
+		frame.place:SetPoint("CENTER", frame.race, "CENTER", 0, line)
 	else
-		frame.place:SetPoint("CENTER", frame.race, "CENTER", 0, key)
+		frame.place:SetPoint("BOTTOM", frame, "TOP", 0, up)
 	end
+	frame.crown:ClearAllPoints()
+	if over then
+		frame.crown:SetPoint("CENTER", frame, "TOP", 0, over)
+	else
+		frame.crown:SetPoint("RIGHT", frame.place, "LEFT", -4, 0)
+	end
+	frame.crownOver:SetFrameLevel(frame:GetFrameLevel() + (over and 20 or 1))
 end
 
 local function Draw(rows, top)
 	local look = Look()
-	local style = db.damageVisionStyle
-	PlacePlace(look)
+	local style = StyleOf()
+	local typed = ns.DamageTypes.For(style) -- (one of DamageTypes.lua's)
+	local info = typed and ns.DamageTypes.TYPES[typed]
+	PlacePlace(look, style, info)
 	frame.gap:SetShown(style == "gap")
-	frame.race:SetShown(style == "race")
+	frame.race:SetShown(style == "race" and not typed)
 	frame.ladder:SetShown(style == "ladder")
 	local rank = rows and Rank(rows)
 	state.rank, state.count = rank, rows and #rows or 0
 	if not rank then
+		ns.DamageTypes.Show(frame, nil)
+		if info and info.noPlace then frame.place:SetShown(typed ~= "call") end
 		frame.place:SetText(rows and L["You're not on the meter yet"] or "")
 		frame.crown:Hide()
 		lastRank = nil
 		return
 	end
-	frame.place:SetShown(db.damageVisionPlace)
+	frame.place:SetShown(db.damageVisionPlace and not (info and info.noPlace))
 	if db.damageVisionPlaceOf then
 		frame.place:SetFormattedText(L["#%d of %d"], rank, #rows)
 	else
 		frame.place:SetFormattedText("#%d", rank)
 	end
-	Crown(rank)
+	local was = lastRank
+	Crown(rank, info and info.noCrown)
+	if typed then
+		frame:SetSize(ns.DamageTypes.Draw(frame, typed, rows, rank, top or rows[1].totalAmount, look, was))
+		return
+	end
+	ns.DamageTypes.Show(frame, nil)
 	local barHeight, _, step = Heights(look)
 	if style == "ladder" then
 		-- (At most Rows: #1 down, and you in the last one if you're further down.)
-		local count = math.max(1, math.min(tonumber(db.damageVisionLadderRows) or 3, LADDER_ROWS))
-		FillRows(frame.ladder.rows, rows, rank, top, count, nil, not db.damageVisionLadderNames)
+		local count = math.max(1, math.min(tonumber(db.damageVisionLadderRows) or 3, #frame.ladder.rows))
+		FillRows(frame.ladder.rows, rows, rank, top, count, nil, not db.damageVisionLadderNames, db.damageVisionLadderMedals)
+		-- (The medals where the marker slides: one or the other.)
+		frame.ladder.mark:SetShown(not db.damageVisionLadderMedals)
 		frame.ladder.target = math.min(rank, count)
 		frame:SetHeight(math.min(#rows, count) * step)
 		return
@@ -837,12 +897,61 @@ local function Draw(rows, top)
 	end
 end
 
--- The test's made-up fight: you and four others, plain numbers. (made: whose,
--- the test's if nil; the page preview's its own. Its sorted list kept in it,
--- made once: no table or closure a read.)
+-- What DamageTypes.lua draws with, and the page's (DamagePage.lua).
+ns.DamageVisionParts = { Look = Look, StyleText = StyleText, TextColor = TextColor, BarColors = BarColors,
+	ClassColor = ClassColor, Rival = Rival, SetBar = SetBar, NewBar = NewBar, DressBar = DressBar, NewDot = NewDot,
+	BAR_TEXTURE = BAR_TEXTURE, DISC = DISC, LADDER_ROWS = LADDER_ROWS, ROW_KEY = ROW_KEY, Width = WIDTH }
+
+-- The ladder's marker, sliding to your row.
+local function SlideMark(ladder, elapsed)
+	if not (ladder:IsShown() and ladder.target) then return end
+	local goal = -(ladder.target - 1) * (ladder.step or 18)
+	ladder.markY = ladder.markY + (goal - ladder.markY) * math.min(1, elapsed * 10)
+	ladder.mark:ClearAllPoints()
+	ladder.mark:SetPoint("TOPRIGHT", ladder, "TOPLEFT", -3, ladder.markY)
+end
+
+-- A copy of the display for a page (DamagePage.lua's picture and its tiles, Studio's stage), drawn by the same code.
+-- how: { style (always this type; nil: the one picked), look (settings of its own over the look), ladderRows, still (a
+-- place call held up, no pops) }. copy:Redress() as a setting changes, copy:Redraw(rows) for new totals, copy:Slide(dt)
+-- for the ladder's marker. Its place, crown and debug state its own: the real ones put back after each call.
+function ns.NewDamageDisplay(parent, how)
+	db = db or ns.GetDB()
+	local real = frame
+	local ok, err = pcall(Create, parent, how.ladderRows)
+	local copy = frame
+	frame = real
+	if not ok then
+		geterrorhandler()(err)
+		return nil
+	end
+	copy.state, copy.style, copy.still = {}, how.style, how.still
+	copy.look = how.look and setmetatable(how.look, { __index = function(_, key)
+		return ns.StyleLook("damageVisionLook")[key]
+	end })
+	local function On(fn, rows)
+		local realRank, realState = lastRank, state
+		real, frame, lastRank, state = frame, copy, copy.lastRank, copy.state
+		local fine, message = pcall(fn, rows)
+		copy.lastRank = lastRank
+		frame, lastRank, state = real, realRank, realState
+		if not fine then geterrorhandler()(message) end
+		return fine, message
+	end
+	function copy:Redress() db = db or ns.GetDB() return On(Dress) end
+	function copy:Redraw(rows) return On(Draw, rows) end
+	function copy:Slide(elapsed) SlideMark(self.ladder, elapsed) end
+	copy:Redress()
+	copy:SetAlpha(1)
+	copy:Show()
+	return copy
+end
+
+-- The test's made-up fight: you and four others, plain numbers. (Its sorted list
+-- kept in it, made once: no table or closure a read.)
 local function ByTotal(a, b) return a.totalAmount > b.totalAmount end
-local function TestRows(made)
-	made = made or test
+local function TestRows()
+	local made = test
 	for i, row in ipairs(made.rows) do
 		local rate = row.rate * (0.8 + math.random() * 0.4)
 		if i == 1 and made.burst then rate = rate * 1.8 end
@@ -908,14 +1017,7 @@ local function Update(_, elapsed)
 		nextRead = now + READ_EVERY
 		Read()
 	end
-	-- (The ladder's marker slides to your row.)
-	local ladder = frame.ladder
-	if ladder:IsShown() and ladder.target then
-		local goal = -(ladder.target - 1) * (ladder.step or 18)
-		ladder.markY = ladder.markY + (goal - ladder.markY) * math.min(1, elapsed * 10)
-		ladder.mark:ClearAllPoints()
-		ladder.mark:SetPoint("TOPRIGHT", ladder, "TOPLEFT", -3, ladder.markY)
-	end
+	SlideMark(frame.ladder, elapsed)
 end
 
 local function Wake()
@@ -1175,7 +1277,13 @@ function ns.MoveDamageVision(which, inEditMode)
 		mover.close = close
 		function mover.Snap()
 			local size = db.damageVisionSize
-			mover:SetSize((Look().damageVisionWidth or WIDTH) * size, info.height * size)
+			local width, height = Look().damageVisionWidth or WIDTH, info.height
+			local typed = ns.DamageTypes.For(db.damageVisionStyle)
+			if typed then
+				local wide, tall = ns.DamageTypes.TYPES[typed].Size(Look())
+				width, height = wide, math.max(tall, height)
+			end
+			mover:SetSize(width * size, height * size)
 			SpotPoint(mover, db[info.x], db[info.y], 1, info.point)
 		end
 		-- (Moved: the page's X and Y boxes show it, if the settings are open.)
@@ -1237,6 +1345,9 @@ end, function()
 	end
 end)
 
+function ns.HideDamageMovers()
+	for _, mover in pairs(movers) do mover:Hide() end
+end
 function ns.SnapDamageMovers()
 	for _, mover in pairs(movers) do
 		if mover:IsShown() then mover.Snap() end
@@ -1351,23 +1462,6 @@ events:SetScript("OnEvent", function(_, event, ...)
 	if test or ns.Setting("damageVision") or (frame and frame:IsShown()) then Wake() end
 end)
 
--- The Damage Vision pages (in the Visions hub, the dev copy's), three folder
--- tabs under one icon. Vision: its switch, when it shows (its Show in row),
--- what it counts and the recaps. Settings: its type (picture tiles), what
--- shows over it, and the settings of the type picked (only that type's).
--- Look: its colors, bars, words and where it sits. Options.lua calls them
--- with the page helpers it shares.
-
-local function DamageTabs(content, title, picked)
-	local panel = ns.PageTabs(content, {
-		{ L["Vision"], "Damage Vision", L["Turning it on, when it shows, what it counts, its tests and the " ..
-			"picked type's settings."] },
-		{ L["Look"], "Damage Vision Look", L["Its type, colors, bars and words, and where it sits."] },
-	}, picked)
-	title:ClearAllPoints()
-	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-end
-
 -- Rows for a page's stack, each a name in a column 150 wide and its control
 -- after it, so every control on the page starts at the same place. enabled:
 -- a test(db) greying a control (nil: never greyed). Each gives what it made
@@ -1456,638 +1550,4 @@ local function Builder(kit, content, stack, Changed)
 	return b
 end
 ns.VisionRows = Builder -- (the other Visions' pages, laid out the same: EmoteVision.lua)
-
--- The Vision page's preview (HealVisionFrames.lua's ns.MakeVisionPreview; the
--- user, 2026-12-11: a live "what it does" preview on each Vision's main tab):
--- a copy of the display of its own, made by Create(parent), dressed by Dress
--- and drawn by Draw on it (frame, lastRank and state its own for the call, the
--- real ones put back), for made-up fights of five (the page's test's: you and
--- four, TestRows on its own rows, read once a second as Read does; you burst
--- now and then). Every second fight a boss's. As Allowed and Update have it:
--- Boss fights only, Stays after a fight then fading out (FADE_TIME), and Count
--- from's session (this fight's or the boss's, else the whole run's: SessionType).
--- Left out: the meter, CineMode, Show in and Only while it's faded out (it
--- shows what it does once it may). Cost: a tick (10 a second while the page
--- shows) fades it and slides the ladder's marker; a read (once a second in a
--- fight, or a setting changed) draws it. Nothing made per tick.
-function ns.MakeDamageVisionPreview(parent)
-	if not ns.MakeVisionPreview then return nil end
-	local AREA_W, AREA_H, PLACE_ROOM = 300, 180, 26
-	local FIGHT, REST = 14, 1.5 -- (seconds a fight lasts, and between one's fading out and the next)
-	local KEYS = { "damageVisionStyle", "damageVisionPlace", "damageVisionPlaceOf", "damageVisionLadderRows",
-		"damageVisionLadderNames", "damageVisionHold", "damageVisionDuring", "damageVisionFrom", "damageVisionCount" }
-	local NAMES = { gap = "Gap bar", race = "Race track", ladder = "Rank ladder" }
-	local p, holder, copy, edges
-	local you = UnitName("player") or "You"
-	local _, class = UnitClass("player")
-	local function Made()
-		return { rows = {
-			{ name = you, isLocalPlayer = true, classFilename = class, totalAmount = 0, rate = 1 },
-			{ name = "Mage", isLocalPlayer = false, classFilename = "MAGE", totalAmount = 0, rate = 1.06 },
-			{ name = "Rogue", isLocalPlayer = false, classFilename = "ROGUE", totalAmount = 0, rate = 0.97 },
-			{ name = "Hunter", isLocalPlayer = false, classFilename = "HUNTER", totalAmount = 0, rate = 0.88 },
-			{ name = "Priest", isLocalPlayer = false, classFilename = "PRIEST", totalAmount = 0, rate = 0.5 },
-		} }
-	end
-	-- cur: this fight's (the meter's Current), run: the whole run's (Overall).
-	local cur, run = Made(), Made()
-	local sim = { t = 0, n = 1, fight = true, boss = false, ended = 0, shown = 0, nextRead = 0, dirty = true }
-	local seen = {} -- (the settings last drawn by)
-	local words = {} -- (status words, kept: one per fight kind and second)
-
-	-- Whether it shows now (Allowed's, for the made-up fight).
-	local function Wanted()
-		if not sim.fight and sim.t - sim.ended > (db.damageVisionHold or 5) then return false end
-		if db.damageVisionDuring == "boss" and not sim.boss then return false end
-		return true
-	end
-	-- The session counted (SessionType's): this fight's, else the run's. (The
-	-- boss's own stays counted after it, till the next pull, as state.boss.)
-	local function Counted()
-		local from = db.damageVisionFrom
-		if from == "fight" or (from == "boss" and sim.boss) then return cur end
-		return run
-	end
-	local function OnCopy(fn, a, b)
-		local realFrame, realRank, realState = frame, lastRank, state
-		frame, lastRank, state = copy, copy.lastRank, copy.state
-		local ok, err = pcall(fn, a, b)
-		copy.lastRank = lastRank
-		frame, lastRank, state = realFrame, realRank, realState
-		if not ok then geterrorhandler()(err) end
-	end
-	-- Drawn from its rows as they are (sorted, no fight going on), fitted to its room.
-	local function Redraw()
-		local made = Counted()
-		local sorted = made.sorted or {}
-		made.sorted = sorted
-		for i, row in ipairs(made.rows) do sorted[i] = row end
-		table.sort(sorted, ByTotal)
-		OnCopy(Draw, sorted)
-		local w, h = copy:GetSize()
-		local scale = math.min(1, (AREA_W - 20) / math.max(w, 1), (AREA_H - PLACE_ROOM - 8) / math.max(h, 1))
-		if scale ~= copy.fitScale then
-			copy.fitScale = scale
-			copy:SetScale(scale)
-			copy:ClearAllPoints()
-			copy:SetPoint("TOP", holder, "TOP", 0, -PLACE_ROOM / scale)
-		end
-		sim.dirty = false
-	end
-	local function NewFight()
-		sim.n = sim.n + 1
-		sim.t, sim.fight, sim.nextRead = 0, true, 0
-		sim.boss = sim.n % 2 == 0
-		copy.lastRank = nil -- (a pull: the crown pops again, PLAYER_REGEN_DISABLED's)
-		for _, row in ipairs(cur.rows) do row.totalAmount = 0 end
-		sim.dirty = true
-	end
-
-	local function Step(_, dt)
-		if not db then return end
-		sim.t = sim.t + dt
-		if sim.fight then
-			if sim.t >= sim.nextRead then
-				sim.nextRead = sim.t + READ_EVERY
-				local burst = (sim.t % 12) > 8 -- (you pop cooldowns now and then, as the test's)
-				cur.burst, run.burst = burst, burst
-				TestRows(cur)
-				TestRows(run)
-				sim.dirty = true
-			end
-			if sim.t >= FIGHT then sim.fight, sim.ended = false, sim.t end
-		elseif sim.shown == 0 and sim.t - sim.ended > (db.damageVisionHold or 5) + FADE_TIME + REST then
-			NewFight()
-		end
-		-- (Fading in and out as Update does.)
-		local target = Wanted() and 1 or 0
-		if sim.shown ~= target then
-			sim.shown = target > sim.shown and math.min(1, sim.shown + dt / FADE_TIME) or math.max(0, sim.shown - dt / FADE_TIME)
-		end
-		-- (The ladder's marker slides to your row.)
-		local ladder = copy.ladder
-		if ladder:IsShown() and ladder.target then
-			local goal = -(ladder.target - 1) * (ladder.step or 18)
-			ladder.markY = ladder.markY + (goal - ladder.markY) * math.min(1, dt * 10)
-			ladder.mark:ClearAllPoints()
-			ladder.mark:SetPoint("TOPRIGHT", ladder, "TOPLEFT", -3, ladder.markY)
-		end
-	end
-
-	local function Paint(self)
-		if not db then return end
-		if sim.dirty then Redraw() end
-		copy:SetAlpha(sim.shown * (Look().damageVisionOpacity or 1))
-		copy:SetShown(sim.shown > 0)
-		ns.VisionPreviewLight(edges, self.hover ~= nil)
-		local sec = math.floor(sim.fight and sim.t or (sim.t - sim.ended))
-		local key = (sim.boss and 1000 or 0) + (sim.fight and 0 or 500) + math.min(sec, 499)
-		local said = words[key]
-		if not said then
-			local kind = sim.boss and L["Boss fight"] or L["A fight"]
-			said = sim.fight and L["%s: %d s in"]:format(kind, sec) or L["%s over: %d s ago"]:format(kind, sec)
-			words[key] = said
-		end
-		self:SetStatus(said)
-	end
-
-	-- (Twice a second: a setting of this page changed, drawn again.)
-	local function OnRead(self)
-		for _, key in ipairs(KEYS) do
-			if seen[key] ~= self.set[key] then
-				seen[key] = self.set[key]
-				sim.dirty = true
-			end
-		end
-	end
-
-	local function Explain(self, hover)
-		if not db then return "" end
-		if hover == "hold" then
-			return L["It stays %d s after a fight, then fades out. Watch it after each made-up fight."]
-				:format(self:Num("damageVisionHold", 5))
-		elseif hover == "during" then
-			if db.damageVisionDuring == "boss" then
-				return L["Boss fights only: here it shows in the boss fights (every second one), not the others."]
-			end
-			return L["Every fight: here it shows in each one."]
-		elseif hover == "count" then
-			return L["Damage, or healing (By role: healing for healers). The made-up fight here is the same either way."]
-		elseif hover == "from" then
-			local from = db.damageVisionFrom
-			if from == "fight" then return L["Each fight: everyone starts back at 0 as a fight starts."] end
-			if from == "boss" then return L["This boss only: from 0 in a boss fight (and just after it), the whole run otherwise."] end
-			return L["The whole run: everyone's totals keep adding up over every fight."]
-		elseif hover == "place" then
-			if not db.damageVisionPlace then return L["Your place is off: nothing over it."] end
-			return db.damageVisionPlaceOf and L["Your place over it, out of how many: #2 of 5. The crown pops in as you take #1."]
-				or L["Your place over it: #2. The crown pops in as you take #1."]
-		elseif hover == "gap" then
-			return L["On the gap bar: the name of the one you race and your total (each when ticked; the Look tab off: neither)."]
-		elseif hover == "dots" then
-			return L["The race track's dots: you above the track, the one you race below it."]
-		elseif hover == "rows" then
-			return L["The ladder shows at most %d rows, #1 down; further down, you're in the last one with your place."]
-				:format(self:Num("damageVisionLadderRows", 3))
-		elseif hover == "names" then
-			return db.damageVisionLadderNames and L["Each row shows its player's name."]
-				or L["No names on the rows: just your place, when you're below them."]
-		end
-		return L["Your race with the player just ahead of you (with #1: your lead over #2), as a %s. A made-up fight of five, every second one a boss. Point at a setting to see what it does."]
-			:format(L[NAMES[db.damageVisionStyle] or NAMES.gap])
-	end
-
-	p = ns.MakeVisionPreview(parent, function(key) return db and db[key] end, {
-		width = 560, height = 210, textLeft = AREA_W + 30, keys = KEYS, Step = Step, Paint = Paint,
-		Explain = Explain, OnRead = OnRead,
-		buttons = { { L["New fight"], L["Starts the next made-up fight."], function()
-			sim.shown = 0
-			NewFight()
-		end } },
-	})
-	holder = CreateFrame("Frame", nil, p.stage)
-	holder:SetSize(AREA_W, AREA_H)
-	holder:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -10)
-	edges = ns.VisionPreviewOutline(holder)
-	local real = frame
-	local ok, err = pcall(Create, holder)
-	copy = frame
-	frame = real
-	if not ok then
-		geterrorhandler()(err)
-		return nil
-	end
-	copy.state = {}
-	copy.fitScale = 1
-	copy:SetPoint("TOP", holder, "TOP", 0, -PLACE_ROOM)
-	-- (Dressed as it shows: the Look tab's changes in.)
-	local function Dressed()
-		if not db then db = ns.GetDB() end
-		if not db then return end
-		OnCopy(Dress)
-		copy.place.at = nil
-		sim.dirty = true
-	end
-	Dressed()
-	p:HookScript("OnShow", Dressed)
-
-	-- (The test's: Dev/HealAurasTest.lua's DAMAGE section.)
-	function p:Copy() return copy end
-	function p:Lit() return edges.on == true end
-	function p:Fight() return sim, cur, run end
-	-- Totals by hand (you, Mage, Rogue, Hunter, Priest), both sessions; fight
-	-- on or over (since: seconds over), boss or not; drawn at once.
-	function p:SetFight(totals, fighting, boss, since)
-		for i, row in ipairs(cur.rows) do row.totalAmount = totals[i] or 0 end
-		for i, row in ipairs(run.rows) do row.totalAmount = (totals[i] or 0) * 3 end
-		sim.fight, sim.boss = fighting and true or false, boss and true or false
-		sim.t = fighting and 1 or (since or 0)
-		sim.ended = 0
-		sim.shown = Wanted() and 1 or 0
-		Redraw()
-		self:Refresh()
-	end
-	function p:Wanted() return Wanted() end
-	function p:Counted() return Counted() == cur and "fight" or "run" end
-	return p
-end
-
-local TypeSettings -- (below: the tests and the picked type's settings)
-function ns.CreateDamageVisionPanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Damage Vision"])
-	DamageTabs(content, title, 1)
-	local intro = kit.PageIntro(content, title,
-		L["Shows your damage race with the player just ahead of you, from the game's damage meter."])
-	local function Changed()
-		ns.RefreshDamageVision()
-	end
-	local switch = kit.PageSwitch(content, "damageVision", L["Enable Page"],
-		L["Turns Damage Vision on or off."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	-- The game's Damage Meter it reads, ticked in the framed Your game options (turn it off
-	-- again here; off, the page's card has Turn on): Options.lua's ns.GameOptionFrame.
-	local gameBox = ns.GameOptionFrame(content, "Damage Vision", 360)
-	if gameBox then stack:Add(gameBox, "label") end
-	-- The preview (ns.MakeDamageVisionPreview, above): under the switch, the
-	-- rows under it.
-	local preview = ns.MakeDamageVisionPreview(content)
-	if preview then
-		stack:Add(preview, "label")
-		ns.AttachVisionPreview(preview, L["Damage Vision"])
-	end
-	local function Watch(row, id)
-		if preview and row then preview:Watch(row, id) end
-	end
-	local b = Builder(kit, content, stack, Changed)
-	local rows = ns.StyleRows(kit, content, stack, Changed, "damageVision")
-	local function Any() return true end
-
-	-- Where: its Show in row (the default one, as Vitals Vision's), Instances
-	-- ticked to start with.
-	local header = stack:Header(content, L["Show in"])
-	local lastRow = ns.ShowTable(content, header, {
-		opts = { anyFight = true }, underHeader = true,
-		{ key = ROW_KEY, label = L["Damage Vision"], alwaysKey = "damageVisionAlways",
-			alwaysOn = function() return ns.GetDB().damageVisionAlways end,
-			setAlways = function(value) ns.GetDB().damageVisionAlways = value Changed() end,
-			alwaysTip = L["Shows in every fight, wherever you are, so the other columns don't matter."],
-			apply = Changed },
-	}, L["Damage Vision"])
-	stack:Continue(lastRow, "label")
-
-	stack:Header(content, L["When"])
-	Watch(rows.Dropdown(L["Show during:"], "damageVisionDuring", {
-		{ value = "all", text = L["Every fight"] },
-		{ value = "boss", text = L["Boss fights only"] },
-	}, nil, Any), "during")
-	Watch(b.Number(L["Stays after a fight:"], "damageVisionHold", 0, 30, 1, 1, L["sec"],
-		L["How long it stays up once a fight is over."])[1], "hold")
-	b.Toggles(L["Damage meter:"], {
-		{ "damageVisionMeterHidden", L["Only while it's faded out"],
-			L["Shows it only while the game's damage meter is faded out."] },
-	})
-
-	stack:Header(content, L["What it counts"])
-	Watch(rows.Dropdown(L["Count:"], "damageVisionCount", {
-		{ value = "role", text = L["By role (healing for healers)"] },
-		{ value = "damage", text = L["Damage"] },
-		{ value = "healing", text = L["Healing"] },
-	}, nil, Any), "count")
-	Watch(rows.Dropdown(L["Count from:"], "damageVisionFrom", {
-		{ value = "boss", text = L["This boss only"] },
-		{ value = "run", text = L["The whole run"] },
-		{ value = "fight", text = L["Each fight"] },
-	}, L["Picks when everyone's damage starts back at 0."], Any), "from")
-
-	stack:Header(content, L["Recaps"])
-	b.Toggles(L["Recap after:"], {
-		{ "damageVisionRecapBoss", L["A boss"], L["Shows how you did on that boss as it dies."] },
-		{ "damageVisionRecapRun", L["A dungeon"], L["Shows how you did on the whole run once it's done."] },
-	})
-
-	TypeSettings(kit, content, stack, b, preview)
-	if preview then
-		-- The page's gate: with its off card up (the page off, or the game's
-		-- Damage Meter off: Options.lua's PaintOffCard fades the page out), the
-		-- preview hides too; held at the page's top it sat over the card (run
-		-- qb077). Read as PaintOffCard reads it, each time it paints.
-		local function Gated()
-			if ns.PageOffCardWanted and ns.PageOffCardWanted("Damage Vision") then return "the page is off" end
-			local game = ns.GAME_OPTION_PAGES and ns.GAME_OPTION_PAGES["Damage Vision"]
-			if game and GetCVar(game.cvar) == "0" then return "the game's Damage Meter is off" end
-		end
-		-- (Followed as the page switches paint: ns.RegisterVisionPreview, for
-		-- every Vision's preview since the checkup of 2026-12-11.)
-		-- (/cine debug vispreview: Dev/HealAurasTest.lua's DAMAGE section.)
-		ns.RegisterVisionPreview("damage", { preview = preview, page = "Damage Vision", Gated = Gated })
-	end
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	end
-	ns.LazyPageBody(canvas, "Damage Vision", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Damage Vision")
-end
-
--- The types, as the Look tab's tiles show them: a little picture of
--- each (Draw: its textures on the tile's picture area, 100 x 40).
-local TYPES = {
-	{ value = "gap", name = "Gap bar", tip = "One bar: full is the player ahead, filled is the one behind.",
-		Draw = function(area)
-			local track = area:CreateTexture(nil, "ARTWORK")
-			track:SetColorTexture(0, 0, 0, 0.6)
-			track:SetSize(100, 12)
-			track:SetPoint("CENTER")
-			local fill = area:CreateTexture(nil, "OVERLAY")
-			fill:SetColorTexture(CHASE[1], CHASE[2], CHASE[3], 1)
-			fill:SetSize(64, 12)
-			fill:SetPoint("LEFT", track, "LEFT")
-		end },
-	{ value = "race", name = "Race track", tip = "A track with you above it and your rival below; the gap between "
-		.. "you in color.",
-		Draw = function(area)
-			local line = area:CreateTexture(nil, "ARTWORK")
-			line:SetColorTexture(0.55, 0.55, 0.55, 0.8)
-			line:SetSize(100, 4)
-			line:SetPoint("CENTER")
-			local gap = area:CreateTexture(nil, "OVERLAY")
-			gap:SetColorTexture(LEAD[1], LEAD[2], LEAD[3], 1)
-			gap:SetSize(26, 4)
-			gap:SetPoint("RIGHT", line, "RIGHT")
-			for _, each in ipairs({ { 50, 10, LEAD }, { 24, -10, { 0.41, 0.8, 0.94 } } }) do
-				local dot = area:CreateTexture(nil, "OVERLAY", nil, 1)
-				dot:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
-				dot:SetSize(12, 12)
-				dot:SetVertexColor(each[3][1], each[3][2], each[3][3])
-				dot:SetPoint("CENTER", line, "CENTER", each[1], each[2])
-			end
-		end },
-	{ value = "ladder", name = "Rank ladder", tip = "The top players as rows, your row lit.",
-		Draw = function(area)
-			local widths, colors = { 100, 80, 66, 48 }, { LEAD, { 0.41, 0.8, 0.94 }, { 1, 0.96, 0.41 }, { 0.67, 0.83, 0.45 } }
-			for i, width in ipairs(widths) do
-				local bar = area:CreateTexture(nil, "ARTWORK")
-				local color = colors[i]
-				bar:SetColorTexture(color[1], color[2], color[3], i == 1 and 1 or 0.55)
-				bar:SetSize(width, 7)
-				bar:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -2 - (i - 1) * 10)
-			end
-		end },
-}
-
-
--- The type as picture tiles (a click picks it), under a Type header: the
--- Look tab's first row. (Not page controls: the Look switch leaves them be.)
-local function TypeTiles(kit, content, stack, Changed)
-	stack:Header(content, L["Type"])
-	local tileRow = CreateFrame("Frame", nil, content)
-	tileRow:SetSize(560, 84)
-	stack:Add(tileRow, "label", 2)
-	local last
-	for _, info in ipairs(TYPES) do
-		local tile = CreateFrame("Button", nil, tileRow)
-		tile:SetSize(124, 80)
-		if last then tile:SetPoint("LEFT", last, "RIGHT", 10, 0) else tile:SetPoint("LEFT") end
-		local back = tile:CreateTexture(nil, "BACKGROUND")
-		back:SetAllPoints()
-		back:SetColorTexture(0, 0, 0, 0.45)
-		local lit = tile:CreateTexture(nil, "BORDER")
-		lit:SetAllPoints()
-		lit:SetColorTexture(1, 0.82, 0, 0.08)
-		local area = CreateFrame("Frame", nil, tile)
-		area:SetSize(100, 40)
-		area:SetPoint("TOP", 0, -10)
-		info.Draw(area)
-		local name = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		name:SetPoint("BOTTOM", 0, 8)
-		name:SetText(L[info.name])
-		local edges = ns.MakeStyleEdges(tile)
-		kit.Tooltip(tile, L[info.tip])
-		tile:SetScript("OnClick", function()
-			ns.GetDB().damageVisionStyle = info.value
-			Changed()
-			kit.Refresh()
-		end)
-		tile.Refresh = function()
-			local picked = ns.GetDB().damageVisionStyle == info.value
-			ns.DressStyleEdges(edges, picked and 2 or 1, picked and 1 or 0.4, picked and 0.82 or 0.4,
-				picked and 0 or 0.4, 1)
-			lit:SetShown(picked)
-			name:SetTextColor(picked and 1 or 0.8, picked and 0.82 or 0.8, picked and 0 or 0.8)
-		end
-		tile.pageSwitch = false
-		kit.AddControl(tile)
-		last = tile
-	end
-end
-
--- The tests, under the Look tab's type tiles: each Stop while it runs (a click
--- stops it), its own name again as it ends. (Not page controls: they work
--- with the page off.)
-local function TestButtons(stack, content, b)
-	stack:Header(content, L["Test"])
-	local tests = b.Row("")
-	local function RunButton(width, text, tip, Running, Start, Stop)
-		local button = b.Button(tests, text, width, tip, function()
-			if Running() then Stop() else Start() end
-		end)
-		local shown
-		ns.SetOnUpdate(button, function(self)
-			local running = Running()
-			if running ~= shown then
-				shown = running
-				self:SetText(running and L["Stop"] or text)
-			end
-		end)
-		return button
-	end
-	local testButton = RunButton(100, L["Test"],
-		L["Plays a made-up 25-second fight; close the settings to see it."], ns.DamageVisionTesting, ns.TestDamageVision, ns.StopDamageVisionTest)
-	testButton:SetPoint("LEFT")
-	local recapButton = RunButton(110, L["Test recap"],
-		L["Shows the recap card with the meter's whole run if you have one, or a made-up one if not (Stop hides it)."],
-		ns.DamageRecapShowing, ns.TestDamageRecap, ns.StopDamageRecap)
-	recapButton:SetPoint("LEFT", testButton, "RIGHT", 8, 0)
-	local reportButton = b.Button(tests, L["Full report"], 110,
-		L["Shows your full damage report for the run."], function() ns.ToggleDamageReport("test") end)
-	reportButton:SetPoint("LEFT", recapButton, "RIGHT", 8, 0)
-end
-
--- The Vision tab's last rows: what shows over it, then the picked
--- type's own settings (the type itself: the Look tab's tiles; the others'
--- hidden: each type's start at the same place, last on the page, so
--- nothing's left with a gap).
--- (preview: the page's, its rows watched.)
-TypeSettings = function(kit, content, stack, b, preview)
-	local sections = {} -- the type's value -> what its settings made
-	local function Watch(made, id)
-		if preview and made then preview:Watch(made[1], id) end
-		return made
-	end
-
-	local function ShowType()
-		local picked = ns.GetDB().damageVisionStyle
-		for value, made in pairs(sections) do
-			for _, each in ipairs(made) do each:SetShown(value == picked) end
-		end
-	end
-
-	stack:Header(content, L["Over it"])
-	Watch(b.Toggles(L["Show:"], {
-		{ "damageVisionPlace", L["Your place"], L["Shows your place over it (#2)."] },
-		{ "damageVisionPlaceOf", L["Out of how many"], L["Ticked, \"#2 of 5\". Unticked, just \"#2\"."],
-			function(d) return d.damageVisionPlace end },
-		{ "damageVisionCrown", L["Crown"], L["A crown pops in as you take #1."] },
-	}), "place")
-
-	-- Each type's own settings, from the same place.
-	local from, fromKind = stack.last, stack.kind
-	local function Section(value, name, build)
-		stack:Continue(from, fromKind)
-		local made = { stack:Header(content, name) }
-		for _, list in ipairs({ build() }) do
-			for _, each in ipairs(list) do made[#made + 1] = each end
-		end
-		sections[value] = made
-	end
-	Section("gap", L["Gap bar"], function()
-		return Watch(b.Toggles(L["On the bar:"], {
-			{ "damageVisionRivalName", L["Their name"], L["Shows the name of the one you race, in their class's color."] },
-			{ "damageVisionTotal", L["Your total"], L["Shows your damage (or healing) so far."] },
-		}), "gap")
-	end)
-	Section("race", L["Race track"], function()
-		return (Watch(b.Choices(L["Dots:"], "damageVisionDots", {
-			{ "circle", L["Circles"], L["Plain discs on arrows: you in your color, them in their class's."] },
-			{ "portrait", L["Your portrait"], L["Your face on your dot, their class icon on theirs."] },
-			{ "class", L["Class icons"], L["Each dot its player's class icon."] },
-		}), "dots"))
-	end)
-	Section("ladder", L["Rank ladder"], function()
-		return Watch(b.Number(L["Rows:"], "damageVisionLadderRows", 2, LADDER_ROWS, 1, 1, nil,
-			L["The most rows to show."]), "rows"),
-			Watch(b.Toggles(L["On the rows:"], {
-				{ "damageVisionLadderNames", L["Names"], L["Shows each player's name on their row."] },
-			}), "names")
-	end)
-	local holder = CreateFrame("Frame", nil, content)
-	holder:Hide()
-	holder.pageSwitch = false
-	holder.Refresh = ShowType
-	kit.AddControl(holder)
-end
-
--- Look: a switch of its own (off: the plain look), then the bar,
--- what's behind it, its words, and where it sits.
-function ns.CreateDamageVisionLookPanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Damage Vision"])
-	DamageTabs(content, title, 2)
-	local intro = kit.PageIntro(content, title,
-		L["Pick its type, look and position."])
-	local function Changed()
-		ns.RefreshDamageVision()
-	end
-	local switch = kit.PageSwitch(content, "damageVisionLook", L["Enable Page"],
-		L["Turns this page's look on, or uses the plain look when off."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local rows = ns.StyleRows(kit, content, stack, Changed, "damageVisionLook")
-	local b = Builder(kit, content, stack, Changed)
-	local On = rows.On
-
-	TypeTiles(kit, content, stack, Changed)
-	TestButtons(stack, content, b)
-	stack:Header(content, L["Look"])
-
-	stack:Header(content, L["Bar"])
-	rows.Texture(L["Texture:"], "damageVisionTexture", L["The bars' fill."], nil, { 0.94, 0.62, 0.15 }, L["Cinematic's"])
-	local _, colorsLast = b.Choices(L["Colors:"], "damageVisionColors", {
-		{ "status", L["Behind and ahead"], L["Amber while you're behind, teal once you lead, or two colors of your own."] },
-		{ "class", L["Your class"], L["Your class's color, whether you lead or chase."] },
-		{ "custom", L["Your own"], L["The two colors after it."] },
-	}, On)
-	local chase = rows.Swatch(colorsLast, "damageVisionColors",
-		{ "damageVisionChaseR", "damageVisionChaseG", "damageVisionChaseB" },
-		L["The bar's color while you're behind."])
-	rows.Swatch(chase, "damageVisionColors", { "damageVisionLeadR", "damageVisionLeadG", "damageVisionLeadB" },
-		L["The bar's color once you lead."])
-	local _, borderLast = b.Choices(L["Border:"], "damageVisionBorder", {
-		{ "none", L["None"] }, { "thin", L["Thin"] }, { "thick", L["Thick"] },
-	}, On)
-	rows.Swatch(borderLast, nil, { "damageVisionBorderR", "damageVisionBorderG", "damageVisionBorderB" },
-		L["The border's color."])
-	b.Number(L["Height:"], "damageVisionBarHeight", 4, 32, 1, 1, "px",
-		L["How tall the bar is (the race track's line is half that, the ladder's rows a little more)."], On)
-	b.Number(L["Width:"], "damageVisionWidth", 120, 500, 10, 1, "px", L["How wide it is."], On)
-	b.Toggles(L["Extras:"], {
-		{ "damageVisionSmooth", L["Smooth"], L["The bars glide to each new value instead of jumping."] },
-		{ "damageVisionSpark", L["Spark"], L["Adds a bright spark at the edge of the filled part."] },
-	}, On)
-
-	stack:Header(content, L["See-through"])
-	b.Number(L["Opacity:"], "damageVisionOpacity", 20, 100, 5, 100, "%", L["How see-through the whole of it is."], On)
-	b.Number(L["Behind the bar:"], "damageVisionTrack", 0, 100, 5, 100, "%",
-		L["How dark the empty part of the bar is."], On)
-	b.Number(L["Panel:"], "damageVisionPanel", 0, 100, 5, 100, "%",
-		L["How dark the panel behind it is. Set to 0 for no panel."], On)
-
-	stack:Header(content, L["Words"])
-	rows.Font("damageVisionFont")
-	b.Number(L["Size:"], "damageVisionTextSize", 70, 160, 5, 100, "%", L["The words' size compared to their normal size."], On)
-	rows.Outline("damageVisionOutline", L["Outline"], 2, { [0] = L["None"], L["Thin"], L["Thick"] })
-	b.Choices(L["Shadow:"], "damageVisionShadow", {
-		{ "general", L["General"] }, { "game", L["The game's"] }, { "on", L["Shadow"] }, { "none", L["None"] },
-	}, On)
-	local _, textLast = b.Choices(L["Color:"], "damageVisionTextColor", {
-		{ "gold", L["Gold"] }, { "white", L["White"] }, { "custom", L["Your own"] },
-	}, On)
-	rows.Swatch(textLast, "damageVisionTextColor", { "damageVisionTextR", "damageVisionTextG", "damageVisionTextB" },
-		L["The color of your place."])
-
-	stack:Header(content, L["Position"])
-	b.Number(L["Scale:"], "damageVisionSize", 50, 200, 10, 100, "%", L["Everything at once, bars and words."])
-	-- Its X and Y from the middle of the screen (the recap's too), and its mover.
-	local XY_TIP = L["How far right and up from the screen's middle it sits."]
-	b.Choices(L["Sits:"], "damageVisionSpot", {
-		{ "own", L["Where you put it"], L["At the X and Y below (or where you drag it with Move)."] },
-		{ "meter", L["Over the damage meter"], L["Sits over the game's damage meter window."] },
-	})
-	local spotMade = {}
-	local function Spot(label, xKey, yKey, buttonText, buttonTip, which)
-		local row, name = b.Row(label)
-		spotMade[#spotMade + 1] = row
-		local line = kit.BoxLine(content) -- (the page's: its Reset puts them back)
-		line:SetPoint("LEFT", name, "RIGHT", 4, 0)
-		line:Box("X", xKey, -2000, 2000, 1, "%d", 1, XY_TIP, Changed, 52)
-		local yBox = line:Box("Y", yKey, -1200, 1200, 1, "%d", 1, XY_TIP, Changed, 52)
-		local button = b.Button(row, buttonText, 110, buttonTip, function() ns.MoveDamageVision(which) end)
-		button:SetPoint("LEFT", yBox, "RIGHT", 16, 0)
-		spotMade[#spotMade + 1] = line
-	end
-	Spot(L["Damage Vision:"], "damageVisionX", "damageVisionY", L["Move"],
-		L["Drag the box to move it; right-click to reset."], "display")
-	-- (Over the meter: no X, Y or Move to use, so none shown.)
-	local spotHolder = CreateFrame("Frame", nil, content)
-	spotHolder:Hide()
-	spotHolder.pageSwitch = false
-	spotHolder.Refresh = function()
-		local own = ns.GetDB().damageVisionSpot ~= "meter"
-		for _, each in ipairs(spotMade) do each:SetShown(own) end
-		if not own and movers.display and movers.display:IsShown() then movers.display:Hide() end
-	end
-	kit.AddControl(spotHolder)
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	end
-	ns.LazyPageBody(canvas, "Damage Vision Look", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Damage Vision Look")
-end
 end) -- (ns.Module "visions")
