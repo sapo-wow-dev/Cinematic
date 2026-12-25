@@ -47,6 +47,8 @@ local function Play(name, opts, body)
 	-- (The stand-in is a fresh install, never in CineMode, and a fresh install
 	-- holds the cameras to CineMode: every scene held back, none started.)
 	ns.db.outsideCineCameras = true
+	-- (The Tele camera is Teleport Vision's since 2026-12-24: its page off, as on a fresh install, no cast plays it.)
+	ns.db.teleportVision = true
 	ns.db.questCamNotDaily = false -- (the stand-in can't say what's a daily)
 	if opts.settings then opts.settings(ns.db, ns) end
 	if ns.CameraRowsChanged then ns.CameraRowsChanged() end
@@ -211,6 +213,42 @@ Scenario("hearth", function(T)
 	W.CastEnd("done")
 	W.Loading()
 end)
+
+-- Whose cast plays the Tele camera (2026-12-24: Teleport Vision's page has it, not a scene): its two switches, a player
+-- from before the page (through the update's own step), and the built-in profiles with cameras.
+local function HearthWho(label, plays, settings)
+	Scenario("hearth, " .. label, { settle = 5, settings = settings }, function(T)
+		T.W.Cast(HEARTH, 10)
+		local took = T.WaitFor("Tele camera", 3)
+		T.Expect((took ~= nil) == plays, plays and "the Tele camera never started" or "the Tele camera played, though it's off")
+		T.W.Run(1)
+		T.W.CastEnd("stop")
+	end)
+end
+HearthWho("Teleport Vision off: no camera", false, function(db) db.teleportVision = false end)
+HearthWho("Teleport Vision's Camera off: no camera", false, function(db) db.teleportVisionCamera = false end)
+HearthWho("a player from before, Teleport Vision off, keeps the camera", true, function(db, ns)
+	db.teleportVision = false
+	ns.TeleportPageFromScene(db, ns.DEFAULTS, true)
+end)
+HearthWho("a player from before with the scene off keeps it off", false, function(db, ns)
+	db.sceneOffHearth, db.sceneOffTeleport = true, true
+	ns.TeleportPageFromScene(db, ns.DEFAULTS, true)
+end)
+HearthWho("a player from before with a scene of their own keeps it", true, function(db, ns)
+	db.teleportVision = false
+	db.cameraRows["Hearth.always"] = true
+	ns.TeleportPageFromScene(db, ns.DEFAULTS, true)
+end)
+for _, profile in ipairs({ "Balanced", "Cinema", "Shoulder Cam", "Subtle" }) do
+	HearthWho("the " .. profile .. " profile", true, function(db, ns)
+		local base = ns.RawProfileBase(profile)
+		for _, key in ipairs({ "cameraModes", "cameraScenes", "visionsAll", "teleportVision", "teleportVisionCamera",
+			"teleportVisionScene", "sceneOffHearth", "eventHearthCamera", "eventHearthMusic", "eventHearthCine" }) do
+			db[key] = base[key]
+		end
+	end)
+end
 
 -- (Quick Cams' Spin, run qddcd: 11 sec for a 6 sec turn at some frame rates,
 -- the last degrees crept in. Each of its zooms leaves a line in the log.)
