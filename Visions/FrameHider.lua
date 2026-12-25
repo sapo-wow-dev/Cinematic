@@ -268,14 +268,14 @@ local function NamedFrame(f)
 		guard = guard + 1
 	end
 end
-local function ClosePicker(key)
+local function ClosePicker(key, stayClosed)
 	if not picker or not picker.owner then return end
 	local o, page = picker.owner, pages[picker.owner]
 	picker.owner = nil
 	picker:Hide()
 	picker:UnregisterAllEvents()
 	if key then Hider.Add(o, key) end
-	if page and ns.OpenOptions then ns.OpenOptions(page) end
+	if page and not stayClosed and ns.OpenOptions then ns.OpenOptions(page) end
 end
 function Hider.Pick(owner)
 	if InCombatLockdown() then return end
@@ -323,8 +323,13 @@ function Hider.Pick(owner)
 				self:SetPropagateKeyboardInput(true)
 			end
 		end)
-		picker:SetScript("OnEvent", function(self, _, button)
-			if button == "LeftButton" and self.over then ClosePicker(self.over) end
+		picker:SetScript("OnEvent", function(self, event, button)
+			-- (A fight ends the pick: Escape's SetPropagateKeyboardInput is blocked in one. The settings stay closed.)
+			if event == "PLAYER_REGEN_DISABLED" then
+				ClosePicker(nil, true)
+			elseif button == "LeftButton" and self.over then
+				ClosePicker(self.over)
+			end
 		end)
 		picker:SetScript("OnHide", function(self) self.box:Hide() end)
 	end
@@ -332,6 +337,7 @@ function Hider.Pick(owner)
 	picker.over = nil
 	picker:Show()
 	picker:RegisterEvent("GLOBAL_MOUSE_DOWN")
+	picker:RegisterEvent("PLAYER_REGEN_DISABLED")
 	if SettingsPanel and SettingsPanel:IsShown() then -- (the player picks from the settings: HideUIPanel is blocked in a fight, so :Hide() there)
 		if InCombatLockdown() then SettingsPanel:Hide() else HideUIPanel(SettingsPanel) end -- dont-ok: test-close-settings-in-fight (guarded by InCombatLockdown; a player's click, not a test)
 	end

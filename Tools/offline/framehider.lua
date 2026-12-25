@@ -118,6 +118,27 @@ local function RunClient(client)
 	Check("search: at most the number asked for", #H.Search("craft", "a", 2) <= 2)
 	Stand("PlayerFrame", 1, true)
 	Check("search: a Standard Frames row by its label, on screen", Keys("player frame") == "row:player", Keys("player frame"))
+
+	-- the picker: a click takes the frame under the mouse and brings the page back; a fight ends it, page left closed
+	local opened, inFight, openWas, lockWas = 0, false, ns.OpenOptions, InCombatLockdown
+	ns.OpenOptions = function() opened = opened + 1 end
+	InCombatLockdown = function() return inFight end
+	H.Pick("craft")
+	local picker = _G.CinematicHiderPicker
+	local onEvent = picker and picker:GetScript("OnEvent")
+	Check("pick: on", H.Picking() and onEvent ~= nil)
+	inFight = true
+	onEvent(picker, "PLAYER_REGEN_DISABLED")
+	Check("pick: a fight starting ends it, the settings stay closed", not H.Picking() and opened == 0, opened)
+	H.Pick("craft")
+	Check("pick: not started in a fight", not H.Picking())
+	inFight = false
+	H.Pick("craft")
+	picker.over = "ProfessionsFrame"
+	local before = #H.ListOf("craft")
+	onEvent(picker, "GLOBAL_MOUSE_DOWN", "LeftButton")
+	Check("pick: a click ends it", not H.Picking() and #H.ListOf("craft") >= before)
+	ns.OpenOptions, InCombatLockdown = openWas, lockWas
 	print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 end
 
