@@ -2600,7 +2600,8 @@ end
 -- their names (ns.SERVICE_KINDS in PlateGuild.lua: Vendors, Repair...; Other
 -- any other title), and whether it shows their names and titles ("name") or
 -- just the titles, in the names' place ("title").
--- Vendors, Repair, Trainers and Professions on by default; the rest off.
+-- All on by default but Other titles and Quest givers. (Flight masters, Innkeepers, Bankers and Stable
+-- masters since 2026-12-25: those from before keep them off, Migrations.lua's ns.ServiceKindsKeepOld.)
 DEFAULTS.nameServiceShow = "title"
 DEFAULTS.nameServiceBrackets = false -- the < > round NPC titles under names
 DEFAULTS.nameServiceBracketsWithName = true -- ...kept while the NPC's name shows over its title
@@ -2615,12 +2616,10 @@ DEFAULTS.nameServiceFarDim = 0
 -- names instead.
 DEFAULTS.nameServiceIcons = false
 DEFAULTS.nameServiceIconScale = 1 -- (their size, 0.5 to 2)
-for _, kind in ipairs({ "Vendor", "Repair", "Trainer", "Profession" }) do
+for _, kind in ipairs({ "Vendor", "Repair", "Trainer", "Profession", "Flight", "Inn", "Bank", "Stable" }) do
 	DEFAULTS["nameService" .. kind] = true
 end
-for _, kind in ipairs({ "Flight", "Inn", "Bank", "Stable", "Other", "Quest" }) do
-	DEFAULTS["nameService" .. kind] = false
-end
+DEFAULTS.nameServiceOther, DEFAULTS.nameServiceQuest = false, false
 -- Quest givers by Questie's "!" and "?" rather than the game's quest cursor.
 DEFAULTS.nameServiceQuestie = false
 -- The Nameplates grid's Service NPCs row has Kinds of its own, the same list

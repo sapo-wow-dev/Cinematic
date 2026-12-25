@@ -114,16 +114,16 @@ local function RunClient(client, toc)
 	end
 	-- (Its own Kinds, plateService<kind>: the Names ticks set the other way
 	-- round, to show they don't count here.)
-	-- (Every plate kind starts unticked while Names' Vendors, Repair, Trainers
-	-- and Professions start ticked: titles by Names, plates only by choice,
-	-- the user, 2026-12-11.)
+	-- (Every plate kind starts unticked while Names' start ticked, all but Other
+	-- titles and Quest givers since 2026-12-25: titles by Names, plates only by
+	-- choice, the user, 2026-12-11.)
 	local kindsOff, namesOn = {}, 0
 	for _, kind in ipairs({ "Vendor", "Repair", "Trainer", "Profession", "Flight", "Inn", "Bank", "Stable", "Other",
 		"Quest", "Questie" }) do
 		if ns.DEFAULTS["plateService" .. kind] ~= false then kindsOff[#kindsOff + 1] = kind end
 		if ns.DEFAULTS["nameService" .. kind] == true then namesOn = namesOn + 1 end
 	end
-	Check("own Kinds: every one off to start, Names' four on", #kindsOff == 0 and namesOn == 4,
+	Check("own Kinds: every one off to start, Names' eight on", #kindsOff == 0 and namesOn == 8,
 		("not off: %s; Names on: %d"):format(table.concat(kindsOff, " "), namesOn))
 	Check("no copy from Names' ticks (an old setup starts unticked too)", ns.PlateServiceKindsFromNames == nil)
 	ns.db.plateServiceRepair, ns.db.plateServiceVendor, ns.db.plateServiceTrainer = true, true, true

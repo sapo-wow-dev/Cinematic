@@ -254,7 +254,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20261225: overlapping Smart rules combine: one from before left First one wins out.
 		-- And Teleport Vision has the tele camera, ns.TeleportPageFromScene.)
 		-- (20261226: names start on the Game theme: one from before left following the main theme out,
-		-- ns.NameThemeMainForImport. And the flight's progress line is up the whole way, ns.FlightLineEdgesOldForImport.)
+		-- ns.NameThemeMainForImport. And the flight's progress line is up the whole way, ns.FlightLineEdgesOldForImport.
+		-- And four more service NPC kinds are ticked, ns.ServiceKindsOldForImport.)
 		defaultsSince = 20261226,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
@@ -414,6 +415,10 @@ function ns.ReadSharedProfile(text)
 	-- (And the flight's progress line, up the whole way since 20261226: one from before left it out at 8 seconds.)
 	if (tonumber(data.defaultsSince) or 0) < 20261226 and ns.FlightLineEdgesOldForImport then
 		ns.FlightLineEdgesOldForImport(data.settings)
+	end
+	-- (And Names' Flight masters, Innkeepers, Bankers and Stable masters, ticked since 20261226: one from before left them out as off.)
+	if (tonumber(data.defaultsSince) or 0) < 20261226 and ns.ServiceKindsOldForImport then
+		ns.ServiceKindsOldForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

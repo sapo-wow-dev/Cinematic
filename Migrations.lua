@@ -9341,6 +9341,42 @@ STEPS[#STEPS + 1] = function()
 	ns.db.flightLineEdgesOldV1 = true
 end
 
+-- Names' Service NPCs row starts with Flight masters, Innkeepers, Bankers and Stable masters ticked since
+-- 2026-12-25 (Core.lua; before, unticked). New installs and Resets only: off written where a saved copy
+-- left them out as the default: the live settings (they hold it already), saved profiles, reset points,
+-- backups, a deleted profile's too, and older shared codes (Profiles/Share.lua).
+-- Cost: once ever, four keys per saved copy.
+-- (db: the saved settings; Tools/offline/servicekindsdefault.lua hands in pretend ones.)
+function ns.ServiceKindsOldForImport(settings)
+	if type(settings) ~= "table" then return end
+	for _, key in ipairs({ "nameServiceFlight", "nameServiceInn", "nameServiceBank", "nameServiceStable" }) do
+		if settings[key] == nil then settings[key] = false end
+	end
+end
+function ns.ServiceKindsKeepOld(db)
+	local Keep = ns.ServiceKindsOldForImport
+	Keep(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Keep(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.serviceKindsOldV1 then return end
+	if not ns.newInstall then ns.ServiceKindsKeepOld(ns.db) end
+	ns.db.serviceKindsOldV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
