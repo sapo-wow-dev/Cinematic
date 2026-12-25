@@ -24805,7 +24805,7 @@ function PageMakers.CreateTooltipPanel()
 	local mouseTabs = ns.PageTabs(content, ns.ShowInTabs("mouse"), ns.ShowInIndex("mouse", "Tooltips"))
 	title:SetPoint("TOPLEFT", mouseTabs, "BOTTOMLEFT", 8, -14)
 
-	local note = PageIntro(content, title, L["Your Show or hide tooltips key (Keybinds, Frames) turns this on and off."])
+	local note = PageIntro(content, title, L["Your Show or hide tooltips key (Keybinds) turns this on and off."])
 	local switch = PageSwitch(content, "handleTooltips", L["Enable Page"],
 		L["Turns tooltip hiding in CineMode on or off."], note)
 
@@ -26157,9 +26157,9 @@ function PageMakers.CreateExtrasPanel()
 end
 
 -- Sub-page: keybinds. The same bindings as Key Bindings > AddOns, with two
--- key slots each like Blizzard's page. section: a header above that row.
+-- key slots each like Blizzard's page. heading: a header above that row.
 local KEYBINDS = {
-	{ action = "CINEMATIC_TOGGLE", label = L["Toggle CineMode"], section = L["General"],
+	{ action = "CINEMATIC_TOGGLE", label = L["Toggle CineMode"],
 		tip = L["Turns CineMode on or off."] },
 	{ action = "CINEMATIC_HIDEUI", label = L["Hide the UI"],
 		tip = L["Hides the whole UI but keeps the CineMode effects."] },
@@ -26179,84 +26179,18 @@ local KEYBINDS = {
 	-- left out, Modules.lua, 2026-12-05.)
 	{ action = "CINEMATIC_KEYMAP", show = function() return ns.ModuleLoaded("qol") end, label = L["Keyboard map"],
 		tip = L["Hold or tap to see what each key on your keyboard does."] },
-	{ action = "CLICK CinematicMasterWheelButton:LeftButton", show = function() return ns.ModuleLoaded("qol") end,
-		label = L["Master wheel"], section = L["Wheels"],
-		tip = L["Hold to open a wheel of all your wheels."] },
-	{ action = "CINEMATIC_CAMWHEEL", show = function() return ns.ModuleLoaded("cameras") and ns.ModuleLoaded("qol") end,
-		label = L["Camera wheel"],
-		tip = L["Hold to open a wheel of your cameras."] },
-	{ action = "CLICK CinematicMenuWheelButton:LeftButton", show = function() return ns.ModuleLoaded("qol") end,
-		label = L["Menu wheel"],
-		tip = L["Hold to open a wheel of the game's menu buttons."] },
-	{ action = "CLICK CinematicMarkerWheelButton:LeftButton", show = function() return ns.ModuleLoaded("qol") end,
-		label = L["Marker wheel"],
-		tip = L["Hold to open a wheel of raid target markers."] },
-	{ action = "CLICK CinematicWorldMarkerWheelButton:LeftButton", label = L["Ground marker wheel"],
-		show = function() return ns.hasWorldMarkerWheel end,
-		tip = L["Hold to open a wheel of ground markers; only in a group."] },
-	{ action = "CLICK CinematicVisionWheelButton:LeftButton",
-		show = function() return ns.ModuleLoaded("visions") and ns.ModuleLoaded("qol") end, label = L["Vision wheel"],
-		tip = L["Hold to open a wheel that turns the visions on or off."] },
-	{ action = "CINEMATIC_VISION_HEAL", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Heal Vision"], section = L["Visions"],
-		tip = L["Turns Heal Vision on or off."] },
-	{ action = "CINEMATIC_VISION_QUEST", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Quest Vision"],
-		tip = L["Turns Quest Vision on or off (its Enable Page switch)."] },
 	{ action = "CLICK CinematicQuestItemButton:LeftButton", show = function() return ns.ModuleLoaded("visions") end, label = L["Use the quest item"],
 		tip = L["Uses the item on Quest Vision's quest item button, while it shows."] },
-	{ action = "CINEMATIC_VISION_DUEL", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Duel Vision"],
-		tip = L["Turns Duel Vision on or off."] },
-	{ action = "CINEMATIC_VISION_ROLL", label = L["Toggle Roll Vision"],
-		show = function() return ns.hasRollWindow and ns.ModuleLoaded("visions") end,
-		tip = L["Turns Roll Vision on or off."] },
-	{ action = "CINEMATIC_VISION_VITALS", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Vitals Vision"],
-		tip = L["Turns Vitals Vision on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_VISION_DAMAGE", label = L["Toggle Damage Vision"],
-		show = function() return C_DamageMeter ~= nil and ns.ModuleLoaded("visions") end,
-		tip = L["Turns Damage Vision on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_VISION_TELE", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Teleport Vision"],
-		tip = L["Turns Teleport Vision on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_VISION_EMOTE", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Emote Vision"],
-		tip = L["Turns Emote Vision on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_VISION_RANGE", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Range Vision"],
-		tip = L["Turns Range Vision on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_VISION_CARD", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Card Vision"],
-		tip = L["Turns Card Vision on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_CAM_IDLE", show = function() return ns.ModuleLoaded("cameras") end, label = L["AFK camera"], section = L["Cameras"],
-		tip = L["Starts the AFK camera now."] },
-	{ action = "CINEMATIC_CAM_COZY", show = function() return ns.ModuleLoaded("cameras") end, label = L["Cozy camera"],
-		tip = L["Starts the cozy camera now."] },
-	{ action = "CINEMATIC_CAM_VISTA", show = function() return ns.ModuleLoaded("cameras") end, label = L["Vista camera"],
-		tip = L["Starts the vista camera now."] },
-	{ action = "CINEMATIC_CAM_FISH", show = function() return ns.ModuleLoaded("cameras") end, label = L["Fish camera"],
-		tip = L["Starts the fish camera now."] },
-	{ action = "CINEMATIC_CAM_TELE", show = function() return ns.ModuleLoaded("cameras") end, label = L["Tele camera"],
-		tip = L["Starts the tele camera now."] },
-	{ action = "CINEMATIC_CAM_WALK", show = function() return ns.ModuleLoaded("cameras") end, label = L["RP walk camera"],
-		tip = L["Starts or stops the RP walk camera."] },
-	{ action = "CINEMATIC_CAM_RUN", show = function() return ns.ModuleLoaded("cameras") end, label = L["Auto-run camera"],
-		tip = L["Starts or stops the auto-run camera."] },
-	{ action = "CINEMATIC_CAM_DEATH", show = function() return ns.ModuleLoaded("cameras") end, label = L["Death camera test"],
-		tip = L["Pretends you're dead for 30 seconds to test the death camera."] },
-	{ action = "CINEMATIC_SHOULDERCAM", show = function() return ns.ModuleLoaded("cameras") end, label = L["Toggle Shoulder Cam"],
-		tip = L["Turns the Shoulder Cam on or off (its Enable Page switch)."] },
-	{ action = "CINEMATIC_MOUSELOOK", show = function() return ns.ModuleLoaded("cameras") end, label = L["Mouse Look on and off"],
-		tip = L["Hides the cursor and turns the camera with the mouse, with no button held (Shoulder Cam, Mouse Look tab)."] },
+	-- (ChatCam.lua: its code runs after this file loads, Modules.lua: asked as the page shows.)
+	{ action = "CLICK CinematicChatTargetButton:LeftButton", show = function() return ns.ChatCamCommand ~= nil end,
+		label = L["Target the last speaker"], tip = L["Targets the last NPC who spoke near you."] },
 	{ action = "CINEMATIC_STOPCAM", show = function() return ns.ModuleLoaded("cameras") end, label = L["Stop the camera"],
 		tip = L["Stops whichever of Cinematic's cameras is running now, however it started."] },
 }
--- (ChatCam.lua; on the Cameras tab, before Stop the camera. Its code runs
--- after this file loads, Modules.lua: asked as the page shows.)
-table.insert(KEYBINDS, #KEYBINDS, { action = "CLICK CinematicChatTargetButton:LeftButton",
-	show = function() return ns.ChatCamCommand ~= nil end, label = L["Target the last speaker"],
-	tip = L["Targets the last NPC who spoke near you."] })
--- Your own scenes' keys (a trigger on the Triggers page set to Scene key N).
--- (number: put in the label as the page is built, once it's translated.)
-for n = 1, 5 do
-	KEYBINDS[#KEYBINDS + 1] = { action = "CINEMATIC_CUSTOMTRIGGER" .. n, show = function() return ns.ModuleLoaded("cameras") end, label = "Scene key %d", number = n,
-		section = n == 1 and L["Scene keys"] or nil,
-		tip = L["Plays your scenes that use this key."] }
-end
--- The Frames tab: the pin and tooltip keys, then key groups (built in CreateKeybindsPanel, Frames.lua's
+-- (No row here since 2026-12-25, the user: "no one uses the visions camera or scene keys": the visions'
+-- and cameras' own keys (Bindings.xml keeps them: a key already set works, and the game's Key Bindings
+-- lists them), the wheels' and Shoulder Cam's (on their pages), the scene keys (a trigger's Starts tab).)
+-- The pin and tooltip keys, then key groups (built in ns.MakeKeybindsTab, Frames.lua's
 -- db.keyGroups). The rows a group can hold, by
 -- the Standard Frames page's tabs, for its frame picker: ns.FRAME_KEY_ROWS,
 -- the rows a Mouseover group can hold (not the Highlight rows: game
@@ -26291,35 +26225,57 @@ do
 	end
 end
 
--- (The Frames tab's two single keys, under one heading: the pin key and the tooltip key.)
+-- (Two single keys under one heading: the pin key and the tooltip key.)
 for _, each in ipairs({
 	{ action = "CINEMATIC_PINFRAME", label = L["Pin frame/group"], heading = L["Frame and tooltip keys"],
-		section = L["Frames"],
 		tip = L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] },
 	-- (The one tooltip key; the Back to their Show in rows button and the key groups follow it.)
-	{ action = "CINEMATIC_TOGGLETOOLTIPS", label = L["Show or hide tooltips"], clearAll = true, rowFirst = true,
+	{ action = "CINEMATIC_TOGGLETOOLTIPS", label = L["Show or hide tooltips"],
 		tip = L["Turns the Tooltips page on or off (its Enable Page switch)."] },
 }) do KEYBINDS[#KEYBINDS + 1] = each end
--- Each Keybinds tab a container (2026-11-17): off ("tabOn:Keybinds:<n>"),
--- the keys on it do nothing (Bindings.xml asks Cinematic_KeyOn; the frame
--- keys' button asks too). The secure buttons' keys (wheels, quest item,
--- target the speaker) can't be stopped from Lua: they still work.
+-- The Keybinds page's six tabs (till 2026-12-25: 1 General, 2 Wheels, 3 Visions, 4 Cameras, 5 Scene keys,
+-- 6 Frames) each had a switch ("tabOn:Keybinds:<n>"): off, the keys on it do nothing (Bindings.xml asks
+-- Cinematic_KeyOn; the frame keys' button asks too). The tabs are gone; one a player had off stays off till
+-- the page's Turn keys back on button (ns.KeybindsOff, ns.TurnKeybindsOn). The secure buttons' keys (quest
+-- item, target the speaker) can't be stopped from Lua: they always work; the wheels ask by themselves.
 do
-	local tabOf, tab = {}, 0
-	for _, bind in ipairs(KEYBINDS) do
-		if bind.section then tab = tab + 1 end
-		tabOf[bind.action] = tab
-		if bind.clearAll then tabOf.frameKeys = tab end -- (the Frames tab: the key groups')
+	local TAB = "tabOn:Keybinds:"
+	local tabOf = {}
+	for _, bind in ipairs(KEYBINDS) do tabOf[bind.action] = TAB .. 1 end
+	for _, wheel in ipairs({ "Master", "Menu", "Marker", "WorldMarker", "Vision" }) do
+		tabOf["CLICK Cinematic" .. wheel .. "WheelButton:LeftButton"] = TAB .. 2
 	end
-	ns.KEYBIND_TAB_OF = tabOf
+	tabOf.CINEMATIC_CAMWHEEL = TAB .. 2
+	tabOf["CLICK CinematicQuestItemButton:LeftButton"] = TAB .. 3
+	for _, action in ipairs({ "CLICK CinematicChatTargetButton:LeftButton", "CINEMATIC_STOPCAM", "CINEMATIC_SHOULDERCAM",
+		"CINEMATIC_MOUSELOOK" }) do tabOf[action] = TAB .. 4 end
+	tabOf.CINEMATIC_PINFRAME, tabOf.CINEMATIC_TOGGLETOOLTIPS = TAB .. 6, TAB .. 6
+	for n = 1, 6 do ns.DEFAULTS[TAB .. n] = true end
 	function ns.KeybindTabKey(action)
-		local n = tabOf[action] or (type(action) == "string" and action:find("^CLICK " .. ns.FRAME_KEY_BUTTON) and tabOf.frameKeys)
-		return n and ("tabOn:Keybinds:%d"):format(n) or nil
+		if tabOf[action] then return tabOf[action] end
+		if type(action) ~= "string" then return nil end
+		if action:find("^CINEMATIC_VISION_") then return TAB .. 3 end
+		if action:find("^CINEMATIC_CAM_") then return TAB .. 4 end
+		if action:find("^CINEMATIC_CUSTOMTRIGGER") then return TAB .. 5 end
+		if action:find("^CLICK " .. ns.FRAME_KEY_BUTTON) then return TAB .. 6 end
 	end
 	function Cinematic_KeyOn(action)
 		local key = ns.KeybindTabKey(action)
 		local db = ns.GetDB()
 		return not (key and db and db[key] == false)
+	end
+	-- Whether any of the old tabs is off, and all of them back on (the wheels told: ns.tabSwitchHooks).
+	function ns.KeybindsOff()
+		local db = ns.GetDB()
+		for n = 1, 6 do
+			if db and db[TAB .. n] == false then return true end
+		end
+		return false
+	end
+	function ns.TurnKeybindsOn()
+		local db = ns.GetDB()
+		for n = 1, 6 do db[TAB .. n] = true end
+		if ns.tabSwitchHooks[TAB] then ns.tabSwitchHooks[TAB](true) end
 	end
 end
 local IGNORED_KEYS = {
@@ -26518,28 +26474,44 @@ function ns.MakeKeybindsTab(host, page)
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
 	-- step more, to keep the change small.)
 	local function MakeBody()
-	-- Each section a folder tab of its own, its rows in a body under the
-	-- tabs, one shown at a time (2026-12-06, the user: "make each section in
-	-- keybinds a tab"; headings one under another since 2026-12-05).
+	-- One page, every row one under another (2026-12-25, the user: "just merging that into keybinds one
+	-- tab"; a tab per section since 2026-12-06).
 	local SECTION_WIDTH = 530 -- (a row: its label, both slots and its "?")
-	local sections = {}
-	local picked = { id = "Keybinds", open = 1 } -- (the tab last picked: SectionState)
-	local panel -- (true once every section is made: the key groups lay the tab out again)
-	-- The tab as tall as the picked section (the page's height counts its
+	local body = CreateFrame("Frame", nil, content)
+	body:SetSize(1, 1)
+	body:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -6)
+	body.searchAlways = true
+	local made -- (true once every row is made: the key groups lay the page out again)
+	-- Keys an old tab's switch left off (ns.KeybindsOff): a button over the rows turns them on, there
+	-- only while some are off; the rows hang on its frame, so they close up once it's gone.
+	local off = CreateFrame("Frame", nil, body)
+	off:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, 0)
+	off:SetSize(1, 1)
+	local turnOn = ns.PanelButton(off)
+	turnOn:SetSize(266, 22)
+	turnOn:SetPoint("TOPLEFT", off, "TOPLEFT", 0, -2)
+	turnOn:SetText(L["Turn keys back on"])
+	Tooltip(turnOn, L["Some of your Cinematic keys are switched off. Click to turn them all on."])
+	local last = off -- (what the next row goes under)
+	-- The tab as tall as its rows (the page's height counts its
 	-- frames two deep: the rows are three), the page fit to it.
 	local function Layout()
-		local section = sections[tonumber(picked.open) or 1] or sections[1]
-		local top, last = host:GetTop(), section and section.last
-		local bottom = last and last:GetBottom()
+		local anyOff = ns.KeybindsOff()
+		turnOn:SetShown(anyOff)
+		off:SetHeight(anyOff and 34 or 1)
+		local top, bottom = host:GetTop(), last:GetBottom()
 		if top and bottom then host:SetHeight(math.max(1, top - bottom + 8)) end
 		FitContentHeight(page)
 	end
+	turnOn:SetScript("OnClick", function()
+		ns.TurnKeybindsOn()
+		Layout()
+	end)
 
-	-- Key groups (the Frames tab, above the frames' own keys): a key for the
+	-- Key groups (the page's last, as the list grows): a key for the
 	-- frames you pick, showing or hiding just those (Frames.lua's
 	-- db.keyGroups). Each group: its name, two key slots, delete, and its
-	-- frames in a menu of ticks by heading. Laid out again on every change;
-	-- the rows below hang on its box, so they move with it.
+	-- frames in a menu of ticks by heading. Laid out again on every change.
 	local function BuildKeyGroups(body, above)
 		local WIDTH, CARD, GAP = SECTION_WIDTH - 12, 54, 6
 		local KEY_W = 130
@@ -26749,127 +26721,59 @@ function ns.MakeKeybindsTab(host, page)
 			none:SetShown(#groups == 0)
 			box:SetHeight(#groups == 0 and 18 or math.max(1, y - GAP))
 			RefreshKeybinds()
-			if panel then Layout() end -- (the page, once its tabs are made)
+			if made then Layout() end -- (the page, once its rows are made)
 		end
 		box:SetScript("OnShow", LayoutGroups)
 		LayoutGroups()
 		return box
 	end
 
-	local section, pendingHeading, pendingSection
-	local sectionIndex = 0 -- (every section's, shown or not: ns.KeybindTabKey's numbers)
+	ns.keybindRows = {} -- (the rows' actions, in order: the tests')
 	for _, bind in ipairs(KEYBINDS) do
-		-- (A section made by its first row that shows: none for one whose rows
-		-- are all hidden, Visions' or Cameras' left out, Modules.lua. Its tab's
-		-- switch keeps the number it has with them all: tabOn:Keybinds:<n>.)
-		if bind.section then
-			sectionIndex = sectionIndex + 1
-			pendingSection = { name = bind.section, index = sectionIndex }
-		end
-		if pendingSection and (not bind.show or bind.show()) then
-			local name, index = pendingSection.name, pendingSection.index
-			pendingSection = nil
-			SetSection(content, name)
-			local number = #sections + 1
-			-- (Its body placed under the tabs, made once every section is: below.)
-			section = { tab = name, index = index, body = CreateFrame("Frame", nil, content) }
-			section.body:SetSize(1, 1)
-			section.last = section.body
-			sections[number] = section
-		end
-		-- (The Frames tab: a button that hands every frame its key set back to its row.
-		-- Under the tab's first row when that says rowFirst: the pin key's, at the tab's top.)
-		local function ClearAllTab()
-			local body = section.body
-			-- (No tick for "reset frame keys after a reload": always on, Core.lua's frameKeysReset,
-			-- true to start with, a frame its key showed or hid is back to its row after a reload
-			-- or logging in. A player who had it off keeps it off, unseen.)
-			local clear = ns.PanelButton(body)
-			clear:SetSize(266, 22)
-			clear:SetText(L["Back to their Show in rows"])
-			-- (Under the last key row, over the key columns.)
-			local clearX = SECTION_WIDTH - 12 - 2 - 22 - 4 - 266 + 4
-			clear:SetPoint("TOPLEFT", section.last, "BOTTOMLEFT", clearX, -12)
-			local above = CreateFrame("Frame", nil, body)
-			above:SetSize(1, 1)
-			above:SetPoint("TOPLEFT", clear, "BOTTOMLEFT", -clearX, 0)
-			clear:SetScript("OnClick", function() ns.ShowAllFrameKeys() end)
-			Tooltip(clear, L["Frames you've shown or hidden with their keys below go back to what their Show in row says."])
-			section.last = BuildKeyGroups(body, above)
-		end
-		if bind.clearAll and not bind.rowFirst then ClearAllTab() end
-		-- (A heading over a group of rows: the Frames tab's, by the Standard Frames page's tabs.)
-		if bind.heading and (not bind.show or bind.show()) then
-			local heading = Label(section.body, "GameFontNormal", bind.heading)
-			heading:SetPoint("TOPLEFT", section.last, "BOTTOMLEFT", 0, section.last == section.body and -4 or -18)
-			section.last = heading
-		elseif bind.heading then
-			pendingHeading = bind.heading
-		end
-		-- (A key for something this client doesn't have: no row.)
+		-- (A key for something this client doesn't have, or in a part left out, Modules.lua: no row.)
 		if not bind.show or bind.show() then
-			local body = section.body
-			-- (Its heading's first row wasn't on this client: the heading over the next.)
-			if pendingHeading and not bind.heading then
-				local heading = Label(body, "GameFontNormal", pendingHeading)
-				heading:SetPoint("TOPLEFT", section.last, "BOTTOMLEFT", 0, section.last == body and -4 or -18)
-				section.last = heading
+			if bind.heading then
+				SetSection(content, bind.heading)
+				local heading = Label(body, "GameFontNormal", bind.heading)
+				heading:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -18)
+				last = heading
 			end
-			pendingHeading = nil
-			local label = Label(body, "GameFontHighlight", bind.number and bind.label:format(bind.number) or bind.label)
-			label:SetPoint("TOPLEFT", section.last, "BOTTOMLEFT", 0, section.last == body and -4 or -12)
+			ns.keybindRows[#ns.keybindRows + 1] = bind.action
+			local label = Label(body, "GameFontHighlight", bind.label)
+			label:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, last == off and -4 or -12)
 			label:SetWidth(200)
-			if bind.frameKey then
-				frameKeyLabels[#frameKeyLabels + 1] = { label = label, key = bind.frameKey, text = bind.label }
-			end
 			local first = CreateKeybindButton(body, bind.action, 1)
 			first:SetPoint("LEFT", label, "RIGHT", 10, 0)
 			local second = CreateKeybindButton(body, bind.action, 2)
 			second:SetPoint("LEFT", first, "RIGHT", 8, 0)
 			if bind.action == "CINEMATIC_PINFRAME" then first.pinClickSlot, second.pinClickSlot = true, true end
 			-- What the key does, behind a "?" after its slots.
-			section.last = PageIntro(body, second, bind.tip, label)
+			last = PageIntro(body, second, bind.tip, label)
 		end
-		if bind.clearAll and bind.rowFirst then ClearAllTab() end
 	end
-
-	-- The tabs, a section each, at the tab's top; each body under them.
-	local list = {}
-	for i, each in ipairs(sections) do list[i] = { each.tab } end
-	local Pick
-	local tabsPanel, tabButtons, ShowTabs, base = ns.FolderTabs(content, list, function(i) Pick(i) end)
-	base:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -(ns.FOLDER_TAB_HEIGHT + 6))
-	tabsPanel:SetPoint("TOPLEFT", base)
-	tabsPanel:SetPoint("RIGHT", page, "RIGHT", -8, 0)
-	tabsPanel:SetHeight(1) -- (just its top edge, a line under the tabs)
-	function Pick(i)
-		if not sections[i] then i = 1 end
-		SectionState.Save(picked, i)
-		ShowTabs(i)
-		for n, each in ipairs(sections) do each.body:SetShown(n == i) end
-		StopListening() -- (a slot waiting for a key, on a tab no longer shown)
-		if panel then Layout() end
+	-- A button that hands every frame its key set back to its row, over the key columns, then the key groups.
+	-- (No tick for "reset frame keys after a reload": always on, Core.lua's frameKeysReset,
+	-- true to start with, a frame its key showed or hid is back to its row after a reload
+	-- or logging in. A player who had it off keeps it off, unseen.)
+	do
+		local clear = ns.PanelButton(body)
+		clear:SetSize(266, 22)
+		clear:SetText(L["Back to their Show in rows"])
+		local clearX = SECTION_WIDTH - 12 - 2 - 22 - 4 - 266 + 4
+		clear:SetPoint("TOPLEFT", last, "BOTTOMLEFT", clearX, -12)
+		local above = CreateFrame("Frame", nil, body)
+		above:SetSize(1, 1)
+		above:SetPoint("TOPLEFT", clear, "BOTTOMLEFT", -clearX, 0)
+		clear:SetScript("OnClick", function() ns.ShowAllFrameKeys() end)
+		Tooltip(clear, L["Frames you've shown or hidden with their keys below go back to what their Show in row says."])
+		SetSection(content, L["Key groups"])
+		last = BuildKeyGroups(body, above)
 	end
-	-- (Each tab a container: off, its keys do nothing, Cinematic_KeyOn. Its
-	-- number the section's with every one counted, tabOn:Keybinds:<n>, as
-	-- saved since 2026-11-17. A tree of its own: not hung under the Settings
-	-- tab's switch, off it would turn every key off (MapTabContainers). The
-	-- rows' "?"s aren't a title's: none taken for one.)
-	for i, each in ipairs(sections) do
-		local body = each.body
-		body:SetPoint("TOPLEFT", base, "TOPLEFT", 0, -14)
-		body.searchAlways = true
-		body.openSection = function() Pick(i) end -- (search: the frames above it open theirs too)
-		body.pageHelp, body.pageHelpLast, body.pageTitle = nil, nil, nil
-		body.ownTree = true
-		each.tabButton = tabButtons[i]
-		ns.TabContainer(tabButtons[i], body, ("tabOn:Keybinds:%d"):format(each.index))
-	end
-	ns.keybindSections = sections -- (Dev/KeybindSwitchTest.lua)
-	ns.PickKeybindsSection = Pick -- (the tests')
-	panel = true
-	SectionState.Restore(picked)
-	Pick(tonumber(picked.open) or 1)
+	-- (The rows' "?"s aren't a title's: none taken for one.)
+	body.pageHelp, body.pageHelpLast, body.pageTitle = nil, nil, nil
+	ns.keybindsOffButton = turnOn -- (the tests')
+	made = true
+	Layout()
 
 	local events = CreateFrame("Frame", nil, host)
 	events:RegisterEvent("UPDATE_BINDINGS")

@@ -754,14 +754,14 @@ function Explain(entry)
 	local forcedBy = forced and ns.FrameForcedBy and ns.FrameForcedBy(entry)
 	if forced and forcedBy then
 		Add(out, forced == "hide" and "block" or "on", (forced == "hide"
-			and L["Hidden by the key group %s (Keybinds page, Frames tab): press its key again to bring it back"]
-			or L["Shown by the key group %s (Keybinds page, Frames tab): press its key again to hide it"]):format(forcedBy),
+			and L["Hidden by the key group %s (Keybinds page): press its key again to bring it back"]
+			or L["Shown by the key group %s (Keybinds page): press its key again to hide it"]):format(forcedBy),
 			"Keybinds")
 	elseif forced == "hide" then
-		Add(out, "block", L["Hidden by its key (Keybinds page, Frames tab): press the key again to bring it back"],
+		Add(out, "block", L["Hidden by its key (Keybinds page): press the key again to bring it back"],
 			"Keybinds")
 	elseif forced == "show" then
-		Add(out, "on", L["Shown by its key (Keybinds page, Frames tab): press the key again to hide it"], "Keybinds")
+		Add(out, "on", L["Shown by its key (Keybinds page): press the key again to hide it"], "Keybinds")
 	end
 	if not n.cinematic then
 		if forced then return title, status, out, key end

@@ -380,7 +380,6 @@ ns.TestKit.Define({
 				{ "ct_missParry_Word", "Combat Text Style, Texts, Parry's own word" },
 				{ "gamepadPressButtons", "Gamepad Frames, Action bars tab, the button list opened" },
 				{ "tabOn:CineMode/settings:2", "Cinematic, Settings, Exit CineMode sub-tab's switch" },
-				{ "tabOn:Keybinds:4", "Cinematic, Settings, Keybinds, Cameras tab's switch" },
 			})(r)
 		end },
 		-- (The flight line's slider all the way left reads Off, the line up the

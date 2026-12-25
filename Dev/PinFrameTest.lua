@@ -5,7 +5,7 @@
 --              with it (a shot with the ripple), pressed again it is let go
 --   2 bar      action bar 1 hidden by its key, then pinned: it and its art come up, let go again
 --   3 groupkey a Hover Group's own key on its Mouseover card (F10 bound by this test, put back)
---   4 tipkey   Keybinds > Frames as built (shot); an old tooltip key moves to the one (a free key, put back)
+--   4 tipkey   Keybinds as built (shot); an old tooltip key moves to the one (a free key, put back)
 --   5 fold     an old key group copy folds into its Hover Group's key (a sandbox; a free key bound by this test, put back)
 --   6 reach   the gaps (quest tracker, chat), a custom frame under the real cursor, and the camera wheel
 --   7 key     the real key (F9 bound by this test): your mouse on the minimap, one press
@@ -394,7 +394,7 @@ ns.TestKit.Define({
 				"the test's id and key are put back (" .. testKey .. " was " .. tostring(wasKeyAction) .. ")")
 			CineOff(r)
 		end },
-		{ key = "tipkey", title = "Keybinds > Frames as built: one section, no tick; the old tooltip key moves to the one", run = function(r)
+		{ key = "tipkey", title = "Keybinds as built: one page, no tick; the old tooltip key moves to the one", run = function(r)
 			if not (ns.MoveTooltipKeys and ns.OpenOptions) then r:Skip("no tooltip key move in this copy") return end
 			-- (A key nothing is bound to: the first free of these, so none of yours is touched.)
 			local testKey
@@ -416,19 +416,7 @@ ns.TestKit.Define({
 			-- The page first, as the player sees it: the section, its rows, no tick.
 			pcall(ns.OpenOptions, "Keybinds")
 			r:Sleep(1)
-			local tab
-			local frame = EnumerateFrames()
-			while frame do
-				if not tab then
-					pcall(function()
-						if frame.GetText and frame.GetScript and frame:GetScript("OnClick") and frame:GetText() == "Frames"
-							and frame:IsVisible() then tab = frame end
-					end)
-				end
-				frame = EnumerateFrames(frame)
-			end
-			if tab then pcall(tab:GetScript("OnClick"), tab) r:Sleep(1) end
-			r:Shot("Keybinds > Frames as built: Frame and tooltip keys, the button, the key groups")
+			r:Shot("Keybinds as built: Frame and tooltip keys, the button, the key groups")
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			-- The old key (a key set on the action the page no longer has) moves to the one tooltip key.
 			SetBinding(testKey, "CINEMATIC_SHOWTOOLTIPS")
@@ -490,20 +478,7 @@ ns.TestKit.Define({
 			-- The Keybinds page as it reads with the copies gone: Key groups with one group.
 			pcall(ns.OpenOptions, "Keybinds")
 			r:Sleep(1)
-			local tab
-			local frame = EnumerateFrames()
-			while frame do
-				-- (A frame the game holds secret answers with a secret: asked inside a pcall.)
-				if not tab then
-					pcall(function()
-						if frame.GetText and frame.GetScript and frame:GetScript("OnClick") and frame:GetText() == "Frames"
-							and frame:IsVisible() then tab = frame end
-					end)
-				end
-				frame = EnumerateFrames(frame)
-			end
-			if tab then pcall(tab:GetScript("OnClick"), tab) r:Sleep(1) end
-			r:Shot("Keybinds > Frames with the copy folded away: the group of its own stays")
+			r:Shot("Keybinds with the copy folded away: the group of its own stays")
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			Undo()
 			r:Verdict(ns.db.keyGroups == wasKeyGroups and (GetBindingAction(testKey) or "") == "",
@@ -744,20 +719,8 @@ ns.TestKit.Define({
 			-- (The page as the player sees it.)
 			pcall(ns.OpenOptions, "Keybinds")
 			r:Sleep(1)
-			local tab
-			local frame = EnumerateFrames()
-			while frame do
-				if not tab then
-					pcall(function()
-						if frame.GetText and frame.GetScript and frame:GetScript("OnClick") and frame:GetText() == "Frames"
-							and frame:IsVisible() then tab = frame end
-					end)
-				end
-				frame = EnumerateFrames(frame)
-			end
-			if tab then pcall(tab:GetScript("OnClick"), tab) r:Sleep(1) end
 			if ns.RefreshKeybindsPage then ns.RefreshKeybindsPage() end
-			r:Shot("Keybinds > Frames: the Pin row's second slot reads the click")
+			r:Shot("Keybinds: the Pin row's second slot reads the click")
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			ns.pinRippleSlow = 5
 			ns.db.frameForce.minimap = "hide"

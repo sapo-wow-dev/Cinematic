@@ -841,7 +841,21 @@ function ns.CreateTriggerSettingsPanel(kit)
 	local pickLine = Line(L["Which"], function() return Mine() and FIXED[Kind()] ~= nil end)
 	local pick = Menu(pickLine, 240, function() return FIXED[Kind()] or {} end, function() return select(2, Src(Id())) end,
 		function(value) Set("src", Kind() .. ":" .. value) end)
-	kit.Tooltip(pick, L["Which keybind; set its key on the Keybinds page."])
+	kit.Tooltip(pick, L["Which of your five scene keys starts it."])
+	-- (The scene key picked, set right here since the Keybinds page has no rows for them, 2026-12-25.)
+	local keyLine = Line(L["Key"], function() return Mine() and Kind() == "key" end)
+	local function SceneKey()
+		return Mine() and Kind() == "key" and "CINEMATIC_CUSTOMTRIGGER" .. (tonumber((select(2, Src(Id())))) or 1) or nil
+	end
+	for slot = 1, 2 do
+		local button = Add(kit.CreateKeybindButton(keyLine, nil, slot))
+		button.getAction = SceneKey
+		button:SetPoint("LEFT", LABEL_X + (slot - 1) * 148, 0)
+		-- (Once, for both: every slot reads its key again.)
+		if slot == 1 then
+			button.Refresh = function() if SceneKey() then kit.RefreshKeybinds() end end
+		end
+	end
 	local atLine = Line(L["When"], function() return Mine() and ns.TRIGGER_PHASES[Kind()] ~= nil end)
 	Menu(atLine, 200, function() return ns.TRIGGER_PHASES[Kind()] or {} end, function()
 		local list = ns.TRIGGER_PHASES[Kind()]

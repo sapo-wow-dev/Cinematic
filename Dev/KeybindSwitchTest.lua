@@ -1,16 +1,14 @@
 -- /cine debug keybindswitch: Keybinds as a tab of the Cinematic page's
 -- Settings (2026-12-05, the user: "keybinds could go in a tab after
--- general?"; its own page in the left list before), each of its sections a
--- folder tab of its own (2026-12-06, the user: "make each section in keybinds
--- a tab"; headings one under another between). Nothing to do: it opens
+-- general?"; its own page in the left list before), one page of rows since
+-- 2026-12-25 (a folder tab per section before). Nothing to do: it opens
 -- Keybinds and says DONE. Steps:
---   1 tabs   Keybinds asked for (ns.OpenOptions, as links and favorites do):
---            the Settings > Keybinds tab shown, no page of its own; each
---            section's tab picked in turn: its rows shown, no other
---            section's, no switch on its rows, the tab on one row inside the
---            line under them; still a container (its tabOn key saved), a
---            right-click on its tab flipping that key (put back); a shot of
---            the tab (PASS/FAIL)
+--   1 onepage  Keybinds asked for (ns.OpenOptions, as links and favorites do):
+--            the Settings > Keybinds tab shown, no page of its own; its rows,
+--            none for the visions, cameras or scene keys, no switch on them;
+--            an old tab's switch off: its keys off, the Turn keys back on
+--            button shown, clicked they're on and it's gone; two shots
+--            (PASS/FAIL)
 --   2 profiles  Profiles asked for (2026-12-08, its own page before): no
 --            page or left line of its own, Settings' 4th tab shown with no
 --            switch, its two headings (Profiles, Customize) one under the
@@ -34,52 +32,41 @@ ns.TestKit.Define({
 	name = "keybindswitch",
 	key = "keybindSwitchTest",
 	title = "Keybinds and Profiles tabs of Settings",
-	about = "Keybinds opened: each section a tab with its switch; Profiles opened: one tab, two headings. Nothing to do",
+	about = "Keybinds opened: one page of rows, a button when keys are off; Profiles opened: one tab, two headings. Nothing to do",
 	gamepad = false, -- (the mouse's settings window)
 	steps = {
-		{ key = "tabs", title = "Keybinds opened, each section's tab picked", run = function(r)
+		{ key = "onepage", title = "Keybinds opened: one page of rows, the keys-off button", run = function(r)
 			if not ns.OpenOptions then return r:Fail("no ns.OpenOptions") end
+			-- (An old tab's switch, as a player who turned Cameras off has it; put back by the kit.)
+			local TAB = "tabOn:Keybinds:"
+			for n = 1, 6 do r:Set(TAB .. n, true) end
 			pcall(ns.OpenOptions, "Keybinds")
 			r:Sleep(1)
 			r:Verdict(not (ns.settingsCanvases and ns.settingsCanvases.Keybinds),
 				"no Keybinds page of its own (a tab of Cinematic > Settings)")
-			local sections = ns.keybindSections
-			if not (sections and sections[1] and ns.PickKeybindsSection) then
-				return r:Fail("Keybinds' sections or their tabs weren't made (ns.keybindSections, ns.PickKeybindsSection)")
-			end
-			local firstTab = sections[1].tabButton
-			local top = firstTab and select(2, firstTab:GetCenter())
-			for i, section in ipairs(sections) do
-				ns.PickKeybindsSection(i)
-				r:Sleep(0.2)
-				local tab = section.tabButton
-				local others = 0
-				for n, each in ipairs(sections) do
-					if n ~= i and each.body:IsVisible() then others = others + 1 end
-				end
-				local y = tab and select(2, tab:GetCenter())
-				local oneRow = top and y and math.abs(y - top) <= 4
-				r:Verdict(tab ~= nil and tab:IsVisible() and section.body:IsVisible() and others == 0 and oneRow,
-					("%s: tab %s, its rows %s, other sections shown %d (0 wanted), %s"):format(section.tab,
-					tab and (tab:IsVisible() and "shown" or "NOT SHOWN") or "NOT MADE",
-					section.body:IsVisible() and "shown" or "NOT SHOWN", others,
-					oneRow and "on the tabs' row" or ("%s px off the first tab's row"):format(y and top and ("%.0f"):format(y - top) or "?")))
-				r:Verdict(#Switches(section.body) == 0, ("%s: no switch on its rows (%d)"):format(section.tab, #Switches(section.body)))
-				local key = ("tabOn:Keybinds:%d"):format(section.index)
-				local was = ns.db[key]
-				r:Verdict(was ~= nil and tab and tab.flipKey == key,
-					("%s: still a container, %s = %s, its tab flips %s"):format(section.tab, key, tostring(was), tostring(tab and tab.flipKey)))
-				if tab and tab.flipKey == key then
-					tab:GetScript("OnClick")(tab, "RightButton")
-					local flipped = ns.db[key]
-					tab:GetScript("OnClick")(tab, "RightButton")
-					r:Verdict(flipped == not was and ns.db[key] == was,
-						("%s: a right-click on its tab flips %s (%s, then back to %s)"):format(section.tab, key, tostring(flipped), tostring(ns.db[key])))
-				end
-			end
-			ns.PickKeybindsSection(1)
+			local rows, button = ns.keybindRows, ns.keybindsOffButton
+			if not (rows and button) then return r:Fail("Keybinds' rows weren't made (ns.keybindRows, ns.keybindsOffButton)") end
+			local list = table.concat(rows, ", ")
+			r:Verdict(rows[1] == "CINEMATIC_TOGGLE" and list:find("CINEMATIC_PINFRAME", 1, true) ~= nil
+				and rows[#rows] == "CINEMATIC_TOGGLETOOLTIPS", ("%d rows, General first, the tooltip key last: %s"):format(#rows, list))
+			r:Verdict(not (list:find("CINEMATIC_VISION_", 1, true) or list:find("CINEMATIC_CAM", 1, true)
+				or list:find("CUSTOMTRIGGER", 1, true)), "no vision, camera or scene key rows")
+			local body = button:GetParent():GetParent()
+			r:Verdict(body:IsVisible() and #Switches(body) == 0, ("rows shown, no switch on them (%d)"):format(#Switches(body)))
+			r:Verdict(not button:IsShown(), "every key on: no Turn keys back on button")
+			r:Shot("Keybinds, one page", { behind = SettingsPanel })
+			r:Sleep(1)
+			ns.db[TAB .. 4] = false
+			local host = body:GetParent()
+			host:Hide()
+			host:Show()
 			r:Sleep(0.3)
-			r:Shot("the Keybinds tab, its first section", { behind = SettingsPanel })
+			r:Verdict(button:IsVisible() and not Cinematic_KeyOn("CINEMATIC_CAM_COZY") and Cinematic_KeyOn("CINEMATIC_TOGGLE"),
+				"the old Cameras tab off: its keys off, the others on, the button shown")
+			r:Shot("Keybinds, some keys off: the button on top", { behind = SettingsPanel })
+			button:Click()
+			r:Sleep(0.3)
+			r:Verdict(not button:IsShown() and Cinematic_KeyOn("CINEMATIC_CAM_COZY"), "clicked: the keys on, the button gone")
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		-- (Profiles, the same move, 2026-12-08: "add a tab after General for

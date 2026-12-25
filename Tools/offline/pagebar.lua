@@ -227,32 +227,50 @@ if helpBar then
 end
 
 -- Keybinds: a tab of the Cinematic page's Settings since 2026-12-05 ("keybinds
--- could go in a tab after general?"); each section a folder tab of its own
--- since 2026-12-06 ("make each section in keybinds a tab"; headings between),
--- one shown at a time, each tab its section's container (tabOn:Keybinds:<n>,
--- right-click flips it).
+-- could go in a tab after general?"); one page of rows since 2026-12-25 (a
+-- folder tab per section, each with a switch, before). The visions', cameras'
+-- and scene keys have no row but still work (Bindings.xml); a tab a player had
+-- switched off keeps its keys off till the page's button turns them on.
 Check(ns.settingsCanvases.Keybinds == nil, "Keybinds no page of its own")
-Open("Keybinds")
-if ns.MakeKeybindsBody then ns.MakeKeybindsBody() end
-local sections = ns.keybindSections or {}
-Check(#sections >= 3, ("its sections made: %d"):format(#sections))
-local tabs, flips = 0, 0
-for _, section in ipairs(sections) do
-	local tab = section.tabButton
-	if tab and tab:GetText() == section.tab then tabs = tabs + 1 end
-	if tab and tab.flipKey == ("tabOn:Keybinds:%d"):format(section.index) then flips = flips + 1 end
-end
-Check(tabs == #sections and tabs > 0, ("a tab each, named for it: %d of %d"):format(tabs, #sections))
-Check(flips == #sections, ("each tab its section's container (tabOn:Keybinds:<n>): %d of %d"):format(flips, #sections))
-local shownOk = true
-for want = 1, math.min(#sections, 3) do
-	if ns.PickKeybindsSection then ns.PickKeybindsSection(want) end
-	for n, section in ipairs(sections) do
-		if section.body:IsShown() ~= (n == want) then shownOk = false end
+do
+	local TAB = "tabOn:Keybinds:"
+	Open("Keybinds")
+	if ns.MakeKeybindsBody then ns.MakeKeybindsBody() end
+	local has = {}
+	for _, action in ipairs(ns.keybindRows or {}) do has[action] = true end
+	Check(has.CINEMATIC_TOGGLE and has.CINEMATIC_PINFRAME and has.CINEMATIC_TOGGLETOOLTIPS and has.CINEMATIC_STOPCAM,
+		("its rows made: %d"):format(#(ns.keybindRows or {})))
+	local extra = {}
+	for action in pairs(has) do
+		if action:find("^CINEMATIC_VISION_") or action:find("^CINEMATIC_CAM") or action:find("CUSTOMTRIGGER") then extra[#extra + 1] = action end
 	end
+	Check(#extra == 0, "no row for the visions, cameras or scene keys " .. table.concat(extra, " "))
+	-- Every key of ours is still a binding, each asking its old tab's switch.
+	local xml = io.open("Bindings.xml", "rb"):read("*a")
+	local OLD = { CINEMATIC_TOGGLE = 1, CINEMATIC_KEYMAP = 1, CINEMATIC_CAMWHEEL = 2,
+		["CLICK CinematicMenuWheelButton:LeftButton"] = 2, ["CLICK CinematicWorldMarkerWheelButton:LeftButton"] = 2,
+		CINEMATIC_VISION_HEAL = 3, CINEMATIC_VISION_CARD = 3, ["CLICK CinematicQuestItemButton:LeftButton"] = 3,
+		CINEMATIC_CAM_IDLE = 4, CINEMATIC_CAM_DEATH = 4, CINEMATIC_SHOULDERCAM = 4, CINEMATIC_MOUSELOOK = 4, CINEMATIC_STOPCAM = 4,
+		["CLICK CinematicChatTargetButton:LeftButton"] = 4, CINEMATIC_CUSTOMTRIGGER1 = 5, CINEMATIC_CUSTOMTRIGGER5 = 5,
+		CINEMATIC_PINFRAME = 6, CINEMATIC_TOGGLETOOLTIPS = 6 }
+	local wrong = {}
+	for action, tab in pairs(OLD) do
+		if ns.KeybindTabKey(action) ~= TAB .. tab or not xml:find('name="' .. action .. '"', 1, true) then wrong[#wrong + 1] = action end
+	end
+	Check(#wrong == 0, "every key still a binding, on its old tab's switch " .. table.concat(wrong, " "))
+	Check(ns.KeybindTabKey("CLICK " .. ns.FRAME_KEY_BUTTON .. ":g1") == TAB .. 6, "a key group's too")
+	local button = ns.keybindsOffButton
+	Check(button and not button:IsShown() and not ns.KeybindsOff(), "every key on: no Turn keys back on button")
+	ns.db[TAB .. 4] = false
+	Check(not Cinematic_KeyOn("CINEMATIC_CAM_COZY") and Cinematic_KeyOn("CINEMATIC_TOGGLE") and ns.KeybindsOff(),
+		"the old Cameras tab off: its keys do nothing, the others work")
+	local wheels, kept = 0, ns.tabSwitchHooks[TAB]
+	ns.tabSwitchHooks[TAB] = function() wheels = wheels + 1 end
+	if button then button:GetScript("OnClick")(button, "LeftButton") end
+	ns.tabSwitchHooks[TAB] = kept
+	Check(ns.db[TAB .. 4] == true and wheels == 1 and button and not button:IsShown(),
+		"the button clicked: the keys on, the wheels told, the button gone")
 end
-Check(shownOk and ns.PickKeybindsSection ~= nil, "a tab picked: its section shown, no other")
-if ns.PickKeybindsSection then ns.PickKeybindsSection(1) end
 -- Style: one short line since 2026-12-05 ("could we hide style from the left
 -- nav"; hidden with redirectCategory cost gamepad blocked lines, stylelinepad):
 -- its line kept, never marked, no band or page lines under it; its pages

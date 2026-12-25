@@ -3,8 +3,8 @@
 --   python -I Tools/offline/run.py Tools/offline/wheelkeytabmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/wheelkeytabmatrix.lua forever --base <ref>
 -- The Marker wheel and the Menu wheel, each with its Wheels page on or off;
--- the Keybinds page's Wheels tab switched on or off (its switch clicked, as
--- its right-click does). Their keys click secure buttons (Bindings.xml can't
+-- the Keybinds page's old Wheels tab left off, or turned back on (the page's
+-- button). Their keys click secure buttons (Bindings.xml can't
 -- ask Cinematic_KeyOn), so the wheel's own "cineoff" stops the key. Each
 -- cell: the key opens the wheel or does nothing.
 -- The rule (decided 2026-11-25: a tab off = everything on it off): with the
@@ -50,8 +50,11 @@ Matrix.Run({
 		if not tabKey then return "no tab" end
 		db.wheelMasterOn, db[switch] = true, c.page == "on"
 		ns.ApplyWheelSwitches() -- (the wheel page's switch applied: its own Changed)
-		db[tabKey] = c.tab ~= "on" -- (the other way, then its switch clicked)
-		if not ns.FlipSettingKey(tabKey) then return "no tab switch" end
+		-- (No tabs since 2026-12-25: one left off stays off, read as the wheels are set; the
+		-- Keybinds page's Turn keys back on button turns it on and tells them.)
+		db[tabKey] = false
+		ns.ApplyWheelSwitches()
+		if c.tab == "on" then ns.TurnKeybindsOn() end
 		local out = frame:GetAttribute("cineoff") and "key=nothing" or "key=opens"
 		db[tabKey], db[switch] = true, true
 		ns.ApplyWheelSwitches()

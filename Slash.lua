@@ -90,7 +90,7 @@ local function PrintHelp()
 	Command("/cine error", L["has the addon hit any errors? Lists them, newest last"])
 	Command("/cine panic", L["stop for this session and put your UI and settings back (/cine resume to restart)"])
 	if not collecting then
-		print("  " .. L["Keybinds (toggle CineMode, hide the UI, start a camera) are on the Keybinds settings page."])
+		print("  " .. L["Keybinds (toggle CineMode, hide the UI, take a CineShot) are on the Keybinds settings page."])
 	end
 	logPrints = true
 end

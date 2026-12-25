@@ -281,8 +281,8 @@ end
 local xml = io.open("Bindings.xml", "rb"):read("*a")
 Check("Bindings.xml has the key", xml:find('name="CINEMATIC_PINFRAME"', 1, true) and xml:find("Cinematic_PinFrame()", 1, true))
 Check("the key has its name", type(BINDING_NAME_CINEMATIC_PINFRAME) == "string")
-Check("the key is on the Frames tab", ns.KEYBIND_TAB_OF and ns.KEYBIND_TAB_OF.CINEMATIC_PINFRAME == ns.KEYBIND_TAB_OF.frameKeys,
-	ns.KEYBIND_TAB_OF and ns.KEYBIND_TAB_OF.CINEMATIC_PINFRAME)
+Check("the key is on the key groups' old tab", ns.KeybindTabKey("CINEMATIC_PINFRAME") == ns.KeybindTabKey("CLICK " .. ns.FRAME_KEY_BUTTON .. ":g1"),
+	ns.KeybindTabKey("CINEMATIC_PINFRAME"))
 
 -- The pin key as a mouse click (ns.db.pinClick, Frames.lua; the Pin row's slots, Options.lua).
 do
