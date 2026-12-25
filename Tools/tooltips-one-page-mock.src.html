@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tooltips, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Tooltip Style page on one screen: a player's, an enemy's and an item's tooltip on top, a short Look list under them (theme, background, border, text, health bar). Every line opens its few settings in the same space, with a back button. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what label{display:flex;gap:8px;align-items:center}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+.tabs .sw{padding:0}.sum{overflow:hidden}
+.one h2{font-weight:400;font-size:14px;color:var(--gold);margin:0;height:30px;padding:9px 0 0 14px;line-height:1.2}
+#tips{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:26px;transform-origin:50% 50%}
+.tip{position:relative;flex:none;min-width:107px;padding:10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap}
+.tip>.z{position:absolute;padding:0}
+.tip .words{position:relative;line-height:1;padding:0}
+.tip .e,.tip .b{cursor:pointer}
+.tip .e{inset:0}.tip .b{inset:7px}
+.tip button:hover{outline:1.5px solid #ffffffc0;outline-offset:1px;border-radius:3px}
+.tip .hb{overflow:hidden}.tip .hb i{position:absolute;left:0;top:0;bottom:0;overflow:hidden}.tip .hb b{position:absolute;left:0;top:0;bottom:0}
+#shrunk{right:14px}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Tooltips, one page</h1><button id="again">Start over</button>
+<div id="what"><label>Game <select id="game"><option value="60">WoW Forever</option><option value="90">Retail</option></select></label><label>Language <select id="lang"></select></label></div>
+<ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px" data-t>Interface</div><div style="padding-left:20px" data-t>Combat</div><div style="padding-left:20px" data-t>Nameplates</div><div class="g" style="padding-left:20px" data-t>Info</div><div class="on" style="padding-left:30px" data-t>Mouseover</div><div style="padding-left:20px" data-t>Addons</div><div style="padding-left:10px" data-t>Camera</div><div style="padding-left:10px" data-t>Atmosphere</div><div style="padding-left:10px" data-t>Visions</div><div style="padding-left:10px" data-t>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span data-t>Mouseover</span><i class="sw on"></i></div>
+<div class="tabs"><span data-t>Hover Groups</span><span data-t>Tooltips</span><span class="on"><b style="font-weight:400" data-t>Tooltip Style</b> <button class="sw on" id="power" role="switch" style="transform:scale(.85)" aria-label="Tooltip Style"></button></span><span data-t>Cursor</span></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div><div id="say" role="status" hidden></div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img;
+const $=i=>document.getElementById(i),J=JSON.stringify;
+let lang="",level=60;
+// a word in the picked language, as the addon has it now (English where it has none)
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+// ---- the tooltips: a player's, an enemy's, an item's. Each line: words, its color ("" = the name's)
+const WHO={deDE:n=>`Stufe ${n} Orc-Schamane`,frFR:n=>`Chaman orc de niveau ${n}`,ruRU:n=>`Орк-шаман ${n}-го уровня`};
+const TIPS=[
+ {own:"#0070dd",name:"#ffffff",hp:.86,lines:()=>["Thrall",[(WHO[lang]||(n=>`Level ${n} Orc Shaman`))(level),"#fff"]]},
+ {own:"#cc4d38",name:"#cc4d38",hp:.64,lines:()=>[T("Gnarlpine Ambusher"),[T("Level 6 Humanoid"),"#fff"],[T("Gnarlpine"),"#fff"]]},
+ {own:"#a335ee",name:"#a335ee",lines:()=>[T("Staff of the Wandering Moon"),[T("Item Level 40"),"#ffd100"],[T("Two-Hand"),"#fff"],[T("+12 Intellect"),"#fff"]]}];
+
+// ---- settings ("" = Style General's or the game's), one for each saved setting of TooltipStyle.lua
+const GAME={back:"game",alpha:100,border:"",bs:1,bc:"#000000",font:"",size:100,nc:"game",out:"-1",sh:"",bar:"under",tex:"",hc:"game",h:8,grad:"off",gc:"#1a1a1a",dir:"right",ground:0};
+const KEYS={back:["back","alpha"],border:["border","bs","bc"],text:["size","font","nc","out","sh"],bar:["bar","tex","hc","h","grad","gc","dir","ground"]};
+const TEX=DATA.tex,FONTS=DATA.fonts,BORDERS=[["","Default"],["game","The game's"],["none","None"],["thin","Thin"],["thick","Thick"],["colored","In its color"],["custom","My own"]];
+const nameIn=(list,v)=>T((list.find(e=>e[0]===v)||["",""])[1]);
+let st={},off=false,past=[],stack=["home"],try1=null,clicks=0,mark=0,done=[],live=null;
+const view=()=>stack[stack.length-1];
+const V=k=>off?GAME[k]:try1&&try1.k===k?try1.v:st[k]??GAME[k];
+const put=(k,v)=>{delete st[k];if(v!==GAME[k])st[k]=v};
+const isOwn=ks=>!off&&ks.some(k=>st[k]!==undefined);
+
+// ---- drawing, at the game's own size, as TooltipStyle.lua places it
+const cssUrl=n=>`url(${IMG[n]})`,usual=t=>t===""||t==="game";
+const mixc=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,"0")).join("");
+const rgba=(c,a)=>`rgba(${[1,3,5].map(i=>parseInt(c.substr(i,2),16)).join()},${a})`;
+const DARK="#08080a",WAY={right:"to right",left:"to left",down:"to bottom"};
+const noFont=()=>["ruRU","koKR","zhCN","zhTW"].includes(lang); // (DressFonts leaves the game's font there)
+function tip(t){const b=V("back"),A=V("alpha")/100,e=V("border"),ours=b!=="game",lined=!usual(e)&&e!=="none",n=e==="thick"?2:e==="custom"?V("bs"):1,line=e==="colored"?t.own:e==="custom"?V("bc"):"#000";
+ // the game's back starts 5 in, under its edge; one of ours 1 in, and a line inside that
+ let h=ours?`<i class="z" style="inset:1px;background:${rgba(b==="dark"?DARK:b,A)}"></i>`:`<i class="z" style="inset:5px;background:${rgba("#0d0d1b",.765*A)}"></i>`;
+ if(usual(e))h+=`<i class="z" style="inset:0;border:9px solid transparent;border-image:${cssUrl("edge")} 9"></i>`;
+ if(lined)h+=`<i class="z" style="inset:1px;box-shadow:inset 0 0 0 ${n}px ${line}"></i>`;
+ h+=`<button class="z e" data-p="border" aria-label="Border"></button><button class="z b" data-p="back" aria-label="Background"></button>`;
+ const o=+V("out"),f=V("font"),z=V("size")/100;
+ t.lines().forEach((l,i)=>{const[w,c]=i?l:[l,V("nc")==="class"?t.own:t.name];
+  h+=`<button class="words" data-p="text" ${i?'tabindex="-1"':""} style="font-size:${(i?12:14)*z}px;color:${c};${!usual(f)&&!noFont()?`font-family:'f${f}',MarcellusHere,serif;`:""}${o>0?`-webkit-text-stroke:${o*1.4}px #000;paint-order:stroke fill;`:""}${V("sh")==="none"?"":"text-shadow:1px 1px 0 #000;"}">${esc(w)}</button>`});
+ if(t.hp&&V("bar")!=="none"){const top=V("bar")==="top",away=lined?3:top?2:1,c=V("hc")==="game"?"#00ff00":V("hc"),g=V("grad"),to=g==="shade"?mixc(c,"#000000",.65):V("gc"),x=V("tex");
+  const fill=`background:${x==="flat"?"":cssUrl(usual(x)?"bargame":"bar"+x)+" 0 0/100% 100% no-repeat,"}${g==="off"?`linear-gradient(${c},${c})`:`linear-gradient(${WAY[V("dir")]},${c},${to})`};background-blend-mode:multiply`;
+  h+=`<button class="z hb" data-p="bar" aria-label="Health bar" style="left:2px;right:2px;height:${V("h")}px;${top?"bottom":"top"}:calc(100% + ${away}px);background:rgba(0,0,0,${V("ground")/100})"><i style="width:${t.hp*100}%"><b style="width:${100/t.hp}%;${fill}"></b></i></button>`}
+ return `<div class="tip">${h}</div>`}
+const PART={back:"back",border:"border",text:"text",textMore:"text",bar:"bar",barMore:"bar"};
+function drawStage(){const s=$("stage"),id=document.activeElement?.id;
+ s.innerHTML=`<div id="tips">${TIPS.map(tip).join("")}</div>${off?`<span class="corner" style="left:14px">${esc(T("Off"))}</span>`:past.length?`<button class="corner" id="undo">${esc(T("Undo"))}</button>`:""}`;
+ // (too wide for the stage, in big text: all three smaller, and how much, as on Name Style)
+ const tips=$("tips"),all=[...tips.children],w=all.reduce((n,e)=>n+e.offsetWidth,52),k=Math.min(1,583/w);
+ if(k<1){tips.style.transform=`scale(${k})`;tips.style.left=tips.style.right="-200px";s.insertAdjacentHTML("beforeend",`<span class="corner" id="shrunk">${Math.round(k*100)} %</span>`)}
+ if(id&&$(id)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+
+// ---- rows
+const SEG=(k,l,o)=>({t:"seg",k,l,o}),SEL=(k,l,o)=>({t:"sel",k,l,o}),COL=(k,l,lead=[])=>({t:"col",k,l,lead}),SL=(k,l,a,b,s,u)=>({t:"slide",k,l,a,b,s,u}),NAV=(to,l,ks)=>({t:"nav",to,l,ks});
+const PAGES={
+ back:()=>[COL("back","Color",["game","dark"]),SL("alpha","Opacity",20,100,5," %")],
+ border:()=>[SEL("border","Border",BORDERS),...(V("border")==="custom"?[SL("bs","Size",1,10,1," px"),COL("bc","Color")]:[])],
+ text:()=>[SL("size","Size",80,140,5," %"),SEG("nc","Name color",[["game","Default"],["class","Class"]]),...(noFont()?[]:[SEL("font","Font",FONTS)]),NAV("textMore","More",["out","sh"])],
+ textMore:()=>[SEL("out","Outline",[["-1","Default"],["0","None"],["1","Thin"],["2","Thick"]]),SEL("sh","Shadow",[["","Default"],["game","The game's"],["on","On"],["none","None"]])],
+ bar:()=>[SEG("bar","Position",[["under","Below"],["top","Above"],["none","Hidden"]]),...(V("bar")==="none"?[]:[SEL("tex","Texture",TEX),COL("hc","Color",["game"]),SL("h","Height",2,12,1," px"),NAV("barMore","More",["grad","gc","dir","ground"])])],
+ barMore:()=>[SEG("grad","Gradient",[["off","Off"],["shade","Darker"],["on","Your color"]]),...(V("grad")==="on"?[COL("gc","Fades to")]:[]),...(V("grad")==="off"?[]:[SEG("dir","Direction",[["right","Left to right"],["left","Right to left"],["down","Top to bottom"]])]),SL("ground","Bar background",0,100,5," %")]};
+const TITLE={back:"Background",border:"Border",text:"Text",textMore:"More",bar:"Health bar",barMore:"More"};
+const PAL=["#c41f1f","#e67e22","#ffb400","#e8d44d","#46b04a","#2fb3a5","#3b7dd8","#8e5bd0","#d264a8","#9a9aa2","#ffffff"];
+const dotOf=c=>`<i style="background:${c}"></i>`;
+const SUM={back:()=>{const b=V("back"),a=V("alpha");return (b==="game"?T("Default"):b==="dark"?T("Dark"):dotOf(b))+(a<100?`${b[0]==="#"?"":", "}${a} %`:"")},
+ border:()=>nameIn(BORDERS,V("border"))+(V("border")==="custom"?dotOf(V("bc")):""),
+ text:()=>esc(nameIn(FONTS,noFont()?"":V("font")))+(V("size")!==100?`, ${V("size")} %`:""),
+ bar:()=>V("bar")==="none"?T("Hidden"):esc(nameIn(TEX,V("tex")))+(V("bar")==="top"?", "+T("Above").toLowerCase():"")+(V("hc")==="game"?"":dotOf(V("hc")))};
+const ownDot=(ks,l)=>isOwn(ks)?`<button class="own" data-clear="${ks.join()}" title="Set here. Click for the usual." aria-label="${esc(l)}: back to the usual"></button>`:"";
+function rowHtml(R,i){const id=`c${i}`,dot=ownDot(R.t==="nav"?R.ks:[R.k],R.l),L=esc(T(R.l));
+ if(R.t==="nav")return `<div class="r nav" data-to="${R.to}">${dot}<button class="nm" id="${id}">${L}</button><span class="sum"></span><i class="go">&gt;</i></div>`;
+ const v=V(R.k);let c="";
+ if(R.t==="slide")c=`<input type="range" id="${id}" aria-label="${L}" min="${R.a}" max="${R.b}" step="${R.s}" value="${v}"><output>${v}${R.u}</output>`;
+ if(R.t==="seg")c=`<div class="seg">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-n="${n}" class="${a===v?"on":""}" aria-pressed="${a===v}">${esc(T(b))}</button>`).join("")}</div>`;
+ if(R.t==="sel")c=`<select class="q" id="${id}" aria-label="${L}">${R.o.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${esc(T(b))}</option>`).join("")}</select>`;
+ if(R.t==="col"){const all=[...R.lead,...PAL],other=!all.includes(v),tips={game:"Default",dark:"Dark"};
+  const look=a=>a==="game"?(R.k==="back"?"#0d0d1b;box-shadow:0 0 0 1px #9a9a9a":"#00d000"):a==="dark"?DARK+";box-shadow:0 0 0 1px #55555a":a;
+  c=`<div class="dots">${all.map((a,n)=>`<button id="${id}-${n}" data-c="${a}" class="${a===v?"on":""}" ${tips[a]?`data-t="${esc(T(tips[a]))}"`:""} aria-label="${L}: ${tips[a]?esc(T(tips[a])):"color "+(n-R.lead.length+1)}" aria-pressed="${a===v}"><i style="background:${look(a)}"></i></button>`).join("")}<label class="${other?"on":""}">${other?`<i style="background:${v}"></i>`:"+"}<input type="color" id="${id}-x" value="${other?v:"#1a1429"}" aria-label="${L}: another color"></label></div>`}
+ return `<div class="r">${dot}<span class="nm">${L}</span><div class="c">${c}</div></div>`}
+const step=fn=>{try1=null;const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+const trying=(el,k,v)=>{el.onmouseenter=()=>{try1={k,v};drawStage()};el.onmouseleave=()=>{try1=null;drawStage()}};
+function wire(host,list){[...host.children].forEach((el,i)=>{const R=list[i],set=v=>step(()=>put(R.k,v)),s=el.querySelector("[type=range]");
+ if(s){s.oninput=()=>{live=live||J(st);put(R.k,+s.value);s.nextElementSibling.textContent=s.value+R.u;drawStage()};s.onchange=()=>{if(live&&live!==J(st))past.push(live);live=null;draw();check()}}
+ const q=el.querySelector("select");if(q)q.onchange=()=>set(q.value);
+ el.querySelectorAll(".seg button").forEach(b=>{const v=R.o[+b.dataset.n][0];b.onclick=()=>set(v);trying(b,R.k,v)});
+ el.querySelectorAll("[data-c]").forEach(b=>{b.onclick=()=>set(b.dataset.c);trying(b,R.k,b.dataset.c)});
+ const x=el.querySelector("[type=color]");if(x)x.onchange=()=>set(x.value)})}
+
+// ---- under the stage
+const line1=(to,l,sum,dot="",go="&gt;")=>`<div class="ln" data-to="${to}">${dot}<button class="nm" id="g-${to}">${esc(T(l))}</button><span class="sum">${sum}</span><i class="go">${go}</i></div>`;
+function drawUnder(){const v=view(),u=$("under");
+ if(v==="home")u.innerHTML=`<div class="box one"><h2>${esc(T("Look"))}</h2>${line1("theme","Theme",esc(T("The game's")),"","»")}${Object.keys(KEYS).map(p=>line1(p,TITLE[p],SUM[p](),ownDot(KEYS[p],TITLE[p]))).join("")}</div>`;
+ else{const list=PAGES[v]();u.innerHTML=`<div class="head"><button id="back">${esc(T(TITLE[v]))}</button></div><div class="box" id="rows">${list.map(rowHtml).join("")}</div>`;wire($("rows"),list)}
+ u.querySelectorAll(".box").forEach(b=>{b.classList.toggle("gone",off);b.inert=off})}
+function draw(){const id=document.activeElement?.id;drawStage();drawUnder();$("power").className="sw "+(off?"":"on");$("power").setAttribute("aria-checked",!off);if(id&&$(id))$(id).focus({preventScroll:true})}
+let sayT;const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{$("say").hidden=true},2200)};
+function open(to){try1=null;if(to==="theme")return say("Opens Style > General > Themes");stack.push(to);draw()}
+function back(){try1=null;if(stack.length>1)stack.pop();draw()}
+$("power").onclick=()=>{off=!off;draw()};
+$("under").onclick=e=>{const t=e.target;if(t.closest("#back"))return back();
+ const c=t.closest("[data-clear]");if(c)return step(()=>{for(const k of c.dataset.clear.split(","))delete st[k]});
+ const n=t.closest("[data-to]");if(n)open(n.dataset.to)};
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){st=JSON.parse(past.pop());return draw()}if(off)return;
+ const p=t.closest("[data-p]")?.dataset.p;if(!p){stack=["home"];return draw()}if(PART[view()]!==p){stack=["home"];open(p)}};
+$("stage").onmouseover=e=>{const p=e.target.closest("[data-p]")?.dataset.p;document.querySelectorAll("#under .ln .nm").forEach(n=>n.style.color=p&&n.parentElement.dataset.to===p?"var(--gold)":"")};
+$("stage").onmouseleave=()=>document.querySelectorAll("#under .nm").forEach(n=>n.style.color="");
+addEventListener("keydown",e=>{if(e.key==="Escape"&&stack.length>1)back()});
+
+// ---- over the window: what the mock can show
+const LANGS={"":"English",deDE:"Deutsch",esES:"Español",frFR:"Français",itIT:"Italiano",ptBR:"Português",ruRU:"Русский",koKR:"한국어",zhCN:"简体中文",zhTW:"繁體中文"};
+$("lang").innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+const still=[...document.querySelectorAll("[data-t]")].map(e=>[e,e.textContent]);
+$("lang").onchange=()=>{lang=$("lang").value;for(const[e,t]of still)e.textContent=T(t);draw()};
+$("game").onchange=()=>{level=+$("game").value;draw()};
+const TASKS=[["A dark background",()=>st.back==="dark"],["Bigger text",()=>st.size>100],["The border in the unit's or item's color",()=>st.border==="colored"],["Health bar above",()=>st.bar==="top"]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st={};off=false;past=[];done=[];clicks=mark=0;stack=["home"];draw();check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();
+Promise.all(["MarcellusHere",...FONTS.map(f=>"f"+f[0])].map(f=>document.fonts.load(`16px '${f}'`))).catch(()=>0).then(draw);
+}
+</script>
+</body>
+</html>

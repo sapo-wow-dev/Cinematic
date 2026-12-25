@@ -318,6 +318,15 @@ local function Swatches(parent, onPick)
 			found = found or b.on
 			b.color:SetShown(color ~= nil)
 			if color then b.color:SetVertexColor(color[1], color[2], color[3]) end
+			-- (row.rim: a line round a color as dark as the box, tooltips' own backs.)
+			local rim = row.rim and color and color[1] + color[2] + color[3] < 0.4
+			if rim and not b.rim then
+				b.rim = Dot(b, 17, "BORDER")
+				b.rim:SetPoint("CENTER")
+				b.rim:SetDrawLayer("BORDER", 2)
+				b.rim:SetVertexColor(0.5, 0.5, 0.52)
+			end
+			if b.rim then b.rim:SetShown(rim and true or false) end
 			b.word:SetText(word or "")
 			b:SetPoint("LEFT", (n - 1) * 25, 0)
 			b:Paint()

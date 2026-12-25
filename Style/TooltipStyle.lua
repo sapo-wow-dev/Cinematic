@@ -4,7 +4,7 @@
 -- or none), their words' font, size and outline, players' and NPCs' names
 -- in class or reaction colors, and the health bar under unit tooltips: where
 -- it goes, its texture and height. Which lines show and when: the UI
--- Manager's Tooltips page (TooltipParts.lua).
+-- Manager's Tooltips page (TooltipParts.lua). Its page: Style/TooltipPage.lua.
 
 local _, ns = ...
 local CreateFrame, hooksecurefunc = ns.TimedFile("Style/TooltipStyle.lua")
@@ -170,6 +170,13 @@ local function DressSkin(skin, look, r, g, b)
 	local kind, size, er, eg, eb = ns.StyleBorder(look, "tooltipEdge")
 	if kind == "colored" then er, eg, eb = r or 0.6, g or 0.6, b or 0.6 end
 	local lined = kind == "line" or kind == "colored"
+	-- (In the game's own edge: as far in as the game's back is, not out past its round corners. 2026-12-25.)
+	local center = kind == "game" and br ~= nil and skin.center or nil
+	if skin.backIn ~= center then
+		skin.backIn = center
+		skin.back:ClearAllPoints()
+		skin.back:SetAllPoints(center or skin)
+	end
 	-- (A shaped panel in place of the rectangle and its lines, a little bigger
 	-- than the tooltip: the first and last lines sit close to its corners.)
 	skin.themeSliceOut = SHAPE_OUT
@@ -195,8 +202,26 @@ local function SetAlphaOf(region, alpha)
 	end
 end
 
+-- (A line of ours round the game's back: the back out to it, else 4 pixels see-through between them. The game puts
+-- it back itself each time it lays a tooltip's edge out; otherwise as its TooltipDefaultLayout has it. 2026-12-25.)
+local widened = setmetatable({}, { __mode = "k" }) -- slice -> true
+local function PlaceCenter(slice, wide)
+	local center, first, last = slice.Center, slice.TopLeftCorner, slice.BottomRightCorner
+	if not (center and first and last) or not (wide or widened[slice]) then return end
+	widened[slice] = wide or nil
+	center:ClearAllPoints()
+	if wide then
+		center:SetPoint("TOPLEFT", slice, "TOPLEFT", 1, -1)
+		center:SetPoint("BOTTOMRIGHT", slice, "BOTTOMRIGHT", -1, 1)
+	else
+		center:SetPoint("TOPLEFT", first, "BOTTOMRIGHT", -4, 4)
+		center:SetPoint("BOTTOMRIGHT", last, "TOPLEFT", 4, -4)
+	end
+end
+
 local function DressSlice(slice, look)
 	local ours = look and BackColor(look)
+	PlaceCenter(slice, look and not ours and EdgeMovesBar(look) or false)
 	local fill = not look and 1 or ours and 0 or tonumber(look.tooltipAlpha) or 1
 	local edge = not look and 1 or look.tooltipEdge == "game" and 1 or 0
 	for _, region in ipairs({ slice:GetRegions() }) do
@@ -212,6 +237,12 @@ end
 local ROMAN = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""]
 local FONT_OBJECTS = { "GameTooltipHeaderText", "GameTooltipText", "GameTooltipTextSmall" }
 local ownFonts = {}
+-- A font object's letters in the look: its file, size and outline (own: the game's).
+local function Letters(own, look)
+	return ROMAN and ns.StyleFontFile(look.tooltipFont) or own[1], own[2] * (tonumber(look.tooltipTextSize) or 1),
+		ns.OutlinedFlags and ns.OutlinedFlags(own[3], tonumber(look.tooltipOutline) or 0) or own[3]
+end
+ns.TOOLTIP_FONT_PICK = ROMAN -- (its page: no Font row where the game's letters stay)
 local function DressFonts(look)
 	local plain = not look or (look.tooltipFont == "game" and (tonumber(look.tooltipTextSize) or 1) == 1
 		and (tonumber(look.tooltipOutline) or 0) == 0)
@@ -232,14 +263,7 @@ local function DressFonts(look)
 						ownFonts[name] = own
 					end
 				end
-				if own then
-					local file = own[1]
-					if ROMAN then
-						file = ns.StyleFontFile(look.tooltipFont) or file
-					end
-					font:SetFont(file, own[2] * (tonumber(look.tooltipTextSize) or 1),
-						ns.OutlinedFlags and ns.OutlinedFlags(own[3], tonumber(look.tooltipOutline) or 0) or own[3])
-				end
+				if own then font:SetFont(Letters(own, look)) end
 			end
 			ns.SetTextShadow(font, look and look.tooltipShadow)
 		end
@@ -371,6 +395,7 @@ local function Dress(tooltip, look, r, g, b)
 	local skin = skins[tooltip]
 	if not skin and look then
 		skin = MakeSkin(slice, tooltip)
+		skin.center = slice.Center
 		skins[tooltip] = skin
 	end
 	if skin then
@@ -499,21 +524,53 @@ loader:SetScript("OnEvent", function(self)
 	ns.RefreshTooltipStyle()
 end)
 
--- The page's preview: an enemy's tooltip with its health bar, and an epic
--- item's, dressed by the same code (and in the same font objects).
-local PREVIEW_TIPS = {
-	{ kind = "unit", color = { 1, 0.13, 0.13 }, health = 0.64, lines = {
-		{ "Gnarlpine Ambusher", "header" }, { "Level 6 Humanoid", "text", { 1, 1, 1 } },
-		{ "Gnarlpine", "text", { 1, 1, 1 } } } },
-	{ kind = "item", color = { 0.64, 0.21, 0.93 }, lines = {
+-- Tooltips drawn by the same code, for the page (ns.MakeTooltipSample) and the previews elsewhere: a player's and an
+-- enemy's with their health bars, and an epic item's. A line: its words, its font, its color (none: the name's).
+-- (The game's own colors, GameTooltip_UnitColor and GameTooltip.xml: a player of your side in white, an NPC by its
+-- reaction, the bar 0 1 0. Drawn white and 0 0.83 0 till 2026-12-25.)
+local WHITE_TEXT = { 1, 1, 1 }
+local BAR_GREEN, BAR_FILL = { 0, 1, 0 }, "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill"
+local function Hostile()
+	local color = FACTION_BAR_COLORS and FACTION_BAR_COLORS[2]
+	return color and type(color.r) == "number" and { color.r, color.g, color.b } or { 0.8, 0.3, 0.22 }
+end
+local function Shaman()
+	local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS.SHAMAN
+	return color and type(color.r) == "number" and { color.r, color.g, color.b } or { 0, 0.44, 0.87 }
+end
+-- (The game's own words, in its language.)
+local function LevelLine()
+	local race = C_CreatureInfo and C_CreatureInfo.GetRaceInfo and C_CreatureInfo.GetRaceInfo(2)
+	race = type(race) == "table" and race.raceName
+	local class = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE.SHAMAN
+	local words, level = _G.TOOLTIP_UNIT_LEVEL_RACE_CLASS, ns.isRetail and 90 or 60
+	if type(words) == "string" and type(race) == "string" and type(class) == "string" then
+		local ok, line = pcall(string.format, words, level, race, class)
+		if ok then return line end
+	end
+	return L["Level 60 Orc Shaman"]
+end
+local TIPS = {
+	player = { color = Shaman, name = WHITE_TEXT, health = 0.86, lines = {
+		{ "Thrall", "header" }, { LevelLine, "text", WHITE_TEXT } } },
+	enemy = { color = Hostile, health = 0.64, lines = {
+		{ "Gnarlpine Ambusher", "header" }, { "Level 6 Humanoid", "text", WHITE_TEXT }, { "Gnarlpine", "text", WHITE_TEXT } } },
+	item = { color = function() return { 0.64, 0.21, 0.93 } end, lines = {
 		{ "Staff of the Wandering Moon", "header" }, { "Item Level 40", "text", { 1, 0.82, 0 } },
-		{ "Two-Hand", "text", { 1, 1, 1 } }, { "+12 Intellect", "text", { 1, 1, 1 } },
+		{ "Two-Hand", "text", WHITE_TEXT }, { "+12 Intellect", "text", WHITE_TEXT },
 		{ "Equip: Restores 4 mana per 5 sec.", "text", { 0.12, 1, 0 } } } },
 }
+local function Words(line)
+	if type(line[1]) == "function" then return line[1]() end
+	return line[1] == "Thrall" and "Thrall" or L[line[1]]
+end
 
-local function PreviewTip(holder, info)
+-- (count: how many of its lines, all unless said.)
+local function MakeTip(holder, kind, count)
+	local info = TIPS[kind]
 	local tip = CreateFrame("Frame", nil, holder)
 	tip:SetSize(220, 60)
+	tip.info, tip.color = info, info.color()
 	if _G.NineSliceUtil and _G.NineSliceUtil.ApplyLayoutByName then
 		tip.NineSlice = CreateFrame("Frame", nil, tip, "NineSlicePanelTemplate")
 		tip.NineSlice:SetAllPoints()
@@ -532,29 +589,125 @@ local function PreviewTip(holder, info)
 	words:SetAllPoints()
 	tip.words = words -- (its level: set as it's drawn, the page moving it up after it's made)
 	tip.lines = {}
-	for i, line in ipairs(info.lines) do
-		local text = words:CreateFontString(nil, "OVERLAY", line[2] == "header" and "GameTooltipHeaderText" or "GameTooltipText")
-		text:SetText(L[line[1]])
+	for i = 1, count or #info.lines do
+		local text = words:CreateFontString(nil, "OVERLAY", info.lines[i][2] == "header" and "GameTooltipHeaderText" or "GameTooltipText")
 		text:SetJustifyH("LEFT")
 		if i == 1 then
 			text:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, -10)
 		else
 			text:SetPoint("TOPLEFT", tip.lines[i - 1], "BOTTOMLEFT", 0, -2)
 		end
-		local c = line[3] or info.color
-		text:SetTextColor(c[1], c[2], c[3])
 		tip.lines[i] = text
 	end
 	if info.health then
 		local bar = CreateFrame("StatusBar", nil, tip)
 		bar:SetMinMaxValues(0, 1)
 		bar:SetValue(info.health)
-		bar:SetStatusBarColor(0, 0.83, 0)
 		bar.cineGround = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
 		bar.cineGround:SetAllPoints()
 		tip.bar = bar
 	end
 	return tip
+end
+
+local function DrawTipBar(tip, look)
+	local bar = tip.bar
+	bar:ClearAllPoints()
+	if not ns.TooltipBarSpot(bar, tip, look) then
+		if look.tooltipBar == "top" then
+			bar:SetPoint("BOTTOMLEFT", tip, "TOPLEFT", 2, 2)
+			bar:SetPoint("BOTTOMRIGHT", tip, "TOPRIGHT", -2, 2)
+		else
+			bar:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", 2, -1)
+			bar:SetPoint("TOPRIGHT", tip, "BOTTOMRIGHT", -2, -1)
+		end
+	end
+	bar:SetHeight(tonumber(look.tooltipBarHeight) or GAME_BAR_HEIGHT)
+	bar:SetShown(look.tooltipBar ~= "none")
+	if not ns.SetBarTexture(bar, look.tooltipBarTexture, true) then
+		bar:SetStatusBarTexture(BAR_FILL)
+		bar:GetStatusBarTexture():SetDesaturated(false)
+	end
+	local r, g, b = unpack(BAR_GREEN)
+	if look.tooltipBarColor == "custom" then
+		r, g, b = look.tooltipBarR or 0, look.tooltipBarG or 0.83, look.tooltipBarB or 0
+	end
+	bar:SetStatusBarColor(r, g, b)
+	-- (Its gradient, else flat: the color on the fill itself clears one.)
+	ns.UnitStyleSetFade(bar:GetStatusBarTexture(), r, g, b, ns.UnitStyleFade(look, "tooltip", "tooltipGradDir"))
+	bar.cineGround:SetColorTexture(0, 0, 0, tonumber(look.tooltipBarGround) or 0)
+	ns.DressBarShape(bar, bar.cineGround)
+end
+
+-- One of them in the look as it is now, as big as its words (least: its smallest width).
+local function DrawTip(tip, look, least)
+	local wide, high = 0, 18
+	for i, text in ipairs(tip.lines) do
+		local line = tip.info.lines[i]
+		local name = line[2] == "header" and "GameTooltipHeaderText" or "GameTooltipText"
+		-- (The font object again, for its shadow; then the look's letters, which a slider being dragged hasn't given it.)
+		text:SetFontObject(name)
+		local own = ownFonts[name] or _G[name] and { _G[name]:GetFont() }
+		if own and type(own[1]) == "string" and type(own[2]) == "number" then
+			text:SetFont(Letters({ own[1], own[2], own[3] or "" }, look))
+		end
+		text:SetText(Words(line))
+		local color = line[3] or look.tooltipNames ~= "class" and tip.info.name or tip.color
+		text:SetTextColor(color[1], color[2], color[3])
+		local w, h = text:GetStringWidth(), text:GetStringHeight()
+		wide = math.max(wide, type(w) == "number" and w or 0)
+		high = high + (type(h) == "number" and h or 12) + 2
+	end
+	tip:SetSize(math.max(least or 0, wide + 20), high)
+	Dress(tip, look, unpack(tip.color))
+	tip.words:SetFrameLevel((tip.NineSlice or tip):GetFrameLevel() + 5)
+	if tip.bar then DrawTipBar(tip, look) end
+end
+
+-- The page's (Style/TooltipPage.lua): the three side by side, each in the middle of the row's height. sample:Dress(room)
+-- draws them as the settings are now, closer together where that fits them in room, and gives how wide and how high they
+-- are together, their bars counted.
+local GAP, CLOSE = 26, 12
+function ns.MakeTooltipSample(parent)
+	local sample = CreateFrame("Frame", nil, parent)
+	sample.tips = { MakeTip(sample, "player"), MakeTip(sample, "enemy"), MakeTip(sample, "item", 4) }
+	function sample:Dress(room)
+		self:SetScale(1) -- (words measured at full size: shrunk, they measured otherwise and the fit wandered, 74 to 77 %, qaa42)
+		local look, wide, high = Look(), 0, 0
+		for _, tip in ipairs(self.tips) do
+			DrawTip(tip, look)
+			wide = wide + tip:GetWidth()
+		end
+		local gap = math.max(CLOSE, math.min(GAP, (room - wide) / (#self.tips - 1)))
+		wide = 0
+		for i, tip in ipairs(self.tips) do
+			if i > 1 then wide = wide + gap end
+			tip:ClearAllPoints()
+			tip:SetPoint("LEFT", self, "LEFT", wide, 0)
+			wide = wide + tip:GetWidth()
+			local bar = tip.bar and tip.bar:IsShown() and tip.bar:GetHeight() + BAR_GAP or 0
+			high = math.max(high, tip:GetHeight() + bar * 2)
+		end
+		self:SetSize(wide, high)
+		return wide, high
+	end
+	-- As big as scale has it, a border's lines as thick as on the real tooltip: shrunk with it, 2 px at 74 % came out 2 on
+	-- one side, 1 on the others (seen in game, 2026-12-25).
+	function sample:Fit(scale)
+		self:SetScale(scale)
+		if scale == 1 then return end
+		local look = Look()
+		for _, tip in ipairs(self.tips) do
+			local border = skins[tip] and skins[tip].border
+			if border and border:IsShown() then
+				local _, size, r, g, b = ns.StyleBorder(look, "tooltipEdge")
+				if look.tooltipEdge == "colored" then r, g, b = unpack(tip.color) end
+				local px = ns.UnitsToPixels(border, size / scale)
+				if px then ns.DressStyleEdges(border, ns.PixelsToUnits(border, math.max(1, math.floor(px + 0.5))), r, g, b, 1, false) end
+			end
+		end
+	end
+	return sample
 end
 
 function ns.MakeTooltipPreview(parent, width)
@@ -565,182 +718,16 @@ function ns.MakeTooltipPreview(parent, width)
 	caption:SetPoint("TOPLEFT", 6, -5)
 	caption:SetText(L["Preview"])
 	caption.searchSkip = true
-	local unit, item = PreviewTip(holder, PREVIEW_TIPS[1]), PreviewTip(holder, PREVIEW_TIPS[2])
+	local unit, item = MakeTip(holder, "enemy"), MakeTip(holder, "item")
 	unit:SetPoint("TOPLEFT", holder, "TOPLEFT", 20, -40)
 	item:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -20, -26)
-	local function Fit(tip)
-		local wide, high = 0, 16
-		for _, text in ipairs(tip.lines) do
-			local w, h = text:GetStringWidth(), text:GetStringHeight()
-			if type(w) == "number" and w > wide then wide = w end
-			high = high + (type(h) == "number" and h or 12) + 2
-		end
-		tip:SetSize(math.max(140, wide + 22), high)
-	end
 	function holder:Refresh()
 		ns.StyleScene(self, 0.5, 0.85)
 		local look = Look()
-		for _, tip in ipairs({ unit, item }) do
-			local info = tip == unit and PREVIEW_TIPS[1] or PREVIEW_TIPS[2]
-			-- (Fonts set again, so the text takes the font objects' new look.)
-			for i, text in ipairs(tip.lines) do
-				text:SetFontObject(info.lines[i][2] == "header" and "GameTooltipHeaderText" or "GameTooltipText")
-				text:SetText(L[info.lines[i][1]])
-				local c = info.lines[i][3] or info.color
-				text:SetTextColor(c[1], c[2], c[3])
-			end
-			local name = tip.lines[1]
-			if tip == unit and look.tooltipNames ~= "class" then
-				name:SetTextColor(1, 1, 1)
-			else
-				name:SetTextColor(unpack(info.color))
-			end
-			Fit(tip)
-			Dress(tip, look, unpack(info.color))
-			tip.words:SetFrameLevel((tip.NineSlice or tip):GetFrameLevel() + 5)
-		end
-		local bar = unit.bar
-		bar:ClearAllPoints()
-		if not ns.TooltipBarSpot(bar, unit, look) then
-			if look.tooltipBar == "top" then
-				bar:SetPoint("BOTTOMLEFT", unit, "TOPLEFT", 2, 2)
-				bar:SetPoint("BOTTOMRIGHT", unit, "TOPRIGHT", -2, 2)
-			else
-				bar:SetPoint("TOPLEFT", unit, "BOTTOMLEFT", 2, -1)
-				bar:SetPoint("TOPRIGHT", unit, "BOTTOMRIGHT", -2, -1)
-			end
-		end
-		bar:SetHeight(tonumber(look.tooltipBarHeight) or 8)
-		bar:SetShown(look.tooltipBar ~= "none")
-		if not ns.SetBarTexture(bar, look.tooltipBarTexture, true) then
-			bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-			bar:GetStatusBarTexture():SetDesaturated(false)
-		end
-		local cr, cg, cb = 0, 0.83, 0
-		if look.tooltipBarColor == "custom" then
-			cr, cg, cb = look.tooltipBarR or 0, look.tooltipBarG or 0.83, look.tooltipBarB or 0
-		end
-		bar:SetStatusBarColor(cr, cg, cb)
-		-- (Its gradient, else flat: the color on the fill itself clears one.)
-		local fill, fade = bar:GetStatusBarTexture(), ns.UnitStyleFade(look, "tooltip", "tooltipGradDir")
-		ns.UnitStyleSetFade(fill, cr, cg, cb, fade)
-		bar.cineGround:SetColorTexture(0, 0, 0, tonumber(look.tooltipBarGround) or 0)
-		ns.DressBarShape(bar, bar.cineGround)
+		DrawTip(unit, look, 140)
+		DrawTip(item, look, 140)
 	end
 	holder:SetScript("OnShow", holder.Refresh)
 	return holder
-end
-
--- The page itself.
-
-function ns.CreateTooltipStylePanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Tooltip Style"])
-	-- (The Mouse icon's Tooltip Style tab, 2026-11-16: its tabs over the title.)
-	local mouseTabs = ns.PageTabs(content, ns.ShowInTabs("mouse"), ns.ShowInIndex("mouse", "Tooltip Style"))
-	title:SetPoint("TOPLEFT", mouseTabs, "BOTTOMLEFT", 8, -14)
-	local intro = kit.PageIntro(content, title,
-		L["How the game's tooltips look."])
-
-	local preview -- (below: drawn again as each setting changes)
-	local function Changed()
-		ns.RefreshTooltipStyle()
-		if preview then preview:Refresh() end
-	end
-
-	local switch = kit.PageSwitch(content, "tooltipStyle", L["Enable Page"],
-		L["When on, tooltips look the way this page sets them. When off, they use the game's own look."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
-	-- a step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local rows = ns.StyleRows(kit, content, stack, Changed, "tooltipStyle")
-
-	preview = ns.MakeTooltipPreview(content, 480)
-	stack:Add(preview, "label")
-	ns.StylePopout(preview, kit.Tooltip) -- (StylePages.lua)
-	kit.AddControl(preview)
-
-
-	-- The look, on the page itself (the Style pages' template, StylePages.lua's
-	-- rows.Look, inline): Bar (the health bar), Text (the words), Border (the
-	-- edge) and Background.
-	local OUTLINES = { [0] = L["None"], L["Thin"], L["Thick"] }
-	local function BarOn(db) return rows.On(db) and db.tooltipBar ~= "none" end
-	stack:Header(content, L["Look"])
-	rows.Look("", L["Tooltips"], {
-		inline = true,
-		tabs = { default = function(key) return ns.DEFAULTS[key] end, source = ns.PageLookSource,
-			copyKind = "tooltipLook", copyName = L["Tooltips"] },
-		texture = { "tooltipBarTexture", L["The health bar's fill, including textures other addons share."], label = L["Health bar:"], test = BarOn, tint = { 0, 0.83, 0 } },
-		barColor = function(look)
-			look.Choices(L["Position:"], "tooltipBar", {
-				{ "under", L["Under it"], L["Under the tooltip, where the game puts it."] },
-				{ "top", L["Along the top"] },
-				{ "none", L["None"] },
-			})
-			look.Choices(L["Color:"], "tooltipBarColor", {
-				{ "game", L["The game's"], L["Green, or the color the game gives that unit."] },
-				{ "custom", L["Custom"], L["A color of your own (below)."] },
-			}, BarOn)
-			look.Chips(L["Its color"], { "tooltipBarR", "tooltipBarG", "tooltipBarB" }, L["The health bar's color, for Custom."],
-				function(db) return BarOn(db) and db.tooltipBarColor == "custom" end)
-			-- (Its gradient: from its color to a darker one of it or one of your
-			-- own, and which way. As Unit Frames'.)
-			look.Choices(L["Gradient:"], "tooltipGradient", {
-				{ "off", L["Off"] },
-				{ "shade", L["Darker"], L["It fades to a darker shade of its own color."] },
-				{ "on", L["Your color"], L["It fades to the color below."] },
-			}, BarOn)
-			look.Chips(L["Fades to"], { "tooltipGradR", "tooltipGradG", "tooltipGradB" }, L["The color it fades to."],
-				function(db) return BarOn(db) and db.tooltipGradient == "on" end)
-			look.Choices(L["Gradient way:"], "tooltipGradDir", {
-				{ "right", L["Left to right"], L["Its color at the left."] },
-				{ "left", L["Right to left"], L["Its color at the right."] },
-				{ "down", L["Top to bottom"], L["Its color at the top: lit from above."] },
-			}, function(db) return BarOn(db) and db.tooltipGradient ~= "off" end)
-		end,
-		ground = function(look)
-			look.Slider("tooltipBarGround", L["Dark ground"], 0, 100, 5, "%d%%", 100, L["How dark it is behind the bar."],
-				BarOn)
-			look.Slider("tooltipBarHeight", L["Height"], 2, 12, 1, "%d", nil, L["The health bar's height."], BarOn)
-		end,
-		font = { "tooltipFont", L["The font for the words."] },
-		textSize = function(look)
-			look.Slider("tooltipTextSize", L["Text size"], 80, 140, 5, "%d%%", 100,
-				L["How big the words are, next to their usual size."])
-		end,
-		textColor = function(look)
-			look.Choices(L["Name color:"], "tooltipNames", {
-				{ "game", L["The game's"] },
-				{ "class", L["Class or reaction"], L["Players' names in class colors, NPCs' in red, yellow or green."] },
-			})
-		end,
-		outline = { "tooltipOutline", L["A black border around the letters, for see-through backgrounds."],
-			names = OUTLINES },
-		outlineColor = false, -- (the game's text: its outline is always black)
-		shadow = { "tooltipShadow" },
-		border = { "tooltipEdge", L["The tooltip's edge, plain or in the unit's or item's color."], label = L["Edge:"],
-			opts = { game = true, colored = true } },
-		backColor = function(look)
-			look.Choices(L["Background:"], "tooltipBack", {
-				{ "game", L["The game's"] },
-				{ "dark", L["Dark"] },
-				{ "custom", L["Custom"], L["A color of your own (below)."] },
-			})
-			look.Chips(L["Its color"], { "tooltipBackR", "tooltipBackG", "tooltipBackB" },
-				L["The background's color, for Custom."], function(db) return rows.On(db) and db.tooltipBack == "custom" end)
-		end,
-		backAlpha = function(look)
-			look.Slider("tooltipAlpha", L["Opacity"], 20, 100, 5, "%d%%", 100, L["How see-through the background is."])
-		end,
-	})
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	end
-	ns.LazyPageBody(canvas, "Tooltip Style", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Tooltip Style", L["Tooltip Style"])
 end
 end) -- (ns.Module "style")
