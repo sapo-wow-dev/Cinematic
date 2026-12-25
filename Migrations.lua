@@ -9409,6 +9409,140 @@ STEPS[#STEPS + 1] = function()
 	ns.db.farNamesTwoThirdsV1 = true
 end
 
+-- Unit Frames' Style is one page since 2026-12-26 (Tools/unit-frames-one-page-plan.md): a unit frame's or a
+-- cast bar's own look is only what was changed on it, the rest goes by All frames' or All cast bars'. Before,
+-- it was a whole copy of Default's, filled in for everyone. So: with a look of its own (its gate on), what's
+-- the same as Default's now goes, and the rest stays; without one, the copy nothing read goes. Colors go or
+-- stay by threes, a border with its size and color. Also: cast bars start on All cast bars' look (the game's
+-- before: written where left out); your cast bar's width counts whatever its look (back to the game's where it
+-- didn't); your bar's page is on the Cast Bars tab, under its switch (that one off with yours on: on, with
+-- the others left to the game). Nothing looks different: Tools/offline/ownlooksmatrix.lua.
+-- The live settings, saved profiles, reset points, backups and older shared codes.
+-- Cost: once ever, ~300 keys per saved copy.
+local OWN_LOOKS = { { kind = "uf", gate = "ufOwn_", ids = { "PLAYER", "TARGET", "FOCUS", "PET", "TOT", "PARTY" } },
+	{ kind = "plateCast", gate = "plateCastOwn_", ids = { "PLAYER", "TARGET", "BOSS" } } }
+local function OwnLookGroups(kind)
+	local groups, byStem = {}, {}
+	ns.EachOwnLookKey(kind, function(key)
+		local stem = ns.OwnLookBorder(key)
+		if not stem and key:find("[RGB]$") then
+			stem = key:sub(1, -2)
+			for _, part in ipairs({ "R", "G", "B" }) do if ns.DEFAULTS[stem .. part] == nil then stem = nil break end end
+		end
+		stem = stem or key
+		if not byStem[stem] then
+			byStem[stem] = {}
+			groups[#groups + 1] = byStem[stem]
+		end
+		table.insert(byStem[stem], key)
+	end)
+	return groups
+end
+-- One saved copy (base: what it leaves out is as there; nil: the defaults).
+function ns.OwnLooksForImport(store, base)
+	if type(store) ~= "table" then return end
+	local kept = type(store.styleThemeKept) == "table" and store.styleThemeKept or nil -- (before the last theme pick, for its Undo)
+	local function Live(key, default)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = default end
+		return value
+	end
+	local function Before(key, default)
+		local value = kept[key]
+		if value == nil or value == "default" then return Live(key, default) end
+		return value
+	end
+	-- (Your bar's width first: it asks the gate as it was.)
+	-- (Never saved: it was the game's. What it's left out against already starts on.)
+	if not (store.plateCastOn_PLAYER and Live("plateCastOwn_PLAYER", false)) then
+		if Live("plateCastPlayerWidth", 1) ~= 1 then store.plateCastPlayerWidth = 1 end
+		if Live("plateCastPlayerWidthUnit", "pct") ~= "pct" then store.plateCastPlayerWidthUnit = "pct" end
+	end
+	for _, look in ipairs(OWN_LOOKS) do
+		local groups = OwnLookGroups(look.kind)
+		for _, id in ipairs(look.ids) do
+			local gate = look.gate .. id
+			local views = {}
+			if Live(gate, false) then views[1] = Live end
+			if kept and Before(gate, false) then views[#views + 1] = Before end
+			local any = false
+			for _, group in ipairs(groups) do
+				local same = true
+				for _, Get in ipairs(views) do
+					for _, key in ipairs(group) do
+						local default = ns.DEFAULTS[key]
+						if Get(ns.OwnLookKey(key, id), default) ~= Get(key, default) then same = false end
+					end
+					-- (A border's size and color only count with one of your own, or General's.)
+					local border = ns.OwnLookBorder(group[1])
+					if border and not same then
+						local kind, all = Get(ns.OwnLookKey(border, id), "general"), Get(border, "general")
+						if kind == all and kind ~= "custom" then same = true end
+					end
+				end
+				for _, key in ipairs(group) do
+					local own = ns.OwnLookKey(key, id)
+					if same then
+						store[own] = nil
+						if kept then kept[own] = nil end
+					else
+						any = true
+						store[own] = Live(own, ns.DEFAULTS[key])
+						if kept and kept[own] == "default" then kept[own] = nil end
+					end
+				end
+			end
+			if not any and Live(gate, false) then store[gate] = false end
+			if kept and look.kind == "plateCast" then kept[gate] = Live(gate, false) end
+			store[(look.kind == "uf" and "ufStarted_" or "plateCastStarted_") .. id] = nil
+			for _, part in ipairs({ "Size", "R", "G", "B" }) do
+				if look.kind == "uf" then store["ufBorder" .. part .. "_" .. id] = nil end
+			end
+		end
+	end
+	for _, id in ipairs({ "PLAYER", "TARGET", "BOSS" }) do
+		if store["plateCastOn_" .. id] == nil then store["plateCastOn_" .. id] = false end
+	end
+	if Live("unitCastStyle", true) == false and Live("playerCastStyle", true) ~= false then
+		local yours = store.plateCastOn_PLAYER or Live("playerCastName", "game") ~= "game" or Live("playerCastTimer", false)
+		if yours then
+			store.unitCastStyle, store.plateCastOn_TARGET, store.plateCastOn_BOSS = true, false, false
+		end
+	end
+end
+function ns.OwnLooksForOld(db)
+	local Convert = ns.OwnLooksForImport
+	local function Base(name)
+		local ok, base = pcall(ns.RawProfileBase, name)
+		return ok and type(base) == "table" and base or nil
+	end
+	Convert(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, Base(name))
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Convert(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.ownLooksV1 then return end
+	if not ns.newInstall then
+		-- (Style left out: once it's back, its defaults are what's compared.)
+		if not ns.ModuleLoaded("style") then return end
+		ns.OwnLooksForOld(ns.db)
+	end
+	ns.db.ownLooksV1 = true
+end
+
 -- Personal Resources' Style dresses a WoW Forever druid's second mana bar too since 2026-12-26 (prdFormMana). With the
 -- page on already it stays the game's, as they had it, till they change something on the page (Style/PersonalPage.lua).
 -- The live settings, saved profiles, reset points, backups and older shared codes. Off: nothing written, there's no

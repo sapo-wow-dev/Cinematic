@@ -27,7 +27,6 @@ local _, ns = ...
 local BACK = {
 	-- (third: the HUD sub-tab it opens at, not the last one picked there)
 	{ "Unit Style", "HUD:units", "units" }, { "Unit Cast Style", "HUD:units", "units" },
-	{ "Player Cast Style", "HUD:units", "playercast" },
 	{ "Personal Style", "HUD:prd" }, { "Raid Style", "HUD:party" }, { "Action Style", "HUD:bars" },
 	{ "Cooldown Manager Style", "HUD:cdm" }, { "Minimap Style", "HUD:minimap" },
 	{ "Bubble Style", "Chat bubbles" }, { "Tooltip Style", "Tooltips" },

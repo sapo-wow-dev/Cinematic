@@ -256,6 +256,7 @@ function ns.ExportProfile(name, longForm)
 		-- (20261226: names start on the Game theme: one from before left following the main theme out,
 		-- ns.NameThemeMainForImport. And the flight's progress line is up the whole way, ns.FlightLineEdgesOldForImport.
 		-- And four more service NPC kinds are ticked, ns.ServiceKindsOldForImport.
+		-- 20261227: a unit frame's or cast bar's own look is only what was changed on it, ns.OwnLooksForImport.
 		-- 20261229: Personal Resources' Style dresses a druid's second mana bar: ns.PersonalFormForImport.)
 		defaultsSince = 20261229,
 	}
@@ -420,6 +421,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Names' Flight masters, Innkeepers, Bankers and Stable masters, ticked since 20261226: one from before left them out as off.)
 	if (tonumber(data.defaultsSince) or 0) < 20261226 and ns.ServiceKindsOldForImport then
 		ns.ServiceKindsOldForImport(data.settings)
+	end
+	-- (And a unit frame's or cast bar's own look, a whole copy before 20261227: what's the same as All's goes.)
+	if (tonumber(data.defaultsSince) or 0) < 20261227 and ns.OwnLooksForImport and ns.ModuleLoaded("style") then
+		ns.OwnLooksForImport(data.settings)
 	end
 	-- (And a druid's second mana bar, the game's before 20261229.)
 	if (tonumber(data.defaultsSince) or 0) < 20261229 and ns.PersonalFormForImport then

@@ -171,16 +171,15 @@ local okOff, errOff = pcall(fight.Refresh, fight)
 Check("fight: taken off with secret sizes", okOff, errOff)
 _G.issecretvalue = secretCheck
 
--- Your cast bar its own tab (2026-11-20): its switch is Your Cast Bar's
--- (playerCastStyle), not the Cast Bars tab's (unitCastStyle), each under the
--- Unit Frames style icon.
-Check("your bar's tab switch under Unit Frames' style", ns.PageSwitchOf("playerCastStyle") == "ufStyle",
+-- Your cast bar on the Cast Bars tab (2026-12-26; its own tab from 2026-11-20): its switch under that tab's
+-- (unitCastStyle). Players with that tab off and yours on keep their look: ns.OwnLooksForImport, ownlooksmatrix.lua.
+Check("your bar's switch under the Cast Bars tab's", ns.PageSwitchOf("playerCastStyle") == "unitCastStyle",
 	ns.PageSwitchOf("playerCastStyle"))
 db.plateCastOn_PLAYER, db.plateCastFrame_PLAYER, db.plateCastGameAs_PLAYER = true, false, true
 local mine = ns.MakeCastLookSample(UIParent, "unit", 1, "PLAYER")
 db.unitCastStyle = false
 mine:Refresh()
-Check("Cast Bars tab off: your bar keeps its look", CopyShown(mine), tostring(CopyShown(mine)))
+Check("Cast Bars tab off: your bar goes back to the game's", not CopyShown(mine), tostring(CopyShown(mine)))
 db.unitCastStyle, db.playerCastStyle = true, false
 mine:Refresh()
 Check("Your Cast Bar tab off: your bar the game's", not CopyShown(mine), tostring(CopyShown(mine)))

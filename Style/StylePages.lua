@@ -646,7 +646,7 @@ end
 -- page's hub (Options.lua's HUBS, tabOf), named Style there (ns.PageTabs). Style
 -- General's Pages tab shows them all as cards (GeneralStyle.lua's GALLERY).
 ns.STYLE_PAGES = {
-	["Unit Style"] = true, ["Unit Cast Style"] = true, ["Player Cast Style"] = true, ["Personal Style"] = true,
+	["Unit Style"] = true, ["Unit Cast Style"] = true, ["Personal Style"] = true,
 	["Raid Style"] = true, ["Action Style"] = true, ["Cooldown Manager Style"] = true,
 	["Combat Text Style"] = true, ["Self Text Style"] = true,
 	["Nameplate Style"] = true, ["Nameplate Marks"] = true, ["Name Style"] = true,
@@ -1369,10 +1369,8 @@ local SHOW_IN_TABS = {
 		-- (backSection: its gear opens Show at that sub-tab, not the last one
 		-- picked there: Your Cast Bar's at Cast bar. The user, 2026-11-24.)
 		{ "Unit Frames", "Unit Style", "How the unit frames look.", backSection = "units" },
-		-- (PlateCastStyle.lua's unit frames' page: target & focus, boss & arena, and the Default row)
+		-- (UnitPage.lua too: yours, target & focus, boss & arena. Yours a tab of its own 2026-11-20 to 2026-12-26.)
 		{ "Cast Bars", "Unit Cast Style", "How the unit frames' cast bars look.", backSection = "units" },
-		-- (...and yours, its own tab since 2026-11-20)
-		{ "Your Cast Bar", "Player Cast Style", "How your cast bar looks.", backSection = "playercast" },
 	},
 	-- (The personal resource display: the HUD's PRD section, PersonalResources.lua's
 	-- page at its PRD parts, PersonalStyle.lua's look.)

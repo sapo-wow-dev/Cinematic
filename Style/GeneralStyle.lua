@@ -512,7 +512,6 @@ local GALLERY = {
 	{ "Interface", {
 		-- ([3]: its card's name, where its tab's (Cast Bars) is another's too)
 		{ "Unit Style", "HUD:units" }, { "Unit Cast Style", "HUD:units", "Unit Frame Cast Bars" },
-		{ "Player Cast Style", "HUD:units" },
 		{ "Personal Style", "HUD:prd" }, { "Raid Style", "HUD:party" }, { "Action Style", "HUD:bars" },
 		{ "Cooldown Manager Style", "HUD:cdm" }, { "Combat Text Style" }, { "Self Text Style", "Combat Text Style" },
 		{ "Nameplate Style", "Nameplates" },

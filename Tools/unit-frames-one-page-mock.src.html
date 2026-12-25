@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unit Frames, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Unit Frames Style page on one screen: the player, target, focus, pet, target of target and party frames on top, a Look list (theme, bars, name, portrait, border) and a list of frames to change on their own, with a second tab for cast bars. Every line opens its few settings in the same space, with a back button. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+#what input{width:18px;height:18px;accent-color:var(--green)}
+.looks button{padding:2px 12px;border-radius:7px;color:#b3b3b3}.looks button:hover{color:var(--gold)}.looks button.on{background:#3b3b40;color:#fff}
+.tabs .sw{padding:0}.sum{overflow:hidden}
+.looks{display:flex;gap:4px;height:22px;margin:9px 0 0 8px;font-size:13px}
+#stage{margin-top:9px}#under{height:318px}
+#frames{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-evenly}
+#frames>div{display:flex;justify-content:space-evenly;align-items:center}
+.f{position:relative;flex:none;transition:opacity .12s}
+.f.dim{opacity:.3}
+.f>*{position:absolute;padding:0}
+.f .pic1{background-size:100% 100%}
+.f [data-p]{cursor:pointer}
+.f button:hover,.f button.now{outline:1.5px solid #ffffffc0;outline-offset:1px;border-radius:3px}
+.f .nmx{display:flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1}
+.f .nmx.l{justify-content:flex-start}
+.f .lv{display:grid;place-items:center;color:#ffd100;font-size:12px;line-height:1}
+.fill{position:absolute;left:0;top:0;bottom:0;overflow:hidden}
+.fill i{position:absolute;left:0;top:0;bottom:0}
+#who{right:12px}
+.shapes{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 0;padding:10px 8px 8px}
+.shapes button{text-align:center;font-size:13px;color:var(--soft);display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:8px;padding:5px 0}
+.shapes button:hover{color:var(--gold)}.shapes .on{color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.shapes b{width:50px;height:50px;position:relative;display:block}
+.shapes b>*{position:absolute}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Unit Frames, one page</h1><button id="again">Start over</button>
+<div id="what"><label>Language <select id="lang"></select></label><label><input type="checkbox" id="raid"> Party uses raid frames</label></div>
+<ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px" data-t>Interface</div><div class="g" style="padding-left:20px" data-t>Combat</div><div class="on" style="padding-left:30px" data-t>Unit Frames</div><div style="padding-left:30px" data-t>Party &amp; Raid</div><div style="padding-left:30px" data-t>Action Bars</div><div style="padding-left:20px" data-t>Nameplates</div><div style="padding-left:20px" data-t>Info</div><div style="padding-left:20px" data-t>Addons</div><div style="padding-left:10px" data-t>Camera</div><div style="padding-left:10px" data-t>Atmosphere</div><div style="padding-left:10px" data-t>Visions</div><div style="padding-left:10px" data-t>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span data-t>Unit Frames</span><i class="sw on"></i></div>
+<div class="tabs"><span data-t>Show</span><span data-t>Show Advanced</span><span class="on"><b style="font-weight:400" data-t>Style</b> <button class="sw on" id="power" role="switch" style="transform:scale(.85)" aria-label="Style"></button></span><em data-t>All styles »</em></div>
+<div class="looks"><button id="tab-units" data-t>Unit Frames</button><button id="tab-cast" data-t>Cast Bars</button></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div><div id="say" role="status" hidden></div>
+</div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img;
+const $=i=>document.getElementById(i),J=JSON.stringify;
+let lang="";
+// a word in the picked language, as the addon has it now (English where it has none)
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+// ---- the frames: UnitStyle.lua's FRAMES, places from UnitFrameCopy.lua's recipes (x, y, w, h)
+const BIG={PLAYER:{w:198,h:71,art:"artPlayer",face:[6.7,5,60,60],health:[70,29,124,20],power:[70,48,124,9],name:[74,15,116,13],circle:[0,43,30,30]},
+ TARGET:{w:194,h:68,art:"artTarget",face:[129.2,3.3,57.5,57.5],strip:[-1,10,132,15],health:[2,25,126,20],power:[2,45,126,9],name:[5,11,117,13],circle:[166,41,30,30]}};
+const SMALL={w:120,h:49,art:"artSmall",face:[5,5,37,37],health:[45,17.5,70,11],power:[45,29.5,70,7],name:[44,5,70,11]};
+const F={PLAYER:["Player",BIG.PLAYER,"Thrall","SHAMAN",.86,.4,60],TARGET:["Target",BIG.TARGET,"Gnoll Brute","hostile",.62,1,12],FOCUS:["Focus",BIG.TARGET,"Jaina Proudmoore","MAGE",.95,.7,60],
+ PET:["Pet",SMALL,"Wolf","friendly",1,.5],TOT:["Target of target",SMALL,"Thrall","SHAMAN",.86,.4],PARTY:["Party",SMALL,"Varian","WARRIOR",.7,.8]};
+// ---- the cast bars: PlateCastStyle.lua's SAMPLE_KINDS (w, h) and SAMPLES
+const C={YOURS:["Your cast bar",208,11,"cast"],TARGETS:["Target & focus",150,10,"locked"],BOSS:["Boss & arena",120,10,"channel"]};
+const SPELL={cast:"Fireball",channel:"Drain Life",locked:"Shadow Bolt",stop:"Interrupted"};
+const SEES={SHAMAN:"#0070dd",MAGE:"#3fc7eb",WARRIOR:"#c69b6d",hostile:"#e03022",friendly:"#22c32e"};
+const strips=id=>id==="all"||id==="TARGET"||id==="FOCUS";
+
+// ---- settings: one's own > All's ("" = Style General's or the game's)
+const TABS={
+ units:{ids:Object.keys(F),label:id=>F[id][0],parts:["bars","name","portrait","border"],
+  game:{tex:"",hc:"game",h1:"#33cc66",h2:"#ffcc1a",h3:"#e62626",grad:"off",g1:"#1a1a1a",pgrad:"off",g2:"#0d0d33",dir:"right",border:"",bs:1,bc:"#000000",back:50,nc:"game",font:"",out:"-1",ns:100,sh:"",cut:"game",nb:"auto",nbc:"#1a1a1a",face:"game",shape:"game"},
+  keys:{bars:["tex","hc","h1","h2","h3","grad","g1","pgrad","g2","dir"],name:["nc","font","out","ns","sh","cut","nb","nbc"],portrait:["face","shape"],border:["border","bs","bc","back"]}},
+ cast:{ids:Object.keys(C),label:id=>C[id][0],parts:["bar","text","icon","border"],
+  game:{src:"all",tex:"",spark:true,back:60,c1:"#ffb200",c2:"#40bf59",c3:"#9999a6",c4:"#d9261a",wu:"pct",wp:100,wx:208,border:"",bs:1,bc:"#000000",text:true,place:"game",align:"center",sec:false,ns:100,tc:"game",font:"",out:"",sh:"",icon:true,isize:100,shield:true,imp:true,tgt:true},
+  keys:{bar:["tex","spark","back","c1","c2","c3","c4","wu","wp","wx"],text:["text","place","align","sec","ns","tc","font","out","sh"],icon:["icon","isize","shield","imp","tgt"],border:["border","bs","bc"]}}};
+// (your bar's own, over whatever look it goes by: PlateCastStyle.lua's PlayerQuick)
+const OVER=["src","place","align","sec","wu","wp","wx"];
+const SHAPES=[["game","The game's"],["circle","Circle"],["square","Square"],["hex","Hexagon"],["diamond","Diamond"],["arch","Arch"],["cut","Cut square"],["eye","Eye"],["octagon","Octagon"],["shield","Shield"],["petal","Leaf"],["crystal","Crystal"],["none","None"]];
+const TEX=DATA.tex,FONTS=DATA.fonts,BORDERS=[["","Default"],["game","The game's"],["none","None"],["thin","Thin"],["thick","Thick"],["custom","My own"]];
+const nameIn=(list,v)=>T((list.find(e=>e[0]===v)||["",""])[1]);
+const fresh=()=>({units:{all:{},own:{}},cast:{all:{},own:{}},off:{units:false,cast:false}});
+let tab="units",st=fresh(),past=[],stack=[{t:"home"}],who="TARGET",hot="",mood="",try1=null,raid=false,clicks=0,mark=0,done=[],live=null;
+const view=()=>stack[stack.length-1],now=()=>TABS[tab],store=()=>st[tab];
+const shownIds=()=>now().ids.filter(i=>!(i==="PARTY"&&raid));
+const plain=(t,id,k)=>st.off[t]?TABS[t].game[k]:st[t].own[id]?.[k]??st[t].all[k]??TABS[t].game[k];
+function V(id,k){const G=now().game;if(st.off[tab])return G[k];const own=store().own[id];
+ if(try1&&try1.k===k&&(try1.r===id||try1.r==="all"&&own?.[k]===undefined))return try1.v;
+ if(tab==="cast"&&id!=="all"&&!OVER.includes(k)){const s=V(id,"src");if(s==="game"||s==="other")return G[k];
+  if(s==="frame"){const u=id==="YOURS"?"PLAYER":"TARGET",b=plain("units",u,"border");return k==="border"?(b===""||b==="game"?"":"none"):k==="back"?0:["tex","font","sh"].includes(k)?plain("units",u,k):k==="out"?(plain("units",u,k)==="-1"?"":plain("units",u,k)):G[k]}}
+ return own?.[k]??store().all[k]??G[k]}
+const isOwn=(id,ks)=>id!=="all"&&!st.off[tab]&&ks.some(k=>store().own[id]?.[k]!==undefined);
+function put(id,k,v){const s=store();if(id==="all"){delete s.all[k];if(v!==now().game[k])s.all[k]=v;return}
+ const o=s.own[id]=s.own[id]||{};delete o[k];if(v!==(s.all[k]??now().game[k]))o[k]=v;if(!Object.keys(o).length)delete s.own[id]}
+function clear(id,ks){const s=store();for(const k of ks)delete s.own[id]?.[k];if(s.own[id]&&!Object.keys(s.own[id]).length)delete s.own[id]}
+
+// ---- drawing, at the game's own size
+const box=([x,y,w,h],z)=>`left:${x*z}px;top:${y*z}px;width:${w*z}px;height:${h*z}px;`;
+const mixc=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,"0")).join("");
+const cssUrl=n=>`url(${IMG[n]})`,cutTo=n=>`-webkit-mask:${cssUrl(n)} 0 0/100% 100%;mask:${cssUrl(n)} 0 0/100% 100%;`;
+const face=f=>f&&f!=="game"?`font-family:'f${f}',MarcellusHere,serif;`:"";
+const usual=t=>t===""||t==="game"; // (Style General follows no theme here, so its Default is the game's)
+const inkOf=(id,px,c)=>{const o=+V(id,"out")||0;return `font-size:${px}px;${face(V(id,"font"))}color:${c};${o>0?`-webkit-text-stroke:${o*1.4}px #000;paint-order:stroke fill;`:""}${V(id,"sh")==="none"?"":"text-shadow:1px 1px 0 #000;"}`};
+const pen=document.createElement("canvas").getContext("2d");
+const wide=(t,px,f)=>{pen.font=`${px}px ${f&&f!=="game"?`'f${f}',`:""}MarcellusHere,serif`;return pen.measureText(t).width};
+const lineW=id=>{const b=V(id,"border");return usual(b)?0:b==="none"?-1:b==="custom"?V(id,"bs"):b==="thick"?2:1};
+const lineCss=id=>{const n=lineW(id);return n>0?`box-shadow:0 0 0 ${n}px ${V(id,"border")==="custom"?V(id,"bc"):"#000"};`:""};
+
+const barColor=id=>{const c=V(id,"hc"),h=F[id][4];return c==="game"?"#33cc22":c==="class"?SEES[F[id][3]]:c==="health"?(h>.5?mixc(V(id,"h2"),V(id,"h1"),(h-.5)*2):mixc(V(id,"h3"),V(id,"h2"),h*2)):c};
+const POWER={PLAYER:"#1070ff",TARGET:"#1070ff",FOCUS:"#1070ff",PET:"#f0c020",TOT:"#1070ff",PARTY:"#e02020"};
+const WAY={right:"to right",left:"to left",down:"to bottom"};
+// a fill: its color (or its fade) under a gray texture, as the game tints one
+const tint=(tex,col)=>`background:${tex?cssUrl(tex)+" 0 0/100% 100% no-repeat,":""}${col};background-blend-mode:multiply;`;
+function paint(id,c,grad,gc){const g=V(id,grad),to=g==="shade"?mixc(c,"#000000",.65):V(id,gc),t=V(id,"tex");
+ return tint(usual(t)?"healthGrey":t==="flat"?"":"bar"+t,g==="off"?`linear-gradient(${c},${c})`:`linear-gradient(${WAY[V(id,"dir")]},${c},${to})`)+(usual(t)?cutTo("healthGrey"):"")}
+function bar(id,r,z,k,still){const hp=k==="health",amt=F[id][hp?4:5],as=usual(V(id,"tex")),asGame=hp?as&&V(id,"hc")==="game"&&V(id,"grad")==="off":as&&V(id,"pgrad")==="off"&&POWER[id]==="#1070ff";
+ const css=asGame?`background:${cssUrl(hp?"health":"mana")} 0 0/100% 100%`:hp?paint(id,barColor(id),"grad","g1"):paint(id,POWER[id],"pgrad","g2"),n=lineW(id),E=still?"span":"button";
+ const back=n?`background:rgba(0,0,0,${V(id,"back")/100});${lineCss(id)}`:V(id,"shape")!=="game"?"background:#000000a0;":"";
+ return `<${E} ${still?"":`data-u="${id}" data-p="bars" aria-label="${F[id][0]}: ${hp?"health":"power"} bar"`} style="${box(r[k],z)}${back}"><span class="fill" style="width:${amt*100}%"><i style="width:${r[k][2]*z}px;${css}"></i></span></${E}>`}
+// a portrait, cut to a shape with its ring (a shape is drawn a little bigger than the picture's place)
+function portrait(id,x,y,s,shape,still){const c=V(id,"face")==="class"&&IMG["class"+F[id][3]],pic=cssUrl(c?"class"+F[id][3]:"face"+id),E=still?"span":"button",tag=still?"":`data-u="${id}" data-p="portrait" aria-label="${F[id][0]}: portrait"`;
+ if(shape==="none")return "";
+ if(shape==="game")return `<${E} ${tag} style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;border-radius:50%;background:${pic} center/100%"></${E}>`;
+ if(shape==="square")return `<${E} ${tag} style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:#111 ${pic} center/100%;box-shadow:0 0 0 1.5px #cca640"></${E}>`;
+ const g=s*((DATA.fit[shape]||1)*1.06-1)/2,at=`left:${x-g}px;top:${y-g}px;width:${s+2*g}px;height:${s+2*g}px;`,n="shape"+shape[0].toUpperCase()+shape.slice(1);
+ return `<${E} ${tag} style="${at}background:#111 ${pic} center/${s}px ${s}px no-repeat;${cutTo(n+"Cut")}"></${E}><i style="${at}background:#cca640;pointer-events:none;${cutTo(n+"Ring")}"></i>`}
+function frame(id,z,o={}){const[,r,name,sort,,,level]=F[id],shape=V(id,"shape"),art=shape==="game",big=!!level,pic=()=>portrait(id,...r.face.slice(0,3).map(v=>v*z),shape);let h="";
+ // the strip behind the name (target, focus): Default is the game's, gone with a shape of ours
+ const nb=V(id,"nb"),strip=r.strip&&(nb==="game"||nb==="custom"||nb==="auto"&&art)?(nb==="custom"?V(id,"nbc"):sort==="hostile"?"#d01810":"#2050c8"):"";
+ if(art)h+=pic()+`<i class="pic1" style="left:0;top:0;width:${r.w*z}px;height:${r.h*z}px;background-image:${cssUrl(r.art)};pointer-events:none"></i>`;
+ else h+=`<i style="${box([r.health[0],r.name[1]-1,r.health[2],r.health[1]-r.name[1]],z)}background:linear-gradient(#2a2c30e0,#121316e0)"></i>`;
+ if(strip)h+=`<i style="${box(r.strip,z)}${tint("strip",strip)}${cutTo("strip")}pointer-events:none"></i>`;
+ h+=bar(id,r,z,"health")+bar(id,r,z,"power")+(art?"":pic());
+ // a name too long for its box: the game's "..." or its first name only
+ const nc=V(id,"nc"),px=(big?11:10)*z*V(id,"ns")/100,room=r.name[2]*z,f=V(id,"font");let t=name;
+ if(wide(t,px,f)>room){if(V(id,"cut")==="first")t=t.split(" ")[0];else{while(t&&wide(t+"...",px,f)>room)t=t.slice(0,-1);t+="..."}}
+ h+=`<button class="nmx" data-u="${id}" data-p="name" aria-label="${F[id][0]}: name" style="${box(r.name,z)}${inkOf(id,px,nc==="white"?"#fff":nc==="class"?SEES[sort]:nc==="theme"?"#e8c56a":"#ffd100")}">${t}</button>`;
+ if(big&&shape!=="none")h+=`<i class="lv pic1" style="${box(r.circle,z)}background:${cssUrl("circle")} 0 0/100% 100%,radial-gradient(circle,#14110c 58%,transparent 60%);font-style:normal;font-size:${11*z}px;pointer-events:none">${level}</i>`;
+ return `<div class="f ${o.dim?"dim":""}" style="width:${r.w*z}px;height:${r.h*z}px">${h}</div>`}
+
+// one cast bar, two thirds through: its box and name under it, its icon at the left (yours has none in the game)
+function castBar(id,z,o={}){const[label,w0,hh]=C[id],mine=id==="YOURS",w=mine?(V(id,"wu")==="px"?V(id,"wx"):w0*V(id,"wp")/100):w0;z=Math.min(z,520/w);
+ const s=mood||C[id][3],plates=V(id,"src")==="other",place=mine?V(id,"place"):"game",shown=mine&&place!=="game"?place!=="hidden":V(id,"text"),tx=V(id,"tex"),amt=.64,n=lineW(id),under=shown&&place==="game";
+ const fill=usual(tx)?`background:${cssUrl("fill"+s)} 0 0/100% 100%`:tint(tx==="flat"?"":"bar"+tx,`linear-gradient(${V(id,{cast:"c1",channel:"c2",locked:"c3",stop:"c4"}[s])} 0 0)`);
+ const at=(p,css,inner="",l=label)=>`<button data-u="${id}" data-p="${p}" aria-label="${esc(l)}" style="${css}">${inner}</button>`;let h="";
+ const lift=place==="above"&&shown?14:0,B=(x,y,a,b)=>box([x,y+lift,a,b],z),px=10*z*V(id,"ns")/100,ink=inkOf(id,px,V(id,"tc")==="game"?"#fff":V(id,"tc"));
+ if(V(id,"imp")&&s==="locked")h+=`<i style="${B(0,0,w,hh)}box-shadow:0 0 ${7*z}px ${1.5*z}px #ffd10090;border-radius:4px;pointer-events:none"></i>`;
+ if(under&&!plates)h+=`<i style="${B(0,0,w,hh+13)}background:${cssUrl("castBox")} 0 0/100% 100%;pointer-events:none"></i>`;
+ h+=at("bar",B(0,0,w,hh)+(usual(tx)?`background:${cssUrl("castBack")} 0 0/100% 100%;`:`background:rgba(0,0,0,${V(id,"back")/100});`)+lineCss(id),`<span class="fill" style="width:${amt*100}%"><i style="width:${w*z}px;${fill}"></i></span>`);
+ if(!n&&!plates)h+=`<i style="${B(-1.5,-1.5,w+3,hh+3)}background:${cssUrl("castFrame")} 0 0/100% 100%;pointer-events:none"></i>`;
+ if(V(id,"spark")&&s!=="stop")h+=`<i style="${B(w*amt-2.5,-3.5,5,hh+7)}background:${cssUrl("spark")} 0 0/100% 100%;pointer-events:none"></i>`;
+ const is=(plates?11:20)*V(id,"isize")/100,ix=plates?0:-is-3,iy=plates?hh+1:hh/2+5-is/2;
+ if(!mine&&V(id,"icon"))h+=at("icon",B(ix,iy,is,is)+`background:${cssUrl("icon"+(IMG["icon"+s]?s:"cast"))} center/112%`,"",label+": icon");
+ if(!mine&&V(id,"shield")&&s==="locked")h+=`<i style="${B(ix+is/2-7,iy+is-9,14,16.5)}background:${cssUrl("shield")} 0 0/100% 100%;pointer-events:none"></i>`;
+ if(shown){const left=mine&&place==="inbar"&&V(id,"align")==="left",y=place==="inbar"?0:place==="above"?-14:hh;
+  h+=at("text",B(plates?14:0,y,plates?w-14:w,place==="inbar"?hh:13)+`display:flex;align-items:center;justify-content:${left||plates?"flex-start":"center"};padding:0 ${left?4*z:0}px;white-space:nowrap;line-height:1;`+ink,SPELL[s],label+": spell name")}
+ if(V(id,"sec"))h+=`<i style="${B(w-30,0,27,hh)}display:flex;align-items:center;justify-content:flex-end;font-style:normal;line-height:1;pointer-events:none;${ink}">0.9</i>`;
+ if(!mine&&V(id,"tgt")&&s!=="stop")h+=`<i style="${B(w-60,hh+1+(under?12:0),60,11)}text-align:right;font-style:normal;line-height:1.1;font-size:${8.5*z}px;color:#ffd9a0;text-shadow:1px 1px 0 #000;pointer-events:none">Thrall</i>`;
+ return `<div class="f ${o.dim?"dim":""}" style="width:${w*z}px;height:${(hh+13+lift)*z}px;margin:0 ${mine?0:14*z}px">${h}</div>`}
+const draw1=(id,z,o)=>tab==="units"?frame(id,z,o):castBar(id,z,o);
+
+// ---- the stage: all of them, or the one you opened
+const crowded=()=>view().t==="home";
+const PART={bars:"bars",byHealth:"bars",gradient:"bars",name:"name",nameMore:"name",strip:"name",portrait:"portrait",bar:"bar",castColors:"bar",text:"text",textMore:"text",icon:"icon"};
+function drawStage(){const v=view(),s=$("stage"),id=document.activeElement?.id;let h;const one=hot||(v.r&&v.r!=="all"?v.r:who);
+ if(crowded())h=(tab==="units"?[["PLAYER","TARGET","FOCUS"],["PET","TOT","PARTY"]]:[["YOURS"],["TARGETS","BOSS"]]).map(l=>`<div>${l.filter(u=>shownIds().includes(u)).map(u=>draw1(u,tab==="units"?.94:1.4,{dim:hot&&hot!==u})).join("")}</div>`).join("");
+ else h=`<div>${draw1(one,tab==="units"?(F[one][6]?1.55:2):2.2)}</div>`;
+ const low=crowded()&&tab==="units";s.className=low?"crowd":"";
+ const off=st.off[tab];
+ s.innerHTML=`<div id="frames">${h}</div>${off?`<span class="corner" style="left:14px;${low?"top:auto;bottom:6px":""}">${esc(T("Off"))}: ${esc(T("The game's").toLowerCase())}</span>`:past.length?`<button class="corner" id="undo">${esc(T("Undo"))}</button>`:""}${!crowded()&&v.r==="all"?`<select class="q corner" id="who" aria-label="Shown">${shownIds().map(u=>`<option value="${u}" ${u===who?"selected":""}>${esc(T(now().label(u)))}</option>`).join("")}</select>`:""}`;
+ if(!crowded()&&PART[v.t])s.querySelectorAll(`[data-p=${PART[v.t]}]`).forEach(e=>e.classList.add("now"));
+ if(id&&$(id)&&document.activeElement===document.body)$(id).focus({preventScroll:true})}
+
+// ---- rows
+const SEG=(k,l,o)=>({t:"seg",k,l,o}),SEL=(k,l,o)=>({t:"sel",k,l,o}),SW=(k,l)=>({t:"sw",k,l}),COL=(k,l,lead=[],mood)=>({t:"col",k,l,lead,mood}),SL=(k,l,a,b,s,u)=>({t:"slide",k,l,a,b,s,u}),NAV=(to,l,ks,sum)=>({t:"nav",to,l,ks,sum});
+const FADE=[["off","Off"],["shade","Darker"],["on","Your color"]],SHADOW=[["","Default"],["game","The game's"],["on","On"],["none","None"]];
+const ours=r=>!usual(V(r,"border"));
+const dotOf=c=>`<i style="background:${c}"></i>`;
+const TPL=[["game","The game's"],["cinematic","Cinematic"]];
+const PAGES={
+ bars:r=>[SEL("tex","Texture",TEX),COL("hc","Health color",["game","class","health"]),...(V(r,"hc")==="health"?[NAV("byHealth","By health",["h1","h2","h3"],()=>["h1","h2","h3"].map(k=>dotOf(V(r,k))).join(""))]:[]),
+  NAV("gradient","Gradient",["grad","g1","pgrad","g2","dir"],()=>[V(r,"grad")!=="off"&&T("Health"),V(r,"pgrad")!=="off"&&T("Power")].filter(Boolean).join(", ")||T("Off"))],
+ byHealth:()=>[COL("h1","At full"),COL("h2","At half"),COL("h3","Empty")],
+ gradient:r=>[SEG("grad","Health",FADE),...(V(r,"grad")==="on"?[COL("g1","Health fades to")]:[]),SEG("pgrad","Power",FADE),...(V(r,"pgrad")==="on"?[COL("g2","Power fades to")]:[]),
+  ...(V(r,"grad")+V(r,"pgrad")!=="offoff"?[SEG("dir","Direction",[["right","Left to right"],["left","Right to left"],["down","Top to bottom"]])]:[])],
+ name:r=>[SL("ns","Size",50,150,5," %"),SEG("nc","Color",[["game","Default"],["class","Class"],["white","White"],["theme","The theme's"]]),SEL("font","Font",FONTS),SEL("out","Outline",[["-1","Default"],["0","None"],["1","Thin"],["2","Thick"]]),
+  ...(strips(r)?[NAV("strip","Name background",["nb","nbc"],()=>({auto:T("Default"),game:T("The game's"),hide:T("Hidden"),custom:dotOf(V(r,"nbc"))})[V(r,"nb")])]:[]),NAV("nameMore","More",["sh","cut"])],
+ nameMore:()=>[SEL("sh","Shadow",SHADOW),SEG("cut","Long names",[["game","Default"],["first","First name"]])],
+ strip:r=>[SEG("nb","Show",[["auto","Default"],["game","The game's"],["hide","Hidden"],["custom","Your color"]]),...(V(r,"nb")==="custom"?[COL("nbc","Color")]:[])],
+ border:r=>[SEL("border","Border",BORDERS),...(V(r,"border")==="custom"?[SL("bs","Size",1,4,1," px"),COL("bc","Color")]:[]),...(tab==="units"&&ours(r)?[SL("back","Background",0,100,5," %")]:[])],
+ // cast bars. Colors and Background only reach a texture of ours: the game's fills keep their own.
+ bar:r=>[SEL("tex","Texture",TEX),...(usual(V(r,"tex"))?[]:[NAV("castColors","Colors",["c1","c2","c3","c4"],()=>["c1","c2","c3","c4"].map(k=>dotOf(V(r,k))).join("")),SL("back","Background",0,100,5," %")]),SW("spark","Spark"),
+  ...(r==="YOURS"?[SEG("wu","Width in",[["pct","Percent"],["px","Pixels"]]),V(r,"wu")==="px"?SL("wx","Width",10,2000,5," px"):SL("wp","Width",20,200,5," %")]:[])],
+ castColors:()=>[COL("c1","Casting",[],"cast"),COL("c2","Channeling",[],"channel"),COL("c3","Can't be interrupted",[],"locked"),COL("c4","Interrupted",[],"stop")],
+ text:r=>[...(r==="YOURS"?[SEG("place","Spell name",[["game","Default"],["inbar","In bar"],["above","Above"],["hidden","Hidden"]]),...(V(r,"place")==="inbar"?[SEG("align","Name in bar",[["center","Center"],["left","Left"]])]:[])]:[SW("text","Shown")]),
+  SL("ns","Size",50,300,10," %"),COL("tc","Color",["game"]),SEL("font","Font",FONTS),SW("sec","Seconds left"),NAV("textMore","More",["out","sh"])],
+ textMore:()=>[SEL("out","Outline",[["","Default"],["game","The game's"],["0","None"],["1","Thin"],["2","Thick"]]),SEL("sh","Shadow",SHADOW)],
+ icon:r=>[SW("icon","Icon"),...(V(r,"icon")?[SL("isize","Size",50,300,10," %")]:[]),SW("shield","Shield"),SW("imp","Important mark"),SW("tgt","Who it's cast at")]};
+const PAL=["#c41f1f","#e67e22","#ffb400","#e8d44d","#46b04a","#2fb3a5","#3b7dd8","#8e5bd0","#d264a8","#9a9aa2","#ffffff"];
+const TITLE={bars:"Bars",byHealth:"By health",gradient:"Gradient",name:"Name",nameMore:"More",strip:"Name background",portrait:"Portrait",border:"Border",bar:"Bar",castColors:"Colors",text:"Spell name",textMore:"More",icon:"Icon"};
+const title=v=>v.t==="one"?T(now().label(v.r)):v.r==="all"?T(TITLE[v.t]):T(now().label(v.r))+": "+T(TITLE[v.t]);
+const SUM={bars:r=>{const c=V(r,"hc");return esc(nameIn(TEX,V(r,"tex")))+(c==="game"?"":c==="class"?", "+T("Class").toLowerCase():c==="health"?", "+T("By health").toLowerCase():dotOf(c))},
+ name:r=>esc(nameIn(FONTS,V(r,"font")))+(V(r,"ns")!==100?`, ${V(r,"ns")} %`:""),border:r=>nameIn(BORDERS,V(r,"border")),
+ portrait:r=>{const s=V(r,"shape"),c=V(r,"face")==="class"&&s!=="none"?T("Class icon"):"",n=s==="game"?T("Default"):nameIn(SHAPES,s);return c?(s==="game"?c:n+", "+c.toLowerCase()):n},
+ bar:r=>esc(nameIn(TEX,V(r,"tex"))),text:r=>r==="YOURS"&&V(r,"place")!=="game"?T({inbar:"In bar",above:"Above",hidden:"Hidden"}[V(r,"place")]):V(r,"text")?SUM.name(r):T("Hidden"),icon:r=>V(r,"icon")?(V(r,"isize")===100?T("Default"):V(r,"isize")+" %"):T("Hidden")};
+const ownDot=(id,ks,l)=>isOwn(id,ks)?`<button class="own" data-clear="${id}|${ks.join()}" title="Only this one's. Click for the usual." aria-label="${esc(l)}: back to the usual"></button>`:"";
+function rowHtml(R,r,i){const id=`c${i}`,dot=ownDot(r,R.t==="nav"?R.ks:[R.k],R.l),L=esc(T(R.l));
+ if(R.t==="nav")return `<div class="r nav" data-to="${R.to}">${dot}<button class="nm" id="${id}">${L}</button><span class="sum">${R.sum?R.sum():""}</span><i class="go">&gt;</i></div>`;
+ const v=R.now?R.now():V(r,R.k);let c="";
+ if(R.t==="slide")c=`<input type="range" id="${id}" aria-label="${L}" min="${R.a}" max="${R.b}" step="${R.s}" value="${v}"><output>${v}${R.u}</output>`;
+ if(R.t==="sw")c=`<button class="sw ${v?"on":""}" id="${id}" role="switch" aria-checked="${v}" aria-label="${L}"></button>`;
+ if(R.t==="seg")c=`<div class="seg">${R.o.map(([a,b],n)=>`<button id="${id}-${n}" data-n="${n}" class="${a===v?"on":""}" aria-pressed="${a===v}">${esc(T(b))}</button>`).join("")}</div>`;
+ if(R.t==="sel")c=`<select class="q" id="${id}" aria-label="${L}">${R.o.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${esc(T(b))}</option>`).join("")}</select>`;
+ if(R.t==="col"){const all=[...R.lead,...PAL],other=!all.includes(v),tip={game:"Default",class:"Class",health:"By health"};
+  const look=a=>a==="game"?(R.k==="tc"?"#ffffff":"#33cc22"):a==="class"?"conic-gradient(#0070dd 25%,#c69b6d 0 50%,#f48cba 0 75%,#3fc7eb 0)":a==="health"?"linear-gradient(90deg,#e62626,#ffcc1a,#33cc66)":a;
+  c=`<div class="dots">${all.map((a,n)=>`<button id="${id}-${n}" data-c="${a}" class="${a===v?"on":""}" ${tip[a]?`data-t="${esc(T(tip[a]))}"`:""} aria-label="${L}: ${tip[a]?esc(T(tip[a])):"color "+(n-R.lead.length+1)}" aria-pressed="${a===v}"><i style="background:${look(a)}"></i></button>`).join("")}<label class="${other?"on":""}">${other?`<i style="background:${v}"></i>`:"+"}<input type="color" id="${id}-x" value="${other?v:"#ffffff"}" aria-label="${L}: another color"></label></div>`}
+ return `<div class="r">${dot}<span class="nm">${L}</span><div class="c">${c}</div></div>`}
+const step=fn=>{try1=null;const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+const trying=(el,r,k,v)=>{el.onmouseenter=()=>{try1={r,k,v};drawStage()};el.onmouseleave=()=>{try1=null;drawStage()}};
+function wire(host,list,r){[...host.children].forEach((el,i)=>{const R=list[i];if(!R)return;const set=v=>step(()=>R.set?R.set(v):put(r,R.k,v)),s=el.querySelector("[type=range]");
+ if(s){s.oninput=()=>{live=live||J(st);put(r,R.k,+s.value);s.nextElementSibling.textContent=s.value+R.u;drawStage()};s.onchange=()=>{if(live&&live!==J(st))past.push(live);live=null;draw();check()}}
+ const q=el.querySelector("select");if(q)q.onchange=()=>set(q.value);
+ const w=el.querySelector(".sw");if(w)w.onclick=()=>set(!V(r,R.k));
+ if(R.mood){el.onmouseenter=()=>{mood=R.mood;drawStage()};el.onmouseleave=()=>{mood="";drawStage()}}
+ el.querySelectorAll(".seg button").forEach(b=>{const v=R.o[+b.dataset.n][0];b.onclick=()=>set(v);if(!R.set)trying(b,r,R.k,v)});
+ el.querySelectorAll("[data-c]").forEach(b=>{b.onclick=()=>set(b.dataset.c);trying(b,r,R.k,b.dataset.c)});
+ const x=el.querySelector("[type=color]");if(x)x.onchange=()=>set(x.value)})}
+
+// ---- under the stage
+const line1=(to,l,sum,dot="",go="&gt;")=>`<div class="ln" data-ln="${to}">${dot}<button class="nm" id="g-${to.replace(":","-")}">${esc(T(l))}</button><span class="sum">${sum}</span><i class="go">${go}</i></div>`;
+const head=v=>`<div class="head"><button id="back">${esc(title(v))}</button></div>`;
+// what one cast bar goes by, and your bar's two themes (its Quick rows)
+const castTop=r=>[...(r==="YOURS"?[{...SEG("theme","Theme",TPL),now:()=>V(r,"align")!=="center"||V(r,"sec")?"":V(r,"place")==="inbar"?"cinematic":V(r,"place")==="game"?"game":"",set:v=>{clear(r,["place","align","sec"]);if(v==="cinematic")put(r,"place","inbar")}}]:[]),
+ SEL("src","Look",[["all","All cast bars"],["game","The game's"],["other","Nameplates'"],...(r==="BOSS"?[]:[["frame","Unit frame's"]])])];
+const partsOf=r=>now().parts.filter(p=>!(p==="icon"&&r==="YOURS"));
+function drawUnder(){const v=view(),r=v.r,u=$("under"),off=st.off[tab],kinds=now().ids;
+ const look=()=>(tab==="units"?line1("theme","Theme",T("The game's"),"","»"):"")+now().parts.map(p=>line1(p+":all",TITLE[p],SUM[p]("all"))).join("");
+ if(v.t==="home")u.innerHTML=`<div class="box two"><div><h2>${esc(T("Look"))}</h2>${look()}</div><div><h2>${esc(T("Change it for"))}</h2>${kinds.map(f=>f==="PARTY"&&raid?line1("raid",F[f][0],esc(T("Raid Frames")),"","»"):line1("one:"+f,now().label(f),tab==="cast"&&V(f,"src")!=="all"?esc(T({game:"The game's",other:"Nameplates'",frame:"Unit frame's"}[V(f,"src")])):"",ownDot(f,Object.keys(now().game),now().label(f)))).join("")}</div></div>`;
+ else if(v.t==="one"){const top=tab==="cast"?castTop(r):[],by=tab==="cast"&&V(r,"src")!=="all";
+  u.innerHTML=head(v)+`<div class="box"><div id="rows">${top.map((R,i)=>rowHtml(R,r,i)).join("")}</div>${partsOf(r).map(p=>line1(p+":"+r,TITLE[p],SUM[p](r),ownDot(r,now().keys[p],TITLE[p])).replace('class="ln"',by&&!(r==="YOURS"&&(p==="text"||p==="bar"))?'class="ln gone" inert':'class="ln"')).join("")}</div>`;wire($("rows"),top,r)}
+ else if(v.t==="portrait"){const w=r==="all"?who:r,list=[SEG("face","Picture",[["game","Their face"],["class","Class icon"]])];
+  u.innerHTML=head(v)+`<div class="box"><div id="rows">${rowHtml(list[0],r,0)}</div><div class="shapes">${SHAPES.map(([k,l])=>`<button data-s="${k}" id="s-${k}" class="${V(r,"shape")===k?"on":""}" aria-pressed="${V(r,"shape")===k}"><b>${k==="none"?`<span style="left:10px;top:24px;width:30px;height:2px;background:#77777d"></span>`:k==="game"?portrait(w,6,6,38,"game",true)+`<span style="inset:0 0 0 3px;background:${cssUrl("artTarget")} -82.4px 3.8px/128.2px 44.9px no-repeat"></span>`:portrait(w,6,6,38,k,true)}</b>${esc(T(l))}</button>`).join("")}</div></div>`;
+  wire($("rows"),list,r);u.querySelectorAll("[data-s]").forEach(b=>{b.onclick=()=>step(()=>put(r,"shape",b.dataset.s));trying(b,r,"shape",b.dataset.s)})}
+ else{const list=PAGES[v.t](r);u.innerHTML=head(v)+`<div class="box" id="rows">${list.map((R,i)=>rowHtml(R,r,i)).join("")}</div>`;wire($("rows"),list,r)}
+ u.querySelectorAll(".box").forEach(b=>{b.classList.toggle("gone",off);b.inert=off});
+ u.querySelectorAll('.ln[data-ln^="one:"]').forEach(el=>{el.onmouseenter=()=>{hot=el.dataset.ln.slice(4);drawStage()};el.onmouseleave=()=>{hot="";drawStage()}})}
+// a long word in its tile or row: a size smaller until it fits
+const squeeze=()=>$("under").querySelectorAll(".shapes button,.ln .nm").forEach(e=>{const row=e.closest(".ln"),wide=()=>row?e.scrollWidth>e.clientWidth+1||row.querySelector(".sum").scrollWidth>row.querySelector(".sum").clientWidth+1:e.scrollWidth>e.clientWidth;for(let n=row?16:13;n>10&&wide();)e.style.fontSize=--n+"px"});
+function draw(){const id=document.activeElement?.id;drawStage();drawUnder();squeeze();const on=!st.off[tab];$("power").className="sw "+(on?"on":"");$("power").setAttribute("aria-checked",on);
+ for(const t in TABS){$("tab-"+t).className=t===tab?"on":"";$("tab-"+t).setAttribute("aria-pressed",t===tab)}if(id&&$(id))$(id).focus({preventScroll:true})}
+let sayT;const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{$("say").hidden=true},2200)};
+function open(to,r){hot=mood="";try1=null;const[t,k]=to.split(":");if(t==="theme")return say("Opens Style > General > Themes");if(t==="raid")return say("Opens Party & Raid > Style");
+ if(t==="strip"&&r==="all"&&!strips(who))who="TARGET";if(t==="icon"&&k==="all"&&who==="YOURS")who="TARGETS";stack.push({t,r:k||r});draw()}
+function back(){hot=mood="";try1=null;if(stack.length>1)stack.pop();draw()}
+function go(t){tab=t;who=t==="units"?"TARGET":"YOURS";hot=mood="";try1=null;stack=[{t:"home"}];draw()}
+for(const t in TABS)$("tab-"+t).onclick=()=>go(t);
+$("power").onclick=()=>{st.off[tab]=!st.off[tab];draw()};
+$("under").onclick=e=>{const t=e.target,v=view();if(t.closest("#back"))return back();
+ const c=t.closest("[data-clear]");if(c){const[id,ks]=c.dataset.clear.split("|");return step(()=>clear(id,ks.split(",")))}
+ const n=t.closest("[data-to]");if(n)return open(n.dataset.to,v.r);const l=t.closest("[data-ln]");if(l)open(l.dataset.ln)};
+$("stage").onclick=e=>{const t=e.target;if(t.id==="undo"){st=JSON.parse(past.pop());return draw()}if(t.closest("#who")||st.off[tab])return;
+ const u=t.closest("[data-u]");if(!u){if(!crowded()){stack=[{t:"home"}];draw()}return}
+ // (all of them: that one's own page; one: the part, in this one's place, so Back still goes where it came from)
+ if(crowded())return open("one:"+u.dataset.u);const v=view(),to=u.dataset.p;if(v.t===to||v.r!=="all"&&tab==="cast"&&V(v.r,"src")!=="all")return;if(v.t!=="one")stack.pop();open(to+":"+v.r)};
+$("stage").onchange=e=>{if(e.target.id==="who"){who=e.target.value;draw()}};
+$("stage").onmouseover=e=>{if(!crowded())return;const u=e.target.closest("[data-u]");document.querySelectorAll("#under .ln .nm").forEach(n=>n.style.color=u&&n.parentElement.dataset.ln==="one:"+u.dataset.u?"var(--gold)":"")};
+$("stage").onmouseleave=()=>document.querySelectorAll("#under .nm").forEach(n=>n.style.color="");
+addEventListener("keydown",e=>{if(e.key==="Escape"&&stack.length>1)back()});
+
+// ---- over the window: what the mock can show
+const LANGS={"":"English",deDE:"Deutsch",esES:"Español",frFR:"Français",itIT:"Italiano",ptBR:"Português",ruRU:"Русский",koKR:"한국어",zhCN:"简体中文",zhTW:"繁體中文"};
+$("lang").innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+const still=[...document.querySelectorAll("[data-t]")].map(e=>[e,e.textContent]);
+$("lang").onchange=()=>{lang=$("lang").value;for(const[e,t]of still)e.textContent=T(t);draw()};
+$("raid").onchange=()=>{raid=$("raid").checked;if(who==="PARTY")who="TARGET";if(view().r==="PARTY")stack=[{t:"home"}];draw()};
+const TASKS=[["Health bars in class colors",()=>st.units.all.hc==="class"],["Every portrait a hexagon",()=>st.units.all.shape==="hex"],["A bigger name on your target",()=>st.units.own.TARGET?.ns>100],["Your spell's name in the bar",()=>st.cast.own.YOURS?.place==="inbar"]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st=fresh();past=[];done=[];clicks=mark=0;go("units");check()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();
+Promise.all(["MarcellusHere",...FONTS.map(f=>"f"+f[0])].map(f=>document.fonts.load(`16px '${f}'`))).catch(()=>0).then(draw);
+}
+</script>
+</body>
+</html>

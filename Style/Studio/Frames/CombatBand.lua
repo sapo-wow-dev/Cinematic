@@ -52,6 +52,59 @@ local function VariantRgb(_, prop, rgbOf)
 	prop.rgb = rgbOf
 	return prop
 end
+-- One of a frame's or bar's own settings (the nameplates' cast bar since 2026-11-25, the user: Look from "locks
+-- everything"; each unit frame's and every cast bar's since 2026-12-26): Default's value while its own is empty; set,
+-- its own; set to what Default has, empty again (follows it once more). gate: its switch (ufOwn_PLAYER), on with the
+-- first one set. The looks read it the same way (ns.OwnLookValue).
+local ownFields = {}
+local function OwnField(base, id, gate)
+	local own = ns.OwnLookKey(base, id)
+	local border = ns.OwnLookBorder(base)
+	border = border and border ~= base and border or nil
+	local borderOwn = border and ns.OwnLookKey(border, id)
+	if ownFields[own] then return ownFields[own] end
+	local function Mine(db)
+		if not db or gate and not db[gate] or borderOwn and db[borderOwn] == nil then return nil end
+		return db[own]
+	end
+	-- (follows(): no value of its own, so it isn't edited (Editor.lua's Moved), and Reset
+	-- writes nil, which set clears: following Default again, whatever Default is by then
+	-- (Reset everything resets Default in the same step). Its default, Default's value now
+	-- (the metatable), is the slider's reset mark. 2026-11-26: it was
+	-- Default's default, so with Default's changed every one showed edited, and its x or
+	-- Reset page wrote that default as the nameplates' own: it stopped following Default.)
+	-- (noHover while setting it writes more than itself: its switch, its border.)
+	ownFields[own] = setmetatable({
+		get = function()
+			local mine = Mine(ns.GetDB())
+			if mine ~= nil then return mine end
+			return ns.StyleKeyGet(base)
+		end,
+		set = function(value)
+			local db = ns.GetDB()
+			if not db then return end
+			if value == nil or value == ns.StyleKeyGet(base) then
+				if not gate or db[gate] then db[own] = nil end
+				return
+			end
+			if gate and not db[gate] then
+				-- (What was parked under it since a theme's pick goes, or it'd come back with this one.)
+				ns.EachOwnLookKey(gate:match("^(%a+)Own_"), function(key) db[ns.OwnLookKey(key, id)] = nil end)
+				db[gate] = true
+			end
+			if borderOwn and db[borderOwn] == nil then db[borderOwn] = ns.StyleKeyGet(border) end
+			db[own] = value
+		end,
+		follows = function() return Mine(ns.GetDB()) == nil end,
+	}, { __index = function(_, k)
+		if k == "default" then return ns.StyleKeyGet(base) end
+		if k == "noHover" then
+			local db = ns.GetDB()
+			return db and (gate and not db[gate] or borderOwn and db[borderOwn] == nil) and true or nil
+		end
+	end })
+	return ownFields[own]
+end
 -- A key maker for a frame: K(base) -> fn(variant) -> the variant's key.
 local function Keyer(_, first, own)
 	return function(base)
@@ -132,20 +185,11 @@ end
 local UNIT_VARIANTS = { { id = "default", label = L["Default"] }, { id = "PLAYER", label = L["Player"] },
 	{ id = "TARGET", label = L["Target"] }, { id = "FOCUS", label = L["Focus"] }, { id = "PET", label = L["Pet"] },
 	{ id = "TOT", label = L["Target of target"] }, { id = "PARTY", label = L["Party"] } }
-local UK = Keyer("unit", "default", function(base, v)
-	-- (A border's size and color: ufBorder_<ID><part>.)
-	local part = base:match("^ufBorder(%u%l*)$")
-	if part and part ~= "" then return "ufBorder_" .. v .. part end
-	return base .. "_" .. v
-end)
+local UK = Keyer("unit", "default", function(base, v) return OwnField(base, v, "ufOwn_" .. v) end)
 local function RaidDrawsParty() return ns.RaidStyleParty and ns.RaidStyleParty() and true or false end
--- (A variant's settings can change: Default's, a frame's while it has its own look;
+-- (Every variant's settings can change, each its own or Default's (2026-12-26);
 -- not the party's while the game draws it as raid frames.)
-local function UnitOwn(db, v)
-	if v == "PARTY" and RaidDrawsParty() then return false end
-	if v == nil or v == "default" then return true end
-	return db["ufOwn_" .. v] and true or false
-end
+local function UnitOwn(_, v) return not (v == "PARTY" and RaidDrawsParty()) end
 local UnitTest = ByVariant("unit", UnitOwn)
 local function UnitIs(key, ...)
 	local want = { ... }
@@ -161,8 +205,7 @@ local function UnitOwnField(v)
 	if not unitOwnFields[v] then
 		-- (Audit 2026-11-25: noHover, as every field whose set writes more than a preview can put
 		-- back. Its set the switch itself, as the Unit Frames page's dropdown: ns.UnitStyleSetOwn
-		-- is gone, so Reset everything counted it and wrote nothing. Its first-time copy of
-		-- Default's look stays the page's; Reset and Undo only give a look it had.)
+		-- is gone, so Reset everything counted it and wrote nothing.)
 		unitOwnFields[v] = { default = "default", noHover = true,
 			get = function() local db = ns.GetDB() return db and db["ufOwn_" .. v] and "own" or "default" end,
 			set = function(value) local db = ns.GetDB() if db then db["ufOwn_" .. v] = value == "own" end end }
@@ -188,12 +231,6 @@ local function RaidPartyNote()
 	local shown = ByVariant("unit", function(_, v) return v == "PARTY" and RaidDrawsParty() end)
 	return R.Note(L["The game draws your party as raid frames now, so Raid Style sets its look."], { shown = shown }),
 		R.Button(L["Open Raid Style"], function() ns.OpenStylePage("Raid Style", "raid", "PARTY") end, { shown = shown })
-end
-local function UnitFollowsNote()
-	return R.Note(L["Follows Default. To give it a look of its own, change Look from in the Bar part."], {
-		shown = ByVariant("unit", function(db, v)
-			return v ~= "default" and not (v == "PARTY" and RaidDrawsParty()) and not db["ufOwn_" .. v]
-		end) })
 end
 -- (Which sample a variant's parts are found on: Default's, the player's.)
 local function UnitSample(p)
@@ -238,11 +275,11 @@ ns.StyleFrame("unit", {
 			R.Group("Look",
 				LookFrom("unit", "default", UnitOwnField, {
 					{ "default", L["Follows Default"], L["This frame looks as Default says."] },
-					{ "own", L["Its own look"], L["This frame has its own copy of every setting here."] },
+					{ "own", L["Its own look"], L["What you change here is this frame's alone; the rest follows Default."] },
 				}, { inherit = "default", default = "default", free = true,
 					tip = L["Whether this frame looks as Default says or has its own look."],
 					test = ByVariant("unit", function(_, v) return not (v == "PARTY" and RaidDrawsParty()) end) }),
-				partyNote, partyButton, UnitFollowsNote(), UnitShown("Health")),
+				partyNote, partyButton, UnitShown("Health")),
 			R.Group("Bar",
 				R.Texture(UK("ufTexture"), { tip = L["The bars' fill, including textures other addons share."], test = UnitTest }),
 				VariantRgb("unit", R.Color(UK("ufHealthColor"), L["Health color"], HealthChoices(), nil, "custom",
@@ -268,7 +305,7 @@ ns.StyleFrame("unit", {
 					tip = L["How dark it is behind the bars, with a border of ours."] })),
 		} },
 		{ id = "portrait", label = L["Portrait"], region = function(p) local u = UnitSample(p) return u and u.portrait end, groups = {
-			R.Group("Look", UnitFollowsNote(), UnitShown("Portrait")),
+			R.Group("Look", UnitShown("Portrait")),
 			R.Group("Icon",
 				R.Choice(UK("ufPortrait"), L["Portrait"], { { "game", L["The game's"], L["Their face."] },
 					{ "class", L["Class icon"], L["A player's class icon in place of their face (NPCs keep theirs)."] } },
@@ -280,7 +317,7 @@ ns.StyleFrame("unit", {
 				end, { test = UnitTest, tip = L["The portrait's shape, in place of the game's frame art."] })),
 		} },
 		{ id = "name", label = L["Name"], region = function(p) local u = UnitSample(p) return u and u.name end, groups = {
-			R.Group("Look", UnitFollowsNote(), UnitShown("Name")),
+			R.Group("Look", UnitShown("Name")),
 			R.Group("Text",
 				R.Font(UK("ufFont"), { tip = L["The font for names."], test = UnitTest }),
 				R.Slider(UK("ufNameSize"), L["Size"], 50, 150, 5, "%", { scale = 100, test = UnitTest,
@@ -311,7 +348,7 @@ ns.StyleFrame("unit", {
 					shown = ByVariant("unit", function(_, v) return OverKey(v, "Level") == nil end) })),
 		} },
 		{ id = "border", label = L["Border"], region = function(p) local u = UnitSample(p) return u and u.health end, groups = {
-			R.Group("Look", UnitFollowsNote(), UnitShown("Art")),
+			R.Group("Look", UnitShown("Art")),
 			R.Group("Border", VariantBorder("unit", UK("ufBorder"), UK("ufBorderSize"), RgbOf(UK, "ufBorder"),
 				{ game = true, test = UnitTest, tip = L["The border around each bar: the game's frame or one of ours."] })),
 		} },
@@ -449,44 +486,12 @@ ns.StyleFrame("raid", {
 -- One frame for the three cast pages (decision 4): Unit Cast Style opens on Default,
 -- Player Cast Style on Your cast bar, Cast Bar Style on Nameplates.
 local CK = Keyer("cast", "default", function(base, v) return base .. "_" .. v end)
--- (The nameplates' (PLATE) each setting its own or Default's, one by one, the user 2026-11-25:
--- Look from "locks everything". A field: Default's value while its own is empty; set, its own;
--- set to what Default has, empty again (follows it once more). PlateCastStyle.lua's View reads
--- it the same way.)
-local plateFields = {}
-local function PlateField(base)
-	if not plateFields[base] then
-		local own = base .. "_PLATE"
-		-- (follows(): no value of its own, so it isn't edited (Editor.lua's Moved), and Reset
-		-- writes nil, which set clears: following Default again, whatever Default is by then
-		-- (Reset everything resets Default in the same step). Its default, Default's value now
-		-- (the metatable), is the slider's reset mark. 2026-11-26: it was
-		-- Default's default, so with Default's changed every one showed edited, and its x or
-		-- Reset page wrote that default as the nameplates' own: it stopped following Default.)
-		plateFields[base] = setmetatable({
-			get = function()
-				local db = ns.GetDB()
-				local mine = db and db[own]
-				if mine ~= nil then return mine end
-				return ns.StyleKeyGet(base)
-			end,
-			set = function(value)
-				local db = ns.GetDB()
-				if not db then return end
-				if value == ns.StyleKeyGet(base) then db[own] = nil else db[own] = value end
-			end,
-			plateOwn = own,
-			follows = function() local db = ns.GetDB() return not (db and db[own] ~= nil) end,
-		}, { __index = function(_, k) if k == "default" then return ns.StyleKeyGet(base) end end })
-	end
-	return plateFields[base]
-end
 do
 	local keyer = CK
 	CK = function(base)
 		local each = keyer(base)
 		return function(v)
-			if v == "PLATE" then return PlateField(base) end
+			if v ~= nil and v ~= "default" then return OwnField(base, v, v ~= "PLATE" and "plateCastOwn_" .. v or nil) end
 			return each(v)
 		end
 	end
@@ -494,12 +499,12 @@ end
 local function CastId(v) return (v ~= nil and v ~= "default") and v or nil end
 local function CastSwitch(v) return ns.CastSwitchFor and ns.CastSwitchFor(CastId(v)) or "unitCastStyle" end
 -- (A variant's settings can change: Default's while a cast page is on, a kind's
--- while it's restyled and has its own look.)
+-- while it's restyled and goes by Default or its own, each setting one or the other.)
 local function CastOwn(db, v)
 	local id = CastId(v)
 	if not id then return ns.StyleOn(CastSwitch(v), db) end
 	if id == "PLATE" then return ns.CastActive and ns.CastActive(id, db) or false end -- (every setting open)
-	return ns.CastActive and ns.CastActive(id, db) and db["plateCastOwn_" .. id] and true or false
+	return ns.CastActive and ns.CastActive(id, db) and ns.CastLookPick(id) ~= "other" and ns.CastLookPick(id) ~= "frame" or false
 end
 local CastTest = ByVariant("cast", CastOwn)
 -- (The nameplates' cast bar only: the game's own Cast Bar Information ticks, and the parts its ticks
@@ -539,7 +544,7 @@ local function CastLookOptions()
 		list[#list + 1] = { "frame", L["Unit frame's"],
 			L["Makes it part of the unit frame, with its fill, border and font, right under its bars."] }
 	end
-	list[#list + 1] = { "own", L["Its own look"], L["These bars have their own copy of every setting here."] }
+	list[#list + 1] = { "own", L["Its own look"], L["What you change here is these bars' alone; the rest follows Default."] }
 	return list
 end
 local function CastSample(p)

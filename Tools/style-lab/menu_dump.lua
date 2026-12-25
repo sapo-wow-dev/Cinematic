@@ -319,6 +319,9 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") o
 	MoreLayout(w)
 	rawset(_G, "CreateFontFamily", false)
 	_G.GetBindingKey = function() return nil end
+	-- (A screen pixel in the interface's units, a 1080-line screen's: the stand-in's nothing made a made-up unit
+	-- frame's name row not a number, 2026-12-25. The rest of PixelUtil stays the stand-in's.)
+	_G.PixelUtil = setmetatable({ GetPixelToUIUnitFactor = function() return 768 / 1080 end }, { __index = _G.PixelUtil })
 	_G.C_Spell = _G.C_Spell or {}
 	_G.C_Spell.GetSpellInfo = function() return { name = "Spell", iconID = 134400 } end
 	_G.GetTime = function() return F.now or 0 end

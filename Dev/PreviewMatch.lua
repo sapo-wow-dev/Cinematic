@@ -1152,17 +1152,10 @@ do
 					Walk(root, 0)
 					return found
 				end
+				-- (Edited: neither theme lit on the page, Style/UnitPage.lua; "(edited)" beside them till 2026-12-26.)
 				local function EditedShown()
-					local seen = false
-					local function Walk(frame, depth)
-						if seen or depth > 14 then return end
-						for _, region in ipairs({ frame:GetRegions() }) do
-							if region.GetText and region:GetText() == "(edited)" and region:IsVisible() then seen = true end
-						end
-						for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
-					end
-					Walk(panel, 0)
-					return seen
+					local ours, games = Find("cinematic", "Cinematic"), Find("game", "The game's")
+					return ours and games and not ours.on and not games.on and true or false
 				end
 				local function Theme()
 					local key, edited = ns.CastQuickThemeNow()
@@ -1178,7 +1171,7 @@ do
 					r:Sleep(0.3)
 					return button
 				end
-				r:Verdict(Theme() == "game" and not EditedShown(), "at the start: The game's, no (edited): " .. Theme())
+				r:Verdict(Theme() == "game" and not EditedShown(), "at the start: The game's, lit: " .. Theme())
 				-- (Run q24e1: not found 0.6 s after opening, the page not drawn yet. Waited for, up to 3 s.)
 				for _ = 1, 12 do
 					if Find("cinematic", "Cinematic") then break end
@@ -1190,12 +1183,16 @@ do
 					"Cinematic: the spell name in the bar, shown as Cinematic: " .. Theme())
 				r:Verdict(shown and copy and copy:GetJustifyH() == "CENTER", "Cinematic: your bar's name moved in (our copy shown)")
 				r:Shot("Your Cast Bar, Cinematic theme", { behind = panel })
+				ns.castPage.Go({ t = "text", r = "PLAYER" }) -- (its Spell name page has the row)
+				r:Sleep(0.3)
 				if not Click("left", "Left") then return end
-				r:Verdict(Theme() == "cinematic (edited)" and EditedShown(), "a row changed: Cinematic (edited), its tag shown: " .. Theme())
+				ns.castPage.Go({ t = "one", r = "PLAYER" })
+				r:Sleep(0.3)
+				r:Verdict(Theme() == "cinematic (edited)" and EditedShown(), "a row changed: neither theme lit: " .. Theme())
 				r:Shot("Your Cast Bar, Cinematic edited", { behind = panel })
 				Click("cinematic", "Cinematic")
 				r:Verdict(ns.db.playerCastNameAlign == "center" and Theme() == "cinematic" and not EditedShown(),
-					"Cinematic again: your change undone, no tag: " .. Theme())
+					"Cinematic again: your change undone, lit: " .. Theme())
 				Click("game", "The game's")
 				local text, box
 				_, shown, text, box = Read(r, "The game's picked")

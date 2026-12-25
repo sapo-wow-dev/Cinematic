@@ -117,7 +117,7 @@ end
 -- the look, and neither any link icon.)
 -- Style page = its feature's page, a tab on its row.
 local BACK = {
-	["Unit Style"] = "HUD:units", ["Unit Cast Style"] = "HUD:units", ["Player Cast Style"] = "HUD:units",
+	["Unit Style"] = "HUD:units", ["Unit Cast Style"] = "HUD:units",
 	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
 	["Cooldown Manager Style"] = "HUD:cdm", ["Minimap Style"] = "HUD:minimap",
 	["Bubble Style"] = "Chat bubbles", ["Tooltip Style"] = "Tooltips",
@@ -131,7 +131,7 @@ local BACK = {
 }
 -- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
 -- the user, 2026-11-24, Your Cast Bar's opened Unit frames; the tab back too, run qdfc4).
-local SECTION = { ["Unit Style"] = "units", ["Unit Cast Style"] = "units", ["Player Cast Style"] = "playercast" }
+local SECTION = { ["Unit Style"] = "units", ["Unit Cast Style"] = "units" }
 -- Style pages with no feature page of their own: Combat Text (an icon of its own),
 -- Style's own.
 local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style Themes", "Style Overrides",
@@ -223,7 +223,7 @@ do
 end
 -- Every look (ns.STYLE_PAGES) is in one of the lists: a new one says where it lives.
 local looks = Sorted(ns.STYLE_PAGES)
-Check(#looks >= 25, ("the looks read (%d)"):format(#looks))
+Check(#looks >= 24, ("the looks read (%d)"):format(#looks))
 for _, page in ipairs(looks) do
 	local known = BACK[page] ~= nil
 	for _, none in ipairs(NONE) do known = known or none == page end

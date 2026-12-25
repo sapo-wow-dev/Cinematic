@@ -37,7 +37,7 @@ RunTimers()
 local L = ns.L
 -- The look's feature page, as the HUBS entries say (Options.lua).
 local HOME = {
-	["Unit Style"] = "HUD:units", ["Unit Cast Style"] = "HUD:units", ["Player Cast Style"] = "HUD:units",
+	["Unit Style"] = "HUD:units", ["Unit Cast Style"] = "HUD:units",
 	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
 	["Cooldown Manager Style"] = "HUD:cdm", ["Self Text Style"] = "Combat Text Style",
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
@@ -50,7 +50,7 @@ local HOME = {
 }
 -- Icons with several looks: their row of looks, in order (Layout: Forever only).
 local ROWS = {
-	["HUD:units"] = { "Unit Style", "Unit Cast Style", "Player Cast Style" },
+	["HUD:units"] = { "Unit Style", "Unit Cast Style" },
 	["Quest Vision"] = { "Quest Talk Style", "Quest Item Style" },
 }
 local ROW_OF = {}

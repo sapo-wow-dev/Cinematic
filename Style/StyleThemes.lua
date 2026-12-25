@@ -1287,6 +1287,10 @@ local function ThemeKeys()
 	for key in pairs(ns.DEFAULTS) do
 		if type(key) == "string" and (key:find("^ufOwn_") or key:find("^rfOwn_")) then Add(key) end
 	end
+	-- (The cast bars' too since 2026-12-26: before, a theme put each one's own shared settings on General.)
+	for _, id in ipairs({ "PLAYER", "TARGET", "BOSS" }) do
+		if ns.DEFAULTS["plateCastOwn_" .. id] ~= nil then Add("plateCastOwn_" .. id) end
+	end
 	for _, key in ipairs({ "stylePanel", "styleBarShape", "styleTexture", "styleFont", "styleOutline", "styleShadow", "styleBorder", "styleBorderSize",
 		"styleBorderR", "styleBorderG", "styleBorderB" }) do
 		Add(key)

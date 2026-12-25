@@ -1033,7 +1033,8 @@ ns.SHOW_IN_CHILDREN = {
 	mouseover = { "handleTooltips", "cursorHide" }, handlePlates = { "handlePlateIcons" },
 	-- (The Style hub's: under Enable Style as before, through their icon's.)
 	-- (plateLayout: Nameplate Style's Layout tab, PlateLayout.lua, 2026-11-25.)
-	handlePlateStyle = { "plateMarks", "plateCastStyle", "plateLayout", "plateAuras" }, ufStyle = { "unitCastStyle", "playerCastStyle" },
+	handlePlateStyle = { "plateMarks", "plateCastStyle", "plateLayout", "plateAuras" }, ufStyle = { "unitCastStyle" },
+	unitCastStyle = { "playerCastStyle" }, -- (yours on the Cast Bars tab since 2026-12-26)
 }
 -- (Party & Raid's Show Advanced: under both its Show tabs, off only with the two
 -- off: Core.lua's LOOK_FEATURE, as Raid Style.)

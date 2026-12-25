@@ -43,11 +43,50 @@ for _, key in ipairs(BAR_KEYS) do OWN_KEY[key] = true end
 -- string's were skipped "from a newer Cinematic", and Profiles' "(changed)" missed them.)
 -- (Above Style's code since 2026-12-16: with Style left out, a profile switch left them behind
 -- too. Their defaults are Modules.lua's copy then. Card Tools/audits/2026-12-16-ct-cast-profiles.md.)
+-- (Every kind of cast bar's and each unit frame's own too since 2026-12-26: theirs count one by one
+-- where set, as the nameplates' do; ns.OwnLookKey, Tools/unit-frames-one-page-plan.md.)
+local OWN_BARS = { PLATE = true, PLAYER = true, TARGET = true, BOSS = true }
+local OWN_FRAMES = { PLAYER = true, TARGET = true, FOCUS = true, PET = true, TOT = true, PARTY = true }
 function ns.CastPlateDefault(key)
-	if type(key) ~= "string" or key:sub(-6) ~= "_PLATE" then return nil end
-	local base = key:sub(1, -7)
-	if not OWN_KEY[base] then return nil end
+	if type(key) ~= "string" then return nil end
+	local base, id = key:match("^(plateCast%a+)_(%u+)$")
+	if base then
+		if not (OWN_BARS[id] and OWN_KEY[base]) then return nil end
+		return ns.DEFAULTS[base]
+	end
+	-- (A unit frame's: <key>_<ID>, its border's size and color ufBorder_<ID><part>.)
+	local part
+	id, part = key:match("^ufBorder_(%u+)(%u%l*)$")
+	if id and OWN_FRAMES[id] then return ns.DEFAULTS["ufBorder" .. part] end
+	base, id = key:match("^(uf%u%a*)_(%u+)$")
+	if not base or not OWN_FRAMES[id] or base:find("^ufBorder%u") or base == "ufOwn" then return nil end
 	return ns.DEFAULTS[base]
+end
+-- The settings a frame ("uf") or a kind of cast bar ("plateCast") can have of its own, and the key of one's:
+-- fn(base key) for each; the saved key. For the page, the look and the update of old saves (Migrations.lua).
+local CAST_PARTS = { plateCastBorderSize = true, plateCastBorderR = true, plateCastBorderG = true, plateCastBorderB = true }
+function ns.OwnLookKey(base, id)
+	local part = base:match("^ufBorder(%u%l*)$")
+	if part then return "ufBorder_" .. id .. part end
+	return base .. "_" .. id
+end
+-- (A border's size and color belong to it: theirs count while the border's own is set.)
+function ns.OwnLookBorder(base)
+	if CAST_PARTS[base] then return "plateCastBorder" end
+	if base:find("^ufBorder%u%l*$") then return "ufBorder" end
+	return nil
+end
+function ns.EachOwnLookKey(kind, fn)
+	if kind == "plateCast" then
+		for _, key in ipairs(BAR_KEYS) do fn(key) end
+		return
+	end
+	local keys = {}
+	for key, value in pairs(ns.DEFAULTS) do
+		if type(key) == "string" and type(value) ~= "table" and key:find("^uf%u%a*$") and key ~= "ufStyle" then keys[#keys + 1] = key end
+	end
+	table.sort(keys)
+	for _, key in ipairs(keys) do fn(key) end
 end
 
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
@@ -221,19 +260,12 @@ for _, info in ipairs(BARS) do
 	local id = info[1]
 	DEFAULTS["plateCastOwn_" .. id] = false
 	DEFAULTS["plateCastGameAs_" .. id] = false -- (the other kind's game look: GameAs)
-	if id ~= "PLATE" then DEFAULTS["plateCastOn_" .. id] = false end
+	-- (On, going by Default's, since 2026-12-26; the game's before, kept for older saves: ns.OwnLooksForOld.)
+	if id ~= "PLATE" then DEFAULTS["plateCastOn_" .. id] = true end
 	if id == "PLAYER" or id == "TARGET" then DEFAULTS["plateCastFrame_" .. id] = false end -- (the unit frame's look: FrameLooked)
-	for _, key in ipairs(BAR_KEYS) do
-		-- (The nameplates': no default of their own, empty means Default's: View.)
-		if id ~= "PLATE" then DEFAULTS[key .. "_" .. id] = DEFAULTS[key] end
-		local entry = ns.SHARED_STYLE[key]
-		-- (Not the nameplates': each of theirs follows Default's till set (View); shared, a theme
-		-- picked wrote every one of them, set them all, and the following stopped. 2026-11-26.)
-		if entry and id ~= "PLATE" then
-			ns.SHARED_STYLE[key .. "_" .. id] = entry.follows
-				and { kind = entry.kind, follows = entry.follows .. "_" .. id } or entry
-		end
-	end
+	-- (Their copies of BAR_KEYS: no default of their own, empty means Default's: View. Nor shared: a
+	-- theme picked wrote every one of them, set them all, and the following stopped. The nameplates'
+	-- since 2026-11-26, every kind's since 2026-12-26.)
 end
 
 -- Whether a kind of bar is restyled: the page on, and for any but the
@@ -259,6 +291,27 @@ end
 -- A kind of bar's look (id nil: the Default tab's): its own settings while
 -- its "Use default settings" is unticked, else Default's; each through the
 -- Style pages' look (General's, and the game's with the page or General off).
+-- (Each kind's saved keys, worked out once: { base key = its own }.)
+local ownKeys, ownGate = {}, {}
+for _, info in ipairs(BARS) do
+	local list = {}
+	for _, key in ipairs(BAR_KEYS) do list[key] = ns.OwnLookKey(key, info[1]) end
+	ownKeys[info[1]], ownGate[info[1]] = list, "plateCastOwn_" .. info[1]
+end
+-- A setting of a frame's or a cast bar's own as it's drawn (keys: its saved keys): nil while it has none.
+-- "General" is General's; a border's size and color are its border's, so none without one of its own.
+function ns.OwnLookValue(db, keys, base)
+	local border = ns.OwnLookBorder(base)
+	if border then
+		local kind = db[keys[border]]
+		if kind == nil then return nil end
+		if ns.IsGeneralStyle(kind) and db.styleBorder == "custom" then return ns.GeneralStyleValue(base) end
+		return db[keys[base]]
+	end
+	local mine = db[keys[base]]
+	if mine ~= nil and ns.IsGeneralStyle(mine) and ns.SHARED_STYLE[base] then return ns.GeneralStyleValue(base) end
+	return mine
+end
 local views = {}
 local typeViews = {} -- [a kind of nameplate] = the nameplates' view with that kind's own values first (PlateTypes.lua)
 -- (Yours and your target's can take their unit frame's look instead, its
@@ -308,16 +361,18 @@ local function View(id, plateType)
 				local value = FRAME_LOOK[key](ns.UnitFrameLook(id))
 				if value ~= nil then return value end
 			end
-			-- (The nameplates': each setting its own where set, else Default's, the user 2026-11-25
-			-- ("it locks everything"). The other kinds: all their own or all Default's, as before.)
+			-- (Each setting its own where set, else Default's, the user 2026-11-25 ("it locks
+			-- everything"): the nameplates' always, the other kinds' while plateCastOwn_ is on (a
+			-- theme picked turns it off).)
 			if id == "PLATE" and OWN_KEY[key] and db and ns.StyleOn(SwitchFor(id)) then
 				local mine = db[key .. "_PLATE"]
 				-- ("general" of their own: General's, as Default's goes there too)
 				if mine ~= nil and not (ns.IsGeneralStyle and ns.IsGeneralStyle(mine)) then return look[key .. "_PLATE"] end
 				return look[key]
 			end
-			if id and OWN_KEY[key] and db and ns.StyleOn(SwitchFor(id)) and db["plateCastOwn_" .. id] then
-				return look[key .. "_" .. id]
+			if id and id ~= "PLATE" and OWN_KEY[key] and db and db[ownGate[id]] and ns.StyleOn(SwitchFor(id)) then
+				local mine = ns.OwnLookValue(db, ownKeys[id], key)
+				if mine ~= nil then return mine end
 			end
 			return look[key]
 		end })
@@ -1092,12 +1147,12 @@ local function Size(bar, state, look, sized)
 	end
 end
 
--- How a kind of bar is sized: the nameplates' wholly, yours by the You
--- tab's Width while it's restyled with a look of its own.
+-- How a kind of bar is sized: the nameplates' wholly, yours by its own
+-- Width, whatever look it goes by (since 2026-12-26; only with a look of its own before).
 local function SizedAs(id, db)
 	if id == "PLATE" then return true end
 	db = db or ns.db
-	if id == "PLAYER" and db and db.plateCastOwn_PLAYER and Active(id, db) then
+	if id == "PLAYER" and db and ns.StyleOn("playerCastStyle", db) then
 		local px = db.plateCastPlayerWidthUnit == "px" and tonumber(db.plateCastPlayerWidthPx)
 		if px and px > 0 then return { px = px } end
 		return { scale = tonumber(db.plateCastPlayerWidth) or 1 }
@@ -1623,11 +1678,6 @@ ns.CastQuickPickTheme = function(key)
 	if ns.BumpSettings then ns.BumpSettings() end
 	if ns.RefreshPlateCastStyle then ns.RefreshPlateCastStyle() end
 end
--- (The page's Theme row's field: rows.Segments over it.)
-local quickThemeField = {
-	get = function() return (QuickThemeNow(ns.GetDB())).key end,
-	set = QuickThemeSet,
-}
 -- (The game's words as they look now, the look's font already on them, onto our copy.)
 local function CopyWords(copy, text)
 	copy:SetFontObject(text:GetFontObject() or _G.GameFontHighlightSmall)
@@ -1719,9 +1769,13 @@ local PART_TICKS = { "plateCastSpark", "plateCastIcon", "plateCastShield", "plat
 local function NotOne(value)
 	return math.abs((tonumber(value) or 1) - 1) > 0.001
 end
+ns.CastLookForTest = Look -- (Tools/offline/unitpage.lua: a bar's look as it's drawn)
 local function LookChanges(id)
 	local db = ns.db
-	if not (db and Active(id, db)) then return false end
+	if not db then return false end
+	local yours = id == "PLAYER" and SizedAs(id, db)
+	if yours and (yours.px or NotOne(yours.scale)) then return true end
+	if not Active(id, db) then return false end
 	if GameAs(id, db) or FrameLooked(id, db) then return true end
 	if id == "PLATE" and ns.PlateTypesOn and ns.PlateTypesOn() then
 		for key in pairs(OWN_KEY) do if ns.PlateTypeAny(key) then return true end end
@@ -1740,7 +1794,6 @@ local function LookChanges(id)
 	if NotOne(look.plateCastIconSize) then return true end
 	local sized = SizedAs(id, db)
 	if sized == true then return NotOne(look.plateCastWidth) or NotOne(look.plateCastHeight) end
-	if type(sized) == "table" then return sized.px ~= nil or NotOne(sized.scale) end
 	return false
 end
 -- (Your bar changes too while a Quick row isn't the game's, whatever its look.)
@@ -2487,41 +2540,6 @@ function ns.MakeCastLookSample(parent, kind, sample, id, value)
 	return bar
 end
 
-local TAB_NAMES = {}
-for _, info in ipairs(BARS) do TAB_NAMES[info[1]] = info[2] end
-
--- A cast bar page: a preview, then a row per kind of bar spec.ids has
--- (Default first, spec.default), each with its These bars pick and a Look
--- panel (the Style pages' template, StylePages.lua's rows.Look): Bar, Icon,
--- Text and Border. A kind's settings are its own copy (<key>_<ID>) while
--- These bars says Their own look, else the Default row's (its panel greyed)
--- or the game's. Two pages (2026-11-16): the unit frames' (Default, yours,
--- target & focus, boss & arena: the Unit Frames icon's Cast Style tab) and
--- the nameplates' (Cast Bar Style, the Nameplates hub's), its Default the
--- unit frames' page's. spec: page, title, intro, ids, default, tabs (the
--- page's icon's tabs: ns.ShowInTabs' key), defaultName (Default's, where
--- it isn't on this page).
--- (The parts' box in a plate's own units, from its top-left: { left, right,
--- top, bottom }, down counting up. nil while it isn't laid out.)
-local function PlateBox(plate, parts)
-	local pl, pt, ps = plate:GetLeft(), plate:GetTop(), plate:GetEffectiveScale()
-	if not (pl and pt and ps and ps > 0) then return nil end
-	local l, r, t, b
-	for _, part in pairs(parts) do
-		if type(part) == "table" and part.IsShown and part:IsShown() and part.GetLeft then
-			local rl, rr, rt, rb = part:GetLeft(), part:GetRight(), part:GetTop(), part:GetBottom()
-			if rl and rr and rt and rb then
-				local k = part:GetEffectiveScale() / ps
-				rl, rr, rt, rb = rl * k - pl, rr * k - pl, pt - rt * k, pt - rb * k
-				l, r = math.min(l or rl, rl), math.max(r or rr, rr)
-				t, b = math.min(t or rt, rt), math.max(b or rb, rb)
-			end
-		end
-	end
-	if not l then return nil end
-	return { l, r, t, b }
-end
-
 -- A row's These bars: the game's look (all but the nameplates'), the
 -- Default row's, or its own; one choice over plateCastOn_ and plateCastOwn_.
 -- (Out of the page's build, 2026-12-03: the Style Studio's cast editor reads
@@ -2545,829 +2563,12 @@ local function PickLook(id, value)
 		db["plateCastOwn_" .. id] = false
 		return
 	end
-	-- (Their own the first time: they start from Default's settings.)
-	if value == "own" and not db["plateCastStarted_" .. id] then
-		for _, key in ipairs(BAR_KEYS) do db[key .. "_" .. id] = db[key] end
-		db["plateCastStarted_" .. id] = true
-	end
+	-- (Their own: each setting of theirs where set, else Default's.)
 	db["plateCastOwn_" .. id] = value == "own"
 end
 ns.CastPickLook = PickLook
 
-local function BuildCastPage(kit, spec)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L[spec.title])
-	if spec.tabs then
-		local tabs = ns.PageTabs(content, ns.ShowInTabs(spec.tabs), ns.ShowInIndex(spec.tabs, spec.page))
-		title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
-	else
-		title:SetPoint("TOPLEFT", 16, -16)
-	end
-	local intro = kit.PageIntro(content, title, spec.intro)
-
-	-- The row shown in the preview (nil: Default): the last one whose panel
-	-- was opened (to start with: the page's own row, without a Default).
-	local editing = (spec.tabs == "units" and spec.ids[1]) or (not spec.default and spec.ids[1]) or nil
-	local preview -- (below: drawn again as each setting changes)
-	local panels = {} -- [id or "DEFAULT"] = its panel's sample, once made
-	local function Changed()
-		ns.RefreshPlateCastStyle()
-		if preview then preview:Refresh() end
-		for _, sample in pairs(panels) do
-			if sample:IsVisible() then sample:Refresh() end
-		end
-	end
-
-	local switch = kit.PageSwitch(content, spec.switch, L["Enable Page"],
-		L["When on, the cast bars look the way this page sets them. When off, they use the game's own look."], intro, Changed)
-	-- (The nameplates' Cast Bars tab under Nameplate Style's mock chrome (Tools/style-studio/
-	-- page-mock.html, 2026-11-25): its title and switch the chrome's, one plate casting on a
-	-- plain stage, the cast editor's parts beside it as the Default tab's.)
-	local mock = spec.tabs == "plates" and content.mockHead ~= nil and ns.StyleEditorPage ~= nil
-	if mock then ns.MockPageHeader(content, spec.page, title, intro, switch) end
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
-	-- a step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local rows = ns.StyleRows(kit, content, stack, Changed, spec.switch)
-
-	-- The preview: a cast, a channel and one that can't be interrupted, filling
-	-- again and again, over the Style pages' scene.
-	local PREVIEW_W, PREVIEW_H = 480, 150
-	if mock then PREVIEW_W, PREVIEW_H = 268, 170 end
-	preview = CreateFrame("Frame", nil, content)
-	preview:SetSize(PREVIEW_W, PREVIEW_H)
-	if mock then
-		preview.fixedWidth, preview.minHeight = 268, 170 -- (beside the settings, as the Default tab's)
-	end
-	ns.castPreviews = ns.castPreviews or {} -- (by page: the offline checks find it, Tools/offline/castframe.lua)
-	ns.castPreviews[spec.page] = preview
-	stack:Add(preview, "label")
-	ns.StylePopout(preview, kit.Tooltip) -- (StylePages.lua)
-	local caption = kit.Label(preview, "GameFontDisableSmall", L["Preview"])
-	caption:SetPoint("TOPLEFT", 6, -5)
-	caption.searchSkip = true
-	ns.StyleScene(preview, 0.6, 0.8) -- (StylePages.lua; Nameplate Style's tabs too, not black: the user 2026-11-25)
-	if mock then
-		caption:Hide()
-		if ns.SoftEdge then ns.SoftEdge(preview) end -- (a thin soft line round it, the user 2026-11-26)
-		-- (No scene button on its stage: it sat on the Preview list, the user 2026-11-25 "hide scenic
-		-- button". The Default tab's has none either.)
-		if preview.backButton then preview.backButton:Hide() end
-		preview.backButton = nil
-	end
-	local samples = {}
-	preview.samples = samples
-	-- Three samples, each the game's own bar (MakeSample), as the game lays
-	-- it out: on the nameplates' page three plates (the health bar with the
-	-- unit's name in it, the cast bar under it) casting, channeling and
-	-- casting what can't be interrupted; on the unit frames' page yours, your
-	-- target's and a boss's, each under its unit frame's bars and dressed as
-	-- its own row says (2026-11-19: they were three of one made-up bar).
-	-- (Spread over the scene as plates over units, each scaled with however
-	-- big the page makes the preview: in one row at one size they sat close
-	-- together at its top, the rest of it empty.)
-	-- (spec.slots: { row id, sample kind, which of SAMPLES } each; the plates'
-	-- page's places as parts of the preview's width and height (SPOTS), the
-	-- unit frames' pages' in a row (PlaceSamples). The unit frames' page: the
-	-- target's and a boss's, under their frames' bars; Your Cast Bar's: yours
-	-- alone, in the middle, as the game has it (its own tab since 2026-11-20,
-	-- user: it isn't a unit frame's).)
-	local units = spec.tabs == "units"
-	local SLOTS = spec.slots or { { "PLATE", "plate", 1 }, { "PLATE", "plate", 2 }, { "PLATE", "plate", 3 } }
-	local SPOTS = spec.spots or { { 0.24, 0.3 }, { 0.5, 0.58 }, { 0.76, 0.3 } }
-	if mock then SLOTS, SPOTS = { { "PLATE", "plate", 1 } }, { { 0.5, 0.48 } } end -- (one plate casting)
-	if spec.previewH then
-		PREVIEW_H = spec.previewH
-		preview:SetHeight(PREVIEW_H)
-	end
-	local plates = {}
-	preview.plates = plates
-	local function PlaceSamples(_, width, height)
-		width, height = width or PREVIEW_W, height or PREVIEW_H
-		-- (Plates are as wide as the game's, about 206: the two up top at
-		-- the sides mustn't meet.)
-		-- (A unit frame over its cast bar: side by side in a row, a gap between,
-		-- as big as the row fits the preview under its caption, none on another.
-		-- Until 2026-11-25 each had a share round a fixed spot, which let the
-		-- target's frame run into the boss's.)
-		if units then
-			local GAP, PAD, TOP = 16, 8, 20
-			local sumW, maxH = 0, 1
-			for _, plate in ipairs(plates) do
-				sumW = sumW + math.max(plate:GetWidth() or 0, 1)
-				maxH = math.max(maxH, plate:GetHeight() or 0)
-			end
-			local scale = math.min(1.6, (width - 2 * PAD - GAP * (#plates - 1)) / sumW, (height - TOP - PAD) / maxH)
-			scale = math.max(0.2, scale)
-			local x = (width - sumW * scale - GAP * (#plates - 1)) / 2
-			for _, plate in ipairs(plates) do
-				local pw, ph = math.max(plate:GetWidth() or 0, 1), plate:GetHeight() or 0
-				local y = TOP + (height - TOP - PAD - ph * scale) / 2
-				plate:SetScale(scale)
-				plate:ClearAllPoints()
-				plate:SetPoint("TOPLEFT", preview, "TOPLEFT", x / scale, -y / scale)
-				x = x + pw * scale + GAP
-			end
-			return
-		end
-		local most = 0.5 * width / ns.PlateCastLayout().container
-		local scale = math.max(0.7, math.min(1.6, width / 340, most))
-		-- (One plate on the narrow stage: as big as fits with a margin. 1.4 ran past its left
-		-- edge, run q1a4c.)
-		if mock and plates[1] then scale = math.min(1.4, 0.86 * width / math.max(plates[1]:GetWidth() or 1, 1)) end
-		for i, plate in ipairs(plates) do
-			plate:SetScale(scale)
-			plate:ClearAllPoints()
-			plate:SetPoint("CENTER", preview, "TOPLEFT", width * SPOTS[i][1] / scale, -height * SPOTS[i][2] / scale)
-		end
-	end
-	local function SlotLabel(i, info)
-		if not units then return L[info[1]] end
-		return L[TAB_NAMES[SLOTS[i][1]] or SLOTS[i][1]]
-	end
-	for i, slot in ipairs(SLOTS) do
-		local info = SAMPLES[slot[3]]
-		local bar = MakeSample(preview, info, slot[2])
-		bar.info = info
-		local barW = bar.gameW or SAMPLE_W
-		local plate = CreateFrame("Frame", nil, preview)
-		plate:SetSize(barW, 26)
-		plates[i] = plate
-		bar:SetParent(plate)
-		local health = CreateFrame("StatusBar", nil, plate)
-		health:SetSize(barW, 13)
-		health:SetPoint("TOP", plate, "TOP", 0, 0)
-		plate.plateHealth = health -- (sized to its cast bar on the nameplates' page: preview:Refresh)
-		health:SetStatusBarTexture(FILLS.flat)
-		health:SetStatusBarColor(0.8, 0.1, 0.1)
-		health:SetMinMaxValues(0, 1)
-		health:SetValue(0.85 - (i - 1) * 0.2)
-		local ground = health:CreateTexture(nil, "BACKGROUND")
-		ground:SetAllPoints()
-		ground:SetColorTexture(0, 0, 0, 0.6)
-		Lines(health, 0, 0, 0, 1)
-		local name = health:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		name:SetPoint("LEFT", 3, 0)
-		name:SetPoint("RIGHT", -3, 0)
-		name:SetJustifyH("LEFT")
-		name:SetWordWrap(false)
-		name:SetText(SlotLabel(i, info))
-		name.searchSkip = true
-		bar:SetPoint("TOP", health, "BOTTOM", 0, -2)
-		bar.offset = (i - 1) * 0.3
-		-- (Its unit frame, as the Unit Frames preview draws it: the game's own frame
-		-- copied, or a theme's. The drawn bars over it only as a stand-in.)
-		if units and ns.MakeUnitFrameSample then
-			local frameId = slot[1] == "PLAYER" and "PLAYER" or "TARGET"
-			-- (No target of target: the game's common case, your target alone (user
-			-- 2026-11-25, its cast bar under its buffs). With one up the game moves
-			-- the bar under it, a case the preview needn't show.)
-			plate.unitFrame = ns.MakeUnitFrameSample(plate, frameId, slot[1] == "BOSS" and "BOSSCAST" or frameId, false)
-			plate.caption = plate:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-			plate.caption:SetText(SlotLabel(i, info))
-			plate.caption.searchSkip = true
-			health:Hide()
-		end
-		bar.slotId = units and slot[1] or editing
-		samples[i] = bar
-		-- (The unit frames' page: a unit frame's bars, health and mana, dressed as
-		-- the Unit Frames page says, the cast bar under them: preview:Refresh.)
-		if units then
-			local power = CreateFrame("StatusBar", nil, plate)
-			power:SetSize(barW, 5)
-			power:SetPoint("TOP", health, "BOTTOM", 0, -2)
-			power:SetMinMaxValues(0, 1)
-			power:SetValue(0.6 + (i - 1) * 0.1)
-			local powerGround = power:CreateTexture(nil, "BACKGROUND")
-			powerGround:SetAllPoints()
-			powerGround:SetColorTexture(0, 0, 0, 0.6)
-			plate:SetHeight(42)
-			plate.health, plate.power, plate.ground = health, power, ground
-			if plate.unitFrame then power:Hide() end
-			bar.frameBars = plate
-		end
-	end
-	PlaceSamples(nil, PREVIEW_W, PREVIEW_H)
-	preview:HookScript("OnSizeChanged", PlaceSamples)
-	-- (A look with some settings in place of its own: a choice pointed at in a
-	-- Look panel, never saved. General's picked: as the row's own resolves it.)
-	local function LookOver(id, over)
-		local look = Look(id)
-		if not over then return look end
-		return setmetatable({}, { __index = function(_, key)
-			local value = over[key]
-			if value == nil or ns.IsGeneralStyle(value) then return look[key] end
-			return value
-		end })
-	end
-	local Dress = DressSample
-	-- (A sample's unit frame bars as that frame looks, and its cast bar under
-	-- them: right under, in the frame's border, with the Unit frame's look.)
-	-- (With its unit frame (MakeUnitFrameSample): the cast bar under the frame as
-	-- the game has it, room for a row of buffs between; joined to it, under its
-	-- bars. Yours alone when it isn't joined. The plate the size of it all.)
-	local AURA_ROOM = 8 -- (under the frame's auras and its target of target, which its size takes in)
-	-- (Edit Mode's lock on your bar can change while the page is up: each
-	-- refresh follows it, its look and size as the game's then.)
-	local function SyncAttached(bar)
-		if bar.sampleKind ~= "player" then return end
-		local real = _G.PlayerCastingBarFrame
-		local attached = type(real) == "table" and real.attachedToPlayerFrame == true or nil
-		if attached == bar.attached then return end
-		bar.attached = attached
-		if bar.fromTemplate and bar.SetLook then pcall(bar.SetLook, bar, attached and "UNITFRAME" or "CLASSIC") end
-		local width = attached and 150 or SAMPLE_KINDS.player[2]
-		bar:SetSize(width, attached and 10 or SAMPLE_KINDS.player[3])
-		bar.gameW = width
-		if bar.glow then bar.glow:SetShown(not attached) end
-	end
-	local function DressUnitFrame(bar, framed, id)
-		SyncAttached(bar)
-		local plate = bar.frameBars
-		local sample = plate.unitFrame
-		sample:Refresh()
-		local unit = sample.unit
-		-- (Yours locked to your frame in Edit Mode hangs under it, as the game's.)
-		local alone = id == "PLAYER" and not framed and not bar.attached
-		sample:SetShown(not alone)
-		plate.caption:SetShown(not alone)
-		bar:ClearAllPoints()
-		sample:ClearAllPoints()
-		sample:SetPoint("TOPLEFT", plate, "TOPLEFT", 0, -14)
-		plate.caption:ClearAllPoints()
-		plate.caption:SetPoint("BOTTOMLEFT", sample, "TOPLEFT", 2, 2)
-		local barW = bar.gameW or SAMPLE_W
-		local room = bar.Icon:IsShown() and bar.Icon:GetAlpha() > 0 and bar.Icon:GetWidth() + 4 or 0
-		if alone then
-			bar:SetWidth(barW)
-			bar:SetPoint("TOP", plate, "TOP", 0, 0)
-			plate:SetSize(barW, 26)
-		elseif framed then
-			bar:SetPoint("TOPLEFT", unit.power, "BOTTOMLEFT", room, -PIN_GAP)
-			bar:SetPoint("TOPRIGHT", unit.power, "BOTTOMRIGHT", 0, -PIN_GAP)
-			plate:SetSize(math.max(sample:GetWidth(), 1), 14 + sample:GetHeight() + 24)
-		else
-			-- (Where the game's own code hangs each one off its frame: rules
-			-- all.castbar.target-boss-place and all.castbar.player-look-attached,
-			-- TargetSpellBarMixin/BossSpellBarMixin:AdjustPosition and
-			-- AnchorCastBarToPlayerFrame. Until 2026-11-23 it was under all of the
-			-- sample, its auras and target of target, by the icon's width.)
-			bar:SetWidth(barW)
-			local frame = unit or sample
-			-- (Off the game's frame, 232x100 round its art (the recipe's frame), not
-			-- off the art: the game's offsets are the frame's. Our drawn frames: its
-			-- own edges. 2026-11-25: off the art the target's bar sat 16 too high.)
-			local box = unit and unit.copy and unit.copy.on and unit.copyRecipe and unit.copyRecipe.frame
-			local s = box and unit.copyScale or 1
-			local function FramePoint(point, x, y)
-				if not box then
-					bar:SetPoint(point, frame, point == "TOPRIGHT" and "BOTTOMRIGHT" or "BOTTOMLEFT", x, y)
-				elseif point == "TOPRIGHT" then
-					bar:SetPoint(point, frame, "TOPLEFT", (box.x + box.w + x) * s, -(box.y + box.h - y) * s)
-				else
-					bar:SetPoint(point, frame, "TOPLEFT", (box.x + x) * s, -(box.y + box.h - y) * s)
-				end
-			end
-			-- (The aura row's bottom left: its lowest row's first icon.)
-			local lowest
-			for _, aura in ipairs(unit and unit.auras or {}) do
-				if aura:IsShown() and aura:GetBottom() and aura:GetLeft() then
-					if not lowest or aura:GetBottom() < lowest:GetBottom() - 0.5
-						or (math.abs(aura:GetBottom() - lowest:GetBottom()) <= 0.5 and aura:GetLeft() < lowest:GetLeft()) then
-						lowest = aura
-					end
-				end
-			end
-			local tot = sample.tot and sample.tot:IsShown()
-			if id == "BOSS" then
-				FramePoint("TOPRIGHT", -100, 17)
-			elseif id == "PLAYER" then
-				FramePoint("TOPRIGHT", -24, 12)
-			elseif lowest and not tot then
-				-- (TargetSpellBarMixin:AdjustPosition: buffs under the frame and no
-				-- target of target, the bar off the aura row's bottom left +18,-10.)
-				bar:SetPoint("TOPLEFT", lowest, "BOTTOMLEFT", 18 * s, -10 * s)
-			else
-				FramePoint("TOPLEFT", 43, tot and -46 or 5)
-			end
-			-- (The plate the size of the frame and its bar, measured: a boss's
-			-- bar juts out past its frame's left, so the frame moves right.)
-			local sw, sh = sample:GetWidth() or 0, sample:GetHeight() or 0
-			local hung = PlateBox(plate, { bar, bar.Text, bar.Icon, bar.Border, bar.TextBorder, bar.BorderShield })
-			if hung then
-				local shift = math.max(-hung[1], 0)
-				if shift > 0 then
-					sample:ClearAllPoints()
-					sample:SetPoint("TOPLEFT", plate, "TOPLEFT", shift, -14)
-				end
-				plate:SetSize(math.max(sw, hung[2]) + shift, math.max(14 + sh, hung[4]) + 4)
-			else
-				local frameH = frame:GetHeight() or 0
-				local below = math.max(sh - frameH, 46) + AURA_ROOM + 24
-				plate:SetSize(math.max(sw, 43 + barW), 14 + frameH + below)
-			end
-		end
-		ns.DressCastSkin(bar, framed and (id == "PLAYER" and "PLAYER" or "TARGET") or nil)
-	end
-	local function DressFrameBars(bar, framed, id)
-		local plate = bar.frameBars
-		if plate and plate.unitFrame then return DressUnitFrame(bar, framed, id) end
-		if not (plate and ns.UnitFrameLook) then return end
-		local frameId = id == "PLAYER" and "PLAYER" or "TARGET"
-		local view = ns.UnitFrameLook(frameId)
-		for _, part in ipairs({ plate.health, plate.power }) do
-			if not ns.SetBarTexture(part, view.ufTexture) then part:SetStatusBarTexture(FILLS.smooth) end
-			ns.DressCastSkin(part, frameId)
-		end
-		plate.health:SetStatusBarColor(0.1, 0.8, 0.1)
-		plate.power:SetStatusBarColor(0, 0.45, 1)
-		plate.ground:SetShown(view.ufBorder == "game" or not ns.StyleOn("ufStyle"))
-		bar:ClearAllPoints()
-		-- (Yours sits under your frame only when it's joined to it: else alone.)
-		local alone = id == "PLAYER" and not framed
-		plate.health:SetShown(not alone)
-		plate.power:SetShown(not alone)
-		if alone then
-			bar:SetWidth(bar.gameW or SAMPLE_W)
-			bar:SetPoint("TOP", plate, "TOP", 0, 0)
-		elseif framed then
-			local room = bar.Icon:IsShown() and bar.Icon:GetAlpha() > 0 and bar.Icon:GetWidth() + 3 or 0
-			bar:SetPoint("TOPLEFT", plate.power, "BOTTOMLEFT", room, -PIN_GAP)
-			bar:SetPoint("TOPRIGHT", plate.power, "BOTTOMRIGHT", 0, -PIN_GAP)
-		else
-			bar:SetWidth(bar.gameW or SAMPLE_W)
-			bar:SetPoint("TOP", plate.power, "BOTTOM", 0, -6)
-		end
-		ns.DressCastSkin(bar, framed and frameId or nil)
-	end
-	-- (Each sample as its own row says on the unit frames' page; the
-	-- nameplates' as the row being looked at.)
-	local function SlotId(bar) return units and bar.slotId or editing end
-	function preview:Refresh()
-		local db = ns.GetDB()
-		for i, bar in ipairs(samples) do
-			local id = SlotId(bar)
-			Dress(bar, bar.info or SAMPLES[i], Look(id), not id or SizedAs(id, db))
-			DressFrameBars(bar, FrameLooked(id, db), id)
-			-- (A plate's health bar as wide as its cast bar, as the game's plates have them:
-			-- left at the game's width, the two weren't even, the user 2026-11-25.)
-			local plate = not units and plates[i]
-			if plate and plate.plateHealth then
-				local w = bar:GetWidth()
-				if w and w > 1 then plate.plateHealth:SetWidth(w) end
-			end
-		end
-		-- (Sized to their frames now: placed and fitted again.)
-		if units then PlaceSamples(nil, self:GetWidth(), self:GetHeight()) end
-	end
-	local started = GetTime()
-	local function Fill(bars, look)
-		for _, bar in ipairs(bars) do
-			local done = ((GetTime() - started) / SAMPLE_TIME + (bar.offset or 0)) % 1
-			local value = bar.channeling and (1 - done) or done
-			bar:SetValue(value)
-			bar.value, bar.maxValue = value * SAMPLE_TIME, SAMPLE_TIME
-			bar.Spark:SetPoint("CENTER", bar, "LEFT", bar:GetWidth() * value, 0)
-			-- (The spark's glow trails behind it: not till there's room on the
-			-- bar, else it hangs out past the bar's start.)
-			if bar.glow then bar.glow:SetShown(bar:GetWidth() * value > bar.glow:GetWidth() + 2) end
-			local own = look or Look(SlotId(bar))
-			local state = states[bar]
-			if state and (own.plateCastTimer or state.quickTimer) then UpdateTimer(bar, state) end
-		end
-	end
-	ns.SetOnUpdate(preview, function() Fill(samples) end)
-	kit.AddControl(preview)
-
-	-- (Every setting the page has, Default's and each of its kinds', for its Reset.)
-	if spec.default then
-		for _, key in ipairs(BAR_KEYS) do kit.RecordKey(content, key) end
-	end
-	for _, id in ipairs(spec.ids) do
-		kit.RecordKey(content, "plateCastOwn_" .. id)
-		kit.RecordKey(content, "plateCastGameAs_" .. id)
-		if id ~= "PLATE" then kit.RecordKey(content, "plateCastOn_" .. id) end
-		if FRAME_IDS[id] then kit.RecordKey(content, "plateCastFrame_" .. id) end
-		for _, key in ipairs(BAR_KEYS) do kit.RecordKey(content, key .. "_" .. id) end
-	end
-
-	-- (A row's These bars: LookPick and PickLook, above BuildCastPage.)
-
-	-- A row's settings: Default's plain keys, a kind's own copy (<key>_<ID>).
-	local fieldsOf = {}
-	local function FieldOf(id)
-		if not fieldsOf[id or "DEFAULT"] then
-			local fields = {}
-			fieldsOf[id or "DEFAULT"] = function(key)
-				if type(key) ~= "string" or not OWN_KEY[key] then return key end
-				if not fields[key] then
-					local dbKey = id and key .. "_" .. id or key
-					fields[key] = {
-						get = function()
-							local db = ns.GetDB()
-							return db and db[dbKey]
-						end,
-						set = function(value) ns.GetDB()[dbKey] = value end,
-					}
-				end
-				return fields[key]
-			end
-		end
-		return fieldsOf[id or "DEFAULT"]
-	end
-	-- (A row's settings can change: Default's always, a kind's while it has its
-	-- own look and is restyled.)
-	local function EditableFor(id)
-		return function(db)
-			return ns.StyleOn(spec.switch, db) and (not id or (Active(id, db) and db["plateCastOwn_" .. id]))
-				and true or false
-		end
-	end
-
-	-- Where a row's setting comes from (the Look panel's tags).
-	local function SourceOf(id)
-		return function(key)
-			if type(key) ~= "string" then return nil end -- (the Look from tab's own field)
-			local db = ns.GetDB() or {}
-			local pick = LookPick(id)
-			if pick == "game" then return { text = L["The game's"] } end
-			if pick == "other" then
-				return { text = id == "PLATE" and L["Unit frames' game look"] or L["Nameplates' game look"] }
-			end
-			if pick == "frame" then
-				return { text = FRAME_LOOK[key] and L["Unit frame's"] or L["Default row's"] }
-			end
-			if pick == "default" then return { text = L["Default row's"] } end
-			local value = db[id and key .. "_" .. id or key]
-			if ns.IsGeneralStyle and ns.IsGeneralStyle(value) then return { text = L["General's"] } end
-			-- (What the main theme wrote, still as it wrote it: StyleThemes.lua's Casts().)
-			if not id and ns.ThemeSetting then
-				local themed = ns.ThemeSetting(key)
-				local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
-				if themed ~= nil and themed == value and theme then
-					return { text = L["Set by theme: %s"]:format(L[theme.name]) }
-				end
-			end
-			if value ~= nil and value ~= ns.DEFAULTS[key] then return { text = L["This row"], own = true } end
-			return nil
-		end
-	end
-
-	-- A row's Look panel, made the first time it's opened.
-	local function MakePanel(id, label)
-		local Editable = EditableFor(id)
-		local Field = FieldOf(id)
-		local function Filled(db)
-			local fill = ns.StyleKeyGet(Field("plateCastFill"))
-			if ns.IsGeneralStyle(fill) then fill = ns.GeneralStyleValue("plateCastFill") end
-			return Editable(db) and FILLS[fill] and true or false
-		end
-		local hidden = { Add = function(_, control)
-			control:Hide()
-			return control
-		end }
-		local looks = ns.StyleRows(kit, content, hidden, Changed, spec.switch, Field)
-		local button, pop = looks.Look("", L["Cast bars"] .. ": " .. label, {
-			tabs = {
-				default = function(key) return OWN_KEY[key] and ns.DEFAULTS[key] or nil end,
-				source = SourceOf(id),
-				copyKind = "castRow", copyName = label,
-			},
-			-- (Its sample: a cast as this row draws it.)
-			preview = function(parent, width)
-				local holder = CreateFrame("Frame", nil, parent)
-				holder:SetSize(width, 70)
-				ns.StyleScene(holder, 0.6, 0.85)
-				local kind = id == "PLATE" and "plate" or id == "PLAYER" and "player" or id == "BOSS" and "boss"
-					or (not id and spec.tabs ~= "units") and "plate" or "unit"
-				local bar = MakeSample(holder, SAMPLES[1], kind)
-				bar:SetScale(1.6)
-				bar:SetPoint("CENTER", holder, "CENTER", 0, 4)
-				local tag = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-				tag:SetPoint("TOPRIGHT", -8, -6)
-				tag.searchSkip = true
-				local lookNow = Look(id)
-				function holder.Refresh(_, over, note)
-					tag:SetShown(over ~= nil)
-					tag:SetText(note or L["Preview: not saved"])
-					lookNow = LookOver(id, over)
-					Dress(bar, SAMPLES[1], lookNow, not id or SizedAs(id, ns.GetDB()))
-				end
-				ns.SetOnUpdate(holder, function() Fill({ bar }, lookNow) end)
-				holder:HookScript("OnShow", function(self) self:Refresh() end)
-				panels[id or "DEFAULT"] = holder
-				return holder
-			end,
-			-- (A row's first tab: what it goes by, 2026-11-16. Not on Default's.)
-			uses = id and function(look)
-				local list = {}
-				if id ~= "PLATE" then
-					list[#list + 1] = { "game", L["The game's"], L["Cinematic leaves these cast bars alone."] }
-					list[#list + 1] = { "other", L["Nameplates'"], L["The game's nameplate cast bar look."] }
-				else
-					list[#list + 1] = { "other", L["Unit frames'"], L["The game's unit frame cast bar look."] }
-				end
-				list[#list + 1] = { "default", L["Default's"], L["They look as the Default row says."] }
-				if FRAME_IDS[id] then
-					list[#list + 1] = { "frame", L["Unit frame's"],
-						L["Makes it part of the unit frame, with its fill, border and font, right under its bars."] }
-				end
-				list[#list + 1] = { "own", L["Their own"], L["These bars use their own look from the tabs here."] }
-				look.Segments(L["These bars"], { get = function() return LookPick(id) end, set = function(value)
-					PickLook(id, value)
-					editing = id
-				end }, list, L["Pick how these cast bars look."])
-			end or nil,
-			texture = { "plateCastFill", L["The bar's fill, including textures other addons share."], label = L["Fill:"], test = Editable,
-				tint = { 1, 0.7, 0 } },
-			barColor = function(look)
-				look.Colors(L["Colors:"], {
-					{ L["Casting"], COLOR_KEYS.cast, L["Pick the color of a cast."] },
-					{ L["Channeling"], COLOR_KEYS.channel, L["Pick the color of a channel."] },
-					{ L["Can't be interrupted"], COLOR_KEYS.locked,
-						L["Pick the color of a cast or channel that can't be interrupted."] },
-					{ L["Interrupted"], COLOR_KEYS.stop,
-						L["Pick the color of an interrupted cast. The game doesn't report this in every fight."] },
-				}, Filled)
-			end,
-			ground = function(look)
-				look.Slider("plateCastBack", L["Dark ground"], 0, 100, 5, "%d%%", 100,
-					L["How dark it is behind the fill. This only works with a fill of your own; the game's keeps its own."], Filled)
-				-- (Its size: the nameplates' (and Default's, for them), and yours its width.)
-				if not id or id == "PLATE" then
-					if not ns.isRetail then
-						look.Slider("plateCastWidth", L["Width"], 50, 150, 5, "%d%%", 100,
-							L["Its width compared to the game's, growing out from its middle. Nameplates only."], Editable)
-					end
-					look.Slider("plateCastHeight", L["Height"], 50, 300, 10, "%d%%", 100,
-						L["The cast bar's height compared to the game's."],
-						Editable)
-				elseif id == "PLAYER" then
-					local playerSizes = look.Boxes()
-					local widthTip = L["Your cast bar's width, growing out from where it's anchored. Its height and position come from " ..
-						"Edit Mode."]
-					playerSizes:Pick(L["Width"], "plateCastPlayerWidthUnit", "pct", L["Its width as a percent of the game's."],
-						Editable)
-					playerSizes:Box("", "plateCastPlayerWidth", 20, 200, 5, "%d", 100, widthTip,
-						function(db) return Editable(db) and db.plateCastPlayerWidthUnit ~= "px" end, "%")
-					playerSizes:Pick("", "plateCastPlayerWidthUnit", "px",
-						L["Its width in screen pixels, so the same number gives two bars the same width."], Editable, function()
-							local db = ns.GetDB()
-							if (tonumber(db.plateCastPlayerWidthPx) or 0) <= 0 then
-								db.plateCastPlayerWidthPx = PlayerBarPixels() or 200
-							end
-						end)
-					playerSizes:Box("", "plateCastPlayerWidthPx", 10, 2000, 5, "%d", 1, widthTip,
-						function(db) return Editable(db) and db.plateCastPlayerWidthUnit == "px" end, "px")
-				end
-				look.Check("plateCastSpark", L["The spark at the fill's end"], nil, Editable)
-			end,
-			icon = function(look)
-				look.Check("plateCastIcon", L["The spell's icon"], nil, Editable)
-				look.Slider("plateCastIconSize", L["Size"], 50, 300, 10, "%d%%", 100,
-					L["The icon's size compared to the game's."],
-					function(db) return Editable(db) and ns.StyleKeyGet(Field("plateCastIcon")) end)
-				look.Check("plateCastShield", L["The shield on casts that can't be interrupted"],
-					L["The game's shield over the icon while the cast can't be interrupted."], Editable)
-				-- (Seen on retail's plates and game 11509's alike.)
-				look.Check("plateCastImportant", L["The mark on important casts"],
-					L["The game's mark on casts it counts as important, ones worth interrupting or getting out of."],
-					Editable)
-				look.Check("plateCastTarget", L["Who it's cast at"],
-					L["The game's mark and name for who the spell is cast at."], Editable)
-			end,
-			font = function(look)
-				look.Check("plateCastText", L["The spell's name"], nil, Editable)
-				look.Font("plateCastFont", nil, Editable)
-			end,
-			textSize = function(look)
-				look.Slider("plateCastTextSize", L["Size"], 50, 300, 10, "%d%%", 100, L["Its size, next to the game's."],
-					Editable)
-			end,
-			outline = function(look)
-				look.Choices(L["Outline:"], "plateCastOutline", {
-					{ "general", L["General"], L["As the Style hub's General page says."] },
-					{ "game", L["The game's"] },
-					{ "none", L["None"] },
-					{ "thin", L["Thin"] },
-					{ "thick", L["Thick"] },
-				}, Editable)
-			end,
-			outlineColor = false, -- (the game's text: its outline is always black)
-			shadow = function(look)
-				look.Choices(L["Shadow:"], "plateCastShadow", {
-					{ "general", ns.SharedStyleSource("plateCastShadow"), L["As the Style hub's General page says."] },
-					{ "game", L["The game's"] },
-					{ "on", L["Shadow"], L["A dark shadow behind the letters, down and to the right."] },
-					{ "none", L["None"] },
-				}, Editable)
-				look.Check("plateCastTimer", L["Seconds left at its right end"],
-					L["Shows the seconds left at the cast bar's right end."], Editable)
-			end,
-			textColor = { "plateCastTextColor", L["The spell's name and seconds left in a color of your own."],
-				keys = { "plateCastTextR", "plateCastTextG", "plateCastTextB" }, test = Editable },
-			border = { "plateCastBorder", L["The cast bar's border: the game's or one of ours."], opts = { game = true }, test = Editable },
-		})
-		if button then button:Hide() end
-		return pop
-	end
-
-	if mock then
-		-- (The editor beside the stage: the cast frame's Nameplates variant alone, in the
-		-- pickers look (parts as tabs, long lists one line, notes as tooltips).)
-		-- (The stage: the game's own plate, casting, as the Default tab's (the user 2026-11-25:
-		-- "real plate"; the drawn health bar over the game's cast bar wasn't as wide as it). Its
-		-- cast bar dressed by StylePlateCast as every plate's is; the drawn plates stay where
-		-- the game's plate can't be built (retail).)
-		local lookC = false
-		local inner = not ns.isRetail and ns.MakeGamePlate and ns.MakePlateRowLookPreview
-			and ns.MakePlateRowLookPreview(preview, PREVIEW_W, "others", { oneList = true }) or nil
-		-- (Its copy is built as it first shows (GamePlateReady): the stage switches over then.
-		-- Checked at build time, it never did, run q023f.)
-		if inner and inner.gamePlate then
-			inner:ClearAllPoints()
-			inner:SetAllPoints(preview)
-			inner.zoomSkip = true
-			inner:Hide()
-			lookC = ns.LookCStage and ns.LookCStage(preview, inner) or false -- (look C: the wide stage over the settings)
-			if not ns.PlatePreviewStates(inner).casting then ns.TogglePlatePreviewState("casting", inner) end
-			local drawnRefresh = preview.Refresh
-			local function CastBar()
-				local game = inner.gamePlate
-				if not (ns.GamePlateReady and ns.GamePlateReady(game)) then return nil end
-				local copy = game.gameCopy
-				return copy and copy.CastBarsContainer and copy.CastBarsContainer.castBar
-			end
-			local function Fit()
-				local castBar = CastBar()
-				inner:SetShown(castBar ~= nil)
-				for _, plate in ipairs(plates) do plate:SetShown(castBar == nil) end
-				if not castBar then return end
-				preview.minHeight = nil
-				preview.samples = { castBar } -- (the editor's parts: its bar, icon and spell name)
-				preview.lookPreview = inner -- (the tests read it)
-				-- (Popped out: fitted to the window's own height and width, as the Default tab's.)
-				-- (Look C: fitted to the tabs' one stage height too, which stays put: grown to the plate, the
-				-- stage ran over the part cards under it in Russian and Chinese, Menu Lab 2026-12-11.)
-				inner.fitToHeight = ns.StylePreviewIsPopped and ns.StylePreviewIsPopped(preview) or lookC or nil
-				local w = (inner.fitToHeight or lookC) and preview:GetWidth() or PREVIEW_W
-				ns.PlatePreviewFit(inner, w, preview:GetHeight() or 170, inner.plateLift or 38)
-				if ns.StylePlateCast then ns.StylePlateCast(inner.gamePlate) end
-				if not inner.fitToHeight and inner.fitHeight and math.abs(inner.fitHeight - (preview.fixedHeight or 0)) > 1.5 then -- (not for a pixel: run q85bc)
-					preview.fixedHeight = inner.fitHeight
-					if ns.FitStylePreview then C_Timer.After(0, function() ns.FitStylePreview(preview) end) end
-				end
-			end
-			function preview.Refresh(self, ...)
-				drawnRefresh(self, ...)
-				ns.Guard(Fit)
-			end
-			inner.onStates = function() preview:Refresh() end
-			preview:HookScript("OnShow", function() C_Timer.After(0, function() preview:Refresh() end) end)
-		end
-		-- (Where the game's plate can't be built (retail): the drawn plates on the same wide stage.)
-		if not lookC then lookC = ns.LookCStage and ns.LookCStage(preview) or false end
-		local editor = ns.StyleEditorPage(kit, content, stack, "cast", { preview = preview, canvas = canvas, variant = "PLATE",
-			only = true, side = not lookC, pickers = true, lookC = lookC or nil, width = lookC and 590 or nil })
-		-- (Its variant the one the cast frame's lists and tests read: Look from's choices.)
-		if ns.StudioPageHost then ns.StudioPageHost("cast", editor) end
-		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-		return
-	end
-	-- Your Cast Bar's Quick rows (the user 2026-12-09, "a way to put your spell name in the bar ... similar
-	-- to the quick settings in nameplates"): over whatever look These bars picks, the game's too
-	-- (PlayerQuick). Name in bar greyed unless the name is in the bar.
-	if spec.quick then
-		stack:Header(content, L["Quick"])
-		-- (Theme first, as Nameplate Quick's Themes tab: "(edited)" after it while a row differs.)
-		local lastTheme = rows.Segments(L["Theme"], quickThemeField, {
-			{ "game", L["The game's"], L["Every quick setting as the game has it."] },
-			{ "cinematic", "Cinematic", L["The look Cinematic's author plays with: the spell's name in the bar."] },
-		}, L["A whole look for the Quick settings in one pick. Change any of them and it says edited; pick it again to undo that."])
-		local edited = CreateFrame("Frame", nil, content)
-		edited:SetSize(80, 22)
-		edited:SetPoint("LEFT", lastTheme, "RIGHT", 8, 0)
-		local editedText = kit.Label(edited, "GameFontDisableSmall", L["(edited)"])
-		editedText:SetPoint("LEFT")
-		function edited.Refresh(self)
-			local _, isEdited = ns.CastQuickThemeNow()
-			self:SetShown(isEdited and true or false)
-		end
-		kit.AddControl(edited)
-		rows.Segments(L["Spell name"], "playerCastName", {
-			{ "game", L["The game's spot"] },
-			{ "inbar", L["In bar"] },
-			{ "above", L["Above"] },
-			{ "hidden", L["Hidden"] },
-		}, L["Where your cast bar shows the spell's name: the game's spot, inside the bar, above it, or hidden."])
-		rows.Segments(L["Name in bar"], "playerCastNameAlign", {
-			{ "center", L["Center"] },
-			{ "left", L["Left"] },
-		}, L["Where the spell's name sits inside the bar."], function(db)
-			return rows.On(db) and db.playerCastName == "inbar"
-		end)
-		rows.Segments(L["Seconds left"], "playerCastTimer", {
-			{ false, L["Off"] },
-			{ true, L["On"] },
-		}, L["Shows the seconds left at your cast bar's right end."])
-		for _, key in ipairs({ "playerCastQuickTheme", "playerCastName", "playerCastNameAlign", "playerCastTimer" }) do
-			kit.RecordKey(content, key)
-		end
-	end
-	-- The rows: Default first (where it's this page's), then each kind of bar.
-	stack:Header(content, L["Cast bars"])
-	local ids = spec.default and { false } or {}
-	for _, id in ipairs(spec.ids) do ids[#ids + 1] = id end
-	local pops = {}
-	for _, id in ipairs(ids) do
-		id = id or nil
-		local label = id and L[TAB_NAMES[id]] or L["Default"]
-		local name = stack:Add(kit.Label(content, "GameFontHighlight", label), "label")
-		name:SetSize(130, 26)
-		name:SetJustifyV("MIDDLE")
-		-- One button a row, as Name Style's (2026-11-16): Default's opens its
-		-- look; a row's says what it goes by, The game's or Default (grey) or
-		-- Own (gold), and gives a menu to pick that and to edit its own look.
-		local button = ns.PanelButton(content)
-		button:SetHeight(22)
-		button:SetPoint("LEFT", name, "RIGHT", 4, 0)
-		button.searchLabel = label
-		button.pageSwitch = false
-		button.opensLook = true -- (opens a Look panel: /cine debug lookdock clicks one a page)
-		local function OpenLook(shown)
-			editing = shown
-			if preview then preview:Refresh() end
-			local key = shown or "DEFAULT"
-			if not pops[key] then pops[key] = MakePanel(shown, shown and label or L["Default"]) end
-			pops[key]:SetShown(not pops[key]:IsShown())
-		end
-		if id then
-			kit.Tooltip(button, L["Click to pick how these cast bars look."])
-			-- (Straight to its panel, 2026-11-16: its Look from tab picks the
-			-- game's, Default's or its own.)
-			button:SetScript("OnClick", function() OpenLook(id) end)
-		else
-			kit.Tooltip(button, L["The look every cast bar uses while its row is set to Default."])
-			button:SetScript("OnClick", function() OpenLook(nil) end)
-			-- (A line under it, as Name Style's: the rows below go by it.)
-			local line = content:CreateTexture(nil, "ARTWORK")
-			line:SetHeight(1)
-			line:SetColorTexture(0.6, 0.5, 0.25, 0.6)
-			line:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
-			line:SetPoint("RIGHT", button, "RIGHT", 190, 0)
-		end
-		function button.Refresh(self)
-			local db = ns.GetDB()
-			local pickNow = id and LookPick(id)
-			self:SetText(not id and L["Look"] or pickNow == "game" and L["The game's"] or pickNow == "default"
-				and L["Default"] or pickNow == "frame" and L["Unit frame's"] or L["Own"])
-			self:SetWidth(170)
-			local words = self:GetFontString()
-			if words then
-				if id and pickNow ~= "own" then words:SetTextColor(0.6, 0.6, 0.6) else words:SetTextColor(1, 0.82, 0) end
-			end
-			self:SetEnabled(rows.On(db) and true or false)
-		end
-		kit.AddControl(button)
-	end
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	end
-	ns.LazyPageBody(canvas, spec.page, MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, spec.page, L[spec.title])
-end
-
--- The unit frames' cast bars (your target's and focus's, the bosses' and
--- arena enemies'), with the Default row every cast bar can follow: the Unit
--- Frames icon's Cast Bars tab. (Yours its own tab since 2026-11-20, below.)
-function ns.CreateUnitCastStylePanel(kit)
-	BuildCastPage(kit, { page = "Unit Cast Style", title = "Cast Style", tabs = "units", switch = "unitCastStyle",
-		ids = { "TARGET", "BOSS" }, default = true,
-		-- (The target's alone for now, user 2026-11-25. The boss's (slot { "BOSS",
-		-- "boss", 3 }, the game's small boss frame: recipe BOSS) comes back once its
-		-- level circle's place is read off a real boss frame.)
-		slots = { { "TARGET", "unit", 2 } },
-		intro = L["How the unit frames' cast bars look: your target's, your focus's, and those of bosses and " ..
-		"arena enemies. Each row's These bars picks its look: the game's (the starting choice), the " ..
-		"Default row's, or its own, set in its Look panel. The Default row is the base look for every " ..
-		"cast bar, including yours and the nameplates' while they're set to use it. Changes show right " ..
-		"away, here and on bars that are casting now."] })
-end
-
--- Your cast bar: the Unit Frames icon's Your Cast Bar tab, its own since
--- 2026-11-20 (user: it isn't a unit frame's; the game moves it on its own in
--- Edit Mode). Its Default: the Cast Bars tab's Default row.
-function ns.CreatePlayerCastStylePanel(kit)
-	BuildCastPage(kit, { page = "Player Cast Style", title = "Your Cast Bar", tabs = "units", switch = "playerCastStyle",
-		ids = { "PLAYER" }, defaultName = L["Default's (Cast Bars)"], quick = true,
-		slots = { { "PLAYER", "player", 1 } }, previewH = 110,
-		intro = L["How your cast bar looks: the game's (the starting choice), the Default row's (on the Cast Bars " ..
-		"tab), the unit frame's, or its own, set in its Look panel. Changes show right away, here and " ..
-		"on your casts."] })
-end
+-- (The page itself: Style/UnitPage.lua.)
 
 -- One sample cast bar, for the General page's nameplate preview: dressed as
 -- the page says (:Refresh), and filling again and again.

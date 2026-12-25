@@ -1,15 +1,8 @@
--- The Cast Bars pages' unit frames (offline, Lua 5.1 via run.py):
+-- A unit frame's sample and your cast bar's (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/castframe.lua <forever|retail> < /dev/null
--- Unit Frames > Cast Bars shows each sample cast bar under its unit frame as
--- the Unit Frames preview draws it (user 2026-11-20: the drawn green and blue
--- bars over it looked nothing like the target frame), on the style lab's
--- real-layout stand-in (Tools/style-lab/frames.lua):
---   each sample has its unit frame, the game's frame copied in the game's look;
---   the cast bar hung off it where the game's code hangs it (target with
---   no target of target: +18,-10 off its aura row); the target's alone
---   (2026-11-25: no boss for now), all inside the preview;
---   joined to the frame (a theme's look), the bar right under its bars;
---   Your Cast Bar's: yours alone, no frame, unless joined.
+-- The frames as the Unit Frames page's stage draws them, on the style lab's real-layout stand-in
+-- (Tools/style-lab/frames.lua): their texts, auras, dragon and colors as the game's; your cast bar locked to
+-- your frame in Edit Mode.
 -- Says PASS or FAIL per check; exits 1 on any FAIL.
 local F = dofile("Tools/style-lab/frames.lua")
 local client = ... or "forever"
@@ -32,151 +25,12 @@ local player = CreateFrame("Frame", "PlayerFrame", UIParent)
 player.PlayerFrameContainer = CreateFrame("Frame", nil, player)
 if ns.MakeLazyPages then ns.MakeLazyPages("castframe test") end
 local db = ns.GetDB()
-local function Shown(preview)
-	local up = preview
-	while up and up ~= UIParent do
-		up:Show()
-		if up:GetNumPoints() == 0 and up:GetParent() then
-			up:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-			if (up:GetWidth() or 0) <= 0 then up:SetSize(800, 2000) end
-		end
-		up = up:GetParent()
-	end
-end
--- (Edges on the screen: each frame's own units times its scale.)
-local function Box(f)
-	local k = f:GetEffectiveScale()
-	return f:GetLeft() * k, f:GetRight() * k, f:GetTop() * k, f:GetBottom() * k
-end
-local function Inside(a, b, slack)
-	slack = slack or 1
-	local al, ar, at, ab = Box(a)
-	local bl, br, bt, bb = Box(b)
-	return al >= bl - slack and ar <= br + slack and at <= bt + slack and ab >= bb - slack
-end
-local function Apart(a, b)
-	local al, ar, at, ab = Box(a)
-	local bl, br, bt, bb = Box(b)
-	return ar <= bl + 1 or br <= al + 1 or ab >= bt - 1 or bb >= at - 1
-end
 
-local preview = ns.castPreviews and ns.castPreviews["Unit Cast Style"]
-Check("the Cast Bars page's preview is there", preview ~= nil)
-if not preview then os.exit(1) end
-Shown(preview)
-
--- (Everything a sample draws: its frame, auras, dragon, copy's art, target of
--- target and cast bar.)
-local function Drawn(plate, bar)
-	local unit, list = plate.unitFrame.unit, { bar, plate.unitFrame.tot }
-	list[#list + 1] = unit
-	for _, aura in ipairs(unit.auras or {}) do list[#list + 1] = aura end
-	list[#list + 1] = unit.dragon
-	if unit.copy and unit.copy.on then
-		for _, texture in ipairs(unit.copy.textures) do list[#list + 1] = texture end
-	end
-	local shown = {}
-	for _, part in pairs(list) do if part and part:IsShown() and part:GetLeft() then shown[#shown + 1] = part end end
-	return shown
-end
--- (At the page's own size too, user 2026-11-25: at 606x300 the target's frame
--- and dragon ran into the boss's, its target of target over the boss's auras.)
-for _, size in ipairs({ { 480, 150 }, { 606, 300 }, { 760, 300 } }) do
-	preview:SetSize(size[1], size[2])
-	for _, look in ipairs({ "game", "theme" }) do
-		db.styleGeneral = true
-		db.ufStyle = look == "theme"
-		db.ufShape = look == "theme" and "circle" or "game"
-		preview:Refresh()
-		local tag = ("%dx%d %s look"):format(size[1], size[2], look)
-		local within = true
-		for i, plate in ipairs(preview.plates) do
-			for _, part in ipairs(Drawn(plate, preview.samples[i])) do
-				if not Inside(part, plate, 2) then within = false end
-				if not Inside(part, preview, 2) then within = false end
-			end
-		end
-		Check(tag .. ": every drawn part inside its sample and the preview", within)
-		-- (The target's alone for now, user 2026-11-25: no boss beside it.)
-		Check(tag .. ": the target's sample alone", #preview.plates == 1, #preview.plates)
-	end
-end
-preview:SetSize(480, 150)
-
-for _, look in ipairs({ "game", "theme" }) do
-	db.styleGeneral = true
-	db.ufStyle = look == "theme"
-	db.ufShape = look == "theme" and "circle" or "game"
-	preview:Refresh()
-	for i, plate in ipairs(preview.plates) do
-		local frame, bar = plate.unitFrame, preview.samples[i]
-		Check(("%s look, sample %d: its unit frame shown"):format(look, i), frame and frame:IsShown())
-		if frame then
-			if look == "game" then
-				Check(("game look, sample %d: the game's frame copied"):format(i), frame.unit.copy and frame.unit.copy.on,
-					frame.unit.copyWhy)
-			end
-			local _, joinedTo = bar:GetPoint(1)
-			local unit = frame.unit
-			if joinedTo ~= unit.power then
-				-- (Hung where the game's code hangs it (rule all.castbar.target-boss-place):
-				-- the target, no target of target, buffs under it: its TOPLEFT off the
-				-- aura row's BOTTOMLEFT +18,-10; a boss's TOPRIGHT off its 232x100
-				-- frame's BOTTOMRIGHT -100,+17, that frame round the art (the recipe's).)
-				local point, relative, relativePoint, x, y = bar:GetPoint(1)
-				local got = ("%s>%s %.1f,%.1f"):format(tostring(point), tostring(relativePoint), x or 0, y or 0)
-				local box = unit.copy and unit.copy.on and unit.copyRecipe and unit.copyRecipe.frame
-				local s = box and unit.copyScale or 1
-				local want, onIt
-				if i == 1 then
-					want = ("TOPLEFT>BOTTOMLEFT %.1f,%.1f"):format(18 * s, -10 * s)
-					for _, aura in ipairs(unit.auras or {}) do if aura == relative then onIt = true end end
-				elseif box then
-					want = ("TOPRIGHT>TOPLEFT %.1f,%.1f"):format((box.x + box.w - 100) * s, -(box.y + box.h - 17) * s)
-					onIt = relative == unit
-				else
-					want = "TOPRIGHT>BOTTOMRIGHT -100.0,17.0"
-					onIt = relative == unit
-				end
-				Check(("%s look, sample %d: the cast bar where the game hangs it"):format(look, i), onIt and got == want,
-					got .. " want " .. want)
-			end
-			Check(("%s look, sample %d: all inside the preview"):format(look, i), Inside(plate, preview, 2))
-			local shown = 0
-			for _, aura in ipairs(unit.auras or {}) do if aura:IsShown() then shown = shown + 1 end end
-			-- (The target's: a row of buffs and debuffs. The boss's none, as the
-			-- game's boss frames (maxBuffs, maxDebuffs 0), user 2026-11-25: its
-			-- cast bar sat on them.)
-			Check(("%s look, sample %d: %s"):format(look, i, i == 1 and "a row of buffs and debuffs" or "no auras, as a boss frame"),
-				shown == (i == 1 and 4 or 0), shown)
-			Check(("%s look, sample %d: a boss's level a skull"):format(look, i), unit.skull and unit.skull:IsShown()
-				and unit.badge.text:GetAlpha() == 0)
-			if look == "game" and i == 1 then
-				Check("game look, the target: the boss dragon round its portrait", unit.dragon and unit.dragon:IsShown())
-			elseif look == "game" then
-				-- (The game's boss frame (BossTargetFrameMixin:OnLoad): its small art,
-				-- no portrait, no dragon (no showClassification).)
-				Check("game look, the boss: the game's small boss frame art",
-					unit.copy.art:GetAtlas() == "UI-HUD-UnitFrame-Target-Boss-Small-PortraitOff", unit.copy.art:GetAtlas())
-				Check("game look, the boss: no portrait", not unit.face:IsShown() and not unit.portrait:IsShown())
-				Check("game look, the boss: no dragon", not (unit.dragon and unit.dragon:IsShown()))
-			end
-			if i == 1 then
-				-- (No target of target: the game's common case, user 2026-11-25.)
-				Check(("%s look: the target with no target of target"):format(look), not (frame.tot and frame.tot:IsShown()))
-				-- (The cast bar under the buffs, none on it.)
-				local clear = true
-				for _, aura in ipairs(unit.auras or {}) do
-					if aura:IsShown() and not Apart(aura, bar) then clear = false end
-				end
-				Check(("%s look: the target's cast bar clear of its buffs"):format(look), clear)
-			end
-		end
-	end
-	if #preview.plates == 2 then
-		Check(("%s look: the two samples apart"):format(look), Apart(preview.plates[1], preview.plates[2]))
-	end
-end
+-- (The Cast Bars page's preview, a frame under each bar, went 2026-12-26: Style/UnitPage.lua draws the bars alone,
+-- checked in unitpage.lua. What a drawn frame shows is checked here on the target's sample.)
+local sample = ns.MakeUnitFrameSample(UIParent, "TARGET", "TARGET")
+sample:Show()
+local preview = { plates = { { unitFrame = sample } }, Refresh = function() sample:Refresh() end }
 
 -- The health and power texts, as the game's Status Text setting shows them:
 -- off, none; Both, percent left and value right; Numeric, value of most.
@@ -272,43 +126,18 @@ do
 	rawset(_G, "C_CVar", realC)
 end
 
--- Your Cast Bar: yours alone, no frame over it.
-local mine = ns.castPreviews["Player Cast Style"]
-Check("Your Cast Bar's preview is there", mine ~= nil)
-if mine then
-	Shown(mine)
-	db.ufStyle, db.ufShape = false, "game"
-	mine:Refresh()
-	local plate = mine.plates[1]
-	Check("Your Cast Bar: alone, no frame over it", plate.unitFrame and not plate.unitFrame:IsShown())
-	Check("Your Cast Bar: inside its preview", Inside(plate, mine, 2))
-end
-
--- Yours locked to your player frame in Edit Mode: the game's unit frame look
--- (150x10), hung under your frame at -24,+12 off its right, and back when
--- unlocked (rule all.castbar.player-look-attached).
+-- Yours locked to your player frame in Edit Mode: the game's unit frame look (150x10), and back when unlocked
+-- (rule all.castbar.player-look-attached).
 do
 	local real = rawget(_G, "PlayerCastingBarFrame")
+	db.ufStyle, db.ufShape = false, "game"
 	rawset(_G, "PlayerCastingBarFrame", { attachedToPlayerFrame = true })
-	local locked = mine
-	if locked then
-		locked:Refresh()
-		local bar, plate = locked.samples[1], locked.plates[1]
-		Check("locked to your frame: 150x10", bar.attached and math.abs(bar:GetWidth() - 150) < 0.01
-			and math.abs(bar:GetHeight() - 10) < 0.01, bar:GetWidth() .. "x" .. bar:GetHeight())
-		Check("locked to your frame: your frame shown over it", plate.unitFrame and plate.unitFrame:IsShown())
-		local point, relative, relativePoint, x, y = bar:GetPoint(1)
-		Check("locked to your frame: hung off its right, -24,+12", relative == plate.unitFrame.unit and point == "TOPRIGHT"
-			and relativePoint == "BOTTOMRIGHT" and x == -24 and y == 12, ("%s %s %s,%s"):format(tostring(point),
-			tostring(relativePoint), tostring(x), tostring(y)))
-	end
+	local bar = ns.MakeCastLookSample(UIParent, "player", 1, "PLAYER")
+	Check("locked to your frame: 150x10", bar.attached and math.abs(bar:GetWidth() - 150) < 0.01
+		and math.abs(bar:GetHeight() - 10) < 0.01, bar:GetWidth() .. "x" .. bar:GetHeight())
 	rawset(_G, "PlayerCastingBarFrame", real)
-	if locked then
-		locked:Refresh()
-		local bar = locked.samples[1]
-		Check("unlocked again: alone at 208x11", not bar.attached and math.abs(bar:GetWidth() - 208) < 0.01
-			and not locked.plates[1].unitFrame:IsShown(), bar:GetWidth())
-	end
+	bar = ns.MakeCastLookSample(UIParent, "player", 1, "PLAYER") -- (the page makes one for each: UnitPage.lua's variant)
+	Check("unlocked again: its own size", not bar.attached and math.abs(bar:GetWidth() - 150) > 1, bar:GetWidth())
 end
 
 if fails > 0 then

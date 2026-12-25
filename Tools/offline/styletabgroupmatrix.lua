@@ -70,22 +70,18 @@ local function Cell(looks, c)
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
-local UNITS = { { "u", "Unit Style" }, { "c", "Unit Cast Style" }, { "p", "Player Cast Style" } }
+local UNITS = { { "u", "Unit Style" }, { "c", "Unit Cast Style" } } -- (yours on Cast Bars since 2026-12-26)
 Matrix.Run({
 	name = "style-tab-group-units",
 	fixed = { client = client },
-	dims = { { "u", { "on", "off" } }, { "c", { "on", "off" } }, { "p", { "on", "off" } } },
+	dims = { { "u", { "on", "off" } }, { "c", { "on", "off" } } },
 	cell = function(c) return Cell(UNITS, c) end,
 	pins = {
 		-- (Unit Style off holds the cast looks off: off is right; on, they come back as they were.)
-		{ "u=on c=on p=on", "lit, 1: -, 2: ucp" },
-		{ "u=on c=on p=off", "lit, 1: -, 2: uc" },
-		{ "u=on c=off p=on", "lit, 1: -, 2: up" },
-		{ "u=on c=off p=off", "lit, 1: -, 2: u" },
-		{ "u=off c=on p=on", "greyed, 1: ucp, 2: -" },
-		{ "u=off c=on p=off", "greyed, 1: uc, 2: -" },
-		{ "u=off c=off p=on", "greyed, 1: up, 2: -" },
-		{ "u=off c=off p=off", "greyed, 1: u, 2: -" },
+		{ "u=on c=on", "lit, 1: -, 2: uc" },
+		{ "u=on c=off", "lit, 1: -, 2: u" },
+		{ "u=off c=on", "greyed, 1: uc, 2: -" },
+		{ "u=off c=off", "greyed, 1: u, 2: -" },
 	},
 })
 local QUEST = { { "t", "Quest Talk Style" }, { "i", "Quest Item Style" } }

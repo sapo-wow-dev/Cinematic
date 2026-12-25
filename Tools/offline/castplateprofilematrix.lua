@@ -40,7 +40,7 @@ end
 -- (Before an import or restore: the live one back to none, so what the new profile gets is
 -- what came with it, not what the live settings still had.)
 local function Unset(c)
-	db[KEYS[c.key]] = c.key == "target" and ns.DEFAULTS[BASE] or nil
+	db[KEYS[c.key]] = nil
 end
 
 local n = 0
@@ -60,7 +60,7 @@ Matrix.Run({
 		-- (Each cell from a clean start: both profiles saved with nothing of either key.)
 		if ns.ActiveProfile() ~= name then ns.SetProfile(name) end
 		ns.ResetProfile()
-		db[KEYS.plate], db[KEYS.target] = nil, ns.DEFAULTS[BASE]
+		db[KEYS.plate], db[KEYS.target] = nil, nil -- (every kind's own only where set since 2026-12-26)
 		ns.SaveProfile()
 		db.profiles[other] = nil
 		local changedBefore = ns.ProfileChanged()
@@ -114,18 +114,20 @@ Matrix.Run({
 		-- (What you set stays with the profile, and comes along.)
 		{ "own=set", "mine" },
 		{ "own=none key=plate", "follows" },
-		{ "own=none key=target", "default" },
+		{ "own=none key=target", "follows" },
 		-- (Another profile doesn't get it.)
 		{ "path=carry key=plate", "follows" },
-		{ "path=carry key=target", "default" },
+		{ "path=carry key=target", "follows" },
 		{ "path=changed own=set", "changed=yes" },
 		{ "path=changed own=none", "changed=no" },
 		{ "path=oldstring own=set", "mine skipped=0" },
 		{ "path=oldstring own=none key=plate", "follows skipped=0" },
-		{ "path=oldstring own=none key=target", "default skipped=0" },
+		{ "path=oldstring own=none key=target", "follows skipped=0" },
+		-- (Target & focus' alone in an old string, their own look off: never drawn, so it goes (2026-12-26).)
+		{ "path=oldstring own=set key=target", "follows skipped=0" },
 		-- (Reset: back to the built-in's, which has none.)
 		{ "path=reset key=plate", "follows" },
-		{ "path=reset key=target", "default" },
+		{ "path=reset key=target", "follows" },
 		-- (Reset Settings: a built-in keeps only what you made in it, not settings.)
 		{ "path=resetsettings", "kept=follows" },
 	},

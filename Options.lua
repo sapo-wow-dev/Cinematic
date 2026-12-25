@@ -5283,7 +5283,6 @@ do
 			-- under it (ns.PageTabs). Ids kept.)
 			{ "Unit Style", "Interface\\Icons\\INV_Misc_Head_Human_01", label = "Unit Frames", tabOf = "HUD:units" },
 			{ "Unit Cast Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Cast Bars", tabOf = "HUD:units" },
-			{ "Player Cast Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Your Cast Bar", tabOf = "HUD:units" },
 			{ "Personal Style", ns.HELP_DISC:gsub("HelpDisc$", "PersonalResources"), label = "Personal Resources",
 				tabOf = "HUD:prd" },
 			{ "Raid Style", "Interface\\Icons\\INV_Misc_GroupNeedMore", label = "Raid Frames", tabOf = "HUD:party" },
@@ -26874,6 +26873,7 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	-- (Card Vision's tabs and cards' pages: one screen since 2026-12-21, ns.CardsOldPage picks what they showed.)
 	["Card Styles"] = "Card Vision", ["Card General"] = "Card Vision", ["Card Gains"] = "Card Vision",
 	["Card Settings"] = "Card Vision", ["Card Style"] = "Card Vision", ["Card Sounds"] = "Card Vision",
+	["Player Cast Style"] = "Unit Cast Style", -- (your cast bar: on the Cast Bars tab since 2026-12-26, ns.UnitOldPage)
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
 	-- General page that band's own page, ns.AddBandPages.)
@@ -26929,6 +26929,7 @@ function ns.OpenOptions(page)
 		ns.ShowHubTab(mainCanvas.hubIn)
 	end
 	if page and ns.CardsOldPage then ns.CardsOldPage(page) end
+	if page and ns.UnitOldPage then ns.UnitOldPage(page) end -- (your cast bar's old tab: Cast Bars, at your bar)
 	page = MOVED_PAGES[page] or page
 	if page and ns.PlateOldPage then page = ns.PlateOldPage(page) end -- (Quick, Layout...: Nameplate Style, there)
 	-- (Keybinds: a tab of the Cinematic page's Settings since 2026-12-05.)
@@ -29176,7 +29177,7 @@ ns.OnLanguage(function()
 		ns.CreatePersonalStylePanel(ns.lowHealthKit)
 		Lap("CreatePersonalStylePanel")
 	end
-	if ns.CreateUnitStylePanel then -- (UnitStyle.lua)
+	if ns.CreateUnitStylePanel then -- (UnitPage.lua)
 		ns.CreateUnitStylePanel(ns.lowHealthKit)
 		Lap("CreateUnitStylePanel")
 	end
@@ -29200,11 +29201,9 @@ ns.OnLanguage(function()
 		ns.CreateVisionsStylePanel(ns.lowHealthKit)
 		Lap("CreateVisionsStylePanel")
 	end
-	if ns.CreateUnitCastStylePanel then -- (PlateCastStyle.lua)
-		ns.CreateUnitCastStylePanel(ns.lowHealthKit) -- (the unit frames' cast bars: Unit Frames' Cast Style tab)
+	if ns.CreateUnitCastStylePanel then -- (UnitPage.lua)
+		ns.CreateUnitCastStylePanel(ns.lowHealthKit) -- (every cast bar but the nameplates': Unit Frames' Cast Bars tab)
 		Lap("CreateUnitCastStylePanel")
-		ns.CreatePlayerCastStylePanel(ns.lowHealthKit) -- (yours: Unit Frames' Your Cast Bar tab)
-		Lap("CreatePlayerCastStylePanel")
 	end
 	if ns.CreatePlatePage then -- (PlatePage.lua: Nameplates > Style)
 		ns.CreatePlatePage(ns.lowHealthKit)
