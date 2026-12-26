@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Show, one list</title>
+<meta name="claude:search" content="A clickable mock of a game addon's settings page that says when each part of the interface shows. One list, a line per frame with its answer in words; a line opens to Always, When, Same as or Never, with chips and sliders. A picture on top shows what is up in the open world, a city, a dungeon, a fight or at low health. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;flex-wrap:wrap;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what label{display:flex;gap:8px;align-items:center}
+#what select{background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:6px 10px}
+.list>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:4px}.list button{display:block;width:100%;font-size:13px;line-height:22px}.list button:hover{color:var(--gold)}
+#stage{height:178px;margin-top:12px;background-size:cover;background-position:center}
+#stage::before{content:"";position:absolute;inset:0;background:linear-gradient(#0003,#0000 40%,#000a);transition:background .2s}
+#stage.low::before{background:radial-gradient(ellipse at center,#0000 45%,#8a0a0a99)}
+#stage>*{position:absolute}
+.f{padding:0;transition:opacity .2s;border-radius:4px}
+.f>*{position:absolute}.f.off{opacity:.16}.f.lit{outline:2px solid var(--gold);outline-offset:2px;opacity:1}
+.f.off.lit{opacity:.45}
+.f:hover{outline:1.5px solid #ffffffb0;outline-offset:2px}
+.f .n{font-size:7.5px;line-height:1;color:var(--gold);white-space:nowrap;display:grid;place-items:center;text-shadow:1px 1px 0 #000}
+.f img{position:static;display:block;border:1px solid #000;border-radius:2px}
+#moments{left:0;right:0;bottom:8px;display:flex;justify-content:center}
+#moments .seg{background:#0c0c0fd8}
+.seg button{white-space:nowrap}
+.seg .on{background:#4a3d12;color:var(--gold)}
+#moments .seg button{font-size:12px;padding:0 10px}
+#under{height:auto;position:absolute;left:0;right:-14px;top:252px;bottom:8px;margin:0;overflow-y:auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:#57575e transparent}
+.pgin{position:absolute;inset:0;width:611px}
+.pg{bottom:0}
+.box{padding:3px 0}
+.ln{width:100%;height:34px;border-radius:0}
+.ln .nm{font-size:15px}
+.ln.open{background:#ffd10012}
+.ln:not(.open):hover{background:#ffffff0a}
+.dot{width:7px;height:7px;border-radius:50%;background:#4a4a50;flex:none;transition:background .2s}.dot.up{background:#35d04c}
+.sum{font-size:13px;color:#a9a9ae;overflow:hidden;text-overflow:ellipsis;display:block;text-align:right;margin-left:auto}
+.sub{padding:2px 12px 10px 29px;background:#ffd10007}
+.sr{display:flex;align-items:center;gap:10px;min-height:34px;position:relative}
+.sr>.k{flex:0 0 108px;font-size:12.5px;color:var(--soft);line-height:1.15}
+.chips{display:flex;flex-wrap:wrap;gap:5px;padding:5px 0}
+.chips button{height:23px;border-radius:12px;padding:0 11px;font-size:12.5px;color:#bdbdc0;background:#0f0f12;border:1px solid #46464b;white-space:nowrap}
+.chips button:hover{color:#fff;border-color:#808085}
+.chips .on{background:#4a3d12;border-color:#a98a18;color:var(--gold)}
+.sr input[type=range]{width:180px}.sr .val{font-size:13px;color:#fff;white-space:nowrap}
+.tiny{margin-left:auto;color:var(--soft);font-size:13px;padding:4px 0 4px 8px}.tiny:hover{color:var(--gold)}
+.quill{margin-left:auto;width:24px;height:24px;border-radius:6px;border:1px solid #46464b;background:#0f0f12;display:grid;place-items:center}.quill:hover{border-color:var(--gold)}
+.quill img{width:14px;height:14px}
+.rule{flex:1;background:#0f0f12;border:1px solid #46464b;border-radius:7px;padding:5px 10px;font-size:13px;color:#8d8d92}.rule:hover{border-color:var(--gold)}
+#more{color:var(--gold);font-size:13px;padding:8px 2px 8px;display:block}#more:hover{color:#fff}
+select.q{font-size:13px;min-width:0;flex:0 1 auto}.sr .seg,.sr .seg button{flex:none}
+.tipbox{position:fixed;z-index:50;max-width:250px;background:#0b0b10f2;border:1px solid #77777d;border-radius:5px;padding:7px 10px;font-size:13px;line-height:1.35;color:#fff;pointer-events:none}
+.pg.off #stage,.pg.off #under{opacity:.35;pointer-events:none}
+.crumb .sw{padding:0}#looks{margin-left:auto;display:flex;gap:16px;padding-right:4px}#nav>*{height:21px!important;min-height:0}#looks .link{color:#c9b56a;padding:0;font-size:13px;white-space:nowrap}#nav{overflow-y:auto;scrollbar-width:none}
+.sr .kk{font-size:13px;color:#c9c9cd;white-space:nowrap}.sr>.sw{margin-left:auto;padding:0;flex:none}
+.inr{margin:0 0 4px -2px;padding-left:6px;border-left:2px solid #ffd10055}.inr .sr>.k{flex-basis:102px}
+.chips button i{font-style:normal;margin-left:4px;opacity:.75}.chips .pick{box-shadow:0 0 0 1.5px #ffd100aa}
+.tx{font:normal 9.5px MarcellusHere,serif;font-style:normal;white-space:nowrap;text-shadow:1px 1px 0 #000,0 0 3px #000;line-height:1.2}
+.pad{width:18px;height:16px;border-radius:8px;background:#17171a;border:1px solid #b9b9bd;color:#fff;font:normal 9px MarcellusHere,serif;display:grid;place-items:center}
+.tab1{top:0;height:13px;padding:0 7px;font:normal 8.5px/13px MarcellusHere,serif;color:#a08a3c;background:#1118;border-radius:4px 4px 0 0}.tab1.on{color:#ffd100;background:#000c}
+.cb{width:10px;height:11px;border-radius:3px;background:#2a2218;border:1px solid #8b7a4a}
+.sum b{font-weight:400}.rule{text-align:left}.rule b{font-weight:400}
+#ed{position:absolute;inset:0;z-index:20;background:#0008;display:grid;place-items:center}
+.edw{width:600px;background:#0b0b0ef7;border:1px solid #77777d;border-radius:10px;padding:14px;color:#ebe6d9;font-size:13.5px;box-shadow:0 18px 60px #000}
+.edh{font-size:16px;color:var(--gold);margin-bottom:10px}#edt{width:100%;box-sizing:border-box;background:#000;border:1px solid #55555b;border-radius:7px;color:#fff;padding:12px;font:15px Consolas,monospace}
+#edl,.edf{display:flex;gap:6px;margin:8px 0}#edl button,.edf button{border:1px solid #55555b;border-radius:6px;background:#17171b;padding:3px 12px;font-size:12.5px}#edl button:hover,.edf button:hover{border-color:var(--gold)}.edf{margin-bottom:0}.edf button:disabled{opacity:.4}
+#edr{min-height:46px;display:flex;flex-direction:column;gap:6px}#edr>div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ew{display:inline-flex;gap:5px;align-items:center}.ew b{font-weight:400}.el{color:#99968a}
+.edp{display:flex;border-top:1px solid #44444a;margin-top:6px;padding-top:8px;height:236px}#eds{width:132px;border-right:1px solid #44444a}#eds button{display:flex;gap:8px;align-items:center;width:100%;height:24px;font-size:13px;border-radius:5px;padding:0 6px}#eds i{width:6px;height:6px;border-radius:50%}#eds .on{background:#4a3d12;color:var(--gold)}
+#edw2{flex:1;padding-left:12px;overflow-y:auto}#edw2 button{display:flex;width:100%;height:22px;align-items:center;font-size:13px;border-radius:5px;padding:0 6px}#edw2 button:hover{background:#ffffff14}#edw2 b{font-weight:400;width:130px;text-align:left}#edw2 span{color:#99968a}
+.chips .dim{opacity:.4;cursor:default}.gold{margin-top:10px;border:1px solid #6b591f;border-radius:10px;background:#ffd1000a;padding:7px 0 3px}.gold>span{color:var(--gold);font-size:12.5px;padding-left:12px}
+.link{color:#71a7ff;font-size:13px;padding:4px 0}.link:hover{color:#fff}.nm small{font-size:13px;color:#a9a9ae;margin-left:7px}.nm small.no{color:#ff5a4a}
+.to{display:flex;align-items:center;width:100%;height:30px;font-size:13px;color:#c9c9cd}.to:hover{color:var(--gold)}.to .sum{margin-right:10px}
+.dr{display:grid;grid-template-columns:1fr 76px 74px 58px 58px 64px;align-items:center;height:30px;padding:0 12px 0 15px;font-size:13.5px}.dr:nth-child(odd){background:#ffffff06}.dr.h{font-size:12px;color:var(--gold);height:24px;background:none}.dr span{color:#a9a9ae;font-size:12.5px}.dr b{font-weight:400;color:#ff4d40;margin-left:6px;padding:0 3px}.dr .sw{padding:0}
+.add{display:flex;gap:8px;align-items:center;padding:6px 12px 8px 15px}.add input{flex:1;min-width:0;background:#000;border:1px solid #55555b;border-radius:7px;color:#fff;padding:5px 9px;font:13px MarcellusHere,serif}
+.btn{border:1px solid #55555b;border-radius:6px;background:#17171b;padding:3px 12px;font-size:12.5px}.btn:hover{border-color:var(--gold)}
+/* a switch on the line itself */
+.lw{position:relative}.lw .sum{margin-right:46px}.lw>.sw{position:absolute;right:32px;top:8px}.sub.no>*{opacity:.45}
+.sr>.tiny+.sw{margin-left:8px}
+.gh{display:flex;align-items:center;height:32px;padding:0 12px 0 15px;color:var(--gold);font-size:13.5px}.gh .sw{margin-left:auto;padding:0}.ln.kid .nm{padding-left:18px;font-size:14px}
+.box+.box{margin-top:10px}.gold.two2{display:grid;grid-template-columns:1fr 1fr}.gold.two2>span,.gold.two2>.ln:has(select){grid-column:1/3}.two2 .ln::before{display:none}
+.lw+.lw::before,.lw+.ln::before{content:"";position:absolute;left:14px;right:12px;top:0;height:1px;background:#ffffff12}.sr>select.q{text-align:left;text-align-last:left;padding-left:0}
+.ln .chips>button{flex:none}.ln .chips{flex:none;margin-left:auto;padding:0;flex-wrap:nowrap}.ln input[type=range]{width:150px;margin-left:auto}.ln .val{width:52px;text-align:right;font-size:13px;color:#fff;white-space:nowrap}
+.warn{color:#ff8a4a;font-size:13px;padding:2px 2px 8px;display:flex;gap:10px;align-items:center}
+
+#stage.all .f.off{opacity:.42}#stage.all .f.off.lit{opacity:.6}
+.sr>.btn+.btn{margin-left:6px}
+.gi{width:22px;height:22px;border-radius:5px;border:1px solid #000;margin-right:9px;flex:none}.ln .gi+.nm{padding-left:0}
+.fc{display:inline-flex}.chips .fc>button:first-child{border-radius:6px 0 0 6px}.chips .fc>button+button{border-radius:0 6px 6px 0;border-left:0;padding:0 7px}
+.nin{flex:1;min-width:0;background:#000;border:1px solid #55555b;border-radius:7px;color:#fff;padding:4px 9px;font:13px MarcellusHere,serif}
+.pics{display:flex;flex-wrap:wrap;gap:5px}.pics button{width:32px;height:32px;padding:3px;border:1px solid #46464b;border-radius:6px;background:#0f0f12}.pics button.on{border-color:var(--gold);background:#4a3d12}.pics img{width:100%;height:100%;display:block}
+.tt{inset:0;padding:5px 7px;border-radius:5px;text-align:left;font:normal 9.5px/12.5px MarcellusHere,serif;color:#fff;text-shadow:1px 1px 0 #000;white-space:nowrap}.tt.b{background:#08080cee;box-shadow:inset 0 0 0 1px #8b8b92}
+.tt span{display:block;position:static;overflow:hidden}.tt .no{opacity:.28}.tt .hp{height:4px;margin-top:3px;border-radius:2px;background:#22b02c}
+.gate{padding:12px 16px;color:#ebe6d9;font-size:13.5px;line-height:1.4}.gate b{display:block;color:#ff4030;font-weight:400;font-size:22px;margin-bottom:6px}.gate p{margin:0 0 9px}
+.who{border-radius:50%;box-shadow:0 0 0 1.5px #0009,0 3px 5px #000a;background-size:cover}
+/* people: who, then what's over their head */
+.hl{cursor:default;padding:0 6px 0 15px;gap:0}.hl:not(.open):hover{background:none}.hl .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl,.ch{flex:0 0 192px;width:192px;height:28px;display:flex;align-items:center;gap:7px;padding:0 6px;border-radius:7px;margin-left:4px;box-sizing:border-box}.cl:hover{background:#ffffff14}.cl.on{background:#4a3d12}.cl.on .sum{color:var(--gold)}
+.ln:has(>.chips) .nm{white-space:normal;line-height:1.1}.cl .sum{margin:0;text-align:left;white-space:nowrap}.cl.dead{opacity:.35;pointer-events:none}i.cl{pointer-events:none}
+.ch{color:var(--gold);font-size:13.5px}.ch .sw{margin-left:auto;padding:0}.hh{height:30px;padding:0 6px 0 15px;display:flex;align-items:center;border-bottom:1px solid #ffffff12}.hh>span:first-child{flex:1}
+.gn{color:var(--gold);font-size:13.5px;height:31px;padding:0 6px 0 15px;display:flex;align-items:center;border-top:1px solid #ffffff12}.gf{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--gold);font:inherit;font-size:15px;text-align:left}.gf .go{margin:0;width:9px}.gf:hover span{color:#fff}.chips.as button[data-c]{opacity:.55}.chips.as button[data-c]:hover{opacity:1}.chips select.q{field-sizing:content;min-width:0;width:auto;font-size:13px;color:var(--gold)}
+.gc{height:24px;border:1px solid #6b591f;background:#ffd1000a}.gc .sum{font-size:12.5px;color:#c9b56a}.gc.on .sum{color:var(--gold)}.gc .sum b{font-weight:400;flex:none}.gc .sum{display:flex;gap:0;white-space:pre;min-width:0}.gl{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gn.first{border:0}.gw{color:#fff!important}.gsub{margin:0 6px 6px 15px;padding:3px 0}.gsub .ln::before{display:none}
+.wh{color:var(--gold);font-size:12.5px;margin-right:8px;white-space:nowrap}.hl:has(select) .nm{white-space:normal;line-height:1.05}.q.idle{opacity:.45}.gf span{line-height:1.05}.hl select.q,.gn select.q{field-sizing:content;max-width:108px;flex:none;margin-right:2px;font-size:13px;color:#fff}
+.rd{color:var(--gold);font-size:13.5px;padding:8px 15px 2px}
+.gopt{border-top:1px solid #6b591f88;margin-top:6px;padding-top:4px}.gopt .sr>.k{color:var(--gold)}
+.pp{transform-origin:0 0;width:62px;height:36px;transform:scale(1.25)}.pp>*{position:absolute}.pl{left:-2px;right:-2px;overflow-wrap:anywhere;top:102px;text-align:center;font:normal 9.5px/10.5px MarcellusHere,serif;color:#e8e4d8;text-shadow:1px 1px 0 #000,0 0 3px #000}
+#stage .f.man{opacity:1}.man .pp{transition:opacity .2s}.man.off .pp{opacity:.16}.man.off.lit .pp{opacity:.45}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Show, one list</h1><button id="again">Start over</button>
+<div id="what"><label>Language <select id="lang"></select></label><label>Player <select id="who2"><option value="yours">Your screenshot</option><option value="fresh">New player</option><option value="custom">Heavily customized</option></select></label><label>Game <select id="game"><option value="forever">Forever</option><option value="retail">Retail</option><option value="old">Forever, older build</option></select></label></div></header>
+<div id="fit"><div id="win">
+<div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
+<div class="body">
+<div class="list" id="nav"></div>
+<div class="pg" id="pg">
+<div class="crumb">Cinematic <span>&gt;</span> <b style="font-weight:400" data-t>Interface</b> <span>&gt;</span> <span id="title"></span><button class="sw on" id="power" role="switch" aria-checked="true" aria-label="Page on"></button><span id="looks"></span></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close" data-t>Close</div>
+</div></div>
+</div>
+<script>
+const DATA=/*DATA*/{},IMG=DATA.img,$=id=>document.getElementById(id);
+let lang="";
+const T=s=>DATA.langs[lang]?.[s]??s;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+// ---- the words a row can be shown by: the same lists as today's grid (combatShow, enemyShow, worldShow...)
+const COMBAT=[["combat","In combat"],["enemy","Enemy targeted"],["friend","Friend targeted"]];
+const PLACE=[["world","Open world"],["city","Cities"],["instance","Instances"],["bg","BGs & arenas"],["group","Grouped"]];
+// (Nameplates and Names have two more, and friendly plates in dungeons and raids are the game's: each kind's own pick there)
+const COMBATS=()=>P().fights||(P().over?[COMBAT[0],["pvpfight","In PvP combat"],...COMBAT.slice(1)]:COMBAT),PLACES=k=>P().over?[...PLACE.filter(x=>!(x[0]==="group"&&(k==="group"||k==="gminions")||x[0]==="instance"&&P().lock?.[k])),["flagged","PvP"]]:PLACE;
+const NAME=Object.fromEntries([...COMBAT,...PLACE]);
+// ---- the moments the picture can show; each is what's true then
+const MOMENTS={world:["Open world",["world"],"world"],city:["Cities",["city"],"city"],instance:["Instances",["instance","dungeon","group"],"instance"],
+ enemy:["Enemy targeted",["world","enemy"],"world"],combat:["In combat",["world","enemy","combat"],"fight"],low:["Low health",["world","low"],"world"],
+ friend:["Friend targeted",["world","friend"],"world"],bg:["BGs & arenas",["bg","group"],"fight"],group:["Grouped",["world","group"],"world"],
+ pvpfight:["In PvP combat",["world","enemy","combat","pvpfight","flagged"],"fight"],flagged:["PvP",["world","flagged"],"world"],infriend:["With a friendly target",["instance","dungeon","group","friend"],"instance"],camera:["In a camera mode",["world","camera","cam_flight"],"world"]};
+const FIRST=["world","city","instance","enemy","combat","low"];
+
+// ---- a row's settings. fields: what else its open line has, in order (chips, slider, sw, list); need: only while that's true
+const all=["combat","enemy","friend","instance"];
+const w=(on,more={})=>({mode:on.length||more.health||more.power||more.also?"when":"never",on:new Set(on),...more}),A=(more={})=>({mode:"always",on:new Set(),...more}),S=(of,more={})=>({mode:"same",of,on:new Set(),...more}),N=()=>w([]);
+const set=(...x)=>new Set(x);
+const chipsF=(l,items,on,more={})=>({t:"chips",l,items,on:new Set(on),own:{},...more});
+const slide=(l,min,max,v,unit,zero,more={})=>({t:"slider",l,min,max,v,unit,zero,...more});
+const sw=(l,on,tip="",more={})=>({t:"sw",l,on,tip,...more});
+const list=(l,items,add,more={})=>({t:"list",l,items,add,...more});
+const E=(of,fields,more={})=>({mode:"brief",of,fields,on:new Set(),...more});
+const rule=text=>({mode:"rule",rule:text,on:new Set()});
+const has=(i,x)=>r=>r.fields[i].on.has(x);
+const pickOf=(l,items,v,tip="",more={})=>({t:"seg",l,items,v,tip,...more}),menuOf=(l,items,v,tip="",more={})=>({t:"menu",l,items,v,tip,...more}),say=(l,text,more={})=>({t:"say",l,text,...more});
+// (what the game version has, or the player's other addons bring: made again by reset)
+let game="forever";const RETAIL=()=>game==="retail",OLD=()=>game==="old",CUSTOM=()=>$("who2").value==="custom",only=(yes,...x)=>yes?x:[];
+const only1=(yes,k,v)=>yes?{[k]:v}:{};
+const canOwn=(f,x)=>f.ownable&&(f.ownable===1||f.ownable.includes(x)),fieldOf=(r,l)=>r?.fields?.find(f=>f.l===l),styleIs=(r,v)=>(fieldOf(r,"Style")?.v||"Classic")===v,apart=r=>styleIs(r,"Raid style")&&fieldOf(r,"Settings").v==="Separate",follows=r=>!!fieldOf(r,"Settings")&&styleIs(r,"Raid style")&&!apart(r);
+// ---- the unit frames' parts, as each frame has them (Core.lua's ns.UNIT_PARTS and UNIT_PART_ONLY)
+const FULL=["Portrait","Name","Name background","Level","Level background","Health bar","Dead text","Power bar","Bar numbers","Frame art","PvP icon","Icons","Auras","Threat","Threat percent","Cast bar"],LITTLE=["Portrait","Name","Health bar","Power bar","Frame art","Auras"];
+const UP={player:["Portrait","Name","Level","Level background","Health bar","Power bar","Bar numbers","Frame art","PvP icon","Icons","Hit text"],petframe:["Portrait","Name","Health bar","Power bar","Bar numbers","Frame art","Icons","Hit text"],target:FULL,focus:FULL,tot:LITTLE,focustot:LITTLE};
+const parts=(k,own={},off=["Threat percent"])=>({...chipsF("Parts",UP[k],UP[k].filter(x=>!off.includes(x)),{ownable:1,stay:"With it"}),own});
+const srcOf=f=>R(page==="heads"?"plates:"+f.like:f.like).fields.find(x=>x.ownable);
+// (its own parts start as what it showed)
+function makeOwn(r){const f=r.fields.find(x=>x.part),mine=r.fields.find(x=>x.ownable),its=srcOf(f);f.on=false;mine.on=new Set(mine.items.filter(x=>its.on.has(x)));mine.own={};for(const x of mine.items)if(its.own[x]?.mode)mine.own[x]={...its.own[x],on:new Set(its.own[x].on)}}
+const asTarget=k=>[sw("Same as target",true,"Shows the same parts as the Target rows.",{part:1,like:"target"}),parts(k)];
+// ---- nameplates and names over heads (Options.lua's CreatePlatesPanel, Effects.lua's ns.NAME_GROUPS)
+const plateParts=()=>["Health bar","Name","Cast bar","Buffs","Debuffs","Raid marker","Elite/rare icon",...only(!RETAIL(),"Level"),"Threat glow","Target highlight","Quest/widget icons"];
+const asParts=()=>[sw("Same as Parts",true,"Gives these nameplates their own parts instead of the Parts tab's.",{part:1,like:"parts"}),chipsF("Parts",plateParts(),plateParts(),{ownable:1})];
+const INSIDE=(...more)=>menuOf("Dungeons & raids",["Hidden","Shown",...more],"Hidden","In dungeons and raids, each kind of friendly nameplate is either all on or all off.",{inside:1});
+const WITHIN=()=>pickOf("Show within (yd)",["Melee","10","15","20","30","Any"],"Any","Farther ones fade out in CineMode. Your target, pet and group keep to their own rows.",{row:1});
+const KINDS=["Vendors","Repair","Bankers and auctioneers","Trainers","Your class only","Professions","Flight masters","Innkeepers","Stable masters","Other titles","Quest givers"];
+const kinds=()=>chipsF("Kinds",[...KINDS,...only(!RETAIL(),"Use Questie DB")],KINDS.slice(0,9),{dim:CUSTOM()?{}:{"Use Questie DB":"Needs Questie: it isn't loaded."}});
+const RESPECT=(side,n,tip)=>["respect"+side,n,tip,null,{pre:"Respect Blizzard setting",chips:["Enemy","Friendly","Friendly NPCs"]}];
+const TRP=()=>CUSTOM()?{trp:"TRP3 players"}:{},ALLIES=()=>RETAIL()?{}:{allies:"Recent allies"};
+// (the game's own option each line needs: off there, and Respect on, the line can't show)
+const NEEDS={plates:{enemies:["Enemy","pEnemy"],eminions:["Enemy","pEnemy","pEnemyMin"],near:["Enemy","pEnemy"],hostile:["Enemy","pEnemy"],minor:["Enemy","pEnemy","pMinor"],neutral:["Enemy","pEnemy"],nminor:["Enemy","pEnemy","pMinor"],friends:["Friendly","pFriend"],group:["Friendly","pFriend"],allies:["Friendly","pFriend"],trp:["Friendly","pFriend"],pet:["Friendly","pFriend","pFriendMin"],fminions:["Friendly","pFriend","pFriendMin"],gminions:["Friendly","pFriend","pFriendMin"],npcs:["Friendly NPCs","pNPC"],service:["Friendly NPCs","pNPC"]},
+ names:{enemies:["Enemy","nEnemy"],eminions:["Enemy","nEnemy","nEnemyMin"],critters:["Enemy","nCritter"],self:["Friendly","nSelf"],friends:["Friendly","nFriend"],group:["Friendly","nFriend"],allies:["Friendly","nFriend"],trp:["Friendly","nFriend"],fminions:["Friendly","nFriend","nFriendMin"],gminions:["Friendly","nFriend","nFriendMin"]}};
+// (Nameplates & Names is one page over two lists of settings: "plates:enemies" is a line of the one, "names:enemies" of the other)
+const HEAD=/^(plates|names):/,as=(k,fn)=>{const was=page,o=open,[p,x]=k.split(":");page=p;open=o.startsWith(p+":")?o.slice(p.length+1):"";try{return fn(x)}finally{page=was;open=o}};
+const NPCNAMES=["All NPCs","Hostile, Quest, and Interactive NPCs","Hostile and Quest NPCs","Quest NPCs","None"];
+function gameOff(k){if(HEAD.test(k))return as(k,gameOff);const[box,...opts]=NEEDS[page]?.[k]||[];if(page==="names"&&st.sw.nNPC){const i=NPCNAMES.indexOf(st.sw.nNPC);if(k==="hostile")return st.sw["respect"+page].has("Enemy")&&i>2;if(k==="neutral")return st.sw["respect"+page].has("Enemy")&&i>0;if(k==="npcs")return st.sw["respect"+page].has("Friendly NPCs")&&i>3;if(k==="service")return st.sw["respect"+page].has("Friendly NPCs")&&i>1}
+ return !!box&&st.sw["respect"+page].has(box)&&opts.some(o=>!st.sw[o])}
+const RAIDPARTS=["Role icons","Player names","Buffs","Debuffs","Threat highlight","Target highlight","Ready check","Group titles"],PARTYPARTS=RAIDPARTS.filter(x=>x!=="Target highlight"&&x!=="Ready check");
+const MAPPARTS=["Zone name","Minimap header","Tracking button","Calendar","Clock","Day/night dial","Addon buttons","Addon compartment","Coordinates","Mail"];
+const CHATPARTS=["Chat background","Chat tabs","Chat menu button","Channels button","Friends button","Quick Join button","Voice deafen button","Voice mute button","Text to speech button"];
+const SAID=["Say","Yell","Emotes","Whispers","Party","Raid","Raid warnings","Pings","Instance","Guild","Officer","NPC speech","Boss emotes","Your quests"];
+const GAMESAID=["Guild members","Group members","Server messages","Level ups","/who results","Skill ups","Achievements","Experience","Reputation","Honor","BG objectives","Loot rolls","All loot","Money","Other players' crafting","All other system messages"];
+const TRACKED=["Ore","Herbs","Treasure","Humanoids","Fish","Beasts","Demons","Undead","Dragonkin","Elementals","Giants","Hidden"];
+const KEEP=[["pull","Wait at pull","At a fight's start, each bar waits until your health or power changes.",true],["rage","Rage counts until 0","Rage and similar resources keep the frame up until they drain to 0.",true],["mana","Mana text","While casting, your mana numbers show what you'll have left, paler.",false]];
+const GOES="Works in";
+const mapParts=()=>MAPPARTS.filter(x=>x!=="Day/night dial"||!RETAIL());
+// (Retail can't look at what's on the minimap. Forever could look for ore and other icons till its game 70862: "older build".)
+const reveals=()=>["Pings",...only(OLD(),"Nearby ore, herbs and treasure"),...only(!RETAIL(),"Quest turn-ins","Quest areas"),...only(OLD(),"Other icons"),...only(!RETAIL(),"Map pin"),"Quest givers nearby",...only(!RETAIL(),"Use Questie DB")];
+// ---- the names Nearby Dots knows (UI/NodeSweep.lua's lists)
+const DOTS={Ore:["Copper Vein","Tin Vein","Incendicite Mineral Vein","Silver Vein","Lesser Bloodstone Deposit","Iron Deposit","Indurium Mineral Vein","Gold Vein","Mithril Deposit","Truesilver Deposit","Dark Iron Deposit","Small Thorium Vein","Rich Thorium Vein","Large chunks of Amber"],
+ Herbs:["Peacebloom","Silverleaf","Earthroot","Mageroyal","Briarthorn","Stranglekelp","Bruiseweed","Wild Steelbloom","Grave Moss","Kingsblood","Liferoot","Fadeleaf","Goldthorn","Khadgar's Whisker","Wintersbite","Firebloom","Purple Lotus","Arthas' Tears","Sungrass","Blindweed","Ghost Mushroom","Gromsblood","Golden Sansam","Dreamfoil","Mountain Silversage","Plaguebloom","Icecap","Black Lotus"],
+ Treasure:["Battered Chest","Tattered Chest","Solid Chest","Large Battered Chest","Large Iron Bound Chest","Large Solid Chest","Large Mithril Bound Chest"]};
+
+// ---- Mouseover: its frames (Frames.lua's rows), the groups it starts with (ns.HOVER_GROUPS_DEFAULT), and a tooltip's parts (ns.TOOLTIP_PARTS)
+const HF={bar1:"Action bar 1",bar2:"Action bar 2 (bottom left)",bar3:"Action bar 3 (bottom right)",petbar:"Pet bar",stance:"Stance bar",totembar:"Totem bar",micro:"Micro menu",bags:"Bags",xp:"Experience bar",rep:"Reputation bar",bar4:"Action bar 4 (right)",bar5:"Action bar 5 (right 2)",bar6:"Action bar 6",bar7:"Action bar 7",bar8:"Action bar 8",
+ player:"Player frame",petframe:"Pet frame",totems:"Totem timers",castbar:"Cast bar",prd:"Personal health bar",prdpower:"Personal resource bar",target:"Target",tot:"Target of target",focus:"Focus",raid:"Raid frames",raidpets:"Pets",party:"Party frames",manager:"Raid Frame Manager",minimap:"Minimap",below:"Objective boxes (below the minimap)",buffs:"Buffs and debuffs",quests:"Objective tracker",padbars:"Gamepad action bars",chat:"Chat window",
+ cdE:"Essential Cooldowns",cdU:"Utility Cooldowns",cdB:"Tracked Buffs",cdR:"Tracked Bars",focustot:"Focus target of target",stopwatch:"Stopwatch",meters:"Damage meter (the game's)",durability:"Damaged gear figure",topcenter:"Event boxes (top of the screen)",errors:"Error messages"};
+const hframes=()=>Object.keys(HF).filter(k=>!(RETAIL()&&k==="padbars"));
+const HPARTS=k=>({raid:RAIDPARTS,party:["Role icons","Names","Status icons"],minimap:mapParts(),chat:CHATPARTS})[k];
+const HBARS=["bar1","bar2","bar3","bar4","bar5","bar6","bar7","bar8","petbar","stance","totembar"];
+const CALLS={"Chat message":"A chat window peeking for a new message (Chat page).","Unread whisper":"An unread whisper tab, when the Chat page keeps chat up for whispers.","Typing":"Typing in chat.","New buff or debuff":"A buff or debuff peek (Buffs/debuffs page).","Minimap ping":"A group member pinging the minimap (Minimap page).","Tracking":"While the minimap stays up for herb, mineral or other tracking (Minimap page).","Quest progress":"Accepting a quest or progress on one (Objective tracker page).","Gamepad input":"Pressing a gamepad button (Gamepad Frames page).","Group joins or leaves":"Someone joining or leaving your party or raid, or you joining or leaving one (Party & Raid page).","Cooldown recharging":"While a spell in the Cooldown Manager is still recharging."};
+const newGroup=(name,icon="new",frames=[],calls=[],more={})=>({hov:1,mode:"always",on:new Set(),fields:[],name,icon,frames,calls:new Set(calls),off:new Set(),stay:-1,reach:0,key:"",sw:true,...more});
+const hoverGroups=()=>({bars:newGroup("Action bars","bars",["bar1","bar2","bar3","petbar","stance","totembar","micro","bags","xp","rep"],[],{reach:8}),side:newGroup("Side bars","side",["bar4","bar5"],[],{reach:8}),bars68:newGroup("Action bars 6-8","bars68",["bar6","bar7","bar8"],[],{reach:8}),player:newGroup("Player","player",["player","petframe","totems","castbar"]),prd:newGroup("Personal resource bars","prd",["prd","prdpower"]),target:newGroup("Target and focus","target",["target","tot","focus"]),
+ raid:newGroup("Raid frames","raid",["raid","raidpets"],["Group joins or leaves"]),party:newGroup("Party frames","party",["party"],["Group joins or leaves"]),manager:newGroup("Raid Frame Manager","manager",["manager"],["Group joins or leaves"],{mode:"rule",rule:"not combat"}),minimap:newGroup("Minimap","minimap",["minimap","below"],["Minimap ping","Tracking"]),buffs:newGroup("Buffs","buffs",["buffs"],["New buff or debuff"]),quests:newGroup("Objective tracker","quests",["quests"],["Quest progress"]),
+ ...(RETAIL()?{}:{pad:newGroup("Gamepad action bars","pad",["padbars"],["Gamepad input"])}),chat:newGroup("Chat","chat",["chat"],["Unread whisper","Typing"]),cooldowns:newGroup("Cooldowns","cooldowns",["cdE","cdU","cdB","cdR"],["Cooldown recharging"])});
+const TIPPARTS=["Background and border","Health bar","Guild and title (<...>)","Level (friendly players)","Level (friendly NPCs)","Level (enemies)","Spec and class","Location","Creature type","Corpse","Faction and PvP (yours)","Faction and PvP (enemies)","Reputation faction","Threat","Quest lines","Quest lines on objects","Right-click hints"];
+
+// ---- the pages: rows, a box of what brings them up for a moment (brings), then what's under + More
+// (Quest QoL's settings as shipped; UI/ErrorText.lua's common errors, in the game's own words)
+const QS=/*QS*/[true,true,false,false,false,false];
+const ERRORS=["Out of range.","Target not in line of sight","Not enough mana","Not enough rage","Not enough energy","Spell is not ready yet.","Another action is in progress","You have no target.","Target needs to be in front of you.","You are facing the wrong way!","Can't do that while moving","Inventory is full."];
+const PLATEICONS=["Friendly class","Enemy class","Tanks","Healers","Damage"];
+const PAGES={
+ units:{title:"Unit Frames",low:true,rows:{player:"Player frame",petframe:"Pet frame",target:"Target",tot:"Target of target",focus:"Focus",focustot:"Focus target of target",castbar:"Cast bar"},
+  more:{totems:"Totem timers",circle:"Target circle",self:"Self highlight"},extra:KEEP,
+  note:{self:()=>CUSTOM()?"Off":"Circle"},
+  fresh:()=>({player:w(["combat"],{health:95,power:50,fields:[parts("player")]}),petframe:w(["combat"],{health:50,fields:[parts("petframe")]}),target:w(["combat"],{fields:[parts("target")]}),tot:w(["combat"],{fields:asTarget("tot")}),focus:w(["combat"],{fields:asTarget("focus")}),focustot:A({fields:asTarget("focustot")}),castbar:A(),totems:S("player"),circle:A(),self:A()}),
+  yours:()=>({petframe:w(["combat"],{health:50}),target:A(),tot:w(all),focus:w(all)}),
+  custom:()=>({player:w(["enemy"],{health:95,power:50,healthFight:60}),target:{...rule("combat and elite or instance"),fields:[parts("target",{Auras:w(["combat"]),"Threat percent":rule("group and combat")},["PvP icon","Threat percent"])]},petframe:w([],{health:50}),focus:N()})},
+ prd:{title:"Personal Resources",low:true,get rows(){return{prd:"Personal health bar",prdpower:"Personal resource bar",...(RETAIL()&&st?.sw?.manabar!==false?{prdmana:"Cine Mana Bar"}:{})}},more:{},
+  get extra(){return[...KEEP,...only(RETAIL(),["manabar","Show Cine Mana Bar","Adds a mana bar under your main power bar.",true])]},game:()=>[["prdgame","Personal Resource Display","Your own setting, as in the game's options window."]],
+  fresh:()=>({prd:w(["combat"],{health:95}),prdpower:w(["combat"],{power:50}),prdmana:w(["combat"],{power:0,pname:"Mana",fields:[slide("After using mana",0,60,3,"sec","Always",{sum:1})]})})},
+ party:{title:"Party & Raid",group:true,get rows(){return{party:"Party frames",...(apart(st?.party?.party)?{partypets:"Party pets"}:{}),raid:"Raid frames",raidpets:"Pets",manager:"Raid Frame Manager"}},brings:{joins:"Group changes"},more:{},extra:[],
+  fresh:()=>({party:w(["combat"],{fields:[CUSTOM()?say("Style",RETAIL()?"No known frames show your group":T("%s frames").replace("%s","ElvUI"),{first:1,addon:!RETAIL()}):pickOf("Style",["Classic","Raid style"],"Classic","The game's own setting for how your party is drawn. Changing it asks first.",{first:1}),
+     pickOf("Settings",["Shared","Separate"],"Shared","Shared: your party follows the raid's rows. Separate: your party has rows of its own.",{first:1,need:r=>styleIs(r,"Raid style")}),
+     chipsF("Parts",["Role icons","Names","Status icons"],["Role icons","Names","Status icons"],{ownable:1,need:r=>styleIs(r,"Classic")}),chipsF("Parts",PARTYPARTS,PARTYPARTS,{ownable:1,need:apart})]}),
+   partypets:w(["combat"],{fields:[chipsF("Parts",["Pet names"],["Pet names"],{ownable:1})]}),
+   raid:w(["combat"],{fields:[chipsF("Parts",RAIDPARTS,RAIDPARTS,{ownable:1})]}),raidpets:w(["combat"],{fields:[chipsF("Parts",["Pet names"],["Pet names"],{ownable:1})]}),manager:N(),
+   joins:E(["party","partypets","raid","raidpets"],[chipsF("Show",["You start a group","You join a group","Someone joins","Someone leaves"],["You start a group","You join a group","Someone joins","Someone leaves"]),slide("For",0,30,0,"sec","Default",{sum:1})])}),
+  custom:()=>{const r=w(["combat","instance"],{fields:[chipsF("Parts",RAIDPARTS,RAIDPARTS.slice(1),{ownable:1}),say("Style",T("%s frames").replace("%s","ElvUI"),{first:1}),{t:"link",l:"Heal Vision also sets these frames' opacity",tip:"Opens Heal Vision."}]});r.fields[0].own={"Player names":w(["world","city"]),"Buffs":rule("not combat")};return{raid:r}}},
+ bars:{title:"Action Bars",rows:{bar1:"Action bar 1",bar2:"Action bar 2 (bottom left)",bar3:"Action bar 3 (bottom right)",bar4:"Action bar 4 (right)",bar5:"Action bar 5 (right 2)",pet:"Pet bar",stance:"Stance bar"},
+  get more(){return{bar6:"Action bar 6",bar7:"Action bar 7",bar8:"Action bar 8",art:"Action bar art",totembar:"Totem bar",...(RETAIL()?{zone:"Extra action and zone ability"}:{})}},
+  extra:[["book","Show while the spellbook is open","Keeps your action bars up while the spellbook or macros window is open.",true],["keys","Hide keybinds","Hides the key names on the action bar buttons (1, a-Q, s-2...), CineMode or not.",false],["macros","Hide macro names","Hides the macro names on the action bar buttons, CineMode or not.",false]],
+  fresh:()=>({bar1:w(["combat"]),bar2:w(["combat"]),bar3:w(["combat"]),bar4:N(),bar5:N(),pet:w(["combat"]),stance:w(["combat"]),bar6:N(),bar7:N(),bar8:N(),art:S("bar1"),totembar:w(["combat"]),zone:w(["combat"])}),
+  custom:()=>({bar2:S("bar1"),bar3:S("bar1"),bar4:rule("mounted or city")})},
+ pad:{title:"Gamepad Frames",rows:{padbars:"Gamepad action bars",padhints:"Button hints (top left)",padgroup:"Group targeting prompt (LB)",padreticle:"Reticle (center dot)",padxp:"Experience bar",padrep:"Reputation bar"},
+  brings:{press:"Button presses"},more:{},extra:[["interact","Show the interact prompt (X)","Keeps the gamepad's interact prompt up in CineMode as nameplates fade.",true],["layout","Edit Mode layout","The Edit Mode layout used while the gamepad UI is on. Your profile's layout comes back when you go back to mouse and keyboard.","The game's Gamepad layout",{items:["The game's Gamepad layout","Don't switch","Thrall"]}]],
+  fresh:()=>({padbars:w(["combat"]),padhints:N(),padgroup:S("Raid frames"),padreticle:w(["combat"]),padxp:N(),padrep:S("padxp"),
+   press:E(["padbars"],[chipsF("Show",["A","B","X","Y","LB","RB","LT","RT","D-pad"],["A","B","X","Y","LB","RB","LT","RT","D-pad"]),slide("For",0,10,3,"sec","Off",{sum:1,step:.5}),slide("Fade in time",0,3,.2,"sec","0",{step:.1}),slide("Fade out time",0,3,.5,"sec","0",{step:.1})])})},
+ buffs:{title:"Buffs & Debuffs",get rows(){return{buffs:"Buffs and debuffs",...(RETAIL()?{collapse:"Collapse buffs button"}:{})}},brings:{newbuff:"New buff",newdebuff:"New debuff"},more:{},extra:[],
+  fresh:()=>({buffs:w(["combat"]),collapse:S("buffs"),
+   newbuff:E(["buffs"],[slide("For",0,30,3,"sec","Default",{sum:1,step:.5}),sw("Just the new one",true,"Only the buff you gained or refreshed shows."),sw("Close the gaps",true,"The new buff shows at the start of the row, not in its own place among empty spaces."),
+     sw("Only after combat",false,"Only within the Calm Timer after a fight, so buffing up in town doesn't count."),sw("Not ones you cast on yourself",false,"Buffs you or your pet cast on yourself don't bring them up."),...only(RETAIL(),sw("Not while skyriding",true,"No buff brings them up while you're on a skyriding mount.")),
+     slide("Until it ends, if under",0,60,30,"sec","Off"),list("Except",["Plainsrunning","Campfire Nearby","Violet Flames","Blink","Recently Bandaged"],"Add")],{sw:true}),
+   newdebuff:E(["buffs"],[slide("For",0,30,3,"sec","Default",{sum:1,step:.5}),sw("Until the debuff is gone",true,"Keeps them up while you have any debuff."),sw("Only after combat",false,"Only within the Calm Timer after a fight."),slide("Not if longer than",0,60,30,"min","Off"),list("Except",["Plainsrunning","Campfire Nearby","Violet Flames","Blink","Recently Bandaged"],"Add")],{sw:true})})},
+ swing:{title:"Swing Timer",rows:{swing:"Swing timer"},more:{},open:"swing",extra:[],
+  fresh:()=>({swing:w(["combat"],{fields:[sw("Only the weapons you're using",true,"Shows only the bars for the weapons you're attacking with."),slide("Fade out after",0,30,5,"sec","Off",{need:r=>r.fields[0].on}),sw("Hide the off-hand bar",false,"Never show the off-hand swing timer, dual wielding or not."),sw("Ranged bar on top",false,"Puts the ranged bar on top for this class.")]})})},
+ chat:{title:"Chat",rows:{chat:"Chat window"},brings:{said:"Conversation",gamesaid:"Game messages",channels:"Channels",peek:"A message shows"},more:{},
+  extra:[["hideown","Hide your messages","Your own messages don't bring up chat.",false],["nobubble","Except lines with no bubble","Your messages without a chat bubble, like whispers, still bring up chat.",true,{under:"hideown"}],["tabhint","Hide the tabs' right-click hint","Hides the right-click hint when you hover a chat tab.",false],["updates","Get notified of updates","Tells you in chat when Cinematic has updated.",true]],
+  fresh:()=>({chat:w([],{also:1,fields:[chipsF("Also",["Unread whispers","Typing"],["Unread whispers"],{sumall:1,when:1,ownable:["Typing"]}),chipsF("Parts",CHATPARTS,CHATPARTS,{ownable:1,stay:"Same as %s"})]}),
+   said:E(["chat"],[chipsF("Show",SAID,SAID,{ownable:1,own:{Yell:rule("not city")}})]),gamesaid:E(["chat"],[chipsF("Show",GAMESAID,["Guild members","Group members","Server messages","Level ups","/who results","BG objectives"],{ownable:1})]),
+   channels:E(["chat"],[chipsF("Show",["General","Trade","LocalDefense","LookingForGroup"],["LocalDefense"],{ownable:1,own:{General:rule("not city")}})]),
+   peek:E(["chat"],[sw("Show just those messages",true,"Shows just the new messages, without the chat window around them."),chipsF("With",["Background","Tabs","Buttons"],["Background"],{need:r=>!r.fields[0].on}),slide("For",0,60,8,"sec","Default",{sum:1})])})},
+ minimap:{title:"Minimap",get rows(){return{minimap:"Minimap",below:"Objective boxes (below the minimap)",...(RETAIL()?{waypoint:"Quest waypoint"}:{})}},get brings(){return{reveal:"Reveal",...(game==="forever"?{dots:"Nearby Dots"}:{})}},more:{},extra:[],
+  game:()=>only(!RETAIL(),["poi","Track Quest POIs",""]),
+  fresh:()=>({minimap:w(["combat"],{fields:[chipsF("Also",["Indoors","Tracking a quest",...only(RETAIL(),"Hunting your prey"),"In these zones","Tracking"],["Tracking","Hunting your prey"],{when:1}),
+     slide("Only after progress",0,10,1,"min","Off",{need:has(0,"Tracking a quest"),when:1}),list("In these zones",[],"Add Elwynn Forest",{need:has(0,"In these zones"),when:1}),chipsF("Tracking",TRACKED,["Humanoids"],{need:has(0,"Tracking"),when:1}),
+     chipsF("Parts",mapParts(),mapParts(),{ownable:1,stay:"Same as %s"})]}),below:S("minimap"),waypoint:A(),
+   reveal:E(["minimap"],[chipsF("Show",reveals(),reveals().filter(x=>x!=="Use Questie DB"||CUSTOM()),{dim:CUSTOM()?{}:{"Use Questie DB":"Needs Questie: it isn't loaded."}}),
+     ...only(CUSTOM()&&!RETAIL(),sw("Not for Shortest Path",true,"Shortest Path Forever's journey pin doesn't show the minimap.",{need:has(0,"Map pin")})),
+     ...only(OLD(),menuOf("Mark where it is",["Our mark (no sound)","Ping","Off"],"Our mark (no sound)","How a found vein, herb or chest is marked on the minimap.",{need:has(0,"Nearby ore, herbs and treasure")}),chipsF("Node icons",["Ore","Herbs"],[],{need:has(0,"Nearby ore, herbs and treasure")})),
+     chipsF("With",mapParts(),[])],{works:rule("not taxi")}),
+   dots:E(["minimap"],[chipsF("Show",["Ore","Herbs","Treasure","Dots it can't name"],["Ore","Herbs","Treasure","Dots it can't name"]),sw("Only nodes you can gather",true,"A node your skill can't gather doesn't bring the minimap up."),sw("Show ore and herb names by the minimap",true,"Shows which ore or herb the dot is, beside the minimap."),
+     chipsF("Ping the dot it finds",["Ore","Herbs","Treasure","Dots it can't name"],["Ore","Herbs"]),sw("Switch Find Herbs and Find Minerals",false,"Turns on the other one each time you've moved 15 yards."),{t:"go",l:"Dot names",to:"dots",need:r=>r.fields[2].on}],{works:rule("(combat or world) and not taxi")})})},
+ quests:{title:"Objective Tracker",rows:{quests:"Objective tracker"},brings:{updates:"Quest updates",qsearch:"Search box in objective tracker",qothers:"Other quests in objective tracker"},more:{},extra:[],
+  fresh:()=>({quests:w([],{also:1,fields:[RETAIL()?sw("Show timers in the objective tracker while one is running",true,"",{when:1,says:"Quest timer"}):chipsF("Also",["Quest timer"],["Quest timer"],{sumall:1,when:1})]}),
+   updates:E(["quests"],[chipsF("Show",["New quest","Quest progress","Scenario progress"],["New quest","Quest progress","Scenario progress"]),slide("For",0,60,8,"sec","Default",{sum:1}),chipsF("For the Calm Timer",["New quest","Quest progress","Scenario progress"],[]),sw("Just that quest",true,"Shows just the quest that changed, not the whole tracker."),sw("Close the gaps",true,"Moves that quest to the top of the tracker.",{need:r=>r.fields[3].on})]),
+   qsearch:E([],[sw("Include untracked quests",QS[0],"Searches also list quests you aren't tracking."),sw("Keep open while filtered",QS[1],"The tracker stays up while the search has text."),sw("Follow the quest log search",QS[2],"Typing in the Quest Log's search box lists just the matching quests in the tracker.")],{quiet:1,sw:QS[3]}),
+   qothers:E([],[sw("Start collapsed",QS[4],"The section shows only its header until you click it.")],{quiet:1,sw:QS[5]})})},
+ timers:{title:"Timers",rows:{stopwatch:"Stopwatch",countdown:"Countdown",mirror:"Breath bar",encounter:"Encounter bar",meters:"Damage meter (the game's)"},more:{},extra:[],
+  fresh:()=>({stopwatch:A({fields:[chipsF("Also",["When it opens","While it runs"],["When it opens","While it runs"],{sumall:1,when:1})]}),countdown:A(),mirror:A(),encounter:A(),meters:N()}),
+  custom:()=>({stopwatch:w([],{also:1,fields:[chipsF("Also",["When it opens","While it runs"],["When it opens","While it runs"],{sumall:1,when:1})]}),meters:w(["combat"])})},
+ info:{title:"Menus & Info",rows:{xp:"Experience bar",rep:"Reputation bar",micro:"Micro menu",bags:"Bags",topcenter:"Event boxes (top of the screen)",durability:"Damaged gear figure",errors:"Error messages",raidwarning:"Raid warnings",voice:"Voice chat speakers"},more:{flags:"Flag carriers"},extra:[],
+  fresh:()=>({xp:w(["combat"],{fields:[slide("Every",0,25,0,"pct","Off",{sum:"Every %s",when:1}),slide("For",1,30,4,"sec","",{need:r=>r.fields[0].v>0,when:1})]}),rep:S("xp",{fields:[slide("Every",0,25,0,"pct","Off",{sum:"Every %s",when:1}),slide("For",1,30,4,"sec","",{need:r=>r.fields[0].v>0,when:1})]}),
+   micro:w(["combat"]),bags:w(["combat"]),flags:w(["bg"]),topcenter:S("Objective tracker"),durability:rule("not camera"),errors:A({fields:[chipsF("Never show",ERRORS,[]),list("Find an error",[],"Add",{type:"Type words from an error message to hide it."}),chipsF("Hide outside CineMode",["In combat","Out of combat"],[])]}),raidwarning:A(),voice:A()}),
+  custom:()=>({xp:w([],{also:1,fields:[slide("Every",0,25,5,"pct","Off",{sum:"Every %s",when:1}),slide("For",1,30,4,"sec","",{need:r=>r.fields[0].v>0,when:1})]})})},
+ // groups: a box each, its switch on its heading (today's tabs and their switches). kids: a line under the one it belongs to
+ plates:{title:"Nameplates",over:1,lock:{pet:"fminions",friends:"friends",fminions:"fminions",group:"friends",gminions:"fminions",allies:"friends",trp:"friends",npcs:"npcs",service:"npcs"},
+  kids:{eminions:"enemies",minor:"hostile",nminor:"neutral",fminions:"friends",gminions:"group"},
+  get groups(){return[["","",{target:"Target",mouse:"Mouseover nameplates"}],["enemy","Enemy",{near:"Enemies in",enemies:"Enemy players",eminions:"Minions",hostile:"Hostile NPCs",minor:"Minor",neutral:"Neutral NPCs",nminor:"Minor"}],
+   ["friendly","Friendly",{pet:"Your pet",friends:"Friendly players",fminions:"Minions",group:"Group members",gminions:"Minions",...ALLIES(),...TRP()}],["npcs","Friendly NPCs",{npcs:"Friendly NPCs",service:"Service NPCs"}]]},
+  brings:{parts:"Parts",icons:"Icons"},more:{},
+  note:{near:()=>{const v=st.plates.near.fields[0].v;return T(v)}},
+  get extra(){return[RESPECT("plates","Nameplates","Nameplates you have off in the game's options don't show. The rows below decide when the others do."),["offscreen","Allow offscreen nameplates in CineMode","Keeps plates for people behind you, so Heal Vision and Emote Vision see them too.","Auto",{items:["Auto","Always","Never"]}],
+   ["farNPCs","NPCs","How far away nameplates show, in yards.",60,{range:1,pre:"Render distance"}],["farPlayers","Players","How far away nameplates show, in yards.",60,{range:1,pre:"Render distance"}]]},
+  game:()=>[["pEnemy","Enemy nameplates"],["pFriend","Friendly players"],["pEnemyMin","Minions",{under:"pEnemy"}],["pFriendMin","Minions",{under:"pFriend"}],["pMinor","Minor",{under:"pEnemy"}],["pNPC","Friendly NPCs"],["pAlways","Always show nameplates"],["pOff","Show offscreen nameplates"]],
+  fresh:()=>({target:A(),mouse:N(),near:A({fields:[menuOf("Enemies in",["Melee","10 yd","15 yd","20 yd","30 yd","40 yd"],"30 yd","How near an enemy must be.",{row:1})]}),enemies:w([],{fields:asParts()}),eminions:w([],{fields:asParts()}),hostile:w([],{fields:asParts()}),minor:w([],{fields:asParts()}),neutral:w([],{fields:asParts()}),nminor:w([],{fields:asParts()}),
+   pet:N(),friends:w([],{fields:[INSIDE("With a friendly target"),WITHIN(),...asParts()]}),fminions:w([],{fields:[INSIDE(),...asParts()]}),group:A(),gminions:A(),allies:N(),trp:N(),npcs:w([],{fields:[INSIDE("With a friendly target"),WITHIN(),...asParts()]}),service:w([],{fields:[kinds()]}),
+   parts:E([],[chipsF("Show",plateParts(),plateParts(),{ownable:1})],{quiet:1}),icons:E([],[chipsF("Show",PLATEICONS,[],{ownable:1}),slide("Size",50,200,100,"pct","",{step:5})],{quiet:1,sw:false})}),
+  custom:()=>{const h=w(["combat","enemy"],{fields:asParts()});h.fields[0].on=false;h.fields[1].on.delete("Buffs");h.fields[1].own={"Cast bar":w(["combat"])};const f=w(["city","group"],{fields:[INSIDE("With a friendly target"),WITHIN(),...asParts()]});f.fields[0].v="Shown";f.fields[1].v="20";return{hostile:h,friends:f,mouse:A(),minor:rule("combat and not city"),service:w(["city"],{fields:[kinds()]})}}},
+ names:{title:"Names",over:1,kids:{eminions:"enemies",fminions:"friends",gminions:"group"},
+  get groups(){return[["","",{all:"All names",target:"Target",mouse:"Mouseover names"}],["enemy","Enemy",{enemies:"Enemy players",eminions:"Minions",hostile:"Hostile NPCs",neutral:"Neutral NPCs",critters:"Critters and pets"}],
+   ["friendly","Friendly",{self:"My name",friends:"Friendly players",fminions:"Minions",group:"Group members",gminions:"Minions",...ALLIES(),...TRP()}],["npcs","Friendly NPCs",{npcs:"Friendly NPCs",service:"Service NPCs"}],["extras","Extras",{guild:"Guild names",marker:"Raid marker"}]]},
+  more:{},get extra(){return[RESPECT("names","Names","Names you have off in the game's options don't show. The rows below decide when the others do.")]},
+  game:()=>[["nEnemy","Enemy players"],["nFriend","Friendly players"],["nEnemyMin","Minions",{under:"nEnemy"}],["nFriendMin","Minions",{under:"nFriend"}],["nCritter","Critters and pets"],["nSelf","My name"],["nNPC","NPC names",{items:NPCNAMES}]],
+  fresh:()=>({all:A(),target:A(),mouse:N(),enemies:w(["bg","flagged"]),eminions:w(["bg","flagged"]),hostile:N(),neutral:N(),critters:N(),self:N(),friends:N(),fminions:N(),group:A(),gminions:N(),allies:A(),trp:w([],{fields:[chipsF("TRP3 lines",["Full title","Guild"],[])]}),npcs:N(),
+   service:{...rule("not camera"),fields:[pickOf("Show",["Names and titles","Titles only"],"Titles only","Show a service NPC's name with its title, or just its title."),kinds(),slide("Far, behind walls",0,100,0,"pct","Hidden",{step:5,tip:"Past 28 yards, how much of a title still shows when the game thinks it's behind a wall. 0 hides it."})]},guild:N(),marker:A()}),
+  custom:()=>({all:rule("not interacting"),friends:w(["city"]),trp:A(),guild:w(["city"])})},
+ // both, as one list of people: over a head there's a nameplate (its name in it), or just the name, or nothing
+ heads:{title:"Nameplates & Names",over:1,
+  get people(){const names={...PAGES.plates.rows,...PAGES.names.rows,mouse:"Mouseover"},g=(...l)=>l.filter(k=>names[k]).map(k=>[k,names[k]]);
+   return[["",g("target","mouse")],["Enemy",g("near","enemies","eminions","hostile","minor","neutral","nminor","critters")],["Friendly",g("group","gminions","friends","fminions","allies","trp","pet","self")],["Friendly NPCs",g("npcs","service")]]},
+  get rows(){return Object.fromEntries(["plates","names"].flatMap(p=>Object.entries(PAGES[p].rows).map(([k,n])=>[p+":"+k,n])))},
+  brings:{"plates:parts":"Parts","plates:icons":"Icons"},get more(){return{...only1(st&&st.names.all.mode==="always","names:all","All names"),"names:guild":"Guild names","names:marker":"Raid marker"}},
+  get extra(){return PAGES.plates.extra.filter(x=>x[0]==="offscreen")},game:()=>PAGES.plates.game().filter(x=>x[0]==="pOff"),fresh:()=>({})},
+ // Mouseover's three pages, tabs of one line in the left list
+ hover:{title:"Mouseover",nav:"hover",groupy:1,fights:[["combat","In combat"],["nocombat","Out of combat"]],get rows(){return Object.fromEntries(Object.entries(st?.hover||hoverGroups()).map(([k,g])=>[k,g.name]))},more:{},
+  extra:[["hstay","Stays after mouseover","How long a frame stays after your mouse leaves it.",3,{range:1,rng:[0,30,1]}]],
+  fresh:()=>hoverGroups(),custom:()=>{const g=hoverGroups();Object.assign(g.chat,{mode:"when",on:set("nocombat","city"),stay:6});g.bars.key="CTRL-1";g.quests.sw=false;g.minimap.off=set("Clock","Mail");g.mine={...newGroup("Raid night","gem"),frames:["raid","meters","cdE"]};return g}},
+ tips:{title:"Tooltips",nav:"hover",fights:[["combat","In combat"],["nocombat","Out of combat"],["enemy","Enemy targeted"],["friend","Friend targeted"]],rows:{tip:"Tooltips"},brings:{tparts:"Parts",still:"Mouse still",never:"Filtered tooltips"},more:{},
+  extra:[["tipfade","Fade in/out","How long tooltips take to fade in and out.",.2,{range:1,rng:[0,3,.1]}],["tipkey","Show or hide tooltips","",null,{key:1}]],
+  fresh:()=>({tip:w(["nocombat"],{fields:[menuOf("Position",["Default position","At the mouse cursor","At the mouse cursor in combat"],"Default position","Where tooltips show: their usual corner or by your mouse.",{need:r=>r.mode!=="never"})]}),
+   tparts:E([],[chipsF("On first hover",TIPPARTS,["Background and border"]),slide("After hovering for",1,10,2,"sec","",{sum:1}),chipsF("After %d sec",TIPPARTS,TIPPARTS),sw("No wait for quest objective mobs",true,"These tooltips show the After column's parts right away.")],{quiet:1}),
+   still:E([],[pickOf("Mouse still",["Hide","Show"],"Hide","Hides tooltips once the mouse is still, or shows them only once it's still."),slide("After",1,30,10,"sec","",{sum:1})],{quiet:1}),
+   never:E([],[list("Never show",["Fishing Bobber"],"Add",{type:"Type a tooltip's top line as the game shows it."})],{quiet:1,bare:1})}),
+  custom:()=>({tip:rule("nocombat or tipenemy"),never:E([],[list("Never show",["Fishing Bobber","Mailbox","Campfire"],"Add",{type:"Type a tooltip's top line as the game shows it."})],{quiet:1,bare:1})})},
+ cursor:{title:"Cursor",nav:"hover",moments:["camera"],fights:[["combat","In combat"],["nocombat","Out of combat"],["enemy","Enemy targeted"],["friend","Friend targeted"]],rows:{hide:"Cursor Hide"},brings:{swap:"Replace cursor icon"},more:{},extra:[],
+  fresh:()=>({hide:{...rule("cam_flight or cam_vista or cam_idle"),fields:[slide("Gone after the mouse is still for",3,10,3,"sec","",{step:.5}),{t:"key",l:"Hide Cursor till moves",id:"hidecursor",tip:"Hides the cursor right away until you move the mouse."}]},
+   swap:E([],[{t:"icons",l:"Cursor",v:"UnableItem"},sw("Game's cursor over things",false,"Mailboxes, NPCs and enemies keep the game's own cursor; it can flash as you move.")],{quiet:1,sw:CUSTOM()})})}};
+for(const p of Object.values(PAGES))if(p.groups)Object.defineProperty(p,"rows",{get(){return Object.assign({},...this.groups.map(g=>g[2]))}});
+
+let page="units",st,open="",deep="",more=false,moment="combat",hot="",pick="",evOn=false,view="",dots,phase=0,find=null,hovF="",binding="";
+function reset(){st={};view="";game=$("game").value;const how=$("who2").value;for(const p in PAGES){if(p==='hover')st.hover=undefined;const f=PAGES[p].fresh(),o=PAGES[p][how]?.()||{};for(const k in o)o[k].fields??=f[k]?.fields;if(p==='hover')Object.assign(f,o);st[p]=p==='hover'?f:{...f,...o};for(const r of Object.values(st[p]))if(r.mode==="brief")r.sw??=true}
+ gopen="";unfold.clear();far=loose=false;st.grp={}; // (a group's switch, off: false)
+ if(noPage(page))page="units";if(!PAGES[page].moments&&moment==="camera")moment="combat";dots={kind:"All kinds",add:"Ore",list:Object.entries(DOTS).flatMap(([kind,l])=>l.map(name=>({name,kind,from:"Built in",show:true,up:true}))).concat({name:"Giant Clam",kind:"Treasure",from:"Learned",show:true,up:true})};
+ st.sw=Object.fromEntries(Object.values(PAGES).flatMap(p=>p.extra.map(x=>[x[0],x[3]])));st.sw.prdgame=st.sw.poi=true;for(const p of["plates","names"])for(const[k,,o]of PAGES[p].game())st.sw[k]=o?.items?o.items[0]:k!=="pOff"&&!(CUSTOM()&&k==="pFriendMin");
+ for(const x of["plates","names"])st.sw["respect"+x]=new Set(["Enemy","Friendly","Friendly NPCs"]);st.power=CUSTOM()?{plates:true}:{};st.held=CUSTOM();st.keys={tipkey:CUSTOM()?"CTRL-T":""};st.gate=$("who2").value==="fresh";if($("who2").value==="fresh")st.power.tips=false;phase=0;find=null;deep=pick="";more=evOn=false;moment=startAt(page);open=PAGES[page].open||"";closeEd()}
+const startAt=p=>PAGES[p].moments?.[0]||(PAGES[p].nav?"world":"combat");
+const P=()=>PAGES[page],R=k=>HEAD.test(k)?as(k,R):st[page][k],nameOf=k=>HEAD.test(k)?k==="names:all"?"All names":as(k,nameOf)==="Minions"&&page==="heads"?"Minions":as(k,nameOf):k.startsWith?.("f:")?HF[k.slice(2)]:P().rows[k]||P().brings?.[k]||P().more[k]||k;
+const shown=(r,f)=>!f.need||f.need(r);
+
+// ---- a rule's words, by the editor's lists (UI/RuleCatalog.lua), and whether it's true
+const WORDS={Combat:["#ff7366",[["combat","In combat"],["calm","Calm Timer"],["nocombat","Out of combat"],["boss","Boss fight"],["pvpfight","PvP fight"],["aggro","Aggro on you"],["flagged","PvP flagged"]]],
+ Units:["#ffa640",[["enemy","Enemy"],["friend","Friend"],["elite","Elite"],["player","Player"]]],
+ Location:["#73bfff",[["world","Open world"],["city","Cities"],["inn","Inns"],["bg","BGs & arenas"],["instance","Instances"],["dungeon","Dungeons"],["raid","Raids"],["indoors","Indoors"],["outdoors","Outdoors"],["group","Grouped"]]],
+ You:["#cc99ff",[["dead","Dead"],["casting","Casting"],["stealthed","Stealthed"],["mounted","Mounted"],["resting","Resting"],["pet","Pet out"],["maxlevel","Max level"],["afk","AFK"]]],
+ Doing:["#bfccf2",[["interacting","Interacting"],["talking","Talking"],["mapopen","Map open"],["gamepad","Using a gamepad"]]],
+ Travel:["#99d9ff",[["moving","Moving"],["autorun","Auto-run"],["swimming","Swimming"],["flying","Flying"],["taxi","On a flight path"],["stopwatch","Stopwatch running"]]],
+ World:["#8ce6b3",[["rain","Rain"],["snow","Snow"],["storm","Storm (heavy rain)"],["day","Day"],["night","Night"]]],
+ Camera:["#f2bf73",[["camera","In a camera mode"],["cam_flight","Flight"],["cam_vista","Vista"],["cam_idle","Idle"]]],
+ Tooltip:["#a6d9d9",[["tipenemy","Enemy"],["tipfriendly","Friendly"],["tipgather","Gatherable"],["tipquest","Quest objective"],["tipother","Anything else"]]]};
+const COLOR=Object.fromEntries(Object.values(WORDS).flatMap(([c,l])=>l.map(x=>[x[0],c])));
+const words=t=>t.toLowerCase().match(/[a-z_:0-9]+|[()]/g)||[];
+function isTrue(text,f){const t=words(text);let i=0;const bad={};
+ const one=()=>{const x=t[i++];if(x==="not")return !one();if(x==="("){const v=either();if(t[i++]!==")")throw bad;return v}if(!COLOR[x])throw bad;return f.has(x)};
+ const both=()=>{let v=one();while(t[i]==="and"){i++;const n=one();v=v&&n}return v},either=()=>{let v=both();while(t[i]==="or"){i++;const n=both();v=v||n}return v};
+ try{const v=either();return i<t.length?null:v}catch(e){return null}}
+const paint=t=>words(t).map(x=>COLOR[x]?`<b style="color:${COLOR[x]}">${x}</b>`:x).join(" ").replace(/\( /g,"(").replace(/ \)/g,")");
+
+// ---- when a row shows, and how the line says it
+const groupOf=k=>P().groups?.find(g=>k in g[2])?.[0]||"",heldBack=()=>(page==="names"||page==="heads")&&st.held&&st.power.plates===false,YARDS={target:8,mouse:14,near:8,enemies:18,eminions:18,hostile:35,minor:35,neutral:28,nminor:28,friends:12,fminions:12,group:9,gminions:9,npcs:25,service:16,allies:12,trp:12},REACH={near:"near",friends:"friends",fminions:"friends",allies:"friends",trp:"friends",npcs:"npcs",service:"npcs"},reach=k=>{const v=REACH[k]&&st.plates[REACH[k]].fields.find(f=>f.row)?.v;return !v||v==="Any"?1e3:v==="Melee"?5:parseInt(v)};
+function up(k,facts,turn=0){if(HEAD.test(k))return as(k,k=>up(k,facts,turn));const r=R(k);if((page==="plates"||page==="names")&&st.power[page]===false)return false;if(!r||P().note?.[k]?.()==="Off")return false;
+ if(P().over){if(st.grp[page+groupOf(k)]===false||heldBack()||k!=="target"&&gameOff(k))return false;if(page==="names"&&k!=="all"&&k!=="marker"&&!up("all",facts))return false;
+  if(page==="plates"){if(!st.sw.pAlways&&!facts.has("combat"))return false;const l=P().lock[k];if(l&&facts.has("instance")){const v=fieldOf(R(l),"Dungeons & raids").v;return v==="Shown"||v!=="Hidden"&&facts.has("friend")}
+  }if((page==="plates"||st.power.plates!==false)&&reach(k)<YARDS[k])return false}if(follows(r))return up("raid",facts,turn);if(r.hov&&!r.sw)return false;if(evOn&&!turn&&R(open)?.of?.includes(k))return true;
+ if(r.mode==="always")return true;if(r.mode==="never"||r.mode==="brief")return false;if(r.mode==="same")return turn<5&&up(r.of,facts,turn+1);
+ return holds(r,facts)||facts.has("low")&&r.health>30}
+const holds=(r,facts)=>r.mode==="rule"?!!isTrue(r.rule,facts):[...r.on].some(x=>facts.has(x));
+// (a targeted bandit is still a hostile NPC: his plate has their parts. Effects.lua's PlateKind)
+const PARTKIND={target:"hostile",mouse:"hostile",near:"hostile",group:"friends",allies:"friends",trp:"friends",gminions:"fminions",pet:"fminions",service:"npcs"};
+function partUp(k,name){if(page==="plates"&&PARTKIND[k])k=PARTKIND[k];const r=R(k);if(follows(r))return partUp("raid",name);const like=r.fields?.find(x=>x.part);if(like?.on)return partUp(like.like,name);const f=(r.fields||[]).find(x=>x.ownable===1&&shown(r,x));if(!f)return partUp("parts",name);if(r.sw===false)return false;const o=f.own[name];return o?.mode?holds(o,facts):f.on.has(name)}
+const unitText=(f,v=f.v)=>!v&&f.zero?T(f.zero):f.unit==="pct"?v+"%":T(f.unit==="min"?"%d min":"%d sec").replace("%d",v);
+function ticks(r){const o=r.on,out=[];if(o.has("combat"))out.push(T("In combat"));if(o.has("pvpfight"))out.push(T("In PvP combat"));if(o.has("nocombat"))out.push(T("Out of combat"));
+ if(o.has("enemy")&&o.has("friend"))out.push(T("Any target"));else for(const t of["enemy","friend"])if(o.has(t))out.push(T(NAME[t]));
+ const p=PLACE.filter(x=>o.has(x[0]));if(p.length===5)out.push(T("Everywhere"));else out.push(...p.map(x=>T(x[1])));if(o.has("flagged"))out.push(T("PvP"));return out}
+function says(k){if(HEAD.test(k))return as(k,says);const r=R(k),extra=[...only((fieldOf(r,"Dungeons & raids")?.v||"Hidden")!=="Hidden",T("Dungeons & raids"))];
+ if(extra.length)return[...only(r.mode!=="never",answer(k)),...extra].join("  ·  ");return answer(k)}
+// (Party frames: the style in use first, on the closed line too)
+function answer(k){const own=answerOf(k),s=k==="party"&&page==="party"&&fieldOf(R(k),"Style"),said=s&&(s.t==="seg"?T(s.v):s.addon&&s.text);return said?said+"  ·  "+own:own}
+function answerOf(k){const r=R(k);
+ if(r.hov){const own=r.mode==="always"?"":r.mode==="rule"?r.rule:ticks(r).join("  ·  ")||T("Never"),n=r.frames.length;return[own,n>1||n&&T(HF[r.frames[0]])!==T(r.name)?T(HF[r.frames[0]])+(n>1?" +"+(n-1):""):n?"":T("No frames yet."),...only(r.key,r.key)].filter(Boolean).join("  ·  ")}
+ if(follows(r))return T("Same as %s").replace("%s",T(nameOf("raid")));if(r.mode==="always")return T("Always");if(r.mode==="never")return T("Never");
+ if(r.mode==="same")return T("Same as %s").replace("%s",T(nameOf(r.of)));
+ const f=(r.fields||[]).filter(x=>shown(r,x)),len=f.find(x=>x.sum);
+ if(r.bare)return String(r.fields[0].items.length);if(r.mode==="brief"&&r.sw!==false&&f[0].t==="seg")return T(f[0].v)+"  ·  "+unitText(f[1]);
+ if(r.mode==="brief"){const c=f[0].t==="chips"&&f[0],n=c&&c.items.filter(x=>c.on.has(x)||c.own[x]?.mode).length;if(r.sw===false||c&&!n)return T("Off");
+  return[c&&(n===c.items.length?T("All"):n+" / "+c.items.length),len&&len.v?unitText(len):c?"":T("On")].filter(Boolean).join("  ·  ")}
+ const out=r.mode==="rule"?[r.rule]:ticks(r);
+ if(r.health)out.push(T("Health")+" < "+r.health+"%");if(r.power)out.push(T(r.pname||"Rage")+" < "+r.power+"%");
+ for(const x of f)if(x.says)out.push(...only(x.on,T(x.says)));else if(x.sumall)out.push(...x.items.filter(i=>x.on.has(i)||x.own[i]?.mode).map(T));else if(x.sum&&x.v)out.push(x.sum===1?T(x.l)+" "+unitText(x):T(x.sum).replace("%s",unitText(x)));
+ return out.join("  ·  ")||T("Never")}
+
+// ---- the picture
+const u=n=>`url(${IMG[n]})`,at=(x,y,w,h)=>`left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
+const BIG={w:198,h:71,art:"artPlayer",face:[6.7,5,60],health:[70,29,124,20],power:[70,48,124,9],name:[74,15,116,13]};
+const FOE={w:194,h:68,art:"artTarget",face:[129.2,3.3,57.5],strip:[-1,10,132,15],health:[2,25,126,20],power:[2,45,126,9],name:[5,11,117,13]};
+const SMALL={w:120,h:49,art:"artSmall",face:[5,5,37],health:[45,17.5,70,11],power:[45,29.5,70,7],name:[44,5,70,11]};
+const PARTYHAS=new Set(["Portrait","Name","Health bar","Power bar","Frame art"]);
+function unit(k,x,y,z,r,face,name,hp,strip){const b=a=>at(...a.map(v=>v*z)),low=moment==="low"&&!evOn&&k==="player",p=n=>UP[k]?UP[k].includes(n)&&partUp(k,n):PARTYHAS.has(n),fight=facts.has("combat"),look=n=>open===k&&pick===n,dead=look("Dead text");hp=dead?0:low?.3:hp;
+ const pic=(a,name,css="")=>`<i style="${b(a)}background:${u(name)} center/100% 100%;${css}"></i>`,text=(a,s,css="")=>`<i class="n" style="${b(a)}font-style:normal;${css}">${s}</i>`,foe=r===FOE,big=r!==SMALL,lv=foe?[165,45,24]:[1,45,24],c=[r.face[0]+r.face[2]/2,r.face[1]+r.face[2]/2];
+ return thing(k,x,y,r.w*z,r.h*z,(p("Threat")&&(fight&&k==="target"||look("Threat"))?[[1,9,132,46,"4px"],[...r.face.slice(0,2),r.face[2],r.face[2],"50%"]].map(a=>`<i style="${b(a.slice(0,4))}border-radius:${a[4]};box-shadow:0 0 5px 2px #ff2a1a"></i>`).join(""):"")+(p("Portrait")?pic([r.face[0],r.face[1],r.face[2],r.face[2]],"face"+face,"border-radius:50%"):"")+(p("Frame art")?pic([0,0,r.w,r.h],r.art):"")+
+ (strip&&p("Name background")?`<i style="${b(r.strip)}background:${strip};opacity:.8;-webkit-mask:${u("strip")} 0 0/100% 100%;mask:${u("strip")} 0 0/100% 100%"></i>`:"")+
+ (p("Health bar")?pic(r.health,"health",`clip-path:inset(0 ${100-hp*100}% 0 0)${low?";filter:hue-rotate(-95deg)":""}`):"")+(p("Power bar")?pic(r.power,"mana","clip-path:inset(0 35% 0 0)"):"")+(p("Name")?text(r.name,name):"")+
+ (p("Bar numbers")&&UP[k]&&!dead?text(r.health,big?Math.round(hp*3640)+" / 3640":"820","color:#fff;font-size:7px"):"")+(p("Dead text")&&dead?text(r.health,T("Dead"),"font-size:8px"):"")+
+ (p("Level background")?pic([lv[0],lv[1],24,24],"circle"):"")+(p("Level")?text([lv[0],lv[1],24,24],foe&&k==="target"?"12":"60","font-size:7px"):"")+
+ (p("PvP icon")&&(k!=="target"||look("PvP icon"))?pic(foe?[182,18,20,20]:[-6,16,20,20],"pvp"):"")+(p("Icons")?pic([c[0]-8,r.face[1]-9,16,16],foe?"marker":k==="petframe"?"leader":"leader",k==="petframe"?"display:none":""):"")+
+ (p("Auras")&&big?[0,1,2].map(i=>`<span style="left:${(3+i*15)*z}px;top:${57*z}px">${icon(i*4+1,13*z)}</span>`).join(""):"")+(p("Hit text")&&fight?text([r.face[0],r.face[1],r.face[2],r.face[2]],k==="player"?"38":"12","color:#ff3020;font-size:"+(big?12:9)+"px"):"")+
+ (p("Threat percent")&&fight?text([40,-9,50,14],"62%","color:#ff8a30;font-size:8px"):"")+(p("Cast bar")&&big&&foe?pic([4,76,120,9],"castBack")+pic([4,76,120,9],"fillcast","clip-path:inset(0 45% 0 0)")+pic([3,75,122,11],"castFrame"):""))}
+let facts=new Set();
+const thing=(k,x,y,w,h,inner,css="")=>`<button class="f ${up(k,facts)?"":"off"} ${hot===k||open===k?"lit":""}" data-f="${k}" aria-label="${esc(T(nameOf(k)))}" style="${at(x,y,w,h)}${css}">${inner}</button>`;
+const icon=(i,size,css="")=>`<img alt="" src="${IMG.icons[i%IMG.icons.length]}" style="width:${size}px;height:${size}px;${css}">`;
+const icons=(n,from,size,cols)=>`<span style="inset:0;display:grid;grid-template-columns:repeat(${cols},${size}px);gap:2px">${Array.from({length:n},(_,i)=>icon(i+from,size)).join("")}</span>`;
+const abar=(k,x,y,n,from,size,cols)=>thing(k,x,y,cols*(size+2)-2,Math.ceil(n/cols)*(size+2)-2,icons(n,from,size,cols));
+const ring=(k,x,y,w,h,c)=>thing(k,x,y,w,h,"",`border:2px solid ${c};border-radius:50%;box-shadow:0 0 7px ${c},inset 0 0 6px ${c};`);
+const bar=(k,x,y,w,h,share,c,text="")=>thing(k,x,y,w,h,`<i style="inset:0;background:#0c0c0fdd;border:1px solid #6a604a;border-radius:3px"></i><i style="inset:1px;right:auto;width:${share*(w-2)}px;border-radius:2px;background:linear-gradient(#fff5,#0000 45%,#0004),${c}"></i><i class="tx" style="inset:0;display:grid;place-items:center">${text}</i>`);
+const tx=(x,y,s,c="#fff",css="")=>`<i class="tx" style="left:${x}px;top:${y}px;color:${c};${css}">${esc(s)}</i>`;
+const CLASS=["#c69b6d","#ff7c0a","#3fc7eb","#f48cba","#fff468","#aad372","#0070dd","#8788ee","#c69b6d","#ffffff"];
+const evIs=k=>evOn&&open===k,sub1=(k,i)=>R(k).fields[i];
+const LINES=[["[2. Trade] Rexxar: LF1M tank","#ffc0c0","Trade"],["[Guild] Tyrande: evening all","#40ff40","Guild"],["Uther says: The road is safe.","#fff","NPC speech"],["Jaina whispers: ready?","#ff80ff","Whispers"]];
+const QUESTS=[["The Defias Brotherhood",["Defias Bandits: 7/10"]],["Red Linen Goods",["Red Linen Bandana: 2/6"]],["Kobold Candles",["Kobold Candle: 8/8"]]];
+const petCell=(k,i,x,y)=>`<i style="${at(x,y,52,23)}background:#3f9b46;box-shadow:inset 0 0 0 1px #000;font:normal 8px MarcellusHere;color:#fff;text-shadow:1px 1px 0 #000;padding:2px 4px">${partUp(k,"Pet names")?["Wolf","Cat","Imp","Boar"][i]:""}</i>`;
+const cell=(k,name,i,x,y)=>{const p=n=>partUp(k,n),role=["#4a90ff","#40c060","#d84a3a","#d84a3a"][i%4];return `<i style="${at(x,y,52,23)}background:linear-gradient(90deg,${CLASS[i*3%10]} ${100-i*7%45}%,#1a1a1c 0);box-shadow:inset 0 0 0 1px ${i===7&&p("Target highlight")?"#fff":i===2&&p("Threat highlight")?"#ff3020":"#000"};font:normal 8px MarcellusHere;color:#fff;text-shadow:1px 1px 0 #000;padding:2px 4px">${p("Player names")?name:""}${p("Role icons")?`<b style="position:absolute;right:3px;top:3px;width:5px;height:5px;border-radius:50%;background:${role};box-shadow:0 0 0 1px #000"></b>`:""}${p("Buffs")&&i%3===0?icon(i,8,"position:absolute;right:2px;bottom:2px;border:0"):""}${p("Debuffs")&&i%4===1?icon(5,8,"position:absolute;left:3px;bottom:2px;border:0;outline:1px solid #d02020"):""}${open===k&&pick==="Ready check"&&p("Ready check")?`<b style="position:absolute;inset:0;display:grid;place-items:center;font:bold 14px sans-serif;color:#40e050">✓</b>`:""}</i>`};
+const PIC={
+ units:()=>ring("circle",323,48,42,12,"#ff4030")+ring("self",272,104,52,15,"#50e060")+unit("player",116,34,.72,BIG,"PLAYER","Thrall",.86)+unit("target",372,34,.72,FOE,"TARGET","Gnoll Brute",.62,"#d01810")
+  +thing("totems",120,88,62,14,icons(4,4,14,4))+unit("petframe",192,92,.62,SMALL,"PET","Wolf",1)+unit("tot",446,97,.66,SMALL,"PLAYER","Thrall",.86)
+  +unit("focus",8,10,.5,FOE,"FOCUS","Jaina",.95,"#2050c8")+unit("focustot",14,60,.5,SMALL,"PARTY","Varian",.7)
+  +thing("castbar",236,128,140,9,`<i style="inset:0;background:${u("castBack")} 0 0/100% 100%"></i><i style="inset:0;clip-path:inset(0 36% 0 0);background:${u("fillcast")} 0 0/100% 100%"></i><i style="inset:-1px;background:${u("castFrame")} 0 0/100% 100%"></i>`),
+ prd:()=>`<i style="${at(279,18,54,54)}border-radius:50%;background:${u("facePLAYER")} center/100%;box-shadow:0 0 0 2px #0009"></i>`+bar("prd",221,82,170,13,moment==="low"&&!evOn?.3:.86,moment==="low"&&!evOn?"#c22416":"#2fa836")+bar("prdpower",221,98,170,9,.35,"#c4281c")+(P().rows.prdmana?bar("prdmana",221,110,170,7,.7,"#2f62d8"):""),
+ bars:()=>thing("art",176,110,262,24,`<i style="inset:0;border:1.5px solid #8b7a4a;border-radius:5px;background:#17140dcc"></i>`)+abar("bar1",182,113,12,0,18.9,12)+abar("bar2",182,90,12,3,18.9,12)+abar("bar3",182,67,12,6,18.9,12)
+  +abar("bar4",588,6,12,2,9.4,1)+abar("bar5",574,6,12,5,9.4,1)+abar("pet",182,50,10,7,13,10)+abar("stance",350,50,4,3,13,4)+abar("bar6",16,60,12,1,16,6)+abar("bar7",16,98,12,4,16,6)+abar("bar8",448,114,6,8,16,6)+abar("totembar",448,92,4,4,18,4)+(RETAIL()?abar("zone",448,56,1,8,26,1):""),
+ party:()=>(styleIs(R("party"),"Raid style")?thing("party",14,16,52,123,["Thrall","Varian","Jaina","Rexxar","Anduin"].map((n,i)=>cell("party",n,i,0,i*25)).join(""))+(P().rows.partypets?thing("partypets",70,16,52,23,petCell("partypets",0,0,0)):""):[0,1,2].map(i=>unit("party",14,8+i*42,.78,SMALL,["PARTY","FOCUS","PET"][i],partUp("party","Names")?["Varian","Jaina","Rexxar"][i]:"",[.7,.95,.5][i])).join(""))
+  +thing("manager",128,20,12,96,`<i style="inset:0;background:#26262bdd;border:1px solid #77777d;border-radius:0 5px 5px 0"></i>`)
+  +thing("raid",176,16,268,100,Array.from({length:20},(_,i)=>cell("raid",["Thrall","Jaina","Varian","Anduin","Sylvanas","Rexxar","Tyrande","Malfurion","Cairne","Uther"][i%10],i,i%5*54,Math.floor(i/5)*25)).join("")+(partUp("raid","Group titles")?tx(0,-11,T("Group %d").replace("%d",1),"#ffd100","font-size:8px"):""))
+  +thing("raidpets",456,16,106,48,[0,1,2,3].map(i=>petCell("raidpets",i,i%2*54,Math.floor(i/2)*25)).join("")),
+ pad:()=>{const four=(x,from)=>[[17,0],[0,17],[34,17],[17,34]].map(([a,b],i)=>`<span style="left:${x+a}px;top:${b}px">${icon(from+i,16)}</span>`).join("");
+  return thing("padbars",216,74,180,52,four(0,0)+four(64,4)+four(128,8))+thing("padhints",12,10,96,38,["A","B"].map((b,i)=>`<i class="pad" style="left:0;top:${i*20}px">${b}</i>`+tx(24,i*20+3,i?"Back":"Interact")).join(""))
+   +thing("padreticle",300,52,8,8,`<i style="inset:1px;border-radius:50%;background:#fff;box-shadow:0 0 4px #000"></i>`)+thing("padgroup",14,96,34,18,`<i class="pad" style="inset:0;width:auto;border-radius:6px">LB</i>`)+bar("padxp",150,130,312,5,.6,"#8a3fc0")+bar("padrep",470,130,126,5,.4,"#2f9b46")},
+ buffs:()=>{const one=evIs("newbuff")&&sub1("newbuff",1).on,gap=one&&!sub1("newbuff",2).on,bad=evIs("newdebuff");
+  return (P().rows.collapse?thing("collapse",356,14,12,18,`<i class="tx" style="inset:0;display:grid;place-items:center;color:#ffd100;font-size:13px">&lt;</i>`):"")+thing("buffs",372,12,226,74,Array.from({length:9},(_,i)=>`<span style="right:${i*25}px;top:0;${one&&i!==(gap?5:0)||bad?"opacity:0":""}">${icon(one&&!gap?8:i+3,22)}</span>`).join("")+[0,1].map(i=>`<span style="right:${i*25}px;top:42px;${evIs("newbuff")||bad&&i?"opacity:0":""}">${icon(5+i*4,22,"outline:1.5px solid #d02020;border-color:#d02020")}</span>`).join(""))},
+ swing:()=>thing("swing",226,88,160,sub1("swing",0).on?12:sub1("swing",2).on?27:42,[["#d8d2c4",.62],...(sub1("swing",0).on?[]:[...(sub1("swing",2).on?[]:[["#a9a08c",.3]]),["#c9b26a",.8]])].map(([c,s],i)=>`<i style="${at(0,i*15,160,11)}background:#0c0c0fdd;border:1px solid #6a604a;border-radius:3px"></i><i style="${at(1,i*15+1,158*s,9)}border-radius:2px;background:linear-gradient(#fff5,#0000 45%,#0004),${c}"></i>`).join("")),
+ chat:()=>{const is=evOn&&open!=="chat",only=is&&sub1("peek",0).on,p=k=>is?sub1("peek",1).on.has(k)&&!only:partUp("chat",{Background:"Chat background",Tabs:"Chat tabs",Buttons:"Chat menu button"}[k]);
+  const f=is&&open!=="peek"?R(open).fields[0]:null,mine=open==="gamesaid"?[["Cairne has come online.","#ffff40","Guild members"],["Your group: Varian joins the party.","#ffff40","Group members"]]:open==="channels"?[["[1. General] Anduin: anyone for Hogger?","#ffc0c0","General"],["[3. LocalDefense] Westfall is under attack!","#ffc0c0","LocalDefense"]]:LINES;
+  const rows=mine.filter(l=>!f||f.on.has(l[2])||f.own[l[2]]?.mode).slice(only?-2:0);
+  return thing("chat",14,16,262,112,(p("Background")?`<i style="inset:14px 0 0 0;background:#000a;border-radius:3px"></i>`:"")+(p("Tabs")?["General","Combat Log","Whispers"].map((t,i)=>`<i class="tab1 ${i?"":"on"}" style="left:${i*62}px">${t}</i>`).join(""):"")+(p("Buttons")?[0,1,2].map(i=>`<i class="cb" style="left:-12px;top:${70+i*14}px"></i>`).join(""):"")+rows.map((l,i)=>tx(5,112-(rows.length-i)*15,l[0],l[1])).join(""))},
+ minimap:()=>{const z=.52,c=[532,76],p=(n,a,css="")=>`<i style="${at(108.75*z+a[0]*z,82+a[1]*z,a[2]*z,a[3]*z)}background:${u(n)} 0 0/100% 100%;${css}"></i>`,is=evIs("reveal")||evIs("dots"),has=k=>is?fieldOf(R("reveal"),"With").on.has(k):partUp("minimap",k);
+  return thing("minimap",c[0]-108.75*z,0,217.5*z,140,p("miniMap",[-99,-99,198,198],"border-radius:50%")+p("miniRing",[-108.75,-116.25,217.5,225])+(has("Day/night dial")?p("miniDial",[37,-104.6,37.5,37.5]):"")+(has("Tracking button")?p("miniTracking",[-96.5,-153.5,21,21]):"")+(has("Calendar")?p("miniCalendar",[79,-153.5,20,21]):"")+(has("Minimap header")?p("miniZone",[-75,-153.5,152,21]):"")
+   +(has("Zone name")?tx(20,3,"Elwynn","#ffd100"):"")+(has("Clock")?tx(74,3,"12:40"):"")+(has("Coordinates")?tx(40,128,"42, 65"):"")
+   +(is?[[-30,20,"#ffd100"],[34,-30,"#50e060"],[10,46,"#ffd100"]].slice(0,evIs("dots")?3:1).map(([x,y,d])=>`<i style="${at(108.75*z+x*z*1.3,82+y*z*1.3,7,7)}border-radius:50%;background:${d};box-shadow:0 0 5px ${d}"></i>`).join("")+(evIs("dots")&&sub1("dots",2).on?tx(-62,70,"Copper Vein","#ffd100"):""):""))
+   +(P().rows.waypoint?thing("waypoint",268,42,44,34,`<i style="${at(15,0,14,14)}transform:rotate(45deg);border:2px solid #ffd100;border-radius:3px;background:#0008"></i>`+tx(0,20,"142 yd","#ffd100","width:44px;text-align:center")):"")+thing("below",372,112,94,20,`<i style="inset:0;background:#0c0c0fcc;border:1px solid #8b7a4a;border-radius:4px"></i>`+tx(8,4,"Lumber Mill 2/5"))},
+ quests:()=>{const is=evIs("updates"),only=is&&sub1("updates",3).on,top=!only||sub1("updates",4).on;let y=20;
+  return thing("quests",410,6,190,126,(only?"":`<i style="${at(-6,0,196,17)}background:${u("trackHead")} 0 0/100% 100%"></i>`+tx(4,2,T("Quests"),"#ffd100","font-size:11px"))+QUESTS.map(([n,l],i)=>{const my=y;y+=34;if(only&&i!==1)return"";return tx(4,only&&top?20:my,n,"#ffd100")+tx(12,(only&&top?20:my)+13,"- "+l[0].replace("2/6",is?"3/6":"2/6"),is&&i===1?"#fff":"#ccc")}).join(""))},
+ timers:()=>thing("stopwatch",488,14,110,28,`<i style="inset:0;background:#14110ce8;border:1.5px solid #8b7a4a;border-radius:5px"></i>`+tx(16,6,"00:02:41","#fff","font-size:14px"))+thing("countdown",286,28,40,50,`<i style="inset:0;background:${u("digit3")} center/contain no-repeat"></i>`)
+  +bar("mirror",226,10,160,12,.55,"#2f7bd8","Breath")+bar("encounter",226,112,160,12,.4,"#c98a1c","Hogger")+thing("meters",16,40,150,76,`<i style="inset:0;background:#0009;border-radius:3px"></i>`+[["Thrall",1,"#0070dd"],["Jaina",.8,"#3fc7eb"],["Varian",.62,"#c69b6d"],["Rexxar",.4,"#aad372"]].map(([n,s,c],i)=>`<i style="${at(3,4+i*18,144*s,15)}background:linear-gradient(#fff3,#0000 45%,#0003),${c};border-radius:2px"></i>`+tx(8,7+i*18,n)).join("")),
+ info:()=>bar("xp",120,130,372,6,.62,"#8a3fc0")+bar("rep",120,121,372,6,.4,"#2f9b46")+thing("micro",500,102,104,19,[0,1,2,3,4,5].map(i=>`<i style="${at(i*17,0,15,19)}background:${u("micro"+i)} center/contain no-repeat"></i>`).join(""))+thing("bags",548,125,50,10,[0,1,2,3].map(i=>`<i style="${at(i*13,0,11,10)}background:#3a2c1c;border:1px solid #8b7a4a;border-radius:2px"></i>`).join(""))
+  +thing("topcenter",236,6,140,20,`<i style="inset:0;background:#0c0c0fcc;border:1px solid #8b7a4a;border-radius:4px"></i>`+tx(26,4,"Stormwind 3 - 1"))+thing("durability",540,30,44,62,`<i style="${at(12,0,20,20)}background:${u("gearHead")} center/contain no-repeat"></i><i style="${at(6,18,32,24)}background:${u("gearChest")} center/contain no-repeat;filter:sepia(1) saturate(9) hue-rotate(-18deg)"></i><i style="${at(8,42,28,20)}background:${u("gearFeet")} center/contain no-repeat"></i>`)
+  +thing("errors",236,32,140,14,tx(0,0,"Not enough rage","#ff2020","width:140px;text-align:center;font-size:11px"))+thing("raidwarning",206,52,200,18,tx(0,0,"Pull in 10","#ff4800","width:200px;text-align:center;font-size:15px"))
+  +thing("flags",12,20,92,34,["Thrall","Anduin"].map((n,i)=>`<i style="${at(0,i*18,92,16)}background:#0c0c0fcc;border-radius:3px"></i><i style="${at(4,i*18+3,8,10)}background:${i?"#2f62d8":"#c22416"};box-shadow:0 0 0 1px #000"></i>`+tx(17,i*18+2,n)).join(""))+thing("voice",12,86,82,20,`<i style="inset:0;background:#0c0c0fcc;border-radius:4px"></i><i style="${at(3,2,16,16)}border-radius:50%;background:${u("faceFOCUS")} center/100%"></i>`+tx(25,4,"Jaina"))};
+// ---- people standing about, their plate or name over them: only that comes and goes. [x, row, face, name, color, what its plate has besides bar and name]
+const RED="#e0301e",YEL="#f0d000",GRN="#22b02c",BLU="#6f8cff";
+const CROWD={plates:{target:[0,0,"TARGET","Gnoll Brute",RED,["Cast bar","Debuffs","Threat glow","Target highlight","Raid marker","Elite/rare icon"]],mouse:[1,0,"TARGET","Gnoll Mystic",RED,["Buffs"]],near:[2,0,"FOE2","Defias Thug",RED,["Threat glow"]],enemies:[3,0,"FOE1","Garrosh",RED,["Buffs"]],eminions:[4,0,"PET","Wolf",RED,[]],hostile:[5,0,"FOE2","Bandit",RED,["Quest/widget icons"]],minor:[6,0,"TARGET","Whelp",RED,[]],neutral:[7,0,"NEUT","Prospector",YEL,[]],nminor:[8,0,"PET","Young boar",YEL,[]],
+  pet:[0,1,"PET","Your pet",GRN,[]],group:[1,1,"PLAYER","Rexxar",GRN,["Buffs"]],gminions:[2,1,"PET","Misha",GRN,[]],friends:[3,1,"PARTY","Varian",BLU,[]],fminions:[4,1,"PET","Imp",BLU,[]],allies:[5,1,"ELF","Tyrande",BLU,[]],trp:[6,1,"FOCUS","Lady Prestor",BLU,[]],npcs:[7,1,"PARTY","Guard",GRN,[]],service:[8,1,"DWARF","Farley",GRN,[]]},
+ names:{target:[0,0,"TARGET","Gnoll Brute","#ff3a2a"],mouse:[1.3,0,"TARGET","Gnoll Mystic","#ff3a2a"],enemies:[2.6,0,"FOE1","Garrosh","#ff3a2a"],eminions:[3.8,0,"PET","Wolf","#ff3a2a"],hostile:[5.1,0,"FOE2","Defias Thug","#ff3a2a"],neutral:[6.5,0,"NEUT","Prospector","#ffe000"],critters:[7.9,0,"PET","Rabbit","#c9c9b0"],
+  self:[0,1,"PLAYER","Thrall","#8fa8ff"],group:[1,1,"PARTY","Varian","#8fa8ff"],gminions:[2,1,"PET","Misha","#50e050"],friends:[3,1,"FOCUS","Jaina","#8fa8ff"],fminions:[4,1,"PET","Imp","#50e050"],allies:[5,1,"ELF","Tyrande","#8fa8ff"],trp:[6,1,"FOCUS","Lady Prestor","#d9a0ff"],npcs:[7,1,"PARTY","Guard","#50e050"],service:[8,1,"DWARF","Farley","#50e050"]}};
+const mid=(y,s,c,z=9)=>`<i class="tx" style="left:-8px;right:-8px;top:${y}px;text-align:center;color:${c};font-size:${z}px">${esc(s)}</i>`;
+const plateArt=(k,name,c,has)=>{const p=n=>partUp(k,n)&&(["Health bar","Name","Level"].includes(n)||has.includes(n)&&(n!=="Threat glow"&&n!=="Cast bar"||facts.has("combat"))||pick===n&&(open===k||open==="parts")),b=(x,y,w,h,s)=>`<i style="${at(x,y,w,h)}${s}"></i>`;
+ return (p("Name")?mid(9,name,"#fff",8.5):"")+(p("Health bar")?b(1,21,60,7,`background:linear-gradient(#fff4,#0000 50%,#0004),linear-gradient(90deg,${c} ${k==="target"?62:100}%,#161616 0);border-radius:2px;box-shadow:0 0 0 1px ${p("Target highlight")?"#fff":"#000"}${p("Threat glow")?",0 0 6px 3px #ff3a1a":""}`):"")
+  +(p("Level")?tx(48,20,"12","#ffd100","font-size:7.5px"):"")+(p("Cast bar")?b(1,30,60,4,"background:linear-gradient(90deg,#ffc020 55%,#161616 0);border-radius:2px;box-shadow:0 0 0 1px #000"):"")+(p("Buffs")?`<span style="left:0;top:0">${icon(3,9)}</span>`:"")+(p("Debuffs")?`<span style="right:0;top:0">${icon(5,9,"outline:1px solid #d02020;border:0")}</span>`:"")
+  +(p("Raid marker")?b(26,-3,11,11,`background:${u("marker")} center/100%`):"")+(p("Elite/rare icon")?b(-5,18,13,13,`background:${u("elite")} center/100%`):"")+plateIcon(k)+(p("Quest/widget icons")?tx(42,-2,"!","#ffd100","font-size:12px"):"")};
+// (a class or role icon beside the bar: Plates/PlateIcons.lua)
+function plateIcon(k){const r=R("icons");if(r.sw===false)return"";const f=r.fields[0],on=x=>f.own[x]?.mode?holds(f.own[x],facts):f.on.has(x),role=k==="group"&&on("Tanks"),cls=k==="enemies"&&on("Enemy class")||["friends","group","allies","trp"].includes(k)&&on("Friendly class"),z=11*r.fields[1].v/100;return role||cls?`<i style="${at(-2-z,24.5-z/2,z,z)}background:${u(role?"tank":k==="group"||k==="enemies"?"class1":"class2")} center/100%"></i>`:""}
+const nameArt=(k,name,c)=>{const r=R(k),trp=k==="trp"&&r.fields[0].on;return k==="service"?r.fields[0].v==="Titles only"?mid(21,"<Innkeeper>",c):mid(13,name,c)+mid(23,"<Innkeeper>",c,8):trp&&trp.size?mid(13,name,c)+mid(23,trp.has("Full title")?"Lady of Darkshire":"<Night Watch>","#d9a0ff",8):mid(21,name,c)};
+// who stands there: the kinds you're setting, so there's room to see them, each said by name
+const SCENES=[["target","mouse","near","enemies","group","friends","service"],["enemies","eminions","hostile","minor","neutral","nminor","critters"],["group","gminions","friends","fminions","allies","trp"],["target","group","pet","self","npcs","service"]];
+const isLit=k=>[hot,open].some(x=>x&&({"names:guild":"friends","names:marker":"target"}[x]||x.split(":")[1])===k);
+PIC.heads=()=>{const at0=(HEAD.test(open)?open:"").split(":")[1],l=(SCENES.find(x=>x.includes(at0))||SCENES[0]).filter(k=>PAGES.plates.rows[k]||PAGES.names.rows[k]),w=Math.min(100,600/l.length),x0=(611-w*l.length)/2,names={...PAGES.plates.rows,...PAGES.names.rows,mouse:"Mouseover"};
+ return l.map((k,i)=>{const X=x0+i*w,p=CROWD.plates[k],n=CROWD.names[k],a=(p||n),sides=[...only(p,"plates:"+k),...only(n,"names:"+k)],on=sides.find(x=>up(x,facts)),id=on||(sides.includes(open)?open:sides[0]),side=id.split(":")[0],lit=isLit(k);
+  const mark=k==="target"&&up("names:marker",facts)&&side==="names"&&on,guild=k==="friends"&&up("names:guild",facts)&&side==="names"&&on;
+  return `<button class="f man ${on?"":"off"} ${lit?"lit":""}" data-f="${sides.includes(open)?open:id}" data-up="${on||""}" aria-label="${esc(T(names[k]))}" style="${at(X+4,3,w-8,124)}"><span class="pp" style="left:${(w-8)/2-39}px;top:9px">${side==="plates"?as(id,k=>plateArt(k,...p.slice(3))):as(id,k=>nameArt(k,...n.slice(3)))}${mark?`<i style="${at(25,5,13,13)}background:${u("marker")} center/100%"></i>`:""}${guild?mid(31,"<Kirin Tor>","#8fa8ff",8):""}</span><i class="who" style="${at((w-8)/2-20,57,40,40)}background-image:${u("face"+a[2])}"></i><i class="pl" ${T(names[k]).split(" ").some(x=>x.length>15)?`style="font-size:8.5px"`:""}>${esc(T(names[k]))}${k==="near"?" "+esc(PAGES.plates.note.near()):""}</i></button>`}).join("")};
+// ---- Mouseover's picture: the whole screen, faded; pointing at a frame brings up what comes with it
+const hunit=(k,x,y,z,r,face,name,strip)=>unit("f:"+k,x,y,z,r,face,name,.9,strip);
+PIC.hover=()=>{const t=(k,...a)=>thing("f:"+k,...a),b=(k,x,y,n,from,size,cols)=>t(k,x,y,cols*(size+2)-2,Math.ceil(n/cols)*(size+2)-2,icons(n,from,size,cols)),hb=(k,...a)=>bar("f:"+k,...a),cells=(n,cols,w,h)=>Array.from({length:n},(_,i)=>`<i style="${at(i%cols*(w+1),Math.floor(i/cols)*(h+1),w,h)}background:linear-gradient(#fff3,#0000 50%),${CLASS[i*3%10]};box-shadow:inset 0 0 0 1px #000"></i>`).join("");
+ const box=(k,x,y,w,h,s)=>t(k,x,y,w,h,`<i style="inset:0;background:#0c0c0fcc;border:1px solid #8b7a4a;border-radius:4px"></i>`+tx(6,(h-12)/2,s));
+ return hunit("player",8,4,.5,BIG,"PLAYER","Thrall")+hunit("target",112,4,.5,FOE,"TARGET","Gnoll Brute","#d01810")+hunit("focus",214,4,.4,FOE,"FOCUS","Jaina","#2050c8")+hunit("petframe",8,42,.46,SMALL,"PET","Wolf")+b("totems",68,46,3,4,9,3)+hunit("tot",150,40,.46,SMALL,"PLAYER","Thrall")+hunit("focustot",240,33,.4,SMALL,"PARTY","Varian")
+ +t("party",8,68,50,72,[0,1,2].map(i=>`<i style="${at(0,i*24,20,20)}border-radius:50%;background:${u("face"+["PARTY","FOCUS","PET"][i])} center/100%"></i><i style="${at(22,i*24+5,27,5)}background:#2fa836;border-radius:2px"></i><i style="${at(22,i*24+11,27,3)}background:#2f62d8;border-radius:2px"></i>`).join(""))
+ +t("manager",0,84,6,34,`<i style="inset:0;background:#26262b;border:1px solid #77777d;border-radius:0 4px 4px 0"></i>`)+t("chat",70,72,140,68,`<i style="inset:12px 0 0 0;background:#000a;border-radius:3px"></i><i class="tab1 on" style="left:0">General</i>`+[["Guild: evening all","#40ff40"],["The road is safe.","#fff"],["Jaina whispers: ready?","#ff80ff"]].map((l,i)=>tx(5,18+i*15,l[0],l[1])).join(""))
+ +t("raid",318,4,104,32,cells(20,5,20,7))+t("raidpets",318,40,41,7,cells(2,2,20,7))+b("buffs",428,4,6,3,11,6)+t("minimap",508,2,60,60,`<i style="inset:2px;border-radius:50%;background:${u("miniMap")} center/100%"></i><i style="inset:0;background:${u("miniRing")} center/100% 100%"></i>`)+box("below",508,66,60,14,"2/5")
+ +t("quests",468,84,100,30,tx(0,0,"Red Linen Goods","#ffd100")+tx(6,13,"- Red Linen: 2/6"))+b("bar4",590,2,12,2,9.4,1)+b("bar5",577,2,12,5,9.4,1)
+ +hb("prd",256,56,96,7,.86,"#2fa836")+hb("prdpower",256,65,96,5,.35,"#c4281c")+b("cdB",366,56,4,8,11,4)+b("cdE",256,73,8,0,11,8)+b("cdU",366,70,4,6,11,4)+t("cdR",366,84,50,10,[0,1].map(i=>`<i style="${at(0,i*6,50-i*14,4)}background:#c98a1c;border-radius:2px"></i>`).join(""))+hb("castbar",256,87,96,6,.6,"#d8a020")
+ +t("padbars",222,56,28,28,[[9,0],[0,9],[18,9],[9,18]].map(([x,y],i)=>`<span style="left:${x}px;top:${y}px">${icon(i,8)}</span>`).join(""))+b("petbar",238,97,8,7,8,8)+b("stance",330,97,3,3,8,3)+b("totembar",366,97,3,4,8,3)+b("bar3",238,108,12,6,8.6,12)+b("bar2",238,119,12,3,8.6,12)+b("bar1",238,130,12,0,8.6,12)
+ +b("bar6",372,108,6,1,8.6,6)+b("bar7",372,119,6,4,8.6,6)+b("bar8",372,130,6,8,8.6,6)+t("micro",470,118,66,11,[0,1,2,3,4,5].map(i=>`<i style="${at(i*11,0,10,12)}background:${u("micro"+i)} center/contain no-repeat"></i>`).join(""))+t("bags",540,119,30,9,[0,1,2].map(i=>`<i style="${at(i*10,0,8,8)}background:#3a2c1c;border:1px solid #8b7a4a;border-radius:2px"></i>`).join(""))
+ +hb("xp",440,133,64,4,.6,"#8a3fc0")+hb("rep",506,133,64,4,.4,"#2f9b46")}; // (what's in no group and small, like the stopwatch, isn't drawn)
+const inGroups=f=>Object.keys(st.hover).filter(k=>st.hover[k].frames.includes(f));
+function broughtUp(){const works=k=>st.power.hover!==false&&up(k,facts),out=new Set(),add=k=>st.hover[k]&&works(k)&&st.hover[k].frames.forEach(f=>out.add(f));
+ if(hovF){const g=inGroups(hovF);if(g.length)g.forEach(add);else out.add(hovF)}else{add(hot||open)}return out}
+function paintHover(){const on=broughtUp(),g=st.hover[hovF?"":hot||open];$("stage").querySelectorAll(".f").forEach(e=>{const f=e.dataset.f.slice(2);e.classList.toggle("off",!on.has(f));e.classList.toggle("lit",f===hovF||!!g?.frames.includes(f))})}
+// a tooltip of each kind, its lines what the Parts say
+const TIPS=[[["","Jaina","#8fa8ff"],[2,"<Kirin Tor>","#fff"],[3,"Level 60 Human","#fff"],[6,"Frost Mage","#3fc7eb"],[7,"Stormwind City","#fff"],[10,"Alliance","#fff"],[16,"<Right click for Frame Settings>","#61e061"],[1]],[["","Farley","#50e050"],[2,"<Innkeeper>","#fff"],[4,"Level 30","#fff"],[8,"Humanoid","#fff"],[12,"Stormwind","#fff"],[1]],
+ [["","Gnoll Brute","#ff3a2a"],[5,"Level 12 Elite","#fff"],[8,"Humanoid","#fff"],[13,"62% Threat","#ff8a30"],[14,"Riverpaw Gnoll Bounty","#ffd100"],[14," - Gnoll Armband: 5/8","#fff"],[1]],[["","Palehill Runestone","#fff"],[15,"Runes of the Hills","#ffd100"],[15," - Palehill Runestone: 0/1","#fff"]]];
+PIC.tips=()=>{const r=R("tparts"),edit=open==="tparts"&&r.sw,has=(i,n)=>i===""||!r.sw||r.fields[(edit?phase:1)*2].on.has(TIPPARTS[i]),pos=fieldOf(R("tip"),"Position")?.v||"Default position",mouse=pos==="At the mouse cursor"||pos.endsWith("combat")&&facts.has("combat");let x=8;
+ return TIPS.map((t,n)=>{const w=[150,112,150,148][n],own=facts;facts=new Set([...own,["tipfriendly","tipfriendly","tipenemy","tipquest"][n]]);const lines=t.filter(l=>edit||has(l[0])),h=lines.reduce((a,l)=>a+(l[0]===1?7:12.5),10),X=x;x+=w+10;
+  const html=thing("tip",X,8,w,h,`<i class="tt ${has(0)?"b":""}">${lines.map(l=>l[0]===1?`<span class="hp ${has(1)?"":"no"}" data-tp="1"></span>`:`<span class="${has(l[0])?"":"no"}" data-tp="${l[0]}" style="color:${l[2]}">${esc(l[1])}</span>`).join("")}</i>`,edit?"opacity:1;outline:0":"")+(mouse?`<img alt="" src="${IMG.cursors.Point}" style="left:${X+w-12}px;top:${h+4}px;width:20px;height:20px">`:"");facts=own;return html}).join("")};
+PIC.cursor=()=>{const r=R("swap"),art=r.sw?r.fields[0].v:"Point";return thing("hide",290,62,32,32,`<img alt="" src="${IMG.cursors[art]}" style="inset:0;width:32px;height:32px;border:0;${up("hide",facts)?"opacity:.12":""}">`,"opacity:1")};
+function drawStage(){const s=$("stage"),m=MOMENTS[evOn?"world":moment];facts=new Set(m[1]);if(!facts.has("combat"))facts.add("nocombat");s.style.backgroundImage=u("at"+m[2]);s.className=moment==="low"&&!evOn?"low":page==="hover"?"all":"";
+ const list=[...FIRST.filter(k=>k!=="low"||P().low),...(P().group?["group"]:[]),...(P().moments||[])];if(!list.includes(moment))list.push(moment);
+ if(open==="tparts"&&R(open).sw){s.innerHTML=PIC[page]()+`<div id="moments">${seg(String(phase),[["0","On first hover"],["1",T("After %d sec").replace("%d",R(open).fields[1].v)]],"ph")}</div>`;return}
+ s.innerHTML=PIC[page]()+`<div id="moments"><div class="seg" role="group" aria-label="Moment">${list.map(k=>`<button data-m="${k}" class="${k===moment&&!evOn?"on":""}" aria-pressed="${k===moment&&!evOn}">${esc(T(MOMENTS[k][0]))}</button>`).join("")}${R(open)?.mode==="brief"&&!R(open).quiet?`<button data-ev="1" class="${evOn?"on":""}" aria-pressed="${evOn}">${esc(T(nameOf(open)))}</button>`:""}</div></div>`;if(page==="hover")paintHover()}
+
+// ---- the list
+const seg=(now,list,what="mode")=>`<div class="seg">${list.map(([v,t])=>`<button data-${what}="${v}" class="${v===now?"on":""}" aria-pressed="${v===now}">${esc(T(t))}</button>`).join("")}</div>`;
+const chips=(list,on)=>`<div class="chips">${list.map(([v,t])=>`<button data-w="${esc(v)}" class="${on.has(v)?"on":""}" aria-pressed="${on.has(v)}">${esc(T(t))}</button>`).join("")}</div>`;
+const line=(label,inner)=>`<div class="sr"><span class="k">${esc(T(label))}</span>${inner}</div>`;
+const pct=(v,top)=>!v?T("Off"):v>=100&&top?T("Always"):`${v}%`;
+const quill=`<button class="quill" data-edit="1" aria-label="Edit as a rule" data-tip="Edit as a rule"><img alt="" src="${IMG.quill}"></button>`;
+const ruleLine=(r,label="Rule")=>line(label,`<button class="rule" data-edit="1">${paint(r.rule)}</button><button class="tiny" data-norule="1" style="margin:0" aria-label="Remove rule" data-tip="Back to the choices, as they were.">x</button>`);
+const tickLines=r=>line("Combat",chips(COMBATS(),r.on))+line("Location",chips(PLACES(open),r.on));
+const flick=(what,on,label)=>`<button class="sw ${on?"on":""}" ${what} role="switch" aria-checked="${!!on}" aria-label="${esc(T(label))}"></button>`;
+const likeName=f=>f.like==="parts"?T("Same as %s").replace("%s",T("Parts")):T(f.l);
+function field(r,f,i){if(f.row||!shown(r,f)||f.when&&r.mode!=="when"&&r.mode!=="rule")return"";
+ if(f.t==="slider"){const own=f.zero==="Off"&&f.sum!==1; // (one that can be off has a switch: a click on, back at what it was)
+  return `<div ${f.tip?`data-tip="${esc(T(f.tip))}"`:""}>${line(f.l,(own&&!f.v?"":`<input type="range" min="${f.min}" max="${f.max}" step="${f.step||1}" value="${f.v}" data-fs="${i}" aria-label="${esc(f.l)}"><span class="val">${unitText(f)}</span>`)+(own?flick(`data-fon="${i}"`,f.v,f.l):""))}</div>`}
+ const like=(i,on)=>`<button data-fw="${i}" class="${on?"on":""}" aria-pressed="${on}" data-tip="${esc(T(r.fields[i].tip))}">${esc(likeName(r.fields[i]))}</button>`,s=r.fields.findIndex(x=>x.part); // (the first of its Parts chips; the others come once it's off)
+ if(f.part)return "";const from=f.l==="Parts"&&s>=0&&r.fields[s].on?srcOf(r.fields[s]):f;
+ if(f.t==="sw")return `<div class="sr" data-tip="${esc(T(f.tip))}"><span class="kk">${esc(T(f.l))}</span><button class="sw ${f.on?"on":""}" data-fw="${i}" role="switch" aria-checked="${f.on}" aria-label="${esc(f.l)}"></button></div>`;
+ const tipped=h=>f.tip?`<div data-tip="${esc(T(f.tip))}">${h}</div>`:h;
+ if(f.t==="seg")return tipped(line(f.l,`<div class="seg">${f.items.map(x=>`<button data-fv="${i}" data-v="${esc(x)}" class="${x===f.v?"on":""}" aria-pressed="${x===f.v}">${esc(T(x))}</button>`).join("")}</div>`));
+ if(f.t==="menu")return tipped(line(f.l,`<select class="q" data-fm="${i}" aria-label="${esc(f.l)}">${f.items.map(x=>`<option ${x===f.v?"selected":""} value="${esc(x)}">${esc(T(x))}</option>`).join("")}</select>`));
+ if(f.t==="say")return line(f.l,`<span class="val" style="color:#a9a9ae">${esc(T(f.text))}</span>`);
+ if(f.t==="link")return tipped(`<button class="link">${esc(T(f.l))} &gt;</button>`);
+ if(f.t==="go")return `<button class="to" data-view="${f.to}">${esc(T(f.l))}<span class="sum">${dots.list.length}</span><i class="go">&gt;</i></button>`;
+ if(f.t==="key")return tipped(line(f.l,keyButton(f.id)+keyButton(f.id+":2")));
+ if(f.t==="icons")return line(f.l,`<div class="pics">${Object.keys(IMG.cursors).filter(n=>n!=="Point").map(n=>`<button data-ci="${n}" class="${n===f.v?"on":""}" aria-label="${n}" aria-pressed="${n===f.v}"><img alt="" src="${IMG.cursors[n]}"></button>`).join("")}</div>`);
+ const adder=f.type&&`<input class="nin" id="lname" aria-label="${esc(f.l)}" data-tip="${esc(T(f.type))}"><button class="btn" data-ladd="${i}">${esc(T("Add"))}</button>`;if(f.type&&!f.items.length)return line(f.l,adder);
+ if(f.type)return line(f.l,`<div class="chips">${f.items.map((x,n)=>`<button class="on" data-fx="${i}" data-n="${n}" aria-label="Remove ${esc(x)}">${esc(x)}<i>x</i></button>`).join("")}</div>`)+`<div class="sr"><span class="k"></span>${adder}</div>`;
+ if(f.t==="list")return line(f.l,`<div class="chips">${f.items.map((x,n)=>`<button class="on" data-fx="${i}" data-n="${n}" aria-label="Remove ${esc(x)}">${esc(x)}<i>x</i></button>`).join("")}<button data-fadd="${i}">+ ${esc(T(f.add))}</button></div>`);
+ let h=line(f.l.includes("%d")?T(f.l).replace("%d",r.fields[1].v):f.l,`<div class="chips ${from!==f?"as":""}">${f.l==="Parts"&&s>=0?like(s,from!==f):""}${f.items.map(x=>{const own=from.own[x]?.mode,on=own||from.on.has(x);if(f.dim?.[x])return `<button class="dim" aria-disabled="true" data-tip="${esc(T(f.dim[x]))}">${esc(T(x))}</button>`;return `<button data-fi="${i}" data-c="${esc(x)}" class="${on?"on":""} ${pick===x&&canOwn(f,x)?"pick":""}" aria-pressed="${!!on}">${esc(T(x))}${own?"<i>...</i>":""}</button>`}).join("")}</div>`);
+ if(from===f&&canOwn(f,pick)&&f.items.includes(pick)){const o=f.own[pick],m=o?.mode||(f.on.has(pick)?"always":"never");
+  h+=`<div class="inr" data-at="own" data-fi="${i}">${line(pick,seg(m==="rule"?"when":m,[["always",f.stay?"With it":"Always"],["when","When..."],["never","Never"]])+(m==="when"?quill:""))}${m==="when"?tickLines(o):m==="rule"?ruleLine(o):""}</div>`}
+ return h}
+const keyButton=id=>`<button class="btn" data-key="${id}">${esc(binding===id?T("Press a key"):st.keys[id]||T("Not bound"))}</button>`;
+// a hover group, open: its frames (one with parts opens them), what else brings it up, when it works
+function hoverSub(k,r){const parts=HPARTS(pick),left=hframes().filter(f=>!r.frames.includes(f)&&T(HF[f]).toLowerCase().includes((find||"").toLowerCase()));
+ return `<div class="sub ${r.sw?"":"no"}">`+line("Frames",`<div class="chips">${r.frames.map(f=>{const p=HPARTS(f),o=p&&p.filter(x=>!r.off.has(x)).length,also=inGroups(f).filter(g=>g!==k).map(g=>T(st.hover[g].name)).join(", ");
+   return `<span class="fc" ${also?`data-tip="${esc(T("also in %s").replace("%s",also))}"`:""}><button class="on ${pick===f?"pick":""}" ${p?`data-hp="${f}"`:`tabindex="-1" style="cursor:default"`}>${esc(T(HF[f]))}${p?`<i>${o===p.length?"...":o+" / "+p.length}</i>`:""}</button><button class="on" data-hx="${f}" aria-label="Remove ${esc(HF[f])}">x</button></span>`}).join("")}<button data-hadd="1" aria-expanded="${find!==null}">+ ${esc(T("Add"))}</button></div>`)
+ +(parts&&r.frames.includes(pick)?`<div class="inr">${line("Parts",`<div class="chips">${parts.map(x=>`<button data-ho="${esc(x)}" class="${r.off.has(x)?"":"on"}" aria-pressed="${!r.off.has(x)}">${esc(T(x))}</button>`).join("")}</div>`)}</div>`:"")
+ +(find!==null?`<div class="inr"><div class="sr"><span class="k"></span><input class="nin" id="hfind" value="${esc(find)}" placeholder="${esc(T("Add a frame: type to search..."))}" aria-label="Add a frame"></div><div class="sr"><span class="k"></span><div class="chips" id="hfound">${found(left)}</div></div></div>`:"")
+ +line("Also for",`<div class="chips">${Object.keys(CALLS).filter(c=>!(RETAIL()&&c==="Gamepad input")).map(c=>`<button data-hc="${esc(c)}" class="${r.calls.has(c)?"on":""}" aria-pressed="${r.calls.has(c)}" data-tip="${esc(T(CALLS[c]))}">${esc(T(c))}</button>`).join("")}</div>`)
+ +(r.mode==="rule"?ruleLine(r,"Works"):line("Works",seg(r.mode,[["always","Always"],["when","When..."]])+(r.mode==="when"?quill:""))+(r.mode==="when"?tickLines(r):""))
+ +line("Stays",`<input type="range" min="-1" max="60" step="1" value="${r.stay}" data-hs="stay" aria-label="Stays after mouseover"><span class="val">${stayText(r)}</span>`)
+ +(r.frames.some(f=>HBARS.includes(f))?`<div data-tip="${esc(T("How close the mouse must come to this group's buttons to bring it up."))}">${line("Hover reach",`<input type="range" min="0" max="40" step="1" value="${r.reach}" data-hs="reach" aria-label="Hover reach"><span class="val">${T("%d px").replace("%d",r.reach)}</span>`)}</div>`:"")
+ +`<div data-tip="${esc(T("Press it to hide this group's frames, press it again to bring them back."))}">${line("Hide/show key",keyButton("g:"+k)+keyButton("g:"+k+":2"))}</div>`
+ +line("Name",`<button class="btn" data-hi="1" aria-label="Icon" style="padding:2px"><img alt="" src="${IMG.groups[r.icon]}" style="width:20px;height:20px;display:block;border-radius:4px"></button><input class="nin" id="hname" value="${esc(T(r.name))}" aria-label="Name"><button class="btn" data-hd="1">${esc(T("Delete"))}</button>`)+"</div>"}
+const found=l=>l.slice(0,8).map(f=>`<button data-hn="${f}">${esc(T(HF[f]))}</button>`).join("")||`<span style="color:#a9a9ae">${esc(T("No frames match"))}</span>`;
+const stayText=r=>r.stay<0?T("Default (%s)").replace("%s",T("%d sec").replace("%d",st.sw.hstay)):T("%d sec").replace("%d",r.stay);
+let loose=false;
+function hoverAfter(){const alone=hframes().filter(f=>!inGroups(f).length);return `<button class="btn" data-hnew="1" style="margin:8px 0 0">+ ${esc(T("New group"))}</button>`+(alone.length?`<div class="box" style="margin-top:10px"><button class="ln ${loose?"open":""}" data-loose="1" aria-expanded="${loose}"><i class="dot" style="visibility:hidden"></i><span class="nm">${esc(T("In no group"))}</span><span class="sum">${alone.length}</span><i class="go">${loose?"v":"&gt;"}</i></button>${loose?`<div class="sub"><div class="chips" style="padding:4px 0">${alone.map(f=>`<button data-ha="${f}" class="on" style="cursor:default">${esc(T(HF[f]))}</button>`).join("")}</div></div>`:""}</div>`:"")}
+function gate(){return `<div class="box gate"><b>${esc(T("Experimental"))}</b><p>${esc(T("Cursor Hide changes how the game draws your cursor: it swaps in one of the game's own cursor pictures, and to hide it completely it turns the game's hardware cursor off for a while. It's experimental: the cursor may vanish where you need it, look wrong in places, or feel a little behind. While the cursor's hidden and the game isn't the window you're using, a black square can show over the game where the cursor is."))}</p><p>${T("If your cursor ever gets stuck, type |cffffd100/cine reset cursor|r to put just your cursor back to normal, or |cffffd100/cine reset|r to put your profile back too. Either turns Cursor Hide off until you accept this again.").replace(/\|cffffd100/g,`<span style="color:var(--gold)">`).replace(/\|r/g,"</span>")}</p><button class="btn" id="accept">${esc(T("Keep the mouse here: %d").replace("%d",5))}</button></div>`}
+let holding;function holdAccept(b){let n=5;clearInterval(holding);holding=setInterval(()=>{if(!b.isConnected||!b.matches(":hover")&&n){clearInterval(holding);if(b.isConnected)b.textContent=T("Keep the mouse here: %d").replace("%d",5);return}n--;b.textContent=n>0?T("Keep the mouse here: %d").replace("%d",n):T("I understand, let me use it");if(n<=0){b.dataset.ok=1;clearInterval(holding)}},1000)}
+function sub(k){if(HEAD.test(k))return as(k,sub);const r=R(k);let h="";if(r.hov)return hoverSub(k,r);
+ if(r.mode==="brief"){h+=(r.fields||[]).map((f,i)=>field(r,f,i)).join("")+(r.works?`<div data-at="works">${r.works.mode==="rule"?ruleLine(r.works,GOES):line(GOES,`<span class="val" style="color:#a9a9ae">${esc(ticks(r.works).join("  ·  ")||T("Everywhere"))}</span>`+quill)+tickLines(r.works)}</div>`:"");
+  if(page==="plates"&&k==="parts"){const own=x=>!st.plates[x].fields.find(f=>f.part).on,g=PAGES.heads.people.slice(1).map(([g,l])=>[g,l.filter(([x])=>st.plates[x]?.fields?.some(f=>f.part))]),all=g.flatMap(x=>x[1]);
+   h+=line("Custom",`<div class="chips">${all.filter(([x])=>own(x)).map(([x,n])=>`<button class="on" data-kp="${x}">${esc(kinName(x,n))}<i>&gt;</i></button>`).join("")}<select class="q" data-kadd="1" aria-label="${esc(T("Use custom parts"))}" data-tip="${esc(T("Gives these nameplates their own parts instead of the Parts tab's."))}"><option value="">+ ${esc(T("Add"))}</option>${g.map(([g,l])=>`<optgroup label="${esc(T(g))}">${l.filter(([x])=>!own(x)).map(([x,n])=>`<option value="${x}">${KIN[x]?"&nbsp;&nbsp;&nbsp;":""}${esc(T(n))}</option>`).join("")}</optgroup>`).join("")}</select></div>`)}
+  return `<div class="sub ${r.sw?"":"no"}">${h}</div>`}
+ const lead=(r.fields||[]).map((f,i)=>f.first?field(r,f,i):"").join("");if(follows(r))return `<div class="sub">${lead}</div>`;
+ if(r.mode==="rule")h=lead+ruleLine(r);
+ else{h=lead+line(["all","guild","marker"].includes(k)?"Show":page==="names"?"Name":page==="plates"?"Nameplate":"Show",seg(r.mode,[["always","Always"],["when","When..."],...only(!P().over&&Object.keys({...P().rows,...P().more}).length>1,["same","Same as..."]),["never","Never"]])
+  +(r.mode==="same"?`<select class="q" data-of="1" aria-label="Same as">${[...(R(r.of)?[]:[[r.of,r.of]]),...Object.entries({...P().rows,...P().more}).filter(([o])=>o!==k&&R(o).mode!=="same")].map(([o,n])=>`<option value="${o}" ${r.of===o?"selected":""}>${esc(T(n))}</option>`).join("")}</select>`:"")+(r.mode==="when"?quill:""));
+  if(r.mode==="when")h+=tickLines(r)}
+ if(r.mode==="when"||r.mode==="rule")for(const [n,label] of [["health","Health under"],["power",(r.pname||"Rage")+" under"]])if(r[n]!==undefined){
+   h+=line(label,(r[n]?`<input type="range" min="0" max="100" step="5" value="${r[n]}" data-n="${n}" aria-label="${label}"><span class="val">${pct(r[n])}</span><button class="tiny" data-deep="${n}" aria-expanded="${deep===n}" aria-label="${label}: more">${deep===n?"v":"&gt;"}</button>`:"")+flick(`data-non="${n}"`,r[n],label));
+   if(deep===n&&r[n]){const s=(key,l,v,max,step,top)=>line(l,`<input type="range" min="0" max="${max}" step="${step}" value="${v}" data-n="${n+key}" aria-label="${l}"><span class="val">${pct(v,top)}</span>`);
+    h+=`<div class="inr">${r.on.has("combat")?"":s("Fight","In combat",r[n+"Fight"]??0,100,5,1)}${s("After","After a fight",r[n+"After"]??99,100,1)}${n==="health"?s("Full","Fully shown at",r.healthFull??0,95,5):""}</div>`}}
+ h+=(r.fields||[]).map((f,i)=>f.first||r.mode==="never"&&page!=="plates"&&(f.l==="Parts"||f.part)?"":field(r,f,i)).join("")+(P().over?gameLines(k):"");
+ return `<div class="sub">${h}</div>`}
+// (the game's own option for this kind, where it's set: it can hold the line off)
+const gameLines=k=>{const opts=PAGES[page].game(),mine=(NEEDS[page][k]||[]).slice(1),list=page==="names"&&["hostile","neutral","npcs","service"].includes(k)?["nNPC"]:mine.filter(o=>!st.sw[o]);
+ return list.length&&gameOff(k)?`<div class="gopt" data-tip="${esc(T("Your own setting, as in the game's options window."))}">${list.map((o,i)=>{const x=opts.find(x=>x[0]===o);return line(i?"":"Your game options",`<span class="kk">${esc(T(x[1]))}</span>`+(x[2]?.items?`<select class="q" data-xm="${o}" aria-label="${esc(x[1])}" style="margin-left:auto">${x[2].items.map(v=>`<option ${v===st.sw[o]?"selected":""} value="${esc(v)}">${esc(T(v))}</option>`).join("")}</select>`:`<button class="sw ${st.sw[o]?"on":""}" data-sw="${o}" role="switch" aria-checked="${!!st.sw[o]}" aria-label="${esc(x[1])}"></button>`))}).join("")}</div>`:""};
+const cellOf=(p,k)=>{const id=p+":"+k;if(!PAGES[p].rows[k])return `<i class="cl"></i>`;const off=gameOff(id),r=R(id);return `<button class="cl ${open===id?"on":""} ${st.power[p]===false||heldBack()&&p==="names"?"dead":""}" data-k="${id}" aria-expanded="${open===id}" aria-label="${esc(T(p==="names"?"Name":"Nameplate"))}: ${esc(T(PAGES[p].rows[k]))}"><i class="dot ${up(id,facts)?"up":""}"></i><span class="sum">${off?`<span style="color:#ff5a4a">${esc(T("Off in game"))}</span>`:r.mode==="rule"?paint(r.rule)+says(id).slice(r.rule.length):esc(says(id))}</span></button>`};
+const KIN={eminions:"enemies",minor:"hostile",nminor:"neutral",fminions:"friends",gminions:"group"},sideOf=(p,k)=>PAGES[p].rows[k]?says(p+":"+k).split("  ·  ")[0]:"";
+// (Minions and Minor are out while their kind's open, or while they say something else)
+const kinOut=k=>{const p=KIN[k],o=open.split(":")[1];return !p||o===p||o===k||["plates","names"].some(x=>PAGES[x].rows[k]&&sideOf(x,k)!==sideOf(x,p))};
+const GOPTS={plates:{Enemy:["pEnemy","pEnemyMin","pMinor"],Friendly:["pFriend","pFriendMin"],"Friendly NPCs":["pNPC"]},names:{Enemy:["nEnemy","nEnemyMin","nCritter","nNPC"],Friendly:["nFriend","nFriendMin","nSelf"],"Friendly NPCs":["nNPC"]}},BOXES={Enemy:["Enemy"],Friendly:["Friendly"],"Friendly NPCs":["Friendly NPCs"]};
+const unfold=new Set(),peopleOf=g=>P().people.find(x=>x[0]===g)[1].map(x=>x[0]),isUnfold=g=>unfold.has(g)||HEAD.test(open)&&!P().more[open]&&peopleOf(g).includes(open.split(":")[1]);
+let far=false;
+let gopen="";
+// (what the game has off that holds plates or names back here)
+function gameHides(p,g){const all=PAGES[p].game(),follow=BOXES[g].filter(b=>st.sw["respect"+p].has(b));if(!follow.length)return null;
+ return [...new Set(follow.flatMap(b=>GOPTS[p][b]))].map(o=>all.find(x=>x[0]===o)).filter(([o,,x])=>x?.items?st.sw[o]!==x.items[0]:!st.sw[o]&&!(x?.under&&!st.sw[x.under]))}
+function gameSays(p,g,bare){const off=gameHides(p,g);if(!off)return `<b style="color:#8d8d92">${esc(T("Not respected"))}</b>`;
+ if(off.length&&!bare){const gone=off.filter(([o,,x])=>!x?.items||st.sw[o]==="None"),part=off.filter(x=>!gone.includes(x));
+  if(gone.length)return `<b style="color:#ff6040">${esc(T("Off in game"))}:&nbsp;</b><span class="gl">${gone.map(([,n])=>esc(T(n))).join(", ")}</span>`;
+  return part.map(([o,n])=>`${esc(T(n))}:&nbsp;<span class="gl" style="color:#ffd100">${esc(T(st.sw[o]))}</span>`).join("")}
+ if(off.length)return off.map(([o,n,x])=>`<span class="gl">${esc(T(n))}</span>: <b style="color:${x?.items&&st.sw[o]!=="None"?"#ffd100":"#ff6040"}">${esc(T(x?.items?st.sw[o]:"Off"))}</b>`).join("  ·  ");
+ return (bare?"":`<span class="gl">${esc(T("Your game options"))}</span>: `)+(p==="plates"&&!st.sw.pAlways?`<b style="color:#ffd100">${esc(T("On, in fights only"))}</b>`:`<b style="color:#40e040">${esc(T("On"))}</b>`)}
+const gameLoud=(p,g)=>st.power[p]!==false&&gameHides(p,g)?.length,gameBtn=(p,g,at)=>{const id=at+p+"|"+g;return `<button class="cl gc ${gopen===id?"on":""} ${st.power[p]===false?"dead":""}" data-g="${id}" aria-expanded="${gopen===id}" data-tip="${esc(T(p==="plates"?"Nameplates you have off in the game's options don't show. The rows below decide when the others do.":"Names you have off in the game's options don't show. The rows below decide when the others do."))}"><span class="sum">${gameSays(p,g,at)}</span><i class="go" style="margin-left:auto">${gopen===id?"v":"&gt;"}</i></button>`};
+const heading=g=>`<div class="gn"><button class="gf" data-gf="${g}" aria-expanded="${isUnfold(g)}"><i class="go">${isUnfold(g)?"v":"&gt;"}</i><span>${esc(T(g))}</span>${!isUnfold(g)&&peopleOf(g).some(k=>["plates","names"].some(p=>PAGES[p].rows[k]&&up(p+":"+k,facts)))?`<i class="dot up"></i>`:""}</button>${picker({Enemy:"near",Friendly:"friends","Friendly NPCs":"npcs"}[g])}${["plates","names"].map(p=>gameLoud(p,g)||gopen===p+"|"+g?gameBtn(p,g,""):`<i class="cl"></i>`).join("")}</div>`+(gopen===("plates|"+g)||gopen===("names|"+g)?gameBox(gopen.split("|")[0],g):"");
+const gameRows=()=>`<div class="gn first"><span class="gf">${esc(T("Your game options"))}</span>${["Nameplate","Name"].map(n=>`<span class="ch">${esc(T(n))}</span>`).join("")}</div>${Object.keys(BOXES).map(g=>`<div class="gn"><span class="gf gw">${esc(T(g))}</span>${["plates","names"].map(p=>gameBtn(p,g,"more:")).join("")}</div>`+(gopen.startsWith("more:")&&gopen.endsWith("|"+g)?gameBox(gopen.slice(5).split("|")[0],g):"")).join("")}`;
+function gameBox(p,g){const all=PAGES[p].game();return `<div class="gold gsub">${BOXES[g].map(b=>{const on=st.sw["respect"+p].has(b);return `<div class="ln" style="cursor:default"><span class="nm" style="padding-left:12px">${esc(T("Respect Blizzard setting"))}${BOXES[g].length>1?": "+esc(T(b==="Friendly"?"Friendly players":b)):""}</span>${flick(`data-rs="${p}|${b}" style="margin-left:auto;padding:0"`,on,"Respect Blizzard setting")}</div>`+(on?GOPTS[p][b].map(o=>{const x=all.find(x=>x[0]===o);return switchLine([o,x[1],"Your own setting, as in the game's options window.",0,x[2]||{}],30)}).join(""):"")}).join("")}${p==="plates"&&BOXES[g].some(b=>st.sw.respectplates.has(b))?switchLine(["pAlways","Always show nameplates","Your own setting, as in the game's options window.",0,{}],12):""}</div>`}
+const kinName=(x,n)=>KIN[x]?T(PAGES.plates.rows[KIN[x]])+": "+T(n):T(n);
+const yards=x=>/^\d+/.test(x)?T("%d yd").replace("%d",parseInt(x)):T(x),reachPick=k=>st.plates[k].fields.find(f=>f.row);
+const picker=k=>{const f=k===REACH[k]&&st.plates[k].fields.find(f=>f.row);return f?`<select class="q ${k==="near"&&R("plates:near").mode==="never"?"idle":""}" data-rm="${k}" aria-label="${esc(T(k==="near"?"Enemies in":"Show within"))}" data-tip="${esc(T(f.tip))}" ${st.power.plates===false?"disabled":""}>${f.items.map(x=>`<option ${x===f.v?"selected":""} value="${esc(x)}">${esc(/^\d+/.test(x)?T("%d yd").replace("%d",parseInt(x)):T(x))}</option>`).join("")}</select>`:""};
+const farRows=()=>PAGES.plates.extra.filter(x=>x[0].startsWith("far")),renderBox=()=>`<button class="ln ${far?"open":""}" data-far="1" aria-expanded="${far}"><i class="dot" style="visibility:hidden"></i><span class="nm">${esc(T("Render distance"))}</span><span class="sum">${esc(farRows().map(([k,n])=>T(n)+" "+T("%d yd").replace("%d",st.sw[k])).join("  ·  "))}</span><i class="go">${far?"v":"&gt;"}</i></button>${far?`<div class="sub">${farRows().map(([k,n,t,v,o])=>switchLine([k,n,t,v,{...o,pre:""}])).join("")}</div>`:""}`;
+const person=([k,n])=>`<div class="ln hl ${KIN[k]?"kid":""}"><span class="nm">${esc(T(n))}${k==="near"?" "+esc(yards(reachPick("near").v)):""}</span>${cellOf("plates",k)}${cellOf("names",k)}</div>${open.split(":")[1]===k&&HEAD.test(open)&&!P().more[open]?sub(open):""}`;
+function people(){const head=(p,n)=>`<span class="ch">${esc(T(n))}${flick(`data-pw="${p}"`,st.power[p]!==false,n)}</span>`;
+ return `<div class="box"><div class="hh"><span></span><span class="wh">${esc(T("Range"))}</span>${head("plates","Nameplate")}${head("names","Name")}</div>${P().more["names:all"]?"":person(["all","All names"])}${P().people.map(([g,l])=>(g?heading(g):"")+(g&&!isUnfold(g)?"":l.filter(([k])=>kinOut(k)).map(person).join(""))).join("")}</div>`}
+const row=k=>R(k).hov||R(k).mode==="brief"&&!R(k).bare?`<div class="lw">${rowLine(k)}${flick(`data-line="${k}"`,R(k).sw,nameOf(k))}</div>${open===k?sub(k):""}`:rowLine(k)+(open===k?sub(k):"");
+const rowLine=k=>`<button class="ln ${open===k?"open":""} ${P().kids?.[k]?"kid":""}" data-k="${k}" aria-expanded="${open===k}">${R(k).hov?`<img class="gi" alt="" src="${IMG.groups[R(k).icon]}">`:`<i class="dot ${up(k,facts)?"up":""}" ${R(k).mode==="brief"?`style="visibility:hidden"`:""}></i>`}<span class="nm">${esc(T(nameOf(k)))}${P().over&&gameOff(k)?`<small class="no" data-tip="${esc(T(P().extra[0][2]))}">${esc(T("Off"))}</small>`:P().note?.[k]?`<small class="${P().note[k]()==="Off"?"no":""}">${esc(T(P().note[k]()))}</small>`:""}</span><span class="sum">${R(k).mode==="rule"&&!R(k).hov&&!follows(R(k))?paint(R(k).rule)+(says(k).slice(R(k).rule.length)):esc(says(k))}</span><i class="go">${open===k?"v":"&gt;"}</i></button>`;
+// (a line that belongs to another shows while that one's open, or when its own answer isn't the same)
+const isOut=k=>{const p=P().kids?.[k];return !p||open===p||open===k||says(k).split("  ·  ")[0]!==says(p).split("  ·  ")[0]};
+const switchLine=([k,n,tip,,o={}],pad=15)=>{if(o.under&&!st.sw[o.under])return"";pad+=o.under?18:0;
+ return `<div class="ln" style="cursor:default" data-tip="${esc(T(tip))}"><span class="nm" style="padding-left:${pad}px">${o.pre?esc(T(o.pre))+": ":""}${esc(T(n))}</span>${o.chips?`<div class="chips">${o.chips.map(x=>`<button data-xc="${k}" data-v="${esc(x)}" class="${st.sw[k].has(x)?"on":""}" aria-pressed="${st.sw[k].has(x)}">${esc(T(x))}</button>`).join("")}</div>`:o.key?`<span style="margin-left:auto;display:flex;gap:6px">${keyButton(k)}${keyButton(k+":2")}</span>`:o.range?`<input type="range" min="${o.rng?.[0]??10}" max="${o.rng?.[1]??100}" step="${o.rng?.[2]??5}" value="${st.sw[k]}" data-xr="${k}" aria-label="${esc(n)}"><span class="val">${T(o.rng?"%d sec":"%d yd").replace("%d",st.sw[k])}</span>`:o.items?`<select class="q" data-xm="${k}" aria-label="${esc(n)}" style="margin-left:auto">${o.items.map(x=>`<option ${x===st.sw[k]?"selected":""} value="${esc(x)}">${esc(T(x))}</option>`).join("")}</select>`:`<button class="sw ${st.sw[k]?"on":""}" data-sw="${k}" role="switch" aria-checked="${st.sw[k]}" aria-label="${esc(n)}" style="margin-left:auto;padding:0"></button>`}</div>`};
+function drawList(){const x=P(),el=$("under"),top=el.scrollTop,moreRows=Object.keys(x.more),own=x.game?.()||[];if(view==="dots")return drawDots(el,top);if(page==="cursor"&&st.gate){el.innerHTML=gate();return}
+ const warn=heldBack()?`<div class="warn">${esc(T("Names don't show while Nameplates is off."))}<button class="btn" data-held="1">${esc(T("Show names"))}</button></div>`:page==="heads"&&!st.sw.pAlways?`<div class="warn">${esc(T("Blizzard's Always Show Nameplates is off, so nameplates only show in combat."))}${flick(`data-sw="pAlways"`,false,"Always show nameplates")}</div>`:"";
+ el.innerHTML=warn+(x.people?people():x.groups?x.groups.map(([g,n,rows])=>{const on=st.grp[page+g]!==false;return `<div class="box">${g?`<div class="gh">${esc(T(n))}${flick(`data-grp="${page+g}"`,on,n)}</div>`:""}${on?Object.keys(rows).filter(isOut).map(row).join(""):""}</div>`}).join(""):`<div class="box">${Object.keys(x.rows).map(row).join("")}</div>`)+(x.brings?`<div class="box" style="margin-top:10px">${Object.keys(x.brings).map(row).join("")}${x.people?renderBox():""}</div>`:"")+(x.groupy?hoverAfter():"")+(moreRows.length||x.extra.length||own.length?`<button id="more" aria-expanded="${more}">${more?"-":"+"} ${T("More")}</button>`+(more?(moreRows.length||x.extra.length?`<div class="box">${moreRows.map(row).join("")}${x.extra.map(e=>switchLine(e)).join("")}</div>`:"")+(own.length?`<div class="gold ${x.over&&!x.people?"two2":""}">${x.people?gameRows():`<span>${T("Your game options")}</span>`}${own.map(([k,n,o])=>switchLine(typeof o==="object"?[k,n,"Your own setting, as in the game's options window.",0,o]:[k,n,o||"Your own setting, as in the game's options window."],0)||"<i></i>").join("")}</div>`:""):""):"");
+ el.scrollTop=top}
+// ---- Nearby Dots' names, a view of its own. Two as wide as each other can't be told apart: the dot's name is known by its width.
+const pen=document.createElement("canvas").getContext("2d");
+function drawDots(el,top){const wide={};pen.font="14px MarcellusHere";const key=d=>d.kind+Math.round(pen.measureText(d.name).width*2);for(const d of dots.list)wide[key(d)]=(wide[key(d)]||0)+1;
+ const list=dots.list.map((d,i)=>[d,i]).filter(([d])=>dots.kind==="All kinds"||d.kind===dots.kind).sort(([a],[b])=>a.kind.localeCompare(b.kind)||a.name.localeCompare(b.name)),same=list.filter(([d])=>wide[key(d)]>1).length;
+ const tick=(i,k,on,label)=>`<button class="sw ${on?"on":""}" data-dt="${i}" data-dk="${k}" role="switch" aria-checked="${on}" aria-label="${esc(label)}"></button>`,kinds=Object.keys(DOTS);
+ el.innerHTML=`<div class="box"><div class="ln" style="cursor:default"><button class="link" style="color:var(--gold)" data-view="-">&lt; ${esc(T("Minimap"))}</button><span class="nm">${esc(T("Dot names"))}</span><span class="sum">${esc(T("%d names, %d of them too alike to tell apart").replace("%d",list.length).replace("%d",same))}</span></div>
+ <div class="add">${seg(dots.kind,["All kinds",...kinds].map(k=>[k,k]),"dn")}</div>
+ <div class="add"><input id="dname" placeholder="${esc(T("Add a name"))}" aria-label="Add a name" data-tip="Type a node's name as the game shows it, then pick its kind."><select class="q" id="dkind" aria-label="Kind">${kinds.map(k=>`<option value="${k}" ${k===dots.add?"selected":""}>${esc(T(k))}</option>`).join("")}</select><button class="btn" data-da="1">${esc(T("Add"))}</button></div>
+ <div class="dr h">${["Name","Kind","From","Name it","Reveal"].map(h=>`<div>${esc(T(h))}</div>`).join("")}<div></div></div>${list.map(([d,i])=>`<div class="dr"><div>${esc(d.name)}${wide[key(d)]>1?`<b data-tip="Same width as another name: it shows as either.">!</b>`:""}</div><span>${esc(T(d.kind))}</span><span>${esc(T(d.from))}</span>${tick(i,"show",d.show,"Name it: "+d.name)}${tick(i,"up",d.up,"Reveal: "+d.name)}${d.from==="Built in"?"<i></i>":`<button class="link" style="color:var(--soft)" data-dx="${i}">${esc(T("Remove"))}</button>`}</div>`).join("")}</div>`;el.scrollTop=top}
+function addDot(){const n=$("dname").value.replace(/[~;,]/g,"").trim(),kind=$("dkind").value;if(!n)return;dots.add=kind;if(!dots.list.some(d=>d.kind===kind&&d.name.toLowerCase()===n.toLowerCase()))dots.list.push({name:n,kind,from:"Added",show:true,up:true});draw()}
+// (no tabs: a page is one page. Its look is a link beside the title, to its part of the Style page)
+const LOOKS={units:["Style"],prd:["Style"],party:["Style"],bars:["Style"],minimap:["Style"],heads:["Nameplate Style","Name Style"],tips:["Style"]};
+const NAV=[["Cinematic",0,1],["Interface",10,1],["Combat",20,1],["Unit Frames",30,"units"],["Personal Resources",30,"prd"],["Party & Raid",30,"party"],["Action Bars",30,"bars"],["Gamepad Frames",30,"pad"],["Buffs & Debuffs",30,"buffs"],["Cooldown Manager",30],["Swing Timer",30,"swing"],["Combat Text",30],["Nameplates & Names",20,"heads"],["Info",20,1],["Chat",30,"chat"],["Minimap",30,"minimap"],["Mouseover",30,"hover"],["Tooltips",30,"tips"],["Cursor",30,"cursor"],["Objective Tracker",30,"quests"],["Timers",30,"timers"],["Menus & Info",30,"info"],["Addons",20],["Camera",10],["Atmosphere",10],["Visions",10],["Style",10],["Help & Community",10]];
+// (Retail has no gamepad interface and no swing timer)
+function noPage(p){return RETAIL()&&(p==="pad"||p==="swing")}
+function draw(){document.querySelectorAll("[data-t]").forEach(e=>{e.dataset.en??=e.textContent;e.textContent=T(e.dataset.en)});const on=st.power[page]!==false;
+ $("title").textContent=T(P().title);$("power").style.display=page==="heads"?"none":"";$("looks").innerHTML=(LOOKS[page]||[]).map(x=>`<button class="link" data-look="1">${esc(T(x))} &gt;</button>`).join("");$("pg").classList.toggle("off",!on);$("power").classList.toggle("on",on);$("power").setAttribute("aria-checked",on);
+ $("nav").innerHTML=NAV.filter(x=>!noPage(x[2])).map(([n,x,p])=>typeof p==="string"?`<button data-page="${p}" class="${p===page?"on":""}" style="padding-left:${x}px">${esc(T(n))}</button>`:`<div class="${p?"g":""}" style="padding-left:${x}px;${p||x<30?"":"color:#8d8d92"}">${esc(T(n))}</div>`).join("");
+ drawStage();drawList()}
+function reveal(k){const el=$("under"),b=el.querySelector(`[data-k="${k}"],[data-g="${k}"]`),r=b?.closest(".lw,.hl,.gn")||b;if(!r)return;const s=r.nextElementSibling?.matches(".sub,.gsub")?r.nextElementSibling:r;
+ const z=$("win").getBoundingClientRect().width/913,e=el.getBoundingClientRect(),y=r.getBoundingClientRect().top,over=(s.getBoundingClientRect().bottom-e.bottom)/z+6;
+ if(over>0)el.scrollTop+=Math.min(over,(y-e.top)/z-2);else if(y<e.top)el.scrollTop-=(e.top-y)/z+2}
+function openRow(k){view="";if(P().people&&HEAD.test(k)){const g=P().people.find(x=>x[1].some(y=>y[0]===k.split(":")[1]))?.[0];if(g)unfold.add(g)}gopen="";find=null;binding="";open=open===k?"":k;deep=pick="";evOn=R(open)?.mode==="brief"&&!R(open).quiet;if(open&&st.grp[page+groupOf(open)]===false)delete st.grp[page+groupOf(open)];if(open&&P().more[open])more=true;draw();if(open)reveal(open)}
+function goPage(p){gopen="";if(p==="plates"||p==="names")p="heads";const was=!!P().nav;page=p;view="";find=null;hot=hovF=binding="";if(P().nav||was)moment=startAt(p);open=P().open||"";deep=pick="";more=evOn=false;if(!P().low&&moment==="low"||!P().group&&moment==="group")moment="combat";$("under").scrollTop=0;draw()}
+
+// ---- the rule editor: today's window, only shorter here (UI/RuleEditor.lua)
+let ed=null;function closeEd(){ed=null;$("ed")?.remove()}
+function openEd(r,label){const from=r.mode==="rule"?r.rule:[...r.on].join(" or ");ed={r,label,text:from,cat:"Combat",find:""};
+ const b=document.createElement("div");b.id="ed";b.innerHTML=`<div class="edw" role="dialog" aria-label="Rule editor"><div class="edh"><span style="color:#99968a">${T("Rule:")}</span> ${esc(T(label))}</div><input id="edt" spellcheck="false" aria-label="Rule"><div id="edl">${["and","or","not","(",")"].map(x=>`<button data-et="${x}">${x.toUpperCase()}</button>`).join("")}<span style="flex:1"></span><button data-ec="1">${T("Clear")}</button></div><div id="edr"></div><div class="edp"><div id="eds"></div><div id="edw2"></div></div><div class="edf"><button data-er="1">${T("Reset to grid")}</button><span style="flex:1"></span><label style="display:flex;gap:8px;align-items:center">${T("Opacity while hidden")}<input type="range" min="0" max="100" step="5" value="${r.op||0}" id="edo" style="width:110px" aria-label="Opacity while hidden"><span id="edov" style="width:34px">${r.op||0}%</span></label><span style="flex:1"></span><button data-ed="1" id="eddone">${T("Done")}</button></div></div>`;
+ $("win").append(b);$("edt").value=from;$("edt").oninput=e=>{ed.text=e.target.value;edRead()};$("edo").oninput=e=>{r.op=+e.target.value;$("edov").textContent=r.op+"%"};edPane();edRead();$("edt").focus()}
+function edRead(){const v=isTrue(ed.text,facts),t=words(ed.text);$("edr").innerHTML=`<div>${t.map(x=>COLOR[x]?`<span class="ew"><i class="dot ${facts.has(x)?"up":""}"></i><b style="color:${COLOR[x]}">${x}</b></span>`:`<span class="el">${esc(x)}</span>`).join("")}</div><div style="color:${v===null?"#ffd100":v?"#61e061":"#ffd100"}">${!t.length?T("Empty: its ticks decide."):v===null?T("Not a word"):v?T("Shown right now"):T("Hidden right now")}</div>`;$("eddone").disabled=v===null&&t.length>0}
+function edPane(){$("eds").innerHTML=Object.entries(WORDS).map(([n,[c]])=>`<button data-es="${n}" class="${n===ed.cat?"on":""}"><i style="background:${c}"></i>${esc(T(n))}</button>`).join("");
+ $("edw2").innerHTML=WORDS[ed.cat][1].map(([k,l])=>`<button data-ew="${k}"><b style="color:${COLOR[k]}">${k}</b><span>${esc(T(l))}</span></button>`).join("")}
+function edAdd(x){const t=words(ed.text),last=t.at(-1);if(COLOR[x]&&last&&(COLOR[last]||last===")"))t.push("and");if((x==="or"||x==="and")&&(last==="and"||last==="or"))t.pop();t.push(x);ed.text=t.join(" ").replace(/\( /g,"(").replace(/ \)/g,")");$("edt").value=ed.text;edRead()}
+function edDone(text){const r=ed.r;if(text){r.mode="rule";r.rule=text}else{r.mode="when";delete r.rule}closeEd();draw();reveal(open)}
+
+// ---- clicks. target: the row's own settings, a chip's (own) or an event's Works in
+function target(el){const a=el.closest("[data-at]"),r=R(open);if(!a)return[r,nameOf(open)];if(a.dataset.at==="works")return[r.works,GOES];
+ const f=r.fields[a.dataset.fi];return[f.own[pick]||={mode:"",on:new Set()},pick,f]}
+$("win").addEventListener("click",e=>{
+ const tp=open==="tparts"&&e.target.closest("[data-tp]");if(tp){const on=R(open).fields[phase*2].on,x=TIPPARTS[tp.dataset.tp];if(x&&R(open).sw){on.has(x)?on.delete(x):on.add(x);return draw()}}
+ const b=e.target.closest("button");if(!b)return;const d=b.dataset,r=open&&R(open);hideTip();
+ if(ed){if(d.et)edAdd(d.et);else if(d.ew)edAdd(d.ew);else if(d.es){ed.cat=d.es;edPane()}else if(d.ec){ed.text=$("edt").value="";edRead()}else if(d.er)edDone("");else if(d.ed)edDone(words(ed.text).length?ed.text.trim():"");return}
+ if(d.gf){const g=d.gf;if(isUnfold(g)){unfold.delete(g);if(peopleOf(g).includes(open.split(":")[1]))open=""}else unfold.add(g);draw();const h=$("under").querySelector(`[data-gf="${g}"]`);return h.scrollIntoView({block:"nearest"})}
+ if(d.loose){loose=!loose;draw();const l=$("under").querySelector("[data-loose]");if(loose)l.nextElementSibling.scrollIntoView({block:"nearest"});return}
+ if(d.far){far=!far;draw();const l=$("under").querySelector("[data-far]");if(far)(l.nextElementSibling||l).scrollIntoView({block:"nearest"});return}
+ if(d.g){gopen=gopen===d.g?"":d.g;open="";draw();return reveal(d.g)}if(d.rs){const[p,x]=d.rs.split("|"),r=st.sw["respect"+p];r.has(x)?r.delete(x):r.add(x);return draw()}
+ if(d.pw){gopen="";st.power[d.pw]=st.power[d.pw]===false;if(st.power[d.pw]===false&&open.startsWith(d.pw+":"))open="";return draw()}
+ if(b.id==="power"){st.power[page]=st.power[page]===false;return draw()}
+ if(b.id==="more"){more=!more;if(!more&&P().more[open])open="";draw();if(more)$("under").scrollTop=$("more").offsetTop-4;return}
+ if(d.page)return goPage(d.page);
+ if(b.id==="accept"){if(b.dataset.ok){st.gate=false;draw()}return}if(d.ph){phase=+d.ph;return draw()}
+ if(d.key){binding=d.key;return draw()}if(d.ci){r.fields[0].v=d.ci;return draw()}
+ if(d.ladd){const v=$("lname").value.replace(/,/g,"").trim(),l=r.fields[d.ladd].items;if(v&&!l.some(x=>x.toLowerCase()===v.toLowerCase()))l.push(v);draw();return $("lname").focus()}
+ if(d.hp){pick=pick===d.hp?"":d.hp;draw();return reveal(open)}if(d.hx){r.frames=r.frames.filter(f=>f!==d.hx);if(HPARTS(d.hx))HPARTS(d.hx).forEach(x=>r.off.delete(x));if(pick===d.hx)pick="";return draw()}
+ if(d.ho){r.off.has(d.ho)?r.off.delete(d.ho):r.off.add(d.ho);return draw()}if(d.hadd){find=find===null?"":null;draw();$("hfind")?.focus();return reveal(open)}if(d.hn){r.frames.push(d.hn);find="";draw();return $("hfind").focus()}
+ if(d.hc){r.calls.has(d.hc)?r.calls.delete(d.hc):r.calls.add(d.hc);return draw()}if(d.hi){const l=Object.keys(IMG.groups);r.icon=l[(l.indexOf(r.icon)+1)%l.length];return draw()}
+ if(d.hd){delete st.hover[open];open=pick="";find=null;return draw()}if(d.hnew){const k="mine"+Date.now();st.hover[k]=newGroup(T("Group %d").replace("%d",Object.keys(st.hover).length+1));open=k;pick="";find="";hot="";draw();$("hfind").focus();return reveal(k)}if(d.ha)return;
+ if(d.f?.startsWith("f:")){const g=inGroups(d.f.slice(2))[0];if(g&&open!==g)openRow(g);return}
+ if(d.m){moment=d.m;evOn=false;return draw()}if(d.ev){evOn=true;return draw()}
+ if(d.f)return openRow(d.f);if(d.kp)return openRow("plates:"+d.kp);if(d.k)return openRow(d.k);
+ if(d.view){view=d.view==="-"?"":d.view;$("under").scrollTop=0;draw();if(!view)reveal(open);return}
+ if(d.dn){dots.kind=d.dn;return draw()}if(d.da)return addDot();if(d.dx){dots.list.splice(d.dx,1);return draw()}if(d.dt){const x=dots.list[d.dt];x[d.dk]=!x[d.dk];return draw()}
+ if(d.fv){r.fields[d.fv].v=d.v;pick="";draw();return reveal(open)}
+ if(d.sw){st.sw[d.sw]=!st.sw[d.sw];return draw()}
+ if(d.line){const x=R(d.line);x.sw=!x.sw;const c=x.fields[0];if(x.sw&&!x.nav&&c?.t==="chips"&&!c.on.size&&!Object.values(c.own).some(o=>o.mode))c.on=new Set(c.items.filter(i=>!c.dim?.[i]));return draw()} // (on with nothing picked: all of it)
+ if(d.grp){st.grp[d.grp]=st.grp[d.grp]===false;if(st.grp[d.grp]===false&&page+groupOf(open)===d.grp)open="";return draw()}
+ if(d.xc){const x=st.sw[d.xc];x.has(d.v)?x.delete(d.v):x.add(d.v);return draw()}if(d.held){st.held=false;return draw()}
+ if(d.fon){const f=r.fields[d.fon];if(f.v){f.was=f.v;f.v=0}else f.v=f.was||(f.max>25?30:5);if(f.l==="Fade out after"&&f.v===30)f.v=5;draw();return reveal(open)}
+ if(d.non){if(r[d.non]){r[d.non+"Was"]=r[d.non];r[d.non]=0}else r[d.non]=r[d.non+"Was"]||(d.non==="health"?95:50);if(d.non==="health"&&r.health)moment="low";deep="";draw();return reveal(open)}
+ if(d.edit){const[t,name]=target(b);return openEd(t,name)}
+ if(d.norule){const[t]=target(b);t.mode="when";delete t.rule;return draw()}
+ if(d.mode){const[t,,f]=target(b);if(f){t.mode=d.mode==="when"?t.rule?"rule":"when":"";d.mode==="never"?f.on.delete(pick):f.on.add(pick);if(!t.mode&&!t.on.size&&!t.rule)delete f.own[pick]}
+  else{t.mode=d.mode;if(d.mode==="same")t.of=t.of||Object.keys(P().rows).find(o=>o!==open&&R(o).mode!=="same")}draw();return reveal(open)}
+ if(d.w){const[t]=target(b),on=!t.on.has(d.w);on?t.on.add(d.w):t.on.delete(d.w);if(!evOn||!t.of)moment=d.w==="nocombat"?"world":d.w;if(R(open).mode!=="brief")evOn=false;return draw()} // (the picture goes to the moment you're setting)
+ if(d.c){const f=r.fields[d.fi],c=d.c;if(f.l==="Parts"&&r.fields.some(x=>x.part&&x.on))makeOwn(r);const own=f.own[c]?.mode;if(canOwn(f,c)&&own){pick=pick===c?"":c}else{f.on.has(c)?f.on.delete(c):f.on.add(c);pick=canOwn(f,c)?c:""}draw();return reveal(open)}
+ if(d.fw){const f=r.fields[d.fw];f.on=!f.on;if(f.part&&!f.on)makeOwn(r);pick="";draw();return reveal(open)}
+ if(d.fx){r.fields[d.fx].items.splice(d.n,1);return draw()}
+ if(d.fadd){const f=r.fields[d.fadd];if(f.l==="In these zones"&&!f.items.length)f.items.push("Elwynn Forest");return draw()}
+ if(d.deep){deep=deep===d.deep?"":d.deep;draw();return reveal(open)}});
+$("win").addEventListener("input",e=>{const d=e.target.dataset,r=open&&R(open),v=+e.target.value;if(d.xr){st.sw[d.xr]=v;e.target.nextElementSibling.textContent=T(P().nav?"%d sec":"%d yd").replace("%d",v);return}if(d.hs){r[d.hs]=v;e.target.nextElementSibling.textContent=d.hs==="stay"?stayText(r):T("%d px").replace("%d",v);return}if(e.target.id==="hfind"){find=e.target.value;$("hfound").innerHTML=found(hframes().filter(f=>!r.frames.includes(f)&&T(HF[f]).toLowerCase().includes(find.toLowerCase())));return}if(e.target.id==="hname"){r.name=e.target.value;$("under").querySelector(".ln.open .nm").textContent=r.name;return}if(d.fs){const f=r.fields[d.fs];f.v=v;e.target.nextElementSibling.textContent=unitText(f)}else if(d.n){r[d.n]=v;e.target.nextElementSibling.textContent=pct(v,d.n.endsWith("Fight"));if(d.n==="health")moment="low"}else return;
+ $("under").querySelector(".ln.open .sum,.cl.on .sum").textContent=says(open);drawStage()});
+$("win").addEventListener("change",e=>{if(e.target.dataset.of){R(open).of=e.target.value;draw()}else if(e.target.dataset.fm){const f=R(open).fields[e.target.dataset.fm];f.v=e.target.value;if(f.inside)moment=f.v==="With a friendly target"?"infriend":"instance";draw()}else if(e.target.dataset.kadd){const k="plates:"+e.target.value;if(R(k)){makeOwn(R(k));openRow(k)}}else if(e.target.dataset.rm){st.plates[e.target.dataset.rm].fields.find(f=>f.row).v=e.target.value;draw()}else if(e.target.dataset.xm){st.sw[e.target.dataset.xm]=e.target.value;draw()}else if(e.target.dataset.n||e.target.dataset.fs)draw()});
+addEventListener("keydown",e=>{if(binding){e.preventDefault();if(["Control","Shift","Alt"].includes(e.key))return;const k=e.key==="Escape"?"":(e.ctrlKey?"CTRL-":"")+(e.shiftKey?"SHIFT-":"")+(e.altKey?"ALT-":"")+e.key.toUpperCase();st.keys[binding]=k;if(binding.startsWith("g:")&&st.hover[binding.slice(2)])st.hover[binding.slice(2)].key=k;binding="";return draw()}if(e.key==="Enter"&&e.target.id==="lname"){$("under").querySelector("[data-ladd]").click();return}if(e.key==="Enter"&&e.target.id==="dname")addDot();else if(ed&&e.key==="Escape"){closeEd()}else if(ed&&e.key==="Enter"&&!$("eddone").disabled)edDone(words(ed.text).length?ed.text.trim():"")});
+let tip;const hideTip=()=>{tip?.remove();tip=null};
+$("win").addEventListener("mouseover",e=>{const l=e.target.closest(".ln[data-k],.cl[data-k]"),k=l?l.dataset.k:"";
+ if(e.target.id==="accept")holdAccept(e.target);
+ if(page==="hover"){const f=e.target.closest(".f")?.dataset.f?.slice(2)||"";if(k!==hot||f!==hovF){hot=k;hovF=f;paintHover()}}
+ else if(k!==hot){hot=k;$("stage").querySelectorAll(".f").forEach(f=>f.classList.toggle("lit",page==="heads"?isLit(f.dataset.f.split(":")[1]):[hot,open].includes(f.dataset.f)))}
+ hideTip();const t=e.target.closest("[data-tip]");if(t&&t.dataset.tip){tip=document.createElement("div");tip.className="tipbox";tip.textContent=T(t.dataset.tip);document.body.append(tip);const b=t.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(innerWidth-260,b.left))+"px";tip.style.top=b.bottom+5+"px"}});
+$("lang").innerHTML=`<option value="">English</option>`+[["deDE","Deutsch"],["frFR","Français"],["esES","Español"],["itIT","Italiano"],["ptBR","Português"],["ruRU","Русский"],["koKR","한국어"],["zhCN","简体中文"],["zhTW","繁體中文"]].map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+$("lang").onchange=e=>{lang=e.target.value;closeEd();draw()};
+$("who2").onchange=$("game").onchange=()=>{reset();draw()};$("again").onclick=()=>{page="units";reset();draw()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};addEventListener("resize",fit);
+reset();fit();draw();
+// (a view by the address: page, line or "more", language, player, the picked chip or "edit")
+{const [p,k,l,who,c,g]=location.hash.slice(1).split(",").map(decodeURIComponent);if(PAGES[p]&&p!=="plates"&&p!=="names"){page=p;lang=l||"";$("lang").value=lang;if(who)$("who2").value=who;if(g)$("game").value=g;reset();draw();if(k?.includes("|")){gopen=k;draw();reveal(k)}else if(k==="more"){more=true;draw();$("under").scrollTop=999}else if(k&&open!==k)openRow(k);if(c==="edit")$("under").querySelector("[data-edit]").click();else if(c==="names"){view="dots";draw();$("under").scrollTop=0}else if(c){pick=c;draw();reveal(k)}}}
+</script>
+</body>
+</html>
