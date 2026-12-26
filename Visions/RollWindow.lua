@@ -2622,6 +2622,24 @@ do
 	local GOLD, GREEN = { 1, 0.83, 0.42, 1 }, { 0.18, 0.49, 0.24, 1 }
 	local CLEAR = { 0, 0, 0, 0 }
 
+	-- Style's rounded box, or with Style left out (Modules.lua) a plain back: the fill, a clear
+	-- one's edge color faintly, so the outline still shows. One texture, made once.
+	local function Box(frame, fill, edge, corner)
+		if ns.RoundBox then return ns.RoundBox(frame, fill, edge, corner) end
+		local back = frame.plainBack
+		if not back then
+			back = frame:CreateTexture(nil, "BACKGROUND")
+			back:SetAllPoints()
+			frame.plainBack = back
+		end
+		if fill[4] == 0 then
+			back:SetColorTexture(edge[1], edge[2], edge[3], 0.15)
+		else
+			back:SetColorTexture(fill[1], fill[2], fill[3], fill[4])
+		end
+		back:Show()
+	end
+
 	local function Paint()
 		if not bar then return end
 		local place = ns.Setting("rollPlace")
@@ -2630,10 +2648,11 @@ do
 			-- (shown or hidden, never a clear color: run q9a73, a piece painted while the pill was
 			-- hidden kept its old alpha, so the pick had gold lines and no fill, the rest a black box)
 			if on then
-				ns.RoundBox(button, GOLD, GOLD, 6)
+				Box(button, GOLD, GOLD, 6)
 				button.words:SetTextColor(0.1, 0.08, 0.03)
 			else
 				ns.HideThemeSlice(button)
+				if button.plainBack then button.plainBack:Hide() end
 				button.words:SetTextColor(0.78, 0.76, 0.68)
 			end
 		end
@@ -2662,13 +2681,13 @@ do
 			outline = CreateFrame("Frame", nil, window)
 			outline:SetPoint("TOPLEFT", window, "TOPLEFT", -8, 8)
 			outline:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 8, -8)
-			ns.RoundBox(outline, CLEAR, { 0.31, 0.71, 1, 1 }, 8)
+			Box(outline, CLEAR, { 0.31, 0.71, 1, 1 }, 8)
 			bar = CreateFrame("Frame", "CinematicRollsMove", outline)
 			bar:SetFrameLevel(outline:GetFrameLevel() + 30)
 			bar:EnableMouse(true)
 			bar:SetHeight(28)
 			bar:SetPoint("BOTTOMLEFT", outline, "TOPLEFT", 0, 3)
-			ns.RoundBox(bar, { 0.08, 0.07, 0.05, 0.96 }, { 0.31, 0.71, 1, 1 }, 8)
+			Box(bar, { 0.08, 0.07, 0.05, 0.96 }, { 0.31, 0.71, 1, 1 }, 8)
 			bar.sides = {}
 			local x = 3
 			for i, side in ipairs(SIDES) do
@@ -2690,7 +2709,7 @@ do
 			done = CreateFrame("Button", nil, bar)
 			done:SetSize(56, 22)
 			done:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
-			ns.RoundBox(done, GREEN, GREEN, 6)
+			Box(done, GREEN, GREEN, 6)
 			done.words = done:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 			done.words:SetPoint("CENTER", 0, 1)
 			done.words:SetText(L["Done"])

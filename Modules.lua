@@ -204,8 +204,8 @@ ns.MODULE_KEYS = PARTS
 local function No() return false end
 local function Nothing() end
 ns.MODULE_STAND_INS = {
-	visions = { IsQuestMob = No, SoftPlateHidden = No, CardOn = No, SetQuestMark = Nothing, NoteTalkSpot = Nothing,
-		ShowTimeOfDayTitle = Nothing },
+	visions = { IsQuestMob = No, SoftPlateHidden = No, CardOn = No, SetQuestMark = Nothing, SizeQuestMark = Nothing,
+		NoteTalkSpot = Nothing, ShowTimeOfDayTitle = Nothing },
 	-- (Every camera off and why; no scene, script or camera running; the
 	-- calls that move or stop one doing nothing.)
 	cameras = {

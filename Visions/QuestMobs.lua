@@ -1103,6 +1103,7 @@ function ns.SizeQuestMark(texture, holder, onFrame)
 	if what.size == size then return end
 	what.size = size
 	holder:SetSize(size, size)
+	holder.markSize = size -- (for its spot by a plate, PlateParts: read back there, GetWidth can be secret)
 	if marks[texture] then PaintMark(texture) end
 end
 

@@ -845,7 +845,8 @@ end
 -- A real craft starts it (not one already running: yours, a quest giver's, ours still putting back).
 local frontHeld = false -- (the craft is over and the camera stays in front, until you move or jump)
 local function StartFront()
-	if not ns.Setting("craftVisionCamera") or not ns.PlayCameraScript or ns.SceneScriptPlaying() then return end
+	-- (No SceneScriptPlaying: Cameras left out. PlayCameraScript has a stand-in then, Modules.lua, so it can't tell.)
+	if not ns.Setting("craftVisionCamera") or not ns.SceneScriptPlaying or ns.SceneScriptPlaying() then return end
 	if frontHeld then -- (the next craft: the sway goes on from where the camera sits, no swing in again)
 		frontHeld = false
 		if frontAt and FrontPlaying() and GetTime() - frontAt < FRONT_SWING then return end -- (still swinging round: it sways after, as it was going to)

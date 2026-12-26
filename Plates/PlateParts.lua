@@ -2515,6 +2515,13 @@ do
 -- retail: none left a wide gap, 16 overlapped).
 local SIDE_ICON_TRIM = 9
 
+-- Half the mark's width, as we set it (ns.SizeQuestMark; 20 till then, QuestIcon). Never
+-- icon:GetWidth(): on a plate the game can keep that secret, and math on it stopped the
+-- addon (a player on v2.1.74, B189).
+local function HalfMark(icon)
+	return (icon.markSize or 20) / 2
+end
+
 local function PastSideIconsBySize(icon, unitFrame, x)
 	local barWidth = Measure(icon.bar, "GetWidth")
 	if not barWidth then
@@ -2530,7 +2537,7 @@ local function PastSideIconsBySize(icon, unitFrame, x)
 				and type(relative) == "string" and relative:find("LEFT")
 			if width and (left or (not known and i <= 2)) then
 				offset = (left and type(offset) == "number") and offset or 0
-				x = math.min(x, -(barWidth / 2 - offset + width + 2 + icon:GetWidth() / 2 - SIDE_ICON_TRIM))
+				x = math.min(x, -(barWidth / 2 - offset + width + 2 + HalfMark(icon) - SIDE_ICON_TRIM))
 			end
 		end
 	end
@@ -2545,7 +2552,7 @@ local function PastSideIcons(icon, unitFrame, x)
 		return PastSideIconsBySize(icon, unitFrame, x)
 	end
 	barX = barX * barScale
-	local reach = barX + (x - icon:GetWidth() / 2) * scale -- (the mark's left, on screen)
+	local reach = barX + (x - HalfMark(icon)) * scale -- (the mark's left, on screen)
 	for _, field in ipairs(SIDE_ICONS) do
 		local frame = unitFrame[field]
 		if Usable(frame) and Ask(frame.IsVisible, frame) and (Measure(frame, "GetAlpha") or 0) > 0 then
@@ -2555,7 +2562,7 @@ local function PastSideIcons(icon, unitFrame, x)
 				left, right = left * own, right * own
 				-- (In the mark's way: from its left to the bar's middle.)
 				if right > reach and left < barX then
-					x = math.min(x, (left - barX) / scale - 2 - icon:GetWidth() / 2)
+					x = math.min(x, (left - barX) / scale - 2 - HalfMark(icon))
 				end
 			end
 		end
@@ -2564,7 +2571,7 @@ local function PastSideIcons(icon, unitFrame, x)
 end
 
 local function QuestIconSpot(icon, plate, body, kept, shown, mark)
-	local half = icon:GetWidth() / 2
+	local half = HalfMark(icon)
 	local width = Measure(icon.bar, "GetWidth")
 	if not width then
 		icon.spotMiss = "bar width unreadable"
@@ -3436,7 +3443,8 @@ local function PlaceArrow(arrow, t)
 		if showing < 1 then
 			local ok, high = pcall(arrow.GetHeight, arrow)
 			high = ok and type(high) == "number" and Known(high) and high or 9
-			local bare = -high / 2 - arrow.over:GetHeight() / 2 + arrow.bareRaise
+			-- (The mark's height as StyleArrow set it: read back, the game can keep it secret, as B189's.)
+			local bare = -high / 2 - (arrow.overHigh or 0) / 2 + arrow.bareRaise
 			overY = bare + (overY - bare) * showing
 		end
 	end
@@ -3494,7 +3502,8 @@ local function StyleArrow(arrow, unit, kind)
 	arrow.over:SetShown(over ~= nil)
 	if over then
 		arrow.over:SetTexture(ARROW_ART .. over)
-		arrow.over:SetSize((style == "diamond" and 16 or 20) * size, (style == "diamond" and 16 or 20) * size)
+		arrow.overHigh = (style == "diamond" and 16 or 20) * size
+		arrow.over:SetSize(arrow.overHigh, arrow.overHigh)
 	end
 	arrow.glow:SetShown(style == "glow")
 	arrow.glow:ClearAllPoints()
