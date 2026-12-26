@@ -421,6 +421,7 @@ end
 -- State kept for the session --------------------------------------------------------------
 local S = { view = "home", addon = nil, tab = "Frames", where = "loaded", status = "all", q = "", lab = false,
 	chosen = false, open = {}, -- (open: the suites unfolded on the home list)
+	scrolls = {}, -- (how far down each view was when it was left: a back button returns there)
 	scanned = {}, scanSeen = {}, scanPrimed = false, scanFlash = {} } -- (a scan of an addon's frames: asked, seen, arrived)
 AP.state = S
 
@@ -1602,7 +1603,7 @@ local function BuildDetail(v)
 	-- (a module's back goes to its suite, named on the button; everything else goes to the list)
 	v.back = Button(v, BACK, 130, 22, false, function()
 		local parent = v.backTo
-		if parent then AP.Open(parent) else AP.Home() end
+		if parent then AP.Open(parent, nil, true) else AP.Home() end
 	end)
 	v.back:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -4)
 	-- Scan its frames (an addon we have no support for): top right on the title line, as Find frames is on
@@ -2281,15 +2282,35 @@ function ns.BuildAddonsPanel(parent, width)
 		lab:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 		lab:Hide()
 	end
-	local shownView
-	function panel.Refresh()
-		if shownView ~= S.view then
-			-- a new view opens at its top, not at the offset the last one was scrolled to
-			shownView = S.view
-			local scroll = panel:GetParent()
-			while scroll and scroll.GetObjectType and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
-			if scroll and scroll.SetVerticalScroll then scroll:SetVerticalScroll(0) end
+	local shown -- the view up: "home", "find", "lab", or "detail:" and the addon
+	local moves = 0 -- (counts the changes of view: a late step of an older one does nothing)
+	-- A new view opens at its top, not at the offset the last one was scrolled to; a back button's (S.back)
+	-- where it was left.
+	local function PlaceScroll()
+		local view = S.view == "detail" and "detail:" .. tostring(S.addon) or S.view
+		if view == shown then return end
+		local scroll = panel:GetParent()
+		while scroll and scroll.GetObjectType and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
+		if scroll and scroll.SetVerticalScroll then
+			local at = scroll:GetVerticalScroll()
+			if shown and not (issecretvalue and issecretvalue(at)) then S.scrolls[shown] = at end
+			local to = S.back and S.scrolls[view] or 0
+			moves = moves + 1
+			local move = moves
+			scroll:SetVerticalScroll(to)
+			if to > 0 then
+				-- (again next frame: until then the scroll range is still the page's that was left)
+				C_Timer.After(0, function()
+					local range = scroll:GetVerticalScrollRange()
+					if move ~= moves or (issecretvalue and issecretvalue(range)) then return end
+					scroll:SetVerticalScroll(math.max(0, math.min(to, range or 0)))
+				end)
+			end
 		end
+		shown = view
+	end
+	function panel.Refresh()
+		PlaceScroll()
 		home:SetShown(S.view == "home")
 		detail:SetShown(S.view == "detail")
 		find:SetShown(S.view == "find")
@@ -2319,15 +2340,22 @@ local function Redraw()
 	end
 end
 
-function AP.Open(addon, tab)
+-- back: by a back button, so the page returns to where it was scrolled.
+local function GoBack()
+	S.back = true
+	Redraw()
+	S.back = nil
+end
+
+function AP.Open(addon, tab, back)
 	if S.addon ~= addon then S.scanSeen, S.scanPrimed = {}, false end
 	S.view, S.addon, S.tab = "detail", addon, tab or "Frames"
-	Redraw()
+	if back then GoBack() else Redraw() end
 end
 
 function AP.Home()
 	S.view = "home"
-	Redraw()
+	GoBack()
 end
 
 -- Find frames: a view of this page (the old Find frames part is gone: its name, a search or /cine find, comes here).
@@ -2391,6 +2419,7 @@ end
 
 function AP.SetFilter(where, status, q)
 	S.where, S.status, S.q, S.chosen = where or "loaded", status or "all", q or "", true
+	S.scrolls.home = nil -- (another list: from its top)
 	-- (the search box shows what the filter holds)
 	if home and home.search and (home.search:GetText() or "") ~= S.q then home.search:SetText(S.q) end
 end
