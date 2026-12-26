@@ -49,6 +49,28 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(P.controls[key] == nil, "not on the page: " .. key)
 	end
 
+	-- Quest objects: no row, no crate, unless you have it on; turned off there, the row stays till a reload.
+	Check(db.questObjectGlow == false, "Quest objects off to start with", db.questObjectGlow)
+	P.hadObjects = nil -- (the lab's own clicks turned each switch on)
+	P.Layout()
+	Check(not P.rows.objects:IsShown(), "no Quest objects row to start with")
+	Check(not P.rows.objects.searchAlways and not P.rows.objects.sub.host.searchAlways, "nor found by a search")
+	P.Layout()
+	Check(not P.story.crate:IsShown() and not P.story.light:IsShown(), "no crate in the picture")
+	local plain = true
+	for t = 0, 13.1, 0.05 do
+		P.story.Draw(t, nil, true, t)
+		plain = plain and not P.story.crate:IsShown() and not P.story.light:IsShown() and not (t > 6.5 and P.story.burst:IsShown())
+	end
+	Check(plain, "nor in its story, nor its burst")
+	db.questObjectGlow = true
+	P.Layout()
+	Check(P.rows.objects:IsShown() and P.story.crate:IsShown(), "on already: its row and its crate")
+	db.questObjectGlow = false
+	P.Layout()
+	Check(P.rows.objects:IsShown() and not P.story.crate:IsShown(), "turned off: the row still there to turn it on again")
+	db.questObjectGlow = true
+
 	-- Looks: tiles.
 	local function Shown()
 		local n = 0

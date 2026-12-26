@@ -1700,10 +1700,12 @@ DEFAULTS.questieMoveIcons = true
 -- the plate (Addons > General; PlateParts' ns.EQoLMark).
 DEFAULTS.eqolMoveIcons = true
 -- The nearest tracked quest's item to use on a big button at the extra ability button's spot (see QuestItemButton)
--- (Quest Vision's rows, these and the mark's, are all on under its page's switch, off: the user, 2026-12-25.)
+-- (Quest Vision's rows, these and the mark's, all but the objects', are on under its page's switch, off: the user, 2026-12-25.)
 DEFAULTS.questItemButton = true
 DEFAULTS.questItemFade = true -- it stays away while another addon has a button for the item (ns.QuestieItemButton)
-DEFAULTS.questObjectGlow = true -- the quest object soft targeting picks glows (see QuestGlow; changes interact settings)
+-- The quest object soft targeting picks glows (see QuestGlow; changes interact settings). Off, and its row on the page only
+-- for who had it on (the user, 2026-12-25: it "doesn't work well": the game tells of one object, about 10 yards in front).
+DEFAULTS.questObjectGlow = false
 DEFAULTS.questObjectLook = "light" -- how: "light", "ring" or "flare" (Visions/QuestMarks.lua)
 -- Quest Sense (Visions/QuestSense.lua): its key lights your quest mobs and the quest object for a while, the world dimmed.
 -- Hidden for now (the user, 2026-12-25: "i dont like it"): no row, no key, nothing held to it. To bring it back: this line

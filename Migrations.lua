@@ -10201,6 +10201,26 @@ STEPS[#STEPS + 1] = function()
 	db.questPageV1 = true
 end
 
+-- Quest objects' glow is only for who had it on before Quest Vision's one page (questPageV1 gave them its Flare look):
+-- one the page itself turned on (its new Light look, or Ring) goes off again, as in a new install. That page was never
+-- released with it on: for our own copies. Live settings, saved profiles, reset points. Cost: once ever, two reads each.
+function ns.QuestObjectsOff(store)
+	if type(store) == "table" and store.questObjectGlow == true and store.questObjectLook ~= "flare" then
+		store.questObjectGlow = false
+	end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.questObjectsOffV1 then return end
+	ns.QuestObjectsOff(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do
+			if type(copy) == "table" then ns.QuestObjectsOff(type(copy.settings) == "table" and copy.settings or copy) end
+		end
+	end
+	db.questObjectsOffV1 = true
+end
+
 -- Roll Vision is one page since 2026-12-25 (Visions/RollPage.lua): its Party and Raid tabs, which a right-click could
 -- turn off, are a picker now. A group turned off has its four qualities Off, so the same rolls show. Live settings,
 -- saved profiles, reset points, backups, older shared codes. Cost: once ever, two reads a profile.

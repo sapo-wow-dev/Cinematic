@@ -96,7 +96,7 @@ for _, page in ipairs(YES) do
 									and V("questObjectLook") == "flare")
 								if mark ~= false then Check(name .. ": its icons", V("questMarkLook") == (own == "none" and "diamond" or "own")) end
 							else
-								Check(name .. ": turned on, all of it is", V("questMobsMark") and V("questObjectGlow") and V("questItemButton")
+								Check(name .. ": turned on, all of it is", V("questMobsMark") and not V("questObjectGlow") and V("questItemButton")
 									and V("questTalk") and V("questSense") and V("targetQuestIcon"))
 								Check(name .. ": its look", V("questMarkLook") == (own == "none" and "medal" or "own"), V("questMarkLook"))
 							end
@@ -139,16 +139,29 @@ do
 		Check(key .. ": no Style page's any more", ns.StyleOn(key, { styleGeneral = false, visionsAll = true, [key] = true }) == true)
 	end
 end
+-- Quest objects' glow: kept where it was on before the page (its Flare), off again where the page itself turned it on.
+do
+	local s = { questVision = true, questObjectGlow = true }
+	ns.QuestPageForImport(s)
+	ns.QuestObjectsOff(s)
+	Check("objects on before: kept, as it looked", s.questObjectGlow == true and s.questObjectLook == "flare")
+	for _, look in ipairs({ false, "light", "ring" }) do
+		s = { questObjectGlow = true, questObjectLook = look or nil }
+		ns.QuestObjectsOff(s)
+		Check("objects on by the new page: off", s.questObjectGlow == false)
+	end
+	Check("new: no objects' glow", D.questObjectGlow == false and D.hideObjectIcons == false)
+end
 -- A new player: off, and all of it on inside.
 Check("new: the page off", D.questVision == false)
-for _, key in ipairs({ "questMobsMark", "targetQuestIcon", "questMarkFills", "questMarkBurst", "questObjectGlow", "questSense",
+for _, key in ipairs({ "questMobsMark", "targetQuestIcon", "questMarkFills", "questMarkBurst", "questSense",
 	"questItemButton", "questTalk" }) do Check("new: on inside: " .. key, D[key] == true) end
 Check("new: the medal", D.questMarkLook == "medal" and D.questObjectLook == "light" and D.questSenseOnly == false)
 -- ...and as a real new install starts: Cinematic's own starting profile, not only the defaults.
 CinematicDB = nil
 local fresh = dofile("Tools/offline/load.lua")(client, "Cinematic.toc")
 Check("a new install: the page off", fresh.newInstall and fresh.db.questVision == false)
-for _, key in ipairs({ "questMobsMark", "targetQuestIcon", "questMarkFills", "questMarkBurst", "questObjectGlow", "questSense",
+for _, key in ipairs({ "questMobsMark", "targetQuestIcon", "questMarkFills", "questMarkBurst", "questSense",
 	"questItemButton", "questTalk", "questItemStyle", "questTalkStyled" }) do
 	Check("a new install: on inside: " .. key, fresh.db[key] == true, fresh.db[key])
 end

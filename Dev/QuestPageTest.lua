@@ -21,7 +21,7 @@ local _, ns = ...
 local Steps = ns.TestSteps
 -- (Quest Sense is hidden for now, ns.questSenseParked: its row and steps left out.)
 local ROWS = { "marks", "objects", "sense", "item", "dialogue" }
-local FIVE = { "questMobsMark", "questObjectGlow", "questSense", "questItemButton", "questTalk" }
+local FIVE = { "questMobsMark", "questSense", "questItemButton", "questTalk" }
 
 local function Ours(key)
 	if key == "targetQuestIcon" then return true end
@@ -150,6 +150,7 @@ local function ObjectsStep(r)
 	if ns.questSenseParked then return r:Skip("Quest Sense is hidden for now") end
 	if not Steps.Need(r, "outOfFight") then return end
 	AsNew(r, true)
+	r:Set("questObjectGlow", true) -- (off for a new player, its row not there)
 	if not kindsWas then kindsWas = { ns.chardb.questObjectKinds } end
 	ns.chardb.questObjectKinds = nil
 	-- (The page's own picture: its light over the crate, not on the ground.)
@@ -397,7 +398,7 @@ ns.TestKit.Define({
 			for _, key in ipairs(FIVE) do if ns.db[key] ~= true then off[#off + 1] = key end end
 			r:Verdict(#off == 0, "turned on, all five rows are on: " .. (#off == 0 and "yes" or table.concat(off, ", ")))
 			r:Shot("the page on", { behind = SettingsPanel })
-			for _, id in ipairs(ROWS) do if P.rows[id] then
+			for _, id in ipairs(ROWS) do if P.rows[id] and P.rows[id]:IsShown() then
 				P.Open(P.rows[id], true)
 				r:Sleep(0.4)
 				local wrong = Wrong(r, P)

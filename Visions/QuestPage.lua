@@ -1,5 +1,5 @@
 -- Quest Vision's page (Tools/quest-vision-menu-plan.md, the mock Tools/quest-vision-menu-mock.src.html): a picture of a
--- short story (a mob you still need, a crate, a farmer to talk to), a card of five rows, + More. The rows are
+-- short story (a mob you still need, a crate, a farmer to talk to), a card of rows, + More. The rows are
 -- UI/CardKit.lua's. The marks, the burst, the lights, the item button and the talk are drawn by the game's own code
 -- (QuestMarks.lua, QuestItemButton.lua, QuestTalk.lua), so what's shown is what you get.
 -- Cost: nothing outside the open page. Still, the picture and the tiles are drawn once a change; a loop runs only
@@ -217,11 +217,12 @@ local function MakeStory(picture)
 		S.Figures(still or t < 5.4, true)
 		S.shades.foe:SetShown(still or t < 5.4)
 		-- (Not behind the words of the Dialogue row's own view.)
-		local crate = not taken and not (still and row == "dialogue" and db.questTalk)
+		local objects = db.questObjectGlow or sensing
+		local crate = objects and not taken and not (still and row == "dialogue" and db.questTalk)
 		S.crate:SetShown(crate)
 		S.shades.crate:SetShown(crate)
 
-		local lit = (db.questObjectGlow or sensing) and See("objects") and not taken
+		local lit = objects and See("objects") and not taken
 		local come = Come(1)
 		if db.questObjectLook == "flare" and not still and t > 4 then come = come * (1 - Clamp(t - 4)) end
 		S.light:SetShown(lit and come > 0)
@@ -246,7 +247,7 @@ local function MakeStory(picture)
 		local first = bursts and t < 6
 		S.burst:ClearAllPoints()
 		if first then S.burst:SetPoint("CENTER", S.foeMark) else S.burst:SetPoint("CENTER", S.light) end
-		S.burst.At(bursts and (first and t - 4.6 or t - 7.6) or nil)
+		S.burst.At(bursts and (first and t - 4.6 or objects and t - 7.6) or nil)
 
 		local item = still and (row == "item" and 1 or 0) or math.min(Clamp((t - 5.4) * 4), Clamp((7.4 - t) * 4))
 		S.item:SetAlpha(item)
@@ -272,7 +273,7 @@ function ns.CreateQuestVisionPanel(kit)
 	local spec = { key = "questVision", changed = Changed }
 	local P = ns.CardPage(kit, canvas, content, spec)
 	local rows, tiles, S = {}, {}, nil
-	local card -- (the five rows)
+	local card -- (the rows)
 	local function OpenRow()
 		return card and card.open and card.open.id or nil
 	end
@@ -290,7 +291,7 @@ function ns.CreateQuestVisionPanel(kit)
 	hit:SetScript("OnClick", function(self)
 		if not P.On() then return end
 		local x = GetCursorPosition() / self:GetEffectiveScale() - (self:GetLeft() or 0)
-		P.Open(rows[x < 200 and "dialogue" or x < 340 and "objects" or "marks"], true)
+		P.Open(rows[x < 200 and "dialogue" or x < 340 and DB().questObjectGlow and "objects" or "marks"], true)
 	end)
 	-- (Still, but for what only shows moving: the open row's light, and Quest Sense's ring.)
 	local alive, since = CreateFrame("Frame", nil, picture), 0
@@ -522,7 +523,11 @@ function ns.CreateQuestVisionPanel(kit)
 		{ "targetQuestIcon", L["Target frame"], L["Marks your target's frame too."] } }) })
 
 	-- Quest objects -------------------------------------------------------------------------------
-	local objects = Row("objects", L["Quest objects"], { value = function() return NameOf(OBJECTS, DB().questObjectLook) end,
+	-- (Only for who has it on, Core.lua; turned off here, the row stays till the next reload.)
+	local objects = Row("objects", L["Quest objects"], { when = function()
+		P.hadObjects = P.hadObjects or DB().questObjectGlow == true
+		return P.hadObjects
+	end, value = function() return NameOf(OBJECTS, DB().questObjectLook) end,
 		switch = { key = "questObjectGlow", tip = L["Lights the quest object in front of you."] } })
 	Tiles(objects, "questObjectLook", OBJECTS, function(tile, look)
 		local light = ns.NewQuestLight(tile)
@@ -532,11 +537,7 @@ function ns.CreateQuestVisionPanel(kit)
 		tile.light = light
 		return function() light.Draw(1.4) end
 	end)
-	-- (Only where the game has object icons.)
-	if GetCVar("SoftTargetIconGameObject") ~= nil then
-		objects:Line(L["Hide the game's own icon"], { switch = { key = "hideObjectIcons",
-			tip = L["Hides the game's icon on the object your interact key would use."] } })
-	end
+	rows.objects.searchAlways, objects.host.searchAlways = nil, nil -- (not there: not found by search)
 
 	-- Quest Sense ---------------------------------------------------------------------------------
 	if not ns.questSenseParked then -- (hidden for now, Core.lua)
@@ -690,6 +691,11 @@ function ns.CreateQuestVisionPanel(kit)
 		more:Line(L["Questie's icons"], { picks = { key = "questieIcons",
 			tip = L["Which quest icon shows when both Cinematic and Questie mark the same unit."],
 			choices = { { "ours", L["Cinematic's"] }, { "questie", L["Questie's"] }, { "both", L["Both"] } } } })
+	end
+	-- (Only where the game has object icons.)
+	if GetCVar("SoftTargetIconGameObject") ~= nil then
+		more:Line(L["Hide the game's icon on objects"], { switch = { key = "hideObjectIcons",
+			tip = L["Hides the game's icon on the object your interact key would use."] } })
 	end
 	if C_TalkingHead then
 		more:Line(L["Hide repeated talking heads"], { switch = { key = "talkingHeadRepeats",
