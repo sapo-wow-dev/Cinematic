@@ -146,7 +146,10 @@ function ns.DrawQuestMark(texture, look, size, kind, share, gray)
 	local height = size * (medal and icon.coin or 1)
 	SetIcon(art.icon, pick, height)
 	art.icon2:SetShown(icon.twice and not gray or false)
-	if icon.twice then SetIcon(art.icon2, pick, height) end
+	if icon.twice then
+		SetIcon(art.icon2, pick, height)
+		art.icon2:SetAlpha(medal and 0.6 or 1) -- (on the coin the whole of it washed the bag out)
+	end
 	art.icon:SetDesaturated(gray)
 	art.icon:SetAlpha(gray and 0.75 or 1)
 	art.glow:SetShown(look ~= "icon" and not gray)

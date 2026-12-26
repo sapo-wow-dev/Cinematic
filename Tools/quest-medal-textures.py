@@ -6,7 +6,9 @@ import pathlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 OUT = pathlib.Path(__file__).resolve().parent.parent / "Textures"
-N, BIG = 128, 512
+# (64: shown at about 28, and the game shrinks a .tga without smoothing it. At 128, with a hairline by the groove, the
+# line broke into dots and the edge into steps. So: no line under 0.05 wide, every edge soft, and no bigger file.)
+N, BIG = 64, 1024
 
 
 def save(name, rgb, alpha):
@@ -17,20 +19,22 @@ def save(name, rgb, alpha):
     Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8), "RGBA").save(OUT / (name + ".tga"))
 
 
+def edge(at, wide):  # (0 inside at, 1 outside it, over wide)
+    return np.clip((r - at) / wide + 0.5, 0, 1)
+
+
 y, x = np.mgrid[0:BIG, 0:BIG].astype(float)
 x, y = (x - (BIG - 1) / 2) / (BIG / 2), (y - (BIG - 1) / 2) / (BIG / 2)
 r, light = np.hypot(x, y), np.clip(0.5 - (x + y) * 0.45, 0, 1)
-dark, lit = np.array([74, 46, 20]), np.array([246, 206, 128])
-rim = dark + (lit - dark) * (light ** 1.6)[..., None]
+dark, lit = np.array([112, 72, 30]), np.array([246, 206, 128])
+rim = dark + (lit - dark) * (light ** 1.3)[..., None]
 coin = np.ones((BIG, BIG, 3)) * [15, 11, 8]
-coin[r > 0.69] = rim[r > 0.69] * 0.8
-coin[r > 0.72] = [14, 10, 7]
-coin[r > 0.88] = rim[r > 0.88]
-coin[r > 0.95] = [16, 11, 7]
-save("QuestMedal", coin, (r < 0.985).astype(float))
+coin += (rim - coin) * edge(0.84, 0.05)[..., None]
+coin += (np.array([16, 11, 7]) - coin) * edge(0.93, 0.035)[..., None]
+save("QuestMedal", coin, 1 - edge(0.965, 0.055))
 gold = np.ones((BIG, BIG, 3)) * [255, 207, 63]
-gold[(r > 0.775) & (r < 0.825)] = [255, 242, 184]
-save("QuestMedalRing", gold, ((r > 0.725) & (r < 0.875)).astype(float))
+gold += (np.array([255, 232, 140]) - gold) * np.clip(1 - np.abs(r - 0.765) / 0.075, 0, 1)[..., None]
+save("QuestMedalRing", gold, edge(0.685, 0.05) * (1 - edge(0.85, 0.05)))
 
 
 def speech(n=512):
