@@ -596,9 +596,20 @@ local formHooked = false
 local function FormLook(look)
 	return look and look.prdFormMana ~= false and look or nil
 end
+local fightEnd -- (listens only while a place is held back)
 local function PlaceForm(bar, look)
 	-- (Placed by the game itself mid-fight, so not protected; should that change, left be till after.)
-	if InCombatLockdown() and bar.IsProtected and ns.Flag(bar:IsProtected()) then return end
+	if InCombatLockdown() and bar.IsProtected and ns.Flag(bar:IsProtected()) then
+		if not fightEnd then
+			fightEnd = CreateFrame("Frame")
+			fightEnd:SetScript("OnEvent", function(self)
+				self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+				ns.RefreshPersonalStyle()
+			end)
+		end
+		fightEnd:RegisterEvent("PLAYER_REGEN_ENABLED")
+		return
+	end
 	local ok, _, above = pcall(bar.GetPoint, bar, 1)
 	SizeWidth(bar, look, "prdFormWidth", {}, ok and above or nil, ns.PersonalBarGap(look or false))
 end

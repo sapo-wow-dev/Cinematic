@@ -652,7 +652,6 @@ local function PlaceDial(map, scale)
 	end
 end
 local function PlaceMap(map, scale)
-	if InCombatLockdown() and map.IsProtected and map:IsProtected() then return end
 	local box = map:GetParent()
 	local cluster = _G.MinimapCluster
 	if scale > 1 and not Edit.Under() and type(cluster) == "table" and box == cluster.MinimapContainer then
@@ -672,6 +671,22 @@ local function PlaceMap(map, scale)
 	end
 end
 local scaled = false
+-- What a fight held back (the header's move, the map's size and place): the whole look again at its end. Listened
+-- for only while something is. (MinimapPartsState's waiting: the tests'.)
+local fightEnd
+local function AfterFight()
+	if not fightEnd then
+		fightEnd = CreateFrame("Frame")
+		fightEnd:SetScript("OnEvent", function(self)
+			self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+			self.waiting = false
+			ns.RefreshMinimapStyle()
+		end)
+	end
+	if fightEnd.waiting then return end
+	fightEnd.waiting = true
+	fightEnd:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
 -- look: the page's (false: the page off or another addon's minimap).
 local function DressParts(map, look, squared, hideZone)
 	local cluster = type(_G.MinimapCluster) == "table" and _G.MinimapCluster or nil
@@ -694,9 +709,13 @@ local function DressParts(map, look, squared, hideZone)
 	if not InCombatLockdown() then
 		pcall(MoveInside, zone, inside, map, "TOP", 0, -4)
 		pcall(MoveInside, _G.TimeManagerClockButton, inside, map, "BOTTOMRIGHT", -4, 4)
+	elseif inside or next(moved) then
+		AfterFight()
 	end
 	local scale = look and tonumber(look.mmScale) or 1
-	if (scale ~= 1 or scaled) and map.SetScale then
+	if (scale ~= 1 or scaled) and InCombatLockdown() and map.IsProtected and ns.Flag(map:IsProtected()) then
+		AfterFight()
+	elseif (scale ~= 1 or scaled) and map.SetScale then
 		pcall(map.SetScale, map, scale)
 		pcall(PlaceMap, map, scale)
 		scaled = scale ~= 1
@@ -714,7 +733,8 @@ function ns.MinimapPartsState()
 	local okAt, _, at = pcall(function() return zone:GetPoint(1) end)
 	return { buttons = buttons, moved = moves, edge = BorderColor(Look()),
 		scale = map and map.GetScale and map:GetScale(), zoom = Alpha(map and map.ZoomIn or _G.MinimapZoomIn),
-		zone = Alpha(zone), dial = Alpha(cluster and cluster.DielFrame), zoneInside = okAt and at == map, bar = zoneBar }
+		zone = Alpha(zone), dial = Alpha(cluster and cluster.DielFrame), zoneInside = okAt and at == map, bar = zoneBar,
+		waiting = fightEnd ~= nil and fightEnd.waiting == true }
 end
 
 -- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
