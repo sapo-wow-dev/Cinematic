@@ -238,6 +238,7 @@ Style\Studio\Recipes.lua
 Style\Studio\Studio.lua
 Style\MirrorTimerStyle.lua
 Style\StyleThemes.lua
+Style\ThemeGameArt.lua
 Style\StyleDemos.lua
 Plates\PlateThemes.lua
 Plates\NameThemes.lua

@@ -891,7 +891,7 @@ local UNITS = {
 		{ t = "name", keys = NAME, sum = function(P, id)
 			return P.Named(id, "ufFont", function(key) return Fonts(key) end) .. Sized(P.Value(id, "ufNameSize"))
 		end },
-		{ t = "portrait", keys = { "ufPortrait", "ufShape" }, sum = function(P, id)
+		{ t = "portrait", keys = { "ufPortrait", "ufShape", "ufPortraitSize" }, sum = function(P, id)
 			local shape, icon = P.Value(id, "ufShape"), P.Value(id, "ufPortrait") == "class"
 			local words = shape == "game" and L["Default"] or NameIn(Words(SHAPES), shape)
 			if not icon or shape == "none" then return words end
@@ -955,7 +955,14 @@ local UNITS = {
 			return { Seg("ufNameBack", "Show", { { "auto", "Default" }, { "game", "The game's" }, { "hide", "Hidden" }, { "custom", "Your color" } }),
 				P.Col("ufNameBack", "Color", nil, nil, { has = function(row) return P.Value(row.r, "ufNameBack") == "custom" end }) }
 		end,
-		portrait = function() return { Seg("ufPortrait", "Picture", { { "game", "Their face" }, { "class", "Class icon" } }) } end,
+		portrait = function(P)
+			return { Seg("ufPortrait", "Picture", { { "game", "Their face" }, { "class", "Class icon" } }),
+				-- (With a shape of ours: the game's own frame art is drawn round one size.)
+				Percent("ufPortraitSize", "Size", 70, 130, 5, { has = function(row)
+					local shape = P.Value(row.r, "ufShape")
+					return shape ~= "game" and shape ~= "none"
+				end }) }
+		end,
 		border = function(P)
 			return P.BorderRows("ufBorder", { Percent("ufBack", "Background", 0, 100, 5, { has = function(row)
 				local kind = P.Value(row.r, "ufBorder")

@@ -8,11 +8,28 @@
 -- at the next build.
 
 local F = dofile("Tools/style-lab/frames.lua")
-local client, outPath, mode = ...
+local client, outPath, mode, only = ...
 client, outPath = client or "retail", outPath or "Tools/style-lab/out/dump.json"
 
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
 	F.Install(w)
+	-- (Where the housing art Hearthside is drawn with sits in the game's sheets: Style/ThemeGameArt.lua. Read by
+	-- build.py from the art export; without one that art is left out of the page.)
+	local HOUSING = {
+		["housing-wood-frame"] = { "HousingWoodFrame2x", 1024, 1024, 2, 898, 2, 642 },
+		["housing-simple-wood-frame"] = { "HousingSimpleWoodFrame", 256, 256, 1, 129, 1, 129, 1 },
+		["housing-woodsign"] = { "HousingUIWoodSign2x", 512, 64, 1, 373, 1, 57 },
+		["house-upgrade-radial-windowframe"] = { "HouseUpgradePanel2x", 2048, 2048, 1, 513, 853, 1169 },
+		["housing-dashboard-fillbar-icon-frame"] = { "HousingDashboardInitiativesPanel2x", 2048, 1024, 139, 239, 891, 991 },
+		["house-chest-nav-bg_primary"] = { "HouseChestContainer2x", 1024, 2048, 1, 157, 131, 1427 },
+	}
+	local plain = _G.C_Texture.GetAtlasInfo
+	_G.C_Texture.GetAtlasInfo = function(name)
+		local at = HOUSING[name]
+		if not at then return plain(name) end
+		return { file = "Interface\\Housing\\" .. at[1], width = (at[5] - at[4]) / (at[8] or 2), height = (at[7] - at[6]) / (at[8] or 2),
+			leftTexCoord = at[4] / at[2], rightTexCoord = at[5] / at[2], topTexCoord = at[6] / at[3], bottomTexCoord = at[7] / at[3] }
+	end
 	-- (build.py --game-parts: frames made from a game template get its real
 	-- parts, read from the game's code export: Tools/offline/templateparts.lua.)
 	if mode == "parts" then
@@ -341,8 +358,20 @@ for _, info in ipairs(LOOKS) do
 end
 _G.CinematicDB = _G.CinematicDB or {}
 _G.CinematicDB.menuSkin = "HD"
-for _, theme in ipairs(ThemeList()) do
+-- (--only=hearth,rune: those themes alone, a few seconds instead of a minute.)
+local function Wanted(key) return not only or ("," .. only .. ","):find("," .. key .. ",", 1, true) ~= nil end
+local themes = {}
+for _, theme in ipairs(ThemeList()) do if Wanted(theme.key) then themes[#themes + 1] = theme end end
+for _, theme in ipairs(themes) do
 	if ns.ApplyStyleTheme then ns.ApplyStyleTheme(theme.key) end
+	-- (Each frame's Style page on: off, as a new player has some, its look is the game's, which isn't drawn here.)
+	-- (And the feature each look needs: Core.lua's LOOK_FEATURE.)
+	for switch, features in pairs(ns.LOOK_FEATURE or {}) do
+		if type(ns.db[switch]) == "boolean" and switch:find("Style$") and switch ~= "handlePlateStyle" and switch ~= "plateNameStyle" then
+			ns.db[switch] = true
+			for _, feature in ipairs(type(features) == "table" and features or { features }) do ns.db[feature] = true end
+		end
+	end
 	ns.db.cards = true -- (Card Vision on: off, its look reads as its defaults)
 	result.themes[#result.themes + 1] = { key = theme.key, name = theme.name, tip = theme.tip, swatch = theme.swatch }
 	local shots = {}

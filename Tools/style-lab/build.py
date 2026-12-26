@@ -2,7 +2,7 @@
 preview, drawn by the addon's own code (dump.lua) in each style theme, on a
 page you can look through and compare. From the repo root:
 
-    python Tools/style-lab/build.py [retail|forever]
+    python Tools/style-lab/build.py [retail|forever] [--only=hearth,rune]
 
 The addon's own textures go in as they are. The game's art isn't ours to copy
 (nor to reach from here), so anything of the game's is a stand-in drawn by
@@ -26,6 +26,8 @@ from PIL import Image, ImageDraw
 # (Findings in Russian, Chinese and Korean print as they are: the console's own code page can't.)
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # (python -I leaves it out)
+import atlascuts  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(HERE, "out")
 
@@ -146,7 +148,7 @@ def assets_of(shots):
                     missing[str(name)] = True
                     continue
                 # (No stand-in for it: the game's own from the art export, if this PC has it. The lab's page is out of git.)
-                im = ours(name) or standin(name) or ("\\" in name and game_art(name) or None)
+                im = ours(name) or atlascuts.cut(name, game_art) or standin(name) or ("\\" in name and game_art(name) or None)
                 if im is None:
                     missing[name] = True
                 else:
@@ -316,6 +318,11 @@ def game_art(path):
     for ext in (".blp", ".BLP", ".tga"):
         if os.path.isfile(base + ext):
             try:
+                raw = open(base + ext, "rb").read()
+                if raw[:4] == b"BLP2" and raw[8] == 3:  # (plain BGRA: Pillow can't)
+                    wide, tall = int.from_bytes(raw[12:16], "little"), int.from_bytes(raw[16:20], "little")
+                    at = int.from_bytes(raw[20:24], "little")
+                    return Image.frombytes("RGBA", (wide, tall), raw[at:at + wide * tall * 4], "raw", "BGRA")
                 return Image.open(base + ext).convert("RGBA")
             except Exception:
                 return None
@@ -727,6 +734,11 @@ def main():
     # (--game-parts: frames from a game template get its real parts, from the game's code export:
     # Tools/engine/templates.py, Tools/offline/templateparts.lua.)
     extra = ["parts"] if "--game-parts" in sys.argv and not cdm else []
+    # (--only=hearth,rune: those style themes alone, into style-lab-only.html; the whole page stays as it was.)
+    only = next((a[7:] for a in sys.argv if a.startswith("--only=")), None) if not cdm else None
+    if only:
+        dump = os.path.join(OUT, "dump-only.json")
+        extra = (extra or ["-"]) + [only]
     run = subprocess.run([sys.executable, "-I", "Tools/offline/run.py", script, client,
                           dump.replace("\\", "/")] + extra, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
                          stdin=subprocess.DEVNULL)
@@ -745,7 +757,9 @@ def main():
                     name = item.get(key)
                     if not name or name in assets or name in missing:
                         continue
-                    im = ours(name) or standin(name)
+                    # (The housing art Hearthside is drawn with, Style/ThemeGameArt.lua: from the art export.)
+                    housing = name.lower().startswith("interface\\housing\\")
+                    im = game_art(name) if housing else ours(name) or standin(name)
                     if im is None:
                         missing[name] = True
                     else:
@@ -757,7 +771,7 @@ def main():
     template = open(os.path.join(HERE, "lab_template.html"), encoding="utf-8").read()
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = template.replace("/*DATA*/null", blob)
-    path = os.path.join(OUT, "cdm-lab.html" if cdm else "style-lab.html")
+    path = os.path.join(OUT, "cdm-lab.html" if cdm else "style-lab-only.html" if only else "style-lab.html")
     open(path, "w", encoding="utf-8").write(html)
     print("%s, %.1f MB" % (path, len(html) / 1e6))
 

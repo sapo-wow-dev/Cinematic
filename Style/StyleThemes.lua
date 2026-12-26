@@ -305,6 +305,7 @@ local THEMES = {
 			window = { 0.11, 0.075, 0.055 }, well = { 0.07, 0.045, 0.035 }, knob = { 1, 0.86, 0.62 },
 			thumb = { 0.66, 0.48, 0.32 } },
 		grain = "Glade", ornament = { 0.95, 0.72, 0.38 },
+		gameArt = "timber", -- (the game's own housing art, where the client has it: ThemeGameArt.lua)
 		health = { 0.48, 0.72, 0.26 }, mana = { 0.3, 0.52, 0.84 }, back = 0.7, -- (rich: muted, they read dry)
 		panel = { 0.17, 0.115, 0.085 }, panelAlpha = 0.95,
 		cast = { 0.95, 0.72, 0.38 }, channel = { 0.48, 0.72, 0.26 }, locked = { 0.5, 0.42, 0.36 }, stop = { 0.84, 0.36, 0.3 },
@@ -933,6 +934,7 @@ local function MakePieces(frame, sub)
 end
 
 function ns.HideThemeSlice(frame)
+	ns.HideGameArtPanel(frame)
 	local slice = frame.themeSlice
 	if not slice then return end
 	for _, piece in ipairs(slice.fill) do piece:Hide() end
@@ -993,9 +995,17 @@ local function SmallBoxLines(frame, slice, r, g, b, a)
 end
 
 -- Gives whether it's shaped (false: draw the plain panel). shape: this one, not
--- the setting's (a theme's card on the picker).
-function ns.DressThemeSlice(frame, r, g, b, a, er, eg, eb, ea, shape)
+-- the setting's (a theme's card on the picker). own: with shape, a window of ours in the theme's
+-- own panel (ns.ThemePanelShape(true)): its game art too.
+function ns.DressThemeSlice(frame, r, g, b, a, er, eg, eb, ea, shape, own)
+	local art = (own or not shape) and ns.ThemeGameArt(own)
 	shape = shape or PanelShape()
+	if art and shape == "round" then
+		ns.HideThemeSlice(frame)
+		ns.DressGameArtPanel(frame, r, g, b, a, ea)
+		return true
+	end
+	ns.HideGameArtPanel(frame)
 	if not (shape and PANEL_ART[shape]) then
 		ns.HideThemeSlice(frame)
 		return false

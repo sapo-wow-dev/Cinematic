@@ -150,6 +150,7 @@ local KEYS = {
 	ufNameCut = "game",          -- ...too long for its box: "game" (ends in "...") or "first" (FitName)
 	ufPortrait = "game",         -- "game" (their face) or "class" (a player's class icon)
 	ufShape = "game",            -- its shape: "game", "circle", "square", one of StyleThemes.lua's shapes or "none" (not "game": the frame art goes)
+	ufPortraitSize = 1,          -- ...times the size a shape gives it (not the game's shape: its frame art is drawn for one size)
 	ufNameBack = "auto",         -- the strip behind the name (target, focus): "auto", "game", "hide" or "custom" (DressNameBack)
 	ufNameBackR = 0.1, ufNameBackG = 0.1, ufNameBackB = 0.1,
 }
@@ -205,7 +206,7 @@ function ns.UnitLookKey(id)
 	-- (And the theme's name: Gilded Codex and the game's own look share a shape and
 	-- a layout, but Codex hides the level's circle; one record mixed both, 2026-11-21.)
 	local db = ns.db
-	return tostring(View(id).ufShape or "game") .. "|" .. tostring(ns.ThemeLayout and ns.ThemeLayout() or "-")
+	return tostring(View(id).ufShape or "game") .. ":" .. tostring(View(id).ufPortraitSize or 1) .. "|" .. tostring(ns.ThemeLayout and ns.ThemeLayout() or "-")
 		.. "|" .. tostring(db and db.styleTheme or "game")
 end
 
@@ -1373,6 +1374,21 @@ end
 -- The name's own strip, over the bars, as the game's frame has: with the bars each in
 -- their own thin line right under it, nothing of a background shows round them.
 -- on: a theme with a panel, and a shape of ours.
+-- (Timber, ThemeGameArt.lua: a wood sign for the name, bare planks on a small frame. Everything else the strip
+-- draws is hidden for it, and shown again without.)
+local TIMBER_HIDES = { "back", "grit", "sheen", "left", "right" }
+local function DressTimber(plate)
+	local on = plate.timber and true or false
+	if on or plate.timbered then
+		for _, key in ipairs(TIMBER_HIDES) do plate[key]:SetShown(not on) end
+		plate.timbered = on
+	end
+	if on then
+		plate.edges:Hide()
+		DressCell(plate.cell, false)
+	end
+	ns.DressGameArtSign(plate, on and plate.timber == "sign")
+end
 local function DressPlateLook(plate, on)
 	local back = ns.ThemePanel()
 	plate:SetShown(on and back ~= nil)
@@ -1391,6 +1407,7 @@ local function DressPlateLook(plate, on)
 	-- (Its height can be secret on Forever, as a party druid shifts: the bigger corners then.)
 	local tall = plate:GetHeight()
 	DressCell(plate.cell, true, edge, Readable(tall) and tall < 14 and 1.5 or 2)
+	DressTimber(plate)
 end
 
 local function MakePlate(parent)
@@ -1455,6 +1472,8 @@ local function PlaceBridge(bridge, plate, bottom, flip, portrait, under, shape, 
 	-- (Out from the rows' metal, which is just outside their edge.)
 	bridge:SetPoint("TOP" .. far, plate, "TOP" .. near, flip and gap or -gap, gap)
 	bridge:SetSize(math.max(1, math.abs(edge - (under and middle or side)) - gap), top - low + gap * 2)
+	-- (Whether the portrait hides its far end: one made smaller, ufPortraitSize, may not reach over the rows' height.)
+	bridge.covered = Readable(face) and face * ns.ThemePortraitFit(shape) >= top - low + gap * 2 or false
 	-- (Cut away inside the ring: a picture part faded shows what's under it, and the
 	-- connector's lines came through the face as the frame faded in.)
 	local file = ns.ThemePortraitOut(shape)
@@ -1595,10 +1614,16 @@ local function FramePlate(frame, state, portrait, on, over, shape)
 		end
 		PlaceRowShadow(state.shadow, state.plate, shown)
 		state.shadow:Show()
+		local wide = portrait:GetWidth()
+		local ring = ns.GameArtRing(shape, Readable(wide) and wide or nil)
+		state.plate.timber = ring == "window" and ns.GameArt("sign") and "sign" or ring and "planks" or nil
+		ns.DressGameArtRows(state.shadow, ring ~= nil, ring ~= "window")
 	end
 	if state.plate then DressPlateLook(state.plate, true) end
 	-- (Art behind the portrait, Void Whisper's eye, reaches under the rows itself.)
-	if state.bridge then DressBridge(state.bridge, not ns.ThemePortraitBack(shape)) end
+	-- (Timber: its ring reaches the rows itself.)
+	if state.bridge then DressBridge(state.bridge, not ns.ThemePortraitBack(shape) and not (state.plate and state.plate.timber)
+		and (state.bridge.covered or (state.sized or 1) >= 1)) end
 end
 
 -- What a style theme draws in place of a frame's art: the plate, its connector and
@@ -1912,6 +1937,7 @@ local BRIDGE = 5 -- (between the ring and the rows: what shows of the bridge)
 local RING_IN = 2 -- (the ring's inside the portrait's place by this: RING_INSET)
 local BAR_NUMBERS = { LeftText = { "LEFT", 4 }, RightText = { "RIGHT", -4 }, TextString = { "CENTER", 0 } }
 local FitBars
+local function dressedSize(frame) return shapes[frame] and shapes[frame].sized end
 function FitBars(frame, bars, portrait, shape, on, name)
 	if InCombatLockdown() then return end
 	local state = fits[frame]
@@ -1941,7 +1967,9 @@ function FitBars(frame, bars, portrait, shape, on, name)
 	-- (Each shape has its own gap: from one to another it's all worked out again, from
 	-- where the game had them. Kept from the last shape, a theme picked over another looked
 	-- different from the same theme picked over the game's.)
-	if state and state.shape ~= shape then
+	-- (And each size of it, and whether the round window's on it.)
+	local kind = shape .. ":" .. tostring(dressedSize(frame)) .. ":" .. tostring(ns.ThemeGameArt() or "")
+	if state and state.kind ~= kind then
 		FitBars(frame, bars, portrait, shape, false)
 		state = nil
 	end
@@ -1960,13 +1988,20 @@ function FitBars(frame, bars, portrait, shape, on, name)
 		-- (The game's end of the bars, the same for every shape as on Forever, whose points may
 		-- lie over them; but never inside the portrait's own square, which retail's reaches past.)
 		local flipped = (portraitLeft + portraitRight) / 2 > (left + right) / 2
-		if flipped then
+		-- (The round window reaches past the portrait: the rows start just inside its rim.)
+		local _, reach = ns.GameArtRing(shape, portraitRight - portraitLeft)
+		reach = reach and reach > 0 and (portraitRight - portraitLeft) * reach - 3 or nil
+		if reach and flipped then
+			right = portraitLeft - reach
+		elseif reach then
+			left = portraitRight + reach
+		elseif flipped then
 			right = math.min(math.max(right, portraitLeft - grow + RING_IN - BRIDGE + side), portraitLeft + RING_IN)
 		else
 			left = math.max(math.min(left, portraitRight + grow - RING_IN + BRIDGE - side), portraitRight - RING_IN)
 		end
 		local _, middle = portrait:GetCenter()
-		state = { x = left - frameLeft, y = top - frameTop, wide = right - left, bars = {}, shape = shape,
+		state = { x = left - frameLeft, y = top - frameTop, wide = right - left, bars = {}, kind = kind,
 			middle = Readable(middle) and middle - frameTop or nil, flipped = flipped }
 		for _, bar in ipairs(bars) do
 			state.bars[bar] = { spots = SpotsOf(bar), wide = (FirstSize(bar)) }
@@ -2381,9 +2416,19 @@ end
 -- A shape's portrait stands a little taller than the rows beside it, about its own
 -- middle. The game's picture, so out of fights, and put back after.
 local PORTRAIT_OVER, PORTRAIT_ROOM = 1.14, 6
-local function SizePortrait(frame, state, portrait, on)
+-- (times: the player's own size for it, ufPortraitSize. The first place and size kept: another only sets it again.)
+local function SetPortraitSize(frame, state, portrait, times)
+	local base = state.sizeBase
+	portrait:ClearAllPoints()
+	portrait:SetPoint("CENTER", frame, "BOTTOMLEFT", base[1], base[2])
+	portrait:SetSize(base[3] * times, base[4] * times)
+	state.sized = times
+end
+local function SizePortrait(frame, state, portrait, on, times)
 	if InCombatLockdown() then return end
-	if on and not state.sized then
+	if on and state.sized and state.sized ~= times then
+		SetPortraitSize(frame, state, portrait, times)
+	elseif on and not state.sized then
 		local x, y = portrait:GetCenter()
 		local left, low = frame:GetLeft(), frame:GetBottom()
 		local wide, tall = FirstSize(portrait)
@@ -2397,10 +2442,8 @@ local function SizePortrait(frame, state, portrait, on)
 		end
 		-- (Small frames' rows are small: there it's only the portrait's own share.)
 		local size = tall < 40 and tall * PORTRAIT_OVER or math.max(tall * PORTRAIT_OVER, rows + PORTRAIT_ROOM)
-		portrait:ClearAllPoints()
-		portrait:SetPoint("CENTER", frame, "BOTTOMLEFT", x - left, y - low)
-		portrait:SetSize(wide * size / tall, size)
-		state.sized = true
+		state.sizeBase = { x - left, y - low, wide * size / tall, size }
+		SetPortraitSize(frame, state, portrait, times)
 	elseif not on and state.sized then
 		state.sized = nil
 		PutBack(portrait, SpotsOf(portrait))
@@ -2491,7 +2534,7 @@ local function DressShape(frame, portrait, view, artOver)
 		shapes[frame] = state
 	end
 	local own = shape ~= "game"
-	SizePortrait(frame, state, portrait, own and shape ~= "none")
+	SizePortrait(frame, state, portrait, own and shape ~= "none", tonumber(view and view.ufPortraitSize) or 1)
 	-- (Kept: the game's elite and rare art round the portrait, the gold or silver
 	-- dragon, tinted with the rest. It tells you what you're up against.)
 	local holder = frame.TargetFrameContainer
@@ -2511,7 +2554,10 @@ local function DressShape(frame, portrait, view, artOver)
 	-- (A shape that'd cut the picture grows round it: ns.ThemePortraitFit.)
 	local wide = portrait:GetWidth()
 	local grow = Readable(wide) and wide * (ns.ThemePortraitFit(shape) - 1) / 2 or 0
-	state.shape, state.grow = shape, grow -- (ns.UnitPortraitShape)
+	-- (What goes round the ring, the dragon and Range Vision's: round the window's rim, where it's the round window.)
+	local _, rim = ns.GameArtRing(shape, Readable(wide) and wide or nil)
+	local round = rim and rim > 0 and Readable(wide) and wide * rim or grow
+	state.shape, state.grow = shape, round -- (ns.UnitPortraitShape)
 	-- (The arch's point is narrow and the game's picture sits to the left of its square:
 	-- a touch closer in, moved right and down, puts the face under the point.)
 	-- (The dragon kept round it, moved to it and sized with it.)
@@ -2519,8 +2565,8 @@ local function DressShape(frame, portrait, view, artOver)
 		WatchRank(rank, frame)
 		local spot = rankSpots[rank]
 		spot.on = own and keepRank or false
-		spot.portrait, spot.grow = portrait, grow
-		PlaceRank(rank, portrait, spot.on, grow)
+		spot.portrait, spot.grow = portrait, round
+		PlaceRank(rank, portrait, spot.on, round)
 	end
 	local arched = shape == "arch" and not OwnOf(portrait).iconed
 	if arched then
@@ -2585,7 +2631,9 @@ local function DressShape(frame, portrait, view, artOver)
 	if state.holder then
 		local color = ns.ThemeRing() or { 0.8, 0.65, 0.25 }
 		state.holder:SetShown(own and shape ~= "none")
-		local ringFile = ns.ThemePortraitRing(shape, state.wear)
+		local gameRing = ns.GameArtRing(shape, Readable(wide) and wide or nil)
+		if Readable(wide) then ns.DressGameArtRing(state.holder, portrait, wide, gameRing) end
+		local ringFile = not gameRing and ns.ThemePortraitRing(shape, state.wear) or nil
 		local shadeFile = ns.ThemePortraitShade(shape)
 		state.inner:SetShown(shadeFile and true or false)
 		if shadeFile then
@@ -3238,7 +3286,7 @@ function ns.UnitStyleState()
 	if health and health.GetStatusBarColor then r, g, b = health:GetStatusBarColor() end
 	return ("unit: health %s fill %s color %.2f %.2f %.2f; wants texture %s path %s health %s shape %s"):format(tostring(health ~= nil),
 		tostring(fill and fill:GetTexture()), r or 0, g or 0, b or 0, tostring(view.ufTexture),
-		tostring(ns.StyleTexturePath(view.ufTexture)), tostring(view.ufHealthColor), tostring(view.ufShape))
+		tostring(ns.StyleTexturePath(view.ufTexture)), tostring(view.ufHealthColor), tostring(view.ufShape) .. " " .. tostring(view.ufPortraitSize))
 end
 
 -- (Every refresh is done again a moment later, once: after a profile or theme
@@ -4112,6 +4160,9 @@ function preview.DressUnit(unit, stage, editing)
 			DressSkin(Skin(bar), view, i == 2 and unit.health or nil)
 		end
 		local open = ns.UnitThemeLayout() == "open"
+		-- (The game's timber round it, as on the real frame: the window on the frames that have a big portrait.)
+		local gameRing, reach = ns.GameArtRing(view.ufShape, sample.small and 30 or 60)
+		unit.plate.timber = gameRing == "window" and ns.GameArt("sign") and "sign" or gameRing and "planks" or nil
 		DressPlateLook(unit.plate, view.ufShape ~= "game" and ns.UnitThemeLayout() ~= "slab" and not open)
 		-- (The game's shape: its own frame, as it draws it. A name box over the bars, each
 		-- bar boxed in metal, the level on a badge. In the ring's color, as a theme tints the art.)
@@ -4153,7 +4204,7 @@ function preview.DressUnit(unit, stage, editing)
 		local base = sample.small and 22 or 34
 		local spot = ns.UnitThemeLayout() ~= "slab" and view.ufShape ~= "none" and sample.framed
 		if spot then base = framed and spot[3] or math.floor(spot[3] / 1.14) end
-		local across = base * (view.ufShape ~= "game" and view.ufShape ~= "none" and 1.14 or 1)
+		local across = base * (view.ufShape ~= "game" and view.ufShape ~= "none" and 1.14 * (tonumber(view.ufPortraitSize) or 1) or 1)
 		unit:ClearAllPoints()
 		unit:SetPoint("TOPLEFT", stage, "TOPLEFT", spot and spot[1] or sample.x, spot and spot[2] or sample.y)
 		unit:SetSize((spot and spot[4] or sample.w) + across + 6, across + 6)
@@ -4200,6 +4251,7 @@ function preview.DressUnit(unit, stage, editing)
 			if view.ufShape ~= "game" and not slab then
 				local fit = ns.ThemePortraitFit(view.ufShape)
 				gap = 5 + across * (fit - 1) / 2 - across * fit * ns.ThemePortraitSide(view.ufShape)
+				if gameRing == "window" then gap = across * reach - 3 end
 			end
 			unit.health:SetPoint("TOP" .. side, unit.portrait, "TOP" .. (sample.flip and "LEFT" or "RIGHT"),
 				sample.flip and -gap or gap, -down)
@@ -4252,7 +4304,9 @@ function preview.DressUnit(unit, stage, editing)
 			and not open)
 		DressBridge(unit.bridge, view.ufShape ~= "game" and view.ufShape ~= "none" and ns.UnitThemeLayout() ~= "slab"
 			and not open
-			and not ns.ThemePortraitBack(view.ufShape))
+			and not ns.ThemePortraitBack(view.ufShape) and not gameRing
+			and (unit.bridge.covered or (tonumber(view.ufPortraitSize) or 1) >= 1))
+		ns.DressGameArtRows(unit.rowShadow, gameRing ~= nil, gameRing ~= "window")
 		if framed then
 			-- (The game's connector: dark, the rows' metal along its top and bottom.)
 			PlaceBridge(unit.bridge, unit.plate, unit.power, sample.flip, unit.portrait, true, "game", metalGap)
@@ -4331,6 +4385,11 @@ function preview.DressUnit(unit, stage, editing)
 		else
 			unit.ring:SetTexture(shapeFile)
 			unit.ring:SetVertexColor(ring[1], ring[2], ring[3])
+		end
+		ns.DressGameArtRing(unit.nameTop, unit.portrait, unit.portrait:GetWidth(), not coords and gameRing or nil)
+		if gameRing and not coords then
+			unit.ring:Hide()
+			unit.faceMask:SetTexture(ns.ThemePortraitCut(shape), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 		end
 		if shape == "none" then
 			unit.face:Hide()

@@ -669,7 +669,7 @@ local function StylePanel(frame, look)
 	-- (A shaped panel in place of the rectangle and its edges.)
 	frame.themeSliceOut = 2 -- (the item's icon sits close to the cut corner)
 	local shaped = edge and panel ~= "none" and ns.DressThemeSlice(frame, back[1], back[2], back[3], look.rollAlpha,
-		edge[1], edge[2], edge[3], 1, ns.ThemePanelShape(true))
+		edge[1], edge[2], edge[3], 1, ns.ThemePanelShape(true), true)
 	if not shaped then ns.HideThemeSlice(frame) end
 	if shaped then frame.bg:Hide() end
 	frame.outer:SetShown(panel == "rounded" and not shaped)

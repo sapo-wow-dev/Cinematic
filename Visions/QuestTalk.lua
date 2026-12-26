@@ -1189,7 +1189,7 @@ local function Dress(frame, look)
 	local themeBack, themeEdge = nil, nil
 	if not chat and not (look and look.bare) then themeBack, themeEdge = ns.ThemePanel(true) end
 	if themeBack and ns.DressThemeSlice(frame, themeBack[1], themeBack[2], themeBack[3], themeBack[4] * alpha,
-		themeEdge[1], themeEdge[2], themeEdge[3], alpha, ns.ThemePanelShape(true)) then
+		themeEdge[1], themeEdge[2], themeEdge[3], alpha, ns.ThemePanelShape(true), true) then
 		frame:SetBackdropColor(0, 0, 0, 0)
 		frame:SetBackdropBorderColor(0, 0, 0, 0)
 	else
