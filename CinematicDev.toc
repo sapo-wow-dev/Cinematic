@@ -192,6 +192,7 @@ Camera\ShoulderCam.lua
 Camera\ShoulderCalibrate.lua
 Camera\ShoulderPage.lua
 Camera\MouseLook.lua
+Camera\ControlsPage.lua
 Camera\FollowTurns.lua
 Camera\CameraFollower.lua
 Dev\ShoulderCamTest.lua

@@ -470,6 +470,8 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			local page, shoulder = ns.controlsPage, ns.shoulderCamPage
 			local switch, row = shoulder and shoulder.P.controls.shoulderCamFrames, page and page.turnRow
+			if page and page.turning then page.turning.Pick("enemy") end -- (the row is under its line)
+			r:Sleep(0.2)
 			if not (switch and row and row.check:IsVisible()) then return r:Fail("the turn's row isn't on the Turning tab") end
 			r:Verdict(ns.db.shoulderCamFrames == false and row.why:IsVisible() and not row.check:IsEnabled(),
 				"Follow HUD off: the row greyed, why beside it")

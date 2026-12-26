@@ -14,9 +14,10 @@ for _, style in ipairs({ true, false }) do
 	Check(with .. ": as asked", (ns.LOOK_C ~= nil) == style)
 	ns.MakeLazyPages("mouselooktab")
 	local tab = ns.mouseLookTab
-	Check(with .. ": the tab is built", tab ~= nil and tab.stage ~= nil and tab.first ~= nil and tab.pick ~= nil)
+	Check(with .. ": the tab is built", tab ~= nil and tab.picture ~= nil and tab.first ~= nil and tab.second ~= nil)
 	for _, text in ipairs(wow.warnings) do
-		if text:find("MouseLook", 1, true) or text:find("ShoulderCam", 1, true) then Check(with .. ": no Lua error", false, text) end
+		if text:find("MouseLook", 1, true) or text:find("ShoulderCam", 1, true)
+			or text:find("ControlsPage", 1, true) or text:find("CardKit", 1, true) then Check(with .. ": no Lua error", false, text) end
 	end
 end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))

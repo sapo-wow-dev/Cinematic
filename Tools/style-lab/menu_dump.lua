@@ -1037,8 +1037,9 @@ end
 
 -- The simple pages made of UI/CardKit.lua's lines (ns.cardPages): each line that opens, open; then the same with
 -- every switch on (more shows then), and + More. The settings are put back after.
-local function CardRows(page, entry)
-	local P = ns.cardPages and ns.cardPages[page.key]
+-- (P, before: one of a page's tabs, ControlTabs' below.)
+local function CardRows(page, entry, P, before)
+	P, before = P or ns.cardPages and ns.cardPages[page.key], before or ""
 	if not P then return end
 	local db, was = ns.GetDB(), {}
 	for key, value in pairs(db) do if type(value) ~= "table" then was[key] = value end end
@@ -1075,7 +1076,7 @@ local function CardRows(page, entry)
 		for key, value in pairs(was) do db[key] = value end
 		P.Layout()
 	end
-	Lines("")
+	Lines(before)
 	local function AllOn(list)
 		for _, row in ipairs(list.lines) do
 			if row.switch and not row.switch.On() and row.switch.settingKey ~= "letterboxLinked" then
@@ -1086,10 +1087,36 @@ local function CardRows(page, entry)
 	end
 	for _, card in ipairs(P.cards) do AllOn(card) end
 	db.letterboxLine, db.letterboxLinked = "custom", false
-	Lines("All on > ")
+	Lines(before .. "All on > ")
 	for key, value in pairs(db) do if type(value) ~= "table" and was[key] == nil then db[key] = nil end end
 	for key, value in pairs(was) do db[key] = value end
 	P.Layout()
+end
+
+-- The Controls page's tabs (2026-12-25), each with its switch on: their lines, + More, and the wheel's Action.
+local function ControlTabs(page, entry)
+	local C, db = ns.controlsPage, ns.GetDB()
+	if not (C and C.turning) then entry.error = "no Controls tabs" return end
+	local was = {}
+	for _, key in ipairs({ "cameraModes", "cameraControls", "wheelZoomAction", ns.TURNING_TAB_KEY, ns.HEAD_SWAY_TAB_KEY,
+		ns.MOUSE_LOOK_TAB_KEY, ns.WHEEL_ZOOM_TAB_KEY, ns.FOLLOW_TURNS_TAB_KEY }) do
+		was[key], db[key] = db[key], true
+	end
+	db.wheelZoomAction = false
+	for i, T in ipairs({ C.turning, ns.headSwayTab, ns.mouseLookTab, ns.wheelZoomTab, ns.followTurnsTab }) do
+		C.Pick(i)
+		T.picture.Stop()
+		CardRows(page, entry, T.P, ({ "Turning", "Sway", "Mouse", "Wheel", "Follow Turns" })[i] .. " > ")
+		if i == 5 then -- (none of its lines open: the tab itself, on)
+			T.P.Layout()
+			Flush(panel, SETTLE)
+			Look(page, "Follow Turns > on", entry)
+		end
+	end
+	db.wheelZoomAction = true
+	CardRows(page, entry, ns.wheelZoomTab.P, "Action > ")
+	for key, value in pairs(was) do db[key] = value end
+	C.Pick(1)
 end
 
 -- Roll Vision's Look (Enable Style on: its line is there then), Classic's, then Plain's with each of its lines open and
@@ -1275,6 +1302,7 @@ for index, page in ipairs(pages) do
 			if page.key == "Death Vision" then DeathRows(page, entry) end
 			if page.key == "Heal Vision" then HealViews(page, entry) end
 			if page.key == "Camera/Cameras" then AutoCamViews(page, entry) end
+			if page.key == "Controls" then ControlTabs(page, entry) end
 			if page.key == "Roll Vision" then RollViews(page, entry) end
 			if page.key ~= "Range Vision" then CardRows(page, entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a

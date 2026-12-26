@@ -1,4 +1,4 @@
--- /cine debug shoulderpage's hands-off page steps on the stand-in (Dev/ShoulderCamTest.lua: setup, page, turning), with
+-- /cine debug shoulderpage's hands-off page steps on the stand-in (Dev/ShoulderCamTest.lua: setup, page, turning, controlstabs), with
 -- pretend timers: each runs to its end with no Lua error, and the checks that need no real layout or camera pass.
 --   python -I Tools/offline/run.py Tools/offline/shoulderpagekit.lua [forever|retail] < /dev/null
 -- luacheck: push ignore 111 112 113 121 122 212 431
@@ -74,6 +74,24 @@ local spot = 0
 wow.Methods.GetLeft = function(self) if not self._at then spot = spot + 200 self._at = spot end return self._at end
 wow.Methods.GetRight = function(self) return self == (SettingsPanel or UIParent) and 1e9 or self:GetLeft() + 50 end
 ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Shoulder Cam"] } })
+ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Controls"] } })
+-- (The game's own OnShow and frames: a Controls tab picked shows, and its picture's loop runs. None here.)
+ns.settingsCanvases["Controls"]:Show()
+local tabs = { ns.controlsPage.turning, ns.headSwayTab, ns.mouseLookTab, ns.wheelZoomTab }
+local pickTab = ns.controlsPage.Pick
+ns.controlsPage.Pick = function(tab)
+	pickTab(tab)
+	local host = ns.controlsPage.hosts[tab]
+	host:Show()
+	if tabs[tab] then host:GetScript("OnShow")(host) end
+end
+C_Timer.NewTicker(0.1, function()
+	for _, T in ipairs(tabs) do
+		for _, child in ipairs(T.picture.Playing() and { T.picture:GetChildren() } or {}) do
+			if child:IsShown() and child:GetScript("OnUpdate") then child:GetScript("OnUpdate")(child, 0.1) end
+		end
+	end
+end)
 -- (The picture's own loop: a frame each tenth of a second while it's shown.)
 local mover = ns.shoulderCamPage.view.mover
 C_Timer.NewTicker(0.1, function()
@@ -85,14 +103,16 @@ for i, which in ipairs({ "CINEMATIC_GAME_SETTING", "RESURRECT" }) do
 	_G["StaticPopup" .. i].which = which
 	_G["StaticPopup" .. i]:Show()
 end
-ns.TestKitRun("shoulderpage 1 3 4")
+ns.TestKitRun("shoulderpage 1 3 4 5")
 Check("our popup closed, the game's kept", not StaticPopup1:IsShown() and StaticPopup2:IsShown())
 Advance(120)
 local log = CinematicDB.shoulderPageTestLog or ns.db.shoulderPageTestLog
 Check("the run ended", Has(log, "DONE: ") ~= nil, log and log[#log])
 Check("no Lua error", Has(log, "Lua error") == nil, Has(log, "Lua error"))
 for _, words in ipairs({ "your character is drawn in the picture", "you stand left of the middle", "dragged past the middle and lower",
-	"Turning's settings off with its own tab", "none on the Shoulder Cam's page" }) do
+	"Turning's settings off with its own tab", "none on the Shoulder Cam's page",
+	"models: innkeeper", "Mouse: on, its picture plays", "Wheel: on, its picture plays", "Mouse, %+ More open: nothing over",
+	"Action picked: its places on a line" }) do
 	Check(words, Has(log, "verdict PASS.*" .. words) ~= nil, Has(log, words))
 end
 print(fails == 0 and "ALL PASS" or (fails .. " failed"))

@@ -4,10 +4,9 @@
 --   python -I Tools/offline/run.py Tools/offline/headswaynoticematrix.lua < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/headswaynoticematrix.lua forever --base <ref>
 -- Each cell: a load with the Shoulder Cam's notice accepted or not and the Head Sway
--- tab on or off; the page made; its line read; then the notice accepted and the line
+-- tab on or off; the page made; its picture's word read; then the notice accepted and it's
 -- read again. The rule: with the notice not yet accepted nothing's written, so the
--- tab says the notice comes first, not "changes apply after a reload"; accepted, the
--- tab says Head Sway turns on after a reload (the tab on).
+-- tab says it waits for the notice; accepted, a reload is owed (the tab on).
 
 local ON = { cameraModes = true, shoulderCam = true, headSwayStrength = 3.5, headSwayMoving = 0.8,
 	headSwayStanding = 0.3, headSwayRange = 25, headSwayDeadZone = 0.01, headSwayMovingDamp = 6,
@@ -30,18 +29,15 @@ local function Load(noticed, tab)
 		-- luacheck: pop
 	end)
 end
-local SHORT = {
-	["Changes here apply after a reload or your next login."] = "changes apply after a reload",
-	["Head Sway starts once you accept the Shoulder Cam's notice."] = "notice first",
-	["Head Sway turns on after a reload or your next login."] = "turns on after a reload",
-	["Head Sway turns off after a reload or your next login."] = "turns off after a reload",
-}
+-- What the tab says: its picture's word, and whether a reload's owed (its button).
 local function Line(ns)
 	local tab = ns.headSwayTab
 	if not tab then return "no tab" end
-	-- (Read as it stands: what the page and the notice's answer painted.)
-	local text = tab.line:GetText()
-	return SHORT[text] or tostring(text)
+	rawset(tab.picture, "IsVisible", function() return true end)
+	tab.picture.Paint()
+	local said = tab.chip.said
+	return (said == "Waits for the Shoulder Cam's notice" and "notice first" or said or "nothing")
+		.. (tab.button:IsShown() and " + reload" or "")
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -59,8 +55,9 @@ Matrix.Run({
 		return before .. "; accepted: " .. Line(ns)
 	end,
 	pins = {
-		{ "noticed=no tab=on", "notice first; accepted: turns on after a reload" },
-		{ "noticed=no tab=off", "changes apply after a reload; accepted: changes apply after a reload" },
-		{ "noticed=yes", "changes apply after a reload; accepted: changes apply after a reload" },
+		{ "noticed=no tab=on", "notice first; accepted: nothing + reload" },
+		{ "noticed=no tab=off", "Off; accepted: Off" },
+		{ "noticed=yes tab=on", "nothing; accepted: nothing" },
+		{ "noticed=yes tab=off", "Off; accepted: Off" },
 	},
 })

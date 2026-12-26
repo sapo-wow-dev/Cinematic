@@ -10364,7 +10364,7 @@ if ns.TestKit then
 	ns.TestKit.Define({ name = "shoulderpage", key = "shoulderPageTest", title = "Shoulder Cam page: its rows, its picture, Calibrate",
 		about = "the one-page Shoulder Cam menu and its offsets applied as you drag, and a form's own offsets on the Calibrate grid, nothing to do",
 		needs = "on foot, out of a fight", gamepad = false,
-		files = { "Camera/ShoulderCam.lua", "Camera/ShoulderPage.lua", "Camera/ShoulderCalibrate.lua", "UI/CardKit.lua", "Options.lua" },
+		files = { "Camera/ShoulderCam.lua", "Camera/ShoulderPage.lua", "Camera/ControlsPage.lua", "Camera/ShoulderCalibrate.lua", "UI/CardKit.lua", "Options.lua" },
 		cvars = { OFFSET, PITCH, PAD, "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement" },
 		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide",
 			"shoulderCamSpotFar", "shoulderCamForms", "shoulderCalibrations", "shoulderCamScales",
@@ -10372,7 +10372,8 @@ if ns.TestKit then
 			"shoulderCamFramesHeight", "shoulderCamFramesStrength", "shoulderCamFramesFloor", "shoulderCamFollowPRD",
 			"shoulderCamFollowCastAcross", "shoulderCamFollowCastHeight", "shoulderCamFollowPRDAcross", "shoulderCamFollowPRDHeight",
 			"shoulderCamFramesAcross", "tabOn:Shoulder Cam/page:wheelzoom", "wheelZoomStep", "wheelZoomGlide", "wheelZoomFast",
-			"wheelZoomFastStep", "wheelZoomRate" },
+			"wheelZoomFastStep", "wheelZoomRate", "cameraModes", "cameraControls", "tabOn:Shoulder Cam/page:turning",
+			"tabOn:Shoulder Cam/page:mouselook", "shoulderCamTalkTurn", "mouseLookMark", "wheelZoomAction" },
 		context = function()
 			local d = Debug()
 			return ("shoulder %s applied %s paused %s | spot %s height %s side %s | %s %s, pad %s"):format(
@@ -10535,11 +10536,18 @@ if ns.TestKit then
 				r:Shot("Shoulder Cam page: dragged to the left shoulder", { behind = panel })
 			end },
 			{ key = "turning", title = "the Turning tab, and what each setting is off with", handsOff = true, run = function(r)
+				for _, key in ipairs({ "cameraModes", "cameraControls", "tabOn:Shoulder Cam/page:turning", "shoulderCamTalkTurn" }) do
+					r:Set(key, true) -- (off, the picture is at rest)
+				end
 				local page, host = Open(r, ns.controlsPage and ns.controlsPage.TURNING_TAB or 1, true)
 				if not page then return end
 				local panel = SettingsPanel or UIParent
 				local shown, clear, misplaced = 0, 0, {}
 				for _, key in ipairs(TURNING) do
+					-- (Under its line, one open at a time.)
+					page.turning.Pick((key == "shoulderCamTalkTime" or key == "shoulderCamTargetBack" or key == "shoulderCamSoftGlide")
+						and "enemy" or "talk")
+					r:Sleep(0.1)
 					local control = Find(host, key)
 					if control and control:IsVisible() then
 						shown = shown + 1
@@ -10557,7 +10565,80 @@ if ns.TestKit then
 					and Under("shoulderCamAllowVista") == "shoulderCam"
 					and Under("shoulderCamSpot") == "shoulderCam",
 					"Turning's settings off with its own tab, the Shoulder Cam's with its page")
+				page.turning.picture.Stop()
+				page.turning.Pick(nil)
 				r:Shot("Turning tab", { behind = panel })
+				page.turning.Pick("talk")
+				page.turning.picture.Play()
+				r:Sleep((tonumber(ns.db.shoulderCamTalkIn) or 3) + 0.8)
+				r:Verdict(page.turning.chip.said == ns.L["Talking"], "the picture turned to the innkeeper (chip: " .. Text(page.turning.chip.said) .. ")")
+				-- (The innkeeper's by her creature id: no model means the picture is empty there.)
+				local function Has(model) return model.GetModelFileID and model:GetModelFileID() end
+				local view = page.turning.view
+				r:Verdict(Has(view.friend.model) ~= nil and Has(view.foe.model) ~= nil and Has(view.you) ~= nil,
+					("models: innkeeper %s, gnoll %s, you %s"):format(Text(Has(view.friend.model)), Text(Has(view.foe.model)), Text(Has(view.you))))
+				r:Shot("Turning tab, NPCs open, turned to the innkeeper", { behind = panel })
+			end },
+			-- (2026-12-25: Sway, Mouse and Wheel as one page each. Sway isn't turned on here: that needs a reload.)
+			{ key = "controlstabs", title = "the Sway, Mouse and Wheel tabs: the picture plays, everything out clear", handsOff = true,
+				run = function(r)
+				for _, key in ipairs({ "cameraModes", "cameraControls", "tabOn:Shoulder Cam/page:mouselook",
+					"tabOn:Shoulder Cam/page:wheelzoom", "mouseLookMark" }) do
+					r:Set(key, true)
+				end
+				r:Set("wheelZoomAction", false)
+				local page = Open(r, ns.controlsPage and ns.controlsPage.HEAD_SWAY_TAB or 2, true)
+				if not page then return end
+				local panel = SettingsPanel or UIParent
+				local function Over(T, what)
+					local hits = {}
+					for _, card in ipairs(T.P.cards) do
+						for _, row in ipairs(card.lines) do
+							local control = row.slider or row.switch or row.picks
+							if control and control:IsVisible() then
+								local over = r:Overlaps(control, panel)
+								-- (A long page's last rows are under the window's bottom until you scroll, run q8eeb.)
+								for i = #over, 1, -1 do
+									if over[i]:find("past the edge", 1, true) then table.remove(over, i) end
+								end
+								if #over > 0 then hits[#hits + 1] = Text(row.label) .. ": " .. table.concat(over, ", ") end
+							end
+						end
+					end
+					r:Verdict(#hits == 0, what .. ": nothing over its controls " .. table.concat(hits, "; "))
+				end
+				local function File(model) return Text(model.GetModelFileID and model:GetModelFileID()) end
+				for _, case in ipairs({ { "Sway", ns.headSwayTab, page.HEAD_SWAY_TAB }, { "Mouse", ns.mouseLookTab, page.MOUSE_LOOK_TAB },
+					{ "Wheel", ns.wheelZoomTab, page.WHEEL_ZOOM_TAB } }) do
+					local name, T = case[1], case[2]
+					page.Pick(case[3])
+					r:Sleep(1.2)
+					local on = T.P.On()
+					r:Verdict(T.picture.Playing() == on, ("%s: %s, its picture %s (chip: %s)"):format(name, on and "on" or "off",
+						T.picture.Playing() and "plays" or "is at rest", Text(T.chip.said)))
+					r:Log(("%s: you %s, innkeeper %s, gnoll %s"):format(name, File(T.view.you), T.view.friend and File(T.view.friend.model) or "-",
+						T.view.foe and File(T.view.foe.model) or "-"))
+					r:Shot(name .. " tab, playing", { behind = panel })
+					T.picture.Stop()
+					T.P.moreOpen = true
+					T.P.Layout()
+					r:Sleep(0.3)
+					Over(T, name .. ", + More open")
+					r:Shot(name .. " tab, + More open", { behind = panel })
+					T.P.moreOpen = false
+					T.P.Layout()
+				end
+				local wheel = ns.wheelZoomTab
+				wheel.pick.buttons[2]:Click()
+				r:Sleep(0.4)
+				r:Verdict(ns.db.wheelZoomAction == true and wheel.line:IsVisible() and not wheel.step:GetParent():IsVisible(),
+					("Action picked: its places on a line (saved %s, line %s, Each notch %s)"):format(Text(ns.db.wheelZoomAction),
+					Text(wheel.line:IsVisible()), Text(wheel.step:GetParent():IsVisible())))
+				wheel.picture.Stop()
+				Over(wheel, "Wheel, Action")
+				r:Shot("Wheel tab, Action", { behind = panel })
+				ns.TestKit.CloseSettings()
+				r:Sleep(0.3)
 			end },
 			-- (2026-12-10: a form's own Horizontal and Vertical offsets on the
 			-- Calibrate grid, clicked as a player does; your measurements
@@ -11411,6 +11492,11 @@ if ns.TestKit then
 				local page, host = Open(r, ns.controlsPage and ns.controlsPage.WHEEL_ZOOM_TAB or 4, true)
 				if not page then return end
 				local panel = SettingsPanel or UIParent
+				local wzt = ns.wheelZoomTab
+				-- (Extra under its line, Camera speed under + More.)
+				wzt.P.moreOpen = true
+				wzt.P.Open(wzt.fast:GetParent(), true)
+				r:Sleep(0.2)
 				local shown, clear, hit = 0, 0, {}
 				for _, key in ipairs({ "wheelZoomStep", "wheelZoomGlide", "wheelZoomRate", "wheelZoomFast", "wheelZoomFastStep" }) do
 					local control = Find(host, key)
@@ -11442,16 +11528,16 @@ if ns.TestKit then
 						("%s: slider runs %s to %s (want 0 to %s), at 0 it reads %s, at the top %s"):format(key, Text(lo), Text(hi),
 						tops[key], Text(zero), Text(top)))
 				end
-				-- (Its words are the header's tip since 2026-12-17, the user: no paragraph under it.)
-				local wzt = ns.wheelZoomTab or {}
-				local onEnter = wzt.tip and wzt.tip:GetScript("OnEnter")
-				if onEnter then onEnter(wzt.tip) end
-				local tipText = GameTooltip:IsShown() and GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText() or ""
-				r:Verdict(wzt.tip and wzt.tip:IsVisible() and wzt.tip:GetWidth() > 20 and tipText:find("smooth mouse wheel", 1, true) ~= nil,
-					("the header shows the tip on mouseover (hover area %.0f wide, tip: %s)"):format(wzt.tip and wzt.tip:GetWidth() or 0,
-					Text(tipText)))
-				r:Shot("Wheel Zoom tab, the header's tip", { behind = panel })
-				GameTooltip:Hide()
+				-- (The wheel over the picture: the picture zooms, the camera doesn't.)
+				wzt.picture.Stop()
+				r:Sleep(0.8)
+				local cameraWas, pictureWas = Zoom(), wzt.zoom.yards
+				wzt.picture:GetScript("OnMouseWheel")(wzt.picture, -1)
+				r:Sleep(0.8)
+				r:Verdict(math.abs(Zoom() - cameraWas) < 0.05 and wzt.zoom.yards - pictureWas > 0.8,
+					("a notch over the picture: the picture %.1f -> %.1f yd, the camera still (%.2f -> %.2f)"):format(pictureWas,
+					wzt.zoom.yards, cameraWas, Zoom()))
+				r:Shot("Wheel Zoom tab, all of it open", { behind = panel })
 				ns.TestKit.CloseSettings()
 				-- Scripted notches (as the wheel's key sends them), from 12 yards.
 				local function To(yards)
@@ -12708,7 +12794,8 @@ if ns.TestKit then
 				page.Pick(page.WHEEL_ZOOM_TAB)
 				r:Sleep(0.5)
 				local tab = ns.wheelZoomTab
-				r:Verdict(tab.action:IsVisible() and not tab.smooth:IsVisible(), "Action picked: its settings only on the page")
+				tab.picture.Stop() -- (at rest it follows the camera)
+				r:Verdict(tab.line:IsVisible() and not tab.step:IsVisible(), "Action picked: its settings only on the page")
 				r:Shot("Wheel tab, Action", { behind = SettingsPanel })
 				-- (The stop the camera is on has a gold ring, 2026-12-23, a player-side report: from
 				-- first person out one scroll to 5 yd it stayed white. With the page open, the camera's
@@ -12719,7 +12806,7 @@ if ns.TestKit then
 					local at = {}
 					for i, dot in ipairs(stopLine.dots) do
 						local cr, cg, cb = dot.ring:GetVertexColor()
-						if cr and cr > 0.85 and cg < 0.8 and cb < 0.3 then at[#at + 1] = i end
+						if cr and cr > 0.95 and cg < 0.85 and cb < 0.3 then at[#at + 1] = i end
 					end
 					return #at == 0 and "none" or table.concat(at, ",")
 				end
@@ -12728,7 +12815,7 @@ if ns.TestKit then
 				local zoomOpen = Zoom()
 				for _, case in ipairs({ { "Behind", 5, 2 }, { "Medium", 12, 3 } }) do
 					To(case[2])
-					r:Sleep(0.3)
+					r:Sleep(0.6)
 					r:Verdict(GoldAt() == tostring(case[3]), ("GOLD %s | camera at %.2f: gold ring %s, for %d"):format(case[1], Zoom(), GoldAt(), case[3]))
 				end
 				To(5)
@@ -12747,22 +12834,15 @@ if ns.TestKit then
 				To(zoomOpen)
 				r:Keep("hold", nil)
 				ns.shoulderTestHold = nil
-				-- (The pause box: typed with a comma, as the player would leave it.)
-				local box = tab.pause and tab.pause.box
-				if not box then return r:Fail("no pause box") end
-				box:SetFocus()
-				box:SetText("0,8")
-				box:ClearFocus()
+				tab.pause:SetValue(0.8)
 				r:Sleep(0.3)
-				r:Verdict(ns.db.wheelZoomPause == 0.8 and box:GetText() == "0.8",
-					("ACTION pause box | typed 0,8: saved %s, shows %s"):format(Text(ns.db.wheelZoomPause), Text(box:GetText())))
-				r:Shot("Wheel tab, pause typed", { behind = SettingsPanel })
+				r:Verdict(math.abs(ns.db.wheelZoomPause - 0.8) < 1e-6 and (tab.pause.title:GetText() or ""):find("0.8", 1, true) ~= nil,
+					("ACTION pause | moved to 0.8: saved %s, shows %s"):format(Text(ns.db.wheelZoomPause), Text(tab.pause.title:GetText())))
 				r:Set("wheelZoomPause", 1)
 				tab.pause:Refresh()
-				r:Set("wheelZoomAction", false)
-				tab.cards:Refresh()
+				tab.pick.buttons[1]:Click()
 				r:Sleep(0.3)
-				r:Verdict(tab.smooth:IsVisible() and not tab.action:IsVisible(), "Smooth picked: its settings only")
+				r:Verdict(ns.db.wheelZoomAction == false and tab.step:IsVisible() and not tab.line:IsVisible(), "Smooth picked: its settings only")
 				r:Shot("Wheel tab, Smooth", { behind = SettingsPanel })
 				ns.TestKit.CloseSettings()
 				SetCVar("cameraDistanceMaxZoomFactor", tostring(maxWas))
@@ -14079,12 +14159,9 @@ do
 		-- off then on by the right-click's own path (ns.FlipSettingKey).
 		local function LineFollows(when)
 			local tab, owed = ns.headSwayTab, ns.HeadSwayReloadOwed()
-			local text = tab and tab.line:GetText()
-			-- (Owed: what waits, said; not: the grey line. 2026-12-11 words.)
-			local quiet = "Changes here apply after a reload or your next login."
-			r:Verdict(tab ~= nil and (owed and text ~= quiet or not owed and text == quiet) and tab.button:IsShown() == owed,
-				("%s: the reload line follows (owed %s, line \"%s\", button %s)"):format(when, Text(owed), Text(text),
-				Text(tab and tab.button:IsShown())))
+			r:Verdict(tab ~= nil and tab.button:IsShown() == owed and tab.dot:IsShown() == owed,
+				("%s: the Reload button and the tab's dot follow (owed %s, button %s, dot %s)"):format(when, Text(owed),
+				Text(tab and tab.button:IsShown()), Text(tab and tab.dot:IsShown())))
 		end
 		LineFollows("tab off")
 		local flipped = ns.FlipSettingKey(ns.HEAD_SWAY_TAB_KEY)
@@ -14107,6 +14184,9 @@ do
 		local panel = SettingsPanel or host
 		local missing, crowded = {}, {}
 		local keys = {}
+		ns.headSwayTab.P.moreOpen = true -- (five of them under + More)
+		ns.headSwayTab.P.Layout()
+		r:Sleep(0.2)
 		r:Verdict(Find(host, "headSway") == nil, "no Head Sway box on the tab (the tab's switch is its on/off)")
 		for _, pair in ipairs(ns.HEAD_SWAY_CVARS) do keys[#keys + 1] = pair[1] end
 		for _, key in ipairs(keys) do
@@ -14120,27 +14200,11 @@ do
 				if #hits > 0 then crowded[#crowded + 1] = key .. ": " .. table.concat(hits, ", ") end
 			end
 		end
-		-- (The 2026-12-11 look: the reload line and its button under the
-		-- switch, and the three section headers, checked as the controls are.)
 		local tab = ns.headSwayTab
-		if ns.ShowHeadSwayOwed then ns.ShowHeadSwayOwed() end -- (owed here: the button shows)
-		if not tab then
-			missing[#missing + 1] = "ns.headSwayTab"
-		else
-			local parts = { ["reload line"] = tab.line, ["Reload button"] = tab.button }
-			for _, header in ipairs(tab.headers) do parts[header:GetText() .. " header"] = header end
-			for name, part in pairs(parts) do
-				if not part:IsVisible() then
-					missing[#missing + 1] = name .. " (hidden)"
-				else
-					local hits = r:Overlaps(part, panel)
-					if #hits > 0 then crowded[#crowded + 1] = name .. ": " .. table.concat(hits, ", ") end
-				end
-			end
-		end
+		ns.CheckHeadSwayReload() -- (owed here: the button shows)
+		if not tab.button:IsVisible() then missing[#missing + 1] = "Reload button (hidden)" end
 		r:Verdict(#missing == 0, "every Head Sway control on the tab" .. (#missing > 0 and (": missing " .. table.concat(missing, ", ")) or ""))
 		r:Verdict(#crowded == 0, "nothing on the tab overlaps" .. (#crowded > 0 and (": " .. table.concat(crowded, "; ")) or ""))
-		if ns.ShowHeadSwayOwed then ns.ShowHeadSwayOwed() end
 		r:Verdict(ns.HeadSwayReloadOwed and ns.HeadSwayReloadOwed() == true,
 			("the reload is owed after turning it on (loaded as %s)"):format(Text(ns.HeadSwayLoadedState and ns.HeadSwayLoadedState())))
 		r:Shot("the Head Sway tab, on, Strength 4, Reload to apply showing", { behind = host })
@@ -14443,14 +14507,10 @@ do
 		page.Pick(page.HEAD_SWAY_TAB)
 		r:Sleep(0.4)
 		local host, tab = page.hosts[page.HEAD_SWAY_TAB], ns.headSwayTab
-		if not (tab and tab.dot and tab.notes) then return r:Fail("the tab's line, dot or notes weren't made") end
+		if not (tab and tab.dot and tab.button) then return r:Fail("the tab's button or dot weren't made") end
 		if ns.PopupVisible(BOX) then ns.HidePopup(BOX) end
 		-- One change: Strength a step from what this load wrote (on), or the tab
 		-- turned on (loaded off). Through the slider, as a drag is.
-		local strength
-		for _, note in ipairs(tab.notes) do
-			if note[1] == "headSwayStrength" then strength = note[2] end
-		end
 		local function Slider(key)
 			local function Walk(frame, depth)
 				if depth > 30 then return nil end
@@ -14462,7 +14522,6 @@ do
 			end
 			return Walk(host, 0)
 		end
-		local want
 		if loaded == "on" then
 			r:Set("tabOn:Shoulder Cam/page:headsway", true)
 			local slider = Slider("headSwayStrength")
@@ -14470,33 +14529,16 @@ do
 			if not slider then return r:Fail("no Strength slider on the tab") end
 			r:Set("headSwayStrength", was) -- (kept to put back)
 			slider:SetValue(was >= 4.5 and was - 0.5 or was + 0.5)
-			want = "1 setting changed: it applies after a reload or your next login."
 		else
 			r:Set("tabOn:Shoulder Cam/page:headsway", false)
 			ns.FlipSettingKey(ns.HEAD_SWAY_TAB_KEY)
-			want = "Head Sway turns on after a reload or your next login."
 		end
 		r:Sleep(0.3)
-		local text = tab.line:GetText()
-		r:Log(("loaded as %s; line \"%s\"; button %s, dot %s, Strength note %s; reasons %s"):format(Text(loaded), Text(text),
-			Text(tab.button:IsShown()), Text(tab.dot:IsShown()), Text(strength and strength:IsShown() and strength:GetText()),
-			Text(ns.ReloadReasons())))
-		r:Verdict(text == want and tab.button:IsShown() and tab.dot:IsShown(),
-			("a change: the line says what waits, its button and the tab's dot show (\"%s\")"):format(Text(text)))
-		if loaded == "on" then
-			r:Verdict(strength and strength:IsShown() and (strength:GetText() or ""):find("^in use: ") ~= nil,
-				"...Strength says the value in use: " .. Text(strength and strength:GetText()))
-		end
+		r:Log(("loaded as %s; button %s, dot %s; reasons %s"):format(Text(loaded), Text(tab.button:IsShown()),
+			Text(tab.dot:IsShown()), Text(ns.ReloadReasons())))
+		r:Verdict(tab.button:IsShown() and tab.dot:IsShown(), "a change: the picture's Reload button and the tab's dot show")
 		r:Verdict(not ns.PopupVisible(BOX) and not ns.PopupVisible("CINEMATIC_RELOAD_NOW"), "...no box at the change")
-		local crowded = {}
-		for name, part in pairs({ line = tab.line, button = tab.button, note = strength }) do
-			if part:IsVisible() then
-				local hits = r:Overlaps(part, SettingsPanel or host)
-				if #hits > 0 then crowded[#crowded + 1] = name .. ": " .. table.concat(hits, ", ") end
-			end
-		end
-		r:Verdict(#crowded == 0, "the line, button and note overlap nothing" .. (#crowded > 0 and (": " .. table.concat(crowded, "; ")) or ""))
-		r:Shot("the Head Sway tab with a change waiting: line, button, dot, in use", { behind = host })
+		r:Shot("the Head Sway tab with a change waiting: button, dot", { behind = host })
 		-- Its button: our one box.
 		tab.button:Click()
 		r:Sleep(0.4)
@@ -14893,7 +14935,7 @@ do
 			steps = { step,
 				-- (2026-12-20: the Wheel Zoom tab with DynamicCam loaded: the note says whose
 				-- zoom it is, the sliders are grey, nothing covers anything, a shot of it.)
-				{ key = "asidenote", title = "the Wheel Zoom tab with DynamicCam loaded: the note and the grey sliders", run = function(r)
+				{ key = "asidenote", title = "the Wheel Zoom tab with DynamicCam loaded: whose zoom it is and the grey sliders", run = function(r)
 					local TAB = ns.WHEEL_ZOOM_TAB_KEY
 					if not TAB then return r:Fail("no Wheel Zoom in this build") end
 					if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
@@ -14911,10 +14953,12 @@ do
 					page.Pick(tab)
 					r:Sleep(0.6)
 					local wzt = ns.wheelZoomTab or {}
-					local note = wzt.note
-					local words = note and note.GetText and note:GetText() or ""
-					r:Verdict(note ~= nil and note:IsVisible() and words:find("DynamicCam", 1, true) ~= nil,
-						("the note is on the tab and names DynamicCam: %s"):format(Text(words)))
+					local note = wzt.chip
+					wzt.P.moreOpen = true
+					wzt.P.Open(wzt.fast:GetParent(), true)
+					r:Sleep(0.3)
+					r:Verdict(note:IsVisible() and Text(note.said):find("DynamicCam", 1, true) ~= nil,
+						("the picture names DynamicCam: %s"):format(Text(note.said)))
 					local panel = SettingsPanel or UIParent
 					local grey, covered = 0, {}
 					for _, key in ipairs({ "step", "glide", "rate", "fast", "extra" }) do

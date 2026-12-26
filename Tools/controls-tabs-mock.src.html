@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Controls tabs (mock)</title>
+<style>/*CSS*/
+.row{height:36px}.n{width:176px}.n.long{width:auto}
+.tabs{display:flex;align-items:flex-end;gap:4px;flex:none;height:32px;margin-bottom:10px}
+.tabs button.t{height:24px;padding:0 11px;border:1px solid #4a4a50;border-bottom:0;border-radius:7px 7px 0 0;background:#101011;color:#ffd100;font-size:12px}
+.tabs .t.no{color:#808085}.tabs .cur{height:31px;display:flex;align-items:center;gap:14px;padding:0 9px 0 12px;border:1px solid #8a7420;border-bottom:0;border-radius:8px 8px 0 0;background:#232326;font-size:12px}
+.tabs .sw{width:28px;height:14px}.tabs .sw:after{width:10px;height:10px}.tabs .sw.on:after{left:15px}
+.tabs .t[disabled]{cursor:default}
+#pic{height:240px}#cv{width:560px;height:240px}
+.chip{position:absolute;left:12px;top:11px;padding:3px 9px;border-radius:9px;background:#000000a0;font-size:11px;color:#ddd}.chip:empty{display:none}
+.pill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:6px 16px;border:1px solid #ffd1008c;border-radius:8px;background:#2b240cf0;color:#ffd100;font-size:12px}.pill[hidden]{display:none}
+.show{height:50px;align-items:flex-end;padding-bottom:9px}.show .c{width:62px;text-align:center;font-size:12px;color:#999;position:relative;flex:none}
+.show .c em{position:absolute;left:0;right:0;top:-19px;font-style:normal;font-size:11px}.show .c.w{width:104px}
+.end{margin-left:auto;margin-right:26px}.keys{display:flex;gap:8px;margin-left:auto}.key.none{color:#808085;border-color:#3d3d42}
+.gap{margin-top:12px}.stops{height:86px;position:relative}
+.stops .rail{position:absolute;left:48px;width:452px;top:28px;height:4px;border-radius:2px;background:#38383c}
+.stop{position:absolute;top:16px;width:28px;height:28px;margin-left:-14px;touch-action:none}
+.stop:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#efece4}.stop.no:before{background:#1c1c1f;border:3px solid #59595e}
+.stop.at:before{background:#ffd100}.stop span{position:absolute;top:29px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;text-align:center;line-height:14px;color:#ddd}
+.stop.no span{color:#77777c}.stop small{display:block;color:#909095;font-size:11px}
+#body.off{pointer-events:none}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<div class="win"><div class="ttl">Options</div><nav class="tree" id="tree"></nav>
+<div class="main"><div class="crumb" id="crumb"></div><div class="tabs" id="tabs"></div>
+<div class="pic" id="pic"><canvas id="cv" width="1120" height="480" aria-label="What you would see"></canvas><div class="chip" id="chip"></div>
+<button class="eye" id="eye" aria-label="Play"><svg viewBox="0 0 26 22"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle cx="13" cy="11" r="4" fill="#ffd100"/></svg></button>
+<button class="pill" id="reload" hidden title="Head Sway is read as the game loads">Reload to apply</button></div>
+<div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const ART=/*ART*/{};
+/* every setting keeps its saved name and its default */
+const D={shoulderCamTalkTurn:true,shoulderCamTalkTurnAlways:false,shoulderCamTalkIn:3,shoulderCamTalkOut:3,shoulderCamEscTarget:true,
+ shoulderCamTargetTurn:true,shoulderCamTargetTurnAlways:false,shoulderCamTalkTime:3,shoulderCamTargetBack:3,shoulderCamSoftGlide:true,shoulderCamTargetFollow:false,
+ headSwayStrength:2,headSwayMoving:1,headSwayStanding:.3,headSwayRange:20,headSwayDeadZone:0,headSwayMovingDamp:10,headSwayStandingDamp:10,headSwayFirstDamp:20,
+ mouseLookClick:false,mouseLookMark:true,mouseLookComeBack:true,mouseLookLetGo:true,
+ wheelZoomAction:false,wheelZoomStep:1,wheelZoomGlide:.15,wheelZoomFast:true,wheelZoomFastStep:2,wheelZoomRate:1,wheelZoomPause:1,wheelZoomActionSpeed:4,
+ wheelZoomBehind:5,wheelZoomMedium:10,wheelZoomFar:15,wheelZoomSkipFirst:false,wheelZoomSkipBehind:false,wheelZoomSkipMedium:false,wheelZoomSkipFar:false,wheelZoomSkipMax:false};
+const TABS=[["turning","Turning","Turning"],["sway","Sway","Head Sway"],["mouse","Mouse","Mouse Look"],["wheel","Wheel","Wheel Zoom"]];
+const FAR=28.5,STOPS=[["First person","wheelZoomSkipFirst"],["Behind","wheelZoomSkipBehind","wheelZoomBehind"],["Medium","wheelZoomSkipMedium","wheelZoomMedium"],["Far","wheelZoomSkipFar","wheelZoomFar"],["Max","wheelZoomSkipMax"]];
+let S={...D},loaded={...D},on={turning:true,sway:true,mouse:true,wheel:true},Q=new URLSearchParams(location.search);
+let tab=Q.get("tab")||"turning",open=Q.get("open"),more=Q.has("more"),play=null;
+if(Q.has("action"))S.wheelZoomAction=true;
+const $=i=>document.getElementById(i),cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=k=>{k=cl(k);return k*k*(3-2*k)};
+const sec=v=>v.toFixed(1)+" sec",yd=v=>v<=0?"Off":v.toFixed(1)+" yards";
+const sw=(k,l)=>`<button class="sw ${S[k]?"on":""}" role="switch" aria-checked="${!!S[k]}" data-k="${k}" aria-label="${l}"></button>`;
+const slide=(l,k,a,b,st,f,tip="")=>{const p=(S[k]-a)/(b-a)*100;return `<div class="row" title="${tip}"><span class="n">${l}</span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${f(S[k])}</span></div>`};
+const flip=(l,k,tip="")=>`<div class="row" title="${tip}"><span class="n long">${l}</span><span class="sp"></span>${sw(k,l)}<span class="ch"></span></div>`;
+function row(id,l,k,v,sub,tip=""){const can=S[k],is=can&&open===id;return `<div class="row ${can?"go":""} ${is?"open":""}" ${can?`data-open="${id}"`:""} title="${tip}"><span class="n">${l}</span><span class="v">${can?v:""}</span><span class="sp"></span>${sw(k,l)}<button class="ch" ${can?"":"disabled"} aria-expanded="${is}" aria-label="${l}, more">${can?is?"\u2212":"\u203a":""}</button></div>${is?`<div class="sub">${sub()}</div>`:""}`}
+const showIn=k=>`<div class="row show"><span class="n">Show in</span><span class="c"><em style="color:#ffd100">Always</em><input type="checkbox" data-k="${k}" ${S[k]?"checked":""} aria-label="Always"></span><span class="c"><em style="color:#e8685a">Combat</em>not</span><span class="c w"><em style="color:#7ab8e8">Location</em>not indoors</span></div>`;
+const where=k=>S[k]?"Always":"Not indoors, not in combat";
+const moreCard=h=>`<button class="more" data-more="1" aria-expanded="${more}">${more?"\u2212":"+"} More</button>${more?`<div class="card">${h()}</div>`:""}`;
+const PAGES={
+ turning:()=>`<div class="card">`
+  +row("talk","NPCs you talk to","shoulderCamTalkTurn",where("shoulderCamTalkTurnAlways"),()=>showIn("shoulderCamTalkTurnAlways")
+   +slide("Turn","shoulderCamTalkIn",.5,4,.5,sec)+slide("Turn back","shoulderCamTalkOut",.5,4,.5,sec)
+   +flip("Clear target on Esc","shoulderCamEscTarget","Escape clears your target and closes an NPC's window in one press."),"The camera turns toward the NPC you talk to while their window is open.")
+  +row("enemy","Enemies you target","shoulderCamTargetTurn",where("shoulderCamTargetTurnAlways"),()=>showIn("shoulderCamTargetTurnAlways")
+   +slide("Turn","shoulderCamTalkTime",.5,4,.5,sec)+slide("Turn back","shoulderCamTargetBack",.5,4,.5,sec)
+   +flip("Glide back when you clear your target","shoulderCamSoftGlide","Off: it snaps back.")
+   +flip("Follow HUD moves with the turn","shoulderCamTargetFollow","Needs Follow HUD on."),"The camera turns slowly toward the enemy you target.")+`</div>`,
+ sway:()=>`<div class="card">`+slide("Strength","headSwayStrength",0,5,.1,v=>v.toFixed(1),"How strongly the camera follows your head.")
+  +slide("While moving","headSwayMoving",0,1,.05,v=>Math.round(v*100)+"%")+slide("Standing still","headSwayStanding",0,1,.05,v=>Math.round(v*100)+"%")+`</div>`
+  +moreCard(()=>slide("Up to","headSwayRange",0,50,1,v=>v+" yards","Zoomed out past this, it follows your head less.")
+   +slide("Dead zone","headSwayDeadZone",0,.5,.005,v=>v.toFixed(3),"Small head movements inside this are ignored.")
+   +slide("Catch up, moving","headSwayMovingDamp",1,20,1,v=>v,"Lower is softer.")+slide("Catch up, standing","headSwayStandingDamp",1,20,1,v=>v,"Lower is softer.")
+   +slide("Catch up, first person","headSwayFirstDamp",1,20,1,v=>v,"Lower is softer.")),
+ mouse:()=>`<div class="card"><div class="row" title="Hides the cursor and turns the camera with the mouse. Press it again to get the cursor back."><span class="n">Key</span><span class="keys"><button class="key">NumPad 5</button><button class="key none">Not bound</button></span><span class="ch"></span></div>`
+  +flip("Left-click what you point at","mouseLookClick","A left click talks, loots, uses or attacks what the pointer is on.")
+  +flip("Mark what you point at","mouseLookMark","A small mark by the pointer on what isn't your target.")+`</div>`
+  +moreCard(()=>flip("Stay on after a right click","mouseLookComeBack","Off: a right click turns Mouse Look off.")
+   +flip("Let go for windows, chat and ground spells","mouseLookLetGo","The cursor comes back while a window is open, you type, or a spell picks its spot.")),
+ wheel:()=>`<div class="card"><div class="row"><span class="n">Zoom</span><span class="seg">${[[false,"Smooth"],[true,"Action"]].map(([v,l])=>`<button data-act="${v}" class="${S.wheelZoomAction===v?"on":""}" aria-pressed="${S.wheelZoomAction===v}" title="${v?"A scroll goes to the next stop.":"Every notch zooms a little."}">${l}</button>`).join("")}</span></div>`
+  +(S.wheelZoomAction?`<div class="row stops"><span class="rail"></span>${STOPS.map(([l,skip],i)=>`<button class="stop ${S[skip]?"no":""}" data-stop="${i}" style="left:${stopX(i)}px" title="${STOPS[i][2]?"Drag to move this stop. Click to turn it off or on.":"Click to turn this stop off or on."}" aria-pressed="${!S[skip]}" aria-label="${l}"><span>${l}<small>${STOPS[i][2]?Math.round(stopAt(i))+" yd":"&nbsp;"}</small></span></button>`).join("")}</div>`
+   +slide("Pause","wheelZoomPause",.1,5,.1,sec,"How long before another scroll the same way moves on again.")+`</div>`
+   +moreCard(()=>slide("Camera speed","wheelZoomActionSpeed",1,5,.5,v=>v.toFixed(1)+"x","How fast the camera gets to the next stop."))
+  :slide("Each notch","wheelZoomStep",0,10,.5,yd,"At Off, the game's own 1 yard.")+slide("Glide","wheelZoomGlide",0,1,.05,v=>v<=0?"Off":v.toFixed(2)+" sec","At Off, the game's own zoom.")
+   +row("fast","Faster when you scroll fast","wheelZoomFast","",()=>slide("Extra each notch","wheelZoomFastStep",0,10,.5,yd)).replace('class="n"','class="n long"')+`</div>`
+   +moreCard(()=>slide("Camera speed","wheelZoomRate",0,5,.1,v=>v<=1?"Off":v.toFixed(1)+"x","Higher zooms farther and faster when you scroll quickly.")))};
+const stopAt=i=>i===0?0:i===4?FAR:Math.min(S[STOPS[i][2]],FAR);
+function stopX(i){const x=n=>48+Math.sqrt(stopAt(n)/FAR)*452;let at=x(4);for(let n=3;n>=i;n--)at=n?Math.min(x(n),at-62):x(0);return at}
+const TREE=[["l0","Cinematic"],["l1 w","Interface"],["l1","Camera"],["l2 w","Shoulder Cam"],["l2 w","Auto Cams"],["l2 w","Quick Cams"],["l2 sel","Controls"],["l1 w","Atmosphere"],["l1 w","Visions"],["l1 w","Help & Community"]];
+const owed=()=>Object.keys(S).some(k=>k.startsWith("headSway")&&S[k]!==loaded[k])||on.sway!==(loaded.on??true);
+function draw(){
+ $("bar").innerHTML=`<button data-reset="1">Reset the mock</button>`;
+ $("tree").innerHTML=TREE.map(([c,n])=>`<div class="${c}">${n}</div>`).join("");
+ $("crumb").innerHTML=`Cinematic <i>&gt;</i> Camera <i>&gt;</i> <b>Controls</b><span class="sw on"></span><span class="sp"></span>...`;
+ $("tabs").innerHTML=TABS.map(([k,l,full])=>k===tab?`<div class="cur" title="${full}">${l}<button class="sw ${on[k]?"on":""}" role="switch" aria-checked="${on[k]}" data-on="${k}" aria-label="${full}"></button></div>`:`<button class="t ${on[k]?"":"no"}" data-tab="${k}" title="${full}">${l}</button>`).join("")+`<button class="t no" disabled title="Done already: not in this mock">Follow Turns</button>`;
+ $("body").innerHTML=PAGES[tab]();$("body").className=on[tab]?"":"off";$("cv").style.opacity=on[tab]?1:.45;
+ $("reload").hidden=!(tab==="sway"&&owed())}
+/* ---- the picture, 560 by 240: one place, seen as each tab changes it */
+const img={},W=560,H=240,x=$("cv").getContext("2d");let last=0,you={off:0,bobX:0,bobY:0},cam={x:0,y:0},zoom=10;
+const SPOT={foe:205,npc:-215,crate:-92};/* where things stand, from the middle */
+/* pan: how far the view has turned (px). near: how big things are. y: the view's own up and down. */
+function world(pan,y,near){const s=(1+.1*near)*1.95,bw=W*s,bh=bw*img.scene.height/img.scene.width;x.drawImage(img.scene,(W-bw)/2-pan,(H-bh)/2+y,bw,bh)}
+function stand(im,cx,foot,h,flip){const w=h*im.width/im.height;x.save();x.translate(cx,foot);x.save();x.scale(1,.22);const g=x.createRadialGradient(0,0,2,0,0,h*.36);g.addColorStop(0,"#000a");g.addColorStop(1,"#0000");x.fillStyle=g;x.fillRect(-h,-h,h*2,h*2);x.restore();if(flip)x.scale(-1,1);x.drawImage(im,-w/2,-h,w,h);x.restore()}
+function label(t,cx,y,c){x.font='12px "Friz Quadrata TT",Georgia,serif';x.textAlign="center";x.lineJoin="round";x.lineWidth=3;x.strokeStyle="#000c";x.strokeText(t,cx,y);x.fillStyle=c;x.fillText(t,cx,y)}
+function people(pan,y,names){stand(img.foe,W/2+SPOT.foe-pan,186+y,104);const n=W/2+SPOT.npc-pan;
+ const fw=62*img.friend.width/img.friend.height;x.drawImage(img.friend,n-fw/2,98+y,fw,62);stand(img.crate,n-13,182+y,50);stand(img.crate,n+13,184+y,50,true);
+ if(names){label("Dalaran Ogre",W/2+SPOT.foe-pan,72+y,"#ff6055");label("Innkeeper Allison",n,90+y,"#6dea77")}}
+function me(dx=0,dy=0,h=122){stand(img.you,W/2+dx,H-22+dy,h)}
+const DRAW={
+ turning(t){/* the open line's turn, or both one after the other */
+  const list=(open==="talk"?["talk"]:open==="enemy"?["enemy"]:["talk","enemy"]).filter(k=>S[k==="talk"?"shoulderCamTalkTurn":"shoulderCamTargetTurn"]);let pan=0,at=.4,done=true,word="";
+  if(t!==null)for(const k of list){const a=k==="talk"?S.shoulderCamTalkIn:S.shoulderCamTalkTime,snap=k==="enemy"&&!S.shoulderCamSoftGlide,b=snap?.05:k==="talk"?S.shoulderCamTalkOut:S.shoulderCamTargetBack,to=k==="talk"?SPOT.npc+95:SPOT.foe-95,u=t-at;
+   if(u>0&&u<a+.8+b){pan=to*(u<a?ease(u/a):u<a+.8?1:1-ease((u-a-.8)/b));word=u<a+.8?k==="talk"?"Talking":"Targeted":""}
+   at+=a+.8+b+.4;if(t<at)done=false}
+  world(pan,0,0);people(pan,0,true);me();return [done,word]},
+ sway(t,dt){/* 4 s of walking, then 3 standing. The view follows the head as much and as softly as the sliders say. */
+  const walk=t!==null&&t<4,still=t===null,z=10,far=S.headSwayRange>=z?1:S.headSwayRange/z;
+  const hx=still?0:walk?5*Math.sin(t*6):3*Math.sin(t*1.5),hy=still?0:walk?-7*Math.abs(Math.sin(t*6)):-2.5*Math.sin(t*2);
+  const k=S.headSwayStrength*(walk?S.headSwayMoving:S.headSwayStanding)*far,d=S.headSwayDeadZone*10,cut=v=>Math.abs(v)<d?0:v-Math.sign(v)*d;
+  const f=1-Math.exp(-dt*(walk?S.headSwayMovingDamp:S.headSwayStandingDamp));cam.x+=(cut(hx)*k-cam.x)*f;cam.y+=(cut(hy)*k-cam.y)*f;
+  world(cam.x,-cam.y,0);people(cam.x,-cam.y);me(hx-cam.x,hy-cam.y);return [t===null||t>7,still?"":walk?"Walking":"Standing still"]},
+ mouse(t){/* the pointer stays, the view turns under it */
+  const at=[[SPOT.foe,"enemy"],[0,null],[SPOT.npc,"friend"]];let pan=SPOT.foe,kind="enemy";
+  if(t!==null){const path=[SPOT.foe,0,SPOT.npc,SPOT.foe],i=Math.min(2,Math.floor(t/1.8)),u=ease((t-i*1.8)/1.1);pan=path[i]+(path[i+1]-path[i])*u;kind=null;for(const[p,k]of at)if(k&&Math.abs(p-pan)<26)kind=k}
+  world(pan,0,0);people(pan,0,true);me(0,52,122);
+  const px=W/2,py=120;if(kind&&S.mouseLookMark){tint(kind==="enemy"?"#ff4a3d":"#4fe059",px+16,py-8)}
+  x.save();x.translate(px,py);x.beginPath();x.moveTo(0,0);x.lineTo(0,17);x.lineTo(4.5,13.5);x.lineTo(7.5,20.5);x.lineTo(11,19);x.lineTo(8,12.5);x.lineTo(14,12);x.closePath();x.fillStyle="#e9d9a6";x.strokeStyle="#000";x.lineWidth=1.2;x.fill();x.stroke();x.restore();
+  return [t===null||t>5.4,""]},
+ wheel(t,dt){if(t!==null)for(;script.length&&t>=script[0][0];)notch(script.shift()[1]);
+  if(wheel.left>0){const d=Math.min(dt,wheel.left);const k=d/wheel.left;zoom+=(wheel.to-zoom)*k;wheel.left-=d;if(wheel.left<1e-4){zoom=wheel.to;wheel.left=0}}
+  const s=Math.min(3,10/Math.max(zoom,.1)),near=cl((14-zoom)/14,-1,1);world(0,0,near);
+  if(zoom>1.2){const h=122*Math.min(s,4);x.globalAlpha=cl((zoom-1.2)/1.2);stand(img.you,W/2,H/2+18+h*.62,h);x.globalAlpha=1}
+  document.querySelectorAll(".stop").forEach((e,i)=>e.classList.toggle("at",!S[STOPS[i][1]]&&Math.abs(zoom-stopAt(i))<.5));
+  return [t===null||!script.length&&wheel.left<=0&&t>1,zoom<.5?"First person":zoom.toFixed(1)+" yards"]}};
+const tc=document.createElement("canvas");tc.width=tc.height=48;
+function tint(c,px,py){const g=tc.getContext("2d");g.globalCompositeOperation="source-over";g.clearRect(0,0,48,48);g.drawImage(img.PointRing,0,0,48,48);g.globalCompositeOperation="multiply";g.fillStyle=c;g.fillRect(0,0,48,48);g.globalCompositeOperation="destination-in";g.drawImage(img.PointRing,0,0,48,48);x.drawImage(tc,px,py,24,24)}
+/* the wheel, as Core.lua's zoom keys do it: Smooth adds up the notches, Action goes stop to stop and waits */
+let wheel={to:10,left:0,at:-9,way:0},script=[];
+function notch(way){const now=performance.now()/1000;
+ if(S.wheelZoomAction){const list=STOPS.map((s,i)=>S[s[1]]?null:stopAt(i)).filter(v=>v!==null);if(way===wheel.way&&now-wheel.at<S.wheelZoomPause)return;
+  const from=wheel.left>0?wheel.to:zoom,next=way>0?list.find(v=>v>from+.3):list.filter(v=>v<from-.3).pop();if(next===undefined)return;
+  wheel={to:next,left:.6/S.wheelZoomActionSpeed,at:now,way};return}
+ const to=wheel.left>0&&way===wheel.way?wheel.to:zoom,fast=S.wheelZoomFast&&way===wheel.way&&Math.abs(to-zoom)>1.2*Math.min(1,S.wheelZoomStep||1)*.6;
+ wheel={to:cl(to+way*((S.wheelZoomStep||1)+(fast?S.wheelZoomFastStep:0)),0,FAR),left:Math.max(.02,S.wheelZoomGlide||.08),at:now,way}}
+function start(){if(!on[tab])return;play=performance.now();cam={x:0,y:0};
+ if(tab==="wheel"){if(S.wheelZoomAction){const g=S.wheelZoomPause+.25;wheel.way=0;script=[-1,-1,1,1,1,1,-1].map((w,i)=>[.3+i*g,w])}
+  else{script=[];zoom=10;wheel.left=0;for(let i=0;i<4;i++)script.push([.3+i*.45,-1]);for(let i=0;i<6;i++)script.push([2.4+i*.07,1])}}}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;x.setTransform(2,0,0,2,0,0);x.clearRect(0,0,W,H);x.imageSmoothingQuality="high";
+ const [done,word]=DRAW[tab](play===null?null:(now-play)/1000,dt);if(done)play=null;$("chip").textContent=on[tab]?word:"Off";requestAnimationFrame(frame)}
+$("pic").addEventListener("wheel",e=>{if(tab!=="wheel"||!on.wheel)return;e.preventDefault();play=null;script=[];notch(e.deltaY>0?1:-1)},{passive:false});
+const go=k=>{tab=k;open=null;more=false;play=null;script=[];draw();start()};
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(c("[data-reset]")){S={...D};loaded={...D};on={turning:true,sway:true,mouse:true,wheel:true};zoom=10;return go(tab)}
+ if(b=c("[data-tab]"))return go(b.dataset.tab);
+ if(b=c("[data-on]")){on[tab]=!on[tab];play=null;draw();return start()}
+ if(c("#eye"))return start();
+ if(c("#reload")){loaded={...S,on:on.sway};draw();return start()}
+ if(b=c("[data-act]")){S.wheelZoomAction=b.dataset.act==="true";more=false;draw();return start()}
+ if(b=c("[data-k]")){S[b.dataset.k]=!S[b.dataset.k];return draw()}
+ if(c("[data-more]")){more=!more;return draw()}
+ if(b=c("[data-open]")){open=open===b.dataset.open?null:b.dataset.open;draw();if(open&&tab==="turning")start()}});
+let drag=null;
+const slideTo=e=>{const d=drag.d;S[d.s]=+cl(Math.round(+d.a/d.st+(+d.b-d.a)*cl((e.clientX-drag.r.left)/drag.r.width)/d.st)*d.st,+d.a,+d.b).toFixed(3);draw()};
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl"),p=e.target.closest(".stop");
+ if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}
+ else if(p){drag={stop:+p.dataset.stop,r:p.parentNode.getBoundingClientRect(),x:e.clientX,moved:false};e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(!drag)return;if(drag.d)return slideTo(e);
+ const i=drag.stop,key=STOPS[i][2];if(!drag.moved&&Math.abs(e.clientX-drag.x)<4)return;drag.moved=true;if(!key)return;
+ const k=cl((e.clientX-drag.r.left-48)/452);S[key]=cl(Math.round(k*k*FAR),Math.floor(stopAt(i-1))+1,Math.ceil(stopAt(i+1))-1);S[STOPS[i][1]]=false;zoom=S[key];wheel.left=0;play=null;draw()});
+document.addEventListener("pointerup",()=>{const d=drag;drag=null;if(!d)return;if(d.d)return start();if(!d.moved){const k=STOPS[d.stop][1];S[k]=!S[k];draw()}});
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k=s.dataset;S[k.s]=+cl(S[k.s]+d*k.st,+k.a,+k.b).toFixed(3);draw();document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>{draw();if(!Q.has("still"))start();requestAnimationFrame(frame)});
+</script></body></html>

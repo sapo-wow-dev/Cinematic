@@ -1409,11 +1409,11 @@ ns.TestKit.Define({
 				r:Sleep(0.6)
 				local tab = ns.followTurnsTab
 				if not tab then SetCVar("cameraSmoothStyle", was) r:Fail("the Follow Turns tab was not built") return end
-				tab.warn.Refresh() tab.style.Refresh() tab.respect.switch:Refresh() tab.follow.switch:Refresh()
-				r:Verdict(tab.warnBox:IsShown() == c[3], c[4] .. " (message " .. (tab.warnBox:IsShown() and "shown" or "hidden") .. ")")
+				tab.P.Layout() tab.respect.switch:Refresh() tab.follow.switch:Refresh()
+				r:Verdict(tab.warn:IsShown() == c[3], c[4] .. " (message " .. (tab.warn:IsShown() and "shown" or "hidden") .. ")")
 				r:Verdict(ns.FollowMovingState() == (c[3] and "blocked" or "works"), "state reads " .. tostring(ns.FollowMovingState()))
-				r:Log(("value row says %s; Respect switch on=%s, Follow switch on=%s"):format(tostring(tab.styleValue:GetText()),
-					tostring(tab.respect.switch.on), tostring(tab.follow.switch.on)))
+				r:Log(("value row says %s; Respect switch on=%s, Follow switch on=%s"):format(tostring(tab.style.value:GetText()),
+					tostring(tab.respect.switch.On()), tostring(tab.follow.switch.On())))
 				r:Shot(c[4], { before = 0.4 })
 				-- (The first shot scrolls to the Respect row, the Moving card below the fold: its own shot, scrolled to its switch.)
 				ns.OpenSettingByKey("followMoveOn")
@@ -1447,17 +1447,61 @@ ns.TestKit.Define({
 			r:Verdict(seen == "-L-R-" and not tab.play.on, ("opened: left, then right, then rest (%s, %.1f s)"):format(seen, GetTime() - began))
 			r:Shot("picture at rest, upright", { behind = SettingsPanel })
 			-- (Your own keys, with the page open.)
-			local lit = r:WaitFor("YOUR TURN (Follow Turns): with this page open, hold a turn key about a second. The arrow key in the picture should light and the gold dot turn with you.",
+			local lit = r:WaitFor("YOUR TURN (Follow Turns): with this page open, hold a turn key about a second. The arrow key in the picture should light and you in it turn with you.",
 				{ check = function() return tab.keyLeft.lit or tab.keyRight.lit end, buttons = { "It didn't light" } })
 			r:Verdict(lit ~= "button", "your own turn key lights its key in the picture")
 			r:Sleep(4)
-			local x, y = select(4, tab.nose:GetPoint(1))
-			r:Log(("after your turn the nose is at %s, %s"):format(tostring(x), tostring(y)))
+			local you, off = tab.Seen()
+			r:Log(("after your turn you look %s, the view %s off"):format(tostring(you), tostring(off)))
 			-- (Held lit for the shot, which takes longer than a turn: the picture's own reading of the keys, stood in for.)
 			local real = ns.TurnKeysDown
 			ns.TurnKeysDown = function() return true, false end
 			r:Shot("left key lit", { behind = SettingsPanel })
 			ns.TurnKeysDown = real
+		end },
+		-- (2026-12-25: the same picture as the Controls page's other tabs, you in the forest.)
+		{ key = "forest", title = "The tab's picture in the forest: you turn, then it comes round behind you", handsOff = true, run = function(r)
+			r:Set("outsideCineCameras", true)
+			r:Set("cameraModes", true) r:Set("cameraControls", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			ns.FollowTurnsAsk()
+			ns.OpenSettingByKey("followAnySpeed")
+			r:Sleep(0.6)
+			local tab, panel = ns.followTurnsTab, SettingsPanel or UIParent
+			if not (tab and tab.hero:IsVisible()) then r:Fail("the Follow Turns tab did not open") return end
+			-- (Held still at four moments, by its own Paint; the shot takes longer than a turn.)
+			local update = tab.hero:GetScript("OnUpdate")
+			tab.hero:SetScript("OnUpdate", nil)
+			for _, at in ipairs({ { 0, 0, "at rest" }, { 90, -90, "turned left, the view still" }, { 90, -45, "the view half way round, the join" },
+				{ 90, 0, "the view behind you again, a quarter round" } }) do
+				tab.Paint("follow", at[2], at[1])
+				r:Shot("Follow Turns: " .. at[3], { behind = panel })
+			end
+			tab.hero:SetScript("OnUpdate", update)
+			r:Verdict(tab.view.you:GetModelFileID() ~= nil, "you're drawn in it")
+			for _, part in ipairs({ { tab.smooth, "Smoothness" }, { tab.keyLeft, "the left key" }, { tab.keyRight, "the right key" } }) do
+				local over = r:Overlaps(part[1], panel)
+				r:Verdict(#over == 0, part[2] .. ": nothing over it " .. table.concat(over, ", "))
+			end
+			-- (Opened again: its two turns, watched to the end.)
+			tab.hero:Hide() tab.hero:Show()
+			local seen, began, furthest, yours = "", GetTime(), 0, false
+			repeat
+				r:Sleep(0.05)
+				local left, right = ns.TurnKeysDown() -- (yours take over from the demo, run qbc7b)
+				yours = yours or left or right
+				local now = tab.keyLeft.lit and "L" or tab.keyRight.lit and "R" or "-"
+				if now ~= seen:sub(-1) then seen = seen .. now end
+				furthest = math.max(furthest, math.abs((select(2, tab.Seen())) or 0))
+			until seen == "-L-R-" and not tab.play.on or GetTime() - began > 15
+			if yours then r:Skip("you turned while it played: your own turn takes over") else
+			r:Verdict(seen == "-L-R-" and not tab.play.on and furthest > 30,
+				("opened: left, then right, then rest (%s, %.1f s, %.0f degrees off at most)"):format(seen, GetTime() - began, furthest))
+			end
+			ns.OpenSettingByKey("followMoveRespect")
+			r:Sleep(0.6)
+			r:Shot("Follow Turns: its last rows", { behind = panel })
+			ns.TestKit.CloseSettings()
 		end },
 		{ key = "run", title = "Auto-run Cam: one real turn, by Follow Turns", proven = "followturns q7acf: 117 degrees off, glided home, the sway waiting; the user: Yes", run = function(r)
 			Live(r, "run")

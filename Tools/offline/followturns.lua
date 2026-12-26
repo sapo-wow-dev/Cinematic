@@ -234,11 +234,11 @@ do
 	local tab = ns.followTurnsTab
 	if tab then
 		style, db.followMoveRespect, db.followMoveOn = "1", true, true
-		tab.warn.Refresh()
-		Check("the message shows when it can't work", tab.warnBox:IsShown() and tab.warn:GetHeight() > 6)
+		tab.P.Layout()
+		Check("the message shows when it can't work", tab.warn:IsShown())
 		style = "0"
-		tab.warn.Refresh()
-		Check("the message hides when Never adjust camera is on", not tab.warnBox:IsShown() and tab.warn:GetHeight() == 6)
+		tab.P.Layout()
+		Check("the message hides when Never adjust camera is on", not tab.warn:IsShown())
 	end
 	GetCVar = real
 	db[TAB], db.followMoveRespect, db.followMoveOn = nil, nil, nil

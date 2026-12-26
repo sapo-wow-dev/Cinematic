@@ -8,6 +8,9 @@
 --   local line = card:Line(label, { ... })  a line: slider, switch, picks, colors, value, opens
 --   line.sub:Line(...)  line.sub:ShowIn(...) what it opens
 --   P.Done(name)                           once all of it is made
+-- One of a page's tabs instead (Camera/ControlsPage.lua): content is the tab's frame (ns.PageTabsBelow's host), spec.tab
+-- the page's own content; the picture is at the tab's top and scrolls with it. spec.on: whether it's on at all, when
+-- that's more than its switch.
 --
 -- Always loaded (Style left out or not: Atmosphere's pages need it). Made with a page's body, the first time it
 -- opens. Cost: nothing outside an open page; a change lays the lines out again (a few SetPoint calls a line, no
@@ -57,11 +60,12 @@ ns.PREVIEW_SCENES = {
 	crypt = { "LoadScreenScholomance", 0.004, 0.996, 0.285, 0.775 },
 	dungeon = { "LoadScreenDungeon", 0.004, 0.996, 0.285, 0.775 },
 	shadowfang = { "LOADSCREENSHADOWFANGKEEP", 0.004, 0.996, 0.305, 0.845 },
+	forest = { "LoadScreenEnviroment", 0.004, 0.996, 0.245, 0.795 }, -- (under its logo)
 	lordaeron = { "Camelot160\\Main\\LoadScreen_Camelot_RuinsofLordaeron", 0.004, 0.996, 0.17, 0.828 }, -- (Forever's own)
 }
 -- Place name on texture, cut to a shape (width / height), never stretched: around focus down it and across across it
--- (0 to 1, the middle by default). Cost: only as it's called, on a change; the file loads with the first one shown.
-function ns.PreviewScene(texture, name, shape, focus, across)
+-- (0 to 1, the middle by default). mirror: left for right. Cost: only as it's called, on a change; the file loads with the first one shown.
+function ns.PreviewScene(texture, name, shape, focus, across, mirror)
 	local place = ns.PREVIEW_SCENES[name]
 	local left, top = place[2], place[4]
 	local wide, tall = place[3] - left, place[5] - top
@@ -76,7 +80,9 @@ function ns.PreviewScene(texture, name, shape, focus, across)
 		tall = part
 	end
 	texture:SetTexture("Interface\\Glues\\LoadingScreens\\" .. place[1])
-	texture:SetTexCoord(left, left + wide, top, top + tall)
+	local right = left + wide
+	if mirror then left, right = right, left end
+	texture:SetTexCoord(left, right, top, top + tall)
 end
 
 local function Text(parent, font, words, point, x)
@@ -110,7 +116,11 @@ function ns.CardPage(kit, canvas, content, spec)
 	local AT = spec.at or AT -- luacheck: ignore 431 (spec.at: a page with longer names)
 	local layingOut, tall = false, nil
 	local function DB() return ns.GetDB() end
-	function P.On() return ns.PageSetting(spec.key) and true or false end
+	local LEFT = spec.tab and 0 or 16
+	function P.On()
+		if spec.on then return spec.on() end
+		return ns.PageSetting(spec.key) and true or false
+	end
 	function P.Touched()
 		if spec.changed then spec.changed() end
 		P.Layout()
@@ -261,6 +271,7 @@ function ns.CardPage(kit, canvas, content, spec)
 		return bar
 	end
 	P.Picks = Picks -- (a picture's own: the Weather page's)
+	P.Switch, P.Text, P.Hair, P.Fit = Switch, Text, Hair, Fit -- (a part that draws its own rows: UI/SettingsPage.lua)
 	-- A line's dropdown, for its button. list: a function giving { value, text } each. (None on a client with no dropdowns.)
 	function P.Drop(key, list, tip)
 		return function(row)
@@ -529,13 +540,14 @@ function ns.CardPage(kit, canvas, content, spec)
 		if layingOut or not DB() then return end
 		layingOut = true
 		local on, y = P.On(), P.pictureFrame and 4 or 10
+		if spec.tab then y = P.pictureFrame and P.pictureFrame.height + 12 or 0 end
 		for _, card in ipairs(P.cards) do
 			local here = not card.when or (card.when() and true or false)
 			if card.more then card.more:SetShown(here) end
 			if here then y = y + card.gap end
 			if here and card.more then
 				card.more:ClearAllPoints()
-				card.more:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -(y + 8))
+				card.more:SetPoint("TOPLEFT", content, "TOPLEFT", LEFT, -(y + 8))
 				card.more.words:SetText((P.moreOpen and "- " or "+ ") .. L["More"])
 				y = y + 8 + 24 + 4
 			end
@@ -543,7 +555,7 @@ function ns.CardPage(kit, canvas, content, spec)
 			card.frame:SetShown(shown)
 			if shown then
 				card.frame:ClearAllPoints()
-				card.frame:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -y)
+				card.frame:SetPoint("TOPLEFT", content, "TOPLEFT", LEFT, -y)
 				card.frame:SetHeight(LayList(card, 4) + 4)
 				card.frame:SetAlpha(on and 1 or 0.45)
 				y = y + card.frame:GetHeight()
@@ -555,7 +567,7 @@ function ns.CardPage(kit, canvas, content, spec)
 		-- (The page's height worked out again only when it changed: a dragged slider changes none.)
 		if tall ~= y then
 			tall = y
-			kit.FitContentHeight(content)
+			kit.FitContentHeight(spec.tab or content)
 		end
 	end
 
@@ -564,7 +576,7 @@ function ns.CardPage(kit, canvas, content, spec)
 	-- to end it. Its parts go on picture.fx (over the scene, picture.scene) before how.made's end: cut to the card's
 	-- rounded corners then.
 	function P.Picture(how)
-		local picture = CreateFrame("Frame", nil, canvas)
+		local picture = CreateFrame("Frame", nil, spec.tab and content or canvas)
 		picture:SetSize(WIDTH, how.height)
 		ns.CardBox(picture, { 0.047, 0.05, 0.06 }, { 1, 1, 1, 0.07 }, 14)
 		if picture.SetClipsChildren then picture:SetClipsChildren(true) end
@@ -614,6 +626,13 @@ function ns.CardPage(kit, canvas, content, spec)
 			if not playedAt and picture:IsVisible() then how.draw(picture, nil) end
 		end
 		function picture.Playing() return playedAt ~= nil end
+		-- (Played without its eye: a tab opened, a slider let go. picture.Stop: the still picture again.)
+		function picture.Play()
+			if not picture:IsVisible() then return end
+			playedAt = GetTime()
+			player:Show()
+		end
+		picture.Stop = StopPlaying
 		ns.DemoNames[how.key] = { how.name, how.tip }
 		ns.ShowMeAdd(how.key, { seconds = function() return how.seconds() + 0.2 end,
 			start = function()
@@ -631,11 +650,11 @@ function ns.CardPage(kit, canvas, content, spec)
 		end
 		content:HookScript("OnHide", function()
 			if playedAt then
-				ns.StopShowMe()
+				if ns.ShowMeRunning(how.key) then ns.StopShowMe() end
 				StopPlaying()
 			end
 		end)
-		canvas.PinTop(picture, how.height, 16)
+		if spec.tab then picture:SetPoint("TOPLEFT", content, "TOPLEFT") else canvas.PinTop(picture, how.height, 16) end
 		P.pictureFrame = picture
 		return picture
 	end
@@ -649,7 +668,7 @@ function ns.CardPage(kit, canvas, content, spec)
 		ns.cardPages = ns.cardPages or {}
 		ns.cardPages[name] = P
 		P.Layout()
-		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+		if not spec.tab then canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content)) end
 	end
 	return P
 end

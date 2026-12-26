@@ -157,168 +157,42 @@ local function PreviewOffset(state)
 end
 
 local DISC = ns.HELP_DISC
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local GREY = { 0.56, 0.56, 0.58 }
 
--- The tab (ShoulderCam.lua's page builds it in its tab's host), in the Apple look the user OK'd
--- (Tools/follow-turns-smooth-mock.html): a title, a card with one picture of where the view is and
--- Smoothness under it, then a rounded card each: Show in, Moving. Small grey captions, no paragraph text.
+-- The tab (ShoulderCam.lua's page builds it in its tab's host), as the Controls page's others (ControlsPage.lua,
+-- 2026-12-25, the user: "feels odd to not have one when the rest do"): a picture, then its lines in two cards.
 function ns.BuildFollowTurnsTab(host, kit)
-	-- (Load Style off: neither its colors nor its rounded box is there. The same colors, a flat box.)
-	local LOOK = ns.LOOK_C or { RAISED = { 0.11, 0.11, 0.12 }, EDGE = { 0.24, 0.24, 0.26, 0.8 } }
-	local function RoundBox(frame, fill, edge, corner)
-		if ns.RoundBox then return ns.RoundBox(frame, fill, edge, corner) end
-		local flat = frame.roundFlat
-		if not flat then
-			flat = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
-			flat:SetAllPoints()
-			frame.roundFlat = flat -- (a key is painted again as it goes down: one texture, not one a time)
-		end
-		flat:SetColorTexture(fill[1], fill[2], fill[3], 1)
-	end
-	local CARD_W, INSET = 470, 14
-	local top = CreateFrame("Frame", nil, host)
-	top:SetSize(1, 1)
-	top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 1)
-	local stack = kit.Stack(top, "check", true)
-	-- (No paragraph under it: its words are the title's tip, as Wheel Zoom's.)
-	local header = stack:Header(host, L["Follow Turns"])
-	header:SetFontObject("GameFontNormalLarge")
-	header:SetTextColor(1, 1, 1)
-	local tip = CreateFrame("Frame", nil, host)
-	tip:SetAllPoints(header)
-	tip:EnableMouse(true)
-	kit.Tooltip(tip, L["The camera holds still while you turn with a key, then glides back behind you."])
+	if not ns.ControlsView then return end
+	local page = ns.controlsPage
 	local function On() return ns.PageSetting(TAB_KEY) and true or false end
+	local PaintStyle -- (the style line's color, once it's made: the lines paint theirs grey)
+	local P = ns.CardPage(kit, page.canvas, host, { key = TAB_KEY, tab = page.content,
+		paint = function() if PaintStyle then PaintStyle() end end })
 
-	-- A small grey caption over a card (made by stack:Header: the page's search and layout know it).
-	local function Caption(text)
-		local cap = stack:Header(host, text)
-		cap:SetFontObject("GameFontNormalSmall")
-		cap:SetTextColor(GREY[1], GREY[2], GREY[3])
-		return cap
-	end
-	-- A rounded card behind what the stack lays between two spacers.
-	local function Spacer()
-		local gap = CreateFrame("Frame", nil, host)
-		gap:SetSize(1, 6)
-		return gap
-	end
-	local function Card(first, last)
-		local card = CreateFrame("Frame", nil, host)
-		card:SetFrameLevel(host:GetFrameLevel())
-		card:SetPoint("TOPLEFT", first, "TOPLEFT", 0, 0)
-		card:SetPoint("BOTTOMLEFT", last, "BOTTOMLEFT", 0, 0)
-		card:SetWidth(CARD_W)
-		RoundBox(card, LOOK.RAISED, LOOK.EDGE, 10)
-		return card
-	end
-
-	-- A row: its label, the control at the right (a switch, or a key).
-	local function RowSlot()
-		local slot = CreateFrame("Frame", nil, host)
-		slot:SetSize(CARD_W - INSET * 2, 24)
-		return slot
-	end
-	-- (blocked: a function, true while another setting greys this switch too.)
-	local function SwitchRow(key, label, tipText, blocked)
-		local slot = RowSlot()
-		local name = kit.Label(slot, "GameFontHighlight", label)
-		name:SetPoint("LEFT", slot, "LEFT", 0, 0)
-		local sw = CreateFrame("Button", nil, slot)
-		ns.MakeSwitchLook(sw, 36, 18)
-		sw:SetPoint("RIGHT", slot, "RIGHT", 0, 0)
-		kit.RecordKey(host, key)
-		sw.settingKey, sw.searchLabel = key, label
-		local function Value()
-			local db = ns.GetDB()
-			if db[key] == nil then return ns.DEFAULTS[key] and true or false end
-			return db[key] and true or false
-		end
-		local function Dim() return not On() or (blocked and blocked() or false) end
-		function sw:Refresh()
-			ns.PaintSwitchLook(self, Value(), Dim())
-			name:SetAlpha(Dim() and 0.45 or 1)
-		end
-		sw:SetScript("OnClick", function()
-			if Dim() then return end
-			ns.GetDB()[key] = not Value()
-			if ns.BumpSettings then ns.BumpSettings() end
-			kit.Refresh()
-		end)
-		kit.Tooltip(sw, tipText)
-		kit.AddControl(sw)
-		stack:Add(slot, "label", INSET)
-		return { slot = slot, label = name, switch = sw }
-	end
-
-	-- Follow while moving needs the game's Camera Following Style on Never adjust camera (or Respect
-	-- Blizzard setting off, which lets CineMode hold that): the message over the tab says so when it can't.
-	-- (The Respect switch was in a card with it till 2026-12-24, the user: moved down to Moving, all it matters for.)
-	local warnSlot = CreateFrame("Frame", nil, host)
-	warnSlot:SetSize(CARD_W, 6)
-	local warnBox = CreateFrame("Frame", nil, warnSlot)
-	warnBox:SetPoint("TOPLEFT", warnSlot, "TOPLEFT", 0, -6)
-	warnBox:SetWidth(CARD_W)
-	RoundBox(warnBox, { 0.17, 0.09, 0.075 }, { 0.48, 0.2, 0.15, 0.9 }, 8)
-	local warnText = kit.Label(warnBox, "GameFontHighlightSmall", L["Follow while moving can't work. Set Camera Following Style to Never adjust camera in the game's options, or turn off Respect Blizzard setting."])
-	warnText:SetTextColor(1, 0.71, 0.64)
-	warnText:SetPoint("TOPLEFT", warnBox, "TOPLEFT", 10, -8)
-	warnText:SetWidth(CARD_W - 20)
-	warnText:SetJustifyH("LEFT")
-	warnText.searchSkip = true
-	warnBox:Hide()
-	local warnShown, warnHeight = false, 0
-	warnSlot.Refresh = function()
-		local show = ns.FollowMovingState(true) == "blocked"
-		if show then
-			local h = math.ceil(warnText:GetStringHeight()) + 16
-			if h ~= warnHeight then
-				warnHeight = h
-				warnBox:SetHeight(h)
-			end
-		end
-		if show ~= warnShown then
-			warnShown = show
-			warnBox:SetShown(show)
-			warnSlot:SetHeight(show and (warnHeight + 12) or 6)
-		elseif show then
-			warnSlot:SetHeight(warnHeight + 12)
-		end
-	end
-	kit.AddControl(warnSlot)
-	stack:Add(warnSlot, "label")
-
-	-- The picture (Tools/follow-turns-keys-mock.html), seen from above: you (gold, a nose at the front) turn, the view
-	-- (blue, joined to you by a line) sits on the ring, and a grey dot is where behind you is. Its word at the top left
-	-- says who has the view. The arrow keys at the right say it's keyboard turning: left and right light while they turn
-	-- you, up and down never do. (Till 2026-12-25 you stood still in it and the view swung off, to the wrong side.)
-	local hero = CreateFrame("Frame", nil, host)
-	hero:SetSize(CARD_W, 150)
-	local R, CY = 52, 0
-	local function Part(w, h, r, g, b, a, tex)
-		local t = hero:CreateTexture(nil, "ARTWORK")
-		t:SetTexture(tex or DISC)
-		t:SetSize(w, h)
-		t:SetVertexColor(r, g, b, a or 1)
-		return t
-	end
-	local ring = Part(R * 2 + 4, R * 2 + 4, 1, 1, 1, 0.07)
-	ring:SetPoint("CENTER", hero, "CENTER", 0, CY)
-	local behind = Part(8, 8, 0.42, 0.42, 0.44)
-	local line = Part(3, R, 0.44, 0.83, 1, 0.9, WHITE)
-	local cam = Part(18, 18, 0.44, 0.83, 1)
-	local body = Part(16, 16, 1, 0.82, 0)
-	body:SetPoint("CENTER", hero, "CENTER", 0, CY)
-	local nose = Part(7, 7, 1, 0.82, 0)
-	local dot = Part(9, 9, GREY[1], GREY[2], GREY[3])
-	dot:SetPoint("TOPLEFT", hero, "TOPLEFT", 16, -16)
-	local word = kit.Label(hero, "GameFontHighlightSmall", "")
-	word:SetPoint("LEFT", dot, "RIGHT", 6, 0)
+	-- The picture: you from behind, the place all round you. You turn, the view holds, then it comes round behind you
+	-- (the forest goes by). The chip says who has the view. The arrow keys say it's keyboard turning: left and right
+	-- light while they turn you, up and down never do. (Seen from above, a gold and a blue dot, till 2026-12-25.)
+	local PER_DEGREE = ns.ControlsRound / 360
+	local view, Demo, DemoOver
+	P.Picture({ height = ns.ControlsHeight, scene = "forest", key = "controls_followturns", name = L["Follow Turns"],
+		tip = L["The camera holds still while you turn with a key, then glides back behind you."],
+		seconds = function() return 30 end, -- (its own end comes first)
+		draw = function(_, t)
+			if t then return Demo and Demo() end
+			if DemoOver then DemoOver() end
+		end,
+		made = function(picture)
+			view = ns.ControlsView(picture)
+			view.You(0, 0, 128)
+		end })
+	local picture = P.pictureFrame
+	local chip = ns.ControlsChip(picture)
+	local hero = CreateFrame("Frame", nil, picture) -- (what runs it)
+	hero:SetAllPoints()
 
 	local keys = CreateFrame("Frame", nil, hero)
 	keys:SetSize(96, 63)
-	keys:SetPoint("TOPLEFT", hero, "TOPLEFT", 335, -44)
+	keys:SetPoint("BOTTOMRIGHT", hero, "BOTTOMRIGHT", -14, 14)
+	keys:SetFrameLevel(picture.fx:GetFrameLevel() + 30)
 	local KEY, KEY_EDGE, KEY_ARROW = { 0.15, 0.15, 0.16 }, { 0.35, 0.35, 0.37 }, { 0.72, 0.72, 0.74 }
 	local REST, REST_EDGE, REST_ARROW = { 0.125, 0.125, 0.135 }, { 0.24, 0.24, 0.26 }, { 0.4, 0.4, 0.42 }
 	local LIT, LIT_EDGE, LIT_ARROW = { 0.29, 0.24, 0.05 }, { 1, 0.82, 0 }, { 1, 0.82, 0 }
@@ -326,7 +200,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 		local key = CreateFrame("Frame", nil, keys)
 		key:SetSize(30, 30)
 		key:SetPoint("TOPLEFT", keys, "TOPLEFT", x, y)
-		RoundBox(key, fill, edge, 7)
+		ns.CardBox(key, fill, edge, 7)
 		local arrow = key:CreateTexture(nil, "ARTWORK")
 		arrow:SetTexture((DISC:gsub("HelpDisc$", "ListArrow"))) -- (the left list's arrow, its gold taken out)
 		arrow:SetDesaturated(true)
@@ -344,38 +218,27 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local function Light(key, lit)
 		if key.lit == lit then return end
 		key.lit = lit
-		RoundBox(key, lit and LIT or KEY, lit and LIT_EDGE or KEY_EDGE, 7)
+		ns.CardBox(key, lit and LIT or KEY, lit and LIT_EDGE or KEY_EDGE, 7)
 		local tint = lit and LIT_ARROW or KEY_ARROW
 		key.arrow:SetVertexColor(tint[1], tint[2], tint[3])
 	end
 
 	local WORDS = { off = L["Off"], idle = L["Idle"], follow = L["Following"], other = L["Another camera in charge"] }
-	local DOT = { off = GREY, idle = GREY, follow = { 0.2, 0.78, 0.35 }, other = { 1, 0.82, 0 } }
 	local shown, shownOff, shownYou = nil, nil, nil
-	-- you: which way you look in the picture (degrees, left positive, 0 up); off: the view from behind you, the same way.
+	-- you: which way you look in the picture (degrees, left positive, 0 as it opens); off: the view from behind you, the same way.
 	local function Paint(state, off, you)
 		if state ~= shown then
 			shown = state
-			word:SetText(WORDS[state] or "")
-			local c = DOT[state] or GREY
-			dot:SetVertexColor(c[1], c[2], c[3], 1)
-			keys:SetAlpha(state == "off" and 0.45 or 1)
+			chip.Say(WORDS[state])
+			local dim = state == "off" and 0.45 or 1
+			keys:SetAlpha(dim)
+			picture.fx:SetAlpha(dim)
 		end
 		off, you = math.floor(off * 2 + 0.5) / 2, math.floor(you * 2 + 0.5) / 2 -- (half degrees: nothing moves for less)
-		if you ~= shownYou then
-			local rad = math.rad(you)
-			local x, y = math.sin(rad), math.cos(rad)
-			nose:SetPoint("CENTER", hero, "CENTER", -12 * x, CY + 12 * y)
-			behind:SetPoint("CENTER", hero, "CENTER", R * x, CY - R * y)
-		elseif off == shownOff then
-			return
-		end
+		if off == shownOff and you == shownYou then return end
+		if off ~= shownOff then view.you:SetFacing(math.pi - math.rad(off)) end -- (your back while it's behind you)
 		shownOff, shownYou = off, you
-		local rad = math.rad(you + off)
-		local x, y = R * math.sin(rad), CY - R * math.cos(rad)
-		cam:SetPoint("CENTER", hero, "CENTER", x, y)
-		line:SetPoint("CENTER", hero, "CENTER", x / 2, (y + CY) / 2)
-		if line.SetRotation then line:SetRotation(rad) end
+		view.Put(-(you + off) * PER_DEGREE, 0)
 	end
 	-- The turns it plays: opened (or the tab's switch turned on), a corner left, then one right, so both keys show and you
 	-- end as you began; Smoothness let go, a 180 at the new setting, the other way each time. Else it's your own view.
@@ -393,6 +256,20 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local function Corners()
 		you, play.off, play.v, play.rest, play.again, play.corners = 0, 0, 0, 0, true, true
 		Turn(1, 90, 0.5)
+	end
+	-- (The eye: the same two turns again; the still picture asked for mid-way ends them.)
+	local eyed = false
+	function Demo()
+		if not eyed then
+			eyed = true
+			Corners()
+		end
+		return not play.on
+	end
+	function DemoOver()
+		if not eyed then return end
+		eyed = false
+		Stop()
 	end
 	-- A frame of it.
 	local function Play(elapsed)
@@ -455,83 +332,93 @@ function ns.BuildFollowTurnsTab(host, kit)
 	hero:SetScript("OnShow", function()
 		Stop()
 		since, play.wanted, you, wasOn = 1, false, 0, false
+		shownOff = nil -- (the model faces as it's set again)
 	end)
 	state = Status()
 	Paint(state, PreviewOffset(state), 0)
-	stack:Add(hero, "label")
-	local smooth = kit.Slider(host, { key = "followAnySpeed", get = Smoothness, set = SetSmoothness }, L["Smoothness"],
-		SMOOTH_MIN, SMOOTH_MAX, SMOOTH_STEP, "%.1f s", nil, function()
+
+	-- Follow while moving needs the game's Camera Following Style on Never adjust camera (or Respect
+	-- Blizzard setting off, which lets CineMode hold that): the first line says so when it can't.
+	-- (The Respect switch was in a card with it till 2026-12-24, the user: moved down to Moving, all it matters for.)
+	local card = P.Card()
+	local warn = CreateFrame("Frame", nil, card.frame)
+	local warnBox = CreateFrame("Frame", nil, warn)
+	warnBox:SetPoint("TOPLEFT", warn, "TOPLEFT", 6, -4)
+	warnBox:SetWidth(ns.CARD_WIDTH - 20)
+	ns.CardBox(warnBox, { 0.17, 0.09, 0.075 }, { 0.48, 0.2, 0.15, 0.9 }, 8)
+	local warnText = kit.Label(warnBox, "GameFontHighlightSmall", L["Follow while moving can't work. Set Camera Following Style to Never adjust camera in the game's options, or turn off Respect Blizzard setting."])
+	warnText:SetTextColor(1, 0.71, 0.64)
+	warnText:SetPoint("TOPLEFT", warnBox, "TOPLEFT", 10, -8)
+	warnText:SetWidth(ns.CARD_WIDTH - 40)
+	warnText:SetJustifyH("LEFT")
+	warnText.searchSkip = true
+	function warn.when() return ns.FollowMovingState(true) == "blocked" end
+	function warn.fit()
+		local h = math.ceil(warnText:GetStringHeight()) + 16
+		warnBox:SetHeight(h)
+		return h + 10
+	end
+	card:Part(warn)
+
+	local smooth = card:Line(L["Smoothness"], { slider = { key = "followAnySpeed", get = Smoothness, set = SetSmoothness,
+		min = SMOOTH_MIN, max = SMOOTH_MAX, step = SMOOTH_STEP,
+		fmt = function(value) return L["%.1f sec"]:format(value) end,
+		tip = L["Seconds the view takes to come round behind you after a 180. More is softer."],
+		changed = function()
 			Stop()
 			play.wanted = true
-		end)
-	stack:Add(smooth, "slider", INSET)
-	kit.Tooltip(smooth, L["Seconds the view takes to come round behind you after a 180. More is softer."])
+		end } }).slider
 	kit.GreyUnless(smooth, On)
 	-- (Reset page: the Speed it saves, and the settings that had a control here till 2026-12-24.)
 	for _, key in ipairs({ "followAnySpeed", "followAnyWait", "followAnyChase", "followAnyDrift", "followAnyCorners",
 		"followAnySteer" }) do
 		kit.RecordKey(host, key)
 	end
-	local heroEnd = stack:Add(Spacer(), "label")
-	local heroCard = Card(hero, heroEnd)
-
-	-- Show in: the real table, in a card (its Combat and Location rules edit as everywhere).
-	local showHeader = Caption(L["Show in"])
-	local showRow = ns.ShowTable(host, showHeader, {
-		opts = { anyFight = true }, underHeader = true, layout = ns.GRID_PLACE_COMBAT_EDIT_LAYOUT,
-		{ key = ns.FOLLOW_TURNS_ROW, label = L["Follow Turns"], alwaysKey = "followAnyAlways",
+	-- Show in: the real table (its Combat and Location rules edit as everywhere).
+	local showRow = card:ShowIn({ opts = { anyFight = true }, layout = ns.GRID_PLACE_COMBAT_EDIT_LAYOUT,
+		{ key = ns.FOLLOW_TURNS_ROW, label = L["Follow Turns"], shownAs = L["Show in"], alwaysKey = "followAnyAlways",
 			alwaysOn = function() return ns.GetDB().followAnyAlways end,
 			setAlways = function(value) ns.GetDB().followAnyAlways = value ns.FollowTurnsAsk() end,
 			alwaysTip = L["Follows your turns everywhere no other camera of ours is in charge, so the other columns don't matter."],
 			apply = ns.FollowTurnsAsk,
 			tip = L["Where the view follows your turns, during the Auto-run Cam and the RP Walk Cam too."] },
 	}, "Shoulder Cam")
-	stack:Continue(showRow, "label")
-	local showCard = CreateFrame("Frame", nil, host)
-	showCard:SetFrameLevel(host:GetFrameLevel())
-	showCard:SetPoint("TOPLEFT", showHeader, "BOTTOMLEFT", -6, -4)
-	showCard:SetPoint("BOTTOMLEFT", showRow, "BOTTOMLEFT", -6, -8)
-	showCard:SetWidth(CARD_W + 6)
-	RoundBox(showCard, LOOK.RAISED, LOOK.EDGE, 10)
 
-	-- Moving: Follow while moving, and the game's Camera Following Style as it is now (read only; green
-	-- where it works, yellow while this switch is off, red where it can't).
-	Caption(L["Moving"])
-	local movingTop = stack:Add(Spacer(), "label")
-	local follow = SwitchRow("followMoveOn", L["Follow while moving"],
+	-- Follow while moving, and the game's Camera Following Style as it is now (read only; green where it works,
+	-- yellow while this switch is off, red where it can't).
+	local moving = P.Card({ gap = 12 })
+	-- (blocked: true while another setting greys this switch too.)
+	local function SwitchLine(key, label, tip, blocked)
+		local row = moving:Line(label, { switch = { key = key, tip = tip } })
+		kit.GreyUnless(row.switch, function() return On() and not blocked() end)
+		return { slot = row, switch = row.switch }
+	end
+	local follow = SwitchLine("followMoveOn", L["Follow while moving"],
 		L["The game's own camera follow swings the view behind you while you move."],
 		function() return ns.FollowMovingState(true) == "blocked" end)
-	local styleSlot = RowSlot()
-	local styleName = kit.Label(styleSlot, "GameFontHighlight", L["Camera Following Style"])
-	styleName:SetPoint("LEFT", styleSlot, "LEFT", 0, 0)
-	local styleValue = kit.Label(styleSlot, "GameFontHighlight", "")
-	styleValue:SetPoint("RIGHT", styleSlot, "RIGHT", 0, 0)
-	styleValue.searchSkip = true
-	local styleTip = CreateFrame("Frame", nil, styleSlot)
-	styleTip:SetAllPoints()
-	styleTip:EnableMouse(true)
-	kit.Tooltip(styleTip, L["Your Camera Following Style in the game's options. Follow while moving needs Never adjust camera."])
 	local STYLE_WORDS = { ["0"] = _G.CAMERA_NEVER or "Never adjust camera", ["1"] = _G.CAMERA_SMART or "Only horizontal when moving",
 		["2"] = _G.CAMERA_ALWAYS or "Always adjust camera", ["4"] = _G.CAMERA_SMARTER or "Only when moving" }
 	local TONES = { works = { 0.25, 0.88, 0.25 }, blocked = { 1, 0.38, 0.25 }, idle = { 1, 0.82, 0 }, off = { 1, 0.82, 0 } }
-	styleSlot.Refresh = function()
-		local state = ns.FollowMovingState(true)
-		local tone = TONES[state]
-		styleValue:SetText(STYLE_WORDS[ns.YourFollowStyle()] or L["Custom"])
-		styleValue:SetTextColor(tone[1], tone[2], tone[3])
-		styleName:SetAlpha(On() and 1 or 0.45)
+	local style = moving:Line(L["Camera Following Style"], { value = function()
+		return STYLE_WORDS[ns.YourFollowStyle()] or L["Custom"]
+	end })
+	local styleTip = CreateFrame("Frame", nil, style)
+	styleTip:SetAllPoints()
+	styleTip:EnableMouse(true)
+	kit.Tooltip(styleTip, L["Your Camera Following Style in the game's options. Follow while moving needs Never adjust camera."])
+	function PaintStyle()
+		local tone = TONES[ns.FollowMovingState(true)]
+		style.value:SetTextColor(tone[1], tone[2], tone[3])
 	end
-	kit.AddControl(styleSlot)
-	stack:Add(styleSlot, "label", INSET)
-	local respect = SwitchRow("followMoveRespect", L["Respect Blizzard setting"],
+	local respect = SwitchLine("followMoveRespect", L["Respect Blizzard setting"],
 		L["Keeps your Camera Following Style as it is. Off lets Cinematic change it while Follow while moving is on."],
 		function() return ns.YourFollowStyle() == "0" end)
-	local movingEnd = stack:Add(Spacer(), "label")
-	local movingCard = Card(movingTop, movingEnd)
+	host:HookScript("OnShow", P.Layout)
+	P.Done("Follow Turns")
 
-	ns.followTurnsTab = { respect = respect, follow = follow, warn = warnSlot, warnBox = warnBox, style = styleSlot,
-		styleValue = styleValue, movingCard = movingCard, header = header, tip = tip, hero = hero, word = word, cam = cam, row = showRow,
-		smooth = smooth, play = play, keyLeft = keyLeft, keyRight = keyRight, nose = nose, cards = { heroCard, showCard },
-		Status = Status, Paint = Paint } -- (the tests)
+	ns.followTurnsTab = { P = P, picture = picture, view = view, chip = chip, respect = respect, follow = follow, warn = warn,
+		style = style, moving = moving, hero = hero, row = showRow, smooth = smooth, play = play, keyLeft = keyLeft,
+		keyRight = keyRight, Status = Status, Paint = Paint,
+		Seen = function() return shownYou, shownOff end } -- (the tests)
 end
 end) -- (ns.Module "cameras")

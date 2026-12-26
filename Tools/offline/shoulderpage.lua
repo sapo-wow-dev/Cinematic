@@ -79,129 +79,7 @@ local wz = cpage.hosts[4]
 Check(cpage.WHEEL_ZOOM_TAB == 4 and Find(wz, "wheelZoomStep") and Find(wz, "wheelZoomGlide") and Find(wz, "wheelZoomFast")
 	and Find(wz, "wheelZoomFastStep") and true or false, "Wheel Zoom is Controls' tab 4, with its four settings")
 Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:wheelzoom"] == false, "Wheel Zoom's tab off to start")
--- (No paragraph under its header since 2026-12-17, the user: its words are the header's tip.)
-local wzt = ns.wheelZoomTab or {}
--- (Its two cards: only the picked one's settings show.)
-do
-	local cards, on, was = wzt.cards, ns.db["tabOn:Shoulder Cam/page:wheelzoom"], ns.db.shoulderCam
-	local modes = ns.db.cameraModes
-	ns.db["tabOn:Shoulder Cam/page:wheelzoom"], ns.db.shoulderCam, ns.db.cameraModes = true, true, true
-	ns.db.wheelZoomAction = false
-	if cards then cards:Refresh() end
-	Check(cards and cards.smooth:IsShown() and not cards.action:IsShown(), "Smooth picked: its settings only")
-	if cards then cards.list[2]:GetScript("OnClick")(cards.list[2]) end
-	Check(cards and ns.db.wheelZoomAction == true and cards.action:IsShown() and not cards.smooth:IsShown(),
-		"the Action card clicked: Action's settings only")
-	if wzt.pause then wzt.pause.tiles[3]:GetScript("OnClick")(wzt.pause.tiles[3]) end
-	Check(ns.db.wheelZoomPause == 2.5, "Long: a 2.5 s pause")
-	if wzt.pause then
-		local box, tiles = wzt.pause.box, wzt.pause.tiles
-		box.HasFocus = function() return false end -- (the stand-in's is no real answer)
-		box.cancelled = nil -- (from Long's click above, taken for focused)
-		tiles[1]:GetScript("OnClick")(tiles[1])
-		Check(ns.db.wheelZoomPause == 0.3 and box:GetText() == "0.3", "Short: 0.3 s, shown in the box")
-		for _, case in ipairs({ { "0,8", 0.8 }, { "9", 5 }, { "0.01", 0.1 }, { "abc", 0.1 }, { "-2", 0.1 }, { "", 0.1 } }) do
-			box:SetText(case[1])
-			box:GetScript("OnEditFocusLost")(box)
-			Check(ns.db.wheelZoomPause == case[2] and box:GetText() == tostring(case[2]),
-				("typed '%s': %s s (%s)"):format(case[1], case[2], tostring(ns.db.wheelZoomPause)))
-		end
-		box:SetText("3")
-		box:GetScript("OnEscapePressed")(box)
-		box:GetScript("OnEditFocusLost")(box)
-		Check(ns.db.wheelZoomPause == 0.1, "Escape: not saved")
-	end
-	-- (The pictures' and the line's own frames run; a dot dragged right goes
-	-- farther, short of the next one; clicked, off and on.)
-	if cards then
-		cards:GetScript("OnUpdate")(cards, 0.1)
-		local line = wzt.line
-		line:Refresh()
-		line:GetScript("OnUpdate")(line, 0.1)
-		-- (Action's card: its marker hops up the four stops and back down one at a time, never past the line, 2026-12-23.)
-			local lo, hi, lastX, backs, rests = math.huge, -math.huge, nil, 0, {}
-			cards.list[2].marker.SetPoint = function(_, _, _, _, x)
-				lo, hi = math.min(lo, x), math.max(hi, x)
-				if lastX and x < lastX - 1 then backs = backs + 1 end
-				lastX = x
-				local stop = math.floor(x / 56.6 + 0.5)
-				if math.abs(x - stop * 56.6) < 0.01 and rests[#rests] ~= stop then rests[#rests + 1] = stop end
-			end
-			for _ = 1, 140 do cards:GetScript("OnUpdate")(cards, 0.1) end
-			Check(lo >= -0.01 and hi <= 3 * 56.6 + 0.01 and backs >= 1,
-				("Action card marker stays on the line and comes back (%.1f to %.1f, %d returns)"):format(lo, hi, backs))
-			Check(table.concat(rests, "", 1, 7) == "0123210", "Action card marker rests: up 0 1 2 3, back 2 1, round (" .. table.concat(rests, "") .. ")")
-			-- (The stop the camera is on has a gold ring: Behind at 5 yd, none at 7, First person at 0.)
-			local zoomNow, gold = GetCameraZoom, {} -- luacheck: ignore 113
-			for i, each in ipairs(line.dots) do
-				each.ring.SetVertexColor = function(_, r, g) gold[i] = r > 0.9 and r < 0.92 and g < 0.8 end
-			end
-			for _, case in ipairs({ { 5, 2 }, { 7, nil }, { 0, 1 } }) do
-				GetCameraZoom = function() return case[1] end -- luacheck: ignore 111 121
-				line:GetScript("OnUpdate")(line, 0.1)
-				local at
-				for i = 1, #line.dots do if gold[i] then at = i end end
-				Check(at == case[2], ("camera at %s yd: gold dot %s"):format(case[1], tostring(case[2])))
-				gold = {}
-			end
-			GetCameraZoom = zoomNow -- luacheck: ignore 111 121
-			line:GetScript("OnUpdate")(line, 0.1)
-			local dot, x, cursor, show = line.dots[3], 100, GetCursorPosition, ns.WheelZoomShow -- luacheck: ignore 113
-		local getCVar, shown = GetCVar, {} -- luacheck: ignore 113
-		GetCVar = function(name) return name == "cameraDistanceMaxZoomFactor" and "2.6" or getCVar(name) end -- luacheck: ignore 111 121
-		ns.WheelZoomShow = function(yards) shown[#shown + 1] = yards return yards end
-		GetCursorPosition = function() return x * line:GetEffectiveScale() + (line:GetLeft() or 0), 0 end -- luacheck: ignore 111 121
-		local was3 = ns.db.wheelZoomMedium
-		dot:GetScript("OnMouseDown")(dot, "LeftButton")
-		x = 300
-		dot:GetScript("OnUpdate")(dot, 0.1)
-		dot:GetScript("OnMouseUp")(dot)
-		Check(ns.db.wheelZoomMedium > was3 and ns.db.wheelZoomMedium < ns.db.wheelZoomFar and shown[1] == ns.db.wheelZoomMedium
-			and ns.db.wheelZoomSkipMedium ~= true,
-			("Medium dragged out: %s yd, short of Far, the camera sent there"):format(tostring(ns.db.wheelZoomMedium)))
-		for _, want in ipairs({ false, true }) do
-			dot:GetScript("OnMouseDown")(dot, "LeftButton")
-			dot:GetScript("OnMouseUp")(dot)
-			Check((ns.db.wheelZoomSkipMedium ~= true) == want, "Medium clicked: " .. (want and "on" or "off"))
-		end
-		ns.db.wheelZoomMedium, ns.WheelZoomShow = was3, show
-		GetCursorPosition, GetCVar = cursor, getCVar -- luacheck: ignore 111 121
-	end
-	ns.db.wheelZoomAction, ns.db.wheelZoomPause = false, 1
-	ns.db["tabOn:Shoulder Cam/page:wheelzoom"], ns.db.shoulderCam, ns.db.cameraModes = on, was, modes
-	if cards then cards:Refresh() end
-end
-Check(wzt.tip and wzt.tip.searchTip and wzt.tip:GetScript("OnEnter") and true or false,
-	"Wheel Zoom's header has the tip, no paragraph under it")
--- (Every slider reaches Off at its least, the user 2026-12-18; Camera speed reads Off at 1 too, the game's own.)
-for _, key in ipairs({ "wheelZoomStep", "wheelZoomGlide", "wheelZoomRate", "wheelZoomFastStep" }) do
-	local s = wzt[({ wheelZoomStep = "step", wheelZoomGlide = "glide", wheelZoomRate = "rate", wheelZoomFastStep = "extra" })[key]]
-	local lo = s:GetMinMaxValues()
-	local hi = ({ wheelZoomStep = 10, wheelZoomGlide = 1, wheelZoomRate = 5, wheelZoomFastStep = 10 })[key] -- (the stand-in slider keeps no range)
-	local was = ns.db[key]
-	ns.db[key] = 0
-	s:Refresh()
-	local zero = s.title:GetText() or ""
-	ns.db[key] = hi
-	s:Refresh()
-	local top = s.title:GetText() or ""
-	ns.db[key] = was
-	s:Refresh()
-	Check(lo == 0 and zero:find("Off", 1, true) ~= nil and top:find("Off", 1, true) == nil,
-		("%s: least is 0 and reads Off (%s), top %s reads %s"):format(key, zero, tostring(hi), top))
-end
-ns.db.wheelZoomRate = 1
-wzt.rate:Refresh()
-Check((wzt.rate.title:GetText() or ""):find("Off", 1, true) ~= nil, "Camera speed 1, the default, reads Off: the game's own speed")
-ns.db.wheelZoomRate = 1.5
-wzt.rate:Refresh()
-Check((wzt.rate.title:GetText() or ""):find("1.5x", 1, true) ~= nil, "a saved Camera speed 1.5 still reads 1.5x")
-ns.db.wheelZoomRate = 1
-wzt.rate:Refresh()
--- (Mouse Look the same, 2026-12-17: its header holds the words as a tip.)
-local mlt = ns.mouseLookTab or {}
-Check(mlt.tip and mlt.tip.searchTip and mlt.tip:GetScript("OnEnter") and true or false,
-	"Mouse Look's header has the tip, no paragraph under it")
+-- (What each tab does, its pictures and the Wheel tab's stops: Tools/offline/controlspage.lua.)
 -- (Short tab names, one row, 2026-12-17, the user: "Shoulder. Sway. Mouse. Wheel."; each tip starts with the full name.)
 -- (Follow, 2026-12-24: Camera/FollowTurns.lua's tab.)
 local controlWant = { "Turning", "Sway", "Mouse", "Wheel", "Follow Turns" }
@@ -230,9 +108,10 @@ Rows(cpage, controlWant)
 -- (Respect Blizzard setting last in the Moving card, 2026-12-24, the user: it only matters for Follow while moving.)
 do
 	local tab = ns.followTurnsTab
-	Check(tab.style ~= nil and tab.respect.slot._on == tab.style,
+	local lines = tab.moving.lines
+	Check(lines[2] == tab.style and lines[3] == tab.respect.slot,
 		"Follow Turns: Respect Blizzard setting sits under Camera Following Style")
-	Check(tab.follow.slot ~= nil and tab.style._on == tab.follow.slot, "Follow Turns: Camera Following Style sits under Follow while moving")
+	Check(tab.follow.slot ~= nil and lines[1] == tab.follow.slot, "Follow Turns: Camera Following Style sits under Follow while moving")
 	-- (One slider, Smoothness, 2026-12-24; Tools/follow-turns-smooth-mock.html.)
 	local follow5 = cpage.hosts[5]
 	Check(tab.smooth ~= nil and tab.smooth.searchLabel == "Smoothness" and Find(follow5, "followAnySpeed") == tab.smooth,
@@ -248,12 +127,13 @@ do
 	tab.smooth:Refresh()
 	Check(db.followAnySpeed == 10 and tostring(tab.smooth.title:GetText()):find("7.2 s", 1, true) ~= nil,
 		"Follow Turns: a saved Speed of 10 stays, shown as 7.2 s (" .. tostring(tab.smooth.title:GetText()) .. ")")
-	-- (The stand-in frames keep no points: the picture's own, kept here.)
-	local places = {}
-	for _, part in ipairs({ tab.nose, tab.cam }) do
-		part.SetPoint = function(self, _, _, _, x, y) places[self] = { x, y } end
-	end
-	local function At(part) local at = places[part] or { 0, 0 } return at[1], at[2] end
+	-- (Where you look and where the view looks, degrees, left positive; and what the picture was given for it.)
+	local faced, put
+	tab.view.you.SetFacing = function(_, rad) faced = math.deg(math.pi - rad) end
+	local realPut = tab.view.Put
+	tab.view.Put = function(pan) put = -pan * 360 / ns.ControlsRound return realPut(pan, 0) end
+	local function You() return (tab.Seen() + 180) % 360 - 180 end
+	local function View() local you, off = tab.Seen() return (you + off + 180) % 360 - 180 end
 	-- Moved: saved, and the picture plays a 180 once the mouse is up, ending behind you.
 	local held, realDown = true, IsMouseButtonDown
 	rawset(_G, "IsMouseButtonDown", function() return held end)
@@ -277,7 +157,7 @@ do
 	ns.TurnKeysDown = function() return keys[1], keys[2] end
 	ns.FacingDegrees = function() return facing end
 	ns.GetTurnOffset = function() return off end
-	local function Upright() local x, y = At(tab.nose) return math.abs(x) < 0.2 and y > 11 end
+	local function Upright() return math.abs(You()) < 1 end
 	Check(not Upright(), "Follow Turns: after a 180 you look the other way")
 	local function Run(most)
 		local seen, together, camAtKey = "", false, nil
@@ -289,7 +169,7 @@ do
 			if tab.keyLeft.lit and tab.keyRight.lit then together = true end
 			if now ~= seen:sub(-1) then
 				seen = seen .. now
-				if seen == "-L-" then camAtKey = { At(tab.cam) } end
+				if seen == "-L-" then camAtKey = View() end
 			end
 		until not play.on or n > most
 		return seen, n, together, camAtKey
@@ -300,8 +180,8 @@ do
 	local seen, n, together, camAt = Run(2000)
 	Check(seen == "-L-R-" and not together and n < 900 and Upright(),
 		("Follow Turns: left lights, then right, back upright (%s, %.1f s)"):format(seen, n / 60))
-	Check(camAt and camAt[2] < -40, "Follow Turns: as the left key comes up the view has hardly left where it was ("
-		.. tostring(camAt and math.floor(camAt[2])) .. " of -52)")
+	Check(camAt and camAt >= 0 and camAt < 40, "Follow Turns: as the left key comes up the view has hardly left where it was ("
+		.. tostring(camAt) .. " of 90 degrees)")
 	for _ = 1, 30 do update(hero, 1 / 60) end
 	Check(not play.on, "Follow Turns: it plays once, no loop")
 	-- Your own turn: a quarter to the left with the view held, so the nose is at the left and the view still below.
@@ -309,14 +189,11 @@ do
 	update(hero, 1 / 60)
 	facing, off = 90, -90
 	update(hero, 1 / 60)
-	local noseX = At(tab.nose)
-	local camX, camY = At(tab.cam)
-	Check(tab.keyLeft.lit and not tab.keyRight.lit and noseX < -11 and math.abs(camX) < 1 and camY < -51,
+	Check(tab.keyLeft.lit and not tab.keyRight.lit and You() == 90 and View() == 0 and faced == -90 and put == 0,
 		"Follow Turns: your own left turn lights its key, turns you and leaves the view where it is")
 	keys[1], off = false, 0
 	update(hero, 0.1)
-	camX, camY = At(tab.cam)
-	Check(not tab.keyLeft.lit and camX > 51 and math.abs(camY) < 1, "Follow Turns: the view back behind you, the key dark")
+	Check(not tab.keyLeft.lit and View() == 90 and faced == 0 and math.abs(put - 90) < 0.01, "Follow Turns: the view back behind you, the key dark")
 	-- A turn key in the middle of the demo ends it; the facing passing north is no spin.
 	hero:GetScript("OnShow")(hero)
 	for _ = 1, 40 do update(hero, 1 / 60) end
@@ -325,8 +202,7 @@ do
 	Check(not play.on and tab.keyRight.lit and not tab.keyLeft.lit, "Follow Turns: your own key ends the demo")
 	facing = 355
 	update(hero, 1 / 60)
-	noseX = At(tab.nose)
-	Check(noseX > 0 and noseX < 3, "Follow Turns: ten degrees right past north is ten degrees")
+	Check(You() < 0 and You() > -15, "Follow Turns: ten degrees right past north is ten degrees")
 	keys[2] = false
 	-- (Off: no demo, no key lit. Turned on: it plays.)
 	db[ns.FOLLOW_TURNS_TAB_KEY] = false
@@ -344,7 +220,7 @@ do
 	-- No garbage a frame, playing or at rest.
 	update(hero, 1 / 60)
 	for _ = 1, 60 do update(hero, 1 / 60) end
-	for _, part in ipairs({ tab.nose, tab.cam }) do part.SetPoint = function() end end -- (the recorder makes tables)
+	tab.view.you.SetFacing = nil
 	collectgarbage() collectgarbage("stop")
 	local before = collectgarbage("count")
 	for _ = 1, 60 do update(hero, 1 / 60) end

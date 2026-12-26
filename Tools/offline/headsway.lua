@@ -259,32 +259,13 @@ if canvas then
 	if script then script(slider, 4.5) end
 	Check(ns.db.headSwayStrength == 4.5, "Strength slider saves (" .. tostring(ns.db.headSwayStrength) .. ")")
 	Check(ns.HeadSwayReloadOwed() == true, "...and a reload is owed")
-	-- The look (2026-12-11 redesign): the reload line under the switch,
-	-- always there, grey till a change, gold with its button after; then
-	-- Sway, Fine tuning, Smoothing. No Show in row (run q24dd: off live can't
-	-- come back on without a reload).
+	-- (2026-12-25: a picture, three sliders and + More; while a reload's owed a button on the picture and a gold dot on
+	-- the tab's name. No Show in row (run q24dd: off live can't come back on without a reload).)
 	local tab = ns.headSwayTab
-	Check(tab ~= nil, "the tab's parts are kept (ns.headSwayTab)")
+	Check(tab ~= nil and tab.button ~= nil and tab.dot ~= nil, "the tab's parts are kept (ns.headSwayTab)")
 	if tab then
-		local names = {}
-		for i, header in ipairs(tab.headers) do names[i] = header:GetText() end
-		Check(table.concat(names, ",") == "Sway,Fine tuning,Smoothing",
-			"its sections: Sway, Fine tuning, Smoothing (" .. table.concat(names, ",") .. ")")
-		local ONE = "1 setting changed: it applies after a reload or your next login."
-		Check(tab.line:GetText() == ONE and tab.button:IsShown(),
-			("owed: the line says what changed and its Reload button shows (%s, %s)"):format(tostring(tab.line:GetText()),
-			tostring(tab.button:IsShown())))
-		Check(tab.dot and tab.dot:IsShown(), "...the tab's name has its gold dot")
+		Check(tab.button:IsShown() and tab.dot:IsShown(), "owed: the picture has its Reload button, the tab's name its gold dot")
 		Check(shown[ns.MODULES_RELOAD_POPUP] == nil, "...no box at the slider step")
-		-- (The changed slider says the value the game uses now; the others nothing.)
-		local function Note(key)
-			for _, note in ipairs(tab.notes) do
-				if note[1] == key then return note[2]:IsShown() and note[2]:GetText() or nil end
-			end
-		end
-		Check(Note("headSwayStrength") == "in use: 3.5" and Note("headSwayMoving") == nil,
-			("...Strength says in use: 3.5, While moving nothing (%s, %s)"):format(tostring(Note("headSwayStrength")),
-			tostring(Note("headSwayMoving"))))
 		-- The button: our one box, at once.
 		tab.button:GetScript("OnClick")(tab.button)
 		Check(shown[ns.MODULES_RELOAD_POPUP] ~= nil and shown.CINEMATIC_RELOAD_NOW == nil,
@@ -292,24 +273,25 @@ if canvas then
 		shown[ns.MODULES_RELOAD_POPUP] = nil
 		if script then script(slider, 3.5) end
 		Check(ns.HeadSwayReloadOwed() == false, "...set back: none owed")
-		Check(tab.line:GetText() == "Changes here apply after a reload or your next login." and not tab.button:IsShown()
-			and not tab.dot:IsShown() and Note("headSwayStrength") == nil,
-			("not owed: the line stays, grey text, no button, dot or note (%s, %s)"):format(tostring(tab.line:GetText()),
-			tostring(tab.button:IsShown())))
-		Check(tab.slot:IsShown(), "...the line's slot is still there, so nothing under it moves")
-		-- The tab's right-click (ns.FlipSettingKey, as Options.lua's tab does):
-		-- off after loading on owes a reload, and the line says so at once.
+		Check(not tab.button:IsShown() and not tab.dot:IsShown(), "not owed: no button, no dot")
+		-- The tab's right-click (ns.FlipSettingKey, as Options.lua's tab does): off after loading on owes a reload.
 		local flipped = ns.FlipSettingKey(TAB)
 		Check(flipped == true and ns.db[TAB] == false, ("the tab's right-click turns it off (%s, %s)"):format(
 			tostring(flipped), tostring(ns.db[TAB])))
-		Check(ns.HeadSwayReloadOwed() == true and tab.line:GetText() == "Head Sway turns off after a reload or your next login."
-			and tab.button:IsShown(), ("...a reload owed, the line says it turns off, with its button (%s)"):format(
-			tostring(tab.line:GetText())))
+		Check(ns.HeadSwayReloadOwed() == true and tab.button:IsShown(), "...a reload owed, with its button")
 		ns.FlipSettingKey(TAB)
 		Check(ns.db[TAB] == true and not tab.button:IsShown(), "...right-clicked on again: none owed, no button")
-		-- The tab's tip says a reload's needed before any change.
-		Check(tostring(tab.tip):find("after a reload or your next login", 1, true) ~= nil,
-			"the tab's tip says changes apply after a reload (" .. tostring(tab.tip) .. ")")
+		-- The tab's own tip says a reload's needed before any change (its tooltip, as the mouse shows it).
+		local said = {}
+		local addLine, setText = GameTooltip.AddLine, GameTooltip.SetText
+		rawset(GameTooltip, "AddLine", function(_, text) said[#said + 1] = tostring(text) end)
+		rawset(GameTooltip, "SetText", function(_, text) said[#said + 1] = tostring(text) end)
+		local frame = page.tabs[page.HEAD_SWAY_TAB]
+		frame:GetScript("OnEnter")(frame)
+		rawset(GameTooltip, "AddLine", addLine)
+		rawset(GameTooltip, "SetText", setText)
+		Check(table.concat(said, " "):find("after a reload or your next login", 1, true) ~= nil,
+			"the tab's tip says changes apply after a reload (" .. table.concat(said, " | ") .. ")")
 	end
 	local function HasShowIn(frame, depth)
 		if depth > 30 then return false end
@@ -325,16 +307,20 @@ if canvas then
 	Check(not HasShowIn(host, 0), "no Show in row on the tab")
 end
 
--- DynamicCam about to load: the tab says its Head Tracking is used, not
+-- DynamicCam about to load: the tab says it's in charge, not
 -- "changes apply after a reload" (they never would). Review 2026-12-11.
 ns = Load(client, Copy(ON), true)
 canvas = ns.settingsCanvases and ns.settingsCanvases["Shoulder Cam"]
 if canvas then
 	ns.MakeLazyPages("test", { { canvas = canvas } })
 	local tab = ns.headSwayTab
-	local text = tab and tab.line:GetText()
-	Check(text == "DynamicCam is loaded: its Head Tracking is used instead of these settings." and not tab.button:IsShown(),
-		"DynamicCam on: the tab's line says its Head Tracking is used, no button (" .. tostring(text) .. ")")
+	if tab then
+		rawset(tab.picture, "IsVisible", function() return true end)
+		tab.picture.Paint()
+	end
+	local text = tab and tab.chip.said
+	Check(text == "DynamicCam in charge" and not tab.button:IsShown(),
+		"DynamicCam on: the picture says it has the camera, no button (" .. tostring(text) .. ")")
 end
 
 -- What's new lists it on this client.

@@ -777,10 +777,14 @@ ns.TestKit.Define({
 				r:Verdict(hits and #hits == 0, ("%s shown, nothing over it (%s)"):format(name,
 					hits and table.concat(hits, ", ") or "not shown"))
 			end
-			Clear(tab and tab.keyLabel, "the key's name")
+			Clear(tab and tab.first, "the key's first button")
 			Clear(tab and tab.second, "the key's second button")
 			r:Verdict(tab and tab.row == nil, "no Show in row on the tab")
 			local host = page.hosts[page.MOUSE_LOOK_TAB]
+			tab.P.moreOpen = true -- (two of its rows)
+			tab.P.Layout()
+			tab.picture.Stop()
+			r:Sleep(0.2)
 			local function Find(frame, key, depth)
 				if (depth or 0) > 30 then return nil end
 				if frame.settingKey == key then return frame end
@@ -793,15 +797,14 @@ ns.TestKit.Define({
 			Clear(Find(host, "mouseLookLetGo"), "Let go for windows, chat and ground spells")
 			Clear(Find(host, "mouseLookClick"), "Left-click what you point at")
 			Clear(Find(host, "mouseLookMark"), "Mark what you point at")
-			Clear(tab and tab.pick, "the picture's picker")
 			-- (A click on a row's switch turns its setting; the switch drawn with it.)
 			local mark = Find(host, "mouseLookMark")
 			if mark then
 				r:Set("mouseLookMark", false)
-				mark:SetChecked(false)
+				mark:Refresh()
 				mark:Click()
-				r:Verdict(ns.db.mouseLookMark == true and mark.face.on == true and tab.art:IsShown(),
-					"a click on the row: the setting on, its switch and the picture's mark with it")
+				r:Verdict(ns.db.mouseLookMark == true and mark.On() and tab.mark:IsShown(),
+					"a click on the switch: the setting on, the picture's mark with it")
 				r:Shot("the Mouse Look tab, mark on", { behind = panel })
 				mark:Click()
 			end
