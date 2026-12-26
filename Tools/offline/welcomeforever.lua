@@ -28,10 +28,10 @@
 --   partback Atmosphere left out, Tint switched on: back, Letterbox off as it
 --            read, a reload asked; Cameras (off, untouched) left as it was
 --   questkeep Visions decided at the close only once one was switched here;
---            Quest Vision (no row) on keeps the part
---   range    Range Vision (released v2.1.56): no switch on any page, off after
---            a new player's start and close; a player's own left as it was, and
---            on it keeps Visions loaded
+--            Quest Vision on keeps the part
+--   twelve   Quest, Range and Craft Vision (both clients): a row and an eye each,
+--            off after a new player's start; a player's own, the only one on,
+--            left as it was and keeping Visions loaded; its switch works
 --   shoulderclose the close hides the Shoulder Cam's question; a yes after
 --            it writes nothing
 --   fight    the switches grey as a fight starts, take no clicks, come back
@@ -483,7 +483,7 @@ do
 	-- (Its pretend duel since 2026-12-08: the user's pick of three.)
 	Check("new: Duel has its play button", rows.duel.play ~= nil)
 	Check("new: Card Vision has its play button", rows.card.play ~= nil)
-	Check("new: no Quest Vision row (Card Vision in its place)", rows.quest == nil)
+	Check("new: Quest, Range and Craft Vision have rows", rows.quest ~= nil and rows.range ~= nil and rows.craft ~= nil)
 	-- (The cards are the settings' Visions hub's sections, in its order, the
 	-- user 2026-12-08: "the vision categorys dont match".)
 	do
@@ -1193,28 +1193,41 @@ do
 	Check("questkeep: Quest Vision's setting left as it was", ns.db.questVision == false)
 end
 
--- range: Range Vision isn't on the welcome window (the user, 2026-12-12: "i
--- dont want this on the default cine welcome page"); players find it in the menu.
-do
-	print("== range")
-	local new = Load("forever", Agreed())
-	local there = false
-	for _, v in ipairs(new.VISION_LIST) do there = there or v.setting == "handleRangeHint" and v.notWelcome == true end
-	Check("range: one of the Visions, marked not for the welcome window", there)
-	local row = false
-	for _, v in ipairs(new.WelcomeForever.Visions) do row = row or v.setting == "handleRangeHint" end
-	Check("range: no switch for it", not row)
+-- twelve: Quest, Range and Craft Vision have rows too since 2026-12-26 (the user: "add all three"), off for a new
+-- player. One of them a player's only Vision: another switched on and off here keeps it, and Visions loaded (Craft
+-- Vision, on no list the close read, went with the part from the next login).
+for _, client in ipairs({ "forever", "retail" }) do
+	print("== twelve " .. client)
+	local THREE = { quest = "questVision", range = "handleRangeHint", craft = "craftVision" }
+	local new = Load(client, Agreed())
 	new.WelcomeForever.Show()
+	for key, setting in pairs(THREE) do
+		local row = Row(new, key)
+		Check("twelve: " .. key .. " has a row, its eye too", row ~= nil and row.play ~= nil)
+		Check("twelve: a new player's " .. key .. " is off", new.db[setting] == false and row and not row.control.on,
+			tostring(new.db[setting]))
+	end
 	Closed(new)
-	Check("range: a new player, started and closed: off", new.db.handleRangeHint == false, tostring(new.db.handleRangeHint))
-	local ns = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
-	for _, v in ipairs(ns.VISION_LIST) do ns.db[v.setting] = false end
-	ns.db.handleRangeHint = true
-	ns.WelcomeForever.Show()
-	Flip(ns, "heal")
-	Flip(ns, "heal")
-	Closed(ns)
-	Check("range: a player's own, on: left on, and Visions kept", ns.db.handleRangeHint == true and ns.ModuleWanted("visions") == true)
+	for key, setting in pairs(THREE) do
+		local ns = Load(client, { profileChosen = true, gameSettingsNoticeSeen = true })
+		for _, page in ipairs(ns.WelcomeForever.Visions) do ns.db[page.setting] = false end
+		for _, each in pairs(THREE) do ns.db[each] = false end
+		ns.db[setting] = true
+		ns.WelcomeForever.Show()
+		Flip(ns, "heal")
+		Flip(ns, "heal")
+		Closed(ns)
+		Check("twelve: only " .. key .. " on, Heal on and off: left on, Visions kept",
+			ns.db[setting] == true and ns.ModuleWanted("visions") == true)
+		if Row(ns, key) then
+			ns.WelcomeForever.Show()
+			Flip(ns, key)
+			Check("twelve: " .. key .. "'s switch turns it off", ns.db[setting] == false)
+			Flip(ns, key)
+			Check("twelve: ... and on", ns.db[setting] == true)
+			Closed(ns)
+		end
+	end
 end
 
 -- shoulderclose: the welcome audit 2026-12-09. The Shoulder Cam's question

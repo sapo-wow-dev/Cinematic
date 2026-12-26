@@ -10,7 +10,7 @@
 --               lines (words in tooltips), nothing over anything, the game
 --               settings line over the buttons, each demo button the
 --               game's gold eye, the line under the title showing it (a shot)
---   2 page2     Next: the nine Visions in three cards, words in tooltips, a
+--   2 page2     Next: the twelve Visions in three cards, words in tooltips, a
 --               play button on each, then Back (PASS/FAIL, a shot)
 --   3 hover     a row's tooltip: its name and words while it's pointed at,
 --               gone after (PASS/FAIL, a shot)
@@ -28,6 +28,9 @@
 --               the Tint's readout, Auto-hide UI in CineMode (back, faded again)
 --   5c fadeall  every eye on both pages (not the cameras') fades the window
 --               while its demo plays, Card Vision's too; Stop puts it back
+--   three       page 2 with Quest, Range and Craft Vision (a shot), each one's
+--               demo: the window all the way out, its picture under the
+--               notice (a shot each), Stop puts the window back
 --   5d lengths  the six demos that end by themselves (Shoulder Cam, Damage,
 --               Roll, Death, Teleport, Emote) played out: each ends on its
 --               own within 1.5 s before its set length (~80 s, hands off)
@@ -1996,6 +1999,52 @@ ns.TestKit.Define({
 				end
 			end
 			r:Verdict(tried > 0, ("%d demos tried"):format(tried))
+			W().ShowPage(1)
+		end },
+		-- (2026-12-26, the three rows added: the window all the way out for them, their picture clear of the Playing
+		-- notice, at the top of the screen for these; Craft Vision's drawing over the world.)
+		{ key = "three", title = "Quest, Range and Craft Vision: their rows and demos", handsOff = true, seconds = 25, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then w = OpenWindow(r) if not w then return end end
+			W().ShowPage(2)
+			r:Sleep(0.3)
+			for i, card in ipairs(W().Cards(2)) do
+				r:Verdict(#card.rows == ((i ~= 2 or ns.hasRollWindow) and 4 or 3), ("card %d: %d rows"):format(i, #card.rows))
+			end
+			r:Shot("welcome page 2, twelve Visions", { behind = w })
+			for _, each in ipairs({ { "quest", 2.5 }, { "range", 1.5 }, { "craft", 1.4 } }) do
+				local key, at = each[1], each[2]
+				local row = Row(key)
+				local demo = row and row.play and row.play.demo
+				local why = demo and ns.ShowMeBlocked(demo, true)
+				if not demo or why then
+					r:Fail(("%s: no demo to play (%s)"):format(key, tostring(why)))
+				else
+					local before = w:GetAlpha()
+					Click(r, row.play, key .. "'s eye")
+					local on = Within(r, 2, function() return ns.ShowMeRunning(demo) end)
+					local n = W().Notice()
+					r:Verdict(on and w:GetAlpha() == 0, ("%s: playing, the window all the way out (%.2f)"):format(key, w:GetAlpha()))
+					r:Verdict(n and n:IsShown(), key .. ": the Playing notice up")
+					r:Sleep(at)
+					local run = ns.VisionDemoNow()
+					local card = run and run.card
+					if card and not ns.noRealLayout then
+						local top = card:GetTop() * card:GetEffectiveScale()
+						local under = n:GetBottom() * n:GetEffectiveScale()
+						r:Verdict(card:IsVisible() and top <= under,
+							("%s: its picture under the notice (top %.0f, notice from %.0f)"):format(key, top, under))
+					elseif key == "craft" and not ns.noRealLayout then
+						local state = ns.CraftVisionState()
+						r:Verdict(state.running and state.drawn > 0, ("craft: %s draws %d pieces"):format(tostring(state.look), state.drawn))
+					end
+					r:Shot("welcome: " .. key .. "'s demo")
+					ns.StopShowMe()
+					local off = Within(r, 3, function() return not ns.ShowMeRunning(demo) end)
+					r:Verdict(off and math.abs(w:GetAlpha() - before) < 0.01 and not n:IsShown(),
+						("%s: stopped, the window back (%.2f)"):format(key, w:GetAlpha()))
+				end
+			end
 			W().ShowPage(1)
 		end },
 		-- (The user 2026-12-08: Roll Vision's time-left line ran from a 60 s

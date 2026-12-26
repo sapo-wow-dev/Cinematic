@@ -2262,7 +2262,7 @@ end)
 --   Page 1: Interface (Auto-hide UI: Full or off; Cinematic layout),
 --     Cameras (Shoulder Cam, Auto Cams), Atmosphere (Tint, Letterbox). No
 --     card switches: Cameras or Atmosphere with both rows off is a part off.
---   Page 2: the nine Visions in three cards.
+--   Page 2: the twelve Visions in three cards.
 -- Every switch reads the live settings and writes them at once, into a
 -- profile of the player's own (a built-in's first change makes "My setup",
 -- as Customize does), so a player on Subtle, Balanced or Cinema sees their
@@ -2313,8 +2313,10 @@ do
 	-- where the game has a loot history. Duel's demo is a pretend duel of its
 	-- own, ShowMe.lua, since 2026-12-08.) The cards and
 	-- their order are the settings' Visions hub's sections (Options.lua:
-	-- Combat, World, Moments), the user 2026-12-08; Card Vision in Quest Vision's
-	-- place (Quest Vision stays in the settings, off as it starts).
+	-- Combat, World, Moments), the user 2026-12-08. All twelve since 2026-12-26:
+	-- Quest, Range and Craft Vision too, off as they start (the user: "add all three").
+	-- (out: the window goes all the way out for its demo, not just faint: theirs
+	-- play in the middle of the screen, under it. Visions/VisionDemos.lua.)
 	local VISION_ROWS = {
 		{ key = "heal", setting = "handleHealVision", card = 1, label = "Heal Vision", demo = "heal",
 			tip = "For healers who want a clean screen. Party and raid frames show only who needs healing, " ..
@@ -2327,6 +2329,12 @@ do
 		{ key = "vitals", setting = "lowHealth", card = 1, label = "Vitals Vision", demo = "vitals",
 			tip = "Know you're in trouble without watching your health bar. As health drops, edges themed to " ..
 				"your spec creep in and a heartbeat quickens." },
+		{ key = "range", setting = "handleRangeHint", card = 1, label = "Range Vision", demo = "range", out = true,
+			tip = "Know when to step closer without checking your action bars. A sign shows while the enemy you " ..
+				"target is too far for your attack." },
+		{ key = "quest", setting = "questVision", card = 2, label = "Quest Vision", demo = "quest", out = true,
+			tip = "Spot what your quest needs at a glance. Quest mobs near you wear a medal that fills as you " ..
+				"progress." },
 		{ key = "roll", setting = "rollWindow", card = 2, label = "Roll Vision", demo = "roll", needsRoll = true,
 			tip = "No more reading loot rolls in chat. A window shows each item rolled on, everyone's pick and " ..
 				"roll, and the winner on top." },
@@ -2345,6 +2353,9 @@ do
 		{ key = "card", setting = "cards", card = 3, label = "Card Vision", demo = "cards",
 			tip = "Makes your big moments feel like a movie. A title card shows for a new zone, a level up, a " ..
 				"dungeon cleared, a new mount and more." },
+		{ key = "craft", setting = "craftVision", card = 3, label = "Craft Vision", demo = "craft", out = true,
+			tip = "Makes crafting feel like magic. Light and sparks come off your hands as you work, in each " ..
+				"profession's own style." },
 	}
 	local VISION_CARDS = { "Combat", "World", "Moments" }
 
@@ -2850,9 +2861,9 @@ do
 		return b
 	end
 	-- A demo's button: the game's green eye (UI/DemoEye.lua, shared with the Overview's
-	-- rows); its click plays the demo with this window faded.
-	local function PlayButton(parent, demo)
-		return ns.MakeDemoEye(parent, demo, { size = PLAY_W, fade = function() return UI.window end })
+	-- rows); its click plays the demo with this window faded (out: gone meanwhile).
+	local function PlayButton(parent, demo, out)
+		return ns.MakeDemoEye(parent, demo, { size = PLAY_W, hide = out, fade = function() return UI.window end })
 	end
 
 	-- A row: [play] name, its switch on the right; its words in its tooltip.
@@ -2866,7 +2877,7 @@ do
 		row:EnableMouse(true)
 		row.def = def
 		if def.demo and ns.ShowMeAvailable and ns.ShowMeAvailable(def.demo) then
-			row.play = PlayButton(row, def.demo)
+			row.play = PlayButton(row, def.demo, def.out)
 			row.play:SetPoint("TOPLEFT", 0, 0)
 		end
 		-- (No play button and none beside it: the name from the left edge.)
@@ -3174,9 +3185,9 @@ do
 
 	local function UpdatePlaying()
 		local key = ns.ShowMeNow and ns.ShowMeNow()
-		local name
+		local name, out
 		for _, row in pairs(rows) do
-			if key and row.def.demo == key then name = L[row.def.label] end
+			if key and row.def.demo == key then name, out = L[row.def.label], row.def.out end
 			if row.play then row.play:Update() end
 		end
 		if not (name and UI.window and UI.window:IsShown()) then
@@ -3190,7 +3201,6 @@ do
 		if not n then
 			n = CreateFrame("Frame", nil, nil, BackdropTemplateMixin and "BackdropTemplate")
 			n:SetFrameStrata("FULLSCREEN_DIALOG")
-			n:SetPoint("TOPRIGHT", UI.window, "TOPRIGHT", NOTICE_X, -12)
 			Round(n, { BG[1], BG[2], BG[3], 0.96 }, { GOLD[1], GOLD[2], GOLD[3], 0.55 })
 			n.title = Text(n, "GameFontNormal", "", WHITE)
 			n.title:SetPoint("TOPLEFT", 14, -13)
@@ -3226,6 +3236,14 @@ do
 			n.bar:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.85)
 			n:SetScript("OnUpdate", NoticeUpdate)
 			UI.notice = n
+		end
+		-- (The window all the way out: at the top of the screen, as the settings' notice. In the window's corner it
+		-- sat over Quest Vision's picture. 2026-12-26.)
+		n:ClearAllPoints()
+		if out then
+			n:SetPoint("TOP", ns.ScreenFrame(), "TOP", 0, -60)
+		else
+			n:SetPoint("TOPRIGHT", UI.window, "TOPRIGHT", NOTICE_X, -12)
 		end
 		n:SetScale(UI.window:GetEffectiveScale())
 		n.title:SetText(L["Playing %s"]:format("|cffffd100" .. name .. "|r"))
@@ -3336,10 +3354,10 @@ do
 		end
 		-- (Visions only if one was switched here, or a new player's start set
 		-- them all off, as Cameras and Atmosphere: opening and closing leaves
-		-- the part as it was. And a Vision with no row here (Quest Vision,
-		-- Range Vision) on keeps it: the welcome audit 2026-12-09,
-		-- the X alone left Quest Vision out. Cost: one walk of ns.VISION_LIST
-		-- (about ten) per close.)
+		-- the part as it was. And one turned on elsewhere while this was open
+		-- keeps it too. A Vision needs a row here or a place on ns.VISION_LIST to
+		-- count: Craft Vision had neither till 2026-12-26, and went with the part.
+		-- Cost: one walk of ns.VISION_LIST (about ten) per close.)
 		local reload = false
 		if S.touched.visions then
 			if not any and ns.ModuleWanted("visions") then
@@ -3394,7 +3412,7 @@ do
 		-- defaults has no part of: Core's seed went into the profile before it.)
 		if ns.SeedAddonDefaultRow then ns.SeedAddonDefaultRow() end
 		for _, v in ipairs(VISION_ROWS) do db[v.setting] = false end
-		-- (And the Visions with no row here, Quest and Range:
+		-- (And any on the Visions' list with no row here:
 		-- every Vision off, then the two below on.)
 		for _, v in ipairs(ns.VISION_LIST or {}) do
 			if v.part == "visions" then db[v.setting] = false end

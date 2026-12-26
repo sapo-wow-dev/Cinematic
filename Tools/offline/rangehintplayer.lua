@@ -70,15 +70,15 @@ for _, page in ipairs({ "Range Vision" }) do
 		("%s: in the menu (%s), no dev mark"):format(page, table.concat(path.crumbs, " > ")))
 end
 
--- The Visions' list: there (its key, the wheel), not on the welcome window.
+-- The Visions' list: there (its key, the wheel), and on the welcome window since 2026-12-26 (not Classic Era's old one).
 local entry
 for _, vision in ipairs(ns.VISION_LIST) do if vision.key == "range" then entry = vision end end
-Check(entry and entry.setting == "handleRangeHint" and entry.notWelcome == true, "one of the Visions, not on the welcome window")
+Check(entry and entry.setting == "handleRangeHint" and entry.notWelcome == true, "one of the Visions, not on the old welcome window")
 local onWelcome = false
 for _, row in ipairs(ns.WelcomeForever and ns.WelcomeForever.Visions or {}) do
-	if row.setting == "handleRangeHint" or row.key == "range" then onWelcome = true end
+	if row.setting == "handleRangeHint" and row.key == "range" then onWelcome = true end
 end
-Check(not onWelcome, "no switch for it on the welcome window")
+Check(onWelcome, "a switch for it on the welcome window")
 Check(rawget(_G, "BINDING_NAME_CINEMATIC_VISION_RANGE") == "Toggle Range Vision", "its key has its name")
 local xml = table.concat((Lines("Bindings.xml")), "\n")
 local key = xml:find('name="CINEMATIC_VISION_RANGE"', 1, true)

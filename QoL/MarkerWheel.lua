@@ -70,15 +70,15 @@ VISIONS[#VISIONS + 1] = { key = "emote", part = "visions", setting = "emoteVisio
 	Apply = function()
 		if ns.RefreshEmoteVision then ns.RefreshEmoteVision() end
 	end }
--- (Range Vision, Visions/RangeHint.lua. notWelcome: not one of the welcome window's rows,
--- the user 2026-12-12: players find it in the menu.)
+-- (Range Vision, Visions/RangeHint.lua. notWelcome: not one of the old welcome window's rows, Classic Era's;
+-- the new one has it since 2026-12-26.)
 VISIONS[#VISIONS + 1] = { key = "range", part = "visions", setting = "handleRangeHint", label = "Range Vision",
 	icon = "Interface\\Icons\\INV_Misc_Spyglass_03", trim = true, color = { 0.94, 0.54, 0.31 }, notWelcome = true,
 	Apply = function()
 		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 		if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 	end }
--- (notWelcome: not one of the welcome window's rows.)
+-- (notWelcome: not one of the old welcome window's rows.)
 VISIONS[#VISIONS + 1] = { key = "card", part = "visions", setting = "cards", label = "Card Vision", notWelcome = true,
 	icon = "Interface\\Icons\\INV_Misc_Book_09", trim = true, color = { 0.9, 0.8, 0.55 } }
 local visionByKey = {}
