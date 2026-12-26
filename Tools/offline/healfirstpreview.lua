@@ -1,5 +1,5 @@
 -- Heal Vision's preview works when its page is the first Vision page opened (CoveredRow made at load, not by another preview)
--- The audit of 2026-12-19 found ns.VisionPreviewCoveredRow set only inside ns.MakeVisionPreview, while the
+-- The audit of 2026-12-19 found ns.VisionPreviewCoveredRow set only when another page's preview was made, while the
 -- Heal plates preview's loop (ns.MakeHealVisionPreview) calls it ten times a second: opened first, with the
 -- mouse on a watched row, every tick threw a nil call and the loop was stopped. Now made at file load.
 --   python -I Tools/offline/run.py Tools/offline/healfirstpreview.lua [forever|retail] < /dev/null

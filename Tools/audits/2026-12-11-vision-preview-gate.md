@@ -17,8 +17,7 @@ Base: afa4a1ac
 
 ## States (the matrix)
 The preview (Damage, Emote, Vitals, Quest, Roll, Duel), its page's switch on/off, the switches painted; Emote's Camp Benefits there or not, the page refreshed; client.
-Test: Tools/offline/visionpreviewgatematrix.lua forever
-Test: Tools/offline/visionpreviewgatematrix.lua retail
+(Its matrix, visionpreviewgatematrix.lua, was deleted with the old preview framework, 2026-12-25: each Vision's picture is its page's own now. No Test lines.)
 
 ## Meant to change
 | Matrix | Cell | Before | After |
