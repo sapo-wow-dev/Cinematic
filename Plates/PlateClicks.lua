@@ -81,16 +81,80 @@ local function Settle()
 	end
 end
 
-local function Shows(plate)
+-- (own: its bar and name alone, no mark kept over a plate with neither.)
+local function Shows(plate, own)
 	local named = name[plate] or 0
 	if named > 0 and ns.PlateSightOf then named = named * ns.PlateSightOf(plate) end
-	return (whole[plate] or 1) * math.max(body[plate] or 1, named, mark[plate] or 0)
+	return (whole[plate] or 1) * math.max(body[plate] or 1, named, not own and mark[plate] or 0)
 end
+
+-- What a plate takes up in the game's stacking (Forever: nameplateStackingTypes), which goes by all that is shown on
+-- it, see-through or not (rule forever.plate.stacking-measures-all). A plate we fade to nothing still pushed the ones
+-- you see, ~50 px, all at once as a fight starts and the sleeping ones are shown again (PlateSleep.WakeAll); and Quest
+-- Sense's light lifted plates while it was up. So: with no bar or name to see, nothing is measured (a hidden box; a
+-- quest mark alone stays over its unit); with the light up, the plate alone. Else the game's own measure, never touched.
+-- An addon that sets a box of its own keeps it. Cost: a few compares as a plate fades; a call as its state changes,
+-- none for one asleep out of a fight (its frame is hidden: not measured). A small frame a plate, made when first needed.
+local Stack = { way = "hidden" } -- (way: "tiny", a 1 px box, and off: the old way: for the test)
+ns.PlateStack = Stack
+local boxes = setmetatable({}, { __mode = "k" })
+local unseen, light, told = {}, {}, {} -- [plate] = true; told: "unseen", "light", nil the game's own measure
+
+local function Box(plate)
+	local box = boxes[plate]
+	if not box then
+		box = CreateFrame("Frame", nil, plate)
+		local clear = box:CreateTexture(nil, "BACKGROUND") -- (the game measures what is drawn)
+		clear:SetColorTexture(0, 0, 0, 0)
+		clear:SetAllPoints()
+		boxes[plate] = box
+	end
+	return box
+end
+
+local function Fit(plate)
+	local want = not Stack.off and (unseen[plate] and "unseen" or light[plate] and "light") or nil
+	local was = told[plate]
+	if want == was then return end
+	if want and (ns.isRetail or not plate.SetStackingBoundsFrame or ns.addonPlateAlpha or ns.addonPlateHidden
+		or ns.AddonUp("BetterBlizzPlates")) then
+		want = nil
+		if not was then return end
+	end
+	if want == "unseen" and not was and not fighting and ns.PlateAsleep(plate) then return end
+	if not ns.Reachable(plate) then return end
+	local frame = plate
+	if want then
+		frame = Box(plate)
+		frame:ClearAllPoints()
+		if want == "light" then
+			frame:SetAllPoints(plate)
+		else
+			frame:SetPoint("CENTER", plate, "CENTER")
+			frame:SetSize(1, 1)
+		end
+		frame:SetShown(want == "light" or Stack.way == "tiny")
+	end
+	if pcall(plate.SetStackingBoundsFrame, plate, frame) then told[plate] = want end
+end
+
+function Stack.Seen(plate, seen)
+	unseen[plate] = not seen or nil
+	Fit(plate)
+end
+-- Quest Sense's light on its mark, or gone (Visions/QuestMarks.lua).
+function Stack.Light(plate, on)
+	if not plate then return end
+	light[plate] = on or nil
+	Fit(plate)
+end
+function Stack.Told(plate) return told[plate] end -- (tests)
 
 -- On its way in: clicks at once. Nothing showing, or on its way out: through.
 local function Decide(plate)
 	local now, was = Shows(plate), drawn[plate]
 	drawn[plate] = now
+	Stack.Seen(plate, Shows(plate, true) > 0)
 	if now <= 0 then
 		falling[plate] = nil
 		Take(plate)
@@ -132,6 +196,7 @@ function Clicks.Full(plate)
 	if not plate then return end
 	whole[plate], body[plate], name[plate], mark[plate] = nil, nil, nil, nil
 	drawn[plate], falling[plate] = 1, nil
+	Stack.Seen(plate, true)
 	if off[plate] and not fighting and ns.Reachable(plate) then Give(plate) end
 end
 
@@ -146,10 +211,14 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 		if plate then
 			whole[plate], body[plate], name[plate], mark[plate] = nil, nil, nil, nil
 			drawn[plate], falling[plate], off[plate] = nil, nil, nil
+			unseen[plate], light[plate] = nil, nil
+			Fit(plate) -- (the next unit's: the game's own measure)
 		end
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		for plate in pairs(off) do Give(plate) end
 		fighting = true
+		-- (PlateSleep has just shown the sleeping ones again: out of the measure before they're drawn.)
+		for plate in pairs(unseen) do Fit(plate) end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		fighting = InCombatLockdown() and true or false
 	else

@@ -251,7 +251,12 @@ function ns.DrawQuestAnswer(texture, s, size, back)
 	shine.shaft:SetSize(size * 2.6, math.max(1, size * 4.6 * grown))
 	shine.shaft:SetAlpha(shaft * 0.95 * back)
 end
+-- (Its light is taller than the plate: out of the game's spacing of plates while it's up, Plates/PlateClicks.lua.)
+local function Spaced(plate, on)
+	if plate and ns.PlateStack then ns.PlateStack.Light(plate, on) end
+end
 local function Drop(texture)
+	Spaced(type(answers[texture]) == "table" and answers[texture].plate, false)
 	answers[texture] = nil
 	if shines[texture] then shines[texture]:Hide() end
 	Scale(texture, 1)
@@ -282,7 +287,10 @@ function ns.QuestSenseMarks(lit, near, far)
 				local ok, answer = pcall(CheckInteractDistance, unit, 4)
 				close = ok and ns.Flag(answer) == true
 			end
-			answers[texture] = { at = math.max(now, close and near or far), unit = unit, size = what.size or 28 }
+			local okPlate, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+			plate = okPlate and plate or nil
+			answers[texture] = { at = math.max(now, close and near or far), unit = unit, size = what.size or 28, plate = plate }
+			Spaced(plate, true)
 		end
 	end
 end

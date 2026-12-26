@@ -136,7 +136,13 @@ ns.TestKit.Define({
 --            fixed), the old flash, that with a box of one size on every plate,
 --            as it is; Quest Sense's answer held on the marks, that with the
 --            box; nothing of ours; your target's plate faded, then hidden;
---            stacking off. Every part's size in the log.
+--            stacking off. Every part's size in the log. (Proven, run q3bfd.)
+--   2 box    the fix (ns.PlateStack, Plates/PlateClicks.lua), still hands off:
+--            your target's plate faded the old way, with nothing measured, with
+--            a 1 px box; Quest Sense's light with the fix.
+--   3 fight  target an enemy away from those two and cast at it, standing
+--            still: the first plate faded, the fight starting, then the old way
+--            and the fix in turn, that one faded and then the others.
 do
 	local Steps = ns.TestSteps
 	local STACK = "nameplateStackingTypes"
@@ -152,6 +158,11 @@ do
 	local targetMode -- "faded" or "hidden": your target's plate; nil: left alone
 	local driver = CreateFrame("Frame")
 	driver:Hide()
+	-- [plate] = "unseen" (faded to nothing; out of a fight its frame hidden too, as one asleep) or "seen" (at full):
+	-- what ns.PlateStack is told of it, whatever CineMode's fades say.
+	local held = {}
+	local RealSeen
+	local calmHidden = false
 
 	local function EnemyPlates()
 		local list = {}
@@ -185,6 +196,14 @@ do
 	-- Each frame: the game and our own code show these again.
 	local function Hold()
 		for part in pairs(hiding) do part:Hide() end
+		for plate, how in pairs(held) do
+			local frame = plate.UnitFrame
+			if frame then
+				local up = how == "seen" or not calmHidden or InCombatLockdown()
+				if up ~= ns.Flag(frame:IsShown()) then frame:SetShown(up) end
+				frame:SetAlpha(how == "seen" and 1 or 0)
+			end
+		end
 		local target = seen[1] and seen[1].plate.UnitFrame
 		if target and targetMode then
 			if targetMode == "hidden" then
@@ -368,9 +387,9 @@ do
 		r:Log("settings " .. label .. ": " .. table.concat(out, " "))
 	end
 
-	local function State(r, label)
+	local function State(r, label, wait)
 		driver:Show()
-		r:Sleep(2.2)
+		r:Sleep(wait or 2.2)
 		local gone = {}
 		for _, each in ipairs(seen) do
 			if C_NamePlate.GetNamePlateForUnit(each.unit) ~= each.plate then gone[#gone + 1] = each.color end
@@ -380,8 +399,54 @@ do
 		r:Shot(label, { before = 0.4 })
 	end
 
+	-- first: the first plate faded and the others at full, or the other way round. fix: ns.PlateStack's way (nil: the old one).
+	local function Fade(first, fix)
+		local stack = ns.PlateStack
+		if not RealSeen then
+			RealSeen = stack.Seen
+			stack.Seen = function(plate, shows)
+				if held[plate] then shows = held[plate] == "seen" end
+				return RealSeen(plate, shows)
+			end
+		end
+		stack.off = true -- (let go of first, so another way is set afresh)
+		for plate in pairs(held) do stack.Seen(plate) end
+		stack.off, stack.way = fix == nil, fix or "hidden"
+		for i, each in ipairs(seen) do
+			held[each.plate] = (i == 1) == first and "unseen" or "seen"
+			stack.Seen(each.plate)
+		end
+	end
+	local function Unfade()
+		calmHidden = false
+		local stack = ns.PlateStack
+		if not (stack and RealSeen) then return end
+		stack.off, stack.way, stack.Seen, RealSeen = nil, "hidden", RealSeen, nil
+		for plate in pairs(held) do
+			held[plate] = nil
+			stack.Seen(plate, true)
+			local frame = plate.UnitFrame
+			if frame then pcall(frame.Show, frame) pcall(frame.SetAlpha, frame, 1) end
+		end
+	end
+	-- What ns.PlateStack told the game of each plate, against what it should have.
+	local function Told(r, label, first, fix)
+		local words, good = {}, true
+		for i, each in ipairs(seen) do
+			local told = ns.PlateStack.Told(each.plate)
+			words[i] = each.color .. " " .. tostring(told or "own")
+			if told ~= ((fix and (i == 1) == first) and "unseen" or nil) then good = false end
+		end
+		r:Verdict(good, label .. ": the game told " .. table.concat(words, ", "))
+	end
+	local function Light(on)
+		for _, each in ipairs(seen) do ns.PlateStack.Light(each.plate, on) end
+	end
+
 	local function LetGo()
 		driver:Hide()
+		Unfade()
+		if ns.PlateStack then Light(false) end
 		ShowOurs()
 		if targetMode then
 			targetMode = nil
@@ -405,7 +470,7 @@ do
 	-- What the start waits for, and the line that says what it sees.
 	-- (Run qd2af: asked for 4 plates, two over 0.9 alpha, and said nothing of what was missing. The user stood
 	-- there with a target for 48 s and nothing happened. Now two plates, one your target's, or the button.)
-	local function Look()
+	local function Look(anyEnemy)
 		local target = C_NamePlate.GetNamePlateForUnit("target")
 		local list, alphas, mine = EnemyPlates(), {}, false
 		for i, each in ipairs(list) do
@@ -414,25 +479,26 @@ do
 			if each.plate == target then mine = true end
 		end
 		local marked = #QuestMarks()
-		return mine and #list >= 2 and marked > 0, ("%d enemy nameplates (alpha %s), %d with a quest icon, %s"):format(#list,
+		return mine and #list >= 2 and (anyEnemy or marked > 0), ("%d enemy nameplates (alpha %s), %d with a quest icon, %s"):format(#list,
 			table.concat(alphas, ", "), marked,
 			mine and "your target's is one" or target and "your target isn't an enemy you can attack" or "no target with a nameplate")
 	end
 	local START = "Start now"
-	local function StandThere(r)
-		local ready, line = Look()
+	local function StandThere(r, anyEnemy)
+		local ready, line = Look(anyEnemy)
 		r:Log("at the start: " .. line)
 		if ready then return end
 		local ticker
 		ticker = C_Timer.NewTicker(1, function()
 			if ns.TestKit.Running() ~= r or r.stopped then ticker:Cancel() return end
-			local _, now = Look()
+			local _, now = Look(anyEnemy)
 			r:Sub("It sees " .. now)
 		end)
-		r:WaitFor("Stand near two quest mobs right beside each other, quest icons showing, and target one. It starts by itself, or click Start now",
-			{ check = function() return (Look()) end, buttons = { START } })
+		r:WaitFor(anyEnemy and "Go to weak enemies. Stand near two right beside each other, a third apart from them, and target one of the two"
+			or "Stand near two quest mobs right beside each other, quest icons showing, and target one. It starts by itself, or click Start now",
+			{ check = function() return (Look(anyEnemy)) end, buttons = not anyEnemy and { START } or nil })
 		ticker:Cancel()
-		r:Log("it started with: " .. select(2, Look()))
+		r:Log("it started with: " .. select(2, Look(anyEnemy)))
 	end
 
 	ns.TestKit.Define({
@@ -440,8 +506,8 @@ do
 		key = "plateStackTest",
 		title = "What lifts nameplates far over their mob",
 		about = "one plate over another by the game's stacking, one thing changed at a time",
-		needs = "Quest Vision on. Two quest mobs right beside each other, one of them targeted (the pirate camp in Tanaris). No fight",
-		files = { "Visions/QuestMarks.lua", "Plates/PlateParts.lua" },
+		needs = "Weak enemies, two of them right beside each other and a third apart from them, and Faerie Fire or a weak spell",
+		files = { "Plates/PlateClicks.lua", "Visions/QuestMarks.lua" },
 		cvars = CVARS,
 		gamepad = false,
 		putBack = function(extra)
@@ -453,7 +519,8 @@ do
 			return "plates let go"
 		end,
 		steps = {
-			{ key = "cause", title = "what lifts a plate, in CineMode", run = function(r)
+			{ key = "cause", title = "what lifts a plate, in CineMode",
+				proven = "platestack run 3 (q3bfd): the mark's flash and Quest Sense's light lift, a faded plate pushes, a hidden one doesn't", run = function(r)
 				r:Require(not InCombatLockdown(), "out of combat")
 				r:Require(C_CVar and C_CVar.SetCVarBitfield and GetCVar(STACK), "this client has nameplate stacking")
 				r:Require(not (ns.addonPlateAlpha or ns.addonPlateHidden), "no nameplate addon draws the plates")
@@ -499,6 +566,75 @@ do
 				State(r, "10 stacking off")
 				Stacking(true)
 				r:Verdict(not InCombatLockdown(), "no fight all through")
+				LetGo()
+			end },
+			{ key = "box", title = "the fix, hands off",
+				proven = "platestack run 4 (q7407): a hidden box measures as nothing (as a 1 px one), Quest Sense's light no longer lifts", run = function(r)
+				r:Require(not InCombatLockdown(), "out of combat")
+				r:Require(ns.PlateStack, "ns.PlateStack loaded")
+				r:Require(not (ns.addonPlateAlpha or ns.addonPlateHidden), "no nameplate addon draws the plates")
+				r:Keep("stacking", GetCVar(STACK))
+				Stacking(true)
+				if not Steps.Cine(r, true) then return end
+				StandThere(r)
+				r:Prompt("Stop there. Hands off for about 25 seconds", "Don't move or turn the camera", nil, nil, true)
+				r:WaitFor("Stand still", { handsOff = true, check = function() return (Steps.Num(GetUnitSpeed("player")) or 0) == 0 end })
+				r:Sleep(2)
+				Gather(r)
+				r:Require(#seen >= 2, "two enemy nameplates to compare")
+				Fade(true, nil)
+				State(r, "1 the first faded, old way")
+				Told(r, "1", true, nil)
+				Fade(true, "hidden")
+				State(r, "2 the first faded, nothing measured")
+				Told(r, "2", true, "hidden")
+				Fade(true, "tiny")
+				State(r, "3 the first faded, a 1 px box")
+				Told(r, "3", true, "tiny")
+				Unfade()
+				Answer(true)
+				State(r, "4 Quest Sense's light, old way")
+				Light(true)
+				State(r, "5 Quest Sense's light, the fix")
+				Answer(false)
+				Light(false)
+				r:Verdict(not InCombatLockdown(), "no fight all through")
+			end },
+			{ key = "fight", title = "through a fight's start", run = function(r)
+				r:Require(ns.PlateStack, "ns.PlateStack loaded")
+				r:Require(not (ns.addonPlateAlpha or ns.addonPlateHidden), "no nameplate addon draws the plates")
+				if InCombatLockdown() and not Steps.Need(r, "outOfFight") then return end
+				r:Keep("stacking", GetCVar(STACK))
+				Stacking(true)
+				if not Steps.Cine(r, true) then return end
+				-- (Any enemies: run q7407 was left at level 45 pirates, too strong to stand still for. Your target is
+				-- the one faded, so it must be one of the pair: no Start now here.)
+				StandThere(r, true)
+				Gather(r)
+				r:Require(#seen >= 2, "two enemy nameplates to compare")
+				r:WaitFor("Stay where you are. Target another enemy, away from those two. Don't attack yet",
+					{ check = function()
+						local target = C_NamePlate.GetNamePlateForUnit("target")
+						if not (target and ns.Flag(UnitCanAttack("player", "target"))) then return false end
+						return target ~= seen[1].plate and target ~= seen[2].plate
+					end })
+				calmHidden = true
+				Fade(true, "hidden")
+				State(r, "6 before the fight, the first asleep")
+				r:WaitFor("Cast Faerie Fire (or a weak spell) at your target, so it lives. Then hands off for 15 seconds: don't move, turn or attack",
+					{ events = { "PLAYER_REGEN_DISABLED" } })
+				State(r, "7 the fight starting, the fix", 0.2)
+				State(r, "8 in the fight, the fix", 1)
+				Told(r, "8", true, "hidden")
+				Fade(true, nil)
+				State(r, "9 in the fight, old way", 1.8)
+				Told(r, "9", true, nil)
+				Fade(false, nil)
+				State(r, "10 the others faded, old way", 1.8)
+				Fade(false, "hidden")
+				State(r, "11 the others faded, the fix", 1.8)
+				Told(r, "11", false, "hidden")
+				r:Verdict(InCombatLockdown(), "in the fight all through")
 				LetGo()
 			end },
 		},

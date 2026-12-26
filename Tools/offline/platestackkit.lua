@@ -19,7 +19,7 @@ end
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
 C_EditMode = C_EditMode or {}
 C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
-local now, refuse = 100, false
+local now, refuse, locked = 100, false, false
 local timers, tickers = {}, {}
 GetTime = function() return now end
 C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
@@ -28,7 +28,9 @@ C_Timer.NewTicker = function(every, fn)
 	tickers[#tickers + 1] = t
 	return t
 end
-InCombatLockdown = function() return false end
+InCombatLockdown = function() return locked end
+GetUnitSpeed = function() return 0 end
+ns.Reachable = function(frame) return frame ~= nil end
 local cine = true
 ns.IsCineModeOn = function() return cine end
 Cinematic_ToggleCineMode = function() cine = not cine ns.lastCinematic = cine end
@@ -47,6 +49,7 @@ for i = 1, 6 do
 	frame.Show = function() shown = true end
 	frame.Hide = function() shown = false end
 	frame.IsShown = function() return shown end
+	frame.SetShown = function(_, on) shown = on and true or false end
 	frame.unit = "nameplate" .. i
 	frame.name = frame:CreateFontString()
 	plate.ours = frame:CreateFontString()
@@ -140,7 +143,7 @@ end
 local CLEAN = State(0, 0, 0, 6)
 local function Log() return CinematicDB.plateStackTestLog end
 
-ns.HandleSlash("debug platestack")
+ns.HandleSlash("debug platestack 1")
 Advance(90)
 local done = Has(Log(), "DONE: ")
 Check("a whole run, nothing failed", done and done:find(" 0 fail", 1, true) ~= nil, done)
@@ -152,43 +155,82 @@ for i, state in ipairs(want) do Check("shot " .. i, shots[i] == state, shots[i])
 Check("all put back", Seen() == CLEAN, Seen())
 
 refuse = true
-ns.HandleSlash("debug platestack")
+ns.HandleSlash("debug platestack 1")
 Advance(90)
 Check("a box refused FAILs its line", Has(Log(), "FAIL cause: one box size taken on 0 of 6") ~= nil, Has(Log(), "one box size"))
 refuse = false
 
 for _, seconds in ipairs({ 11, 15, 28 }) do
-	ns.HandleSlash("debug platestack")
+	ns.HandleSlash("debug platestack 1")
 	Advance(seconds)
 	local mid = Seen()
-	ns.HandleSlash("debug platestack")
+	ns.HandleSlash("debug platestack 1")
 	Advance(1)
 	Check("stopped after " .. seconds .. " s: all put back", Seen() == CLEAN, mid .. " -> " .. Seen())
 end
 -- The start's wait (run qd2af stood there): faint plates count, it says what it sees, and its button starts it.
 for _, plate in ipairs(plates) do plate.UnitFrame:SetAlpha(0.5) end
-ns.HandleSlash("debug platestack")
+ns.HandleSlash("debug platestack 1")
 Advance(12)
 Check("faint plates and a target: it starts by itself", Has(Log(), "marked: magenta nameplate3") ~= nil)
-ns.HandleSlash("debug platestack")
+ns.HandleSlash("debug platestack 1")
 Advance(1)
 byUnit.target = nil
-ns.HandleSlash("debug platestack")
+ns.HandleSlash("debug platestack 1")
 Advance(12)
 Check("no target: it waits, and the log says why", Has(Log(), "no target with a nameplate") ~= nil
 	and Has(Log(), "marked:") == nil, Has(Log(), "at the start"))
 byUnit.target = plates[3]
 Advance(6)
 Check("a target taken: it goes on", Has(Log(), "marked: magenta nameplate3") ~= nil)
-ns.HandleSlash("debug platestack")
+ns.HandleSlash("debug platestack 1")
 Advance(1)
 local kept = marksUp
 marksUp = {}
-ns.HandleSlash("debug platestack")
+ns.HandleSlash("debug platestack 1")
 Advance(12)
 Check("no quest icon: it waits, and the log says why", Has(Log(), "0 with a quest icon") ~= nil
 	and Has(Log(), "marked:") == nil, Has(Log(), "at the start"))
 marksUp = kept
+ns.HandleSlash("debug platestack 1")
+Advance(1)
+-- The fix's steps: calm, then a fight at a third enemy. Each shot: how each plate is, and what the game was told.
+CLEAN = Seen()
+shots = {}
+local detail = {}
+local function Plates()
+	local words = {}
+	for i, plate in ipairs(plates) do
+		local frame = plate.UnitFrame
+		words[i] = (not frame:IsShown() and "hidden" or frame:GetAlpha() == 0 and "faded" or "up")
+			.. (plate.box == plate and "" or "+" .. tostring(ns.PlateStack.Told(plate)))
+	end
+	return table.concat(words, " ")
+end
+local RealSeen = Seen
+Seen = function() detail[#detail + 1] = Plates() return RealSeen() end
+ns.HandleSlash("debug platestack")
+Advance(30)
+Check("the plain run leaves steps 1 and 2 out", Has(Log(), "1 as it is:") == nil and Has(Log(), "the first faded") == nil)
 ns.HandleSlash("debug platestack")
 Advance(1)
+detail = {}
+ns.HandleSlash("debug platestack 2 3")
+Advance(30)
+Check("it waits for another target", #detail == 5 and Has(Log(), "asked: Stay where you are") ~= nil, #detail)
+byUnit.target = plates[6]
+Advance(8)
+wow.Fire("PLAYER_REGEN_DISABLED")
+locked = true
+Advance(25)
+if os.getenv("SHOWLOG") then for _, line in ipairs(Log()) do print(line) end end
+done = Has(Log(), "DONE: ")
+Check("the fix's run, nothing failed", done and done:find(" 0 fail", 1, true) ~= nil, done)
+local ALL, UP = "+unseen", "up up up up up up"
+want = { "up up faded up up up", "up up faded" .. ALL .. " up up up", "up up faded" .. ALL .. " up up up", UP,
+	"up+light up+light up+light up+light up+light up+light", "up up hidden" .. ALL .. " up up up", "up up faded" .. ALL .. " up up up",
+	"up up faded" .. ALL .. " up up up", "up up faded up up up", "faded faded up faded faded faded",
+	"faded+unseen faded+unseen up faded+unseen faded+unseen faded+unseen" }
+for i, state in ipairs(want) do Check("the fix's shot " .. i, detail[i] == state, detail[i]) end
+Check("the fix's run: all put back", Plates() == UP and RealSeen() == CLEAN, Plates())
 print(fails == 0 and "all passed" or fails .. " FAILED")
